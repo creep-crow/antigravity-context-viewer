@@ -15,23 +15,13 @@ function createStatusPillDom() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
     _syncToString() {
       this._el._className = Array.from(this._set).join(' ');
     }
-    add(...cls) {
-      cls.forEach((c) => c && this._set.add(c));
-      this._syncToString();
-    }
-    remove(...cls) {
-      cls.forEach((c) => this._set.delete(c));
-      this._syncToString();
-    }
+    add(...cls) { cls.forEach((c) => c && this._set.add(c)); this._syncToString(); }
+    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._syncToString(); }
     toggle(c, force) {
       const next = force === undefined ? !this._set.has(c) : Boolean(force);
       if (next) this._set.add(c);
@@ -39,9 +29,7 @@ function createStatusPillDom() {
       this._syncToString();
       return next;
     }
-    contains(c) {
-      return this._set.has(c);
-    }
+    contains(c) { return this._set.has(c); }
   }
 
   class MockElement {
@@ -79,27 +67,15 @@ function createStatusPillDom() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body)
-          return true;
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body) return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() {
-      return this._id;
-    }
-    set id(v) {
-      this._id = String(v || '');
-      this.setAttribute('id', this._id);
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._syncFromString(this._className);
-      this.attributes.set('class', this._className);
-    }
+    get id() { return this._id; }
+    set id(v) { this._id = String(v || ''); this.setAttribute('id', this._id); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._syncFromString(this._className); this.attributes.set('class', this._className); }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
@@ -108,9 +84,7 @@ function createStatusPillDom() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       this.children = [];
@@ -134,12 +108,8 @@ function createStatusPillDom() {
       const key = String(k);
       return this.attributes.has(key) ? this.attributes.get(key) : null;
     }
-    hasAttribute(k) {
-      return this.attributes.has(String(k));
-    }
-    removeAttribute(k) {
-      this.attributes.delete(String(k));
-    }
+    hasAttribute(k) { return this.attributes.has(String(k)); }
+    removeAttribute(k) { this.attributes.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       child.remove();
@@ -173,12 +143,8 @@ function createStatusPillDom() {
         defaultPrevented: false,
         propagationStopped: false,
         composedPath: () => ev.composedPath || [this],
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       for (const fn of Array.from(this.listeners.get(ev.type) || [])) {
         fn(evt);
@@ -212,10 +178,7 @@ function createStatusPillDom() {
       return this.tagName.toLowerCase() === s.toLowerCase();
     }
     querySelectorAll(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((p) => p.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
       const out = [];
       const visit = (node) => {
         for (const ch of node.children || []) {
@@ -237,9 +200,7 @@ function createStatusPillDom() {
     visibilityState: 'visible',
     hidden: false,
     activeElement: null,
-    createElement(tag) {
-      return new MockElement(tag, doc);
-    },
+    createElement(tag) { return new MockElement(tag, doc); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -257,12 +218,8 @@ function createStatusPillDom() {
         defaultPrevented: false,
         propagationStopped: false,
         composedPath: () => ev.composedPath || [ev.target || doc.body],
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       for (const fn of Array.from(docListeners.get(ev.type) || [])) {
         fn(evt);
@@ -289,10 +246,7 @@ function createStatusPillDom() {
   return { doc, win };
 }
 
-function createTurnBranchDom(
-  pathname = '/c/_new+11111111-1111-4111-8111-111111111111',
-  search = ''
-) {
+function createTurnBranchDom(pathname = '/c/_new+11111111-1111-4111-8111-111111111111', search = '') {
   const docListeners = new Map();
   const createEl = (tag) => {
     const listeners = new Map();
@@ -313,47 +267,24 @@ function createTurnBranchDom(
       focused: false,
       classList: {
         add(c) {
-          const parts = String(el.className || '')
-            .split(/\s+/)
-            .filter(Boolean);
+          const parts = String(el.className || '').split(/\s+/).filter(Boolean);
           if (!parts.includes(c)) parts.push(c);
           el.className = parts.join(' ');
         },
-        contains(c) {
-          return String(el.className || '')
-            .split(/\s+/)
-            .includes(c);
-        }
+        contains(c) { return String(el.className || '').split(/\s+/).includes(c); }
       },
-      get firstElementChild() {
-        return this.children[0] || null;
-      },
-      get innerHTML() {
-        return this._innerHTML;
-      },
-      set innerHTML(v) {
-        this._innerHTML = String(v || '');
-      },
-      get textContent() {
-        return this._textContent;
-      },
+      get firstElementChild() { return this.children[0] || null; },
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) { this._innerHTML = String(v || ''); },
+      get textContent() { return this._textContent; },
       set textContent(v) {
         this._textContent = String(v || '');
         if (this._textContent === '') this.children = [];
       },
-      setAttribute(k, v) {
-        this.attrs.set(String(k), String(v));
-        if (k === 'id') this.id = String(v);
-      },
-      getAttribute(k) {
-        return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return this.attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        this.attrs.delete(String(k));
-      },
+      setAttribute(k, v) { this.attrs.set(String(k), String(v)); if (k === 'id') this.id = String(v); },
+      getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; },
+      hasAttribute(k) { return this.attrs.has(String(k)); },
+      removeAttribute(k) { this.attrs.delete(String(k)); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement && child.parentElement !== this) {
@@ -382,16 +313,11 @@ function createTurnBranchDom(
         return false;
       },
       matches(sel) {
-        const parts = String(sel || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
         for (const p of parts) {
           if (p.startsWith('#') && this.id === p.slice(1)) return true;
           if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
-          const m = p.match(
-            /^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/
-          );
+          const m = p.match(/^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/);
           if (m) {
             const [, tName, aKey, aVal, notAttr] = m;
             if (tName && this.tagName !== tName.toUpperCase()) continue;
@@ -424,19 +350,13 @@ function createTurnBranchDom(
         walk(this);
         return out;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
       },
-      focus() {
-        this.focused = true;
-      },
-      getBoundingClientRect() {
-        return { left: 40, top: 40, bottom: 68, right: 68, width: 28, height: 28 };
-      }
+      focus() { this.focused = true; },
+      getBoundingClientRect() { return { left: 40, top: 40, bottom: 68, right: 68, width: 28, height: 28 }; }
     };
     return el;
   };
@@ -455,12 +375,8 @@ function createTurnBranchDom(
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
     },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    querySelector(sel) { return doc.body.querySelector(sel); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -481,12 +397,8 @@ function createTurnBranchDom(
         defaultPrevented: false,
         propagationStopped: false,
         composedPath: () => ev.composedPath || [ev.target || doc.body],
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       for (const fn of [...(docListeners.get(type) || [])]) {
         fn(evt);
@@ -532,34 +444,19 @@ function createExportNode(tag) {
       top: '',
       bottom: '',
       setProperty() {},
-      getPropertyValue() {
-        return '';
-      }
+      getPropertyValue() { return ''; }
     },
     classList: {
       add: (...cs) => cs.forEach((c) => classes.add(c)),
       remove: (...cs) => cs.forEach((c) => classes.delete(c)),
-      toggle: (c, f) =>
-        f === undefined
-          ? classes.has(c)
-            ? classes.delete(c)
-            : classes.add(c)
-          : f
-            ? classes.add(c)
-            : classes.delete(c),
+      toggle: (c, f) => (f === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (f ? classes.add(c) : classes.delete(c))),
       contains: (c) => classes.has(c)
     },
     _text: '',
     _innerHTML: '',
-    get textContent() {
-      return el._text;
-    },
-    set textContent(v) {
-      el._text = String(v || '');
-    },
-    get innerHTML() {
-      return el._innerHTML;
-    },
+    get textContent() { return el._text; },
+    set textContent(v) { el._text = String(v || ''); },
+    get innerHTML() { return el._innerHTML; },
     set innerHTML(v) {
       el._innerHTML = String(v || '');
       el.children = [];
@@ -575,10 +472,7 @@ function createExportNode(tag) {
           const val = am[2];
           ch.setAttribute(k, val);
           if (k === 'class') {
-            val
-              .split(/\s+/)
-              .filter(Boolean)
-              .forEach((c) => ch.classList.add(c));
+            val.split(/\s+/).filter(Boolean).forEach((c) => ch.classList.add(c));
           } else if (k === 'value') {
             ch.value = val;
           }
@@ -586,37 +480,22 @@ function createExportNode(tag) {
         el.appendChild(ch);
       }
     },
-    get firstElementChild() {
-      return el.children[0] || null;
-    },
-    get lastElementChild() {
-      return el.children[el.children.length - 1] || null;
-    },
+    get firstElementChild() { return el.children[0] || null; },
+    get lastElementChild() { return el.children[el.children.length - 1] || null; },
     get nextElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx >= 0 && idx + 1 < el.parentElement.children.length
-        ? el.parentElement.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < el.parentElement.children.length ? el.parentElement.children[idx + 1] : null;
     },
     get previousElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
       return idx > 0 ? el.parentElement.children[idx - 1] : null;
     },
-    setAttribute(k, v) {
-      attrs.set(k, String(v));
-      if (k === 'id') el.id = String(v);
-    },
-    getAttribute(k) {
-      return attrs.has(k) ? attrs.get(k) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(k);
-    },
-    removeAttribute(k) {
-      attrs.delete(k);
-    },
+    setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id') el.id = String(v); },
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    hasAttribute(k) { return attrs.has(k); },
+    removeAttribute(k) { attrs.delete(k); },
     appendChild(c) {
       if (c.parentElement) c.remove();
       c.parentElement = el;
@@ -647,17 +526,13 @@ function createExportNode(tag) {
       return el.children.some((ch) => ch.contains(n));
     },
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .some((s) => {
-          if (s.startsWith('#')) return el.id === s.slice(1);
-          if (s.startsWith('.')) return classes.has(s.slice(1));
-          const m = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
-          if (m) return m[2] === undefined ? attrs.has(m[1]) : attrs.get(m[1]) === m[2];
-          return el.tagName === s.toUpperCase();
-        });
+      return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((s) => {
+        if (s.startsWith('#')) return el.id === s.slice(1);
+        if (s.startsWith('.')) return classes.has(s.slice(1));
+        const m = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+        if (m) return m[2] === undefined ? attrs.has(m[1]) : attrs.get(m[1]) === m[2];
+        return el.tagName === s.toUpperCase();
+      });
     },
     closest(sel) {
       let cur = el;
@@ -678,9 +553,7 @@ function createExportNode(tag) {
       walk(el);
       return out;
     },
-    querySelector(sel) {
-      return el.querySelectorAll(sel)[0] || null;
-    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -700,12 +573,8 @@ function createExportNode(tag) {
         target: ev.target || el,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       for (const fn of [...(listeners.get(ev.type) || [])]) {
         fn(evt);
@@ -763,12 +632,8 @@ function createExportDoc(head, body) {
         target: ev.target || body,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       for (const fn of [...(docListeners.get(type) || [])]) {
         fn(evt);
@@ -1002,9 +867,7 @@ test('R24-09a: sanitizeExportTargetFilename 保留带点版本号文件名且正
     'release-v1.1.50.pdf'
   );
   assert.equal(
-    sessionExportBackend.sanitizeExportTargetFilename('release-v1.1.50.markdown', {
-      format: 'pdf'
-    }),
+    sessionExportBackend.sanitizeExportTargetFilename('release-v1.1.50.markdown', { format: 'pdf' }),
     'release-v1.1.50.pdf'
   );
   assert.equal(

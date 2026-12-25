@@ -20,11 +20,7 @@ function createFakeAnnotationsDir(agDir, count) {
   for (let i = 0; i < count; i++) {
     const id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
     const archived = i % 2 === 0 ? 'true' : 'false';
-    fs.writeFileSync(
-      path.join(annDir, `${id}.pbtxt`),
-      `title:"Session ${i}" archived:${archived}\n`,
-      'utf8'
-    );
+    fs.writeFileSync(path.join(annDir, `${id}.pbtxt`), `title:"Session ${i}" archived:${archived}\n`, 'utf8');
   }
   return annDir;
 }
@@ -33,9 +29,7 @@ function createSummariesDb(agDir, rows) {
   const dbPath = path.join(agDir, 'conversation_summaries.db');
   const db = new DatabaseSync(dbPath);
   try {
-    db.exec(
-      'CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, workspace_uris TEXT, project_id TEXT, step_count INTEGER, status TEXT, killed INTEGER);'
-    );
+    db.exec('CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, workspace_uris TEXT, project_id TEXT, step_count INTEGER, status TEXT, killed INTEGER);');
     const stmt = db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     for (const r of rows) {
       stmt.run(
@@ -59,10 +53,7 @@ function makeCollectSessionFetch(cid) {
   const steps = [
     {
       type: 'CORTEX_STEP_TYPE_USER_INPUT',
-      userInput: {
-        userResponse: '检查历史会话切换热路径性能',
-        items: [{ text: '检查历史会话切换热路径性能' }]
-      },
+      userInput: { userResponse: '检查历史会话切换热路径性能', items: [{ text: '检查历史会话切换热路径性能' }] },
       metadata: { createdAt: '2026-12-25T05:00:00.000Z' }
     },
     {
@@ -106,12 +97,7 @@ function makeCollectSessionFetch(cid) {
         status: 'CASCADE_RUN_STATUS_IDLE',
         numTotalSteps: steps.length,
         numTotalGeneratorMetadata: gm.length,
-        trajectory: {
-          cascadeId: cid,
-          steps: steps.slice(),
-          generatorMetadata: gm.slice(),
-          metadata: {}
-        }
+        trajectory: { cascadeId: cid, steps: steps.slice(), generatorMetadata: gm.slice(), metadata: {} }
       });
     }
     if (method === 'GetCascadeTrajectorySteps') {
@@ -155,29 +141,13 @@ test('R15-05: collect 切换未缓存历史会话时跳过 1000 个 .pbtxt 全�
   try {
     const annDir = createFakeAnnotationsDir(agDir, 1000);
     createSummariesDb(agDir, [
-      {
-        id: cidSqlite,
-        title: 'SQLite Fast Title A',
-        workspaceUris: '["file:///D:/work/demo-a"]',
-        stepCount: 2,
-        status: 'idle',
-        killed: 0
-      },
-      {
-        id: cidSpy,
-        title: 'SQLite Fast Title B',
-        workspaceUris: '["file:///D:/work/demo-b"]',
-        stepCount: 2,
-        status: 'idle',
-        killed: 0
-      }
+      { id: cidSqlite, title: 'SQLite Fast Title A', workspaceUris: '["file:///D:/work/demo-a"]', stepCount: 2, status: 'idle', killed: 0 },
+      { id: cidSpy, title: 'SQLite Fast Title B', workspaceUris: '["file:///D:/work/demo-b"]', stepCount: 2, status: 'idle', killed: 0 }
     ]);
     const probeStateFile = path.join(stateDir, 'quota-autostart-state.json');
     fs.writeFileSync(probeStateFile, JSON.stringify({ knownProbeConversationIds: [] }), 'utf8');
 
-    const idxNoArchived = collector.loadConversationSummariesIndex([agDir], {
-      includeArchived: false
-    });
+    const idxNoArchived = collector.loadConversationSummariesIndex([agDir], { includeArchived: false });
     assert.equal(idxNoArchived.get(cidSqlite)?.title, 'SQLite Fast Title A');
     assert.equal(idxNoArchived._annArchivedMap, undefined);
 
@@ -228,11 +198,7 @@ test('R15-05: collect 切换未缓存历史会话时跳过 1000 个 .pbtxt 全�
       });
       assert.equal(spyResult.conversation, cidSpy);
       assert.equal(spyResult.session.steps, 2);
-      assert.equal(
-        pbtxtStatSyncCount,
-        0,
-        'collect 切未缓存历史会话时 .pbtxt statSync 次数必须严格为 0'
-      );
+      assert.equal(pbtxtStatSyncCount, 0, 'collect 切未缓存历史会话时 .pbtxt statSync 次数必须严格为 0');
       assert.equal(annDirReaddirCount, 0, 'collect 切未缓存历史会话时不得扫描 annotations 目录');
       assert.ok(
         probeStateExistsOrReadCount <= 1,
@@ -267,12 +233,7 @@ test('R15-05: loadAnnotationsArchivedIndex 基于目录 mtimeMs 与 5 秒 TTL �
     let fakeNow = origNow();
     Date.now = () => fakeNow;
     fs.statSync = function patchedStatSync(p, ...rest) {
-      if (
-        String(p || '')
-          .toLowerCase()
-          .endsWith('.pbtxt')
-      )
-        pbtxtStatSyncCount += 1;
+      if (String(p || '').toLowerCase().endsWith('.pbtxt')) pbtxtStatSyncCount += 1;
       return origStatSync.call(fs, p, ...rest);
     };
     fs.readdirSync = function patchedReaddirSync(p, ...rest) {
@@ -294,11 +255,7 @@ test('R15-05: loadAnnotationsArchivedIndex 基于目录 mtimeMs 与 5 秒 TTL �
       const second = collector.loadAnnotationsArchivedIndex([agDir]);
       assert.equal(second.size, 1000);
       assert.equal(second.has('mutated-by-caller'), false);
-      assert.equal(
-        pbtxtStatSyncCount,
-        0,
-        '目录 mtimeMs 未变且在 5 秒 TTL 内必须 0 次 .pbtxt statSync'
-      );
+      assert.equal(pbtxtStatSyncCount, 0, '目录 mtimeMs 未变且在 5 秒 TTL 内必须 0 次 .pbtxt statSync');
       assert.equal(annDirReaddirCount, 0, '目录缓存命中时不得重复 readdirSync');
 
       const newCid = '99999999-9999-4999-8999-999999999999';
@@ -314,11 +271,7 @@ test('R15-05: loadAnnotationsArchivedIndex 基于目录 mtimeMs 与 5 秒 TTL �
       const targetCid = '00000000-0000-4000-8000-000000000001';
       assert.equal(third.get(targetCid), false);
       const savedDirStat = origStatSync.call(fs, annDir);
-      fs.writeFileSync(
-        path.join(annDir, `${targetCid}.pbtxt`),
-        'title:"Updated" archived:true\n',
-        'utf8'
-      );
+      fs.writeFileSync(path.join(annDir, `${targetCid}.pbtxt`), 'title:"Updated" archived:true\n', 'utf8');
       fs.utimesSync(annDir, savedDirStat.atimeMs / 1000, savedDirStat.mtimeMs / 1000);
 
       pbtxtStatSyncCount = 0;
@@ -343,10 +296,7 @@ test('R15-05: loadAnnotationsArchivedIndex 基于目录 mtimeMs 与 5 秒 TTL �
 
 test('R15-06: listRunningWslDistrosAsync 与 discoverWslGeminiDirsAsync 全程 0 次 spawnSync，支持单飞、UTF-16LE/UTF-8、超时销毁与 ENOENT 10 分钟负缓存', async () => {
   collector.clearIncrementalReadCachesForTest();
-  const collectorSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'lib', 'meter-collector.js'),
-    'utf8'
-  );
+  const collectorSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-collector.js'), 'utf8');
   const discoverStart = collectorSrc.indexOf('async function discoverWslGeminiDirsAsync(');
   const discoverEnd = collectorSrc.indexOf('function resolvePrimaryGeminiDirs(', discoverStart);
   assert.ok(discoverStart > 0 && discoverEnd > discoverStart);
@@ -392,18 +342,9 @@ test('R15-06: listRunningWslDistrosAsync 与 discoverWslGeminiDirsAsync 全程 0
       collector.listRunningWslDistrosAsync({ platform: 'win32', spawn: mockSpawnUtf16 })
     ]);
     assert.equal(spawnCount, 1, '并发调用必须走单飞，只启动 1 次异步子进程');
-    assert.deepEqual(
-      singleA.map((d) => d.name),
-      ['Ubuntu-24.04', 'Debian']
-    );
-    assert.deepEqual(
-      singleB.map((d) => d.name),
-      ['Ubuntu-24.04', 'Debian']
-    );
-    assert.deepEqual(
-      singleC.map((d) => d.name),
-      ['Ubuntu-24.04', 'Debian']
-    );
+    assert.deepEqual(singleA.map(d => d.name), ['Ubuntu-24.04', 'Debian']);
+    assert.deepEqual(singleB.map(d => d.name), ['Ubuntu-24.04', 'Debian']);
+    assert.deepEqual(singleC.map(d => d.name), ['Ubuntu-24.04', 'Debian']);
 
     let probed = [];
     const discovered = await collector.discoverWslGeminiDirsAsync({
@@ -461,26 +402,17 @@ test('R15-06: listRunningWslDistrosAsync 与 discoverWslGeminiDirsAsync 全程 0
       }, 5);
       return child;
     };
-    const enoent1 = await collector.listRunningWslDistrosAsync({
-      platform: 'win32',
-      spawn: enoentSpawn
-    });
+    const enoent1 = await collector.listRunningWslDistrosAsync({ platform: 'win32', spawn: enoentSpawn });
     assert.deepEqual(enoent1, []);
     assert.equal(enoentCalls, 1);
 
     fakeNow += 5 * 60 * 1000;
-    const enoent2 = await collector.listRunningWslDistrosAsync({
-      platform: 'win32',
-      spawn: enoentSpawn
-    });
+    const enoent2 = await collector.listRunningWslDistrosAsync({ platform: 'win32', spawn: enoentSpawn });
     assert.deepEqual(enoent2, []);
     assert.equal(enoentCalls, 1, 'ENOENT 后 10 分钟负缓存窗口内不得重复 spawn');
 
     fakeNow += collector.WSL_ENOENT_NEGATIVE_CACHE_TTL_MS;
-    const enoent3 = await collector.listRunningWslDistrosAsync({
-      platform: 'win32',
-      spawn: enoentSpawn
-    });
+    const enoent3 = await collector.listRunningWslDistrosAsync({ platform: 'win32', spawn: enoentSpawn });
     assert.deepEqual(enoent3, []);
     assert.equal(enoentCalls, 2, '超过 10 分钟负缓存窗口后应允许重新探测');
 
@@ -488,15 +420,8 @@ test('R15-06: listRunningWslDistrosAsync 与 discoverWslGeminiDirsAsync 全程 0
       platform: 'win32',
       spawnSync: () => ({ status: 0, stdout: Buffer.from('Ubuntu-Sync\n', 'utf8') })
     });
-    assert.deepEqual(
-      syncCompat.map((d) => d.name),
-      ['Ubuntu-Sync']
-    );
-    assert.equal(
-      nativeSpawnSyncCalls,
-      0,
-      'discoverWslGeminiDirsAsync 与异步探测全程原生 spawnSync 次数必须严格为 0'
-    );
+    assert.deepEqual(syncCompat.map(d => d.name), ['Ubuntu-Sync']);
+    assert.equal(nativeSpawnSyncCalls, 0, 'discoverWslGeminiDirsAsync 与异步探测全程原生 spawnSync 次数必须严格为 0');
   } finally {
     Date.now = origNow;
     childProcess.spawnSync = origSpawnSync;

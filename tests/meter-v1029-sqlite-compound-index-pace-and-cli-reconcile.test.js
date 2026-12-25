@@ -97,38 +97,20 @@ test('v1.0.29 切片 1-1: SQLite 窗口下推 UNION ALL 命中复合索引双列
     );
     const elapsedMs = Date.now() - t0;
     assert.equal(winRes.ok, true);
-    assert.equal(
-      winRes.scanned,
-      3,
-      '复合索引下推应仅扫描窗口内 2 条 + 遗留 1 条，避免扫 4000 条历史行'
-    );
+    assert.equal(winRes.scanned, 3, '复合索引下推应仅扫描窗口内 2 条 + 遗留 1 条，避免扫 4000 条历史行');
     assert.deepEqual(matchedKeys.sort(), ['legacy_zero_ts', 'win_1', 'win_2']);
     assert.ok(elapsedMs < 500, `4000 条大账本窗口下推应毫秒级完成，实际耗时 ${elapsedMs}ms`);
 
     const sqlitePath = storage.getPricingLedgerSqlitePath(ledgerPath);
     const db = new DatabaseSync(sqlitePath, { readOnly: true });
     try {
-      const plan = db
-        .prepare(
-          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE account_scope_key IN (?, ?) AND timestamp >= ? AND timestamp <= ? ' +
-            'UNION ALL SELECT call_key, payload FROM calls WHERE account_scope_key IN (?, ?) AND timestamp <= 0 ' +
-            'UNION ALL SELECT call_key, payload FROM calls WHERE account_scope_key IN (?, ?) AND timestamp IS NULL'
-        )
-        .all(
-          'acct_main@example.com',
-          'ACCT_MAIN@EXAMPLE.COM',
-          fiveHoursAgo,
-          nowMs,
-          'acct_main@example.com',
-          'ACCT_MAIN@EXAMPLE.COM',
-          'acct_main@example.com',
-          'ACCT_MAIN@EXAMPLE.COM'
-        );
-      const details = plan.map((r) => String(r.detail || '')).join(' | ');
-      assert.match(
-        details,
-        /idx_calls_account_ts\s*\(account_scope_key=\?\s+AND\s+timestamp>\?\s+AND\s+timestamp<\?\)/i
-      );
+      const plan = db.prepare(
+        'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE account_scope_key IN (?, ?) AND timestamp >= ? AND timestamp <= ? '
+        + 'UNION ALL SELECT call_key, payload FROM calls WHERE account_scope_key IN (?, ?) AND timestamp <= 0 '
+        + 'UNION ALL SELECT call_key, payload FROM calls WHERE account_scope_key IN (?, ?) AND timestamp IS NULL'
+      ).all('acct_main@example.com', 'ACCT_MAIN@EXAMPLE.COM', fiveHoursAgo, nowMs, 'acct_main@example.com', 'ACCT_MAIN@EXAMPLE.COM', 'acct_main@example.com', 'ACCT_MAIN@EXAMPLE.COM');
+      const details = plan.map(r => String(r.detail || '')).join(' | ');
+      assert.match(details, /idx_calls_account_ts\s*\(account_scope_key=\?\s+AND\s+timestamp>\?\s+AND\s+timestamp<\?\)/i);
 
       const srcRow = db.prepare('SELECT source FROM calls WHERE call_key = ?').get('win_1');
       assert.equal(srcRow?.source, 'cli');
@@ -137,15 +119,10 @@ test('v1.0.29 切片 1-1: SQLite 窗口下推 UNION ALL 命中复合索引双列
     }
 
     const cliKeys = [];
-    const cliRes = storage.forEachSqliteLedgerCallsBySourceSync(
-      ledgerPath,
-      'cli',
-      (_c, k) => cliKeys.push(k),
-      {
-        includeColdArchive: false,
-        requireHot: true
-      }
-    );
+    const cliRes = storage.forEachSqliteLedgerCallsBySourceSync(ledgerPath, 'cli', (_c, k) => cliKeys.push(k), {
+      includeColdArchive: false,
+      requireHot: true
+    });
     assert.equal(cliRes.ok, true);
     assert.deepEqual(cliKeys, ['win_1']);
   } finally {
@@ -158,51 +135,33 @@ test('v1.0.29 切片 1-2: evaluateQuotaPace 窗口全兼容/秒级时间戳/早�
 
   const sevenDaysMs = 7 * 24 * 3600 * 1000;
   const elapsed4hMs = 4 * 3600 * 1000;
-  const burstPace = core.evaluateQuotaPace(
-    {
-      windowKey: '7d',
-      remainingFraction: 0.6,
-      resetAtMs: nowMs + (sevenDaysMs - elapsed4hMs)
-    },
-    nowMs
-  );
+  const burstPace = core.evaluateQuotaPace({
+    windowKey: '7d',
+    remainingFraction: 0.60,
+    resetAtMs: nowMs + (sevenDaysMs - elapsed4hMs)
+  }, nowMs);
   assert.equal(burstPace.available, true);
   assert.equal(burstPace.tierKey, 'fast');
   assert.ok(Number.isFinite(burstPace.estRunoutMs), '早期重度消耗（>=15%）应给出 estRunoutMs 预警');
-  assert.ok(
-    Math.abs(burstPace.estRunoutMs - 6 * 3600 * 1000) < 60000,
-    `预期约 6h，实际 ${burstPace.estRunoutMs}ms`
-  );
+  assert.ok(Math.abs(burstPace.estRunoutMs - 6 * 3600 * 1000) < 60000, `预期约 6h，实际 ${burstPace.estRunoutMs}ms`);
 
-  const quietEarly = core.evaluateQuotaPace(
-    {
-      windowKey: 'weekly',
-      remainingFraction: 0.95,
-      resetAtMs: nowMs + (sevenDaysMs - elapsed4hMs)
-    },
-    nowMs
-  );
+  const quietEarly = core.evaluateQuotaPace({
+    windowKey: 'weekly',
+    remainingFraction: 0.95,
+    resetAtMs: nowMs + (sevenDaysMs - elapsed4hMs)
+  }, nowMs);
   assert.equal(quietEarly.available, true);
   assert.equal(quietEarly.estRunoutMs, null);
 
-  const secResetPace = core.evaluateQuotaPace(
-    {
-      bucketId: 'quota_five_hour_pool',
-      remainingFraction: 0.5,
-      resetAtMs: Math.floor((nowMs + 2.5 * 3600 * 1000) / 1000)
-    },
-    nowMs
-  );
+  const secResetPace = core.evaluateQuotaPace({
+    bucketId: 'quota_five_hour_pool',
+    remainingFraction: 0.5,
+    resetAtMs: Math.floor((nowMs + 2.5 * 3600 * 1000) / 1000)
+  }, nowMs);
   assert.equal(secResetPace.available, true);
   assert.equal(secResetPace.windowDurationMs, 5 * 3600 * 1000);
   assert.equal(secResetPace.timePct, 50);
-  assert.equal(
-    core.evaluateQuotaPace(
-      { windowKey: 'daily', remainingFraction: 0.5, resetAtMs: nowMs + 3600000 },
-      nowMs
-    ).available,
-    false
-  );
+  assert.equal(core.evaluateQuotaPace({ windowKey: 'daily', remainingFraction: 0.5, resetAtMs: nowMs + 3600000 }, nowMs).available, false);
 
   const exhaustedWithLedger = core.estimateQuotaCapacityFromLedgerSamples({
     accountScopeKey: 'acct_zero@example.com',
@@ -231,41 +190,38 @@ test('v1.0.29 切片 1-2: evaluateQuotaPace 窗口全兼容/秒级时间戳/早�
 });
 
 test('v1.0.29 切片 1-3: 多端对账大小写无关/responseId去重、CLI queryCliUsage 写缓存闭环、scanCliSessions timestampMs 与 companion 原子写', async () => {
-  const recon = core.buildUsageOverviewReconciliation(
-    [
-      {
-        responseId: 'resp_dup_1',
-        source: 'CLI',
-        accountScopeKey: 'ACCT_ELVIS@EXAMPLE.COM',
-        timestampMs: Date.parse('2026-12-14T00:30:00.000Z'),
-        modelExactId: 'claude-opus-5-5',
-        inputTokens: 100000,
-        cacheCreationInputTokens: 200000,
-        cacheReadTokens: 300000,
-        outputTokens: 10000,
-        status: 'final'
-      },
-      {
-        responseId: 'resp_dup_1',
-        source: 'cli',
-        accountScopeKey: 'acct_elvis@example.com',
-        timestampMs: Date.parse('2026-12-14T00:30:00.000Z'),
-        modelExactId: 'claude-opus-5-5',
-        inputTokens: 100000,
-        cacheCreationInputTokens: 200000,
-        cacheReadTokens: 300000,
-        outputTokens: 10000,
-        status: 'final'
-      }
-    ],
+  const recon = core.buildUsageOverviewReconciliation([
     {
+      responseId: 'resp_dup_1',
       source: 'CLI',
+      accountScopeKey: 'ACCT_ELVIS@EXAMPLE.COM',
+      timestampMs: Date.parse('2026-12-14T00:30:00.000Z'),
+      modelExactId: 'claude-opus-5-5',
+      inputTokens: 100000,
+      cacheCreationInputTokens: 200000,
+      cacheReadTokens: 300000,
+      outputTokens: 10000,
+      status: 'final'
+    },
+    {
+      responseId: 'resp_dup_1',
+      source: 'cli',
       accountScopeKey: 'acct_elvis@example.com',
-      startDate: '2026-12-14',
-      endDate: '2026-12-14',
-      tzOffsetMinutes: 480
+      timestampMs: Date.parse('2026-12-14T00:30:00.000Z'),
+      modelExactId: 'claude-opus-5-5',
+      inputTokens: 100000,
+      cacheCreationInputTokens: 200000,
+      cacheReadTokens: 300000,
+      outputTokens: 10000,
+      status: 'final'
     }
-  );
+  ], {
+    source: 'CLI',
+    accountScopeKey: 'acct_elvis@example.com',
+    startDate: '2026-12-14',
+    endDate: '2026-12-14',
+    tzOffsetMinutes: 480
+  });
   assert.equal(recon.requests.total, 1, '无 callId 时应按 responseId 去重防双计');
   assert.equal(recon.tokens.cacheWrite, 200000);
   assert.equal(recon.tokens.grandTotal, 610000);
@@ -284,57 +240,18 @@ test('v1.0.29 切片 1-3: 多端对账大小写无关/responseId去重、CLI que
       todayTokens: 999999
     },
     dailyMap: {
-      '2026-12-13': {
-        total: 600000,
-        input: 100000,
-        cacheWrite: 200000,
-        cache: 250000,
-        output: 50000,
-        steps: 6
-      },
-      '2026-12-14': {
-        total: 400000,
-        input: 100000,
-        cacheWrite: 100000,
-        cache: 150000,
-        output: 50000,
-        steps: 4
-      }
+      '2026-12-13': { total: 600000, input: 100000, cacheWrite: 200000, cache: 250000, output: 50000, steps: 6 },
+      '2026-12-14': { total: 400000, input: 100000, cacheWrite: 100000, cache: 150000, output: 50000, steps: 4 }
     },
     dailyMapBySource: {
-      desktop: {
-        '2026-12-14': {
-          total: 300000,
-          input: 75000,
-          cacheWrite: 75000,
-          cache: 112500,
-          output: 37500,
-          steps: 3
-        }
-      },
-      cli: {
-        '2026-12-14': {
-          total: 100000,
-          input: 25000,
-          cacheWrite: 25000,
-          cache: 37500,
-          output: 12500,
-          steps: 1
-        }
-      },
+      desktop: { '2026-12-14': { total: 300000, input: 75000, cacheWrite: 75000, cache: 112500, output: 37500, steps: 3 } },
+      cli: { '2026-12-14': { total: 100000, input: 25000, cacheWrite: 25000, cache: 37500, output: 12500, steps: 1 } },
       legacyUnallocated: {}
     },
     dailyModelMapBySource: {
       all: {
         '2026-12-14': {
-          'claude-opus-5-5': {
-            total: 400000,
-            input: 100000,
-            cacheWrite: 100000,
-            cache: 150000,
-            output: 50000,
-            steps: 4
-          }
+          'claude-opus-5-5': { total: 400000, input: 100000, cacheWrite: 100000, cache: 150000, output: 50000, steps: 4 }
         }
       }
     },
@@ -352,11 +269,7 @@ test('v1.0.29 切片 1-3: 多端对账大小写无关/responseId去重、CLI que
       _history: fakeHistory
     });
     assert.equal(todayRes.ok, true);
-    assert.equal(
-      todayRes.totals.totalTokens,
-      400000,
-      '自定义 now 应严格按目标日期 dailyMap[todayKey] 核算'
-    );
+    assert.equal(todayRes.totals.totalTokens, 400000, '自定义 now 应严格按目标日期 dailyMap[todayKey] 核算');
     assert.equal(todayRes.totals.cacheCreationTokens, 100000);
     assert.equal(todayRes.topModels[0].cacheCreationTokens, 100000);
 
@@ -414,13 +327,9 @@ test('v1.0.29 切片 1-3: 多端对账大小写无关/responseId去重、CLI que
       nowMs: newerLedgerMs + 10000
     });
     assert.equal(scanRes.ok, true);
-    const matched = scanRes.sessions.find((s) => s.sessionId === sid);
+    const matched = scanRes.sessions.find(s => s.sessionId === sid);
     assert.ok(matched);
-    assert.equal(
-      matched.contextUsedTokens,
-      19000,
-      '更新的 SQLite timestampMs 记录不应被旧 transcript 尾行覆盖'
-    );
+    assert.equal(matched.contextUsedTokens, 19000, '更新的 SQLite timestampMs 记录不应被旧 transcript 尾行覆盖');
     assert.equal(matched.sessionCacheCreationTokens, 3000);
     assert.equal(matched.latestCallMetrics?.stepIndex, 2);
 
@@ -434,7 +343,7 @@ test('v1.0.29 切片 1-3: 多端对账大小写无关/responseId去重、CLI que
     assert.equal(bound?.sessionId, sid);
     cliCompanion.removeProcessSessionBinding(process.pid, { stateDir: tmpDir });
     assert.equal(cliCompanion.getProcessSessionBinding(process.pid, { stateDir: tmpDir }), null);
-    const leftoverTmp = fs.readdirSync(tmpDir).filter((f) => f.includes('.tmp'));
+    const leftoverTmp = fs.readdirSync(tmpDir).filter(f => f.includes('.tmp'));
     assert.deepEqual(leftoverTmp, [], '原子落盘后不应残留临时文件');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

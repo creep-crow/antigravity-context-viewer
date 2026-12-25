@@ -9,41 +9,17 @@ const vm = require('node:vm');
 const rightPaneMod = require('../src/renderer/right-pane-session.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const INSPECTOR_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'context-inspector.js'),
-  'utf8'
-);
+const INSPECTOR_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-inspector.js'), 'utf8');
 
 function createMiniInspectorDom() {
   class MiniClassList {
-    constructor() {
-      this._set = new Set();
-    }
-    _load(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
-    add(...xs) {
-      xs.forEach((x) => x && this._set.add(x));
-    }
-    remove(...xs) {
-      xs.forEach((x) => this._set.delete(x));
-    }
-    contains(x) {
-      return this._set.has(x);
-    }
-    toggle(x, f) {
-      const on = f === undefined ? !this._set.has(x) : Boolean(f);
-      if (on) this._set.add(x);
-      else this._set.delete(x);
-      return on;
-    }
-    toString() {
-      return Array.from(this._set).join(' ');
-    }
+    constructor() { this._set = new Set(); }
+    _load(str) { this._set = new Set(String(str || '').split(/\s+/).filter(Boolean)); }
+    add(...xs) { xs.forEach(x => x && this._set.add(x)); }
+    remove(...xs) { xs.forEach(x => this._set.delete(x)); }
+    contains(x) { return this._set.has(x); }
+    toggle(x, f) { const on = f === undefined ? !this._set.has(x) : Boolean(f); if (on) this._set.add(x); else this._set.delete(x); return on; }
+    toString() { return Array.from(this._set).join(' '); }
   }
 
   function matchSingle(el, sel) {
@@ -72,9 +48,7 @@ function createMiniInspectorDom() {
   }
 
   function matchesSelector(el, selector) {
-    return String(selector)
-      .split(',')
-      .some((part) => matchSingle(el, part));
+    return String(selector).split(',').some(part => matchSingle(el, part));
   }
 
   class MiniElement {
@@ -124,21 +98,13 @@ function createMiniInspectorDom() {
       }
       return this.ownerDocument;
     }
-    get id() {
-      return this._attrs.get('id') || '';
-    }
-    set id(v) {
-      this._attrs.set('id', String(v));
-    }
-    get className() {
-      return this.classList.toString();
-    }
-    set className(v) {
-      this.classList._load(v);
-    }
+    get id() { return this._attrs.get('id') || ''; }
+    set id(v) { this._attrs.set('id', String(v)); }
+    get className() { return this.classList.toString(); }
+    set className(v) { this.classList._load(v); }
     get textContent() {
       if (this.children.length === 0) return this._text;
-      return this._text + this.children.map((c) => c.textContent).join('');
+      return this._text + this.children.map(c => c.textContent).join('');
     }
     set textContent(v) {
       this._text = String(v ?? '');
@@ -206,20 +172,13 @@ function createMiniInspectorDom() {
       this._listeners.get(type)?.delete(fn);
     }
     dispatchEvent(ev) {
-      const e = Object.assign(
-        {
-          target: this,
-          defaultPrevented: false,
-          propagationStopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this.propagationStopped = true;
-          }
-        },
-        ev
-      );
+      const e = Object.assign({
+        target: this,
+        defaultPrevented: false,
+        propagationStopped: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
+      }, ev);
       const set = this._listeners.get(e.type);
       if (set) {
         for (const fn of Array.from(set)) fn(e);
@@ -255,9 +214,7 @@ function createMiniInspectorDom() {
     visibilityState: 'visible',
     activeElement: null,
     _listeners: new Map(),
-    createElement(tag) {
-      return new MiniElement(tag, doc);
-    },
+    createElement(tag) { return new MiniElement(tag, doc); },
     createTextNode(txt) {
       const n = new MiniElement('#text', doc);
       n._text = String(txt ?? '');
@@ -267,10 +224,7 @@ function createMiniInspectorDom() {
       return {
         isFragment: true,
         children: [],
-        appendChild(c) {
-          this.children.push(c);
-          return c;
-        }
+        appendChild(c) { this.children.push(c); return c; }
       };
     },
     addEventListener(type, fn) {
@@ -280,12 +234,8 @@ function createMiniInspectorDom() {
     removeEventListener(type, fn) {
       this._listeners.get(type)?.delete(fn);
     },
-    querySelectorAll(sel) {
-      return doc.root.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.root.querySelector(sel);
-    }
+    querySelectorAll(sel) { return doc.root.querySelectorAll(sel); },
+    querySelector(sel) { return doc.root.querySelector(sel); }
   };
   doc.root = new MiniElement('html', doc);
   doc.head = new MiniElement('head', doc);
@@ -299,12 +249,8 @@ function createMiniInspectorDom() {
       const disp = target?.style?.display || target?._computedDisplay || 'block';
       return { display: disp };
     },
-    requestAnimationFrame(fn) {
-      return setTimeout(fn, 0);
-    },
-    cancelAnimationFrame(id) {
-      clearTimeout(id);
-    }
+    requestAnimationFrame(fn) { return setTimeout(fn, 0); },
+    cancelAnimationFrame(id) { clearTimeout(id); }
   };
   doc.defaultView = win;
 
@@ -320,7 +266,7 @@ function loadContextInspectorVm(overrides = {}) {
     return rec.id;
   };
   const fakeClearInterval = (id) => {
-    const rec = intervals.find((x) => x.id === id);
+    const rec = intervals.find(x => x.id === id);
     if (rec) rec.cleared = true;
   };
   const ctx = {
@@ -574,11 +520,7 @@ test('R25-08: buildUpdateSignature 纳入 cacheWrite 且顶部缓存构成轨道
   assert.equal(cacheStrip0.querySelector('[data-track-seg="cache-write"]'), null);
 
   ctrl.update(makePayload(60000));
-  assert.equal(
-    ctrl.getState().renderCount,
-    2,
-    '仅 cacheWrite 变化时 buildUpdateSignature 应失效并触发重绘'
-  );
+  assert.equal(ctrl.getState().renderCount, 2, '仅 cacheWrite 变化时 buildUpdateSignature 应失效并触发重绘');
 
   const cacheStrip1 = host.querySelector('[data-track="cache"]');
   assert.ok(cacheStrip1);
@@ -654,11 +596,7 @@ test('R25-08: buildUpdateSignature 纳入 cacheWrite 且顶部缓存构成轨道
       }
     ]
   });
-  assert.equal(
-    ctrl.getState().renderCount,
-    countAfterBase + 1,
-    '仅有 snap.cacheWrite 变动时签名仍必须变化'
-  );
+  assert.equal(ctrl.getState().renderCount, countAfterBase + 1, '仅有 snap.cacheWrite 变动时签名仍必须变化');
 
   ctrl.cleanup();
 });
@@ -668,9 +606,7 @@ test('R25-08: tickCacheTimer 容器与 ShadowRoot host 不可见时跳过每秒 
   let fakeNow = 1733500000000;
   const RealDate = Date;
   class FakeDate extends RealDate {
-    static now() {
-      return fakeNow;
-    }
+    static now() { return fakeNow; }
   }
 
   const { ctx, intervals } = loadContextInspectorVm({
@@ -687,39 +623,24 @@ test('R25-08: tickCacheTimer 容器与 ShadowRoot host 不可见时跳过每秒 
     nodeType: 11,
     host: shadowHost,
     children: shadowChildren,
-    appendChild(c) {
-      shadowChildren.push(c);
-      return c;
-    },
+    appendChild(c) { shadowChildren.push(c); return c; },
     querySelector: () => null
   };
   const container = doc.createElement('div');
   container._rootNode = shadowRoot;
 
-  const ctrl = ctx.renderContextInspectorInto(
-    container,
-    {
-      route: 'conv-timer-guard',
-      latest: { actual: 50000, budget: 200000, timestamp: fakeNow - 10000 },
-      turns: [
-        {
-          turnIndex: 1,
-          calls: [
-            {
-              stepIndex: 1,
-              inputTokens: 10000,
-              cacheReadTokens: 40000,
-              outputTokens: 500,
-              timestamp: fakeNow - 10000
-            }
-          ]
-        }
-      ]
-    },
-    { lang: 'zh-CN' }
-  );
+  const ctrl = ctx.renderContextInspectorInto(container, {
+    route: 'conv-timer-guard',
+    latest: { actual: 50000, budget: 200000, timestamp: fakeNow - 10000 },
+    turns: [
+      {
+        turnIndex: 1,
+        calls: [{ stepIndex: 1, inputTokens: 10000, cacheReadTokens: 40000, outputTokens: 500, timestamp: fakeNow - 10000 }]
+      }
+    ]
+  }, { lang: 'zh-CN' });
 
-  const activeInterval = intervals.find((x) => !x.cleared);
+  const activeInterval = intervals.find(x => !x.cleared);
   assert.ok(activeInterval);
   const timerEl = container.querySelector('.om-window');
   assert.ok(timerEl);
@@ -727,13 +648,8 @@ test('R25-08: tickCacheTimer 容器与 ShadowRoot host 不可见时跳过每秒 
   let textWriteCount = 0;
   let storedText = timerEl._text;
   Object.defineProperty(timerEl, 'textContent', {
-    get() {
-      return storedText;
-    },
-    set(v) {
-      textWriteCount += 1;
-      storedText = String(v ?? '');
-    },
+    get() { return storedText; },
+    set(v) { textWriteCount += 1; storedText = String(v ?? ''); },
     configurable: true
   });
 
@@ -803,27 +719,15 @@ test('R25-08: 命令搜索框与底部 Bento 搜索框 keydown Escape 均具备�
     return node;
   };
   for (const id of [
-    'btn-inspector-view-tree',
-    'btn-inspector-view-slices',
-    'ctx-tree-mode-full',
-    'ctx-tree-mode-delta',
-    'btn-inspector-sort-size',
-    'btn-inspector-sort-order',
-    'btn-inspector-sort-name',
-    'ctx-comp-preview-mode-raw',
-    'ctx-comp-preview-mode-render',
-    'ctx-tree-coverage-badge',
-    'ctx-tree-scope-note',
-    'ctx-composition-tree-list',
-    'ctx-slices-list',
-    'ctx-comp-preview-title',
-    'ctx-comp-preview-meta',
-    'ctx-comp-preview-body',
-    'ctx-inspector-attachments',
-    'btn-comp-preview-copy',
-    'ctx-inspector-asst-filters'
-  ])
-    makeEl(id);
+    'btn-inspector-view-tree', 'btn-inspector-view-slices',
+    'ctx-tree-mode-full', 'ctx-tree-mode-delta',
+    'btn-inspector-sort-size', 'btn-inspector-sort-order', 'btn-inspector-sort-name',
+    'ctx-comp-preview-mode-raw', 'ctx-comp-preview-mode-render',
+    'ctx-tree-coverage-badge', 'ctx-tree-scope-note',
+    'ctx-composition-tree-list', 'ctx-slices-list',
+    'ctx-comp-preview-title', 'ctx-comp-preview-meta', 'ctx-comp-preview-body',
+    'ctx-inspector-attachments', 'btn-comp-preview-copy', 'ctx-inspector-asst-filters'
+  ]) makeEl(id);
   const searchInp = makeEl('inp-inspector-search', 'input');
 
   const state = {
@@ -845,30 +749,18 @@ test('R25-08: 命令搜索框与底部 Bento 搜索框 keydown Escape 均具备�
     setPillActive: () => {},
     jumpToStepOrTurn: () => {},
     CTX_COMP_COLOR_MAP: { system: '#5B8DEF' },
-    renderSessionBentoSections: () => {
-      bentoRenderCount += 1;
-    }
+    renderSessionBentoSections: () => { bentoRenderCount += 1; }
   });
 
   const host = doc.createElement('div');
   doc.body.appendChild(host);
-  const ctrl = ctx.renderContextInspectorInto(
-    host,
-    {
-      route: 'conv-ime-guard',
-      latest: { actual: 12000, budget: 100000, timestamp: Date.now() },
-      commandExecutions: [
-        {
-          program: 'npm',
-          command: 'npm test',
-          status: 'ok',
-          durationSec: 1.2,
-          timestamp: Date.now()
-        }
-      ]
-    },
-    { lang: 'zh-CN' }
-  );
+  const ctrl = ctx.renderContextInspectorInto(host, {
+    route: 'conv-ime-guard',
+    latest: { actual: 12000, budget: 100000, timestamp: Date.now() },
+    commandExecutions: [
+      { program: 'npm', command: 'npm test', status: 'ok', durationSec: 1.2, timestamp: Date.now() }
+    ]
+  }, { lang: 'zh-CN' });
 
   let cmdInp = host.querySelector('[data-om-ctx-cmd-search="true"]');
   assert.ok(cmdInp);
@@ -896,12 +788,7 @@ test('R25-08: 命令搜索框与底部 Bento 搜索框 keydown Escape 均具备�
   assert.equal(cmdInp.value, 'npm');
   assert.equal(ctrl.getState().renderCount, rendersAfterCompEnd);
 
-  const evNormalEsc = cmdInp.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 27
-  });
+  const evNormalEsc = cmdInp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 27 });
   assert.equal(evNormalEsc.defaultPrevented, true);
   assert.equal(evNormalEsc.propagationStopped, true);
   assert.equal(host.querySelector('[data-om-ctx-cmd-search="true"]').value, '');
@@ -932,12 +819,7 @@ test('R25-08: 命令搜索框与底部 Bento 搜索框 keydown Escape 均具备�
   assert.equal(searchInp.value, 'prompt');
   assert.equal(bentoRenderCount, bentoAfterCompEnd);
 
-  const bEvEsc = searchInp.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 27
-  });
+  const bEvEsc = searchInp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 27 });
   assert.equal(bEvEsc.defaultPrevented, true);
   assert.equal(bEvEsc.propagationStopped, true);
   assert.equal(searchInp.value, '');

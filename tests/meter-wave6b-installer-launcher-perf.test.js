@@ -88,10 +88,7 @@ test('W6-B-1: createBoundedFileHashCache 按规范化路径 + (mtimeMs, size) �
   assert.equal(readCalls, 1, '规范化后指向同一未变更文件应直接命中缓存');
 
   if (process.platform === 'win32') {
-    assert.equal(
-      normalizeCacheFilePath(f1.toUpperCase(), 'win32'),
-      normalizeCacheFilePath(f1.toLowerCase(), 'win32')
-    );
+    assert.equal(normalizeCacheFilePath(f1.toUpperCase(), 'win32'), normalizeCacheFilePath(f1.toLowerCase(), 'win32'));
     const h1c = cache.computeSha256(f1.toUpperCase(), { rawFs: countingFs });
     assert.equal(h1c, h1a);
     assert.equal(readCalls, 1, 'Windows 路径大小写差异应复用同一缓存项');
@@ -133,11 +130,7 @@ test('W6-B-2: getRendererBuildId / getHostCoreBuildId / getWatchBundleBuildId �
   const pkgFile = path.join(fakeRepo, 'package.json');
   fs.writeFileSync(rendererFile, '/* renderer v1 */\nconsole.log("r1");\n', 'utf8');
   fs.writeFileSync(coreFile, 'module.exports = { v: 1 };\n', 'utf8');
-  fs.writeFileSync(
-    pkgFile,
-    JSON.stringify({ name: 'antigravity-context-viewer', version: '1.0.77' }),
-    'utf8'
-  );
+  fs.writeFileSync(pkgFile, JSON.stringify({ name: 'antigravity-context-viewer', version: '1.0.77' }), 'utf8');
 
   clearBuildIdCaches({ resetStats: true });
   t.after(() => clearBuildIdCaches({ resetStats: true }));
@@ -156,7 +149,7 @@ test('W6-B-2: getRendererBuildId / getHostCoreBuildId / getWatchBundleBuildId �
 
   fs.writeFileSync(rendererFile, '/* renderer v2 updated */\nconsole.log("r2");\n', 'utf8');
   const stR = fs.statSync(rendererFile);
-  fs.utimesSync(rendererFile, stR.mtimeMs / 1000 + 3, stR.mtimeMs / 1000 + 3);
+  fs.utimesSync(rendererFile, (stR.mtimeMs / 1000) + 3, (stR.mtimeMs / 1000) + 3);
   const r3 = getRendererBuildId(rendererFile);
   assert.notEqual(r3, r1, '渲染文件改写后 getRendererBuildId 必须即时重算');
   assert.equal(getFileHashCacheStats().misses, 2);
@@ -171,7 +164,7 @@ test('W6-B-2: getRendererBuildId / getHostCoreBuildId / getWatchBundleBuildId �
 
   fs.writeFileSync(coreFile, 'module.exports = { v: 2, changed: true };\n', 'utf8');
   const stC = fs.statSync(coreFile);
-  fs.utimesSync(coreFile, stC.mtimeMs / 1000 + 3, stC.mtimeMs / 1000 + 3);
+  fs.utimesSync(coreFile, (stC.mtimeMs / 1000) + 3, (stC.mtimeMs / 1000) + 3);
 
   const h2 = getHostCoreBuildId(fakeRepo);
   const w3 = getWatchBundleBuildId(fakeRepo);
@@ -250,16 +243,9 @@ test('W6-B-3: 还原流程清理过期 .tmp 残留、严格校验写盘真实完
   });
 
   assert.throws(
-    () =>
-      atomicReplaceAsarFromVerifiedBackup(
-        backupAsar,
-        targetAsar,
-        expectedBackupSha,
-        corruptOnRenameFs,
-        {
-          rollbackSnapshotPath: snapshotAsar
-        }
-      ),
+    () => atomicReplaceAsarFromVerifiedBackup(backupAsar, targetAsar, expectedBackupSha, corruptOnRenameFs, {
+      rollbackSnapshotPath: snapshotAsar
+    }),
     (err) => {
       assert.equal(err.restoreCode, 'restore_checksum_mismatch');
       assert.equal(err.rolledBack, true, '写后校验失败且提供快照时必须完成原子回滚');
@@ -273,17 +259,10 @@ test('W6-B-3: 还原流程清理过期 .tmp 残留、严格校验写盘真实完
     '回滚后目标文件必须恢复为改写前的完整内容'
   );
 
-  const restoredSha = atomicReplaceAsarFromVerifiedBackup(
-    backupAsar,
-    targetAsar,
-    expectedBackupSha,
-    fs
-  );
+  const restoredSha = atomicReplaceAsarFromVerifiedBackup(backupAsar, targetAsar, expectedBackupSha, fs);
   assert.equal(restoredSha, expectedBackupSha);
   assert.equal(sha256Buffer(fs.readFileSync(targetAsar)), expectedBackupSha);
-  const activeLeftovers = fs
-    .readdirSync(targetDir)
-    .filter((f) => f.includes('.ag-restore-') && f !== path.basename(freshTmp));
+  const activeLeftovers = fs.readdirSync(targetDir).filter(f => f.includes('.ag-restore-') && f !== path.basename(freshTmp));
   assert.deepEqual(activeLeftovers, [], '正常还原后不得残留本次临时文件');
 
   assert.equal(typeof builtinAsar.createPackageWithOptions, 'function');
@@ -308,30 +287,17 @@ test('W6-B-4: launcher-config Windows PowerShell 快捷方式修补与跨平台 
       spawnSyncCalls.push({ cmd, args, opts });
       return {
         status: 0,
-        stdout: JSON.stringify({
-          ok: true,
-          updated: [],
-          configured: ['mock.lnk'],
-          readOnly: [],
-          proxyWrapped: []
-        }),
+        stdout: JSON.stringify({ ok: true, updated: [], configured: ['mock.lnk'], readOnly: [], proxyWrapped: [] }),
         stderr: ''
       };
     }
   });
   assert.equal(okRes.ok, true);
   assert.equal(spawnSyncCalls.length, 1);
-  assert.equal(
-    spawnSyncCalls[0].opts.windowsHide,
-    true,
-    'PowerShell .lnk 修补必须显式设置 windowsHide: true'
-  );
+  assert.equal(spawnSyncCalls[0].opts.windowsHide, true, 'PowerShell .lnk 修补必须显式设置 windowsHide: true');
   assert.equal(spawnSyncCalls[0].opts.timeout, 9000, 'PowerShell .lnk 修补必须携带合理超时时间');
   const wsIdx = spawnSyncCalls[0].args.indexOf('-WindowStyle');
-  assert.ok(
-    wsIdx >= 0 && spawnSyncCalls[0].args[wsIdx + 1] === 'Hidden',
-    'PowerShell 参数必须包含 -WindowStyle Hidden'
-  );
+  assert.ok(wsIdx >= 0 && spawnSyncCalls[0].args[wsIdx + 1] === 'Hidden', 'PowerShell 参数必须包含 -WindowStyle Hidden');
 
   const timeoutRes = configureDesktopLaunchEntries({
     platform: 'win32',
@@ -386,11 +352,7 @@ test('W6-B-4: launcher-config Windows PowerShell 快捷方式修补与跨平台 
   for (const call of relaunchCalls) {
     assert.equal(call.opts.windowsHide, true, `${call.cmd} 必须显式设置 windowsHide: true`);
     assert.equal(typeof call.opts.env, 'object');
-    assert.equal(
-      call.opts.env.cleared,
-      undefined,
-      'env 应为纯环境变量对象而非 stripManagedProxyEnv 包装结构'
-    );
+    assert.equal(call.opts.env.cleared, undefined, 'env 应为纯环境变量对象而非 stripManagedProxyEnv 包装结构');
     assert.equal(call.opts.env.ELECTRON_RUN_AS_NODE, undefined);
   }
 
@@ -466,11 +428,7 @@ test('W6-B-5: runtime-check 运行时版本探测 100% windowsHide: true、超�
   assert.equal(p2.ok, true);
   assert.equal(p2.cached, true);
   assert.equal(probeCalls.length, 1, '相同运行时探测在进程生命周期内应命中缓存');
-  assert.equal(
-    probeCalls[0].opts.windowsHide,
-    true,
-    'runtime-check 子进程必须显式携带 windowsHide: true'
-  );
+  assert.equal(probeCalls[0].opts.windowsHide, true, 'runtime-check 子进程必须显式携带 windowsHide: true');
   assert.equal(probeCalls[0].opts.timeout, 2000, 'runtime-check 子进程必须携带超时保护');
 
   let flakyCount = 0;
@@ -479,25 +437,14 @@ test('W6-B-5: runtime-check 运行时版本探测 100% windowsHide: true、超�
     assert.equal(opts.windowsHide, true);
     assert.ok(opts.timeout >= 300 && opts.timeout <= 15000);
     if (flakyCount === 1) {
-      return {
-        status: null,
-        stdout: '',
-        stderr: '',
-        error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' })
-      };
+      return { status: null, stdout: '', stderr: '', error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }) };
     }
     return { status: 0, stdout: 'Python 3.11.9\n', stderr: '' };
   };
-  const t1 = probeRuntimeCommandVersion('python-flaky', ['--version'], {
-    timeoutMs: 500,
-    _spawnSync: flakySpawn
-  });
+  const t1 = probeRuntimeCommandVersion('python-flaky', ['--version'], { timeoutMs: 500, _spawnSync: flakySpawn });
   assert.equal(t1.ok, false);
   assert.equal(t1.timedOut, true);
-  const t2 = probeRuntimeCommandVersion('python-flaky', ['--version'], {
-    timeoutMs: 500,
-    _spawnSync: flakySpawn
-  });
+  const t2 = probeRuntimeCommandVersion('python-flaky', ['--version'], { timeoutMs: 500, _spawnSync: flakySpawn });
   assert.equal(t2.ok, true);
   assert.equal(t2.version, '3.11.9');
   assert.equal(flakyCount, 2, '超时瞬态失败不应被粘滞缓存');
@@ -520,10 +467,6 @@ test('W6-B-5: runtime-check 运行时版本探测 100% windowsHide: true、超�
   assert.equal(s1.python.version, '3.12.4');
   assert.equal(s2.node.cached, true);
   assert.equal(s2.python.cached, true);
-  assert.equal(
-    sysCalls.length,
-    2,
-    'inspectSystemRuntimes 二次调用应全部命中缓存，不重复拉起 Node/Python 子进程'
-  );
+  assert.equal(sysCalls.length, 2, 'inspectSystemRuntimes 二次调用应全部命中缓存，不重复拉起 Node/Python 子进程');
   assert.ok(getRuntimeProbeCacheStats().hits >= 3);
 });

@@ -54,22 +54,15 @@ function makeFakeIssue(num, extra = {}) {
     state: extra.state || 'open',
     title: extra.title !== undefined ? extra.title : `Topic #${num}`,
     body: extra.body !== undefined ? extra.body : `Body for #${num}`,
-    user: {
-      login: extra.author || 'elvisc06',
-      avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4'
-    },
+    user: { login: extra.author || 'elvisc06', avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4' },
     author_association: 'OWNER',
     labels: extra.labels || [],
     comments: extra.comments ?? 1,
     reactions: { total_count: 2, '+1': 2 },
     created_at: extra.created_at || '2026-12-23T00:00:00Z',
     updated_at: nowIso,
-    html_url:
-      extra.html_url ||
-      `https://github.com/elvisc06/antigravity-context-viewer/${extra.pull_request ? 'pull' : 'issues'}/${num}`,
-    ...(extra.pull_request
-      ? { pull_request: { url: `https://api.github.com/repositories/1079825753/pulls/${num}` } }
-      : {})
+    html_url: extra.html_url || `https://github.com/elvisc06/antigravity-context-viewer/${extra.pull_request ? 'pull' : 'issues'}/${num}`,
+    ...(extra.pull_request ? { pull_request: { url: `https://api.github.com/repositories/1079825753/pulls/${num}` } } : {})
   };
 }
 
@@ -93,25 +86,13 @@ function createMiniDom() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
     _syncToEl() {
       this._el._className = Array.from(this._set).join(' ');
     }
-    add(...cls) {
-      cls.forEach((c) => {
-        if (c) this._set.add(c);
-      });
-      this._syncToEl();
-    }
-    remove(...cls) {
-      cls.forEach((c) => this._set.delete(c));
-      this._syncToEl();
-    }
+    add(...cls) { cls.forEach((c) => { if (c) this._set.add(c); }); this._syncToEl(); }
+    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._syncToEl(); }
     toggle(c, force) {
       if (force === undefined) {
         if (this._set.has(c)) this._set.delete(c);
@@ -121,9 +102,7 @@ function createMiniDom() {
       this._syncToEl();
       return this._set.has(c);
     }
-    contains(c) {
-      return this._set.has(c);
-    }
+    contains(c) { return this._set.has(c); }
   }
 
   class MiniElement {
@@ -139,17 +118,9 @@ function createMiniDom() {
       this._textContent = '';
       this.style = {
         _props: new Map(),
-        setProperty(k, v) {
-          this._props.set(k, String(v));
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._props.get(k) || '';
-        },
-        removeProperty(k) {
-          this._props.delete(k);
-          delete this[k];
-        }
+        setProperty(k, v) { this._props.set(k, String(v)); this[k] = String(v); },
+        getPropertyValue(k) { return this._props.get(k) || ''; },
+        removeProperty(k) { this._props.delete(k); delete this[k]; }
       };
       this.hidden = false;
       this.disabled = false;
@@ -160,15 +131,9 @@ function createMiniDom() {
       this.clientHeight = 400;
       this.isConnected = true;
     }
-    get id() {
-      return this.attributes.get('id') || '';
-    }
-    set id(v) {
-      this.attributes.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
+    get id() { return this.attributes.get('id') || ''; }
+    set id(v) { this.attributes.set('id', String(v || '')); }
+    get className() { return this._className; }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFromString(this._className);
@@ -181,15 +146,9 @@ function createMiniDom() {
       this.children = [];
       this._textContent = String(v == null ? '' : v);
     }
-    setAttribute(k, v) {
-      this.attributes.set(String(k), String(v));
-    }
-    getAttribute(k) {
-      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
-    }
-    removeAttribute(k) {
-      this.attributes.delete(String(k));
-    }
+    setAttribute(k, v) { this.attributes.set(String(k), String(v)); }
+    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
+    removeAttribute(k) { this.attributes.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       if (child.nodeType === 11) {
@@ -213,9 +172,7 @@ function createMiniDom() {
       return child;
     }
     replaceChildren(...nodes) {
-      this.children.forEach((c) => {
-        c.parentElement = null;
-      });
+      this.children.forEach((c) => { c.parentElement = null; });
       this.children = [];
       this._textContent = '';
       nodes.forEach((n) => this.appendChild(n));
@@ -245,14 +202,9 @@ function createMiniDom() {
       return true;
     }
     click() {
-      this.dispatchEvent({
-        type: 'click',
-        target: this,
-        preventDefault() {},
-        stopPropagation() {}
-      });
+      this.dispatchEvent({ type: 'click', target: this, preventDefault() { }, stopPropagation() { } });
     }
-    focus() {}
+    focus() { }
     getBoundingClientRect() {
       return { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600 };
     }
@@ -266,16 +218,11 @@ function createMiniDom() {
       const attrHas = /^\[([^\]]+)\]$/.exec(s);
       if (attrHas) return this.getAttribute(attrHas[1]) !== null;
       const tagAttr = /^([a-z0-9_-]+)\[([^=\]]+)="([^"]*)"\]$/i.exec(s);
-      if (tagAttr)
-        return (
-          this.tagName === tagAttr[1].toUpperCase() && this.getAttribute(tagAttr[2]) === tagAttr[3]
-        );
+      if (tagAttr) return this.tagName === tagAttr[1].toUpperCase() && this.getAttribute(tagAttr[2]) === tagAttr[3];
       return this.tagName === s.toUpperCase();
     }
     _matches(selector) {
-      return String(selector || '')
-        .split(',')
-        .some((part) => this._matchesSimple(part));
+      return String(selector || '').split(',').some((part) => this._matchesSimple(part));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -309,9 +256,7 @@ function createMiniDom() {
       this.parentElement = null;
       this.children = [];
     }
-    contains(node) {
-      return node === this;
-    }
+    contains(node) { return node === this; }
     remove() {
       if (!this.parentElement) return;
       const idx = this.parentElement.children.indexOf(this);
@@ -355,9 +300,7 @@ function createMiniDom() {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener: (t, fn) => {
-      docListeners.get(t)?.delete(fn);
-    }
+    removeEventListener: (t, fn) => { docListeners.get(t)?.delete(fn); }
   };
 
   const winListeners = new Map();
@@ -369,21 +312,15 @@ function createMiniDom() {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener: (t, fn) => {
-      winListeners.get(t)?.delete(fn);
-    },
+    removeEventListener: (t, fn) => { winListeners.get(t)?.delete(fn); },
     getComputedStyle: () => ({ backgroundColor: 'rgb(20, 22, 26)', color: 'rgb(240, 240, 240)' })
   };
 
   const store = new Map();
   const storage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => {
-      store.set(k, String(v));
-    },
-    removeItem: (k) => {
-      store.delete(k);
-    }
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
   };
 
   return { doc, win, storage };
@@ -399,9 +336,7 @@ test('1. 301 Location 自动跟随、canonical 前缀缓存、POST 307 保留与
   const stub = await startLocalStubServer((req, res) => {
     const parsed = new URL(req.url, 'http://127.0.0.1');
     let rawBody = '';
-    req.on('data', (c) => {
-      rawBody += c;
-    });
+    req.on('data', (c) => { rawBody += c; });
     req.on('end', () => {
       requests.push({
         method: req.method,
@@ -422,11 +357,7 @@ test('1. 301 Location 自动跟随、canonical 前缀缓存、POST 307 保留与
         const tail = parsed.pathname.slice(legacyPrefix.length);
         const target = `http://127.0.0.1:${stub.port}/repositories/1079825753${tail}${parsed.search}`;
         if (req.method === 'POST') {
-          res.writeHead(307, {
-            ...rlHeaders,
-            Location: target,
-            'Content-Type': 'application/json'
-          });
+          res.writeHead(307, { ...rlHeaders, Location: target, 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ message: 'Moved', url: target }));
           return;
         }
@@ -449,57 +380,33 @@ test('1. 301 Location 自动跟随、canonical 前缀缓存、POST 307 保留与
           return;
         }
         res.writeHead(200, { ...rlHeaders, 'Content-Type': 'application/json', ETag: etag });
-        res.end(
-          JSON.stringify({
-            id: 1079825753,
-            full_name: 'elvisc06/antigravity-context-viewer',
-            stargazers_count: 4567
-          })
-        );
+        res.end(JSON.stringify({
+          id: 1079825753,
+          full_name: 'elvisc06/antigravity-context-viewer',
+          stargazers_count: 4567
+        }));
         return;
       }
 
       if (parsed.pathname === '/repositories/1079825753/issues' && req.method === 'GET') {
-        res.writeHead(200, {
-          ...rlHeaders,
-          'Content-Type': 'application/json',
-          ETag: 'W/"issues-v1"'
-        });
-        res.end(
-          JSON.stringify([
-            makeFakeIssue(161, { title: '综合讨论大厅' }),
-            makeFakeIssue(201, { title: 'feat: PR demo', pull_request: true })
-          ])
-        );
+        res.writeHead(200, { ...rlHeaders, 'Content-Type': 'application/json', ETag: 'W/"issues-v1"' });
+        res.end(JSON.stringify([
+          makeFakeIssue(161, { title: '综合讨论大厅' }),
+          makeFakeIssue(201, { title: 'feat: PR demo', pull_request: true })
+        ]));
         return;
       }
 
       if (parsed.pathname === '/repositories/1079825753/pulls' && req.method === 'GET') {
-        res.writeHead(200, {
-          ...rlHeaders,
-          'Content-Type': 'application/json',
-          ETag: 'W/"pulls-v1"'
-        });
-        res.end(
-          JSON.stringify([
-            {
-              number: 201,
-              draft: false,
-              merged_at: null,
-              head: { label: 'dev:feat' },
-              base: { ref: 'main' }
-            }
-          ])
-        );
+        res.writeHead(200, { ...rlHeaders, 'Content-Type': 'application/json', ETag: 'W/"pulls-v1"' });
+        res.end(JSON.stringify([
+          { number: 201, draft: false, merged_at: null, head: { label: 'dev:feat' }, base: { ref: 'main' } }
+        ]));
         return;
       }
 
       if (parsed.pathname === '/repositories/1079825753/issues/comments' && req.method === 'GET') {
-        res.writeHead(200, {
-          ...rlHeaders,
-          'Content-Type': 'application/json',
-          ETag: 'W/"recent-v1"'
-        });
+        res.writeHead(200, { ...rlHeaders, 'Content-Type': 'application/json', ETag: 'W/"recent-v1"' });
         res.end(JSON.stringify([makeFakeComment(9001, 161, 'hello 301')]));
         return;
       }
@@ -524,32 +431,19 @@ test('1. 301 Location 自动跟随、canonical 前缀缓存、POST 307 保留与
 
   const idxRes = await fetchCommunityLoungeFeed(
     { mode: 'index', force: true },
-    {
-      apiBaseUrl: stub.baseUrl,
-      skipGhAuthLookup: true,
-      disableOAuthFileStore: true,
-      disableDiskCache: true
-    }
+    { apiBaseUrl: stub.baseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, disableDiskCache: true }
   );
   assert.equal(idxRes.ok, true, '301 重定向必须自动跟随成功');
   assert.equal(idxRes.threads.length, 2);
   assert.equal(idxRes.rateLimit.limit, 60);
   assert.equal(idxRes.rateLimit.remaining, 58);
   assert.equal(idxRes.rateLimit.resetEpochSec, resetEpoch);
-  assert.ok(
-    resolveRepoApiBase(stub.baseUrl).endsWith('/repositories/1079825753'),
-    '必须缓存 canonical repository API 前缀'
-  );
+  assert.ok(resolveRepoApiBase(stub.baseUrl).endsWith('/repositories/1079825753'), '必须缓存 canonical repository API 前缀');
 
   const beforeCount = requests.length;
   const idxRes2 = await fetchCommunityLoungeFeed(
     { mode: 'index', force: true },
-    {
-      apiBaseUrl: stub.baseUrl,
-      skipGhAuthLookup: true,
-      disableOAuthFileStore: true,
-      disableDiskCache: true
-    }
+    { apiBaseUrl: stub.baseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, disableDiskCache: true }
   );
   assert.equal(idxRes2.ok, true);
   const newReqs = requests.slice(beforeCount);
@@ -597,9 +491,7 @@ test('1. 301 Location 自动跟随、canonical 前缀缓存、POST 307 保留与
   assert.equal(star2Reqs[0].path, '/repositories/1079825753');
   assert.equal(star2Reqs[0].headers['if-none-match'], 'W/"repo-stars-4567"');
 
-  const starBlocked = await requestJsonGet(`${stub.baseUrl}/cross-origin-trap`, {
-    useProxy: false
-  });
+  const starBlocked = await requestJsonGet(`${stub.baseUrl}/cross-origin-trap`, { useProxy: false });
   assert.equal(starBlocked.ok, false);
   assert.equal(starBlocked.error, 'redirect_host_blocked');
 });
@@ -612,11 +504,7 @@ test('2. ETag If-None-Match -> HTTP 304 零配额命中缓存（requestGithubJso
   let thread304Hits = 0;
   const stub = await startLocalStubServer((req, res) => {
     const parsed = new URL(req.url, 'http://127.0.0.1');
-    const rlHeaders = {
-      'X-RateLimit-Limit': '60',
-      'X-RateLimit-Remaining': '55',
-      'X-RateLimit-Reset': String(Math.floor(Date.now() / 1000) + 1200)
-    };
+    const rlHeaders = { 'X-RateLimit-Limit': '60', 'X-RateLimit-Remaining': '55', 'X-RateLimit-Reset': String(Math.floor(Date.now() / 1000) + 1200) };
 
     if (parsed.pathname.endsWith('/issues/161')) {
       const etag = 'W/"issue-161-stable"';
@@ -632,11 +520,7 @@ test('2. ETag If-None-Match -> HTTP 304 零配额命中缓存（requestGithubJso
     }
 
     if (parsed.pathname.endsWith('/issues/161/comments')) {
-      res.writeHead(200, {
-        ...rlHeaders,
-        'Content-Type': 'application/json',
-        ETag: 'W/"comments-161-v1"'
-      });
+      res.writeHead(200, { ...rlHeaders, 'Content-Type': 'application/json', ETag: 'W/"comments-161-v1"' });
       res.end(JSON.stringify([makeFakeComment(5001, 161, 'First floor')]));
       return;
     }
@@ -697,12 +581,7 @@ test('2. ETag If-None-Match -> HTTP 304 零配额命中缓存（requestGithubJso
   assert.equal(raw304.etag, 'W/"issue-161-stable"');
   assert.equal(raw304.rateLimit.remaining, 55);
 
-  const baseOpts = {
-    apiBaseUrl: stub.baseUrl,
-    skipGhAuthLookup: true,
-    disableOAuthFileStore: true,
-    disableDiskCache: true
-  };
+  const baseOpts = { apiBaseUrl: stub.baseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, disableDiskCache: true };
   const r1 = await fetchCommunityLoungeFeed({ mode: 'index' }, { ...baseOpts, nowMs: 1_000_000 });
   assert.equal(r1.ok, true);
   const r2 = await fetchCommunityLoungeFeed({ mode: 'index' }, { ...baseOpts, nowMs: 1_030_000 });
@@ -715,16 +594,10 @@ test('2. ETag If-None-Match -> HTTP 304 零配额命中缓存（requestGithubJso
   assert.equal(r3.threads.length, 1);
   assert.ok(issues304Hits >= 1, '增量同步必须携带 If-None-Match 并命中 304');
 
-  const t1 = await fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 161 },
-    { ...baseOpts, nowMs: 1_000_000 }
-  );
+  const t1 = await fetchCommunityLoungeFeed({ mode: 'thread', number: 161 }, { ...baseOpts, nowMs: 1_000_000 });
   assert.equal(t1.ok, true);
   assert.equal(t1.comments.length, 1);
-  const t2 = await fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 161 },
-    { ...baseOpts, nowMs: 1_020_000 }
-  );
+  const t2 = await fetchCommunityLoungeFeed({ mode: 'thread', number: 161 }, { ...baseOpts, nowMs: 1_020_000 });
   assert.equal(t2.ok, true);
   assert.equal(t2.notModified, true);
   assert.equal(t2.status, 304);
@@ -755,33 +628,17 @@ test('3. 403 Rate Limit 识别 rate_limited + 倒计时元数据 + 重启后返�
       return;
     }
     if (parsed.pathname.endsWith('/issues')) {
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        'X-RateLimit-Limit': '60',
-        'X-RateLimit-Remaining': '40'
-      });
-      res.end(
-        JSON.stringify([
-          makeFakeIssue(161, { title: '综合讨论大厅', comments: 5 }),
-          makeFakeIssue(305, { title: 'Bug report', comments: 2 }),
-          makeFakeIssue(306, { title: 'PR fix', pull_request: true, comments: 1 })
-        ])
-      );
+      res.writeHead(200, { 'Content-Type': 'application/json', 'X-RateLimit-Limit': '60', 'X-RateLimit-Remaining': '40' });
+      res.end(JSON.stringify([
+        makeFakeIssue(161, { title: '综合讨论大厅', comments: 5 }),
+        makeFakeIssue(305, { title: 'Bug report', comments: 2 }),
+        makeFakeIssue(306, { title: 'PR fix', pull_request: true, comments: 1 })
+      ]));
       return;
     }
     if (parsed.pathname.endsWith('/pulls')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify([
-          {
-            number: 306,
-            draft: false,
-            merged_at: null,
-            head: { label: 'u:fix' },
-            base: { ref: 'main' }
-          }
-        ])
-      );
+      res.end(JSON.stringify([{ number: 306, draft: false, merged_at: null, head: { label: 'u:fix' }, base: { ref: 'main' } }]));
       return;
     }
     if (parsed.pathname.endsWith('/issues/comments')) {
@@ -805,10 +662,7 @@ test('3. 403 Rate Limit 识别 rate_limited + 倒计时元数据 + 重启后返�
     disableOAuthFileStore: true
   };
 
-  const first = await fetchCommunityLoungeFeed(
-    { mode: 'index' },
-    { ...opts, nowMs: 1_700_000_000_000 }
-  );
+  const first = await fetchCommunityLoungeFeed({ mode: 'index' }, { ...opts, nowMs: 1_700_000_000_000 });
   assert.equal(first.ok, true);
   assert.equal(first.threads.length, 3);
   const cacheFile = path.join(tmpStateDir, COMMUNITY_HUB_THREADS_CACHE_FILENAME);
@@ -818,10 +672,7 @@ test('3. 403 Rate Limit 识别 rate_limited + 倒计时元数据 + 重启后返�
   clearCommunityLoungeFeedCache();
   mode = 'rate_limited';
 
-  const rlRes = await fetchCommunityLoungeFeed(
-    { mode: 'index' },
-    { ...opts, nowMs: 1_700_000_060_000 }
-  );
+  const rlRes = await fetchCommunityLoungeFeed({ mode: 'index' }, { ...opts, nowMs: 1_700_000_060_000 });
   assert.equal(rlRes.ok, false);
   assert.equal(rlRes.errorCategory, 'rate_limited');
   assert.equal(rlRes.rateLimit.limit, 60);
@@ -835,10 +686,7 @@ test('3. 403 Rate Limit 识别 rate_limited + 倒计时元数据 + 重启后返�
   assert.equal(rlRes.stats.openPrsCount, 1);
   assert.equal(rlRes.loungeIssue?.number, 161);
 
-  const rlThread = await fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 305 },
-    { ...opts, nowMs: 1_700_000_061_000 }
-  );
+  const rlThread = await fetchCommunityLoungeFeed({ mode: 'thread', number: 305 }, { ...opts, nowMs: 1_700_000_061_000 });
   assert.equal(rlThread.ok, false);
   assert.equal(rlThread.errorCategory, 'rate_limited');
   assert.equal(rlThread.cachedFallback, true);
@@ -916,12 +764,7 @@ test('4. 401 识别 auth_expired 并自动剥离过期 Token 无感降级匿名�
 
   const idxRes = await fetchCommunityLoungeFeed(
     { mode: 'index', githubToken: 'ghp_expired_1234567890' },
-    {
-      apiBaseUrl: stub.baseUrl,
-      skipGhAuthLookup: true,
-      disableOAuthFileStore: true,
-      disableDiskCache: true
-    }
+    { apiBaseUrl: stub.baseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, disableDiskCache: true }
   );
   assert.equal(idxRes.ok, true, '过期 token 401 时读接口必须无感回退匿名只读成功');
   assert.equal(idxRes.authExpired, true);
@@ -932,43 +775,27 @@ test('4. 401 识别 auth_expired 并自动剥离过期 Token 无感降级匿名�
 
   const thRes = await fetchCommunityLoungeFeed(
     { mode: 'thread', number: 161, githubToken: 'ghp_expired_1234567890' },
-    {
-      apiBaseUrl: stub.baseUrl,
-      skipGhAuthLookup: true,
-      disableOAuthFileStore: true,
-      disableDiskCache: true
-    }
+    { apiBaseUrl: stub.baseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, disableDiskCache: true }
   );
   assert.equal(thRes.ok, true);
   assert.equal(thRes.authExpired, true);
   assert.equal(thRes.degradedToAnonymous, true);
   assert.equal(thRes.errorCategory, 'auth_expired');
   assert.equal(thRes.comments.length, 1);
-  assert.ok(
-    authHeadersSeen.some((x) => x.auth === ''),
-    '必须发起剥离 Authorization 的匿名重试请求'
-  );
+  assert.ok(authHeadersSeen.some((x) => x.auth === ''), '必须发起剥离 Authorization 的匿名重试请求');
 });
 
 test('5. 网络断开 (ECONNREFUSED) 与 502 网关异常识别 network_offline 且正确附带缓存兜底', async (t) => {
   clearCommunityLoungeFeedCache();
   clearCanonicalRepoApiCache();
 
-  const deadStub = await startLocalStubServer((_req, res) => {
-    res.end();
-  });
+  const deadStub = await startLocalStubServer((_req, res) => { res.end(); });
   const deadBaseUrl = deadStub.baseUrl;
   await deadStub.close();
 
   const offlineRes = await fetchCommunityLoungeFeed(
     { mode: 'index' },
-    {
-      apiBaseUrl: deadBaseUrl,
-      skipGhAuthLookup: true,
-      disableOAuthFileStore: true,
-      disableDiskCache: true,
-      timeoutMs: 1500
-    }
+    { apiBaseUrl: deadBaseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, disableDiskCache: true, timeoutMs: 1500 }
   );
   assert.equal(offlineRes.ok, false);
   assert.equal(offlineRes.errorCategory, 'network_offline');
@@ -978,20 +805,13 @@ test('5. 网络断开 (ECONNREFUSED) 与 502 网关异常识别 network_offline 
     res.writeHead(502, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ message: 'Bad Gateway' }));
   });
-  t.after(async () => {
-    await err502Stub.close();
-  });
+  t.after(async () => { await err502Stub.close(); });
 
-  const gwRes = await requestGithubJsonAsync({
-    url: `${err502Stub.baseUrl}/repos/${COMMUNITY_REPO_OWNER}/${COMMUNITY_REPO_NAME}/issues`
-  });
+  const gwRes = await requestGithubJsonAsync({ url: `${err502Stub.baseUrl}/repos/${COMMUNITY_REPO_OWNER}/${COMMUNITY_REPO_NAME}/issues` });
   assert.equal(gwRes.ok, false);
   assert.equal(gwRes.status, 502);
   assert.equal(gwRes.errorCategory, 'network_offline');
-  assert.equal(
-    classifyGithubErrorCategory({ ok: false, status: 503, headers: {} }),
-    'network_offline'
-  );
+  assert.equal(classifyGithubErrorCategory({ ok: false, status: 503, headers: {} }), 'network_offline');
   assert.equal(parseGithubRateLimitHeaders({ 'Retry-After': '120' }, 1_000_000).retryAfterSec, 120);
 });
 
@@ -1011,62 +831,13 @@ test('6. 前端三态提示、倒计时格式化、指数退避、缓存零清�
   assert.equal(CommunityLounge.formatCountdownMmSs(125), '02:05');
   assert.equal(CommunityLounge.formatCountdownMmSs(0), '00:00');
   const noJitter = () => 0.5;
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: null,
-      retryAttempt: 0,
-      randomFn: noJitter
-    }),
-    30000
-  );
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: 'network_offline',
-      retryAttempt: 1,
-      randomFn: noJitter
-    }),
-    15000
-  );
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: 'network_offline',
-      retryAttempt: 2,
-      randomFn: noJitter
-    }),
-    30000
-  );
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: 'network_offline',
-      retryAttempt: 3,
-      randomFn: noJitter
-    }),
-    60000
-  );
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: 'network_offline',
-      retryAttempt: 4,
-      randomFn: noJitter
-    }),
-    120000
-  );
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: 'network_offline',
-      retryAttempt: 5,
-      randomFn: noJitter
-    }),
-    300000
-  );
-  assert.equal(
-    CommunityLounge.computeAutoSyncBackoffDelayMs({
-      errorCategory: 'network_offline',
-      retryAttempt: 9,
-      randomFn: noJitter
-    }),
-    300000
-  );
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: null, retryAttempt: 0, randomFn: noJitter }), 30000);
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: 'network_offline', retryAttempt: 1, randomFn: noJitter }), 15000);
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: 'network_offline', retryAttempt: 2, randomFn: noJitter }), 30000);
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: 'network_offline', retryAttempt: 3, randomFn: noJitter }), 60000);
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: 'network_offline', retryAttempt: 4, randomFn: noJitter }), 120000);
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: 'network_offline', retryAttempt: 5, randomFn: noJitter }), 300000);
+  assert.equal(CommunityLounge.computeAutoSyncBackoffDelayMs({ errorCategory: 'network_offline', retryAttempt: 9, randomFn: noJitter }), 300000);
 
   const rlDelay = CommunityLounge.computeAutoSyncBackoffDelayMs({
     errorCategory: 'rate_limited',
@@ -1077,18 +848,8 @@ test('6. 前端三态提示、倒计时格式化、指数退避、缓存零清�
   });
   assert.equal(rlDelay, 101500, '限流应等待至 resetEpochSec + 1.5s 缓冲而非 15s 狂刷');
 
-  assert.equal(
-    CommunityLounge.SAFE_URL_RE.test(
-      'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161'
-    ),
-    true
-  );
-  assert.equal(
-    CommunityLounge.SAFE_URL_RE.test(
-      'https://github.com/elvisc06/antigravity-context-viewer/issues/161'
-    ),
-    true
-  );
+  assert.equal(CommunityLounge.SAFE_URL_RE.test('https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161'), true);
+  assert.equal(CommunityLounge.SAFE_URL_RE.test('https://github.com/elvisc06/antigravity-context-viewer/issues/161'), true);
 
   {
     const { doc, win, storage } = createMiniDom();
@@ -1117,11 +878,7 @@ test('6. 前端三态提示、倒计时格式化、指数退避、缓存零清�
     assert.ok(rightGuide, '纯首次冷启动断网时右栏必须显示统一离线引导卡');
     assert.equal(rightGuide.getAttribute('data-error-category'), 'network_offline');
     assert.equal(pg.querySelector('.ag-cl-op-card'), null, '严禁伪造绿色 Issue #161 Open 幽灵空壳');
-    assert.equal(
-      pg.textContent.includes('主楼暂无补充说明'),
-      false,
-      '冷启动断网严禁出现虚假主楼空壳文案'
-    );
+    assert.equal(pg.textContent.includes('主楼暂无补充说明'), false, '冷启动断网严禁出现虚假主楼空壳文案');
     assert.equal(pg.textContent.includes('#161 (#161)'), false);
     const resBar = pg.querySelector('[data-testid="ag-cl-resilience-bar"]');
     assert.equal(resBar.hidden, false);

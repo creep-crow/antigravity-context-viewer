@@ -70,18 +70,7 @@ function makePoolSnapshot(pools, fetchedAtMs = Date.now()) {
   };
 }
 
-function makeStandardQuotaSnap(
-  {
-    g5h = 0.8,
-    g7d = 0.8,
-    c5h = 0.8,
-    c7d = 0.8,
-    helium5h = null,
-    carbon7d = null,
-    argon5h = null
-  } = {},
-  nowMs = Date.now()
-) {
+function makeStandardQuotaSnap({ g5h = 0.8, g7d = 0.8, c5h = 0.8, c7d = 0.8, helium5h = null, carbon7d = null, argon5h = null } = {}, nowMs = Date.now()) {
   const futureIso = new Date(nowMs + 3600 * 1000).toISOString();
   const pools = [
     {
@@ -115,12 +104,7 @@ function makeStandardQuotaSnap(
       poolKey: 'carbon',
       title: 'Gemini Carbon',
       buckets: [
-        {
-          windowKey: 'weekly',
-          windowShort: '7d',
-          remainingFraction: carbon7d,
-          resetTimeIso: futureIso
-        }
+        { windowKey: 'weekly', windowShort: '7d', remainingFraction: carbon7d, resetTimeIso: futureIso }
       ]
     });
   }
@@ -140,17 +124,9 @@ async function createHostAsarFixture(asarPath, hostVersion = '2.43.1') {
   const stageDir = makeTempDir('ag-w11-pro4-asar-stage-');
   try {
     fs.mkdirSync(path.join(stageDir, 'dist'), { recursive: true });
-    fs.writeFileSync(
-      path.join(stageDir, 'package.json'),
-      JSON.stringify({ name: 'antigravity', version: hostVersion }),
-      'utf8'
-    );
+    fs.writeFileSync(path.join(stageDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: hostVersion }), 'utf8');
     fs.writeFileSync(path.join(stageDir, 'dist', 'utils.js'), SAMPLE_HOST_UTILS, 'utf8');
-    fs.writeFileSync(
-      path.join(stageDir, 'dist', 'preload.js'),
-      '"use strict";\nconst electron_1 = require("electron");\n',
-      'utf8'
-    );
+    fs.writeFileSync(path.join(stageDir, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
     fs.mkdirSync(path.dirname(asarPath), { recursive: true });
     await builtinAsar.createPackage(stageDir, asarPath);
     return asarPath;
@@ -196,9 +172,7 @@ function makeWinRegistryStub(initialCommand = null) {
     const op = String(args[0] || '').toLowerCase();
     if (cmd === 'reg' && op === 'query') {
       if (!registeredCmd) {
-        const err = new Error(
-          'ERROR: The system was unable to find the specified registry key or value.'
-        );
+        const err = new Error('ERROR: The system was unable to find the specified registry key or value.');
         err.stderr = err.message;
         throw err;
       }
@@ -232,10 +206,7 @@ test('R11-07 1: evaluateAutoSwitch 进程内单飞复用锁防止并发重复切
 
   mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra' });
   mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb' });
-  await mgr.refreshAccountQuota('b@example.com', {
-    mockQuotaSnapshot: makeStandardQuotaSnap({ g5h: 0.9 }, nowMs),
-    nowMs
-  });
+  await mgr.refreshAccountQuota('b@example.com', { mockQuotaSnapshot: makeStandardQuotaSnap({ g5h: 0.9 }, nowMs), nowMs });
   const cfgRes = mgr.updateAutoSwitchConfig({
     enabled: true,
     targets: ['shared_gemini_main:5h'],
@@ -248,9 +219,7 @@ test('R11-07 1: evaluateAutoSwitch 进程内单飞复用锁防止并发重复切
 
   let switchCalls = 0;
   let releaseSwitch;
-  const gate = new Promise((resolve) => {
-    releaseSwitch = resolve;
-  });
+  const gate = new Promise((resolve) => { releaseSwitch = resolve; });
   const switchFn = async (targetEmail) => {
     switchCalls += 1;
     await gate;
@@ -291,10 +260,7 @@ test('R11-07 2: 瞬态并发忙/锁冲突/取消重启归入非致命跳过且�
 
   mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra' });
   mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb' });
-  await mgr.refreshAccountQuota('b@example.com', {
-    mockQuotaSnapshot: makeStandardQuotaSnap({ g5h: 0.9 }, nowMs),
-    nowMs
-  });
+  await mgr.refreshAccountQuota('b@example.com', { mockQuotaSnapshot: makeStandardQuotaSnap({ g5h: 0.9 }, nowMs), nowMs });
   mgr.updateAutoSwitchConfig({
     enabled: true,
     targets: ['shared_gemini_main:5h'],
@@ -305,32 +271,11 @@ test('R11-07 2: 瞬态并发忙/锁冲突/取消重启归入非致命跳过且�
   });
 
   const transientCases = [
-    {
-      name: 'busy_flag',
-      res: { ok: false, busy: true, reason: 'concurrent_in_flight', error: '已有切号任务正在执行' }
-    },
-    {
-      name: 'locked_flag',
-      res: {
-        ok: false,
-        busy: true,
-        locked: true,
-        reason: 'switch_lock_busy',
-        error: '另一窗口正在切号'
-      }
-    },
-    {
-      name: 'cancelled_flag',
-      res: { ok: false, cancelled: true, reason: 'user_cancelled_restart', error: '已取消重启' }
-    },
-    {
-      name: 'restart_pending_reason',
-      res: { ok: false, reason: 'restart_pending', error: '正在等待客户端重启' }
-    },
-    {
-      name: 'concurrent_reason_only',
-      res: { ok: false, reason: 'concurrent_in_flight', error: '并发中' }
-    },
+    { name: 'busy_flag', res: { ok: false, busy: true, reason: 'concurrent_in_flight', error: '已有切号任务正在执行' } },
+    { name: 'locked_flag', res: { ok: false, busy: true, locked: true, reason: 'switch_lock_busy', error: '另一窗口正在切号' } },
+    { name: 'cancelled_flag', res: { ok: false, cancelled: true, reason: 'user_cancelled_restart', error: '已取消重启' } },
+    { name: 'restart_pending_reason', res: { ok: false, reason: 'restart_pending', error: '正在等待客户端重启' } },
+    { name: 'concurrent_reason_only', res: { ok: false, reason: 'concurrent_in_flight', error: '并发中' } },
     { name: 'lock_reason_only', res: { ok: false, reason: 'switch_lock_busy', error: '锁忙' } }
   ];
 
@@ -358,11 +303,7 @@ test('R11-07 2: 瞬态并发忙/锁冲突/取消重启归入非致命跳过且�
     syncState: 'fresh',
     skipCandidateRefresh: true,
     nowMs: nowMs + 20000,
-    switchFn: async () => ({
-      ok: false,
-      reason: 'credential_write_failed',
-      error: 'fatal write error'
-    })
+    switchFn: async () => ({ ok: false, reason: 'credential_write_failed', error: 'fatal write error' })
   });
   assert.equal(fatalRes.ok, false);
   assert.equal(fatalRes.action, 'switch_failed_halted');
@@ -384,21 +325,12 @@ test('R11-07 3: switchCommitEpoch 双重校验阻止慢速在途旧号 hostFetch
 
   mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra' });
   mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb' });
-  mgr.syncActiveHostQuotaSnapshot(
-    { ok: true, email: 'a@example.com', snapshot: makeStandardQuotaSnap({ g5h: 0.5 }, nowMs) },
-    'a@example.com',
-    { nowMs }
-  );
-  await mgr.refreshAccountQuota('b@example.com', {
-    mockQuotaSnapshot: makeStandardQuotaSnap({ g5h: 0.95 }, nowMs),
-    nowMs
-  });
+  mgr.syncActiveHostQuotaSnapshot({ ok: true, email: 'a@example.com', snapshot: makeStandardQuotaSnap({ g5h: 0.5 }, nowMs) }, 'a@example.com', { nowMs });
+  await mgr.refreshAccountQuota('b@example.com', { mockQuotaSnapshot: makeStandardQuotaSnap({ g5h: 0.95 }, nowMs), nowMs });
 
   const epochBeforeSwitch = mgr.getSwitchCommitEpoch();
   let resolveSlowFetch;
-  const slowFetchPromise = new Promise((resolve) => {
-    resolveSlowFetch = resolve;
-  });
+  const slowFetchPromise = new Promise((resolve) => { resolveSlowFetch = resolve; });
 
   const inFlightRefresh = mgr.refreshAccountQuota('a@example.com', {
     nowMs: nowMs + 100,
@@ -412,10 +344,7 @@ test('R11-07 3: switchCommitEpoch 双重校验阻止慢速在途旧号 hostFetch
   });
   assert.equal(swRes.ok, true);
   assert.equal(mgr.loadStore().activeAccountEmail, 'b@example.com');
-  assert.ok(
-    mgr.getSwitchCommitEpoch() > epochBeforeSwitch,
-    '切号提交后 switchCommitEpoch 必须单调递增'
-  );
+  assert.ok(mgr.getSwitchCommitEpoch() > epochBeforeSwitch, '切号提交后 switchCommitEpoch 必须单调递增');
 
   resolveSlowFetch({
     ok: true,
@@ -431,16 +360,8 @@ test('R11-07 3: switchCommitEpoch 双重校验阻止慢速在途旧号 hostFetch
   assert.equal(refreshOutcome.reason, 'active_account_switched_during_refresh');
 
   const storeAfter = mgr.loadStore();
-  assert.equal(
-    storeAfter.activeAccountEmail,
-    'b@example.com',
-    '过时旧号快照绝不可把 activeAccountEmail 回滚回旧账号'
-  );
-  assert.equal(
-    storeAfter.accounts['a@example.com'].quotaSnapshot.pools[0].buckets[0].remainingFraction,
-    0.5,
-    '被丢弃的过时快照不得落盘覆盖旧号'
-  );
+  assert.equal(storeAfter.activeAccountEmail, 'b@example.com', '过时旧号快照绝不可把 activeAccountEmail 回滚回旧账号');
+  assert.equal(storeAfter.accounts['a@example.com'].quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.5, '被丢弃的过时快照不得落盘覆盖旧号');
 
   const mismatchedEmailRes = await mgr.refreshAccountQuota('b@example.com', {
     nowMs: nowMs + 300,
@@ -518,10 +439,7 @@ test('R11-08 4: 放行 2.43.1 动态独立配额池键名并排除企业无桶�
   mgr1.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra' });
   mgr1.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb' });
   await mgr1.refreshAccountQuota('b@example.com', {
-    mockQuotaSnapshot: makeStandardQuotaSnap(
-      { helium5h: 0.9, carbon7d: 0.85, argon5h: 0.8 },
-      nowMs
-    ),
+    mockQuotaSnapshot: makeStandardQuotaSnap({ helium5h: 0.9, carbon7d: 0.85, argon5h: 0.8 }, nowMs),
     nowMs
   });
 
@@ -543,11 +461,7 @@ test('R11-08 4: 放行 2.43.1 动态独立配额池键名并排除企业无桶�
     restartLanguageServers: async () => ({ ok: true })
   });
   const reloaded = mgr2.loadStore();
-  assert.deepEqual(
-    reloaded.autoSwitch.targets,
-    ['helium:5h', 'carbon:7d', 'argon:5h'],
-    'loadStore 重载后必须完整保留 2.43.1 独立池切号规则'
-  );
+  assert.deepEqual(reloaded.autoSwitch.targets, ['helium:5h', 'carbon:7d', 'argon:5h'], 'loadStore 重载后必须完整保留 2.43.1 独立池切号规则');
   assert.equal(reloaded.autoSwitch.poolKey, 'helium');
   assert.equal(reloaded.autoSwitch.windowKey, '5h');
 
@@ -557,10 +471,7 @@ test('R11-08 4: 放行 2.43.1 动态独立配额池键名并排除企业无桶�
 
   const evalRes = await mgr2.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makeStandardQuotaSnap(
-      { helium5h: 0.08, carbon7d: 0.8, argon5h: 0.8 },
-      nowMs + 5000
-    ),
+    activeSnapshot: makeStandardQuotaSnap({ helium5h: 0.08, carbon7d: 0.8, argon5h: 0.8 }, nowMs + 5000),
     syncState: 'fresh',
     skipCandidateRefresh: true,
     skipTokenRefresh: true,
@@ -596,13 +507,7 @@ test('HostGuard 双模共存状态口径对齐: 双模共存返回 healthy/dual_
   assert.equal(pureOv.supportBoundary.diskPatchPolicy, 'official_plugin_managed');
 
   await createHostAsarFixture(asarPath, '2.43.1');
-  await install({
-    path: asarPath,
-    stateDir: dualStateDir,
-    noHotInject: true,
-    pureMeterOnly: true,
-    skipGuardRefresh: true
-  });
+  await install({ path: asarPath, stateDir: dualStateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
   const targetKey = computeAsarTargetKey(asarPath);
   const cfg = loadModulesConfig({ stateDir: dualStateDir, platform: 'win32' });
   cfg.modules.hostGuard = {
@@ -621,14 +526,10 @@ test('HostGuard 双模共存状态口径对齐: 双模共存返回 healthy/dual_
   });
   assert.equal(lockRes.acquired, true);
   t.after(() => {
-    try {
-      lockRes.release();
-    } catch {}
+    try { lockRes.release(); } catch {}
   });
 
-  const dualReg = makeWinRegistryStub(
-    `wscript.exe //B "${path.join(dualStateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME)}"`
-  );
+  const dualReg = makeWinRegistryStub(`wscript.exe //B "${path.join(dualStateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME)}"`);
   const dualOv = hostGuard.getHostGuardOverview({
     stateDir: dualStateDir,
     platform: 'win32',
@@ -661,25 +562,12 @@ test('HostGuard 磁盘补丁落后于 live-runtime 时锁定时静默等待、�
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
   await createHostAsarFixture(asarPath, '2.43.1');
-  await install({
-    path: asarPath,
-    stateDir,
-    noHotInject: true,
-    pureMeterOnly: true,
-    skipGuardRefresh: true
-  });
+  await install({ path: asarPath, stateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
   await downgradeInstalledAsarEmbeddedVersion(asarPath, stateDir, '1.1.34');
-  fs.writeFileSync(
-    path.join(stateDir, 'live-runtime', '.runtime-manifest.json'),
-    JSON.stringify(
-      {
-        version: PROJECT_VERSION,
-        updatedAt: new Date().toISOString()
-      },
-      null,
-      2
-    )
-  );
+  fs.writeFileSync(path.join(stateDir, 'live-runtime', '.runtime-manifest.json'), JSON.stringify({
+    version: PROJECT_VERSION,
+    updatedAt: new Date().toISOString()
+  }, null, 2));
 
   const inspectedBefore = hostRecovery.inspectHostRecoveryState({
     asarPath,
@@ -706,14 +594,8 @@ test('HostGuard 磁盘补丁落后于 live-runtime 时锁定时静默等待、�
     _isHostRunning: async () => true,
     _isInstallerRunning: async () => false,
     _probeFileWritable: () => ({ unlocked: false, locked: true, reason: 'EBUSY' }),
-    _sendNotification: (rec) => {
-      notifications.push(rec);
-      return { ok: true };
-    },
-    _recoverHost: async () => {
-      recoverCalls += 1;
-      return { ok: true, action: 'recovered' };
-    }
+    _sendNotification: (rec) => { notifications.push(rec); return { ok: true }; },
+    _recoverHost: async () => { recoverCalls += 1; return { ok: true, action: 'recovered' }; }
   });
   assert.equal(lockedTick.ok, true);
   assert.equal(lockedTick.action, 'waiting_for_host_unlock');
@@ -737,10 +619,7 @@ test('HostGuard 磁盘补丁落后于 live-runtime 时锁定时静默等待、�
     ignoreGuardLockOwnership: true,
     _isHostRunning: async () => false,
     _isInstallerRunning: async () => false,
-    _sendNotification: (rec) => {
-      notifications.push(rec);
-      return { ok: true };
-    }
+    _sendNotification: (rec) => { notifications.push(rec); return { ok: true }; }
   });
 
   assert.equal(unlockedTick.ok, true);

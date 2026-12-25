@@ -73,85 +73,59 @@ test('Round 26-1: SQLite 窗口/来源下推命中 B-Tree 索引、兼容大写 
     const db = new DatabaseSync(sqlitePath, { readOnly: true });
     try {
       const planSource = db
-        .prepare(
-          "EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE source IN ('cli','CLI','Cli')"
-        )
+        .prepare("EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE source IN ('cli','CLI','Cli')")
         .all()
-        .map((r) => String(r.detail || ''))
+        .map(r => String(r.detail || ''))
         .join(' | ');
-      assert.match(
-        planSource,
-        /USING INDEX idx_calls_source/i,
-        `来源下推必须走 idx_calls_source，实际: ${planSource}`
-      );
+      assert.match(planSource, /USING INDEX idx_calls_source/i, `来源下推必须走 idx_calls_source，实际: ${planSource}`);
 
       const planWindow = db
-        .prepare(
-          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE account_scope_key IN (?,?) AND ((timestamp >= ? AND timestamp <= ?) OR timestamp IS NULL OR timestamp <= 0)'
-        )
+        .prepare('EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE account_scope_key IN (?,?) AND ((timestamp >= ? AND timestamp <= ?) OR timestamp IS NULL OR timestamp <= 0)')
         .all(scopeLower, scopeUpper, nowMs - 3600_000, nowMs)
-        .map((r) => String(r.detail || ''))
+        .map(r => String(r.detail || ''))
         .join(' | ');
-      assert.match(
-        planWindow,
-        /USING INDEX idx_calls_account/i,
-        `窗口下推必须走 account 索引，实际: ${planWindow}`
-      );
+      assert.match(planWindow, /USING INDEX idx_calls_account/i, `窗口下推必须走 account 索引，实际: ${planWindow}`);
     } finally {
       db.close();
     }
 
     const winKeys = [];
-    const winRes = storage.forEachSqliteLedgerCallsInWindowSync(
-      ledgerJsonPath,
-      {
-        accountScopeKey: scopeLower,
-        startMs: nowMs - 3600_000,
-        endMs: nowMs
-      },
-      (_call, key) => winKeys.push(key)
-    );
+    const winRes = storage.forEachSqliteLedgerCallsInWindowSync(ledgerJsonPath, {
+      accountScopeKey: scopeLower,
+      startMs: nowMs - 3600_000,
+      endMs: nowMs
+    }, (_call, key) => winKeys.push(key));
     assert.equal(winRes.ok, true);
     assert.deepEqual(winKeys.sort(), ['c-legacy-zero-ts', 'c-upper-ts']);
 
     const cliKeys = [];
-    const cliRes = storage.forEachSqliteLedgerCallsBySourceSync(
-      ledgerJsonPath,
-      'CLI',
-      (_call, key) => cliKeys.push(key)
-    );
+    const cliRes = storage.forEachSqliteLedgerCallsBySourceSync(ledgerJsonPath, 'CLI', (_call, key) => cliKeys.push(key));
     assert.equal(cliRes.ok, true);
     assert.deepEqual(cliKeys, ['c-upper-ts']);
 
     const epochBefore = storage.getSqliteWriteEpoch(ledgerJsonPath);
-    fs.writeFileSync(
-      ledgerJsonPath,
-      JSON.stringify({
-        version: '1.0.0',
-        updatedAt: new Date(nowMs).toISOString(),
-        calls: {
-          'c-external-new': {
-            callId: 'c-external-new',
-            source: 'desktop',
-            accountScopeKey: scopeLower,
-            model: 'gemini-4-neon',
-            inputTokens: 500,
-            outputTokens: 100,
-            timestamp: nowMs - 10_000,
-            date: '2026-12-14'
-          }
+    fs.writeFileSync(ledgerJsonPath, JSON.stringify({
+      version: '1.0.0',
+      updatedAt: new Date(nowMs).toISOString(),
+      calls: {
+        'c-external-new': {
+          callId: 'c-external-new',
+          source: 'desktop',
+          accountScopeKey: scopeLower,
+          model: 'gemini-4-neon',
+          inputTokens: 500,
+          outputTokens: 100,
+          timestamp: nowMs - 10_000,
+          date: '2026-12-14'
         }
-      })
-    );
+      }
+    }));
     const migRes = storage.ensureSqliteLedgerMigratedSync(ledgerJsonPath, { force: true });
     assert.equal(migRes.ok, true);
     assert.equal(migRes.syncedExternalJson, true);
     assert.equal(migRes.mergedCalls, 1);
     const epochAfter = storage.getSqliteWriteEpoch(ledgerJsonPath);
-    assert.ok(
-      epochAfter > epochBefore,
-      `外部 JSON 同步合并必须递增 writeEpoch (${epochBefore} -> ${epochAfter})`
-    );
+    assert.ok(epochAfter > epochBefore, `外部 JSON 同步合并必须递增 writeEpoch (${epochBefore} -> ${epochAfter})`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -186,7 +160,7 @@ test('Round 26-2: buildModelQuotaSnapshot / parseQuotaFraction / classifyModelQu
               model_display_name: 'Claude Opus 5.5',
               allowed_tiers: ['g1-ultra-tier'],
               unavailability_reason: 'Requires Ultra plan',
-              quota_info: { remaining_fraction: 0.8, reset_time: reset5hIso }
+              quota_info: { remaining_fraction: 0.80, reset_time: reset5hIso }
             }
           ]
         }
@@ -218,21 +192,18 @@ test('Round 26-2: buildModelQuotaSnapshot / parseQuotaFraction / classifyModelQu
     }
   });
 
-  const allModelIds = snap.pools.flatMap((p) => (p.models || []).flatMap((m) => m.modelIds || []));
+  const allModelIds = snap.pools.flatMap(p => (p.models || []).flatMap(m => m.modelIds || []));
   assert.ok(!allModelIds.includes('internal-worker-1'), 'is_internal: true 模型不应进入可见配额池');
-  assert.ok(
-    allModelIds.includes('gemini-4-neon-high'),
-    'snake_case client_model_configs 应正常提取模型 ID'
-  );
+  assert.ok(allModelIds.includes('gemini-4-neon-high'), 'snake_case client_model_configs 应正常提取模型 ID');
 
-  const gemPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const gemPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
   assert.ok(gemPool, '应构建 shared_gemini_main 共享池');
   assert.equal(gemPool.buckets.length, 2);
   assert.ok(Math.abs(gemPool.buckets[0].remainingFraction - 0.65) < 1e-6);
   assert.equal(gemPool.buckets[0].resetTimeIso, reset5hIso);
   assert.ok(Math.abs(gemPool.buckets[1].remainingFraction - 0.82) < 1e-6);
 
-  const thirdPool = snap.pools.find((p) => p.poolKey === 'shared_3p_pool');
+  const thirdPool = snap.pools.find(p => p.poolKey === 'shared_3p_pool');
   assert.ok(thirdPool, '应构建 shared_3p_pool 共享池');
   assert.equal(thirdPool.noPermission, true);
   assert.equal(thirdPool.models[0].unavailabilityReason, 'Requires Ultra plan');
@@ -250,105 +221,77 @@ test('Round 26-3: rebuildQuotaIntervalsFromHistory 剔除负时长损坏区间�
     const resetIso1 = new Date(nowMs + 3 * 3600_000).toISOString();
     const resetIso2 = new Date(nowMs + 8 * 3600_000).toISOString();
 
-    fs.writeFileSync(
-      path.join(stateDir, 'accounts_v1.json'),
-      JSON.stringify({
-        version: 1,
-        activeAccountEmail: email,
-        accounts: {},
-        quotaIntervals: [
-          {
-            id: 'iv-corrupt-neg',
-            email,
-            accountScopeKey: scopeLower,
-            poolKey: 'shared_gemini_main',
-            windowKey: '5h',
-            startAtMs: nowMs - 20_000,
-            endAtMs: nowMs - 50_000,
-            startRemainingPct: 90,
-            endRemainingPct: 88,
-            deltaPp: -2
-          },
-          {
-            id: 'iv-1',
-            email,
-            accountScopeKey: scopeLower,
-            poolKey: 'shared_gemini_main',
-            windowKey: '5h',
-            startAtMs: nowMs - 120_000,
-            endAtMs: nowMs - 90_000,
-            startRemainingPct: 90,
-            endRemainingPct: 86,
-            deltaPp: -4,
-            bucketDeltas: {
-              '5h': {
-                startRemainingFraction: 0.9,
-                endRemainingFraction: 0.86,
-                resetTimeIso: resetIso1
-              },
-              '7d': {
-                startRemainingFraction: 0.95,
-                endRemainingFraction: 0.94,
-                resetTimeIso: resetIso1
-              }
-            }
-          },
-          {
-            id: 'iv-2',
-            email,
-            accountScopeKey: scopeUpper,
-            poolKey: 'shared_gemini_main',
-            windowKey: 'five_hour',
-            startAtMs: nowMs - 85_000,
-            endAtMs: nowMs - 60_000,
-            startRemainingPct: 86,
-            endRemainingPct: 80,
-            deltaPp: -6,
-            bucketDeltas: {
-              five_hour: {
-                startRemainingFraction: 0.86,
-                endRemainingFraction: 0.8,
-                resetTimeIso: resetIso1
-              },
-              weekly: {
-                startRemainingFraction: 0.94,
-                endRemainingFraction: 0.92,
-                resetTimeIso: resetIso1
-              }
-            }
-          },
-          {
-            id: 'iv-3-shifted',
-            email,
-            accountScopeKey: scopeLower,
-            poolKey: 'shared_gemini_main',
-            windowKey: 'five_hour',
-            startAtMs: nowMs - 55_000,
-            endAtMs: nowMs - 30_000,
-            startRemainingPct: 80,
-            endRemainingPct: 75,
-            deltaPp: -5,
-            bucketDeltas: {
-              five_hour: {
-                startRemainingFraction: 0.8,
-                endRemainingFraction: 0.75,
-                resetTimeIso: resetIso2
-              }
-            }
+    fs.writeFileSync(path.join(stateDir, 'accounts_v1.json'), JSON.stringify({
+      version: 1,
+      activeAccountEmail: email,
+      accounts: {},
+      quotaIntervals: [
+        {
+          id: 'iv-corrupt-neg',
+          email,
+          accountScopeKey: scopeLower,
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          startAtMs: nowMs - 20_000,
+          endAtMs: nowMs - 50_000,
+          startRemainingPct: 90,
+          endRemainingPct: 88,
+          deltaPp: -2
+        },
+        {
+          id: 'iv-1',
+          email,
+          accountScopeKey: scopeLower,
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          startAtMs: nowMs - 120_000,
+          endAtMs: nowMs - 90_000,
+          startRemainingPct: 90,
+          endRemainingPct: 86,
+          deltaPp: -4,
+          bucketDeltas: {
+            '5h': { startRemainingFraction: 0.90, endRemainingFraction: 0.86, resetTimeIso: resetIso1 },
+            '7d': { startRemainingFraction: 0.95, endRemainingFraction: 0.94, resetTimeIso: resetIso1 }
           }
-        ]
-      })
-    );
+        },
+        {
+          id: 'iv-2',
+          email,
+          accountScopeKey: scopeUpper,
+          poolKey: 'shared_gemini_main',
+          windowKey: 'five_hour',
+          startAtMs: nowMs - 85_000,
+          endAtMs: nowMs - 60_000,
+          startRemainingPct: 86,
+          endRemainingPct: 80,
+          deltaPp: -6,
+          bucketDeltas: {
+            five_hour: { startRemainingFraction: 0.86, endRemainingFraction: 0.80, resetTimeIso: resetIso1 },
+            weekly: { startRemainingFraction: 0.94, endRemainingFraction: 0.92, resetTimeIso: resetIso1 }
+          }
+        },
+        {
+          id: 'iv-3-shifted',
+          email,
+          accountScopeKey: scopeLower,
+          poolKey: 'shared_gemini_main',
+          windowKey: 'five_hour',
+          startAtMs: nowMs - 55_000,
+          endAtMs: nowMs - 30_000,
+          startRemainingPct: 80,
+          endRemainingPct: 75,
+          deltaPp: -5,
+          bucketDeltas: {
+            five_hour: { startRemainingFraction: 0.80, endRemainingFraction: 0.75, resetTimeIso: resetIso2 }
+          }
+        }
+      ]
+    }));
 
     const mgr = accounts.createAccountsManager({
       stateDir,
       credentialStore: {
-        getPaths: () => ({
-          desktopDbPath: '',
-          ideDbPath: '',
-          googleAccountsPath: '',
-          oauthCredsPath: ''
-        }),
+        getPaths: () => ({ desktopDbPath: '', ideDbPath: '', googleAccountsPath: '', oauthCredsPath: '' }),
         readWindowsSystemCredential: () => null,
         readMacKeychainCredential: () => null,
         captureSnapshot: () => ({}),
@@ -357,9 +300,7 @@ test('Round 26-3: rebuildQuotaIntervalsFromHistory 剔除负时长损坏区间�
       }
     });
 
-    const res = mgr.rebuildQuotaIntervalsFromHistory({
-      ledgerPath: path.join(tmpDir, 'nonexistent_ledger.json')
-    });
+    const res = mgr.rebuildQuotaIntervalsFromHistory({ ledgerPath: path.join(tmpDir, 'nonexistent_ledger.json') });
     assert.equal(res.ok, true);
     assert.equal(res.beforeCount, 4);
     assert.equal(res.afterCount, 2);
@@ -369,8 +310,8 @@ test('Round 26-3: rebuildQuotaIntervalsFromHistory 剔除负时长损坏区间�
     assert.equal(first.endRemainingPct, 80);
     assert.equal(first.deltaPp, -10);
     assert.deepEqual(Object.keys(first.bucketDeltas).sort(), ['5h', 'weekly']);
-    assert.ok(Math.abs(first.bucketDeltas['5h'].deltaPp - -10) < 1e-4);
-    assert.ok(Math.abs(first.bucketDeltas.weekly.deltaPp - -3) < 1e-4);
+    assert.ok(Math.abs(first.bucketDeltas['5h'].deltaPp - (-10)) < 1e-4);
+    assert.ok(Math.abs(first.bucketDeltas.weekly.deltaPp - (-3)) < 1e-4);
 
     const second = res.intervals[1];
     assert.equal(second.id, 'iv-3-shifted');

@@ -21,10 +21,7 @@ function createRichDomEnv(options = {}) {
   const activeObservers = [];
 
   function parseSelector(selector) {
-    return String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    return String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
   }
 
   function matchesSingleToken(el, token) {
@@ -46,9 +43,7 @@ function createRichDomEnv(options = {}) {
 
     const classMatches = Array.from(rest.matchAll(/\.([a-zA-Z0-9_@:/-]+)/g));
     if (classMatches.length > 0) {
-      const elClasses = String(el.className || '')
-        .split(/\s+/)
-        .filter(Boolean);
+      const elClasses = String(el.className || '').split(/\s+/).filter(Boolean);
       for (const cm of classMatches) {
         if (!elClasses.includes(cm[1])) return false;
       }
@@ -124,25 +119,14 @@ function createRichDomEnv(options = {}) {
       this._innerHTML = '';
       this._rect = rect || { left: 0, top: 0, right: 200, bottom: 32, width: 200, height: 32 };
       this.classList = {
-        contains: (cls) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(cls),
+        contains: (cls) => String(this.className || '').split(/\s+/).includes(cls),
         add: (...items) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const item of items) if (item) set.add(item);
           this.className = Array.from(set).join(' ');
         },
         remove: (...items) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const item of items) set.delete(item);
           this.className = Array.from(set).join(' ');
         }
@@ -169,7 +153,7 @@ function createRichDomEnv(options = {}) {
     get nextElementSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
     }
 
     get id() {
@@ -339,15 +323,9 @@ function createRichDomEnv(options = {}) {
         target: this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
-        stopImmediatePropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.propagationStopped = true; },
         ...ev
       };
       for (const fn of Array.from(this.listeners.get(event.type) || [])) {
@@ -408,15 +386,9 @@ function createRichDomEnv(options = {}) {
       const event = {
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
-        stopImmediatePropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.propagationStopped = true; },
         ...ev
       };
       for (const fn of Array.from(docListeners.get(event.type) || [])) {
@@ -482,24 +454,12 @@ function createRichDomEnv(options = {}) {
     doc,
     win,
     activeObservers,
-    setHitElement(el) {
-      hitElement = el;
-    },
-    getRectCallCount() {
-      return rectCallCount;
-    },
-    resetRectCallCount() {
-      rectCallCount = 0;
-    },
-    getElementFromPointCallCount() {
-      return elementFromPointCallCount;
-    },
-    resetElementFromPointCallCount() {
-      elementFromPointCallCount = 0;
-    },
-    getPendingRafCount() {
-      return rafQueue.size;
-    },
+    setHitElement(el) { hitElement = el; },
+    getRectCallCount() { return rectCallCount; },
+    resetRectCallCount() { rectCallCount = 0; },
+    getElementFromPointCallCount() { return elementFromPointCallCount; },
+    resetElementFromPointCallCount() { elementFromPointCallCount = 0; },
+    getPendingRafCount() { return rafQueue.size; },
     flushOneRafFrame() {
       const entries = Array.from(rafQueue.entries());
       rafQueue.clear();
@@ -528,56 +488,21 @@ function createRichDomEnv(options = {}) {
 
 test('R20-11: 主聊天区与代码编辑器按住 Ctrl 高频移动时零 elementFromPoint 与零同步布局回流', () => {
   const env = createRichDomEnv();
-  const sidebar = new env.MockElement('div', {
-    left: 0,
-    top: 0,
-    right: 260,
-    bottom: 900,
-    width: 260,
-    height: 900
-  });
+  const sidebar = new env.MockElement('div', { left: 0, top: 0, right: 260, bottom: 900, width: 260, height: 900 });
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
   env.doc.body.appendChild(sidebar);
 
-  const row = new env.MockElement('div', {
-    left: 8,
-    top: 48,
-    right: 252,
-    bottom: 84,
-    width: 244,
-    height: 36
-  });
+  const row = new env.MockElement('div', { left: 8, top: 48, right: 252, bottom: 84, width: 244, height: 36 });
   row.setAttribute('data-testid', 'conversation-row-sidebar');
   row.setAttribute('data-cascade-id', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001');
   row.textContent = 'Sidebar Session';
   sidebar.appendChild(row);
 
-  const convView = new env.MockElement('div', {
-    left: 260,
-    top: 0,
-    right: 1440,
-    bottom: 900,
-    width: 1180,
-    height: 900
-  });
+  const convView = new env.MockElement('div', { left: 260, top: 0, right: 1440, bottom: 900, width: 1180, height: 900 });
   convView.setAttribute('data-testid', 'conversation-view');
-  const codeEditor = new env.MockElement('div', {
-    left: 320,
-    top: 120,
-    right: 1380,
-    bottom: 780,
-    width: 1060,
-    height: 660
-  });
+  const codeEditor = new env.MockElement('div', { left: 320, top: 120, right: 1380, bottom: 780, width: 1060, height: 660 });
   codeEditor.className = 'monaco-editor';
-  const codeToken = new env.MockElement('span', {
-    left: 420,
-    top: 240,
-    right: 520,
-    bottom: 260,
-    width: 100,
-    height: 20
-  });
+  const codeToken = new env.MockElement('span', { left: 420, top: 240, right: 520, bottom: 260, width: 100, height: 20 });
   codeEditor.appendChild(codeToken);
   convView.appendChild(codeEditor);
   env.doc.body.appendChild(convView);
@@ -597,22 +522,8 @@ test('R20-11: 主聊天区与代码编辑器按住 Ctrl 高频移动时零 eleme
   for (let i = 0; i < 80; i += 1) {
     const x = 420 + (i % 40) * 4;
     const y = 240 + (i % 20) * 6;
-    env.doc.dispatchEvent({
-      type: 'pointermove',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: x,
-      clientY: y,
-      target: codeToken
-    });
-    env.doc.dispatchEvent({
-      type: 'pointerover',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: x,
-      clientY: y,
-      target: codeToken
-    });
+    env.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: x, clientY: y, target: codeToken });
+    env.doc.dispatchEvent({ type: 'pointerover', ctrlKey: true, buttons: 0, clientX: x, clientY: y, target: codeToken });
   }
 
   assert.equal(env.getElementFromPointCallCount(), 0);
@@ -623,22 +534,8 @@ test('R20-11: 主聊天区与代码编辑器按住 Ctrl 高频移动时零 eleme
   for (let i = 0; i < 50; i += 1) {
     const x = 680 + i * 3;
     const y = 320 + i * 2;
-    env.doc.dispatchEvent({
-      type: 'pointermove',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: x,
-      clientY: y,
-      target: env.doc.body
-    });
-    env.doc.dispatchEvent({
-      type: 'pointerover',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: x,
-      clientY: y,
-      target: env.doc.body
-    });
+    env.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: x, clientY: y, target: env.doc.body });
+    env.doc.dispatchEvent({ type: 'pointerover', ctrlKey: true, buttons: 0, clientX: x, clientY: y, target: env.doc.body });
   }
 
   assert.equal(env.getElementFromPointCallCount(), 0);
@@ -650,36 +547,15 @@ test('R20-11: 主聊天区与代码编辑器按住 Ctrl 高频移动时零 eleme
 
 test('R20-11: 侧栏容器内 pointermove 与 pointerover 双通道经单帧 rAF 合并且松开 Ctrl 立即取消', () => {
   const env = createRichDomEnv();
-  const sidebar = new env.MockElement('div', {
-    left: 0,
-    top: 0,
-    right: 260,
-    bottom: 900,
-    width: 260,
-    height: 900
-  });
+  const sidebar = new env.MockElement('div', { left: 0, top: 0, right: 260, bottom: 900, width: 260, height: 900 });
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
   env.doc.body.appendChild(sidebar);
 
-  const r1 = new env.MockElement('div', {
-    left: 8,
-    top: 48,
-    right: 252,
-    bottom: 84,
-    width: 244,
-    height: 36
-  });
+  const r1 = new env.MockElement('div', { left: 8, top: 48, right: 252, bottom: 84, width: 244, height: 36 });
   r1.setAttribute('data-testid', 'conversation-row-sidebar');
   r1.setAttribute('data-cascade-id', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001');
   r1.textContent = 'Row 1';
-  const r2 = new env.MockElement('div', {
-    left: 8,
-    top: 88,
-    right: 252,
-    bottom: 124,
-    width: 244,
-    height: 36
-  });
+  const r2 = new env.MockElement('div', { left: 8, top: 88, right: 252, bottom: 124, width: 244, height: 36 });
   r2.setAttribute('data-testid', 'conversation-row-sidebar');
   r2.setAttribute('data-cascade-id', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002');
   r2.textContent = 'Row 2';
@@ -698,22 +574,8 @@ test('R20-11: 侧栏容器内 pointermove 与 pointerover 双通道经单帧 rAF
   env.setHitElement(r1);
 
   for (let i = 0; i < 12; i += 1) {
-    env.doc.dispatchEvent({
-      type: 'pointermove',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: 60,
-      clientY: 60 + i,
-      target: sidebar
-    });
-    env.doc.dispatchEvent({
-      type: 'pointerover',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: 60,
-      clientY: 60 + i,
-      target: sidebar
-    });
+    env.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 60 + i, target: sidebar });
+    env.doc.dispatchEvent({ type: 'pointerover', ctrlKey: true, buttons: 0, clientX: 60, clientY: 60 + i, target: sidebar });
   }
 
   assert.equal(env.getElementFromPointCallCount(), 0);
@@ -725,22 +587,8 @@ test('R20-11: 侧栏容器内 pointermove 与 pointerover 双通道经单帧 rAF
 
   env.setHitElement(r2);
   for (let i = 0; i < 8; i += 1) {
-    env.doc.dispatchEvent({
-      type: 'pointermove',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: 60,
-      clientY: 100 + i,
-      target: sidebar
-    });
-    env.doc.dispatchEvent({
-      type: 'pointerover',
-      ctrlKey: true,
-      buttons: 0,
-      clientX: 60,
-      clientY: 100 + i,
-      target: sidebar
-    });
+    env.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 100 + i, target: sidebar });
+    env.doc.dispatchEvent({ type: 'pointerover', ctrlKey: true, buttons: 0, clientX: 60, clientY: 100 + i, target: sidebar });
   }
   env.flushOneRafFrame();
 
@@ -750,14 +598,7 @@ test('R20-11: 侧栏容器内 pointermove 与 pointerover 双通道经单帧 rAF
     'bbbbbbbb-bbbb-4bbb-8bbb-000000000002'
   ]);
 
-  env.doc.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 112,
-    target: sidebar
-  });
+  env.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 112, target: sidebar });
   assert.equal(ctrl.getStats().hasPendingCtrlHoverSweep, true);
   env.doc.dispatchEvent({ type: 'keyup', key: 'Control', ctrlKey: false });
   assert.equal(ctrl.getStats().hasPendingCtrlHoverSweep, false);
@@ -769,14 +610,7 @@ test('R20-11: 侧栏容器内 pointermove 与 pointerover 双通道经单帧 rAF
 
 test('R20-11: extractRowSessionId 禁止对无真实 UUID 同名行回退生成 title 伪 ID 并隔离勾选与批量删除', () => {
   const env = createRichDomEnv();
-  const sidebar = new env.MockElement('div', {
-    left: 0,
-    top: 0,
-    right: 260,
-    bottom: 900,
-    width: 260,
-    height: 900
-  });
+  const sidebar = new env.MockElement('div', { left: 0, top: 0, right: 260, bottom: 900, width: 260, height: 900 });
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
   env.doc.body.appendChild(sidebar);
 
@@ -839,14 +673,7 @@ test('R20-11: extractRowSessionId 禁止对无真实 UUID 同名行回退生成 
 
 test('R20-11: 批量标签输入框与迁移弹窗补齐 isComposing 与 keyCode 229 输入法守卫', async () => {
   const env = createRichDomEnv();
-  const sidebar = new env.MockElement('div', {
-    left: 0,
-    top: 0,
-    right: 260,
-    bottom: 900,
-    width: 260,
-    height: 900
-  });
+  const sidebar = new env.MockElement('div', { left: 0, top: 0, right: 260, bottom: 900, width: 260, height: 900 });
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
   const row = new env.MockElement('div');
   row.setAttribute('data-testid', 'conversation-row-sidebar');
@@ -860,12 +687,7 @@ test('R20-11: 批量标签输入框与迁移弹窗补齐 isComposing 与 keyCode
     window: env.win,
     invokeBatchAction: async (payload) => {
       actions.push(payload);
-      return {
-        ok: true,
-        count: 1,
-        confirmToken: 'tok-1',
-        preview: { count: 1, totalBytes: 1024, backupDir: 'D:/tmp/bak' }
-      };
+      return { ok: true, count: 1, confirmToken: 'tok-1', preview: { count: 1, totalBytes: 1024, backupDir: 'D:/tmp/bak' } };
     }
   });
   ctrl.start();
@@ -1095,13 +917,7 @@ test('R20-11: 存储清理中心 searchInput 失焦重置 searchComposing 且 Es
     initialSnapshot: {
       totals: { totalBytes: 4 * 1024 * 1024, reclaimableBytes: 2 * 1024 * 1024, sessionCount: 1 },
       sessions: [
-        {
-          conversationId: sid,
-          title: '清理测试会话',
-          totalBytes: 4 * 1024 * 1024,
-          reclaimableBytes: 2 * 1024 * 1024,
-          fileCount: 5
-        }
+        { conversationId: sid, title: '清理测试会话', totalBytes: 4 * 1024 * 1024, reclaimableBytes: 2 * 1024 * 1024, fileCount: 5 }
       ]
     }
   });

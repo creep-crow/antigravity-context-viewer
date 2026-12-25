@@ -41,12 +41,8 @@ function createSpeedDomEnv(opts = {}) {
       defaultPrevented: false,
       propagationStopped: false,
       immediatePropagationStopped: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      },
-      stopPropagation() {
-        this.propagationStopped = true;
-      },
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.propagationStopped = true; },
       stopImmediatePropagation() {
         this.propagationStopped = true;
         this.immediatePropagationStopped = true;
@@ -77,33 +73,30 @@ function createSpeedDomEnv(opts = {}) {
 
   function makeStyleObj() {
     const props = new Map();
-    return new Proxy(
-      {
-        cssText: '',
-        setProperty(k, v) {
-          const key = String(k);
-          const val = String(v ?? '');
-          props.set(key, val);
-          this[key] = val;
-          const camel = key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-          if (camel !== key) this[camel] = val;
-        },
-        getPropertyValue(k) {
-          return props.has(String(k)) ? props.get(String(k)) : this[k] || '';
-        },
-        removeProperty(k) {
-          props.delete(String(k));
-          delete this[k];
-        }
+    return new Proxy({
+      cssText: '',
+      setProperty(k, v) {
+        const key = String(k);
+        const val = String(v ?? '');
+        props.set(key, val);
+        this[key] = val;
+        const camel = key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel !== key) this[camel] = val;
       },
-      {
-        set(target, prop, value) {
-          target[prop] = value;
-          if (typeof prop === 'string') props.set(prop, String(value ?? ''));
-          return true;
-        }
+      getPropertyValue(k) {
+        return props.has(String(k)) ? props.get(String(k)) : (this[k] || '');
+      },
+      removeProperty(k) {
+        props.delete(String(k));
+        delete this[k];
       }
-    );
+    }, {
+      set(target, prop, value) {
+        target[prop] = value;
+        if (typeof prop === 'string') props.set(prop, String(value ?? ''));
+        return true;
+      }
+    });
   }
 
   function matchesSimple(el, sel) {
@@ -132,26 +125,15 @@ function createSpeedDomEnv(opts = {}) {
       if (matchesSimple(el, nm)) return false;
     }
     const attrChecks = [];
-    rest = rest.replace(
-      /\[([^\]=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/g,
-      (_, k, v1, v2, v3) => {
-        const expected = v1 !== undefined ? v1 : v2 !== undefined ? v2 : v3;
-        attrChecks.push([k.trim(), expected]);
-        return '';
-      }
-    );
+    rest = rest.replace(/\[([^\]=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/g, (_, k, v1, v2, v3) => {
+      const expected = v1 !== undefined ? v1 : (v2 !== undefined ? v2 : v3);
+      attrChecks.push([k.trim(), expected]);
+      return '';
+    });
     const idMatch = rest.match(/#([a-zA-Z0-9_-]+)/);
     const classMatches = Array.from(rest.matchAll(/\.([a-zA-Z0-9_-]+)/g)).map((m) => m[1]);
-    const tagPart = rest
-      .replace(/#[a-zA-Z0-9_-]+/g, '')
-      .replace(/\.[a-zA-Z0-9_-]+/g, '')
-      .trim();
-    if (
-      tagPart &&
-      tagPart !== '*' &&
-      String(el.tagName || '').toLowerCase() !== tagPart.toLowerCase()
-    )
-      return false;
+    const tagPart = rest.replace(/#[a-zA-Z0-9_-]+/g, '').replace(/\.[a-zA-Z0-9_-]+/g, '').trim();
+    if (tagPart && tagPart !== '*' && String(el.tagName || '').toLowerCase() !== tagPart.toLowerCase()) return false;
     if (idMatch && el.id !== idMatch[1]) return false;
     for (const c of classMatches) {
       if (!el.classList.contains(c)) return false;
@@ -172,17 +154,7 @@ function createSpeedDomEnv(opts = {}) {
     const roots = [];
     const stack = [];
     const tokenRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
-    const voidTags = new Set([
-      'input',
-      'br',
-      'hr',
-      'img',
-      'path',
-      'line',
-      'circle',
-      'rect',
-      'stop'
-    ]);
+    const voidTags = new Set(['input', 'br', 'hr', 'img', 'path', 'line', 'circle', 'rect', 'stop']);
     let match;
     while ((match = tokenRe.exec(String(html || ''))) !== null) {
       const full = match[0];
@@ -209,20 +181,12 @@ function createSpeedDomEnv(opts = {}) {
       let am;
       while ((am = attrRe.exec(attrPart)) !== null) {
         const k = am[1];
-        const rawVal =
-          am[2] !== undefined
-            ? am[2]
-            : am[3] !== undefined
-              ? am[3]
-              : am[4] !== undefined
-                ? am[4]
-                : '';
+        const rawVal = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
         const val = decodeHtmlEntities(rawVal);
         if (k === 'style') {
           for (const part of val.split(';')) {
             const idx = part.indexOf(':');
-            if (idx > 0)
-              node.style.setProperty(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
+            if (idx > 0) node.style.setProperty(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
           }
         } else {
           node.setAttribute(k, val);
@@ -277,34 +241,21 @@ function createSpeedDomEnv(opts = {}) {
       set isConnected(v) {
         el._isConnectedOverride = Boolean(v);
       },
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
+      get className() { return Array.from(classes).join(' '); },
       set className(v) {
         classes.clear();
-        for (const c of String(v || '')
-          .split(/\s+/)
-          .filter(Boolean))
-          classes.add(c);
+        for (const c of String(v || '').split(/\s+/).filter(Boolean)) classes.add(c);
         attrs.set('class', Array.from(classes).join(' '));
       },
       classList: {
-        add(...items) {
-          for (const c of items) if (c) classes.add(c);
-          attrs.set('class', Array.from(classes).join(' '));
-        },
-        remove(...items) {
-          for (const c of items) classes.delete(c);
-          attrs.set('class', Array.from(classes).join(' '));
-        },
+        add(...items) { for (const c of items) if (c) classes.add(c); attrs.set('class', Array.from(classes).join(' ')); },
+        remove(...items) { for (const c of items) classes.delete(c); attrs.set('class', Array.from(classes).join(' ')); },
         toggle(c, force) {
           const next = force !== undefined ? Boolean(force) : !classes.has(c);
           if (next) classes.add(c);
@@ -312,16 +263,10 @@ function createSpeedDomEnv(opts = {}) {
           attrs.set('class', Array.from(classes).join(' '));
           return next;
         },
-        contains(c) {
-          return classes.has(c);
-        }
+        contains(c) { return classes.has(c); }
       },
-      get firstChild() {
-        return el.children[0] || null;
-      },
-      get childNodes() {
-        return el.children;
-      },
+      get firstChild() { return el.children[0] || null; },
+      get childNodes() { return el.children; },
       get textContent() {
         if (el.children.length) return el._text + el.children.map((c) => c.textContent).join('');
         return el._text;
@@ -331,9 +276,7 @@ function createSpeedDomEnv(opts = {}) {
         for (const c of el.children) c.parentElement = null;
         el.children = [];
       },
-      get innerHTML() {
-        return el._rawHtml || '';
-      },
+      get innerHTML() { return el._rawHtml || ''; },
       set innerHTML(v) {
         el._rawHtml = String(v ?? '');
         el._text = '';
@@ -404,9 +347,7 @@ function createSpeedDomEnv(opts = {}) {
         }
         return false;
       },
-      matches(sel) {
-        return matchesSimple(el, sel);
-      },
+      matches(sel) { return matchesSimple(el, sel); },
       closest(sel) {
         let cur = el;
         while (cur) {
@@ -452,12 +393,7 @@ function createSpeedDomEnv(opts = {}) {
         addListener(listeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
       },
       removeEventListener(type, fn, capture) {
-        removeListener(
-          listeners,
-          type,
-          fn,
-          typeof capture === 'object' ? capture?.capture : capture
-        );
+        removeListener(listeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
       },
       dispatchEvent(ev) {
         const eventObj = {
@@ -466,12 +402,8 @@ function createSpeedDomEnv(opts = {}) {
           defaultPrevented: false,
           propagationStopped: false,
           immediatePropagationStopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this.propagationStopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this.propagationStopped = true; },
           stopImmediatePropagation() {
             this.propagationStopped = true;
             this.immediatePropagationStopped = true;
@@ -519,35 +451,14 @@ function createSpeedDomEnv(opts = {}) {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return makeEl(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return makeEl(tag, doc);
-    },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    addEventListener(type, fn, capture) {
-      addListener(docListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
-    },
-    removeEventListener(type, fn, capture) {
-      removeListener(
-        docListeners,
-        type,
-        fn,
-        typeof capture === 'object' ? capture?.capture : capture
-      );
-    },
-    dispatchEvent(ev) {
-      return dispatchStore(docListeners, ev);
-    }
+    createElement(tag) { return makeEl(tag, doc); },
+    createElementNS(_ns, tag) { return makeEl(tag, doc); },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    addEventListener(type, fn, capture) { addListener(docListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+    removeEventListener(type, fn, capture) { removeListener(docListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+    dispatchEvent(ev) { return dispatchStore(docListeners, ev); }
   };
   doc.documentElement = makeEl('html', doc);
   doc.head = makeEl('head', doc);
@@ -563,16 +474,12 @@ function createSpeedDomEnv(opts = {}) {
     performance: { now: () => nowMs },
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
-      setItem: (k, v) => {
-        storage.set(k, String(v));
-      },
-      removeItem: (k) => {
-        storage.delete(k);
-      }
+      setItem: (k, v) => { storage.set(k, String(v)); },
+      removeItem: (k) => { storage.delete(k); }
     },
     getComputedStyle(el) {
       return {
-        display: el?.hidden ? 'none' : el?.style?.display || 'block',
+        display: el?.hidden ? 'none' : (el?.style?.display || 'block'),
         visibility: el?.style?.visibility || 'visible'
       };
     },
@@ -588,20 +495,9 @@ function createSpeedDomEnv(opts = {}) {
       return nextTimerId++;
     },
     clearTimeout() {},
-    addEventListener(type, fn, capture) {
-      addListener(winListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
-    },
-    removeEventListener(type, fn, capture) {
-      removeListener(
-        winListeners,
-        type,
-        fn,
-        typeof capture === 'object' ? capture?.capture : capture
-      );
-    },
-    dispatchEvent(ev) {
-      return dispatchStore(winListeners, ev);
-    }
+    addEventListener(type, fn, capture) { addListener(winListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+    removeEventListener(type, fn, capture) { removeListener(winListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+    dispatchEvent(ev) { return dispatchStore(winListeners, ev); }
   };
 
   function flushRaf() {
@@ -624,21 +520,11 @@ function createSpeedDomEnv(opts = {}) {
     doc,
     win,
     flushRaf,
-    advanceMs(ms) {
-      nowMs += ms;
-    },
-    getRectCalls(el) {
-      return rectCallsByEl.get(el) || 0;
-    },
-    resetRectCalls(el) {
-      rectCallsByEl.set(el, 0);
-    },
-    countWinListeners(type) {
-      return countStoreByType(winListeners, type);
-    },
-    countDocListeners(type) {
-      return countStoreByType(docListeners, type);
-    }
+    advanceMs(ms) { nowMs += ms; },
+    getRectCalls(el) { return rectCallsByEl.get(el) || 0; },
+    resetRectCalls(el) { rectCallsByEl.set(el, 0); },
+    countWinListeners(type) { return countStoreByType(winListeners, type); },
+    countDocListeners(type) { return countStoreByType(docListeners, type); }
   };
 }
 
@@ -723,31 +609,17 @@ function createInsightsDomEnv() {
     }
     let rest = parts[0];
     const nots = [];
-    rest = rest.replace(/:not\(([^)]+)\)/g, (_, inner) => {
-      nots.push(inner);
-      return '';
-    });
+    rest = rest.replace(/:not\(([^)]+)\)/g, (_, inner) => { nots.push(inner); return ''; });
     for (const n of nots) if (matchesSel(el, n)) return false;
     const attrs = [];
-    rest = rest.replace(
-      /\[([^\]=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/g,
-      (_, k, v1, v2, v3) => {
-        attrs.push([k.trim(), v1 !== undefined ? v1 : v2 !== undefined ? v2 : v3]);
-        return '';
-      }
-    );
+    rest = rest.replace(/\[([^\]=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/g, (_, k, v1, v2, v3) => {
+      attrs.push([k.trim(), v1 !== undefined ? v1 : (v2 !== undefined ? v2 : v3)]);
+      return '';
+    });
     const idMatch = rest.match(/#([a-zA-Z0-9_-]+)/);
     const clsMatches = Array.from(rest.matchAll(/\.([a-zA-Z0-9_-]+)/g)).map((m) => m[1]);
-    const tagPart = rest
-      .replace(/#[a-zA-Z0-9_-]+/g, '')
-      .replace(/\.[a-zA-Z0-9_-]+/g, '')
-      .trim();
-    if (
-      tagPart &&
-      tagPart !== '*' &&
-      String(el.tagName || '').toLowerCase() !== tagPart.toLowerCase()
-    )
-      return false;
+    const tagPart = rest.replace(/#[a-zA-Z0-9_-]+/g, '').replace(/\.[a-zA-Z0-9_-]+/g, '').trim();
+    if (tagPart && tagPart !== '*' && String(el.tagName || '').toLowerCase() !== tagPart.toLowerCase()) return false;
     if (idMatch && el.id !== idMatch[1]) return false;
     for (const c of clsMatches) if (!el.classList.contains(c)) return false;
     for (const [k, v] of attrs) {
@@ -765,27 +637,15 @@ function createInsightsDomEnv() {
     const attrs = new Map();
     const classes = new Set();
     const listeners = new Map();
-    const styleObj = new Proxy(
-      {},
-      {
-        set(t, p, v) {
-          t[p] = String(v);
-          return true;
-        },
-        get(t, p) {
-          if (p === 'setProperty')
-            return (k, v) => {
-              t[k] = String(v);
-            };
-          if (p === 'removeProperty')
-            return (k) => {
-              delete t[k];
-            };
-          if (p === 'getPropertyValue') return (k) => t[k] || '';
-          return t[p] || '';
-        }
+    const styleObj = new Proxy({}, {
+      set(t, p, v) { t[p] = String(v); return true; },
+      get(t, p) {
+        if (p === 'setProperty') return (k, v) => { t[k] = String(v); };
+        if (p === 'removeProperty') return (k) => { delete t[k]; };
+        if (p === 'getPropertyValue') return (k) => t[k] || '';
+        return t[p] || '';
       }
-    );
+    });
     let textVal = '';
     const el = {
       tagName: String(tag || 'div').toUpperCase(),
@@ -814,34 +674,21 @@ function createInsightsDomEnv() {
         }
         return false;
       },
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
+      get className() { return Array.from(classes).join(' '); },
       set className(v) {
         classes.clear();
-        for (const c of String(v || '')
-          .split(/\s+/)
-          .filter(Boolean))
-          classes.add(c);
+        for (const c of String(v || '').split(/\s+/).filter(Boolean)) classes.add(c);
         attrs.set('class', Array.from(classes).join(' '));
       },
       classList: {
-        add(...list) {
-          for (const c of list) if (c) classes.add(c);
-          attrs.set('class', Array.from(classes).join(' '));
-        },
-        remove(...list) {
-          for (const c of list) classes.delete(c);
-          attrs.set('class', Array.from(classes).join(' '));
-        },
+        add(...list) { for (const c of list) if (c) classes.add(c); attrs.set('class', Array.from(classes).join(' ')); },
+        remove(...list) { for (const c of list) classes.delete(c); attrs.set('class', Array.from(classes).join(' ')); },
         toggle(c, f) {
           const next = f !== undefined ? Boolean(f) : !classes.has(c);
           if (next) classes.add(c);
@@ -849,17 +696,13 @@ function createInsightsDomEnv() {
           attrs.set('class', Array.from(classes).join(' '));
           return next;
         },
-        contains(c) {
-          return classes.has(c);
-        }
+        contains(c) { return classes.has(c); }
       },
-      get firstChild() {
-        return el.children[0] || null;
-      },
+      get firstChild() { return el.children[0] || null; },
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
       get textContent() {
         if (el.children.length) return el.children.map((c) => c.textContent).join('');
@@ -875,19 +718,10 @@ function createInsightsDomEnv() {
         for (const c of el.children) c.parentElement = null;
         el.children = [];
       },
-      get innerHTML() {
-        return textVal;
-      },
+      get innerHTML() { return textVal; },
       setAttribute(k, v) {
-        if (k === 'class') {
-          el.className = String(v ?? '');
-          return;
-        }
-        if (k === 'hidden') {
-          el.hidden = true;
-          attrs.set('hidden', String(v ?? ''));
-          return;
-        }
+        if (k === 'class') { el.className = String(v ?? ''); return; }
+        if (k === 'hidden') { el.hidden = true; attrs.set('hidden', String(v ?? '')); return; }
         attrs.set(String(k), String(v ?? ''));
       },
       getAttribute(k) {
@@ -937,9 +771,7 @@ function createInsightsDomEnv() {
         }
         return false;
       },
-      matches(sel) {
-        return matchesSel(el, sel);
-      },
+      matches(sel) { return matchesSel(el, sel); },
       closest(sel) {
         let cur = el;
         while (cur) {
@@ -959,27 +791,12 @@ function createInsightsDomEnv() {
         walk(el);
         return res;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
-      getBoundingClientRect() {
-        return { ...el._rect };
-      },
-      focus() {
-        docRef.activeElement = el;
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      getBoundingClientRect() { return { ...el._rect }; },
+      focus() { docRef.activeElement = el; },
       scrollIntoView() {},
-      addEventListener(type, fn, capture) {
-        addListener(listeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
-      },
-      removeEventListener(type, fn, capture) {
-        removeListener(
-          listeners,
-          type,
-          fn,
-          typeof capture === 'object' ? capture?.capture : capture
-        );
-      },
+      addEventListener(type, fn, capture) { addListener(listeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+      removeEventListener(type, fn, capture) { removeListener(listeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
       dispatchEvent(ev) {
         const e = {
           target: el,
@@ -987,12 +804,8 @@ function createInsightsDomEnv() {
           defaultPrevented: false,
           propagationStopped: false,
           immediatePropagationStopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this.propagationStopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this.propagationStopped = true; },
           stopImmediatePropagation() {
             this.propagationStopped = true;
             this.immediatePropagationStopped = true;
@@ -1010,9 +823,7 @@ function createInsightsDomEnv() {
         }
         return e;
       },
-      click() {
-        return el.dispatchEvent({ type: 'click', button: 0 });
-      }
+      click() { return el.dispatchEvent({ type: 'click', button: 0 }); }
     };
     return el;
   }
@@ -1060,43 +871,20 @@ function createInsightsDomEnv() {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return mkEl(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return mkEl(tag, doc);
-    },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    addEventListener(type, fn, capture) {
-      addListener(docListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
-    },
-    removeEventListener(type, fn, capture) {
-      removeListener(
-        docListeners,
-        type,
-        fn,
-        typeof capture === 'object' ? capture?.capture : capture
-      );
-    },
+    createElement(tag) { return mkEl(tag, doc); },
+    createElementNS(_ns, tag) { return mkEl(tag, doc); },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    addEventListener(type, fn, capture) { addListener(docListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+    removeEventListener(type, fn, capture) { removeListener(docListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
     dispatchEvent(ev) {
       const e = {
         defaultPrevented: false,
         propagationStopped: false,
         immediatePropagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         stopImmediatePropagation() {
           this.propagationStopped = true;
           this.immediatePropagationStopped = true;
@@ -1129,7 +917,7 @@ function createInsightsDomEnv() {
     ResizeObserver: MockResizeObserver,
     getComputedStyle(el) {
       return {
-        display: el?.hidden ? 'none' : el?.style?.display || 'block',
+        display: el?.hidden ? 'none' : (el?.style?.display || 'block'),
         visibility: el?.style?.visibility || 'visible',
         backgroundColor: 'rgb(20, 22, 26)',
         color: 'rgb(235, 238, 245)',
@@ -1151,28 +939,15 @@ function createInsightsDomEnv() {
     clearTimeout(id) {
       clearTimeout(id);
     },
-    addEventListener(type, fn, capture) {
-      addListener(winListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture);
-    },
-    removeEventListener(type, fn, capture) {
-      removeListener(
-        winListeners,
-        type,
-        fn,
-        typeof capture === 'object' ? capture?.capture : capture
-      );
-    },
+    addEventListener(type, fn, capture) { addListener(winListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
+    removeEventListener(type, fn, capture) { removeListener(winListeners, type, fn, typeof capture === 'object' ? capture?.capture : capture); },
     dispatchEvent(ev) {
       const e = {
         defaultPrevented: false,
         propagationStopped: false,
         immediatePropagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         stopImmediatePropagation() {
           this.propagationStopped = true;
           this.immediatePropagationStopped = true;
@@ -1219,9 +994,7 @@ function createInsightsDomEnv() {
     countWinListeners: (type) => countStore(winListeners, type),
     countDocListeners: (type) => countStore(docListeners, type),
     getWinPointerMoveDispatches: () => winPointerMoveDispatches,
-    resetWinPointerMoveDispatches: () => {
-      winPointerMoveDispatches = 0;
-    },
+    resetWinPointerMoveDispatches: () => { winPointerMoveDispatches = 0; },
     flushRaf() {
       const items = Array.from(rafQueue.entries());
       rafQueue.clear();
@@ -1310,23 +1083,9 @@ test('R20-09: renderRace drag self-heals on lostpointercapture, pointercancel, w
 
   chartHost.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 14, clientX: 320 });
   assert.equal(ctrl.isInteracting(), true);
-  chartHost.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 14,
-    pointerType: 'mouse',
-    buttons: 0,
-    isTrusted: false,
-    clientX: 360
-  });
+  chartHost.dispatchEvent({ type: 'pointermove', pointerId: 14, pointerType: 'mouse', buttons: 0, isTrusted: false, clientX: 360 });
   assert.equal(ctrl.isInteracting(), true);
-  chartHost.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 14,
-    pointerType: 'mouse',
-    buttons: 0,
-    isTrusted: true,
-    clientX: 380
-  });
+  chartHost.dispatchEvent({ type: 'pointermove', pointerId: 14, pointerType: 'mouse', buttons: 0, isTrusted: true, clientX: 380 });
   assert.equal(ctrl.isInteracting(), false);
   assert.equal(ctrl.getActiveDiagnostics().activeGlobalListeners, baseGlobalListeners);
 
@@ -1374,15 +1133,7 @@ test('R20-09: bindReadoutBar inspecting self-heals on lostpointercapture, pointe
 
   barEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 24, clientX: 200, clientY: 50 });
   assert.equal(barEl.classList.contains('is-inspecting'), true);
-  barEl.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 24,
-    pointerType: 'mouse',
-    buttons: 0,
-    isTrusted: true,
-    clientX: 210,
-    clientY: 50
-  });
+  barEl.dispatchEvent({ type: 'pointermove', pointerId: 24, pointerType: 'mouse', buttons: 0, isTrusted: true, clientX: 210, clientY: 50 });
   assert.equal(barEl.classList.contains('is-inspecting'), false);
   assert.equal(ctrl.getActiveDiagnostics().activeGlobalListeners, baseGlobalListeners);
 
@@ -1426,13 +1177,7 @@ test('R20-09: connectSlider rangeDragging self-heals on lostpointercapture, poin
 
   rangeInput.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 34 });
   assert.equal(ctrl.isInteracting(), true);
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 34,
-    pointerType: 'mouse',
-    buttons: 0,
-    isTrusted: true
-  });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 34, pointerType: 'mouse', buttons: 0, isTrusted: true });
   assert.equal(ctrl.isInteracting(), false);
   assert.equal(ctrl.getActiveDiagnostics().activeGlobalListeners, baseGlobalListeners);
 
@@ -1528,12 +1273,7 @@ test('R20-10: insights sash drag binds zero idle window listeners, mounts on poi
 
   env.resetWinPointerMoveDispatches();
   for (let i = 0; i < 60; i += 1) {
-    env.win.dispatchEvent({
-      type: 'pointermove',
-      pointerType: 'mouse',
-      buttons: 0,
-      clientX: i * 10
-    });
+    env.win.dispatchEvent({ type: 'pointermove', pointerType: 'mouse', buttons: 0, clientX: i * 10 });
   }
   assert.equal(env.getWinPointerMoveDispatches(), 0);
 

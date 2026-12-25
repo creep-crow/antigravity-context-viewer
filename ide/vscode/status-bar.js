@@ -18,8 +18,7 @@ function formatCompactTokens(value) {
 }
 
 function toFiniteNumberOrNull(value) {
-  if (value === null || value === undefined || value === '' || typeof value === 'boolean')
-    return null;
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -58,36 +57,33 @@ function formatStatusBarState(summary, config = {}) {
   }
 
   const rawQuota = typeof summary.quotaSummary === 'string' ? summary.quotaSummary.trim() : '';
-  const quotaText =
-    rawQuota && rawQuota !== '未知' && rawQuota.toLowerCase() !== 'unknown'
-      ? rawQuota
-      : t(lang, 'status.unknown');
+  const quotaText = (rawQuota && rawQuota !== '未知' && rawQuota.toLowerCase() !== 'unknown')
+    ? rawQuota
+    : t(lang, 'status.unknown');
 
-  const syncState =
-    typeof summary.syncState === 'string' ? summary.syncState.trim().toLowerCase() : '';
-  const dataFreshness =
-    typeof summary.dataFreshness === 'string' ? summary.dataFreshness.trim().toLowerCase() : '';
+  const syncState = typeof summary.syncState === 'string' ? summary.syncState.trim().toLowerCase() : '';
+  const dataFreshness = typeof summary.dataFreshness === 'string' ? summary.dataFreshness.trim().toLowerCase() : '';
 
   let freshnessKind = null;
   if (
-    syncState === 'mismatch' ||
-    syncState === 'account_mismatch' ||
-    dataFreshness === 'account_mismatch' ||
-    dataFreshness === 'unverified_identity'
+    syncState === 'mismatch'
+    || syncState === 'account_mismatch'
+    || dataFreshness === 'account_mismatch'
+    || dataFreshness === 'unverified_identity'
   ) {
     freshnessKind = 'mismatch';
   } else if (
-    syncState === 'stale' ||
-    dataFreshness === 'stale_discarded' ||
-    dataFreshness === 'error_fallback'
+    syncState === 'stale'
+    || dataFreshness === 'stale_discarded'
+    || dataFreshness === 'error_fallback'
   ) {
     freshnessKind = 'stale';
   } else if (
-    syncState === 'cached' ||
-    dataFreshness === 'backoff_cached' ||
-    dataFreshness === 'collector_ttl_cache' ||
-    dataFreshness === 'auto_quota_gated_cache' ||
-    dataFreshness === 'host_cache_fallback'
+    syncState === 'cached'
+    || dataFreshness === 'backoff_cached'
+    || dataFreshness === 'collector_ttl_cache'
+    || dataFreshness === 'auto_quota_gated_cache'
+    || dataFreshness === 'host_cache_fallback'
   ) {
     freshnessKind = 'cached';
   } else if (syncState === 'error') {
@@ -104,19 +100,20 @@ function formatStatusBarState(summary, config = {}) {
     freshnessTooltipLine = t(lang, 'status.quotaFreshnessStale');
   } else if (freshnessKind === 'cached') {
     quotaDisplay = `${quotaText} [${t(lang, 'status.quotaCachedTag')}]`;
-    freshnessTooltipLine =
-      dataFreshness === 'backoff_cached'
-        ? t(lang, 'status.quotaFreshnessBackoffCached')
-        : t(lang, 'status.quotaFreshnessCached');
+    freshnessTooltipLine = dataFreshness === 'backoff_cached'
+      ? t(lang, 'status.quotaFreshnessBackoffCached')
+      : t(lang, 'status.quotaFreshnessCached');
   } else if (freshnessKind === 'error') {
     quotaDisplay = `${quotaText} [${t(lang, 'status.quotaErrorTag')}]`;
     freshnessTooltipLine = t(lang, 'status.quotaFreshnessError');
   }
 
   const lowQuota = Boolean(
-    freshnessKind !== 'mismatch' &&
-      (summary.lowQuotaWarning ||
-        (threshold > 0 && lowestQuotaPct !== null && lowestQuotaPct <= threshold))
+    freshnessKind !== 'mismatch'
+    && (
+      summary.lowQuotaWarning
+      || (threshold > 0 && lowestQuotaPct !== null && lowestQuotaPct <= threshold)
+    )
   );
   const highContext = Boolean(usagePct !== null && usagePct >= 85);
   const isWarning = lowQuota || highContext || Boolean(freshnessKind);
@@ -126,19 +123,18 @@ function formatStatusBarState(summary, config = {}) {
 
   const appName = t(lang, 'app.name');
   const verSuffix = summary.backendVersion ? ` (${summary.backendVersion})` : '';
-  const planTierName =
-    typeof summary.planTierSummary === 'string'
-      ? summary.planTierSummary.trim()
-      : summary.planTierSummary?.tierName || '';
+  const planTierName = typeof summary.planTierSummary === 'string'
+    ? summary.planTierSummary.trim()
+    : (summary.planTierSummary?.tierName || '');
   const lines = [
     `${appName}${verSuffix}`,
     summary.sessionTitle
       ? `${t(lang, 'status.session')}: ${summary.sessionTitle}`
-      : summary.noWorkspaceFolder
-        ? `${t(lang, 'status.session')}: ${t(lang, 'status.noFolder')}`
-        : summary.workspaceUnmatched
-          ? `${t(lang, 'status.session')}: ${t(lang, 'status.noWorkspaceSession')}`
-          : null,
+      : (summary.noWorkspaceFolder
+          ? `${t(lang, 'status.session')}: ${t(lang, 'status.noFolder')}`
+          : (summary.workspaceUnmatched
+              ? `${t(lang, 'status.session')}: ${t(lang, 'status.noWorkspaceSession')}`
+              : null)),
     summary.modelLabel || summary.model
       ? `${t(lang, 'status.model')}: ${summary.modelLabel || summary.model}`
       : null,
@@ -155,14 +151,13 @@ function formatStatusBarState(summary, config = {}) {
       const title = pool.title || pool.poolKey || 'Pool';
       const buckets = Array.isArray(pool.buckets) ? pool.buckets.filter(Boolean) : [];
       if (buckets.length > 0) {
-        const bucketParts = buckets.map((b) => {
+        const bucketParts = buckets.map(b => {
           const win = b.windowShort || b.windowKey || '';
-          const pct =
-            b.percentText && b.percentText !== '未知'
-              ? b.percentText
-              : b.remainingFraction != null && Number.isFinite(Number(b.remainingFraction))
+          const pct = (b.percentText && b.percentText !== '未知')
+            ? b.percentText
+            : (b.remainingFraction != null && Number.isFinite(Number(b.remainingFraction))
                 ? `${Math.round(Number(b.remainingFraction) * 100)}%`
-                : '--';
+                : '--');
           const cd = b.countdownText ? ` · ${t(lang, 'status.reset')} ${b.countdownText}` : '';
           return `${win ? `${win} ` : ''}${pct}${cd}`;
         });
@@ -217,12 +212,7 @@ function applyStatusBarState(statusBarItem, state, options = {}) {
 
   if (!visible) {
     if (prev && prev.visible === false) {
-      return {
-        updated: false,
-        visibilityChanged: false,
-        visible: false,
-        signature: prev.signature
-      };
+      return { updated: false, visibilityChanged: false, visible: false, signature: prev.signature };
     }
     if (typeof statusBarItem.hide === 'function') {
       statusBarItem.hide();
@@ -235,12 +225,7 @@ function applyStatusBarState(statusBarItem, state, options = {}) {
       bgKey: prev ? prev.bgKey : '',
       visible: false
     });
-    return {
-      updated: false,
-      visibilityChanged: true,
-      visible: false,
-      signature: prev ? prev.signature : null
-    };
+    return { updated: false, visibilityChanged: true, visible: false, signature: prev ? prev.signature : null };
   }
 
   const ThemeColorCtor = options.ThemeColor || null;
@@ -252,9 +237,7 @@ function applyStatusBarState(statusBarItem, state, options = {}) {
   const nextColor = hasExplicitColor ? state.color : undefined;
   const nextColorKey = normalizeThemeColorId(nextColor);
 
-  const hasExplicitBg = Boolean(
-    state && Object.prototype.hasOwnProperty.call(state, 'backgroundColor')
-  );
+  const hasExplicitBg = Boolean(state && Object.prototype.hasOwnProperty.call(state, 'backgroundColor'));
   let nextBgValue = undefined;
   let nextBgKey = '';
   if (hasExplicitBg) {
@@ -291,10 +274,7 @@ function applyStatusBarState(statusBarItem, state, options = {}) {
   if (!prev || prev.tooltipKey !== nextTooltipKey) {
     statusBarItem.tooltip = nextTooltip;
   }
-  if (
-    (hasExplicitColor && (!prev || prev.colorKey !== nextColorKey)) ||
-    (prev && prev.colorKey !== nextColorKey)
-  ) {
+  if ((hasExplicitColor && (!prev || prev.colorKey !== nextColorKey)) || (prev && prev.colorKey !== nextColorKey)) {
     statusBarItem.color = nextColor;
   }
   if (!hasExplicitBg && !state?.isWarning) {

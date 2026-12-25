@@ -4,14 +4,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
 import re
 import stat
 import sys
 import time
-from datetime import UTC, datetime
-from pathlib import Path
 
 HOSTS = ("antigravity-cli", "antigravity", "antigravity-ide")
 TAIL_BYTES = 262144  # 256 KB
@@ -56,21 +56,11 @@ def _safe_cid(cid: object) -> bool:
 
 
 def _safe_abs_path(raw: object) -> bool:
-    if (
-        not isinstance(raw, str)
-        or not raw
-        or "\x00" in raw
-        or raw.startswith(("//", "\\\\"))
-    ):
+    if not isinstance(raw, str) or not raw or "\x00" in raw or raw.startswith(("//", "\\\\")):
         return False
     if os.name == "nt":
         drv, tail = os.path.splitdrive(raw)
-        if not (
-            len(drv) == 2
-            and drv[0].isalpha()
-            and drv[1] == ":"
-            and tail.startswith(("/", "\\"))
-        ):
+        if not (len(drv) == 2 and drv[0].isalpha() and drv[1] == ":" and tail.startswith(("/", "\\"))):
             return False
     elif not raw.startswith("/"):
         return False
@@ -101,9 +91,7 @@ def _is_reg_nosym(path: Path) -> bool:
 
 
 def _open_rb(path: Path):
-    fd = os.open(
-        path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    )
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise OSError("not regular")
@@ -117,11 +105,7 @@ def _resolve_transcript(payload: dict) -> Path | None:
     raw_tp = payload.get("transcriptPath")
     raw_art = payload.get("artifactDirectoryPath")
     raw_cid = payload.get("conversationId")
-    for val, fn in (
-        (raw_tp, _safe_abs_path),
-        (raw_art, _safe_abs_path),
-        (raw_cid, _safe_cid),
-    ):
+    for val, fn in ((raw_tp, _safe_abs_path), (raw_art, _safe_abs_path), (raw_cid, _safe_cid)):
         if isinstance(val, str) and val.strip() and not fn(val):
             return None
     if isinstance(raw_tp, str) and raw_tp.strip():
@@ -134,16 +118,7 @@ def _resolve_transcript(payload: dict) -> Path | None:
             return p if _is_reg_nosym(p) else None
     if isinstance(raw_cid, str) and raw_cid.strip():
         for host in HOSTS:
-            p = (
-                Path.home()
-                / ".gemini"
-                / host
-                / "brain"
-                / raw_cid
-                / ".system_generated"
-                / "logs"
-                / "transcript.jsonl"
-            )
+            p = Path.home() / ".gemini" / host / "brain" / raw_cid / ".system_generated" / "logs" / "transcript.jsonl"
             if p.exists() or _is_link(p):
                 return p if _is_reg_nosym(p) else None
     return None
@@ -153,11 +128,7 @@ def _extract_visible_text(content: object) -> str:
     if isinstance(content, str):
         return content.strip()
     if isinstance(content, dict):
-        if content.get("thought") is True or content.get("type") in (
-            "thinking",
-            "thought",
-            "reasoning",
-        ):
+        if content.get("thought") is True or content.get("type") in ("thinking", "thought", "reasoning"):
             return ""
         for k in ("text", "systemMessage", "message"):
             v = content.get(k)
@@ -175,14 +146,7 @@ def _extract_visible_text(content: object) -> str:
                 if item.strip():
                     parts.append(item.strip())
             elif isinstance(item, dict):
-                if item.get("thought") is True or item.get("type") in (
-                    "thinking",
-                    "thought",
-                    "reasoning",
-                    "tool_use",
-                    "tool_call",
-                    "function_call",
-                ):
+                if item.get("thought") is True or item.get("type") in ("thinking", "thought", "reasoning", "tool_use", "tool_call", "function_call"):
                     continue
                 txt = item.get("text")
                 if isinstance(txt, str) and txt.strip():
@@ -199,11 +163,7 @@ def _has_tool_calls(rec: dict) -> bool:
     content = rec.get("content")
     if isinstance(content, list):
         for item in content:
-            if isinstance(item, dict) and item.get("type") in (
-                "tool_use",
-                "tool_call",
-                "function_call",
-            ):
+            if isinstance(item, dict) and item.get("type") in ("tool_use", "tool_call", "function_call"):
                 return True
     return False
 
@@ -224,7 +184,7 @@ def _parse_ts(val: object) -> float | None:
     try:
         dt = datetime.fromisoformat(s)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=UTC)
+            dt = dt.replace(tzinfo=timezone.utc)
         return dt.timestamp()
     except ValueError:
         return None
@@ -244,14 +204,14 @@ def _read_tail_records(t_path: Path) -> list[dict]:
         nl = raw.find(b"\n")
         if nl == -1:
             return []
-        raw = raw[nl + 1 :]
+        raw = raw[nl + 1:]
     records: list[dict] = []
     for line in raw.splitlines():
         if not line.strip():
             continue
         try:
             obj = json.loads(line.decode("utf-8", errors="replace"))
-        except (json.JSONDecodeError, ValueError, TypeError):
+        except Exception:
             continue
         if isinstance(obj, dict):
             records.append(obj)
@@ -265,24 +225,17 @@ def _load_state(path: Path) -> dict:
         with _open_rb(path) as f:
             data = json.loads(f.read().decode("utf-8", errors="replace"))
         return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+    except Exception:
         return {}
 
 
 def _save_state(path: Path, state: dict) -> bool:
     if _is_link(path) or _is_link(path.parent):
         return False
-    tmp = (
-        path.parent
-        / f".anti_silence_nudge_state.{os.getpid()}.{time.monotonic_ns()}.tmp"
-    )
+    tmp = path.parent / f".anti_silence_nudge_state.{os.getpid()}.{time.monotonic_ns()}.tmp"
     try:
         raw = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        fd = os.open(
-            tmp,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
-            0o600,
-        )
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
         with os.fdopen(fd, "wb") as wf:
             wf.write(raw)
             wf.flush()
@@ -294,7 +247,7 @@ def _save_state(path: Path, state: dict) -> bool:
             return False
         os.replace(tmp, path)
         return True
-    except (OSError, TypeError, ValueError):
+    except Exception:
         try:
             tmp.unlink(missing_ok=True)
         except OSError:
@@ -314,62 +267,35 @@ def _evaluate_silence(records: list[dict]) -> dict:
         rec = records[idx]
         rtype = str(rec.get("type") or "").upper()
         role = str(rec.get("role") or "").lower()
-        ts = _parse_ts(
-            rec.get("completed_at") or rec.get("created_at") or rec.get("timestamp")
-        )
+        ts = _parse_ts(rec.get("completed_at") or rec.get("created_at") or rec.get("timestamp"))
         if ts is not None:
             latest_any_ts = ts if latest_any_ts is None else max(latest_any_ts, ts)
 
         if rtype in ("USER_INPUT", "CHECKPOINT") or role == "user":
-            boundary_step = (
-                rec.get("step_index")
-                if _strict_int(rec.get("step_index"))
-                else f"idx:{idx}"
-            )
+            boundary_step = rec.get("step_index") if _strict_int(rec.get("step_index")) else f"idx:{idx}"
             break
 
         if rtype == "SYSTEM_MESSAGE" or role == "system":
-            sys_txt = _extract_visible_text(
-                rec.get("content")
-            ) or _extract_visible_text(rec.get("systemMessage"))
+            sys_txt = _extract_visible_text(rec.get("content")) or _extract_visible_text(rec.get("systemMessage"))
             if NUDGE_MARKER in sys_txt or NUDGE_ALT_MARKER in sys_txt:
                 already_nudged = True
             continue
 
-        if rtype in ("PLANNER_RESPONSE", "ASSISTANT", "MODEL_RESPONSE") or role in (
-            "assistant",
-            "model",
-        ):
+        if rtype in ("PLANNER_RESPONSE", "ASSISTANT", "MODEL_RESPONSE") or role in ("assistant", "model"):
             status = str(rec.get("status") or "").upper()
             if status in ("ERROR", "CANCELED", "CANCELLED"):
                 continue
-            visible = _extract_visible_text(
-                rec.get("content")
-            ) or _extract_visible_text(rec.get("text"))
+            visible = _extract_visible_text(rec.get("content")) or _extract_visible_text(rec.get("text"))
             if visible:
-                boundary_step = (
-                    rec.get("step_index")
-                    if _strict_int(rec.get("step_index"))
-                    else f"idx:{idx}"
-                )
+                boundary_step = rec.get("step_index") if _strict_int(rec.get("step_index")) else f"idx:{idx}"
                 break
             if _has_tool_calls(rec):
                 silent_turns += 1
-                first_silent_step = (
-                    rec.get("step_index")
-                    if _strict_int(rec.get("step_index"))
-                    else f"idx:{idx}"
-                )
+                first_silent_step = rec.get("step_index") if _strict_int(rec.get("step_index")) else f"idx:{idx}"
                 rec_ts = _parse_ts(rec.get("created_at") or rec.get("timestamp"))
                 if rec_ts is not None:
-                    earliest_silent_ts = (
-                        rec_ts
-                        if earliest_silent_ts is None
-                        else min(earliest_silent_ts, rec_ts)
-                    )
-                    latest_any_ts = (
-                        rec_ts if latest_any_ts is None else max(latest_any_ts, rec_ts)
-                    )
+                    earliest_silent_ts = rec_ts if earliest_silent_ts is None else min(earliest_silent_ts, rec_ts)
+                    latest_any_ts = rec_ts if latest_any_ts is None else max(latest_any_ts, rec_ts)
 
     silent_seconds = 0.0
     if earliest_silent_ts is not None:
@@ -396,7 +322,7 @@ def _run(emit) -> None:
         return emit({})
     try:
         payload = json.loads(raw)
-    except (json.JSONDecodeError, ValueError, TypeError):
+    except Exception:
         return emit({})
     if not isinstance(payload, dict):
         return emit({})
@@ -451,7 +377,7 @@ def main() -> None:
 
     try:
         _run(emit)
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+    except Exception:
         if not wrote_stdout:
             emit({})
 

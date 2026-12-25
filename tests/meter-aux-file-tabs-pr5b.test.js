@@ -8,10 +8,7 @@ const path = require('node:path');
 
 const auxFileTabs = require('../src/renderer/aux-file-tabs');
 const wsFs = require('../lib/meter-workspace-fs');
-const buildRendererSrc = fs.readFileSync(
-  path.resolve(__dirname, '../scripts/build-renderer.js'),
-  'utf8'
-);
+const buildRendererSrc = fs.readFileSync(path.resolve(__dirname, '../scripts/build-renderer.js'), 'utf8');
 
 test('G7 PR5B: aux-file-tabs.js is in IDE_EXCLUDED_RENDERER_MODULES and sandbox strictly forbids unsafe flags + blocks localhost CSP', () => {
   assert.match(buildRendererSrc, /'aux-file-tabs\.js'/);
@@ -26,10 +23,7 @@ test('G7 PR5B: aux-file-tabs.js is in IDE_EXCLUDED_RENDERER_MODULES and sandbox 
     assert.equal(sbOn.includes(forbidden), false, `script sandbox must forbid ${forbidden}`);
   }
 
-  const docStatic = auxFileTabs.buildSafeHtmlSandboxSrcdoc(
-    '<html><head><title>x</title></head><body><h1>hi</h1></body></html>',
-    false
-  );
+  const docStatic = auxFileTabs.buildSafeHtmlSandboxSrcdoc('<html><head><title>x</title></head><body><h1>hi</h1></body></html>', false);
   assert.match(docStatic, /Content-Security-Policy/i);
   assert.match(docStatic, /connect-src 'none'/);
   assert.match(docStatic, /script-src 'none'/);
@@ -41,10 +35,7 @@ test('G7 PR5B: aux-file-tabs.js is in IDE_EXCLUDED_RENDERER_MODULES and sandbox 
   const hardened = auxFileTabs.buildSafeHtmlSandboxSrcdoc(spoofed, true);
   const cspIdx = hardened.indexOf('Content-Security-Policy');
   const commentStart = hardened.indexOf('<!--');
-  assert.ok(
-    cspIdx > 0 && cspIdx < commentStart,
-    'CSP meta must be injected BEFORE any HTML comment'
-  );
+  assert.ok(cspIdx > 0 && cspIdx < commentStart, 'CSP meta must be injected BEFORE any HTML comment');
 });
 
 test('G7 PR5B: real Chromium SidePanelV2 multi-file tabs, dedupe, 12-tab cap, HTML dual-mode & large HTML slice, optimistic-lock conflict, native tab coexist, and PR5A rename/trash sync', (t) => {
@@ -54,11 +45,8 @@ test('G7 PR5B: real Chromium SidePanelV2 multi-file tabs, dedupe, 12-tab cap, HT
     process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-  ].find((p) => p && fs.existsSync(p));
-  if (!browser) {
-    t.skip('No Chromium/Edge available');
-    return;
-  }
+  ].find(p => p && fs.existsSync(p));
+  if (!browser) { t.skip('No Chromium/Edge available'); return; }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-pr5b-dom-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -67,9 +55,7 @@ test('G7 PR5B: real Chromium SidePanelV2 multi-file tabs, dedupe, 12-tab cap, HT
   const modUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/aux-file-tabs.js')).href;
   const hstripUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/hstrip-nav.js')).href;
 
-  fs.writeFileSync(
-    htmlFile,
-    `<!doctype html><meta charset="utf-8">
+  fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8">
     <div data-side-panel-open="true">
       <div data-side-panel-focus-scope="true">
         <div data-side-panel-strip="true" id="strip">
@@ -165,24 +151,13 @@ test('G7 PR5B: real Chromium SidePanelV2 multi-file tabs, dedupe, 12-tab cap, HT
         ctrl.dispose();
         document.body.textContent = 'PASS';
       })().catch(e => { document.body.textContent = 'ERR:' + (e.stack || e); });
-    </script>`,
-    'utf8'
-  );
+    </script>`, 'utf8');
 
-  const dom = execFileSync(
-    browser,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=2000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ],
-    { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-  );
+  const dom = execFileSync(browser, [
+    '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
+    '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=2000',
+    '--dump-dom', pathToFileURL(htmlFile).href
+  ], { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
   const body = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim();
   assert.equal(body, 'PASS');
 });
@@ -199,42 +174,29 @@ test('PR5B regression: outside-workspace local HTML reads read-only via allowLoc
   fs.mkdirSync(outsideDir, { recursive: true });
   const outsideHtml = path.join(outsideDir, 'demo.html');
   fs.writeFileSync(outsideHtml, '<!doctype html><html><body><h1>Demo</h1></body></html>', 'utf8');
-  const fileUriWithEncodedColon =
-    'file:///' + outsideHtml.replace(/\\/g, '/').replace(/^([A-Za-z]):/, '$1%3A') + '?v=1#top';
+  const fileUriWithEncodedColon = 'file:///' + outsideHtml.replace(/\\/g, '/').replace(/^([A-Za-z]):/, '$1%3A') + '?v=1#top';
   const opts = { workspaceRoots: [wsRoot], useCollectorRoots: false };
 
   const strictRead = wsFs.readWorkspaceFile({ path: fileUriWithEncodedColon }, opts);
   assert.equal(strictRead.ok, false);
   assert.equal(strictRead.errorCode, 'outside_workspace');
 
-  const previewRead = wsFs.readWorkspaceFile(
-    { path: fileUriWithEncodedColon, allowLocalReadOnly: true },
-    opts
-  );
+  const previewRead = wsFs.readWorkspaceFile({ path: fileUriWithEncodedColon, allowLocalReadOnly: true }, opts);
   assert.equal(previewRead.ok, true);
   assert.equal(previewRead.editable, false);
   assert.equal(previewRead.readOnlyOutsideWorkspace, true);
   assert.equal(previewRead.name, 'demo.html');
   assert.match(previewRead.content, /<h1>Demo<\/h1>/);
 
-  const blockedWrite = wsFs.writeWorkspaceFile(
-    { path: outsideHtml, content: 'hacked', forceOverwrite: true },
-    opts
-  );
+  const blockedWrite = wsFs.writeWorkspaceFile({ path: outsideHtml, content: 'hacked', forceOverwrite: true }, opts);
   assert.equal(blockedWrite.ok, false);
   assert.equal(blockedWrite.errorCode, 'outside_workspace');
 
-  const uncRead = wsFs.readWorkspaceFile(
-    { path: '\\\\evil-server\\share\\demo.html', allowLocalReadOnly: true },
-    opts
-  );
+  const uncRead = wsFs.readWorkspaceFile({ path: '\\\\evil-server\\share\\demo.html', allowLocalReadOnly: true }, opts);
   assert.equal(uncRead.ok, false);
   assert.equal(uncRead.errorCode, 'unc_blocked');
 
-  const parsedMixed = parseLocalFileTarget(
-    'file:///d%3A/work/100%25%20%E6%B5%8B%E8%AF%95%20100%.html',
-    { platform: 'win32' }
-  );
+  const parsedMixed = parseLocalFileTarget('file:///d%3A/work/100%25%20%E6%B5%8B%E8%AF%95%20100%.html', { platform: 'win32' });
   assert.equal(parsedMixed.ok, true);
   assert.equal(parsedMixed.localPath, 'D:\\work\\100% 测试 100%.html');
 
@@ -251,17 +213,10 @@ test('Wave 3: bounded loopback HTML preview ticket streams full HTML with CSP, b
   });
   const htmlFile = path.join(tmp, 'spa.html');
   const secretFile = path.join(tmp, '..', 'outside-secret.txt');
-  fs.writeFileSync(
-    htmlFile,
-    '<!doctype html><html><body><div id="root"></div><script type="module">console.log(1)</script></body></html>',
-    'utf8'
-  );
+  fs.writeFileSync(htmlFile, '<!doctype html><html><body><div id="root"></div><script type="module">console.log(1)</script></body></html>', 'utf8');
   fs.writeFileSync(path.join(tmp, 'style.css'), 'body{color:red}', 'utf8');
 
-  const ticket = await wsFs.createHtmlPreviewTicket(htmlFile, {
-    allowLocalReadOnly: true,
-    useCollectorRoots: false
-  });
+  const ticket = await wsFs.createHtmlPreviewTicket(htmlFile, { allowLocalReadOnly: true, useCollectorRoots: false });
   assert.equal(ticket.ok, true);
   assert.equal(ticket.htmlSpaDetected, true);
   assert.match(ticket.url, /^http:\/\/127\.0\.0\.1:\d+\/preview\/[a-f0-9]+\/spa\.html$/);
@@ -284,18 +239,12 @@ test('Wave 3: bounded loopback HTML preview ticket streams full HTML with CSP, b
   const httpMod = require('node:http');
   const badHostStatus = await new Promise((resolve, reject) => {
     const u = new URL(ticket.url);
-    const req = httpMod.request(
-      {
-        host: '127.0.0.1',
-        port: Number(u.port),
-        path: u.pathname,
-        headers: { Host: 'evil.example:' + u.port }
-      },
-      (res) => {
-        res.resume();
-        resolve(res.statusCode);
-      }
-    );
+    const req = httpMod.request({
+      host: '127.0.0.1',
+      port: Number(u.port),
+      path: u.pathname,
+      headers: { Host: 'evil.example:' + u.port }
+    }, (res) => { res.resume(); resolve(res.statusCode); });
     req.on('error', reject);
     req.end();
   });
@@ -310,11 +259,7 @@ test('Wave 3: bounded loopback HTML preview ticket streams full HTML with CSP, b
   assert.equal(rGit.status, 403);
 
   const gitAlias = path.join(tmp, 'pub-leak');
-  fs.symlinkSync(
-    path.join(tmp, '.git'),
-    gitAlias,
-    process.platform === 'win32' ? 'junction' : 'dir'
-  );
+  fs.symlinkSync(path.join(tmp, '.git'), gitAlias, process.platform === 'win32' ? 'junction' : 'dir');
   const rGitAlias = await fetch(`${ticket.origin}/preview/${ticket.token}/pub-leak/HEAD`);
   assert.equal(rGitAlias.status, 403);
 
@@ -323,11 +268,7 @@ test('Wave 3: bounded loopback HTML preview ticket streams full HTML with CSP, b
   assert.match(rEscalated.headers.get('content-security-policy') || '', /script-src 'none'/);
   assert.match(rEscalated.headers.get('content-security-policy') || '', /connect-src 'none'/);
 
-  const scriptTicket = await wsFs.createHtmlPreviewTicket(htmlFile, {
-    allowLocalReadOnly: true,
-    allowScripts: true,
-    useCollectorRoots: false
-  });
+  const scriptTicket = await wsFs.createHtmlPreviewTicket(htmlFile, { allowLocalReadOnly: true, allowScripts: true, useCollectorRoots: false });
   assert.equal(scriptTicket.ok, true);
   assert.equal(scriptTicket.allowScripts, true);
   const rScriptsOk = await fetch(`${scriptTicket.url}?scripts=1`);
@@ -342,9 +283,7 @@ test('Wave 3: bounded loopback HTML preview ticket streams full HTML with CSP, b
       sock.write(`GET ${u2.pathname} HTTP/1.0\r\n\r\n`);
     });
     let raw = '';
-    sock.on('data', (chunk) => {
-      raw += chunk.toString('latin1');
-    });
+    sock.on('data', (chunk) => { raw += chunk.toString('latin1'); });
     sock.on('end', () => {
       const m = raw.match(/^HTTP\/\d\.\d\s+(\d{3})/);
       resolve(m ? Number(m[1]) : 0);
@@ -377,28 +316,17 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
       textContent: '',
       innerHTML: '',
       isConnected: true,
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
       },
       removeEventListener(type, fn) {
         if (!listeners.has(type)) return;
-        listeners.set(
-          type,
-          listeners.get(type).filter((f) => f !== fn)
-        );
+        listeners.set(type, listeners.get(type).filter(f => f !== fn));
       },
       dispatch(type, ev = {}) {
         for (const fn of listeners.get(type) || []) fn(ev);
@@ -408,9 +336,7 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
         el.children.push(c);
         return c;
       },
-      append(...nodes) {
-        for (const n of nodes) el.appendChild(n);
-      },
+      append(...nodes) { for (const n of nodes) el.appendChild(n); },
       insertBefore(c, ref) {
         c.parentElement = el;
         const idx = el.children.indexOf(ref);
@@ -420,7 +346,7 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
       },
       remove() {
         if (el.parentElement) {
-          el.parentElement.children = el.parentElement.children.filter((x) => x !== el);
+          el.parentElement.children = el.parentElement.children.filter(x => x !== el);
           el.parentElement = null;
         }
       },
@@ -432,14 +358,10 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
         const out = [];
         const match = (n) => {
           if (sel === '.root') return n.className === 'root';
-          if (sel === '[data-testid="ag-aux-text-editor"]')
-            return n.getAttribute('data-testid') === 'ag-aux-text-editor';
-          if (sel === '[data-testid="ag-aux-save-file"]')
-            return n.getAttribute('data-testid') === 'ag-aux-save-file';
-          if (sel === '[data-ag-aux-file-tab-wrap="true"]')
-            return n.getAttribute('data-ag-aux-file-tab-wrap') === 'true';
-          if (sel === '[data-ag-aux-native-occluded="true"]')
-            return n.getAttribute('data-ag-aux-native-occluded') === 'true';
+          if (sel === '[data-testid="ag-aux-text-editor"]') return n.getAttribute('data-testid') === 'ag-aux-text-editor';
+          if (sel === '[data-testid="ag-aux-save-file"]') return n.getAttribute('data-testid') === 'ag-aux-save-file';
+          if (sel === '[data-ag-aux-file-tab-wrap="true"]') return n.getAttribute('data-ag-aux-file-tab-wrap') === 'true';
+          if (sel === '[data-ag-aux-native-occluded="true"]') return n.getAttribute('data-ag-aux-native-occluded') === 'true';
           return false;
         };
         const walk = (root) => {
@@ -451,12 +373,8 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
         walk(el);
         return out;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
-      closest() {
-        return null;
-      }
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      closest() { return null; }
     };
     return el;
   };
@@ -502,16 +420,11 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
         isBinary: false
       };
     },
-    onWriteFile: () =>
-      new Promise((r) => {
-        resolveWrite = r;
-      }),
+    onWriteFile: () => new Promise(r => { resolveWrite = r; }),
     onWorkspaceFs: async (req) => {
       if (req.action === 'createHtmlPreviewTicket') {
         createdTicketCalls.push(req);
-        return new Promise((r) => {
-          resolveTicket = r;
-        });
+        return new Promise(r => { resolveTicket = r; });
       }
       if (req.action === 'releaseHtmlPreviewTicket') {
         releasedTokens.push(req.token);
@@ -538,22 +451,12 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
   taDuringSave.value = 'v3-unsaved';
   taDuringSave.dispatch('input');
   resolveWrite({ ok: true, mtimeMs: 2000, sizeBytes: 8 });
-  await new Promise((r) => setImmediate(r));
+  await new Promise(r => setImmediate(r));
   assert.equal(ctrl.getTabs()[0].dirty, true, 'typing during async save must keep tab dirty');
 
-  ctrl.handleWorkspaceFileMutated({
-    ok: true,
-    action: 'rename',
-    oldPath: 'D:\\ws\\src',
-    realPath: 'D:\\ws\\lib',
-    name: 'lib'
-  });
+  ctrl.handleWorkspaceFileMutated({ ok: true, action: 'rename', oldPath: 'D:\\ws\\src', realPath: 'D:\\ws\\lib', name: 'lib' });
   assert.equal(ctrl.getTabs()[0].realPath, 'D:\\ws\\lib\\app.js');
-  ctrl.handleWorkspaceFileMutated({
-    ok: true,
-    action: 'move',
-    items: [{ oldPath: 'D:\\ws\\lib', realPath: 'D:\\ws\\pkg\\lib', name: 'lib' }]
-  });
+  ctrl.handleWorkspaceFileMutated({ ok: true, action: 'move', items: [{ oldPath: 'D:\\ws\\lib', realPath: 'D:\\ws\\pkg\\lib', name: 'lib' }] });
   assert.equal(ctrl.getTabs()[0].realPath, 'D:\\ws\\pkg\\lib\\app.js');
   ctrl.handleWorkspaceFileMutated({ ok: true, action: 'trash', realPath: 'D:\\ws\\pkg' });
   assert.equal(ctrl.getTabs().length, 1);
@@ -564,21 +467,13 @@ test('PR5B regression 2: Windows backslash parent dir rename/move/trash sync, as
   assert.equal(ctrl.getTabs().length, 1);
 
   const htmlOpenPromise = ctrl.openFile('D:\\ws\\demo.html', { workspaceRoot: 'D:\\ws' });
-  await new Promise((r) => setImmediate(r));
-  const htmlTab = ctrl.getTabs().find((t) => t.name === 'demo.html');
+  await new Promise(r => setImmediate(r));
+  const htmlTab = ctrl.getTabs().find(t => t.name === 'demo.html');
   assert.ok(htmlTab);
   ctrl.closeTab(htmlTab.id, true);
-  resolveTicket({
-    ok: true,
-    token: 'orphan-tok-123',
-    url: 'http://127.0.0.1:12345/preview/orphan-tok-123/demo.html',
-    allowScripts: false
-  });
+  resolveTicket({ ok: true, token: 'orphan-tok-123', url: 'http://127.0.0.1:12345/preview/orphan-tok-123/demo.html', allowScripts: false });
   await htmlOpenPromise;
-  assert.ok(
-    releasedTokens.includes('orphan-tok-123'),
-    'orphaned HTML preview ticket must be released on mid-flight tab close'
-  );
+  assert.ok(releasedTokens.includes('orphan-tok-123'), 'orphaned HTML preview ticket must be released on mid-flight tab close');
 
   ctrl.dispose();
 });
@@ -597,17 +492,9 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
   const entryHtml = path.join(fakeHomeReal, 'index.html');
   const siblingSecret = path.join(fakeHomeReal, 'secret.txt');
   const siblingSvg = path.join(fakeHomeReal, 'icon.svg');
-  fs.writeFileSync(
-    entryHtml,
-    '<!doctype html><html><body><h1>Home Entry</h1></body></html>',
-    'utf8'
-  );
+  fs.writeFileSync(entryHtml, '<!doctype html><html><body><h1>Home Entry</h1></body></html>', 'utf8');
   fs.writeFileSync(siblingSecret, 'TOP_SECRET_CREDENTIAL', 'utf8');
-  fs.writeFileSync(
-    siblingSvg,
-    '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
-    'utf8'
-  );
+  fs.writeFileSync(siblingSvg, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'utf8');
 
   const homeTicket = await wsFs.createHtmlPreviewTicket(entryHtml, {
     allowLocalReadOnly: true,
@@ -623,28 +510,15 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
   wsFs.releaseHtmlPreviewTicket(homeTicket.token);
 
   fs.symlinkSync(fakeHomeReal, fakeHomeLink, process.platform === 'win32' ? 'junction' : 'dir');
-  const junctionHomeTicket = await wsFs.createHtmlPreviewTicket(
-    path.join(fakeHomeLink, 'index.html'),
-    {
-      allowLocalReadOnly: true,
-      useCollectorRoots: false,
-      homeDir: fakeHomeLink
-    }
-  );
+  const junctionHomeTicket = await wsFs.createHtmlPreviewTicket(path.join(fakeHomeLink, 'index.html'), {
+    allowLocalReadOnly: true,
+    useCollectorRoots: false,
+    homeDir: fakeHomeLink
+  });
   assert.equal(junctionHomeTicket.ok, true);
-  assert.equal(
-    junctionHomeTicket.singleFileOnly,
-    true,
-    'junction-mounted homeDir must still enforce singleFileOnly after realpath resolution'
-  );
-  const rJunctionSibling = await fetch(
-    `${junctionHomeTicket.origin}/preview/${junctionHomeTicket.token}/secret.txt`
-  );
-  assert.equal(
-    rJunctionSibling.status,
-    403,
-    'sibling file under junction-mounted homeDir must return 403'
-  );
+  assert.equal(junctionHomeTicket.singleFileOnly, true, 'junction-mounted homeDir must still enforce singleFileOnly after realpath resolution');
+  const rJunctionSibling = await fetch(`${junctionHomeTicket.origin}/preview/${junctionHomeTicket.token}/secret.txt`);
+  assert.equal(rJunctionSibling.status, 403, 'sibling file under junction-mounted homeDir must return 403');
   wsFs.releaseHtmlPreviewTicket(junctionHomeTicket.token);
 
   const nestedUnsafe = path.join(tmp, 'sys-root', 'sub');
@@ -660,25 +534,14 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
   assert.equal(unsafeSubTicket.ok, true);
   assert.equal(unsafeSubTicket.singleFileOnly, true);
   assert.equal((await fetch(unsafeSubTicket.url)).status, 200);
-  assert.equal(
-    (await fetch(`${unsafeSubTicket.origin}/preview/${unsafeSubTicket.token}/sib.js`)).status,
-    403
-  );
+  assert.equal((await fetch(`${unsafeSubTicket.origin}/preview/${unsafeSubTicket.token}/sib.js`)).status, 403);
   wsFs.releaseHtmlPreviewTicket(unsafeSubTicket.token);
 
   const safeDir = path.join(tmp, 'safe-demo');
   fs.mkdirSync(safeDir, { recursive: true });
   const safeHtml = path.join(safeDir, 'demo.html');
-  fs.writeFileSync(
-    safeHtml,
-    '<!doctype html><html><body><img src="vec.svg"></body></html>',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(safeDir, 'vec.svg'),
-    '<svg xmlns="http://www.w3.org/2000/svg"><script>evil()</script></svg>',
-    'utf8'
-  );
+  fs.writeFileSync(safeHtml, '<!doctype html><html><body><img src="vec.svg"></body></html>', 'utf8');
+  fs.writeFileSync(path.join(safeDir, 'vec.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>evil()</script></svg>', 'utf8');
   const safeTicket = await wsFs.createHtmlPreviewTicket(safeHtml, {
     allowLocalReadOnly: true,
     useCollectorRoots: false,
@@ -688,39 +551,15 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
   assert.equal(safeTicket.singleFileOnly, false);
   const rSvg = await fetch(`${safeTicket.origin}/preview/${safeTicket.token}/vec.svg`);
   assert.equal(rSvg.status, 200);
-  assert.match(
-    rSvg.headers.get('content-security-policy') || '',
-    /script-src 'none'/,
-    'served SVG asset must enforce script-src none CSP'
-  );
+  assert.match(rSvg.headers.get('content-security-policy') || '', /script-src 'none'/, 'served SVG asset must enforce script-src none CSP');
   assert.match(rSvg.headers.get('content-security-policy') || '', /connect-src 'none'/);
-  assert.match(
-    rSvg.headers.get('content-security-policy') || '',
-    /object-src 'none'/,
-    'served SVG asset must enforce object-src none CSP'
-  );
+  assert.match(rSvg.headers.get('content-security-policy') || '', /object-src 'none'/, 'served SVG asset must enforce object-src none CSP');
   wsFs.releaseHtmlPreviewTicket(safeTicket.token);
 
-  assert.equal(
-    wsFs.isUnsafeWorkspaceRoot(fakeHomeLink, process.platform, { homeDir: fakeHomeReal }),
-    true,
-    'junction pointing to homeDir must be treated as unsafe root'
-  );
-  assert.equal(
-    wsFs.isUnsafeWorkspaceRoot(tmp, process.platform, { homeDir: fakeHomeReal }),
-    true,
-    'parent dir of homeDir (e.g. C:\\Users or /home) must be unsafe root'
-  );
-  assert.equal(
-    wsFs.isUnsafeWorkspaceRoot(os.tmpdir(), process.platform),
-    true,
-    'shared OS tmpDir root itself must be unsafe root'
-  );
-  assert.equal(
-    wsFs.isUnsafeWorkspaceRoot(safeDir, process.platform),
-    false,
-    'dedicated subdir inside tmpDir must remain safe'
-  );
+  assert.equal(wsFs.isUnsafeWorkspaceRoot(fakeHomeLink, process.platform, { homeDir: fakeHomeReal }), true, 'junction pointing to homeDir must be treated as unsafe root');
+  assert.equal(wsFs.isUnsafeWorkspaceRoot(tmp, process.platform, { homeDir: fakeHomeReal }), true, 'parent dir of homeDir (e.g. C:\\Users or /home) must be unsafe root');
+  assert.equal(wsFs.isUnsafeWorkspaceRoot(os.tmpdir(), process.platform), true, 'shared OS tmpDir root itself must be unsafe root');
+  assert.equal(wsFs.isUnsafeWorkspaceRoot(safeDir, process.platform), false, 'dedicated subdir inside tmpDir must remain safe');
 
   const makeMiniEl = (tag = 'div') => {
     const attrs = new Map();
@@ -737,47 +576,25 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
       value: '',
       textContent: '',
       isConnected: true,
-      get innerHTML() {
-        return _innerHtml;
-      },
-      set innerHTML(v) {
-        _innerHtml = String(v || '');
-        if (!_innerHtml) el.children = [];
-      },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      get innerHTML() { return _innerHtml; },
+      set innerHTML(v) { _innerHtml = String(v || ''); if (!_innerHtml) el.children = []; },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
       },
       removeEventListener(type, fn) {
         if (!listeners.has(type)) return;
-        listeners.set(
-          type,
-          listeners.get(type).filter((f) => f !== fn)
-        );
+        listeners.set(type, listeners.get(type).filter(f => f !== fn));
       },
       dispatch(type, ev = {}) {
         for (const fn of listeners.get(type) || []) fn(ev);
       },
-      appendChild(c) {
-        c.parentElement = el;
-        el.children.push(c);
-        return c;
-      },
-      append(...nodes) {
-        for (const n of nodes) el.appendChild(n);
-      },
+      appendChild(c) { c.parentElement = el; el.children.push(c); return c; },
+      append(...nodes) { for (const n of nodes) el.appendChild(n); },
       insertBefore(c, ref) {
         c.parentElement = el;
         const idx = el.children.indexOf(ref);
@@ -787,14 +604,11 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
       },
       remove() {
         if (el.parentElement) {
-          el.parentElement.children = el.parentElement.children.filter((x) => x !== el);
+          el.parentElement.children = el.parentElement.children.filter(x => x !== el);
           el.parentElement = null;
         }
       },
-      attachShadow() {
-        el.shadowRoot = makeMiniEl('#shadow');
-        return el.shadowRoot;
-      },
+      attachShadow() { el.shadowRoot = makeMiniEl('#shadow'); return el.shadowRoot; },
       querySelectorAll(sel) {
         const out = [];
         const match = (n) => {
@@ -812,12 +626,8 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
         walk(el);
         return out;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
-      closest() {
-        return null;
-      }
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      closest() { return null; }
     };
     return el;
   };
@@ -832,9 +642,7 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
       if (sel.includes('data-side-panel-body')) return bodyEl;
       return null;
     },
-    querySelectorAll(sel) {
-      return [...stripEl.querySelectorAll(sel), ...bodyEl.querySelectorAll(sel)];
-    }
+    querySelectorAll(sel) { return [...stripEl.querySelectorAll(sel), ...bodyEl.querySelectorAll(sel)]; }
   };
   const win = { getComputedStyle: () => ({ position: 'relative' }) };
   const auxMod = require('../src/renderer/aux-file-tabs');
@@ -862,12 +670,7 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
       if (req.action === 'createHtmlPreviewTicket') {
         const idx = ++seq;
         if (idx === 1) {
-          return {
-            ok: true,
-            token: 'tok-initial-static',
-            url: 'http://127.0.0.1:9999/preview/tok-initial-static/spa.html',
-            allowScripts: false
-          };
+          return { ok: true, token: 'tok-initial-static', url: 'http://127.0.0.1:9999/preview/tok-initial-static/spa.html', allowScripts: false };
         }
         return new Promise((resolve) => pendingResolvers.push({ req, resolve, idx }));
       }
@@ -879,84 +682,38 @@ test('PR5B regression 3: createHtmlPreviewTicket enforces singleFileOnly (403 si
     }
   });
   await ctrl.openFile('D:\\ws\\spa.html', { workspaceRoot: 'D:\\ws' });
-  const toggleBtn1 = ctrl
-    .getBodyHost()
-    .shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
+  const toggleBtn1 = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
   toggleBtn1.dispatch('click');
   await new Promise((r) => setImmediate(r));
-  const toggleBtn2 = ctrl
-    .getBodyHost()
-    .shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
+  const toggleBtn2 = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
   toggleBtn2.dispatch('click');
   await new Promise((r) => setImmediate(r));
-  assert.equal(
-    pendingResolvers.length,
-    2,
-    'second rapid toggle must issue a fresh ticket refresh while first is in-flight'
-  );
+  assert.equal(pendingResolvers.length, 2, 'second rapid toggle must issue a fresh ticket refresh while first is in-flight');
   assert.equal(pendingResolvers[0].req.allowScripts, true);
   assert.equal(pendingResolvers[1].req.allowScripts, false);
-  pendingResolvers[1].resolve({
-    ok: true,
-    token: 'tok-final-static',
-    url: 'http://127.0.0.1:9999/preview/tok-final-static/spa.html',
-    allowScripts: false
-  });
+  pendingResolvers[1].resolve({ ok: true, token: 'tok-final-static', url: 'http://127.0.0.1:9999/preview/tok-final-static/spa.html', allowScripts: false });
   await new Promise((r) => setImmediate(r));
-  pendingResolvers[0].resolve({
-    ok: true,
-    token: 'tok-stale-scripts',
-    url: 'http://127.0.0.1:9999/preview/tok-stale-scripts/spa.html',
-    allowScripts: true
-  });
+  pendingResolvers[0].resolve({ ok: true, token: 'tok-stale-scripts', url: 'http://127.0.0.1:9999/preview/tok-stale-scripts/spa.html', allowScripts: true });
   await new Promise((r) => setImmediate(r));
-  assert.ok(
-    released.includes('tok-stale-scripts'),
-    'stale late-resolving allowScripts:true ticket must be released immediately'
-  );
+  assert.ok(released.includes('tok-stale-scripts'), 'stale late-resolving allowScripts:true ticket must be released immediately');
   assert.equal(ctrl.getTabs()[0].allowScripts, false);
 
   pendingResolvers.length = 0;
-  const toggleBtn3 = ctrl
-    .getBodyHost()
-    .shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
+  const toggleBtn3 = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
   toggleBtn3.dispatch('click');
   await new Promise((r) => setImmediate(r));
-  const toggleBtn4 = ctrl
-    .getBodyHost()
-    .shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
+  const toggleBtn4 = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
   toggleBtn4.dispatch('click');
   await new Promise((r) => setImmediate(r));
   assert.equal(pendingResolvers.length, 2);
-  pendingResolvers[0].resolve({
-    ok: true,
-    token: 'tok-stale-first',
-    url: 'http://127.0.0.1:9999/preview/tok-stale-first/spa.html',
-    allowScripts: true
-  });
+  pendingResolvers[0].resolve({ ok: true, token: 'tok-stale-first', url: 'http://127.0.0.1:9999/preview/tok-stale-first/spa.html', allowScripts: true });
   await new Promise((r) => setImmediate(r));
-  assert.ok(
-    released.includes('tok-stale-first'),
-    'early-resolving superseded ticket must be released immediately'
-  );
-  const iframeMidFlight = ctrl
-    .getBodyHost()
-    .shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
-  assert.equal(
-    iframeMidFlight?.srcdoc || '',
-    '',
-    'superseded toggleScripts call must NOT re-render into truncated srcdoc fallback while newer ticket is in-flight'
-  );
-  pendingResolvers[1].resolve({
-    ok: true,
-    token: 'tok-final-after',
-    url: 'http://127.0.0.1:9999/preview/tok-final-after/spa.html',
-    allowScripts: false
-  });
+  assert.ok(released.includes('tok-stale-first'), 'early-resolving superseded ticket must be released immediately');
+  const iframeMidFlight = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
+  assert.equal(iframeMidFlight?.srcdoc || '', '', 'superseded toggleScripts call must NOT re-render into truncated srcdoc fallback while newer ticket is in-flight');
+  pendingResolvers[1].resolve({ ok: true, token: 'tok-final-after', url: 'http://127.0.0.1:9999/preview/tok-final-after/spa.html', allowScripts: false });
   await new Promise((r) => setImmediate(r));
-  const iframeFinal = ctrl
-    .getBodyHost()
-    .shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
+  const iframeFinal = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
   assert.ok(String(iframeFinal?.src || '').includes('tok-final-after'));
   ctrl.dispose();
 });
@@ -969,14 +726,8 @@ test('Wave R1: isNativePassthroughFile + real Chromium auto-expand [data-testid=
   assert.equal(auxFileTabs.isNativePassthroughFile('D:\\ws\\notes#1.md#heading'), true);
   assert.equal(auxFileTabs.isNativePassthroughFile('D:\\ws\\v1.2#draft.pdf'), true);
   assert.equal(auxFileTabs.isNativePassthroughFile('file:///D:/docs/manual.pdf#page=3'), true);
-  assert.equal(
-    auxFileTabs.isNativePassthroughFile('file:///D:/C%23%20Projects/guide.pdf#page=2'),
-    true
-  );
-  assert.equal(
-    auxFileTabs.isNativePassthroughFile('file:///D:/docs/my%20doc%231.PDF?download=1#zoom=100'),
-    true
-  );
+  assert.equal(auxFileTabs.isNativePassthroughFile('file:///D:/C%23%20Projects/guide.pdf#page=2'), true);
+  assert.equal(auxFileTabs.isNativePassthroughFile('file:///D:/docs/my%20doc%231.PDF?download=1#zoom=100'), true);
   assert.equal(auxFileTabs.isNativePassthroughFile('docs/README.md'), true);
   assert.equal(auxFileTabs.isNativePassthroughFile('guide.markdown'), true);
   assert.equal(auxFileTabs.isNativePassthroughFile('spec.mdx'), true);
@@ -991,11 +742,8 @@ test('Wave R1: isNativePassthroughFile + real Chromium auto-expand [data-testid=
     process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-  ].find((p) => p && fs.existsSync(p));
-  if (!browser) {
-    t.skip('No Chromium/Edge available');
-    return;
-  }
+  ].find(p => p && fs.existsSync(p));
+  if (!browser) { t.skip('No Chromium/Edge available'); return; }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-r1-aux-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -1004,9 +752,7 @@ test('Wave R1: isNativePassthroughFile + real Chromium auto-expand [data-testid=
   const modUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/aux-file-tabs.js')).href;
   const hstripUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/hstrip-nav.js')).href;
 
-  fs.writeFileSync(
-    htmlFile,
-    `<!doctype html><meta charset="utf-8">
+  fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8">
     <header>
       <button type="button" data-testid="sidebar-toggle" aria-label="Toggle sidebar">Left</button>
       <button type="button" data-testid="toggle-aux-sidebar" aria-expanded="false" aria-label="Toggle right sidebar">Right</button>
@@ -1080,24 +826,13 @@ test('Wave R1: isNativePassthroughFile + real Chromium auto-expand [data-testid=
         ctrl.dispose();
         document.body.textContent = 'PASS';
       })().catch(e => { document.body.textContent = 'ERR:' + (e.stack || e); });
-    </script>`,
-    'utf8'
-  );
+    </script>`, 'utf8');
 
-  const dom = execFileSync(
-    browser,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=3000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ],
-    { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-  );
+  const dom = execFileSync(browser, [
+    '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
+    '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=3000',
+    '--dump-dom', pathToFileURL(htmlFile).href
+  ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
   const body = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim();
   assert.equal(body, 'PASS');
 });

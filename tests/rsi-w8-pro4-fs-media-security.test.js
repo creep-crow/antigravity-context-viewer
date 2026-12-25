@@ -57,13 +57,7 @@ test('R8-08: untrusted ancestor junction/symlink with nested subdirectory is blo
 
   const outsideTmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'r808-ext-'));
   t.after(() => fs.rmSync(outsideTmpBase, { recursive: true, force: true }));
-  const outsideFakeBrain = path.join(
-    outsideTmpBase,
-    'real-ext',
-    'brain',
-    'sess-x',
-    '.user_uploaded'
-  );
+  const outsideFakeBrain = path.join(outsideTmpBase, 'real-ext', 'brain', 'sess-x', '.user_uploaded');
   fs.mkdirSync(outsideFakeBrain, { recursive: true });
   fs.writeFileSync(path.join(outsideFakeBrain, 'spoof.png'), VALID_PNG);
   const outsideLink = path.join(outsideTmpBase, 'ext_link');
@@ -124,9 +118,7 @@ test('R8-08: createVideoTicket reuses live ticket and HTTP port for repeated/con
   t.after(() => mediaPreview.releaseMediaTicket(first.ticket));
 
   const concurrent = await Promise.all(
-    Array.from({ length: 12 }, () =>
-      mediaPreview.readLocalMediaSlice(videoPath, { origin: originA })
-    )
+    Array.from({ length: 12 }, () => mediaPreview.readLocalMediaSlice(videoPath, { origin: originA }))
   );
   for (const res of concurrent) {
     assert.equal(res.ok, true);
@@ -153,10 +145,7 @@ test('R8-08: createVideoTicket reuses live ticket and HTTP port for repeated/con
   assert.notEqual(otherOrigin.ticket, first.ticket);
   assert.notEqual(otherOrigin.url, first.url);
   assert.equal((await fetch(otherOrigin.url, { headers: { Origin: originA } })).status, 403);
-  assert.equal(
-    (await fetch(otherOrigin.url, { headers: { Origin: originB, Range: 'bytes=4-7' } })).status,
-    206
-  );
+  assert.equal((await fetch(otherOrigin.url, { headers: { Origin: originB, Range: 'bytes=4-7' } })).status, 206);
 
   const updatedBuf = Buffer.concat([VALID_MP4, Buffer.alloc(128, 0x42)]);
   fs.writeFileSync(videoPath, updatedBuf);
@@ -244,19 +233,12 @@ test('R8-09: allowLocalReadOnly blocks sensitive credential paths, private keys,
   for (const f of sensitiveFiles) {
     const res = wsFs.readWorkspaceFile({ path: f, allowLocalReadOnly: true }, opts);
     assert.equal(res.ok, false, `expected sensitive file blocked: ${f}`);
-    assert.equal(
-      res.errorCode,
-      'sensitive_path_blocked',
-      `expected sensitive_path_blocked for ${f}`
-    );
+    assert.equal(res.errorCode, 'sensitive_path_blocked', `expected sensitive_path_blocked for ${f}`);
   }
 
   const sshJunction = path.join(outside, 'harmless-folder');
   linkDir(path.join(outside, '.ssh'), sshJunction);
-  const viaJunction = wsFs.readWorkspaceFile(
-    { path: path.join(sshJunction, 'config'), allowLocalReadOnly: true },
-    opts
-  );
+  const viaJunction = wsFs.readWorkspaceFile({ path: path.join(sshJunction, 'config'), allowLocalReadOnly: true }, opts);
   assert.equal(viaJunction.ok, false);
   assert.equal(viaJunction.errorCode, 'sensitive_path_blocked');
 

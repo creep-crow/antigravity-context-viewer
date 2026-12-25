@@ -10,15 +10,9 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(
-  path.join(ROOT, 'src/renderer/composer-dom-heuristics.js'),
-  'utf8'
-);
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/composer-dom-heuristics.js'), 'utf8');
 const TFX_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/typing-prediction-fx.js'), 'utf8');
-const NP_ALIGN_SRC = fs.readFileSync(
-  path.join(ROOT, 'src/renderer/next-prompt-alignment.js'),
-  'utf8'
-);
+const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/next-prompt-alignment.js'), 'utf8');
 const DYNBG_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/dynamic-bg.js'), 'utf8');
 const COLORS_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/colors.js'), 'utf8');
 const MAIN_SRC = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
@@ -39,7 +33,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -89,12 +83,10 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -103,42 +95,20 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 test('1. 静态双保险校验：colors.js 与 meter-main.js 支持动态背景激活期原生 WCO 8 位全透明同步与实色边框隔离', () => {
-  assert.ok(
-    COLORS_SRC.includes("dynBgActive ? '#00000000' : bg"),
-    'colors.js 必须在 ag-dynbg-active 激活时传递全透明 #00000000'
-  );
-  assert.ok(
-    COLORS_SRC.includes('ag-dynbg-active-changed'),
-    'colors.js 必须监听 ag-dynbg-active-changed 实现零延迟同步'
-  );
-  assert.ok(
-    MAIN_SRC.includes('options?.frameColor'),
-    'meter-main.js 的 Win11 窗口边框同步必须隔离 6 位实色 frameColor'
-  );
-  assert.ok(
-    MAIN_SRC.includes('[0-9a-f]{6}([0-9a-f]{2})?'),
-    'meter-main.js 的 setTitleBarOverlay 必须放行 8 位 RGBA Hex'
-  );
+  assert.ok(COLORS_SRC.includes("dynBgActive ? '#00000000' : bg"), 'colors.js 必须在 ag-dynbg-active 激活时传递全透明 #00000000');
+  assert.ok(COLORS_SRC.includes('ag-dynbg-active-changed'), 'colors.js 必须监听 ag-dynbg-active-changed 实现零延迟同步');
+  assert.ok(MAIN_SRC.includes('options?.frameColor'), 'meter-main.js 的 Win11 窗口边框同步必须隔离 6 位实色 frameColor');
+  assert.ok(MAIN_SRC.includes('[0-9a-f]{6}([0-9a-f]{2})?'), 'meter-main.js 的 setTitleBarOverlay 必须放行 8 位 RGBA Hex');
 });
 
 test('2. 真实 Chromium: 回复预测/下一句预测折行自动撑高防截断 + 动态背景全激活期右上角按钮外框与窗口控制区零色差', async (t) => {
@@ -263,25 +233,20 @@ ${DYNBG_SRC}
 
   const debugPort = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-b6c-'));
-  const proc = spawn(
-    browserBin,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1280,800',
-      `http://127.0.0.1:${httpPort}/`
-    ],
-    { stdio: 'ignore' }
-  );
+  const proc = spawn(browserBin, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,800',
+    `http://127.0.0.1:${httpPort}/`
+  ], { stdio: 'ignore' });
 
   let cdp = null;
   try {
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 15000);
-    const pageTarget =
-      targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl) || targets[0];
+    const pageTarget = targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl) || targets[0];
     assert.ok(pageTarget?.webSocketDebuggerUrl, '必须连上无头浏览器页签 CDP');
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
@@ -298,13 +263,9 @@ ${DYNBG_SRC}
     let ready = false;
     while (Date.now() < readyDeadline) {
       try {
-        ready = Boolean(
-          await cdp.eval(
-            `Boolean(window.AGTypingPredictionFx && window.AGNextPromptAlignment && window.AGDynamicBg && document.getElementById('composer-editor'))`
-          )
-        );
+        ready = Boolean(await cdp.eval(`Boolean(window.AGTypingPredictionFx && window.AGNextPromptAlignment && window.AGDynamicBg && document.getElementById('composer-editor'))`));
         if (ready) break;
-      } catch {}
+      } catch { }
       await new Promise((r) => setTimeout(r, 80));
     }
     assert.equal(ready, true, '无头测试页必须在 10s 内加载完毕');
@@ -396,33 +357,14 @@ ${DYNBG_SRC}
       };
     })()`);
 
-    assert.ok(
-      predRes.expandedH >= 44,
-      `多行回复预测撑高后编辑器高度应 >= 44px（>= 2 行），实际 ${predRes.expandedH}px`
-    );
+    assert.ok(predRes.expandedH >= 44, `多行回复预测撑高后编辑器高度应 >= 44px（>= 2 行），实际 ${predRes.expandedH}px`);
     assert.equal(predRes.expandedAttr, 'true', '撑高期编辑器必须标记 data-ag-tfx-expanded="true"');
-    assert.ok(
-      predRes.tabBottom <= predRes.edBottom + 2,
-      `末尾 [Tab] 徽标底边(${predRes.tabBottom})不得超出编辑器底边(${predRes.edBottom})`
-    );
-    assert.ok(
-      predRes.tabBottom <= predRes.tbTop + 1,
-      `末尾 [Tab] 徽标底边(${predRes.tabBottom})不得被下方工具栏(${predRes.tbTop})遮挡`
-    );
-    assert.ok(
-      predRes.ghostClientH + 2 >= predRes.ghostScrollH,
-      `幽灵层不得被 overflow:hidden 裁切 (clientH=${predRes.ghostClientH}, scrollH=${predRes.ghostScrollH})`
-    );
-    assert.equal(
-      predRes.afterClearH,
-      predRes.beforePredH,
-      `清空预测后编辑器高度必须精确恢复原高度 ${predRes.beforePredH}px，实际 ${predRes.afterClearH}px`
-    );
+    assert.ok(predRes.tabBottom <= predRes.edBottom + 2, `末尾 [Tab] 徽标底边(${predRes.tabBottom})不得超出编辑器底边(${predRes.edBottom})`);
+    assert.ok(predRes.tabBottom <= predRes.tbTop + 1, `末尾 [Tab] 徽标底边(${predRes.tabBottom})不得被下方工具栏(${predRes.tbTop})遮挡`);
+    assert.ok(predRes.ghostClientH + 2 >= predRes.ghostScrollH, `幽灵层不得被 overflow:hidden 裁切 (clientH=${predRes.ghostClientH}, scrollH=${predRes.ghostScrollH})`);
+    assert.equal(predRes.afterClearH, predRes.beforePredH, `清空预测后编辑器高度必须精确恢复原高度 ${predRes.beforePredH}px，实际 ${predRes.afterClearH}px`);
     assert.equal(predRes.attrAfterClear, null, '清空预测后必须移除 data-ag-tfx-expanded');
-    assert.ok(
-      predRes.npExpandedH >= 44 && predRes.npAttr === 'true',
-      `下一句多行预测应安全撑高编辑器: ${JSON.stringify(predRes)}`
-    );
+    assert.ok(predRes.npExpandedH >= 44 && predRes.npAttr === 'true', `下一句多行预测应安全撑高编辑器: ${JSON.stringify(predRes)}`);
     assert.equal(predRes.npRestoredH, predRes.npBaseH, '下一句预测清除后必须恢复原高度');
     assert.equal(predRes.npAttrAfter, null, '下一句预测清除后必须移除 data-ag-np-expanded');
 
@@ -477,67 +419,23 @@ ${DYNBG_SRC}
       return { origAuxBg, origWcoBg, answering, thinking, typing };
     })()`);
 
-    for (const [stName, snap] of [
-      ['answering', dynRes.answering],
-      ['thinking', dynRes.thinking],
-      ['typing', dynRes.typing]
-    ]) {
+    for (const [stName, snap] of [['answering', dynRes.answering], ['thinking', dynRes.thinking], ['typing', dynRes.typing]]) {
       assert.equal(snap.activeCls, true, `${stName} 态下 html 必须带 ag-dynbg-active`);
-      assert.equal(
-        snap.auxWrapAttr,
-        'aux-toggle-wrap',
-        `${stName} 态下 aux-toggle-wrap 必须标记透明`
-      );
-      assert.equal(
-        snap.wcoAttr,
-        'true',
-        `${stName} 态下窗口控制区必须标记 data-ag-dynbg-wco-bar="true"`
-      );
-      assert.equal(
-        snap.auxWrapBg,
-        'rgba(0, 0, 0, 0)',
-        `${stName} 态下 aux-toggle-wrap 背景必须严格透明，实际 ${snap.auxWrapBg}`
-      );
-      assert.equal(
-        snap.rightWrapBg,
-        'rgba(0, 0, 0, 0)',
-        `${stName} 态下顶栏右簇外包装盒背景必须严格透明，实际 ${snap.rightWrapBg}`
-      );
-      assert.equal(
-        snap.wcoBarBg,
-        'rgba(0, 0, 0, 0)',
-        `${stName} 态下窗口控制区背景必须严格透明，实际 ${snap.wcoBarBg}`
-      );
-      assert.equal(
-        snap.btnMinBg,
-        'rgba(0, 0, 0, 0)',
-        `${stName} 态下非悬停控制按钮背景必须严格透明，实际 ${snap.btnMinBg}`
-      );
-      assert.equal(
-        snap.btnCloseBg,
-        'rgba(0, 0, 0, 0)',
-        `${stName} 态下非悬停关闭按钮背景必须严格透明，实际 ${snap.btnCloseBg}`
-      );
+      assert.equal(snap.auxWrapAttr, 'aux-toggle-wrap', `${stName} 态下 aux-toggle-wrap 必须标记透明`);
+      assert.equal(snap.wcoAttr, 'true', `${stName} 态下窗口控制区必须标记 data-ag-dynbg-wco-bar="true"`);
+      assert.equal(snap.auxWrapBg, 'rgba(0, 0, 0, 0)', `${stName} 态下 aux-toggle-wrap 背景必须严格透明，实际 ${snap.auxWrapBg}`);
+      assert.equal(snap.rightWrapBg, 'rgba(0, 0, 0, 0)', `${stName} 态下顶栏右簇外包装盒背景必须严格透明，实际 ${snap.rightWrapBg}`);
+      assert.equal(snap.wcoBarBg, 'rgba(0, 0, 0, 0)', `${stName} 态下窗口控制区背景必须严格透明，实际 ${snap.wcoBarBg}`);
+      assert.equal(snap.btnMinBg, 'rgba(0, 0, 0, 0)', `${stName} 态下非悬停控制按钮背景必须严格透明，实际 ${snap.btnMinBg}`);
+      assert.equal(snap.btnCloseBg, 'rgba(0, 0, 0, 0)', `${stName} 态下非悬停关闭按钮背景必须严格透明，实际 ${snap.btnCloseBg}`);
     }
 
     const docNode = await cdp.send('DOM.getDocument', { depth: -1 });
-    const closeNode = await cdp.send('DOM.querySelector', {
-      nodeId: docNode.root.nodeId,
-      selector: '#btn-win-close'
-    });
-    await cdp.send('CSS.forcePseudoState', {
-      nodeId: closeNode.nodeId,
-      forcedPseudoClasses: ['hover']
-    });
-    const closeHoverBg = await cdp.eval(
-      `getComputedStyle(document.getElementById('btn-win-close')).backgroundColor`
-    );
+    const closeNode = await cdp.send('DOM.querySelector', { nodeId: docNode.root.nodeId, selector: '#btn-win-close' });
+    await cdp.send('CSS.forcePseudoState', { nodeId: closeNode.nodeId, forcedPseudoClasses: ['hover'] });
+    const closeHoverBg = await cdp.eval(`getComputedStyle(document.getElementById('btn-win-close')).backgroundColor`);
     await cdp.send('CSS.forcePseudoState', { nodeId: closeNode.nodeId, forcedPseudoClasses: [] });
-    assert.equal(
-      closeHoverBg,
-      'rgb(232, 17, 35)',
-      `关闭按钮 :hover 必须保留原生红色高亮，实际 ${closeHoverBg}`
-    );
+    assert.equal(closeHoverBg, 'rgb(232, 17, 35)', `关闭按钮 :hover 必须保留原生红色高亮，实际 ${closeHoverBg}`);
 
     const afterOff = await cdp.eval(`(async () => {
       window.__dynCtrlForTest.setConfig({ dynamicBgEnabled: false });
@@ -558,24 +456,12 @@ ${DYNBG_SRC}
     assert.equal(afterOff.activeCls, false, '关闭动态背景后必须移除 ag-dynbg-active');
     assert.equal(afterOff.auxWrapAttr, null, '关闭动态背景后必须清除 aux-toggle-wrap 标记');
     assert.equal(afterOff.wcoAttr, null, '关闭动态背景后必须清除 data-ag-dynbg-wco-bar 标记');
-    assert.equal(
-      afterOff.auxWrapBg,
-      dynRes.origAuxBg,
-      `关闭后 aux-toggle-wrap 必须恢复原底色 ${dynRes.origAuxBg}，实际 ${afterOff.auxWrapBg}`
-    );
-    assert.equal(
-      afterOff.wcoBarBg,
-      dynRes.origWcoBg,
-      `关闭后窗口控制区必须恢复原底色 ${dynRes.origWcoBg}，实际 ${afterOff.wcoBarBg}`
-    );
+    assert.equal(afterOff.auxWrapBg, dynRes.origAuxBg, `关闭后 aux-toggle-wrap 必须恢复原底色 ${dynRes.origAuxBg}，实际 ${afterOff.auxWrapBg}`);
+    assert.equal(afterOff.wcoBarBg, dynRes.origWcoBg, `关闭后窗口控制区必须恢复原底色 ${dynRes.origWcoBg}，实际 ${afterOff.wcoBarBg}`);
   } finally {
     if (cdp) cdp.close();
-    try {
-      proc.kill('SIGKILL');
-    } catch {}
+    try { proc.kill('SIGKILL'); } catch { }
     server.close();
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });

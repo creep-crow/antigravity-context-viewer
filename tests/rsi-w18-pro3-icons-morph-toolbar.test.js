@@ -7,11 +7,7 @@ const vm = require('node:vm');
 const modelIcons = require('../lib/model-icons');
 const morphToolbarMod = require('../src/renderer/morph-indicator-toolbar.js');
 
-function createModelIconsHarness({
-  computedStyles = new Map(),
-  rects = new Map(),
-  trackSyncAlignmentOps = false
-} = {}) {
+function createModelIconsHarness({ computedStyles = new Map(), rects = new Map(), trackSyncAlignmentOps = false } = {}) {
   const opLog = [];
   let recordingOps = false;
   let readCount = 0;
@@ -60,26 +56,13 @@ function createModelIconsHarness({
       },
       set className(v) {
         classes.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => classes.add(c));
-        attrMap.set('class', {
-          name: 'class',
-          value: Array.from(classes).join(' '),
-          namespaceURI: null
-        });
+        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        attrMap.set('class', { name: 'class', value: Array.from(classes).join(' '), namespaceURI: null });
       },
       classList: {
-        add(...cs) {
-          cs.forEach((c) => classes.add(c));
-        },
-        remove(...cs) {
-          cs.forEach((c) => classes.delete(c));
-        },
-        contains(c) {
-          return classes.has(c);
-        },
+        add(...cs) { cs.forEach((c) => classes.add(c)); },
+        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+        contains(c) { return classes.has(c); },
         toggle(c, force) {
           const on = force === undefined ? !classes.has(c) : Boolean(force);
           if (on) classes.add(c);
@@ -99,9 +82,7 @@ function createModelIconsHarness({
         attrMap.set(k, { name: k, value: v, namespaceURI: null });
         if (k === 'class') {
           classes.clear();
-          v.split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          v.split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         }
         if (k.startsWith('data-')) {
           const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
@@ -160,9 +141,7 @@ function createModelIconsHarness({
       get nextElementSibling() {
         if (!node.parentElement) return null;
         const idx = node.parentElement.children.indexOf(node);
-        return idx >= 0 && idx + 1 < node.parentElement.children.length
-          ? node.parentElement.children[idx + 1]
-          : null;
+        return idx >= 0 && idx + 1 < node.parentElement.children.length ? node.parentElement.children[idx + 1] : null;
       },
       get isConnected() {
         let cur = node;
@@ -241,7 +220,7 @@ function createModelIconsHarness({
         if (idx >= 0) arr.splice(idx, 1);
       },
       click() {
-        for (const fn of listeners.get('click') || []) {
+        for (const fn of (listeners.get('click') || [])) {
           fn({ target: node, stopPropagation() {}, preventDefault() {} });
         }
       },
@@ -250,9 +229,7 @@ function createModelIconsHarness({
           readCount += 1;
           opLog.push('read:rect');
         }
-        return (
-          rects.get(node) || { left: 0, top: 0, width: 200, height: 32, right: 200, bottom: 32 }
-        );
+        return rects.get(node) || { left: 0, top: 0, width: 200, height: 32, right: 200, bottom: 32 };
       },
       matches(sel) {
         return matchesSelectorList(node, sel);
@@ -348,10 +325,7 @@ function createModelIconsHarness({
   }
 
   function matchesSelectorList(el, sel) {
-    const parts = String(sel || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
     return parts.some((p) => matchesSimple(el, p));
   }
 
@@ -396,18 +370,10 @@ function createModelIconsHarness({
     documentElement,
     head,
     body,
-    createElement(tag) {
-      return createNode(tag, 1);
-    },
-    createElementNS(_ns, tag) {
-      return createNode(tag, 1);
-    },
-    createTextNode(txt) {
-      return createNode('#text', 3, txt);
-    },
-    importNode(node) {
-      return node.cloneDeep();
-    },
+    createElement(tag) { return createNode(tag, 1); },
+    createElementNS(_ns, tag) { return createNode(tag, 1); },
+    createTextNode(txt) { return createNode('#text', 3, txt); },
+    importNode(node) { return node.cloneDeep(); },
     getElementById(id) {
       const walk = (n) => {
         for (const ch of n.children) {
@@ -464,7 +430,7 @@ function createModelIconsHarness({
     },
     dispatchEvent(ev) {
       dispatchedEvents.push(ev);
-      for (const fn of windowListeners.get(ev.type) || []) fn(ev);
+      for (const fn of (windowListeners.get(ev.type) || [])) fn(ev);
     },
     getComputedStyle(el) {
       if (recordingOps && trackSyncAlignmentOps) {
@@ -558,13 +524,9 @@ function createModelIconsHarness({
       return { opLog: opLog.slice(), readCount, writeCount };
     },
     getRafCount: () => rafScheduledCount,
-    resetRafCount: () => {
-      rafScheduledCount = 0;
-    },
+    resetRafCount: () => { rafScheduledCount = 0; },
     getQsaCalls: () => qsaCalls,
-    resetQsaCalls: () => {
-      qsaCalls = 0;
-    }
+    resetQsaCalls: () => { qsaCalls = 0; }
   };
 }
 
@@ -579,15 +541,9 @@ function createMorphDomEnv({ hasPointerEvent = true } = {}) {
     const listeners = new Map();
     const styleProps = new Map();
     const style = {
-      setProperty(k, v) {
-        styleProps.set(String(k), String(v));
-      },
-      removeProperty(k) {
-        styleProps.delete(String(k));
-      },
-      getPropertyValue(k) {
-        return styleProps.get(String(k)) || '';
-      }
+      setProperty(k, v) { styleProps.set(String(k), String(v)); },
+      removeProperty(k) { styleProps.delete(String(k)); },
+      getPropertyValue(k) { return styleProps.get(String(k)) || ''; }
     };
     const node = {
       tagName: String(tag || 'div').toUpperCase(),
@@ -601,52 +557,28 @@ function createMorphDomEnv({ hasPointerEvent = true } = {}) {
       textContent: '',
       title: '',
       style,
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v));
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v)); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       get attributes() {
         return Array.from(attrs.entries()).map(([name, value]) => ({ name, value }));
       },
       classList: {
-        contains(c) {
-          return (attrs.get('class') || '').split(/\s+/).includes(c);
-        },
+        contains(c) { return (attrs.get('class') || '').split(/\s+/).includes(c); },
         add(...cs) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
           for (const c of cs) if (c && !cur.includes(c)) cur.push(c);
           attrs.set('class', cur.join(' '));
         },
         remove(...cs) {
-          attrs.set(
-            'class',
-            (attrs.get('class') || '')
-              .split(/\s+/)
-              .filter((x) => x && !cs.includes(x))
-              .join(' ')
-          );
+          attrs.set('class', (attrs.get('class') || '').split(/\s+/).filter((x) => x && !cs.includes(x)).join(' '));
         }
       },
-      setAttribute(k, v) {
-        attrs.set(String(k), String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      setAttribute(k, v) { attrs.set(String(k), String(v)); },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(child) {
         if (!child) return child;
         child.parentElement = node;
@@ -663,25 +595,18 @@ function createMorphDomEnv({ hasPointerEvent = true } = {}) {
         return node.children.some((c) => c.contains(target));
       },
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .some((part) => {
-            if (!part) return false;
-            if (part.startsWith('#')) return node.id === part.slice(1);
-            if (part.startsWith('.')) {
-              const bi = part.indexOf('[');
-              if (bi > 0)
-                return node.classList.contains(part.slice(1, bi)) && node.matches(part.slice(bi));
-              return node.classList.contains(part.slice(1));
-            }
-            const m = part.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
-            if (m)
-              return m[2] !== undefined
-                ? node.getAttribute(m[1]) === m[2]
-                : node.hasAttribute(m[1]);
-            return false;
-          });
+        return String(sel).split(',').map((s) => s.trim()).some((part) => {
+          if (!part) return false;
+          if (part.startsWith('#')) return node.id === part.slice(1);
+          if (part.startsWith('.')) {
+            const bi = part.indexOf('[');
+            if (bi > 0) return node.classList.contains(part.slice(1, bi)) && node.matches(part.slice(bi));
+            return node.classList.contains(part.slice(1));
+          }
+          const m = part.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+          if (m) return m[2] !== undefined ? node.getAttribute(m[1]) === m[2] : node.hasAttribute(m[1]);
+          return false;
+        });
       },
       closest(sel) {
         let cur = node;
@@ -702,17 +627,12 @@ function createMorphDomEnv({ hasPointerEvent = true } = {}) {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       getElementById(id) {
         let hit = null;
         const walk = (n) => {
           for (const ch of n.children) {
-            if (ch.id === id) {
-              hit = ch;
-              return;
-            }
+            if (ch.id === id) { hit = ch; return; }
             walk(ch);
             if (hit) return;
           }
@@ -730,14 +650,8 @@ function createMorphDomEnv({ hasPointerEvent = true } = {}) {
       dispatchEvent(ev) {
         const e = ev || { type: 'click' };
         if (!e.target) e.target = node;
-        if (!e.preventDefault)
-          e.preventDefault = () => {
-            e.defaultPrevented = true;
-          };
-        if (!e.stopPropagation)
-          e.stopPropagation = () => {
-            e.propagationStopped = true;
-          };
+        if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+        if (!e.stopPropagation) e.stopPropagation = () => { e.propagationStopped = true; };
         for (const fn of Array.from(listeners.get(e.type) || [])) fn(e);
         if (node.parentElement && !e.propagationStopped) {
           node.parentElement.dispatchEvent(e);
@@ -778,15 +692,9 @@ function createMorphDomEnv({ hasPointerEvent = true } = {}) {
       n.ownerDocument = doc;
       return n;
     },
-    getElementById(id) {
-      return doc.documentElement.getElementById(id);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    getElementById(id) { return doc.documentElement.getElementById(id); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn, capture = false) {
       docAddCalls.push({ type, fn, capture: Boolean(capture) });
       if (!docListeners.has(type)) docListeners.set(type, new Set());
@@ -843,13 +751,13 @@ function collectMorphSvgDefsAndRefs(root) {
     const id = node.getAttribute?.('id');
     if (tag === 'lineargradient' && id) gradIds.push(id);
     if (tag === 'mask' && id) maskIds.push(id);
-    for (const attr of node.attributes || []) {
+    for (const attr of (node.attributes || [])) {
       const val = String(attr.value || '');
       const re = /url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g;
       let m;
       while ((m = re.exec(val)) !== null) urlRefs.push(m[1]);
     }
-    for (const ch of node.children || []) walk(ch);
+    for (const ch of (node.children || [])) walk(ch);
   };
   walk(root);
   return { gradIds, maskIds, allDefIds: [...gradIds, ...maskIds], urlRefs };
@@ -873,10 +781,7 @@ test('R18-04a: 收窄菜单扫描作用域，排除 IDE 顶部应用菜单栏、
 
   env.ctx.__sprite = modelIcons.MODEL_ICON_SPRITE;
   env.ctx.__labels = labels;
-  const handle = vm.runInContext(
-    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`,
-    env.ctx
-  );
+  const handle = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`, env.ctx);
   const obs = env.observers[0];
   assert.ok(obs);
   assert.ok(trigger.querySelector('svg[data-cv-brand="deepseek"]'));
@@ -897,9 +802,7 @@ test('R18-04a: 收窄菜单扫描作用域，排除 IDE 顶部应用菜单栏、
   appMenu.appendChild(appMenuItem);
   menubar.appendChild(appMenu);
   env.document.body.appendChild(menubar);
-  obs.emit([
-    { type: 'childList', target: env.document.body, addedNodes: [menubar], removedNodes: [] }
-  ]);
+  obs.emit([{ type: 'childList', target: env.document.body, addedNodes: [menubar], removedNodes: [] }]);
 
   const pluginCmMenu = env.createNode('div');
   pluginCmMenu.id = 'ag-cm-quick-context';
@@ -911,9 +814,7 @@ test('R18-04a: 收窄菜单扫描作用域，排除 IDE 顶部应用菜单栏、
   pluginCmItem.appendChild(pluginCmSpan);
   pluginCmMenu.appendChild(pluginCmItem);
   env.document.body.appendChild(pluginCmMenu);
-  obs.emit([
-    { type: 'childList', target: env.document.body, addedNodes: [pluginCmMenu], removedNodes: [] }
-  ]);
+  obs.emit([{ type: 'childList', target: env.document.body, addedNodes: [pluginCmMenu], removedNodes: [] }]);
 
   const dataAgMenu = env.createNode('div');
   dataAgMenu.setAttribute('data-ag-context-menu', 'true');
@@ -925,9 +826,7 @@ test('R18-04a: 收窄菜单扫描作用域，排除 IDE 顶部应用菜单栏、
   dataAgItem.appendChild(dataAgSpan);
   dataAgMenu.appendChild(dataAgItem);
   env.document.body.appendChild(dataAgMenu);
-  obs.emit([
-    { type: 'childList', target: env.document.body, addedNodes: [dataAgMenu], removedNodes: [] }
-  ]);
+  obs.emit([{ type: 'childList', target: env.document.body, addedNodes: [dataAgMenu], removedNodes: [] }]);
 
   const genericContextMenu = env.createNode('div');
   genericContextMenu.setAttribute('role', 'menu');
@@ -938,14 +837,7 @@ test('R18-04a: 收窄菜单扫描作用域，排除 IDE 顶部应用菜单栏、
   genericItem.appendChild(genericSpan);
   genericContextMenu.appendChild(genericItem);
   env.document.body.appendChild(genericContextMenu);
-  obs.emit([
-    {
-      type: 'childList',
-      target: env.document.body,
-      addedNodes: [genericContextMenu],
-      removedNodes: []
-    }
-  ]);
+  obs.emit([{ type: 'childList', target: env.document.body, addedNodes: [genericContextMenu], removedNodes: [] }]);
 
   assert.equal(env.getRafCount(), 0);
   assert.equal(env.getQsaCalls(), 0);
@@ -967,14 +859,7 @@ test('R18-04a: 收窄菜单扫描作用域，排除 IDE 顶部应用菜单栏、
   controlledOption.appendChild(controlledSpan);
   controlledListbox.appendChild(controlledOption);
   env.document.body.appendChild(controlledListbox);
-  obs.emit([
-    {
-      type: 'childList',
-      target: env.document.body,
-      addedNodes: [controlledListbox],
-      removedNodes: []
-    }
-  ]);
+  obs.emit([{ type: 'childList', target: env.document.body, addedNodes: [controlledListbox], removedNodes: [] }]);
 
   assert.equal(env.getRafCount(), 1);
   env.flushRaf();
@@ -1079,10 +964,7 @@ test('R18-04b: syncFooterNativeAlignment 严格先批量读取样式与几何、
   env.ctx.__sprite = modelIcons.MODEL_ICON_SPRITE;
   env.ctx.__labels = [{ label: 'DeepSeek V4', id: 'deepseek-v4', brand: 'deepseek' }];
 
-  const handle = vm.runInContext(
-    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`,
-    env.ctx
-  );
+  const handle = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`, env.ctx);
   env.startRecordingOps();
   handle.repaint();
   env.stopRecordingOps();
@@ -1158,24 +1040,16 @@ test('R18-04c: mountInlineEffortBar 保存失败自动回滚 entry.effort、激�
       if (mode === 'ok-false') return Promise.resolve({ ok: false });
       if (mode === 'sync-throw') throw new Error('sync-boom');
       if (mode === 'deferred-reject' && effort === 'low') {
-        return new Promise((_resolve, reject) => {
-          deferredReject = reject;
-        });
+        return new Promise((_resolve, reject) => { deferredReject = reject; });
       }
       return Promise.resolve({ ok: true });
     }
   };
 
-  const handle = vm.runInContext(
-    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels, __opts)`,
-    env.ctx
-  );
+  const handle = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels, __opts)`, env.ctx);
   const bar = row.querySelector('[data-cv-inline-effort-bar="true"]');
   assert.ok(bar);
-  const getPill = (lvl) =>
-    Array.from(bar.querySelectorAll('.cv-inline-effort-pill')).find(
-      (b) => b.dataset.cvEffortLevel === lvl
-    );
+  const getPill = (lvl) => Array.from(bar.querySelectorAll('.cv-inline-effort-pill')).find((b) => b.dataset.cvEffortLevel === lvl);
   const assertActiveLevel = (expected) => {
     assert.equal(bar.dataset.cvEffort, expected);
     for (const lvl of ['low', 'medium', 'high', 'max']) {
@@ -1259,17 +1133,10 @@ test('R18-04c: mountInlineEffortBar 保存失败自动回滚 entry.effort、激�
   };
   env2.ctx.__sprite = modelIcons.MODEL_ICON_SPRITE;
   env2.ctx.__labels = [entry2];
-  const handle2 = vm.runInContext(
-    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`,
-    env2.ctx
-  );
+  const handle2 = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`, env2.ctx);
   const bar2 = row2.querySelector('[data-cv-inline-effort-bar="true"]');
-  const lowPill2 = Array.from(bar2.querySelectorAll('.cv-inline-effort-pill')).find(
-    (b) => b.dataset.cvEffortLevel === 'low'
-  );
-  const highPill2 = Array.from(bar2.querySelectorAll('.cv-inline-effort-pill')).find(
-    (b) => b.dataset.cvEffortLevel === 'high'
-  );
+  const lowPill2 = Array.from(bar2.querySelectorAll('.cv-inline-effort-pill')).find((b) => b.dataset.cvEffortLevel === 'low');
+  const highPill2 = Array.from(bar2.querySelectorAll('.cv-inline-effort-pill')).find((b) => b.dataset.cvEffortLevel === 'high');
   lowPill2.click();
   await new Promise((r) => setImmediate(r));
   assert.equal(bar2.dataset.cvEffort, 'high');
@@ -1293,16 +1160,8 @@ test('R18-05a: Morph 顶栏双栏多实例与过渡克隆并存时 SVG linearGra
   doc.body.appendChild(rightHost);
   doc.body.appendChild(cloneHost);
 
-  const leftCtrl = morphToolbarMod.createMorphIndicatorToolbarController({
-    document: doc,
-    lang: 'zh-CN',
-    initialScopeKey: 'pane-left'
-  });
-  const rightCtrl = morphToolbarMod.createMorphIndicatorToolbarController({
-    document: doc,
-    lang: 'zh-CN',
-    initialScopeKey: 'pane-right'
-  });
+  const leftCtrl = morphToolbarMod.createMorphIndicatorToolbarController({ document: doc, lang: 'zh-CN', initialScopeKey: 'pane-left' });
+  const rightCtrl = morphToolbarMod.createMorphIndicatorToolbarController({ document: doc, lang: 'zh-CN', initialScopeKey: 'pane-right' });
   const leftRoot = leftCtrl.mount(leftHost);
   const rightRoot = rightCtrl.mount(rightHost);
   const cloneRoot = morphToolbarMod.buildMorphToolbarDom(doc, morphToolbarMod.getMtbCopy('zh-CN'));
@@ -1342,10 +1201,7 @@ test('R18-05b: 外部点击关闭收敛为单一 pointerdown 捕获监听，无 
   const ptrEnv = createMorphDomEnv({ hasPointerEvent: true });
   const ptrHost = ptrEnv.doc.createElement('div');
   ptrEnv.doc.body.appendChild(ptrHost);
-  const ptrCtrl = morphToolbarMod.createMorphIndicatorToolbarController({
-    document: ptrEnv.doc,
-    lang: 'zh-CN'
-  });
+  const ptrCtrl = morphToolbarMod.createMorphIndicatorToolbarController({ document: ptrEnv.doc, lang: 'zh-CN' });
   const ptrRoot = ptrCtrl.mount(ptrHost);
 
   const ptrCaptureTypes = ptrEnv.docAddCalls.filter((c) => c.capture).map((c) => c.type);
@@ -1356,11 +1212,7 @@ test('R18-05b: 外部点击关闭收敛为单一 pointerdown 捕获监听，无 
 
   ptrCtrl.openGroup('ttft-group');
   assert.equal(ptrRoot.querySelector('#ag-v2-mtb-group-ttft').getAttribute('data-open'), 'true');
-  ptrEnv.doc.dispatchEvent({
-    type: 'pointerdown',
-    target: ptrEnv.doc.body,
-    composedPath: () => [ptrEnv.doc.body]
-  });
+  ptrEnv.doc.dispatchEvent({ type: 'pointerdown', target: ptrEnv.doc.body, composedPath: () => [ptrEnv.doc.body] });
   assert.equal(ptrRoot.querySelector('#ag-v2-mtb-group-ttft').getAttribute('data-open'), 'false');
 
   ptrCtrl.dispose();
@@ -1369,10 +1221,7 @@ test('R18-05b: 外部点击关闭收敛为单一 pointerdown 捕获监听，无 
   const mouseEnv = createMorphDomEnv({ hasPointerEvent: false });
   const mouseHost = mouseEnv.doc.createElement('div');
   mouseEnv.doc.body.appendChild(mouseHost);
-  const mouseCtrl = morphToolbarMod.createMorphIndicatorToolbarController({
-    document: mouseEnv.doc,
-    lang: 'zh-CN'
-  });
+  const mouseCtrl = morphToolbarMod.createMorphIndicatorToolbarController({ document: mouseEnv.doc, lang: 'zh-CN' });
   const mouseRoot = mouseCtrl.mount(mouseHost);
 
   const mouseCaptureTypes = mouseEnv.docAddCalls.filter((c) => c.capture).map((c) => c.type);
@@ -1383,15 +1232,8 @@ test('R18-05b: 外部点击关闭收敛为单一 pointerdown 捕获监听，无 
 
   mouseCtrl.openGroup('stats-group');
   assert.equal(mouseRoot.querySelector('#ag-v2-mtb-group-stats').getAttribute('data-open'), 'true');
-  mouseEnv.doc.dispatchEvent({
-    type: 'mousedown',
-    target: mouseEnv.doc.body,
-    composedPath: () => [mouseEnv.doc.body]
-  });
-  assert.equal(
-    mouseRoot.querySelector('#ag-v2-mtb-group-stats').getAttribute('data-open'),
-    'false'
-  );
+  mouseEnv.doc.dispatchEvent({ type: 'mousedown', target: mouseEnv.doc.body, composedPath: () => [mouseEnv.doc.body] });
+  assert.equal(mouseRoot.querySelector('#ag-v2-mtb-group-stats').getAttribute('data-open'), 'false');
 
   mouseCtrl.dispose();
   assert.equal(mouseEnv.doc.getListenerCountByType('mousedown'), 0);
@@ -1422,26 +1264,11 @@ test('R18-05c: 语言切换增量刷新分支同步刷新 nav、ttftClose、stat
   for (const targetLang of ['zh-CN', 'en', 'zh-TW', 'zh-CN']) {
     ctrl.render({ ...baseSnap, lang: targetLang });
     const expected = morphToolbarMod.getMtbCopy(targetLang);
-    assert.equal(
-      root.querySelector('#ag-v2-mtb-shell').getAttribute('aria-label'),
-      expected.toolbarAria
-    );
-    assert.equal(
-      root.querySelector('#ag-v2-mtb-close-ttft').getAttribute('aria-label'),
-      expected.closeSubmenuAria
-    );
-    assert.equal(
-      root.querySelector('#ag-v2-mtb-close-stats').getAttribute('aria-label'),
-      expected.closeStatsSubmenuAria
-    );
-    assert.equal(
-      root.querySelector('#ag-v2-mtb-tool-ttft').getAttribute('aria-label'),
-      expected.ttftAria
-    );
-    assert.equal(
-      root.querySelector('#ag-v2-mtb-tool-tok-speed').getAttribute('aria-label'),
-      expected.speedAria
-    );
+    assert.equal(root.querySelector('#ag-v2-mtb-shell').getAttribute('aria-label'), expected.toolbarAria);
+    assert.equal(root.querySelector('#ag-v2-mtb-close-ttft').getAttribute('aria-label'), expected.closeSubmenuAria);
+    assert.equal(root.querySelector('#ag-v2-mtb-close-stats').getAttribute('aria-label'), expected.closeStatsSubmenuAria);
+    assert.equal(root.querySelector('#ag-v2-mtb-tool-ttft').getAttribute('aria-label'), expected.ttftAria);
+    assert.equal(root.querySelector('#ag-v2-mtb-tool-tok-speed').getAttribute('aria-label'), expected.speedAria);
   }
 
   ctrl.dispose();

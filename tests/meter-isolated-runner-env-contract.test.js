@@ -48,27 +48,18 @@ test('buildConsistentSandboxEnv 同步对齐 Windows 沙盒全部核心路径变
   assert.equal(sandboxEnv.CUSTOM_KEEP, 'ok');
 
   assert.equal('Path' in sandboxEnv, false);
-  assert.equal(
-    sandboxEnv.PATH,
-    'D:\\mock-tools\\bin;C:\\Windows\\System32;C:\\Program Files\\nodejs'
-  );
+  assert.equal(sandboxEnv.PATH, 'D:\\mock-tools\\bin;C:\\Windows\\System32;C:\\Program Files\\nodejs');
 
-  const summary = assertSandboxEnvNoSplitBrain(sandboxEnv, MOCK_WIN_REAL_HOME, {
-    platform: 'win32'
-  });
+  const summary = assertSandboxEnvNoSplitBrain(sandboxEnv, MOCK_WIN_REAL_HOME, { platform: 'win32' });
   assert.equal(summary.ok, true);
   assert.equal(summary.sandboxRoot, MOCK_WIN_SANDBOX);
 });
 
 test('assertSandboxEnvNoSplitBrain 拦截 LOCALAPPDATA / APPDATA / TEMP / TMP 指向真实宿主目录的半隔离错位', () => {
-  const validEnv = buildConsistentSandboxEnv(
-    MOCK_WIN_SANDBOX,
-    {},
-    {
-      realUserProfile: MOCK_WIN_REAL_HOME,
-      platform: 'win32'
-    }
-  );
+  const validEnv = buildConsistentSandboxEnv(MOCK_WIN_SANDBOX, {}, {
+    realUserProfile: MOCK_WIN_REAL_HOME,
+    platform: 'win32'
+  });
 
   const splitBrainCases = [
     {
@@ -112,7 +103,7 @@ test('assertSandboxEnvNoSplitBrain 拦截 LOCALAPPDATA / APPDATA / TEMP / TMP �
     const brokenEnv = { ...validEnv, ...tc.patch };
     assert.throws(
       () => assertSandboxEnvNoSplitBrain(brokenEnv, MOCK_WIN_REAL_HOME, { platform: 'win32' }),
-      (err) => {
+      err => {
         assert.equal(err.code, 'ERR_SANDBOX_ENV_SPLIT_BRAIN', `用例失败: ${tc.name}`);
         assert.match(err.message, new RegExp(tc.expectedKey));
         return true;
@@ -123,14 +114,10 @@ test('assertSandboxEnvNoSplitBrain 拦截 LOCALAPPDATA / APPDATA / TEMP / TMP �
 });
 
 test('assertSandboxEnvNoSplitBrain 拦截缺失变量、USERPROFILE/HOME 不一致、逃逸目录与大小写重复键', () => {
-  const validEnv = buildConsistentSandboxEnv(
-    MOCK_WIN_SANDBOX,
-    {},
-    {
-      realUserProfile: MOCK_WIN_REAL_HOME,
-      platform: 'win32'
-    }
-  );
+  const validEnv = buildConsistentSandboxEnv(MOCK_WIN_SANDBOX, {}, {
+    realUserProfile: MOCK_WIN_REAL_HOME,
+    platform: 'win32'
+  });
 
   const missingLocal = { ...validEnv };
   delete missingLocal.LOCALAPPDATA;
@@ -140,80 +127,63 @@ test('assertSandboxEnvNoSplitBrain 拦截缺失变量、USERPROFILE/HOME 不一�
   );
 
   assert.throws(
-    () =>
-      assertSandboxEnvNoSplitBrain(
-        { ...validEnv, HOME: 'D:\\mock-sandbox\\other-home' },
-        MOCK_WIN_REAL_HOME,
-        { platform: 'win32' }
-      ),
+    () => assertSandboxEnvNoSplitBrain(
+      { ...validEnv, HOME: 'D:\\mock-sandbox\\other-home' },
+      MOCK_WIN_REAL_HOME,
+      { platform: 'win32' }
+    ),
     { code: 'ERR_SANDBOX_ENV_SPLIT_BRAIN' }
   );
 
   assert.throws(
-    () =>
-      buildConsistentSandboxEnv(
-        MOCK_WIN_REAL_HOME,
-        {},
-        {
-          realUserProfile: MOCK_WIN_REAL_HOME,
-          platform: 'win32'
-        }
-      ),
+    () => buildConsistentSandboxEnv(MOCK_WIN_REAL_HOME, {}, {
+      realUserProfile: MOCK_WIN_REAL_HOME,
+      platform: 'win32'
+    }),
     { code: 'ERR_SANDBOX_ENV_REAL_HOST' }
   );
 
   assert.throws(
-    () =>
-      assertSandboxEnvNoSplitBrain(
-        { ...validEnv, LOCALAPPDATA: 'E:\\unmanaged-dir\\AppData\\Local' },
-        MOCK_WIN_REAL_HOME,
-        { platform: 'win32' }
-      ),
+    () => assertSandboxEnvNoSplitBrain(
+      { ...validEnv, LOCALAPPDATA: 'E:\\unmanaged-dir\\AppData\\Local' },
+      MOCK_WIN_REAL_HOME,
+      { platform: 'win32' }
+    ),
     { code: 'ERR_SANDBOX_ENV_OUT_OF_SANDBOX' }
   );
 
   assert.throws(
-    () =>
-      assertSandboxEnvNoSplitBrain(
-        { ...validEnv, LocalAppData: `${MOCK_WIN_REAL_HOME}\\AppData\\Local` },
-        MOCK_WIN_REAL_HOME,
-        { platform: 'win32' }
-      ),
+    () => assertSandboxEnvNoSplitBrain(
+      { ...validEnv, LocalAppData: `${MOCK_WIN_REAL_HOME}\\AppData\\Local` },
+      MOCK_WIN_REAL_HOME,
+      { platform: 'win32' }
+    ),
     { code: 'ERR_SANDBOX_ENV_DUPLICATE_KEY' }
   );
 });
 
 test('buildConsistentSandboxEnv 支持受控临时目录白名单、局部受控命令变量透传及 POSIX 路径', () => {
   const controlledTemp = 'D:\\mock-temp-disk\\work\\tmp-1';
-  const winEnvWithTempWhitelist = buildConsistentSandboxEnv(
-    MOCK_WIN_SANDBOX,
-    {},
-    {
-      realUserProfile: MOCK_WIN_REAL_HOME,
-      platform: 'win32',
-      allowedTempRoots: ['D:\\mock-temp-disk'],
-      extraEnv: {
-        TEMP: controlledTemp,
-        TMP: controlledTemp,
-        GIT_SSH_COMMAND: 'ssh -i /mock/key -o IdentitiesOnly=yes'
-      }
+  const winEnvWithTempWhitelist = buildConsistentSandboxEnv(MOCK_WIN_SANDBOX, {}, {
+    realUserProfile: MOCK_WIN_REAL_HOME,
+    platform: 'win32',
+    allowedTempRoots: ['D:\\mock-temp-disk'],
+    extraEnv: {
+      TEMP: controlledTemp,
+      TMP: controlledTemp,
+      GIT_SSH_COMMAND: 'ssh -i /mock/key -o IdentitiesOnly=yes'
     }
-  );
+  });
   assert.equal(winEnvWithTempWhitelist.TEMP, controlledTemp);
   assert.equal(winEnvWithTempWhitelist.GIT_SSH_COMMAND, 'ssh -i /mock/key -o IdentitiesOnly=yes');
 
   assert.throws(
-    () =>
-      buildConsistentSandboxEnv(
-        MOCK_WIN_SANDBOX,
-        {},
-        {
-          realUserProfile: MOCK_WIN_REAL_HOME,
-          platform: 'win32',
-          allowedTempRoots: ['D:\\mock-temp-disk'],
-          extraEnv: { LOCALAPPDATA: controlledTemp }
-        }
-      ),
+    () => buildConsistentSandboxEnv(MOCK_WIN_SANDBOX, {}, {
+      realUserProfile: MOCK_WIN_REAL_HOME,
+      platform: 'win32',
+      allowedTempRoots: ['D:\\mock-temp-disk'],
+      extraEnv: { LOCALAPPDATA: controlledTemp }
+    }),
     { code: 'ERR_SANDBOX_ENV_OUT_OF_SANDBOX' }
   );
 
@@ -228,18 +198,14 @@ test('buildConsistentSandboxEnv 支持受控临时目录白名单、局部受控
   assert.equal(posixEnv.APPDATA, `${MOCK_POSIX_SANDBOX}/AppData/Roaming`);
   assert.equal(posixEnv.XDG_CONFIG_HOME, `${MOCK_POSIX_SANDBOX}/.config`);
   assert.equal(posixEnv.XDG_CACHE_HOME, `${MOCK_POSIX_SANDBOX}/AppData/Local/cache`);
-  assert.equal(
-    normalizeSandboxPath(`${MOCK_POSIX_SANDBOX}/`, { platform: 'posix' }),
-    MOCK_POSIX_SANDBOX
-  );
+  assert.equal(normalizeSandboxPath(`${MOCK_POSIX_SANDBOX}/`, { platform: 'posix' }), MOCK_POSIX_SANDBOX);
 
   assert.throws(
-    () =>
-      assertSandboxEnvNoSplitBrain(
-        { ...posixEnv, LOCALAPPDATA: `${MOCK_POSIX_REAL_HOME}/AppData/Local` },
-        MOCK_POSIX_REAL_HOME,
-        { platform: 'posix' }
-      ),
+    () => assertSandboxEnvNoSplitBrain(
+      { ...posixEnv, LOCALAPPDATA: `${MOCK_POSIX_REAL_HOME}/AppData/Local` },
+      MOCK_POSIX_REAL_HOME,
+      { platform: 'posix' }
+    ),
     { code: 'ERR_SANDBOX_ENV_SPLIT_BRAIN' }
   );
 });

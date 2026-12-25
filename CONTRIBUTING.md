@@ -59,20 +59,16 @@
 pre-commit install
 ```
 
-提交或将 PR 切换为 `Ready for review` 前, 建议在仓库根目录依次执行以下与 `.github/workflows/lint.yml` 完全对齐的门禁自检（可使用 `npm run format` 自动格式化 JS/JSON/Markdown）:
+提交或将 PR 切换为 `Ready for review` 前, 建议在仓库根目录依次执行以下与 `.github/workflows/lint.yml` 对齐的门禁自检（可使用 `npm run format:changed` 自动格式化本次修改的 JS/JSON/Markdown 文件）:
 
 ```sh
 npm run build:renderer
-npm run format:check
+npm run format:check:changed
 git ls-files -z '*.js' ':!lib/meter-renderer.js' | xargs -0 -n1 node --check
 npm run check:locales
 npm run check:i18n-strict
 npm test
 npm run check:clean -- --no-release
-ruff check .
-ruff format --check .
-cargo fmt --manifest-path native/acv-native/Cargo.toml -- --check
-cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings
 ```
 
 如果你是第一次给本项目提 PR, 遇到某项多语言脚本或测试门禁不太熟悉, 完全不用有心理负担 — 先提交 `Draft` PR 并在评论里说明卡点, 我们很乐意给出具体的修改建议陪你一起打磨过关.
@@ -111,28 +107,24 @@ To keep the plugin rock-solid across desktop, native plugin, and VS Code edition
 | **5. Privacy & Cleanliness Gate**            | Pass `npm run check:clean` with zero local machine paths, personal emails, tokens, API keys, transcripts, or scratch artifacts                                                            | Protects contributor and user credentials                                           |
 | **6. Clear Evidence & Task Checklist**       | Document root cause, key changes, and verification outputs in the PR description with all `- [x]` checklist items completed                                                               | Enables fast, transparent code review and batched release delivery                  |
 
-### 4. Local Verification & Pre-Commit Hooks
+If this is your first contribution and you run into a check failure, feel free to open a Draft PR and ask — we are happy to help you get it across the finish line.
 
-Install pre-commit hooks once so staged changes are validated automatically on `git commit`:
+### 4. Local Pre-Commit & Lint Quickstart
+
+Install Git pre-commit hooks once so staged files are checked automatically before each commit:
 
 ```sh
 pre-commit install
 ```
 
-Before switching a PR to `Ready for review`, run the exact local checks matching `.github/workflows/lint.yml` (use `npm run format` to auto-format JS/JSON/Markdown files):
+Before switching a PR to `Ready for review`, run the scoped checks matching `.github/workflows/lint.yml` (use `npm run format:changed` to auto-format changed JS/JSON/Markdown files):
 
 ```sh
 npm run build:renderer
-npm run format:check
+npm run format:check:changed
 git ls-files -z '*.js' ':!lib/meter-renderer.js' | xargs -0 -n1 node --check
 npm run check:locales
 npm run check:i18n-strict
 npm test
 npm run check:clean -- --no-release
-ruff check .
-ruff format --check .
-cargo fmt --manifest-path native/acv-native/Cargo.toml -- --check
-cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings
 ```
-
-If this is your first contribution and you run into a check failure, feel free to open a Draft PR and ask — we are happy to help you get it across the finish line.

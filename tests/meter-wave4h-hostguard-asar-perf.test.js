@@ -53,10 +53,8 @@ function buildCustomAsarBuffer(headerObj, payloadBuf = Buffer.alloc(0), override
   const padding = (4 - (jsonBuf.length % 4)) % 4;
   const alignedSize = jsonBuf.length + padding;
   const sizePickleLen = overrides.sizePickleLen !== undefined ? overrides.sizePickleLen : 4;
-  const headerTotalSize =
-    overrides.headerTotalSize !== undefined ? overrides.headerTotalSize : 8 + alignedSize;
-  const headerBodySize =
-    overrides.headerBodySize !== undefined ? overrides.headerBodySize : 4 + alignedSize;
+  const headerTotalSize = overrides.headerTotalSize !== undefined ? overrides.headerTotalSize : (8 + alignedSize);
+  const headerBodySize = overrides.headerBodySize !== undefined ? overrides.headerBodySize : (4 + alignedSize);
 
   const headerBuf = Buffer.alloc(16 + alignedSize);
   headerBuf.writeUInt32LE(sizePickleLen >>> 0, 0);
@@ -72,21 +70,9 @@ async function createSampleHostAsar(destDir, version = '2.40.0', extraFiles = {}
   const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-w4h-src-'));
   try {
     fs.mkdirSync(path.join(srcDir, 'dist'), { recursive: true });
-    fs.writeFileSync(
-      path.join(srcDir, 'package.json'),
-      JSON.stringify({ name: 'antigravity', version }),
-      'utf8'
-    );
-    fs.writeFileSync(
-      path.join(srcDir, 'product.json'),
-      JSON.stringify({ nameShort: 'Antigravity', version }),
-      'utf8'
-    );
-    fs.writeFileSync(
-      path.join(srcDir, 'workbench.html'),
-      '<!doctype html><html><body>workbench</body></html>',
-      'utf8'
-    );
+    fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+    fs.writeFileSync(path.join(srcDir, 'product.json'), JSON.stringify({ nameShort: 'Antigravity', version }), 'utf8');
+    fs.writeFileSync(path.join(srcDir, 'workbench.html'), '<!doctype html><html><body>workbench</body></html>', 'utf8');
     fs.writeFileSync(path.join(srcDir, 'dist', 'utils.js'), SAMPLE_VALID_UTILS, 'utf8');
     fs.writeFileSync(path.join(srcDir, 'dist', 'preload.js'), '"use strict";\n', 'utf8');
     for (const [rel, content] of Object.entries(extraFiles)) {
@@ -158,15 +144,9 @@ test('W4-H 1: ASAR Header LRU 缓存命中避免重复解析，且支持最大�
   resetAsarHeaderCacheStats();
 
   const { proxy: countingFs, counts } = makeCountingFs(fs);
-  const pkg = JSON.parse(
-    builtinAsar.extractFile(asarPath, 'package.json', { _rawFs: countingFs }).toString('utf8')
-  );
-  const prod = JSON.parse(
-    builtinAsar.extractFile(asarPath, 'product.json', { _rawFs: countingFs }).toString('utf8')
-  );
-  const wb = builtinAsar
-    .extractFile(asarPath, 'workbench.html', { _rawFs: countingFs })
-    .toString('utf8');
+  const pkg = JSON.parse(builtinAsar.extractFile(asarPath, 'package.json', { _rawFs: countingFs }).toString('utf8'));
+  const prod = JSON.parse(builtinAsar.extractFile(asarPath, 'product.json', { _rawFs: countingFs }).toString('utf8'));
+  const wb = builtinAsar.extractFile(asarPath, 'workbench.html', { _rawFs: countingFs }).toString('utf8');
   const stUtils = builtinAsar.statFile(asarPath, 'dist/utils.js', { _rawFs: countingFs });
   const files1 = builtinAsar.listPackage(asarPath, { _rawFs: countingFs });
   const files2 = builtinAsar.listPackage(asarPath, { _rawFs: countingFs });
@@ -208,18 +188,10 @@ test('W4-H 1: ASAR Header LRU 缓存命中避免重复解析，且支持最大�
 
   const parsesBeforeCheck = afterEvict.parses;
   builtinAsar.statFile(archives[0], 'package.json');
-  assert.equal(
-    getAsarHeaderCacheStats().parses,
-    parsesBeforeCheck,
-    '刚刷新过活跃度的 archives[0] 应保留在缓存中'
-  );
+  assert.equal(getAsarHeaderCacheStats().parses, parsesBeforeCheck, '刚刷新过活跃度的 archives[0] 应保留在缓存中');
 
   builtinAsar.statFile(archives[1], 'package.json');
-  assert.equal(
-    getAsarHeaderCacheStats().parses,
-    parsesBeforeCheck + 1,
-    '最久未使用的 archives[1] 应已被 LRU 淘汰'
-  );
+  assert.equal(getAsarHeaderCacheStats().parses, parsesBeforeCheck + 1, '最久未使用的 archives[1] 应已被 LRU 淘汰');
 });
 
 test('W4-H 2: ASAR 归档改写后缓存即时失效，且调用方原地修改返回对象不污染缓存', async (t) => {
@@ -261,16 +233,12 @@ test('W4-H 2: ASAR 归档改写后缓存即时失效，且调用方原地修改�
   assert.equal(list2.length, origListLen);
   assert.equal(list2.includes('/injected-evil.js'), false);
 
-  const extractedV1 = JSON.parse(
-    builtinAsar.extractFile(asarPath, 'package.json').toString('utf8')
-  );
+  const extractedV1 = JSON.parse(builtinAsar.extractFile(asarPath, 'package.json').toString('utf8'));
   assert.equal(extractedV1.version, '1.0.0');
   assert.equal(getAsarHeaderCacheStats().parses, 1, '上述读取均应命中同一未污染缓存条目');
 
   await createSampleHostAsar(hostDir, '2.0.0');
-  const extractedV2 = JSON.parse(
-    builtinAsar.extractFile(asarPath, 'package.json').toString('utf8')
-  );
+  const extractedV2 = JSON.parse(builtinAsar.extractFile(asarPath, 'package.json').toString('utf8'));
   assert.equal(extractedV2.version, '2.0.0');
 
   const altAsar = await createSampleHostAsar(path.join(root, 'alt'), '3.10.5', {
@@ -280,9 +248,7 @@ test('W4-H 2: ASAR 归档改写后缓存即时失效，且调用方原地修改�
   const bumpedTime = new Date(Date.now() + 3000);
   fs.utimesSync(asarPath, bumpedTime, bumpedTime);
 
-  const extractedV3 = JSON.parse(
-    builtinAsar.extractFile(asarPath, 'package.json').toString('utf8')
-  );
+  const extractedV3 = JSON.parse(builtinAsar.extractFile(asarPath, 'package.json').toString('utf8'));
   assert.equal(extractedV3.version, '3.10.5');
   assert.equal(builtinAsar.extractFile(asarPath, 'extra.txt').toString('utf8'), 'hello-wave4h');
 
@@ -308,22 +274,13 @@ test('W4-H 3: ASAR 畸形 Pickle 头、截断归档、负数/超安全整数/越
   assert.throws(() => builtinAsar.listPackage(tinyAsar), /Truncated or invalid ASAR archive/i);
 
   const badPickleAsar = path.join(root, 'bad-pickle.asar');
-  fs.writeFileSync(
-    badPickleAsar,
-    buildCustomAsarBuffer({ files: {} }, Buffer.alloc(0), { sizePickleLen: 99 })
-  );
+  fs.writeFileSync(badPickleAsar, buildCustomAsarBuffer({ files: {} }, Buffer.alloc(0), { sizePickleLen: 99 }));
   assert.throws(() => builtinAsar.listPackage(badPickleAsar), /Invalid ASAR pickle preamble/i);
 
   const truncatedHeaderAsar = path.join(root, 'truncated-header.asar');
-  const validBuf = buildCustomAsarBuffer(
-    { files: { 'a.txt': { size: 4, offset: '0' } } },
-    Buffer.from('abcd')
-  );
+  const validBuf = buildCustomAsarBuffer({ files: { 'a.txt': { size: 4, offset: '0' } } }, Buffer.from('abcd'));
   fs.writeFileSync(truncatedHeaderAsar, validBuf.subarray(0, 24));
-  assert.throws(
-    () => builtinAsar.extractFile(truncatedHeaderAsar, 'a.txt'),
-    /Truncated ASAR archive/i
-  );
+  assert.throws(() => builtinAsar.extractFile(truncatedHeaderAsar, 'a.txt'), /Truncated ASAR archive/i);
 
   const corruptJsonAsar = path.join(root, 'corrupt-json.asar');
   fs.writeFileSync(corruptJsonAsar, buildCustomAsarBuffer(Buffer.from('{bad json!!!', 'utf8')));
@@ -343,58 +300,25 @@ test('W4-H 3: ASAR 畸形 Pickle 头、截断归档、负数/超安全整数/越
   fs.writeFileSync(malformedEntriesAsar, buildCustomAsarBuffer(malformedHeader, payload));
 
   assert.equal(builtinAsar.extractFile(malformedEntriesAsar, 'ok.txt').toString('utf8'), '0123');
-  assert.throws(
-    () => builtinAsar.extractFile(malformedEntriesAsar, 'neg-size.txt'),
-    /Invalid ASAR entry size/i
-  );
-  assert.throws(
-    () => builtinAsar.statFile(malformedEntriesAsar, 'neg-size.txt'),
-    /Invalid ASAR entry size/i
-  );
-  assert.throws(
-    () => builtinAsar.extractFile(malformedEntriesAsar, 'neg-offset.txt'),
-    /Invalid ASAR entry offset/i
-  );
-  assert.throws(
-    () => builtinAsar.extractFile(malformedEntriesAsar, 'unsafe-int.txt'),
-    /Unsafe ASAR entry offset/i
-  );
-  assert.throws(
-    () => builtinAsar.extractFile(malformedEntriesAsar, 'overflow.txt'),
-    /out of bounds/i
-  );
+  assert.throws(() => builtinAsar.extractFile(malformedEntriesAsar, 'neg-size.txt'), /Invalid ASAR entry size/i);
+  assert.throws(() => builtinAsar.statFile(malformedEntriesAsar, 'neg-size.txt'), /Invalid ASAR entry size/i);
+  assert.throws(() => builtinAsar.extractFile(malformedEntriesAsar, 'neg-offset.txt'), /Invalid ASAR entry offset/i);
+  assert.throws(() => builtinAsar.extractFile(malformedEntriesAsar, 'unsafe-int.txt'), /Unsafe ASAR entry offset/i);
+  assert.throws(() => builtinAsar.extractFile(malformedEntriesAsar, 'overflow.txt'), /out of bounds/i);
   assert.throws(() => builtinAsar.statFile(malformedEntriesAsar, 'overflow.txt'), /out of bounds/i);
 
-  assert.throws(
-    () => builtinAsar.extractFile(malformedEntriesAsar, '../ok.txt'),
-    /path traversal/i
-  );
-  assert.throws(
-    () => builtinAsar.extractFile(malformedEntriesAsar, 'sub/../../ok.txt'),
-    /path traversal/i
-  );
-  assert.throws(
-    () => builtinAsar.statFile(malformedEntriesAsar, 'ok.txt\0.js'),
-    /Invalid ASAR lookup path/i
-  );
+  assert.throws(() => builtinAsar.extractFile(malformedEntriesAsar, '../ok.txt'), /path traversal/i);
+  assert.throws(() => builtinAsar.extractFile(malformedEntriesAsar, 'sub/../../ok.txt'), /path traversal/i);
+  assert.throws(() => builtinAsar.statFile(malformedEntriesAsar, 'ok.txt\0.js'), /Invalid ASAR lookup path/i);
 
   const traversalArchive = path.join(root, 'traversal-entry.asar');
-  fs.writeFileSync(
-    traversalArchive,
-    buildCustomAsarBuffer(
-      {
-        files: {
-          '..': { size: 4, offset: '0' }
-        }
-      },
-      Buffer.from('evil')
-    )
-  );
+  fs.writeFileSync(traversalArchive, buildCustomAsarBuffer({
+    files: {
+      '..': { size: 4, offset: '0' }
+    }
+  }, Buffer.from('evil')));
   const extractDest = path.join(root, 'extract-dest');
-  assert.throws(
-    () => builtinAsar.extractAll(traversalArchive, extractDest),
-    /Unsafe ASAR entry name/i
-  );
+  assert.throws(() => builtinAsar.extractAll(traversalArchive, extractDest), /Unsafe ASAR entry name/i);
   assert.throws(() => builtinAsar.listPackage(traversalArchive), /Unsafe ASAR entry name/i);
 });
 
@@ -437,16 +361,8 @@ test('W4-H 4: host-recovery / host-guard 备份与目标摘要元数据复用，
   });
   assert.equal(secondBackup.ok, true);
   assert.equal(secondBackup.reused, true);
-  assert.equal(
-    secondBackup.reusedFromVerifiedMeta,
-    true,
-    '未变化的基线备份必须直接复用 manifest 已验证摘要元数据'
-  );
-  assert.equal(
-    counts2.readFileSync,
-    0,
-    '复用 knownAsarSha256 与备份摘要元数据时不应触发任何全文件 readFileSync'
-  );
+  assert.equal(secondBackup.reusedFromVerifiedMeta, true, '未变化的基线备份必须直接复用 manifest 已验证摘要元数据');
+  assert.equal(counts2.readFileSync, 0, '复用 knownAsarSha256 与备份摘要元数据时不应触发任何全文件 readFileSync');
 
   fs.writeFileSync(firstBackup.backupPath, Buffer.from('corrupted-partial-bytes'));
   const future = new Date(Date.now() + 4000);
@@ -458,24 +374,11 @@ test('W4-H 4: host-recovery / host-guard 备份与目标摘要元数据复用，
     hostVersion: '2.41.0'
   });
   assert.equal(healedBackup.ok, true);
-  assert.equal(
-    healedBackup.reused,
-    false,
-    '备份文件被篡改或损坏后不得误复用旧摘要，应原子重写修复'
-  );
-  const actualRestoredBackupSha = crypto
-    .createHash('sha256')
-    .update(fs.readFileSync(firstBackup.backupPath))
-    .digest('hex');
+  assert.equal(healedBackup.reused, false, '备份文件被篡改或损坏后不得误复用旧摘要，应原子重写修复');
+  const actualRestoredBackupSha = crypto.createHash('sha256').update(fs.readFileSync(firstBackup.backupPath)).digest('hex');
   assert.equal(actualRestoredBackupSha, firstBackup.sha256);
 
-  await install({
-    path: asarPath,
-    stateDir,
-    noHotInject: true,
-    pureMeterOnly: true,
-    skipGuardRefresh: true
-  });
+  await install({ path: asarPath, stateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
   hostRecovery.resetFileDigestCacheStats();
   const overview = hostGuard.getHostGuardOverview({
     stateDir,
@@ -484,11 +387,7 @@ test('W4-H 4: host-recovery / host-guard 备份与目标摘要元数据复用，
     exec: () => ''
   });
   assert.equal(overview.ok, true);
-  assert.equal(
-    hostRecovery.getFileDigestCacheStats().computations,
-    0,
-    'getHostGuardOverview 默认查询不应全量哈希 app.asar'
-  );
+  assert.equal(hostRecovery.getFileDigestCacheStats().computations, 0, 'getHostGuardOverview 默认查询不应全量哈希 app.asar');
 });
 
 test('W4-H 5: 异常中断遗留的过期 .tmp / .partial 临时文件安全清理，严格保护有效备份与活跃临时文件', async (t) => {
@@ -505,11 +404,7 @@ test('W4-H 5: 异常中断遗留的过期 .tmp / .partial 临时文件安全清�
   fs.mkdirSync(unpackedDir, { recursive: true });
 
   const asarPath = await createSampleHostAsar(hostDir, '2.41.1');
-  const backupRes = hostRecovery.backupHostAsarByVersion({
-    stateDir,
-    asarPath,
-    hostVersion: '2.41.1'
-  });
+  const backupRes = hostRecovery.backupHostAsarByVersion({ stateDir, asarPath, hostVersion: '2.41.1' });
   assert.equal(backupRes.ok, true);
 
   const olderValidBackup = path.join(backupDir, 'app-2.40.0-legacykey-base.asar');
@@ -555,17 +450,9 @@ test('W4-H 5: 异常中断遗留的过期 .tmp / .partial 临时文件安全清�
   assert.equal(fs.existsSync(olderValidBackup), true, '历史版本有效基线备份必须保留');
   assert.equal(fs.existsSync(manualBakFile), true, '.bak 备份文件必须保留');
   assert.equal(fs.existsSync(asarPath), true, '宿主 app.asar 必须保留');
-  assert.equal(
-    fs.existsSync(path.join(unpackedDir, 'keep.txt')),
-    true,
-    'app.asar.unpacked 目录必须保留'
-  );
+  assert.equal(fs.existsSync(path.join(unpackedDir, 'keep.txt')), true, 'app.asar.unpacked 目录必须保留');
   assert.equal(fs.existsSync(unrelatedResFile), true, '宿主无关资源文件必须保留');
-  assert.equal(
-    fs.existsSync(unrelatedResTmp),
-    true,
-    'resources 下非插件前缀的第三方 .tmp 不得误删'
-  );
+  assert.equal(fs.existsSync(unrelatedResTmp), true, 'resources 下非插件前缀的第三方 .tmp 不得误删');
   assert.equal(fs.existsSync(activeTemp), true, '未超期的活跃临时文件不得误删');
 });
 
@@ -580,23 +467,15 @@ test('W4-H 6: 原生插件模式 (context-viewer) 与传统补丁模式互斥礼
   const configPath = path.join(homeDir, '.gemini', 'config', 'config.json');
 
   fs.mkdirSync(path.join(pluginDir, 'sidecars', 'panel'), { recursive: true });
-  fs.writeFileSync(
-    path.join(pluginDir, '.context-meter-native-plugin.json'),
-    JSON.stringify({
-      managedBy: 'antigravity-context-viewer',
-      edition: 'native-plugin',
-      pluginName: 'context-viewer'
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(pluginDir, '.context-meter-native-plugin.json'), JSON.stringify({
+    managedBy: 'antigravity-context-viewer',
+    edition: 'native-plugin',
+    pluginName: 'context-viewer'
+  }), 'utf8');
   fs.writeFileSync(path.join(pluginDir, 'sidecars', 'panel', 'main.mjs'), 'export {};\n', 'utf8');
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      plugins: { 'context-viewer': { enabled: true } }
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(configPath, JSON.stringify({
+    plugins: { 'context-viewer': { enabled: true } }
+  }), 'utf8');
 
   const asarPath = await createSampleHostAsar(hostDir, '2.42.0');
   const cleanAsarSha = crypto.createHash('sha256').update(fs.readFileSync(asarPath)).digest('hex');
@@ -655,12 +534,7 @@ test('W4-H 6: 原生插件模式 (context-viewer) 与传统补丁模式互斥礼
 
   const targetKey = computeAsarTargetKey(asarPath);
   const cfg = loadModulesConfig({ stateDir, platform: 'win32' });
-  cfg.modules.hostGuard = {
-    enabled: false,
-    preference: 'default',
-    disabledBy: null,
-    targetPath: asarPath
-  };
+  cfg.modules.hostGuard = { enabled: false, preference: 'default', disabledBy: null, targetPath: asarPath };
   saveModulesConfig(cfg, { stateDir });
   hostGuard.writeTargetGuardState(stateDir, targetKey, {
     targetPath: asarPath,
@@ -678,13 +552,9 @@ test('W4-H 6: 原生插件模式 (context-viewer) 与传统补丁模式互斥礼
   assert.equal(orphanDaemonTick.action, 'yield_to_native_plugin');
   assert.equal(orphanDaemonTick.status, 'official_plugin_managed');
 
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      plugins: { 'context-viewer': { enabled: false } }
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(configPath, JSON.stringify({
+    plugins: { 'context-viewer': { enabled: false } }
+  }), 'utf8');
   const bumped = new Date(Date.now() + 3000);
   fs.utimesSync(configPath, bumped, bumped);
   assert.equal(hostGuard.isNativePluginModeActive({ pluginDir, configPath }), false);
@@ -699,11 +569,7 @@ test('W4-H 7: autostart Windows 子进程 100% 携带 windowsHide: true，且状
 
   const winExecSpy = (file, args = [], opts = {}) => {
     recordedCalls.push({ file, args: [...args], opts: { ...opts } });
-    assert.equal(
-      opts.windowsHide,
-      true,
-      `Windows 自启子进程调用 (${file} ${args[0] || ''}) 必须显式携带 windowsHide: true`
-    );
+    assert.equal(opts.windowsHide, true, `Windows 自启子进程调用 (${file} ${args[0] || ''}) 必须显式携带 windowsHide: true`);
     const op = String(args[0] || '').toLowerCase();
     if (String(file).toLowerCase() === 'reg' && op === 'query') {
       if (!regValue) {
@@ -725,21 +591,9 @@ test('W4-H 7: autostart Windows 子进程 100% 携带 windowsHide: true，且状
     return '';
   };
 
-  const s1 = autostart.getAutostartStatus({
-    platform: 'win32',
-    exec: winExecSpy,
-    _now: () => nowMs
-  });
-  const s2 = autostart.getAutostartStatus({
-    platform: 'win32',
-    exec: winExecSpy,
-    _now: () => nowMs + 500
-  });
-  const s3 = autostart.getAutostartStatus({
-    platform: 'win32',
-    exec: winExecSpy,
-    _now: () => nowMs + 1500
-  });
+  const s1 = autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, _now: () => nowMs });
+  const s2 = autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, _now: () => nowMs + 500 });
+  const s3 = autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, _now: () => nowMs + 1500 });
   assert.equal(s1.enabled, false);
   assert.equal(s2.enabled, false);
   assert.equal(s3.enabled, false);
@@ -759,18 +613,10 @@ test('W4-H 7: autostart Windows 子进程 100% 携带 windowsHide: true，且状
   assert.equal(enableRes.enabled, true);
 
   const countAfterEnable = recordedCalls.length;
-  const sAfterEnable = autostart.getAutostartStatus({
-    platform: 'win32',
-    exec: winExecSpy,
-    _now: () => nowMs + 2100
-  });
+  const sAfterEnable = autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, _now: () => nowMs + 2100 });
   assert.equal(sAfterEnable.enabled, true, 'enableAutostart 后不应返回过期的 enabled:false 缓存');
   assert.match(sAfterEnable.command, /cli\.js watch --port 58322/);
-  assert.equal(
-    recordedCalls.length,
-    countAfterEnable,
-    'enableAutostart 刷新后的最新状态可被紧随的查询直接复用'
-  );
+  assert.equal(recordedCalls.length, countAfterEnable, 'enableAutostart 刷新后的最新状态可被紧随的查询直接复用');
 
   const disableRes = await autostart.disableAutostart({
     platform: 'win32',
@@ -781,11 +627,7 @@ test('W4-H 7: autostart Windows 子进程 100% 携带 windowsHide: true，且状
   assert.equal(disableRes.action, 'disabled');
   assert.equal(disableRes.enabled, false);
 
-  const sAfterDisable = autostart.getAutostartStatus({
-    platform: 'win32',
-    exec: winExecSpy,
-    _now: () => nowMs + 3100
-  });
+  const sAfterDisable = autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, _now: () => nowMs + 3100 });
   assert.equal(sAfterDisable.enabled, false, 'disableAutostart 后不应返回过期的 enabled:true 缓存');
   assert.equal(sAfterDisable.command, null);
 
@@ -794,12 +636,7 @@ test('W4-H 7: autostart Windows 子进程 100% 携带 windowsHide: true，且状
   autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, _now: () => nowMs });
   assert.equal(recordedCalls.length, countBeforeExpire + 1, '超过 TTL 后应重新执行底层查询');
 
-  autostart.getAutostartStatus({
-    platform: 'win32',
-    exec: winExecSpy,
-    useCache: false,
-    _now: () => nowMs
-  });
+  autostart.getAutostartStatus({ platform: 'win32', exec: winExecSpy, useCache: false, _now: () => nowMs });
   assert.equal(recordedCalls.length, countBeforeExpire + 2, 'useCache: false 应跳过缓存直接查询');
 
   let nodeProbeOpts = null;

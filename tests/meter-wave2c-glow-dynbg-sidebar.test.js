@@ -9,39 +9,36 @@ const sidebarStatusMod = require('../src/renderer/sidebar-status.js');
 
 function createDatasetProxy(attrsMap) {
   const toAttr = (prop) => `data-${String(prop).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
-  return new Proxy(
-    {},
-    {
-      get(_target, prop) {
-        if (typeof prop !== 'string') return undefined;
-        return attrsMap.get(toAttr(prop));
-      },
-      set(_target, prop, value) {
-        attrsMap.set(toAttr(prop), String(value));
-        return true;
-      },
-      has(_target, prop) {
-        return attrsMap.has(toAttr(prop));
-      },
-      deleteProperty(_target, prop) {
-        attrsMap.delete(toAttr(prop));
-        return true;
-      },
-      ownKeys() {
-        const keys = [];
-        for (const k of attrsMap.keys()) {
-          if (!k.startsWith('data-')) continue;
-          keys.push(k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase()));
-        }
-        return keys;
-      },
-      getOwnPropertyDescriptor(_target, prop) {
-        const attr = toAttr(prop);
-        if (!attrsMap.has(attr)) return undefined;
-        return { configurable: true, enumerable: true, value: attrsMap.get(attr) };
+  return new Proxy({}, {
+    get(_target, prop) {
+      if (typeof prop !== 'string') return undefined;
+      return attrsMap.get(toAttr(prop));
+    },
+    set(_target, prop, value) {
+      attrsMap.set(toAttr(prop), String(value));
+      return true;
+    },
+    has(_target, prop) {
+      return attrsMap.has(toAttr(prop));
+    },
+    deleteProperty(_target, prop) {
+      attrsMap.delete(toAttr(prop));
+      return true;
+    },
+    ownKeys() {
+      const keys = [];
+      for (const k of attrsMap.keys()) {
+        if (!k.startsWith('data-')) continue;
+        keys.push(k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase()));
       }
+      return keys;
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      const attr = toAttr(prop);
+      if (!attrsMap.has(attr)) return undefined;
+      return { configurable: true, enumerable: true, value: attrsMap.get(attr) };
     }
-  );
+  });
 }
 
 function createElement(tagName, ownerDoc, opts = {}) {
@@ -54,29 +51,19 @@ function createElement(tagName, ownerDoc, opts = {}) {
   let qsCalls = 0;
   let qsaCalls = 0;
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_t, prop) {
-        if (prop === 'setProperty')
-          return (k, v) => {
-            styleProps.set(String(k), String(v));
-            styleWrites.push([String(k), String(v)]);
-          };
-        if (prop === 'removeProperty')
-          return (k) => {
-            styleProps.delete(String(k));
-          };
-        if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
-        return styleProps.get(String(prop)) || '';
-      },
-      set(_t, prop, val) {
-        styleProps.set(String(prop), String(val));
-        styleWrites.push([String(prop), String(val)]);
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_t, prop) {
+      if (prop === 'setProperty') return (k, v) => { styleProps.set(String(k), String(v)); styleWrites.push([String(k), String(v)]); };
+      if (prop === 'removeProperty') return (k) => { styleProps.delete(String(k)); };
+      if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
+      return styleProps.get(String(prop)) || '';
+    },
+    set(_t, prop, val) {
+      styleProps.set(String(prop), String(val));
+      styleWrites.push([String(prop), String(val)]);
+      return true;
     }
-  );
+  });
 
   const el = {
     nodeType: 1,
@@ -99,38 +86,20 @@ function createElement(tagName, ownerDoc, opts = {}) {
     _innerHTML: '',
     _rect: opts.rect || { left: 120, top: 620, width: 640, height: 96, right: 760, bottom: 716 },
     __rect: opts.rect || { left: 120, top: 620, width: 640, height: 96, right: 760, bottom: 716 },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v || ''));
-    },
-    get className() {
-      return Array.from(classes).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v || '')); },
+    get className() { return Array.from(classes).join(' '); },
     set className(v) {
       classes.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classes.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
     },
     classList: {
-      add(...cs) {
-        cs.forEach((c) => classes.add(c));
-      },
-      remove(...cs) {
-        cs.forEach((c) => classes.delete(c));
-      },
-      contains(c) {
-        return classes.has(c);
-      },
+      add(...cs) { cs.forEach((c) => classes.add(c)); },
+      remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+      contains(c) { return classes.has(c); },
       toggle(c, force) {
         if (force === undefined) {
-          if (classes.has(c)) {
-            classes.delete(c);
-            return false;
-          }
+          if (classes.has(c)) { classes.delete(c); return false; }
           classes.add(c);
           return true;
         }
@@ -142,30 +111,23 @@ function createElement(tagName, ownerDoc, opts = {}) {
     get isConnected() {
       let cur = el;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    get firstChild() {
-      return children[0] || null;
-    },
-    get firstElementChild() {
-      return children[0] || null;
-    },
-    get lastElementChild() {
-      return children[children.length - 1] || null;
-    },
+    get firstChild() { return children[0] || null; },
+    get firstElementChild() { return children[0] || null; },
+    get lastElementChild() { return children[children.length - 1] || null; },
     get nextElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
     },
     get previousElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx > 0 ? el.parentElement.children[idx - 1] || null : null;
+      return idx > 0 ? (el.parentElement.children[idx - 1] || null) : null;
     },
     get textContent() {
       if (children.length === 0) return el._textContent;
@@ -175,9 +137,7 @@ function createElement(tagName, ownerDoc, opts = {}) {
       el._textContent = String(v ?? '');
       children.length = 0;
     },
-    get innerHTML() {
-      return el._innerHTML;
-    },
+    get innerHTML() { return el._innerHTML; },
     set innerHTML(v) {
       el._innerHTML = String(v ?? '');
       if (v === '') children.length = 0;
@@ -193,12 +153,8 @@ function createElement(tagName, ownerDoc, opts = {}) {
       if (key === 'class') return el.className || null;
       return attrs.has(key) ? attrs.get(key) : null;
     },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove();
@@ -235,43 +191,37 @@ function createElement(tagName, ownerDoc, opts = {}) {
       return false;
     },
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .some((raw) => {
-          const s = raw.trim();
-          if (!s) return false;
-          if (s === '*') return true;
-          if (s.startsWith('#')) return el.id === s.slice(1);
-          if (s.startsWith('.'))
-            return s
-              .split('.')
-              .filter(Boolean)
-              .every((c) => classes.has(c));
-          const tagAndRest = s.match(/^([a-zA-Z0-9_-]+)?((?:\[[^\]]+\])+)$/);
-          if (tagAndRest) {
-            if (tagAndRest[1] && el.tagName !== tagAndRest[1].toUpperCase()) return false;
-            const attrMatches = tagAndRest[2].match(/\[[^\]]+\]/g) || [];
-            return attrMatches.every((part) => {
-              const inner = part.slice(1, -1);
-              const eq = inner.indexOf('=');
-              if (eq === -1) return attrs.has(inner);
-              const kRaw = inner.slice(0, eq).trim();
-              const op = kRaw.endsWith('*') ? '*=' : kRaw.endsWith('^') ? '^=' : '=';
-              const key = op === '=' ? kRaw : kRaw.slice(0, -1);
-              let valRaw = inner.slice(eq + 1).trim();
-              const ci = /\s+i$/.test(valRaw);
-              valRaw = valRaw.replace(/\s+i$/, '').replace(/^["']|["']$/g, '');
-              const actual = attrs.get(key);
-              if (actual == null) return false;
-              const a = ci ? actual.toLowerCase() : actual;
-              const b = ci ? valRaw.toLowerCase() : valRaw;
-              if (op === '*=') return a.includes(b);
-              if (op === '^=') return a.startsWith(b);
-              return a === b;
-            });
-          }
-          return el.tagName === s.toUpperCase();
-        });
+      return String(sel || '').split(',').some((raw) => {
+        const s = raw.trim();
+        if (!s) return false;
+        if (s === '*') return true;
+        if (s.startsWith('#')) return el.id === s.slice(1);
+        if (s.startsWith('.')) return s.split('.').filter(Boolean).every((c) => classes.has(c));
+        const tagAndRest = s.match(/^([a-zA-Z0-9_-]+)?((?:\[[^\]]+\])+)$/);
+        if (tagAndRest) {
+          if (tagAndRest[1] && el.tagName !== tagAndRest[1].toUpperCase()) return false;
+          const attrMatches = tagAndRest[2].match(/\[[^\]]+\]/g) || [];
+          return attrMatches.every((part) => {
+            const inner = part.slice(1, -1);
+            const eq = inner.indexOf('=');
+            if (eq === -1) return attrs.has(inner);
+            const kRaw = inner.slice(0, eq).trim();
+            const op = kRaw.endsWith('*') ? '*=' : (kRaw.endsWith('^') ? '^=' : '=');
+            const key = op === '=' ? kRaw : kRaw.slice(0, -1);
+            let valRaw = inner.slice(eq + 1).trim();
+            const ci = /\s+i$/.test(valRaw);
+            valRaw = valRaw.replace(/\s+i$/, '').replace(/^["']|["']$/g, '');
+            const actual = attrs.get(key);
+            if (actual == null) return false;
+            const a = ci ? actual.toLowerCase() : actual;
+            const b = ci ? valRaw.toLowerCase() : valRaw;
+            if (op === '*=') return a.includes(b);
+            if (op === '^=') return a.startsWith(b);
+            return a === b;
+          });
+        }
+        return el.tagName === s.toUpperCase();
+      });
     },
     closest(sel) {
       let cur = el;
@@ -309,23 +259,11 @@ function createElement(tagName, ownerDoc, opts = {}) {
       walk(el);
       return out[0] || null;
     },
-    getQueryCounts() {
-      return { qsCalls, qsaCalls };
-    },
-    resetQueryCounts() {
-      qsCalls = 0;
-      qsaCalls = 0;
-    },
+    getQueryCounts() { return { qsCalls, qsaCalls }; },
+    resetQueryCounts() { qsCalls = 0; qsaCalls = 0; },
     getBoundingClientRect() {
       const r = el._rect || el.__rect;
-      return {
-        left: r.left,
-        top: r.top,
-        width: r.width,
-        height: r.height,
-        right: r.left + r.width,
-        bottom: r.top + r.height
-      };
+      return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.left + r.width, bottom: r.top + r.height };
     },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, new Set());
@@ -346,9 +284,9 @@ function createElement(tagName, ownerDoc, opts = {}) {
       if (kind === '2d') {
         return {
           fillStyle: '',
-          fillRect() {},
-          createRadialGradient: () => ({ addColorStop() {} }),
-          createLinearGradient: () => ({ addColorStop() {} })
+          fillRect() { },
+          createRadialGradient: () => ({ addColorStop() { } }),
+          createLinearGradient: () => ({ addColorStop() { } })
         };
       }
       return null;
@@ -382,32 +320,32 @@ function createHarness(opts = {}) {
       COLOR_BUFFER_BIT: 16384,
       isContextLost: () => false,
       createShader: (t) => ({ t }),
-      shaderSource() {},
-      compileShader() {},
+      shaderSource() { },
+      compileShader() { },
       getShaderParameter: () => true,
-      deleteShader() {},
+      deleteShader() { },
       createProgram: () => ({}),
-      attachShader() {},
-      linkProgram() {},
+      attachShader() { },
+      linkProgram() { },
       getProgramParameter: () => true,
-      deleteProgram() {},
-      useProgram() {},
+      deleteProgram() { },
+      useProgram() { },
       createBuffer: () => ({}),
-      bindBuffer() {},
-      bufferData() {},
-      deleteBuffer() {},
+      bindBuffer() { },
+      bufferData() { },
+      deleteBuffer() { },
       getAttribLocation: () => 0,
-      enableVertexAttribArray() {},
-      vertexAttribPointer() {},
+      enableVertexAttribArray() { },
+      vertexAttribPointer() { },
       getUniformLocation: (_p, name) => name,
-      viewport() {},
-      clearColor() {},
-      clear() {},
-      uniform1f() {},
-      uniform2f() {},
-      uniform3f() {},
-      uniform4f() {},
-      drawArrays() {}
+      viewport() { },
+      clearColor() { },
+      clear() { },
+      uniform1f() { },
+      uniform2f() { },
+      uniform3f() { },
+      uniform4f() { },
+      drawArrays() { }
     };
   }
 
@@ -418,12 +356,8 @@ function createHarness(opts = {}) {
       this.disconnected = false;
       resizeObservers.push(this);
     }
-    observe(node) {
-      this.targets.add(node);
-    }
-    unobserve(node) {
-      this.targets.delete(node);
-    }
+    observe(node) { this.targets.add(node); }
+    unobserve(node) { this.targets.delete(node); }
     disconnect() {
       this.disconnected = true;
       this.targets.clear();
@@ -441,10 +375,8 @@ function createHarness(opts = {}) {
       this.disconnected = false;
       mutationObservers.push(this);
     }
-    observe() {}
-    disconnect() {
-      this.disconnected = true;
-    }
+    observe() { }
+    disconnect() { this.disconnected = true; }
     trigger(records) {
       if (!this.disconnected) this.cb(records);
     }
@@ -455,16 +387,12 @@ function createHarness(opts = {}) {
     visibilityState: 'visible',
     activeElement: null,
     _makeMockGl: makeMockGl,
-    createElement(tag) {
-      return createElement(tag, doc);
-    },
+    createElement(tag) { return createElement(tag, doc); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = docListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -473,12 +401,8 @@ function createHarness(opts = {}) {
     querySelectorAll(sel) {
       return doc.head.querySelectorAll(sel).concat(doc.body.querySelectorAll(sel));
     },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return doc.querySelector(`#${id}`);
-    }
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return doc.querySelector(`#${id}`); }
   };
 
   doc.documentElement = createElement('html', doc);
@@ -496,10 +420,7 @@ function createHarness(opts = {}) {
     ResizeObserver: MockResizeObserver,
     MutationObserver: MockMutationObserver,
     CustomEvent: class CustomEvent {
-      constructor(type, init = {}) {
-        this.type = type;
-        this.detail = init.detail;
-      }
+      constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
     },
     requestAnimationFrame(cb) {
       const id = rafSeq++;
@@ -520,8 +441,8 @@ function createHarness(opts = {}) {
     matchMedia(q) {
       return {
         matches: q.includes('prefers-reduced-motion') ? reducedMotion : false,
-        addEventListener() {},
-        removeEventListener() {}
+        addEventListener() { },
+        removeEventListener() { }
       };
     },
     getComputedStyle(el) {
@@ -547,9 +468,7 @@ function createHarness(opts = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -586,12 +505,8 @@ function createHarness(opts = {}) {
     stepRaf,
     advanceTime,
     getNow: () => nowMs,
-    setNow: (v) => {
-      nowMs = v;
-    },
-    setReducedMotion: (v) => {
-      reducedMotion = Boolean(v);
-    }
+    setNow: (v) => { nowMs = v; },
+    setReducedMotion: (v) => { reducedMotion = Boolean(v); }
   };
 }
 
@@ -666,11 +581,7 @@ test('W2-C.1 dynamic-bg: visibilityState === "hidden" 100% 挂起所有动画帧
   assert.equal(mRestored.documentHidden, false);
   assert.equal(mRestored.rafActive, true, '切回前台后主 rAF 应平滑恢复');
   assert.equal(mRestored.livePollActive, true, '切回前台后轮询定时器应恢复');
-  assert.equal(
-    mRestored.durationExpiryTimerActive,
-    true,
-    '切回前台后限定时长定时器应按剩余时长续接'
-  );
+  assert.equal(mRestored.durationExpiryTimerActive, true, '切回前台后限定时长定时器应按剩余时长续接');
   h.stepRaf(16);
   assert.ok(ctrl.getMetrics().frameCount > framesAtHidden, '恢复前台后应继续正常绘制帧');
 
@@ -683,10 +594,7 @@ test('W2-C.1 dynamic-bg: visibilityState === "hidden" 100% 挂起所有动画帧
   assert.equal(h.rafQueue.size, 0);
 
   ctrl.dispose();
-  assert.equal(
-    h.resizeObservers.every((ro) => ro.disconnected),
-    true
-  );
+  assert.equal(h.resizeObservers.every((ro) => ro.disconnected), true);
 });
 
 test('W2-C.2 composer-glow: visibilityState="hidden"/关闭零占用、Resize 合并与相同整数尺寸零冗余写样式、Fork 顶条联动与减弱动效兼容', () => {
@@ -744,22 +652,12 @@ test('W2-C.2 composer-glow: visibilityState="hidden"/关闭零占用、Resize �
     writesBeforeSubpixel,
     '相同整数尺寸（亚像素抖动）触发 ResizeObserver 不得重复写样式'
   );
-  const geomStyleWrites = canvas.styleWrites.filter(([k]) =>
-    ['left', 'top', 'width', 'height'].includes(k)
-  );
-  assert.equal(
-    geomStyleWrites.length,
-    0,
-    '相同整数尺寸下 canvas.style.left/top/width/height 写入次数必须为 0'
-  );
+  const geomStyleWrites = canvas.styleWrites.filter(([k]) => ['left', 'top', 'width', 'height'].includes(k));
+  assert.equal(geomStyleWrites.length, 0, '相同整数尺寸下 canvas.style.left/top/width/height 写入次数必须为 0');
 
   shell._rect = { left: 200, top: 656, width: 640, height: 96 };
   for (const ro of h.resizeObservers) ro.trigger(header);
-  assert.equal(
-    canvas.style.top,
-    `${656 - pad}px`,
-    'Fork 顶条展开导致输入框下移时画布 top 应同步更新'
-  );
+  assert.equal(canvas.style.top, `${656 - pad}px`, 'Fork 顶条展开导致输入框下移时画布 top 应同步更新');
 
   ctrl.simulateContextLostForTest();
   h.stepRaf(16);
@@ -768,9 +666,7 @@ test('W2-C.2 composer-glow: visibilityState="hidden"/关闭零占用、Resize �
   const fbWritesBefore = inst.getDebugState().styleWriteCount;
   shell._rect = { left: 200.1, top: 656.2, width: 640.1, height: 95.9 };
   inst.syncGeometry(true);
-  const fbGeomWrites = fallbackEl.styleWrites.filter(([k]) =>
-    ['left', 'top', 'width', 'height', 'borderRadius'].includes(k)
-  );
+  const fbGeomWrites = fallbackEl.styleWrites.filter(([k]) => ['left', 'top', 'width', 'height', 'borderRadius'].includes(k));
   assert.equal(fbGeomWrites.length, 0, 'CSS 回退层相同整数尺寸不得重复写几何样式');
   assert.equal(inst.getDebugState().styleWriteCount, fbWritesBefore);
   ctrl.simulateContextRestoredForTest();
@@ -811,14 +707,8 @@ test('W2-C.2 composer-glow: visibilityState="hidden"/关闭零占用、Resize �
   ctrl.dispose();
   assert.equal(h.rafQueue.size, 0);
   assert.equal(h.timeoutQueue.size, 0);
-  assert.equal(
-    h.resizeObservers.every((ro) => ro.disconnected),
-    true
-  );
-  assert.equal(
-    h.mutationObservers.every((mo) => mo.disconnected),
-    true
-  );
+  assert.equal(h.resizeObservers.every((ro) => ro.disconnected), true);
+  assert.equal(h.mutationObservers.every((mo) => mo.disconnected), true);
 });
 
 test('W2-C.3 sidebar-quick-pin & sidebar-status: 百行列表 rAF 批处理、dataset O(1) 快速跳过、手感样式与卸载零泄漏', () => {
@@ -860,10 +750,7 @@ test('W2-C.3 sidebar-quick-pin & sidebar-status: 百行列表 rAF 批处理、da
     sidebar.appendChild(row);
     initialRows.push(row);
     if (i % 8 === 0) {
-      statusData[`sess-${i}`] = {
-        status: i % 16 === 0 ? 'in_progress' : 'in_review',
-        updatedAt: 1000 + i
-      };
+      statusData[`sess-${i}`] = { status: i % 16 === 0 ? 'in_progress' : 'in_review', updatedAt: 1000 + i };
     }
   }
   storage.setItem('ag_session_status_map_v1', JSON.stringify(statusData));
@@ -907,11 +794,7 @@ test('W2-C.3 sidebar-quick-pin & sidebar-status: 百行列表 rAF 批处理、da
     const c = r.getQueryCounts();
     return sum + c.qsCalls + c.qsaCalls;
   }, 0);
-  assert.equal(
-    redundantQueries,
-    0,
-    'O(1) 快速跳过路径下旧行不得执行任何 querySelector/querySelectorAll'
-  );
+  assert.equal(redundantQueries, 0, 'O(1) 快速跳过路径下旧行不得执行任何 querySelector/querySelectorAll');
 
   const qpFullBefore = quickPinCtrl.getPerfStats().fullSyncCount;
   const qpFlushBefore = quickPinCtrl.getPerfStats().batchFlushCount;
@@ -923,14 +806,12 @@ test('W2-C.3 sidebar-quick-pin & sidebar-status: 百行列表 rAF 批处理、da
     const nr = makeRow(j, false);
     sidebar.appendChild(nr);
     newRows.push(nr);
-    h.mutationObservers[0].trigger([
-      {
-        type: 'childList',
-        target: sidebar,
-        addedNodes: [nr],
-        removedNodes: []
-      }
-    ]);
+    h.mutationObservers[0].trigger([{
+      type: 'childList',
+      target: sidebar,
+      addedNodes: [nr],
+      removedNodes: []
+    }]);
   }
   assert.equal(quickPinCtrl.getPerfStats().rafScheduled, true);
   assert.equal(h.rafQueue.size, 1, '同帧 30 次虚拟滚动突变必须合并为单次 rAF 批处理');
@@ -938,80 +819,31 @@ test('W2-C.3 sidebar-quick-pin & sidebar-status: 百行列表 rAF 批处理、da
   h.stepRaf(16);
   h.stepRaf(16);
 
-  assert.equal(
-    quickPinCtrl.getPerfStats().batchFlushCount - qpFlushBefore,
-    1,
-    '30 次同帧突变只应触发 1 次 quick-pin 批处理'
-  );
-  assert.equal(
-    quickPinCtrl.getPerfStats().fullSyncCount,
-    qpFullBefore,
-    '纯新增虚拟行不应触发 quick-pin 全量重扫'
-  );
-  assert.equal(
-    statusCtrl.getPerfStats().batchFlushCount - stFlushBefore,
-    1,
-    '30 次同帧增量推送只应触发 1 次 sidebar-status 批处理'
-  );
-  assert.equal(
-    statusCtrl.getPerfStats().fullSyncCount,
-    stFullBefore,
-    '无激活筛选时增量新增行不应触发 sidebar-status 全量重扫'
-  );
+  assert.equal(quickPinCtrl.getPerfStats().batchFlushCount - qpFlushBefore, 1, '30 次同帧突变只应触发 1 次 quick-pin 批处理');
+  assert.equal(quickPinCtrl.getPerfStats().fullSyncCount, qpFullBefore, '纯新增虚拟行不应触发 quick-pin 全量重扫');
+  assert.equal(statusCtrl.getPerfStats().batchFlushCount - stFlushBefore, 1, '30 次同帧增量推送只应触发 1 次 sidebar-status 批处理');
+  assert.equal(statusCtrl.getPerfStats().fullSyncCount, stFullBefore, '无激活筛选时增量新增行不应触发 sidebar-status 全量重扫');
   for (const nr of newRows) {
     assert.ok(nr.querySelector('[data-ag-quick-pin="true"]'), '新增虚拟行必须成功注入快捷置顶图钉');
   }
 
   const qpCss = h.doc.getElementById(quickPinMod.QUICK_PIN_STYLE_ID)?.textContent || '';
-  assert.ok(
-    qpCss.includes(':active') && qpCss.includes('scale(0.88)'),
-    '快捷图钉应包含细腻的 :active 按压微回弹'
-  );
-  assert.ok(
-    qpCss.includes(':focus-visible') && qpCss.includes('outline:'),
-    '快捷图钉应包含清晰的 :focus-visible 焦点环'
-  );
-  assert.ok(
-    qpCss.includes('prefers-reduced-motion: reduce'),
-    '快捷图钉应兼容 prefers-reduced-motion'
-  );
+  assert.ok(qpCss.includes(':active') && qpCss.includes('scale(0.88)'), '快捷图钉应包含细腻的 :active 按压微回弹');
+  assert.ok(qpCss.includes(':focus-visible') && qpCss.includes('outline:'), '快捷图钉应包含清晰的 :focus-visible 焦点环');
+  assert.ok(qpCss.includes('prefers-reduced-motion: reduce'), '快捷图钉应兼容 prefers-reduced-motion');
 
   const stCss = h.doc.getElementById(sidebarStatusMod.STYLE_ID)?.textContent || '';
-  assert.ok(
-    stCss.includes('.ag-sb-filter-chip:active') && stCss.includes('scale(0.94)'),
-    '状态筛选胶囊应包含 :active 按压微回弹'
-  );
-  assert.ok(
-    stCss.includes('.ag-sb-filter-chip:focus-visible') && stCss.includes('outline:'),
-    '状态筛选胶囊应包含清晰 :focus-visible 焦点环'
-  );
-  assert.ok(
-    stCss.includes('.ag-sb-filter-clear:focus-visible'),
-    '清除按钮应包含清晰 :focus-visible 焦点环'
-  );
-  assert.ok(
-    stCss.includes('prefers-reduced-motion: reduce'),
-    '侧栏状态筛选样式应兼容 prefers-reduced-motion'
-  );
+  assert.ok(stCss.includes('.ag-sb-filter-chip:active') && stCss.includes('scale(0.94)'), '状态筛选胶囊应包含 :active 按压微回弹');
+  assert.ok(stCss.includes('.ag-sb-filter-chip:focus-visible') && stCss.includes('outline:'), '状态筛选胶囊应包含清晰 :focus-visible 焦点环');
+  assert.ok(stCss.includes('.ag-sb-filter-clear:focus-visible'), '清除按钮应包含清晰 :focus-visible 焦点环');
+  assert.ok(stCss.includes('prefers-reduced-motion: reduce'), '侧栏状态筛选样式应兼容 prefers-reduced-motion');
 
   statusCtrl.dispose();
   quickPinCtrl.dispose();
   assert.equal(h.rafQueue.size, 0, 'dispose 后 rAF 队列必须清空');
-  assert.equal(
-    h.mutationObservers.every((mo) => mo.disconnected),
-    true,
-    'dispose 后所有 MutationObserver 必须断开'
-  );
+  assert.equal(h.mutationObservers.every((mo) => mo.disconnected), true, 'dispose 后所有 MutationObserver 必须断开');
   assert.equal(h.doc.querySelectorAll('[data-ag-quick-pin="true"]').length, 0);
   assert.equal(h.doc.querySelectorAll('[data-ag-sidebar-status]').length, 0);
-  assert.equal(
-    h.doc.querySelectorAll('[data-ag-quick-pin-sig]').length,
-    0,
-    'dispose 后 quick-pin dataset 标记必须清零'
-  );
-  assert.equal(
-    h.doc.querySelectorAll('[data-ag-sb-st-sig]').length,
-    0,
-    'dispose 后 sidebar-status dataset 标记必须清零'
-  );
+  assert.equal(h.doc.querySelectorAll('[data-ag-quick-pin-sig]').length, 0, 'dispose 后 quick-pin dataset 标记必须清零');
+  assert.equal(h.doc.querySelectorAll('[data-ag-sb-st-sig]').length, 0, 'dispose 后 sidebar-status dataset 标记必须清零');
 });

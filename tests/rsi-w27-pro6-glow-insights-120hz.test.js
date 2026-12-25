@@ -66,9 +66,7 @@ function createDomEnv(options = {}) {
         if (!el.classList.contains(tok.slice(1))) return false;
       } else if (tok.startsWith('[')) {
         const inner = tok.slice(1, -1).trim();
-        const m = inner.match(
-          /^([^=~*^$|]+?)(?:([*^$]?=)\s*["']?([^"'\]]*?)["']?(?:\s+([iI]))?)?$/
-        );
+        const m = inner.match(/^([^=~*^$|]+?)(?:([*^$]?=)\s*["']?([^"'\]]*?)["']?(?:\s+([iI]))?)?$/);
         if (!m) return false;
         const attrName = m[1].trim();
         const op = m[2];
@@ -94,10 +92,7 @@ function createDomEnv(options = {}) {
   }
 
   function matchSelector(el, selector) {
-    const parts = String(selector || '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((p) => p.trim()).filter(Boolean);
     for (const p of parts) {
       if (matchSingleSelector(el, p)) return true;
     }
@@ -106,39 +101,36 @@ function createDomEnv(options = {}) {
 
   function makeStyle() {
     const map = new Map();
-    return new Proxy(
-      {},
-      {
-        set(target, prop, value) {
-          const k = String(prop);
-          const v = String(value);
-          target[k] = v;
-          map.set(k, v);
-          return true;
-        },
-        get(target, prop) {
-          if (prop === 'setProperty') {
-            return (k, v) => {
-              const key = String(k);
-              const val = String(v);
-              target[key] = val;
-              map.set(key, val);
-            };
-          }
-          if (prop === 'removeProperty') {
-            return (k) => {
-              const key = String(k);
-              delete target[key];
-              map.delete(key);
-            };
-          }
-          if (prop === 'getPropertyValue') {
-            return (k) => map.get(String(k)) || target[String(k)] || '';
-          }
-          return target[prop] || '';
+    return new Proxy({}, {
+      set(target, prop, value) {
+        const k = String(prop);
+        const v = String(value);
+        target[k] = v;
+        map.set(k, v);
+        return true;
+      },
+      get(target, prop) {
+        if (prop === 'setProperty') {
+          return (k, v) => {
+            const key = String(k);
+            const val = String(v);
+            target[key] = val;
+            map.set(key, val);
+          };
         }
+        if (prop === 'removeProperty') {
+          return (k) => {
+            const key = String(k);
+            delete target[key];
+            map.delete(key);
+          };
+        }
+        if (prop === 'getPropertyValue') {
+          return (k) => map.get(String(k)) || target[String(k)] || '';
+        }
+        return target[prop] || '';
       }
-    );
+    });
   }
 
   function mkEl(tag, docRef) {
@@ -186,7 +178,7 @@ function createDomEnv(options = {}) {
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
       get id() {
         return attrs.get('id') || '';
@@ -212,28 +204,17 @@ function createDomEnv(options = {}) {
       },
       classList: {
         add(...cs) {
-          const set = new Set(
-            String(attrs.get('class') || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(attrs.get('class') || '').split(/\s+/).filter(Boolean));
           for (const c of cs) if (c) set.add(c);
           attrs.set('class', Array.from(set).join(' '));
         },
         remove(...cs) {
-          const set = new Set(
-            String(attrs.get('class') || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(attrs.get('class') || '').split(/\s+/).filter(Boolean));
           for (const c of cs) set.delete(c);
           attrs.set('class', Array.from(set).join(' '));
         },
         contains(c) {
-          return String(attrs.get('class') || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .includes(c);
+          return String(attrs.get('class') || '').split(/\s+/).filter(Boolean).includes(c);
         }
       },
       setAttribute(k, v) {
@@ -321,13 +302,7 @@ function createDomEnv(options = {}) {
         removeListener(listeners, type, fn, typeof cap === 'object' ? cap?.capture : cap);
       },
       dispatchEvent(ev) {
-        const e = {
-          target: el,
-          currentTarget: el,
-          preventDefault() {},
-          stopPropagation() {},
-          ...ev
-        };
+        const e = { target: el, currentTarget: el, preventDefault() { }, stopPropagation() { }, ...ev };
         for (const cap of [true, false]) {
           const set = listeners.get(`${e.type}:${cap}`);
           if (!set) continue;
@@ -430,7 +405,7 @@ function createDomEnv(options = {}) {
       removeListener(docListeners, type, fn, typeof cap === 'object' ? cap?.capture : cap);
     },
     dispatchEvent(ev) {
-      const e = { preventDefault() {}, stopPropagation() {}, ...ev };
+      const e = { preventDefault() { }, stopPropagation() { }, ...ev };
       for (const cap of [true, false]) {
         const set = docListeners.get(`${e.type}:${cap}`);
         if (!set) continue;
@@ -496,11 +471,7 @@ function createDomEnv(options = {}) {
       };
     },
     matchMedia() {
-      return {
-        matches: Boolean(options.reducedMotion),
-        addEventListener() {},
-        removeEventListener() {}
-      };
+      return { matches: Boolean(options.reducedMotion), addEventListener() { }, removeEventListener() { } };
     },
     addEventListener(type, fn, cap) {
       addListener(winListeners, type, fn, typeof cap === 'object' ? cap?.capture : cap);
@@ -509,7 +480,7 @@ function createDomEnv(options = {}) {
       removeListener(winListeners, type, fn, typeof cap === 'object' ? cap?.capture : cap);
     },
     dispatchEvent(ev) {
-      const e = { preventDefault() {}, stopPropagation() {}, ...ev };
+      const e = { preventDefault() { }, stopPropagation() { }, ...ev };
       for (const cap of [true, false]) {
         const set = winListeners.get(`${e.type}:${cap}`);
         if (!set) continue;
@@ -540,31 +511,31 @@ function createDomEnv(options = {}) {
       TRIANGLES: 8,
       COLOR_BUFFER_BIT: 16,
       createShader: () => ({}),
-      shaderSource() {},
-      compileShader() {},
+      shaderSource() { },
+      compileShader() { },
       getShaderParameter: () => true,
       createProgram: () => ({}),
-      attachShader() {},
-      linkProgram() {},
+      attachShader() { },
+      linkProgram() { },
       getProgramParameter: () => true,
-      useProgram() {},
+      useProgram() { },
       getAttribLocation: () => 0,
       getUniformLocation: (_p, name) => ({ name }),
       createBuffer: () => ({}),
-      bindBuffer() {},
-      bufferData() {},
-      enableVertexAttribArray() {},
-      vertexAttribPointer() {},
-      viewport() {},
-      clearColor() {},
-      clear() {},
-      uniform1f() {},
-      uniform2f() {},
-      uniform4f() {},
-      drawArrays() {},
-      deleteBuffer() {},
-      deleteProgram() {},
-      deleteShader() {},
+      bindBuffer() { },
+      bufferData() { },
+      enableVertexAttribArray() { },
+      vertexAttribPointer() { },
+      viewport() { },
+      clearColor() { },
+      clear() { },
+      uniform1f() { },
+      uniform2f() { },
+      uniform4f() { },
+      drawArrays() { },
+      deleteBuffer() { },
+      deleteProgram() { },
+      deleteShader() { },
       getExtension: () => null
     };
   }
@@ -577,12 +548,7 @@ function createDomEnv(options = {}) {
     rafQueue,
     stepFrames,
     makeMockGl,
-    getCounts: () => ({
-      docQsaCount,
-      docQsCount,
-      rafScheduleCount,
-      pendingRafCount: rafQueue.size
-    }),
+    getCounts: () => ({ docQsaCount, docQsCount, rafScheduleCount, pendingRafCount: rafQueue.size }),
     resetCounts: () => {
       docQsaCount = 0;
       docQsCount = 0;
@@ -632,11 +598,7 @@ test('R27-09: composer-glow docObserver skips 36-level deep code stream inside c
     const codeNode = env.doc.createElement('code');
     deepParent.appendChild(codeNode);
 
-    const { shell } = buildComposerShell(
-      env.doc,
-      'antigravity.agentSidePanelInputBox',
-      'active text'
-    );
+    const { shell } = buildComposerShell(env.doc, 'antigravity.agentSidePanelInputBox', 'active text');
     convView.appendChild(viewport);
     convView.appendChild(shell);
     env.doc.body.appendChild(convView);
@@ -669,12 +631,7 @@ test('R27-09: composer-glow docObserver skips 36-level deep code stream inside c
         return origQs(sel);
       };
       codeNode.appendChild(lineWrap);
-      records.push({
-        type: 'childList',
-        target: codeNode,
-        addedNodes: [lineWrap],
-        removedNodes: []
-      });
+      records.push({ type: 'childList', target: codeNode, addedNodes: [lineWrap], removedNodes: [] });
     }
 
     docMo.trigger(records);
@@ -690,9 +647,7 @@ test('R27-09: composer-glow docObserver skips 36-level deep code stream inside c
     const plainConvMsg = env.doc.createElement('div');
     plainConvMsg.textContent = 'turn-meta';
     convView.appendChild(plainConvMsg);
-    docMo.trigger([
-      { type: 'childList', target: convView, addedNodes: [plainConvMsg], removedNodes: [] }
-    ]);
+    docMo.trigger([{ type: 'childList', target: convView, addedNodes: [plainConvMsg], removedNodes: [] }]);
     await new Promise((r) => queueMicrotask(r));
     assert.equal(env.getCounts().docQsaCount, 0);
     assert.equal(ctrl.getMetrics().layoutPulseActive, false);
@@ -700,9 +655,7 @@ test('R27-09: composer-glow docObserver skips 36-level deep code stream inside c
     const { shell: secondShell } = buildComposerShell(env.doc, 'composer-pane-2', 'pane two');
     secondShell._rect = { left: 700, top: 600, width: 520, height: 96, right: 1220, bottom: 696 };
     convView.appendChild(secondShell);
-    docMo.trigger([
-      { type: 'childList', target: convView, addedNodes: [secondShell], removedNodes: [] }
-    ]);
+    docMo.trigger([{ type: 'childList', target: convView, addedNodes: [secondShell], removedNodes: [] }]);
     await new Promise((r) => queueMicrotask(r));
     assert.equal(ctrl.getInstancesForTest().length, 2);
 
@@ -752,9 +705,7 @@ test('R27-09: composer-glow docObserver and ResizeObserver short-circuit under s
     env.resetCounts();
     const extNode1 = env.doc.createElement('div');
     workbench.appendChild(extNode1);
-    docMo.trigger([
-      { type: 'childList', target: workbench, addedNodes: [extNode1], removedNodes: [] }
-    ]);
+    docMo.trigger([{ type: 'childList', target: workbench, addedNodes: [extNode1], removedNodes: [] }]);
     for (const ro of env.activeResizeObservers) ro.notifyTarget(rightPane);
     await new Promise((r) => queueMicrotask(r));
 
@@ -769,9 +720,7 @@ test('R27-09: composer-glow docObserver and ResizeObserver short-circuit under s
     env.resetCounts();
     const extNode2 = env.doc.createElement('div');
     workbench.appendChild(extNode2);
-    docMo.trigger([
-      { type: 'childList', target: workbench, addedNodes: [extNode2], removedNodes: [] }
-    ]);
+    docMo.trigger([{ type: 'childList', target: workbench, addedNodes: [extNode2], removedNodes: [] }]);
     for (const ro of env.activeResizeObservers) ro.notifyTarget(rightPane);
     await new Promise((r) => queueMicrotask(r));
 
@@ -826,10 +775,7 @@ test('R27-09: runCoalescedResizeSync skips 24 global landmark queries while inac
     let landmarkQsaCount = 0;
     const origDocQsa = env.doc.querySelectorAll.bind(env.doc);
     env.doc.querySelectorAll = (sel) => {
-      if (
-        String(sel || '').includes('[data-testid="sidebar"]') &&
-        String(sel || '').includes('.monaco-workbench')
-      ) {
+      if (String(sel || '').includes('[data-testid="sidebar"]') && String(sel || '').includes('.monaco-workbench')) {
         landmarkQsaCount += 1;
       }
       return origDocQsa(sel);
@@ -1031,14 +977,9 @@ test('R27-10: ensureSidebarBootOrDetachObserver disconnects body subtree observe
   appShell.appendChild(sidebarSlot);
   env.doc.body.appendChild(appShell);
 
-  const countBodySubtreeObservers = () =>
-    Array.from(env.activeMutationObservers).filter((mo) =>
-      mo.observations.some(
-        (obs) =>
-          (obs.target === env.doc.body || obs.target === env.doc.documentElement) &&
-          obs.opts.subtree === true
-      )
-    ).length;
+  const countBodySubtreeObservers = () => Array.from(env.activeMutationObservers).filter((mo) => (
+    mo.observations.some((obs) => (obs.target === env.doc.body || obs.target === env.doc.documentElement) && obs.opts.subtree === true)
+  )).length;
 
   const ctrl = insightsMod.createSidebarInsightsHostController({
     document: env.doc,
@@ -1078,21 +1019,12 @@ test('R27-10: ensureSidebarBootOrDetachObserver disconnects body subtree observe
   assert.equal(ctrl.getState().buttonMounted, true);
   assert.equal(countBodySubtreeObservers(), baselineBodySubtreeCount);
 
-  const findDetachObs = () =>
-    Array.from(env.activeMutationObservers).find((mo) =>
-      mo.observations.some(
-        (obs) =>
-          obs.target === sidebarSlot && obs.opts.childList === true && obs.opts.subtree === false
-      )
-    );
-  const findSidebarHostObs = () =>
-    Array.from(env.activeMutationObservers).find((mo) =>
-      mo.observations.some(
-        (obs) =>
-          (obs.target === first.sidebar || obs.target === first.navGroup) &&
-          obs.opts.subtree === true
-      )
-    );
+  const findDetachObs = () => Array.from(env.activeMutationObservers).find((mo) => (
+    mo.observations.some((obs) => obs.target === sidebarSlot && obs.opts.childList === true && obs.opts.subtree === false)
+  ));
+  const findSidebarHostObs = () => Array.from(env.activeMutationObservers).find((mo) => (
+    mo.observations.some((obs) => (obs.target === first.sidebar || obs.target === first.navGroup) && obs.opts.subtree === true)
+  ));
   const detachObs = findDetachObs();
   assert.ok(detachObs);
 
@@ -1101,9 +1033,7 @@ test('R27-10: ensureSidebarBootOrDetachObserver disconnects body subtree observe
 
   const mountedBtn = ctrl.getButtonEl();
   mountedBtn.remove();
-  sidebarHostObs.trigger([
-    { type: 'childList', target: first.navGroup, removedNodes: [mountedBtn] }
-  ]);
+  sidebarHostObs.trigger([{ type: 'childList', target: first.navGroup, removedNodes: [mountedBtn] }]);
   env.stepFrames(2, 16);
 
   assert.equal(ctrl.getState().buttonMounted, true);
@@ -1133,10 +1063,7 @@ test('R27-10: ensureSidebarBootOrDetachObserver disconnects body subtree observe
 
 test('R27-09 & R27-10: source invariants and zero prohibited labels', () => {
   const glowSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/composer-glow.js'), 'utf8');
-  const insightsSrc = fs.readFileSync(
-    path.join(ROOT, 'src/renderer/insights-and-views.js'),
-    'utf8'
-  );
+  const insightsSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/insights-and-views.js'), 'utf8');
   const testSrc = fs.readFileSync(__filename, 'utf8');
 
   assert.equal(insightsSrc.includes('cachedConvView'), false);

@@ -15,11 +15,7 @@ const vm = require('node:vm');
 const { manageProjectMemory } = require('../lib/meter-storage');
 
 function expectedNoteId(text) {
-  return crypto
-    .createHash('sha256')
-    .update(String(text).normalize('NFC'))
-    .digest('hex')
-    .slice(0, 24);
+  return crypto.createHash('sha256').update(String(text).normalize('NFC')).digest('hex').slice(0, 24);
 }
 
 function createTempProject(t, prefix) {
@@ -28,15 +24,12 @@ function createTempProject(t, prefix) {
   return root;
 }
 
-test('R28-05A: 末尾附加用户自定义非托管 Markdown 时 read/add/edit/delete/toggle 全部正常并无损保留尾块', (t) => {
+test('R28-05A: 末尾附加用户自定义非托管 Markdown 时 read/add/edit/delete/toggle 全部正常并无损保留尾块', t => {
   const root = createTempProject(t, 'tail-preserve');
   const ruleFile = path.join(root, '.agents', 'rules', 'agy-project-memory.md');
 
   assert.equal(manageProjectMemory(root, { action: 'toggle', enabled: true }).ok, true);
-  const firstAdd = manageProjectMemory(root, {
-    action: 'add',
-    text: '项目代码统一使用双空格缩进。'
-  });
+  const firstAdd = manageProjectMemory(root, { action: 'add', text: '项目代码统一使用双空格缩进。' });
   assert.equal(firstAdd.ok, true);
   assert.equal(firstAdd.notes.length, 1);
 
@@ -62,10 +55,7 @@ test('R28-05A: 末尾附加用户自定义非托管 Markdown 时 read/add/edit/d
   assert.equal(readRes.notes.length, 1);
   assert.equal(readRes.notes[0].text, '项目代码统一使用双空格缩进。');
 
-  const addRes = manageProjectMemory(root, {
-    action: 'add',
-    text: '所有日期统一输出 ISO 8601 格式。'
-  });
+  const addRes = manageProjectMemory(root, { action: 'add', text: '所有日期统一输出 ISO 8601 格式。' });
   assert.equal(addRes.ok, true);
   assert.equal(addRes.notes.length, 2);
   assert.ok(fs.readFileSync(ruleFile, 'utf8').endsWith(customTail));
@@ -114,7 +104,7 @@ test('R28-05A: 末尾附加用户自定义非托管 Markdown 时 read/add/edit/d
   assert.equal(rereadEmpty.notes.length, 0);
 });
 
-test('R28-05A: 紧贴托管条目无空行尾块与 CRLF 尾块及 format 2 升级均无损保留', (t) => {
+test('R28-05A: 紧贴托管条目无空行尾块与 CRLF 尾块及 format 2 升级均无损保留', t => {
   const root = createTempProject(t, 'tail-adjacent-crlf');
   const ruleFile = path.join(root, '.agents', 'rules', 'agy-project-memory.md');
 
@@ -136,7 +126,7 @@ test('R28-05A: 紧贴托管条目无空行尾块与 CRLF 尾块及 format 2 升�
   assert.ok(diskAfterUpgrade.endsWith(adjacentTail));
 });
 
-test('R28-05B: 托管列表区自身结构损坏与 capture 非回显尾块仍安全报 conflict 且不覆写文件', (t) => {
+test('R28-05B: 托管列表区自身结构损坏与 capture 非回显尾块仍安全报 conflict 且不覆写文件', t => {
   const root = createTempProject(t, 'managed-corrupt');
   const ruleFile = path.join(root, '.agents', 'rules', 'agy-project-memory.md');
 
@@ -151,16 +141,10 @@ test('R28-05B: 托管列表区自身结构损坏与 capture 非回显尾块仍�
   );
   fs.writeFileSync(ruleFile, brokenBetween, 'utf8');
   assert.equal(manageProjectMemory(root, { action: 'read' }).code, 'conflict');
-  assert.equal(
-    manageProjectMemory(root, { action: 'add', text: '新条目尝试写入。' }).code,
-    'conflict'
-  );
+  assert.equal(manageProjectMemory(root, { action: 'add', text: '新条目尝试写入。' }).code, 'conflict');
   assert.equal(fs.readFileSync(ruleFile, 'utf8'), brokenBetween);
 
-  const lengthMismatch = healthyRaw.replace(
-    '- 第一条托管约定。\n',
-    '- 第一条托管约定被外部拉长了。\n'
-  );
+  const lengthMismatch = healthyRaw.replace('- 第一条托管约定。\n', '- 第一条托管约定被外部拉长了。\n');
   fs.writeFileSync(ruleFile, lengthMismatch, 'utf8');
   assert.equal(manageProjectMemory(root, { action: 'read' }).code, 'conflict');
   assert.equal(fs.readFileSync(ruleFile, 'utf8'), lengthMismatch);
@@ -179,7 +163,7 @@ test('R28-05B: 托管列表区自身结构损坏与 capture 非回显尾块仍�
   assert.ok(fs.readFileSync(ruleFile, 'utf8').includes('同事手工写的非回显内容'));
 });
 
-test('R28-05C: edit 与 add 统一拦截敏感凭据密钥、重算 24 位 SHA-256 ID 并防重复碰撞', (t) => {
+test('R28-05C: edit 与 add 统一拦截敏感凭据密钥、重算 24 位 SHA-256 ID 并防重复碰撞', t => {
   const root = createTempProject(t, 'edit-hash-sensitive');
   const ruleFile = path.join(root, '.agents', 'rules', 'agy-project-memory.md');
 
@@ -310,7 +294,7 @@ test('R28-05C: edit 与 add 统一拦截敏感凭据密钥、重算 24 位 SHA-2
     previous: '日志级别默认开启 warn。'
   });
   assert.equal(deleteByNewId.ok, true);
-  const remainingChatNotes = deleteByNewId.notes.filter((n) => n.source === 'chat');
+  const remainingChatNotes = deleteByNewId.notes.filter(n => n.source === 'chat');
   assert.equal(remainingChatNotes.length, 1);
   assert.equal(remainingChatNotes[0].id, noteB.id);
 });
@@ -331,12 +315,8 @@ function createProjectMemoryTestHarness() {
       defaultPrevented: false,
       propagationStopped: false,
       immediatePropagationStopped: false,
-      preventDefault() {
-        ev.defaultPrevented = true;
-      },
-      stopPropagation() {
-        ev.propagationStopped = true;
-      },
+      preventDefault() { ev.defaultPrevented = true; },
+      stopPropagation() { ev.propagationStopped = true; },
       stopImmediatePropagation() {
         ev.propagationStopped = true;
         ev.immediatePropagationStopped = true;
@@ -371,29 +351,18 @@ function createProjectMemoryTestHarness() {
       tabIndex: 0,
       maxLength: 0,
       classList: {
-        add(...cs) {
-          cs.forEach((c) => classes.add(c));
-        },
-        remove(...cs) {
-          cs.forEach((c) => classes.delete(c));
-        },
-        contains(c) {
-          return classes.has(c);
-        }
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        contains(c) { return classes.has(c); }
       },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
+      get className() { return Array.from(classes).join(' '); },
       set className(v) {
         classes.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => classes.add(c));
+        String(v || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
       },
       _text: '',
       get textContent() {
-        if (node.childNodes.length) return node.childNodes.map((c) => c.textContent || '').join('');
+        if (node.childNodes.length) return node.childNodes.map(c => c.textContent || '').join('');
         return node._text;
       },
       set textContent(v) {
@@ -401,18 +370,10 @@ function createProjectMemoryTestHarness() {
         node.childNodes = [];
         node._text = String(v ?? '');
       },
-      get innerHTML() {
-        return node._innerHTML || '';
-      },
-      set innerHTML(v) {
-        node._innerHTML = String(v ?? '');
-      },
-      get childElementCount() {
-        return node.children.length;
-      },
-      get firstElementChild() {
-        return node.children[0] || null;
-      },
+      get innerHTML() { return node._innerHTML || ''; },
+      set innerHTML(v) { node._innerHTML = String(v ?? ''); },
+      get childElementCount() { return node.children.length; },
+      get firstElementChild() { return node.children[0] || null; },
       setAttribute(k, v) {
         const key = String(k);
         const val = String(v);
@@ -425,9 +386,7 @@ function createProjectMemoryTestHarness() {
         if (key === 'id' && node.id) return node.id;
         return null;
       },
-      hasAttribute(k) {
-        return attrs.has(String(k)) || (String(k) === 'id' && Boolean(node.id));
-      },
+      hasAttribute(k) { return attrs.has(String(k)) || (String(k) === 'id' && Boolean(node.id)); },
       removeAttribute(k) {
         attrs.delete(String(k));
         if (String(k) === 'id') node.id = '';
@@ -440,8 +399,8 @@ function createProjectMemoryTestHarness() {
             continue;
           }
           if (item.parentNode) {
-            item.parentNode.children = item.parentNode.children.filter((x) => x !== item);
-            item.parentNode.childNodes = item.parentNode.childNodes.filter((x) => x !== item);
+            item.parentNode.children = item.parentNode.children.filter(x => x !== item);
+            item.parentNode.childNodes = item.parentNode.childNodes.filter(x => x !== item);
           }
           item.parentNode = node;
           item.parentElement = node;
@@ -472,8 +431,8 @@ function createProjectMemoryTestHarness() {
       },
       remove() {
         if (node.parentNode) {
-          node.parentNode.children = node.parentNode.children.filter((x) => x !== node);
-          node.parentNode.childNodes = node.parentNode.childNodes.filter((x) => x !== node);
+          node.parentNode.children = node.parentNode.children.filter(x => x !== node);
+          node.parentNode.childNodes = node.parentNode.childNodes.filter(x => x !== node);
         }
         node.parentNode = null;
         node.parentElement = null;
@@ -488,10 +447,7 @@ function createProjectMemoryTestHarness() {
         return false;
       },
       matches(sel) {
-        const parts = String(sel || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
         for (const p of parts) {
           if (p.startsWith('#') && node.id === p.slice(1)) return true;
           if (p.startsWith('.') && node.classList.contains(p.slice(1))) return true;
@@ -526,33 +482,26 @@ function createProjectMemoryTestHarness() {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
       },
       removeEventListener(type, fn) {
-        if (listeners.has(type))
-          listeners.set(
-            type,
-            listeners.get(type).filter((f) => f !== fn)
-          );
+        if (listeners.has(type)) listeners.set(type, listeners.get(type).filter(f => f !== fn));
       },
       dispatchEvent(ev) {
         if (!ev.target) ev.target = node;
         let cur = node;
         while (cur) {
           ev.currentTarget = cur;
-          const list =
-            (cur === doc ? docListeners.get(ev.type) : cur.__listeners?.get(ev.type)) || [];
+          const list = (cur === doc ? docListeners.get(ev.type) : cur.__listeners?.get(ev.type)) || [];
           for (const fn of list.slice()) {
             fn(ev);
             if (ev.immediatePropagationStopped) break;
           }
           if (!ev.bubbles || ev.propagationStopped) break;
-          cur = cur === doc ? null : cur.parentElement || doc;
+          cur = cur === doc ? null : (cur.parentElement || doc);
         }
         return !ev.defaultPrevented;
       },
@@ -560,20 +509,14 @@ function createProjectMemoryTestHarness() {
         const ev = makeEvent('click', { bubbles: true });
         node.dispatchEvent(ev);
       },
-      focus() {
-        doc.activeElement = node;
-      },
-      showModal() {
-        node.open = true;
-      },
+      focus() { doc.activeElement = node; },
+      showModal() { node.open = true; },
       close() {
         if (!node.open) return;
         node.open = false;
         node.dispatchEvent(makeEvent('close', { bubbles: false }));
       },
-      getBoundingClientRect() {
-        return { left: 10, top: 10, right: 500, bottom: 400, width: 490, height: 390 };
-      },
+      getBoundingClientRect() { return { left: 10, top: 10, right: 500, bottom: 400, width: 490, height: 390 }; },
       __listeners: listeners
     };
     node.ownerDocument = doc;
@@ -586,20 +529,10 @@ function createProjectMemoryTestHarness() {
     hidden: false,
     activeElement: null,
     defaultView: { location: { pathname: '/', search: '', href: 'http://localhost/' } },
-    createElement(tag) {
-      return makeNode(tag);
-    },
-    createElementNS(_ns, tag) {
-      return makeNode(tag);
-    },
+    createElement(tag) { return makeNode(tag); },
+    createElementNS(_ns, tag) { return makeNode(tag); },
     createTextNode(text) {
-      return {
-        nodeType: 3,
-        textContent: String(text ?? ''),
-        parentNode: null,
-        parentElement: null,
-        isConnected: true
-      };
+      return { nodeType: 3, textContent: String(text ?? ''), parentNode: null, parentElement: null, isConnected: true };
     },
     createDocumentFragment() {
       const frag = {
@@ -628,22 +561,14 @@ function createProjectMemoryTestHarness() {
       };
       return walk(doc.head) || walk(doc.body);
     },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
+    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
     },
     removeEventListener(type, fn) {
-      if (docListeners.has(type))
-        docListeners.set(
-          type,
-          docListeners.get(type).filter((f) => f !== fn)
-        );
+      if (docListeners.has(type)) docListeners.set(type, docListeners.get(type).filter(f => f !== fn));
     },
     dispatchEvent(ev) {
       if (!ev.target) ev.target = doc;
@@ -661,11 +586,9 @@ function createProjectMemoryTestHarness() {
   doc.documentElement.append(doc.head, doc.body);
 
   class FakeMutationObserver {
-    constructor(cb) {
-      this.cb = cb;
-    }
-    observe() {}
-    disconnect() {}
+    constructor(cb) { this.cb = cb; }
+    observe() { }
+    disconnect() { }
   }
 
   const sandbox = {
@@ -701,58 +624,37 @@ function createProjectMemoryTestHarness() {
     console
   };
   sandbox.globalThis = sandbox;
-  const src = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'project-memory.js'),
-    'utf8'
-  );
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'project-memory.js'), 'utf8');
   vm.runInNewContext(src, sandbox);
   return { doc, sandbox, makeEvent };
 }
 
-test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不退出编辑态不丢草稿，普通 Esc 正常退出且不误冒泡', async (t) => {
+test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不退出编辑态不丢草稿，普通 Esc 正常退出且不误冒泡', async t => {
   const { doc, sandbox, makeEvent } = createProjectMemoryTestHarness();
   const env = doc.createElement('section');
   doc.body.append(env);
 
   let notes = [
-    {
-      id: expectedNoteId('第一条笔记'),
-      source: 'chat',
-      at: 1000,
-      text: '第一条笔记',
-      path: '/tmp/a'
-    },
-    {
-      id: expectedNoteId('第二条笔记'),
-      source: 'chat',
-      at: 2000,
-      text: '第二条笔记',
-      path: '/tmp/a'
-    }
+    { id: expectedNoteId('第一条笔记'), source: 'chat', at: 1000, text: '第一条笔记', path: '/tmp/a' },
+    { id: expectedNoteId('第二条笔记'), source: 'chat', at: 2000, text: '第二条笔记', path: '/tmp/a' }
   ];
 
   const ctrl = sandbox.createProjectMemory({
     language: () => 'zh-CN',
     dateLocale: () => 'zh-CN',
-    t: (k) => k,
+    t: k => k,
     isPluginMode: () => false,
     conversation: () => 'conv-ime-1',
-    openSettings() {},
+    openSettings() { },
     request: async (req) => {
       if (req.action === 'standalone-status') return { ok: true, enabled: false, supported: true };
       if (req.action === 'edit') {
-        const idx = notes.findIndex((n) => n.id === req.id);
+        const idx = notes.findIndex(n => n.id === req.id);
         assert.ok(idx >= 0);
         const nextText = String(req.text || '').trim();
         notes[idx] = { ...notes[idx], id: expectedNoteId(nextText), text: nextText };
       }
-      return {
-        ok: true,
-        enabled: true,
-        project: 'DemoProj',
-        workspacePath: '/tmp/demo',
-        notes: notes.slice()
-      };
+      return { ok: true, enabled: true, project: 'DemoProj', workspacePath: '/tmp/demo', notes: notes.slice() };
     }
   });
   t.after(() => ctrl.dispose());
@@ -762,17 +664,15 @@ test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不�
     if (ev.key === 'Escape') docEscapeBubbledCount += 1;
   });
 
-  doc.dispatchEvent(
-    new sandbox.CustomEvent('ag-conversation-environment', {
-      detail: { container: env, conversation: 'conv-ime-1', remote: false, close() {} }
-    })
-  );
-  await new Promise((r) => setTimeout(r, 20));
+  doc.dispatchEvent(new sandbox.CustomEvent('ag-conversation-environment', {
+    detail: { container: env, conversation: 'conv-ime-1', remote: false, close() { } }
+  }));
+  await new Promise(r => setTimeout(r, 20));
 
   const openBtn = env.querySelector('button');
   assert.ok(openBtn);
   openBtn.click();
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise(r => setTimeout(r, 30));
 
   const dialog = doc.querySelector('dialog');
   assert.ok(dialog && dialog.open);
@@ -781,9 +681,7 @@ test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不�
   assert.equal(noteBtns.length, 2);
   noteBtns[1].click();
   const detailPane = () => dialog.querySelector('.ag-ws-detail');
-  const editBtn = detailPane()
-    .querySelectorAll('button')
-    .find((b) => b.textContent === 'Edit');
+  const editBtn = detailPane().querySelectorAll('button').find(b => b.textContent === 'Edit');
   assert.ok(editBtn);
   editBtn.click();
 
@@ -806,11 +704,7 @@ test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不�
   assert.equal(docEscapeBubbledCount, 0);
 
   textarea.dispatchEvent(makeEvent('compositionstart', { bubbles: true }));
-  const composingEscAfterStart = makeEvent('keydown', {
-    key: 'Escape',
-    keyCode: 27,
-    isComposing: false
-  });
+  const composingEscAfterStart = makeEvent('keydown', { key: 'Escape', keyCode: 27, isComposing: false });
   textarea.dispatchEvent(composingEscAfterStart);
   const nativeCancelDuringIme = makeEvent('cancel', { bubbles: false });
   dialog.dispatchEvent(nativeCancelDuringIme);
@@ -820,11 +714,7 @@ test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不�
   assert.equal(dialog.open, true);
   textarea.dispatchEvent(makeEvent('compositionend', { bubbles: true }));
 
-  const dialogDirectImeEsc = makeEvent('keydown', {
-    key: 'Escape',
-    keyCode: 229,
-    isComposing: true
-  });
+  const dialogDirectImeEsc = makeEvent('keydown', { key: 'Escape', keyCode: 229, isComposing: true });
   dialog.dispatchEvent(dialogDirectImeEsc);
   assert.equal(dialog.querySelector('.ag-ws-edit'), textarea);
   assert.equal(textarea.value, '正在用中文输入法编辑的未保存草稿');
@@ -838,18 +728,14 @@ test('R28-06: 编辑态与弹窗在 IME isComposing / keyCode===229 按 Esc 不�
   assert.equal(dialog.querySelector('.ag-ws-edit'), null);
   assert.equal(dialog.open, true);
 
-  const editBtn2 = detailPane()
-    .querySelectorAll('button')
-    .find((b) => b.textContent === 'Edit');
+  const editBtn2 = detailPane().querySelectorAll('button').find(b => b.textContent === 'Edit');
   assert.ok(editBtn2);
   editBtn2.click();
   const textarea2 = dialog.querySelector('.ag-ws-edit');
   textarea2.value = '第一条笔记已重算哈希';
-  const saveBtn = detailPane()
-    .querySelectorAll('button')
-    .find((b) => b.textContent === 'Save');
+  const saveBtn = detailPane().querySelectorAll('button').find(b => b.textContent === 'Save');
   saveBtn.click();
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise(r => setTimeout(r, 30));
 
   const detailHeading = detailPane().querySelector('h3');
   assert.equal(detailHeading?.textContent, '第一条笔记已重算哈希');

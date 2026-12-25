@@ -54,22 +54,11 @@ test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复�
     fs.writeFileSync(rawBinary, 'mock-binary', 'utf8');
     fs.writeFileSync(companionScript, '// mock companion', 'utf8');
 
-    const userOriginalStatusLine = {
-      command: 'my-custom-statusline-tool',
-      stack_with_default: false
-    };
-    fs.writeFileSync(
-      settingsPath,
-      JSON.stringify(
-        {
-          model: 'Gemini 4 Hydrogen',
-          statusLine: userOriginalStatusLine
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+    const userOriginalStatusLine = { command: 'my-custom-statusline-tool', stack_with_default: false };
+    fs.writeFileSync(settingsPath, JSON.stringify({
+      model: 'Gemini 4 Hydrogen',
+      statusLine: userOriginalStatusLine
+    }, null, 2), 'utf8');
 
     const chainInfo = resolveAgyLaunchChain({
       launchChain: [proxyScript, rawBinary]
@@ -77,16 +66,9 @@ test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复�
     assert.equal(chainInfo.proxyScript, proxyScript);
     assert.equal(chainInfo.rawBinary, rawBinary);
 
-    const adaptedContent = buildAdaptedProxyScript(
-      originalScriptContent,
-      companionScript,
-      rawBinary
-    );
+    const adaptedContent = buildAdaptedProxyScript(originalScriptContent, companionScript, rawBinary);
     assert.ok(adaptedContent.includes('HTTP_PROXY=http://127.0.0.1:7897'), '必须保留原 HTTP_PROXY');
-    assert.ok(
-      adaptedContent.includes('HTTPS_PROXY=http://127.0.0.1:7897'),
-      '必须保留原 HTTPS_PROXY'
-    );
+    assert.ok(adaptedContent.includes('HTTPS_PROXY=http://127.0.0.1:7897'), '必须保留原 HTTPS_PROXY');
     assert.ok(adaptedContent.includes('meter-cli-companion.js'), '必须挂接伴随监视脚本');
     assert.ok(adaptedContent.includes('--run'), '必须通过 --run 托管原生客户端');
     assert.ok(adaptedContent.includes('%*'), '必须完整传递所有命令行参数');
@@ -104,11 +86,7 @@ test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复�
     assert.equal(installRes.backupCreated, true);
     assert.equal(installRes.statusLineConfigured, true);
     assert.ok(fs.existsSync(`${proxyScript}.bak`), '必须生成 .bak 备份');
-    assert.equal(
-      fs.readFileSync(`${proxyScript}.bak`, 'utf8'),
-      originalScriptContent,
-      '备份内容必须与原版一致'
-    );
+    assert.equal(fs.readFileSync(`${proxyScript}.bak`, 'utf8'), originalScriptContent, '备份内容必须与原版一致');
 
     const reInstallRes = installCliAdapter({
       proxyScript,
@@ -123,21 +101,14 @@ test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复�
     assert.ok(updatedSettings.statusLine, 'settings.json 必须配置 statusLine');
     assert.equal(updatedSettings.statusLine.stack_with_default, true);
     assert.ok(updatedSettings.statusLine.command.includes('statusline'));
-    assert.equal(
-      updatedSettings.statusLine.command.startsWith('node "'),
-      false,
-      '命令绝不能包含外层转义引号，防止 Go statusline_runner 误当成文件名'
-    );
+    assert.equal(updatedSettings.statusLine.command.startsWith('node "'), false, '命令绝不能包含外层转义引号，防止 Go statusline_runner 误当成文件名');
 
     const cliJsPath = path.join(path.parse(tmpDir).root, 'my-tools', 'cli.js');
     const testNoSpaces = buildCompatibleStatusLineCommand(cliJsPath);
     assert.equal(testNoSpaces, `node ${cliJsPath.replace(/\\/g, '/')} statusline`);
     assert.equal(testNoSpaces.includes('"'), false);
     if (process.platform !== 'win32') {
-      assert.equal(
-        buildCompatibleStatusLineCommand('/opt/my-tools/cli.js'),
-        'node /opt/my-tools/cli.js statusline'
-      );
+      assert.equal(buildCompatibleStatusLineCommand('/opt/my-tools/cli.js'), 'node /opt/my-tools/cli.js statusline');
     }
 
     const st = statusCliAdapter({ proxyScript, settingsPath });
@@ -149,18 +120,10 @@ test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复�
     assert.equal(restoreRes.ok, true);
     assert.equal(restoreRes.scriptRestored, true);
     assert.equal(restoreRes.statusLineRestored, true);
-    assert.equal(
-      fs.readFileSync(proxyScript, 'utf8'),
-      originalScriptContent,
-      '脚本必须完全还原为原版'
-    );
+    assert.equal(fs.readFileSync(proxyScript, 'utf8'), originalScriptContent, '脚本必须完全还原为原版');
 
     const restoredSettings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    assert.deepEqual(
-      restoredSettings.statusLine,
-      userOriginalStatusLine,
-      '还原后 settings.json 中必须完整恢复用户原版自定义 statusLine'
-    );
+    assert.deepEqual(restoredSettings.statusLine, userOriginalStatusLine, '还原后 settings.json 中必须完整恢复用户原版自定义 statusLine');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -170,14 +133,10 @@ test('CLI 终端伴随监视守护: PID 绑定注册、同目录防串线与未�
   const tmpDir = makeTempDir('acm-companion-st-');
   try {
     const opts = parseCompanionArgs([
-      '--target-pid',
-      '99999',
-      '--parent-pid',
-      '88888',
-      '--cwd',
-      'D:\\work\\project-a',
-      '--interval',
-      '1000',
+      '--target-pid', '99999',
+      '--parent-pid', '88888',
+      '--cwd', 'D:\\work\\project-a',
+      '--interval', '1000',
       '--once'
     ]);
     assert.equal(opts.targetPid, 99999);
@@ -241,11 +200,7 @@ test('CLI 终端伴随监视守护: PID 绑定注册、同目录防串线与未�
       companionPid: 778899,
       stateDir: tmpDir
     });
-    assert.equal(
-      matchedByCompanion?.sessionId,
-      'test-sess-bind-1234',
-      '状态栏通过 companionPid 写入的绑定必须被标题守护进程同源识别'
-    );
+    assert.equal(matchedByCompanion?.sessionId, 'test-sess-bind-1234', '状态栏通过 companionPid 写入的绑定必须被标题守护进程同源识别');
     removeProcessSessionBinding(778899, { stateDir: tmpDir });
     removeProcessSessionBinding(445566, { stateDir: tmpDir });
   } finally {
@@ -282,11 +237,7 @@ test('Step 7.1: 无代理原脚本适配与无 .bak 还原不注入硬编码 127
     assert.equal(restoreRes.scriptRestored, true);
     const restoredContent = fs.readFileSync(proxyScript, 'utf8');
     assert.equal(restoredContent.includes('7897'), false, '无 .bak 还原不得注入硬编码 7897');
-    assert.equal(
-      restoredContent.includes('D:\\agy\\bin\\agy.exe'),
-      false,
-      '无 .bak 还原不得硬编码 D:\\agy\\bin\\agy.exe'
-    );
+    assert.equal(restoredContent.includes('D:\\agy\\bin\\agy.exe'), false, '无 .bak 还原不得硬编码 D:\\agy\\bin\\agy.exe');
     assert.ok(restoredContent.includes(path.resolve(rawBinary)));
     assert.equal(isScriptAdapted(restoredContent), false);
   } finally {
@@ -297,10 +248,7 @@ test('Step 7.1: 无代理原脚本适配与无 .bak 还原不注入硬编码 127
 test('Issue #146 安全回归: getShortPath 遇到 cmd 元字符或非绝对路径时原样返回，不拼进 shell 执行', () => {
   const { getShortPath } = require('../lib/meter-cli-adapter');
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-cli-adapter.js'), 'utf8');
-  const fnSrc = src.slice(
-    src.indexOf('function getShortPath('),
-    src.indexOf('function buildCompatibleStatusLineCommand(')
-  );
+  const fnSrc = src.slice(src.indexOf('function getShortPath('), src.indexOf('function buildCompatibleStatusLineCommand('));
   assert.doesNotMatch(fnSrc, /\bexecSync\(/, 'getShortPath 不得再用 execSync 拼接整条 shell 命令');
   assert.ok(fnSrc.includes('["&|<>^%!`'), '必须拒绝含 cmd 元字符的路径');
   const B = String.fromCharCode(92);
@@ -331,30 +279,17 @@ test('Issue #146 回归: 用户 settings.json 损坏时 installCliAdapter 不得
     const rawBinary = path.join(binDir, 'agy.exe');
     const companionScript = path.join(tmpDir, 'meter-cli-companion.js');
     const settingsPath = path.join(tmpDir, 'settings.json');
-    fs.writeFileSync(
-      proxyScript,
-      ['@echo off', `"${rawBinary}" %*`, 'exit /b %errorlevel%'].join('\r\n'),
-      'utf8'
-    );
+    fs.writeFileSync(proxyScript, ['@echo off', `"${rawBinary}" %*`, 'exit /b %errorlevel%'].join('\r\n'), 'utf8');
     fs.writeFileSync(rawBinary, 'mock-binary', 'utf8');
     fs.writeFileSync(companionScript, '// mock companion', 'utf8');
     const corrupt = '{ "model": "Gemini 4 Hydrogen", "mcpServers": { "a": 1 }, ';
     fs.writeFileSync(settingsPath, corrupt, 'utf8');
 
-    const res = installCliAdapter({
-      proxyScript,
-      rawBinary,
-      companionPath: companionScript,
-      settingsPath
-    });
+    const res = installCliAdapter({ proxyScript, rawBinary, companionPath: companionScript, settingsPath });
     assert.equal(res.ok, true);
     assert.equal(res.statusLineConfigured, false);
     assert.ok(res.statusLineError, '解析失败必须上报 statusLineError');
-    assert.equal(
-      fs.readFileSync(settingsPath, 'utf8'),
-      corrupt,
-      '损坏的用户配置必须原样保留，不得被覆盖'
-    );
+    assert.equal(fs.readFileSync(settingsPath, 'utf8'), corrupt, '损坏的用户配置必须原样保留，不得被覆盖');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -362,11 +297,7 @@ test('Issue #146 回归: 用户 settings.json 损坏时 installCliAdapter 不得
 
 test('Issue #144 回归（临时夹具）: macOS 原生 Mach-O agy 二进制字节级备份、POSIX wrapper 指向 agy.real 不自递归、自检失败自动回滚、无损还原', () => {
   const crypto = require('node:crypto');
-  const {
-    installCliAdapter,
-    restoreCliAdapter,
-    isLikelyBinaryFile
-  } = require('../lib/meter-cli-adapter');
+  const { installCliAdapter, restoreCliAdapter, isLikelyBinaryFile } = require('../lib/meter-cli-adapter');
   const tmpDir = makeTempDir('acm-adapter-macos-bin-');
   const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
   try {
@@ -378,9 +309,9 @@ test('Issue #144 回归（临时夹具）: macOS 原生 Mach-O agy 二进制字�
     fs.writeFileSync(companionScript, '// mock companion\n', 'utf8');
 
     const machOBuf = Buffer.concat([
-      Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0x0c, 0x00, 0x00, 0x01]),
-      Buffer.from([0xff, 0xfe, 0x80, 0x00, 0xc3, 0x28, 0xa0, 0xa1, 0x00, 0x00]),
-      Buffer.alloc(256, 0xab)
+      Buffer.from([0xCF, 0xFA, 0xED, 0xFE, 0x0C, 0x00, 0x00, 0x01]),
+      Buffer.from([0xFF, 0xFE, 0x80, 0x00, 0xC3, 0x28, 0xA0, 0xA1, 0x00, 0x00]),
+      Buffer.alloc(256, 0xAB)
     ]);
     fs.writeFileSync(agyBin, machOBuf);
     const origSha = sha(machOBuf);
@@ -430,10 +361,7 @@ test('Issue #144 回归（临时夹具）: macOS 原生 Mach-O agy 二进制字�
     assert.ok(wrapperTxt.startsWith('#!/bin/sh\n'), 'macOS 必须生成 POSIX #!/bin/sh wrapper');
     assert.equal(wrapperTxt.includes('@echo off'), false, 'macOS 绝不得写入 Windows .bat 内容');
     assert.ok(wrapperTxt.includes('--run'), 'wrapper 必须包含 --run');
-    assert.ok(
-      wrapperTxt.includes(`${path.resolve(agyBin)}.real`),
-      'wrapper --run 必须指向 agy.real，禁止递归指向自身'
-    );
+    assert.ok(wrapperTxt.includes(`${path.resolve(agyBin)}.real`), 'wrapper --run 必须指向 agy.real，禁止递归指向自身');
 
     const restRes = restoreCliAdapter({ proxyScript: agyBin, settingsPath, platform: 'darwin' });
     assert.equal(restRes.ok, true);

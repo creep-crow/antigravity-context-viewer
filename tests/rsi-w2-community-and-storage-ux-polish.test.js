@@ -21,19 +21,14 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
 
   function matchesSimpleSelector(el, selector) {
     if (!el || el.nodeType !== 1) return false;
-    const parts = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const raw of parts) {
       const token = raw.split(/\s+/).pop();
       if (!token) continue;
       if (token.startsWith('#')) {
         if (el.id === token.slice(1)) return true;
       } else if (token.startsWith('.')) {
-        const clsList = String(el.className || '')
-          .split(/\s+/)
-          .filter(Boolean);
+        const clsList = String(el.className || '').split(/\s+/).filter(Boolean);
         if (clsList.includes(token.slice(1))) return true;
       } else if (token.startsWith('[')) {
         const m = token.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
@@ -81,14 +76,8 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
       const styleBacking = {};
       this.style = new Proxy(styleBacking, {
         get(target, prop) {
-          if (prop === 'setProperty')
-            return (k, v) => {
-              target[k] = String(v);
-            };
-          if (prop === 'removeProperty')
-            return (k) => {
-              delete target[k];
-            };
+          if (prop === 'setProperty') return (k, v) => { target[k] = String(v); };
+          if (prop === 'removeProperty') return (k) => { delete target[k]; };
           if (prop === 'getPropertyValue') return (k) => String(target[k] ?? '');
           return target[prop] ?? '';
         },
@@ -99,20 +88,12 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
       });
       this.classList = {
         add: (...names) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           names.forEach((n) => set.add(n));
           this.className = Array.from(set).join(' ');
         },
         remove: (...names) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           names.forEach((n) => set.delete(n));
           this.className = Array.from(set).join(' ');
         },
@@ -123,10 +104,7 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
           else this.classList.remove(name);
           return next;
         },
-        contains: (name) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(name)
+        contains: (name) => String(this.className || '').split(/\s+/).includes(name)
       };
     }
 
@@ -146,7 +124,7 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
 
     get nextElementSibling() {
@@ -299,21 +277,9 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
     dispatchEvent(ev) {
       const evt = ev || {};
       evt.target = evt.target || this;
-      evt.preventDefault =
-        evt.preventDefault ||
-        (() => {
-          evt.defaultPrevented = true;
-        });
-      evt.stopPropagation =
-        evt.stopPropagation ||
-        (() => {
-          evt.propagationStopped = true;
-        });
-      evt.stopImmediatePropagation =
-        evt.stopImmediatePropagation ||
-        (() => {
-          evt.propagationStopped = true;
-        });
+      evt.preventDefault = evt.preventDefault || (() => { evt.defaultPrevented = true; });
+      evt.stopPropagation = evt.stopPropagation || (() => { evt.propagationStopped = true; });
+      evt.stopImmediatePropagation = evt.stopImmediatePropagation || (() => { evt.propagationStopped = true; });
       const list = Array.from(this.listeners.get(evt.type) || []);
       for (const fn of list) fn(evt);
       return !evt.defaultPrevented;
@@ -387,15 +353,9 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
       const evt = {
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
-        stopImmediatePropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.propagationStopped = true; },
         ...ev
       };
       for (const phase of [true, false]) {
@@ -424,10 +384,7 @@ function createMockDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) {
     screenX: 0,
     screenY: 0,
     document: doc,
-    navigator: {
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-      clipboard: { writeText: async () => {} }
-    },
+    navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', clipboard: { writeText: async () => {} } },
     addEventListener(type, fn, opts) {
       const key = `${type}:${Boolean(opts)}`;
       if (!winListeners.has(key)) winListeners.set(key, new Set());
@@ -513,16 +470,8 @@ test('静态审计：三模块零紫色、零彩色 Emoji、补齐按压反馈/�
     assert.equal(purpleRe.test(src), false, `${rel} 不得包含紫色色值`);
     assert.equal(colorEmojiRe.test(src), false, `${rel} 不得包含彩色 Emoji`);
     assert.match(src, /:focus-visible/, `${rel} 必须包含 :focus-visible 键盘焦点环`);
-    assert.match(
-      src,
-      /:active[\s\S]{0,120}scale\(0\.97\)/,
-      `${rel} 必须包含 :active scale(0.97) 按压反馈`
-    );
-    assert.match(
-      src,
-      /prefers-reduced-motion:\s*reduce/,
-      `${rel} 必须尊重 prefers-reduced-motion: reduce`
-    );
+    assert.match(src, /:active[\s\S]{0,120}scale\(0\.97\)/, `${rel} 必须包含 :active scale(0.97) 按压反馈`);
+    assert.match(src, /prefers-reduced-motion:\s*reduce/, `${rel} 必须尊重 prefers-reduced-motion: reduce`);
     assert.match(src, /min-width:\s*0/, `${rel} 必须包含 min-width: 0 窄屏挤压防护`);
   }
 
@@ -532,10 +481,7 @@ test('静态审计：三模块零紫色、零彩色 Emoji、补齐按压反馈/�
     if (/^none\b/i.test(raw)) continue;
     for (const seg of raw.split(',')) {
       const prop = seg.trim().split(/\s+/)[0].toLowerCase();
-      assert.ok(
-        prop === 'transform' || prop === 'opacity',
-        `session-batch-manager 仅允许 GPU transition，发现 ${prop}`
-      );
+      assert.ok(prop === 'transform' || prop === 'opacity', `session-batch-manager 仅允许 GPU transition，发现 ${prop}`);
     }
   }
 });
@@ -632,11 +578,7 @@ test('session-storage-ui：Esc 双层退出与焦点归还、dispose 100% 释放
     sessions: [{ ...initialSnap.sessions[0], totalBytes: 12 * 1024 * 1024 }]
   });
   await pSlow;
-  assert.equal(
-    ctrl.getSnapshot().sessions[0].totalBytes,
-    88 * 1024 * 1024,
-    '晚返回的过期扫描包不得反盖新快照'
-  );
+  assert.equal(ctrl.getSnapshot().sessions[0].totalBytes, 88 * 1024 * 1024, '晚返回的过期扫描包不得反盖新快照');
 
   ctrl.openCleanupCenter({ refreshOnOpen: false });
   const reclaimBtn = env.doc.getElementById('ag-scc-reclaim-btn');
@@ -646,12 +588,7 @@ test('session-storage-ui：Esc 双层退出与焦点归还、dispose 100% 释放
 
   ctrl.dispose();
   assert.equal(env.getDocListenerCount(), 0, 'dispose() 必须 100% 释放全局监听器');
-  reclaimDef.resolve({
-    ok: true,
-    reclaimedBytes: 1024,
-    deletedFileCount: 1,
-    txId: 'tx-after-dispose'
-  });
+  reclaimDef.resolve({ ok: true, reclaimedBytes: 1024, deletedFileCount: 1, txId: 'tx-after-dispose' });
   await Promise.resolve();
   assert.equal(ctrl.isCleanupCenterOpen(), false, 'dispose() 后异步回包不得重建弹窗');
 });
@@ -721,23 +658,9 @@ test('session-batch-manager：确认弹窗 Esc 层级退出与焦点归还、防
   const targetInput = env.doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
   targetInput.value = 'D:/ProjectNew';
   const fastChangePromise = targetInput.dispatchEvent({ type: 'change' });
-  previewFast.resolve({
-    ok: true,
-    sessionCount: 1,
-    totalFiles: 2,
-    humanSize: '2 MB',
-    confirmToken: 'tok-NEW',
-    backupPathPromise: '/bak/new'
-  });
+  previewFast.resolve({ ok: true, sessionCount: 1, totalFiles: 2, humanSize: '2 MB', confirmToken: 'tok-NEW', backupPathPromise: '/bak/new' });
   await Promise.resolve();
-  previewSlow.resolve({
-    ok: true,
-    sessionCount: 1,
-    totalFiles: 2,
-    humanSize: '1 MB',
-    confirmToken: 'tok-OLD',
-    backupPathPromise: '/bak/old'
-  });
+  previewSlow.resolve({ ok: true, sessionCount: 1, totalFiles: 2, humanSize: '1 MB', confirmToken: 'tok-OLD', backupPathPromise: '/bak/old' });
   await openPromise;
   await Promise.resolve(fastChangePromise);
 
@@ -754,11 +677,7 @@ test('session-batch-manager：确认弹窗 Esc 层级退出与焦点归还、防
   tagsBtn.click();
   const escSub = env.doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
   assert.equal(escSub.propagationStopped, true);
-  assert.equal(
-    env.doc.querySelector('[data-testid="ag-batch-tags-panel"]').hidden,
-    true,
-    'Esc 精准关闭二级子面板'
-  );
+  assert.equal(env.doc.querySelector('[data-testid="ag-batch-tags-panel"]').hidden, true, 'Esc 精准关闭二级子面板');
   assert.equal(env.doc.activeElement, tagsBtn, '关闭子面板后归还焦点给标签按钮');
 
   const escExit = env.doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
@@ -768,14 +687,7 @@ test('session-batch-manager：确认弹窗 Esc 层级退出与焦点归还、防
   ctrl.enterSelectionMode();
   ctrl.selectSession('sess-a');
   const confirmOpen2 = ctrl.openConfirmDialog('migrate', 'D:/ProjectNew');
-  previewFast.resolve({
-    ok: true,
-    sessionCount: 1,
-    totalFiles: 2,
-    humanSize: '2 MB',
-    confirmToken: 'tok-NEW-2',
-    backupPathPromise: '/bak/new2'
-  });
+  previewFast.resolve({ ok: true, sessionCount: 1, totalFiles: 2, humanSize: '2 MB', confirmToken: 'tok-NEW-2', backupPathPromise: '/bak/new2' });
   await confirmOpen2;
   const s1 = ctrl.submitConfirmedAction();
   const s2 = ctrl.submitConfirmedAction();
@@ -783,12 +695,7 @@ test('session-batch-manager：确认弹窗 Esc 层级退出与焦点归还、防
 
   ctrl.dispose();
   assert.equal(env.getDocListenerCount(), 0, 'dispose() 必须 100% 释放全局监听器');
-  submitDef.resolve({
-    ok: true,
-    count: 1,
-    txId: 'tx-mig-after-dispose',
-    targetProject: { projectName: 'ProjectNew' }
-  });
+  submitDef.resolve({ ok: true, count: 1, txId: 'tx-mig-after-dispose', targetProject: { projectName: 'ProjectNew' } });
   await Promise.all([s1, s2]);
   assert.equal(ctrl.getStats().disposed, true);
 });
@@ -810,30 +717,9 @@ test('community-lounge：requestSeq 乱序丢弃、发帖/弹幕/建话题重入
   const issueDef = createDeferred();
 
   const indexThreads = [
-    {
-      number: 161,
-      kind: 'issue',
-      state: 'open',
-      title: 'General Hall',
-      commentsCount: 1,
-      updatedMs: Date.now()
-    },
-    {
-      number: 101,
-      kind: 'issue',
-      state: 'open',
-      title: 'Topic 101 Slow',
-      commentsCount: 1,
-      updatedMs: Date.now() - 1000
-    },
-    {
-      number: 102,
-      kind: 'issue',
-      state: 'open',
-      title: 'Topic 102 Fast',
-      commentsCount: 1,
-      updatedMs: Date.now() - 2000
-    }
+    { number: 161, kind: 'issue', state: 'open', title: 'General Hall', commentsCount: 1, updatedMs: Date.now() },
+    { number: 101, kind: 'issue', state: 'open', title: 'Topic 101 Slow', commentsCount: 1, updatedMs: Date.now() - 1000 },
+    { number: 102, kind: 'issue', state: 'open', title: 'Topic 102 Fast', commentsCount: 1, updatedMs: Date.now() - 2000 }
   ];
 
   const ctrl = communityUi.createCommunityLoungeController({
@@ -841,24 +727,11 @@ test('community-lounge：requestSeq 乱序丢弃、发帖/弹幕/建话题重入
     window: env.win,
     fetchLoungeFeed: async (payload) => {
       if (payload.mode === 'index') {
-        return {
-          ok: true,
-          threads: indexThreads,
-          recentComments: [],
-          openIssuesCount: 3,
-          openPrsCount: 0,
-          syncedAt: Date.now()
-        };
+        return { ok: true, threads: indexThreads, recentComments: [], openIssuesCount: 3, openPrsCount: 0, syncedAt: Date.now() };
       }
       if (payload.mode === 'thread' && payload.number === 101) return thread101Def.promise;
       if (payload.mode === 'thread' && payload.number === 102) return thread102Def.promise;
-      return {
-        ok: true,
-        thread: indexThreads[0],
-        comments: [],
-        totalComments: 0,
-        syncedAt: Date.now()
-      };
+      return { ok: true, thread: indexThreads[0], comments: [], totalComments: 0, syncedAt: Date.now() };
     },
     postLoungeComment: async () => {
       commentCalls += 1;
@@ -885,9 +758,7 @@ test('community-lounge：requestSeq 乱序丢弃、发帖/弹幕/建话题重入
   thread102Def.resolve({
     ok: true,
     thread: indexThreads[2],
-    comments: [
-      { commentId: 2002, body: 'FRESH_102_REPLY', author: 'alice', createdMs: Date.now() }
-    ],
+    comments: [{ commentId: 2002, body: 'FRESH_102_REPLY', author: 'alice', createdMs: Date.now() }],
     totalComments: 1,
     syncedAt: Date.now()
   });
@@ -907,25 +778,15 @@ test('community-lounge：requestSeq 乱序丢弃、发帖/弹幕/建话题重入
   const fullPage = ctrl.getFullPageEl();
   assert.equal(ctrl.getState().activeThreadNumber, 102);
   assert.ok(fullPage.textContent.includes('FRESH_102_REPLY'), '新议题 #102 楼层必须正常呈现');
-  assert.equal(
-    fullPage.textContent.includes('STALE_101_REPLY'),
-    false,
-    '晚返回的过期议题 #101 楼层严禁反盖新议题'
-  );
+  assert.equal(fullPage.textContent.includes('STALE_101_REPLY'), false, '晚返回的过期议题 #101 楼层严禁反盖新议题');
 
   const postP1 = ctrl.postMessage({ number: 102, body: 'First reply body' }, fullPage);
-  const postP2 = ctrl.postMessage(
-    { number: 102, body: 'Duplicate reply body', fromDanmaku: true },
-    fullPage
-  );
+  const postP2 = ctrl.postMessage({ number: 102, body: 'Duplicate reply body', fromDanmaku: true }, fullPage);
   const post2Res = await postP2;
   assert.equal(post2Res.ok, false);
   assert.equal(post2Res.reason, 'busy', '发帖/发弹幕并发重入必须立即拦截');
   assert.equal(commentCalls, 1);
-  commentDef.resolve({
-    ok: true,
-    comment: { commentId: 3001, body: 'First reply body', author: 'tester', createdMs: Date.now() }
-  });
+  commentDef.resolve({ ok: true, comment: { commentId: 3001, body: 'First reply body', author: 'tester', createdMs: Date.now() } });
   await postP1;
 
   const issueP1 = ctrl.submitNewIssue({ title: 'New Topic Lock Test', body: '' }, fullPage);
@@ -933,27 +794,14 @@ test('community-lounge：requestSeq 乱序丢弃、发帖/弹幕/建话题重入
   const issue2Res = await issueP2;
   assert.equal(issue2Res.reason, 'busy', '建话题并发重入必须立即拦截');
   assert.equal(issueCalls, 1);
-  issueDef.resolve({
-    ok: true,
-    number: 999,
-    title: 'New Topic Lock Test',
-    url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/999'
-  });
+  issueDef.resolve({ ok: true, number: 999, title: 'New Topic Lock Test', url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/999' });
   await issueP1;
 
   env.doc.hidden = true;
   env.doc.visibilityState = 'hidden';
   env.doc.dispatchEvent({ type: 'visibilitychange' });
-  assert.equal(
-    fullPage.getAttribute('data-cl-page-hidden'),
-    'true',
-    'document.hidden 时必须标记隐藏停帧属性'
-  );
-  assert.equal(
-    ctrl.getState().pendingTickerRafCount,
-    0,
-    'document.hidden 时必须清空全部待执行弹幕 rAF'
-  );
+  assert.equal(fullPage.getAttribute('data-cl-page-hidden'), 'true', 'document.hidden 时必须标记隐藏停帧属性');
+  assert.equal(ctrl.getState().pendingTickerRafCount, 0, 'document.hidden 时必须清空全部待执行弹幕 rAF');
 
   env.doc.hidden = false;
   env.doc.visibilityState = 'visible';
@@ -978,11 +826,7 @@ test('community-lounge：requestSeq 乱序丢弃、发帖/弹幕/建话题重入
   env.resetRafCounters();
   ctrl.detachToFloatingCard({ collapsed: true });
   const floatingCard = ctrl.getFloatingCardEl();
-  assert.equal(
-    floatingCard.getAttribute('data-collapsed'),
-    'true',
-    '悬浮卡折叠态必须设置 data-collapsed="true" 停帧休眠'
-  );
+  assert.equal(floatingCard.getAttribute('data-collapsed'), 'true', '悬浮卡折叠态必须设置 data-collapsed="true" 停帧休眠');
   assert.equal(ctrl.getState().pendingTickerRafCount, 0, '悬浮卡折叠收起态严禁调度弹幕 rAF');
 
   const escFloat = env.doc.dispatchEvent({ type: 'keydown', key: 'Escape' });

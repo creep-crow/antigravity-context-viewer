@@ -27,9 +27,7 @@ function createIsolatedEnv(prefix) {
     hooksDir: path.join(configDir, 'hooks'),
     lockPath: path.join(configDir, rehydrate.HOOKS_LOCK_FILENAME),
     cleanup() {
-      try {
-        fs.rmSync(root, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(root, { recursive: true, force: true }); } catch {}
     }
   };
 }
@@ -51,11 +49,7 @@ test('R19-01.1: 同进程 Promise.all 并发启用与关闭记忆唤醒和防沉
       enabled: true,
       PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }]
     };
-    fs.writeFileSync(
-      env.hooksJsonPath,
-      JSON.stringify({ herdr: herdrEntry }, null, 2) + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(env.hooksJsonPath, JSON.stringify({ herdr: herdrEntry }, null, 2) + '\n', 'utf8');
 
     const baseOpts = {
       configDir: env.configDir,
@@ -102,11 +96,7 @@ test('R19-01.2: 多子进程真实并发竞争 hooks.json 原子事务锁时双 
       enabled: true,
       PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }]
     };
-    fs.writeFileSync(
-      env.hooksJsonPath,
-      JSON.stringify({ herdr: herdrEntry }, null, 2) + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(env.hooksJsonPath, JSON.stringify({ herdr: herdrEntry }, null, 2) + '\n', 'utf8');
 
     const modulePath = path.resolve(__dirname, '..', 'lib', 'meter-rehydrate.js');
     const workerCode = `
@@ -139,24 +129,21 @@ test('R19-01.2: 多子进程真实并发竞争 hooks.json 原子事务锁时双 
       });
     `;
 
-    const spawnWorker = (mode) =>
-      new Promise((resolve, reject) => {
-        const child = childProcess.spawn(
-          process.execPath,
-          ['-e', workerCode, mode, env.configDir, env.stateDir, env.geminiMdPath],
-          {
-            env: { ...process.env, AG_METER_TEST_MODE: '1', AG_METER_STATE_DIR: env.stateDir },
-            windowsHide: true,
-            stdio: ['ignore', 'pipe', 'pipe']
-          }
-        );
-        let stderr = '';
-        child.stderr.on('data', (chunk) => {
-          stderr += chunk.toString('utf8');
-        });
-        child.on('error', reject);
-        child.on('close', (code) => resolve({ mode, code, stderr }));
-      });
+    const spawnWorker = mode => new Promise((resolve, reject) => {
+      const child = childProcess.spawn(
+        process.execPath,
+        ['-e', workerCode, mode, env.configDir, env.stateDir, env.geminiMdPath],
+        {
+          env: { ...process.env, AG_METER_TEST_MODE: '1', AG_METER_STATE_DIR: env.stateDir },
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe']
+        }
+      );
+      let stderr = '';
+      child.stderr.on('data', chunk => { stderr += chunk.toString('utf8'); });
+      child.on('error', reject);
+      child.on('close', code => resolve({ mode, code, stderr }));
+    });
 
     const results = await Promise.all([
       spawnWorker('rehydrate'),
@@ -181,19 +168,15 @@ test('R19-01.3: hooks.json 活跃锁超时返回 busy 且自动回收已退出�
   const env = createIsolatedEnv('acv-r19-lock-stale-');
   try {
     const initialHooks = {
-      herdr: {
-        enabled: true,
-        PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }]
-      }
+      herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }] }
     };
     fs.writeFileSync(env.hooksJsonPath, JSON.stringify(initialHooks, null, 2) + '\n', 'utf8');
 
-    const activeLockPayload =
-      JSON.stringify({
-        pid: process.pid,
-        nonce: 'active-holder-nonce',
-        createdAt: Date.now()
-      }) + '\n';
+    const activeLockPayload = JSON.stringify({
+      pid: process.pid,
+      nonce: 'active-holder-nonce',
+      createdAt: Date.now()
+    }) + '\n';
     fs.writeFileSync(env.lockPath, activeLockPayload, 'utf8');
 
     const busyOpts = {
@@ -223,8 +206,7 @@ test('R19-01.3: hooks.json 活跃锁超时返回 busy 且自动回收已退出�
     assert.ok(exitedChild.pid > 0);
     fs.writeFileSync(
       env.lockPath,
-      JSON.stringify({ pid: exitedChild.pid, nonce: 'dead-holder-nonce', createdAt: Date.now() }) +
-        '\n',
+      JSON.stringify({ pid: exitedChild.pid, nonce: 'dead-holder-nonce', createdAt: Date.now() }) + '\n',
       'utf8'
     );
 
@@ -248,11 +230,7 @@ test('R19-01.4: 关闭防沉默叮嘱严禁强删非插件托管的用户自定�
       PreInvocation: [{ type: 'command', command: 'node /custom/user-nudge.js', timeout: 8 }]
     };
     const customScript = '# user owned silent_turn_nudge.py\nprint("user_custom")\n';
-    fs.writeFileSync(
-      env.hooksJsonPath,
-      JSON.stringify({ [rehydrate.NUDGE_HOOK_NAME]: customHook }, null, 2) + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(env.hooksJsonPath, JSON.stringify({ [rehydrate.NUDGE_HOOK_NAME]: customHook }, null, 2) + '\n', 'utf8');
     fs.writeFileSync(nudgeScriptPath, customScript, 'utf8');
 
     const opts = {
@@ -266,19 +244,13 @@ test('R19-01.4: 关闭防沉默叮嘱严禁强删非插件托管的用户自定�
     const disRes = rehydrate.disableAntiSilenceNudge(opts);
     assert.equal(disRes.ok, true);
     assert.equal(disRes.skippedUnmanaged, true);
-    assert.deepEqual(
-      JSON.parse(fs.readFileSync(env.hooksJsonPath, 'utf8'))[rehydrate.NUDGE_HOOK_NAME],
-      customHook
-    );
+    assert.deepEqual(JSON.parse(fs.readFileSync(env.hooksJsonPath, 'utf8'))[rehydrate.NUDGE_HOOK_NAME], customHook);
     assert.equal(fs.readFileSync(nudgeScriptPath, 'utf8'), customScript);
 
     const disAsyncRes = await rehydrate.disableAntiSilenceNudgeAsync(opts);
     assert.equal(disAsyncRes.ok, true);
     assert.equal(disAsyncRes.skippedUnmanaged, true);
-    assert.deepEqual(
-      JSON.parse(fs.readFileSync(env.hooksJsonPath, 'utf8'))[rehydrate.NUDGE_HOOK_NAME],
-      customHook
-    );
+    assert.deepEqual(JSON.parse(fs.readFileSync(env.hooksJsonPath, 'utf8'))[rehydrate.NUDGE_HOOK_NAME], customHook);
     assert.equal(fs.readFileSync(nudgeScriptPath, 'utf8'), customScript);
   } finally {
     env.cleanup();
@@ -295,22 +267,14 @@ test('R19-01.5: 接管用户原有 silent-turn-nudge Hook 后关闭防沉默叮�
       enabled: true,
       PreInvocation: [{ type: 'command', command: `python "${nudgeScriptPath}"`, timeout: 7 }]
     };
-    const originalUserScript =
-      '# original external user silent_turn_nudge.py\nprint("original_v1")\n';
+    const originalUserScript = '# original external user silent_turn_nudge.py\nprint("original_v1")\n';
 
     fs.writeFileSync(
       env.hooksJsonPath,
-      JSON.stringify(
-        {
-          herdr: {
-            enabled: true,
-            PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }]
-          },
-          [rehydrate.NUDGE_HOOK_NAME]: originalUserHook
-        },
-        null,
-        2
-      ) + '\n',
+      JSON.stringify({
+        herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }] },
+        [rehydrate.NUDGE_HOOK_NAME]: originalUserHook
+      }, null, 2) + '\n',
       'utf8'
     );
     fs.writeFileSync(nudgeScriptPath, originalUserScript, 'utf8');
@@ -392,14 +356,12 @@ test('R19-02.1: downloadPythonZipAsync 强制校验 301-308 重定向 HTTPS 与�
       'https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip',
       okZipPath,
       {
-        _requestWithProxyTunnel: async (url) => {
+        _requestWithProxyTunnel: async url => {
           visitedUrls.push(url);
           if (visitedUrls.length === 1) {
             return {
               status: 302,
-              headers: {
-                location: 'https://files.pythonhosted.org/packages/python-3.12.8-embed-amd64.zip'
-              }
+              headers: { location: 'https://files.pythonhosted.org/packages/python-3.12.8-embed-amd64.zip' }
             };
           }
           if (visitedUrls.length === 2) {
@@ -413,20 +375,14 @@ test('R19-02.1: downloadPythonZipAsync 强制校验 301-308 重定向 HTTPS 与�
       }
     );
     assert.equal(visitedUrls.length, 3);
-    assert.equal(
-      visitedUrls[2],
-      'https://files.pythonhosted.org/mirror/python-3.12.8-embed-amd64.zip'
-    );
+    assert.equal(visitedUrls[2], 'https://files.pythonhosted.org/mirror/python-3.12.8-embed-amd64.zip');
     assert.deepEqual(fs.readFileSync(okZipPath), payload);
     if (process.platform !== 'win32') {
       assert.equal(fs.statSync(okZipPath).mode & 0o777, 0o600);
     }
 
     const blockedTargets = [
-      {
-        status: 301,
-        location: 'http://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip'
-      },
+      { status: 301, location: 'http://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip' },
       { status: 302, location: 'https://evil.example.com/python.zip' },
       { status: 303, location: 'https://evilpython.org/python.zip' },
       { status: 307, location: 'https://python.org.evil.com/python.zip' },
@@ -449,13 +405,9 @@ test('R19-02.1: downloadPythonZipAsync 强制校验 301-308 重定向 HTTPS 与�
             }
           }
         ),
-        (err) => err && err.errorKey === 'rehydrate.err.untrustedDownloadRedirect'
+        err => err && err.errorKey === 'rehydrate.err.untrustedDownloadRedirect'
       );
-      assert.equal(
-        callCount,
-        1,
-        `must block redirect without issuing follow-up request for ${target.location}`
-      );
+      assert.equal(callCount, 1, `must block redirect without issuing follow-up request for ${target.location}`);
       assert.equal(fs.existsSync(blockedZipPath), false);
     }
 
@@ -463,13 +415,9 @@ test('R19-02.1: downloadPythonZipAsync 强制校验 301-308 重定向 HTTPS 与�
       rehydrate.downloadPythonZipAsync(
         'http://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip',
         path.join(env.root, 'initial-http.zip'),
-        {
-          _requestWithProxyTunnel: async () => {
-            throw new Error('should not request http url');
-          }
-        }
+        { _requestWithProxyTunnel: async () => { throw new Error('should not request http url'); } }
       ),
-      (err) => err && err.errorKey === 'rehydrate.err.untrustedDownloadRedirect'
+      err => err && err.errorKey === 'rehydrate.err.untrustedDownloadRedirect'
     );
 
     let loopCalls = 0;
@@ -510,10 +458,9 @@ test('R19-02.2: ensureEmbeddedPythonAsync 使用 mkdtempSync 独占临时目录�
       arch: 'x64',
       _requestWithProxyTunnel: async () => ({ status: 200, headers: {}, bodyBuffer: payload }),
       _execFile: async (bin, args) => {
-        const zipArg =
-          args.find((a) => typeof a === 'string' && a.endsWith('python-embed.zip')) ||
-          (() => {
-            const psArg = args.find((a) => typeof a === 'string' && a.includes('python-embed.zip'));
+        const zipArg = args.find(a => typeof a === 'string' && a.endsWith('python-embed.zip'))
+          || (() => {
+            const psArg = args.find(a => typeof a === 'string' && a.includes('python-embed.zip'));
             const m = psArg && psArg.match(/'([^']*python-embed\.zip)'/);
             return m ? m[1] : null;
           })();
@@ -537,11 +484,7 @@ test('R19-02.2: ensureEmbeddedPythonAsync 使用 mkdtempSync 独占临时目录�
       assert.equal(observedDirMode, 0o700);
       assert.equal(observedZipMode, 0o600);
     }
-    assert.equal(
-      fs.existsSync(capturedTmpDir),
-      false,
-      'dedicated temp dir must be removed in finally'
-    );
+    assert.equal(fs.existsSync(capturedTmpDir), false, 'dedicated temp dir must be removed in finally');
 
     let failedTmpDir = null;
     await assert.rejects(
@@ -559,11 +502,7 @@ test('R19-02.2: ensureEmbeddedPythonAsync 使用 mkdtempSync 独占临时目录�
       /simulated_extract_failure/
     );
     assert.ok(failedTmpDir);
-    assert.equal(
-      fs.existsSync(failedTmpDir),
-      false,
-      'dedicated temp dir must be cleaned up on failure'
-    );
+    assert.equal(fs.existsSync(failedTmpDir), false, 'dedicated temp dir must be cleaned up on failure');
   } finally {
     env.cleanup();
   }

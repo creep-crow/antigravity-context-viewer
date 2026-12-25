@@ -63,11 +63,7 @@ test('R18-02-1: normalizePoolKey 完整映射 shared_gemini_helium 与 m556-m559
     'gemini/m559-xhigh'
   ];
   for (const alias of heliumAliases) {
-    assert.equal(
-      taskQuota.normalizePoolKey(alias),
-      'shared_gemini_helium',
-      `${alias} 应归池为 shared_gemini_helium`
-    );
+    assert.equal(taskQuota.normalizePoolKey(alias), 'shared_gemini_helium', `${alias} 应归池为 shared_gemini_helium`);
   }
 
   assert.equal(taskQuota.normalizePoolKey('gemini-4-carbon'), 'shared_gemini_carbon');
@@ -102,10 +98,7 @@ test('R18-02-1: normalizePoolKey 完整映射 shared_gemini_helium 与 m556-m559
     modelId: 'model_placeholder_m556',
     nowMs: t0 + 500
   });
-  trackerDedicated.finishTask('sess-helium-dedicated::user_1', {
-    taskStatus: 'completed',
-    nowMs: t1
-  });
+  trackerDedicated.finishTask('sess-helium-dedicated::user_1', { taskStatus: 'completed', nowMs: t1 });
   trackerDedicated.recordSnapshot(dedicatedEnd, { nowMs: t2 });
 
   const obsDedicated = trackerDedicated.getTaskObservation('sess-helium-dedicated::user_1', t2);
@@ -143,10 +136,7 @@ test('R18-02-1: normalizePoolKey 完整映射 shared_gemini_helium 与 m556-m559
     modelId: 'gemini-4-helium',
     nowMs: t0 + 500
   });
-  trackerFallback.finishTask('sess-helium-fallback::user_1', {
-    taskStatus: 'completed',
-    nowMs: t1
-  });
+  trackerFallback.finishTask('sess-helium-fallback::user_1', { taskStatus: 'completed', nowMs: t1 });
   trackerFallback.recordSnapshot(fallbackEnd, { nowMs: t2 });
 
   const obsFallback = trackerFallback.getTaskObservation('sess-helium-fallback::user_1', t2);
@@ -197,21 +187,13 @@ test('R18-02-2: resolveTaskQuotaHistoryEntryRecencyMs 采纳顶层时间戳与 I
   const history = new Map();
   for (let i = 0; i < 12; i++) {
     const snapTs = baseMs + i * 10000;
-    history.set(
-      `sess-old-${i}`,
-      new Map([
-        [
-          `old-task-${i}`,
-          {
-            taskId: `old-task-${i}`,
-            sessionId: `sess-old-${i}`,
-            windows: {
-              '5h': { status: 'observed', deltaPp: 1, after: { sampledAtMs: snapTs } }
-            }
-          }
-        ]
-      ])
-    );
+    history.set(`sess-old-${i}`, new Map([[`old-task-${i}`, {
+      taskId: `old-task-${i}`,
+      sessionId: `sess-old-${i}`,
+      windows: {
+        '5h': { status: 'observed', deltaPp: 1, after: { sampledAtMs: snapTs } }
+      }
+    }]]));
   }
   history.set('sess-est-newest', new Map([[estByEnded.taskId, estByEnded]]));
   history.set('sess-est-iso', new Map([[estWithIso.taskId, estWithIso]]));
@@ -314,11 +296,7 @@ test('R18-03-1: normalizeCacheTokenRecord 与 computeEstimatedCostUsd 精准兼�
     0.025
   );
 
-  const sessRate = metricsSpec.computeSessionCacheHitRate([
-    claudeSnake,
-    openaiNested,
-    geminiNative
-  ]);
+  const sessRate = metricsSpec.computeSessionCacheHitRate([claudeSnake, openaiNested, geminiNative]);
   assert.equal(sessRate.hasData, true);
   assert.equal(sessRate.evaluatedCount, 3);
   assert.equal(sessRate.cacheReadTokens, 30000);
@@ -333,35 +311,27 @@ test('R18-03-2: isFallbackAccountIdentityCompatible 与 resolveQuotaSnapshotWith
     accountEmail: 'alpha@example.com',
     syncState: 'ok',
     fetchedAtMs: nowMs - 10000,
-    pools: [
-      {
-        poolKey: 'shared_gemini_main',
-        buckets: [
-          { windowKey: '5h', remainingFraction: 0.85, resetAtMs: nowMs + 3600000 },
-          { windowKey: 'weekly', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400000 }
-        ]
-      }
-    ]
+    pools: [{
+      poolKey: 'shared_gemini_main',
+      buckets: [
+        { windowKey: '5h', remainingFraction: 0.85, resetAtMs: nowMs + 3600000 },
+        { windowKey: 'weekly', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400000 }
+      ]
+    }]
   };
 
   assert.equal(metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, '', ''), false);
   assert.equal(metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, null, null), false);
   assert.equal(
-    metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, 'acct_alpha', 'alpha@example.com', {
-      accountSwitched: true
-    }),
+    metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, 'acct_alpha', 'alpha@example.com', { accountSwitched: true }),
     false
   );
   assert.equal(
-    metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, 'acct_alpha', 'alpha@example.com', {
-      prevAccountScopeKey: 'acct_beta'
-    }),
+    metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, 'acct_alpha', 'alpha@example.com', { prevAccountScopeKey: 'acct_beta' }),
     false
   );
   assert.equal(
-    metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, '', '', {
-      expectedAccountScopeKey: 'acct_beta'
-    }),
+    metricsSpec.isFallbackAccountIdentityCompatible(validAcctA, '', '', { expectedAccountScopeKey: 'acct_beta' }),
     false
   );
   assert.equal(

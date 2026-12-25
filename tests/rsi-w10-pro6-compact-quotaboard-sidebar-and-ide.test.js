@@ -10,29 +10,12 @@ const vm = require('node:vm');
 const compactPane = require('../src/renderer/compact-right-pane');
 const hstripNav = require('../src/renderer/hstrip-nav');
 const { buildWebviewHtml, resolveInitialConnectionState } = require('../ide/vscode/webview-html');
-const {
-  formatStatusBarState,
-  applyStatusBarState,
-  resetStatusBarCommitCache
-} = require('../ide/vscode/status-bar');
-const {
-  loadPanelLocaleBundle,
-  clearLocaleCaches,
-  getLocaleCacheStats
-} = require('../ide/vscode/i18n');
+const { formatStatusBarState, applyStatusBarState, resetStatusBarCommitCache } = require('../ide/vscode/status-bar');
+const { loadPanelLocaleBundle, clearLocaleCaches, getLocaleCacheStats } = require('../ide/vscode/i18n');
 
-const QUOTA_BOARD_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'quota-board.js'),
-  'utf8'
-);
-const SIDEBAR_ACCOUNT_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'sidebar-account.js'),
-  'utf8'
-);
-const WEBVIEW_BOOTSTRAP_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'ide', 'vscode', 'webview-bootstrap.js'),
-  'utf8'
-);
+const QUOTA_BOARD_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'quota-board.js'), 'utf8');
+const SIDEBAR_ACCOUNT_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'sidebar-account.js'), 'utf8');
+const WEBVIEW_BOOTSTRAP_SRC = fs.readFileSync(path.join(__dirname, '..', 'ide', 'vscode', 'webview-bootstrap.js'), 'utf8');
 
 function createMiniDomEnv(opts = {}) {
   let nowMs = Number(opts.startMs || 1000);
@@ -49,11 +32,7 @@ function createMiniDomEnv(opts = {}) {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
     _syncToString() {
       this._el._className = Array.from(this._set).join(' ');
@@ -102,8 +81,7 @@ function createMiniDomEnv(opts = {}) {
       } else if (op === '=') {
         if (val !== expected) return false;
       } else if (op === '*=') {
-        if (val === null || !String(val).toLowerCase().includes(expected.toLowerCase()))
-          return false;
+        if (val === null || !String(val).toLowerCase().includes(expected.toLowerCase())) return false;
       }
     }
     core = core.replace(attrRe, '');
@@ -124,10 +102,7 @@ function createMiniDomEnv(opts = {}) {
   }
 
   function matchesSelector(el, selector) {
-    const groups = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const groups = String(selector || '').split(',').map(s => s.trim()).filter(Boolean);
     for (const group of groups) {
       const parts = group.split(/\s+/).filter(Boolean);
       if (parts.length === 1) {
@@ -165,15 +140,9 @@ function createMiniDomEnv(opts = {}) {
       this._className = '';
       this.classList = new FakeClassList(this);
       this.style = {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this[k] || '';
-        },
-        removeProperty(k) {
-          delete this[k];
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        getPropertyValue(k) { return this[k] || ''; },
+        removeProperty(k) { delete this[k]; }
       };
       this.dataset = {};
       this.hidden = false;
@@ -204,11 +173,7 @@ function createMiniDomEnv(opts = {}) {
       let cur = this;
       let steps = 0;
       while (cur && steps < 64) {
-        if (
-          cur === this.ownerDocument ||
-          cur === this.ownerDocument?.documentElement ||
-          cur === this.ownerDocument?.body
-        ) {
+        if (cur === this.ownerDocument || cur === this.ownerDocument?.documentElement || cur === this.ownerDocument?.body) {
           return true;
         }
         if (cur.nodeType === 11 && cur.host) {
@@ -232,7 +197,7 @@ function createMiniDomEnv(opts = {}) {
     get nextElementSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
     }
     get id() {
       return this.attrs.get('id') || '';
@@ -249,7 +214,7 @@ function createMiniDomEnv(opts = {}) {
     }
     get textContent() {
       if (this.children.length > 0 && !this._textContent) {
-        return this.children.map((c) => c.textContent).join('');
+        return this.children.map(c => c.textContent).join('');
       }
       return this._textContent;
     }
@@ -486,40 +451,21 @@ function createMiniDomEnv(opts = {}) {
     }
     addEventListener(type, fn, optsOrCapture) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
-      this.listeners.get(type).push({
-        fn,
-        capture: Boolean(
-          typeof optsOrCapture === 'boolean' ? optsOrCapture : optsOrCapture?.capture
-        )
-      });
+      this.listeners.get(type).push({ fn, capture: Boolean(typeof optsOrCapture === 'boolean' ? optsOrCapture : optsOrCapture?.capture) });
     }
     removeEventListener(type, fn) {
       const list = this.listeners.get(type);
       if (!list) return;
-      this.listeners.set(
-        type,
-        list.filter((x) => x.fn !== fn)
-      );
+      this.listeners.set(type, list.filter(x => x.fn !== fn));
     }
     dispatchEvent(ev) {
       const e = ev || {};
       if (!e.target) e.target = this;
-      if (!e.preventDefault)
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
-      if (!e.stopPropagation)
-        e.stopPropagation = () => {
-          e._stopped = true;
-        };
+      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+      if (!e.stopPropagation) e.stopPropagation = () => { e._stopped = true; };
       const list = (this.listeners.get(e.type) || []).slice();
       for (const rec of list) rec.fn(e);
-      if (
-        e.bubbles &&
-        !e._stopped &&
-        this.parentNode &&
-        typeof this.parentNode.dispatchEvent === 'function'
-      ) {
+      if (e.bubbles && !e._stopped && this.parentNode && typeof this.parentNode.dispatchEvent === 'function') {
         this.parentNode.dispatchEvent(e);
       }
       return !e.defaultPrevented;
@@ -552,40 +498,20 @@ function createMiniDomEnv(opts = {}) {
 
   const doc = {
     nodeType: 9,
-    get hidden() {
-      return hidden;
-    },
-    get visibilityState() {
-      return hidden ? 'hidden' : 'visible';
-    },
-    get activeElement() {
-      return activeElement;
-    },
-    set activeElement(v) {
-      activeElement = v;
-    },
+    get hidden() { return hidden; },
+    get visibilityState() { return hidden ? 'hidden' : 'visible'; },
+    get activeElement() { return activeElement; },
+    set activeElement(v) { activeElement = v; },
     documentElement: null,
     head: null,
     body: null,
     defaultView: null,
-    createElement(tag) {
-      return new FakeNode(tag, doc, 1);
-    },
-    createElementNS(_ns, tag) {
-      return new FakeNode(tag, doc, 1);
-    },
-    createDocumentFragment() {
-      return new FakeNode('#fragment', doc, 11);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    getElementById(id) {
-      return doc.documentElement.getElementById(id);
-    },
+    createElement(tag) { return new FakeNode(tag, doc, 1); },
+    createElementNS(_ns, tag) { return new FakeNode(tag, doc, 1); },
+    createDocumentFragment() { return new FakeNode('#fragment', doc, 11); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    getElementById(id) { return doc.documentElement.getElementById(id); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -593,21 +519,12 @@ function createMiniDomEnv(opts = {}) {
     removeEventListener(type, fn) {
       const list = docListeners.get(type);
       if (!list) return;
-      docListeners.set(
-        type,
-        list.filter((x) => x !== fn)
-      );
+      docListeners.set(type, list.filter(x => x !== fn));
     },
     dispatchEvent(ev) {
       const e = ev || {};
-      if (!e.preventDefault)
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
-      if (!e.stopPropagation)
-        e.stopPropagation = () => {
-          e._stopped = true;
-        };
+      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+      if (!e.stopPropagation) e.stopPropagation = () => { e._stopped = true; };
       for (const fn of (docListeners.get(e.type) || []).slice()) fn(e);
     },
     getListenerCount(type) {
@@ -696,21 +613,12 @@ function createMiniDomEnv(opts = {}) {
     removeEventListener(type, fn) {
       const list = winListeners.get(type);
       if (!list) return;
-      winListeners.set(
-        type,
-        list.filter((x) => x !== fn)
-      );
+      winListeners.set(type, list.filter(x => x !== fn));
     },
     dispatchEvent(ev) {
       const e = ev || {};
-      if (!e.preventDefault)
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
-      if (!e.stopPropagation)
-        e.stopPropagation = () => {
-          e._stopped = true;
-        };
+      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+      if (!e.stopPropagation) e.stopPropagation = () => { e._stopped = true; };
       for (const fn of (winListeners.get(e.type) || []).slice()) fn(e);
     },
     getListenerCount(type) {
@@ -741,13 +649,9 @@ function createMiniDomEnv(opts = {}) {
     flushRafFrame,
     setHidden,
     getNow: () => nowMs,
-    advanceNow: (ms) => {
-      nowMs += ms;
-    },
+    advanceNow: (ms) => { nowMs += ms; },
     getComputedStyleCalls: () => computedStyleCalls,
-    resetComputedStyleCalls: () => {
-      computedStyleCalls = 0;
-    }
+    resetComputedStyleCalls: () => { computedStyleCalls = 0; }
   };
 }
 
@@ -762,19 +666,15 @@ function loadQuotaBoardModule(env) {
     cancelAnimationFrame: env.win.cancelAnimationFrame.bind(env.win),
     performance: env.win.performance,
     localStorage: {
-      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
-      setItem: (k, v) => {
-        storage.set(k, String(v));
-      },
-      removeItem: (k) => {
-        storage.delete(k);
-      }
+      getItem: k => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => { storage.set(k, String(v)); },
+      removeItem: k => { storage.delete(k); }
     },
     setTimeout,
     clearTimeout,
-    t: (k) => k,
+    t: k => k,
     currentPanelLanguage: 'zh-CN',
-    formatCountdownMsCompact: (ms) => `${Math.max(1, Math.round(Number(ms || 0) / 60000))}m`,
+    formatCountdownMsCompact: ms => `${Math.max(1, Math.round(Number(ms || 0) / 60000))}m`,
     formatLocalClockText: () => '12:00',
     console,
     Math,
@@ -969,9 +869,7 @@ test('R10-10: 子菜单探测清理未决定时器并补齐回车/空格激活�
   const bridge = compactPane.createPluginsSubmenuBridgeController({
     document: env.doc,
     getLang: () => 'zh-CN',
-    onToggleFullPanel: () => {
-      toggleCount += 1;
-    }
+    onToggleFullPanel: () => { toggleCount += 1; }
   });
 
   env.doc.dispatchEvent({ type: 'pointerenter', target: triggerBtn });
@@ -1049,35 +947,19 @@ test('R10-11: quota-board 拾色器单例与按帧节流回收、ShadowRoot.host
 
   const nowMs = Date.UTC(2026, 11, 25, 2, 0, 0);
   const sampleView = {
-    pools: [
-      {
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.72, resetAtMs: nowMs + 3600_000 }]
-      }
-    ]
+    pools: [{
+      poolKey: 'shared_gemini_main',
+      title: 'Gemini',
+      buckets: [{ windowKey: '5h', remainingFraction: 0.72, resetAtMs: nowMs + 3600_000 }]
+    }]
   };
   const spec = qb.buildQuotaBoardItemsFromView(sampleView, nowMs, {});
   const ctrl = qb.createQuotaBoardController(boardEl, {});
   ctrl.syncStatic(spec.items, { forceStatic: true });
 
   let colorApplyCount = 0;
-  qb.pickPoolColor(
-    'gemini-5h',
-    boardEl,
-    () => {
-      colorApplyCount += 1;
-    },
-    { ownerKey: 'test-owner' }
-  );
-  qb.pickPoolColor(
-    'gemini-5h',
-    boardEl,
-    () => {
-      colorApplyCount += 1;
-    },
-    { ownerKey: 'test-owner' }
-  );
+  qb.pickPoolColor('gemini-5h', boardEl, () => { colorApplyCount += 1; }, { ownerKey: 'test-owner' });
+  qb.pickPoolColor('gemini-5h', boardEl, () => { colorApplyCount += 1; }, { ownerKey: 'test-owner' });
   const pickers = env.doc.body.querySelectorAll('[data-ag-pool-color-picker="true"]');
   assert.equal(pickers.length, 1);
 
@@ -1141,36 +1023,30 @@ test('R10-12: sidebar-account 可见非零按钮过滤、3D 语言滚轮 Windows
   env.doc.body.appendChild(sidebar);
 
   const ctrl = createSidebarAccountController({
-    t: (k) => k,
+    t: k => k,
     onSelectLanguage: () => {},
     getState: () => ({
       lang: 'zh-CN',
-      accounts: [
-        {
-          accountId: 'acc-1',
-          name: 'Tester',
-          email: 'tester@example.com',
-          isActive: true,
-          tierCode: 'PRO',
-          quotaSnapshot: {
-            pools: [
-              {
-                poolKey: 'shared_gemini_main',
-                title: 'Gemini',
-                buckets: [{ windowKey: '5h', remainingFraction: 0.8 }]
-              }
-            ]
-          }
-        }
-      ],
-      quotaView: {
-        pools: [
-          {
+      accounts: [{
+        accountId: 'acc-1',
+        name: 'Tester',
+        email: 'tester@example.com',
+        isActive: true,
+        tierCode: 'PRO',
+        quotaSnapshot: {
+          pools: [{
             poolKey: 'shared_gemini_main',
             title: 'Gemini',
             buckets: [{ windowKey: '5h', remainingFraction: 0.8 }]
-          }
-        ]
+          }]
+        }
+      }],
+      quotaView: {
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.8 }]
+        }]
       }
     })
   });
@@ -1249,11 +1125,7 @@ test('R10-03: hstrip-nav 指针捕获自愈复位、平滑滚动尾帧复核与�
     hostWrap.appendChild(strip);
     env.doc.body.appendChild(hostWrap);
 
-    const handle = hstripNav.enhanceHorizontalStrip(strip, {
-      doc: env.doc,
-      win: env.win,
-      stepPx: 400
-    });
+    const handle = hstripNav.enhanceHorizontalStrip(strip, { doc: env.doc, win: env.win, stepPx: 400 });
     assert.equal(strip.getAttribute('data-overflow-right'), 'true');
     assert.equal(strip.getAttribute('data-overflow-left'), null);
 
@@ -1299,22 +1171,9 @@ test('R10-03: hstrip-nav 指针捕获自愈复位、平滑滚动尾帧复核与�
 });
 
 test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算、标签方向键漫游与文件抽屉竞态/Esc 归还焦点', async () => {
-  assert.equal(
-    resolveInitialConnectionState({ connected: true, noWorkspaceFolder: true }),
-    'unmatched'
-  );
-  assert.equal(
-    resolveInitialConnectionState({ connected: true, workspaceUnmatched: true }),
-    'unmatched'
-  );
-  assert.equal(
-    resolveInitialConnectionState({
-      connected: true,
-      noWorkspaceFolder: true,
-      pinnedSessionId: 's1'
-    }),
-    'connected'
-  );
+  assert.equal(resolveInitialConnectionState({ connected: true, noWorkspaceFolder: true }), 'unmatched');
+  assert.equal(resolveInitialConnectionState({ connected: true, workspaceUnmatched: true }), 'unmatched');
+  assert.equal(resolveInitialConnectionState({ connected: true, noWorkspaceFolder: true, pinnedSessionId: 's1' }), 'connected');
   assert.equal(resolveInitialConnectionState({ connected: false }), 'waiting');
 
   const htmlNoFolder = buildWebviewHtml({
@@ -1336,7 +1195,9 @@ test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算�
     workspaceUnmatched: false,
     pinnedSessionId: 'sess-other',
     activeSessionId: 'sess-other',
-    initialSessions: [{ id: 'sess-other', title: 'Other Repo', workspaceMatched: false }],
+    initialSessions: [
+      { id: 'sess-other', title: 'Other Repo', workspaceMatched: false }
+    ],
     defaultPanel: 'context',
     i18n: {
       'webview.statusConnected': 'Connected',
@@ -1389,7 +1250,7 @@ test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算�
     window: env.win,
     document: env.doc,
     MutationObserver: env.win.MutationObserver,
-    acquireVsCodeApi: () => ({ postMessage: (msg) => postedMessages.push(msg) }),
+    acquireVsCodeApi: () => ({ postMessage: msg => postedMessages.push(msg) }),
     setTimeout,
     clearTimeout,
     setInterval: () => 1,
@@ -1407,9 +1268,7 @@ test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算�
     JSON,
     Error,
     __AGContextMeter: {
-      tick: () => {
-        tickCalls += 1;
-      },
+      tick: () => { tickCalls += 1; },
       showPanel: () => {}
     }
   };
@@ -1442,7 +1301,7 @@ test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算�
   const resolvers = [];
   env.win.__AGContextMeterHostTransport.invoke = (route) => {
     if (route === '/context-env-inventory') {
-      return new Promise((resolve) => resolvers.push(resolve));
+      return new Promise(resolve => resolvers.push(resolve));
     }
     return Promise.resolve({ ok: true });
   };
@@ -1453,12 +1312,12 @@ test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算�
   assert.equal(resolvers.length, 2);
 
   resolvers[1]({ ok: true, inventory: { memoryFiles: [{ itemId: 'new-1', name: 'NEW.md' }] } });
-  await new Promise((r) => setImmediate(r));
+  await new Promise(r => setImmediate(r));
   assert.equal(filesList.children.length, 1);
   assert.equal(filesList.children[0].dataset.itemId, 'new-1');
 
   resolvers[0]({ ok: true, inventory: { memoryFiles: [{ itemId: 'old-1', name: 'OLD.md' }] } });
-  await new Promise((r) => setImmediate(r));
+  await new Promise(r => setImmediate(r));
   assert.equal(filesList.children.length, 1);
   assert.equal(filesList.children[0].dataset.itemId, 'new-1');
 
@@ -1469,39 +1328,31 @@ test('R10-04: VS Code Webview 首屏状态点统一、下拉切回自动重算�
 });
 
 test('R10-05: status-bar 四舍五入、阈值 0 不误报、无告警无条件清 backgroundColor，i18n 普通文件/2MB/负缓存校验', (t) => {
-  const rounded = formatStatusBarState(
-    {
-      connected: true,
-      usedTokens: 426000,
-      limitTokens: 1000000,
-      usagePct: 42.6,
-      quotaSummary: '80%',
-      lowestQuotaPct: 80
-    },
-    { lang: 'en', lowQuotaThresholdPct: 20 }
-  );
+  const rounded = formatStatusBarState({
+    connected: true,
+    usedTokens: 426000,
+    limitTokens: 1000000,
+    usagePct: 42.6,
+    quotaSummary: '80%',
+    lowestQuotaPct: 80
+  }, { lang: 'en', lowQuotaThresholdPct: 20 });
   assert.match(rounded.text, /\(43%\)/);
   assert.match(rounded.tooltip, /\(43%\)/);
   assert.equal(rounded.isWarning, false);
 
-  const zeroThreshold = formatStatusBarState(
-    {
-      connected: true,
-      usedTokens: 100000,
-      limitTokens: 1000000,
-      usagePct: 10,
-      quotaSummary: '0%',
-      lowestQuotaPct: 0,
-      lowQuotaWarning: false
-    },
-    { lang: 'en', lowQuotaThresholdPct: 0 }
-  );
+  const zeroThreshold = formatStatusBarState({
+    connected: true,
+    usedTokens: 100000,
+    limitTokens: 1000000,
+    usagePct: 10,
+    quotaSummary: '0%',
+    lowestQuotaPct: 0,
+    lowQuotaWarning: false
+  }, { lang: 'en', lowQuotaThresholdPct: 0 });
   assert.equal(zeroThreshold.isWarning, false);
 
   class FakeThemeColor {
-    constructor(id) {
-      this.id = id;
-    }
+    constructor(id) { this.id = id; }
   }
   const sbItem = {
     text: '',
@@ -1524,11 +1375,7 @@ test('R10-05: status-bar 四舍五入、阈值 0 不误报、无告警无条件�
   fs.mkdirSync(localesDir, { recursive: true });
 
   fs.mkdirSync(path.join(localesDir, 'ja.json'));
-  fs.writeFileSync(
-    path.join(localesDir, 'ko.json'),
-    '{"a":"' + 'x'.repeat(2 * 1024 * 1024 + 64) + '"}',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(localesDir, 'ko.json'), '{"a":"' + 'x'.repeat(2 * 1024 * 1024 + 64) + '"}', 'utf8');
   fs.writeFileSync(path.join(localesDir, 'de.json'), JSON.stringify({ hello: 'Hallo' }), 'utf8');
 
   clearLocaleCaches();

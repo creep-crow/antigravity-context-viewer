@@ -19,8 +19,7 @@ function writeCliSessionTranscript(cliDir, sessionId, lines, mtimeMs = null) {
   const logDir = path.join(cliDir, 'brain', sessionId, '.system_generated', 'logs');
   fs.mkdirSync(logDir, { recursive: true });
   const filePath = path.join(logDir, 'transcript.jsonl');
-  const payload =
-    lines.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join('\n') + '\n';
+  const payload = lines.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join('\n') + '\n';
   fs.writeFileSync(filePath, payload, 'utf8');
   if (Number.isFinite(mtimeMs) && mtimeMs > 0) {
     const dt = new Date(mtimeMs);
@@ -41,26 +40,23 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
 
   function createDatasetProxy(attrsMap) {
     const toAttr = (prop) => `data-${String(prop).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
-    return new Proxy(
-      {},
-      {
-        get(_target, prop) {
-          if (typeof prop !== 'string') return undefined;
-          return attrsMap.get(toAttr(prop));
-        },
-        set(_target, prop, value) {
-          attrsMap.set(toAttr(prop), String(value));
-          return true;
-        },
-        has(_target, prop) {
-          return attrsMap.has(toAttr(prop));
-        },
-        deleteProperty(_target, prop) {
-          attrsMap.delete(toAttr(prop));
-          return true;
-        }
+    return new Proxy({}, {
+      get(_target, prop) {
+        if (typeof prop !== 'string') return undefined;
+        return attrsMap.get(toAttr(prop));
+      },
+      set(_target, prop, value) {
+        attrsMap.set(toAttr(prop), String(value));
+        return true;
+      },
+      has(_target, prop) {
+        return attrsMap.has(toAttr(prop));
+      },
+      deleteProperty(_target, prop) {
+        attrsMap.delete(toAttr(prop));
+        return true;
       }
-    );
+    });
   }
 
   function createNode(tagName, ownerDoc) {
@@ -80,58 +76,32 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
       type: '',
       _text: '',
       _html: '',
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return Array.from(classes).join(' '); },
       set className(v) {
         classes.clear();
-        for (const tok of String(v || '')
-          .split(/\s+/)
-          .filter(Boolean))
-          classes.add(tok);
+        for (const tok of String(v || '').split(/\s+/).filter(Boolean)) classes.add(tok);
       },
       classList: {
-        add(...cs) {
-          for (const c of cs) if (c) classes.add(c);
-        },
-        remove(...cs) {
-          for (const c of cs) classes.delete(c);
-        },
-        contains(c) {
-          return classes.has(c);
-        }
+        add(...cs) { for (const c of cs) if (c) classes.add(c); },
+        remove(...cs) { for (const c of cs) classes.delete(c); },
+        contains(c) { return classes.has(c); }
       },
-      get textContent() {
-        return el._text;
-      },
-      set textContent(v) {
-        el._text = String(v ?? '');
-      },
-      get innerHTML() {
-        return el._html;
-      },
-      set innerHTML(v) {
-        el._html = String(v ?? '');
-      },
-      get firstElementChild() {
-        return children[0] || null;
-      },
+      get textContent() { return el._text; },
+      set textContent(v) { el._text = String(v ?? ''); },
+      get innerHTML() { return el._html; },
+      set innerHTML(v) { el._html = String(v ?? ''); },
+      get firstElementChild() { return children[0] || null; },
       get nextElementSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
       get isConnected() {
         let cur = el;
         while (cur) {
-          if (cur === ownerDoc.documentElement || cur === ownerDoc.head || cur === ownerDoc.body)
-            return true;
+          if (cur === ownerDoc.documentElement || cur === ownerDoc.head || cur === ownerDoc.body) return true;
           cur = cur.parentElement;
         }
         return false;
@@ -147,12 +117,8 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
         if (key === 'class') return el.className || null;
         return attrs.has(key) ? attrs.get(key) : null;
       },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement) child.remove();
@@ -184,42 +150,33 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
         return false;
       },
       matches(sel) {
-        return String(sel || '')
-          .split(',')
-          .some((rawPart) => {
-            let s = rawPart.trim();
-            if (!s) return false;
-            let notClause = null;
-            const notMatch = s.match(/:not\(([^)]+)\)$/);
-            if (notMatch) {
-              notClause = notMatch[1].trim();
-              s = s.slice(0, notMatch.index).trim();
-            }
-            if (notClause && el.matches(notClause)) return false;
-            if (s.startsWith('#')) return el.id === s.slice(1);
-            if (s.startsWith('.'))
-              return s
-                .split('.')
-                .filter(Boolean)
-                .every((c) => classes.has(c));
-            const tagAndAttrs = s.match(/^([a-zA-Z0-9_-]+)?((?:\[[^\]]+\])+)$/);
-            if (tagAndAttrs) {
-              if (tagAndAttrs[1] && el.tagName !== tagAndAttrs[1].toUpperCase()) return false;
-              const parts = tagAndAttrs[2].match(/\[[^\]]+\]/g) || [];
-              return parts.every((part) => {
-                const inner = part.slice(1, -1);
-                const eq = inner.indexOf('=');
-                if (eq < 0) return attrs.has(inner.trim());
-                const key = inner.slice(0, eq).trim();
-                const val = inner
-                  .slice(eq + 1)
-                  .trim()
-                  .replace(/^["']|["']$/g, '');
-                return attrs.get(key) === val;
-              });
-            }
-            return el.tagName === s.toUpperCase();
-          });
+        return String(sel || '').split(',').some((rawPart) => {
+          let s = rawPart.trim();
+          if (!s) return false;
+          let notClause = null;
+          const notMatch = s.match(/:not\(([^)]+)\)$/);
+          if (notMatch) {
+            notClause = notMatch[1].trim();
+            s = s.slice(0, notMatch.index).trim();
+          }
+          if (notClause && el.matches(notClause)) return false;
+          if (s.startsWith('#')) return el.id === s.slice(1);
+          if (s.startsWith('.')) return s.split('.').filter(Boolean).every((c) => classes.has(c));
+          const tagAndAttrs = s.match(/^([a-zA-Z0-9_-]+)?((?:\[[^\]]+\])+)$/);
+          if (tagAndAttrs) {
+            if (tagAndAttrs[1] && el.tagName !== tagAndAttrs[1].toUpperCase()) return false;
+            const parts = tagAndAttrs[2].match(/\[[^\]]+\]/g) || [];
+            return parts.every((part) => {
+              const inner = part.slice(1, -1);
+              const eq = inner.indexOf('=');
+              if (eq < 0) return attrs.has(inner.trim());
+              const key = inner.slice(0, eq).trim();
+              const val = inner.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+              return attrs.get(key) === val;
+            });
+          }
+          return el.tagName === s.toUpperCase();
+        });
       },
       closest(sel) {
         let cur = el;
@@ -284,10 +241,8 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
       this.disconnected = false;
       mutationObservers.push(this);
     }
-    observe() {}
-    disconnect() {
-      this.disconnected = true;
-    }
+    observe() { }
+    disconnect() { this.disconnected = true; }
     trigger(records) {
       if (!this.disconnected) this.cb(records);
     }
@@ -300,9 +255,7 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
     hidden: visibilityState === 'hidden',
     visibilityState,
     activeElement: null,
-    createElement(tag) {
-      return createNode(tag, doc);
-    },
+    createElement(tag) { return createNode(tag, doc); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -399,9 +352,7 @@ function createQuickPinHarness({ visibilityState = 'visible' } = {}) {
       totalTimerCalls,
       rowQueryCalls
     }),
-    resetRowQueryCalls: () => {
-      rowQueryCalls = 0;
-    }
+    resetRowQueryCalls: () => { rowQueryCalls = 0; }
   };
 }
 
@@ -426,37 +377,29 @@ test('W10-H 1: meter-cli-monitor 扫描多 CLI 会话二次轮询命中 (mtimeMs
   const transcriptPaths = [];
   for (let i = 0; i < 6; i += 1) {
     const sid = `sess-hit-000${i}`;
-    const p = writeCliSessionTranscript(
-      cliDir,
-      sid,
-      [
-        { type: 'USER_INPUT', step_index: 0, content: `Command Working Directory: ${wsDir}` },
-        {
-          step_index: 1,
-          responseId: `resp-${i}`,
-          model: 'gemini-4-carbon',
-          chatModel: { modelDisplayName: 'Gemini 4 Carbon' },
-          input_tokens: 1000 + i * 100,
-          cache_read_tokens: 500,
-          output_tokens: 200,
-          created_at: new Date(baseMs - i * 1000).toISOString()
-        }
-      ],
-      baseMs - i * 1000
-    );
+    const p = writeCliSessionTranscript(cliDir, sid, [
+      { type: 'USER_INPUT', step_index: 0, content: `Command Working Directory: ${wsDir}` },
+      {
+        step_index: 1,
+        responseId: `resp-${i}`,
+        model: 'gemini-4-carbon',
+        chatModel: { modelDisplayName: 'Gemini 4 Carbon' },
+        input_tokens: 1000 + i * 100,
+        cache_read_tokens: 500,
+        output_tokens: 200,
+        created_at: new Date(baseMs - i * 1000).toISOString()
+      }
+    ], baseMs - i * 1000);
     transcriptPaths.push(path.resolve(p));
   }
 
-  const trackedSet = new Set(
-    transcriptPaths.map((p) => (process.platform === 'win32' ? p.toLowerCase() : p))
-  );
+  const trackedSet = new Set(transcriptPaths.map((p) => (process.platform === 'win32' ? p.toLowerCase() : p)));
   let transcriptOpenCount = 0;
   const origOpenSync = fs.openSync;
   fs.openSync = function patchedOpenSync(targetPath, ...rest) {
-    const norm =
-      process.platform === 'win32'
-        ? path.resolve(String(targetPath)).toLowerCase()
-        : path.resolve(String(targetPath));
+    const norm = process.platform === 'win32'
+      ? path.resolve(String(targetPath)).toLowerCase()
+      : path.resolve(String(targetPath));
     if (trackedSet.has(norm)) {
       transcriptOpenCount += 1;
     }
@@ -466,12 +409,7 @@ test('W10-H 1: meter-cli-monitor 扫描多 CLI 会话二次轮询命中 (mtimeMs
     fs.openSync = origOpenSync;
   });
 
-  const firstScan = cliMonitor.scanCliSessions({
-    agDir,
-    agCliDir: cliDir,
-    stateDir,
-    nowMs: baseMs + 5000
-  });
+  const firstScan = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs: baseMs + 5000 });
   assert.equal(firstScan.sessionCount, 6);
   const opensAfterFirst = transcriptOpenCount;
   assert.ok(opensAfterFirst >= 6, '首次冷扫描应开盘读取全部会话日志');
@@ -489,14 +427,10 @@ test('W10-H 1: meter-cli-monitor 扫描多 CLI 会话二次轮询命中 (mtimeMs
   }
 
   for (let round = 0; round < 5; round += 1) {
-    const cliDirVariant =
-      process.platform === 'win32' && round % 2 === 1 ? cliDir.toUpperCase() : cliDir;
-    const hitScan = cliMonitor.scanCliSessions({
-      agDir,
-      agCliDir: cliDirVariant,
-      stateDir,
-      nowMs: baseMs + 6000 + round
-    });
+    const cliDirVariant = (process.platform === 'win32' && round % 2 === 1)
+      ? cliDir.toUpperCase()
+      : cliDir;
+    const hitScan = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDirVariant, stateDir, nowMs: baseMs + 6000 + round });
     assert.equal(hitScan.sessionCount, 6);
     const s0 = hitScan.sessions.find((s) => s.sessionId === 'sess-hit-0000');
     assert.ok(s0);
@@ -505,11 +439,7 @@ test('W10-H 1: meter-cli-monitor 扫描多 CLI 会话二次轮询命中 (mtimeMs
     assert.equal(s0.latestCallMetrics.outputTokens, 200);
   }
 
-  assert.equal(
-    transcriptOpenCount,
-    opensAfterFirst,
-    '文件未变更的后续 5 轮轮询必须 0 次开盘读取 transcript.jsonl'
-  );
+  assert.equal(transcriptOpenCount, opensAfterFirst, '文件未变更的后续 5 轮轮询必须 0 次开盘读取 transcript.jsonl');
   const statsAfterHits = cliMonitor.getCliMonitorScanCacheStats();
   assert.equal(statsAfterHits.misses, 6);
   assert.equal(statsAfterHits.hits, 30);
@@ -531,21 +461,10 @@ test('W10-H 2: meter-cli-monitor 会话文件追加写入增长与 bypassCache �
 
   cliMonitor.clearCliMonitorScanCacheForTest();
   const t0 = Date.UTC(2026, 11, 21, 10, 0, 0);
-  const tPath = writeCliSessionTranscript(
-    cliDir,
-    'sess-grow-01',
-    [
-      { type: 'USER_INPUT', step_index: 0, content: 'initial prompt' },
-      {
-        step_index: 1,
-        model: 'gemini-4-carbon',
-        input_tokens: 2000,
-        cache_read_tokens: 1000,
-        output_tokens: 300
-      }
-    ],
-    t0
-  );
+  const tPath = writeCliSessionTranscript(cliDir, 'sess-grow-01', [
+    { type: 'USER_INPUT', step_index: 0, content: 'initial prompt' },
+    { step_index: 1, model: 'gemini-4-carbon', input_tokens: 2000, cache_read_tokens: 1000, output_tokens: 300 }
+  ], t0);
 
   const scan1 = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs: t0 + 1000 });
   assert.equal(scan1.sessions[0].contextUsedTokens, 3300);
@@ -556,26 +475,13 @@ test('W10-H 2: meter-cli-monitor 会话文件追加写入增长与 bypassCache �
 
   fs.appendFileSync(
     tPath,
-    JSON.stringify({ type: 'USER_INPUT', step_index: 2, content: 'follow-up prompt' }) +
-      '\n' +
-      JSON.stringify({
-        step_index: 3,
-        model: 'gemini-4-neon',
-        input_tokens: 4500,
-        cache_read_tokens: 3000,
-        output_tokens: 500
-      }) +
-      '\n',
+    JSON.stringify({ type: 'USER_INPUT', step_index: 2, content: 'follow-up prompt' }) + '\n' +
+    JSON.stringify({ step_index: 3, model: 'gemini-4-neon', input_tokens: 4500, cache_read_tokens: 3000, output_tokens: 500 }) + '\n',
     'utf8'
   );
   fs.utimesSync(tPath, new Date(t0), new Date(t0));
 
-  const scanAfterAppend = cliMonitor.scanCliSessions({
-    agDir,
-    agCliDir: cliDir,
-    stateDir,
-    nowMs: t0 + 3000
-  });
+  const scanAfterAppend = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs: t0 + 3000 });
   assert.equal(scanAfterAppend.sessions[0].contextUsedTokens, 8000);
   assert.equal(scanAfterAppend.sessions[0].model, 'gemini-4-neon');
   assert.equal(scanAfterAppend.sessions[0].turnCount, 2);
@@ -614,20 +520,12 @@ test('W10-H 3: meter-cli-monitor 有界 LRU 容量 512 上界淘汰与 clearCliM
   const totalSessions = 524;
   for (let i = 0; i < totalSessions; i += 1) {
     const sid = `sess-lru-${String(i).padStart(4, '0')}`;
-    writeCliSessionTranscript(
-      cliDir,
-      sid,
-      [{ step_index: 1, model: 'gemini-4-carbon', input_tokens: 500 + i, output_tokens: 50 }],
-      baseMs - (totalSessions - i) * 1000
-    );
+    writeCliSessionTranscript(cliDir, sid, [
+      { step_index: 1, model: 'gemini-4-carbon', input_tokens: 500 + i, output_tokens: 50 }
+    ], baseMs - (totalSessions - i) * 1000);
   }
 
-  const scanRes = cliMonitor.scanCliSessions({
-    agDir,
-    agCliDir: cliDir,
-    stateDir,
-    nowMs: baseMs + 1000
-  });
+  const scanRes = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs: baseMs + 1000 });
   assert.equal(scanRes.sessionCount, totalSessions);
 
   const stats = cliMonitor.getCliMonitorScanCacheStats();
@@ -676,37 +574,25 @@ test('W10-H 4: sidebar-quick-pin 在 visibilityState === "hidden" 下连续 DOM 
     const nr = h.makeRow(`conv-${i}`, i % 2 === 0);
     sidebar.appendChild(nr.row);
     hiddenAddedRows.push(nr);
-    h.mutationObservers[0].trigger([
-      {
-        type: 'childList',
-        target: sidebar,
-        addedNodes: [nr.row],
-        removedNodes: []
-      }
-    ]);
+    h.mutationObservers[0].trigger([{
+      type: 'childList',
+      target: sidebar,
+      addedNodes: [nr.row],
+      removedNodes: []
+    }]);
   }
   r1.row.setAttribute('data-pinned', 'true');
   for (let k = 0; k < 5; k += 1) {
-    h.mutationObservers[0].trigger([
-      {
-        type: 'attributes',
-        attributeName: 'data-pinned',
-        target: r1.row
-      }
-    ]);
+    h.mutationObservers[0].trigger([{
+      type: 'attributes',
+      attributeName: 'data-pinned',
+      target: r1.row
+    }]);
   }
 
   const countersDuringHidden = h.getCounters();
-  assert.equal(
-    countersDuringHidden.totalRafCalls,
-    countersAtHidden.totalRafCalls,
-    '隐藏态连续 DOM 突变必须保持 0 次 rAF 唤醒'
-  );
-  assert.equal(
-    countersDuringHidden.totalTimerCalls,
-    countersAtHidden.totalTimerCalls,
-    '隐藏态连续 DOM 突变不得启动回退定时器'
-  );
+  assert.equal(countersDuringHidden.totalRafCalls, countersAtHidden.totalRafCalls, '隐藏态连续 DOM 突变必须保持 0 次 rAF 唤醒');
+  assert.equal(countersDuringHidden.totalTimerCalls, countersAtHidden.totalTimerCalls, '隐藏态连续 DOM 突变不得启动回退定时器');
   assert.equal(countersDuringHidden.rowQueryCalls, 0, '隐藏态不得扫描行子树 DOM');
   assert.equal(h.rafQueue.size, 0);
   assert.equal(ctrl.getPerfStats().pendingHiddenSync, true);
@@ -725,10 +611,7 @@ test('W10-H 4: sidebar-quick-pin 在 visibilityState === "hidden" 下连续 DOM 
   assert.equal(r1Pin.getAttribute('data-pinned-state'), 'true');
   assert.equal(r1Pin.getAttribute('aria-label'), '取消置顶');
   for (const nr of hiddenAddedRows) {
-    assert.ok(
-      nr.actions.querySelector('[data-ag-quick-pin="true"]'),
-      '隐藏期间新增会话行恢复可见后应全部补齐图钉'
-    );
+    assert.ok(nr.actions.querySelector('[data-ag-quick-pin="true"]'), '隐藏期间新增会话行恢复可见后应全部补齐图钉');
   }
 
   ctrl.dispose();
@@ -751,14 +634,12 @@ test('W10-H 5: sidebar-quick-pin 挂起 rAF 切后台取消、挂载脏检查自
 
   const r2 = h.makeRow('conv-dirty-2', false);
   sidebar.appendChild(r2.row);
-  h.mutationObservers[0].trigger([
-    {
-      type: 'childList',
-      target: sidebar,
-      addedNodes: [r2.row],
-      removedNodes: []
-    }
-  ]);
+  h.mutationObservers[0].trigger([{
+    type: 'childList',
+    target: sidebar,
+    addedNodes: [r2.row],
+    removedNodes: []
+  }]);
   assert.equal(h.rafQueue.size, 1);
 
   h.setVisibility('hidden');
@@ -789,29 +670,19 @@ test('W10-H 5: sidebar-quick-pin 挂起 rAF 切后台取消、挂载脏检查自
 
   const r3 = h.makeRow('conv-dirty-3', false);
   sidebar.appendChild(r3.row);
-  h.mutationObservers[0].trigger([
-    {
-      type: 'childList',
-      target: sidebar,
-      addedNodes: [r3.row],
-      removedNodes: []
-    }
-  ]);
+  h.mutationObservers[0].trigger([{
+    type: 'childList',
+    target: sidebar,
+    addedNodes: [r3.row],
+    removedNodes: []
+  }]);
   assert.equal(h.rafQueue.size, 1);
 
   ctrl.dispose();
   assert.equal(h.rafQueue.size, 0, 'dispose 必须取消所有挂起 rAF');
   assert.equal(h.timerQueue.size, 0, 'dispose 必须清空所有挂起定时器');
-  assert.equal(
-    h.docListeners.get('visibilitychange')?.size || 0,
-    0,
-    'dispose 后 visibilitychange 监听器必须零残留'
-  );
-  assert.equal(
-    h.mutationObservers.every((mo) => mo.disconnected),
-    true,
-    'dispose 后 MutationObserver 必须断开'
-  );
+  assert.equal(h.docListeners.get('visibilitychange')?.size || 0, 0, 'dispose 后 visibilitychange 监听器必须零残留');
+  assert.equal(h.mutationObservers.every((mo) => mo.disconnected), true, 'dispose 后 MutationObserver 必须断开');
 
   const rafBeforePostDispose = h.getCounters().totalRafCalls;
   h.setVisibility('hidden');
@@ -833,40 +704,14 @@ test('W10-H 6: sidebar-quick-pin 样式表门禁（GPU 合成层微动效、:act
   assert.equal(css, quickPinMod.buildQuickPinStyleSheet());
 
   assert.match(css, /translate3d\(0,\s*0,\s*0\)/, '应启用 GPU 合成层 translate3d 提升');
-  assert.match(
-    css,
-    /transition:\s*[\s\S]*?transform\s+140ms[\s\S]*?opacity\s+140ms/,
-    '应具备显式 transform 与 opacity 微过渡'
-  );
-  assert.match(
-    css,
-    /button\[data-ag-quick-pin="true"\]:active\s*\{[\s\S]*?scale\(0\.88\)/,
-    '应包含 :active 按压反馈'
-  );
-  assert.match(
-    css,
-    /button\[data-ag-quick-pin="true"\]:focus-visible\s*\{[\s\S]*?outline:/,
-    '应包含 :focus-visible 键盘聚焦高亮'
-  );
-  assert.match(
-    css,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?transition:\s*none\s*!important/,
-    '应包含 prefers-reduced-motion 无动画降级'
-  );
+  assert.match(css, /transition:\s*[\s\S]*?transform\s+140ms[\s\S]*?opacity\s+140ms/, '应具备显式 transform 与 opacity 微过渡');
+  assert.match(css, /button\[data-ag-quick-pin="true"\]:active\s*\{[\s\S]*?scale\(0\.88\)/, '应包含 :active 按压反馈');
+  assert.match(css, /button\[data-ag-quick-pin="true"\]:focus-visible\s*\{[\s\S]*?outline:/, '应包含 :focus-visible 键盘聚焦高亮');
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?transition:\s*none\s*!important/, '应包含 prefers-reduced-motion 无动画降级');
 
   assert.equal(/transition\s*:\s*all\b/i.test(css), false, '严禁使用 transition: all');
-  assert.equal(
-    /font-weight\s*:\s*(?:[6-9]00|bold|bolder)\b/i.test(css),
-    false,
-    '严禁使用 font-weight >= 600'
-  );
-  assert.equal(
-    /#(?:7c3aed|8b5cf6|9333ea|a855f7|6d28d9|c026d3)\b|\b(?:purple|violet|magenta|fuchsia)\b/i.test(
-      css
-    ),
-    false,
-    '严禁引入刺眼紫色值'
-  );
+  assert.equal(/font-weight\s*:\s*(?:[6-9]00|bold|bolder)\b/i.test(css), false, '严禁使用 font-weight >= 600');
+  assert.equal(/#(?:7c3aed|8b5cf6|9333ea|a855f7|6d28d9|c026d3)\b|\b(?:purple|violet|magenta|fuchsia)\b/i.test(css), false, '严禁引入刺眼紫色值');
 
   ctrl.dispose();
 });
@@ -882,37 +727,17 @@ test('W10-H 7: chart-palette 按「主题 + 调色板键 + 参数签名」记忆
   assert.equal(aLight2, aLight1, '相同参数二次调用（含浮点尾差归一）应直接命中缓存');
   assert.equal(aDark1, 'rgba(95, 141, 232, 0.24)', '深浅主题必须产出独立派生 rgba');
 
-  const gLight1 = chartPalette.getVizGradientStops(
-    'cache',
-    { tier: 'strong', topAlpha: 0.32, bottomAlpha: 0.04 },
-    'light'
-  );
-  const gLight2 = chartPalette.getVizGradientStops(
-    'cache',
-    { tier: 'strong', topAlpha: 0.32, bottomAlpha: 0.04 },
-    'light'
-  );
-  const gDark1 = chartPalette.getVizGradientStops(
-    'cache',
-    { tier: 'strong', topAlpha: 0.32, bottomAlpha: 0.04 },
-    'dark'
-  );
+  const gLight1 = chartPalette.getVizGradientStops('cache', { tier: 'strong', topAlpha: 0.32, bottomAlpha: 0.04 }, 'light');
+  const gLight2 = chartPalette.getVizGradientStops('cache', { tier: 'strong', topAlpha: 0.32, bottomAlpha: 0.04 }, 'light');
+  const gDark1 = chartPalette.getVizGradientStops('cache', { tier: 'strong', topAlpha: 0.32, bottomAlpha: 0.04 }, 'dark');
   assert.strictEqual(gLight1, gLight2, '相同主题+键+渐变参数应复用同一冻结对象引用');
   assert.notStrictEqual(gLight1, gDark1);
   assert.equal(gLight1.stops.length, 2);
   assert.equal(gLight1.topColor, 'rgba(35, 118, 108, 0.32)');
   assert.equal(gLight1.bottomColor, 'rgba(35, 118, 108, 0.04)');
 
-  const d1 = chartPalette.getVizDerivedTokens(
-    'thinking',
-    { fillAlpha: 0.18, strokeAlpha: 0.9 },
-    'dark'
-  );
-  const d2 = chartPalette.getVizDerivedTokens(
-    'thinking',
-    { fillAlpha: 0.18, strokeAlpha: 0.9 },
-    'dark'
-  );
+  const d1 = chartPalette.getVizDerivedTokens('thinking', { fillAlpha: 0.18, strokeAlpha: 0.9 }, 'dark');
+  const d2 = chartPalette.getVizDerivedTokens('thinking', { fillAlpha: 0.18, strokeAlpha: 0.9 }, 'dark');
   assert.strictEqual(d1, d2, '完整派生色包二次调用应直接命中缓存');
   assert.equal(d1.theme, 'dark');
   assert.equal(d1.semantic, 'thinking');
@@ -934,49 +759,31 @@ test('W10-H 8: chart-palette 防外部篡改守卫（深冻结派生对象与隔
   assert.equal(Object.isFrozen(pal), true);
   assert.equal(Object.isFrozen(pal.semantics), true);
   assert.equal(Object.isFrozen(pal.semantics.fresh), true);
-  assert.throws(() => {
-    pal.semantics.fresh.mid = '#000000';
-  }, TypeError);
+  assert.throws(() => { pal.semantics.fresh.mid = '#000000'; }, TypeError);
 
-  const grad = chartPalette.getVizGradientStops(
-    'fresh',
-    { topAlpha: 0.3, midAlpha: 0.12, bottomAlpha: 0 },
-    'dark'
-  );
+  const grad = chartPalette.getVizGradientStops('fresh', { topAlpha: 0.3, midAlpha: 0.12, bottomAlpha: 0 }, 'dark');
   assert.equal(Object.isFrozen(grad), true);
   assert.equal(Object.isFrozen(grad.stops), true);
   assert.equal(Object.isFrozen(grad.stops[0]), true);
-  assert.throws(() => {
-    grad.topColor = 'rgba(0,0,0,1)';
-  }, TypeError);
-  assert.throws(() => {
-    grad.stops[0].color = 'rgba(0,0,0,1)';
-  }, TypeError);
+  assert.throws(() => { grad.topColor = 'rgba(0,0,0,1)'; }, TypeError);
+  assert.throws(() => { grad.stops[0].color = 'rgba(0,0,0,1)'; }, TypeError);
 
   const derived = chartPalette.getVizDerivedTokens('user', { fillAlpha: 0.2 }, 'light');
   assert.equal(Object.isFrozen(derived), true);
   assert.equal(Object.isFrozen(derived.gradient), true);
   assert.equal(Object.isFrozen(derived.gradient.stops), true);
-  assert.throws(() => {
-    derived.fill = '#ffffff';
-  }, TypeError);
+  assert.throws(() => { derived.fill = '#ffffff'; }, TypeError);
 
   const rgb = chartPalette.parseColorRgb('rgba(56, 154, 139, 0.12)');
   assert.deepEqual(rgb, { r: 56, g: 154, b: 139 });
   assert.equal(Object.isFrozen(rgb), true);
-  assert.throws(() => {
-    rgb.r = 255;
-  }, TypeError);
+  assert.throws(() => { rgb.r = 255; }, TypeError);
 
   const vars1 = chartPalette.buildVizCssVarsMap('dark');
   const origVal = vars1['--ag-viz-fresh-strong'];
   vars1['--ag-viz-fresh-strong'] = '#123456';
   const vars2 = chartPalette.buildVizCssVarsMap('dark');
-  assert.equal(
-    vars2['--ag-viz-fresh-strong'],
-    origVal,
-    '修改 buildVizCssVarsMap 返回拷贝不得污染内部缓存'
-  );
+  assert.equal(vars2['--ag-viz-fresh-strong'], origVal, '修改 buildVizCssVarsMap 返回拷贝不得污染内部缓存');
 });
 
 test('W10-H 9: chart-palette 有界 LRU 容量 128 上界守卫与 clearPaletteCacheForTest 重置', () => {
@@ -985,12 +792,7 @@ test('W10-H 9: chart-palette 有界 LRU 容量 128 上界守卫与 clearPaletteC
   for (let i = 1; i <= 170; i += 1) {
     const alpha = Math.round((i / 200) * 10000) / 10000;
     const sem = chartPalette.VIZ_SEMANTIC_KEYS[i % chartPalette.VIZ_SEMANTIC_KEYS.length];
-    const rgba = chartPalette.getVizAlphaColor(
-      sem,
-      alpha,
-      i % 2 === 0 ? 'mid' : 'strong',
-      i % 3 === 0 ? 'light' : 'dark'
-    );
+    const rgba = chartPalette.getVizAlphaColor(sem, alpha, i % 2 === 0 ? 'mid' : 'strong', i % 3 === 0 ? 'light' : 'dark');
     assert.match(rgba, /^rgba\(\d+, \d+, \d+, [\d.]+\)$/);
   }
 
@@ -1005,10 +807,7 @@ test('W10-H 9: chart-palette 有界 LRU 容量 128 上界守卫与 clearPaletteC
   assert.equal(stats.maxEntries, 128);
   for (const [bucketName, bucketStats] of Object.entries(stats.caches)) {
     assert.equal(bucketStats.maxEntries, 128, `${bucketName} maxEntries 必须为 128`);
-    assert.ok(
-      bucketStats.size <= 128,
-      `${bucketName} 实际条目数 (${bucketStats.size}) 不得超过 128`
-    );
+    assert.ok(bucketStats.size <= 128, `${bucketName} 实际条目数 (${bucketStats.size}) 不得超过 128`);
   }
   assert.equal(stats.caches.derivedColor.size, 128);
   assert.equal(stats.caches.derivedColor.evictions, 170 - 128);
@@ -1044,19 +843,7 @@ test('W10-H 10: 四个边界文件字重、过渡属性与零永久禁用词清�
 
   const quickPinSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/sidebar-quick-pin.js'), 'utf8');
   const paletteSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/chart-palette.js'), 'utf8');
-  assert.equal(
-    /transition\s*:\s*all\b/i.test(quickPinSrc),
-    false,
-    'sidebar-quick-pin.js 不得使用 transition: all'
-  );
-  assert.equal(
-    /font-weight['"\s:=]+(?:[6-9]00|bold)\b/i.test(quickPinSrc),
-    false,
-    'sidebar-quick-pin.js 不得使用 font-weight >= 600'
-  );
-  assert.equal(
-    /font-weight['"\s:=]+(?:[6-9]00|bold)\b/i.test(paletteSrc),
-    false,
-    'chart-palette.js 不得使用 font-weight >= 600'
-  );
+  assert.equal(/transition\s*:\s*all\b/i.test(quickPinSrc), false, 'sidebar-quick-pin.js 不得使用 transition: all');
+  assert.equal(/font-weight['"\s:=]+(?:[6-9]00|bold)\b/i.test(quickPinSrc), false, 'sidebar-quick-pin.js 不得使用 font-weight >= 600');
+  assert.equal(/font-weight['"\s:=]+(?:[6-9]00|bold)\b/i.test(paletteSrc), false, 'chart-palette.js 不得使用 font-weight >= 600');
 });

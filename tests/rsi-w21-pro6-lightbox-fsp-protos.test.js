@@ -7,22 +7,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const LIGHTBOX_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'media-lightbox.js'),
-  'utf8'
-);
-const PACK_A_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'),
-  'utf8'
-);
-const PACK_B_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-b.js'),
-  'utf8'
-);
-const PACK_D_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-d.js'),
-  'utf8'
-);
+const LIGHTBOX_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'media-lightbox.js'), 'utf8');
+const PACK_A_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'), 'utf8');
+const PACK_B_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-b.js'), 'utf8');
+const PACK_D_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-d.js'), 'utf8');
 
 function createMockCanvasCtx() {
   return {
@@ -46,18 +34,12 @@ function createMockCanvasCtx() {
     drawImage() {},
     fillText() {},
     setLineDash() {},
-    measureText(txt) {
-      return { width: String(txt || '').length * 6 };
-    },
-    createLinearGradient() {
-      return { addColorStop() {} };
-    }
+    measureText(txt) { return { width: String(txt || '').length * 6 }; },
+    createLinearGradient() { return { addColorStop() {} }; }
   };
 }
 
-function createMiniDom(
-  initialHref = 'https://antigravity.local/c/left-id+right-id?focused=left-id'
-) {
+function createMiniDom(initialHref = 'https://antigravity.local/c/left-id+right-id?focused=left-id') {
   const winListeners = new Map();
   const docListeners = new Map();
   let observerInstances = [];
@@ -80,33 +62,21 @@ function createMiniDom(
   function makeClassList(el) {
     const set = new Set();
     return {
-      add(...cls) {
-        cls.filter(Boolean).forEach((c) => set.add(c));
-        el._syncClassFromSet();
-      },
-      remove(...cls) {
-        cls.filter(Boolean).forEach((c) => set.delete(c));
-        el._syncClassFromSet();
-      },
+      add(...cls) { cls.filter(Boolean).forEach((c) => set.add(c)); el._syncClassFromSet(); },
+      remove(...cls) { cls.filter(Boolean).forEach((c) => set.delete(c)); el._syncClassFromSet(); },
       toggle(c, force) {
         const on = force === undefined ? !set.has(c) : Boolean(force);
-        if (on) set.add(c);
-        else set.delete(c);
+        if (on) set.add(c); else set.delete(c);
         el._syncClassFromSet();
         return on;
       },
-      contains(c) {
-        return set.has(c);
-      },
+      contains(c) { return set.has(c); },
       _set: set
     };
   }
 
   function parseHtmlInto(parent, html) {
-    parent.children.forEach((ch) => {
-      ch.parentNode = null;
-      ch.parentElement = null;
-    });
+    parent.children.forEach((ch) => { ch.parentNode = null; ch.parentElement = null; });
     parent.children.length = 0;
     const str = String(html || '');
     const stack = [parent];
@@ -137,7 +107,7 @@ function createMiniDom(
       while ((am = attrRe.exec(attrStr)) !== null) {
         const k = am[1];
         if (!k || k === '/') continue;
-        const v = am[2] != null ? am[2] : am[3] != null ? am[3] : am[4] != null ? am[4] : '';
+        const v = am[2] != null ? am[2] : (am[3] != null ? am[3] : (am[4] != null ? am[4] : ''));
         el.setAttribute(k, v);
       }
       const cur = stack[stack.length - 1];
@@ -168,13 +138,10 @@ function createMiniDom(
         if (!el.hasAttribute(attrName)) return false;
         if (expected !== undefined) {
           const actual = String(el.getAttribute(attrName) || '');
-          if (op === '^') {
-            if (!actual.startsWith(expected)) return false;
-          } else if (op === '$') {
-            if (!actual.endsWith(expected)) return false;
-          } else if (op === '*') {
-            if (!actual.includes(expected)) return false;
-          } else if (actual !== expected) return false;
+          if (op === '^') { if (!actual.startsWith(expected)) return false; }
+          else if (op === '$') { if (!actual.endsWith(expected)) return false; }
+          else if (op === '*') { if (!actual.includes(expected)) return false; }
+          else if (actual !== expected) return false;
         }
       } else {
         const cleanTag = part.replace(/:not\([^)]*\)/g, '');
@@ -185,15 +152,9 @@ function createMiniDom(
   }
 
   function matchesSelector(el, selector) {
-    const groups = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const group of groups) {
-      const tokens = group
-        .replace(/:scope\s*>\s*/g, '')
-        .split(/\s+/)
-        .filter(Boolean);
+      const tokens = group.replace(/:scope\s*>\s*/g, '').split(/\s+/).filter(Boolean);
       if (!tokens.length) continue;
       let idx = tokens.length - 1;
       if (!matchSingleSelector(el, tokens[idx])) continue;
@@ -203,18 +164,12 @@ function createMiniDom(
       while (idx >= 0) {
         if (tokens[idx] === '>') {
           idx--;
-          if (!cur || !matchSingleSelector(cur, tokens[idx])) {
-            ok = false;
-            break;
-          }
+          if (!cur || !matchSingleSelector(cur, tokens[idx])) { ok = false; break; }
           cur = cur.parentElement;
           idx--;
         } else {
           while (cur && !matchSingleSelector(cur, tokens[idx])) cur = cur.parentElement;
-          if (!cur) {
-            ok = false;
-            break;
-          }
+          if (!cur) { ok = false; break; }
           cur = cur.parentElement;
           idx--;
         }
@@ -251,31 +206,19 @@ function createMiniDom(
       }
     });
     const styleProps = new Map();
-    const style = new Proxy(
-      {
-        cursor: '',
-        transform: '',
-        width: '',
-        height: '',
-        transition: '',
-        maxWidth: '',
-        setProperty(k, v) {
-          styleProps.set(k, String(v));
-        },
-        getPropertyValue(k) {
-          return styleProps.get(k) || '';
-        },
-        removeProperty(k) {
-          styleProps.delete(k);
-        }
-      },
-      {
-        set(target, prop, val) {
-          target[prop] = val;
-          return true;
-        }
-      }
-    );
+    const style = new Proxy({
+      cursor: '',
+      transform: '',
+      width: '',
+      height: '',
+      transition: '',
+      maxWidth: '',
+      setProperty(k, v) { styleProps.set(k, String(v)); },
+      getPropertyValue(k) { return styleProps.get(k) || ''; },
+      removeProperty(k) { styleProps.delete(k); }
+    }, {
+      set(target, prop, val) { target[prop] = val; return true; }
+    });
 
     const el = {
       nodeType: 1,
@@ -309,18 +252,12 @@ function createMiniDom(
       _attrs: attrs,
       _syncClassFromSet() {
         const cls = Array.from(el.classList._set).join(' ');
-        if (cls) attrs.set('class', cls);
-        else attrs.delete('class');
+        if (cls) attrs.set('class', cls); else attrs.delete('class');
       },
-      get className() {
-        return Array.from(el.classList._set).join(' ');
-      },
+      get className() { return Array.from(el.classList._set).join(' '); },
       set className(v) {
         el.classList._set.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => el.classList._set.add(c));
+        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => el.classList._set.add(c));
         el._syncClassFromSet();
       },
       get isConnected() {
@@ -332,20 +269,13 @@ function createMiniDom(
         }
         return false;
       },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
-      get childElementCount() {
-        return el.children.length;
-      },
+      get firstElementChild() { return el.children[0] || null; },
+      get childElementCount() { return el.children.length; },
       get textContent() {
         return (el._text || '') + el.children.map((c) => c.textContent).join('');
       },
       set textContent(v) {
-        el.children.forEach((c) => {
-          c.parentNode = null;
-          c.parentElement = null;
-        });
+        el.children.forEach((c) => { c.parentNode = null; c.parentElement = null; });
         el.children.length = 0;
         el._text = String(v ?? '');
       },
@@ -353,9 +283,7 @@ function createMiniDom(
         if (el._innerHTML && el.children.length === 0) return el._innerHTML;
         const serialize = (node) => {
           const tag = node.tagName.toLowerCase();
-          const attrText = Array.from(node._attrs.entries())
-            .map(([k, v]) => ` ${k}="${String(v).replace(/"/g, '&quot;')}"`)
-            .join('');
+          const attrText = Array.from(node._attrs.entries()).map(([k, v]) => ` ${k}="${String(v).replace(/"/g, '&quot;')}"`).join('');
           const inner = (node._text || '') + node.children.map(serialize).join('');
           return `<${tag}${attrText}>${inner}</${tag}>`;
         };
@@ -366,20 +294,13 @@ function createMiniDom(
         el._text = '';
         parseHtmlInto(el, el._innerHTML);
       },
-      get src() {
-        return el._src || '';
-      },
+      get src() { return el._src || ''; },
       set src(v) {
         el._src = String(v || '');
         attrs.set('src', el._src);
-        if (typeof el.onload === 'function')
-          queueMicrotask(() => {
-            if (typeof el.onload === 'function') el.onload();
-          });
+        if (typeof el.onload === 'function') queueMicrotask(() => { if (typeof el.onload === 'function') el.onload(); });
       },
-      get currentSrc() {
-        return el._src || '';
-      },
+      get currentSrc() { return el._src || ''; },
       getRootNode() {
         let p = el;
         while (p.parentNode) p = p.parentNode;
@@ -411,9 +332,7 @@ function createMiniDom(
         const k = String(name);
         return attrs.has(k) ? attrs.get(k) : null;
       },
-      hasAttribute(name) {
-        return attrs.has(String(name));
-      },
+      hasAttribute(name) { return attrs.has(String(name)); },
       removeAttribute(name) {
         const k = String(name);
         attrs.delete(k);
@@ -443,10 +362,7 @@ function createMiniDom(
         }
       },
       replaceChildren(...nodes) {
-        el.children.forEach((c) => {
-          c.parentNode = null;
-          c.parentElement = null;
-        });
+        el.children.forEach((c) => { c.parentNode = null; c.parentElement = null; });
         el.children.length = 0;
         el.append(...nodes);
       },
@@ -475,9 +391,7 @@ function createMiniDom(
         }
         return false;
       },
-      matches(sel) {
-        return matchesSelector(el, sel);
-      },
+      matches(sel) { return matchesSelector(el, sel); },
       closest(sel) {
         let p = el;
         while (p && p.nodeType === 1) {
@@ -494,32 +408,19 @@ function createMiniDom(
         for (const node of list) if (matchesSelector(node, sel)) return node;
         return null;
       },
-      addEventListener(type, fn) {
-        addListener(listeners, type, fn);
-      },
-      removeEventListener(type, fn) {
-        removeListener(listeners, type, fn);
-      },
+      addEventListener(type, fn) { addListener(listeners, type, fn); },
+      removeEventListener(type, fn) { removeListener(listeners, type, fn); },
       dispatchEvent(ev) {
-        const eventObj = Object.assign(
-          {
-            type: '',
-            target: el,
-            currentTarget: el,
-            bubbles: true,
-            defaultPrevented: false,
-            preventDefault() {
-              this.defaultPrevented = true;
-            },
-            stopPropagation() {
-              this._stopped = true;
-            },
-            stopImmediatePropagation() {
-              this._stopped = true;
-            }
-          },
-          ev
-        );
+        const eventObj = Object.assign({
+          type: '',
+          target: el,
+          currentTarget: el,
+          bubbles: true,
+          defaultPrevented: false,
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this._stopped = true; },
+          stopImmediatePropagation() { this._stopped = true; }
+        }, ev);
         let cur = el;
         while (cur) {
           eventObj.currentTarget = cur;
@@ -536,38 +437,16 @@ function createMiniDom(
         if (rn && rn._isShadowRoot) rn.activeElement = el;
         doc.activeElement = el;
       },
-      setSelectionRange(a) {
-        el.selectionStart = a;
-      },
-      setPointerCapture(pid) {
-        el._capturedPointers.add(pid);
-      },
-      releasePointerCapture(pid) {
-        el._capturedPointers.delete(pid);
-      },
-      showModal() {
-        el.open = true;
-      },
-      close() {
-        el.open = false;
-        if (typeof el.onclose === 'function') el.onclose();
-      },
+      setSelectionRange(a) { el.selectionStart = a; },
+      setPointerCapture(pid) { el._capturedPointers.add(pid); },
+      releasePointerCapture(pid) { el._capturedPointers.delete(pid); },
+      showModal() { el.open = true; },
+      close() { el.open = false; if (typeof el.onclose === 'function') el.onclose(); },
       getBoundingClientRect() {
-        return {
-          left: 0,
-          top: 0,
-          width: el.clientWidth || 600,
-          height: el.clientHeight || 220,
-          right: el.clientWidth || 600,
-          bottom: el.clientHeight || 220
-        };
+        return { left: 0, top: 0, width: el.clientWidth || 600, height: el.clientHeight || 220, right: el.clientWidth || 600, bottom: el.clientHeight || 220 };
       },
-      getContext() {
-        return createMockCanvasCtx();
-      },
-      animate() {
-        return { cancel() {} };
-      }
+      getContext() { return createMockCanvasCtx(); },
+      animate() { return { cancel() {} }; }
     };
     el.classList = makeClassList(el);
     return el;
@@ -581,28 +460,12 @@ function createMiniDom(
     head: null,
     body: null,
     createElement,
-    addEventListener(type, fn) {
-      addListener(docListeners, type, fn);
-    },
-    removeEventListener(type, fn) {
-      removeListener(docListeners, type, fn);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
-    getElementById(id) {
-      return doc.body.querySelector('#' + id) || doc.documentElement.querySelector('#' + id);
-    },
-    getSelection() {
-      return {
-        toString() {
-          return '';
-        }
-      };
-    }
+    addEventListener(type, fn) { addListener(docListeners, type, fn); },
+    removeEventListener(type, fn) { removeListener(docListeners, type, fn); },
+    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    getElementById(id) { return doc.body.querySelector('#' + id) || doc.documentElement.querySelector('#' + id); },
+    getSelection() { return { toString() { return ''; } }; }
   };
   doc.documentElement = createElement('html');
   doc.head = createElement('head');
@@ -616,15 +479,9 @@ function createMiniDom(
       this.connected = false;
       observerInstances.push(this);
     }
-    observe() {
-      this.connected = true;
-    }
-    disconnect() {
-      this.connected = false;
-    }
-    trigger(records) {
-      if (this.connected) this._cb(records);
-    }
+    observe() { this.connected = true; }
+    disconnect() { this.connected = false; }
+    trigger(records) { if (this.connected) this._cb(records); }
   }
 
   const locationObj = {
@@ -645,36 +502,18 @@ function createMiniDom(
     innerHeight: 800,
     devicePixelRatio: 1,
     document: doc,
-    addEventListener(type, fn) {
-      addListener(winListeners, type, fn);
-    },
-    removeEventListener(type, fn) {
-      removeListener(winListeners, type, fn);
-    },
-    dispatchEvent(ev) {
-      dispatchToMap(winListeners, ev.type, ev);
-    },
+    addEventListener(type, fn) { addListener(winListeners, type, fn); },
+    removeEventListener(type, fn) { removeListener(winListeners, type, fn); },
+    dispatchEvent(ev) { dispatchToMap(winListeners, ev.type, ev); },
     getComputedStyle() {
       return {
-        getPropertyValue() {
-          return '';
-        },
+        getPropertyValue() { return ''; },
         pointerEvents: 'auto'
       };
     },
-    getSelection() {
-      return {
-        toString() {
-          return '';
-        }
-      };
-    },
-    matchMedia() {
-      return { matches: false, addEventListener() {}, removeEventListener() {} };
-    },
-    _listenerCount(type) {
-      return winListeners.has(type) ? winListeners.get(type).size : 0;
-    }
+    getSelection() { return { toString() { return ''; } }; },
+    matchMedia() { return { matches: false, addEventListener() {}, removeEventListener() {} }; },
+    _listenerCount(type) { return winListeners.has(type) ? winListeners.get(type).size : 0; }
   };
 
   function requestAnimationFrame(fn) {
@@ -763,12 +602,7 @@ test('R21-11A: media-lightbox preserves connected pending queue on 2.43.1 split-
   const detachedNode = env.document.createElement('div');
 
   bodyObserver.trigger([
-    {
-      type: 'childList',
-      target: env.document.body,
-      addedNodes: [connectedNode, detachedNode],
-      removedNodes: []
-    }
+    { type: 'childList', target: env.document.body, addedNodes: [connectedNode, detachedNode], removedNodes: [] }
   ]);
   assert.equal(viewer.getStats().pendingAddedCount, 2);
   const epochBeforeFocusSwitch = viewer.getStats().routeEpoch;
@@ -919,50 +753,32 @@ test('R21-12A: proto-pack-a and proto-pack-b include cacheWrite in fallback tota
 
   const c01Host = env.document.createElement('div');
   env.document.body.appendChild(c01Host);
-  const c01 = packA.mountCard01(
-    c01Host,
-    { calls: sampleCalls, contextBudget: 200000 },
-    { width: 920, height: 420, disableResizeObserver: true }
-  );
-  assert.ok(
-    c01Host.innerHTML.includes('9.0%'),
-    'card 01 summary should compute 9.0% cache hit with cacheWrite in denominator'
-  );
+  const c01 = packA.mountCard01(c01Host, { calls: sampleCalls, contextBudget: 200000 }, { width: 920, height: 420, disableResizeObserver: true });
+  assert.ok(c01Host.innerHTML.includes('9.0%'), 'card 01 summary should compute 9.0% cache hit with cacheWrite in denominator');
   c01.destroy();
 
   const c02Host = env.document.createElement('div');
   env.document.body.appendChild(c02Host);
-  const c02 = packA.mountCard02(
-    c02Host,
-    { calls: sampleCalls, contextBudget: 200000 },
-    { width: 920, height: 420, disableResizeObserver: true }
-  );
-  assert.ok(
-    c02Host.innerHTML.includes('9.0%'),
-    'card 02 aggregate footer should compute 9.0% hit with cacheWrite'
-  );
+  const c02 = packA.mountCard02(c02Host, { calls: sampleCalls, contextBudget: 200000 }, { width: 920, height: 420, disableResizeObserver: true });
+  assert.ok(c02Host.innerHTML.includes('9.0%'), 'card 02 aggregate footer should compute 9.0% hit with cacheWrite');
   c02.destroy();
 
   const c04Host = env.document.createElement('div');
   env.document.body.appendChild(c04Host);
-  const c04 = packB.mountCard04(
-    c04Host,
-    {
-      asc: [
-        {
-          n: 1,
-          freshInputTokens: 1500,
-          cacheReadTokens: 8500,
-          cacheWriteTokens: 90000,
-          outputTokens: 300,
-          ttftSec: 1.4,
-          modelDurationSec: 2.4,
-          model: 'gemini-3.1-pro-high'
-        }
-      ]
-    },
-    { width: 980, height: 480, disableResizeObserver: true }
-  );
+  const c04 = packB.mountCard04(c04Host, {
+    asc: [
+      {
+        n: 1,
+        freshInputTokens: 1500,
+        cacheReadTokens: 8500,
+        cacheWriteTokens: 90000,
+        outputTokens: 300,
+        ttftSec: 1.4,
+        modelDurationSec: 2.4,
+        model: 'gemini-3.1-pro-high'
+      }
+    ]
+  }, { width: 980, height: 480, disableResizeObserver: true });
 
   const geo04 = c04.getGeo();
   assert.ok(geo04 && Array.isArray(geo04.bars));
@@ -987,24 +803,11 @@ test('R21-12B: proto-pack-b preserves active search input during IME composition
     segs: [
       { id: 1, kind: 'ttft', g: 1, s: 0, d: 800, name: 'TTFT wait', ctx: 100000, hit: 0.9 },
       { id: 2, kind: 'exec', g: 1, s: 820, d: 450, name: 'read_file · app.js', tool: 'read_file' },
-      {
-        id: 3,
-        kind: 'exec',
-        g: 2,
-        s: 1300,
-        d: 350,
-        name: 'grep_search · token',
-        tool: 'grep_search'
-      }
+      { id: 3, kind: 'exec', g: 2, s: 1300, d: 350, name: 'grep_search · token', tool: 'grep_search' }
     ],
     now: 1700
   };
-  const handle = packB.mountCard04(host, data, {
-    width: 960,
-    height: 460,
-    tier: 'XL',
-    disableResizeObserver: true
-  });
+  const handle = packB.mountCard04(host, data, { width: 960, height: 460, tier: 'XL', disableResizeObserver: true });
 
   const inputBefore = host.querySelector('input[data-q]');
   assert.ok(inputBefore, 'search input should exist in XL tier');
@@ -1013,12 +816,7 @@ test('R21-12B: proto-pack-b preserves active search input during IME composition
 
   inputBefore.dispatchEvent({ type: 'compositionstart', target: inputBefore, bubbles: true });
   inputBefore.value = 'zhongwen';
-  inputBefore.dispatchEvent({
-    type: 'input',
-    target: inputBefore,
-    isComposing: true,
-    bubbles: true
-  });
+  inputBefore.dispatchEvent({ type: 'input', target: inputBefore, isComposing: true, bubbles: true });
   assert.equal(host.querySelector('input[data-q]'), inputBefore);
   assert.equal(handle.getState().q, '');
 
@@ -1026,14 +824,7 @@ test('R21-12B: proto-pack-b preserves active search input during IME composition
   assert.equal(host.querySelector('input[data-q]'), inputBefore);
   assert.equal(env.document.activeElement, inputBefore);
 
-  inputBefore.dispatchEvent({
-    type: 'keydown',
-    target: inputBefore,
-    key: 'Escape',
-    isComposing: true,
-    keyCode: 229,
-    bubbles: true
-  });
+  inputBefore.dispatchEvent({ type: 'keydown', target: inputBefore, key: 'Escape', isComposing: true, keyCode: 229, bubbles: true });
   assert.equal(host.querySelector('input[data-q]'), inputBefore);
 
   inputBefore.value = 'read_file';
@@ -1042,22 +833,12 @@ test('R21-12B: proto-pack-b preserves active search input during IME composition
   assert.equal(handle.getState().q, 'read_file');
 
   inputBefore.value = 'grep';
-  inputBefore.dispatchEvent({
-    type: 'input',
-    target: inputBefore,
-    isComposing: false,
-    bubbles: true
-  });
+  inputBefore.dispatchEvent({ type: 'input', target: inputBefore, isComposing: false, bubbles: true });
   assert.equal(host.querySelector('input[data-q]'), inputBefore);
   assert.equal(handle.getState().q, 'grep');
 
   inputBefore.value = '';
-  inputBefore.dispatchEvent({
-    type: 'input',
-    target: inputBefore,
-    isComposing: false,
-    bubbles: true
-  });
+  inputBefore.dispatchEvent({ type: 'input', target: inputBefore, isComposing: false, bubbles: true });
   const row = host.querySelector('tr.r[data-sid="2"]');
   assert.ok(row);
   row.dispatchEvent({ type: 'click', target: row, bubbles: true });
@@ -1078,43 +859,23 @@ test('R21-12C: proto-pack-b and proto-pack-d canvas brush self-heals on buttons=
 
   const h04 = env.document.createElement('div');
   env.document.body.appendChild(h04);
-  const c04 = packB.mountCard04(
-    h04,
-    {
-      segs: [
-        { id: 1, kind: 'ttft', g: 1, s: 0, d: 600, name: 'TTFT', ctx: 50000, hit: 0.8 },
-        { id: 2, kind: 'exec', g: 1, s: 650, d: 500, name: 'read_file', tool: 'read_file' }
-      ],
-      now: 1200
-    },
-    { width: 960, height: 460, tier: 'XL', disableResizeObserver: true }
-  );
+  const c04 = packB.mountCard04(h04, {
+    segs: [
+      { id: 1, kind: 'ttft', g: 1, s: 0, d: 600, name: 'TTFT', ctx: 50000, hit: 0.8 },
+      { id: 2, kind: 'exec', g: 1, s: 650, d: 500, name: 'read_file', tool: 'read_file' }
+    ],
+    now: 1200
+  }, { width: 960, height: 460, tier: 'XL', disableResizeObserver: true });
 
   const cv04 = h04.querySelector('canvas[data-fsp-v="trace"]');
   assert.ok(cv04);
   const begin04 = () => {
-    cv04.dispatchEvent({
-      type: 'pointerdown',
-      button: 0,
-      pointerId: 11,
-      clientX: 140,
-      clientY: 50,
-      target: cv04,
-      bubbles: true
-    });
+    cv04.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 11, clientX: 140, clientY: 50, target: cv04, bubbles: true });
     assert.ok(c04.getState().brush, 'card04 brush should start');
   };
 
   begin04();
-  env.window.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 11,
-    clientX: 220,
-    clientY: 60
-  });
+  env.window.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 11, clientX: 220, clientY: 60 });
   assert.equal(c04.getState().brush, null);
 
   begin04();
@@ -1128,213 +889,63 @@ test('R21-12C: proto-pack-b and proto-pack-d canvas brush self-heals on buttons=
 
   const h05 = env.document.createElement('div');
   env.document.body.appendChild(h05);
-  const c05 = packB.mountCard05(
-    h05,
-    {
-      asc: [
-        {
-          n: 1,
-          freshInputTokens: 2000,
-          cacheReadTokens: 8000,
-          cacheWriteTokens: 10000,
-          outputTokens: 300,
-          model: 'gemini-3.1-pro-high'
-        },
-        {
-          n: 2,
-          freshInputTokens: 1500,
-          cacheReadTokens: 9000,
-          cacheWriteTokens: 2000,
-          outputTokens: 400,
-          model: 'gemini-3.1-pro-high'
-        }
-      ]
-    },
-    { width: 960, height: 460, tier: 'XL', disableResizeObserver: true }
-  );
+  const c05 = packB.mountCard05(h05, {
+    asc: [
+      { n: 1, freshInputTokens: 2000, cacheReadTokens: 8000, cacheWriteTokens: 10000, outputTokens: 300, model: 'gemini-3.1-pro-high' },
+      { n: 2, freshInputTokens: 1500, cacheReadTokens: 9000, cacheWriteTokens: 2000, outputTokens: 400, model: 'gemini-3.1-pro-high' }
+    ]
+  }, { width: 960, height: 460, tier: 'XL', disableResizeObserver: true });
   const cv05 = h05.querySelector('canvas[data-fsp-v="tokbars"]');
   assert.ok(cv05);
-  cv05.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 12,
-    clientX: 80,
-    clientY: 40,
-    target: cv05,
-    bubbles: true
-  });
+  cv05.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 12, clientX: 80, clientY: 40, target: cv05, bubbles: true });
   assert.ok(c05.getState().brush);
-  cv05.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 12,
-    clientX: 120,
-    clientY: 45,
-    target: cv05,
-    bubbles: true
-  });
+  cv05.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 12, clientX: 120, clientY: 45, target: cv05, bubbles: true });
   assert.equal(c05.getState().brush, null);
-  cv05.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 12,
-    clientX: 80,
-    clientY: 40,
-    target: cv05,
-    bubbles: true
-  });
+  cv05.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 12, clientX: 80, clientY: 40, target: cv05, bubbles: true });
   cv05.dispatchEvent({ type: 'lostpointercapture', pointerId: 12, target: cv05, bubbles: true });
   assert.equal(c05.getState().brush, null);
-  cv05.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 12,
-    clientX: 80,
-    clientY: 40,
-    target: cv05,
-    bubbles: true
-  });
+  cv05.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 12, clientX: 80, clientY: 40, target: cv05, bubbles: true });
   env.window.dispatchEvent({ type: 'blur' });
   assert.equal(c05.getState().brush, null);
   c05.destroy();
 
   const h06 = env.document.createElement('div');
   env.document.body.appendChild(h06);
-  const c06 = packB.mountCard06(
-    h06,
-    {
-      asc: [
-        {
-          n: 1,
-          ttftSec: 1.2,
-          modelDurationSec: 2.5,
-          toolDurationSec: 0.4,
-          totalDurationSec: 2.9,
-          outputTokens: 200
-        },
-        {
-          n: 2,
-          ttftSec: 0.9,
-          modelDurationSec: 2.1,
-          toolDurationSec: 0.3,
-          totalDurationSec: 2.4,
-          outputTokens: 180
-        }
-      ]
-    },
-    { width: 960, height: 460, tier: 'XL', disableResizeObserver: true }
-  );
+  const c06 = packB.mountCard06(h06, {
+    asc: [
+      { n: 1, ttftSec: 1.2, modelDurationSec: 2.5, toolDurationSec: 0.4, totalDurationSec: 2.9, outputTokens: 200 },
+      { n: 2, ttftSec: 0.9, modelDurationSec: 2.1, toolDurationSec: 0.3, totalDurationSec: 2.4, outputTokens: 180 }
+    ]
+  }, { width: 960, height: 460, tier: 'XL', disableResizeObserver: true });
   const wf06 = h06.querySelector('canvas[data-fsp-v="wfall"]');
   assert.ok(wf06);
-  wf06.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 13,
-    clientX: 90,
-    clientY: 30,
-    target: wf06,
-    bubbles: true
-  });
+  wf06.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 13, clientX: 90, clientY: 30, target: wf06, bubbles: true });
   assert.ok(c06.getState().brush);
-  env.window.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 13,
-    clientX: 140,
-    clientY: 40
-  });
+  env.window.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 13, clientX: 140, clientY: 40 });
   assert.equal(c06.getState().brush, null);
-  wf06.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 13,
-    clientX: 90,
-    clientY: 30,
-    target: wf06,
-    bubbles: true
-  });
+  wf06.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 13, clientX: 90, clientY: 30, target: wf06, bubbles: true });
   wf06.dispatchEvent({ type: 'lostpointercapture', pointerId: 13, target: wf06, bubbles: true });
   assert.equal(c06.getState().brush, null);
-  wf06.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 13,
-    clientX: 90,
-    clientY: 30,
-    target: wf06,
-    bubbles: true
-  });
+  wf06.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 13, clientX: 90, clientY: 30, target: wf06, bubbles: true });
   env.window.dispatchEvent({ type: 'blur' });
   assert.equal(c06.getState().brush, null);
   c06.destroy();
 
   const h08 = env.document.createElement('div');
   env.document.body.appendChild(h08);
-  const c08 = packB.mountCard08(
-    h08,
-    {
-      asc: [
-        { n: 1, contextTokens: 50000, freshInputTokens: 1000, cacheReadTokens: 49000 },
-        {
-          n: 2,
-          contextTokens: 20000,
-          compactedFrom: 50000,
-          freshInputTokens: 2000,
-          cacheReadTokens: 18000
-        }
-      ]
-    },
-    { width: 960, height: 460, tier: 'XL', disableResizeObserver: true }
-  );
+  const c08 = packB.mountCard08(h08, {
+    asc: [
+      { n: 1, contextTokens: 50000, freshInputTokens: 1000, cacheReadTokens: 49000 },
+      { n: 2, contextTokens: 20000, compactedFrom: 50000, freshInputTokens: 2000, cacheReadTokens: 18000 }
+    ]
+  }, { width: 960, height: 460, tier: 'XL', disableResizeObserver: true });
   const cv08 = h08.querySelector('canvas[data-fsp-v="evline"]');
   assert.ok(cv08);
-  cv08.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    isPrimary: true,
-    pointerId: 14,
-    clientX: 60,
-    clientY: 30,
-    target: cv08,
-    bubbles: true
-  });
-  cv08.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 14,
-    clientX: 110,
-    clientY: 40,
-    target: cv08,
-    bubbles: true
-  });
+  cv08.dispatchEvent({ type: 'pointerdown', button: 0, isPrimary: true, pointerId: 14, clientX: 60, clientY: 30, target: cv08, bubbles: true });
+  cv08.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 14, clientX: 110, clientY: 40, target: cv08, bubbles: true });
   assert.equal(env.document.body.classList.contains('agp-b-dragging'), false);
-  cv08.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    isPrimary: true,
-    pointerId: 14,
-    clientX: 60,
-    clientY: 30,
-    target: cv08,
-    bubbles: true
-  });
-  cv08.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 1,
-    pointerId: 14,
-    clientX: 110,
-    clientY: 40,
-    target: cv08,
-    bubbles: true
-  });
+  cv08.dispatchEvent({ type: 'pointerdown', button: 0, isPrimary: true, pointerId: 14, clientX: 60, clientY: 30, target: cv08, bubbles: true });
+  cv08.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 1, pointerId: 14, clientX: 110, clientY: 40, target: cv08, bubbles: true });
   assert.equal(env.document.body.classList.contains('agp-b-dragging'), true);
   env.window.dispatchEvent({ type: 'blur' });
   assert.equal(env.document.body.classList.contains('agp-b-dragging'), false);
@@ -1343,74 +954,24 @@ test('R21-12C: proto-pack-b and proto-pack-d canvas brush self-heals on buttons=
   const h11 = env.document.createElement('div');
   env.document.body.appendChild(h11);
   const blurCountBefore11 = env.window._listenerCount('blur');
-  const c11 = packD.mountCard11(
-    h11,
-    {
-      requests: [
-        {
-          n: 1,
-          agentName: 'main',
-          freshInputTokens: 2000,
-          cacheReadTokens: 8000,
-          cacheWriteTokens: 10000,
-          outputTokens: 300,
-          totalDurationSec: 2,
-          relSec: -20
-        },
-        {
-          n: 2,
-          agentName: 'worker-a',
-          freshInputTokens: 1000,
-          cacheReadTokens: 4000,
-          cacheWriteTokens: 5000,
-          outputTokens: 200,
-          totalDurationSec: 1.5,
-          relSec: -10
-        }
-      ]
-    },
-    { width: 920, height: 420, viz: 'squad', disableResizeObserver: true }
-  );
+  const c11 = packD.mountCard11(h11, {
+    requests: [
+      { n: 1, agentName: 'main', freshInputTokens: 2000, cacheReadTokens: 8000, cacheWriteTokens: 10000, outputTokens: 300, totalDurationSec: 2, relSec: -20 },
+      { n: 2, agentName: 'worker-a', freshInputTokens: 1000, cacheReadTokens: 4000, cacheWriteTokens: 5000, outputTokens: 200, totalDurationSec: 1.5, relSec: -10 }
+    ]
+  }, { width: 920, height: 420, viz: 'squad', disableResizeObserver: true });
   assert.equal(env.window._listenerCount('blur'), blurCountBefore11 + 1);
 
   const cv11 = h11.querySelector('canvas[data-fsp-v="agmulti"]');
   assert.ok(cv11);
   const begin11 = () => {
-    cv11.dispatchEvent({
-      type: 'pointerdown',
-      button: 0,
-      pointerId: 21,
-      clientX: 220,
-      clientY: 20,
-      target: cv11,
-      bubbles: true
-    });
-    cv11.dispatchEvent({
-      type: 'pointermove',
-      isTrusted: true,
-      pointerType: 'mouse',
-      buttons: 1,
-      pointerId: 21,
-      clientX: 280,
-      clientY: 40,
-      target: cv11,
-      bubbles: true
-    });
+    cv11.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 21, clientX: 220, clientY: 20, target: cv11, bubbles: true });
+    cv11.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 1, pointerId: 21, clientX: 280, clientY: 40, target: cv11, bubbles: true });
     assert.equal(cv11.style.cursor, 'grabbing');
   };
 
   begin11();
-  cv11.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 21,
-    clientX: 300,
-    clientY: 50,
-    target: cv11,
-    bubbles: true
-  });
+  cv11.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 21, clientX: 300, clientY: 50, target: cv11, bubbles: true });
   assert.equal(cv11.style.cursor, 'grab');
 
   begin11();
@@ -1427,17 +988,9 @@ test('R21-12C: proto-pack-b and proto-pack-d canvas brush self-heals on buttons=
 
 test('R21-12 guard: proto-pack-a/b/d contain no banned words, no disallowed branding wording, and no banned purple palette', () => {
   const disallowedBrand = 'Pro ' + 'Max';
-  const bannedWordRe = new RegExp(
-    '驾驶舱|全景驾驶舱|cockpit|圣诞|火焰尺|存储舱|元凶|' + disallowedBrand,
-    'i'
-  );
-  const bannedPurpleRe =
-    /#(?:7c5cff|8b5cf6|a855f7|8c72d8|9b82e0|b7a2f0|7a5ac8|c76293|d56c9e)\b|--ag-host-accent\b|--primary\b/i;
-  for (const [name, src] of [
-    ['proto-pack-a.js', PACK_A_SRC],
-    ['proto-pack-b.js', PACK_B_SRC],
-    ['proto-pack-d.js', PACK_D_SRC]
-  ]) {
+  const bannedWordRe = new RegExp('驾驶舱|全景驾驶舱|cockpit|圣诞|火焰尺|存储舱|元凶|' + disallowedBrand, 'i');
+  const bannedPurpleRe = /#(?:7c5cff|8b5cf6|a855f7|8c72d8|9b82e0|b7a2f0|7a5ac8|c76293|d56c9e)\b|--ag-host-accent\b|--primary\b/i;
+  for (const [name, src] of [['proto-pack-a.js', PACK_A_SRC], ['proto-pack-b.js', PACK_B_SRC], ['proto-pack-d.js', PACK_D_SRC]]) {
     assert.equal(bannedWordRe.test(src), false, `${name} must not contain banned words`);
     assert.equal(bannedPurpleRe.test(src), false, `${name} must not contain banned purple tokens`);
   }

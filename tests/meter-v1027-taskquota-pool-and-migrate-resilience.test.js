@@ -22,7 +22,7 @@ function buildAuthoritativeHostSnap({ nowMs, accountScopeKey, pools }) {
     dataFreshness: 'host_default',
     snapshot: {
       fetchedAtMs: nowMs,
-      pools: pools.map((p) => ({
+      pools: pools.map(p => ({
         poolKey: p.poolKey,
         title: p.poolKey,
         sourceType: 'quota_summary_and_configs',
@@ -50,17 +50,14 @@ test('Round 10-1: meter-task-quota 精准追踪 Carbon/Argon 独立池消耗，�
   const t2 = t1 + 5000;
 
   const trackerA = taskQuota.createTaskQuotaTracker();
-  trackerA.recordSnapshot(
-    buildAuthoritativeHostSnap({
-      nowMs: t0,
-      accountScopeKey: scope,
-      pools: [
-        { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
-        { poolKey: 'shared_gemini_carbon', frac5h: 0.9, frac7d: 0.95 }
-      ]
-    }),
-    { nowMs: t0 }
-  );
+  trackerA.recordSnapshot(buildAuthoritativeHostSnap({
+    nowMs: t0,
+    accountScopeKey: scope,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
+      { poolKey: 'shared_gemini_carbon', frac5h: 0.90, frac7d: 0.95 }
+    ]
+  }), { nowMs: t0 });
 
   trackerA.beginTask({
     taskId: 'sess-carbon::user_1',
@@ -70,24 +67,17 @@ test('Round 10-1: meter-task-quota 精准追踪 Carbon/Argon 独立池消耗，�
     nowMs: t0 + 500
   });
   trackerA.finishTask('sess-carbon::user_1', { taskStatus: 'completed', nowMs: t1 });
-  trackerA.recordSnapshot(
-    buildAuthoritativeHostSnap({
-      nowMs: t2,
-      accountScopeKey: scope,
-      pools: [
-        { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
-        { poolKey: 'shared_gemini_carbon', frac5h: 0.86, frac7d: 0.94 }
-      ]
-    }),
-    { nowMs: t2 }
-  );
+  trackerA.recordSnapshot(buildAuthoritativeHostSnap({
+    nowMs: t2,
+    accountScopeKey: scope,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
+      { poolKey: 'shared_gemini_carbon', frac5h: 0.86, frac7d: 0.94 }
+    ]
+  }), { nowMs: t2 });
 
   const obsCarbon = trackerA.getTaskObservation('sess-carbon::user_1', t2);
-  assert.equal(
-    obsCarbon.poolKey,
-    'shared_gemini_carbon',
-    'gemini-4-carbon 必须映射到独立 shared_gemini_carbon 池'
-  );
+  assert.equal(obsCarbon.poolKey, 'shared_gemini_carbon', 'gemini-4-carbon 必须映射到独立 shared_gemini_carbon 池');
   assert.equal(obsCarbon.windows['5h'].status, 'observed');
   assert.equal(obsCarbon.windows['5h'].deltaPp, 4);
   assert.equal(obsCarbon.windows.weekly.status, 'observed');
@@ -96,17 +86,14 @@ test('Round 10-1: meter-task-quota 精准追踪 Carbon/Argon 独立池消耗，�
   assert.equal(taskQuota.normalizePoolKey('gemini-4-argon'), 'shared_gemini_argon');
   assert.equal(taskQuota.normalizePoolKey('orchestrator'), 'shared_gemini_argon');
   const trackerB = taskQuota.createTaskQuotaTracker();
-  trackerB.recordSnapshot(
-    buildAuthoritativeHostSnap({
-      nowMs: t0,
-      accountScopeKey: scope,
-      pools: [
-        { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
-        { poolKey: 'shared_gemini_argon', frac5h: 0.8, frac7d: 0.88 }
-      ]
-    }),
-    { nowMs: t0 }
-  );
+  trackerB.recordSnapshot(buildAuthoritativeHostSnap({
+    nowMs: t0,
+    accountScopeKey: scope,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
+      { poolKey: 'shared_gemini_argon', frac5h: 0.80, frac7d: 0.88 }
+    ]
+  }), { nowMs: t0 });
   trackerB.beginTask({
     taskId: 'sess-argon::user_1',
     sessionId: 'sess-argon',
@@ -115,30 +102,24 @@ test('Round 10-1: meter-task-quota 精准追踪 Carbon/Argon 独立池消耗，�
     nowMs: t0 + 500
   });
   trackerB.finishTask('sess-argon::user_1', { taskStatus: 'completed', nowMs: t1 });
-  trackerB.recordSnapshot(
-    buildAuthoritativeHostSnap({
-      nowMs: t2,
-      accountScopeKey: scope,
-      pools: [
-        { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
-        { poolKey: 'shared_gemini_argon', frac5h: 0.775, frac7d: 0.875 }
-      ]
-    }),
-    { nowMs: t2 }
-  );
+  trackerB.recordSnapshot(buildAuthoritativeHostSnap({
+    nowMs: t2,
+    accountScopeKey: scope,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 1.0, frac7d: 1.0 },
+      { poolKey: 'shared_gemini_argon', frac5h: 0.775, frac7d: 0.875 }
+    ]
+  }), { nowMs: t2 });
   const obsArgon = trackerB.getTaskObservation('sess-argon::user_1', t2);
   assert.equal(obsArgon.poolKey, 'shared_gemini_argon');
   assert.equal(obsArgon.windows['5h'].deltaPp, 2.5);
 
   const trackerC = taskQuota.createTaskQuotaTracker();
-  trackerC.recordSnapshot(
-    buildAuthoritativeHostSnap({
-      nowMs: t0,
-      accountScopeKey: scope,
-      pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.5, frac7d: 0.6 }]
-    }),
-    { nowMs: t0 }
-  );
+  trackerC.recordSnapshot(buildAuthoritativeHostSnap({
+    nowMs: t0,
+    accountScopeKey: scope,
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.50, frac7d: 0.60 }]
+  }), { nowMs: t0 });
   trackerC.beginTask({
     taskId: 'sess-fallback::user_1',
     sessionId: 'sess-fallback',
@@ -147,14 +128,11 @@ test('Round 10-1: meter-task-quota 精准追踪 Carbon/Argon 独立池消耗，�
     nowMs: t0 + 500
   });
   trackerC.finishTask('sess-fallback::user_1', { taskStatus: 'completed', nowMs: t1 });
-  trackerC.recordSnapshot(
-    buildAuthoritativeHostSnap({
-      nowMs: t2,
-      accountScopeKey: scope,
-      pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.48, frac7d: 0.59 }]
-    }),
-    { nowMs: t2 }
-  );
+  trackerC.recordSnapshot(buildAuthoritativeHostSnap({
+    nowMs: t2,
+    accountScopeKey: scope,
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.48, frac7d: 0.59 }]
+  }), { nowMs: t2 });
   const obsFallback = trackerC.getTaskObservation('sess-fallback::user_1', t2);
   assert.equal(obsFallback.windows['5h'].status, 'observed');
   assert.equal(obsFallback.windows['5h'].deltaPp, 2);
@@ -164,55 +142,45 @@ test('Round 10-2: ensureSqliteLedgerMigratedSync 首次迁移与外部 JSON 增�
   const tmpDir = makeSandboxDir('ag-v1027-sql-mig-retry-');
   try {
     const jsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
-    storage.writeMapJsonStreamingSync(
-      jsonPath,
-      { version: '1.0.0', updatedAt: '2026-12-14T08:00:00Z' },
-      'calls',
-      {
-        call_1: {
-          callId: 'call_1',
-          model: 'claude-sonnet-5-5',
-          inputTokens: 1000,
-          cacheCreationInputTokens: 0,
-          outputTokens: 200,
-          totalTokens: 1200,
-          date: '2026-12-14',
-          timestamp: Date.UTC(2026, 11, 14, 8, 0, 0)
-        }
+    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-14T08:00:00Z' }, 'calls', {
+      call_1: {
+        callId: 'call_1',
+        model: 'claude-sonnet-5-5',
+        inputTokens: 1000,
+        cacheCreationInputTokens: 0,
+        outputTokens: 200,
+        totalTokens: 1200,
+        date: '2026-12-14',
+        timestamp: Date.UTC(2026, 11, 14, 8, 0, 0)
       }
-    );
+    });
 
     const mig1 = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
     assert.equal(mig1.ok, true);
     assert.equal(mig1.migrated, true);
     assert.equal(mig1.totalCalls, 1);
 
-    storage.writeMapJsonStreamingSync(
-      jsonPath,
-      { version: '1.0.0', updatedAt: '2026-12-14T09:00:00Z' },
-      'calls',
-      {
-        call_1: {
-          callId: 'call_1',
-          model: 'claude-sonnet-5-5',
-          inputTokens: 1000,
-          cacheCreationInputTokens: 5000,
-          outputTokens: 200,
-          totalTokens: 6200,
-          date: '2026-12-14',
-          timestamp: Date.UTC(2026, 11, 14, 8, 0, 0)
-        },
-        call_2: {
-          callId: 'call_2',
-          model: 'gemini-4-neon',
-          inputTokens: 2000,
-          outputTokens: 300,
-          totalTokens: 2300,
-          date: '2026-12-14',
-          timestamp: Date.UTC(2026, 11, 14, 9, 0, 0)
-        }
+    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-14T09:00:00Z' }, 'calls', {
+      call_1: {
+        callId: 'call_1',
+        model: 'claude-sonnet-5-5',
+        inputTokens: 1000,
+        cacheCreationInputTokens: 5000,
+        outputTokens: 200,
+        totalTokens: 6200,
+        date: '2026-12-14',
+        timestamp: Date.UTC(2026, 11, 14, 8, 0, 0)
+      },
+      call_2: {
+        callId: 'call_2',
+        model: 'gemini-4-neon',
+        inputTokens: 2000,
+        outputTokens: 300,
+        totalTokens: 2300,
+        date: '2026-12-14',
+        timestamp: Date.UTC(2026, 11, 14, 9, 0, 0)
       }
-    );
+    });
 
     const mig2 = storage.ensureSqliteLedgerMigratedSync(jsonPath);
     assert.equal(mig2.ok, true);
@@ -229,15 +197,8 @@ test('Round 10-2: ensureSqliteLedgerMigratedSync 首次迁移与外部 JSON 增�
 });
 
 test('Round 10-3: meter-collector.js 消除超大会话步骤/调用数组 spread .push(...) 栈溢出隐患', () => {
-  const collectorSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'lib', 'meter-collector.js'),
-    'utf8'
-  );
-  assert.match(
-    collectorSrc,
-    /function appendArrayItems\(target, source\)/,
-    '必须提供零栈溢出数组追加辅助函数'
-  );
+  const collectorSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-collector.js'), 'utf8');
+  assert.match(collectorSrc, /function appendArrayItems\(target, source\)/, '必须提供零栈溢出数组追加辅助函数');
   assert.equal(/deltaSteps\.push\(\.\.\./.test(collectorSrc), false);
   assert.equal(/pagedSteps\.push\(\.\.\./.test(collectorSrc), false);
   assert.equal(/steps\.push\(\.\.\./.test(collectorSrc), false);

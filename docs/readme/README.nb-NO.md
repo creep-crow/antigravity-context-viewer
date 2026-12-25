@@ -84,14 +84,14 @@ Lagre egne oppsett for Kompakt og Full modus. Administrer modellbudsjetter, loka
 
 ## Arkitektur og hurtigreferanse
 
-| Oppgave              | Hvor du finner det                                      | Kilde og begrensninger                                                  |
-| -------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Inspiser forespørsel | Øktoverskrift → Kontekstanatomi / Turstrøm              | Gjeldende øktdata og tilgjengelig kildetekst. Cache-tid er et anslag.   |
-| Se historikk         | Forbruksprofil og Kontekstsammendrag                    | Lokal SQLite-logg. Referanseverdier for API er ikke faktiske kostnader. |
-| Sjekk kvoter         | Innstillinger → Kontoer og kvoter                       | Klientøyeblikksbilder; inaktive kontoer kan henge etter.                |
-| Sett budsjett        | Innstillinger → Modeller → Innstillinger per modell     | Lokal CloudCode-proxy gjelder innenfor klient- og servergrenser.        |
+| Oppgave | Hvor du finner det | Kilde og begrensninger |
+| --- | --- | --- |
+| Inspiser forespørsel | Øktoverskrift → Kontekstanatomi / Turstrøm | Gjeldende øktdata og tilgjengelig kildetekst. Cache-tid er et anslag. |
+| Se historikk | Forbruksprofil og Kontekstsammendrag | Lokal SQLite-logg. Referanseverdier for API er ikke faktiske kostnader. |
+| Sjekk kvoter | Innstillinger → Kontoer og kvoter | Klientøyeblikksbilder; inaktive kontoer kan henge etter. |
+| Sett budsjett | Innstillinger → Modeller → Innstillinger per modell | Lokal CloudCode-proxy gjelder innenfor klient- og servergrenser. |
 | Gjenopprett kontekst | Innstillinger → Context Viewer → Komprimering og kjerne | Rehydrate bruker Python til å gjenopprette opptil 45 KB fra lokal logg. |
-| Endre grensesnitt    | Innstillinger → Context Viewer → Språk og om            | 21 panelspråk samt mørkt, lyst eller systemtema.                        |
+| Endre grensesnitt | Innstillinger → Context Viewer → Språk og om | 21 panelspråk samt mørkt, lyst eller systemtema. |
 
 ## Bruksområde, plattformkompatibilitet og grensesnittspråk
 
@@ -133,7 +133,6 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Regler for AI-agenter (se [`AGENTS.md`](../../AGENTS.md))**:
->
 > - **Ingen eksterne avhengigheter**: Innebygd ren Node.js ASAR-motor ([`lib/asar-engine.js`](../../lib/asar-engine.js)); `npm install` trengs ikke.
 > - **Omfang av `node cli.js live`**: CDP-injeksjon oppdaterer kun front-end-rendereren for grensesnittkontroll og erstatter ikke full omstart ved oppgradering av `lib/meter-main.js` eller preload.
 > - **Ikke tvangsavslutt verten inne fra en samtale**: Avslutt aldri `Antigravity.exe` fra en aktiv økt; la brukeren starte på nytt manuelt før `status` kjøres.
@@ -225,6 +224,7 @@ Verifisert på **Visual Studio Code** med 21 grensesnittspråk og streng arbeids
 - **Funksjonsgrenser**: Tilbyr statuslinjeindikator, sidefeltvisning, full redigeringsfane, økteksport og direkte åpning av lokale minne-/ferdighets-/MCP-filer. Skrivebordsspesifikke funksjoner er ekskludert.
 
 </details>
+
 
 ---
 

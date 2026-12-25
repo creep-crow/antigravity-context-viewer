@@ -38,14 +38,13 @@ function captureMacRelaunchCmd(options = {}) {
 }
 
 function findPosixShell() {
-  const candidates =
-    process.platform === 'win32'
-      ? [
-          'C:\\Program Files\\Git\\bin\\sh.exe',
-          'C:\\Program Files\\Git\\usr\\bin\\sh.exe',
-          'C:\\Program Files (x86)\\Git\\bin\\sh.exe'
-        ]
-      : ['/bin/sh', '/usr/bin/sh'];
+  const candidates = process.platform === 'win32'
+    ? [
+        'C:\\Program Files\\Git\\bin\\sh.exe',
+        'C:\\Program Files\\Git\\usr\\bin\\sh.exe',
+        'C:\\Program Files (x86)\\Git\\bin\\sh.exe'
+      ]
+    : ['/bin/sh', '/usr/bin/sh'];
 
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -78,10 +77,7 @@ test('Issue #304 场景 A：开启免 TUN 代理 + .app 路径，经 open -a --e
     proxySpec: SAMPLE_PROXY_SPEC
   });
 
-  assert.ok(
-    cmd.includes("open -a '/Applications/Antigravity.app'"),
-    '应优先使用 open -a 拉起 .app'
-  );
+  assert.ok(cmd.includes("open -a '/Applications/Antigravity.app'"), '应优先使用 open -a 拉起 .app');
 
   const expectedEnvPairs = [
     'HTTP_PROXY=http://127.0.0.1:7897',
@@ -103,34 +99,21 @@ test('Issue #304 场景 A：开启免 TUN 代理 + .app 路径，经 open -a --e
     .filter((line) => line.includes('if [ "$AG_PROXY_USE" = "1" ]; then'))
     .pop();
   assert.ok(launchBranchLine, '应包含 $AG_PROXY_USE 启动条件分支');
-  assert.ok(
-    !launchBranchLine.includes('NODE_USE_ENV_PROXY'),
-    '启动分支的 open --env 严禁传递 NODE_USE_ENV_PROXY'
-  );
-  for (const forbidden of [
-    'ELECTRON_RUN_AS_NODE',
-    'NODE_OPTIONS',
-    'NODE_CHANNEL_FD',
-    'NODE_CHANNEL_SERIALIZATION_MODE',
-    'NODE_UNIQUE_ID'
-  ]) {
+  assert.ok(!launchBranchLine.includes('NODE_USE_ENV_PROXY'), '启动分支的 open --env 严禁传递 NODE_USE_ENV_PROXY');
+  for (const forbidden of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD', 'NODE_CHANNEL_SERIALIZATION_MODE', 'NODE_UNIQUE_ID']) {
     assert.ok(!launchBranchLine.includes(forbidden), `启动分支的 open --env 严禁传递 ${forbidden}`);
   }
 
   assert.ok(
-    launchBranchLine.includes(
-      "--args '--remote-debugging-port=0' '--proxy-server=http://127.0.0.1:7897' '--proxy-bypass-list=localhost;127.0.0.1;::1'"
-    ),
+    launchBranchLine.includes("--args '--remote-debugging-port=0' '--proxy-server=http://127.0.0.1:7897' '--proxy-bypass-list=localhost;127.0.0.1;::1'"),
     '代理分支应经 --args 传递完整 CDP 与代理参数'
   );
   assert.ok(
-    launchBranchLine.includes(
-      "|| open -a '/Applications/Antigravity.app' --args '--remote-debugging-port=0' '--proxy-server=http://127.0.0.1:7897'"
-    ),
+    launchBranchLine.includes("|| open -a '/Applications/Antigravity.app' --args '--remote-debugging-port=0' '--proxy-server=http://127.0.0.1:7897'"),
     '代理分支应包含不带 --env 的二级 open -a 回退'
   );
   assert.ok(
-    launchBranchLine.includes("--env 'AG_METER_PROXY_BYPASSED=1'"),
+    launchBranchLine.includes('--env \'AG_METER_PROXY_BYPASSED=1\''),
     '旁路直连分支应经 --env 透传 AG_METER_PROXY_BYPASSED=1'
   );
   assert.ok(
@@ -148,9 +131,7 @@ test('Issue #304 场景 B：关闭免 TUN 代理 + .app 路径，使用 open -a 
   });
 
   assert.ok(
-    cmd.includes(
-      "open -a '/Applications/Antigravity.app' --args '--remote-debugging-port=0' >/dev/null 2>&1 || (nohup \"$TARGET_BIN\" '--remote-debugging-port=0' >/dev/null 2>&1 </dev/null &)"
-    ),
+    cmd.includes("open -a '/Applications/Antigravity.app' --args '--remote-debugging-port=0' >/dev/null 2>&1 || (nohup \"$TARGET_BIN\" '--remote-debugging-port=0' >/dev/null 2>&1 </dev/null &)"),
     '关闭代理时应使用 open -a --args 并在失败时回退至子 shell 包裹的 nohup'
   );
   assert.ok(!cmd.includes('--env '), '关闭代理时不应附加多余的 --env 参数');
@@ -164,10 +145,7 @@ test('Issue #304 场景 C：非 .app 裸可执行路径，不调用 open -a 而�
     proxySpec: SAMPLE_PROXY_SPEC
   });
   assert.ok(!bareWithProxy.cmd.includes('open -a'), '非 .app 裸路径开启代理时不应调用 open -a');
-  assert.ok(
-    bareWithProxy.cmd.includes('(nohup "$TARGET_BIN"'),
-    '非 .app 裸路径应走圆括号包裹的 nohup'
-  );
+  assert.ok(bareWithProxy.cmd.includes('(nohup "$TARGET_BIN"'), '非 .app 裸路径应走圆括号包裹的 nohup');
   assert.ok(!bareWithProxy.cmd.includes('&;'), '命令字符串中严禁出现非法 POSIX 语法 &;');
 
   const bareNoProxy = captureMacRelaunchCmd({
@@ -177,9 +155,7 @@ test('Issue #304 场景 C：非 .app 裸可执行路径，不调用 open -a 而�
   });
   assert.ok(!bareNoProxy.cmd.includes('open -a'), '非 .app 裸路径关闭代理时不应调用 open -a');
   assert.ok(
-    bareNoProxy.cmd.includes(
-      '(nohup "$TARGET_BIN" \'--remote-debugging-port=0\' >/dev/null 2>&1 </dev/null &)'
-    ),
+    bareNoProxy.cmd.includes("(nohup \"$TARGET_BIN\" '--remote-debugging-port=0' >/dev/null 2>&1 </dev/null &)"),
     '非 .app 裸路径关闭代理时应直接使用圆括号包裹的 nohup'
   );
 });

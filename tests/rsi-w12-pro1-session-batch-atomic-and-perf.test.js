@@ -39,7 +39,7 @@ function createIsolatedBatchSandbox(t) {
   t.after(() => {
     try {
       fs.rmSync(rootDir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
   });
 
   return {
@@ -73,10 +73,7 @@ function seedMockSessionDir(sandbox, sessionId, payloadSeed) {
     'utf8'
   );
   const binBuf = crypto.createHash('sha512').update(`${sessionId}|${payloadSeed}`, 'utf8').digest();
-  fs.writeFileSync(
-    path.join(assetsDir, 'blob.bin'),
-    Buffer.concat([binBuf, Buffer.alloc(1024, 0x2a)])
-  );
+  fs.writeFileSync(path.join(assetsDir, 'blob.bin'), Buffer.concat([binBuf, Buffer.alloc(1024, 0x2a)]));
 
   const manifest = scanDirectoryManifestSync(sessionDir, fs);
   return { sessionDir, manifest };
@@ -92,10 +89,7 @@ function createPerfMockDomEnv(options = {}) {
   const docListeners = new Map();
 
   function parseSelector(selector) {
-    return String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    return String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
   }
 
   function matchesSimple(el, part) {
@@ -264,19 +258,7 @@ function createPerfMockDomEnv(options = {}) {
     }
 
     dispatchEvent(ev) {
-      const event = {
-        target: this,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
-        stopImmediatePropagation() {
-          this.immediateStopped = true;
-        },
-        ...ev
-      };
+      const event = { target: this, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.propagationStopped = true; }, stopImmediatePropagation() { this.immediateStopped = true; }, ...ev };
       for (const fn of Array.from(this.listeners.get(event.type) || [])) {
         fn(event);
       }
@@ -330,15 +312,9 @@ function createPerfMockDomEnv(options = {}) {
     },
     dispatchEvent(ev) {
       const event = {
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
-        stopImmediatePropagation() {
-          this.immediateStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.immediateStopped = true; },
         ...ev
       };
       for (const fn of Array.from(docListeners.get(event.type) || [])) {
@@ -400,37 +376,16 @@ function createPerfMockDomEnv(options = {}) {
   recentSection.setAttribute('data-testid', 'ag-sidebar-recent-section');
   doc.body.appendChild(recentSection);
 
-  const convView = new MockElement('div', {
-    left: 260,
-    top: 0,
-    right: 1240,
-    bottom: 800,
-    width: 980,
-    height: 800
-  });
+  const convView = new MockElement('div', { left: 260, top: 0, right: 1240, bottom: 800, width: 980, height: 800 });
   convView.setAttribute('data-testid', 'conversation-view');
   doc.body.appendChild(convView);
 
-  const composer = new MockElement('div', {
-    left: 320,
-    top: 650,
-    right: 1180,
-    bottom: 770,
-    width: 860,
-    height: 120
-  });
+  const composer = new MockElement('div', { left: 320, top: 650, right: 1180, bottom: 770, width: 860, height: 120 });
   composer.setAttribute('data-testid', 'chat-composer');
   doc.body.appendChild(composer);
 
   function addSidebarRow(sessionId, title = sessionId) {
-    const row = new MockElement('div', {
-      left: 10,
-      top: 40,
-      right: 240,
-      bottom: 72,
-      width: 230,
-      height: 32
-    });
+    const row = new MockElement('div', { left: 10, top: 40, right: 240, bottom: 72, width: 230, height: 32 });
     row.setAttribute('data-testid', 'conversation-row-sidebar');
     row.setAttribute('data-cascade-id', sessionId);
     row.textContent = title;
@@ -439,14 +394,7 @@ function createPerfMockDomEnv(options = {}) {
   }
 
   function addRecentRow(sessionId, title = sessionId) {
-    const row = new MockElement('div', {
-      left: 10,
-      top: 40,
-      right: 240,
-      bottom: 72,
-      width: 230,
-      height: 32
-    });
+    const row = new MockElement('div', { left: 10, top: 40, right: 240, bottom: 72, width: 230, height: 32 });
     row.setAttribute('data-ag-recent-row', 'true');
     row.setAttribute('data-cascade-id', sessionId);
     row.textContent = title;
@@ -463,24 +411,12 @@ function createPerfMockDomEnv(options = {}) {
     composer,
     addSidebarRow,
     addRecentRow,
-    setHitElement(el) {
-      hitElement = el;
-    },
-    getRectCallCount() {
-      return rectCalls;
-    },
-    resetRectCallCount() {
-      rectCalls = 0;
-    },
-    getPendingRafCount() {
-      return rafQueue.size;
-    },
-    getPendingTimerCount() {
-      return timerQueue.size;
-    },
-    getWinListenerCount(type) {
-      return winListeners.get(type)?.size || 0;
-    },
+    setHitElement(el) { hitElement = el; },
+    getRectCallCount() { return rectCalls; },
+    resetRectCallCount() { rectCalls = 0; },
+    getPendingRafCount() { return rafQueue.size; },
+    getPendingTimerCount() { return timerQueue.size; },
+    getWinListenerCount(type) { return winListeners.get(type)?.size || 0; },
     flushOneRafFrame() {
       const entries = Array.from(rafQueue.entries());
       rafQueue.clear();
@@ -504,9 +440,7 @@ test('R12-01: 120Hz Ctrl 划选批量写 DOM 期间合并进单帧 rAF 定位，
   const env = createPerfMockDomEnv({ innerWidth: 1280, innerHeight: 800 });
   const rows = [];
   for (let i = 1; i <= 12; i += 1) {
-    rows.push(
-      env.addSidebarRow(`11111111-1111-4111-8111-${String(i).padStart(12, '0')}`, `Session ${i}`)
-    );
+    rows.push(env.addSidebarRow(`11111111-1111-4111-8111-${String(i).padStart(12, '0')}`, `Session ${i}`));
   }
 
   const ctrl = batchUi.createSessionBatchController({
@@ -519,14 +453,7 @@ test('R12-01: 120Hz Ctrl 划选批量写 DOM 期间合并进单帧 rAF 定位，
 
   env.doc.dispatchEvent({ type: 'keydown', key: 'Control', ctrlKey: true });
   env.setHitElement(rows[0]);
-  env.doc.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 50,
-    clientY: 50,
-    target: rows[0]
-  });
+  env.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 50, clientY: 50, target: rows[0] });
 
   for (let i = 1; i < rows.length; i += 1) {
     env.setHitElement(rows[i]);
@@ -636,14 +563,7 @@ test('R12-01: 最近会话行 data-ag-recent-row 支持划选且 ag-sidebar-rece
   assert.deepEqual(ctrl.getSelectedIds(), ['33333333-3333-4333-8333-000000000001']);
 
   env.setHitElement(r2);
-  env.doc.dispatchEvent({
-    type: 'pointermove',
-    buttons: 1,
-    ctrlKey: true,
-    clientX: 40,
-    clientY: 60,
-    target: r2
-  });
+  env.doc.dispatchEvent({ type: 'pointermove', buttons: 1, ctrlKey: true, clientX: 40, clientY: 60, target: r2 });
   env.setHitElement(directRecentNodeWithoutClosest);
   env.doc.dispatchEvent({
     type: 'pointermove',
@@ -787,13 +707,7 @@ test('R12-02: batchSetArchived(cleanup:true) 中途遇 EBUSY 自动无损还原�
   };
 
   const res = batchSetArchived(
-    {
-      sessionIds: [sid1, sid2],
-      archived: true,
-      cleanup: true,
-      confirmed: true,
-      confirmToken: token
-    },
+    { sessionIds: [sid1, sid2], archived: true, cleanup: true, confirmed: true, confirmToken: token },
     { ...sandbox.opts, fs: failingFs }
   );
 
@@ -837,22 +751,15 @@ test('R12-02: 删除中途失败且部分还原仍失败时强制落盘抢救事
       }
     };
 
-    const res =
-      mode === 'delete'
-        ? batchDeleteSessionsWithBackup(
-            { sessionIds: [sid1, sid2], confirmed: true, confirmToken: token },
-            { ...sandbox.opts, fs: failingFs, faultHook }
-          )
-        : batchSetArchived(
-            {
-              sessionIds: [sid1, sid2],
-              archived: true,
-              cleanup: true,
-              confirmed: true,
-              confirmToken: token
-            },
-            { ...sandbox.opts, fs: failingFs, faultHook }
-          );
+    const res = mode === 'delete'
+      ? batchDeleteSessionsWithBackup(
+        { sessionIds: [sid1, sid2], confirmed: true, confirmToken: token },
+        { ...sandbox.opts, fs: failingFs, faultHook }
+      )
+      : batchSetArchived(
+        { sessionIds: [sid1, sid2], archived: true, cleanup: true, confirmed: true, confirmToken: token },
+        { ...sandbox.opts, fs: failingFs, faultHook }
+      );
 
     assert.equal(res.ok, false);
     assert.equal(res.rolledBack, false);
@@ -898,9 +805,7 @@ test('R12-02: 批量元数据与会话状态存储提交接入磁盘级锁并合
   );
   assert.equal(resA.ok, true);
 
-  const metaDoc = JSON.parse(
-    fs.readFileSync(path.join(sandbox.stateDir, BATCH_META_FILENAME), 'utf8')
-  );
+  const metaDoc = JSON.parse(fs.readFileSync(path.join(sandbox.stateDir, BATCH_META_FILENAME), 'utf8'));
   assert.equal(metaDoc.sessions[sidA]?.status, 'in_progress');
   assert.equal(metaDoc.sessions[sidB]?.status, 'completed');
   assert.ok(metaDoc.transactions.some((item) => item.txId === resA.txId));
@@ -946,28 +851,24 @@ test('R12-02: 多子进程并发读写 session_batch_meta 与 session_status 零
   for (let i = 0; i < workerCount; i += 1) {
     const sid = `99999999-9999-4999-8999-${String(i + 1).padStart(12, '0')}`;
     sids.push(sid);
-    children.push(
-      new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, ['-e', workerScript], {
-          env: {
-            ...process.env,
-            AG_METER_TEST_MODE: '1',
-            W12_SID: sid,
-            W12_STATUS: statuses[i],
-            W12_STATE_DIR: sandbox.stateDir,
-            W12_APPDATA_DIR: sandbox.appDataDir,
-            W12_STATUS_PATH: sandbox.statusStorePath
-          },
-          stdio: ['ignore', 'pipe', 'pipe']
-        });
-        let stderr = '';
-        child.stderr.on('data', (chunk) => {
-          stderr += chunk.toString();
-        });
-        child.on('error', reject);
-        child.on('close', (code) => resolve({ code, stderr, sid }));
-      })
-    );
+    children.push(new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['-e', workerScript], {
+        env: {
+          ...process.env,
+          AG_METER_TEST_MODE: '1',
+          W12_SID: sid,
+          W12_STATUS: statuses[i],
+          W12_STATE_DIR: sandbox.stateDir,
+          W12_APPDATA_DIR: sandbox.appDataDir,
+          W12_STATUS_PATH: sandbox.statusStorePath
+        },
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      let stderr = '';
+      child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => resolve({ code, stderr, sid }));
+    }));
   }
 
   const results = await Promise.all(children);

@@ -84,32 +84,30 @@ function createSplitPaneDomHarness(initialHref) {
     }
 
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .some((raw) => {
-          const s = raw.trim();
-          if (!s) return false;
-          if (s.startsWith('#')) return this.id === s.slice(1);
-          if (s.startsWith('.')) return this.className.split(/\s+/).includes(s.slice(1));
-          const containsAm = s.match(/^\[([^=*^~$\]]+)\*="([^"]*)"(?:\s+i)?\]$/);
-          if (containsAm) {
-            const val = this.getAttribute(containsAm[1]);
-            return val !== null && val.toLowerCase().includes(containsAm[2].toLowerCase());
-          }
-          const prefixAm = s.match(/^\[([^=*^~$\]]+)\^="([^"]*)"(?:\s+i)?\]$/);
-          if (prefixAm) {
-            const val = this.getAttribute(prefixAm[1]);
-            return val !== null && val.toLowerCase().startsWith(prefixAm[2].toLowerCase());
-          }
-          const am = s.match(/^\[([^=*^~$\]]+?)(?:="([^"]*)")?(?:\s+i)?\]$/);
-          if (am) {
-            const val = this.getAttribute(am[1]);
-            if (val === null) return false;
-            if (am[2] === undefined) return true;
-            return val.toLowerCase() === am[2].toLowerCase();
-          }
-          return this.tagName === s.toUpperCase();
-        });
+      return String(sel || '').split(',').some((raw) => {
+        const s = raw.trim();
+        if (!s) return false;
+        if (s.startsWith('#')) return this.id === s.slice(1);
+        if (s.startsWith('.')) return this.className.split(/\s+/).includes(s.slice(1));
+        const containsAm = s.match(/^\[([^=*^~$\]]+)\*="([^"]*)"(?:\s+i)?\]$/);
+        if (containsAm) {
+          const val = this.getAttribute(containsAm[1]);
+          return val !== null && val.toLowerCase().includes(containsAm[2].toLowerCase());
+        }
+        const prefixAm = s.match(/^\[([^=*^~$\]]+)\^="([^"]*)"(?:\s+i)?\]$/);
+        if (prefixAm) {
+          const val = this.getAttribute(prefixAm[1]);
+          return val !== null && val.toLowerCase().startsWith(prefixAm[2].toLowerCase());
+        }
+        const am = s.match(/^\[([^=*^~$\]]+?)(?:="([^"]*)")?(?:\s+i)?\]$/);
+        if (am) {
+          const val = this.getAttribute(am[1]);
+          if (val === null) return false;
+          if (am[2] === undefined) return true;
+          return val.toLowerCase() === am[2].toLowerCase();
+        }
+        return this.tagName === s.toUpperCase();
+      });
     }
 
     closest(sel) {
@@ -165,9 +163,7 @@ function createSplitPaneDomHarness(initialHref) {
   body.ownerDocument = doc;
 
   const win = {
-    location: {
-      href: initialHref || 'https://antigravity.local/c/11111111-1111-1111-1111-111111111111'
-    },
+    location: { href: initialHref || 'https://antigravity.local/c/11111111-1111-1111-1111-111111111111' },
     __AGY_I18N_STATE__: { enabled: true },
     addEventListener() {},
     removeEventListener() {}
@@ -200,16 +196,12 @@ function createSplitPaneDomHarness(initialHref) {
     MockMutationObserver,
     emitMutations,
     getTreeWalkerCalls: () => treeWalkerCalls,
-    resetTreeWalkerCalls: () => {
-      treeWalkerCalls = 0;
-    }
+    resetTreeWalkerCalls: () => { treeWalkerCalls = 0; }
   };
 }
 
 test('R26-01-A: same-microtask route switch and first-frame work-step mount are never dropped', async () => {
-  const h = createSplitPaneDomHarness(
-    'https://antigravity.local/c/aaaa1111-1111-1111-1111-111111111111'
-  );
+  const h = createSplitPaneDomHarness('https://antigravity.local/c/aaaa1111-1111-1111-1111-111111111111');
   const prevMO = global.MutationObserver;
   global.MutationObserver = h.MockMutationObserver;
 
@@ -233,10 +225,9 @@ test('R26-01-A: same-microtask route switch and first-frame work-step mount are 
       forceActiveForTest: true,
       microBatchDelayMs: 5,
       streamDebounceMs: 20,
-      translateBatch: ({ texts }) =>
-        new Promise((resolve) => {
-          pendingRequests.push({ texts, resolve });
-        })
+      translateBatch: ({ texts }) => new Promise((resolve) => {
+        pendingRequests.push({ texts, resolve });
+      })
     });
 
     ctrl.start();
@@ -296,9 +287,7 @@ test('R26-01-A: same-microtask route switch and first-frame work-step mount are 
 });
 
 test('R26-01-B: route switch with non-childList mutation batch still schedules first-frame scan', async () => {
-  const h = createSplitPaneDomHarness(
-    'https://antigravity.local/c/cccc1111-1111-1111-1111-111111111111'
-  );
+  const h = createSplitPaneDomHarness('https://antigravity.local/c/cccc1111-1111-1111-1111-111111111111');
   const prevMO = global.MutationObserver;
   global.MutationObserver = h.MockMutationObserver;
 
@@ -349,10 +338,7 @@ test('R26-01-C: 2.43.1 split-pane open (/c/uuidA -> /c/uuidA+_new -> /c/uuidA+uu
   assert.deepEqual(workStepsMod.extractRouteSessionIds(`/c/${uuidA}`), [uuidA]);
   assert.deepEqual(workStepsMod.extractRouteSessionIds(`/c/${uuidA}+_new`), [uuidA, '_new']);
   assert.deepEqual(workStepsMod.extractRouteSessionIds(`/c/${uuidA}+${uuidB}`), [uuidA, uuidB]);
-  assert.deepEqual(workStepsMod.extractRouteSessionIds(`/#/c/${uuidA}+${uuidB}?focused=${uuidB}`), [
-    uuidA,
-    uuidB
-  ]);
+  assert.deepEqual(workStepsMod.extractRouteSessionIds(`/#/c/${uuidA}+${uuidB}?focused=${uuidB}`), [uuidA, uuidB]);
 
   const h = createSplitPaneDomHarness(`https://antigravity.local/c/${uuidA}`);
   const prevMO = global.MutationObserver;
@@ -375,10 +361,9 @@ test('R26-01-C: 2.43.1 split-pane open (/c/uuidA -> /c/uuidA+_new -> /c/uuidA+uu
       forceActiveForTest: true,
       microBatchDelayMs: 5,
       streamDebounceMs: 20,
-      translateBatch: ({ texts }) =>
-        new Promise((resolve) => {
-          pendingRequests.push({ texts, resolve });
-        })
+      translateBatch: ({ texts }) => new Promise((resolve) => {
+        pendingRequests.push({ texts, resolve });
+      })
     });
 
     ctrl.start();
@@ -392,9 +377,7 @@ test('R26-01-C: 2.43.1 split-pane open (/c/uuidA -> /c/uuidA+_new -> /c/uuidA+uu
     const newBlankPane = h.doc.createElement('div');
     newBlankPane.setAttribute('data-pane-id', '_new');
     h.body.appendChild(newBlankPane);
-    h.emitMutations([
-      { type: 'childList', target: h.body, addedNodes: [newBlankPane], removedNodes: [] }
-    ]);
+    h.emitMutations([{ type: 'childList', target: h.body, addedNodes: [newBlankPane], removedNodes: [] }]);
 
     assert.equal(ctrl.getStats().inFlightCount, 1);
     assert.equal(ctrl.getStats().translationEpoch, epochBeforeSplit);
@@ -411,9 +394,7 @@ test('R26-01-C: 2.43.1 split-pane open (/c/uuidA -> /c/uuidA+_new -> /c/uuidA+uu
     rightScope.appendChild(rightRow);
     rightPane.appendChild(rightScope);
     h.body.appendChild(rightPane);
-    h.emitMutations([
-      { type: 'childList', target: h.body, addedNodes: [rightPane], removedNodes: [newBlankPane] }
-    ]);
+    h.emitMutations([{ type: 'childList', target: h.body, addedNodes: [rightPane], removedNodes: [newBlankPane] }]);
 
     assert.equal(ctrl.getStats().inFlightCount, 1);
     assert.equal(ctrl.getStats().translationEpoch, epochBeforeSplit);
@@ -448,9 +429,7 @@ test('R26-01-D: 2.43.1 split-pane replacement (/c/uuidA+uuidB -> /c/uuidA+uuidC)
   const uuidB = '44444444-bbbb-4444-4444-444444444444';
   const uuidC = '55555555-cccc-5555-5555-555555555555';
 
-  const h = createSplitPaneDomHarness(
-    `https://antigravity.local/c/${uuidA}+${uuidB}?focused=${uuidB}`
-  );
+  const h = createSplitPaneDomHarness(`https://antigravity.local/c/${uuidA}+${uuidB}?focused=${uuidB}`);
   const prevMO = global.MutationObserver;
   global.MutationObserver = h.MockMutationObserver;
 
@@ -494,10 +473,9 @@ test('R26-01-D: 2.43.1 split-pane replacement (/c/uuidA+uuidB -> /c/uuidA+uuidC)
       forceActiveForTest: true,
       microBatchDelayMs: 5,
       streamDebounceMs: 20,
-      translateBatch: ({ texts }) =>
-        new Promise((resolve) => {
-          pendingRequests.push({ texts, resolve });
-        })
+      translateBatch: ({ texts }) => new Promise((resolve) => {
+        pendingRequests.push({ texts, resolve });
+      })
     });
 
     ctrl.start();
@@ -517,9 +495,7 @@ test('R26-01-D: 2.43.1 split-pane replacement (/c/uuidA+uuidB -> /c/uuidA+uuidC)
     rightPaneC.appendChild(rightScopeC);
     h.body.appendChild(rightPaneC);
 
-    h.emitMutations([
-      { type: 'childList', target: h.body, addedNodes: [rightPaneC], removedNodes: [] }
-    ]);
+    h.emitMutations([{ type: 'childList', target: h.body, addedNodes: [rightPaneC], removedNodes: [] }]);
 
     assert.equal(ctrl.getStats().inFlightCount, 2);
 
@@ -545,9 +521,7 @@ test('R26-01-D: 2.43.1 split-pane replacement (/c/uuidA+uuidB -> /c/uuidA+uuidC)
 });
 
 test('R26-02-A: 120Hz 500x characterData bursts inside .markdown-body and .surface-composer cause 0 timer churn', async () => {
-  const h = createSplitPaneDomHarness(
-    'https://antigravity.local/c/66666666-1111-1111-1111-111111111111'
-  );
+  const h = createSplitPaneDomHarness('https://antigravity.local/c/66666666-1111-1111-1111-111111111111');
   const prevMO = global.MutationObserver;
   const origSetTimeout = global.setTimeout;
   const origClearTimeout = global.clearTimeout;
@@ -649,9 +623,7 @@ test('R26-02-A: 120Hz 500x characterData bursts inside .markdown-body and .surfa
 });
 
 test('R26-02-B: childList additions inside forbidden subtrees are blocked before pendingScanRoots and trigger 0 TreeWalker scans', async () => {
-  const h = createSplitPaneDomHarness(
-    'https://antigravity.local/c/77777777-1111-1111-1111-111111111111'
-  );
+  const h = createSplitPaneDomHarness('https://antigravity.local/c/77777777-1111-1111-1111-111111111111');
   const prevMO = global.MutationObserver;
   const origSetTimeout = global.setTimeout;
   global.MutationObserver = h.MockMutationObserver;
@@ -720,9 +692,7 @@ test('R26-02-B: childList additions inside forbidden subtrees are blocked before
     const validText = h.doc.createTextNode('Thought for 11s ›');
     validStep.appendChild(validText);
     scope.appendChild(validStep);
-    h.emitMutations([
-      { type: 'childList', target: scope, addedNodes: [validStep], removedNodes: [] }
-    ]);
+    h.emitMutations([{ type: 'childList', target: scope, addedNodes: [validStep], removedNodes: [] }]);
 
     assert.equal(ctrl.getStats().pendingScanRootCount, 1);
     await sleep(70);

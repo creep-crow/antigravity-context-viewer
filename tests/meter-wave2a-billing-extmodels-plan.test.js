@@ -10,39 +10,23 @@ const ROOT = path.resolve(__dirname, '..');
 const core = require(path.join(ROOT, 'lib', 'meter-core.js'));
 const redesign = require(path.join(ROOT, 'src', 'renderer', 'plan-page-redesign.js'));
 
-const usageBillingSrc = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'),
-  'utf8'
-);
-const planRedesignSrc = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'plan-page-redesign.js'),
-  'utf8'
-);
-const extModelsSrc = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
-  'utf8'
-);
+const usageBillingSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'), 'utf8');
+const planRedesignSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'plan-page-redesign.js'), 'utf8');
+const extModelsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
 
 function createUsageBillingModule(env = {}) {
   const ctx = {
     window: env.window || { devicePixelRatio: 1 },
     document: env.document || {},
-    getComputedStyle:
-      env.getComputedStyle ||
-      (() => ({
-        color: '#ececef',
-        fontFamily: 'system-ui',
-        backgroundColor: '#191919'
-      })),
+    getComputedStyle: env.getComputedStyle || (() => ({
+      color: '#ececef',
+      fontFamily: 'system-ui',
+      backgroundColor: '#191919'
+    })),
     matchMedia: env.matchMedia || (() => ({ matches: false })),
     requestAnimationFrame: env.requestAnimationFrame,
     cancelAnimationFrame: env.cancelAnimationFrame,
-    ResizeObserver:
-      env.ResizeObserver ||
-      class {
-        observe() {}
-        disconnect() {}
-      },
+    ResizeObserver: env.ResizeObserver || class { observe() {} disconnect() {} },
     CSS: { escape: (s) => String(s) },
     Intl,
     Date,
@@ -69,12 +53,7 @@ function createExtModelsModule(env = {}) {
   const ctx = {
     window: env.window || { dispatchEvent() {} },
     document: env.document || {},
-    CustomEvent: class CustomEvent {
-      constructor(type, init) {
-        this.type = type;
-        this.detail = init?.detail;
-      }
-    },
+    CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     DOMParser: undefined,
     t: env.t || ((key) => key),
     URL,
@@ -93,10 +72,7 @@ function createExtModelsModule(env = {}) {
     clearTimeout
   };
   vm.createContext(ctx);
-  return vm.runInContext(
-    extModelsSrc + '\n;({ createExternalModelsController, buildExternalModelsCenterCss });',
-    ctx
-  );
+  return vm.runInContext(extModelsSrc + '\n;({ createExternalModelsController, buildExternalModelsCenterCss });', ctx);
 }
 
 function createRichDom(options = {}) {
@@ -124,8 +100,7 @@ function createRichDom(options = {}) {
       const isClose = Boolean(m[1]);
       const tag = m[2];
       const attrStr = m[3] || '';
-      const selfClose =
-        Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
+      const selfClose = Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
       if (isClose) {
         if (stack.length > 1) stack.pop();
         continue;
@@ -182,9 +157,7 @@ function createRichDom(options = {}) {
   }
 
   function matchesSelector(node, sel) {
-    return String(sel || '')
-      .split(',')
-      .some((p) => matchesSingle(node, p));
+    return String(sel || '').split(',').some((p) => matchesSingle(node, p));
   }
 
   function createEl(tagName = 'div', id = '') {
@@ -229,60 +202,30 @@ function createRichDom(options = {}) {
         transition: '',
         filter: '',
         cssText: '',
-        setProperty(k, v) {
-          styleProps.set(k, String(v));
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          styleProps.delete(k);
-          delete this[k];
-        },
-        getPropertyValue(k) {
-          return styleProps.get(k) || this[k] || '';
-        }
+        setProperty(k, v) { styleProps.set(k, String(v)); this[k] = String(v); },
+        removeProperty(k) { styleProps.delete(k); delete this[k]; },
+        getPropertyValue(k) { return styleProps.get(k) || this[k] || ''; }
       },
-      get isConnected() {
-        return Boolean(node.parentNode || node === rootShadow || node === body);
-      },
-      get width() {
-        return _widthVal;
-      },
-      set width(v) {
-        _widthVal = v;
-        node._canvasResizeCount = (node._canvasResizeCount || 0) + 1;
-      },
-      get height() {
-        return _heightVal;
-      },
-      set height(v) {
-        _heightVal = v;
-      },
-      get offsetWidth() {
-        _offsetReadCount += 1;
-        return node._offsetWidth ?? 160;
-      },
-      get _rectReads() {
-        return _rectReadCount;
-      },
-      get _offsetReads() {
-        return _offsetReadCount;
-      },
-      get firstChild() {
-        return node.children[0] || null;
-      },
+      get isConnected() { return Boolean(node.parentNode || node === rootShadow || node === body); },
+      get width() { return _widthVal; },
+      set width(v) { _widthVal = v; node._canvasResizeCount = (node._canvasResizeCount || 0) + 1; },
+      get height() { return _heightVal; },
+      set height(v) { _heightVal = v; },
+      get offsetWidth() { _offsetReadCount += 1; return node._offsetWidth ?? 160; },
+      get _rectReads() { return _rectReadCount; },
+      get _offsetReads() { return _offsetReadCount; },
+      get firstChild() { return node.children[0] || null; },
       get nextElementSibling() {
         if (!node.parentNode) return null;
         const i = node.parentNode.children.indexOf(node);
-        return i >= 0 ? node.parentNode.children[i + 1] || null : null;
+        return i >= 0 ? (node.parentNode.children[i + 1] || null) : null;
       },
       get previousElementSibling() {
         if (!node.parentNode) return null;
         const i = node.parentNode.children.indexOf(node);
-        return i > 0 ? node.parentNode.children[i - 1] || null : null;
+        return i > 0 ? (node.parentNode.children[i - 1] || null) : null;
       },
-      get className() {
-        return _className;
-      },
+      get className() { return _className; },
       set className(val) {
         _className = String(val || '');
         classSet.clear();
@@ -308,9 +251,7 @@ function createRichDom(options = {}) {
           attrs.set('class', _className);
           return on;
         },
-        contains(n) {
-          return classSet.has(n);
-        }
+        contains(n) { return classSet.has(n); }
       },
       get textContent() {
         const own = node._textParts.join('');
@@ -322,9 +263,7 @@ function createRichDom(options = {}) {
         node._textParts = [String(v ?? '')];
         _rawInnerHtml = String(v ?? '');
       },
-      get innerHTML() {
-        return _rawInnerHtml;
-      },
+      get innerHTML() { return _rawInnerHtml; },
       set innerHTML(v) {
         _rawInnerHtml = String(v ?? '');
         node._textParts = [];
@@ -347,12 +286,8 @@ function createRichDom(options = {}) {
           node.dataset[camel] = sv;
         }
       },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
       removeAttribute(k) {
         attrs.delete(k);
         if (k === 'hidden') node.hidden = false;
@@ -405,9 +340,7 @@ function createRichDom(options = {}) {
         }
         return false;
       },
-      matches(sel) {
-        return matchesSelector(node, sel);
-      },
+      matches(sel) { return matchesSelector(node, sel); },
       querySelectorAll(sel) {
         const out = [];
         const walk = (cur) => {
@@ -419,9 +352,7 @@ function createRichDom(options = {}) {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -446,19 +377,12 @@ function createRichDom(options = {}) {
           target: node,
           currentTarget: node,
           defaultPrevented: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this._stopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this._stopped = true; },
           composedPath() {
             const p = [];
             let cur = node;
-            while (cur) {
-              p.push(cur);
-              cur = cur.parentNode;
-            }
+            while (cur) { p.push(cur); cur = cur.parentNode; }
             return p;
           },
           ...ev
@@ -474,40 +398,18 @@ function createRichDom(options = {}) {
         }
         return eventObj;
       },
-      _getListeners(type) {
-        return listeners.get(type) || [];
-      },
-      click() {
-        if (!node.disabled) return node.dispatch('click');
-      },
-      focus() {
-        focusedEl = node;
-        doc.activeElement = node;
-        rootShadow.activeElement = node;
-      },
-      setSelectionRange(s, e) {
-        node.selectionStart = s;
-        node.selectionEnd = e;
-      },
+      _getListeners(type) { return listeners.get(type) || []; },
+      click() { if (!node.disabled) return node.dispatch('click'); },
+      focus() { focusedEl = node; doc.activeElement = node; rootShadow.activeElement = node; },
+      setSelectionRange(s, e) { node.selectionStart = s; node.selectionEnd = e; },
       select() {},
-      animate() {
-        return { onfinish: null, oncancel: null };
-      },
-      getRootNode() {
-        return rootShadow;
-      },
+      animate() { return { onfinish: null, oncancel: null }; },
+      getRootNode() { return rootShadow; },
       getBoundingClientRect() {
         _rectReadCount += 1;
         if (node._rect) return node._rect;
         const txtLen = String(node.textContent || '').length;
-        return {
-          left: 100,
-          top: 80,
-          right: 740,
-          bottom: 248,
-          width: Math.max(80, txtLen * 7.5 + 24),
-          height: 168
-        };
+        return { left: 100, top: 80, right: 740, bottom: 248, width: Math.max(80, txtLen * 7.5 + 24), height: 168 };
       },
       getContext() {
         return {
@@ -534,16 +436,7 @@ function createRichDom(options = {}) {
     return node;
   }
 
-  const head = {
-    children: [],
-    appendChild(c) {
-      this.children.push(c);
-      return c;
-    },
-    querySelector() {
-      return null;
-    }
-  };
+  const head = { children: [], appendChild(c) { this.children.push(c); return c; }, querySelector() { return null; } };
   const body = createEl('body');
   const rootShadow = createEl('div', 'mock-shadow-root');
   rootShadow.activeElement = null;
@@ -597,9 +490,7 @@ function createRichDom(options = {}) {
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame: (id) => {
-      rafQueue.delete(id);
-    },
+    cancelAnimationFrame: (id) => { rafQueue.delete(id); },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, []);
       winListeners.get(type).push(fn);
@@ -613,9 +504,7 @@ function createRichDom(options = {}) {
     dispatchWin(type, ev = {}) {
       for (const fn of (winListeners.get(type) || []).slice()) fn({ type, ...ev });
     },
-    setReducedMotion(v) {
-      reducedMotion = Boolean(v);
-    }
+    setReducedMotion(v) { reducedMotion = Boolean(v); }
   };
 
   function flushRaf(nowTs = Date.now() + 1000) {
@@ -650,31 +539,9 @@ test('1. usage-billing-center：高频 pointermove 缓存 rect 且 rAF 单帧合
   });
 
   const now = new Date(2026, 11, 20, 12, 0).getTime();
-  const labels = [
-    'acct@example.com',
-    'chat-1',
-    'Gemini 3.1 Pro',
-    'High',
-    'shared_gemini_main',
-    'chat'
-  ];
+  const labels = ['acct@example.com', 'chat-1', 'Gemini 3.1 Pro', 'High', 'shared_gemini_main', 'chat'];
   const calls = Array.from({ length: 14 }, (_, i) => [
-    now - i * 12 * 3600000,
-    0,
-    1,
-    2,
-    3,
-    4,
-    0,
-    5000,
-    3000,
-    1200,
-    0.08,
-    0,
-    2,
-    [2, 1, 0, 1],
-    130,
-    5
+    now - i * 12 * 3600000, 0, 1, 2, 3, 4, 0, 5000, 3000, 1200, 0.08, 0, 2, [2, 1, 0, 1], 130, 5
   ]);
   const api = createBilling({
     t: (k) => k,
@@ -683,15 +550,8 @@ test('1. usage-billing-center：高频 pointermove 缓存 rect 且 rAF 单帧合
     preferences: () => ({}),
     read: () => ({
       scope: 'acct@example.com',
-      accounts: [
-        { isActive: true, accountScopeKey: 'acct@example.com', email: 'acct@example.com' }
-      ],
-      plan: {
-        tierName: 'Google AI Pro',
-        actualPricePaid: 19.99,
-        currency: 'USD',
-        email: 'acct@example.com'
-      },
+      accounts: [{ isActive: true, accountScopeKey: 'acct@example.com', email: 'acct@example.com' }],
+      plan: { tierName: 'Google AI Pro', actualPricePaid: 19.99, currency: 'USD', email: 'acct@example.com' },
       raw: { usageBilling: { labels, calls } },
       intervals: []
     })
@@ -714,23 +574,11 @@ test('1. usage-billing-center：高频 pointermove 缓存 rect 且 rAF 单帧合
     const cx = 100 + (b.x + b.w / 2);
     stCanvas.dispatch('pointermove', { clientX: cx, clientY: 100 });
   }
-  assert.equal(
-    stCanvas.pg.perf.rectReads,
-    1,
-    '连续 pointermove 期间必须复用缓存 rect，仅触发 1 次 getBoundingClientRect'
-  );
-  assert.equal(
-    stCanvas.pg.perf.paintCount,
-    initialPaintCount,
-    'pointermove 期间应延后至 rAF 单帧合并重绘'
-  );
+  assert.equal(stCanvas.pg.perf.rectReads, 1, '连续 pointermove 期间必须复用缓存 rect，仅触发 1 次 getBoundingClientRect');
+  assert.equal(stCanvas.pg.perf.paintCount, initialPaintCount, 'pointermove 期间应延后至 rAF 单帧合并重绘');
   assert.ok(dom.getPendingRafCount() >= 1, '应有挂起的 rAF 重绘任务');
   dom.flushRaf();
-  assert.equal(
-    stCanvas.pg.perf.paintCount,
-    initialPaintCount + 1,
-    '6 次高频移动应合并为单帧 1 次 Canvas 绘制'
-  );
+  assert.equal(stCanvas.pg.perf.paintCount, initialPaintCount + 1, '6 次高频移动应合并为单帧 1 次 Canvas 绘制');
   assert.equal(stCanvas._canvasResizeCount, 1, '宽高未变时严禁重复重置 canvas.width 重建 GPU 纹理');
 
   const lineCanvas = dom.rootShadow.querySelector('[data-lc-canvas="tools"]');
@@ -741,11 +589,7 @@ test('1. usage-billing-center：高频 pointermove 缓存 rect 且 rAF 单帧合
   lineCanvas.dispatch('pointermove', { clientX: 420, clientY: 120 });
   lineCanvas.dispatch('pointermove', { clientX: 600, clientY: 120 });
   assert.equal(tip.hidden, false, '折线图悬停应展示浮标');
-  assert.match(
-    tip.style.transform,
-    /^translate3d\(\d+px,4px,0\)$/,
-    '浮标定位必须使用 GPU translate3d'
-  );
+  assert.match(tip.style.transform, /^translate3d\(\d+px,4px,0\)$/, '浮标定位必须使用 GPU translate3d');
   assert.equal(tip._offsetReads, 1, '连续悬停移动仅应测一次 tip.offsetWidth 并复用缓存');
 
   const chatBtn = dom.rootShadow.querySelector('.chat-row');
@@ -776,12 +620,7 @@ test('2. usage-billing-center：空账单历史与极端金额/非法币种/NaN 
 
   const extremePlans = [
     { tierName: 'Free', actualPricePaid: 0, actualPricePaidUSD: 0, currency: 'USD' },
-    {
-      tierName: 'Broken',
-      actualPricePaid: 'not-a-number',
-      actualPricePaidUSD: NaN,
-      currency: 'INVALID_CUR'
-    },
+    { tierName: 'Broken', actualPricePaid: 'not-a-number', actualPricePaidUSD: NaN, currency: 'INVALID_CUR' },
     { tierName: 'Huge', actualPricePaid: 9e20, actualPricePaidUSD: Infinity, currency: 'JPY' },
     { tierName: 'Negative', actualPricePaid: -999, actualPricePaidUSD: -10, currency: 'EUR' }
   ];
@@ -794,14 +633,14 @@ test('2. usage-billing-center：空账单历史与极端金额/非法币种/NaN 
       preferences: () => ({}),
       read: () => ({
         scope: 'empty@example.com',
-        accounts: [
-          { isActive: true, accountScopeKey: 'empty@example.com', email: 'empty@example.com' }
-        ],
+        accounts: [{ isActive: true, accountScopeKey: 'empty@example.com', email: 'empty@example.com' }],
         plan: { ...planObj, email: 'empty@example.com' },
         raw: {
           usageBilling: {
             labels: ['empty@example.com', 's1', 'ModelX', 'High', 'pool', 'chat'],
-            calls: [[now - 1000, 0, 1, 2, 3, 4, 0, NaN, -50, Infinity, NaN, -1, 2, 0, NaN, 5]]
+            calls: [
+              [now - 1000, 0, 1, 2, 3, 4, 0, NaN, -50, Infinity, NaN, -1, 2, 0, NaN, 5]
+            ]
           }
         },
         intervals: []
@@ -812,20 +651,12 @@ test('2. usage-billing-center：空账单历史与极端金额/非法币种/NaN 
     dom.body.appendChild(host);
     const inst = api.mount(host);
     const overviewText = dom.rootShadow.textContent;
-    assert.equal(
-      /\bNaN\b|Infinity/.test(overviewText),
-      false,
-      `概览页极端配置 ${planObj.tierName} 严禁出现 NaN/Infinity: ${overviewText}`
-    );
+    assert.equal(/\bNaN\b|Infinity/.test(overviewText), false, `概览页极端配置 ${planObj.tierName} 严禁出现 NaN/Infinity: ${overviewText}`);
 
     inst.state.tab = 'analytics';
     inst.render();
     const analyticsText = dom.rootShadow.textContent;
-    assert.equal(
-      /\bNaN\b|Infinity/.test(analyticsText),
-      false,
-      `分析页极端配置 ${planObj.tierName} 严禁出现 NaN/Infinity`
-    );
+    assert.equal(/\bNaN\b|Infinity/.test(analyticsText), false, `分析页极端配置 ${planObj.tierName} 严禁出现 NaN/Infinity`);
     inst.destroy();
   }
 
@@ -840,55 +671,28 @@ test('2. usage-billing-center：空账单历史与极端金额/非法币种/NaN 
   hostEmpty.attachShadow = () => dom.rootShadow;
   dom.body.appendChild(hostEmpty);
   const emptyInst = emptyApi.mount(hostEmpty);
-  assert.equal(
-    /\bNaN\b|Infinity|undefined/.test(dom.rootShadow.textContent),
-    false,
-    '空账单与空账户态严禁出现 NaN/undefined'
-  );
+  assert.equal(/\bNaN\b|Infinity|undefined/.test(dom.rootShadow.textContent), false, '空账单与空账户态严禁出现 NaN/undefined');
   emptyInst.destroy();
 });
 
 test('3. plan-page-redesign：3D 滚轮按需休眠 rAF、拖拽 rect 缓存与 GPU 触控点、Escape 焦点归还', () => {
   const dom = createRichDom();
   for (const id of [
-    'plan-summary-bar',
-    'plan-summary-text',
-    'plan-summary-tier-badge',
-    'plan-summary-price-badge',
-    'plan-summary-price-val',
-    'plan-summary-price-cny',
-    'plan-summary-price-delta',
-    'plan-detail-card',
-    'plan-detail-tier-badge',
-    'p-det-account',
-    'p-det-price',
-    'direct-country-wrap',
-    'direct-country-trigger',
-    'direct-country-label',
-    'direct-region-wrap',
-    'direct-region-trigger',
-    'direct-region-label',
-    'direct-currency-wrap',
-    'direct-currency-trigger',
-    'direct-currency-label',
-    'plan-cross-region-pill',
-    'plan-indep-currency-pill',
-    'plan-multiplier-bar',
-    'plan-mult-label',
-    'plan-mult-tier-badge',
-    'plan-mult-val'
+    'plan-summary-bar', 'plan-summary-text', 'plan-summary-tier-badge',
+    'plan-summary-price-badge', 'plan-summary-price-val', 'plan-summary-price-cny', 'plan-summary-price-delta',
+    'plan-detail-card', 'plan-detail-tier-badge', 'p-det-account', 'p-det-price',
+    'direct-country-wrap', 'direct-country-trigger', 'direct-country-label',
+    'direct-region-wrap', 'direct-region-trigger', 'direct-region-label',
+    'direct-currency-wrap', 'direct-currency-trigger', 'direct-currency-label',
+    'plan-cross-region-pill', 'plan-indep-currency-pill',
+    'plan-multiplier-bar', 'plan-mult-label', 'plan-mult-tier-badge', 'plan-mult-val'
   ]) {
     dom.rootShadow.appendChild(dom.createEl('div', id));
   }
   const trig = dom.byId.get('direct-region-trigger');
   const ps = core.resolveEffectivePlanStatus(
     { status: 'identified', tierKey: 'pro', tierName: 'Google AI Pro', email: 'perf@example.com' },
-    {
-      subscriptionCountry: 'US 美国',
-      subscriptionRegion: 'US 美国',
-      region: 'US 美国',
-      priceMode: 'preset'
-    }
+    { subscriptionCountry: 'US 美国', subscriptionRegion: 'US 美国', region: 'US 美国', priceMode: 'preset' }
   );
 
   const ctrl = redesign.createPlanPageRedesignController({
@@ -911,23 +715,11 @@ test('3. plan-page-redesign：3D 滚轮按需休眠 rAF、拖拽 rect 缓存与 
   for (let i = 1; i <= 8; i++) {
     wheel.vpEl.dispatch('pointermove', { clientX: 200, clientY: 220 - i * 10, pointerId: 3 });
   }
-  assert.equal(
-    wheel._perf.rectReads,
-    1,
-    '连续拖拽 8 次 pointermove 期间必须仅调用 1 次 getBoundingClientRect'
-  );
-  assert.match(
-    wheel.dotEl.style.transform,
-    /^translate3d\(/,
-    '触控圆点必须使用 GPU translate3d 位移'
-  );
+  assert.equal(wheel._perf.rectReads, 1, '连续拖拽 8 次 pointermove 期间必须仅调用 1 次 getBoundingClientRect');
+  assert.match(wheel.dotEl.style.transform, /^translate3d\(/, '触控圆点必须使用 GPU translate3d 位移');
   assert.equal(wheel._perf.frameRenders, beforeRenders, '拖拽 pointermove 应合并入单帧 rAF 渲染');
   dom.flushRaf();
-  assert.equal(
-    wheel._perf.frameRenders,
-    beforeRenders + 1,
-    '8 次拖拽移动应合并为单帧 1 次 renderFrame'
-  );
+  assert.equal(wheel._perf.frameRenders, beforeRenders + 1, '8 次拖拽移动应合并为单帧 1 次 renderFrame');
 
   wheel.vpEl.dispatch('pointerup', { pointerId: 3 });
   let steps = 0;
@@ -955,49 +747,25 @@ test('4. plan-page-redesign：价格胶囊测宽探针复用与缓存、极值�
 
   const animator = redesign.createPriceCapsuleAnimator({ win: dom.win, doc: dom.doc });
   animator.apply({
-    badgeEl,
-    priceValEl,
-    priceCnyEl,
-    deltaEl,
-    symbol: '$',
-    num: 19.99,
-    cycle: '/月',
-    cnyText: '· ≈ ¥134.3 CNY',
-    cnyNum: 134.3,
+    badgeEl, priceValEl, priceCnyEl, deltaEl,
+    symbol: '$', num: 19.99, cycle: '/月', cnyText: '· ≈ ¥134.3 CNY', cnyNum: 134.3,
     prefs: { priceAnim: 'slot', priceMs: 300, showDelta: true },
     lang: 'zh-CN'
   });
   animator.apply({
-    badgeEl,
-    priceValEl,
-    priceCnyEl,
-    deltaEl,
-    symbol: '$',
-    num: 99.99,
-    cycle: '/月',
-    cnyText: '· ≈ ¥671.9 CNY',
-    cnyNum: 671.9,
+    badgeEl, priceValEl, priceCnyEl, deltaEl,
+    symbol: '$', num: 99.99, cycle: '/月', cnyText: '· ≈ ¥671.9 CNY', cnyNum: 671.9,
     prefs: { priceAnim: 'slot', priceMs: 300, showDelta: true },
     lang: 'zh-CN'
   });
   animator.apply({
-    badgeEl,
-    priceValEl,
-    priceCnyEl,
-    deltaEl,
-    symbol: '$',
-    num: 19.99,
-    cycle: '/月',
-    cnyText: '· ≈ ¥134.3 CNY',
-    cnyNum: 134.3,
+    badgeEl, priceValEl, priceCnyEl, deltaEl,
+    symbol: '$', num: 19.99, cycle: '/月', cnyText: '· ≈ ¥134.3 CNY', cnyNum: 134.3,
     prefs: { priceAnim: 'slot', priceMs: 300, showDelta: true },
     lang: 'zh-CN'
   });
   const st = animator.getState();
-  assert.ok(
-    st.perf.cacheHits >= 1 && st.perf.measureCalls <= 2,
-    `切回已测文本必须命中测宽缓存且无冗余测宽，实际 ${JSON.stringify(st.perf)}`
-  );
+  assert.ok(st.perf.cacheHits >= 1 && st.perf.measureCalls <= 2, `切回已测文本必须命中测宽缓存且无冗余测宽，实际 ${JSON.stringify(st.perf)}`);
   assert.equal(dom.body.children.length, 1, '应复用单个离线测宽探针而非反复创建销毁');
   animator.reset();
   assert.equal(dom.body.children.length, 0, 'reset 后应清理复用探针');
@@ -1017,10 +785,7 @@ test('4. plan-page-redesign：价格胶囊测宽探针复用与缓存、极值�
   const css = redesign.buildPlanRedesignCss();
   assert.match(css, /\.ag-pw-close-btn:focus-visible/);
   assert.match(css, /@keyframes ag-pw-enter/);
-  assert.match(
-    css,
-    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ag-pw-card[\s\S]*animation: none !important/
-  );
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ag-pw-card[\s\S]*animation: none !important/);
   assert.match(css, /#2563eb 0%, #4f46e5 48%, #7c3aed 100%/);
 });
 
@@ -1030,8 +795,7 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
   const container = dom.createEl('div', 'ext-root');
   dom.rootShadow.appendChild(container);
 
-  const longUrl =
-    'https://gateway.enterprise.internal.example.com/' + 'very-long-segment/'.repeat(18) + 'v1';
+  const longUrl = 'https://gateway.enterprise.internal.example.com/' + 'very-long-segment/'.repeat(18) + 'v1';
   const longModelId = 'org-namespace/super-ultra-long-custom-model-identifier-' + 'x'.repeat(160);
   let apiCalls = 0;
   let savedPayload = null;
@@ -1045,26 +809,8 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
         return {
           ok: true,
           entries: [
-            {
-              model: {
-                id: 'detected-alpha',
-                label: 'Detected Alpha',
-                context: 128000,
-                output: 8192,
-                effort: 'high',
-                levels: ['low', 'high']
-              }
-            },
-            {
-              model: {
-                id: 'detected-beta',
-                label: 'Detected Beta',
-                context: 256000,
-                output: 8192,
-                effort: 'medium',
-                levels: ['medium', 'high']
-              }
-            }
+            { model: { id: 'detected-alpha', label: 'Detected Alpha', context: 128000, output: 8192, effort: 'high', levels: ['low', 'high'] } },
+            { model: { id: 'detected-beta', label: 'Detected Beta', context: 256000, output: 8192, effort: 'medium', levels: ['medium', 'high'] } }
           ]
         };
       }
@@ -1072,11 +818,7 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
         savedPayload = req.save;
         return {
           ok: true,
-          config: {
-            enabled: req.save.enabled,
-            subagentRouting: req.save.subagentRouting,
-            providers: req.save.providers
-          },
+          config: { enabled: req.save.enabled, subagentRouting: req.save.subagentRouting, providers: req.save.providers },
           presets: [],
           prices: {},
           lsAttached: true,
@@ -1112,15 +854,7 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
             }
           ]
         },
-        presets: [
-          {
-            preset: 'deepseek',
-            name: 'DeepSeek',
-            protocol: 'chat',
-            baseUrl: 'https://api.deepseek.com/v1',
-            models: []
-          }
-        ],
+        presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com/v1', models: [] }],
         prices: {},
         lsAttached: mockLsAttached,
         needsLsRestart: !mockLsAttached
@@ -1137,24 +871,13 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
   ctrl.render();
   assert.equal(ctrl.getState().renderCount, 1, '无状态变化时重复 render() 必须被脏检查跳过');
   assert.equal(ctrl.getState().lastRenderSkipped, true);
-  assert.equal(
-    container.querySelector('[data-ext-field="base-url"]'),
-    baseUrlInputBefore,
-    'DOM 节点引用必须稳定'
-  );
+  assert.equal(container.querySelector('[data-ext-field="base-url"]'), baseUrlInputBefore, 'DOM 节点引用必须稳定');
   assert.equal(dom.getFocused(), baseUrlInputBefore, '输入框焦点绝不能丢失');
 
   mockLsAttached = true;
   await ctrl.load(true);
-  assert.equal(
-    ctrl.getState().renderCount,
-    1,
-    '仅 LS 连通状态变化时必须原地同步 banner，不整页重建'
-  );
-  assert.equal(
-    container.querySelector('#ctx-ext-ls-banner').classList.contains('is-connected'),
-    true
-  );
+  assert.equal(ctrl.getState().renderCount, 1, '仅 LS 连通状态变化时必须原地同步 banner，不整页重建');
+  assert.equal(container.querySelector('#ctx-ext-ls-banner').classList.contains('is-connected'), true);
   assert.equal(container.querySelector('[data-ext-field="base-url"]'), baseUrlInputBefore);
   assert.equal(dom.getFocused(), baseUrlInputBefore, 'LS 连通态刷新后输入框焦点必须保持');
 
@@ -1206,16 +929,8 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
   assert.ok(detectCb, '检测结果网格应渲染复选框');
   detectCb.checked = true;
   detectCb.dispatch('change');
-  assert.equal(
-    ctrl.getState().renderCount,
-    renderCountAfterDetect,
-    '勾选检测结果模型必须原地增量更新列表，不整页重绘'
-  );
-  assert.equal(
-    container.querySelector('.ctx-ext-detect-search'),
-    searchInp,
-    '搜索框 DOM 节点必须保持同一引用'
-  );
+  assert.equal(ctrl.getState().renderCount, renderCountAfterDetect, '勾选检测结果模型必须原地增量更新列表，不整页重绘');
+  assert.equal(container.querySelector('.ctx-ext-detect-search'), searchInp, '搜索框 DOM 节点必须保持同一引用');
   assert.equal(dom.getFocused(), searchInp, '勾选检测结果模型后搜索框焦点绝不能丢失');
 
   const protoTrig = container.querySelector('#ctx-ext-protocol-trigger');
@@ -1232,10 +947,7 @@ test('5. external-models-ui：脏检查跳过无变化重绘、抽屉/思考强�
   assert.match(extCss, /\.ctx-ext-endpoint-preview[\s\S]*text-overflow:\s*ellipsis/);
   assert.match(extCss, /\.ctx-ext-model-id[\s\S]*text-overflow:\s*ellipsis/);
   assert.match(extCss, /\.ctx-ext-provider-pill:focus-visible/);
-  assert.match(
-    extCss,
-    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ctx-ext-model-drawer[\s\S]*animation: none !important/
-  );
+  assert.match(extCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ctx-ext-model-drawer[\s\S]*animation: none !important/);
   assert.ok(apiCalls >= 3);
 });
 
@@ -1247,10 +959,6 @@ test('6. 全局门禁：三份目标源码零禁用词，且三模块均具备�
     ['external-models-ui.js', extModelsSrc]
   ]) {
     assert.equal(forbiddenRe.test(src), false, `${name} 严禁包含禁用词`);
-    assert.match(
-      src,
-      /prefers-reduced-motion:\s*reduce/,
-      `${name} 必须包含 prefers-reduced-motion: reduce 静默降级规则`
-    );
+    assert.match(src, /prefers-reduced-motion:\s*reduce/, `${name} 必须包含 prefers-reduced-motion: reduce 静默降级规则`);
   }
 });

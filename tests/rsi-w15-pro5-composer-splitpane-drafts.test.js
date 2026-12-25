@@ -30,12 +30,8 @@ function createSplitPaneMiniDom() {
       children,
       isConnected: true,
       focusCalls: 0,
-      get childElementCount() {
-        return children.length;
-      },
-      get firstElementChild() {
-        return children[0] || null;
-      },
+      get childElementCount() { return children.length; },
+      get firstElementChild() { return children[0] || null; },
       get previousElementSibling() {
         if (!this.parentElement) return null;
         const idx = this.parentElement.children.indexOf(this);
@@ -47,8 +43,8 @@ function createSplitPaneMiniDom() {
           top: nextRect.top,
           width: nextRect.width,
           height: nextRect.height,
-          right: nextRect.right ?? nextRect.left + nextRect.width,
-          bottom: nextRect.bottom ?? nextRect.top + nextRect.height
+          right: nextRect.right ?? (nextRect.left + nextRect.width),
+          bottom: nextRect.bottom ?? (nextRect.top + nextRect.height)
         };
       },
       getBoundingClientRect() {
@@ -71,7 +67,7 @@ function createSplitPaneMiniDom() {
         c.parentElement = this;
         const markConnected = (node, state) => {
           node.isConnected = state;
-          for (const ch of node.children || []) markConnected(ch, state);
+          for (const ch of (node.children || [])) markConnected(ch, state);
         };
         if (this.isConnected !== undefined) markConnected(c, this.isConnected);
         children.push(c);
@@ -90,7 +86,7 @@ function createSplitPaneMiniDom() {
         this.parentElement = null;
         const markDisconnected = (node) => {
           node.isConnected = false;
-          for (const ch of node.children || []) markDisconnected(ch);
+          for (const ch of (node.children || [])) markDisconnected(ch);
         };
         markDisconnected(this);
       },
@@ -107,29 +103,19 @@ function createSplitPaneMiniDom() {
       },
       classList: {
         add(...names) {
-          const cur = new Set(
-            String(el.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const cur = new Set(String(el.className || '').split(/\s+/).filter(Boolean));
           for (const name of names) cur.add(name);
           el.className = Array.from(cur).join(' ');
           attrs.class = el.className;
         },
         remove(...names) {
-          const cur = new Set(
-            String(el.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const cur = new Set(String(el.className || '').split(/\s+/).filter(Boolean));
           for (const name of names) cur.delete(name);
           el.className = Array.from(cur).join(' ');
           attrs.class = el.className;
         },
         contains(name) {
-          return String(el.className || '')
-            .split(/\s+/)
-            .includes(name);
+          return String(el.className || '').split(/\s+/).includes(name);
         }
       },
       addEventListener(type, fn, opts) {
@@ -147,9 +133,7 @@ function createSplitPaneMiniDom() {
           target: this,
           currentTarget: this,
           defaultPrevented: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
           stopPropagation() {},
           ...ev
         };
@@ -171,9 +155,7 @@ function createSplitPaneMiniDom() {
           button: 0,
           isTrusted: true,
           defaultPrevented: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
           stopPropagation() {}
         };
         for (const item of [...(listeners.get('click') || [])]) {
@@ -189,52 +171,27 @@ function createSplitPaneMiniDom() {
         const matchSimple = (node, expr) => {
           let p = expr.trim();
           const notMatches = [];
-          p = p
-            .replace(/:not\(([^)]+)\)/g, (_, inner) => {
-              notMatches.push(inner.trim());
-              return '';
-            })
-            .trim();
+          p = p.replace(/:not\(([^)]+)\)/g, (_, inner) => {
+            notMatches.push(inner.trim());
+            return '';
+          }).trim();
           for (const neg of notMatches) {
             if (matchSimple(node, neg)) return false;
           }
           if (!p) return notMatches.length > 0;
           if (p.startsWith('#')) return node.id === p.slice(1);
-          if (p.startsWith('.'))
-            return String(node.className || '')
-              .split(/\s+/)
-              .includes(p.slice(1));
+          if (p.startsWith('.')) return String(node.className || '').split(/\s+/).includes(p.slice(1));
           const mSub = p.match(/^(?:([a-z]+))?\[([^=\]]+)\*="([^"]+)"\]$/);
-          if (mSub)
-            return (
-              (!mSub[1] || node.tagName.toLowerCase() === mSub[1]) &&
-              String(node.getAttribute(mSub[2]) || '').includes(mSub[3])
-            );
+          if (mSub) return (!mSub[1] || node.tagName.toLowerCase() === mSub[1]) && String(node.getAttribute(mSub[2]) || '').includes(mSub[3]);
           const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
-          if (mEq)
-            return (
-              (!mEq[1] || node.tagName.toLowerCase() === mEq[1]) &&
-              node.getAttribute(mEq[2]) === mEq[3]
-            );
+          if (mEq) return (!mEq[1] || node.tagName.toLowerCase() === mEq[1]) && node.getAttribute(mEq[2]) === mEq[3];
           const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
-          if (mHas)
-            return (
-              (!mHas[1] || node.tagName.toLowerCase() === mHas[1]) &&
-              node.getAttribute(mHas[2]) != null
-            );
+          if (mHas) return (!mHas[1] || node.tagName.toLowerCase() === mHas[1]) && node.getAttribute(mHas[2]) != null;
           const mMulti = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]\[([^=\]]+)="([^"]+)"\]$/);
-          if (mMulti)
-            return (
-              (!mMulti[1] || node.tagName.toLowerCase() === mMulti[1]) &&
-              node.getAttribute(mMulti[2]) === mMulti[3] &&
-              node.getAttribute(mMulti[4]) === mMulti[5]
-            );
+          if (mMulti) return (!mMulti[1] || node.tagName.toLowerCase() === mMulti[1]) && node.getAttribute(mMulti[2]) === mMulti[3] && node.getAttribute(mMulti[4]) === mMulti[5];
           return p === node.tagName.toLowerCase();
         };
-        const parts = String(sel || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
         let cur = this;
         while (cur) {
           for (const p of parts) {
@@ -247,7 +204,7 @@ function createSplitPaneMiniDom() {
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
-          for (const ch of n.children || []) {
+          for (const ch of (n.children || [])) {
             if (ch.closest && ch.closest(sel) === ch) out.push(ch);
             walk(ch);
           }
@@ -349,10 +306,7 @@ test('parseSplitPaneRoute decodes split pane paths, focused queries, %2B encodin
   const rightUuid = '22222222-2222-4222-8222-222222222222';
 
   const splitRight = AGComposerDrafts.parseSplitPaneRoute({
-    location: {
-      pathname: `/c/${leftUuid.toUpperCase()}+${rightUuid.toUpperCase()}`,
-      search: `?focused=${rightUuid.toUpperCase()}`
-    }
+    location: { pathname: `/c/${leftUuid.toUpperCase()}+${rightUuid.toUpperCase()}`, search: `?focused=${rightUuid.toUpperCase()}` }
   });
   assert.equal(splitRight.isSplit, true);
   assert.deepEqual(splitRight.slots, [leftUuid, rightUuid]);
@@ -404,11 +358,7 @@ test('split pane unfocused ?focused=<rightUuid> pairs strictly to right editor a
   const convLeft = makeEl('div', { 'data-testid': 'conversation-view', id: 'conv-left' });
   const compLeft = makeEl('div', { class: 'surface-composer', id: 'comp-left' });
   compLeft.setRect({ left: 60, top: 720, width: 520, height: 80 });
-  const edLeft = makeEl('div', {
-    'data-lexical-editor': 'true',
-    contenteditable: 'true',
-    id: 'ed-left'
-  });
+  const edLeft = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true', id: 'ed-left' });
   const statusBarOnLeft = makeEl('div', { id: 'composer-status-bar' });
   compLeft.appendChild(edLeft);
   convLeft.appendChild(compLeft);
@@ -417,11 +367,7 @@ test('split pane unfocused ?focused=<rightUuid> pairs strictly to right editor a
   const convRight = makeEl('div', { 'data-testid': 'conversation-view', id: 'conv-right' });
   const compRight = makeEl('div', { class: 'surface-composer', id: 'comp-right' });
   compRight.setRect({ left: 860, top: 720, width: 520, height: 80 });
-  const edRight = makeEl('div', {
-    'data-lexical-editor': 'true',
-    contenteditable: 'true',
-    id: 'ed-right'
-  });
+  const edRight = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true', id: 'ed-right' });
   compRight.appendChild(edRight);
   convRight.appendChild(compRight);
 
@@ -455,14 +401,8 @@ test('split pane unfocused ?focused=<rightUuid> pairs strictly to right editor a
     debounceMs: 25,
     enableScopePoll: false,
     getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => {
-      disk.set(k, { text, updatedAt });
-      return { ok: true };
-    },
-    deleteDraftRemote: async (k) => {
-      disk.delete(k);
-      return { ok: true };
-    }
+    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
+    deleteDraftRemote: async (k) => { disk.delete(k); return { ok: true }; }
   });
   t.after(() => ctrl.dispose());
 
@@ -472,24 +412,12 @@ test('split pane unfocused ?focused=<rightUuid> pairs strictly to right editor a
   assert.equal(ctrl.getStatus().activeScopeKey, rightUuid);
   assert.equal(ctrl.getStatus().bannerVisible, true);
 
-  const rightBannerWrap = ctrl
-    .getBannerHost()
-    .shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
-  assert.equal(
-    rightBannerWrap.style.left,
-    '860px',
-    'right draft banner must anchor above right pane composer'
-  );
+  const rightBannerWrap = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
+  assert.equal(rightBannerWrap.style.left, '860px', 'right draft banner must anchor above right pane composer');
 
-  const restoreRightBtn = ctrl
-    .getBannerHost()
-    .shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
+  const restoreRightBtn = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
   restoreRightBtn.click();
-  assert.equal(
-    edRight.textContent,
-    'Right pane private draft',
-    'restoring right draft must write into right editor'
-  );
+  assert.equal(edRight.textContent, 'Right pane private draft', 'restoring right draft must write into right editor');
   assert.equal(edLeft.textContent, '', 'restoring right draft must NEVER write into left editor');
 
   win.location = {
@@ -502,18 +430,10 @@ test('split pane unfocused ?focused=<rightUuid> pairs strictly to right editor a
 
   assert.equal(ctrl.getStatus().activeScopeKey, leftUuid);
   assert.equal(ctrl.getStatus().bannerVisible, true);
-  const leftBannerWrap = ctrl
-    .getBannerHost()
-    .shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
-  assert.equal(
-    leftBannerWrap.style.left,
-    '60px',
-    'left draft banner must anchor above left pane composer'
-  );
+  const leftBannerWrap = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
+  assert.equal(leftBannerWrap.style.left, '60px', 'left draft banner must anchor above left pane composer');
 
-  const restoreLeftBtn = ctrl
-    .getBannerHost()
-    .shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
+  const restoreLeftBtn = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
   restoreLeftBtn.click();
   assert.equal(edLeft.textContent, 'Left pane private draft');
   assert.equal(edRight.textContent, 'Right pane private draft');
@@ -532,10 +452,7 @@ test('split pane never borrows sibling left editor when right pane editor is mis
   compLeft.appendChild(edLeft);
   convLeft.appendChild(compLeft);
 
-  const convRightLoading = makeEl('div', {
-    'data-testid': 'conversation-view',
-    id: 'conv-right-loading'
-  });
+  const convRightLoading = makeEl('div', { 'data-testid': 'conversation-view', id: 'conv-right-loading' });
   doc.body.appendChild(convLeft);
   doc.body.appendChild(convRightLoading);
 
@@ -562,24 +479,14 @@ test('split pane never borrows sibling left editor when right pane editor is mis
     debounceMs: 25,
     enableScopePoll: false,
     getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => {
-      disk.set(k, { text, updatedAt });
-      return { ok: true };
-    },
-    deleteDraftRemote: async (k) => {
-      disk.delete(k);
-      return { ok: true };
-    }
+    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
+    deleteDraftRemote: async (k) => { disk.delete(k); return { ok: true }; }
   });
   t.after(() => ctrl.dispose());
 
   ctrl.start();
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(
-    ctrl.getStatus().bannerVisible,
-    false,
-    'right draft banner must NOT mount on left editor while right pane is loading'
-  );
+  assert.equal(ctrl.getStatus().bannerVisible, false, 'right draft banner must NOT mount on left editor while right pane is loading');
 
   const compRight = makeEl('div', { class: 'surface-composer' });
   compRight.setRect({ left: 840, top: 700, width: 500, height: 80 });
@@ -590,26 +497,16 @@ test('split pane never borrows sibling left editor when right pane editor is mis
   ctrl.syncScope();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(ctrl.getStatus().bannerVisible, true);
-  assert.equal(
-    ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]').style
-      .left,
-    '840px'
-  );
+  assert.equal(ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]').style.left, '840px');
 
   const { doc: doc2, win: win2, makeEl: makeEl2 } = createSplitPaneMiniDom();
-  const paneDomFirst = makeEl2('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': rightUuid
-  });
+  const paneDomFirst = makeEl2('div', { 'data-testid': 'conversation-view', 'data-cascade-id': rightUuid });
   const compDomFirst = makeEl2('div', { class: 'surface-composer' });
   const edDomFirst = makeEl2('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   compDomFirst.appendChild(edDomFirst);
   paneDomFirst.appendChild(compDomFirst);
 
-  const paneDomSecond = makeEl2('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': leftUuid
-  });
+  const paneDomSecond = makeEl2('div', { 'data-testid': 'conversation-view', 'data-cascade-id': leftUuid });
   const compDomSecond = makeEl2('div', { class: 'surface-composer' });
   const edDomSecond = makeEl2('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   compDomSecond.appendChild(edDomSecond);
@@ -659,20 +556,14 @@ test('cachedConvViews short-circuits deep streaming mutations from both primary 
   };
   win.cancelAnimationFrame = () => {};
 
-  const convLeft = makeEl('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': leftUuid
-  });
+  const convLeft = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': leftUuid });
   const compLeft = makeEl('div', { class: 'surface-composer' });
   compLeft.setRect({ left: 50, top: 720, width: 520, height: 72 });
   const edLeft = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   compLeft.appendChild(edLeft);
   convLeft.appendChild(compLeft);
 
-  const convRight = makeEl('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': rightUuid
-  });
+  const convRight = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': rightUuid });
   const compRight = makeEl('div', { class: 'surface-composer' });
   compRight.setRect({ left: 820, top: 720, width: 520, height: 72 });
   const edRight = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
@@ -732,11 +623,7 @@ test('cachedConvViews short-circuits deep streaming mutations from both primary 
     { type: 'attributes', target: streamTokenSpan },
     { type: 'attributes', target: textNodeMock }
   ]);
-  assert.equal(
-    rafCount,
-    rafBeforeStreaming,
-    'secondary pane deep streaming mutations must short-circuit without scheduling banner reflow'
-  );
+  assert.equal(rafCount, rafBeforeStreaming, 'secondary pane deep streaming mutations must short-circuit without scheduling banner reflow');
 
   const turnFooterOverlay = makeEl('div', { id: 'ag-cm-turn-footer' });
   turnFooterOverlay.setRect({ left: 50, top: 684, width: 520, height: 28 });
@@ -744,18 +631,11 @@ test('cachedConvViews short-circuits deep streaming mutations from both primary 
   bodyObserver.cb([
     { type: 'childList', target: doc.body, addedNodes: [turnFooterOverlay], removedNodes: [] }
   ]);
-  assert.equal(
-    rafCount,
-    rafBeforeStreaming + 1,
-    'real overlay mutation outside conversation-view must still schedule banner reposition'
-  );
+  assert.equal(rafCount, rafBeforeStreaming + 1, 'real overlay mutation outside conversation-view must still schedule banner reposition');
   while (rafQueue.length) rafQueue.shift()();
 
   convRight.remove();
-  const convRightReplacement = makeEl('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': '99999999-2222-4222-8222-222222222222'
-  });
+  const convRightReplacement = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': '99999999-2222-4222-8222-222222222222' });
   let repCursor = convRightReplacement;
   for (let i = 0; i < 22; i += 1) {
     const nextNode = makeEl('div', { class: `rep-nest-${i}` });
@@ -772,11 +652,7 @@ test('cachedConvViews short-circuits deep streaming mutations from both primary 
     { type: 'attributes', target: repSpan },
     { type: 'childList', target: repSpan, addedNodes: [makeEl('span')], removedNodes: [] }
   ]);
-  assert.equal(
-    rafCount,
-    rafBeforeReplacementStream,
-    'newly mounted replacement secondary conversation-view must be cached and short-circuit streaming mutations'
-  );
+  assert.equal(rafCount, rafBeforeReplacementStream, 'newly mounted replacement secondary conversation-view must be cached and short-circuit streaming mutations');
 });
 
 test('attachment restore dialog blocks cancel/Escape during async reattachFiles and safely restores focus to trigger button on close', async (t) => {
@@ -805,28 +681,11 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
       this._files = [];
       this.items = { add: (f) => this._files.push(f) };
     }
-    get files() {
-      return this._files;
-    }
+    get files() { return this._files; }
   };
-  win.Blob = class {
-    constructor(parts) {
-      this.parts = parts;
-    }
-  };
-  win.File = class {
-    constructor(parts, name, opts) {
-      this.parts = parts;
-      this.name = name;
-      this.type = opts?.type || '';
-    }
-  };
-  win.Event = class {
-    constructor(type, opts) {
-      this.type = type;
-      this.bubbles = Boolean(opts?.bubbles);
-    }
-  };
+  win.Blob = class { constructor(parts) { this.parts = parts; } };
+  win.File = class { constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type || ''; } };
+  win.Event = class { constructor(type, opts) { this.type = type; this.bubbles = Boolean(opts?.bubbles); } };
 
   let readMode = 'fail';
   let releaseRead = null;
@@ -836,9 +695,7 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
   const resetReadGate = (mode) => {
     readMode = mode;
     releaseRead = null;
-    readStartedPromise = new Promise((resolve) => {
-      readStartedResolve = resolve;
-    });
+    readStartedPromise = new Promise((resolve) => { readStartedResolve = resolve; });
   };
 
   fileInput.addEventListener('change', () => {
@@ -850,14 +707,11 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
   });
 
   const disk = new Map([
-    [
-      scopeId,
-      {
-        text: 'Draft with attachment',
-        updatedAt: Date.now() - 3000,
-        files: [{ id: fileId, name: 'diagram.png', size: 4, type: 'image/png' }]
-      }
-    ]
+    [scopeId, {
+      text: 'Draft with attachment',
+      updatedAt: Date.now() - 3000,
+      files: [{ id: fileId, name: 'diagram.png', size: 4, type: 'image/png' }]
+    }]
   ]);
 
   const ctrl = AGComposerDrafts.createComposerDraftsController({
@@ -871,21 +725,13 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
     fileAcceptSettleMs: 10,
     enableScopePoll: false,
     getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => {
-      disk.set(k, { text, updatedAt });
-      return { ok: true };
-    },
-    deleteDraftRemote: async (k) => {
-      disk.delete(k);
-      return { ok: true };
-    },
+    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
+    deleteDraftRemote: async (k) => { disk.delete(k); return { ok: true }; },
     onToast: (msg, tone) => toasts.push({ msg, tone }),
     fileAction: async (req) => {
       if (req.action === 'readAttachment') {
         if (readStartedResolve) readStartedResolve();
-        await new Promise((resolve) => {
-          releaseRead = resolve;
-        });
+        await new Promise((resolve) => { releaseRead = resolve; });
         if (readMode === 'fail') return { ok: false };
         return {
           ok: true,
@@ -915,18 +761,10 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
   assert.equal(getFocusedEl(), cancelBtnIdle, 'dialog open should focus cancel button initially');
 
   const idleCancelAllowed = dialogIdle.dispatchEvent({ type: 'cancel', bubbles: false });
-  assert.equal(
-    idleCancelAllowed,
-    true,
-    'cancel event must NOT be prevented before reattachFiles starts'
-  );
+  assert.equal(idleCancelAllowed, true, 'cancel event must NOT be prevented before reattachFiles starts');
   dialogIdle.close();
   assert.equal(dialogIdle.isConnected, false, 'dialog must be removed after close');
-  assert.equal(
-    getFocusedEl(),
-    restoreBtn,
-    'closing dialog while banner stays open must return keyboard focus to restoreBtn'
-  );
+  assert.equal(getFocusedEl(), restoreBtn, 'closing dialog while banner stays open must return keyboard focus to restoreBtn');
 
   resetReadGate('fail');
   restoreBtn.click();
@@ -939,38 +777,14 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
   confirmBtnBusy.dispatchEvent({ type: 'click', isTrusted: true });
   await readStartedPromise;
 
-  assert.equal(
-    dialogBusy.getAttribute('aria-busy'),
-    'true',
-    'dialog must expose aria-busy during reattachFiles'
-  );
-  assert.equal(
-    cancelBtnBusy.disabled,
-    true,
-    'cancel button must be disabled during async reattachFiles'
-  );
-  assert.equal(
-    textOnlyBtnBusy.disabled,
-    true,
-    'text-only button must be disabled during async reattachFiles'
-  );
+  assert.equal(dialogBusy.getAttribute('aria-busy'), 'true', 'dialog must expose aria-busy during reattachFiles');
+  assert.equal(cancelBtnBusy.disabled, true, 'cancel button must be disabled during async reattachFiles');
+  assert.equal(textOnlyBtnBusy.disabled, true, 'text-only button must be disabled during async reattachFiles');
 
   const cancelWhileBusyAllowed = dialogBusy.dispatchEvent({ type: 'cancel', bubbles: false });
-  assert.equal(
-    cancelWhileBusyAllowed,
-    false,
-    'cancel event (Escape) MUST be prevented while reattachFiles is executing'
-  );
-  const escKeyAllowed = dialogBusy.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    bubbles: false
-  });
-  assert.equal(
-    escKeyAllowed,
-    false,
-    'Escape keydown MUST be prevented while reattachFiles is executing'
-  );
+  assert.equal(cancelWhileBusyAllowed, false, 'cancel event (Escape) MUST be prevented while reattachFiles is executing');
+  const escKeyAllowed = dialogBusy.dispatchEvent({ type: 'keydown', key: 'Escape', bubbles: false });
+  assert.equal(escKeyAllowed, false, 'Escape keydown MUST be prevented while reattachFiles is executing');
   assert.equal(dialogBusy.open, true, 'dialog must stay open during async reattachFiles');
 
   releaseRead();
@@ -978,11 +792,7 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
 
   assert.equal(dialogBusy.open, false, 'dialog must close once reattachFiles finishes');
   assert.equal(dialogBusy.getAttribute('aria-busy'), null);
-  assert.equal(
-    getFocusedEl(),
-    restoreBtn,
-    'after failed reattach with banner still open, focus must return safely to restoreBtn'
-  );
+  assert.equal(getFocusedEl(), restoreBtn, 'after failed reattach with banner still open, focus must return safely to restoreBtn');
   assert.ok(toasts.some((item) => item.tone === 'err'));
 
   resetReadGate('succeed');
@@ -1000,9 +810,5 @@ test('attachment restore dialog blocks cancel/Escape during async reattachFiles 
   assert.equal(dialogSuccess.open, false);
   assert.equal(editor.textContent, 'Draft with attachment');
   assert.equal(ctrl.getStatus().bannerVisible, false);
-  assert.equal(
-    getFocusedEl(),
-    editor,
-    'after successful restore, focus must stay on editor rather than jumping back to removed trigger button'
-  );
+  assert.equal(getFocusedEl(), editor, 'after successful restore, focus must stay on editor rather than jumping back to removed trigger button');
 });

@@ -51,27 +51,18 @@ test('Round 3-1: SQLite 热库+冷归档流式融合核算账号 API Value，冷
     assert.equal(writeRes.ok, true);
     assert.equal(writeRes.written, 2);
 
-    const accounts = [
-      {
-        accountScopeKey: 'cold@example.com',
-        email: 'cold@example.com',
-        quotaSnapshot: {
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                { windowKey: 'weekly', remainingFraction: 0.9, resetAtMs: nowMs + 5 * 86400 * 1000 }
-              ]
-            }
-          ]
-        }
+    const accounts = [{
+      accountScopeKey: 'cold@example.com',
+      email: 'cold@example.com',
+      quotaSnapshot: {
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          buckets: [{ windowKey: 'weekly', remainingFraction: 0.9, resetAtMs: nowMs + 5 * 86400 * 1000 }]
+        }]
       }
-    ];
+    }];
 
-    const beforeSummary = collector.computeAccountApiUsageSummary(accounts, {
-      stateDir: tmpDir,
-      nowMs
-    });
+    const beforeSummary = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(beforeSummary['cold@example.com'].totalApiCostUsd, 30.8);
     assert.equal(beforeSummary['cold@example.com'].rolling7dApiCostUsd, 4.8);
     assert.equal(beforeSummary['cold@example.com'].tokenBreakdown.cacheCreationTokens, 2_000_000);
@@ -86,15 +77,8 @@ test('Round 3-1: SQLite 热库+冷归档流式融合核算账号 API Value，冷
     assert.equal(Object.keys(hotOnly.calls).length, 1);
     assert.equal(Object.keys(coldOnly.calls).length, 1);
 
-    const afterSummary = collector.computeAccountApiUsageSummary(accounts, {
-      stateDir: tmpDir,
-      nowMs: nowMs + 60000
-    });
-    assert.equal(
-      afterSummary['cold@example.com'].totalApiCostUsd,
-      30.8,
-      '冷归档后累计 API 价值必须热冷合并零缩水'
-    );
+    const afterSummary = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs: nowMs + 60000 });
+    assert.equal(afterSummary['cold@example.com'].totalApiCostUsd, 30.8, '冷归档后累计 API 价值必须热冷合并零缩水');
     assert.equal(afterSummary['cold@example.com'].equivalentApiSpendUsd, 30.8);
     assert.equal(afterSummary['cold@example.com'].rolling7dApiCostUsd, 4.8);
     assert.equal(afterSummary['cold@example.com'].cacheSavingsUsd, 43.7);
@@ -114,44 +98,31 @@ test('Round 3-2: 损坏的 .sqlite 账本文件优雅降级回退 JSON 账本，
     const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
 
     fs.writeFileSync(sqlitePath, 'NOT_A_VALID_SQLITE_DATABASE_HEADER_CORRUPT_BYTES', 'utf8');
-    fs.writeFileSync(
-      ledgerJsonPath,
-      JSON.stringify({
-        version: '1.0.0',
-        updatedAt: new Date(nowMs).toISOString(),
-        calls: {
-          fallback_call_1: {
-            callId: 'fallback_call_1',
-            accountScopeKey: 'fallback@example.com',
-            model: 'gemini-4-neon',
-            inputTokens: 1_000_000,
-            outputTokens: 100_000,
-            timestampMs: nowMs - 1800 * 1000
-          }
+    fs.writeFileSync(ledgerJsonPath, JSON.stringify({
+      version: '1.0.0',
+      updatedAt: new Date(nowMs).toISOString(),
+      calls: {
+        fallback_call_1: {
+          callId: 'fallback_call_1',
+          accountScopeKey: 'fallback@example.com',
+          model: 'gemini-4-neon',
+          inputTokens: 1_000_000,
+          outputTokens: 100_000,
+          timestampMs: nowMs - 1800 * 1000
         }
-      }),
-      'utf8'
-    );
+      }
+    }), 'utf8');
 
     assert.equal(storage.readSqliteLedgerAllSync(ledgerJsonPath), null);
     const streamRes = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {});
     assert.equal(streamRes.ok, false);
 
-    const accounts = [
-      {
-        accountScopeKey: 'fallback@example.com',
-        email: 'fallback@example.com',
-        quotaSnapshot: { pools: [] }
-      }
-    ];
+    const accounts = [{ accountScopeKey: 'fallback@example.com', email: 'fallback@example.com', quotaSnapshot: { pools: [] } }];
     const sum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(sum['fallback@example.com'].totalApiCostUsd, 4.5);
     assert.equal(sum['fallback@example.com'].callCount, 1);
     assert.equal(sum['fallback@example.com'].partialHistory, false);
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(sum['fallback@example.com'], 'coldArchiveError'),
-      false
-    );
+    assert.equal(Object.prototype.hasOwnProperty.call(sum['fallback@example.com'], 'coldArchiveError'), false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -197,26 +168,15 @@ test('Round 3-3: 损坏冷归档文件向存储流、账号汇总与窗口汇总
     assert.equal(absentCallRes.coldError, null);
     assert.equal(absentCallRes.scanned, 1);
 
-    const accounts = [
-      {
-        accountScopeKey: 'partial@example.com',
-        email: 'partial@example.com',
-        quotaSnapshot: { pools: [] }
-      }
-    ];
+    const accounts = [{
+      accountScopeKey: 'partial@example.com',
+      email: 'partial@example.com',
+      quotaSnapshot: { pools: [] }
+    }];
 
-    const healthyAccountSum = collector.computeAccountApiUsageSummary(accounts, {
-      stateDir: tmpDir,
-      nowMs
-    });
+    const healthyAccountSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(healthyAccountSum['partial@example.com'].partialHistory, false);
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(
-        healthyAccountSum['partial@example.com'],
-        'coldArchiveError'
-      ),
-      false
-    );
+    assert.equal(Object.prototype.hasOwnProperty.call(healthyAccountSum['partial@example.com'], 'coldArchiveError'), false);
     assert.equal(healthyAccountSum['partial@example.com'].totalTokens, 1500);
     assert.equal(healthyAccountSum['partial@example.com'].totalApiCostUsd, 0.1);
 
@@ -245,9 +205,7 @@ test('Round 3-3: 损坏冷归档文件向存储流、账号汇总与窗口汇总
     assert.equal(corruptCallRes.scanned, 1);
 
     // Strict requireColdArchive: true must fail ok when cold archive is corrupt
-    const strictCallRes = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {}, {
-      requireColdArchive: true
-    });
+    const strictCallRes = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {}, { requireColdArchive: true });
     assert.equal(strictCallRes.ok, false);
     assert.equal(strictCallRes.hotOk, true);
     assert.equal(strictCallRes.coldOk, false);
@@ -256,9 +214,7 @@ test('Round 3-3: 损坏冷归档文件向存储流、账号汇总与窗口汇总
     assert.ok(strictCallRes.coldError && strictCallRes.coldError.length > 0);
 
     // includeColdArchive: false must NOT report coldArchiveFailed
-    const noColdCallRes = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {}, {
-      includeColdArchive: false
-    });
+    const noColdCallRes = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {}, { includeColdArchive: false });
     assert.equal(noColdCallRes.ok, true);
     assert.equal(noColdCallRes.hasColdArchive, false);
     assert.equal(noColdCallRes.coldArchiveFailed, false);
@@ -299,10 +255,7 @@ test('Round 3-3: 损坏冷归档文件向存储流、账号汇总与窗口汇总
     assert.equal(strictWinRes.coldArchiveFailed, true);
 
     // Account summary & window summary return hot totals + partialHistory: true + coldArchiveError
-    const partialAccountSum = collector.computeAccountApiUsageSummary(accounts, {
-      stateDir: tmpDir,
-      nowMs: nowMs + 60000
-    });
+    const partialAccountSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs: nowMs + 60000 });
     assert.equal(partialAccountSum['partial@example.com'].totalTokens, 1500);
     assert.equal(partialAccountSum['partial@example.com'].totalApiCostUsd, 0.1);
     assert.equal(partialAccountSum['partial@example.com'].callCount, 1);
@@ -337,43 +290,30 @@ test('Round 3-4: 热库回退 JSON 分支下损坏冷归档同样透传 partialH
 
     fs.writeFileSync(hotSqlPath, 'CORRUPT_HOT_SQLITE', 'utf8');
     fs.writeFileSync(coldSqlPath, 'CORRUPT_COLD_SQLITE', 'utf8');
-    fs.writeFileSync(
-      ledgerJsonPath,
-      JSON.stringify({
-        version: '1.0.0',
-        updatedAt: new Date(nowMs).toISOString(),
-        calls: {
-          json_hot_call: {
-            callId: 'json_hot_call',
-            accountScopeKey: 'fallback-cold@example.com',
-            model: 'gemini-4-neon',
-            inputTokens: 1000,
-            outputTokens: 500,
-            totalTokens: 1500,
-            costUSD: 0.1,
-            isPriced: true,
-            timestampMs: nowMs - 1800 * 1000
-          }
+    fs.writeFileSync(ledgerJsonPath, JSON.stringify({
+      version: '1.0.0',
+      updatedAt: new Date(nowMs).toISOString(),
+      calls: {
+        json_hot_call: {
+          callId: 'json_hot_call',
+          accountScopeKey: 'fallback-cold@example.com',
+          model: 'gemini-4-neon',
+          inputTokens: 1000,
+          outputTokens: 500,
+          totalTokens: 1500,
+          costUSD: 0.1,
+          isPriced: true,
+          timestampMs: nowMs - 1800 * 1000
         }
-      }),
-      'utf8'
-    );
-
-    const accounts = [
-      {
-        accountScopeKey: 'fallback-cold@example.com',
-        email: 'fallback-cold@example.com',
-        quotaSnapshot: { pools: [] }
       }
-    ];
+    }), 'utf8');
+
+    const accounts = [{ accountScopeKey: 'fallback-cold@example.com', email: 'fallback-cold@example.com', quotaSnapshot: { pools: [] } }];
     const accSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(accSum['fallback-cold@example.com'].totalTokens, 1500);
     assert.equal(accSum['fallback-cold@example.com'].totalApiCostUsd, 0.1);
     assert.equal(accSum['fallback-cold@example.com'].partialHistory, true);
-    assert.ok(
-      accSum['fallback-cold@example.com'].coldArchiveError &&
-        accSum['fallback-cold@example.com'].coldArchiveError.length > 0
-    );
+    assert.ok(accSum['fallback-cold@example.com'].coldArchiveError && accSum['fallback-cold@example.com'].coldArchiveError.length > 0);
 
     const winSum = collector.summarizeAccountWindowUsage({
       agDir: tmpDir,
@@ -434,25 +374,10 @@ test('Round 3-5: 健康冷归档下 partialHistory 为 false 且不含 coldArchi
     assert.equal(archRes.ok, true);
     assert.equal(archRes.archivedCount, 1);
 
-    const accounts = [
-      {
-        accountScopeKey: 'cli-cold@example.com',
-        email: 'cli-cold@example.com',
-        quotaSnapshot: { pools: [] }
-      }
-    ];
-    const healthyAccSum = collector.computeAccountApiUsageSummary(accounts, {
-      stateDir: tmpDir,
-      nowMs
-    });
+    const accounts = [{ accountScopeKey: 'cli-cold@example.com', email: 'cli-cold@example.com', quotaSnapshot: { pools: [] } }];
+    const healthyAccSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(healthyAccSum['cli-cold@example.com'].partialHistory, false);
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(
-        healthyAccSum['cli-cold@example.com'],
-        'coldArchiveError'
-      ),
-      false
-    );
+    assert.equal(Object.prototype.hasOwnProperty.call(healthyAccSum['cli-cold@example.com'], 'coldArchiveError'), false);
 
     const healthyWinSum = collector.summarizeAccountWindowUsage({
       agDir: tmpDir,
@@ -597,10 +522,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     const recoveredFromDirCli = await cliMonitor.queryCliUsage(baseOpts);
     assert.equal(recoveredFromDirCli.ok, true);
     assert.equal(recoveredFromDirCli.partialHistory, false);
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(recoveredFromDirCli, 'coldArchiveError'),
-      false
-    );
+    assert.equal(Object.prototype.hasOwnProperty.call(recoveredFromDirCli, 'coldArchiveError'), false);
     assert.equal(recoveredFromDirCli.totals.totalTokens, 7500);
 
     // 3. Inject EACCES on statSync for the archive path (cross-platform deterministic check)
@@ -612,10 +534,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
       }
       return fs.statSync(p);
     };
-    const eaccesCli1 = await cliMonitor.queryCliUsage({
-      ...baseOpts,
-      _coldArchiveStatSync: eaccesStatSync
-    });
+    const eaccesCli1 = await cliMonitor.queryCliUsage({ ...baseOpts, _coldArchiveStatSync: eaccesStatSync });
     assert.equal(eaccesCli1.ok, true);
     assert.equal(eaccesCli1.partialHistory, true);
     assert.equal(eaccesCli1.coldArchiveFile, 'pricing_ledger_v1.cold-archive.sqlite');
@@ -626,10 +545,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     assert.ok(eaccesCliText.includes('pricing_ledger_v1.cold-archive.sqlite'));
 
     // Repeat query under EACCES: must still report partialHistory
-    const eaccesCli2 = await cliMonitor.queryCliUsage({
-      ...baseOpts,
-      _coldArchiveStatSync: eaccesStatSync
-    });
+    const eaccesCli2 = await cliMonitor.queryCliUsage({ ...baseOpts, _coldArchiveStatSync: eaccesStatSync });
     assert.equal(eaccesCli2.partialHistory, true);
     assert.match(eaccesCli2.coldArchiveError || '', /EACCES/i);
 
@@ -637,18 +553,11 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     const recoveredFromEaccesCli = await cliMonitor.queryCliUsage(baseOpts);
     assert.equal(recoveredFromEaccesCli.ok, true);
     assert.equal(recoveredFromEaccesCli.partialHistory, false);
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(recoveredFromEaccesCli, 'coldArchiveError'),
-      false
-    );
+    assert.equal(Object.prototype.hasOwnProperty.call(recoveredFromEaccesCli, 'coldArchiveError'), false);
     assert.equal(recoveredFromEaccesCli.totals.totalTokens, 7500);
 
     // 4. On non-root POSIX, also verify real OS EACCES via chmod 0o000 symlink target (zero mocking)
-    if (
-      process.platform !== 'win32' &&
-      typeof process.getuid === 'function' &&
-      process.getuid() !== 0
-    ) {
+    if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
       lockedDir = path.join(tmpDir, 'locked-cold-dir');
       fs.mkdirSync(lockedDir);
       const targetColdPath = path.join(lockedDir, 'real-cold.sqlite');
@@ -672,17 +581,8 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
       assert.equal(osEaccesStream.coldArchiveFailed, true);
       assert.match(osEaccesStream.coldError || '', /EACCES/i);
 
-      const accounts = [
-        {
-          accountScopeKey: 'preopen@example.com',
-          email: 'preopen@example.com',
-          quotaSnapshot: { pools: [] }
-        }
-      ];
-      const osEaccesAccSum = collector.computeAccountApiUsageSummary(accounts, {
-        stateDir: tmpDir,
-        nowMs: nowMs + 60000
-      });
+      const accounts = [{ accountScopeKey: 'preopen@example.com', email: 'preopen@example.com', quotaSnapshot: { pools: [] } }];
+      const osEaccesAccSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs: nowMs + 60000 });
       assert.equal(osEaccesAccSum['preopen@example.com'].partialHistory, true);
       assert.match(osEaccesAccSum['preopen@example.com'].coldArchiveError || '', /EACCES/i);
 
@@ -705,9 +605,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     }
   } finally {
     if (lockedDir) {
-      try {
-        fs.chmodSync(lockedDir, 0o700);
-      } catch {}
+      try { fs.chmodSync(lockedDir, 0o700); } catch { }
     }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

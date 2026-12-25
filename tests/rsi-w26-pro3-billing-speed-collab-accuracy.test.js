@@ -12,8 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const speedCompareMod = require('../src/renderer/model-speed-compare');
 
 const createUsageBillingCenter = new Function(
-  fs.readFileSync(path.join(ROOT, 'src/renderer/usage-billing-center.js'), 'utf8') +
-    '; return createUsageBillingCenter;'
+  fs.readFileSync(path.join(ROOT, 'src/renderer/usage-billing-center.js'), 'utf8') + '; return createUsageBillingCenter;'
 )();
 
 function loadAgentCollabHubModule(winObj) {
@@ -48,24 +47,11 @@ function createFakeBillingDom() {
   const winListeners = new Map();
 
   class FakeClassList {
-    constructor(el) {
-      this.el = el;
-    }
-    _list() {
-      return String(this.el._className || '')
-        .split(/\s+/)
-        .filter(Boolean);
-    }
-    _set(arr) {
-      this.el._className = Array.from(new Set(arr)).join(' ');
-    }
-    add(...cls) {
-      this._set([...this._list(), ...cls]);
-    }
-    remove(...cls) {
-      const drop = new Set(cls);
-      this._set(this._list().filter((c) => !drop.has(c)));
-    }
+    constructor(el) { this.el = el; }
+    _list() { return String(this.el._className || '').split(/\s+/).filter(Boolean); }
+    _set(arr) { this.el._className = Array.from(new Set(arr)).join(' '); }
+    add(...cls) { this._set([...this._list(), ...cls]); }
+    remove(...cls) { const drop = new Set(cls); this._set(this._list().filter(c => !drop.has(c))); }
     toggle(c, force) {
       const has = this._list().includes(c);
       const next = force !== undefined ? Boolean(force) : !has;
@@ -73,42 +59,38 @@ function createFakeBillingDom() {
       else this.remove(c);
       return next;
     }
-    contains(c) {
-      return this._list().includes(c);
-    }
+    contains(c) { return this._list().includes(c); }
   }
 
   function matchSimple(el, sel) {
     if (!el || el.nodeType !== 1) return false;
-    return String(sel)
-      .split(',')
-      .some((part) => {
-        const s = part.trim();
-        if (!s) return false;
-        let rest = s;
-        const tagM = rest.match(/^[a-zA-Z][a-zA-Z0-9_-]*/);
-        if (tagM) {
-          if (el.tagName !== tagM[0].toUpperCase()) return false;
-          rest = rest.slice(tagM[0].length);
+    return String(sel).split(',').some((part) => {
+      const s = part.trim();
+      if (!s) return false;
+      let rest = s;
+      const tagM = rest.match(/^[a-zA-Z][a-zA-Z0-9_-]*/);
+      if (tagM) {
+        if (el.tagName !== tagM[0].toUpperCase()) return false;
+        rest = rest.slice(tagM[0].length);
+      }
+      const clsMatches = [...rest.matchAll(/\.([a-zA-Z0-9_-]+)/g)];
+      for (const m of clsMatches) {
+        if (!el.classList.contains(m[1])) return false;
+      }
+      rest = rest.replace(/\.[a-zA-Z0-9_-]+/g, '');
+      const attrMatches = [...rest.matchAll(/\[([^\]=]+)(?:=["']?([^"'\]]*)["']?)?\]/g)];
+      for (const m of attrMatches) {
+        const k = m[1].trim();
+        const v = m[2];
+        const cur = el.getAttribute(k);
+        if (v !== undefined) {
+          if (cur !== v) return false;
+        } else if (cur === null) {
+          return false;
         }
-        const clsMatches = [...rest.matchAll(/\.([a-zA-Z0-9_-]+)/g)];
-        for (const m of clsMatches) {
-          if (!el.classList.contains(m[1])) return false;
-        }
-        rest = rest.replace(/\.[a-zA-Z0-9_-]+/g, '');
-        const attrMatches = [...rest.matchAll(/\[([^\]=]+)(?:=["']?([^"'\]]*)["']?)?\]/g)];
-        for (const m of attrMatches) {
-          const k = m[1].trim();
-          const v = m[2];
-          const cur = el.getAttribute(k);
-          if (v !== undefined) {
-            if (cur !== v) return false;
-          } else if (cur === null) {
-            return false;
-          }
-        }
-        return true;
-      });
+      }
+      return true;
+    });
   }
 
   class FakeElement {
@@ -136,12 +118,8 @@ function createFakeBillingDom() {
       this.isConnected = true;
       this.focused = false;
     }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-    }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); }
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -150,30 +128,21 @@ function createFakeBillingDom() {
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentElement.children.length
-        ? this.parentElement.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
     }
     get textContent() {
-      return this.children.length
-        ? this.children.map((c) => c.textContent).join('')
-        : this._textContent;
+      return this.children.length ? this.children.map(c => c.textContent).join('') : this._textContent;
     }
     set textContent(v) {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       this.children = [];
       this._textContent = '';
-      const cleaned = this._innerHTML.replace(
-        /<style\b[^>]*>[\s\S]*?<\/style>/gi,
-        '<style></style>'
-      );
+      const cleaned = this._innerHTML.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '<style></style>');
       const stack = [this];
       const tokenRe = /<\/([a-zA-Z0-9_-]+)\s*>|<([a-zA-Z0-9_-]+)([^>]*?)(\/?)>|([^<]+)/g;
       const voidTags = new Set(['INPUT', 'IMG', 'BR', 'HR', 'META', 'LINK']);
@@ -193,14 +162,7 @@ function createFakeBillingDom() {
           const attrRe = /([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
           let am;
           while ((am = attrRe.exec(attrs)) !== null) {
-            const val =
-              am[2] !== undefined
-                ? am[2]
-                : am[3] !== undefined
-                  ? am[3]
-                  : am[4] !== undefined
-                    ? am[4]
-                    : '';
+            const val = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
             el.setAttribute(am[1], val);
           }
           stack[stack.length - 1].appendChild(el);
@@ -224,12 +186,8 @@ function createFakeBillingDom() {
       if (k === 'class') return this._className || null;
       return this._attrs.has(k) ? this._attrs.get(k) : null;
     }
-    hasAttribute(k) {
-      return this._attrs.has(k);
-    }
-    removeAttribute(k) {
-      this._attrs.delete(k);
-    }
+    hasAttribute(k) { return this._attrs.has(k); }
+    removeAttribute(k) { this._attrs.delete(k); }
     appendChild(child) {
       if (child.parentElement) child.parentElement.removeChild(child);
       child.parentElement = this;
@@ -258,9 +216,7 @@ function createFakeBillingDom() {
       }
       return false;
     }
-    matches(sel) {
-      return matchSimple(this, sel);
-    }
+    matches(sel) { return matchSimple(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -280,23 +236,9 @@ function createFakeBillingDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    focus() {
-      this.focused = true;
-      this.ownerDocument.activeElement = this;
-    }
-    getBoundingClientRect() {
-      return {
-        left: 0,
-        top: 0,
-        width: this.clientWidth,
-        height: this.clientHeight,
-        right: this.clientWidth,
-        bottom: this.clientHeight
-      };
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    focus() { this.focused = true; this.ownerDocument.activeElement = this; }
+    getBoundingClientRect() { return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight, right: this.clientWidth, bottom: this.clientHeight }; }
     getContext() {
       return {
         clearRect() {},
@@ -341,12 +283,8 @@ function createFakeBillingDom() {
         bubbles: raw.bubbles !== false,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       let cur = this;
       while (cur) {
@@ -379,15 +317,8 @@ function createFakeBillingDom() {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) {
-      winListeners.get(t)?.delete(fn);
-    },
-    getComputedStyle: () => ({
-      color: '#ececef',
-      fontFamily: 'system-ui',
-      backgroundColor: '#191919',
-      getPropertyValue: () => ''
-    })
+    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+    getComputedStyle: () => ({ color: '#ececef', fontFamily: 'system-ui', backgroundColor: '#191919', getPropertyValue: () => '' })
   };
 
   const doc = {
@@ -400,9 +331,7 @@ function createFakeBillingDom() {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) {
-      docListeners.get(t)?.delete(fn);
-    }
+    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); }
   };
   win.document = doc;
   return { doc, win, FakeElement };
@@ -419,24 +348,11 @@ function createSpeedMockDom(opts = {}) {
   const viewportWidth = Number(opts.width || 1200);
 
   class MockClassList {
-    constructor(el) {
-      this.el = el;
-    }
-    _list() {
-      return String(this.el._attrs.class || '')
-        .split(/\s+/)
-        .filter(Boolean);
-    }
-    _save(arr) {
-      this.el._attrs.class = Array.from(new Set(arr)).join(' ');
-    }
-    add(...cls) {
-      this._save([...this._list(), ...cls]);
-    }
-    remove(...cls) {
-      const rm = new Set(cls);
-      this._save(this._list().filter((c) => !rm.has(c)));
-    }
+    constructor(el) { this.el = el; }
+    _list() { return String(this.el._attrs.class || '').split(/\s+/).filter(Boolean); }
+    _save(arr) { this.el._attrs.class = Array.from(new Set(arr)).join(' '); }
+    add(...cls) { this._save([...this._list(), ...cls]); }
+    remove(...cls) { const rm = new Set(cls); this._save(this._list().filter((c) => !rm.has(c))); }
     toggle(c, force) {
       const has = this._list().includes(c);
       const next = force !== undefined ? Boolean(force) : !has;
@@ -444,9 +360,7 @@ function createSpeedMockDom(opts = {}) {
       else this.remove(c);
       return next;
     }
-    contains(c) {
-      return this._list().includes(c);
-    }
+    contains(c) { return this._list().includes(c); }
   }
 
   function matchSingleSelector(el, sel) {
@@ -483,44 +397,31 @@ function createSpeedMockDom(opts = {}) {
   }
 
   function matchSelector(el, selector) {
-    return String(selector || '')
-      .split(',')
-      .some((group) => {
-        const parts = group.trim().split(/\s+/).filter(Boolean);
-        if (!parts.length) return false;
-        if (!matchSingleSelector(el, parts[parts.length - 1])) return false;
-        let cur = el.parentElement;
-        for (let i = parts.length - 2; i >= 0; i -= 1) {
-          let ok = false;
-          while (cur) {
-            if (matchSingleSelector(cur, parts[i])) {
-              ok = true;
-              cur = cur.parentElement;
-              break;
-            }
+    return String(selector || '').split(',').some((group) => {
+      const parts = group.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return false;
+      if (!matchSingleSelector(el, parts[parts.length - 1])) return false;
+      let cur = el.parentElement;
+      for (let i = parts.length - 2; i >= 0; i -= 1) {
+        let ok = false;
+        while (cur) {
+          if (matchSingleSelector(cur, parts[i])) {
+            ok = true;
             cur = cur.parentElement;
+            break;
           }
-          if (!ok) return false;
+          cur = cur.parentElement;
         }
-        return true;
-      });
+        if (!ok) return false;
+      }
+      return true;
+    });
   }
 
   function parseHtmlInto(parent, html, doc) {
     const stack = [parent];
     const tokenRe = /<\/([a-zA-Z0-9_-]+)\s*>|<([a-zA-Z0-9_-]+)([^>]*?)(\/?)>|([^<]+)/g;
-    const voidTags = new Set([
-      'INPUT',
-      'IMG',
-      'BR',
-      'HR',
-      'META',
-      'LINK',
-      'PATH',
-      'LINE',
-      'CIRCLE',
-      'RECT'
-    ]);
+    const voidTags = new Set(['INPUT', 'IMG', 'BR', 'HR', 'META', 'LINK', 'PATH', 'LINE', 'CIRCLE', 'RECT']);
     let m;
     while ((m = tokenRe.exec(html)) !== null) {
       if (m[1]) {
@@ -537,14 +438,7 @@ function createSpeedMockDom(opts = {}) {
         const attrRe = /([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
         let am;
         while ((am = attrRe.exec(attrs)) !== null) {
-          const val =
-            am[2] !== undefined
-              ? am[2]
-              : am[3] !== undefined
-                ? am[3]
-                : am[4] !== undefined
-                  ? am[4]
-                  : '';
+          const val = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
           el.setAttribute(am[1], val);
         }
         stack[stack.length - 1].appendChild(el);
@@ -567,15 +461,9 @@ function createSpeedMockDom(opts = {}) {
       this._innerHTML = '';
       this.style = {
         _props: {},
-        setProperty(k, v) {
-          this._props[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._props[k] || '';
-        },
-        removeProperty(k) {
-          delete this._props[k];
-        }
+        setProperty(k, v) { this._props[k] = String(v); },
+        getPropertyValue(k) { return this._props[k] || ''; },
+        removeProperty(k) { delete this._props[k]; }
       };
       this.dataset = {};
       this.hidden = false;
@@ -587,37 +475,21 @@ function createSpeedMockDom(opts = {}) {
       this._listeners = new Map();
       this.classList = new MockClassList(this);
     }
-    get id() {
-      return this._attrs.id || '';
-    }
-    set id(v) {
-      this._attrs.id = String(v || '');
-    }
-    get className() {
-      return this._attrs.class || '';
-    }
-    set className(v) {
-      this._attrs.class = String(v || '');
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
+    get id() { return this._attrs.id || ''; }
+    set id(v) { this._attrs.id = String(v || ''); }
+    get className() { return this._attrs.class || ''; }
+    set className(v) { this._attrs.class = String(v || ''); }
+    get firstChild() { return this.children[0] || null; }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        )
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) return true;
         cur = cur.parentElement;
       }
       return false;
     }
     get textContent() {
-      if (this.children.length)
-        return (this._textContent || '') + this.children.map((c) => c.textContent).join('');
+      if (this.children.length) return (this._textContent || '') + this.children.map((c) => c.textContent).join('');
       return this._textContent;
     }
     set textContent(v) {
@@ -625,9 +497,7 @@ function createSpeedMockDom(opts = {}) {
       this._innerHTML = '';
       this._textContent = String(v == null ? '' : v);
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(html) {
       this._innerHTML = String(html == null ? '' : html);
       this.children = [];
@@ -638,15 +508,9 @@ function createSpeedMockDom(opts = {}) {
       this._attrs[String(k)] = String(v);
       if (k === 'value') this.value = String(v);
     }
-    getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
-    }
-    hasAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this._attrs, k);
-    }
-    removeAttribute(k) {
-      delete this._attrs[k];
-    }
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; }
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); }
+    removeAttribute(k) { delete this._attrs[k]; }
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.parentElement.removeChild(child);
@@ -671,9 +535,7 @@ function createSpeedMockDom(opts = {}) {
       }
       return child;
     }
-    remove() {
-      if (this.parentElement) this.parentElement.removeChild(this);
-    }
+    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
     contains(node) {
       let cur = node;
       while (cur) {
@@ -682,9 +544,7 @@ function createSpeedMockDom(opts = {}) {
       }
       return false;
     }
-    matches(sel) {
-      return matchSelector(this, sel);
-    }
+    matches(sel) { return matchSelector(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -704,16 +564,12 @@ function createSpeedMockDom(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this._listeners.get(type)?.delete(fn);
-    }
+    removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
     dispatchEvent(ev) {
       const event = {
         type: ev?.type || 'click',
@@ -725,12 +581,8 @@ function createSpeedMockDom(opts = {}) {
         pointerId: ev?.pointerId,
         key: ev?.key || '',
         bubbles: ev?.bubbles !== false,
-        stopPropagation() {
-          this._stopped = true;
-        },
-        preventDefault() {
-          this._prevented = true;
-        }
+        stopPropagation() { this._stopped = true; },
+        preventDefault() { this._prevented = true; }
       };
       let cur = this;
       while (cur) {
@@ -744,28 +596,15 @@ function createSpeedMockDom(opts = {}) {
       }
       return event;
     }
-    click() {
-      return this.dispatchEvent({ type: 'click', target: this });
-    }
-    getBoundingClientRect() {
-      return {
-        left: 0,
-        top: 0,
-        width: viewportWidth,
-        height: 24,
-        right: viewportWidth,
-        bottom: 24
-      };
-    }
+    click() { return this.dispatchEvent({ type: 'click', target: this }); }
+    getBoundingClientRect() { return { left: 0, top: 0, width: viewportWidth, height: 24, right: viewportWidth, bottom: 24 }; }
   }
 
   const doc = {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return new MockElement(tag, doc);
-    },
+    createElement(tag) { return new MockElement(tag, doc); },
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`) || null;
     },
@@ -773,9 +612,7 @@ function createSpeedMockDom(opts = {}) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    }
+    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); }
   };
   doc.documentElement = new MockElement('html', doc);
   doc.head = new MockElement('head', doc);
@@ -792,9 +629,7 @@ function createSpeedMockDom(opts = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
       if (set) {
@@ -806,17 +641,13 @@ function createSpeedMockDom(opts = {}) {
       activeRafs.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      activeRafs.delete(id);
-    },
+    cancelAnimationFrame(id) { activeRafs.delete(id); },
     setTimeout(cb, ms) {
       const id = timerSeq++;
       activeTimers.set(id, { cb, fireAt: nowMs + Math.max(0, Number(ms) || 0) });
       return id;
     },
-    clearTimeout(id) {
-      activeTimers.delete(id);
-    }
+    clearTimeout(id) { activeTimers.delete(id); }
   };
 
   function flushRafs() {
@@ -866,45 +697,28 @@ function createCollabSvgDom() {
       this._textContent = '';
       this.classList = {
         add: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           cls.forEach((c) => c && set.add(c));
           this.className = Array.from(set).join(' ');
         },
         remove: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           cls.forEach((c) => set.delete(c));
           this.className = Array.from(set).join(' ');
         },
         toggle: (c, force) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           const next = force !== undefined ? Boolean(force) : !set.has(c);
           if (next) set.add(c);
           else set.delete(c);
           this.className = Array.from(set).join(' ');
           return next;
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
     }
     get textContent() {
-      return this.children.length
-        ? this._textContent + this.children.map((c) => c.textContent).join('')
-        : this._textContent;
+      return this.children.length ? this._textContent + this.children.map((c) => c.textContent).join('') : this._textContent;
     }
     set textContent(v) {
       this._textContent = String(v ?? '');
@@ -918,9 +732,7 @@ function createCollabSvgDom() {
       if (k === 'class') return this.className;
       return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
     }
-    removeAttribute(k) {
-      this.attributes.delete(String(k));
-    }
+    removeAttribute(k) { this.attributes.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       if (child.nodeType === 11) {
@@ -945,16 +757,12 @@ function createCollabSvgDom() {
       }
       return false;
     }
-    getRootNode() {
-      return this.ownerDocument;
-    }
+    getRootNode() { return this.ownerDocument; }
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    }
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
     querySelectorAll(sel) {
       const out = [];
       const walk = (n) => {
@@ -966,9 +774,7 @@ function createCollabSvgDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   }
 
   function matchesAttrOrTag(el, sel) {
@@ -1066,7 +872,7 @@ test('R26-05: usage-billing-center cleans compound effort suffixes without trunc
   const rows = api.ledger(raw, { accountScopeKey: 'acct_test' });
   assert.equal(rows.length, 5);
   assert.deepEqual(
-    rows.map((r) => r.effort),
+    rows.map(r => r.effort),
     ['xhigh', 'light', 'light', 'light', 'high']
   );
 
@@ -1078,11 +884,7 @@ test('R26-05: usage-billing-center cleans compound effort suffixes without trunc
   assert.equal(byModel.totals.get('Gemini 3.8 Flash'), 300);
   assert.equal(byModel.totals.get('Gemini 3.5 Flash'), 240 + 180);
   for (const key of byModel.keys) {
-    assert.equal(
-      key.includes('(') && !key.includes(')'),
-      false,
-      `model family key must not have unclosed parens: ${key}`
-    );
+    assert.equal(key.includes('(') && !key.includes(')'), false, `model family key must not have unclosed parens: ${key}`);
   }
 });
 
@@ -1090,10 +892,7 @@ test('R26-05: usage-billing-center guards Escape against IME composition and sto
   const { doc, win } = createFakeBillingDom();
   const prevResizeObserver = globalThis.ResizeObserver;
   const prevGetComputedStyle = globalThis.getComputedStyle;
-  globalThis.ResizeObserver = class {
-    observe() {}
-    disconnect() {}
-  };
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
   globalThis.getComputedStyle = win.getComputedStyle;
   let api = null;
   let mounted = null;
@@ -1116,13 +915,7 @@ test('R26-05: usage-billing-center guards Escape against IME composition and sto
         accounts: [{ isActive: true, accountScopeKey: 'acct_1', email: 'a@example.com' }],
         raw: {
           usageBilling: {
-            labels: [
-              'acct_1',
-              'sess-1',
-              'Gemini 4 Neon (Extra High)',
-              'Extra High',
-              'shared_gemini_main'
-            ],
+            labels: ['acct_1', 'sess-1', 'Gemini 4 Neon (Extra High)', 'Extra High', 'shared_gemini_main'],
             calls: [[Date.now(), 0, 1, 2, 3, 4, 1, 100, 200, 300, 0.05]]
           }
         },
@@ -1220,8 +1013,7 @@ test('R26-05: usage-billing-center guards Escape against IME composition and sto
   }
 
   const src = fs.readFileSync(path.join(ROOT, 'src/renderer/usage-billing-center.js'), 'utf8');
-  const canvasKeydowns =
-    src.match(/c\.onkeydown\s*=\s*e\s*=>\s*\{[\s\S]*?if\s*\(e\.key === 'Escape'\)/g) || [];
+  const canvasKeydowns = src.match(/c\.onkeydown\s*=\s*e\s*=>\s*\{[\s\S]*?if\s*\(e\.key === 'Escape'\)/g) || [];
   assert.equal(canvasKeydowns.length, 3);
   for (const snippet of canvasKeydowns) {
     assert.match(snippet, /e\.isComposing \|\| e\.keyCode === 229/);
@@ -1233,22 +1025,10 @@ test('R26-05: usage-billing-center guards Escape against IME composition and sto
 test('R26-06: model-speed-compare parses comma/semicolon compound effort brackets and preserves cache metrics on speedAggregateBuckets', () => {
   assert.equal(speedCompareMod.normalizeEffortKey('', 'Claude Opus 4.6 (High, Thinking)'), 'high');
   assert.equal(speedCompareMod.normalizeEffortKey('', 'Claude Opus 4.6 (High; Thinking)'), 'high');
-  assert.equal(
-    speedCompareMod.normalizeEffortKey('', 'Claude Opus 4.6 \uff08High\uff0cThinking\uff09'),
-    'high'
-  );
-  assert.equal(
-    speedCompareMod.normalizeEffortKey('', 'Claude Opus 4.6 \uff08Low\uff1bThinking\uff09'),
-    'low'
-  );
-  assert.equal(
-    speedCompareMod.normalizeEffortKey('', 'Gemini 4 Neon (Thinking, Extra High)'),
-    'xhigh'
-  );
-  assert.equal(
-    speedCompareMod.normalizeEffortKey('', 'Gemini 4 Carbon (Medium, Thinking)'),
-    'medium'
-  );
+  assert.equal(speedCompareMod.normalizeEffortKey('', 'Claude Opus 4.6 \uff08High\uff0cThinking\uff09'), 'high');
+  assert.equal(speedCompareMod.normalizeEffortKey('', 'Claude Opus 4.6 \uff08Low\uff1bThinking\uff09'), 'low');
+  assert.equal(speedCompareMod.normalizeEffortKey('', 'Gemini 4 Neon (Thinking, Extra High)'), 'xhigh');
+  assert.equal(speedCompareMod.normalizeEffortKey('', 'Gemini 4 Carbon (Medium, Thinking)'), 'medium');
 
   const ident = speedCompareMod.normalizeModelIdentity({
     modelLabel: 'Claude Opus 4.6 (High, Thinking)',
@@ -1317,9 +1097,7 @@ test('R26-06: model-speed-compare parses comma/semicolon compound effort bracket
     filters: { dateRange: 'all', todayStr: '2026-12-05' }
   });
   cmp.setView('reasoning');
-  const cacheModeBtn = host.querySelector(
-    '[data-spd-act="set-opt"][data-key="mode"][data-val="cache"]'
-  );
+  const cacheModeBtn = host.querySelector('[data-spd-act="set-opt"][data-key="mode"][data-val="cache"]');
   assert.ok(cacheModeBtn);
   cacheModeBtn.click();
   assert.ok(host.textContent.includes('80.0%'));
@@ -1360,12 +1138,8 @@ test('R26-06: model-speed-compare throttles expensive date slider drag rebuilds 
       lang: 'zh-CN',
       records,
       filters: { dateRange: 'all', todayStr: '2026-12-15' },
-      onDatePreview: () => {
-        previewCount += 1;
-      },
-      onDateFilterChange: () => {
-        commitCount += 1;
-      }
+      onDatePreview: () => { previewCount += 1; },
+      onDateFilterChange: () => { commitCount += 1; }
     });
 
     const hEnd = host.querySelector('[data-spd-date-handle="end"]');
@@ -1440,50 +1214,12 @@ test('R26-07: agent-collab-hub registers subagent childCid, fixes dispatch edge 
         }
       ],
       collaborationTimeline: [
-        {
-          stepIndex: 1,
-          kind: 'task_event',
-          role: 'research',
-          childCid: 'cid-res-alpha',
-          detail: 'dispatch alpha 1'
-        },
-        {
-          stepIndex: 2,
-          kind: 'delegate',
-          role: 'research',
-          childCid: 'cid-res-alpha',
-          detail: 'dispatch alpha 2'
-        },
-        {
-          stepIndex: 3,
-          kind: 'subagent_call',
-          role: 'research',
-          childCid: 'cid-res-alpha',
-          totalTokens: 1000,
-          detail: 'report alpha 1'
-        },
-        {
-          stepIndex: 4,
-          kind: 'report',
-          role: 'research',
-          childCid: 'cid-res-alpha',
-          detail: 'report alpha 2'
-        },
-        {
-          stepIndex: 5,
-          kind: 'wake',
-          role: 'research',
-          childCid: 'cid-res-beta',
-          detail: 'wake beta'
-        },
-        {
-          stepIndex: 6,
-          kind: 'subagent_call',
-          role: 'research',
-          childCid: 'cid-res-beta',
-          totalTokens: 900,
-          detail: 'report beta'
-        }
+        { stepIndex: 1, kind: 'task_event', role: 'research', childCid: 'cid-res-alpha', detail: 'dispatch alpha 1' },
+        { stepIndex: 2, kind: 'delegate', role: 'research', childCid: 'cid-res-alpha', detail: 'dispatch alpha 2' },
+        { stepIndex: 3, kind: 'subagent_call', role: 'research', childCid: 'cid-res-alpha', totalTokens: 1000, detail: 'report alpha 1' },
+        { stepIndex: 4, kind: 'report', role: 'research', childCid: 'cid-res-alpha', detail: 'report alpha 2' },
+        { stepIndex: 5, kind: 'wake', role: 'research', childCid: 'cid-res-beta', detail: 'wake beta' },
+        { stepIndex: 6, kind: 'subagent_call', role: 'research', childCid: 'cid-res-beta', totalTokens: 900, detail: 'report beta' }
       ],
       interactionReceipts: [
         {
@@ -1529,27 +1265,15 @@ test('R26-07: agent-collab-hub registers subagent childCid, fixes dispatch edge 
     });
   }
 
-  assert.ok(
-    edgeMap.has('main->cid-res-alpha'),
-    'dispatch to alpha must be directed main -> cid-res-alpha'
-  );
+  assert.ok(edgeMap.has('main->cid-res-alpha'), 'dispatch to alpha must be directed main -> cid-res-alpha');
   assert.equal(edgeMap.get('main->cid-res-alpha').count, 2);
-  assert.ok(
-    edgeMap.has('cid-res-alpha->main'),
-    'report from alpha must be directed cid-res-alpha -> main'
-  );
+  assert.ok(edgeMap.has('cid-res-alpha->main'), 'report from alpha must be directed cid-res-alpha -> main');
   assert.equal(edgeMap.get('cid-res-alpha->main').count, 2);
-  assert.ok(
-    edgeMap.has('main->cid-res-beta'),
-    'second same-role subagent must link via childCid without broken edge'
-  );
+  assert.ok(edgeMap.has('main->cid-res-beta'), 'second same-role subagent must link via childCid without broken edge');
   assert.equal(edgeMap.get('main->cid-res-beta').count, 1);
   assert.ok(edgeMap.has('cid-res-beta->main'));
   assert.equal(edgeMap.get('cid-res-beta->main').count, 1);
-  assert.ok(
-    edgeMap.has('cid-res-alpha->cid-res-beta'),
-    'explicit peer-to-peer interactionReceipt edge must be merged'
-  );
+  assert.ok(edgeMap.has('cid-res-alpha->cid-res-beta'), 'explicit peer-to-peer interactionReceipt edge must be merged');
   assert.equal(edgeMap.get('cid-res-alpha->cid-res-beta').count, 1);
 
   const fwdLine = edgeMap.get('main->cid-res-alpha');
@@ -1564,10 +1288,7 @@ test('R26-07: agent-collab-hub registers subagent childCid, fixes dispatch edge 
     Number(fwdLabel.getAttribute('x')) - Number(revLabel.getAttribute('x')),
     Number(fwdLabel.getAttribute('y')) - Number(revLabel.getAttribute('y'))
   );
-  assert.ok(
-    labelDist >= 20,
-    `bidirectional count labels must not overlap, got distance ${labelDist}`
-  );
+  assert.ok(labelDist >= 20, `bidirectional count labels must not overlap, got distance ${labelDist}`);
 
   ctrl.destroy();
 });

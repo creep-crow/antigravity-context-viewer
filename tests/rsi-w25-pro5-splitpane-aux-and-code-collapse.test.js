@@ -115,9 +115,7 @@ function compileSelector(selector) {
   return (node) => matchers.some((fn) => fn(node));
 }
 
-function createSplitTestDom(
-  initialHref = 'https://antigravity.local/c/left-conv+right-conv?focused=right-conv'
-) {
+function createSplitTestDom(initialHref = 'https://antigravity.local/c/left-conv+right-conv?focused=right-conv') {
   class MockNode {
     constructor(tagName, ownerDocument) {
       this.tagName = String(tagName || 'div').toUpperCase();
@@ -142,27 +140,16 @@ function createSplitTestDom(
       this.className = '';
       this.classList = {
         add: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) if (c) set.add(c);
           this.className = Array.from(set).join(' ');
         },
         remove: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) set.delete(c);
           this.className = Array.from(set).join(' ');
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
     }
 
@@ -177,11 +164,7 @@ function createSplitTestDom(
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        ) {
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) {
           return true;
         }
         cur = cur.parentNode;
@@ -192,9 +175,7 @@ function createSplitTestDom(
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentNode.children.length
-        ? this.parentNode.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < this.parentNode.children.length ? this.parentNode.children[idx + 1] : null;
     }
 
     get nextElementSibling() {
@@ -366,32 +347,16 @@ function createSplitTestDom(
   function makeLocation(hrefStr) {
     const loc = {
       _href: hrefStr,
-      get href() {
-        return this._href;
-      },
-      set href(v) {
-        this._href = String(v || '');
-      },
+      get href() { return this._href; },
+      set href(v) { this._href = String(v || ''); },
       get pathname() {
-        try {
-          return new URL(this._href, 'https://antigravity.local').pathname;
-        } catch {
-          return '/';
-        }
+        try { return new URL(this._href, 'https://antigravity.local').pathname; } catch { return '/'; }
       },
       get search() {
-        try {
-          return new URL(this._href, 'https://antigravity.local').search;
-        } catch {
-          return '';
-        }
+        try { return new URL(this._href, 'https://antigravity.local').search; } catch { return ''; }
       },
       get hash() {
-        try {
-          return new URL(this._href, 'https://antigravity.local').hash;
-        } catch {
-          return '';
-        }
+        try { return new URL(this._href, 'https://antigravity.local').hash; } catch { return ''; }
       }
     };
     return loc;
@@ -399,12 +364,7 @@ function createSplitTestDom(
 
   const win = {
     location: makeLocation(initialHref),
-    getComputedStyle: () => ({
-      display: 'flex',
-      visibility: 'visible',
-      opacity: '1',
-      position: 'relative'
-    }),
+    getComputedStyle: () => ({ display: 'flex', visibility: 'visible', opacity: '1', position: 'relative' }),
     requestAnimationFrame: null,
     cancelAnimationFrame: null
   };
@@ -454,17 +414,14 @@ function createSplitTestDom(
 function makeLongCodeBlock(doc, parent, lineCount = 18) {
   const pre = doc.createElement('pre');
   const code = doc.createElement('code');
-  code.textContent =
-    Array.from({ length: lineCount }, (_, idx) => `const value_${idx} = ${idx};`).join('\n') + '\n';
+  code.textContent = Array.from({ length: lineCount }, (_, idx) => `const value_${idx} = ${idx};`).join('\n') + '\n';
   pre.appendChild(code);
   parent.appendChild(pre);
   return pre;
 }
 
 test('R25-09A: findFallbackToolbarAnchor selects focused split pane toolbar in /c/<left>+_new?focused=_new and /c/<left>+<right>?focused=...', () => {
-  const { doc, win } = createSplitTestDom(
-    'https://antigravity.local/c/conv-left+_new?focused=_new'
-  );
+  const { doc, win } = createSplitTestDom('https://antigravity.local/c/conv-left+_new?focused=_new');
 
   const splitRoot = doc.createElement('div');
   splitRoot.className = 'split-root';
@@ -545,9 +502,7 @@ test('R25-09A: findFallbackToolbarAnchor selects focused split pane toolbar in /
 });
 
 test('R25-09A: findFallbackToolbarAnchor header fallback honors focused split pane instead of blindly picking rightmost header', () => {
-  const { doc, win } = createSplitTestDom(
-    'https://antigravity.local/c/conv-left+conv-right?focused=conv-left'
-  );
+  const { doc, win } = createSplitTestDom('https://antigravity.local/c/conv-left+conv-right?focused=conv-left');
 
   const splitRoot = doc.createElement('div');
 
@@ -598,9 +553,7 @@ test('R25-09A: findFallbackToolbarAnchor header fallback honors focused split pa
 });
 
 test('R25-09B: aux-file-tabs pairs stripEl + bodyEl and expand trigger strictly inside the focused split pane', async () => {
-  const { doc, win } = createSplitTestDom(
-    'https://antigravity.local/c/conv-left+conv-right?focused=conv-right'
-  );
+  const { doc, win } = createSplitTestDom('https://antigravity.local/c/conv-left+conv-right?focused=conv-right');
 
   const splitRoot = doc.createElement('div');
   let leftToggleClicks = 0;
@@ -609,36 +562,15 @@ test('R25-09B: aux-file-tabs pairs stripEl + bodyEl and expand trigger strictly 
   function buildPane(paneId, leftOffset, initiallyOpen) {
     const pane = doc.createElement('div');
     pane.className = `pane-${paneId}`;
-    pane._rect = {
-      left: leftOffset,
-      top: 0,
-      width: 600,
-      height: 800,
-      right: leftOffset + 600,
-      bottom: 800
-    };
+    pane._rect = { left: leftOffset, top: 0, width: 600, height: 800, right: leftOffset + 600, bottom: 800 };
 
     const header = doc.createElement('header');
     const toolbar = doc.createElement('div');
     toolbar.setAttribute('data-testid', 'pane-titlebar-toolbar');
-    toolbar._rect = {
-      left: leftOffset + 400,
-      top: 8,
-      width: 180,
-      height: 28,
-      right: leftOffset + 580,
-      bottom: 36
-    };
+    toolbar._rect = { left: leftOffset + 400, top: 8, width: 180, height: 28, right: leftOffset + 580, bottom: 36 };
     const toggleBtn = doc.createElement('button');
     toggleBtn.setAttribute('data-testid', 'toggle-aux-sidebar');
-    toggleBtn._rect = {
-      left: leftOffset + 520,
-      top: 10,
-      width: 24,
-      height: 24,
-      right: leftOffset + 544,
-      bottom: 34
-    };
+    toggleBtn._rect = { left: leftOffset + 520, top: 10, width: 24, height: 24, right: leftOffset + 544, bottom: 34 };
     toolbar.appendChild(toggleBtn);
     header.appendChild(toolbar);
 
@@ -646,40 +578,19 @@ test('R25-09B: aux-file-tabs pairs stripEl + bodyEl and expand trigger strictly 
     conv.setAttribute('data-testid', 'conversation-view');
     conv.setAttribute('data-pane-id', paneId);
     conv.setAttribute('data-focused', paneId === 'conv-right' ? 'true' : 'false');
-    conv._rect = {
-      left: leftOffset,
-      top: 40,
-      width: 400,
-      height: 760,
-      right: leftOffset + 400,
-      bottom: 800
-    };
+    conv._rect = { left: leftOffset, top: 40, width: 400, height: 760, right: leftOffset + 400, bottom: 800 };
     const composer = doc.createElement('div');
     composer.setAttribute('contenteditable', 'true');
     conv.appendChild(composer);
 
     const panelWrap = doc.createElement('div');
     panelWrap.setAttribute('data-side-panel-open', initiallyOpen ? 'true' : 'false');
-    panelWrap._rect = {
-      left: leftOffset + 400,
-      top: 40,
-      width: 200,
-      height: 760,
-      right: leftOffset + 600,
-      bottom: 800
-    };
+    panelWrap._rect = { left: leftOffset + 400, top: 40, width: 200, height: 760, right: leftOffset + 600, bottom: 800 };
     const focusScope = doc.createElement('div');
     focusScope.setAttribute('data-side-panel-focus-scope', 'true');
     const strip = doc.createElement('div');
     strip.setAttribute('data-side-panel-strip', 'true');
-    strip._rect = {
-      left: leftOffset + 400,
-      top: 40,
-      width: 200,
-      height: 32,
-      right: leftOffset + 600,
-      bottom: 72
-    };
+    strip._rect = { left: leftOffset + 400, top: 40, width: 200, height: 32, right: leftOffset + 600, bottom: 72 };
     const body = doc.createElement('div');
     body.setAttribute('data-side-panel-body', 'true');
     const nativeView = doc.createElement('div');
@@ -761,9 +672,7 @@ test('R25-09B: aux-file-tabs pairs stripEl + bodyEl and expand trigger strictly 
 });
 
 test('R25-09B: when focused right pane has unrendered aux panel and left pane aux is open, detectHostAux refuses cross-pane fallback and trigger opens right pane', () => {
-  const { doc, win } = createSplitTestDom(
-    'https://antigravity.local/c/conv-left+conv-right?focused=conv-right'
-  );
+  const { doc, win } = createSplitTestDom('https://antigravity.local/c/conv-left+conv-right?focused=conv-right');
 
   const splitRoot = doc.createElement('div');
 
@@ -804,23 +713,11 @@ test('R25-09B: when focused right pane has unrendered aux panel and left pane au
 });
 
 test('R25-10: code-block-collapse mounts lightweight childList-only split-slot observer for /c/<left>+_new, ignores streaming inside bound left pane, and auto-binds + collapses newly mounted right conversation-view', async () => {
-  const { doc, win } = createSplitTestDom(
-    'https://antigravity.local/c/left-conv+_new?focused=_new'
-  );
+  const { doc, win } = createSplitTestDom('https://antigravity.local/c/left-conv+_new?focused=_new');
 
   assert.equal(codeCollapseMod.getExpectedSplitSlotCount(win), 2);
-  assert.equal(
-    codeCollapseMod.getExpectedSplitSlotCount({
-      location: { href: 'https://antigravity.local/c/single-conv' }
-    }),
-    1
-  );
-  assert.equal(
-    codeCollapseMod.getExpectedSplitSlotCount({
-      location: { href: 'https://antigravity.local/#/c/a+b' }
-    }),
-    2
-  );
+  assert.equal(codeCollapseMod.getExpectedSplitSlotCount({ location: { href: 'https://antigravity.local/c/single-conv' } }), 1);
+  assert.equal(codeCollapseMod.getExpectedSplitSlotCount({ location: { href: 'https://antigravity.local/#/c/a+b' } }), 2);
 
   const mainEl = doc.createElement('main');
   const splitRoot = doc.createElement('div');
@@ -875,10 +772,7 @@ test('R25-10: code-block-collapse mounts lightweight childList-only split-slot o
   assert.equal(splitObs.calls.length, 1);
   assert.equal(splitObs.calls[0].target, splitRoot);
   assert.deepEqual(splitObs.calls[0].opts, { childList: true, subtree: true });
-  assert.equal(
-    Object.prototype.hasOwnProperty.call(splitObs.calls[0].opts, 'characterData'),
-    false
-  );
+  assert.equal(Object.prototype.hasOwnProperty.call(splitObs.calls[0].opts, 'characterData'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(splitObs.calls[0].opts, 'attributes'), false);
   assert.equal(mainObs.calls[0].target, leftConv);
   assert.equal(mainObs.calls[0].opts.characterData, true);
@@ -892,9 +786,7 @@ test('R25-10: code-block-collapse mounts lightweight childList-only split-slot o
     return origQueryAll(sel);
   };
   for (let i = 0; i < 60; i += 1) {
-    splitObs.cb([
-      { type: 'childList', target: leftConv, addedNodes: [streamChunk], removedNodes: [] }
-    ]);
+    splitObs.cb([{ type: 'childList', target: leftConv, addedNodes: [streamChunk], removedNodes: [] }]);
   }
   doc.querySelectorAll = origQueryAll;
   assert.equal(docQueryCountDuringLeftStream, 0);
@@ -906,9 +798,7 @@ test('R25-10: code-block-collapse mounts lightweight childList-only split-slot o
   const rightPre = makeLongCodeBlock(doc, rightConv, 20);
   rightPane.appendChild(rightConv);
 
-  splitObs.cb([
-    { type: 'childList', target: rightPane, addedNodes: [rightConv], removedNodes: [] }
-  ]);
+  splitObs.cb([{ type: 'childList', target: rightPane, addedNodes: [rightConv], removedNodes: [] }]);
 
   assert.equal(ctrl.getStats().observedTargetCount, 2);
   assert.equal(ctrl.getStats().splitMountObserverActive, false);
@@ -922,9 +812,7 @@ test('R25-10: code-block-collapse mounts lightweight childList-only split-slot o
 });
 
 test('R25-10: notifyRouteChange on ?focused= switch with under-bound split roots rechecks without clearing queued work and binds late second conversation-view', async () => {
-  const { doc, win } = createSplitTestDom(
-    'https://antigravity.local/c/left-conv+_new?focused=left-conv'
-  );
+  const { doc, win } = createSplitTestDom('https://antigravity.local/c/left-conv+_new?focused=left-conv');
 
   const splitRoot = doc.createElement('div');
   const leftPane = doc.createElement('div');

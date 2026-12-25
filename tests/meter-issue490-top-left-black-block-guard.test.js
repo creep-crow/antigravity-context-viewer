@@ -28,15 +28,7 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return (
-    candidates.find((p) => {
-      try {
-        return fs.existsSync(p);
-      } catch {
-        return false;
-      }
-    }) || null
-  );
+  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
 
 async function runInHeadlessBrowser(t, routes, evalExpression) {
@@ -55,36 +47,19 @@ async function runInHeadlessBrowser(t, routes, evalExpression) {
   const httpPort = server.address().port;
   const debugPort = 43500 + Math.floor(Math.random() * 4000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue490-'));
-  const child = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-extensions',
-      '--window-size=1280,820',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      `http://127.0.0.1:${httpPort}/`
-    ],
-    { stdio: 'ignore' }
-  );
+  const child = spawn(browserPath, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
+    '--window-size=1280,820', `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
+  ], { stdio: 'ignore' });
 
   let ws = null;
   const close = async () => {
-    try {
-      ws?.close();
-    } catch {}
-    try {
-      child.kill('SIGKILL');
-    } catch {}
+    try { ws?.close(); } catch { }
+    try { child.kill('SIGKILL'); } catch { }
     await new Promise((r) => setTimeout(r, 120));
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   try {
@@ -95,12 +70,10 @@ async function runInHeadlessBrowser(t, routes, evalExpression) {
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find(
-            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
-          );
+          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch {}
+      } catch { }
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP target must appear');
@@ -124,13 +97,11 @@ async function runInHeadlessBrowser(t, routes, evalExpression) {
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(
-        JSON.stringify({
-          id,
-          method: 'Runtime.evaluate',
-          params: { expression, returnByValue: true, awaitPromise: true }
-        })
-      );
+      ws.send(JSON.stringify({
+        id,
+        method: 'Runtime.evaluate',
+        params: { expression, returnByValue: true, awaitPromise: true }
+      }));
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -139,9 +110,7 @@ async function runInHeadlessBrowser(t, routes, evalExpression) {
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs(
-        'document.readyState === "complete" && typeof window.runIssue490Audit === "function"'
-      ).catch(() => false);
+      const ready = await evalJs('document.readyState === "complete" && typeof window.runIssue490Audit === "function"').catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -369,23 +338,13 @@ window.runIssue490Audit = function() {
 </body>
 </html>`;
 
-  const res = await runInHeadlessBrowser(
-    t,
-    {
-      '/': { body: html, contentType: 'text/html; charset=utf-8' },
-      '/fsp.js': { body: fspSrc, contentType: 'application/javascript; charset=utf-8' }
-    },
-    'window.runIssue490Audit()'
-  );
+  const res = await runInHeadlessBrowser(t, {
+    '/': { body: html, contentType: 'text/html; charset=utf-8' },
+    '/fsp.js': { body: fspSrc, contentType: 'application/javascript; charset=utf-8' }
+  }, 'window.runIssue490Audit()');
   if (!res) return;
 
-  for (const sel of [
-    '#fsp-proto-tip',
-    '.agp-b-tip-04',
-    '.agp-b-tip-05',
-    '.agp-b-tip-06',
-    '#fsp-pd-tip'
-  ]) {
+  for (const sel of ['#fsp-proto-tip', '.agp-b-tip-04', '.agp-b-tip-05', '.agp-b-tip-06', '#fsp-pd-tip']) {
     const st = res.onMount[sel];
     assert.ok(st && st.exists, `${sel} 必须挂载在 ShadowRoot 内`);
     assert.equal(st.hidden, true, `${sel} 挂载初始必须 hidden=true`);
@@ -400,22 +359,9 @@ window.runIssue490Audit = function() {
     assert.equal(res.onMount['.fsp-pc-tip'].width, 0);
   }
 
-  assert.ok(
-    res.c02Hover && res.c02Hover.hidden === false && res.c02Hover.width > 100,
-    `Card 02 悬停时 #fsp-proto-tip 应正常显现 (diag=${JSON.stringify(res.c02Diag)}, hover=${JSON.stringify(res.c02Hover)})`
-  );
-  assert.ok(
-    res.c02Leave &&
-      res.c02Leave.hidden === true &&
-      res.c02Leave.display === 'none' &&
-      res.c02Leave.width === 0,
-    'Card 02 离开后 #fsp-proto-tip 必须复原 hidden/display:none/0x0'
-  );
-  assert.deepEqual(
-    res.leakNodes,
-    [],
-    `左上角区域不得出现任何可见 fixed 黑块，实际检测到: ${JSON.stringify(res.leakNodes)}`
-  );
+  assert.ok(res.c02Hover && res.c02Hover.hidden === false && res.c02Hover.width > 100, `Card 02 悬停时 #fsp-proto-tip 应正常显现 (diag=${JSON.stringify(res.c02Diag)}, hover=${JSON.stringify(res.c02Hover)})`);
+  assert.ok(res.c02Leave && res.c02Leave.hidden === true && res.c02Leave.display === 'none' && res.c02Leave.width === 0, 'Card 02 离开后 #fsp-proto-tip 必须复原 hidden/display:none/0x0');
+  assert.deepEqual(res.leakNodes, [], `左上角区域不得出现任何可见 fixed 黑块，实际检测到: ${JSON.stringify(res.leakNodes)}`);
 });
 
 test('2. 真实 Chromium: 顶栏胶囊 quotaPreview 与 status-pill 菜单在零尺寸锚点/聚合接管下绝不落左上角闪黑块', async (t) => {
@@ -593,15 +539,11 @@ window.runIssue490Audit = function() {
 </body>
 </html>`;
 
-  const res = await runInHeadlessBrowser(
-    t,
-    {
-      '/': { body: html, contentType: 'text/html; charset=utf-8' },
-      '/morph.js': { body: morphSrc, contentType: 'application/javascript; charset=utf-8' },
-      '/pill.js': { body: pillSrc, contentType: 'application/javascript; charset=utf-8' }
-    },
-    'window.runIssue490Audit()'
-  );
+  const res = await runInHeadlessBrowser(t, {
+    '/': { body: html, contentType: 'text/html; charset=utf-8' },
+    '/morph.js': { body: morphSrc, contentType: 'application/javascript; charset=utf-8' },
+    '/pill.js': { body: pillSrc, contentType: 'application/javascript; charset=utf-8' }
+  }, 'window.runIssue490Audit()');
   if (!res) return;
 
   assert.equal(res.previewMount.exists, true);
@@ -614,19 +556,12 @@ window.runIssue490Audit = function() {
   assert.equal(res.zeroAnchorResult.calls, 0, '锚点零尺寸时绝不得调用 showPopover()');
   assert.equal(res.zeroAnchorResult.hidden, true);
 
-  assert.equal(
-    res.suppressedResult.calls,
-    0,
-    '外层聚合菜单接管时绝不得调用 showPopover() 升 Top-Layer 闪黑块'
-  );
+  assert.equal(res.suppressedResult.calls, 0, '外层聚合菜单接管时绝不得调用 showPopover() 升 Top-Layer 闪黑块');
   assert.equal(res.suppressedResult.hidden, true);
 
   assert.ok(res.validShowCall, '有效锚点聚焦应调用 showPopover()');
   assert.equal(res.validShowCall.hiddenAtCall, false);
-  assert.ok(
-    res.validShowCall.leftAtCall > 100 && res.validShowCall.topAtCall > 20,
-    `showPopover 调用前必须已定位在锚点附近而非 (0,0)/(8,8)，实际 left=${res.validShowCall.leftAtCall}, top=${res.validShowCall.topAtCall}`
-  );
+  assert.ok(res.validShowCall.leftAtCall > 100 && res.validShowCall.topAtCall > 20, `showPopover 调用前必须已定位在锚点附近而非 (0,0)/(8,8)，实际 left=${res.validShowCall.leftAtCall}, top=${res.validShowCall.topAtCall}`);
   assert.equal(res.afterBlur.hidden, true);
   assert.equal(res.afterBlur.display, 'none');
   assert.equal(res.afterBlur.width, 0);
@@ -639,17 +574,10 @@ window.runIssue490Audit = function() {
   assert.equal(res.pillOpenState.hostHidden, false);
   assert.equal(res.pillOpenState.hostWidth, 0, '#ag-status-pill-menu-host 自身宽度必须恒为 0');
   assert.equal(res.pillOpenState.hostHeight, 0, '#ag-status-pill-menu-host 自身高度必须恒为 0');
-  assert.equal(
-    res.pillOpenState.hostBg,
-    'rgba(0, 0, 0, 0)',
-    '#ag-status-pill-menu-host 背景必须透明'
-  );
+  assert.equal(res.pillOpenState.hostBg, 'rgba(0, 0, 0, 0)', '#ag-status-pill-menu-host 背景必须透明');
   assert.equal(res.pillOpenState.hostBorderTop, '0px');
   assert.equal(res.pillOpenState.hostShadow, 'none');
-  assert.ok(
-    res.pillOpenState.cardLeft > 100 && res.pillOpenState.cardTop > 20,
-    `状态下拉卡片必须锚定在胶囊下方而非左上角 (got ${res.pillOpenState.cardLeft}, ${res.pillOpenState.cardTop})`
-  );
+  assert.ok(res.pillOpenState.cardLeft > 100 && res.pillOpenState.cardTop > 20, `状态下拉卡片必须锚定在胶囊下方而非左上角 (got ${res.pillOpenState.cardLeft}, ${res.pillOpenState.cardTop})`);
 
   assert.equal(res.pillClosedState.menuOpen, false);
   assert.equal(res.pillClosedState.hostHidden, true);
@@ -661,21 +589,10 @@ window.runIssue490Audit = function() {
 
 test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>=78px) 与左上救援宿主，动态背景透明且关闭归零', () => {
   class MiniClassList {
-    constructor(el) {
-      this._el = el;
-      this._set = new Set();
-    }
-    add(...items) {
-      items.forEach((x) => x && this._set.add(x));
-      this._el._className = Array.from(this._set).join(' ');
-    }
-    remove(...items) {
-      items.forEach((x) => this._set.delete(x));
-      this._el._className = Array.from(this._set).join(' ');
-    }
-    contains(x) {
-      return this._set.has(x);
-    }
+    constructor(el) { this._el = el; this._set = new Set(); }
+    add(...items) { items.forEach((x) => x && this._set.add(x)); this._el._className = Array.from(this._set).join(' '); }
+    remove(...items) { items.forEach((x) => this._set.delete(x)); this._el._className = Array.from(this._set).join(' '); }
+    contains(x) { return this._set.has(x); }
   }
   class MiniEl {
     constructor(tag, doc) {
@@ -688,49 +605,24 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
       this.classList = new MiniClassList(this);
       this.hidden = false;
       this._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
-      this._computedStyle = {
-        display: 'block',
-        visibility: 'visible',
-        opacity: '1',
-        backgroundColor: 'rgba(0, 0, 0, 0)'
-      };
+      this._computedStyle = { display: 'block', visibility: 'visible', opacity: '1', backgroundColor: 'rgba(0, 0, 0, 0)' };
       const map = new Map();
       this.style = {
-        setProperty(k, v) {
-          map.set(String(k), String(v));
-        },
-        getPropertyValue(k) {
-          return map.get(String(k)) || '';
-        },
-        removeProperty(k) {
-          map.delete(String(k));
-        }
+        setProperty(k, v) { map.set(String(k), String(v)); },
+        getPropertyValue(k) { return map.get(String(k)) || ''; },
+        removeProperty(k) { map.delete(String(k)); }
       };
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.attrs.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.attrs.set('id', String(v || '')); }
+    get className() { return this._className; }
     set className(v) {
       this._className = String(v || '');
       this.classList._set = new Set(this._className.split(/\s+/).filter(Boolean));
     }
-    setAttribute(k, v) {
-      this.attrs.set(String(k), String(v));
-    }
-    getAttribute(k) {
-      return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
-    }
-    appendChild(child) {
-      child.parentElement = this;
-      this.children.push(child);
-      return child;
-    }
+    setAttribute(k, v) { this.attrs.set(String(k), String(v)); }
+    getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; }
+    appendChild(child) { child.parentElement = this; this.children.push(child); return child; }
     remove() {
       if (this.parentElement) {
         const idx = this.parentElement.children.indexOf(this);
@@ -738,9 +630,7 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
       }
       this.parentElement = null;
     }
-    getBoundingClientRect() {
-      return this._rect;
-    }
+    getBoundingClientRect() { return this._rect; }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -760,71 +650,43 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
       visit(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   }
   function matchesSimple(el, sel) {
-    return String(sel || '')
-      .split(',')
-      .map((s) => s.trim())
-      .some((part) => {
-        if (!part) return false;
-        if (part === '.agy-inset-shell > div.absolute.left-0.top-0') {
-          return (
-            el.tagName === 'DIV' &&
-            el.classList.contains('absolute') &&
-            el.classList.contains('left-0') &&
-            el.classList.contains('top-0') &&
-            Boolean(el.parentElement?.classList?.contains('agy-inset-shell'))
-          );
-        }
-        if (part === '.agy-inset-shell > div.absolute.left-0.top-0 button') {
-          return (
-            el.tagName === 'BUTTON' &&
-            Boolean(
-              el.parentElement &&
-                matchesSimple(el.parentElement, '.agy-inset-shell > div.absolute.left-0.top-0')
-            )
-          );
-        }
-        if (part === '.agy-shell > div.shrink-0' || part === '.agy-shell > .shrink-0') {
-          return (
-            el.tagName === 'DIV' &&
-            el.classList.contains('shrink-0') &&
-            Boolean(el.parentElement?.classList?.contains('agy-shell'))
-          );
-        }
-        if (part.startsWith('#')) return el.id === part.slice(1);
-        if (part === 'button') return el.tagName === 'BUTTON';
-        if (part === '[data-testid="title-menu-bar"]')
-          return el.getAttribute('data-testid') === 'title-menu-bar';
-        if (part === '[data-testid="custom-window-controls"]')
-          return el.getAttribute('data-testid') === 'custom-window-controls';
-        if (part === '[data-ag-left-sidebar-rescue="true"]')
-          return el.getAttribute('data-ag-left-sidebar-rescue') === 'true';
-        if (part === '.agy-shell') return el.classList.contains('agy-shell');
-        if (part === 'header') return el.tagName === 'HEADER';
-        return false;
-      });
+    return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
+      if (!part) return false;
+      if (part === '.agy-inset-shell > div.absolute.left-0.top-0') {
+        return el.tagName === 'DIV'
+          && el.classList.contains('absolute')
+          && el.classList.contains('left-0')
+          && el.classList.contains('top-0')
+          && Boolean(el.parentElement?.classList?.contains('agy-inset-shell'));
+      }
+      if (part === '.agy-inset-shell > div.absolute.left-0.top-0 button') {
+        return el.tagName === 'BUTTON' && Boolean(el.parentElement && matchesSimple(el.parentElement, '.agy-inset-shell > div.absolute.left-0.top-0'));
+      }
+      if (part === '.agy-shell > div.shrink-0' || part === '.agy-shell > .shrink-0') {
+        return el.tagName === 'DIV' && el.classList.contains('shrink-0') && Boolean(el.parentElement?.classList?.contains('agy-shell'));
+      }
+      if (part.startsWith('#')) return el.id === part.slice(1);
+      if (part === 'button') return el.tagName === 'BUTTON';
+      if (part === '[data-testid="title-menu-bar"]') return el.getAttribute('data-testid') === 'title-menu-bar';
+      if (part === '[data-testid="custom-window-controls"]') return el.getAttribute('data-testid') === 'custom-window-controls';
+      if (part === '[data-ag-left-sidebar-rescue="true"]') return el.getAttribute('data-ag-left-sidebar-rescue') === 'true';
+      if (part === '.agy-shell') return el.classList.contains('agy-shell');
+      if (part === 'header') return el.tagName === 'HEADER';
+      return false;
+    });
   }
 
   const doc = {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return new MiniEl(tag, doc);
-    },
-    getElementById(id) {
-      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    }
+    createElement(tag) { return new MiniEl(tag, doc); },
+    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); }
   };
   doc.documentElement = new MiniEl('html', doc);
   doc.head = new MiniEl('head', doc);
@@ -835,13 +697,7 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
     innerWidth: 1440,
     innerHeight: 900,
     navigator: { platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6)' },
-    getComputedStyle: (el) =>
-      el._computedStyle || {
-        display: 'block',
-        visibility: 'visible',
-        opacity: '1',
-        backgroundColor: 'rgba(0, 0, 0, 0)'
-      }
+    getComputedStyle: (el) => el._computedStyle || { display: 'block', visibility: 'visible', opacity: '1', backgroundColor: 'rgba(0, 0, 0, 0)' }
   };
 
   const shell = doc.createElement('div');
@@ -863,10 +719,7 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
 
   const resA = insightsMod.syncStandaloneTitlebarMask(doc, win, { active: true });
   assert.equal(resA.visible, true);
-  assert.ok(
-    resA.left >= 78,
-    `macOS 无侧栏时 maskLeft 必须 >= 78 避让红黄绿交通灯 (实际 ${resA.left})`
-  );
+  assert.ok(resA.left >= 78, `macOS 无侧栏时 maskLeft 必须 >= 78 避让红黄绿交通灯 (实际 ${resA.left})`);
   assert.equal(resA.right, 0, 'macOS 无右上 Windows 三键时不应硬留 140px 缝隙');
 
   const insetShell = doc.createElement('div');
@@ -882,10 +735,7 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
   doc.body.appendChild(insetShell);
 
   const resB = insightsMod.syncStandaloneTitlebarMask(doc, win, { active: true });
-  assert.ok(
-    resB.left >= 120,
-    `macOS 下存在左上救援容器(right=118)时 maskLeft 必须 >= 120 避让 (实际 ${resB.left})`
-  );
+  assert.ok(resB.left >= 120, `macOS 下存在左上救援容器(right=118)时 maskLeft 必须 >= 120 避让 (实际 ${resB.left})`);
 
   doc.documentElement.classList.add('ag-dynbg-active');
   const resC = insightsMod.syncStandaloneTitlebarMask(doc, win, { active: true });
@@ -901,21 +751,9 @@ test('3. Node 运行时: macOS 下 syncStandaloneTitlebarMask 避让交通灯 (>
   assert.equal(maskEl.style.getPropertyValue('background'), 'transparent');
 
   const hostCss = insightsMod.SIDEBAR_INSIGHTS_HOST_CSS;
-  assert.match(
-    hostCss,
-    /\.agy-inset-shell\s*>\s*div\.absolute\.left-0\.top-0[\s\S]*?background:\s*transparent\s*!important/,
-    '左上角救援宿主容器必须恒为透明底'
-  );
-  assert.match(
-    hostCss,
-    /\.agy-inset-shell\s*>\s*div\.absolute\.left-0\.top-0:focus[\s\S]*?outline:\s*none\s*!important/,
-    '左上角救援宿主容器聚焦不得出现黑框'
-  );
-  assert.match(
-    hostCss,
-    /#ag-standalone-titlebar-mask\[hidden\][\s\S]*?display:\s*none\s*!important/,
-    '独立页标题栏遮罩 hidden 态必须彻底隐藏'
-  );
+  assert.match(hostCss, /\.agy-inset-shell\s*>\s*div\.absolute\.left-0\.top-0[\s\S]*?background:\s*transparent\s*!important/, '左上角救援宿主容器必须恒为透明底');
+  assert.match(hostCss, /\.agy-inset-shell\s*>\s*div\.absolute\.left-0\.top-0:focus[\s\S]*?outline:\s*none\s*!important/, '左上角救援宿主容器聚焦不得出现黑框');
+  assert.match(hostCss, /#ag-standalone-titlebar-mask\[hidden\][\s\S]*?display:\s*none\s*!important/, '独立页标题栏遮罩 hidden 态必须彻底隐藏');
 });
 
 test('4. 全渲染层门禁: 所有 body Portal Host 外壳、主宿主浮层承载体与悬浮提示节点均满足零尺寸透明与 [hidden] 强隐藏', () => {
@@ -931,66 +769,33 @@ test('4. 全渲染层门禁: 所有 body Portal Host 外壳、主宿主浮层承
   const presetSrc = readRel('src/renderer/preset-board-upgrades.js');
   const insightsSrc = readRel('src/renderer/insights-and-views.js');
 
-  assert.match(
-    mainSrc,
-    /:host\(#ag-context-meter\[data-capsule-popover="true"\]\)[\s\S]*?background:\s*transparent\s*!important[\s\S]*?box-shadow:\s*none\s*!important/
-  );
-  assert.match(
-    mainSrc,
-    /:host\(#ag-context-meter\[data-picker-carrier="true"\]\)[\s\S]*?width:\s*0\s*!important[\s\S]*?height:\s*0\s*!important[\s\S]*?background:\s*transparent\s*!important/
-  );
+  assert.match(mainSrc, /:host\(#ag-context-meter\[data-capsule-popover="true"\]\)[\s\S]*?background:\s*transparent\s*!important[\s\S]*?box-shadow:\s*none\s*!important/);
+  assert.match(mainSrc, /:host\(#ag-context-meter\[data-picker-carrier="true"\]\)[\s\S]*?width:\s*0\s*!important[\s\S]*?height:\s*0\s*!important[\s\S]*?background:\s*transparent\s*!important/);
   assert.match(mainSrc, /setAttribute\?\.\('data-picker-carrier',\s*'true'\)/);
   assert.match(mainSrc, /removeAttribute\?\.\('data-picker-carrier'\)/);
   assert.match(mainSrc, /const RADIAL_TOP_HOST_ID\s*=\s*'ag-context-meter-radial-host'/);
   assert.match(mainSrc, /const MODAL_TOP_HOST_ID\s*=\s*'ag-context-meter-modal-host'/);
-  assert.match(
-    mainSrc,
-    /radialHost\.style\.cssText\s*=\s*`position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;[^`]*background:transparent!important;box-shadow:none!important/
-  );
-  assert.match(
-    mainSrc,
-    /extractRadialTopLayerCss[\s\S]*?:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/
-  );
-  assert.match(
-    mainSrc,
-    /candidate\.id\s*=\s*MODAL_TOP_HOST_ID;[\s\S]*?background:transparent!important;box-shadow:none!important[\s\S]*?:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/
-  );
+  assert.match(mainSrc, /radialHost\.style\.cssText\s*=\s*`position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;[^`]*background:transparent!important;box-shadow:none!important/);
+  assert.match(mainSrc, /extractRadialTopLayerCss[\s\S]*?:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.match(mainSrc, /candidate\.id\s*=\s*MODAL_TOP_HOST_ID;[\s\S]*?background:transparent!important;box-shadow:none!important[\s\S]*?:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/);
 
   assert.match(templateHtml, /<div[^>]*id="context-tooltip"[^>]*aria-hidden="true"[^>]*hidden>/);
   assert.match(templateHtml, /<div[^>]*id="heat-pop"[^>]*aria-hidden="true"[^>]*hidden>/);
   assert.match(stylesCss, /#context-tooltip\[hidden\][\s\S]*?display:\s*none\s*!important/);
   assert.match(stylesCss, /\.heat-popover\[hidden\][\s\S]*?display:\s*none\s*!important/);
-  assert.match(
-    stylesCss,
-    /\.ag-pbar-ghost-layer\s*\{[\s\S]*?width:\s*0\s*!important;[\s\S]*?height:\s*0\s*!important;[\s\S]*?background:\s*transparent\s*!important/
-  );
+  assert.match(stylesCss, /\.ag-pbar-ghost-layer\s*\{[\s\S]*?width:\s*0\s*!important;[\s\S]*?height:\s*0\s*!important;[\s\S]*?background:\s*transparent\s*!important/);
 
   assert.match(sidebarSrc, /:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/);
-  assert.match(
-    sidebarSrc,
-    /ag-sidebar-account-popover-host[\s\S]*?width:0;height:0;[\s\S]*?background:transparent;box-shadow:none/
-  );
-  assert.match(
-    sidebarSrc,
-    /ag-sidebar-quota-portal-host[\s\S]*?width:0;height:0;[\s\S]*?background:transparent;box-shadow:none/
-  );
+  assert.match(sidebarSrc, /ag-sidebar-account-popover-host[\s\S]*?width:0;height:0;[\s\S]*?background:transparent;box-shadow:none/);
+  assert.match(sidebarSrc, /ag-sidebar-quota-portal-host[\s\S]*?width:0;height:0;[\s\S]*?background:transparent;box-shadow:none/);
   assert.match(statusPillSrc, /:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(ctxMenuSrc, /:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(draftsSrc, /:host\(\[hidden\]\)\s*\{\s*display:\s*none\s*!important;\s*\}/);
 
-  assert.match(
-    gridSrc,
-    /ag-pbar-ghost-portal[\s\S]*?width:\s*0\s*!important;height:\s*0\s*!important;[\s\S]*?border:\s*0\s*!important;background:\s*transparent\s*!important;box-shadow:\s*none\s*!important/
-  );
-  assert.match(
-    presetSrc,
-    /#ag-pbar-ghost-portal\.ag-pbar-ghost-layer[\s\S]*?width:\s*0\s*!important;[\s\S]*?height:\s*0\s*!important;[\s\S]*?border:\s*0\s*!important;[\s\S]*?background:\s*transparent\s*!important;[\s\S]*?box-shadow:\s*none\s*!important/
-  );
+  assert.match(gridSrc, /ag-pbar-ghost-portal[\s\S]*?width:\s*0\s*!important;height:\s*0\s*!important;[\s\S]*?border:\s*0\s*!important;background:\s*transparent\s*!important;box-shadow:\s*none\s*!important/);
+  assert.match(presetSrc, /#ag-pbar-ghost-portal\.ag-pbar-ghost-layer[\s\S]*?width:\s*0\s*!important;[\s\S]*?height:\s*0\s*!important;[\s\S]*?border:\s*0\s*!important;[\s\S]*?background:\s*transparent\s*!important;[\s\S]*?box-shadow:\s*none\s*!important/);
 
-  assert.match(
-    compactSrc,
-    /#\$\{MODE_TOGGLE_GUIDE_ID\}\[hidden\][\s\S]*?display:\s*none\s*!important/
-  );
+  assert.match(compactSrc, /#\$\{MODE_TOGGLE_GUIDE_ID\}\[hidden\][\s\S]*?display:\s*none\s*!important/);
   assert.match(insightsSrc, /#ag-ci-hover-tip\[hidden\][\s\S]*?display:\s*none\s*!important/);
 
   for (const rel of [
@@ -999,28 +804,17 @@ test('4. 全渲染层门禁: 所有 body Portal Host 外壳、主宿主浮层承
     'src/renderer/fsp-proto/proto-pack-c.css',
     'src/renderer/fsp-proto/proto-pack-d.css'
   ]) {
-    assert.match(
-      readRel(rel),
-      /\[hidden\][\s\S]*?display:\s*none\s*!important/,
-      `${rel} 必须声明 [hidden] { display: none !important }`
-    );
+    assert.match(readRel(rel), /\[hidden\][\s\S]*?display:\s*none\s*!important/, `${rel} 必须声明 [hidden] { display: none !important }`);
   }
   assert.match(readRel('src/renderer/fsp-proto/proto-pack-a.js'), /tip\.hidden\s*=\s*true/);
-  assert.match(
-    readRel('src/renderer/fsp-proto/proto-pack-b.js'),
-    /if\s*\(!opts\s*\|\|\s*opts\.hidden\s*!==\s*false\)\s*\{\s*el\.hidden\s*=\s*true;/
-  );
+  assert.match(readRel('src/renderer/fsp-proto/proto-pack-b.js'), /if\s*\(!opts\s*\|\|\s*opts\.hidden\s*!==\s*false\)\s*\{\s*el\.hidden\s*=\s*true;/);
   assert.match(readRel('src/renderer/fsp-proto/proto-pack-c.js'), /tip\.hidden\s*=\s*true/);
   assert.match(readRel('src/renderer/fsp-proto/proto-pack-d.js'), /tip\.hidden\s*=\s*true/);
 });
 
 test('5. 全局红线守卫: 渲染层字重上限 <=500 且 colors.js 保留 document 排除与帧级缓存', () => {
   const colorsSrc = readRel('src/renderer/colors.js');
-  assert.match(
-    colorsSrc,
-    /document\.documentElement/,
-    'colors.js 必须保留排除 document.documentElement'
-  );
+  assert.match(colorsSrc, /document\.documentElement/, 'colors.js 必须保留排除 document.documentElement');
   assert.match(colorsSrc, /document\.body/, 'colors.js 必须保留排除 document.body');
   assert.match(colorsSrc, /document\.head/, 'colors.js 必须保留排除 document.head');
 
@@ -1029,23 +823,20 @@ test('5. 全局红线守卫: 渲染层字重上限 <=500 且 colors.js 保留 do
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, ent.name);
       if (ent.isDirectory()) walk(full, out);
-      else if (/\.(js|css|html)$/.test(ent.name) && ent.name !== 'host-settings-nav-align.js')
-        out.push(full);
+      else if (/\.(js|css|html)$/.test(ent.name) && ent.name !== 'host-settings-nav-align.js') out.push(full);
     }
     return out;
   };
   const violations = [];
   for (const file of walk(rendererDir)) {
     const raw = fs.readFileSync(file, 'utf8');
-    const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    const stripped = raw
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|\s)\/\/.*$/gm, '');
     const m = stripped.match(/font-weight\s*:\s*(600|700|800|900|bold|bolder)\b/i);
     if (m) {
       violations.push(`${path.relative(ROOT, file)} -> ${m[0]}`);
     }
   }
-  assert.deepEqual(
-    violations,
-    [],
-    `渲染层严禁包含 font-weight>=600/bold/bolder: ${violations.join(', ')}`
-  );
+  assert.deepEqual(violations, [], `渲染层严禁包含 font-weight>=600/bold/bolder: ${violations.join(', ')}`);
 });

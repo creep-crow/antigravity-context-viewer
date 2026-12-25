@@ -17,12 +17,7 @@ function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function createMockReqRes({
-  method = 'POST',
-  url = '/runtime-info',
-  headers = {},
-  body = '{}'
-} = {}) {
+function createMockReqRes({ method = 'POST', url = '/runtime-info', headers = {}, body = '{}' } = {}) {
   const listeners = {};
   const req = {
     method,
@@ -39,13 +34,9 @@ function createMockReqRes({
   let ended = false;
   let bodyText = '';
   let resolveDone;
-  const done = new Promise((r) => {
-    resolveDone = r;
-  });
+  const done = new Promise(r => { resolveDone = r; });
   const res = {
-    setHeader(k, v) {
-      resHeaders[String(k).toLowerCase()] = v;
-    },
+    setHeader(k, v) { resHeaders[String(k).toLowerCase()] = v; },
     writeHead(code, hdrs) {
       statusCode = code;
       if (hdrs) {
@@ -61,8 +52,8 @@ function createMockReqRes({
     }
   };
   const emit = () => {
-    for (const cb of listeners.data || []) cb(body);
-    for (const cb of listeners.end || []) cb();
+    for (const cb of (listeners.data || [])) cb(body);
+    for (const cb of (listeners.end || [])) cb();
   };
   return { req, res, emit, done, isEnded: () => ended };
 }
@@ -173,11 +164,7 @@ test('2.40 兼容 2: 主窗口 (127.0.0.1) 与 Sidecar (localhost) 同端口共�
   assert.equal(sidecarRpcCalls, 0, '门控关闭时不得触发真实 RPC');
   assert.equal(gatedSidecarRes.gated, true);
   assert.equal(gatedSidecarRes.gateReason, 'auto_quota_disabled');
-  assert.equal(
-    gatedSidecarRes.originScope,
-    'http://localhost:58875',
-    '返回字段应保留调用方 originScope'
-  );
+  assert.equal(gatedSidecarRes.originScope, 'http://localhost:58875', '返回字段应保留调用方 originScope');
   assert.equal(gatedSidecarRes.ok, true, '命中同端口 localhost/127.0.0.1 共享缓存时应返回 ok=true');
   assert.ok(gatedSidecarRes.snapshot, 'Sidecar 应直接复用主窗口写入的同端口配额快照');
 
@@ -187,9 +174,7 @@ test('2.40 兼容 2: 主窗口 (127.0.0.1) 与 Sidecar (localhost) 同端口共�
     manual: false,
     enforceAutoQuotaGate: true,
     autoQuotaRefreshEnabled: false,
-    connect: async () => {
-      throw new Error('should not call');
-    }
+    connect: async () => { throw new Error('should not call'); }
   });
   assert.equal(otherPortRes.snapshot, null, '不同端口之间必须严格隔离配额缓存');
 });
@@ -233,39 +218,27 @@ test('2.40 兼容 4: 即使 hostGuard 未启用，Sidecar 启动自愈也会关�
     windowsHide: true
   });
   t.after(async () => {
-    try {
-      dummyChild.kill();
-    } catch {}
+    try { dummyChild.kill(); } catch {}
     await new Promise((resolve) => fakeExtServer.close(resolve));
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  fs.writeFileSync(
-    path.join(stateDir, 'modules.json'),
-    JSON.stringify({
-      modules: {
-        hostGuard: { enabled: false, preference: 'legacy_ambiguous' }
-      }
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(stateDir, 'modules.json'), JSON.stringify({
+    modules: {
+      hostGuard: { enabled: false, preference: 'legacy_ambiguous' }
+    }
+  }), 'utf8');
   const externalAlivePid = dummyChild.pid;
   const liveSessionPath = path.join(stateDir, '.live-session.json');
-  fs.writeFileSync(
-    liveSessionPath,
-    JSON.stringify({
-      pid: externalAlivePid,
-      port: extPort,
-      token: extToken,
-      origin: 'http://127.0.0.1:58875',
-      origins: ['http://127.0.0.1:58875']
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(liveSessionPath, JSON.stringify({
+    pid: externalAlivePid,
+    port: extPort,
+    token: extToken,
+    origin: 'http://127.0.0.1:58875',
+    origins: ['http://127.0.0.1:58875']
+  }), 'utf8');
 
-  const panelMod = await import(
-    pathToFileURL(path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs')).href
-  );
+  const panelMod = await import(pathToFileURL(path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs')).href);
   const res = await panelMod.reconcileConflictingExternalHostGuard({
     testMode: true,
     reconcileHostGuardInTest: true,
@@ -300,59 +273,29 @@ test('2.40 兼容 5: sidecar-ui.js renderContext 正确解析 /scan 的 latest.u
       style: {},
       children: [],
       attrs: {},
-      get firstChild() {
-        return this.children[0] || null;
-      },
-      appendChild(child) {
-        this.children.push(child);
-        return child;
-      },
+      get firstChild() { return this.children[0] || null; },
+      appendChild(child) { this.children.push(child); return child; },
       removeChild(child) {
         const idx = this.children.indexOf(child);
         if (idx >= 0) this.children.splice(idx, 1);
       },
-      setAttribute(k, v) {
-        this.attrs[k] = String(v);
-      },
-      getAttribute(k) {
-        return this.attrs[k] ?? null;
-      },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
       addEventListener() {}
     };
     return el;
   }
 
   const domIds = [
-    'ag-sc-subtitle',
-    'ag-sc-mode-pill',
-    'ag-sc-refresh-btn',
-    'ag-sc-banner',
-    'ag-sc-migration-banner',
-    'ag-sc-ctx-model',
-    'ag-sc-ctx-pct',
-    'ag-sc-ctx-ratio',
-    'ag-sc-ctx-bar',
-    'ag-sc-ctx-legend',
-    'ag-sc-plan-tag',
-    'ag-sc-quota-rows',
-    'ag-sc-acc-count',
-    'ag-sc-acc-list',
-    'ag-sc-version-tag',
-    'ag-sc-dual-desc',
-    'ag-sc-toggle-dual',
-    'ag-sc-proxy-desc',
-    'ag-sc-toggle-proxy',
-    'ag-sc-proxy-url',
-    'ag-sc-save-proxy',
-    'ag-sc-cc-desc',
-    'ag-sc-toggle-cc',
-    'ag-sc-cc-limit',
-    'ag-sc-save-cc',
-    'ag-sc-sync-shortcut',
-    'ag-sc-relaunch-btn',
-    'ag-sc-toast'
+    'ag-sc-subtitle', 'ag-sc-mode-pill', 'ag-sc-refresh-btn', 'ag-sc-banner',
+    'ag-sc-migration-banner', 'ag-sc-ctx-model', 'ag-sc-ctx-pct', 'ag-sc-ctx-ratio',
+    'ag-sc-ctx-bar', 'ag-sc-ctx-legend', 'ag-sc-plan-tag', 'ag-sc-quota-rows',
+    'ag-sc-acc-count', 'ag-sc-acc-list', 'ag-sc-version-tag', 'ag-sc-dual-desc',
+    'ag-sc-toggle-dual', 'ag-sc-proxy-desc', 'ag-sc-toggle-proxy', 'ag-sc-proxy-url',
+    'ag-sc-save-proxy', 'ag-sc-cc-desc', 'ag-sc-toggle-cc', 'ag-sc-cc-limit',
+    'ag-sc-save-cc', 'ag-sc-sync-shortcut', 'ag-sc-relaunch-btn', 'ag-sc-toast'
   ];
-  const byId = Object.fromEntries(domIds.map((id) => [id, makeEl(id)]));
+  const byId = Object.fromEntries(domIds.map(id => [id, makeEl(id)]));
 
   const mockScan = {
     latest: {
@@ -424,42 +367,22 @@ test('2.40 兼容 5: sidecar-ui.js renderContext 正确解析 /scan 的 latest.u
 
   assert.equal(byId['ag-sc-ctx-model'].textContent, 'Gemini 4 Neon (High)');
   assert.equal(byId['ag-sc-ctx-pct'].textContent, '26.7%', '侧栏上下文百分比不得回落为 --%');
-  assert.equal(
-    byId['ag-sc-ctx-ratio'].textContent,
-    '136.7K / 512.0K',
-    '侧栏上下文用量比例必须正确格式化'
-  );
-  assert.equal(
-    byId['ag-sc-ctx-bar'].children.length,
-    4,
-    '应根据 session.groups 渲染 4 段上下文构成条'
-  );
+  assert.equal(byId['ag-sc-ctx-ratio'].textContent, '136.7K / 512.0K', '侧栏上下文用量比例必须正确格式化');
+  assert.equal(byId['ag-sc-ctx-bar'].children.length, 4, '应根据 session.groups 渲染 4 段上下文构成条');
   assert.equal(byId['ag-sc-ctx-legend'].children.length, 4, '应同步渲染 4 项图例');
 });
 
 test('2.40 兼容 6: #csb-group-daily 点击固定打开不被 mouseenter/focus 抢关，且侧栏手动刷新主动同步配额到主窗口', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const sidecarMainSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs'),
-    'utf8'
-  );
+  const sidecarMainSrc = fs.readFileSync(path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs'), 'utf8');
   const begin = mainSrc.indexOf('function previewCsbDailyCardForAnchor(');
-  const end = mainSrc.indexOf(
-    '\n  }',
-    mainSrc.indexOf('function toggleCsbDailyCardForAnchor(', begin)
-  );
+  const end = mainSrc.indexOf('\n  }', mainSrc.indexOf('function toggleCsbDailyCardForAnchor(', begin));
   assert.ok(begin > 0 && end > begin);
   const anchor = {};
   const ctx = {
-    csbDailyBtn: anchor,
-    csbDailyPinned: false,
-    csbDailyPinnedAnchor: null,
-    miniCardDaily: { hidden: true },
+    csbDailyBtn: anchor, csbDailyPinned: false, csbDailyPinnedAnchor: null, miniCardDaily: { hidden: true },
     quotaState: { snapshot: {}, lastSuccessAtMs: Date.now() },
-    closeAllCsbMiniCards() {
-      ctx.csbDailyPinned = false;
-      ctx.miniCardDaily.hidden = true;
-    },
+    closeAllCsbMiniCards() { ctx.csbDailyPinned = false; ctx.miniCardDaily.hidden = true; },
     updateAndShowCsbMiniCard(kind, target) {
       assert.equal(kind, 'daily');
       assert.equal(target, anchor);
@@ -476,8 +399,8 @@ test('2.40 兼容 6: #csb-group-daily 点击固定打开不被 mouseenter/focus 
   ctx.toggleCsbDailyCardForAnchor(anchor);
   assert.equal(ctx.miniCardDaily.hidden, true);
   assert.ok(
-    mainSrc.includes('applySidecarQuotaSnapshot:') &&
-      sidecarMainSrc.includes('embeddedHost?.broadcastQuotaSnapshot'),
+    mainSrc.includes('applySidecarQuotaSnapshot:') && sidecarMainSrc.includes('embeddedHost?.broadcastQuotaSnapshot'),
     '侧栏手动刷新拿到有效快照后必须通过 CDP 推送给主窗口同步显示，且不打破自动查询 0 请求限制'
   );
 });
+

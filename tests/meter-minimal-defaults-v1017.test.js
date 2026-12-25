@@ -104,37 +104,34 @@ test('Issue #161: 全新空白状态目录 getPluginSettings 返回 19 项附加
 test('Issue #161: 显式保存开启全部 19 项附加开关后无损持久化并可重新关闭还原', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-minimal-persist-'));
   try {
-    const saveOn = collector.savePluginSettings(
-      {
-        typingPredictionFx: { enabled: true, predictEnabled: true },
-        composerGlow: { enabled: true },
-        dynamicBg: { dynamicBgEnabled: true },
-        nextPromptEnabled: true,
-        showComposerQuotaSummary: true,
-        showTurnFooterStats: true,
-        codeCollapseEnabled: true,
-        sessionFourViewsEnabled: true,
-        profileHomeEnabled: true,
-        radialOrbEnabled: true,
-        radialTopbarEnabled: true,
-        radialBottombarEnabled: true,
-        sessionStatusPillEnabled: true,
-        autoSessionStatusEnabled: true,
-        sidebarStatusIconEnabled: true,
-        sidebarStatusFilterBarEnabled: true,
-        sidebarContextMenuMode: 'enhanced',
-        fileLinkContextMenuEnabled: true,
-        showTopbarThemeSwitch: true,
-        simplifiedModelPickerEnabled: true,
-        autoQuotaRefreshEnabled: true,
-        perTurnQuotaStatsEnabled: true,
-        shareButtonPosition: 'top-right',
-        turnBranchEnabled: true,
-        sidebarQuickPinEnabled: true,
-        sidebarAccountWidgetEnabled: true
-      },
-      { stateDir: tmpDir }
-    );
+    const saveOn = collector.savePluginSettings({
+      typingPredictionFx: { enabled: true, predictEnabled: true },
+      composerGlow: { enabled: true },
+      dynamicBg: { dynamicBgEnabled: true },
+      nextPromptEnabled: true,
+      showComposerQuotaSummary: true,
+      showTurnFooterStats: true,
+      codeCollapseEnabled: true,
+      sessionFourViewsEnabled: true,
+      profileHomeEnabled: true,
+      radialOrbEnabled: true,
+      radialTopbarEnabled: true,
+      radialBottombarEnabled: true,
+      sessionStatusPillEnabled: true,
+      autoSessionStatusEnabled: true,
+      sidebarStatusIconEnabled: true,
+      sidebarStatusFilterBarEnabled: true,
+      sidebarContextMenuMode: 'enhanced',
+      fileLinkContextMenuEnabled: true,
+      showTopbarThemeSwitch: true,
+      simplifiedModelPickerEnabled: true,
+      autoQuotaRefreshEnabled: true,
+      perTurnQuotaStatsEnabled: true,
+      shareButtonPosition: 'top-right',
+      turnBranchEnabled: true,
+      sidebarQuickPinEnabled: true,
+      sidebarAccountWidgetEnabled: true
+    }, { stateDir: tmpDir });
     assert.equal(saveOn.ok, true);
 
     const loadedOn = collector.getPluginSettings({ stateDir: tmpDir });
@@ -167,17 +164,14 @@ test('Issue #161: 显式保存开启全部 19 项附加开关后无损持久化�
     assert.equal(loadedOn.sidebarQuickPinEnabled, true);
     assert.equal(loadedOn.sidebarAccountWidgetEnabled, true);
 
-    const saveOff = collector.savePluginSettings(
-      {
-        shareButtonPosition: 'off',
-        turnBranchEnabled: false,
-        sidebarQuickPinEnabled: false,
-        sidebarAccountWidgetEnabled: false,
-        sidebarContextMenuMode: 'native',
-        codeCollapseEnabled: false
-      },
-      { stateDir: tmpDir }
-    );
+    const saveOff = collector.savePluginSettings({
+      shareButtonPosition: 'off',
+      turnBranchEnabled: false,
+      sidebarQuickPinEnabled: false,
+      sidebarAccountWidgetEnabled: false,
+      sidebarContextMenuMode: 'native',
+      codeCollapseEnabled: false
+    }, { stateDir: tmpDir });
     assert.equal(saveOff.ok, true);
 
     const loadedOff = collector.getPluginSettings({ stateDir: tmpDir });
@@ -218,33 +212,18 @@ test('Issue #161: session-export 在 shareButtonPosition="off" 时不挂载悬�
     textContent: 'Open IDE',
     parentElement: headerParent,
     getAttribute: () => '',
-    getBoundingClientRect: () => ({
-      left: 500,
-      top: 10,
-      right: 580,
-      bottom: 34,
-      width: 80,
-      height: 24
-    })
+    getBoundingClientRect: () => ({ left: 500, top: 10, right: 580, bottom: 34, width: 80, height: 24 })
   };
   const headerEl = {
     isConnected: true,
     querySelectorAll: () => [openIdeBtn],
     querySelector: () => null,
-    getBoundingClientRect: () => ({
-      left: 0,
-      top: 0,
-      right: 800,
-      bottom: 44,
-      width: 800,
-      height: 44
-    })
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 44, width: 800, height: 44 })
   };
   const fakeDoc = {
     head: { appendChild: () => {}, querySelector: () => null },
     body: { appendChild: () => {} },
-    getElementById: (id) =>
-      id === 'ag-topbar-share-session-btn' && currentShareBtn?.isConnected ? currentShareBtn : null,
+    getElementById: (id) => (id === 'ag-topbar-share-session-btn' && currentShareBtn?.isConnected ? currentShareBtn : null),
     querySelector: () => null,
     querySelectorAll: () => [],
     createElement: (tag) => {
@@ -257,16 +236,10 @@ test('Issue #161: session-export 在 shareButtonPosition="off" 时不挂载悬�
         style: {},
         isConnected: false,
         parentElement: null,
-        setAttribute(k, v) {
-          attrs[k] = String(v);
-        },
-        getAttribute(k) {
-          return attrs[k] ?? null;
-        },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return attrs[k] ?? null; },
         addEventListener() {},
-        querySelector() {
-          return { textContent: '' };
-        },
+        querySelector() { return { textContent: '' }; },
         remove() {
           node.isConnected = false;
           node.parentElement = null;
@@ -306,24 +279,15 @@ test('Issue #161: session-export 在 shareButtonPosition="off" 时不挂载悬�
 
 test('Issue #161: 源码级静态契约确认 renderer 初始读取与 context-settings-ui 默认状态均对齐极简配置', () => {
   const mainJs = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/main.js'), 'utf8');
-  const settingsUi = fs.readFileSync(
-    path.join(__dirname, '..', 'src/renderer/context-settings-ui.js'),
-    'utf8'
-  );
+  const settingsUi = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/context-settings-ui.js'), 'utf8');
   const tplHtml = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/template.html'), 'utf8');
 
   assert.match(mainJs, /showComposerQuotaSummary\s*=\s*savedComposerQuota\s*===\s*true;/);
   assert.match(mainJs, /let turnBranchEnabled\s*=/);
   assert.match(mainJs, /let sidebarQuickPinEnabled\s*=/);
   assert.match(mainJs, /let sidebarAccountWidgetEnabled\s*=/);
-  assert.match(
-    mainJs,
-    /if\s*\(\s*!typingPredictionFxConfig\.enabled\s*&&\s*!typingPredictionFxConfig\.predictEnabled\s*\)\s*return\s+null;/
-  );
-  assert.match(
-    mainJs,
-    /if\s*\(\s*composerGlowConfig\.enabled\s*===\s*true\s*\)\s*\{\s*mountComposerGlowCtrl\(\);/
-  );
+  assert.match(mainJs, /if\s*\(\s*!typingPredictionFxConfig\.enabled\s*&&\s*!typingPredictionFxConfig\.predictEnabled\s*\)\s*return\s+null;/);
+  assert.match(mainJs, /if\s*\(\s*composerGlowConfig\.enabled\s*===\s*true\s*\)\s*\{\s*mountComposerGlowCtrl\(\);/);
   assert.doesNotMatch(tplHtml, /id="chk-code-block-collapse"[^>]*\bchecked\b/);
   assert.match(settingsUi, /id="ag-ns-btn-share-pos-off"[^>]*data-val="off"/);
   assert.match(settingsUi, /data-ag-ns-switch="turnBranchEnabled"/);

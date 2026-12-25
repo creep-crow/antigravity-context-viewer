@@ -55,9 +55,7 @@ test('R10-06: Gemini Helium 四档双向映射、官方定价、最大上下文�
       1500000
     );
     assert.equal(
-      core.resolveModelMaxContextTokens(modelId, [
-        { modelOrAlias: { model: placeholder }, maxTokens: 1200000 }
-      ]),
+      core.resolveModelMaxContextTokens(modelId, [{ modelOrAlias: { model: placeholder }, maxTokens: 1200000 }]),
       1200000
     );
   }
@@ -65,12 +63,8 @@ test('R10-06: Gemini Helium 四档双向映射、官方定价、最大上下文�
   const heliumRules = core.getEffectivePricingRules('gemini-helium');
   assert.ok(Array.isArray(heliumRules) && heliumRules.length >= 1);
   assert.ok(Number.isFinite(heliumRules[0].inputPerMillion) && heliumRules[0].inputPerMillion > 0);
-  assert.ok(
-    Number.isFinite(heliumRules[0].outputPerMillion) && heliumRules[0].outputPerMillion > 0
-  );
-  assert.ok(
-    Number.isFinite(heliumRules[0].cacheReadPerMillion) && heliumRules[0].cacheReadPerMillion >= 0
-  );
+  assert.ok(Number.isFinite(heliumRules[0].outputPerMillion) && heliumRules[0].outputPerMillion > 0);
+  assert.ok(Number.isFinite(heliumRules[0].cacheReadPerMillion) && heliumRules[0].cacheReadPerMillion >= 0);
 
   const heliumQuota = core.resolveModelQuota('MODEL_PLACEHOLDER_M556', [
     {
@@ -160,13 +154,13 @@ test('R10-07A: 跨周期额度重置跳变按重置时刻拆分为重置前旧�
   const nextResetAt = atUtc(12, 0, 28);
   const prev = ledger.computeSnapshotTransition({
     prevCursor: null,
-    nextSample: makeSample(atUtc(10, 0), 0.5, resetAt),
+    nextSample: makeSample(atUtc(10, 0), 0.50, resetAt),
     tzOffsetMinutes: 0
   }).nextCursor;
 
   const splitRes = ledger.computeSnapshotTransition({
     prevCursor: prev,
-    nextSample: makeSample(atUtc(20, 0), 0.8, nextResetAt),
+    nextSample: makeSample(atUtc(20, 0), 0.80, nextResetAt),
     callWeightsBySlot: [
       { dayYmd: DAY, slotIdx: 1, weight: 1000 },
       { dayYmd: DAY, slotIdx: 2, weight: 1000 },
@@ -180,17 +174,17 @@ test('R10-07A: 跨周期额度重置跳变按重置时刻拆分为重置前旧�
     { dayYmd: DAY, slotIdx: 2, deltaPp: 5, estimated: true, resetCrossed: true },
     { dayYmd: DAY, slotIdx: 3, deltaPp: 15, estimated: true, resetCrossed: false }
   ]);
-  assert.equal(splitRes.slotDeltas.filter((d) => d.resetCrossed).length, 1);
+  assert.equal(splitRes.slotDeltas.filter(d => d.resetCrossed).length, 1);
 
   const clampedPreRes = ledger.computeSnapshotTransition({
     prevCursor: prev,
-    nextSample: makeSample(atUtc(20, 0), 0.8, nextResetAt),
+    nextSample: makeSample(atUtc(20, 0), 0.80, nextResetAt),
     preResetCallWeights: [{ dayYmd: DAY, slotIdx: 1, weight: 50000 }],
     postResetCallWeights: [{ dayYmd: DAY, slotIdx: 3, weight: 1000 }],
     tzOffsetMinutes: 0
   });
-  const prePart = clampedPreRes.slotDeltas.find((d) => d.slotIdx === 1);
-  const postPart = clampedPreRes.slotDeltas.find((d) => d.slotIdx === 3);
+  const prePart = clampedPreRes.slotDeltas.find(d => d.slotIdx === 1);
+  const postPart = clampedPreRes.slotDeltas.find(d => d.slotIdx === 3);
   assert.equal(prePart.deltaPp, 50);
   assert.equal(prePart.resetCrossed, false);
   assert.equal(postPart.deltaPp, 20);
@@ -202,39 +196,9 @@ test('R10-07A: 跨周期额度重置跳变按重置时刻拆分为重置前旧�
     const opts = { stateDir, ledgerJsonPath, tzOffsetMinutes: 0 };
     storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
       upserts: [
-        {
-          key: 'c-pre',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(11, 0),
-            model: 'MODEL_PLACEHOLDER_M556',
-            inputTokens: 1000,
-            outputTokens: 0,
-            totalTokens: 1000
-          }
-        },
-        {
-          key: 'c-post-1',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(14, 0),
-            model: 'MODEL_PLACEHOLDER_M557',
-            inputTokens: 1000,
-            outputTokens: 0,
-            totalTokens: 1000
-          }
-        },
-        {
-          key: 'c-post-2',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(19, 0),
-            model: 'MODEL_PLACEHOLDER_M559',
-            inputTokens: 3000,
-            outputTokens: 0,
-            totalTokens: 3000
-          }
-        }
+        { key: 'c-pre', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(11, 0), model: 'MODEL_PLACEHOLDER_M556', inputTokens: 1000, outputTokens: 0, totalTokens: 1000 } },
+        { key: 'c-post-1', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(14, 0), model: 'MODEL_PLACEHOLDER_M557', inputTokens: 1000, outputTokens: 0, totalTokens: 1000 } },
+        { key: 'c-post-2', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(19, 0), model: 'MODEL_PLACEHOLDER_M559', inputTokens: 3000, outputTokens: 0, totalTokens: 3000 } }
       ]
     });
     const makeSnap = (ts, frac, rst) => ({
@@ -246,24 +210,13 @@ test('R10-07A: 跨周期额度重置跳变按重置时刻拆分为重置前旧�
         [POOL]: {
           source: SOURCE,
           buckets: {
-            weekly: {
-              remainingFraction: frac,
-              resetAtMs: rst,
-              source: SOURCE,
-              precisionDecimals: 4
-            }
+            weekly: { remainingFraction: frac, resetAtMs: rst, source: SOURCE, precisionDecimals: 4 }
           }
         }
       }
     });
-    assert.equal(
-      ledger.ingestHostQuotaSnapshotToLedger(makeSnap(atUtc(10, 0), 0.5, resetAt), opts).ok,
-      true
-    );
-    assert.equal(
-      ledger.ingestHostQuotaSnapshotToLedger(makeSnap(atUtc(20, 0), 0.8, nextResetAt), opts).ok,
-      true
-    );
+    assert.equal(ledger.ingestHostQuotaSnapshotToLedger(makeSnap(atUtc(10, 0), 0.50, resetAt), opts).ok, true);
+    assert.equal(ledger.ingestHostQuotaSnapshotToLedger(makeSnap(atUtc(20, 0), 0.80, nextResetAt), opts).ok, true);
     const summary = ledger.queryQuotaPeriodSummary({
       ...opts,
       accountScopeKey: ACCOUNT,
@@ -283,54 +236,18 @@ test('R10-07A: 跨周期额度重置跳变按重置时刻拆分为重置前旧�
 });
 
 test('R10-07B: Helium / Carbon / Argon 池分类兜底与周容量样本集全覆盖且无 NaN', () => {
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M556' }),
-    'shared_gemini_main'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M557' }),
-    'shared_gemini_main'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M558' }),
-    'shared_gemini_main'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M559' }),
-    'shared_gemini_main'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'gemini-helium-xhigh' }),
-    'shared_gemini_main'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M427' }),
-    'shared_gemini_carbon'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M437' }),
-    'shared_gemini_carbon'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M438' }),
-    'shared_gemini_carbon'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M667' }),
-    'shared_gemini_carbon'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M418' }),
-    'shared_gemini_argon'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M419' }),
-    'shared_gemini_argon'
-  );
-  assert.equal(
-    ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M681' }),
-    'shared_gemini_argon'
-  );
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M556' }), 'shared_gemini_main');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M557' }), 'shared_gemini_main');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M558' }), 'shared_gemini_main');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M559' }), 'shared_gemini_main');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'gemini-helium-xhigh' }), 'shared_gemini_main');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M427' }), 'shared_gemini_carbon');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M437' }), 'shared_gemini_carbon');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M438' }), 'shared_gemini_carbon');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M667' }), 'shared_gemini_carbon');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M418' }), 'shared_gemini_argon');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M419' }), 'shared_gemini_argon');
+  assert.equal(ledger.classifyLedgerCallQuotaPoolKey({ model: 'MODEL_PLACEHOLDER_M681' }), 'shared_gemini_argon');
 
   const stateDir = makeTempDir('ag-r10-07-cap-');
   try {
@@ -343,107 +260,51 @@ test('R10-07B: Helium / Carbon / Argon 池分类兜底与周容量样本集全�
 
     storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
       upserts: [
-        {
-          key: 'h-1',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(1, 30),
-            model: 'MODEL_PLACEHOLDER_M556',
-            inputTokens: 1000,
-            outputTokens: 200,
-            totalTokens: 1200
-          }
-        },
-        {
-          key: 'h-2',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(2, 30),
-            model: 'gemini-helium-medium',
-            inputTokens: 2000,
-            outputTokens: 400,
-            totalTokens: 2400
-          }
-        },
-        {
-          key: 'c-1',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(1, 30),
-            model: 'MODEL_PLACEHOLDER_M427',
-            inputTokens: 1500,
-            outputTokens: 300,
-            totalTokens: 1800
-          }
-        },
-        {
-          key: 'a-1',
-          value: {
-            accountScopeKey: ACCOUNT,
-            timestamp: atUtc(1, 30),
-            model: 'MODEL_PLACEHOLDER_M418',
-            inputTokens: 1500,
-            outputTokens: 300,
-            totalTokens: 1800
-          }
-        }
+        { key: 'h-1', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(1, 30), model: 'MODEL_PLACEHOLDER_M556', inputTokens: 1000, outputTokens: 200, totalTokens: 1200 } },
+        { key: 'h-2', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(2, 30), model: 'gemini-helium-medium', inputTokens: 2000, outputTokens: 400, totalTokens: 2400 } },
+        { key: 'c-1', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(1, 30), model: 'MODEL_PLACEHOLDER_M427', inputTokens: 1500, outputTokens: 300, totalTokens: 1800 } },
+        { key: 'a-1', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(1, 30), model: 'MODEL_PLACEHOLDER_M418', inputTokens: 1500, outputTokens: 300, totalTokens: 1800 } }
       ]
     });
 
     const pushPoolSnap = (poolKey, ts, frac) => {
-      const res = ledger.ingestHostQuotaSnapshotToLedger(
-        {
-          isFresh: true,
-          source: SOURCE,
-          accountScopeKey: ACCOUNT,
-          fetchedAtMs: ts,
-          pools: {
-            [poolKey]: {
-              source: SOURCE,
-              buckets: {
-                weekly: {
-                  remainingFraction: frac,
-                  resetAtMs: resetAt,
-                  source: SOURCE,
-                  precisionDecimals: 4
-                }
-              }
+      const res = ledger.ingestHostQuotaSnapshotToLedger({
+        isFresh: true,
+        source: SOURCE,
+        accountScopeKey: ACCOUNT,
+        fetchedAtMs: ts,
+        pools: {
+          [poolKey]: {
+            source: SOURCE,
+            buckets: {
+              weekly: { remainingFraction: frac, resetAtMs: resetAt, source: SOURCE, precisionDecimals: 4 }
             }
           }
-        },
-        opts
-      );
+        }
+      }, opts);
       assert.equal(res.ok, true);
     };
 
     pushPoolSnap('shared_gemini_main', atUtc(1, 0), 1.0);
-    pushPoolSnap('shared_gemini_main', atUtc(2, 0), 0.9);
-    pushPoolSnap('shared_gemini_main', atUtc(3, 0), 0.7);
+    pushPoolSnap('shared_gemini_main', atUtc(2, 0), 0.90);
+    pushPoolSnap('shared_gemini_main', atUtc(3, 0), 0.70);
 
     const tq = require('../lib/meter-task-quota');
     const mkPriorEntry = (id, poolKey, bucketId) => {
-      const norm = (ts, frac) =>
-        tq.normalizeHostQuotaSnapshot(
-          {
-            fetchedAtMs: ts,
-            accountScopeKey: ACCOUNT,
-            ok: true,
-            isFresh: true,
-            pools: [
-              {
-                poolKey,
-                sourceType: 'quota_summary_and_configs',
-                buckets: [
-                  { bucketId, windowKey: 'weekly', remainingFraction: frac, resetAtMs: resetAt }
-                ]
-              }
-            ]
-          },
-          { nowMs: ts, accountScopeKey: ACCOUNT }
-        );
+      const norm = (ts, frac) => tq.normalizeHostQuotaSnapshot({
+        fetchedAtMs: ts,
+        accountScopeKey: ACCOUNT,
+        ok: true,
+        isFresh: true,
+        pools: [{
+          poolKey,
+          sourceType: 'quota_summary_and_configs',
+          buckets: [{ bucketId, windowKey: 'weekly', remainingFraction: frac, resetAtMs: resetAt }]
+        }]
+      }, { nowMs: ts, accountScopeKey: ACCOUNT });
       return tq.evaluateTaskQuotaDelta({
         startSnapshot: norm(atUtc(1, 0), 1.0),
-        endSnapshot: norm(atUtc(2, 0), 0.9),
+        endSnapshot: norm(atUtc(2, 0), 0.90),
         nowMs: atUtc(2, 0),
         taskMeta: { taskId: id, sessionId: 's1', poolKey, accountScopeKey: ACCOUNT }
       });
@@ -454,11 +315,7 @@ test('R10-07B: Helium / Carbon / Argon 池分类兜底与周容量样本集全�
         mkPriorEntry('t-argon', 'shared_gemini_argon', 'argon-weekly-1')
       ]
     });
-    fs.writeFileSync(
-      path.join(stateDir, tq.TASK_QUOTA_HISTORY_FILE),
-      JSON.stringify(taskQuotaHistory),
-      'utf8'
-    );
+    fs.writeFileSync(path.join(stateDir, tq.TASK_QUOTA_HISTORY_FILE), JSON.stringify(taskQuotaHistory), 'utf8');
 
     const summary = ledger.queryQuotaPeriodSummary({
       ...opts,
@@ -472,16 +329,9 @@ test('R10-07B: Helium / Carbon / Argon 池分类兜底与周容量样本集全�
     assert.equal(mainCap.matchedTokens, 3600);
     assert.equal(mainCap.matchedPp, 30);
     assert.equal(mainCap.pricedPp, 30);
-    assert.equal(
-      Number.isSafeInteger(mainCap.approxTotalTokens) && mainCap.approxTotalTokens > 0,
-      true
-    );
-    const heliumEntry = mainCap.models.find((m) => m.modelKey === 'gemini-helium');
-    assert.ok(
-      heliumEntry &&
-        Number.isSafeInteger(heliumEntry.equivalentTokens) &&
-        heliumEntry.equivalentTokens > 0
-    );
+    assert.equal(Number.isSafeInteger(mainCap.approxTotalTokens) && mainCap.approxTotalTokens > 0, true);
+    const heliumEntry = mainCap.models.find(m => m.modelKey === 'gemini-helium');
+    assert.ok(heliumEntry && Number.isSafeInteger(heliumEntry.equivalentTokens) && heliumEntry.equivalentTokens > 0);
 
     const carbonCap = summary.byPool.shared_gemini_carbon.weeklyCapacity;
     assert.equal(carbonCap.matchedTokens, 1800);
@@ -573,10 +423,7 @@ test('R10-08: 流式账本单条损坏 JSON 独立容错、非空纯对象校验
     });
     assert.equal(meta.totalCalls, 3);
     assert.equal(meta.skippedCorruptCalls, 5);
-    assert.deepEqual(
-      collected.map(([k]) => k),
-      ['good_1', 'clamped_bounds', 'good_2']
-    );
+    assert.deepEqual(collected.map(([k]) => k), ['good_1', 'clamped_bounds', 'good_2']);
 
     const clamped = collected[1][1];
     assert.equal(clamped.timestamp, 8640000000000000 - 1);
@@ -614,11 +461,7 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
   const dictPath = path.join(tmpDir, 'zh-CN.json');
   const runtimePath = path.join(tmpDir, 'i18n-runtime.js');
   fs.writeFileSync(dictPath, JSON.stringify({ exact: { Settings: '设置' } }), 'utf8');
-  fs.writeFileSync(
-    runtimePath,
-    'window.__AGY_I18N_INITIALIZED__ = true; window.__AGY_I18N_HOT_UPDATE__ = function(d, c){ window.__AGY_I18N_CONFIG__ = c; };',
-    'utf8'
-  );
+  fs.writeFileSync(runtimePath, 'window.__AGY_I18N_INITIALIZED__ = true; window.__AGY_I18N_HOT_UPDATE__ = function(d, c){ window.__AGY_I18N_CONFIG__ = c; };', 'utf8');
 
   const futureDate = new Date(Date.now() + 60_000);
   fs.utimesSync(dictPath, futureDate, futureDate);
@@ -637,11 +480,7 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
   assert.equal(liveI18n.getRuntimeI18nCacheStats().assetReads, 2);
 
   const cfgOff = { enabled: false, language: 'en', brandTitle: 'english', shouldInject: true };
-  const offBundle = liveI18n.buildRuntimeI18nBundle({
-    dictPath,
-    runtimePath,
-    chineseConfig: cfgOff
-  });
+  const offBundle = liveI18n.buildRuntimeI18nBundle({ dictPath, runtimePath, chineseConfig: cfgOff });
   const target = {
     id: 'page-disable',
     type: 'page',
@@ -650,28 +489,8 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
   };
 
   for (const preCase of [
-    {
-      name: 'null_config',
-      pre: {
-        init: true,
-        hasHotUpdate: true,
-        meta: { buildHash: offBundle.buildHash, configSig: '1:zh-CN:english' },
-        config: null,
-        contextMeterActive: true,
-        isHostPage: true
-      }
-    },
-    {
-      name: 'null_meta',
-      pre: {
-        init: true,
-        hasHotUpdate: true,
-        meta: null,
-        config: null,
-        contextMeterActive: true,
-        isHostPage: true
-      }
-    },
+    { name: 'null_config', pre: { init: true, hasHotUpdate: true, meta: { buildHash: offBundle.buildHash, configSig: '1:zh-CN:english' }, config: null, contextMeterActive: true, isHostPage: true } },
+    { name: 'null_meta', pre: { init: true, hasHotUpdate: true, meta: null, config: null, contextMeterActive: true, isHostPage: true } },
     { name: 'null_pre', pre: null }
   ]) {
     let hotUpdateInvoked = false;
@@ -682,8 +501,7 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
         if (expr.includes('isHostPage:')) return preCase.pre;
         if (expr.includes('const brandOnly =')) {
           if (expr.includes('const brandOnly = true;')) brandOnlySeen = true;
-          if (expr.includes('window.__AGY_I18N_HOT_UPDATE__(null, nextCfg)'))
-            hotUpdateInvoked = true;
+          if (expr.includes('window.__AGY_I18N_HOT_UPDATE__(null, nextCfg)')) hotUpdateInvoked = true;
           return {
             init: true,
             meta: { buildHash: offBundle.buildHash, configSig: offBundle.configSig },
@@ -702,16 +520,10 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
       close() {}
     });
 
-    const res = await liveI18n.injectRuntimeI18nTarget(target, offBundle, {
-      _createCdpClient: factory
-    });
+    const res = await liveI18n.injectRuntimeI18nTarget(target, offBundle, { _createCdpClient: factory });
     assert.equal(res.ok, true, `case ${preCase.name} must succeed`);
     assert.equal(brandOnlySeen, false, `case ${preCase.name} must not enter brandOnly path`);
-    assert.equal(
-      hotUpdateInvoked || fullInjectInvoked,
-      true,
-      `case ${preCase.name} must hot-restore`
-    );
+    assert.equal(hotUpdateInvoked || fullInjectInvoked, true, `case ${preCase.name} must hot-restore`);
     assert.equal(res.hotUpdated, true, `case ${preCase.name} must report hotUpdated`);
   }
 
@@ -731,17 +543,9 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
       async evaluateValue() {
         inFlight++;
         if (inFlight > peakConcurrency) peakConcurrency = inFlight;
-        await new Promise((r) => setTimeout(r, 45));
+        await new Promise(r => setTimeout(r, 45));
         inFlight--;
-        return {
-          i18nActive: true,
-          chineseActive: true,
-          mode: 'cdp-runtime',
-          buildHash: 'abc',
-          configSig: '1:zh-CN:english',
-          dictEntries: 1,
-          contextMeterActive: true
-        };
+        return { i18nActive: true, chineseActive: true, mode: 'cdp-runtime', buildHash: 'abc', configSig: '1:zh-CN:english', dictEntries: 1, contextMeterActive: true };
       },
       close() {}
     })
@@ -749,27 +553,21 @@ test('R10-01A: live-i18n 仅屏蔽 0~50ms 写入窗口、空预探测关闭汉�
   const elapsedMs = Date.now() - t0;
   assert.equal(probe.totalTargets, 8);
   assert.equal(probe.activeTargets, 8);
-  assert.deepEqual(
-    probe.targets.map((x) => x.id),
-    iframes.map((x) => x.id)
-  );
+  assert.deepEqual(probe.targets.map(x => x.id), iframes.map(x => x.id));
   assert.ok(peakConcurrency >= 2 && peakConcurrency <= 4, `peakConcurrency=${peakConcurrency}`);
   assert.ok(elapsedMs < 320, `bounded concurrent probe took ${elapsedMs}ms`);
 });
 
 test('R10-01B: native-bin StringDecoder 消除跨块中文路径乱码、超时二段强杀与权限错误短路', async () => {
   const cnKey = 'D:\\文档\\中文附件测试\\报告_第一版.pdf';
-  const payloadBuf = Buffer.from(
-    JSON.stringify({
-      key: cnKey,
-      chars: 512,
-      bytes: 1024,
-      low: 120,
-      high: 200,
-      status: 'ok'
-    }),
-    'utf8'
-  );
+  const payloadBuf = Buffer.from(JSON.stringify({
+    key: cnKey,
+    chars: 512,
+    bytes: 1024,
+    low: 120,
+    high: 200,
+    status: 'ok'
+  }), 'utf8');
 
   const zhUtf8Idx = payloadBuf.indexOf(Buffer.from('文档', 'utf8'));
   assert.ok(zhUtf8Idx > 0);
@@ -793,10 +591,10 @@ test('R10-01B: native-bin StringDecoder 消除跨块中文路径乱码、超时�
     return child;
   };
 
-  const scanRes = await nativeBin.runNativeAttachmentScan([{ key: cnKey }], {
-    binPath: 'mock-bin',
-    _spawn: mockSpawnSplit
-  });
+  const scanRes = await nativeBin.runNativeAttachmentScan(
+    [{ key: cnKey }],
+    { binPath: 'mock-bin', _spawn: mockSpawnSplit }
+  );
   assert.equal(scanRes.length, 1);
   assert.equal(scanRes[0].key, cnKey);
   assert.equal(scanRes[0].status, 'ok');
@@ -816,12 +614,10 @@ test('R10-01B: native-bin StringDecoder 消除跨块中文路径乱码、超时�
   };
 
   const t0 = Date.now();
-  const timedOutRes = await nativeBin.runNativeAttachmentScan([{ key: 'hung.pdf' }], {
-    binPath: 'mock-bin',
-    timeoutMs: 30,
-    killGraceMs: 40,
-    _spawn: mockSpawnHung
-  });
+  const timedOutRes = await nativeBin.runNativeAttachmentScan(
+    [{ key: 'hung.pdf' }],
+    { binPath: 'mock-bin', timeoutMs: 30, killGraceMs: 40, _spawn: mockSpawnHung }
+  );
   assert.ok(Date.now() - t0 < 500);
   assert.deepEqual(killSignals, ['SIGTERM', 'SIGKILL']);
   assert.equal(timedOutRes[0].status, 'unknown');
@@ -843,11 +639,7 @@ test('R10-01B: native-bin StringDecoder 消除跨块中文路径乱码、超时�
     return child;
   };
   await assert.rejects(
-    () =>
-      nativeBin.runNativeAttachmentScan([{ key: 'a.pdf' }], {
-        binPath: 'mock-bin',
-        _spawn: mockSpawnEacces
-      }),
+    () => nativeBin.runNativeAttachmentScan([{ key: 'a.pdf' }], { binPath: 'mock-bin', _spawn: mockSpawnEacces }),
     (err) => err && err.code === 'EACCES'
   );
 
@@ -858,9 +650,7 @@ test('R10-01B: native-bin StringDecoder 消除跨块中文路径乱码、超时�
       throw err;
     }
   };
-  const digestDenied = nativeBin.scanSessionTranscriptDigest('D:\\protected\\transcript.jsonl', {
-    fs: epermFs
-  });
+  const digestDenied = nativeBin.scanSessionTranscriptDigest('D:\\protected\\transcript.jsonl', { fs: epermFs });
   assert.equal(digestDenied.ok, false);
   assert.equal(digestDenied.error, 'permission_denied');
 
@@ -874,30 +664,17 @@ test('R10-01B: native-bin StringDecoder 消除跨块中文路径乱码、超时�
     let execCalls = 0;
     const execPermDenied = (bin, args) => {
       if (args[0] === 'version') {
-        return JSON.stringify({
-          name: 'acv-native',
-          protocol: 1,
-          capabilities: ['session-digest.v1'],
-          parityPins: {}
-        });
+        return JSON.stringify({ name: 'acv-native', protocol: 1, capabilities: ['session-digest.v1'], parityPins: {} });
       }
       execCalls++;
       const err = new Error('EACCES');
       err.code = 'EACCES';
       throw err;
     };
-    const r1 = nativeBin.scanSessionTranscriptDigest(transcriptFile, {
-      binPath: fakeBin,
-      _execFileSync: execPermDenied,
-      noCache: true
-    });
+    const r1 = nativeBin.scanSessionTranscriptDigest(transcriptFile, { binPath: fakeBin, _execFileSync: execPermDenied, noCache: true });
     assert.equal(r1.ok, true);
     assert.equal(r1.engine, 'js-fallback');
-    const r2 = nativeBin.scanSessionTranscriptDigest(transcriptFile, {
-      binPath: fakeBin,
-      _execFileSync: execPermDenied,
-      noCache: true
-    });
+    const r2 = nativeBin.scanSessionTranscriptDigest(transcriptFile, { binPath: fakeBin, _execFileSync: execPermDenied, noCache: true });
     assert.equal(r2.ok, true);
     assert.equal(r2.engine, 'js-fallback');
     assert.equal(execCalls, 1);
@@ -1010,10 +787,7 @@ this.__R10_02__ = {
   assert.equal(api.localizeDictForLang('ja', triDict, 'demoNs').title, '日本語タイトル v3');
 
   let queryCount = 0;
-  const attrs = new Map([
-    ['data-i18n', 'deck.anatomy'],
-    ['data-i18n-title', 'badge.cli.title']
-  ]);
+  const attrs = new Map([['data-i18n', 'deck.anatomy'], ['data-i18n-title', 'badge.cli.title']]);
   let textVal = '';
   let htmlVal = '';
   const root = {
@@ -1029,26 +803,18 @@ this.__R10_02__ = {
   const childNode = {
     nodeType: 1,
     isConnected: true,
-    get textContent() {
-      return textVal;
-    },
+    get textContent() { return textVal; },
     set textContent(v) {
       textVal = String(v);
       notifyObserversFor(root);
     },
-    get innerHTML() {
-      return htmlVal;
-    },
+    get innerHTML() { return htmlVal; },
     set innerHTML(v) {
       htmlVal = String(v);
       notifyObserversFor(root);
     },
-    getAttribute(k) {
-      return attrs.has(k) ? attrs.get(k) : null;
-    },
-    setAttribute(k, v) {
-      attrs.set(k, String(v));
-    }
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    setAttribute(k, v) { attrs.set(k, String(v)); }
   };
 
   api.setLang('zh-CN');

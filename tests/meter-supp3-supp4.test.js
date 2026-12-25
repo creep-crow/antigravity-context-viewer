@@ -78,8 +78,8 @@ function makeFakeDomEnv() {
       this._listeners = new Map();
       this._classSet = new Set();
       this.classList = {
-        add: (...cls) => cls.forEach((c) => c && this._classSet.add(c)),
-        remove: (...cls) => cls.forEach((c) => this._classSet.delete(c)),
+        add: (...cls) => cls.forEach(c => c && this._classSet.add(c)),
+        remove: (...cls) => cls.forEach(c => this._classSet.delete(c)),
         contains: (c) => this._classSet.has(c),
         toggle: (c, force) => {
           const on = force === undefined ? !this._classSet.has(c) : Boolean(force);
@@ -90,25 +90,15 @@ function makeFakeDomEnv() {
       };
       this.ownerDocument = null;
     }
-    get id() {
-      return this.attributes.get('id') || '';
-    }
-    set id(v) {
-      this.attributes.set('id', String(v || ''));
-    }
-    get className() {
-      return Array.from(this._classSet).join(' ');
-    }
+    get id() { return this.attributes.get('id') || ''; }
+    set id(v) { this.attributes.set('id', String(v || '')); }
+    get className() { return Array.from(this._classSet).join(' '); }
     set className(v) {
-      this._classSet = new Set(
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._classSet = new Set(String(v || '').split(/\s+/).filter(Boolean));
     }
     get textContent() {
       if (this.children.length === 0) return this._text;
-      return this._text + this.children.map((c) => c.textContent).join('');
+      return this._text + this.children.map(c => c.textContent).join('');
     }
     set textContent(v) {
       this._text = String(v == null ? '' : v);
@@ -118,9 +108,7 @@ function makeFakeDomEnv() {
       this._html = String(v == null ? '' : v);
       this.children = [];
     }
-    get innerHTML() {
-      return this._html || '';
-    }
+    get innerHTML() { return this._html || ''; }
     setAttribute(k, v) {
       const key = String(k);
       const val = String(v);
@@ -128,9 +116,7 @@ function makeFakeDomEnv() {
       if (key === 'class') this.className = val;
       if (key === 'hidden') this.hidden = true;
     }
-    getAttribute(k) {
-      return this.attributes.has(k) ? this.attributes.get(k) : null;
-    }
+    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
     removeAttribute(k) {
       this.attributes.delete(k);
       if (k === 'hidden') this.hidden = false;
@@ -242,11 +228,7 @@ test('4 验证1：默认设置下 30 分钟模拟时钟，插件直接发出的 
     assert.equal(settings.perTurnQuotaStatsEnabled, false);
     assert.equal(settings.directBackupAccountQuotaQueryEnabled, false);
 
-    const gate = core.createAutoQuotaGate({
-      ...settings,
-      autoQuotaRefreshEnabled: true,
-      perTurnQuotaStatsEnabled: true
-    });
+    const gate = core.createAutoQuotaGate({ ...settings, autoQuotaRefreshEnabled: true, perTurnQuotaStatsEnabled: true });
     const futureIso = new Date(Date.now() + 7200000).toISOString();
     const pastIso = new Date(Date.now() - 3600000).toISOString();
     const mockCredStore = {
@@ -260,110 +242,47 @@ test('4 验证1：默认设置下 30 分钟模拟时钟，插件直接发出的 
       restartLanguageServers: async () => ({ ok: true }),
       getHostUserStatus: async () => ({ email: 'backup@example.com' }),
       fetch: spyFetch,
-      autoQuotaGate: (req) =>
-        gate.checkAndConsume({ manual: false, source: req.source, nowMs: req.nowMs })
+      autoQuotaGate: (req) => gate.checkAndConsume({ manual: false, source: req.source, nowMs: req.nowMs })
     });
-    mgr.addAccountWithCredential({
-      email: 'active@example.com',
-      accessToken: 'a1',
-      refreshToken: 'r1',
-      expiresAt: futureIso
-    });
-    mgr.addAccountWithCredential({
-      email: 'backup@example.com',
-      accessToken: 'b1',
-      refreshToken: 'r2',
-      expiresAt: futureIso
-    });
+    mgr.addAccountWithCredential({ email: 'active@example.com', accessToken: 'a1', refreshToken: 'r1', expiresAt: futureIso });
+    mgr.addAccountWithCredential({ email: 'backup@example.com', accessToken: 'b1', refreshToken: 'r2', expiresAt: futureIso });
     const st = mgr.loadStore();
     st.activeAccountEmail = 'active@example.com';
     st.accounts['backup@example.com'].quotaSnapshot = {
       schemaVersion: 1,
       syncState: 'fresh',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [{ windowKey: '5h', remainingFraction: 0.2, resetTimeIso: pastIso }]
-        }
-      ]
+      pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.2, resetTimeIso: pastIso }] }]
     };
     st.accounts['backup@example.com'].lastQuotaUpdatedAtMs = Date.now() - 3 * 3600000;
-    st.autoSwitch = {
-      enabled: true,
-      poolKey: 'shared_gemini_main',
-      windowKey: '5h',
-      metricMode: 'remaining_pct',
-      thresholdPct: 20,
-      debounceSec: 0,
-      cooldownSec: 60,
-      candidates: ['active@example.com', 'backup@example.com']
-    };
+    st.autoSwitch = { enabled: true, poolKey: 'shared_gemini_main', windowKey: '5h', metricMode: 'remaining_pct', thresholdPct: 20, debounceSec: 0, cooldownSec: 60, candidates: ['active@example.com', 'backup@example.com'] };
     mgr.saveStore(st);
 
     const baseT = Date.UTC(2026, 11, 2, 10, 0, 0);
     for (let sec = 0; sec <= 30 * 60; sec += 20) {
       const tNow = baseT + sec * 1000;
       if (sec % (5 * 60) === 0) {
-        const r = gate.checkAndConsume({
-          source: 'auto_poll',
-          nowMs: tNow,
-          channel: 'language_server',
-          directGoogleApi: false
-        });
-        if (r.allowed)
-          languageServerCalls.push({
-            min: Number((sec / 60).toFixed(2)),
-            source: 'auto_poll',
-            rpc: 'GetUserStatus + RetrieveUserQuotaSummary'
-          });
+        const r = gate.checkAndConsume({ source: 'auto_poll', nowMs: tNow, channel: 'language_server', directGoogleApi: false });
+        if (r.allowed) languageServerCalls.push({ min: Number((sec / 60).toFixed(2)), source: 'auto_poll', rpc: 'GetUserStatus + RetrieveUserQuotaSummary' });
       }
       if (sec === 6 * 60 || sec === 16 * 60 || sec === 26 * 60) {
-        const pre = gate.checkAndConsume({
-          source: 'pre_turn_submit',
-          nowMs: tNow,
-          channel: 'language_server',
-          directGoogleApi: false
-        });
-        if (pre.allowed)
-          languageServerCalls.push({
-            min: Number((sec / 60).toFixed(2)),
-            source: 'pre_turn_submit',
-            rpc: 'GetUserStatus + RetrieveUserQuotaSummary(forceRefresh:true)'
-          });
+        const pre = gate.checkAndConsume({ source: 'pre_turn_submit', nowMs: tNow, channel: 'language_server', directGoogleApi: false });
+        if (pre.allowed) languageServerCalls.push({ min: Number((sec / 60).toFixed(2)), source: 'pre_turn_submit', rpc: 'GetUserStatus + RetrieveUserQuotaSummary(forceRefresh:true)' });
       }
       if (sec === 6 * 60 + 20) {
-        const blockedPost = gate.checkAndConsume({
-          source: 'post_turn',
-          nowMs: tNow,
-          channel: 'language_server',
-          directGoogleApi: false
-        });
+        const blockedPost = gate.checkAndConsume({ source: 'post_turn', nowMs: tNow, channel: 'language_server', directGoogleApi: false });
         assert.equal(blockedPost.allowed, false);
         assert.equal(blockedPost.reason, 'per_turn_rate_limited');
       }
       if (sec === 7 * 60 || sec === 17 * 60 + 20 || sec === 27 * 60 + 20) {
-        const post = gate.checkAndConsume({
-          source: 'post_turn',
-          nowMs: tNow,
-          channel: 'language_server',
-          directGoogleApi: false
-        });
-        if (post.allowed)
-          languageServerCalls.push({
-            min: Number((sec / 60).toFixed(2)),
-            source: 'post_turn',
-            rpc: 'GetUserStatus + RetrieveUserQuotaSummary(forceRefresh:true)'
-          });
+        const post = gate.checkAndConsume({ source: 'post_turn', nowMs: tNow, channel: 'language_server', directGoogleApi: false });
+        if (post.allowed) languageServerCalls.push({ min: Number((sec / 60).toFixed(2)), source: 'post_turn', rpc: 'GetUserStatus + RetrieveUserQuotaSummary(forceRefresh:true)' });
       }
     }
 
     const backupRef = await mgr.refreshAccountQuota('backup@example.com');
     assert.equal(backupRef.ok, false);
     assert.equal(backupRef.blockedByPolicy, true);
-    assert.equal(
-      backupRef.error,
-      '需要开启「允许插件直接请求 Google 接口（有封号风险）」，或者切换到该账号'
-    );
+    assert.equal(backupRef.error, '需要开启「允许插件直接请求 Google 接口（有封号风险）」，或者切换到该账号');
 
     const oauthRes = await mgr.startOAuthLogin();
     assert.equal(oauthRes.ok, false);
@@ -376,43 +295,29 @@ test('4 验证1：默认设置下 30 分钟模拟时钟，插件直接发出的 
       nowMs: baseT + 60000
     });
 
-    const npRes = await nextPrompt.predictNextPromptAsync(
-      {
-        cascadeId: 'sim-1',
-        turns: [
-          { role: 'user', sourceType: 'user', text: '帮我查一下配置' },
-          { role: 'assistant', sourceType: 'assistant', text: '已完成检查，结果正常。' }
-        ]
-      },
-      { stateDir: tmpDir, fetch: spyFetch, accessToken: 'fake-tok' }
-    );
+    const npRes = await nextPrompt.predictNextPromptAsync({
+      cascadeId: 'sim-1',
+      turns: [
+        { role: 'user', sourceType: 'user', text: '帮我查一下配置' },
+        { role: 'assistant', sourceType: 'assistant', text: '已完成检查，结果正常。' }
+      ]
+    }, { stateDir: tmpDir, fetch: spyFetch, accessToken: 'fake-tok' });
     assert.equal(npRes.ok, false);
     assert.equal(npRes.reason, 'direct_query_disabled');
 
-    assert.equal(
-      directGoogleApiCalls.length,
-      0,
-      '默认设置下插件自己直接发出的 googleapis.com 请求必须严格为 0'
-    );
-    const idlePolls = languageServerCalls.filter((c) => c.source === 'auto_poll');
+    assert.equal(directGoogleApiCalls.length, 0, '默认设置下插件自己直接发出的 googleapis.com 请求必须严格为 0');
+    const idlePolls = languageServerCalls.filter(c => c.source === 'auto_poll');
     assert.equal(idlePolls.length, 3, '0 / 15 / 30 分钟触发 3 次空闲轮询');
     for (let i = 1; i < idlePolls.length; i++) {
-      assert.ok(idlePolls[i].min - idlePolls[i - 1].min >= 15, '空闲轮询间隔 >= 15 分钟');
+      assert.ok((idlePolls[i].min - idlePolls[i - 1].min) >= 15, '空闲轮询间隔 >= 15 分钟');
     }
-    const turnCalls = languageServerCalls.filter(
-      (c) => c.source === 'pre_turn_submit' || c.source === 'post_turn'
-    );
+    const turnCalls = languageServerCalls.filter(c => c.source === 'pre_turn_submit' || c.source === 'post_turn');
     assert.equal(turnCalls.length, 6, '3 轮对话各触发轮前 + 轮后共 6 次 language_server 刷新');
     for (let i = 1; i < turnCalls.length; i++) {
-      assert.ok(
-        (turnCalls[i].min - turnCalls[i - 1].min) * 60 >= 60,
-        '对话前后任意两次刷新间隔 >= 60 秒'
-      );
+      assert.ok((turnCalls[i].min - turnCalls[i - 1].min) * 60 >= 60, '对话前后任意两次刷新间隔 >= 60 秒');
     }
   } finally {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -431,14 +336,8 @@ test('对话前后 60s 限速、每轮精确算出 5H/7D 百分比、关闭每�
   assert.equal(gate.checkAndConsume({ source: 'post_turn', nowMs: t0 + 60000 }).allowed, true);
 
   assert.equal(gate.checkAndConsume({ source: 'auto_poll', nowMs: t0 + 61000 }).allowed, true);
-  assert.equal(
-    gate.checkAndConsume({ source: 'auto_poll', nowMs: t0 + 10 * 60000 }).allowed,
-    false
-  );
-  assert.equal(
-    gate.checkAndConsume({ source: 'auto_poll', nowMs: t0 + 16 * 60000 + 1000 }).allowed,
-    true
-  );
+  assert.equal(gate.checkAndConsume({ source: 'auto_poll', nowMs: t0 + 10 * 60000 }).allowed, false);
+  assert.equal(gate.checkAndConsume({ source: 'auto_poll', nowMs: t0 + 16 * 60000 + 1000 }).allowed, true);
 
   gate.updateSettings({ perTurnQuotaStatsEnabled: false });
   const offPerTurn = gate.checkAndConsume({ source: 'pre_turn_submit', nowMs: t0 + 25 * 60000 });
@@ -453,35 +352,10 @@ test('对话前后 60s 限速、每轮精确算出 5H/7D 百分比、关闭每�
   const tracker = taskQuota.createTaskQuotaTracker();
   const reset5h = t0 + 4 * 3600000;
   const reset7d = t0 + 6 * 86400000;
-  tracker.recordSnapshot(
-    makeQuotaSnap({
-      fetchedAtMs: t0,
-      frac5h: 0.85,
-      frac7d: 0.94,
-      reset5hMs: reset5h,
-      reset7dMs: reset7d
-    }),
-    { nowMs: t0 }
-  );
-  tracker.beginTask({
-    taskId: 'sess-1::turn-1',
-    sessionId: 'sess-1',
-    accountScopeKey: 'acct_main',
-    poolKey: 'shared_gemini_main',
-    modelId: 'gemini-4-neon',
-    nowMs: t0 + 5000
-  });
+  tracker.recordSnapshot(makeQuotaSnap({ fetchedAtMs: t0, frac5h: 0.85, frac7d: 0.94, reset5hMs: reset5h, reset7dMs: reset7d }), { nowMs: t0 });
+  tracker.beginTask({ taskId: 'sess-1::turn-1', sessionId: 'sess-1', accountScopeKey: 'acct_main', poolKey: 'shared_gemini_main', modelId: 'gemini-4-neon', nowMs: t0 + 5000 });
   tracker.finishTask('sess-1::turn-1', { taskStatus: 'completed', nowMs: t0 + 65000 });
-  tracker.recordSnapshot(
-    makeQuotaSnap({
-      fetchedAtMs: t0 + 66000,
-      frac5h: 0.825,
-      frac7d: 0.936,
-      reset5hMs: reset5h,
-      reset7dMs: reset7d
-    }),
-    { nowMs: t0 + 66000 }
-  );
+  tracker.recordSnapshot(makeQuotaSnap({ fetchedAtMs: t0 + 66000, frac5h: 0.825, frac7d: 0.936, reset5hMs: reset5h, reset7dMs: reset7d }), { nowMs: t0 + 66000 });
 
   const obs = tracker.getTaskObservation('sess-1::turn-1', t0 + 67000);
   assert.equal(obs.windows['5h'].status, 'observed');
@@ -497,39 +371,20 @@ test('中间 3 轮拿不到真实数据 -> ≈估算过渡 -> 拿到真实数据
   const t0 = new Date(2026, 11, 2, 14, 0, 0).getTime();
   const reset5h = t0 + 4 * 3600000;
   const reset7d = t0 + 6 * 86400000;
-  const prevReal = makeQuotaSnap({
-    fetchedAtMs: t0,
-    frac5h: 0.9,
-    frac7d: 0.96,
-    reset5hMs: reset5h,
-    reset7dMs: reset7d
-  });
+  const prevReal = makeQuotaSnap({ fetchedAtMs: t0, frac5h: 0.90, frac7d: 0.96, reset5hMs: reset5h, reset7dMs: reset7d });
 
   const calStore = {};
   taskQuota.updateTokensPerPpCalibration(calStore, {
-    accountScopeKey: 'acct_main',
-    poolKey: 'shared_gemini_main',
-    windowKey: '5h',
-    deltaTokens: 200000,
-    deltaPp: 2,
-    nowMs: t0 - 600000,
-    source: 'seed'
+    accountScopeKey: 'acct_main', poolKey: 'shared_gemini_main', windowKey: '5h',
+    deltaTokens: 200000, deltaPp: 2, nowMs: t0 - 600000, source: 'seed'
   });
   taskQuota.updateTokensPerPpCalibration(calStore, {
-    accountScopeKey: 'acct_main',
-    poolKey: 'shared_gemini_main',
-    windowKey: 'weekly',
-    deltaTokens: 500000,
-    deltaPp: 1,
-    nowMs: t0 - 600000,
-    source: 'seed'
+    accountScopeKey: 'acct_main', poolKey: 'shared_gemini_main', windowKey: 'weekly',
+    deltaTokens: 500000, deltaPp: 1, nowMs: t0 - 600000, source: 'seed'
   });
 
   const dailyState = dailyCompare.createEmptyState();
-  dailyCompare.applyQuotaSnapshot(
-    dailyState,
-    taskQuota.normalizeHostQuotaSnapshot(prevReal, { nowMs: t0 })
-  );
+  dailyCompare.applyQuotaSnapshot(dailyState, taskQuota.normalizeHostQuotaSnapshot(prevReal, { nowMs: t0 }));
 
   const turnTokensList = [100000, 300000, 600000];
   const estTurns = turnTokensList.map((tok, i) => {
@@ -545,20 +400,8 @@ test('中间 3 轮拿不到真实数据 -> ≈估算过渡 -> 拿到真实数据
       anchorSnapshot: taskQuota.normalizeHostQuotaSnapshot(prevReal, { nowMs: t0 }),
       nowMs: t0 + (i + 1) * 60000 + 25000
     });
-    dailyCompare.applyEstimatedTurnQuota(dailyState, {
-      accountKey: 'acct_main',
-      poolKey: 'shared_gemini_main',
-      windowKey: '5h',
-      pp: est.windows['5h'].deltaPp,
-      ts: est.endedAtMs
-    });
-    dailyCompare.applyEstimatedTurnQuota(dailyState, {
-      accountKey: 'acct_main',
-      poolKey: 'shared_gemini_main',
-      windowKey: 'weekly',
-      pp: est.windows.weekly.deltaPp,
-      ts: est.endedAtMs
-    });
+    dailyCompare.applyEstimatedTurnQuota(dailyState, { accountKey: 'acct_main', poolKey: 'shared_gemini_main', windowKey: '5h', pp: est.windows['5h'].deltaPp, ts: est.endedAtMs });
+    dailyCompare.applyEstimatedTurnQuota(dailyState, { accountKey: 'acct_main', poolKey: 'shared_gemini_main', windowKey: 'weekly', pp: est.windows.weekly.deltaPp, ts: est.endedAtMs });
     return est;
   });
 
@@ -568,13 +411,7 @@ test('中间 3 轮拿不到真实数据 -> ≈估算过渡 -> 拿到真实数据
   assert.equal(cmpBefore.today.q5, 10);
   assert.equal(cmpBefore.today.estimated, true);
 
-  const nextReal = makeQuotaSnap({
-    fetchedAtMs: t0 + 5 * 60000,
-    frac5h: 0.82,
-    frac7d: 0.945,
-    reset5hMs: reset5h,
-    reset7dMs: reset7d
-  });
+  const nextReal = makeQuotaSnap({ fetchedAtMs: t0 + 5 * 60000, frac5h: 0.82, frac7d: 0.945, reset5hMs: reset5h, reset7dMs: reset7d });
   const rec = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
     prevRealSnap: prevReal,
     nextRealSnap: nextReal,
@@ -588,14 +425,8 @@ test('中间 3 轮拿不到真实数据 -> ≈估算过渡 -> 拿到真实数据
   const sum7d = Number(rec.turns.reduce((s, x) => s + x.windows.weekly.deltaPp, 0).toFixed(2));
   assert.equal(sum5h, 8.0, '3 轮 5H 重算之和必须严格等于前后两次真实读数差值 8.00pp');
   assert.equal(sum7d, 1.5, '3 轮 7D 重算之和必须严格等于前后两次真实读数差值 1.50pp');
-  assert.deepEqual(
-    rec.turns.map((x) => x.windows['5h'].deltaPp),
-    [0.8, 2.4, 4.8]
-  );
-  assert.deepEqual(
-    rec.turns.map((x) => x.windows.weekly.deltaPp),
-    [0.15, 0.45, 0.9]
-  );
+  assert.deepEqual(rec.turns.map(x => x.windows['5h'].deltaPp), [0.8, 2.4, 4.8]);
+  assert.deepEqual(rec.turns.map(x => x.windows.weekly.deltaPp), [0.15, 0.45, 0.9]);
   for (const t of rec.turns) {
     assert.equal(t.isEstimated, false);
     assert.equal(t.windows['5h'].status, 'reconciled_real');
@@ -612,45 +443,17 @@ test('中间 3 轮拿不到真实数据 -> ≈估算过渡 -> 拿到真实数据
   assert.equal(cmpAfter.today.q7, 1.5);
   assert.equal(cmpAfter.today.estimated, false);
 
-  const updatedRate5h = taskQuota.getEffectiveTokensPerPp(
-    calStore,
-    'acct_main',
-    'shared_gemini_main',
-    '5h',
-    t0 + 5 * 60000
-  );
-  assert.ok(
-    updatedRate5h > 100000 && updatedRate5h <= 125000,
-    `5H 校准值应更新，实际=${updatedRate5h}`
-  );
+  const updatedRate5h = taskQuota.getEffectiveTokensPerPp(calStore, 'acct_main', 'shared_gemini_main', '5h', t0 + 5 * 60000);
+  assert.ok(updatedRate5h > 100000 && updatedRate5h <= 125000, `5H 校准值应更新，实际=${updatedRate5h}`);
 
   const resetBoundary = t0 + 10 * 60000;
-  const preResetSnap = makeQuotaSnap({
-    fetchedAtMs: t0,
-    frac5h: 0.2,
-    frac7d: 0.8,
-    reset5hMs: resetBoundary,
-    reset7dMs: reset7d
+  const preResetSnap = makeQuotaSnap({ fetchedAtMs: t0, frac5h: 0.20, frac7d: 0.80, reset5hMs: resetBoundary, reset7dMs: reset7d });
+  const postResetSnap = makeQuotaSnap({ fetchedAtMs: t0 + 20 * 60000, frac5h: 0.92, frac7d: 0.78, reset5hMs: resetBoundary + 5 * 3600000, reset7dMs: reset7d });
+  const mkEst = (id, sMin, eMin, tok) => taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: id, sessionId: 'sess-cross', accountScopeKey: 'acct_main', poolKey: 'shared_gemini_main',
+    turnTokens: tok, startedAtMs: t0 + sMin * 60000, endedAtMs: t0 + eMin * 60000,
+    calibrationStore: calStore, nowMs: t0 + eMin * 60000
   });
-  const postResetSnap = makeQuotaSnap({
-    fetchedAtMs: t0 + 20 * 60000,
-    frac5h: 0.92,
-    frac7d: 0.78,
-    reset5hMs: resetBoundary + 5 * 3600000,
-    reset7dMs: reset7d
-  });
-  const mkEst = (id, sMin, eMin, tok) =>
-    taskQuota.createEstimatedTurnQuotaObservation({
-      taskId: id,
-      sessionId: 'sess-cross',
-      accountScopeKey: 'acct_main',
-      poolKey: 'shared_gemini_main',
-      turnTokens: tok,
-      startedAtMs: t0 + sMin * 60000,
-      endedAtMs: t0 + eMin * 60000,
-      calibrationStore: calStore,
-      nowMs: t0 + eMin * 60000
-    });
   const crossTurns = [
     mkEst('pre-1', 2, 3, 150000),
     mkEst('pre-2', 6, 7, 250000),
@@ -673,9 +476,7 @@ test('中间 3 轮拿不到真实数据 -> ≈估算过渡 -> 拿到真实数据
   assert.equal(crossRes.turns[3].windows['5h'].status, 'reconciled_real');
   assert.equal(crossRes.turns[2].windows['5h'].deltaPp, 2.0);
   assert.equal(crossRes.turns[3].windows['5h'].deltaPp, 6.0);
-  const sumCross7d = Number(
-    crossRes.turns.reduce((s, x) => s + x.windows.weekly.deltaPp, 0).toFixed(2)
-  );
+  const sumCross7d = Number(crossRes.turns.reduce((s, x) => s + x.windows.weekly.deltaPp, 0).toFixed(2));
   assert.equal(sumCross7d, 2.0);
 });
 
@@ -688,57 +489,29 @@ test('备用账号重置后显示 ≈ 已重置、刷新给出提示、开启直
     let directFetchCalls = 0;
     const mgrOff = accountsMod.createAccountsManager({
       stateDir: tmpDir,
-      fetch: async () => {
-        directFetchCalls += 1;
-        return { ok: true, status: 200, text: async () => '{}' };
-      }
+      fetch: async () => { directFetchCalls += 1; return { ok: true, status: 200, text: async () => '{}' }; }
     });
-    mgrOff.addAccountWithCredential({
-      email: 'cur@example.com',
-      accessToken: 't1',
-      refreshToken: 'r1',
-      expiresAt: futureResetIso
-    });
-    mgrOff.addAccountWithCredential({
-      email: 'bak@example.com',
-      accessToken: 't2',
-      refreshToken: 'r2',
-      expiresAt: futureResetIso
-    });
+    mgrOff.addAccountWithCredential({ email: 'cur@example.com', accessToken: 't1', refreshToken: 'r1', expiresAt: futureResetIso });
+    mgrOff.addAccountWithCredential({ email: 'bak@example.com', accessToken: 't2', refreshToken: 'r2', expiresAt: futureResetIso });
     const st = mgrOff.loadStore();
     st.activeAccountEmail = 'cur@example.com';
     st.accounts['bak@example.com'].quotaSnapshot = {
       schemaVersion: 1,
       syncState: 'fresh',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.05, resetTimeIso: expiredResetIso },
-            { windowKey: 'weekly', remainingFraction: 0.65, resetTimeIso: futureResetIso }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', remainingFraction: 0.05, resetTimeIso: expiredResetIso },
+          { windowKey: 'weekly', remainingFraction: 0.65, resetTimeIso: futureResetIso }
+        ]
+      }]
     };
     st.accounts['bak@example.com'].lastQuotaUpdatedAtMs = nowMs - 4 * 3600000;
-    st.autoSwitch = {
-      enabled: true,
-      poolKey: 'shared_gemini_main',
-      windowKey: '5h',
-      metricMode: 'remaining_pct',
-      thresholdPct: 20,
-      debounceSec: 0,
-      cooldownSec: 60,
-      candidates: ['cur@example.com', 'bak@example.com']
-    };
+    st.autoSwitch = { enabled: true, poolKey: 'shared_gemini_main', windowKey: '5h', metricMode: 'remaining_pct', thresholdPct: 20, debounceSec: 0, cooldownSec: 60, candidates: ['cur@example.com', 'bak@example.com'] };
     mgrOff.saveStore(st);
 
     const ov = mgrOff.getOverviewState();
-    assert.equal(
-      ov.autoSwitchReadiness.switchableCount,
-      1,
-      '备用账号 5H 重置时间已过时应按 ≈ 已重置判定为可用候选'
-    );
+    assert.equal(ov.autoSwitchReadiness.switchableCount, 1, '备用账号 5H 重置时间已过时应按 ≈ 已重置判定为可用候选');
     assert.deepEqual(ov.autoSwitchReadiness.eligibleEmails, ['bak@example.com']);
     assert.equal(directFetchCalls, 0);
 
@@ -757,22 +530,12 @@ test('备用账号重置后显示 ≈ 已重置、刷新给出提示、开启直
     };
     makeChild('ag-ac-rows');
     makeChild('ag-ac-toast').hidden = true;
-    makeChild('ag-ac-sw-perTurnQuotaStatsEnabled', 'button', {
-      'aria-checked': 'true',
-      'data-ag-ac-switch': 'perTurnQuotaStatsEnabled'
-    });
-    const dqSw = makeChild('ag-ac-sw-directBackupAccountQuotaQueryEnabled', 'button', {
-      'aria-checked': 'false',
-      'data-ag-ac-switch': 'directBackupAccountQuotaQueryEnabled'
-    });
+    makeChild('ag-ac-sw-perTurnQuotaStatsEnabled', 'button', { 'aria-checked': 'true', 'data-ag-ac-switch': 'perTurnQuotaStatsEnabled' });
+    const dqSw = makeChild('ag-ac-sw-directBackupAccountQuotaQueryEnabled', 'button', { 'aria-checked': 'false', 'data-ag-ac-switch': 'directBackupAccountQuotaQueryEnabled' });
     const dqModal = makeChild('ag-ac-direct-query-confirm', 'div', { role: 'dialog' });
     dqModal.hidden = true;
-    const dqCancel = doc.createElement('button');
-    dqCancel.id = 'ag-ac-dq-confirm-cancel';
-    dqModal.appendChild(dqCancel);
-    const dqOk = doc.createElement('button');
-    dqOk.id = 'ag-ac-dq-confirm-ok';
-    dqModal.appendChild(dqOk);
+    const dqCancel = doc.createElement('button'); dqCancel.id = 'ag-ac-dq-confirm-cancel'; dqModal.appendChild(dqCancel);
+    const dqOk = doc.createElement('button'); dqOk.id = 'ag-ac-dq-confirm-ok'; dqModal.appendChild(dqOk);
 
     const changes = [];
     const actions = [];
@@ -780,60 +543,27 @@ test('备用账号重置后显示 ≈ 已重置、刷新给出提示、开启直
       onChange: (k, v, meta) => changes.push({ k, v, meta }),
       onAction: (a, p) => actions.push({ a, p })
     });
-    uiApi.renderHostAccountsPage(
-      root,
-      {
-        lang: 'zh-CN',
-        nowMs,
-        autoQuotaRefreshEnabled: true,
-        perTurnQuotaStatsEnabled: true,
-        directBackupAccountQuotaQueryEnabled: false,
-        accounts: [
-          {
-            email: 'cur@example.com',
-            maskedEmail: 'cu***@example.com',
-            isActive: true,
-            hasRefreshToken: true,
-            lastQuotaUpdatedAtMs: nowMs - 30000,
-            quotaSnapshot: makeQuotaSnap({
-              fetchedAtMs: nowMs - 30000,
-              frac5h: 0.75,
-              frac7d: 0.88,
-              reset5hMs: nowMs + 3600000,
-              reset7dMs: nowMs + 86400000
-            }).snapshot
-          },
-          {
-            email: 'bak@example.com',
-            maskedEmail: 'ba***@example.com',
-            isActive: false,
-            hasRefreshToken: true,
-            lastQuotaUpdatedAtMs: nowMs - 4 * 3600000,
-            quotaSnapshot: st.accounts['bak@example.com'].quotaSnapshot
-          }
-        ]
-      },
-      { forceRows: true }
-    );
+    uiApi.renderHostAccountsPage(root, {
+      lang: 'zh-CN',
+      nowMs,
+      autoQuotaRefreshEnabled: true,
+      perTurnQuotaStatsEnabled: true,
+      directBackupAccountQuotaQueryEnabled: false,
+      accounts: [
+        { email: 'cur@example.com', maskedEmail: 'cu***@example.com', isActive: true, hasRefreshToken: true, lastQuotaUpdatedAtMs: nowMs - 30000, quotaSnapshot: makeQuotaSnap({ fetchedAtMs: nowMs - 30000, frac5h: 0.75, frac7d: 0.88, reset5hMs: nowMs + 3600000, reset7dMs: nowMs + 86400000 }).snapshot },
+        { email: 'bak@example.com', maskedEmail: 'ba***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: nowMs - 4 * 3600000, quotaSnapshot: st.accounts['bak@example.com'].quotaSnapshot }
+      ]
+    }, { forceRows: true });
 
     const rowsText = root.getElementById('ag-ac-rows').textContent;
     assert.match(rowsText, /≈ 已重置/, '备用账号已过重置时间必须显示 ≈ 已重置');
-    assert.match(
-      rowsText,
-      /4 小时前 · 切换到该账号后更新/,
-      '备用账号必须显示上次更新时间与切换后更新提示'
-    );
+    assert.match(rowsText, /4 小时前 · 切换到该账号后更新/, '备用账号必须显示上次更新时间与切换后更新提示');
 
-    const bakRow = root
-      .querySelectorAll('.ag-ac-item')
-      .find((el) => el.getAttribute('data-account-email') === 'bak@example.com');
+    const bakRow = root.querySelectorAll('.ag-ac-item').find(el => el.getAttribute('data-account-email') === 'bak@example.com');
     const bakRefreshBtn = bakRow.querySelector('[data-ac-op="refresh"]');
     bakRefreshBtn.click();
     assert.equal(actions.length, 0, '关闭直查时点备用账号刷新不得触发网络刷新动作');
-    assert.match(
-      root.getElementById('ag-ac-toast').textContent,
-      /允许插件直接请求 Google 接口（有封号风险）/
-    );
+    assert.match(root.getElementById('ag-ac-toast').textContent, /允许插件直接请求 Google 接口（有封号风险）/);
 
     dqSw.click();
     assert.equal(dqModal.hidden, false, '第一次点击开启直接查询必须先弹出确认框');
@@ -850,56 +580,27 @@ test('备用账号重置后显示 ≈ 已重置、刷新给出提示、开启直
     assert.equal(changes[0].v, true);
 
     const sentHeaders = [];
-    const gate = core.createAutoQuotaGate({
-      autoQuotaRefreshEnabled: true,
-      autoQuotaRefreshIntervalMin: 15,
-      directBackupAccountQuotaQueryEnabled: true
-    });
+    const gate = core.createAutoQuotaGate({ autoQuotaRefreshEnabled: true, autoQuotaRefreshIntervalMin: 15, directBackupAccountQuotaQueryEnabled: true });
     const mgrOn = accountsMod.createAccountsManager({
       stateDir: tmpDir,
       directBackupAccountQuotaQueryEnabled: true,
-      autoQuotaGate: (req) =>
-        gate.checkAndConsume({ manual: false, source: req.source, nowMs: req.nowMs }),
+      autoQuotaGate: (req) => gate.checkAndConsume({ manual: false, source: req.source, nowMs: req.nowMs }),
       fetch: async (url, init) => {
         sentHeaders.push({ url: String(url), ua: init?.headers?.['User-Agent'] || '' });
         if (String(url).includes('loadCodeAssist')) {
-          return {
-            ok: true,
-            status: 200,
-            text: async () =>
-              JSON.stringify({ cloudaicompanionProject: 'p1', currentTier: { id: 'g1-pro-tier' } })
-          };
+          return { ok: true, status: 200, text: async () => JSON.stringify({ cloudaicompanionProject: 'p1', currentTier: { id: 'g1-pro-tier' } }) };
         }
         return {
-          ok: true,
-          status: 200,
-          text: async () =>
-            JSON.stringify({
-              models: {},
-              groups: [
-                {
-                  groupId: 'g1',
-                  displayName: 'Gemini',
-                  buckets: [
-                    {
-                      bucketId: 'b5',
-                      window: '5h',
-                      remainingFraction: 0.88,
-                      resetTime: futureResetIso
-                    }
-                  ]
-                }
-              ]
-            })
+          ok: true, status: 200, text: async () => JSON.stringify({
+            models: {},
+            groups: [{ groupId: 'g1', displayName: 'Gemini', buckets: [{ bucketId: 'b5', window: '5h', remainingFraction: 0.88, resetTime: futureResetIso }] }]
+          })
         };
       }
     });
     const manualOnRes = await mgrOn.refreshAccountQuota('bak@example.com', { manual: true, nowMs });
     assert.equal(manualOnRes.ok, true);
-    assert.ok(
-      sentHeaders.some((h) => /^antigravity\/hub\//.test(h.ua)),
-      '开启直接查询后须保持任务 9 一致的 antigravity/hub UA'
-    );
+    assert.ok(sentHeaders.some(h => /^antigravity\/hub\//.test(h.ua)), '开启直接查询后须保持任务 9 一致的 antigravity/hub UA');
     assert.equal(gate.checkAndConsume({ source: 'auto_poll', nowMs }).allowed, true);
     const stOn = mgrOn.loadStore();
     stOn.accounts['bak@example.com'].lastQuotaUpdatedAtMs = nowMs - 20 * 60000;
@@ -912,42 +613,22 @@ test('备用账号重置后显示 ≈ 已重置、刷新给出提示、开启直
       nowMs: nowMs + 10000,
       directBackupAccountQuotaQueryEnabled: true
     });
-    assert.equal(
-      sentHeaders.length,
-      beforeLen,
-      '开启直接查询后自动补查仍必须受任务 7 统一关卡限速'
-    );
+    assert.equal(sentHeaders.length, beforeLen, '开启直接查询后自动补查仍必须受任务 7 统一关卡限速');
 
     const pkgMeta = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
     const rn = fs.readFileSync(path.join(__dirname, '..', 'docs', 'RELEASE_NOTES.md'), 'utf8');
     const escapedVer = String(pkgMeta.version || '').replace(/\./g, '\\.');
     assert.match(rn, new RegExp(`# v${escapedVer}`));
     assert.match(rn, /English/i);
-    const settingsUiSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
-      'utf8'
-    );
+    const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
     assert.match(settingsUiSrc, /允许插件直接请求 Google 接口（有封号风险）/);
     assert.match(settingsUiSrc, /账号与额度/);
-    const i18nSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
-      'utf8'
-    );
-    for (const key of [
-      'ns.perTurnQuota.title',
-      'ns.perTurnQuota.desc',
-      'ns.directBackupQuota.title',
-      'ns.directBackupQuota.desc',
-      'accounts.backupAssumedReset',
-      'accounts.backupRefreshNeedDirect',
-      'accounts.autoSwitchBackupNote'
-    ]) {
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
+    for (const key of ['ns.perTurnQuota.title', 'ns.perTurnQuota.desc', 'ns.directBackupQuota.title', 'ns.directBackupQuota.desc', 'accounts.backupAssumedReset', 'accounts.backupRefreshNeedDirect', 'accounts.autoSwitchBackupNote']) {
       assert.ok(i18nSrc.includes(`'${key}'`), `i18n 必须包含三语键 ${key}`);
     }
   } finally {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -965,41 +646,13 @@ test('无重置时间的备用账号记录：超过窗口时长（5H 加 5 小�
     const mgr = accountsMod.createAccountsManager({
       stateDir: tmpDir,
       directBackupAccountQuotaQueryEnabled: false,
-      fetch: async () => {
-        directCalls += 1;
-        return { ok: true, status: 200, text: async () => '{}' };
-      }
+      fetch: async () => { directCalls += 1; return { ok: true, status: 200, text: async () => '{}' }; }
     });
-    mgr.addAccountWithCredential({
-      email: 'active@example.com',
-      accessToken: 'a0',
-      refreshToken: 'r0',
-      expiresAt: futureExpIso
-    });
-    mgr.addAccountWithCredential({
-      email: 'old9h@example.com',
-      accessToken: 'a1',
-      refreshToken: 'r1',
-      expiresAt: futureExpIso
-    });
-    mgr.addAccountWithCredential({
-      email: 'recent2h@example.com',
-      accessToken: 'a2',
-      refreshToken: 'r2',
-      expiresAt: futureExpIso
-    });
-    mgr.addAccountWithCredential({
-      email: 'old8d@example.com',
-      accessToken: 'a3',
-      refreshToken: 'r3',
-      expiresAt: futureExpIso
-    });
-    mgr.addAccountWithCredential({
-      email: 'recent3d@example.com',
-      accessToken: 'a4',
-      refreshToken: 'r4',
-      expiresAt: futureExpIso
-    });
+    mgr.addAccountWithCredential({ email: 'active@example.com', accessToken: 'a0', refreshToken: 'r0', expiresAt: futureExpIso });
+    mgr.addAccountWithCredential({ email: 'old9h@example.com', accessToken: 'a1', refreshToken: 'r1', expiresAt: futureExpIso });
+    mgr.addAccountWithCredential({ email: 'recent2h@example.com', accessToken: 'a2', refreshToken: 'r2', expiresAt: futureExpIso });
+    mgr.addAccountWithCredential({ email: 'old8d@example.com', accessToken: 'a3', refreshToken: 'r3', expiresAt: futureExpIso });
+    mgr.addAccountWithCredential({ email: 'recent3d@example.com', accessToken: 'a4', refreshToken: 'r4', expiresAt: futureExpIso });
 
     const st = mgr.loadStore();
     st.activeAccountEmail = 'active@example.com';
@@ -1008,142 +661,70 @@ test('无重置时间的备用账号记录：超过窗口时长（5H 加 5 小�
       schemaVersion: 1,
       syncState: 'fresh',
       fetchedAtMs: nineHoursAgo,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            {
-              windowKey: '5h',
-              windowShort: '5h',
-              remainingFraction: 0.12,
-              resetTimeIso: null,
-              resetAtMs: null
-            },
-            {
-              windowKey: 'weekly',
-              windowShort: '7d',
-              remainingFraction: 0.45,
-              resetTimeIso: null,
-              resetAtMs: null
-            }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', windowShort: '5h', remainingFraction: 0.12, resetTimeIso: null, resetAtMs: null },
+          { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.45, resetTimeIso: null, resetAtMs: null }
+        ]
+      }]
     };
     st.accounts['recent2h@example.com'].lastQuotaUpdatedAtMs = twoHoursAgo;
     st.accounts['recent2h@example.com'].quotaSnapshot = {
       schemaVersion: 1,
       syncState: 'fresh',
       fetchedAtMs: twoHoursAgo,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            {
-              windowKey: '5h',
-              windowShort: '5h',
-              remainingFraction: 0.12,
-              resetTimeIso: null,
-              resetAtMs: null
-            },
-            {
-              windowKey: 'weekly',
-              windowShort: '7d',
-              remainingFraction: 0.45,
-              resetTimeIso: null,
-              resetAtMs: null
-            }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', windowShort: '5h', remainingFraction: 0.12, resetTimeIso: null, resetAtMs: null },
+          { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.45, resetTimeIso: null, resetAtMs: null }
+        ]
+      }]
     };
     st.accounts['old8d@example.com'].lastQuotaUpdatedAtMs = eightDaysAgo;
     st.accounts['old8d@example.com'].quotaSnapshot = {
       schemaVersion: 1,
       syncState: 'fresh',
       fetchedAtMs: eightDaysAgo,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            {
-              windowKey: 'weekly',
-              windowShort: '7d',
-              remainingFraction: 0.1,
-              resetTimeIso: null,
-              resetAtMs: null
-            }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [{ windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.10, resetTimeIso: null, resetAtMs: null }]
+      }]
     };
     st.accounts['recent3d@example.com'].lastQuotaUpdatedAtMs = threeDaysAgo;
     st.accounts['recent3d@example.com'].quotaSnapshot = {
       schemaVersion: 1,
       syncState: 'fresh',
       fetchedAtMs: threeDaysAgo,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            {
-              windowKey: 'weekly',
-              windowShort: '7d',
-              remainingFraction: 0.1,
-              resetTimeIso: null,
-              resetAtMs: null
-            }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [{ windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.10, resetTimeIso: null, resetAtMs: null }]
+      }]
     };
     mgr.saveStore(st);
 
-    const ready5h = mgr.evaluateAutoSwitchCandidateReadiness(
-      st.accounts,
-      {
-        poolKey: 'shared_gemini_main',
-        windowKey: '5h',
-        metricMode: 'remaining_pct',
-        thresholdPct: 20,
-        candidates: ['active@example.com', 'old9h@example.com', 'recent2h@example.com']
-      },
-      { activeEmail: 'active@example.com', nowMs, assumeResetWhenExpired: true }
-    );
-    assert.deepEqual(
-      ready5h.eligible.map((e) => e.email),
-      ['old9h@example.com'],
-      '9 小时前无重置时间的 5H 12% 必须视为已重置可用'
-    );
+    const ready5h = mgr.evaluateAutoSwitchCandidateReadiness(st.accounts, {
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      metricMode: 'remaining_pct',
+      thresholdPct: 20,
+      candidates: ['active@example.com', 'old9h@example.com', 'recent2h@example.com']
+    }, { activeEmail: 'active@example.com', nowMs, assumeResetWhenExpired: true });
+    assert.deepEqual(ready5h.eligible.map(e => e.email), ['old9h@example.com'], '9 小时前无重置时间的 5H 12% 必须视为已重置可用');
     assert.equal(ready5h.eligible[0].assumedReset, true);
     assert.equal(ready5h.eligible[0].remainingPct, 100);
-    assert.deepEqual(
-      ready5h.belowThresholdEmails,
-      ['recent2h@example.com'],
-      '2 小时前无重置时间的 5H 12% 仍须按 12% 判定低于阈值'
-    );
+    assert.deepEqual(ready5h.belowThresholdEmails, ['recent2h@example.com'], '2 小时前无重置时间的 5H 12% 仍须按 12% 判定低于阈值');
 
-    const ready7d = mgr.evaluateAutoSwitchCandidateReadiness(
-      st.accounts,
-      {
-        poolKey: 'shared_gemini_main',
-        windowKey: '7d',
-        metricMode: 'remaining_pct',
-        thresholdPct: 20,
-        candidates: ['active@example.com', 'old8d@example.com', 'recent3d@example.com']
-      },
-      { activeEmail: 'active@example.com', nowMs, assumeResetWhenExpired: true }
-    );
-    assert.deepEqual(
-      ready7d.eligible.map((e) => e.email),
-      ['old8d@example.com'],
-      '8 天前无重置时间的 7D 10% 必须视为已重置可用'
-    );
-    assert.deepEqual(
-      ready7d.belowThresholdEmails,
-      ['recent3d@example.com'],
-      '3 天前无重置时间的 7D 10% 仍须按 10% 判定低于阈值'
-    );
+    const ready7d = mgr.evaluateAutoSwitchCandidateReadiness(st.accounts, {
+      poolKey: 'shared_gemini_main',
+      windowKey: '7d',
+      metricMode: 'remaining_pct',
+      thresholdPct: 20,
+      candidates: ['active@example.com', 'old8d@example.com', 'recent3d@example.com']
+    }, { activeEmail: 'active@example.com', nowMs, assumeResetWhenExpired: true });
+    assert.deepEqual(ready7d.eligible.map(e => e.email), ['old8d@example.com'], '8 天前无重置时间的 7D 10% 必须视为已重置可用');
+    assert.deepEqual(ready7d.belowThresholdEmails, ['recent3d@example.com'], '3 天前无重置时间的 7D 10% 仍须按 10% 判定低于阈值');
 
     const uiApi = require('../src/renderer/context-settings-ui');
     const { doc } = makeFakeDomEnv();
@@ -1152,96 +733,45 @@ test('无重置时间的备用账号记录：超过窗口时长（5H 加 5 小�
     const rowsEl = doc.createElement('div');
     rowsEl.id = 'ag-ac-rows';
     root.appendChild(rowsEl);
-    uiApi.renderHostAccountsPage(
-      root,
-      {
-        lang: 'zh-CN',
-        nowMs,
-        autoQuotaRefreshEnabled: true,
-        perTurnQuotaStatsEnabled: true,
-        directBackupAccountQuotaQueryEnabled: false,
-        accounts: [
-          {
-            email: 'old9h@example.com',
-            maskedEmail: 'ol***@example.com',
-            isActive: false,
-            hasRefreshToken: true,
-            lastQuotaUpdatedAtMs: nineHoursAgo,
-            quotaSnapshot: st.accounts['old9h@example.com'].quotaSnapshot
-          },
-          {
-            email: 'recent2h@example.com',
-            maskedEmail: 're***@example.com',
-            isActive: false,
-            hasRefreshToken: true,
-            lastQuotaUpdatedAtMs: twoHoursAgo,
-            quotaSnapshot: st.accounts['recent2h@example.com'].quotaSnapshot
-          },
-          {
-            email: 'old8d@example.com',
-            maskedEmail: 'o8***@example.com',
-            isActive: false,
-            hasRefreshToken: true,
-            lastQuotaUpdatedAtMs: eightDaysAgo,
-            quotaSnapshot: st.accounts['old8d@example.com'].quotaSnapshot
-          },
-          {
-            email: 'recent3d@example.com',
-            maskedEmail: 'r3***@example.com',
-            isActive: false,
-            hasRefreshToken: true,
-            lastQuotaUpdatedAtMs: threeDaysAgo,
-            quotaSnapshot: st.accounts['recent3d@example.com'].quotaSnapshot
-          }
-        ]
-      },
-      { forceRows: true }
-    );
+    uiApi.renderHostAccountsPage(root, {
+      lang: 'zh-CN',
+      nowMs,
+      autoQuotaRefreshEnabled: true,
+      perTurnQuotaStatsEnabled: true,
+      directBackupAccountQuotaQueryEnabled: false,
+      accounts: [
+        { email: 'old9h@example.com', maskedEmail: 'ol***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: nineHoursAgo, quotaSnapshot: st.accounts['old9h@example.com'].quotaSnapshot },
+        { email: 'recent2h@example.com', maskedEmail: 're***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: twoHoursAgo, quotaSnapshot: st.accounts['recent2h@example.com'].quotaSnapshot },
+        { email: 'old8d@example.com', maskedEmail: 'o8***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: eightDaysAgo, quotaSnapshot: st.accounts['old8d@example.com'].quotaSnapshot },
+        { email: 'recent3d@example.com', maskedEmail: 'r3***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: threeDaysAgo, quotaSnapshot: st.accounts['recent3d@example.com'].quotaSnapshot }
+      ]
+    }, { forceRows: true });
 
-    const rowByEmail = (email) =>
-      root
-        .querySelectorAll('.ag-ac-item')
-        .find((el) => el.getAttribute('data-account-email') === email);
+    const rowByEmail = (email) => root.querySelectorAll('.ag-ac-item').find(el => el.getAttribute('data-account-email') === email);
     const old9hRow = rowByEmail('old9h@example.com');
     const old9h5h = old9hRow.querySelector('[data-bar-key="gemini:5h"]');
     const old9h7d = old9hRow.querySelector('[data-bar-key="gemini:7d"]');
-    assert.equal(
-      old9h5h.getAttribute('data-assumed-reset'),
-      'true',
-      '9 小时前无重置时间 5H 必须标记为已重置'
-    );
+    assert.equal(old9h5h.getAttribute('data-assumed-reset'), 'true', '9 小时前无重置时间 5H 必须标记为已重置');
     assert.match(old9h5h.textContent, /≈ 已重置/, '9 小时前无重置时间 5H 必须显示 ≈ 已重置');
     assert.doesNotMatch(old9h5h.textContent, /12%/, '9 小时前无重置时间 5H 不应继续显示 12%');
-    assert.equal(
-      old9h7d.getAttribute('data-assumed-reset'),
-      null,
-      '9 小时前 7D 未超 7 天，不应误标已重置'
-    );
+    assert.equal(old9h7d.getAttribute('data-assumed-reset'), null, '9 小时前 7D 未超 7 天，不应误标已重置');
     assert.match(old9h7d.textContent, /45%/);
 
     const recent2hRow = rowByEmail('recent2h@example.com');
     const recent2h5h = recent2hRow.querySelector('[data-bar-key="gemini:5h"]');
-    assert.equal(
-      recent2h5h.getAttribute('data-assumed-reset'),
-      null,
-      '2 小时前 5H 未超 5 小时，不应标已重置'
-    );
+    assert.equal(recent2h5h.getAttribute('data-assumed-reset'), null, '2 小时前 5H 未超 5 小时，不应标已重置');
     assert.match(recent2h5h.textContent, /12%/, '2 小时前 5H 仍须显示 12%');
     assert.match(recent2hRow.textContent, /2 小时前/, '2 小时前仍须显示 2 小时前');
 
     const old8d7d = rowByEmail('old8d@example.com').querySelector('[data-bar-key="gemini:7d"]');
     assert.equal(old8d7d.getAttribute('data-assumed-reset'), 'true');
     assert.match(old8d7d.textContent, /≈ 已重置/);
-    const recent3d7d = rowByEmail('recent3d@example.com').querySelector(
-      '[data-bar-key="gemini:7d"]'
-    );
+    const recent3d7d = rowByEmail('recent3d@example.com').querySelector('[data-bar-key="gemini:7d"]');
     assert.equal(recent3d7d.getAttribute('data-assumed-reset'), null);
     assert.match(recent3d7d.textContent, /10%/);
     assert.equal(directCalls, 0);
   } finally {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -1261,9 +791,7 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         stateDir: tmpDir,
         directBackupAccountQuotaQueryEnabled: directEnabled,
         now: () => clockNowMs,
-        fetch: async () => {
-          throw new Error('unexpected_network_call');
-        }
+        fetch: async () => { throw new Error('unexpected_network_call'); }
       });
       const st = mgr.loadStore();
       st.activeAccountEmail = 'active@example.com';
@@ -1274,19 +802,7 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         quotaSnapshot: {
           schemaVersion: 1,
           fetchedAtMs: beforeResetMs - 60_000,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowKey: '5h',
-                  windowShort: '5h',
-                  remainingFraction: 0.05,
-                  resetTimeIso: futureResetIso
-                }
-              ]
-            }
-          ]
+          pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', windowShort: '5h', remainingFraction: 0.05, resetTimeIso: futureResetIso }] }]
         }
       };
       st.accounts['expired-with-iso@example.com'] = {
@@ -1296,27 +812,13 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         quotaSnapshot: {
           schemaVersion: 1,
           fetchedAtMs: recordedAtMs,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowKey: '5h',
-                  windowShort: '5h',
-                  remainingFraction: 0.12,
-                  resetTimeIso: expiredResetIso,
-                  resetAtMs: Date.parse(expiredResetIso)
-                },
-                {
-                  windowKey: 'weekly',
-                  windowShort: '7d',
-                  remainingFraction: 0.51,
-                  resetTimeIso: '2026-12-08T06:18:38Z',
-                  resetAtMs: Date.parse('2026-12-08T06:18:38Z')
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [
+              { windowKey: '5h', windowShort: '5h', remainingFraction: 0.12, resetTimeIso: expiredResetIso, resetAtMs: Date.parse(expiredResetIso) },
+              { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.51, resetTimeIso: '2026-12-08T06:18:38Z', resetAtMs: Date.parse('2026-12-08T06:18:38Z') }
+            ]
+          }]
         }
       };
       st.accounts['expired-by-window@example.com'] = {
@@ -1326,20 +828,10 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         quotaSnapshot: {
           schemaVersion: 1,
           fetchedAtMs: recordedAtMs,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowKey: '5h',
-                  windowShort: '5h',
-                  remainingFraction: 0.05,
-                  resetTimeIso: null,
-                  resetAtMs: null
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [{ windowKey: '5h', windowShort: '5h', remainingFraction: 0.05, resetTimeIso: null, resetAtMs: null }]
+          }]
         }
       };
       st.accounts['fresh-low@example.com'] = {
@@ -1349,20 +841,10 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         quotaSnapshot: {
           schemaVersion: 1,
           fetchedAtMs: beforeResetMs - 30_000,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowKey: '5h',
-                  windowShort: '5h',
-                  remainingFraction: 0.12,
-                  resetTimeIso: futureResetIso,
-                  resetAtMs: Date.parse(futureResetIso)
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [{ windowKey: '5h', windowShort: '5h', remainingFraction: 0.12, resetTimeIso: futureResetIso, resetAtMs: Date.parse(futureResetIso) }]
+          }]
         }
       };
       st.autoSwitch = {
@@ -1371,11 +853,7 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         windowKey: '5h',
         metricMode: 'remaining_pct',
         thresholdPct: 20,
-        candidates: [
-          'expired-with-iso@example.com',
-          'expired-by-window@example.com',
-          'fresh-low@example.com'
-        ]
+        candidates: ['expired-with-iso@example.com', 'expired-by-window@example.com', 'fresh-low@example.com']
       };
       mgr.saveStore(st);
 
@@ -1385,18 +863,12 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         enforceMaxAge: directEnabled
       });
       assert.deepEqual(
-        readinessBefore.eligible.map((e) => e.email).sort(),
+        readinessBefore.eligible.map(e => e.email).sort(),
         ['expired-by-window@example.com', 'expired-with-iso@example.com'],
         `directEnabled=${directEnabled} 重置前：过期记录应视为已重置可用`
       );
-      assert.ok(
-        readinessBefore.eligible.every((e) => e.assumedReset === true && e.remainingPct === 100)
-      );
-      assert.deepEqual(
-        readinessBefore.belowThresholdEmails,
-        ['fresh-low@example.com'],
-        '重置前 fresh-low 未过期应按 12% 判定低于阈值'
-      );
+      assert.ok(readinessBefore.eligible.every(e => e.assumedReset === true && e.remainingPct === 100));
+      assert.deepEqual(readinessBefore.belowThresholdEmails, ['fresh-low@example.com'], '重置前 fresh-low 未过期应按 12% 判定低于阈值');
 
       const overviewBefore = mgr.getOverviewState();
       assert.deepEqual(
@@ -1404,9 +876,7 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         ['expired-by-window@example.com', 'expired-with-iso@example.com'],
         `directEnabled=${directEnabled} 重置前：getOverviewState 可切候选不应包含 fresh-low`
       );
-      assert.deepEqual(overviewBefore.autoSwitchReadiness.belowThresholdEmails, [
-        'fresh-low@example.com'
-      ]);
+      assert.deepEqual(overviewBefore.autoSwitchReadiness.belowThresholdEmails, ['fresh-low@example.com']);
 
       const { doc } = makeFakeDomEnv();
       const root = doc.createElement('section');
@@ -1415,49 +885,22 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
       rowsEl.id = 'ag-ac-rows';
       root.appendChild(rowsEl);
       const renderAt = (tsMs) => {
-        uiApi.renderHostAccountsPage(
-          root,
-          {
-            lang: 'zh-CN',
-            nowMs: tsMs,
-            autoQuotaRefreshEnabled: true,
-            perTurnQuotaStatsEnabled: true,
-            directBackupAccountQuotaQueryEnabled: directEnabled,
-            accounts: [
-              {
-                email: 'expired-with-iso@example.com',
-                maskedEmail: 'ex1***@example.com',
-                isActive: false,
-                hasRefreshToken: true,
-                lastQuotaUpdatedAtMs: recordedAtMs,
-                quotaSnapshot: st.accounts['expired-with-iso@example.com'].quotaSnapshot
-              },
-              {
-                email: 'expired-by-window@example.com',
-                maskedEmail: 'ex2***@example.com',
-                isActive: false,
-                hasRefreshToken: true,
-                lastQuotaUpdatedAtMs: recordedAtMs,
-                quotaSnapshot: st.accounts['expired-by-window@example.com'].quotaSnapshot
-              },
-              {
-                email: 'fresh-low@example.com',
-                maskedEmail: 'fr***@example.com',
-                isActive: false,
-                hasRefreshToken: true,
-                lastQuotaUpdatedAtMs: beforeResetMs - 30_000,
-                quotaSnapshot: st.accounts['fresh-low@example.com'].quotaSnapshot
-              }
-            ]
-          },
-          { forceRows: true }
-        );
+        uiApi.renderHostAccountsPage(root, {
+          lang: 'zh-CN',
+          nowMs: tsMs,
+          autoQuotaRefreshEnabled: true,
+          perTurnQuotaStatsEnabled: true,
+          directBackupAccountQuotaQueryEnabled: directEnabled,
+          accounts: [
+            { email: 'expired-with-iso@example.com', maskedEmail: 'ex1***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: recordedAtMs, quotaSnapshot: st.accounts['expired-with-iso@example.com'].quotaSnapshot },
+            { email: 'expired-by-window@example.com', maskedEmail: 'ex2***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: recordedAtMs, quotaSnapshot: st.accounts['expired-by-window@example.com'].quotaSnapshot },
+            { email: 'fresh-low@example.com', maskedEmail: 'fr***@example.com', isActive: false, hasRefreshToken: true, lastQuotaUpdatedAtMs: beforeResetMs - 30_000, quotaSnapshot: st.accounts['fresh-low@example.com'].quotaSnapshot }
+          ]
+        }, { forceRows: true });
       };
-      const findBar = (email, key) =>
-        root
-          .querySelectorAll('.ag-ac-item')
-          .find((el) => el.getAttribute('data-account-email') === email)
-          ?.querySelector(`[data-bar-key="${key}"]`);
+      const findBar = (email, key) => root.querySelectorAll('.ag-ac-item')
+        .find(el => el.getAttribute('data-account-email') === email)
+        ?.querySelector(`[data-bar-key="${key}"]`);
 
       renderAt(clockNowMs);
       const barIso5h = findBar('expired-with-iso@example.com', 'gemini:5h');
@@ -1483,13 +926,11 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
         enforceMaxAge: directEnabled
       });
       assert.deepEqual(
-        readinessAfter.eligible.map((e) => e.email).sort(),
+        readinessAfter.eligible.map(e => e.email).sort(),
         ['expired-by-window@example.com', 'expired-with-iso@example.com', 'fresh-low@example.com'],
         `directEnabled=${directEnabled} 重置后：fresh-low 应进入可切候选`
       );
-      assert.ok(
-        readinessAfter.eligible.every((e) => e.assumedReset === true && e.remainingPct === 100)
-      );
+      assert.ok(readinessAfter.eligible.every(e => e.assumedReset === true && e.remainingPct === 100));
       assert.deepEqual(readinessAfter.belowThresholdEmails, []);
 
       const overviewAfter = mgr.getOverviewState();
@@ -1506,9 +947,7 @@ test('备用账号重置时间已过时，无论直查开关开启还是关闭�
       assert.match(barFresh5hAfter.textContent, /≈ 已重置/);
       assert.doesNotMatch(barFresh5hAfter.textContent, /12%/);
     } finally {
-      try {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
     }
   }
 });
@@ -1535,19 +974,13 @@ test('生产目录分离场景（AG_DIR 与 AG_METER_STATE_DIR 不同）开启�
       oauthClientSecret: 'test-client-secret',
       openExternal: (url) => {
         openedAuthUrl = String(url || '');
-        setTimeout(() => {
-          mgr.cancelOAuthLogin();
-        }, 20);
+        setTimeout(() => { mgr.cancelOAuthLogin(); }, 20);
         return true;
       }
     });
 
     const onRes = await mgr.startOAuthLogin({ timeoutMs: 2000 });
-    assert.notEqual(
-      onRes.blockedByPolicy,
-      true,
-      '开启直连开关后不得再被 direct_query_disabled 拦截'
-    );
+    assert.notEqual(onRes.blockedByPolicy, true, '开启直连开关后不得再被 direct_query_disabled 拦截');
     assert.notEqual(onRes.reason, 'direct_query_disabled');
     assert.match(openedAuthUrl, /^https:\/\/accounts\.google\.com\/o\/oauth2\/(?:v2\/)?auth\?/);
 
@@ -1565,11 +998,7 @@ test('生产目录分离场景（AG_DIR 与 AG_METER_STATE_DIR 不同）开启�
     else process.env.AG_DIR = prevAgDir;
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
-    try {
-      fs.rmSync(agDir, { recursive: true, force: true });
-    } catch {}
-    try {
-      fs.rmSync(meterStateDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(agDir, { recursive: true, force: true }); } catch { }
+    try { fs.rmSync(meterStateDir, { recursive: true, force: true }); } catch { }
   }
 });

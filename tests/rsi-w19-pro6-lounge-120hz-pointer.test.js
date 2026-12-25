@@ -43,16 +43,11 @@ function buildI18nBundleScript() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  return (
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
-    '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n'
-  );
+  return i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
+    + '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n';
 }
 
 function createObservableMockEnv() {
@@ -94,10 +89,7 @@ function createObservableMockEnv() {
           }
         } else if (kind === 'attributes' && opts.attributes) {
           const attrOk = !opts.attributeFilter || opts.attributeFilter.includes(attrName);
-          if (
-            attrOk &&
-            (mutatedNode === target || (opts.subtree && target.contains(mutatedNode)))
-          ) {
+          if (attrOk && (mutatedNode === target || (opts.subtree && target.contains(mutatedNode)))) {
             matched = true;
             break;
           }
@@ -138,11 +130,7 @@ function createObservableMockEnv() {
       this.el._className = Array.from(this.set).join(' ');
     }
     setFromString(s) {
-      this.set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
       this.el._className = Array.from(this.set).join(' ');
     }
   }
@@ -236,25 +224,14 @@ function createObservableMockEnv() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        )
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) return true;
         cur = cur.parentNode || null;
       }
       return false;
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.setAttribute('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.setAttribute('id', String(v || '')); }
+    get className() { return this._className; }
     set className(v) {
       this.classList.setFromString(v);
       notifyObservers(this, 'attributes', 'class');
@@ -267,27 +244,19 @@ function createObservableMockEnv() {
       this.children = [];
       this._textContent = v == null ? '' : String(v);
     }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
-    get lastElementChild() {
-      return this.children[this.children.length - 1] || null;
-    }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
+    get lastElementChild() { return this.children[this.children.length - 1] || null; }
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
     }
     setAttribute(k, v) {
       this.attrs.set(k, String(v));
       notifyObservers(this, 'attributes', k);
     }
-    getAttribute(k) {
-      return this.attrs.has(k) ? this.attrs.get(k) : null;
-    }
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
     removeAttribute(k) {
       this.attrs.delete(k);
       notifyObservers(this, 'attributes', k);
@@ -300,14 +269,7 @@ function createObservableMockEnv() {
     }
     getBoundingClientRect() {
       if (this._customRect) return this._customRect;
-      return {
-        width: this.clientWidth,
-        height: this.clientHeight,
-        top: 0,
-        left: 0,
-        right: this.clientWidth,
-        bottom: this.clientHeight
-      };
+      return { width: this.clientWidth, height: this.clientHeight, top: 0, left: 0, right: this.clientWidth, bottom: this.clientHeight };
     }
     appendChild(child) {
       if (!child) return child;
@@ -399,12 +361,8 @@ function createObservableMockEnv() {
         target: ev.target || this,
         stopped: false,
         defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.stopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.stopped = true; }
       };
       let cur = this;
       while (cur && !event.stopped) {
@@ -421,10 +379,7 @@ function createObservableMockEnv() {
       return event;
     }
     matches(selector) {
-      return String(selector)
-        .split(',')
-        .map((s) => s.trim())
-        .some((sel) => matchSingle(this, sel));
+      return String(selector).split(',').map((s) => s.trim()).some((sel) => matchSingle(this, sel));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -450,15 +405,9 @@ function createObservableMockEnv() {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return new MockNode(tag, doc, 1);
-    },
-    createElementNS(_ns, tag) {
-      return new MockNode(tag, doc, 1);
-    },
-    createDocumentFragment() {
-      return new MockNode('#fragment', doc, 11);
-    },
+    createElement(tag) { return new MockNode(tag, doc, 1); },
+    createElementNS(_ns, tag) { return new MockNode(tag, doc, 1); },
+    createDocumentFragment() { return new MockNode('#fragment', doc, 11); },
     createTextNode(txt) {
       const n = new MockNode('#text', doc, 3);
       n._textContent = String(txt || '');
@@ -476,12 +425,8 @@ function createObservableMockEnv() {
       };
       return walk(doc.documentElement);
     },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
@@ -498,12 +443,8 @@ function createObservableMockEnv() {
         target: ev.target || doc.body,
         defaultPrevented: false,
         stopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.stopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.stopped = true; }
       };
       for (const fn of Array.from(this.listeners.get(event.type) || [])) {
         fn(event);
@@ -523,33 +464,23 @@ function createObservableMockEnv() {
   const winListeners = new Map();
   const storageMap = new Map();
   const storage = {
-    getItem(k) {
-      return storageMap.has(k) ? storageMap.get(k) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(k, String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(k);
-    }
+    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+    setItem(k, v) { storageMap.set(k, String(v)); },
+    removeItem(k) { storageMap.delete(k); }
   };
 
   class MockPointerEvent {
     constructor(type, init = {}) {
-      Object.assign(
-        this,
-        {
-          type,
-          pointerId: 1,
-          pointerType: 'mouse',
-          button: 0,
-          buttons: 1,
-          clientX: 0,
-          clientY: 0,
-          isTrusted: false
-        },
-        init
-      );
+      Object.assign(this, {
+        type,
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: 1,
+        clientX: 0,
+        clientY: 0,
+        isTrusted: false
+      }, init);
     }
   }
 
@@ -591,10 +522,8 @@ function createObservableMockEnv() {
         clientX: ev.clientX ?? 0,
         clientY: ev.clientY ?? 0,
         defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {}
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { }
       };
       for (const fn of Array.from(winListeners.get(event.type) || [])) {
         fn(event);
@@ -683,13 +612,8 @@ test('R19-11: bodyAnchorObserver disconnects immediately after sidebar mount, st
   }
   assert.equal(themeObs.triggerCount, themeTriggersBeforeStyle);
 
-  const bootBodyObs = observerInstances.find((o) =>
-    o.targets.some((t) => t.target === doc.body && t.opts.subtree === true)
-  );
-  assert.ok(
-    bootBodyObs && bootBodyObs.connected,
-    'bodyAnchorObserver must be connected during cold boot'
-  );
+  const bootBodyObs = observerInstances.find((o) => o.targets.some((t) => t.target === doc.body && t.opts.subtree === true));
+  assert.ok(bootBodyObs && bootBodyObs.connected, 'bodyAnchorObserver must be connected during cold boot');
 
   const { sidebar: sidebar1 } = buildSidebar('s1');
   doc.body.insertBefore(sidebar1, mainEl);
@@ -816,65 +740,31 @@ test('R19-12: floating drag, floating resize, and composer resizeGrip use single
 
   const baseBlurCount = win.listenerCount('blur');
 
-  dragHead.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 11,
-    clientX: 100,
-    clientY: 100
-  });
+  dragHead.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 11, clientX: 100, clientY: 100 });
   assert.equal(win.listenerCount('pointermove'), 1);
   assert.equal(win.listenerCount('mousemove'), 0);
   assert.equal(win.listenerCount('mouseup'), 0);
   assert.deepEqual(dragHead.capturedPointers, [11]);
   assert.equal(card.classList.contains('is-dragging'), true);
 
-  win.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: false,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 11,
-    clientX: 140,
-    clientY: 120
-  });
+  win.dispatchEvent({ type: 'pointermove', isTrusted: false, pointerType: 'mouse', buttons: 0, pointerId: 11, clientX: 140, clientY: 120 });
   win.flushRafs();
   assert.equal(card.classList.contains('is-dragging'), true);
 
-  win.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 11,
-    clientX: 160,
-    clientY: 140
-  });
+  win.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 11, clientX: 160, clientY: 140 });
   assert.equal(card.classList.contains('is-dragging'), false);
   assert.equal(win.listenerCount('pointermove'), 0);
   assert.equal(win.listenerCount('blur'), baseBlurCount);
   assert.deepEqual(dragHead.releasedPointers, [11]);
 
-  dragHead.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 12,
-    clientX: 100,
-    clientY: 100
-  });
+  dragHead.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 12, clientX: 100, clientY: 100 });
   assert.equal(card.classList.contains('is-dragging'), true);
   win.dispatchEvent({ type: 'blur' });
   assert.equal(card.classList.contains('is-dragging'), false);
   assert.equal(win.listenerCount('pointermove'), 0);
   assert.equal(win.listenerCount('blur'), baseBlurCount);
 
-  dragHead.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 13,
-    clientX: 100,
-    clientY: 100
-  });
+  dragHead.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 13, clientX: 100, clientY: 100 });
   assert.equal(card.classList.contains('is-dragging'), true);
   dragHead.dispatchEvent({ type: 'lostpointercapture', pointerId: 13 });
   assert.equal(card.classList.contains('is-dragging'), false);
@@ -883,53 +773,25 @@ test('R19-12: floating drag, floating resize, and composer resizeGrip use single
   const resizeHandle = card.querySelector('.ag-cl-fc-resize');
   assert.ok(resizeHandle);
 
-  resizeHandle.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 21,
-    clientX: 400,
-    clientY: 400
-  });
+  resizeHandle.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 21, clientX: 400, clientY: 400 });
   assert.equal(win.listenerCount('pointermove'), 1);
   assert.equal(win.listenerCount('mousemove'), 0);
   assert.equal(win.listenerCount('mouseup'), 0);
   assert.deepEqual(resizeHandle.capturedPointers, [21]);
   assert.equal(card.classList.contains('is-dragging'), true);
 
-  win.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 1,
-    pointerId: 21,
-    clientX: 460,
-    clientY: 450
-  });
+  win.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 1, pointerId: 21, clientX: 460, clientY: 450 });
   win.flushRafs();
   assert.equal(card.classList.contains('is-dragging'), true);
 
-  win.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 21,
-    clientX: 480,
-    clientY: 470
-  });
+  win.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 21, clientX: 480, clientY: 470 });
   assert.equal(card.classList.contains('is-dragging'), false);
   assert.equal(win.listenerCount('pointermove'), 0);
   assert.equal(win.listenerCount('blur'), baseBlurCount);
   assert.deepEqual(resizeHandle.releasedPointers, [21]);
 
   const resizeHandleAfterRerender = card.querySelector('.ag-cl-fc-resize');
-  resizeHandleAfterRerender.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 22,
-    clientX: 400,
-    clientY: 400
-  });
+  resizeHandleAfterRerender.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 22, clientX: 400, clientY: 400 });
   win.dispatchEvent({ type: 'pointercancel', pointerId: 22 });
   assert.equal(card.classList.contains('is-dragging'), false);
   assert.equal(win.listenerCount('pointermove'), 0);
@@ -949,14 +811,7 @@ test('R19-12: floating drag, floating resize, and composer resizeGrip use single
   assert.deepEqual(grip.capturedPointers, [31]);
   assert.equal(composer.classList.contains('is-resizing'), true);
 
-  win.dispatchEvent({
-    type: 'pointermove',
-    isTrusted: true,
-    pointerType: 'mouse',
-    buttons: 0,
-    pointerId: 31,
-    clientY: 420
-  });
+  win.dispatchEvent({ type: 'pointermove', isTrusted: true, pointerType: 'mouse', buttons: 0, pointerId: 31, clientY: 420 });
   assert.equal(composer.classList.contains('is-resizing'), false);
   assert.equal(win.listenerCount('pointermove'), 0);
   assert.equal(win.listenerCount('blur'), baseBlurCount);
@@ -1012,9 +867,7 @@ test('R19-12: IME isComposing and keyCode 229 guards protect textarea, mediaUrlI
   assert.ok(textarea && composerForm && mediaUrlInput && quickTopicInput && danmakuInput);
 
   let composerSubmitEvents = 0;
-  composerForm.addEventListener('submit', () => {
-    composerSubmitEvents += 1;
-  });
+  composerForm.addEventListener('submit', () => { composerSubmitEvents += 1; });
 
   textarea.value = '中文候选词';
   textarea.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: true, keyCode: 13 });
@@ -1026,71 +879,26 @@ test('R19-12: IME isComposing and keyCode 229 guards protect textarea, mediaUrlI
 
   mediaUrlInput.value = 'https://example.com/demo.png';
   const beforeVal = textarea.value;
-  const mediaImeEv1 = mediaUrlInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: true,
-    keyCode: 13
-  });
-  const mediaImeEv2 = mediaUrlInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 229
-  });
+  const mediaImeEv1 = mediaUrlInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: true, keyCode: 13 });
+  const mediaImeEv2 = mediaUrlInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 229 });
   assert.equal(mediaImeEv1.defaultPrevented, true);
   assert.equal(mediaImeEv2.defaultPrevented, true);
   assert.equal(textarea.value, beforeVal);
 
-  const mediaNormalEv = mediaUrlInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 13
-  });
+  const mediaNormalEv = mediaUrlInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 13 });
   assert.equal(mediaNormalEv.defaultPrevented, true);
   assert.ok(textarea.value.includes('https://example.com/demo.png'));
 
-  const quickIme1 = quickTopicInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: true,
-    keyCode: 13
-  });
-  const quickIme2 = quickTopicInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 229
-  });
-  const quickNormal = quickTopicInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 13
-  });
+  const quickIme1 = quickTopicInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: true, keyCode: 13 });
+  const quickIme2 = quickTopicInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 229 });
+  const quickNormal = quickTopicInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 13 });
   assert.equal(quickIme1.defaultPrevented, true);
   assert.equal(quickIme2.defaultPrevented, true);
   assert.equal(quickNormal.defaultPrevented, false);
 
-  const danmakuIme1 = danmakuInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: true,
-    keyCode: 13
-  });
-  const danmakuIme2 = danmakuInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 229
-  });
-  const danmakuNormal = danmakuInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 13
-  });
+  const danmakuIme1 = danmakuInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: true, keyCode: 13 });
+  const danmakuIme2 = danmakuInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 229 });
+  const danmakuNormal = danmakuInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 13 });
   assert.equal(danmakuIme1.defaultPrevented, true);
   assert.equal(danmakuIme2.defaultPrevented, true);
   assert.equal(danmakuNormal.defaultPrevented, false);
@@ -1106,18 +914,8 @@ test('R19-12: IME isComposing and keyCode 229 guards protect textarea, mediaUrlI
   const card = ctrl.getFloatingCardEl();
   const compactInput = card.querySelector('input.ag-cl-input');
   assert.ok(compactInput);
-  const compactIme1 = compactInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: true,
-    keyCode: 13
-  });
-  const compactIme2 = compactInput.dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 229
-  });
+  const compactIme1 = compactInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: true, keyCode: 13 });
+  const compactIme2 = compactInput.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: false, keyCode: 229 });
   assert.equal(compactIme1.defaultPrevented, true);
   assert.equal(compactIme2.defaultPrevented, true);
 
@@ -1139,20 +937,14 @@ test('Chromium E2E: 120Hz streaming observer zero-storm, pointer blur/cancel rec
   }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-w19-pro6-e2e-'));
-  t.after(() => {
-    try {
-      fs.rmSync(tmp, { recursive: true, force: true });
-    } catch {}
-  });
+  t.after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { } });
 
   const i18nFile = path.join(tmp, 'i18n-bundle.js');
   fs.writeFileSync(i18nFile, buildI18nBundleScript(), 'utf8');
   const communityPath = path.join(ROOT, 'src', 'renderer', 'community-lounge.js');
   const htmlFile = path.join(tmp, 'e2e.html');
 
-  fs.writeFileSync(
-    htmlFile,
-    `<!doctype html>
+  fs.writeFileSync(htmlFile, `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
@@ -1361,25 +1153,19 @@ test('Chromium E2E: 120Hz streaming observer zero-storm, pointer blur/cancel rec
     });
   </script>
 </body>
-</html>`,
-    'utf8'
-  );
+</html>`, 'utf8');
 
-  const dom = await execFileAsync(
-    browser,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=15000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ],
-    { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
-  );
+  const dom = await execFileAsync(browser, [
+    '--headless=new',
+    '--no-first-run',
+    '--disable-gpu',
+    '--no-proxy-server',
+    '--window-size=1280,820',
+    '--user-data-dir=' + path.join(tmp, 'prof'),
+    '--virtual-time-budget=15000',
+    '--dump-dom',
+    pathToFileURL(htmlFile).href
+  ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 
   const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
   const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);

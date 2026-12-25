@@ -17,9 +17,7 @@ function makeTmpDir(prefix = 'ag-r23-pro4-') {
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
 }
 
 function writeJson(filePath, obj) {
@@ -113,46 +111,28 @@ function createHtmlMiniDom(htmlText) {
         files: [],
         style: {},
         _textContent: '',
-        get id() {
-          return attrs.get('id') || '';
-        },
+        get id() { return attrs.get('id') || ''; },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() {
-          return Array.from(classes).join(' ');
-        },
+        get className() { return Array.from(classes).join(' '); },
         set className(v) {
           classes.clear();
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) {
-            cs.forEach((c) => classes.add(c));
-          },
-          remove(...cs) {
-            cs.forEach((c) => classes.delete(c));
-          },
-          contains(c) {
-            return classes.has(c);
-          },
+          add(...cs) { cs.forEach((c) => classes.add(c)); },
+          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+          contains(c) { return classes.has(c); },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) {
-                classes.delete(c);
-                return false;
-              }
-              classes.add(c);
-              return true;
+              if (classes.has(c)) { classes.delete(c); return false; }
+              classes.add(c); return true;
             }
-            if (force) classes.add(c);
-            else classes.delete(c);
+            if (force) classes.add(c); else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -236,10 +216,7 @@ function createHtmlMiniDom(htmlText) {
           el.dispatchEvent({ type: 'click', target: el, stopPropagation() {} });
         },
         querySelectorAll(selector) {
-          const parts = String(selector || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
+          const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
           const out = [];
           const walk = (node) => {
             for (const c of node.children) {
@@ -273,18 +250,7 @@ function createHtmlMiniDom(htmlText) {
 
   const root = doc.createElement('div');
   doc.body = root;
-  const voidTags = new Set([
-    'input',
-    'br',
-    'hr',
-    'img',
-    'path',
-    'line',
-    'circle',
-    'rect',
-    'polyline',
-    'polygon'
-  ]);
+  const voidTags = new Set(['input', 'br', 'hr', 'img', 'path', 'line', 'circle', 'rect', 'polyline', 'polygon']);
   const tokenRe = /<(\/?)([a-zA-Z0-9:-]+)([^>]*)>|([^<]+)/g;
   const stack = [root];
   let match;
@@ -348,15 +314,12 @@ test('R23-08 (1a): Gist truncated=true 拉取 raw_url 时不附带 Authorization
     const fullJson = JSON.stringify(fullBundle, null, 2);
     const truncatedHalfJson = fullJson.slice(0, Math.floor(fullJson.length / 2));
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        gistId,
-        gistToken: 'ghp_truncatedRawTestSecret123456'
-      },
-      { stateDir, settingsPath }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      gistId,
+      gistToken: 'ghp_truncatedRawTestSecret123456'
+    }, { stateDir, settingsPath });
 
     const requests = [];
     const transport = async (req) => {
@@ -383,31 +346,22 @@ test('R23-08 (1a): Gist truncated=true 拉取 raw_url 时不附带 Authorization
       if (req.url === rawUrl) {
         const headerKeysLower = Object.keys(req.headers || {}).map((k) => k.toLowerCase());
         if (headerKeysLower.includes('authorization')) {
-          return {
-            status: 400,
-            headers: {},
-            body: 'unexpected Authorization header on signed raw_url'
-          };
+          return { status: 400, headers: {}, body: 'unexpected Authorization header on signed raw_url' };
         }
         return { status: 200, headers: { 'content-type': 'text/plain' }, body: fullJson };
       }
       return { status: 404, headers: {}, body: 'not found' };
     };
 
-    const pullRes = await configSync.runConfigSync(
-      { action: 'pull' },
-      {
-        stateDir,
-        settingsPath,
-        transport
-      }
-    );
+    const pullRes = await configSync.runConfigSync({ action: 'pull' }, {
+      stateDir,
+      settingsPath,
+      transport
+    });
 
     assert.equal(pullRes.ok, true);
     assert.equal(requests.length, 2);
-    assert.ok(
-      requests[0].headers.Authorization && requests[0].headers.Authorization.startsWith('Bearer ')
-    );
+    assert.ok(requests[0].headers.Authorization && requests[0].headers.Authorization.startsWith('Bearer '));
     const rawHeaderKeys = Object.keys(requests[1].headers || {}).map((k) => k.toLowerCase());
     assert.equal(rawHeaderKeys.includes('authorization'), false);
     assert.equal(requests[1].url, rawUrl);
@@ -427,51 +381,21 @@ test('R23-08 (1b): Gist truncated=true 在 raw_url 缺失、非法域名、非 H
     writeJson(settingsPath, { uiPreferences: { themeMode: 'dark', keepIntact: true } });
 
     const gistId = 'b1b2c3d4e5f6b1b2c3d4';
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        gistId,
-        gistToken: 'ghp_truncatedFailSecret123456'
-      },
-      { stateDir, settingsPath }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      gistId,
+      gistToken: 'ghp_truncatedFailSecret123456'
+    }, { stateDir, settingsPath });
 
     const invalidCases = [
       { label: 'missing-raw-url', raw_url: '', expectRawHit: false },
-      {
-        label: 'http-downgrade',
-        raw_url: 'http://gist.githubusercontent.com/u/g/raw/f.json',
-        expectRawHit: false
-      },
-      {
-        label: 'evil-domain',
-        raw_url: 'https://evil.example.com/u/g/raw/f.json',
-        expectRawHit: false
-      },
-      {
-        label: 'embedded-creds',
-        raw_url: 'https://user:pass@gist.githubusercontent.com/u/g/raw/f.json',
-        expectRawHit: false
-      },
-      {
-        label: 'http-503',
-        raw_url: 'https://gist.githubusercontent.com/u/g/raw/rev1/f.json',
-        expectRawHit: true,
-        rawStatus: 503
-      },
-      {
-        label: 'http-403',
-        raw_url: 'https://raw.githubusercontent.com/u/g/raw/rev2/f.json',
-        expectRawHit: true,
-        rawStatus: 403
-      },
-      {
-        label: 'network-throw',
-        raw_url: 'https://gist.githubusercontent.com/u/g/raw/rev3/f.json',
-        expectRawHit: true,
-        rawThrow: true
-      }
+      { label: 'http-downgrade', raw_url: 'http://gist.githubusercontent.com/u/g/raw/f.json', expectRawHit: false },
+      { label: 'evil-domain', raw_url: 'https://evil.example.com/u/g/raw/f.json', expectRawHit: false },
+      { label: 'embedded-creds', raw_url: 'https://user:pass@gist.githubusercontent.com/u/g/raw/f.json', expectRawHit: false },
+      { label: 'http-503', raw_url: 'https://gist.githubusercontent.com/u/g/raw/rev1/f.json', expectRawHit: true, rawStatus: 503 },
+      { label: 'http-403', raw_url: 'https://raw.githubusercontent.com/u/g/raw/rev2/f.json', expectRawHit: true, rawStatus: 403 },
+      { label: 'network-throw', raw_url: 'https://gist.githubusercontent.com/u/g/raw/rev3/f.json', expectRawHit: true, rawThrow: true }
     ];
 
     for (const item of invalidCases) {
@@ -502,31 +426,16 @@ test('R23-08 (1b): Gist truncated=true 在 raw_url 缺失、非法域名、非 H
         return { status: item.rawStatus || 500, headers: {}, body: 'upstream error' };
       };
 
-      const res = await configSync.runConfigSync(
-        { action: 'pull' },
-        {
-          stateDir,
-          settingsPath,
-          transport
-        }
-      );
+      const res = await configSync.runConfigSync({ action: 'pull' }, {
+        stateDir,
+        settingsPath,
+        transport
+      });
 
       assert.equal(res.ok, false, `case ${item.label} must fail`);
-      assert.equal(
-        res.code,
-        'ERR_GIST_RAW_FETCH_FAILED',
-        `case ${item.label} must return ERR_GIST_RAW_FETCH_FAILED`
-      );
-      assert.notEqual(
-        res.code,
-        'ERR_INVALID_BUNDLE',
-        `case ${item.label} must not pass truncated content to importer`
-      );
-      assert.equal(
-        requestedUrls.length,
-        item.expectRawHit ? 2 : 1,
-        `case ${item.label} request count mismatch`
-      );
+      assert.equal(res.code, 'ERR_GIST_RAW_FETCH_FAILED', `case ${item.label} must return ERR_GIST_RAW_FETCH_FAILED`);
+      assert.notEqual(res.code, 'ERR_INVALID_BUNDLE', `case ${item.label} must not pass truncated content to importer`);
+      assert.equal(requestedUrls.length, item.expectRawHit ? 2 : 1, `case ${item.label} request count mismatch`);
       assert.equal(readJson(settingsPath).uiPreferences.keepIntact, true);
     }
   } finally {
@@ -543,15 +452,12 @@ test('R23-08 (1c): Gist push 远端冲突检查同样兼容 truncated=true 抓�
     const gistId = 'c1c2c3d4e5f6c1c2c3d4';
     const rawUrl = `https://gist.githubusercontent.com/elvis/${gistId}/raw/rev999/${configSync.SYNC_BACKUP_FILENAME}`;
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        gistId,
-        gistToken: 'ghp_pushConflictSecret123456'
-      },
-      { stateDir, settingsPath }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      gistId,
+      gistToken: 'ghp_pushConflictSecret123456'
+    }, { stateDir, settingsPath });
 
     const paths = configSync.resolveConfigPaths({ stateDir, settingsPath });
     configSync.mergeAndPersistSyncState(paths, { remoteUpdatedAt: '2026-12-25T08:00:00.000Z' });
@@ -591,14 +497,11 @@ test('R23-08 (1c): Gist push 远端冲突检查同样兼容 truncated=true 抓�
       return { status: 404, headers: {}, body: '' };
     };
 
-    const pushConflictRes = await configSync.runConfigSync(
-      { action: 'push' },
-      {
-        stateDir,
-        settingsPath,
-        transport: conflictTransport
-      }
-    );
+    const pushConflictRes = await configSync.runConfigSync({ action: 'push' }, {
+      stateDir,
+      settingsPath,
+      transport: conflictTransport
+    });
     assert.equal(pushConflictRes.ok, false);
     assert.equal(pushConflictRes.code, 'ERR_REMOTE_NEWER');
     assert.equal(pushConflictRes.remoteExportedAt, '2026-12-25T10:30:00.000Z');
@@ -634,26 +537,20 @@ test('R23-08 (1c): Gist push 远端冲突检查同样兼容 truncated=true 抓�
       return { status: 502, headers: {}, body: 'bad gateway' };
     };
 
-    const pushRawFailRes = await configSync.runConfigSync(
-      { action: 'push' },
-      {
-        stateDir,
-        settingsPath,
-        transport: failRawTransport
-      }
-    );
+    const pushRawFailRes = await configSync.runConfigSync({ action: 'push' }, {
+      stateDir,
+      settingsPath,
+      transport: failRawTransport
+    });
     assert.equal(pushRawFailRes.ok, false);
     assert.equal(pushRawFailRes.code, 'ERR_GIST_RAW_FETCH_FAILED');
     assert.equal(patchCalls, 0);
 
-    const forcePushRes = await configSync.runConfigSync(
-      { action: 'push', force: true },
-      {
-        stateDir,
-        settingsPath,
-        transport: failRawTransport
-      }
-    );
+    const forcePushRes = await configSync.runConfigSync({ action: 'push', force: true }, {
+      stateDir,
+      settingsPath,
+      transport: failRawTransport
+    });
     assert.equal(forcePushRes.ok, true);
     assert.equal(patchCalls, 1);
   } finally {
@@ -767,22 +664,16 @@ test('R23-08 (2): 导入、云拉取与快照回滚后即时失效 meter-collect
       }
     });
     writeJson(path.join(syncFolder, configSync.SYNC_BACKUP_FILENAME), pullBundle);
-    configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        folderPath: syncFolder
-      },
-      { stateDir, settingsPath }
-    );
+    configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      folderPath: syncFolder
+    }, { stateDir, settingsPath });
 
-    const pullRes = await configSync.runConfigSync(
-      { action: 'pull' },
-      {
-        stateDir,
-        settingsPath
-      }
-    );
+    const pullRes = await configSync.runConfigSync({ action: 'pull' }, {
+      stateDir,
+      settingsPath
+    });
     assert.equal(pullRes.ok, true);
 
     const afterPullSync = collector.loadCustomPlanSettings(settingsPath);
@@ -917,10 +808,7 @@ test('R23-08 (3): 口令框输入不标记 syncDirty，单次立即拉取不发�
 
   remoteFolderPath = 'D:/CloudSync/RefreshedFromServer';
   await ctrl.loadSyncStatus();
-  assert.equal(
-    root.getElementById('ag-cbs-inp-folder-path').value,
-    'D:/CloudSync/RefreshedFromServer'
-  );
+  assert.equal(root.getElementById('ag-cbs-inp-folder-path').value, 'D:/CloudSync/RefreshedFromServer');
   assert.equal(passInp.value, 'OneTimeDecrypt#2026');
   assert.equal(ctrl.getState().syncDirty, false);
 

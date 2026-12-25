@@ -44,29 +44,22 @@ const restoreSet = new Set(restoreAdditions);
 const vscodeRuntimeSet = new Set(vscodeRuntimeFiles);
 
 for (const file of required) {
-  if (!commonSet.has(file))
-    throw new Error('Missing installer dependency in release manifest. ' + file);
-  if (!liveRuntimeSet.has(file))
-    throw new Error('Missing installer dependency in LIVE_RUNTIME_FILES. ' + file);
-  if (!nativePluginSet.has(file))
-    throw new Error('Missing installer dependency in NATIVE_PLUGIN_FILES. ' + file);
-  if (!restoreSet.has(file))
-    throw new Error('Missing installer dependency in restore additions. ' + file);
+  if (!commonSet.has(file)) throw new Error('Missing installer dependency in release manifest. ' + file);
+  if (!liveRuntimeSet.has(file)) throw new Error('Missing installer dependency in LIVE_RUNTIME_FILES. ' + file);
+  if (!nativePluginSet.has(file)) throw new Error('Missing installer dependency in NATIVE_PLUGIN_FILES. ' + file);
+  if (!restoreSet.has(file)) throw new Error('Missing installer dependency in restore additions. ' + file);
 }
 for (const file of common) {
   if (!fs.existsSync(resolveRepoSource(file))) throw new Error('Missing release source. ' + file);
 }
 for (const file of liveRuntime) {
-  if (!fs.existsSync(resolveRepoSource(file)))
-    throw new Error('Missing live runtime source. ' + file);
+  if (!fs.existsSync(resolveRepoSource(file))) throw new Error('Missing live runtime source. ' + file);
 }
 for (const file of nativePluginFiles) {
-  if (!fs.existsSync(resolveRepoSource(file)))
-    throw new Error('Missing native plugin source. ' + file);
+  if (!fs.existsSync(resolveRepoSource(file))) throw new Error('Missing native plugin source. ' + file);
 }
 for (const file of vscodeRuntimeFiles) {
-  if (!fs.existsSync(resolveRepoSource(file)))
-    throw new Error('Missing VS Code runtime source. ' + file);
+  if (!fs.existsSync(resolveRepoSource(file))) throw new Error('Missing VS Code runtime source. ' + file);
 }
 function normalizeManifestRelPath(absFilePath) {
   const rel = path.relative(root, absFilePath).replace(/\\/g, '/');
@@ -95,7 +88,7 @@ function resolveLocalDependencyFile(fromFilePath, specifier, isPluginRootRelativ
     if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
     try {
       if (fs.existsSync(cand) && fs.statSync(cand).isFile()) return cand;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -116,11 +109,7 @@ function collectStaticLocalDependencies(entryRelPaths) {
   while (queue.length > 0) {
     const currentFile = queue.shift();
     let src = '';
-    try {
-      src = fs.readFileSync(currentFile, 'utf8');
-    } catch {
-      continue;
-    }
+    try { src = fs.readFileSync(currentFile, 'utf8'); } catch { continue; }
     if (!src.trim()) continue;
     const refs = [];
     for (const m of src.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
@@ -129,9 +118,7 @@ function collectStaticLocalDependencies(entryRelPaths) {
     for (const m of src.matchAll(/\bresolvePluginModule\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
       refs.push({ spec: m[1], pluginRoot: true });
     }
-    for (const m of src.matchAll(
-      /\brequire\s*\(\s*join\s*\(\s*PLUGIN_ROOT\s*,\s*['"]([^'"]+)['"]\s*\)\s*\)/g
-    )) {
+    for (const m of src.matchAll(/\brequire\s*\(\s*join\s*\(\s*PLUGIN_ROOT\s*,\s*['"]([^'"]+)['"]\s*\)\s*\)/g)) {
       refs.push({ spec: m[1], pluginRoot: true });
     }
     for (const m of src.matchAll(/\bimport\s+(?:[^'"\n]*?\s+from\s+)?['"]([^'"]+)['"]/g)) {
@@ -173,11 +160,7 @@ function collectTopLevelStaticDependencies(entryRelPaths) {
   while (queue.length > 0) {
     const currentFile = queue.shift();
     let src = '';
-    try {
-      src = fs.readFileSync(currentFile, 'utf8');
-    } catch {
-      continue;
-    }
+    try { src = fs.readFileSync(currentFile, 'utf8'); } catch { continue; }
     if (!src.trim()) continue;
     const fromRel = path.relative(root, currentFile).replace(/\\/g, '/');
     for (const line of src.split(/\r?\n/)) {
@@ -206,54 +189,34 @@ const staticGraphEntries = [
 const staticDependencies = collectStaticLocalDependencies(staticGraphEntries);
 for (const [depRel, importedBy] of staticDependencies.entries()) {
   if (!commonSet.has(depRel)) {
-    throw new Error(
-      `Missing static runtime dependency in COMMON_FILES: ${depRel} (referenced by ${importedBy})`
-    );
+    throw new Error(`Missing static runtime dependency in COMMON_FILES: ${depRel} (referenced by ${importedBy})`);
   }
   if (!liveRuntimeSet.has(depRel)) {
-    throw new Error(
-      `Missing static runtime dependency in LIVE_RUNTIME_FILES: ${depRel} (referenced by ${importedBy})`
-    );
+    throw new Error(`Missing static runtime dependency in LIVE_RUNTIME_FILES: ${depRel} (referenced by ${importedBy})`);
   }
   if (!nativePluginSet.has(depRel)) {
-    throw new Error(
-      `Missing static runtime dependency in NATIVE_PLUGIN_FILES: ${depRel} (referenced by ${importedBy})`
-    );
+    throw new Error(`Missing static runtime dependency in NATIVE_PLUGIN_FILES: ${depRel} (referenced by ${importedBy})`);
   }
 }
 const vscodeStaticDependencies = collectTopLevelStaticDependencies(['lib/ide-bridge.js']);
 for (const [depRel, importedBy] of vscodeStaticDependencies.entries()) {
   if (!vscodeRuntimeSet.has(depRel)) {
-    throw new Error(
-      `Missing static runtime dependency in VSCODE_RUNTIME_FILES: ${depRel} (referenced by ${importedBy})`
-    );
+    throw new Error(`Missing static runtime dependency in VSCODE_RUNTIME_FILES: ${depRel} (referenced by ${importedBy})`);
   }
 }
 const nativeBinJsPath = resolveRepoSource('native-bin.js');
 const versionRsPath = path.join(root, 'native', 'acv-native', 'src', 'version.rs');
 if (fs.existsSync(nativeBinJsPath) && fs.existsSync(versionRsPath)) {
   const jsProto = fs.readFileSync(nativeBinJsPath, 'utf8').match(/const NATIVE_PROTOCOL = (\d+);/);
-  const rsProto = fs
-    .readFileSync(versionRsPath, 'utf8')
-    .match(/pub const PROTOCOL:\s*u32\s*=\s*(\d+);/);
+  const rsProto = fs.readFileSync(versionRsPath, 'utf8').match(/pub const PROTOCOL:\s*u32\s*=\s*(\d+);/);
   if (!jsProto || !rsProto || jsProto[1] !== rsProto[1]) {
-    throw new Error(
-      'NATIVE_PROTOCOL mismatch between lib/native-bin.js and native/acv-native/src/version.rs'
-    );
+    throw new Error('NATIVE_PROTOCOL mismatch between lib/native-bin.js and native/acv-native/src/version.rs');
   }
 }
-console.log(
-  'Release manifest includes all ' +
-    required.length +
-    ' installer dependencies (verified across release, live, native-plugin, restore and VS Code manifests).'
-);
+console.log('Release manifest includes all ' + required.length + ' installer dependencies (verified across release, live, native-plugin, restore and VS Code manifests).');
 const rootPkgVer = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const pluginJsonVer = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8')).version;
-const vscodePkgVer = JSON.parse(
-  fs.readFileSync(path.join(root, 'ide', 'vscode', 'package.json'), 'utf8')
-).version;
+const vscodePkgVer = JSON.parse(fs.readFileSync(path.join(root, 'ide', 'vscode', 'package.json'), 'utf8')).version;
 if (rootPkgVer !== pluginJsonVer || rootPkgVer !== vscodePkgVer) {
-  throw new Error(
-    `Manifest version mismatch: package.json=${rootPkgVer}, plugin.json=${pluginJsonVer}, ide/vscode/package.json=${vscodePkgVer}`
-  );
+  throw new Error(`Manifest version mismatch: package.json=${rootPkgVer}, plugin.json=${pluginJsonVer}, ide/vscode/package.json=${vscodePkgVer}`);
 }

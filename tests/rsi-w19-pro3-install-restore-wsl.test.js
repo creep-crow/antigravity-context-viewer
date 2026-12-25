@@ -29,16 +29,13 @@ function sha256File(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
-async function buildHostAsarFixture(
-  destAsar,
-  {
-    version = '2.43.1',
-    patched = false,
-    withHostAssets = false,
-    withPluginDirs = false,
-    extraPluginFile = null
-  } = {}
-) {
+async function buildHostAsarFixture(destAsar, {
+  version = '2.43.1',
+  patched = false,
+  withHostAssets = false,
+  withPluginDirs = false,
+  extraPluginFile = null
+} = {}) {
   const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-w19-pro3-asar-src-'));
   try {
     fs.mkdirSync(path.join(srcDir, 'dist'), { recursive: true });
@@ -76,45 +73,21 @@ async function buildHostAsarFixture(
 
     if (withHostAssets) {
       fs.mkdirSync(path.join(srcDir, 'dist', 'assets', 'nested'), { recursive: true });
-      fs.writeFileSync(
-        path.join(srcDir, 'dist', 'assets', 'index.js'),
-        'export const hostAsset = "preserve-me";\n',
-        'utf8'
-      );
-      fs.writeFileSync(
-        path.join(srcDir, 'dist', 'assets', 'app.css'),
-        'body { color: #fff; }\n',
-        'utf8'
-      );
-      fs.writeFileSync(
-        path.join(srcDir, 'dist', 'assets', 'nested', 'icon.svg'),
-        '<svg viewBox="0 0 16 16"></svg>\n',
-        'utf8'
-      );
+      fs.writeFileSync(path.join(srcDir, 'dist', 'assets', 'index.js'), 'export const hostAsset = "preserve-me";\n', 'utf8');
+      fs.writeFileSync(path.join(srcDir, 'dist', 'assets', 'app.css'), 'body { color: #fff; }\n', 'utf8');
+      fs.writeFileSync(path.join(srcDir, 'dist', 'assets', 'nested', 'icon.svg'), '<svg viewBox="0 0 16 16"></svg>\n', 'utf8');
     }
 
     if (withPluginDirs) {
       fs.mkdirSync(path.join(srcDir, 'dist', 'context-meter'), { recursive: true });
-      fs.writeFileSync(
-        path.join(srcDir, 'dist', 'context-meter', 'panel.js'),
-        'module.exports = 1;\n',
-        'utf8'
-      );
+      fs.writeFileSync(path.join(srcDir, 'dist', 'context-meter', 'panel.js'), 'module.exports = 1;\n', 'utf8');
       fs.mkdirSync(path.join(srcDir, 'dist', 'i18n'), { recursive: true });
       fs.writeFileSync(path.join(srcDir, 'dist', 'i18n', 'zh-CN.json'), '{}', 'utf8');
-      fs.writeFileSync(
-        path.join(srcDir, 'dist', 'meter-core.js'),
-        'module.exports = {};\n',
-        'utf8'
-      );
+      fs.writeFileSync(path.join(srcDir, 'dist', 'meter-core.js'), 'module.exports = {};\n', 'utf8');
     }
 
     if (extraPluginFile) {
-      fs.writeFileSync(
-        path.join(srcDir, 'dist', extraPluginFile),
-        'module.exports = "extra";\n',
-        'utf8'
-      );
+      fs.writeFileSync(path.join(srcDir, 'dist', extraPluginFile), 'module.exports = "extra";\n', 'utf8');
     }
 
     await builtinAsar.createPackageWithOptions(srcDir, destAsar, {});
@@ -141,33 +114,29 @@ test('R19-05A: restore --in-place preserves host dist/assets and removes plugin 
   const targetSha = sha256File(targetAsar);
   const targetKey = computeAsarTargetKey(targetAsar);
   const manifestPath = path.join(stateDir, 'installation.json');
-  fs.writeFileSync(
-    manifestPath,
-    JSON.stringify(
-      {
-        version: '2.43.1',
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: '2.43.1',
+    installed: targetAsar,
+    patchedSha256: targetSha,
+    added: [
+      'dist/manifest-extra-plugin.js',
+      'dist/assets/index.js',
+      '../outside-escape.txt'
+    ],
+    targets: {
+      [targetKey]: {
+        targetKey,
         installed: targetAsar,
+        version: '2.43.1',
         patchedSha256: targetSha,
-        added: ['dist/manifest-extra-plugin.js', 'dist/assets/index.js', '../outside-escape.txt'],
-        targets: {
-          [targetKey]: {
-            targetKey,
-            installed: targetAsar,
-            version: '2.43.1',
-            patchedSha256: targetSha,
-            added: [
-              'dist/manifest-extra-plugin.js',
-              'dist/assets/index.js',
-              '../outside-escape.txt'
-            ]
-          }
-        }
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+        added: [
+          'dist/manifest-extra-plugin.js',
+          'dist/assets/index.js',
+          '../outside-escape.txt'
+        ]
+      }
+    }
+  }, null, 2), 'utf8');
 
   const res = await restoreMod.restore({
     path: targetAsar,
@@ -193,14 +162,8 @@ test('R19-05A: restore --in-place preserves host dist/assets and removes plugin 
     '<svg viewBox="0 0 16 16"></svg>\n'
   );
 
-  assert.equal(
-    entries.some((e) => e.startsWith('/dist/context-meter')),
-    false
-  );
-  assert.equal(
-    entries.some((e) => e.startsWith('/dist/i18n')),
-    false
-  );
+  assert.equal(entries.some((e) => e.startsWith('/dist/context-meter')), false);
+  assert.equal(entries.some((e) => e.startsWith('/dist/i18n')), false);
   assert.equal(entries.includes('/dist/meter-core.js'), false);
   assert.equal(entries.includes('/dist/manifest-extra-plugin.js'), false);
 
@@ -214,20 +177,11 @@ test('R19-05A: restore --in-place preserves host dist/assets and removes plugin 
 
 test('R19-05B: restore isolates process.argv by default, parses --path=value, and blocks next flag misread as path', async (t) => {
   assert.equal(
-    restoreMod.readProcessArgvFlagValue('--path', [
-      'node',
-      'restore.js',
-      '--path=/custom/app.asar'
-    ]),
+    restoreMod.readProcessArgvFlagValue('--path', ['node', 'restore.js', '--path=/custom/app.asar']),
     '/custom/app.asar'
   );
   assert.equal(
-    restoreMod.readProcessArgvFlagValue('--path', [
-      'node',
-      'restore.js',
-      '--path',
-      '/custom/space/app.asar'
-    ]),
+    restoreMod.readProcessArgvFlagValue('--path', ['node', 'restore.js', '--path', '/custom/space/app.asar']),
     '/custom/space/app.asar'
   );
   assert.equal(
@@ -243,12 +197,7 @@ test('R19-05B: restore isolates process.argv by default, parses --path=value, an
     null
   );
   assert.equal(
-    restoreMod.readProcessArgvFlagValue('--path', [
-      'node',
-      'restore.js',
-      '--path=/first.asar',
-      '--path=/second.asar'
-    ]),
+    restoreMod.readProcessArgvFlagValue('--path', ['node', 'restore.js', '--path=/first.asar', '--path=/second.asar']),
     '/second.asar'
   );
 
@@ -260,46 +209,30 @@ test('R19-05B: restore isolates process.argv by default, parses --path=value, an
   fs.mkdirSync(backupDir, { recursive: true });
   fs.mkdirSync(path.dirname(targetAsar), { recursive: true });
 
-  await buildHostAsarFixture(backupAsar, {
-    version: '2.43.1',
-    patched: false,
-    withHostAssets: true
-  });
-  await buildHostAsarFixture(targetAsar, {
-    version: '2.43.1',
-    patched: true,
-    withHostAssets: true
-  });
+  await buildHostAsarFixture(backupAsar, { version: '2.43.1', patched: false, withHostAssets: true });
+  await buildHostAsarFixture(targetAsar, { version: '2.43.1', patched: true, withHostAssets: true });
   const origSha = sha256File(backupAsar);
   const patchedSha = sha256File(targetAsar);
   const targetKey = computeAsarTargetKey(targetAsar);
-  fs.writeFileSync(
-    path.join(stateDir, 'installation.json'),
-    JSON.stringify(
-      {
-        version: '2.43.1',
+  fs.writeFileSync(path.join(stateDir, 'installation.json'), JSON.stringify({
+    version: '2.43.1',
+    installed: targetAsar,
+    backup: backupAsar,
+    originalSha256: origSha,
+    patchedSha256: patchedSha,
+    backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } },
+    targets: {
+      [targetKey]: {
+        targetKey,
         installed: targetAsar,
+        version: '2.43.1',
         backup: backupAsar,
         originalSha256: origSha,
         patchedSha256: patchedSha,
-        backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } },
-        targets: {
-          [targetKey]: {
-            targetKey,
-            installed: targetAsar,
-            version: '2.43.1',
-            backup: backupAsar,
-            originalSha256: origSha,
-            patchedSha256: patchedSha,
-            backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } }
-          }
-        }
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+        backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } }
+      }
+    }
+  }, null, 2), 'utf8');
 
   const savedArgv = process.argv.slice();
   process.argv = [
@@ -326,11 +259,7 @@ test('R19-05B: restore isolates process.argv by default, parses --path=value, an
     process.argv = savedArgv;
   }
 
-  await buildHostAsarFixture(targetAsar, {
-    version: '2.43.1',
-    patched: true,
-    withHostAssets: true
-  });
+  await buildHostAsarFixture(targetAsar, { version: '2.43.1', patched: true, withHostAssets: true });
   const resEq = await restoreMod.restore({
     allowProcessArgv: true,
     argv: [process.execPath, 'restore.js', `--path=${targetAsar}`, '--in-place'],
@@ -342,11 +271,7 @@ test('R19-05B: restore isolates process.argv by default, parses --path=value, an
   assert.equal(resEq.restored, targetAsar);
   assert.equal(resEq.inPlaceCleaned, true);
 
-  await buildHostAsarFixture(targetAsar, {
-    version: '2.43.1',
-    patched: true,
-    withHostAssets: true
-  });
+  await buildHostAsarFixture(targetAsar, { version: '2.43.1', patched: true, withHostAssets: true });
   const resBlockedFlagAsPath = await restoreMod.restore({
     allowProcessArgv: true,
     argv: [process.execPath, 'restore.js', '--path', '--force'],
@@ -399,36 +324,11 @@ test('R19-06A & R19-06B: install build fingerprints cover all packed backend lib
   fs.mkdirSync(libDir, { recursive: true });
   fs.mkdirSync(assetsDir, { recursive: true });
 
-  fs.writeFileSync(
-    path.join(fakeRepo, 'package.json'),
-    JSON.stringify({ name: 'antigravity-context-viewer', version: '1.1.44' }),
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(fakeRepo, 'plugin.json'),
-    JSON.stringify(
-      {
-        name: 'context-viewer',
-        displayName: 'Antigravity Context Viewer',
-        version: '1.1.44',
-        logo: 'assets/logo.png'
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(fakeRepo, 'package.json'), JSON.stringify({ name: 'antigravity-context-viewer', version: '1.1.44' }), 'utf8');
+  fs.writeFileSync(path.join(fakeRepo, 'plugin.json'), JSON.stringify({ name: 'context-viewer', displayName: 'Antigravity Context Viewer', version: '1.1.44', logo: 'assets/logo.png' }, null, 2), 'utf8');
   fs.writeFileSync(path.join(assetsDir, 'logo.png'), Buffer.from('PNG_PLACEHOLDER_BYTES'));
-  fs.writeFileSync(
-    path.join(libDir, 'cloudcode-proxy.js'),
-    'module.exports = { rev: 1 };\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(libDir, 'wsl-bridge-utils.js'),
-    'module.exports = { rev: 1 };\n',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(libDir, 'cloudcode-proxy.js'), 'module.exports = { rev: 1 };\n', 'utf8');
+  fs.writeFileSync(path.join(libDir, 'wsl-bridge-utils.js'), 'module.exports = { rev: 1 };\n', 'utf8');
 
   installMod.clearBuildIdCaches({ resetStats: true });
   t.after(() => installMod.clearBuildIdCaches({ resetStats: true }));
@@ -460,25 +360,20 @@ test('R19-06A & R19-06B: install build fingerprints cover all packed backend lib
   assert.ok(manifestRename);
   assert.equal(path.resolve(path.dirname(manifestRename.from)), path.resolve(pluginDir));
   assert.match(path.basename(manifestRename.from), /^plugin\.json\..+\.tmp$/);
-  assert.equal(
-    fs.readdirSync(pluginDir).some((f) => f.endsWith('.tmp')),
-    false
-  );
+  assert.equal(fs.readdirSync(pluginDir).some((f) => f.endsWith('.tmp')), false);
   assert.deepEqual(
     fs.readFileSync(path.join(pluginDir, 'plugin.json')),
     fs.readFileSync(path.join(fakeRepo, 'plugin.json'))
   );
 
-  const markerBefore = JSON.parse(
-    fs.readFileSync(path.join(pluginDir, '.managed-by-context-meter'), 'utf8')
-  );
+  const markerBefore = JSON.parse(fs.readFileSync(path.join(pluginDir, '.managed-by-context-meter'), 'utf8'));
   assert.equal(markerBefore.hostCoreBuildId, hostBefore);
   assert.equal(markerBefore.watchBundleBuildId, watchBefore);
 
   const proxyFile = path.join(libDir, 'cloudcode-proxy.js');
   fs.writeFileSync(proxyFile, 'module.exports = { rev: 2, changed: true };\n', 'utf8');
   const st = fs.statSync(proxyFile);
-  fs.utimesSync(proxyFile, st.mtimeMs / 1000 + 4, st.mtimeMs / 1000 + 4);
+  fs.utimesSync(proxyFile, (st.mtimeMs / 1000) + 4, (st.mtimeMs / 1000) + 4);
 
   const hostAfter = installMod.getHostCoreBuildId(fakeRepo);
   const watchAfter = installMod.getWatchBundleBuildId(fakeRepo);
@@ -491,14 +386,8 @@ test('R19-06A & R19-06B: install build fingerprints cover all packed backend lib
 });
 
 test('R19-06C: non-http(s) targets never send illegal Origin: "null" header in HTTP or CDP hot inject', async (t) => {
-  assert.equal(
-    installMod.normalizeHttpOrigin('http://127.0.0.1:41001/c/123'),
-    'http://127.0.0.1:41001'
-  );
-  assert.equal(
-    installMod.normalizeHttpOrigin('https://localhost:5100/app'),
-    'https://localhost:5100'
-  );
+  assert.equal(installMod.normalizeHttpOrigin('http://127.0.0.1:41001/c/123'), 'http://127.0.0.1:41001');
+  assert.equal(installMod.normalizeHttpOrigin('https://localhost:5100/app'), 'https://localhost:5100');
   assert.equal(installMod.normalizeHttpOrigin('file:///C:/Users/Alice/index.html'), null);
   assert.equal(installMod.normalizeHttpOrigin('about:blank'), null);
   assert.equal(installMod.normalizeHttpOrigin('devtools://devtools/bundled/inspector.html'), null);
@@ -540,31 +429,17 @@ test('R19-06C: non-http(s) targets never send illegal Origin: "null" header in H
   const stateDir = path.join(tmp, 'state');
   fs.mkdirSync(bundleDir, { recursive: true });
   fs.mkdirSync(stateDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(bundleDir, 'package.json'),
-    JSON.stringify({ version: '1.1.44' }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(bundleDir, 'package.json'), JSON.stringify({ version: '1.1.44' }), 'utf8');
   fs.writeFileSync(path.join(bundleDir, 'meter-core.js'), 'window.__coreLoaded = true;\n', 'utf8');
-  fs.writeFileSync(
-    path.join(bundleDir, 'meter-renderer.js'),
-    'window.__AGContextMeter = { version: "1.1.44" };\n',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(bundleDir, 'meter-renderer.js'), 'window.__AGContextMeter = { version: "1.1.44" };\n', 'utf8');
 
   const cdpCalls = [];
   const fakeCdpFactory = async (wsUrl, opts) => {
     cdpCalls.push({ wsUrl, opts: { ...opts } });
     return {
-      async evaluate() {
-        return { result: { value: null } };
-      },
-      async evaluateValue() {
-        return false;
-      },
-      async call() {
-        return {};
-      },
+      async evaluate() { return { result: { value: null } }; },
+      async evaluateValue() { return false; },
+      async call() { return {}; },
       close() {}
     };
   };
@@ -611,10 +486,7 @@ test('R19-06C: non-http(s) targets never send illegal Origin: "null" header in H
   assert.equal(Object.prototype.hasOwnProperty.call(cdpCalls[1].opts, 'origin'), false);
   assert.equal(cdpCalls[2].opts.origin, 'http://127.0.0.1:41001');
 
-  assert.equal(
-    recordedRequests.some((r) => r.originHeader === 'null'),
-    false
-  );
+  assert.equal(recordedRequests.some((r) => r.originHeader === 'null'), false);
   assert.equal(report.windows[0].origin, null);
   assert.equal(report.windows[1].origin, null);
   assert.equal(report.windows[2].origin, 'http://127.0.0.1:41001');
@@ -628,9 +500,7 @@ test('R19-06D: wsl-bridge-utils includes systemDrive and wsl.conf fingerprint in
   const usersRoot = path.join(sandbox, 'mnt', 'c', 'Users');
   const wslHome = path.join(sandbox, 'home', 'dev');
   fs.mkdirSync(path.join(usersRoot, 'Public'), { recursive: true });
-  fs.mkdirSync(path.join(usersRoot, 'Alice', 'AppData', 'Local', 'AntigravityContextMeter'), {
-    recursive: true
-  });
+  fs.mkdirSync(path.join(usersRoot, 'Alice', 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
   fs.mkdirSync(wslHome, { recursive: true });
 
   const baseOpts = {
@@ -717,10 +587,7 @@ test('R19-06D: wsl-bridge-utils includes systemDrive and wsl.conf fingerprint in
 
   assert.equal(singleProbe.winUserProfileWsl, '/mnt/c/Users/FreshUser');
   assert.equal(singleProbe.discoverySource, 'mnt_users_single');
-  assert.equal(
-    singleProbe.winStateDir,
-    '/mnt/c/Users/FreshUser/AppData/Local/AntigravityContextMeter'
-  );
+  assert.equal(singleProbe.winStateDir, '/mnt/c/Users/FreshUser/AppData/Local/AntigravityContextMeter');
   assert.deepEqual(touchedMntScan, []);
 
   const virtMultiDriveDirs = new Set([

@@ -8,63 +8,29 @@ const vm = require('node:vm');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const {
-  CdpClient,
-  findBrowserExecutable,
-  waitForPageReady
-} = require('./host-settings-browser-fixture');
+const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
 
 async function openLocalBrowser(t) {
   const browser = findBrowserExecutable().path;
-  if (!browser) {
-    t.skip('No local Chromium browser');
-    return null;
-  }
+  if (!browser) { t.skip('No local Chromium browser'); return null; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-r4-perf-'));
-  t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
-  });
+  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { } });
   const server = http.createServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<!doctype html><html><body data-fixture="ready"></body></html>');
   });
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  t.after(() => {
-    server.close();
-    server.closeAllConnections();
-  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  t.after(() => { server.close(); server.closeAllConnections(); });
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const proc = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--disable-sync',
-      '--remote-debugging-port=0',
-      '--user-data-dir=' + dir,
-      '--window-size=1120,820',
-      origin + '/'
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  );
+  const proc = spawn(browser, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+    '--disable-extensions', '--disable-sync', '--remote-debugging-port=0', '--user-data-dir=' + dir,
+    '--window-size=1120,820', origin + '/'
+  ], { stdio: 'ignore', windowsHide: true });
   let cdp;
-  const closed = new Promise((resolve) => proc.once('close', resolve));
+  const closed = new Promise(resolve => proc.once('close', resolve));
   t.after(async () => {
-    if (cdp) {
-      try {
-        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
-      } catch {}
-      cdp.close();
-    }
+    if (cdp) { try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { } cdp.close(); }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
     proc.unref();
   });
@@ -72,63 +38,31 @@ async function openLocalBrowser(t) {
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const port = Number(
-        fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-      );
+      const port = Number(fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
       if (!port) continue;
-      const tabs = await (
-        await fetch('http://127.0.0.1:' + port + '/json/list', {
-          signal: AbortSignal.timeout(1500)
-        })
-      ).json();
-      const tab = tabs.find((entry) => entry.type === 'page' && entry.url === origin + '/');
+      const tabs = await (await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(1500) })).json();
+      const tab = tabs.find(entry => entry.type === 'page' && entry.url === origin + '/');
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch {}
+    } catch { }
   }
   if (!cdp) throw new Error('Chromium did not load local fixture');
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await waitForPageReady(
-    cdp,
-    'document.body?.dataset.fixture === "ready" && document.readyState === "complete"',
-    8000
-  );
-  return { evaluate: (expr) => cdp.evaluate(expr) };
+  await waitForPageReady(cdp, 'document.body?.dataset.fixture === "ready" && document.readyState === "complete"', 8000);
+  return { evaluate: expr => cdp.evaluate(expr) };
 }
 
 test('Wave R4: pure-JS OKLab/OKLCH/sRGB/HSL/var() color parsing achieves 0 DOM probes and waitHostFlip has 0 setInterval polling', () => {
-  const triSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'theme-tri-switch.js'),
-    'utf8'
-  );
+  const triSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'theme-tri-switch.js'), 'utf8');
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
 
   const wfStart = mainSrc.indexOf('const waitHostFlip = () =>');
   const wfEnd = mainSrc.indexOf('themeTransitionTargetMode = mode;', wfStart);
   assert.ok(wfStart > 0 && wfEnd > wfStart, 'waitHostFlip block must exist');
-  assert.equal(
-    /setInterval\s*\(/.test(mainSrc.slice(wfStart, wfEnd)),
-    false,
-    'waitHostFlip must not use setInterval polling'
-  );
+  assert.equal(/setInterval\s*\(/.test(mainSrc.slice(wfStart, wfEnd)), false, 'waitHostFlip must not use setInterval polling');
 
-  const ctx = vm.createContext({
-    window: {},
-    Math,
-    Number,
-    String,
-    Boolean,
-    Array,
-    Object,
-    Map,
-    Set,
-    RegExp,
-    parseFloat,
-    parseInt,
-    isFinite,
-    isNaN
-  });
+  const ctx = vm.createContext({ window: {}, Math, Number, String, Boolean, Array, Object, Map, Set, RegExp, parseFloat, parseInt, isFinite, isNaN });
   vm.runInContext(triSrc, ctx);
   const mod = ctx.window.AGThemeTriSwitch;
   mod.resetPerfStats();
@@ -138,32 +72,15 @@ test('Wave R4: pure-JS OKLab/OKLCH/sRGB/HSL/var() color parsing achieves 0 DOM p
   assert.deepEqual([...mod.parseColor('hsl(220 16% 22%)')], [47, 53, 65, 1]);
   assert.deepEqual([...mod.parseColor('color(srgb 0.18 0.2 0.25)')], [46, 51, 64, 1]);
   const okLabWhite = mod.parseColor('oklab(1 0 0)');
-  assert.ok(
-    okLabWhite && okLabWhite[0] >= 253 && okLabWhite[1] >= 253 && okLabWhite[2] >= 253,
-    'oklab white parse failed'
-  );
+  assert.ok(okLabWhite && okLabWhite[0] >= 253 && okLabWhite[1] >= 253 && okLabWhite[2] >= 253, 'oklab white parse failed');
   const okLchAccent = mod.parseColor('oklch(0.62 0.18 255)');
   assert.ok(okLchAccent && okLchAccent[2] > okLchAccent[0], 'oklch blue accent parse failed');
 
   let probeCreated = 0;
   const fakeDoc = {
-    documentElement: {
-      getAttribute: () => 'dark',
-      classList: { contains: () => false },
-      style: {}
-    },
-    body: {
-      getAttribute: () => 'dark',
-      classList: { contains: () => false },
-      style: {},
-      appendChild: () => {
-        probeCreated += 1;
-      }
-    },
-    createElement: () => {
-      probeCreated += 1;
-      return { style: {}, setAttribute: () => {} };
-    }
+    documentElement: { getAttribute: () => 'dark', classList: { contains: () => false }, style: {} },
+    body: { getAttribute: () => 'dark', classList: { contains: () => false }, style: {}, appendChild: () => { probeCreated += 1; } },
+    createElement: () => { probeCreated += 1; return { style: {}, setAttribute: () => {} }; }
   };
   const cssVars = {
     '--sidebar': 'oklch(0.24 0.02 255)',
@@ -181,50 +98,30 @@ test('Wave R4: pure-JS OKLab/OKLCH/sRGB/HSL/var() color parsing achieves 0 DOM p
     })
   };
   for (let i = 0; i < 10; i++) {
-    const tokens = mod.readHostTokens(
-      { ownerDocument: fakeDoc, parentElement: null },
-      { document: fakeDoc, window: fakeWin, mode: 'dark' }
-    );
+    const tokens = mod.readHostTokens({ ownerDocument: fakeDoc, parentElement: null }, { document: fakeDoc, window: fakeWin, mode: 'dark' });
     assert.ok(tokens && tokens.surface && tokens.accent);
   }
   let dynFg = 'rgb(240, 240, 240)';
-  const dynVars = {
-    '--border': 'color-mix(in srgb, var(--foreground) 15%, transparent)',
-    '--primary': 'var(--brand)',
-    '--brand': '#e11d48'
-  };
+  const dynVars = { '--border': 'color-mix(in srgb, var(--foreground) 15%, transparent)', '--primary': 'var(--brand)', '--brand': '#e11d48' };
   const dynWin = {
     getComputedStyle: () => ({
       backgroundColor: 'rgba(0, 0, 0, 0)',
       color: dynFg,
-      getPropertyValue: (k) => (k === '--foreground' ? dynFg : dynVars[k] || '')
+      getPropertyValue: (k) => k === '--foreground' ? dynFg : (dynVars[k] || '')
     })
   };
-  const dTok = mod.readHostTokens(
-    { ownerDocument: fakeDoc, parentElement: null },
-    { document: fakeDoc, window: dynWin, mode: 'dark' }
-  );
+  const dTok = mod.readHostTokens({ ownerDocument: fakeDoc, parentElement: null }, { document: fakeDoc, window: dynWin, mode: 'dark' });
   assert.deepEqual([...dTok.border.slice(0, 3)], [240, 240, 240]);
   assert.deepEqual([...dTok.accent.slice(0, 3)], [225, 29, 72]);
   dynFg = 'rgb(20, 20, 20)';
-  const lTok = mod.readHostTokens(
-    { ownerDocument: fakeDoc, parentElement: null },
-    { document: fakeDoc, window: dynWin, mode: 'light' }
-  );
-  assert.deepEqual(
-    [...lTok.border.slice(0, 3)],
-    [20, 20, 20],
-    'color-mix(... var(--foreground)) must NOT return stale dark border after switching to light'
-  );
+  const lTok = mod.readHostTokens({ ownerDocument: fakeDoc, parentElement: null }, { document: fakeDoc, window: dynWin, mode: 'light' });
+  assert.deepEqual([...lTok.border.slice(0, 3)], [20, 20, 20], 'color-mix(... var(--foreground)) must NOT return stale dark border after switching to light');
   assert.equal(probeCreated, 0, 'modern CSS color parsing must create 0 DOM probes');
   assert.equal(mod.getPerfStats().domProbeCount, 0, 'domProbeCount must remain 0');
 });
 
 test('Wave R4: hidden panels incur 0 redraws on theme switch & syncHostThemeSurfaceCssVars + overlay resolve incur 0 DOM probes', () => {
-  const colorsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
-    'utf8'
-  );
+  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
   const rootStyle = new Map([
     ['--background', '#f9f5d7'],
     ['--foreground', '#3c3836'],
@@ -238,10 +135,7 @@ test('Wave R4: hidden panels incur 0 redraws on theme switch & syncHostThemeSurf
   let settingsRedraws = 0;
   let quotaRedraws = 0;
   const makeStyle = (m) => ({
-    setProperty: (k, v) => {
-      setPropCount += 1;
-      m.set(k, String(v));
-    },
+    setProperty: (k, v) => { setPropCount += 1; m.set(k, String(v)); },
     removeProperty: (k) => m.delete(k),
     getPropertyValue: (k) => m.get(k) || ''
   });
@@ -255,82 +149,31 @@ test('Wave R4: hidden panels incur 0 redraws on theme switch & syncHostThemeSurf
       removeAttribute: (k) => attrs.delete(k)
     };
   };
-  const hiddenPanelEl = {
-    isConnected: true,
-    hidden: true,
-    style: { display: 'none' },
-    getAttribute: () => null,
-    classList: { contains: () => false }
-  };
-  const visibleFspInnerEl = {
-    isConnected: true,
-    hidden: false,
-    style: { display: '' },
-    getAttribute: () => null,
-    classList: { contains: () => false }
-  };
+  const hiddenPanelEl = { isConnected: true, hidden: true, style: { display: 'none' }, getAttribute: () => null, classList: { contains: () => false } };
+  const visibleFspInnerEl = { isConnected: true, hidden: false, style: { display: '' }, getAttribute: () => null, classList: { contains: () => false } };
   let fspFactoryCalls = 0;
   let realFspRedraws = 0;
   let overlayProbeOut = '#1e1e1e';
   const sb = vm.createContext({
-    console,
-    Math,
-    Number,
-    String,
-    Boolean,
-    Array,
-    Object,
-    JSON,
-    Map,
-    Set,
-    WeakMap,
-    RegExp,
-    Date,
-    Promise,
-    parseInt,
-    parseFloat,
-    isNaN,
-    isFinite,
-    setTimeout: (fn) => {
-      fn();
-      return 1;
-    },
+    console, Math, Number, String, Boolean, Array, Object, JSON, Map, Set, WeakMap, RegExp, Date, Promise,
+    parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: (fn) => { fn(); return 1; },
     clearTimeout: () => {},
     state: { disposed: false },
     host: makeEl(hostStyle),
     hostSettingsModalOpen: false,
     lastComputedQuotaView: { ok: true },
     fullSessionPanelCtrl: null,
-    el: (id) =>
-      id === 'panel' || id === 'panel-quota'
-        ? hiddenPanelEl
-        : id === 'fsp-root'
-          ? visibleFspInnerEl
-          : null,
+    el: (id) => (id === 'panel' || id === 'panel-quota') ? hiddenPanelEl : (id === 'fsp-root' ? visibleFspInnerEl : null),
     t: (k) => k,
     heatPreset: 'blue',
     customColors: {},
     applyHeatmapPalette: () => {},
-    syncSwatchAndResetButtons: () => {
-      chartRedraws += 1;
-    },
-    refreshActiveChartViews: () => {
-      chartRedraws += 1;
-    },
-    renderQuotaBoard: () => {
-      quotaRedraws += 1;
-    },
-    syncHostSettingsUi: () => {
-      settingsRedraws += 1;
-    },
-    getFullSessionPanelCtrl: () => {
-      fspFactoryCalls += 1;
-      return {
-        refreshI18nAndTheme: () => {
-          fspRedraws += 1;
-        }
-      };
-    },
+    syncSwatchAndResetButtons: () => { chartRedraws += 1; },
+    refreshActiveChartViews: () => { chartRedraws += 1; },
+    renderQuotaBoard: () => { quotaRedraws += 1; },
+    syncHostSettingsUi: () => { settingsRedraws += 1; },
+    getFullSessionPanelCtrl: () => { fspFactoryCalls += 1; return { refreshI18nAndTheme: () => { fspRedraws += 1; } }; },
     document: {
       documentElement: makeEl(rootStyle),
       body: { ...makeEl(new Map()), appendChild: () => {} },
@@ -345,10 +188,7 @@ test('Wave R4: hidden panels incur 0 redraws on theme switch & syncHostThemeSurf
     window: {
       getComputedStyle: (node) => ({
         getPropertyValue: (k) => rootStyle.get(k) || '',
-        backgroundColor:
-          node === sb.document?.documentElement
-            ? rootStyle.get('--background') || ''
-            : overlayProbeOut,
+        backgroundColor: node === sb.document?.documentElement ? (rootStyle.get('--background') || '') : overlayProbeOut,
         color: rootStyle.get('--foreground') || ''
       }),
       addEventListener: () => {},
@@ -360,11 +200,7 @@ test('Wave R4: hidden panels incur 0 redraws on theme switch & syncHostThemeSurf
       backgroundColor: rootStyle.get('--background') || '',
       color: rootStyle.get('--foreground') || ''
     }),
-    CustomEvent: class CustomEvent {
-      constructor(n) {
-        this.type = n;
-      }
-    },
+    CustomEvent: class CustomEvent { constructor(n) { this.type = n; } },
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }
   });
   vm.runInContext(colorsSrc, sb);
@@ -374,111 +210,49 @@ test('Wave R4: hidden panels incur 0 redraws on theme switch & syncHostThemeSurf
   fspRedraws = 0;
   settingsRedraws = 0;
   quotaRedraws = 0;
-  vm.runInContext(
-    "currentThemeMode = 'light'; applyTheme({ deferHeavy: true }); flushDeferredThemeHeavyWork();",
-    sb
-  );
+  vm.runInContext("currentThemeMode = 'light'; applyTheme({ deferHeavy: true }); flushDeferredThemeHeavyWork();", sb);
   const overlay = sb.resolveNativeTitlebarOverlayColors();
   assert.match(overlay.bg, /^#[0-9a-f]{6}$/);
   assert.match(overlay.fg, /^#[0-9a-f]{6}$/);
-  assert.equal(
-    vm.runInContext('_overlayDomProbeCount', sb),
-    0,
-    'overlay color resolution must perform 0 DOM probes'
-  );
-  assert.equal(
-    fspFactoryCalls,
-    0,
-    'background theme switch must NEVER lazily instantiate unopened FSP controller'
-  );
-  assert.equal(
-    chartRedraws,
-    0,
-    'hidden main panel must perform 0 chart/swatch redraws on theme switch'
-  );
+  assert.equal(vm.runInContext('_overlayDomProbeCount', sb), 0, 'overlay color resolution must perform 0 DOM probes');
+  assert.equal(fspFactoryCalls, 0, 'background theme switch must NEVER lazily instantiate unopened FSP controller');
+  assert.equal(chartRedraws, 0, 'hidden main panel must perform 0 chart/swatch redraws on theme switch');
   assert.equal(fspRedraws, 0, 'closed FSP must perform 0 redraws on theme switch');
   assert.equal(settingsRedraws, 0, 'closed settings modal must perform 0 redraws on theme switch');
   assert.equal(quotaRedraws, 0, 'hidden #panel-quota must perform 0 redraws on theme switch');
-  assert.equal(
-    vm.runInContext('deferredPanelThemeDirty', sb),
-    true,
-    'hidden main panel must be marked dirty for on-open redraw'
-  );
-  assert.equal(
-    vm.runInContext('deferredQuotaThemeDirty', sb),
-    true,
-    'hidden #panel-quota must be marked dirty for on-open redraw'
-  );
-  assert.equal(
-    vm.runInContext('deferredSettingsThemeDirty', sb),
-    true,
-    'closed settings modal must be marked dirty for on-open redraw'
-  );
-  assert.ok(
-    setPropCount < 80,
-    `single theme switch style.setProperty count must be < 80, got ${setPropCount}`
-  );
+  assert.equal(vm.runInContext('deferredPanelThemeDirty', sb), true, 'hidden main panel must be marked dirty for on-open redraw');
+  assert.equal(vm.runInContext('deferredQuotaThemeDirty', sb), true, 'hidden #panel-quota must be marked dirty for on-open redraw');
+  assert.equal(vm.runInContext('deferredSettingsThemeDirty', sb), true, 'closed settings modal must be marked dirty for on-open redraw');
+  assert.ok(setPropCount < 80, `single theme switch style.setProperty count must be < 80, got ${setPropCount}`);
 
-  sb.fullSessionPanelCtrl = {
-    refreshI18nAndTheme: () => {
-      realFspRedraws += 1;
-    }
-  };
-  vm.runInContext(
-    "currentThemeMode = 'dark'; applyTheme({ deferHeavy: true }); flushDeferredThemeHeavyWork();",
-    sb
-  );
-  assert.equal(
-    realFspRedraws,
-    0,
-    'real production FSP ctrl (no isOpen method) must perform 0 redraws when #panel is hidden'
-  );
-  assert.equal(
-    vm.runInContext('deferredFspThemeDirty', sb),
-    true,
-    'hidden FSP must be marked dirty for on-open refresh'
-  );
+  sb.fullSessionPanelCtrl = { refreshI18nAndTheme: () => { realFspRedraws += 1; } };
+  vm.runInContext("currentThemeMode = 'dark'; applyTheme({ deferHeavy: true }); flushDeferredThemeHeavyWork();", sb);
+  assert.equal(realFspRedraws, 0, 'real production FSP ctrl (no isOpen method) must perform 0 redraws when #panel is hidden');
+  assert.equal(vm.runInContext('deferredFspThemeDirty', sb), true, 'hidden FSP must be marked dirty for on-open refresh');
 
   rootStyle.set('--background', '#1e1e1e');
   overlayProbeOut = '#1e1e1e';
-  assert.equal(
-    sb.resolveCssColorToHex('color-mix(in srgb, var(--background) 80%, black)', 'backgroundColor'),
-    '#1e1e1e'
-  );
+  assert.equal(sb.resolveCssColorToHex('color-mix(in srgb, var(--background) 80%, black)', 'backgroundColor'), '#1e1e1e');
   rootStyle.set('--background', '#f9f5d7');
   overlayProbeOut = '#f9f5d7';
-  assert.equal(
-    sb.resolveCssColorToHex('color-mix(in srgb, var(--background) 80%, black)', 'backgroundColor'),
-    '#f9f5d7'
-  );
+  assert.equal(sb.resolveCssColorToHex('color-mix(in srgb, var(--background) 80%, black)', 'backgroundColor'), '#f9f5d7');
 });
 
-test(
-  'Wave R4: real Chromium perf benchmark (5x Dark<->Light & 5x WarmLight<->Dark): 0 DOM probes, <80 setProperty/switch, <=2 surfaceSync/switch, max main-thread task <16ms or >=70% faster than legacy storm',
-  { timeout: 60000 },
-  async (t) => {
-    const page = await openLocalBrowser(t);
-    if (!page) return;
-    const { evaluate } = page;
+test('Wave R4: real Chromium perf benchmark (5x Dark<->Light & 5x WarmLight<->Dark): 0 DOM probes, <80 setProperty/switch, <=2 surfaceSync/switch, max main-thread task <16ms or >=70% faster than legacy storm', { timeout: 60000 }, async (t) => {
+  const page = await openLocalBrowser(t);
+  if (!page) return;
+  const { evaluate } = page;
 
-    await evaluate(
-      fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'theme-tri-switch.js'), 'utf8')
-    );
+  await evaluate(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'theme-tri-switch.js'), 'utf8'));
 
-    const colorsSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
-      'utf8'
-    );
-    const mainSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
-      'utf8'
-    );
-    const syncAttrsStart = mainSrc.indexOf('const LEGACY_CHILD_COPY_VARS =');
-    const syncAttrsEnd = mainSrc.indexOf('const elPortalRoots = new Set();', syncAttrsStart);
-    assert.ok(syncAttrsStart > 0 && syncAttrsEnd > syncAttrsStart);
-    const realSyncAttrsSnippet = mainSrc.slice(syncAttrsStart, syncAttrsEnd);
+  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
+  const syncAttrsStart = mainSrc.indexOf('const LEGACY_CHILD_COPY_VARS =');
+  const syncAttrsEnd = mainSrc.indexOf('const elPortalRoots = new Set();', syncAttrsStart);
+  assert.ok(syncAttrsStart > 0 && syncAttrsEnd > syncAttrsStart);
+  const realSyncAttrsSnippet = mainSrc.slice(syncAttrsStart, syncAttrsEnd);
 
-    const bench = await evaluate(`(async () => {
+  const bench = await evaluate(`(async () => {
     const childHosts = [];
     for (let i = 0; i < 18; i++) {
       const h = document.createElement('div');
@@ -647,34 +421,15 @@ test(
     };
   })()`);
 
-    assert.equal(
-      bench.triDomProbes,
-      0,
-      `theme-tri-switch DOM probes must be 0, got ${bench.triDomProbes}`
-    );
-    assert.equal(
-      bench.overlayDomProbes,
-      0,
-      `overlay DOM probes must be 0, got ${bench.overlayDomProbes}`
-    );
-    assert.ok(
-      bench.maxSurfaceSyncPerSwitch <= 2,
-      `syncHostThemeSurfaceCssVars calls/switch must be <= 2, got ${bench.maxSurfaceSyncPerSwitch}`
-    );
-    assert.ok(
-      bench.maxWritesPerSwitch < 80,
-      `style.setProperty writes/switch must be < 80, got ${bench.maxWritesPerSwitch}`
-    );
-    const speedup = bench.legacyAvgMs > 0 ? 1 - bench.optAvgTaskMs / bench.legacyAvgMs : 1;
-    assert.ok(
-      bench.optMaxTaskMs < 16 || speedup >= 0.7,
-      `max main-thread task must be <16ms or >=70% faster (optMax=${bench.optMaxTaskMs.toFixed(2)}ms, optAvg=${bench.optAvgTaskMs.toFixed(2)}ms, legacyAvg=${bench.legacyAvgMs.toFixed(2)}ms)`
-    );
-    assert.equal(
-      bench.inheritedBg,
-      'rgb(24, 24, 24)',
-      `Shadow DOM child failed to inherit :root --ag-host-bg: ${bench.inheritedBg}`
-    );
-    console.log('[R4 PERF BENCH]', JSON.stringify(bench));
-  }
-);
+  assert.equal(bench.triDomProbes, 0, `theme-tri-switch DOM probes must be 0, got ${bench.triDomProbes}`);
+  assert.equal(bench.overlayDomProbes, 0, `overlay DOM probes must be 0, got ${bench.overlayDomProbes}`);
+  assert.ok(bench.maxSurfaceSyncPerSwitch <= 2, `syncHostThemeSurfaceCssVars calls/switch must be <= 2, got ${bench.maxSurfaceSyncPerSwitch}`);
+  assert.ok(bench.maxWritesPerSwitch < 80, `style.setProperty writes/switch must be < 80, got ${bench.maxWritesPerSwitch}`);
+  const speedup = bench.legacyAvgMs > 0 ? (1 - bench.optAvgTaskMs / bench.legacyAvgMs) : 1;
+  assert.ok(
+    bench.optMaxTaskMs < 16 || speedup >= 0.7,
+    `max main-thread task must be <16ms or >=70% faster (optMax=${bench.optMaxTaskMs.toFixed(2)}ms, optAvg=${bench.optAvgTaskMs.toFixed(2)}ms, legacyAvg=${bench.legacyAvgMs.toFixed(2)}ms)`
+  );
+  assert.equal(bench.inheritedBg, 'rgb(24, 24, 24)', `Shadow DOM child failed to inherit :root --ag-host-bg: ${bench.inheritedBg}`);
+  console.log('[R4 PERF BENCH]', JSON.stringify(bench));
+});

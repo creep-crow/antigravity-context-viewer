@@ -23,14 +23,14 @@ symbol names are unchanged.
 Use a model **outside** the whitelist (anything except Gemini 4 Argon).
 Open `/model`, press `Tab`, watch the Context chip:
 
-| step                     | expected                              |
-| ------------------------ | ------------------------------------- |
-| open `/model`            | `[Default]` (or your persisted value) |
-| `Tab` ×1                 | `[256K]`                              |
-| `Tab` ×2                 | `[512K]`                              |
-| `Tab` ×3                 | `[900K]`                              |
-| `Tab` ×4                 | wraps to `[Default]`                  |
-| `Enter`, reopen `/model` | selection persisted                   |
+| step | expected |
+|---|---|
+| open `/model` | `[Default]` (or your persisted value) |
+| `Tab` ×1 | `[256K]` |
+| `Tab` ×2 | `[512K]` |
+| `Tab` ×3 | `[900K]` |
+| `Tab` ×4 | wraps to `[Default]` |
+| `Enter`, reopen `/model` | selection persisted |
 
 `verify_tui.py` automates exactly this. Exit code 0 = pass, 2 = Context row
 absent (not patched), 3 = row present but Tab does nothing.
@@ -46,7 +46,7 @@ The persisted value lives in `~/.gemini/antigravity-cli/settings.json`
    gets `false`, which hides the Context chip and makes the Tab handler a
    no-op. Making the function return `true` exposes the selector for all models.
 
-2. **`store.AutoCompactOverride` → restore the env var** _(arm64, optional)_
+2. **`store.AutoCompactOverride` → restore the env var** *(arm64, optional)*
    The release build inlined `os.Getenv("AGY_CLI_AUTO_COMPACT_OVERRIDE")` and
    constant-folded it to `""`, leaving only `strings.TrimSpace("")`. The patch
    writes the real env-var name into the argument registers and retargets that
@@ -60,11 +60,11 @@ Details, addresses, byte encodings and measurements: see `FINDINGS.md`.
 `agy-patch.py` parses Mach-O, ELF and PE to locate the code section, and knows
 `arm64` and `x86-64`. **Only the macOS arm64 path has actually been run.**
 
-| platform       | status                                  | notes                                                                                                                |
-| -------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| macOS arm64    | ✅ verified end-to-end                  | requires re-signing, see below                                                                                       |
-| Linux arm64    | ⚠️ locating code only, untested         | no signing needed; `chmod +x` only                                                                                   |
-| Linux x86-64   | ⚠️ locating code only, untested         | patch 1 encoding `b8 01 00 00 00 c3`                                                                                 |
+| platform | status | notes |
+|---|---|---|
+| macOS arm64 | ✅ verified end-to-end | requires re-signing, see below |
+| Linux arm64 | ⚠️ locating code only, untested | no signing needed; `chmod +x` only |
+| Linux x86-64 | ⚠️ locating code only, untested | patch 1 encoding `b8 01 00 00 00 c3` |
 | Windows x86-64 | ✅ patch 1 verified (agy 1.5.5 / 1.5.6) | see [README-Windows.md](README-Windows.md); patch 2 needs a trampoline on x86-64; Authenticode signature invalidated |
 
 On anything other than macOS arm64, treat `--locate` output as a starting
@@ -78,7 +78,7 @@ trampoline/code cave — see `FINDINGS.md`.
 1. **macOS kills unsigned modifications.** After editing bytes, the binary must
    be re-signed ad-hoc (`codesign --force --sign - --options runtime PATH`),
    otherwise it exits with signal 9 (`exit=137`). The script does this.
-   Re-signing _in place at the final path_ matters: a binary copied over an
+   Re-signing *in place at the final path* matters: a binary copied over an
    existing signed file at the same path can still hit a stale per-path
    signature cache and get SIGKILLed.
 2. **`agy update` overwrites the binary.** Re-run `agy-patch.py --in-place`

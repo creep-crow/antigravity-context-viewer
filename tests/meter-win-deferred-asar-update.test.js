@@ -34,9 +34,7 @@ function sha256(buf) {
 function makeTempDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
   });
   return dir;
 }
@@ -44,26 +42,16 @@ function makeTempDir(t, prefix) {
 async function createMockHostAsar(baseDir, hostVersion = '2.42.0') {
   const srcDir = path.join(baseDir, `mock-host-src-${hostVersion}`);
   fs.mkdirSync(path.join(srcDir, 'dist'), { recursive: true });
-  fs.writeFileSync(
-    path.join(srcDir, 'package.json'),
-    JSON.stringify({ name: 'antigravity', version: hostVersion, main: 'dist/main.js' }, null, 2)
-  );
-  fs.writeFileSync(
-    path.join(srcDir, 'dist', 'utils.js'),
-    [
-      '"use strict";',
-      'function setupNodeWrapper(env) {',
-      '}',
-      'function createWindow(url, storageManager, options) {',
-      '    void win.loadURL(url);',
-      '}'
-    ].join('\n')
-  );
-  fs.writeFileSync(
-    path.join(srcDir, 'dist', 'preload.js'),
-    '// mock preload\nconst electron_1 = require("electron");\n',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: hostVersion, main: 'dist/main.js' }, null, 2));
+  fs.writeFileSync(path.join(srcDir, 'dist', 'utils.js'), [
+    '"use strict";',
+    'function setupNodeWrapper(env) {',
+    '}',
+    'function createWindow(url, storageManager, options) {',
+    '    void win.loadURL(url);',
+    '}'
+  ].join('\n'));
+  fs.writeFileSync(path.join(srcDir, 'dist', 'preload.js'), '// mock preload\nconst electron_1 = require("electron");\n', 'utf8');
   const outAsar = path.join(baseDir, `host-${hostVersion}.asar`);
   await asar.createPackage(srcDir, outAsar);
   return outAsar;
@@ -90,9 +78,7 @@ test('W-DEFER-1: install.js 在 renameSync 写前命中 EPERM/EBUSY 锁定时不
             rollbackRenameAttempts += 1;
           }
           if (path.resolve(String(toPath)) === path.resolve(targetAsar)) {
-            const err = new Error(
-              `EPERM: operation not permitted, rename '${fromPath}' -> '${toPath}'`
-            );
+            const err = new Error(`EPERM: operation not permitted, rename '${fromPath}' -> '${toPath}'`);
             err.code = 'EPERM';
             throw err;
           }
@@ -126,31 +112,14 @@ test('W-DEFER-1: install.js 在 renameSync 写前命中 EPERM/EBUSY 锁定时不
 
   assert.equal(renameCalls, 1, '仅应尝试一次目标写入 renameSync');
   assert.equal(rollbackRenameAttempts, 0, '未改写目标 ASAR 时绝不得触发快照回滚 renameSync');
-  assert.equal(
-    errorLogs.some((l) => l.includes('快照回滚失败')),
-    false,
-    `不应打印误导性快照回滚失败日志: ${errorLogs.join(' | ')}`
-  );
+  assert.equal(errorLogs.some(l => l.includes('快照回滚失败')), false, `不应打印误导性快照回滚失败日志: ${errorLogs.join(' | ')}`);
   assert.equal(sha256(fs.readFileSync(targetAsar)), origSha, '目标 ASAR 必须保持原样逐字节不变');
 });
 
 test('W-DEFER-2: isAsarLockedByRunningHostError 准确识别锁错并拒绝误判普通失败', () => {
-  assert.equal(
-    isAsarLockedByRunningHostError(
-      '执行失败: 无法写入目标文件 (C:\\app.asar)：文件正被运行中的 Antigravity 锁定。'
-    ),
-    true
-  );
-  assert.equal(
-    isAsarLockedByRunningHostError(
-      "快照回滚失败: EPERM: operation not permitted, rename 'x.tmp' -> 'C:\\resources\\app.asar'"
-    ),
-    true
-  );
-  assert.equal(
-    isAsarLockedByRunningHostError('EBUSY: resource busy or locked, rename app.asar'),
-    true
-  );
+  assert.equal(isAsarLockedByRunningHostError('执行失败: 无法写入目标文件 (C:\\app.asar)：文件正被运行中的 Antigravity 锁定。'), true);
+  assert.equal(isAsarLockedByRunningHostError("快照回滚失败: EPERM: operation not permitted, rename 'x.tmp' -> 'C:\\resources\\app.asar'"), true);
+  assert.equal(isAsarLockedByRunningHostError('EBUSY: resource busy or locked, rename app.asar'), true);
   assert.equal(isAsarLockedByRunningHostError('ERROR_SHARING_VIOLATION'), true);
   assert.equal(isAsarLockedByRunningHostError('SHA-256 校验失败'), false);
   assert.equal(isAsarLockedByRunningHostError('HTTP 404 Not Found'), false);
@@ -166,18 +135,11 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
   fs.writeFileSync(targetAsar, Buffer.from('mock-asar-v1095'));
 
   const manifestPath = path.join(stateDir, 'installation.json');
-  fs.writeFileSync(
-    manifestPath,
-    JSON.stringify(
-      {
-        installed: targetAsar,
-        meterVersion: '1.0.95',
-        version: '2.42.0'
-      },
-      null,
-      2
-    )
-  );
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    installed: targetAsar,
+    meterVersion: '1.0.95',
+    version: '2.42.0'
+  }, null, 2));
 
   const pkgName = 'antigravity-context-viewer_1.0.97_windows_amd64.zip';
   const pkgBuf = Buffer.from('mock-v1097-windows-zip-bytes');
@@ -198,12 +160,11 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
     ]
   };
 
-  const writeToStream = (stream, payload) =>
-    new Promise((resolve, reject) => {
-      stream.once('finish', () => resolve({ ok: true, statusCode: 200 }));
-      stream.once('error', reject);
-      stream.end(payload);
-    });
+  const writeToStream = (stream, payload) => new Promise((resolve, reject) => {
+    stream.once('finish', () => resolve({ ok: true, statusCode: 200 }));
+    stream.once('error', reject);
+    stream.end(payload);
+  });
 
   const mockFetcher = async (url, opts = {}) => {
     if (url.endsWith('/releases')) return JSON.stringify([releaseObj]);
@@ -221,10 +182,7 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
 
   const mockExtract = async (_zipPath, extractDir) => {
     fs.mkdirSync(extractDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(extractDir, 'package.json'),
-      JSON.stringify({ name: 'antigravity-context-viewer', version: '1.0.97' })
-    );
+    fs.writeFileSync(path.join(extractDir, 'package.json'), JSON.stringify({ name: 'antigravity-context-viewer', version: '1.0.97' }));
     fs.writeFileSync(path.join(extractDir, 'cli.js'), 'console.log("mock-v1097-cli");\n');
     return { status: 0 };
   };
@@ -234,13 +192,10 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
     setImmediate(() => {
-      child.stderr.emit(
-        'data',
-        Buffer.from(
-          `快照回滚失败: EPERM: operation not permitted, rename '${targetAsar}.tmp' -> '${targetAsar}'\n` +
-            `执行失败: 无法写入目标文件 (${targetAsar})：文件正被运行中的 Antigravity 锁定。请先完全退出 Antigravity 客户端后再运行！\n`
-        )
-      );
+      child.stderr.emit('data', Buffer.from(
+        `快照回滚失败: EPERM: operation not permitted, rename '${targetAsar}.tmp' -> '${targetAsar}'\n` +
+        `执行失败: 无法写入目标文件 (${targetAsar})：文件正被运行中的 Antigravity 锁定。请先完全退出 Antigravity 客户端后再运行！\n`
+      ));
       child.emit('close', 1, null);
     });
     return child;
@@ -259,11 +214,7 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
     _spawn: mockLockedSpawn
   });
 
-  assert.equal(
-    applyRes.ok,
-    true,
-    `预期锁文件时自动转入暂存待重启成功，实际: ${JSON.stringify(applyRes)}`
-  );
+  assert.equal(applyRes.ok, true, `预期锁文件时自动转入暂存待重启成功，实际: ${JSON.stringify(applyRes)}`);
   assert.equal(applyRes.deferredOnExit, true);
   assert.equal(applyRes.stagedForRestart, true);
   assert.equal(applyRes.restartRequired, true);
@@ -274,10 +225,7 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
   assert.ok(pending, 'stateDir 中应存在合法有效的 pending-update.json');
   assert.equal(pending.targetVersion, '1.0.97');
   assert.equal(fs.existsSync(pending.cliPath), true);
-  assert.equal(
-    fs.existsSync(path.join(getPendingAsarUpdateDir({ stateDir }), 'apply-pending-asar-update.js')),
-    true
-  );
+  assert.equal(fs.existsSync(path.join(getPendingAsarUpdateDir({ stateDir }), 'apply-pending-asar-update.js')), true);
 
   const checkRes = await checkUpdateAsync({
     force: true,
@@ -292,15 +240,8 @@ test('W-DEFER-3: applyUpdateAsync 在 Windows 遇锁时持久化暂存、checkUp
   assert.equal(checkRes.installedVersion, '1.0.97');
 
   const origManifestContent = fs.readFileSync(pending.manifestPath, 'utf8');
-  fs.writeFileSync(
-    pending.manifestPath,
-    JSON.stringify({ ...pending, cliPath: path.join(tmpDir, 'evil.js') }, null, 2)
-  );
-  assert.equal(
-    readValidPendingAsarUpdate({ stateDir, currentVersion: '1.0.95' }),
-    null,
-    '越界 cliPath 必须被安全拒绝'
-  );
+  fs.writeFileSync(pending.manifestPath, JSON.stringify({ ...pending, cliPath: path.join(tmpDir, 'evil.js') }, null, 2));
+  assert.equal(readValidPendingAsarUpdate({ stateDir, currentVersion: '1.0.95' }), null, '越界 cliPath 必须被安全拒绝');
   fs.writeFileSync(pending.manifestPath, origManifestContent, 'utf8');
 
   const staleCheck = readValidPendingAsarUpdate({ stateDir, currentVersion: '1.0.97' });
@@ -378,12 +319,8 @@ test('W-DEFER-5: meter-main handleRestartHost（立即重启）与 dispatchDefer
   let relaunchCalls = 0;
   let quitCalls = 0;
   const fakeApp = {
-    relaunch() {
-      relaunchCalls += 1;
-    },
-    quit() {
-      quitCalls += 1;
-    }
+    relaunch() { relaunchCalls += 1; },
+    quit() { quitCalls += 1; }
   };
 
   const resNow = await meterMain.handleRestartHost(localEvent, {
@@ -442,38 +379,32 @@ test('W-DEFER-6: 真端到端实测 — 真实子进程退出 + 瞬时锁重试 
   fs.mkdirSync(extractSrc, { recursive: true });
   fs.mkdirSync(path.dirname(targetAsar), { recursive: true });
 
-  fs.writeFileSync(
-    relaunchScript,
-    [
-      'const fs = require("fs");',
-      `fs.writeFileSync(${JSON.stringify(relaunchMarker)}, JSON.stringify({`,
-      '  argv: process.argv.slice(2),',
-      '  electronRunAsNode: process.env.ELECTRON_RUN_AS_NODE || null,',
-      '  proxyBypassed: process.env.AG_METER_PROXY_BYPASSED || null,',
-      '  stateDirEnv: process.env.AG_METER_STATE_DIR || null',
-      '}));'
-    ].join('\n')
-  );
+  fs.writeFileSync(relaunchScript, [
+    'const fs = require("fs");',
+    `fs.writeFileSync(${JSON.stringify(relaunchMarker)}, JSON.stringify({`,
+    '  argv: process.argv.slice(2),',
+    '  electronRunAsNode: process.env.ELECTRON_RUN_AS_NODE || null,',
+    '  proxyBypassed: process.env.AG_METER_PROXY_BYPASSED || null,',
+    '  stateDirEnv: process.env.AG_METER_STATE_DIR || null',
+    '}));'
+  ].join('\n'));
 
   const attemptFile = path.join(tmpDir, 'install-attempts.txt');
   fs.writeFileSync(path.join(extractSrc, 'package.json'), JSON.stringify({ version: '1.0.97' }));
-  fs.writeFileSync(
-    path.join(extractSrc, 'cli.js'),
-    [
-      'const fs = require("fs");',
-      `const attemptFile = ${JSON.stringify(attemptFile)};`,
-      'const count = fs.existsSync(attemptFile) ? (parseInt(fs.readFileSync(attemptFile, "utf8"), 10) || 0) : 0;',
-      'fs.writeFileSync(attemptFile, String(count + 1));',
-      'const pathIdx = process.argv.indexOf("--path");',
-      'const target = pathIdx >= 0 ? process.argv[pathIdx + 1] : "";',
-      'if (count === 0) {',
-      '  console.error("执行失败: 无法写入目标文件 (" + target + ")：文件正被运行中的 Antigravity 锁定。");',
-      '  process.exit(1);',
-      '}',
-      'fs.writeFileSync(target, "PATCHED-TO-V1.0.97");',
-      'console.log("Installed v1.0.97 ok");'
-    ].join('\n')
-  );
+  fs.writeFileSync(path.join(extractSrc, 'cli.js'), [
+    'const fs = require("fs");',
+    `const attemptFile = ${JSON.stringify(attemptFile)};`,
+    'const count = fs.existsSync(attemptFile) ? (parseInt(fs.readFileSync(attemptFile, "utf8"), 10) || 0) : 0;',
+    'fs.writeFileSync(attemptFile, String(count + 1));',
+    'const pathIdx = process.argv.indexOf("--path");',
+    'const target = pathIdx >= 0 ? process.argv[pathIdx + 1] : "";',
+    'if (count === 0) {',
+    '  console.error("执行失败: 无法写入目标文件 (" + target + ")：文件正被运行中的 Antigravity 锁定。");',
+    '  process.exit(1);',
+    '}',
+    'fs.writeFileSync(target, "PATCHED-TO-V1.0.97");',
+    'console.log("Installed v1.0.97 ok");'
+  ].join('\n'));
 
   fs.writeFileSync(targetAsar, 'OLD-V1.0.95');
   const stagedA = stagePendingAsarUpdate({
@@ -506,38 +437,18 @@ test('W-DEFER-6: 真端到端实测 — 真实子进程退出 + 瞬时锁重试 
 
   const deadlineA = Date.now() + 10000;
   while (Date.now() < deadlineA) {
-    if (
-      fs.existsSync(relaunchMarker) &&
-      fs.readFileSync(targetAsar, 'utf8') === 'PATCHED-TO-V1.0.97'
-    )
-      break;
-    await new Promise((r) => setTimeout(r, 100));
+    if (fs.existsSync(relaunchMarker) && fs.readFileSync(targetAsar, 'utf8') === 'PATCHED-TO-V1.0.97') break;
+    await new Promise(r => setTimeout(r, 100));
   }
-  assert.equal(
-    fs.readFileSync(targetAsar, 'utf8'),
-    'PATCHED-TO-V1.0.97',
-    '退出后应经过瞬时锁重试成功原子替换 app.asar'
-  );
-  assert.equal(
-    fs.readFileSync(attemptFile, 'utf8'),
-    '2',
-    '应精确经历 1 次瞬时锁重试后在第 2 次成功'
-  );
-  assert.equal(
-    fs.existsSync(stagedA.manifestPath),
-    false,
-    '落盘成功后应自动清理 pending-update.json'
-  );
+  assert.equal(fs.readFileSync(targetAsar, 'utf8'), 'PATCHED-TO-V1.0.97', '退出后应经过瞬时锁重试成功原子替换 app.asar');
+  assert.equal(fs.readFileSync(attemptFile, 'utf8'), '2', '应精确经历 1 次瞬时锁重试后在第 2 次成功');
+  assert.equal(fs.existsSync(stagedA.manifestPath), false, '落盘成功后应自动清理 pending-update.json');
   assert.equal(fs.existsSync(stagedA.stageDir), false, '落盘成功后应自动清理 stage-* 目录');
   assert.equal(fs.existsSync(relaunchMarker), true, 'relaunch=1 必须在安装成功后自动拉起宿主');
   const relaunchInfo = JSON.parse(fs.readFileSync(relaunchMarker, 'utf8'));
   assert.deepEqual(relaunchInfo.argv, ['--flag-from-host']);
   assert.equal(relaunchInfo.electronRunAsNode, null, '重开宿主必须剥离 ELECTRON_RUN_AS_NODE');
-  assert.equal(
-    relaunchInfo.stateDirEnv,
-    process.env.AG_METER_STATE_DIR || null,
-    '不得向重开宿主注入多余的 AG_METER_STATE_DIR'
-  );
+  assert.equal(relaunchInfo.stateDirEnv, process.env.AG_METER_STATE_DIR || null, '不得向重开宿主注入多余的 AG_METER_STATE_DIR');
 
   fs.unlinkSync(relaunchMarker);
   fs.writeFileSync(attemptFile, '1');
@@ -569,144 +480,104 @@ test('W-DEFER-6: 真端到端实测 — 真实子进程退出 + 瞬时锁重试 
   assert.equal(spawnB.ok, true);
   const deadlineB = Date.now() + 10000;
   while (Date.now() < deadlineB) {
-    if (
-      fs.readFileSync(targetAsar, 'utf8') === 'PATCHED-TO-V1.0.97' &&
-      !fs.existsSync(stagedB.manifestPath)
-    )
-      break;
-    await new Promise((r) => setTimeout(r, 100));
+    if (fs.readFileSync(targetAsar, 'utf8') === 'PATCHED-TO-V1.0.97' && !fs.existsSync(stagedB.manifestPath)) break;
+    await new Promise(r => setTimeout(r, 100));
   }
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(
-    fs.readFileSync(targetAsar, 'utf8'),
-    'PATCHED-TO-V1.0.97',
-    '稍后退出模式必须在宿主关闭后静默完成替换'
-  );
-  assert.equal(
-    fs.existsSync(relaunchMarker),
-    false,
-    'relaunch=0 静默退出替换后绝不得私自重开客户端'
-  );
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(fs.readFileSync(targetAsar, 'utf8'), 'PATCHED-TO-V1.0.97', '稍后退出模式必须在宿主关闭后静默完成替换');
+  assert.equal(fs.existsSync(relaunchMarker), false, 'relaunch=0 静默退出替换后绝不得私自重开客户端');
 });
 
-test(
-  'W-DEFER-7 (Windows 内核真锁实测): 真实持有无 FILE_SHARE_DELETE 的 Win32 句柄直至子进程释放后，applier 成功完成 renameSync 替换',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
-    const tmpDir = makeTempDir(t, 'ag-wdefer-winlock-');
-    const stateDir = path.join(tmpDir, 'state');
-    const extractSrc = path.join(tmpDir, 'staged-real-lock');
-    const targetAsar = path.join(tmpDir, 'resources', 'app.asar');
-    fs.mkdirSync(stateDir, { recursive: true });
-    fs.mkdirSync(extractSrc, { recursive: true });
-    fs.mkdirSync(path.dirname(targetAsar), { recursive: true });
-    fs.writeFileSync(targetAsar, 'LOCKED-BY-WIN32-ELECTRON-SIM');
+test('W-DEFER-7 (Windows 内核真锁实测): 真实持有无 FILE_SHARE_DELETE 的 Win32 句柄直至子进程释放后，applier 成功完成 renameSync 替换', { skip: process.platform !== 'win32' }, async (t) => {
+  const tmpDir = makeTempDir(t, 'ag-wdefer-winlock-');
+  const stateDir = path.join(tmpDir, 'state');
+  const extractSrc = path.join(tmpDir, 'staged-real-lock');
+  const targetAsar = path.join(tmpDir, 'resources', 'app.asar');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(extractSrc, { recursive: true });
+  fs.mkdirSync(path.dirname(targetAsar), { recursive: true });
+  fs.writeFileSync(targetAsar, 'LOCKED-BY-WIN32-ELECTRON-SIM');
 
-    fs.writeFileSync(path.join(extractSrc, 'package.json'), JSON.stringify({ version: '1.0.97' }));
-    fs.writeFileSync(
-      path.join(extractSrc, 'cli.js'),
-      [
-        'const fs = require("fs");',
-        'const path = require("path");',
-        'const idx = process.argv.indexOf("--path");',
-        'const target = process.argv[idx + 1];',
-        'const tmp = target + ".ag-install-realtest.tmp";',
-        'fs.writeFileSync(tmp, "ATOMIC-RENAMED-V1.0.97");',
-        'try {',
-        '  fs.renameSync(tmp, target);',
-        '  console.log("ATOMIC_OK");',
-        '} catch (err) {',
-        '  try { fs.unlinkSync(tmp); } catch {}',
-        '  console.error("执行失败: 无法写入目标文件 (" + target + ")：" + err.code + " 文件正被运行中的 Antigravity 锁定。");',
-        '  process.exit(1);',
-        '}'
-      ].join('\n')
-    );
+  fs.writeFileSync(path.join(extractSrc, 'package.json'), JSON.stringify({ version: '1.0.97' }));
+  fs.writeFileSync(path.join(extractSrc, 'cli.js'), [
+    'const fs = require("fs");',
+    'const path = require("path");',
+    'const idx = process.argv.indexOf("--path");',
+    'const target = process.argv[idx + 1];',
+    'const tmp = target + ".ag-install-realtest.tmp";',
+    'fs.writeFileSync(tmp, "ATOMIC-RENAMED-V1.0.97");',
+    'try {',
+    '  fs.renameSync(tmp, target);',
+    '  console.log("ATOMIC_OK");',
+    '} catch (err) {',
+    '  try { fs.unlinkSync(tmp); } catch {}',
+    '  console.error("执行失败: 无法写入目标文件 (" + target + ")：" + err.code + " 文件正被运行中的 Antigravity 锁定。");',
+    '  process.exit(1);',
+    '}'
+  ].join('\n'));
 
-    const staged = stagePendingAsarUpdate({
-      extractRoot: extractSrc,
-      targetVersion: '1.0.97',
-      currentVersion: '1.0.95',
-      targetAsarPath: targetAsar,
-      packageSha256: 'd'.repeat(64),
-      options: { stateDir, standaloneNodePath: process.execPath }
-    });
+  const staged = stagePendingAsarUpdate({
+    extractRoot: extractSrc,
+    targetVersion: '1.0.97',
+    currentVersion: '1.0.95',
+    targetAsarPath: targetAsar,
+    packageSha256: 'd'.repeat(64),
+    options: { stateDir, standaloneNodePath: process.execPath }
+  });
 
-    const lockerPs = path.join(tmpDir, 'win-lock-holder.ps1');
-    const readyFile = path.join(tmpDir, 'lock-ready.txt');
-    fs.writeFileSync(
-      lockerPs,
-      [
-        `$fs = [System.IO.File]::Open(${JSON.stringify(targetAsar)}, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)`,
-        `Set-Content -Path ${JSON.stringify(readyFile)} -Value "LOCKED"`,
-        'Start-Sleep -Milliseconds 1200',
-        '$fs.Close()',
-        '$fs.Dispose()'
-      ].join('\r\n'),
-      'utf8'
-    );
+  const lockerPs = path.join(tmpDir, 'win-lock-holder.ps1');
+  const readyFile = path.join(tmpDir, 'lock-ready.txt');
+  fs.writeFileSync(lockerPs, [
+    `$fs = [System.IO.File]::Open(${JSON.stringify(targetAsar)}, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)`,
+    `Set-Content -Path ${JSON.stringify(readyFile)} -Value "LOCKED"`,
+    'Start-Sleep -Milliseconds 1200',
+    '$fs.Close()',
+    '$fs.Dispose()'
+  ].join('\r\n'), 'utf8');
 
-    const locker = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', lockerPs],
-      {
-        stdio: 'ignore',
-        windowsHide: true
-      }
-    );
+  const locker = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', lockerPs], {
+    stdio: 'ignore',
+    windowsHide: true
+  });
 
-    const readyDeadline = Date.now() + 8000;
-    while (Date.now() < readyDeadline && !fs.existsSync(readyFile)) {
-      await new Promise((r) => setTimeout(r, 60));
-    }
-    assert.equal(fs.existsSync(readyFile), true, 'Win32 FileShare.ReadWrite 锁进程应成功持锁');
-
-    const probeTmp = `${targetAsar}.probe.tmp`;
-    fs.writeFileSync(probeTmp, 'probe');
-    let lockedErrCode = null;
-    try {
-      fs.renameSync(probeTmp, targetAsar);
-    } catch (e) {
-      lockedErrCode = e.code;
-    } finally {
-      try {
-        if (fs.existsSync(probeTmp)) fs.unlinkSync(probeTmp);
-      } catch {}
-    }
-    assert.ok(
-      ['EPERM', 'EBUSY', 'EACCES'].includes(lockedErrCode),
-      `持锁期间 renameSync 应抛出 EPERM/EBUSY，实际=${lockedErrCode}`
-    );
-
-    const spawnRes = spawnPendingAsarUpdateApplier({
-      stateDir,
-      currentVersion: '1.0.95',
-      relaunch: false,
-      hostPid: locker.pid,
-      maxWaitMs: 12000,
-      settleMs: 150,
-      retryDelayMs: 150,
-      maxInstallRetries: 10
-    });
-    assert.equal(spawnRes.ok, true);
-
-    const doneDeadline = Date.now() + 12000;
-    while (Date.now() < doneDeadline) {
-      if (
-        fs.readFileSync(targetAsar, 'utf8') === 'ATOMIC-RENAMED-V1.0.97' &&
-        !fs.existsSync(staged.manifestPath)
-      )
-        break;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    assert.equal(
-      fs.readFileSync(targetAsar, 'utf8'),
-      'ATOMIC-RENAMED-V1.0.97',
-      '锁释放后真实 renameSync 必须原子完成替换'
-    );
-    assert.equal(fs.existsSync(staged.manifestPath), false);
+  const readyDeadline = Date.now() + 8000;
+  while (Date.now() < readyDeadline && !fs.existsSync(readyFile)) {
+    await new Promise(r => setTimeout(r, 60));
   }
-);
+  assert.equal(fs.existsSync(readyFile), true, 'Win32 FileShare.ReadWrite 锁进程应成功持锁');
+
+  const probeTmp = `${targetAsar}.probe.tmp`;
+  fs.writeFileSync(probeTmp, 'probe');
+  let lockedErrCode = null;
+  try {
+    fs.renameSync(probeTmp, targetAsar);
+  } catch (e) {
+    lockedErrCode = e.code;
+  } finally {
+    try { if (fs.existsSync(probeTmp)) fs.unlinkSync(probeTmp); } catch { }
+  }
+  assert.ok(['EPERM', 'EBUSY', 'EACCES'].includes(lockedErrCode), `持锁期间 renameSync 应抛出 EPERM/EBUSY，实际=${lockedErrCode}`);
+
+  const spawnRes = spawnPendingAsarUpdateApplier({
+    stateDir,
+    currentVersion: '1.0.95',
+    relaunch: false,
+    hostPid: locker.pid,
+    maxWaitMs: 12000,
+    settleMs: 150,
+    retryDelayMs: 150,
+    maxInstallRetries: 10
+  });
+  assert.equal(spawnRes.ok, true);
+
+  const doneDeadline = Date.now() + 12000;
+  while (Date.now() < doneDeadline) {
+    if (fs.readFileSync(targetAsar, 'utf8') === 'ATOMIC-RENAMED-V1.0.97' && !fs.existsSync(staged.manifestPath)) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  assert.equal(fs.readFileSync(targetAsar, 'utf8'), 'ATOMIC-RENAMED-V1.0.97', '锁释放后真实 renameSync 必须原子完成替换');
+  assert.equal(fs.existsSync(staged.manifestPath), false);
+});
 
 test('W-DEFER-8: install.js 写后校验失败（targetModified === true）时仍正常触发快照原子回滚', async (t) => {
   const tmpDir = makeTempDir(t, 'ag-wdefer-rollback-ok-');
@@ -728,10 +599,7 @@ test('W-DEFER-8: install.js 写后校验失败（targetModified === true）时�
             return target.renameSync(fromPath, toPath);
           }
           target.renameSync(fromPath, toPath);
-          if (
-            path.resolve(String(toPath)) === path.resolve(targetAsar) &&
-            String(fromPath).includes('.ag-install-')
-          ) {
+          if (path.resolve(String(toPath)) === path.resolve(targetAsar) && String(fromPath).includes('.ag-install-')) {
             target.writeFileSync(toPath, Buffer.from('CORRUPTED-AFTER-WRITE'));
           }
         };
@@ -752,9 +620,5 @@ test('W-DEFER-8: install.js 写后校验失败（targetModified === true）时�
     else process.env.AG_METER_STATE_DIR = prevStateDir;
   }
   assert.equal(rollbackRenameAttempts, 1, '已改写目标后发生校验失败必须执行一次原子快照回滚');
-  assert.equal(
-    sha256(fs.readFileSync(targetAsar)),
-    origSha,
-    '回滚后目标 ASAR 必须逐字节恢复为改写前原貌'
-  );
+  assert.equal(sha256(fs.readFileSync(targetAsar)), origSha, '回滚后目标 ASAR 必须逐字节恢复为改写前原貌');
 });

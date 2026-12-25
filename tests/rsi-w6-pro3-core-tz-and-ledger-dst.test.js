@@ -85,27 +85,14 @@ test('buildUsageOverviewReconciliation 动态按时间戳与显式 tzOffsetMinut
 
 test('parseSpeedDateRange 与 summarizeSpeedByModel 支持 tzOffsetMinutes 并避免西半球纯日期记录被误杀', () => {
   const westTz = -420;
-  const r1 = core.parseSpeedDateRange(
-    { start: '2026-04-01', end: '2026-04-01' },
-    { tzOffsetMinutes: westTz }
-  );
-  const r2 = core.parseSpeedDateRange({
-    start: '2026-04-01',
-    end: '2026-04-01',
-    tzOffsetMinutes: westTz
-  });
+  const r1 = core.parseSpeedDateRange({ start: '2026-04-01', end: '2026-04-01' }, { tzOffsetMinutes: westTz });
+  const r2 = core.parseSpeedDateRange({ start: '2026-04-01', end: '2026-04-01', tzOffsetMinutes: westTz });
   assert.deepEqual(r1, {
     startMs: Date.UTC(2026, 3, 1, 7, 0, 0),
     endMs: Date.UTC(2026, 3, 2, 7, 0, 0)
   });
   assert.deepEqual(r2, r1);
-  assert.equal(
-    core.parseSpeedDateRange(
-      { start: '2026-02-30', end: '2026-03-01' },
-      { tzOffsetMinutes: westTz }
-    ),
-    null
-  );
+  assert.equal(core.parseSpeedDateRange({ start: '2026-02-30', end: '2026-03-01' }, { tzOffsetMinutes: westTz }), null);
 
   const calls = [
     {
@@ -142,11 +129,7 @@ test('parseSpeedDateRange 与 summarizeSpeedByModel 支持 tzOffsetMinutes 并�
     }
   ];
 
-  const byRange = core.summarizeSpeedByModel(calls, {
-    ...r1,
-    tzOffsetMinutes: westTz,
-    fullHistory: true
-  });
+  const byRange = core.summarizeSpeedByModel(calls, { ...r1, tzOffsetMinutes: westTz, fullHistory: true });
   assert.equal(byRange.length, 1);
   assert.equal(byRange[0].count, 2);
 
@@ -323,27 +306,9 @@ test('reconcileDailyUsageStateFromRawSnapshots 跨越秋季 25 小时 DST 回拨
 
 test('resolveLocalDayAndSlot 在午夜 DST 跳变与模糊/缺失午夜宿主行为下始终保持单调闭合', () => {
   const realZones = [
-    {
-      tz: 'America/Havana',
-      windows: [
-        [Date.UTC(2026, 2, 7, 18), Date.UTC(2026, 2, 9, 6)],
-        [Date.UTC(2026, 10, 1, 0), Date.UTC(2026, 10, 2, 6)]
-      ]
-    },
-    {
-      tz: 'America/Santiago',
-      windows: [
-        [Date.UTC(2026, 3, 4, 18), Date.UTC(2026, 3, 6, 6)],
-        [Date.UTC(2026, 8, 5, 18), Date.UTC(2026, 8, 7, 6)]
-      ]
-    },
-    {
-      tz: 'America/New_York',
-      windows: [
-        [Date.UTC(2026, 2, 7, 18), Date.UTC(2026, 2, 9, 6)],
-        [Date.UTC(2026, 10, 1, 0), Date.UTC(2026, 10, 2, 6)]
-      ]
-    }
+    { tz: 'America/Havana', windows: [[Date.UTC(2026, 2, 7, 18), Date.UTC(2026, 2, 9, 6)], [Date.UTC(2026, 10, 1, 0), Date.UTC(2026, 10, 2, 6)]] },
+    { tz: 'America/Santiago', windows: [[Date.UTC(2026, 3, 4, 18), Date.UTC(2026, 3, 6, 6)], [Date.UTC(2026, 8, 5, 18), Date.UTC(2026, 8, 7, 6)]] },
+    { tz: 'America/New_York', windows: [[Date.UTC(2026, 2, 7, 18), Date.UTC(2026, 2, 9, 6)], [Date.UTC(2026, 10, 1, 0), Date.UTC(2026, 10, 2, 6)]] }
   ];
   const probeScript = `
     const ledger = require('./lib/meter-quota-ledger');
@@ -378,12 +343,7 @@ test('resolveLocalDayAndSlot 在午夜 DST 跳变与模糊/缺失午夜宿主行
     const out = execFileSync(process.execPath, ['-e', probeScript], {
       cwd: ROOT,
       encoding: 'utf8',
-      env: {
-        ...process.env,
-        TZ: item.tz,
-        WINDOWS_JSON: JSON.stringify(item.windows),
-        AG_METER_TEST_MODE: '1'
-      }
+      env: { ...process.env, TZ: item.tz, WINDOWS_JSON: JSON.stringify(item.windows), AG_METER_TEST_MODE: '1' }
     });
     assert.deepEqual(JSON.parse(out), [], `unexpected slot boundary errors in ${item.tz}`);
   }
@@ -429,62 +389,29 @@ test('resolveLocalDayAndSlot 在午夜 DST 跳变与模糊/缺失午夜宿主行
       } else if (args.length >= 3) {
         const [y, m, d, h = 0, min = 0, sec = 0, ms = 0] = args;
         const wallUtc = RealDate.UTC(y, m, d, h, min, sec, ms);
-        const offsetMin =
-          y === 2026 && m === 10 && d === 1 && h === 0
-            ? -300
-            : wallUtc + 240 * 60000 < fallShiftUtc + 240 * 60000
-              ? -240
-              : -300;
+        const offsetMin = (y === 2026 && m === 10 && d === 1 && h === 0) ? -300 : (wallUtc + 240 * 60000 < fallShiftUtc + 240 * 60000 ? -240 : -300);
         this._ms = wallUtc - offsetMin * 60000;
       } else {
         this._ms = RealDate.now();
       }
     }
-    static UTC(...args) {
-      return RealDate.UTC(...args);
-    }
-    static now() {
-      return RealDate.now();
-    }
-    static parse(s) {
-      return RealDate.parse(s);
-    }
+    static UTC(...args) { return RealDate.UTC(...args); }
+    static now() { return RealDate.now(); }
+    static parse(s) { return RealDate.parse(s); }
     _localOffsetMin() {
       return this._ms < fallShiftUtc ? -240 : -300;
     }
-    _shifted() {
-      return new RealDate(this._ms + this._localOffsetMin() * 60000);
-    }
-    getTime() {
-      return this._ms;
-    }
-    valueOf() {
-      return this._ms;
-    }
-    getFullYear() {
-      return this._shifted().getUTCFullYear();
-    }
-    getMonth() {
-      return this._shifted().getUTCMonth();
-    }
-    getDate() {
-      return this._shifted().getUTCDate();
-    }
-    getHours() {
-      return this._shifted().getUTCHours();
-    }
-    getUTCFullYear() {
-      return new RealDate(this._ms).getUTCFullYear();
-    }
-    getUTCMonth() {
-      return new RealDate(this._ms).getUTCMonth();
-    }
-    getUTCDate() {
-      return new RealDate(this._ms).getUTCDate();
-    }
-    getUTCHours() {
-      return new RealDate(this._ms).getUTCHours();
-    }
+    _shifted() { return new RealDate(this._ms + this._localOffsetMin() * 60000); }
+    getTime() { return this._ms; }
+    valueOf() { return this._ms; }
+    getFullYear() { return this._shifted().getUTCFullYear(); }
+    getMonth() { return this._shifted().getUTCMonth(); }
+    getDate() { return this._shifted().getUTCDate(); }
+    getHours() { return this._shifted().getUTCHours(); }
+    getUTCFullYear() { return new RealDate(this._ms).getUTCFullYear(); }
+    getUTCMonth() { return new RealDate(this._ms).getUTCMonth(); }
+    getUTCDate() { return new RealDate(this._ms).getUTCDate(); }
+    getUTCHours() { return new RealDate(this._ms).getUTCHours(); }
   }
 
   const fallLedger = loadWithCustomDate(AmbiguousMidnightLateDate);
@@ -513,62 +440,29 @@ test('resolveLocalDayAndSlot 在午夜 DST 跳变与模糊/缺失午夜宿主行
       } else if (args.length >= 3) {
         const [y, m, d, h = 0, min = 0, sec = 0, ms = 0] = args;
         const wallUtc = RealDate.UTC(y, m, d, h, min, sec, ms);
-        const offsetMin =
-          y === 2026 && m === 2 && d === 8 && h === 0
-            ? -240
-            : wallUtc < RealDate.UTC(2026, 2, 8, 0)
-              ? -300
-              : -240;
+        const offsetMin = (y === 2026 && m === 2 && d === 8 && h === 0) ? -240 : (wallUtc < RealDate.UTC(2026, 2, 8, 0) ? -300 : -240);
         this._ms = wallUtc - offsetMin * 60000;
       } else {
         this._ms = RealDate.now();
       }
     }
-    static UTC(...args) {
-      return RealDate.UTC(...args);
-    }
-    static now() {
-      return RealDate.now();
-    }
-    static parse(s) {
-      return RealDate.parse(s);
-    }
+    static UTC(...args) { return RealDate.UTC(...args); }
+    static now() { return RealDate.now(); }
+    static parse(s) { return RealDate.parse(s); }
     _localOffsetMin() {
       return this._ms < springShiftUtc ? -300 : -240;
     }
-    _shifted() {
-      return new RealDate(this._ms + this._localOffsetMin() * 60000);
-    }
-    getTime() {
-      return this._ms;
-    }
-    valueOf() {
-      return this._ms;
-    }
-    getFullYear() {
-      return this._shifted().getUTCFullYear();
-    }
-    getMonth() {
-      return this._shifted().getUTCMonth();
-    }
-    getDate() {
-      return this._shifted().getUTCDate();
-    }
-    getHours() {
-      return this._shifted().getUTCHours();
-    }
-    getUTCFullYear() {
-      return new RealDate(this._ms).getUTCFullYear();
-    }
-    getUTCMonth() {
-      return new RealDate(this._ms).getUTCMonth();
-    }
-    getUTCDate() {
-      return new RealDate(this._ms).getUTCDate();
-    }
-    getUTCHours() {
-      return new RealDate(this._ms).getUTCHours();
-    }
+    _shifted() { return new RealDate(this._ms + this._localOffsetMin() * 60000); }
+    getTime() { return this._ms; }
+    valueOf() { return this._ms; }
+    getFullYear() { return this._shifted().getUTCFullYear(); }
+    getMonth() { return this._shifted().getUTCMonth(); }
+    getDate() { return this._shifted().getUTCDate(); }
+    getHours() { return this._shifted().getUTCHours(); }
+    getUTCFullYear() { return new RealDate(this._ms).getUTCFullYear(); }
+    getUTCMonth() { return new RealDate(this._ms).getUTCMonth(); }
+    getUTCDate() { return new RealDate(this._ms).getUTCDate(); }
+    getUTCHours() { return new RealDate(this._ms).getUTCHours(); }
   }
 
   const springLedger = loadWithCustomDate(SpringGapBackwardDate);

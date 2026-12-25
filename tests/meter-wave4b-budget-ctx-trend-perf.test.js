@@ -38,9 +38,7 @@ function createMiniDom() {
       tagName: String(tag || 'div').toUpperCase(),
       ownerDocument: doc,
       parentNode: null,
-      get parentElement() {
-        return this.parentNode;
-      },
+      get parentElement() { return this.parentNode; },
       children: [],
       style,
       _styleWrites: styleWrites,
@@ -51,50 +49,30 @@ function createMiniDom() {
       type: '',
       id: '',
       _text: '',
-      get textContent() {
-        return this._text;
-      },
-      set textContent(v) {
-        this._text = String(v ?? '');
-      },
-      get className() {
-        return Array.from(classSet).join(' ');
-      },
+      get textContent() { return this._text; },
+      set textContent(v) { this._text = String(v ?? ''); },
+      get className() { return Array.from(classSet).join(' '); },
       set className(v) {
         classSet.clear();
-        for (const tok of String(v || '')
-          .split(/\s+/)
-          .filter(Boolean))
-          classSet.add(tok);
+        for (const tok of String(v || '').split(/\s+/).filter(Boolean)) classSet.add(tok);
       },
       classList: {
-        add(...toks) {
-          for (const t of toks) if (t) classSet.add(t);
-        },
-        remove(...toks) {
-          for (const t of toks) classSet.delete(t);
-        },
+        add(...toks) { for (const t of toks) if (t) classSet.add(t); },
+        remove(...toks) { for (const t of toks) classSet.delete(t); },
         toggle(tok, force) {
-          if (force === undefined)
-            return classSet.has(tok) ? (classSet.delete(tok), false) : (classSet.add(tok), true);
+          if (force === undefined) return classSet.has(tok) ? (classSet.delete(tok), false) : (classSet.add(tok), true);
           if (force) classSet.add(tok);
           else classSet.delete(tok);
           return Boolean(force);
         },
-        contains(tok) {
-          return classSet.has(tok);
-        }
+        contains(tok) { return classSet.has(tok); }
       },
       setAttribute(k, v) {
         attrs.set(String(k), String(v));
         if (k === 'id') this.id = String(v);
       },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentNode && child.parentNode !== this) child.parentNode.removeChild(child);
@@ -133,22 +111,17 @@ function createMiniDom() {
       },
       dispatchEvent(ev) {
         const e = { type: ev.type, preventDefault() {}, stopPropagation() {}, ...ev };
-        for (const fn of listeners.get(e.type) || []) fn(e);
+        for (const fn of (listeners.get(e.type) || [])) fn(e);
         return e;
       },
-      click() {
-        return this.dispatchEvent({ type: 'click' });
-      },
+      click() { return this.dispatchEvent({ type: 'click' }); },
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
           for (const ch of node.children || []) {
-            const matched =
-              (sel.startsWith('#') && ch.id === sel.slice(1)) ||
-              (sel.startsWith('.') && ch.classList?.contains?.(sel.slice(1))) ||
-              (sel.startsWith('[') &&
-                sel.endsWith(']') &&
-                ch.getAttribute(sel.slice(1, -1)) !== null);
+            const matched = (sel.startsWith('#') && ch.id === sel.slice(1))
+              || (sel.startsWith('.') && ch.classList?.contains?.(sel.slice(1)))
+              || (sel.startsWith('[') && sel.endsWith(']') && ch.getAttribute(sel.slice(1, -1)) !== null);
             if (matched) out.push(ch);
             walk(ch);
           }
@@ -156,23 +129,15 @@ function createMiniDom() {
         walk(this);
         return out;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
-      getRootNode() {
-        return doc;
-      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      getRootNode() { return doc; }
     };
     return el;
   }
 
   const doc = {
-    createElement(tag) {
-      return makeEl(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return makeEl(tag, doc);
-    }
+    createElement(tag) { return makeEl(tag, doc); },
+    createElementNS(_ns, tag) { return makeEl(tag, doc); }
   };
   doc.head = makeEl('head', doc);
   doc.body = makeEl('body', doc);
@@ -234,10 +199,7 @@ test('context-budget-engine: 预算分桶相同签名 O(1) 缓存命中，输入
   const extreme = budgetEngine.computeBudgetBuckets({
     used: NaN,
     budget: Infinity,
-    categories: [
-      { key: 'a', tokens: -50 },
-      { key: 'b', tokens: Infinity }
-    ]
+    categories: [{ key: 'a', tokens: -50 }, { key: 'b', tokens: Infinity }]
   });
   assert.equal(Number.isFinite(extreme.usedPct), true);
   assert.equal(Number.isFinite(extreme.remainingPct), true);
@@ -255,16 +217,8 @@ test('context-budget-engine: 预算分桶相同签名 O(1) 缓存命中，输入
   );
   assert.strictEqual(cap1, cap2, '相同模型与解锁状态应命中能力汇总缓存');
 
-  const proj1 = budgetEngine.projectUnifiedBudgetForProducts(
-    { mode: 'fixed', limitTokens: 512000 },
-    [prod],
-    unlock
-  );
-  const proj2 = budgetEngine.projectUnifiedBudgetForProducts(
-    { mode: 'fixed', limitTokens: 512000 },
-    [prod],
-    unlock
-  );
+  const proj1 = budgetEngine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 512000 }, [prod], unlock);
+  const proj2 = budgetEngine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 512000 }, [prod], unlock);
   assert.strictEqual(proj1, proj2, '相同统一预算预测参数应命中缓存');
 });
 
@@ -275,11 +229,7 @@ test('ctx-breakdown: 重复渲染零节点重建、保留悬停元素引用，�
     usedTokens: 200000,
     maxTokens: 512000,
     groups: [
-      {
-        label: 'Chat Messages',
-        tokens: 150000,
-        children: [{ label: '1: USER_INPUT', tokens: 20000 }]
-      },
+      { label: 'Chat Messages', tokens: 150000, children: [{ label: '1: USER_INPUT', tokens: 20000 }] },
       { label: 'Tools', tokens: 30000, children: [{ label: 'read_file', tokens: 30000 }] },
       { label: 'System Prompt', tokens: 20000, children: [{ label: 'identity', tokens: 20000 }] }
     ]
@@ -296,35 +246,12 @@ test('ctx-breakdown: 重复渲染零节点重建、保留悬停元素引用，�
   doc.body.appendChild(legendEl);
 
   const initialSegs = [
-    {
-      key: 'messages',
-      label: 'Messages',
-      tokens: 150000,
-      widthPct: 50,
-      pct: 75,
-      color: 'var(--ag-viz-user-mid, #59A167)'
-    },
-    {
-      key: 'tools',
-      label: 'Tools',
-      tokens: 30000,
-      widthPct: 10,
-      pct: 15,
-      color: 'var(--ag-viz-tool-defs-mid, #BA8A28)'
-    },
-    {
-      key: 'system',
-      label: 'System',
-      tokens: 20000,
-      widthPct: 6.67,
-      pct: 10,
-      color: 'var(--ag-viz-system-mid, #8693A8)'
-    }
+    { key: 'messages', label: 'Messages', tokens: 150000, widthPct: 50, pct: 75, color: 'var(--ag-viz-user-mid, #59A167)' },
+    { key: 'tools', label: 'Tools', tokens: 30000, widthPct: 10, pct: 15, color: 'var(--ag-viz-tool-defs-mid, #BA8A28)' },
+    { key: 'system', label: 'System', tokens: 20000, widthPct: 6.67, pct: 10, color: 'var(--ag-viz-system-mid, #8693A8)' }
   ];
 
-  const firstRun = ctxBreakdown.patchBreakdownBarAndLegend(barEl, legendEl, initialSegs, {
-    budget: 300000
-  });
+  const firstRun = ctxBreakdown.patchBreakdownBarAndLegend(barEl, legendEl, initialSegs, { budget: 300000 });
   assert.equal(firstRun.createdSegments, 3);
   assert.equal(firstRun.createdLegend, 3);
   assert.equal(barEl.children.length, 3);
@@ -335,9 +262,7 @@ test('ctx-breakdown: 重复渲染零节点重建、保留悬停元素引用，�
   const legendRef0 = legendEl.children[0];
   hoveredSegRef._styleWrites.length = 0;
 
-  const secondRun = ctxBreakdown.patchBreakdownBarAndLegend(barEl, legendEl, initialSegs, {
-    budget: 300000
-  });
+  const secondRun = ctxBreakdown.patchBreakdownBarAndLegend(barEl, legendEl, initialSegs, { budget: 300000 });
   assert.equal(secondRun.createdSegments, 0, '相同数据不应创建任何新分段节点');
   assert.equal(secondRun.reusedSegments, 3, '应 100% 复用既有分段节点');
   assert.equal(secondRun.updatedWidths, 0, '宽度未变时应跳过 style.width 写入');
@@ -349,35 +274,12 @@ test('ctx-breakdown: 重复渲染零节点重建、保留悬停元素引用，�
   assert.equal(hoveredSegRef._styleWrites.length, 0, '未变化的悬停分段不应产生任何 style 写操作');
 
   const partialSegs = [
-    {
-      key: 'messages',
-      label: 'Messages',
-      tokens: 180000,
-      widthPct: 60,
-      pct: 78.3,
-      color: 'var(--ag-viz-user-mid, #59A167)'
-    },
-    {
-      key: 'tools',
-      label: 'Tools',
-      tokens: 30000,
-      widthPct: 10,
-      pct: 15,
-      color: 'var(--ag-viz-tool-defs-mid, #BA8A28)'
-    },
-    {
-      key: 'system',
-      label: 'System',
-      tokens: 20000,
-      widthPct: 6.67,
-      pct: 10,
-      color: 'var(--ag-viz-system-mid, #8693A8)'
-    }
+    { key: 'messages', label: 'Messages', tokens: 180000, widthPct: 60, pct: 78.3, color: 'var(--ag-viz-user-mid, #59A167)' },
+    { key: 'tools', label: 'Tools', tokens: 30000, widthPct: 10, pct: 15, color: 'var(--ag-viz-tool-defs-mid, #BA8A28)' },
+    { key: 'system', label: 'System', tokens: 20000, widthPct: 6.67, pct: 10, color: 'var(--ag-viz-system-mid, #8693A8)' }
   ];
   hoveredToolRef._styleWrites.length = 0;
-  const thirdRun = ctxBreakdown.patchBreakdownBarAndLegend(barEl, legendEl, partialSegs, {
-    budget: 300000
-  });
+  const thirdRun = ctxBreakdown.patchBreakdownBarAndLegend(barEl, legendEl, partialSegs, { budget: 300000 });
   assert.equal(thirdRun.createdSegments, 0);
   assert.equal(thirdRun.reusedSegments, 3);
   assert.equal(thirdRun.updatedWidths, 1, '仅 messages 宽度变化，其余 2 项应跳过');
@@ -423,14 +325,8 @@ test('trend-pulse: 全 0 点集、单点会话与 10M 超大上下文零 NaN/Inf
   assert.ok(tp && typeof tp.projectTrendSparklinePoints === 'function');
 
   const assertCoordsClean = (projected, label) => {
-    assert.ok(
-      !/NaN|Infinity/i.test(projected.pathD),
-      `${label}: pathD 严禁出现 NaN/Infinity (${projected.pathD})`
-    );
-    assert.ok(
-      !/NaN|Infinity/i.test(projected.areaD),
-      `${label}: areaD 严禁出现 NaN/Infinity (${projected.areaD})`
-    );
+    assert.ok(!/NaN|Infinity/i.test(projected.pathD), `${label}: pathD 严禁出现 NaN/Infinity (${projected.pathD})`);
+    assert.ok(!/NaN|Infinity/i.test(projected.areaD), `${label}: areaD 严禁出现 NaN/Infinity (${projected.areaD})`);
     for (const c of projected.coords) {
       assert.equal(Number.isFinite(c.x), true, `${label}: x 必须为有限数`);
       assert.equal(Number.isFinite(c.y), true, `${label}: y 必须为有限数`);
@@ -439,16 +335,7 @@ test('trend-pulse: 全 0 点集、单点会话与 10M 超大上下文零 NaN/Inf
     }
   };
 
-  const layout = {
-    width: 320,
-    height: 96,
-    padL: 8,
-    padR: 8,
-    padT: 8,
-    padB: 8,
-    plotW: 304,
-    plotH: 80
-  };
+  const layout = { width: 320, height: 96, padL: 8, padR: 8, padT: 8, padB: 8, plotW: 304, plotH: 80 };
 
   const allZeroPts = [
     { index: 0, totalContextTokens: 0 },
@@ -489,29 +376,16 @@ test('trend-pulse: 全 0 点集、单点会话与 10M 超大上下文零 NaN/Inf
   assert.strictEqual(sparkSvg.children[0], firstPathNode, '跳过重绘时原有 SVG 路径节点引用保留');
 
   const overlaySvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  tp.renderTrendPulseExtras(
-    { totalPoints: 1 },
-    singlePt,
-    overlaySvg,
-    {},
-    { ...layout, slotW: 0, displayPt: singlePt[0] }
-  );
+  tp.renderTrendPulseExtras({ totalPoints: 1 }, singlePt, overlaySvg, {}, { ...layout, slotW: 0, displayPt: singlePt[0] });
   const countAfterFirst = overlaySvg.children.length;
   assert.ok(countAfterFirst > 0, '单点耗时叠加层应安全绘制');
   for (const ch of overlaySvg.children) {
     for (const attr of ['cx', 'cy', 'x', 'y', 'd']) {
       const val = ch.getAttribute(attr);
-      if (val !== null)
-        assert.ok(!/NaN|Infinity/i.test(val), `叠加层属性 ${attr}=${val} 不可含 NaN/Infinity`);
+      if (val !== null) assert.ok(!/NaN|Infinity/i.test(val), `叠加层属性 ${attr}=${val} 不可含 NaN/Infinity`);
     }
   }
-  tp.renderTrendPulseExtras(
-    { totalPoints: 1 },
-    singlePt,
-    overlaySvg,
-    {},
-    { ...layout, slotW: 0, displayPt: singlePt[0] }
-  );
+  tp.renderTrendPulseExtras({ totalPoints: 1 }, singlePt, overlaySvg, {}, { ...layout, slotW: 0, displayPt: singlePt[0] });
   assert.equal(overlaySvg.children.length, countAfterFirst, '相同签名重复调用不得叠加泄漏节点');
 });
 
@@ -532,10 +406,7 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
     ['csi-archive-list', archiveList],
     ['csi-7d-chart-svg', svg7d]
   ]);
-  const csiSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'cross-session-insights.js'),
-    'utf8'
-  );
+  const csiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'cross-session-insights.js'), 'utf8');
   const csiSandbox = {
     document: csiDoc,
     console,
@@ -547,12 +418,7 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
     Object,
     Set,
     Map,
-    state: {
-      csiSelectedDate: null,
-      csiWorkspaceFilter: 'all',
-      csiSortBy: 'recent',
-      csiSearchQuery: ''
-    },
+    state: { csiSelectedDate: null, csiWorkspaceFilter: 'all', csiSortBy: 'recent', csiSearchQuery: '' },
     ANTIGRAVITY_TOKEN_DATA: {
       crossSessionInsights: {
         dailyInsights: {
@@ -596,10 +462,7 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
   assert.ok(csiStyleNode, '应幂等注入跨会话洞察 GPU 动效样式');
   assert.match(csi.CSI_MOTION_CSS, /transition:\s*transform\b[^\n]*opacity/);
   assert.match(csi.CSI_MOTION_CSS, /:active[\s\S]*scale\(0\.9/);
-  assert.match(
-    csi.CSI_MOTION_CSS,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*transition:\s*none\s*!important/
-  );
+  assert.match(csi.CSI_MOTION_CSS, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*transition:\s*none\s*!important/);
 
   const cardBefore = archiveList.children[0];
   assert.ok(cardBefore, '应渲染会话档案卡片');
@@ -620,9 +483,7 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
   const qbSandbox = {
     document: qbDoc,
     window: {
-      matchMedia: (q) => ({
-        matches: q.includes('prefers-reduced-motion') ? reducedMotionActive : false
-      }),
+      matchMedia: (q) => ({ matches: q.includes('prefers-reduced-motion') ? reducedMotionActive : false }),
       getComputedStyle: () => ({ backgroundColor: 'rgb(24, 24, 28)', getPropertyValue: () => '' })
     },
     console,
@@ -647,42 +508,19 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
   };
   qbSandbox.globalThis = qbSandbox;
   vm.createContext(qbSandbox);
-  vm.runInContext(
-    `${qbSrc}\nthis.__qb = { buildQuotaBoardItemsFromView, createQuotaBoardController, QUOTA_BOARD_MOTION_CSS };`,
-    qbSandbox
-  );
+  vm.runInContext(`${qbSrc}\nthis.__qb = { buildQuotaBoardItemsFromView, createQuotaBoardController, QUOTA_BOARD_MOTION_CSS };`, qbSandbox);
 
   const qb = qbSandbox.__qb;
   const ctrl = qb.createQuotaBoardController(boardEl, {});
   const qbStyleNode = qbDoc.head.querySelector('#ag-qb-motion-styles');
   assert.ok(qbStyleNode, '配额看板应自动幂等注入 GPU 动效样式至 head，不污染 boardEl.children');
-  assert.equal(
-    boardEl.querySelector('#ag-qb-motion-styles'),
-    null,
-    '样式节点严禁塞入 boardEl 内部子节点'
-  );
+  assert.equal(boardEl.querySelector('#ag-qb-motion-styles'), null, '样式节点严禁塞入 boardEl 内部子节点');
 
   const motionCss = ctrl.getMotionStylesCss();
-  assert.match(
-    motionCss,
-    /\.quota-row[\s\S]*transition:\s*transform\b[^\n]*opacity/,
-    '配额卡片行需具备 GPU transform+opacity 过渡'
-  );
-  assert.match(
-    motionCss,
-    /\.quota-row\.is-pool-switching[\s\S]*opacity:\s*0\.72/,
-    '池切换需具备 GPU opacity+transform 过渡'
-  );
-  assert.match(
-    motionCss,
-    /#btn-quota-refresh:active[\s\S]*scale\(0\.96\)/,
-    '刷新按钮需具备 :active 微按压回弹'
-  );
-  assert.match(
-    motionCss,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*transition:\s*none\s*!important[\s\S]*animation:\s*none\s*!important[\s\S]*transform:\s*none\s*!important/,
-    'reduced-motion 必须静默直切'
-  );
+  assert.match(motionCss, /\.quota-row[\s\S]*transition:\s*transform\b[^\n]*opacity/, '配额卡片行需具备 GPU transform+opacity 过渡');
+  assert.match(motionCss, /\.quota-row\.is-pool-switching[\s\S]*opacity:\s*0\.72/, '池切换需具备 GPU opacity+transform 过渡');
+  assert.match(motionCss, /#btn-quota-refresh:active[\s\S]*scale\(0\.96\)/, '刷新按钮需具备 :active 微按压回弹');
+  assert.match(motionCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*transition:\s*none\s*!important[\s\S]*animation:\s*none\s*!important[\s\S]*transform:\s*none\s*!important/, 'reduced-motion 必须静默直切');
 
   const nowMs = Date.UTC(2026, 11, 20, 10, 0);
   const sampleView = {
@@ -693,22 +531,8 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
         poolKey: 'shared_gemini_main',
         models: ['gemini-4-neon-high'],
         buckets: [
-          {
-            bucketId: 'gemini_weekly',
-            windowKey: 'weekly',
-            windowShort: '7d',
-            remainingFraction: 0.82,
-            hasResetTime: true,
-            resetAtMs: nowMs + 86400000
-          },
-          {
-            bucketId: 'gemini_5h',
-            windowKey: '5h',
-            windowShort: '5h',
-            remainingFraction: 0.65,
-            hasResetTime: true,
-            resetAtMs: nowMs + 7200000
-          }
+          { bucketId: 'gemini_weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.82, hasResetTime: true, resetAtMs: nowMs + 86400000 },
+          { bucketId: 'gemini_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.65, hasResetTime: true, resetAtMs: nowMs + 7200000 }
         ]
       }
     ]
@@ -728,11 +552,7 @@ test('cross-session-insights & quota-board: GPU transform+opacity 过渡、:acti
   assert.equal(row0.classList.contains('is-pool-switching'), true);
 
   reducedMotionActive = true;
-  assert.equal(
-    ctrl.triggerPoolSwitchTransition(),
-    false,
-    'prefers-reduced-motion: reduce 必须静默直切'
-  );
+  assert.equal(ctrl.triggerPoolSwitchTransition(), false, 'prefers-reduced-motion: reduce 必须静默直切');
   assert.equal(row0.classList.contains('is-pool-switching'), false);
   ctrl.destroy();
 });

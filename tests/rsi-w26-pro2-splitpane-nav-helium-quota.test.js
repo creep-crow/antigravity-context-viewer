@@ -8,19 +8,13 @@ const vm = require('node:vm');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const cmdkMod = require(path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav'));
-const HOST_SETTINGS_SRC = fs.readFileSync(
-  path.join(ROOT_DIR, 'src', 'renderer', 'host-settings.js'),
-  'utf8'
-);
+const HOST_SETTINGS_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'host-settings.js'), 'utf8');
 
 const LEFT_UUID = '11111111-1111-4111-8111-111111111111';
 const RIGHT_UUID = '22222222-2222-4222-8222-222222222222';
 
 function splitSelectorGroups(selector) {
-  return String(selector || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
 function matchesSingleCompound(el, rawToken) {
@@ -39,13 +33,7 @@ function matchesSingleCompound(el, rawToken) {
       rest = rest.slice(m[0].length);
     } else if (rest.startsWith('.')) {
       const m = rest.match(/^\.([a-zA-Z0-9_-]+)/);
-      if (
-        !m ||
-        !String(el.className || '')
-          .split(/\s+/)
-          .includes(m[1])
-      )
-        return false;
+      if (!m || !String(el.className || '').split(/\s+/).includes(m[1])) return false;
       rest = rest.slice(m[0].length);
     } else if (rest.startsWith('[')) {
       const m = rest.match(/^\[([^=\]]+)(?:="([^"]*)")?\]/);
@@ -128,12 +116,8 @@ function createSplitNavHarness(options = {}) {
       this.innerHTML = '';
       this.value = '';
       this.style = {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          delete this[k];
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        removeProperty(k) { delete this[k]; }
       };
       this.attrs = new Map();
       this.children = [];
@@ -143,9 +127,7 @@ function createSplitNavHarness(options = {}) {
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return [this._textContent, ...this.children.map((c) => c.textContent)]
-        .filter(Boolean)
-        .join('');
+      return [this._textContent, ...this.children.map((c) => c.textContent)].filter(Boolean).join('');
     }
     set textContent(v) {
       this._textContent = String(v == null ? '' : v);
@@ -252,23 +234,9 @@ function createSplitNavHarness(options = {}) {
     hidden: false,
     visibilityState: 'visible',
     activeElement: null,
-    documentElement: new MockEl('HTML', {
-      left: 0,
-      top: 0,
-      right: 1280,
-      bottom: 800,
-      width: 1280,
-      height: 800
-    }),
+    documentElement: new MockEl('HTML', { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }),
     head: new MockEl('HEAD'),
-    body: new MockEl('BODY', {
-      left: 0,
-      top: 0,
-      right: 1280,
-      bottom: 800,
-      width: 1280,
-      height: 800
-    }),
+    body: new MockEl('BODY', { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }),
     createElement(tag) {
       return new MockEl(tag);
     },
@@ -358,9 +326,7 @@ function createSplitNavHarness(options = {}) {
     counters,
     mutationObservers,
     now: () => nowMs,
-    advanceTime(ms) {
-      nowMs += ms;
-    },
+    advanceTime(ms) { nowMs += ms; },
     resetCounters() {
       counters.rafRequested = 0;
       counters.setTimeout = 0;
@@ -392,15 +358,9 @@ function loadHostSettingsInSandbox(sandboxOverrides = {}) {
   const apiSaveCalls = [];
 
   const localStorageObj = {
-    getItem(k) {
-      return storageMap.has(k) ? storageMap.get(k) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(k, String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(k);
-    }
+    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+    setItem(k, v) { storageMap.set(k, String(v)); },
+    removeItem(k) { storageMap.delete(k); }
   };
 
   const winObj = {
@@ -429,13 +389,7 @@ function loadHostSettingsInSandbox(sandboxOverrides = {}) {
 
   const fetchMock = async (url, init) => {
     fetchCalls.push({ url, init });
-    return {
-      ok: true,
-      status: 200,
-      async json() {
-        return { ok: true };
-      }
-    };
+    return { ok: true, status: 200, async json() { return { ok: true }; } };
   };
 
   const ctx = {
@@ -461,10 +415,7 @@ function loadHostSettingsInSandbox(sandboxOverrides = {}) {
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(
-    `${HOST_SETTINGS_SRC}\nglobalThis.__createHostSettingsController = createHostSettingsController;`,
-    ctx
-  );
+  vm.runInContext(`${HOST_SETTINGS_SRC}\nglobalThis.__createHostSettingsController = createHostSettingsController;`, ctx);
 
   return {
     createController: ctx.__createHostSettingsController,
@@ -483,14 +434,7 @@ test('R26-03: 双栏并排时 jumpToQuestion 与 refreshQuestionCountNow 严格�
     search: ''
   });
 
-  const leftConv = new env.MockEl('DIV', {
-    left: 0,
-    top: 0,
-    right: 640,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const leftConv = new env.MockEl('DIV', { left: 0, top: 0, right: 640, bottom: 800, width: 640, height: 800 });
   leftConv.setAttribute('data-testid', 'conversation-view');
   leftConv.setAttribute('data-cascade-id', LEFT_UUID);
 
@@ -504,14 +448,7 @@ test('R26-03: 双栏并排时 jumpToQuestion 与 refreshQuestionCountNow 严格�
   leftConv.appendChild(leftEl2);
   leftConv.appendChild(leftEl3);
 
-  const rightConv = new env.MockEl('DIV', {
-    left: 640,
-    top: 0,
-    right: 1280,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const rightConv = new env.MockEl('DIV', { left: 640, top: 0, right: 1280, bottom: 800, width: 640, height: 800 });
   rightConv.setAttribute('data-testid', 'conversation-view');
   rightConv.setAttribute('data-cascade-id', RIGHT_UUID);
   rightConv.setAttribute('data-focused', 'true');
@@ -527,25 +464,11 @@ test('R26-03: 双栏并排时 jumpToQuestion 与 refreshQuestionCountNow 严格�
   env.doc.body.appendChild(rightConv);
 
   const mixedMessages = [
-    {
-      role: 'user',
-      stepIndex: 1,
-      turnIndex: 1,
-      text: 'Left Q1',
-      cascadeId: LEFT_UUID,
-      _domEl: leftEl1
-    },
+    { role: 'user', stepIndex: 1, turnIndex: 1, text: 'Left Q1', cascadeId: LEFT_UUID, _domEl: leftEl1 },
     { role: 'user', stepIndex: 3, turnIndex: 2, text: 'Left Q2', _domEl: leftEl2 },
     { role: 'user', stepIndex: 5, turnIndex: 3, text: 'Left Q3', cascadeId: LEFT_UUID },
     { role: 'user', stepIndex: 2, turnIndex: 1, text: 'Right Q1', _domEl: rightEl1 },
-    {
-      role: 'user',
-      stepIndex: 8,
-      turnIndex: 2,
-      text: 'Right Q2',
-      cascadeId: RIGHT_UUID,
-      _domEl: rightEl2
-    }
+    { role: 'user', stepIndex: 8, turnIndex: 2, text: 'Right Q2', cascadeId: RIGHT_UUID, _domEl: rightEl2 }
   ];
 
   let currentStep = null;
@@ -618,28 +541,14 @@ test('R26-03: 双栏右栏 _new 空白栏聚焦时（URL ?focused=_new 或槽位
     search: '?focused=_new'
   });
 
-  const leftConv = new env.MockEl('DIV', {
-    left: 0,
-    top: 0,
-    right: 640,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const leftConv = new env.MockEl('DIV', { left: 0, top: 0, right: 640, bottom: 800, width: 640, height: 800 });
   leftConv.setAttribute('data-testid', 'conversation-view');
   leftConv.setAttribute('data-cascade-id', LEFT_UUID);
   const leftMsgEl = new env.MockEl('DIV');
   leftMsgEl.setAttribute('data-testid', 'user-message');
   leftConv.appendChild(leftMsgEl);
 
-  const rightBlankConv = new env.MockEl('DIV', {
-    left: 640,
-    top: 0,
-    right: 1280,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const rightBlankConv = new env.MockEl('DIV', { left: 640, top: 0, right: 1280, bottom: 800, width: 640, height: 800 });
   rightBlankConv.setAttribute('data-testid', 'conversation-view');
   rightBlankConv.setAttribute('data-focused', 'true');
 
@@ -648,14 +557,7 @@ test('R26-03: 双栏右栏 _new 空白栏聚焦时（URL ?focused=_new 或槽位
 
   const jumps = [];
   const staleLeftMessages = [
-    {
-      role: 'user',
-      stepIndex: 1,
-      turnIndex: 1,
-      text: 'Left Q1',
-      cascadeId: LEFT_UUID,
-      _domEl: leftMsgEl
-    },
+    { role: 'user', stepIndex: 1, turnIndex: 1, text: 'Left Q1', cascadeId: LEFT_UUID, _domEl: leftMsgEl },
     { role: 'user', stepIndex: 2, turnIndex: 2, text: 'Left Q2 raw no cascade' }
   ];
 
@@ -722,14 +624,7 @@ test('R26-03: 120Hz 几何重排减负——全屏页/隐藏胶囊键盘直接�
     search: ''
   });
 
-  const conv = new env.MockEl('MAIN', {
-    left: 260,
-    top: 0,
-    right: 1260,
-    bottom: 800,
-    width: 1000,
-    height: 800
-  });
+  const conv = new env.MockEl('MAIN', { left: 260, top: 0, right: 1260, bottom: 800, width: 1000, height: 800 });
   conv.setAttribute('data-testid', 'conversation-view');
   conv.setAttribute('data-cascade-id', LEFT_UUID);
   conv.setAttribute('data-focused', 'true');
@@ -769,18 +664,8 @@ test('R26-03: 120Hz 几何重排减负——全屏页/隐藏胶囊键盘直接�
   env.resetCounters();
 
   for (const clipKey of ['c', 'a', 'v', 'x', 'C', 'A', 'V']) {
-    env.doc.dispatch('keydown', {
-      key: clipKey,
-      ctrlKey: true,
-      repeat: false,
-      target: nonEditTarget
-    });
-    env.doc.dispatch('keydown', {
-      key: clipKey,
-      metaKey: true,
-      repeat: false,
-      target: nonEditTarget
-    });
+    env.doc.dispatch('keydown', { key: clipKey, ctrlKey: true, repeat: false, target: nonEditTarget });
+    env.doc.dispatch('keydown', { key: clipKey, metaKey: true, repeat: false, target: nonEditTarget });
   }
   assert.equal(env.counters.rafRequested, 0);
   assert.equal(env.counters.setTimeout, 0);
@@ -811,9 +696,7 @@ test('R26-03: 120Hz 几何重排减负——全屏页/隐藏胶囊键盘直接�
   env.flushTimers();
   env.resetCounters();
 
-  const layoutObs = env.mutationObservers.find((o) =>
-    o.observed.some((x) => x.target === env.doc.body && x.opts && x.opts.attributes === true)
-  );
+  const layoutObs = env.mutationObservers.find((o) => o.observed.some((x) => x.target === env.doc.body && x.opts && x.opts.attributes === true));
   assert.ok(layoutObs);
 
   const streamedSpan = new env.MockEl('SPAN');
@@ -826,7 +709,9 @@ test('R26-03: 120Hz 几何重排减负——全屏页/隐藏胶囊键盘直接�
   assert.equal(env.counters.rafRequested, 0);
   assert.equal(env.counters.setTimeout, 0);
 
-  layoutObs.trigger([{ type: 'attributes', target: conv, attributeName: 'data-focused' }]);
+  layoutObs.trigger([
+    { type: 'attributes', target: conv, attributeName: 'data-focused' }
+  ]);
   assert.equal(env.counters.rafRequested, 1);
   assert.ok(env.counters.setTimeout > 0);
 
@@ -919,9 +804,7 @@ test('R26-04: computeBalancedQuotaScore 兼容双池并正式纳入 Helium/Carbo
   const helium5hScore = ctrl.computeBalancedQuotaScoreForTest(heliumFiveHourDepleted);
   const healthyScore = ctrl.computeBalancedQuotaScoreForTest(balancedHealthy);
 
-  assert.deepEqual(Array.from(heliumDepletedScore.detail.depletedCorePools), [
-    'shared_gemini_helium'
-  ]);
+  assert.deepEqual(Array.from(heliumDepletedScore.detail.depletedCorePools), ['shared_gemini_helium']);
   assert.deepEqual(Array.from(helium5hScore.detail.depletedCorePools), ['shared_gemini_helium']);
   assert.deepEqual(Array.from(healthyScore.detail.depletedCorePools), []);
   assert.equal(healthyScore.score, 65);
@@ -967,9 +850,7 @@ test('R26-04: computeBalancedQuotaScore 兼容双池并正式纳入 Helium/Carbo
     }
   };
   const carbonDepletedScore = ctrl.computeBalancedQuotaScoreForTest(carbonDepleted);
-  assert.deepEqual(Array.from(carbonDepletedScore.detail.depletedCorePools), [
-    'shared_gemini_carbon'
-  ]);
+  assert.deepEqual(Array.from(carbonDepletedScore.detail.depletedCorePools), ['shared_gemini_carbon']);
   assert.ok(carbonDepletedScore.score < healthyScore.score - 20);
 });
 
@@ -1005,12 +886,7 @@ test('R26-04: persistQuestionNavCapsulePref 优先复用 liveSession.origin 或�
     'http://[::1]:46201/save-settings'
   );
   assert.equal(
-    ctrl.resolveLiveSaveSettingsUrlForTest({
-      origin: 'file://',
-      host: '::1',
-      port: 46202,
-      token: 't'
-    }),
+    ctrl.resolveLiveSaveSettingsUrlForTest({ origin: 'file://', host: '::1', port: 46202, token: 't' }),
     'http://[::1]:46202/save-settings'
   );
   assert.equal(

@@ -24,47 +24,37 @@ test('Round 17-1: loadLedgerCallsForCascadeSync 在无热 SQLite 或热 SQLite �
     const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
     const oldMs = nowMs - 45 * 86400_000;
 
-    assert.equal(
-      storage.writeSqliteLedgerAllSync(ledgerPath, {
-        version: '1.0.0',
-        updatedAt: new Date(nowMs).toISOString(),
-        calls: {
-          cold_only_1: {
-            callId: 'cold_only_1',
-            cascadeId: 'cas-mixed-hot-cold',
-            model: 'gemini-4-neon',
-            inputTokens: 1000,
-            outputTokens: 200,
-            totalTokens: 1200,
-            timestampMs: oldMs
-          },
-          shared_dup_1: {
-            callId: 'shared_dup_1',
-            cascadeId: 'cas-mixed-hot-cold',
-            model: 'gemini-4-neon',
-            inputTokens: 500,
-            outputTokens: 100,
-            totalTokens: 600,
-            timestampMs: oldMs
-          }
+    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date(nowMs).toISOString(),
+      calls: {
+        cold_only_1: {
+          callId: 'cold_only_1',
+          cascadeId: 'cas-mixed-hot-cold',
+          model: 'gemini-4-neon',
+          inputTokens: 1000,
+          outputTokens: 200,
+          totalTokens: 1200,
+          timestampMs: oldMs
+        },
+        shared_dup_1: {
+          callId: 'shared_dup_1',
+          cascadeId: 'cas-mixed-hot-cold',
+          model: 'gemini-4-neon',
+          inputTokens: 500,
+          outputTokens: 100,
+          totalTokens: 600,
+          timestampMs: oldMs
         }
-      }).ok,
-      true
-    );
-    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, {
-      retentionDays: 30,
-      nowMs
-    });
+      }
+    }).ok, true);
+    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, { retentionDays: 30, nowMs });
     assert.equal(archRes.ok, true);
     assert.equal(archRes.archivedCount, 2);
 
     fs.rmSync(sqlitePath, { force: true });
-    try {
-      fs.rmSync(`${sqlitePath}-wal`, { force: true });
-    } catch {}
-    try {
-      fs.rmSync(`${sqlitePath}-shm`, { force: true });
-    } catch {}
+    try { fs.rmSync(`${sqlitePath}-wal`, { force: true }); } catch { }
+    try { fs.rmSync(`${sqlitePath}-shm`, { force: true }); } catch { }
 
     storage.safeWriteJsonSync(ledgerPath, {
       version: '1.0.0',
@@ -97,20 +87,12 @@ test('Round 17-1: loadLedgerCallsForCascadeSync 在无热 SQLite 或热 SQLite �
     assert.equal(rowsNoHotSql.length, 3, '应融合热 JSON (2条) + 冷归档独有 (1条)，绝不丢失热 JSON');
     const dupRow = rowsNoHotSql.find((r) => r.callId === 'shared_dup_1');
     assert.equal(dupRow?.inputTokens, 999, '同 callId 冲突时必须热账本优先');
-    assert.ok(
-      rowsNoHotSql.some((r) => r.callId === 'hot_json_1'),
-      '必须保留热 JSON 独有记录'
-    );
-    assert.ok(
-      rowsNoHotSql.some((r) => r.callId === 'cold_only_1'),
-      '必须保留冷归档独有记录'
-    );
+    assert.ok(rowsNoHotSql.some((r) => r.callId === 'hot_json_1'), '必须保留热 JSON 独有记录');
+    assert.ok(rowsNoHotSql.some((r) => r.callId === 'cold_only_1'), '必须保留冷归档独有记录');
 
     fs.writeFileSync(sqlitePath, 'CORRUPTED_SQLITE_BYTES_NOT_A_DB');
     collector.clearIncrementalReadCachesForTest();
-    const rowsCorruptHotSql = collector.loadLedgerCallsForCascadeSync(agDir, [
-      'cas-mixed-hot-cold'
-    ]);
+    const rowsCorruptHotSql = collector.loadLedgerCallsForCascadeSync(agDir, ['cas-mixed-hot-cold']);
     assert.equal(rowsCorruptHotSql.length, 3, '热 SQLite 损坏时应安全降级融合热 JSON 与冷归档');
     assert.ok(rowsCorruptHotSql.some((r) => r.callId === 'hot_json_1'));
     assert.ok(rowsCorruptHotSql.some((r) => r.callId === 'cold_only_1'));
@@ -157,18 +139,12 @@ test('Round 17-2: getCliSessionTimeline 走 SQLite 热+冷索引直查（零全�
       timestampMs: oldMs
     };
 
-    assert.equal(
-      storage.writeSqliteLedgerAllSync(ledgerPath, {
-        version: '1.0.0',
-        updatedAt: new Date(nowMs).toISOString(),
-        calls
-      }).ok,
-      true
-    );
-    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, {
-      retentionDays: 30,
-      nowMs
-    });
+    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date(nowMs).toISOString(),
+      calls
+    }).ok, true);
+    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, { retentionDays: 30, nowMs });
     assert.equal(archRes.ok, true);
     assert.equal(archRes.archivedCount, 1);
 
@@ -179,11 +155,7 @@ test('Round 17-2: getCliSessionTimeline 走 SQLite 热+冷索引直查（零全�
       agDir,
       agCliDir
     });
-    assert.equal(
-      collector.getIncrementalReadStatsForTest().ledgerFullReads,
-      0,
-      'getCliSessionTimeline 应直查 SQLite 索引，零全表读'
-    );
+    assert.equal(collector.getIncrementalReadStatsForTest().ledgerFullReads, 0, 'getCliSessionTimeline 应直查 SQLite 索引，零全表读');
     assert.equal(timeline.ok, true);
     assert.equal(timeline.totalCalls, 1);
     assert.equal(timeline.calls.length, 1);

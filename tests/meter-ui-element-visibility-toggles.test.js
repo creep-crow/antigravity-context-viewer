@@ -35,40 +35,20 @@ function createMiniDom() {
       this._set = new Set();
     }
     _sync(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
-    add(...names) {
-      for (const n of names) if (n) this._set.add(n);
-    }
-    remove(...names) {
-      for (const n of names) this._set.delete(n);
-    }
-    contains(n) {
-      return this._set.has(n);
-    }
+    add(...names) { for (const n of names) if (n) this._set.add(n); }
+    remove(...names) { for (const n of names) this._set.delete(n); }
+    contains(n) { return this._set.has(n); }
     toggle(n, force) {
       if (force === undefined) {
-        if (this._set.has(n)) {
-          this._set.delete(n);
-          return false;
-        }
-        this._set.add(n);
-        return true;
+        if (this._set.has(n)) { this._set.delete(n); return false; }
+        this._set.add(n); return true;
       }
-      if (force) {
-        this._set.add(n);
-        return true;
-      }
-      this._set.delete(n);
-      return false;
+      if (force) { this._set.add(n); return true; }
+      this._set.delete(n); return false;
     }
-    toString() {
-      return Array.from(this._set).join(' ');
-    }
+    toString() { return Array.from(this._set).join(' '); }
   }
 
   class MiniElement {
@@ -81,15 +61,9 @@ function createMiniDom() {
       this.attrs = new Map();
       this.classList = new MiniClassList(this);
       this.style = {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this[k] || '';
-        },
-        removeProperty(k) {
-          delete this[k];
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        getPropertyValue(k) { return this[k] || ''; },
+        removeProperty(k) { delete this[k]; }
       };
       this.hidden = false;
       this.disabled = false;
@@ -100,28 +74,13 @@ function createMiniDom() {
       this._listeners = new Map();
       this._rect = { left: 0, top: 0, right: 900, bottom: 700, width: 900, height: 700 };
     }
-    get parentNode() {
-      return this.parentElement;
-    }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.attrs.set('id', String(v || ''));
-    }
-    get type() {
-      return this.attrs.get('type') || '';
-    }
-    set type(v) {
-      this.attrs.set('type', String(v || ''));
-    }
-    get className() {
-      return this.classList.toString();
-    }
-    set className(v) {
-      this.classList._sync(v);
-      this.attrs.set('class', this.classList.toString());
-    }
+    get parentNode() { return this.parentElement; }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.attrs.set('id', String(v || '')); }
+    get type() { return this.attrs.get('type') || ''; }
+    set type(v) { this.attrs.set('type', String(v || '')); }
+    get className() { return this.classList.toString(); }
+    set className(v) { this.classList._sync(v); this.attrs.set('class', this.classList.toString()); }
     get textContent() {
       if (this.children.length === 0) return this._text;
       return this._text + this.children.map((c) => c.textContent).join('');
@@ -130,9 +89,7 @@ function createMiniDom() {
       this._text = String(v ?? '');
       this.children = [];
     }
-    get innerHTML() {
-      return this._html;
-    }
+    get innerHTML() { return this._html; }
     set innerHTML(v) {
       this._html = String(v ?? '');
       this.children = [];
@@ -163,52 +120,34 @@ function createMiniDom() {
         if (n && typeof n === 'object') this.appendChild(n);
       }
     }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
-    get nextElementSibling() {
-      return this.nextSibling;
-    }
+    get nextElementSibling() { return this.nextSibling; }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        ) {
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) {
           return true;
         }
         cur = cur.parentElement;
       }
       return false;
     }
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
+    getBoundingClientRect() { return { ...this._rect }; }
     setAttribute(k, v) {
       const key = String(k);
       const val = String(v);
       this.attrs.set(key, val);
       if (key === 'class') this.classList._sync(val);
     }
-    getAttribute(k) {
-      return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
-    }
-    hasAttribute(k) {
-      return this.attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this.attrs.delete(String(k));
-    }
+    getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; }
+    hasAttribute(k) { return this.attrs.has(String(k)); }
+    removeAttribute(k) { this.attrs.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove();
@@ -246,25 +185,23 @@ function createMiniDom() {
       return false;
     }
     matches(selector) {
-      return String(selector || '')
-        .split(',')
-        .some((raw) => {
-          const s = raw.trim();
-          if (!s) return false;
-          const parts = s.split(/\s+/);
-          if (parts.length > 1) {
-            const last = parts[parts.length - 1];
-            if (!this._matchesSimple(last)) return false;
-            let cur = this.parentElement;
-            let idx = parts.length - 2;
-            while (cur && idx >= 0) {
-              if (cur._matchesSimple(parts[idx])) idx -= 1;
-              cur = cur.parentElement;
-            }
-            return idx < 0;
+      return String(selector || '').split(',').some((raw) => {
+        const s = raw.trim();
+        if (!s) return false;
+        const parts = s.split(/\s+/);
+        if (parts.length > 1) {
+          const last = parts[parts.length - 1];
+          if (!this._matchesSimple(last)) return false;
+          let cur = this.parentElement;
+          let idx = parts.length - 2;
+          while (cur && idx >= 0) {
+            if (cur._matchesSimple(parts[idx])) idx -= 1;
+            cur = cur.parentElement;
           }
-          return this._matchesSimple(s);
-        });
+          return idx < 0;
+        }
+        return this._matchesSimple(s);
+      });
     }
     _matchesSimple(s) {
       let rest = s;
@@ -292,11 +229,7 @@ function createMiniDom() {
         } else {
           const k = inner.slice(0, eq).trim().replace(/\*$/, '');
           const isSubstr = inner.slice(0, eq).trim().endsWith('*');
-          const v = inner
-            .slice(eq + 1)
-            .trim()
-            .replace(/\s+i$/i, '')
-            .replace(/^["']|["']$/g, '');
+          const v = inner.slice(eq + 1).trim().replace(/\s+i$/i, '').replace(/^["']|["']$/g, '');
           const actual = this.attrs.get(k);
           if (actual == null) return false;
           if (isSubstr) {
@@ -343,9 +276,7 @@ function createMiniDom() {
         target: ev.target || this,
         currentTarget: this,
         defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
         stopPropagation() {},
         ...ev
       };
@@ -414,12 +345,8 @@ function createMiniDom() {
     body: null,
     defaultView: null,
     visibilityState: 'visible',
-    createElement(tag) {
-      return new MiniElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new MiniElement(tag, doc);
-    },
+    createElement(tag) { return new MiniElement(tag, doc); },
+    createElementNS(_ns, tag) { return new MiniElement(tag, doc); },
     getElementById(id) {
       const target = String(id || '');
       if (!target) return null;
@@ -434,12 +361,8 @@ function createMiniDom() {
       };
       return walk(doc.documentElement);
     },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -511,19 +434,16 @@ test('1. meter-collector 持久化：11 项开关默认全开、顶层与 uiPref
       assert.equal(initial[k], true, `默认状态下 ${k} 应为 true`);
     }
 
-    const save1 = collector.savePluginSettings(
-      {
-        classicTopbarShowSpeed: false,
-        classicTopbarShowCli: false,
-        topbarOverviewModeToggleEnabled: false,
-        topbarStorageBadgeEnabled: false,
-        sidebarCommunityEntryEnabled: false,
-        sidebarBatchManageEnabled: false,
-        sidebarStorageBadgeEnabled: false,
-        questionNavCapsuleEnabled: false
-      },
-      tmpDir
-    );
+    const save1 = collector.savePluginSettings({
+      classicTopbarShowSpeed: false,
+      classicTopbarShowCli: false,
+      topbarOverviewModeToggleEnabled: false,
+      topbarStorageBadgeEnabled: false,
+      sidebarCommunityEntryEnabled: false,
+      sidebarBatchManageEnabled: false,
+      sidebarStorageBadgeEnabled: false,
+      questionNavCapsuleEnabled: false
+    }, tmpDir);
     assert.equal(save1.ok, true);
 
     const after1 = collector.getPluginSettings(tmpDir);
@@ -539,16 +459,13 @@ test('1. meter-collector 持久化：11 项开关默认全开、顶层与 uiPref
     assert.equal(after1.sidebarStorageBadgeEnabled, false);
     assert.equal(after1.questionNavCapsuleEnabled, false);
 
-    const save2 = collector.savePluginSettings(
-      {
-        themeMode: 'dark',
-        uiPreferences: {
-          classicTopbarShowQuota: false,
-          classicTopbarShowSpeed: true
-        }
-      },
-      tmpDir
-    );
+    const save2 = collector.savePluginSettings({
+      themeMode: 'dark',
+      uiPreferences: {
+        classicTopbarShowQuota: false,
+        classicTopbarShowSpeed: true
+      }
+    }, tmpDir);
     assert.equal(save2.ok, true);
 
     const after2 = collector.getPluginSettings(tmpDir);
@@ -568,11 +485,7 @@ test('2. 设置面板 HTML、搜索索引与 18 份多语言文件契约：11 �
   const html = settingsUi.buildNativeSettingsPageHtml();
   for (const k of ALL_11_KEYS) {
     assert.match(html, new RegExp(`data-switch-row="${k}"`), `HTML 缺少 data-switch-row="${k}"`);
-    assert.match(
-      html,
-      new RegExp(`data-ag-ns-switch="${k}"`),
-      `HTML 缺少 data-ag-ns-switch="${k}"`
-    );
+    assert.match(html, new RegExp(`data-ag-ns-switch="${k}"`), `HTML 缺少 data-ag-ns-switch="${k}"`);
     assert.match(html, new RegExp(`id="ag-ns-sw-${k}"`), `HTML 缺少 id="ag-ns-sw-${k}"`);
     assert.match(html, new RegExp(`id="ag-ns-title-${k}"`), `HTML 缺少 id="ag-ns-title-${k}"`);
     assert.match(html, new RegExp(`id="ag-ns-desc-${k}"`), `HTML 缺少 id="ag-ns-desc-${k}"`);
@@ -608,11 +521,7 @@ test('2. 设置面板 HTML、搜索索引与 18 份多语言文件契约：11 �
     assert.ok(entry.label && entry.description, `${id} 标题和描述应非空`);
     assert.ok(entry.targetId && !seenTargets.has(entry.targetId), `${id} 应拥有独立 targetId`);
     seenTargets.add(entry.targetId);
-    assert.equal(
-      ideEntries.some((e) => e.id === id),
-      false,
-      `嵌入 IDE 场景应隐藏搜索条目 ${id}`
-    );
+    assert.equal(ideEntries.some((e) => e.id === id), false, `嵌入 IDE 场景应隐藏搜索条目 ${id}`);
   }
 });
 
@@ -636,11 +545,7 @@ test('3. 社区讨论入口开关：关闭仅卸载侧栏入口与侧栏观察�
   assert.ok(doc.getElementById('ag-sidebar-community-btn'), '默认应挂载侧栏社区讨论按钮');
 
   assert.equal(ctrl.setSidebarEntryVisible(false), false);
-  assert.equal(
-    doc.getElementById('ag-sidebar-community-btn'),
-    null,
-    '关闭后应移除侧栏社区讨论按钮'
-  );
+  assert.equal(doc.getElementById('ag-sidebar-community-btn'), null, '关闭后应移除侧栏社区讨论按钮');
   assert.equal(ctrl.syncMount('zh-CN'), false, '关闭状态下调用 syncMount 不应重挂侧栏按钮');
   assert.equal(doc.getElementById('ag-sidebar-community-btn'), null);
 
@@ -689,11 +594,7 @@ test('4. 批量管理入口开关：关闭退出多选并保留撤销条，重�
   assert.equal(sidebarList.getAttribute('data-ag-batch-mode'), null);
   assert.equal(doc.querySelector('[data-testid="ag-batch-header-bar"]'), null);
   assert.equal(row1.querySelector('[data-ag-batch-checkbox="true"]'), null);
-  assert.equal(
-    getObserverStats().activeMutationObservers,
-    0,
-    '关闭入口且退出多选后应断开空闲 MutationObserver'
-  );
+  assert.equal(getObserverStats().activeMutationObservers, 0, '关闭入口且退出多选后应断开空闲 MutationObserver');
   assert.ok(doc.querySelector('.ag-sbm-undo-banner'), '关闭批量入口后必须保留撤销横条');
 
   assert.equal(ctrl.setEntryVisible(true), true);
@@ -749,11 +650,7 @@ test('5. 会话存储双开关：双关跳过启动扫盘与监听、冷启动�
 
   ctrl.start();
   assert.equal(fetchCount, 0, '双关冷启动时不应发起磁盘统计扫描');
-  assert.equal(
-    getObserverStats().activeMutationObservers,
-    0,
-    '双关冷启动时不应挂载 MutationObserver'
-  );
+  assert.equal(getObserverStats().activeMutationObservers, 0, '双关冷启动时不应挂载 MutationObserver');
   assert.equal(doc.getElementById('ag-topbar-storage-wrap'), null);
   assert.equal(doc.querySelector('[data-ag-session-storage-badge="true"]'), null);
 
@@ -762,39 +659,19 @@ test('5. 会话存储双开关：双关跳过启动扫盘与监听、冷启动�
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(fetchCount, 1);
   const reclaimBtn = modal.querySelector('#ag-scc-reclaim-btn');
-  assert.ok(
-    reclaimBtn && reclaimBtn.disabled === false,
-    '冷启动首开拉回快照后应自动预勾选可回收会话'
-  );
-  const checkedInputs = modal
-    .querySelectorAll('input[type="checkbox"]')
-    .filter((inp) => inp.checked === true);
+  assert.ok(reclaimBtn && reclaimBtn.disabled === false, '冷启动首开拉回快照后应自动预勾选可回收会话');
+  const checkedInputs = modal.querySelectorAll('input[type="checkbox"]').filter((inp) => inp.checked === true);
   assert.equal(checkedInputs.length, 1, '冷启动首开应预勾选 1 条可回收会话');
   ctrl.closeCleanupCenter();
 
   ctrl.setDisplayOptions({ showTopbarPill: true });
   assert.ok(doc.getElementById('ag-topbar-storage-wrap'), '开启顶栏开关应挂载顶栏存储胶囊');
-  assert.equal(
-    doc.querySelector('[data-ag-session-storage-badge="true"]'),
-    null,
-    '关闭侧栏开关不应挂载侧栏微标'
-  );
+  assert.equal(doc.querySelector('[data-ag-session-storage-badge="true"]'), null, '关闭侧栏开关不应挂载侧栏微标');
 
   ctrl.setDisplayOptions({ showTopbarPill: false, showSidebarBadges: true });
-  assert.equal(
-    doc.getElementById('ag-topbar-storage-wrap'),
-    null,
-    '关闭顶栏开关应移除顶栏存储胶囊'
-  );
-  assert.equal(
-    doc.getElementById('ag-topbar-storage-popover'),
-    null,
-    '关闭顶栏开关应移除顶栏明细浮卡'
-  );
-  assert.ok(
-    doc.querySelector('[data-ag-session-storage-badge="true"]'),
-    '开启侧栏开关应挂载侧栏体积微标'
-  );
+  assert.equal(doc.getElementById('ag-topbar-storage-wrap'), null, '关闭顶栏开关应移除顶栏存储胶囊');
+  assert.equal(doc.getElementById('ag-topbar-storage-popover'), null, '关闭顶栏开关应移除顶栏明细浮卡');
+  assert.ok(doc.querySelector('[data-ag-session-storage-badge="true"]'), '开启侧栏开关应挂载侧栏体积微标');
 
   ctrl.setDisplayOptions({ showTopbarPill: false, showSidebarBadges: false });
   assert.equal(doc.querySelector('[data-ag-session-storage-badge="true"]'), null);
@@ -808,11 +685,10 @@ test('5. 会话存储双开关：双关跳过启动扫盘与监听、冷启动�
     window: win,
     lang: 'zh-CN',
     activeConversationId: 'sess-a',
-    fetchStorageStats: () =>
-      new Promise((resolve) => {
-        inflightFetchCount += 1;
-        resolveInflight = resolve;
-      })
+    fetchStorageStats: () => new Promise((resolve) => {
+      inflightFetchCount += 1;
+      resolveInflight = resolve;
+    })
   });
   ctrlDefault.start();
   assert.equal(inflightFetchCount, 1);
@@ -851,27 +727,11 @@ test('6. 提问导航悬浮条开关：禁用后首帧隐藏悬浮条与消息�
   assert.ok(capsule);
   assert.equal(capsule.hidden, true, '关闭开关时首帧悬浮条应保持隐藏');
   assert.equal(capsule.getAttribute('data-ag-nav-hidden-reason'), 'disabled');
-  assert.equal(
-    getObserverStats().activeResizeObservers,
-    0,
-    '关闭开关时不应挂载胶囊几何 ResizeObserver'
-  );
-  assert.deepEqual(ctrl.syncNavCapsuleGeometry(), {
-    visible: false,
-    rightPx: 12,
-    reason: 'disabled'
-  });
-  assert.equal(
-    doc.querySelectorAll('.ag-msg-star').length,
-    0,
-    '关闭开关时首帧不应注入楼层收藏星标'
-  );
+  assert.equal(getObserverStats().activeResizeObservers, 0, '关闭开关时不应挂载胶囊几何 ResizeObserver');
+  assert.deepEqual(ctrl.syncNavCapsuleGeometry(), { visible: false, rightPx: 12, reason: 'disabled' });
+  assert.equal(doc.querySelectorAll('.ag-msg-star').length, 0, '关闭开关时首帧不应注入楼层收藏星标');
   assert.equal(userMsg.getAttribute('data-ag-star-attached'), null);
-  assert.equal(
-    ctrl.enhanceMessageStars(),
-    0,
-    '关闭开关时手动调用 enhanceMessageStars 不应注入星标'
-  );
+  assert.equal(ctrl.enhanceMessageStars(), 0, '关闭开关时手动调用 enhanceMessageStars 不应注入星标');
 
   ctrl.openPalette();
   assert.equal(ctrl.getPaletteState().open, true, '隐藏悬浮条不影响打开命令面板');
@@ -883,11 +743,7 @@ test('6. 提问导航悬浮条开关：禁用后首帧隐藏悬浮条与消息�
   assert.equal(resOn.visible, true);
   assert.equal(capsule.hidden, false);
   assert.ok(getObserverStats().activeResizeObservers >= 1, '重新开启后应恢复几何 ResizeObserver');
-  assert.equal(
-    doc.querySelectorAll('.ag-msg-star').length,
-    2,
-    '重新开启后应为消息节点恢复楼层收藏星标'
-  );
+  assert.equal(doc.querySelectorAll('.ag-msg-star').length, 2, '重新开启后应为消息节点恢复楼层收藏星标');
 
   const resOff = ctrl.setNavCapsuleVisible(false);
   assert.equal(resOff.visible, false);
@@ -898,11 +754,7 @@ test('6. 提问导航悬浮条开关：禁用后首帧隐藏悬浮条与消息�
   assert.equal(assistantMsg.getAttribute('data-ag-star-attached'), null);
 
   ctrl.setNavCapsuleVisible(true);
-  assert.equal(
-    doc.querySelectorAll('.ag-msg-star').length,
-    2,
-    '清理标记后再次开启应可干净重挂星标'
-  );
+  assert.equal(doc.querySelectorAll('.ag-msg-star').length, 2, '清理标记后再次开启应可干净重挂星标');
   ctrl.dispose();
   assert.equal(doc.querySelectorAll('.ag-msg-star').length, 0, 'dispose 时应清理全部消息星标');
 });
@@ -914,28 +766,15 @@ test('7. main.js 与构建产物 lib/meter-renderer.js 接线契约：经典条�
   for (const src of [mainSrc, bundleSrc]) {
     assert.match(src, /function hasAnyClassicTopbarUnitEnabled\s*\(/);
     assert.match(src, /function cleanupClassicUnitOverlayOnHide\s*\(/);
-    assert.match(
-      src,
-      /if\s*\(\s*topbarUsageStyle\s*===\s*'classic'\s*&&\s*!hasAnyClassicTopbarUnitEnabled\(\)\s*\)\s*return false;/
-    );
-    assert.match(
-      src,
-      /else if\s*\(\s*topbarUsageStyle\s*===\s*'classic'\s*&&\s*hasAnyClassicTopbarUnitEnabled\(\)\s*\)/
-    );
+    assert.match(src, /if\s*\(\s*topbarUsageStyle\s*===\s*'classic'\s*&&\s*!hasAnyClassicTopbarUnitEnabled\(\)\s*\)\s*return false;/);
+    assert.match(src, /else if\s*\(\s*topbarUsageStyle\s*===\s*'classic'\s*&&\s*hasAnyClassicTopbarUnitEnabled\(\)\s*\)/);
     assert.match(src, /:host\(\[data-hide-quota="true"\]\)\s*#badge-quota/);
     assert.match(src, /if\s*\(\s*!topbarOverviewModeToggleEnabled\s*\)/);
-    assert.match(
-      src,
-      /const wantCommunity = Boolean\(sidebarCommunityEntryEnabled\) && isPluginGateModuleAllowed\('community-lounge'\);/
-    );
+    assert.match(src, /const wantCommunity = Boolean\(sidebarCommunityEntryEnabled\) && isPluginGateModuleAllowed\('community-lounge'\);/);
     assert.match(src, /desktopUiTogglesAvailable:\s*!isEmbeddedIde/);
   }
   const applyFnIdx = mainSrc.indexOf('function applyClassicTopbarUnitVisibility()');
   const setFnIdx = mainSrc.indexOf('function setClassicTopbarUnitEnabled(', applyFnIdx);
   const applyFnBody = mainSrc.slice(applyFnIdx, setFnIdx);
-  assert.doesNotMatch(
-    applyFnBody,
-    /closeQuotaFloatingWindow|showPanel\(/,
-    '常规显隐同步不得关闭共享锚点的停靠面板或独立额度窗口'
-  );
+  assert.doesNotMatch(applyFnBody, /closeQuotaFloatingWindow|showPanel\(/, '常规显隐同步不得关闭共享锚点的停靠面板或独立额度窗口');
 });

@@ -14,9 +14,7 @@ function makeTmpDir(prefix = 'ag-r14-pro1-') {
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
 }
 
 function writeJson(filePath, data) {
@@ -85,9 +83,7 @@ test('R14-01: readJsonFileSafe 显式返回 readError / parseError，createRolli
     assert.ok(snapCorrupt.parseError);
     assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
 
-    const importCorrupt = configSync.importConfigBundle(buildValidPlainBundle(), {
-      stateDir: workDir
-    });
+    const importCorrupt = configSync.importConfigBundle(buildValidPlainBundle(), { stateDir: workDir });
     assert.equal(importCorrupt.ok, false);
     assert.equal(importCorrupt.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
     assert.equal(fs.readFileSync(settingsPath, 'utf8'), '{broken json');
@@ -129,14 +125,11 @@ test('R14-01: readJsonFileSafe 显式返回 readError / parseError，createRolli
     assert.equal(snapBusy.readError?.code, 'EBUSY');
     assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        folderPath: cloudFolder
-      },
-      { stateDir: workDir }
-    );
+    configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      folderPath: cloudFolder
+    }, { stateDir: workDir });
     writeJson(path.join(cloudFolder, configSync.SYNC_BACKUP_FILENAME), buildValidPlainBundle());
 
     const pullBusy = await configSync.runConfigSync({ action: 'pull' }, { stateDir: workDir });
@@ -173,16 +166,13 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
   let davServer = null;
   try {
     writeJson(path.join(gistDir, 'custom_plan_v1.json'), { uiPreferences: { themeMode: 'dark' } });
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        autoSync: false,
-        includeCredentials: false,
-        gistToken: 'ghp_concurrentTestToken123456'
-      },
-      { stateDir: gistDir }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      autoSync: false,
+      includeCredentials: false,
+      gistToken: 'ghp_concurrentTestToken123456'
+    }, { stateDir: gistDir });
 
     const createdGistId = 'abcdef1234567890abcd';
     let storedGistContent = '';
@@ -190,13 +180,10 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
       if (req.method === 'POST' && req.url === 'https://api.github.com/gists') {
         const parsed = JSON.parse(req.body);
         storedGistContent = parsed.files[configSync.SYNC_BACKUP_FILENAME].content;
-        configSync.saveSyncSettings(
-          {
-            autoSync: true,
-            webdavUsername: 'concurrent-during-gist-push'
-          },
-          { stateDir: gistDir }
-        );
+        configSync.saveSyncSettings({
+          autoSync: true,
+          webdavUsername: 'concurrent-during-gist-push'
+        }, { stateDir: gistDir });
         await new Promise((r) => setTimeout(r, 25));
         return {
           status: 201,
@@ -210,13 +197,10 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
         };
       }
       if (req.method === 'GET' && req.url === `https://api.github.com/gists/${createdGistId}`) {
-        configSync.saveSyncSettings(
-          {
-            autoSync: false,
-            webdavUsername: 'concurrent-during-gist-pull'
-          },
-          { stateDir: gistDir }
-        );
+        configSync.saveSyncSettings({
+          autoSync: false,
+          webdavUsername: 'concurrent-during-gist-pull'
+        }, { stateDir: gistDir });
         await new Promise((r) => setTimeout(r, 25));
         return {
           status: 200,
@@ -234,13 +218,10 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
       return { status: 404, headers: {}, body: '{}' };
     };
 
-    const gistPush = await configSync.runConfigSync(
-      { action: 'push' },
-      {
-        stateDir: gistDir,
-        transport: slowGistTransport
-      }
-    );
+    const gistPush = await configSync.runConfigSync({ action: 'push' }, {
+      stateDir: gistDir,
+      transport: slowGistTransport
+    });
     assert.equal(gistPush.ok, true);
     const statusAfterGistPush = configSync.getSyncStatus({ stateDir: gistDir });
     assert.equal(statusAfterGistPush.config.gistId, createdGistId);
@@ -249,13 +230,10 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
     assert.ok(statusAfterGistPush.state.lastPushAt);
     assert.equal(statusAfterGistPush.state.lastError, null);
 
-    const gistPull = await configSync.runConfigSync(
-      { action: 'pull' },
-      {
-        stateDir: gistDir,
-        transport: slowGistTransport
-      }
-    );
+    const gistPull = await configSync.runConfigSync({ action: 'pull' }, {
+      stateDir: gistDir,
+      transport: slowGistTransport
+    });
     assert.equal(gistPull.ok, true);
     const statusAfterGistPull = configSync.getSyncStatus({ stateDir: gistDir });
     assert.equal(statusAfterGistPull.config.autoSync, false);
@@ -298,36 +276,27 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
     await new Promise((resolve) => davServer.listen(0, '127.0.0.1', resolve));
     const davUrl = `http://127.0.0.1:${davServer.address().port}/dav/acv`;
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'webdav',
-        enabled: true,
-        autoSync: false,
-        webdavUrl: davUrl,
-        webdavUsername: 'initial-dav-user',
-        webdavPassword: 'davSecretPassword123'
-      },
-      { stateDir: davDir }
-    );
+    configSync.saveSyncSettings({
+      provider: 'webdav',
+      enabled: true,
+      autoSync: false,
+      webdavUrl: davUrl,
+      webdavUsername: 'initial-dav-user',
+      webdavPassword: 'davSecretPassword123'
+    }, { stateDir: davDir });
 
     davHookOnRequest = (method) => {
       if (method === 'PUT') {
-        configSync.saveSyncSettings(
-          {
-            autoSync: true,
-            webdavUsername: 'concurrent-dav-push-user'
-          },
-          { stateDir: davDir }
-        );
+        configSync.saveSyncSettings({
+          autoSync: true,
+          webdavUsername: 'concurrent-dav-push-user'
+        }, { stateDir: davDir });
       }
       if (method === 'GET') {
-        configSync.saveSyncSettings(
-          {
-            autoSync: false,
-            webdavUsername: 'concurrent-dav-pull-user'
-          },
-          { stateDir: davDir }
-        );
+        configSync.saveSyncSettings({
+          autoSync: false,
+          webdavUsername: 'concurrent-dav-pull-user'
+        }, { stateDir: davDir });
       }
     };
 
@@ -346,27 +315,19 @@ test('R14-01: Gist / WebDAV / Folder 同步耗时期间并发修改配置不会�
     assert.ok(statusAfterDavPull.state.lastPushAt);
     assert.ok(statusAfterDavPull.state.lastPullAt);
 
-    writeJson(path.join(folderDir, 'custom_plan_v1.json'), {
-      uiPreferences: { themeMode: 'dark' }
-    });
-    configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        autoSync: false,
-        folderPath: syncFolder
-      },
-      { stateDir: folderDir }
-    );
+    writeJson(path.join(folderDir, 'custom_plan_v1.json'), { uiPreferences: { themeMode: 'dark' } });
+    configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      autoSync: false,
+      folderPath: syncFolder
+    }, { stateDir: folderDir });
 
     const folderPush = await configSync.runConfigSync({ action: 'push' }, { stateDir: folderDir });
     assert.equal(folderPush.ok, true);
     configSync.saveSyncSettings({ autoSync: true }, { stateDir: folderDir });
     const folderPaths = configSync.resolveConfigPaths({ stateDir: folderDir });
-    configSync.mergeAndPersistSyncState(folderPaths, {
-      lastError: null,
-      remoteUpdatedAt: '2026-12-25T03:00:00.000Z'
-    });
+    configSync.mergeAndPersistSyncState(folderPaths, { lastError: null, remoteUpdatedAt: '2026-12-25T03:00:00.000Z' });
     const folderStatus = configSync.getSyncStatus({ stateDir: folderDir });
     assert.equal(folderStatus.config.autoSync, true);
     assert.equal(folderStatus.state.remoteUpdatedAt, '2026-12-25T03:00:00.000Z');
@@ -530,37 +491,31 @@ test('R14-02: 无凭据导入与云端 pull 对称保留本地 proxy 账密、we
     bundleForPull.data.modulesConfig.modules.customExt = { enabled: true };
     bundleForPull.data.settings.uiPreferences.starBadge = { claimed: false, username: '' };
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        includeCredentials: false,
-        gistId: '112233445566778899aa',
-        gistToken: 'ghp_pullSecretsTestToken12345'
-      },
-      { stateDir: dstDir }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      includeCredentials: false,
+      gistId: '112233445566778899aa',
+      gistToken: 'ghp_pullSecretsTestToken12345'
+    }, { stateDir: dstDir });
 
-    const pullRes = await configSync.runConfigSync(
-      { action: 'pull' },
-      {
-        stateDir: dstDir,
-        transport: async () => ({
-          status: 200,
-          headers: {},
-          body: JSON.stringify({
-            id: '112233445566778899aa',
-            public: false,
-            updated_at: '2026-12-25T02:20:00.000Z',
-            files: {
-              [configSync.SYNC_BACKUP_FILENAME]: {
-                content: JSON.stringify(bundleForPull)
-              }
+    const pullRes = await configSync.runConfigSync({ action: 'pull' }, {
+      stateDir: dstDir,
+      transport: async () => ({
+        status: 200,
+        headers: {},
+        body: JSON.stringify({
+          id: '112233445566778899aa',
+          public: false,
+          updated_at: '2026-12-25T02:20:00.000Z',
+          files: {
+            [configSync.SYNC_BACKUP_FILENAME]: {
+              content: JSON.stringify(bundleForPull)
             }
-          })
+          }
         })
-      }
-    );
+      })
+    });
     assert.equal(pullRes.ok, true);
 
     const mergedSettings = readJson(path.join(dstDir, 'custom_plan_v1.json'));
@@ -570,14 +525,8 @@ test('R14-02: 无凭据导入与云端 pull 对称保留本地 proxy 账密、we
     assert.equal(mergedSettings.uiPreferences.panelLanguage, 'en');
     assert.equal(mergedSettings.apiKey, 'sk-local-top-api-key-keep');
     assert.equal(mergedSettings.uiPreferences.apiKey, 'sk-local-ui-api-key-keep');
-    assert.equal(
-      mergedSettings.uiPreferences.communityGithubPat,
-      'ghp_localCommunityPatKeep123456'
-    );
-    assert.equal(
-      mergedSettings.uiPreferences.typingPredictionFx.predictCustomApiKey,
-      'sk-local-predict-key-keep'
-    );
+    assert.equal(mergedSettings.uiPreferences.communityGithubPat, 'ghp_localCommunityPatKeep123456');
+    assert.equal(mergedSettings.uiPreferences.typingPredictionFx.predictCustomApiKey, 'sk-local-predict-key-keep');
 
     const wh = mergedSettings.uiPreferences.webhookNotification;
     assert.equal(wh.url, 'https://hooks.local.example.com/notify?token=localWebhookTok999');
@@ -637,17 +586,14 @@ test('R14-02: executeHttpRequest 公网 HTTPS 启用代理优先走代理隧道�
       };
     };
 
-    const gistTunnelRes = await configSync.executeHttpRequest(
-      {
-        method: 'GET',
-        url: 'https://api.github.com/gists/99887766554433221100',
-        headers: { Authorization: 'Bearer ghp_proxyTest123456' }
-      },
-      {
-        stateDir: workDir,
-        requestWithProxyTunnel: mockTunnel
-      }
-    );
+    const gistTunnelRes = await configSync.executeHttpRequest({
+      method: 'GET',
+      url: 'https://api.github.com/gists/99887766554433221100',
+      headers: { Authorization: 'Bearer ghp_proxyTest123456' }
+    }, {
+      stateDir: workDir,
+      requestWithProxyTunnel: mockTunnel
+    });
     assert.equal(gistTunnelRes.status, 200);
     assert.equal(gistTunnelRes.headers['x-via-tunnel'], '1');
     assert.equal(tunnelCalls.length, 1);
@@ -655,24 +601,18 @@ test('R14-02: executeHttpRequest 公网 HTTPS 启用代理优先走代理隧道�
     assert.equal(tunnelCalls[0].opts.proxyUrl, 'http://127.0.0.1:7897');
     assert.equal(tunnelCalls[0].opts.stage, 'config_sync');
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'webdav',
-        enabled: true,
-        webdavUrl: 'https://dav.example.com/dav/acv',
-        webdavUsername: 'davuser',
-        webdavPassword: 'davpassword'
-      },
-      { stateDir: workDir }
-    );
+    configSync.saveSyncSettings({
+      provider: 'webdav',
+      enabled: true,
+      webdavUrl: 'https://dav.example.com/dav/acv',
+      webdavUsername: 'davuser',
+      webdavPassword: 'davpassword'
+    }, { stateDir: workDir });
 
-    const webdavTestViaTunnel = await configSync.runConfigSync(
-      { action: 'test' },
-      {
-        stateDir: workDir,
-        requestWithProxyTunnel: mockTunnel
-      }
-    );
+    const webdavTestViaTunnel = await configSync.runConfigSync({ action: 'test' }, {
+      stateDir: workDir,
+      requestWithProxyTunnel: mockTunnel
+    });
     assert.equal(webdavTestViaTunnel.ok, true);
     assert.equal(tunnelCalls.length, 2);
     assert.equal(tunnelCalls[1].urlStr, 'https://dav.example.com/dav/acv');
@@ -682,63 +622,54 @@ test('R14-02: executeHttpRequest 公网 HTTPS 启用代理优先走代理隧道�
     let loopbackHitCount = 0;
     loopbackServer = http.createServer((req, res) => {
       loopbackHitCount += 1;
-      res.writeHead(200, { 'Content-Type': 'application/json', DAV: '1, 2' });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'DAV': '1, 2' });
       res.end(JSON.stringify({ direct: true, path: req.url }));
     });
     await new Promise((resolve) => loopbackServer.listen(0, '127.0.0.1', resolve));
     const loopbackPort = loopbackServer.address().port;
 
     let unexpectedTunnelForLoopback = false;
-    const directRes = await configSync.executeHttpRequest(
-      {
-        method: 'GET',
-        url: `http://127.0.0.1:${loopbackPort}/dav/probe`
-      },
-      {
-        stateDir: workDir,
-        requestWithProxyTunnel: async () => {
-          unexpectedTunnelForLoopback = true;
-          return { status: 500, headers: {}, text: 'should not use tunnel' };
-        }
+    const directRes = await configSync.executeHttpRequest({
+      method: 'GET',
+      url: `http://127.0.0.1:${loopbackPort}/dav/probe`
+    }, {
+      stateDir: workDir,
+      requestWithProxyTunnel: async () => {
+        unexpectedTunnelForLoopback = true;
+        return { status: 500, headers: {}, text: 'should not use tunnel' };
       }
-    );
+    });
     assert.equal(directRes.status, 200);
     assert.equal(JSON.parse(directRes.body).direct, true);
     assert.equal(loopbackHitCount, 1);
     assert.equal(unexpectedTunnelForLoopback, false);
 
-    const localhostRes = await configSync.executeHttpRequest(
-      {
-        method: 'GET',
-        url: `http://localhost:${loopbackPort}/dav/localhost-probe`
-      },
-      {
-        stateDir: workDir,
-        requestWithProxyTunnel: async () => {
-          unexpectedTunnelForLoopback = true;
-          return { status: 500, headers: {}, text: 'should not use tunnel' };
-        }
+    const localhostRes = await configSync.executeHttpRequest({
+      method: 'GET',
+      url: `http://localhost:${loopbackPort}/dav/localhost-probe`
+    }, {
+      stateDir: workDir,
+      requestWithProxyTunnel: async () => {
+        unexpectedTunnelForLoopback = true;
+        return { status: 500, headers: {}, text: 'should not use tunnel' };
       }
-    );
+    });
     assert.equal(localhostRes.status, 200);
     assert.equal(unexpectedTunnelForLoopback, false);
 
     const requestFnCalls = [];
-    const customReqFnRes = await configSync.executeHttpRequest(
-      {
-        method: 'POST',
-        url: 'https://api.github.com/gists',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{"public":false}'
-      },
-      {
-        stateDir: workDir,
-        requestFn: async (spec) => {
-          requestFnCalls.push(spec);
-          return { statusCode: 201, headers: { 'X-Req-Fn': 'ok' }, text: '{"created":true}' };
-        }
+    const customReqFnRes = await configSync.executeHttpRequest({
+      method: 'POST',
+      url: 'https://api.github.com/gists',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"public":false}'
+    }, {
+      stateDir: workDir,
+      requestFn: async (spec) => {
+        requestFnCalls.push(spec);
+        return { statusCode: 201, headers: { 'X-Req-Fn': 'ok' }, text: '{"created":true}' };
       }
-    );
+    });
     assert.equal(customReqFnRes.status, 201);
     assert.equal(customReqFnRes.headers['x-req-fn'], 'ok');
     assert.equal(customReqFnRes.body, '{"created":true}');
@@ -748,17 +679,13 @@ test('R14-02: executeHttpRequest 公网 HTTPS 启用代理优先走代理隧道�
     assert.equal(requestFnCalls[0].proxyConfig.httpProxy, 'http://127.0.0.1:7897');
 
     await assert.rejects(
-      () =>
-        configSync.executeHttpRequest(
-          {
-            method: 'GET',
-            url: 'https://api.github.com/user'
-          },
-          {
-            stateDir: workDir,
-            env: { ...process.env, AG_METER_TEST_MODE: '1' }
-          }
-        ),
+      () => configSync.executeHttpRequest({
+        method: 'GET',
+        url: 'https://api.github.com/user'
+      }, {
+        stateDir: workDir,
+        env: { ...process.env, AG_METER_TEST_MODE: '1' }
+      }),
       (err) => err && err.code === 'ERR_TEST_MODE_NETWORK_BLOCKED'
     );
   } finally {

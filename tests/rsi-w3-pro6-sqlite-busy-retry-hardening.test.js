@@ -131,11 +131,9 @@ function seedHotAndColdLedger(dir) {
       ...calls.hot_1,
       inputTokens: 999
     });
-    coldDb
-      .prepare(
-        'INSERT OR REPLACE INTO calls (call_key, response_id, cascade_id_lower, step_index, source, account_scope_key, date, timestamp, model_exact_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(...dupCols);
+    coldDb.prepare(
+      'INSERT OR REPLACE INTO calls (call_key, response_id, cascade_id_lower, step_index, source, account_scope_key, date, timestamp, model_exact_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(...dupCols);
   } finally {
     coldDb.close();
   }
@@ -169,9 +167,7 @@ function createFaultInjectingDatabaseSync(config = {}) {
     let closed = false;
 
     this.exec = (sql) => {
-      const normalized = String(sql || '')
-        .trim()
-        .toUpperCase();
+      const normalized = String(sql || '').trim().toUpperCase();
       if (normalized.includes('PRAGMA QUERY_ONLY = ON')) stats.queryOnlyPragmaCount += 1;
       if (normalized.startsWith('BEGIN')) stats.beginCount += 1;
       if (normalized === 'COMMIT') stats.commitCount += 1;
@@ -199,26 +195,21 @@ function createFaultInjectingDatabaseSync(config = {}) {
         iterate: (...args) => {
           const realIter = realStmt.iterate(...args);
           if (!isCallsQuery) return realIter;
-          const matchesPath =
-            !config.targetDbPath || path.resolve(dbPath) === path.resolve(config.targetDbPath);
+          const matchesPath = !config.targetDbPath || path.resolve(dbPath) === path.resolve(config.targetDbPath);
           if (!matchesPath) return realIter;
           const attemptNo = (iterateAttemptsByPath.get(dbPath) || 0) + 1;
           iterateAttemptsByPath.set(dbPath, attemptNo);
           let yielded = 0;
           const wrapped = {
             next: () => {
-              if (
-                config.failFirstStepAttempts > 0 &&
-                attemptNo <= config.failFirstStepAttempts &&
-                yielded === 0
-              ) {
+              if (config.failFirstStepAttempts > 0 && attemptNo <= config.failFirstStepAttempts && yielded === 0) {
                 stats.injectedErrors += 1;
                 throw makeBusyError(attemptNo % 2 === 0 ? 'locked' : 'busy');
               }
               if (
-                config.failMidStreamAttempt === attemptNo &&
-                Number.isInteger(config.failAfterRows) &&
-                yielded === config.failAfterRows
+                config.failMidStreamAttempt === attemptNo
+                && Number.isInteger(config.failAfterRows)
+                && yielded === config.failAfterRows
               ) {
                 stats.injectedErrors += 1;
                 throw makeBusyError('snapshot');
@@ -321,10 +312,9 @@ test('ensureSqliteLedgerMigratedSync 只读预检遇到瞬时 SQLITE_BUSY/LOCKED
     assert.equal(stats.commitCount + stats.rollbackCount, stats.beginCount);
     assert.equal(stats.queryOnlyPragmaCount, 3);
 
-    const { FaultInjectingDatabaseSync: rwFaultDb, stats: rwStats } =
-      createFaultInjectingDatabaseSync({
-        failMetaBusyCount: 2
-      });
+    const { FaultInjectingDatabaseSync: rwFaultDb, stats: rwStats } = createFaultInjectingDatabaseSync({
+      failMetaBusyCount: 2
+    });
     const rwRes = storage.ensureSqliteLedgerMigratedSync(ledgerJsonPath, {
       DatabaseSync: rwFaultDb,
       busyTimeoutMs: 10,
@@ -336,10 +326,9 @@ test('ensureSqliteLedgerMigratedSync 只读预检遇到瞬时 SQLITE_BUSY/LOCKED
     assert.equal(rwStats.readOnlyOpenCount, 3);
     assert.equal(rwStats.readWriteOpenCount, 0);
 
-    const { FaultInjectingDatabaseSync: exhaustedDb, stats: exhaustedStats } =
-      createFaultInjectingDatabaseSync({
-        failMetaBusyCount: 10
-      });
+    const { FaultInjectingDatabaseSync: exhaustedDb, stats: exhaustedStats } = createFaultInjectingDatabaseSync({
+      failMetaBusyCount: 10
+    });
     const exhaustedRes = storage.ensureSqliteLedgerMigratedSync(ledgerJsonPath, {
       DatabaseSync: exhaustedDb,
       busyTimeoutMs: 10,
@@ -361,11 +350,10 @@ test('readSqliteLedgerAllSync 与 readSqliteColdArchiveAllSync 在首步及中�
   try {
     const { ledgerJsonPath, hotPath, coldPath } = seedHotAndColdLedger(dir);
 
-    const { FaultInjectingDatabaseSync: hotFirstStepDb, stats: hotStats } =
-      createFaultInjectingDatabaseSync({
-        targetDbPath: hotPath,
-        failFirstStepAttempts: 2
-      });
+    const { FaultInjectingDatabaseSync: hotFirstStepDb, stats: hotStats } = createFaultInjectingDatabaseSync({
+      targetDbPath: hotPath,
+      failFirstStepAttempts: 2
+    });
     const hotData = storage.readSqliteLedgerAllSync(ledgerJsonPath, {
       DatabaseSync: hotFirstStepDb,
       busyTimeoutMs: 10,
@@ -380,12 +368,11 @@ test('readSqliteLedgerAllSync 与 readSqliteColdArchiveAllSync 在首步及中�
     assert.equal(hotStats.rollbackCount, 2);
     assert.equal(hotStats.commitCount, 1);
 
-    const { FaultInjectingDatabaseSync: coldMidDb, stats: coldStats } =
-      createFaultInjectingDatabaseSync({
-        targetDbPath: coldPath,
-        failMidStreamAttempt: 1,
-        failAfterRows: 1
-      });
+    const { FaultInjectingDatabaseSync: coldMidDb, stats: coldStats } = createFaultInjectingDatabaseSync({
+      targetDbPath: coldPath,
+      failMidStreamAttempt: 1,
+      failAfterRows: 1
+    });
     const coldData = storage.readSqliteColdArchiveAllSync(ledgerJsonPath, {
       DatabaseSync: coldMidDb,
       busyTimeoutMs: 10,
@@ -434,14 +421,8 @@ test('4 个 forEachSqliteLedger* 流式函数在首步与中途 SQLITE_BUSY 重�
       assert.equal(res.hotOk, true);
       assert.equal(res.coldOk, true);
       assert.equal(res.scanned, 5);
-      assert.deepEqual(seen.map((x) => x.key).sort(), [
-        'cold_1',
-        'cold_2',
-        'hot_1',
-        'hot_2',
-        'hot_3'
-      ]);
-      const hot1Entry = seen.find((x) => x.key === 'hot_1');
+      assert.deepEqual(seen.map(x => x.key).sort(), ['cold_1', 'cold_2', 'hot_1', 'hot_2', 'hot_3']);
+      const hot1Entry = seen.find(x => x.key === 'hot_1');
       assert.equal(hot1Entry.tier, 'hot');
       assert.equal(hot1Entry.inputTokens, 110);
       assert.equal(stats.injectedErrors, 2);
@@ -595,18 +576,9 @@ test('真实 node:sqlite + worker_threads 跨线程排他写锁并发下所有�
           busyRetryBaseDelayMs: 25,
           maxBusyAttempts: 6
         });
-        assert.ok(
-          observer.stats.openCount >= 2,
-          `expected real SQLITE_BUSY retry, got openCount=${observer.stats.openCount}`
-        );
-        assert.ok(
-          observer.stats.rollbackCount >= 1,
-          `expected rollback on real SQLITE_BUSY, got rollbackCount=${observer.stats.rollbackCount}`
-        );
-        assert.ok(
-          observer.stats.commitCount >= 1,
-          `expected commit after retry, got commitCount=${observer.stats.commitCount}`
-        );
+        assert.ok(observer.stats.openCount >= 2, `expected real SQLITE_BUSY retry, got openCount=${observer.stats.openCount}`);
+        assert.ok(observer.stats.rollbackCount >= 1, `expected rollback on real SQLITE_BUSY, got rollbackCount=${observer.stats.rollbackCount}`);
+        assert.ok(observer.stats.commitCount >= 1, `expected commit after retry, got commitCount=${observer.stats.commitCount}`);
         assert.equal(observer.stats.closeCount, observer.stats.openCount);
         return result;
       } finally {
@@ -628,12 +600,11 @@ test('真实 node:sqlite + worker_threads 跨线程排他写锁并发下所有�
 
     const allStreamKeys = [];
     const allStreamRes = await runUnderRealLock((retryOpts) =>
-      storage.forEachSqliteLedgerCallSync(ledgerJsonPath, (_call, key) => allStreamKeys.push(key), {
-        includeHot: true,
-        includeColdArchive: true,
-        requireHot: true,
-        ...retryOpts
-      })
+      storage.forEachSqliteLedgerCallSync(
+        ledgerJsonPath,
+        (_call, key) => allStreamKeys.push(key),
+        { includeHot: true, includeColdArchive: true, requireHot: true, ...retryOpts }
+      )
     );
     assert.equal(allStreamRes.ok, true);
     assert.equal(allStreamRes.scanned, 5);
@@ -641,8 +612,10 @@ test('真实 node:sqlite + worker_threads 跨线程排他写锁并发下所有�
 
     const hotKeys = [];
     const hotStreamRes = await runUnderRealLock((retryOpts) =>
-      storage.forEachSqliteLedgerHotCallsSync(ledgerJsonPath, retryOpts, (_call, key) =>
-        hotKeys.push(key)
+      storage.forEachSqliteLedgerHotCallsSync(
+        ledgerJsonPath,
+        retryOpts,
+        (_call, key) => hotKeys.push(key)
       )
     );
     assert.equal(hotStreamRes.ok, true);

@@ -88,27 +88,16 @@ function createSweepDomEnv() {
       this.listeners = new Map();
       this.classList = {
         add: (...names) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           names.forEach((n) => n && set.add(n));
           this.className = Array.from(set).join(' ');
         },
         remove: (...names) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           names.forEach((n) => set.delete(n));
           this.className = Array.from(set).join(' ');
         },
-        contains: (name) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(name)
+        contains: (name) => String(this.className || '').split(/\s+/).includes(name)
       };
     }
 
@@ -128,7 +117,7 @@ function createSweepDomEnv() {
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
 
     get textContent() {
@@ -169,12 +158,8 @@ function createSweepDomEnv() {
     }
 
     get outerHTML() {
-      const attrs = Array.from(this.attributes.entries())
-        .map(([k, v]) => `${k}="${v}"`)
-        .join(' ');
-      const open = attrs
-        ? `<${this.tagName.toLowerCase()} ${attrs}>`
-        : `<${this.tagName.toLowerCase()}>`;
+      const attrs = Array.from(this.attributes.entries()).map(([k, v]) => `${k}="${v}"`).join(' ');
+      const open = attrs ? `<${this.tagName.toLowerCase()} ${attrs}>` : `<${this.tagName.toLowerCase()}>`;
       return `${open}${this.innerHTML}</${this.tagName.toLowerCase()}>`;
     }
 
@@ -306,12 +291,8 @@ function createSweepDomEnv() {
       defaultPrevented: false,
       propagationStopped: false,
       immediateStopped: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      },
-      stopPropagation() {
-        this.propagationStopped = true;
-      },
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.propagationStopped = true; },
       stopImmediatePropagation() {
         this.propagationStopped = true;
         this.immediateStopped = true;
@@ -367,27 +348,13 @@ function createSweepDomEnv() {
     documentElement: null,
     head: null,
     body: null,
-    get activeElement() {
-      return activeElement || doc.body;
-    },
-    set activeElement(el) {
-      activeElement = el;
-    },
-    createElement(tag) {
-      return new MockElement(tag);
-    },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    elementFromPoint() {
-      return pointHitTarget;
-    },
+    get activeElement() { return activeElement || doc.body; },
+    set activeElement(el) { activeElement = el; },
+    createElement(tag) { return new MockElement(tag); },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    elementFromPoint() { return pointHitTarget; },
     addEventListener(type, fn, capture = false) {
       const key = `${type}:${Boolean(capture)}`;
       if (!docListeners.has(key)) docListeners.set(key, new Set());
@@ -425,12 +392,8 @@ function createSweepDomEnv() {
     dispatchEvent(rawEv) {
       const evt = {
         type: '',
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       for (const phase of [true, false]) {
@@ -452,9 +415,7 @@ function createSweepDomEnv() {
   return {
     doc,
     win,
-    setPointHitTarget: (el) => {
-      pointHitTarget = el;
-    },
+    setPointHitTarget: (el) => { pointHitTarget = el; },
     getDocListenerCount: () => countListeners(docListeners),
     getWinListenerCount: () => countListeners(winListeners)
   };
@@ -503,20 +464,8 @@ test('W9-Pro1 模式(a)：按住 Ctrl 免按左键扫过常规行与筛选结果
   env.doc.dispatchEvent({ type: 'keydown', key: 'Control', ctrlKey: true });
   env.doc.dispatchEvent({ type: 'keydown', key: '1', ctrlKey: true });
   env.setPointHitTarget(rows[0].row);
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 20
-  });
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 36
-  });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 20 });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 36 });
   env.doc.dispatchEvent({ type: 'keyup', key: '1', ctrlKey: true });
   env.doc.dispatchEvent({ type: 'keyup', key: 'Control', ctrlKey: false });
   assert.equal(ctrl.isSelectionMode(), false);
@@ -527,21 +476,9 @@ test('W9-Pro1 模式(a)：按住 Ctrl 免按左键扫过常规行与筛选结果
   env.doc.body.appendChild(textInput);
   textInput.focus();
   env.doc.dispatchEvent({ type: 'keydown', key: 'Control', ctrlKey: true });
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 20
-  });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 20 });
   env.setPointHitTarget(rows[1].row);
-  rows[1].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 60
-  });
+  rows[1].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 60 });
   env.doc.dispatchEvent({ type: 'keyup', key: 'Control', ctrlKey: false });
   assert.equal(ctrl.isSelectionMode(), false);
   assert.deepEqual(ctrl.getSelectedIds(), []);
@@ -549,57 +486,25 @@ test('W9-Pro1 模式(a)：按住 Ctrl 免按左键扫过常规行与筛选结果
   env.doc.body.focus();
   env.doc.dispatchEvent({ type: 'keydown', key: 'Control', ctrlKey: true, shiftKey: true });
   env.setPointHitTarget(rows[0].row);
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    shiftKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 20
-  });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, shiftKey: true, buttons: 0, clientX: 60, clientY: 20 });
   env.setPointHitTarget(rows[1].row);
-  rows[1].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    shiftKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 60
-  });
+  rows[1].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, shiftKey: true, buttons: 0, clientX: 60, clientY: 60 });
   env.doc.dispatchEvent({ type: 'keyup', key: 'Control', ctrlKey: false });
   assert.equal(ctrl.isSelectionMode(), false);
 
   env.doc.dispatchEvent({ type: 'keydown', key: 'Control', ctrlKey: true });
   env.setPointHitTarget(rows[0].row);
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 20
-  });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 20 });
   assert.equal(ctrl.isSelectionMode(), false);
 
   env.setPointHitTarget(rows[1].row);
-  rows[1].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 60
-  });
+  rows[1].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 60 });
   assert.equal(ctrl.isSelectionMode(), true);
   assert.equal(env.doc.body.getAttribute('data-ag-batch-sweeping'), 'true');
   assert.deepEqual(ctrl.getSelectedIds().sort(), ['s1', 's2']);
 
   env.setPointHitTarget(rows[2].row);
-  rows[2].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 100
-  });
+  rows[2].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 100 });
   assert.deepEqual(ctrl.getSelectedIds().sort(), ['s1', 's2', 's3']);
 
   env.doc.dispatchEvent({ type: 'keyup', key: 'Control', ctrlKey: false });
@@ -609,28 +514,10 @@ test('W9-Pro1 模式(a)：按住 Ctrl 免按左键扫过常规行与筛选结果
 
   env.doc.dispatchEvent({ type: 'keydown', key: 'Control', ctrlKey: true });
   env.setPointHitTarget(rows[0].row);
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 20
-  });
-  rows[0].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 26
-  });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 20 });
+  rows[0].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 26 });
   env.setPointHitTarget(rows[1].row);
-  rows[1].row.dispatchEvent({
-    type: 'pointermove',
-    ctrlKey: true,
-    buttons: 0,
-    clientX: 60,
-    clientY: 60
-  });
+  rows[1].row.dispatchEvent({ type: 'pointermove', ctrlKey: true, buttons: 0, clientX: 60, clientY: 60 });
   assert.deepEqual(ctrl.getSelectedIds(), ['s3']);
 
   env.win.dispatchEvent({ type: 'blur' });
@@ -698,12 +585,7 @@ test('W9-Pro1 模式(b)与(c)：Ctrl+左键扫动、批量态免键左键扫动�
   assert.deepEqual(hostOpens, ['r1']);
   assert.equal(ctrl.isSelectionMode(), false);
 
-  const ctrlDown = rows[0].row.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    buttons: 1,
-    ctrlKey: true
-  });
+  const ctrlDown = rows[0].row.dispatchEvent({ type: 'pointerdown', button: 0, buttons: 1, ctrlKey: true });
   assert.equal(ctrlDown.defaultPrevented, true);
   assert.equal(ctrl.isSelectionMode(), true);
   assert.equal(ctrl.getStats().sweepMode, 'ctrl-drag');
@@ -711,21 +593,9 @@ test('W9-Pro1 模式(b)与(c)：Ctrl+左键扫动、批量态免键左键扫动�
   assert.deepEqual(ctrl.getSelectedIds(), ['r1']);
 
   env.setPointHitTarget(rows[1].row);
-  rows[1].row.dispatchEvent({
-    type: 'pointermove',
-    buttons: 1,
-    ctrlKey: true,
-    clientX: 50,
-    clientY: 60
-  });
+  rows[1].row.dispatchEvent({ type: 'pointermove', buttons: 1, ctrlKey: true, clientX: 50, clientY: 60 });
   env.setPointHitTarget(rows[2].row);
-  rows[2].row.dispatchEvent({
-    type: 'pointerover',
-    buttons: 1,
-    ctrlKey: true,
-    clientX: 50,
-    clientY: 100
-  });
+  rows[2].row.dispatchEvent({ type: 'pointerover', buttons: 1, ctrlKey: true, clientX: 50, clientY: 100 });
   assert.deepEqual(ctrl.getSelectedIds().sort(), ['r1', 'r2', 'r3']);
 
   rows[2].row.dispatchEvent({ type: 'pointerup', button: 0, buttons: 0, ctrlKey: true });
@@ -819,19 +689,10 @@ test('W9-Pro1 Windows 风格 Ctrl 键帽微动画引导：紧凑尺寸、中繁�
   const css = batchUi.buildSessionBatchCss();
   assert.doesNotMatch(css, /\binfinite\b/i);
   assert.match(css, /\.ag-sbm-ctrl-hint\s*\{[^}]*height:\s*18px;[^}]*max-height:\s*20px;/);
-  assert.match(
-    css,
-    /\.ag-sbm-ctrl-keycap\s*\{[^}]*height:\s*16px;[^}]*animation-iteration-count:\s*2;/
-  );
-  assert.match(
-    css,
-    /\.ag-sbm-header-bar:hover\s+\.ag-sbm-ctrl-keycap\s*\{[^}]*animation-iteration-count:\s*1;/
-  );
+  assert.match(css, /\.ag-sbm-ctrl-keycap\s*\{[^}]*height:\s*16px;[^}]*animation-iteration-count:\s*2;/);
+  assert.match(css, /\.ag-sbm-header-bar:hover\s+\.ag-sbm-ctrl-keycap\s*\{[^}]*animation-iteration-count:\s*1;/);
   assert.match(css, /translate3d\(0,\s*1\.5px,\s*0\)/);
-  assert.match(
-    css,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.ag-sbm-ctrl-keycap[\s\S]*animation:\s*none\s*!important/
-  );
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.ag-sbm-ctrl-keycap[\s\S]*animation:\s*none\s*!important/);
 
   ctrl.dispose();
   assert.equal(env.getDocListenerCount(), 0);
@@ -846,40 +707,16 @@ test('W9-Pro1 存储清理中心：自定义复选框主题对齐、原生 check
   assert.match(css, /\.ag-scc-kpi-card\s*\{[^}]*padding:\s*10px\s+10px;/);
   assert.match(css, /\.ag-scc-kpi-sub\s*\{[^}]*line-height:\s*1\.4;[^}]*text-wrap:\s*pretty;/);
 
-  assert.match(
-    css,
-    /\.ag-scc-row-checkbox\s*\{[^}]*appearance:\s*none;[^}]*-webkit-appearance:\s*none;[^}]*width:\s*16px;[^}]*height:\s*16px;[^}]*border-radius:\s*5px;[^}]*flex-shrink:\s*0;[^}]*position:\s*relative;[^}]*cursor:\s*pointer;/
-  );
-  assert.match(
-    css,
-    /\.ag-scc-row-checkbox:hover:not\(:disabled\)\s*\{[^}]*border-color:\s*var\(--ag-scc-accent\);/
-  );
-  assert.match(
-    css,
-    /\.ag-scc-row-checkbox:checked[\s\S]*?background:\s*var\(--ag-scc-accent\);[\s\S]*?border-color:\s*var\(--ag-scc-accent\);/
-  );
-  assert.match(
-    css,
-    /\.ag-scc-row-checkbox::after\s*\{[^}]*transform:\s*translate\(-50%,\s*-50%\)\s*rotate\(42deg\)\s*scale\(0\.55\);/
-  );
-  assert.match(
-    css,
-    /\.ag-scc-row-checkbox:checked::after\s*\{[^}]*opacity:\s*1;[^}]*transform:\s*translate\(-50%,\s*-50%\)\s*rotate\(42deg\)\s*scale\(1\);/
-  );
-  assert.match(
-    css,
-    /\.ag-scc-row-checkbox:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--ag-scc-accent\);/
-  );
+  assert.match(css, /\.ag-scc-row-checkbox\s*\{[^}]*appearance:\s*none;[^}]*-webkit-appearance:\s*none;[^}]*width:\s*16px;[^}]*height:\s*16px;[^}]*border-radius:\s*5px;[^}]*flex-shrink:\s*0;[^}]*position:\s*relative;[^}]*cursor:\s*pointer;/);
+  assert.match(css, /\.ag-scc-row-checkbox:hover:not\(:disabled\)\s*\{[^}]*border-color:\s*var\(--ag-scc-accent\);/);
+  assert.match(css, /\.ag-scc-row-checkbox:checked[\s\S]*?background:\s*var\(--ag-scc-accent\);[\s\S]*?border-color:\s*var\(--ag-scc-accent\);/);
+  assert.match(css, /\.ag-scc-row-checkbox::after\s*\{[^}]*transform:\s*translate\(-50%,\s*-50%\)\s*rotate\(42deg\)\s*scale\(0\.55\);/);
+  assert.match(css, /\.ag-scc-row-checkbox:checked::after\s*\{[^}]*opacity:\s*1;[^}]*transform:\s*translate\(-50%,\s*-50%\)\s*rotate\(42deg\)\s*scale\(1\);/);
+  assert.match(css, /\.ag-scc-row-checkbox:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--ag-scc-accent\);/);
   assert.match(css, /\.ag-scc-row-checkbox:disabled\s*\{[^}]*cursor:\s*not-allowed;/);
   assert.match(css, /#ag-storage-cleanup-modal\[data-theme="light"\]\s+\.ag-scc-row-checkbox\b/);
-  assert.match(
-    css,
-    /#ag-storage-cleanup-modal\[data-theme="light"\]\s+\.ag-scc-row-checkbox:disabled\b/
-  );
-  assert.match(
-    css,
-    /\.ag-scc-search-input:focus,\s*\.ag-scc-search-input:focus-visible\s*\{[^}]*outline:\s*none;[^}]*box-shadow:\s*none;/
-  );
+  assert.match(css, /#ag-storage-cleanup-modal\[data-theme="light"\]\s+\.ag-scc-row-checkbox:disabled\b/);
+  assert.match(css, /\.ag-scc-search-input:focus,\s*\.ag-scc-search-input:focus-visible\s*\{[^}]*outline:\s*none;[^}]*box-shadow:\s*none;/);
 
   const env = createSweepDomEnv();
   const snap = {

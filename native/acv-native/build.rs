@@ -76,9 +76,7 @@ fn main() {
     let git_sha = env::var("ACV_GIT_SHA").unwrap_or_else(|_| "unknown".to_string());
 
     let pkg_path = repo_root.join("package.json");
-    let rehydrate_py = repo_root
-        .join("rehydrate")
-        .join("rehydrate_after_compact.py");
+    let rehydrate_py = repo_root.join("rehydrate").join("rehydrate_after_compact.py");
     let nudge_py = repo_root.join("rehydrate").join("silent_turn_nudge.py");
     let attach_py = repo_root.join("lib").join("attachment_scan.py");
     let version_rs = manifest_dir.join("src").join("version.rs");
@@ -97,18 +95,12 @@ fn main() {
     println!("cargo:rustc-env=ACV_PRODUCT_VERSION={}", product_version);
 
     let checks = [
-        (
-            "rehydrate_after_compact.py",
-            &rehydrate_py,
-            "PINNED_REHYDRATE",
-        ),
+        ("rehydrate_after_compact.py", &rehydrate_py, "PINNED_REHYDRATE"),
         ("silent_turn_nudge.py", &nudge_py, "PINNED_NUDGE"),
         ("attachment_scan.py", &attach_py, "PINNED_ATTACH"),
     ];
     for (label, py_path, const_name) in checks {
-        if let (Some(actual), Some(pinned)) =
-            (lf_sha256(py_path), read_const_pin(&version_rs, const_name))
-        {
+        if let (Some(actual), Some(pinned)) = (lf_sha256(py_path), read_const_pin(&version_rs, const_name)) {
             if actual != pinned {
                 println!(
                     "cargo:warning=Parity pin mismatch for {}: src/version.rs has {}, current file LF sha256 is {}",

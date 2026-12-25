@@ -32,25 +32,12 @@ test('R23-05: changeAutoGuard 接入 hooks.json 同目录跨进程锁并防止�
   const hooksJsonPath = path.join(configDir, 'hooks.json');
   const lockPath = path.join(configDir, '.hooks.json.lock');
 
-  fs.writeFileSync(
-    hooksJsonPath,
-    JSON.stringify(
-      {
-        'existing-custom-hook': { enabled: true }
-      },
-      null,
-      2
-    ) + '\n',
-    'utf8'
-  );
+  fs.writeFileSync(hooksJsonPath, JSON.stringify({
+    'existing-custom-hook': { enabled: true }
+  }, null, 2) + '\n', 'utf8');
 
   const nodeProbe = () => ({ ok: true, command: 'node', version: process.version });
-  const pyProbe = () => ({
-    ok: true,
-    command: 'python3',
-    executable: '/usr/bin/python3',
-    version: '3.12'
-  });
+  const pyProbe = () => ({ ok: true, command: 'python3', executable: '/usr/bin/python3', version: '3.12' });
   const nativeProbe = () => ({ ok: false, reason: 'not_installed' });
 
   const [agRes, rhRes, nudgeRes] = await Promise.all([
@@ -85,15 +72,11 @@ test('R23-05: changeAutoGuard 接入 hooks.json 同目录跨进程锁并防止�
   assert.equal(mergedHooks[rehydrate.NUDGE_HOOK_NAME]?.enabled, true);
   assert.equal(fs.existsSync(lockPath), false);
 
-  fs.writeFileSync(
-    lockPath,
-    JSON.stringify({
-      pid: process.pid,
-      nonce: 'external-holder-nonce',
-      createdAt: Date.now()
-    }) + '\n',
-    'utf8'
-  );
+  fs.writeFileSync(lockPath, JSON.stringify({
+    pid: process.pid,
+    nonce: 'external-holder-nonce',
+    createdAt: Date.now()
+  }) + '\n', 'utf8');
 
   const busyRes = autoguard.disableAutoGuard({
     stateDir,
@@ -110,9 +93,7 @@ test('R23-05: changeAutoGuard 接入 hooks.json 同目录跨进程锁并防止�
     const cur = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
     cur['concurrent-writer-hook'] = { enabled: true, marker: 'written-under-lock' };
     fs.writeFileSync(hooksJsonPath, JSON.stringify(cur, null, 2) + '\n', 'utf8');
-    try {
-      fs.unlinkSync(lockPath);
-    } catch {}
+    try { fs.unlinkSync(lockPath); } catch {}
   }, 60);
 
   const waitedDisable = await autoguard.disableAutoGuardAsync({
@@ -224,19 +205,14 @@ test('R23-05: resolveNodeForHook 与 resolveNodeForHookAsync 启用短 TTL 负�
 });
 
 test('R23-05: escapeCmdSetVal 将 % 转义为 %% 并确保双引号与元字符安全', () => {
-  assert.equal(
-    autoguard.escapeCmdSetVal('C:\\a%TEMP%b&c"d(e)^f|g<h>i'),
-    'C:\\a%%TEMP%%b^&c^"d^(e^)^^f^|g^<h^>i'
-  );
+  assert.equal(autoguard.escapeCmdSetVal('C:\\a%TEMP%b&c"d(e)^f|g<h>i'), 'C:\\a%%TEMP%%b^&c^"d^(e^)^^f^|g^<h^>i');
 
   const cmdWithPercentAndQuote = autoguard.buildAutoGuardHookCommand(
     'C:\\Tools\\100%Node"Dir\\node.exe',
     'C:\\Users\\Alice Bob\\.gemini\\config\\hooks\\auto_guard_hook.js',
     'win32'
   );
-  assert.ok(
-    cmdWithPercentAndQuote.startsWith('set PATH=C:\\Tools\\100%%Node^"Dir;%PATH%&&node.exe ')
-  );
+  assert.ok(cmdWithPercentAndQuote.startsWith('set PATH=C:\\Tools\\100%%Node^"Dir;%PATH%&&node.exe '));
 
   const fallbackCallCmd = autoguard.buildAutoGuardHookCommand(
     'C:\\Tools;Semi\\%PATH%\\node "x".exe',
@@ -284,50 +260,41 @@ test('R23-06: Windows 重启严禁 tasklist 同名盲杀，严格限定 Executab
   assert.ok(workerPsSrc.includes('ELECTRON_RUN_AS_NODE'));
   assert.ok(workerPsSrc.includes('Format-Win32Arg'));
 
-  const syntaxCheck = spawnSync(process.execPath, ['--check', workerJsPath], {
-    encoding: 'utf8',
-    windowsHide: true
-  });
+  const syntaxCheck = spawnSync(process.execPath, ['--check', workerJsPath], { encoding: 'utf8', windowsHide: true });
   assert.equal(syntaxCheck.status, 0, syntaxCheck.stderr);
 
-  const filtered = launcherConfig.filterWindowsTargetProcessEntries(
-    [
-      {
-        ProcessId: 1001,
-        ExecutablePath: 'c:/Users/dev/AppData/Local/Programs/Antigravity/Antigravity.exe',
-        CommandLine:
-          '"C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe" --remote-debugging-port=58322'
-      },
-      {
-        ProcessId: 1002,
-        ExecutablePath: 'D:\\AntigravityContextViewer\\antigravity-test\\Antigravity.exe',
-        CommandLine: '"D:\\AntigravityContextViewer\\antigravity-test\\Antigravity.exe"'
-      },
-      {
-        ProcessId: 1003,
-        ExecutablePath: targetExe,
-        CommandLine:
-          '"C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe" --type=utility ELECTRON_RUN_AS_NODE=1 cli.js watch'
-      },
-      {
-        ProcessId: 1004,
-        ExecutablePath: '',
-        CommandLine: 'Antigravity.exe'
-      },
-      {
-        ProcessId: 1005,
-        ExecutablePath: 'E:\\SecondAccount\\Antigravity.exe',
-        CommandLine: '"E:\\SecondAccount\\Antigravity.exe"'
-      },
-      {
-        ProcessId: process.pid,
-        ExecutablePath: targetExe,
-        CommandLine: '"C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe"'
-      }
-    ],
-    targetExe,
-    process.pid
-  );
+  const filtered = launcherConfig.filterWindowsTargetProcessEntries([
+    {
+      ProcessId: 1001,
+      ExecutablePath: 'c:/Users/dev/AppData/Local/Programs/Antigravity/Antigravity.exe',
+      CommandLine: '"C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe" --remote-debugging-port=58322'
+    },
+    {
+      ProcessId: 1002,
+      ExecutablePath: 'D:\\AntigravityContextViewer\\antigravity-test\\Antigravity.exe',
+      CommandLine: '"D:\\AntigravityContextViewer\\antigravity-test\\Antigravity.exe"'
+    },
+    {
+      ProcessId: 1003,
+      ExecutablePath: targetExe,
+      CommandLine: '"C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe" --type=utility ELECTRON_RUN_AS_NODE=1 cli.js watch'
+    },
+    {
+      ProcessId: 1004,
+      ExecutablePath: '',
+      CommandLine: 'Antigravity.exe'
+    },
+    {
+      ProcessId: 1005,
+      ExecutablePath: 'E:\\SecondAccount\\Antigravity.exe',
+      CommandLine: '"E:\\SecondAccount\\Antigravity.exe"'
+    },
+    {
+      ProcessId: process.pid,
+      ExecutablePath: targetExe,
+      CommandLine: '"C:\\Users\\dev\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe"'
+    }
+  ], targetExe, process.pid);
 
   assert.deepEqual(filtered, [1001]);
 
@@ -353,10 +320,7 @@ test('R23-06: Windows 重启严禁 tasklist 同名盲杀，严格限定 Executab
 test('R23-06: Windows CommandLineToArgvW 参数转义与 PowerShell Format-Win32Arg 正确翻倍反斜杠', (t) => {
   assert.equal(launcherConfig.quoteWindowsCommandLineArg(''), '""');
   assert.equal(launcherConfig.quoteWindowsCommandLineArg('plain'), 'plain');
-  assert.equal(
-    launcherConfig.quoteWindowsCommandLineArg('C:\\Program Files\\App\\'),
-    '"C:\\Program Files\\App\\\\"'
-  );
+  assert.equal(launcherConfig.quoteWindowsCommandLineArg('C:\\Program Files\\App\\'), '"C:\\Program Files\\App\\\\"');
   assert.equal(launcherConfig.quoteWindowsCommandLineArg('a "quoted" b'), '"a \\"quoted\\" b"');
   assert.equal(launcherConfig.quoteWindowsCommandLineArg('x\\"y\\\\'), '"x\\\\\\"y\\\\\\\\"');
 
@@ -401,23 +365,24 @@ test('R23-06: Windows CommandLineToArgvW 参数转义与 PowerShell Format-Win32
     });
     assert.equal(r.status, 0, r.stderr);
     const parsed = JSON.parse(String(r.stdout || '').trim());
-    assert.deepEqual(parsed, ['C:\\Program Files\\My Dir\\', 'say "hello" world', 'a\\"b\\\\', '']);
+    assert.deepEqual(parsed, [
+      'C:\\Program Files\\My Dir\\',
+      'say "hello" world',
+      'a\\"b\\\\',
+      ''
+    ]);
   }
 });
 
 test('R23-07: buildWindowsRunCommand 透传 options，拒绝裸 Electron GUI 直写自启并支持 CommandLineToArgvW 转义', async (t) => {
   assert.equal(autostart.quoteWindowsArg(''), '""');
   assert.equal(autostart.quoteWindowsArg('C:\\tools\\cli.js'), 'C:\\tools\\cli.js');
-  assert.equal(
-    autostart.quoteWindowsArg('C:\\Program Files\\App\\'),
-    '"C:\\Program Files\\App\\\\"'
-  );
+  assert.equal(autostart.quoteWindowsArg('C:\\Program Files\\App\\'), '"C:\\Program Files\\App\\\\"');
   assert.equal(autostart.quoteWindowsArg('say "hi"'), '"say \\"hi\\""');
   assert.equal(autostart.quoteWindowsArg('dir\\"tail\\'), '"dir\\\\\\"tail\\\\"');
 
   const fakeStandaloneNode = 'C:\\Program Files\\nodejs\\node.exe';
-  const fakeWinElectron =
-    'C:\\Users\\tester\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe';
+  const fakeWinElectron = 'C:\\Users\\tester\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe';
   const cmdWithForwardedOpts = autostart.buildWindowsRunCommand({
     platform: 'win32',
     scriptPath: 'C:\\Program Files\\Viewer\\cli.js',
@@ -446,19 +411,15 @@ test('R23-07: buildWindowsRunCommand 透传 options，拒绝裸 Electron GUI 直
   assert.ok(wrappedWinElectron.includes(fakeWinElectron));
   assert.ok(wrappedWinElectron.includes('"D:\\Test Dir\\\\"'));
 
-  assert.throws(
-    () =>
-      autostart.buildWindowsRunCommand({
-        platform: 'win32',
-        scriptPath: 'C:\\tools\\cli.js',
-        rejectElectron: true,
-        _isElectron: true,
-        _execPath: fakeWinElectron,
-        env: { PATH: '' },
-        _existsSync: () => false
-      }),
-    (err) => err && err.code === 'EAUTOSTART_ELECTRON_GUI_BLOCKED'
-  );
+  assert.throws(() => autostart.buildWindowsRunCommand({
+    platform: 'win32',
+    scriptPath: 'C:\\tools\\cli.js',
+    rejectElectron: true,
+    _isElectron: true,
+    _execPath: fakeWinElectron,
+    env: { PATH: '' },
+    _existsSync: () => false
+  }), (err) => err && err.code === 'EAUTOSTART_ELECTRON_GUI_BLOCKED');
 
   const regCalls = [];
   const execStub = (file, args) => {
@@ -480,10 +441,7 @@ test('R23-07: buildWindowsRunCommand 透传 options，拒绝裸 Electron GUI 直
   assert.equal(rejectedWin.ok, false);
   assert.equal(rejectedWin.action, 'rejected');
   assert.equal(rejectedWin.code, 'EAUTOSTART_ELECTRON_GUI_BLOCKED');
-  assert.equal(
-    regCalls.some((c) => c[0] === 'reg' && c[1] === 'add'),
-    false
-  );
+  assert.equal(regCalls.some((c) => c[0] === 'reg' && c[1] === 'add'), false);
 
   const fakeMacElectron = '/Applications/Antigravity.app/Contents/MacOS/Antigravity';
   const macPlistWrapped = autostart.buildLaunchAgentPlist({
@@ -498,21 +456,17 @@ test('R23-07: buildWindowsRunCommand 透传 options，拒绝裸 Electron GUI 直
   });
   assert.match(macPlistWrapped, /<key>ELECTRON_RUN_AS_NODE<\/key>\s*<string>1<\/string>/);
 
-  assert.throws(
-    () =>
-      autostart.buildLaunchAgentPlist({
-        platform: 'darwin',
-        homeDir: '/tmp/home-electron-reject',
-        scriptPath: '/opt/viewer/cli.js',
-        skipMacManagerFallback: true,
-        rejectElectron: true,
-        _isElectron: true,
-        _execPath: fakeMacElectron,
-        env: { PATH: '' },
-        _existsSync: () => false
-      }),
-    (err) => err && err.code === 'EAUTOSTART_ELECTRON_GUI_BLOCKED'
-  );
+  assert.throws(() => autostart.buildLaunchAgentPlist({
+    platform: 'darwin',
+    homeDir: '/tmp/home-electron-reject',
+    scriptPath: '/opt/viewer/cli.js',
+    skipMacManagerFallback: true,
+    rejectElectron: true,
+    _isElectron: true,
+    _execPath: fakeMacElectron,
+    env: { PATH: '' },
+    _existsSync: () => false
+  }), (err) => err && err.code === 'EAUTOSTART_ELECTRON_GUI_BLOCKED');
 
   const macHome = makeTmpDir(t, 'rsi-w23-r2307-mac-reject-');
   const rejectedMac = await autostart.enableAutostart({
@@ -530,10 +484,7 @@ test('R23-07: buildWindowsRunCommand 透传 options，拒绝裸 Electron GUI 直
   assert.equal(rejectedMac.ok, false);
   assert.equal(rejectedMac.action, 'rejected');
   assert.equal(rejectedMac.code, 'EAUTOSTART_ELECTRON_GUI_BLOCKED');
-  assert.equal(
-    fs.existsSync(autostart.resolveAutostartTarget({ platform: 'darwin', homeDir: macHome }).file),
-    false
-  );
+  assert.equal(fs.existsSync(autostart.resolveAutostartTarget({ platform: 'darwin', homeDir: macHome }).file), false);
 
   if (process.platform === 'win32') {
     const testCmd = `cmd.exe /d /s /c "set ELECTRON_RUN_AS_NODE=1&&${autostart.quoteWindowsArg(process.execPath)} -e ${autostart.quoteWindowsArg('console.log(JSON.stringify({env:process.env.ELECTRON_RUN_AS_NODE,args:process.argv.slice(1)}))')} ${autostart.quoteWindowsArg('C:\\Dir With Space\\')} ${autostart.quoteWindowsArg('say "ok"')}"`;

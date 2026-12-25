@@ -29,11 +29,11 @@ async function runBenchmark() {
         callId: `call_sess_${s}_evt_${e}`,
         created_at: d.toISOString(),
         chatModel: {
-          model: e % 2 === 0 ? 'gemini-3.8-flash-high' : 'gemini-3.1-pro-preview',
+          model: (e % 2 === 0) ? 'gemini-3.8-flash-high' : 'gemini-3.1-pro-preview',
           usage: {
             inputTokens: 1200 + (e % 500),
             outputTokens: 350 + (e % 200),
-            cacheReadTokens: e % 3 === 0 ? 800 : 0,
+            cacheReadTokens: (e % 3 === 0) ? 800 : 0,
             thinkingOutputTokens: 64
           }
         },
@@ -46,9 +46,7 @@ async function runBenchmark() {
   }
 
   const mbSize = (totalBytes / 1024 / 1024).toFixed(2);
-  console.log(
-    `[基准测试] 数据集准备完毕: 会话数=${numSessions}, 总事件行数=${numSessions * eventsPerSession}, 总文件体积=${mbSize} MB`
-  );
+  console.log(`[基准测试] 数据集准备完毕: 会话数=${numSessions}, 总事件行数=${numSessions * eventsPerSession}, 总文件体积=${mbSize} MB`);
 
   let maxLagMs = 0;
   let lastCheck = performance.now();
@@ -90,11 +88,9 @@ async function runBenchmark() {
   };
 }
 
-runBenchmark()
-  .then((res) => {
-    fs.writeFileSync(path.join(__dirname, 'benchmark_result.json'), JSON.stringify(res, null, 2));
-  })
-  .catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+runBenchmark().then(res => {
+  fs.writeFileSync(path.join(__dirname, 'benchmark_result.json'), JSON.stringify(res, null, 2));
+}).catch(err => {
+  console.error(err);
+  process.exit(1);
+});

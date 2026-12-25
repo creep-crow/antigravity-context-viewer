@@ -89,27 +89,24 @@ test('Round 8-2: sessionTaskQuotaHistory 在超多会话高频写入下严格遵
     const totalSessions = limit + 45;
     for (let i = 0; i < totalSessions; i++) {
       const sid = `v1027-bound-sess-${String(i).padStart(4, '0')}`;
-      const res = collector.mergeRendererTaskQuotaObservation(
-        {
+      const res = collector.mergeRendererTaskQuotaObservation({
+        sessionId: sid,
+        turnStepIndex: 1,
+        observation: {
+          taskId: `${sid}::user_1`,
           sessionId: sid,
-          turnStepIndex: 1,
-          observation: {
-            taskId: `${sid}::user_1`,
-            sessionId: sid,
-            taskStatus: 'completed',
-            windows: {
-              '5h': {
-                windowKey: '5h',
-                status: 'measured',
-                deltaPct: 0.5,
-                startRemainingPct: 99.5,
-                endRemainingPct: 99.0
-              }
+          taskStatus: 'completed',
+          windows: {
+            '5h': {
+              windowKey: '5h',
+              status: 'measured',
+              deltaPct: 0.5,
+              startRemainingPct: 99.5,
+              endRemainingPct: 99.0
             }
           }
-        },
-        { stateDir: tmpDir }
-      );
+        }
+      }, { stateDir: tmpDir });
       assert.equal(res.ok, true);
     }
 
@@ -148,13 +145,12 @@ test('Round 8-3: annotationsPbtxtCache 与 transcriptFileCache 遵守硬上限�
     const hotPath = path.join(txDir, 'transcript.jsonl');
     const coldPath = path.join(tmpDir, 'brain', 'sess-cold', 'transcript.jsonl');
     fs.mkdirSync(path.dirname(coldPath), { recursive: true });
-    const line =
-      JSON.stringify({
-        created_at: '2026-12-14T12:00:00.000Z',
-        model: 'gemini-4-neon',
-        input_tokens: 100,
-        output_tokens: 20
-      }) + '\n';
+    const line = JSON.stringify({
+      created_at: '2026-12-14T12:00:00.000Z',
+      model: 'gemini-4-neon',
+      input_tokens: 100,
+      output_tokens: 20
+    }) + '\n';
     fs.writeFileSync(hotPath, line, 'utf8');
     fs.writeFileSync(coldPath, line, 'utf8');
 

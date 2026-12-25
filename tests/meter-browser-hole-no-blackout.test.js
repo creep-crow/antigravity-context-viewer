@@ -6,10 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const MAIN_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-const DYNBG_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'dynamic-bg.js'),
-  'utf8'
-);
+const DYNBG_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'dynamic-bg.js'), 'utf8');
 
 test('Issue #354: ensureHostWorkspaceStyles 严格保护 .browser-hole-ancestor 与激活挖洞祖先链保持透明', () => {
   assert.match(

@@ -28,8 +28,7 @@ async function writeAgedFile(absPath, sizeOrContent, mtimeMs, fillByte = null) {
   await fsp.mkdir(path.dirname(absPath), { recursive: true });
   let buf;
   if (typeof sizeOrContent === 'number') {
-    buf =
-      fillByte !== null ? Buffer.alloc(sizeOrContent, fillByte) : crypto.randomBytes(sizeOrContent);
+    buf = fillByte !== null ? Buffer.alloc(sizeOrContent, fillByte) : crypto.randomBytes(sizeOrContent);
   } else if (Buffer.isBuffer(sizeOrContent)) {
     buf = sizeOrContent;
   } else {
@@ -64,11 +63,7 @@ test('R21-01A: 跨桌面与CLI目录同会话合并保留次目录清理候选�
 
   const metaPath = path.join(desktopSessionDir, 'metadata.json');
   const trPath = path.join(desktopSessionDir, '.system_generated', 'logs', 'transcript.jsonl');
-  const metaInfo = await writeAgedFile(
-    metaPath,
-    JSON.stringify({ title: '跨端联合会话' }),
-    expiredMtime
-  );
+  const metaInfo = await writeAgedFile(metaPath, JSON.stringify({ title: '跨端联合会话' }), expiredMtime);
   const trInfo = await writeAgedFile(trPath, '{"turn":1,"text":"keep-me"}\n', expiredMtime);
 
   const cliStepPath = path.join(cliSessionDir, '.system_generated', 'steps', '101', 'output.txt');
@@ -147,10 +142,7 @@ test('R21-01A: 跨桌面与CLI目录同会话合并保留次目录清理候选�
   assert.equal(sha256Hex(await fsp.readFile(cliStepPath)), cliStepInfo.sha256);
   assert.equal(sha256Hex(await fsp.readFile(cliTaskPath)), cliTaskInfo.sha256);
   assert.equal(sha256Hex(await fsp.readFile(cliScratchPath)), cliScratchInfo.sha256);
-  assert.equal(
-    fs.existsSync(path.join(desktopSessionDir, '.system_generated', 'steps', '101', 'output.txt')),
-    false
-  );
+  assert.equal(fs.existsSync(path.join(desktopSessionDir, '.system_generated', 'steps', '101', 'output.txt')), false);
 
   const afterRestore = await scanner.scanSessionStorage(cid, { nowMs, minAgeDays: 3 });
   assert.equal(afterRestore.session.totalBytes, expectedTotal);
@@ -166,24 +158,8 @@ test('R21-01B: 双目录同名相对路径候选各自独立绑定源目录、�
   const expiredMtime = nowMs - 9 * 24 * 60 * 60 * 1000;
 
   const cid = 'conv-dual-same-relpath';
-  const deskSameRel = path.join(
-    desktopDir,
-    'brain',
-    cid,
-    '.system_generated',
-    'steps',
-    '7',
-    'output.txt'
-  );
-  const cliSameRel = path.join(
-    cliDir,
-    'brain',
-    cid,
-    '.system_generated',
-    'steps',
-    '7',
-    'output.txt'
-  );
+  const deskSameRel = path.join(desktopDir, 'brain', cid, '.system_generated', 'steps', '7', 'output.txt');
+  const cliSameRel = path.join(cliDir, 'brain', cid, '.system_generated', 'steps', '7', 'output.txt');
   const deskScratch = path.join(desktopDir, 'brain', cid, 'scratch', 'desk-only.tmp');
   const cliTmp = path.join(cliDir, 'brain', cid, '.system_generated', 'tmp', 'cli-stream.bin');
 
@@ -192,13 +168,11 @@ test('R21-01B: 双目录同名相对路径候选各自独立绑定源目录、�
   const deskScratchInfo = await writeAgedFile(deskScratch, 6 * 1024, expiredMtime, 0x43);
   const cliTmpInfo = await writeAgedFile(cliTmp, 24 * 1024, expiredMtime, 0x44);
 
-  const expectedReclaim =
-    deskSameInfo.size + cliSameInfo.size + deskScratchInfo.size + cliTmpInfo.size;
+  const expectedReclaim = deskSameInfo.size + cliSameInfo.size + deskScratchInfo.size + cliTmpInfo.size;
 
-  const appDataDirsInput =
-    process.platform === 'win32'
-      ? [desktopDir, cliDir, desktopDir.toUpperCase()]
-      : [desktopDir, cliDir, desktopDir];
+  const appDataDirsInput = process.platform === 'win32'
+    ? [desktopDir, cliDir, desktopDir.toUpperCase()]
+    : [desktopDir, cliDir, desktopDir];
 
   const scanner = storageStats.createSessionStorageScanner({
     appDataDirs: appDataDirsInput,
@@ -261,32 +235,10 @@ test('R21-02A: 目录mtime不变时追加写steps/tasks/tmp/cache/scratch与活�
   const siblingColdCid = 'conv-cold-untouched';
   const activeCid = 'conv-active-append';
 
-  const stepFile = path.join(
-    appDataDir,
-    'brain',
-    coldCid,
-    '.system_generated',
-    'steps',
-    '22',
-    'output.txt'
-  );
-  const taskFile = path.join(
-    appDataDir,
-    'brain',
-    coldCid,
-    '.system_generated',
-    'tasks',
-    'worker.log'
-  );
+  const stepFile = path.join(appDataDir, 'brain', coldCid, '.system_generated', 'steps', '22', 'output.txt');
+  const taskFile = path.join(appDataDir, 'brain', coldCid, '.system_generated', 'tasks', 'worker.log');
   const tmpFile = path.join(appDataDir, 'brain', coldCid, '.system_generated', 'tmp', 'stream.bin');
-  const cacheFile = path.join(
-    appDataDir,
-    'brain',
-    coldCid,
-    '.system_generated',
-    'cache',
-    'blob.dat'
-  );
+  const cacheFile = path.join(appDataDir, 'brain', coldCid, '.system_generated', 'cache', 'blob.dat');
   const scratchFile = path.join(appDataDir, 'brain', coldCid, 'scratch', 'buf.tmp');
 
   await writeAgedFile(stepFile, 20000, coldMtime, 0x61);
@@ -295,29 +247,11 @@ test('R21-02A: 目录mtime不变时追加写steps/tasks/tmp/cache/scratch与活�
   await writeAgedFile(cacheFile, 21000, coldMtime, 0x64);
   await writeAgedFile(scratchFile, 4000, coldMtime, 0x65);
 
-  await writeAgedFile(
-    path.join(appDataDir, 'brain', siblingColdCid, 'notes.md'),
-    3000,
-    coldMtime,
-    0x66
-  );
-  await writeAgedFile(
-    path.join(appDataDir, 'brain', siblingColdCid, '.system_generated', 'steps', '1', 'output.txt'),
-    17000,
-    coldMtime,
-    0x67
-  );
+  await writeAgedFile(path.join(appDataDir, 'brain', siblingColdCid, 'notes.md'), 3000, coldMtime, 0x66);
+  await writeAgedFile(path.join(appDataDir, 'brain', siblingColdCid, '.system_generated', 'steps', '1', 'output.txt'), 17000, coldMtime, 0x67);
 
   const activeNoteFile = path.join(appDataDir, 'brain', activeCid, 'notes.md');
-  const activeStepFile = path.join(
-    appDataDir,
-    'brain',
-    activeCid,
-    '.system_generated',
-    'steps',
-    '3',
-    'output.txt'
-  );
+  const activeStepFile = path.join(appDataDir, 'brain', activeCid, '.system_generated', 'steps', '3', 'output.txt');
   await writeAgedFile(activeNoteFile, 2500, recentMtime, 0x68);
   await writeAgedFile(activeStepFile, 16500, recentMtime, 0x69);
 
@@ -373,23 +307,9 @@ test('R21-02B: 清理收尾补齐tasks/tmp/cache空子树裁剪、保留非空�
   const cidFull = 'conv-prune-empty-trees';
   const brainFull = path.join(appDataDir, 'brain', cidFull);
   const trFile = path.join(brainFull, '.system_generated', 'logs', 'transcript.jsonl');
-  const taskNested = path.join(
-    brainFull,
-    '.system_generated',
-    'tasks',
-    'job-a',
-    'sub',
-    'worker.log'
-  );
+  const taskNested = path.join(brainFull, '.system_generated', 'tasks', 'job-a', 'sub', 'worker.log');
   const tmpNested = path.join(brainFull, '.system_generated', 'tmp', 'pipe', 'deep', 'chunk.bin');
-  const cacheNested = path.join(
-    brainFull,
-    '.system_generated',
-    'cache',
-    'v1',
-    'shard',
-    'entry.dat'
-  );
+  const cacheNested = path.join(brainFull, '.system_generated', 'cache', 'v1', 'shard', 'entry.dat');
   const stepNested = path.join(brainFull, '.system_generated', 'steps', '33', 'sub', 'output.txt');
   const scratchNested = path.join(brainFull, 'scratch', 'nest', 'draft.tmp');
 
@@ -433,10 +353,7 @@ test('R21-02B: 清理收尾补齐tasks/tmp/cache空子树裁剪、保留非空�
   assert.equal(fs.existsSync(path.join(brainFull, '.system_generated', 'logs')), true);
   assert.equal(sha256Hex(await fsp.readFile(trFile)), trMeta.sha256);
 
-  assert.equal(
-    fs.existsSync(path.join(brainPartial, '.system_generated', 'tasks', 'old-job')),
-    false
-  );
+  assert.equal(fs.existsSync(path.join(brainPartial, '.system_generated', 'tasks', 'old-job')), false);
   assert.equal(fs.existsSync(path.join(brainPartial, '.system_generated', 'tasks')), true);
   assert.equal(sha256Hex(await fsp.readFile(keepRecentTask)), keepRecentMeta.sha256);
 

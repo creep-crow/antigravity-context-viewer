@@ -9,7 +9,10 @@ const http = require('node:http');
 const childProcess = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 
-const { createLiveRequestHandler, isExternalOpenBlockedInTestMode } = require('../lib/live-host');
+const {
+  createLiveRequestHandler,
+  isExternalOpenBlockedInTestMode
+} = require('../lib/live-host');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAIN_MJS_URL = pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href;
@@ -35,30 +38,27 @@ function withSpawnSpy(fn) {
 function postJson({ port, routePath, body = {}, headers = {} }) {
   return new Promise((resolve, reject) => {
     const raw = JSON.stringify(body);
-    const req = http.request(
-      {
-        hostname: '127.0.0.1',
-        port,
-        path: routePath,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(raw),
-          ...headers
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
-          resolve({
-            status: res.statusCode,
-            json: JSON.parse(text || '{}')
-          });
-        });
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: routePath,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(raw),
+        ...headers
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({
+          status: res.statusCode,
+          json: JSON.parse(text || '{}')
+        });
+      });
+    });
     req.on('error', reject);
     req.end(raw);
   });
@@ -80,20 +80,17 @@ async function startHandlerServer(handlerOptions = {}) {
     port,
     origin,
     secret,
-    post: (routePath, body) =>
-      postJson({
-        port,
-        routePath,
-        body,
-        headers: {
-          Origin: origin,
-          'X-AG-Context-Token': secret
-        }
-      }),
+    post: (routePath, body) => postJson({
+      port,
+      routePath,
+      body,
+      headers: {
+        Origin: origin,
+        'X-AG-Context-Token': secret
+      }
+    }),
     close: async () => {
-      try {
-        handler.dispose?.();
-      } catch {}
+      try { handler.dispose?.(); } catch { }
       await new Promise((resolve) => {
         server.close(() => resolve());
         server.closeAllConnections?.();
@@ -112,35 +109,23 @@ test('isExternalOpenBlockedInTestMode: 测试态双重判定矩阵与零真实 s
   assert.equal(isExternalOpenBlockedInTestMode({ env: { AG_METER_TEST_MODE: ' 1 ' } }), true);
   assert.equal(isExternalOpenBlockedInTestMode({ env: { NODE_TEST_CONTEXT: 'child-v8' } }), true);
 
-  assert.equal(
-    isExternalOpenBlockedInTestMode({
-      env: { AG_METER_TEST_MODE: '1' },
-      spawn: childProcess.spawn
-    }),
-    true
-  );
-  assert.equal(
-    isExternalOpenBlockedInTestMode({
-      env: { AG_METER_TEST_MODE: '1' },
-      _allowRealSpawnInTest: true
-    }),
-    true
-  );
+  assert.equal(isExternalOpenBlockedInTestMode({
+    env: { AG_METER_TEST_MODE: '1' },
+    spawn: childProcess.spawn
+  }), true);
+  assert.equal(isExternalOpenBlockedInTestMode({
+    env: { AG_METER_TEST_MODE: '1' },
+    _allowRealSpawnInTest: true
+  }), true);
 
-  assert.equal(
-    isExternalOpenBlockedInTestMode({
-      env: { AG_METER_TEST_MODE: '1' },
-      spawn: fakeSpawn
-    }),
-    false
-  );
-  assert.equal(
-    isExternalOpenBlockedInTestMode({
-      env: { NODE_TEST_CONTEXT: 'child-v8' },
-      spawn: fakeSpawn
-    }),
-    false
-  );
+  assert.equal(isExternalOpenBlockedInTestMode({
+    env: { AG_METER_TEST_MODE: '1' },
+    spawn: fakeSpawn
+  }), false);
+  assert.equal(isExternalOpenBlockedInTestMode({
+    env: { NODE_TEST_CONTEXT: 'child-v8' },
+    spawn: fakeSpawn
+  }), false);
 });
 
 test('live-host.js: 测试态下 /open-external 与 /open-dashboard-browser 默认硬拦截且 0 次调用 child_process.spawn', async () => {
@@ -258,11 +243,7 @@ test('sidecars/panel/main.mjs: /api/invoke 网关第一道防线在测试态直�
       assert.equal(directRes.ok, false);
       assert.equal(directRes.blockedInTestMode, true);
       assert.equal(directRes.url, 'https://example.com/');
-      assert.equal(
-        invokeLocalCalls,
-        0,
-        '测试态必须在 Sidecar 网关层直接拦截，不得下发至 embeddedHost.invokeLocal'
-      );
+      assert.equal(invokeLocalCalls, 0, '测试态必须在 Sidecar 网关层直接拦截，不得下发至 embeddedHost.invokeLocal');
       assert.equal(spawnCalls.length, 0, 'Sidecar 路径全程严禁调用真实 child_process.spawn');
     } finally {
       if (rtSpy) await rtSpy.shutdown({ disposeWindows: false });
@@ -295,17 +276,17 @@ test('非法协议拒绝: live-host.js 与 sidecars/panel/main.mjs 均在协议�
         stateDir: tmpState
       });
       const authHeaders = { 'x-sidecar-token': rt.standaloneToken };
-      const badUrls = ['javascript:alert(1)', 'file:///C:/Windows/system.ini', 'ftp://example.com'];
+      const badUrls = [
+        'javascript:alert(1)',
+        'file:///C:/Windows/system.ini',
+        'ftp://example.com'
+      ];
 
       for (const badUrl of badUrls) {
         const lhRes = await srv.post('/open-external', { url: badUrl });
         assert.equal(lhRes.status, 200);
         assert.equal(lhRes.json.ok, false, `live-host 必须拒绝非法协议: ${badUrl}`);
-        assert.equal(
-          lhRes.json.blockedInTestMode,
-          undefined,
-          `非法协议应被白名单拒绝而非测试态拦截: ${badUrl}`
-        );
+        assert.equal(lhRes.json.blockedInTestMode, undefined, `非法协议应被白名单拒绝而非测试态拦截: ${badUrl}`);
         assert.match(String(lhRes.json.error || ''), /http\/https/);
 
         const scRes = await postJson({
@@ -316,11 +297,7 @@ test('非法协议拒绝: live-host.js 与 sidecars/panel/main.mjs 均在协议�
         });
         assert.equal(scRes.status, 200);
         assert.equal(scRes.json.ok, false, `sidecar 必须拒绝非法协议: ${badUrl}`);
-        assert.equal(
-          scRes.json.blockedInTestMode,
-          undefined,
-          `sidecar 非法协议应被白名单拒绝而非测试态拦截: ${badUrl}`
-        );
+        assert.equal(scRes.json.blockedInTestMode, undefined, `sidecar 非法协议应被白名单拒绝而非测试态拦截: ${badUrl}`);
         assert.match(String(scRes.json.error || ''), /http\/https/);
       }
 
@@ -361,12 +338,8 @@ test('生产环境兼容性验证: 注入受控 fake _spawnExternal 并在无测
       const record = { cmd, args, opts, unrefCalled: false, errorListenerAttached: false };
       fakeCalls.push(record);
       return {
-        on(ev) {
-          if (ev === 'error') record.errorListenerAttached = true;
-        },
-        unref() {
-          record.unrefCalled = true;
-        }
+        on(ev) { if (ev === 'error') record.errorListenerAttached = true; },
+        unref() { record.unrefCalled = true; }
       };
     };
 

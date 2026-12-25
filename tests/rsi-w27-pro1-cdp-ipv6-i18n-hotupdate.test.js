@@ -46,9 +46,9 @@ function performWsHandshake(socket, rawChunk, onUpgraded) {
     .digest('base64');
   socket.write(
     'HTTP/1.1 101 Switching Protocols\r\n' +
-      'Upgrade: websocket\r\n' +
-      'Connection: Upgrade\r\n' +
-      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    'Upgrade: websocket\r\n' +
+    'Connection: Upgrade\r\n' +
+    `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
   );
   if (typeof onUpgraded === 'function') onUpgraded();
 }
@@ -62,7 +62,7 @@ async function startServerOnHost(t, host, handler) {
       resolve();
     });
   });
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.after(() => new Promise(resolve => server.close(resolve)));
   return { server, port: server.address().port };
 }
 
@@ -70,7 +70,7 @@ function createMockHttpGetResponse(opts, cb, responder) {
   const req = new EventEmitter();
   req.destroyed = false;
   req.setTimeout = () => req;
-  req.destroy = (err) => {
+  req.destroy = err => {
     if (req.destroyed) return;
     req.destroyed = true;
     if (err) queueMicrotask(() => req.emit('error', err));
@@ -85,9 +85,7 @@ function createMockHttpGetResponse(opts, cb, responder) {
     const res = new EventEmitter();
     res.statusCode = outcome.statusCode ?? 200;
     res.destroyed = false;
-    res.destroy = () => {
-      res.destroyed = true;
-    };
+    res.destroy = () => { res.destroyed = true; };
     if (typeof cb === 'function') cb(res);
     queueMicrotask(() => {
       if (req.destroyed || res.destroyed) return;
@@ -107,19 +105,14 @@ test('R27-01A: fetchJsonList 与 discoverAntigravityCdp 支持仅监听 IPv6 ::1
   assert.equal(v4Pages[0].id, 'v4-only');
   await assert.rejects(
     () => localApi.fetchJsonList(v4Started.port, 3000, { maxResponseBytes: 8 }),
-    (err) => err.code === 'ERR_HTTP_RESPONSE_TOO_LARGE'
+    err => err.code === 'ERR_HTTP_RESPONSE_TOO_LARGE'
   );
 
   const dialLog = [];
   const fakePort = 59227;
   t.mock.method(http, 'get', (opts, cb) => {
-    dialLog.push({
-      hostname: opts.hostname,
-      port: opts.port,
-      family: opts.family,
-      path: opts.path
-    });
-    return createMockHttpGetResponse(opts, cb, (reqOpts) => {
+    dialLog.push({ hostname: opts.hostname, port: opts.port, family: opts.family, path: opts.path });
+    return createMockHttpGetResponse(opts, cb, reqOpts => {
       if (reqOpts.hostname === '127.0.0.1') {
         const err = new Error('connect ECONNREFUSED 127.0.0.1');
         err.code = 'ECONNREFUSED';
@@ -148,31 +141,19 @@ test('R27-01A: fetchJsonList 与 discoverAntigravityCdp 支持仅监听 IPv6 ::1
   const fallbackPages = await localApi.fetchJsonList(fakePort, 3000);
   assert.equal(fallbackPages.length, 1);
   assert.equal(fallbackPages[0].id, 'v6-page-1');
-  assert.deepEqual(
-    dialLog.map((item) => item.hostname),
-    ['127.0.0.1', '::1']
-  );
-  assert.deepEqual(
-    dialLog.map((item) => item.family),
-    [4, 6]
-  );
+  assert.deepEqual(dialLog.map(item => item.hostname), ['127.0.0.1', '::1']);
+  assert.deepEqual(dialLog.map(item => item.family), [4, 6]);
 
   dialLog.length = 0;
   const explicitBare = await localApi.fetchJsonList(fakePort, 3000, { host: '::1' });
   assert.equal(explicitBare.length, 1);
   assert.equal(explicitBare[0].id, 'v6-page-1');
-  assert.deepEqual(
-    dialLog.map((item) => item.hostname),
-    ['::1']
-  );
+  assert.deepEqual(dialLog.map(item => item.hostname), ['::1']);
 
   dialLog.length = 0;
   const explicitBracket = await localApi.fetchJsonList(fakePort, 3000, { hostname: '[::1]' });
   assert.equal(explicitBracket.length, 1);
-  assert.deepEqual(
-    dialLog.map((item) => item.hostname),
-    ['::1']
-  );
+  assert.deepEqual(dialLog.map(item => item.hostname), ['::1']);
 
   await assert.rejects(
     () => localApi.fetchJsonList(fakePort, 1000, { host: 'example.com' }),
@@ -187,10 +168,7 @@ test('R27-01A: fetchJsonList 与 discoverAntigravityCdp 支持仅监听 IPv6 ::1
   });
   assert.equal(discovered.port, fakePort);
   assert.equal(discovered.page.id, 'v6-page-1');
-  assert.deepEqual(
-    dialLog.map((item) => item.hostname),
-    ['127.0.0.1', '::1']
-  );
+  assert.deepEqual(dialLog.map(item => item.hostname), ['127.0.0.1', '::1']);
 });
 
 test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回环回退及显式回环 host', async (t) => {
@@ -204,17 +182,12 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
   );
   fs.writeFileSync(
     path.join(daemonDir, 'ls_explicit_v6.json'),
-    JSON.stringify({
-      pid: 991002,
-      host: '::1',
-      httpPort: ipv6Port,
-      csrfToken: 'daemon-v6-explicit'
-    })
+    JSON.stringify({ pid: 991002, host: '::1', httpPort: ipv6Port, csrfToken: 'daemon-v6-explicit' })
   );
 
   const hubsDefault = localApi.discoverLiveDaemonHubs({
     daemonDir,
-    isPidAlive: (pid) => pid === 991001
+    isPidAlive: pid => pid === 991001
   });
   assert.equal(hubsDefault.length, 1);
   assert.equal(hubsDefault[0].origin, `http://127.0.0.1:${ipv6Port}`);
@@ -226,7 +199,7 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
   const hubsExplicitV6 = localApi.discoverLiveDaemonHubs({
     daemonDir,
     host: '[::1]',
-    isPidAlive: (pid) => pid === 991001
+    isPidAlive: pid => pid === 991001
   });
   assert.equal(hubsExplicitV6.length, 1);
   assert.equal(hubsExplicitV6[0].origin, `http://[::1]:${ipv6Port}`);
@@ -234,7 +207,7 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
 
   const hubsFromFileHost = localApi.discoverLiveDaemonHubs({
     daemonDir,
-    isPidAlive: (pid) => pid === 991002
+    isPidAlive: pid => pid === 991002
   });
   assert.equal(hubsFromFileHost.length, 1);
   assert.equal(hubsFromFileHost[0].origin, `http://[::1]:${ipv6Port}`);
@@ -242,7 +215,7 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
   const hubsInvalidHost = localApi.discoverLiveDaemonHubs({
     daemonDir,
     host: '192.168.1.99',
-    isPidAlive: (pid) => pid === 991001
+    isPidAlive: pid => pid === 991001
   });
   assert.deepEqual(hubsInvalidHost, []);
 
@@ -300,22 +273,19 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
     if (url === `http://[::1]:${ipv6Port}/`) {
       return {
         status: 200,
-        text: async () =>
-          '<html><script>window.__APP_CONFIG__ = {"csrfToken":"daemon-v6-secret"};</script></html>'
+        text: async () => '<html><script>window.__APP_CONFIG__ = {"csrfToken":"daemon-v6-secret"};</script></html>'
       };
     }
     if (url === `https://[::1]:${ipv6Port}/`) {
       return {
         status: 200,
-        text: async () =>
-          '<html><script>window.__APP_CONFIG__ = {"csrfToken":"boot-tok"};</script></html>'
+        text: async () => '<html><script>window.__APP_CONFIG__ = {"csrfToken":"boot-tok"};</script></html>'
       };
     }
     if (url.endsWith('/GetUserStatus')) {
       return {
         status: 200,
-        text: async () =>
-          JSON.stringify({ ok: true, token: init?.headers?.['x-codeium-csrf-token'] })
+        text: async () => JSON.stringify({ ok: true, token: init?.headers?.['x-codeium-csrf-token'] })
       };
     }
     return { status: 404, text: async () => 'not found' };
@@ -325,7 +295,7 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
     daemonDir,
     appDataDir: daemonDir,
     probeTimeoutMs: 500,
-    isPidAlive: (pid) => pid === 991001,
+    isPidAlive: pid => pid === 991001,
     sessionFetch: ipv6OnlyFetch
   });
   assert.equal(daemonClient.origin, `http://[::1]:${ipv6Port}`);
@@ -352,8 +322,8 @@ test('R27-01B: discoverLiveDaemonHubs 与 loadHostAuthBootstrap 支持双栈回�
 });
 
 test('R27-01C: connectCdpWebSocket 未闭合残片遇到新数据帧自动清空防污染且全部超时 timer 调用 unref', async (t) => {
-  const srv = net.createServer((socket) => {
-    socket.once('data', (chunk) => {
+  const srv = net.createServer(socket => {
+    socket.once('data', chunk => {
       performWsHandshake(socket, chunk, () => {
         setTimeout(() => {
           const frames = Buffer.concat([
@@ -369,21 +339,16 @@ test('R27-01C: connectCdpWebSocket 未闭合残片遇到新数据帧自动清空
       });
     });
   });
-  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise((resolve) => srv.close(resolve)));
+  await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => srv.close(resolve)));
   const port = srv.address().port;
 
-  const ws = await localApi.connectCdpWebSocket(`ws://127.0.0.1:${port}/devtools/page/frag`, {
-    timeoutMs: 3000
-  });
+  const ws = await localApi.connectCdpWebSocket(`ws://127.0.0.1:${port}/devtools/page/frag`, { timeoutMs: 3000 });
   const received = [];
   await new Promise((resolve, reject) => {
-    const guard = setTimeout(
-      () => reject(new Error(`timeout receiving frames, got ${received.length}`)),
-      3000
-    );
+    const guard = setTimeout(() => reject(new Error(`timeout receiving frames, got ${received.length}`)), 3000);
     guard.unref();
-    ws.addEventListener('message', (ev) => {
+    ws.addEventListener('message', ev => {
       received.push(JSON.parse(ev.data));
       if (received.length === 2) {
         clearTimeout(guard);
@@ -408,11 +373,7 @@ test('R27-01C: connectCdpWebSocket 未闭合残片遇到新数据帧自动清空
   }
   assert.ok(globalTimeouts.length >= 5);
   for (const item of globalTimeouts) {
-    assert.match(
-      item.block,
-      /unref(?:\?\.)?\s*\(/,
-      `line ${item.line} setTimeout must call unref()`
-    );
+    assert.match(item.block, /unref(?:\?\.)?\s*\(/, `line ${item.line} setTimeout must call unref()`);
   }
 });
 
@@ -512,31 +473,13 @@ test('R27-02B: isLoopbackWsUrl 同时放行本机回环 ws 与 wss 并拒绝非�
 
   const targets = liveI18n.collectLocalizationTargets({
     pages: [
-      {
-        id: 'ws-v4',
-        type: 'page',
-        url: 'http://127.0.0.1:41000/',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/ws-v4'
-      },
-      {
-        id: 'wss-v6',
-        type: 'page',
-        url: 'https://[::1]:41000/',
-        webSocketDebuggerUrl: 'wss://[::1]:58321/devtools/page/wss-v6'
-      },
-      {
-        id: 'wss-remote',
-        type: 'page',
-        url: 'https://example.com/',
-        webSocketDebuggerUrl: 'wss://example.com:58321/devtools/page/remote'
-      }
+      { id: 'ws-v4', type: 'page', url: 'http://127.0.0.1:41000/', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/ws-v4' },
+      { id: 'wss-v6', type: 'page', url: 'https://[::1]:41000/', webSocketDebuggerUrl: 'wss://[::1]:58321/devtools/page/wss-v6' },
+      { id: 'wss-remote', type: 'page', url: 'https://example.com/', webSocketDebuggerUrl: 'wss://example.com:58321/devtools/page/remote' }
     ],
     allPages: []
   });
-  assert.deepEqual(
-    targets.map((item) => item.id),
-    ['ws-v4', 'wss-v6']
-  );
+  assert.deepEqual(targets.map(item => item.id), ['ws-v4', 'wss-v6']);
 });
 
 test('R27-02C: probeRuntimeI18nTargets 2500ms 短期探测缓存在切换语言或品牌标题后立即穿透重检', async (t) => {
@@ -544,18 +487,15 @@ test('R27-02C: probeRuntimeI18nTargets 2500ms 短期探测缓存在切换语言�
   const stateDir = makeTempDir('acv-r27-i18n-state-');
   t.after(() => fs.rmSync(stateDir, { recursive: true, force: true }));
 
-  saveModulesConfig(
-    {
-      modules: {
-        chinese: {
-          enabled: true,
-          language: 'zh-CN',
-          brandTitle: 'english'
-        }
+  saveModulesConfig({
+    modules: {
+      chinese: {
+        enabled: true,
+        language: 'zh-CN',
+        brandTitle: 'english'
       }
-    },
-    { stateDir }
-  );
+    }
+  }, { stateDir });
 
   let opened = 0;
   let windowConfig = { enabled: true, language: 'zh-CN', brandTitle: 'english' };
@@ -604,18 +544,15 @@ test('R27-02C: probeRuntimeI18nTargets 2500ms 短期探测缓存在切换语言�
   assert.equal(p2.activeTargets, 1);
   assert.equal(opened, 1);
 
-  saveModulesConfig(
-    {
-      modules: {
-        chinese: {
-          enabled: true,
-          language: 'zh-CN',
-          brandTitle: 'translated'
-        }
+  saveModulesConfig({
+    modules: {
+      chinese: {
+        enabled: true,
+        language: 'zh-CN',
+        brandTitle: 'translated'
       }
-    },
-    { stateDir }
-  );
+    }
+  }, { stateDir });
 
   const p3 = await liveI18n.probeRuntimeI18nTargets({
     stateDir,

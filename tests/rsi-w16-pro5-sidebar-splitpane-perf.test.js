@@ -21,34 +21,16 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
   let nextTimerId = 1;
 
   function makeClassList(el) {
-    const getSet = () =>
-      new Set(
-        String(el.className || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    const save = (set) => {
-      el.className = Array.from(set).join(' ');
-    };
+    const getSet = () => new Set(String(el.className || '').split(/\s+/).filter(Boolean));
+    const save = (set) => { el.className = Array.from(set).join(' '); };
     return {
-      add(...cls) {
-        const s = getSet();
-        cls.forEach((c) => c && s.add(c));
-        save(s);
-      },
-      remove(...cls) {
-        const s = getSet();
-        cls.forEach((c) => s.delete(c));
-        save(s);
-      },
-      contains(c) {
-        return getSet().has(c);
-      },
+      add(...cls) { const s = getSet(); cls.forEach((c) => c && s.add(c)); save(s); },
+      remove(...cls) { const s = getSet(); cls.forEach((c) => s.delete(c)); save(s); },
+      contains(c) { return getSet().has(c); },
       toggle(c, force) {
         const s = getSet();
         const next = force === undefined ? !s.has(c) : Boolean(force);
-        if (next) s.add(c);
-        else s.delete(c);
+        if (next) s.add(c); else s.delete(c);
         save(s);
         return next;
       }
@@ -74,7 +56,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
     let m;
     while ((m = attrRe.exec(rest)) !== null) {
       const k = m[1].trim();
-      const val = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+      const val = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
       const actual = el.getAttribute(k);
       if (val === undefined) {
         if (actual === null) return false;
@@ -91,10 +73,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
   }
 
   function matchesSelector(el, selector) {
-    const parts = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const tokens = part.split(/\s+/).filter(Boolean);
       if (tokens.length === 1) {
@@ -129,32 +108,18 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
       style: {},
       dataset: {},
       parentElement: null,
-      get parentNode() {
-        return this.parentElement;
-      },
-      get children() {
-        return children;
-      },
-      get childNodes() {
-        return children;
-      },
-      get childElementCount() {
-        return children.length;
-      },
-      get firstChild() {
-        return children[0] || null;
-      },
-      get firstElementChild() {
-        return children[0] || null;
-      },
-      get lastChild() {
-        return children[children.length - 1] || null;
-      },
+      get parentNode() { return this.parentElement; },
+      get children() { return children; },
+      get childNodes() { return children; },
+      get childElementCount() { return children.length; },
+      get firstChild() { return children[0] || null; },
+      get firstElementChild() { return children[0] || null; },
+      get lastChild() { return children[children.length - 1] || null; },
       get nextSibling() {
         if (!this.parentElement) return null;
         const arr = this.parentElement.children;
         const idx = arr.indexOf(this);
-        return idx >= 0 ? arr[idx + 1] || null : null;
+        return idx >= 0 ? (arr[idx + 1] || null) : null;
       },
       get previousSibling() {
         if (!this.parentElement) return null;
@@ -187,9 +152,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
           children.length = 0;
         }
       },
-      get innerHTML() {
-        return this._innerHTML || '';
-      },
+      get innerHTML() { return this._innerHTML || ''; },
       setAttribute(k, v) {
         const key = String(k);
         const val = String(v);
@@ -287,14 +250,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
         listeners.get(type)?.delete(fn);
       },
       dispatchEvent(ev) {
-        const evt = {
-          target: this,
-          currentTarget: this,
-          preventDefault() {},
-          stopPropagation() {},
-          stopImmediatePropagation() {},
-          ...ev
-        };
+        const evt = { target: this, currentTarget: this, preventDefault() { }, stopPropagation() { }, stopImmediatePropagation() { }, ...ev };
         for (const fn of Array.from(listeners.get(evt.type) || [])) fn(evt);
         return true;
       },
@@ -315,12 +271,8 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
       this.observing = false;
       observers.push(this);
     }
-    observe() {
-      this.observing = true;
-    }
-    disconnect() {
-      this.observing = false;
-    }
+    observe() { this.observing = true; }
+    disconnect() { this.observing = false; }
     trigger(records) {
       if (this.observing) this.cb(records);
     }
@@ -518,9 +470,7 @@ test('R16-09a: sidebar-quick-pin 双栏右栏深层流式吐字 120Hz 零重扫�
   t.after(() => ctrl.dispose());
   assert.equal(h.observers.length, 1);
 
-  h.observers[0].trigger([
-    { type: 'childList', target: leftConv, addedNodes: [], removedNodes: [] }
-  ]);
+  h.observers[0].trigger([{ type: 'childList', target: leftConv, addedNodes: [], removedNodes: [] }]);
   h.resetMetrics();
 
   for (let i = 0; i < 120; i += 1) {
@@ -528,14 +478,12 @@ test('R16-09a: sidebar-quick-pin 双栏右栏深层流式吐字 120Hz 零重扫�
     const tokenInner = h.doc.createElement('span');
     tokenInner.textContent = `tok-${i}`;
     tokenWrapper.appendChild(tokenInner);
-    h.observers[0].trigger([
-      {
-        type: 'childList',
-        target: rightDeepCode,
-        addedNodes: [tokenWrapper],
-        removedNodes: []
-      }
-    ]);
+    h.observers[0].trigger([{
+      type: 'childList',
+      target: rightDeepCode,
+      addedNodes: [tokenWrapper],
+      removedNodes: []
+    }]);
   }
   const m1 = h.getMetrics();
   assert.equal(
@@ -556,14 +504,12 @@ test('R16-09a: sidebar-quick-pin 双栏右栏深层流式吐字 120Hz 零重扫�
     const cellBox = h.doc.createElement('div');
     const inner = h.doc.createElement('span');
     cellBox.appendChild(inner);
-    h.observers[0].trigger([
-      {
-        type: 'childList',
-        target: extremeDeepCell,
-        addedNodes: [cellBox],
-        removedNodes: []
-      }
-    ]);
+    h.observers[0].trigger([{
+      type: 'childList',
+      target: extremeDeepCell,
+      addedNodes: [cellBox],
+      removedNodes: []
+    }]);
   }
   const m2 = h.getMetrics();
   assert.equal(
@@ -575,14 +521,12 @@ test('R16-09a: sidebar-quick-pin 双栏右栏深层流式吐字 120Hz 零重扫�
 
   const newRow = h.makeSidebarRow('new-row-1', 'Added Row');
   sidebarList.appendChild(newRow);
-  h.observers[0].trigger([
-    {
-      type: 'childList',
-      target: sidebarList,
-      addedNodes: [newRow],
-      removedNodes: []
-    }
-  ]);
+  h.observers[0].trigger([{
+    type: 'childList',
+    target: sidebarList,
+    addedNodes: [newRow],
+    removedNodes: []
+  }]);
   assert.equal(ctrl.getPerfStats().pendingCount, 1, '侧边栏内部新增行必须正常进入增量同步队列');
   assert.equal(ctrl.getPerfStats().rafScheduled, true);
 
@@ -598,9 +542,7 @@ test('R16-09a: sidebar-quick-pin 双栏右栏深层流式吐字 120Hz 零重扫�
   });
   ctrlNoSb.start();
   t.after(() => ctrlNoSb.dispose());
-  hNoSidebar.observers[0].trigger([
-    { type: 'childList', target: leftOnly, addedNodes: [], removedNodes: [] }
-  ]);
+  hNoSidebar.observers[0].trigger([{ type: 'childList', target: leftOnly, addedNodes: [], removedNodes: [] }]);
 
   const rightLate = hNoSidebar.doc.createElement('div');
   rightLate.setAttribute('data-testid', 'conversation-view');
@@ -610,18 +552,14 @@ test('R16-09a: sidebar-quick-pin 双栏右栏深层流式吐字 120Hz 零重扫�
 
   const chunk = hNoSidebar.doc.createElement('div');
   chunk.appendChild(hNoSidebar.doc.createElement('span'));
-  hNoSidebar.observers[0].trigger([
-    {
-      type: 'childList',
-      target: deep28,
-      addedNodes: [chunk],
-      removedNodes: []
-    }
-  ]);
+  hNoSidebar.observers[0].trigger([{
+    type: 'childList',
+    target: deep28,
+    addedNodes: [chunk],
+    removedNodes: []
+  }]);
   assert.equal(
-    hNoSidebar
-      .getMetrics()
-      .querySelectorAllCalls.filter((s) => s.includes('conversation-row-sidebar')).length,
+    hNoSidebar.getMetrics().querySelectorAllCalls.filter((s) => s.includes('conversation-row-sidebar')).length,
     0,
     '无侧边栏容器时 28 层深右栏节点应命中放宽至 32 层的祖先回溯短路'
   );
@@ -649,30 +587,24 @@ test('R16-09b: sidebar-status 双栏右栏深层流式吐字 120Hz 短路与无�
     lang: 'zh-CN',
     iconEnabled: true,
     filterBarEnabled: true,
-    readStatusMap: () => ({
-      'left-2': { status: 'in_progress', updatedAt: 1000, source: 'manual' }
-    })
+    readStatusMap: () => ({ 'left-2': { status: 'in_progress', updatedAt: 1000, source: 'manual' } })
   });
   ctrl.start();
   t.after(() => ctrl.dispose());
   assert.equal(h.observers.length, 1);
 
-  h.observers[0].trigger([
-    { type: 'childList', target: leftConv, addedNodes: [], removedNodes: [] }
-  ]);
+  h.observers[0].trigger([{ type: 'childList', target: leftConv, addedNodes: [], removedNodes: [] }]);
   h.resetMetrics();
 
   for (let i = 0; i < 120; i += 1) {
     const wrap = h.doc.createElement('div');
     wrap.appendChild(h.doc.createElement('span'));
-    h.observers[0].trigger([
-      {
-        type: 'childList',
-        target: rightDeep36,
-        addedNodes: [wrap],
-        removedNodes: []
-      }
-    ]);
+    h.observers[0].trigger([{
+      type: 'childList',
+      target: rightDeep36,
+      addedNodes: [wrap],
+      removedNodes: []
+    }]);
   }
   const m = h.getMetrics();
   assert.equal(
@@ -685,37 +617,23 @@ test('R16-09b: sidebar-status 双栏右栏深层流式吐字 120Hz 短路与无�
 
   const addedRow = h.makeSidebarRow('right-2', 'Right');
   sidebarList.appendChild(addedRow);
-  h.observers[0].trigger([
-    {
-      type: 'childList',
-      target: sidebarList,
-      addedNodes: [addedRow],
-      removedNodes: []
-    }
-  ]);
+  h.observers[0].trigger([{
+    type: 'childList',
+    target: sidebarList,
+    addedNodes: [addedRow],
+    removedNodes: []
+  }]);
   assert.equal(ctrl.getPerfStats().pendingCount, 1);
   assert.equal(ctrl.getPerfStats().rafScheduled, true);
 });
 
 test('R16-09c: sidebar-quick-pin 与 sidebar-status 移除纯 Shift 释放扫描，大写/标点打字零 getComputedStyle 重排，Control/Meta/Alt 释放保持自愈', (t) => {
-  assert.equal(
-    AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Shift', code: 'ShiftLeft' }),
-    false
-  );
-  assert.equal(
-    AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Shift', code: 'ShiftRight' }),
-    false
-  );
+  assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Shift', code: 'ShiftLeft' }), false);
+  assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Shift', code: 'ShiftRight' }), false);
   assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: '', code: 'ShiftLeft' }), false);
   assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: '', code: 'ShiftRight' }), false);
-  assert.equal(
-    AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Control', code: 'ControlLeft' }),
-    true
-  );
-  assert.equal(
-    AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Meta', code: 'MetaRight' }),
-    true
-  );
+  assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Control', code: 'ControlLeft' }), true);
+  assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Meta', code: 'MetaRight' }), true);
   assert.equal(AGSidebarQuickPin.isModifierKeyReleaseEvent({ key: 'Alt', code: 'AltLeft' }), true);
 
   const h1 = createDomHarness();
@@ -733,37 +651,15 @@ test('R16-09c: sidebar-quick-pin 与 sidebar-status 移除纯 Shift 释放扫描
   t.after(() => qpCtrl.dispose());
   h1.resetMetrics();
 
-  h1.win.dispatchEvent({
-    type: 'keyup',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    ctrlKey: false,
-    metaKey: false
-  });
-  h1.win.dispatchEvent({
-    type: 'keyup',
-    key: 'Shift',
-    code: 'ShiftRight',
-    ctrlKey: false,
-    metaKey: false
-  });
-  assert.equal(
-    h1.getMetrics().getComputedStyleCalls,
-    0,
-    'quick-pin 松开 Shift 不得触发 getComputedStyle 同步重排'
-  );
+  h1.win.dispatchEvent({ type: 'keyup', key: 'Shift', code: 'ShiftLeft', ctrlKey: false, metaKey: false });
+  h1.win.dispatchEvent({ type: 'keyup', key: 'Shift', code: 'ShiftRight', ctrlKey: false, metaKey: false });
+  assert.equal(h1.getMetrics().getComputedStyleCalls, 0, 'quick-pin 松开 Shift 不得触发 getComputedStyle 同步重排');
   assert.equal(
     h1.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
     0
   );
 
-  h1.win.dispatchEvent({
-    type: 'keyup',
-    key: 'Alt',
-    code: 'AltLeft',
-    ctrlKey: false,
-    metaKey: false
-  });
+  h1.win.dispatchEvent({ type: 'keyup', key: 'Alt', code: 'AltLeft', ctrlKey: false, metaKey: false });
   assert.equal(
     h1.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
     1,
@@ -789,37 +685,15 @@ test('R16-09c: sidebar-quick-pin 与 sidebar-status 移除纯 Shift 释放扫描
   t.after(() => stCtrl.dispose());
   h2.resetMetrics();
 
-  h2.win.dispatchEvent({
-    type: 'keyup',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    ctrlKey: false,
-    metaKey: false
-  });
-  h2.win.dispatchEvent({
-    type: 'keyup',
-    key: 'Shift',
-    code: 'ShiftRight',
-    ctrlKey: false,
-    metaKey: false
-  });
-  assert.equal(
-    h2.getMetrics().getComputedStyleCalls,
-    0,
-    'sidebar-status 松开 Shift 不得触发 getComputedStyle 同步重排'
-  );
+  h2.win.dispatchEvent({ type: 'keyup', key: 'Shift', code: 'ShiftLeft', ctrlKey: false, metaKey: false });
+  h2.win.dispatchEvent({ type: 'keyup', key: 'Shift', code: 'ShiftRight', ctrlKey: false, metaKey: false });
+  assert.equal(h2.getMetrics().getComputedStyleCalls, 0, 'sidebar-status 松开 Shift 不得触发 getComputedStyle 同步重排');
   assert.equal(
     h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
     0
   );
 
-  h2.win.dispatchEvent({
-    type: 'keyup',
-    key: 'Control',
-    code: 'ControlRight',
-    ctrlKey: false,
-    metaKey: false
-  });
+  h2.win.dispatchEvent({ type: 'keyup', key: 'Control', code: 'ControlRight', ctrlKey: false, metaKey: false });
   assert.equal(
     h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
     1,
@@ -828,9 +702,7 @@ test('R16-09c: sidebar-quick-pin 与 sidebar-status 移除纯 Shift 释放扫描
 });
 
 test('R16-10a: sidebar-status navigateToConversation 与 sidebar-recent navigateToSession 双栏分屏无损跳转', () => {
-  const h1 = createDomHarness(
-    'https://app.local/c/conv-left+conv-right?focused=conv-right&project=proj-a'
-  );
+  const h1 = createDomHarness('https://app.local/c/conv-left+conv-right?focused=conv-right&project=proj-a');
   const routerCalls = [];
   const fakeRouter = {
     state: {
@@ -845,42 +717,26 @@ test('R16-10a: sidebar-status navigateToConversation 与 sidebar-recent navigate
     }
   };
 
-  assert.equal(
-    AGSidebarStatus.navigateToConversation(h1.doc, h1.win, 'conv-target', { router: fakeRouter }),
-    true
-  );
+  assert.equal(AGSidebarStatus.navigateToConversation(h1.doc, h1.win, 'conv-target', { router: fakeRouter }), true);
   assert.equal(routerCalls.length, 1);
   assert.equal(routerCalls[0].to, '/c/$cascadeId');
-  assert.equal(
-    routerCalls[0].params.cascadeId,
-    'conv-left+conv-target',
-    '未打开会话仅替换当前 focused 窗格，保留左栏'
+  assert.equal(routerCalls[0].params.cascadeId, 'conv-left+conv-target', '未打开会话仅替换当前 focused 窗格，保留左栏');
+  assert.deepEqual(
+    routerCalls[0].search({ focused: 'conv-right', project: 'proj-a' }),
+    { focused: 'conv-target', project: 'proj-a' }
   );
-  assert.deepEqual(routerCalls[0].search({ focused: 'conv-right', project: 'proj-a' }), {
-    focused: 'conv-target',
-    project: 'proj-a'
-  });
 
-  assert.equal(
-    AGSidebarStatus.navigateToConversation(h1.doc, h1.win, 'conv-left', { router: fakeRouter }),
-    true
-  );
+  assert.equal(AGSidebarStatus.navigateToConversation(h1.doc, h1.win, 'conv-left', { router: fakeRouter }), true);
   assert.equal(routerCalls.length, 2);
-  assert.equal(
-    routerCalls[1].params.cascadeId,
-    'conv-left+conv-right',
-    '目标会话已在左栏时不得覆盖双栏，仅切换 focused'
+  assert.equal(routerCalls[1].params.cascadeId, 'conv-left+conv-right', '目标会话已在左栏时不得覆盖双栏，仅切换 focused');
+  assert.deepEqual(
+    routerCalls[1].search({ focused: 'conv-right', project: 'proj-a' }),
+    { focused: 'conv-left', project: 'proj-a' }
   );
-  assert.deepEqual(routerCalls[1].search({ focused: 'conv-right', project: 'proj-a' }), {
-    focused: 'conv-left',
-    project: 'proj-a'
-  });
 
   const h2 = createDomHarness('https://app.local/c/conv-left+_new?focused=_new');
   let popstateCount = 0;
-  h2.win.addEventListener('popstate', () => {
-    popstateCount += 1;
-  });
+  h2.win.addEventListener('popstate', () => { popstateCount += 1; });
 
   assert.equal(AGSidebarStatus.navigateToConversation(h2.doc, h2.win, 'conv-fresh', null), true);
   assert.equal(h2.win.location.pathname, '/c/conv-left+conv-fresh');
@@ -890,11 +746,7 @@ test('R16-10a: sidebar-status navigateToConversation 与 sidebar-recent navigate
   assert.equal(AGSidebarStatus.navigateToConversation(h2.doc, h2.win, 'conv-left', null), true);
   assert.equal(h2.win.location.pathname, '/c/conv-left+conv-fresh');
   assert.equal(h2.win.location.search, '?focused=conv-left');
-  assert.equal(
-    popstateCount,
-    2,
-    '仅切换 focused 参数时 pathname 相同也必须 pushState 并派发 popstate'
-  );
+  assert.equal(popstateCount, 2, '仅切换 focused 参数时 pathname 相同也必须 pushState 并派发 popstate');
 
   const h3 = createDomHarness('https://app.local/c/conv-single');
   assert.equal(AGSidebarStatus.navigateToConversation(h3.doc, h3.win, 'conv-next', null), true);
@@ -909,9 +761,7 @@ test('R16-10a: sidebar-status navigateToConversation 与 sidebar-recent navigate
   hRecent.doc.body.appendChild(recentWrap);
 
   const recentPopstates = [];
-  hRecent.win.addEventListener('popstate', () =>
-    recentPopstates.push(hRecent.win.location.pathname + hRecent.win.location.search)
-  );
+  hRecent.win.addEventListener('popstate', () => recentPopstates.push(hRecent.win.location.pathname + hRecent.win.location.search));
 
   const savedGlobalStatus = globalThis.AGSidebarStatus;
   globalThis.AGSidebarStatus = undefined;
@@ -933,9 +783,7 @@ test('R16-10a: sidebar-status navigateToConversation 与 sidebar-recent navigate
     recentCtrl.start();
 
     const recentRows = Array.from(hRecent.doc.querySelectorAll('[data-ag-recent-row="true"]'));
-    const unmountedBtn = recentRows.find(
-      (r) => r.getAttribute('data-cascade-id') === 'sess-unmounted'
-    );
+    const unmountedBtn = recentRows.find((r) => r.getAttribute('data-cascade-id') === 'sess-unmounted');
     const rightBtn = recentRows.find((r) => r.getAttribute('data-cascade-id') === 'sess-right');
     assert.ok(unmountedBtn, '最近会话应渲染未挂载于虚拟滚动列表的会话行');
     assert.ok(rightBtn, '最近会话应渲染右栏会话行');
@@ -1005,17 +853,16 @@ test('R16-10a: sidebar-status navigateToConversation 与 sidebar-recent navigate
     readStatusMap: () => ({})
   });
   recentRouterCtrl.start();
-  const paneCBtn = Array.from(
-    hRecentRouter.doc.querySelectorAll('[data-ag-recent-row="true"]')
-  ).find((r) => r.getAttribute('data-cascade-id') === 'pane-c');
+  const paneCBtn = Array.from(hRecentRouter.doc.querySelectorAll('[data-ag-recent-row="true"]'))
+    .find((r) => r.getAttribute('data-cascade-id') === 'pane-c');
   assert.ok(paneCBtn, '最近会话应渲染未挂载会话 pane-c');
   paneCBtn.click();
   assert.equal(recentRouterCalls.length, 1);
   assert.equal(recentRouterCalls[0].params.cascadeId, 'pane-a+pane-c');
-  assert.deepEqual(recentRouterCalls[0].search({ focused: 'pane-b', project: 'proj-r' }), {
-    focused: 'pane-c',
-    project: 'proj-r'
-  });
+  assert.deepEqual(
+    recentRouterCalls[0].search({ focused: 'pane-b', project: 'proj-r' }),
+    { focused: 'pane-c', project: 'proj-r' }
+  );
   recentRouterCtrl.dispose();
 });
 
@@ -1065,13 +912,12 @@ test('R16-10b: sidebar-status applyFilterToRows 完整状态签名增量广播�
     enabled: true,
     limit: 5,
     readStatusMap: () => statusMap,
-    getCollectorSessionMeta: () =>
-      new Map([
-        ['s1', { title: 'One', updatedAt: 4000 }],
-        ['s2', { title: 'Two', updatedAt: 3000 }],
-        ['s3', { title: 'Three', updatedAt: 2000 }],
-        ['s4', { title: 'Four', updatedAt: 1000 }]
-      ])
+    getCollectorSessionMeta: () => new Map([
+      ['s1', { title: 'One', updatedAt: 4000 }],
+      ['s2', { title: 'Two', updatedAt: 3000 }],
+      ['s3', { title: 'Three', updatedAt: 2000 }],
+      ['s4', { title: 'Four', updatedAt: 1000 }]
+    ])
   });
 
   statusCtrl.start();
@@ -1082,10 +928,7 @@ test('R16-10b: sidebar-status applyFilterToRows 完整状态签名增量广播�
   });
 
   const recentSectionBefore = h.doc.querySelector('[data-testid="ag-sidebar-recent-section"]');
-  assert.ok(
-    recentSectionBefore && recentSectionBefore.hidden === false,
-    '初始未筛选时最近会话区应正常显示'
-  );
+  assert.ok(recentSectionBefore && recentSectionBefore.hidden === false, '初始未筛选时最近会话区应正常显示');
 
   broadcastEvents.length = 0;
   statusCtrl.setSelectedStatuses(['in_progress']);
@@ -1094,10 +937,7 @@ test('R16-10b: sidebar-status applyFilterToRows 完整状态签名增量广播�
   assert.equal(broadcastEvents[0].count, 3);
 
   const recentSectionYielded = h.doc.querySelector('[data-testid="ag-sidebar-recent-section"]');
-  assert.ok(
-    !recentSectionYielded || recentSectionYielded.hidden === true,
-    '筛选激活后 sidebar-recent 应退让隐藏'
-  );
+  assert.ok(!recentSectionYielded || recentSectionYielded.hidden === true, '筛选激活后 sidebar-recent 应退让隐藏');
 
   statusCtrl.syncAll();
   assert.equal(broadcastEvents.length, 1, '相同筛选状态签名重复 syncAll 不得冗余广播');
@@ -1114,16 +954,10 @@ test('R16-10b: sidebar-status applyFilterToRows 完整状态签名增量广播�
   assert.equal(broadcastEvents[2].count, 1);
 
   statusCtrl.setConfig({ filterBarEnabled: false });
-  assert.equal(
-    broadcastEvents.length,
-    4,
-    '关闭卸载筛选栏（removeFilterBar）必须可靠派发 active=false'
-  );
+  assert.equal(broadcastEvents.length, 4, '关闭卸载筛选栏（removeFilterBar）必须可靠派发 active=false');
   assert.equal(broadcastEvents[3].active, false);
 
-  const recentSectionAfterDisable = h.doc.querySelector(
-    '[data-testid="ag-sidebar-recent-section"]'
-  );
+  const recentSectionAfterDisable = h.doc.querySelector('[data-testid="ag-sidebar-recent-section"]');
   assert.ok(
     recentSectionAfterDisable && recentSectionAfterDisable.hidden === false,
     '筛选栏关闭卸载后 sidebar-recent 必须立即解除退让并恢复显示，严禁粘滞隐藏'

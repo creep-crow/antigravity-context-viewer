@@ -136,29 +136,16 @@ function createQuotaActivityEnv({
       };
       this.classList = {
         add: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => {
-            if (c) s.add(c);
-          });
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          cs.forEach((c) => { if (c) s.add(c); });
           this.className = [...s].join(' ');
         },
         remove: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           cs.forEach((c) => s.delete(c));
           this.className = [...s].join(' ');
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
       this.ownerDocument = doc;
     }
@@ -239,14 +226,7 @@ function createQuotaActivityEnv({
         stageRectReads += 1;
       }
       const w = rectWidth;
-      return {
-        width: w,
-        height: w > 0 ? 235 : 0,
-        left: 0,
-        top: 0,
-        right: w,
-        bottom: w > 0 ? 235 : 0
-      };
+      return { width: w, height: w > 0 ? 235 : 0, left: 0, top: 0, right: w, bottom: w > 0 ? 235 : 0 };
     }
     contains(other) {
       let cur = other;
@@ -266,9 +246,7 @@ function createQuotaActivityEnv({
       return nodes.filter((c) => {
         if (!tagName && !attrs.length && !classes.length) return false;
         if (tagName && c.tagName !== tagName) return false;
-        const okAttr = attrs.every(
-          ([, k, v]) => k in c.attrs && (v === undefined || c.attrs[k] === v)
-        );
+        const okAttr = attrs.every(([, k, v]) => k in c.attrs && (v === undefined || c.attrs[k] === v));
         const okCls = classes.every((cls) => c.classList.contains(cls));
         return okAttr && okCls;
       });
@@ -359,16 +337,11 @@ function createQuotaActivityEnv({
   if (withResizeObserver) sandbox.ResizeObserver = FakeResizeObserver;
 
   const context = vm.createContext(sandbox);
-  const paletteSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'chart-palette.js'),
-    'utf8'
-  );
+  const paletteSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'chart-palette.js'), 'utf8');
   const hmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'heatmap.js'), 'utf8');
   const qaSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-activity.js'), 'utf8');
   vm.runInContext(paletteSrc, context, { filename: 'chart-palette.js' });
-  vm.runInContext(hmSrc.slice(hmSrc.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, {
-    filename: 'heatmap.js'
-  });
+  vm.runInContext(hmSrc.slice(hmSrc.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, { filename: 'heatmap.js' });
   vm.runInContext(qaSrc, context, { filename: 'quota-activity.js' });
 
   const createSvgNode = (tag) => doc.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -384,10 +357,7 @@ function createQuotaActivityEnv({
   function dispatchVisibility(nextState) {
     doc.visibilityState = nextState;
     doc.hidden = nextState === 'hidden';
-    fireTrackedListeners(docListeners, 'visibilitychange', {
-      type: 'visibilitychange',
-      target: doc
-    });
+    fireTrackedListeners(docListeners, 'visibilitychange', { type: 'visibilitychange', target: doc });
   }
 
   return {
@@ -406,22 +376,12 @@ function createQuotaActivityEnv({
     countDocListeners: (t) => countActiveListeners(docListeners, t),
     countWinListeners: (t) => countActiveListeners(winListeners, t),
     countShadowListeners: (t) => countActiveListeners(shadowListeners, t),
-    fireDoc: (type, ev = {}) =>
-      fireTrackedListeners(docListeners, type, {
-        type,
-        preventDefault() {},
-        stopPropagation() {},
-        ...ev
-      }),
+    fireDoc: (type, ev = {}) => fireTrackedListeners(docListeners, type, { type, preventDefault() {}, stopPropagation() {}, ...ev }),
     dispatchCaptureChain,
     dispatchVisibility,
-    setRectWidth: (w) => {
-      rectWidth = w;
-    },
+    setRectWidth: (w) => { rectWidth = w; },
     getStageRectReads: () => stageRectReads,
-    resetStageRectReads: () => {
-      stageRectReads = 0;
-    }
+    resetStageRectReads: () => { stageRectReads = 0; }
   };
 }
 
@@ -485,23 +445,15 @@ function createPluginGateHarness() {
       parentNode: null,
       parentElement: null,
       textContent: '',
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      removeAttribute(k) { attrs.delete(k); },
       appendChild(child) {
         if (!child) return child;
         children.push(child);
@@ -536,7 +488,7 @@ function createPluginGateHarness() {
   function findById(node, id) {
     if (!node) return null;
     if (node.id === id) return node;
-    for (const ch of node.children || []) {
+    for (const ch of (node.children || [])) {
       const found = findById(ch, id);
       if (found) return found;
     }
@@ -779,7 +731,7 @@ test('R7-08 2/4: requestDay 隐藏态慢回包标记 dirtyWhileHidden 推迟重�
     wrap.replaceChildren();
     activity.drawLines(wrap, winInfo, false);
     const svg = wrap.querySelector('svg[data-qa-chart]');
-    lastRenderedViewBox = svg ? svg.getAttribute('viewBox') || '' : '';
+    lastRenderedViewBox = svg ? (svg.getAttribute('viewBox') || '') : '';
   };
 
   activity = env.context.omCreateQuotaActivity({
@@ -889,14 +841,12 @@ test('R7-08 3/4: registerPopoverDismiss 收敛为单层监听，同一事件绝�
   trigger.click();
   assert.equal(menu.hidden, false);
 
-  const totalPointerDownListeners =
-    env.countDocListeners('pointerdown') +
-    env.countWinListeners('pointerdown') +
-    env.countShadowListeners('pointerdown');
-  const totalKeyDownListeners =
-    env.countDocListeners('keydown') +
-    env.countWinListeners('keydown') +
-    env.countShadowListeners('keydown');
+  const totalPointerDownListeners = env.countDocListeners('pointerdown')
+    + env.countWinListeners('pointerdown')
+    + env.countShadowListeners('pointerdown');
+  const totalKeyDownListeners = env.countDocListeners('keydown')
+    + env.countWinListeners('keydown')
+    + env.countShadowListeners('keydown');
   assert.equal(totalPointerDownListeners, 1);
   assert.equal(totalKeyDownListeners, 1);
 
@@ -918,9 +868,7 @@ test('R7-08 3/4: registerPopoverDismiss 收敛为单层监听，同一事件绝�
   const escEv = {
     type: 'keydown',
     key: 'Escape',
-    preventDefault() {
-      escPreventCalls += 1;
-    },
+    preventDefault() { escPreventCalls += 1; },
     stopPropagation() {}
   };
   const escDispatches = env.dispatchCaptureChain('keydown', escEv);
@@ -933,9 +881,7 @@ test('R7-08 3/4: registerPopoverDismiss 收敛为单层监听，同一事件绝�
   const outsideEv = {
     type: 'pointerdown',
     target: outsideNode,
-    composedPath() {
-      return [outsideNode, env.doc, env.winObj];
-    }
+    composedPath() { return [outsideNode, env.doc, env.winObj]; }
   };
   const outsideDispatches = env.dispatchCaptureChain('pointerdown', outsideEv);
   assert.equal(outsideDispatches, 1);
@@ -1051,12 +997,8 @@ test('R7-09 1/3: pollOnce 慢轮询携带操作纪元守卫，期间手动停用
 
   gate.register('mod-core', {
     order: 10,
-    mount() {
-      mountCount += 1;
-    },
-    dispose() {
-      disposeCount += 1;
-    }
+    mount() { mountCount += 1; },
+    dispose() { disposeCount += 1; }
   });
 
   const inFlightA = gate.pollOnce();
@@ -1117,22 +1059,8 @@ test('R7-09 2/3: 禁用态 startObserving 忽略自身 kill-switch 节点与宿�
     observeTarget: h.htmlEl
   });
 
-  gate.register('mod-a', {
-    order: 10,
-    initialMounted: false,
-    mount() {},
-    dispose() {
-      disposeCalls += 1;
-    }
-  });
-  gate.register('mod-b', {
-    order: 20,
-    initialMounted: false,
-    mount() {},
-    dispose() {
-      disposeCalls += 1;
-    }
-  });
+  gate.register('mod-a', { order: 10, initialMounted: false, mount() {}, dispose() { disposeCalls += 1; } });
+  gate.register('mod-b', { order: 20, initialMounted: false, mount() {}, dispose() { disposeCalls += 1; } });
 
   const obs = h.createdObservers[0];
   assert.ok(obs);
@@ -1158,9 +1086,7 @@ test('R7-09 2/3: 禁用态 startObserving 忽略自身 kill-switch 节点与宿�
     for (let i = 0; i < 200; i++) {
       const tokenSpan = h.createEl('span');
       tokenSpan.textContent = 'tok-' + i;
-      obs.trigger([
-        { type: 'childList', target: h.bodyEl, addedNodes: [tokenSpan], removedNodes: [] }
-      ]);
+      obs.trigger([{ type: 'childList', target: h.bodyEl, addedNodes: [tokenSpan], removedNodes: [] }]);
     }
 
     assert.equal(sortCalls, 0);
@@ -1170,9 +1096,7 @@ test('R7-09 2/3: 禁用态 startObserving 忽略自身 kill-switch 节点与宿�
     killStyleEl.remove();
     h.htmlEl.removeAttribute(pluginGateMod.DISABLED_ATTR);
     for (let i = 0; i < 10; i++) {
-      obs.trigger([
-        { type: 'childList', target: h.headEl, addedNodes: [], removedNodes: [killStyleEl] }
-      ]);
+      obs.trigger([{ type: 'childList', target: h.headEl, addedNodes: [], removedNodes: [killStyleEl] }]);
     }
 
     assert.equal(h.stats().activeRafCount, 1);
@@ -1193,9 +1117,7 @@ test('R7-09 2/3: 禁用态 startObserving 忽略自身 kill-switch 节点与宿�
     order: 30,
     initialMounted: true,
     mount() {},
-    dispose() {
-      leakedDisposeCalls += 1;
-    }
+    dispose() { leakedDisposeCalls += 1; }
   });
   assert.equal(leakedDisposeCalls, 1);
 
@@ -1211,12 +1133,8 @@ test('R7-09 2/3: 禁用态 startObserving 忽略自身 kill-switch 节点与宿�
   });
   gate2.register('mod-stray', {
     order: 15,
-    mount() {
-      strayMountCalls += 1;
-    },
-    dispose() {
-      strayDisposeCalls += 1;
-    }
+    mount() { strayMountCalls += 1; },
+    dispose() { strayDisposeCalls += 1; }
   });
   gate2.suspendAll('manual_off');
   assert.equal(strayDisposeCalls, 1);
@@ -1224,9 +1142,7 @@ test('R7-09 2/3: 禁用态 startObserving 忽略自身 kill-switch 节点与宿�
   const obs2 = h.createdObservers[1];
   const rafBeforeStray = h.stats().rafScheduledCount;
   for (let i = 0; i < 50; i++) {
-    obs2.trigger([
-      { type: 'childList', target: h.bodyEl, addedNodes: [h.createEl('p')], removedNodes: [] }
-    ]);
+    obs2.trigger([{ type: 'childList', target: h.bodyEl, addedNodes: [h.createEl('p')], removedNodes: [] }]);
   }
   assert.equal(h.stats().rafScheduledCount, rafBeforeStray);
   assert.equal(strayMountCalls, 0);
@@ -1248,9 +1164,7 @@ test('R7-09 3/3: register 替换同名已挂载模块先安全销毁旧实例，
 
   const unregisterOld = gate.register('shared-mod', {
     order: 10,
-    mount() {
-      events.push('mount:old');
-    },
+    mount() { events.push('mount:old'); },
     dispose(reason) {
       events.push('dispose:old:' + reason);
       throw new Error('old_dispose_boom');
@@ -1259,12 +1173,8 @@ test('R7-09 3/3: register 替换同名已挂载模块先安全销毁旧实例，
 
   gate.register('shared-mod', {
     order: 10,
-    mount() {
-      events.push('mount:new');
-    },
-    dispose(reason) {
-      events.push('dispose:new:' + reason);
-    }
+    mount() { events.push('mount:new'); },
+    dispose(reason) { events.push('dispose:new:' + reason); }
   });
 
   assert.deepEqual(events, ['dispose:old:plugin_module_replaced']);
@@ -1278,12 +1188,8 @@ test('R7-09 3/3: register 替换同名已挂载模块先安全销毁旧实例，
 
   gate.register('ok-first', {
     order: 5,
-    mount() {
-      events.push('mount:ok-first');
-    },
-    dispose() {
-      events.push('dispose:ok-first');
-    }
+    mount() { events.push('mount:ok-first'); },
+    dispose() { events.push('dispose:ok-first'); }
   });
   gate.register('broken-mid', {
     order: 20,
@@ -1298,12 +1204,8 @@ test('R7-09 3/3: register 替换同名已挂载模块先安全销毁旧实例，
   });
   gate.register('ok-last', {
     order: 30,
-    mount() {
-      events.push('mount:ok-last');
-    },
-    dispose() {
-      events.push('dispose:ok-last');
-    }
+    mount() { events.push('mount:ok-last'); },
+    dispose() { events.push('dispose:ok-last'); }
   });
 
   gate.suspendAll('suspend_1');

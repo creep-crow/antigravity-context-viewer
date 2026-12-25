@@ -11,21 +11,18 @@ function createMockElement(tagName, ownerDoc) {
   const classSet = new Set();
   const styleProps = new Map();
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_, prop) {
-        if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
-        if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
-        if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
-        return styleProps.get(String(prop)) || '';
-      },
-      set(_, prop, val) {
-        styleProps.set(String(prop), String(val));
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
+      if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
+      if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
+      return styleProps.get(String(prop)) || '';
+    },
+    set(_, prop, val) {
+      styleProps.set(String(prop), String(val));
+      return true;
     }
-  );
+  });
 
   const matchSingleSelector = (node, rawSel) => {
     const sel = String(rawSel || '').trim();
@@ -129,34 +126,20 @@ function createMockElement(tagName, ownerDoc) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v));
-    },
-    get className() {
-      return Array.from(classSet).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v)); },
+    get className() { return Array.from(classSet).join(' '); },
     set className(v) {
       classSet.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classSet.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
     },
-    get firstChild() {
-      return children[0] || null;
-    },
-    get firstElementChild() {
-      return children[0] || null;
-    },
+    get firstChild() { return children[0] || null; },
+    get firstElementChild() { return children[0] || null; },
     get previousElementSibling() {
       if (!this.parentElement || !Array.isArray(this.parentElement.children)) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -175,12 +158,8 @@ function createMockElement(tagName, ownerDoc) {
       remove: (...cs) => cs.forEach((c) => classSet.delete(c)),
       toggle: (c, force) => {
         if (force === undefined) {
-          if (classSet.has(c)) {
-            classSet.delete(c);
-            return false;
-          }
-          classSet.add(c);
-          return true;
+          if (classSet.has(c)) { classSet.delete(c); return false; }
+          classSet.add(c); return true;
         }
         if (force) classSet.add(c);
         else classSet.delete(c);
@@ -188,18 +167,10 @@ function createMockElement(tagName, ownerDoc) {
       },
       contains: (c) => classSet.has(c)
     },
-    setAttribute(k, v) {
-      attrs.set(String(k), String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    setAttribute(k, v) { attrs.set(String(k), String(v)); },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -240,15 +211,12 @@ function createMockElement(tagName, ownerDoc) {
         top: r.top,
         width: r.width,
         height: r.height,
-        right: r.right !== undefined ? r.right : r.left + r.width,
-        bottom: r.bottom !== undefined ? r.bottom : r.top + r.height
+        right: r.right !== undefined ? r.right : (r.left + r.width),
+        bottom: r.bottom !== undefined ? r.bottom : (r.top + r.height)
       };
     },
     matches(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => matchSingleSelector(this, p));
     },
     closest(sel) {
@@ -270,12 +238,8 @@ function createMockElement(tagName, ownerDoc) {
       walk(this);
       return out;
     },
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return this.querySelector(`#${id}`);
-    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return this.querySelector(`#${id}`); },
     getContext(kind) {
       if (kind === 'webgl') {
         if (!this.__webglSupported) return null;
@@ -289,23 +253,23 @@ function createMockElement(tagName, ownerDoc) {
           FLOAT: 5126,
           TRIANGLE_STRIP: 5,
           createShader: (t) => ({ t }),
-          shaderSource: () => {},
-          compileShader: () => {},
+          shaderSource: () => { },
+          compileShader: () => { },
           getShaderParameter: () => true,
-          deleteShader: () => {},
+          deleteShader: () => { },
           createProgram: () => ({}),
-          attachShader: () => {},
-          linkProgram: () => {},
+          attachShader: () => { },
+          linkProgram: () => { },
           getProgramParameter: () => true,
-          deleteProgram: () => {},
-          useProgram: () => {},
+          deleteProgram: () => { },
+          useProgram: () => { },
           createBuffer: () => ({}),
-          bindBuffer: () => {},
-          bufferData: () => {},
-          deleteBuffer: () => {},
+          bindBuffer: () => { },
+          bufferData: () => { },
+          deleteBuffer: () => { },
           getAttribLocation: () => 0,
-          enableVertexAttribArray: () => {},
-          vertexAttribPointer: () => {},
+          enableVertexAttribArray: () => { },
+          vertexAttribPointer: () => { },
           getUniformLocation: (_, name) => name,
           viewport: (...args) => this.__glCalls.push(['viewport', ...args]),
           uniform1f: (loc, v) => this.__glCalls.push(['u1f', loc, v]),
@@ -318,8 +282,8 @@ function createMockElement(tagName, ownerDoc) {
         return {
           fillStyle: '',
           fillRect: (...args) => this.__ctx2dCalls.push(['fillRect', ...args]),
-          createRadialGradient: () => ({ addColorStop: () => {} }),
-          createLinearGradient: () => ({ addColorStop: () => {} })
+          createRadialGradient: () => ({ addColorStop: () => { } }),
+          createLinearGradient: () => ({ addColorStop: () => { } })
         };
       }
       return null;
@@ -344,16 +308,12 @@ function createMockEnv(opts = {}) {
     head: null,
     body: null,
     defaultView: null,
-    createElement(tag) {
-      return createMockElement(tag, doc);
-    },
+    createElement(tag) { return createMockElement(tag, doc); },
     addEventListener(ev, fn) {
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      docListeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
     dispatchEvent(evObj) {
       const set = docListeners.get(evObj.type);
       if (set) for (const fn of Array.from(set)) fn(evObj);
@@ -363,12 +323,8 @@ function createMockEnv(opts = {}) {
       const b = doc.body.querySelectorAll(sel);
       return a.concat(b);
     },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return doc.querySelector(`#${id}`);
-    }
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return doc.querySelector(`#${id}`); }
   };
 
   doc.documentElement = createMockElement('html', doc);
@@ -385,21 +341,15 @@ function createMockEnv(opts = {}) {
       this.disconnected = false;
       observers.push(this);
     }
-    observe(el) {
-      this.targets.add(el);
-    }
-    disconnect() {
-      this.targets.clear();
-      this.disconnected = true;
-    }
+    observe(el) { this.targets.add(el); }
+    disconnect() { this.targets.clear(); this.disconnected = true; }
   }
 
   const locationObj = {
     pathname: opts.pathname || '/',
     search: opts.search || '',
     hash: opts.hash || '',
-    href:
-      opts.href || `http://localhost/${opts.pathname || ''}${opts.search || ''}${opts.hash || ''}`
+    href: opts.href || `http://localhost/${opts.pathname || ''}${opts.search || ''}${opts.hash || ''}`
   };
 
   const win = {
@@ -437,9 +387,7 @@ function createMockEnv(opts = {}) {
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      winListeners.get(ev)?.delete(fn);
-    }
+    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); }
   };
 
   doc.defaultView = win;
@@ -452,18 +400,7 @@ function createMockEnv(opts = {}) {
     return entries.length;
   };
 
-  return {
-    doc,
-    win,
-    locationObj,
-    rafQueue,
-    observers,
-    computedStyleLog,
-    stepRaf,
-    setNow: (v) => {
-      nowMs = v;
-    }
-  };
+  return { doc, win, locationObj, rafQueue, observers, computedStyleLog, stepRaf, setNow: (v) => { nowMs = v; } };
 }
 
 function buildDualPaneDom(env, opts = {}) {
@@ -505,20 +442,8 @@ function buildDualPaneDom(env, opts = {}) {
     return { pane, composer, editor, logoSvg };
   };
 
-  const left = makePane(
-    'pane-left',
-    240,
-    600,
-    opts.leftPaneId ?? 'sess-left',
-    opts.withLogos !== false
-  );
-  const right = makePane(
-    'pane-right',
-    840,
-    600,
-    opts.rightPaneId ?? 'sess-right',
-    opts.withLogos !== false
-  );
+  const left = makePane('pane-left', 240, 600, opts.leftPaneId ?? 'sess-left', opts.withLogos !== false);
+  const right = makePane('pane-right', 840, 600, opts.rightPaneId ?? 'sess-right', opts.withLogos !== false);
 
   splitContainer.appendChild(left.pane);
   splitContainer.appendChild(right.pane);
@@ -620,11 +545,7 @@ test('2.43.1 双栏端到端切换：焦点切至右栏与右栏思考时，点�
   assert.equal(canvas.style.width, '600px');
   assert.equal(left.pane.getAttribute('data-ag-dynbg-surface'), 'true');
   assert.equal(right.pane.hasAttribute('data-ag-dynbg-surface'), false);
-  assert.equal(
-    left.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length,
-    1,
-    '初始彩色 Logo 应挂载在左栏'
-  );
+  assert.equal(left.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length, 1, '初始彩色 Logo 应挂载在左栏');
   assert.equal(right.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length, 0);
 
   env.doc.activeElement = right.editor;
@@ -633,26 +554,10 @@ test('2.43.1 双栏端到端切换：焦点切至右栏与右栏思考时，点�
 
   assert.equal(canvas.style.left, '840px', '焦点切至右栏后点阵画布 left 必须立即跟随至右栏 840px');
   assert.equal(canvas.style.width, '600px', '点阵画布宽度必须贴合右栏 600px');
-  assert.equal(
-    right.pane.getAttribute('data-ag-dynbg-surface'),
-    'true',
-    '右栏必须获得透明舞台标记'
-  );
-  assert.equal(
-    left.pane.hasAttribute('data-ag-dynbg-surface'),
-    false,
-    '左栏旧舞台标记必须同步清理'
-  );
-  assert.equal(
-    right.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length,
-    1,
-    '迎接页彩色 Logo 必须实时跟随迁至右栏'
-  );
-  assert.equal(
-    left.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length,
-    0,
-    '左栏彩色 Logo 必须还原卸载'
-  );
+  assert.equal(right.pane.getAttribute('data-ag-dynbg-surface'), 'true', '右栏必须获得透明舞台标记');
+  assert.equal(left.pane.hasAttribute('data-ag-dynbg-surface'), false, '左栏旧舞台标记必须同步清理');
+  assert.equal(right.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length, 1, '迎接页彩色 Logo 必须实时跟随迁至右栏');
+  assert.equal(left.pane.querySelectorAll('[data-ag-dynbg-color-logo="true"]').length, 0, '左栏彩色 Logo 必须还原卸载');
   assert.equal(left.logoSvg.style.display, '', '左栏原生 Logo 必须恢复显示');
   assert.equal(right.logoSvg.style.display, 'none', '右栏原生 Logo 必须被彩色 Logo 替换隐藏');
 
@@ -752,10 +657,7 @@ test('applyDomSurfaceMarks 长会话 2400+ 节点消息子树零同步回流：�
     msgList.appendChild(msgCard);
   }
 
-  assert.ok(
-    trackedMessageNodes.size >= 2400,
-    `消息子树测试节点数应 >= 2400，实际为 ${trackedMessageNodes.size}`
-  );
+  assert.ok(trackedMessageNodes.size >= 2400, `消息子树测试节点数应 >= 2400，实际为 ${trackedMessageNodes.size}`);
 
   const directAgentResponse = trackMsgNode(env.doc.createElement('div'));
   directAgentResponse.setAttribute('data-testid', 'agent-response');
@@ -812,37 +714,15 @@ test('applyDomSurfaceMarks 长会话 2400+ 节点消息子树零同步回流：�
     msgRectCalls += node.__rectCalls;
   }
 
-  assert.equal(
-    msgComputedStyleCalls,
-    0,
-    `长会话消息子树内部 getComputedStyle 次数必须严格为 0，实际为 ${msgComputedStyleCalls}`
-  );
-  assert.equal(
-    msgRectCalls,
-    0,
-    `长会话消息子树内部 getBoundingClientRect 次数必须严格为 0，实际为 ${msgRectCalls}`
-  );
+  assert.equal(msgComputedStyleCalls, 0, `长会话消息子树内部 getComputedStyle 次数必须严格为 0，实际为 ${msgComputedStyleCalls}`);
+  assert.equal(msgRectCalls, 0, `长会话消息子树内部 getBoundingClientRect 次数必须严格为 0，实际为 ${msgRectCalls}`);
 
-  assert.equal(
-    stageBgWrap.getAttribute('data-ag-dynbg-surface'),
-    'true',
-    '舞台外层实色背板仍须正常透明化'
-  );
-  assert.equal(
-    fadeMask.getAttribute('data-ag-dynbg-fade-mask'),
-    'true',
-    '舞台底部渐变遮罩仍须正常标记隐藏'
-  );
+  assert.equal(stageBgWrap.getAttribute('data-ag-dynbg-surface'), 'true', '舞台外层实色背板仍须正常透明化');
+  assert.equal(fadeMask.getAttribute('data-ag-dynbg-fade-mask'), 'true', '舞台底部渐变遮罩仍须正常标记隐藏');
 
   const styleText = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_STYLE_TAG_ID)?.textContent || '';
-  assert.match(
-    styleText,
-    /\[data-ag-dynbg-stage-content="true"\]\s+\[data-testid="autoscroll-viewport"\]/
-  );
-  assert.match(
-    styleText,
-    /\[data-ag-dynbg-stage-content="true"\]\s+\[data-testid="message-list"\]/
-  );
+  assert.match(styleText, /\[data-ag-dynbg-stage-content="true"\]\s+\[data-testid="autoscroll-viewport"\]/);
+  assert.match(styleText, /\[data-ag-dynbg-stage-content="true"\]\s+\[data-testid="message-list"\]/);
 
   ctrl.dispose();
 });

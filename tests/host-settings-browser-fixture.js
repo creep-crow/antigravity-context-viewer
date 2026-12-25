@@ -17,7 +17,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return { path: p, checked: candidates };
-    } catch {}
+    } catch { }
   }
   return { path: null, checked: candidates };
 }
@@ -40,7 +40,7 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
 
@@ -70,9 +70,7 @@ class CdpClient {
   }
 
   close() {
-    try {
-      this.ws.close();
-    } catch {}
+    try { this.ws.close(); } catch { }
   }
 }
 
@@ -433,14 +431,6 @@ async function waitForPageReady(cdp, expr, timeoutMs = 4000) {
   throw new Error(`Timeout waiting for ${expr}`);
 }
 
-const CURRENT_PKG_VERSION =
-  JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version ||
-  '0.9.3';
+const CURRENT_PKG_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || '0.9.3';
 
-module.exports = {
-  findBrowserExecutable,
-  CdpClient,
-  createHostFixtureHtml,
-  waitForPageReady,
-  CURRENT_PKG_VERSION
-};
+module.exports = { findBrowserExecutable, CdpClient, createHostFixtureHtml, waitForPageReady, CURRENT_PKG_VERSION };

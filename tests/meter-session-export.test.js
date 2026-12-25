@@ -27,38 +27,30 @@ test('1. 文件名清洗符合跨平台规则并生成标准日期后缀', () =>
     sanitizeExportFilename('修复 <超链接>:导出/测试?*', fixedDate, 'md'),
     '修复 -超链接-导出-测试-2026-12-05.md'
   );
-  assert.equal(
-    sanitizeExportFilename('CON', fixedDate, 'html'),
-    'antigravity-session-2026-12-05.html'
-  );
-  assert.equal(
-    sanitizeExportFilename('测试 PDF 导出', fixedDate, 'pdf'),
-    '测试 PDF 导出-2026-12-05.pdf'
-  );
+  assert.equal(sanitizeExportFilename('CON', fixedDate, 'html'), 'antigravity-session-2026-12-05.html');
+  assert.equal(sanitizeExportFilename('测试 PDF 导出', fixedDate, 'pdf'), '测试 PDF 导出-2026-12-05.pdf');
   assert.equal(sanitizeExportFilename('   ', fixedDate, 'md'), 'antigravity-session-2026-12-05.md');
 });
 
 test('2. 裸 URL 尾标点与未配对括号严格剥离，保留成对括号与 file:/// 中文行号锚点', () => {
-  assert.deepEqual(trimBareUrlCandidate('https://example.com/docs/api。'), {
-    url: 'https://example.com/docs/api',
-    suffix: '。'
-  });
-  assert.deepEqual(trimBareUrlCandidate('https://example.com/a/b).'), {
-    url: 'https://example.com/a/b',
-    suffix: ').'
-  });
-  assert.deepEqual(trimBareUrlCandidate('https://en.wikipedia.org/wiki/Foo_(bar)'), {
-    url: 'https://en.wikipedia.org/wiki/Foo_(bar)',
-    suffix: ''
-  });
-  assert.deepEqual(trimBareUrlCandidate('https://example.com/page），'), {
-    url: 'https://example.com/page',
-    suffix: '），'
-  });
-
-  const fileInfo = formatReadableFileUri(
-    'file:///d:/my%20docs/%E4%B8%AD%E6%96%87%E6%B5%8B%E8%AF%95.md#L10-L20'
+  assert.deepEqual(
+    trimBareUrlCandidate('https://example.com/docs/api。'),
+    { url: 'https://example.com/docs/api', suffix: '。' }
   );
+  assert.deepEqual(
+    trimBareUrlCandidate('https://example.com/a/b).'),
+    { url: 'https://example.com/a/b', suffix: ').' }
+  );
+  assert.deepEqual(
+    trimBareUrlCandidate('https://en.wikipedia.org/wiki/Foo_(bar)'),
+    { url: 'https://en.wikipedia.org/wiki/Foo_(bar)', suffix: '' }
+  );
+  assert.deepEqual(
+    trimBareUrlCandidate('https://example.com/page），'),
+    { url: 'https://example.com/page', suffix: '），' }
+  );
+
+  const fileInfo = formatReadableFileUri('file:///d:/my%20docs/%E4%B8%AD%E6%96%87%E6%B5%8B%E8%AF%95.md#L10-L20');
   assert.equal(fileInfo.localPath, 'D:\\my docs\\中文测试.md');
   assert.equal(fileInfo.anchor, '#L10-L20');
   assert.equal(fileInfo.displayText, 'D:\\my docs\\中文测试.md#L10-L20');
@@ -82,18 +74,9 @@ test('3. 超链接保真与代码块隔离：标准链接、裸 URL、file:/// �
   assert.ok(urls.includes('file:///d:/work/%E6%B5%8B%E8%AF%95%20file.js#L12-L30'));
   assert.ok(urls.includes('https://example.org/wiki/Node_(JS)'));
   assert.ok(urls.includes('https://a.dev/path'));
-  assert.equal(
-    urls.some((u) => u.includes('inline-code.test')),
-    false
-  );
-  assert.equal(
-    urls.some((u) => u.includes('fence-code.test')),
-    false
-  );
-  assert.equal(
-    urls.some((u) => u.includes('javascript:')),
-    false
-  );
+  assert.equal(urls.some((u) => u.includes('inline-code.test')), false);
+  assert.equal(urls.some((u) => u.includes('fence-code.test')), false);
+  assert.equal(urls.some((u) => u.includes('javascript:')), false);
 
   const html = renderMarkdownToHtml(md);
   assert.ok(html.includes('href="https://example.com/guide"'));
@@ -128,8 +111,7 @@ test('4. 端到端从真实 JSONL 导出 .md 与自包含 .html：轮次截断�
         model: 'gemini-3-pro',
         thinking: '这里是内部思考过程 SECRET_THINK',
         tool_calls: [{ name: 'read_file', args: { Path: 'D:\\work\\a.js' } }],
-        content:
-          '第一轮答复：见 [规范](https://spec.example.com) 与 [源码](file:///d:/work/a.js#L10-L20)。'
+        content: '第一轮答复：见 [规范](https://spec.example.com) 与 [源码](file:///d:/work/a.js#L10-L20)。'
       },
       {
         step_index: 3,
@@ -228,26 +210,10 @@ test('6. PDF 导出全链路：支持内置精美模板、品牌落款开关、�
     const logsDir = path.join(tmpDir, 'brain', cid, '.system_generated', 'logs');
     fs.mkdirSync(logsDir, { recursive: true });
     const steps = [
-      {
-        step_index: 1,
-        type: 'USER_INPUT',
-        created_at: '2026-12-06T08:00:00.000Z',
-        content: '<USER_REQUEST>\n整理一份分享文档\n</USER_REQUEST>'
-      },
-      {
-        step_index: 2,
-        type: 'PLANNER_RESPONSE',
-        created_at: '2026-12-06T08:00:05.000Z',
-        model: 'gemini-4-neon',
-        thinking: 'PDF 思考内容',
-        content: '这是支持 **PDF** 排版模板的回答，参考 https://example.com/pdf .'
-      }
+      { step_index: 1, type: 'USER_INPUT', created_at: '2026-12-06T08:00:00.000Z', content: '<USER_REQUEST>\n整理一份分享文档\n</USER_REQUEST>' },
+      { step_index: 2, type: 'PLANNER_RESPONSE', created_at: '2026-12-06T08:00:05.000Z', model: 'gemini-4-neon', thinking: 'PDF 思考内容', content: '这是支持 **PDF** 排版模板的回答，参考 https://example.com/pdf .' }
     ];
-    fs.writeFileSync(
-      path.join(logsDir, 'transcript.jsonl'),
-      steps.map((s) => JSON.stringify(s)).join('\n') + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(path.join(logsDir, 'transcript.jsonl'), steps.map((s) => JSON.stringify(s)).join('\n') + '\n', 'utf8');
 
     const meta = await getSessionExportMetaAsync(cid, { appDataDir: tmpDir });
     assert.equal(meta.ok, true);
@@ -282,18 +248,12 @@ test('6. PDF 导出全链路：支持内置精美模板、品牌落款开关、�
     assert.equal(fs.existsSync(outPdfPath), true);
     assert.ok(fs.readFileSync(outPdfPath, 'utf8').startsWith('%PDF-1.4'));
     assert.ok(capturedHtml.includes('--accent: #ec4899;'), 'PDF 模板必须同步宿主强调色');
-    assert.ok(
-      capturedHtml.includes('Antigravity Context Viewer'),
-      '开启品牌模板时必须展示插件标识与落款'
-    );
+    assert.ok(capturedHtml.includes('Antigravity Context Viewer'), '开启品牌模板时必须展示插件标识与落款');
     assert.ok(capturedHtml.includes('data-print-mode="true"'));
     assert.ok(capturedHtml.includes('font-size: 12pt;'));
     assert.ok(capturedHtml.includes('>Elvis</div>'));
     assert.ok(capturedHtml.includes('>Antigravity AI</div>'));
-    assert.ok(
-      capturedHtml.includes('<details class="ag-exp-fold is-thinking" open>'),
-      'PDF 打印模式应自动展开勾选的思考过程'
-    );
+    assert.ok(capturedHtml.includes('<details class="ag-exp-fold is-thinking" open>'), 'PDF 打印模式应自动展开勾选的思考过程');
 
     let renderInvokedOnCancel = false;
     const cancelPdfRes = await exportSessionTranscriptAsync(
@@ -301,10 +261,7 @@ test('6. PDF 导出全链路：支持内置精美模板、品牌落款开关、�
       {
         appDataDir: tmpDir,
         showSaveDialog: async () => ({ canceled: true }),
-        renderPdfBuffer: async () => {
-          renderInvokedOnCancel = true;
-          return Buffer.from('%PDF-1.4');
-        }
+        renderPdfBuffer: async () => { renderInvokedOnCancel = true; return Buffer.from('%PDF-1.4'); }
       }
     );
     assert.equal(cancelPdfRes.ok, true);
@@ -318,20 +275,10 @@ test('6. PDF 导出全链路：支持内置精美模板、品牌落款开关、�
     assert.equal(printFallbackRes.ok, true);
     assert.equal(printFallbackRes.pdfMode, 'print-html');
     assert.ok(printFallbackRes.printHtml.includes('@page'));
-    assert.equal(
-      printFallbackRes.printHtml.includes('Antigravity Context Viewer'),
-      false,
-      '关闭模板落款开关时不应输出插件标识'
-    );
+    assert.equal(printFallbackRes.printHtml.includes('Antigravity Context Viewer'), false, '关闭模板落款开关时不应输出插件标识');
 
-    const mdBranded = await exportSessionTranscriptAsync(
-      { conversationId: cid, format: 'md', includeBranding: true },
-      { appDataDir: tmpDir }
-    );
-    const mdClean = await exportSessionTranscriptAsync(
-      { conversationId: cid, format: 'md', includeBranding: false },
-      { appDataDir: tmpDir }
-    );
+    const mdBranded = await exportSessionTranscriptAsync({ conversationId: cid, format: 'md', includeBranding: true }, { appDataDir: tmpDir });
+    const mdClean = await exportSessionTranscriptAsync({ conversationId: cid, format: 'md', includeBranding: false }, { appDataDir: tmpDir });
     assert.ok(mdBranded.content.includes('Antigravity Context Viewer'));
     assert.equal(mdClean.content.includes('Antigravity Context Viewer'), false);
   } finally {
@@ -365,50 +312,26 @@ test('7. 原生分享入口与弹窗交互：顶栏/每轮按钮挂载、强调�
       classList: {
         add: (...cs) => cs.forEach((c) => classes.add(c)),
         remove: (...cs) => cs.forEach((c) => classes.delete(c)),
-        toggle: (c, force) => {
-          if (force === undefined ? !classes.has(c) : force) classes.add(c);
-          else classes.delete(c);
-        },
+        toggle: (c, force) => { if (force === undefined ? !classes.has(c) : force) classes.add(c); else classes.delete(c); },
         contains: (c) => classes.has(c)
       },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
-      set className(v) {
-        classes.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => classes.add(c));
-      },
-      get textContent() {
-        return el._text;
-      },
-      set textContent(v) {
-        el._text = String(v ?? '');
-      },
-      get innerHTML() {
-        return el._innerHTML;
-      },
-      set innerHTML(v) {
-        el._innerHTML = String(v ?? '');
-      },
-      setAttribute: (k, v) => {
-        attrs.set(k, String(v));
-        if (k === 'id') el.id = String(v);
-      },
-      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : k === 'id' ? el.id : null),
+      get className() { return Array.from(classes).join(' '); },
+      set className(v) { classes.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); },
+      get textContent() { return el._text; },
+      set textContent(v) { el._text = String(v ?? ''); },
+      get innerHTML() { return el._innerHTML; },
+      set innerHTML(v) { el._innerHTML = String(v ?? ''); },
+      setAttribute: (k, v) => { attrs.set(k, String(v)); if (k === 'id') el.id = String(v); },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : (k === 'id' ? el.id : null)),
       removeAttribute: (k) => attrs.delete(k),
       appendChild: (ch) => {
-        if (ch.parentElement)
-          ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
+        if (ch.parentElement) ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
         ch.parentElement = el;
         el.children.push(ch);
         return ch;
       },
       insertBefore: (ch, ref) => {
-        if (ch.parentElement)
-          ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
+        if (ch.parentElement) ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
         ch.parentElement = el;
         const idx = el.children.indexOf(ref);
         if (idx >= 0) el.children.splice(idx, 0, ch);
@@ -424,46 +347,23 @@ test('7. 原生分享入口与弹窗交互：顶栏/每轮按钮挂载、强调�
       },
       contains: (other) => {
         let cur = other;
-        while (cur) {
-          if (cur === el) return true;
-          cur = cur.parentElement;
-        }
+        while (cur) { if (cur === el) return true; cur = cur.parentElement; }
         return false;
       },
       get nextElementSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
-      get lastElementChild() {
-        return el.children[el.children.length - 1] || null;
-      },
-      addEventListener: (t, fn) => {
-        if (!listeners.has(t)) listeners.set(t, []);
-        listeners.get(t).push(fn);
-      },
-      removeEventListener: (t, fn) => {
-        if (listeners.has(t))
-          listeners.set(
-            t,
-            listeners.get(t).filter((x) => x !== fn)
-          );
-      },
-      click: () => {
-        for (const fn of listeners.get('click') || [])
-          fn({ target: el, preventDefault() {}, stopPropagation() {} });
-      },
+      get firstElementChild() { return el.children[0] || null; },
+      get lastElementChild() { return el.children[el.children.length - 1] || null; },
+      addEventListener: (t, fn) => { if (!listeners.has(t)) listeners.set(t, []); listeners.get(t).push(fn); },
+      removeEventListener: (t, fn) => { if (listeners.has(t)) listeners.set(t, listeners.get(t).filter((x) => x !== fn)); },
+      click: () => { for (const fn of (listeners.get('click') || [])) fn({ target: el, preventDefault() {}, stopPropagation() {} }); },
       closest: (sel) => {
         let cur = el;
         while (cur) {
-          if (
-            sel.includes('data-ag-turn-share-btn') &&
-            cur.getAttribute('data-ag-turn-share-btn') === 'true'
-          )
-            return cur;
+          if (sel.includes('data-ag-turn-share-btn') && cur.getAttribute('data-ag-turn-share-btn') === 'true') return cur;
           cur = cur.parentElement;
         }
         return null;
@@ -473,21 +373,15 @@ test('7. 原生分享入口与弹窗交互：顶栏/每轮按钮挂载、强调�
         const out = [];
         const walk = (node) => {
           for (const ch of node.children) {
-            const m =
-              (sel.includes('titlebar-more-actions') &&
-                ch.getAttribute('data-testid') === 'titlebar-more-actions') ||
-              (sel.includes('ag-session-status-pill-host') &&
-                ch.id === 'ag-session-status-pill-host') ||
-              (sel.includes('breadcrumb-segment') &&
-                ch.getAttribute('data-testid') === 'breadcrumb-segment') ||
-              (sel.includes('conversation-view') &&
-                ch.getAttribute('data-testid') === 'conversation-view') ||
-              (sel.includes('cascade-system-message-toolbar') &&
-                ch.getAttribute('data-testid') === 'cascade-system-message-toolbar') ||
-              (sel.includes('data-ag-turn-share-btn') &&
-                ch.getAttribute('data-ag-turn-share-btn') === 'true') ||
-              (sel.includes('.ag-topbar-share-label') &&
-                ch.classList.contains('ag-topbar-share-label'));
+            const m = (
+              (sel.includes('titlebar-more-actions') && ch.getAttribute('data-testid') === 'titlebar-more-actions')
+              || (sel.includes('ag-session-status-pill-host') && ch.id === 'ag-session-status-pill-host')
+              || (sel.includes('breadcrumb-segment') && ch.getAttribute('data-testid') === 'breadcrumb-segment')
+              || (sel.includes('conversation-view') && ch.getAttribute('data-testid') === 'conversation-view')
+              || (sel.includes('cascade-system-message-toolbar') && ch.getAttribute('data-testid') === 'cascade-system-message-toolbar')
+              || (sel.includes('data-ag-turn-share-btn') && ch.getAttribute('data-ag-turn-share-btn') === 'true')
+              || (sel.includes('.ag-topbar-share-label') && ch.classList.contains('ag-topbar-share-label'))
+            );
             if (m) out.push(ch);
             walk(ch);
           }
@@ -495,14 +389,7 @@ test('7. 原生分享入口与弹窗交互：顶栏/每轮按钮挂载、强调�
         walk(el);
         return out;
       },
-      getBoundingClientRect: () => ({
-        left: 0,
-        top: 0,
-        width: 1080,
-        height: 36,
-        right: 1080,
-        bottom: 36
-      })
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1080, height: 36, right: 1080, bottom: 36 })
     };
     return el;
   };
@@ -532,10 +419,7 @@ test('7. 原生分享入口与弹窗交互：顶栏/每轮按钮挂载、强调�
     getElementById: (id) => {
       const find = (n) => {
         if (n.id === id) return n;
-        for (const ch of n.children) {
-          const r = find(ch);
-          if (r) return r;
-        }
+        for (const ch of n.children) { const r = find(ch); if (r) return r; }
         return null;
       };
       return find(head) || find(body);
@@ -597,16 +481,7 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
       children: [],
       parentElement: null,
       isConnected: true,
-      style: {
-        left: '',
-        right: '',
-        top: '',
-        bottom: '',
-        setProperty() {},
-        getPropertyValue() {
-          return '';
-        }
-      },
+      style: { left: '', right: '', top: '', bottom: '', setProperty() {}, getPropertyValue() { return ''; } },
       classList: {
         add: (...cs) => cs.forEach((c) => classes.add(c)),
         remove: (...cs) => cs.forEach((c) => classes.delete(c)),
@@ -614,34 +489,21 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
       },
       _text: '',
       _innerHTML: '',
-      get textContent() {
-        return el._text;
-      },
-      set textContent(v) {
-        el._text = String(v ?? '');
-      },
-      get innerHTML() {
-        return el._innerHTML;
-      },
-      set innerHTML(v) {
-        el._innerHTML = String(v ?? '');
-      },
-      setAttribute: (k, v) => {
-        attrs.set(k, String(v));
-        if (k === 'id') el.id = String(v);
-      },
-      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : k === 'id' ? el.id : null),
+      get textContent() { return el._text; },
+      set textContent(v) { el._text = String(v ?? ''); },
+      get innerHTML() { return el._innerHTML; },
+      set innerHTML(v) { el._innerHTML = String(v ?? ''); },
+      setAttribute: (k, v) => { attrs.set(k, String(v)); if (k === 'id') el.id = String(v); },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : (k === 'id' ? el.id : null)),
       appendChild: (ch) => {
-        if (ch.parentElement)
-          ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
+        if (ch.parentElement) ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
         ch.parentElement = el;
         ch.isConnected = true;
         el.children.push(ch);
         return ch;
       },
       insertBefore: (ch, ref) => {
-        if (ch.parentElement)
-          ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
+        if (ch.parentElement) ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
         ch.parentElement = el;
         ch.isConnected = true;
         const idx = el.children.indexOf(ref);
@@ -658,23 +520,16 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
       },
       contains: (other) => {
         let cur = other;
-        while (cur) {
-          if (cur === el) return true;
-          cur = cur.parentElement;
-        }
+        while (cur) { if (cur === el) return true; cur = cur.parentElement; }
         return false;
       },
       get nextElementSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
-      get lastElementChild() {
-        return el.children[el.children.length - 1] || null;
-      },
+      get firstElementChild() { return el.children[0] || null; },
+      get lastElementChild() { return el.children[el.children.length - 1] || null; },
       addEventListener() {},
       removeEventListener() {},
       querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
@@ -682,17 +537,13 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
         const out = [];
         const walk = (node) => {
           for (const ch of node.children) {
-            const m =
-              (sel.includes('titlebar-more-actions') &&
-                ch.getAttribute('data-testid') === 'titlebar-more-actions') ||
-              (sel.includes('ag-session-status-pill-host') &&
-                ch.id === 'ag-session-status-pill-host') ||
-              (sel.includes('breadcrumb-segment') &&
-                ch.getAttribute('data-testid') === 'breadcrumb-segment') ||
-              (sel.includes('conversation-view') &&
-                ch.getAttribute('data-testid') === 'conversation-view') ||
-              (sel.includes('.ag-topbar-share-label') &&
-                ch.classList.contains('ag-topbar-share-label'));
+            const m = (
+              (sel.includes('titlebar-more-actions') && ch.getAttribute('data-testid') === 'titlebar-more-actions')
+              || (sel.includes('ag-session-status-pill-host') && ch.id === 'ag-session-status-pill-host')
+              || (sel.includes('breadcrumb-segment') && ch.getAttribute('data-testid') === 'breadcrumb-segment')
+              || (sel.includes('conversation-view') && ch.getAttribute('data-testid') === 'conversation-view')
+              || (sel.includes('.ag-topbar-share-label') && ch.classList.contains('ag-topbar-share-label'))
+            );
             if (m) out.push(ch);
             walk(ch);
           }
@@ -700,8 +551,7 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
         walk(el);
         return out;
       },
-      getBoundingClientRect: () =>
-        el.__rect || { left: 260, top: 44, width: 960, height: 740, right: 1220, bottom: 784 }
+      getBoundingClientRect: () => el.__rect || { left: 260, top: 44, width: 960, height: 740, right: 1220, bottom: 784 }
     };
     return el;
   };
@@ -737,10 +587,7 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
     getElementById: (id) => {
       const find = (n) => {
         if (n.id === id) return n;
-        for (const ch of n.children) {
-          const r = find(ch);
-          if (r) return r;
-        }
+        for (const ch of n.children) { const r = find(ch); if (r) return r; }
         return null;
       };
       return find(head) || find(body);
@@ -753,24 +600,13 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
 
   const ctrl = mod.createSessionExportController({
     document: doc,
-    window: {
-      innerWidth: 1280,
-      innerHeight: 800,
-      getComputedStyle: () => ({ getPropertyValue: () => '' })
-    },
+    window: { innerWidth: 1280, innerHeight: 800, getComputedStyle: () => ({ getPropertyValue: () => '' }) },
     lang: 'zh-CN',
     theme: 'light',
     shareButtonPosition: 'top-right',
     getHeaderElement: () => header,
     getConversationContainer: () => convView,
-    getRadialOrbRect: () => ({
-      left: 1170,
-      top: 730,
-      right: 1212,
-      bottom: 772,
-      width: 42,
-      height: 42
-    }),
+    getRadialOrbRect: () => ({ left: 1170, top: 730, right: 1212, bottom: 772, width: 42, height: 42 }),
     isConversationActive: () => true,
     getActiveSessionId: () => 'conv-pos-demo'
   });
@@ -811,28 +647,11 @@ test('8. 分享按钮 4 预设位置切换、文字开关与右下角悬浮球�
 });
 
 test('9. 每轮底部分享按钮视觉对齐：无 opacity 压暗、继承原生按钮类时不覆盖常态字色与悬停强调色', () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'session-export.js'),
-    'utf8'
-  );
-  assert.equal(
-    /\.ag-cm-turn-share-btn\s*\{[^}]*opacity:\s*0\.72/.test(src),
-    false,
-    '每轮底部分享按钮不得设置 opacity: 0.72 压暗'
-  );
-  assert.equal(
-    /\.ag-cm-turn-share-btn\s*\{[^}]*var\(--muted-foreground/.test(src),
-    false,
-    '每轮底部分享按钮不得强行用 --muted-foreground 覆盖宿主原生字色'
-  );
-  assert.ok(
-    src.includes('data-ag-inherit-host-btn'),
-    '继承同排原生按钮类名时应标记 data-ag-inherit-host-btn'
-  );
-  assert.ok(
-    /\.ag-cm-turn-share-btn svg\s*\{[^}]*width:\s*15\.5px/.test(src),
-    '每轮底部分享 SVG 图标应对齐原生 15~16px 视觉比重'
-  );
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'session-export.js'), 'utf8');
+  assert.equal(/\.ag-cm-turn-share-btn\s*\{[^}]*opacity:\s*0\.72/.test(src), false, '每轮底部分享按钮不得设置 opacity: 0.72 压暗');
+  assert.equal(/\.ag-cm-turn-share-btn\s*\{[^}]*var\(--muted-foreground/.test(src), false, '每轮底部分享按钮不得强行用 --muted-foreground 覆盖宿主原生字色');
+  assert.ok(src.includes('data-ag-inherit-host-btn'), '继承同排原生按钮类名时应标记 data-ag-inherit-host-btn');
+  assert.ok(/\.ag-cm-turn-share-btn svg\s*\{[^}]*width:\s*15\.5px/.test(src), '每轮底部分享 SVG 图标应对齐原生 15~16px 视觉比重');
 });
 
 test('10. 导出完成条「打开文件」(ag-se-open) 协同安全打开通道、HTML/MD 模式分流与向后兼容', async (t) => {
@@ -842,22 +661,16 @@ test('10. 导出完成条「打开文件」(ag-se-open) 协同安全打开通道
   assert.equal(mod.SESSION_EXPORT_I18N.en.openFileBtn, 'Open file');
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.match(
-    mainSrc,
-    /onOpenFile:\s*\(savedPath,\s*mode\)\s*=>\s*\{[\s\S]{0,260}browser_html[\s\S]{0,160}invokeOpenLocalFileBridge\(savedPath,\s*resolvedMode\)/
-  );
+  assert.match(mainSrc, /onOpenFile:\s*\(savedPath,\s*mode\)\s*=>\s*\{[\s\S]{0,260}browser_html[\s\S]{0,160}invokeOpenLocalFileBridge\(savedPath,\s*resolvedMode\)/);
 
   const { execFileSync } = require('node:child_process');
   const { pathToFileURL } = require('node:url');
   const browser = [
-    process.env.AG_CM_TEST_BROWSER,
-    process.env.AG_TEST_BROWSER_PATH,
+    process.env.AG_CM_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser'
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
   ].find((file) => file && fs.existsSync(file));
   if (!browser) {
     t.skip('未找到可用 Chromium/Edge 浏览器，跳过真实弹窗 DOM 验证');
@@ -868,9 +681,7 @@ test('10. 导出完成条「打开文件」(ag-se-open) 协同安全打开通道
   try {
     const file = path.join(tmp, 'export-open.html');
     const seUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/session-export.js')).href;
-    fs.writeFileSync(
-      file,
-      `<!doctype html><meta charset="utf-8">
+    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
       <script src="${seUrl}"></script>
       <script>
         (async () => {
@@ -997,29 +808,13 @@ test('10. 导出完成条「打开文件」(ag-se-open) 协同安全打开通道
           ctrl2.dispose();
           document.body.textContent = 'PASS';
         })().catch((err) => { document.body.textContent = err.stack || String(err); });
-      </script>`
-    );
-    const dom = execFileSync(
-      browser,
-      [
-        '--headless=new',
-        '--no-first-run',
-        '--disable-gpu',
-        '--no-proxy-server',
-        '--user-data-dir=' + path.join(tmp, 'profile'),
-        '--virtual-time-budget=1500',
-        '--dump-dom',
-        pathToFileURL(file).href
-      ],
-      { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-    );
-    assert.equal(
-      dom
-        .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
-        ?.trim()
-        .slice(0, 500),
-      'PASS'
-    );
+      </script>`);
+    const dom = execFileSync(browser, [
+      '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
+      '--user-data-dir=' + path.join(tmp, 'profile'), '--virtual-time-budget=1500',
+      '--dump-dom', pathToFileURL(file).href
+    ], { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8 });
   }
@@ -1173,11 +968,7 @@ test('11. 导出损坏 JSONL 计数、工具输出截断标记、fullToolOutput 
     fs.writeFileSync(
       path.join(validLogsDir, 'transcript.jsonl'),
       [
-        JSON.stringify({
-          step_index: 1,
-          type: 'USER_INPUT',
-          content: '<USER_REQUEST>\n短输出测试\n</USER_REQUEST>'
-        }),
+        JSON.stringify({ step_index: 1, type: 'USER_INPUT', content: '<USER_REQUEST>\n短输出测试\n</USER_REQUEST>' }),
         JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'A'.repeat(8000) }),
         JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', content: '完成' })
       ].join('\n') + '\n',
@@ -1195,18 +986,8 @@ test('11. 导出损坏 JSONL 计数、工具输出截断标记、fullToolOutput 
     assert.equal(validRes.content.includes('[truncated:'), false);
 
     // D) formatExportToolOutput 边界用例：null、非字符串、精确 8000 边界、代理对边界
-    assert.deepEqual(formatExportToolOutput(null), {
-      text: '',
-      truncated: false,
-      omittedChars: 0,
-      originalLength: 0
-    });
-    assert.deepEqual(formatExportToolOutput(undefined), {
-      text: '',
-      truncated: false,
-      omittedChars: 0,
-      originalLength: 0
-    });
+    assert.deepEqual(formatExportToolOutput(null), { text: '', truncated: false, omittedChars: 0, originalLength: 0 });
+    assert.deepEqual(formatExportToolOutput(undefined), { text: '', truncated: false, omittedChars: 0, originalLength: 0 });
     assert.equal(formatExportToolOutput(12345).text, '12345');
     assert.equal(formatExportToolOutput({ ok: true }).truncated, false);
     assert.equal(formatExportToolOutput('B'.repeat(8000)).truncated, false);
@@ -1215,13 +996,11 @@ test('11. 导出损坏 JSONL 计数、工具输出截断标记、fullToolOutput 
     const emojiFmt = formatExportToolOutput(emojiAtBoundary, 8000);
     assert.equal(emojiFmt.truncated, true);
     assert.equal(emojiFmt.omittedChars, 52);
-    assert.ok(
-      emojiFmt.text.startsWith('C'.repeat(7999) + '\n... [truncated: 52 characters omitted]')
-    );
+    assert.ok(emojiFmt.text.startsWith('C'.repeat(7999) + '\n... [truncated: 52 characters omitted]'));
     // 确保截断前缀不含孤立高代理码元
     const prefixPart = emojiFmt.text.split('\n... [truncated:')[0];
     const lastCodeUnit = prefixPart.charCodeAt(prefixPart.length - 1);
-    assert.equal(lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff, false);
+    assert.equal(lastCodeUnit >= 0xD800 && lastCodeUnit <= 0xDBFF, false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

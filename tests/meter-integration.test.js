@@ -15,33 +15,27 @@ const {
   collect
 } = require('../lib/meter-collector');
 
-const rendererSource = fs.readFileSync(
-  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-  'utf8'
-);
+const rendererSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
 
 test('任意账号所在地区/订阅国家/币种组合持久化与多周期同步防回退', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-test-cases-1-'));
   try {
     const email = 'developer@enterprise.invalid';
-    const saveRes = savePluginSettings(
-      {
-        email,
-        customPlan: {
-          accountRegion: '英国 (UK)',
-          country: '英国 (UK)',
-          subscriptionCountry: '日本 (JP)',
-          subscriptionRegion: '日本 (JP)',
-          region: '日本 (JP)',
-          subscriptionCurrency: 'EUR',
-          currency: 'EUR',
-          currencySource: 'custom',
-          actualPricePaid: 15.5,
-          billingCycle: '月付'
-        }
-      },
-      { agDir: tmpDir }
-    );
+    const saveRes = savePluginSettings({
+      email,
+      customPlan: {
+        accountRegion: '英国 (UK)',
+        country: '英国 (UK)',
+        subscriptionCountry: '日本 (JP)',
+        subscriptionRegion: '日本 (JP)',
+        region: '日本 (JP)',
+        subscriptionCurrency: 'EUR',
+        currency: 'EUR',
+        currencySource: 'custom',
+        actualPricePaid: 15.5,
+        billingCycle: '月付'
+      }
+    }, { agDir: tmpDir });
 
     assert.equal(saveRes.ok, true);
     assert.equal(saveRes.planStatus.accountRegion, '英国 (UK)');
@@ -69,29 +63,15 @@ test('快速连续修改字段与乱序/迟到响应隔离 (Sequence / Revision 
   try {
     const email = 'concurrency@example.invalid';
 
-    const op1 = savePluginSettings(
-      {
-        email,
-        customPlan: {
-          subscriptionCountry: '新加坡 (SG)',
-          subscriptionCurrency: 'SGD',
-          actualPricePaid: 27.99
-        }
-      },
-      { agDir: tmpDir }
-    );
+    const op1 = savePluginSettings({
+      email,
+      customPlan: { subscriptionCountry: '新加坡 (SG)', subscriptionCurrency: 'SGD', actualPricePaid: 27.99 }
+    }, { agDir: tmpDir });
 
-    const op2 = savePluginSettings(
-      {
-        email,
-        customPlan: {
-          subscriptionCountry: '加拿大 (CA)',
-          subscriptionCurrency: 'CAD',
-          actualPricePaid: 26.99
-        }
-      },
-      { agDir: tmpDir }
-    );
+    const op2 = savePluginSettings({
+      email,
+      customPlan: { subscriptionCountry: '加拿大 (CA)', subscriptionCurrency: 'CAD', actualPricePaid: 26.99 }
+    }, { agDir: tmpDir });
 
     assert.equal(op1.ok, true);
     assert.equal(op2.ok, true);
@@ -111,53 +91,30 @@ test('虚构账号独立隔离、初期无账号回退、清空字段与恢复�
     const accA = 'alice@company.invalid';
     const accB = 'bob@university.invalid';
 
-    savePluginSettings(
-      {
-        email: accA,
-        customPlan: {
-          accountRegion: '中国香港 (HK)',
-          subscriptionCountry: '中国香港 (HK)',
-          subscriptionCurrency: 'HKD',
-          actualPricePaid: 158
-        }
-      },
-      { agDir: tmpDir }
-    );
+    savePluginSettings({
+      email: accA,
+      customPlan: { accountRegion: '中国香港 (HK)', subscriptionCountry: '中国香港 (HK)', subscriptionCurrency: 'HKD', actualPricePaid: 158 }
+    }, { agDir: tmpDir });
 
     const resBInitial = getPluginSettings({ agDir: tmpDir, email: accB });
     assert.equal(resBInitial.customPlan, null, '新账号 B 初始应无配置，不得窃取账号 A 的设置');
 
-    savePluginSettings(
-      {
-        email: accB,
-        customPlan: {
-          accountRegion: '德国 (DE)',
-          subscriptionCountry: '欧洲 (EU)',
-          subscriptionCurrency: 'EUR',
-          actualPricePaid: 21.99
-        }
-      },
-      { agDir: tmpDir }
-    );
+    savePluginSettings({
+      email: accB,
+      customPlan: { accountRegion: '德国 (DE)', subscriptionCountry: '欧洲 (EU)', subscriptionCurrency: 'EUR', actualPricePaid: 21.99 }
+    }, { agDir: tmpDir });
 
     const resA = getPluginSettings({ agDir: tmpDir, email: accA });
     const resB = getPluginSettings({ agDir: tmpDir, email: accB });
     assert.equal(resA.customPlan.accountRegion, '中国香港 (HK)');
     assert.equal(resB.customPlan.accountRegion, '德国 (DE)');
 
-    savePluginSettings(
-      {
-        email: accA,
-        customPlan: { accountRegion: '', country: '' }
-      },
-      { agDir: tmpDir }
-    );
+    savePluginSettings({
+      email: accA,
+      customPlan: { accountRegion: '', country: '' }
+    }, { agDir: tmpDir });
     const resACleared = getPluginSettings({ agDir: tmpDir, email: accA });
-    assert.equal(
-      resACleared.customPlan.accountRegion,
-      undefined,
-      '清空字段后不得被旧值重新合并回来'
-    );
+    assert.equal(resACleared.customPlan.accountRegion, undefined, '清空字段后不得被旧值重新合并回来');
     assert.equal(resACleared.customPlan.subscriptionCountry, '中国香港 (HK)', '其他字段应完整保留');
 
     const resStartup = getPluginSettings({ agDir: tmpDir, email: null });
@@ -171,13 +128,10 @@ test('无保存桥接或写盘失败时无假成功反馈', () => {
   const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fail-dir-'));
   fs.mkdirSync(path.join(badDir, 'custom_plan_v1.json'), { recursive: true });
   try {
-    const failRes = savePluginSettings(
-      {
-        email: 'fail@test.invalid',
-        customPlan: { subscriptionCountry: '日本 (JP)', subscriptionCurrency: 'JPY' }
-      },
-      { agDir: badDir }
-    );
+    const failRes = savePluginSettings({
+      email: 'fail@test.invalid',
+      customPlan: { subscriptionCountry: '日本 (JP)', subscriptionCurrency: 'JPY' }
+    }, { agDir: badDir });
 
     assert.equal(failRes.ok, false);
     assert.match(failRes.error, /目录|失败/);
@@ -229,51 +183,25 @@ test('插件 Windows 交互式 CLI 子进程环境配置恢复原生渐变彩虹
     assert.equal(dryRun.ok, true);
     if (process.platform === 'win32') {
       assert.equal(dryRun.env.NO_COLOR, undefined, 'Windows CLI 子进程环境必须清除 NO_COLOR');
-      assert.equal(
-        dryRun.env.TERM,
-        'xterm-256color',
-        'Windows CLI 子进程 TERM 必须为 xterm-256color'
-      );
-      assert.equal(
-        dryRun.env.COLORTERM,
-        'truecolor',
-        'Windows CLI 子进程 COLORTERM 必须为 truecolor'
-      );
+      assert.equal(dryRun.env.TERM, 'xterm-256color', 'Windows CLI 子进程 TERM 必须为 xterm-256color');
+      assert.equal(dryRun.env.COLORTERM, 'truecolor', 'Windows CLI 子进程 COLORTERM 必须为 truecolor');
     }
   } finally {
     fs.rmSync(cliDir, { recursive: true, force: true });
-    if (prevNoColor !== undefined) process.env.NO_COLOR = prevNoColor;
-    else delete process.env.NO_COLOR;
-    if (prevTerm !== undefined) process.env.TERM = prevTerm;
-    else delete process.env.TERM;
-    if (prevColorTerm !== undefined) process.env.COLORTERM = prevColorTerm;
-    else delete process.env.COLORTERM;
+    if (prevNoColor !== undefined) process.env.NO_COLOR = prevNoColor; else delete process.env.NO_COLOR;
+    if (prevTerm !== undefined) process.env.TERM = prevTerm; else delete process.env.TERM;
+    if (prevColorTerm !== undefined) process.env.COLORTERM = prevColorTerm; else delete process.env.COLORTERM;
   }
 });
 
 test('CLI 启动器具备以 Antigravity 触发窗口为基准居中、多显示器工作区裁剪与前台激活能力', () => {
   const { windowsTerminalPlacement } = require('../lib/meter-cli-launcher');
-  assert.ok(
-    windowsTerminalPlacement.includes('PositionAndActivate'),
-    '必须包含 PositionAndActivate 居中前台激活方法'
-  );
+  assert.ok(windowsTerminalPlacement.includes('PositionAndActivate'), '必须包含 PositionAndActivate 居中前台激活方法');
   assert.ok(windowsTerminalPlacement.includes('SWP_SHOWWINDOW'), '必须包含 SWP_SHOWWINDOW 标志');
-  assert.ok(
-    !windowsTerminalPlacement.includes('0x0014'),
-    '严禁使用包含 SWP_NOACTIVATE 的 0x0014 标志导致无法前置'
-  );
-  assert.ok(
-    windowsTerminalPlacement.includes('MonitorFromWindow'),
-    '必须支持多显示器裁剪 MonitorFromWindow'
-  );
-  assert.ok(
-    windowsTerminalPlacement.includes('GetMonitorInfo'),
-    '必须获取显示器工作区 GetMonitorInfo'
-  );
-  assert.ok(
-    windowsTerminalPlacement.includes('SetForegroundWindow'),
-    '必须调用 SetForegroundWindow 确保首次获得焦点'
-  );
+  assert.ok(!windowsTerminalPlacement.includes('0x0014'), '严禁使用包含 SWP_NOACTIVATE 的 0x0014 标志导致无法前置');
+  assert.ok(windowsTerminalPlacement.includes('MonitorFromWindow'), '必须支持多显示器裁剪 MonitorFromWindow');
+  assert.ok(windowsTerminalPlacement.includes('GetMonitorInfo'), '必须获取显示器工作区 GetMonitorInfo');
+  assert.ok(windowsTerminalPlacement.includes('SetForegroundWindow'), '必须调用 SetForegroundWindow 确保首次获得焦点');
 });
 
 test('渲染层顶部 CLI 按钮解耦按压反馈与启动加载态，松开即刻回弹且防重入', () => {
@@ -288,14 +216,8 @@ test('渲染层顶部 CLI 按钮解耦按压反馈与启动加载态，松开即
   assert.ok(src.includes('showCliToast'), '启动失败或启动中必须提供明确可读提示');
 
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-  assert.ok(
-    css.includes('#badge-cli:active') || css.includes('[data-pressed="true"]'),
-    '样式必须包含轻量按压缩放与高亮反馈'
-  );
-  assert.ok(
-    !css.includes('#badge-cli[data-busy="true"]{\n      opacity:0.65;'),
-    '不能仅将整个按钮变灰代替启动过程'
-  );
+  assert.ok(css.includes('#badge-cli:active') || css.includes('[data-pressed="true"]'), '样式必须包含轻量按压缩放与高亮反馈');
+  assert.ok(!css.includes('#badge-cli[data-busy="true"]{\n      opacity:0.65;'), '不能仅将整个按钮变灰代替启动过程');
 });
 
 test('上下文解锁状态与真实请求预算 (983K) 联动，清除过期待重启标记且只读安全', () => {
@@ -351,18 +273,14 @@ test('单元测试：主窗口关闭拦截判定与多路径边界（辅助窗�
     assert.equal(noBgResult, false, '宿主未开启后台常驻时，必须放行关闭退出');
 
     const errorResult1 = shouldInterceptWindowClose(mainWin1, {
-      isBackgroundEnabled: () => {
-        throw new Error('settings read failed');
-      },
+      isBackgroundEnabled: () => { throw new Error('settings read failed'); },
       getHubWindows: () => [mainWin1]
     });
     assert.equal(errorResult1, false, '读取设置异常时绝不默认隐藏，必须安全放行');
 
     const errorResult2 = shouldInterceptWindowClose(mainWin1, {
       isBackgroundEnabled: () => true,
-      getHubWindows: () => {
-        throw new Error('getHubWindows failed');
-      }
+      getHubWindows: () => { throw new Error('getHubWindows failed'); }
     });
     assert.equal(errorResult2, false, '获取窗口列表异常时绝不默认隐藏，必须安全放行');
 
@@ -382,26 +300,21 @@ test('单元测试：BaseWindow / WebContentsView 架构适配与 WebContents �
 
   const fakeDirectWc = { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:49999/' };
   const mockBrowserWin = { webContents: fakeDirectWc, isDestroyed: () => false };
-  assert.equal(
-    getWindowWebContents(mockBrowserWin),
-    fakeDirectWc,
-    '传统 BrowserWindow 必须直接返回 webContents'
-  );
+  assert.equal(getWindowWebContents(mockBrowserWin), fakeDirectWc, '传统 BrowserWindow 必须直接返回 webContents');
 
   const curtainWc = { isDestroyed: () => false, getURL: () => 'data:text/html,<!doctype html>...' };
   const hubWc = { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:51234/' };
   const mockBaseWin = {
     isDestroyed: () => false,
     contentView: {
-      children: [{ webContents: curtainWc }, { webContents: hubWc }]
+      children: [
+        { webContents: curtainWc },
+        { webContents: hubWc }
+      ]
     }
   };
   const resolvedWc = getWindowWebContents(mockBaseWin);
-  assert.equal(
-    resolvedWc,
-    hubWc,
-    'BaseWindow 必须精准匹配本地主服务 hubWcv，坚决排除 data: 协议的遮罩 curtainView'
-  );
+  assert.equal(resolvedWc, hubWc, 'BaseWindow 必须精准匹配本地主服务 hubWcv，坚决排除 data: 协议的遮罩 curtainView');
 
   let closedListener = null;
   const mockPendingWin = {
@@ -428,51 +341,39 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
   const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(
-        '<html><script>window.__APP_CONFIG__ = {"csrfToken":"mock-csrf-compact"};</script></html>'
-      );
+      res.end('<html><script>window.__APP_CONFIG__ = {"csrfToken":"mock-csrf-compact"};</script></html>');
       return;
     }
     let raw = '';
-    req.on('data', (chunk) => {
-      raw += chunk;
-    });
+    req.on('data', chunk => { raw += chunk; });
     req.on('end', () => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       if (req.url.endsWith('/GetCascadeTrajectory')) {
-        res.end(
-          JSON.stringify({
-            numTotalSteps: mockSteps.length,
-            numTotalGeneratorMetadata: mockGeneratorMetadata.length,
-            trajectory: {
-              steps: mockSteps,
-              generatorMetadata: mockGeneratorMetadata
-            }
-          })
-        );
+        res.end(JSON.stringify({
+          numTotalSteps: mockSteps.length,
+          numTotalGeneratorMetadata: mockGeneratorMetadata.length,
+          trajectory: {
+            steps: mockSteps,
+            generatorMetadata: mockGeneratorMetadata
+          }
+        }));
       } else if (req.url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
         res.end(JSON.stringify({ generatorMetadata: mockGeneratorMetadata }));
       } else if (req.url.endsWith('/GetUserStatus')) {
-        res.end(
-          JSON.stringify({
-            userStatus: {
-              cascadeModelConfigs: [
-                {
-                  label: 'Gemini 4 Hydrogen (High)',
-                  modelOrAlias: { model: 'MODEL_GOOGLE_GEMINI_4_HYDROGEN_HIGH' },
-                  maxTokens: 1048576
-                }
-              ]
-            }
-          })
-        );
+        res.end(JSON.stringify({
+          userStatus: {
+            cascadeModelConfigs: [
+              { label: 'Gemini 4 Hydrogen (High)', modelOrAlias: { model: 'MODEL_GOOGLE_GEMINI_4_HYDROGEN_HIGH' }, maxTokens: 1048576 }
+            ]
+          }
+        }));
       } else {
         res.end(JSON.stringify({}));
       }
     });
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const origin = `http://127.0.0.1:${port}`;
 
@@ -480,9 +381,7 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
     const bigPreCompactText = '长对话历史内容 '.repeat(8000);
     const baseSteps = [
       { userInput: { userResponse: bigPreCompactText } },
-      {
-        plannerResponse: { modifiedResponse: bigPreCompactText, thinking: '详细推理 '.repeat(2000) }
-      },
+      { plannerResponse: { modifiedResponse: bigPreCompactText, thinking: '详细推理 '.repeat(2000) } },
       { userInput: { userResponse: '/compact' } },
       {
         checkpoint: {
@@ -520,10 +419,7 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
     assert.equal(resA.latest.status, 'compacted');
     assert.equal(resA.latest.actual, null, '压缩后尚未发新消息，actual 必须严格为 null');
     assert.equal(resA.latest.budget, 256000, '应继承当前会话已确认的上下文预算');
-    assert.ok(
-      resA.latest.postCompactEstimate > 0 && resA.latest.postCompactEstimate < 5000,
-      '压缩后预估应回落至摘要切片量级而非 192K'
-    );
+    assert.ok(resA.latest.postCompactEstimate > 0 && resA.latest.postCompactEstimate < 5000, '压缩后预估应回落至摘要切片量级而非 192K');
     assert.ok(resA.latest.percent > 0 && resA.latest.percent < 5, '压缩后百分比应回落至低位');
     assert.ok(resA.session.total.high > 40000, '全量历史抽屉仍完整保留压缩前累计字数与估算区间');
 
@@ -538,36 +434,13 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
     };
     mockGeneratorMetadata = [preCompactTurnMeta, summarizerMeta];
     const resB = await collect(origin, cascadeId, { force: true });
-    assert.equal(
-      resB.latest.compacted,
-      true,
-      '摘要器调用（stepIndices===lastCheckpointIndex）绝不能把圆环拉回 191.5K'
-    );
+    assert.equal(resB.latest.compacted, true, '摘要器调用（stepIndices===lastCheckpointIndex）绝不能把圆环拉回 191.5K');
     assert.equal(resB.latest.actual, null);
-    assert.equal(
-      resB.latest.budget,
-      256000,
-      '摘要器缺失 budget 时必须回溯继承前序对话轮次的 256K 预算'
-    );
-    assert.equal(
-      resB.latest.model,
-      'Gemini 4 Hydrogen (High)',
-      '当前活跃对话模型名称不应被内部摘要器覆盖'
-    );
-    assert.ok(
-      resB.session.groups.definitions.chars > 10,
-      '工具定义开销应从真实对话轮次回溯保留而非置空'
-    );
-    assert.equal(
-      resB.latest.postCompactEstimate,
-      resA.latest.postCompactEstimate,
-      '摘要器记录不影响压缩后活跃切片预估值'
-    );
-    assert.equal(
-      resB.recentGeneratorCalls.length,
-      2,
-      '全局 Token 账本与调用流水仍完整保留摘要器真实消耗'
-    );
+    assert.equal(resB.latest.budget, 256000, '摘要器缺失 budget 时必须回溯继承前序对话轮次的 256K 预算');
+    assert.equal(resB.latest.model, 'Gemini 4 Hydrogen (High)', '当前活跃对话模型名称不应被内部摘要器覆盖');
+    assert.ok(resB.session.groups.definitions.chars > 10, '工具定义开销应从真实对话轮次回溯保留而非置空');
+    assert.equal(resB.latest.postCompactEstimate, resA.latest.postCompactEstimate, '摘要器记录不影响压缩后活跃切片预估值');
+    assert.equal(resB.recentGeneratorCalls.length, 2, '全局 Token 账本与调用流水仍完整保留摘要器真实消耗');
 
     mockSteps = [
       ...baseSteps,
@@ -591,11 +464,7 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
       }
     ];
     const resC = await collect(origin, cascadeId, { force: true });
-    assert.equal(
-      Boolean(resC.latest.compacted),
-      false,
-      '压缩后新消息返回实测账单后应退出 compacted 预估态'
-    );
+    assert.equal(Boolean(resC.latest.compacted), false, '压缩后新消息返回实测账单后应退出 compacted 预估态');
     assert.equal(resC.latest.status, 'reported');
     assert.equal(resC.latest.actual, 18920);
     assert.equal(resC.latest.budget, 256000);
@@ -606,15 +475,11 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
     server.removeAllListeners('request');
     server.on('request', (req, res) => {
       let raw = '';
-      req.on('data', (c) => {
-        raw += c;
-      });
+      req.on('data', c => { raw += c; });
       req.on('end', async () => {
         if (req.method === 'GET') {
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          res.end(
-            '<html><script>window.__APP_CONFIG__ = {"csrfToken":"mock-csrf-compact"};</script></html>'
-          );
+          res.end('<html><script>window.__APP_CONFIG__ = {"csrfToken":"mock-csrf-compact"};</script></html>');
           return;
         }
         if (req.url.endsWith('/GetCascadeTrajectory')) {
@@ -622,29 +487,23 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
           if (myCall === 1) {
             const snapSteps = mockSteps.slice();
             const snapGenLen = mockGeneratorMetadata.length;
-            await new Promise((r) => {
-              holdFirstTrajectoryResolve = r;
-            });
+            await new Promise(r => { holdFirstTrajectoryResolve = r; });
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(
-              JSON.stringify({
-                trajectory: { steps: snapSteps },
-                numTotalSteps: snapSteps.length,
-                numTotalGeneratorMetadata: snapGenLen
-              })
-            );
+            res.end(JSON.stringify({
+              trajectory: { steps: snapSteps },
+              numTotalSteps: snapSteps.length,
+              numTotalGeneratorMetadata: snapGenLen
+            }));
             return;
           }
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         if (req.url.endsWith('/GetCascadeTrajectory')) {
-          res.end(
-            JSON.stringify({
-              trajectory: { steps: mockSteps },
-              numTotalSteps: mockSteps.length,
-              numTotalGeneratorMetadata: mockGeneratorMetadata.length
-            })
-          );
+          res.end(JSON.stringify({
+            trajectory: { steps: mockSteps },
+            numTotalSteps: mockSteps.length,
+            numTotalGeneratorMetadata: mockGeneratorMetadata.length
+          }));
         } else if (req.url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
           res.end(JSON.stringify({ generatorMetadata: mockGeneratorMetadata }));
         } else if (req.url.endsWith('/GetUserStatus')) {
@@ -657,7 +516,7 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
 
     const cascadeIdRace = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     const staleInFlightPromise = collect(origin, cascadeIdRace, { force: false });
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise(r => setTimeout(r, 30));
 
     mockSteps = [
       ...mockSteps,
@@ -666,27 +525,19 @@ test('集成测试：collect() 在 /compact 检查点后隔离压缩前大账单
     ];
     const freshForcedPromise = collect(origin, cascadeIdRace, { force: true });
     const freshRes = await freshForcedPromise;
-    assert.equal(
-      freshRes.latest.compacted,
-      true,
-      'force=true 必须穿透在途旧扫描并立即返回新检查点的压缩预估态'
-    );
+    assert.equal(freshRes.latest.compacted, true, 'force=true 必须穿透在途旧扫描并立即返回新检查点的压缩预估态');
     assert.equal(freshRes.session.lastCheckpointIndex, 7);
 
     if (holdFirstTrajectoryResolve) holdFirstTrajectoryResolve();
     await staleInFlightPromise;
     const cachedAfterStale = await collect(origin, cascadeIdRace, { force: false });
-    assert.equal(
-      cachedAfterStale.latest.compacted,
-      true,
-      '较晚完成的旧扫描绝不能覆盖 force 扫描写入的新检查点缓存'
-    );
+    assert.equal(cachedAfterStale.latest.compacted, true, '较晚完成的旧扫描绝不能覆盖 force 扫描写入的新检查点缓存');
     assert.equal(cachedAfterStale.session.lastCheckpointIndex, 7);
 
     server.removeAllListeners('request');
     for (const fn of origListeners) server.on('request', fn);
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise(resolve => server.close(resolve));
   }
 });
 
@@ -716,8 +567,7 @@ test('单元测试：ensureMeterInjected 并发注入互斥与 force 合并、ge
     fs.readFileSync = function (filePath, ...rest) {
       const p = String(filePath || '');
       if (p.endsWith(`${path.sep}meter-core.js`) || p === 'meter-core.js') coreReads += 1;
-      if (p.endsWith(`${path.sep}meter-renderer.js`) || p === 'meter-renderer.js')
-        rendererReads += 1;
+      if (p.endsWith(`${path.sep}meter-renderer.js`) || p === 'meter-renderer.js') rendererReads += 1;
       return origReadFileSync.call(this, filePath, ...rest);
     };
     const src1 = getMeterSource();
@@ -746,9 +596,7 @@ test('单元测试：ensureMeterInjected 并发注入互斥与 force 合并、ge
           probeCalls += 1;
           if (!firstProbeStarted) {
             firstProbeStarted = true;
-            return new Promise((resolve) => {
-              releaseFirstProbe = () => resolve(false);
-            });
+            return new Promise(resolve => { releaseFirstProbe = () => resolve(false); });
           }
           return Promise.resolve(true);
         }
@@ -769,7 +617,7 @@ test('单元测试：ensureMeterInjected 并发注入互斥与 force 合并、ge
       ensureMeterInjected(mockWin, { force: false }),
       ensureMeterInjected(mockWin, { force: false })
     ];
-    await new Promise((r) => setImmediate(r));
+    await new Promise(r => setImmediate(r));
     assert.equal(probeCalls, 1, '并发非 force 调用应互斥合并为 1 次存活探测');
     releaseFirstProbe();
     const res1 = await Promise.all(batch1);
@@ -780,7 +628,7 @@ test('单元测试：ensureMeterInjected 并发注入互斥与 force 合并、ge
     probeCalls = 0;
     injectCalls = 0;
     const pNonForce = ensureMeterInjected(mockWin, { force: false });
-    await new Promise((r) => setImmediate(r));
+    await new Promise(r => setImmediate(r));
     const pForceA = ensureMeterInjected(mockWin, { force: true });
     const pForceB = ensureMeterInjected(mockWin, { force: true });
     releaseFirstProbe();
@@ -793,11 +641,7 @@ test('单元测试：ensureMeterInjected 并发注入互斥与 force 合并、ge
     installContextMeter(mockWin);
     const consoleFns = wcListeners.get('console-message') || [];
     assert.equal(consoleFns.length, 1);
-    assert.equal(
-      consoleFns[0].length,
-      1,
-      'console-message 监听函数形参个数必须为 1 以适配 Electron 新版事件对象'
-    );
+    assert.equal(consoleFns[0].length, 1, 'console-message 监听函数形参个数必须为 1 以适配 Electron 新版事件对象');
 
     consoleFns[0]({ level: 'warning', message: 'Context Meter modern event test', lineNumber: 88 });
     consoleFns[0]({}, 2, 'Context Meter legacy tuple test', 99);
@@ -828,12 +672,7 @@ test('渲染层收起菜单 CLI 按钮解耦按压反馈与启动加载态，松
   assert.ok(src.includes('showCliToast'), '启动失败或启动中必须提供明确可读提示');
 
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-  assert.ok(
-    css.includes('#overflow-cli-btn:active') || css.includes('[data-pressed="true"]'),
-    '样式必须包含轻量按压缩放与高亮反馈'
-  );
-  assert.ok(
-    !css.includes('#overflow-cli-btn[data-busy="true"]{\n      opacity:0.65;'),
-    '不能仅将整个按钮变灰代替启动过程'
-  );
+  assert.ok(css.includes('#overflow-cli-btn:active') || css.includes('[data-pressed="true"]'), '样式必须包含轻量按压缩放与高亮反馈');
+  assert.ok(!css.includes('#overflow-cli-btn[data-busy="true"]{\n      opacity:0.65;'), '不能仅将整个按钮变灰代替启动过程');
 });
+

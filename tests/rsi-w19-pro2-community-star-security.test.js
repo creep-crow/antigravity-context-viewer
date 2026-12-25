@@ -84,39 +84,20 @@ test('R19-03 (1): submitCommunityIssue 与 submitCommunityPr 入口强制拦截�
 
   const opts = {
     disableOAuthFileStore: true,
-    writeSavedToken: () => {
-      savedTokenCalls += 1;
-    },
+    writeSavedToken: () => { savedTokenCalls += 1; },
     fetchImpl: async () => {
       fetchCalls += 1;
-      return {
-        status: 201,
-        headers: {},
-        data: {
-          number: 999,
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/999'
-        }
-      };
+      return { status: 201, headers: {}, data: { number: 999, html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/999' } };
     },
     ghRunner: async () => {
       ghCalls += 1;
-      return {
-        ok: true,
-        stdout: 'https://github.com/elvisc06/antigravity-context-viewer/issues/999\n',
-        stderr: '',
-        code: 0
-      };
+      return { ok: true, stdout: 'https://github.com/elvisc06/antigravity-context-viewer/issues/999\n', stderr: '', code: 0 };
     }
   };
 
   for (const sample of sensitiveSamples) {
     const issueTitleBlocked = await communitySubmit.submitCommunityIssue(
-      {
-        title: sample,
-        body: 'Safe issue body text',
-        githubToken: 'ghp_validauth1234567890',
-        saveToken: true
-      },
+      { title: sample, body: 'Safe issue body text', githubToken: 'ghp_validauth1234567890', saveToken: true },
       opts
     );
     assert.equal(issueTitleBlocked.ok, false);
@@ -124,12 +105,7 @@ test('R19-03 (1): submitCommunityIssue 与 submitCommunityPr 入口强制拦截�
     assert.equal(issueTitleBlocked.reason, 'sensitive');
 
     const issueBodyBlocked = await communitySubmit.submitCommunityIssue(
-      {
-        title: 'Safe issue title',
-        body: sample,
-        githubToken: 'ghp_validauth1234567890',
-        saveToken: true
-      },
+      { title: 'Safe issue title', body: sample, githubToken: 'ghp_validauth1234567890', saveToken: true },
       opts
     );
     assert.equal(issueBodyBlocked.ok, false);
@@ -137,14 +113,7 @@ test('R19-03 (1): submitCommunityIssue 与 submitCommunityPr 入口强制拦截�
     assert.equal(issueBodyBlocked.reason, 'sensitive');
 
     const prTitleBlocked = await communitySubmit.submitCommunityPr(
-      {
-        title: sample,
-        head: 'alice:feat/safe',
-        base: 'main',
-        body: 'Safe PR description',
-        githubToken: 'ghp_validauth1234567890',
-        saveToken: true
-      },
+      { title: sample, head: 'alice:feat/safe', base: 'main', body: 'Safe PR description', githubToken: 'ghp_validauth1234567890', saveToken: true },
       opts
     );
     assert.equal(prTitleBlocked.ok, false);
@@ -152,14 +121,7 @@ test('R19-03 (1): submitCommunityIssue 与 submitCommunityPr 入口强制拦截�
     assert.equal(prTitleBlocked.reason, 'sensitive');
 
     const prBodyBlocked = await communitySubmit.submitCommunityPr(
-      {
-        title: 'feat: safe pr title',
-        head: 'alice:feat/safe',
-        base: 'main',
-        body: sample,
-        githubToken: 'ghp_validauth1234567890',
-        saveToken: true
-      },
+      { title: 'feat: safe pr title', head: 'alice:feat/safe', base: 'main', body: sample, githubToken: 'ghp_validauth1234567890', saveToken: true },
       opts
     );
     assert.equal(prBodyBlocked.ok, false);
@@ -262,9 +224,7 @@ test('R19-03 (3): gh api 评论提交对 @ 开头载荷改用 0o600 独占临时
           ok: true,
           code: 0,
           stderr: '',
-          stdout: JSON.stringify(
-            makeFakeComment(77001, 463, '@README.md please inspect this mention')
-          )
+          stdout: JSON.stringify(makeFakeComment(77001, 463, '@README.md please inspect this mention'))
         };
       }
     }
@@ -273,10 +233,7 @@ test('R19-03 (3): gh api 评论提交对 @ 开头载荷改用 0o600 独占临时
   assert.equal(res.ok, true);
   assert.equal(res.channel, 'gh-cli');
   assert.ok(capturedArgs.includes('--input'));
-  assert.equal(
-    capturedArgs.some((a) => String(a).startsWith('body=')),
-    false
-  );
+  assert.equal(capturedArgs.some((a) => String(a).startsWith('body=')), false);
   assert.deepEqual(capturedJsonDuringExec, { body: '@README.md please inspect this mention' });
   if (process.platform !== 'win32') {
     assert.equal(capturedMode, 0o600);
@@ -358,28 +315,19 @@ test('R19-03 (4): 内存与磁盘 ETag 快照绑定 authCacheFingerprint，401 �
         return;
       }
       const list = isAuthedA
-        ? [
-            makeFakeIssue(161, { title: 'Authed Lounge 161' }),
-            makeFakeIssue(463, { title: 'Authed 463' })
-          ]
+        ? [makeFakeIssue(161, { title: 'Authed Lounge 161' }), makeFakeIssue(463, { title: 'Authed 463' })]
         : [makeFakeIssue(161, { title: 'Anon Lounge 161' })];
       res.writeHead(200, { 'Content-Type': 'application/json', ETag: etag });
       res.end(JSON.stringify(list));
       return;
     }
     if (parsed.pathname.endsWith('/pulls')) {
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        ETag: isAuthedA ? 'W/"pulls-auth-a"' : 'W/"pulls-anon"'
-      });
+      res.writeHead(200, { 'Content-Type': 'application/json', ETag: isAuthedA ? 'W/"pulls-auth-a"' : 'W/"pulls-anon"' });
       res.end(JSON.stringify([]));
       return;
     }
     if (parsed.pathname.endsWith('/issues/comments')) {
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        ETag: isAuthedA ? 'W/"recent-auth-a"' : 'W/"recent-anon"'
-      });
+      res.writeHead(200, { 'Content-Type': 'application/json', ETag: isAuthedA ? 'W/"recent-auth-a"' : 'W/"recent-anon"' });
       res.end(JSON.stringify([]));
       return;
     }
@@ -423,10 +371,7 @@ test('R19-03 (4): 内存与磁盘 ETag 快照绑定 authCacheFingerprint，401 �
   assert.equal(anon1.ok, true);
   assert.equal(anon1.etag, 'W/"issues-anon"');
   assert.equal(anon1.threads.length, 1);
-  assert.equal(
-    requests.some((r) => r.inm === 'W/"issues-auth-a"'),
-    false
-  );
+  assert.equal(requests.some((r) => r.inm === 'W/"issues-auth-a"'), false);
 
   const diskAuthedStillIntact = communitySubmit.readHubThreadsDiskSnapshot(cachePath, fpA);
   assert.ok(diskAuthedStillIntact);
@@ -448,18 +393,9 @@ test('R19-03 (4): 内存与磁盘 ETag 快照绑定 authCacheFingerprint，401 �
   assert.equal(diskAfter401.threadsMap.size, 2);
   assert.equal(diskAfter401.threadsMap.get(161)?.title, 'Authed Lounge 161');
 
-  const th100 = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 100 },
-    { ...baseOpts, nowMs: t0 + 40_000 }
-  );
-  const th463 = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 463 },
-    { ...baseOpts, nowMs: t0 + 40_000 }
-  );
-  const th473 = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 473 },
-    { ...baseOpts, nowMs: t0 + 40_000 }
-  );
+  const th100 = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 100 }, { ...baseOpts, nowMs: t0 + 40_000 });
+  const th463 = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 463 }, { ...baseOpts, nowMs: t0 + 40_000 });
+  const th473 = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 473 }, { ...baseOpts, nowMs: t0 + 40_000 });
   assert.equal(th100.fromCache, false);
   assert.equal(th463.fromCache, false);
   assert.equal(th473.fromCache, false);
@@ -467,36 +403,21 @@ test('R19-03 (4): 内存与磁盘 ETag 快照绑定 authCacheFingerprint，401 �
   requests.length = 0;
   communitySubmit.invalidateLoungeCachesAfterWrite(463);
 
-  const th473Cached = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 473 },
-    { ...baseOpts, nowMs: t0 + 41_000 }
-  );
-  const th100Cached = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 100 },
-    { ...baseOpts, nowMs: t0 + 41_000 }
-  );
+  const th473Cached = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 473 }, { ...baseOpts, nowMs: t0 + 41_000 });
+  const th100Cached = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 100 }, { ...baseOpts, nowMs: t0 + 41_000 });
   assert.equal(th473Cached.fromCache, true);
   assert.equal(th100Cached.fromCache, true);
   assert.equal(requests.length, 0);
 
-  const th463Refreshed = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 463 },
-    { ...baseOpts, nowMs: t0 + 41_000 }
-  );
+  const th463Refreshed = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 463 }, { ...baseOpts, nowMs: t0 + 41_000 });
   assert.equal(th463Refreshed.fromCache, false);
 
   requests.length = 0;
   communitySubmit.invalidateLoungeCachesAfterWrite(100);
-  const th473StillCached = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 473 },
-    { ...baseOpts, nowMs: t0 + 42_000 }
-  );
+  const th473StillCached = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 473 }, { ...baseOpts, nowMs: t0 + 42_000 });
   assert.equal(th473StillCached.fromCache, true);
   assert.equal(requests.length, 0);
-  const th100Refreshed = await communitySubmit.fetchCommunityLoungeFeed(
-    { mode: 'thread', number: 100 },
-    { ...baseOpts, nowMs: t0 + 42_000 }
-  );
+  const th100Refreshed = await communitySubmit.fetchCommunityLoungeFeed({ mode: 'thread', number: 100 }, { ...baseOpts, nowMs: t0 + 42_000 });
   assert.equal(th100Refreshed.fromCache, false);
 });
 
@@ -510,8 +431,8 @@ test('R19-04 (1): meter-star-badge 严格代理禁止回退直连且全路径销
     request(reqOptions, cb) {
       if (!reqOptions.socket) directTransportCalls += 1;
       const req = new EventEmitter();
-      req.setTimeout = () => {};
-      req.destroy = () => {};
+      req.setTimeout = () => { };
+      req.destroy = () => { };
       req.end = () => {
         const res = new EventEmitter();
         res.statusCode = 200;
@@ -529,26 +450,15 @@ test('R19-04 (1): meter-star-badge 严格代理禁止回退直连且全路径销
   const failingStrictProxyMod = {
     isLoopbackHost: () => false,
     matchesNoProxy: () => false,
-    parseAndValidateProxyUrl: () => ({
-      ok: true,
-      protocol: 'http:',
-      hostname: '127.0.0.1',
-      port: 19999,
-      isSocks: false
-    }),
-    openHttpConnectTunnel: async () => {
-      throw new Error('ECONNREFUSED_PROXY');
-    }
+    parseAndValidateProxyUrl: () => ({ ok: true, protocol: 'http:', hostname: '127.0.0.1', port: 19999, isSocks: false }),
+    openHttpConnectTunnel: async () => { throw new Error('ECONNREFUSED_PROXY'); }
   };
 
-  const strictTunnelFail = await starBadge.requestJsonGet(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer',
-    {
-      proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
-      proxyMod: failingStrictProxyMod,
-      transportMod: trackingTransport
-    }
-  );
+  const strictTunnelFail = await starBadge.requestJsonGet('https://api.github.com/repos/elvisc06/antigravity-context-viewer', {
+    proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
+    proxyMod: failingStrictProxyMod,
+    transportMod: trackingTransport
+  });
   assert.equal(strictTunnelFail.ok, false);
   assert.equal(strictTunnelFail.strictProxyBlocked, true);
   assert.equal(directTransportCalls, 0);
@@ -558,40 +468,34 @@ test('R19-04 (1): meter-star-badge 严格代理禁止回退直连且全路径销
     request(reqOptions) {
       if (!reqOptions.socket) directTransportCalls += 1;
       const req = new EventEmitter();
-      req.setTimeout = () => {};
-      req.destroy = () => {};
+      req.setTimeout = () => { };
+      req.destroy = () => { };
       req.end = () => setImmediate(() => req.emit('error', new Error('ECONNRESET_OVER_TUNNEL')));
       return req;
     }
   };
-  const strictReqErr = await starBadge.requestJsonGet(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer',
-    {
-      proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
-      proxyMod: {
-        ...failingStrictProxyMod,
-        openHttpConnectTunnel: async () => errTunnelSock
-      },
-      transportMod: errorTransport
-    }
-  );
+  const strictReqErr = await starBadge.requestJsonGet('https://api.github.com/repos/elvisc06/antigravity-context-viewer', {
+    proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
+    proxyMod: {
+      ...failingStrictProxyMod,
+      openHttpConnectTunnel: async () => errTunnelSock
+    },
+    transportMod: errorTransport
+  });
   assert.equal(strictReqErr.ok, false);
   assert.equal(strictReqErr.strictProxyBlocked, true);
   assert.equal(directTransportCalls, 0);
   assert.equal(errTunnelSock.destroyed, true);
 
   const okTunnelSock = createFakeTunnelSocket();
-  const okRes = await starBadge.requestJsonGet(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer',
-    {
-      proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
-      proxyMod: {
-        ...failingStrictProxyMod,
-        openHttpConnectTunnel: async () => okTunnelSock
-      },
-      transportMod: trackingTransport
-    }
-  );
+  const okRes = await starBadge.requestJsonGet('https://api.github.com/repos/elvisc06/antigravity-context-viewer', {
+    proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
+    proxyMod: {
+      ...failingStrictProxyMod,
+      openHttpConnectTunnel: async () => okTunnelSock
+    },
+    transportMod: trackingTransport
+  });
   assert.equal(okRes.ok, true);
   assert.equal(okRes.data.stargazers_count, 42);
   assert.equal(okTunnelSock.destroyed, true);
@@ -600,8 +504,8 @@ test('R19-04 (1): meter-star-badge 严格代理禁止回退直连且全路径销
   const oversizeTransport = {
     request(reqOptions, cb) {
       const req = new EventEmitter();
-      req.setTimeout = () => {};
-      req.destroy = () => {};
+      req.setTimeout = () => { };
+      req.destroy = () => { };
       req.end = () => {
         const res = new EventEmitter();
         res.statusCode = 200;
@@ -614,17 +518,14 @@ test('R19-04 (1): meter-star-badge 严格代理禁止回退直连且全路径销
       return req;
     }
   };
-  const oversizeRes = await starBadge.requestJsonGet(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer',
-    {
-      proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
-      proxyMod: {
-        ...failingStrictProxyMod,
-        openHttpConnectTunnel: async () => oversizeTunnelSock
-      },
-      transportMod: oversizeTransport
-    }
-  );
+  const oversizeRes = await starBadge.requestJsonGet('https://api.github.com/repos/elvisc06/antigravity-context-viewer', {
+    proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
+    proxyMod: {
+      ...failingStrictProxyMod,
+      openHttpConnectTunnel: async () => oversizeTunnelSock
+    },
+    transportMod: oversizeTransport
+  });
   assert.equal(oversizeRes.ok, false);
   assert.equal(oversizeRes.error, 'response_too_large');
   assert.equal(oversizeTunnelSock.destroyed, true);
@@ -637,37 +538,31 @@ test('R19-04 (1): meter-star-badge 严格代理禁止回退直连且全路径销
       req.setTimeout = (_ms, onTimeout) => {
         setTimeout(() => onTimeout(), 20);
       };
-      req.destroy = () => {};
-      req.end = () => {};
+      req.destroy = () => { };
+      req.end = () => { };
       return req;
     }
   };
-  const timeoutRes = await starBadge.requestJsonGet(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer',
-    {
-      timeoutMs: 500,
-      proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
-      proxyMod: {
-        ...failingStrictProxyMod,
-        openHttpConnectTunnel: async () => timeoutTunnelSock
-      },
-      transportMod: timeoutTransport
-    }
-  );
+  const timeoutRes = await starBadge.requestJsonGet('https://api.github.com/repos/elvisc06/antigravity-context-viewer', {
+    timeoutMs: 500,
+    proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: true },
+    proxyMod: {
+      ...failingStrictProxyMod,
+      openHttpConnectTunnel: async () => timeoutTunnelSock
+    },
+    transportMod: timeoutTransport
+  });
   assert.equal(timeoutRes.ok, false);
   assert.equal(timeoutRes.error, 'timeout');
   assert.equal(timeoutRes.strictProxyBlocked, true);
   assert.equal(directTransportCalls, 0);
   assert.equal(timeoutTunnelSock.destroyed, true);
 
-  const nonStrictFallback = await starBadge.requestJsonGet(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer',
-    {
-      proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: false },
-      proxyMod: failingStrictProxyMod,
-      transportMod: trackingTransport
-    }
-  );
+  const nonStrictFallback = await starBadge.requestJsonGet('https://api.github.com/repos/elvisc06/antigravity-context-viewer', {
+    proxySettings: { enabled: true, httpProxy: 'http://127.0.0.1:19999', strict: false },
+    proxyMod: failingStrictProxyMod,
+    transportMod: trackingTransport
+  });
   assert.equal(nonStrictFallback.ok, true);
   assert.equal(directTransportCalls, 1);
 });
@@ -678,10 +573,7 @@ test('R19-04 (2): 新旧仓库名双兼容、Win32 gh.exe 优先解析与 writeM
 
   assert.equal(starBadge.STAR_BADGE_REPO_OWNER, 'elvisc06');
   assert.equal(starBadge.STAR_BADGE_REPO_FULL, 'elvisc06/antigravity-context-viewer');
-  assert.equal(
-    starBadge.STAR_BADGE_REPO_URL,
-    'https://github.com/elvisc06/antigravity-context-viewer'
-  );
+  assert.equal(starBadge.STAR_BADGE_REPO_URL, 'https://github.com/elvisc06/antigravity-context-viewer');
 
   const primarySeen = [];
   const primaryRes = await starBadge.fetchRepoStarCountAsync({
@@ -689,20 +581,14 @@ test('R19-04 (2): 新旧仓库名双兼容、Win32 gh.exe 优先解析与 writeM
     fetchImpl: async (url) => {
       primarySeen.push(url);
       if (url.endsWith('/repos/elvisc06/antigravity-context-viewer')) {
-        return {
-          status: 200,
-          headers: {},
-          data: { stargazers_count: 4100, full_name: 'elvisc06/antigravity-context-viewer' }
-        };
+        return { status: 200, headers: {}, data: { stargazers_count: 4100, full_name: 'elvisc06/antigravity-context-viewer' } };
       }
       return { status: 404, headers: {}, data: { message: 'Not Found' } };
     }
   });
   assert.equal(primaryRes.ok, true);
   assert.equal(primaryRes.stars, 4100);
-  assert.deepEqual(primarySeen, [
-    'https://primary-only.example.test/repos/elvisc06/antigravity-context-viewer'
-  ]);
+  assert.deepEqual(primarySeen, ['https://primary-only.example.test/repos/elvisc06/antigravity-context-viewer']);
 
   const fallbackSeen = [];
   const legacyRes = await starBadge.fetchRepoStarCountAsync({
@@ -710,11 +596,7 @@ test('R19-04 (2): 新旧仓库名双兼容、Win32 gh.exe 优先解析与 writeM
     fetchImpl: async (url) => {
       fallbackSeen.push(url);
       if (url.endsWith('/repos/elviscjn-cjn/antigravity-context-viewer')) {
-        return {
-          status: 200,
-          headers: {},
-          data: { stargazers_count: 3999, full_name: 'elviscjn-cjn/antigravity-context-viewer' }
-        };
+        return { status: 200, headers: {}, data: { stargazers_count: 3999, full_name: 'elviscjn-cjn/antigravity-context-viewer' } };
       }
       return { status: 404, headers: {}, data: { message: 'Not Found' } };
     }

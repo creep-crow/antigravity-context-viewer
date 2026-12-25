@@ -52,49 +52,29 @@ function createGliderMiniDom() {
         offsetWidth: 160,
         offsetHeight: 26,
         _textContent: '',
-        focus() {
-          doc.activeElement = el;
-        },
-        get id() {
-          return attrs.get('id') || '';
-        },
+        focus() { doc.activeElement = el; },
+        get id() { return attrs.get('id') || ''; },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() {
-          return Array.from(classes).join(' ');
-        },
+        get className() { return Array.from(classes).join(' '); },
         set className(v) {
           classes.clear();
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) {
-            cs.forEach((c) => classes.add(c));
-          },
-          remove(...cs) {
-            cs.forEach((c) => classes.delete(c));
-          },
-          contains(c) {
-            return classes.has(c);
-          },
+          add(...cs) { cs.forEach((c) => classes.add(c)); },
+          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+          contains(c) { return classes.has(c); },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) {
-                classes.delete(c);
-                return false;
-              }
-              classes.add(c);
-              return true;
+              if (classes.has(c)) { classes.delete(c); return false; }
+              classes.add(c); return true;
             }
-            if (force) classes.add(c);
-            else classes.delete(c);
+            if (force) classes.add(c); else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -110,15 +90,9 @@ function createGliderMiniDom() {
           attrs.set(String(k), String(v));
           if (k === 'id' && v) doc.elementsById.set(String(v), el);
         },
-        getAttribute(k) {
-          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-        },
-        hasAttribute(k) {
-          return attrs.has(String(k));
-        },
-        removeAttribute(k) {
-          attrs.delete(String(k));
-        },
+        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+        hasAttribute(k) { return attrs.has(String(k)); },
+        removeAttribute(k) { attrs.delete(String(k)); },
         contains(other) {
           let cur = other;
           while (cur) {
@@ -134,11 +108,7 @@ function createGliderMiniDom() {
             .filter(Boolean)
             .some((s) => {
               if (s.startsWith('#')) return el.id === s.slice(1);
-              if (s.startsWith('.'))
-                return s
-                  .split('.')
-                  .filter(Boolean)
-                  .every((c) => el.classList.contains(c));
+              if (s.startsWith('.')) return s.split('.').filter(Boolean).every((c) => el.classList.contains(c));
               const attrMatch = s.match(/^\[([^=\]]+)="([^"]*)"\]$/);
               if (attrMatch) return el.getAttribute(attrMatch[1]) === attrMatch[2];
               if (/^[a-zA-Z]+$/.test(s)) return el.tagName === s.toUpperCase();
@@ -186,13 +156,7 @@ function createGliderMiniDom() {
           if (idx >= 0) list.splice(idx, 1);
         },
         dispatchEvent(type, extra = {}) {
-          const ev = {
-            type,
-            target: extra.target || el,
-            stopPropagation() {},
-            preventDefault() {},
-            ...extra
-          };
+          const ev = { type, target: extra.target || el, stopPropagation() {}, preventDefault() {}, ...extra };
           for (const fn of (listeners.get(type) || []).slice()) fn(ev);
         },
         click() {
@@ -213,24 +177,19 @@ function createGliderMiniDom() {
             }
           };
           walk(el);
-          const groups = String(sel || '')
-            .split(',')
-            .map((g) => g.trim())
-            .filter(Boolean);
-          return all.filter((node) =>
-            groups.some((g) => {
-              const parts = g.split(/\s+/).filter(Boolean);
-              if (!parts.length) return false;
-              if (!node.matches(parts[parts.length - 1])) return false;
-              let idx = parts.length - 2;
-              let cur = node.parentElement;
-              while (cur && idx >= 0) {
-                if (cur.matches(parts[idx])) idx -= 1;
-                cur = cur.parentElement;
-              }
-              return idx < 0;
-            })
-          );
+          const groups = String(sel || '').split(',').map((g) => g.trim()).filter(Boolean);
+          return all.filter((node) => groups.some((g) => {
+            const parts = g.split(/\s+/).filter(Boolean);
+            if (!parts.length) return false;
+            if (!node.matches(parts[parts.length - 1])) return false;
+            let idx = parts.length - 2;
+            let cur = node.parentElement;
+            while (cur && idx >= 0) {
+              if (cur.matches(parts[idx])) idx -= 1;
+              cur = cur.parentElement;
+            }
+            return idx < 0;
+          }));
         },
         querySelector(sel) {
           return el.querySelectorAll(sel)[0] || null;
@@ -238,18 +197,10 @@ function createGliderMiniDom() {
       };
       return el;
     },
-    createElementNS(_ns, tag) {
-      return doc.createElement(tag);
-    },
-    getElementById(id) {
-      return doc.elementsById.get(id) || null;
-    },
-    querySelectorAll(sel) {
-      return doc.body ? doc.body.querySelectorAll(sel) : [];
-    },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    }
+    createElementNS(_ns, tag) { return doc.createElement(tag); },
+    getElementById(id) { return doc.elementsById.get(id) || null; },
+    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; },
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; }
   };
   doc.documentElement = doc.createElement('html');
   doc.head = doc.createElement('head');
@@ -263,45 +214,17 @@ test('1. 社区直通提交工作台 CSS 100% 对齐原生深碳/纯白设计语
   assert.ok(modalSliceStart >= 0, 'buildQuickPortalCss 必须包含 .acv-qsm-backdrop 样式段');
   const modalCss = css.slice(modalSliceStart);
 
-  assert.match(
-    modalCss,
-    /--acv-qsm-bg:\s*var\(--ag-panel-card,\s*#18181b\)/,
-    '深色弹窗主底色必须对齐原生深碳 #18181b'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-input-bg:\s*rgba\(255,\s*255,\s*255,\s*0\.035\)/,
-    '深色内凹输入框必须采用 rgba(255,255,255,0.035)'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-border:\s*rgba\(255,\s*255,\s*255,\s*0\.09\)/,
-    '深色极细边框必须采用 rgba(255,255,255,0.09)'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-input-focus:\s*rgba\(255,\s*255,\s*255,\s*0\.24\)/,
-    '深色聚焦边框必须采用克制中性亮边 rgba(255,255,255,0.24)'
-  );
-  assert.match(
-    modalCss,
-    /font-family:\s*var\(--ag-host-font-family,/,
-    '弹窗字体必须优先继承 --ag-host-font-family'
-  );
-  assert.doesNotMatch(
-    modalCss,
-    /backdrop-filter:\s*blur\(/,
-    '必须移除拖慢帧率的 backdrop-filter: blur'
-  );
+  assert.match(modalCss, /--acv-qsm-bg:\s*var\(--ag-panel-card,\s*#18181b\)/, '深色弹窗主底色必须对齐原生深碳 #18181b');
+  assert.match(modalCss, /--acv-qsm-input-bg:\s*rgba\(255,\s*255,\s*255,\s*0\.035\)/, '深色内凹输入框必须采用 rgba(255,255,255,0.035)');
+  assert.match(modalCss, /--acv-qsm-border:\s*rgba\(255,\s*255,\s*255,\s*0\.09\)/, '深色极细边框必须采用 rgba(255,255,255,0.09)');
+  assert.match(modalCss, /--acv-qsm-input-focus:\s*rgba\(255,\s*255,\s*255,\s*0\.24\)/, '深色聚焦边框必须采用克制中性亮边 rgba(255,255,255,0.24)');
+  assert.match(modalCss, /font-family:\s*var\(--ag-host-font-family,/, '弹窗字体必须优先继承 --ag-host-font-family');
+  assert.doesNotMatch(modalCss, /backdrop-filter:\s*blur\(/, '必须移除拖慢帧率的 backdrop-filter: blur');
   assert.doesNotMatch(modalCss, /#131820|#181b21/i, '严禁残留偏青蓝冷灰底色 #131820 / #181b21');
 
   assert.match(modalCss, /--acv-qsm-bg:\s*#ffffff/, '浅色模式主底色必须为清爽纯白 #ffffff');
   assert.match(modalCss, /--acv-qsm-input-bg:\s*#f4f4f5/, '浅色模式内凹区必须为 #f4f4f5');
-  assert.match(
-    modalCss,
-    /--acv-qsm-border:\s*rgba\(0,\s*0,\s*0,\s*0\.10\)/,
-    '浅色模式边框必须为 rgba(0,0,0,0.10)'
-  );
+  assert.match(modalCss, /--acv-qsm-border:\s*rgba\(0,\s*0,\s*0,\s*0\.10\)/, '浅色模式边框必须为 rgba(0,0,0,0.10)');
 
   assert.doesNotMatch(
     modalCss,
@@ -309,42 +232,18 @@ test('1. 社区直通提交工作台 CSS 100% 对齐原生深碳/纯白设计语
     '工作台模态框不得再使用旧版刺眼大面积绿框/亮蓝框变量'
   );
 
-  assert.match(
-    modalCss,
-    /\.acv-qsm-status-dot\s*\{[\s\S]*?width:\s*6px;[\s\S]*?height:\s*6px;/,
-    '状态横幅必须包含左侧 6px 状态圆点'
-  );
+  assert.match(modalCss, /\.acv-qsm-status-dot\s*\{[\s\S]*?width:\s*6px;[\s\S]*?height:\s*6px;/, '状态横幅必须包含左侧 6px 状态圆点');
   assert.match(
     modalCss,
     /\.acv-qsm-status-row\[data-tone="ready"\]\s*\{[\s\S]*?border-color:\s*var\(--acv-qsm-border\);[\s\S]*?background:\s*var\(--acv-qsm-surface\);/,
     '已连接状态条必须保持克制中性微边底色，严禁整条刷成墨绿底'
   );
 
-  assert.match(
-    modalCss,
-    /--acv-qsm-primary-bg:\s*#ececef/,
-    '深色主提交按钮必须采用高质感浅亮实心 #ececef'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-primary-fg:\s*#141417/,
-    '深色主提交按钮文字必须采用高对比深碳 #141417'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-btn-bg:\s*rgba\(255,\s*255,\s*255,\s*0\.04\)/,
-    '次操作按钮背景必须采用 rgba(255,255,255,0.04)'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-btn-border:\s*rgba\(255,\s*255,\s*255,\s*0\.10\)/,
-    '次操作按钮边框必须采用 rgba(255,255,255,0.10)'
-  );
-  assert.match(
-    modalCss,
-    /--acv-qsm-btn-hover:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/,
-    '次操作按钮悬停必须采用 rgba(255,255,255,0.08)'
-  );
+  assert.match(modalCss, /--acv-qsm-primary-bg:\s*#ececef/, '深色主提交按钮必须采用高质感浅亮实心 #ececef');
+  assert.match(modalCss, /--acv-qsm-primary-fg:\s*#141417/, '深色主提交按钮文字必须采用高对比深碳 #141417');
+  assert.match(modalCss, /--acv-qsm-btn-bg:\s*rgba\(255,\s*255,\s*255,\s*0\.04\)/, '次操作按钮背景必须采用 rgba(255,255,255,0.04)');
+  assert.match(modalCss, /--acv-qsm-btn-border:\s*rgba\(255,\s*255,\s*255,\s*0\.10\)/, '次操作按钮边框必须采用 rgba(255,255,255,0.10)');
+  assert.match(modalCss, /--acv-qsm-btn-hover:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/, '次操作按钮悬停必须采用 rgba(255,255,255,0.08)');
   assert.match(
     modalCss,
     /\.acv-qsm-btn-secondary,\s*\.acv-qsm-btn-x\s*\{[\s\S]*?height:\s*34px;[\s\S]*?border-radius:\s*8px;/,
@@ -361,22 +260,10 @@ test('1. 社区直通提交工作台 CSS 100% 对齐原生深碳/纯白设计语
     /\.acv-qsm-backdrop input\[type="checkbox"\],\s*\.acv-qsm-checkbox\s*\{[\s\S]*?appearance:\s*none;[\s\S]*?-webkit-appearance:\s*none;[\s\S]*?width:\s*15px;[\s\S]*?height:\s*15px;[\s\S]*?border-radius:\s*4px;[\s\S]*?140ms/,
     '工作台复选框必须强制清除系统默认外观并采用 15x15px / 4px 圆角 / 140ms 过渡'
   );
-  assert.match(
-    modalCss,
-    /--acv-qsm-chk-tick-svg:\s*url\("data:image\/svg\+xml,/,
-    '选中态必须使用精致单色矢量 SVG 对勾'
-  );
+  assert.match(modalCss, /--acv-qsm-chk-tick-svg:\s*url\("data:image\/svg\+xml,/, '选中态必须使用精致单色矢量 SVG 对勾');
 
-  assert.match(
-    modalCss,
-    /\.acv-qsm-textarea\s*\{[\s\S]*?scrollbar-width:\s*thin;/,
-    'textarea 必须定制窄细滚动条'
-  );
-  assert.match(
-    modalCss,
-    /\.acv-qsm-textarea::-webkit-resizer\s*\{[\s\S]*?background-color:\s*transparent;/,
-    'textarea 必须隐藏刺眼的系统灰白默认 resizer 块'
-  );
+  assert.match(modalCss, /\.acv-qsm-textarea\s*\{[\s\S]*?scrollbar-width:\s*thin;/, 'textarea 必须定制窄细滚动条');
+  assert.match(modalCss, /\.acv-qsm-textarea::-webkit-resizer\s*\{[\s\S]*?background-color:\s*transparent;/, 'textarea 必须隐藏刺眼的系统灰白默认 resizer 块');
 });
 
 test('2. 顶部 [提意见 · Issue | 加功能 · PR] 单槽轨道接入 attachMagneticSegmentedGlider 磁吸追随与平滑切换，且自包含注入样式', async () => {
@@ -387,13 +274,7 @@ test('2. 顶部 [提意见 · Issue | 加功能 · PR] 单槽轨道接入 attach
   try {
     const ctrl = portalMod.createQuickSubmitModalController({
       document: doc,
-      getStatus: async () => ({
-        ok: true,
-        ghAvailable: true,
-        ghAuthenticated: true,
-        ghLogin: 'elvis',
-        hasSavedToken: false
-      })
+      getStatus: async () => ({ ok: true, ghAvailable: true, ghAuthenticated: true, ghLogin: 'elvis', hasSavedToken: false })
     });
 
     ctrl.open('issue');
@@ -405,28 +286,13 @@ test('2. 顶部 [提意见 · Issue | 加功能 · PR] 单槽轨道接入 attach
     const modal = ctrl.getModalElement();
     const tablist = modal.querySelector('[data-testid="acv-submit-tablist"]');
     assert.ok(tablist, '应渲染单槽分段轨道容器 acv-submit-tablist');
-    assert.equal(
-      tablist.getAttribute('data-ag-magnetic-seg'),
-      'true',
-      '顶部页签栏必须挂载磁吸分段滑块标记'
-    );
-    assert.equal(
-      tablist.getAttribute('data-ag-magnetic-active'),
-      'true',
-      '顶部页签栏必须启用磁吸激活底块'
-    );
+    assert.equal(tablist.getAttribute('data-ag-magnetic-seg'), 'true', '顶部页签栏必须挂载磁吸分段滑块标记');
+    assert.equal(tablist.getAttribute('data-ag-magnetic-active'), 'true', '顶部页签栏必须启用磁吸激活底块');
 
     const hoverPill = tablist.querySelector('.ag-seg-hover-pill');
     const activePill = tablist.querySelector('.ag-seg-active-pill');
-    assert.ok(
-      hoverPill && activePill,
-      '单槽轨道内必须生成 .ag-seg-hover-pill 与 .ag-seg-active-pill'
-    );
-    assert.equal(
-      activePill.getAttribute('data-active-index'),
-      '0',
-      '初始打开 Issue 页签时滑块索引应为 0'
-    );
+    assert.ok(hoverPill && activePill, '单槽轨道内必须生成 .ag-seg-hover-pill 与 .ag-seg-active-pill');
+    assert.equal(activePill.getAttribute('data-active-index'), '0', '初始打开 Issue 页签时滑块索引应为 0');
 
     const tabIssue = modal.querySelector('[data-testid="acv-submit-tab-issue"]');
     const tabPr = modal.querySelector('[data-testid="acv-submit-tab-pr"]');
@@ -453,14 +319,8 @@ test('2. 顶部 [提意见 · Issue | 加功能 · PR] 单槽轨道接入 attach
     const prCheckbox = modal.querySelector('[data-testid="acv-pr-checklist-checkbox"]');
     const tokenCheckbox = modal.querySelector('[data-testid="acv-submit-token-save"]');
     const statusDot = modal.querySelector('[data-testid="acv-submit-status-dot"]');
-    assert.ok(
-      prCheckbox.classList.contains('acv-qsm-checkbox'),
-      'PR 任务清单复选框必须挂载 acv-qsm-checkbox 类'
-    );
-    assert.ok(
-      tokenCheckbox.classList.contains('acv-qsm-checkbox'),
-      'Token 保存复选框必须挂载 acv-qsm-checkbox 类'
-    );
+    assert.ok(prCheckbox.classList.contains('acv-qsm-checkbox'), 'PR 任务清单复选框必须挂载 acv-qsm-checkbox 类');
+    assert.ok(tokenCheckbox.classList.contains('acv-qsm-checkbox'), 'Token 保存复选框必须挂载 acv-qsm-checkbox 类');
     assert.equal(prCheckbox.parentElement.classList.contains('acv-qsm-checkbox-label'), true);
     assert.ok(statusDot, '状态横幅必须渲染 6px 状态绿点节点');
 
@@ -485,33 +345,15 @@ test('3. 全项目清零浏览器裸原生复选框与单选框：所有样式�
   assert.match(stylesCss, /\.ctx-speed-rank-check\s*\{[\s\S]{0,120}?appearance:\s*none;/);
   assert.match(stylesCss, /\.dock-aux-autofold-check input\s*\{[\s\S]{0,120}?appearance:\s*none;/);
 
-  assert.ok(
-    uiFeedbackSrc.includes("'#acv-quick-submit-modal '"),
-    'ui-feedback LIGHT_SCOPES 应覆盖 #acv-quick-submit-modal'
-  );
-  assert.match(
-    uiFeedbackSrc,
-    /:where\(\$\{scopePrefix\}input\[type="checkbox"\][\s\S]*?appearance:\s*none;/
-  );
+  assert.ok(uiFeedbackSrc.includes("'#acv-quick-submit-modal '"), 'ui-feedback LIGHT_SCOPES 应覆盖 #acv-quick-submit-modal');
+  assert.match(uiFeedbackSrc, /:where\(\$\{scopePrefix\}input\[type="checkbox"\][\s\S]*?appearance:\s*none;/);
   assert.match(uiFeedbackSrc, /:where\(\$\{scopePrefix\}input\[type="radio"\]\)/);
 
-  assert.match(
-    settingsUiSrc,
-    /:where\(input\[type="checkbox"\]:not\(\.ag-ac-autoswitch-toggle\)\)[\s\S]*?appearance:\s*none;/
-  );
+  assert.match(settingsUiSrc, /:where\(input\[type="checkbox"\]:not\(\.ag-ac-autoswitch-toggle\)\)[\s\S]*?appearance:\s*none;/);
   assert.match(hostSettingsSrc, /\.ag-ac-autoswitch-toggle\s*\{[\s\S]{0,120}?appearance:\s*none;/);
-  assert.match(
-    sessionExportSrc,
-    /\.ag-se-chk input\[type="checkbox"\],\s*\.ag-se-radio input\[type="radio"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/
-  );
-  assert.match(
-    composerDraftsSrc,
-    /\.ag-cd-files input\[type="checkbox"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/
-  );
-  assert.match(
-    portalSrc,
-    /\.acv-qsm-backdrop input\[type="checkbox"\],\s*\.acv-qsm-checkbox\s*\{[\s\S]{0,120}?appearance:\s*none;/
-  );
+  assert.match(sessionExportSrc, /\.ag-se-chk input\[type="checkbox"\],\s*\.ag-se-radio input\[type="radio"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/);
+  assert.match(composerDraftsSrc, /\.ag-cd-files input\[type="checkbox"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/);
+  assert.match(portalSrc, /\.acv-qsm-backdrop input\[type="checkbox"\],\s*\.acv-qsm-checkbox\s*\{[\s\S]{0,120}?appearance:\s*none;/);
 
   const files = fs.readdirSync(RENDERER_DIR).filter((f) => /\.(?:js|css|html)$/.test(f));
   for (const fname of files) {
@@ -521,9 +363,7 @@ test('3. 全项目清零浏览器裸原生复选框与单选框：所有样式�
       if (!lines[i].includes('accent-color')) continue;
       const windowSlice = lines.slice(Math.max(0, i - 8), Math.min(lines.length, i + 3)).join('\n');
       assert.equal(
-        /checkbox|ag-se-radio|ag-se-chk|ag-cd-files\s+input\b|ag-ac-autoswitch-toggle|ctx-speed-rank-check|dock-aux-autofold-check/i.test(
-          windowSlice
-        ),
+        /checkbox|ag-se-radio|ag-se-chk|ag-cd-files\s+input\b|ag-ac-autoswitch-toggle|ctx-speed-rank-check|dock-aux-autofold-check/i.test(windowSlice),
         false,
         `${fname}:${i + 1} 不得对复选框/单选框使用裸浏览器 accent-color:\n${windowSlice}`
       );

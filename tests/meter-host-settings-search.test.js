@@ -39,40 +39,20 @@ function createFakeHostEnv() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
-    add(...names) {
-      for (const n of names) if (n) this._set.add(n);
-    }
-    remove(...names) {
-      for (const n of names) this._set.delete(n);
-    }
-    contains(name) {
-      return this._set.has(name);
-    }
+    add(...names) { for (const n of names) if (n) this._set.add(n); }
+    remove(...names) { for (const n of names) this._set.delete(n); }
+    contains(name) { return this._set.has(name); }
     toggle(name, force) {
       if (force === undefined) {
-        if (this._set.has(name)) {
-          this._set.delete(name);
-          return false;
-        }
-        this._set.add(name);
-        return true;
+        if (this._set.has(name)) { this._set.delete(name); return false; }
+        this._set.add(name); return true;
       }
-      if (force) {
-        this._set.add(name);
-        return true;
-      }
-      this._set.delete(name);
-      return false;
+      if (force) { this._set.add(name); return true; }
+      this._set.delete(name); return false;
     }
-    toString() {
-      return Array.from(this._set).join(' ');
-    }
+    toString() { return Array.from(this._set).join(' '); }
   }
 
   class FakeElement {
@@ -87,17 +67,9 @@ function createFakeHostEnv() {
       this.classList = new FakeClassList(this);
       this.style = {
         _props: new Map(),
-        setProperty(k, v) {
-          this._props.set(k, String(v));
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._props.get(k) || this[k] || '';
-        },
-        removeProperty(k) {
-          this._props.delete(k);
-          delete this[k];
-        }
+        setProperty(k, v) { this._props.set(k, String(v)); this[k] = String(v); },
+        getPropertyValue(k) { return this._props.get(k) || this[k] || ''; },
+        removeProperty(k) { this._props.delete(k); delete this[k]; }
       };
       this.hidden = false;
       this.disabled = false;
@@ -111,19 +83,10 @@ function createFakeHostEnv() {
       this.shadowRoot = null;
       this.scrolledIntoViewCount = 0;
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.setAttribute('id', String(v || ''));
-    }
-    get className() {
-      return this.classList.toString();
-    }
-    set className(v) {
-      this.classList._syncFromString(v);
-      this.attrs.set('class', this.classList.toString());
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.setAttribute('id', String(v || '')); }
+    get className() { return this.classList.toString(); }
+    set className(v) { this.classList._syncFromString(v); this.attrs.set('class', this.classList.toString()); }
     get textContent() {
       if (this.children.length === 0) return this._text;
       return this._text + this.children.map((c) => c.textContent).join('');
@@ -132,32 +95,23 @@ function createFakeHostEnv() {
       this._text = String(v ?? '');
       this.children = [];
     }
-    get innerHTML() {
-      return this._rawHtml || '';
-    }
+    get innerHTML() { return this._rawHtml || ''; }
     set innerHTML(html) {
       this._rawHtml = String(html || '');
       this._text = '';
       this.children = [];
       parseHtmlInto(this, this._rawHtml, this.ownerDocument);
     }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    get firstElementChild() { return this.children[0] || null; }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        )
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) return true;
         cur = cur.parentElement;
       }
       return false;
@@ -248,28 +202,12 @@ function createFakeHostEnv() {
       event.target = event.target || this;
       let stoppedImmediate = false;
       let stopped = false;
-      event.preventDefault =
-        event.preventDefault ||
-        (() => {
-          event.defaultPrevented = true;
-        });
-      event.stopPropagation =
-        event.stopPropagation ||
-        (() => {
-          stopped = true;
-        });
-      event.stopImmediatePropagation =
-        event.stopImmediatePropagation ||
-        (() => {
-          stoppedImmediate = true;
-          stopped = true;
-        });
+      event.preventDefault = event.preventDefault || (() => { event.defaultPrevented = true; });
+      event.stopPropagation = event.stopPropagation || (() => { stopped = true; });
+      event.stopImmediatePropagation = event.stopImmediatePropagation || (() => { stoppedImmediate = true; stopped = true; });
       const chain = [];
       let cur = this;
-      while (cur) {
-        chain.unshift(cur);
-        cur = cur.parentElement;
-      }
+      while (cur) { chain.unshift(cur); cur = cur.parentElement; }
       for (const node of chain) {
         const list = node._listeners.get(`${event.type}:true`) || [];
         for (const fn of list.slice()) {
@@ -389,10 +327,7 @@ function createFakeHostEnv() {
   }
 
   function matchesSelector(el, selector) {
-    const parts = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const tokens = part.split(/\s+/).filter(Boolean);
       if (tokens.length === 1) {
@@ -454,21 +389,11 @@ function createFakeHostEnv() {
     head: null,
     body: null,
     activeElement: null,
-    createElement(tag) {
-      return new FakeElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new FakeElement(tag, doc);
-    },
-    getElementById(id) {
-      return doc.body.getElementById(id) || doc.head.getElementById(id);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel) || doc.head.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)];
-    }
+    createElement(tag) { return new FakeElement(tag, doc); },
+    createElementNS(_ns, tag) { return new FakeElement(tag, doc); },
+    getElementById(id) { return doc.body.getElementById(id) || doc.head.getElementById(id); },
+    querySelector(sel) { return doc.body.querySelector(sel) || doc.head.querySelector(sel); },
+    querySelectorAll(sel) { return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)]; }
   };
   doc.documentElement = new FakeElement('html', doc);
   doc.head = new FakeElement('head', doc);
@@ -553,12 +478,7 @@ function createFakeHostEnv() {
   doc.body.appendChild(modal);
 
   const nativeCatalog = [
-    {
-      id: 'screenReaderMode',
-      label: '屏幕阅读器支持',
-      path: 'Appearance',
-      keywords: ['screen reader', 'accessibility']
-    },
+    { id: 'screenReaderMode', label: '屏幕阅读器支持', path: 'Appearance', keywords: ['screen reader', 'accessibility'] },
     { id: 'theme', label: '主题', path: 'Appearance', keywords: ['theme', 'dark', 'light', '外观'] }
   ];
   const clickedNativeItems = [];
@@ -574,11 +494,9 @@ function createFakeHostEnv() {
     }
     if (trimmed) {
       if (navGroup.parentElement) navGroup.remove();
-      const hits = nativeCatalog.filter(
-        (n) =>
-          n.label.toLowerCase().includes(trimmed) ||
-          n.keywords.some((k) => k.toLowerCase().includes(trimmed))
-      );
+      const hits = nativeCatalog.filter((n) => (
+        n.label.toLowerCase().includes(trimmed) || n.keywords.some((k) => k.toLowerCase().includes(trimmed))
+      ));
       if (hits.length > 0) {
         searchResults.hidden = false;
         emptyHint.hidden = true;
@@ -592,10 +510,7 @@ function createFakeHostEnv() {
             clickedNativeItems.push(h.id);
             simulateHostSearch('');
           });
-          const firstPlugin =
-            searchResults.children.find(
-              (c) => c.getAttribute('data-ag-search-result') === 'true'
-            ) || null;
+          const firstPlugin = searchResults.children.find((c) => c.getAttribute('data-ag-search-result') === 'true') || null;
           searchResults.insertBefore(li, firstPlugin);
         });
       } else {
@@ -668,57 +583,23 @@ function loadHostSettingsController(env, opts = {}) {
     getAccountsPageSnapshot: () => ({
       lang: langRef.lang,
       toolsAvailable: Boolean(opts.toolsAvailable),
-      accounts: [
-        { email: 'private-secret-user@example.com', isActive: true, quotaSnapshot: { pools: [] } }
-      ],
+      accounts: [{ email: 'private-secret-user@example.com', isActive: true, quotaSnapshot: { pools: [] } }],
       rules: { autoSwitchEnabled: false }
     }),
     getComposerGlowSnapshot: () => ({
       lang: langRef.lang,
-      config: {
-        enabled: true,
-        style: 'comet',
-        trigger: 'has-text',
-        periodSec: 3.8,
-        arcRatio: 0.74,
-        lineWidth: 1.7,
-        glowIntensity: 0.92,
-        typingPulse: true,
-        disableHalo: false,
-        colorPreset: 'video',
-        weights: { blue: 54, green: 18, yellow: 9, red: 19 }
-      }
+      config: { enabled: true, style: 'comet', trigger: 'has-text', periodSec: 3.8, arcRatio: 0.74, lineWidth: 1.7, glowIntensity: 0.92, typingPulse: true, disableHalo: false, colorPreset: 'video', weights: { blue: 54, green: 18, yellow: 9, red: 19 } }
     }),
-    onNativeSettingChange: (k, v) => {
-      sideEffects.push({ type: 'settingChange', k, v });
-    },
-    onComposerGlowChange: (p) => {
-      sideEffects.push({ type: 'glowChange', p });
-    },
-    onComposerGlowReset: () => {
-      sideEffects.push({ type: 'glowReset' });
-    },
-    onNativeAction: (act, payload) => {
-      sideEffects.push({ type: 'nativeAction', act, payload });
-    },
-    onAccountsPageAction: (act, payload) => {
-      sideEffects.push({ type: 'accountsAction', act, payload });
-    },
-    onCheckUpdate: () => {
-      sideEffects.push({ type: 'checkUpdate' });
-    },
-    onApplyUpdate: () => {
-      sideEffects.push({ type: 'applyUpdate' });
-    },
-    onRestartHost: () => {
-      sideEffects.push({ type: 'restartHost' });
-    },
-    isProfileHomeEnabled: () =>
-      opts.profileHomeEnabled !== undefined ? Boolean(opts.profileHomeEnabled) : true,
-    onOpenProfileBilling: (payload) => {
-      sideEffects.push({ type: 'openProfileBilling', payload });
-      return true;
-    },
+    onNativeSettingChange: (k, v) => { sideEffects.push({ type: 'settingChange', k, v }); },
+    onComposerGlowChange: (p) => { sideEffects.push({ type: 'glowChange', p }); },
+    onComposerGlowReset: () => { sideEffects.push({ type: 'glowReset' }); },
+    onNativeAction: (act, payload) => { sideEffects.push({ type: 'nativeAction', act, payload }); },
+    onAccountsPageAction: (act, payload) => { sideEffects.push({ type: 'accountsAction', act, payload }); },
+    onCheckUpdate: () => { sideEffects.push({ type: 'checkUpdate' }); },
+    onApplyUpdate: () => { sideEffects.push({ type: 'applyUpdate' }); },
+    onRestartHost: () => { sideEffects.push({ type: 'restartHost' }); },
+    isProfileHomeEnabled: () => (opts.profileHomeEnabled !== undefined ? Boolean(opts.profileHomeEnabled) : true),
+    onOpenProfileBilling: (payload) => { sideEffects.push({ type: 'openProfileBilling', payload }); return true; },
     applyStaticTranslations: (root) => {
       if (!root?.querySelectorAll) return;
       for (const el of root.querySelectorAll('[data-i18n]')) {
@@ -781,11 +662,7 @@ test('冷启动未访问插件页即可原生搜索：标题/路径、键盘选�
   env.searchInput.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctrl.getActiveCustomPage(), 'accounts');
-  assert.equal(
-    ctrl.getAccountsPageRoot().getElementById('ag-ns-sec-accounts').open,
-    true,
-    '命中阈值规则细项必须自动展开 <details>'
-  );
+  assert.equal(ctrl.getAccountsPageRoot().getElementById('ag-ns-sec-accounts').open, true, '命中阈值规则细项必须自动展开 <details>');
 
   env.simulateHostSearch('清理本地统计缓存');
   await new Promise((r) => setTimeout(r, 10));
@@ -796,18 +673,10 @@ test('冷启动未访问插件页即可原生搜索：标题/路径、键盘选�
 
   env.simulateHostSearch('账单地区');
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(
-    env.searchResults.querySelectorAll('li[data-ag-search-result="true"]')[0].children[0]
-      .textContent,
-    '账单地区'
-  );
+  assert.equal(env.searchResults.querySelectorAll('li[data-ag-search-result="true"]')[0].children[0].textContent, '账单地区');
   env.simulateHostSearch('显示货币');
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(
-    env.searchResults.querySelectorAll('li[data-ag-search-result="true"]')[0].children[0]
-      .textContent,
-    '显示货币'
-  );
+  assert.equal(env.searchResults.querySelectorAll('li[data-ag-search-result="true"]')[0].children[0].textContent, '显示货币');
 });
 
 test('无关词不残留插件导航、混合查询原生与插件共存、键盘切换原生/插件并清空恢复', async () => {
@@ -817,23 +686,11 @@ test('无关词不残留插件导航、混合查询原生与插件共存、键�
 
   env.simulateHostSearch('zzzzzz_unrelated_xyz');
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(
-    env.sidebar.getAttribute('data-ag-hs-search-active'),
-    'true',
-    '搜索态必须标记隐藏插件一级侧栏导航'
-  );
-  assert.equal(
-    env.sidebar.getAttribute('data-ag-hs-has-plugin-results'),
-    null,
-    '无关词无插件结果，保留原生空提示'
-  );
+  assert.equal(env.sidebar.getAttribute('data-ag-hs-search-active'), 'true', '搜索态必须标记隐藏插件一级侧栏导航');
+  assert.equal(env.sidebar.getAttribute('data-ag-hs-has-plugin-results'), null, '无关词无插件结果，保留原生空提示');
   assert.equal(env.searchResults.querySelectorAll('li[data-ag-search-result="true"]').length, 0);
   ctrl.syncModalMount();
-  assert.equal(
-    env.scrollCol.querySelector('#ag-cm-host-settings-nav'),
-    null,
-    '搜索态不得残留插件一级导航'
-  );
+  assert.equal(env.scrollCol.querySelector('#ag-cm-host-settings-nav'), null, '搜索态不得残留插件一级导航');
 
   env.simulateHostSearch('主题');
   await new Promise((r) => setTimeout(r, 10));
@@ -847,9 +704,7 @@ test('无关词不残留插件导航、混合查询原生与插件共存、键�
   assert.equal(allMix[1].getAttribute('aria-selected'), 'true');
   env.searchInput.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
   await new Promise((r) => setTimeout(r, 15));
-  assert.ok(
-    ['about', 'visual', 'appearance'].includes(ctrl.getSettingsNavigationStateForTest().subpage)
-  );
+  assert.ok(['about', 'visual', 'appearance'].includes(ctrl.getSettingsNavigationStateForTest().subpage));
 
   env.simulateHostSearch('主题');
   await new Promise((r) => setTimeout(r, 10));
@@ -873,18 +728,9 @@ test('无关词不残留插件导航、混合查询原生与插件共存、键�
   assert.equal(env.sidebar.getAttribute('data-ag-hs-search-active'), null);
   assert.equal(ctrl.getStateForTest().mounted, true);
 
-  assert.ok(
-    ctrl.searchSettingsForTest('Context Meter').length > 0,
-    '旧名 Context Meter 应作为搜索别名命中'
-  );
-  assert.ok(
-    ctrl.searchSettingsForTest('TTFT').some((e) => e.id === 'topbar.capsuleMetricFontSize'),
-    'TTFT 别名应命中五槽位胶囊读数字号'
-  );
-  assert.ok(
-    ctrl.searchSettingsForTest('TUN').some((e) => e.id === 'network.proxyEnabled'),
-    'TUN 别名应命中免 TUN 代理'
-  );
+  assert.ok(ctrl.searchSettingsForTest('Context Meter').length > 0, '旧名 Context Meter 应作为搜索别名命中');
+  assert.ok(ctrl.searchSettingsForTest('TTFT').some((e) => e.id === 'topbar.capsuleMetricFontSize'), 'TTFT 别名应命中五槽位胶囊读数字号');
+  assert.ok(ctrl.searchSettingsForTest('TUN').some((e) => e.id === 'network.proxyEnabled'), 'TUN 别名应命中免 TUN 代理');
 });
 
 test('语言切换结果刷新不重复、严禁收录敏感信息、子页切换与返回一致', async () => {
@@ -895,11 +741,7 @@ test('语言切换结果刷新不重复、严禁收录敏感信息、子页切�
 
   const idxZh = ctrl.getSearchIndexForTest();
   const serialized = JSON.stringify(idxZh);
-  assert.equal(
-    serialized.includes('private-secret-user@example.com'),
-    false,
-    '索引严禁包含账号邮箱'
-  );
+  assert.equal(serialized.includes('private-secret-user@example.com'), false, '索引严禁包含账号邮箱');
   assert.equal(serialized.includes('127.0.0.1:7897'), false, '索引严禁包含代理地址值');
   assert.equal(serialized.includes('SecretPrivatePath'), false, '索引严禁包含本机安装路径');
 
@@ -909,54 +751,33 @@ test('语言切换结果刷新不重复、严禁收录敏感信息、子页切�
   ctrl.renderPage();
   const enItems = env.searchResults.querySelectorAll('li[data-ag-search-result="true"]');
   assert.ok(enItems.length >= 2, '英文下搜索 capsule 应命中分类及具体设置');
-  assert.ok(
-    enItems.every((li) => {
-      const p = li.children[1]?.textContent || '';
-      return p === 'Context Viewer' || p.startsWith('Context Viewer › ');
-    }),
-    '英文结果面包屑应统一以 Context Viewer 开头'
-  );
-  const enFontItem = enItems.find(
-    (li) => li.getAttribute('data-ag-search-id') === 'topbar.capsuleMetricFontSize'
-  );
+  assert.ok(enItems.every((li) => {
+    const p = li.children[1]?.textContent || '';
+    return p === 'Context Viewer' || p.startsWith('Context Viewer › ');
+  }), '英文结果面包屑应统一以 Context Viewer 开头');
+  const enFontItem = enItems.find((li) => li.getAttribute('data-ag-search-id') === 'topbar.capsuleMetricFontSize');
   assert.ok(enFontItem, '英文下应命中 5-slot capsule metric font size');
   assert.equal(enFontItem.children[0].textContent, '5-slot capsule metric font size');
   assert.equal(enFontItem.children[1].textContent, 'Context Viewer › Top Bar & Capsule');
   const countBefore = enItems.length;
   ctrl.renderPage();
   ctrl.syncHostSearchForTest();
-  assert.equal(
-    env.searchResults.querySelectorAll('li[data-ag-search-result="true"]').length,
-    countBefore,
-    '重复渲染与同步不得重复注册搜索结果'
-  );
+  assert.equal(env.searchResults.querySelectorAll('li[data-ag-search-result="true"]').length, countBefore, '重复渲染与同步不得重复注册搜索结果');
 
   env.simulateHostSearch('');
   await new Promise((r) => setTimeout(r, 40));
   ctrl.activateHostPage({ page: 'settings', subpage: 'panel' });
   const pgRoot = ctrl.getPageRoot();
   assert.equal(pgRoot.getElementById('ag-ns-hub').hidden, true);
-  assert.equal(
-    pgRoot.getElementById('ag-ns-sec-topbar').hidden,
-    false,
-    '面板与顶栏标签下应直接展开顶栏配置组'
-  );
+  assert.equal(pgRoot.getElementById('ag-ns-sec-topbar').hidden, false, '面板与顶栏标签下应直接展开顶栏配置组');
   assert.equal(pgRoot.getElementById('ag-ns-sec-proxy').hidden, true, '其他扁平标签组应隐藏');
 
   pgRoot.getElementById('ag-ns-flat-tab-kernel').click();
-  assert.equal(
-    pgRoot.getElementById('ag-ns-sec-proxy').hidden,
-    false,
-    '切换到压缩与内核标签后应直接展示内核代理组'
-  );
+  assert.equal(pgRoot.getElementById('ag-ns-sec-proxy').hidden, false, '切换到压缩与内核标签后应直接展示内核代理组');
   assert.equal(pgRoot.getElementById('ag-ns-sec-topbar').hidden, true, '原面板与顶栏组应隐藏');
 
   pgRoot.getElementById('ag-ns-flat-tab-panel').click();
-  assert.equal(
-    pgRoot.getElementById('ag-ns-sec-topbar').hidden,
-    false,
-    '切回面板与顶栏标签应立即恢复展示'
-  );
+  assert.equal(pgRoot.getElementById('ag-ns-sec-topbar').hidden, false, '切回面板与顶栏标签应立即恢复展示');
 });
 
 test('独立覆盖检查：从实际渲染 DOM 与展开折叠区独立清点功能，与搜索索引逐项比对达到 N/N', async () => {
@@ -976,11 +797,7 @@ test('独立覆盖检查：从实际渲染 DOM 与展开折叠区独立清点功
   const expectedTargets = [];
   const addExp = (bucket, targetKey) => expectedTargets.push({ bucket, targetKey });
 
-  assert.equal(
-    nsRoot.getElementById('ag-ns-sec-billing'),
-    null,
-    '设置页不得保留旧「订阅与费用估算」区块'
-  );
+  assert.equal(nsRoot.getElementById('ag-ns-sec-billing'), null, '设置页不得保留旧「订阅与费用估算」区块');
   for (const grp of nsRoot.querySelectorAll('[data-ag-ns-subpage]')) {
     const subpage = grp.getAttribute('data-ag-ns-subpage');
     for (const row of grp.querySelectorAll('.ag-ns-row')) {
@@ -1003,25 +820,15 @@ test('独立覆盖检查：从实际渲染 DOM 与展开折叠区独立清点功
   for (const secId of ['ag-cp-sec-live', 'ag-cp-sec-context', 'ag-cp-sec-events']) {
     if (cpRoot.getElementById(secId)) addExp('compaction-page', secId);
   }
-  if (cpRoot.getElementById('ag-cp-btn-manual-compact'))
-    addExp('compaction-page', 'ag-cp-btn-manual-compact');
+  if (cpRoot.getElementById('ag-cp-btn-manual-compact')) addExp('compaction-page', 'ag-cp-btn-manual-compact');
 
   addExp('accounts-page', 'ag-ac-root');
   for (const id of [
-    'ag-ac-btn-refresh',
-    'ag-ac-btn-switch-best',
-    'ag-ac-btn-import-current',
-    'ag-ac-btn-add',
-    'ag-ac-search',
-    'ag-ac-btn-hide-email',
-    'ag-ac-view-toggle',
+    'ag-ac-btn-refresh', 'ag-ac-btn-switch-best', 'ag-ac-btn-import-current',
+    'ag-ac-btn-add', 'ag-ac-search', 'ag-ac-btn-hide-email', 'ag-ac-view-toggle',
     'ag-ac-row-directBackupAccountQuotaQueryEnabled',
-    'ag-ns-sec-accounts',
-    'ag-ns-row-autoSwitchEnabled',
-    'ag-ac-row-autoSwitchTarget',
-    'ag-ac-row-autoSwitchRule',
-    'ag-ac-row-autoSwitchCandidates',
-    'ag-ac-sec-compare'
+    'ag-ns-sec-accounts', 'ag-ns-row-autoSwitchEnabled', 'ag-ac-row-autoSwitchTarget',
+    'ag-ac-row-autoSwitchRule', 'ag-ac-row-autoSwitchCandidates', 'ag-ac-sec-compare'
   ]) {
     const node = acRoot.getElementById(id);
     assert.ok(node, `账号与额度页应存在真实 DOM 节点 #${id}`);
@@ -1043,11 +850,7 @@ test('独立覆盖检查：从实际渲染 DOM 与展开折叠区独立清点功
     seenIds.add(item.id);
   }
   assert.deepEqual(duplicateIds, [], '搜索索引不得存在重复 ID');
-  assert.equal(
-    registered.some((e) => e.id === 'accountsPage.importTools'),
-    false,
-    'toolsAvailable=false 时不得收录条件隐藏项 importTools'
-  );
+  assert.equal(registered.some((e) => e.id === 'accountsPage.importTools'), false, 'toolsAvailable=false 时不得收录条件隐藏项 importTools');
 
   const missing = [];
   const broken = [];
@@ -1068,14 +871,9 @@ test('独立覆盖检查：从实际渲染 DOM 与展开折叠区独立清点功
       continue;
     }
     const targetPage = matchEntry.page || 'settings';
-    const root =
-      targetPage === 'compaction'
-        ? cpRoot
-        : targetPage === 'accounts'
-          ? acRoot
-          : targetPage === 'composer-glow'
-            ? cgRoot
-            : nsRoot;
+    const root = targetPage === 'compaction'
+      ? cpRoot
+      : (targetPage === 'accounts' ? acRoot : (targetPage === 'composer-glow' ? cgRoot : nsRoot));
     const el = matchEntry.targetSelector
       ? root.querySelector(matchEntry.targetSelector)
       : root.getElementById(matchEntry.targetId);
@@ -1086,19 +884,12 @@ test('独立覆盖检查：从实际渲染 DOM 与展开折叠区独立清点功
 
   assert.deepEqual(missing, [], `独立 DOM 覆盖检查发现遗漏项: ${JSON.stringify(missing)}`);
   assert.deepEqual(broken, [], `独立 DOM 覆盖检查发现失效落点: ${JSON.stringify(broken)}`);
-  assert.ok(
-    expectedTargets.length >= 85,
-    `应收录功能总数应符合实盘规模，实得 ${expectedTargets.length}`
-  );
+  assert.ok(expectedTargets.length >= 85, `应收录功能总数应符合实盘规模，实得 ${expectedTargets.length}`);
 
   const env2 = createFakeHostEnv();
   const { ctrl: ctrl2 } = loadHostSettingsController(env2, { toolsAvailable: true });
   ctrl2.start({ watchDom: false });
-  assert.equal(
-    ctrl2.getSearchIndexForTest().some((e) => e.id === 'accountsPage.importTools'),
-    true,
-    'toolsAvailable=true 时应收录导入 Tools'
-  );
+  assert.equal(ctrl2.getSearchIndexForTest().some((e) => e.id === 'accountsPage.importTools'), true, 'toolsAvailable=true 时应收录导入 Tools');
 });
 
 test('8. 纯插件词（如「压缩」）在原生结果列表被卸载时自动挂载兜底结果列表，重复同步不重建节点且左键按下即稳定跳转', () => {
@@ -1119,37 +910,18 @@ test('8. 纯插件词（如「压缩」）在原生结果列表被卸载时自�
   const firstPluginLiAfter = fallbackList.querySelector('li[data-ag-search-result="true"]');
   assert.equal(firstPluginLiAfter, firstPluginLi, '同一查询同步不得销毁重建已有搜索结果节点');
 
-  firstPluginLiAfter.dispatchEvent({
-    type: 'mousedown',
-    button: 0,
-    preventDefault() {},
-    stopPropagation() {},
-    stopImmediatePropagation() {}
-  });
+  firstPluginLiAfter.dispatchEvent({ type: 'mousedown', button: 0, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} });
   const navAfterClick = ctrl.getSettingsNavigationStateForTest();
-  assert.ok(
-    navAfterClick.activeCustomPage === 'settings' ||
-      navAfterClick.activeCustomPage === 'compaction',
-    '点击「压缩」搜索结果后必须成功打开对应插件设置页'
-  );
+  assert.ok(navAfterClick.activeCustomPage === 'settings' || navAfterClick.activeCustomPage === 'compaction', '点击「压缩」搜索结果后必须成功打开对应插件设置页');
   assert.equal(ctrl.getStateForTest().selected, true, '点击后插件页必须处于激活态');
 
-  const uiSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
-    'utf8'
-  );
-  assert.match(
-    uiSrc,
-    /font-family:\s*var\(--ag-host-font-family,\s*inherit\);/,
-    '设置页根宿主必须继承宿主客户端字体栈'
-  );
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  assert.match(uiSrc, /font-family:\s*var\(--ag-host-font-family,\s*inherit\);/, '设置页根宿主必须继承宿主客户端字体栈');
 });
 
 test('9. 订阅费用统一至个人用量主页：移除设置页旧费用卡、改名账号与额度并区分路径、搜索直达主页且关闭主页时不静默改开关', () => {
   const envOn = createFakeHostEnv();
-  const { ctrl: ctrlOn, sideEffects: fxOn } = loadHostSettingsController(envOn, {
-    profileHomeEnabled: true
-  });
+  const { ctrl: ctrlOn, sideEffects: fxOn } = loadHostSettingsController(envOn, { profileHomeEnabled: true });
   ctrlOn.start({ watchDom: false });
 
   const accHits = ctrlOn.searchSettingsForTest('账号与额度');
@@ -1179,9 +951,7 @@ test('9. 订阅费用统一至个人用量主页：移除设置页旧费用卡�
   }
 
   const envOff = createFakeHostEnv();
-  const { ctrl: ctrlOff, sideEffects: fxOff } = loadHostSettingsController(envOff, {
-    profileHomeEnabled: false
-  });
+  const { ctrl: ctrlOff, sideEffects: fxOff } = loadHostSettingsController(envOff, { profileHomeEnabled: false });
   ctrlOff.start({ watchDom: false });
   const offHits = ctrlOff.searchSettingsForTest('订阅档位');
   const offTier = offHits.find((e) => e.id === 'accounts.planTier');
@@ -1194,19 +964,7 @@ test('9. 订阅费用统一至个人用量主页：移除设置页旧费用卡�
   const navState = ctrlOff.getSettingsNavigationStateForTest();
   assert.equal(navState.activeCustomPage, 'settings');
   assert.ok(['sidebar', 'session'].includes(navState.subpage));
-  assert.equal(
-    fxOff.some((e) => e.type === 'settingChange'),
-    false,
-    '关闭个人主页时严禁静默修改 profileHomeEnabled 开关'
-  );
-  assert.equal(
-    fxOff.some((e) => e.type === 'openProfileBilling'),
-    false,
-    '关闭个人主页时不得打开个人主页'
-  );
-  assert.equal(
-    fxOff.some((e) => e.type === 'nativeAction' && e.act === 'showToast'),
-    true,
-    '应给出开启个人主页的明确提示'
-  );
+  assert.equal(fxOff.some((e) => e.type === 'settingChange'), false, '关闭个人主页时严禁静默修改 profileHomeEnabled 开关');
+  assert.equal(fxOff.some((e) => e.type === 'openProfileBilling'), false, '关闭个人主页时不得打开个人主页');
+  assert.equal(fxOff.some((e) => e.type === 'nativeAction' && e.act === 'showToast'), true, '应给出开启个人主页的明确提示');
 });

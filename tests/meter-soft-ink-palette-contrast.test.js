@@ -25,13 +25,7 @@ test('1. 浅色 (#FCFCFD) 与深色 (#151517) 全部 13 语义色及状态色满
     const expectedBg = theme === 'light' ? '#FCFCFD' : '#151517';
     assert.equal(bg.toUpperCase(), expectedBg, `${theme} 卡片底色应为 ${expectedBg}`);
 
-    const themeEntries = {
-      cardBg: bg,
-      canvasBg: p.surface.canvas,
-      semantics: {},
-      status: {},
-      trendDrop: null
-    };
+    const themeEntries = { cardBg: bg, canvasBg: p.surface.canvas, semantics: {}, status: {}, trendDrop: null };
     for (const k of keys) {
       const tok = p.semantics[k];
       assert.ok(tok && tok.mid && tok.strong && tok.tint, `${theme}.${k} 必须包含 mid/strong/tint`);
@@ -44,24 +38,15 @@ test('1. 浅色 (#FCFCFD) 与深色 (#151517) 全部 13 语义色及状态色满
         strongRatio,
         tint: tok.tint
       };
-      assert.ok(
-        midRatio >= 3.0,
-        `[${theme}] ${k}.mid (${tok.mid}) 对 ${bg} 对比度 ${midRatio}:1 < 3.0:1`
-      );
-      assert.ok(
-        strongRatio >= 4.5,
-        `[${theme}] ${k}.strong (${tok.strong}) 对 ${bg} 对比度 ${strongRatio}:1 < 4.5:1`
-      );
+      assert.ok(midRatio >= 3.0, `[${theme}] ${k}.mid (${tok.mid}) 对 ${bg} 对比度 ${midRatio}:1 < 3.0:1`);
+      assert.ok(strongRatio >= 4.5, `[${theme}] ${k}.strong (${tok.strong}) 对 ${bg} 对比度 ${strongRatio}:1 < 4.5:1`);
     }
 
     for (const stKey of ['ok', 'warn', 'error']) {
       const hex = p.status[stKey];
       const ratio = Number(palette.getContrastRatio(hex, bg).toFixed(2));
       themeEntries.status[stKey] = { color: hex, ratio };
-      assert.ok(
-        ratio >= 4.5,
-        `[${theme}] status.${stKey} (${hex}) 对 ${bg} 对比度 ${ratio}:1 < 4.5:1`
-      );
+      assert.ok(ratio >= 4.5, `[${theme}] status.${stKey} (${hex}) 对 ${bg} 对比度 ${ratio}:1 < 4.5:1`);
     }
 
     const dropRatio = Number(palette.getContrastRatio(p.trendDrop, bg).toFixed(2));
@@ -91,19 +76,8 @@ test('2. 全部会话图表模块零引用 --ag-host-accent/--primary 且零残�
     'src/renderer/full-session-panel.js'
   ];
   const forbiddenNeon = [
-    '#22E09B',
-    '#FACC15',
-    '#F472B6',
-    '#F43F5E',
-    '#FB923C',
-    '#E11D74',
-    '#38bdf8',
-    '#34d399',
-    '#10B981',
-    '#f59e0b',
-    '#0EA5E9',
-    '#06B6D4',
-    '#F97316'
+    '#22E09B', '#FACC15', '#F472B6', '#F43F5E', '#FB923C', '#E11D74',
+    '#38bdf8', '#34d399', '#10B981', '#f59e0b', '#0EA5E9', '#06B6D4', '#F97316'
   ];
 
   for (const rel of widgetFiles) {
@@ -128,20 +102,14 @@ test('2. 全部会话图表模块零引用 --ag-host-accent/--primary 且零残�
   assert.ok(startIdx > 0 && endIdx > startIdx, '应能在 main.js 定位会话驾驶舱渲染区');
   const cockpitSlice = mainSrc.slice(startIdx, endIdx);
   for (const hex of forbiddenNeon) {
-    assert.ok(
-      !cockpitSlice.toLowerCase().includes(hex.toLowerCase()),
-      `main.js 会话驾驶舱仍残留旧霓虹色 ${hex}`
-    );
+    assert.ok(!cockpitSlice.toLowerCase().includes(hex.toLowerCase()), `main.js 会话驾驶舱仍残留旧霓虹色 ${hex}`);
   }
 });
 
 test('3. 切换宿主强调色 (--ag-host-accent) 时，chart-palette 与 CSS 变量表中全部图表语义色完全不变', () => {
   const styles = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
   const vizDecls = styles.match(/--ag-viz-[a-z0-9-]+\s*:\s*[^;]+;/g) || [];
-  assert.ok(
-    vizDecls.length >= 60,
-    `styles.css 应声明深浅两套完整 --ag-viz-* 变量，实际 ${vizDecls.length}`
-  );
+  assert.ok(vizDecls.length >= 60, `styles.css 应声明深浅两套完整 --ag-viz-* 变量，实际 ${vizDecls.length}`);
   for (const decl of vizDecls) {
     assert.ok(!/--ag-host-accent|--primary/.test(decl), `图表语义变量不应依赖宿主强调色: ${decl}`);
   }
@@ -163,15 +131,11 @@ test('3. 切换宿主强调色 (--ag-host-accent) 时，chart-palette 与 CSS �
 test('4. 浅色 dynbg-active 规则完整补齐 :host-context(...) 且无水泥灰/白条撕裂，dynamic-bg.js 同步 data-dynbg-active', () => {
   const styles = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
   assert.ok(
-    styles.includes(
-      ':host-context(html.ag-dynbg-active):host([data-dock="aux"][data-theme="light"]:not([data-panel-tone="dark"])) #panel[data-panel-docked="true"] .fsp-card'
-    ),
+    styles.includes(':host-context(html.ag-dynbg-active):host([data-dock="aux"][data-theme="light"]:not([data-panel-tone="dark"])) #panel[data-panel-docked="true"] .fsp-card'),
     'styles.css 必须包含带 cross-tone 守卫的 :host-context(html.ag-dynbg-active):host([data-dock="aux"][data-theme="light"]:not([data-panel-tone="dark"])) ... .fsp-card'
   );
   assert.ok(
-    styles.includes(
-      ':host-context(html.ag-dynbg-active):host([data-dock="aux"][data-panel-tone="light"]) #panel[data-panel-docked="true"] .fsp-card'
-    ),
+    styles.includes(':host-context(html.ag-dynbg-active):host([data-dock="aux"][data-panel-tone="light"]) #panel[data-panel-docked="true"] .fsp-card'),
     'styles.css 必须包含 :host-context(html.ag-dynbg-active):host([data-dock="aux"][data-panel-tone="light"]) ... .fsp-card'
   );
   assert.ok(
@@ -179,25 +143,20 @@ test('4. 浅色 dynbg-active 规则完整补齐 :host-context(...) 且无水泥�
     'styles.css 必须补齐 :host([data-panel-tone="light"]) #pane-ctx-session'
   );
   assert.ok(
-    /--fsp-card-bg:\s*color-mix\(in srgb,\s*var\(--ag-panel-card,\s*var\(--ag-host-card,\s*#FCFCFD\)\)\s*92%,\s*transparent\)/.test(
-      styles
-    ),
+    /--fsp-card-bg:\s*color-mix\(in srgb,\s*var\(--ag-panel-card,\s*var\(--ag-host-card,\s*#FCFCFD\)\)\s*92%,\s*transparent\)/.test(styles),
     '浅色 dynbg-active 卡片应同步 --fsp-card-bg: color-mix(in srgb, var(--ag-panel-card, var(--ag-host-card, #FCFCFD)) 92%, transparent)'
   );
   const dynBgSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'dynamic-bg.js'), 'utf8');
   assert.ok(
-    dynBgSrc.includes("setAttribute('data-dynbg-active', 'true')") &&
-      dynBgSrc.includes("removeAttribute('data-dynbg-active')"),
+    dynBgSrc.includes("setAttribute('data-dynbg-active', 'true')")
+      && dynBgSrc.includes("removeAttribute('data-dynbg-active')"),
     'dynamic-bg.js 切换 ag-dynbg-active 时应同步宿主 data-dynbg-active 属性'
   );
 });
 
 test('5. 动效收敛：已移除 .fsp-run / drawGlowDot 发光外晕与发光 box-shadow，并支持 prefers-reduced-motion', () => {
   const styles = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
-  const fspSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-    'utf8'
-  );
+  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
   const fspPulseMatch = styles.match(/@keyframes\s+fspPulse\s*\{[\s\S]*?\}\s*\}/);
   assert.ok(fspPulseMatch, '应保留 fspPulse 关键帧');
   assert.ok(!/box-shadow/i.test(fspPulseMatch[0]), 'fspPulse 不应使用发光 box-shadow');
@@ -210,10 +169,7 @@ test('5. 动效收敛：已移除 .fsp-run / drawGlowDot 发光外晕与发光 b
 });
 
 test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" 不读秒、估算费用/Token 费用为 "—"、请求明细无悬空空白 canvas', () => {
-  const fspCode = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-    'utf8'
-  );
+  const fspCode = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
   const meterCore = require(path.join(ROOT, 'lib', 'meter-core.js'));
 
   function makeEl(tag, id = '') {
@@ -239,19 +195,10 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
         contains: (n) => cls.has(n),
         toggle: (n, f) => (f ? cls.add(n) : cls.delete(n))
       },
-      setAttribute(k, v) {
-        attrs[k] = String(v);
-      },
-      getAttribute(k) {
-        return attrs[k] ?? null;
-      },
-      removeAttribute(k) {
-        delete attrs[k];
-      },
-      appendChild(child) {
-        this.children.push(child);
-        return child;
-      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k] ?? null; },
+      removeAttribute(k) { delete attrs[k]; },
+      appendChild(child) { this.children.push(child); return child; },
       addEventListener() {},
       removeEventListener() {},
       getBoundingClientRect: () => ({ width: 1400, height: 900, left: 0, top: 0 }),
@@ -263,8 +210,7 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
           const cid = sel.slice(1);
           return gridEl.children.find((c) => c.id === cid) || null;
         }
-        if (sel === '#fsp-root [data-fsp-lv="idle"]' || sel === '[data-fsp-lv="idle"]')
-          return idleNode;
+        if (sel === '#fsp-root [data-fsp-lv="idle"]' || sel === '[data-fsp-lv="idle"]') return idleNode;
         return null;
       },
       querySelectorAll(sel) {
@@ -272,19 +218,10 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
         if (sel === 'canvas[data-fsp-v]') return [];
         return [];
       },
-      get innerHTML() {
-        return this._innerHTML + this.children.map((c) => c.innerHTML || '').join('');
-      },
-      set innerHTML(v) {
-        this._innerHTML = String(v || '');
-        this.children = [];
-      },
-      get textContent() {
-        return this._textContent;
-      },
-      set textContent(v) {
-        this._textContent = String(v || '');
-      }
+      get innerHTML() { return this._innerHTML + this.children.map((c) => c.innerHTML || '').join(''); },
+      set innerHTML(v) { this._innerHTML = String(v || ''); this.children = []; },
+      get textContent() { return this._textContent; },
+      set textContent(v) { this._textContent = String(v || ''); }
     };
     return el;
   }
@@ -316,12 +253,7 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
     setTimeout: () => 1,
     clearTimeout: () => {},
     performance: { now: () => 1000 },
-    window: {
-      devicePixelRatio: 1,
-      matchMedia: () => ({ matches: false }),
-      addEventListener() {},
-      removeEventListener() {}
-    },
+    window: { devicePixelRatio: 1, matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {} },
     document: {
       createElement: (t) => makeEl(t),
       documentElement: makeEl('html'),
@@ -339,14 +271,7 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
   const fspMod = sandbox.__AGFullSessionPanel;
   assert.ok(fspMod && typeof fspMod.createFullSessionPanelController === 'function');
   const emptyInput = {
-    timeline: {
-      turns: [],
-      calls: [],
-      steps: [],
-      contextChangeEvents: [],
-      fileActivities: [],
-      commandExecutions: []
-    },
+    timeline: { turns: [], calls: [], steps: [], contextChangeEvents: [], fileActivities: [], commandExecutions: [] },
     session: { contextLimit: 200000, contextUsed: 0, title: '空会话' },
     nowMs: Date.now()
   };
@@ -370,26 +295,14 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
   const ovCard = gridEl.children.find((c) => c.id === 'fsp-card-overview-kpi');
   const tokCard = gridEl.children.find((c) => c.id === 'fsp-card-token-breakdown');
   const reqCard = gridEl.children.find((c) => c.id === 'fsp-card-request-cost');
-  assert.ok(
-    ovCard && tokCard && reqCard,
-    '应渲染 overview-kpi / token-breakdown / request-cost 卡片'
-  );
+  assert.ok(ovCard && tokCard && reqCard, '应渲染 overview-kpi / token-breakdown / request-cost 卡片');
 
   assert.ok(!ovCard.innerHTML.includes('无费率'), '0 请求空会话 overview-kpi 不应显示 "无费率"');
-  assert.ok(
-    ovCard.innerHTML.includes('data-fsp-lv="idle">—</b>'),
-    '0 请求空会话距上次请求初始必须为 "—"'
-  );
+  assert.ok(ovCard.innerHTML.includes('data-fsp-lv="idle">—</b>'), '0 请求空会话距上次请求初始必须为 "—"');
 
-  assert.ok(
-    !tokCard.innerHTML.includes('无费率'),
-    '0 请求空会话 token-breakdown 不应显示 "无费率"'
-  );
+  assert.ok(!tokCard.innerHTML.includes('无费率'), '0 请求空会话 token-breakdown 不应显示 "无费率"');
 
-  assert.ok(
-    !reqCard.innerHTML.includes('data-fsp-v="reqpulse"'),
-    '0 请求空会话 request-cost 不应渲染空白 canvas.fsp-strip'
-  );
+  assert.ok(!reqCard.innerHTML.includes('data-fsp-v="reqpulse"'), '0 请求空会话 request-cost 不应渲染空白 canvas.fsp-strip');
 
   ctrl.updateData(emptyInput);
   assert.equal(idleNode.textContent, '—', '0 请求空会话秒表不应空转读秒');

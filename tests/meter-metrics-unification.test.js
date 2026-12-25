@@ -27,41 +27,22 @@ function createLightweightDoc() {
       this._listeners = new Map();
       this.classList = {
         add: (...cls) => {
-          const s = new Set(
-            String(this._className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const s = new Set(String(this._className || '').split(/\s+/).filter(Boolean));
           cls.forEach((c) => s.add(c));
           this._className = [...s].join(' ');
         },
         remove: (...cls) => {
-          const s = new Set(
-            String(this._className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const s = new Set(String(this._className || '').split(/\s+/).filter(Boolean));
           cls.forEach((c) => s.delete(c));
           this._className = [...s].join(' ');
         },
-        contains: (c) =>
-          String(this._className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this._className || '').split(/\s+/).includes(c)
       };
     }
-    get id() {
-      return this.attributes.get('id') || '';
-    }
-    set id(v) {
-      this.attributes.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-    }
+    get id() { return this.attributes.get('id') || ''; }
+    set id(v) { this.attributes.set('id', String(v || '')); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -70,9 +51,7 @@ function createLightweightDoc() {
       }
       return false;
     }
-    get childElementCount() {
-      return this.children.filter((c) => c instanceof MockNode).length;
-    }
+    get childElementCount() { return this.children.filter((c) => c instanceof MockNode).length; }
     get lastElementChild() {
       const els = this.children.filter((c) => c instanceof MockNode);
       return els.length ? els[els.length - 1] : null;
@@ -85,24 +64,12 @@ function createLightweightDoc() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    setAttribute(k, v) {
-      this.attributes.set(k, String(v));
-    }
-    getAttribute(k) {
-      return this.attributes.has(k) ? this.attributes.get(k) : null;
-    }
-    hasAttribute(k) {
-      return this.attributes.has(k);
-    }
-    removeAttribute(k) {
-      this.attributes.delete(k);
-    }
-    getBoundingClientRect() {
-      return { left: 0, top: 0, width: 340, height: 600 };
-    }
-    getClientRects() {
-      return this.hidden ? [] : [{ width: 340, height: 600 }];
-    }
+    setAttribute(k, v) { this.attributes.set(k, String(v)); }
+    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+    hasAttribute(k) { return this.attributes.has(k); }
+    removeAttribute(k) { this.attributes.delete(k); }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 340, height: 600 }; }
+    getClientRects() { return this.hidden ? [] : [{ width: 340, height: 600 }]; }
     appendChild(child) {
       if (!child) return child;
       if (child._isFrag) {
@@ -145,20 +112,16 @@ function createLightweightDoc() {
       return false;
     }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .some((p) => {
-          if (p.startsWith('#')) return this.id === p.slice(1);
-          if (p.startsWith('.')) return this.classList.contains(p.slice(1));
-          const m = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
-          if (m) {
-            const val = this.getAttribute(m[1]);
-            return m[2] !== undefined ? val === m[2] : val !== null;
-          }
-          return this.tagName === p.toUpperCase();
-        });
+      return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((p) => {
+        if (p.startsWith('#')) return this.id === p.slice(1);
+        if (p.startsWith('.')) return this.classList.contains(p.slice(1));
+        const m = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+        if (m) {
+          const val = this.getAttribute(m[1]);
+          return m[2] !== undefined ? val === m[2] : val !== null;
+        }
+        return this.tagName === p.toUpperCase();
+      });
     }
     querySelectorAll(sel) {
       const out = [];
@@ -173,9 +136,7 @@ function createLightweightDoc() {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     addEventListener(type, fn) {
       const list = this._listeners.get(type) || [];
       list.push(fn);
@@ -191,31 +152,14 @@ function createLightweightDoc() {
   const doc = {
     head: null,
     body: null,
-    createElement(tag) {
-      return new MockNode(tag, doc);
-    },
-    createTextNode(txt) {
-      return { nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null };
-    },
+    createElement(tag) { return new MockNode(tag, doc); },
+    createTextNode(txt) { return { nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null }; },
     createDocumentFragment() {
-      return {
-        _isFrag: true,
-        children: [],
-        appendChild(c) {
-          this.children.push(c);
-          return c;
-        }
-      };
+      return { _isFrag: true, children: [], appendChild(c) { this.children.push(c); return c; } };
     },
-    getElementById(id) {
-      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
+    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null; },
+    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -225,11 +169,7 @@ function createLightweightDoc() {
 }
 
 test('1. UMD 导出契约：globalThis.__AGMetricsSpec 与 module.exports 一致且 13 项指标目录完整', () => {
-  assert.strictEqual(
-    globalThis.__AGMetricsSpec,
-    metricsSpec,
-    '必须挂载 globalThis.__AGMetricsSpec'
-  );
+  assert.strictEqual(globalThis.__AGMetricsSpec, metricsSpec, '必须挂载 globalThis.__AGMetricsSpec');
   assert.equal(typeof metricsSpec.SPEC_VERSION, 'string');
   assert.equal(typeof metricsSpec.formatContextUsedPercent, 'function');
   assert.equal(typeof metricsSpec.computeContextUsedPercent, 'function');
@@ -242,11 +182,7 @@ test('1. UMD 导出契约：globalThis.__AGMetricsSpec 与 module.exports 一致
   assert.equal(typeof metricsSpec.computeGenerationSpeed, 'function');
   assert.equal(typeof metricsSpec.computeEstimatedCostUsd, 'function');
   assert.equal(metricsSpec.METRICS_SPEC_CATALOG.length, 13, '口径目录必须覆盖 13 项核心指标');
-  assert.strictEqual(
-    compactPane.resolveMetricsSpecApi(),
-    metricsSpec,
-    'compact-right-pane 必须成功解析统一指标模块'
-  );
+  assert.strictEqual(compactPane.resolveMetricsSpecApi(), metricsSpec, 'compact-right-pane 必须成功解析统一指标模块');
 });
 
 test('2. 上下文占用百分比精度统一：13.6% 全视图一致，不四舍五入成 14%，且保护 0 除与边界', () => {
@@ -254,27 +190,18 @@ test('2. 上下文占用百分比精度统一：13.6% 全视图一致，不四�
   assert.equal(metricsSpec.formatContextUsedPercent(13600, 100000), '13.6%');
   assert.equal(metricsSpec.formatContextUsedPercent(69632, 512000), '13.6%');
   assert.equal(compactPane.formatPctDisplay(13.6, { lang: 'zh-CN' }), '13.6%');
-  assert.equal(
-    compactPane.formatPctDisplay(null, { lang: 'zh-CN', usedTokens: 69632, limitTokens: 512000 }),
-    '13.6%'
-  );
+  assert.equal(compactPane.formatPctDisplay(null, { lang: 'zh-CN', usedTokens: 69632, limitTokens: 512000 }), '13.6%');
 
   assert.equal(metricsSpec.formatContextUsedPercent(0, 100000), '0%');
   assert.equal(metricsSpec.formatContextUsedPercent(14000, 100000), '14%');
   assert.equal(metricsSpec.formatContextUsedPercent(100000, 100000), '100%');
   assert.equal(metricsSpec.formatContextUsedPercent(120000, 100000), '100%');
-  assert.equal(
-    metricsSpec.formatContextUsedPercent(120000, 100000, { allowOverflow: true }),
-    '120%'
-  );
+  assert.equal(metricsSpec.formatContextUsedPercent(120000, 100000, { allowOverflow: true }), '120%');
   assert.equal(metricsSpec.formatContextUsedPercent(20, 100000), '<0.1%');
 
   for (const badLimit of [0, -1, null, undefined, '', false, true, NaN, Infinity]) {
     assert.equal(metricsSpec.computeContextUsedPercent(13600, badLimit), null);
-    assert.equal(
-      metricsSpec.formatContextUsedPercent(13600, badLimit, { dashWhenMissing: true }),
-      '—'
-    );
+    assert.equal(metricsSpec.formatContextUsedPercent(13600, badLimit, { dashWhenMissing: true }), '—');
     assert.equal(metricsSpec.formatContextUsedPercent(13600, badLimit, { lang: 'zh-CN' }), '未知');
     assert.equal(metricsSpec.formatContextUsedPercent(13600, badLimit, { lang: 'en' }), 'Unknown');
   }
@@ -284,6 +211,7 @@ test('2. 上下文占用百分比精度统一：13.6% 全视图一致，不四�
 });
 
 test('3. 缓存命中率双口径统一：单轮 0% vs 会话累计 41% 严格区分、加权计算不求均值、0 除与缺字段保护', () => {
+
   const calls = [
     { callId: 'c1', inputTokens: 18000, cacheReadTokens: 41000, outputTokens: 800 },
     { callId: 'c2', inputTokens: 41000, cacheReadTokens: 0, outputTokens: 500 }
@@ -353,22 +281,8 @@ test('4. compact-right-pane 顶条脉冲、上下文区与顶栏：同屏 13.6% 
   doc.body.appendChild(overview);
 
   const calls = [
-    {
-      callId: 'c1',
-      turnIndex: 1,
-      inputTokens: 18000,
-      cacheReadTokens: 41000,
-      outputTokens: 800,
-      durationMs: 1200
-    },
-    {
-      callId: 'c2',
-      turnIndex: 2,
-      inputTokens: 41000,
-      cacheReadTokens: 0,
-      outputTokens: 500,
-      durationMs: 900
-    }
+    { callId: 'c1', turnIndex: 1, inputTokens: 18000, cacheReadTokens: 41000, outputTokens: 800, durationMs: 1200 },
+    { callId: 'c2', turnIndex: 2, inputTokens: 41000, cacheReadTokens: 0, outputTokens: 500, durationMs: 900 }
   ];
 
   const ctxModel = compactPane.buildCompactContextModel({
@@ -408,10 +322,7 @@ test('4. compact-right-pane 顶条脉冲、上下文区与顶栏：同屏 13.6% 
   assert.equal(kxWrap.getAttribute('data-cache-session-pct'), '41');
   const summaryEl = kxWrap.querySelector('.ag-cp-kx-summary');
   assert.ok(summaryEl, '应渲染脉冲条摘要文本');
-  assert.ok(
-    summaryEl.textContent.includes('本轮缓存 0% · 累计缓存 41%'),
-    `顶条文案应明确双口径，实测=${summaryEl.textContent}`
-  );
+  assert.ok(summaryEl.textContent.includes('本轮缓存 0% · 累计缓存 41%'), `顶条文案应明确双口径，实测=${summaryEl.textContent}`);
   assert.ok(!/(?<!本轮|累计)缓存 0%/.test(summaryEl.textContent), '严禁裸写无定语的“缓存 0%”');
   assert.match(summaryEl.title, /最近单轮请求缓存命中率: 0%/);
   assert.match(summaryEl.title, /当前会话累计缓存命中率: 41%/);
@@ -424,10 +335,7 @@ test('4. compact-right-pane 顶条脉冲、上下文区与顶栏：同屏 13.6% 
   const tbCtrl = compactPane.createCompactTopbarController({ document: doc });
   tbCtrl.render({ parent: topbarParent }, ctxModel, qModel);
   const tbCtx = topbarParent.querySelector('[data-testid="ag-compact-topbar-context"]');
-  assert.ok(
-    tbCtx.textContent.includes('13.6%'),
-    `精简顶栏必须保留 13.6% 精度，实测=${tbCtx.textContent}`
-  );
+  assert.ok(tbCtx.textContent.includes('13.6%'), `精简顶栏必须保留 13.6% 精度，实测=${tbCtx.textContent}`);
   assert.ok(!tbCtx.textContent.includes('14%'), '精简顶栏不得将 13.6% 粗暴舍入成 14%');
 
   tbCtrl.dispose();
@@ -442,16 +350,14 @@ test('5. 5H / 7D 配额防假「待同步」：同账号暂态同步优先沿用
     syncState: 'ok',
     fetchedAtMs: nowMs - 25_000,
     planTierName: 'PRO',
-    pools: [
-      {
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [
-          { windowKey: '5h', remainingFraction: 0.88, resetAtMs: nowMs + 3 * 3600_000 },
-          { windowKey: 'weekly', remainingFraction: 0.94, resetAtMs: nowMs + 5 * 86400_000 }
-        ]
-      }
-    ]
+    pools: [{
+      poolKey: 'shared_gemini_main',
+      title: 'Gemini',
+      buckets: [
+        { windowKey: '5h', remainingFraction: 0.88, resetAtMs: nowMs + 3 * 3600_000 },
+        { windowKey: 'weekly', remainingFraction: 0.94, resetAtMs: nowMs + 5 * 86400_000 }
+      ]
+    }]
   };
 
   const qPendingWithFallback = compactPane.buildCompactQuotaModel({
@@ -481,22 +387,14 @@ test('5. 5H / 7D 配额防假「待同步」：同账号暂态同步优先沿用
       accountScopeKey: 'acct_elvis_01',
       syncState: 'ok',
       fetchedAtMs: nowMs - 5_000,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          buckets: [
-            {
-              windowKey: '5h',
-              status: 'pending_sync',
-              remainingFraction: null,
-              lastValidRemainingFraction: 0.73,
-              resetAtMs: nowMs + 2 * 3600_000
-            },
-            { windowKey: 'weekly', remainingFraction: 0.91, resetAtMs: nowMs + 4 * 86400_000 }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        title: 'Gemini',
+        buckets: [
+          { windowKey: '5h', status: 'pending_sync', remainingFraction: null, lastValidRemainingFraction: 0.73, resetAtMs: nowMs + 2 * 3600_000 },
+          { windowKey: 'weekly', remainingFraction: 0.91, resetAtMs: nowMs + 4 * 86400_000 }
+        ]
+      }]
     }
   });
   assert.equal(qBucketFallback.windows[0].hasData, true);
@@ -535,10 +433,7 @@ test('5. 5H / 7D 配额防假「待同步」：同账号暂态同步优先沿用
   });
   ctrl.render(ctxModel, qSyncingEmpty);
   const q5NodeAfterSync = doc.querySelector('[data-testid="ag-compact-quota-5h"]');
-  assert.ok(
-    q5NodeAfterSync && q5NodeAfterSync.textContent.includes('88%'),
-    '同账号暂态同步时必须保活展示 88% 而非空白/待同步'
-  );
+  assert.ok(q5NodeAfterSync && q5NodeAfterSync.textContent.includes('88%'), '同账号暂态同步时必须保活展示 88% 而非空白/待同步');
 
   const qOtherAcct = compactPane.buildCompactQuotaModel({
     lang: 'zh-CN',
@@ -577,20 +472,12 @@ test('6. 其余统一指标公式边界测试：压缩距离、今日涨跌比�
   assert.equal(metricsSpec.computeDailyDeltaPercent(100000, 0), null);
   assert.equal(metricsSpec.computeDailyDeltaPercent(100000, null), null);
 
-  const spd = metricsSpec.computeGenerationSpeed({
-    outputTokens: 240,
-    streamingSec: 3.2,
-    totalDurationSec: 4.0
-  });
+  const spd = metricsSpec.computeGenerationSpeed({ outputTokens: 240, streamingSec: 3.2, totalDurationSec: 4.0 });
   assert.equal(spd.streamingTps, 75);
   assert.equal(spd.e2eTps, 60);
   assert.equal(spd.displayTps, 75);
   assert.equal(spd.isSettled, true);
-  const spdZero = metricsSpec.computeGenerationSpeed({
-    outputTokens: 240,
-    streamingSec: 0,
-    totalDurationSec: 0
-  });
+  const spdZero = metricsSpec.computeGenerationSpeed({ outputTokens: 240, streamingSec: 0, totalDurationSec: 0 });
   assert.equal(spdZero.streamingTps, null);
   assert.equal(spdZero.e2eTps, null);
 

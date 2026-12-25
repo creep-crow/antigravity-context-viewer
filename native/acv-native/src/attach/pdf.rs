@@ -3,16 +3,13 @@ use regex::bytes::Regex;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-#[cfg(test)]
 use std::path::Path;
 use std::sync::OnceLock;
 
-#[cfg(test)]
 use crate::fsguard::open_rb_nofollow;
 
 const MAX_PDF_DEPTH: usize = 64;
 const MAX_OBJSTM_DECOMP: usize = 32 * 1024 * 1024;
-#[cfg(test)]
 const MAX_PDF_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -231,7 +228,6 @@ pub fn count_pdf_pages_file(f: &mut File, max_bytes: u64) -> PdfPageResult {
     count_pdf_pages_bytes(&raw)
 }
 
-#[cfg(test)]
 pub fn count_pdf_pages(path: &Path) -> PdfPageResult {
     let Ok(mut f) = open_rb_nofollow(path) else {
         return PdfPageResult::Unrecognized;
@@ -245,12 +241,12 @@ fn count_pdf_pages_bytes(raw: &[u8]) -> PdfPageResult {
     }
 
     let re = pdf_res();
-    let is_encrypted = re.encrypt_key.is_match(raw);
+    let is_encrypted = re.encrypt_key.is_match(&raw);
 
     let mut objects: HashMap<u64, Vec<u8>> = HashMap::new();
     let starts: Vec<(u64, usize)> = re
         .obj_start
-        .captures_iter(raw)
+        .captures_iter(&raw)
         .filter_map(|cap| {
             let full = cap.get(0)?;
             let num = parse_u64_ascii(cap.get(1)?.as_bytes())?;
@@ -285,7 +281,7 @@ fn count_pdf_pages_bytes(raw: &[u8]) -> PdfPageResult {
 
     let last_root = re
         .root_ref
-        .captures_iter(raw)
+        .captures_iter(&raw)
         .filter_map(|c| c.get(1).and_then(|m| parse_u64_ascii(m.as_bytes())))
         .last();
 

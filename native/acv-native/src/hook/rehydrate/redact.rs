@@ -110,9 +110,7 @@ where
     let mut search_from = 0usize;
 
     while search_from <= input.len() {
-        let cap_opt = re
-            .captures_from_pos(input, search_from)
-            .map_err(|_| Abort)?;
+        let cap_opt = re.captures_from_pos(input, search_from).map_err(|_| Abort)?;
         let Some(caps) = cap_opt else {
             break;
         };
@@ -155,7 +153,7 @@ pub fn redact(text: &str) -> Result<String, Abort> {
 
         let after_slice = &full[full_m.end()..];
         let rest_8 = py_prefix_chars(after_slice, 8);
-        let rest = rest_8.trim_start_matches([' ', '\t']);
+        let rest = rest_8.trim_start_matches(|c| c == ' ' || c == '\t');
 
         if rest.starts_with('(')
             || rest.starts_with('[')

@@ -7,7 +7,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { DEFAULT_SNAPSHOT_RETENTION_LIMIT, pruneSnapshotsDir } = require('../lib/modular-installer');
+const {
+  DEFAULT_SNAPSHOT_RETENTION_LIMIT,
+  pruneSnapshotsDir
+} = require('../lib/modular-installer');
 
 test('1. pruneSnapshotsDir: keeps latest N preinstall/prerestore snapshots, preserves keepPath & unrelated files, rejects non-snapshots dirs', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-snap-prune-'));
@@ -55,11 +58,7 @@ test('1. pruneSnapshotsDir: keeps latest N preinstall/prerestore snapshots, pres
     assert.equal(res.removed, 3);
     assert.equal(res.failed, 0);
 
-    assert.equal(
-      fs.existsSync(path.join(snapshotsDir, snapNames[0])),
-      true,
-      'Protected keepPath must survive pruning'
-    );
+    assert.equal(fs.existsSync(path.join(snapshotsDir, snapNames[0])), true, 'Protected keepPath must survive pruning');
     assert.equal(fs.existsSync(path.join(snapshotsDir, snapNames[1])), false);
     assert.equal(fs.existsSync(path.join(snapshotsDir, snapNames[2])), false);
     assert.equal(fs.existsSync(path.join(snapshotsDir, snapNames[3])), false);
@@ -111,9 +110,7 @@ test('2. pruneSnapshotsDir: respects AG_METER_MAX_SNAPSHOTS env fallback and ign
           isSymbolicLink: () => p.includes('11111111'),
           mtimeMs: p.includes('11111111') ? 1000 : 2000
         }),
-        unlinkSync: (p) => {
-          unlinked.push(p);
-        }
+        unlinkSync: (p) => { unlinked.push(p); }
       }
     });
     assert.equal(mockRes.scanned, 1);
@@ -137,17 +134,7 @@ test('3. isolateTestProfile automatically cleans up its acv-profile-* temp direc
     encoding: 'utf8'
   });
   assert.equal(res.status, 0, res.stderr || res.stdout);
-  const createdDir = String(res.stdout || '')
-    .trim()
-    .split(/\r?\n/)
-    .pop();
-  assert.ok(
-    createdDir && path.basename(createdDir).startsWith('acv-profile-'),
-    `Expected acv-profile-* path, got: ${createdDir}`
-  );
-  assert.equal(
-    fs.existsSync(createdDir),
-    false,
-    `Isolated profile temp dir must be cleaned on exit: ${createdDir}`
-  );
+  const createdDir = String(res.stdout || '').trim().split(/\r?\n/).pop();
+  assert.ok(createdDir && path.basename(createdDir).startsWith('acv-profile-'), `Expected acv-profile-* path, got: ${createdDir}`);
+  assert.equal(fs.existsSync(createdDir), false, `Isolated profile temp dir must be cleaned on exit: ${createdDir}`);
 });

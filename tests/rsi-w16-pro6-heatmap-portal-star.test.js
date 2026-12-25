@@ -13,9 +13,7 @@ const STAR_BADGE_MOD = require('../src/renderer/star-founder-badge.js');
 const METER_CORE = require('../lib/meter-core.js');
 
 function createCompactHeatmapHarness(options = {}) {
-  const compactSliceEnd = HEATMAP_SRC.indexOf(
-    '  computeTimelineWindow();\n  void syncTokenHistoryFromHost();'
-  );
+  const compactSliceEnd = HEATMAP_SRC.indexOf('  computeTimelineWindow();\n  void syncTokenHistoryFromHost();');
   const compactSlice = HEATMAP_SRC.slice(0, compactSliceEnd);
 
   class MiniEl {
@@ -36,17 +34,9 @@ function createCompactHeatmapHarness(options = {}) {
       this.rectMeasureCalls = 0;
       this._width = options.initialWidth ?? 680;
     }
-    setAttribute(k, v) {
-      this.attrs[String(k)] = String(v);
-    }
-    getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, String(k))
-        ? this.attrs[String(k)]
-        : null;
-    }
-    removeAttribute(k) {
-      delete this.attrs[String(k)];
-    }
+    setAttribute(k, v) { this.attrs[String(k)] = String(v); }
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, String(k)) ? this.attrs[String(k)] : null; }
+    removeAttribute(k) { delete this.attrs[String(k)]; }
     appendChild(c) {
       if (!c) return c;
       c.parentElement = this;
@@ -59,9 +49,7 @@ function createCompactHeatmapHarness(options = {}) {
       this.children = [];
       for (const c of cs) this.appendChild(c);
     }
-    addEventListener(k, fn) {
-      (this.listeners[k] ||= []).push(fn);
-    }
+    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
     getBoundingClientRect() {
       this.rectMeasureCalls += 1;
       return { left: 0, top: 0, width: this._width, height: 120 };
@@ -70,33 +58,20 @@ function createCompactHeatmapHarness(options = {}) {
       const self = this;
       return {
         add(cls) {
-          const set = new Set(
-            String(self.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(self.className || '').split(/\s+/).filter(Boolean));
           set.add(cls);
           self.className = Array.from(set).join(' ');
         },
         remove(cls) {
-          const set = new Set(
-            String(self.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(self.className || '').split(/\s+/).filter(Boolean));
           set.delete(cls);
           self.className = Array.from(set).join(' ');
         },
         toggle(cls, force) {
-          const set = new Set(
-            String(self.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(self.className || '').split(/\s+/).filter(Boolean));
           const has = set.has(cls);
           const next = force === undefined ? !has : Boolean(force);
-          if (next) set.add(cls);
-          else set.delete(cls);
+          if (next) set.add(cls); else set.delete(cls);
           self.className = Array.from(set).join(' ');
           return next;
         }
@@ -140,15 +115,9 @@ function createCompactHeatmapHarness(options = {}) {
       this.targets = new Set();
       resizeObservers.push(this);
     }
-    observe(target) {
-      this.targets.add(target);
-    }
-    unobserve(target) {
-      this.targets.delete(target);
-    }
-    disconnect() {
-      this.targets.clear();
-    }
+    observe(target) { this.targets.add(target); }
+    unobserve(target) { this.targets.delete(target); }
+    disconnect() { this.targets.clear(); }
     trigger(target, width) {
       this.cb([{ target, contentRect: { width, height: 120 } }]);
     }
@@ -177,19 +146,7 @@ function createCompactHeatmapHarness(options = {}) {
   const heatPop = new MiniEl('div');
 
   const ctx = {
-    console,
-    Math,
-    Date,
-    Number,
-    String,
-    Array,
-    Object,
-    WeakMap,
-    WeakSet,
-    Map,
-    Set,
-    Intl,
-    isFinite,
+    console, Math, Date, Number, String, Array, Object, WeakMap, WeakSet, Map, Set, Intl, isFinite,
     ResizeObserver: FakeResizeObserver,
     window: {
       innerWidth: 1200,
@@ -230,10 +187,8 @@ function createCompactHeatmapHarness(options = {}) {
       totalDays: 356
     }),
     addDays: (dt, delta) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + delta),
-    formatLocalYmd: (dt) =>
-      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
-    formatDotYmd: (dt) =>
-      `${dt.getFullYear()}.${String(dt.getMonth() + 1).padStart(2, '0')}.${String(dt.getDate()).padStart(2, '0')}`,
+    formatLocalYmd: (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
+    formatDotYmd: (dt) => `${dt.getFullYear()}.${String(dt.getMonth() + 1).padStart(2, '0')}.${String(dt.getDate()).padStart(2, '0')}`,
     calculateIntervalCost: (_map, dates) => ({
       totalTokens: 105_000_000,
       totalCostUSD: 12.5,
@@ -249,11 +204,7 @@ function createCompactHeatmapHarness(options = {}) {
     getLvl: (tokens) => (tokens > 0 ? 3 : 0),
     getContinuousHeatColor: () => '#4090e3',
     omHmLoadHeatThresholdConfig: () => ({ mode: 'auto', thresholdsM: [10, 30, 80, 180] }),
-    omHmBuildClassicScaleSpec: () => ({
-      fallbackToAbsolute: true,
-      exactLabels: null,
-      resolveLevel: () => 2
-    }),
+    omHmBuildClassicScaleSpec: () => ({ fallbackToAbsolute: true, exactLabels: null, resolveLevel: () => 2 }),
     resolveEffectivePlanStatus: () => ({ isZeroExtraCost: true }),
     hidePopover() {},
     switchHeatView() {},
@@ -274,12 +225,8 @@ function createCompactHeatmapHarness(options = {}) {
     monthlyBox,
     yearlyBox,
     getCumSummaryCalls: () => cumSummaryCalls,
-    setTheme: (next) => {
-      currentTheme = next;
-    },
-    setPalette: (next) => {
-      currentPalette = next.slice();
-    },
+    setTheme: (next) => { currentTheme = next; },
+    setPalette: (next) => { currentPalette = next.slice(); },
     fireWindowResize: () => {
       for (const fn of windowListeners.get('resize') || []) fn();
     },
@@ -326,12 +273,8 @@ function createInteractiveMiniDom() {
         style: {},
         _textContent: '',
         _innerHTML: '',
-        get childNodes() {
-          return el.children;
-        },
-        get firstChild() {
-          return el.children[0] || null;
-        },
+        get childNodes() { return el.children; },
+        get firstChild() { return el.children[0] || null; },
         get isConnected() {
           let cur = el;
           while (cur) {
@@ -340,46 +283,28 @@ function createInteractiveMiniDom() {
           }
           return false;
         },
-        get id() {
-          return attrs.get('id') || '';
-        },
+        get id() { return attrs.get('id') || ''; },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() {
-          return Array.from(classes).join(' ');
-        },
+        get className() { return Array.from(classes).join(' '); },
         set className(v) {
           classes.clear();
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) {
-            cs.forEach((c) => classes.add(c));
-          },
-          remove(...cs) {
-            cs.forEach((c) => classes.delete(c));
-          },
-          contains(c) {
-            return classes.has(c);
-          },
+          add(...cs) { cs.forEach((c) => classes.add(c)); },
+          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+          contains(c) { return classes.has(c); },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) {
-                classes.delete(c);
-                return false;
-              }
-              classes.add(c);
-              return true;
+              if (classes.has(c)) { classes.delete(c); return false; }
+              classes.add(c); return true;
             }
-            if (force) classes.add(c);
-            else classes.delete(c);
+            if (force) classes.add(c); else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -391,9 +316,7 @@ function createInteractiveMiniDom() {
           el._textContent = String(v ?? '');
           el.children = [];
         },
-        get innerHTML() {
-          return el._innerHTML || '';
-        },
+        get innerHTML() { return el._innerHTML || ''; },
         set innerHTML(v) {
           el._innerHTML = String(v ?? '');
           for (const c of el.children) c.parentElement = null;
@@ -407,15 +330,9 @@ function createInteractiveMiniDom() {
           if (ks === 'id' && vs) doc.elementsById.set(vs, el);
           if (ks === 'tabindex') el.tabIndex = Number(vs);
         },
-        getAttribute(k) {
-          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-        },
-        hasAttribute(k) {
-          return attrs.has(String(k));
-        },
-        removeAttribute(k) {
-          attrs.delete(String(k));
-        },
+        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+        hasAttribute(k) { return attrs.has(String(k)); },
+        removeAttribute(k) { attrs.delete(String(k)); },
         appendChild(child) {
           if (!child) return child;
           if (child.parentElement) child.remove();
@@ -443,9 +360,7 @@ function createInteractiveMiniDom() {
           }
           return false;
         },
-        focus() {
-          doc.activeElement = el;
-        },
+        focus() { doc.activeElement = el; },
         addEventListener(type, fn) {
           if (!listeners.has(type)) listeners.set(type, []);
           listeners.get(type).push(fn);
@@ -462,12 +377,8 @@ function createInteractiveMiniDom() {
             type,
             target: extra.target || el,
             defaultPrevented: false,
-            stopPropagation() {
-              stopped = true;
-            },
-            preventDefault() {
-              ev.defaultPrevented = true;
-            },
+            stopPropagation() { stopped = true; },
+            preventDefault() { ev.defaultPrevented = true; },
             ...extra
           };
           for (const fn of (listeners.get(type) || []).slice()) fn(ev);
@@ -516,18 +427,10 @@ function createInteractiveMiniDom() {
       };
       return el;
     },
-    createElementNS(_ns, tag) {
-      return doc.createElement(tag);
-    },
-    getElementById(id) {
-      return doc.elementsById.get(id) || null;
-    },
-    querySelectorAll(sel) {
-      return doc.body ? doc.body.querySelectorAll(sel) : [];
-    },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    }
+    createElementNS(_ns, tag) { return doc.createElement(tag); },
+    getElementById(id) { return doc.elementsById.get(id) || null; },
+    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; },
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; }
   };
   doc.head = doc.createElement('head');
   doc.body = doc.createElement('body');
@@ -627,12 +530,7 @@ test('R16-11: renderHeatmapWeekly and renderHeatmapCum short-circuit via data-si
   h.ctx.renderHeatmapWeekly();
   assert.equal(h.weeklyBox.replaceChildrenCalls, 3);
 
-  h.ctx.ANTIGRAVITY_TOKEN_DATA.dailyMap['2026-12-21'] = {
-    total: 19_000_000,
-    input: 9_000_000,
-    output: 4_000_000,
-    cache: 6_000_000
-  };
+  h.ctx.ANTIGRAVITY_TOKEN_DATA.dailyMap['2026-12-21'] = { total: 19_000_000, input: 9_000_000, output: 4_000_000, cache: 6_000_000 };
   h.ctx.renderHeatmapWeekly();
   assert.equal(h.weeklyBox.replaceChildrenCalls, 4);
 
@@ -658,12 +556,7 @@ test('R16-11: renderHeatmapWeekly and renderHeatmapCum short-circuit via data-si
   assert.equal(h.getCumSummaryCalls(), 2);
   assert.notEqual(h.cumBox.getAttribute('data-sig'), cumSig1);
 
-  h.ctx.ANTIGRAVITY_TOKEN_DATA.dailyMap['2026-12-22'] = {
-    total: 25_000_000,
-    input: 10_000_000,
-    output: 5_000_000,
-    cache: 10_000_000
-  };
+  h.ctx.ANTIGRAVITY_TOKEN_DATA.dailyMap['2026-12-22'] = { total: 25_000_000, input: 10_000_000, output: 5_000_000, cache: 10_000_000 };
   h.ctx.renderHeatmapCum();
   assert.equal(h.cumBox.replaceChildrenCalls, 3);
   assert.equal(h.getCumSummaryCalls(), 3);
@@ -716,12 +609,8 @@ test('R16-12: star-founder-badge restores unclaimed form and bindings after clai
 
   STAR_BADGE_MOD.initStarBadgeSettings(root, {
     onVerify: (payload) => verifiedUsers.push(payload.username),
-    onOpenRepo: () => {
-      openRepoCount += 1;
-    },
-    onOneClickStar: () => {
-      oneClickCount += 1;
-    }
+    onOpenRepo: () => { openRepoCount += 1; },
+    onOneClickStar: () => { oneClickCount += 1; }
   });
 
   STAR_BADGE_MOD.renderStarBadgeSettings(root, {
@@ -744,18 +633,14 @@ test('R16-12: star-founder-badge restores unclaimed form and bindings after clai
   });
   assert.equal(root.querySelectorAll('input').length, 0);
 
-  STAR_BADGE_MOD.renderStarBadgeSettings(
-    root,
-    {
-      claimed: false,
-      cachedStars: 1200,
-      cachedAt: Date.now()
-    },
-    {
-      oneClickStarAvailable: true,
-      detectedGithubUser: 'rolled-back-user'
-    }
-  );
+  STAR_BADGE_MOD.renderStarBadgeSettings(root, {
+    claimed: false,
+    cachedStars: 1200,
+    cachedAt: Date.now()
+  }, {
+    oneClickStarAvailable: true,
+    detectedGithubUser: 'rolled-back-user'
+  });
 
   assert.equal(unclaimedBox.hidden, false);
   assert.equal(claimedBox.hidden, true);
@@ -796,17 +681,12 @@ test('R16-12: quick-issue-pr-portal guards async await continuations after dispo
   ctrlIssue.open('issue');
   const modal1 = ctrlIssue.getModalElement();
   modal1.querySelector('[data-testid="acv-issue-title-input"]').value = 'Valid issue title';
-  modal1.querySelector('[data-testid="acv-issue-body-input"]').value =
-    'Detailed issue description body';
+  modal1.querySelector('[data-testid="acv-issue-body-input"]').value = 'Detailed issue description body';
   modal1.querySelector('[data-testid="acv-submit-token-input"]').value = 'ghp_1234567890abcdef';
   modal1.querySelector('[data-testid="acv-submit-token-save"]').checked = true;
   const issuePromise = ctrlIssue.submitIssue();
   ctrlIssue.dispose();
-  submitIssueDef.resolve({
-    ok: true,
-    issueNumber: 901,
-    issueUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/901'
-  });
+  submitIssueDef.resolve({ ok: true, issueNumber: 901, issueUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/901' });
   const issueRes = await issuePromise;
   assert.equal(issueRes.ok, true);
 
@@ -823,11 +703,7 @@ test('R16-12: quick-issue-pr-portal guards async await continuations after dispo
   modal2.querySelector('[data-testid="acv-submit-token-save"]').checked = true;
   const prPromise = ctrlPr.submitPr();
   ctrlPr.dispose();
-  submitPrDef.resolve({
-    ok: true,
-    prNumber: 902,
-    prUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/902'
-  });
+  submitPrDef.resolve({ ok: true, prNumber: 902, prUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/902' });
   const prRes = await prPromise;
   assert.equal(prRes.ok, true);
 
@@ -843,12 +719,7 @@ test('R16-12: quick-issue-pr-portal guards async await continuations after dispo
   ctrlAuth.open('issue');
   const startPromise = ctrlAuth.startBrowserAuthFlow();
   ctrlAuth.dispose();
-  authStartDef.resolve({
-    ok: true,
-    sessionId: 'sess-1',
-    userCode: 'ABCD-1234',
-    verificationUri: 'https://github.com/login/device'
-  });
+  authStartDef.resolve({ ok: true, sessionId: 'sess-1', userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device' });
   await startPromise;
 
   const ctrlDisconnect = PORTAL_MOD.createQuickSubmitModalController({
@@ -866,9 +737,7 @@ test('R16-12: quick-issue-pr-portal guards async await continuations after dispo
     clearSavedToken: () => clearTokenDef.promise
   });
   ctrlClear.open('issue');
-  const clearBtn = ctrlClear
-    .getModalElement()
-    .querySelector('[data-testid="acv-submit-token-clear"]');
+  const clearBtn = ctrlClear.getModalElement().querySelector('[data-testid="acv-submit-token-clear"]');
   clearBtn.click();
   ctrlClear.dispose();
   clearTokenDef.resolve({ ok: true });

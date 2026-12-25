@@ -27,11 +27,7 @@ async function createSampleAsar(destAsar, { version = '2.39.0', patched = false 
   const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fix238-src-'));
   try {
     fs.mkdirSync(path.join(srcDir, 'dist'), { recursive: true });
-    fs.writeFileSync(
-      path.join(srcDir, 'package.json'),
-      JSON.stringify({ name: 'antigravity', version }),
-      'utf8'
-    );
+    fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
     const utilsCode = patched
       ? `'use strict';\n${TAGS.METER_UTILS_START}\nfunction installContextMeter(){}\n${TAGS.METER_UTILS_END}\nmodule.exports = {};\n`
       : `'use strict';\nmodule.exports = { clean: true };\n`;
@@ -73,7 +69,9 @@ async function createFixture(t, { hostVersion = '2.39.0', backupMode = 'valid' }
     await createSampleAsar(backupPath, { version: '2.38.0', patched: false });
   }
 
-  const expectedBackupSha = backupMode === 'wrong_version' ? sha256File(backupPath) : origSha;
+  const expectedBackupSha = backupMode === 'wrong_version'
+    ? sha256File(backupPath)
+    : origSha;
 
   const manifest = {
     version: hostVersion,
@@ -81,15 +79,14 @@ async function createFixture(t, { hostVersion = '2.39.0', backupMode = 'valid' }
     backup: backupMode === 'missing' ? path.join(backupDir, 'missing.asar') : backupPath,
     originalSha256: expectedBackupSha,
     patchedSha256: patchedSha,
-    backupsByVersion:
-      backupMode === 'missing'
-        ? {}
-        : {
-            [hostVersion]: {
-              backup: backupPath,
-              sha256: expectedBackupSha
-            }
-          },
+    backupsByVersion: backupMode === 'missing'
+      ? {}
+      : {
+          [hostVersion]: {
+            backup: backupPath,
+            sha256: expectedBackupSha
+          }
+        },
     targets: {
       [targetKey]: {
         targetKey,
@@ -98,23 +95,18 @@ async function createFixture(t, { hostVersion = '2.39.0', backupMode = 'valid' }
         backup: backupMode === 'missing' ? path.join(backupDir, 'missing.asar') : backupPath,
         originalSha256: expectedBackupSha,
         patchedSha256: patchedSha,
-        backupsByVersion:
-          backupMode === 'missing'
-            ? {}
-            : {
-                [hostVersion]: {
-                  backup: backupPath,
-                  sha256: expectedBackupSha
-                }
+        backupsByVersion: backupMode === 'missing'
+          ? {}
+          : {
+              [hostVersion]: {
+                backup: backupPath,
+                sha256: expectedBackupSha
               }
+            }
       }
     }
   };
-  fs.writeFileSync(
-    path.join(stateDir, 'installation.json'),
-    JSON.stringify(manifest, null, 2),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(stateDir, 'installation.json'), JSON.stringify(manifest, null, 2), 'utf8');
   return { root, stateDir, targetAsar, backupPath, origSha, patchedSha, targetKey };
 }
 
@@ -122,35 +114,25 @@ test('asar-engine 导出 getRawFs 并在 Electron 劫持普通 fs 时 restoreLeg
   assert.equal(typeof asarEngine.getRawFs, 'function', 'asar-engine 必须导出 getRawFs');
   const fx = await createFixture(t, { backupMode: 'valid' });
 
-  const makeElectronHijackedFs = (realFs) =>
-    new Proxy(realFs, {
-      get(target, prop) {
-        const val = target[prop];
-        if (typeof val !== 'function') return val;
-        if (
-          [
-            'readFileSync',
-            'copyFileSync',
-            'renameSync',
-            'statSync',
-            'openSync',
-            'unlinkSync'
-          ].includes(String(prop))
-        ) {
-          return function (...args) {
-            for (const a of args) {
-              if (typeof a === 'string' && /\.asar$/i.test(a)) {
-                const err = new Error(`ENOENT,  not found in ${a}`);
-                err.code = 'ENOENT';
-                throw err;
-              }
+  const makeElectronHijackedFs = (realFs) => new Proxy(realFs, {
+    get(target, prop) {
+      const val = target[prop];
+      if (typeof val !== 'function') return val;
+      if (['readFileSync', 'copyFileSync', 'renameSync', 'statSync', 'openSync', 'unlinkSync'].includes(String(prop))) {
+        return function (...args) {
+          for (const a of args) {
+            if (typeof a === 'string' && /\.asar$/i.test(a)) {
+              const err = new Error(`ENOENT,  not found in ${a}`);
+              err.code = 'ENOENT';
+              throw err;
             }
-            return val.apply(target, args);
-          };
-        }
-        return val.bind(target);
+          }
+          return val.apply(target, args);
+        };
       }
-    });
+      return val.bind(target);
+    }
+  });
 
   const res = await restoreLegacyPatchedAsar({
     customPath: fx.targetAsar,
@@ -163,11 +145,7 @@ test('asar-engine 导出 getRawFs 并在 Electron 劫持普通 fs 时 restoreLeg
 
   assert.equal(res.ok, true, `期望恢复成功，实际: ${JSON.stringify(res)}`);
   assert.equal(res.restored, true);
-  assert.equal(
-    sha256File(fx.targetAsar),
-    fx.origSha,
-    '恢复后的 app.asar SHA256 必须与原版逐字节一致'
-  );
+  assert.equal(sha256File(fx.targetAsar), fx.origSha, '恢复后的 app.asar SHA256 必须与原版逐字节一致');
   assert.equal(res.restoredSha256, fx.origSha);
 });
 
@@ -187,16 +165,8 @@ test('缺少原版备份、备份哈希不符或版本不匹配时拒绝改写�
     });
     assert.equal(res.ok, false, `${c.backupMode} 不应返回 ok=true`);
     assert.equal(res.restored, false, `${c.backupMode} 不应标记 restored=true`);
-    assert.equal(
-      res.code,
-      c.expectedCode,
-      `${c.backupMode} 应返回错误码 ${c.expectedCode}，实际 ${res.code}`
-    );
-    assert.equal(
-      sha256File(fx.targetAsar),
-      fx.patchedSha,
-      `${c.backupMode} 绝不能修改原 app.asar 文件`
-    );
+    assert.equal(res.code, c.expectedCode, `${c.backupMode} 应返回错误码 ${c.expectedCode}，实际 ${res.code}`);
+    assert.equal(sha256File(fx.targetAsar), fx.patchedSha, `${c.backupMode} 绝不能修改原 app.asar 文件`);
   }
 });
 
@@ -212,9 +182,7 @@ test('运行中 app.asar 被占用 (EPERM) 时绝不写一半，并可安排退�
       if (prop === 'renameSync') {
         return function (fromPath, toPath) {
           if (locked && path.resolve(String(toPath)) === path.resolve(fx.targetAsar)) {
-            const err = new Error(
-              `EPERM: operation not permitted, rename '${fromPath}' -> '${toPath}'`
-            );
+            const err = new Error(`EPERM: operation not permitted, rename '${fromPath}' -> '${toPath}'`);
             err.code = 'EPERM';
             throw err;
           }
@@ -242,17 +210,11 @@ test('运行中 app.asar 被占用 (EPERM) 时绝不写一半，并可安排退�
   assert.equal(res.scheduledAfterExit, true, '必须标记 scheduledAfterExit=true');
   assert.equal(res.code, 'scheduled_after_exit');
   assert.equal(sha256File(fx.targetAsar), fx.patchedSha, '锁定期间原 app.asar 绝不能被写一半');
-  const leftovers = fs
-    .readdirSync(path.dirname(fx.targetAsar))
-    .filter((f) => f.includes('.ag-restore-'));
+  const leftovers = fs.readdirSync(path.dirname(fx.targetAsar)).filter(f => f.includes('.ag-restore-'));
   assert.equal(leftovers.length, 0, '锁定失败后必须清理同目录临时文件');
   assert.ok(scheduledPayload && scheduledPayload.expectedSha256 === fx.origSha);
 
-  assert.equal(
-    typeof runPendingAsarRestoreWorker,
-    'function',
-    '必须导出 runPendingAsarRestoreWorker'
-  );
+  assert.equal(typeof runPendingAsarRestoreWorker, 'function', '必须导出 runPendingAsarRestoreWorker');
   locked = false;
   const workerRes = await runPendingAsarRestoreWorker({
     ...scheduledPayload,
@@ -262,30 +224,17 @@ test('运行中 app.asar 被占用 (EPERM) 时绝不写一半，并可安排退�
   });
   assert.equal(workerRes.ok, true);
   assert.equal(workerRes.restored, true);
-  assert.equal(
-    sha256File(fx.targetAsar),
-    fx.origSha,
-    '退出后 worker 恢复后的 app.asar 必须与原版 SHA256 完全一致'
-  );
+  assert.equal(sha256File(fx.targetAsar), fx.origSha, '退出后 worker 恢复后的 app.asar 必须与原版 SHA256 完全一致');
 });
 
 test('插件后台全部读写 .asar 模块均走 getRawFs，且 20 种语言横幅与提示文案完整清晰', () => {
   const repo = path.resolve(__dirname, '..');
-  for (const rel of [
-    'restore.js',
-    'native-plugin-installer.js',
-    'live-host.js',
-    'install.js',
-    'host-recovery.js',
-    'host-guard.js'
-  ]) {
+  for (const rel of ['restore.js', 'native-plugin-installer.js', 'live-host.js', 'install.js', 'host-recovery.js', 'host-guard.js']) {
     const src = fs.readFileSync(path.join(repo, 'lib', rel), 'utf8');
     assert.ok(src.includes('getRawFs'), `${rel} 必须引入并使用 getRawFs 处理 .asar 文件`);
   }
 
-  const i18n = JSON.parse(
-    fs.readFileSync(path.join(repo, 'sidecars', 'panel', 'sidecar-i18n.json'), 'utf8')
-  );
+  const i18n = JSON.parse(fs.readFileSync(path.join(repo, 'sidecars', 'panel', 'sidecar-i18n.json'), 'utf8'));
   const langs = Object.keys(i18n);
   assert.equal(langs.length, 21, 'sidecar-i18n.json 必须包含 21 种语言');
   const requiredKeys = [
@@ -306,46 +255,25 @@ test('插件后台全部读写 .asar 模块均走 getRawFs，且 20 种语言横
     }
   }
   const zhBanner = i18n['zh-CN']['sidecar.legacyAsarBanner'];
-  assert.ok(
-    zhBanner.includes('标准版') && zhBanner.includes('重启'),
-    `简体中文横幅应通俗说明以前装过标准版并提示是否需要重启，当前: ${zhBanner}`
-  );
+  assert.ok(zhBanner.includes('标准版') && zhBanner.includes('重启'), `简体中文横幅应通俗说明以前装过标准版并提示是否需要重启，当前: ${zhBanner}`);
 });
 
 test('退出后恢复子进程节点路径解析为有效字符串，且源头 locales 与 build-renderer 同步生成 sidecar-i18n.json', () => {
   const npi = require('../lib/native-plugin-installer');
-  assert.equal(
-    typeof npi.resolveDeferredRestoreNodeBin,
-    'function',
-    '必须导出 resolveDeferredRestoreNodeBin'
-  );
+  assert.equal(typeof npi.resolveDeferredRestoreNodeBin, 'function', '必须导出 resolveDeferredRestoreNodeBin');
   const nodeBin = npi.resolveDeferredRestoreNodeBin({ platform: process.platform });
   assert.equal(typeof nodeBin, 'string', `nodeBin 必须是字符串，实际: ${typeof nodeBin}`);
   assert.ok(nodeBin.trim().length > 0, 'nodeBin 不能为空');
 
   const localesDir = path.join(__dirname, '..', 'src', 'renderer', 'locales');
-  const files = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json'));
+  const files = fs.readdirSync(localesDir).filter(f => f.endsWith('.json'));
   assert.equal(files.length, 18);
   for (const lf of files) {
     const dict = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
-    assert.equal(
-      typeof dict['sidecar.restoreAsarScheduledBanner'],
-      'string',
-      `${lf} 缺少 sidecar.restoreAsarScheduledBanner`
-    );
-    assert.equal(
-      typeof dict['sidecar.restoreAsarNoBackup'],
-      'string',
-      `${lf} 缺少 sidecar.restoreAsarNoBackup`
-    );
+    assert.equal(typeof dict['sidecar.restoreAsarScheduledBanner'], 'string', `${lf} 缺少 sidecar.restoreAsarScheduledBanner`);
+    assert.equal(typeof dict['sidecar.restoreAsarNoBackup'], 'string', `${lf} 缺少 sidecar.restoreAsarNoBackup`);
   }
 
-  const npiSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'lib', 'native-plugin-installer.js'),
-    'utf8'
-  );
-  assert.ok(
-    npiSrc.includes('Win32_Process') && npiSrc.includes('spawnDeferredWin32Detached'),
-    'Windows 退出后恢复子进程必须通过 Win32_Process 脱离宿主 Job Object'
-  );
+  const npiSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'native-plugin-installer.js'), 'utf8');
+  assert.ok(npiSrc.includes('Win32_Process') && npiSrc.includes('spawnDeferredWin32Detached'), 'Windows 退出后恢复子进程必须通过 Win32_Process 脱离宿主 Job Object');
 });

@@ -128,22 +128,10 @@ function createMockWsSocket(connectEventName, onRequestHeader) {
 
 test('R22-06-A: local-api 原生放行 IPv6 [::1] 环回 HTTP/HTTPS/WS/WSS 并严格拒绝非回环地址', async (t) => {
   assert.equal(localApi.normalizeLoopbackOrigin('http://[::1]:58321'), 'http://[::1]:58321');
-  assert.equal(
-    localApi.normalizeLoopbackOrigin('https://[::1]:44321/path?x=1'),
-    'https://[::1]:44321'
-  );
-  assert.equal(
-    localApi.normalizeLoopbackOrigin('http://[0:0:0:0:0:0:0:1]:58321/'),
-    'http://[::1]:58321'
-  );
-  assert.equal(
-    localApi.normalizeLoopbackOrigin('http://127.0.0.1:58321'),
-    'http://127.0.0.1:58321'
-  );
-  assert.equal(
-    localApi.normalizeLoopbackOrigin('https://localhost:58321'),
-    'https://localhost:58321'
-  );
+  assert.equal(localApi.normalizeLoopbackOrigin('https://[::1]:44321/path?x=1'), 'https://[::1]:44321');
+  assert.equal(localApi.normalizeLoopbackOrigin('http://[0:0:0:0:0:0:0:1]:58321/'), 'http://[::1]:58321');
+  assert.equal(localApi.normalizeLoopbackOrigin('http://127.0.0.1:58321'), 'http://127.0.0.1:58321');
+  assert.equal(localApi.normalizeLoopbackOrigin('https://localhost:58321'), 'https://localhost:58321');
 
   const rejectedOrigins = [
     'http://[::2]:58321',
@@ -160,14 +148,8 @@ test('R22-06-A: local-api 原生放行 IPv6 [::1] 环回 HTTP/HTTPS/WS/WSS 并�
     assert.equal(localApi.normalizeLoopbackOrigin(origin), null, `应拒绝非回环地址: ${origin}`);
   }
 
-  assert.equal(
-    localApi.isSameLoopbackEndpoint('https://[::1]:58321', 'https://127.0.0.1:58321'),
-    true
-  );
-  assert.equal(
-    localApi.isSameLoopbackEndpoint('https://[::1]:58321', 'https://127.0.0.1:58322'),
-    false
-  );
+  assert.equal(localApi.isSameLoopbackEndpoint('https://[::1]:58321', 'https://127.0.0.1:58321'), true);
+  assert.equal(localApi.isSameLoopbackEndpoint('https://[::1]:58321', 'https://127.0.0.1:58322'), false);
 
   const rejectedWsUrls = [
     'ws://example.com:9222/devtools/page/1',
@@ -194,9 +176,7 @@ test('R22-06-A: local-api 原生放行 IPv6 [::1] 环回 HTTP/HTTPS/WS/WSS 并�
     });
   });
 
-  const ws = await localApi.connectCdpWebSocket('ws://[::1]:59222/devtools/page/ipv6', {
-    timeoutMs: 3000
-  });
+  const ws = await localApi.connectCdpWebSocket('ws://[::1]:59222/devtools/page/ipv6', { timeoutMs: 3000 });
   const receivedMsg = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('ws message timeout')), 2000);
     ws.addEventListener('message', (ev) => {
@@ -213,20 +193,14 @@ test('R22-06-A: local-api 原生放行 IPv6 [::1] 环回 HTTP/HTTPS/WS/WSS 并�
   const tlsConnectCalls = [];
   let wssHostHeader = '';
   t.mock.method(tls, 'connect', (opts) => {
-    tlsConnectCalls.push({
-      host: opts.host,
-      port: opts.port,
-      rejectUnauthorized: opts.rejectUnauthorized
-    });
+    tlsConnectCalls.push({ host: opts.host, port: opts.port, rejectUnauthorized: opts.rejectUnauthorized });
     return createMockWsSocket('secureConnect', (headerText) => {
       const m = /Host:\s*([^\r\n]+)/i.exec(headerText);
       if (m) wssHostHeader = m[1].trim();
     });
   });
 
-  const wss = await localApi.connectCdpWebSocket('wss://[::1]:59443/devtools/page/tls', {
-    timeoutMs: 3000
-  });
+  const wss = await localApi.connectCdpWebSocket('wss://[::1]:59443/devtools/page/tls', { timeoutMs: 3000 });
   const receivedTlsMsg = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('wss message timeout')), 2000);
     wss.addEventListener('message', (ev) => {
@@ -275,16 +249,10 @@ test('R22-06-B: GetSidecars 纳入 READ_ONLY_LS_METHODS 后不误杀并发单飞
     };
   };
 
-  const client = await localApi.connectOrigin(
-    'https://[::1]:58321',
-    null,
-    null,
-    {},
-    {
-      capturedCsrfToken: 'csrf-ipv6-test-token',
-      sessionFetch
-    }
-  );
+  const client = await localApi.connectOrigin('https://[::1]:58321', null, null, {}, {
+    capturedCsrfToken: 'csrf-ipv6-test-token',
+    sessionFetch
+  });
 
   const traj1 = client.call('GetAllCascadeTrajectories', {});
   const sidecar1 = client.call('GetSidecars', {});
@@ -316,16 +284,10 @@ test('R22-06-B: GetSidecars 纳入 READ_ONLY_LS_METHODS 后不误杀并发单飞
     return { status: 200, text: async () => JSON.stringify({ ok: true }) };
   };
 
-  const writeClient = await localApi.connectOrigin(
-    'https://[::1]:58322',
-    null,
-    null,
-    {},
-    {
-      capturedCsrfToken: 'csrf-ipv6-test-token-2',
-      sessionFetch: writeSessionFetch
-    }
-  );
+  const writeClient = await localApi.connectOrigin('https://[::1]:58322', null, null, {}, {
+    capturedCsrfToken: 'csrf-ipv6-test-token-2',
+    sessionFetch: writeSessionFetch
+  });
   const wTraj1 = writeClient.call('GetAllCascadeTrajectories', {});
   await new Promise((resolve) => setImmediate(resolve));
   await writeClient.call('DeleteCascadeTrajectory', { cascadeId: 'cas-x' });
@@ -357,10 +319,7 @@ test('R22-07-A: startGhWebBrowserAuthEngine 退出码 0 必须以 ghAuthenticate
   const pendingRes = await communitySubmit.startGhWebBrowserAuthEngine('mock-gh', {
     ghWebSpawner: () => {
       setImmediate(() => {
-        childFalsePending.stdout.emit(
-          'data',
-          'First copy your one-time code: ABCD-1234\nhttps://github.com/login/device\n'
-        );
+        childFalsePending.stdout.emit('data', 'First copy your one-time code: ABCD-1234\nhttps://github.com/login/device\n');
       });
       return childFalsePending;
     },
@@ -372,9 +331,7 @@ test('R22-07-A: startGhWebBrowserAuthEngine 退出码 0 必须以 ghAuthenticate
 
   childFalsePending.emit('exit', 0);
   await new Promise((resolve) => setTimeout(resolve, 40));
-  const polledFailed = await communitySubmit.pollGithubBrowserAuth({
-    sessionId: pendingRes.sessionId
-  });
+  const polledFailed = await communitySubmit.pollGithubBrowserAuth({ sessionId: pendingRes.sessionId });
   assert.equal(polledFailed.ok, false);
   assert.equal(polledFailed.status, 'failed');
   assert.ok(String(polledFailed.message || '').length > 0);
@@ -395,9 +352,7 @@ test('R22-07-A: startGhWebBrowserAuthEngine 退出码 0 必须以 ghAuthenticate
   assert.equal(throwPendingRes.ok, true);
   childVerifyThrow.emit('exit', 0);
   await new Promise((resolve) => setTimeout(resolve, 40));
-  const polledThrow = await communitySubmit.pollGithubBrowserAuth({
-    sessionId: throwPendingRes.sessionId
-  });
+  const polledThrow = await communitySubmit.pollGithubBrowserAuth({ sessionId: throwPendingRes.sessionId });
   assert.equal(polledThrow.ok, false);
   assert.equal(polledThrow.status, 'failed');
 
@@ -413,21 +368,14 @@ test('R22-07-A: startGhWebBrowserAuthEngine 退出码 0 必须以 ghAuthenticate
       if (args[0] === 'api' && args[1] === 'user') {
         return { ok: true, stdout: 'verified-octocat\n', stderr: '', code: 0 };
       }
-      return {
-        ok: true,
-        stdout: 'Logged in to github.com account verified-octocat\n',
-        stderr: '',
-        code: 0
-      };
+      return { ok: true, stdout: 'Logged in to github.com account verified-octocat\n', stderr: '', code: 0 };
     },
     disableOAuthFileStore: true
   });
   assert.equal(realOkPending.ok, true);
   childRealOk.emit('exit', 0);
   await new Promise((resolve) => setTimeout(resolve, 40));
-  const polledOk = await communitySubmit.pollGithubBrowserAuth({
-    sessionId: realOkPending.sessionId
-  });
+  const polledOk = await communitySubmit.pollGithubBrowserAuth({ sessionId: realOkPending.sessionId });
   assert.equal(polledOk.ok, true);
   assert.equal(polledOk.status, 'authorized');
   assert.equal(polledOk.login, 'verified-octocat');
@@ -499,27 +447,19 @@ test('R22-07-B: runGhExecAsync 与 startGhWebBrowserAuthEngine 自动透传 mete
 test('R22-07-C: 图片上传缓存 64 条有界淘汰、download_url 受信校验与含斜杠分支逐段编码', async (t) => {
   assert.equal(communitySubmit.COMMUNITY_IMAGE_CACHE_MAX_ENTRIES, 64);
   assert.equal(
-    communitySubmit.isTrustedGithubAssetDownloadUrl(
-      'https://raw.githubusercontent.com/alice/acv-community-assets/main/uploads/a.png'
-    ),
+    communitySubmit.isTrustedGithubAssetDownloadUrl('https://raw.githubusercontent.com/alice/acv-community-assets/main/uploads/a.png'),
     true
   );
   assert.equal(
-    communitySubmit.isTrustedGithubAssetDownloadUrl(
-      'https://user-images.githubusercontent.com/12345/demo.png'
-    ),
+    communitySubmit.isTrustedGithubAssetDownloadUrl('https://user-images.githubusercontent.com/12345/demo.png'),
     true
   );
   assert.equal(
-    communitySubmit.isTrustedGithubAssetDownloadUrl(
-      'https://github.com/user-attachments/assets/abc'
-    ),
+    communitySubmit.isTrustedGithubAssetDownloadUrl('https://github.com/user-attachments/assets/abc'),
     true
   );
   assert.equal(
-    communitySubmit.isTrustedGithubAssetDownloadUrl(
-      'http://raw.githubusercontent.com/alice/repo/main/a.png'
-    ),
+    communitySubmit.isTrustedGithubAssetDownloadUrl('http://raw.githubusercontent.com/alice/repo/main/a.png'),
     false
   );
   assert.equal(
@@ -527,21 +467,14 @@ test('R22-07-C: 图片上传缓存 64 条有界淘汰、download_url 受信校�
     false
   );
   assert.equal(
-    communitySubmit.isTrustedGithubAssetDownloadUrl(
-      'https://raw.githubusercontent.com.evil.com/a.png'
-    ),
+    communitySubmit.isTrustedGithubAssetDownloadUrl('https://raw.githubusercontent.com.evil.com/a.png'),
     false
   );
   assert.equal(
-    communitySubmit.isTrustedGithubAssetDownloadUrl(
-      'https://user:pass@raw.githubusercontent.com/a.png'
-    ),
+    communitySubmit.isTrustedGithubAssetDownloadUrl('https://user:pass@raw.githubusercontent.com/a.png'),
     false
   );
-  assert.equal(
-    communitySubmit.encodeGithubBranchPath('release/v1.0 beta#1'),
-    'release/v1.0%20beta%231'
-  );
+  assert.equal(communitySubmit.encodeGithubBranchPath('release/v1.0 beta#1'), 'release/v1.0%20beta%231');
 
   communitySubmit.clearCommunityImageUploadCache();
   t.after(() => communitySubmit.clearCommunityImageUploadCache());
@@ -576,21 +509,18 @@ test('R22-07-C: 图片上传缓存 64 条有界淘汰、download_url 受信校�
       const putMatch = /^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/.exec(urlPath);
       if (req.method === 'PUT' && putMatch) {
         const objPath = putMatch[3];
-        const dlUrl =
-          responseDownloadUrlMode === 'untrusted_evil'
-            ? 'https://evil.attacker.invalid/phish.png'
-            : responseDownloadUrlMode === 'http_downgrade'
-              ? `http://raw.githubusercontent.com/${putMatch[1]}/${putMatch[2]}/main/${objPath}`
-              : `https://raw.githubusercontent.com/${putMatch[1]}/${putMatch[2]}/main/${objPath}`;
+        const dlUrl = responseDownloadUrlMode === 'untrusted_evil'
+          ? 'https://evil.attacker.invalid/phish.png'
+          : (responseDownloadUrlMode === 'http_downgrade'
+            ? `http://raw.githubusercontent.com/${putMatch[1]}/${putMatch[2]}/main/${objPath}`
+            : `https://raw.githubusercontent.com/${putMatch[1]}/${putMatch[2]}/main/${objPath}`);
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            content: {
-              path: objPath,
-              download_url: dlUrl
-            }
-          })
-        );
+        res.end(JSON.stringify({
+          content: {
+            path: objPath,
+            download_url: dlUrl
+          }
+        }));
         return;
       }
       res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -633,12 +563,7 @@ test('R22-07-C: 图片上传缓存 64 条有界淘汰、download_url 受信校�
     const tok = `ghp_boundedcache${String(i).padStart(12, '0')}`;
     const up = await communitySubmit.uploadCommunityImage(
       { ...basePayload, githubToken: tok },
-      {
-        apiBaseUrl,
-        skipGhAuthLookup: true,
-        disableOAuthFileStore: true,
-        nowMs: 1_700_300_001_000 + i * 100
-      }
+      { apiBaseUrl, skipGhAuthLookup: true, disableOAuthFileStore: true, nowMs: 1_700_300_001_000 + i * 100 }
     );
     assert.equal(up.ok, true);
   }
@@ -654,24 +579,15 @@ test('R22-07-C: 图片上传缓存 64 条有界淘汰、download_url 受信校�
 
 test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /openai 兼容层正确分流', async () => {
   assert.equal(
-    stepTranslator.buildGeminiGenerateContentUrl(
-      'https://generativelanguage.googleapis.com/v1beta',
-      'gemini-2.5-flash'
-    ),
+    stepTranslator.buildGeminiGenerateContentUrl('https://generativelanguage.googleapis.com/v1beta', 'gemini-2.5-flash'),
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
   );
   assert.equal(
-    stepTranslator.buildGeminiGenerateContentUrl(
-      'https://generativelanguage.googleapis.com',
-      'models/gemini-2.5-flash'
-    ),
+    stepTranslator.buildGeminiGenerateContentUrl('https://generativelanguage.googleapis.com', 'models/gemini-2.5-flash'),
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
   );
   assert.equal(
-    stepTranslator.buildGeminiGenerateContentUrl(
-      'https://generativelanguage.googleapis.com/v1beta/models',
-      'gemini-2.5-flash'
-    ),
+    stepTranslator.buildGeminiGenerateContentUrl('https://generativelanguage.googleapis.com/v1beta/models', 'gemini-2.5-flash'),
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
   );
 
@@ -686,16 +602,17 @@ test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /o
     return {
       ok: true,
       status: 200,
-      text: async () =>
-        JSON.stringify({
-          candidates: [
-            {
-              content: {
-                parts: [{ text: JSON.stringify(['正在读取 ACVTK0X 配置文件']) }]
-              }
+      text: async () => JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { text: JSON.stringify(['正在读取 ACVTK0X 配置文件']) }
+              ]
             }
-          ]
-        })
+          }
+        ]
+      })
     };
   };
 
@@ -707,7 +624,9 @@ test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /o
         protocol: 'gemini',
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
         apiKey: 'AIzaSyFakeNativeGeminiKey0000000001',
-        models: [{ id: 'gemini-2.5-flash', upstreamId: 'gemini-2.5-flash', enabled: true }]
+        models: [
+          { id: 'gemini-2.5-flash', upstreamId: 'gemini-2.5-flash', enabled: true }
+        ]
       }
     ]
   };
@@ -732,16 +651,9 @@ test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /o
   );
   assert.equal(nativeCalls[0].headers['x-goog-api-key'], 'AIzaSyFakeNativeGeminiKey0000000001');
   assert.equal(nativeCalls[0].headers.Authorization, undefined);
-  assert.ok(
-    String(nativeCalls[0].body.systemInstruction?.parts?.[0]?.text || '').includes(
-      'Simplified Chinese'
-    )
-  );
+  assert.ok(String(nativeCalls[0].body.systemInstruction?.parts?.[0]?.text || '').includes('Simplified Chinese'));
   assert.equal(nativeCalls[0].body.contents?.[0]?.role, 'user');
-  assert.equal(
-    nativeCalls[0].body.contents?.[0]?.parts?.[0]?.text,
-    JSON.stringify(['Reading ACVTK0X config file'])
-  );
+  assert.equal(nativeCalls[0].body.contents?.[0]?.parts?.[0]?.text, JSON.stringify(['Reading ACVTK0X config file']));
 
   const compatCalls = [];
   const compatFetch = async (url, init) => {
@@ -753,16 +665,15 @@ test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /o
     return {
       ok: true,
       status: 200,
-      text: async () =>
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify(['正在运行单元测试'])
-              }
+      text: async () => JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify(['正在运行单元测试'])
             }
-          ]
-        })
+          }
+        ]
+      })
     };
   };
 
@@ -774,7 +685,9 @@ test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /o
         protocol: 'gemini',
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
         apiKey: 'AIzaSyFakeOpenAiCompatKey0000000002',
-        models: [{ id: 'gemini-2.5-flash', upstreamId: 'gemini-2.5-flash', enabled: true }]
+        models: [
+          { id: 'gemini-2.5-flash', upstreamId: 'gemini-2.5-flash', enabled: true }
+        ]
       }
     ]
   };
@@ -793,10 +706,7 @@ test('R22-12-A: meter-step-translator 原生 Gemini generateContent 协议与 /o
     model: 'gemini-2.5-flash'
   });
   assert.equal(compatCalls.length, 1);
-  assert.equal(
-    compatCalls[0].url,
-    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
-  );
+  assert.equal(compatCalls[0].url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
   assert.equal(compatCalls[0].headers.Authorization, 'Bearer AIzaSyFakeOpenAiCompatKey0000000002');
   assert.equal(compatCalls[0].headers['x-goog-api-key'], undefined);
 });
@@ -864,8 +774,7 @@ test('R22-12-B: meter-storage SQLite 查询包装器参数透传与导出/冷归
 
     function FaultDatabaseSync(dbPath, dbOptions) {
       stats.openCount += 1;
-      const realDb =
-        dbOptions !== undefined ? new DatabaseSync(dbPath, dbOptions) : new DatabaseSync(dbPath);
+      const realDb = dbOptions !== undefined ? new DatabaseSync(dbPath, dbOptions) : new DatabaseSync(dbPath);
       let isClosed = false;
 
       this.exec = (sql) => {
@@ -954,16 +863,12 @@ test('R22-12-B: meter-storage SQLite 查询包装器参数透传与导出/冷归
   assert.ok(hotQueryFault.stats.busyTimeoutValues.includes(1234));
 
   const coldQueryFault = createFaultDatabaseSync(1);
-  const coldRows = storage.querySqliteColdArchiveByCascadeIdsSync(
-    ledgerJsonPath,
-    ['cas-cold-001'],
-    {
-      DatabaseSync: coldQueryFault.FaultDatabaseSync,
-      busyTimeoutMs: 2345,
-      maxBusyAttempts: 3,
-      busyRetryBaseDelayMs: 0
-    }
-  );
+  const coldRows = storage.querySqliteColdArchiveByCascadeIdsSync(ledgerJsonPath, ['cas-cold-001'], {
+    DatabaseSync: coldQueryFault.FaultDatabaseSync,
+    busyTimeoutMs: 2345,
+    maxBusyAttempts: 3,
+    busyRetryBaseDelayMs: 0
+  });
   assert.equal(Array.isArray(coldRows), true);
   assert.equal(coldRows.length, 2);
   assert.equal(coldQueryFault.stats.injectedBusyErrors, 1);

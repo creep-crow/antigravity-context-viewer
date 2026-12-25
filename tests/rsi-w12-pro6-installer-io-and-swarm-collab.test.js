@@ -44,29 +44,17 @@ function createMinimalDom() {
       this.className = '';
       this.classList = {
         add: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) if (c) set.add(c);
           this.className = Array.from(set).join(' ');
         },
         remove: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) set.delete(c);
           this.className = Array.from(set).join(' ');
         },
         toggle: (c, force) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           const has = set.has(c);
           const next = force !== undefined ? Boolean(force) : !has;
           if (next) set.add(c);
@@ -74,10 +62,7 @@ function createMinimalDom() {
           this.className = Array.from(set).join(' ');
           return next;
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
     }
 
@@ -143,12 +128,7 @@ function createMinimalDom() {
     }
 
     click() {
-      this.dispatchEvent({
-        type: 'click',
-        target: this,
-        preventDefault() {},
-        stopPropagation() {}
-      });
+      this.dispatchEvent({ type: 'click', target: this, preventDefault() {}, stopPropagation() {} });
     }
 
     focus() {
@@ -256,18 +236,10 @@ test('R12-11: runPendingAsarRestoreWorker streams hashes once before polling, pr
   fs.writeFileSync(backupPath, backupBuf);
   fs.writeFileSync(targetAsar, patchedBuf);
   const expectedSha = sha256Of(backupBuf);
-  fs.writeFileSync(
-    manifestPath,
-    JSON.stringify(
-      {
-        installed: targetAsar,
-        targets: { k1: { installed: targetAsar, uninstalled: false } }
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    installed: targetAsar,
+    targets: { k1: { installed: targetAsar, uninstalled: false } }
+  }, null, 2), 'utf8');
 
   let readFileSyncCalls = 0;
   let backupStreamCalls = 0;
@@ -417,9 +389,7 @@ test('R12-11: isAlivePid handles Windows EPERM boundary via tasklist verificatio
     installer.isAlivePid(4321, {
       platform: 'win32',
       killFn: epermKill,
-      execFileSyncFn: () => {
-        throw new Error('tasklist unavailable');
-      }
+      execFileSyncFn: () => { throw new Error('tasklist unavailable'); }
     }),
     true
   );
@@ -444,9 +414,7 @@ test('R12-11: REQUIRED_NATIVE_PLUGIN_FILES enforces core subdirectory assets and
   assert.ok(installer.REQUIRED_NATIVE_PLUGIN_FILES.includes('i18n/i18n-runtime.js'));
   assert.ok(installer.REQUIRED_NATIVE_PLUGIN_FILES.includes('assets/logo.png'));
   assert.ok(installer.REQUIRED_NATIVE_PLUGIN_FILES.includes('autoguard/auto_guard_hook.js'));
-  assert.ok(
-    installer.REQUIRED_NATIVE_PLUGIN_FILES.includes('rehydrate/rehydrate_after_compact.py')
-  );
+  assert.ok(installer.REQUIRED_NATIVE_PLUGIN_FILES.includes('rehydrate/rehydrate_after_compact.py'));
   assert.ok(installer.REQUIRED_NATIVE_PLUGIN_FILES.includes('rehydrate/silent_turn_nudge.py'));
 
   const tmp = makeTmpDir('rsi-w12-pro6-integrity-');
@@ -490,9 +458,7 @@ test('R12-11: REQUIRED_NATIVE_PLUGIN_FILES enforces core subdirectory assets and
   assert.equal(readOnlyCheck.healthy, false);
   assert.equal(fs.readFileSync(markerPath, 'utf8'), staleRaw);
 
-  const reconcileCheck = installer.inspectNativePluginIntegrity(pluginDir, {
-    autoReconcileStaleMarker: true
-  });
+  const reconcileCheck = installer.inspectNativePluginIntegrity(pluginDir, { autoReconcileStaleMarker: true });
   assert.equal(reconcileCheck.markerReconciled, true);
   assert.equal(reconcileCheck.healthy, true);
   const reconciledMarker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
@@ -513,48 +479,37 @@ test('R12-12: loadSwarmTopologyFromDisk reads tail window on >16MB board.jsonl w
 
   const swarmDir = path.join(tmp, 'brain', 'coord-large', '.system_generated', 'swarm');
   fs.mkdirSync(swarmDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(swarmDir, 'members.json'),
-    JSON.stringify({
-      members: [
-        {
-          name: 'coordinator',
-          role: 'coordinator',
-          conversation_id: 'coord-large',
-          status: 'active'
-        },
-        { name: 'worker-alpha', role: 'worker', conversation_id: 'cid-alpha', status: 'completed' },
-        { name: 'worker-omega', role: 'worker', conversation_id: 'cid-omega', status: 'completed' }
-      ]
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(swarmDir, 'members.json'), JSON.stringify({
+    members: [
+      { name: 'coordinator', role: 'coordinator', conversation_id: 'coord-large', status: 'active' },
+      { name: 'worker-alpha', role: 'worker', conversation_id: 'cid-alpha', status: 'completed' },
+      { name: 'worker-omega', role: 'worker', conversation_id: 'cid-omega', status: 'completed' }
+    ]
+  }), 'utf8');
 
   const boardFile = path.join(swarmDir, 'board.jsonl');
   const fd = fs.openSync(boardFile, 'w');
   try {
-    const firstMetaLine =
-      JSON.stringify({
-        type: 'swarm_meta',
-        swarmId: 'coord-large',
-        title: 'Large Board Swarm Title',
-        coordinatorId: 'coord-large',
-        sender: 'coordinator',
-        recipient: 'worker-alpha',
-        timestampMs: 1700000000000,
-        text: 'init'
-      }) + '\n';
+    const firstMetaLine = JSON.stringify({
+      type: 'swarm_meta',
+      swarmId: 'coord-large',
+      title: 'Large Board Swarm Title',
+      coordinatorId: 'coord-large',
+      sender: 'coordinator',
+      recipient: 'worker-alpha',
+      timestampMs: 1700000000000,
+      text: 'init'
+    }) + '\n';
     fs.writeSync(fd, firstMetaLine);
 
     const fillerPayload = '中文数据块'.repeat(800);
-    const fillerLine =
-      JSON.stringify({
-        sender: 'worker-alpha',
-        recipient: 'coordinator',
-        timestampMs: 1700000001000,
-        status: 'running',
-        body: fillerPayload
-      }) + '\n';
+    const fillerLine = JSON.stringify({
+      sender: 'worker-alpha',
+      recipient: 'coordinator',
+      timestampMs: 1700000001000,
+      status: 'running',
+      body: fillerPayload
+    }) + '\n';
     const fillerBuf = Buffer.from(fillerLine, 'utf8');
     const targetBytes = 17 * 1024 * 1024;
     let written = Buffer.byteLength(firstMetaLine, 'utf8');
@@ -564,14 +519,13 @@ test('R12-12: loadSwarmTopologyFromDisk reads tail window on >16MB board.jsonl w
     }
 
     for (let i = 1; i <= 10; i += 1) {
-      const tailLine =
-        JSON.stringify({
-          sender: 'worker-omega',
-          recipient: 'coordinator',
-          timestampMs: 1700000900000 + i * 1000,
-          status: i === 10 ? 'completed' : 'running',
-          text: `最新完成事件-${i}`
-        }) + '\n';
+      const tailLine = JSON.stringify({
+        sender: 'worker-omega',
+        recipient: 'coordinator',
+        timestampMs: 1700000900000 + i * 1000,
+        status: i === 10 ? 'completed' : 'running',
+        text: `最新完成事件-${i}`
+      }) + '\n';
       fs.writeSync(fd, tailLine);
     }
   } finally {
@@ -581,10 +535,7 @@ test('R12-12: loadSwarmTopologyFromDisk reads tail window on >16MB board.jsonl w
   const fileSize = fs.statSync(boardFile).size;
   assert.ok(fileSize > 16 * 1024 * 1024);
 
-  const topo = swarmBridge.loadSwarmTopologyFromDisk(swarmDir, {
-    maxMessages: 25,
-    chunkBytes: 4096
-  });
+  const topo = swarmBridge.loadSwarmTopologyFromDisk(swarmDir, { maxMessages: 25, chunkBytes: 4096 });
   assert.equal(topo.title, 'Large Board Swarm Title');
   assert.equal(topo.coordinatorId, 'coord-large');
   assert.equal(topo.messageCount, 25);
@@ -645,16 +596,12 @@ test('R12-12: brain directory swarm index caches unchanged subdirectories by mti
     assert.equal(countCBefore, 1);
 
     const nextMtime = new Date(Date.now() + 5000);
-    fs.writeFileSync(
-      membersB,
-      JSON.stringify({
-        members: [
-          { name: 'w-b1', conversation_id: 'conv-b1' },
-          { name: 'w-b2', conversation_id: 'conv-b2' }
-        ]
-      }),
-      'utf8'
-    );
+    fs.writeFileSync(membersB, JSON.stringify({
+      members: [
+        { name: 'w-b1', conversation_id: 'conv-b1' },
+        { name: 'w-b2', conversation_id: 'conv-b2' }
+      ]
+    }), 'utf8');
     fs.utimesSync(membersB, nextMtime, nextMtime);
     fs.mkdirSync(path.join(brainDir, 'plain-conv-no-swarm'), { recursive: true });
 
@@ -698,10 +645,7 @@ test('R12-12: discoverAndRegisterNativeSwarmSidecar custom fetchFn honors lsUseH
     fetchFn: makeFetch()
   });
   assert.equal(resHttps.sidecarFound, true);
-  assert.equal(
-    seenUrls[0],
-    'https://127.0.0.1:44321/exa.language_server_pb.LanguageServerService/GetSidecars'
-  );
+  assert.equal(seenUrls[0], 'https://127.0.0.1:44321/exa.language_server_pb.LanguageServerService/GetSidecars');
 
   const resHttp = await swarmBridge.discoverAndRegisterNativeSwarmSidecar({
     lsPort: 44322,
@@ -711,10 +655,7 @@ test('R12-12: discoverAndRegisterNativeSwarmSidecar custom fetchFn honors lsUseH
     fetchFn: makeFetch()
   });
   assert.equal(resHttp.sidecarFound, true);
-  assert.equal(
-    seenUrls[1],
-    'http://127.0.0.1:44322/exa.language_server_pb.LanguageServerService/GetSidecars'
-  );
+  assert.equal(seenUrls[1], 'http://127.0.0.1:44322/exa.language_server_pb.LanguageServerService/GetSidecars');
 
   const resSenderHttps = await swarmBridge.discoverAndRegisterNativeSwarmSidecar({
     senderUrl: 'https://127.0.0.1:44323/jetski',
@@ -723,17 +664,11 @@ test('R12-12: discoverAndRegisterNativeSwarmSidecar custom fetchFn honors lsUseH
     fetchFn: makeFetch()
   });
   assert.equal(resSenderHttps.sidecarFound, true);
-  assert.equal(
-    seenUrls[2],
-    'https://127.0.0.1:44323/exa.language_server_pb.LanguageServerService/GetSidecars'
-  );
+  assert.equal(seenUrls[2], 'https://127.0.0.1:44323/exa.language_server_pb.LanguageServerService/GetSidecars');
 });
 
 test('R12-12: agent-collab-hub uses unique selectedAgentId, full event status signatures, and deduplicated active agent counts', () => {
-  const collabSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'),
-    'utf8'
-  );
+  const collabSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'), 'utf8');
   const doc = createMinimalDom();
   const host = doc.createElement('div');
   doc.body.appendChild(host);
@@ -833,86 +768,19 @@ test('R12-12: agent-collab-hub uses unique selectedAgentId, full event status si
         }
       ],
       collaborationTimeline: [
-        {
-          stepIndex: 1,
-          kind: 'delegate',
-          role: 'worker',
-          childCid: 'cid-worker-1',
-          status: 'running',
-          detail: 'Alpha task'
-        },
-        {
-          stepIndex: 2,
-          kind: 'delegate',
-          role: 'worker',
-          childCid: 'cid-worker-2',
-          status: 'running',
-          detail: 'Beta task'
-        },
-        {
-          stepIndex: 3,
-          kind: 'report',
-          role: 'worker',
-          childCid: 'cid-worker-1',
-          status: 'completed',
-          detail: 'Final summary'
-        }
+        { stepIndex: 1, kind: 'delegate', role: 'worker', childCid: 'cid-worker-1', status: 'running', detail: 'Alpha task' },
+        { stepIndex: 2, kind: 'delegate', role: 'worker', childCid: 'cid-worker-2', status: 'running', detail: 'Beta task' },
+        { stepIndex: 3, kind: 'report', role: 'worker', childCid: 'cid-worker-1', status: 'completed', detail: 'Final summary' }
       ],
       delegatedTasks: [
-        {
-          id: 't1',
-          childCid: 'cid-worker-1',
-          role: 'worker',
-          type: 'impl',
-          status: 'in_progress',
-          summary: 'Alpha work'
-        },
-        {
-          id: 't2',
-          role: 'worker',
-          type: 'impl',
-          status: 'in_progress',
-          summary: 'Shared worker pool task'
-        },
-        {
-          id: 't3',
-          role: 'tester',
-          type: 'test',
-          status: 'in_progress',
-          summary: 'Independent tester task'
-        },
-        {
-          id: 't4',
-          childCid: 'cid-worker-2',
-          role: 'worker',
-          type: 'impl',
-          status: 'in_progress',
-          summary: 'Beta work'
-        }
+        { id: 't1', childCid: 'cid-worker-1', role: 'worker', type: 'impl', status: 'in_progress', summary: 'Alpha work' },
+        { id: 't2', role: 'worker', type: 'impl', status: 'in_progress', summary: 'Shared worker pool task' },
+        { id: 't3', role: 'tester', type: 'test', status: 'in_progress', summary: 'Independent tester task' },
+        { id: 't4', childCid: 'cid-worker-2', role: 'worker', type: 'impl', status: 'in_progress', summary: 'Beta work' }
       ],
       interactionReceipts: [
-        {
-          id: 'rc-1',
-          stepIndex: 1,
-          kind: 'delegate',
-          fromAgent: 'main',
-          toAgent: 'worker',
-          toAgentId: 'cid-worker-1',
-          status: 'running',
-          summary: 'To Alpha',
-          detail: 'alpha-v1'
-        },
-        {
-          id: 'rc-2',
-          stepIndex: 2,
-          kind: 'delegate',
-          fromAgent: 'main',
-          toAgent: 'worker',
-          toAgentId: 'cid-worker-2',
-          status: 'running',
-          summary: 'To Beta',
-          detail: 'beta-v1'
-        }
+        { id: 'rc-1', stepIndex: 1, kind: 'delegate', fromAgent: 'main', toAgent: 'worker', toAgentId: 'cid-worker-1', status: 'running', summary: 'To Alpha', detail: 'alpha-v1' },
+        { id: 'rc-2', stepIndex: 2, kind: 'delegate', fromAgent: 'main', toAgent: 'worker', toAgentId: 'cid-worker-2', status: 'running', summary: 'To Beta', detail: 'beta-v1' }
       ]
     }
   };
@@ -933,9 +801,7 @@ test('R12-12: agent-collab-hub uses unique selectedAgentId, full event status si
   secondWorkerCard.click();
 
   assert.equal(ctrl.getState().selectedAgentId, 'cid-worker-2');
-  const selectedNodes = host
-    .querySelectorAll('.om-collab-node')
-    .filter((n) => n.classList.contains('is-selected'));
+  const selectedNodes = host.querySelectorAll('.om-collab-node').filter((n) => n.classList.contains('is-selected'));
   assert.equal(selectedNodes.length, 1);
   assert.equal(selectedNodes[0].getAttribute('data-om-collab-node'), 'cid-worker-2');
   const inspectorEl = host.querySelector('[data-om-collab-inspector="cid-worker-2"]');
@@ -976,19 +842,12 @@ test('R12-12: agent-collab-hub uses unique selectedAgentId, full event status si
   sandbox.renderAgentCollabHubWidget(sampleData);
   const stripText = widgetMap.get('ctx-collab-summary-strip').textContent;
   assert.ok(stripText.includes('session.collab.agentsActive4'));
-  const widgetCards = widgetMap
-    .get('ctx-collab-topology-list')
-    .querySelectorAll('.ctx-collab-node-card');
-  const widgetSecond = widgetCards.find(
-    (c) => c.getAttribute('data-collab-agent') === 'cid-worker-2'
-  );
+  const widgetCards = widgetMap.get('ctx-collab-topology-list').querySelectorAll('.ctx-collab-node-card');
+  const widgetSecond = widgetCards.find((c) => c.getAttribute('data-collab-agent') === 'cid-worker-2');
   assert.ok(widgetSecond);
   widgetSecond.click();
   assert.equal(sandbox.state.collabSelectedAgent, 'cid-worker-2');
-  const widgetSelected = widgetMap
-    .get('ctx-collab-topology-list')
-    .querySelectorAll('.ctx-collab-node-card')
-    .filter((c) => c.classList.contains('is-selected'));
+  const widgetSelected = widgetMap.get('ctx-collab-topology-list').querySelectorAll('.ctx-collab-node-card').filter((c) => c.classList.contains('is-selected'));
   assert.equal(widgetSelected.length, 1);
   assert.equal(widgetSelected[0].getAttribute('data-collab-agent'), 'cid-worker-2');
 });

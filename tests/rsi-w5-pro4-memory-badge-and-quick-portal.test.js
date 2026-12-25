@@ -82,51 +82,31 @@ function createInteractiveMiniDom() {
           }
           return false;
         },
-        focus() {
-          doc.activeElement = el;
-        },
+        focus() { doc.activeElement = el; },
         select() {},
         scrollIntoView() {},
-        get id() {
-          return attrs.get('id') || '';
-        },
+        get id() { return attrs.get('id') || ''; },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() {
-          return Array.from(classes).join(' ');
-        },
+        get className() { return Array.from(classes).join(' '); },
         set className(v) {
           classes.clear();
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) {
-            cs.forEach((c) => classes.add(c));
-          },
-          remove(...cs) {
-            cs.forEach((c) => classes.delete(c));
-          },
-          contains(c) {
-            return classes.has(c);
-          },
+          add(...cs) { cs.forEach((c) => classes.add(c)); },
+          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+          contains(c) { return classes.has(c); },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) {
-                classes.delete(c);
-                return false;
-              }
-              classes.add(c);
-              return true;
+              if (classes.has(c)) { classes.delete(c); return false; }
+              classes.add(c); return true;
             }
-            if (force) classes.add(c);
-            else classes.delete(c);
+            if (force) classes.add(c); else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -138,9 +118,7 @@ function createInteractiveMiniDom() {
           el._textContent = String(v ?? '');
           el.children = [];
         },
-        get innerHTML() {
-          return el._innerHTML || '';
-        },
+        get innerHTML() { return el._innerHTML || ''; },
         set innerHTML(v) {
           el._innerHTML = String(v ?? '');
           el.children = [];
@@ -149,21 +127,15 @@ function createInteractiveMiniDom() {
         get nextSibling() {
           if (!el.parentElement) return null;
           const idx = el.parentElement.children.indexOf(el);
-          return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
         },
         setAttribute(k, v) {
           attrs.set(String(k), String(v));
           if (k === 'id' && v) doc.elementsById.set(String(v), el);
         },
-        getAttribute(k) {
-          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-        },
-        hasAttribute(k) {
-          return attrs.has(String(k));
-        },
-        removeAttribute(k) {
-          attrs.delete(String(k));
-        },
+        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+        hasAttribute(k) { return attrs.has(String(k)); },
+        removeAttribute(k) { attrs.delete(String(k)); },
         contains(other) {
           let cur = other;
           while (cur) {
@@ -179,15 +151,10 @@ function createInteractiveMiniDom() {
             .filter(Boolean)
             .some((s) => {
               if (s.startsWith('#')) return el.id === s.slice(1);
-              if (s.startsWith('.'))
-                return s
-                  .split('.')
-                  .filter(Boolean)
-                  .every((c) => el.classList.contains(c));
+              if (s.startsWith('.')) return s.split('.').filter(Boolean).every((c) => el.classList.contains(c));
               const attrMatch = s.match(/^\[([^=\]]+)="([^"]*)"\]$/);
               if (attrMatch) return el.getAttribute(attrMatch[1]) === attrMatch[2];
-              if (s === 'input.ag-star-input')
-                return el.tagName === 'INPUT' && el.classList.contains('ag-star-input');
+              if (s === 'input.ag-star-input') return el.tagName === 'INPUT' && el.classList.contains('ag-star-input');
               if (/^[a-zA-Z]+$/.test(s)) return el.tagName === s.toUpperCase();
               return false;
             });
@@ -237,9 +204,7 @@ function createInteractiveMiniDom() {
             type,
             target: extra.target || el,
             defaultPrevented: false,
-            stopPropagation() {
-              stopped = true;
-            },
+            stopPropagation() { stopped = true; },
             preventDefault() {
               defaultPrevented = true;
               ev.defaultPrevented = true;
@@ -275,24 +240,19 @@ function createInteractiveMiniDom() {
             }
           };
           walk(el);
-          const groups = String(sel || '')
-            .split(',')
-            .map((g) => g.trim())
-            .filter(Boolean);
-          return all.filter((node) =>
-            groups.some((g) => {
-              const parts = g.split(/\s+/).filter(Boolean);
-              if (!parts.length) return false;
-              if (!node.matches(parts[parts.length - 1])) return false;
-              let idx = parts.length - 2;
-              let cur = node.parentElement;
-              while (cur && idx >= 0) {
-                if (cur.matches(parts[idx])) idx -= 1;
-                cur = cur.parentElement;
-              }
-              return idx < 0;
-            })
-          );
+          const groups = String(sel || '').split(',').map((g) => g.trim()).filter(Boolean);
+          return all.filter((node) => groups.some((g) => {
+            const parts = g.split(/\s+/).filter(Boolean);
+            if (!parts.length) return false;
+            if (!node.matches(parts[parts.length - 1])) return false;
+            let idx = parts.length - 2;
+            let cur = node.parentElement;
+            while (cur && idx >= 0) {
+              if (cur.matches(parts[idx])) idx -= 1;
+              cur = cur.parentElement;
+            }
+            return idx < 0;
+          }));
         },
         querySelector(sel) {
           return el.querySelectorAll(sel)[0] || null;
@@ -300,18 +260,10 @@ function createInteractiveMiniDom() {
       };
       return el;
     },
-    createElementNS(_ns, tag) {
-      return doc.createElement(tag);
-    },
-    getElementById(id) {
-      return doc.elementsById.get(id) || null;
-    },
-    querySelectorAll(sel) {
-      return doc.body ? doc.body.querySelectorAll(sel) : [];
-    },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    }
+    createElementNS(_ns, tag) { return doc.createElement(tag); },
+    getElementById(id) { return doc.elementsById.get(id) || null; },
+    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; },
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; }
   };
   doc.documentElement = doc.createElement('html');
   doc.head = doc.createElement('head');
@@ -321,7 +273,7 @@ function createInteractiveMiniDom() {
   return doc;
 }
 
-test('R5-07: project-memory preserves live textarea draft and selection across setLang/render, and drops stale slow read responses via opEpoch', (t) => {
+test('R5-07: project-memory preserves live textarea draft and selection across setLang/render, and drops stale slow read responses via opEpoch', t => {
   const browser = [
     process.env.AG_CM_TEST_BROWSER,
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -334,20 +286,15 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-r5-07-memory-'));
   t.after(() => fs.rmSync(tmp, { force: true, recursive: true, maxRetries: 3 }));
   const file = path.join(tmp, 'r5-07.html');
-  const html =
-    '<section id="env"></section><div data-testid="settings-sidebar"><button data-testid="settings-nav-item-General">General</button></div><section id="agent-permissions"></section>';
+  const html = '<section id="env"></section><div data-testid="settings-sidebar"><button data-testid="settings-nav-item-General">General</button></div><section id="agent-permissions"></section>';
 
   const driver = async function () {
     const q = (s) => document.querySelector(s);
-    const assert = (v, k) => {
-      if (!v) throw new Error(k);
-    };
+    const assert = (v, k) => { if (!v) throw new Error(k); };
     const tick = (ms = 25) => new Promise((r) => setTimeout(r, ms));
     const defer = () => {
       let resolve;
-      const promise = new Promise((r) => {
-        resolve = r;
-      });
+      const promise = new Promise((r) => { resolve = r; });
       return { promise, resolve };
     };
 
@@ -380,22 +327,8 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
     let slowEnvRead = null;
     let readCounter = 0;
     const notes = [
-      {
-        id: 'note-1',
-        source: 'agent',
-        day: '2026-12-20',
-        at: 20,
-        title: 'Primary note',
-        text: 'Original primary content'
-      },
-      {
-        id: 'note-2',
-        source: 'agent',
-        day: '2026-12-19',
-        at: 10,
-        title: 'Secondary note',
-        text: 'Secondary content'
-      }
+      { id: 'note-1', source: 'agent', day: '2026-12-20', at: 20, title: 'Primary note', text: 'Original primary content' },
+      { id: 'note-2', source: 'agent', day: '2026-12-19', at: 10, title: 'Secondary note', text: 'Secondary content' }
     ];
 
     const controller = createProjectMemory({
@@ -440,15 +373,12 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
     });
 
     await tick(30);
-    const manageBtn = [...q('#ag-ws-memory-setting').querySelectorAll('button')].find(
-      (b) => b.textContent === 'Manage memory'
-    );
+    const manageBtn = [...q('#ag-ws-memory-setting').querySelectorAll('button')].find((b) => b.textContent === 'Manage memory');
     assert(manageBtn, 'manage button present');
     manageBtn.click();
     await tick(30);
 
-    const detailBtn = (label) =>
-      [...document.querySelectorAll('.ag-ws-detail button')].find((b) => b.textContent === label);
+    const detailBtn = (label) => [...document.querySelectorAll('.ag-ws-detail button')].find((b) => b.textContent === label);
     detailBtn('Edit').click();
     const textareaBefore = q('.ag-ws-detail textarea');
     assert(textareaBefore, 'textarea rendered on edit');
@@ -461,58 +391,34 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
     await tick(20);
 
     const textareaAfterLang = q('.ag-ws-detail textarea');
-    assert(
-      textareaAfterLang === textareaBefore,
-      'setLang must not recreate textarea via detail.replaceChildren'
-    );
-    assert(
-      textareaAfterLang.value === 'Unsaved critical user draft 12345',
-      'unsaved draft must survive setLang'
-    );
-    assert(
-      textareaAfterLang.selectionStart === 8 && textareaAfterLang.selectionEnd === 16,
-      'caret selection must survive setLang'
-    );
+    assert(textareaAfterLang === textareaBefore, 'setLang must not recreate textarea via detail.replaceChildren');
+    assert(textareaAfterLang.value === 'Unsaved critical user draft 12345', 'unsaved draft must survive setLang');
+    assert(textareaAfterLang.selectionStart === 8 && textareaAfterLang.selectionEnd === 16, 'caret selection must survive setLang');
     assert(document.activeElement === textareaBefore, 'textarea focus must survive setLang');
     assert(q('dialog header h3').textContent === '项目记忆', 'outer modal title updated in place');
     assert(detailBtn('保存草稿') && detailBtn('取消编辑'), 'edit action labels updated in place');
 
     controller.setLang();
     await tick(20);
-    assert(
-      q('.ag-ws-detail textarea') === textareaBefore,
-      'repeated setLang must keep same textarea'
-    );
-    assert(
-      textareaBefore.value === 'Unsaved critical user draft 12345',
-      'repeated setLang must preserve draft'
-    );
+    assert(q('.ag-ws-detail textarea') === textareaBefore, 'repeated setLang must keep same textarea');
+    assert(textareaBefore.value === 'Unsaved critical user draft 12345', 'repeated setLang must preserve draft');
 
     const sameNoteLink = document.querySelector('[data-note-id="note-1"]');
     sameNoteLink.click();
     await tick(15);
-    assert(
-      q('.ag-ws-detail textarea') === textareaBefore,
-      'clicking same note must not destroy active edit draft'
-    );
+    assert(q('.ag-ws-detail textarea') === textareaBefore, 'clicking same note must not destroy active edit draft');
 
     const otherNoteLink = document.querySelector('[data-note-id="note-2"]');
     otherNoteLink.click();
     await tick(15);
     assert(!q('.ag-ws-detail textarea'), 'switching to another note exits edit mode');
-    assert(
-      q('.ag-ws-note-body').textContent.includes('Secondary content'),
-      'other note body rendered'
-    );
+    assert(q('.ag-ws-note-body').textContent.includes('Secondary content'), 'other note body rendered');
 
     detailBtn('删除').click();
     lang = 'en';
     controller.setLang();
     await tick(15);
-    assert(
-      detailBtn('Confirm deletion') && detailBtn('Cancel'),
-      'delete confirmation survives setLang with updated labels'
-    );
+    assert(detailBtn('Confirm deletion') && detailBtn('Cancel'), 'delete confirmation survives setLang with updated labels');
     detailBtn('Cancel').click();
     await tick(15);
     assert(detailBtn('Edit') && detailBtn('Delete'), 'cancel exits delete mode');
@@ -523,10 +429,7 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
     detailBtn('Save').click();
     await tick(30);
     assert(!q('.ag-ws-detail textarea'), 'save exits edit mode');
-    assert(
-      q('.ag-ws-note-body').textContent.includes('Saved secondary update'),
-      'saved content displayed'
-    );
+    assert(q('.ag-ws-note-body').textContent.includes('Saved secondary update'), 'saved content displayed');
 
     q('dialog header button').click();
     await tick(20);
@@ -542,10 +445,7 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
     settingToggle.checked = false;
     settingToggle.dispatchEvent(new Event('change', { bubbles: true }));
     await tick(25);
-    assert(
-      enabled === false && settingToggle.checked === false,
-      'fast toggle updated setting switch to false'
-    );
+    assert(enabled === false && settingToggle.checked === false, 'fast toggle updated setting switch to false');
 
     slowSettingRead.deferred.resolve({
       ok: true,
@@ -555,17 +455,12 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
       notes: []
     });
     await tick(25);
-    assert(
-      settingToggle.checked === false,
-      'stale slow read must not revert setting switch back to true'
-    );
+    assert(settingToggle.checked === false, 'stale slow read must not revert setting switch back to true');
 
     slowEnvRead = { armed: true, deferred: defer() };
-    document.dispatchEvent(
-      new CustomEvent('ag-conversation-environment', {
-        detail: { container: q('#env'), conversation: 'conv-r507', close() {} }
-      })
-    );
+    document.dispatchEvent(new CustomEvent('ag-conversation-environment', {
+      detail: { container: q('#env'), conversation: 'conv-r507', close() {} }
+    }));
     await tick(15);
 
     const envToggle = q('#env input[type="checkbox"]');
@@ -584,10 +479,7 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
       notes: []
     });
     await tick(25);
-    assert(
-      envToggle.checked === true,
-      'stale slow read must not revert environment switch back to false'
-    );
+    assert(envToggle.checked === true, 'stale slow read must not revert environment switch back to false');
 
     controller.dispose();
     assert(readCounter >= 2, 'read requests observed');
@@ -596,32 +488,14 @@ test('R5-07: project-memory preserves live textarea draft and selection across s
   const ui = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/project-memory.js'), 'utf8');
   fs.writeFileSync(
     file,
-    html +
-      '<script>' +
-      ui +
-      '\n;(' +
-      driver.toString() +
-      ')().then(()=>document.body.textContent="R5_07_PASSED").catch(e=>document.body.textContent="FAIL "+e.stack);</script>'
+    html + '<script>' + ui + '\n;(' + driver.toString() + ')().then(()=>document.body.textContent="R5_07_PASSED").catch(e=>document.body.textContent="FAIL "+e.stack);</script>'
   );
   const run = spawnSync(
     browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--disable-background-networking',
-      '--user-data-dir=' + path.join(tmp, 'profile'),
-      '--virtual-time-budget=5000',
-      '--dump-dom',
-      require('node:url').pathToFileURL(file).href
-    ],
+    ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--user-data-dir=' + path.join(tmp, 'profile'), '--virtual-time-budget=5000', '--dump-dom', require('node:url').pathToFileURL(file).href],
     { encoding: 'utf8', timeout: 30000, maxBuffer: 2e6 }
   );
-  assert.match(
-    run.stdout || '',
-    /<body>R5_07_PASSED<\/body>/,
-    String(run.stdout || run.stderr).slice(-1200)
-  );
+  assert.match(run.stdout || '', /<body>R5_07_PASSED<\/body>/, String(run.stdout || run.stderr).slice(-1200));
 });
 
 test('R5-08A: quick-issue-pr-portal blocks stale refreshStatus responses after disconnect, token clear, auth completion, and out-of-order probes', async () => {
@@ -795,15 +669,9 @@ test('R5-08B: star-founder-badge syncs aria-expanded, closes on Escape with focu
   assert.equal(starBadgeUi.sanitizeGithubUsernameInput('@@Octo-Cat'), 'Octo-Cat');
   assert.equal(starBadgeUi.sanitizeGithubUsernameInput('https://github.com/octocat'), 'octocat');
   assert.equal(starBadgeUi.sanitizeGithubUsernameInput('https://github.com/octocat/'), 'octocat');
-  assert.equal(
-    starBadgeUi.sanitizeGithubUsernameInput('http://www.github.com/octocat?tab=stars'),
-    'octocat'
-  );
+  assert.equal(starBadgeUi.sanitizeGithubUsernameInput('http://www.github.com/octocat?tab=stars'), 'octocat');
   assert.equal(starBadgeUi.sanitizeGithubUsernameInput('github.com/octocat#readme'), 'octocat');
-  assert.equal(
-    starBadgeUi.sanitizeGithubUsernameInput('https://github.com/@octocat/repo'),
-    'octocat'
-  );
+  assert.equal(starBadgeUi.sanitizeGithubUsernameInput('https://github.com/@octocat/repo'), 'octocat');
   assert.equal(starBadgeUi.sanitizeGithubUsernameInput('https://github.com/'), '');
 
   const doc = createInteractiveMiniDom();
@@ -828,9 +696,7 @@ test('R5-08B: star-founder-badge syncs aria-expanded, closes on Escape with focu
     document: doc,
     shadow,
     initialBadge: { cachedStars: 2500, cachedAt: Date.now() },
-    onVerify: (p) => {
-      verifiedUsernames.push(p.username);
-    }
+    onVerify: (p) => { verifiedUsernames.push(p.username); }
   });
 
   ctrl.render({ cachedStars: 2500, cachedAt: Date.now() });
@@ -911,15 +777,9 @@ test('R5-08B: star-founder-badge syncs aria-expanded, closes on Escape with focu
 
   let settingsVerified = '';
   starBadgeUi.initStarBadgeSettings(sRoot, {
-    onVerify: (p) => {
-      settingsVerified = p.username;
-    }
+    onVerify: (p) => { settingsVerified = p.username; }
   });
-  starBadgeUi.renderStarBadgeSettings(sRoot, {
-    claimed: false,
-    cachedStars: 2000,
-    cachedAt: Date.now()
-  });
+  starBadgeUi.renderStarBadgeSettings(sRoot, { claimed: false, cachedStars: 2000, cachedAt: Date.now() });
   assert.equal(track.getAttribute('role'), 'progressbar');
   assert.ok(track.getAttribute('aria-label'));
   assert.equal(uInput.getAttribute('aria-label'), 'GitHub Username');

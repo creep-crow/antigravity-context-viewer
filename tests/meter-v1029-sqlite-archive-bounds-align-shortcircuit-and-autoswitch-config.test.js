@@ -66,9 +66,7 @@ test('切片16-1: SQLite 冷归档免疫 null 保留期/时间戳，且热+冷�
     const coldPath = storage.getPricingLedgerColdArchivePath(ledgerPath);
     fs.writeFileSync(coldPath, 'CORRUPTED_COLD_SQLITE_BYTES_XXXX', 'utf8');
     const exportPath = path.join(dir, 'exported.json');
-    const expRes = storage.exportSqliteLedgerToJsonSync(ledgerPath, exportPath, {
-      includeColdArchive: true
-    });
+    const expRes = storage.exportSqliteLedgerToJsonSync(ledgerPath, exportPath, { includeColdArchive: true });
     assert.equal(expRes.ok, true);
     assert.equal(expRes.hotWritten, 1);
     assert.equal(expRes.coldWritten, 0);
@@ -80,10 +78,7 @@ test('切片16-1: SQLite 冷归档免疫 null 保留期/时间戳，且热+冷�
     const smallDir = mkTmpDir('acv-v1029-s16-small-');
     try {
       const smallJson = path.join(smallDir, 'pricing_ledger_v1.json');
-      fs.writeFileSync(
-        smallJson,
-        JSON.stringify({ version: '1.0.0', calls: { k1: { callId: 'k1', totalTokens: 10 } } })
-      );
+      fs.writeFileSync(smallJson, JSON.stringify({ version: '1.0.0', calls: { k1: { callId: 'k1', totalTokens: 10 } } }));
       const migRes = storage.ensureSqliteLedgerMigratedSync(smallJson, { minBytes: null });
       assert.equal(migRes.ok, false);
       assert.equal(migRes.reason, 'below_threshold');
@@ -118,11 +113,7 @@ test('切片16-2: collectTokenHistoryAsync 稳态无新请求触发对齐短路�
         totalTokens: 1100
       };
     }
-    storage.writeSqliteLedgerAllSync(ledgerPath, {
-      version: '1.0.0',
-      updatedAt: new Date().toISOString(),
-      calls
-    });
+    storage.writeSqliteLedgerAllSync(ledgerPath, { version: '1.0.0', updatedAt: new Date().toISOString(), calls });
 
     const beforeShort = collector.getIncrementalReadStats().historyLedgerAlignShortCircuits || 0;
     const res1 = await collector.collectTokenHistoryAsync({
@@ -137,10 +128,7 @@ test('切片16-2: collectTokenHistoryAsync 稳态无新请求触发对齐短路�
     });
     assert.ok(res1 && res1.summary);
     const afterShort = collector.getIncrementalReadStats().historyLedgerAlignShortCircuits || 0;
-    assert.ok(
-      afterShort > beforeShort,
-      `expected historyLedgerAlignShortCircuits to increment (${beforeShort} -> ${afterShort})`
-    );
+    assert.ok(afterShort > beforeShort, `expected historyLedgerAlignShortCircuits to increment (${beforeShort} -> ${afterShort})`);
 
     const cid = '11111111-2222-3333-4444-555555555555';
     const cliLogDir = path.join(cliDir, 'brain', cid, '.system_generated', 'logs');
@@ -164,25 +152,23 @@ test('切片16-2: collectTokenHistoryAsync 稳态无新请求触发对齐短路�
       'utf8'
     );
     storage.upsertSqliteLedgerCallsSync(ledgerPath, {
-      upserts: [
-        {
-          key: 'resp_cli_upper_001',
-          value: {
-            callId: 'resp_cli_upper_001',
-            responseId: 'resp_cli_upper_001',
-            cascadeId: cid,
-            stepIndex: 2,
-            source: 'CLI',
-            date: today,
-            timestamp: baseTs,
-            model: 'gemini-4-neon',
-            inputTokens: 5000,
-            cacheReadTokens: 2000,
-            outputTokens: 300,
-            totalTokens: 7300
-          }
+      upserts: [{
+        key: 'resp_cli_upper_001',
+        value: {
+          callId: 'resp_cli_upper_001',
+          responseId: 'resp_cli_upper_001',
+          cascadeId: cid,
+          stepIndex: 2,
+          source: 'CLI',
+          date: today,
+          timestamp: baseTs,
+          model: 'gemini-4-neon',
+          inputTokens: 5000,
+          cacheReadTokens: 2000,
+          outputTokens: 300,
+          totalTokens: 7300
         }
-      ],
+      }],
       deletes: [],
       version: '1.0.0',
       updatedAt: new Date().toISOString()
@@ -198,15 +184,8 @@ test('切片16-2: collectTokenHistoryAsync 稳态无新请求触发对齐短路�
       readOnly: true,
       skipAutoRepair: true
     });
-    const cliDayTok = Object.values(res2.dailyMapBySource?.cli || {}).reduce(
-      (s, d) => s + Number(d?.total || 0),
-      0
-    );
-    assert.equal(
-      cliDayTok,
-      7300,
-      `expected exact 7300 without double-counting uppercase CLI, got ${cliDayTok}`
-    );
+    const cliDayTok = Object.values(res2.dailyMapBySource?.cli || {}).reduce((s, d) => s + Number(d?.total || 0), 0);
+    assert.equal(cliDayTok, 7300, `expected exact 7300 without double-counting uppercase CLI, got ${cliDayTok}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(cliDir, { recursive: true, force: true });

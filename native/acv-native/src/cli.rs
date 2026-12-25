@@ -2,22 +2,13 @@ use crate::digest::{DEFAULT_TAIL_LINES, MAX_TAIL_LINES};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    Version {
-        json: bool,
-    },
+    Version { json: bool },
     HookRehydrate,
     HookSilentNudge,
-    AttachmentScan {
-        json_lines: bool,
-    },
-    SessionDigest {
-        file: Option<String>,
-        tail_lines: usize,
-    },
+    AttachmentScan { json_lines: bool },
+    SessionDigest { file: Option<String>, tail_lines: usize },
     #[cfg(feature = "parity-dev")]
-    Dev {
-        func: String,
-    },
+    Dev { func: String },
     Unknown,
 }
 

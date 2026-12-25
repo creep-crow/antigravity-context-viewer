@@ -40,15 +40,9 @@ test('i18n runtime observer skips active contenteditable characterData mutations
   };
 
   class FakeMutationObserver {
-    constructor(cb) {
-      capturedCallback = cb;
-    }
-    observe() {
-      observeCalls += 1;
-    }
-    disconnect() {
-      disconnectCalls += 1;
-    }
+    constructor(cb) { capturedCallback = cb; }
+    observe() { observeCalls += 1; }
+    disconnect() { disconnectCalls += 1; }
   }
 
   const fakeDoc = {
@@ -77,14 +71,11 @@ test('i18n runtime observer skips active contenteditable characterData mutations
     performance: { now: () => 100 },
     setTimeout: () => 1,
     clearTimeout: () => {},
-    requestAnimationFrame: () => {
-      rafCalls += 1;
-      return 1;
-    },
+    requestAnimationFrame: () => { rafCalls += 1; return 1; },
     cancelAnimationFrame: () => {},
     console: { log: () => {}, warn: () => {}, error: () => {} },
     __AGY_I18N_CONFIG__: { enabled: true, language: 'zh-CN' },
-    __AGY_I18N_DICT__: { Send: '发送' }
+    __AGY_I18N_DICT__: { 'Send': '发送' }
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
@@ -100,36 +91,15 @@ test('i18n runtime observer skips active contenteditable characterData mutations
     capturedCallback([{ type: 'characterData', target: textNode }]);
   }
 
-  assert.equal(
-    rafCalls - rafBefore,
-    0,
-    'characterData inside active contenteditable must not schedule rAF flush'
-  );
-  assert.equal(
-    disconnectCalls - disconnectBefore,
-    0,
-    'characterData inside active contenteditable must not disconnect observer'
-  );
-  assert.equal(
-    observeCalls - observeBefore,
-    0,
-    'characterData inside active contenteditable must not re-observe documentElement'
-  );
+  assert.equal(rafCalls - rafBefore, 0, 'characterData inside active contenteditable must not schedule rAF flush');
+  assert.equal(disconnectCalls - disconnectBefore, 0, 'characterData inside active contenteditable must not disconnect observer');
+  assert.equal(observeCalls - observeBefore, 0, 'characterData inside active contenteditable must not re-observe documentElement');
 });
 
 test('composer-glow and typing-prediction-fx do not attach per-keystroke characterData MutationObservers', () => {
-  const glowSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'composer-glow.js'),
-    'utf8'
-  );
-  const fxSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'typing-prediction-fx.js'),
-    'utf8'
-  );
-  const predSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'typing-predictor.js'),
-    'utf8'
-  );
+  const glowSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'composer-glow.js'), 'utf8');
+  const fxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
+  const predSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'typing-predictor.js'), 'utf8');
 
   assert.equal(
     /editorMutationObserver\.observe\([^)]*characterData\s*:\s*true/.test(glowSrc),
@@ -158,15 +128,9 @@ test('typing-predictor debounces rapid 200-char typing without per-keystroke obs
   let predictionRequests = 0;
 
   class TrackingMO {
-    constructor(cb) {
-      this.cb = cb;
-    }
-    observe() {
-      observerObserveCount += 1;
-    }
-    disconnect() {
-      observerDisconnectCount += 1;
-    }
+    constructor(cb) { this.cb = cb; }
+    observe() { observerObserveCount += 1; }
+    disconnect() { observerDisconnectCount += 1; }
   }
 
   const listeners = new Map();
@@ -190,12 +154,10 @@ test('typing-predictor debounces rapid 200-char typing without per-keystroke obs
     isConnected: true,
     textContent: '',
     innerText: '',
-    getAttribute: (k) =>
-      k === 'contenteditable' ? 'true' : k === 'data-lexical-editor' ? 'true' : null,
+    getAttribute: (k) => (k === 'contenteditable' ? 'true' : (k === 'data-lexical-editor' ? 'true' : null)),
     hasAttribute: (k) => k === 'contenteditable' || k === 'data-lexical-editor',
     closest: (sel) => {
-      if (sel && (sel.includes('data-lexical-editor') || sel.includes('contenteditable')))
-        return editor;
+      if (sel && (sel.includes('data-lexical-editor') || sel.includes('contenteditable'))) return editor;
       return null;
     },
     contains: (n) => n === editor,
@@ -241,26 +203,15 @@ test('typing-predictor debounces rapid 200-char typing without per-keystroke obs
     }
   }
 
-  assert.equal(
-    predictionRequests,
-    0,
-    'rapid continuous typing must debounce prediction requests to 0 until pause'
-  );
-  assert.equal(
-    observerObserveCount,
-    0,
-    'typing-predictor should not attach heavy per-keystroke editor MutationObserver'
-  );
+  assert.equal(predictionRequests, 0, 'rapid continuous typing must debounce prediction requests to 0 until pause');
+  assert.equal(observerObserveCount, 0, 'typing-predictor should not attach heavy per-keystroke editor MutationObserver');
 
   ctrl.setEnabled(false);
   ctrl.dispose();
 });
 
 test('typing-prediction-fx coalesces input + selectionchange + keyup into single rAF layout read per keystroke', () => {
-  const fxSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'typing-prediction-fx.js'),
-    'utf8'
-  );
+  const fxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
   assert.match(
     fxSrc,
     /scheduleCaretSync\s*\(/,
@@ -270,10 +221,7 @@ test('typing-prediction-fx coalesces input + selectionchange + keyup into single
 
 test('main hostDomObserver and project-memory short-circuit active editor typing mutations', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const memSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'project-memory.js'),
-    'utf8'
-  );
+  const memSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'project-memory.js'), 'utf8');
 
   assert.match(
     mainSrc,
@@ -331,9 +279,7 @@ test('composer-glow stepAndRender avoids per-frame syncGeometry layout/style thr
       querySelector: () => null,
       querySelectorAll: () => [],
       closest: () => null,
-      contains(n) {
-        return n === this || this.children.includes(n);
-      },
+      contains(n) { return n === this || this.children.includes(n); },
       getBoundingClientRect() {
         bcrCalls += 1;
         return { left: 100, top: 600, width: 620, height: 84 };
@@ -354,8 +300,7 @@ test('composer-glow stepAndRender avoids per-frame syncGeometry layout/style thr
   shell.querySelector = (sel) => (sel && sel.includes('contenteditable') ? editor : null);
   shell.querySelectorAll = (sel) => (sel && sel.includes('contenteditable') ? [editor] : []);
   body.querySelectorAll = (sel) => {
-    if (sel && (sel.includes('data-lexical-editor') || sel.includes('contenteditable')))
-      return [editor];
+    if (sel && (sel.includes('data-lexical-editor') || sel.includes('contenteditable'))) return [editor];
     return [];
   };
   editor.closest = () => shell;
@@ -370,10 +315,7 @@ test('composer-glow stepAndRender avoids per-frame syncGeometry layout/style thr
     createElement: (tag) => makeEl(tag),
     getElementById: () => null,
     querySelector: (sel) => (sel && sel.includes('contenteditable') ? editor : null),
-    querySelectorAll: (sel) =>
-      sel && (sel.includes('data-lexical-editor') || sel.includes('contenteditable'))
-        ? [editor]
-        : [],
+    querySelectorAll: (sel) => (sel && (sel.includes('data-lexical-editor') || sel.includes('contenteditable')) ? [editor] : []),
     addEventListener: () => {},
     removeEventListener: () => {}
   };
@@ -408,11 +350,7 @@ test('composer-glow stepAndRender avoids per-frame syncGeometry layout/style thr
     cancelAnimationFrame: () => {},
     addEventListener: () => {},
     removeEventListener: () => {},
-    matchMedia: () => ({
-      matches: false,
-      addEventListener: () => {},
-      removeEventListener: () => {}
-    })
+    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
   };
 
   const mgr = glowMod.createComposerGlowController({
@@ -464,25 +402,15 @@ test('typing-predictor caches extractSessionTokensFromTurns for unchanged conver
   const predictorMod = require('../src/renderer/typing-predictor');
   const bigTurns = [
     { role: 'user', text: 'check src/renderer/composer-glow.js and run npm test && git status' },
-    {
-      role: 'assistant',
-      text: 'updated extractSessionTokensFromTurns in src/renderer/typing-predictor.js '.repeat(30)
-    }
+    { role: 'assistant', text: 'updated extractSessionTokensFromTurns in src/renderer/typing-predictor.js '.repeat(30) }
   ];
   const first = predictorMod.extractSessionTokensFromTurns(bigTurns);
   const second = predictorMod.extractSessionTokensFromTurns(bigTurns);
-  assert.equal(
-    first,
-    second,
-    'extractSessionTokensFromTurns must return cached array reference for identical turns'
-  );
+  assert.equal(first, second, 'extractSessionTokensFromTurns must return cached array reference for identical turns');
 });
 
 test('typing-prediction-fx caches readEditorTypography and skips unchanged layerEl style writes', () => {
-  const fxSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'typing-prediction-fx.js'),
-    'utf8'
-  );
+  const fxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
   assert.match(
     fxSrc,
     /typographyCache|cachedTypography|readEditorTypographyCache/i,

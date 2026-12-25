@@ -81,10 +81,7 @@ pub fn scan_item(item: &Value) -> Value {
                 res.insert("width".to_string(), json!(w));
                 res.insert("height".to_string(), json!(h));
                 res.insert("chars".to_string(), json!(0));
-                res.insert(
-                    "dimensions".to_string(),
-                    Value::String(format!("{}×{}", w, h)),
-                );
+                res.insert("dimensions".to_string(), Value::String(format!("{}×{}", w, h)));
                 res.insert("low".to_string(), json!(low));
                 res.insert("high".to_string(), json!(high));
             } else {
@@ -161,11 +158,7 @@ pub fn scan_item(item: &Value) -> Value {
     if is_pdf_partial {
         res.insert("status".to_string(), Value::String("partial".to_string()));
     } else if !unknown_parts.is_empty() {
-        let st = if counter.chars > 0 {
-            "partial"
-        } else {
-            "unknown"
-        };
+        let st = if counter.chars > 0 { "partial" } else { "unknown" };
         res.insert("status".to_string(), Value::String(st.to_string()));
     }
 

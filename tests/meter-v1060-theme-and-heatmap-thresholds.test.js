@@ -35,85 +35,56 @@ function createLightweightDom() {
       type: '',
       dataset: {},
       ownerDocument: null,
-      style: new Proxy(
-        {},
-        {
-          set(t, k, v) {
-            t[k] = String(v);
-            styleMap.set(k, String(v));
-            return true;
-          },
-          get(t, k) {
-            if (k === 'setProperty') {
-              return (p, v) => {
-                t[p] = String(v);
-                const camel = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
-                t[camel] = String(v);
-                styleMap.set(p, String(v));
-              };
-            }
-            if (k === 'removeProperty') {
-              return (p) => {
-                delete t[p];
-                const camel = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
-                delete t[camel];
-                styleMap.delete(p);
-              };
-            }
-            if (k === 'getPropertyValue') {
-              return (p) => styleMap.get(p) || t[p] || '';
-            }
-            return t[k] || '';
+      style: new Proxy({}, {
+        set(t, k, v) {
+          t[k] = String(v);
+          styleMap.set(k, String(v));
+          return true;
+        },
+        get(t, k) {
+          if (k === 'setProperty') {
+            return (p, v) => {
+              t[p] = String(v);
+              const camel = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
+              t[camel] = String(v);
+              styleMap.set(p, String(v));
+            };
           }
+          if (k === 'removeProperty') {
+            return (p) => {
+              delete t[p];
+              const camel = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
+              delete t[camel];
+              styleMap.delete(p);
+            };
+          }
+          if (k === 'getPropertyValue') {
+            return (p) => styleMap.get(p) || t[p] || '';
+          }
+          return t[k] || '';
         }
-      ),
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      }),
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) {
-        el.children = [];
-        _text = String(v ?? '');
-      },
-      get innerHTML() {
-        return _html;
-      },
-      set innerHTML(v) {
-        _html = String(v ?? '');
-        if (!v) el.children = [];
-      },
-      get firstChild() {
-        return el.children[0] || null;
-      },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
-      get lastElementChild() {
-        return el.children[el.children.length - 1] || null;
-      },
-      get childElementCount() {
-        return el.children.length;
-      },
+      set textContent(v) { el.children = []; _text = String(v ?? ''); },
+      get innerHTML() { return _html; },
+      set innerHTML(v) { _html = String(v ?? ''); if (!v) el.children = []; },
+      get firstChild() { return el.children[0] || null; },
+      get firstElementChild() { return el.children[0] || null; },
+      get lastElementChild() { return el.children[el.children.length - 1] || null; },
+      get childElementCount() { return el.children.length; },
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
-      get nextElementSibling() {
-        return el.nextSibling;
-      },
+      get nextElementSibling() { return el.nextSibling; },
       classList: {
         add(...cs) {
           const s = new Set(el.className.split(/\s+/).filter(Boolean));
@@ -127,29 +98,16 @@ function createLightweightDom() {
         },
         toggle(c, f) {
           const on = f === undefined ? !this.contains(c) : Boolean(f);
-          if (on) this.add(c);
-          else this.remove(c);
+          if (on) this.add(c); else this.remove(c);
           return on;
         },
-        contains(c) {
-          return el.className.split(/\s+/).includes(c);
-        }
+        contains(c) { return el.className.split(/\s+/).includes(c); }
       },
-      setAttribute(k, v) {
-        attrs.set(String(k), String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
-      getBoundingClientRect() {
-        return { left: 16, top: 24, right: 736, bottom: 540, width: 720, height: 516 };
-      },
+      setAttribute(k, v) { attrs.set(String(k), String(v)); },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
+      getBoundingClientRect() { return { left: 16, top: 24, right: 736, bottom: 540, width: 720, height: 516 }; },
       appendChild(ch) {
         if (!ch) return ch;
         if (ch._isFrag) {
@@ -194,37 +152,33 @@ function createLightweightDom() {
         return node === el || el.children.some((c) => c.contains && c.contains(node));
       },
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .some((part) => {
-            if (part === '*') return true;
-            let r = part;
-            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
-            let m;
-            while ((m = attrRe.exec(part)) !== null) {
-              const [, k, op, val] = m;
-              const actual = el.getAttribute(k);
-              if (actual === null) return false;
-              if (op === '=' && actual !== val) return false;
-              if (op === '^=' && !actual.startsWith(val)) return false;
-              if (op === '*=' && !actual.includes(val)) return false;
-              r = r.replace(m[0], '');
-            }
-            const idM = r.match(/#([\w-]+)/);
-            if (idM) {
-              if (el.id !== idM[1]) return false;
-              r = r.replace(idM[0], '');
-            }
-            for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
-              if (!el.classList.contains(cm[1])) return false;
-              r = r.replace(cm[0], '');
-            }
-            r = r.trim();
-            if (r && r.toUpperCase() !== el.tagName) return false;
-            return true;
-          });
+        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
+          if (part === '*') return true;
+          let r = part;
+          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
+          let m;
+          while ((m = attrRe.exec(part)) !== null) {
+            const [, k, op, val] = m;
+            const actual = el.getAttribute(k);
+            if (actual === null) return false;
+            if (op === '=' && actual !== val) return false;
+            if (op === '^=' && !actual.startsWith(val)) return false;
+            if (op === '*=' && !actual.includes(val)) return false;
+            r = r.replace(m[0], '');
+          }
+          const idM = r.match(/#([\w-]+)/);
+          if (idM) {
+            if (el.id !== idM[1]) return false;
+            r = r.replace(idM[0], '');
+          }
+          for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
+            if (!el.classList.contains(cm[1])) return false;
+            r = r.replace(cm[0], '');
+          }
+          r = r.trim();
+          if (r && r.toUpperCase() !== el.tagName) return false;
+          return true;
+        });
       },
       closest(sel) {
         let cur = el;
@@ -275,9 +229,7 @@ function createLightweightDom() {
       blur() {
         el.dispatchEvent({ type: 'blur', target: el, stopPropagation() {}, preventDefault() {} });
       },
-      getRootNode() {
-        return doc;
-      }
+      getRootNode() { return doc; }
     };
     return el;
   }
@@ -343,7 +295,7 @@ function createLightweightDom() {
         color: ov.color || node?.style?.color || '',
         fontFamily: ov.fontFamily || 'system-ui',
         fontWeight: ov.fontWeight || '400',
-        display: node?.hidden ? 'none' : ov.display || 'block',
+        display: node?.hidden ? 'none' : (ov.display || 'block'),
         visibility: ov.visibility || 'visible',
         opacity: ov.opacity || '1',
         getPropertyValue(prop) {
@@ -368,12 +320,7 @@ function createLightweightDom() {
     }
   };
 
-  return {
-    doc,
-    win,
-    computedOverrides,
-    listenerCount: (name) => winListeners.get(name)?.size || 0
-  };
+  return { doc, win, computedOverrides, listenerCount: name => winListeners.get(name)?.size || 0 };
 }
 
 test('1. 精简模式右栏卡片移除内部多余切换键，仅保留右上角概览切换键与顶栏未挂载兜底', () => {
@@ -392,21 +339,13 @@ test('1. 精简模式右栏卡片移除内部多余切换键，仅保留右上�
   let activeMode = 'compact';
   const paneCtrl = compactMod.createCompactRightPaneController({
     document: doc,
-    onSelectDisplayMode: (m) => {
-      activeMode = m;
-    }
+    onSelectDisplayMode: (m) => { activeMode = m; }
   });
 
   const ctxModel = compactMod.buildCompactContextModel({
     lang: 'zh-CN',
     theme: 'dark',
-    rpDetail: {
-      sessionId: 's-1',
-      usedTokens: 210000,
-      usedSource: 'reported',
-      limitTokens: 512000,
-      modelKey: 'gemini 4 neon'
-    }
+    rpDetail: { sessionId: 's-1', usedTokens: 210000, usedSource: 'reported', limitTokens: 512000, modelKey: 'gemini 4 neon' }
   });
   const qModel = compactMod.buildCompactQuotaModel({
     lang: 'zh-CN',
@@ -417,10 +356,7 @@ test('1. 精简模式右栏卡片移除内部多余切换键，仅保留右上�
       activePool: {
         key: 'gemini',
         title: 'Gemini',
-        buckets: [
-          { windowKey: '5h', remainingFraction: 0.72 },
-          { windowKey: 'weekly', remainingFraction: 0.85 }
-        ]
+        buckets: [{ windowKey: '5h', remainingFraction: 0.72 }, { windowKey: 'weekly', remainingFraction: 0.85 }]
       }
     }
   });
@@ -435,32 +371,16 @@ test('1. 精简模式右栏卡片移除内部多余切换键，仅保留右上�
   assert.equal(compactRoot.textContent.includes('完整模式'), false);
 
   const topHeader = doc.createElement('div');
-  topHeader.getBoundingClientRect = () => ({
-    left: 900,
-    top: 0,
-    right: 1300,
-    bottom: 36,
-    width: 400,
-    height: 36
-  });
+  topHeader.getBoundingClientRect = () => ({ left: 900, top: 0, right: 1300, bottom: 36, width: 400, height: 36 });
   const nativeOvBtn = doc.createElement('button');
   nativeOvBtn.setAttribute('aria-label', '切换概览面板');
-  nativeOvBtn.getBoundingClientRect = () => ({
-    left: 1220,
-    top: 6,
-    right: 1248,
-    bottom: 34,
-    width: 28,
-    height: 28
-  });
+  nativeOvBtn.getBoundingClientRect = () => ({ left: 1220, top: 6, right: 1248, bottom: 34, width: 28, height: 28 });
   topHeader.appendChild(nativeOvBtn);
   doc.body.appendChild(topHeader);
 
   const ovToggleCtrl = compactMod.createOverviewModeToggleController({
     document: doc,
-    onToggleDisplayMode: () => {
-      activeMode = activeMode === 'compact' ? 'full' : 'compact';
-    }
+    onToggleDisplayMode: () => { activeMode = activeMode === 'compact' ? 'full' : 'compact'; }
   });
   const ovRes = ovToggleCtrl.sync({ displayMode: activeMode, lang: 'zh-CN', theme: 'dark' });
   assert.equal(ovRes.mounted, true);
@@ -475,9 +395,7 @@ test('1. 精简模式右栏卡片移除内部多余切换键，仅保留右上�
   const topbarCtrl = compactMod.createCompactTopbarController({
     document: doc,
     isRightPaneMounted: () => false,
-    onSwitchToFull: () => {
-      fallbackTriggered += 1;
-    }
+    onSwitchToFull: () => { fallbackTriggered += 1; }
   });
   topbarCtrl.render({ parent: topAnchor }, ctxModel, qModel);
   const fbBtn = doc.querySelector('[data-testid="ag-compact-topbar-switch-full"]');
@@ -499,9 +417,7 @@ test('2. Issue #350: readHostThemeConfig 提取 Nord #2E3440 与 JSONC 插件主
     fs.mkdirSync(nordThemesDir, { recursive: true });
     fs.mkdirSync(lightThemesDir, { recursive: true });
 
-    fs.writeFileSync(
-      path.join(nordThemesDir, 'nord.json'),
-      `
+    fs.writeFileSync(path.join(nordThemesDir, 'nord.json'), `
       // Nord dark theme definition with https://nordtheme.com/* reference
       {
         "id": "nord",
@@ -517,13 +433,9 @@ test('2. Issue #350: readHostThemeConfig 提取 Nord #2E3440 与 JSONC 插件主
           "primary": "#88C0D0",
         },
       }
-    `,
-      'utf8'
-    );
+    `, 'utf8');
 
-    fs.writeFileSync(
-      path.join(lightThemesDir, 'one-light.json'),
-      `
+    fs.writeFileSync(path.join(lightThemesDir, 'one-light.json'), `
       {
         "id": "one-light",
         "name": "One Light",
@@ -535,28 +447,22 @@ test('2. Issue #350: readHostThemeConfig 提取 Nord #2E3440 与 JSONC 插件主
           "primary": "#4078F2",
         }
       }
-    `,
-      'utf8'
-    );
+    `, 'utf8');
 
     const cfgPath = path.join(tmpDir, 'config.json');
-    fs.writeFileSync(
-      cfgPath,
-      JSON.stringify({
-        userSettings: {
-          themeMode: 'THEME_MODE_DARK',
-          customThemeSeedsDark: {
-            preset: 'Nord',
-            primaryForegroundOverride: '#2E3440'
-          },
-          customThemeSeedsLight: {
-            preset: 'One Light',
-            primary: '#2563EB'
-          }
+    fs.writeFileSync(cfgPath, JSON.stringify({
+      userSettings: {
+        themeMode: 'THEME_MODE_DARK',
+        customThemeSeedsDark: {
+          preset: 'Nord',
+          primaryForegroundOverride: '#2E3440'
+        },
+        customThemeSeedsLight: {
+          preset: 'One Light',
+          primary: '#2563EB'
         }
-      }),
-      'utf8'
-    );
+      }
+    }), 'utf8');
 
     const res = localApi.readHostThemeConfig({ configPath: cfgPath, pluginsDir });
     assert.equal(res.ok, true);
@@ -582,24 +488,16 @@ test('2. Issue #350: readHostThemeConfig 提取 Nord #2E3440 与 JSONC 插件主
 
     const cfgNoBg = path.join(tmpDir, 'config-nobg.json');
     const appStoragePath = path.join(tmpDir, 'app_storage.json');
-    fs.writeFileSync(
-      cfgNoBg,
-      JSON.stringify({
-        userSettings: {
-          themeMode: 'THEME_MODE_DARK',
-          customThemeSeedsDark: { primary: '#88C0D0' },
-          customThemeSeedsLight: { primary: '#4078F2' }
-        }
-      }),
-      'utf8'
-    );
-    fs.writeFileSync(
-      appStoragePath,
-      JSON.stringify({
-        hubSurfaceBackgroundColor: '#2E3440'
-      }),
-      'utf8'
-    );
+    fs.writeFileSync(cfgNoBg, JSON.stringify({
+      userSettings: {
+        themeMode: 'THEME_MODE_DARK',
+        customThemeSeedsDark: { primary: '#88C0D0' },
+        customThemeSeedsLight: { primary: '#4078F2' }
+      }
+    }), 'utf8');
+    fs.writeFileSync(appStoragePath, JSON.stringify({
+      hubSurfaceBackgroundColor: '#2E3440'
+    }), 'utf8');
 
     const resFallback = localApi.readHostThemeConfig({
       configPath: cfgNoBg,
@@ -607,11 +505,7 @@ test('2. Issue #350: readHostThemeConfig 提取 Nord #2E3440 与 JSONC 插件主
       appStoragePath
     });
     assert.equal(resFallback.seedsDark.background, '#2e3440');
-    assert.equal(
-      resFallback.seedsLight.background,
-      null,
-      '深色 hubSurfaceBackgroundColor 不得污染浅色种子'
-    );
+    assert.equal(resFallback.seedsLight.background, null, '深色 hubSurfaceBackgroundColor 不得污染浅色种子');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -655,12 +549,7 @@ test('3. Issue #350: colors.js 解析空格 hsl() 与 oklch()，同步 --ag-host
     state: { disposed: false },
     el: () => null,
     t: (k) => k,
-    CustomEvent: class CustomEvent {
-      constructor(type, init) {
-        this.type = type;
-        this.detail = init?.detail;
-      }
-    },
+    CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     localStorage: {
       getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
       setItem: (k, v) => lsMap.set(k, String(v)),
@@ -669,28 +558,11 @@ test('3. Issue #350: colors.js 解析空格 hsl() 与 oklch()，同步 --ag-host
     getComputedStyle: (n) => win.getComputedStyle(n),
     setTimeout: () => 1,
     clearTimeout: () => {},
-    console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    parseInt,
-    parseFloat,
-    isNaN
+    console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON, parseInt, parseFloat, isNaN
   };
   sb.globalThis = sb;
   vm.createContext(sb);
-  vm.runInContext(
-    `${colorsSrc}\n;globalThis.__colorsTestApi = { normalizeHex, getHostZeroLevelBg, setCustomColor, applyTheme, applyHostThemeConfigSnapshot };`,
-    sb
-  );
+  vm.runInContext(`${colorsSrc}\n;globalThis.__colorsTestApi = { normalizeHex, getHostZeroLevelBg, setCustomColor, applyTheme, applyHostThemeConfigSnapshot };`, sb);
   const api = sb.__colorsTestApi;
 
   assert.equal(api.normalizeHex('hsl(220 16% 22% / 1)'), '#2f3541');
@@ -751,14 +623,8 @@ test('4. Issue #350: host-settings 与 insights-and-views 跟随非纯黑/非纯
   const hostSettingsSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/host-settings.js'), 'utf8');
   assert.doesNotMatch(hostSettingsSrc, /--ag-hs-surface:\s*#181818;/);
   assert.doesNotMatch(hostSettingsSrc, /--ag-hs-surface:\s*#fff;/);
-  assert.match(
-    hostSettingsSrc,
-    /--ag-hs-surface:\s*var\(--ag-custom-panel-bg,\s*var\(--ag-host-bg,\s*#181818\)\)/
-  );
-  assert.match(
-    hostSettingsSrc,
-    /--ag-hs-surface:\s*var\(--ag-custom-panel-bg,\s*var\(--ag-host-bg,\s*#ffffff\)\)/
-  );
+  assert.match(hostSettingsSrc, /--ag-hs-surface:\s*var\(--ag-custom-panel-bg,\s*var\(--ag-host-bg,\s*#181818\)\)/);
+  assert.match(hostSettingsSrc, /--ag-hs-surface:\s*var\(--ag-custom-panel-bg,\s*var\(--ag-host-bg,\s*#ffffff\)\)/);
   assert.doesNotMatch(hostSettingsSrc, /--ag-hs-surface:[^;]*var\(--background\b/);
 
   const { doc, win, computedOverrides, listenerCount } = createLightweightDom();
@@ -788,12 +654,7 @@ test('4. Issue #350: host-settings 与 insights-and-views 跟随非纯黑/非纯
     window: win,
     lang: 'zh-CN',
     getInsightsData: () => ({ summary: {}, sessions: [], heatmapCells: [] }),
-    tokenData: {
-      firstUseDate: '2026-11-18',
-      summary: {},
-      dailyMap: {},
-      insights: { sessionArchives: [] }
-    },
+    tokenData: { firstUseDate: '2026-11-18', summary: {}, dailyMap: {}, insights: { sessionArchives: [] } },
     liveState: { latest: { cacheHitPct: 75 } },
     accountState: { activeAccount: { name: 'Demo' }, accounts: [] }
   });
@@ -823,10 +684,7 @@ test('4. Issue #350: host-settings 与 insights-and-views 跟随非纯黑/非纯
   assert.equal(fullPageEl.style.getPropertyValue('--ag-si-page-bg').toLowerCase(), '#1e293b');
   const paletteEvent = 'ag-host-theme-palette-change';
   assert.equal(listenerCount(paletteEvent), 1);
-  for (const [bg, tone] of [
-    ['#aaaaaa', 'light'],
-    ['#171717', 'dark']
-  ]) {
+  for (const [bg, tone] of [['#aaaaaa', 'light'], ['#171717', 'dark']]) {
     meterHost.style.setProperty('--ag-custom-panel-bg', bg);
     meterHost.setAttribute('data-panel-tone', tone);
     doc.documentElement.style.setProperty('--ag-custom-panel-bg', bg);
@@ -853,18 +711,7 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
     window: win,
     document: doc,
     globalThis: { __AGContextMeterCore: core },
-    console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
+    console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON,
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
       setItem: (k, v) => lsStore.set(k, String(v)),
@@ -879,8 +726,10 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
   doc.body.appendChild(mount);
 
   const ultraValuesM = [
-    100, 120, 140, 160, 180, 220, 250, 280, 310, 340, 400, 440, 480, 520, 560, 620, 680, 740, 800,
-    850
+    100, 120, 140, 160, 180,
+    220, 250, 280, 310, 340,
+    400, 440, 480, 520, 560,
+    620, 680, 740, 800, 850
   ];
   const dailyMap = {};
   ultraValuesM.forEach((mVal, idx) => {
@@ -894,25 +743,21 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
     };
   });
 
-  const ctrl = renderFn(
-    mount,
-    {
-      firstUseDate: '2026-11-01',
-      todayStr: '2026-11-25',
-      dailyMap
-    },
-    {
-      lang: 'zh-CN',
-      theme: 'dark',
-      firstUseDate: '2026-11-01',
-      todayStr: '2026-11-25'
-    }
-  );
+  const ctrl = renderFn(mount, {
+    firstUseDate: '2026-11-01',
+    todayStr: '2026-11-25',
+    dailyMap
+  }, {
+    lang: 'zh-CN',
+    theme: 'dark',
+    firstUseDate: '2026-11-01',
+    todayStr: '2026-11-25'
+  });
 
   assert.ok(mount.querySelector('[data-om-v-daily-classic="true"]'));
   assert.equal(ctrl.getHeatThresholdConfig().mode, 'quantile');
 
-  const levelCounts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+  const levelCounts = { '0': 0, '1': 0, '2': 0, '3': 0, '4': 0 };
   for (let idx = 0; idx < ultraValuesM.length; idx++) {
     const dk = `2026-11-${String(idx + 1).padStart(2, '0')}`;
     const cell = mount.querySelector(`[data-om-hm-cell="true"][data-date="${dk}"]`);
@@ -928,9 +773,7 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
   const zeroCell = mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-22"]');
   assert.equal(zeroCell.getAttribute('data-level'), '0');
 
-  const swatches = [0, 1, 2, 3, 4].map((l) =>
-    mount.querySelector(`[data-om-hm-legend-lvl="${l}"]`)
-  );
+  const swatches = [0, 1, 2, 3, 4].map((l) => mount.querySelector(`[data-om-hm-legend-lvl="${l}"]`));
   assert.equal(swatches[0].getAttribute('data-range-label'), 'L0: 0');
   assert.match(swatches[1].getAttribute('data-range-label'), /^L1: >0 – \d+(\.\d+)?M$/);
   assert.match(swatches[2].getAttribute('data-range-label'), /^L2: \d+(\.\d+)?M – \d+(\.\d+)?M$/);
@@ -948,60 +791,22 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
   assert.equal(win.__AGContextMeterSettings.uiPreferences.heatThresholdConfig.mode, 'absolute');
   assert.equal(JSON.parse(lsStore.get('ag_heat_threshold_config_v1')).mode, 'absolute');
 
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-01"]')
-      .getAttribute('data-level'),
-    '4'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'),
-    'L4: > 60M'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-01"]').getAttribute('data-level'), '4');
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'), 'L4: > 60M');
 
   mount.querySelector('[data-om-hm-threshold-preset="ultra"]').click();
   assert.deepEqual(Array.from(ctrl.getHeatThresholdConfig().thresholdsM), [80, 240, 600]);
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="1"]').getAttribute('data-range-label'),
-    'L1: >0 – 80M'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="2"]').getAttribute('data-range-label'),
-    'L2: 80M – 240M'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="3"]').getAttribute('data-range-label'),
-    'L3: 240M – 600M'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'),
-    'L4: > 600M'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-01"]')
-      .getAttribute('data-level'),
-    '2'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-09"]')
-      .getAttribute('data-level'),
-    '3'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-20"]')
-      .getAttribute('data-level'),
-    '4'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="1"]').getAttribute('data-range-label'), 'L1: >0 – 80M');
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="2"]').getAttribute('data-range-label'), 'L2: 80M – 240M');
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="3"]').getAttribute('data-range-label'), 'L3: 240M – 600M');
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'), 'L4: > 600M');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-01"]').getAttribute('data-level'), '2');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-09"]').getAttribute('data-level'), '3');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-20"]').getAttribute('data-level'), '4');
 
   mount.querySelector('[data-om-hm-threshold-preset="light"]').click();
   assert.deepEqual(Array.from(ctrl.getHeatThresholdConfig().thresholdsM), [1, 5, 20]);
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'),
-    'L4: > 20M'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'), 'L4: > 20M');
 
   const inp0 = mount.querySelector('[data-om-hm-threshold-input="0"]');
   const inp1 = mount.querySelector('[data-om-hm-threshold-input="1"]');
@@ -1011,34 +816,11 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
   inp2.value = '700';
   inp2.dispatchEvent({ type: 'change', target: inp2 });
   assert.deepEqual(Array.from(ctrl.getHeatThresholdConfig().thresholdsM), [150, 350, 700]);
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-02"]')
-      .getAttribute('data-level'),
-    '1'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-06"]')
-      .getAttribute('data-level'),
-    '2'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-12"]')
-      .getAttribute('data-level'),
-    '3'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-19"]')
-      .getAttribute('data-level'),
-    '4'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="3"]').getAttribute('data-range-label'),
-    'L3: 350M – 700M'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-02"]').getAttribute('data-level'), '1');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-06"]').getAttribute('data-level'), '2');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-12"]').getAttribute('data-level'), '3');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-19"]').getAttribute('data-level'), '4');
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="3"]').getAttribute('data-range-label'), 'L3: 350M – 700M');
 
   const i0 = mount.querySelector('[data-om-hm-threshold-input="0"]');
   const i1 = mount.querySelector('[data-om-hm-threshold-input="1"]');
@@ -1048,10 +830,7 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
   i2.value = '50';
   i2.dispatchEvent({ type: 'change', target: i2 });
   const fixedThresholds = ctrl.getHeatThresholdConfig().thresholdsM;
-  assert.ok(
-    fixedThresholds[0] < fixedThresholds[1] && fixedThresholds[1] < fixedThresholds[2],
-    `应自动递增修正: ${fixedThresholds}`
-  );
+  assert.ok(fixedThresholds[0] < fixedThresholds[1] && fixedThresholds[1] < fixedThresholds[2], `应自动递增修正: ${fixedThresholds}`);
 
   mount.querySelector('[data-om-hm-threshold-mode="quantile"]').click();
   ctrl.update({
@@ -1064,22 +843,9 @@ test('5. Issue #351: daily_classic 高用量自适应分位 L1..L4、低样本�
   });
   const fbSpec = ctrl.getState().classicScaleSpec;
   assert.equal(fbSpec.fallbackToAbsolute, true);
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-02"]')
-      .getAttribute('data-level'),
-    '1'
-  );
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-05"]')
-      .getAttribute('data-level'),
-    '4'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'),
-    'L4: > 60M'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-02"]').getAttribute('data-level'), '1');
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-05"]').getAttribute('data-level'), '4');
+  assert.equal(mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'), 'L4: > 60M');
 
   ctrl.destroy();
 });

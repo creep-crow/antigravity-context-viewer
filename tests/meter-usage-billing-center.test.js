@@ -8,89 +8,46 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 
-const {
-  findBrowserExecutable,
-  CdpClient,
-  createHostFixtureHtml,
-  waitForPageReady,
-  CURRENT_PKG_VERSION
-} = require('./host-settings-browser-fixture');
+const { findBrowserExecutable, CdpClient, createHostFixtureHtml, waitForPageReady, CURRENT_PKG_VERSION } = require('./host-settings-browser-fixture');
+
 
 const core = require('../lib/meter-core');
-const create = new Function(
-  fs.readFileSync(path.join(__dirname, '../src/renderer/usage-billing-center.js'), 'utf8') +
-    '; return createUsageBillingCenter'
-)();
+const create = new Function(fs.readFileSync(path.join(__dirname, '../src/renderer/usage-billing-center.js'), 'utf8') + '; return createUsageBillingCenter')();
 const hour = 3600000;
 const now = new Date(2026, 11, 20, 0, 31).getTime();
 function snapshot(time) {
   const pools = ['shared_gemini_main', 'shared_3p_pool'].map((poolKey, i) => ({
-    poolKey,
-    remainingFraction: i ? 0.63 : 0.88,
+    poolKey, remainingFraction: i ? .63 : .88,
     buckets: [
-      {
-        windowKey: '5h',
-        remainingFraction: i ? 0.63 : 0.88,
-        resetAtMs: time + (297 - 77 * i) * 60000
-      },
-      {
-        windowKey: 'weekly',
-        remainingFraction: i ? 0.42 : 0.98,
-        resetAtMs: time + (147 - 25 * i) * hour
-      }
+      { windowKey: '5h', remainingFraction: i ? .63 : .88, resetAtMs: time + (297 - 77 * i) * 60000 },
+      { windowKey: 'weekly', remainingFraction: i ? .42 : .98, resetAtMs: time + (147 - 25 * i) * hour }
     ]
   }));
-  return {
-    pools,
-    fetchedAtMs: time,
-    currentModel: { poolKey: pools[0].poolKey },
-    syncState: 'fresh'
-  };
+  return { pools, fetchedAtMs: time, currentModel: { poolKey: pools[0].poolKey }, syncState: 'fresh' };
 }
 
 test('quota windows and reset journal survive remount, stay scoped, expire and cap at 60', () => {
   const store = new Map();
-  const deps = {
-    storage: { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) },
-    preferences: () => ({ usageBilling_low: true, usageBilling_full: true })
-  };
-  const api = create(deps),
-    snap = snapshot(now);
+  const deps = { storage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) },
+    preferences: () => ({ usageBilling_low: true, usageBilling_full: true }) };
+  const api = create(deps), snap = snapshot(now);
   const limits = api.windows(snap, now);
-  assert.deepEqual(
-    limits.map((w) => w.remaining),
-    [88, 98, 63, 42]
-  );
+  assert.deepEqual(limits.map(w => w.remaining), [88, 98, 63, 42]);
   assert.equal(limits[0].start, now - 180000);
   assert.equal(limits[1].start, now - 21 * hour);
-  snap.pools[0].buckets[0].remainingFraction = 0.07;
+  snap.pools[0].buckets[0].remainingFraction = .07;
   assert.equal(api.observe('a', snap, now).low, true);
   const next = now + 5 * hour;
-  snap.pools[0].buckets[0] = {
-    ...snap.pools[0].buckets[0],
-    remainingFraction: 1,
-    resetAtMs: limits[0].end + 5 * hour
-  };
+  snap.pools[0].buckets[0] = { ...snap.pools[0].buckets[0], remainingFraction: 1, resetAtMs: limits[0].end + 5 * hour };
   assert.equal(create(deps).observe('a', snap, next).full, true);
   const book = create(deps).remember('a', [], next);
   assert.equal(book.events[0].prevRemainingPct, 7);
   assert.equal(book.events[0].resetAtMs, limits[0].end);
   assert.equal(book.events[0].estimated, false);
   assert.equal(api.remember('b', [], now).events.length, 0);
-  const rows = Array.from({ length: 160 }, (_, i) => ({
-    pool: limits[0].key,
-    ts: now - 5 * hour * i
-  }));
-  assert.equal(
-    create(deps).remember('a', limits, next, rows).events.length,
-    1,
-    '已落盘的真实观测重置必须保留，且不因历史 rows 捏造 estimated 假事件'
-  );
-  assert.equal(
-    api.remember('a', limits, now, rows).events.length,
-    0,
-    '未观测到重置的实例即使传入历史 rows 也不得捏造假重置事件'
-  );
+  const rows = Array.from({length: 160}, (_, i) => ({pool: limits[0].key, ts: now - 5 * hour * i}));
+  assert.equal(create(deps).remember('a', limits, next, rows).events.length, 1, '已落盘的真实观测重置必须保留，且不因历史 rows 捏造 estimated 假事件');
+  assert.equal(api.remember('a', limits, now, rows).events.length, 0, '未观测到重置的实例即使传入历史 rows 也不得捏造假重置事件');
   const rawTimeline = {
     '5h': {
       [limits[0].key]: {
@@ -105,12 +62,12 @@ test('quota windows and reset journal survive remount, stay scoped, expire and c
   };
   const capped = api.remember('a', limits, now, rows, [], rawTimeline);
   assert.equal(capped.events.length, 60);
-  assert.ok(capped.events.every((e) => e.estimated === false));
+  assert.ok(capped.events.every(e => e.estimated === false));
   assert.equal(api.remember('a', [], now + 32 * 24 * hour).events.length, 0);
 });
 
 test('enterprise placeholders do not erase real individual buckets or real credits', () => {
-  const p = { buckets: [{ windowKey: 'weekly', remainingFraction: 0.01, resetAtMs: now + hour }] };
+  const p = { buckets: [{windowKey:'weekly', remainingFraction:.01, resetAtMs:now + hour}] };
   assert.equal(core.normalizeEnterprisePool(p, true, now).isEnterpriseShared, true);
   assert.equal(core.normalizeEnterprisePool(p, false, now), p);
   p.buckets[0].usedAmount = 5;
@@ -123,156 +80,105 @@ test('enterprise placeholders do not erase real individual buckets or real credi
 
 test('ledger excludes other accounts, preserves totals across all groupings and DST-safe calendar pages', () => {
   const api = create({});
-  const raw = {
-    usageBilling: {
-      labels: ['a', 'b', 'chat', 'Neon', 'High', 'pool'],
-      calls: [
-        [now, 0, 2, 3, 4, 5, 0, 5, 6, 7, 2],
-        [now, 1, 2, 3, 4, 5, 1, 5, 6, 7, 999],
-        [now - 10 * 24 * hour, 0, 2, 3, 4, 5, 1, 1, 2, 3, 1]
-      ]
-    }
-  };
-  const rows = api.ledger(raw, { accountScopeKey: 'a' });
+  const raw = { usageBilling: { labels:['a','b','chat','Neon','High','pool'], calls:[
+    [now,0,2,3,4,5,0,5,6,7,2], [now,1,2,3,4,5,1,5,6,7,999], [now - 10*24*hour,0,2,3,4,5,1,1,2,3,1]
+  ] } };
+  const rows = api.ledger(raw, {accountScopeKey:'a'});
   assert.equal(rows.length, 2);
   assert.equal(api.summarize(rows).cost, 3);
-  for (const group of ['source', 'model', 'effort', 'parts']) {
-    for (const [span, page, n] of [
-      [7, 0, 18],
-      [7, 1, 6],
-      [30, 0, 24]
-    ]) {
-      const data = api.series(rows, { span, page, group, metric: 'tokens' }, now);
-      assert.equal(
-        [...data.totals.values()].reduce((a, b) => a + b, 0),
-        n
-      );
-      assert.equal(data.days.length, span);
+  for (const group of ['source','model','effort','parts']) {
+    for (const [span,page,n] of [[7,0,18],[7,1,6],[30,0,24]]) {
+      const data = api.series(rows,{span,page,group,metric:'tokens'},now);
+      assert.equal([...data.totals.values()].reduce((a,b)=>a+b,0),n);
+      assert.equal(data.days.length,span);
     }
   }
 });
 
-test(
-  'billing center in host settings and profile, Chrome interactions and pixel geometry',
-  { timeout: 60000 },
-  async (t) => {
-    const browserProbe = findBrowserExecutable();
-    const browserPath = browserProbe.path;
-    if (!browserPath) {
-      t.skip(
-        `未检测到本机 Chrome/Edge/Chromium 可执行文件 (platform=${process.platform}，已探测 ${browserProbe.checked.length} 处，可设 AG_CM_TEST_BROWSER 环境变量指定)，跳过真实浏览器 CDP 布局测试`
-      );
+test('billing center in host settings and profile, Chrome interactions and pixel geometry', {timeout:60000}, async t => {
+  const browserProbe = findBrowserExecutable();
+  const browserPath = browserProbe.path;
+  if (!browserPath) {
+    t.skip(`未检测到本机 Chrome/Edge/Chromium 可执行文件 (platform=${process.platform}，已探测 ${browserProbe.checked.length} 处，可设 AG_CM_TEST_BROWSER 环境变量指定)，跳过真实浏览器 CDP 布局测试`);
+    return;
+  }
+
+  const corePath = path.join(__dirname, '..', 'lib', 'meter-core.js');
+  const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
+  const htmlContent = createHostFixtureHtml().replace("themeMode: 'auto'", "profileHomeEnabled:true,themeMode: 'auto'")
+    .replace('</style>', '.settings-modal-container { width:1160px;height:calc(100vh - 92px) } </style>');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(fs.readFileSync(corePath));
       return;
     }
+    if (req.url === '/meter-renderer.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(fs.readFileSync(rendererPath));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(htmlContent);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
 
-    const corePath = path.join(__dirname, '..', 'lib', 'meter-core.js');
-    const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
-    const htmlContent = createHostFixtureHtml()
-      .replace("themeMode: 'auto'", "profileHomeEnabled:true,themeMode: 'auto'")
-      .replace(
-        '</style>',
-        '.settings-modal-container { width:1160px;height:calc(100vh - 92px) } </style>'
-      );
-    const server = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(fs.readFileSync(corePath));
-        return;
-      }
-      if (req.url === '/meter-renderer.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(fs.readFileSync(rendererPath));
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(htmlContent);
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-browser-test-'));
+  const chromeProc = spawn(browserPath, [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--window-size=1200,760',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let cdp = null;
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      let buf = '';
+      const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
+      const onData = (chunk) => {
+        buf += chunk.toString('utf8');
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(tm);
+          resolve(m[1]);
+        }
+      };
+      chromeProc.stderr.on('data', onData);
+      chromeProc.stdout.on('data', onData);
     });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const port = server.address().port;
 
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-browser-test-'));
-    const chromeProc = spawn(
-      browserPath,
-      [
-        '--headless=new',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${userDataDir}`,
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--window-size=1200,760',
-        `http://127.0.0.1:${port}/`
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    );
+    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
+    const pages = await pagesRes.json();
+    const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
+    assert.ok(targetPage?.webSocketDebuggerUrl, '必须获取到 CDP page WebSocket 地址');
 
-    let cdp = null;
-    try {
-      const wsUrl = await new Promise((resolve, reject) => {
-        let buf = '';
-        const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
-        const onData = (chunk) => {
-          buf += chunk.toString('utf8');
-          const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-          if (m) {
-            clearTimeout(tm);
-            resolve(m[1]);
-          }
-        };
-        chromeProc.stderr.on('data', onData);
-        chromeProc.stdout.on('data', onData);
-      });
+    cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
+    await cdp.connect();
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 760, deviceScaleFactor: 1, mobile: false });
 
-      const pagesRes = await fetch(
-        `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
-      );
-      const pages = await pagesRes.json();
-      const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
-      assert.ok(targetPage?.webSocketDebuggerUrl, '必须获取到 CDP page WebSocket 地址');
+    await waitForPageReady(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`);
 
-      cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
-      await cdp.connect();
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width: 1200,
-        height: 760,
-        deviceScaleFactor: 1,
-        mobile: false
-      });
 
-      await waitForPageReady(
-        cdp,
-        `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`
-      );
-
-      const evaluate = (code) => cdp.evaluate(code);
-      const resize = async (height, width = 1220) => {
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width,
-          height,
-          deviceScaleFactor: 1.5,
-          mobile: false
-        });
-        await evaluate(
-          'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))'
-        );
-      };
-      const capture = async (i) => {
-        if (!process.env.AG_BILLING_SHOTS) return;
-        const names = [
-          '01-设置页-使用情况和计费-概览与上次重置时间-深色.png',
-          '02-设置页-使用情况和计费-分析堆叠柱图与聊天排行-深色.png',
-          '03-个人主页入口-使用情况和计费-浅色对比.png',
-          '04-重置历史记录展开与多维度切换特写.png'
-        ];
-        fs.mkdirSync(process.env.AG_BILLING_SHOTS, { recursive: true });
-        const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
-        fs.writeFileSync(
-          path.join(process.env.AG_BILLING_SHOTS, names[i - 1]),
-          Buffer.from(shot.data, 'base64')
-        );
-      };
-      await resize(1010);
-      await evaluate(`(async () => {
+    const evaluate = code => cdp.evaluate(code);
+    const resize = async (height, width = 1220) => {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile: false });
+      await evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
+    };
+    const capture = async i => {
+      if (!process.env.AG_BILLING_SHOTS) return;
+      const names = ["01-设置页-使用情况和计费-概览与上次重置时间-深色.png","02-设置页-使用情况和计费-分析堆叠柱图与聊天排行-深色.png","03-个人主页入口-使用情况和计费-浅色对比.png","04-重置历史记录展开与多维度切换特写.png"];
+      fs.mkdirSync(process.env.AG_BILLING_SHOTS, { recursive:true });
+      const shot = await cdp.send('Page.captureScreenshot', { format:'png' });
+      fs.writeFileSync(path.join(process.env.AG_BILLING_SHOTS, names[i-1]), Buffer.from(shot.data,'base64'));
+    };
+    await resize(1010);
+    await evaluate(`(async () => {
       const api = window.__AGContextMeter;
       const now = Date.now();
       const snapshot = ${JSON.stringify(snapshot(0))};
@@ -391,10 +297,10 @@ test(
       };
       window.fixtureTime = now;
     })()`);
-      await waitForPageReady(cdp, 'pg && pg.clientWidth && q(".limit")');
-      await new Promise((r) => setTimeout(r, 350));
+    await waitForPageReady(cdp, 'pg && pg.clientWidth && q(".limit")');
+    await new Promise(r => setTimeout(r, 350));
 
-      const chromeAudit = await evaluate(`(() => {
+    const chromeAudit = await evaluate(`(() => {
       const nativeSelects = qa('select').length;
       const segs = qa('.seg').map(el => {
         const thumb = el.querySelector('.ub-seg-thumb');
@@ -408,27 +314,21 @@ test(
       });
       return { nativeSelects, segs };
     })()`);
-      assert.equal(chromeAudit.nativeSelects, 0, '页面严禁存在原生 <select>');
-      assert.ok(
-        chromeAudit.segs.length >= 3 &&
-          chromeAudit.segs.every((x) => x.hasThumb && x.thumbW > 0 && x.thumbW === x.onW),
-        '概览页所有分段切换必须带平滑滑动药丸底块并精准对齐激活项: ' +
-          JSON.stringify(chromeAudit.segs)
-      );
+    assert.equal(chromeAudit.nativeSelects, 0, '页面严禁存在原生 <select>');
+    assert.ok(chromeAudit.segs.length >= 3 && chromeAudit.segs.every(x => x.hasThumb && x.thumbW > 0 && x.thumbW === x.onW),
+      '概览页所有分段切换必须带平滑滑动药丸底块并精准对齐激活项: ' + JSON.stringify(chromeAudit.segs));
 
-      const overview = await evaluate('q(".ub").innerText');
-      assert.match(overview, /Google AI Ultra/);
-      assert.match(overview, /88%/);
-      assert.match(overview, /98%/);
-      assert.match(overview, /上次重置/);
-      const times = await evaluate(
-        `[-3,297,-1260,8820].map(n=>new Date(fixtureTime+n*60000).toTimeString().slice(0,5))`
-      );
-      for (const value of times) assert.ok(overview.includes(value), overview);
-      assert.match(overview, /4\s*小时\s*57\s*分钟/);
-      await capture(1);
+    const overview = await evaluate('q(".ub").innerText');
+    assert.match(overview,/Google AI Ultra/);
+    assert.match(overview,/88%/);
+    assert.match(overview,/98%/);
+    assert.match(overview,/上次重置/);
+    const times = await evaluate(`[-3,297,-1260,8820].map(n=>new Date(fixtureTime+n*60000).toTimeString().slice(0,5))`);
+    for (const value of times) assert.ok(overview.includes(value), overview);
+    assert.match(overview,/4\s*小时\s*57\s*分钟/);
+    await capture(1);
 
-      const bhAudit = await evaluate(`(() => {
+    const bhAudit = await evaluate(`(() => {
       const c = q('.bh-canvas');
       const rect = c.getBoundingClientRect();
       const idx = c.pg.bars.findIndex((b, i) => i >= 12 && b.pct != null && b.h > 0);
@@ -448,17 +348,14 @@ test(
         idleV, idleC, hoverV, hoverC, hoverIdx, backV
       };
     })()`);
-      assert.equal(bhAudit.bars, 64, '近期套餐用量应渲染 64 根细柱');
-      assert.ok(bhAudit.resets >= 1, '近期套餐用量应绘制重置虚线');
-      assert.equal(bhAudit.hasHatch, true, '近期套餐用量应绘制右侧 45° 斜纹区');
-      assert.ok(
-        bhAudit.hoverIdx >= 0 && /\d+\.\d%/.test(bhAudit.hoverV),
-        '悬停单柱应原地更新左上角精确小数百分比: ' + JSON.stringify(bhAudit)
-      );
-      assert.notEqual(bhAudit.hoverC, bhAudit.idleC, '悬停单柱应原地更新月份日期时刻');
-      assert.equal(bhAudit.backV, bhAudit.idleV, '移出画布应恢复默认剩余百分比');
+    assert.equal(bhAudit.bars, 64, '近期套餐用量应渲染 64 根细柱');
+    assert.ok(bhAudit.resets >= 1, '近期套餐用量应绘制重置虚线');
+    assert.equal(bhAudit.hasHatch, true, '近期套餐用量应绘制右侧 45° 斜纹区');
+    assert.ok(bhAudit.hoverIdx >= 0 && /\d+\.\d%/.test(bhAudit.hoverV), '悬停单柱应原地更新左上角精确小数百分比: ' + JSON.stringify(bhAudit));
+    assert.notEqual(bhAudit.hoverC, bhAudit.idleC, '悬停单柱应原地更新月份日期时刻');
+    assert.equal(bhAudit.backV, bhAudit.idleV, '移出画布应恢复默认剩余百分比');
 
-      const refreshAudit = await evaluate(`(async () => {
+    const refreshAudit = await evaluate(`(async () => {
       const btn = q('[data-action="refresh"]');
       const svg = btn.querySelector('svg');
       btn.click();
@@ -476,42 +373,29 @@ test(
       await new Promise(r => setTimeout(r, 700));
       return { spinningClass, animCount, delegateSpinning, refreshCount: window.__ubRefreshCount };
     })()`);
-      assert.equal(
-        refreshAudit.spinningClass,
-        true,
-        '点击刷新按钮应立即进入 is-spin-once 旋转状态'
-      );
-      assert.ok(refreshAudit.animCount >= 1, '刷新图标 SVG 应启动 WAAPI 360° 旋转动画');
-      assert.equal(
-        refreshAudit.delegateSpinning,
-        true,
-        '全插件刷新委托应为任意刷新键启动 360° 旋转动画'
-      );
-      assert.ok(refreshAudit.refreshCount >= 1, '刷新按钮应真实触发数据刷新');
+    assert.equal(refreshAudit.spinningClass, true, '点击刷新按钮应立即进入 is-spin-once 旋转状态');
+    assert.ok(refreshAudit.animCount >= 1, '刷新图标 SVG 应启动 WAAPI 360° 旋转动画');
+    assert.equal(refreshAudit.delegateSpinning, true, '全插件刷新委托应为任意刷新键启动 360° 旋转动画');
+    assert.ok(refreshAudit.refreshCount >= 1, '刷新按钮应真实触发数据刷新');
 
-      for (const k of ['low', 'full']) {
-        await evaluate(`q('[data-pref="${k}"]').click()`);
-        await waitForPageReady(
-          cdp,
-          `__testSavedPayloads.some(v=>v.uiPreferences?.usageBilling_${k})`
-        );
-      }
-      await evaluate("press('schedule:past');press('allHistory');press('period:week')");
-      assert.ok(await evaluate('q(".ub").innerText.includes("收起")'));
-      await resize(870);
-      await evaluate(
-        'pg.scrollTop = q(".bh").parentElement.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop - 26'
-      );
-      await capture(4);
+    for (const k of ['low','full']) {
+      await evaluate(`q('[data-pref="${k}"]').click()`);
+      await waitForPageReady(cdp, `__testSavedPayloads.some(v=>v.uiPreferences?.usageBilling_${k})`);
+    }
+    await evaluate("press('schedule:past');press('allHistory');press('period:week')");
+    assert.ok(await evaluate('q(".ub").innerText.includes("收起")'));
+    await resize(870);
+    await evaluate('pg.scrollTop = q(".bh").parentElement.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop - 26');
+    await capture(4);
 
-      await resize(1320);
-      await evaluate("press('tab:analytics');pg.scrollTop=0");
-      assert.equal(await evaluate("qa('select').length"), 0, '分析页也严禁存在原生 <select>');
-      assert.equal(await evaluate("q('[data-action=forward]').disabled"), true);
-      assert.equal(await evaluate("qa('.chat-row').length"), 4, '聊天用量排行默认只显示 4 条');
-      await capture(2);
+    await resize(1320);
+    await evaluate("press('tab:analytics');pg.scrollTop=0");
+    assert.equal(await evaluate("qa('select').length"), 0, '分析页也严禁存在原生 <select>');
+    assert.equal(await evaluate("q('[data-action=forward]').disabled"),true);
+    assert.equal(await evaluate("qa('.chat-row').length"), 4, '聊天用量排行默认只显示 4 条');
+    await capture(2);
 
-      const usageHoverAudit = await evaluate(`(() => {
+    const usageHoverAudit = await evaluate(`(() => {
       const c = q('.st-canvas');
       const rect = c.getBoundingClientRect();
       const labelEl = q('#ub-usage-date-label');
@@ -525,47 +409,29 @@ test(
       const backRange = labelEl.textContent.trim();
       return { rangeText, hoverDate, backRange, beforePcts, hoverPcts };
     })()`);
-      assert.notEqual(
-        usageHoverAudit.hoverDate,
-        usageHoverAudit.rangeText,
-        '悬停单柱应原地把日期范围改为该柱月份日期'
-      );
-      assert.equal(
-        usageHoverAudit.backRange,
-        usageHoverAudit.rangeText,
-        '移出画布应恢复原日期范围'
-      );
+    assert.notEqual(usageHoverAudit.hoverDate, usageHoverAudit.rangeText, '悬停单柱应原地把日期范围改为该柱月份日期');
+    assert.equal(usageHoverAudit.backRange, usageHoverAudit.rangeText, '移出画布应恢复原日期范围');
 
-      await evaluate("press('prev');press('forward');press('span:30')");
-      for (const group of ['model', 'effort', 'source', 'trigger', 'feature']) {
-        await evaluate(`pick('group','${group}')`);
-        assert.equal(await evaluate('q(".st-canvas").pg.bars.length'), 30);
-        assert.ok(await evaluate('q(".legend").children.length >= 3'));
-      }
-      await evaluate(
-        "pick('metric','requests');pick('metric','cost');pick('metric','tokens');press('span:7');press('legend:0')"
-      );
-      await new Promise((r) => setTimeout(r, 320));
-      assert.equal(await evaluate("q('.legend button').ariaPressed"), 'false');
-      await evaluate(
-        "q('.legend button').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))"
-      );
-      assert.equal(await evaluate("qa('.legend [aria-pressed=true]').length"), 1);
-      await evaluate(
-        "q('.legend button').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))"
-      );
-      assert.ok(await evaluate("qa('.legend [aria-pressed=true]').length >= 3"));
+    await evaluate("press('prev');press('forward');press('span:30')");
+    for (const group of ['model','effort','source','trigger','feature']) {
+      await evaluate(`pick('group','${group}')`);
+      assert.equal(await evaluate('q(".st-canvas").pg.bars.length'),30);
+      assert.ok(await evaluate('q(".legend").children.length >= 3'));
+    }
+    await evaluate("pick('metric','requests');pick('metric','cost');pick('metric','tokens');press('span:7');press('legend:0')");
+    await new Promise(r => setTimeout(r, 320));
+    assert.equal(await evaluate("q('.legend button').ariaPressed"),'false');
+    await evaluate("q('.legend button').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+    assert.equal(await evaluate("qa('.legend [aria-pressed=true]').length"),1);
+    await evaluate("q('.legend button').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+    assert.ok(await evaluate("qa('.legend [aria-pressed=true]').length >= 3"));
 
-      for (const [bg, fg] of [
-        ['#2e3440', '#eceff4'],
-        ['#ffffff', '#222222'],
-        ['#181818', '#ececef']
-      ]) {
-        for (const width of [340, 520, 760, 1060]) {
-          await evaluate(`document.documentElement.style.setProperty('--ag-host-bg','${bg}');document.querySelector('#host-settings-dialog').style.background='${bg}';pg.style.setProperty('--ag-host-bg','${bg}');pg.style.setProperty('--ag-host-fg','${fg}');
+    for (const [bg,fg] of [['#2e3440','#eceff4'],['#ffffff','#222222'],['#181818','#ececef']]) {
+      for (const width of [340,520,760,1060]) {
+        await evaluate(`document.documentElement.style.setProperty('--ag-host-bg','${bg}');document.querySelector('#host-settings-dialog').style.background='${bg}';pg.style.setProperty('--ag-host-bg','${bg}');pg.style.setProperty('--ag-host-fg','${fg}');
           pg.style.maxWidth='${width}px';pg.style.width='${width}px';pg.style.flex='none';`);
-          await resize(1040, 1460);
-          const metrics = await evaluate(`(() => {
+        await resize(1040, 1460);
+        const metrics = await evaluate(`(() => {
           const c=q('.st-canvas'), rect=c.getBoundingClientRect(), b=c.pg.bars[3];
           c.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
           c.dispatchEvent(new MouseEvent('click',{clientX:rect.left+(b.x+b.w/2)*rect.width/c.width,clientY:rect.top+40}));
@@ -573,21 +439,15 @@ test(
           return [q('.ub').scrollWidth-q('.ub').clientWidth,error(c.pg.hoverBox),error(c.pg.selBox),
             c.pg.bars.every((v,i,arr)=>!i||v.x>arr[i-1].x+arr[i-1].w),getComputedStyle(q('.ub')).backgroundColor];
         })()`);
-          assert.deepEqual(metrics.slice(0, 4), [0, 1, 1, true]);
-          if (bg === '#2e3440') assert.equal(metrics[4], 'rgb(46, 52, 64)');
-        }
+        assert.deepEqual(metrics.slice(0,4), [0,1,1,true]);
+        if (bg==='#2e3440') assert.equal(metrics[4],'rgb(46, 52, 64)');
       }
+    }
 
-      await evaluate(
-        `pg.style.removeProperty('max-width');pg.style.removeProperty('width');pg.style.removeProperty('flex');`
-      );
-      await evaluate("press('moreChats')");
-      assert.equal(
-        await evaluate("qa('.chat-row').length"),
-        10,
-        '点击显示更多后应展示全部 10 条会话'
-      );
-      const chatExpandAudit = await evaluate(`(() => {
+    await evaluate(`pg.style.removeProperty('max-width');pg.style.removeProperty('width');pg.style.removeProperty('flex');`);
+    await evaluate("press('moreChats')");
+    assert.equal(await evaluate("qa('.chat-row').length"), 10, '点击显示更多后应展示全部 10 条会话');
+    const chatExpandAudit = await evaluate(`(() => {
       const firstRow = q('.chat-row');
       firstRow.click();
       const detail = firstRow.nextElementSibling;
@@ -598,14 +458,14 @@ test(
         hasOpenChat: Boolean(detail.querySelector('.open-chat'))
       };
     })()`);
-      assert.equal(chatExpandAudit.expanded, 'true');
-      assert.equal(chatExpandAudit.detailVisible, true);
-      assert.match(chatExpandAudit.detailText, /模型/);
-      assert.match(chatExpandAudit.detailText, /强度/);
-      assert.match(chatExpandAudit.detailText, /速度/);
-      assert.equal(chatExpandAudit.hasOpenChat, true);
+    assert.equal(chatExpandAudit.expanded, 'true');
+    assert.equal(chatExpandAudit.detailVisible, true);
+    assert.match(chatExpandAudit.detailText, /模型/);
+    assert.match(chatExpandAudit.detailText, /强度/);
+    assert.match(chatExpandAudit.detailText, /速度/);
+    assert.equal(chatExpandAudit.hasOpenChat, true);
 
-      const lhAndLinesAudit = await evaluate(`(() => {
+    const lhAndLinesAudit = await evaluate(`(() => {
       const fiveRows = q('[data-col="five"]').querySelectorAll('.cy-row').length;
       const weekRows = q('[data-col="week"]').querySelectorAll('.cy-row').length;
       const firstFive = q('[data-col="five"] .cy-row');
@@ -629,26 +489,16 @@ test(
       const msgChips = q('[data-lc="messages"]').querySelectorAll('.chip').length;
       return { fiveRows, weekRows, initOpen, afterToggle, limitGroupLabel, toolTipVisible, msgTipVisible, msgChips };
     })()`);
-      assert.ok(
-        lhAndLinesAudit.fiveRows >= 1 && lhAndLinesAudit.fiveRows <= 4,
-        '5H 套餐用量历史默认最多显示 4 条'
-      );
-      assert.ok(
-        lhAndLinesAudit.weekRows >= 1 && lhAndLinesAudit.weekRows <= 4,
-        '每周套餐用量历史默认最多显示 4 条'
-      );
-      assert.equal(lhAndLinesAudit.initOpen, 'true', '套餐用量历史首项默认展开');
-      assert.equal(lhAndLinesAudit.afterToggle, 'false', '点击可收起手风琴项');
-      assert.equal(
-        lhAndLinesAudit.limitGroupLabel,
-        '按模型',
-        '套餐用量历史右侧独立分类下拉应可切换'
-      );
-      assert.equal(lhAndLinesAudit.toolTipVisible, true, '工具活动折线图悬停应弹出读数卡');
-      assert.equal(lhAndLinesAudit.msgTipVisible, true, '消息折线图悬停应弹出读数卡');
-      assert.ok(lhAndLinesAudit.msgChips >= 2, '消息折线图按使用端切换后应显示系列图例胶囊');
+    assert.ok(lhAndLinesAudit.fiveRows >= 1 && lhAndLinesAudit.fiveRows <= 4, '5H 套餐用量历史默认最多显示 4 条');
+    assert.ok(lhAndLinesAudit.weekRows >= 1 && lhAndLinesAudit.weekRows <= 4, '每周套餐用量历史默认最多显示 4 条');
+    assert.equal(lhAndLinesAudit.initOpen, 'true', '套餐用量历史首项默认展开');
+    assert.equal(lhAndLinesAudit.afterToggle, 'false', '点击可收起手风琴项');
+    assert.equal(lhAndLinesAudit.limitGroupLabel, '按模型', '套餐用量历史右侧独立分类下拉应可切换');
+    assert.equal(lhAndLinesAudit.toolTipVisible, true, '工具活动折线图悬停应弹出读数卡');
+    assert.equal(lhAndLinesAudit.msgTipVisible, true, '消息折线图悬停应弹出读数卡');
+    assert.ok(lhAndLinesAudit.msgChips >= 2, '消息折线图按使用端切换后应显示系列图例胶囊');
 
-      const openChatAudit = await evaluate(`(() => {
+    const openChatAudit = await evaluate(`(() => {
       const firstRow = q('.chat-row');
       if (firstRow.getAttribute('aria-expanded') !== 'true') firstRow.click();
       const btn = firstRow.nextElementSibling.querySelector('.open-chat');
@@ -662,40 +512,27 @@ test(
       fakeNav.remove();
       return { sid, openedSid: window.__ubOpenedSid };
     })()`);
-      assert.equal(
-        openChatAudit.openedSid,
-        openChatAudit.sid,
-        '点击「打开聊天 ↗」必须真实触发跳转回调'
-      );
+    assert.equal(openChatAudit.openedSid, openChatAudit.sid, '点击「打开聊天 ↗」必须真实触发跳转回调');
 
-      await evaluate(`document.getElementById('ag-cm-host-settings-usage-billing-nav').click();`);
-      await waitForPageReady(cdp, 'q(".ub")');
-      await evaluate(`press('tab:analytics');pick('account','bob@example.com')`);
-      assert.equal(await evaluate("qa('.chat-row').length"), 0);
-      await resize(1100);
-      await evaluate(`document.documentElement.style.removeProperty('--ag-host-bg');document.documentElement.classList.add('light-theme');document.documentElement.setAttribute('data-theme','light');
+    await evaluate(`document.getElementById('ag-cm-host-settings-usage-billing-nav').click();`);
+    await waitForPageReady(cdp, 'q(".ub")');
+    await evaluate(`press('tab:analytics');pick('account','bob@example.com')`);
+    assert.equal(await evaluate("qa('.chat-row').length"), 0);
+    await resize(1100);
+    await evaluate(`document.documentElement.style.removeProperty('--ag-host-bg');document.documentElement.classList.add('light-theme');document.documentElement.setAttribute('data-theme','light');
       document.querySelector('#host-close-settings-btn').click();
       __AGContextMeter.openPersonalProfileHome({subtab:'plan'});`);
-      await waitForPageReady(cdp, `document.querySelector('[data-om-ph-subtab="usage-billing"]')`);
-      await evaluate(`document.querySelector('[data-om-ph-subtab="usage-billing"]').click()`);
-      await waitForPageReady(
-        cdp,
-        `document.querySelector('.ag-ph-billing')?.shadowRoot?.querySelector('.limit')`
-      );
-      await new Promise((r) => setTimeout(r, 350));
-      await evaluate(`window.pg=document.querySelector('.ag-ph-billing')`);
-      assert.ok(await evaluate('pg.clientWidth > 0 && q(".ub").innerText.includes("上次重置")'));
-      await capture(3);
-      assert.equal(
-        await evaluate("getComputedStyle(q('.ub')).backgroundColor"),
-        'rgb(255, 255, 255)'
-      );
-      await evaluate("press('plan')");
-      await waitForPageReady(
-        cdp,
-        "document.querySelector('#ag-profile-home-page').dataset.omProfileSubtab === 'plan'"
-      );
-      const status = await evaluate(`(() => {
+    await waitForPageReady(cdp, `document.querySelector('[data-om-ph-subtab="usage-billing"]')`);
+    await evaluate(`document.querySelector('[data-om-ph-subtab="usage-billing"]').click()`);
+    await waitForPageReady(cdp, `document.querySelector('.ag-ph-billing')?.shadowRoot?.querySelector('.limit')`);
+    await new Promise(r=>setTimeout(r,350));
+    await evaluate(`window.pg=document.querySelector('.ag-ph-billing')`);
+    assert.ok(await evaluate('pg.clientWidth > 0 && q(".ub").innerText.includes("上次重置")'));
+    await capture(3);
+    assert.equal(await evaluate("getComputedStyle(q('.ub')).backgroundColor"), 'rgb(255, 255, 255)');
+    await evaluate("press('plan')");
+    await waitForPageReady(cdp, "document.querySelector('#ag-profile-home-page').dataset.omProfileSubtab === 'plan'");
+    const status = await evaluate(`(() => {
       const api = __AGContextMeter, time = Date.now();
       api.closePersonalProfileHome();
       api.setPlanStatusForTest({tierName:'Team Standard',tierSpecKey:'team_standard'});
@@ -712,10 +549,10 @@ test(
       }});
       return api.getComposerQuotaSummaryStateForTest(time);
     })()`);
-      assert.equal(status.win7dHidden, true, JSON.stringify(status));
-      assert.match(status.singleText, /7D .*12.*\$/, JSON.stringify(status));
-      assert.doesNotMatch(status.singleText, /1%/);
-      const compact = await evaluate(`(() => {
+    assert.equal(status.win7dHidden, true, JSON.stringify(status));
+    assert.match(status.singleText, /7D .*12.*\$/, JSON.stringify(status));
+    assert.doesNotMatch(status.singleText,/1%/);
+    const compact = await evaluate(`(() => {
       const mod=window.__AGCompactRightPane;
       document.body.insertAdjacentHTML('beforeend','<div data-testid="overview-panel"><div class="flex flex-col overflow-y-auto divide-y divide-border"><div>Tasks</div></div></div>');
       let clicks=0;
@@ -729,21 +566,13 @@ test(
       ctrl.dispose();
       return result;
     })()`);
-      assert.deepEqual(compact, [1, '导出当前会话 Markdown / HTML / PDF', false]);
-    } finally {
-      try {
-        if (cdp) cdp.close();
-      } catch {}
-      try {
-        chromeProc.kill();
-      } catch {}
-      try {
-        server.close();
-      } catch {}
-      await new Promise((r) => setTimeout(r, 300));
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
-      } catch {}
-    }
+    assert.deepEqual(compact,[1,'导出当前会话 Markdown / HTML / PDF',false]);
+  } finally {
+    try { if (cdp) cdp.close(); } catch { }
+    try { chromeProc.kill(); } catch { }
+    try { server.close(); } catch { }
+    await new Promise(r => setTimeout(r, 300));
+    try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch { }
   }
-);
+});
+

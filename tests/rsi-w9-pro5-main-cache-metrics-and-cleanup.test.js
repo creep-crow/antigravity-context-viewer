@@ -129,14 +129,11 @@ function createMockElement(tagName) {
           let matched = false;
           if (attrMatch) {
             const [, attrName, expectedVal] = attrMatch;
-            matched =
-              expectedVal === undefined
-                ? ch.hasAttribute(attrName)
-                : ch.getAttribute(attrName) === expectedVal;
+            matched = expectedVal === undefined
+              ? ch.hasAttribute(attrName)
+              : ch.getAttribute(attrName) === expectedVal;
           } else if (classMatch) {
-            matched = String(ch.className || '')
-              .split(/\s+/)
-              .includes(classMatch[1]);
+            matched = String(ch.className || '').split(/\s+/).includes(classMatch[1]);
           }
           if (matched) out.push(ch);
           walk(ch);
@@ -165,27 +162,14 @@ test('R9-07: computeSessionCacheHitSummarySafe、resolveSessionCacheHitDisplay �
       state: {
         route: 'sess-active',
         sessionCalls: [
-          {
-            inputTokens: 200,
-            cacheCreationInputTokens: 300,
-            cacheReadTokens: 500,
-            outputTokens: 100
-          }
+          { inputTokens: 200, cacheCreationInputTokens: 300, cacheReadTokens: 500, outputTokens: 100 }
         ]
       },
       discoverVisibleSessionPanes: () => [{ sessionId: 'sess-pane-2', isFocused: true }],
       resolveSessionDataForPane: (sid) => ({
-        sessionCalls:
-          sid === 'sess-pane-2'
-            ? [
-                {
-                  inputTokens: 100,
-                  cacheCreationInputTokens: 100,
-                  cacheReadTokens: 800,
-                  outputTokens: 50
-                }
-              ]
-            : []
+        sessionCalls: sid === 'sess-pane-2'
+          ? [{ inputTokens: 100, cacheCreationInputTokens: 100, cacheReadTokens: 800, outputTokens: 50 }]
+          : []
       }),
       Math,
       Number,
@@ -193,10 +177,7 @@ test('R9-07: computeSessionCacheHitSummarySafe、resolveSessionCacheHitDisplay �
       String
     };
     vm.createContext(sandbox);
-    vm.runInContext(
-      `${fnResolveActive}\n${fnCompute}\n${fnResolveDisplay}\n${fnFormatReq}`,
-      sandbox
-    );
+    vm.runInContext(`${fnResolveActive}\n${fnCompute}\n${fnResolveDisplay}\n${fnFormatReq}`, sandbox);
 
     const summary = sandbox.computeSessionCacheHitSummarySafe([
       { inputTokens: 200, cacheCreationInputTokens: 300, cacheReadTokens: 500, outputTokens: 100 }
@@ -256,26 +237,11 @@ test('R9-07: computeSessionCacheHitSummarySafe、resolveSessionCacheHitDisplay �
 
 test('R9-07: 顶栏 sharedSnapshot、溢出菜单、底栏、turnFooter 与 Bento 校验全部统一走 computeSessionCacheHitSummarySafe', () => {
   assert.doesNotMatch(mainSrc, /cacheHitPct:\s*state\.latest\?\.cacheHitPct\s*\?\?\s*null/);
-  assert.match(
-    mainSrc,
-    /const topbarCacheSummary = computeSessionCacheHitSummarySafe\(resolveActivePaneSessionCalls\(\)\);[\s\S]{0,1200}cacheHitPct:\s*topbarCacheSummary\?\.cacheHitPct\s*\?\?\s*null/
-  );
-  assert.match(
-    mainSrc,
-    /oCacheInline\.textContent = resolveSessionCacheHitDisplay\(primaryData\.sessionCalls\);/
-  );
-  assert.match(
-    mainSrc,
-    /oCache\.textContent = resolveSessionCacheHitDisplay\(resolveActivePaneSessionCalls\(\)\);/
-  );
-  assert.match(
-    mainSrc,
-    /const bentoCacheSummary = activeCall \? computeSessionCacheHitSummarySafe\(\[activeCall\]\) : null;\s*const cacheTotalCheck = bentoCacheSummary \? bentoCacheSummary\.totalInput : 0;/
-  );
-  assert.match(
-    mainSrc,
-    /const activeCalls = isTurnAggregate \? turnCalls : \[lastCall\];\s*const cs = computeSessionCacheHitSummarySafe\(activeCalls\);/
-  );
+  assert.match(mainSrc, /const topbarCacheSummary = computeSessionCacheHitSummarySafe\(resolveActivePaneSessionCalls\(\)\);[\s\S]{0,1200}cacheHitPct:\s*topbarCacheSummary\?\.cacheHitPct\s*\?\?\s*null/);
+  assert.match(mainSrc, /oCacheInline\.textContent = resolveSessionCacheHitDisplay\(primaryData\.sessionCalls\);/);
+  assert.match(mainSrc, /oCache\.textContent = resolveSessionCacheHitDisplay\(resolveActivePaneSessionCalls\(\)\);/);
+  assert.match(mainSrc, /const bentoCacheSummary = activeCall \? computeSessionCacheHitSummarySafe\(\[activeCall\]\) : null;\s*const cacheTotalCheck = bentoCacheSummary \? bentoCacheSummary\.totalInput : 0;/);
+  assert.match(mainSrc, /const activeCalls = isTurnAggregate \? turnCalls : \[lastCall\];\s*const cs = computeSessionCacheHitSummarySafe\(activeCalls\);/);
 });
 
 test('R9-07: 分屏后台同步在 totalInput > 0 时直接使用 totalInput，不重复叠加 cacheReadTokens', () => {
@@ -290,24 +256,17 @@ test('R9-07: 分屏后台同步在 totalInput > 0 时直接使用 totalInput，�
 
   const calcUsed = new Function('lastC', `${bgSyncMatch[0]} return used;`);
   assert.equal(
-    calcUsed({
-      totalInput: 12000,
-      inputTokens: 2000,
-      cacheCreationInputTokens: 1000,
-      cacheReadTokens: 9000
-    }),
+    calcUsed({ totalInput: 12000, inputTokens: 2000, cacheCreationInputTokens: 1000, cacheReadTokens: 9000 }),
     12000
   );
   assert.equal(
-    calcUsed({
-      totalInput: 0,
-      inputTokens: 1500,
-      cacheCreationInputTokens: 500,
-      cacheReadTokens: 3000
-    }),
+    calcUsed({ totalInput: 0, inputTokens: 1500, cacheCreationInputTokens: 500, cacheReadTokens: 3000 }),
     5000
   );
-  assert.equal(calcUsed({ inputTokens: 1000, cacheReadTokens: 4000 }), 5000);
+  assert.equal(
+    calcUsed({ inputTokens: 1000, cacheReadTokens: 4000 }),
+    5000
+  );
 });
 
 test('R9-07: createPaneCloneStatusBar 补齐 tokens 与 quota 胶囊及分隔符 DOM 结构', () => {
@@ -338,9 +297,7 @@ test('R9-07: createPaneCloneStatusBar 补齐 tokens 与 quota 胶囊及分隔符
   vm.runInContext(fnClone, sandbox);
 
   const bar = sandbox.createPaneCloneStatusBar('pane-2', 'sess-2');
-  const groups = bar
-    .querySelectorAll('[data-csb-group]')
-    .map((n) => n.getAttribute('data-csb-group'));
+  const groups = bar.querySelectorAll('[data-csb-group]').map((n) => n.getAttribute('data-csb-group'));
   assert.deepEqual(groups, ['status', 'speed', 'tokens', 'context', 'quota', 'daily']);
 
   const tokensGroup = bar.querySelector('[data-csb-group="tokens"]');
@@ -366,10 +323,7 @@ test('R9-08: 顶层 dispose() 清理 compactFullOverlay 与样式，紧凑模式
   const disposeSlice = mainSrc.slice(disposeIdx, disposeIdx + 4500);
   assert.match(disposeSlice, /closeCompactFullPanelOverlay\(\)/);
   assert.match(disposeSlice, /compactFullOverlayCloseBar\?\.remove\?\.\(\)/);
-  assert.match(
-    disposeSlice,
-    /document\.getElementById\(COMPACT_FULL_OVERLAY_STYLE_ID\)\?\.remove\?\.\(\)/
-  );
+  assert.match(disposeSlice, /document\.getElementById\(COMPACT_FULL_OVERLAY_STYLE_ID\)\?\.remove\?\.\(\)/);
 
   const switchFn = extractFunctionSource(mainSrc, 'switchToCompactModeAndReveal');
   assert.match(switchFn, /cleanupPageDockHostInlineStyles\(\)/);
@@ -383,49 +337,21 @@ test('R9-08: 顶层 dispose() 清理 compactFullOverlay 与样式，紧凑模式
 
 test('R9-08: ensureHostWorkspaceStyles 补齐宿主最大化浮动输入框防线，且 sidePanelMaxMutated 与 dockMode 切换联动 syncNavCapsuleGeometry', () => {
   const wsStyleFn = extractFunctionSource(mainSrc, 'ensureHostWorkspaceStyles');
-  assert.match(
-    wsStyleFn,
-    /html:has\(#ag-context-meter\[data-dock="page"\]\)\s*\[data-testid="aux-pane-floating-composer-host"\]/
-  );
-  assert.match(
-    wsStyleFn,
-    /html:has\(#ag-context-meter\[data-dock="page"\]\)\s*\.agy-floating-composer-host/
-  );
-  assert.match(
-    wsStyleFn,
-    /html:has\(#ag-context-meter\[data-dock="page"\]\)\s*\[data-testid="aux-pane-floating-composer"\]/
-  );
-  assert.match(
-    wsStyleFn,
-    /html\[data-ag-cm-aux-tab-active="true"\]\s*\[data-testid="aux-pane-floating-composer-host"\]/
-  );
-  assert.match(
-    wsStyleFn,
-    /html\[data-ag-cm-aux-tab-active="true"\]\s*\.agy-floating-composer-host/
-  );
-  assert.match(
-    wsStyleFn,
-    /html\[data-ag-cm-aux-tab-active="true"\]\s*\[data-testid="aux-pane-floating-composer"\]/
-  );
+  assert.match(wsStyleFn, /html:has\(#ag-context-meter\[data-dock="page"\]\)\s*\[data-testid="aux-pane-floating-composer-host"\]/);
+  assert.match(wsStyleFn, /html:has\(#ag-context-meter\[data-dock="page"\]\)\s*\.agy-floating-composer-host/);
+  assert.match(wsStyleFn, /html:has\(#ag-context-meter\[data-dock="page"\]\)\s*\[data-testid="aux-pane-floating-composer"\]/);
+  assert.match(wsStyleFn, /html\[data-ag-cm-aux-tab-active="true"\]\s*\[data-testid="aux-pane-floating-composer-host"\]/);
+  assert.match(wsStyleFn, /html\[data-ag-cm-aux-tab-active="true"\]\s*\.agy-floating-composer-host/);
+  assert.match(wsStyleFn, /html\[data-ag-cm-aux-tab-active="true"\]\s*\[data-testid="aux-pane-floating-composer"\]/);
 
   const maxIdx = mainSrc.indexOf('if (sidePanelMaxMutated)');
   assert.notEqual(maxIdx, -1);
   const maxBlock = mainSrc.slice(maxIdx, maxIdx + 650);
   assert.match(maxBlock, /cmdPaletteNavUiCtrl\?\.syncNavCapsuleGeometry\?\.\(\)/);
 
-  for (const fnName of [
-    'setPanelDockMode',
-    'setTopbarMode',
-    'setDisplayMode',
-    'closeCompactFullPanelOverlay',
-    'toggleCompactFullPanelOverlay'
-  ]) {
+  for (const fnName of ['setPanelDockMode', 'setTopbarMode', 'setDisplayMode', 'closeCompactFullPanelOverlay', 'toggleCompactFullPanelOverlay']) {
     const fnBody = extractFunctionSource(mainSrc, fnName);
-    assert.match(
-      fnBody,
-      /cmdPaletteNavUiCtrl\?\.syncNavCapsuleGeometry\?\.\(\)/,
-      `Expected ${fnName} to sync nav capsule geometry`
-    );
+    assert.match(fnBody, /cmdPaletteNavUiCtrl\?\.syncNavCapsuleGeometry\?\.\(\)/, `Expected ${fnName} to sync nav capsule geometry`);
   }
 });
 
@@ -464,33 +390,15 @@ test('R9-08: mountRsiProductivitySuite 独立清理闭包安全回收 4 个 docu
   const rsiIdx = mainSrc.indexOf('let disposeRsiNavSuiteResources = null;');
   assert.notEqual(rsiIdx, -1, 'Expected standalone disposeRsiNavSuiteResources closure holder');
   const rsiSlice = mainSrc.slice(rsiIdx, rsiIdx + 24000);
-  assert.match(
-    rsiSlice,
-    /const disposeRsiProductivitySuite = \(\) => \{\s*try \{ disposeRsiNavSuiteResources\?\.\(\); \} catch \{ \}\s*disposeRsiNavSuiteResources = null;/
-  );
+  assert.match(rsiSlice, /const disposeRsiProductivitySuite = \(\) => \{\s*try \{ disposeRsiNavSuiteResources\?\.\(\); \} catch \{ \}\s*disposeRsiNavSuiteResources = null;/);
   assert.match(rsiSlice, /const cleanupNavSuiteResources = \(\) => \{/);
   assert.match(rsiSlice, /document\.removeEventListener\('wheel', clearNavAnchorOnManualInput\)/);
-  assert.match(
-    rsiSlice,
-    /document\.removeEventListener\('touchmove', clearNavAnchorOnManualInput\)/
-  );
-  assert.match(
-    rsiSlice,
-    /document\.removeEventListener\('pointerdown', clearNavAnchorOnManualInput\)/
-  );
+  assert.match(rsiSlice, /document\.removeEventListener\('touchmove', clearNavAnchorOnManualInput\)/);
+  assert.match(rsiSlice, /document\.removeEventListener\('pointerdown', clearNavAnchorOnManualInput\)/);
   assert.match(rsiSlice, /document\.removeEventListener\('keydown', clearNavAnchorOnManualInput\)/);
-  assert.match(
-    rsiSlice,
-    /if \(navFlashTimer\) \{ clearTimeout\(navFlashTimer\); navFlashTimer = null; \}/
-  );
-  assert.match(
-    rsiSlice,
-    /if \(navLoadOlderTimer\) \{ clearTimeout\(navLoadOlderTimer\); navLoadOlderTimer = null; \}/
-  );
-  assert.match(
-    rsiSlice,
-    /if \(navCrossSessionScrollTimer\) \{ clearTimeout\(navCrossSessionScrollTimer\); navCrossSessionScrollTimer = null; \}/
-  );
+  assert.match(rsiSlice, /if \(navFlashTimer\) \{ clearTimeout\(navFlashTimer\); navFlashTimer = null; \}/);
+  assert.match(rsiSlice, /if \(navLoadOlderTimer\) \{ clearTimeout\(navLoadOlderTimer\); navLoadOlderTimer = null; \}/);
+  assert.match(rsiSlice, /if \(navCrossSessionScrollTimer\) \{ clearTimeout\(navCrossSessionScrollTimer\); navCrossSessionScrollTimer = null; \}/);
   assert.match(rsiSlice, /disposeRsiNavSuiteResources = cleanupNavSuiteResources;/);
 });
 

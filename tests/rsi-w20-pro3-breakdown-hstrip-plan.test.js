@@ -29,9 +29,7 @@ function createSimpleDom() {
       title: '',
       hidden: false,
       isConnected: true,
-      get className() {
-        return _className;
-      },
+      get className() { return _className; },
       set className(val) {
         _className = String(val || '');
         classSet.clear();
@@ -39,9 +37,7 @@ function createSimpleDom() {
       },
       classList: {
         add(...names) {
-          for (const n of names) {
-            if (n) classSet.add(n);
-          }
+          for (const n of names) { if (n) classSet.add(n); }
           _className = Array.from(classSet).join(' ');
         },
         remove(...names) {
@@ -55,22 +51,12 @@ function createSimpleDom() {
           _className = Array.from(classSet).join(' ');
           return on;
         },
-        contains(n) {
-          return classSet.has(n);
-        }
+        contains(n) { return classSet.has(n); }
       },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentNode) child.remove();
@@ -114,12 +100,8 @@ function createSimpleDom() {
       getListenerCount(type) {
         return (listeners.get(type) || []).length;
       },
-      getRootNode() {
-        return doc;
-      },
-      querySelector() {
-        return null;
-      }
+      getRootNode() { return doc; },
+      querySelector() { return null; }
     };
     return el;
   };
@@ -127,15 +109,9 @@ function createSimpleDom() {
     nodeType: 9,
     hidden: false,
     _listeners: new Map(),
-    createElement(tag) {
-      return createEl(doc, tag);
-    },
-    getElementById() {
-      return null;
-    },
-    querySelector() {
-      return null;
-    },
+    createElement(tag) { return createEl(doc, tag); },
+    getElementById() { return null; },
+    querySelector() { return null; },
     addEventListener(type, fn) {
       if (!doc._listeners.has(type)) doc._listeners.set(type, []);
       doc._listeners.get(type).push(fn);
@@ -166,10 +142,7 @@ function createPlanDomHarness() {
 
   function matchesSelector(node, sel) {
     if (!node || !sel) return false;
-    const parts = String(sel)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
     if (parts.length > 1) return parts.some((p) => matchesSelector(node, p));
     let rem = sel;
     const attrRe = /\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]/g;
@@ -209,8 +182,7 @@ function createPlanDomHarness() {
       const isClose = Boolean(m[1]);
       const tag = m[2];
       const attrStr = m[3] || '';
-      const selfClose =
-        Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
+      const selfClose = Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
       if (isClose) {
         if (stack.length > 1) stack.pop();
         continue;
@@ -265,24 +237,12 @@ function createPlanDomHarness() {
         transition: '',
         filter: '',
         cssText: '',
-        setProperty(k, v) {
-          styleProps.set(k, String(v));
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          styleProps.delete(k);
-          delete this[k];
-        },
-        getPropertyValue(k) {
-          return styleProps.get(k) || this[k] || '';
-        }
+        setProperty(k, v) { styleProps.set(k, String(v)); this[k] = String(v); },
+        removeProperty(k) { styleProps.delete(k); delete this[k]; },
+        getPropertyValue(k) { return styleProps.get(k) || this[k] || ''; }
       },
-      get firstChild() {
-        return node.children[0] || null;
-      },
-      get className() {
-        return _className;
-      },
+      get firstChild() { return node.children[0] || null; },
+      get className() { return _className; },
       set className(val) {
         _className = String(val || '');
         classSet.clear();
@@ -291,9 +251,7 @@ function createPlanDomHarness() {
       },
       classList: {
         add(...names) {
-          for (const n of names) {
-            if (n) classSet.add(n);
-          }
+          for (const n of names) { if (n) classSet.add(n); }
           _className = Array.from(classSet).join(' ');
           attrs.set('class', _className);
         },
@@ -310,9 +268,7 @@ function createPlanDomHarness() {
           attrs.set('class', _className);
           return on;
         },
-        contains(n) {
-          return classSet.has(n);
-        }
+        contains(n) { return classSet.has(n); }
       },
       get textContent() {
         return node._textParts.join('') + node.children.map((c) => c.textContent).join('');
@@ -322,9 +278,7 @@ function createPlanDomHarness() {
         node._textParts = [String(v ?? '')];
         _rawInnerHtml = String(v ?? '');
       },
-      get innerHTML() {
-        return _rawInnerHtml;
-      },
+      get innerHTML() { return _rawInnerHtml; },
       set innerHTML(v) {
         _rawInnerHtml = String(v ?? '');
         node._textParts = [];
@@ -337,15 +291,9 @@ function createPlanDomHarness() {
         else if (k === 'class') node.className = sv;
         else if (k === 'title') node.title = sv;
       },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentNode) child.remove();
@@ -391,9 +339,7 @@ function createPlanDomHarness() {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -430,19 +376,12 @@ function createPlanDomHarness() {
           currentTarget: node,
           defaultPrevented: false,
           _stopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this._stopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this._stopped = true; },
           composedPath() {
             const p = [];
             let cur = this.target;
-            while (cur) {
-              p.push(cur);
-              cur = cur.parentNode || cur.host || null;
-            }
+            while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
             p.push(doc);
             return p;
           },
@@ -452,9 +391,7 @@ function createPlanDomHarness() {
         for (const fn of arr.slice()) fn(eventObj);
         return eventObj;
       },
-      focus() {
-        activeElement = node;
-      }
+      focus() { activeElement = node; }
     };
     if (id) node.setAttribute('id', id);
     return node;
@@ -471,12 +408,8 @@ function createPlanDomHarness() {
     head,
     body,
     documentElement,
-    get activeElement() {
-      return activeElement;
-    },
-    createElement(tag) {
-      return createEl(tag);
-    },
+    get activeElement() { return activeElement; },
+    createElement(tag) { return createEl(tag); },
     createDocumentFragment() {
       const f = createEl('#fragment');
       f.nodeType = 11;
@@ -505,19 +438,12 @@ function createPlanDomHarness() {
         currentTarget: doc,
         defaultPrevented: false,
         _stopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this._stopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this._stopped = true; },
         composedPath() {
           const p = [];
           let cur = target;
-          while (cur) {
-            p.push(cur);
-            cur = cur.parentNode || cur.host || null;
-          }
+          while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
           p.push(doc);
           return p;
         },
@@ -620,10 +546,7 @@ test('R20-06.1: 多个未知上下文分组生成唯一稳定子键且构成条�
   assert.equal(barEl.children.length, 4);
   assert.equal(legendEl.children.length, 4);
   assert.equal(report.createdSegments, 4);
-  const totalWidthFromView = barEl.children.reduce(
-    (acc, node) => acc + parseFloat(node.style.width),
-    0
-  );
+  const totalWidthFromView = barEl.children.reduce((acc, node) => acc + parseFloat(node.style.width), 0);
   assert.equal(Math.round(totalWidthFromView), 100);
 
   const dupBarEl = doc.createElement('div');
@@ -648,23 +571,15 @@ test('R20-06.1: 多个未知上下文分组生成唯一稳定子键且构成条�
   assert.equal(otherSeg.tokens, 6000);
   assert.equal(otherSeg.widthStr, '60%');
   assert.equal(otherSeg.pctStr, '60.0%');
-  const dupTotalWidth = dupBarEl.children.reduce(
-    (acc, node) => acc + parseFloat(node.style.width),
-    0
-  );
+  const dupTotalWidth = dupBarEl.children.reduce((acc, node) => acc + parseFloat(node.style.width), 0);
   assert.equal(Math.round(dupTotalWidth), 100);
 
   const explicitBarEl = doc.createElement('div');
   const explicitLegendEl = doc.createElement('div');
-  const explicitReport = ctxBreakdown.patchBreakdownBarAndLegend(
-    explicitBarEl,
-    explicitLegendEl,
-    [
-      { key: 'other', label: 'X', tokens: 100, widthPct: 12.5, pct: 12.5 },
-      { key: 'other', label: 'Y', tokens: 300, widthPct: 37.5, pct: 37.5 }
-    ],
-    { budget: 800, used: 800 }
-  );
+  const explicitReport = ctxBreakdown.patchBreakdownBarAndLegend(explicitBarEl, explicitLegendEl, [
+    { key: 'other', label: 'X', tokens: 100, widthPct: 12.5, pct: 12.5 },
+    { key: 'other', label: 'Y', tokens: 300, widthPct: 37.5, pct: 37.5 }
+  ], { budget: 800, used: 800 });
   assert.equal(explicitBarEl.children.length, 1);
   assert.equal(explicitReport.segments[0].widthStr, '50%');
   assert.equal(explicitReport.segments[0].pctStr, '50.0%');
@@ -679,11 +594,7 @@ test('R20-06.2: mapDbContextToCategories 动态响应活跃语言纳入缓存签
       maxTokens: 10000,
       groups: [
         { label: 'Plugins', tokens: 1200, children: [] },
-        {
-          label: 'Chat Messages',
-          tokens: 3800,
-          children: [{ label: '1: USER_INPUT', tokens: 800 }]
-        }
+        { label: 'Chat Messages', tokens: 3800, children: [{ label: '1: USER_INPUT', tokens: 800 }] }
       ]
     };
 
@@ -709,10 +620,7 @@ test('R20-06.2: mapDbContextToCategories 动态响应活跃语言纳入缓存签
     assert.notStrictEqual(enResAgain, enRes);
     assert.notStrictEqual(enResAgain.items, enRes.items);
     assert.notStrictEqual(enResAgain.groups, enRes.groups);
-    assert.equal(
-      enResAgain.items.some((it) => it.key === 'tampered'),
-      false
-    );
+    assert.equal(enResAgain.items.some((it) => it.key === 'tampered'), false);
     assert.equal(enResAgain.groups.length, 2);
     assert.equal(enResAgain.totalTokens, 5000);
   } finally {
@@ -736,15 +644,9 @@ test('R20-07.1: handleHorizontalWheelEvent 120Hz 单帧 rAF 合并读写与 RTL/
       const idx = rafQueue.findIndex((x) => x.id === id);
       if (idx >= 0) rafQueue.splice(idx, 1);
     },
-    getComputedStyle() {
-      return { direction: 'ltr' };
-    }
+    getComputedStyle() { return { direction: 'ltr' }; }
   };
-  const doc = {
-    defaultView: win,
-    documentElement: { getAttribute: () => null },
-    body: { getAttribute: () => null }
-  };
+  const doc = { defaultView: win, documentElement: { getAttribute: () => null }, body: { getAttribute: () => null } };
 
   let swReads = 0;
   let cwReads = 0;
@@ -755,37 +657,18 @@ test('R20-07.1: handleHorizontalWheelEvent 120Hz 单帧 rAF 合并读写与 RTL/
   const stripEl = {
     ownerDocument: doc,
     isConnected: true,
-    get scrollWidth() {
-      swReads += 1;
-      return 800;
-    },
-    get clientWidth() {
-      cwReads += 1;
-      return 200;
-    },
-    get scrollLeft() {
-      slReads += 1;
-      return internalScrollLeft;
-    },
-    set scrollLeft(v) {
-      internalScrollLeft = v;
-    },
+    get scrollWidth() { swReads += 1; return 800; },
+    get clientWidth() { cwReads += 1; return 200; },
+    get scrollLeft() { slReads += 1; return internalScrollLeft; },
+    set scrollLeft(v) { internalScrollLeft = v; },
     scrollTo({ left }) {
       scrollToCalls += 1;
       internalScrollLeft = left;
     },
-    getAttribute(k) {
-      return attrs.has(k) ? attrs.get(k) : null;
-    },
-    setAttribute(k, v) {
-      attrs.set(k, String(v));
-    },
-    addEventListener(type, fn) {
-      this._wheelFn = fn;
-    },
-    removeEventListener() {
-      this._wheelFn = null;
-    }
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    addEventListener(type, fn) { this._wheelFn = fn; },
+    removeEventListener() { this._wheelFn = null; }
   };
 
   const dispose = hstripNav.bindHorizontalWheelScroll(stripEl);
@@ -797,9 +680,7 @@ test('R20-07.1: handleHorizontalWheelEvent 120Hz 单帧 rAF 合并读写与 RTL/
       deltaMode: 0,
       ctrlKey: false,
       metaKey: false,
-      preventDefault() {
-        prevented = true;
-      },
+      preventDefault() { prevented = true; },
       stopPropagation() {}
     });
     assert.equal(prevented, true);
@@ -815,37 +696,13 @@ test('R20-07.1: handleHorizontalWheelEvent 120Hz 单帧 rAF 合并读写与 RTL/
   assert.equal(scrollToCalls, 1);
   assert.equal(internalScrollLeft, 240);
 
-  stripEl._wheelFn({
-    deltaX: 0,
-    deltaY: 500,
-    deltaMode: 0,
-    ctrlKey: false,
-    metaKey: false,
-    preventDefault() {},
-    stopPropagation() {}
-  });
-  stripEl._wheelFn({
-    deltaX: 0,
-    deltaY: -100,
-    deltaMode: 0,
-    ctrlKey: false,
-    metaKey: false,
-    preventDefault() {},
-    stopPropagation() {}
-  });
+  stripEl._wheelFn({ deltaX: 0, deltaY: 500, deltaMode: 0, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} });
+  stripEl._wheelFn({ deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} });
   assert.equal(rafQueue.length, 1);
   rafQueue.shift().cb();
   assert.equal(internalScrollLeft, 500);
 
-  stripEl._wheelFn({
-    deltaX: 0,
-    deltaY: 40,
-    deltaMode: 0,
-    ctrlKey: false,
-    metaKey: false,
-    preventDefault() {},
-    stopPropagation() {}
-  });
+  stripEl._wheelFn({ deltaX: 0, deltaY: 40, deltaMode: 0, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} });
   assert.equal(rafQueue.length, 1);
   dispose();
   assert.equal(cancelledIds.length, 1);
@@ -878,13 +735,9 @@ test('R20-07.2: enhanceHorizontalStrip 外层祖先替换脱树时在 resize 与
   let resizeObsCallback = null;
   const prevResizeObserver = globalThis.ResizeObserver;
   globalThis.ResizeObserver = class MockResizeObserver {
-    constructor(cb) {
-      resizeObsCallback = cb;
-    }
+    constructor(cb) { resizeObsCallback = cb; }
     observe() {}
-    disconnect() {
-      resizeObsDisconnected += 1;
-    }
+    disconnect() { resizeObsDisconnected += 1; }
   };
 
   try {
@@ -1027,9 +880,7 @@ test('R20-08.2: LanguageBlurWheel chipsEl 横向滚轮绑定清理与 syncTierMa
       bindHorizontalWheelScroll(el) {
         bindCalls += 1;
         assert.ok(el);
-        return () => {
-          disposeCalls += 1;
-        };
+        return () => { disposeCalls += 1; };
       }
     };
     const wheel = new planRedesign.LanguageBlurWheel(mount, {
@@ -1053,12 +904,7 @@ test('R20-08.2: LanguageBlurWheel chipsEl 横向滚轮绑定清理与 syncTierMa
     wheelFallback.chipsEl.scrollWidth = 520;
     wheelFallback.chipsEl.clientWidth = 200;
     wheelFallback.chipsEl.scrollLeft = 0;
-    const ev = wheelFallback.chipsEl.dispatch('wheel', {
-      deltaX: 0,
-      deltaY: 80,
-      ctrlKey: false,
-      metaKey: false
-    });
+    const ev = wheelFallback.chipsEl.dispatch('wheel', { deltaX: 0, deltaY: 80, ctrlKey: false, metaKey: false });
     assert.equal(ev.defaultPrevented, true);
     assert.equal(wheelFallback.chipsEl.scrollLeft, 80);
     assert.equal(wheelFallback.chipsEl.getListenerCount('wheel'), 1);
@@ -1100,10 +946,7 @@ test('R20-08.2: LanguageBlurWheel chipsEl 横向滚轮绑定清理与 syncTierMa
     assert.equal(scheduled.size, 1);
     const firstId = Array.from(scheduled.keys())[0];
 
-    ctrl.syncTierMaterialDom(
-      { planTierKey: 'ultra', tierName: 'Ultra', tierSpecKey: 'ultra-20x' },
-      { triggerGlint: false }
-    );
+    ctrl.syncTierMaterialDom({ planTierKey: 'ultra', tierName: 'Ultra', tierSpecKey: 'ultra-20x' }, { triggerGlint: false });
     assert.ok(clearedIds.includes(firstId));
     assert.equal(scheduled.size, 1);
     const secondId = Array.from(scheduled.keys())[0];

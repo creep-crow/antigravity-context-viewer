@@ -22,9 +22,7 @@ function findBrowserExecutable() {
     '/usr/bin/chromium-browser'
   ].filter(Boolean);
   for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
+    try { if (fs.existsSync(p)) return p; } catch { }
   }
   return null;
 }
@@ -55,55 +53,31 @@ class CdpClient {
     const id = ++this.id;
     this.ws.send(JSON.stringify({ id, method, params }));
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`CDP timeout: ${method}`));
-      }, 20000);
+      const t = setTimeout(() => { this.pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 20000);
       this.pending.set(id, {
-        resolve: (v) => {
-          clearTimeout(t);
-          resolve(v);
-        },
-        reject: (e) => {
-          clearTimeout(t);
-          reject(e);
-        }
+        resolve: (v) => { clearTimeout(t); resolve(v); },
+        reject: (e) => { clearTimeout(t); reject(e); }
       });
     });
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
-    if (res?.exceptionDetails)
-      throw new Error(res.exceptionDetails.exception?.description || 'eval failed');
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res?.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || 'eval failed');
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws?.close();
-    } catch {}
-  }
+  close() { try { this.ws?.close(); } catch { } }
 }
 
-test(
-  'Issue #491：完整工作台保留会话顶栏与四视角浮条，且切入真正独立页时彻底隐退不遮挡',
-  { timeout: 60000 },
-  async (t) => {
-    const browserExe = findBrowserExecutable();
-    if (!browserExe) {
-      t.skip('No local Chromium/Chrome/Edge executable found');
-      return;
-    }
+test('Issue #491：完整工作台保留会话顶栏与四视角浮条，且切入真正独立页时彻底隐退不遮挡', { timeout: 60000 }, async (t) => {
+  const browserExe = findBrowserExecutable();
+  if (!browserExe) {
+    t.skip('No local Chromium/Chrome/Edge executable found');
+    return;
+  }
 
-    const coreCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-    const bundleCode = fs.readFileSync(
-      path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-      'utf8'
-    );
-    const html = `<!doctype html>
+  const coreCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
+  const bundleCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const html = `<!doctype html>
 <html class="dark" data-theme="dark" data-ag-cs-home="studio">
 <head>
 <meta charset="utf-8">
@@ -158,97 +132,70 @@ test(
 </body>
 </html>`;
 
-    const srv = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(coreCode);
-        return;
-      }
-      if (req.url === '/meter-renderer.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(bundleCode);
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    });
-    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
-    const port = srv.address().port;
-
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cm-491-'));
-    const chromeEnv = { ...process.env };
-    if (process.platform === 'win32' && process.env.HOMEDRIVE && process.env.HOMEPATH) {
-      const sysHome = `${process.env.HOMEDRIVE}${process.env.HOMEPATH}`;
-      chromeEnv.USERPROFILE = sysHome;
-      chromeEnv.HOME = sysHome;
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(coreCode);
+      return;
     }
-    const proc = spawn(
-      browserExe,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=1280,800',
-        `http://127.0.0.1:${port}/`
-      ],
-      { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv, windowsHide: true }
-    );
+    if (req.url === '/meter-renderer.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(bundleCode);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const port = srv.address().port;
 
-    let cdp = null;
-    t.after(async () => {
-      try {
-        cdp?.close();
-      } catch {}
-      try {
-        proc.kill();
-      } catch {}
-      try {
-        srv.close();
-      } catch {}
-      await new Promise((r) => setTimeout(r, 150));
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cm-491-'));
+  const chromeEnv = { ...process.env };
+  if (process.platform === 'win32' && process.env.HOMEDRIVE && process.env.HOMEPATH) {
+    const sysHome = `${process.env.HOMEDRIVE}${process.env.HOMEPATH}`;
+    chromeEnv.USERPROFILE = sysHome;
+    chromeEnv.HOME = sysHome;
+  }
+  const proc = spawn(browserExe, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,800',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv, windowsHide: true });
+
+  let cdp = null;
+  t.after(async () => {
+    try { cdp?.close(); } catch { }
+    try { proc.kill(); } catch { }
+    try { srv.close(); } catch { }
+    await new Promise((r) => setTimeout(r, 150));
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+  });
+
+  const wsEndpoint = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 10000);
+    let buf = '';
+    proc.stderr.on('data', (c) => {
+      buf += c.toString('utf8');
+      const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
     });
+    proc.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Browser exited ${code}: ${buf}`)); });
+  });
 
-    const wsEndpoint = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 10000);
-      let buf = '';
-      proc.stderr.on('data', (c) => {
-        buf += c.toString('utf8');
-        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
-          clearTimeout(timer);
-          resolve(m[1]);
-        }
-      });
-      proc.once('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`Browser exited ${code}: ${buf}`));
-      });
-    });
+  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
+  const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
+  cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+  await cdp.connect();
+  await cdp.send('Page.enable');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
-    const targets = await (
-      await fetch(
-        wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
-      )
-    ).json();
-    const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
-    cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
-    await cdp.connect();
-    await cdp.send('Page.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
-      height: 800,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
-    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
-
-    const ready = await cdp.evaluate(`new Promise((resolve) => {
+  const ready = await cdp.evaluate(`new Promise((resolve) => {
     const start = Date.now();
     const poll = () => {
       if (window.__AGContextMeter) {
@@ -273,10 +220,9 @@ test(
     };
     poll();
   })`);
-    assert.equal(ready.ok, true, `前置挂载未就绪: ${JSON.stringify(ready)}`);
+  assert.equal(ready.ok, true, `前置挂载未就绪: ${JSON.stringify(ready)}`);
 
-    const snap = async () =>
-      cdp.evaluate(`(() => {
+  const snap = async () => cdp.evaluate(`(() => {
     const tb = document.querySelector('[class*="@container/titlebar"]');
     const tbToolbar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
     const tabsRoot = document.getElementById('ag-om-session-tabs-root');
@@ -312,88 +258,47 @@ test(
     };
   })()`);
 
-    await cdp.evaluate(
-      `document.querySelector('#ag-om-session-tabs .om-st-tab[data-om-tab="studio"]').click()`
-    );
-    await new Promise((r) => setTimeout(r, 450));
-    const inStudio = await snap();
+  await cdp.evaluate(`document.querySelector('#ag-om-session-tabs .om-st-tab[data-om-tab="studio"]').click()`);
+  await new Promise((r) => setTimeout(r, 450));
+  const inStudio = await snap();
 
-    assert.equal(inStudio.hostDock, 'page', '进入完整工作台后宿主应处于 page 停靠态');
-    assert.equal(
-      inStudio.hostStudio,
-      'true',
-      '进入完整工作台后应标记 data-session-studio-active=true'
-    );
-    assert.equal(
-      inStudio.fullpageAttr,
-      'false',
-      '进入完整工作台时 html[data-om-fullpage-active] 必须保持 false'
-    );
-    assert.equal(inStudio.tbVis, 'visible', '顶部会话名称栏必须保持 visibility: visible');
-    assert.notEqual(inStudio.tbPE, 'none', '顶部会话名称栏不得被禁用点击');
-    assert.equal(inStudio.tbToolbarVis, 'visible', '顶部标题栏工具区必须保持 visibility: visible');
-    assert.notEqual(inStudio.tabsRootDisp, 'none', '四视角浮条根容器不得被 display: none 隐藏');
-    assert.equal(inStudio.tabsRootVis, 'visible', '四视角浮条根容器必须保持 visibility: visible');
-    assert.equal(inStudio.tabsVis, 'visible', '四视角浮条自身必须保持 visibility: visible');
-    assert.ok(
-      inStudio.tabsRect && inStudio.tabsRect.width > 120 && inStudio.tabsRect.height >= 28,
-      '四视角浮条必须具有真实可见尺寸'
-    );
-    assert.ok(
-      inStudio.hostRect && inStudio.hostRect.top >= inStudio.tabsRect.bottom - 2,
-      '完整工作台应位于四视角浮条下方，不遮盖浮条'
-    );
-    assert.equal(inStudio.hostDisp, 'flex');
-    assert.equal(inStudio.hostVis, 'visible');
-    assert.equal(inStudio.panelHidden, false);
-    assert.equal(inStudio.panelVis, 'visible');
-    assert.ok(inStudio.panelRect && inStudio.panelRect.height > 200, '完整工作台面板必须可见');
-    assert.equal(inStudio.orbHidden, true, '完整工作台打开时 80% 悬浮圆球仍须保持隐藏');
+  assert.equal(inStudio.hostDock, 'page', '进入完整工作台后宿主应处于 page 停靠态');
+  assert.equal(inStudio.hostStudio, 'true', '进入完整工作台后应标记 data-session-studio-active=true');
+  assert.equal(inStudio.fullpageAttr, 'false', '进入完整工作台时 html[data-om-fullpage-active] 必须保持 false');
+  assert.equal(inStudio.tbVis, 'visible', '顶部会话名称栏必须保持 visibility: visible');
+  assert.notEqual(inStudio.tbPE, 'none', '顶部会话名称栏不得被禁用点击');
+  assert.equal(inStudio.tbToolbarVis, 'visible', '顶部标题栏工具区必须保持 visibility: visible');
+  assert.notEqual(inStudio.tabsRootDisp, 'none', '四视角浮条根容器不得被 display: none 隐藏');
+  assert.equal(inStudio.tabsRootVis, 'visible', '四视角浮条根容器必须保持 visibility: visible');
+  assert.equal(inStudio.tabsVis, 'visible', '四视角浮条自身必须保持 visibility: visible');
+  assert.ok(inStudio.tabsRect && inStudio.tabsRect.width > 120 && inStudio.tabsRect.height >= 28, '四视角浮条必须具有真实可见尺寸');
+  assert.ok(inStudio.hostRect && inStudio.hostRect.top >= inStudio.tabsRect.bottom - 2, '完整工作台应位于四视角浮条下方，不遮盖浮条');
+  assert.equal(inStudio.hostDisp, 'flex');
+  assert.equal(inStudio.hostVis, 'visible');
+  assert.equal(inStudio.panelHidden, false);
+  assert.equal(inStudio.panelVis, 'visible');
+  assert.ok(inStudio.panelRect && inStudio.panelRect.height > 200, '完整工作台面板必须可见');
+  assert.equal(inStudio.orbHidden, true, '完整工作台打开时 80% 悬浮圆球仍须保持隐藏');
 
-    await cdp.evaluate(
-      `document.querySelector('#ag-om-session-tabs .om-st-tab[data-om-tab="chat"]').click()`
-    );
-    await new Promise((r) => setTimeout(r, 350));
-    const backChat = await snap();
-    assert.notEqual(backChat.hostStudio, 'true', '点击四视角「对话」后应正常退出完整工作台');
-    assert.equal(backChat.tbVis, 'visible');
-    assert.equal(backChat.tabsVis, 'visible');
+  await cdp.evaluate(`document.querySelector('#ag-om-session-tabs .om-st-tab[data-om-tab="chat"]').click()`);
+  await new Promise((r) => setTimeout(r, 350));
+  const backChat = await snap();
+  assert.notEqual(backChat.hostStudio, 'true', '点击四视角「对话」后应正常退出完整工作台');
+  assert.equal(backChat.tbVis, 'visible');
+  assert.equal(backChat.tabsVis, 'visible');
 
-    await cdp.evaluate(
-      `document.querySelector('#ag-om-session-tabs .om-st-tab[data-om-tab="studio"]').click()`
-    );
-    await new Promise((r) => setTimeout(r, 350));
-    await cdp.evaluate(`document.getElementById('ag-sidebar-insights-btn').click()`);
-    await new Promise((r) => setTimeout(r, 450));
-    const inStandalone = await snap();
+  await cdp.evaluate(`document.querySelector('#ag-om-session-tabs .om-st-tab[data-om-tab="studio"]').click()`);
+  await new Promise((r) => setTimeout(r, 350));
+  await cdp.evaluate(`document.getElementById('ag-sidebar-insights-btn').click()`);
+  await new Promise((r) => setTimeout(r, 450));
+  const inStandalone = await snap();
 
-    assert.equal(
-      inStandalone.fullpageAttr,
-      'true',
-      '切入真正独立页后 html[data-om-fullpage-active] 必须为 true'
-    );
-    assert.equal(inStandalone.insPageVisible, true, '独立页 #ag-context-insights-page 必须可见');
-    assert.equal(
-      inStandalone.hostDisp,
-      'none',
-      '真正独立页激活时 Shadow DOM 内部必须彻底隐藏 #ag-context-meter'
-    );
-    assert.equal(
-      inStandalone.hostVis,
-      'hidden',
-      '真正独立页激活时 #ag-context-meter 必须为 visibility: hidden'
-    );
-    assert.equal(
-      inStandalone.panelDisp,
-      'none',
-      '真正独立页激活时工作台 #panel 不得穿透显示盖住独立页'
-    );
-    assert.equal(
-      inStandalone.hostRect.height,
-      0,
-      '真正独立页激活时 #ag-context-meter 渲染高度必须为 0'
-    );
-    assert.equal(inStandalone.tbVis, 'hidden', '真正独立页激活时旧会话标题栏仍应按规范隐藏');
-    assert.equal(inStandalone.tabsRootDisp, 'none', '真正独立页激活时四视角浮条仍应按规范隐藏');
-  }
-);
+  assert.equal(inStandalone.fullpageAttr, 'true', '切入真正独立页后 html[data-om-fullpage-active] 必须为 true');
+  assert.equal(inStandalone.insPageVisible, true, '独立页 #ag-context-insights-page 必须可见');
+  assert.equal(inStandalone.hostDisp, 'none', '真正独立页激活时 Shadow DOM 内部必须彻底隐藏 #ag-context-meter');
+  assert.equal(inStandalone.hostVis, 'hidden', '真正独立页激活时 #ag-context-meter 必须为 visibility: hidden');
+  assert.equal(inStandalone.panelDisp, 'none', '真正独立页激活时工作台 #panel 不得穿透显示盖住独立页');
+  assert.equal(inStandalone.hostRect.height, 0, '真正独立页激活时 #ag-context-meter 渲染高度必须为 0');
+  assert.equal(inStandalone.tbVis, 'hidden', '真正独立页激活时旧会话标题栏仍应按规范隐藏');
+  assert.equal(inStandalone.tabsRootDisp, 'none', '真正独立页激活时四视角浮条仍应按规范隐藏');
+});

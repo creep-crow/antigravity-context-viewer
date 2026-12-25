@@ -114,11 +114,7 @@ test('meter-accounts 切号与回滚运行时: 全路径经 0o600 随机临时�
     const unifiedFlagPath = path.join(geminiDir, 'antigravity-unified-session');
 
     const initialGoogleAccounts = JSON.stringify({ active: 'old@example.com', old: [] }, null, 2);
-    const initialOauthCreds = JSON.stringify(
-      { access_token: 'old-access', refresh_token: 'old-refresh' },
-      null,
-      2
-    );
+    const initialOauthCreds = JSON.stringify({ access_token: 'old-access', refresh_token: 'old-refresh' }, null, 2);
     const initialJetski = JSON.stringify({ token: { access_token: 'old-jetski' } }, null, 2);
     const initialCli = JSON.stringify({ token: { access_token: 'old-cli' } }, null, 2);
 
@@ -146,7 +142,7 @@ test('meter-accounts 切号与回滚运行时: 全路径经 0o600 随机临时�
     fs.writeFileSync = function spyWrite(target, data, options) {
       recordedWrites.push({
         target: path.resolve(String(target)),
-        mode: options && typeof options === 'object' ? options.mode : null
+        mode: (options && typeof options === 'object') ? options.mode : null
       });
       return origWriteFileSync.call(fs, target, data, options);
     };
@@ -169,14 +165,8 @@ test('meter-accounts 切号与回滚运行时: 全路径经 0o600 随机临时�
     assert.equal(applyUnifiedRes.ok, true);
     assert.equal(fs.existsSync(jetskiUnifiedTokenPath), true);
     assert.equal(fs.existsSync(jetskiTokenPath), false);
-    assert.equal(
-      JSON.parse(fs.readFileSync(cliTokenPath, 'utf8')).token.access_token,
-      'ya29.unified-access'
-    );
-    assert.equal(
-      JSON.parse(fs.readFileSync(jetskiUnifiedTokenPath, 'utf8')).token.access_token,
-      'ya29.unified-access'
-    );
+    assert.equal(JSON.parse(fs.readFileSync(cliTokenPath, 'utf8')).token.access_token, 'ya29.unified-access');
+    assert.equal(JSON.parse(fs.readFileSync(jetskiUnifiedTokenPath, 'utf8')).token.access_token, 'ya29.unified-access');
 
     const applyClassicRes = store.applyCredential({
       email: 'new-classic@example.com',
@@ -189,10 +179,7 @@ test('meter-accounts 切号与回滚运行时: 全路径经 0o600 随机临时�
     assert.equal(applyClassicRes.ok, true);
     assert.equal(fs.existsSync(jetskiTokenPath), true);
     assert.equal(fs.existsSync(jetskiUnifiedTokenPath), false);
-    assert.equal(
-      JSON.parse(fs.readFileSync(jetskiTokenPath, 'utf8')).token.access_token,
-      'ya29.classic-access'
-    );
+    assert.equal(JSON.parse(fs.readFileSync(jetskiTokenPath, 'utf8')).token.access_token, 'ya29.classic-access');
 
     const restoreRes = store.restoreSnapshot(snapshot);
     assert.equal(restoreRes.ok, true);
@@ -208,16 +195,8 @@ test('meter-accounts 切号与回滚运行时: 全路径经 0o600 随机临时�
 
     assert.ok(recordedWrites.length >= 10);
     for (const writeRec of recordedWrites) {
-      assert.equal(
-        sensitiveTargets.has(writeRec.target),
-        false,
-        `禁止直接覆盖凭据路径: ${writeRec.target}`
-      );
-      assert.equal(
-        writeRec.target.endsWith('.tmp'),
-        true,
-        `必须写入随机 .tmp 临时文件: ${writeRec.target}`
-      );
+      assert.equal(sensitiveTargets.has(writeRec.target), false, `禁止直接覆盖凭据路径: ${writeRec.target}`);
+      assert.equal(writeRec.target.endsWith('.tmp'), true, `必须写入随机 .tmp 临时文件: ${writeRec.target}`);
       assert.equal(writeRec.mode, 0o600, `临时凭据文件必须使用 0o600 权限: ${writeRec.target}`);
     }
 
@@ -293,12 +272,7 @@ test('live-host .live-session.json stamp 写入: EPERM/EBUSY 瞬态重试、失�
   const tmpDir = makeTempDir('acm-live-stamp-');
   try {
     const stampPath = path.join(tmpDir, '.live-session.json');
-    const initialPayload = {
-      port: 40001,
-      token: 'tok-v1',
-      pid: process.pid,
-      origins: ['http://127.0.0.1:40001']
-    };
+    const initialPayload = { port: 40001, token: 'tok-v1', pid: process.pid, origins: ['http://127.0.0.1:40001'] };
     const firstRes = liveHostMod.persistLiveSessionStamp(stampPath, initialPayload, {
       renameRetryDelaysMs: [0, 0, 0]
     });
@@ -306,12 +280,7 @@ test('live-host .live-session.json stamp 写入: EPERM/EBUSY 瞬态重试、失�
     assert.deepEqual(JSON.parse(fs.readFileSync(stampPath, 'utf8')), initialPayload);
 
     const { fsImpl, renameAttempts, writePaths } = createTransientRenameFs(['EPERM', 'EBUSY']);
-    const nextPayload = {
-      port: 40002,
-      token: 'tok-v2',
-      pid: process.pid,
-      origins: ['http://127.0.0.1:40002']
-    };
+    const nextPayload = { port: 40002, token: 'tok-v2', pid: process.pid, origins: ['http://127.0.0.1:40002'] };
     const retryRes = liveHostMod.persistLiveSessionStamp(stampPath, nextPayload, {
       fs: fsImpl,
       renameRetryDelaysMs: [0, 0, 0]
@@ -320,27 +289,17 @@ test('live-host .live-session.json stamp 写入: EPERM/EBUSY 瞬态重试、失�
     assert.equal(renameAttempts.length, 3);
     assert.equal(writePaths.length, 1);
     assert.notEqual(path.resolve(writePaths[0]), path.resolve(stampPath));
-    assert.match(
-      path.basename(writePaths[0]),
-      /^\.\.live-session\.json\.\d+\.\d+\.[0-9a-f]{8}\.tmp$/
-    );
+    assert.match(path.basename(writePaths[0]), /^\.\.live-session\.json\.\d+\.\d+\.[0-9a-f]{8}\.tmp$/);
     assert.deepEqual(JSON.parse(fs.readFileSync(stampPath, 'utf8')), nextPayload);
 
     const alwaysLocked = createTransientRenameFs(['EPERM', 'EPERM', 'EPERM', 'EPERM']);
-    assert.throws(
-      () => {
-        liveHostMod.persistLiveSessionStamp(
-          stampPath,
-          { port: 40003, token: 'tok-v3' },
-          {
-            fs: alwaysLocked.fsImpl,
-            renameRetryDelaysMs: [0, 0],
-            renameMaxRetries: 2
-          }
-        );
-      },
-      (err) => err && err.code === 'EPERM' && err.phase === 'rename'
-    );
+    assert.throws(() => {
+      liveHostMod.persistLiveSessionStamp(stampPath, { port: 40003, token: 'tok-v3' }, {
+        fs: alwaysLocked.fsImpl,
+        renameRetryDelaysMs: [0, 0],
+        renameMaxRetries: 2
+      });
+    }, (err) => err && err.code === 'EPERM' && err.phase === 'rename');
     assert.deepEqual(JSON.parse(fs.readFileSync(stampPath, 'utf8')), nextPayload);
 
     for (let i = 0; i < 25; i += 1) {
@@ -363,19 +322,12 @@ test('meter-cli-adapter settings.json 并发安全原子写: mtimeMs/size 变更
   const tmpDir = makeTempDir('acm-cli-settings-atomic-');
   try {
     const settingsPath = path.join(tmpDir, 'settings.json');
-    fs.writeFileSync(
-      settingsPath,
-      JSON.stringify({ model: 'gemini-4', theme: 'light' }, null, 2) + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(settingsPath, JSON.stringify({ model: 'gemini-4', theme: 'light' }, null, 2) + '\n', 'utf8');
 
     let externalInjected = false;
     const updateRes = cliAdapterMod.updateCliSettingsFileAtomicSync(
       settingsPath,
-      (current) => ({
-        ...current,
-        statusLine: { command: 'node cli.js statusline', stack_with_default: true }
-      }),
+      (current) => ({ ...current, statusLine: { command: 'node cli.js statusline', stack_with_default: true } }),
       {
         onBeforeWriteCheck: ({ attempt }) => {
           if (attempt === 0 && !externalInjected) {
@@ -397,10 +349,7 @@ test('meter-cli-adapter settings.json 并发安全原子写: mtimeMs/size 变更
     assert.equal(saved.theme, 'dark');
     assert.equal(saved.concurrentHostFlag, 'preserved-by-reread');
     assert.deepEqual(saved.mcpServers, { hostServer: { enabled: true } });
-    assert.deepEqual(saved.statusLine, {
-      command: 'node cli.js statusline',
-      stack_with_default: true
-    });
+    assert.deepEqual(saved.statusLine, { command: 'node cli.js statusline', stack_with_default: true });
 
     const { fsImpl, renameAttempts, writePaths } = createTransientRenameFs(['EPERM', 'EBUSY']);
     const retryWriteRes = cliAdapterMod.updateCliSettingsFileAtomicSync(
@@ -436,25 +385,13 @@ test('installCliAdapter 与 restoreCliAdapter 端到端并发安全: 安装与�
     const settingsPath = path.join(tmpDir, 'settings.json');
     const userOriginalStatusLine = { command: 'custom-user-bar', stack_with_default: false };
 
-    fs.writeFileSync(
-      proxyScript,
-      ['@echo off', 'setlocal', `"${rawBinary}" %*`, 'exit /b %errorlevel%'].join('\r\n'),
-      'utf8'
-    );
+    fs.writeFileSync(proxyScript, ['@echo off', 'setlocal', `"${rawBinary}" %*`, 'exit /b %errorlevel%'].join('\r\n'), 'utf8');
     fs.writeFileSync(rawBinary, 'mock-bin', 'utf8');
     fs.writeFileSync(companionScript, '// mock companion', 'utf8');
-    fs.writeFileSync(
-      settingsPath,
-      JSON.stringify(
-        {
-          model: 'Gemini 4',
-          statusLine: userOriginalStatusLine
-        },
-        null,
-        2
-      ) + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(settingsPath, JSON.stringify({
+      model: 'Gemini 4',
+      statusLine: userOriginalStatusLine
+    }, null, 2) + '\n', 'utf8');
 
     let installRaceTriggered = false;
     const installRes = cliAdapterMod.installCliAdapter({
@@ -517,11 +454,7 @@ test('installCliAdapter 并发期间外部写坏 settings.json 时中止覆写�
     const rawBinary = path.join(binDir, 'agy.exe');
     const companionScript = path.join(tmpDir, 'meter-cli-companion.js');
     const settingsPath = path.join(tmpDir, 'settings.json');
-    fs.writeFileSync(
-      proxyScript,
-      ['@echo off', `"${rawBinary}" %*`, 'exit /b %errorlevel%'].join('\r\n'),
-      'utf8'
-    );
+    fs.writeFileSync(proxyScript, ['@echo off', `"${rawBinary}" %*`, 'exit /b %errorlevel%'].join('\r\n'), 'utf8');
     fs.writeFileSync(rawBinary, 'mock-bin', 'utf8');
     fs.writeFileSync(companionScript, '// mock companion', 'utf8');
     fs.writeFileSync(settingsPath, JSON.stringify({ model: 'Gemini 4' }, null, 2) + '\n', 'utf8');

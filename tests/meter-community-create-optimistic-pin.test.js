@@ -55,16 +55,11 @@ function buildI18nBundleScript() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  return (
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
-    '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n'
-  );
+  return i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
+    + '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n';
 }
 
 function createStaleIndexMockGithubServer() {
@@ -75,10 +70,7 @@ function createStaleIndexMockGithubServer() {
       state: 'open',
       title: 'Community General Lounge #161',
       body: 'Pinned community hub.',
-      user: {
-        login: COMMUNITY_REPO_OWNER,
-        avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4'
-      },
+      user: { login: COMMUNITY_REPO_OWNER, avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4' },
       author_association: 'OWNER',
       labels: [{ name: 'discussion', color: '5f8de8' }],
       comments: 2,
@@ -92,10 +84,7 @@ function createStaleIndexMockGithubServer() {
       state: 'open',
       title: '[Bug] Existing open issue #495',
       body: 'Existing issue body.',
-      user: {
-        login: 'alice_tester',
-        avatar_url: 'https://avatars.githubusercontent.com/u/495?v=4'
-      },
+      user: { login: 'alice_tester', avatar_url: 'https://avatars.githubusercontent.com/u/495?v=4' },
       author_association: 'NONE',
       labels: [{ name: 'bug', color: 'd73a4a' }],
       comments: 1,
@@ -121,11 +110,7 @@ function createStaleIndexMockGithubServer() {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let bodyJson = null;
       if (rawBody.trim()) {
-        try {
-          bodyJson = JSON.parse(rawBody);
-        } catch {
-          bodyJson = null;
-        }
+        try { bodyJson = JSON.parse(rawBody); } catch { bodyJson = null; }
       }
       const params = Object.fromEntries(parsed.searchParams.entries());
       requests.push({ method: req.method, path: parsed.pathname, params, body: bodyJson });
@@ -163,10 +148,7 @@ function createStaleIndexMockGithubServer() {
           state: 'open',
           title: String(bodyJson?.title || `Issue #${num}`),
           body: String(bodyJson?.body || ''),
-          user: {
-            login: 'real_creator',
-            avatar_url: 'https://avatars.githubusercontent.com/u/5001?v=4'
-          },
+          user: { login: 'real_creator', avatar_url: 'https://avatars.githubusercontent.com/u/5001?v=4' },
           author_association: 'CONTRIBUTOR',
           labels: [],
           comments: 0,
@@ -196,10 +178,7 @@ function createStaleIndexMockGithubServer() {
           merged_at: null,
           title: String(bodyJson?.title || `PR #${num}`),
           body: String(bodyJson?.body || ''),
-          user: {
-            login: 'real_creator',
-            avatar_url: 'https://avatars.githubusercontent.com/u/5001?v=4'
-          },
+          user: { login: 'real_creator', avatar_url: 'https://avatars.githubusercontent.com/u/5001?v=4' },
           author_association: 'CONTRIBUTOR',
           labels: [],
           comments: 0,
@@ -251,16 +230,9 @@ test('场景 3：后端写穿内存/磁盘快照 + 60s since 回退窗口（REST
 
   const sampleMaxMs = Date.UTC(2026, 11, 23, 12, 0, 0);
   const sinceIso = computeSafeSinceIso(new Map([[495, { updatedMs: sampleMaxMs }]]), sampleMaxMs);
-  assert.equal(
-    Date.parse(sinceIso),
-    sampleMaxMs - 60_000,
-    'computeSafeSinceIso 必须固定回退 60 秒防止时钟偏移与传播延迟漏单'
-  );
+  assert.equal(Date.parse(sinceIso), sampleMaxMs - 60_000, 'computeSafeSinceIso 必须固定回退 60 秒防止时钟偏移与传播延迟漏单');
 
-  const warmRes = await fetchCommunityLoungeFeed(
-    { mode: 'index', force: true },
-    { ...baseOpts, nowMs: 1_000_000 }
-  );
+  const warmRes = await fetchCommunityLoungeFeed({ mode: 'index', force: true }, { ...baseOpts, nowMs: 1_000_000 });
   assert.equal(warmRes.ok, true);
   assert.equal(warmRes.threads.length, 2);
 
@@ -279,27 +251,15 @@ test('场景 3：后端写穿内存/磁盘快照 + 60s since 回退窗口（REST
   assert.equal(issueRes.channel, 'github-api');
   assert.equal(issueRes.author, 'real_creator');
   assert.ok(issueRes.body.includes('验证提交成功后立刻同步不丢失。'), '返回必须包含完整 finalBody');
-  assert.ok(
-    issueRes.body.includes('v1.1.6 | desktop | Windows'),
-    '返回 finalBody 必须包含脱敏环境签名'
-  );
-  assert.ok(
-    issueRes.thread && issueRes.thread.number === issueRes.number,
-    '返回必须包含归一化 thread 对象'
-  );
+  assert.ok(issueRes.body.includes('v1.1.6 | desktop | Windows'), '返回 finalBody 必须包含脱敏环境签名');
+  assert.ok(issueRes.thread && issueRes.thread.number === issueRes.number, '返回必须包含归一化 thread 对象');
   assert.equal(issueRes.thread.author, 'real_creator');
 
-  const feedAfterIssue = await fetchCommunityLoungeFeed(
-    { mode: 'index', force: true },
-    { ...baseOpts, nowMs: 1_002_000 }
-  );
+  const feedAfterIssue = await fetchCommunityLoungeFeed({ mode: 'index', force: true }, { ...baseOpts, nowMs: 1_002_000 });
   assert.equal(feedAfterIssue.ok, true);
   assert.equal(feedAfterIssue.syncMode, 'incremental');
   assert.ok(
-    feedAfterIssue.threads.some(
-      (item) =>
-        item.number === issueRes.number && item.body.includes('验证提交成功后立刻同步不丢失。')
-    ),
+    feedAfterIssue.threads.some((item) => item.number === issueRes.number && item.body.includes('验证提交成功后立刻同步不丢失。')),
     '远端 incremental ?since= 返回 [] 时，后端必须凭借写穿快照 100% 返回刚创建的 Issue'
   );
 
@@ -322,46 +282,23 @@ test('场景 3：后端写穿内存/磁盘快照 + 60s since 回退窗口（REST
   assert.equal(prRes.thread.headLabel, 'real_creator:fix/v116-race');
   assert.equal(prRes.thread.baseRef, 'main');
 
-  const feedAfterPr = await fetchCommunityLoungeFeed(
-    { mode: 'index', force: true },
-    { ...baseOpts, nowMs: 1_004_000 }
-  );
+  const feedAfterPr = await fetchCommunityLoungeFeed({ mode: 'index', force: true }, { ...baseOpts, nowMs: 1_004_000 });
   assert.equal(feedAfterPr.ok, true);
   assert.ok(
-    feedAfterPr.threads.some(
-      (item) =>
-        item.number === prRes.number &&
-        item.kind === 'pr' &&
-        item.headLabel === 'real_creator:fix/v116-race'
-    ),
+    feedAfterPr.threads.some((item) => item.number === prRes.number && item.kind === 'pr' && item.headLabel === 'real_creator:fix/v116-race'),
     '远端 incremental ?since= 返回 [] 时，后端必须凭借写穿快照 100% 返回刚创建的 PR'
   );
 
   const diskFile = path.join(stateDir, COMMUNITY_HUB_THREADS_CACHE_FILENAME);
   assert.equal(fs.existsSync(diskFile), true, '磁盘快照文件必须已更新');
   const diskData = JSON.parse(fs.readFileSync(diskFile, 'utf8'));
-  assert.ok(
-    diskData.threads.some((item) => item.number === issueRes.number),
-    '磁盘快照必须持久化刚创建的 Issue'
-  );
-  assert.ok(
-    diskData.threads.some((item) => item.number === prRes.number && item.kind === 'pr'),
-    '磁盘快照必须持久化刚创建的 PR'
-  );
+  assert.ok(diskData.threads.some((item) => item.number === issueRes.number), '磁盘快照必须持久化刚创建的 Issue');
+  assert.ok(diskData.threads.some((item) => item.number === prRes.number && item.kind === 'pr'), '磁盘快照必须持久化刚创建的 PR');
 
   clearCommunityLoungeFeedCache();
-  const feedAfterRestart = await fetchCommunityLoungeFeed(
-    { mode: 'index', force: true },
-    { ...baseOpts, nowMs: 1_005_000 }
-  );
-  assert.ok(
-    feedAfterRestart.threads.some((item) => item.number === issueRes.number),
-    '清内存后从磁盘加载基线仍必须保留刚创建的 Issue'
-  );
-  assert.ok(
-    feedAfterRestart.threads.some((item) => item.number === prRes.number),
-    '清内存后从磁盘加载基线仍必须保留刚创建的 PR'
-  );
+  const feedAfterRestart = await fetchCommunityLoungeFeed({ mode: 'index', force: true }, { ...baseOpts, nowMs: 1_005_000 });
+  assert.ok(feedAfterRestart.threads.some((item) => item.number === issueRes.number), '清内存后从磁盘加载基线仍必须保留刚创建的 Issue');
+  assert.ok(feedAfterRestart.threads.some((item) => item.number === prRes.number), '清内存后从磁盘加载基线仍必须保留刚创建的 PR');
 
   const ghOpts = {
     ...baseOpts,
@@ -371,33 +308,17 @@ test('场景 3：后端写穿内存/磁盘快照 + 60s since 回退窗口（REST
         return { ok: true, code: 0, stdout: `${COMMUNITY_REPO_OWNER}\n`, stderr: '' };
       }
       if (args[0] === 'issue' && args[1] === 'create') {
-        return {
-          ok: true,
-          code: 0,
-          stdout: `https://github.com/${COMMUNITY_REPO_FULL}/issues/611\n`,
-          stderr: ''
-        };
+        return { ok: true, code: 0, stdout: `https://github.com/${COMMUNITY_REPO_FULL}/issues/611\n`, stderr: '' };
       }
       if (args[0] === 'pr' && args[1] === 'create') {
-        return {
-          ok: true,
-          code: 0,
-          stdout: `https://github.com/${COMMUNITY_REPO_FULL}/pull/612\n`,
-          stderr: ''
-        };
+        return { ok: true, code: 0, stdout: `https://github.com/${COMMUNITY_REPO_FULL}/pull/612\n`, stderr: '' };
       }
       return { ok: false, code: 1, stdout: '', stderr: 'unexpected' };
     }
   };
 
   const ghIssueRes = await submitCommunityIssue(
-    {
-      category: 'discussion',
-      title: 'GH CLI 写穿新帖',
-      body: '',
-      includeEnv: false,
-      minimalTitleOnly: true
-    },
+    { category: 'discussion', title: 'GH CLI 写穿新帖', body: '', includeEnv: false, minimalTitleOnly: true },
     { ...ghOpts, nowMs: 1_006_000 }
   );
   assert.equal(ghIssueRes.ok, true);
@@ -407,12 +328,7 @@ test('场景 3：后端写穿内存/磁盘快照 + 60s since 回退窗口（REST
   assert.equal(ghIssueRes.thread.number, 611);
 
   const ghPrRes = await submitCommunityPr(
-    {
-      head: 'elviscjn-cjn:feat/gh-cli-pr',
-      base: 'main',
-      title: 'feat: gh cli write-through pr',
-      body: 'Created via gh CLI.'
-    },
+    { head: 'elviscjn-cjn:feat/gh-cli-pr', base: 'main', title: 'feat: gh cli write-through pr', body: 'Created via gh CLI.' },
     { ...ghOpts, nowMs: 1_007_000 }
   );
   assert.equal(ghPrRes.ok, true);
@@ -422,32 +338,14 @@ test('场景 3：后端写穿内存/磁盘快照 + 60s since 回退窗口（REST
   assert.equal(ghPrRes.thread.number, 612);
   assert.equal(ghPrRes.thread.headLabel, 'elviscjn-cjn:feat/gh-cli-pr');
 
-  const feedAfterGh = await fetchCommunityLoungeFeed(
-    { mode: 'index', force: true },
-    { ...baseOpts, nowMs: 1_008_000 }
-  );
-  assert.ok(
-    feedAfterGh.threads.some((item) => item.number === 611),
-    'gh-cli 创建的 Issue 必须写穿快照立即可见'
-  );
-  assert.ok(
-    feedAfterGh.threads.some((item) => item.number === 612 && item.kind === 'pr'),
-    'gh-cli 创建的 PR 必须写穿快照立即可见'
-  );
+  const feedAfterGh = await fetchCommunityLoungeFeed({ mode: 'index', force: true }, { ...baseOpts, nowMs: 1_008_000 });
+  assert.ok(feedAfterGh.threads.some((item) => item.number === 611), 'gh-cli 创建的 Issue 必须写穿快照立即可见');
+  assert.ok(feedAfterGh.threads.some((item) => item.number === 612 && item.kind === 'pr'), 'gh-cli 创建的 PR 必须写穿快照立即可见');
 
-  const fullReloadFeed = await fetchCommunityLoungeFeed(
-    { mode: 'index', force: true, fullReload: true },
-    { ...baseOpts, nowMs: 1_009_000 }
-  );
+  const fullReloadFeed = await fetchCommunityLoungeFeed({ mode: 'index', force: true, fullReload: true }, { ...baseOpts, nowMs: 1_009_000 });
   assert.equal(fullReloadFeed.syncMode, 'full');
-  assert.ok(
-    fullReloadFeed.threads.some((item) => item.number === 611),
-    'fullReload 命中延迟列表时保活池必须兜住刚创建的 Issue'
-  );
-  assert.ok(
-    fullReloadFeed.threads.some((item) => item.number === 612),
-    'fullReload 命中延迟列表时保活池必须兜住刚创建的 PR'
-  );
+  assert.ok(fullReloadFeed.threads.some((item) => item.number === 611), 'fullReload 命中延迟列表时保活池必须兜住刚创建的 Issue');
+  assert.ok(fullReloadFeed.threads.some((item) => item.number === 612), 'fullReload 命中延迟列表时保活池必须兜住刚创建的 PR');
 });
 
 test('场景 1 & 2（真 Chromium E2E）：创建 Issue（极速直创 + 完整表单）与 PR 命中远端索引延迟不闪现消失、不踢回 #161、自动放行筛选并自动聚焦回复框直接开聊', async (t) => {
@@ -464,9 +362,7 @@ test('场景 1 & 2（真 Chromium E2E）：创建 Issue（极速直创 + 完整�
   fs.writeFileSync(i18nBundleFile, buildI18nBundleScript(), 'utf8');
 
   const htmlFile = path.join(tmp, 'create-optimistic-pin.html');
-  fs.writeFileSync(
-    htmlFile,
-    `<!doctype html>
+  fs.writeFileSync(htmlFile, `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -819,26 +715,20 @@ test('场景 1 & 2（真 Chromium E2E）：创建 Issue（极速直创 + 完整�
     });
   </script>
 </body>
-</html>`,
-    'utf8'
-  );
+</html>`, 'utf8');
 
-  const dom = await execFileAsync(
-    browser,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--host-resolver-rules=MAP avatars.githubusercontent.com 127.0.0.1, MAP github.com 127.0.0.1',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=20000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ],
-    { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
-  );
+  const dom = await execFileAsync(browser, [
+    '--headless=new',
+    '--no-first-run',
+    '--disable-gpu',
+    '--no-proxy-server',
+    '--host-resolver-rules=MAP avatars.githubusercontent.com 127.0.0.1, MAP github.com 127.0.0.1',
+    '--window-size=1280,820',
+    '--user-data-dir=' + path.join(tmp, 'prof'),
+    '--virtual-time-budget=20000',
+    '--dump-dom',
+    pathToFileURL(htmlFile).href
+  ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 
   const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
   const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);

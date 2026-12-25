@@ -44,24 +44,13 @@ function makeMockDom() {
       style: {},
       get textContent() {
         if (this.nodeType === 3) return this.nodeValue;
-        return this.childNodes
-          .map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent))
-          .join('');
+        return this.childNodes.map(c => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join('');
       },
-      getAttribute(k) {
-        return attrs.get(k) ?? null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      hasAttribute(k) { return attrs.has(k); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
       closest(selList) {
-        const sels = String(selList || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const sels = String(selList || '').split(',').map(s => s.trim()).filter(Boolean);
         let cur = this.nodeType === 1 ? this : this.parentElement;
         while (cur && cur.nodeType === 1) {
           for (const s of sels) {
@@ -109,11 +98,7 @@ test('上游词典合并一致性、版权署名及 2.34.0 核心界面翻译与
 
   const rootRtRaw = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
   const srcRtRaw = fs.readFileSync(path.join(ROOT_DIR, 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
-  assert.equal(
-    rootRtRaw,
-    srcRtRaw,
-    'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须逐字节一致'
-  );
+  assert.equal(rootRtRaw, srcRtRaw, 'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须逐字节一致');
 
   const dict = JSON.parse(rootDictRaw);
   assert.ok(Object.keys(dict.exact || {}).length >= 6000, '合并后词条应保留独有并合入上游词条');
@@ -121,42 +106,23 @@ test('上游词典合并一致性、版权署名及 2.34.0 核心界面翻译与
 
   const noticeDoc = fs.readFileSync(path.join(ROOT_DIR, 'THIRD_PARTY_NOTICES.md'), 'utf8');
   const readmeRootEn = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf8');
-  const readmeZh = fs.readFileSync(
-    path.join(ROOT_DIR, 'docs', 'readme', 'README.zh-CN.md'),
-    'utf8'
-  );
+  const readmeZh = fs.readFileSync(path.join(ROOT_DIR, 'docs', 'readme', 'README.zh-CN.md'), 'utf8');
   const readmeEn = fs.readFileSync(path.join(ROOT_DIR, 'docs', 'readme', 'README.en.md'), 'utf8');
   const relNotes = fs.readFileSync(path.join(ROOT_DIR, 'docs', 'RELEASE_NOTES.md'), 'utf8');
   const pkgScript = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'package-release.js'), 'utf8');
 
-  const creditZh =
-    'Antigravity 界面汉化基于 Antigravity-Chinese-Localization，感谢 aabbWei 与 antigravity-cn-community 贡献者';
+  const creditZh = 'Antigravity 界面汉化基于 Antigravity-Chinese-Localization，感谢 aabbWei 与 antigravity-cn-community 贡献者';
   assert.ok(noticeDoc.includes(creditZh));
-  assert.ok(
-    noticeDoc.includes(
-      'https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization'
-    )
-  );
+  assert.ok(noticeDoc.includes('https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization'));
   assert.ok(noticeDoc.includes('v2.34.0'));
   assert.ok(noticeDoc.includes('Copyright (c) 2026 aabbWei'));
   assert.ok(noticeDoc.includes('Copyright (c) 2026 antigravity-cn-community contributors'));
   assert.ok(noticeDoc.includes('Permission is hereby granted, free of charge'));
-  assert.ok(
-    readmeRootEn.includes('<b>English</b>') && readmeRootEn.includes('docs/readme/README.zh-CN.md'),
-    '根 README.md 必须为英文主文档并链接简体中文'
-  );
+  assert.ok(readmeRootEn.includes('<b>English</b>') && readmeRootEn.includes('docs/readme/README.zh-CN.md'), '根 README.md 必须为英文主文档并链接简体中文');
   assert.ok(readmeRootEn.includes('aabbWei') && readmeRootEn.includes('antigravity-cn-community'));
-  assert.ok(
-    readmeZh.includes('<b>简体中文</b>') &&
-      readmeZh.includes('aabbWei') &&
-      readmeZh.includes('antigravity-cn-community')
-  );
+  assert.ok(readmeZh.includes('<b>简体中文</b>') && readmeZh.includes('aabbWei') && readmeZh.includes('antigravity-cn-community'));
   assert.ok(readmeEn.includes('aabbWei') && readmeEn.includes('antigravity-cn-community'));
-  assert.ok(
-    /Antigravity 界面汉化基于 Antigravity-Chinese-Localization[，。,.]\s*感谢 aabbWei 与 antigravity-cn-community 贡献者/.test(
-      relNotes
-    )
-  );
+  assert.ok(/Antigravity 界面汉化基于 Antigravity-Chinese-Localization[，。,.]\s*感谢 aabbWei 与 antigravity-cn-community 贡献者/.test(relNotes));
   const { COMMON_FILES } = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
   assert.ok(COMMON_FILES.includes('THIRD_PARTY_NOTICES.md'));
 
@@ -166,47 +132,27 @@ test('上游词典合并一致性、版权署名及 2.34.0 核心界面翻译与
   assert.equal(engine.translate('Project-Specific Settings'), '项目专属设置');
   assert.equal(engine.translate('Runtime permission'), '运行时权限');
   assert.equal(engine.translate('Yes, allow this time'), '是，仅本次允许');
+  assert.equal(engine.translate("Yes, and always allow 'npm test' in this conversation"), "是，并在当前对话中始终允许 'npm test'");
+  assert.equal(engine.translate('Allow running this command outside the sandbox?'), '是否允许在沙盒外运行此命令？');
+  assert.equal(engine.translate('Save rule to always allow running this command?'), '保存规则以始终允许运行此命令？');
   assert.equal(
-    engine.translate("Yes, and always allow 'npm test' in this conversation"),
-    "是，并在当前对话中始终允许 'npm test'"
-  );
-  assert.equal(
-    engine.translate('Allow running this command outside the sandbox?'),
-    '是否允许在沙盒外运行此命令？'
-  );
-  assert.equal(
-    engine.translate('Save rule to always allow running this command?'),
-    '保存规则以始终允许运行此命令？'
-  );
-  assert.equal(
-    engine.translate(
-      'Recursively deleting the pre-existing directory C:\\temp\\foo permanently destroys files outside the workspace that cannot be locally recovered.'
-    ),
+    engine.translate('Recursively deleting the pre-existing directory C:\\temp\\foo permanently destroys files outside the workspace that cannot be locally recovered.'),
     '递归删除已有目录 C:\\temp\\foo 将永久销毁工作区外且无法在本地恢复的文件.'
   );
-  assert.equal(
-    engine.translate('No (tell the agent what to do instead)'),
-    '否（告诉智能体改为执行什么操作）'
-  );
+  assert.equal(engine.translate('No (tell the agent what to do instead)'), '否（告诉智能体改为执行什么操作）');
   assert.equal(engine.translate('Split Right'), '向右分屏');
   assert.equal(engine.translate('Split Down'), '向下分屏');
   assert.equal(engine.translate('Remove from Split'), '从分屏中移除');
   assert.equal(engine.translate('Side Question'), '侧边提问');
   assert.equal(engine.translate('Ask /btw'), '通过 /btw 提问');
   assert.equal(engine.translate('Edit side question title: Audit'), '编辑侧边提问标题：Audit');
-  assert.ok(
-    [null, 'Orchestrator'].includes(engine.translate('Orchestrator')),
-    'Orchestrator 模式名应保留原文'
-  );
+  assert.ok([null, 'Orchestrator'].includes(engine.translate('Orchestrator')), 'Orchestrator 模式名应保留原文');
   assert.equal(engine.translate('Orchestrator Settings'), 'Orchestrator 设置');
   assert.equal(engine.translate('Orchestrator Model'), 'Orchestrator 模型');
   assert.equal(engine.translate('Executor Model'), '执行器模型');
   assert.equal(engine.translate('Extra High'), '极高');
   assert.equal(engine.translate('Extra High · 1M context'), '极高 · 1M context');
-  assert.ok(
-    [null, 'Gemini 4 Neon Extra High'].includes(engine.translate('Gemini 4 Neon Extra High')),
-    '模型全名不应被部分词拼译'
-  );
+  assert.ok([null, 'Gemini 4 Neon Extra High'].includes(engine.translate('Gemini 4 Neon Extra High')), '模型全名不应被部分词拼译');
   assert.equal(engine.translate('Queue Message'), '排队发送消息');
   assert.equal(engine.translate('Customize Sidebar'), '自定义侧边栏');
   assert.equal(engine.translate('Modified in Workspace'), '已在 Workspace 中修改');
@@ -227,10 +173,7 @@ test('性能回归：汉化启动后仅增量监听，不再每 15 秒全树扫�
 
 test('性能回归：页面切换新增的大子树按 6ms 分片翻译，不递归阻塞', () => {
   const rtSrc = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
-  assert.match(
-    rtSrc,
-    /if \(scanId \|\| budget\) translateElement\(child, scanId, ignoreState, budget\);\s*else enqueueNode\(child\);/
-  );
+  assert.match(rtSrc, /if \(scanId \|\| budget\) translateElement\(child, scanId, ignoreState, budget\);\s*else enqueueNode\(child\);/);
   assert.match(rtSrc, /getNow\(\) - startMs\) >= 6/);
   assert.doesNotMatch(rtSrc, /pendingNodes\.length < 500/);
 });
@@ -262,33 +205,17 @@ test('Issue #58 物理隔离矩阵: UI 控件与思考药丸汉化，正文/Mark
     return tn;
   };
 
-  const tAssistant = wrapProtected(
-    'div',
-    { attrs: { 'data-testid': 'assistant-message' } },
-    'Settings'
-  );
+  const tAssistant = wrapProtected('div', { attrs: { 'data-testid': 'assistant-message' } }, 'Settings');
   const tMarkdown = wrapProtected('div', { className: 'markdown-body' }, 'Planning');
   const tCode = wrapProtected('pre', {}, 'Split Right');
   const tInlineCode = wrapProtected('code', {}, 'Runtime permission');
   const tMonaco = wrapProtected('div', { className: 'monaco-editor' }, 'Extra High');
-  const tUserMsg = wrapProtected(
-    'div',
-    { attrs: { 'data-testid': 'user-message-content' } },
-    'Allow once'
-  );
-  const tInputEditable = wrapProtected(
-    'div',
-    { isContentEditable: true, attrs: { contenteditable: 'true' } },
-    'Orchestrator Settings'
-  );
+  const tUserMsg = wrapProtected('div', { attrs: { 'data-testid': 'user-message-content' } }, 'Allow once');
+  const tInputEditable = wrapProtected('div', { isContentEditable: true, attrs: { contenteditable: 'true' } }, 'Orchestrator Settings');
   const tTextarea = wrapProtected('textarea', {}, 'Settings');
   const tThoughtBody = wrapProtected('div', { className: 'thought-content' }, 'Planning');
   const tXterm = wrapProtected('div', { className: 'xterm' }, 'Terminal Commands');
-  const tToolOut = wrapProtected(
-    'div',
-    { attrs: { 'data-testid': 'tool-output' } },
-    'Side Question'
-  );
+  const tToolOut = wrapProtected('div', { attrs: { 'data-testid': 'tool-output' } }, 'Side Question');
   const tMeterOwn = wrapProtected('div', { id: 'ag-context-meter' }, 'Settings');
   const tMeterFooter = wrapProtected('div', { className: 'ag-cm-turn-footer' }, 'Cache');
 
@@ -339,18 +266,12 @@ test('生命周期闭环: 2.34.0 宿主的开启/关闭/冷启动持久化/卸�
 
   try {
     fs.mkdirSync(path.join(hostSrcDir, 'dist'), { recursive: true });
-    fs.writeFileSync(
-      path.join(hostSrcDir, 'package.json'),
-      JSON.stringify({ name: 'antigravity', version: '2.34.0' })
-    );
+    fs.writeFileSync(path.join(hostSrcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.34.0' }));
     fs.writeFileSync(
       path.join(hostSrcDir, 'dist', 'utils.js'),
       '"use strict";\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url, storageManager) {\n    void loadHubWindowUrl(win, url, { skipBootstrapMint: false });\n}\n'
     );
-    fs.writeFileSync(
-      path.join(hostSrcDir, 'dist', 'preload.js'),
-      '"use strict";\nconst electron_1 = require("electron");\n'
-    );
+    fs.writeFileSync(path.join(hostSrcDir, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n');
     await builtinAsar.createPackageWithOptions(hostSrcDir, hostAsar, {});
     const cleanOrigSha = sha256File(hostAsar);
 
@@ -387,11 +308,7 @@ test('生命周期闭环: 2.34.0 宿主的开启/关闭/冷启动持久化/卸�
 
       const electronMock = {
         webFrame: { executeJavaScript: async () => {} },
-        contextBridge: {
-          exposeInMainWorld: (k, v) => {
-            exposedApis[k] = v;
-          }
-        },
+        contextBridge: { exposeInMainWorld: (k, v) => { exposedApis[k] = v; } },
         ipcRenderer: {
           sendSync: (ch) => {
             if (ch === 'context-meter:get-chinese-config-sync') {
@@ -410,16 +327,7 @@ test('生命周期闭环: 2.34.0 宿主的开启/关闭/冷启动持久化/卸�
       };
       const preloadSandbox = {
         electron_1: electronMock,
-        require: (id) =>
-          id === 'electron'
-            ? electronMock
-            : id === 'fs'
-              ? fs
-              : id === 'path'
-                ? path
-                : id === 'os'
-                  ? os
-                  : {},
+        require: (id) => (id === 'electron' ? electronMock : (id === 'fs' ? fs : (id === 'path' ? path : (id === 'os' ? os : {})))),
         process,
         window: winObj,
         document: winObj.document,
@@ -435,35 +343,17 @@ test('生命周期闭环: 2.34.0 宿主的开启/关闭/冷启动持久化/卸�
     const bootOn = runPreloadColdStart();
     assert.equal(bootOn.uiNode.nodeValue, 'Orchestrator 设置', '开启态冷启动必须汉化 UI 控件');
     assert.equal(bootOn.mdText.nodeValue, 'Planning', '开启态冷启动正文中英文保持原样');
-    assert.equal(
-      typeof bootOn.exposedApis.contextMeterAPI?.openDashboardBrowser,
-      'function',
-      'ContextMeter 面板桥接正常暴露'
-    );
+    assert.equal(typeof bootOn.exposedApis.contextMeterAPI?.openDashboardBrowser, 'function', 'ContextMeter 面板桥接正常暴露');
 
-    const fakeEvt = {
-      senderFrame: { url: 'https://127.0.0.1:42000/' },
-      sender: { getURL: () => 'https://127.0.0.1:42000/' }
-    };
-    const offRes = await handleToggleModule(fakeEvt, 'chinese', false, {
-      language: 'en',
-      asarPath: hostAsar
-    });
+    const fakeEvt = { senderFrame: { url: 'https://127.0.0.1:42000/' }, sender: { getURL: () => 'https://127.0.0.1:42000/' } };
+    const offRes = await handleToggleModule(fakeEvt, 'chinese', false, { language: 'en', asarPath: hostAsar });
     assert.equal(offRes.ok, true);
     assert.equal(offRes.restartRequired, true);
 
     const bootOff = runPreloadColdStart();
-    assert.equal(
-      bootOff.uiNode.nodeValue,
-      'Orchestrator Settings',
-      '关闭汉化后冷启动必须保持英文原样'
-    );
+    assert.equal(bootOff.uiNode.nodeValue, 'Orchestrator Settings', '关闭汉化后冷启动必须保持英文原样');
     assert.equal(bootOff.mdText.nodeValue, 'Planning');
-    assert.equal(
-      typeof bootOff.exposedApis.contextMeterAPI?.scan,
-      'function',
-      '关闭汉化后 ContextMeter 面板桥接仍完整可用'
-    );
+    assert.equal(typeof bootOff.exposedApis.contextMeterAPI?.scan, 'function', '关闭汉化后 ContextMeter 面板桥接仍完整可用');
 
     await restore({ path: hostAsar });
     assert.equal(sha256File(hostAsar), cleanOrigSha, '卸载后必须逐字节恢复原版 ASAR');
@@ -482,10 +372,7 @@ test('性能回归: 3000+ 节点模拟设置弹窗 O(N) 单趟翻译 <50ms 且 p
   const rtSrc = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
   const d = makeMockDom();
 
-  const modal = d.el('div', {
-    className: 'agy-dialog settings-modal-container',
-    attrs: { role: 'dialog' }
-  });
+  const modal = d.el('div', { className: 'agy-dialog settings-modal-container', attrs: { role: 'dialog' } });
   const nav = d.el('div');
   modal.appendChild(nav);
   const sampleLabels = [];
@@ -551,7 +438,7 @@ test('性能回归: 3000+ 节点模拟设置弹窗 O(N) 单趟翻译 <50ms 且 p
   nav.appendChild(origNavChild);
   nav.childElementCount = nav.children.length;
   modal.childElementCount = modal.children.length;
-  for (const fn of listeners.pointerenter || []) {
+  for (const fn of (listeners.pointerenter || [])) {
     fn({ target: nav });
   }
   assert.equal(untouchedTxt.nodeValue, 'Save', 'pointerenter 落在大型容器时禁止重扫整棵大子树');
@@ -562,21 +449,11 @@ test('Issue #118 & #58 回归: 工具调用短动作词白名单 (Ran/Analyzed/E
   const rtSrc = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
   const d = makeMockDom();
   const toolStep = d.el('div', { attrs: { 'data-testid': 'mcp-tool-step' } });
-  const ranSpan = d.el('span');
-  const tRan = d.text('Ran');
-  ranSpan.appendChild(tRan);
-  const analyzedSpan = d.el('span');
-  const tAnalyzed = d.text('Analyzed');
-  analyzedSpan.appendChild(tAnalyzed);
-  const editedSpan = d.el('span');
-  const tEdited = d.text('Edited');
-  editedSpan.appendChild(tEdited);
-  const codeBlock = d.el('code');
-  const tCodeRan = d.text('Ran');
-  codeBlock.appendChild(tCodeRan);
-  const prosePara = d.el('p');
-  const tProseAnalyzed = d.text('Analyzed');
-  prosePara.appendChild(tProseAnalyzed);
+  const ranSpan = d.el('span'); const tRan = d.text('Ran'); ranSpan.appendChild(tRan);
+  const analyzedSpan = d.el('span'); const tAnalyzed = d.text('Analyzed'); analyzedSpan.appendChild(tAnalyzed);
+  const editedSpan = d.el('span'); const tEdited = d.text('Edited'); editedSpan.appendChild(tEdited);
+  const codeBlock = d.el('code'); const tCodeRan = d.text('Ran'); codeBlock.appendChild(tCodeRan);
+  const prosePara = d.el('p'); const tProseAnalyzed = d.text('Analyzed'); prosePara.appendChild(tProseAnalyzed);
   toolStep.appendChild(ranSpan);
   toolStep.appendChild(analyzedSpan);
   toolStep.appendChild(editedSpan);
@@ -585,9 +462,7 @@ test('Issue #118 & #58 回归: 工具调用短动作词白名单 (Ran/Analyzed/E
   d.body.appendChild(toolStep);
 
   const userMsg = d.el('div', { attrs: { 'data-testid': 'user-message-content' } });
-  const userSpan = d.el('span');
-  const tUserEdited = d.text('Edited');
-  userSpan.appendChild(tUserEdited);
+  const userSpan = d.el('span'); const tUserEdited = d.text('Edited'); userSpan.appendChild(tUserEdited);
   userMsg.appendChild(userSpan);
   d.body.appendChild(userMsg);
 
@@ -618,11 +493,7 @@ test('Issue #118 动态流式插入 + PR #81/#90 回归: MutationObserver 增量
   const rtSrc = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
   const srcRt = fs.readFileSync(path.join(ROOT_DIR, 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
   assert.equal(rtSrc, srcRt, 'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须逐字节一致');
-  assert.doesNotMatch(
-    rtSrc,
-    /setInterval\(scheduleIdleScan,\s*15000\)/,
-    'PR #81: 严禁保留 15 秒全树扫描定时器'
-  );
+  assert.doesNotMatch(rtSrc, /setInterval\(scheduleIdleScan,\s*15000\)/, 'PR #81: 严禁保留 15 秒全树扫描定时器');
   assert.match(rtSrc, /getNow\(\)\s*-\s*startMs\)\s*>=\s*6/, 'PR #81/#90: 保留 6ms 分片预算');
 
   const d = makeMockDom();
@@ -639,14 +510,9 @@ test('Issue #118 动态流式插入 + PR #81/#90 回归: MutationObserver 增量
     window: {
       __AGY_I18N_CONFIG__: { enabled: true, language: 'zh-CN', brandTitle: 'english' },
       __AGY_I18N_DATA__: dict,
-      requestAnimationFrame(fn) {
-        rafQueue.push(fn);
-        return rafQueue.length;
-      },
+      requestAnimationFrame(fn) { rafQueue.push(fn); return rafQueue.length; },
       MutationObserver: class {
-        constructor(cb) {
-          observerCb = cb;
-        }
+        constructor(cb) { observerCb = cb; }
         observe() {}
         disconnect() {}
       }
@@ -659,26 +525,14 @@ test('Issue #118 动态流式插入 + PR #81/#90 回归: MutationObserver 增量
   };
   sandbox.window.document = docMock;
   vm.runInNewContext(rtSrc, sandbox);
-  assert.equal(
-    typeof sandbox.window.__AGY_I18N_DISPOSE__,
-    'function',
-    'PR #90: 必须暴露 __AGY_I18N_DISPOSE__ 清理钩子'
-  );
+  assert.equal(typeof sandbox.window.__AGY_I18N_DISPOSE__, 'function', 'PR #90: 必须暴露 __AGY_I18N_DISPOSE__ 清理钩子');
 
   const dynamicStep = d.el('div', { attrs: { 'data-testid': 'mcp-tool-step' } });
-  const spanViewed = d.el('span');
-  const tViewed = d.text('Viewed');
-  spanViewed.appendChild(tViewed);
-  const spanSearched = d.el('span');
-  const tSearched = d.text('Searched');
-  spanSearched.appendChild(tSearched);
-  const spanFile = d.el('span');
-  const tFile = d.text('Ran.ts');
-  spanFile.appendChild(tFile);
+  const spanViewed = d.el('span'); const tViewed = d.text('Viewed'); spanViewed.appendChild(tViewed);
+  const spanSearched = d.el('span'); const tSearched = d.text('Searched'); spanSearched.appendChild(tSearched);
+  const spanFile = d.el('span'); const tFile = d.text('Ran.ts'); spanFile.appendChild(tFile);
   const mdBody = d.el('div', { className: 'markdown-body' });
-  const mdSpan = d.el('span');
-  const tMd = d.text('Plane Trajectory Planning');
-  mdSpan.appendChild(tMd);
+  const mdSpan = d.el('span'); const tMd = d.text('Plane Trajectory Planning'); mdSpan.appendChild(tMd);
   mdBody.appendChild(mdSpan);
   dynamicStep.appendChild(spanViewed);
   dynamicStep.appendChild(spanSearched);
@@ -689,16 +543,8 @@ test('Issue #118 动态流式插入 + PR #81/#90 回归: MutationObserver 增量
   observerCb([{ type: 'childList', addedNodes: [dynamicStep] }]);
   while (rafQueue.length > 0) rafQueue.shift()();
 
-  assert.notEqual(
-    tViewed.nodeValue,
-    'Viewed',
-    '动态插入的工具步骤短动作词 Viewed 必须经 MutationObserver 汉化'
-  );
-  assert.notEqual(
-    tSearched.nodeValue,
-    'Searched',
-    '动态插入的工具步骤短动作词 Searched 必须经 MutationObserver 汉化'
-  );
+  assert.notEqual(tViewed.nodeValue, 'Viewed', '动态插入的工具步骤短动作词 Viewed 必须经 MutationObserver 汉化');
+  assert.notEqual(tSearched.nodeValue, 'Searched', '动态插入的工具步骤短动作词 Searched 必须经 MutationObserver 汉化');
   assert.equal(tFile.nodeValue, 'Ran.ts', '文件名 Ran.ts 严禁误译');
   assert.equal(tMd.nodeValue, 'Plane Trajectory Planning', 'Issue #58 正文容器严禁误译');
 
@@ -708,10 +554,7 @@ test('Issue #118 动态流式插入 + PR #81/#90 回归: MutationObserver 增量
 test('Antigravity 2.34.0 虚拟化 Markdown 与气泡属性隔离及非品牌词零同步回流回归校验', () => {
   const dict = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'zh-CN.json'), 'utf8'));
   const runtimeCode = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
-  const srcRuntimeCode = fs.readFileSync(
-    path.join(ROOT_DIR, 'src', 'i18n', 'i18n-runtime.js'),
-    'utf8'
-  );
+  const srcRuntimeCode = fs.readFileSync(path.join(ROOT_DIR, 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
   assert.equal(runtimeCode, srcRuntimeCode, 'i18n 与 src/i18n 运行时脚本必须保持一致');
 
   const d = makeMockDom();
@@ -725,13 +568,9 @@ test('Antigravity 2.34.0 虚拟化 Markdown 与气泡属性隔离及非品牌词
     return { width: 60, height: 24, top: 10, left: 20 };
   };
 
-  const agentBubble = d.el('div', {
-    attrs: { 'data-bubble-side': 'agent', 'data-step-index': '1' }
-  });
+  const agentBubble = d.el('div', { attrs: { 'data-bubble-side': 'agent', 'data-step-index': '1' } });
   const quotableWrap = d.el('div', { attrs: { 'data-quotable': '' } });
-  const mdRoot = d.el('div', {
-    attrs: { 'data-markdown-root': '', 'data-markdown-virtualized': 'true' }
-  });
+  const mdRoot = d.el('div', { attrs: { 'data-markdown-root': '', 'data-markdown-virtualized': 'true' } });
   const mdBlock = d.el('div', { attrs: { 'data-markdown-block-index': '0' } });
   const mdPara = d.el('p');
   const mdReplyText = d.text('Settings and Clear cache in Workspace');
@@ -770,11 +609,7 @@ test('Antigravity 2.34.0 虚拟化 Markdown 与气泡属性隔离及非品牌词
   vm.runInNewContext(runtimeCode, winObj);
 
   assert.equal(uiText.nodeValue, '设置', '壳层 UI 按钮正常汉化');
-  assert.equal(
-    mdReplyText.nodeValue,
-    'Settings and Clear cache in Workspace',
-    '2.34.0 虚拟化 Markdown 与助手气泡正文必须严格隔离保持原文'
-  );
+  assert.equal(mdReplyText.nodeValue, 'Settings and Clear cache in Workspace', '2.34.0 虚拟化 Markdown 与助手气泡正文必须严格隔离保持原文');
   assert.equal(actionText.nodeValue, '复制', '气泡内白名单操作栏按钮仍保持正常汉化');
   assert.equal(rectCalls, 0, '非品牌词节点不得触发 getBoundingClientRect 强制同步回流');
 });
@@ -801,10 +636,7 @@ test('perf: 鼠标划过 #ag-context-meter 或受保护 Markdown 正文块时首
       removeEventListener: (ev) => docListeners.delete(ev),
       querySelectorAll: () => []
     },
-    setTimeout: () => {
-      scheduledTimers += 1;
-      return 1;
-    },
+    setTimeout: () => { scheduledTimers += 1; return 1; },
     clearTimeout() {},
     Map,
     Set,
@@ -819,11 +651,7 @@ test('perf: 鼠标划过 #ag-context-meter 或受保护 Markdown 正文块时首
   assert.equal(typeof hoverFn, 'function');
   hoverFn({ target: meterHost });
   hoverFn({ target: mdBlock });
-  assert.equal(
-    scheduledTimers,
-    beforeHover,
-    '悬浮在插件宿主或受保护正文块上不得注册 50ms 全局浮层扫描定时器'
-  );
+  assert.equal(scheduledTimers, beforeHover, '悬浮在插件宿主或受保护正文块上不得注册 50ms 全局浮层扫描定时器');
 });
 
 test('Issue #147 回归: 侧栏项目头与面包屑 Project 段里的用户自定义项目名不被词典翻译，普通 UI 文案照常汉化', () => {
@@ -831,22 +659,15 @@ test('Issue #147 回归: 侧栏项目头与面包屑 Project 段里的用户自�
   const rtSrc = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
   const d = makeMockDom();
   const headerBtn = d.el('button', { attrs: { 'data-testid': 'project-header' } });
-  const headerSpan = d.el('span');
-  const tHeader = d.text('General');
-  headerSpan.appendChild(tHeader);
+  const headerSpan = d.el('span'); const tHeader = d.text('General'); headerSpan.appendChild(tHeader);
   headerBtn.appendChild(headerSpan);
   d.body.appendChild(headerBtn);
-  const crumb = d.el('a', {
-    attrs: { 'data-testid': 'breadcrumb-segment', 'aria-label': 'Project: General' }
-  });
-  const crumbSpan = d.el('span');
-  const tCrumb = d.text('General');
-  crumbSpan.appendChild(tCrumb);
+  const crumb = d.el('a', { attrs: { 'data-testid': 'breadcrumb-segment', 'aria-label': 'Project: General' } });
+  const crumbSpan = d.el('span'); const tCrumb = d.text('General'); crumbSpan.appendChild(tCrumb);
   crumb.appendChild(crumbSpan);
   d.body.appendChild(crumb);
   const uiBtn = d.el('button', { attrs: { 'data-testid': 'settings-button' } });
-  const tUi = d.text('Settings');
-  uiBtn.appendChild(tUi);
+  const tUi = d.text('Settings'); uiBtn.appendChild(tUi);
   d.body.appendChild(uiBtn);
 
   const sandbox = {
@@ -877,18 +698,10 @@ test('Issue #118/#58 回归: 表格/标题/正文内英语词组（如 Plane Tra
     'src/i18n/i18n-runtime.js 与 i18n/i18n-runtime.js 必须保持逐字节同步'
   );
   const d = makeMockDom();
-  const h3 = d.el('h3');
-  const tH3Plan = d.text('Planning');
-  h3.appendChild(tH3Plan);
-  const th = d.el('th');
-  const tThPlan = d.text('Planning');
-  th.appendChild(tThPlan);
-  const strong = d.el('strong');
-  const tStrongPlan = d.text('Planning');
-  strong.appendChild(tStrongPlan);
-  const msgSpan = d.el('span');
-  const tFullPhrase = d.text('Plane Trajectory Planning (Table 3)');
-  msgSpan.appendChild(tFullPhrase);
+  const h3 = d.el('h3'); const tH3Plan = d.text('Planning'); h3.appendChild(tH3Plan);
+  const th = d.el('th'); const tThPlan = d.text('Planning'); th.appendChild(tThPlan);
+  const strong = d.el('strong'); const tStrongPlan = d.text('Planning'); strong.appendChild(tStrongPlan);
+  const msgSpan = d.el('span'); const tFullPhrase = d.text('Plane Trajectory Planning (Table 3)'); msgSpan.appendChild(tFullPhrase);
   const assistantBox = d.el('div', { attrs: { 'data-role': 'assistant' } });
   assistantBox.appendChild(h3);
   assistantBox.appendChild(th);
@@ -897,12 +710,8 @@ test('Issue #118/#58 回归: 表格/标题/正文内英语词组（如 Plane Tra
   d.body.appendChild(assistantBox);
 
   const toolStep = d.el('div', { attrs: { 'data-testid': 'mcp-tool-step' } });
-  const actionSpan = d.el('span');
-  const tRan = d.text('Ran');
-  actionSpan.appendChild(tRan);
-  const analyzedSpan = d.el('span');
-  const tAnalyzed = d.text('Analyzed');
-  analyzedSpan.appendChild(tAnalyzed);
+  const actionSpan = d.el('span'); const tRan = d.text('Ran'); actionSpan.appendChild(tRan);
+  const analyzedSpan = d.el('span'); const tAnalyzed = d.text('Analyzed'); analyzedSpan.appendChild(tAnalyzed);
   toolStep.appendChild(actionSpan);
   toolStep.appendChild(analyzedSpan);
   d.body.appendChild(toolStep);
@@ -949,22 +758,12 @@ test('Issue #203 回归：文档路径与拆分路径 DOM 节点绝不被误汉�
       nextSibling: null,
       previousSibling: null,
       isConnected: true,
-      hasAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(this.attrs, k);
-      },
-      getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
-      },
-      setAttribute(k, v) {
-        this.attrs[k] = String(v);
-      },
-      closest() {
-        return null;
-      },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      closest() { return null; },
       get textContent() {
-        return this.childNodes
-          .map((c) => (c.nodeType === 3 ? c.nodeValue || '' : c.textContent || ''))
-          .join('');
+        return this.childNodes.map(c => (c.nodeType === 3 ? (c.nodeValue || '') : (c.textContent || ''))).join('');
       }
     };
     return el;
@@ -981,15 +780,7 @@ test('Issue #203 回归：文档路径与拆分路径 DOM 节点绝不被误汉�
     parent.firstChild = parent.childNodes[0] || null;
     return child;
   };
-  const createText = (val) => ({
-    nodeType: 3,
-    nodeValue: val,
-    parentElement: null,
-    parentNode: null,
-    previousSibling: null,
-    nextSibling: null,
-    isConnected: true
-  });
+  const createText = (val) => ({ nodeType: 3, nodeValue: val, parentElement: null, parentNode: null, previousSibling: null, nextSibling: null, isConnected: true });
 
   const body = createMockNode('body');
   const rootEl = createMockNode('div', {}, body);
@@ -1006,61 +797,28 @@ test('Issue #203 回归：文档路径与拆分路径 DOM 节点绝不被误汉�
   appendChild(rootEl, posixPathSpan);
 
   const splitWinWrap = createMockNode('div');
-  const sW1 = createMockNode('span');
-  appendChild(sW1, createText('xx-admin-ui'));
-  const sW2 = createMockNode('span');
-  appendChild(sW2, createText('\\'));
-  const sW3 = createMockNode('span');
-  const tSplitApps = createText('apps');
-  appendChild(sW3, tSplitApps);
-  appendChild(splitWinWrap, sW1);
-  appendChild(splitWinWrap, sW2);
-  appendChild(splitWinWrap, sW3);
+  const sW1 = createMockNode('span'); appendChild(sW1, createText('xx-admin-ui'));
+  const sW2 = createMockNode('span'); appendChild(sW2, createText('\\'));
+  const sW3 = createMockNode('span'); const tSplitApps = createText('apps'); appendChild(sW3, tSplitApps);
+  appendChild(splitWinWrap, sW1); appendChild(splitWinWrap, sW2); appendChild(splitWinWrap, sW3);
   appendChild(rootEl, splitWinWrap);
 
   const splitPosixWrap = createMockNode('div');
-  const sP1 = createMockNode('span');
-  appendChild(sP1, createText('/xx-admin-ui/'));
-  const sP2 = createMockNode('span');
-  const tSplitDocs = createText('docs');
-  appendChild(sP2, tSplitDocs);
-  const sP3 = createMockNode('span');
-  appendChild(sP3, createText('/'));
-  appendChild(splitPosixWrap, sP1);
-  appendChild(splitPosixWrap, sP2);
-  appendChild(splitPosixWrap, sP3);
+  const sP1 = createMockNode('span'); appendChild(sP1, createText('/xx-admin-ui/'));
+  const sP2 = createMockNode('span'); const tSplitDocs = createText('docs'); appendChild(sP2, tSplitDocs);
+  const sP3 = createMockNode('span'); appendChild(sP3, createText('/'));
+  appendChild(splitPosixWrap, sP1); appendChild(splitPosixWrap, sP2); appendChild(splitPosixWrap, sP3);
   appendChild(rootEl, splitPosixWrap);
 
-  const folderApps = createMockNode('span');
-  const tFolderApps = createText('apps');
-  appendChild(folderApps, tFolderApps);
-  appendChild(rootEl, folderApps);
-  const folderDocs = createMockNode('span');
-  const tFolderDocs = createText('docs');
-  appendChild(folderDocs, tFolderDocs);
-  appendChild(rootEl, folderDocs);
-  const uiBtnApps = createMockNode('button');
-  const tUiApps = createText('Apps');
-  appendChild(uiBtnApps, tUiApps);
-  appendChild(rootEl, uiBtnApps);
-  const uiBtnDocs = createMockNode('button');
-  const tUiDocs = createText('Docs');
-  appendChild(uiBtnDocs, tUiDocs);
-  appendChild(rootEl, uiBtnDocs);
-  const uiKeyTab = createMockNode('span');
-  const tUiKeyTab = createText('Tab');
-  appendChild(uiKeyTab, tUiKeyTab);
-  appendChild(rootEl, uiKeyTab);
+  const folderApps = createMockNode('span'); const tFolderApps = createText('apps'); appendChild(folderApps, tFolderApps); appendChild(rootEl, folderApps);
+  const folderDocs = createMockNode('span'); const tFolderDocs = createText('docs'); appendChild(folderDocs, tFolderDocs); appendChild(rootEl, folderDocs);
+  const uiBtnApps = createMockNode('button'); const tUiApps = createText('Apps'); appendChild(uiBtnApps, tUiApps); appendChild(rootEl, uiBtnApps);
+  const uiBtnDocs = createMockNode('button'); const tUiDocs = createText('Docs'); appendChild(uiBtnDocs, tUiDocs); appendChild(rootEl, uiBtnDocs);
+  const uiKeyTab = createMockNode('span'); const tUiKeyTab = createText('Tab'); appendChild(uiKeyTab, tUiKeyTab); appendChild(rootEl, uiKeyTab);
 
   const sandbox = {
     window: null,
-    document: {
-      readyState: 'complete',
-      documentElement: rootEl,
-      body,
-      addEventListener() {},
-      removeEventListener() {}
-    },
+    document: { readyState: 'complete', documentElement: rootEl, body, addEventListener() {}, removeEventListener() {} },
     __AGY_I18N_DATA__: dict,
     __AGY_I18N_CONFIG__: { enabled: true, language: 'zh-CN', brandTitle: 'english' }
   };

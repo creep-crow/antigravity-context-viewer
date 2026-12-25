@@ -32,7 +32,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -55,7 +55,7 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
   async send(method, params = {}) {
@@ -73,16 +73,12 @@ class CdpClient {
       returnByValue: true
     });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Runtime error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Runtime error');
     }
     return res?.result?.value;
   }
   close() {
-    try {
-      this.ws.close();
-    } catch {}
+    try { this.ws.close(); } catch { }
   }
 }
 
@@ -111,19 +107,15 @@ async function launchBrowserHarness(t, html) {
   const port = server.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1018-cdp-'));
-  const proc = spawn(
-    exe,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1440,900',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
-  );
+  const proc = spawn(exe, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1440,900',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
   const wsUrl = await new Promise((resolve, reject) => {
     let stderrBuf = '';
@@ -144,19 +136,13 @@ async function launchBrowserHarness(t, html) {
 
   const cdpUrl = new URL(wsUrl);
   const targets = await new Promise((resolve, reject) => {
-    http
-      .get(`http://127.0.0.1:${cdpUrl.port}/json/list`, (res) => {
-        let body = '';
-        res.on('data', (d) => (body += d));
-        res.on('end', () => {
-          try {
-            resolve(JSON.parse(body));
-          } catch (e) {
-            reject(e);
-          }
-        });
-      })
-      .on('error', reject);
+    http.get(`http://127.0.0.1:${cdpUrl.port}/json/list`, (res) => {
+      let body = '';
+      res.on('data', (d) => body += d);
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
+      });
+    }).on('error', reject);
   });
   const pageTarget = targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl);
   assert.ok(pageTarget, 'Expected an active Chromium page target');
@@ -166,16 +152,10 @@ async function launchBrowserHarness(t, html) {
 
   const cleanup = async () => {
     client.close();
-    try {
-      proc.kill('SIGKILL');
-    } catch {}
+    try { proc.kill('SIGKILL'); } catch { }
     await new Promise((r) => setTimeout(r, 150));
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
   return { client, cleanup };
 }
@@ -225,11 +205,8 @@ test('断言 1: conversation-details.js 已移除且点击顶栏三点完全保�
   }
 });
 
-test(
-  '断言 2 (真 Chromium): Full(标签页) <-> Compact <-> Full(并排) <-> Compact 切换零黑屏、零快切条残留',
-  { timeout: 45000 },
-  async (t) => {
-    const html = `<!doctype html><html><head><style>
+test('断言 2 (真 Chromium): Full(标签页) <-> Compact <-> Full(并排) <-> Compact 切换零黑屏、零快切条残留', { timeout: 45000 }, async (t) => {
+  const html = `<!doctype html><html><head><style>
     html, body { margin: 0; padding: 0; width: 1440px; height: 900px; background: #141417; color: #ececef; display: flex; }
     #main-col { flex: 1; position: relative; min-width: 0; }
     #overview-panel { width: 320px; height: 900px; background: #1a1a1f; border-left: 1px solid #333; display: none; }
@@ -284,18 +261,16 @@ test(
     <script src="/meter-core.js"></script>
     <script src="/meter-renderer.js"></script>
   </body></html>`;
-    const harness = await launchBrowserHarness(t, html);
-    if (!harness) return;
-    try {
-      for (let i = 0; i < 50; i++) {
-        const ready = await harness.client.evalJson(
-          'Boolean(document.getElementById("ag-context-meter") && (window.__AGContextMeterDebug || window.__AGContextMeter))'
-        );
-        if (ready) break;
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      await new Promise((r) => setTimeout(r, 200));
-      const check = await harness.client.evalJson(`
+  const harness = await launchBrowserHarness(t, html);
+  if (!harness) return;
+  try {
+    for (let i = 0; i < 50; i++) {
+      const ready = await harness.client.evalJson('Boolean(document.getElementById("ag-context-meter") && (window.__AGContextMeterDebug || window.__AGContextMeter))');
+      if (ready) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    await new Promise((r) => setTimeout(r, 200));
+    const check = await harness.client.evalJson(`
       const api = window.__AGContextMeterDebug || window.__AGContextMeter;
       const qsCheck = () => document.querySelectorAll('#ag-aux-quick-switch-bar, .ag-aux-qs-bar').length;
       const occludedCheck = () => document.querySelectorAll('[data-ag-aux-native-occluded="true"]').length;
@@ -351,36 +326,24 @@ test(
       return { afterCompact1, afterFull, afterCompact2 };
     `);
 
-      const compact = {
-        hidden: false,
-        carrier: 'true',
-        onBody: true,
-        width: 0,
-        height: 0,
-        pointerEvents: 'none'
-      };
-      assert.deepEqual(check.afterCompact1.shell, compact);
-      assert.equal(check.afterCompact1.qsBars, 0);
-      assert.equal(check.afterCompact1.shadowQsBars, 0);
-      assert.equal(check.afterCompact1.occluded, 0);
-      assert.ok(check.afterFull, '切回完整模式后应返回可见性检查结果');
-      assert.equal(check.afterFull.hostHidden, false, '切回完整模式后宿主容器应可见');
-      assert.equal(check.afterFull.fspRootExists, true, '切回完整模式后 #fsp-root 应存在');
-      assert.equal(
-        check.afterFull.fspRootHidden,
-        false,
-        '切回完整模式后 #fsp-root 必须恢复可见（不能残留 hidden=true）'
-      );
-      assert.equal(check.afterFull.carrier, false);
-      assert.deepEqual(check.afterCompact2.shell, compact);
-      assert.equal(check.afterCompact2.qsBars, 0);
-      assert.equal(check.afterCompact2.shadowQsBars, 0);
-      assert.equal(check.afterCompact2.occluded, 0);
-    } finally {
-      await harness.cleanup();
-    }
+    const compact = { hidden: false, carrier: 'true', onBody: true, width: 0, height: 0, pointerEvents: 'none' };
+    assert.deepEqual(check.afterCompact1.shell, compact);
+    assert.equal(check.afterCompact1.qsBars, 0);
+    assert.equal(check.afterCompact1.shadowQsBars, 0);
+    assert.equal(check.afterCompact1.occluded, 0);
+    assert.ok(check.afterFull, '切回完整模式后应返回可见性检查结果');
+    assert.equal(check.afterFull.hostHidden, false, '切回完整模式后宿主容器应可见');
+    assert.equal(check.afterFull.fspRootExists, true, '切回完整模式后 #fsp-root 应存在');
+    assert.equal(check.afterFull.fspRootHidden, false, '切回完整模式后 #fsp-root 必须恢复可见（不能残留 hidden=true）');
+    assert.equal(check.afterFull.carrier, false);
+    assert.deepEqual(check.afterCompact2.shell, compact);
+    assert.equal(check.afterCompact2.qsBars, 0);
+    assert.equal(check.afterCompact2.shadowQsBars, 0);
+    assert.equal(check.afterCompact2.occluded, 0);
+  } finally {
+    await harness.cleanup();
   }
-);
+});
 
 test('断言 3: 全新默认配置开启高频生产力功能并默认关闭渲染特效与预测类', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1018-defaults-'));
@@ -473,15 +436,12 @@ function settingsFixture(bootstrap = '') {
   </body></html>`;
 }
 
-test(
-  '断言 4 (真 Chromium): Settings 含账单的 4 个插件导航、唯一外层单滚动条、零裁切且模型页无冗余下拉与病句标点',
-  { timeout: 45000 },
-  async (t) => {
-    const harness = await launchBrowserHarness(t, settingsFixture());
-    if (!harness) return;
-    try {
-      await waitForSettingsPage(harness.client);
-      const report = await harness.client.evalJson(`
+test('断言 4 (真 Chromium): Settings 含账单的 4 个插件导航、唯一外层单滚动条、零裁切且模型页无冗余下拉与病句标点', { timeout: 45000 }, async (t) => {
+  const harness = await launchBrowserHarness(t, settingsFixture());
+  if (!harness) return;
+  try {
+    await waitForSettingsPage(harness.client);
+    const report = await harness.client.evalJson(`
       const navBtns = Array.from(document.querySelectorAll('#settings-nav-list button[id^="ag-cm-host-settings"]'));
       const navIds = navBtns.map(b => b.id);
 
@@ -584,60 +544,47 @@ test(
       };
     `);
 
-      assert.deepEqual(
-        report.navIds,
-        [
-          'ag-cm-host-settings-nav',
-          'ag-cm-host-settings-accounts-nav',
-          'ag-cm-host-settings-models-nav',
-          'ag-cm-host-settings-usage-billing-nav'
-        ],
-        '宿主左侧栏应包含设置、账号、模型和用量账单四个一级入口'
-      );
-      assert.ok(report.stickyTop >= 12 && report.stickyTop <= 20, '长页滚动后分类栏应停靠在安全区');
-      assert.equal(report.keyboardTab, 'sidebar');
-      assert.equal(report.movedFocus, true);
-      assert.equal(report.rtlTab, 'visual');
-      assert.equal(report.focusStops, 1);
-      assert.equal(report.opaque, 'rgb(24, 24, 24)');
-      assert.equal(report.lightSurface, 'rgb(255, 255, 255)');
-      assert.deepEqual(report.poolTitles, [
-        'Gemini 5H',
-        'Claude / GPT 5H',
-        'Gemini 7D',
-        'Claude / GPT 7D'
-      ]);
-      assert.equal(report.noPoolClipping, true);
-      assert.equal(report.roundAvatar, true);
-      assert.equal(report.flatTabCount, 5);
-      assert.equal(report.hubHidden, true);
-      assert.equal(report.settingsCheck.pageOverflowY, 'auto');
-      assert.equal(report.settingsCheck.innerOverflowY, 'visible');
-      assert.equal(report.settingsCheck.extraScrollContainers, 0);
-      assert.equal(report.accountsCheck.pageOverflowY, 'auto');
-      assert.equal(report.accountsCheck.innerOverflowY, 'visible');
-      assert.equal(report.accountsCheck.extraScrollContainers, 0);
-      assert.equal(report.toggleNotClipped, true);
-      assert.equal(report.modelsCheck.pageOverflowY, 'auto');
-      assert.equal(report.modelsCheck.innerOverflowY, 'visible');
-      assert.equal(report.modelsCheck.extraScrollContainers, 0);
-      assert.equal(report.deadToolbarCount, 0);
-      assert.equal(report.hasBadPunctuation, false);
-      assert.equal(report.customInpVisible, true);
-    } finally {
-      await harness.cleanup();
-    }
+    assert.deepEqual(report.navIds, [
+      'ag-cm-host-settings-nav',
+      'ag-cm-host-settings-accounts-nav',
+      'ag-cm-host-settings-models-nav',
+      'ag-cm-host-settings-usage-billing-nav'
+    ], '宿主左侧栏应包含设置、账号、模型和用量账单四个一级入口');
+    assert.ok(report.stickyTop >= 12 && report.stickyTop <= 20, '长页滚动后分类栏应停靠在安全区');
+    assert.equal(report.keyboardTab, 'sidebar');
+    assert.equal(report.movedFocus, true);
+    assert.equal(report.rtlTab, 'visual');
+    assert.equal(report.focusStops, 1);
+    assert.equal(report.opaque, 'rgb(24, 24, 24)');
+    assert.equal(report.lightSurface, 'rgb(255, 255, 255)');
+    assert.deepEqual(report.poolTitles, ['Gemini 5H', 'Claude / GPT 5H', 'Gemini 7D', 'Claude / GPT 7D']);
+    assert.equal(report.noPoolClipping, true);
+    assert.equal(report.roundAvatar, true);
+    assert.equal(report.flatTabCount, 5);
+    assert.equal(report.hubHidden, true);
+    assert.equal(report.settingsCheck.pageOverflowY, 'auto');
+    assert.equal(report.settingsCheck.innerOverflowY, 'visible');
+    assert.equal(report.settingsCheck.extraScrollContainers, 0);
+    assert.equal(report.accountsCheck.pageOverflowY, 'auto');
+    assert.equal(report.accountsCheck.innerOverflowY, 'visible');
+    assert.equal(report.accountsCheck.extraScrollContainers, 0);
+    assert.equal(report.toggleNotClipped, true);
+    assert.equal(report.modelsCheck.pageOverflowY, 'auto');
+    assert.equal(report.modelsCheck.innerOverflowY, 'visible');
+    assert.equal(report.modelsCheck.extraScrollContainers, 0);
+    assert.equal(report.deadToolbarCount, 0);
+    assert.equal(report.hasBadPunctuation, false);
+    assert.equal(report.customInpVisible, true);
+  } finally {
+    await harness.cleanup();
   }
-);
+});
 
 function contrastRatio(fg, bg) {
-  const luminance = (rgb) =>
-    rgb
-      .match(/[\d.]+/g)
-      .slice(0, 3)
-      .map((x) => Number(x) / 255)
-      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const luminance = rgb => rgb.match(/[\d.]+/g).slice(0, 3)
+    .map(x => Number(x) / 255)
+    .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   const [dark, light] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
   return (light + 0.05) / (dark + 0.05);
 }
@@ -645,34 +592,26 @@ function contrastRatio(fg, bg) {
 async function waitForSettingsPage(client) {
   for (let i = 0; i < 150; ++i) {
     try {
-      if (
-        await client.evalJson(
-          'return Boolean(document.getElementById("ag-cm-host-settings-nav") && (window.__AGContextMeterDebug || window.__AGContextMeter))'
-        )
-      )
-        return;
+      if (await client.evalJson('return Boolean(document.getElementById("ag-cm-host-settings-nav") && (window.__AGContextMeterDebug || window.__AGContextMeter))')) return;
     } catch (err) {
       if (!/context was destroyed|Cannot find context/i.test(err.message)) throw err;
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise(resolve => setTimeout(resolve, 50));
   }
   assert.fail('Renderer did not mount its settings page');
 }
 
-test(
-  '#350: open settings follow same-mode presets and CSS without a focus change',
-  { timeout: 30000 },
-  async (t) => {
-    const html = settingsFixture(`
+test('#350: open settings follow same-mode presets and CSS without a focus change', { timeout: 30000 }, async (t) => {
+  const html = settingsFixture(`
     window.themeReply = { ok: true, seedsDark: { background: '#2e3440', foreground: '#d8dee9' } };
     window.__AGHostThemeConfig = window.themeReply;
     window.contextMeterAPI.hostTheme = async () => window.themeReply;
   `);
-    const harness = await launchBrowserHarness(t, html);
-    if (!harness) return;
-    try {
-      await waitForSettingsPage(harness.client);
-      const samples = await harness.client.evalJson(`
+  const harness = await launchBrowserHarness(t, html);
+  if (!harness) return;
+  try {
+    await waitForSettingsPage(harness.client);
+    const samples = await harness.client.evalJson(`
       const waitFor = async condition => {
         for (let i = 0; i < 100 && !condition(); ++i) await new Promise(r => setTimeout(r, 30));
       };
@@ -703,36 +642,22 @@ test(
       await waitFor(() => sample()[0] === 'rgb(32, 46, 68)');
       return { initial, changed, billingInitial, billingChanged, css: sample() };
     `);
-      assert.deepEqual(samples.initial, ['rgb(46, 52, 64)', 'rgb(216, 222, 233)']);
-      assert.deepEqual(samples.changed, ['rgb(0, 43, 54)', 'rgb(238, 232, 213)']);
-      assert.deepEqual(samples.billingInitial, samples.initial);
-      assert.deepEqual(samples.billingChanged, samples.changed);
-      assert.equal(samples.css[0], 'rgb(32, 46, 68)');
-    } finally {
-      await harness.cleanup();
-    }
+    assert.deepEqual(samples.initial, ['rgb(46, 52, 64)', 'rgb(216, 222, 233)']);
+    assert.deepEqual(samples.changed, ['rgb(0, 43, 54)', 'rgb(238, 232, 213)']);
+    assert.deepEqual(samples.billingInitial, samples.initial);
+    assert.deepEqual(samples.billingChanged, samples.changed);
+    assert.equal(samples.css[0], 'rgb(32, 46, 68)');
+  } finally {
+    await harness.cleanup();
   }
-);
+});
 
 for (const [theme, panelBg, expected, restored] of [
-  [
-    'dark',
-    '#ffffff',
-    ['rgb(255, 255, 255)', 'rgb(24, 24, 27)'],
-    ['rgb(46, 52, 64)', 'rgb(216, 222, 233)']
-  ],
-  [
-    'light',
-    '#101010',
-    ['rgb(16, 16, 16)', 'rgb(236, 236, 239)'],
-    ['rgb(245, 245, 245)', 'rgb(56, 58, 66)']
-  ]
+  ['dark', '#ffffff', ['rgb(255, 255, 255)', 'rgb(24, 24, 27)'], ['rgb(46, 52, 64)', 'rgb(216, 222, 233)']],
+  ['light', '#101010', ['rgb(16, 16, 16)', 'rgb(236, 236, 239)'], ['rgb(245, 245, 245)', 'rgb(56, 58, 66)']]
 ]) {
-  test(
-    '#350: settings contrast and clearing a manual surface in ' + theme,
-    { timeout: 30000 },
-    async (t) => {
-      const html = settingsFixture(`
+  test('#350: settings contrast and clearing a manual surface in ' + theme, { timeout: 30000 }, async (t) => {
+    const html = settingsFixture(`
       document.documentElement.dataset.theme = document.body.dataset.theme = '${theme}';
       for (const key of ['--background', '--card', '--secondary', '--muted']) {
         document.documentElement.style.setProperty(key, '${theme}' === 'light' ? '#f5f5f5' : '#2e3440');
@@ -745,11 +670,11 @@ for (const [theme, panelBg, expected, restored] of [
       window.__AGContextMeterSettings = { ok: true, uiPreferences: { customColors: { panelBg: '${panelBg}' } } };
       window.contextMeterAPI.hostTheme = async () => window.__AGHostThemeConfig;
     `);
-      const harness = await launchBrowserHarness(t, html);
-      if (!harness) return;
-      try {
-        await waitForSettingsPage(harness.client);
-        const samples = await harness.client.evalJson(`
+    const harness = await launchBrowserHarness(t, html);
+    if (!harness) return;
+    try {
+      await waitForSettingsPage(harness.client);
+      const samples = await harness.client.evalJson(`
         const api = () => window.__AGContextMeterDebug || window.__AGContextMeter;
         const nav = () => document.getElementById('ag-cm-host-settings-nav');
         const waitFor = async condition => {
@@ -790,21 +715,20 @@ for (const [theme, panelBg, expected, restored] of [
         await waitFor(() => sample()[0] === '${restored[0]}');
         return { manual, controls, tooltip, cleared: sample(), beforeClear, middle, menuColor, afterClear };
       `);
-        assert.deepEqual(samples.manual, expected);
-        assert.ok(contrastRatio(...samples.tooltip) >= 4.5, samples.tooltip.join(' on '));
-        for (const [fg, bg] of samples.controls) {
-          assert.ok(contrastRatio(fg, bg) >= 4.5, fg + ' on ' + bg);
-        }
-        assert.deepEqual(samples.beforeClear, [...expected, theme === 'dark' ? 'light' : 'dark']);
-        assert.deepEqual(samples.middle, ['rgb(119, 119, 119)', 'rgb(0, 0, 0)', 'light']);
-        assert.match(samples.menuColor, /^#fff(?:fff)?$/i);
-        assert.deepEqual(samples.afterClear, [...restored, theme]);
-        assert.deepEqual(samples.cleared, restored);
-      } finally {
-        await harness.cleanup();
+      assert.deepEqual(samples.manual, expected);
+      assert.ok(contrastRatio(...samples.tooltip) >= 4.5, samples.tooltip.join(' on '));
+      for (const [fg, bg] of samples.controls) {
+        assert.ok(contrastRatio(fg, bg) >= 4.5, fg + ' on ' + bg);
       }
+      assert.deepEqual(samples.beforeClear, [...expected, theme === 'dark' ? 'light' : 'dark']);
+      assert.deepEqual(samples.middle, ['rgb(119, 119, 119)', 'rgb(0, 0, 0)', 'light']);
+      assert.match(samples.menuColor, /^#fff(?:fff)?$/i);
+      assert.deepEqual(samples.afterClear, [...restored, theme]);
+      assert.deepEqual(samples.cleared, restored);
+    } finally {
+      await harness.cleanup();
     }
-  );
+  });
 }
 
 test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期账本与API价值倒推、PRO徽章无1x前缀', () => {
@@ -818,24 +742,15 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
       tierName: 'Google AI Ultra 20x',
       multiplier: 20,
       quotaSnapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            buckets: [
-              {
-                windowKey: 'weekly',
-                remainingFraction: 0.5,
-                resetAtMs: resetWeeklyMs,
-                tokenEstimate: {
-                  estTotalTokens: 653600000,
-                  estRemainingTokens: 326800000,
-                  estSource: 'calibrated',
-                  sampleCount: 4
-                }
-              }
-            ]
-          }
-        ]
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          buckets: [{
+            windowKey: 'weekly',
+            remainingFraction: 0.5,
+            resetAtMs: resetWeeklyMs,
+            tokenEstimate: { estTotalTokens: 653600000, estRemainingTokens: 326800000, estSource: 'calibrated', sampleCount: 4 }
+          }]
+        }]
       }
     },
     {
@@ -845,18 +760,14 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
       tierName: 'Google AI Ultra 5x',
       multiplier: 5,
       quotaSnapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            buckets: [
-              {
-                windowKey: 'weekly',
-                remainingFraction: 1.0,
-                resetAtMs: resetWeeklyMs
-              }
-            ]
-          }
-        ]
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          buckets: [{
+            windowKey: 'weekly',
+            remainingFraction: 1.0,
+            resetAtMs: resetWeeklyMs
+          }]
+        }]
       }
     },
     {
@@ -865,18 +776,14 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
       tierCode: 'PRO',
       tierName: 'Google AI Pro',
       quotaSnapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            buckets: [
-              {
-                windowKey: 'weekly',
-                remainingFraction: 0.9,
-                resetAtMs: resetWeeklyMs
-              }
-            ]
-          }
-        ]
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          buckets: [{
+            windowKey: 'weekly',
+            remainingFraction: 0.9,
+            resetAtMs: resetWeeklyMs
+          }]
+        }]
       }
     }
   ];
@@ -907,14 +814,8 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
 
   assert.equal(usageSummary['acct_c_ledger'].totalApiCostUsd, 12.5);
   assert.equal(usageSummary['acct_c_ledger'].rolling7dApiCostUsd, 12.5);
-  assert.equal(
-    usageSummary['acct_c_ledger'].poolWindows['shared_gemini_main::weekly'].windowLedgerTokens,
-    45000000
-  );
-  assert.equal(
-    usageSummary['acct_c_ledger'].poolWindows['shared_gemini_main::weekly'].windowCostUsd,
-    12.5
-  );
+  assert.equal(usageSummary['acct_c_ledger'].poolWindows['shared_gemini_main::weekly'].windowLedgerTokens, 45000000);
+  assert.equal(usageSummary['acct_c_ledger'].poolWindows['shared_gemini_main::weekly'].windowCostUsd, 12.5);
 
   const calIndex = contextSettingsUi.buildAccountsTokenCalibrationIndex(accounts, {
     nowMs,
@@ -932,15 +833,8 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
   );
   assert.equal(estA.estTotalTokens, 653600000);
   assert.equal(estA.estRemainingTokens, 326800000);
-  assert.ok(
-    estA.estRemainingApiUsd > 100 && estA.estTotalApiUsd > 200,
-    `账号 A 剩余/满池 API 价值应大于 $100/$200 (实际: ${estA.estRemainingApiUsd}/${estA.estTotalApiUsd})`
-  );
-  assert.equal(
-    estA.text.includes('$0.00'),
-    false,
-    `账号 A 剩余 API 价值文案严禁误显 $0.00 (实际: ${estA.text})`
-  );
+  assert.ok(estA.estRemainingApiUsd > 100 && estA.estTotalApiUsd > 200, `账号 A 剩余/满池 API 价值应大于 $100/$200 (实际: ${estA.estRemainingApiUsd}/${estA.estTotalApiUsd})`);
+  assert.equal(estA.text.includes('$0.00'), false, `账号 A 剩余 API 价值文案严禁误显 $0.00 (实际: ${estA.text})`);
 
   const estB = contextSettingsUi.resolveAccountBarTokenEstimate(
     accounts[1],
@@ -984,11 +878,7 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
     assert.equal(estAfter.estTotalTokens, estCBefore.estTotalTokens);
   }
 
-  const proVisual = planRedesign.resolveAccountVisualTierMeta(
-    { tierCode: 'PRO', tierName: 'Google AI Pro' },
-    null,
-    null
-  );
+  const proVisual = planRedesign.resolveAccountVisualTierMeta({ tierCode: 'PRO', tierName: 'Google AI Pro' }, null, null);
   assert.equal(proVisual.badgeLabel, 'PRO');
   assert.equal(proVisual.badgeLabel.includes('1x'), false);
 });
@@ -996,10 +886,8 @@ test('断言 5: 多账号配额严禁跨号/手选档位篡改、支持本周期
 test('断言 6: Windows 归一化小写 targetKey 与旧版大小写敏感原版备份文件回退兼容', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1018-targetkey-'));
   try {
-    const winMixedPath =
-      'C:\\Users\\Alice\\AppData\\Local\\Programs\\Antigravity\\resources\\app.asar';
-    const winLowerPath =
-      'c:\\users\\alice\\appdata\\local\\programs\\antigravity\\resources\\app.asar';
+    const winMixedPath = 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Antigravity\\resources\\app.asar';
+    const winLowerPath = 'c:\\users\\alice\\appdata\\local\\programs\\antigravity\\resources\\app.asar';
     const normKey = asarEngine.computeAsarTargetKey(winMixedPath, 'win32');
     const normKeyLower = asarEngine.computeAsarTargetKey(winLowerPath, 'win32');
     const legacyKey = asarEngine.computeLegacyCaseSensitiveAsarTargetKey(winMixedPath);
@@ -1010,13 +898,7 @@ test('断言 6: Windows 归一化小写 targetKey 与旧版大小写敏感原版
     const legacyBackupFile = path.join(tmpDir, `app-2.39.0-${legacyKey}-base.asar`);
     fs.writeFileSync(legacyBackupFile, 'clean-legacy-backup', 'utf8');
 
-    const resolved = asarEngine.resolveExistingBaseBackupPath(
-      tmpDir,
-      '2.39.0',
-      winMixedPath,
-      fs,
-      'win32'
-    );
+    const resolved = asarEngine.resolveExistingBaseBackupPath(tmpDir, '2.39.0', winMixedPath, fs, 'win32');
     assert.equal(resolved.usedLegacyFallback, true);
     assert.equal(resolved.backupPath, legacyBackupFile);
     assert.equal(resolved.targetKey, normKey);
@@ -1024,13 +906,7 @@ test('断言 6: Windows 归一化小写 targetKey 与旧版大小写敏感原版
 
     const primaryFile = path.join(tmpDir, `app-2.39.0-${normKey}-base.asar`);
     fs.writeFileSync(primaryFile, 'clean-new-backup', 'utf8');
-    const resolvedPrimary = asarEngine.resolveExistingBaseBackupPath(
-      tmpDir,
-      '2.39.0',
-      winMixedPath,
-      fs,
-      'win32'
-    );
+    const resolvedPrimary = asarEngine.resolveExistingBaseBackupPath(tmpDir, '2.39.0', winMixedPath, fs, 'win32');
     assert.equal(resolvedPrimary.usedLegacyFallback, false);
     assert.equal(resolvedPrimary.backupPath, primaryFile);
   } finally {
@@ -1039,14 +915,10 @@ test('断言 6: Windows 归一化小写 targetKey 与旧版大小写敏感原版
 });
 
 for (const [hostTheme, other, expected] of [
-  ['dark', 'light', 'rgb(255, 255, 255)'],
-  ['light', 'dark', 'rgb(24, 24, 24)']
+  ['dark', 'light', 'rgb(255, 255, 255)'], ['light', 'dark', 'rgb(24, 24, 24)']
 ]) {
-  test(
-    '#350: neutral ' + other + ' settings stay readable over a ' + hostTheme + ' host',
-    { timeout: 30000 },
-    async (t) => {
-      const html = settingsFixture(`
+  test('#350: neutral ' + other + ' settings stay readable over a ' + hostTheme + ' host', { timeout: 30000 }, async t => {
+    const html = settingsFixture(`
       document.documentElement.dataset.theme = document.body.dataset.theme = '${hostTheme}';
       for (const key of ['--background', '--card', '--secondary', '--input', '--muted']) {
         document.documentElement.style.setProperty(key, '${hostTheme}' === 'dark' ? '#181818' : '#ffffff');
@@ -1055,11 +927,11 @@ for (const [hostTheme, other, expected] of [
       window.__AGHostThemeConfig = { ok: true, seedsDark: {}, seedsLight: {} };
       window.contextMeterAPI.hostTheme = async () => window.__AGHostThemeConfig;
     `);
-      const harness = await launchBrowserHarness(t, html);
-      if (!harness) return;
-      try {
-        await waitForSettingsPage(harness.client);
-        const sample = await harness.client.evalJson(`
+    const harness = await launchBrowserHarness(t, html);
+    if (!harness) return;
+    try {
+      await waitForSettingsPage(harness.client);
+      const sample = await harness.client.evalJson(`
         const api = window.__AGContextMeterDebug || window.__AGContextMeter;
         document.getElementById('ag-cm-host-settings-nav').click();
         api.setThemeModeForTest('${other}');
@@ -1076,20 +948,15 @@ for (const [hostTheme, other, expected] of [
           input: css('.ag-ns-dd-trigger').backgroundColor
         };
       `);
-        assert.match(sample.border, /^#[a-f0-9]{6}$/i);
-        assert.notEqual(sample.border, other === 'light' ? '#ffffff' : '#181818');
-        assert.equal(sample.mode, other);
-        assert.equal(sample.surface, expected);
-        for (const [fg, bg] of [
-          [sample.text, sample.surface],
-          [sample.text, sample.button],
-          [sample.text, sample.input]
-        ]) {
-          assert.ok(contrastRatio(fg, bg) >= 4.5, fg + ' on ' + bg);
-        }
-      } finally {
-        await harness.cleanup();
+      assert.match(sample.border, /^#[a-f0-9]{6}$/i);
+      assert.notEqual(sample.border, other === 'light' ? '#ffffff' : '#181818');
+      assert.equal(sample.mode, other);
+      assert.equal(sample.surface, expected);
+      for (const [fg, bg] of [[sample.text, sample.surface], [sample.text, sample.button], [sample.text, sample.input]]) {
+        assert.ok(contrastRatio(fg, bg) >= 4.5, fg + ' on ' + bg);
       }
+    } finally {
+      await harness.cleanup();
     }
-  );
+  });
 }

@@ -88,10 +88,10 @@ test('R17-01: 三阶段分级账号匹配杜绝前缀串号越权并拒绝歧义
   });
   assert.equal(ambiguousPrefix.ok, false);
   assert.equal(ambiguousPrefix.code, 'ACCOUNT_AMBIGUOUS');
-  assert.deepEqual((ambiguousPrefix.candidates || []).slice().sort(), [
-    'elvis@gmail.com',
-    'elvisbeiyong123@gmail.com'
-  ]);
+  assert.deepEqual(
+    (ambiguousPrefix.candidates || []).slice().sort(),
+    ['elvis@gmail.com', 'elvisbeiyong123@gmail.com']
+  );
 
   const dupLocalMap = {
     'elvis@gmail.com': {
@@ -249,9 +249,7 @@ test('R17-01: writeSecureTokenFile 同目录随机临时文件 0o600 原子 rena
   assert.equal(path.resolve(renameOp.src), path.resolve(writeOp.p));
   assert.equal(path.resolve(renameOp.dst), path.resolve(targetFile));
 
-  const chmodBeforeRename = ops.findIndex(
-    (x) => x.op === 'chmod' && path.resolve(x.p) === path.resolve(writeOp.p) && x.mode === 0o600
-  );
+  const chmodBeforeRename = ops.findIndex((x) => x.op === 'chmod' && path.resolve(x.p) === path.resolve(writeOp.p) && x.mode === 0o600);
   const renameIdx = ops.findIndex((x) => x.op === 'rename');
   assert.ok(chmodBeforeRename >= 0 && chmodBeforeRename < renameIdx);
   assert.equal(fs.readFileSync(targetFile, 'utf8'), '{"token":"atomic-ok"}');
@@ -266,11 +264,7 @@ test('R17-01: writeSecureTokenFile 同目录随机临时文件 0o600 原子 rena
     }
   };
   assert.throws(
-    () =>
-      launcher.writeSecureTokenFile(targetFile, '{"token":"corrupt-attempt"}', {
-        _fs: failFs,
-        _platform: 'linux'
-      }),
+    () => launcher.writeSecureTokenFile(targetFile, '{"token":"corrupt-attempt"}', { _fs: failFs, _platform: 'linux' }),
     /simulated EIO/
   );
   assert.equal(fs.readFileSync(targetFile, 'utf8'), '{"token":"atomic-ok"}');
@@ -468,49 +462,36 @@ test('R17-02: recordProcessSessionBinding 与 removeProcessSessionBinding 加锁
     if (!res.ok) process.exit(2);
   `;
 
-  const spawnWorker = (pid, action) =>
-    new Promise((resolve, reject) => {
-      const child = cp.spawn(
-        process.execPath,
-        ['-e', workerScript, String(pid), action, multiDir],
-        {
-          env: { ...process.env, AG_METER_TEST_MODE: '1' },
-          windowsHide: true,
-          stdio: 'pipe'
-        }
-      );
-      let errText = '';
-      child.stderr.on('data', (d) => {
-        errText += String(d);
-      });
-      child.on('error', reject);
-      child.on('exit', (code) => {
-        if (code === 0) resolve();
-        else reject(new Error(`worker ${action} ${pid} exited ${code}: ${errText}`));
-      });
+  const spawnWorker = (pid, action) => new Promise((resolve, reject) => {
+    const child = cp.spawn(process.execPath, ['-e', workerScript, String(pid), action, multiDir], {
+      env: { ...process.env, AG_METER_TEST_MODE: '1' },
+      windowsHide: true,
+      stdio: 'pipe'
     });
+    let errText = '';
+    child.stderr.on('data', (d) => { errText += String(d); });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`worker ${action} ${pid} exited ${code}: ${errText}`));
+    });
+  });
 
   const pids = [41001, 41002, 41003, 41004, 41005, 41006];
   await Promise.all(pids.map((p) => spawnWorker(p, 'record')));
-  const multiRegAfterAdd = JSON.parse(
-    fs.readFileSync(path.join(multiDir, '.cli-process-sessions.json'), 'utf8')
-  );
+  const multiRegAfterAdd = JSON.parse(fs.readFileSync(path.join(multiDir, '.cli-process-sessions.json'), 'utf8'));
   for (const p of pids) {
     assert.equal(multiRegAfterAdd[String(p)]?.sessionId, `sess-${p}`);
   }
 
   await Promise.all([spawnWorker(41002, 'remove'), spawnWorker(41005, 'remove')]);
-  const multiRegAfterRemove = JSON.parse(
-    fs.readFileSync(path.join(multiDir, '.cli-process-sessions.json'), 'utf8')
-  );
+  const multiRegAfterRemove = JSON.parse(fs.readFileSync(path.join(multiDir, '.cli-process-sessions.json'), 'utf8'));
   assert.equal(multiRegAfterRemove['41002'], undefined);
   assert.equal(multiRegAfterRemove['41005'], undefined);
   for (const p of [41001, 41003, 41004, 41006]) {
     assert.equal(multiRegAfterRemove[String(p)]?.sessionId, `sess-${p}`);
   }
-  const strayFiles = fs
-    .readdirSync(multiDir)
-    .filter((n) => n.endsWith('.lock') || n.endsWith('.tmp'));
+  const strayFiles = fs.readdirSync(multiDir).filter((n) => n.endsWith('.lock') || n.endsWith('.tmp'));
   assert.deepEqual(strayFiles, []);
 });
 
@@ -633,11 +614,7 @@ test('R17-02: runAsWatcher 严格遵守 noProcessExit 解绑信号监听且 time
       encoding: 'utf8'
     }
   );
-  assert.equal(
-    unrefProbe.status,
-    0,
-    `timer.unref 应允许进程立即自然退出，stderr=${unrefProbe.stderr}`
-  );
+  assert.equal(unrefProbe.status, 0, `timer.unref 应允许进程立即自然退出，stderr=${unrefProbe.stderr}`);
 });
 
 test('R17-02: setTerminalTitle 完整剥离 C0、DEL 与 C1 控制符全集 [\\x00-\\x1f\\x7f-\\x9f]', () => {

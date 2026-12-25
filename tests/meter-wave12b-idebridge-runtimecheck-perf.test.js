@@ -132,18 +132,10 @@ test('W12-B-2: ide-bridge 文本快照缓存命中与 JSON/文本双缓存容量
 
   const parsesBeforeHot = ideBridge.getIdeBridgeCacheStats().jsonFiles.parses;
   assert.equal(ideBridge.readJsonFileSnapshotCached(hotJsonPath).idx, 0);
-  assert.equal(
-    ideBridge.getIdeBridgeCacheStats().jsonFiles.parses,
-    parsesBeforeHot,
-    '热键应留在 LRU 中不被误淘汰'
-  );
+  assert.equal(ideBridge.getIdeBridgeCacheStats().jsonFiles.parses, parsesBeforeHot, '热键应留在 LRU 中不被误淘汰');
 
   assert.equal(ideBridge.readJsonFileSnapshotCached(coldJsonPath).idx, 1);
-  assert.equal(
-    ideBridge.getIdeBridgeCacheStats().jsonFiles.parses,
-    parsesBeforeHot + 1,
-    '冷键被淘汰后重读应触发重新解析'
-  );
+  assert.equal(ideBridge.getIdeBridgeCacheStats().jsonFiles.parses, parsesBeforeHot + 1, '冷键被淘汰后重读应触发重新解析');
 });
 
 test('W12-B-3: ide-bridge /ide-status-summary 嵌套对象深拷贝防污染与写操作联动失效', async (t) => {
@@ -175,8 +167,7 @@ test('W12-B-3: ide-bridge /ide-status-summary 嵌套对象深拷贝防污染与�
     workspacePath: tmpDir,
     snapshotFiles: [snapFile],
     discoverLiveDaemonHubs: () => [mockHub],
-    inspectProcessCommandLines: async () =>
-      new Map([[process.pid, `agy.exe --hub --add-dir=${tmpDir}`]]),
+    inspectProcessCommandLines: async () => new Map([[process.pid, `agy.exe --hub --add-dir=${tmpDir}`]]),
     connect: async () => ({
       call: async () => ({
         trajectorySummaries: {
@@ -198,18 +189,14 @@ test('W12-B-3: ide-bridge /ide-status-summary 嵌套对象深拷贝防污染与�
     fetchQuotaSnapshotFromHost: async () => ({
       snapshot: {
         badgeText: '90%',
-        pools: [
-          {
-            poolKey: 'main',
-            title: 'Main Pool',
-            percentText: '90%',
-            remainingFraction: 0.9,
-            status: 'ok',
-            buckets: [
-              { windowKey: '5h', windowShort: '5h', percentText: '90%', remainingFraction: 0.9 }
-            ]
-          }
-        ]
+        pools: [{
+          poolKey: 'main',
+          title: 'Main Pool',
+          percentText: '90%',
+          remainingFraction: 0.9,
+          status: 'ok',
+          buckets: [{ windowKey: '5h', windowShort: '5h', percentText: '90%', remainingFraction: 0.9 }]
+        }]
       }
     }),
     getPluginSettings: () => ({}),
@@ -229,11 +216,7 @@ test('W12-B-3: ide-bridge /ide-status-summary 嵌套对象深拷贝防污染与�
   assert.equal(s2.pools[0].buckets[0].percentText, '90%', '嵌套 buckets 字段不应受外部篡改污染');
 
   await bridge.dispatch('/save-settings', { panelLanguage: 'zh-CN' });
-  assert.equal(
-    ideBridge.getIdeBridgeCacheStats().jsonFiles.size,
-    0,
-    '写路由应联动失效已配置的快照文件缓存'
-  );
+  assert.equal(ideBridge.getIdeBridgeCacheStats().jsonFiles.size, 0, '写路由应联动失效已配置的快照文件缓存');
 
   const s3 = await bridge.dispatch('/ide-status-summary', {});
   assert.equal(s3.ok, true);
@@ -318,19 +301,11 @@ test('W12-B-5: runtime-check bypassCache 穿透、clearRuntimeCheckCacheForTest 
   const envA = { PATH: 'C:\\PyA', VIRTUAL_ENV: 'C:\\venvA' };
   const envB = { PATH: 'C:\\PyA', VIRTUAL_ENV: 'C:\\venvB' };
 
-  const a1 = runtimeCheck.detectPythonRuntimeVersion({
-    platform: 'win32',
-    env: envA,
-    _spawnSync: mockSpawn
-  });
+  const a1 = runtimeCheck.detectPythonRuntimeVersion({ platform: 'win32', env: envA, _spawnSync: mockSpawn });
   assert.equal(a1.version, '3.12.1');
   assert.equal(a1.cached, false);
 
-  const a2 = runtimeCheck.detectPythonRuntimeVersion({
-    platform: 'win32',
-    env: envA,
-    _spawnSync: mockSpawn
-  });
+  const a2 = runtimeCheck.detectPythonRuntimeVersion({ platform: 'win32', env: envA, _spawnSync: mockSpawn });
   assert.equal(a2.version, '3.12.1');
   assert.equal(a2.cached, true);
   assert.equal(count, 1);
@@ -345,11 +320,7 @@ test('W12-B-5: runtime-check bypassCache 穿透、clearRuntimeCheckCacheForTest 
   assert.equal(aBypass.cached, false);
   assert.equal(count, 2);
 
-  const b1 = runtimeCheck.detectPythonRuntimeVersion({
-    platform: 'win32',
-    env: envB,
-    _spawnSync: mockSpawn
-  });
+  const b1 = runtimeCheck.detectPythonRuntimeVersion({ platform: 'win32', env: envB, _spawnSync: mockSpawn });
   assert.equal(b1.version, '3.12.3');
   assert.equal(b1.cached, false);
   assert.equal(count, 3);
@@ -360,11 +331,7 @@ test('W12-B-5: runtime-check bypassCache 穿透、clearRuntimeCheckCacheForTest 
   assert.equal(clearedStats.hits, 0);
   assert.equal(clearedStats.misses, 0);
 
-  const a3 = runtimeCheck.detectPythonRuntimeVersion({
-    platform: 'win32',
-    env: envA,
-    _spawnSync: mockSpawn
-  });
+  const a3 = runtimeCheck.detectPythonRuntimeVersion({ platform: 'win32', env: envA, _spawnSync: mockSpawn });
   assert.equal(a3.version, '3.12.4');
   assert.equal(a3.cached, false);
   assert.equal(count, 4);
@@ -376,9 +343,7 @@ test('W12-B-6: runtime-check 缓存容量 64 有界 LRU 淘汰与瞬态超时不
 
   const okSpawn = () => ({ status: 0, stdout: 'v22.14.0\n', stderr: '' });
   for (let i = 0; i < 80; i++) {
-    const res = runtimeCheck.probeRuntimeCommandVersion(`node-tool-${i}`, ['-v'], {
-      _spawnSync: okSpawn
-    });
+    const res = runtimeCheck.probeRuntimeCommandVersion(`node-tool-${i}`, ['-v'], { _spawnSync: okSpawn });
     assert.equal(res.ok, true);
   }
 
@@ -420,27 +385,15 @@ test('W12-B-7: 静态与动态 windowsHide: true 及安全 timeout 守卫', (t) 
   const runtimeSpawnCalls = runtimeSrc.match(/spawnSyncFn?\s*\([\s\S]{0,260}?\}\s*\)/g) || [];
   assert.ok(runtimeSpawnCalls.length >= 1, 'lib/runtime-check.js 应存在受控 spawnSync 调用');
   for (const snippet of runtimeSpawnCalls) {
-    assert.match(
-      snippet,
-      /windowsHide\s*:\s*true/,
-      'runtime-check 子进程调用必须显式设置 windowsHide: true'
-    );
+    assert.match(snippet, /windowsHide\s*:\s*true/, 'runtime-check 子进程调用必须显式设置 windowsHide: true');
     assert.match(snippet, /timeout\s*:/, 'runtime-check 子进程调用必须显式设置 timeout');
   }
-  assert.equal(
-    /\bexecFileSync\s*\(/.test(runtimeSrc),
-    false,
-    'runtime-check 不应存在未受控的 execFileSync 调用'
-  );
+  assert.equal(/\bexecFileSync\s*\(/.test(runtimeSrc), false, 'runtime-check 不应存在未受控的 execFileSync 调用');
 
   const bridgeExecCalls = ideBridgeSrc.match(/execFile\s*\([\s\S]{0,360}?\}/g) || [];
   assert.ok(bridgeExecCalls.length >= 2, 'lib/ide-bridge.js 应覆盖 win32 与 POSIX 进程检查');
   for (const snippet of bridgeExecCalls) {
-    assert.match(
-      snippet,
-      /windowsHide\s*:\s*true/,
-      'ide-bridge 子进程调用必须显式设置 windowsHide: true'
-    );
+    assert.match(snippet, /windowsHide\s*:\s*true/, 'ide-bridge 子进程调用必须显式设置 windowsHide: true');
     assert.match(snippet, /timeout\s*:/, 'ide-bridge 子进程调用必须显式设置 timeout');
   }
 
@@ -450,21 +403,9 @@ test('W12-B-7: 静态与动态 windowsHide: true 及安全 timeout 守卫', (t) 
     return { status: 0, stdout: 'v22.14.0\n', stderr: '' };
   };
 
-  runtimeCheck.probeRuntimeCommandVersion('node-t-low', ['-v'], {
-    timeoutMs: 10,
-    bypassCache: true,
-    _spawnSync: captureSpawn
-  });
-  runtimeCheck.probeRuntimeCommandVersion('node-t-high', ['-v'], {
-    timeoutMs: 999999,
-    bypassCache: true,
-    _spawnSync: captureSpawn
-  });
-  runtimeCheck.probeRuntimeCommandVersion('node-t-nan', ['-v'], {
-    timeoutMs: NaN,
-    bypassCache: true,
-    _spawnSync: captureSpawn
-  });
+  runtimeCheck.probeRuntimeCommandVersion('node-t-low', ['-v'], { timeoutMs: 10, bypassCache: true, _spawnSync: captureSpawn });
+  runtimeCheck.probeRuntimeCommandVersion('node-t-high', ['-v'], { timeoutMs: 999999, bypassCache: true, _spawnSync: captureSpawn });
+  runtimeCheck.probeRuntimeCommandVersion('node-t-nan', ['-v'], { timeoutMs: NaN, bypassCache: true, _spawnSync: captureSpawn });
 
   assert.equal(observedOpts.length, 3);
   assert.equal(observedOpts[0].windowsHide, true);
@@ -476,7 +417,11 @@ test('W12-B-7: 静态与动态 windowsHide: true 及安全 timeout 守卫', (t) 
 });
 
 test('W12-B-8: 零永久禁用词守卫（ide-bridge.js、runtime-check.js 与 W12-B 单测）', () => {
-  const forbiddenTerms = ['\u9a7e\u9a76\u8231', 'cock' + 'pit', '\u5723\u8bde'];
+  const forbiddenTerms = [
+    '\u9a7e\u9a76\u8231',
+    'cock' + 'pit',
+    '\u5723\u8bde'
+  ];
   const filesToScan = [
     path.join(__dirname, '..', 'lib', 'ide-bridge.js'),
     path.join(__dirname, '..', 'lib', 'runtime-check.js'),

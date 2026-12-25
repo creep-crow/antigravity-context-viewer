@@ -9,34 +9,19 @@ const http = require('node:http');
 const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const {
-  CdpClient,
-  findBrowserExecutable,
-  waitForPageReady,
-  CURRENT_PKG_VERSION
-} = require('./host-settings-browser-fixture');
+const { CdpClient, findBrowserExecutable, waitForPageReady, CURRENT_PKG_VERSION } = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
 const RENDERER_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
 const I18N_RUNTIME_CODE = fs.readFileSync(path.join(ROOT, 'i18n', 'i18n-runtime.js'), 'utf8');
-const SRC_I18N_RUNTIME_CODE = fs.readFileSync(
-  path.join(ROOT, 'src', 'i18n', 'i18n-runtime.js'),
-  'utf8'
-);
+const SRC_I18N_RUNTIME_CODE = fs.readFileSync(path.join(ROOT, 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
 const I18N_DICT = JSON.parse(fs.readFileSync(path.join(ROOT, 'i18n', 'zh-CN.json'), 'utf8'));
 
 function parseRgb(str) {
-  const m = String(str || '').match(
-    /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i
-  );
+  const m = String(str || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
   if (!m) return null;
-  return {
-    r: Number(m[1]),
-    g: Number(m[2]),
-    b: Number(m[3]),
-    a: m[4] === undefined ? 1 : Number(m[4])
-  };
+  return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
 }
 
 async function launchPage(t, html, opts = {}) {
@@ -46,11 +31,7 @@ async function launchPage(t, html, opts = {}) {
     return null;
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-pro3189-typo-'));
-  t.after(() => {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
-  });
+  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
 
   const server = http.createServer((req, res) => {
     if (req.url === '/meter-core.js') {
@@ -89,31 +70,25 @@ async function launchPage(t, html, opts = {}) {
     chromeEnv.HOME = sysHome;
   }
 
-  const proc = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--disable-sync',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${tmpDir}`,
-      `--window-size=${winW},${winH}`,
-      targetUrl
-    ],
-    { stdio: 'ignore', windowsHide: true, env: chromeEnv }
-  );
+  const proc = spawn(browser, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--disable-sync',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${tmpDir}`,
+    `--window-size=${winW},${winH}`,
+    targetUrl
+  ], { stdio: 'ignore', windowsHide: true, env: chromeEnv });
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      try {
-        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
-      } catch {}
+      try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { }
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -124,35 +99,19 @@ async function launchPage(t, html, opts = {}) {
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const dbgPort = Number(
-        fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-      );
+      const dbgPort = Number(fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
       if (!dbgPort) continue;
-      const tabs = await (
-        await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })
-      ).json();
-      const tab = tabs.find(
-        (entry) => entry.type === 'page' && String(entry.url || '').startsWith(baseUrl)
-      );
+      const tabs = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
+      const tab = tabs.find((entry) => entry.type === 'page' && String(entry.url || '').startsWith(baseUrl));
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch {}
+    } catch { }
   }
   if (!cdp) throw new Error('Chromium did not expose DevToolsActivePort in time');
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: winW,
-    height: winH,
-    deviceScaleFactor: 1,
-    mobile: false
-  });
-  await waitForPageReady(
-    cdp,
-    opts.readyExpr ||
-      'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)',
-    12000
-  );
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: winW, height: winH, deviceScaleFactor: 1, mobile: false });
+  await waitForPageReady(cdp, opts.readyExpr || 'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)', 12000);
   return { cdp, evaluate: (expr) => cdp.evaluate(expr) };
 }
 
@@ -263,12 +222,9 @@ function buildMockApiScript(cid, extraSettings = {}) {
   `;
 }
 
-test(
-  '1A. 初始 panelDockMode/dockPosition="top" + 无 toggle-aux-sidebar：点击 #ag-overview-mode-toggle-btn 强制切入挤压右侧边栏，收起 overview-panel，绝不浮窗覆盖对话',
-  { timeout: 60000 },
-  async (t) => {
-    const cid = '31890101-3189-4189-8189-318900000101';
-    const html = `<!doctype html>
+test('1A. 初始 panelDockMode/dockPosition="top" + 无 toggle-aux-sidebar：点击 #ag-overview-mode-toggle-btn 强制切入挤压右侧边栏，收起 overview-panel，绝不浮窗覆盖对话', { timeout: 60000 }, async (t) => {
+  const cid = '31890101-3189-4189-8189-318900000101';
+  const html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -320,10 +276,10 @@ test(
 </body>
 </html>`;
 
-    const page = await launchPage(t, html, { cid });
-    if (!page) return;
+  const page = await launchPage(t, html, { cid });
+  if (!page) return;
 
-    const res = await page.evaluate(`(async () => {
+  const res = await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     api.syncOverviewModeToggleForTest();
     await new Promise((r) => setTimeout(r, 120));
@@ -372,49 +328,29 @@ test(
     };
   })()`);
 
-    assert.equal(res.displayMode, 'full');
-    assert.equal(res.hostDock, 'aux', '点击切换完整模式后 host data-dock 必须无条件强制为 aux');
-    assert.equal(
-      res.hostPanelDockMode,
-      'aux',
-      '点击切换完整模式后 data-panel-dock-mode 必须强制为 aux'
-    );
-    assert.equal(res.panelHidden, false, '完整面板必须打开可见');
-    assert.equal(res.panelDockedAttr, 'true', '#panel 必须处于侧栏停靠态而非浮窗');
-    assert.notEqual(res.hostPosition, 'fixed', '右侧挤压槽下 host 不得为 position: fixed');
-    assert.notEqual(res.panelPosition, 'fixed', '#panel 不得以 position: fixed 浮窗覆盖对话');
-    assert.equal(
-      res.pinnedDockExists,
-      true,
-      '无原生 aux 按钮时必须挂载右侧挤压槽 pinnedAuxFallbackDock'
-    );
-    assert.equal(res.pinnedDockMode, 'flex-sibling', '挤压槽必须作为 flex-sibling 挤压对话列');
-    assert.equal(res.pinnedDockPosition, 'relative', '挤压槽必须为 relative 布局流而非 fixed 浮窗');
-    assert.equal(res.hostInsidePinnedDock, true, '完整面板必须挂载在右侧挤压槽内部');
-    assert.equal(res.overviewHidden, true, '切入完整模式落入挤压右栏前必须收起空的 overview-panel');
-    assert.equal(res.overviewToggleClicks, 1, '应点击一次原生 overview 按钮将其收起');
-    assert.ok(res.panelWidth >= 280, `右侧完整面板宽度应正常展开，实测 ${res.panelWidth}`);
-    assert.equal(
-      res.panelOverlapsChat,
-      false,
-      `完整面板左缘 (${res.panelLeft}) 绝不得覆盖主对话右缘 (${res.chatAfterRight})`
-    );
-    assert.equal(
-      res.persistedAux,
-      true,
-      '必须将 panelDockMode="aux" 与 dockPosition="aux" 异步持久化'
-    );
-    assert.equal(res.lsPanelDockMode, 'aux');
-    assert.equal(res.lsDockPos, 'aux');
-  }
-);
+  assert.equal(res.displayMode, 'full');
+  assert.equal(res.hostDock, 'aux', '点击切换完整模式后 host data-dock 必须无条件强制为 aux');
+  assert.equal(res.hostPanelDockMode, 'aux', '点击切换完整模式后 data-panel-dock-mode 必须强制为 aux');
+  assert.equal(res.panelHidden, false, '完整面板必须打开可见');
+  assert.equal(res.panelDockedAttr, 'true', '#panel 必须处于侧栏停靠态而非浮窗');
+  assert.notEqual(res.hostPosition, 'fixed', '右侧挤压槽下 host 不得为 position: fixed');
+  assert.notEqual(res.panelPosition, 'fixed', '#panel 不得以 position: fixed 浮窗覆盖对话');
+  assert.equal(res.pinnedDockExists, true, '无原生 aux 按钮时必须挂载右侧挤压槽 pinnedAuxFallbackDock');
+  assert.equal(res.pinnedDockMode, 'flex-sibling', '挤压槽必须作为 flex-sibling 挤压对话列');
+  assert.equal(res.pinnedDockPosition, 'relative', '挤压槽必须为 relative 布局流而非 fixed 浮窗');
+  assert.equal(res.hostInsidePinnedDock, true, '完整面板必须挂载在右侧挤压槽内部');
+  assert.equal(res.overviewHidden, true, '切入完整模式落入挤压右栏前必须收起空的 overview-panel');
+  assert.equal(res.overviewToggleClicks, 1, '应点击一次原生 overview 按钮将其收起');
+  assert.ok(res.panelWidth >= 280, `右侧完整面板宽度应正常展开，实测 ${res.panelWidth}`);
+  assert.equal(res.panelOverlapsChat, false, `完整面板左缘 (${res.panelLeft}) 绝不得覆盖主对话右缘 (${res.chatAfterRight})`);
+  assert.equal(res.persistedAux, true, '必须将 panelDockMode="aux" 与 dockPosition="aux" 异步持久化');
+  assert.equal(res.lsPanelDockMode, 'aux');
+  assert.equal(res.lsDockPos, 'aux');
+});
 
-test(
-  '1B. 初始 panelDockMode="top" + 存在 toggle-aux-sidebar 与打开的 overview-panel：点击切完整先收起 overview-panel 并直接挂进原生 aux 右栏',
-  { timeout: 60000 },
-  async (t) => {
-    const cid = '31890102-3189-4189-8189-318900000102';
-    const html = `<!doctype html>
+test('1B. 初始 panelDockMode="top" + 存在 toggle-aux-sidebar 与打开的 overview-panel：点击切完整先收起 overview-panel 并直接挂进原生 aux 右栏', { timeout: 60000 }, async (t) => {
+  const cid = '31890102-3189-4189-8189-318900000102';
+  const html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -480,10 +416,10 @@ test(
 </body>
 </html>`;
 
-    const page = await launchPage(t, html, { cid });
-    if (!page) return;
+  const page = await launchPage(t, html, { cid });
+  if (!page) return;
 
-    const res = await page.evaluate(`(async () => {
+  const res = await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     api.syncOverviewModeToggleForTest();
     await new Promise((r) => setTimeout(r, 100));
@@ -506,24 +442,16 @@ test(
     };
   })()`);
 
-    assert.deepEqual(
-      res.events,
-      ['close-overview', 'open-aux'],
-      '存在 toggle-aux-sidebar 时必须先收起 overview-panel 再展开原生 aux 右栏'
-    );
-    assert.equal(res.overviewHidden, true, 'overview-panel 必须已收起避免双右栏叠排');
-    assert.equal(res.mountedInNativeAux, true, '完整面板必须挂载进原生 aux 右侧边栏');
-    assert.equal(res.hostDock, 'aux');
-    assert.equal(res.panelHidden, false);
-    assert.equal(res.panelOverlapsChat, false, '完整面板绝不得覆盖主对话区域');
-  }
-);
+  assert.deepEqual(res.events, ['close-overview', 'open-aux'], '存在 toggle-aux-sidebar 时必须先收起 overview-panel 再展开原生 aux 右栏');
+  assert.equal(res.overviewHidden, true, 'overview-panel 必须已收起避免双右栏叠排');
+  assert.equal(res.mountedInNativeAux, true, '完整面板必须挂载进原生 aux 右侧边栏');
+  assert.equal(res.hostDock, 'aux');
+  assert.equal(res.panelHidden, false);
+  assert.equal(res.panelOverlapsChat, false, '完整面板绝不得覆盖主对话区域');
+});
 
-test(
-  '2. 设置侧栏外层 14px 纯白包装 + 内层 11.5px 暗灰 span：#ag-cm-host-settings-group-header 精准采样内层字号与暗灰颜色，并校验无内层小字号护栏',
-  { timeout: 60000 },
-  async (t) => {
-    const html = `<!DOCTYPE html>
+test('2. 设置侧栏外层 14px 纯白包装 + 内层 11.5px 暗灰 span：#ag-cm-host-settings-group-header 精准采样内层字号与暗灰颜色，并校验无内层小字号护栏', { timeout: 60000 }, async (t) => {
+  const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -597,13 +525,13 @@ test(
 </body>
 </html>`;
 
-    const page = await launchPage(t, html, {
-      rawRoot: true,
-      readyExpr: `Boolean(document.getElementById('ag-cm-host-settings-group-header') && document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-accounts-nav') && document.getElementById('ag-cm-host-settings-models-nav') && document.getElementById('ag-cm-host-settings-usage-billing-nav'))`
-    });
-    if (!page) return;
+  const page = await launchPage(t, html, {
+    rawRoot: true,
+    readyExpr: `Boolean(document.getElementById('ag-cm-host-settings-group-header') && document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-accounts-nav') && document.getElementById('ag-cm-host-settings-models-nav') && document.getElementById('ag-cm-host-settings-usage-billing-nav'))`
+  });
+  if (!page) return;
 
-    const audit = await page.evaluate(`(() => {
+  const audit = await page.evaluate(`(() => {
     const hdr = document.getElementById('ag-cm-host-settings-group-header');
     const sysOuter = document.getElementById('native-sys-hdr');
     const sysInner = document.getElementById('native-sys-hdr-inner');
@@ -627,29 +555,17 @@ test(
     };
   })()`);
 
-    assert.equal(audit.text, 'Context Viewer');
-    assert.equal(audit.outerFontSize, '14px', '夹具外层 div 必须为 14px');
-    assert.equal(audit.outerColor, 'rgb(255, 255, 255)', '夹具外层 div 必须为亮白');
-    assert.equal(audit.hdrFontSize, '11.5px', '分组标题必须精准采样内层 11.5px，绝不变 14px 大字');
-    assert.equal(
-      audit.hdrColor,
-      'rgb(150, 150, 158)',
-      '分组标题必须精准采样内层暗灰 rgb(150, 150, 158)，绝不变亮白'
-    );
-    assert.equal(
-      audit.hdrPaddingLeft,
-      audit.outerPaddingLeft,
-      '盒模型左侧 padding 仍从外层容器采样对齐'
-    );
-    for (const sz of audit.navBtnSizes) {
-      assert.equal(
-        sz,
-        '13.5px',
-        '4 个插件菜单按钮字号必须对齐原生菜单按钮 13.5px 且不污染分组标题'
-      );
-    }
+  assert.equal(audit.text, 'Context Viewer');
+  assert.equal(audit.outerFontSize, '14px', '夹具外层 div 必须为 14px');
+  assert.equal(audit.outerColor, 'rgb(255, 255, 255)', '夹具外层 div 必须为亮白');
+  assert.equal(audit.hdrFontSize, '11.5px', '分组标题必须精准采样内层 11.5px，绝不变 14px 大字');
+  assert.equal(audit.hdrColor, 'rgb(150, 150, 158)', '分组标题必须精准采样内层暗灰 rgb(150, 150, 158)，绝不变亮白');
+  assert.equal(audit.hdrPaddingLeft, audit.outerPaddingLeft, '盒模型左侧 padding 仍从外层容器采样对齐');
+  for (const sz of audit.navBtnSizes) {
+    assert.equal(sz, '13.5px', '4 个插件菜单按钮字号必须对齐原生菜单按钮 13.5px 且不污染分组标题');
+  }
 
-    const guardrailAudit = await page.evaluate(`(async () => {
+  const guardrailAudit = await page.evaluate(`(async () => {
     const sysOuter = document.getElementById('native-sys-hdr');
     sysOuter.innerHTML = '系统';
     sysOuter.style.fontSize = '14px';
@@ -662,23 +578,16 @@ test(
     const cs = getComputedStyle(hdr);
     return { fontSize: cs.fontSize, fontWeight: cs.fontWeight, color: cs.color };
   })()`);
-    assert.equal(guardrailAudit.fontSize, '11.5px', '无内层小字号时字号护栏必须强制回退 11.5px');
-    assert.equal(guardrailAudit.fontWeight, '500', '字号护栏回退字重必须为 500');
-    const guardRgb = parseRgb(guardrailAudit.color);
-    assert.ok(
-      guardRgb && Math.max(guardRgb.r, guardRgb.g, guardRgb.b) <= 220,
-      `深色模式亮白护栏必须收敛为暗灰而非纯白，实测 ${guardrailAudit.color}`
-    );
-  }
-);
+  assert.equal(guardrailAudit.fontSize, '11.5px', '无内层小字号时字号护栏必须强制回退 11.5px');
+  assert.equal(guardrailAudit.fontWeight, '500', '字号护栏回退字重必须为 500');
+  const guardRgb = parseRgb(guardrailAudit.color);
+  assert.ok(guardRgb && Math.max(guardRgb.r, guardRgb.g, guardRgb.b) <= 220, `深色模式亮白护栏必须收敛为暗灰而非纯白，实测 ${guardrailAudit.color}`);
+});
 
-test(
-  '3. 宿主字体族 --ag-host-font-family 正确同步注入主面板 ShadowDOM 与精简面板根容器，并开启抗锯齿平滑',
-  { timeout: 60000 },
-  async (t) => {
-    const cid = '31890301-3189-4189-8189-318900000301';
-    const customHostFont = '"CustomHostNativeFont", "Segoe UI", sans-serif';
-    const html = `<!doctype html>
+test('3. 宿主字体族 --ag-host-font-family 正确同步注入主面板 ShadowDOM 与精简面板根容器，并开启抗锯齿平滑', { timeout: 60000 }, async (t) => {
+  const cid = '31890301-3189-4189-8189-318900000301';
+  const customHostFont = '"CustomHostNativeFont", "Segoe UI", sans-serif';
+  const html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -707,10 +616,10 @@ test(
 </body>
 </html>`;
 
-    const page = await launchPage(t, html, { cid });
-    if (!page) return;
+  const page = await launchPage(t, html, { cid });
+  if (!page) return;
 
-    const fontAudit = await page.evaluate(`(async () => {
+  const fontAudit = await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     api.setDisplayMode('compact', { persist: false });
     await new Promise((r) => setTimeout(r, 180));
@@ -753,61 +662,20 @@ test(
     };
   })()`);
 
-    assert.match(fontAudit.bodyFont, /CustomHostNativeFont/);
-    assert.match(
-      fontAudit.hostVar,
-      /CustomHostNativeFont/,
-      '#ag-context-meter 宿主元素必须写入 --ag-host-font-family'
-    );
-    assert.match(
-      fontAudit.rootVar,
-      /CustomHostNativeFont/,
-      'documentElement 必须写入 --ag-host-font-family'
-    );
-    assert.match(
-      fontAudit.compactVar,
-      /CustomHostNativeFont/,
-      '精简面板根容器 #ag-compact-right-pane-root 必须写入 --ag-host-font-family'
-    );
-    assert.match(
-      fontAudit.hostComputedFont,
-      /CustomHostNativeFont/,
-      '主面板 ShadowDOM 宿主计算字体必须优先继承宿主字体'
-    );
-    assert.match(
-      fontAudit.compactComputedFont,
-      /CustomHostNativeFont/,
-      '精简面板计算字体必须优先继承宿主字体'
-    );
-    assert.match(
-      fontAudit.fspComputedFont,
-      /CustomHostNativeFont/,
-      'FSP 完整面板卡片计算字体必须优先继承宿主字体'
-    );
-    assert.equal(
-      fontAudit.hostSmoothing,
-      'antialiased',
-      '主面板 ShadowDOM 宿主必须启用 -webkit-font-smoothing: antialiased'
-    );
-    assert.equal(
-      fontAudit.compactSmoothing,
-      'antialiased',
-      '精简面板根容器必须启用 -webkit-font-smoothing: antialiased'
-    );
-    assert.match(
-      fontAudit.updatedHostVar,
-      /UpdatedNativeFont/,
-      '主题同步时必须重新同步更新宿主字体族'
-    );
-  }
-);
+  assert.match(fontAudit.bodyFont, /CustomHostNativeFont/);
+  assert.match(fontAudit.hostVar, /CustomHostNativeFont/, '#ag-context-meter 宿主元素必须写入 --ag-host-font-family');
+  assert.match(fontAudit.rootVar, /CustomHostNativeFont/, 'documentElement 必须写入 --ag-host-font-family');
+  assert.match(fontAudit.compactVar, /CustomHostNativeFont/, '精简面板根容器 #ag-compact-right-pane-root 必须写入 --ag-host-font-family');
+  assert.match(fontAudit.hostComputedFont, /CustomHostNativeFont/, '主面板 ShadowDOM 宿主计算字体必须优先继承宿主字体');
+  assert.match(fontAudit.compactComputedFont, /CustomHostNativeFont/, '精简面板计算字体必须优先继承宿主字体');
+  assert.match(fontAudit.fspComputedFont, /CustomHostNativeFont/, 'FSP 完整面板卡片计算字体必须优先继承宿主字体');
+  assert.equal(fontAudit.hostSmoothing, 'antialiased', '主面板 ShadowDOM 宿主必须启用 -webkit-font-smoothing: antialiased');
+  assert.equal(fontAudit.compactSmoothing, 'antialiased', '精简面板根容器必须启用 -webkit-font-smoothing: antialiased');
+  assert.match(fontAudit.updatedHostVar, /UpdatedNativeFont/, '主题同步时必须重新同步更新宿主字体族');
+});
 
 test('4. 客户端汉化运行时：设置侧栏分组标题 "System" 译为「系统」，主题选择器选项 "System" 仍译为「跟随系统」', () => {
-  assert.equal(
-    I18N_RUNTIME_CODE,
-    SRC_I18N_RUNTIME_CODE,
-    'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须保持严格一致'
-  );
+  assert.equal(I18N_RUNTIME_CODE, SRC_I18N_RUNTIME_CODE, 'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须保持严格一致');
 
   class MiniNode {
     constructor(nodeType, tagOrVal) {
@@ -823,20 +691,14 @@ test('4. 客户端汉化运行时：设置侧栏分组标题 "System" 译为「�
       this.parentElement = null;
       this.parentNode = null;
     }
-    get children() {
-      return (this.childNodes || []).filter((c) => c.nodeType === 1);
-    }
-    get childElementCount() {
-      return this.children.length;
-    }
-    get firstChild() {
-      return this.childNodes?.[0] || null;
-    }
+    get children() { return (this.childNodes || []).filter((c) => c.nodeType === 1); }
+    get childElementCount() { return this.children.length; }
+    get firstChild() { return this.childNodes?.[0] || null; }
     get nextSibling() {
       const p = this.parentNode;
       if (!p || !p.childNodes) return null;
       const i = p.childNodes.indexOf(this);
-      return i >= 0 ? p.childNodes[i + 1] || null : null;
+      return i >= 0 ? (p.childNodes[i + 1] || null) : null;
     }
     get previousSibling() {
       const p = this.parentNode;
@@ -848,21 +710,11 @@ test('4. 客户端汉化运行时：设置侧栏分组标题 "System" 译为「�
       if (this.nodeType === 3) return this.nodeValue;
       return this.childNodes.map((c) => c.textContent).join('');
     }
-    get className() {
-      return this.attrs?.get('class') || '';
-    }
-    get id() {
-      return this.attrs?.get('id') || '';
-    }
-    setAttribute(k, v) {
-      this.attrs.set(String(k), String(v));
-    }
-    getAttribute(k) {
-      return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
-    }
-    hasAttribute(k) {
-      return this.attrs.has(String(k));
-    }
+    get className() { return this.attrs?.get('class') || ''; }
+    get id() { return this.attrs?.get('id') || ''; }
+    setAttribute(k, v) { this.attrs.set(String(k), String(v)); }
+    getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; }
+    hasAttribute(k) { return this.attrs.has(String(k)); }
     appendChild(ch) {
       ch.parentNode = this;
       ch.parentElement = this.nodeType === 1 ? this : null;
@@ -870,10 +722,7 @@ test('4. 客户端汉化运行时：设置侧栏分组标题 "System" 译为「�
       return ch;
     }
     closest(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       let cur = this;
       while (cur && cur.nodeType === 1) {
         for (const p of parts) {
@@ -945,16 +794,8 @@ test('4. 客户端汉化运行时：设置侧栏分组标题 "System" 译为「�
   sandbox.globalThis = sandbox;
   vm.runInNewContext(I18N_RUNTIME_CODE, sandbox, { filename: 'i18n-runtime.js' });
 
-  assert.equal(
-    sysHeaderSpan.textContent,
-    '系统',
-    '设置弹窗左侧导航栏分组标题 "System" 必须译为「系统」'
-  );
-  assert.equal(
-    optSystem.textContent,
-    '跟随系统',
-    '外观主题选择器中的 "System" 必须保留译为「跟随系统」'
-  );
+  assert.equal(sysHeaderSpan.textContent, '系统', '设置弹窗左侧导航栏分组标题 "System" 必须译为「系统」');
+  assert.equal(optSystem.textContent, '跟随系统', '外观主题选择器中的 "System" 必须保留译为「跟随系统」');
   assert.equal(optLight.textContent, '浅色');
   assert.equal(optDark.textContent, '深色');
 });

@@ -37,29 +37,24 @@ function createIsolatedRehydrateEnv(prefix) {
 function postLoopback(port, reqPath, body = '{}') {
   return new Promise((resolve, reject) => {
     const payload = typeof body === 'string' ? body : JSON.stringify(body);
-    const req = http.request(
-      {
-        hostname: '127.0.0.1',
-        port,
-        path: reqPath,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': String(Buffer.byteLength(payload)),
-          Connection: 'close'
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (chunk) => chunks.push(chunk));
-        res.on('end', () =>
-          resolve({
-            status: res.statusCode,
-            body: Buffer.concat(chunks).toString('utf8')
-          })
-        );
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: reqPath,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': String(Buffer.byteLength(payload)),
+        Connection: 'close'
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolve({
+        status: res.statusCode,
+        body: Buffer.concat(chunks).toString('utf8')
+      }));
+    });
     req.on('error', reject);
     req.end(payload);
   });
@@ -85,23 +80,21 @@ test('R25-03.1: directHttpAgent 在 closeServerOnly 销毁置空并在重启代�
   const upstream = http.createServer((req, res) => {
     req.resume();
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        models: {
-          'gemini-neon': {
-            displayName: 'Gemini Neon',
-            maxTokens: 1000000,
-            modelExperiments: {
-              experiments: {
-                CASCADE_USE_EXPERIMENT_CHECKPOINTER: {
-                  stringValue: JSON.stringify({ max_token_limit: '512000' })
-                }
+    res.end(JSON.stringify({
+      models: {
+        'gemini-neon': {
+          displayName: 'Gemini Neon',
+          maxTokens: 1000000,
+          modelExperiments: {
+            experiments: {
+              CASCADE_USE_EXPERIMENT_CHECKPOINTER: {
+                stringValue: JSON.stringify({ max_token_limit: '512000' })
               }
             }
           }
         }
-      })
-    );
+      }
+    }));
   });
   await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const upstreamPort = upstream.address().port;
@@ -122,12 +115,7 @@ test('R25-03.1: directHttpAgent 在 closeServerOnly 销毁置空并在重启代�
   };
 
   http.request = function wrappedHttpRequest(opts, cb) {
-    if (
-      opts &&
-      Number(opts.port) === upstreamPort &&
-      opts.agent &&
-      typeof opts.agent === 'object'
-    ) {
+    if (opts && Number(opts.port) === upstreamPort && opts.agent && typeof opts.agent === 'object') {
       trackAgentDestroy(opts.agent);
       capturedAgents.push(opts.agent);
     }
@@ -153,8 +141,7 @@ test('R25-03.1: directHttpAgent 在 closeServerOnly 销毁置空并在重启代�
     assert.equal(res1.status, 200);
     const parsedRes1 = JSON.parse(res1.body);
     const limit1 = JSON.parse(
-      parsedRes1.models['gemini-neon'].modelExperiments.experiments
-        .CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
+      parsedRes1.models['gemini-neon'].modelExperiments.experiments.CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
     ).max_token_limit;
     assert.equal(String(limit1), '720000');
     assert.equal(capturedAgents.length, 1);
@@ -182,8 +169,7 @@ test('R25-03.1: directHttpAgent 在 closeServerOnly 销毁置空并在重启代�
     assert.equal(res2.status, 200);
     const parsedRes2 = JSON.parse(res2.body);
     const limit2 = JSON.parse(
-      parsedRes2.models['gemini-neon'].modelExperiments.experiments
-        .CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
+      parsedRes2.models['gemini-neon'].modelExperiments.experiments.CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
     ).max_token_limit;
     assert.equal(String(limit2), '680000');
     assert.equal(capturedAgents.length, 2);
@@ -218,41 +204,26 @@ test('R25-03.2: directHttpsAgent 在停用重建代理周期中销毁置空并�
   };
 
   https.request = function wrappedHttpsRequest(opts, cb) {
-    if (
-      opts &&
-      opts.hostname === '127.0.0.1' &&
-      Number(opts.port) === 65432 &&
-      opts.agent &&
-      typeof opts.agent === 'object'
-    ) {
+    if (opts && opts.hostname === '127.0.0.1' && Number(opts.port) === 65432 && opts.agent && typeof opts.agent === 'object') {
       trackAgentDestroy(opts.agent);
       capturedHttpsAgents.push(opts.agent);
       const fakeReq = new EventEmitter();
       fakeReq.destroyed = false;
       fakeReq.setTimeout = () => fakeReq;
       fakeReq.write = () => true;
-      fakeReq.destroy = () => {
-        fakeReq.destroyed = true;
-      };
+      fakeReq.destroy = () => { fakeReq.destroyed = true; };
       fakeReq.end = () => {
         const fakeRes = new EventEmitter();
         fakeRes.statusCode = 200;
         fakeRes.headers = { 'content-type': 'application/json' };
         fakeRes.destroyed = false;
-        fakeRes.destroy = () => {
-          fakeRes.destroyed = true;
-        };
+        fakeRes.destroy = () => { fakeRes.destroyed = true; };
         fakeRes.resume = () => {};
         setImmediate(() => {
           if (typeof cb === 'function') cb(fakeRes);
-          fakeRes.emit(
-            'data',
-            Buffer.from(
-              JSON.stringify({
-                models: { 'gemini-neon': { maxTokens: 1000000 } }
-              })
-            )
-          );
+          fakeRes.emit('data', Buffer.from(JSON.stringify({
+            models: { 'gemini-neon': { maxTokens: 1000000 } }
+          })));
           fakeRes.emit('end');
           fakeReq.emit('close');
         });
@@ -353,12 +324,7 @@ test('R25-03.3: probeUpstream 在成功、5xx 失败与超时场景下统一销�
   const tunnelAgents = [];
   const origHttpRequest = http.request;
   http.request = function spyProbeHttpRequest(opts, cb) {
-    if (
-      opts &&
-      Number(opts.port) === upstreamPort &&
-      opts.agent &&
-      typeof opts.agent === 'object'
-    ) {
+    if (opts && Number(opts.port) === upstreamPort && opts.agent && typeof opts.agent === 'object') {
       const record = { agent: opts.agent, destroyCalls: 0, tunneledSocket: null };
       const origCreateConnection = opts.agent.createConnection.bind(opts.agent);
       opts.agent.createConnection = (...args) => {
@@ -415,12 +381,8 @@ test('R25-03.3: probeUpstream 在成功、5xx 失败与超时场景下统一销�
   } finally {
     http.request = origHttpRequest;
     for (const pair of connectSockets) {
-      try {
-        pair.clientSocket.destroy();
-      } catch {}
-      try {
-        pair.remoteSocket.destroy();
-      } catch {}
+      try { pair.clientSocket.destroy(); } catch {}
+      try { pair.remoteSocket.destroy(); } catch {}
     }
     await proxy.stop().catch(() => {});
     await new Promise((resolve) => connectProxy.close(resolve));
@@ -440,69 +402,51 @@ test('R25-04.1: 关闭防沉默叮嘱完整原子还原外部 GEMINI.md.external
       const extGeminiBakPath = env.geminiMdPath + rehydrate.EXTERNAL_BAK_SUFFIX;
 
       const initialHooks = {
-        herdr: {
-          enabled: true,
-          PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }]
-        }
+        herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }] }
       };
       fs.writeFileSync(env.hooksJsonPath, JSON.stringify(initialHooks, null, 2) + '\n', 'utf8');
 
-      const externalScriptContent =
-        '# external agy-harness-hooks silent_turn_nudge.py\nprint("{}")\n';
+      const externalScriptContent = '# external agy-harness-hooks silent_turn_nudge.py\nprint("{}")\n';
       fs.writeFileSync(nudgeScriptPath, externalScriptContent, 'utf8');
 
-      const externalGeminiMd =
-        [
-          '# User Header',
-          '- Keep output concise.',
-          '',
-          rehydrate.EXT_GEMINI_MD_BEGIN_MARKER,
-          '## External Anti-Silence Rule',
-          '- External nudge body',
-          rehydrate.EXT_GEMINI_MD_END_MARKER,
-          '',
-          '# User Footer',
-          '- Always verify.'
-        ].join('\n') + '\n';
+      const externalGeminiMd = [
+        '# User Header',
+        '- Keep output concise.',
+        '',
+        rehydrate.EXT_GEMINI_MD_BEGIN_MARKER,
+        '## External Anti-Silence Rule',
+        '- External nudge body',
+        rehydrate.EXT_GEMINI_MD_END_MARKER,
+        '',
+        '# User Footer',
+        '- Always verify.'
+      ].join('\n') + '\n';
       fs.writeFileSync(env.geminiMdPath, externalGeminiMd, 'utf8');
 
       const opts = {
         configDir: env.configDir,
         stateDir: env.stateDir,
         geminiMdPath: env.geminiMdPath,
-        _pythonProbe: () => ({
-          ok: true,
-          command: 'python',
-          executable: 'python',
-          version: '3.12'
-        }),
+        _pythonProbe: () => ({ ok: true, command: 'python', executable: 'python', version: '3.12' }),
         _nativeProbe: () => ({ ok: false, reason: 'not_installed' })
       };
 
-      const enableRes =
-        mode === 'sync'
-          ? rehydrate.applyAntiSilenceNudge(opts)
-          : await rehydrate.applyAntiSilenceNudgeAsync(opts);
+      const enableRes = mode === 'sync'
+        ? rehydrate.applyAntiSilenceNudge(opts)
+        : await rehydrate.applyAntiSilenceNudgeAsync(opts);
       assert.equal(enableRes.ok, true);
       assert.equal(enableRes.adoptedExternalBackup, true);
       assert.equal(enableRes.adoptedExternalGeminiMdBackup, true);
       assert.equal(fs.existsSync(extScriptBakPath), true);
       assert.equal(fs.existsSync(extGeminiBakPath), true);
       assert.equal(fs.readFileSync(extGeminiBakPath, 'utf8'), externalGeminiMd);
-      assert.equal(
-        fs.readFileSync(env.geminiMdPath, 'utf8').includes(rehydrate.EXT_GEMINI_MD_BEGIN_MARKER),
-        false
-      );
-      assert.equal(
-        fs.readFileSync(env.geminiMdPath, 'utf8').includes(rehydrate.GEMINI_MD_BEGIN_MARKER),
-        true
-      );
+      assert.equal(fs.readFileSync(env.geminiMdPath, 'utf8').includes(rehydrate.EXT_GEMINI_MD_BEGIN_MARKER), false);
+      assert.equal(fs.readFileSync(env.geminiMdPath, 'utf8').includes(rehydrate.GEMINI_MD_BEGIN_MARKER), true);
 
       const disableOpts = { ...opts, restoreExternalBackup: true };
-      const disableRes =
-        mode === 'sync'
-          ? rehydrate.disableAntiSilenceNudge(disableOpts)
-          : await rehydrate.disableAntiSilenceNudgeAsync(disableOpts);
+      const disableRes = mode === 'sync'
+        ? rehydrate.disableAntiSilenceNudge(disableOpts)
+        : await rehydrate.disableAntiSilenceNudgeAsync(disableOpts);
       assert.equal(disableRes.ok, true);
       assert.equal(disableRes.changed, true);
       assert.equal(disableRes.restoredExternalBackup, true);
@@ -541,14 +485,13 @@ test('R25-04.2: GEMINI.md.external.bak 为符号链接或异常二进制时关�
   process.env.AG_METER_STATE_DIR = env.stateDir;
   try {
     const extGeminiBakPath = env.geminiMdPath + rehydrate.EXTERNAL_BAK_SUFFIX;
-    const initialMd =
-      [
-        '# Keep Me',
-        '',
-        rehydrate.EXT_GEMINI_MD_BEGIN_MARKER,
-        '## Old Ext Rule',
-        rehydrate.EXT_GEMINI_MD_END_MARKER
-      ].join('\n') + '\n';
+    const initialMd = [
+      '# Keep Me',
+      '',
+      rehydrate.EXT_GEMINI_MD_BEGIN_MARKER,
+      '## Old Ext Rule',
+      rehydrate.EXT_GEMINI_MD_END_MARKER
+    ].join('\n') + '\n';
     fs.writeFileSync(env.geminiMdPath, initialMd, 'utf8');
 
     const opts = {
@@ -640,10 +583,7 @@ test('R25-04.3: Windows py -3 探测完整透传 cand.args 且返回真实 parse
 
   try {
     rehydrate.clearPythonProbeCache();
-    const syncRes = rehydrate.resolvePython310({
-      platform: 'win32',
-      envPath: 'C:\\Windows\\System32'
-    });
+    const syncRes = rehydrate.resolvePython310({ platform: 'win32', envPath: 'C:\\Windows\\System32' });
     assert.equal(syncRes.ok, true);
     assert.equal(syncRes.version, '3.12');
     assert.equal(syncRes.executable, expectedExe);
@@ -664,10 +604,7 @@ test('R25-04.3: Windows py -3 探测完整透传 cand.args 且返回真实 parse
     assert.equal(hookCmd.includes('Python312\\python.exe'), true);
 
     rehydrate.clearPythonProbeCache();
-    const asyncRes = await rehydrate.resolvePython310Async({
-      platform: 'win32',
-      envPath: 'C:\\Windows\\System32'
-    });
+    const asyncRes = await rehydrate.resolvePython310Async({ platform: 'win32', envPath: 'C:\\Windows\\System32' });
     assert.equal(asyncRes.ok, true);
     assert.equal(asyncRes.version, '3.12');
     assert.equal(asyncRes.executable, expectedExe);

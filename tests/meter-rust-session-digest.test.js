@@ -13,23 +13,19 @@ const collector = require('../lib/meter-collector');
 
 const NATIVE_KEY = nativeBin.getNativePlatformKey();
 const NATIVE_EXE = nativeBin.getNativeExeName();
-const BUILT_BIN_CANDIDATES = NATIVE_KEY
-  ? [
-      process.env.ACV_NATIVE_BIN,
-      path.join(ROOT_DIR, 'native', 'bin', NATIVE_KEY, NATIVE_EXE),
-      path.join(ROOT_DIR, 'dist', 'native', NATIVE_KEY, NATIVE_EXE)
-    ].filter(Boolean)
-  : [];
-const NATIVE_BIN_PATH = BUILT_BIN_CANDIDATES.find((p) => fs.existsSync(p)) || null;
+const BUILT_BIN_CANDIDATES = NATIVE_KEY ? [
+  process.env.ACV_NATIVE_BIN,
+  path.join(ROOT_DIR, 'native', 'bin', NATIVE_KEY, NATIVE_EXE),
+  path.join(ROOT_DIR, 'dist', 'native', NATIVE_KEY, NATIVE_EXE)
+].filter(Boolean) : [];
+const NATIVE_BIN_PATH = BUILT_BIN_CANDIDATES.find(p => fs.existsSync(p)) || null;
 
 function makeTmpDir(prefix = 'acv-session-digest-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
 }
 
 function sliceLinesByOffsets(filePath, tailOffsets) {
@@ -75,9 +71,7 @@ test('version --json 保持 protocol=1、原有能力与 parityPins，并声明 
   assert.ok(probe.info.capabilities.includes(nativeBin.CAP_ATTACH));
   assert.ok(probe.info.capabilities.includes(nativeBin.CAP_SESSION_DIGEST));
   assert.equal(nativeBin.nativeSupports(nativeBin.CAP_SESSION_DIGEST, probe.info), true);
-  assert.ok(
-    probe.info.parityPins && typeof probe.info.parityPins['rehydrate_after_compact.py'] === 'string'
-  );
+  assert.ok(probe.info.parityPins && typeof probe.info.parityPins['rehydrate_after_compact.py'] === 'string');
 });
 
 test('Rust session-digest 与纯 JS 回退在多轮对话、中文 UTF-8、压缩块、子代理、CRLF/LF 混排、跨 64KB 边界及空文件上逐字节一致', (t) => {
@@ -91,46 +85,14 @@ test('Rust session-digest 与纯 JS 回退在多轮对话、中文 UTF-8、压�
   const crossBoundaryPad = '汉'.repeat(21842);
   const crossCrlfPad = 'A'.repeat(65535);
   const rawLines = [
-    JSON.stringify({
-      step_index: 1,
-      type: 'USER_INPUT',
-      content: '你好，请分析长会话上下文性能 🚀'
-    }),
-    JSON.stringify({
-      step_index: 2,
-      type: 'PLANNER_RESPONSE',
-      content: '开始检查',
-      toolCalls: [{ toolName: 'read_file', path: 'src/app.js' }]
-    }),
-    JSON.stringify({
-      step_index: 3,
-      type: 'TOOL_CALL',
-      toolName: 'invoke_subagent',
-      role: '代码审计'
-    }),
-    JSON.stringify({
-      step_index: 4,
-      type: 'SYSTEM_MESSAGE',
-      content: `${crossBoundaryPad}<CONTEXT_SUMMARY>摘要内容：已完成三轮分析`
-    }),
-    JSON.stringify({
-      step_index: 5,
-      type: 'context_compaction',
-      status: 'compacted',
-      note: '同一行命中两类压缩标记只计 1 次'
-    }),
-    JSON.stringify({
-      step_index: 6,
-      type: 'PLANNER_RESPONSE',
-      pad: crossBoundaryPad,
-      invoke: 'invoke_subagent'
-    }),
+    JSON.stringify({ step_index: 1, type: 'USER_INPUT', content: '你好，请分析长会话上下文性能 🚀' }),
+    JSON.stringify({ step_index: 2, type: 'PLANNER_RESPONSE', content: '开始检查', toolCalls: [{ toolName: 'read_file', path: 'src/app.js' }] }),
+    JSON.stringify({ step_index: 3, type: 'TOOL_CALL', toolName: 'invoke_subagent', role: '代码审计' }),
+    JSON.stringify({ step_index: 4, type: 'SYSTEM_MESSAGE', content: `${crossBoundaryPad}<CONTEXT_SUMMARY>摘要内容：已完成三轮分析` }),
+    JSON.stringify({ step_index: 5, type: 'context_compaction', status: 'compacted', note: '同一行命中两类压缩标记只计 1 次' }),
+    JSON.stringify({ step_index: 6, type: 'PLANNER_RESPONSE', pad: crossBoundaryPad, invoke: 'invoke_subagent' }),
     JSON.stringify({ step_index: 7, type: 'BOUNDARY_CRLF', pad: crossCrlfPad }),
-    JSON.stringify({
-      step_index: 8,
-      type: 'PLANNER_RESPONSE',
-      content: '末尾无换行符且含中文与表情 🎉✨'
-    })
+    JSON.stringify({ step_index: 8, type: 'PLANNER_RESPONSE', content: '末尾无换行符且含中文与表情 🎉✨' })
   ];
   const mixedPayload = [
     rawLines[0] + '\r\n',
@@ -146,26 +108,11 @@ test('Rust session-digest 与纯 JS 回退在多轮对话、中文 UTF-8、压�
   ].join('');
 
   const cases = [
-    {
-      name: 'mixed-utf8-crlf-lf-cross64k',
-      content: mixedPayload,
-      tailLines: 32,
-      expectedNonEmpty: rawLines
-    },
-    {
-      name: 'mixed-tail-3',
-      content: mixedPayload,
-      tailLines: 3,
-      expectedNonEmpty: rawLines.slice(-3)
-    },
+    { name: 'mixed-utf8-crlf-lf-cross64k', content: mixedPayload, tailLines: 32, expectedNonEmpty: rawLines },
+    { name: 'mixed-tail-3', content: mixedPayload, tailLines: 3, expectedNonEmpty: rawLines.slice(-3) },
     { name: 'mixed-tail-0', content: mixedPayload, tailLines: 0, expectedNonEmpty: [] },
     { name: 'empty-file', content: '', tailLines: 32, expectedNonEmpty: [] },
-    {
-      name: 'whitespace-only-lines',
-      content: '\n\r\n   \t  \r\n',
-      tailLines: 16,
-      expectedNonEmpty: []
-    }
+    { name: 'whitespace-only-lines', content: '\n\r\n   \t  \r\n', tailLines: 16, expectedNonEmpty: [] }
   ];
 
   for (let i = 0; i < cases.length; i++) {
@@ -196,18 +143,11 @@ test('Rust session-digest 与纯 JS 回退在多轮对话、中文 UTF-8、压�
     const rustSliced = sliceLinesByOffsets(fp, rustRes.tailOffsets);
     const jsSliced = sliceLinesByOffsets(fp, jsRes.tailOffsets);
     assert.deepEqual(rustSliced, jsSliced, `tailOffsets sliced text mismatch on ${c.name}`);
-    assert.deepEqual(
-      rustSliced,
-      c.expectedNonEmpty,
-      `sliced lines must match original lines on ${c.name}`
-    );
+    assert.deepEqual(rustSliced, c.expectedNonEmpty, `sliced lines must match original lines on ${c.name}`);
   }
 
   const fp0 = path.join(tmp, 'case-0-mixed-utf8-crlf-lf-cross64k.jsonl');
-  const d0 = nativeBin.scanSessionTranscriptDigest(fp0, {
-    binPath: NATIVE_BIN_PATH,
-    noCache: true
-  });
+  const d0 = nativeBin.scanSessionTranscriptDigest(fp0, { binPath: NATIVE_BIN_PATH, noCache: true });
   assert.equal(d0.totalLines, 10);
   assert.equal(d0.nonEmptyLines, 8);
   assert.equal(d0.compactionCount, 2);
@@ -242,16 +182,9 @@ test('fsguard 安全边界拒绝不存在文件、目录、设备保留名与缺
     assert.ok(parsed.error.length > 0);
   }
 
-  assert.equal(
-    nativeBin.scanSessionTranscriptDigest(missingFile, { binPath: NATIVE_BIN_PATH }).ok,
-    false
-  );
+  assert.equal(nativeBin.scanSessionTranscriptDigest(missingFile, { binPath: NATIVE_BIN_PATH }).ok, false);
   assert.equal(nativeBin.scanSessionTranscriptDigest(tmp, { binPath: NATIVE_BIN_PATH }).ok, false);
-  assert.equal(
-    nativeBin.scanSessionTranscriptDigest('C:\\temp\\CON\\a.jsonl', { binPath: NATIVE_BIN_PATH })
-      .ok,
-    false
-  );
+  assert.equal(nativeBin.scanSessionTranscriptDigest('C:\\temp\\CON\\a.jsonl', { binPath: NATIVE_BIN_PATH }).ok, false);
 });
 
 test('Node LRU 热缓存按 (mtimeMs, size) 命中复用、变更即失效，且禁用/异常时无缝回退 JS', (t) => {
@@ -268,11 +201,7 @@ test('Node LRU 热缓存按 (mtimeMs, size) 命中复用、变更即失效，且
     fp,
     [
       JSON.stringify({ step_index: 1, type: 'USER_INPUT', content: '第一轮问题' }),
-      JSON.stringify({
-        step_index: 2,
-        type: 'PLANNER_RESPONSE',
-        toolCalls: [{ toolName: 'read_file' }]
-      })
+      JSON.stringify({ step_index: 2, type: 'PLANNER_RESPONSE', toolCalls: [{ toolName: 'read_file' }] })
     ].join('\n') + '\n',
     'utf8'
   );
@@ -321,12 +250,7 @@ test('Node LRU 热缓存按 (mtimeMs, size) 命中复用、变更即失效，且
 
   fs.appendFileSync(
     fp,
-    JSON.stringify({
-      step_index: 3,
-      type: 'TOOL_CALL',
-      toolName: 'invoke_subagent',
-      content: '<CONTEXT_SUMMARY>'
-    }) + '\n',
+    JSON.stringify({ step_index: 3, type: 'TOOL_CALL', toolName: 'invoke_subagent', content: '<CONTEXT_SUMMARY>' }) + '\n',
     'utf8'
   );
   const updated = nativeBin.scanSessionTranscriptDigest(fp, {
@@ -351,9 +275,7 @@ test('Node LRU 热缓存按 (mtimeMs, size) 命中复用、变更即失效，且
   const errFallback = nativeBin.scanSessionTranscriptDigest(fp, {
     binPath: NATIVE_BIN_PATH,
     noCache: true,
-    _execFileSync: () => {
-      throw new Error('simulated timeout');
-    }
+    _execFileSync: () => { throw new Error('simulated timeout'); }
   });
   assert.equal(errFallback.ok, true);
   assert.equal(errFallback.engine, 'js-fallback');
@@ -373,25 +295,8 @@ test('meter-collector 非侵入式接入 transcriptFastDigest 与按 tailOffsets
   fs.mkdirSync(logsDir, { recursive: true });
   const trPath = path.join(logsDir, 'transcript.jsonl');
   const lines = [
-    JSON.stringify({
-      step_index: 0,
-      type: 'USER_INPUT',
-      source: 'USER_EXPLICIT',
-      created_at: '2026-12-22T01:00:00Z',
-      content: '测试会话摘要接入'
-    }),
-    JSON.stringify({
-      step_index: 1,
-      type: 'PLANNER_RESPONSE',
-      status: 'DONE',
-      created_at: '2026-12-22T01:00:03Z',
-      model: 'gemini-4-neon',
-      input_tokens: 1000,
-      cache_read_tokens: 600,
-      output_tokens: 200,
-      toolCalls: [{ toolName: 'read_file' }],
-      content: '回复完成'
-    })
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: '2026-12-22T01:00:00Z', content: '测试会话摘要接入' }),
+    JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-22T01:00:03Z', model: 'gemini-4-neon', input_tokens: 1000, cache_read_tokens: 600, output_tokens: 200, toolCalls: [{ toolName: 'read_file' }], content: '回复完成' })
   ];
   fs.writeFileSync(trPath, lines.join('\n') + '\n', 'utf8');
 
@@ -401,10 +306,7 @@ test('meter-collector 非侵入式接入 transcriptFastDigest 与按 tailOffsets
     skipWsl: true
   });
   assert.equal(tl.turns.length, 1);
-  assert.ok(
-    tl.transcriptFastDigest,
-    'timelineResult should carry lightweight transcriptFastDigest'
-  );
+  assert.ok(tl.transcriptFastDigest, 'timelineResult should carry lightweight transcriptFastDigest');
   assert.equal(tl.transcriptFastDigest.nonEmptyLines, 2);
   assert.equal(tl.transcriptFastDigest.toolCallCount, 1);
   assert.equal(tl.transcriptFastDigest.tailOffsets.length, 2);
@@ -435,9 +337,9 @@ test('10,000 行大 JSONL (~9.5 MB) 基准压测：Rust 原生扫描 vs LRU 热�
   let expectedSubagents = 0;
 
   for (let i = 0; i < totalRows; i++) {
-    const isCompact = i % 500 === 250;
-    const isSubagent = i % 200 === 75;
-    const isTool = !isSubagent && i % 5 === 1;
+    const isCompact = (i % 500 === 250);
+    const isSubagent = (i % 200 === 75);
+    const isTool = !isSubagent && (i % 5 === 1);
     if (isCompact) expectedCompactions += 1;
     if (isSubagent) {
       expectedSubagents += 1;
@@ -448,22 +350,19 @@ test('10,000 行大 JSONL (~9.5 MB) 基准压测：Rust 原生扫描 vs LRU 热�
 
     const row = {
       step_index: i + 1,
-      type: isCompact ? 'context_compaction' : i % 2 === 0 ? 'USER_INPUT' : 'PLANNER_RESPONSE',
+      type: isCompact ? 'context_compaction' : (i % 2 === 0 ? 'USER_INPUT' : 'PLANNER_RESPONSE'),
       created_at: '2026-12-22T08:00:00Z',
       ...(isTool ? { toolCalls: [{ toolName: 'read_file', id: `tc_${i}` }] } : {}),
       ...(isSubagent ? { toolName: 'invoke_subagent', id: `sub_${i}` } : {}),
       content: `${isCompact ? '<CONTEXT_SUMMARY>' : ''}第${i + 1}步:${textPad}`
     };
-    const eol = i % 4 === 0 ? '\r\n' : '\n';
+    const eol = (i % 4 === 0) ? '\r\n' : '\n';
     chunks[i] = JSON.stringify(row) + eol;
   }
   fs.writeFileSync(fp, chunks.join(''), 'utf8');
   const stat = fs.statSync(fp);
   const sizeMb = stat.size / (1024 * 1024);
-  assert.ok(
-    sizeMb >= 8 && sizeMb <= 14,
-    `expected 8~14 MB synthetic transcript, got ${sizeMb.toFixed(2)} MB`
-  );
+  assert.ok(sizeMb >= 8 && sizeMb <= 14, `expected 8~14 MB synthetic transcript, got ${sizeMb.toFixed(2)} MB`);
 
   const probe = nativeBin.probeNativeBinary(NATIVE_BIN_PATH);
   assert.equal(probe.ok, true);
@@ -505,7 +404,7 @@ test('10,000 行大 JSONL (~9.5 MB) 基准压测：Rust 原生扫描 vs LRU 热�
   assert.deepEqual(pickComparableFields(rustRes), pickComparableFields(jsRes));
   assert.deepEqual(pickComparableFields(cacheRes), pickComparableFields(rustRes));
 
-  const expectedLast32 = chunks.slice(-32).map((s) => s.replace(/\r?\n$/, ''));
+  const expectedLast32 = chunks.slice(-32).map(s => s.replace(/\r?\n$/, ''));
   assert.deepEqual(sliceLinesByOffsets(fp, rustRes.tailOffsets), expectedLast32);
 
   assert.ok(rustWallMs < 1500, `Rust 10k scan wall time too slow: ${rustWallMs.toFixed(2)}ms`);
@@ -513,8 +412,8 @@ test('10,000 行大 JSONL (~9.5 MB) 基准压测：Rust 原生扫描 vs LRU 热�
 
   console.log(
     `[BENCH 10,000 lines / ${sizeMb.toFixed(2)} MB] ` +
-      `Rust wall=${rustWallMs.toFixed(2)}ms (kernel=${(rustRes.elapsedUs / 1000).toFixed(2)}ms) | ` +
-      `LRU cache hit=${cacheHitMs.toFixed(4)}ms | ` +
-      `JS fallback=${jsWallMs.toFixed(2)}ms`
+    `Rust wall=${rustWallMs.toFixed(2)}ms (kernel=${(rustRes.elapsedUs / 1000).toFixed(2)}ms) | ` +
+    `LRU cache hit=${cacheHitMs.toFixed(4)}ms | ` +
+    `JS fallback=${jsWallMs.toFixed(2)}ms`
   );
 });

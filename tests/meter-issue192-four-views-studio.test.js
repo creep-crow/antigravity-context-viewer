@@ -22,9 +22,7 @@ function findBrowserExecutable() {
     '/usr/bin/chromium-browser'
   ].filter(Boolean);
   for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
+    try { if (fs.existsSync(p)) return p; } catch { }
   }
   return null;
 }
@@ -47,38 +45,24 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.readyPromise;
-  }
+  async connect() { await this.readyPromise; }
   async send(method, params = {}) {
     const id = ++this.seq;
-    const p = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-    });
+    const p = new Promise((resolve, reject) => { this.pending.set(id, { resolve, reject }); });
     this.ws.send(JSON.stringify({ id, method, params }));
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概览零遮挡与返回会话单次挂载', async (t) => {
@@ -88,10 +72,7 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
     return;
   }
   const coreCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-  const bundleCode = fs.readFileSync(
-    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-    'utf8'
-  );
+  const bundleCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
   const html = `<!doctype html>
 <html data-ag-cs-home="studio">
 <head>
@@ -175,36 +156,24 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
     chromeEnv.USERPROFILE = sysHome;
     chromeEnv.HOME = sysHome;
   }
-  const proc = spawn(
-    browserExe,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1280,800',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv }
-  );
+  const proc = spawn(browserExe, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,800',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv });
 
   let cdp = null;
   t.after(async () => {
-    try {
-      cdp?.close();
-    } catch {}
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      srv.close();
-    } catch {}
+    try { cdp?.close(); } catch { }
+    try { proc.kill(); } catch { }
+    try { srv.close(); } catch { }
     await new Promise((r) => setTimeout(r, 150));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
@@ -213,32 +182,17 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
     proc.stderr.on('data', (c) => {
       buf += c.toString('utf8');
       const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
+      if (m) { clearTimeout(timer); resolve(m[1]); }
     });
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Browser exited ${code}: ${buf}`));
-    });
+    proc.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Browser exited ${code}: ${buf}`)); });
   });
 
-  const targets = await (
-    await fetch(
-      wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
-    )
-  ).json();
+  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
   const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
   cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
   await cdp.send('Page.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 1280,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: false
-  });
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
   const mounted = await cdp.evaluate(`new Promise((resolve, reject) => {
@@ -261,11 +215,7 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
     poll();
   })`);
   assert.equal(mounted.count, 1);
-  assert.equal(
-    Number(mounted.tabsRootZ),
-    41,
-    '四视角栏覆盖根保持既有 CONTEXT_PANEL_STACK_LEVEL + 1 (41) 契约'
-  );
+  assert.equal(Number(mounted.tabsRootZ), 41, '四视角栏覆盖根保持既有 CONTEXT_PANEL_STACK_LEVEL + 1 (41) 契约');
 
   const traceState = await cdp.evaluate(`new Promise((resolve) => {
     document.querySelector('[data-om-tab="trace"]')?.click();
@@ -282,11 +232,7 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
       }, 120);
     }, 180);
   })`);
-  assert.equal(
-    traceState.tabsCountDuringTrace,
-    1,
-    '切换非对话视角时四视角栏不得因 data-om-session-chat-hidden 被误卸载'
-  );
+  assert.equal(traceState.tabsCountDuringTrace, 1, '切换非对话视角时四视角栏不得因 data-om-session-chat-hidden 被误卸载');
   assert.equal(traceState.tabsCountAfterBackChat, 1);
 
   const overviewState = await cdp.evaluate(`new Promise((resolve) => {
@@ -313,26 +259,12 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
       });
     }, 220);
   })`);
-  assert.ok(
-    overviewState.barRect.width < overviewState.convRect.width * 0.65,
-    `四视角入口必须收成按内容宽度布局的一组，实测宽 ${overviewState.barRect.width} / 会话宽 ${overviewState.convRect.width}`
-  );
+  assert.ok(overviewState.barRect.width < overviewState.convRect.width * 0.65, `四视角入口必须收成按内容宽度布局的一组，实测宽 ${overviewState.barRect.width} / 会话宽 ${overviewState.convRect.width}`);
   assert.equal(overviewState.barBg, 'rgba(0, 0, 0, 0)', '四视角入口必须移除通栏实心底色');
   assert.equal(overviewState.barBorderBottom, '0px', '四视角入口必须移除通栏底边线');
-  assert.equal(
-    overviewState.midEmptyBlockedByTabs,
-    false,
-    '四视角入口右侧空白不得存在拦截鼠标的透明层'
-  );
-  assert.ok(
-    overviewState.barRect.right <= overviewState.ovRect.left,
-    `四视角栏右缘 (${overviewState.barRect.right}) 不得侵入右侧概览左缘 (${overviewState.ovRect.left})`
-  );
-  assert.equal(
-    overviewState.ovTitleBlockedByTabs,
-    false,
-    '点击右侧概览标题命中点不得被四视角栏拦截'
-  );
+  assert.equal(overviewState.midEmptyBlockedByTabs, false, '四视角入口右侧空白不得存在拦截鼠标的透明层');
+  assert.ok(overviewState.barRect.right <= overviewState.ovRect.left, `四视角栏右缘 (${overviewState.barRect.right}) 不得侵入右侧概览左缘 (${overviewState.ovRect.left})`);
+  assert.equal(overviewState.ovTitleBlockedByTabs, false, '点击右侧概览标题命中点不得被四视角栏拦截');
 
   await cdp.evaluate(`document.getElementById('ov-shell').style.display = 'none';`);
 
@@ -371,16 +303,8 @@ test('Issue #192 (真实 Chromium): 首页卸载、拖拽防闪烁、右侧概�
     findBarState.barRectWhileOpen.top >= Math.ceil(findBarState.fbRect.bottom) + 5,
     `Ctrl+F 展开时四视角栏 top (${findBarState.barRectWhileOpen.top}) 必须下移至搜索栏底部 + 6px (${Math.ceil(findBarState.fbRect.bottom) + 6}) 以下`
   );
-  assert.equal(
-    findBarState.findBarBlockedByTabs,
-    false,
-    'Ctrl+F 搜索栏点击命中点不得被四视角栏遮挡'
-  );
-  assert.equal(
-    findBarState.topAfterClose,
-    findBarState.topBefore,
-    `Ctrl+F 关闭后四视角栏必须复位到原位 (${findBarState.topBefore})，实际=${findBarState.topAfterClose}`
-  );
+  assert.equal(findBarState.findBarBlockedByTabs, false, 'Ctrl+F 搜索栏点击命中点不得被四视角栏遮挡');
+  assert.equal(findBarState.topAfterClose, findBarState.topBefore, `Ctrl+F 关闭后四视角栏必须复位到原位 (${findBarState.topBefore})，实际=${findBarState.topAfterClose}`);
   assert.equal(Number(findBarState.zWhileOpen), 41, 'Ctrl+F 展开时 tabsRootZ 保持 41 契约');
   assert.equal(Number(findBarState.zAfterClose), 41, 'Ctrl+F 关闭后 tabsRootZ 保持 41 契约');
 

@@ -17,12 +17,7 @@ const MAIN_POOL = 'shared_gemini_main';
 const NOW = Date.UTC(2026, 11, 24, 12, 0, 0);
 const SOURCE = 'host_quota_summary';
 const FULL_BUCKET = { remainingFraction: 1, hasResetTime: false, resetAtMs: null, source: SOURCE };
-const ACTIVE_BUCKET = {
-  remainingFraction: 0.85,
-  hasResetTime: true,
-  resetAtMs: NOW + 604800000,
-  source: SOURCE
-};
+const ACTIVE_BUCKET = { remainingFraction: 0.85, hasResetTime: true, resetAtMs: NOW + 604800000, source: SOURCE };
 const LITE_MODEL = { modelId: 'gemini-3.8-flash-lite', label: 'Gemini Flash Lite' };
 const BASE_CONFIG = { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [MAIN_POOL] };
 
@@ -105,19 +100,12 @@ test('R5-11 quota-autostart: accepts forward-compatible unknown extension fields
     stateDir,
     loadConfig: () => BASE_CONFIG,
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     listRunningConversations: async () => [],
-    invokeTrigger: async (item) => {
-      sent.push(item.modelId);
-      return { ok: true };
-    },
+    invokeTrigger: async (item) => { sent.push(item.modelId); return { ok: true }; },
     fetchQuota: async () => ({
       ...makeSnapshot(clock),
-      pools: {
-        [MAIN_POOL]: { source: SOURCE, buckets: { weekly: ACTIVE_BUCKET, '5h': FULL_BUCKET } }
-      }
+      pools: { [MAIN_POOL]: { source: SOURCE, buckets: { weekly: ACTIVE_BUCKET, '5h': FULL_BUCKET } } }
     })
   });
 
@@ -141,29 +129,9 @@ test('R5-11 quota-autostart: accepts forward-compatible unknown extension fields
   const brokenPayloads = [
     { schemaVersion: 2, windows: {}, blocks: {}, orphans: [], audit: [] },
     { schemaVersion: 1, windows: [], blocks: {}, orphans: [], audit: [] },
-    {
-      schemaVersion: 1,
-      windows: {},
-      blocks: {},
-      orphans: [],
-      audit: [{ account: 'user@example.invalid' }]
-    },
-    {
-      schemaVersion: 1,
-      windows: {},
-      blocks: {},
-      orphans: [],
-      audit: [],
-      probeIds: [{ id: 'bad/id', atMs: NOW }]
-    },
-    {
-      schemaVersion: 1,
-      windows: {},
-      blocks: {},
-      orphans: [],
-      audit: [],
-      probeIds: [{ id: 'probe-extra-1', atMs: NOW, extra: 1 }]
-    }
+    { schemaVersion: 1, windows: {}, blocks: {}, orphans: [], audit: [{ account: 'user@example.invalid' }] },
+    { schemaVersion: 1, windows: {}, blocks: {}, orphans: [], audit: [], probeIds: [{ id: 'bad/id', atMs: NOW }] },
+    { schemaVersion: 1, windows: {}, blocks: {}, orphans: [], audit: [], probeIds: [{ id: 'probe-extra-1', atMs: NOW, extra: 1 }] }
   ];
   for (const broken of brokenPayloads) {
     fs.writeFileSync(stateFile, JSON.stringify(broken), 'utf8');
@@ -185,27 +153,21 @@ test('R5-11 quota-autostart: bounds orphans array to MAX_PROBE_IDS (200) on writ
     key: windowKey,
     atMs: NOW - (300 - idx) * 1000
   }));
-  fs.writeFileSync(
-    stateFile,
-    JSON.stringify({
-      schemaVersion: 1,
-      windows: {},
-      blocks: {},
-      orphans: preloadedOrphans,
-      audit: [],
-      probeIds: []
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(stateFile, JSON.stringify({
+    schemaVersion: 1,
+    windows: {},
+    blocks: {},
+    orphans: preloadedOrphans,
+    audit: [],
+    probeIds: []
+  }), 'utf8');
 
   let clock = NOW;
   const ctrl = quotaAutoStart.createQuotaAutoStartController({
     stateDir,
     loadConfig: () => BASE_CONFIG,
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     listRunningConversations: async () => [],
     invokeTrigger: async ({ onCreated }) => {
       for (let i = 0; i < 25; i++) {
@@ -236,11 +198,7 @@ test('R5-11 native-plugin-installer: Win32 fallback script writes BOM-free UTF-8
   const psBody = fs.readFileSync(psPath, 'utf8');
 
   assert.equal(psBody.includes('Set-Content -LiteralPath $manifest -Encoding UTF8'), false);
-  assert.ok(
-    psBody.includes(
-      '[System.IO.File]::WriteAllText($mTmp, $jsonText, [System.Text.UTF8Encoding]::new($false))'
-    )
-  );
+  assert.ok(psBody.includes('[System.IO.File]::WriteAllText($mTmp, $jsonText, [System.Text.UTF8Encoding]::new($false))'));
   assert.ok(psBody.includes('Move-Item -LiteralPath $mTmp -Destination $manifest -Force'));
   assert.ok(psBody.includes('Remove-Item -LiteralPath $mTmp -Force -ErrorAction SilentlyContinue'));
 
@@ -252,21 +210,12 @@ test('R5-11 native-plugin-installer: Win32 fallback script writes BOM-free UTF-8
   const crypto = require('node:crypto');
   const expectedSha = crypto.createHash('sha256').update(fs.readFileSync(backupAsar)).digest('hex');
 
-  fs.writeFileSync(
-    manifestPath,
-    '\uFEFF' +
-      JSON.stringify(
-        {
-          installed: targetAsar,
-          targets: {
-            default_key: { installed: targetAsar, uninstalled: false }
-          }
-        },
-        null,
-        2
-      ),
-    'utf8'
-  );
+  fs.writeFileSync(manifestPath, '\uFEFF' + JSON.stringify({
+    installed: targetAsar,
+    targets: {
+      default_key: { installed: targetAsar, uninstalled: false }
+    }
+  }, null, 2), 'utf8');
 
   const workerRes = await nativeInstaller.runPendingAsarRestoreWorker({
     targetAsar,
@@ -335,27 +284,12 @@ test('R5-11 native-plugin-installer: installNativePlugin atomically updates conf
   const officialConfigPath = path.join(fakeHome, '.gemini', 'config', 'config.json');
 
   fs.mkdirSync(legacyDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(legacyDir, 'plugin.json'),
-    JSON.stringify({ name: 'context-meter', version: '1.0.0' }),
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(legacyDir, nativeInstaller.NATIVE_PLUGIN_MARKER_FILE),
-    JSON.stringify({ managedBy: 'antigravity-context-viewer', version: '1.0.0' }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(legacyDir, 'plugin.json'), JSON.stringify({ name: 'context-meter', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(legacyDir, nativeInstaller.NATIVE_PLUGIN_MARKER_FILE), JSON.stringify({ managedBy: 'antigravity-context-viewer', version: '1.0.0' }), 'utf8');
 
-  const originalOfficialConfig =
-    '\uFEFF' +
-    JSON.stringify(
-      {
-        plugins: { 'context-meter': { enabled: true } }
-      },
-      null,
-      2
-    ) +
-    '\n';
+  const originalOfficialConfig = '\uFEFF' + JSON.stringify({
+    plugins: { 'context-meter': { enabled: true } }
+  }, null, 2) + '\n';
   fs.mkdirSync(path.dirname(officialConfigPath), { recursive: true });
   fs.writeFileSync(officialConfigPath, originalOfficialConfig, 'utf8');
 
@@ -371,16 +305,11 @@ test('R5-11 native-plugin-installer: installNativePlugin atomically updates conf
   for (let i = 0; i < externalFiles.length; i++) {
     const filePath = externalFiles[i];
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    const content =
-      JSON.stringify(
-        {
-          index: i,
-          pluginPath: legacyDir,
-          posixPath: legacyDir.replace(/\\/g, '/')
-        },
-        null,
-        2
-      ) + '\n';
+    const content = JSON.stringify({
+      index: i,
+      pluginPath: legacyDir,
+      posixPath: legacyDir.replace(/\\/g, '/')
+    }, null, 2) + '\n';
     fs.writeFileSync(filePath, content, 'utf8');
     originalExternals.set(filePath, content);
   }
@@ -411,37 +340,15 @@ test('R5-11 native-plugin-installer: installNativePlugin atomically updates conf
     /simulated write failure/
   );
 
-  assert.ok(
-    atomicRenames.some(
-      (r) =>
-        path.resolve(r.to) === path.resolve(officialConfigPath) &&
-        path.basename(r.from).startsWith('.ag-plug-')
-    )
-  );
-  assert.ok(
-    atomicRenames.some(
-      (r) =>
-        path.resolve(r.to) === path.resolve(externalFiles[0]) &&
-        path.basename(r.from).startsWith('.ag-plug-')
-    )
-  );
-  assert.ok(
-    atomicRenames.some(
-      (r) =>
-        path.resolve(r.to) === path.resolve(externalFiles[2]) &&
-        path.basename(r.from).startsWith('.ag-plug-')
-    )
-  );
+  assert.ok(atomicRenames.some((r) => path.resolve(r.to) === path.resolve(officialConfigPath) && path.basename(r.from).startsWith('.ag-plug-')));
+  assert.ok(atomicRenames.some((r) => path.resolve(r.to) === path.resolve(externalFiles[0]) && path.basename(r.from).startsWith('.ag-plug-')));
+  assert.ok(atomicRenames.some((r) => path.resolve(r.to) === path.resolve(externalFiles[2]) && path.basename(r.from).startsWith('.ag-plug-')));
 
   assert.equal(fs.readFileSync(officialConfigPath, 'utf8'), originalOfficialConfig);
   assert.equal(fs.existsSync(legacyDir), true);
   assert.equal(fs.existsSync(newDir), false);
   for (const filePath of externalFiles) {
-    assert.equal(
-      fs.readFileSync(filePath, 'utf8'),
-      originalExternals.get(filePath),
-      `must roll back ${filePath}`
-    );
+    assert.equal(fs.readFileSync(filePath, 'utf8'), originalExternals.get(filePath), `must roll back ${filePath}`);
   }
 });
 
@@ -511,19 +418,16 @@ test('R5-12 meter-file-reveal: uses pathMod.dirname on Linux/POSIX, provides con
   assert.equal(linuxCalls[0].cmd, 'xdg-open');
   assert.deepEqual(linuxCalls[0].args, ['/home/dev/workspace']);
 
-  const linuxAsyncPromise = fileReveal.revealLocalFileInManagerAsync(
-    '/home/dev/workspace/index.ts(42,10)',
-    {
-      platform: 'linux',
-      fs: fakeLinuxFs,
-      spawnProcess: (cmd, args, opts) => {
-        linuxCalls.push({ cmd, args, opts });
-        const child = makeAsyncChild();
-        queueMicrotask(() => child.emit('spawn'));
-        return child;
-      }
+  const linuxAsyncPromise = fileReveal.revealLocalFileInManagerAsync('/home/dev/workspace/index.ts(42,10)', {
+    platform: 'linux',
+    fs: fakeLinuxFs,
+    spawnProcess: (cmd, args, opts) => {
+      linuxCalls.push({ cmd, args, opts });
+      const child = makeAsyncChild();
+      queueMicrotask(() => child.emit('spawn'));
+      return child;
     }
-  );
+  });
   assert.equal(typeof linuxAsyncPromise.then, 'function');
   const linuxAsyncRes = await linuxAsyncPromise;
   assert.equal(linuxAsyncRes.ok, true);
@@ -533,17 +437,13 @@ test('R5-12 meter-file-reveal: uses pathMod.dirname on Linux/POSIX, provides con
   const syncErrRes = fileReveal.revealLocalFileInManager('/home/dev/workspace/index.ts', {
     platform: 'linux',
     fs: fakeLinuxFs,
-    spawnProcess: () => {
-      throw new Error('spawn failed sync');
-    }
+    spawnProcess: () => { throw new Error('spawn failed sync'); }
   });
   assert.equal(syncErrRes.ok, false);
   assert.equal(syncErrRes.status, 'reveal_failed');
   assert.equal(syncErrRes.openedPath, '');
 
-  const asyncErrPromise = fileReveal.revealLocalFileInManagerAsync('javascript:alert(1)', {
-    platform: 'win32'
-  });
+  const asyncErrPromise = fileReveal.revealLocalFileInManagerAsync('javascript:alert(1)', { platform: 'win32' });
   assert.equal(typeof asyncErrPromise.then, 'function');
   const asyncErrRes = await asyncErrPromise;
   assert.equal(asyncErrRes.ok, false);
@@ -561,9 +461,7 @@ test('R5-12 meter-file-reveal: uses pathMod.dirname on Linux/POSIX, provides con
       mode: 'browser_html',
       platform: 'win32',
       electronShell: {
-        openExternal: async () => {
-          shellOpened = true;
-        }
+        openExternal: async () => { shellOpened = true; }
       },
       spawn: () => {
         spawned = true;

@@ -28,27 +28,11 @@ const {
 } = settingsUi;
 
 const VOID_TAGS = new Set([
-  'area',
-  'base',
-  'br',
-  'col',
-  'embed',
-  'hr',
-  'img',
-  'input',
-  'link',
-  'meta',
-  'param',
-  'source',
-  'track',
-  'wbr'
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'
 ]);
 
 function createClassList(node) {
-  const tokens = () =>
-    String(node.className || '')
-      .split(/\s+/)
-      .filter(Boolean);
+  const tokens = () => String(node.className || '').split(/\s+/).filter(Boolean);
   const save = (set) => {
     node.className = Array.from(set).join(' ');
   };
@@ -103,13 +87,11 @@ function matchesSingleSelector(el, selector) {
       if (!m || !el.classList.contains(m[1])) return false;
       rest = rest.slice(m[0].length);
     } else if (rest[0] === '[') {
-      const m = rest.match(
-        /^\[([a-zA-Z0-9_-]+)(?:(\^=|\*=|\$=|=)(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/
-      );
+      const m = rest.match(/^\[([a-zA-Z0-9_-]+)(?:(\^=|\*=|\$=|=)(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/);
       if (!m) return false;
       const attrName = m[1];
       const op = m[2];
-      const expected = m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : m[5];
+      const expected = m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : m[5]);
       const actual = el.getAttribute(attrName);
       if (!op) {
         if (actual === null) return false;
@@ -159,9 +141,7 @@ function matchesCompoundSelector(el, compound) {
 }
 
 function matchesSelectorList(el, selectorList) {
-  return String(selectorList || '')
-    .split(',')
-    .some((part) => matchesCompoundSelector(el, part));
+  return String(selectorList || '').split(',').some((part) => matchesCompoundSelector(el, part));
 }
 
 function createHtmlDom(htmlString, options = {}) {
@@ -170,18 +150,10 @@ function createHtmlDom(htmlString, options = {}) {
   const winListeners = new Map();
 
   const localStorageMock = {
-    getItem(k) {
-      return storageMap.has(k) ? storageMap.get(k) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(String(k));
-    },
-    clear() {
-      storageMap.clear();
-    }
+    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+    setItem(k, v) { storageMap.set(String(k), String(v)); },
+    removeItem(k) { storageMap.delete(String(k)); },
+    clear() { storageMap.clear(); }
   };
 
   class HtmlElement {
@@ -207,15 +179,9 @@ function createHtmlDom(htmlString, options = {}) {
       this.isConnected = true;
       this.style = {
         _props: new Map(),
-        setProperty(k, v) {
-          this._props.set(k, String(v));
-        },
-        getPropertyValue(k) {
-          return this._props.get(k) || '';
-        },
-        removeProperty(k) {
-          this._props.delete(k);
-        }
+        setProperty(k, v) { this._props.set(k, String(v)); },
+        getPropertyValue(k) { return this._props.get(k) || ''; },
+        removeProperty(k) { this._props.delete(k); }
       };
       this.classList = createClassList(this);
     }
@@ -231,12 +197,7 @@ function createHtmlDom(htmlString, options = {}) {
       this.childNodes = [];
       const str = String(v ?? '');
       if (str.length > 0) {
-        this.childNodes.push({
-          nodeType: 3,
-          nodeValue: str,
-          parentNode: this,
-          parentElement: this
-        });
+        this.childNodes.push({ nodeType: 3, nodeValue: str, parentNode: this, parentElement: this });
       }
     }
     get innerHTML() {
@@ -379,14 +340,7 @@ function createHtmlDom(htmlString, options = {}) {
       return true;
     }
     click() {
-      this.dispatchEvent({
-        type: 'click',
-        target: this,
-        isTrusted: true,
-        detail: 1,
-        preventDefault() {},
-        stopPropagation() {}
-      });
+      this.dispatchEvent({ type: 'click', target: this, isTrusted: true, detail: 1, preventDefault() {}, stopPropagation() {} });
     }
     focus() {}
     getBoundingClientRect() {
@@ -442,14 +396,7 @@ function createHtmlDom(htmlString, options = {}) {
       let am;
       while ((am = attrRe.exec(rawAttrs)) !== null) {
         const k = am[1];
-        const v =
-          am[2] !== undefined
-            ? am[2]
-            : am[3] !== undefined
-              ? am[3]
-              : am[4] !== undefined
-                ? am[4]
-                : '';
+        const v = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
         el.setAttribute(k, v);
       }
       stack[stack.length - 1].appendChild(el);
@@ -617,11 +564,7 @@ test('AGContextSettingsUI exports syncSettingVersionBadges and authoritative map
 
   for (const [key, expectedVer] of Object.entries(expectedSamples)) {
     assert.equal(resolveSettingSinceVersion(key), expectedVer, `Expected ${key} -> ${expectedVer}`);
-    assert.equal(
-      SETTING_SINCE_VERSIONS[key],
-      expectedVer,
-      `Expected SETTING_SINCE_VERSIONS[${key}] -> ${expectedVer}`
-    );
+    assert.equal(SETTING_SINCE_VERSIONS[key], expectedVer, `Expected SETTING_SINCE_VERSIONS[${key}] -> ${expectedVer}`);
   }
   assert.equal(resolveSettingSinceVersion('ag-tfx-row-future-beam-param'), '1.0.2');
   assert.equal(resolveSettingSinceVersion('ag-dbg-row-future-bg-param'), '1.0.2');
@@ -655,10 +598,7 @@ test('renderContextSettingsUI renders real version tags, shows dynamic New only 
   assert.equal(newBadge.className, 'ag-setting-new-badge');
 
   const visualExplainRow = root.getElementById('ag-ns-row-visual-explain');
-  assert.equal(
-    visualExplainRow.querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v1.0.95'
-  );
+  assert.equal(visualExplainRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.95');
   assert.equal(visualExplainRow.querySelector('[data-ag-setting-new="true"]'), null);
 
   const updateProxyRow = root.getElementById('ag-ns-row-update-proxy');
@@ -673,29 +613,16 @@ test('renderContextSettingsUI renders real version tags, shows dynamic New only 
 
   const allNativeRows = root.querySelectorAll('[id^="ag-ns-row-"], #ag-ns-quota-probe');
   for (const r of allNativeRows) {
-    assert.equal(
-      r.querySelectorAll('[data-ag-setting-ver="true"]').length,
-      1,
-      `Row ${r.id} must have exactly one version tag`
-    );
+    assert.equal(r.querySelectorAll('[data-ag-setting-ver="true"]').length, 1, `Row ${r.id} must have exactly one version tag`);
   }
 
   simulateApplyStaticTranslations(root, 'en');
-  assert.equal(
-    visualExplainRow.querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v1.0.95'
-  );
+  assert.equal(visualExplainRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.95');
   assert.equal(updateProxyRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.1.29');
   assert.equal(autoCheckRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.0');
   assert.equal(newRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.1.35');
-  assert.equal(
-    visualExplainRow.querySelector('[data-i18n="visualExplain.title"]').textContent,
-    '[en] visualExplain.title'
-  );
-  assert.equal(
-    visualExplainRow.querySelector('[data-ag-setting-ver="true"]').hasAttribute('data-i18n'),
-    false
-  );
+  assert.equal(visualExplainRow.querySelector('[data-i18n="visualExplain.title"]').textContent, '[en] visualExplain.title');
+  assert.equal(visualExplainRow.querySelector('[data-ag-setting-ver="true"]').hasAttribute('data-i18n'), false);
 
   renderContextSettingsUI(root, {
     rendererVersion: '1.1.35',
@@ -704,21 +631,14 @@ test('renderContextSettingsUI renders real version tags, shows dynamic New only 
   });
   assert.equal(visualExplainRow.querySelectorAll('[data-ag-setting-ver="true"]').length, 1);
   assert.equal(newRow.querySelectorAll('[data-ag-setting-new="true"]').length, 1);
-  assert.equal(
-    root.getElementById('ag-ns-title-showSettingVersionTags').textContent,
-    'Show introduced version tag on settings'
-  );
+  assert.equal(root.getElementById('ag-ns-title-showSettingVersionTags').textContent, 'Show introduced version tag on settings');
 
   renderContextSettingsUI(root, {
     rendererVersion: '1.1.36',
     lang: 'zh-CN',
     settings: { panelLanguage: 'zh-CN' }
   });
-  assert.equal(
-    newRow.querySelector('[data-ag-setting-new="true"]'),
-    null,
-    'New badge must auto-disappear when upgraded to 1.1.36'
-  );
+  assert.equal(newRow.querySelector('[data-ag-setting-new="true"]'), null, 'New badge must auto-disappear when upgraded to 1.1.36');
   assert.equal(root.querySelectorAll('[data-ag-setting-new="true"]').length, 0);
   assert.equal(newRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.1.35');
 });
@@ -728,47 +648,20 @@ test('currentVersion fallback order reads explicit -> data.rendererVersion -> do
   const env1 = createHtmlDom(html, { docMeterVersion: '1.1.29', hostMeterVersion: '1.1.21' });
   const r1 = syncSettingVersionBadges(env1.root, {});
   assert.equal(r1.currentVersion, '1.1.29');
-  assert.equal(
-    env1.root.getElementById('ag-ns-row-update-proxy').querySelector('[data-ag-setting-new="true"]')
-      .textContent,
-    'New'
-  );
-  assert.equal(
-    env1.root
-      .getElementById('ag-ns-row-question-nav-capsule-enabled')
-      .querySelector('[data-ag-setting-new="true"]'),
-    null
-  );
+  assert.equal(env1.root.getElementById('ag-ns-row-update-proxy').querySelector('[data-ag-setting-new="true"]').textContent, 'New');
+  assert.equal(env1.root.getElementById('ag-ns-row-question-nav-capsule-enabled').querySelector('[data-ag-setting-new="true"]'), null);
 
   const env2 = createHtmlDom(html, { hostMeterVersion: 'v1.1.21' });
   const r2 = syncSettingVersionBadges(env2.root, {});
   assert.equal(r2.currentVersion, '1.1.21');
-  assert.equal(
-    env2.root
-      .getElementById('ag-ns-row-question-nav-capsule-enabled')
-      .querySelector('[data-ag-setting-new="true"]').textContent,
-    'New'
-  );
+  assert.equal(env2.root.getElementById('ag-ns-row-question-nav-capsule-enabled').querySelector('[data-ag-setting-new="true"]').textContent, 'New');
 
   const r3 = syncSettingVersionBadges(env2.root, { data: { rendererVersion: 'v1.1.35' } });
   assert.equal(r3.currentVersion, '1.1.35');
-  assert.equal(
-    env2.root
-      .getElementById('ag-ns-row-question-nav-capsule-enabled')
-      .querySelector('[data-ag-setting-new="true"]'),
-    null
-  );
-  assert.equal(
-    env2.root
-      .getElementById('ag-ns-row-show-setting-version-tags')
-      .querySelector('[data-ag-setting-new="true"]').textContent,
-    'New'
-  );
+  assert.equal(env2.root.getElementById('ag-ns-row-question-nav-capsule-enabled').querySelector('[data-ag-setting-new="true"]'), null);
+  assert.equal(env2.root.getElementById('ag-ns-row-show-setting-version-tags').querySelector('[data-ag-setting-new="true"]').textContent, 'New');
 
-  const r4 = syncSettingVersionBadges(env2.root, {
-    currentVersion: '1.1.36',
-    data: { rendererVersion: '1.1.35' }
-  });
+  const r4 = syncSettingVersionBadges(env2.root, { currentVersion: '1.1.36', data: { rendererVersion: '1.1.35' } });
   assert.equal(r4.currentVersion, '1.1.36');
   assert.equal(r4.newCount, 0);
 });
@@ -779,9 +672,7 @@ test('toggling showSettingVersionTags switch hides and restores version tags imm
   const changedCalls = [];
 
   initContextSettingsUI(root, {
-    onChange(k, v) {
-      changedCalls.push([k, v]);
-    }
+    onChange(k, v) { changedCalls.push([k, v]); }
   });
   renderContextSettingsUI(root, {
     rendererVersion: '1.1.35',
@@ -798,11 +689,7 @@ test('toggling showSettingVersionTags switch hides and restores version tags imm
   assert.equal(storageMap.get('ag_show_setting_version_tags'), 'false');
   assert.equal(root.querySelectorAll('[data-ag-setting-ver="true"]').length, 0);
   assert.deepEqual(changedCalls[0], ['showSettingVersionTags', false]);
-  assert.ok(
-    dispatchedEvents.some(
-      (ev) => ev.type === 'ag:setting-version-tags-toggle' && ev.detail.enabled === false
-    )
-  );
+  assert.ok(dispatchedEvents.some((ev) => ev.type === 'ag:setting-version-tags-toggle' && ev.detail.enabled === false));
 
   sw.click();
   assert.equal(sw.getAttribute('aria-checked'), 'true');
@@ -818,84 +705,37 @@ test('renderHostAccountsPage and renderComposerGlowPage automatically sync versi
     accounts: [],
     autoSwitch: {}
   });
-  assert.equal(
-    acEnv.root
-      .getElementById('ag-ac-row-autoSwitchCandidates')
-      .querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v0.8.8'
-  );
-  assert.equal(
-    acEnv.root
-      .getElementById('ag-ac-row-autoSwitchRule')
-      .querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v0.9.3'
-  );
-  assert.equal(
-    acEnv.root
-      .getElementById('ag-ac-row-webhookEnabled')
-      .querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v1.0.21'
-  );
-  assert.equal(
-    acEnv.root
-      .getElementById('ag-ac-row-webhookEnabled')
-      .querySelector('[data-ag-setting-new="true"]').textContent,
-    'New'
-  );
+  assert.equal(acEnv.root.getElementById('ag-ac-row-autoSwitchCandidates').querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.8');
+  assert.equal(acEnv.root.getElementById('ag-ac-row-autoSwitchRule').querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.9.3');
+  assert.equal(acEnv.root.getElementById('ag-ac-row-webhookEnabled').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.21');
+  assert.equal(acEnv.root.getElementById('ag-ac-row-webhookEnabled').querySelector('[data-ag-setting-new="true"]').textContent, 'New');
 
   renderHostAccountsPage(acEnv.root, {
     rendererVersion: '1.1.35',
     accounts: [],
     autoSwitch: {}
   });
-  assert.equal(
-    acEnv.root
-      .getElementById('ag-ac-row-webhookEnabled')
-      .querySelector('[data-ag-setting-new="true"]'),
-    null
-  );
+  assert.equal(acEnv.root.getElementById('ag-ac-row-webhookEnabled').querySelector('[data-ag-setting-new="true"]'), null);
 
   const cgEnv = createHtmlDom(buildComposerGlowPageHtml(), { docMeterVersion: '1.0.2' });
   renderComposerGlowPage(cgEnv.root, {
     rendererVersion: '1.0.2',
     config: { enabled: true }
   });
-  assert.equal(
-    cgEnv.root.getElementById('ag-cg-row-enabled').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v0.9.9'
-  );
-  assert.equal(
-    cgEnv.root.getElementById('ag-cg-row-speed').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.0'
-  );
-  assert.equal(
-    cgEnv.root.getElementById('ag-cg-row-brightness').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.2'
-  );
-  assert.equal(
-    cgEnv.root.getElementById('ag-cg-row-brightness').querySelector('[data-ag-setting-new="true"]')
-      .textContent,
-    'New'
-  );
+  assert.equal(cgEnv.root.getElementById('ag-cg-row-enabled').querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.9.9');
+  assert.equal(cgEnv.root.getElementById('ag-cg-row-speed').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.0');
+  assert.equal(cgEnv.root.getElementById('ag-cg-row-brightness').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.2');
+  assert.equal(cgEnv.root.getElementById('ag-cg-row-brightness').querySelector('[data-ag-setting-new="true"]').textContent, 'New');
 
   renderComposerGlowPage(cgEnv.root, {
     rendererVersion: '1.1.35',
     config: { enabled: true }
   });
-  assert.equal(
-    cgEnv.root.getElementById('ag-cg-row-brightness').querySelector('[data-ag-setting-new="true"]'),
-    null
-  );
+  assert.equal(cgEnv.root.getElementById('ag-cg-row-brightness').querySelector('[data-ag-setting-new="true"]'), null);
 });
 
 test('template.html full panel setting rows mount version tags cleanly outside data-i18n nodes and survive translation', () => {
-  const templateHtml = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
-    'utf8'
-  );
+  const templateHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
   const { root } = createHtmlDom(templateHtml, { hostMeterVersion: '1.1.29' });
 
   const stats = AGContextSettingsUI.syncSettingVersionBadges(root, {});
@@ -904,31 +744,18 @@ test('template.html full panel setting rows mount version tags cleanly outside d
 
   const displayModeRow = root.getElementById('row-panel-display-mode');
   assert.equal(displayModeRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.4');
-  assert.equal(
-    displayModeRow
-      .querySelector('[data-ag-setting-ver="true"]')
-      .parentElement.classList.contains('ctx-prefs-row-main'),
-    true
-  );
+  assert.equal(displayModeRow.querySelector('[data-ag-setting-ver="true"]').parentElement.classList.contains('ctx-prefs-row-main'), true);
 
   const hoverCardsRow = root.getElementById('row-hover-cards');
   assert.equal(hoverCardsRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.64');
 
   const updateProxyBlock = root.getElementById('update-proxy-settings-block');
-  assert.equal(
-    updateProxyBlock.querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v1.1.29'
-  );
+  assert.equal(updateProxyBlock.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.1.29');
   assert.equal(updateProxyBlock.querySelector('[data-ag-setting-new="true"]').textContent, 'New');
 
   const autoUpdateRow = root.getElementById('row-auto-update');
   assert.equal(autoUpdateRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.0');
-  assert.equal(
-    autoUpdateRow
-      .querySelector('[data-ag-setting-ver="true"]')
-      .parentElement.classList.contains('ctx-toggle-row-text'),
-    true
-  );
+  assert.equal(autoUpdateRow.querySelector('[data-ag-setting-ver="true"]').parentElement.classList.contains('ctx-toggle-row-text'), true);
 
   const betaRow = root.getElementById('row-allow-beta-updates');
   assert.equal(betaRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.9');
@@ -936,34 +763,19 @@ test('template.html full panel setting rows mount version tags cleanly outside d
   const titlePatchCtrl = root.getElementById('chk-enhance-chinese-title');
   const titlePatchRow = titlePatchCtrl.closest('.ctx-toggle-row');
   assert.equal(titlePatchRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.3');
-  assert.equal(
-    titlePatchRow
-      .querySelector('[data-ag-setting-ver="true"]')
-      .parentElement.classList.contains('ctx-toggle-row-text'),
-    true
-  );
+  assert.equal(titlePatchRow.querySelector('[data-ag-setting-ver="true"]').parentElement.classList.contains('ctx-toggle-row-text'), true);
 
   const recPromptRow = root.getElementById('chk-rec-prompt').closest('.ctx-preset-check-item');
   assert.equal(recPromptRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.3');
-  assert.equal(
-    recPromptRow
-      .querySelector('[data-ag-setting-ver="true"]')
-      .parentElement.classList.contains('ctx-preset-check-meta'),
-    true
-  );
+  assert.equal(recPromptRow.querySelector('[data-ag-setting-ver="true"]').parentElement.classList.contains('ctx-preset-check-meta'), true);
 
   simulateApplyStaticTranslations(root, 'ja');
   assert.equal(displayModeRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.4');
-  assert.equal(
-    updateProxyBlock.querySelector('[data-ag-setting-ver="true"]').textContent,
-    'v1.1.29'
-  );
+  assert.equal(updateProxyBlock.querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.1.29');
   assert.equal(autoUpdateRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.0');
   assert.equal(titlePatchRow.querySelector('[data-ag-setting-ver="true"]').textContent, 'v0.8.3');
 
-  const nextStats = AGContextSettingsUI.syncSettingVersionBadges(root, {
-    currentVersion: '1.1.35'
-  });
+  const nextStats = AGContextSettingsUI.syncSettingVersionBadges(root, { currentVersion: '1.1.35' });
   assert.equal(nextStats.newCount, 0);
   assert.equal(updateProxyBlock.querySelector('[data-ag-setting-new="true"]'), null);
 });
@@ -982,61 +794,20 @@ test('inline subcards (tfx/dbg/cbs/founder-star) resolve exact versions and styl
   const { root } = createHtmlDom(inlineHtml, { docMeterVersion: '1.1.24' });
   syncSettingVersionBadges(root, {});
 
-  assert.equal(
-    root.getElementById('ag-tfx-row-enabled').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.2'
-  );
-  assert.equal(
-    root.getElementById('ag-tfx-row-params-toggle').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.19'
-  );
-  assert.equal(
-    root.getElementById('ag-tfx-row-predict-backend').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.52'
-  );
-  assert.equal(
-    root.getElementById('ag-dbg-row-enabled').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.2'
-  );
-  assert.equal(
-    root.getElementById('ag-dbg-row-thinking-mode').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.3'
-  );
-  assert.equal(
-    root.getElementById('ag-dbg-row-keep-in-settings').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.0.4'
-  );
-  assert.equal(
-    root.getElementById('ag-cbs-row-auto-sync').querySelector('[data-ag-setting-ver="true"]')
-      .textContent,
-    'v1.1.24'
-  );
-  assert.equal(
-    root.getElementById('ag-cbs-row-auto-sync').querySelector('[data-ag-setting-new="true"]')
-      .textContent,
-    'New'
-  );
-  assert.equal(
-    root.querySelector('.ag-star-card-theme-row [data-ag-setting-ver="true"]').textContent,
-    'v1.0.96'
-  );
+  assert.equal(root.getElementById('ag-tfx-row-enabled').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.2');
+  assert.equal(root.getElementById('ag-tfx-row-params-toggle').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.19');
+  assert.equal(root.getElementById('ag-tfx-row-predict-backend').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.52');
+  assert.equal(root.getElementById('ag-dbg-row-enabled').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.2');
+  assert.equal(root.getElementById('ag-dbg-row-thinking-mode').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.3');
+  assert.equal(root.getElementById('ag-dbg-row-keep-in-settings').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.0.4');
+  assert.equal(root.getElementById('ag-cbs-row-auto-sync').querySelector('[data-ag-setting-ver="true"]').textContent, 'v1.1.24');
+  assert.equal(root.getElementById('ag-cbs-row-auto-sync').querySelector('[data-ag-setting-new="true"]').textContent, 'New');
+  assert.equal(root.querySelector('.ag-star-card-theme-row [data-ag-setting-ver="true"]').textContent, 'v1.0.96');
 
   const css = buildNativeSettingsPageCss();
   assert.match(css, /\.ag-setting-ver-tag\s*\{[\s\S]*font-size:\s*9\.5px;[\s\S]*opacity:\s*0\.44;/);
-  assert.match(
-    css,
-    /\.ag-setting-new-badge\s*\{[\s\S]*position:\s*absolute;[\s\S]*top:\s*5px;[\s\S]*right:\s*12px;/
-  );
-  assert.doesNotMatch(
-    css.slice(css.indexOf('.ag-setting-ver-tag'), css.indexOf('.ag-setting-new-badge') + 400),
-    /infinite/i
-  );
+  assert.match(css, /\.ag-setting-new-badge\s*\{[\s\S]*position:\s*absolute;[\s\S]*top:\s*5px;[\s\S]*right:\s*12px;/);
+  assert.doesNotMatch(css.slice(css.indexOf('.ag-setting-ver-tag'), css.indexOf('.ag-setting-new-badge') + 400), /infinite/i);
 
   const searchEntries = buildPluginSettingsSearchIndex({ lang: 'zh-CN' });
   const hit = searchEntries.find((e) => e.targetId === 'ag-ns-row-show-setting-version-tags');

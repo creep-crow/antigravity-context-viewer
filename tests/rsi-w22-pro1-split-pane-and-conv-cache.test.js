@@ -47,15 +47,9 @@ function createDomNode(tagName, opts = {}) {
     style: {
       display: '',
       opacity: '',
-      setProperty(k, v) {
-        props.set(k, v);
-      },
-      removeProperty(k) {
-        props.delete(k);
-      },
-      getPropertyValue(k) {
-        return props.get(k) || '';
-      }
+      setProperty(k, v) { props.set(k, v); },
+      removeProperty(k) { props.delete(k); },
+      getPropertyValue(k) { return props.get(k) || ''; }
     },
     get isConnected() {
       if (!connected) return false;
@@ -70,18 +64,10 @@ function createDomNode(tagName, opts = {}) {
       connected = !val;
       this._disconnected = Boolean(val);
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v || ''));
-    },
-    get className() {
-      return attrs.get('class') || '';
-    },
-    set className(v) {
-      attrs.set('class', String(v || ''));
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v || '')); },
+    get className() { return attrs.get('class') || ''; },
+    set className(v) { attrs.set('class', String(v || '')); },
     classList: {
       add(c) {
         const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -89,7 +75,7 @@ function createDomNode(tagName, opts = {}) {
         attrs.set('class', cur.join(' '));
       },
       remove(c) {
-        const cur = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
+        const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
         attrs.set('class', cur.join(' '));
       },
       contains(c) {
@@ -99,23 +85,15 @@ function createDomNode(tagName, opts = {}) {
     get nextElementSibling() {
       if (!this.parentElement || !Array.isArray(this.parentElement.children)) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     },
     get childElementCount() {
-      return this.children.filter((c) => c && c.nodeType === 1).length;
+      return this.children.filter(c => c && c.nodeType === 1).length;
     },
-    setAttribute(k, v) {
-      attrs.set(String(k), String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    setAttribute(k, v) { attrs.set(String(k), String(v)); },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type).add(fn);
@@ -162,38 +140,18 @@ function createDomNode(tagName, opts = {}) {
       return false;
     },
     matches(selector) {
-      const parts = String(selector || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(selector || '').split(',').map(s => s.trim()).filter(Boolean);
       for (const part of parts) {
         if (part === 'form' && this.tagName === 'FORM') return true;
         if (part === 'textarea' && this.tagName === 'TEXTAREA') return true;
         if (part === 'button' && this.tagName === 'BUTTON') return true;
-        if (part === '.surface-composer' && this.classList.contains('surface-composer'))
-          return true;
-        if (part === '.ag-csb-pane-clone' && this.classList.contains('ag-csb-pane-clone'))
-          return true;
-        if (part === '[contenteditable="true"]' && this.getAttribute('contenteditable') === 'true')
-          return true;
-        if (part === '[data-testid="composer"]' && this.getAttribute('data-testid') === 'composer')
-          return true;
-        if (
-          part === '[data-testid="conversation-view"]' &&
-          this.getAttribute('data-testid') === 'conversation-view'
-        )
-          return true;
-        if (
-          part === '[data-testid="conversation-view"][data-cascade-id]' &&
-          this.getAttribute('data-testid') === 'conversation-view' &&
-          this.getAttribute('data-cascade-id')
-        )
-          return true;
-        if (
-          part === '[data-testid="cascade-system-message-toolbar"]' &&
-          this.getAttribute('data-testid') === 'cascade-system-message-toolbar'
-        )
-          return true;
+        if (part === '.surface-composer' && this.classList.contains('surface-composer')) return true;
+        if (part === '.ag-csb-pane-clone' && this.classList.contains('ag-csb-pane-clone')) return true;
+        if (part === '[contenteditable="true"]' && this.getAttribute('contenteditable') === 'true') return true;
+        if (part === '[data-testid="composer"]' && this.getAttribute('data-testid') === 'composer') return true;
+        if (part === '[data-testid="conversation-view"]' && this.getAttribute('data-testid') === 'conversation-view') return true;
+        if (part === '[data-testid="conversation-view"][data-cascade-id]' && this.getAttribute('data-testid') === 'conversation-view' && this.getAttribute('data-cascade-id')) return true;
+        if (part === '[data-testid="cascade-system-message-toolbar"]' && this.getAttribute('data-testid') === 'cascade-system-message-toolbar') return true;
         if (part === '[data-pane-id]' && this.hasAttribute('data-pane-id')) return true;
         if (part.startsWith('#') && this.id === part.slice(1)) return true;
       }
@@ -214,7 +172,7 @@ function createDomNode(tagName, opts = {}) {
     querySelectorAll(selector) {
       const found = [];
       const walk = (root) => {
-        for (const ch of root.children || []) {
+        for (const ch of (root.children || [])) {
           if (ch && ch.nodeType === 1) {
             if (ch.matches(selector)) found.push(ch);
             walk(ch);
@@ -253,19 +211,15 @@ function createDomNode(tagName, opts = {}) {
 function createSplitPaneHarness(initialPathname, initialSearch = '') {
   const source = getBuiltDesktopRendererSource();
   const shadowElements = new Map();
-  const body = createDomNode('BODY', {
-    rect: { left: 0, top: 0, width: 1600, height: 960, right: 1600, bottom: 960 }
-  });
-  const documentElement = createDomNode('HTML', {
-    rect: { left: 0, top: 0, width: 1600, height: 960, right: 1600, bottom: 960 }
-  });
+  const body = createDomNode('BODY', { rect: { left: 0, top: 0, width: 1600, height: 960, right: 1600, bottom: 960 } });
+  const documentElement = createDomNode('HTML', { rect: { left: 0, top: 0, width: 1600, height: 960, right: 1600, bottom: 960 } });
   documentElement.appendChild(body);
   const head = createDomNode('HEAD');
   documentElement.appendChild(head);
 
   const host = createDomNode('DIV', { id: 'ag-context-meter' });
   host.attachShadow = () => ({
-    set innerHTML(_v) {},
+    set innerHTML(_v) { },
     getElementById(id) {
       if (!shadowElements.has(id)) {
         shadowElements.set(id, createDomNode('DIV', { id }));
@@ -310,7 +264,7 @@ function createSplitPaneHarness(initialPathname, initialSearch = '') {
     },
     getElementById(id) {
       const walk = (root) => {
-        for (const ch of root.children || []) {
+        for (const ch of (root.children || [])) {
           if (ch.id === id) return ch;
           const sub = walk(ch);
           if (sub) return sub;
@@ -325,8 +279,8 @@ function createSplitPaneHarness(initialPathname, initialSearch = '') {
     querySelector(sel) {
       return body.querySelector(sel);
     },
-    addEventListener() {},
-    removeEventListener() {}
+    addEventListener() { },
+    removeEventListener() { }
   };
 
   const loc = {
@@ -347,11 +301,11 @@ function createSplitPaneHarness(initialPathname, initialSearch = '') {
       contextMeterAPI: {
         scan(id) {
           scanCalls.push(id);
-          return new Promise(() => {});
+          return new Promise(() => { });
         }
       },
-      addEventListener() {},
-      removeEventListener() {}
+      addEventListener() { },
+      removeEventListener() { }
     },
     innerWidth: 1600,
     innerHeight: 960,
@@ -360,25 +314,24 @@ function createSplitPaneHarness(initialPathname, initialSearch = '') {
     AbortController,
     Date,
     setTimeout: () => 1,
-    clearTimeout() {},
+    clearTimeout() { },
     setInterval(cb) {
       intervals.push(cb);
       return intervals.length;
     },
-    clearInterval() {},
+    clearInterval() { },
     fetch(url, options) {
       pendingFetches.push({ url, options });
-      return new Promise(() => {});
+      return new Promise(() => { });
     }
   };
 
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
 
-  const hostBodyObserver =
-    mutationObservers.find((o) =>
-      o.observed.some((entry) => entry.target === body && entry.options?.characterData === true)
-    ) || null;
+  const hostBodyObserver = mutationObservers.find(
+    o => o.observed.some(entry => entry.target === body && entry.options?.characterData === true)
+  ) || null;
 
   return {
     sandbox,
@@ -398,9 +351,7 @@ function createSplitPaneHarness(initialPathname, initialSearch = '') {
       intervals[0]();
     },
     dispose() {
-      try {
-        sandbox.__AGContextMeter?.dispose?.();
-      } catch {}
+      try { sandbox.__AGContextMeter?.dispose?.(); } catch { }
     }
   };
 }
@@ -464,11 +415,8 @@ test('R22-01.1: /c/_new+<uuidB> preserves ordered _new slot, keeps sessionIds re
     assert.equal(panes[1].isFocused, true);
 
     assert.equal(h.scanCalls.includes('_new'), false);
-    const requestedBodies = h.pendingFetches.map((req) => String(req?.options?.body || ''));
-    assert.equal(
-      requestedBodies.some((b) => b.includes('"_new"')),
-      false
-    );
+    const requestedBodies = h.pendingFetches.map(req => String(req?.options?.body || ''));
+    assert.equal(requestedBodies.some(b => b.includes('"_new"')), false);
   } finally {
     h.dispose();
   }

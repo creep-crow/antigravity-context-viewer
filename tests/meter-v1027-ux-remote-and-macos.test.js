@@ -68,52 +68,31 @@ function buildMockAccountsState() {
 test('3.1 Issue #242: MCP 协议握手、默认只读工具面与全链路零明文邮箱/零凭据泄漏', async () => {
   const accountsState = buildMockAccountsState();
 
-  const initRes = await mcp.handleMcpJsonRpcMessage(
-    { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
-    { accountsState }
-  );
+  const initRes = await mcp.handleMcpJsonRpcMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { accountsState });
   assert.equal(initRes.result.protocolVersion, mcp.MCP_PROTOCOL_VERSION);
   assert.equal(initRes.result.serverInfo.name, mcp.MCP_SERVER_NAME);
 
-  const listDefault = await mcp.handleMcpJsonRpcMessage(
-    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-    { accountsState }
-  );
+  const listDefault = await mcp.handleMcpJsonRpcMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { accountsState });
   const toolNamesDefault = listDefault.result.tools.map((t) => t.name);
   assert.deepEqual(toolNamesDefault, ['get_accounts_quota', 'get_remote_switch_status']);
 
-  const quotaRes = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 3,
-      method: 'tools/call',
-      params: { name: 'get_accounts_quota', arguments: {} }
-    },
-    { accountsState, nowMs: Date.parse('2026-12-14T10:00:00Z') }
-  );
+  const quotaRes = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'tools/call',
+    params: { name: 'get_accounts_quota', arguments: {} }
+  }, { accountsState, nowMs: Date.parse('2026-12-14T10:00:00Z') });
   assert.equal(quotaRes.result.isError, false);
   const textOut = quotaRes.result.content[0].text;
   const sc = quotaRes.result.structuredContent;
   assert.equal(sc.totalAccounts, 4);
   assert.equal(sc.activeAccount.index, 1);
-  assert.equal(
-    sc.recommendedFallback.index,
-    3,
-    '必须跳过当前活跃、已停用与需重登账号，精准推荐 #3 健康备选'
-  );
+  assert.equal(sc.recommendedFallback.index, 3, '必须跳过当前活跃、已停用与需重登账号，精准推荐 #3 健康备选');
   assert.ok(sc.recommendedFallback.compositeScore >= 85);
   assert.equal(sc.soonestResetAt.index, 1, '应识别出最早重置的池位于 #1 账号');
   assert.equal(sc.soonestResetAt.resetAt, '2026-12-14T12:00:00Z');
-  assert.match(
-    sc.summaryMarkdown,
-    /\| # \| Account \| Plan \|/,
-    '必须输出紧凑 Markdown 表格摘要便于手机端直读'
-  );
-  assert.equal(
-    sc.summaryMarkdown.includes('primary.user@example.com'),
-    false,
-    'Markdown 摘要严禁出现明文邮箱'
-  );
+  assert.match(sc.summaryMarkdown, /\| # \| Account \| Plan \|/, '必须输出紧凑 Markdown 表格摘要便于手机端直读');
+  assert.equal(sc.summaryMarkdown.includes('primary.user@example.com'), false, 'Markdown 摘要严禁出现明文邮箱');
 
   for (const forbidden of [
     'primary.user@example.com',
@@ -130,32 +109,18 @@ test('3.1 Issue #242: MCP 协议握手、默认只读工具面与全链路零明
     assert.equal(textOut.includes(forbidden), false, `输出严禁包含敏感信息: ${forbidden}`);
   }
 
-  const resList = await mcp.handleMcpJsonRpcMessage(
-    { jsonrpc: '2.0', id: 4, method: 'resources/list' },
-    { accountsState }
-  );
+  const resList = await mcp.handleMcpJsonRpcMessage({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, { accountsState });
   assert.equal(resList.result.resources[0].uri, mcp.MCP_ACCOUNTS_UI_URI);
-  const resRead = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 5,
-      method: 'resources/read',
-      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-    },
-    { accountsState }
-  );
+  const resRead = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'resources/read',
+    params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
+  }, { accountsState });
   const html = resRead.result.contents[0].text;
   assert.match(html, /Remote Account Pool/);
-  assert.equal(
-    html.includes('primary.user@example.com'),
-    false,
-    'MCP App HTML 视图严禁包含明文邮箱'
-  );
-  assert.equal(
-    html.includes('healthy.backup@example.com'),
-    false,
-    'MCP App HTML 视图严禁包含备选明文邮箱'
-  );
+  assert.equal(html.includes('primary.user@example.com'), false, 'MCP App HTML 视图严禁包含明文邮箱');
+  assert.equal(html.includes('healthy.backup@example.com'), false, 'MCP App HTML 视图严禁包含备选明文邮箱');
 });
 
 test('3.2 Issue #242: 受控远程切号门禁、dryRun 预演与自动 Webhook 通知联动', async () => {
@@ -163,69 +128,48 @@ test('3.2 Issue #242: 受控远程切号门禁、dryRun 预演与自动 Webhook 
   const switchCalls = [];
   const webhookCalls = [];
 
-  const denied = await mcp.executeRemoteAccountSwitch(
-    { targetIndex: 3, confirm: true },
-    { accountsState }
-  );
+  const denied = await mcp.executeRemoteAccountSwitch({ targetIndex: 3, confirm: true }, { accountsState });
   assert.equal(denied.ok, false);
   assert.equal(denied.code, 'REMOTE_SWITCH_DISABLED');
 
-  const noConfirm = await mcp.executeRemoteAccountSwitch(
-    { targetIndex: 3 },
-    { accountsState, allowRemoteSwitch: true }
-  );
+  const noConfirm = await mcp.executeRemoteAccountSwitch({ targetIndex: 3 }, { accountsState, allowRemoteSwitch: true });
   assert.equal(noConfirm.ok, false);
   assert.equal(noConfirm.code, 'CONFIRMATION_REQUIRED');
 
-  const susBlocked = await mcp.executeRemoteAccountSwitch(
-    { targetIndex: 2, confirm: true },
-    { accountsState, allowRemoteSwitch: true }
-  );
+  const susBlocked = await mcp.executeRemoteAccountSwitch({ targetIndex: 2, confirm: true }, { accountsState, allowRemoteSwitch: true });
   assert.equal(susBlocked.ok, false);
   assert.equal(susBlocked.code, 'TARGET_SUSPENDED');
-  const activeBlocked = await mcp.executeRemoteAccountSwitch(
-    { targetIndex: 1, confirm: true },
-    { accountsState, allowRemoteSwitch: true }
-  );
+  const activeBlocked = await mcp.executeRemoteAccountSwitch({ targetIndex: 1, confirm: true }, { accountsState, allowRemoteSwitch: true });
   assert.equal(activeBlocked.ok, false);
   assert.equal(activeBlocked.code, 'ALREADY_ACTIVE');
 
-  const preview = await mcp.executeRemoteAccountSwitch(
-    { targetIndex: 3, confirm: true, dryRun: true },
-    {
-      accountsState,
-      allowRemoteSwitch: true,
-      switchAccount: async () => {
-        switchCalls.push('should-not-run');
-        return { ok: true };
-      }
-    }
-  );
+  const preview = await mcp.executeRemoteAccountSwitch({ targetIndex: 3, confirm: true, dryRun: true }, {
+    accountsState,
+    allowRemoteSwitch: true,
+    switchAccount: async () => { switchCalls.push('should-not-run'); return { ok: true }; }
+  });
   assert.equal(preview.ok, true);
   assert.equal(preview.dryRun, true);
   assert.equal(switchCalls.length, 0);
   assert.match(preview.reconnectGuidance, /antigravity\.google\.com/);
 
-  const res = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 9,
-      method: 'tools/call',
-      params: { name: 'request_account_switch', arguments: { targetIndex: 3, confirm: true } }
+  const res = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 9,
+    method: 'tools/call',
+    params: { name: 'request_account_switch', arguments: { targetIndex: 3, confirm: true } }
+  }, {
+    accountsState,
+    allowRemoteSwitch: true,
+    switchAccount: async (email, opts) => {
+      switchCalls.push({ email, opts });
+      return { ok: true, pendingRestart: true };
     },
-    {
-      accountsState,
-      allowRemoteSwitch: true,
-      switchAccount: async (email, opts) => {
-        switchCalls.push({ email, opts });
-        return { ok: true, pendingRestart: true };
-      },
-      sendWebhookNotification: async (cfg, ev) => {
-        webhookCalls.push({ cfg, ev });
-        return { ok: true };
-      }
+    sendWebhookNotification: async (cfg, ev) => {
+      webhookCalls.push({ cfg, ev });
+      return { ok: true };
     }
-  );
+  });
   assert.equal(res.result.isError, false);
   const sc = res.result.structuredContent;
   assert.equal(sc.ok, true);
@@ -236,11 +180,7 @@ test('3.2 Issue #242: 受控远程切号门禁、dryRun 预演与自动 Webhook 
   assert.equal(switchCalls[0].email, 'healthy.backup@example.com');
   assert.equal(webhookCalls.length, 1);
   assert.equal(webhookCalls[0].ev.eventType, 'switch_succeeded');
-  assert.equal(
-    JSON.stringify(sc).includes('healthy.backup@example.com'),
-    false,
-    '切号回执必须全程掩码脱敏'
-  );
+  assert.equal(JSON.stringify(sc).includes('healthy.backup@example.com'), false, '切号回执必须全程掩码脱敏');
 });
 
 test('3.3 Issue #230: macOS 多级独立 Node 探测跳过损坏/旧版并精准命中 nvm/fnm 高版本', () => {
@@ -269,9 +209,7 @@ test('3.3 Issue #230: macOS 多级独立 Node 探测跳过损坏/旧版并精准
       assert.deepEqual(args, ['-v']);
       const norm = String(bin).replace(/\\/g, '/');
       if (norm === '/usr/local/bin/node') {
-        const err = new Error(
-          'dyld: Library not loaded: /usr/local/opt/icu4c/lib/libicui18n.73.dylib'
-        );
+        const err = new Error('dyld: Library not loaded: /usr/local/opt/icu4c/lib/libicui18n.73.dylib');
         err.stderr = err.message;
         throw err;
       }
@@ -286,11 +224,7 @@ test('3.3 Issue #230: macOS 多级独立 Node 探测跳过损坏/旧版并精准
   assert.equal(probe.nodePath, '/Users/tester/.nvm/versions/node/v24.14.0/bin/node');
   assert.equal(probe.version, 'v24.14.0');
   assert.equal(probe.source, 'nvm');
-  assert.equal(
-    probe.skippedCandidates.length,
-    2,
-    '应记录跳过的损坏 /usr/local/bin/node 与过旧 /opt/homebrew/bin/node'
-  );
+  assert.equal(probe.skippedCandidates.length, 2, '应记录跳过的损坏 /usr/local/bin/node 与过旧 /opt/homebrew/bin/node');
   assert.equal(probe.skippedCandidates[0].reason, 'exec_failed');
   assert.equal(probe.skippedCandidates[1].reason, 'version_too_old');
 
@@ -323,20 +257,14 @@ test('3.4 Issue #230: macOS codesign 清理遗留旧入口并在命中 detritus 
     activeEntryName: 'launch-antigravity-meter',
     cleanCodeSignatureDir: true,
     _existsSync: (p) => files.has(p),
-    _unlinkSync: (p) => {
-      files.delete(p);
-    },
-    _rmSync: (p) => {
-      files.delete(p);
-    },
+    _unlinkSync: (p) => { files.delete(p); },
+    _rmSync: (p) => { files.delete(p); },
     _execFileSync: (bin, args) => {
       execLog.push([bin, ...args]);
       if (bin === 'codesign' && args.includes('--sign')) {
         signAttempt += 1;
         if (signAttempt === 1) {
-          const err = new Error(
-            'resource fork, Finder information, or similar detritus not allowed'
-          );
+          const err = new Error('resource fork, Finder information, or similar detritus not allowed');
           err.stderr = err.message;
           throw err;
         }
@@ -375,15 +303,9 @@ test('3.5 Issue #242: MCP Stdio 传输层支持 Content-Length 半包/粘包、N
     const body = JSON.stringify(obj);
     return `Content-Length: ${Buffer.byteLength(body, 'utf8')}\r\n\r\n${body}`;
   };
-  const payloadCL =
-    frame({ jsonrpc: '2.0', id: 10, method: 'ping' }) +
-    frame({ jsonrpc: '2.0', method: 'notifications/initialized' }) +
-    frame({
-      jsonrpc: '2.0',
-      id: 11,
-      method: 'resources/read',
-      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-    });
+  const payloadCL = frame({ jsonrpc: '2.0', id: 10, method: 'ping' })
+    + frame({ jsonrpc: '2.0', method: 'notifications/initialized' })
+    + frame({ jsonrpc: '2.0', id: 11, method: 'resources/read', params: { uri: mcp.MCP_ACCOUNTS_UI_URI } });
 
   inCL.write(payloadCL.slice(0, 17));
   inCL.write(payloadCL.slice(17, 69));
@@ -408,16 +330,8 @@ test('3.5 Issue #242: MCP Stdio 传输层支持 Content-Length 半包/粘包、N
   assert.equal(clBodies.length, 2, 'notifications/initialized 必须零回包，其余两条各回一帧');
   assert.equal(clBodies[0].id, 10);
   assert.equal(clBodies[1].id, 11);
-  assert.match(
-    clBodies[1].result.contents[0].text,
-    /class="qtrack"/,
-    '升级版 MCP App 面板必须渲染可视化余量进度条'
-  );
-  assert.match(
-    clBodies[1].result.contents[0].text,
-    /antigravity\.google\.com/,
-    '升级版 MCP App 面板必须含 Remote Control 三步重连指引'
-  );
+  assert.match(clBodies[1].result.contents[0].text, /class="qtrack"/, '升级版 MCP App 面板必须渲染可视化余量进度条');
+  assert.match(clBodies[1].result.contents[0].text, /antigravity\.google\.com/, '升级版 MCP App 面板必须含 Remote Control 三步重连指引');
 
   const inNd = new PassThrough();
   const outNdChunks = [];
@@ -427,11 +341,7 @@ test('3.5 Issue #242: MCP Stdio 传输层支持 Content-Length 半包/粘包、N
   inNd.write('{bad json\n{"jsonrpc":"2.0","id":21,"method":"tools/list"}\n');
   await tNd.flush();
   tNd.destroy();
-  const ndLines = Buffer.concat(outNdChunks)
-    .toString('utf8')
-    .trim()
-    .split(/\r?\n/)
-    .map((l) => JSON.parse(l));
+  const ndLines = Buffer.concat(outNdChunks).toString('utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(ndLines.length, 2);
   assert.equal(ndLines[0].error.code, -32700, '非法 JSON 必须返回标准 -32700 解析错误');
   assert.equal(ndLines[1].id, 21);
@@ -444,10 +354,7 @@ test('3.6 Issue #230: Homebrew Cellar 路径自动归一到同前缀稳定入口
     homeDir: '/Users/tester',
     execPath: '/opt/homebrew/Cellar/node/24.14.0/bin/node',
     env: { PATH: '/usr/bin' },
-    _existsSync: (p) =>
-      ['/opt/homebrew/Cellar/node/24.14.0/bin/node', '/opt/homebrew/bin/node'].includes(
-        String(p).replace(/\\/g, '/')
-      ),
+    _existsSync: (p) => ['/opt/homebrew/Cellar/node/24.14.0/bin/node', '/opt/homebrew/bin/node'].includes(String(p).replace(/\\/g, '/')),
     _readdirSync: () => [],
     _execFileSync: () => 'v24.14.0\n'
   });
@@ -460,28 +367,22 @@ test('3.6 Issue #230: Homebrew Cellar 路径自动归一到同前缀稳定入口
     homeDir: '/Users/tester',
     execPath: '/usr/local/Cellar/node@22/22.14.0/bin/node',
     env: { PATH: '/usr/bin' },
-    _existsSync: (p) =>
-      [
-        '/usr/local/Cellar/node@22/22.14.0/bin/node',
-        '/usr/local/opt/node@22/bin/node',
-        '/usr/local/bin/node'
-      ].includes(String(p).replace(/\\/g, '/')),
+    _existsSync: (p) => [
+      '/usr/local/Cellar/node@22/22.14.0/bin/node',
+      '/usr/local/opt/node@22/bin/node',
+      '/usr/local/bin/node'
+    ].includes(String(p).replace(/\\/g, '/')),
     _readdirSync: () => [],
-    _execFileSync: (bin) =>
-      String(bin).replace(/\\/g, '/') === '/usr/local/bin/node' ? 'v24.0.0\n' : 'v22.14.0\n'
+    _execFileSync: (bin) => (String(bin).replace(/\\/g, '/') === '/usr/local/bin/node' ? 'v24.0.0\n' : 'v22.14.0\n')
   });
   assert.equal(kegRes.ok, true);
   assert.equal(kegRes.nodePath, '/usr/local/opt/node@22/bin/node');
   assert.equal(kegRes.resolvedFromCellar, '/usr/local/Cellar/node@22/22.14.0/bin/node');
 
-  const mismatch = macUtils.preferStableMacNodeAlias(
-    '/opt/homebrew/Cellar/node/24.14.0/bin/node',
-    'v24.14.0',
-    {
-      _existsSync: () => true,
-      _execFileSync: () => 'v22.9.0\n'
-    }
-  );
+  const mismatch = macUtils.preferStableMacNodeAlias('/opt/homebrew/Cellar/node/24.14.0/bin/node', 'v24.14.0', {
+    _existsSync: () => true,
+    _execFileSync: () => 'v22.9.0\n'
+  });
   assert.equal(mismatch.nodePath, '/opt/homebrew/Cellar/node/24.14.0/bin/node');
   assert.equal(mismatch.resolvedFromCellar, null);
 });
@@ -510,10 +411,7 @@ test('3.7 Issue #242: targetMaskedEmail 唯一匹配、同掩码歧义安全拦�
     {
       accountsState: baseState,
       allowRemoteSwitch: true,
-      switchAccount: async () => ({
-        ok: false,
-        error: 'credential store locked ya29.mockTokenValue1234567890'
-      }),
+      switchAccount: async () => ({ ok: false, error: 'credential store locked ya29.mockTokenValue1234567890' }),
       sendWebhookNotification: async (_cfg, ev) => {
         whEvents.push(ev);
         return { ok: true };
@@ -525,24 +423,11 @@ test('3.7 Issue #242: targetMaskedEmail 唯一匹配、同掩码歧义安全拦�
   assert.equal(failRes.webhookNotified, true);
   assert.equal(whEvents.length, 1);
   assert.equal(whEvents[0].eventType, 'switch_failed');
-  assert.equal(
-    JSON.stringify(failRes).includes('ya29.mockTokenValue'),
-    false,
-    '失败回执严禁泄漏 OAuth 令牌'
-  );
-  assert.equal(
-    JSON.stringify(failRes).includes('healthy.backup@example.com'),
-    false,
-    '失败回执严禁泄漏明文邮箱'
-  );
+  assert.equal(JSON.stringify(failRes).includes('ya29.mockTokenValue'), false, '失败回执严禁泄漏 OAuth 令牌');
+  assert.equal(JSON.stringify(failRes).includes('healthy.backup@example.com'), false, '失败回执严禁泄漏明文邮箱');
 
   const statusRes = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 33,
-      method: 'tools/call',
-      params: { name: 'get_remote_switch_status', arguments: {} }
-    },
+    { jsonrpc: '2.0', id: 33, method: 'tools/call', params: { name: 'get_remote_switch_status', arguments: {} } },
     { accountsState: baseState, nowMs: Date.parse('2026-12-14T10:00:00Z') }
   );
   assert.equal(statusRes.result.isError, false);
@@ -568,11 +453,7 @@ test('3.8 Issue #230: 非可恢复 codesign 错误不盲目调用 xattr 且全�
   assert.equal(failRes.verified, false);
   assert.match(failRes.error, /Permission denied/);
   assert.match(failRes.manualCmd, /xattr -cr/);
-  assert.equal(
-    calls.some((c) => c[0] === 'xattr'),
-    false,
-    '非 detritus 错误绝不得盲目执行 xattr 重试'
-  );
+  assert.equal(calls.some((c) => c[0] === 'xattr'), false, '非 detritus 错误绝不得盲目执行 xattr 重试');
 
   const noNode = macUtils.probeMacStandaloneNodePath({
     _platform: 'darwin',
@@ -580,9 +461,7 @@ test('3.8 Issue #230: 非可恢复 codesign 错误不盲目调用 xattr 且全�
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '' },
     _existsSync: (p) => String(p).replace(/\\/g, '/') === '/usr/local/bin/node',
-    _readdirSync: () => {
-      throw new Error('EACCES');
-    },
+    _readdirSync: () => { throw new Error('EACCES'); },
     _execFileSync: () => 'v16.20.2\n'
   });
   assert.equal(noNode.ok, false);
@@ -601,32 +480,22 @@ test('3.9 Issue #242: MCP App HTML 面板防 XSS 转义与空账号列表稳健�
       }
     ]
   };
-  const xssRead = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 41,
-      method: 'resources/read',
-      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-    },
-    { accountsState: xssState }
-  );
+  const xssRead = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 41,
+    method: 'resources/read',
+    params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
+  }, { accountsState: xssState });
   const html = xssRead.result.contents[0].text;
-  assert.equal(
-    html.includes('<script>alert("xss")</script>'),
-    false,
-    'HTML 面板必须严格转义脚本标签防止 XSS'
-  );
+  assert.equal(html.includes('<script>alert("xss")</script>'), false, 'HTML 面板必须严格转义脚本标签防止 XSS');
   assert.match(html, /&lt;script&gt;alert\(&quot;xss&quot;\)&lt;\/script&gt;/);
 
-  const emptyRead = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 42,
-      method: 'resources/read',
-      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-    },
-    { accountsState: { accounts: [] } }
-  );
+  const emptyRead = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 42,
+    method: 'resources/read',
+    params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
+  }, { accountsState: { accounts: [] } });
   assert.match(emptyRead.result.contents[0].text, /No registered local accounts/);
 });
 
@@ -649,11 +518,7 @@ test('3.10 Issue #242: MCP Stdio 超大无换行帧防 OOM 拒绝与并发切号
   await transport.flush();
   transport.destroy();
 
-  const lines = Buffer.concat(outChunks)
-    .toString('utf8')
-    .trim()
-    .split(/\r?\n/)
-    .map((l) => JSON.parse(l));
+  const lines = Buffer.concat(outChunks).toString('utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(lines.length, 2, '超限载荷应返回一条 -32600 错误，随后正常 ping 帧应恢复处理');
   assert.equal(lines[0].error.code, -32600);
   assert.match(lines[0].error.message, /maximum frame size/i);
@@ -661,9 +526,7 @@ test('3.10 Issue #242: MCP Stdio 超大无换行帧防 OOM 拒绝与并发切号
 
   const sharedLock = { inFlight: false };
   let releaseFirst;
-  const firstPending = new Promise((resolve) => {
-    releaseFirst = resolve;
-  });
+  const firstPending = new Promise((resolve) => { releaseFirst = resolve; });
   let invoked = 0;
 
   const p1 = mcp.executeRemoteAccountSwitch(
@@ -742,31 +605,23 @@ test('3.12 Issue #242: MCP JSON-RPC 2.0 批量请求数组、空/超限批量拦
   const emptyBatch = await mcp.handleMcpJsonRpcMessage([], { accountsState });
   assert.equal(emptyBatch.error.code, -32600);
 
-  const hugeBatch = Array.from({ length: 33 }, (_, i) => ({
-    jsonrpc: '2.0',
-    id: i + 1,
-    method: 'ping'
-  }));
+  const hugeBatch = Array.from({ length: 33 }, (_, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'ping' }));
   const tooBig = await mcp.handleMcpJsonRpcMessage(hugeBatch, { accountsState });
   assert.equal(tooBig.error.code, -32600);
 
-  const mixed = await mcp.handleMcpJsonRpcMessage(
-    [
-      { jsonrpc: '2.0', id: 'b1', method: 'ping' },
-      { jsonrpc: '2.0', method: 'notifications/initialized' },
-      { jsonrpc: '2.0', id: 'b2', method: 'tools/list' }
-    ],
-    { accountsState }
-  );
+  const mixed = await mcp.handleMcpJsonRpcMessage([
+    { jsonrpc: '2.0', id: 'b1', method: 'ping' },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 'b2', method: 'tools/list' }
+  ], { accountsState });
   assert.ok(Array.isArray(mixed));
   assert.equal(mixed.length, 2);
   assert.equal(mixed[0].id, 'b1');
   assert.equal(mixed[1].id, 'b2');
 
-  const onlyNotify = await mcp.handleMcpJsonRpcMessage(
-    [{ jsonrpc: '2.0', method: 'notifications/initialized' }],
-    { accountsState }
-  );
+  const onlyNotify = await mcp.handleMcpJsonRpcMessage([
+    { jsonrpc: '2.0', method: 'notifications/initialized' }
+  ], { accountsState });
   assert.equal(onlyNotify, null);
 
   const emptySnap = await mcp.probeAccountsQuotaReadOnly({ accountsState: { accounts: [] } });
@@ -786,10 +641,7 @@ test('3.13 Issue #230: macOS nvm alias/default 优先、FNM_MULTISHELL_PATH 与�
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '/usr/bin' },
     _existsSync: (p) => nvmFiles.has(String(p).replace(/\\/g, '/')),
-    _readdirSync: (dir) =>
-      String(dir).replace(/\\/g, '/') === '/Users/tester/.nvm/versions/node'
-        ? ['v22.14.0', 'v24.1.0']
-        : [],
+    _readdirSync: (dir) => (String(dir).replace(/\\/g, '/') === '/Users/tester/.nvm/versions/node' ? ['v22.14.0', 'v24.1.0'] : []),
     _readFileSync: () => '22\n',
     _execFileSync: (bin) => (String(bin).includes('v22.14.0') ? 'v22.14.0\n' : 'v24.1.0\n')
   });
@@ -797,22 +649,17 @@ test('3.13 Issue #230: macOS nvm alias/default 优先、FNM_MULTISHELL_PATH 与�
   assert.equal(nvmPref.source, 'nvm');
   assert.equal(nvmPref.nodePath, '/Users/tester/.nvm/versions/node/v22.14.0/bin/node');
 
-  const spacedPath =
-    '/Users/Alice Smith/Library/Application Support/fnm/node-versions/v22.16.0/installation/bin/node';
+  const spacedPath = '/Users/Alice Smith/Library/Application Support/fnm/node-versions/v22.16.0/installation/bin/node';
   const fnmSpaced = macUtils.probeMacStandaloneNodePath({
     _platform: 'darwin',
     homeDir: '/Users/Alice Smith',
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '/usr/bin' },
-    _existsSync: (p) =>
-      ['/Users/Alice Smith/Library/Application Support/fnm/node-versions', spacedPath].includes(
-        String(p).replace(/\\/g, '/')
-      ),
-    _readdirSync: (dir) =>
-      String(dir).replace(/\\/g, '/') ===
-      '/Users/Alice Smith/Library/Application Support/fnm/node-versions'
-        ? ['v22.16.0']
-        : [],
+    _existsSync: (p) => [
+      '/Users/Alice Smith/Library/Application Support/fnm/node-versions',
+      spacedPath
+    ].includes(String(p).replace(/\\/g, '/')),
+    _readdirSync: (dir) => (String(dir).replace(/\\/g, '/') === '/Users/Alice Smith/Library/Application Support/fnm/node-versions' ? ['v22.16.0'] : []),
     _execFileSync: (bin) => (String(bin).replace(/\\/g, '/') === spacedPath ? 'v22.16.0\n' : '')
   });
   assert.equal(fnmSpaced.ok, true);
@@ -846,37 +693,21 @@ test('3.14 Issue #242: MCP 内部未捕获异常转标准脱敏 -32603 防 Stdio
     output: outStream,
     accountsManager: {
       async getPublicState() {
-        throw new Error(
-          'backend crashed for secret.owner@example.com with ya29.secretLeakToken99999999'
-        );
+        throw new Error('backend crashed for secret.owner@example.com with ya29.secretLeakToken99999999');
       }
     }
   });
-  inStream.write(
-    '{"jsonrpc":"2.0","id":91,"method":"tools/call","params":{"name":"get_accounts_quota","arguments":{}}}\n'
-  );
+  inStream.write('{"jsonrpc":"2.0","id":91,"method":"tools/call","params":{"name":"get_accounts_quota","arguments":{}}}\n');
   inStream.write('{"jsonrpc":"2.0","id":92,"method":"ping"}\n');
   await transport.flush();
   transport.destroy();
 
-  const lines = Buffer.concat(outChunks)
-    .toString('utf8')
-    .trim()
-    .split(/\r?\n/)
-    .map((l) => JSON.parse(l));
+  const lines = Buffer.concat(outChunks).toString('utf8').trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(lines.length, 2, '内部异常后必须返回标准 -32603 响应且不阻断后续帧');
   assert.equal(lines[0].id, 91);
   assert.equal(lines[0].error.code, -32603);
-  assert.equal(
-    lines[0].error.message.includes('secret.owner@example.com'),
-    false,
-    '-32603 错误消息严禁泄漏明文邮箱'
-  );
-  assert.equal(
-    lines[0].error.message.includes('ya29.secretLeakToken'),
-    false,
-    '-32603 错误消息严禁泄漏 OAuth 令牌'
-  );
+  assert.equal(lines[0].error.message.includes('secret.owner@example.com'), false, '-32603 错误消息严禁泄漏明文邮箱');
+  assert.equal(lines[0].error.message.includes('ya29.secretLeakToken'), false, '-32603 错误消息严禁泄漏 OAuth 令牌');
   assert.equal(lines[1].id, 92);
 
   const html = mcp.renderRemoteAccountsMcpAppHtml({ accounts: [] });
@@ -909,24 +740,12 @@ test('3.15 Issue #242: MCP 短邮箱脱敏零泄漏与 null/空串配额绝不�
     ]
   };
   const snap = await mcp.probeAccountsQuotaReadOnly({ accountsState: edgeState });
-  assert.equal(
-    snap.accounts[0].quotas.gemini5hPct,
-    null,
-    'null 配额绝不得被 Number(null)===0 误报为 0%'
-  );
+  assert.equal(snap.accounts[0].quotas.gemini5hPct, null, 'null 配额绝不得被 Number(null)===0 误报为 0%');
   assert.equal(snap.accounts[0].quotas.gemini7dPct, null, '空字符串配额绝不得误报为 0%');
   assert.equal(snap.accounts[0].quotas.claude5hPct, null, 'null 池对象绝不得误报为 0%');
   assert.equal(snap.accounts[0].quotas.claude7dPct, null, 'boolean 值绝不得误报为 0%');
-  assert.equal(
-    snap.summaryMarkdown.includes('ab@company.org'),
-    false,
-    '2 字符短邮箱绝不得在 summaryMarkdown 明文泄漏'
-  );
-  assert.equal(
-    snap.summaryMarkdown.includes('x@short.io'),
-    false,
-    '1 字符短邮箱绝不得在 summaryMarkdown 明文泄漏'
-  );
+  assert.equal(snap.summaryMarkdown.includes('ab@company.org'), false, '2 字符短邮箱绝不得在 summaryMarkdown 明文泄漏');
+  assert.equal(snap.summaryMarkdown.includes('x@short.io'), false, '1 字符短邮箱绝不得在 summaryMarkdown 明文泄漏');
   assert.equal(JSON.stringify(snap).includes('ab@company.org'), false);
   assert.equal(JSON.stringify(snap).includes('x@short.io'), false);
 });
@@ -949,87 +768,46 @@ test('3.16 Issue #242 & #230: safeMaskEmail 极短/畸形输入永不返明文 +
   });
   assert.equal(res.ok, false);
   assert.equal(res.reason, 'bundle_not_found');
-  assert.ok(
-    res.manualCmd.includes(`'/Users/o'\\''neil/$HOME/Antigravity \`v2\`.app'`),
-    `含 $/反引号/单引号的路径必须用 POSIX 单引号安全转义: ${res.manualCmd}`
-  );
+  assert.ok(res.manualCmd.includes(`'/Users/o'\\''neil/$HOME/Antigravity \`v2\`.app'`), `含 $/反引号/单引号的路径必须用 POSIX 单引号安全转义: ${res.manualCmd}`);
 });
 
 test('3.17 Issue #242 & #230: MCP 同分备选按高套餐档位优先排序 + macOS PATH 引号与 ~ 家目录展开', async () => {
   const tieState = {
     accounts: [
-      {
-        email: 'active.one@example.com',
-        isActive: true,
-        planTier: 'Pro',
-        quota: { 'shared_gemini_main:5h': { remainingPct: 5 } }
-      },
-      {
-        email: 'free.full@example.com',
-        isActive: false,
-        planTier: 'Free',
-        quota: { 'shared_gemini_main:5h': { remainingPct: 100 } }
-      },
-      {
-        email: 'ultra.full@example.com',
-        isActive: false,
-        planTier: 'Ultra 20x',
-        quota: { 'shared_gemini_main:5h': { remainingPct: 100 } }
-      },
-      {
-        email: 'pro.full@example.com',
-        isActive: false,
-        planTier: 'Pro',
-        quota: { 'shared_gemini_main:5h': { remainingPct: 100 } }
-      }
+      { email: 'active.one@example.com', isActive: true, planTier: 'Pro', quota: { 'shared_gemini_main:5h': { remainingPct: 5 } } },
+      { email: 'free.full@example.com', isActive: false, planTier: 'Free', quota: { 'shared_gemini_main:5h': { remainingPct: 100 } } },
+      { email: 'ultra.full@example.com', isActive: false, planTier: 'Ultra 20x', quota: { 'shared_gemini_main:5h': { remainingPct: 100 } } },
+      { email: 'pro.full@example.com', isActive: false, planTier: 'Pro', quota: { 'shared_gemini_main:5h': { remainingPct: 100 } } }
     ]
   };
   const snap = await mcp.probeAccountsQuotaReadOnly({ accountsState: tieState });
-  assert.equal(
-    snap.recommendedFallback.index,
-    3,
-    '同分 100% 备选中必须优先推荐更高档位的 #3 Ultra 20x'
-  );
+  assert.equal(snap.recommendedFallback.index, 3, '同分 100% 备选中必须优先推荐更高档位的 #3 Ultra 20x');
 
-  const statusRes = await mcp.getRemoteSwitchStatus({
-    accountsState: buildMockAccountsState(),
-    nowMs: Date.parse('2026-12-14T10:00:00Z')
-  });
+  const statusRes = await mcp.getRemoteSwitchStatus({ accountsState: buildMockAccountsState(), nowMs: Date.parse('2026-12-14T10:00:00Z') });
   assert.deepEqual(statusRes.lowestActivePool, {
     pool: 'claude5h',
     remainingPct: 8,
     resetAt: '2026-12-14T12:00:00Z'
   });
   let refreshObserved = false;
-  const statusWithRefresh = await mcp.handleMcpJsonRpcMessage(
-    {
-      jsonrpc: '2.0',
-      id: 99,
-      method: 'tools/call',
-      params: { name: 'get_remote_switch_status', arguments: { refresh: true } }
-    },
-    {
-      accountsManager: {
-        async getPublicState(opts) {
-          refreshObserved = Boolean(opts?.refresh);
-          return buildMockAccountsState();
-        }
+  const statusWithRefresh = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 99,
+    method: 'tools/call',
+    params: { name: 'get_remote_switch_status', arguments: { refresh: true } }
+  }, {
+    accountsManager: {
+      async getPublicState(opts) {
+        refreshObserved = Boolean(opts?.refresh);
+        return buildMockAccountsState();
       }
     }
-  );
+  });
   assert.equal(refreshObserved, true, 'get_remote_switch_status 必须透传 refresh: true 参数');
   assert.equal(statusWithRefresh.result.structuredContent.lowestActivePool.pool, 'claude5h');
   const panelHtml = mcp.renderRemoteAccountsMcpAppHtml(statusWithRefresh.result.structuredContent);
-  assert.match(
-    panelHtml,
-    /Lowest active pool: claude5h · 8%/,
-    'MCP App HTML 面板必须直出活跃账号最紧缺池'
-  );
-  assert.match(
-    panelHtml,
-    /@media \(prefers-color-scheme: light\)/,
-    'MCP App HTML 面板必须自适应手机端浅色主题'
-  );
+  assert.match(panelHtml, /Lowest active pool: claude5h · 8%/, 'MCP App HTML 面板必须直出活跃账号最紧缺池');
+  assert.match(panelHtml, /@media \(prefers-color-scheme: light\)/, 'MCP App HTML 面板必须自适应手机端浅色主题');
 
   const voltaNode = '/Users/tester/.volta/bin/node';
   const probe = macUtils.probeMacStandaloneNodePath({
@@ -1062,9 +840,7 @@ test('3.18 Issue #242: MCP Stdio 传输层遇 EPIPE 写失败或流 error 事件
     output: outStream,
     accountsState: buildMockAccountsState()
   });
-  inStream.write(
-    '{"jsonrpc":"2.0","id":1,"method":"ping"}\n{"jsonrpc":"2.0","id":2,"method":"ping"}\n'
-  );
+  inStream.write('{"jsonrpc":"2.0","id":1,"method":"ping"}\n{"jsonrpc":"2.0","id":2,"method":"ping"}\n');
   await transport.flush();
   assert.equal(writeAttempts, 1, '首次 EPIPE 写失败后应自动关闭传输层，不再重复写坏管道');
 
@@ -1096,12 +872,8 @@ test('3.19 Issue #230: macOS Node 探测支持带 v 前缀 minVersion 与重复�
     staleEntryNames: ['launch'],
     cleanCodeSignatureDir: true,
     _existsSync: () => true,
-    _unlinkSync: () => {
-      throw new Error('EACCES');
-    },
-    _rmSync: () => {
-      throw new Error('EACCES');
-    },
+    _unlinkSync: () => { throw new Error('EACCES'); },
+    _rmSync: () => { throw new Error('EACCES'); },
     _execFileSync: () => ''
   });
   assert.equal(resignRes.ok, true);
@@ -1148,15 +920,8 @@ test('3.20 Issue #242: MCP Stdio 兼容 Content-Type 前置头/LF 分隔、onEnd
   const rawOut = chunks.join('');
   assert.ok(rawOut.includes('"id":101'), 'Content-Type 前置头 + LF 分隔帧必须被正确解析并回包');
   assert.ok(rawOut.includes('"id":102'), '后续状态查询帧必须回包');
-  assert.ok(
-    rawOut.includes('"status":"pending_restart"'),
-    '长驻会话切号后 get_remote_switch_status 必须自动包含 lastSwitchEvent 状态闭环'
-  );
-  assert.equal(
-    rawOut.includes('healthy.backup@example.com'),
-    false,
-    'lastSwitchEvent 中严禁泄漏明文邮箱'
-  );
+  assert.ok(rawOut.includes('"status":"pending_restart"'), '长驻会话切号后 get_remote_switch_status 必须自动包含 lastSwitchEvent 状态闭环');
+  assert.equal(rawOut.includes('healthy.backup@example.com'), false, 'lastSwitchEvent 中严禁泄漏明文邮箱');
 
   const chunks2 = [];
   const in2 = new PassThrough();
@@ -1191,28 +956,19 @@ test('3.21 Issue #230: macOS nvm 符号别名链式解析 (default -> lts/* -> l
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '' },
     _existsSync: (p) => existing.has(String(p).replace(/\\/g, '/')),
-    _readdirSync: (d) =>
-      String(d).replace(/\\/g, '/') === '/Users/dev/.nvm/versions/node'
-        ? ['v22.14.0', 'v24.0.0']
-        : [],
+    _readdirSync: (d) => (String(d).replace(/\\/g, '/') === '/Users/dev/.nvm/versions/node' ? ['v22.14.0', 'v24.0.0'] : []),
     _readFileSync: (p) => files.get(String(p).replace(/\\/g, '/')) || '',
     _execFileSync: (bin) => (String(bin).includes('v22.14.0') ? 'v22.14.0\n' : 'v24.0.0\n')
   });
   assert.equal(probe.ok, true);
-  assert.equal(
-    probe.version,
-    'v22.14.0',
-    '应通过 nvm default -> lts/* -> lts/jod 链式解析优先选中 v22.14.0'
-  );
+  assert.equal(probe.version, 'v22.14.0', '应通过 nvm default -> lts/* -> lts/jod 链式解析优先选中 v22.14.0');
 
   let signAttempt = 0;
   const rmCalls = [];
   const resign = macUtils.resignMacAppBundleWithRecovery('/Applications/Antigravity.app', {
     _platform: 'darwin',
     _existsSync: () => true,
-    _rmSync: (p) => {
-      rmCalls.push(String(p).replace(/\\/g, '/'));
-    },
+    _rmSync: (p) => { rmCalls.push(String(p).replace(/\\/g, '/')); },
     _execFileSync: (bin, args) => {
       if (bin === 'codesign' && args.includes('--sign')) {
         signAttempt += 1;
@@ -1229,10 +985,7 @@ test('3.21 Issue #230: macOS nvm 符号别名链式解析 (default -> lts/* -> l
   assert.equal(resign.recovered, true);
   assert.ok(resign.recoverySteps.includes('cleared_xattr_detritus'));
   assert.ok(resign.recoverySteps.includes('removed_stale_codesignature_dir_on_retry'));
-  assert.ok(
-    rmCalls.some((p) => p.endsWith('/Contents/_CodeSignature')),
-    '重试路径必须自动清理脏 _CodeSignature 目录'
-  );
+  assert.ok(rmCalls.some((p) => p.endsWith('/Contents/_CodeSignature')), '重试路径必须自动清理脏 _CodeSignature 目录');
 });
 
 test('3.22 Issue #242: MCP switchAdvisory 告警分级、参数校验 (MISSING_TARGET/INVALID_TARGET_INDEX) 与多字节 UTF-8 字节级分帧', async () => {
@@ -1262,11 +1015,7 @@ test('3.22 Issue #242: MCP switchAdvisory 告警分级、参数校验 (MISSING_T
   const outStream = new PassThrough();
   const chunks = [];
   outStream.on('data', (c) => chunks.push(c.toString('utf8')));
-  const transport = mcp.createMcpStdioTransport({
-    input: inStream,
-    output: outStream,
-    accountsState: buildMockAccountsState()
-  });
+  const transport = mcp.createMcpStdioTransport({ input: inStream, output: outStream, accountsState: buildMockAccountsState() });
   const m1 = JSON.stringify({ jsonrpc: '2.0', id: '中文-🚀-1', method: 'ping' });
   const m2 = JSON.stringify({ jsonrpc: '2.0', id: '日本語-2', method: 'ping' });
   const combined = Buffer.concat([
@@ -1280,14 +1029,8 @@ test('3.22 Issue #242: MCP switchAdvisory 告警分级、参数校验 (MISSING_T
   inStream.write(combined.subarray(splitAt));
   await transport.flush();
   const outStr = chunks.join('');
-  assert.ok(
-    outStr.includes('"id":"中文-🚀-1"'),
-    '多字节 UTF-8 Content-Length 首帧半包重组必须精确'
-  );
-  assert.ok(
-    outStr.includes('"id":"日本語-2"'),
-    '多字节 UTF-8 Content-Length 粘包次帧必须紧接正确解析'
-  );
+  assert.ok(outStr.includes('"id":"中文-🚀-1"'), '多字节 UTF-8 Content-Length 首帧半包重组必须精确');
+  assert.ok(outStr.includes('"id":"日本語-2"'), '多字节 UTF-8 Content-Length 粘包次帧必须紧接正确解析');
   transport.destroy();
 });
 
@@ -1307,10 +1050,8 @@ test('3.23 Issue #230: macOS fnm aliases/default 优先探测与 os.tmpdir 真�
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '' },
     _existsSync: (p) => existing.has(String(p).replace(/\\/g, '/')),
-    _readdirSync: (d) =>
-      String(d).replace(/\\/g, '/').endsWith('/node-versions') ? ['v22.15.0', 'v24.1.0'] : [],
-    _readlinkSync: () =>
-      '/Users/macdev/Library/Application Support/fnm/node-versions/v22.15.0/installation',
+    _readdirSync: (d) => (String(d).replace(/\\/g, '/').endsWith('/node-versions') ? ['v22.15.0', 'v24.1.0'] : []),
+    _readlinkSync: () => '/Users/macdev/Library/Application Support/fnm/node-versions/v22.15.0/installation',
     _execFileSync: (bin) => (String(bin).includes('v22.15.0') ? 'v22.15.0\n' : 'v24.1.0\n')
   });
   assert.equal(probe.ok, true);
@@ -1340,11 +1081,7 @@ test('3.23 Issue #230: macOS fnm aliases/default 优先探测与 os.tmpdir 真�
       _execFileSync: () => ''
     });
     assert.equal(res.ok, true);
-    assert.equal(
-      fs.existsSync(staleLaunch),
-      false,
-      '白名单遗留入口 launch 必须在沙箱磁盘中被真实删除'
-    );
+    assert.equal(fs.existsSync(staleLaunch), false, '白名单遗留入口 launch 必须在沙箱磁盘中被真实删除');
     assert.equal(fs.existsSync(activeElectron), true, '活跃主入口 Electron 绝不可被误删');
     assert.equal(fs.existsSync(infoPlist), true, '路径穿越 ../Info.plist 必须被安全拦断不得误删');
     assert.equal(fs.existsSync(sigDir), false, '脏 _CodeSignature 目录必须在沙箱磁盘中被真实清理');
@@ -1362,9 +1099,7 @@ test('3.24 Issue #242: MCP 远程切号抛出异常时自动推送脱敏 switch_
       allowRemoteSwitch: true,
       accountsState: buildMockAccountsState(),
       switchAccount: async () => {
-        throw new Error(
-          'EBUSY locked by primary.user@example.com with token ya29.secret_token_9876543210'
-        );
+        throw new Error('EBUSY locked by primary.user@example.com with token ya29.secret_token_9876543210');
       },
       sendWebhookNotification: async (cfg, payload) => {
         webhookCalls.push(payload);
@@ -1378,11 +1113,7 @@ test('3.24 Issue #242: MCP 远程切号抛出异常时自动推送脱敏 switch_
   assert.equal(res.webhookNotified, true, '切号抛出异常时必须同步推送 switch_failed Webhook 通知');
   assert.equal(webhookCalls.length, 1);
   assert.equal(webhookCalls[0].eventType, 'switch_failed');
-  assert.equal(
-    res.error.includes('ya29.secret_token_9876543210'),
-    false,
-    '异常错误文本严禁泄漏明文 OAuth 令牌'
-  );
+  assert.equal(res.error.includes('ya29.secret_token_9876543210'), false, '异常错误文本严禁泄漏明文 OAuth 令牌');
   assert.equal(switchEvents.length, 1);
   assert.equal(switchEvents[0].status, 'exception');
 
@@ -1414,11 +1145,7 @@ test('3.25 Issue #230: macOS inspectMacAsarIntegrity 在 os.tmpdir 沙箱中安�
       }
     });
     assert.equal(unknownRes.plistFormat, 'binary');
-    assert.equal(
-      unknownRes.hasAsarIntegrity,
-      null,
-      '无法解码的 bplist00 必须置 hasAsarIntegrity=null 防误判'
-    );
+    assert.equal(unknownRes.hasAsarIntegrity, null, '无法解码的 bplist00 必须置 hasAsarIntegrity=null 防误判');
     assert.equal(unknownRes.patchRisk, 'unknown_signature', '不可解码二进制 plist 严禁误放行 safe');
     assert.equal(unknownRes.recommendedEntry, 'node cli.js watch');
 
@@ -1502,10 +1229,7 @@ test('3.27 Issue #230: resignMacAppBundleIfNeeded 在 os.tmpdir 含 $ 沙箱目�
     assert.equal(resignRes.ok, true);
     assert.equal(resignRes.attempted, true);
     assert.equal(resignRes.signatureStatus, 'adhoc');
-    assert.ok(
-      resignRes.manualCmd.includes(`'${appDir}'`),
-      '含 $ 字符的路径在 manualCmd 中必须使用 POSIX 单引号安全转义'
-    );
+    assert.ok(resignRes.manualCmd.includes(`'${appDir}'`), '含 $ 字符的路径在 manualCmd 中必须使用 POSIX 单引号安全转义');
   } finally {
     fs.rmSync(sandboxRoot, { recursive: true, force: true });
   }
@@ -1524,9 +1248,7 @@ test('3.28 Issue #242: MCP JSON-RPC 2.0 保留 falsy 合法 id (0/"")、Content-
   outStream.on('data', (c) => chunks.push(c.toString('utf8')));
   const transport = mcp.createMcpStdioTransport({ input: inStream, output: outStream });
   const okReq = JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'ping' });
-  inStream.write(
-    `Content-Length: 0\r\n\r\nContent-Length: ${Buffer.byteLength(okReq, 'utf8')}\r\n\r\n${okReq}`
-  );
+  inStream.write(`Content-Length: 0\r\n\r\nContent-Length: ${Buffer.byteLength(okReq, 'utf8')}\r\n\r\n${okReq}`);
   await transport.flush();
   const out = chunks.join('');
   assert.ok(out.includes('-32700'), 'Content-Length: 0 空体应返回标准 -32700 解析错误');
@@ -1553,15 +1275,10 @@ test('3.29 Issue #230: os.tmpdir 沙箱验证 Mach-O 原子写盘防损坏零残
     fs.writeFileSync(targetBin, origContent);
 
     assert.throws(() => {
-      macUtils.atomicWriteMachOBinarySync(targetBin, Buffer.from('not-a-macho'), {
-        skipCodesign: true
-      });
+      macUtils.atomicWriteMachOBinarySync(targetBin, Buffer.from('not-a-macho'), { skipCodesign: true });
     }, /Mach-O/);
     assert.deepEqual(fs.readFileSync(targetBin), origContent);
-    assert.equal(
-      fs.readdirSync(sandboxRoot).some((n) => n.includes('.tmp_')),
-      false
-    );
+    assert.equal(fs.readdirSync(sandboxRoot).some((n) => n.includes('.tmp_')), false);
 
     const machoBuf = Buffer.alloc(32 + 72, 0);
     machoBuf.writeUInt32LE(macUtils.MH_MAGIC_64, 0);
@@ -1571,16 +1288,10 @@ test('3.29 Issue #230: os.tmpdir 沙箱验证 Mach-O 原子写盘防损坏零残
     machoBuf.writeUInt32LE(macUtils.LC_SEGMENT_64, 32);
     machoBuf.writeUInt32LE(72, 36);
     machoBuf.write('__DATA', 40, 'ascii');
-    const writeRes = macUtils.atomicWriteMachOBinarySync(targetBin, machoBuf, {
-      skipCodesign: true
-    });
+    const writeRes = macUtils.atomicWriteMachOBinarySync(targetBin, machoBuf, { skipCodesign: true });
     assert.equal(writeRes.signatureMode, 'unchanged');
     assert.equal(fs.readFileSync(targetBin).length, machoBuf.length);
-    assert.equal(
-      fs.readdirSync(sandboxRoot).some((n) => n.includes('.tmp_')),
-      false,
-      '原子替换成功后不得残留任何 .tmp_* 临时文件'
-    );
+    assert.equal(fs.readdirSync(sandboxRoot).some((n) => n.includes('.tmp_')), false, '原子替换成功后不得残留任何 .tmp_* 临时文件');
 
     const psOut = [
       '  412 Mon Dec 14 10:00:00 2026 /Applications/Antigravity.app/Contents/Resources/app/extensions/antigravity/bin/language_server_darwin_arm64',
@@ -1589,11 +1300,7 @@ test('3.29 Issue #230: os.tmpdir 沙箱验证 Mach-O 原子写盘防损坏零残
     const procs = macUtils.parsePsOutput(psOut);
     assert.equal(procs.length, 2);
     assert.equal(macUtils.isExactMacLanguageServerProcess(procs[0].path), true);
-    assert.equal(
-      macUtils.isExactMacLanguageServerProcess(procs[1].path),
-      false,
-      '严禁按宽泛进程名误判第三方 language_server'
-    );
+    assert.equal(macUtils.isExactMacLanguageServerProcess(procs[1].path), false, '严禁按宽泛进程名误判第三方 language_server');
   } finally {
     fs.rmSync(sandboxRoot, { recursive: true, force: true });
   }
@@ -1610,20 +1317,15 @@ test('3.30 Issue #242: MCP 支持 resources/templates/list 标准握手查询且
 
   const snap = await mcp.probeAccountsQuotaReadOnly({
     accountsState: {
-      accounts: [
-        {
-          email: 'pipe.user@example.com',
-          isActive: true,
-          planTier: 'Pro | Team',
-          quota: { 'shared_gemini_main:5h': { remainingPct: 80 } }
-        }
-      ]
+      accounts: [{
+        email: 'pipe.user@example.com',
+        isActive: true,
+        planTier: 'Pro | Team',
+        quota: { 'shared_gemini_main:5h': { remainingPct: 80 } }
+      }]
     }
   });
-  assert.ok(
-    snap.summaryMarkdown.includes('Pro \\| Team'),
-    'Markdown 表格单元格中的竖线 | 必须转义为 \\| 防止破坏列对齐'
-  );
+  assert.ok(snap.summaryMarkdown.includes('Pro \\| Team'), 'Markdown 表格单元格中的竖线 | 必须转义为 \\| 防止破坏列对齐');
 });
 
 test('3.31 Issue #230: macOS 自定义 ASDF_DATA_DIR/MISE_DATA_DIR 探测与 parseMachO64 畸形头拦截及 __rodata 映射', () => {
@@ -1699,7 +1401,7 @@ test('3.32 Issue #242: os.tmpdir 沙箱文件数据源端到端驱动 MCP Stdio 
       async switchAccount(email) {
         const cur = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
         for (const a of cur.accounts) {
-          a.pendingRestartTarget = a.email === email;
+          a.pendingRestartTarget = (a.email === email);
         }
         fs.writeFileSync(dbPath, JSON.stringify(cur, null, 2), 'utf8');
         return { ok: true, pendingRestart: true };
@@ -1721,49 +1423,20 @@ test('3.32 Issue #242: os.tmpdir 沙箱文件数据源端到端驱动 MCP Stdio 
 
     const sendLine = (obj) => inStream.write(`${JSON.stringify(obj)}\n`);
     sendLine({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
-    sendLine({
-      jsonrpc: '2.0',
-      id: 2,
-      method: 'tools/call',
-      params: { name: 'request_account_switch', arguments: { targetIndex: 3, confirm: true } }
-    });
-    sendLine({
-      jsonrpc: '2.0',
-      id: 3,
-      method: 'resources/read',
-      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-    });
+    sendLine({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'request_account_switch', arguments: { targetIndex: 3, confirm: true } } });
+    sendLine({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: mcp.MCP_ACCOUNTS_UI_URI } });
     await transport.flush();
     transport.destroy();
 
     const fullOut = outLines.join('');
-    assert.ok(
-      fullOut.includes('"id":1') && fullOut.includes('"id":2') && fullOut.includes('"id":3')
-    );
-    assert.ok(
-      fullOut.includes('role=\\"progressbar\\"'),
-      'MCP App HTML 配额条必须包含 role="progressbar" 无障碍语义'
-    );
-    assert.ok(
-      fullOut.includes('role=\\"region\\"') && fullOut.includes('tabindex=\\"0\\"'),
-      'MCP App HTML 表格横滑容器必须可键盘聚焦'
-    );
-    assert.ok(
-      fullOut.includes('PENDING_RESTART'),
-      '沙箱切号后 HTML 面板必须立刻反映 PENDING_RESTART 状态'
-    );
-    assert.equal(
-      fullOut.includes('healthy.backup@example.com'),
-      false,
-      '全链路 Stdio 输出严禁出现明文邮箱'
-    );
+    assert.ok(fullOut.includes('"id":1') && fullOut.includes('"id":2') && fullOut.includes('"id":3'));
+    assert.ok(fullOut.includes('role=\\"progressbar\\"'), 'MCP App HTML 配额条必须包含 role="progressbar" 无障碍语义');
+    assert.ok(fullOut.includes('role=\\"region\\"') && fullOut.includes('tabindex=\\"0\\"'), 'MCP App HTML 表格横滑容器必须可键盘聚焦');
+    assert.ok(fullOut.includes('PENDING_RESTART'), '沙箱切号后 HTML 面板必须立刻反映 PENDING_RESTART 状态');
+    assert.equal(fullOut.includes('healthy.backup@example.com'), false, '全链路 Stdio 输出严禁出现明文邮箱');
 
     const persisted = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
-    assert.equal(
-      persisted.accounts[2].pendingRestartTarget,
-      true,
-      '沙箱 JSON 必须完成受控切号落盘'
-    );
+    assert.equal(persisted.accounts[2].pendingRestartTarget, true, '沙箱 JSON 必须完成受控切号落盘');
   } finally {
     fs.rmSync(sandboxDir, { recursive: true, force: true });
   }
@@ -1784,15 +1457,10 @@ test('3.33 Issue #230: os.tmpdir 沙箱验证 atomicWriteMachOBinaryAsync 与 re
     machoBuf.writeUInt32LE(72, 36);
     machoBuf.write('__DATA', 40, 'ascii');
 
-    const wRes = await macUtils.atomicWriteMachOBinaryAsync(targetBin, machoBuf, {
-      skipCodesign: true
-    });
+    const wRes = await macUtils.atomicWriteMachOBinaryAsync(targetBin, machoBuf, { skipCodesign: true });
     assert.equal(wRes.signatureMode, 'unchanged');
     assert.equal(fs.existsSync(targetBin), true);
-    assert.equal(
-      fs.readdirSync(sandboxRoot).some((f) => f.includes('.tmp_')),
-      false
-    );
+    assert.equal(fs.readdirSync(sandboxRoot).some((f) => f.includes('.tmp_')), false);
 
     const capturedEntPaths = [];
     assert.throws(() => {
@@ -1808,11 +1476,7 @@ test('3.33 Issue #230: os.tmpdir 沙箱验证 atomicWriteMachOBinaryAsync 与 re
       });
     }, /simulated codesign failure/);
     assert.equal(capturedEntPaths.length, 1);
-    assert.equal(
-      fs.existsSync(capturedEntPaths[0]),
-      false,
-      'resignMachOFileSync 失败后 finally 必须彻底删除临时 entitlements plist'
-    );
+    assert.equal(fs.existsSync(capturedEntPaths[0]), false, 'resignMachOFileSync 失败后 finally 必须彻底删除临时 entitlements plist');
 
     const asyncEntPaths = [];
     const asyncRes = await macUtils.resignMachOFileAsync(targetBin, targetBin, {
@@ -1828,11 +1492,7 @@ test('3.33 Issue #230: os.tmpdir 沙箱验证 atomicWriteMachOBinaryAsync 与 re
     assert.equal(asyncRes.ok, true);
     assert.equal(asyncRes.entitlementsPreserved, true);
     assert.equal(asyncEntPaths.length, 1);
-    assert.equal(
-      fs.existsSync(asyncEntPaths[0]),
-      false,
-      'resignMachOFileAsync 完成后 finally 必须彻底删除临时 entitlements plist'
-    );
+    assert.equal(fs.existsSync(asyncEntPaths[0]), false, 'resignMachOFileAsync 完成后 finally 必须彻底删除临时 entitlements plist');
   } finally {
     fs.rmSync(sandboxRoot, { recursive: true, force: true });
   }
@@ -1842,49 +1502,20 @@ test('3.34 Issue #242 & #230: MCP 同综合分优先避开局部 0% 耗尽池账
   const snap = await mcp.probeAccountsQuotaReadOnly({
     accountsState: {
       accounts: [
-        {
-          email: 'active@example.com',
-          isActive: true,
-          planTier: 'Pro',
-          quota: { 'shared_gemini_main:5h': { remainingPct: 5 } }
-        },
-        {
-          email: 'depleted5h@example.com',
-          isActive: false,
-          planTier: 'Ultra',
-          quota: {
-            'shared_gemini_main:5h': { remainingPct: 0 },
-            'shared_gemini_main:7d': { remainingPct: 100 }
-          }
-        },
-        {
-          email: 'balanced@example.com',
-          isActive: false,
-          planTier: 'Pro',
-          quota: {
-            'shared_gemini_main:5h': { remainingPct: 50 },
-            'shared_gemini_main:7d': { remainingPct: 50 }
-          }
-        }
+        { email: 'active@example.com', isActive: true, planTier: 'Pro', quota: { 'shared_gemini_main:5h': { remainingPct: 5 } } },
+        { email: 'depleted5h@example.com', isActive: false, planTier: 'Ultra', quota: { 'shared_gemini_main:5h': { remainingPct: 0 }, 'shared_gemini_main:7d': { remainingPct: 100 } } },
+        { email: 'balanced@example.com', isActive: false, planTier: 'Pro', quota: { 'shared_gemini_main:5h': { remainingPct: 50 }, 'shared_gemini_main:7d': { remainingPct: 50 } } }
       ]
     }
   });
-  assert.equal(
-    snap.recommendedFallback.index,
-    3,
-    '同综合分时必须优先推荐最低单池余量更高 (50% vs 0%) 的均衡账号，避开 5H 耗尽号'
-  );
+  assert.equal(snap.recommendedFallback.index, 3, '同综合分时必须优先推荐最低单池余量更高 (50% vs 0%) 的均衡账号，避开 5H 耗尽号');
 
   const nvmProbe = macUtils.probeMacStandaloneNodePath({
     _platform: 'darwin',
     homeDir: '/Users/dev',
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '', NVM_DIR: '"~/custom-nvm"' },
-    _existsSync: (p) =>
-      [
-        '/Users/dev/custom-nvm/versions/node',
-        '/Users/dev/custom-nvm/versions/node/v22.14.0/bin/node'
-      ].includes(String(p).replace(/\\/g, '/')),
+    _existsSync: (p) => ['/Users/dev/custom-nvm/versions/node', '/Users/dev/custom-nvm/versions/node/v22.14.0/bin/node'].includes(String(p).replace(/\\/g, '/')),
     _readdirSync: () => ['v22.14.0'],
     _execFileSync: () => 'v22.14.0\n'
   });
@@ -1928,18 +1559,13 @@ test('3.35 Issue #242 & #230: MCP initialize 版本协商与 UTF-8 BOM Stdio 兼
   const chunks = [];
   outStream.on('data', (c) => chunks.push(c.toString('utf8')));
   const transport = mcp.createMcpStdioTransport({ input: inStream, output: outStream });
-  inStream.write(
-    Buffer.concat([
-      Buffer.from([0xef, 0xbb, 0xbf]),
-      Buffer.from('{"jsonrpc":"2.0","id":88,"method":"ping"}\n', 'utf8')
-    ])
-  );
+  inStream.write(Buffer.concat([
+    Buffer.from([0xef, 0xbb, 0xbf]),
+    Buffer.from('{"jsonrpc":"2.0","id":88,"method":"ping"}\n', 'utf8')
+  ]));
   await transport.flush();
   transport.destroy();
-  assert.ok(
-    chunks.join('').includes('"id":88'),
-    '带 UTF-8 BOM 前导的 Stdio 帧必须自动剥离 BOM 并正常回包'
-  );
+  assert.ok(chunks.join('').includes('"id":88'), '带 UTF-8 BOM 前导的 Stdio 帧必须自动剥离 BOM 并正常回包');
 
   const seenSignArgs = [];
   const res = macUtils.resignMacAppBundleWithRecovery('/Applications/Antigravity.app///', {
@@ -1952,11 +1578,7 @@ test('3.35 Issue #242 & #230: MCP initialize 版本协商与 UTF-8 BOM Stdio 兼
   });
   assert.equal(res.ok, true);
   assert.equal(res.appBundlePath, '/Applications/Antigravity.app');
-  assert.equal(
-    seenSignArgs[0][seenSignArgs[0].length - 1],
-    '/Applications/Antigravity.app',
-    '传给 codesign 的 .app 路径不得携带多余尾斜杠'
-  );
+  assert.equal(seenSignArgs[0][seenSignArgs[0].length - 1], '/Applications/Antigravity.app', '传给 codesign 的 .app 路径不得携带多余尾斜杠');
   assert.ok(res.manualCmd.includes('"/Applications/Antigravity.app"'));
 });
 
@@ -1988,29 +1610,21 @@ test('3.36 Issue #242 & #230: MCP 拦截布尔 targetIndex 混淆 + soonestReset
       ]
     }
   });
-  assert.equal(
-    snap.soonestResetAt.pool,
-    'claude5h',
-    '应优先报告已消耗池 (20%) 的重置时间而非 100% 满血池'
-  );
+  assert.equal(snap.soonestResetAt.pool, 'claude5h', '应优先报告已消耗池 (20%) 的重置时间而非 100% 满血池');
   assert.equal(snap.soonestResetAt.resetAt, '2026-12-14T13:00:00Z');
 
   const seenArgs = [];
-  const res = macUtils.resignMacAppBundleIfNeeded(
-    '/Applications/Antigravity.app/',
-    {
-      isMacAppBundle: true,
-      appBundlePath: '/Applications/Antigravity.app///',
-      signatureStatus: 'adhoc'
-    },
-    {
-      _platform: 'darwin',
-      _execFileSync: (bin, args) => {
-        seenArgs.push(args);
-        return '';
-      }
+  const res = macUtils.resignMacAppBundleIfNeeded('/Applications/Antigravity.app/', {
+    isMacAppBundle: true,
+    appBundlePath: '/Applications/Antigravity.app///',
+    signatureStatus: 'adhoc'
+  }, {
+    _platform: 'darwin',
+    _execFileSync: (bin, args) => {
+      seenArgs.push(args);
+      return '';
     }
-  );
+  });
   assert.equal(res.ok, true);
   assert.equal(res.appBundlePath, '/Applications/Antigravity.app');
   assert.equal(seenArgs[0][seenArgs[0].length - 1], '/Applications/Antigravity.app');
@@ -2028,20 +1642,14 @@ test('3.37 Issue #242 & #230: MCP 热切直连指引与 HTML Soonest Reset 展�
   );
   assert.equal(hotRes.ok, true);
   assert.equal(hotRes.pendingRestart, false);
-  assert.ok(
-    hotRes.reconnectGuidance.includes('Desktop is now using'),
-    '热切成功应给出直接重连指引而非要求重启'
-  );
+  assert.ok(hotRes.reconnectGuidance.includes('Desktop is now using'), '热切成功应给出直接重连指引而非要求重启');
 
   const snap = await mcp.probeAccountsQuotaReadOnly({
     nowMs: Date.parse('2026-12-14T10:00:00Z'),
     accountsState: buildMockAccountsState()
   });
   const html = mcp.renderRemoteAccountsMcpAppHtml(snap);
-  assert.ok(
-    html.includes('Soonest pool reset:'),
-    'MCP App HTML 顶部状态卡必须展示 Soonest pool reset'
-  );
+  assert.ok(html.includes('Soonest pool reset:'), 'MCP App HTML 顶部状态卡必须展示 Soonest pool reset');
 
   const loopFiles = new Map([
     ['/Users/dev/.nvm/alias/default', 'loopA\n'],
@@ -2059,21 +1667,16 @@ test('3.37 Issue #242 & #230: MCP 热切直连指引与 HTML Soonest Reset 展�
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '' },
     _existsSync: (p) => existing.has(String(p).replace(/\\/g, '/')),
-    _readdirSync: (d) =>
-      String(d).replace(/\\/g, '/').endsWith('/versions/node') ? ['v22.10.0', 'v24.2.0'] : [],
+    _readdirSync: (d) => (String(d).replace(/\\/g, '/').endsWith('/versions/node') ? ['v22.10.0', 'v24.2.0'] : []),
     _readFileSync: (p) => loopFiles.get(String(p).replace(/\\/g, '/')) || '',
     _execFileSync: (bin) => (String(bin).includes('v24.2.0') ? 'v24.2.0\n' : 'v22.10.0\n')
   });
   assert.equal(loopProbe.ok, true);
   assert.equal(loopProbe.version, 'v24.2.0', 'nvm 符号循环别名必须安全终止递归并降级选择最高版本');
 
-  const aliasRes = macUtils.preferStableMacNodeAlias(
-    '/opt/homebrew/Cellar/node@22/22.14.0/bin/node/',
-    'v22.14.0',
-    {
-      _existsSync: (p) => String(p).replace(/\\/g, '/') === '/opt/homebrew/opt/node@22/bin/node',
-      _execFileSync: () => 'v22.14.0\n'
-    }
-  );
+  const aliasRes = macUtils.preferStableMacNodeAlias('/opt/homebrew/Cellar/node@22/22.14.0/bin/node/', 'v22.14.0', {
+    _existsSync: (p) => String(p).replace(/\\/g, '/') === '/opt/homebrew/opt/node@22/bin/node',
+    _execFileSync: () => 'v22.14.0\n'
+  });
   assert.equal(aliasRes.nodePath, '/opt/homebrew/opt/node@22/bin/node');
 });

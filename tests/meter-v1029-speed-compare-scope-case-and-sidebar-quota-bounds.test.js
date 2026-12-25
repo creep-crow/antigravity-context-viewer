@@ -86,39 +86,32 @@ test('切片11-1: model-speed-compare 跨大小写 accountScopeKey 与聚合/缺
 test('切片11-2: sidebar-account 跳过无权限池、免疫空串/布尔 remainingFraction 与 null credits 误报 0', () => {
   const ctrl = createSidebarAccountController({ t: (k) => k });
 
-  const dual = ctrl.resolveDualWindowQuota(
-    {
-      email: 'test@example.com',
-      quotaSnapshot: {
-        credits: { remaining: null, available: null, unit: 'credits' },
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            noPermission: true,
-            buckets: [{ windowShort: '5h', remainingFraction: 0.9 }]
-          },
-          {
-            poolKey: 'shared_3p_pool',
-            title: 'Claude / GPT',
-            buckets: [
-              { windowShort: '5h', remainingFraction: '' },
-              { bucketId: 'pool-weekly', remainingFraction: 0.72 }
-            ]
-          }
-        ]
-      }
-    },
-    null
-  );
+  const dual = ctrl.resolveDualWindowQuota({
+    email: 'test@example.com',
+    quotaSnapshot: {
+      credits: { remaining: null, available: null, unit: 'credits' },
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          noPermission: true,
+          buckets: [{ windowShort: '5h', remainingFraction: 0.9 }]
+        },
+        {
+          poolKey: 'shared_3p_pool',
+          title: 'Claude / GPT',
+          buckets: [
+            { windowShort: '5h', remainingFraction: '' },
+            { bucketId: 'pool-weekly', remainingFraction: 0.72 }
+          ]
+        }
+      ]
+    }
+  }, null);
 
   assert.equal(dual.poolKey, 'shared_3p_pool', '主池无权限时应自动跳过并回退至有权限池');
   assert.equal(dual.pct5h, null, 'remainingFraction: "" 绝不可被 Number("")===0 误报成 0%');
   assert.equal(dual.pctWeekly, 72);
-  assert.equal(
-    dual.credits,
-    null,
-    'credits.remaining=null 绝不可被 Number(null)===0 误报成 0 credits'
-  );
+  assert.equal(dual.credits, null, 'credits.remaining=null 绝不可被 Number(null)===0 误报成 0 credits');
 
   const hintGood = ctrl.resolveCompactQuotaHint({
     quotaSnapshot: {
@@ -227,28 +220,19 @@ test('sidebar-account: resolveDualWindowQuota 严格校验账号身份与新鲜�
     email: 'userb@example.com'
   };
 
-  const flaggedMismatch = ctrl.resolveDualWindowQuota(accB, {
-    ...matchingBase,
-    accountIdentityMismatch: true
-  });
+  const flaggedMismatch = ctrl.resolveDualWindowQuota(accB, { ...matchingBase, accountIdentityMismatch: true });
   assert.equal(flaggedMismatch.pct5h, 95);
   assert.equal(flaggedMismatch.quotaSource, 'snapshot');
   assert.equal(flaggedMismatch.isStale, true);
   assert.equal(flaggedMismatch.isMismatch, true);
 
-  const flaggedDiscarded = ctrl.resolveDualWindowQuota(accB, {
-    ...matchingBase,
-    staleDiscarded: true
-  });
+  const flaggedDiscarded = ctrl.resolveDualWindowQuota(accB, { ...matchingBase, staleDiscarded: true });
   assert.equal(flaggedDiscarded.pct5h, 95);
   assert.equal(flaggedDiscarded.quotaSource, 'snapshot');
   assert.equal(flaggedDiscarded.isStale, true);
   assert.equal(flaggedDiscarded.isMismatch, false);
 
-  const flaggedUnverified = ctrl.resolveDualWindowQuota(accB, {
-    ...matchingBase,
-    identityVerified: false
-  });
+  const flaggedUnverified = ctrl.resolveDualWindowQuota(accB, { ...matchingBase, identityVerified: false });
   assert.equal(flaggedUnverified.pct5h, 95);
   assert.equal(flaggedUnverified.quotaSource, 'snapshot');
   assert.equal(flaggedUnverified.isStale, true);
@@ -308,28 +292,16 @@ test('sidebar-account: resolveDualWindowQuota 严格校验账号身份与新鲜�
 test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/已过期徽章，且仅状态变更时 render(false) 仍会重绘', () => {
   function createMiniDom() {
     class MiniClassList {
-      constructor(node) {
-        this._node = node;
-        this._set = new Set();
-      }
-      add(...cls) {
-        cls.forEach((c) => c && this._set.add(c));
-        this._node._attrs.set('class', Array.from(this._set).join(' '));
-      }
-      remove(...cls) {
-        cls.forEach((c) => this._set.delete(c));
-        this._node._attrs.set('class', Array.from(this._set).join(' '));
-      }
+      constructor(node) { this._node = node; this._set = new Set(); }
+      add(...cls) { cls.forEach((c) => c && this._set.add(c)); this._node._attrs.set('class', Array.from(this._set).join(' ')); }
+      remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._node._attrs.set('class', Array.from(this._set).join(' ')); }
       toggle(c, force) {
         const next = force !== undefined ? Boolean(force) : !this._set.has(c);
-        if (next) this._set.add(c);
-        else this._set.delete(c);
+        if (next) this._set.add(c); else this._set.delete(c);
         this._node._attrs.set('class', Array.from(this._set).join(' '));
         return next;
       }
-      contains(c) {
-        return this._set.has(c);
-      }
+      contains(c) { return this._set.has(c); }
     }
     class MiniNode {
       constructor(tag, doc) {
@@ -346,48 +318,24 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
         this.shadowRoot = null;
         this._listeners = new Map();
       }
-      get id() {
-        return this._attrs.get('id') || '';
-      }
-      set id(v) {
-        this.setAttribute('id', v);
-      }
-      get className() {
-        return this._attrs.get('class') || '';
-      }
+      get id() { return this._attrs.get('id') || ''; }
+      set id(v) { this.setAttribute('id', v); }
+      get className() { return this._attrs.get('class') || ''; }
       set className(v) {
         this._attrs.set('class', String(v || ''));
-        this.classList._set = new Set(
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-        );
+        this.classList._set = new Set(String(v || '').split(/\s+/).filter(Boolean));
       }
-      get title() {
-        return this._attrs.get('title') || '';
-      }
-      set title(v) {
-        this.setAttribute('title', v);
-      }
-      get textContent() {
-        return this._textContent;
-      }
-      set textContent(v) {
-        this._textContent = String(v ?? '');
-      }
-      get innerHTML() {
-        return '';
-      }
+      get title() { return this._attrs.get('title') || ''; }
+      set title(v) { this.setAttribute('title', v); }
+      get textContent() { return this._textContent; }
+      set textContent(v) { this._textContent = String(v ?? ''); }
+      get innerHTML() { return ''; }
       set innerHTML(html) {
         this._children = [];
         parseHtmlInto(this, html, this.ownerDocument);
       }
-      get firstChild() {
-        return this._children[0] || null;
-      }
-      get parentNode() {
-        return this.parentElement;
-      }
+      get firstChild() { return this._children[0] || null; }
+      get parentNode() { return this.parentElement; }
       get isConnected() {
         let cur = this;
         while (cur) {
@@ -411,16 +359,9 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
         if (k === 'hidden') this.hidden = true;
         if (k === 'class') this.classList._set = new Set(val.split(/\s+/).filter(Boolean));
       }
-      getAttribute(k) {
-        return this._attrs.has(k) ? this._attrs.get(k) : null;
-      }
-      hasAttribute(k) {
-        return this._attrs.has(k);
-      }
-      removeAttribute(k) {
-        this._attrs.delete(k);
-        if (k === 'hidden') this.hidden = false;
-      }
+      getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
+      hasAttribute(k) { return this._attrs.has(k); }
+      removeAttribute(k) { this._attrs.delete(k); if (k === 'hidden') this.hidden = false; }
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement) child.parentElement.removeChild(child);
@@ -439,25 +380,16 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
       }
       removeChild(child) {
         const idx = this._children.indexOf(child);
-        if (idx >= 0) {
-          this._children.splice(idx, 1);
-          child.parentElement = null;
-        }
+        if (idx >= 0) { this._children.splice(idx, 1); child.parentElement = null; }
         return child;
       }
-      remove() {
-        if (this.parentElement) this.parentElement.removeChild(this);
-      }
+      remove() { if (this.parentElement) this.parentElement.removeChild(this); }
       addEventListener(type, fn) {
         if (!this._listeners.has(type)) this._listeners.set(type, new Set());
         this._listeners.get(type).add(fn);
       }
-      removeEventListener(type, fn) {
-        this._listeners.get(type)?.delete(fn);
-      }
-      getBoundingClientRect() {
-        return { left: 10, top: 20, right: 200, bottom: 60, width: 190, height: 40 };
-      }
+      removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
+      getBoundingClientRect() { return { left: 10, top: 20, right: 200, bottom: 60, width: 190, height: 40 }; }
       focus() {}
       attachShadow() {
         const sr = new MiniNode('shadow-root', this.ownerDocument);
@@ -467,9 +399,7 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
             sr._children = [];
             parseHtmlInto(sr, html, sr.ownerDocument);
           },
-          get() {
-            return '';
-          }
+          get() { return ''; }
         });
         this.shadowRoot = sr;
         return sr;
@@ -482,9 +412,7 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
         }
         return null;
       }
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
@@ -515,36 +443,18 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
         if (s.startsWith('[') && s.endsWith(']')) {
           const m = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
           if (m) {
-            if (m[2] !== undefined ? el.getAttribute(m[1]) === m[2] : el.hasAttribute(m[1]))
-              return true;
+            if (m[2] !== undefined ? el.getAttribute(m[1]) === m[2] : el.hasAttribute(m[1])) return true;
           }
         }
         const tagAttr = s.match(/^([a-z0-9-]+)\[([^=\]]+)="([^"]*)"\]$/i);
-        if (
-          tagAttr &&
-          el.tagName === tagAttr[1].toUpperCase() &&
-          el.getAttribute(tagAttr[2]) === tagAttr[3]
-        )
-          return true;
+        if (tagAttr && el.tagName === tagAttr[1].toUpperCase() && el.getAttribute(tagAttr[2]) === tagAttr[3]) return true;
       }
       return false;
     }
     function parseHtmlInto(parent, html, doc) {
       const stack = [parent];
       const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*?)(\/?)>|([^<]+)/g;
-      const voidTags = new Set([
-        'input',
-        'img',
-        'br',
-        'hr',
-        'meta',
-        'link',
-        'path',
-        'circle',
-        'rect',
-        'line',
-        'polygon'
-      ]);
+      const voidTags = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'line', 'polygon']);
       let m;
       while ((m = tokenRe.exec(String(html || ''))) !== null) {
         if (m[5] !== undefined) {
@@ -561,8 +471,7 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
           continue;
         }
         const el = doc.createElement(m[2]);
-        const attrRe =
-          /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+        const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
         let am;
         while ((am = attrRe.exec(m[3] || '')) !== null) {
           el.setAttribute(am[1], am[2] ?? am[3] ?? am[4] ?? '');
@@ -574,23 +483,13 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
     const doc = {
       hidden: false,
       visibilityState: 'visible',
-      createElement(tag) {
-        return new MiniNode(tag, doc);
-      },
-      createElementNS(_ns, tag) {
-        return new MiniNode(tag, doc);
-      },
+      createElement(tag) { return new MiniNode(tag, doc); },
+      createElementNS(_ns, tag) { return new MiniNode(tag, doc); },
       addEventListener() {},
       removeEventListener() {},
-      querySelector(sel) {
-        return doc.body.querySelector(sel);
-      },
-      querySelectorAll(sel) {
-        return doc.body.querySelectorAll(sel);
-      },
-      getElementById(id) {
-        return doc.body.getElementById(id);
-      }
+      querySelector(sel) { return doc.body.querySelector(sel); },
+      querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+      getElementById(id) { return doc.body.getElementById(id); }
     };
     doc.body = new MiniNode('body', doc);
     doc.documentElement = new MiniNode('html', doc);
@@ -599,9 +498,7 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
       innerHeight: 800,
       addEventListener() {},
       removeEventListener() {},
-      getComputedStyle() {
-        return { display: 'flex', visibility: 'visible', opacity: '1' };
-      }
+      getComputedStyle() { return { display: 'flex', visibility: 'visible', opacity: '1' }; }
     };
     return { doc, win };
   }
@@ -616,18 +513,9 @@ test('sidebar-account: syncQuotaCardContent 渲染账号不匹配/缓存快照/�
 
   global.document = env.doc;
   global.window = env.win;
-  global.MutationObserver = class {
-    observe() {}
-    disconnect() {}
-  };
-  global.ResizeObserver = class {
-    observe() {}
-    disconnect() {}
-  };
-  global.requestAnimationFrame = (cb) => {
-    cb();
-    return 1;
-  };
+  global.MutationObserver = class { observe() {} disconnect() {} };
+  global.ResizeObserver = class { observe() {} disconnect() {} };
+  global.requestAnimationFrame = (cb) => { cb(); return 1; };
   global.cancelAnimationFrame = () => {};
 
   try {

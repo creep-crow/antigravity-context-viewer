@@ -27,18 +27,10 @@ function createParticleHarness(opts = {}) {
   const makeClassList = () => {
     const set = new Set();
     return {
-      add(...cs) {
-        cs.forEach((c) => c && set.add(c));
-      },
-      remove(...cs) {
-        cs.forEach((c) => set.delete(c));
-      },
-      contains(c) {
-        return set.has(c);
-      },
-      toArray() {
-        return Array.from(set);
-      }
+      add(...cs) { cs.forEach(c => c && set.add(c)); },
+      remove(...cs) { cs.forEach(c => set.delete(c)); },
+      contains(c) { return set.has(c); },
+      toArray() { return Array.from(set); }
     };
   };
 
@@ -56,20 +48,14 @@ function createParticleHarness(opts = {}) {
       _text: '',
       _attrs: new Map(),
       get textContent() {
-        return el.childNodes.length
-          ? el.childNodes.map((c) => c.textContent || '').join('')
-          : el._text;
+        return el.childNodes.length ? el.childNodes.map(c => c.textContent || '').join('') : el._text;
       },
       set textContent(v) {
         el._text = String(v ?? '');
         el.childNodes = [];
       },
-      setAttribute(k, v) {
-        el._attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return el._attrs.has(k) ? el._attrs.get(k) : null;
-      },
+      setAttribute(k, v) { el._attrs.set(k, String(v)); },
+      getAttribute(k) { return el._attrs.has(k) ? el._attrs.get(k) : null; },
       appendChild(child) {
         child.parentElement = el;
         el.childNodes.push(child);
@@ -96,21 +82,13 @@ function createParticleHarness(opts = {}) {
           setTransform() {},
           clearRect() {},
           fillText() {},
-          measureText(t) {
-            return {
-              width: Math.max(8, String(t || '').length * 8),
-              fontBoundingBoxAscent: 11,
-              fontBoundingBoxDescent: 3
-            };
-          },
+          measureText(t) { return { width: Math.max(8, String(t || '').length * 8), fontBoundingBoxAscent: 11, fontBoundingBoxDescent: 3 }; },
           getImageData(_x, _y, w, h) {
             const data = new Uint8ClampedArray(w * h * 4);
             for (let i = 3; i < data.length; i += 16) data[i] = 220;
             return { data };
           },
-          createRadialGradient() {
-            return { addColorStop() {} };
-          },
+          createRadialGradient() { return { addColorStop() {} }; },
           fillRect() {},
           beginPath() {},
           arc() {},
@@ -138,21 +116,13 @@ function createParticleHarness(opts = {}) {
     head,
     body,
     documentElement: body,
-    get visibilityState() {
-      return visibilityState;
-    },
-    get hidden() {
-      return visibilityState === 'hidden';
-    },
+    get visibilityState() { return visibilityState; },
+    get hidden() { return visibilityState === 'hidden'; },
     getElementById(id) {
-      return head.childNodes.find((n) => n.id === id) || null;
+      return head.childNodes.find(n => n.id === id) || null;
     },
-    createElement(tag) {
-      return makeEl(tag);
-    },
-    createTextNode(t) {
-      return { nodeType: 3, textContent: String(t ?? '') };
-    },
+    createElement(tag) { return makeEl(tag); },
+    createTextNode(t) { return { nodeType: 3, textContent: String(t ?? '') }; },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -170,30 +140,16 @@ function createParticleHarness(opts = {}) {
   };
 
   const mql = {
-    get matches() {
-      return reducedMotion;
-    },
-    addEventListener(_t, fn) {
-      mqlListeners.add(fn);
-    },
-    removeEventListener(_t, fn) {
-      mqlListeners.delete(fn);
-    }
+    get matches() { return reducedMotion; },
+    addEventListener(_t, fn) { mqlListeners.add(fn); },
+    removeEventListener(_t, fn) { mqlListeners.delete(fn); }
   };
 
   const win = {
     devicePixelRatio: 1,
-    matchMedia() {
-      return mql;
-    },
+    matchMedia() { return mql; },
     getComputedStyle() {
-      return {
-        color: 'rgb(240, 240, 240)',
-        fontSize: '14px',
-        fontWeight: '400',
-        fontStyle: 'normal',
-        fontFamily: 'sans-serif'
-      };
+      return { color: 'rgb(240, 240, 240)', fontSize: '14px', fontWeight: '400', fontStyle: 'normal', fontFamily: 'sans-serif' };
     },
     requestAnimationFrame(cb) {
       rafScheduledCount += 1;
@@ -289,11 +245,7 @@ test('粒子引擎运行中切后台立即停帧释放临时粒子，回前台�
   assert.equal(handle.hasActiveFrame(), false);
   assert.equal(h.getPendingRafCount(), 0);
   assert.equal(handle.getParticleCount(), 0);
-  assert.equal(
-    h.doc.getListenerCount('visibilitychange'),
-    0,
-    '结束后 visibilitychange 监听器必须释放'
-  );
+  assert.equal(h.doc.getListenerCount('visibilitychange'), 0, '结束后 visibilitychange 监听器必须释放');
   assert.equal(h.getMqlListenerCount(), 0, '结束后 matchMedia change 监听器必须释放');
 });
 
@@ -305,17 +257,9 @@ test('预测对齐引擎严格先读后写无写后读回流，相同整数几�
     const map = Object.create(null);
     return new Proxy(map, {
       get(target, prop) {
-        if (prop === 'setProperty')
-          return (k, v) => {
-            styleWriteCount += 1;
-            ops.push(`write:${k}`);
-            target[k] = String(v);
-          };
+        if (prop === 'setProperty') return (k, v) => { styleWriteCount += 1; ops.push(`write:${k}`); target[k] = String(v); };
         if (prop === 'getPropertyValue') return (k) => target[k] || '';
-        if (prop === 'removeProperty')
-          return (k) => {
-            delete target[k];
-          };
+        if (prop === 'removeProperty') return (k) => { delete target[k]; };
         return target[prop] || '';
       },
       set(target, prop, val) {
@@ -336,17 +280,11 @@ test('预测对齐引擎严格先读后写无写后读回流，相同整数几�
   };
   const editor = {
     style: makeTrackedStyle(),
-    getAttribute() {
-      return null;
-    },
-    hasAttribute() {
-      return false;
-    },
+    getAttribute() { return null; },
+    hasAttribute() { return false; },
     setAttribute() {},
     removeAttribute() {},
-    querySelector() {
-      return null;
-    },
+    querySelector() { return null; },
     getBoundingClientRect() {
       ops.push('read:editorRect');
       return { ...editorRect };
@@ -392,11 +330,8 @@ test('预测对齐引擎严格先读后写无写后读回流，相同整数几�
   const geo1 = alignMod.syncAlignedInlineGhostGeometry(ghost, editor, anchorParent, win);
   assert.equal(geo1.left, 11);
   assert.equal(geo1.top, 7);
-  const firstWriteIdx = ops.findIndex((x) => x.startsWith('write:'));
-  const lastReadIdx = ops
-    .map((x, i) => (x.startsWith('read:') ? i : -1))
-    .filter((i) => i >= 0)
-    .pop();
+  const firstWriteIdx = ops.findIndex(x => x.startsWith('write:'));
+  const lastReadIdx = ops.map((x, i) => (x.startsWith('read:') ? i : -1)).filter(i => i >= 0).pop();
   assert.ok(firstWriteIdx > lastReadIdx, `读阶段必须全部在写阶段之前，ops=${ops.join(',')}`);
   assert.ok(styleWriteCount > 0);
 
@@ -415,9 +350,7 @@ test('预测对齐引擎严格先读后写无写后读回流，相同整数几�
 
   const syncedResults = [];
   for (let i = 0; i < 10; i++) {
-    alignMod.scheduleAlignedInlineGhostGeometry(ghost, editor, anchorParent, win, (g) =>
-      syncedResults.push(g)
-    );
+    alignMod.scheduleAlignedInlineGhostGeometry(ghost, editor, anchorParent, win, g => syncedResults.push(g));
   }
   assert.equal(rafQueue.length, 1, '同一帧多次触发必须合并为单次 rAF');
   const writesBeforeRaf = styleWriteCount;
@@ -429,19 +362,14 @@ test('预测对齐引擎严格先读后写无写后读回流，相同整数几�
 test('typing-predictor 在 50,000 字符超长输入下严格截断尾部窗口、平均 < 0.5ms 且命中轻量有界 LRU', () => {
   predictorMod.clearLocalPrefixCache();
   assert.ok(
-    predictorMod.LOCAL_PREDICT_TAIL_WINDOW_CHARS >= 512 &&
-      predictorMod.LOCAL_PREDICT_TAIL_WINDOW_CHARS <= 1024,
+    predictorMod.LOCAL_PREDICT_TAIL_WINDOW_CHARS >= 512 && predictorMod.LOCAL_PREDICT_TAIL_WINDOW_CHARS <= 1024,
     '尾部窗口大小必须在 512~1024 字符之间'
   );
 
   const turns = [
-    {
-      role: 'assistant',
-      text: '已更新 src/renderer/next-prompt-alignment.js 并运行 npm run build:renderer'
-    }
+    { role: 'assistant', text: '已更新 src/renderer/next-prompt-alignment.js 并运行 npm run build:renderer' }
   ];
-  const hugeLogPrefix =
-    '2026-12-21T07:00:00Z [INFO] build step output payload line 0123456789abcdef\n'.repeat(680);
+  const hugeLogPrefix = '2026-12-21T07:00:00Z [INFO] build step output payload line 0123456789abcdef\n'.repeat(680);
   const hugeDraft = `${hugeLogPrefix}请检查 src/renderer/next-prompt-alig`;
   assert.ok(hugeDraft.length >= 50000, `测试草稿应 >= 50000 字符，实际=${hugeDraft.length}`);
 
@@ -507,34 +435,14 @@ test('右栏会话卡片相同快照零 DOM 重建，数值变化时原地增量
         this.type = '';
         this._listeners = new Map();
       }
-      get id() {
-        return this._attrs.get('id') || '';
-      }
-      set id(v) {
-        this._attrs.set('id', String(v));
-      }
-      get textContent() {
-        return this.children.length ? this.children.map((c) => c.textContent).join('') : this._text;
-      }
-      set textContent(v) {
-        this._text = String(v ?? '');
-        this.children = [];
-      }
-      setAttribute(k, v) {
-        this._attrs.set(k, String(v));
-      }
-      getAttribute(k) {
-        return this._attrs.has(k) ? this._attrs.get(k) : null;
-      }
-      removeAttribute(k) {
-        this._attrs.delete(k);
-      }
-      appendChild(c) {
-        if (c.parentElement) c.remove();
-        c.parentElement = this;
-        this.children.push(c);
-        return c;
-      }
+      get id() { return this._attrs.get('id') || ''; }
+      set id(v) { this._attrs.set('id', String(v)); }
+      get textContent() { return this.children.length ? this.children.map(c => c.textContent).join('') : this._text; }
+      set textContent(v) { this._text = String(v ?? ''); this.children = []; }
+      setAttribute(k, v) { this._attrs.set(k, String(v)); }
+      getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
+      removeAttribute(k) { this._attrs.delete(k); }
+      appendChild(c) { if (c.parentElement) c.remove(); c.parentElement = this; this.children.push(c); return c; }
       insertBefore(c, ref) {
         if (c.parentElement) c.remove();
         c.parentElement = this;
@@ -543,67 +451,32 @@ test('右栏会话卡片相同快照零 DOM 重建，数值变化时原地增量
         else this.children.splice(idx, 0, c);
         return c;
       }
-      replaceChildren(...ns) {
-        for (const c of this.children) c.parentElement = null;
-        this.children = [];
-        this._text = '';
-        ns.forEach((n) => this.appendChild(n));
-      }
-      remove() {
-        if (!this.parentElement) return;
-        const i = this.parentElement.children.indexOf(this);
-        if (i >= 0) this.parentElement.children.splice(i, 1);
-        this.parentElement = null;
-      }
-      addEventListener(t, fn) {
-        if (!this._listeners.has(t)) this._listeners.set(t, []);
-        this._listeners.get(t).push(fn);
-      }
-      click() {
-        for (const fn of this._listeners.get('click') || [])
-          fn({ preventDefault() {}, stopPropagation() {} });
-      }
+      replaceChildren(...ns) { for (const c of this.children) c.parentElement = null; this.children = []; this._text = ''; ns.forEach(n => this.appendChild(n)); }
+      remove() { if (!this.parentElement) return; const i = this.parentElement.children.indexOf(this); if (i >= 0) this.parentElement.children.splice(i, 1); this.parentElement = null; }
+      addEventListener(t, fn) { if (!this._listeners.has(t)) this._listeners.set(t, []); this._listeners.get(t).push(fn); }
+      click() { for (const fn of (this._listeners.get('click') || [])) fn({ preventDefault() {}, stopPropagation() {} }); }
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
           for (const c of n.children) {
             if (sel.startsWith('#') && c.id === sel.slice(1)) out.push(c);
-            else if (
-              sel.startsWith('[data-testid="') &&
-              c.getAttribute('data-testid') === sel.slice(14, -2)
-            )
-              out.push(c);
-            else if (
-              sel.startsWith('[data-call-id="') &&
-              c.getAttribute('data-call-id') === sel.slice(15, -2)
-            )
-              out.push(c);
-            else if (
-              sel.startsWith('[data-ag-rp-metric="') &&
-              c.getAttribute('data-ag-rp-metric') === sel.slice(20, -2)
-            )
-              out.push(c);
-            else if (sel.startsWith('.') && c.className.split(/\s+/).includes(sel.slice(1)))
-              out.push(c);
+            else if (sel.startsWith('[data-testid="') && c.getAttribute('data-testid') === sel.slice(14, -2)) out.push(c);
+            else if (sel.startsWith('[data-call-id="') && c.getAttribute('data-call-id') === sel.slice(15, -2)) out.push(c);
+            else if (sel.startsWith('[data-ag-rp-metric="') && c.getAttribute('data-ag-rp-metric') === sel.slice(20, -2)) out.push(c);
+            else if (sel.startsWith('.') && c.className.split(/\s+/).includes(sel.slice(1))) out.push(c);
             walk(c);
           }
         };
         walk(this);
         return out;
       }
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     }
     const doc = {
       head: null,
       body: null,
-      createElement(tag) {
-        return new El(tag);
-      },
-      getElementById(id) {
-        return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
-      }
+      createElement(tag) { return new El(tag); },
+      getElementById(id) { return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`); }
     };
     doc.head = new El('head');
     doc.body = new El('body');
@@ -619,17 +492,7 @@ test('右栏会话卡片相同快照零 DOM 重建，数值变化时原地增量
     sessionTitle: '性能优化会话',
     latest: { model: 'Gemini 3.1 Pro', actual: 30000, serviceLimit: 512000 },
     calls: [
-      {
-        callId: 'c1',
-        cascadeId: 'sess-wave5b-1',
-        stepIndex: 1,
-        timestamp: 1733300010000,
-        model: 'Gemini 3.1 Pro',
-        inputTokens: 10000,
-        cacheReadTokens: 20000,
-        hasInputCacheFields: true,
-        windowTokens: 512000
-      }
+      { callId: 'c1', cascadeId: 'sess-wave5b-1', stepIndex: 1, timestamp: 1733300010000, model: 'Gemini 3.1 Pro', inputTokens: 10000, cacheReadTokens: 20000, hasInputCacheFields: true, windowTokens: 512000 }
     ]
   });
 
@@ -646,10 +509,7 @@ test('右栏会话卡片相同快照零 DOM 重建，数值变化时原地增量
   const row1Ref = mount.querySelector('[data-call-id="c1"]');
 
   const createdAfterR1 = createdCount;
-  const rDup = rightPaneMod.renderRightPaneSessionCard(mount, detail1, {
-    document: doc,
-    lang: 'zh-CN'
-  });
+  const rDup = rightPaneMod.renderRightPaneSessionCard(mount, detail1, { document: doc, lang: 'zh-CN' });
   assert.equal(rDup.skipped, true);
   assert.equal(createdCount, createdAfterR1, '相同快照不得新建任何 DOM 节点');
 
@@ -658,28 +518,8 @@ test('右栏会话卡片相同快照零 DOM 重建，数值变化时原地增量
     sessionTitle: '性能优化会话 · 已更新',
     latest: { model: 'Gemini 3.1 Pro', actual: 42000, serviceLimit: 512000 },
     calls: [
-      {
-        callId: 'c1',
-        cascadeId: 'sess-wave5b-1',
-        stepIndex: 1,
-        timestamp: 1733300010000,
-        model: 'Gemini 3.1 Pro',
-        inputTokens: 10000,
-        cacheReadTokens: 20000,
-        hasInputCacheFields: true,
-        windowTokens: 512000
-      },
-      {
-        callId: 'c2',
-        cascadeId: 'sess-wave5b-1',
-        stepIndex: 2,
-        timestamp: 1733300020000,
-        model: 'Gemini 3.1 Pro',
-        inputTokens: 12000,
-        cacheReadTokens: 30000,
-        hasInputCacheFields: true,
-        windowTokens: 512000
-      }
+      { callId: 'c1', cascadeId: 'sess-wave5b-1', stepIndex: 1, timestamp: 1733300010000, model: 'Gemini 3.1 Pro', inputTokens: 10000, cacheReadTokens: 20000, hasInputCacheFields: true, windowTokens: 512000 },
+      { callId: 'c2', cascadeId: 'sess-wave5b-1', stepIndex: 2, timestamp: 1733300020000, model: 'Gemini 3.1 Pro', inputTokens: 12000, cacheReadTokens: 30000, hasInputCacheFields: true, windowTokens: 512000 }
     ]
   });
   const r2 = rightPaneMod.renderRightPaneSessionCard(mount, detail2, {
@@ -690,16 +530,8 @@ test('右栏会话卡片相同快照零 DOM 重建，数值变化时原地增量
   assert.equal(r2.rendered, true);
   assert.equal(r2.patchedInPlace, true, '已有同构卡片必须走原地增量更新');
   assert.strictEqual(mount.querySelector('.ag-rp-session-card'), cardRef, '卡片根节点不得销毁重建');
-  assert.strictEqual(
-    mount.querySelector('[data-testid="ag-rp-export-session"]'),
-    exportBtnRef,
-    '导出按钮节点必须原地保留（保焦点）'
-  );
-  assert.strictEqual(
-    mount.querySelector('[data-testid="ag-rp-jump-latest"]'),
-    jumpBtnRef,
-    '跳转按钮节点必须原地保留（保焦点）'
-  );
+  assert.strictEqual(mount.querySelector('[data-testid="ag-rp-export-session"]'), exportBtnRef, '导出按钮节点必须原地保留（保焦点）');
+  assert.strictEqual(mount.querySelector('[data-testid="ag-rp-jump-latest"]'), jumpBtnRef, '跳转按钮节点必须原地保留（保焦点）');
   assert.strictEqual(mount.querySelector('[data-call-id="c1"]'), row1Ref, '既有轮次行必须原地复用');
   assert.match(mount.querySelector('[data-ag-rp-metric="used"]').textContent, /42\.0K/);
 
@@ -718,29 +550,13 @@ test('预设看板操作胶囊与开关列表采用签名去重与原地增量�
       getAttribute: (k) => (k === 'data-custom-preset-action' ? action : null),
       classList: {
         contains: (c) => classes.has(c),
-        add: (c) => {
-          writeOps += 1;
-          classes.add(c);
-        },
-        remove: (c) => {
-          writeOps += 1;
-          classes.delete(c);
-        }
+        add: (c) => { writeOps += 1; classes.add(c); },
+        remove: (c) => { writeOps += 1; classes.delete(c); }
       },
-      get hidden() {
-        return _hidden;
-      },
-      set hidden(v) {
-        writeOps += 1;
-        _hidden = Boolean(v);
-      },
-      get textContent() {
-        return _text;
-      },
-      set textContent(v) {
-        writeOps += 1;
-        _text = String(v);
-      }
+      get hidden() { return _hidden; },
+      set hidden(v) { writeOps += 1; _hidden = Boolean(v); },
+      get textContent() { return _text; },
+      set textContent(v) { writeOps += 1; _text = String(v); }
     };
   };
   const attrs = new Map();
@@ -749,13 +565,8 @@ test('预设看板操作胶囊与开关列表采用签名去重与原地增量�
   const container = {
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
     setAttribute: (k, v) => attrs.set(k, String(v)),
-    get hidden() {
-      return containerHidden;
-    },
-    set hidden(v) {
-      writeOps += 1;
-      containerHidden = Boolean(v);
-    },
+    get hidden() { return containerHidden; },
+    set hidden(v) { writeOps += 1; containerHidden = Boolean(v); },
     querySelectorAll: () => btns
   };
 
@@ -777,24 +588,11 @@ test('预设看板操作胶囊与开关列表采用签名去重与原地增量�
     return {
       tagName: 'INPUT',
       getAttribute: (k) => (tAttrs.has(k) ? tAttrs.get(k) : null),
-      setAttribute: (k, v) => {
-        toggleWrites += 1;
-        tAttrs.set(k, String(v));
-      },
-      get checked() {
-        return _checked;
-      },
-      set checked(v) {
-        toggleWrites += 1;
-        _checked = Boolean(v);
-      },
-      get disabled() {
-        return _disabled;
-      },
-      set disabled(v) {
-        toggleWrites += 1;
-        _disabled = Boolean(v);
-      }
+      setAttribute: (k, v) => { toggleWrites += 1; tAttrs.set(k, String(v)); },
+      get checked() { return _checked; },
+      set checked(v) { toggleWrites += 1; _checked = Boolean(v); },
+      get disabled() { return _disabled; },
+      set disabled(v) { toggleWrites += 1; _disabled = Boolean(v); }
     };
   };
   const t1 = makeToggle('overview-kpi', true);
@@ -832,7 +630,7 @@ test('项目记忆列表与设置项采用签名比对与原地增量更新，�
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/usr/bin/chromium',
     '/usr/bin/google-chrome'
-  ].find((p) => p && fs.existsSync(p));
+  ].find(p => p && fs.existsSync(p));
   if (!browser) return t.skip('Chromium unavailable');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-wave5b-pm-'));
@@ -841,34 +639,18 @@ test('项目记忆列表与设置项采用签名比对与原地增量更新，�
   const html = '<section id="env"></section><section id="agent-permissions"></section>';
 
   const driver = async function () {
-    const q = (s) => document.querySelector(s);
-    const assert = (v, msg) => {
-      if (!v) throw new Error(msg);
-    };
-    const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+    const q = s => document.querySelector(s);
+    const assert = (v, msg) => { if (!v) throw new Error(msg); };
+    const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
     let lang = 'zh-CN';
     const notes = [
-      {
-        id: 'n1',
-        source: 'agent',
-        day: '2026-12-20',
-        at: 100,
-        title: 'Note One',
-        text: '# Note One\nAlpha detail'
-      },
-      {
-        id: 'n2',
-        source: 'agent',
-        day: '2026-12-21',
-        at: 200,
-        title: 'Note Two',
-        text: '# Note Two\nBeta detail'
-      }
+      { id: 'n1', source: 'agent', day: '2026-12-20', at: 100, title: 'Note One', text: '# Note One\nAlpha detail' },
+      { id: 'n2', source: 'agent', day: '2026-12-21', at: 200, title: 'Note Two', text: '# Note Two\nBeta detail' }
     ];
     const ctrl = createProjectMemory({
       language: () => lang,
       dateLocale: () => lang,
-      t: (k) => PROJECT_MEMORY_FALLBACK_COPY[k] || k,
+      t: k => PROJECT_MEMORY_FALLBACK_COPY[k] || k,
       isPluginMode: () => true,
       conversation: () => 'conv-w5b',
       openSettings() {},
@@ -889,10 +671,7 @@ test('项目记忆列表与设置项采用签名比对与原地增量更新，�
     ctrl.setLang();
     await tick(40);
     assert(q('#ag-ws-memory-setting') === settingSectionRef, 'setLang 不得销毁重建设置区节点');
-    assert(
-      q('#ag-ws-memory-setting input.ag-ws-check') === settingToggleRef,
-      '开关节点必须原地复用'
-    );
+    assert(q('#ag-ws-memory-setting input.ag-ws-check') === settingToggleRef, '开关节点必须原地复用');
     assert(document.activeElement === settingToggleRef, '开关焦点在原地更新后必须保持');
 
     const manageBtn = [...settingSectionRef.querySelectorAll('button')][0];
@@ -907,12 +686,8 @@ test('项目记忆列表与设置项采用签名比对与原地增量更新，�
 
     let listMutations = 0;
     let detailMutations = 0;
-    const listMo = new MutationObserver((recs) => {
-      listMutations += recs.length;
-    });
-    const detailMo = new MutationObserver((recs) => {
-      detailMutations += recs.length;
-    });
+    const listMo = new MutationObserver(recs => { listMutations += recs.length; });
+    const detailMo = new MutationObserver(recs => { detailMutations += recs.length; });
     listMo.observe(listEl, { childList: true });
     detailMo.observe(detailEl, { childList: true });
 
@@ -925,19 +700,10 @@ test('项目记忆列表与设置项采用签名比对与原地增量更新，�
     secondNoteBtn.click();
     await tick(40);
     assert(listMutations === 0, `切换选中笔记时左侧列表不得重建，实际 mutations=${listMutations}`);
-    assert(
-      document.querySelectorAll('.ag-ws-note')[1] === secondNoteBtn,
-      '笔记按钮节点必须保持同一引用'
-    );
+    assert(document.querySelectorAll('.ag-ws-note')[1] === secondNoteBtn, '笔记按钮节点必须保持同一引用');
     assert(document.activeElement === secondNoteBtn, '点击切换笔记后按钮焦点必须保持');
-    assert(
-      secondNoteBtn.getAttribute('aria-pressed') === 'true',
-      '新选中笔记 aria-pressed 应为 true'
-    );
-    assert(
-      firstNoteBtn.getAttribute('aria-pressed') === 'false',
-      '旧选中笔记 aria-pressed 应为 false'
-    );
+    assert(secondNoteBtn.getAttribute('aria-pressed') === 'true', '新选中笔记 aria-pressed 应为 true');
+    assert(firstNoteBtn.getAttribute('aria-pressed') === 'false', '旧选中笔记 aria-pressed 应为 false');
 
     listMo.disconnect();
     detailMo.disconnect();
@@ -963,54 +729,24 @@ test('项目记忆列表与设置项采用签名比对与原地增量更新，�
     ],
     { encoding: 'utf8', timeout: 30000, maxBuffer: 2e6 }
   );
-  assert.match(
-    run.stdout || '',
-    /<body>PM_WAVE5B_PASSED<\/body>/,
-    String(run.stdout || run.stderr).slice(-800)
-  );
+  assert.match(run.stdout || '', /<body>PM_WAVE5B_PASSED<\/body>/, String(run.stdout || run.stderr).slice(-800));
 });
 
 test('GPU 微交互（:active 微缩放 / translate3d / prefers-reduced-motion）与字重/违禁词条门禁', () => {
   const pmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'project-memory.js'), 'utf8');
-  const rpSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'right-pane-session.js'),
-    'utf8'
-  );
-  const pbSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'preset-board-upgrades.js'),
-    'utf8'
-  );
+  const rpSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'right-pane-session.js'), 'utf8');
+  const pbSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'preset-board-upgrades.js'), 'utf8');
 
   assert.match(pmSrc, /translate3d\(/, 'project-memory 应使用 translate3d GPU 合成过渡');
-  assert.match(
-    pmSrc,
-    /:active:not\(:disabled\)\{transform:translate3d\(0,0,0\) scale\(\.97\)\}/,
-    'project-memory 按钮应具备 :active 微缩放'
-  );
-  assert.match(
-    pmSrc,
-    /@media\(prefers-reduced-motion:reduce\)/,
-    'project-memory 应具备 prefers-reduced-motion 支持'
-  );
+  assert.match(pmSrc, /:active:not\(:disabled\)\{transform:translate3d\(0,0,0\) scale\(\.97\)\}/, 'project-memory 按钮应具备 :active 微缩放');
+  assert.match(pmSrc, /@media\(prefers-reduced-motion:reduce\)/, 'project-memory 应具备 prefers-reduced-motion 支持');
 
   assert.match(rpSrc, /translate3d\(/, 'right-pane-session 应使用 translate3d GPU 合成过渡');
-  assert.match(
-    rpSrc,
-    /:active:not\(:disabled\)[\s\S]{0,80}scale\(0\.9[57]\)/,
-    'right-pane-session 按钮应具备 :active 微缩放'
-  );
-  assert.match(
-    rpSrc,
-    /@media \(prefers-reduced-motion: reduce\)/,
-    'right-pane-session 应具备 prefers-reduced-motion 支持'
-  );
+  assert.match(rpSrc, /:active:not\(:disabled\)[\s\S]{0,80}scale\(0\.9[57]\)/, 'right-pane-session 按钮应具备 :active 微缩放');
+  assert.match(rpSrc, /@media \(prefers-reduced-motion: reduce\)/, 'right-pane-session 应具备 prefers-reduced-motion 支持');
 
   assert.match(pbSrc, /translate3d\(/, 'preset-board-upgrades 应使用 translate3d 平滑过渡');
-  assert.match(
-    pbSrc,
-    /@media \(prefers-reduced-motion: reduce\)/,
-    'preset-board-upgrades 应具备 prefers-reduced-motion 支持'
-  );
+  assert.match(pbSrc, /@media \(prefers-reduced-motion: reduce\)/, 'preset-board-upgrades 应具备 prefers-reduced-motion 支持');
 
   const targets = [
     'src/renderer/next-prompt-alignment.js',
@@ -1022,10 +758,6 @@ test('GPU 微交互（:active 微缩放 / translate3d / prefers-reduced-motion�
   ];
   for (const rel of targets) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.equal(
-      /font-weight\s*:\s*(?:[6-9]\d{2}|bold)\b/i.test(src),
-      false,
-      `${rel} 不得出现 font-weight >= 600 或 bold`
-    );
+    assert.equal(/font-weight\s*:\s*(?:[6-9]\d{2}|bold)\b/i.test(src), false, `${rel} 不得出现 font-weight >= 600 或 bold`);
   }
 });

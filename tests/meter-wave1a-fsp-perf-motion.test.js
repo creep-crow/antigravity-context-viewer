@@ -33,7 +33,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -83,12 +83,10 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -97,23 +95,13 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 function buildEmptySessionPayload() {
@@ -146,8 +134,7 @@ function buildEmptySessionPayload() {
 function buildExtremeSessionPayload() {
   const nowMs = Date.now();
   const baseTs = nowMs - 60000;
-  const longDir =
-    'packages/enterprise-monorepo-workspace/services/distributed-telemetry-pipeline/modules/sub-engine-alpha/deep-nested-directory-segment-01/segment-02/segment-03';
+  const longDir = 'packages/enterprise-monorepo-workspace/services/distributed-telemetry-pipeline/modules/sub-engine-alpha/deep-nested-directory-segment-01/segment-02/segment-03';
   const longFilePath = `${longDir}/ultra_long_unbreakable_identifier_filename_for_stress_testing_ellipsis_and_overflow_protection_v2026_final.renderer.impl.ts`;
   const longCommand = `node --max-old-space-size=8192 ./scripts/very-long-pipeline-runner.js --workspace=${longDir} --filter=all-12-cards-telemetry-and-perf-check --trace-flags=alpha,beta,gamma,delta,epsilon,zeta,eta,theta,iota,kappa --output=artifacts/report_full_2026.json`;
 
@@ -274,13 +261,7 @@ function buildExtremeSessionPayload() {
         { key: 'dialogue', label: 'Dialogue', tokens: 180_000_000 }
       ]
     },
-    contextInventory: {
-      totalTokens: 0,
-      usedTokens: 185_000_000,
-      rules: [],
-      skills: [],
-      mcpServers: []
-    },
+    contextInventory: { totalTokens: 0, usedTokens: 185_000_000, rules: [], skills: [], mcpServers: [] },
     taskList: [{ title: longCommand, status: 'completed' }],
     ipcLatencyMs: 0,
     latest: {
@@ -294,59 +275,26 @@ function buildExtremeSessionPayload() {
 }
 
 test('1. 静态架构门禁：零同步 ResizeObserver(() => render())、GPU 合成层过渡、微按压、键盘焦点与 prefers-reduced-motion 规则完备', () => {
-  assert.equal(
-    /new\s+ResizeObserver\s*\(\s*\(\)\s*=>\s*render\(\)\s*\)/.test(FSP_SRC),
-    false,
-    'full-session-panel.js 不得残留直接同步调用 render() 的 ResizeObserver'
-  );
-  assert.equal(
-    /new\s+ResizeObserver\s*\(\s*update\s*\)/.test(GRID_SRC),
-    false,
-    'dashboard-grid.js 不得残留未做整数像素短路的 ResizeObserver(update)'
-  );
+  assert.equal(/new\s+ResizeObserver\s*\(\s*\(\)\s*=>\s*render\(\)\s*\)/.test(FSP_SRC), false, 'full-session-panel.js 不得残留直接同步调用 render() 的 ResizeObserver');
+  assert.equal(/new\s+ResizeObserver\s*\(\s*update\s*\)/.test(GRID_SRC), false, 'dashboard-grid.js 不得残留未做整数像素短路的 ResizeObserver(update)');
 
-  assert.ok(
-    FSP_SRC.includes('FSP_WAVE1A_MOTION_EDGE_CSS'),
-    'full-session-panel.js 必须定义 Wave1A 动效与边缘态样式块'
-  );
-  assert.ok(
-    FSP_SRC.includes('cubic-bezier(0.22, 1, 0.36, 1)'),
-    '必须采用 cubic-bezier(0.22, 1, 0.36, 1) 合成层曲线'
-  );
-  assert.ok(
-    FSP_SRC.includes(':active:not(:disabled)') && FSP_SRC.includes('scale(0.97)'),
-    '必须提供 :active:not(:disabled) scale(0.97) 微按压反馈'
-  );
+  assert.ok(FSP_SRC.includes('FSP_WAVE1A_MOTION_EDGE_CSS'), 'full-session-panel.js 必须定义 Wave1A 动效与边缘态样式块');
+  assert.ok(FSP_SRC.includes('cubic-bezier(0.22, 1, 0.36, 1)'), '必须采用 cubic-bezier(0.22, 1, 0.36, 1) 合成层曲线');
+  assert.ok(FSP_SRC.includes(':active:not(:disabled)') && FSP_SRC.includes('scale(0.97)'), '必须提供 :active:not(:disabled) scale(0.97) 微按压反馈');
   assert.ok(FSP_SRC.includes(':focus-visible'), '必须提供清晰的 :focus-visible 键盘焦点态');
-  assert.ok(
-    FSP_SRC.includes('@media (prefers-reduced-motion: reduce)'),
-    '必须提供 prefers-reduced-motion 无眩晕直切降级'
-  );
+  assert.ok(FSP_SRC.includes('@media (prefers-reduced-motion: reduce)'), '必须提供 prefers-reduced-motion 无眩晕直切降级');
 
-  assert.ok(
-    GRID_SRC.includes('GRID_WAVE1A_MOTION_CSS'),
-    'dashboard-grid.js 必须定义合成层微动效样式块'
-  );
-  assert.ok(
-    GRID_SRC.includes('cubic-bezier(0.22, 1, 0.36, 1)'),
-    'dashboard-grid.js 必须采用 cubic-bezier(0.22, 1, 0.36, 1)'
-  );
+  assert.ok(GRID_SRC.includes('GRID_WAVE1A_MOTION_CSS'), 'dashboard-grid.js 必须定义合成层微动效样式块');
+  assert.ok(GRID_SRC.includes('cubic-bezier(0.22, 1, 0.36, 1)'), 'dashboard-grid.js 必须采用 cubic-bezier(0.22, 1, 0.36, 1)');
   assert.ok(GRID_SRC.includes('scale(0.97)'), 'dashboard-grid.js 必须提供 scale(0.97) 微按压反馈');
-  assert.ok(
-    GRID_SRC.includes('@media (prefers-reduced-motion: reduce)'),
-    'dashboard-grid.js 必须提供 prefers-reduced-motion 降级'
-  );
+  assert.ok(GRID_SRC.includes('@media (prefers-reduced-motion: reduce)'), 'dashboard-grid.js 必须提供 prefers-reduced-motion 降级');
 
   for (const word of ['全景驾驶舱', '圣诞']) {
     assert.equal(FSP_SRC.includes(word), false, `full-session-panel.js 严禁包含禁用词: ${word}`);
     assert.equal(GRID_SRC.includes(word), false, `dashboard-grid.js 严禁包含禁用词: ${word}`);
   }
   for (const hex of ['#8C72D8', '#9B82E0', '#B7A2F0', '#A855F7', '#8B5CF6']) {
-    assert.equal(
-      FSP_SRC.toUpperCase().includes(hex),
-      false,
-      `full-session-panel.js 严禁包含紫色色值: ${hex}`
-    );
+    assert.equal(FSP_SRC.toUpperCase().includes(hex), false, `full-session-panel.js 严禁包含紫色色值: ${hex}`);
   }
 });
 
@@ -358,25 +306,15 @@ test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、
   }
 
   const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
-  const fspEnd = TEMPLATE_SRC.lastIndexOf(
-    '</div>',
-    TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"')
-  );
+  const fspEnd = TEMPLATE_SRC.lastIndexOf('</div>', TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"'));
   const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
 
   const localesDir = path.join(ROOT, 'src/renderer/locales');
   const localeBundlesObj = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
-    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(
-      fs.readFileSync(path.join(localesDir, lf), 'utf8')
-    );
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
-    JSON.stringify(localeBundlesObj)
-  );
+  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localeBundlesObj));
   const emptyPayload = buildEmptySessionPayload();
   const extremePayload = buildExtremeSessionPayload();
 
@@ -531,21 +469,17 @@ test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、
   let cdp = null;
 
   try {
-    proc = spawn(
-      browserPath,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        `--remote-debugging-port=${debugPort}`,
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=1280,860',
-        `http://127.0.0.1:${httpPort}/`
-      ],
-      { stdio: 'ignore', windowsHide: true }
-    );
+    proc = spawn(browserPath, [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1280,860',
+      `http://127.0.0.1:${httpPort}/`
+    ], { stdio: 'ignore', windowsHide: true });
 
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
     const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
@@ -554,17 +488,10 @@ test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
-      height: 860,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
 
     for (let i = 0; i < 40; i++) {
-      const ok = await cdp.eval(
-        `Boolean(window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length === 12)`
-      );
+      const ok = await cdp.eval(`Boolean(window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length === 12)`);
       if (ok) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -744,50 +671,23 @@ test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、
       };
     })()`);
 
-    assert.equal(
-      dataRes.styleInjected,
-      true,
-      '必须向 ShadowRoot 注入 #fsp-wave1a-motion-edge-style 动效样式'
-    );
+    assert.equal(dataRes.styleInjected, true, '必须向 ShadowRoot 注入 #fsp-wave1a-motion-edge-style 动效样式');
     assert.equal(dataRes.cardCount, 12, '12 张完整面板卡片必须全部挂载');
     assert.equal(dataRes.emptyHasNaN, false, '0 轮空会话不得渲染 NaN/Infinity/undefined');
     assert.equal(dataRes.extremeHasNaN, false, '极端峰值与除零场景不得渲染 NaN/Infinity/undefined');
-    assert.equal(
-      dataRes.hasCompactBigTok,
-      true,
-      '超过 100M 的超大 Token 峰值必须以紧凑 M/B 单位展示'
-    );
-    assert.deepEqual(
-      dataRes.overflowCards,
-      [],
-      `超长路径与命令不得撑破卡片宽度: ${JSON.stringify(dataRes.overflowCards)}`
-    );
+    assert.equal(dataRes.hasCompactBigTok, true, '超过 100M 的超大 Token 峰值必须以紧凑 M/B 单位展示');
+    assert.deepEqual(dataRes.overflowCards, [], `超长路径与命令不得撑破卡片宽度: ${JSON.stringify(dataRes.overflowCards)}`);
     assert.equal(dataRes.rafDeltaSameInt, 0, '相同整数像素尺寸 ResizeObserver 回调必须零重复重绘');
     assert.equal(dataRes.rafDeltaZero, 0, '0×0 折叠隐藏态必须跳过无意义重绘');
-    assert.ok(
-      dataRes.burstCancelled >= 2,
-      `同帧连续 3 次尺寸变更必须合并取消前序冗余 rAF (burstScheduled=${dataRes.burstScheduled}, burstCancelled=${dataRes.burstCancelled})`
-    );
+    assert.ok(dataRes.burstCancelled >= 2, `同帧连续 3 次尺寸变更必须合并取消前序冗余 rAF (burstScheduled=${dataRes.burstScheduled}, burstCancelled=${dataRes.burstCancelled})`);
     assert.equal(dataRes.discDelta01, 1, '卡片 destroy() 必须 disconnect ResizeObserver');
     assert.equal(dataRes.mainRoFound, true, '主面板 ResizeObserver 必须挂载在 #fsp-stage');
-    assert.equal(
-      dataRes.mainLayoutDeltaSameAndZero,
-      0,
-      '主面板相同整数尺寸与 0 宽高不得触发 layout'
-    );
-    assert.equal(
-      dataRes.hiddenMode,
-      'stopped',
-      'document.visibilityState === hidden 时动效必须立即停表'
-    );
+    assert.equal(dataRes.mainLayoutDeltaSameAndZero, 0, '主面板相同整数尺寸与 0 宽高不得触发 layout');
+    assert.equal(dataRes.hiddenMode, 'stopped', 'document.visibilityState === hidden 时动效必须立即停表');
     assert.equal(dataRes.hiddenFrameDelta, 0, '后台 hidden 静置期间帧计数增量必须严格为 0');
     assert.equal(dataRes.rafDeltaHiddenRo, 0, '后台 hidden 期间 ResizeObserver 不得调度 rAF');
     assert.notEqual(dataRes.wokeMode, 'stopped', '恢复 visible 后必须平滑唤醒动效循环');
-    assert.equal(
-      dataRes.tipClamped,
-      true,
-      `悬浮提示卡不得裁出视口边界: ${JSON.stringify(dataRes.tipRectInfo)}`
-    );
+    assert.equal(dataRes.tipClamped, true, `悬浮提示卡不得裁出视口边界: ${JSON.stringify(dataRes.tipRectInfo)}`);
 
     await cdp.send('Emulation.setEmulatedMedia', {
       features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
@@ -803,11 +703,7 @@ test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、
       };
     })()`);
     assert.equal(rmRes.matchesReduced, true, '必须命中 prefers-reduced-motion: reduce');
-    assert.equal(
-      rmRes.transitionDuration,
-      '0s',
-      'prefers-reduced-motion 下按钮过渡必须降级为 0s 无眩晕直切'
-    );
+    assert.equal(rmRes.transitionDuration, '0s', 'prefers-reduced-motion 下按钮过渡必须降级为 0s 无眩晕直切');
 
     const disposeRes = await cdp.eval(`(() => {
       window.__fspCtrl.dispose();
@@ -815,26 +711,12 @@ test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、
       const pendingRafs = window.__rafPending.size;
       return { activeRos, pendingRafs };
     })()`);
-    assert.equal(
-      disposeRes.activeRos,
-      0,
-      `dispose() 后活动 ResizeObserver 句柄必须清零，实际残留 ${disposeRes.activeRos}`
-    );
-    assert.equal(
-      disposeRes.pendingRafs,
-      0,
-      `dispose() 后挂起 requestAnimationFrame 句柄必须清零，实际残留 ${disposeRes.pendingRafs}`
-    );
+    assert.equal(disposeRes.activeRos, 0, `dispose() 后活动 ResizeObserver 句柄必须清零，实际残留 ${disposeRes.activeRos}`);
+    assert.equal(disposeRes.pendingRafs, 0, `dispose() 后挂起 requestAnimationFrame 句柄必须清零，实际残留 ${disposeRes.pendingRafs}`);
   } finally {
     if (cdp) cdp.close();
-    if (proc) {
-      try {
-        proc.kill();
-      } catch {}
-    }
+    if (proc) { try { proc.kill(); } catch { } }
     server.close();
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });

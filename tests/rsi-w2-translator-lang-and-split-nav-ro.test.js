@@ -24,8 +24,7 @@ function createMiniTranslatorDom() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.body || cur === this.ownerDocument.documentElement)
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.documentElement) return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
@@ -74,29 +73,23 @@ function createMiniTranslatorDom() {
       return child;
     }
     matches(selector) {
-      return String(selector || '')
-        .split(',')
-        .map((s) => s.trim())
-        .some((part) => {
-          if (!part) return false;
-          if (part.startsWith('#')) return this.id === part.slice(1);
-          if (part.startsWith('.'))
-            return String(this.className || '')
-              .split(/\s+/)
-              .includes(part.slice(1));
-          const attrMatch = part.match(/^\[([a-zA-Z0-9_-]+)(?:([*^]?=)"([^"]*)")?(?:\s+i)?\]$/);
-          if (attrMatch) {
-            const val = this.getAttribute(attrMatch[1]);
-            if (val === null) return false;
-            if (!attrMatch[2]) return true;
-            const lhs = part.endsWith(' i]') ? val.toLowerCase() : val;
-            const rhs = part.endsWith(' i]') ? attrMatch[3].toLowerCase() : attrMatch[3];
-            if (attrMatch[2] === '=') return lhs === rhs;
-            if (attrMatch[2] === '*=') return lhs.includes(rhs);
-            if (attrMatch[2] === '^=') return lhs.startsWith(rhs);
-          }
-          return this.tagName === part.toUpperCase();
-        });
+      return String(selector || '').split(',').map((s) => s.trim()).some((part) => {
+        if (!part) return false;
+        if (part.startsWith('#')) return this.id === part.slice(1);
+        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
+        const attrMatch = part.match(/^\[([a-zA-Z0-9_-]+)(?:([*^]?=)"([^"]*)")?(?:\s+i)?\]$/);
+        if (attrMatch) {
+          const val = this.getAttribute(attrMatch[1]);
+          if (val === null) return false;
+          if (!attrMatch[2]) return true;
+          const lhs = part.endsWith(' i]') ? val.toLowerCase() : val;
+          const rhs = part.endsWith(' i]') ? attrMatch[3].toLowerCase() : attrMatch[3];
+          if (attrMatch[2] === '=') return lhs === rhs;
+          if (attrMatch[2] === '*=') return lhs.includes(rhs);
+          if (attrMatch[2] === '^=') return lhs.startsWith(rhs);
+        }
+        return this.tagName === part.toUpperCase();
+      });
     }
     closest(selector) {
       let cur = this;
@@ -111,12 +104,8 @@ function createMiniTranslatorDom() {
   const doc = {
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return new MiniElement(tag, doc);
-    },
-    createTextNode(text) {
-      return new MiniText(text, doc);
-    },
+    createElement(tag) { return new MiniElement(tag, doc); },
+    createTextNode(text) { return new MiniText(text, doc); },
     createTreeWalker(rootNode) {
       const nodes = [];
       const walk = (n) => {
@@ -147,9 +136,7 @@ function createMiniTranslatorDom() {
       t.unref?.();
       return t;
     },
-    cancelAnimationFrame(id) {
-      clearTimeout(id);
-    }
+    cancelAnimationFrame(id) { clearTimeout(id); }
   };
 
   return { doc, win };
@@ -172,31 +159,15 @@ function sleep(ms) {
 function createNavResizeObserverTestEnv() {
   const storageMap = new Map();
   const localStorage = {
-    getItem(k) {
-      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(String(k));
-    }
+    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
+    setItem(k, v) { storageMap.set(String(k), String(v)); },
+    removeItem(k) { storageMap.delete(String(k)); }
   };
 
   class ClassList {
-    constructor(el) {
-      this.el = el;
-    }
-    _set() {
-      return new Set(
-        String(this.el.className || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
-    contains(tok) {
-      return this._set().has(tok);
-    }
+    constructor(el) { this.el = el; }
+    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
+    contains(tok) { return this._set().has(tok); }
   }
 
   class El {
@@ -221,15 +192,12 @@ function createNavResizeObserverTestEnv() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
-          return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -241,12 +209,8 @@ function createNavResizeObserverTestEnv() {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     }
-    getAttribute(k) {
-      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
-    }
-    removeAttribute(k) {
-      this.attributes.delete(String(k));
-    }
+    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
+    removeAttribute(k) { this.attributes.delete(String(k)); }
     appendChild(ch) {
       if (!ch) return ch;
       ch.remove?.();
@@ -264,9 +228,7 @@ function createNavResizeObserverTestEnv() {
       }
       return ch;
     }
-    remove() {
-      if (this.parentElement) this.parentElement.removeChild(this);
-    }
+    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
     contains(target) {
       let cur = target;
       while (cur) {
@@ -279,30 +241,20 @@ function createNavResizeObserverTestEnv() {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    }
-    getBoundingClientRect() {
-      return this._rect;
-    }
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    getBoundingClientRect() { return this._rect; }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .some((part) => {
-          if (!part) return false;
-          if (part.startsWith('#')) return this.id === part.slice(1);
-          if (part.startsWith('.'))
-            return String(this.className || '')
-              .split(/\s+/)
-              .includes(part.slice(1));
-          const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-          if (attrM) {
-            const val = this.getAttribute(attrM[1]);
-            return attrM[2] !== undefined ? val === attrM[2] : val !== null;
-          }
-          return this.tagName === part.toUpperCase();
-        });
+      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
+        if (!part) return false;
+        if (part.startsWith('#')) return this.id === part.slice(1);
+        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
+        const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+        if (attrM) {
+          const val = this.getAttribute(attrM[1]);
+          return attrM[2] !== undefined ? val === attrM[2] : val !== null;
+        }
+        return this.tagName === part.toUpperCase();
+      });
     }
     closest(sel) {
       let cur = this;
@@ -323,9 +275,7 @@ function createNavResizeObserverTestEnv() {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   }
 
   const roRecords = {
@@ -381,16 +331,12 @@ function createNavResizeObserverTestEnv() {
     hidden: false,
     visibilityState: 'visible',
     listeners: new Map(),
-    createElement(tag) {
-      return new El(tag, doc);
-    },
+    createElement(tag) { return new El(tag, doc); },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
     getElementById(id) {
       const walk = (n) => {
         if (!n) return null;
@@ -403,12 +349,8 @@ function createNavResizeObserverTestEnv() {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) {
-      return this.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return this.documentElement.querySelector(sel);
-    }
+    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return this.documentElement.querySelector(sel); }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -430,14 +372,10 @@ function createNavResizeObserverTestEnv() {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
-      if (set) {
-        for (const fn of Array.from(set)) fn(ev);
-      }
+      if (set) { for (const fn of Array.from(set)) fn(ev); }
     }
   };
   doc.defaultView = win;

@@ -18,20 +18,10 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
       this._set = new Set();
     }
     _sync(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
-    add(...cls) {
-      cls.forEach((c) => c && this._set.add(c));
-      this._el._className = Array.from(this._set).join(' ');
-    }
-    remove(...cls) {
-      cls.forEach((c) => this._set.delete(c));
-      this._el._className = Array.from(this._set).join(' ');
-    }
+    add(...cls) { cls.forEach((c) => c && this._set.add(c)); this._el._className = Array.from(this._set).join(' '); }
+    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._el._className = Array.from(this._set).join(' '); }
     toggle(c, force) {
       const want = force === undefined ? !this._set.has(c) : Boolean(force);
       if (want) this._set.add(c);
@@ -39,24 +29,14 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
       this._el._className = Array.from(this._set).join(' ');
       return want;
     }
-    contains(c) {
-      return this._set.has(c);
-    }
+    contains(c) { return this._set.has(c); }
   }
 
   class MiniStyle {
-    constructor() {
-      this._map = new Map();
-    }
-    setProperty(k, v) {
-      this._map.set(k, String(v));
-    }
-    getPropertyValue(k) {
-      return this._map.get(k) || '';
-    }
-    removeProperty(k) {
-      this._map.delete(k);
-    }
+    constructor() { this._map = new Map(); }
+    setProperty(k, v) { this._map.set(k, String(v)); }
+    getPropertyValue(k) { return this._map.get(k) || ''; }
+    removeProperty(k) { this._map.delete(k); }
   }
 
   function matchSingleSelector(el, sel) {
@@ -93,10 +73,7 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
   }
 
   function matchesSelector(el, selector) {
-    const parts = String(selector || '')
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((x) => x.trim()).filter(Boolean);
     return parts.some((part) => {
       if (part.includes(' ')) {
         const tokens = part.split(/\s+/).filter(Boolean);
@@ -143,62 +120,35 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
       this._rect = { left: 0, top: 0, right: 1120, bottom: 580, width: 1120, height: 580 };
       this.focused = false;
     }
-    get parentElement() {
-      return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
-    }
+    get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body)
-          return true;
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body) return true;
         cur = cur.parentNode;
       }
       return false;
     }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get lastElementChild() {
-      return this.children[this.children.length - 1] || null;
-    }
+    get firstChild() { return this.children[0] || null; }
+    get lastElementChild() { return this.children[this.children.length - 1] || null; }
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
     }
-    get id() {
-      return this._attrs.get('id') || '';
-    }
-    set id(v) {
-      this._attrs.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._sync(this._className);
-    }
+    get id() { return this._attrs.get('id') || ''; }
+    set id(v) { this._attrs.set('id', String(v || '')); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._sync(this._className); }
     setAttribute(k, v) {
       this._attrs.set(k, String(v));
       if (k === 'class') this.className = v;
     }
-    getAttribute(k) {
-      return this._attrs.has(k) ? this._attrs.get(k) : null;
-    }
-    hasAttribute(k) {
-      return this._attrs.has(k);
-    }
-    removeAttribute(k) {
-      this._attrs.delete(k);
-    }
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
-    focus() {
-      this.focused = true;
-      this.ownerDocument.activeElement = this;
-    }
+    getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
+    hasAttribute(k) { return this._attrs.has(k); }
+    removeAttribute(k) { this._attrs.delete(k); }
+    getBoundingClientRect() { return { ...this._rect }; }
+    focus() { this.focused = true; this.ownerDocument.activeElement = this; }
     attachShadow() {
       const sr = new MiniNode('shadow-root', this.ownerDocument);
       this.shadowRoot = sr;
@@ -245,39 +195,20 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
     }
     removeEventListener(type, fn, capture = false) {
       const list = this._listeners.get(type) || [];
-      this._listeners.set(
-        type,
-        list.filter((it) => it.fn !== fn || it.capture !== Boolean(capture))
-      );
+      this._listeners.set(type, list.filter((it) => it.fn !== fn || it.capture !== Boolean(capture)));
     }
     dispatchEvent(ev) {
       const e = ev && typeof ev === 'object' ? ev : { type: String(ev || '') };
       if (!e.target) e.target = this;
       let stopped = false;
       let immediateStopped = false;
-      e.preventDefault =
-        e.preventDefault ||
-        (() => {
-          e.defaultPrevented = true;
-        });
-      e.stopPropagation =
-        e.stopPropagation ||
-        (() => {
-          stopped = true;
-        });
-      e.stopImmediatePropagation =
-        e.stopImmediatePropagation ||
-        (() => {
-          stopped = true;
-          immediateStopped = true;
-        });
+      e.preventDefault = e.preventDefault || (() => { e.defaultPrevented = true; });
+      e.stopPropagation = e.stopPropagation || (() => { stopped = true; });
+      e.stopImmediatePropagation = e.stopImmediatePropagation || (() => { stopped = true; immediateStopped = true; });
 
       const ancestors = [];
       let p = this.parentNode;
-      while (p) {
-        ancestors.unshift(p);
-        p = p.parentNode;
-      }
+      while (p) { ancestors.unshift(p); p = p.parentNode; }
 
       for (const anc of ancestors) {
         for (const item of (anc._listeners.get(e.type) || []).slice()) {
@@ -305,9 +236,7 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
       }
       return !e.defaultPrevented;
     }
-    click() {
-      this.dispatchEvent({ type: 'click', target: this });
-    }
+    click() { this.dispatchEvent({ type: 'click', target: this }); }
     closest(selector) {
       let cur = this;
       while (cur && cur.nodeType === 1) {
@@ -327,9 +256,7 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
       walk(this);
       return out;
     }
-    querySelector(selector) {
-      return this.querySelectorAll(selector)[0] || null;
-    }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   }
 
   const doc = {
@@ -337,24 +264,12 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
     body: null,
     activeElement: null,
     _listeners: new Map(),
-    createElement(tag) {
-      return new MiniNode(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new MiniNode(tag, doc);
-    },
-    createDocumentFragment() {
-      return new MiniNode('#fragment', doc);
-    },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    createElement(tag) { return new MiniNode(tag, doc); },
+    createElementNS(_ns, tag) { return new MiniNode(tag, doc); },
+    createDocumentFragment() { return new MiniNode('#fragment', doc); },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn, capture = false) {
       const list = doc._listeners.get(type) || [];
       list.push({ fn, capture: Boolean(capture) });
@@ -362,10 +277,7 @@ function createMiniDom({ vw = 1280, vh = 800 } = {}) {
     },
     removeEventListener(type, fn, capture = false) {
       const list = doc._listeners.get(type) || [];
-      doc._listeners.set(
-        type,
-        list.filter((it) => it.fn !== fn || it.capture !== Boolean(capture))
-      );
+      doc._listeners.set(type, list.filter((it) => it.fn !== fn || it.capture !== Boolean(capture)));
     }
   };
   doc.documentElement = new MiniNode('html', doc);
@@ -474,8 +386,7 @@ test('1. 顶栏 4 标签标准顺序与原地重排：不销毁按钮、保留�
   );
 
   const { doc } = createMiniDom();
-  const { bar, tablist, btnMap, moreBtn, clicked, hoverPill, activePill } =
-    buildOldOrderTopbar(doc);
+  const { bar, tablist, btnMap, moreBtn, clicked, hoverPill, activePill } = buildOldOrderTopbar(doc);
   doc.body.appendChild(bar);
 
   const res = insightsMod.syncSessionTopbarTabOrder(doc);
@@ -491,15 +402,8 @@ test('1. 顶栏 4 标签标准顺序与原地重排：不销毁按钮、保留�
 
   assert.strictEqual(ownedAfter[1], btnMap.trace, 'trace 按钮必须为原地移动而非重建');
   assert.strictEqual(ownedAfter[2], btnMap.studio, 'studio 按钮必须为原地移动而非重建');
-  assert.strictEqual(
-    tablist.children[tablist.children.length - 1],
-    moreBtn,
-    '内嵌 .om-st-more-btn 必须稳居胶囊最右端'
-  );
-  assert.ok(
-    tablist.children.includes(hoverPill) && tablist.children.includes(activePill),
-    '磁吸滑块节点必须保留'
-  );
+  assert.strictEqual(tablist.children[tablist.children.length - 1], moreBtn, '内嵌 .om-st-more-btn 必须稳居胶囊最右端');
+  assert.ok(tablist.children.includes(hoverPill) && tablist.children.includes(activePill), '磁吸滑块节点必须保留');
   assert.equal(btnMap.chat.getAttribute('aria-selected'), 'true', '原选中态必须保持');
 
   btnMap.trace.click();
@@ -638,10 +542,7 @@ test('5. requests-table.js 大列表（>150 条）优化：自动开启 content-
   const rowsAfter = tbody.querySelectorAll('tr.rt-row');
   assert.equal(st3.perfStats.inPlacePatchCount, 1, '仅单行数值变动必须走同键局部单行 Patch');
   assert.equal(st3.perfStats.domRebuildCount, rebuildBefore, '单行 Patch 不得触发全表重建');
-  assert.ok(
-    st3.perfStats.rowReuseCount >= 199,
-    `其余 199 行必须零新建复用 (实测=${st3.perfStats.rowReuseCount})`
-  );
+  assert.ok(st3.perfStats.rowReuseCount >= 199, `其余 199 行必须零新建复用 (实测=${st3.perfStats.rowReuseCount})`);
   assert.strictEqual(rowsAfter[1], secondRowRef, '未变动行必须保持原有 DOM 引用');
 
   tbl.destroy();
@@ -669,10 +570,7 @@ test('6. requests-table.js 显式虚拟滚动模式（virtualize: true / setVirt
   const st = tbl.getState();
 
   assert.equal(st.perfStats.virtualWindowActive, true, '虚拟滚动窗口必须激活');
-  assert.ok(
-    domRows.length > 0 && domRows.length < 60,
-    `虚拟窗应仅挂载可视区 + 缓冲切片 (实测=${domRows.length} 行)`
-  );
+  assert.ok(domRows.length > 0 && domRows.length < 60, `虚拟窗应仅挂载可视区 + 缓冲切片 (实测=${domRows.length} 行)`);
   assert.ok(spacers.length >= 1, '必须渲染虚拟占位行以维持真实滚动条高度');
 
   tbl.setWidth(700);
@@ -714,10 +612,7 @@ test('7. D:/Downloads/三界面重构预览/ 10 个单文件离线 HTML 交付�
     const fullPath = path.join(previewDir, fname);
     assert.equal(fs.existsSync(fullPath), true, `缺少预览文件: ${fname}`);
     const content = fs.readFileSync(fullPath, 'utf8');
-    assert.ok(
-      content.length >= 6000,
-      `${fname} 体积过小 (${content.length} chars)，疑似未完整生成`
-    );
+    assert.ok(content.length >= 6000, `${fname} 体积过小 (${content.length} chars)，疑似未完整生成`);
     assert.match(content, /<!DOCTYPE html>/i, `${fname} 必须为完整单文件 HTML`);
     assert.match(content, /data-theme="dark"/, `${fname} 必须支持深浅主题切换`);
     assert.equal(externalCdnRe.test(content), false, `${fname} 严禁引用外部 CDN`);

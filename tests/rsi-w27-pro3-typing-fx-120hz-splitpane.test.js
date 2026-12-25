@@ -10,12 +10,8 @@ function createMockTextNode(value, ownerDoc) {
     nodeValue: String(value ?? ''),
     ownerDocument: ownerDoc,
     parentElement: null,
-    get textContent() {
-      return this.nodeValue;
-    },
-    set textContent(v) {
-      this.nodeValue = String(v ?? '');
-    },
+    get textContent() { return this.nodeValue; },
+    set textContent(v) { this.nodeValue = String(v ?? ''); },
     remove() {
       if (!this.parentElement) return;
       const idx = this.parentElement.childNodes.indexOf(this);
@@ -61,9 +57,7 @@ function matchesSingleSelector(el, rawSel) {
 }
 
 function matchesSimpleSelector(el, sel) {
-  return String(sel || '')
-    .split(',')
-    .some((part) => matchesSingleSelector(el, part));
+  return String(sel || '').split(',').some((part) => matchesSingleSelector(el, part));
 }
 
 function createMockElement(tagName, ownerDoc, rectCounter) {
@@ -72,27 +66,18 @@ function createMockElement(tagName, ownerDoc, rectCounter) {
   const classes = new Set();
   const styleMap = new Map();
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_target, prop) {
-        if (prop === 'setProperty')
-          return (k, v) => {
-            styleMap.set(String(k), String(v));
-          };
-        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-        if (prop === 'removeProperty')
-          return (k) => {
-            styleMap.delete(String(k));
-          };
-        return styleMap.get(String(prop)) || '';
-      },
-      set(_target, prop, val) {
-        styleMap.set(String(prop), String(val));
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_target, prop) {
+      if (prop === 'setProperty') return (k, v) => { styleMap.set(String(k), String(v)); };
+      if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+      if (prop === 'removeProperty') return (k) => { styleMap.delete(String(k)); };
+      return styleMap.get(String(prop)) || '';
+    },
+    set(_target, prop, val) {
+      styleMap.set(String(prop), String(val));
+      return true;
     }
-  );
+  });
 
   const el = {
     nodeType: 1,
@@ -128,51 +113,30 @@ function createMockElement(tagName, ownerDoc, rectCounter) {
     get children() {
       return el.childNodes.filter((n) => n.nodeType === 1);
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v || ''));
-    },
-    get className() {
-      return Array.from(classes).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v || '')); },
+    get className() { return Array.from(classes).join(' '); },
     set className(v) {
       classes.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classes.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
     },
     classList: {
-      add(...cs) {
-        cs.forEach((c) => classes.add(c));
-      },
-      remove(...cs) {
-        cs.forEach((c) => classes.delete(c));
-      },
-      contains(c) {
-        return classes.has(c);
-      },
+      add(...cs) { cs.forEach((c) => classes.add(c)); },
+      remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+      contains(c) { return classes.has(c); },
       toggle(c, force) {
         if (force === undefined) {
-          if (classes.has(c)) {
-            classes.delete(c);
-            return false;
-          }
-          classes.add(c);
-          return true;
+          if (classes.has(c)) { classes.delete(c); return false; }
+          classes.add(c); return true;
         }
-        if (force) classes.add(c);
-        else classes.delete(c);
+        if (force) classes.add(c); else classes.delete(c);
         return Boolean(force);
       }
     },
     get isConnected() {
       let cur = el;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
@@ -197,12 +161,8 @@ function createMockElement(tagName, ownerDoc, rectCounter) {
       if (k === 'class') return el.className || null;
       return attrs.has(String(k)) ? attrs.get(String(k)) : null;
     },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove?.();
@@ -265,12 +225,10 @@ function createMockElement(tagName, ownerDoc, rectCounter) {
       if (!e.target) e.target = el;
       if (typeof e.preventDefault !== 'function') {
         e.defaultPrevented = false;
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
+        e.preventDefault = () => { e.defaultPrevented = true; };
       }
       if (typeof e.stopPropagation !== 'function') {
-        e.stopPropagation = () => {};
+        e.stopPropagation = () => { };
       }
       const set = listeners.get(e.type);
       if (set) {
@@ -288,27 +246,23 @@ function createMockElement(tagName, ownerDoc, rectCounter) {
       shadowColor: 'transparent',
       shadowBlur: 0,
       filter: 'none',
-      setTransform() {},
-      clearRect() {},
-      save() {},
-      restore() {},
-      translate() {},
-      scale() {},
-      beginPath() {},
-      moveTo() {},
-      lineTo() {},
-      closePath() {},
-      arc() {},
-      rect() {},
-      roundRect() {},
-      fill() {},
-      fillRect() {},
-      createRadialGradient() {
-        return { addColorStop() {} };
-      },
-      createLinearGradient() {
-        return { addColorStop() {} };
-      }
+      setTransform() { },
+      clearRect() { },
+      save() { },
+      restore() { },
+      translate() { },
+      scale() { },
+      beginPath() { },
+      moveTo() { },
+      lineTo() { },
+      closePath() { },
+      arc() { },
+      rect() { },
+      roundRect() { },
+      fill() { },
+      fillRect() { },
+      createRadialGradient() { return { addColorStop() { } }; },
+      createLinearGradient() { return { addColorStop() { } }; }
     };
     el.getContext = (kind) => (kind === '2d' ? mockCtx : null);
   }
@@ -333,12 +287,8 @@ function createSplitPaneTestEnv(opts = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return createMockElement(tag, doc, rectCounter);
-    },
-    createTextNode(val) {
-      return createMockTextNode(val, doc);
-    },
+    createElement(tag) { return createMockElement(tag, doc, rectCounter); },
+    createTextNode(val) { return createMockTextNode(val, doc); },
     createRange() {
       const r = {
         startContainer: null,
@@ -353,14 +303,12 @@ function createSplitPaneTestEnv(opts = {}) {
             this.endContainer = node;
             this.endOffset = off;
           }
-          this.collapsed =
-            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
         },
         setEnd(node, off) {
           this.endContainer = node;
           this.endOffset = off;
-          this.collapsed =
-            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
         },
         collapse(toStart) {
           if (toStart) {
@@ -372,31 +320,19 @@ function createSplitPaneTestEnv(opts = {}) {
           }
           this.collapsed = true;
         },
-        getClientRects() {
-          return [];
-        },
-        getBoundingClientRect() {
-          return { left: 108, top: 408, width: 0, height: 20, right: 108, bottom: 428 };
-        }
+        getClientRects() { return []; },
+        getBoundingClientRect() { return { left: 108, top: 408, width: 0, height: 20, right: 108, bottom: 428 }; }
       };
       return r;
     },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       const set = docListeners.get(e.type);
@@ -407,9 +343,7 @@ function createSplitPaneTestEnv(opts = {}) {
         rangeCount: selectionState.rangeCount,
         focusNode: selectionState.focusNode,
         focusOffset: selectionState.focusOffset,
-        getRangeAt(idx) {
-          return idx === 0 ? selectionState.range : null;
-        }
+        getRangeAt(idx) { return idx === 0 ? selectionState.range : null; }
       };
     }
   };
@@ -448,14 +382,10 @@ function createSplitPaneTestEnv(opts = {}) {
     screenY: 60,
     performance: { now: () => now },
     MutationObserver: FakeMutationObserver,
-    getComputedStyle(el) {
-      return el?._computedStyle || { display: 'block', visibility: 'visible', opacity: '1' };
-    },
-    getSelection() {
-      return doc.getSelection();
-    },
+    getComputedStyle(el) { return el?._computedStyle || { display: 'block', visibility: 'visible', opacity: '1' }; },
+    getSelection() { return doc.getSelection(); },
     matchMedia() {
-      return { matches: false, addEventListener() {}, removeEventListener() {} };
+      return { matches: false, addEventListener() { }, removeEventListener() { } };
     },
     requestAnimationFrame(cb) {
       const id = rafSeq++;
@@ -469,9 +399,7 @@ function createSplitPaneTestEnv(opts = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       const set = winListeners.get(e.type);
@@ -480,9 +408,7 @@ function createSplitPaneTestEnv(opts = {}) {
   };
   doc.defaultView = win;
 
-  const advanceTime = (ms) => {
-    now += ms;
-  };
+  const advanceTime = (ms) => { now += ms; };
   const flushRaf = (stepMs = 16) => {
     now += stepMs;
     const batch = Array.from(rafQueue.entries());
@@ -502,12 +428,7 @@ function createSplitPaneTestEnv(opts = {}) {
   return { doc, win, moInstances, rectCounter, advanceTime, flushRaf, setSelectionRange };
 }
 
-function createDeepNestedLeaf(
-  doc,
-  root,
-  depth,
-  tagList = ['div', 'section', 'pre', 'code', 'span']
-) {
+function createDeepNestedLeaf(doc, root, depth, tagList = ['div', 'section', 'pre', 'code', 'span']) {
   let cur = root;
   for (let i = 0; i < depth; i += 1) {
     const child = doc.createElement(tagList[i % tagList.length]);
@@ -548,10 +469,7 @@ test('1. 2.43.1 双栏多 conversation-view 集合缓存过滤右栏 24/46/60 �
   leftConv.appendChild(leftViewport);
   splitShell.appendChild(leftConv);
 
-  const leftEd = mountEditorInContainer(env.doc, splitShell, {
-    label: 'Left composer',
-    initialText: ''
-  });
+  const leftEd = mountEditorInContainer(env.doc, splitShell, { label: 'Left composer', initialText: '' });
 
   const rightConv = env.doc.createElement('div');
   rightConv.setAttribute('data-testid', 'conversation-view');
@@ -582,11 +500,7 @@ test('1. 2.43.1 双栏多 conversation-view 集合缓存过滤右栏 24/46/60 �
   const sess = ctrl.getSessionForTest(leftEd.editor);
   assert.ok(sess);
 
-  ctrl.setInlinePrediction(leftEd.editor, {
-    text: '继续补充右栏的单元测试',
-    mode: 'followup',
-    source: 'test'
-  });
+  ctrl.setInlinePrediction(leftEd.editor, { text: '继续补充右栏的单元测试', mode: 'followup', source: 'test' });
   assert.equal(sess.ghostOverlayEl.hidden, false);
   assert.equal(sess.getStateForTest().hasPrediction, true);
 
@@ -630,10 +544,7 @@ test('2. TTL 内动态新挂载右分栏 54 层深层流式节点与旧右栏断
   leftConv.appendChild(leftViewport);
   root.appendChild(leftConv);
 
-  const leftEd = mountEditorInContainer(env.doc, root, {
-    label: 'Main composer',
-    initialText: 'hello'
-  });
+  const leftEd = mountEditorInContainer(env.doc, root, { label: 'Main composer', initialText: 'hello' });
 
   const ctrl = fxMod.createTypingPredictionFxController({
     document: env.doc,
@@ -693,10 +604,7 @@ test('3. 同栏 40 层 .markdown-body / prose 子树被过滤，而同级非消�
   hostConv.appendChild(mdStream);
   const deep40 = createDeepNestedLeaf(env.doc, mdStream, 40);
 
-  const ed = mountEditorInContainer(env.doc, hostConv, {
-    label: 'Inline composer',
-    initialText: 'draft'
-  });
+  const ed = mountEditorInContainer(env.doc, hostConv, { label: 'Inline composer', initialText: 'draft' });
   const siblingAttachmentBar = env.doc.createElement('div');
   siblingAttachmentBar.className = 'composer-attachment-bar';
   hostConv.appendChild(siblingAttachmentBar);
@@ -725,9 +633,7 @@ test('3. 同栏 40 层 .markdown-body / prose 子树被过滤，而同级非消�
   const chip = env.doc.createElement('span');
   siblingAttachmentBar.appendChild(chip);
   const rectBeforeSibling = env.rectCounter.count;
-  mo.emit([
-    { type: 'childList', target: siblingAttachmentBar, addedNodes: [chip], removedNodes: [] }
-  ]);
+  mo.emit([{ type: 'childList', target: siblingAttachmentBar, addedNodes: [chip], removedNodes: [] }]);
   await new Promise((resolve) => setTimeout(resolve, 65));
   env.flushRaf(16);
 

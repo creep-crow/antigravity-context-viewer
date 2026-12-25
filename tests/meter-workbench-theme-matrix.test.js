@@ -24,38 +24,14 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return (
-    candidates.find((p) => {
-      try {
-        return fs.existsSync(p);
-      } catch {
-        return false;
-      }
-    }) || null
-  );
+  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
 
 function parseRgba(s) {
-  const m = String(s || '').match(
-    /rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+))?/i
-  );
-  if (m)
-    return {
-      r: Math.round(+m[1]),
-      g: Math.round(+m[2]),
-      b: Math.round(+m[3]),
-      a: m[4] === undefined ? 1 : +m[4]
-    };
-  const cs = String(s || '').match(
-    /color\(\s*srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?/i
-  );
-  if (cs)
-    return {
-      r: Math.round(+cs[1] * 255),
-      g: Math.round(+cs[2] * 255),
-      b: Math.round(+cs[3] * 255),
-      a: cs[4] === undefined ? 1 : +cs[4]
-    };
+  const m = String(s || '').match(/rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+))?/i);
+  if (m) return { r: Math.round(+m[1]), g: Math.round(+m[2]), b: Math.round(+m[3]), a: m[4] === undefined ? 1 : +m[4] };
+  const cs = String(s || '').match(/color\(\s*srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?/i);
+  if (cs) return { r: Math.round(+cs[1] * 255), g: Math.round(+cs[2] * 255), b: Math.round(+cs[3] * 255), a: cs[4] === undefined ? 1 : +cs[4] };
   return null;
 }
 
@@ -77,16 +53,12 @@ function compositeOver(fgStr, bgRgb) {
 }
 
 function relLum({ r, g, b }) {
-  const f = (c) => {
-    const v = c / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
+  const f = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
 function contrastRatio(a, b) {
-  const l1 = relLum(a),
-    l2 = relLum(b);
+  const l1 = relLum(a), l2 = relLum(b);
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
@@ -95,122 +67,34 @@ const BUILTIN_THEMES = [
   { name: 'Default (Light)', mode: 'light', stock: true, seeds: {} },
   { name: 'Default Dark', mode: 'dark', stock: true, seeds: {} },
   { name: 'Default Light', mode: 'light', stock: true, seeds: {} },
-  {
-    name: 'Legacy Dark',
-    mode: 'dark',
-    seeds: { background: '#1e1e1e', foreground: '#d4d4d4', card: '#252526', border: '#3c3c3c' }
-  },
-  {
-    name: 'Legacy Light',
-    mode: 'light',
-    seeds: { background: '#f8f9fa', foreground: '#212529', card: '#eef1f4', border: '#dee2e6' }
-  },
-  {
-    name: 'Catppuccin (Dark / Mocha)',
-    mode: 'dark',
-    seeds: { background: '#1e1e2e', foreground: '#cdd6f4', card: '#313244', border: '#45475a' }
-  },
-  {
-    name: 'Catppuccin (Light / Latte)',
-    mode: 'light',
-    seeds: { background: '#eff1f5', foreground: '#4c4f69', card: '#e6e9ef', border: '#ccd0da' }
-  },
-  {
-    name: 'Everforest (Dark)',
-    mode: 'dark',
-    seeds: { background: '#2d353b', foreground: '#d3c6aa', card: '#343f44', border: '#475258' }
-  },
-  {
-    name: 'Everforest (Light)',
-    mode: 'light',
-    seeds: { background: '#fdf6e3', foreground: '#5c6a72', card: '#f4f0d9', border: '#e0dcc7' }
-  },
-  {
-    name: 'Gruvbox Material (Dark)',
-    mode: 'dark',
-    seeds: { background: '#282828', foreground: '#d4be98', card: '#32302f', border: '#504945' }
-  },
-  {
-    name: 'Gruvbox Material (Light)',
-    mode: 'light',
-    seeds: { background: '#fbf1c7', foreground: '#654735', card: '#f2e5bc', border: '#d5c4a1' }
-  },
-  {
-    name: 'One Light',
-    mode: 'light',
-    seeds: { background: '#fafafa', foreground: '#383a42', card: '#f0f0f1', border: '#dbdbdc' }
-  },
-  {
-    name: 'Solarized Light',
-    mode: 'light',
-    seeds: { background: '#fdf6e3', foreground: '#657b83', card: '#eee8d5', border: '#d3cbb7' }
-  },
-  {
-    name: 'Dracula',
-    mode: 'dark',
-    seeds: { background: '#282a36', foreground: '#f8f8f2', card: '#343746', border: '#44475a' }
-  },
-  {
-    name: 'Monokai',
-    mode: 'dark',
-    seeds: { background: '#272822', foreground: '#f8f8f2', card: '#34352d', border: '#49483e' }
-  },
-  {
-    name: 'Nord',
-    mode: 'dark',
-    seeds: { background: '#2e3440', foreground: '#d8dee9', card: '#3b4252', border: '#4c566a88' }
-  },
-  {
-    name: 'One Dark Pro',
-    mode: 'dark',
-    seeds: { background: '#282c34', foreground: '#abb2bf', card: '#2f343f', border: '#3e4451' }
-  },
-  {
-    name: 'Solarized Dark',
-    mode: 'dark',
-    seeds: { background: '#002b36', foreground: '#93a1a1', card: '#073642', border: '#586e75' }
-  },
-  {
-    name: 'Tokyo Night',
-    mode: 'dark',
-    seeds: { background: '#1a1b26', foreground: '#c0caf5', card: '#24283b', border: '#414868' }
-  },
-  {
-    name: 'Vesper',
-    mode: 'dark',
-    seeds: { background: '#101010', foreground: '#ffffff', card: '#1c1c1c', border: '#2a2a2a' }
-  }
+  { name: 'Legacy Dark', mode: 'dark', seeds: { background: '#1e1e1e', foreground: '#d4d4d4', card: '#252526', border: '#3c3c3c' } },
+  { name: 'Legacy Light', mode: 'light', seeds: { background: '#f8f9fa', foreground: '#212529', card: '#eef1f4', border: '#dee2e6' } },
+  { name: 'Catppuccin (Dark / Mocha)', mode: 'dark', seeds: { background: '#1e1e2e', foreground: '#cdd6f4', card: '#313244', border: '#45475a' } },
+  { name: 'Catppuccin (Light / Latte)', mode: 'light', seeds: { background: '#eff1f5', foreground: '#4c4f69', card: '#e6e9ef', border: '#ccd0da' } },
+  { name: 'Everforest (Dark)', mode: 'dark', seeds: { background: '#2d353b', foreground: '#d3c6aa', card: '#343f44', border: '#475258' } },
+  { name: 'Everforest (Light)', mode: 'light', seeds: { background: '#fdf6e3', foreground: '#5c6a72', card: '#f4f0d9', border: '#e0dcc7' } },
+  { name: 'Gruvbox Material (Dark)', mode: 'dark', seeds: { background: '#282828', foreground: '#d4be98', card: '#32302f', border: '#504945' } },
+  { name: 'Gruvbox Material (Light)', mode: 'light', seeds: { background: '#fbf1c7', foreground: '#654735', card: '#f2e5bc', border: '#d5c4a1' } },
+  { name: 'One Light', mode: 'light', seeds: { background: '#fafafa', foreground: '#383a42', card: '#f0f0f1', border: '#dbdbdc' } },
+  { name: 'Solarized Light', mode: 'light', seeds: { background: '#fdf6e3', foreground: '#657b83', card: '#eee8d5', border: '#d3cbb7' } },
+  { name: 'Dracula', mode: 'dark', seeds: { background: '#282a36', foreground: '#f8f8f2', card: '#343746', border: '#44475a' } },
+  { name: 'Monokai', mode: 'dark', seeds: { background: '#272822', foreground: '#f8f8f2', card: '#34352d', border: '#49483e' } },
+  { name: 'Nord', mode: 'dark', seeds: { background: '#2e3440', foreground: '#d8dee9', card: '#3b4252', border: '#4c566a88' } },
+  { name: 'One Dark Pro', mode: 'dark', seeds: { background: '#282c34', foreground: '#abb2bf', card: '#2f343f', border: '#3e4451' } },
+  { name: 'Solarized Dark', mode: 'dark', seeds: { background: '#002b36', foreground: '#93a1a1', card: '#073642', border: '#586e75' } },
+  { name: 'Tokyo Night', mode: 'dark', seeds: { background: '#1a1b26', foreground: '#c0caf5', card: '#24283b', border: '#414868' } },
+  { name: 'Vesper', mode: 'dark', seeds: { background: '#101010', foreground: '#ffffff', card: '#1c1c1c', border: '#2a2a2a' } }
 ];
 
 const EXTERNAL_THEMES = [
   { name: 'external-minimal-bg-only', mode: 'dark', seeds: { background: '#313846' } },
-  {
-    name: 'external-strong-keys-derived',
-    mode: 'dark',
-    seeds: { background: '#222b26', card: '#2c3831', border: '#48605388', foreground: '#d9ece2' }
-  },
+  { name: 'external-strong-keys-derived', mode: 'dark', seeds: { background: '#222b26', card: '#2c3831', border: '#48605388', foreground: '#d9ece2' } },
   { name: 'external-haze-mid-dark-trap', mode: 'dark', seeds: { background: '#414756' } },
-  {
-    name: 'external-high-chroma-plum',
-    mode: 'dark',
-    seeds: { background: '#2c1928', foreground: '#d9c5d4' }
-  },
-  {
-    name: 'external-warm-cream-low-contrast-fg',
-    mode: 'light',
-    seeds: { background: '#f7ead9', foreground: '#c0a98e' }
-  },
-  {
-    name: 'external-oled-pitch-black',
-    mode: 'dark',
-    seeds: { background: '#000000', foreground: '#e5e7eb' }
-  },
+  { name: 'external-high-chroma-plum', mode: 'dark', seeds: { background: '#2c1928', foreground: '#d9c5d4' } },
+  { name: 'external-warm-cream-low-contrast-fg', mode: 'light', seeds: { background: '#f7ead9', foreground: '#c0a98e' } },
+  { name: 'external-oled-pitch-black', mode: 'dark', seeds: { background: '#000000', foreground: '#e5e7eb' } },
   { name: 'external-mint-pastel-light', mode: 'light', seeds: { background: '#e8f5ef' } },
-  {
-    name: 'external-cool-slate-oklch-feel',
-    mode: 'dark',
-    seeds: { background: '#26303d', sidebar: '#1f2833', foreground: '#d8e3ee' }
-  }
+  { name: 'external-cool-slate-oklch-feel', mode: 'dark', seeds: { background: '#26303d', sidebar: '#1f2833', foreground: '#d8e3ee' } }
 ];
 
 test('Issue #449: local-api extracts official plugin theme schema fields including primaryForeground, *Strong & VS Code workbench keys', () => {
@@ -219,48 +103,36 @@ test('Issue #449: local-api extracts official plugin theme schema fields includi
   fs.mkdirSync(themesDir, { recursive: true });
   const configPath = path.join(dir, 'config.json');
 
-  fs.writeFileSync(
-    path.join(themesDir, 'forest-strong.json'),
-    JSON.stringify({
-      name: 'Forest Strong',
-      mode: 'dark',
-      seeds: {
-        background: '#222b26',
-        foreground: '#d9ece2',
-        primary: '#34d399',
-        primaryForeground: '#06281c',
-        cardStrong: '#2c3831',
-        sidebarStrong: '#1b241f',
-        borderStrong: '#48605388',
-        cardBorderStrong: '#5b7667aa'
-      }
-    })
-  );
-  fs.writeFileSync(
-    path.join(themesDir, 'vscode-panel-only.json'),
-    JSON.stringify({
-      name: 'VSCode Panel Only',
-      mode: 'dark',
-      colors: {
-        'panel.background': '#232936',
-        foreground: '#cbd5e1',
-        'dropdown.background': '#2d3546',
-        'sideBar.border': '#47556988',
-        'menu.border': '#64748b88'
-      }
-    })
-  );
+  fs.writeFileSync(path.join(themesDir, 'forest-strong.json'), JSON.stringify({
+    name: 'Forest Strong',
+    mode: 'dark',
+    seeds: {
+      background: '#222b26',
+      foreground: '#d9ece2',
+      primary: '#34d399',
+      primaryForeground: '#06281c',
+      cardStrong: '#2c3831',
+      sidebarStrong: '#1b241f',
+      borderStrong: '#48605388',
+      cardBorderStrong: '#5b7667aa'
+    }
+  }));
+  fs.writeFileSync(path.join(themesDir, 'vscode-panel-only.json'), JSON.stringify({
+    name: 'VSCode Panel Only',
+    mode: 'dark',
+    colors: {
+      'panel.background': '#232936',
+      'foreground': '#cbd5e1',
+      'dropdown.background': '#2d3546',
+      'sideBar.border': '#47556988',
+      'menu.border': '#64748b88'
+    }
+  }));
 
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      userSettings: { customThemeSeedsDark: { preset: 'Forest Strong' } }
-    })
-  );
-  const strongRes = localApi.readHostThemeConfig({
-    configPath,
-    appStoragePath: path.join(dir, 'none.json')
-  });
+  fs.writeFileSync(configPath, JSON.stringify({
+    userSettings: { customThemeSeedsDark: { preset: 'Forest Strong' } }
+  }));
+  const strongRes = localApi.readHostThemeConfig({ configPath, appStoragePath: path.join(dir, 'none.json') });
   assert.equal(strongRes.seedsDark.background, '#222b26');
   assert.equal(strongRes.seedsDark.card, '#2c3831');
   assert.equal(strongRes.seedsDark.sidebar, '#1b241f');
@@ -268,43 +140,27 @@ test('Issue #449: local-api extracts official plugin theme schema fields includi
   assert.equal(strongRes.seedsDark.cardBorder, '#5b7667aa');
   assert.equal(strongRes.seedsDark.primaryForegroundOverride, '#06281c');
 
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      userSettings: { customThemeSeedsDark: { preset: 'VSCode Panel Only' } }
-    })
-  );
-  const vsRes = localApi.readHostThemeConfig({
-    configPath,
-    appStoragePath: path.join(dir, 'none.json')
-  });
+  fs.writeFileSync(configPath, JSON.stringify({
+    userSettings: { customThemeSeedsDark: { preset: 'VSCode Panel Only' } }
+  }));
+  const vsRes = localApi.readHostThemeConfig({ configPath, appStoragePath: path.join(dir, 'none.json') });
   assert.equal(vsRes.seedsDark.background, '#232936');
   assert.equal(vsRes.seedsDark.foreground, '#cbd5e1');
   assert.equal(vsRes.seedsDark.card, '#2d3546');
   assert.equal(vsRes.seedsDark.border, '#47556988');
   assert.equal(vsRes.seedsDark.cardBorder, '#64748b88');
 
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      userSettings: {
-        customThemeSeedsDark: {
-          preset: 'Forest Strong',
-          card: 'invalid-color-literal',
-          cardStrong: '#33443c'
-        }
+  fs.writeFileSync(configPath, JSON.stringify({
+    userSettings: {
+      customThemeSeedsDark: {
+        preset: 'Forest Strong',
+        card: 'invalid-color-literal',
+        cardStrong: '#33443c'
       }
-    })
-  );
-  const fallbackStrongRes = localApi.readHostThemeConfig({
-    configPath,
-    appStoragePath: path.join(dir, 'none.json')
-  });
-  assert.equal(
-    fallbackStrongRes.seedsDark.card,
-    '#33443c',
-    'invalid card literal must fall through to valid cardStrong'
-  );
+    }
+  }));
+  const fallbackStrongRes = localApi.readHostThemeConfig({ configPath, appStoragePath: path.join(dir, 'none.json') });
+  assert.equal(fallbackStrongRes.seedsDark.card, '#33443c', 'invalid card literal must fall through to valid cardStrong');
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -318,109 +174,54 @@ test('Issue #449: real browser verifies all 17 built-in themes (21 variants) + u
 
   const stylesCss = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
   const colorsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'colors.js'), 'utf8');
-  const compactSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'),
-    'utf8'
-  );
+  const compactSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
   const qaSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-activity.js'), 'utf8');
   const hmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'heatmap.js'), 'utf8');
   const fbSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'ui-feedback.js'), 'utf8');
   const spSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'status-pill.js'), 'utf8');
-  const fspSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-    'utf8'
-  );
-  const ubSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'),
-    'utf8'
-  );
+  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const ubSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'), 'utf8');
 
-  const fspParserMatch = fspSrc.match(
-    /const parseCssColorToRgbTriplet = \(raw\) => \{[\s\S]*?\n    \};/
-  );
+  const fspParserMatch = fspSrc.match(/const parseCssColorToRgbTriplet = \(raw\) => \{[\s\S]*?\n    \};/);
   assert.ok(fspParserMatch, 'full-session-panel parseCssColorToRgbTriplet must exist');
-  const parseCssColorToRgbTriplet = new Function(
-    `${fspParserMatch[0]}; return parseCssColorToRgbTriplet;`
-  )();
-  assert.deepEqual(parseCssColorToRgbTriplet('color(srgb 0.2 0.4 0.6)'), {
-    hex: '#336699',
-    rgb: '51,102,153'
-  });
-  assert.deepEqual(parseCssColorToRgbTriplet('color(srgb 20% 40% 60% / 0.85)'), {
-    hex: '#336699',
-    rgb: '51,102,153'
-  });
-  assert.deepEqual(parseCssColorToRgbTriplet('color(srgb 1e-5 0.5 1)'), {
-    hex: '#0080ff',
-    rgb: '0,128,255'
-  });
-  assert.equal(
-    parseCssColorToRgbTriplet('color(srgb 0.2 0.4 0.6 / 0.02)'),
-    null,
-    'near-transparent color(srgb) must be rejected'
-  );
+  const parseCssColorToRgbTriplet = new Function(`${fspParserMatch[0]}; return parseCssColorToRgbTriplet;`)();
+  assert.deepEqual(parseCssColorToRgbTriplet('color(srgb 0.2 0.4 0.6)'), { hex: '#336699', rgb: '51,102,153' });
+  assert.deepEqual(parseCssColorToRgbTriplet('color(srgb 20% 40% 60% / 0.85)'), { hex: '#336699', rgb: '51,102,153' });
+  assert.deepEqual(parseCssColorToRgbTriplet('color(srgb 1e-5 0.5 1)'), { hex: '#0080ff', rgb: '0,128,255' });
+  assert.equal(parseCssColorToRgbTriplet('color(srgb 0.2 0.4 0.6 / 0.02)'), null, 'near-transparent color(srgb) must be rejected');
   const oklabTriplet = parseCssColorToRgbTriplet('oklab(0.62 0.08 -0.10)');
-  assert.ok(
-    oklabTriplet && /^#[0-9a-f]{6}$/.test(oklabTriplet.hex),
-    'parseCssColorToRgbTriplet must parse oklab(...)'
-  );
+  assert.ok(oklabTriplet && /^#[0-9a-f]{6}$/.test(oklabTriplet.hex), 'parseCssColorToRgbTriplet must parse oklab(...)');
   const oklchTriplet = parseCssColorToRgbTriplet('oklch(0.62 0.12 240deg)');
-  assert.ok(
-    oklchTriplet && /^#[0-9a-f]{6}$/.test(oklchTriplet.hex),
-    'parseCssColorToRgbTriplet must parse oklch(...)'
-  );
-  assert.equal(
-    parseCssColorToRgbTriplet('oklab(0.62 0.08 -0.10 / 0.01)'),
-    null,
-    'near-transparent oklab must be rejected'
-  );
-  assert.match(
-    ubSrc,
-    /ag-host-theme-palette-change/,
-    'usage-billing-center must invalidate and repaint on ag-host-theme-palette-change'
-  );
+  assert.ok(oklchTriplet && /^#[0-9a-f]{6}$/.test(oklchTriplet.hex), 'parseCssColorToRgbTriplet must parse oklch(...)');
+  assert.equal(parseCssColorToRgbTriplet('oklab(0.62 0.08 -0.10 / 0.01)'), null, 'near-transparent oklab must be rejected');
+  assert.match(ubSrc, /ag-host-theme-palette-change/, 'usage-billing-center must invalidate and repaint on ag-host-theme-palette-change');
 
   const extractTemplateCss = (src, marker, endMarker = '`;') => {
     const start = src.indexOf(marker);
     if (start < 0) return '';
     const openTick = src.indexOf('`', start);
     const closeTick = src.indexOf(endMarker, openTick + 1);
-    return openTick > 0 && closeTick > openTick ? src.slice(openTick + 1, closeTick) : '';
+    return (openTick > 0 && closeTick > openTick) ? src.slice(openTick + 1, closeTick) : '';
   };
 
-  const compactStyleCss = extractTemplateCss(compactSrc, 'const COMPACT_PANE_CSS =').replace(
-    /\$\{COMPACT_ROOT_ID\}/g,
-    'ag-compact-right-pane-root'
-  );
-  const compactTopbarCss = extractTemplateCss(compactSrc, 'const COMPACT_TOPBAR_CSS =').replace(
-    /\$\{COMPACT_TOPBAR_HOST_ID\}/g,
-    'ag-compact-topbar-strip-host'
-  );
-  const hmCss = extractTemplateCss(hmSrc, 'st.textContent = `').replace(/\$\{[^}]+\}/g, '');
-  const qaCss = extractTemplateCss(qaSrc, 'function omQuotaActivityStyles() {').replace(
-    /\$\{[^}]+\}/g,
-    ''
-  );
+  const compactStyleCss = extractTemplateCss(compactSrc, 'const COMPACT_PANE_CSS =')
+    .replace(/\$\{COMPACT_ROOT_ID\}/g, 'ag-compact-right-pane-root');
+  const compactTopbarCss = extractTemplateCss(compactSrc, 'const COMPACT_TOPBAR_CSS =')
+    .replace(/\$\{COMPACT_TOPBAR_HOST_ID\}/g, 'ag-compact-topbar-strip-host');
+  const hmCss = extractTemplateCss(hmSrc, 'st.textContent = `')
+    .replace(/\$\{[^}]+\}/g, '');
+  const qaCss = extractTemplateCss(qaSrc, 'function omQuotaActivityStyles() {')
+    .replace(/\$\{[^}]+\}/g, '');
   const fbCss = extractTemplateCss(fbSrc, 'function buildGlobalUiFeedbackCss() {', '`.trim();')
     .replace(/\$\{GLOBAL_TOAST_ID\}/g, 'ag-global-feedback-toast')
     .replace(/\$\{[^}]+\}/g, '');
-  const spCss = extractTemplateCss(spSrc, 'const SHARED_STATUS_TOKEN_CSS =').replace(
-    /\$\{[^}]+\}/g,
-    ''
-  );
+  const spCss = extractTemplateCss(spSrc, 'const SHARED_STATUS_TOKEN_CSS =')
+    .replace(/\$\{[^}]+\}/g, '');
   const spMenuCss = extractTemplateCss(spSrc, 'const MENU_CSS =')
     .replace(/\$\{SHARED_STATUS_TOKEN_CSS\}/g, '')
     .replace(/\$\{[^}]+\}/g, '');
-  assert.ok(
-    compactStyleCss.length > 500 &&
-      compactTopbarCss.length > 200 &&
-      hmCss.length > 500 &&
-      qaCss.length > 500 &&
-      fbCss.length > 200 &&
-      spCss.length > 500 &&
-      spMenuCss.length > 500,
-    'extracted component CSS snippets must be non-empty'
-  );
+  assert.ok(compactStyleCss.length > 500 && compactTopbarCss.length > 200 && hmCss.length > 500 && qaCss.length > 500 && fbCss.length > 200 && spCss.length > 500 && spMenuCss.length > 500,
+    'extracted component CSS snippets must be non-empty');
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
@@ -576,36 +377,19 @@ window.syncHostChatCanvasBg = (isLight) => {
   const httpPort = server.address().port;
   const debugPort = 42000 + Math.floor(Math.random() * 7000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue449-matrix-'));
-  const child = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-extensions',
-      '--window-size=1280,820',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      `http://127.0.0.1:${httpPort}/`
-    ],
-    { stdio: 'ignore' }
-  );
+  const child = spawn(browserPath, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
+    '--window-size=1280,820', `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
+  ], { stdio: 'ignore' });
 
   let ws = null;
   const close = async () => {
-    try {
-      ws?.close();
-    } catch {}
-    try {
-      child.kill('SIGKILL');
-    } catch {}
+    try { ws?.close(); } catch { }
+    try { child.kill('SIGKILL'); } catch { }
     await new Promise((r) => setTimeout(r, 120));
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   try {
@@ -616,12 +400,10 @@ window.syncHostChatCanvasBg = (isLight) => {
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find(
-            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
-          );
+          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch {}
+      } catch { }
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP target must appear');
@@ -645,13 +427,7 @@ window.syncHostChatCanvasBg = (isLight) => {
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(
-        JSON.stringify({
-          id,
-          method: 'Runtime.evaluate',
-          params: { expression, returnByValue: true, awaitPromise: true }
-        })
-      );
+      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -660,9 +436,7 @@ window.syncHostChatCanvasBg = (isLight) => {
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs(
-        'document.readyState === "complete" && typeof applyTheme === "function"'
-      ).catch(() => false);
+      const ready = await evalJs('document.readyState === "complete" && typeof applyTheme === "function"').catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -759,134 +533,48 @@ window.syncHostChatCanvasBg = (isLight) => {
       assert.deepEqual(cardC, cardA, `${sc.name}: Pack C card must match Pack A card`);
       assert.deepEqual(cardD, cardA, `${sc.name}: Pack D card must match Pack A card`);
 
-      assert.ok(
-        contrastRatio(parseRgb(s.cardA.color), cardA) >= 4.5,
-        `${sc.name}: Pack A card text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.cardB.color), cardB) >= 4.5,
-        `${sc.name}: Pack B card text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.cardC.color), cardC) >= 4.5,
-        `${sc.name}: Pack C card text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.cardD.color), cardD) >= 4.5,
-        `${sc.name}: Pack D card text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.compactCard.color), compactCard) >= 4.5,
-        `${sc.name}: Compact pane text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.qaTooltip.color), qaTip) >= 4.5,
-        `${sc.name}: Profile tooltip text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.qaDeltaUp.color), compositeOver(s.qaDeltaUp.bg, qaTip)) >= 4.5,
-        `${sc.name}: Profile tooltip delta.is-up WCAG AA (${s.qaDeltaUp.color} on ${s.qaDeltaUp.bg} over ${s.qaTooltip.bg})`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.qaDeltaDown.color), compositeOver(s.qaDeltaDown.bg, qaTip)) >= 4.5,
-        `${sc.name}: Profile tooltip delta.is-down WCAG AA (${s.qaDeltaDown.color} on ${s.qaDeltaDown.bg} over ${s.qaTooltip.bg})`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.toast.color), toast) >= 4.5,
-        `${sc.name}: Global toast text WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.toastWarn.color), parseRgb(s.toastWarn.bg)) >= 4.5,
-        `${sc.name}: Global toast warn text WCAG AA (${s.toastWarn.color} on ${s.toastWarn.bg})`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.toastErr.color), parseRgb(s.toastErr.bg)) >= 4.5,
-        `${sc.name}: Global toast err text WCAG AA (${s.toastErr.color} on ${s.toastErr.bg})`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.badB.color), cardB) >= 4.5,
-        `${sc.name}: Pack B --bad WCAG AA (${s.badB.color} on ${s.cardB.bg})`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.badC.color), cardC) >= 4.5,
-        `${sc.name}: Pack C --bad WCAG AA (${s.badC.color} on ${s.cardC.bg})`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(s.badD.color), cardD) >= 4.5,
-        `${sc.name}: Pack D --bad WCAG AA (${s.badD.color} on ${s.cardD.bg})`
-      );
-      assert.equal(
-        Object.keys(s.statusPills).length,
-        10,
-        `${sc.name}: all 10 status-pill states must be audited`
-      );
+      assert.ok(contrastRatio(parseRgb(s.cardA.color), cardA) >= 4.5, `${sc.name}: Pack A card text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.cardB.color), cardB) >= 4.5, `${sc.name}: Pack B card text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.cardC.color), cardC) >= 4.5, `${sc.name}: Pack C card text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.cardD.color), cardD) >= 4.5, `${sc.name}: Pack D card text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.compactCard.color), compactCard) >= 4.5, `${sc.name}: Compact pane text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.qaTooltip.color), qaTip) >= 4.5, `${sc.name}: Profile tooltip text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.qaDeltaUp.color), compositeOver(s.qaDeltaUp.bg, qaTip)) >= 4.5,
+        `${sc.name}: Profile tooltip delta.is-up WCAG AA (${s.qaDeltaUp.color} on ${s.qaDeltaUp.bg} over ${s.qaTooltip.bg})`);
+      assert.ok(contrastRatio(parseRgb(s.qaDeltaDown.color), compositeOver(s.qaDeltaDown.bg, qaTip)) >= 4.5,
+        `${sc.name}: Profile tooltip delta.is-down WCAG AA (${s.qaDeltaDown.color} on ${s.qaDeltaDown.bg} over ${s.qaTooltip.bg})`);
+      assert.ok(contrastRatio(parseRgb(s.toast.color), toast) >= 4.5, `${sc.name}: Global toast text WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(s.toastWarn.color), parseRgb(s.toastWarn.bg)) >= 4.5, `${sc.name}: Global toast warn text WCAG AA (${s.toastWarn.color} on ${s.toastWarn.bg})`);
+      assert.ok(contrastRatio(parseRgb(s.toastErr.color), parseRgb(s.toastErr.bg)) >= 4.5, `${sc.name}: Global toast err text WCAG AA (${s.toastErr.color} on ${s.toastErr.bg})`);
+      assert.ok(contrastRatio(parseRgb(s.badB.color), cardB) >= 4.5, `${sc.name}: Pack B --bad WCAG AA (${s.badB.color} on ${s.cardB.bg})`);
+      assert.ok(contrastRatio(parseRgb(s.badC.color), cardC) >= 4.5, `${sc.name}: Pack C --bad WCAG AA (${s.badC.color} on ${s.cardC.bg})`);
+      assert.ok(contrastRatio(parseRgb(s.badD.color), cardD) >= 4.5, `${sc.name}: Pack D --bad WCAG AA (${s.badD.color} on ${s.cardD.bg})`);
+      assert.equal(Object.keys(s.statusPills).length, 10, `${sc.name}: all 10 status-pill states must be audited`);
       for (const [stKey, pill] of Object.entries(s.statusPills)) {
-        assert.ok(
-          contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, cardA)) >= 4.5,
-          `${sc.name}: status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`
-        );
+        assert.ok(contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, cardA)) >= 4.5,
+          `${sc.name}: status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`);
       }
       const spMenuBg = parseRgb(s.spMenu.bg);
-      for (const [mKey, node] of [
-        ['hdr', s.spHdr],
-        ['auto', s.spAuto],
-        ['clear', s.spClear],
-        ['archive', s.spArchive],
-        ['fbOk', s.spFbOk],
-        ['fbErr', s.spFbErr]
-      ]) {
-        assert.ok(
-          contrastRatio(parseRgb(node.color), compositeOver(node.bg, spMenuBg)) >= 4.5,
-          `${sc.name}: status-pill menu[${mKey}] WCAG AA (${node.color} on ${node.bg} over ${s.spMenu.bg}; tone=${s.popoverTone} synced=${s.pillSyncedTheme} menuAttr=${s.menuTheme})`
-        );
+      for (const [mKey, node] of [['hdr', s.spHdr], ['auto', s.spAuto], ['clear', s.spClear], ['archive', s.spArchive], ['fbOk', s.spFbOk], ['fbErr', s.spFbErr]]) {
+        assert.ok(contrastRatio(parseRgb(node.color), compositeOver(node.bg, spMenuBg)) >= 4.5,
+          `${sc.name}: status-pill menu[${mKey}] WCAG AA (${node.color} on ${node.bg} over ${s.spMenu.bg}; tone=${s.popoverTone} synced=${s.pillSyncedTheme} menuAttr=${s.menuTheme})`);
       }
 
-      assert.equal(
-        s.compactSwitchBtn.borderWidth,
-        '1px',
-        `${sc.name}: Compact switch button border must render`
-      );
+      assert.equal(s.compactSwitchBtn.borderWidth, '1px', `${sc.name}: Compact switch button border must render`);
 
       if (sc.stock) {
         if (!isLight) {
-          assert.deepEqual(
-            cardA,
-            { r: 21, g: 21, b: 23 },
-            `${sc.name}: stock dark card stays #151517`
-          );
+          assert.deepEqual(cardA, { r: 21, g: 21, b: 23 }, `${sc.name}: stock dark card stays #151517`);
         } else {
-          assert.deepEqual(
-            cardA,
-            { r: 252, g: 252, b: 253 },
-            `${sc.name}: stock light card stays #FCFCFD`
-          );
+          assert.deepEqual(cardA, { r: 252, g: 252, b: 253 }, `${sc.name}: stock light card stays #FCFCFD`);
         }
-      } else if (
-        !isLight &&
-        sc.seeds.background !== '#000000' &&
-        sc.seeds.background !== '#101010'
-      ) {
-        assert.notDeepEqual(
-          cardA,
-          { r: 21, g: 21, b: 23 },
-          `${sc.name}: themed dark card must not lock to obsidian #151517 (${s.cardA.bg})`
-        );
-        assert.notDeepEqual(
-          pbar,
-          { r: 17, g: 18, b: 21 },
-          `${sc.name}: themed dark topbar must not lock to obsidian #111215 (${s.pbar.bg})`
-        );
-        assert.deepEqual(
-          compactCard,
-          cardA,
-          `${sc.name}: compact pane card must match workbench card`
-        );
+      } else if (!isLight && sc.seeds.background !== '#000000' && sc.seeds.background !== '#101010') {
+        assert.notDeepEqual(cardA, { r: 21, g: 21, b: 23 }, `${sc.name}: themed dark card must not lock to obsidian #151517 (${s.cardA.bg})`);
+        assert.notDeepEqual(pbar, { r: 17, g: 18, b: 21 }, `${sc.name}: themed dark topbar must not lock to obsidian #111215 (${s.pbar.bg})`);
+        assert.deepEqual(compactCard, cardA, `${sc.name}: compact pane card must match workbench card`);
       } else if (isLight) {
         assert.ok(relLum(cardA) > 0.6, `${sc.name}: light card must remain light (${s.cardA.bg})`);
-        assert.ok(
-          relLum(qaTip) > 0.6,
-          `${sc.name}: light profile tooltip must remain light (${s.qaTooltip.bg})`
-        );
+        assert.ok(relLum(qaTip) > 0.6, `${sc.name}: light profile tooltip must remain light (${s.qaTooltip.bg})`);
         assert.ok(relLum(toast) > 0.6, `${sc.name}: light toast must remain light (${s.toast.bg})`);
       }
     }
@@ -899,19 +587,9 @@ window.syncHostChatCanvasBg = (isLight) => {
       chatCanvasBg: '#2c353f'
     });
     const canvasCard = parseRgb(canvasOnly.cardA.bg);
-    assert.notDeepEqual(
-      canvasCard,
-      { r: 21, g: 21, b: 23 },
-      `Chat-canvas-only external theme must adapt cards away from #151517 (${canvasOnly.cardA.bg})`
-    );
-    assert.ok(
-      canvasCard.b > canvasCard.r,
-      `Chat-canvas-only external theme card must preserve cool blue-slate tint (${canvasOnly.cardA.bg})`
-    );
-    assert.ok(
-      contrastRatio(parseRgb(canvasOnly.cardA.color), canvasCard) >= 4.5,
-      'Chat-canvas-only card text WCAG AA'
-    );
+    assert.notDeepEqual(canvasCard, { r: 21, g: 21, b: 23 }, `Chat-canvas-only external theme must adapt cards away from #151517 (${canvasOnly.cardA.bg})`);
+    assert.ok(canvasCard.b > canvasCard.r, `Chat-canvas-only external theme card must preserve cool blue-slate tint (${canvasOnly.cardA.bg})`);
+    assert.ok(contrastRatio(parseRgb(canvasOnly.cardA.color), canvasCard) >= 4.5, 'Chat-canvas-only card text WCAG AA');
 
     const mixedDark = await applyAndSample({
       name: 'mixed-light-host-dark-panel',
@@ -923,72 +601,28 @@ window.syncHostChatCanvasBg = (isLight) => {
     const mixedCardA = parseRgb(mixedDark.cardA.bg);
     const mixedCardC = parseRgb(mixedDark.cardC.bg);
     const mixedCardD = parseRgb(mixedDark.cardD.bg);
-    assert.equal(
-      mixedDark.popoverTone,
-      'dark',
-      'Forced dark panel must expose data-ag-popover-tone=dark'
-    );
-    assert.equal(
-      mixedDark.pillSyncedTheme,
-      'dark',
-      'colors.js fanout must pass popoverTone=dark to sessionStatusPillCtrl'
-    );
-    assert.ok(
-      relLum(mixedCardA) < 0.15,
-      `Forced dark panel on light host must keep Pack A dark (${mixedDark.cardA.bg})`
-    );
-    assert.deepEqual(
-      mixedCardC,
-      mixedCardA,
-      'Pack C must respect data-panel-tone=dark on light host'
-    );
-    assert.deepEqual(
-      mixedCardD,
-      mixedCardA,
-      'Pack D must respect data-panel-tone=dark on light host'
-    );
-    assert.ok(
-      contrastRatio(parseRgb(mixedDark.toastWarn.color), parseRgb(mixedDark.toastWarn.bg)) >= 4.5,
-      `Mixed light-host/dark-panel toast warn WCAG AA (${mixedDark.toastWarn.color} on ${mixedDark.toastWarn.bg})`
-    );
-    assert.ok(
-      contrastRatio(parseRgb(mixedDark.toastErr.color), parseRgb(mixedDark.toastErr.bg)) >= 4.5,
-      `Mixed light-host/dark-panel toast err WCAG AA (${mixedDark.toastErr.color} on ${mixedDark.toastErr.bg})`
-    );
+    assert.equal(mixedDark.popoverTone, 'dark', 'Forced dark panel must expose data-ag-popover-tone=dark');
+    assert.equal(mixedDark.pillSyncedTheme, 'dark', 'colors.js fanout must pass popoverTone=dark to sessionStatusPillCtrl');
+    assert.ok(relLum(mixedCardA) < 0.15, `Forced dark panel on light host must keep Pack A dark (${mixedDark.cardA.bg})`);
+    assert.deepEqual(mixedCardC, mixedCardA, 'Pack C must respect data-panel-tone=dark on light host');
+    assert.deepEqual(mixedCardD, mixedCardA, 'Pack D must respect data-panel-tone=dark on light host');
+    assert.ok(contrastRatio(parseRgb(mixedDark.toastWarn.color), parseRgb(mixedDark.toastWarn.bg)) >= 4.5,
+      `Mixed light-host/dark-panel toast warn WCAG AA (${mixedDark.toastWarn.color} on ${mixedDark.toastWarn.bg})`);
+    assert.ok(contrastRatio(parseRgb(mixedDark.toastErr.color), parseRgb(mixedDark.toastErr.bg)) >= 4.5,
+      `Mixed light-host/dark-panel toast err WCAG AA (${mixedDark.toastErr.color} on ${mixedDark.toastErr.bg})`);
     const mdQaTip = parseRgb(mixedDark.qaTooltip.bg);
-    assert.ok(
-      contrastRatio(
-        parseRgb(mixedDark.qaDeltaUp.color),
-        compositeOver(mixedDark.qaDeltaUp.bg, mdQaTip)
-      ) >= 4.5,
-      `Mixed light-host/dark-panel delta.is-up WCAG AA`
-    );
-    assert.ok(
-      contrastRatio(
-        parseRgb(mixedDark.qaDeltaDown.color),
-        compositeOver(mixedDark.qaDeltaDown.bg, mdQaTip)
-      ) >= 4.5,
-      `Mixed light-host/dark-panel delta.is-down WCAG AA`
-    );
+    assert.ok(contrastRatio(parseRgb(mixedDark.qaDeltaUp.color), compositeOver(mixedDark.qaDeltaUp.bg, mdQaTip)) >= 4.5,
+      `Mixed light-host/dark-panel delta.is-up WCAG AA`);
+    assert.ok(contrastRatio(parseRgb(mixedDark.qaDeltaDown.color), compositeOver(mixedDark.qaDeltaDown.bg, mdQaTip)) >= 4.5,
+      `Mixed light-host/dark-panel delta.is-down WCAG AA`);
     for (const [stKey, pill] of Object.entries(mixedDark.statusPills)) {
-      assert.ok(
-        contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, mixedCardA)) >= 4.5,
-        `Mixed light-host/dark-panel status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`
-      );
+      assert.ok(contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, mixedCardA)) >= 4.5,
+        `Mixed light-host/dark-panel status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`);
     }
     const mdSpMenu = parseRgb(mixedDark.spMenu.bg);
-    for (const [mKey, node] of [
-      ['hdr', mixedDark.spHdr],
-      ['auto', mixedDark.spAuto],
-      ['clear', mixedDark.spClear],
-      ['archive', mixedDark.spArchive],
-      ['fbOk', mixedDark.spFbOk],
-      ['fbErr', mixedDark.spFbErr]
-    ]) {
-      assert.ok(
-        contrastRatio(parseRgb(node.color), compositeOver(node.bg, mdSpMenu)) >= 4.5,
-        `Mixed light-host/dark-panel status-pill menu[${mKey}] WCAG AA (${node.color} on ${node.bg} over ${mixedDark.spMenu.bg})`
-      );
+    for (const [mKey, node] of [['hdr', mixedDark.spHdr], ['auto', mixedDark.spAuto], ['clear', mixedDark.spClear], ['archive', mixedDark.spArchive], ['fbOk', mixedDark.spFbOk], ['fbErr', mixedDark.spFbErr]]) {
+      assert.ok(contrastRatio(parseRgb(node.color), compositeOver(node.bg, mdSpMenu)) >= 4.5,
+        `Mixed light-host/dark-panel status-pill menu[${mKey}] WCAG AA (${node.color} on ${node.bg} over ${mixedDark.spMenu.bg})`);
     }
 
     const mixedLight = await applyAndSample({
@@ -1001,68 +635,30 @@ window.syncHostChatCanvasBg = (isLight) => {
     const mlCardA = parseRgb(mixedLight.cardA.bg);
     const mlCardC = parseRgb(mixedLight.cardC.bg);
     const mlCardD = parseRgb(mixedLight.cardD.bg);
-    assert.equal(
-      mixedLight.popoverTone,
-      'light',
-      'Forced light panel must expose data-ag-popover-tone=light'
-    );
-    assert.equal(
-      mixedLight.pillSyncedTheme,
-      'light',
-      'colors.js fanout must pass popoverTone=light to sessionStatusPillCtrl'
-    );
-    assert.ok(
-      relLum(mlCardA) > 0.6,
-      `Forced light panel on dark host must keep Pack A light (${mixedLight.cardA.bg})`
-    );
+    assert.equal(mixedLight.popoverTone, 'light', 'Forced light panel must expose data-ag-popover-tone=light');
+    assert.equal(mixedLight.pillSyncedTheme, 'light', 'colors.js fanout must pass popoverTone=light to sessionStatusPillCtrl');
+    assert.ok(relLum(mlCardA) > 0.6, `Forced light panel on dark host must keep Pack A light (${mixedLight.cardA.bg})`);
     assert.deepEqual(mlCardC, mlCardA, 'Pack C must respect data-panel-tone=light on dark host');
     assert.deepEqual(mlCardD, mlCardA, 'Pack D must respect data-panel-tone=light on dark host');
-    assert.ok(
-      contrastRatio(parseRgb(mixedLight.toastWarn.color), parseRgb(mixedLight.toastWarn.bg)) >= 4.5,
-      `Mixed dark-host/light-panel toast warn WCAG AA (${mixedLight.toastWarn.color} on ${mixedLight.toastWarn.bg})`
-    );
-    assert.ok(
-      contrastRatio(parseRgb(mixedLight.toastErr.color), parseRgb(mixedLight.toastErr.bg)) >= 4.5,
-      `Mixed dark-host/light-panel toast err WCAG AA (${mixedLight.toastErr.color} on ${mixedLight.toastErr.bg})`
-    );
-    assert.ok(
-      contrastRatio(parseRgb(mixedLight.badC.color), mlCardC) >= 4.5,
-      `Mixed dark-host/light-panel Pack C --bad WCAG AA (${mixedLight.badC.color} on ${mixedLight.cardC.bg})`
-    );
+    assert.ok(contrastRatio(parseRgb(mixedLight.toastWarn.color), parseRgb(mixedLight.toastWarn.bg)) >= 4.5,
+      `Mixed dark-host/light-panel toast warn WCAG AA (${mixedLight.toastWarn.color} on ${mixedLight.toastWarn.bg})`);
+    assert.ok(contrastRatio(parseRgb(mixedLight.toastErr.color), parseRgb(mixedLight.toastErr.bg)) >= 4.5,
+      `Mixed dark-host/light-panel toast err WCAG AA (${mixedLight.toastErr.color} on ${mixedLight.toastErr.bg})`);
+    assert.ok(contrastRatio(parseRgb(mixedLight.badC.color), mlCardC) >= 4.5,
+      `Mixed dark-host/light-panel Pack C --bad WCAG AA (${mixedLight.badC.color} on ${mixedLight.cardC.bg})`);
     const mlQaTip = parseRgb(mixedLight.qaTooltip.bg);
-    assert.ok(
-      contrastRatio(
-        parseRgb(mixedLight.qaDeltaUp.color),
-        compositeOver(mixedLight.qaDeltaUp.bg, mlQaTip)
-      ) >= 4.5,
-      `Mixed dark-host/light-panel delta.is-up WCAG AA (${mixedLight.qaDeltaUp.color} on ${mixedLight.qaDeltaUp.bg})`
-    );
-    assert.ok(
-      contrastRatio(
-        parseRgb(mixedLight.qaDeltaDown.color),
-        compositeOver(mixedLight.qaDeltaDown.bg, mlQaTip)
-      ) >= 4.5,
-      `Mixed dark-host/light-panel delta.is-down WCAG AA (${mixedLight.qaDeltaDown.color} on ${mixedLight.qaDeltaDown.bg})`
-    );
+    assert.ok(contrastRatio(parseRgb(mixedLight.qaDeltaUp.color), compositeOver(mixedLight.qaDeltaUp.bg, mlQaTip)) >= 4.5,
+      `Mixed dark-host/light-panel delta.is-up WCAG AA (${mixedLight.qaDeltaUp.color} on ${mixedLight.qaDeltaUp.bg})`);
+    assert.ok(contrastRatio(parseRgb(mixedLight.qaDeltaDown.color), compositeOver(mixedLight.qaDeltaDown.bg, mlQaTip)) >= 4.5,
+      `Mixed dark-host/light-panel delta.is-down WCAG AA (${mixedLight.qaDeltaDown.color} on ${mixedLight.qaDeltaDown.bg})`);
     for (const [stKey, pill] of Object.entries(mixedLight.statusPills)) {
-      assert.ok(
-        contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, mlCardA)) >= 4.5,
-        `Mixed dark-host/light-panel status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`
-      );
+      assert.ok(contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, mlCardA)) >= 4.5,
+        `Mixed dark-host/light-panel status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`);
     }
     const mlSpMenu = parseRgb(mixedLight.spMenu.bg);
-    for (const [mKey, node] of [
-      ['hdr', mixedLight.spHdr],
-      ['auto', mixedLight.spAuto],
-      ['clear', mixedLight.spClear],
-      ['archive', mixedLight.spArchive],
-      ['fbOk', mixedLight.spFbOk],
-      ['fbErr', mixedLight.spFbErr]
-    ]) {
-      assert.ok(
-        contrastRatio(parseRgb(node.color), compositeOver(node.bg, mlSpMenu)) >= 4.5,
-        `Mixed dark-host/light-panel status-pill menu[${mKey}] WCAG AA (${node.color} on ${node.bg} over ${mixedLight.spMenu.bg})`
-      );
+    for (const [mKey, node] of [['hdr', mixedLight.spHdr], ['auto', mixedLight.spAuto], ['clear', mixedLight.spClear], ['archive', mixedLight.spArchive], ['fbOk', mixedLight.spFbOk], ['fbErr', mixedLight.spFbErr]]) {
+      assert.ok(contrastRatio(parseRgb(node.color), compositeOver(node.bg, mlSpMenu)) >= 4.5,
+        `Mixed dark-host/light-panel status-pill menu[${mKey}] WCAG AA (${node.color} on ${node.bg} over ${mixedLight.spMenu.bg})`);
     }
 
     const ubHot = await evalJs(`(() => {
@@ -1113,15 +709,8 @@ window.syncHostChatCanvasBg = (isLight) => {
       return { beforePaints, afterPaints, beforeLight, afterLight };
     })()`);
     assert.equal(ubHot.beforeLight, false, 'usage-billing-center starts in dark mode');
-    assert.equal(
-      ubHot.afterLight,
-      true,
-      'usage-billing-center flips to .light on ag-host-theme-palette-change without resize'
-    );
-    assert.ok(
-      ubHot.afterPaints > ubHot.beforePaints,
-      `usage-billing-center drawLines must repaint on theme switch without resize (${ubHot.beforePaints} -> ${ubHot.afterPaints})`
-    );
+    assert.equal(ubHot.afterLight, true, 'usage-billing-center flips to .light on ag-host-theme-palette-change without resize');
+    assert.ok(ubHot.afterPaints > ubHot.beforePaints, `usage-billing-center drawLines must repaint on theme switch without resize (${ubHot.beforePaints} -> ${ubHot.afterPaints})`);
   } finally {
     await close();
   }
@@ -1136,22 +725,13 @@ test('Issue #449: real Chromium verifies Card 07 c07PaletteOf() resolves compute
 
   const stylesCss = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
   const colorsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'colors.js'), 'utf8');
-  const compactSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'),
-    'utf8'
-  );
+  const compactSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
   const qaSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-activity.js'), 'utf8');
   const hmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'heatmap.js'), 'utf8');
   const fbSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'ui-feedback.js'), 'utf8');
   const spSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'status-pill.js'), 'utf8');
-  const packCSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-c.js'),
-    'utf8'
-  );
-  const fspSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-    'utf8'
-  );
+  const packCSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-c.js'), 'utf8');
+  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
 
   const extractFn = (src, startRe, endToken) => {
     const m = src.match(startRe);
@@ -1178,28 +758,18 @@ test('Issue #449: real Chromium verifies Card 07 c07PaletteOf() resolves compute
     if (start < 0) return '';
     const openTick = src.indexOf('`', start);
     const closeTick = src.indexOf(endMarker, openTick + 1);
-    return openTick > 0 && closeTick > openTick ? src.slice(openTick + 1, closeTick) : '';
+    return (openTick > 0 && closeTick > openTick) ? src.slice(openTick + 1, closeTick) : '';
   };
-  const compactStyleCss = extractTemplateCss(compactSrc, 'const COMPACT_PANE_CSS =').replace(
-    /\$\{COMPACT_ROOT_ID\}/g,
-    'ag-compact-right-pane-root'
-  );
-  const compactTopbarCss = extractTemplateCss(compactSrc, 'const COMPACT_TOPBAR_CSS =').replace(
-    /\$\{COMPACT_TOPBAR_HOST_ID\}/g,
-    'ag-compact-topbar-strip-host'
-  );
+  const compactStyleCss = extractTemplateCss(compactSrc, 'const COMPACT_PANE_CSS =')
+    .replace(/\$\{COMPACT_ROOT_ID\}/g, 'ag-compact-right-pane-root');
+  const compactTopbarCss = extractTemplateCss(compactSrc, 'const COMPACT_TOPBAR_CSS =')
+    .replace(/\$\{COMPACT_TOPBAR_HOST_ID\}/g, 'ag-compact-topbar-strip-host');
   const hmCss = extractTemplateCss(hmSrc, 'st.textContent = `').replace(/\$\{[^}]+\}/g, '');
-  const qaCss = extractTemplateCss(qaSrc, 'function omQuotaActivityStyles() {').replace(
-    /\$\{[^}]+\}/g,
-    ''
-  );
+  const qaCss = extractTemplateCss(qaSrc, 'function omQuotaActivityStyles() {').replace(/\$\{[^}]+\}/g, '');
   const fbCss = extractTemplateCss(fbSrc, 'function buildGlobalUiFeedbackCss() {', '`.trim();')
     .replace(/\$\{GLOBAL_TOAST_ID\}/g, 'ag-global-feedback-toast')
     .replace(/\$\{[^}]+\}/g, '');
-  const spCss = extractTemplateCss(spSrc, 'const SHARED_STATUS_TOKEN_CSS =').replace(
-    /\$\{[^}]+\}/g,
-    ''
-  );
+  const spCss = extractTemplateCss(spSrc, 'const SHARED_STATUS_TOKEN_CSS =').replace(/\$\{[^}]+\}/g, '');
 
   const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
@@ -1336,36 +906,19 @@ window.__fspC07 = ${fspExtractor};
   const httpPort = server.address().port;
   const debugPort = 42000 + Math.floor(Math.random() * 7000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue449-c07-rtl-'));
-  const child = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-extensions',
-      '--window-size=1280,900',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      `http://127.0.0.1:${httpPort}/`
-    ],
-    { stdio: 'ignore' }
-  );
+  const child = spawn(browserPath, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
+    '--window-size=1280,900', `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
+  ], { stdio: 'ignore' });
 
   let ws = null;
   const close = async () => {
-    try {
-      ws?.close();
-    } catch {}
-    try {
-      child.kill('SIGKILL');
-    } catch {}
+    try { ws?.close(); } catch { }
+    try { child.kill('SIGKILL'); } catch { }
     await new Promise((r) => setTimeout(r, 120));
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   try {
@@ -1376,12 +929,10 @@ window.__fspC07 = ${fspExtractor};
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find(
-            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
-          );
+          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch {}
+      } catch { }
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP target must appear');
@@ -1405,13 +956,7 @@ window.__fspC07 = ${fspExtractor};
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(
-        JSON.stringify({
-          id,
-          method: 'Runtime.evaluate',
-          params: { expression, returnByValue: true, awaitPromise: true }
-        })
-      );
+      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -1420,9 +965,7 @@ window.__fspC07 = ${fspExtractor};
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs(
-        'document.readyState === "complete" && typeof applyTheme === "function" && Boolean(window.__AGProtoPackC)'
-      ).catch(() => false);
+      const ready = await evalJs('document.readyState === "complete" && typeof applyTheme === "function" && Boolean(window.__AGProtoPackC)').catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -1501,153 +1044,53 @@ window.__fspC07 = ${fspExtractor};
     })()`);
 
     const assertRgbNear = (actual, expected, label) => {
-      assert.notDeepEqual(
-        actual,
-        [128, 128, 136],
-        `${label}: must never fall back to [128, 128, 136]`
-      );
+      assert.notDeepEqual(actual, [128, 128, 136], `${label}: must never fall back to [128, 128, 136]`);
       for (let i = 0; i < 3; i++) {
-        assert.ok(
-          Math.abs(actual[i] - expected[i]) <= 2,
-          `${label}: channel[${i}] expected ~${expected[i]}, got ${actual[i]} (full=${JSON.stringify(actual)})`
-        );
+        assert.ok(Math.abs(actual[i] - expected[i]) <= 2,
+          `${label}: channel[${i}] expected ~${expected[i]}, got ${actual[i]} (full=${JSON.stringify(actual)})`);
       }
     };
 
-    assert.match(
-      c07Res.darkMix.rawCard,
-      /color-mix\(/i,
-      'Chromium must keep --card custom property as unevaluated color-mix(...)'
-    );
-    assert.doesNotMatch(
-      c07Res.darkMix.packCard,
-      /color-mix\(|var\(/i,
-      'proto-pack-c c07PaletteOf must resolve computed card background'
-    );
-    assert.equal(
-      c07Res.darkMix.fspCard,
-      c07Res.darkMix.packCard,
-      'full-session-panel c07PaletteOf must match proto-pack-c'
-    );
+    assert.match(c07Res.darkMix.rawCard, /color-mix\(/i, 'Chromium must keep --card custom property as unevaluated color-mix(...)');
+    assert.doesNotMatch(c07Res.darkMix.packCard, /color-mix\(|var\(/i, 'proto-pack-c c07PaletteOf must resolve computed card background');
+    assert.equal(c07Res.darkMix.fspCard, c07Res.darkMix.packCard, 'full-session-panel c07PaletteOf must match proto-pack-c');
     assertRgbNear(c07Res.darkMix.packRgb, [52, 84, 111], 'Card 07 dark color-mix');
     assert.deepEqual(c07Res.darkMix.fspRgb, c07Res.darkMix.packRgb);
-    assert.notDeepEqual(
-      c07Res.darkMix.packRgb,
-      [21, 21, 23],
-      'must not drop to hardcoded stock dark #151517'
-    );
-    assert.notEqual(
-      c07Res.darkMix.packSystemTint,
-      c07Res.darkMix.fallbackGrayTint,
-      'catTint must blend against real computed color-mix background, not fallback gray'
-    );
+    assert.notDeepEqual(c07Res.darkMix.packRgb, [21, 21, 23], 'must not drop to hardcoded stock dark #151517');
+    assert.notEqual(c07Res.darkMix.packSystemTint, c07Res.darkMix.fallbackGrayTint, 'catTint must blend against real computed color-mix background, not fallback gray');
 
-    assert.match(
-      c07Res.lightMix.rawCard,
-      /color-mix\(/i,
-      'Chromium must keep light --card custom property as unevaluated color-mix(...)'
-    );
-    assert.doesNotMatch(
-      c07Res.lightMix.packCard,
-      /color-mix\(|var\(/i,
-      'light c07PaletteOf must resolve computed card background'
-    );
+    assert.match(c07Res.lightMix.rawCard, /color-mix\(/i, 'Chromium must keep light --card custom property as unevaluated color-mix(...)');
+    assert.doesNotMatch(c07Res.lightMix.packCard, /color-mix\(|var\(/i, 'light c07PaletteOf must resolve computed card background');
     assert.equal(c07Res.lightMix.fspCard, c07Res.lightMix.packCard);
     assertRgbNear(c07Res.lightMix.packRgb, [206, 223, 249], 'Card 07 light color-mix');
-    assert.notDeepEqual(
-      c07Res.lightMix.packRgb,
-      [252, 252, 253],
-      'must not drop to hardcoded stock light #FCFCFD'
-    );
+    assert.notDeepEqual(c07Res.lightMix.packRgb, [252, 252, 253], 'must not drop to hardcoded stock light #FCFCFD');
     assert.notEqual(c07Res.lightMix.packSystemTint, c07Res.lightMix.fallbackGrayTint);
 
-    assert.match(
-      c07Res.oklchMix.rawCard,
-      /color-mix\(/i,
-      'Chromium must keep oklch --card as unevaluated color-mix(...)'
-    );
-    assert.match(
-      c07Res.oklchMix.computedBg,
-      /oklch\(|oklab\(|color\(|rgb\(/i,
-      'Chromium computes oklch color-mix to oklch/oklab/color/rgb'
-    );
-    assert.equal(
-      c07Res.oklchMix.fspCard,
-      c07Res.oklchMix.packCard,
-      'FSP and Pack C must resolve oklch color-mix identically'
-    );
-    assert.notDeepEqual(
-      c07Res.oklchMix.packRgb,
-      [128, 128, 136],
-      'oklch color-mix must never fall back to [128, 128, 136]'
-    );
-    assert.notDeepEqual(
-      c07Res.oklchMix.packRgb,
-      [21, 21, 23],
-      'oklch color-mix must not drop to hardcoded stock dark #151517'
-    );
-    assert.ok(
-      c07Res.oklchMix.packRgb[2] > c07Res.oklchMix.packRgb[0] + 30,
-      `oklch color-mix blue-slate must preserve cool hue (got ${JSON.stringify(c07Res.oklchMix.packRgb)})`
-    );
+    assert.match(c07Res.oklchMix.rawCard, /color-mix\(/i, 'Chromium must keep oklch --card as unevaluated color-mix(...)');
+    assert.match(c07Res.oklchMix.computedBg, /oklch\(|oklab\(|color\(|rgb\(/i, 'Chromium computes oklch color-mix to oklch/oklab/color/rgb');
+    assert.equal(c07Res.oklchMix.fspCard, c07Res.oklchMix.packCard, 'FSP and Pack C must resolve oklch color-mix identically');
+    assert.notDeepEqual(c07Res.oklchMix.packRgb, [128, 128, 136], 'oklch color-mix must never fall back to [128, 128, 136]');
+    assert.notDeepEqual(c07Res.oklchMix.packRgb, [21, 21, 23], 'oklch color-mix must not drop to hardcoded stock dark #151517');
+    assert.ok(c07Res.oklchMix.packRgb[2] > c07Res.oklchMix.packRgb[0] + 30,
+      `oklch color-mix blue-slate must preserve cool hue (got ${JSON.stringify(c07Res.oklchMix.packRgb)})`);
     assert.notEqual(c07Res.oklchMix.packSystemTint, c07Res.oklchMix.fallbackGrayTint);
 
-    assert.match(
-      c07Res.childOwnBg,
-      /rgba\(0,\s*0,\s*0,\s*0\)|transparent/i,
-      'mountHost itself must be transparent'
-    );
+    assert.match(c07Res.childOwnBg, /rgba\(0,\s*0,\s*0,\s*0\)|transparent/i, 'mountHost itself must be transparent');
     assertRgbNear(c07Res.childPackRgb, [52, 84, 111], 'Transparent child Card 07 pack palette');
     assert.deepEqual(c07Res.childFspRgb, c07Res.childPackRgb);
 
-    assert.ok(
-      c07Res.canvasStats && c07Res.canvasStats.width > 0 && c07Res.canvasStats.height > 0,
-      'Real 3-arg Card 07 mount must render non-zero canvas under color-mix(--card)'
-    );
+    assert.ok(c07Res.canvasStats && c07Res.canvasStats.width > 0 && c07Res.canvasStats.height > 0,
+      'Real 3-arg Card 07 mount must render non-zero canvas under color-mix(--card)');
     assert.equal(c07Res.mountState?.theme, 'dark', 'Real 3-arg mountCard07 must honor opts.theme');
 
     const rtlScenarios = [
       { name: 'RTL Default Dark', mode: 'dark', stock: true, seeds: {}, stageWidth: 1240 },
       { name: 'RTL Default Light', mode: 'light', stock: true, seeds: {}, stageWidth: 1240 },
-      {
-        name: 'RTL Nord Dark (480px narrow)',
-        mode: 'dark',
-        seeds: {
-          background: '#2e3440',
-          foreground: '#d8dee9',
-          card: '#3b4252',
-          border: '#4c566a88'
-        },
-        stageWidth: 480
-      },
-      {
-        name: 'RTL Solarized Light (480px narrow)',
-        mode: 'light',
-        seeds: { background: '#fdf6e3', foreground: '#657b83', card: '#eee8d5', border: '#d3cbb7' },
-        stageWidth: 480
-      },
-      {
-        name: 'RTL External High-Chroma Plum',
-        mode: 'dark',
-        seeds: { background: '#2c1928', foreground: '#d9c5d4' },
-        stageWidth: 480
-      },
-      {
-        name: 'RTL Mixed Light-Host Dark-Panel',
-        mode: 'light',
-        stock: true,
-        panelBg: '#1b1d24',
-        seeds: {},
-        stageWidth: 480
-      },
-      {
-        name: 'RTL Mixed Dark-Host Light-Panel',
-        mode: 'dark',
-        stock: true,
-        panelBg: '#f4f6fa',
-        seeds: {},
-        stageWidth: 480
-      }
+      { name: 'RTL Nord Dark (480px narrow)', mode: 'dark', seeds: { background: '#2e3440', foreground: '#d8dee9', card: '#3b4252', border: '#4c566a88' }, stageWidth: 480 },
+      { name: 'RTL Solarized Light (480px narrow)', mode: 'light', seeds: { background: '#fdf6e3', foreground: '#657b83', card: '#eee8d5', border: '#d3cbb7' }, stageWidth: 480 },
+      { name: 'RTL External High-Chroma Plum', mode: 'dark', seeds: { background: '#2c1928', foreground: '#d9c5d4' }, stageWidth: 480 },
+      { name: 'RTL Mixed Light-Host Dark-Panel', mode: 'light', stock: true, panelBg: '#1b1d24', seeds: {}, stageWidth: 480 },
+      { name: 'RTL Mixed Dark-Host Light-Panel', mode: 'dark', stock: true, panelBg: '#f4f6fa', seeds: {}, stageWidth: 480 }
     ];
 
     for (const sc of rtlScenarios) {
@@ -1718,11 +1161,7 @@ window.__fspC07 = ${fspExtractor};
       })()`);
 
       assert.equal(sample.fspRoot.dir, 'rtl', `${sc.name}: #fsp-root must be rtl`);
-      assert.equal(
-        sample.fspGrid.dir,
-        'ltr',
-        `${sc.name}: #fsp-grid preserves LTR grid layout while cards remain RTL`
-      );
+      assert.equal(sample.fspGrid.dir, 'ltr', `${sc.name}: #fsp-grid preserves LTR grid layout while cards remain RTL`);
       assert.equal(sample.cardA.dir, 'rtl', `${sc.name}: Pack A card content must be rtl`);
       assert.equal(sample.cardC.dir, 'rtl', `${sc.name}: Pack C card content must be rtl`);
       assert.equal(sample.compactCard.dir, 'rtl', `${sc.name}: compact pane must be rtl`);
@@ -1730,10 +1169,7 @@ window.__fspC07 = ${fspExtractor};
       assert.equal(sample.qaTooltip.dir, 'rtl', `${sc.name}: profile tooltip must be rtl`);
       assert.equal(sample.toast.dir, 'rtl', `${sc.name}: global toast must be rtl`);
 
-      assert.ok(
-        sample.docOverflow <= 1,
-        `${sc.name}: document must not horizontally overflow in RTL (delta=${sample.docOverflow}px)`
-      );
+      assert.ok(sample.docOverflow <= 1, `${sc.name}: document must not horizontally overflow in RTL (delta=${sample.docOverflow}px)`);
       for (const [label, box] of [
         ['fspRoot', sample.fspRoot],
         ['cardA', sample.cardA],
@@ -1745,18 +1181,10 @@ window.__fspC07 = ${fspExtractor};
         ['qaTooltip', sample.qaTooltip],
         ['toast', sample.toast]
       ]) {
-        assert.ok(
-          box.width > 0 && box.height > 0,
-          `${sc.name}: ${label} must have positive geometry (${box.width}x${box.height})`
-        );
-        assert.ok(
-          box.scrollW <= box.clientW + 2,
-          `${sc.name}: ${label} must not overflow horizontally (${box.scrollW} > ${box.clientW})`
-        );
-        assert.ok(
-          box.left >= sample.stageRect.left - 2 && box.right <= sample.stageRect.right + 2,
-          `${sc.name}: ${label} must stay inside RTL stage [${sample.stageRect.left}, ${sample.stageRect.right}], got [${box.left}, ${box.right}]`
-        );
+        assert.ok(box.width > 0 && box.height > 0, `${sc.name}: ${label} must have positive geometry (${box.width}x${box.height})`);
+        assert.ok(box.scrollW <= box.clientW + 2, `${sc.name}: ${label} must not overflow horizontally (${box.scrollW} > ${box.clientW})`);
+        assert.ok(box.left >= sample.stageRect.left - 2 && box.right <= sample.stageRect.right + 2,
+          `${sc.name}: ${label} must stay inside RTL stage [${sample.stageRect.left}, ${sample.stageRect.right}], got [${box.left}, ${box.right}]`);
       }
 
       const cA = parseRgb(sample.cardA.bg);
@@ -1767,64 +1195,22 @@ window.__fspC07 = ${fspExtractor};
       assert.deepEqual(cC, cA, `${sc.name}: RTL Pack C card surface matches Pack A`);
       assert.deepEqual(cD, cA, `${sc.name}: RTL Pack D card surface matches Pack A`);
 
-      assert.ok(
-        contrastRatio(parseRgb(sample.cardA.color), cA) >= 4.5,
-        `${sc.name}: RTL Pack A WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.cardB.color), cB) >= 4.5,
-        `${sc.name}: RTL Pack B WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.cardC.color), cC) >= 4.5,
-        `${sc.name}: RTL Pack C WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.cardD.color), cD) >= 4.5,
-        `${sc.name}: RTL Pack D WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.badB.color), cB) >= 4.5,
-        `${sc.name}: RTL Pack B --bad WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.badC.color), cC) >= 4.5,
-        `${sc.name}: RTL Pack C --bad WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.badD.color), cD) >= 4.5,
-        `${sc.name}: RTL Pack D --bad WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.compactCard.color), parseRgb(sample.compactCard.bg)) >= 4.5,
-        `${sc.name}: RTL Compact pane WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.qaTooltip.color), parseRgb(sample.qaTooltip.bg)) >= 4.5,
-        `${sc.name}: RTL Profile tooltip WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.toast.color), parseRgb(sample.toast.bg)) >= 4.5,
-        `${sc.name}: RTL Toast WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.toastWarn.color), parseRgb(sample.toastWarn.bg)) >= 4.5,
-        `${sc.name}: RTL Toast warn WCAG AA`
-      );
-      assert.ok(
-        contrastRatio(parseRgb(sample.toastErr.color), parseRgb(sample.toastErr.bg)) >= 4.5,
-        `${sc.name}: RTL Toast err WCAG AA`
-      );
-      assert.equal(
-        Object.keys(sample.statusPills).length,
-        10,
-        `${sc.name}: RTL must audit all 10 status-pill states`
-      );
+      assert.ok(contrastRatio(parseRgb(sample.cardA.color), cA) >= 4.5, `${sc.name}: RTL Pack A WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.cardB.color), cB) >= 4.5, `${sc.name}: RTL Pack B WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.cardC.color), cC) >= 4.5, `${sc.name}: RTL Pack C WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.cardD.color), cD) >= 4.5, `${sc.name}: RTL Pack D WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.badB.color), cB) >= 4.5, `${sc.name}: RTL Pack B --bad WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.badC.color), cC) >= 4.5, `${sc.name}: RTL Pack C --bad WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.badD.color), cD) >= 4.5, `${sc.name}: RTL Pack D --bad WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.compactCard.color), parseRgb(sample.compactCard.bg)) >= 4.5, `${sc.name}: RTL Compact pane WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.qaTooltip.color), parseRgb(sample.qaTooltip.bg)) >= 4.5, `${sc.name}: RTL Profile tooltip WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.toast.color), parseRgb(sample.toast.bg)) >= 4.5, `${sc.name}: RTL Toast WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.toastWarn.color), parseRgb(sample.toastWarn.bg)) >= 4.5, `${sc.name}: RTL Toast warn WCAG AA`);
+      assert.ok(contrastRatio(parseRgb(sample.toastErr.color), parseRgb(sample.toastErr.bg)) >= 4.5, `${sc.name}: RTL Toast err WCAG AA`);
+      assert.equal(Object.keys(sample.statusPills).length, 10, `${sc.name}: RTL must audit all 10 status-pill states`);
       for (const [stKey, pill] of Object.entries(sample.statusPills)) {
-        assert.ok(
-          contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, cA)) >= 4.5,
-          `${sc.name}: RTL status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`
-        );
+        assert.ok(contrastRatio(parseRgb(pill.color), compositeOver(pill.bg, cA)) >= 4.5,
+          `${sc.name}: RTL status-pill[${stKey}] WCAG AA (${pill.color} on ${pill.bg})`);
       }
     }
   } finally {

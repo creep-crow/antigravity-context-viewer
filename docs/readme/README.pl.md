@@ -84,14 +84,14 @@ Zapisuj osobne presety dla trybu Kompaktowego i Pełnego. Zarządzaj budżetami 
 
 ## Architektura i szybka konfiguracja
 
-| Zadanie                | Gdzie znaleźć                                       | Źródło danych i granice                                                    |
-| ---------------------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
-| Analiza zapytania      | Nagłówek sesji → Anatomia kontekstu / Strumień tur  | Dane bieżącej sesji i dostępne źródła. Czas cache ma charakter szacunkowy. |
-| Historia użycia        | Profil użycia i Podsumowanie kontekstu              | Lokalny rejestr SQLite. Referencyjne kwoty API nie stanowią rachunku.      |
-| Limity i konta         | Ustawienia → Konta i limity                         | Na podstawie migawek klienta; nieaktywne konta mogą być opóźnione.         |
-| Budżet modelu          | Ustawienia → Modele → Ustawienia dla każdego modelu | Lokalne proxy CloudCode działa w granicach klienta i serwera.              |
-| Odzyskiwanie kontekstu | Ustawienia → Context Viewer → Kompresja i rdzeń     | Rehydrate używa Pythona, aby odtworzyć do 45 KB z lokalnej historii.       |
-| Interfejs              | Ustawienia → Context Viewer → Język i informacje    | 21 języków panelu oraz motyw ciemny, jasny lub systemowy.                  |
+| Zadanie | Gdzie znaleźć | Źródło danych i granice |
+| --- | --- | --- |
+| Analiza zapytania | Nagłówek sesji → Anatomia kontekstu / Strumień tur | Dane bieżącej sesji i dostępne źródła. Czas cache ma charakter szacunkowy. |
+| Historia użycia | Profil użycia i Podsumowanie kontekstu | Lokalny rejestr SQLite. Referencyjne kwoty API nie stanowią rachunku. |
+| Limity i konta | Ustawienia → Konta i limity | Na podstawie migawek klienta; nieaktywne konta mogą być opóźnione. |
+| Budżet modelu | Ustawienia → Modele → Ustawienia dla każdego modelu | Lokalne proxy CloudCode działa w granicach klienta i serwera. |
+| Odzyskiwanie kontekstu | Ustawienia → Context Viewer → Kompresja i rdzeń | Rehydrate używa Pythona, aby odtworzyć do 45 KB z lokalnej historii. |
+| Interfejs | Ustawienia → Context Viewer → Język i informacje | 21 języków panelu oraz motyw ciemny, jasny lub systemowy. |
 
 ## Zakres, zgodność platform i języki UI
 
@@ -133,7 +133,6 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Zasady dla agentów AI (zobacz [`AGENTS.md`](../../AGENTS.md))**:
->
 > - **Zero zewnętrznych zależności**: Wbudowany czysty silnik ASAR w Node.js ([`lib/asar-engine.js`](../../lib/asar-engine.js)); `npm install` nie jest wymagane.
 > - **Zakres `node cli.js live`**: Wstrzyknięcie CDP aktualizuje tylko renderer UI i nie przeładowuje `lib/meter-main.js` ani modułów w tle.
 > - **Nie zamykaj procesu hosta z wnętrza czatu**: Pozwól użytkownikowi ręcznie zrestartować `Antigravity.exe` przed uruchomieniem `status`.
@@ -209,6 +208,7 @@ Zweryfikowane w **Visual Studio Code** — 21 języków i ścisła izolacja prze
 - **Granice**: Pasek stanu, widok boczny, pełna karta edytora, eksport sesji i bezpośrednie otwieranie lokalnych plików pamięci/umiejętności/MCP. Funkcje czysto desktopowe są ukryte.
 
 </details>
+
 
 ---
 

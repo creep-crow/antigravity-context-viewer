@@ -46,10 +46,7 @@ function scopeAndAssertIsolatedWindowsPatchPsScript(psScript, { scanDirReplaceme
   for (const re of forbiddenPatterns) {
     assert.ok(!re.test(scoped), `isolated PowerShell script must not match ${re}`);
   }
-  assert.ok(
-    scoped.includes(`$runKey = '${mockRunKey}'`),
-    'isolated PowerShell script must point $runKey to mock key'
-  );
+  assert.ok(scoped.includes(`$runKey = '${mockRunKey}'`), 'isolated PowerShell script must point $runKey to mock key');
   return scoped;
 }
 
@@ -72,33 +69,24 @@ function startMockHttpProxyServer() {
 function postJson(port, urlPath, body, token = 'test-token-225') {
   return new Promise((resolve, reject) => {
     const raw = JSON.stringify(body);
-    const req = http.request(
-      {
-        hostname: '127.0.0.1',
-        port,
-        path: urlPath,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(raw),
-          Origin: 'http://127.0.0.1:41000',
-          'X-AG-Context-Token': token
-        }
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => {
-          data += c;
-        });
-        res.on('end', () => {
-          try {
-            resolve(JSON.parse(data));
-          } catch (e) {
-            reject(e);
-          }
-        });
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: urlPath,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(raw),
+        Origin: 'http://127.0.0.1:41000',
+        'X-AG-Context-Token': token
       }
-    );
+    }, (res) => {
+      let data = '';
+      res.on('data', c => { data += c; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
+      });
+    });
     req.on('error', reject);
     req.end(raw);
   });
@@ -136,18 +124,12 @@ test('parseAndValidateProxyUrl normalizes missing slashes and protocol-less loop
 test('testProxyHealth fails TLS on plain HTTP loopback proxy and suggests http://', async () => {
   const { server, port } = await startMockHttpProxyServer();
   try {
-    const httpRes = await testProxyHealth(`127.0.0.1:${port}`, {
-      connectOnly: true,
-      timeout: 2000
-    });
+    const httpRes = await testProxyHealth(`127.0.0.1:${port}`, { connectOnly: true, timeout: 2000 });
     assert.equal(httpRes.configValid, true);
     assert.equal(httpRes.normalizedProxyUrl, `http://127.0.0.1:${port}`);
     assert.equal(httpRes.proxyReachable, true);
 
-    const httpsMistyped = await testProxyHealth(`https:127.0.0.1:${port}`, {
-      connectOnly: true,
-      timeout: 2000
-    });
+    const httpsMistyped = await testProxyHealth(`https:127.0.0.1:${port}`, { connectOnly: true, timeout: 2000 });
     assert.equal(httpsMistyped.configValid, true);
     assert.equal(httpsMistyped.normalizedProxyUrl, `https://127.0.0.1:${port}`);
     assert.equal(httpsMistyped.proxyReachable, false);
@@ -155,7 +137,7 @@ test('testProxyHealth fails TLS on plain HTTP loopback proxy and suggests http:/
     assert.equal(httpsMistyped.suggestedProxyUrl, `http://127.0.0.1:${port}`);
     assert.match(httpsMistyped.error, /http:\/\/127\.0\.0\.1:/);
   } finally {
-    await new Promise((r) => server.close(r));
+    await new Promise(r => server.close(r));
   }
 });
 
@@ -181,10 +163,10 @@ test('live-host /toggle-module blocks unreachable or protocol-mismatched proxy a
       onConfigureLauncher: async (spec) => ({ ok: true, spec })
     });
     const server = http.createServer(handler);
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
     liveHost = {
       port: server.address().port,
-      close: () => new Promise((r) => server.close(r))
+      close: () => new Promise(r => server.close(r))
     };
 
     const failRes = await postJson(liveHost.port, '/toggle-module', {
@@ -218,16 +200,10 @@ test('live-host /toggle-module blocks unreachable or protocol-mismatched proxy a
     assert.equal(offRes.ok, true);
     assert.equal(loadModulesConfig().modules.proxy.enabled, false);
   } finally {
-    if (liveHost) {
-      try {
-        await liveHost.close();
-      } catch {}
-    }
-    await new Promise((r) => mockProxy.close(r));
-    if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
-    else delete process.env.AG_METER_STATE_DIR;
-    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode;
-    else delete process.env.AG_METER_TEST_MODE;
+    if (liveHost) { try { await liveHost.close(); } catch { } }
+    await new Promise(r => mockProxy.close(r));
+    if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir; else delete process.env.AG_METER_STATE_DIR;
+    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode; else delete process.env.AG_METER_TEST_MODE;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
@@ -260,8 +236,7 @@ test('disabling proxy clears plugin-managed env vars and launch args without rem
   assert.equal(keptUser.HTTPS_PROXY, 'http://127.0.0.1:10809');
   assert.equal(stripManagedProxyEnv(userEnv).cleared, false);
 
-  const userDesktop =
-    '[Desktop Entry]\nName=Antigravity\nExec=/usr/bin/antigravity --proxy-server=http://127.0.0.1:10809 %U\n';
+  const userDesktop = '[Desktop Entry]\nName=Antigravity\nExec=/usr/bin/antigravity --proxy-server=http://127.0.0.1:10809 %U\n';
   const patchedUser = patchLinuxDesktopEntry(userDesktop, {
     cdpEnabled: true,
     proxySpec: { enabled: false }
@@ -274,12 +249,7 @@ test('disabling proxy clears plugin-managed env vars and launch args without rem
       stateDir: tmpState,
       execPath: 'D:\\Mock\\Antigravity.exe',
       cdpEnabled: true,
-      proxySpec: {
-        enabled: true,
-        proxyUrl: 'https://127.0.0.1:4781',
-        chromiumBypass: 'localhost',
-        envNoProxy: 'localhost'
-      }
+      proxySpec: { enabled: true, proxyUrl: 'https://127.0.0.1:4781', chromiumBypass: 'localhost', envNoProxy: 'localhost' }
     });
     const cfgFile = path.join(tmpState, 'launchers', 'launch-config.json');
     assert.equal(JSON.parse(fs.readFileSync(cfgFile, 'utf8')).proxyEnabled, true);
@@ -290,8 +260,7 @@ test('disabling proxy clears plugin-managed env vars and launch args without rem
       execPath: 'D:\\Mock\\Antigravity.exe',
       cdpEnabled: true,
       proxySpec: { enabled: false, proxyUrl: '', chromiumBypass: '', envNoProxy: '' },
-      _runPowerShell: () =>
-        JSON.stringify({ ok: true, updated: [], configured: [], readOnly: [], proxyWrapped: [] })
+      _runPowerShell: () => JSON.stringify({ ok: true, updated: [], configured: [], readOnly: [], proxyWrapped: [] })
     });
     const disabledCfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
     assert.equal(disabledCfg.proxyEnabled, false);
@@ -312,29 +281,20 @@ test('cli.js proxy:disable recovers direct connection without requiring ASAR pat
       cfg.modules.proxy.proxyUrl = 'https:127.0.0.1:4781';
       saveModulesConfig(cfg);
     } finally {
-      if (prevState !== undefined) process.env.AG_METER_STATE_DIR = prevState;
-      else delete process.env.AG_METER_STATE_DIR;
+      if (prevState !== undefined) process.env.AG_METER_STATE_DIR = prevState; else delete process.env.AG_METER_STATE_DIR;
     }
 
-    const res = spawnSync(
-      process.execPath,
-      [path.join(__dirname, '..', 'cli.js'), 'proxy:disable'],
-      {
-        cwd: path.resolve(__dirname, '..'),
-        encoding: 'utf8',
-        windowsHide: true,
-        env: {
-          ...process.env,
-          AG_METER_STATE_DIR: tmpState,
-          AG_METER_TEST_MODE: '1'
-        }
+    const res = spawnSync(process.execPath, [path.join(__dirname, '..', 'cli.js'), 'proxy:disable'], {
+      cwd: path.resolve(__dirname, '..'),
+      encoding: 'utf8',
+      windowsHide: true,
+      env: {
+        ...process.env,
+        AG_METER_STATE_DIR: tmpState,
+        AG_METER_TEST_MODE: '1'
       }
-    );
-    assert.equal(
-      res.status,
-      0,
-      `proxy:disable should exit 0, stderr=${res.stderr}, stdout=${res.stdout}`
-    );
+    });
+    assert.equal(res.status, 0, `proxy:disable should exit 0, stderr=${res.stderr}, stdout=${res.stdout}`);
     assert.match(res.stdout, /已关闭免 TUN 代理/);
     const saved = JSON.parse(fs.readFileSync(path.join(tmpState, 'modules.json'), 'utf8'));
     assert.equal(saved.modules.proxy.enabled, false);
@@ -382,8 +342,7 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
 
     const dualDesktop = path.join(appDir, 'antigravity-dual.desktop');
     const sidecarDesktop = path.join(appDir, 'antigravity-sidecar.desktop');
-    const dualRaw =
-      '[Desktop Entry]\nName=Antigravity Dual\nExec=/usr/bin/antigravity %U --remote-debugging-port=0\n';
+    const dualRaw = '[Desktop Entry]\nName=Antigravity Dual\nExec=/usr/bin/antigravity %U --remote-debugging-port=0\n';
     const sidecarRaw = '[Desktop Entry]\nName=Antigravity Sidecar\nExec=/usr/bin/antigravity %U\n';
     fs.unlinkSync(stdDesktop);
     fs.writeFileSync(dualDesktop, dualRaw, 'utf8');
@@ -399,10 +358,7 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
     });
     assert.equal(linOn.ok, true);
     const wrapperContent = fs.readFileSync(linOn.wrapperPath, 'utf8');
-    assert.ok(
-      !wrapperContent.includes('--remote-debugging-port=0'),
-      'preserve wrapper must not hardcode CDP'
-    );
+    assert.ok(!wrapperContent.includes('--remote-debugging-port=0'), 'preserve wrapper must not hardcode CDP');
     assert.ok(fs.readFileSync(dualDesktop, 'utf8').includes('--remote-debugging-port=0'));
     assert.ok(!fs.readFileSync(sidecarDesktop, 'utf8').includes('--remote-debugging-port=0'));
 
@@ -450,11 +406,7 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
     });
     assert.equal(stdOff.ok, true);
     assert.deepEqual(stdOff.updated, []);
-    assert.equal(
-      fs.existsSync(stdOff.appPath),
-      false,
-      'disabling proxy on macOS must not create launcher when absent'
-    );
+    assert.equal(fs.existsSync(stdOff.appPath), false, 'disabling proxy on macOS must not create launcher when absent');
 
     const stateSidecar = path.join(tmpMac, 'state-sidecar');
     const sidecarOn = configureDesktopLaunchEntries({
@@ -468,15 +420,9 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       sign: false
     });
     assert.equal(sidecarOn.ok, true);
-    const sidecarScript = fs.readFileSync(
-      path.join(sidecarOn.appPath, 'Contents', 'MacOS', 'launch'),
-      'utf8'
-    );
+    const sidecarScript = fs.readFileSync(path.join(sidecarOn.appPath, 'Contents', 'MacOS', 'launch'), 'utf8');
     assert.ok(sidecarScript.includes('127.0.0.1:7897'));
-    assert.ok(
-      !sidecarScript.includes('--remote-debugging-port=0'),
-      'sidecar-only macOS launcher must not add CDP'
-    );
+    assert.ok(!sidecarScript.includes('--remote-debugging-port=0'), 'sidecar-only macOS launcher must not add CDP');
 
     const sidecarOff = configureDesktopLaunchEntries({
       platform: 'darwin',
@@ -489,11 +435,7 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       sign: false
     });
     assert.equal(sidecarOff.ok, true);
-    assert.equal(
-      fs.existsSync(sidecarOn.appPath),
-      false,
-      'disabling sidecar-only proxy should remove temporary launcher'
-    );
+    assert.equal(fs.existsSync(sidecarOn.appPath), false, 'disabling sidecar-only proxy should remove temporary launcher');
 
     const stateDual = path.join(tmpMac, 'state-dual');
     installNativeMacLauncherApp({
@@ -515,10 +457,7 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       sign: false
     });
     assert.equal(dualOn.ok, true);
-    const dualOnScript = fs.readFileSync(
-      path.join(dualOn.appPath, 'Contents', 'MacOS', 'launch'),
-      'utf8'
-    );
+    const dualOnScript = fs.readFileSync(path.join(dualOn.appPath, 'Contents', 'MacOS', 'launch'), 'utf8');
     assert.ok(dualOnScript.includes('--remote-debugging-port=0'));
     assert.ok(dualOnScript.includes('127.0.0.1:7897'));
 
@@ -533,19 +472,9 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       sign: false
     });
     assert.equal(dualOff.ok, true);
-    assert.equal(
-      fs.existsSync(dualOn.appPath),
-      true,
-      'dual mode launcher must remain after disabling proxy'
-    );
-    const dualOffScript = fs.readFileSync(
-      path.join(dualOn.appPath, 'Contents', 'MacOS', 'launch'),
-      'utf8'
-    );
-    assert.ok(
-      dualOffScript.includes('--remote-debugging-port=0'),
-      'dual mode launcher must retain CDP'
-    );
+    assert.equal(fs.existsSync(dualOn.appPath), true, 'dual mode launcher must remain after disabling proxy');
+    const dualOffScript = fs.readFileSync(path.join(dualOn.appPath, 'Contents', 'MacOS', 'launch'), 'utf8');
+    assert.ok(dualOffScript.includes('--remote-debugging-port=0'), 'dual mode launcher must retain CDP');
     assert.ok(!dualOffScript.includes('--proxy-server='));
 
     const dualOffAgain = configureDesktopLaunchEntries({
@@ -590,27 +519,17 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
         `$s3.Arguments = '--user-flag=std'`,
         '$s3.Save()'
       ].join('\n');
-      const mkRes = spawnSync(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', createScript],
-        {
-          encoding: 'utf8',
-          windowsHide: true
-        }
-      );
+      const mkRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', createScript], {
+        encoding: 'utf8',
+        windowsHide: true
+      });
       assert.equal(mkRes.status, 0, mkRes.stderr);
 
       const readLnk = (p) => {
-        const r = spawnSync(
-          'powershell.exe',
-          [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('${p.replace(/'/g, "''")}'); @{ target=$sc.TargetPath; args=$sc.Arguments } | ConvertTo-Json -Compress`
-          ],
-          { encoding: 'utf8', windowsHide: true }
-        );
+        const r = spawnSync('powershell.exe', [
+          '-NoProfile', '-NonInteractive', '-Command',
+          `$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('${p.replace(/'/g, "''")}'); @{ target=$sc.TargetPath; args=$sc.Arguments } | ConvertTo-Json -Compress`
+        ], { encoding: 'utf8', windowsHide: true });
         assert.equal(r.status, 0, r.stderr);
         return JSON.parse(r.stdout.trim());
       };
@@ -628,15 +547,11 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
               scanDirReplacement: `Add-ScanDir '${lnkDir.replace(/'/g, "''")}' $false $false`,
               mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_NonExistent_TestKey'
             });
-            const execRes = spawnSync(
-              'powershell.exe',
-              ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
-              {
-                encoding: 'utf8',
-                windowsHide: true,
-                env: psEnv
-              }
-            );
+            const execRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped], {
+              encoding: 'utf8',
+              windowsHide: true,
+              env: psEnv
+            });
             assert.equal(execRes.status, 0, execRes.stderr);
             return execRes.stdout;
           }
@@ -655,17 +570,13 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       assert.equal(winOn.ok, true);
       assert.ok(readLnk(dualLnk).target.toLowerCase().endsWith('wscript.exe'));
       assert.ok(readLnk(sidecarLnk).target.toLowerCase().endsWith('wscript.exe'));
-      const winCfg = JSON.parse(
-        fs.readFileSync(path.join(stateWin, 'launchers', 'launch-config.json'), 'utf8')
-      );
+      const winCfg = JSON.parse(fs.readFileSync(path.join(stateWin, 'launchers', 'launch-config.json'), 'utf8'));
       assert.equal(winCfg.cdpMode, 'preserve');
       assert.equal(winCfg.cdpEnabled, false);
-      const winRecs = JSON.parse(
-        fs.readFileSync(path.join(stateWin, 'launchers', 'shortcut-records.json'), 'utf8')
-      );
+      const winRecs = JSON.parse(fs.readFileSync(path.join(stateWin, 'launchers', 'shortcut-records.json'), 'utf8'));
       const recValues = Object.values(winRecs);
-      const dualRec = recValues.find((r) => r.lnkPath === dualLnk);
-      const sidecarRec = recValues.find((r) => r.lnkPath === sidecarLnk);
+      const dualRec = recValues.find(r => r.lnkPath === dualLnk);
+      const sidecarRec = recValues.find(r => r.lnkPath === sidecarLnk);
       assert.equal(dualRec.hadManagedCdp, true);
       assert.equal(sidecarRec.hadManagedCdp, false);
 
@@ -692,18 +603,13 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
   let pluginSrv = null;
   try {
     const stdCalls = [];
-    stdSrv = http.createServer(
-      createLiveRequestHandler({
-        secret: 'test-token-225',
-        getAllowedOrigins: () => ['http://127.0.0.1:41000'],
-        nativeSidecarMode: false,
-        onConfigureLauncher: async (spec) => {
-          stdCalls.push(spec);
-          return { ok: true };
-        }
-      })
-    );
-    await new Promise((r) => stdSrv.listen(0, '127.0.0.1', r));
+    stdSrv = http.createServer(createLiveRequestHandler({
+      secret: 'test-token-225',
+      getAllowedOrigins: () => ['http://127.0.0.1:41000'],
+      nativeSidecarMode: false,
+      onConfigureLauncher: async (spec) => { stdCalls.push(spec); return { ok: true }; }
+    }));
+    await new Promise(r => stdSrv.listen(0, '127.0.0.1', r));
     const stdPort = stdSrv.address().port;
 
     const stdEnable = await postJson(stdPort, '/toggle-module', {
@@ -725,19 +631,14 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
     assert.equal(stdCalls[0].cdpEnabled, undefined);
 
     const pluginCalls = [];
-    pluginSrv = http.createServer(
-      createLiveRequestHandler({
-        secret: 'test-token-225',
-        getAllowedOrigins: () => ['http://127.0.0.1:41000'],
-        nativeSidecarMode: true,
-        getNativeBridgeState: () => ({ mountMode: 'sidecar-only' }),
-        onConfigureLauncher: async (spec) => {
-          pluginCalls.push(spec);
-          return { ok: true };
-        }
-      })
-    );
-    await new Promise((r) => pluginSrv.listen(0, '127.0.0.1', r));
+    pluginSrv = http.createServer(createLiveRequestHandler({
+      secret: 'test-token-225',
+      getAllowedOrigins: () => ['http://127.0.0.1:41000'],
+      nativeSidecarMode: true,
+      getNativeBridgeState: () => ({ mountMode: 'sidecar-only' }),
+      onConfigureLauncher: async (spec) => { pluginCalls.push(spec); return { ok: true }; }
+    }));
+    await new Promise(r => pluginSrv.listen(0, '127.0.0.1', r));
     const pluginPort = pluginSrv.address().port;
 
     const pEnable = await postJson(pluginPort, '/toggle-module', {
@@ -756,69 +657,46 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
     assert.equal(pluginCalls[0].cdpMode, 'preserve');
     assert.equal(pluginCalls[1].cdpMode, 'preserve');
   } finally {
-    if (stdSrv) await new Promise((r) => stdSrv.close(r));
-    if (pluginSrv) await new Promise((r) => pluginSrv.close(r));
-    await new Promise((r) => mockProxy.close(r));
-    if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
-    else delete process.env.AG_METER_STATE_DIR;
-    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode;
-    else delete process.env.AG_METER_TEST_MODE;
+    if (stdSrv) await new Promise(r => stdSrv.close(r));
+    if (pluginSrv) await new Promise(r => pluginSrv.close(r));
+    await new Promise(r => mockProxy.close(r));
+    if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir; else delete process.env.AG_METER_STATE_DIR;
+    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode; else delete process.env.AG_METER_TEST_MODE;
     fs.rmSync(tmpHost, { recursive: true, force: true });
   }
 
-  const runCliAsync = (cliArgs, env) =>
-    new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [path.join(__dirname, '..', 'cli.js'), ...cliArgs], {
-        cwd: path.resolve(__dirname, '..'),
-        windowsHide: true,
-        env
-      });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (d) => {
-        stdout += d.toString();
-      });
-      child.stderr.on('data', (d) => {
-        stderr += d.toString();
-      });
-      child.on('error', reject);
-      child.on('close', (status) => resolve({ status, stdout, stderr }));
+  const runCliAsync = (cliArgs, env) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'cli.js'), ...cliArgs], {
+      cwd: path.resolve(__dirname, '..'),
+      windowsHide: true,
+      env
     });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', d => { stdout += d.toString(); });
+    child.stderr.on('data', d => { stderr += d.toString(); });
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
   const { server: cliMockProxy, port: cliProxyPort } = await startMockHttpProxyServer();
   const tmpCli = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cdp-preserve-cli-'));
   try {
     const cliEnv = { ...process.env, AG_METER_STATE_DIR: tmpCli, AG_METER_TEST_MODE: '1' };
     const fakeAsarPath = path.join(tmpCli, 'no-asar', 'app.asar');
-    const enRes = await runCliAsync(
-      ['proxy:enable', '--path', fakeAsarPath, '--proxy-url', `http://127.0.0.1:${cliProxyPort}`],
-      cliEnv
-    );
+    const enRes = await runCliAsync(['proxy:enable', '--path', fakeAsarPath, '--proxy-url', `http://127.0.0.1:${cliProxyPort}`], cliEnv);
     assert.equal(enRes.status, 0, enRes.stderr || enRes.stdout);
-    const setRes = await runCliAsync(
-      ['proxy:set', `http://127.0.0.1:${cliProxyPort}`, '--path', fakeAsarPath],
-      cliEnv
-    );
+    const setRes = await runCliAsync(['proxy:set', `http://127.0.0.1:${cliProxyPort}`, '--path', fakeAsarPath], cliEnv);
     assert.equal(setRes.status, 0, setRes.stderr || setRes.stdout);
     const disRes = await runCliAsync(['proxy:disable', '--path', fakeAsarPath], cliEnv);
     assert.equal(disRes.status, 0, disRes.stderr || disRes.stdout);
-    const meterMainSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'lib', 'meter-main.js'),
-      'utf8'
-    );
+    const meterMainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
     const cliSrc = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
     const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
     assert.ok(!/configureDesktopLaunchEntries\(\s*\{\s*cdpEnabled:\s*true/.test(meterMainSrc));
     assert.ok(!/configureDesktopLaunchEntries\(\s*\{\s*cdpEnabled:\s*true/.test(cliSrc));
-    assert.ok(
-      !/onConfigureLauncher\(\s*\{\s*cdpEnabled,\s*proxySpec\s*\}\s*\)/.test(
-        liveHostSrc.slice(
-          liveHostSrc.indexOf("if (mod === 'proxy')"),
-          liveHostSrc.indexOf("if (req.url === '/runtime-info')")
-        )
-      )
-    );
+    assert.ok(!/onConfigureLauncher\(\s*\{\s*cdpEnabled,\s*proxySpec\s*\}\s*\)/.test(liveHostSrc.slice(liveHostSrc.indexOf("if (mod === 'proxy')"), liveHostSrc.indexOf("if (req.url === '/runtime-info')"))));
   } finally {
-    await new Promise((r) => cliMockProxy.close(r));
+    await new Promise(r => cliMockProxy.close(r));
     fs.rmSync(tmpCli, { recursive: true, force: true });
   }
 });
@@ -833,18 +711,10 @@ test('Windows HKCU Run login entry preserves origValue arguments across proxy en
     const fakeVbs = path.join(tmpDir, 'ag-context-meter-launch.vbs');
     const origRunValue = `"${fakeExe}" --hidden --profile=work --remote-debugging-port=9222`;
     const origSidecarRunValue = `"${fakeExe}" --minimized --flag=keep`;
-    fs.writeFileSync(
-      regStorePath,
-      JSON.stringify(
-        {
-          AntigravityWork: origRunValue,
-          AntigravitySidecar: origSidecarRunValue
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+    fs.writeFileSync(regStorePath, JSON.stringify({
+      AntigravityWork: origRunValue,
+      AntigravitySidecar: origSidecarRunValue
+    }, null, 2), 'utf8');
 
     const runMockedPs = ({ proxyEnable, cdpMode }) => {
       const baseScript = buildWindowsShortcutPatchPsScript();
@@ -884,31 +754,24 @@ function Set-ItemProperty {
   Microsoft.PowerShell.Management\\Set-ItemProperty -Path $Path -Name $Name -Value $Value
 }
 `;
-      const scoped =
-        mockPrelude +
-        '\n' +
-        scopeAndAssertIsolatedWindowsPatchPsScript(baseScript, {
-          scanDirReplacement: '# scanDirs intentionally empty in isolated mock registry test',
-          mockRunKey
-        });
-      const r = spawnSync(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
-        {
-          encoding: 'utf8',
-          windowsHide: true,
-          env: {
-            ...process.env,
-            AG_LAUNCHER_CDP_MODE: cdpMode,
-            AG_LAUNCHER_CDP_ENABLE: cdpMode === 'enable' ? '1' : '0',
-            AG_LAUNCHER_LEGACY_CDP_ENABLE: '0',
-            AG_LAUNCHER_PROXY_ENABLE: proxyEnable ? '1' : '0',
-            AG_LAUNCHER_PROXY_VBS: proxyEnable ? fakeVbs : '',
-            AG_LAUNCHER_RECORDS_PATH: recordsPath,
-            AG_LAUNCHER_TARGET_EXE: fakeExe
-          }
+      const scoped = mockPrelude + '\n' + scopeAndAssertIsolatedWindowsPatchPsScript(baseScript, {
+        scanDirReplacement: '# scanDirs intentionally empty in isolated mock registry test',
+        mockRunKey
+      });
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped], {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          ...process.env,
+          AG_LAUNCHER_CDP_MODE: cdpMode,
+          AG_LAUNCHER_CDP_ENABLE: cdpMode === 'enable' ? '1' : '0',
+          AG_LAUNCHER_LEGACY_CDP_ENABLE: '0',
+          AG_LAUNCHER_PROXY_ENABLE: proxyEnable ? '1' : '0',
+          AG_LAUNCHER_PROXY_VBS: proxyEnable ? fakeVbs : '',
+          AG_LAUNCHER_RECORDS_PATH: recordsPath,
+          AG_LAUNCHER_TARGET_EXE: fakeExe
         }
-      );
+      });
       assert.equal(r.status, 0, r.stderr || r.stdout);
       return JSON.parse(r.stdout.trim());
     };
@@ -1020,10 +883,7 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     trackSlowSocket(res.socket);
     const t = setTimeout(() => {
       slowTimers.delete(t);
-      try {
-        res.writeHead(204);
-        res.end();
-      } catch {}
+      try { res.writeHead(204); res.end(); } catch { }
     }, 6000);
     t.unref();
     slowTimers.add(t);
@@ -1036,7 +896,7 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
       try {
         clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
         clientSocket.end();
-      } catch {}
+      } catch { }
     }, 6000);
     t.unref();
     slowTimers.add(t);
@@ -1069,9 +929,7 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     if (req.headers['proxy-authorization'] === expectedAuthHeader) {
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     } else {
-      clientSocket.write(
-        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="proxy"\r\n\r\n'
-      );
+      clientSocket.write('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="proxy"\r\n\r\n');
     }
     clientSocket.end();
   });
@@ -1098,14 +956,12 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     initialCfg.modules.proxy.proxyUrl = 'http://127.0.0.1:7897';
     saveModulesConfig(initialCfg);
 
-    liveSrv = http.createServer(
-      createLiveRequestHandler({
-        secret: 'test-token-225',
-        getAllowedOrigins: () => ['http://127.0.0.1:41000'],
-        nativeSidecarMode: true,
-        onConfigureLauncher: async (spec) => ({ ok: true, spec })
-      })
-    );
+    liveSrv = http.createServer(createLiveRequestHandler({
+      secret: 'test-token-225',
+      getAllowedOrigins: () => ['http://127.0.0.1:41000'],
+      nativeSidecarMode: true,
+      onConfigureLauncher: async (spec) => ({ ok: true, spec })
+    }));
     await new Promise((r) => liveSrv.listen(0, '127.0.0.1', r));
     const livePort = liveSrv.address().port;
 
@@ -1117,19 +973,13 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
       assert.ok(!s.includes(ENC_WRONG), 'response must not leak encoded wrong password');
     };
 
-    const socksNoAuth = await testProxyHealth(`socks5://127.0.0.1:${socksPort}`, {
-      connectOnly: true,
-      timeout: 1500
-    });
+    const socksNoAuth = await testProxyHealth(`socks5://127.0.0.1:${socksPort}`, { connectOnly: true, timeout: 1500 });
     assert.equal(socksNoAuth.proxyReachable, true);
     assert.equal(socksNoAuth.authFailed, true);
     assert.equal(socksNoAuth.errorCode, 'proxy_auth_required');
 
     const socksWrongUrl = `socks5://${ENC_USER}:${ENC_WRONG}@127.0.0.1:${socksPort}`;
-    const socksWrongProbe = await testProxyHealth(socksWrongUrl, {
-      connectOnly: true,
-      timeout: 1500
-    });
+    const socksWrongProbe = await testProxyHealth(socksWrongUrl, { connectOnly: true, timeout: 1500 });
     assert.equal(socksWrongProbe.proxyReachable, true);
     assert.equal(socksWrongProbe.authFailed, true);
     assert.equal(socksWrongProbe.errorCode, 'proxy_auth_failed');
@@ -1163,10 +1013,7 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     assertNoPasswordLeak(socksOkEnable);
     assert.equal(loadModulesConfig().modules.proxy.enabled, true);
 
-    const slowProbe = await testProxyHealth(`http://127.0.0.1:${slowPort}`, {
-      connectOnly: true,
-      timeout: 400
-    });
+    const slowProbe = await testProxyHealth(`http://127.0.0.1:${slowPort}`, { connectOnly: true, timeout: 400 });
     assert.equal(slowProbe.proxyReachable, true);
     assert.equal(slowProbe.upstreamSlow, true);
     assert.equal(slowProbe.warningCode, 'proxy_upstream_slow');
@@ -1180,10 +1027,7 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     assert.equal(slowEnable.warningCode, 'proxy_upstream_slow');
     assert.match(slowEnable.messageCode, /^proxy_enabled_upstream_slow_/);
 
-    const badGwProbe = await testProxyHealth(`http://127.0.0.1:${badGwPort}`, {
-      connectOnly: true,
-      timeout: 1500
-    });
+    const badGwProbe = await testProxyHealth(`http://127.0.0.1:${badGwPort}`, { connectOnly: true, timeout: 1500 });
     assert.equal(badGwProbe.proxyReachable, true);
     assert.equal(badGwProbe.upstreamError, true);
     assert.equal(badGwProbe.httpStatus, 502);
@@ -1198,28 +1042,19 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     assert.equal(badGwEnable.warningCode, 'proxy_upstream_unreachable');
     assert.match(badGwEnable.messageCode, /^proxy_enabled_upstream_unreachable_/);
 
-    const h407NoCred = await testProxyHealth(`http://127.0.0.1:${auth407Port}`, {
-      connectOnly: true,
-      timeout: 1500
-    });
+    const h407NoCred = await testProxyHealth(`http://127.0.0.1:${auth407Port}`, { connectOnly: true, timeout: 1500 });
     assert.equal(h407NoCred.proxyReachable, true);
     assert.equal(h407NoCred.authFailed, true);
     assert.equal(h407NoCred.httpStatus, 407);
     assert.equal(h407NoCred.errorCode, 'proxy_auth_required');
 
-    const h407Wrong = await testProxyHealth(
-      `http://${ENC_USER}:${ENC_WRONG}@127.0.0.1:${auth407Port}`,
-      { connectOnly: true, timeout: 1500 }
-    );
+    const h407Wrong = await testProxyHealth(`http://${ENC_USER}:${ENC_WRONG}@127.0.0.1:${auth407Port}`, { connectOnly: true, timeout: 1500 });
     assert.equal(h407Wrong.authFailed, true);
     assert.equal(h407Wrong.httpStatus, 407);
     assert.equal(h407Wrong.errorCode, 'proxy_auth_failed');
     assertNoPasswordLeak(h407Wrong);
 
-    const h407Ok = await testProxyHealth(
-      `http://${ENC_USER}:${ENC_PASS}@127.0.0.1:${auth407Port}`,
-      { timeout: 1500 }
-    );
+    const h407Ok = await testProxyHealth(`http://${ENC_USER}:${ENC_PASS}@127.0.0.1:${auth407Port}`, { timeout: 1500 });
     assert.equal(h407Ok.proxyReachable, true);
     assert.equal(h407Ok.internetReachable, true);
     assert.equal(h407Ok.authFailed, false);
@@ -1250,21 +1085,15 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
     for (const t of slowTimers) clearTimeout(t);
     slowTimers.clear();
     for (const s of slowSockets) {
-      try {
-        s.destroy();
-      } catch {}
+      try { s.destroy(); } catch { }
     }
     slowSockets.clear();
     if (liveSrv) {
-      try {
-        liveSrv.closeAllConnections?.();
-      } catch {}
+      try { liveSrv.closeAllConnections?.(); } catch { }
       await new Promise((r) => liveSrv.close(r));
     }
     for (const srv of [slowProxySrv, badGwSrv, auth407Srv, plainHttpSrv]) {
-      try {
-        srv.closeAllConnections?.();
-      } catch {}
+      try { srv.closeAllConnections?.(); } catch { }
     }
     await Promise.all([
       new Promise((r) => socksAuthSrv.close(r)),
@@ -1273,10 +1102,8 @@ test('proxy health check supports SOCKS5 auth, slow/502 upstream, 407, closed po
       new Promise((r) => auth407Srv.close(r)),
       new Promise((r) => plainHttpSrv.close(r))
     ]);
-    if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
-    else delete process.env.AG_METER_STATE_DIR;
-    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode;
-    else delete process.env.AG_METER_TEST_MODE;
+    if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir; else delete process.env.AG_METER_STATE_DIR;
+    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode; else delete process.env.AG_METER_TEST_MODE;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
@@ -1286,10 +1113,7 @@ test('all 20 panel languages localize every proxy status code without Chinese le
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
   const localesDir = path.join(__dirname, '..', 'src', 'renderer', 'locales');
 
-  assert.ok(
-    !/监听\|No-TUN\|完全退出/.test(mainSrc),
-    'main.js must not branch proxy feedback on Chinese regex'
-  );
+  assert.ok(!/监听\|No-TUN\|完全退出/.test(mainSrc), 'main.js must not branch proxy feedback on Chinese regex');
   assert.ok(!/连接测试通过/.test(mainSrc), 'main.js must not match Chinese proxy success strings');
 
   const extraBundles = {};
@@ -1317,13 +1141,9 @@ test('all 20 panel languages localize every proxy status code without Chinese le
   };
   sandbox.globalThis = sandbox;
   sandbox.window.globalThis = sandbox;
-  vm.runInNewContext(
-    `${i18nSrc}\n;globalThis.__exports = { PANEL_LANGUAGES, PROXY_STATUS_CODE_KEY_MAP, formatProxyStatusMessage, tForLang };`,
-    sandbox
-  );
+  vm.runInNewContext(`${i18nSrc}\n;globalThis.__exports = { PANEL_LANGUAGES, PROXY_STATUS_CODE_KEY_MAP, formatProxyStatusMessage, tForLang };`, sandbox);
 
-  const { PANEL_LANGUAGES, PROXY_STATUS_CODE_KEY_MAP, formatProxyStatusMessage, tForLang } =
-    sandbox.__exports;
+  const { PANEL_LANGUAGES, PROXY_STATUS_CODE_KEY_MAP, formatProxyStatusMessage, tForLang } = sandbox.__exports;
   assert.equal(PANEL_LANGUAGES.length, 21);
 
   const samplePayloads = Object.keys(PROXY_STATUS_CODE_KEY_MAP).map((code) => ({
@@ -1353,36 +1173,19 @@ test('all 20 panel languages localize every proxy status code without Chinese le
     const authPortLabel = tForLang(lang, 'settings.proxy.resAuthFailed');
     assert.ok(authPortLabel && authPortLabel.length > 0, `empty resAuthFailed for ${lang}`);
     if (lang !== 'zh-CN' && lang !== 'zh-TW' && lang !== 'ja') {
-      assert.ok(
-        !hanRe.test(authPortLabel),
-        `unexpected Han characters in ${lang} settings.proxy.resAuthFailed: ${authPortLabel}`
-      );
+      assert.ok(!hanRe.test(authPortLabel), `unexpected Han characters in ${lang} settings.proxy.resAuthFailed: ${authPortLabel}`);
     } else if (lang === 'zh-TW' || lang === 'ja') {
-      assert.notEqual(
-        authPortLabel,
-        zhAuthPort,
-        `${lang} settings.proxy.resAuthFailed must not equal Simplified Chinese`
-      );
+      assert.notEqual(authPortLabel, zhAuthPort, `${lang} settings.proxy.resAuthFailed must not equal Simplified Chinese`);
     }
 
     for (const { code, payload } of samplePayloads) {
       const rendered = formatProxyStatusMessage(payload, '', lang);
       assert.ok(rendered && rendered.length > 0, `empty message for ${lang} / ${code}`);
-      assert.ok(
-        !/\{(?:endpoint|url|suggested|sysProxy)\}/.test(rendered),
-        `unreplaced placeholder in ${lang} / ${code}: ${rendered}`
-      );
+      assert.ok(!/\{(?:endpoint|url|suggested|sysProxy)\}/.test(rendered), `unreplaced placeholder in ${lang} / ${code}: ${rendered}`);
       if (lang !== 'zh-CN' && lang !== 'zh-TW' && lang !== 'ja') {
-        assert.ok(
-          !hanRe.test(rendered),
-          `unexpected Han characters in ${lang} / ${code}: ${rendered}`
-        );
+        assert.ok(!hanRe.test(rendered), `unexpected Han characters in ${lang} / ${code}: ${rendered}`);
       } else if (lang === 'zh-TW' || lang === 'ja') {
-        assert.notEqual(
-          rendered,
-          zhOutputs.get(code),
-          `${lang} / ${code} must not fall back to Simplified Chinese: ${rendered}`
-        );
+        assert.notEqual(rendered, zhOutputs.get(code), `${lang} / ${code} must not fall back to Simplified Chinese: ${rendered}`);
       }
     }
   }
@@ -1418,10 +1221,7 @@ test('mode switches followed by proxy modify/disable preserve final launch args 
       } else if (ch === '"' || ch === "'") {
         quote = ch;
       } else if (/\s/.test(ch)) {
-        if (cur) {
-          out.push(cur);
-          cur = '';
-        }
+        if (cur) { out.push(cur); cur = ''; }
       } else {
         cur += ch;
       }
@@ -1443,40 +1243,27 @@ test('mode switches followed by proxy modify/disable preserve final launch args 
   if (process.platform === 'win32') {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cdp-matrix-win-'));
     const spawnProbePath = path.join(tmpRoot, 'capture-spawn-loader.mjs');
-    fs.writeFileSync(
-      spawnProbePath,
-      [
-        "import { registerHooks } from 'node:module';",
-        'registerHooks({',
-        '  load(url, context, nextLoad) {',
-        "    if (url === 'node:child_process') {",
-        '      return {',
-        "        format: 'module',",
-        '        shortCircuit: true,',
-        "        source: `export function spawn(cmd, args, opts) { process.stdout.write(JSON.stringify({ cmd, args, proxyEnv: opts?.env?.HTTP_PROXY || '' })); return { unref() {} }; } export function spawnSync() { return { status: 0, stdout: '', stderr: '' }; }`",
-        '      };',
-        '    }',
-        '    return nextLoad(url, context);',
-        '  }',
-        '});'
-      ].join('\n'),
-      'utf8'
-    );
+    fs.writeFileSync(spawnProbePath, [
+      "import { registerHooks } from 'node:module';",
+      "registerHooks({",
+      "  load(url, context, nextLoad) {",
+      "    if (url === 'node:child_process') {",
+      "      return {",
+      "        format: 'module',",
+      "        shortCircuit: true,",
+      "        source: `export function spawn(cmd, args, opts) { process.stdout.write(JSON.stringify({ cmd, args, proxyEnv: opts?.env?.HTTP_PROXY || '' })); return { unref() {} }; } export function spawnSync() { return { status: 0, stdout: '', stderr: '' }; }`",
+      "      };",
+      "    }",
+      "    return nextLoad(url, context);",
+      "  }",
+      "});"
+    ].join('\n'), 'utf8');
 
     const runRunnerCapture = (runnerPath, passArgs) => {
-      const r = spawnSync(
-        process.execPath,
-        [
-          '--import',
-          require('node:url').pathToFileURL(spawnProbePath).href,
-          runnerPath,
-          ...passArgs
-        ],
-        {
-          encoding: 'utf8',
-          windowsHide: true
-        }
-      );
+      const r = spawnSync(process.execPath, ['--import', require('node:url').pathToFileURL(spawnProbePath).href, runnerPath, ...passArgs], {
+        encoding: 'utf8',
+        windowsHide: true
+      });
       assert.equal(r.status, 0, `runner capture failed: ${r.stderr || r.stdout}`);
       return JSON.parse(r.stdout.trim());
     };
@@ -1498,33 +1285,19 @@ test('mode switches followed by proxy modify/disable preserve final launch args 
         `$sc.Arguments = '${String(initArgs || '').replace(/'/g, "''")}'`,
         '$sc.Save()'
       ].join('\n');
-      const mk = spawnSync(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', createPs],
-        {
-          encoding: 'utf8',
-          windowsHide: true
-        }
-      );
+      const mk = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', createPs], {
+        encoding: 'utf8',
+        windowsHide: true
+      });
       assert.equal(mk.status, 0, mk.stderr);
       const origRunCmd = initArgs ? `"${fakeExe}" ${initArgs}` : `"${fakeExe}"`;
-      fs.writeFileSync(
-        regStorePath,
-        JSON.stringify({ AntigravityLogin: origRunCmd }, null, 2),
-        'utf8'
-      );
+      fs.writeFileSync(regStorePath, JSON.stringify({ AntigravityLogin: origRunCmd }, null, 2), 'utf8');
 
       const readLnk = () => {
-        const r = spawnSync(
-          'powershell.exe',
-          [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            `$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('${lnkPath.replace(/'/g, "''")}'); @{ target=$sc.TargetPath; args=$sc.Arguments } | ConvertTo-Json -Compress`
-          ],
-          { encoding: 'utf8', windowsHide: true }
-        );
+        const r = spawnSync('powershell.exe', [
+          '-NoProfile', '-NonInteractive', '-Command',
+          `$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('${lnkPath.replace(/'/g, "''")}'); @{ target=$sc.TargetPath; args=$sc.Arguments } | ConvertTo-Json -Compress`
+        ], { encoding: 'utf8', windowsHide: true });
         assert.equal(r.status, 0, r.stderr);
         return JSON.parse(r.stdout.trim());
       };
@@ -1573,22 +1346,15 @@ function Set-ItemProperty {
   Microsoft.PowerShell.Management\\Set-ItemProperty -Path $Path -Name $Name -Value $Value
 }
 `;
-            const scoped =
-              mockPrelude +
-              '\n' +
-              scopeAndAssertIsolatedWindowsPatchPsScript(psScript, {
-                scanDirReplacement: `Add-ScanDir '${lnkDir.replace(/'/g, "''")}' $false $false`,
-                mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_Mock_Run'
-              });
-            const execRes = spawnSync(
-              'powershell.exe',
-              ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
-              {
-                encoding: 'utf8',
-                windowsHide: true,
-                env: psEnv
-              }
-            );
+            const scoped = mockPrelude + '\n' + scopeAndAssertIsolatedWindowsPatchPsScript(psScript, {
+              scanDirReplacement: `Add-ScanDir '${lnkDir.replace(/'/g, "''")}' $false $false`,
+              mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_Mock_Run'
+            });
+            const execRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped], {
+              encoding: 'utf8',
+              windowsHide: true,
+              env: psEnv
+            });
             assert.equal(execRes.status, 0, execRes.stderr || execRes.stdout);
             return execRes.stdout;
           }
@@ -1601,9 +1367,7 @@ function Set-ItemProperty {
         let lnkFinalArgs;
         if (lnk.target.toLowerCase().endsWith('wscript.exe')) {
           const tokens = tokenizeCmd(lnk.args);
-          const vbsIdx = tokens.findIndex((t) =>
-            t.toLowerCase().endsWith('ag-context-meter-launch.vbs')
-          );
+          const vbsIdx = tokens.findIndex(t => t.toLowerCase().endsWith('ag-context-meter-launch.vbs'));
           assert.ok(vbsIdx >= 0, `expected vbs in lnk args: ${lnk.args}`);
           const cap = runRunnerCapture(runnerPath, tokens.slice(vbsIdx + 1));
           assert.equal(cap.cmd.toLowerCase(), fakeExe.toLowerCase());
@@ -1618,9 +1382,7 @@ function Set-ItemProperty {
         let runFinalArgs;
         if (runVal.toLowerCase().includes('ag-context-meter-launch.vbs')) {
           const tokens = tokenizeCmd(runVal);
-          const vbsIdx = tokens.findIndex((t) =>
-            t.toLowerCase().endsWith('ag-context-meter-launch.vbs')
-          );
+          const vbsIdx = tokens.findIndex(t => t.toLowerCase().endsWith('ag-context-meter-launch.vbs'));
           assert.ok(vbsIdx >= 0, `expected vbs in Run value: ${runVal}`);
           const cap = runRunnerCapture(runnerPath, tokens.slice(vbsIdx + 1));
           assert.equal(cap.cmd.toLowerCase(), fakeExe.toLowerCase());
@@ -1643,38 +1405,19 @@ function Set-ItemProperty {
       assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq1 step1 lnk: ${st.lnkFinalArgs}`);
       assert.equal(hasProxyArg(st.lnkFinalArgs, proxyP1.proxyUrl), true);
       assert.equal(hasManagedCdp(st.runFinalArgs), true, `seq1 step1 run: ${st.runFinalArgs}`);
-      assert.ok(
-        st.runFinalArgs.includes('--user-flag=s1'),
-        `seq1 step1 run keeps user flag: ${st.runFinalArgs}`
-      );
+      assert.ok(st.runFinalArgs.includes('--user-flag=s1'), `seq1 step1 run keeps user flag: ${st.runFinalArgs}`);
 
       s1.applyStep('preserve', proxyP2);
       st = s1.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        true,
-        `seq1 modify lnk must keep CDP: ${st.lnkFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq1 modify lnk must keep CDP: ${st.lnkFinalArgs}`);
       assert.equal(hasProxyArg(st.lnkFinalArgs, proxyP2.proxyUrl), true);
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        true,
-        `seq1 modify run must keep CDP: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.runFinalArgs), true, `seq1 modify run must keep CDP: ${st.runFinalArgs}`);
       assert.equal(hasProxyArg(st.runFinalArgs, proxyP2.proxyUrl), true);
 
       s1.applyStep('preserve', proxyOff);
       st = s1.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        true,
-        `seq1 off lnk must keep CDP: ${st.lnkFinalArgs}`
-      );
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        true,
-        `seq1 off run must keep CDP: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq1 off lnk must keep CDP: ${st.lnkFinalArgs}`);
+      assert.equal(hasManagedCdp(st.runFinalArgs), true, `seq1 off run must keep CDP: ${st.runFinalArgs}`);
       assert.ok(st.runFinalArgs.includes('--user-flag=s1'));
 
       const s2 = createWinHarness('seq2', '--user-flag=s2');
@@ -1699,28 +1442,12 @@ function Set-ItemProperty {
       assert.equal(hasManagedCdp(st.runFinalArgs), false, `seq3 disable run: ${st.runFinalArgs}`);
       s3.applyStep('preserve', proxyP2);
       st = s3.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        false,
-        `seq3 modify lnk must stay disabled: ${st.lnkFinalArgs}`
-      );
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        false,
-        `seq3 modify run must stay disabled: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), false, `seq3 modify lnk must stay disabled: ${st.lnkFinalArgs}`);
+      assert.equal(hasManagedCdp(st.runFinalArgs), false, `seq3 modify run must stay disabled: ${st.runFinalArgs}`);
       s3.applyStep('preserve', proxyOff);
       st = s3.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        false,
-        `seq3 off lnk must stay disabled: ${st.lnkFinalArgs}`
-      );
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        false,
-        `seq3 off run must stay disabled: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), false, `seq3 off lnk must stay disabled: ${st.lnkFinalArgs}`);
+      assert.equal(hasManagedCdp(st.runFinalArgs), false, `seq3 off run must stay disabled: ${st.runFinalArgs}`);
 
       const s4 = createWinHarness('seq4', '--remote-debugging-port=0 --user-flag=s4');
       s4.applyStep('disable', proxyP1);
@@ -1730,28 +1457,12 @@ function Set-ItemProperty {
       s4.applyStep('enable', proxyP1);
       s4.applyStep('preserve', proxyP2);
       st = s4.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        true,
-        `seq4 modify lnk must stay enabled: ${st.lnkFinalArgs}`
-      );
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        true,
-        `seq4 modify run must stay enabled: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq4 modify lnk must stay enabled: ${st.lnkFinalArgs}`);
+      assert.equal(hasManagedCdp(st.runFinalArgs), true, `seq4 modify run must stay enabled: ${st.runFinalArgs}`);
       s4.applyStep('preserve', proxyOff);
       st = s4.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        true,
-        `seq4 off lnk must stay enabled: ${st.lnkFinalArgs}`
-      );
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        true,
-        `seq4 off run must stay enabled: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq4 off lnk must stay enabled: ${st.lnkFinalArgs}`);
+      assert.equal(hasManagedCdp(st.runFinalArgs), true, `seq4 off run must stay enabled: ${st.runFinalArgs}`);
 
       const s5 = createWinHarness('seq5', '--user-flag=legacy');
       s5.applyStep('enable', proxyP1);
@@ -1763,16 +1474,8 @@ function Set-ItemProperty {
       fs.writeFileSync(recFile5, JSON.stringify(rawRec5, null, 2), 'utf8');
       s5.applyStep('preserve', proxyP2);
       st = s5.resolveFinalLaunch();
-      assert.equal(
-        hasManagedCdp(st.lnkFinalArgs),
-        true,
-        `seq5 legacy modify lnk: ${st.lnkFinalArgs}`
-      );
-      assert.equal(
-        hasManagedCdp(st.runFinalArgs),
-        true,
-        `seq5 legacy modify run: ${st.runFinalArgs}`
-      );
+      assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq5 legacy modify lnk: ${st.lnkFinalArgs}`);
+      assert.equal(hasManagedCdp(st.runFinalArgs), true, `seq5 legacy modify run: ${st.runFinalArgs}`);
       s5.applyStep('preserve', proxyOff);
       st = s5.resolveFinalLaunch();
       assert.equal(hasManagedCdp(st.lnkFinalArgs), true, `seq5 legacy off lnk: ${st.lnkFinalArgs}`);
@@ -1780,11 +1483,7 @@ function Set-ItemProperty {
 
       const assertFixed9222 = (label, args) => {
         assert.equal(hasCustomCdp9222(args), true, `${label} lost port 9222: ${args}`);
-        assert.equal(
-          hasManagedCdp(args),
-          false,
-          `${label} must not add port 0 alongside 9222: ${args}`
-        );
+        assert.equal(hasManagedCdp(args), false, `${label} must not add port 0 alongside 9222: ${args}`);
         assert.ok(args.includes('--user-flag=fixed'), `${label} lost user flag: ${args}`);
       };
       const s6 = createWinHarness('seq6', '--remote-debugging-port=9222 --user-flag=fixed');
@@ -1817,37 +1516,30 @@ function Set-ItemProperty {
       const appDir = path.join(homeDir, '.local', 'share', 'applications');
       fs.mkdirSync(appDir, { recursive: true });
       const desktopPath = path.join(appDir, 'antigravity.desktop');
-      const execLine = initExecArgs
-        ? `/opt/Antigravity/antigravity ${initExecArgs} %U`
-        : '/opt/Antigravity/antigravity %U';
-      fs.writeFileSync(
-        desktopPath,
-        `[Desktop Entry]\nName=Antigravity\nExec=${execLine}\n`,
-        'utf8'
-      );
+      const execLine = initExecArgs ? `/opt/Antigravity/antigravity ${initExecArgs} %U` : '/opt/Antigravity/antigravity %U';
+      fs.writeFileSync(desktopPath, `[Desktop Entry]\nName=Antigravity\nExec=${execLine}\n`, 'utf8');
 
-      const applyStep = (cdpMode, proxySpec) =>
-        configureDesktopLaunchEntries({
-          platform: 'linux',
-          homeDir,
-          stateDir,
-          execPath: '/opt/Antigravity/antigravity',
-          cdpMode,
-          proxySpec,
-          allowInTest: true
-        });
+      const applyStep = (cdpMode, proxySpec) => configureDesktopLaunchEntries({
+        platform: 'linux',
+        homeDir,
+        stateDir,
+        execPath: '/opt/Antigravity/antigravity',
+        cdpMode,
+        proxySpec,
+        allowInTest: true
+      });
 
       const resolveFinalArgs = () => {
         const content = fs.readFileSync(desktopPath, 'utf8');
         const execMatch = content.match(/^Exec=(.+)$/m);
         assert.ok(execMatch, `missing Exec= in ${content}`);
-        const tokens = tokenizeCmd(execMatch[1]).filter((t) => t !== '%U' && t !== '%F');
+        const tokens = tokenizeCmd(execMatch[1]).filter(t => t !== '%U' && t !== '%F');
         const wrapperPath = path.join(stateDir, 'launchers', 'antigravity-context-meter-launch.sh');
         if (tokens[0] && tokens[0].includes('antigravity-context-meter-launch.sh')) {
           const wrapperRaw = fs.readFileSync(wrapperPath, 'utf8');
           const execSh = wrapperRaw.match(/^\s*exec\s+(.+)$/m);
           assert.ok(execSh, `missing exec in wrapper: ${wrapperRaw}`);
-          const wrapperTokens = tokenizeCmd(execSh[1]).filter((t) => t !== '$@');
+          const wrapperTokens = tokenizeCmd(execSh[1]).filter(t => t !== '$@');
           return [...wrapperTokens.slice(1), ...tokens.slice(1)];
         }
         return tokens.slice(1);
@@ -1858,25 +1550,13 @@ function Set-ItemProperty {
 
     const l1 = createLinHarness('seq1', '--ozone-platform=wayland');
     l1.applyStep('enable', proxyP1);
-    assert.equal(
-      hasManagedCdp(l1.resolveFinalArgs()),
-      true,
-      `lin seq1 step1: ${l1.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l1.resolveFinalArgs()), true, `lin seq1 step1: ${l1.resolveFinalArgs()}`);
     assert.equal(hasProxyArg(l1.resolveFinalArgs(), proxyP1.proxyUrl), true);
     l1.applyStep('preserve', proxyP2);
-    assert.equal(
-      hasManagedCdp(l1.resolveFinalArgs()),
-      true,
-      `lin seq1 modify: ${l1.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l1.resolveFinalArgs()), true, `lin seq1 modify: ${l1.resolveFinalArgs()}`);
     assert.equal(hasProxyArg(l1.resolveFinalArgs(), proxyP2.proxyUrl), true);
     l1.applyStep('preserve', proxyOff);
-    assert.equal(
-      hasManagedCdp(l1.resolveFinalArgs()),
-      true,
-      `lin seq1 off: ${l1.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l1.resolveFinalArgs()), true, `lin seq1 off: ${l1.resolveFinalArgs()}`);
     assert.ok(l1.resolveFinalArgs().includes('--ozone-platform=wayland'));
 
     const l2 = createLinHarness('seq2', '');
@@ -1884,91 +1564,39 @@ function Set-ItemProperty {
     l2.applyStep('preserve', proxyP1);
     l2.applyStep('enable', proxyP1);
     l2.applyStep('preserve', proxyP2);
-    assert.equal(
-      hasManagedCdp(l2.resolveFinalArgs()),
-      true,
-      `lin seq2 modify: ${l2.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l2.resolveFinalArgs()), true, `lin seq2 modify: ${l2.resolveFinalArgs()}`);
     l2.applyStep('preserve', proxyOff);
-    assert.equal(
-      hasManagedCdp(l2.resolveFinalArgs()),
-      true,
-      `lin seq2 off: ${l2.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l2.resolveFinalArgs()), true, `lin seq2 off: ${l2.resolveFinalArgs()}`);
 
     const l3 = createLinHarness('seq3', '--remote-debugging-port=0');
     l3.applyStep('enable', proxyP1);
     l3.applyStep('disable', proxyP1);
-    assert.equal(
-      hasManagedCdp(l3.resolveFinalArgs()),
-      false,
-      `lin seq3 disable: ${l3.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l3.resolveFinalArgs()), false, `lin seq3 disable: ${l3.resolveFinalArgs()}`);
     l3.applyStep('preserve', proxyP2);
-    assert.equal(
-      hasManagedCdp(l3.resolveFinalArgs()),
-      false,
-      `lin seq3 modify: ${l3.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l3.resolveFinalArgs()), false, `lin seq3 modify: ${l3.resolveFinalArgs()}`);
     l3.applyStep('preserve', proxyOff);
-    assert.equal(
-      hasManagedCdp(l3.resolveFinalArgs()),
-      false,
-      `lin seq3 off: ${l3.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l3.resolveFinalArgs()), false, `lin seq3 off: ${l3.resolveFinalArgs()}`);
 
     const l4 = createLinHarness('seq4', '--remote-debugging-port=0');
     l4.applyStep('disable', proxyP1);
-    assert.equal(
-      hasManagedCdp(l4.resolveFinalArgs()),
-      false,
-      `lin seq4 step1: ${l4.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l4.resolveFinalArgs()), false, `lin seq4 step1: ${l4.resolveFinalArgs()}`);
     l4.applyStep('enable', proxyP1);
     l4.applyStep('preserve', proxyP2);
-    assert.equal(
-      hasManagedCdp(l4.resolveFinalArgs()),
-      true,
-      `lin seq4 modify: ${l4.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l4.resolveFinalArgs()), true, `lin seq4 modify: ${l4.resolveFinalArgs()}`);
     l4.applyStep('preserve', proxyOff);
-    assert.equal(
-      hasManagedCdp(l4.resolveFinalArgs()),
-      true,
-      `lin seq4 off: ${l4.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l4.resolveFinalArgs()), true, `lin seq4 off: ${l4.resolveFinalArgs()}`);
 
     const l5 = createLinHarness('seq5', '');
     l5.applyStep('enable', proxyP1);
     const linRecPath = path.join(l5.stateDir, 'launchers', 'linux-desktop-records.json');
     const linWrapPath = path.join(l5.stateDir, 'launchers', 'antigravity-context-meter-launch.sh');
-    fs.writeFileSync(
-      linRecPath,
-      JSON.stringify({ [l5.desktopPath]: '/opt/Antigravity/antigravity %U' }, null, 2),
-      'utf8'
-    );
-    fs.writeFileSync(
-      l5.desktopPath,
-      `[Desktop Entry]\nName=Antigravity\nExec="${linWrapPath}" %U\n`,
-      'utf8'
-    );
-    fs.writeFileSync(
-      linWrapPath,
-      `#!/usr/bin/env sh\nexec '/opt/Antigravity/antigravity' --remote-debugging-port=0 --proxy-server='${proxyP1.proxyUrl}' "$@"\n`,
-      'utf8'
-    );
+    fs.writeFileSync(linRecPath, JSON.stringify({ [l5.desktopPath]: '/opt/Antigravity/antigravity %U' }, null, 2), 'utf8');
+    fs.writeFileSync(l5.desktopPath, `[Desktop Entry]\nName=Antigravity\nExec="${linWrapPath}" %U\n`, 'utf8');
+    fs.writeFileSync(linWrapPath, `#!/usr/bin/env sh\nexec '/opt/Antigravity/antigravity' --remote-debugging-port=0 --proxy-server='${proxyP1.proxyUrl}' "$@"\n`, 'utf8');
     l5.applyStep('preserve', proxyP2);
-    assert.equal(
-      hasManagedCdp(l5.resolveFinalArgs()),
-      true,
-      `lin seq5 legacy modify: ${l5.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l5.resolveFinalArgs()), true, `lin seq5 legacy modify: ${l5.resolveFinalArgs()}`);
     l5.applyStep('preserve', proxyOff);
-    assert.equal(
-      hasManagedCdp(l5.resolveFinalArgs()),
-      true,
-      `lin seq5 legacy off: ${l5.resolveFinalArgs()}`
-    );
+    assert.equal(hasManagedCdp(l5.resolveFinalArgs()), true, `lin seq5 legacy off: ${l5.resolveFinalArgs()}`);
 
     const l6 = createLinHarness('seq6', '--remote-debugging-port=9222 --ozone-platform=wayland');
     for (const [stepName, mode, spec] of [
@@ -1983,10 +1611,7 @@ function Set-ItemProperty {
       const args = l6.resolveFinalArgs();
       assert.equal(hasCustomCdp9222(args), true, `lin6 ${stepName} lost 9222: ${args}`);
       assert.equal(hasManagedCdp(args), false, `lin6 ${stepName} added 0: ${args}`);
-      assert.ok(
-        args.includes('--ozone-platform=wayland'),
-        `lin6 ${stepName} lost wayland: ${args}`
-      );
+      assert.ok(args.includes('--ozone-platform=wayland'), `lin6 ${stepName} lost wayland: ${args}`);
     }
   } finally {
     fs.rmSync(tmpLin, { recursive: true, force: true });
@@ -1998,30 +1623,23 @@ function Set-ItemProperty {
       const homeDir = path.join(tmpMac, caseName);
       const stateDir = path.join(homeDir, 'state');
       const macDir = path.join(homeDir, 'Applications');
-      const applyStep = (cdpMode, proxySpec) =>
-        configureDesktopLaunchEntries({
-          platform: 'darwin',
-          homeDir,
-          stateDir,
-          macLauncherDir: macDir,
-          cdpMode,
-          proxySpec,
-          allowInTest: true,
-          sign: false
-        });
+      const applyStep = (cdpMode, proxySpec) => configureDesktopLaunchEntries({
+        platform: 'darwin',
+        homeDir,
+        stateDir,
+        macLauncherDir: macDir,
+        cdpMode,
+        proxySpec,
+        allowInTest: true,
+        sign: false
+      });
       const resolveFinalArgs = () => {
-        const scriptPath = path.join(
-          macDir,
-          'Antigravity (Context Viewer).app',
-          'Contents',
-          'MacOS',
-          'launch'
-        );
+        const scriptPath = path.join(macDir, 'Antigravity (Context Viewer).app', 'Contents', 'MacOS', 'launch');
         if (!fs.existsSync(scriptPath)) return null;
         const raw = fs.readFileSync(scriptPath, 'utf8');
         const m = raw.match(/^\s*exec\s+"\$TARGET_BIN"\s*(.*)$/m);
         assert.ok(m, `missing exec in mac launch: ${raw}`);
-        return tokenizeCmd(m[1]).filter((t) => t !== '$@');
+        return tokenizeCmd(m[1]).filter(t => t !== '$@');
       };
       return { applyStep, resolveFinalArgs };
     };
@@ -2076,13 +1694,11 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     if (req.headers['proxy-authorization'] === expectedAuth) {
       sock.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     } else {
-      sock.write(
-        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="fast"\r\n\r\n'
-      );
+      sock.write('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="fast"\r\n\r\n');
     }
     sock.end();
   });
-  await new Promise((r) => fastAuthSrv.listen(0, '127.0.0.1', r));
+  await new Promise(r => fastAuthSrv.listen(0, '127.0.0.1', r));
   const fastPort = fastAuthSrv.address().port;
 
   const slowTimers = new Set();
@@ -2091,10 +1707,7 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     if (res.socket) slowSockets.add(res.socket);
     const t = setTimeout(() => {
       slowTimers.delete(t);
-      try {
-        res.writeHead(204);
-        res.end();
-      } catch {}
+      try { res.writeHead(204); res.end(); } catch { }
     }, 5000);
     t.unref();
     slowTimers.add(t);
@@ -2103,15 +1716,12 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     slowSockets.add(sock);
     const t = setTimeout(() => {
       slowTimers.delete(t);
-      try {
-        sock.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-        sock.end();
-      } catch {}
+      try { sock.write('HTTP/1.1 200 Connection Established\r\n\r\n'); sock.end(); } catch { }
     }, 5000);
     t.unref();
     slowTimers.add(t);
   });
-  await new Promise((r) => slowAuthSrv.listen(0, '127.0.0.1', r));
+  await new Promise(r => slowAuthSrv.listen(0, '127.0.0.1', r));
   const slowPort = slowAuthSrv.address().port;
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-auth-limit-'));
@@ -2144,23 +1754,18 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     assert.equal(slowProbe.proxyReachable, true);
     assert.equal(slowProbe.upstreamSlow, true);
     assert.equal(slowProbe.warningCode, 'proxy_upstream_slow');
-    assert.deepEqual(slowProbe.warningCodes, [
-      'proxy_upstream_slow',
-      'proxy_auth_chromium_unsupported'
-    ]);
+    assert.deepEqual(slowProbe.warningCodes, ['proxy_upstream_slow', 'proxy_auth_chromium_unsupported']);
     assert.match(slowProbe.warning, /响应较慢/);
     assert.match(slowProbe.warning, /不支持带用户名和密码/);
     assertNoLeak(slowProbe);
 
-    liveSrv = http.createServer(
-      createLiveRequestHandler({
-        secret: 'test-token-225',
-        getAllowedOrigins: () => ['http://127.0.0.1:41000'],
-        nativeSidecarMode: true,
-        onConfigureLauncher: async (spec) => ({ ok: true, spec })
-      })
-    );
-    await new Promise((r) => liveSrv.listen(0, '127.0.0.1', r));
+    liveSrv = http.createServer(createLiveRequestHandler({
+      secret: 'test-token-225',
+      getAllowedOrigins: () => ['http://127.0.0.1:41000'],
+      nativeSidecarMode: true,
+      onConfigureLauncher: async (spec) => ({ ok: true, spec })
+    }));
+    await new Promise(r => liveSrv.listen(0, '127.0.0.1', r));
     const livePort = liveSrv.address().port;
 
     const enRes = await postJson(livePort, '/toggle-module', {
@@ -2169,10 +1774,7 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
       opts: { proxyUrl: fastUrl }
     });
     assert.equal(enRes.ok, true);
-    assert.ok(
-      Array.isArray(enRes.warningCodes) &&
-        enRes.warningCodes.includes('proxy_auth_chromium_unsupported')
-    );
+    assert.ok(Array.isArray(enRes.warningCodes) && enRes.warningCodes.includes('proxy_auth_chromium_unsupported'));
     assert.match(enRes.message, /不支持带用户名和密码/);
     assertNoLeak(enRes);
 
@@ -2183,34 +1785,13 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     });
     assert.equal(modRes.ok, true);
     assert.equal(modRes.warningCode, 'proxy_upstream_slow');
-    assert.deepEqual(modRes.warningCodes, [
-      'proxy_upstream_slow',
-      'proxy_auth_chromium_unsupported'
-    ]);
+    assert.deepEqual(modRes.warningCodes, ['proxy_upstream_slow', 'proxy_auth_chromium_unsupported']);
     assert.match(modRes.message, /响应较慢/);
     assert.match(modRes.message, /不支持带用户名和密码/);
     assertNoLeak(modRes);
 
-    const i18nSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
-      'utf8'
-    );
-    const sandbox = {
-      window: { __AG_LOCALE_BUNDLES__: {} },
-      globalThis: {},
-      console,
-      Intl,
-      URL,
-      Object,
-      Array,
-      Map,
-      Set,
-      RegExp,
-      String,
-      Number,
-      Boolean,
-      Math
-    };
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
+    const sandbox = { window: { __AG_LOCALE_BUNDLES__: {} }, globalThis: {}, console, Intl, URL, Object, Array, Map, Set, RegExp, String, Number, Boolean, Math };
     sandbox.globalThis = sandbox;
     sandbox.window.globalThis = sandbox;
     vm.runInNewContext(`${i18nSrc}\n;globalThis.__fmt = formatProxyStatusMessage;`, sandbox);
@@ -2221,24 +1802,19 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     assert.match(enCombined, /responding slowly/i);
     assert.match(enCombined, /does not support proxy URLs with a username or password/i);
 
-    const runCli = (cliArgs) =>
-      new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [path.join(__dirname, '..', 'cli.js'), ...cliArgs], {
-          cwd: path.resolve(__dirname, '..'),
-          windowsHide: true,
-          env: { ...process.env, AG_METER_STATE_DIR: tmpDir, AG_METER_TEST_MODE: '1' }
-        });
-        let stdout = '';
-        let stderr = '';
-        child.stdout.on('data', (d) => {
-          stdout += d.toString();
-        });
-        child.stderr.on('data', (d) => {
-          stderr += d.toString();
-        });
-        child.on('error', reject);
-        child.on('close', (status) => resolve({ status, stdout, stderr }));
+    const runCli = (cliArgs) => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [path.join(__dirname, '..', 'cli.js'), ...cliArgs], {
+        cwd: path.resolve(__dirname, '..'),
+        windowsHide: true,
+        env: { ...process.env, AG_METER_STATE_DIR: tmpDir, AG_METER_TEST_MODE: '1' }
       });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', d => { stdout += d.toString(); });
+      child.stderr.on('data', d => { stderr += d.toString(); });
+      child.on('error', reject);
+      child.on('close', status => resolve({ status, stdout, stderr }));
+    });
     const fakeAsar = path.join(tmpDir, 'no-asar', 'app.asar');
     const cliEn = await runCli(['proxy:enable', '--path', fakeAsar, '--proxy-url', fastUrl]);
     assert.equal(cliEn.status, 0, cliEn.stderr || cliEn.stdout);
@@ -2257,31 +1833,16 @@ test('authenticated proxy emits desktop-window limitation warning across probe, 
     assertNoLeak(cliTest.stdout + cliTest.stderr);
   } finally {
     for (const t of slowTimers) clearTimeout(t);
-    for (const s of slowSockets) {
-      try {
-        s.destroy();
-      } catch {}
-    }
-    if (liveSrv) {
-      try {
-        liveSrv.closeAllConnections?.();
-      } catch {}
-      await new Promise((r) => liveSrv.close(r));
-    }
-    try {
-      fastAuthSrv.closeAllConnections?.();
-    } catch {}
-    try {
-      slowAuthSrv.closeAllConnections?.();
-    } catch {}
+    for (const s of slowSockets) { try { s.destroy(); } catch { } }
+    if (liveSrv) { try { liveSrv.closeAllConnections?.(); } catch { } await new Promise(r => liveSrv.close(r)); }
+    try { fastAuthSrv.closeAllConnections?.(); } catch { }
+    try { slowAuthSrv.closeAllConnections?.(); } catch { }
     await Promise.all([
-      new Promise((r) => fastAuthSrv.close(r)),
-      new Promise((r) => slowAuthSrv.close(r))
+      new Promise(r => fastAuthSrv.close(r)),
+      new Promise(r => slowAuthSrv.close(r))
     ]);
-    if (prevState !== undefined) process.env.AG_METER_STATE_DIR = prevState;
-    else delete process.env.AG_METER_STATE_DIR;
-    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode;
-    else delete process.env.AG_METER_TEST_MODE;
+    if (prevState !== undefined) process.env.AG_METER_STATE_DIR = prevState; else delete process.env.AG_METER_STATE_DIR;
+    if (prevTestMode !== undefined) process.env.AG_METER_TEST_MODE = prevTestMode; else delete process.env.AG_METER_TEST_MODE;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

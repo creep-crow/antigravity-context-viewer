@@ -17,21 +17,10 @@ test('fix193b-renderer-1: typing-prediction-fx 默认星尘粒子开启下聚焦
   const noop = () => {};
   const grad = { addColorStop: noop };
   const mockCtx2d = {
-    save: noop,
-    restore: noop,
-    clearRect: noop,
-    setTransform: noop,
-    translate: noop,
-    scale: noop,
-    beginPath: noop,
-    closePath: noop,
-    moveTo: noop,
-    lineTo: noop,
-    arc: noop,
-    fill: noop,
-    stroke: noop,
-    fillRect: noop,
-    roundRect: noop,
+    save: noop, restore: noop, clearRect: noop, setTransform: noop,
+    translate: noop, scale: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop,
+    arc: noop, fill: noop, stroke: noop, fillRect: noop, roundRect: noop,
     createRadialGradient: () => grad,
     createLinearGradient: () => grad
   };
@@ -50,43 +39,22 @@ test('fix193b-renderer-1: typing-prediction-fx 默认星尘粒子开启下聚焦
       isConnected: true,
       parentElement: null,
       textContent: '',
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
-      appendChild(c) {
-        c.parentElement = this;
-        this.children.push(c);
-        return c;
-      },
-      remove() {
-        this.isConnected = false;
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      removeAttribute(k) { attrs.delete(k); },
+      appendChild(c) { c.parentElement = this; this.children.push(c); return c; },
+      remove() { this.isConnected = false; },
       addEventListener(ev, fn) {
         if (!listeners.has(ev)) listeners.set(ev, new Set());
         listeners.get(ev).add(fn);
       },
-      removeEventListener(ev, fn) {
-        listeners.get(ev)?.delete(fn);
-      },
+      removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
       dispatchEvent(ev) {
-        for (const fn of listeners.get(ev.type) || []) fn(ev);
+        for (const fn of (listeners.get(ev.type) || [])) fn(ev);
       },
       querySelectorAll: () => [],
       querySelector: () => null,
-      getBoundingClientRect: () => ({
-        left: 40,
-        top: 100,
-        right: 640,
-        bottom: 200,
-        width: 600,
-        height: 100
-      }),
+      getBoundingClientRect: () => ({ left: 40, top: 100, right: 640, bottom: 200, width: 600, height: 100 }),
       getContext: (type) => (type === '2d' ? mockCtx2d : null),
       contains: (n) => n === this
     };
@@ -114,9 +82,7 @@ test('fix193b-renderer-1: typing-prediction-fx 默认星尘粒子开启下聚焦
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      docListeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
     getSelection: () => ({
       rangeCount: 1,
       isCollapsed: true,
@@ -125,17 +91,8 @@ test('fix193b-renderer-1: typing-prediction-fx 默认星尘粒子开启下聚焦
         collapsed: true,
         startContainer: editorEl,
         startOffset: 0,
-        getClientRects: () => [
-          { left: 80, top: 120, right: 80, bottom: 140, width: 0, height: 20 }
-        ],
-        getBoundingClientRect: () => ({
-          left: 80,
-          top: 120,
-          right: 80,
-          bottom: 140,
-          width: 0,
-          height: 20
-        })
+        getClientRects: () => [{ left: 80, top: 120, right: 80, bottom: 140, width: 0, height: 20 }],
+        getBoundingClientRect: () => ({ left: 80, top: 120, right: 80, bottom: 140, width: 0, height: 20 })
       })
     })
   };
@@ -152,25 +109,14 @@ test('fix193b-renderer-1: typing-prediction-fx 默认星尘粒子开启下聚焦
       rafQueue.set(id, fn);
       return id;
     },
-    cancelAnimationFrame: (id) => {
-      rafQueue.delete(id);
-    },
+    cancelAnimationFrame: (id) => { rafQueue.delete(id); },
     setTimeout: (fn) => {
       const id = nextRafId++;
       rafQueue.set(id, () => fn());
       return id;
     },
-    clearTimeout: (id) => {
-      rafQueue.delete(id);
-    },
-    getComputedStyle: () => ({
-      fontSize: '14px',
-      lineHeight: '21px',
-      fontFamily: 'sans-serif',
-      paddingLeft: '8px',
-      paddingTop: '8px',
-      position: 'relative'
-    }),
+    clearTimeout: (id) => { rafQueue.delete(id); },
+    getComputedStyle: () => ({ fontSize: '14px', lineHeight: '21px', fontFamily: 'sans-serif', paddingLeft: '8px', paddingTop: '8px', position: 'relative' }),
     addEventListener: noop,
     removeEventListener: noop
   };
@@ -208,10 +154,7 @@ test('fix193b-renderer-1: typing-prediction-fx 默认星尘粒子开启下聚焦
 });
 
 test('fix193b-renderer-2: composer-glow 连续渲染多帧不得对未变化的 data-theme/data-anim-state 重复 setAttribute', () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'composer-glow.js'),
-    'utf8'
-  );
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'composer-glow.js'), 'utf8');
   assert.match(
     src,
     /getAttribute(?:\?\.)?\(['"]data-theme['"]\)\s*!==|lastThemeAttr/,
@@ -247,10 +190,7 @@ test('fix193b-renderer-3: main.js 状态栏空闲圆点恢复轻呼吸并在 30 
 });
 
 test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏空闲圆点共用同一套 30s 休眠、交互即时恢复与窗口隐藏暂停', () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'composer-glow.js'),
-    'utf8'
-  );
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'composer-glow.js'), 'utf8');
   assert.doesNotMatch(
     src,
     /COMPOSER_GLOW_IDLE_INTERVAL_MS\s*:\s*COMPOSER_GLOW_STEADY_INTERVAL_MS\)\s*-\s*6/,
@@ -273,15 +213,9 @@ test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏�
 
   const docEl = {
     tagName: 'HTML',
-    setAttribute(k, v) {
-      rootAttrs.set(k, String(v));
-    },
-    getAttribute(k) {
-      return rootAttrs.has(k) ? rootAttrs.get(k) : null;
-    },
-    removeAttribute(k) {
-      rootAttrs.delete(k);
-    }
+    setAttribute(k, v) { rootAttrs.set(k, String(v)); },
+    getAttribute(k) { return rootAttrs.has(k) ? rootAttrs.get(k) : null; },
+    removeAttribute(k) { rootAttrs.delete(k); }
   };
 
   const mockDoc = {
@@ -305,9 +239,7 @@ test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏�
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      docListeners.get(ev)?.delete(fn);
-    }
+    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); }
   };
 
   const mockWin = {
@@ -321,24 +253,18 @@ test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏�
       rafQueue.set(id, fn);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
     setTimeout(fn, delay) {
       const id = nextTimerId++;
       timers.set(id, { fn, runAt: now + Math.max(0, Number(delay) || 0) });
       return id;
     },
-    clearTimeout(id) {
-      timers.delete(id);
-    },
+    clearTimeout(id) { timers.delete(id); },
     addEventListener(ev, fn) {
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      winListeners.get(ev)?.delete(fn);
-    }
+    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); }
   };
 
   const emitDoc = (type, ev = {}) => {
@@ -362,11 +288,7 @@ test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏�
   });
   ctrl.start();
 
-  assert.equal(
-    docEl.getAttribute('data-ag-idle-sleep'),
-    'false',
-    '启动有交互初始态时应处于活跃呼吸态'
-  );
+  assert.equal(docEl.getAttribute('data-ag-idle-sleep'), 'false', '启动有交互初始态时应处于活跃呼吸态');
   assert.equal(ctrl.getMetrics().idleSleeping, false);
   assert.equal(timers.size, 1, '仅应挂起单个共享 30 秒空闲计时器');
 
@@ -375,11 +297,7 @@ test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏�
   assert.equal(ctrl.getMetrics().idleSleeping, false);
 
   advanceTimers(1100);
-  assert.equal(
-    docEl.getAttribute('data-ag-idle-sleep'),
-    'true',
-    '30 秒无操作后必须同步进入休眠停止空闲圆点呼吸'
-  );
+  assert.equal(docEl.getAttribute('data-ag-idle-sleep'), 'true', '30 秒无操作后必须同步进入休眠停止空闲圆点呼吸');
   assert.equal(ctrl.getMetrics().idleSleeping, true);
   assert.equal(rafQueue.size, 0, '休眠后 rAF 队列必须为 0');
 
@@ -408,18 +326,10 @@ test('fix193b-renderer-4: composer-glow 无双倍 rAF 抖动，且与状态栏�
   mockDoc.hidden = false;
   mockDoc.visibilityState = 'visible';
   emitDoc('visibilitychange');
-  assert.equal(
-    docEl.getAttribute('data-ag-idle-sleep'),
-    'false',
-    '窗口重新可见时应恢复呼吸并重新计时'
-  );
+  assert.equal(docEl.getAttribute('data-ag-idle-sleep'), 'false', '窗口重新可见时应恢复呼吸并重新计时');
   assert.equal(ctrl.getMetrics().idleSleeping, false);
 
   ctrl.dispose();
-  assert.equal(
-    docEl.getAttribute('data-ag-idle-sleep'),
-    null,
-    'dispose 时必须清理 data-ag-idle-sleep 属性'
-  );
+  assert.equal(docEl.getAttribute('data-ag-idle-sleep'), null, 'dispose 时必须清理 data-ag-idle-sleep 属性');
   assert.equal(timers.size, 0, 'dispose 时必须清理全部计时器');
 });

@@ -16,11 +16,11 @@ python unlock/language-server/patch-language_server.py --mode 256k   # 完全还
 
 ## 三档语义
 
-| 档位 | clamp 站点                           | default 站点                     | Gate 3B             | 用途                                  |
-| ---- | ------------------------------------ | -------------------------------- | ------------------- | ------------------------------------- |
-| 256k | ORIG：`min(x, 256000)`               | ORIG：256000                     | 还原官方 jne        | 完全还原官方行为                      |
-| 512k | CONST：恒为 524288（`--limit` 可改） | CONST：同上                      | NOP（阻断实验覆盖） | 固定 512K，行为可预期                 |
-| 983k | DYN：`mov esi,edx` 透传模型物理窗口  | ORIG：256000（模型未指定时兜底） | NOP（阻断实验覆盖） | 上限跟模型走，Gemini 4 Argon = 983040 |
+| 档位 | clamp 站点 | default 站点 | Gate 3B | 用途 |
+|---|---|---|---|---|
+| 256k | ORIG：`min(x, 256000)` | ORIG：256000 | 还原官方 jne | 完全还原官方行为 |
+| 512k | CONST：恒为 524288（`--limit` 可改） | CONST：同上 | NOP（阻断实验覆盖） | 固定 512K，行为可预期 |
+| 983k | DYN：`mov esi,edx` 透传模型物理窗口 | ORIG：256000（模型未指定时兜底） | NOP（阻断实验覆盖） | 上限跟模型走，Gemini 4 Argon = 983040 |
 
 983k 档与上游 `meter-context-unlock.js` 的 Gate 3A 语义一致：本工具是它的
 **Python 补充形态**——支持从任意状态（含已被本工具或其他方式补过的二进制）切换档位，
@@ -43,15 +43,15 @@ python unlock/language-server/patch-language_server.py --mode 256k   # 完全还
 
 ## 实际字节（三态等长替换，不动偏移）
 
-| 站点    | 态       | 字节                                                   |
-| ------- | -------- | ------------------------------------------------------ |
-| clamp   | ORIG     | `81 fa 00 e8 03 00 be 00 e8 03 00 0f 42 f2`            |
-|         | CONST(N) | `be <imm32>` + `90`×9                                  |
-|         | DYN      | `89 d6` + `90`×12                                      |
-| default | ORIG     | `c7 40 0c 00 e8 03 00`                                 |
-|         | CONST(N) | `c7 40 0c` + imm32                                     |
-| gate3b  | ORIG     | `75 xx`（jne rel8）或 `0f 85 xx xx xx xx`（jne rel32） |
-|         | NOP      | `90`×2 或 `90`×6                                       |
+| 站点 | 态 | 字节 |
+|---|---|---|
+| clamp | ORIG | `81 fa 00 e8 03 00 be 00 e8 03 00 0f 42 f2` |
+| | CONST(N) | `be <imm32>` + `90`×9 |
+| | DYN | `89 d6` + `90`×12 |
+| default | ORIG | `c7 40 0c 00 e8 03 00` |
+| | CONST(N) | `c7 40 0c` + imm32 |
+| gate3b | ORIG | `75 xx`（jne rel8）或 `0f 85 xx xx xx xx`（jne rel32） |
+| | NOP | `90`×2 或 `90`×6 |
 
 版本适应：按**字节模式**匹配不写死偏移（脚本跨 197,971,968 与 197,992,960 字节两个
 版本实测命中）；CONST 形状多候选时以 default 站点做 ±8KB 锚点收窄，仍不唯一则中止

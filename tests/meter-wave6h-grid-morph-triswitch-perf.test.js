@@ -18,10 +18,7 @@ function loadThemeTriSwitchModule() {
 }
 
 function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
-  const upgradesSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'preset-board-upgrades.js'),
-    'utf8'
-  );
+  const upgradesSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'preset-board-upgrades.js'), 'utf8');
   const gridSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'dashboard-grid.js'), 'utf8');
 
   const elements = new Map();
@@ -46,23 +43,9 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
     const listeners = new Map();
     const customProps = new Map();
     const rawStyle = {
-      display: '',
-      position: '',
-      left: '',
-      top: '',
-      width: '',
-      height: '',
-      minHeight: '',
-      gridColumn: '',
-      justifySelf: '',
-      translate: '',
-      transform: '',
-      zIndex: '',
-      pointerEvents: '',
-      transition: '',
-      willChange: '',
-      userSelect: '',
-      touchAction: ''
+      display: '', position: '', left: '', top: '', width: '', height: '',
+      minHeight: '', gridColumn: '', justifySelf: '', translate: '', transform: '',
+      zIndex: '', pointerEvents: '', transition: '', willChange: '', userSelect: '', touchAction: ''
     };
     const styleProxy = new Proxy(rawStyle, {
       set(target, prop, val) {
@@ -116,25 +99,12 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
       scrollHeight: 1400,
       clientHeight: 720,
       style: styleProxy,
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v));
-        if (v) elements.set(String(v), node);
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
-      get firstElementChild() {
-        return node.children[0] || null;
-      },
-      get lastElementChild() {
-        return node.children[node.children.length - 1] || null;
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v)); if (v) elements.set(String(v), node); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
+      get firstElementChild() { return node.children[0] || null; },
+      get lastElementChild() { return node.children[node.children.length - 1] || null; },
       classList: {
         add(...cs) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -142,37 +112,19 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
           attrs.set('class', cur.join(' '));
         },
         remove(...cs) {
-          attrs.set(
-            'class',
-            (attrs.get('class') || '')
-              .split(/\s+/)
-              .filter((x) => x && !cs.includes(x))
-              .join(' ')
-          );
+          attrs.set('class', (attrs.get('class') || '').split(/\s+/).filter((x) => x && !cs.includes(x)).join(' '));
         },
         toggle(c, on) {
           const next = on === undefined ? !this.contains(c) : Boolean(on);
-          if (next) this.add(c);
-          else this.remove(c);
+          if (next) this.add(c); else this.remove(c);
           return next;
         },
-        contains(c) {
-          return (attrs.get('class') || '').split(/\s+/).includes(c);
-        }
+        contains(c) { return (attrs.get('class') || '').split(/\s+/).includes(c); }
       },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-        if (k === 'id' && v) elements.set(String(v), node);
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id' && v) elements.set(String(v), node); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
       appendChild(child) {
         if (!child) return child;
         child.parentElement = node;
@@ -201,28 +153,20 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
         if (!listeners.has(type)) listeners.set(type, new Set());
         listeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) {
-        listeners.get(type)?.delete(fn);
-      },
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
       trigger(type, ev = {}) {
         for (const fn of Array.from(listeners.get(type) || [])) {
           fn({ preventDefault() {}, stopPropagation() {}, ...ev });
         }
       },
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .some((part) => {
-            if (part.startsWith('#')) return node.id === part.slice(1);
-            if (part.startsWith('.')) return node.classList.contains(part.slice(1));
-            const m = part.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
-            if (m)
-              return m[2] !== undefined
-                ? node.getAttribute(m[1]) === m[2]
-                : node.hasAttribute(m[1]);
-            return false;
-          });
+        return String(sel).split(',').map((s) => s.trim()).some((part) => {
+          if (part.startsWith('#')) return node.id === part.slice(1);
+          if (part.startsWith('.')) return node.classList.contains(part.slice(1));
+          const m = part.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+          if (m) return m[2] !== undefined ? node.getAttribute(m[1]) === m[2] : node.hasAttribute(m[1]);
+          return false;
+        });
       },
       closest(sel) {
         let cur = node;
@@ -243,13 +187,9 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       setPointerCapture() {},
-      hasPointerCapture() {
-        return false;
-      },
+      hasPointerCapture() { return false; },
       releasePointerCapture() {},
       getBoundingClientRect() {
         counters.rectReads += 1;
@@ -279,14 +219,7 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
     counters.rectReads += 1;
     counters.opLog.push('read');
     const h = parseFloat(grid.style.height) || 900;
-    return {
-      left: 0,
-      top: 0,
-      width: grid.clientWidth,
-      height: h,
-      right: grid.clientWidth,
-      bottom: h
-    };
+    return { left: 0, top: 0, width: grid.clientWidth, height: h, right: grid.clientWidth, bottom: h };
   };
   pane.appendChild(grid);
 
@@ -336,9 +269,7 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
         if (!winListeners.has(type)) winListeners.set(type, new Set());
         winListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) {
-        winListeners.get(type)?.delete(fn);
-      },
+      removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
       requestAnimationFrame: scheduleRaf,
       cancelAnimationFrame: cancelRaf
     },
@@ -354,9 +285,7 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
         if (!docListeners.has(type)) docListeners.set(type, new Set());
         docListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) {
-        docListeners.get(type)?.delete(fn);
-      }
+      removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); }
     },
     localStorage: {
       getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
@@ -379,16 +308,7 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
     clearTimeout: (id) => {
       timerQueue.delete(id);
     },
-    Date,
-    Math,
-    JSON,
-    Number,
-    String,
-    Array,
-    Object,
-    Set,
-    Map,
-    WeakMap
+    Date, Math, JSON, Number, String, Array, Object, Set, Map, WeakMap
   };
   sandbox.globalThis = sandbox;
   sandbox.window.document = sandbox.document;
@@ -407,9 +327,7 @@ function createGridPerfHarness({ width = 820, reducedMotion = false } = {}) {
     cards,
     counters,
     rafQueue,
-    setReducedMotion(val) {
-      reduced = Boolean(val);
-    },
+    setReducedMotion(val) { reduced = Boolean(val); },
     resetCounters() {
       counters.styleWrites = 0;
       counters.rectReads = 0;
@@ -474,43 +392,40 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
     let htmlVal = '';
     let anims = [];
 
-    const styleObj = new Proxy(
-      {},
-      {
-        set(target, prop, value) {
-          const next = String(value ?? '');
-          if (target[prop] !== next) domWrites += 1;
-          target[prop] = next;
-          return true;
-        },
-        get(target, prop) {
-          if (prop === 'setProperty') {
-            return (k, v) => {
-              const next = String(v ?? '');
-              if (styleProps.get(k) !== next) domWrites += 1;
-              styleProps.set(k, next);
-              const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-              target[camel] = next;
-            };
-          }
-          if (prop === 'removeProperty') {
-            return (k) => {
-              if (styleProps.has(k)) domWrites += 1;
-              styleProps.delete(k);
-              const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-              delete target[camel];
-            };
-          }
-          if (prop === 'getPropertyValue') {
-            return (k) => {
-              domReads += 1;
-              return styleProps.get(k) || '';
-            };
-          }
-          return target[prop] || '';
+    const styleObj = new Proxy({}, {
+      set(target, prop, value) {
+        const next = String(value ?? '');
+        if (target[prop] !== next) domWrites += 1;
+        target[prop] = next;
+        return true;
+      },
+      get(target, prop) {
+        if (prop === 'setProperty') {
+          return (k, v) => {
+            const next = String(v ?? '');
+            if (styleProps.get(k) !== next) domWrites += 1;
+            styleProps.set(k, next);
+            const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            target[camel] = next;
+          };
         }
+        if (prop === 'removeProperty') {
+          return (k) => {
+            if (styleProps.has(k)) domWrites += 1;
+            styleProps.delete(k);
+            const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            delete target[camel];
+          };
+        }
+        if (prop === 'getPropertyValue') {
+          return (k) => {
+            domReads += 1;
+            return styleProps.get(k) || '';
+          };
+        }
+        return target[prop] || '';
       }
-    );
+    });
 
     const el = {
       tagName: String(tag || 'div').toUpperCase(),
@@ -526,18 +441,10 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
       width: 0,
       height: 0,
       style: styleObj,
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       get textContent() {
         domReads += 1;
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
@@ -549,34 +456,21 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
         el.children = [];
         textVal = next;
       },
-      get innerHTML() {
-        return htmlVal;
-      },
-      set innerHTML(v) {
-        htmlVal = String(v ?? '');
-      },
+      get innerHTML() { return htmlVal; },
+      set innerHTML(v) { htmlVal = String(v ?? ''); },
       classList: {
         add(...cs) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
-          for (const c of cs)
-            if (c && !cur.includes(c)) {
-              cur.push(c);
-              domWrites += 1;
-            }
+          for (const c of cs) if (c && !cur.includes(c)) { cur.push(c); domWrites += 1; }
           attrs.set('class', cur.join(' '));
         },
         remove(...cs) {
           const before = attrs.get('class') || '';
-          const next = before
-            .split(/\s+/)
-            .filter((x) => x && !cs.includes(x))
-            .join(' ');
+          const next = before.split(/\s+/).filter((x) => x && !cs.includes(x)).join(' ');
           if (next !== before) domWrites += 1;
           attrs.set('class', next);
         },
-        contains(c) {
-          return (attrs.get('class') || '').split(/\s+/).includes(c);
-        }
+        contains(c) { return (attrs.get('class') || '').split(/\s+/).includes(c); }
       },
       setAttribute(k, v) {
         const next = String(v);
@@ -634,9 +528,7 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
       },
       animate(keyframes, options) {
         let resolveFinish;
-        const finished = new Promise((r) => {
-          resolveFinish = r;
-        });
+        const finished = new Promise((r) => { resolveFinish = r; });
         const anim = {
           keyframes,
           options,
@@ -659,48 +551,36 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
         anims.push(anim);
         return anim;
       },
-      getAnimations() {
-        return anims.slice();
-      },
-      setPointerCapture(pid) {
-        el._capturedPid = pid;
-      },
-      hasPointerCapture(pid) {
-        return el._capturedPid === pid;
-      },
-      releasePointerCapture(pid) {
-        if (el._capturedPid === pid) el._capturedPid = null;
-      },
+      getAnimations() { return anims.slice(); },
+      setPointerCapture(pid) { el._capturedPid = pid; },
+      hasPointerCapture(pid) { return el._capturedPid === pid; },
+      releasePointerCapture(pid) { if (el._capturedPid === pid) el._capturedPid = null; },
       getBoundingClientRect() {
         return { left: 10, top: 6, width: 62, height: 26, right: 72, bottom: 32 };
       },
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .some((part) => {
-            let rest = part;
-            const attrRe = /\[([^=\]]+)(?:="([^"]*)")?\]/g;
-            let m;
-            while ((m = attrRe.exec(part)) !== null) {
-              const actual = attrs.has(m[1]) ? attrs.get(m[1]) : null;
-              if (actual === null) return false;
-              if (m[2] !== undefined && actual !== m[2]) return false;
-              rest = rest.replace(m[0], '');
-            }
-            const idM = rest.match(/#([\w-]+)/);
-            if (idM) {
-              if (el.id !== idM[1]) return false;
-              rest = rest.replace(idM[0], '');
-            }
-            for (const cm of [...rest.matchAll(/\.([\w-]+)/g)]) {
-              if (!el.classList.contains(cm[1])) return false;
-              rest = rest.replace(cm[0], '');
-            }
-            rest = rest.trim();
-            return !rest || rest.toUpperCase() === el.tagName;
-          });
+        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
+          let rest = part;
+          const attrRe = /\[([^=\]]+)(?:="([^"]*)")?\]/g;
+          let m;
+          while ((m = attrRe.exec(part)) !== null) {
+            const actual = attrs.has(m[1]) ? attrs.get(m[1]) : null;
+            if (actual === null) return false;
+            if (m[2] !== undefined && actual !== m[2]) return false;
+            rest = rest.replace(m[0], '');
+          }
+          const idM = rest.match(/#([\w-]+)/);
+          if (idM) {
+            if (el.id !== idM[1]) return false;
+            rest = rest.replace(idM[0], '');
+          }
+          for (const cm of [...rest.matchAll(/\.([\w-]+)/g)]) {
+            if (!el.classList.contains(cm[1])) return false;
+            rest = rest.replace(cm[0], '');
+          }
+          rest = rest.trim();
+          return !rest || rest.toUpperCase() === el.tagName;
+        });
       },
       closest(sel) {
         let cur = el;
@@ -730,10 +610,7 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
         let found = null;
         const walk = (n) => {
           for (const c of n.children || []) {
-            if (c.id === id) {
-              found = c;
-              return;
-            }
+            if (c.id === id) { found = c; return; }
             walk(c);
             if (found) return;
           }
@@ -756,14 +633,8 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
       dispatchEvent(ev) {
         const e = ev || { type: 'click' };
         if (!e.target) e.target = el;
-        if (!e.preventDefault)
-          e.preventDefault = () => {
-            e.defaultPrevented = true;
-          };
-        if (!e.stopPropagation)
-          e.stopPropagation = () => {
-            e.propagationStopped = true;
-          };
+        if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+        if (!e.stopPropagation) e.stopPropagation = () => { e.propagationStopped = true; };
         for (const fn of Array.from(listeners.get(e.type) || [])) fn(e);
         return !e.defaultPrevented;
       },
@@ -867,15 +738,9 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
       const isReducedQuery = String(query).includes('prefers-reduced-motion');
       const set = isReducedQuery ? mediaListeners.reduced : mediaListeners.scheme;
       return {
-        get matches() {
-          return isReducedQuery ? isReducedMotion : isLightScheme;
-        },
-        addEventListener(_t, fn) {
-          set.add(fn);
-        },
-        removeEventListener(_t, fn) {
-          set.delete(fn);
-        }
+        get matches() { return isReducedQuery ? isReducedMotion : isLightScheme; },
+        addEventListener(_t, fn) { set.add(fn); },
+        removeEventListener(_t, fn) { set.delete(fn); }
       };
     },
     setTimeout(fn, ms) {
@@ -919,13 +784,8 @@ function createMorphAndTriMockEnv({ reducedMotion = false } = {}) {
     rafs,
     observers,
     mediaListeners,
-    resetDomMetrics() {
-      domReads = 0;
-      domWrites = 0;
-    },
-    getDomMetrics() {
-      return { reads: domReads, writes: domWrites };
-    },
+    resetDomMetrics() { domReads = 0; domWrites = 0; },
+    getDomMetrics() { return { reads: domReads, writes: domWrites }; },
     setReducedMotion(next) {
       isReducedMotion = Boolean(next);
       for (const fn of Array.from(mediaListeners.reduced)) fn({ matches: isReducedMotion });
@@ -993,11 +853,7 @@ test('W6-H-1: dashboard-grid 连续高频 pointermove / mousemove 拖拽重排�
     }
 
     assert.equal(h.rafQueue.size, 1, '同帧内 24 次高频移动事件只能排队 1 个 rAF');
-    assert.equal(
-      h.counters.rectReads,
-      0,
-      '高频移动事件在 rAF 触发前不得同步读取 getBoundingClientRect'
-    );
+    assert.equal(h.counters.rectReads, 0, '高频移动事件在 rAF 触发前不得同步读取 getBoundingClientRect');
     assert.equal(h.counters.styleWrites, 0, '高频移动事件在 rAF 触发前不得逐像素改写样式');
 
     const ranFrames = h.flushNextFrame(32);
@@ -1006,17 +862,9 @@ test('W6-H-1: dashboard-grid 连续高频 pointermove / mousemove 拖拽重排�
     assert.equal(stats1.moveEventCount, 24);
     assert.equal(stats1.rafFlushCount, 1);
     assert.equal(h.counters.rectReads, 0, '未滚动时单帧 rAF 必须完全复用缓存的容器/兄弟 DOMRect');
-    assert.match(
-      cardA.style.transform,
-      /^translate3d\(-?\d+px,\s*-?\d+px,\s*0\)\s+rotate\(/,
-      '拖拽预览必须走 GPU 合成层 translate3d'
-    );
+    assert.match(cardA.style.transform, /^translate3d\(-?\d+px,\s*-?\d+px,\s*0\)\s+rotate\(/, '拖拽预览必须走 GPU 合成层 translate3d');
     if (cardB.getAttribute('data-collision-pushed') === 'true') {
-      assert.match(
-        cardB.style.transform,
-        /^translate3d\(0px,\s*-?\d+px,\s*0\)$/,
-        '碰撞让位兄弟卡必须走 GPU translate3d'
-      );
+      assert.match(cardB.style.transform, /^translate3d\(0px,\s*-?\d+px,\s*0\)$/, '碰撞让位兄弟卡必须走 GPU translate3d');
     }
 
     const lastX = startX + 14 + 12 * 8;
@@ -1031,40 +879,18 @@ test('W6-H-1: dashboard-grid 连续高频 pointermove / mousemove 拖拽重排�
     h.counters.styleWrites = 0;
     h.flushNextFrame(48);
     for (let k = 0; k < 25; k++) {
-      h.winTrigger('pointermove', {
-        pointerId: 7,
-        pointerType: 'mouse',
-        buttons: 1,
-        clientX: lastX,
-        clientY: lastY
-      });
+      h.winTrigger('pointermove', { pointerId: 7, pointerType: 'mouse', buttons: 1, clientX: lastX, clientY: lastY });
       h.flushNextFrame(64 + k * 16);
     }
     h.counters.styleWrites = 0;
-    h.winTrigger('pointermove', {
-      pointerId: 7,
-      pointerType: 'mouse',
-      buttons: 1,
-      clientX: lastX,
-      clientY: lastY
-    });
+    h.winTrigger('pointermove', { pointerId: 7, pointerType: 'mouse', buttons: 1, clientX: lastX, clientY: lastY });
     h.flushNextFrame(520);
     assert.equal(h.counters.styleWrites, 0, '相同几何位置与静止姿态重复刷新不得产生冗余样式写入');
 
-    h.winTrigger('pointerup', {
-      pointerId: 7,
-      pointerType: 'mouse',
-      buttons: 0,
-      clientX: lastX,
-      clientY: lastY
-    });
+    h.winTrigger('pointerup', { pointerId: 7, pointerType: 'mouse', buttons: 0, clientX: lastX, clientY: lastY });
     h.flushTimers();
     assert.equal(cardA.style.transform, '', '松手后必须清理内联 transform');
-    assert.equal(
-      h.getWinListenerCount(),
-      baselineWinListeners,
-      '松手后全部临时全局拖拽监听必须清理干净'
-    );
+    assert.equal(h.getWinListenerCount(), baselineWinListeners, '松手后全部临时全局拖拽监听必须清理干净');
 
     h.setReducedMotion(true);
     const sx2 = parseFloat(cardA.style.left) + 20;
@@ -1077,38 +903,12 @@ test('W6-H-1: dashboard-grid 连续高频 pointermove / mousemove 拖拽重排�
       clientX: sx2,
       clientY: sy2
     });
-    h.winTrigger('pointermove', {
-      pointerId: 9,
-      pointerType: 'mouse',
-      buttons: 1,
-      clientX: sx2 + 8,
-      clientY: sy2 + 8
-    });
-    assert.equal(
-      cardA.classList.contains('is-squish-pop'),
-      false,
-      'reduced-motion 下不得挂载弹簧浮起动画类'
-    );
-    h.winTrigger('pointermove', {
-      pointerId: 9,
-      pointerType: 'mouse',
-      buttons: 1,
-      clientX: sx2 + 90,
-      clientY: sy2 + 60
-    });
+    h.winTrigger('pointermove', { pointerId: 9, pointerType: 'mouse', buttons: 1, clientX: sx2 + 8, clientY: sy2 + 8 });
+    assert.equal(cardA.classList.contains('is-squish-pop'), false, 'reduced-motion 下不得挂载弹簧浮起动画类');
+    h.winTrigger('pointermove', { pointerId: 9, pointerType: 'mouse', buttons: 1, clientX: sx2 + 90, clientY: sy2 + 60 });
     h.flushNextFrame(600);
-    assert.match(
-      cardA.style.transform,
-      /^translate3d\(-?\d+px,\s*-?\d+px,\s*0\)$/,
-      'reduced-motion 下仅输出纯 translate3d 位移，不含 rotate/scale'
-    );
-    h.winTrigger('pointerup', {
-      pointerId: 9,
-      pointerType: 'mouse',
-      buttons: 0,
-      clientX: sx2 + 90,
-      clientY: sy2 + 60
-    });
+    assert.match(cardA.style.transform, /^translate3d\(-?\d+px,\s*-?\d+px,\s*0\)$/, 'reduced-motion 下仅输出纯 translate3d 位移，不含 rotate/scale');
+    h.winTrigger('pointerup', { pointerId: 9, pointerType: 'mouse', buttons: 0, clientX: sx2 + 90, clientY: sy2 + 60 });
   } finally {
     h.dispose();
   }
@@ -1151,10 +951,7 @@ test('W6-H-2: dashboard-grid 连续高频拉伸尺寸合并为单帧 rAF、先�
     const firstWriteIdx = h.counters.opLog.indexOf('write');
     const lastReadIdx = h.counters.opLog.lastIndexOf('read');
     if (firstWriteIdx !== -1 && lastReadIdx !== -1) {
-      assert.ok(
-        lastReadIdx < firstWriteIdx,
-        `rAF 内所有几何读取必须先于样式写入: ${h.counters.opLog.join(',')}`
-      );
+      assert.ok(lastReadIdx < firstWriteIdx, `rAF 内所有几何读取必须先于样式写入: ${h.counters.opLog.join(',')}`);
     }
 
     const settledX = startW - 18 * 4;
@@ -1168,19 +965,9 @@ test('W6-H-2: dashboard-grid 连续高频拉伸尺寸合并为单帧 rAF、先�
       clientY: settledY
     });
     h.flushNextFrame(36);
-    assert.equal(
-      h.sandbox.getDashboardGridDragStatsForTest().styleWriteCount,
-      0,
-      '相同缩放几何不得重复改写卡片样式'
-    );
+    assert.equal(h.sandbox.getDashboardGridDragStatsForTest().styleWriteCount, 0, '相同缩放几何不得重复改写卡片样式');
 
-    h.winTrigger('pointerup', {
-      pointerId: 15,
-      pointerType: 'mouse',
-      buttons: 0,
-      clientX: settledX,
-      clientY: settledY
-    });
+    h.winTrigger('pointerup', { pointerId: 15, pointerType: 'mouse', buttons: 0, clientX: settledX, clientY: settledY });
   } finally {
     h.dispose();
   }
@@ -1240,10 +1027,7 @@ test('W6-H-3: morph-indicator-toolbar 紧凑状态签名 O(1) 短路零 DOM 读�
   assert.equal(enRes.shortCircuited, false);
   assert.equal(enRes.contextText, '90%');
   assert.equal(rootEl.getAttribute('data-retracted'), 'true');
-  assert.equal(
-    rootEl.querySelector('#ag-v2-mtb-slot-ring-secondary').getAttribute('data-status'),
-    'danger'
-  );
+  assert.equal(rootEl.querySelector('#ag-v2-mtb-slot-ring-secondary').getAttribute('data-status'), 'danger');
 
   env.doc.visibilityState = 'hidden';
   env.doc.hidden = true;
@@ -1274,10 +1058,7 @@ test('W6-H-3: morph-indicator-toolbar 紧凑状态签名 O(1) 短路零 DOM 读�
   assert.equal(ctrl.getState().hasPendingHiddenSnapshot, false);
   assert.equal(rootEl.getAttribute('data-retracted'), 'false');
   assert.equal(rootEl.querySelector('#ag-v2-mtb-context-pct').textContent, '60%');
-  assert.match(
-    rootEl.querySelector('#ag-v2-mtb-tool-account-switch').getAttribute('aria-label'),
-    /帳號/
-  );
+  assert.match(rootEl.querySelector('#ag-v2-mtb-tool-account-switch').getAttribute('aria-label'), /帳號/);
 
   env.resetDomMetrics();
   const directPayload = { primaryRing: { percent: 60, status: 'warn', activeWindow: '5h' } };
@@ -1320,39 +1101,17 @@ test('W6-H-4: theme-tri-switch 三态滑块 GPU translate3d、选项 :active 微
   const optAuto = sr.querySelector('.stop-hint[data-stop="auto"]');
   const optLight = sr.querySelector('.stop-hint[data-stop="light"]');
 
-  assert.equal(
-    anchor.style.transform,
-    'translate3d(88.00px, 0, 0)',
-    '跟随系统初始滑块必须定位在中间 88px translate3d'
-  );
-  assert.match(
-    styleText,
-    /\.stop-hint:active:not\(\[data-active="true"\]\)[\s\S]{0,140}scale\(0\.91\)/,
-    '选项必须具备 :active 微缩放反馈'
-  );
+  assert.equal(anchor.style.transform, 'translate3d(88.00px, 0, 0)', '跟随系统初始滑块必须定位在中间 88px translate3d');
+  assert.match(styleText, /\.stop-hint:active:not\(\[data-active="true"\]\)[\s\S]{0,140}scale\(0\.91\)/, '选项必须具备 :active 微缩放反馈');
   assert.equal(optAuto.getAttribute('role'), 'radio');
   assert.equal(optAuto.getAttribute('aria-checked'), 'true');
   assert.equal(optAuto.getAttribute('tabindex'), '0');
   assert.equal(optDark.getAttribute('tabindex'), '-1');
   assert.equal(optLight.getAttribute('tabindex'), '-1');
 
-  track.dispatchEvent({
-    type: 'pointerdown',
-    target: optLight,
-    button: 0,
-    pointerType: 'mouse',
-    pointerId: 1,
-    clientX: 66
-  });
+  track.dispatchEvent({ type: 'pointerdown', target: optLight, button: 0, pointerType: 'mouse', pointerId: 1, clientX: 66 });
   assert.equal(optLight.getAttribute('data-pressed'), 'true');
-  track.dispatchEvent({
-    type: 'pointerup',
-    target: optLight,
-    button: 0,
-    pointerType: 'mouse',
-    pointerId: 1,
-    clientX: 66
-  });
+  track.dispatchEvent({ type: 'pointerup', target: optLight, button: 0, pointerType: 'mouse', pointerId: 1, clientX: 66 });
   assert.equal(optLight.getAttribute('data-pressed'), null);
   assert.equal(sw.getState().mode, 'light');
   anchor.getAnimations().forEach((a) => a.finishNow());
@@ -1415,11 +1174,7 @@ test('W6-H-4: theme-tri-switch 三态滑块 GPU translate3d、选项 :active 微
   assert.equal(env.doc.getListenerCount(), 0, 'dispose 后 document 事件监听必须清零');
   assert.equal(env.win.getListenerCount(), 0, 'dispose 后 window 事件监听必须清零');
   assert.equal(env.mediaListeners.scheme.size, 0, 'dispose 后 prefers-color-scheme 监听必须清零');
-  assert.equal(
-    env.mediaListeners.reduced.size,
-    0,
-    'dispose 后 prefers-reduced-motion 监听必须清零'
-  );
+  assert.equal(env.mediaListeners.reduced.size, 0, 'dispose 后 prefers-reduced-motion 监听必须清零');
   assert.equal(env.observers.size, 0, 'dispose 后 MutationObserver 必须全部断开');
   assert.equal(env.timers.size, 0, 'dispose 后定时器必须全部取消');
   assert.equal(env.rafs.size, 0, 'dispose 后 rAF 必须全部取消');
@@ -1449,11 +1204,7 @@ test('W6-H-5: 战区文件静态门禁 — 严禁 font-weight >= 600、刺眼亮
     assert.equal(brightPurpleHexRe.test(content), false, `${item.rel} 不得包含刺眼亮紫色硬编码`);
     const list = item.fullBan ? bannedTerms : cnAndHolidayOnly;
     for (const term of list) {
-      assert.equal(
-        content.toLowerCase().includes(term.toLowerCase()),
-        false,
-        `${item.rel} 不得包含违禁词条`
-      );
+      assert.equal(content.toLowerCase().includes(term.toLowerCase()), false, `${item.rel} 不得包含违禁词条`);
     }
   }
 });

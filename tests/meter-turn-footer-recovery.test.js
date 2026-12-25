@@ -15,12 +15,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer
 
 function session() {
   return {
-    groups: Object.fromEntries(
-      ['user', 'assistant', 'thinking', 'tools', 'summaries', 'system', 'definitions'].map((k) => [
-        k,
-        core.empty()
-      ])
-    ),
+    groups: Object.fromEntries(['user', 'assistant', 'thinking', 'tools', 'summaries', 'system', 'definitions'].map(k => [k, core.empty()])),
     total: { chars: 100, low: 10, high: 50 },
     attachmentTotal: core.empty(),
     attachments: [],
@@ -49,34 +44,19 @@ function harness(seedStorage = null) {
         left: '',
         right: '',
         bottom: '',
-        setProperty(k, v) {
-          props.set(k, v);
-        },
-        removeProperty(k) {
-          props.delete(k);
-        },
-        getPropertyValue(k) {
-          return props.get(k) || '';
-        }
+        setProperty(k, v) { props.set(k, v); },
+        removeProperty(k) { props.delete(k); },
+        getPropertyValue(k) { return props.get(k) || ''; }
       },
       children: [],
       hidden: false,
       textContent: '',
       title: '',
       tabIndex: 0,
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v));
-        if (v) docElements.set(String(v), el);
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       classList: {
         add(c) {
           const current = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -84,13 +64,12 @@ function harness(seedStorage = null) {
           attrs.set('class', current.join(' '));
         },
         remove(c) {
-          const current = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
+          const current = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
           attrs.set('class', current.join(' '));
         },
         toggle(c, on) {
           if (on === undefined) on = !this.contains(c);
-          if (on) this.add(c);
-          else this.remove(c);
+          if (on) this.add(c); else this.remove(c);
         },
         contains(c) {
           return (attrs.get('class') || '').split(/\s+/).includes(c);
@@ -100,16 +79,12 @@ function harness(seedStorage = null) {
         if (!listeners.has(el)) listeners.set(el, new Map());
         listeners.get(el).set(type, fn);
       },
-      removeEventListener(type) {
-        listeners.get(el)?.delete(type);
-      },
+      removeEventListener(type) { listeners.get(el)?.delete(type); },
       setAttribute(k, v) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
       },
-      getAttribute(k) {
-        return attrs.get(k) ?? null;
-      },
+      getAttribute(k) { return attrs.get(k) ?? null; },
       removeAttribute(k) {
         if (k === 'id') {
           const id = attrs.get('id');
@@ -147,35 +122,24 @@ function harness(seedStorage = null) {
           for (const n of nodes) this.appendChild(n);
         }
       },
-      querySelectorAll() {
-        return [];
-      },
+      querySelectorAll() { return []; },
       querySelector(sel) {
-        if (sel === '.ag-cm-turn-footer')
-          return this.children.find((c) => c.className === 'ag-cm-turn-footer') || null;
+        if (sel === '.ag-cm-turn-footer') return this.children.find(c => c.className === 'ag-cm-turn-footer') || null;
         return null;
       },
-      closest() {
-        return null;
-      },
-      click() {
-        listeners.get(el)?.get('click')?.({ stopPropagation() {} });
-      },
-      dblclick() {
-        listeners.get(el)?.get('dblclick')?.({ stopPropagation() {} });
-      },
-      trigger(type, ev = {}) {
-        listeners.get(el)?.get(type)?.({ stopPropagation() {}, preventDefault() {}, ...ev });
-      }
+      closest() { return null; },
+      click() { listeners.get(el)?.get('click')?.({ stopPropagation() {} }); },
+      dblclick() { listeners.get(el)?.get('dblclick')?.({ stopPropagation() {} }); },
+      trigger(type, ev = {}) { listeners.get(el)?.get(type)?.({ stopPropagation() {}, preventDefault() {}, ...ev }); }
     };
     return el;
   };
 
   const store = new Map(Object.entries(seedStorage || {}));
   const localStorage = {
-    getItem: (k) => (store.has(k) ? String(store.get(k)) : null),
+    getItem: k => store.has(k) ? String(store.get(k)) : null,
     setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k)
+    removeItem: k => store.delete(k)
   };
 
   const root = {
@@ -187,39 +151,24 @@ function harness(seedStorage = null) {
       }
       return elements.get(id);
     },
-    querySelectorAll() {
-      return [];
-    },
-    querySelector() {
-      return null;
-    },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
     children: [],
-    appendChild(x) {
-      this.children.push(x);
-    }
+    appendChild(x) { this.children.push(x); }
   };
 
   const tbMain = {
     row: {
       children: [],
-      prepend(n) {
-        n.parentElement = this;
-        this.children.unshift(n);
-      },
-      appendChild(n) {
-        n.parentElement = this;
-        this.children.push(n);
-      },
+      prepend(n) { n.parentElement = this; this.children.unshift(n); },
+      appendChild(n) { n.parentElement = this; this.children.push(n); },
       querySelector(sel) {
-        if (sel === '.ag-cm-turn-footer')
-          return this.children.find((c) => c.className === 'ag-cm-turn-footer') || null;
+        if (sel === '.ag-cm-turn-footer') return this.children.find(c => c.className === 'ag-cm-turn-footer') || null;
         return null;
       },
       clientWidth: 600
     },
-    get firstElementChild() {
-      return this.row;
-    },
+    get firstElementChild() { return this.row; },
     getAttribute: () => null,
     clientWidth: 600
   };
@@ -231,27 +180,13 @@ function harness(seedStorage = null) {
   const dashboardOpened = [];
 
   const sandbox = {
-    location: {
-      protocol: 'https:',
-      hostname: '127.0.0.1',
-      pathname: '/c/test-turn-footer-session',
-      search: ''
-    },
+    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/test-turn-footer-session', search: '' },
     localStorage,
     window: {
-      location: {
-        protocol: 'https:',
-        hostname: '127.0.0.1',
-        pathname: '/c/test-turn-footer-session',
-        search: ''
-      },
+      location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/test-turn-footer-session', search: '' },
       localStorage,
-      addEventListener(type, fn) {
-        docListeners.set(type, fn);
-      },
-      removeEventListener(type) {
-        docListeners.delete(type);
-      },
+      addEventListener(type, fn) { docListeners.set(type, fn); },
+      removeEventListener(type) { docListeners.delete(type); },
       contextMeterAPI: {
         saveSettings: async () => ({ ok: true })
       }
@@ -261,20 +196,16 @@ function harness(seedStorage = null) {
       head: element(),
       documentElement: element(),
       createElement() {
-        if (first) {
-          first = false;
-          return host;
-        }
+        if (first) { first = false; return host; }
         return element();
       },
-      getElementById: (id) => docElements.get(id) || null,
-      querySelectorAll: (sel) => {
+      getElementById: id => docElements.get(id) || null,
+      querySelectorAll: sel => {
         if (sel && sel.includes('cascade-system-message-toolbar')) return [tbMain];
-        if (sel && sel.includes('.ag-cm-turn-footer'))
-          return [tbMain.row.children[0]].filter(Boolean);
+        if (sel && sel.includes('.ag-cm-turn-footer')) return [tbMain.row.children[0]].filter(Boolean);
         return [];
       },
-      querySelector: (sel) => {
+      querySelector: sel => {
         if (sel && sel.includes('.ag-cm-turn-footer')) return tbMain.row.children[0] || null;
         return null;
       },
@@ -387,35 +318,15 @@ test('Issue #140 回归：时间线滞后（M > T）时不将上一轮模型与 
   const turnA = {
     turnKey: 'turn-1',
     turnIndex: 1,
-    calls: [
-      {
-        callId: 'call-a',
-        attributedModelLabel: 'Model A (Gemini)',
-        inputTokens: 1000,
-        outputTokens: 200,
-        streamingTps: 80
-      }
-    ]
+    calls: [{ callId: 'call-a', attributedModelLabel: 'Model A (Gemini)', inputTokens: 1000, outputTokens: 200, streamingTps: 80 }]
   };
   const turnB = {
     turnKey: 'turn-2',
     turnIndex: 2,
-    calls: [
-      {
-        callId: 'call-b',
-        attributedModelLabel: 'Model B (Claude)',
-        inputTokens: 2500,
-        outputTokens: 400,
-        streamingTps: 60
-      }
-    ]
+    calls: [{ callId: 'call-b', attributedModelLabel: 'Model B (Claude)', inputTokens: 2500, outputTokens: 400, streamingTps: 60 }]
   };
 
-  const step1 = core.alignTurnFootersWithTurns(
-    [{ existingTurnKey: '', existingSessionId: '' }],
-    [turnA],
-    { sessionId: 'sess-140' }
-  );
+  const step1 = core.alignTurnFootersWithTurns([{ existingTurnKey: '', existingSessionId: '' }], [turnA], { sessionId: 'sess-140' });
   assert.equal(step1.length, 1);
   assert.equal(step1[0]?.turnKey, 'turn-1');
 
@@ -429,17 +340,10 @@ test('Issue #140 回归：时间线滞后（M > T）时不将上一轮模型与 
   );
   assert.equal(step2.length, 2);
   assert.equal(step2[0]?.turnKey, 'turn-1', '回复 A 必须保持原有 turn-1 归属，绝不被清空');
-  assert.equal(
-    step2[1],
-    null,
-    '回复 B 在时间线滞后时必须留空，绝不可显示上一轮 Model A 的模型与 Token'
-  );
+  assert.equal(step2[1], null, '回复 B 在时间线滞后时必须留空，绝不可显示上一轮 Model A 的模型与 Token');
 
   const step2Cold = core.alignTurnFootersWithTurns(
-    [
-      { existingTurnKey: '', existingSessionId: '' },
-      { existingTurnKey: '', existingSessionId: '' }
-    ],
+    [{ existingTurnKey: '', existingSessionId: '' }, { existingTurnKey: '', existingSessionId: '' }],
     [turnA],
     { sessionId: 'sess-140' }
   );
@@ -457,23 +361,10 @@ test('Issue #140 回归：时间线滞后（M > T）时不将上一轮模型与 
   assert.equal(step3[0]?.turnKey, 'turn-1');
   assert.equal(step3[1]?.turnKey, 'turn-2');
 
-  const multiModelAttr = core.resolveTurnFooterModelAttribution(
-    [
-      {
-        attributedModelLabel: 'Gemini 4 Neon (High)',
-        inputTokens: 2000,
-        outputTokens: 300,
-        totalTokens: 2300
-      },
-      {
-        attributedModelLabel: 'Claude Sonnet 4.6',
-        inputTokens: 1000,
-        outputTokens: 100,
-        totalTokens: 1100
-      }
-    ],
-    { isTurnAggregate: true }
-  );
+  const multiModelAttr = core.resolveTurnFooterModelAttribution([
+    { attributedModelLabel: 'Gemini 4 Neon (High)', inputTokens: 2000, outputTokens: 300, totalTokens: 2300 },
+    { attributedModelLabel: 'Claude Sonnet 4.6', inputTokens: 1000, outputTokens: 100, totalTokens: 1100 }
+  ], { isTurnAggregate: true });
   assert.equal(multiModelAttr.isMixed, true);
   assert.deepEqual(multiModelAttr.models, ['Gemini 4 Neon (High)', 'Claude Sonnet 4.6']);
   assert.equal(multiModelAttr.lastCallModel, 'Claude Sonnet 4.6');
@@ -490,31 +381,17 @@ test('Issue #140 回归：时间线滞后（M > T）时不将上一轮模型与 
   );
   assert.deepEqual(otherSession, [null, null], '无稳定同会话绑定且起始轮次非 1 时不猜测尾移');
 
-  const authorTurn1 = {
-    turnKey: 'turn-1',
-    turnIndex: 1,
-    calls: [{ callId: 'cA', attributedModelLabel: 'Model A', outputTokens: 100 }]
-  };
-  const authorTurn2 = {
-    turnKey: 'turn-2',
-    turnIndex: 2,
-    calls: [{ callId: 'cB', attributedModelLabel: 'Model B', outputTokens: 150 }]
-  };
+  const authorTurn1 = { turnKey: 'turn-1', turnIndex: 1, calls: [{ callId: 'cA', attributedModelLabel: 'Model A', outputTokens: 100 }] };
+  const authorTurn2 = { turnKey: 'turn-2', turnIndex: 2, calls: [{ callId: 'cB', attributedModelLabel: 'Model B', outputTokens: 150 }] };
   const lagged = core.alignTurnFootersWithTurns(
-    [
-      { existingTurnKey: '', existingSessionId: '' },
-      { existingTurnKey: '', existingSessionId: '' }
-    ],
+    [{ existingTurnKey: '', existingSessionId: '' }, { existingTurnKey: '', existingSessionId: '' }],
     [authorTurn1],
     { sessionId: 'author-repro', turnsSource: 'timeline', hasUnmappedLaterCalls: true }
   );
   assert.equal(lagged[0]?.turnKey, 'turn-1');
   assert.equal(lagged[1], null, '第二条回复在时间线滞后时绝不可借用 turn-1 (Model A / Out 100)');
   const caughtUp = core.alignTurnFootersWithTurns(
-    [
-      { existingTurnKey: 'turn-1', existingSessionId: 'author-repro' },
-      { existingTurnKey: '', existingSessionId: '' }
-    ],
+    [{ existingTurnKey: 'turn-1', existingSessionId: 'author-repro' }, { existingTurnKey: '', existingSessionId: '' }],
     [authorTurn1, authorTurn2],
     { sessionId: 'author-repro', turnsSource: 'timeline', hasUnmappedLaterCalls: false }
   );
@@ -522,10 +399,7 @@ test('Issue #140 回归：时间线滞后（M > T）时不将上一轮模型与 
   assert.equal(caughtUp[1]?.turnKey, 'turn-2');
 
   const fallbackCompat = core.alignTurnFootersWithTurns(
-    [
-      { existingTurnKey: '', existingSessionId: '' },
-      { existingTurnKey: '', existingSessionId: '' }
-    ],
+    [{ existingTurnKey: '', existingSessionId: '' }, { existingTurnKey: '', existingSessionId: '' }],
     [{ turnKey: 'fallback-1', turnIndex: 1, calls: turnA.calls }],
     { sessionId: 'fb-sess', turnsSource: 'fallback', hasUnmappedLaterCalls: false }
   );
@@ -539,63 +413,36 @@ test('回复尾标 CSS 抗挤压契约：禁止按字符竖排折行，允许所
   assert.ok(turnFooterBlock.length > 0, '必须存在 .ag-cm-turn-footer 样式规则');
   assert.match(turnFooterBlock, /white-space:\s*nowrap\s*!important;/, '尾标必须保持单行展示');
   assert.match(turnFooterBlock, /flex:\s*0\s+0\s+auto\s*!important;/, '尾标禁止被同排兄弟节点压扁');
-  assert.match(
-    turnFooterBlock,
-    /text-overflow:\s*ellipsis\s*!important;/,
-    '极窄边界下必须以省略号收口'
-  );
-  assert.doesNotMatch(
-    turnFooterBlock,
-    /overflow-wrap:\s*anywhere|word-break:\s*break-word/,
-    '禁止按单字符强制断行导致竖排'
-  );
-  assert.match(
-    mainSrc,
-    /\[data-testid="cascade-system-message-toolbar"\]\[data-ag-has-turn-footer="true"\]/,
-    '必须保护工具栏外层最小宽度（且不使用 Light DOM :has 选择器避免 PDF 查看器 O(N^2) 样式回溯）'
-  );
-  assert.match(
-    mainSrc,
-    /\[data-testid="cascade-system-message-toolbar"\]\s*>\s*\[data-ag-turn-footer-row="true"\]/,
-    '工具栏行必须允许安全换行'
-  );
-  assert.match(
-    mainSrc,
-    /if\s*\(typeof document\.getElementById === 'function' && !document\.getElementById\('ag-csb-host-styles'\)\)\s*\{\s*ensureComposerStatusBarStyles\(\);/,
-    'renderTurnFooterStats 必须确保样式已挂载'
-  );
+  assert.match(turnFooterBlock, /text-overflow:\s*ellipsis\s*!important;/, '极窄边界下必须以省略号收口');
+  assert.doesNotMatch(turnFooterBlock, /overflow-wrap:\s*anywhere|word-break:\s*break-word/, '禁止按单字符强制断行导致竖排');
+  assert.match(mainSrc, /\[data-testid="cascade-system-message-toolbar"\]\[data-ag-has-turn-footer="true"\]/, '必须保护工具栏外层最小宽度（且不使用 Light DOM :has 选择器避免 PDF 查看器 O(N^2) 样式回溯）');
+  assert.match(mainSrc, /\[data-testid="cascade-system-message-toolbar"\]\s*>\s*\[data-ag-turn-footer-row="true"\]/, '工具栏行必须允许安全换行');
+  assert.match(mainSrc, /if\s*\(typeof document\.getElementById === 'function' && !document\.getElementById\('ag-csb-host-styles'\)\)\s*\{\s*ensureComposerStatusBarStyles\(\);/, 'renderTurnFooterStats 必须确保样式已挂载');
 });
 
-test(
-  '真 Chromium E2E：同排存在宽工具条或窄分栏时回复尾标保持水平单行、不被压扁成单字竖排',
-  { timeout: 45000 },
-  async (t) => {
-    const browserCandidates = [
-      process.env.AG_CM_TEST_BROWSER,
-      process.env.AG_TEST_BROWSER_PATH,
-      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/usr/bin/google-chrome',
-      '/usr/bin/chromium',
-      '/usr/bin/chromium-browser'
-    ].filter(Boolean);
-    const browserBin = browserCandidates.find((p) => {
-      try {
-        return fs.existsSync(p);
-      } catch {
-        return false;
-      }
-    });
-    if (!browserBin) {
-      t.skip('未检测到本机 Chrome/Edge 可执行文件');
-      return;
-    }
+test('真 Chromium E2E：同排存在宽工具条或窄分栏时回复尾标保持水平单行、不被压扁成单字竖排', { timeout: 45000 }, async (t) => {
+  const browserCandidates = [
+    process.env.AG_CM_TEST_BROWSER,
+    process.env.AG_TEST_BROWSER_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  ].filter(Boolean);
+  const browserBin = browserCandidates.find((p) => {
+    try { return fs.existsSync(p); } catch { return false; }
+  });
+  if (!browserBin) {
+    t.skip('未检测到本机 Chrome/Edge 可执行文件');
+    return;
+  }
 
-    const coreJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-    const html = `<!doctype html>
+  const coreJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
+  const html = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -681,133 +528,123 @@ test(
 </body>
 </html>`;
 
-    const server = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(coreJs);
-        return;
-      }
-      if (req.url === '/meter-renderer.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(source);
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
+  const server = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(coreJs);
+      return;
+    }
+    if (req.url === '/meter-renderer.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(source);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-turn-footer-browser-'));
+  const chromeProc = spawn(browserBin, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let ws = null;
+  try {
+    const wsBase = await new Promise((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(() => reject(new Error(`Browser launch timeout: ${buf}`)), 10000);
+      const onData = (chunk) => {
+        buf += chunk.toString();
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[1]);
+        }
+      };
+      chromeProc.stdout.on('data', onData);
+      chromeProc.stderr.on('data', onData);
     });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const port = server.address().port;
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-turn-footer-browser-'));
-    const chromeProc = spawn(
-      browserBin,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-sandbox',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${userDataDir}`,
-        'about:blank'
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    );
 
-    let ws = null;
-    try {
-      const wsBase = await new Promise((resolve, reject) => {
-        let buf = '';
-        const timer = setTimeout(() => reject(new Error(`Browser launch timeout: ${buf}`)), 10000);
-        const onData = (chunk) => {
-          buf += chunk.toString();
-          const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-          if (m) {
-            clearTimeout(timer);
-            resolve(m[1]);
-          }
-        };
-        chromeProc.stdout.on('data', onData);
-        chromeProc.stderr.on('data', onData);
-      });
+    const listRes = await fetch(wsBase.replace('ws://', 'http://').replace(/\/devtools\/.*/, '/json/list'));
+    const targets = await listRes.json();
+    const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
+    assert.ok(pageTarget?.webSocketDebuggerUrl);
 
-      const listRes = await fetch(
-        wsBase.replace('ws://', 'http://').replace(/\/devtools\/.*/, '/json/list')
-      );
-      const targets = await listRes.json();
-      const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
-      assert.ok(pageTarget?.webSocketDebuggerUrl);
+    ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
 
-      ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
-      await new Promise((resolve, reject) => {
-        ws.addEventListener('open', resolve, { once: true });
-        ws.addEventListener('error', reject, { once: true });
-      });
-
-      let seq = 0;
-      const pending = new Map();
-      ws.addEventListener('message', (ev) => {
-        const msg = JSON.parse(String(ev.data || ''));
-        if (msg.id && pending.has(msg.id)) {
-          const { resolve, reject } = pending.get(msg.id);
-          pending.delete(msg.id);
-          if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
-          else resolve(msg.result);
-        }
-      });
-      const send = (method, params = {}) => {
-        const id = ++seq;
-        const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-        ws.send(JSON.stringify({ id, method, params }));
-        return p;
-      };
-      const evalJs = async (expression) => {
-        const res = await send('Runtime.evaluate', {
-          expression,
-          returnByValue: true,
-          awaitPromise: true
-        });
-        if (res?.exceptionDetails) throw new Error(JSON.stringify(res.exceptionDetails));
-        return res?.result?.value;
-      };
-
-      await send('Page.enable');
-      await send('Page.navigate', { url: `http://127.0.0.1:${port}/c/turn-footer-browser-test` });
-
-      const deadline = Date.now() + 8000;
-      while (Date.now() < deadline) {
-        const ready = await evalJs(`Boolean(window.__AGContextMeter?.setComposerStateForTest)`);
-        if (ready) break;
-        await new Promise((r) => setTimeout(r, 80));
+    let seq = 0;
+    const pending = new Map();
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data || ''));
+      if (msg.id && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        else resolve(msg.result);
       }
+    });
+    const send = (method, params = {}) => {
+      const id = ++seq;
+      const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+      ws.send(JSON.stringify({ id, method, params }));
+      return p;
+    };
+    const evalJs = async (expression) => {
+      const res = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (res?.exceptionDetails) throw new Error(JSON.stringify(res.exceptionDetails));
+      return res?.result?.value;
+    };
 
-      const calls = [1, 2, 3, 4].map((n) => [
-        {
-          callId: `c-${n}-a`,
-          stepIndex: n * 2 - 1,
-          attributedModelLabel: 'Gemini 4 Hydrogen',
-          inputTokens: 30000,
-          cacheReadTokens: 20000,
-          outputTokens: 1200,
-          streamingTps: 103
-        },
-        {
-          callId: `c-${n}-b`,
-          stepIndex: n * 2,
-          attributedModelLabel: 'Gemini 4 Hydrogen',
-          inputTokens: 31100,
-          cacheReadTokens: 21000,
-          outputTokens: 2300,
-          streamingTps: 103
-        }
-      ]);
-      const tl = {
-        cascadeId: 'turn-footer-browser-test',
-        turns: calls.map((cList, idx) => ({
-          turnIndex: idx + 1,
-          stepIndex: idx * 2 + 1,
-          calls: cList
-        }))
-      };
+    await send('Page.enable');
+    await send('Page.navigate', { url: `http://127.0.0.1:${port}/c/turn-footer-browser-test` });
 
-      const rects = await evalJs(`(() => {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const ready = await evalJs(`Boolean(window.__AGContextMeter?.setComposerStateForTest)`);
+      if (ready) break;
+      await new Promise((r) => setTimeout(r, 80));
+    }
+
+    const calls = [1, 2, 3, 4].map((n) => ([
+      {
+        callId: `c-${n}-a`,
+        stepIndex: n * 2 - 1,
+        attributedModelLabel: 'Gemini 4 Hydrogen',
+        inputTokens: 30000,
+        cacheReadTokens: 20000,
+        outputTokens: 1200,
+        streamingTps: 103
+      },
+      {
+        callId: `c-${n}-b`,
+        stepIndex: n * 2,
+        attributedModelLabel: 'Gemini 4 Hydrogen',
+        inputTokens: 31100,
+        cacheReadTokens: 21000,
+        outputTokens: 2300,
+        streamingTps: 103
+      }
+    ]));
+    const tl = {
+      cascadeId: 'turn-footer-browser-test',
+      turns: calls.map((cList, idx) => ({
+        turnIndex: idx + 1,
+        stepIndex: idx * 2 + 1,
+        calls: cList
+      }))
+    };
+
+    const rects = await evalJs(`(() => {
       const api = window.__AGContextMeter;
       api.setTurnFooterStatsEnabledForTest(true);
       api.setComposerStateForTest({
@@ -832,29 +669,16 @@ test(
       });
     })()`);
 
-      for (const item of rects) {
-        assert.equal(item.found, true, `${item.tbId} 必须渲染 .ag-cm-turn-footer`);
-        assert.ok(
-          item.w >= 120,
-          `${item.tbId} 尾标宽度不得被压窄成竖排: w=${item.w}, text=${item.text}`
-        );
-        assert.ok(
-          item.h > 0 && item.h <= 26,
-          `${item.tbId} 尾标必须保持单行高度: h=${item.h}, text=${item.text}`
-        );
-      }
-    } finally {
-      try {
-        ws?.close();
-      } catch {}
-      try {
-        chromeProc.kill();
-      } catch {}
-      server.close();
-      await new Promise((r) => setTimeout(r, 150));
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
+    for (const item of rects) {
+      assert.equal(item.found, true, `${item.tbId} 必须渲染 .ag-cm-turn-footer`);
+      assert.ok(item.w >= 120, `${item.tbId} 尾标宽度不得被压窄成竖排: w=${item.w}, text=${item.text}`);
+      assert.ok(item.h > 0 && item.h <= 26, `${item.tbId} 尾标必须保持单行高度: h=${item.h}, text=${item.text}`);
     }
+  } finally {
+    try { ws?.close(); } catch { }
+    try { chromeProc.kill(); } catch { }
+    server.close();
+    await new Promise((r) => setTimeout(r, 150));
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
-);
+});

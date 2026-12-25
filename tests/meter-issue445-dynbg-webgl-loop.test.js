@@ -21,30 +21,19 @@ function createMockElement(tagName, ownerDoc, hooks = {}) {
     }
   };
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_, prop) {
-        if (prop === 'setProperty')
-          return (k, v) => {
-            styleProps.set(String(k), String(v));
-            notifyAttrChange('style');
-          };
-        if (prop === 'removeProperty')
-          return (k) => {
-            styleProps.delete(String(k));
-            notifyAttrChange('style');
-          };
-        if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
-        return styleProps.get(String(prop)) || '';
-      },
-      set(_, prop, val) {
-        styleProps.set(String(prop), String(val));
-        notifyAttrChange('style');
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'setProperty') return (k, v) => { styleProps.set(String(k), String(v)); notifyAttrChange('style'); };
+      if (prop === 'removeProperty') return (k) => { styleProps.delete(String(k)); notifyAttrChange('style'); };
+      if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
+      return styleProps.get(String(prop)) || '';
+    },
+    set(_, prop, val) {
+      styleProps.set(String(prop), String(val));
+      notifyAttrChange('style');
+      return true;
     }
-  );
+  });
 
   const el = {
     tagName: String(tagName || 'DIV').toUpperCase(),
@@ -66,35 +55,21 @@ function createMockElement(tagName, ownerDoc, hooks = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v));
-    },
-    get className() {
-      return Array.from(classSet).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v)); },
+    get className() { return Array.from(classSet).join(' '); },
     set className(v) {
       classSet.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classSet.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
       notifyAttrChange('class');
     },
-    get firstChild() {
-      return children[0] || null;
-    },
-    get firstElementChild() {
-      return children[0] || null;
-    },
+    get firstChild() { return children[0] || null; },
+    get firstElementChild() { return children[0] || null; },
     get previousElementSibling() {
       if (!this.parentElement || !Array.isArray(this.parentElement.children)) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -130,13 +105,8 @@ function createMockElement(tagName, ownerDoc, hooks = {}) {
         const had = classSet.has(c);
         let next = had;
         if (force === undefined) {
-          if (had) {
-            classSet.delete(c);
-            next = false;
-          } else {
-            classSet.add(c);
-            next = true;
-          }
+          if (had) { classSet.delete(c); next = false; }
+          else { classSet.add(c); next = true; }
         } else if (force) {
           classSet.add(c);
           next = true;
@@ -156,12 +126,8 @@ function createMockElement(tagName, ownerDoc, hooks = {}) {
       attrs.set(key, val);
       if (prev !== val) notifyAttrChange(key);
     },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    hasAttribute(k) { return attrs.has(String(k)); },
     removeAttribute(k) {
       const key = String(k);
       if (attrs.delete(key)) notifyAttrChange(key);
@@ -205,10 +171,7 @@ function createMockElement(tagName, ownerDoc, hooks = {}) {
       return { ...this.__rect };
     },
     matches(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return classSet.has(p.slice(1));
@@ -238,12 +201,8 @@ function createMockElement(tagName, ownerDoc, hooks = {}) {
       walk(this);
       return out;
     },
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return this.querySelector(`#${id}`);
-    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return this.querySelector(`#${id}`); },
     getContext(kind) {
       if (kind === 'webgl') {
         if (!this.__webglSupported) return null;
@@ -382,10 +341,7 @@ function createInteractiveEnv() {
       return this.targets.some(({ target, opts }) => {
         if (target !== record.target) return false;
         if (!opts.attributes) return false;
-        if (
-          Array.isArray(opts.attributeFilter) &&
-          !opts.attributeFilter.includes(record.attributeName)
-        ) {
+        if (Array.isArray(opts.attributeFilter) && !opts.attributeFilter.includes(record.attributeName)) {
           return false;
         }
         return true;
@@ -404,16 +360,12 @@ function createInteractiveEnv() {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return createMockElement(tag, doc, hooks);
-    },
+    createElement(tag) { return createMockElement(tag, doc, hooks); },
     addEventListener(ev, fn) {
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      docListeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
     dispatchEvent(evObj) {
       const set = docListeners.get(evObj.type);
       if (set) for (const fn of Array.from(set)) fn(evObj);
@@ -421,12 +373,8 @@ function createInteractiveEnv() {
     querySelectorAll(sel) {
       return doc.head.querySelectorAll(sel).concat(doc.body.querySelectorAll(sel));
     },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return doc.querySelector(`#${id}`);
-    }
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return doc.querySelector(`#${id}`); }
   };
 
   doc.documentElement = createMockElement('html', doc, hooks);
@@ -448,11 +396,7 @@ function createInteractiveEnv() {
         this.detail = init.detail;
       }
     },
-    matchMedia: () => ({
-      matches: false,
-      addEventListener: () => {},
-      removeEventListener: () => {}
-    }),
+    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
     requestAnimationFrame(cb) {
       const id = nextRafId++;
       rafQueue.set(id, cb);
@@ -465,9 +409,7 @@ function createInteractiveEnv() {
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      winListeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); },
     dispatchEvent(evObj) {
       const set = winListeners.get(evObj.type);
       if (set) for (const fn of Array.from(set)) fn(evObj);
@@ -534,10 +476,7 @@ test('Issue #445: 启用动态光学背景(themeMode=auto, colorLogo=true)从欢
   stage.appendChild(editor);
   env.doc.body.appendChild(stage);
 
-  const colorsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
-    'utf8'
-  );
+  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
   const meterHost = env.doc.createElement('div');
   meterHost.id = 'ag-context-meter';
   let overlaySyncCount = 0;
@@ -592,26 +531,17 @@ test('Issue #445: 启用动态光学背景(themeMode=auto, colorLogo=true)从欢
         dynBgCtrl.notifyThemeChange();
       }
     },
-    syncNativeOverlayTheme: () => {
-      overlaySyncCount += 1;
-    }
+    syncNativeOverlayTheme: () => { overlaySyncCount += 1; }
   });
-  sb.window.matchMedia = () => ({
-    matches: currentBgHex === '#181818',
-    addEventListener: () => {},
-    removeEventListener: () => {}
-  });
+  sb.window.matchMedia = () => ({ matches: currentBgHex === '#181818', addEventListener: () => {}, removeEventListener: () => {} });
   vm.runInContext(colorsSrc, sb);
-  vm.runInContext(
-    `
+  vm.runInContext(`
     const __origSyncNativeOverlayTheme = syncNativeOverlayTheme;
     syncNativeOverlayTheme = function() {
       __overlaySyncCounter += 1;
       return __origSyncNativeOverlayTheme.apply(this, arguments);
     };
-  `,
-    Object.assign(sb, { __overlaySyncCounter: 0 })
-  );
+  `, Object.assign(sb, { __overlaySyncCounter: 0 }));
 
   assert.equal(vm.runInContext('currentThemeMode', sb), 'auto');
   const fanoutAfterBoot = fanoutCalls;
@@ -637,22 +567,14 @@ test('Issue #445: 启用动态光学背景(themeMode=auto, colorLogo=true)从欢
   assert.equal(dynBgCtrl.getMetrics().colorLogoMounted, true);
   assert.equal(heuristicLogo.style.display, 'none', '欢迎页彩色 Logo 挂载后原 SVG 被隐藏');
   assert.equal(rootEl.classList.contains('ag-dynbg-active'), true);
-  assert.equal(
-    fanoutCalls,
-    fanoutAfterBoot,
-    'ag-dynbg-* 类添加绝不得触发 themeObserver -> applyTheme 扇出'
-  );
+  assert.equal(fanoutCalls, fanoutAfterBoot, 'ag-dynbg-* 类添加绝不得触发 themeObserver -> applyTheme 扇出');
   assert.equal(notifyThemeCalls, 0, 'ag-dynbg-* 类添加绝不得回调 dynamicBgCtrl.notifyThemeChange');
   assert.equal(env.getStats().webglCreatedCount, 1);
 
   editor.remove();
   dynBgCtrl.syncTargets();
   dynBgCtrl.notifyThemeChange();
-  assert.equal(
-    dynBgCtrl.getMetrics().activeState,
-    'entrance',
-    '彩色 Logo 已替换态下不得因原 SVG 0x0 翻转为 done'
-  );
+  assert.equal(dynBgCtrl.getMetrics().activeState, 'entrance', '彩色 Logo 已替换态下不得因原 SVG 0x0 翻转为 done');
   assert.equal(env.getStats().webglCreatedCount, 1);
 
   dynBgCtrl.updateHostSignal({
@@ -664,30 +586,14 @@ test('Issue #445: 启用动态光学背景(themeMode=auto, colorLogo=true)从欢
   await new Promise((r) => setTimeout(r, 0));
   env.flushMutationObservers();
 
-  assert.equal(
-    dynBgCtrl.getMetrics().activeState,
-    'done',
-    '切入非空旧会话路由必须立即离开欢迎页进入 done'
-  );
+  assert.equal(dynBgCtrl.getMetrics().activeState, 'done', '切入非空旧会话路由必须立即离开欢迎页进入 done');
   assert.equal(dynBgCtrl.getMetrics().canvasMounted, false, '切入空闲旧会话后应立即卸载画布');
   assert.equal(rootEl.classList.contains('ag-dynbg-active'), false);
   assert.equal(heuristicLogo.style.display, '', '退出欢迎页后原 SVG 样式必须恢复');
-  assert.equal(
-    fanoutCalls,
-    fanoutAfterBoot,
-    '移除 ag-dynbg-active 绝不得触发 themeObserver 递归扇出'
-  );
+  assert.equal(fanoutCalls, fanoutAfterBoot, '移除 ag-dynbg-active 绝不得触发 themeObserver 递归扇出');
   assert.equal(notifyThemeCalls, 0);
-  assert.equal(
-    env.getStats().webglCreatedCount,
-    1,
-    '整个切旧会话过程 WebGL 上下文创建总次数必须严格保持 1 次，绝不震荡重建'
-  );
-  assert.equal(
-    env.getStats().webglLostExtCount,
-    1,
-    '卸载画布时必须显式调用 WEBGL_lose_context.loseContext() 释放槽位'
-  );
+  assert.equal(env.getStats().webglCreatedCount, 1, '整个切旧会话过程 WebGL 上下文创建总次数必须严格保持 1 次，绝不震荡重建');
+  assert.equal(env.getStats().webglLostExtCount, 1, '卸载画布时必须显式调用 WEBGL_lose_context.loseContext() 释放槽位');
   assert.equal(env.getStats().activeWebglCount, 0, '释放后活跃 WebGL 上下文数必须归零');
 
   currentBgHex = '#ffffff';
@@ -698,15 +604,8 @@ test('Issue #445: 启用动态光学背景(themeMode=auto, colorLogo=true)从欢
   await new Promise((r) => setTimeout(r, 0));
   env.flushMutationObservers();
 
-  assert.ok(
-    fanoutCalls > fanoutAfterBoot,
-    '真实宿主主题类名变更必须仍然触发 fanoutThemeToAllSurfaces'
-  );
-  assert.equal(
-    dynBgCtrl.getMetrics().isLightTheme,
-    true,
-    '真实宿主切浅色后 dynamicBgCtrl 必须同步 isLightTheme=true'
-  );
+  assert.ok(fanoutCalls > fanoutAfterBoot, '真实宿主主题类名变更必须仍然触发 fanoutThemeToAllSurfaces');
+  assert.equal(dynBgCtrl.getMetrics().isLightTheme, true, '真实宿主切浅色后 dynamicBgCtrl 必须同步 isLightTheme=true');
   assert.equal(dynBgCtrl.getMetrics().canvasMounted, false, '空闲旧会话下切主题不得误重建画布');
   assert.equal(env.getStats().webglCreatedCount, 1);
 
@@ -723,81 +622,45 @@ test('Issue #445: applyTheme 无真实变化时跳过冗余 fanout，变化或 f
   const cs = () => ({
     backgroundColor: bg,
     color: fg,
-    getPropertyValue: (k) => (k === '--background' ? bg : k === '--foreground' ? fg : '')
+    getPropertyValue: (k) => (k === '--background' ? bg : (k === '--foreground' ? fg : ''))
   });
   env.win.getComputedStyle = cs;
 
   let syncSettingsCount = 0;
   const meterHost = env.doc.createElement('div');
   meterHost.id = 'ag-context-meter';
-  const colorsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
-    'utf8'
-  );
+  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
   const sb = vm.createContext({
-    console,
-    Math,
-    Date,
-    Set,
-    Map,
-    Array,
-    Object,
-    String,
-    Number,
-    Boolean,
-    JSON,
-    Promise,
-    parseInt,
-    parseFloat,
-    isFinite,
-    isNaN,
-    setTimeout: () => 1,
-    clearTimeout: () => {},
+    console, Math, Date, Set, Map, Array, Object, String, Number, Boolean, JSON, Promise,
+    parseInt, parseFloat, isFinite, isNaN,
+    setTimeout: () => 1, clearTimeout: () => {},
     MutationObserver: env.FakeMutationObserver,
-    document: env.doc,
-    window: env.win,
-    getComputedStyle: cs,
+    document: env.doc, window: env.win, getComputedStyle: cs,
     CustomEvent: env.win.CustomEvent,
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    host: meterHost,
-    state: { disposed: false },
-    activeDisposers: new Set(),
-    el: () => null,
-    t: (k) => k,
-    renderAll: () => {},
-    applyHeatmapPalette: () => {},
-    syncSwatchAndResetButtons: () => {},
-    refreshActiveChartViews: () => {},
-    syncHostChatCanvasBg: () => {},
-    syncClassicTopbarHostAppearance: () => {},
-    syncQuotaBoardSurfaceTheme: () => {},
+    host: meterHost, state: { disposed: false }, activeDisposers: new Set(),
+    el: () => null, t: (k) => k,
+    renderAll: () => {}, applyHeatmapPalette: () => {}, syncSwatchAndResetButtons: () => {},
+    refreshActiveChartViews: () => {}, syncHostChatCanvasBg: () => {},
+    syncClassicTopbarHostAppearance: () => {}, syncQuotaBoardSurfaceTheme: () => {},
     pushThemeToNativeSwarmFrame: () => {},
-    syncHostSettingsThemeAttrs: () => {
-      syncSettingsCount += 1;
-    },
+    syncHostSettingsThemeAttrs: () => { syncSettingsCount += 1; },
     __fanoutCalls: 0
   });
   vm.runInContext(colorsSrc, sb);
-  vm.runInContext(
-    `
+  vm.runInContext(`
     const __origFanout = fanoutThemeToAllSurfaces;
     fanoutThemeToAllSurfaces = function() {
       __fanoutCalls += 1;
       return __origFanout.apply(this, arguments);
     };
-  `,
-    sb
-  );
+  `, sb);
   const afterInitSync = syncSettingsCount;
   assert.ok(afterInitSync >= 1, '首次 applyTheme 必须完成初始化扇出');
 
   vm.runInContext('applyTheme(); applyTheme(); applyTheme();', sb);
   assert.equal(sb.__fanoutCalls, 0, '主题与表面 token 未变时不得重复触发 fanoutThemeToAllSurfaces');
-  assert.equal(
-    syncSettingsCount,
-    afterInitSync,
-    '主题与表面 token 未变时不得重复触发 syncHostSettingsThemeAttrs'
-  );
+  assert.equal(syncSettingsCount, afterInitSync, '主题与表面 token 未变时不得重复触发 syncHostSettingsThemeAttrs');
 
   vm.runInContext('applyTheme({ forceFanout: true });', sb);
   assert.equal(sb.__fanoutCalls, 1);
@@ -859,18 +722,10 @@ test('Issue #445: 活跃画布内同主题重复 notifyThemeChange 与切主题�
   const lostBeforeRestore = env.getStats().webglLostExtCount;
   assert.equal(ctrl.simulateContextLostForTest(), '2d');
   assert.equal(ctrl.simulateContextRestoredForTest(), 'webgl');
-  assert.equal(
-    env.getStats().webglLostExtCount,
-    lostBeforeRestore,
-    '同 canvas restore/init 不得误调用 WEBGL_lose_context'
-  );
+  assert.equal(env.getStats().webglLostExtCount, lostBeforeRestore, '同 canvas restore/init 不得误调用 WEBGL_lose_context');
 
   ctrl.dispose();
-  assert.equal(
-    env.getStats().webglLostExtCount,
-    lostBeforeRestore + 1,
-    'dispose 必须调用 WEBGL_lose_context.loseContext()'
-  );
+  assert.equal(env.getStats().webglLostExtCount, lostBeforeRestore + 1, 'dispose 必须调用 WEBGL_lose_context.loseContext()');
 });
 
 test('Issue #445: 活跃静置画布下同极性/跨极性切自定义主题底色正确重采重绘（0 WebGL 重建），根路由 query 与重入状态变更不丢状态', () => {
@@ -920,15 +775,8 @@ test('Issue #445: 活跃静置画布下同极性/跨极性切自定义主题底�
 
   rootBgVar = '#242933';
   ctrl.notifyThemeChange();
-  assert.equal(
-    ctrl.getMetrics().hostBaseHex,
-    '#242933',
-    'ag-dynbg-active 激活时 notifyThemeChange 必须从 :root 变量重采宿主新底色'
-  );
-  assert.ok(
-    ctrl.getMetrics().frameCount > framesBeforeSamePolaritySwitch,
-    '静置态下同极性底色变化必须补画一帧以刷新背景底色'
-  );
+  assert.equal(ctrl.getMetrics().hostBaseHex, '#242933', 'ag-dynbg-active 激活时 notifyThemeChange 必须从 :root 变量重采宿主新底色');
+  assert.ok(ctrl.getMetrics().frameCount > framesBeforeSamePolaritySwitch, '静置态下同极性底色变化必须补画一帧以刷新背景底色');
   assert.equal(env.getStats().webglCreatedCount, 1, '同极性底色更新不得重建 WebGL 上下文');
   assert.equal(env.getStats().webglLostExtCount, 0);
 
@@ -936,11 +784,7 @@ test('Issue #445: 活跃静置画布下同极性/跨极性切自定义主题底�
   rootBgVar = 'rgb(245 242 235)';
   ctrl.notifyThemeChange();
   assert.equal(ctrl.getMetrics().isLightTheme, true);
-  assert.equal(
-    ctrl.getMetrics().hostLightBaseHex,
-    '#f5f2eb',
-    '跨极性切换必须采集新极性真实底色（含现代 rgb 空格语法）'
-  );
+  assert.equal(ctrl.getMetrics().hostLightBaseHex, '#f5f2eb', '跨极性切换必须采集新极性真实底色（含现代 rgb 空格语法）');
   assert.equal(env.getStats().webglCreatedCount, 1);
 
   ctrl.updateHostSignal({ route: '/?from=launcher', phase: 'idle', isGenerating: false });
@@ -951,11 +795,7 @@ test('Issue #445: 活跃静置画布下同极性/跨极性切自定义主题底�
   hideDuringSync = true;
   ctrl.syncTargets();
   assert.equal(ctrl.getMetrics().chatViewHidden, true);
-  assert.equal(
-    ctrl.getMetrics().canvasMounted,
-    false,
-    'syncLifecycle 重入期间的隐藏状态变更必须落盘释放画布'
-  );
+  assert.equal(ctrl.getMetrics().canvasMounted, false, 'syncLifecycle 重入期间的隐藏状态变更必须落盘释放画布');
   assert.equal(env.getStats().activeWebglCount, 0);
 
   ctrl.dispose();
@@ -997,118 +837,104 @@ test('Issue #445: createDynamicBgPreviewController dispose 亦显式调用 WEBGL
   assert.equal(env.getStats().activeWebglCount, 0);
 });
 
-test(
-  'Issue #445: 真实 Chromium 加载完整编译产物 meter-renderer.js 切旧会话 0 WebGL 风暴与告警',
-  { timeout: 60000 },
-  async (t) => {
-    const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue445-'));
+test('Issue #445: 真实 Chromium 加载完整编译产物 meter-renderer.js 切旧会话 0 WebGL 风暴与告警', { timeout: 60000 }, async (t) => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue445-'));
 
-    const browser = await openTestBrowser(t, homeDir, function setupHostFor445() {
-      window.__ag445WebglGets = 0;
-      window.__ag445LoseContextCalls = 0;
-      const origGetContext = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function wrappedGetContext(type, attrs) {
-        const ctx = origGetContext.call(this, type, attrs);
-        if ((type === 'webgl' || type === 'experimental-webgl') && ctx) {
-          window.__ag445WebglGets += 1;
-          const origGetExt =
-            typeof ctx.getExtension === 'function' ? ctx.getExtension.bind(ctx) : null;
-          ctx.getExtension = function wrappedGetExtension(name) {
-            const ext = origGetExt ? origGetExt(name) : null;
-            if (name === 'WEBGL_lose_context' && ext && typeof ext.loseContext === 'function') {
-              return {
-                loseContext: () => {
-                  window.__ag445LoseContextCalls += 1;
-                  return ext.loseContext();
-                },
-                restoreContext:
-                  typeof ext.restoreContext === 'function' ? () => ext.restoreContext() : undefined
-              };
-            }
-            return ext;
-          };
-        }
-        return ctx;
-      };
-
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-      const dynBgCfg = {
-        dynamicBgEnabled: true,
-        dynamicBgColorLogo: true,
-        dynamicBgScope: 'canvas'
-      };
-      window.__AGContextMeterSettings = {
-        ok: true,
-        uiPreferences: {
-          themeMode: 'auto',
-          dynamicBg: { ...dynBgCfg },
-          ...dynBgCfg
-        },
-        dynamicBg: { ...dynBgCfg },
-        ...dynBgCfg
-      };
-      if (window.contextMeterAPI && typeof window.contextMeterAPI.getSettings === 'function') {
-        const origGetSettings = window.contextMeterAPI.getSettings.bind(window.contextMeterAPI);
-        window.contextMeterAPI.getSettings = async (...args) => {
-          const base = await origGetSettings(...args);
-          return {
-            ...(base && typeof base === 'object' ? base : { ok: true }),
-            ok: true,
-            dynamicBg: { ...dynBgCfg },
-            ...dynBgCfg,
-            uiPreferences: {
-              ...(base?.uiPreferences && typeof base.uiPreferences === 'object'
-                ? base.uiPreferences
-                : {}),
-              themeMode: 'auto',
-              dynamicBg: { ...dynBgCfg },
-              ...dynBgCfg
-            }
-          };
+  const browser = await openTestBrowser(t, homeDir, function setupHostFor445() {
+    window.__ag445WebglGets = 0;
+    window.__ag445LoseContextCalls = 0;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function wrappedGetContext(type, attrs) {
+      const ctx = origGetContext.call(this, type, attrs);
+      if ((type === 'webgl' || type === 'experimental-webgl') && ctx) {
+        window.__ag445WebglGets += 1;
+        const origGetExt = typeof ctx.getExtension === 'function' ? ctx.getExtension.bind(ctx) : null;
+        ctx.getExtension = function wrappedGetExtension(name) {
+          const ext = origGetExt ? origGetExt(name) : null;
+          if (name === 'WEBGL_lose_context' && ext && typeof ext.loseContext === 'function') {
+            return {
+              loseContext: () => {
+                window.__ag445LoseContextCalls += 1;
+                return ext.loseContext();
+              },
+              restoreContext: typeof ext.restoreContext === 'function' ? () => ext.restoreContext() : undefined
+            };
+          }
+          return ext;
         };
       }
+      return ctx;
+    };
 
-      const stage = document.createElement('div');
-      stage.setAttribute('data-testid', 'conversation-view');
-      stage.style.cssText =
-        'position:fixed;left:232px;top:32px;width:880px;height:760px;background:#181818;';
-      const logoWrap = document.createElement('div');
-      logoWrap.style.cssText =
-        'display:flex;justify-content:center;align-items:center;margin-top:160px;';
-      logoWrap.innerHTML =
-        '<svg viewBox="0 0 180 180" width="72" height="72" aria-label="Antigravity"><path d="M20 150 L90 20 L160 150 Z" fill="#fff"/></svg>';
-      const editor = document.createElement('textarea');
-      editor.className = 'surface-composer';
-      stage.appendChild(logoWrap);
-      stage.appendChild(editor);
-      document.body.appendChild(stage);
-    });
-    t.after(() => {
-      try {
-        fs.rmSync(homeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 });
-      } catch {}
-    });
-    if (!browser) return;
+    document.documentElement.classList.add('dark');
+    document.documentElement.setAttribute('data-theme', 'dark');
+    const dynBgCfg = {
+      dynamicBgEnabled: true,
+      dynamicBgColorLogo: true,
+      dynamicBgScope: 'canvas'
+    };
+    window.__AGContextMeterSettings = {
+      ok: true,
+      uiPreferences: {
+        themeMode: 'auto',
+        dynamicBg: { ...dynBgCfg },
+        ...dynBgCfg
+      },
+      dynamicBg: { ...dynBgCfg },
+      ...dynBgCfg
+    };
+    if (window.contextMeterAPI && typeof window.contextMeterAPI.getSettings === 'function') {
+      const origGetSettings = window.contextMeterAPI.getSettings.bind(window.contextMeterAPI);
+      window.contextMeterAPI.getSettings = async (...args) => {
+        const base = await origGetSettings(...args);
+        return {
+          ...(base && typeof base === 'object' ? base : { ok: true }),
+          ok: true,
+          dynamicBg: { ...dynBgCfg },
+          ...dynBgCfg,
+          uiPreferences: {
+            ...(base?.uiPreferences && typeof base.uiPreferences === 'object' ? base.uiPreferences : {}),
+            themeMode: 'auto',
+            dynamicBg: { ...dynBgCfg },
+            ...dynBgCfg
+          }
+        };
+      };
+    }
 
-    const consoleWarnings = [];
-    browser.cdp.ws.addEventListener('message', (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data || ''));
-        if (msg.method === 'Runtime.consoleAPICalled') {
-          const txt = (msg.params?.args || [])
-            .map((a) => String(a?.value ?? a?.description ?? ''))
-            .join(' ');
-          if (/Too many active WebGL contexts/i.test(txt)) consoleWarnings.push(txt);
-        } else if (msg.method === 'Log.entryAdded') {
-          const txt = String(msg.params?.entry?.text || '');
-          if (/Too many active WebGL contexts/i.test(txt)) consoleWarnings.push(txt);
-        }
-      } catch {}
-    });
-    await browser.cdp.send('Log.enable').catch(() => {});
+    const stage = document.createElement('div');
+    stage.setAttribute('data-testid', 'conversation-view');
+    stage.style.cssText = 'position:fixed;left:232px;top:32px;width:880px;height:760px;background:#181818;';
+    const logoWrap = document.createElement('div');
+    logoWrap.style.cssText = 'display:flex;justify-content:center;align-items:center;margin-top:160px;';
+    logoWrap.innerHTML = '<svg viewBox="0 0 180 180" width="72" height="72" aria-label="Antigravity"><path d="M20 150 L90 20 L160 150 Z" fill="#fff"/></svg>';
+    const editor = document.createElement('textarea');
+    editor.className = 'surface-composer';
+    stage.appendChild(logoWrap);
+    stage.appendChild(editor);
+    document.body.appendChild(stage);
+  });
+  t.after(() => {
+    try { fs.rmSync(homeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 }); } catch { }
+  });
+  if (!browser) return;
 
-    const res = await browser.evaluate(`(async () => {
+  const consoleWarnings = [];
+  browser.cdp.ws.addEventListener('message', (ev) => {
+    try {
+      const msg = JSON.parse(String(ev.data || ''));
+      if (msg.method === 'Runtime.consoleAPICalled') {
+        const txt = (msg.params?.args || []).map((a) => String(a?.value ?? a?.description ?? '')).join(' ');
+        if (/Too many active WebGL contexts/i.test(txt)) consoleWarnings.push(txt);
+      } else if (msg.method === 'Log.entryAdded') {
+        const txt = String(msg.params?.entry?.text || '');
+        if (/Too many active WebGL contexts/i.test(txt)) consoleWarnings.push(txt);
+      }
+    } catch { }
+  });
+  await browser.cdp.send('Log.enable').catch(() => {});
+
+  const res = await browser.evaluate(`(async () => {
     const deadline = Date.now() + 8000;
     while (!window.__AGContextMeter?.dynamicBg && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 40));
@@ -1145,30 +971,15 @@ test(
     };
   })()`);
 
-    assert.equal(
-      res.missingApi,
-      false,
-      'meter-renderer.js 必须正常挂载 window.__AGContextMeter.dynamicBg'
-    );
-    assert.equal(res.beforeSwitch.activeState, 'entrance');
-    assert.equal(res.afterSwitch.activeState, 'done', '切入旧会话后必须稳定停在 done');
-    assert.equal(res.afterSwitch.canvasMounted, false, '切入旧会话后必须卸载画布');
-    assert.equal(res.hasActiveClassAfter, false, '切入旧会话后必须移除 ag-dynbg-active');
-    assert.equal(
-      res.webglAfterSwitch,
-      res.webglBeforeSwitch,
-      '切入旧会话后 350ms 内 WebGL 上下文重建次数必须严格为 0'
-    );
-    if (res.webglBeforeSwitch > 0) {
-      assert.ok(
-        res.loseContextCalls >= 1,
-        '销毁 WebGL 画布时必须调用 WEBGL_lose_context.loseContext()'
-      );
-    }
-    assert.equal(
-      consoleWarnings.length,
-      0,
-      `不得出现 WebGL 上下文超限告警: ${consoleWarnings.join('; ')}`
-    );
+  assert.equal(res.missingApi, false, 'meter-renderer.js 必须正常挂载 window.__AGContextMeter.dynamicBg');
+  assert.equal(res.beforeSwitch.activeState, 'entrance');
+  assert.equal(res.afterSwitch.activeState, 'done', '切入旧会话后必须稳定停在 done');
+  assert.equal(res.afterSwitch.canvasMounted, false, '切入旧会话后必须卸载画布');
+  assert.equal(res.hasActiveClassAfter, false, '切入旧会话后必须移除 ag-dynbg-active');
+  assert.equal(res.webglAfterSwitch, res.webglBeforeSwitch, '切入旧会话后 350ms 内 WebGL 上下文重建次数必须严格为 0');
+  if (res.webglBeforeSwitch > 0) {
+    assert.ok(res.loseContextCalls >= 1, '销毁 WebGL 画布时必须调用 WEBGL_lose_context.loseContext()');
   }
-);
+  assert.equal(consoleWarnings.length, 0, `不得出现 WebGL 上下文超限告警: ${consoleWarnings.join('; ')}`);
+});
+

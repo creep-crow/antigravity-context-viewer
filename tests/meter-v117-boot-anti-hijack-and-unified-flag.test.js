@@ -38,7 +38,7 @@ test('1. meter-main maybeStartMainCloudCodeProxyBootRestore 在静态挂载本�
       getPluginSettings: () => ({
         cloudCodeContextProxyEnabled: true,
         cloudCodeContextAutoRebind: true,
-        cloudCodeContextOverrides: { MODEL_PLACEHOLDER_M26: '95%' }
+        cloudCodeContextOverrides: { 'MODEL_PLACEHOLDER_M26': '95%' }
       })
     });
     if (res?.promise) await res.promise;
@@ -46,15 +46,11 @@ test('1. meter-main maybeStartMainCloudCodeProxyBootRestore 在静态挂载本�
     assert.equal(res?.ok, true);
     assert.equal(res?.mode, 'memory_sync_only');
     assert.equal(res?.attachedEndpoint, 'http://127.0.0.1:53954');
-    assert.equal(
-      bootRestoreCalled,
-      0,
-      '已通过 --cloud_code_endpoint 静态挂载时绝不可触发 startBootRestore/SetCloudCodeURL'
-    );
+    assert.equal(bootRestoreCalled, 0, '已通过 --cloud_code_endpoint 静态挂载时绝不可触发 startBootRestore/SetCloudCodeURL');
     assert.equal(applyCalls.length, 1, '应仅调用一次内存态 applyConfig 同步上下文扩容规则');
     assert.equal(applyCalls[0].syncLs, false, '必须传 syncLs: false');
     assert.equal(applyCalls[0].skipProbe, true, '必须传 skipProbe: true 避免冷启动阻塞探测');
-    assert.deepEqual(applyCalls[0].overrides, { MODEL_PLACEHOLDER_M26: '95%' });
+    assert.deepEqual(applyCalls[0].overrides, { 'MODEL_PLACEHOLDER_M26': '95%' });
     assert.equal(applyCalls[0].autoRebind, true);
 
     meterMain.resetMainCloudCodeProxyBootStateForTest();
@@ -77,21 +73,15 @@ test('1. meter-main maybeStartMainCloudCodeProxyBootRestore 在静态挂载本�
 
 test('2. parseLoopbackCloudCodeEndpointFromCommandLine 与 detectExternalHostCloudCodeEndpoint 准确识别宿主静态本地反代', async () => {
   assert.deepEqual(
-    parseLoopbackCloudCodeEndpointFromCommandLine(
-      'language_server.exe --app_data_dir antigravity --cloud_code_endpoint http://127.0.0.1:53954 --https_port 42100'
-    ),
+    parseLoopbackCloudCodeEndpointFromCommandLine('language_server.exe --app_data_dir antigravity --cloud_code_endpoint http://127.0.0.1:53954 --https_port 42100'),
     { url: 'http://127.0.0.1:53954', port: 53954 }
   );
   assert.deepEqual(
-    parseLoopbackCloudCodeEndpointFromCommandLine(
-      'language_server --cloud_code_endpoint="http://localhost:54012"'
-    ),
+    parseLoopbackCloudCodeEndpointFromCommandLine('language_server --cloud_code_endpoint="http://localhost:54012"'),
     { url: 'http://localhost:54012', port: 54012 }
   );
   assert.equal(
-    parseLoopbackCloudCodeEndpointFromCommandLine(
-      'language_server --cloud_code_endpoint https://daily-cloudcode-pa.googleapis.com'
-    ),
+    parseLoopbackCloudCodeEndpointFromCommandLine('language_server --cloud_code_endpoint https://daily-cloudcode-pa.googleapis.com'),
     null,
     '远端官方地址不得误判为本地宿主反代'
   );
@@ -100,13 +90,9 @@ test('2. parseLoopbackCloudCodeEndpointFromCommandLine 与 detectExternalHostClo
     lsAddress: '127.0.0.1:42100',
     selfPort: 55734,
     discoverLiveDaemonHubsFn: () => [{ pid: 9001, httpsPort: 42100, httpPort: 42101 }],
-    inspectProcessCommandLinesFn: async () =>
-      new Map([
-        [
-          9001,
-          '"D:\\Antigravity\\language_server.exe" --app_data_dir antigravity --cloud_code_endpoint http://127.0.0.1:53954'
-        ]
-      ])
+    inspectProcessCommandLinesFn: async () => new Map([
+      [9001, '"D:\\Antigravity\\language_server.exe" --app_data_dir antigravity --cloud_code_endpoint http://127.0.0.1:53954']
+    ])
   });
   assert.equal(detected.externalManaged, true);
   assert.equal(detected.endpoint, 'http://127.0.0.1:53954');
@@ -117,8 +103,9 @@ test('2. parseLoopbackCloudCodeEndpointFromCommandLine 与 detectExternalHostClo
     lsAddress: '127.0.0.1:42100',
     selfPort: 53954,
     discoverLiveDaemonHubsFn: () => [{ pid: 9001, httpsPort: 42100, httpPort: 42101 }],
-    inspectProcessCommandLinesFn: async () =>
-      new Map([[9001, 'language_server.exe --cloud_code_endpoint http://127.0.0.1:53954']])
+    inspectProcessCommandLinesFn: async () => new Map([
+      [9001, 'language_server.exe --cloud_code_endpoint http://127.0.0.1:53954']
+    ])
   });
   assert.equal(selfSame.externalManaged, false);
 
@@ -126,8 +113,9 @@ test('2. parseLoopbackCloudCodeEndpointFromCommandLine 与 detectExternalHostClo
     lsAddress: '127.0.0.1:42100',
     selfPort: 55734,
     discoverLiveDaemonHubsFn: () => [{ pid: 9002, httpsPort: 42100, httpPort: 42101 }],
-    inspectProcessCommandLinesFn: async () =>
-      new Map([[9002, 'language_server.exe --app_data_dir antigravity --https_port 42100']])
+    inspectProcessCommandLinesFn: async () => new Map([
+      [9002, 'language_server.exe --app_data_dir antigravity --https_port 42100']
+    ])
   });
   assert.equal(cleanHost.externalManaged, false);
 });
@@ -160,11 +148,7 @@ test('3. Sidecar CloudCode 代理在检测到宿主静态反代接管时，start
     assert.equal(bootRes.ok, true);
     assert.equal(bootRes.yieldedToHostProxy, true);
     assert.equal(bootRes.hostManagedEndpoint, 'http://127.0.0.1:53954');
-    assert.equal(
-      setUrlCalls.length,
-      0,
-      '检测到宿主静态反代时 startBootRestore 绝不可调用 SetCloudCodeURL'
-    );
+    assert.equal(setUrlCalls.length, 0, '检测到宿主静态反代时 startBootRestore 绝不可调用 SetCloudCodeURL');
 
     const ensureRes = await proxy.ensureLanguageServerBound({
       connectOptions: { useSidecarEnv: true },
@@ -176,11 +160,7 @@ test('3. Sidecar CloudCode 代理在检测到宿主静态反代接管时，start
     assert.equal(ensureRes.skipped, true);
     assert.equal(ensureRes.rebound, false);
     assert.equal(ensureRes.yieldedToHostProxy, true);
-    assert.equal(
-      setUrlCalls.length,
-      0,
-      '检测到宿主静态反代时 ensureLanguageServerBound 绝不可抢绑 SetCloudCodeURL'
-    );
+    assert.equal(setUrlCalls.length, 0, '检测到宿主静态反代时 ensureLanguageServerBound 绝不可抢绑 SetCloudCodeURL');
 
     const st = proxy.getStatus();
     assert.equal(st.yieldedToHostProxy, true);
@@ -205,11 +185,7 @@ test('4. meter-accounts setUnifiedSessionFlag(true) 仅在 ~/.gemini/antigravity
     const cliPrimary = path.join(tmpCliHome, '.gemini', 'antigravity-unified-session');
     const cliAppDataDir = path.join(tmpCliHome, '.gemini', 'antigravity');
     assert.equal(fs.existsSync(cliPrimary), true, '主 unified 标志必须创建');
-    assert.equal(
-      fs.existsSync(cliAppDataDir),
-      false,
-      '纯 CLI 环境绝不得凭空创建 ~/.gemini/antigravity 目录'
-    );
+    assert.equal(fs.existsSync(cliAppDataDir), false, '纯 CLI 环境绝不得凭空创建 ~/.gemini/antigravity 目录');
 
     const cliClearRes = cliStore.setUnifiedSessionFlag(false);
     assert.equal(cliClearRes.ok, true);
@@ -228,11 +204,7 @@ test('4. meter-accounts setUnifiedSessionFlag(true) 仅在 ~/.gemini/antigravity
     const hubPrimary = path.join(tmpHubHome, '.gemini', 'antigravity-unified-session');
     const hubSecondary = path.join(hubAppDataDir, 'antigravity-unified-session');
     assert.equal(fs.existsSync(hubPrimary), true, '主 unified 标志必须存在');
-    assert.equal(
-      fs.existsSync(hubSecondary),
-      true,
-      '桌面 Hub ~/.gemini/antigravity/antigravity-unified-session 必须同步存在'
-    );
+    assert.equal(fs.existsSync(hubSecondary), true, '桌面 Hub ~/.gemini/antigravity/antigravity-unified-session 必须同步存在');
     assert.equal(hubStore.isUnifiedSessionActive(), true);
 
     const hubClearRes = hubStore.setUnifiedSessionFlag(false);

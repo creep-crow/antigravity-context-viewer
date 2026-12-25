@@ -21,49 +21,31 @@ test('Round 2-1: 大会话流式末步覆盖走 O(1) 原地刷新（timelineStre
     const lines = [];
     for (let i = 0; i < 400; i++) {
       const ts = new Date(Date.UTC(2026, 11, 14, 1, 0, i)).toISOString();
-      lines.push(
-        JSON.stringify({
-          type: 'USER_INPUT',
-          step_index: i * 2,
-          content: `Turn ${i}`,
-          created_at: ts
-        })
-      );
-      lines.push(
-        JSON.stringify({
-          type: 'PLANNER_RESPONSE',
-          step_index: i * 2 + 1,
-          model: 'gemini-4-neon',
-          input_tokens: 1000,
-          cache_read_tokens: 2000,
-          output_tokens: 100,
-          status: 'COMPLETED',
-          created_at: ts
-        })
-      );
+      lines.push(JSON.stringify({ type: 'USER_INPUT', step_index: i * 2, content: `Turn ${i}`, created_at: ts }));
+      lines.push(JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        step_index: i * 2 + 1,
+        model: 'gemini-4-neon',
+        input_tokens: 1000,
+        cache_read_tokens: 2000,
+        output_tokens: 100,
+        status: 'COMPLETED',
+        created_at: ts
+      }));
     }
     const streamStep = 801;
     const streamStartIso = new Date(Date.UTC(2026, 11, 14, 2, 0, 0)).toISOString();
-    lines.push(
-      JSON.stringify({
-        type: 'USER_INPUT',
-        step_index: 800,
-        content: 'Final streaming turn',
-        created_at: streamStartIso
-      })
-    );
-    lines.push(
-      JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        step_index: streamStep,
-        model: 'gemini-4-neon',
-        input_tokens: 5000,
-        cache_read_tokens: 15000,
-        output_tokens: 50,
-        status: 'RUNNING',
-        created_at: streamStartIso
-      })
-    );
+    lines.push(JSON.stringify({ type: 'USER_INPUT', step_index: 800, content: 'Final streaming turn', created_at: streamStartIso }));
+    lines.push(JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      step_index: streamStep,
+      model: 'gemini-4-neon',
+      input_tokens: 5000,
+      cache_read_tokens: 15000,
+      output_tokens: 50,
+      status: 'RUNNING',
+      created_at: streamStartIso
+    }));
     fs.writeFileSync(txPath, lines.join('\n') + '\n', 'utf8');
 
     collector.clearIncrementalReadCachesForTest();
@@ -109,14 +91,8 @@ test('Round 2-2: 跨时区日切（UTC+8 跨年凌晨 / UTC+14 / UTC-12）精确
   assert.equal(core.formatLocalDateStr(new Date(crossYearUtcMs), 480), '2027-01-01');
   assert.equal(core.formatLocalDateStr(new Date(crossYearUtcMs), 840), '2027-01-01');
   assert.equal(core.formatLocalDateStr(new Date(crossYearUtcMs), -720), '2026-12-31');
-  assert.equal(
-    collector.formatLocalDateKey(new Date(crossYearUtcMs), { tzOffsetMinutes: 480 }),
-    '2027-01-01'
-  );
-  assert.equal(
-    collector.formatLocalDateKey(new Date(crossYearUtcMs), { tzOffsetMinutes: -300 }),
-    '2026-12-31'
-  );
+  assert.equal(collector.formatLocalDateKey(new Date(crossYearUtcMs), { tzOffsetMinutes: 480 }), '2027-01-01');
+  assert.equal(collector.formatLocalDateKey(new Date(crossYearUtcMs), { tzOffsetMinutes: -300 }), '2026-12-31');
 
   const payload = {
     dailyMapBySource: {
@@ -126,76 +102,32 @@ test('Round 2-2: 跨时区日切（UTC+8 跨年凌晨 / UTC+14 / UTC-12）精确
       }
     }
   };
-  const bjNorm = core.normalizeTokenHistoryPayload(payload, {
-    nowMs: crossYearUtcMs,
-    tzOffsetMinutes: 480
-  });
+  const bjNorm = core.normalizeTokenHistoryPayload(payload, { nowMs: crossYearUtcMs, tzOffsetMinutes: 480 });
   assert.equal(bjNorm.summary.todayTokens, 12000);
   assert.equal(bjNorm.summary.monthTokens, 12000);
   assert.equal(bjNorm.summary.yearTokens, 12000);
 
-  const nyNorm = core.normalizeTokenHistoryPayload(payload, {
-    nowMs: crossYearUtcMs,
-    tzOffsetMinutes: -300
-  });
+  const nyNorm = core.normalizeTokenHistoryPayload(payload, { nowMs: crossYearUtcMs, tzOffsetMinutes: -300 });
   assert.equal(nyNorm.summary.todayTokens, 50000);
   assert.equal(nyNorm.summary.yearTokens, 50000);
 
-  const acct = [
-    { accountScopeKey: 'tz@example.com', email: 'tz@example.com', quotaSnapshot: { pools: [] } }
-  ];
+  const acct = [{ accountScopeKey: 'tz@example.com', email: 'tz@example.com', quotaSnapshot: { pools: [] } }];
   const calls = [
-    {
-      accountScopeKey: 'tz@example.com',
-      model: 'gemini-4-neon',
-      inputTokens: 1_000_000,
-      timestampMs: Date.UTC(2026, 11, 31, 15, 0, 0)
-    },
-    {
-      accountScopeKey: 'tz@example.com',
-      model: 'gemini-4-neon',
-      inputTokens: 2_000_000,
-      timestampMs: Date.UTC(2026, 11, 31, 16, 15, 0)
-    }
+    { accountScopeKey: 'tz@example.com', model: 'gemini-4-neon', inputTokens: 1_000_000, timestampMs: Date.UTC(2026, 11, 31, 15, 0, 0) },
+    { accountScopeKey: 'tz@example.com', model: 'gemini-4-neon', inputTokens: 2_000_000, timestampMs: Date.UTC(2026, 11, 31, 16, 15, 0) }
   ];
-  const bjSummary = collector.computeAccountApiUsageSummary(acct, {
-    nowMs: crossYearUtcMs,
-    tzOffsetMinutes: 480,
-    calls
-  });
-  assert.equal(
-    bjSummary['tz@example.com'].todayApiCostUsd,
-    6.0,
-    '北京时间 00:30 仅 00:15 的 $6 计入今日'
-  );
-  const nySummary = collector.computeAccountApiUsageSummary(acct, {
-    nowMs: crossYearUtcMs,
-    tzOffsetMinutes: -300,
-    calls
-  });
-  assert.equal(
-    nySummary['tz@example.com'].todayApiCostUsd,
-    9.0,
-    '美东时间 11:30 两笔共 $9 均在今日'
-  );
+  const bjSummary = collector.computeAccountApiUsageSummary(acct, { nowMs: crossYearUtcMs, tzOffsetMinutes: 480, calls });
+  assert.equal(bjSummary['tz@example.com'].todayApiCostUsd, 6.0, '北京时间 00:30 仅 00:15 的 $6 计入今日');
+  const nySummary = collector.computeAccountApiUsageSummary(acct, { nowMs: crossYearUtcMs, tzOffsetMinutes: -300, calls });
+  assert.equal(nySummary['tz@example.com'].todayApiCostUsd, 9.0, '美东时间 11:30 两笔共 $9 均在今日');
 });
 
 test('Round 2-3: accounts_v1.json 损坏自动隔离与 .bak.json 自愈恢复、僵尸写锁自动回收与配额采样去抖', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1027-storeheal-'));
   try {
     const mgr1 = accountsMod.createAccountsManager({ stateDir: tmpDir, pluginSettingsDir: tmpDir });
-    mgr1.addAccountWithCredential({
-      email: 'keep1@example.com',
-      name: 'Keep 1',
-      accessToken: 'a1',
-      refreshToken: 'r1'
-    });
-    mgr1.addAccountWithCredential({
-      email: 'keep2@example.com',
-      name: 'Keep 2',
-      accessToken: 'a2',
-      refreshToken: 'r2'
-    });
+    mgr1.addAccountWithCredential({ email: 'keep1@example.com', name: 'Keep 1', accessToken: 'a1', refreshToken: 'r1' });
+    mgr1.addAccountWithCredential({ email: 'keep2@example.com', name: 'Keep 2', accessToken: 'a2', refreshToken: 'r2' });
 
     const storePath = path.join(tmpDir, 'accounts_v1.json');
     const bakPath = path.join(tmpDir, 'accounts_v1.bak.json');
@@ -207,26 +139,13 @@ test('Round 2-3: accounts_v1.json 损坏自动隔离与 .bak.json 自愈恢复�
 
     const mgr2 = accountsMod.createAccountsManager({ stateDir: tmpDir, pluginSettingsDir: tmpDir });
     const ov = mgr2.getOverviewState();
-    assert.equal(
-      ov.accounts.length,
-      2,
-      '主文件损坏时必须从备份完整自愈恢复 2 个账号，严禁静默清零'
-    );
-    const corruptFiles = fs.readdirSync(tmpDir).filter((f) => f.startsWith('accounts_v1.corrupt-'));
+    assert.equal(ov.accounts.length, 2, '主文件损坏时必须从备份完整自愈恢复 2 个账号，严禁静默清零');
+    const corruptFiles = fs.readdirSync(tmpDir).filter(f => f.startsWith('accounts_v1.corrupt-'));
     assert.equal(corruptFiles.length, 1, '损坏原文件应被隔离保留以备排查');
 
     const lockPath = path.join(tmpDir, 'accounts_v1.lock');
-    fs.writeFileSync(
-      lockPath,
-      JSON.stringify({ pid: 999999, token: 'stale-dead-lock', acquiredAtMs: Date.now() - 60000 }),
-      'utf8'
-    );
-    mgr2.addAccountWithCredential({
-      email: 'keep3@example.com',
-      name: 'Keep 3',
-      accessToken: 'a3',
-      refreshToken: 'r3'
-    });
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: 999999, token: 'stale-dead-lock', acquiredAtMs: Date.now() - 60000 }), 'utf8');
+    mgr2.addAccountWithCredential({ email: 'keep3@example.com', name: 'Keep 3', accessToken: 'a3', refreshToken: 'r3' });
     assert.equal(mgr2.getOverviewState().accounts.length, 3);
     assert.equal(fs.existsSync(lockPath), false, '落盘完成后写锁必须干净释放');
 
@@ -235,36 +154,20 @@ test('Round 2-3: accounts_v1.json 损坏自动隔离与 .bak.json 自愈恢复�
     const makeSnap = (frac) => ({
       fetchedAtMs: baseMs,
       snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            title: 'Gemini',
-            remainingFraction: frac,
-            resetTimeIso: '2026-12-14T15:00:00.000Z',
-            buckets: [
-              { windowKey: '5h', remainingFraction: frac, resetTimeIso: '2026-12-14T15:00:00.000Z' }
-            ]
-          }
-        ]
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          remainingFraction: frac,
+          resetTimeIso: '2026-12-14T15:00:00.000Z',
+          buckets: [{ windowKey: '5h', remainingFraction: frac, resetTimeIso: '2026-12-14T15:00:00.000Z' }]
+        }]
       }
     });
-    const qCb = () => {
-      queryCalls += 1;
-      return { requestCount: 1, totalTokens: 5000 };
-    };
-    mgr2.syncActiveHostQuotaSnapshot(makeSnap(0.9), 'keep1@example.com', {
-      nowMs: baseMs,
-      queryLocalUsageInWindow: qCb
-    });
-    mgr2.syncActiveHostQuotaSnapshot(makeSnap(0.9), 'keep1@example.com', {
-      nowMs: baseMs + 500,
-      queryLocalUsageInWindow: qCb
-    });
+    const qCb = () => { queryCalls += 1; return { requestCount: 1, totalTokens: 5000 }; };
+    mgr2.syncActiveHostQuotaSnapshot(makeSnap(0.9), 'keep1@example.com', { nowMs: baseMs, queryLocalUsageInWindow: qCb });
+    mgr2.syncActiveHostQuotaSnapshot(makeSnap(0.9), 'keep1@example.com', { nowMs: baseMs + 500, queryLocalUsageInWindow: qCb });
     assert.equal(queryCalls, 0, '500ms 内读数完全一致的重复采样必须被去抖跳过，不触发冗余账本扫描');
-    mgr2.syncActiveHostQuotaSnapshot(makeSnap(0.85), 'keep1@example.com', {
-      nowMs: baseMs + 5000,
-      queryLocalUsageInWindow: qCb
-    });
+    mgr2.syncActiveHostQuotaSnapshot(makeSnap(0.85), 'keep1@example.com', { nowMs: baseMs + 5000, queryLocalUsageInWindow: qCb });
     assert.equal(queryCalls, 1, '读数真正下降且超过去抖窗后正常记录区间');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -280,7 +183,7 @@ test('Round 2-4: pricing_ledger_v1.json 损坏时自动从 .bak.json 自愈恢�
       version: '1.0.0',
       updatedAt: '2026-12-14T00:00:00.000Z',
       calls: {
-        resp_live_001: {
+        'resp_live_001': {
           callId: 'resp_live_001',
           model: 'gemini-4-neon',
           inputTokens: 100000,
@@ -296,10 +199,7 @@ test('Round 2-4: pricing_ledger_v1.json 损坏时自动从 .bak.json 自愈恢�
     fs.writeFileSync(ledgerPath, '{"version":"1.0.0","calls":{"broken_half_written', 'utf8');
 
     const loaded = collector.loadPricingLedger(tmpDir, { disableSqlite: true });
-    assert.ok(
-      loaded && loaded.calls && loaded.calls.resp_live_001,
-      '主账本损坏时必须从 .bak.json 完整自愈恢复历史调用'
-    );
+    assert.ok(loaded && loaded.calls && loaded.calls.resp_live_001, '主账本损坏时必须从 .bak.json 完整自愈恢复历史调用');
     assert.equal(loaded.calls.resp_live_001.totalTokens, 110000);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

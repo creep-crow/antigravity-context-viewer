@@ -13,9 +13,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const core = require(path.join(ROOT_DIR, 'lib', 'meter-core'));
 const storage = require(path.join(ROOT_DIR, 'lib', 'meter-storage'));
 const collector = require(path.join(ROOT_DIR, 'lib', 'meter-collector'));
-const { createAccountsManager, buildAccountScopeKey } = require(
-  path.join(ROOT_DIR, 'lib', 'meter-accounts')
-);
+const { createAccountsManager, buildAccountScopeKey } = require(path.join(ROOT_DIR, 'lib', 'meter-accounts'));
 
 test('Round 10-1: 损坏 SQLite 热库/冷归档下 lookup 与 cascadeId 查询安全降级返回 null 并自动回退 JSON 账本', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1027-corrupt-sql-'));
@@ -29,7 +27,7 @@ test('Round 10-1: 损坏 SQLite 热库/冷归档下 lookup 与 cascadeId 查询�
       version: '1.0.0',
       updatedAt: '2026-12-14T08:00:00.000Z',
       calls: {
-        resp_existing_1: {
+        'resp_existing_1': {
           callId: 'resp_existing_1',
           responseId: 'resp_existing_1',
           cascadeId: 'cas-fallback-001',
@@ -51,39 +49,30 @@ test('Round 10-1: 损坏 SQLite 热库/冷归档下 lookup 与 cascadeId 查询�
     fs.writeFileSync(sqlitePath, 'NOT_A_VALID_SQLITE_DATABASE_HEADER_CORRUPT_BYTES', 'utf8');
     fs.writeFileSync(coldPath, 'CORRUPTED_COLD_ARCHIVE_FILE_BYTES', 'utf8');
 
-    assert.equal(
-      storage.lookupSqliteLedgerCallsSync(ledgerPath, { keys: ['resp_existing_1'] }),
-      null
-    );
+    assert.equal(storage.lookupSqliteLedgerCallsSync(ledgerPath, { keys: ['resp_existing_1'] }), null);
     assert.equal(storage.querySqliteLedgerByCascadeIdsSync(ledgerPath, ['cas-fallback-001']), null);
-    assert.equal(
-      storage.querySqliteColdArchiveByCascadeIdsSync(ledgerPath, ['cas-fallback-001']),
-      null
-    );
+    assert.equal(storage.querySqliteColdArchiveByCascadeIdsSync(ledgerPath, ['cas-fallback-001']), null);
 
     const queried = collector.loadLedgerCallsForCascadeSync(ledgerPath, ['cas-fallback-001']);
     assert.equal(queried.length, 1);
     assert.equal(queried[0].callId, 'resp_existing_1');
     assert.equal(queried[0].cacheCreationInputTokens, 3000);
 
-    const recRes = collector.recordModelCalls(
-      [
-        {
-          callId: 'resp_new_after_corrupt',
-          responseId: 'resp_new_after_corrupt',
-          cascadeId: 'cas-fallback-001',
-          stepIndex: 2,
-          accountScopeKey: scopeKey,
-          model: 'claude-opus-5-5',
-          inputTokens: 4000,
-          cacheCreationInputTokens: 2000,
-          cacheReadTokens: 1000,
-          outputTokens: 800,
-          timestampMs: Date.UTC(2026, 11, 14, 8, 5, 0)
-        }
-      ],
-      tmpDir
-    );
+    const recRes = collector.recordModelCalls([
+      {
+        callId: 'resp_new_after_corrupt',
+        responseId: 'resp_new_after_corrupt',
+        cascadeId: 'cas-fallback-001',
+        stepIndex: 2,
+        accountScopeKey: scopeKey,
+        model: 'claude-opus-5-5',
+        inputTokens: 4000,
+        cacheCreationInputTokens: 2000,
+        cacheReadTokens: 1000,
+        outputTokens: 800,
+        timestampMs: Date.UTC(2026, 11, 14, 8, 5, 0)
+      }
+    ], tmpDir);
     assert.equal(recRes.ok, true);
     assert.equal(recRes.changed, true);
 
@@ -116,24 +105,14 @@ test('Round 10-2: 跨时区本地日切修复（resolveEffectivePlanStatus、cal
       '2026-12-14': { input: 100000, cache: 0, output: 10000, total: 110000, costUSD: 1.5 },
       '2026-12-15': { input: 200000, cache: 0, output: 20000, total: 220000, costUSD: 2.5 }
     };
-    const intervalUtc8 = core.calculateIntervalCost(
-      dailyMap,
-      ['2026-12-14', '2026-12-15'],
-      'gemini-3.8-flash',
-      {
-        nowMs: utcMidnightCrossMs,
-        tzOffsetMinutes: 480
-      }
-    );
-    const intervalUtc0 = core.calculateIntervalCost(
-      dailyMap,
-      ['2026-12-14', '2026-12-15'],
-      'gemini-3.8-flash',
-      {
-        nowMs: utcMidnightCrossMs,
-        tzOffsetMinutes: 0
-      }
-    );
+    const intervalUtc8 = core.calculateIntervalCost(dailyMap, ['2026-12-14', '2026-12-15'], 'gemini-3.8-flash', {
+      nowMs: utcMidnightCrossMs,
+      tzOffsetMinutes: 480
+    });
+    const intervalUtc0 = core.calculateIntervalCost(dailyMap, ['2026-12-14', '2026-12-15'], 'gemini-3.8-flash', {
+      nowMs: utcMidnightCrossMs,
+      tzOffsetMinutes: 0
+    });
     assert.equal(intervalUtc8.pastDays, 2);
     assert.equal(intervalUtc8.totalCostUSD, 4);
     assert.equal(intervalUtc0.pastDays, 1);
@@ -143,13 +122,13 @@ test('Round 10-2: 跨时区本地日切修复（resolveEffectivePlanStatus、cal
       version: '1.0.0',
       updatedAt: '2026-12-14T16:30:00.000Z',
       calls: {
-        legacy_date_only_dec04: {
+        'legacy_date_only_dec04': {
           callId: 'legacy_date_only_dec04',
           date: '2026-12-04',
           inputTokens: 1000,
           outputTokens: 500
         },
-        legacy_date_only_dec05: {
+        'legacy_date_only_dec05': {
           callId: 'legacy_date_only_dec05',
           date: '2026-12-05',
           inputTokens: 2000,
@@ -205,17 +184,14 @@ test('Round 10-3: computeBucketTokenEstimate 写缓存分项守恒、Orchestrato
             {
               label: 'Gemini 4 Carbon (High)',
               modelOrAlias: { model: 'MODEL_PLACEHOLDER_M670' },
-              quotaInfo: {
-                remainingFraction: 0.72,
-                resetTime: new Date(nowMs + 5 * 86400_000).toISOString()
-              }
+              quotaInfo: { remainingFraction: 0.72, resetTime: new Date(nowMs + 5 * 86400_000).toISOString() }
             }
           ]
         }
       }
     }
   });
-  const carbonPool = snapCarbonOnly.pools.find((p) => p.poolKey === 'shared_gemini_carbon');
+  const carbonPool = snapCarbonOnly.pools.find(p => p.poolKey === 'shared_gemini_carbon');
   assert.ok(carbonPool, '应存在 shared_gemini_carbon 独立池');
   assert.equal(carbonPool.primaryBucket?.windowKey, 'weekly');
   assert.equal(carbonPool.primaryBucket?.windowShort, '7d');
@@ -350,150 +326,60 @@ test('Round 10-4: rebuildQuotaIntervalsFromHistory 按池独立合并交错碎�
       accounts: {},
       quotaIntervals: [
         {
-          id: 'iv1',
-          email: 'alpha@example.com',
-          accountScopeKey: accA,
-          poolKey: 'shared_gemini_main',
-          windowKey: 'five_hour',
-          startAtMs: baseMs,
-          endAtMs: baseMs + 60_000,
-          startRemainingPct: 100,
-          endRemainingPct: 95,
-          deltaPp: -5,
-          bucketDeltas: {
-            five_hour: {
-              startRemainingFraction: 1,
-              endRemainingFraction: 0.95,
-              resetTimeIso: resetMain1
-            }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv1', email: 'alpha@example.com', accountScopeKey: accA,
+          poolKey: 'shared_gemini_main', windowKey: 'five_hour',
+          startAtMs: baseMs, endAtMs: baseMs + 60_000,
+          startRemainingPct: 100, endRemainingPct: 95, deltaPp: -5,
+          bucketDeltas: { five_hour: { startRemainingFraction: 1, endRemainingFraction: 0.95, resetTimeIso: resetMain1 } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         },
         {
-          id: 'iv2',
-          email: 'alpha@example.com',
-          accountScopeKey: accA,
-          poolKey: 'shared_3p_pool',
-          windowKey: 'weekly',
-          startAtMs: baseMs + 10_000,
-          endAtMs: baseMs + 70_000,
-          startRemainingPct: 100,
-          endRemainingPct: 96,
-          deltaPp: -4,
-          bucketDeltas: {
-            weekly: { startRemainingFraction: 1, endRemainingFraction: 0.96, resetTimeIso: reset3p }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv2', email: 'alpha@example.com', accountScopeKey: accA,
+          poolKey: 'shared_3p_pool', windowKey: 'weekly',
+          startAtMs: baseMs + 10_000, endAtMs: baseMs + 70_000,
+          startRemainingPct: 100, endRemainingPct: 96, deltaPp: -4,
+          bucketDeltas: { weekly: { startRemainingFraction: 1, endRemainingFraction: 0.96, resetTimeIso: reset3p } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         },
         {
-          id: 'iv3',
-          email: 'alpha@example.com',
-          accountScopeKey: accA,
-          poolKey: 'shared_gemini_main',
-          windowKey: 'five_hour',
-          startAtMs: baseMs + 60_000,
-          endAtMs: baseMs + 120_000,
-          startRemainingPct: 95,
-          endRemainingPct: 90,
-          deltaPp: -5,
-          bucketDeltas: {
-            five_hour: {
-              startRemainingFraction: 0.95,
-              endRemainingFraction: 0.9,
-              resetTimeIso: resetMain1
-            }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv3', email: 'alpha@example.com', accountScopeKey: accA,
+          poolKey: 'shared_gemini_main', windowKey: 'five_hour',
+          startAtMs: baseMs + 60_000, endAtMs: baseMs + 120_000,
+          startRemainingPct: 95, endRemainingPct: 90, deltaPp: -5,
+          bucketDeltas: { five_hour: { startRemainingFraction: 0.95, endRemainingFraction: 0.9, resetTimeIso: resetMain1 } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         },
         {
-          id: 'iv4',
-          email: 'alpha@example.com',
-          accountScopeKey: accA,
-          poolKey: 'shared_3p_pool',
-          windowKey: 'weekly',
-          startAtMs: baseMs + 70_000,
-          endAtMs: baseMs + 130_000,
-          startRemainingPct: 96,
-          endRemainingPct: 91,
-          deltaPp: -5,
-          bucketDeltas: {
-            weekly: {
-              startRemainingFraction: 0.96,
-              endRemainingFraction: 0.91,
-              resetTimeIso: reset3p
-            }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv4', email: 'alpha@example.com', accountScopeKey: accA,
+          poolKey: 'shared_3p_pool', windowKey: 'weekly',
+          startAtMs: baseMs + 70_000, endAtMs: baseMs + 130_000,
+          startRemainingPct: 96, endRemainingPct: 91, deltaPp: -5,
+          bucketDeltas: { weekly: { startRemainingFraction: 0.96, endRemainingFraction: 0.91, resetTimeIso: reset3p } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         },
         {
-          id: 'iv5',
-          email: 'alpha@example.com',
-          accountScopeKey: accA,
-          poolKey: 'shared_gemini_main',
-          windowKey: 'five_hour',
-          startAtMs: baseMs + 120_000,
-          endAtMs: baseMs + 180_000,
-          startRemainingPct: 90,
-          endRemainingPct: 86,
-          deltaPp: -4,
-          bucketDeltas: {
-            five_hour: {
-              startRemainingFraction: 0.9,
-              endRemainingFraction: 0.86,
-              resetTimeIso: resetMain2
-            }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv5', email: 'alpha@example.com', accountScopeKey: accA,
+          poolKey: 'shared_gemini_main', windowKey: 'five_hour',
+          startAtMs: baseMs + 120_000, endAtMs: baseMs + 180_000,
+          startRemainingPct: 90, endRemainingPct: 86, deltaPp: -4,
+          bucketDeltas: { five_hour: { startRemainingFraction: 0.9, endRemainingFraction: 0.86, resetTimeIso: resetMain2 } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         },
         {
-          id: 'iv6',
-          email: 'beta@example.com',
-          accountScopeKey: accB,
-          poolKey: 'shared_3p_pool',
-          windowKey: 'weekly',
-          startAtMs: baseMs + 140_000,
-          endAtMs: baseMs + 160_000,
-          startRemainingPct: 100,
-          endRemainingPct: 98,
-          deltaPp: -2,
-          bucketDeltas: {
-            weekly: { startRemainingFraction: 1, endRemainingFraction: 0.98, resetTimeIso: reset3p }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv6', email: 'beta@example.com', accountScopeKey: accB,
+          poolKey: 'shared_3p_pool', windowKey: 'weekly',
+          startAtMs: baseMs + 140_000, endAtMs: baseMs + 160_000,
+          startRemainingPct: 100, endRemainingPct: 98, deltaPp: -2,
+          bucketDeltas: { weekly: { startRemainingFraction: 1, endRemainingFraction: 0.98, resetTimeIso: reset3p } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         },
         {
-          id: 'iv7',
-          email: 'alpha@example.com',
-          accountScopeKey: accA,
-          poolKey: 'shared_3p_pool',
-          windowKey: 'weekly',
-          startAtMs: baseMs + 170_000,
-          endAtMs: baseMs + 200_000,
-          startRemainingPct: 91,
-          endRemainingPct: 88,
-          deltaPp: -3,
-          bucketDeltas: {
-            weekly: {
-              startRemainingFraction: 0.91,
-              endRemainingFraction: 0.88,
-              resetTimeIso: reset3p
-            }
-          },
-          isReliableContinuous: true,
-          hasSamplingGap: false,
-          splitReason: null
+          id: 'iv7', email: 'alpha@example.com', accountScopeKey: accA,
+          poolKey: 'shared_3p_pool', windowKey: 'weekly',
+          startAtMs: baseMs + 170_000, endAtMs: baseMs + 200_000,
+          startRemainingPct: 91, endRemainingPct: 88, deltaPp: -3,
+          bucketDeltas: { weekly: { startRemainingFraction: 0.91, endRemainingFraction: 0.88, resetTimeIso: reset3p } },
+          isReliableContinuous: true, hasSamplingGap: false, splitReason: null
         }
       ]
     });
@@ -501,15 +387,9 @@ test('Round 10-4: rebuildQuotaIntervalsFromHistory 按池独立合并交错碎�
     const res = mgr.rebuildQuotaIntervalsFromHistory({ ledgerPath });
     assert.equal(res.ok, true);
     assert.equal(res.beforeCount, 7);
-    assert.equal(
-      res.afterCount,
-      5,
-      '7 条碎片应精确合并为 5 条（main 合并 1 次、3p 合并 1 次，重置与跨账号插队均保留隔离）'
-    );
+    assert.equal(res.afterCount, 5, '7 条碎片应精确合并为 5 条（main 合并 1 次、3p 合并 1 次，重置与跨账号插队均保留隔离）');
 
-    const accAMain = res.intervals.filter(
-      (iv) => iv.accountScopeKey === accA && iv.poolKey === 'shared_gemini_main'
-    );
+    const accAMain = res.intervals.filter(iv => iv.accountScopeKey === accA && iv.poolKey === 'shared_gemini_main');
     assert.equal(accAMain.length, 2);
     assert.equal(accAMain[0].startRemainingPct, 100);
     assert.equal(accAMain[0].endRemainingPct, 90);
@@ -518,9 +398,7 @@ test('Round 10-4: rebuildQuotaIntervalsFromHistory 按池独立合并交错碎�
     assert.equal(accAMain[1].startRemainingPct, 90);
     assert.equal(accAMain[1].endRemainingPct, 86);
 
-    const accA3p = res.intervals.filter(
-      (iv) => iv.accountScopeKey === accA && iv.poolKey === 'shared_3p_pool'
-    );
+    const accA3p = res.intervals.filter(iv => iv.accountScopeKey === accA && iv.poolKey === 'shared_3p_pool');
     assert.equal(accA3p.length, 2, 'accB 插队后 accA 的前后两段 3p 严禁跨账号拼接');
     assert.equal(accA3p[0].startRemainingPct, 100);
     assert.equal(accA3p[0].endRemainingPct, 91);

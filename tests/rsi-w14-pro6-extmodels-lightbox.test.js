@@ -8,18 +8,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const extModelsSrc = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
-  'utf8'
-);
-const mediaLightboxSrc = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'media-lightbox.js'),
-  'utf8'
-);
-const executionTraceSrc = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'execution-trace.js'),
-  'utf8'
-);
+const extModelsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
+const mediaLightboxSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'media-lightbox.js'), 'utf8');
+const executionTraceSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'execution-trace.js'), 'utf8');
 const { MODEL_ICON_SPRITE } = require(path.join(ROOT, 'lib', 'model-icons.js'));
 const { buildRenderer, slimIdeJsSource } = require(path.join(ROOT, 'scripts', 'build-renderer.js'));
 
@@ -68,9 +59,7 @@ function createMockDomEnv(opts = {}) {
   }
 
   function matchesSelector(node, sel) {
-    return String(sel || '')
-      .split(',')
-      .some((part) => matchesSimple(node, part));
+    return String(sel || '').split(',').some((part) => matchesSimple(node, part));
   }
 
   function toDataAttrName(prop) {
@@ -84,28 +73,25 @@ function createMockDomEnv(opts = {}) {
     let textVal = '';
     let innerHtmlVal = '';
     let shadowRoot = null;
-    const datasetProxy = new Proxy(
-      {},
-      {
-        get(_t, prop) {
-          if (typeof prop !== 'string') return undefined;
-          const val = attrs.get(toDataAttrName(prop));
-          return val === undefined ? undefined : val;
-        },
-        set(_t, prop, value) {
-          if (typeof prop === 'string') {
-            attrs.set(toDataAttrName(prop), String(value));
-          }
-          return true;
-        },
-        deleteProperty(_t, prop) {
-          if (typeof prop === 'string') {
-            attrs.delete(toDataAttrName(prop));
-          }
-          return true;
+    const datasetProxy = new Proxy({}, {
+      get(_t, prop) {
+        if (typeof prop !== 'string') return undefined;
+        const val = attrs.get(toDataAttrName(prop));
+        return val === undefined ? undefined : val;
+      },
+      set(_t, prop, value) {
+        if (typeof prop === 'string') {
+          attrs.set(toDataAttrName(prop), String(value));
         }
+        return true;
+      },
+      deleteProperty(_t, prop) {
+        if (typeof prop === 'string') {
+          attrs.delete(toDataAttrName(prop));
+        }
+        return true;
       }
-    );
+    });
 
     const node = {
       nodeType: 1,
@@ -116,15 +102,9 @@ function createMockDomEnv(opts = {}) {
       children: [],
       style: {
         _props: new Map(),
-        setProperty(k, v) {
-          this._props.set(String(k), String(v));
-        },
-        getPropertyValue(k) {
-          return this._props.get(String(k)) || '';
-        },
-        removeProperty(k) {
-          this._props.delete(String(k));
-        }
+        setProperty(k, v) { this._props.set(String(k), String(v)); },
+        getPropertyValue(k) { return this._props.get(String(k)) || ''; },
+        removeProperty(k) { this._props.delete(String(k)); }
       },
       dataset: datasetProxy,
       hidden: false,
@@ -147,32 +127,22 @@ function createMockDomEnv(opts = {}) {
       naturalWidth: 640,
       naturalHeight: 480,
       _rootHost: rootHost,
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() {
-        return attrs.get('class') || '';
-      },
+      get className() { return attrs.get('class') || ''; },
       set className(v) {
         const s = String(v || '');
         attrs.set('class', s);
         classSet.clear();
         for (const item of s.split(/\s+/).filter(Boolean)) classSet.add(item);
       },
-      get src() {
-        return attrs.get('src') || '';
-      },
-      set src(v) {
-        attrs.set('src', String(v || ''));
-      },
-      get innerHTML() {
-        return innerHtmlVal;
-      },
+      get src() { return attrs.get('src') || ''; },
+      set src(v) { attrs.set('src', String(v || '')); },
+      get innerHTML() { return innerHtmlVal; },
       set innerHTML(v) {
         innerHtmlVal = String(v ?? '');
         if (innerHtmlVal === '') {
@@ -202,9 +172,7 @@ function createMockDomEnv(opts = {}) {
           attrs.set('class', Array.from(classSet).join(' '));
           return on;
         },
-        contains(item) {
-          return classSet.has(item);
-        }
+        contains(item) { return classSet.has(item); }
       },
       get textContent() {
         if (node.children.length > 0) return node.children.map((ch) => ch.textContent).join('');
@@ -218,12 +186,8 @@ function createMockDomEnv(opts = {}) {
         node.children = [];
         textVal = String(v ?? '');
       },
-      get firstChild() {
-        return node.children[0] || null;
-      },
-      get shadowRoot() {
-        return shadowRoot;
-      },
+      get firstChild() { return node.children[0] || null; },
+      get shadowRoot() { return shadowRoot; },
       attachShadow() {
         shadowRoot = createNode('shadow-root', owner || doc, null);
         shadowRoot.nodeType = 11;
@@ -252,9 +216,7 @@ function createMockDomEnv(opts = {}) {
         if (key === 'tabindex') return String(node.tabIndex);
         return attrs.has(key) ? attrs.get(key) : null;
       },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
+      hasAttribute(k) { return attrs.has(String(k)); },
       removeAttribute(k) {
         const key = String(k);
         attrs.delete(key);
@@ -262,11 +224,7 @@ function createMockDomEnv(opts = {}) {
       },
       appendChild(child) {
         if (!child) return child;
-        if (
-          child.nodeType === 11 &&
-          Array.isArray(child.children) &&
-          child.tagName === 'DOCUMENT-FRAGMENT'
-        ) {
+        if (child.nodeType === 11 && Array.isArray(child.children) && child.tagName === 'DOCUMENT-FRAGMENT') {
           for (const sub of child.children.slice()) node.appendChild(sub);
           return child;
         }
@@ -329,9 +287,7 @@ function createMockDomEnv(opts = {}) {
         }
         return false;
       },
-      matches(sel) {
-        return matchesSelector(node, sel);
-      },
+      matches(sel) { return matchesSelector(node, sel); },
       closest(sel) {
         let cur = node;
         while (cur && cur.nodeType === 1) {
@@ -351,12 +307,8 @@ function createMockDomEnv(opts = {}) {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
-      getElementById(targetId) {
-        return node.querySelector(`#${targetId}`);
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+      getElementById(targetId) { return node.querySelector(`#${targetId}`); },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
@@ -373,19 +325,12 @@ function createMockDomEnv(opts = {}) {
           target: node,
           currentTarget: node,
           defaultPrevented: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this._stopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this._stopped = true; },
           composedPath() {
             const p = [];
             let cur = node;
-            while (cur) {
-              p.push(cur);
-              cur = cur.parentNode;
-            }
+            while (cur) { p.push(cur); cur = cur.parentNode; }
             return p;
           },
           ...ev
@@ -394,38 +339,18 @@ function createMockDomEnv(opts = {}) {
         while (cur) {
           const propHandler = cur['on' + type];
           if (typeof propHandler === 'function') {
-            propHandler({
-              ...eventObj,
-              currentTarget: cur,
-              preventDefault: () => {
-                eventObj.defaultPrevented = true;
-              },
-              stopPropagation: () => {
-                eventObj._stopped = true;
-              }
-            });
+            propHandler({ ...eventObj, currentTarget: cur, preventDefault: () => { eventObj.defaultPrevented = true; }, stopPropagation: () => { eventObj._stopped = true; } });
           }
           const list = cur._getListeners ? cur._getListeners(type) : [];
           for (const fn of list.slice()) {
-            fn({
-              ...eventObj,
-              currentTarget: cur,
-              preventDefault: () => {
-                eventObj.defaultPrevented = true;
-              },
-              stopPropagation: () => {
-                eventObj._stopped = true;
-              }
-            });
+            fn({ ...eventObj, currentTarget: cur, preventDefault: () => { eventObj.defaultPrevented = true; }, stopPropagation: () => { eventObj._stopped = true; } });
           }
           if (eventObj._stopped) break;
           cur = cur.parentNode;
         }
         return eventObj;
       },
-      _getListeners(type) {
-        return listeners.get(type) || [];
-      },
+      _getListeners(type) { return listeners.get(type) || []; },
       click() {
         if (!node.disabled) return node.dispatch('click');
       },
@@ -435,33 +360,21 @@ function createMockDomEnv(opts = {}) {
         }
         if (node.ownerDocument) node.ownerDocument.activeElement = node;
       },
-      showModal() {
-        node.open = true;
-      },
+      showModal() { node.open = true; },
       close() {
         node.open = false;
         if (typeof node.onclose === 'function') node.onclose();
       },
-      play() {
-        node.paused = false;
-        return Promise.resolve();
-      },
-      pause() {
-        node.paused = true;
-      },
+      play() { node.paused = false; return Promise.resolve(); },
+      pause() { node.paused = true; },
       load() {},
-      getBoundingClientRect() {
-        return { width: 800, height: 600, top: 0, left: 0, right: 800, bottom: 600 };
-      },
-      getRootNode() {
-        return node._rootHost || node.ownerDocument;
-      },
+      getBoundingClientRect() { return { width: 800, height: 600, top: 0, left: 0, right: 800, bottom: 600 }; },
+      getRootNode() { return node._rootHost || node.ownerDocument; },
       cloneNode(deep = true, nextOwner = null) {
         const copy = createNode(node.tagName, nextOwner || node.ownerDocument);
         for (const [k, v] of attrs.entries()) copy.setAttribute(k, v);
         if (deep) {
-          for (const ch of node.children)
-            copy.appendChild(ch.cloneNode(true, nextOwner || node.ownerDocument));
+          for (const ch of node.children) copy.appendChild(ch.cloneNode(true, nextOwner || node.ownerDocument));
         }
         return copy;
       }
@@ -494,30 +407,20 @@ function createMockDomEnv(opts = {}) {
       stack[stack.length - 1].appendChild(el);
       if (!selfClose) stack.push(el);
     }
-    return {
-      getElementById(id) {
-        return byId.get(id) || null;
-      }
-    };
+    return { getElementById(id) { return byId.get(id) || null; } };
   }
 
   doc = {
     activeElement: null,
     defaultView: null,
-    createElement(tag) {
-      return createNode(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return createNode(tag, doc);
-    },
+    createElement(tag) { return createNode(tag, doc); },
+    createElementNS(_ns, tag) { return createNode(tag, doc); },
     createDocumentFragment() {
       const frag = createNode('document-fragment', doc);
       frag.nodeType = 11;
       return frag;
     },
-    importNode(srcNode, deep = true) {
-      return srcNode.cloneNode(deep, doc);
-    },
+    importNode(srcNode, deep = true) { return srcNode.cloneNode(deep, doc); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -528,15 +431,9 @@ function createMockDomEnv(opts = {}) {
       const idx = list.indexOf(fn);
       if (idx >= 0) list.splice(idx, 1);
     },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    getElementById(id) {
-      return doc.documentElement.getElementById(id);
-    }
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    getElementById(id) { return doc.documentElement.getElementById(id); }
   };
   const htmlEl = createNode('html', doc);
   const headEl = createNode('head', doc);
@@ -547,12 +444,7 @@ function createMockDomEnv(opts = {}) {
   doc.head = headEl;
   doc.body = bodyEl;
 
-  const loc = opts.location || {
-    href: 'http://127.0.0.1:41900/',
-    origin: 'http://127.0.0.1:41900',
-    pathname: '/',
-    search: ''
-  };
+  const loc = opts.location || { href: 'http://127.0.0.1:41900/', origin: 'http://127.0.0.1:41900', pathname: '/', search: '' };
   const win = {
     document: doc,
     location: loc,
@@ -561,21 +453,14 @@ function createMockDomEnv(opts = {}) {
     dispatchEvent() {},
     addEventListener() {},
     removeEventListener() {},
-    getComputedStyle() {
-      return { overflowY: 'visible', overflow: 'visible', paddingLeft: '0', paddingRight: '0' };
-    },
-    requestAnimationFrame(fn) {
-      fn(0);
-      return 1;
-    },
+    getComputedStyle() { return { overflowY: 'visible', overflow: 'visible', paddingLeft: '0', paddingRight: '0' }; },
+    requestAnimationFrame(fn) { fn(0); return 1; },
     cancelAnimationFrame() {}
   };
   doc.defaultView = win;
 
   class MockDOMParser {
-    parseFromString(str) {
-      return parseXmlString(str);
-    }
+    parseFromString(str) { return parseXmlString(str); }
   }
   class MockOption {
     constructor(text, value) {
@@ -648,33 +533,9 @@ test('R14-11: Custom Provider button stays outside role="tablist" and tabs suppo
           enabled: true,
           subagentRouting: { mode: 'custom', targetModelId: 'gpt-4o', slotOverrides: {} },
           providers: [
-            {
-              id: 'deepseek',
-              name: 'DeepSeek',
-              protocol: 'chat',
-              baseUrl: 'https://api.deepseek.com/v1',
-              enabled: true,
-              apiKey: 'sk-ds',
-              models: [{ id: 'deepseek-chat', label: 'DeepSeek Chat', enabled: true }]
-            },
-            {
-              id: 'openai',
-              name: 'OpenAI',
-              protocol: 'chat',
-              baseUrl: 'https://api.openai.com/v1',
-              enabled: true,
-              apiKey: 'sk-test',
-              models: [{ id: 'gpt-4o', label: 'GPT-4o', enabled: true }]
-            },
-            {
-              id: 'anthropic',
-              name: 'Anthropic',
-              protocol: 'anthropic',
-              baseUrl: 'https://api.anthropic.com/v1',
-              enabled: true,
-              apiKey: 'sk-ant',
-              models: [{ id: 'claude-sonnet', label: 'Claude Sonnet', enabled: true }]
-            }
+            { id: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com/v1', enabled: true, apiKey: 'sk-ds', models: [{ id: 'deepseek-chat', label: 'DeepSeek Chat', enabled: true }] },
+            { id: 'openai', name: 'OpenAI', protocol: 'chat', baseUrl: 'https://api.openai.com/v1', enabled: true, apiKey: 'sk-test', models: [{ id: 'gpt-4o', label: 'GPT-4o', enabled: true }] },
+            { id: 'anthropic', name: 'Anthropic', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', enabled: true, apiKey: 'sk-ant', models: [{ id: 'claude-sonnet', label: 'Claude Sonnet', enabled: true }] }
           ]
         },
         presets: [],
@@ -690,18 +551,10 @@ test('R14-11: Custom Provider button stays outside role="tablist" and tabs suppo
   assert.ok(tabsHeader, 'tabs header flex wrapper should exist');
   assert.ok(tablist, 'role="tablist" should exist');
   assert.ok(addCustomBtn, 'Custom Provider button should exist');
-  assert.equal(
-    tablist.contains(addCustomBtn),
-    false,
-    'Custom Provider button must be outside role="tablist"'
-  );
+  assert.equal(tablist.contains(addCustomBtn), false, 'Custom Provider button must be outside role="tablist"');
   assert.equal(tabsHeader.contains(tablist), true);
   assert.equal(tabsHeader.contains(addCustomBtn), true);
-  assert.equal(
-    addCustomBtn.getAttribute('role'),
-    null,
-    'Custom Provider button must not carry role="tab"'
-  );
+  assert.equal(addCustomBtn.getAttribute('role'), null, 'Custom Provider button must not carry role="tab"');
   assert.equal(addCustomBtn.classList.contains('ctx-ext-provider-pill'), false);
 
   assert.ok(gliderCalls.length >= 1, 'magnetic glider should attach to tablist');
@@ -754,30 +607,19 @@ test('R14-11: Custom Provider button stays outside role="tablist" and tabs suppo
   detectBtn.click();
   await new Promise((resolve) => setTimeout(resolve, 25));
 
-  const subagentOptionsBefore = Array.from(
-    container.querySelectorAll('#ctx-ext-subagent-target-menu [role="option"]')
-  ).map((opt) => opt.getAttribute('data-value') || opt.textContent);
-  assert.equal(
-    subagentOptionsBefore.some((v) => String(v).includes('deepseek-reasoner')),
-    false
-  );
+  const subagentOptionsBefore = Array.from(container.querySelectorAll('#ctx-ext-subagent-target-menu [role="option"]'))
+    .map((opt) => opt.getAttribute('data-value') || opt.textContent);
+  assert.equal(subagentOptionsBefore.some((v) => String(v).includes('deepseek-reasoner')), false);
 
   const detectBtns = container.querySelectorAll('.ctx-ext-detect-btn');
   const selAllBtn = detectBtns.find((b) => /select all/i.test(b.textContent));
   assert.ok(selAllBtn, 'Select All button in detect box should exist');
   selAllBtn.click();
 
-  const subagentOptionsAfter = Array.from(
-    container.querySelectorAll('#ctx-ext-subagent-target-menu [role="option"]')
-  ).map((opt) => opt.getAttribute('data-value') || opt.textContent);
-  assert.ok(
-    subagentOptionsAfter.some((v) => String(v).includes('deepseek-reasoner')),
-    'custom subagent dropdown must immediately include deepseek-reasoner after Select All'
-  );
-  assert.ok(
-    subagentOptionsAfter.some((v) => String(v).includes('deepseek-coder-v2')),
-    'custom subagent dropdown must immediately include deepseek-coder-v2 after Select All'
-  );
+  const subagentOptionsAfter = Array.from(container.querySelectorAll('#ctx-ext-subagent-target-menu [role="option"]'))
+    .map((opt) => opt.getAttribute('data-value') || opt.textContent);
+  assert.ok(subagentOptionsAfter.some((v) => String(v).includes('deepseek-reasoner')), 'custom subagent dropdown must immediately include deepseek-reasoner after Select All');
+  assert.ok(subagentOptionsAfter.some((v) => String(v).includes('deepseek-coder-v2')), 'custom subagent dropdown must immediately include deepseek-coder-v2 after Select All');
 
   ctrl.destroy();
 });
@@ -824,42 +666,22 @@ test('R14-12: extractConversationIdFromDomOrUrl resolves Antigravity 2.43.1 spli
   env.doc.body.appendChild(leftPane);
   env.doc.body.appendChild(rightPane);
 
-  assert.equal(
-    extractCid(leftImg),
-    leftUuid,
-    'left pane image must resolve leftUuid even when right pane is focused'
-  );
+  assert.equal(extractCid(leftImg), leftUuid, 'left pane image must resolve leftUuid even when right pane is focused');
   assert.equal(extractCid(rightImg), rightUuid, 'right pane image must resolve rightUuid');
 
   env.loc.pathname = `/c/${leftUuid}%2B${rightUuid}`;
   env.loc.search = `?focused=${leftUuid}`;
-  assert.equal(
-    extractCid(leftImg),
-    leftUuid,
-    'percent-encoded + split URL must resolve leftUuid for pane 0'
-  );
-  assert.equal(
-    extractCid(rightImg),
-    rightUuid,
-    'percent-encoded + split URL must resolve rightUuid for pane 1'
-  );
+  assert.equal(extractCid(leftImg), leftUuid, 'percent-encoded + split URL must resolve leftUuid for pane 0');
+  assert.equal(extractCid(rightImg), rightUuid, 'percent-encoded + split URL must resolve rightUuid for pane 1');
 
   const outsideImg = env.doc.createElement('img');
   env.doc.body.appendChild(outsideImg);
-  assert.equal(
-    extractCid(outsideImg),
-    leftUuid,
-    'node outside conversation-view should follow ?focused='
-  );
+  assert.equal(extractCid(outsideImg), leftUuid, 'node outside conversation-view should follow ?focused=');
 
   rightPane.remove();
   env.loc.pathname = `/c/${leftUuid}+${rightUuid}`;
   env.loc.search = `?focused=${rightUuid}`;
-  assert.equal(
-    extractCid(leftImg),
-    rightUuid,
-    'single rendered pane on split URL should honor ?focused='
-  );
+  assert.equal(extractCid(leftImg), rightUuid, 'single rendered pane on split URL should honor ?focused=');
 
   env.loc.pathname = `/c/${rightUuid}`;
   env.loc.search = '';
@@ -900,14 +722,7 @@ test('R14-12: video rateMenu auto-focuses checked option and intercepts keyboard
       if (release) return { ok: true };
       mediaCalls.push(p);
       const tkt = String(p).includes('second') ? ticketB : ticketA;
-      return {
-        ok: true,
-        kind: 'video',
-        ticket: tkt,
-        url: `http://127.0.0.1:41900/media/${tkt}`,
-        mime: 'video/mp4',
-        name: path.basename(p)
-      };
+      return { ok: true, kind: 'video', ticket: tkt, url: `http://127.0.0.1:41900/media/${tkt}`, mime: 'video/mp4', name: path.basename(p) };
     },
     listSiblings: async () => ({
       ok: true,
@@ -938,11 +753,7 @@ test('R14-12: video rateMenu auto-focuses checked option and intercepts keyboard
   rateBtn.click();
   assert.equal(rateMenu.hidden, false);
   assert.equal(rateBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(
-    sr.activeElement,
-    opts[1],
-    'opening rateMenu should focus currently checked 1x option'
-  );
+  assert.equal(sr.activeElement, opts[1], 'opening rateMenu should focus currently checked 1x option');
 
   sr.activeElement.dispatch('keydown', { key: 'ArrowDown' });
   assert.equal(sr.activeElement, opts[2], 'ArrowDown should move focus to 1.25x');
@@ -1005,27 +816,14 @@ test('IDE slim bundle excludes desktop full-page timeline engine, stays well bel
   const desktopRes = buildRenderer({ target: 'desktop', targetFile: desktopOut });
   const ideRes = buildRenderer({ target: 'ide', targetFile: ideOut });
 
-  assert.ok(
-    desktopRes.bytes > 20 * 1024 * 1024,
-    `desktop bundle should preserve full modules, got ${desktopRes.bytes}`
-  );
-  assert.ok(
-    ideRes.bytes < 7.6 * 1024 * 1024,
-    `IDE bundle should stay below 7.60 MiB gate, got ${ideRes.bytes} bytes`
-  );
+  assert.ok(desktopRes.bytes > 20 * 1024 * 1024, `desktop bundle should preserve full modules, got ${desktopRes.bytes}`);
+  assert.ok(ideRes.bytes < 7.60 * 1024 * 1024, `IDE bundle should stay below 7.60 MiB gate, got ${ideRes.bytes} bytes`);
 
-  const strippedTrace = executionTraceSrc.replace(
-    /\/\/\s*@ag-ide-exclude-start:[^\n]*\n[\s\S]*?\/\/\s*@ag-ide-exclude-end:[^\n]*(?:\n|$)/g,
-    ''
-  );
+  const strippedTrace = executionTraceSrc.replace(/\/\/\s*@ag-ide-exclude-start:[^\n]*\n[\s\S]*?\/\/\s*@ag-ide-exclude-end:[^\n]*(?:\n|$)/g, '');
   const fullSlimTrace = slimIdeJsSource(executionTraceSrc);
   const excludedSlimTrace = slimIdeJsSource(strippedTrace);
-  const netSavedBytes =
-    Buffer.byteLength(fullSlimTrace, 'utf8') - Buffer.byteLength(excludedSlimTrace, 'utf8');
-  assert.ok(
-    netSavedBytes > 140 * 1024,
-    `excluding desktop full-page timeline must trim >140KB after IDE slimming, got ${netSavedBytes} bytes`
-  );
+  const netSavedBytes = Buffer.byteLength(fullSlimTrace, 'utf8') - Buffer.byteLength(excludedSlimTrace, 'utf8');
+  assert.ok(netSavedBytes > 140 * 1024, `excluding desktop full-page timeline must trim >140KB after IDE slimming, got ${netSavedBytes} bytes`);
   const slimTrace = excludedSlimTrace;
 
   const env = createMockDomEnv();
@@ -1044,18 +842,8 @@ test('IDE slim bundle excludes desktop full-page timeline engine, stays well bel
     Math,
     document: env.doc,
     window: env.win,
-    state: {
-      traceMode: 'duration',
-      traceCatFilter: 'all',
-      traceSearchQuery: '',
-      traceSelectedNodeId: null
-    },
-    el: (id) =>
-      ({
-        'ctx-trace-gantt-svg': svg,
-        'ctx-trace-stream-list': stream,
-        'ctx-trace-summary-badge': badge
-      })[id] || null,
+    state: { traceMode: 'duration', traceCatFilter: 'all', traceSearchQuery: '', traceSelectedNodeId: null },
+    el: (id) => ({ 'ctx-trace-gantt-svg': svg, 'ctx-trace-stream-list': stream, 'ctx-trace-summary-badge': badge }[id] || null),
     createSvgEl: (tag, attrs) => {
       const node = env.doc.createElement(tag);
       for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
@@ -1077,29 +865,8 @@ test('IDE slim bundle excludes desktop full-page timeline engine, stays well bel
   sb.renderExecutionTraceWidget({
     executionTrace: {
       totalSpanSec: 4,
-      nodes: [
-        {
-          id: 'n1',
-          category: 'tool',
-          label: 'read_file',
-          summary: 'ok',
-          stepIndex: 1,
-          durationSec: 1.2,
-          tokens: 120
-        }
-      ],
-      ganttTracks: {
-        tool: [
-          {
-            nodeId: 'n1',
-            label: 'read_file',
-            stepIndex: 1,
-            startOffsetSec: 0,
-            durationSec: 1.2,
-            summary: 'ok'
-          }
-        ]
-      }
+      nodes: [{ id: 'n1', category: 'tool', label: 'read_file', summary: 'ok', stepIndex: 1, durationSec: 1.2, tokens: 120 }],
+      ganttTracks: { tool: [{ nodeId: 'n1', label: 'read_file', stepIndex: 1, startOffsetSec: 0, durationSec: 1.2, summary: 'ok' }] }
     }
   });
   assert.equal(badge.textContent, '1 / 1 · 4s');

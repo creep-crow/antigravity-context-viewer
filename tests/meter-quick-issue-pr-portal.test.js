@@ -40,33 +40,17 @@ function loadI18nRuntime() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
   const ctx = vm.createContext({
-    console,
-    Intl,
-    URL,
-    Date,
-    Math,
-    JSON,
-    Object,
-    Array,
-    Map,
-    Set,
-    RegExp,
-    String,
-    Number,
-    Boolean
+    console, Intl, URL, Date, Math, JSON, Object, Array, Map, Set, RegExp, String, Number, Boolean
   });
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.runInContext(
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
-      '\nglobalThis.__tForLang = tForLang;\nglobalThis.__PANEL_I18N = PANEL_I18N;',
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
+      + '\nglobalThis.__tForLang = tForLang;\nglobalThis.__PANEL_I18N = PANEL_I18N;',
     ctx
   );
   return {
@@ -109,46 +93,28 @@ function createMiniDom() {
           }
           return false;
         },
-        get id() {
-          return attrs.get('id') || '';
-        },
+        get id() { return attrs.get('id') || ''; },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() {
-          return Array.from(classes).join(' ');
-        },
+        get className() { return Array.from(classes).join(' '); },
         set className(v) {
           classes.clear();
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) {
-            cs.forEach((c) => classes.add(c));
-          },
-          remove(...cs) {
-            cs.forEach((c) => classes.delete(c));
-          },
-          contains(c) {
-            return classes.has(c);
-          },
+          add(...cs) { cs.forEach((c) => classes.add(c)); },
+          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+          contains(c) { return classes.has(c); },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) {
-                classes.delete(c);
-                return false;
-              }
-              classes.add(c);
-              return true;
+              if (classes.has(c)) { classes.delete(c); return false; }
+              classes.add(c); return true;
             }
-            if (force) classes.add(c);
-            else classes.delete(c);
+            if (force) classes.add(c); else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -160,9 +126,7 @@ function createMiniDom() {
           el._textContent = String(v ?? '');
           el.children = [];
         },
-        get innerHTML() {
-          return el._innerHTML || '';
-        },
+        get innerHTML() { return el._innerHTML || ''; },
         set innerHTML(v) {
           el._innerHTML = String(v ?? '');
           el.children = [];
@@ -171,7 +135,7 @@ function createMiniDom() {
         get nextSibling() {
           if (!el.parentElement) return null;
           const idx = el.parentElement.children.indexOf(el);
-          return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
         },
         get lastElementChild() {
           return el.children.length ? el.children[el.children.length - 1] : null;
@@ -186,15 +150,9 @@ function createMiniDom() {
           attrs.set(String(k), String(v));
           if (k === 'id' && v) doc.elementsById.set(String(v), el);
         },
-        getAttribute(k) {
-          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-        },
-        hasAttribute(k) {
-          return attrs.has(String(k));
-        },
-        removeAttribute(k) {
-          attrs.delete(String(k));
-        },
+        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+        hasAttribute(k) { return attrs.has(String(k)); },
+        removeAttribute(k) { attrs.delete(String(k)); },
         appendChild(child) {
           if (!child) return child;
           if (child._isFrag) {
@@ -262,10 +220,7 @@ function createMiniDom() {
             if (/^[a-zA-Z]+$/.test(s)) return node.tagName === s.toUpperCase();
             return false;
           };
-          const parts = String(sel || '')
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean);
+          const parts = String(sel || '').trim().split(/\s+/).filter(Boolean);
           if (!parts.length) return [];
           const leaf = parts[parts.length - 1];
           const ancestors = parts.slice(0, -1);
@@ -338,27 +293,11 @@ function buildSettingsPortalMiniTree(doc) {
     return { btn, lbl };
   };
 
-  const issue = mkBtn(
-    'acv-settings-quick-issue-btn',
-    'acv-quick-issue-btn',
-    'acv-settings-quick-issue-label'
-  );
+  const issue = mkBtn('acv-settings-quick-issue-btn', 'acv-quick-issue-btn', 'acv-settings-quick-issue-label');
   const pr = mkBtn('acv-settings-quick-pr-btn', 'acv-quick-pr-btn', 'acv-settings-quick-pr-label');
-  const prCmp = mkBtn(
-    'acv-settings-pr-compare-btn',
-    'acv-quick-pr-compare-btn',
-    'acv-settings-pr-compare-label'
-  );
-  const guestbook = mkBtn(
-    'acv-settings-guestbook-btn',
-    'acv-quick-guestbook-btn',
-    'acv-settings-guestbook-label'
-  );
-  const copy = mkBtn(
-    'acv-settings-copy-ai-prompt-btn',
-    'acv-quick-copy-ai-prompt-btn',
-    'acv-settings-copy-ai-prompt-label'
-  );
+  const prCmp = mkBtn('acv-settings-pr-compare-btn', 'acv-quick-pr-compare-btn', 'acv-settings-pr-compare-label');
+  const guestbook = mkBtn('acv-settings-guestbook-btn', 'acv-quick-guestbook-btn', 'acv-settings-guestbook-label');
+  const copy = mkBtn('acv-settings-copy-ai-prompt-btn', 'acv-quick-copy-ai-prompt-btn', 'acv-settings-copy-ai-prompt-label');
 
   bar.appendChild(title);
   bar.appendChild(desc);
@@ -425,10 +364,7 @@ test('1. 完整工作台顶栏、精简右栏与设置页三处均正确渲染 a
   topCtrl.render();
   const narrowTopGroup = panel.querySelector('[data-testid="acv-quick-portal-topbar"]');
   assert.equal(narrowTopGroup.getAttribute('data-qp-narrow'), 'true');
-  assert.equal(
-    narrowTopGroup.querySelector('.acv-qp-issue .acv-qp-label-short').textContent,
-    'Issue'
-  );
+  assert.equal(narrowTopGroup.querySelector('.acv-qp-issue .acv-qp-label-short').textContent, 'Issue');
   assert.equal(narrowTopGroup.querySelector('.acv-qp-pr .acv-qp-label-short').textContent, 'PR');
   topCtrl.dispose();
 
@@ -453,11 +389,7 @@ test('1. 完整工作台顶栏、精简右栏与设置页三处均正确渲染 a
       document: docB,
       translate: zhT,
       getStarBadgeState: () => ({ cachedStars: 3200, cachedAt: Date.now() }),
-      getQuickPortalRuntimeMeta: () => ({
-        version: '1.0.97',
-        runtimeMode: 'asar/compact',
-        platform: 'MacIntel'
-      }),
+      getQuickPortalRuntimeMeta: () => ({ version: '1.0.97', runtimeMode: 'asar/compact', platform: 'MacIntel' }),
       onOpenQuickIssue: (u) => compactOpened.push(u),
       onOpenQuickPr: (u) => compactOpened.push(u)
     });
@@ -472,17 +404,10 @@ test('1. 完整工作台顶栏、精简右栏与设置页三处均正确渲染 a
 
     const compactStrip = docB.querySelector('[data-testid="ag-compact-community-strip"]');
     assert.ok(compactStrip, '精简右栏应渲染社区共建胶囊条');
-    assert.ok(
-      compactStrip.querySelector('[data-testid="ag-compact-star-badge"]'),
-      '精简右栏应与求 Star 胶囊同排展示'
-    );
+    assert.ok(compactStrip.querySelector('[data-testid="ag-compact-star-badge"]'), '精简右栏应与求 Star 胶囊同排展示');
     const cpGroup = compactStrip.querySelector('[data-testid="acv-quick-portal-compact"]');
     assert.ok(cpGroup);
-    assert.equal(
-      cpGroup.getAttribute('data-qp-narrow'),
-      'true',
-      '360px 精简右栏应自动启用窄窗精简态'
-    );
+    assert.equal(cpGroup.getAttribute('data-qp-narrow'), 'true', '360px 精简右栏应自动启用窄窗精简态');
 
     const cpIssueBtn = compactStrip.querySelector('[data-testid="acv-quick-issue-btn"]');
     const cpPrBtn = compactStrip.querySelector('[data-testid="acv-quick-pr-btn"]');
@@ -491,11 +416,7 @@ test('1. 完整工作台顶栏、精简右栏与设置页三处均正确渲染 a
     cpPrBtn.click();
     assert.equal(compactOpened.length, 2);
     assert.ok(compactOpened[0].startsWith(`${portalMod.ISSUE_NEW_URL}?title=&body=`));
-    assert.ok(
-      decodeURIComponent(compactOpened[0]).includes(
-        'v1.0.97 | Mode: asar/compact | Platform: macOS'
-      )
-    );
+    assert.ok(decodeURIComponent(compactOpened[0]).includes('v1.0.97 | Mode: asar/compact | Platform: macOS'));
     assert.equal(compactOpened[1], portalMod.PR_CONTRIBUTING_URL);
     cpCtrl.unmount();
   } finally {
@@ -524,19 +445,11 @@ test('2. Issue URL 精准包含脱敏版本/运行模式/平台信息且严格�
     { version: 'v1.0.97', runtimeMode: 'live-http/full', platform: 'Win32' },
     { t: zhT }
   );
-  assert.ok(
-    normalUrl.startsWith(
-      'https://github.com/elvisc06/antigravity-context-viewer/issues/new?title=&body='
-    )
-  );
+  assert.ok(normalUrl.startsWith('https://github.com/elvisc06/antigravity-context-viewer/issues/new?title=&body='));
   const parsed = new URL(normalUrl);
   assert.equal(parsed.searchParams.get('title'), '');
   const decodedBody = parsed.searchParams.get('body');
-  assert.ok(
-    decodedBody.includes(
-      '<!-- Environment: Antigravity Context Viewer v1.0.97 | Mode: live-http/full | Platform: Windows -->'
-    )
-  );
+  assert.ok(decodedBody.includes('<!-- Environment: Antigravity Context Viewer v1.0.97 | Mode: live-http/full | Platform: Windows -->'));
   assert.ok(decodedBody.includes('### 你的意见或遇到的问题 (Your Feedback / Issue)'));
 
   const dirtyMeta = {
@@ -546,21 +459,9 @@ test('2. Issue URL 精准包含脱敏版本/运行模式/平台信息且严格�
   };
   const dirtyUrl = portalMod.buildQuickIssueUrl(dirtyMeta, { t: zhT });
   const dirtyBody = new URL(dirtyUrl).searchParams.get('body');
-  assert.equal(
-    /Users|secret_user|alice|corp\.com|ghp_|Bearer|eyJ|sk-|C:\\/i.test(dirtyUrl),
-    false,
-    'URL 中严禁出现任何本机路径、邮箱或凭据'
-  );
-  assert.equal(
-    /Users|secret_user|alice|corp\.com|ghp_|Bearer|eyJ|sk-|C:\\/i.test(dirtyBody),
-    false,
-    '解码后的 Issue 正文中严禁出现任何敏感信息'
-  );
-  assert.ok(
-    dirtyBody.includes(
-      '<!-- Environment: Antigravity Context Viewer vunknown | Mode: desktop | Platform: macOS -->'
-    )
-  );
+  assert.equal(/Users|secret_user|alice|corp\.com|ghp_|Bearer|eyJ|sk-|C:\\/i.test(dirtyUrl), false, 'URL 中严禁出现任何本机路径、邮箱或凭据');
+  assert.equal(/Users|secret_user|alice|corp\.com|ghp_|Bearer|eyJ|sk-|C:\\/i.test(dirtyBody), false, '解码后的 Issue 正文中严禁出现任何敏感信息');
+  assert.ok(dirtyBody.includes('<!-- Environment: Antigravity Context Viewer vunknown | Mode: desktop | Platform: macOS -->'));
 });
 
 test('3. 设置页 PR 入口、compare 直达、#161 社区留言板与复制 AI 提 PR 提示词（含 1.8s 原地反馈与自动恢复）', async () => {
@@ -574,11 +475,7 @@ test('3. 设置页 PR 入口、compare 直达、#161 社区留言板与复制 AI
   const ctrl = portalMod.initQuickPortalSettings(tree.root, {
     t: zhT,
     copiedFeedbackMs: 45,
-    getRuntimeMeta: () => ({
-      version: '1.0.97',
-      runtimeMode: 'asar/full',
-      platform: 'Linux x86_64'
-    }),
+    getRuntimeMeta: () => ({ version: '1.0.97', runtimeMode: 'asar/full', platform: 'Linux x86_64' }),
     onOpenIssue: (u) => opened.push({ kind: 'issue', url: u }),
     onOpenPr: (u) => opened.push({ kind: 'pr', url: u }),
     onOpenPrCompare: (u) => opened.push({ kind: 'compare', url: u }),
@@ -597,13 +494,8 @@ test('3. 设置页 PR 入口、compare 直达、#161 社区留言板与复制 AI
 
   assert.equal(opened.length, 4);
   assert.equal(opened[0].kind, 'issue');
-  assert.ok(
-    decodeURIComponent(opened[0].url).includes('v1.0.97 | Mode: asar/full | Platform: Linux')
-  );
-  assert.equal(
-    opened[1].url,
-    'https://github.com/elvisc06/antigravity-context-viewer/blob/main/CONTRIBUTING.md'
-  );
+  assert.ok(decodeURIComponent(opened[0].url).includes('v1.0.97 | Mode: asar/full | Platform: Linux'));
+  assert.equal(opened[1].url, 'https://github.com/elvisc06/antigravity-context-viewer/blob/main/CONTRIBUTING.md');
   assert.equal(opened[2].url, 'https://github.com/elvisc06/antigravity-context-viewer/compare');
   assert.equal(opened[3].url, 'https://github.com/elvisc06/antigravity-context-viewer/issues/161');
 
@@ -671,38 +563,15 @@ test('4. 21 国语言 100% 完整覆盖，zh-CN / en / ja / ar 切换在三处�
       runtimeMode: 'asar/full',
       platform: 'Windows'
     });
-    assert.ok(
-      promptVal.includes(portalMod.REPO_BASE_URL),
-      `${code} 的 AI PR 提示词必须正确插值 repoUrl`
-    );
+    assert.ok(promptVal.includes(portalMod.REPO_BASE_URL), `${code} 的 AI PR 提示词必须正确插值 repoUrl`);
     assert.ok(promptVal.includes('v1.0.97'), `${code} 的 AI PR 提示词必须正确插值 version`);
   }
 
   const samples = [
-    {
-      lang: 'zh-CN',
-      issuePill: '提意见 Issue',
-      prPill: '加功能 PR',
-      settingsTitle: '社区共建与意见直通车'
-    },
-    {
-      lang: 'en',
-      issuePill: 'Feedback · Issue',
-      prPill: 'Add Feature · PR',
-      settingsTitle: 'Community Feedback & PR Portal'
-    },
-    {
-      lang: 'ja',
-      issuePill: 'ご意見 Issue',
-      prPill: '機能追加 PR',
-      settingsTitle: 'コミュニティ共創・フィードバック直通バー'
-    },
-    {
-      lang: 'ar',
-      issuePill: 'ملاحظة · Issue',
-      prPill: 'إضافة ميزة · PR',
-      settingsTitle: 'بوابة المجتمع للملاحظات وطلبات الدمج'
-    }
+    { lang: 'zh-CN', issuePill: '提意见 Issue', prPill: '加功能 PR', settingsTitle: '社区共建与意见直通车' },
+    { lang: 'en', issuePill: 'Feedback · Issue', prPill: 'Add Feature · PR', settingsTitle: 'Community Feedback & PR Portal' },
+    { lang: 'ja', issuePill: 'ご意見 Issue', prPill: '機能追加 PR', settingsTitle: 'コミュニティ共創・フィードバック直通バー' },
+    { lang: 'ar', issuePill: 'ملاحظة · Issue', prPill: 'إضافة ميزة · PR', settingsTitle: 'بوابة المجتمع للملاحظات وطلبات الدمج' }
   ];
 
   const doc = createMiniDom();
@@ -740,14 +609,10 @@ test('5. 离线受限静默优雅降级、危险协议拦截、CSS 字重红线 
   assert.equal(badRes.reason, 'invalid_url');
 
   const degradedRes = await portalMod.openExternalUrlSafe(portalMod.PR_CONTRIBUTING_URL, {
-    openExternal: () => {
-      throw new Error('blocked');
-    },
+    openExternal: () => { throw new Error('blocked'); },
     contextMeterAPI: {
       openExternal: () => Promise.reject(new Error('ipc_offline')),
-      openExternalUrl: () => {
-        throw new Error('ipc_url_offline');
-      }
+      openExternalUrl: () => { throw new Error('ipc_url_offline'); }
     },
     liveOpenExternal: () => Promise.reject(new Error('network_offline')),
     window: { open: () => null }
@@ -756,9 +621,7 @@ test('5. 离线受限静默优雅降级、危险协议拦截、CSS 字重红线 
   assert.equal(degradedRes.degraded, true);
 
   const copyFail = await portalMod.copyTextSafe('hello', {
-    copyText: () => {
-      throw new Error('denied');
-    },
+    copyText: () => { throw new Error('denied'); },
     navigator: { clipboard: { writeText: () => Promise.reject(new Error('clipboard_blocked')) } },
     document: null
   });
@@ -772,10 +635,7 @@ test('5. 离线受限静默优雅降级、危险协议拦截、CSS 字重红线 
     assert.notEqual(rawW, 'bold');
     assert.notEqual(rawW, 'bolder');
     const numW = Number(rawW);
-    assert.ok(
-      Number.isFinite(numW) && numW <= 500,
-      `CSS font-weight 必须 <= 500，实际发现: ${rawW}`
-    );
+    assert.ok(Number.isFinite(numW) && numW <= 500, `CSS font-weight 必须 <= 500，实际发现: ${rawW}`);
   }
 
   const builtSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');

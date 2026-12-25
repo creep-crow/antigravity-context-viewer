@@ -103,56 +103,31 @@ test('根 README.md 为英文首选主文档，docs/readme/README.zh-CN.md 与 R
   assert.equal(zhMd.includes('\r\n'), false, 'docs/readme/README.zh-CN.md 应保持纯 LF 换行');
   assert.equal(enCopyMd.includes('\r\n'), false, 'docs/readme/README.en.md 应保持纯 LF 换行');
 
-  assert.ok(
-    rootMd.includes('<b>English</b> · <a href="docs/readme/README.zh-CN.md">简体中文</a>'),
-    '根 README.md 顶部导航栏必须以 English 为首选并链接简体中文'
-  );
-  assert.ok(
-    !rootMd.includes('href="docs/readme/README.en.md"'),
-    '根 README.md 不得重复出现第二个 English 链接'
-  );
-  assert.ok(
-    rootMd.includes('<h2 align="center">See what fills your context window</h2>'),
-    '根 README.md 主标语必须为英文'
-  );
+  assert.ok(rootMd.includes('<b>English</b> · <a href="docs/readme/README.zh-CN.md">简体中文</a>'), '根 README.md 顶部导航栏必须以 English 为首选并链接简体中文');
+  assert.ok(!rootMd.includes('href="docs/readme/README.en.md"'), '根 README.md 不得重复出现第二个 English 链接');
+  assert.ok(rootMd.includes('<h2 align="center">See what fills your context window</h2>'), '根 README.md 主标语必须为英文');
 
-  assert.ok(
-    zhMd.includes('<a href="../../README.md">English</a> · <b>简体中文</b>'),
-    'README.zh-CN.md 顶部导航栏必须以 English 链接至根目录且自身加粗'
-  );
-  assert.ok(
-    zhMd.includes('<h2 align="center">看清每一轮请求占用了多少上下文</h2>'),
-    'README.zh-CN.md 主标语必须保留完整简体中文'
-  );
+  assert.ok(zhMd.includes('<a href="../../README.md">English</a> · <b>简体中文</b>'), 'README.zh-CN.md 顶部导航栏必须以 English 链接至根目录且自身加粗');
+  assert.ok(zhMd.includes('<h2 align="center">看清每一轮请求占用了多少上下文</h2>'), 'README.zh-CN.md 主标语必须保留完整简体中文');
 
-  assert.ok(
-    enCopyMd.includes('<b>English</b> · <a href="README.zh-CN.md">简体中文</a>'),
-    'README.en.md 顶部导航栏必须以 English 加粗并链接同目录 README.zh-CN.md'
-  );
+  assert.ok(enCopyMd.includes('<b>English</b> · <a href="README.zh-CN.md">简体中文</a>'), 'README.en.md 顶部导航栏必须以 English 加粗并链接同目录 README.zh-CN.md');
 
   for (const [label, content] of [
     ['README.md', rootMd],
     ['docs/readme/README.zh-CN.md', zhMd],
     ['docs/readme/README.en.md', enCopyMd]
   ]) {
-    const banner = content.match(
-      /<!-- BEGIN_LATEST_RELEASE_MID -->[\s\S]*?<!-- END_LATEST_RELEASE_MID -->/
-    );
+    const banner = content.match(/<!-- BEGIN_LATEST_RELEASE_MID -->[\s\S]*?<!-- END_LATEST_RELEASE_MID -->/);
     assert.ok(banner, `${label} 应包含发版横幅区块`);
     assert.equal(banner[0].includes('\u{1F525}'), false, `${label} 发版横幅不得残留火焰 Emoji`);
   }
 });
 
 test('全部 22 份 README 语言导航栏顺序严格统一（English 第 1、简体中文第 2）', () => {
-  const docsFiles = fs
-    .readdirSync(DOCS_README_DIR)
+  const docsFiles = fs.readdirSync(DOCS_README_DIR)
     .filter((f) => /^README\.[A-Za-z-]+\.md$/.test(f))
     .sort();
-  assert.equal(
-    docsFiles.length,
-    EXPECTED_LANGUAGES.length,
-    `docs/readme/ 下应恰好存在 ${EXPECTED_LANGUAGES.length} 份语言文档`
-  );
+  assert.equal(docsFiles.length, EXPECTED_LANGUAGES.length, `docs/readme/ 下应恰好存在 ${EXPECTED_LANGUAGES.length} 份语言文档`);
 
   const expectedFileSet = new Set(EXPECTED_LANGUAGES.map((l) => `README.${l.code}.md`));
   for (const f of docsFiles) {
@@ -175,13 +150,16 @@ test('全部 22 份 README 语言导航栏顺序严格统一（English 第 1、�
     const navMatch = content.match(/<p align="center">\s*<sub>[\s\S]*?<\/sub>\s*<\/p>/);
     assert.ok(navMatch, `${item.rel} 缺少顶部语言导航栏`);
     const expectedNav = buildExpectedNav(item.isRoot, item.code);
-    assert.equal(navMatch[0], expectedNav, `${item.rel} 语言导航栏与规范不一致`);
+    assert.equal(
+      navMatch[0],
+      expectedNav,
+      `${item.rel} 语言导航栏与规范不一致`
+    );
   }
 });
 
 test('全部 22 份 README 中的所有本地 href / src / srcset / Markdown 相对路径在磁盘上 100% 真实存在（0 死链）', () => {
-  const docsFiles = fs
-    .readdirSync(DOCS_README_DIR)
+  const docsFiles = fs.readdirSync(DOCS_README_DIR)
     .filter((f) => /^README\.[A-Za-z-]+\.md$/.test(f))
     .sort();
 
@@ -218,18 +196,8 @@ test('全部 22 份 README 中的所有本地 href / src / srcset / Markdown 相
 });
 
 test('发布包与原生插件清单均包含英文主 README.md 与简体中文 README.zh-CN.md', () => {
-  const { COMMON_FILES, NATIVE_PLUGIN_FILES } = require(
-    path.join(ROOT_DIR, 'lib', 'runtime-manifest.js')
-  );
+  const { COMMON_FILES, NATIVE_PLUGIN_FILES } = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
 
-  assert.ok(
-    COMMON_FILES.includes('README.md') &&
-      COMMON_FILES.includes('README.zh-CN.md') &&
-      COMMON_FILES.includes('README.en.md')
-  );
-  assert.ok(
-    NATIVE_PLUGIN_FILES.includes('README.md') &&
-      NATIVE_PLUGIN_FILES.includes('README.zh-CN.md') &&
-      NATIVE_PLUGIN_FILES.includes('README.en.md')
-  );
+  assert.ok(COMMON_FILES.includes('README.md') && COMMON_FILES.includes('README.zh-CN.md') && COMMON_FILES.includes('README.en.md'));
+  assert.ok(NATIVE_PLUGIN_FILES.includes('README.md') && NATIVE_PLUGIN_FILES.includes('README.zh-CN.md') && NATIVE_PLUGIN_FILES.includes('README.en.md'));
 });

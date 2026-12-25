@@ -17,16 +17,16 @@ function createSimpleZip(fileMap) {
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
     }
     crcTable[n] = c >>> 0;
   }
   function calcCrc32(buf) {
-    let crc = 0 ^ -1;
+    let crc = 0 ^ (-1);
     for (let i = 0; i < buf.length; i++) {
       crc = (crc >>> 8) ^ crcTable[(crc ^ buf[i]) & 0xff];
     }
-    return (crc ^ -1) >>> 0;
+    return (crc ^ (-1)) >>> 0;
   }
 
   const entries = [];
@@ -165,8 +165,7 @@ async function runIsolatedVerification() {
         },
         {
           name: 'checksums.txt',
-          browser_download_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.3/checksums.txt'
+          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.3/checksums.txt'
         }
       ]
     }
@@ -188,6 +187,7 @@ async function runIsolatedVerification() {
   process.env.AG_METER_STATE_DIR = isolateStateDir;
 
   try {
+
     console.log('\n[阶段一] 0.8.2 主进程首次执行更新检测 (模拟用户点击“检查更新”)...');
     const check1 = await checkUpdateAsync({
       currentVersion: '0.8.2',
@@ -197,21 +197,19 @@ async function runIsolatedVerification() {
       _requestGithubUrl: localSourceFetcher
     });
 
-    console.log(
-      `  -> 首次检测结果: ok=${check1.ok}, hasUpdate=${check1.hasUpdate}, latestVersion=${check1.latestVersion}`
-    );
+    console.log(`  -> 首次检测结果: ok=${check1.ok}, hasUpdate=${check1.hasUpdate}, latestVersion=${check1.latestVersion}`);
     assert.equal(check1.ok, true, '检查更新应成功返回');
     assert.equal(check1.hasUpdate, true, '必须发现更高测试版本 0.8.3');
     assert.equal(check1.latestVersion, '0.8.3');
 
     console.log('\n[阶段二] 触发更新安装入口 (从本地更新源下载并安装 0.8.3)...');
-
+    
     const mockSpawn = (runtime, args, opts) => {
       const { EventEmitter } = require('events');
       const child = new EventEmitter();
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
-
+      
       setImmediate(() => {
         const updatedManifest = {
           meterVersion: '0.8.3',
@@ -222,10 +220,7 @@ async function runIsolatedVerification() {
         fs.writeFileSync(isolateInstJson, JSON.stringify(updatedManifest, null, 2), 'utf8');
         fs.writeFileSync(isolateAsar, Buffer.from('FAKE_ASAR_0.8.3'));
 
-        child.stdout.emit(
-          'data',
-          '安装完成: 已成功写入 app.asar 并更新 installation.json\n"liveInjected": true\n'
-        );
+        child.stdout.emit('data', '安装完成: 已成功写入 app.asar 并更新 installation.json\n"liveInjected": true\n');
         child.emit('close', 0);
       });
       return child;
@@ -240,9 +235,7 @@ async function runIsolatedVerification() {
       _spawn: mockSpawn
     });
 
-    console.log(
-      `  -> 安装结果: ok=${applyRes.ok}, error=${applyRes.error}, liveInjected=${applyRes.liveInjected}, installedVersion=${applyRes.installedVersion}`
-    );
+    console.log(`  -> 安装结果: ok=${applyRes.ok}, error=${applyRes.error}, liveInjected=${applyRes.liveInjected}, installedVersion=${applyRes.installedVersion}`);
     assert.equal(applyRes.ok, true, '更新安装必须成功完成');
     assert.equal(applyRes.installedVersion, '0.8.3', '安装返回的已装版本必须是 0.8.3');
 
@@ -255,19 +248,13 @@ async function runIsolatedVerification() {
       _requestGithubUrl: localSourceFetcher
     });
 
-    console.log(
-      `  -> 二次检测结果: ok=${check2.ok}, hasUpdate=${check2.hasUpdate}, installedVersion=${check2.installedVersion}, diskPendingRestart=${check2.diskPendingRestart}`
-    );
-
+    console.log(`  -> 二次检测结果: ok=${check2.ok}, hasUpdate=${check2.hasUpdate}, installedVersion=${check2.installedVersion}, diskPendingRestart=${check2.diskPendingRestart}`);
+    
     assert.equal(check2.hasUpdate, false, '更新安装完成后，二次检查不应继续提示有新版本');
-
+    
     assert.equal(check2.installedVersion, '0.8.3', '【关键断言通过】准确识别磁盘已更新至 0.8.3');
-
-    assert.equal(
-      check2.diskPendingRestart,
-      true,
-      '【关键断言通过】准确判定磁盘版本高于当前运行版本，提示待重启'
-    );
+    
+    assert.equal(check2.diskPendingRestart, true, '【关键断言通过】准确判定磁盘版本高于当前运行版本，提示待重启');
 
     console.log('\n[阶段四] 验证完全重启后 (主进程运行版本与磁盘对齐为 0.8.3)...');
     const check3 = await checkUpdateAsync({
@@ -278,15 +265,9 @@ async function runIsolatedVerification() {
       _requestGithubUrl: localSourceFetcher
     });
 
-    console.log(
-      `  -> 重启后检测结果: ok=${check3.ok}, hasUpdate=${check3.hasUpdate}, diskPendingRestart=${check3.diskPendingRestart}`
-    );
+    console.log(`  -> 重启后检测结果: ok=${check3.ok}, hasUpdate=${check3.hasUpdate}, diskPendingRestart=${check3.diskPendingRestart}`);
     assert.equal(check3.hasUpdate, false);
-    assert.equal(
-      check3.diskPendingRestart,
-      false,
-      '重启后版本完全一致，不再出现待重启提示，直接展示最新'
-    );
+    assert.equal(check3.diskPendingRestart, false, '重启后版本完全一致，不再出现待重启提示，直接展示最新');
 
     console.log('\n============================================================');
     console.log('隔离测试全部通过：更新器不再在安装后重复提示更新。');
@@ -298,7 +279,7 @@ async function runIsolatedVerification() {
   }
 }
 
-runIsolatedVerification().catch((err) => {
+runIsolatedVerification().catch(err => {
   console.error('❌ 隔离测试失败:', err);
   process.exit(1);
 });

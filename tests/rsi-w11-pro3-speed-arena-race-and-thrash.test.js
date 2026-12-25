@@ -10,10 +10,7 @@ const path = require('node:path');
 const AGModelSpeedCompare = require('../src/renderer/model-speed-compare');
 
 const ROOT = path.resolve(__dirname, '..');
-const SPEED_COMPARE_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'model-speed-compare.js'),
-  'utf8'
-);
+const SPEED_COMPARE_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'model-speed-compare.js'), 'utf8');
 
 function createDomEnv(opts = {}) {
   let nowMs = Number(opts.startMs) || 1000;
@@ -49,17 +46,7 @@ function createDomEnv(opts = {}) {
     const roots = [];
     const stack = [];
     const tokenRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
-    const voidTags = new Set([
-      'input',
-      'br',
-      'hr',
-      'img',
-      'path',
-      'line',
-      'circle',
-      'rect',
-      'stop'
-    ]);
+    const voidTags = new Set(['input', 'br', 'hr', 'img', 'path', 'line', 'circle', 'rect', 'stop']);
     let match;
     while ((match = tokenRe.exec(String(html || ''))) !== null) {
       const full = match[0];
@@ -86,20 +73,12 @@ function createDomEnv(opts = {}) {
       let am;
       while ((am = attrRe.exec(attrPart)) !== null) {
         const k = am[1];
-        const rawVal =
-          am[2] !== undefined
-            ? am[2]
-            : am[3] !== undefined
-              ? am[3]
-              : am[4] !== undefined
-                ? am[4]
-                : '';
+        const rawVal = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
         const val = decodeHtmlEntities(rawVal);
         if (k === 'style') {
           for (const part of val.split(';')) {
             const idx = part.indexOf(':');
-            if (idx > 0)
-              node.style.setProperty(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
+            if (idx > 0) node.style.setProperty(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
           }
         } else {
           node.setAttribute(k, val);
@@ -114,33 +93,30 @@ function createDomEnv(opts = {}) {
 
   function makeStyleObj() {
     const props = new Map();
-    return new Proxy(
-      {
-        cssText: '',
-        setProperty(k, v) {
-          const key = String(k);
-          const val = String(v ?? '');
-          props.set(key, val);
-          this[key] = val;
-          const camel = key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-          if (camel !== key) this[camel] = val;
-        },
-        getPropertyValue(k) {
-          return props.has(String(k)) ? props.get(String(k)) : this[k] || '';
-        },
-        removeProperty(k) {
-          props.delete(String(k));
-          delete this[k];
-        }
+    return new Proxy({
+      cssText: '',
+      setProperty(k, v) {
+        const key = String(k);
+        const val = String(v ?? '');
+        props.set(key, val);
+        this[key] = val;
+        const camel = key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel !== key) this[camel] = val;
       },
-      {
-        set(target, prop, value) {
-          target[prop] = value;
-          if (typeof prop === 'string') props.set(prop, String(value ?? ''));
-          return true;
-        }
+      getPropertyValue(k) {
+        return props.has(String(k)) ? props.get(String(k)) : (this[k] || '');
+      },
+      removeProperty(k) {
+        props.delete(String(k));
+        delete this[k];
       }
-    );
+    }, {
+      set(target, prop, value) {
+        target[prop] = value;
+        if (typeof prop === 'string') props.set(prop, String(value ?? ''));
+        return true;
+      }
+    });
   }
 
   function propagateConnect(node, connected) {
@@ -152,11 +128,7 @@ function createDomEnv(opts = {}) {
     const s = String(sel || '').trim();
     if (!s) return false;
     if (s.startsWith('#')) return node.id === s.slice(1);
-    if (s.startsWith('.'))
-      return s
-        .slice(1)
-        .split('.')
-        .every((cls) => node.classList.contains(cls));
+    if (s.startsWith('.')) return s.slice(1).split('.').every((cls) => node.classList.contains(cls));
     const attrMatch = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
     if (attrMatch) {
       const attrName = attrMatch[1];
@@ -168,22 +140,14 @@ function createDomEnv(opts = {}) {
     }
     const tagCls = s.match(/^([a-zA-Z0-9-]+)((?:\.[a-zA-Z0-9_-]+)+)$/);
     if (tagCls) {
-      return (
-        node.tagName.toLowerCase() === tagCls[1].toLowerCase() &&
-        tagCls[2]
-          .slice(1)
-          .split('.')
-          .every((cls) => node.classList.contains(cls))
-      );
+      return node.tagName.toLowerCase() === tagCls[1].toLowerCase()
+        && tagCls[2].slice(1).split('.').every((cls) => node.classList.contains(cls));
     }
     return node.tagName.toLowerCase() === s.toLowerCase();
   }
 
   function matchesSelector(node, selector) {
-    const parts = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const chain = part.split(/\s+/).filter(Boolean);
       if (chain.length === 1) {
@@ -218,9 +182,7 @@ function createDomEnv(opts = {}) {
       tagName: String(tag || 'div').toUpperCase(),
       ownerDocument: ownerDoc,
       parentNode: null,
-      get parentElement() {
-        return this.parentNode;
-      },
+      get parentElement() { return this.parentNode; },
       children,
       style,
       dataset: {},
@@ -238,65 +200,42 @@ function createDomEnv(opts = {}) {
       _html: '',
       captureLog: [],
       releaseLog: [],
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const val = String(v || '');
         attrs.set('id', val);
         if (val) ownerDoc._byId.set(val, el);
       },
-      get className() {
-        return Array.from(classSet).join(' ');
-      },
+      get className() { return Array.from(classSet).join(' '); },
       set className(v) {
         classSet.clear();
-        for (const tok of String(v || '')
-          .split(/\s+/)
-          .filter(Boolean))
-          classSet.add(tok);
+        for (const tok of String(v || '').split(/\s+/).filter(Boolean)) classSet.add(tok);
       },
       classList: {
-        add(...cs) {
-          for (const c of cs) if (c) classSet.add(c);
-        },
-        remove(...cs) {
-          for (const c of cs) classSet.delete(c);
-        },
-        contains(c) {
-          return classSet.has(c);
-        },
+        add(...cs) { for (const c of cs) if (c) classSet.add(c); },
+        remove(...cs) { for (const c of cs) classSet.delete(c); },
+        contains(c) { return classSet.has(c); },
         toggle(c, force) {
           if (force === undefined) {
-            if (classSet.has(c)) {
-              classSet.delete(c);
-              return false;
-            }
+            if (classSet.has(c)) { classSet.delete(c); return false; }
             classSet.add(c);
             return true;
           }
-          if (force) classSet.add(c);
-          else classSet.delete(c);
+          if (force) classSet.add(c); else classSet.delete(c);
           return Boolean(force);
         }
       },
-      get firstChild() {
-        return children[0] || null;
-      },
+      get firstChild() { return children[0] || null; },
       get offsetWidth() {
         stats.offsetReadsByEl.set(el, (stats.offsetReadsByEl.get(el) || 0) + 1);
         return mockOffsetWidth;
       },
-      set offsetWidth(v) {
-        mockOffsetWidth = Number(v) || 0;
-      },
+      set offsetWidth(v) { mockOffsetWidth = Number(v) || 0; },
       get offsetHeight() {
         stats.offsetReadsByEl.set(el, (stats.offsetReadsByEl.get(el) || 0) + 1);
         return mockOffsetHeight;
       },
-      set offsetHeight(v) {
-        mockOffsetHeight = Number(v) || 0;
-      },
+      set offsetHeight(v) { mockOffsetHeight = Number(v) || 0; },
       get textContent() {
         if (!children.length) return el._text;
         return el._text + children.map((c) => c.textContent).join('');
@@ -306,9 +245,7 @@ function createDomEnv(opts = {}) {
         el._text = String(v ?? '');
         el._html = el._text;
       },
-      get innerHTML() {
-        return el._html;
-      },
+      get innerHTML() { return el._html; },
       set innerHTML(v) {
         stats.innerHtmlWritesByEl.set(el, (stats.innerHtmlWritesByEl.get(el) || 0) + 1);
         for (const ch of children) {
@@ -341,9 +278,7 @@ function createDomEnv(opts = {}) {
         if (key === 'class') return el.className || null;
         return attrs.has(key) ? attrs.get(key) : null;
       },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
+      hasAttribute(k) { return attrs.has(String(k)); },
       removeAttribute(k) {
         const key = String(k);
         attrs.delete(key);
@@ -376,9 +311,7 @@ function createDomEnv(opts = {}) {
         }
         return child;
       },
-      remove() {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      },
+      remove() { if (el.parentNode) el.parentNode.removeChild(el); },
       contains(other) {
         let cur = other;
         while (cur) {
@@ -406,9 +339,7 @@ function createDomEnv(opts = {}) {
         walk(el);
         return res;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, new Set());
         listeners.get(type).add(fn);
@@ -438,9 +369,7 @@ function createDomEnv(opts = {}) {
       hasPointerCapture(pid) {
         return capturedPointers.has(pid);
       },
-      setRect(r) {
-        customRect = r;
-      },
+      setRect(r) { customRect = r; },
       getBoundingClientRect() {
         stats.rectCallsByEl.set(el, (stats.rectCallsByEl.get(el) || 0) + 1);
         if (customRect) return { ...customRect };
@@ -480,21 +409,11 @@ function createDomEnv(opts = {}) {
     hidden: false,
     head: null,
     body: null,
-    createElement(tag) {
-      return makeEl(tag, doc);
-    },
-    getElementById(id) {
-      return doc._byId.get(id) || null;
-    },
-    addEventListener(type, fn) {
-      addMapListener(docListeners, type, fn);
-    },
-    removeEventListener(type, fn) {
-      removeMapListener(docListeners, type, fn);
-    },
-    dispatchEvent(ev) {
-      dispatchMapEvent(docListeners, ev);
-    }
+    createElement(tag) { return makeEl(tag, doc); },
+    getElementById(id) { return doc._byId.get(id) || null; },
+    addEventListener(type, fn) { addMapListener(docListeners, type, fn); },
+    removeEventListener(type, fn) { removeMapListener(docListeners, type, fn); },
+    dispatchEvent(ev) { dispatchMapEvent(docListeners, ev); }
   };
   doc.head = makeEl('head', doc);
   doc.body = makeEl('body', doc);
@@ -507,15 +426,9 @@ function createDomEnv(opts = {}) {
       this.targets = new Set();
       resizeObservers.push(this);
     }
-    observe(t) {
-      this.targets.add(t);
-    }
-    unobserve(t) {
-      this.targets.delete(t);
-    }
-    disconnect() {
-      this.targets.clear();
-    }
+    observe(t) { this.targets.add(t); }
+    unobserve(t) { this.targets.delete(t); }
+    disconnect() { this.targets.clear(); }
   }
 
   const win = {
@@ -545,9 +458,7 @@ function createDomEnv(opts = {}) {
       timerQueue.set(id, { cb, at: nowMs + Math.max(0, Number(delay) || 0) });
       return id;
     },
-    clearTimeout(id) {
-      timerQueue.delete(id);
-    },
+    clearTimeout(id) { timerQueue.delete(id); },
     setInterval(cb, delay = 16) {
       const id = nextIntervalId++;
       stats.intervalScheduled += 1;
@@ -558,15 +469,9 @@ function createDomEnv(opts = {}) {
     clearInterval(id) {
       if (intervalQueue.delete(id)) stats.intervalCanceled += 1;
     },
-    addEventListener(type, fn) {
-      addMapListener(winListeners, type, fn);
-    },
-    removeEventListener(type, fn) {
-      removeMapListener(winListeners, type, fn);
-    },
-    dispatchEvent(ev) {
-      dispatchMapEvent(winListeners, ev);
-    }
+    addEventListener(type, fn) { addMapListener(winListeners, type, fn); },
+    removeEventListener(type, fn) { removeMapListener(winListeners, type, fn); },
+    dispatchEvent(ev) { dispatchMapEvent(winListeners, ev); }
   };
 
   function flushRaf(stepMs = 16) {
@@ -746,9 +651,8 @@ test('R11-05: renderArena guards empty rows and pool.length < 2 before reading a
   cmp.applyPreset('all');
   assert.doesNotThrow(() => cmp.setView('matrix'));
   assert.ok(host.querySelector('[data-spd-dumb-base]'));
-  const costBtn = Array.from(host.querySelectorAll('[data-spd-act="set-opt"]')).find(
-    (el) => el.getAttribute('data-key') === 'matrixRule' && el.getAttribute('data-val') === 'cost'
-  );
+  const costBtn = Array.from(host.querySelectorAll('[data-spd-act="set-opt"]'))
+    .find((el) => el.getAttribute('data-key') === 'matrixRule' && el.getAttribute('data-val') === 'cost');
   assert.ok(costBtn);
   assert.doesNotThrow(() => {
     host.querySelector('.ag-spd-root').dispatchEvent({ type: 'click', target: costBtn });
@@ -756,9 +660,8 @@ test('R11-05: renderArena guards empty rows and pool.length < 2 before reading a
   assert.ok(host.querySelector('[data-msc-arena-body] .ag-spd-empty'));
   assert.equal(host.querySelector('[data-spd-dumb-base]'), null);
 
-  const tpsBtn = Array.from(host.querySelectorAll('[data-spd-act="set-opt"]')).find(
-    (el) => el.getAttribute('data-key') === 'matrixRule' && el.getAttribute('data-val') === 'tps'
-  );
+  const tpsBtn = Array.from(host.querySelectorAll('[data-spd-act="set-opt"]'))
+    .find((el) => el.getAttribute('data-key') === 'matrixRule' && el.getAttribute('data-val') === 'tps');
   assert.ok(tpsBtn);
   assert.doesNotThrow(() => {
     host.querySelector('.ag-spd-root').dispatchEvent({ type: 'click', target: tpsBtn });
@@ -797,9 +700,7 @@ test('R11-05: renderRace uses pickRate with E2E fallback for external models and
   const readRaceLegendTip = (idx) => {
     const btn = host.querySelectorAll('[data-spd-legend] [data-series]')[idx];
     assert.ok(btn);
-    host
-      .querySelector('[data-spd-workspace]')
-      .dispatchEvent({ type: 'mouseover', target: btn, clientX: 120, clientY: 120 });
+    host.querySelector('[data-spd-workspace]').dispatchEvent({ type: 'mouseover', target: btn, clientX: 120, clientY: 120 });
     return host.querySelector('[data-spd-tooltip]').textContent;
   };
 
@@ -842,9 +743,7 @@ test('R11-05: renderRace uses pickRate with E2E fallback for external models and
   let valueWrites = 0;
   let curVal = rangeInput.value;
   Object.defineProperty(rangeInput, 'value', {
-    get() {
-      return curVal;
-    },
+    get() { return curVal; },
     set(v) {
       valueWrites += 1;
       curVal = String(v);
@@ -878,22 +777,8 @@ test('R11-06: bindReadoutBar and onKdeMove coalesce into single rAF, cache rects
   env.doc.body.appendChild(host);
 
   const records = buildSampleRecords([
-    {
-      name: 'Gemini 4 Neon (High)',
-      streamingTps: 185,
-      tps: 112,
-      ttft: 1.4,
-      costUSD: 0.025,
-      count: 10
-    },
-    {
-      name: 'Claude Sonnet 4.6 (High)',
-      streamingTps: 132,
-      tps: 88,
-      ttft: 0.9,
-      costUSD: 0.032,
-      count: 10
-    }
+    { name: 'Gemini 4 Neon (High)', streamingTps: 185, tps: 112, ttft: 1.4, costUSD: 0.025, count: 10 },
+    { name: 'Claude Sonnet 4.6 (High)', streamingTps: 132, tps: 88, ttft: 0.9, costUSD: 0.032, count: 10 }
   ]);
   const cmp = AGModelSpeedCompare.mount(host, {
     document: env.doc,
@@ -1034,13 +919,7 @@ test('R11-06: bindDragScrollStrip uses setPointerCapture and self-heals on lostp
 
   const baseWinCount = env.getWinListenerCount();
 
-  stripEl.dispatchEvent({
-    type: 'pointerdown',
-    pointerType: 'mouse',
-    button: 0,
-    pointerId: 11,
-    clientX: 200
-  });
+  stripEl.dispatchEvent({ type: 'pointerdown', pointerType: 'mouse', button: 0, pointerId: 11, clientX: 200 });
   assert.deepEqual(stripEl.captureLog, [11]);
   assert.equal(env.getWinListenerCount(), baseWinCount + 4);
   env.win.dispatchEvent({ type: 'pointermove', clientX: 120, buttons: 1 });
@@ -1053,13 +932,7 @@ test('R11-06: bindDragScrollStrip uses setPointerCapture and self-heals on lostp
   env.win.dispatchEvent({ type: 'pointermove', clientX: 40, buttons: 1 });
   assert.equal(stripEl.scrollLeft, 120);
 
-  stripEl.dispatchEvent({
-    type: 'pointerdown',
-    pointerType: 'mouse',
-    button: 0,
-    pointerId: 22,
-    clientX: 200
-  });
+  stripEl.dispatchEvent({ type: 'pointerdown', pointerType: 'mouse', button: 0, pointerId: 22, clientX: 200 });
   assert.equal(stripEl.captureLog[stripEl.captureLog.length - 1], 22);
   env.win.dispatchEvent({ type: 'pointermove', clientX: 150, buttons: 1 });
   assert.equal(stripEl.classList.contains('is-panning'), true);
@@ -1072,13 +945,7 @@ test('R11-06: bindDragScrollStrip uses setPointerCapture and self-heals on lostp
   env.win.dispatchEvent({ type: 'pointermove', clientX: 80, buttons: 1 });
   assert.equal(stripEl.scrollLeft, 170);
 
-  stripEl.dispatchEvent({
-    type: 'pointerdown',
-    pointerType: 'mouse',
-    button: 0,
-    pointerId: 33,
-    clientX: 200
-  });
+  stripEl.dispatchEvent({ type: 'pointerdown', pointerType: 'mouse', button: 0, pointerId: 33, clientX: 200 });
   env.win.dispatchEvent({ type: 'pointermove', clientX: 160, buttons: 1 });
   assert.equal(stripEl.classList.contains('is-panning'), true);
   assert.equal(stripEl.scrollLeft, 210);

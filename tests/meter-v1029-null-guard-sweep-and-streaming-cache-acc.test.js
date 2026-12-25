@@ -75,11 +75,7 @@ test('v1.0.29 切片 5-1: buildAccountUsageBreakdown 大小写账号/CLI源合�
       readOnly: true
     });
     const acctKeys = Object.keys(history.usageByAccount || {});
-    assert.deepEqual(
-      acctKeys,
-      ['acct_0123456789abcdef'],
-      '大小写混杂的同一账号必须合并为唯一小写键'
-    );
+    assert.deepEqual(acctKeys, ['acct_0123456789abcdef'], '大小写混杂的同一账号必须合并为唯一小写键');
 
     const acc = history.usageByAccount['acct_0123456789abcdef'];
     assert.equal(acc.callCount, 2000);
@@ -87,11 +83,7 @@ test('v1.0.29 切片 5-1: buildAccountUsageBreakdown 大小写账号/CLI源合�
     assert.equal(acc.sources.desktop, 1333);
 
     const expectedStats = core.summarizeCacheReadStats(expectedCacheItems);
-    assert.deepEqual(
-      acc.cacheReadStats,
-      expectedStats,
-      '流式 O(1) 缓存统计器 13 个输出字段必须与 summarizeCacheReadStats 严格一致'
-    );
+    assert.deepEqual(acc.cacheReadStats, expectedStats, '流式 O(1) 缓存统计器 13 个输出字段必须与 summarizeCacheReadStats 严格一致');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -99,13 +91,10 @@ test('v1.0.29 切片 5-1: buildAccountUsageBreakdown 大小写账号/CLI源合�
 
 test('v1.0.29 切片 5-2: meter-core buildModelQuotaSnapshot 与 estimateQuotaCapacityFromLedgerSamples 免疫 Number(null)===0', () => {
   const nowMs = Date.parse('2026-12-14T12:00:00.000Z');
-  const snap = core.buildModelQuotaSnapshot(
-    {
-      quotaSummaryRes: { groups: [] },
-      fetchMeta: { fetchedAtMs: null, nextRefreshAtMs: null, staleThresholdMs: null }
-    },
-    { nowMs }
-  );
+  const snap = core.buildModelQuotaSnapshot({
+    quotaSummaryRes: { groups: [] },
+    fetchMeta: { fetchedAtMs: null, nextRefreshAtMs: null, staleThresholdMs: null }
+  }, { nowMs });
   assert.equal(snap.fetchedAtMs, null, 'fetchedAtMs: null 不得被转成 0');
   assert.equal(snap.nextRefreshAtMs, null, 'nextRefreshAtMs: null 不得被转成 0');
 
@@ -113,33 +102,27 @@ test('v1.0.29 切片 5-2: meter-core buildModelQuotaSnapshot 与 estimateQuotaCa
     accountScopeKey: 'acct_null_frac',
     poolKey: 'shared_gemini_main',
     windowKey: '5h',
-    remainingFraction: 0.7,
-    quotaIntervals: [
-      {
-        accountScopeKey: 'acct_null_frac',
-        poolKey: 'shared_gemini_main',
-        windowKey: '5h',
-        deltaPp: -10,
-        totalTokens: 5000000,
-        costUsd: 2.0,
-        isReliableContinuous: true,
-        bucketDeltas: {
-          '5h': {
-            windowKey: '5h',
-            startRemainingFraction: 0.8,
-            endRemainingFraction: null,
-            deltaPp: -10
-          }
+    remainingFraction: 0.70,
+    quotaIntervals: [{
+      accountScopeKey: 'acct_null_frac',
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      deltaPp: -10,
+      totalTokens: 5000000,
+      costUsd: 2.0,
+      isReliableContinuous: true,
+      bucketDeltas: {
+        '5h': {
+          windowKey: '5h',
+          startRemainingFraction: 0.80,
+          endRemainingFraction: null,
+          deltaPp: -10
         }
       }
-    ]
+    }]
   });
   assert.equal(est.source, 'history_interval');
-  assert.equal(
-    est.estTotalTokens,
-    50000000,
-    '5M / 0.10 = 50M；若把 endRemainingFraction=null 当 0 会错算为 6.25M'
-  );
+  assert.equal(est.estTotalTokens, 50000000, '5M / 0.10 = 50M；若把 endRemainingFraction=null 当 0 会错算为 6.25M');
   assert.equal(est.estRemainingTokens, 35000000);
 });
 
@@ -147,50 +130,30 @@ test('v1.0.29 切片 5-3: AccountsManager 识别 fetchedAtMs: null 拦截虚假 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1029-acct-null-'));
   try {
     const storeFile = path.join(tmpDir, 'accounts_v1.json');
-    fs.writeFileSync(
-      storeFile,
-      JSON.stringify(
-        {
-          version: 1,
-          activeAccountEmail: 'null.guard@example.com',
-          accounts: {
-            'null.guard@example.com': {
-              email: 'null.guard@example.com',
-              accountScopeKey: 'acct_nullguard0000001',
-              quotaSnapshot: {
-                fetchedAtMs: null,
-                syncState: 'fresh',
-                pools: [
-                  {
-                    poolKey: 'shared_gemini_main',
-                    title: 'Gemini',
-                    remainingFraction: 0.85,
-                    buckets: [{ windowKey: '5h', remainingFraction: 0.85 }]
-                  }
-                ]
-              }
-            }
-          },
-          quotaIntervals: [
-            {
-              email: 'null.guard@example.com',
-              startAtMs: null,
-              endAtMs: null,
-              poolKey: 'shared_gemini_main'
-            },
-            {
-              email: 'null.guard@example.com',
-              startAtMs: Date.parse('2026-12-14T10:00:00.000Z'),
-              endAtMs: Date.parse('2026-12-14T10:05:00.000Z'),
-              poolKey: 'shared_gemini_main'
-            }
-          ]
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+    fs.writeFileSync(storeFile, JSON.stringify({
+      version: 1,
+      activeAccountEmail: 'null.guard@example.com',
+      accounts: {
+        'null.guard@example.com': {
+          email: 'null.guard@example.com',
+          accountScopeKey: 'acct_nullguard0000001',
+          quotaSnapshot: {
+            fetchedAtMs: null,
+            syncState: 'fresh',
+            pools: [{
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.85,
+              buckets: [{ windowKey: '5h', remainingFraction: 0.85 }]
+            }]
+          }
+        }
+      },
+      quotaIntervals: [
+        { email: 'null.guard@example.com', startAtMs: null, endAtMs: null, poolKey: 'shared_gemini_main' },
+        { email: 'null.guard@example.com', startAtMs: Date.parse('2026-12-14T10:00:00.000Z'), endAtMs: Date.parse('2026-12-14T10:05:00.000Z'), poolKey: 'shared_gemini_main' }
+      ]
+    }, null, 2), 'utf8');
 
     const mgr = accountsMod.createAccountsManager({
       stateDir: tmpDir,
@@ -198,21 +161,14 @@ test('v1.0.29 切片 5-3: AccountsManager 识别 fetchedAtMs: null 拦截虚假 
       agDir: tmpDir
     });
     const ov = mgr.getOverviewState();
-    const acc = ov.accounts.find((a) => a.email === 'null.guard@example.com');
+    const acc = ov.accounts.find(a => a.email === 'null.guard@example.com');
     assert.ok(acc);
     assert.equal(acc.quotaSnapshot.fetchedAtMs, null, 'fetchedAtMs: null 不应退化为 0');
-    assert.equal(
-      acc.quotaSnapshot.syncState,
-      'incomplete',
-      'fetchedAtMs 为 null 时必须将 syncState 从 fresh 降级为 incomplete'
-    );
+    assert.equal(acc.quotaSnapshot.syncState, 'incomplete', 'fetchedAtMs 为 null 时必须将 syncState 从 fresh 降级为 incomplete');
 
     const sessions = ov.accountSessions || [];
     assert.equal(sessions.length, 1);
-    assert.ok(
-      sessions[0].startAtMs > Date.parse('2026-01-01T00:00:00.000Z'),
-      '不应生成 startAtMs=0 的 1970 年幽灵会话'
-    );
+    assert.ok(sessions[0].startAtMs > Date.parse('2026-01-01T00:00:00.000Z'), '不应生成 startAtMs=0 的 1970 年幽灵会话');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

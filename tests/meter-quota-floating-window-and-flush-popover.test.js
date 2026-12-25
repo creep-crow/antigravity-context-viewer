@@ -8,11 +8,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const {
-  CdpClient,
-  findBrowserExecutable,
-  waitForPageReady
-} = require('./host-settings-browser-fixture');
+const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
@@ -29,26 +25,10 @@ function buildQuotaFixtureData() {
       planStatus: { planInfo: { teamsTier: 'TEAMS_TIER_PRO', planName: 'Pro' } },
       cascadeModelConfigData: {
         clientModelConfigs: [
-          {
-            label: 'Gemini 4 Hydrogen (High)',
-            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
-            quotaInfo: { remainingFraction: 0.72, resetTime: future5hIso }
-          },
-          {
-            label: 'Gemini 3.8 Flash (Medium)',
-            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M38' },
-            quotaInfo: { remainingFraction: 0.72, resetTime: future5hIso }
-          },
-          {
-            label: 'Claude Opus 5.5 (High)',
-            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M41' },
-            quotaInfo: { remainingFraction: 0.34, resetTime: futureWeekIso }
-          },
-          {
-            label: 'GPT-OSS 120B (Medium)',
-            modelOrAlias: { model: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM' },
-            quotaInfo: { remainingFraction: 0.34, resetTime: futureWeekIso }
-          }
+          { label: 'Gemini 4 Hydrogen (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' }, quotaInfo: { remainingFraction: 0.72, resetTime: future5hIso } },
+          { label: 'Gemini 3.8 Flash (Medium)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M38' }, quotaInfo: { remainingFraction: 0.72, resetTime: future5hIso } },
+          { label: 'Claude Opus 5.5 (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M41' }, quotaInfo: { remainingFraction: 0.34, resetTime: futureWeekIso } },
+          { label: 'GPT-OSS 120B (Medium)', modelOrAlias: { model: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM' }, quotaInfo: { remainingFraction: 0.34, resetTime: futureWeekIso } }
         ]
       }
     }
@@ -61,18 +41,8 @@ function buildQuotaFixtureData() {
           displayName: 'Gemini Pro & Flash',
           description: 'Models within this group: Gemini 4 Hydrogen, Gemini 3.8 Flash',
           buckets: [
-            {
-              bucketId: 'gemini-5h',
-              window: '5h',
-              remainingFraction: 0.72,
-              resetTime: future5hIso
-            },
-            {
-              bucketId: 'gemini-weekly',
-              window: 'weekly',
-              remainingFraction: 0.88,
-              resetTime: futureWeekIso
-            }
+            { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.72, resetTime: future5hIso },
+            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.88, resetTime: futureWeekIso }
           ]
         },
         {
@@ -81,12 +51,7 @@ function buildQuotaFixtureData() {
           description: 'Models within this group: Claude Opus 5.5, GPT-OSS 120B',
           buckets: [
             { bucketId: '3p-5h', window: '5h', remainingFraction: 0.34, resetTime: future5hIso },
-            {
-              bucketId: '3p-weekly',
-              window: 'weekly',
-              remainingFraction: 0.61,
-              resetTime: futureWeekIso
-            }
+            { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 0.61, resetTime: futureWeekIso }
           ]
         }
       ]
@@ -335,30 +300,10 @@ async function dragMouse(cdp, startX, startY, endX, endY, steps = 8) {
 async function clickMouse(cdp, x, y, clickCount = 1) {
   const rx = Math.round(x);
   const ry = Math.round(y);
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved',
-    x: rx,
-    y: ry,
-    button: 'none',
-    buttons: 0
-  });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rx, y: ry, button: 'none', buttons: 0 });
   for (let c = 1; c <= clickCount; c++) {
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: rx,
-      y: ry,
-      button: 'left',
-      buttons: 1,
-      clickCount: c
-    });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: rx,
-      y: ry,
-      button: 'left',
-      buttons: 0,
-      clickCount: c
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rx, y: ry, button: 'left', buttons: 1, clickCount: c });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rx, y: ry, button: 'left', buttons: 0, clickCount: c });
   }
   await delay(60);
 }
@@ -373,11 +318,7 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
   const cid = '51515151-5151-4515-8515-515151515151';
   const html = buildFixtureHtml(cid);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-quota-win-e2e-'));
-  t.after(() => {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
-  });
+  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
 
   const server = http.createServer((req, res) => {
     if (req.url === '/meter-core.js') {
@@ -404,31 +345,25 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
 
   const port = server.address().port;
   const targetUrl = `http://127.0.0.1:${port}/c/${cid}`;
-  const proc = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--disable-sync',
-      '--remote-debugging-port=0',
-      '--user-data-dir=' + tmpDir,
-      '--window-size=1440,900',
-      targetUrl
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  );
+  const proc = spawn(browser, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--disable-sync',
+    '--remote-debugging-port=0',
+    '--user-data-dir=' + tmpDir,
+    '--window-size=1440,900',
+    targetUrl
+  ], { stdio: 'ignore', windowsHide: true });
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      try {
-        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
-      } catch {}
+      try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { }
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -439,35 +374,19 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const dbgPort = Number(
-        fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-      );
+      const dbgPort = Number(fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
       if (!dbgPort) continue;
-      const tabs = await (
-        await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })
-      ).json();
-      const tab = tabs.find(
-        (entry) =>
-          entry.type === 'page' && String(entry.url || '').startsWith(`http://127.0.0.1:${port}`)
-      );
+      const tabs = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
+      const tab = tabs.find((entry) => entry.type === 'page' && String(entry.url || '').startsWith(`http://127.0.0.1:${port}`));
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch {}
+    } catch { }
   }
   assert.ok(cdp, 'Chromium DevToolsActivePort 应就绪');
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false
-  });
-  await waitForPageReady(
-    cdp,
-    'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)',
-    12000
-  );
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await waitForPageReady(cdp, 'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)', 12000);
 
   const t1 = await cdp.evaluate(`(async () => {
     localStorage.removeItem('ag_quota_floating_window_v1');
@@ -510,25 +429,15 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
     };
   })()`);
 
-  assert.notEqual(
-    t1.triggerUsed,
-    'overflow-quota-btn',
-    `测试 1: 应命中真实顶栏额度入口，实测=${t1.triggerUsed}`
-  );
+  assert.notEqual(t1.triggerUsed, 'overflow-quota-btn', `测试 1: 应命中真实顶栏额度入口，实测=${t1.triggerUsed}`);
 
   assert.equal(t1.hidden, false, '测试 1: 点击顶栏额度入口必须打开 #panel-quota');
   assert.equal(t1.floatingAttr, 'true', '测试 1: #panel-quota 必须带 data-floating-window="true"');
   assert.equal(t1.position, 'fixed', '测试 1: #panel-quota 必须为 position: fixed');
   assert.ok(t1.zIndex >= 2147483630, `测试 1: z-index 应为顶层悬浮窗，实测=${t1.zIndex}`);
   assert.ok(Math.abs(t1.width - 640) <= 2, `测试 1: 默认推荐宽度应为 640px，实测=${t1.width}`);
-  assert.ok(
-    Math.abs(t1.centerX - 720) <= 4,
-    `测试 1: 水平中心应与 1440 视口居中误差 <= 4px，实测 centerX=${t1.centerX}`
-  );
-  assert.ok(
-    Math.abs(t1.centerY - 450) <= 4,
-    `测试 1: 垂直中心应与 900 视口居中误差 <= 4px，实测 centerY=${t1.centerY}`
-  );
+  assert.ok(Math.abs(t1.centerX - 720) <= 4, `测试 1: 水平中心应与 1440 视口居中误差 <= 4px，实测 centerX=${t1.centerX}`);
+  assert.ok(Math.abs(t1.centerY - 450) <= 4, `测试 1: 垂直中心应与 900 视口居中误差 <= 4px，实测 centerY=${t1.centerY}`);
 
   await dragMouse(cdp, t1.dragStartX, t1.dragStartY, t1.dragStartX + 220, t1.dragStartY + 110, 10);
 
@@ -547,20 +456,10 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
     };
   })()`);
 
-  assert.ok(
-    Math.abs(t2AfterDrag.left - (t1.left + 220)) <= 3,
-    `测试 2: 拖动后 left 应精确移动 +220px，期望=${t1.left + 220}，实测=${t2AfterDrag.left}`
-  );
-  assert.ok(
-    Math.abs(t2AfterDrag.top - (t1.top + 110)) <= 3,
-    `测试 2: 拖动后 top 应精确移动 +110px，期望=${t1.top + 110}，实测=${t2AfterDrag.top}`
-  );
-  assert.ok(
-    t2AfterDrag.saved &&
-      Math.abs(t2AfterDrag.saved.left - t2AfterDrag.left) <= 2 &&
-      Math.abs(t2AfterDrag.saved.top - t2AfterDrag.top) <= 2,
-    `测试 2: 拖动后必须持久化到 localStorage(ag_quota_floating_window_v1)，实测=${JSON.stringify(t2AfterDrag.saved)}`
-  );
+  assert.ok(Math.abs(t2AfterDrag.left - (t1.left + 220)) <= 3, `测试 2: 拖动后 left 应精确移动 +220px，期望=${t1.left + 220}，实测=${t2AfterDrag.left}`);
+  assert.ok(Math.abs(t2AfterDrag.top - (t1.top + 110)) <= 3, `测试 2: 拖动后 top 应精确移动 +110px，期望=${t1.top + 110}，实测=${t2AfterDrag.top}`);
+  assert.ok(t2AfterDrag.saved && Math.abs(t2AfterDrag.saved.left - t2AfterDrag.left) <= 2 && Math.abs(t2AfterDrag.saved.top - t2AfterDrag.top) <= 2,
+    `测试 2: 拖动后必须持久化到 localStorage(ag_quota_floating_window_v1)，实测=${JSON.stringify(t2AfterDrag.saved)}`);
 
   const t2Reopen = await cdp.evaluate(`(async () => {
     const sr = document.getElementById('ag-context-meter').shadowRoot;
@@ -593,11 +492,8 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
 
   assert.equal(t2Reopen.hiddenAfterClose, true, '测试 2: 点击 #close-quota 应关闭悬浮窗');
   assert.equal(t2Reopen.hiddenAfterReopen, false, '测试 2: 再次点击顶栏入口应重新打开悬浮窗');
-  assert.ok(
-    Math.abs(t2Reopen.left - t2AfterDrag.left) <= 3 &&
-      Math.abs(t2Reopen.top - t2AfterDrag.top) <= 3,
-    `测试 2: 关闭重开应自动恢复持久化位置 (${t2AfterDrag.left},${t2AfterDrag.top})，实测=(${t2Reopen.left},${t2Reopen.top})`
-  );
+  assert.ok(Math.abs(t2Reopen.left - t2AfterDrag.left) <= 3 && Math.abs(t2Reopen.top - t2AfterDrag.top) <= 3,
+    `测试 2: 关闭重开应自动恢复持久化位置 (${t2AfterDrag.left},${t2AfterDrag.top})，实测=(${t2Reopen.left},${t2Reopen.top})`);
 
   await clickMouse(cdp, t2Reopen.dblClickX, t2Reopen.dblClickY, 2);
   const t2Reset = await cdp.evaluate(`(async () => {
@@ -612,10 +508,8 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
     };
   })()`);
   assert.equal(t2Reset.savedRaw, null, '测试 2: 双击标题栏复位应清除自定义存储');
-  assert.ok(
-    Math.abs(t2Reset.centerX - 720) <= 4 && Math.abs(t2Reset.centerY - 450) <= 4,
-    `测试 2: 双击标题栏应复位回视口正中，实测=(${t2Reset.centerX},${t2Reset.centerY})`
-  );
+  assert.ok(Math.abs(t2Reset.centerX - 720) <= 4 && Math.abs(t2Reset.centerY - 450) <= 4,
+    `测试 2: 双击标题栏应复位回视口正中，实测=(${t2Reset.centerX},${t2Reset.centerY})`);
 
   const beforeResize = await cdp.evaluate(`(() => {
     const sr = document.getElementById('ag-context-meter').shadowRoot;
@@ -631,11 +525,7 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
       hy: hr.top + hr.height / 2
     };
   })()`);
-  assert.equal(
-    beforeResize.handleTestId,
-    'quota-win-resize-handle',
-    '测试 3: 右下角必须存在 #quota-win-resize-handle 缩放手柄'
-  );
+  assert.equal(beforeResize.handleTestId, 'quota-win-resize-handle', '测试 3: 右下角必须存在 #quota-win-resize-handle 缩放手柄');
 
   await dragMouse(
     cdp,
@@ -667,22 +557,12 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
     };
   })()`);
 
-  assert.ok(
-    Math.abs(afterShrink.width - 380) <= 4,
-    `测试 3: 缩小后宽度应为 ~380px，实测=${afterShrink.width}`
-  );
-  assert.ok(
-    Math.abs(afterShrink.height - 340) <= 4,
-    `测试 3: 缩小后高度应为 ~340px，实测=${afterShrink.height}`
-  );
-  assert.ok(
-    afterShrink.panelScrollW <= afterShrink.panelClientW + 1,
-    `测试 3: 380x340 缩放态 #panel-quota 不得横向溢出 (${afterShrink.panelScrollW} > ${afterShrink.panelClientW})`
-  );
-  assert.ok(
-    afterShrink.bodyScrollW <= afterShrink.bodyClientW + 1,
-    `测试 3: 380x340 缩放态 #view-quota 不得横向溢出 (${afterShrink.bodyScrollW} > ${afterShrink.bodyClientW})`
-  );
+  assert.ok(Math.abs(afterShrink.width - 380) <= 4, `测试 3: 缩小后宽度应为 ~380px，实测=${afterShrink.width}`);
+  assert.ok(Math.abs(afterShrink.height - 340) <= 4, `测试 3: 缩小后高度应为 ~340px，实测=${afterShrink.height}`);
+  assert.ok(afterShrink.panelScrollW <= afterShrink.panelClientW + 1,
+    `测试 3: 380x340 缩放态 #panel-quota 不得横向溢出 (${afterShrink.panelScrollW} > ${afterShrink.panelClientW})`);
+  assert.ok(afterShrink.bodyScrollW <= afterShrink.bodyClientW + 1,
+    `测试 3: 380x340 缩放态 #view-quota 不得横向溢出 (${afterShrink.bodyScrollW} > ${afterShrink.bodyClientW})`);
   assert.equal(afterShrink.bodyOverflowY, 'auto', '测试 3: #view-quota 必须支持内部纵向滚动');
 
   await dragMouse(
@@ -712,25 +592,12 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
     };
   })()`);
 
-  assert.ok(
-    Math.abs(afterGrow.width - 740) <= 4,
-    `测试 3: 放大后宽度应为 ~740px，实测=${afterGrow.width}`
-  );
-  assert.ok(
-    Math.abs(afterGrow.height - 620) <= 4,
-    `测试 3: 放大后高度应为 ~620px，实测=${afterGrow.height}`
-  );
-  assert.ok(
-    afterGrow.panelScrollW <= afterGrow.panelClientW + 1 &&
-      afterGrow.bodyScrollW <= afterGrow.bodyClientW + 1,
-    `测试 3: 740x620 放大态不得横向溢出`
-  );
-  assert.ok(
-    afterGrow.saved &&
-      Math.abs(afterGrow.saved.width - 740) <= 4 &&
-      Math.abs(afterGrow.saved.height - 620) <= 4,
-    `测试 3: 缩放后的尺寸必须持久化到 localStorage，实测=${JSON.stringify(afterGrow.saved)}`
-  );
+  assert.ok(Math.abs(afterGrow.width - 740) <= 4, `测试 3: 放大后宽度应为 ~740px，实测=${afterGrow.width}`);
+  assert.ok(Math.abs(afterGrow.height - 620) <= 4, `测试 3: 放大后高度应为 ~620px，实测=${afterGrow.height}`);
+  assert.ok(afterGrow.panelScrollW <= afterGrow.panelClientW + 1 && afterGrow.bodyScrollW <= afterGrow.bodyClientW + 1,
+    `测试 3: 740x620 放大态不得横向溢出`);
+  assert.ok(afterGrow.saved && Math.abs(afterGrow.saved.width - 740) <= 4 && Math.abs(afterGrow.saved.height - 620) <= 4,
+    `测试 3: 缩放后的尺寸必须持久化到 localStorage，实测=${JSON.stringify(afterGrow.saved)}`);
 
   await clickMouse(cdp, 80, 120, 1);
   await clickMouse(cdp, 120, 855, 1);
@@ -746,16 +613,8 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
       composerText: comp.textContent
     };
   })()`);
-  assert.equal(
-    t4Outside.quotaHidden,
-    false,
-    '测试 4: 点击主对话区与输入框打字时 #panel-quota 必须保持常驻绝不自动关闭'
-  );
-  assert.match(
-    t4Outside.composerText,
-    /hello while watching quota/,
-    '测试 4: 悬浮窗打开时外部输入框必须正常接收点击与打字'
-  );
+  assert.equal(t4Outside.quotaHidden, false, '测试 4: 点击主对话区与输入框打字时 #panel-quota 必须保持常驻绝不自动关闭');
+  assert.match(t4Outside.composerText, /hello while watching quota/, '测试 4: 悬浮窗打开时外部输入框必须正常接收点击与打字');
 
   const t4Toggle = await cdp.evaluate(`(async () => {
     const sr = document.getElementById('ag-context-meter').shadowRoot;
@@ -827,33 +686,13 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
     };
   })()`);
   assert.equal(t4Aux.panelVisibleBefore, true, '测试 4(aux): 停靠右侧栏时 #panel 应处于展开态');
-  assert.equal(
-    t4Aux.panelDockedBefore,
-    'true',
-    '测试 4(aux): #panel 应带 data-panel-docked="true"'
-  );
+  assert.equal(t4Aux.panelDockedBefore, 'true', '测试 4(aux): #panel 应带 data-panel-docked="true"');
   assert.equal(t4Aux.quotaOpen, true, '测试 4(aux): 右侧栏模式下 #panel-quota 应正常弹出');
-  assert.equal(
-    t4Aux.quotaPos,
-    'fixed',
-    '测试 4(aux): 右侧栏模式下 #panel-quota 必须保持 position: fixed 独立悬浮，绝不退化为 static'
-  );
-  assert.equal(
-    t4Aux.quotaDockedAttr,
-    null,
-    '测试 4(aux): #panel-quota 绝不能被标记为 data-panel-docked'
-  );
-  assert.equal(
-    t4Aux.panelVisibleWithQuota,
-    true,
-    '测试 4(aux): 打开 #panel-quota 绝不能把右侧边栏里的 #panel 关掉'
-  );
+  assert.equal(t4Aux.quotaPos, 'fixed', '测试 4(aux): 右侧栏模式下 #panel-quota 必须保持 position: fixed 独立悬浮，绝不退化为 static');
+  assert.equal(t4Aux.quotaDockedAttr, null, '测试 4(aux): #panel-quota 绝不能被标记为 data-panel-docked');
+  assert.equal(t4Aux.panelVisibleWithQuota, true, '测试 4(aux): 打开 #panel-quota 绝不能把右侧边栏里的 #panel 关掉');
   assert.equal(t4Aux.quotaClosedAfter, true, '测试 4(aux): 点击 #close-quota 应关闭 #panel-quota');
-  assert.equal(
-    t4Aux.panelVisibleAfterCloseQuota,
-    true,
-    '测试 4(aux): 关闭 #panel-quota 时不得误关右侧边栏里的 #panel'
-  );
+  assert.equal(t4Aux.panelVisibleAfterCloseQuota, true, '测试 4(aux): 关闭 #panel-quota 时不得误关右侧边栏里的 #panel');
 
   const t5 = await cdp.evaluate(`(async () => {
     const existingTabs = document.getElementById('ag-om-session-tabs');
@@ -887,21 +726,11 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
   })()`);
 
   assert.equal(t5.hidden, false, '测试 5: 浮窗模式下 #panel 必须展开');
-  assert.ok(
-    t5.panelLeft > t5.pillRight + 20,
-    `测试 5: 右侧 #panel (${t5.panelLeft}) 应位于左侧四视图胶囊 (${t5.pillRight}) 右侧无重叠`
-  );
-  assert.ok(
-    Math.abs(t5.panelTop - t5.titleBottom) <= 2,
-    `测试 5: 右侧下拉浮窗 #panel 顶边 (${t5.panelTop}px) 必须紧贴 titleBarBottom (${t5.titleBottom}px) 误差 <= 2px，严禁被左侧四视图胶囊 (bottom=${t5.pillBottom}px) 误推下移`
-  );
+  assert.ok(t5.panelLeft > t5.pillRight + 20, `测试 5: 右侧 #panel (${t5.panelLeft}) 应位于左侧四视图胶囊 (${t5.pillRight}) 右侧无重叠`);
+  assert.ok(Math.abs(t5.panelTop - t5.titleBottom) <= 2,
+    `测试 5: 右侧下拉浮窗 #panel 顶边 (${t5.panelTop}px) 必须紧贴 titleBarBottom (${t5.titleBottom}px) 误差 <= 2px，严禁被左侧四视图胶囊 (bottom=${t5.pillBottom}px) 误推下移`);
 
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 740,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false
-  });
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 740, height: 900, deviceScaleFactor: 1, mobile: false });
   const t5Overlap = await cdp.evaluate(`(async () => {
     window.dispatchEvent(new Event('resize'));
     window.__AGContextMeter.positionFloatingPanelsForTest();
@@ -917,12 +746,7 @@ test('真实 Headless Chromium：#panel-quota 居中可拖拽缩放持久化常�
       pillBottom: pillRect.bottom
     };
   })()`);
-  assert.ok(
-    t5Overlap.panelLeft < t5Overlap.pillRight + 4,
-    `测试 5(窄视口重叠): panelLeft=${t5Overlap.panelLeft} 应与 pillRight=${t5Overlap.pillRight} 重叠`
-  );
-  assert.ok(
-    t5Overlap.panelTop >= t5Overlap.pillBottom + 3,
-    `测试 5(窄视口重叠): 横向真正重叠四视图胶囊时应避让到胶囊下方 (>= ${t5Overlap.pillBottom + 4}px)，实测=${t5Overlap.panelTop}px`
-  );
+  assert.ok(t5Overlap.panelLeft < t5Overlap.pillRight + 4, `测试 5(窄视口重叠): panelLeft=${t5Overlap.panelLeft} 应与 pillRight=${t5Overlap.pillRight} 重叠`);
+  assert.ok(t5Overlap.panelTop >= t5Overlap.pillBottom + 3,
+    `测试 5(窄视口重叠): 横向真正重叠四视图胶囊时应避让到胶囊下方 (>= ${t5Overlap.pillBottom + 4}px)，实测=${t5Overlap.panelTop}px`);
 });

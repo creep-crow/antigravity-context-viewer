@@ -33,9 +33,7 @@ function createMockElement(tagName, ownerDoc) {
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentNode.children.length
-        ? this.parentNode.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < this.parentNode.children.length ? this.parentNode.children[idx + 1] : null;
     },
     get nextElementSibling() {
       return this.nextSibling;
@@ -85,20 +83,13 @@ function createMockElement(tagName, ownerDoc) {
       for (const fn of fns) fn({ stopPropagation() {} });
     },
     closest(selector) {
-      const parts = String(selector)
-        .split(',')
-        .map((s) => s.trim());
+      const parts = String(selector).split(',').map(s => s.trim());
       let cur = this;
       while (cur) {
         for (const p of parts) {
           if (p === '#ag-meter-root' && cur.id === 'ag-meter-root') return cur;
-          if (p === '[contenteditable="true"]' && cur.getAttribute('contenteditable') === 'true')
-            return cur;
-          if (
-            p === '[data-ag-code-collapse-ignore="true"]' &&
-            cur.getAttribute('data-ag-code-collapse-ignore') === 'true'
-          )
-            return cur;
+          if (p === '[contenteditable="true"]' && cur.getAttribute('contenteditable') === 'true') return cur;
+          if (p === '[data-ag-code-collapse-ignore="true"]' && cur.getAttribute('data-ag-code-collapse-ignore') === 'true') return cur;
         }
         cur = cur.parentNode;
       }
@@ -112,14 +103,8 @@ function createMockElement(tagName, ownerDoc) {
       const match = (node) => {
         if (sel === 'pre') return node.tagName === 'PRE';
         if (sel === 'code') return node.tagName === 'CODE';
-        if (sel === '.code-line')
-          return String(node.className || '')
-            .split(/\s+/)
-            .includes('code-line');
-        if (sel === '.line-content')
-          return String(node.className || '')
-            .split(/\s+/)
-            .includes('line-content');
+        if (sel === '.code-line') return String(node.className || '').split(/\s+/).includes('code-line');
+        if (sel === '.line-content') return String(node.className || '').split(/\s+/).includes('line-content');
         if (sel === '.ag-cc-meta') return node.className === 'ag-cc-meta';
         if (sel === 'button[data-ag-cc-action="toggle"]') {
           return node.tagName === 'BUTTON' && node.getAttribute('data-ag-cc-action') === 'toggle';
@@ -279,23 +264,13 @@ test('supports Antigravity native .md-code-surface > .code-block > .code-line st
   assert.equal(countCodeLines(pre), 15);
   const extracted = extractCodeText(pre);
   assert.equal(extracted.split('\n').length, 15);
-  assert.ok(
-    !extracted.includes('powershell'),
-    'extracted code should not include header language label'
-  );
+  assert.ok(!extracted.includes('powershell'), 'extracted code should not include header language label');
   assert.ok(extracted.startsWith('echo "row 1"\necho "row 2"'));
 
-  const ctrl = createCodeBlockCollapseController({
-    document: doc,
-    window: {},
-    lang: 'zh-CN',
-    prefs: { enabled: true }
-  });
+  const ctrl = createCodeBlockCollapseController({ document: doc, window: {}, lang: 'zh-CN', prefs: { enabled: true } });
   ctrl.start();
   assert.equal(pre.getAttribute(CODE_COLLAPSE_STATE_ATTR), 'true');
-  assert.ok(
-    pre.nextElementSibling && pre.nextElementSibling.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true'
-  );
+  assert.ok(pre.nextElementSibling && pre.nextElementSibling.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true');
   ctrl.dispose();
 });
 
@@ -303,12 +278,6 @@ test('built meter-renderer.js includes AGCodeBlockCollapse module', () => {
   const bundlePath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
   if (!fs.existsSync(bundlePath)) return;
   const content = fs.readFileSync(bundlePath, 'utf8');
-  assert.ok(
-    content.includes('AGCodeBlockCollapse'),
-    'meter-renderer.js should include AGCodeBlockCollapse'
-  );
-  assert.ok(
-    content.includes('DEFAULT_THRESHOLD_LINES = 12'),
-    'default threshold should be 12 lines'
-  );
+  assert.ok(content.includes('AGCodeBlockCollapse'), 'meter-renderer.js should include AGCodeBlockCollapse');
+  assert.ok(content.includes('DEFAULT_THRESHOLD_LINES = 12'), 'default threshold should be 12 lines');
 });

@@ -24,7 +24,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -52,12 +52,10 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.readyPromise;
-  }
+  async connect() { await this.readyPromise; }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
@@ -65,20 +63,11 @@ class CdpClient {
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
-    if (res?.exceptionDetails)
-      throw new Error(`Page eval error: ${JSON.stringify(res.exceptionDetails)}`);
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res?.exceptionDetails) throw new Error(`Page eval error: ${JSON.stringify(res.exceptionDetails)}`);
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 async function waitFor(cdp, expr, timeoutMs = 8000) {
@@ -87,7 +76,7 @@ async function waitFor(cdp, expr, timeoutMs = 8000) {
     try {
       const ok = await cdp.evaluate(expr);
       if (ok) return true;
-    } catch {}
+    } catch { }
     await new Promise((r) => setTimeout(r, 80));
   }
   throw new Error(`Timed out waiting for: ${expr} | exceptions=${JSON.stringify(cdp.exceptions)}`);
@@ -102,26 +91,9 @@ async function clickCenter(cdp, elExpr) {
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) };
   })()`);
   assert.ok(pt && pt.w > 0 && pt.h > 0, `元素不可见或宽高为 0: ${elExpr}`);
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved',
-    x: pt.x,
-    y: pt.y,
-    button: 'none'
-  });
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mousePressed',
-    x: pt.x,
-    y: pt.y,
-    button: 'left',
-    clickCount: 1
-  });
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: pt.x,
-    y: pt.y,
-    button: 'left',
-    clickCount: 1
-  });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none' });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 90));
   return pt;
 }
@@ -138,27 +110,9 @@ async function dragSliderToRatio(cdp, elExpr, ratio) {
   const startX = Math.round(r.left + r.width * 0.5);
   const targetX = Math.round(r.left + Math.max(4, Math.min(r.width - 4, r.width * ratio)));
   const y = Math.round(r.top + r.height / 2);
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mousePressed',
-    x: startX,
-    y,
-    button: 'left',
-    clickCount: 1
-  });
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved',
-    x: targetX,
-    y,
-    button: 'left',
-    buttons: 1
-  });
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: targetX,
-    y,
-    button: 'left',
-    clickCount: 1
-  });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: startX, y, button: 'left', clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: targetX, y, button: 'left', buttons: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: targetX, y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 120));
 }
 
@@ -262,116 +216,80 @@ function buildFixtureHtml() {
 </html>`;
 }
 
-test(
-  '真 Chromium Shadow DOM E2E：外观与语言光束面板、色板改名、动态光学背景开关/抽屉/滑块拖动/持久化及启停门禁全链路验证',
-  { timeout: 45000 },
-  async (t) => {
-    const browserBin = findBrowserExecutable();
-    if (!browserBin) {
-      t.skip('未检测到本机 Chrome/Edge 可执行文件');
+test('真 Chromium Shadow DOM E2E：外观与语言光束面板、色板改名、动态光学背景开关/抽屉/滑块拖动/持久化及启停门禁全链路验证', { timeout: 45000 }, async (t) => {
+  const browserBin = findBrowserExecutable();
+  if (!browserBin) {
+    t.skip('未检测到本机 Chrome/Edge 可执行文件');
+    return;
+  }
+
+  const coreJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
+  const rendererJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const html = buildFixtureHtml();
+  const server = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(coreJs);
       return;
     }
+    if (req.url === '/meter-renderer.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(rendererJs);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
 
-    const coreJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-    const rendererJs = fs.readFileSync(
-      path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-      'utf8'
-    );
-    const html = buildFixtureHtml();
-    const server = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(coreJs);
-        return;
-      }
-      if (req.url === '/meter-renderer.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(rendererJs);
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const cdpPort = 19222 + Math.floor(Math.random() * 5000);
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-appearance-e2e-'));
+  const chromeProc = spawn(browserBin, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    `--remote-debugging-port=${cdpPort}`,
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,820',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: 'ignore' });
 
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const { port } = server.address();
-    const cdpPort = 19222 + Math.floor(Math.random() * 5000);
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-appearance-e2e-'));
-    const chromeProc = spawn(
-      browserBin,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-sandbox',
-        `--remote-debugging-port=${cdpPort}`,
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=1280,820',
-        `http://127.0.0.1:${port}/`
-      ],
-      { stdio: 'ignore' }
-    );
+  let cdp = null;
+  try {
+    let targetWs = null;
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      try {
+        const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`);
+        const list = await resp.json();
+        const page = list.find((x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`));
+        if (page?.webSocketDebuggerUrl) { targetWs = page.webSocketDebuggerUrl; break; }
+      } catch { }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    assert.ok(targetWs, '必须连上 Chromium CDP');
 
-    let cdp = null;
-    try {
-      let targetWs = null;
-      const deadline = Date.now() + 12000;
-      while (Date.now() < deadline) {
-        try {
-          const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`);
-          const list = await resp.json();
-          const page = list.find(
-            (x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`)
-          );
-          if (page?.webSocketDebuggerUrl) {
-            targetWs = page.webSocketDebuggerUrl;
-            break;
-          }
-        } catch {}
-        await new Promise((r) => setTimeout(r, 120));
-      }
-      assert.ok(targetWs, '必须连上 Chromium CDP');
+    cdp = new CdpClient(targetWs);
+    await cdp.connect();
+    await cdp.send('Runtime.enable');
+    await cdp.send('Page.enable');
 
-      cdp = new CdpClient(targetWs);
-      await cdp.connect();
-      await cdp.send('Runtime.enable');
-      await cdp.send('Page.enable');
+    await waitFor(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page')?.shadowRoot)`);
 
-      await waitFor(
-        cdp,
-        `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page')?.shadowRoot)`
-      );
+    const gateModules = await cdp.evaluate(`(window.__AGContextMeter?.getPluginGate?.()?.listModules?.() || []).map(m => m.id)`);
+    for (const reqId of ['core-host-ui', 'host-settings', 'sidebar-and-topbar-widgets', 'plan-page-redesign', 'insights-and-views', 'visual-fx-and-prediction']) {
+      assert.ok(gateModules.includes(reqId), `启停门禁缺少模块: ${reqId} (实际: ${JSON.stringify(gateModules)})`);
+    }
 
-      const gateModules = await cdp.evaluate(
-        `(window.__AGContextMeter?.getPluginGate?.()?.listModules?.() || []).map(m => m.id)`
-      );
-      for (const reqId of [
-        'core-host-ui',
-        'host-settings',
-        'sidebar-and-topbar-widgets',
-        'plan-page-redesign',
-        'insights-and-views',
-        'visual-fx-and-prediction'
-      ]) {
-        assert.ok(
-          gateModules.includes(reqId),
-          `启停门禁缺少模块: ${reqId} (实际: ${JSON.stringify(gateModules)})`
-        );
-      }
+    await clickCenter(cdp, `document.getElementById('ag-cm-host-settings-nav')`);
+    await waitFor(cdp, `!document.getElementById('ag-cm-host-settings-page').hidden`);
+    await clickCenter(cdp, `document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-flat-tab-visual')`);
+    await waitFor(cdp, `!document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-sec-typing-fx').hidden`);
 
-      await clickCenter(cdp, `document.getElementById('ag-cm-host-settings-nav')`);
-      await waitFor(cdp, `!document.getElementById('ag-cm-host-settings-page').hidden`);
-      await clickCenter(
-        cdp,
-        `document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-flat-tab-visual')`
-      );
-      await waitFor(
-        cdp,
-        `!document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-sec-typing-fx').hidden`
-      );
+    const srExpr = `document.getElementById('ag-cm-host-settings-page').shadowRoot`;
 
-      const srExpr = `document.getElementById('ag-cm-host-settings-page').shadowRoot`;
-
-      const palLabels = await cdp.evaluate(`(() => {
+    const palLabels = await cdp.evaluate(`(() => {
       const sr = ${srExpr};
       return {
         google: sr.getElementById('ag-tfx-pal-google')?.textContent?.trim(),
@@ -380,151 +298,101 @@ test(
         deepseek: sr.getElementById('ag-tfx-pal-deepseek')?.textContent?.trim()
       };
     })()`);
-      assert.deepEqual(palLabels, {
-        google: 'Google',
-        claude: 'CC',
-        gpt: 'Codex',
-        deepseek: 'Harness'
-      });
+    assert.deepEqual(palLabels, { google: 'Google', claude: 'CC', gpt: 'Codex', deepseek: 'Harness' });
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-sw-enabled')`);
-      await waitFor(cdp, `window.__AGContextMeter.typingPredictionFx.getConfig().enabled === true`);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-sw-enabled')`);
+    await waitFor(cdp, `window.__AGContextMeter.typingPredictionFx.getConfig().enabled === true`);
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-pal-deepseek')`);
-      const afterPal = await cdp.evaluate(`(() => ({
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-pal-deepseek')`);
+    const afterPal = await cdp.evaluate(`(() => ({
       active: ${srExpr}.getElementById('ag-tfx-pal-deepseek').classList.contains('is-active'),
       cfg: window.__AGContextMeter.typingPredictionFx.getConfig()
     }))()`);
-      assert.equal(afterPal.active, true);
-      assert.equal(afterPal.cfg.palette, 'deepseek');
+    assert.equal(afterPal.active, true);
+    assert.equal(afterPal.cfg.palette, 'deepseek');
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-trigger-prediction-only')`);
-      assert.equal(
-        await cdp.evaluate(`window.__AGContextMeter.typingPredictionFx.getConfig().triggerMode`),
-        'prediction-only'
-      );
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-trigger-prediction-only')`);
+    assert.equal(await cdp.evaluate(`window.__AGContextMeter.typingPredictionFx.getConfig().triggerMode`), 'prediction-only');
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-toggle-advanced')`);
-      const tfxAdvOpen = await cdp.evaluate(`(() => {
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-toggle-advanced')`);
+    const tfxAdvOpen = await cdp.evaluate(`(() => {
       const b = ${srExpr}.getElementById('ag-tfx-advanced-body');
       const cs = getComputedStyle(b);
       return { hidden: b.hidden, display: cs.display, height: Math.round(b.getBoundingClientRect().height) };
     })()`);
-      assert.equal(tfxAdvOpen.hidden, false);
-      assert.notEqual(tfxAdvOpen.display, 'none');
-      assert.ok(tfxAdvOpen.height > 80);
+    assert.equal(tfxAdvOpen.hidden, false);
+    assert.notEqual(tfxAdvOpen.display, 'none');
+    assert.ok(tfxAdvOpen.height > 80);
 
-      await dragSliderToRatio(cdp, `${srExpr}.getElementById('ag-tfx-sl-beamRange')`, 0.85);
-      const draggedBeamRange = await cdp.evaluate(
-        `window.__AGContextMeter.typingPredictionFx.getConfig().beamRange`
-      );
-      assert.ok(
-        draggedBeamRange > 320,
-        `真实拖动后 beamRange 应显著增大，实际: ${draggedBeamRange}`
-      );
+    await dragSliderToRatio(cdp, `${srExpr}.getElementById('ag-tfx-sl-beamRange')`, 0.85);
+    const draggedBeamRange = await cdp.evaluate(`window.__AGContextMeter.typingPredictionFx.getConfig().beamRange`);
+    assert.ok(draggedBeamRange > 320, `真实拖动后 beamRange 应显著增大，实际: ${draggedBeamRange}`);
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-btn-reset')`);
-      assert.equal(
-        await cdp.evaluate(`window.__AGContextMeter.typingPredictionFx.getConfig().beamRange`),
-        250
-      );
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-sw-enabled')`);
-      await waitFor(cdp, `window.__AGContextMeter.typingPredictionFx.getConfig().enabled === true`);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-btn-reset')`);
+    assert.equal(await cdp.evaluate(`window.__AGContextMeter.typingPredictionFx.getConfig().beamRange`), 250);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-sw-enabled')`);
+    await waitFor(cdp, `window.__AGContextMeter.typingPredictionFx.getConfig().enabled === true`);
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-pal-deepseek')`);
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-toggle-advanced')`);
-      assert.equal(
-        await cdp.evaluate(
-          `getComputedStyle(${srExpr}.getElementById('ag-tfx-advanced-body')).display`
-        ),
-        'none'
-      );
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-pal-deepseek')`);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-tfx-toggle-advanced')`);
+    assert.equal(await cdp.evaluate(`getComputedStyle(${srExpr}.getElementById('ag-tfx-advanced-body')).display`), 'none');
 
-      assert.equal(
-        await cdp.evaluate(`${srExpr}.getElementById('ag-dbg-sw-dynamicBgColorLogo').disabled`),
-        false
-      );
-      assert.equal(
-        await cdp.evaluate(`${srExpr}.getElementById('ag-dbg-scope-full').disabled`),
-        true
-      );
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-sw-dynamicBgEnabled')`);
-      const dbgAfterEnable = await cdp.evaluate(`(() => ({
+    assert.equal(await cdp.evaluate(`${srExpr}.getElementById('ag-dbg-sw-dynamicBgColorLogo').disabled`), false);
+    assert.equal(await cdp.evaluate(`${srExpr}.getElementById('ag-dbg-scope-full').disabled`), true);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-sw-dynamicBgEnabled')`);
+    const dbgAfterEnable = await cdp.evaluate(`(() => ({
       cfg: window.__AGContextMeter.dynamicBg.getConfig(),
       subDisabled: ${srExpr}.getElementById('ag-dbg-scope-full').disabled
     }))()`);
-      assert.equal(dbgAfterEnable.cfg.dynamicBgEnabled, true);
-      assert.equal(dbgAfterEnable.subDisabled, false);
+    assert.equal(dbgAfterEnable.cfg.dynamicBgEnabled, true);
+    assert.equal(dbgAfterEnable.subDisabled, false);
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-scope-full')`);
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-spread-wide')`);
-      assert.equal(
-        await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig().dynamicBgScope`),
-        'full'
-      );
-      assert.equal(
-        await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig().dynamicBgSpread`),
-        'wide'
-      );
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-scope-full')`);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-spread-wide')`);
+    assert.equal(await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig().dynamicBgScope`), 'full');
+    assert.equal(await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig().dynamicBgSpread`), 'wide');
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-toggle-advanced')`);
-      const dbgAdvOpen = await cdp.evaluate(`(() => {
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-toggle-advanced')`);
+    const dbgAdvOpen = await cdp.evaluate(`(() => {
       const b = ${srExpr}.getElementById('ag-dbg-advanced-body');
       return { hidden: b.hidden, display: getComputedStyle(b).display, height: Math.round(b.getBoundingClientRect().height) };
     })()`);
-      assert.equal(dbgAdvOpen.hidden, false);
-      assert.notEqual(dbgAdvOpen.display, 'none');
-      assert.ok(dbgAdvOpen.height > 100);
+    assert.equal(dbgAdvOpen.hidden, false);
+    assert.notEqual(dbgAdvOpen.display, 'none');
+    assert.ok(dbgAdvOpen.height > 100);
 
-      await dragSliderToRatio(cdp, `${srExpr}.getElementById('ag-dbg-sl-dynamicBgIntensity')`, 0.9);
-      const draggedIntensity = await cdp.evaluate(
-        `window.__AGContextMeter.dynamicBg.getConfig().dynamicBgIntensity`
-      );
-      assert.ok(
-        draggedIntensity > 1.3,
-        `真实拖动后 dynamicBgIntensity 应 > 1.3，实际: ${draggedIntensity}`
-      );
+    await dragSliderToRatio(cdp, `${srExpr}.getElementById('ag-dbg-sl-dynamicBgIntensity')`, 0.9);
+    const draggedIntensity = await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig().dynamicBgIntensity`);
+    assert.ok(draggedIntensity > 1.3, `真实拖动后 dynamicBgIntensity 应 > 1.3，实际: ${draggedIntensity}`);
 
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-btn-reset')`);
-      const afterDbgReset = await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig()`);
-      assert.equal(afterDbgReset.dynamicBgEnabled, true, '恢复默认光学参数必须保持总开关开启');
-      assert.equal(afterDbgReset.dynamicBgIntensity, 1.0);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-dbg-btn-reset')`);
+    const afterDbgReset = await cdp.evaluate(`window.__AGContextMeter.dynamicBg.getConfig()`);
+    assert.equal(afterDbgReset.dynamicBgEnabled, true, '恢复默认光学参数必须保持总开关开启');
+    assert.equal(afterDbgReset.dynamicBgIntensity, 1.0);
 
-      await new Promise((r) => setTimeout(r, 260));
-      await cdp.send('Page.reload', {});
-      await waitFor(
-        cdp,
-        `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page')?.shadowRoot)`
-      );
-      await clickCenter(cdp, `document.getElementById('ag-cm-host-settings-nav')`);
-      await clickCenter(cdp, `${srExpr}.getElementById('ag-ns-flat-tab-visual')`);
-      await waitFor(cdp, `!${srExpr}.getElementById('ag-ns-sec-typing-fx').hidden`);
+    await new Promise((r) => setTimeout(r, 260));
+    await cdp.send('Page.reload', {});
+    await waitFor(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page')?.shadowRoot)`);
+    await clickCenter(cdp, `document.getElementById('ag-cm-host-settings-nav')`);
+    await clickCenter(cdp, `${srExpr}.getElementById('ag-ns-flat-tab-visual')`);
+    await waitFor(cdp, `!${srExpr}.getElementById('ag-ns-sec-typing-fx').hidden`);
 
-      const restored = await cdp.evaluate(`(() => ({
+    const restored = await cdp.evaluate(`(() => ({
       tfx: window.__AGContextMeter.typingPredictionFx.getConfig(),
       dbg: window.__AGContextMeter.dynamicBg.getConfig(),
       palActive: ${srExpr}.getElementById('ag-tfx-pal-deepseek').classList.contains('is-active'),
       dbgSwOn: ${srExpr}.getElementById('ag-dbg-sw-dynamicBgEnabled').getAttribute('aria-checked')
     }))()`);
-      assert.equal(restored.tfx.palette, 'deepseek', '刷新页面后色板配置必须保持落盘生效');
-      assert.equal(restored.palActive, true);
-      assert.equal(restored.dbg.dynamicBgEnabled, true, '刷新页面后动态光学背景总开关必须保持开启');
-      assert.equal(restored.dbgSwOn, 'true');
-      assert.equal(
-        cdp.exceptions.length,
-        0,
-        `全程不得出现未捕获异常，实际: ${JSON.stringify(cdp.exceptions)}`
-      );
-    } finally {
-      if (cdp) cdp.close();
-      try {
-        chromeProc.kill();
-      } catch {}
-      server.close();
-      await new Promise((r) => setTimeout(r, 150));
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
-    }
+    assert.equal(restored.tfx.palette, 'deepseek', '刷新页面后色板配置必须保持落盘生效');
+    assert.equal(restored.palActive, true);
+    assert.equal(restored.dbg.dynamicBgEnabled, true, '刷新页面后动态光学背景总开关必须保持开启');
+    assert.equal(restored.dbgSwOn, 'true');
+    assert.equal(cdp.exceptions.length, 0, `全程不得出现未捕获异常，实际: ${JSON.stringify(cdp.exceptions)}`);
+  } finally {
+    if (cdp) cdp.close();
+    try { chromeProc.kill(); } catch { }
+    server.close();
+    await new Promise((r) => setTimeout(r, 150));
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
-);
+});

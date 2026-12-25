@@ -41,16 +41,14 @@ function loadMeterMainIsolated({
 
   Module._load = function (request, parent, isMain) {
     if (request === 'electron') {
-      const BrowserWindowMock =
-        mockBrowserWindow ||
-        class DummyBrowserWindow {
-          static fromWebContents() {
-            return mockWin || null;
-          }
-          static getAllWindows() {
-            return mockWin ? [mockWin] : [];
-          }
-        };
+      const BrowserWindowMock = mockBrowserWindow || class DummyBrowserWindow {
+        static fromWebContents() {
+          return mockWin || null;
+        }
+        static getAllWindows() {
+          return mockWin ? [mockWin] : [];
+        }
+      };
       if (mockBrowserWindow && typeof mockBrowserWindow.fromWebContents !== 'function') {
         mockBrowserWindow.fromWebContents = () => mockWin || null;
       }
@@ -68,22 +66,12 @@ function loadMeterMainIsolated({
         shell: null
       };
     }
-    if (
-      mockExportSessionTranscriptAsync &&
-      request === './meter-session-export' &&
-      parent &&
-      path.resolve(parent.filename) === path.resolve(meterMainPath)
-    ) {
+    if (mockExportSessionTranscriptAsync && request === './meter-session-export' && parent && path.resolve(parent.filename) === path.resolve(meterMainPath)) {
       return {
         exportSessionTranscriptAsync: mockExportSessionTranscriptAsync
       };
     }
-    if (
-      mockCustomModels &&
-      request === './custom-models' &&
-      parent &&
-      path.resolve(parent.filename) === path.resolve(meterMainPath)
-    ) {
+    if (mockCustomModels && request === './custom-models' && parent && path.resolve(parent.filename) === path.resolve(meterMainPath)) {
       return mockCustomModels;
     }
     return origLoad.call(this, request, parent, isMain);
@@ -101,9 +89,7 @@ function loadMeterMainIsolated({
     mod,
     defaultIpc,
     cleanup() {
-      try {
-        mod.disposeMeterMain({ ipcMain: defaultIpc, unbindApp: true });
-      } catch {}
+      try { mod.disposeMeterMain({ ipcMain: defaultIpc, unbindApp: true }); } catch { }
       Module._load = origLoad;
       delete require.cache[meterMainPath];
     }
@@ -135,12 +121,8 @@ test('R18-01 IPC guard: sync-overlay, custom-model-labels-sync, and custom-role-
     id: 1,
     isDestroyed: () => false,
     isMenuBarVisible: () => true,
-    setMenuBarVisibility: () => {
-      menuBarCalls += 1;
-    },
-    setTitleBarOverlay: () => {
-      overlayCalls += 1;
-    },
+    setMenuBarVisibility: () => { menuBarCalls += 1; },
+    setTitleBarOverlay: () => { overlayCalls += 1; },
     webContents: { id: 101, isDestroyed: () => false, getURL: () => 'http://127.0.0.1:41234/' }
   };
 
@@ -165,11 +147,7 @@ test('R18-01 IPC guard: sync-overlay, custom-model-labels-sync, and custom-role-
     assert.equal(typeof syncOverlayHandler, 'function');
 
     const rejectedEvents = [
-      makeSenderEvent({
-        url: 'http://127.0.0.1:41234/chat',
-        isSubFrame: true,
-        frameUrl: 'http://127.0.0.1:41234/iframe'
-      }),
+      makeSenderEvent({ url: 'http://127.0.0.1:41234/chat', isSubFrame: true, frameUrl: 'http://127.0.0.1:41234/iframe' }),
       makeSenderEvent({ url: 'https://evil.example.com/page', isSubFrame: false }),
       makeSenderEvent({ url: 'file:///C:/temp/webview.html', isSubFrame: false }),
       makeSenderEvent({ url: 'data:text/html,<h1>x</h1>', isSubFrame: false }),
@@ -177,11 +155,7 @@ test('R18-01 IPC guard: sync-overlay, custom-model-labels-sync, and custom-role-
     ];
 
     for (const evt of rejectedEvents) {
-      const overlayRes = await syncOverlayHandler(evt, {
-        color: '#ff0000',
-        frameColor: '#ff0000',
-        height: 30
-      });
+      const overlayRes = await syncOverlayHandler(evt, { color: '#ff0000', frameColor: '#ff0000', height: 30 });
       assert.deepEqual(overlayRes, { ok: false, rejected: 'non_main_frame' });
 
       const labelsEvent = { ...evt, returnValue: Symbol('unset') };
@@ -198,32 +172,17 @@ test('R18-01 IPC guard: sync-overlay, custom-model-labels-sync, and custom-role-
     assert.equal(customModelReads, 0);
 
     const validEvent = makeSenderEvent({ url: 'http://127.0.0.1:41234/chat', isSubFrame: false });
-    const okOverlay = await syncOverlayHandler(validEvent, {
-      color: '#112233',
-      symbolColor: '#ffffff',
-      height: 30
-    });
+    const okOverlay = await syncOverlayHandler(validEvent, { color: '#112233', symbolColor: '#ffffff', height: 30 });
     assert.equal(okOverlay.ok, true);
     assert.equal(overlayCalls, 1);
 
-    const validLabelsEvent = makeSenderEvent({
-      url: 'http://127.0.0.1:41234/chat',
-      isSubFrame: false
-    });
+    const validLabelsEvent = makeSenderEvent({ url: 'http://127.0.0.1:41234/chat', isSubFrame: false });
     fakeIpc.emit('context-meter:custom-model-labels-sync', validLabelsEvent);
-    assert.deepEqual(validLabelsEvent.returnValue, [
-      { id: 'vendor-secret-model', label: 'Secret' }
-    ]);
+    assert.deepEqual(validLabelsEvent.returnValue, [{ id: 'vendor-secret-model', label: 'Secret' }]);
 
-    const validRolesEvent = makeSenderEvent({
-      url: 'http://127.0.0.1:41234/chat',
-      isSubFrame: false
-    });
+    const validRolesEvent = makeSenderEvent({ url: 'http://127.0.0.1:41234/chat', isSubFrame: false });
     fakeIpc.emit('context-meter:custom-role-ids-sync', validRolesEvent);
-    assert.deepEqual(validRolesEvent.returnValue, {
-      orchestrators: ['orch-1'],
-      executors: ['exec-1']
-    });
+    assert.deepEqual(validRolesEvent.returnValue, { orchestrators: ['orch-1'], executors: ['exec-1'] });
     assert.equal(customModelReads, 1);
   } finally {
     ctx.mod.unregisterMeterIpcHandlers(fakeIpc);
@@ -259,9 +218,7 @@ test('R18-01 watcher lifecycle: hostConfigWatcher and hostConfigWatchTimer relea
       hostConfigDir: '/virtual/gemini-config',
       watchFs: mockWatchFs,
       hostConfigWatchDebounceMs: 60,
-      onHostConfigChange: () => {
-        changeCallbacks += 1;
-      }
+      onHostConfigChange: () => { changeCallbacks += 1; }
     });
 
     assert.equal(createdWatchers.length, 1);
@@ -294,9 +251,7 @@ test('R18-01 watcher lifecycle: hostConfigWatcher and hostConfigWatchTimer relea
       hostConfigDir: '/virtual/gemini-config',
       watchFs: mockWatchFs,
       hostConfigWatchDebounceMs: 60,
-      onHostConfigChange: () => {
-        changeCallbacks += 1;
-      }
+      onHostConfigChange: () => { changeCallbacks += 1; }
     });
     assert.equal(createdWatchers.length, 2);
     createdWatchers[1].listener('change', 'config.json');
@@ -307,9 +262,7 @@ test('R18-01 watcher lifecycle: hostConfigWatcher and hostConfigWatchTimer relea
       hostConfigDir: '/virtual/gemini-config',
       watchFs: mockWatchFs,
       hostConfigWatchDebounceMs: 60,
-      onHostConfigChange: () => {
-        changeCallbacks += 1;
-      }
+      onHostConfigChange: () => { changeCallbacks += 1; }
     });
     assert.equal(createdWatchers.length, 3);
     assert.equal(createdWatchers[1].closeCount, 1);
@@ -395,13 +348,12 @@ test('R18-01 PDF render timeout guard: destroys hidden BrowserWindow on loadFile
     }
 
     await assert.rejects(
-      () =>
-        ctx.mod.renderPdfBufferWithTimeout({
-          html: '<html><body>hang load</body></html>',
-          BrowserWindowCtor: HangingLoadBrowserWindow,
-          timeoutMs: 35,
-          settleDelayMs: 0
-        }),
+      () => ctx.mod.renderPdfBufferWithTimeout({
+        html: '<html><body>hang load</body></html>',
+        BrowserWindowCtor: HangingLoadBrowserWindow,
+        timeoutMs: 35,
+        settleDelayMs: 0
+      }),
       /loadFile timeout/i
     );
     assert.equal(loadHangDestroyCount, 1);
@@ -412,10 +364,9 @@ test('R18-01 PDF render timeout guard: destroys hidden BrowserWindow on loadFile
       constructor() {
         this._destroyed = false;
         this.webContents = {
-          printToPDF: () =>
-            new Promise((_resolve, reject) => {
-              printHangRejectLate = reject;
-            })
+          printToPDF: () => new Promise((_resolve, reject) => {
+            printHangRejectLate = reject;
+          })
         };
       }
       async loadFile() {
@@ -436,13 +387,12 @@ test('R18-01 PDF render timeout guard: destroys hidden BrowserWindow on loadFile
     }
 
     await assert.rejects(
-      () =>
-        ctx.mod.renderPdfBufferWithTimeout({
-          html: '<html><body>hang print</body></html>',
-          BrowserWindowCtor: HangingPrintBrowserWindow,
-          timeoutMs: 35,
-          settleDelayMs: 0
-        }),
+      () => ctx.mod.renderPdfBufferWithTimeout({
+        html: '<html><body>hang print</body></html>',
+        BrowserWindowCtor: HangingPrintBrowserWindow,
+        timeoutMs: 35,
+        settleDelayMs: 0
+      }),
       /printToPDF timeout/i
     );
     assert.equal(printHangDestroyCount, 1);
@@ -467,13 +417,12 @@ test('R18-01 PDF render timeout guard: destroys hidden BrowserWindow on loadFile
     }
 
     await assert.rejects(
-      () =>
-        ctx.mod.renderPdfBufferWithTimeout({
-          html: '<html><body>pre-destroyed</body></html>',
-          BrowserWindowCtor: AlreadyDestroyedBrowserWindow,
-          timeoutMs: 35,
-          settleDelayMs: 0
-        }),
+      () => ctx.mod.renderPdfBufferWithTimeout({
+        html: '<html><body>pre-destroyed</body></html>',
+        BrowserWindowCtor: AlreadyDestroyedBrowserWindow,
+        timeoutMs: 35,
+        settleDelayMs: 0
+      }),
       /destroyed before printToPDF/i
     );
     assert.equal(preDestroyedCalls, 0);

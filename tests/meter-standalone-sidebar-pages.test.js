@@ -23,9 +23,7 @@ function createMockDom({ width = 1400, height = 900 } = {}) {
       this._el = el;
     }
     _tokens() {
-      return String(this._el._className || '')
-        .split(/\s+/)
-        .filter(Boolean);
+      return String(this._el._className || '').split(/\s+/).filter(Boolean);
     }
     _write(arr) {
       this._el._className = arr.join(' ');
@@ -137,8 +135,7 @@ function createMockDom({ width = 1400, height = 900 } = {}) {
         s = s.replace(notMatch[0], '');
       }
     }
-    const attrRe =
-      /\[\s*([a-zA-Z0-9_-]+)(?:\s*(\*?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]]*)))?(?:\s+[iI])?\s*\]/g;
+    const attrRe = /\[\s*([a-zA-Z0-9_-]+)(?:\s*(\*?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]]*)))?(?:\s+[iI])?\s*\]/g;
     let m;
     while ((m = attrRe.exec(s)) !== null) {
       const attrName = m[1];
@@ -233,12 +230,8 @@ function createMockDom({ width = 1400, height = 900 } = {}) {
       this._rect = null;
       this._computedStyle = {};
     }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-    }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -255,13 +248,11 @@ function createMockDom({ width = 1400, height = 900 } = {}) {
       this._textContent = String(v ?? '');
       this.children = [];
     }
-    get firstChild() {
-      return this.children[0] || null;
-    }
+    get firstChild() { return this.children[0] || null; }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
     setAttribute(k, v) {
       const key = String(k);
@@ -360,13 +351,7 @@ function createMockDom({ width = 1400, height = 900 } = {}) {
     }
     click() {
       for (const fn of (this._listeners.get('click') || []).slice()) {
-        fn({
-          type: 'click',
-          target: this,
-          currentTarget: this,
-          preventDefault() {},
-          stopPropagation() {}
-        });
+        fn({ type: 'click', target: this, currentTarget: this, preventDefault() {}, stopPropagation() {} });
       }
     }
     focus() {
@@ -470,28 +455,16 @@ function extractTopLevelFunction(source, funcHeader) {
   for (let i = parenStart; i < source.length; i += 1) {
     const ch = source[i];
     if (pStr) {
-      if (pEsc) {
-        pEsc = false;
-        continue;
-      }
-      if (ch === '\\') {
-        pEsc = true;
-        continue;
-      }
+      if (pEsc) { pEsc = false; continue; }
+      if (ch === '\\') { pEsc = true; continue; }
       if (ch === pStr) pStr = '';
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      pStr = ch;
-      continue;
-    }
+    if (ch === '"' || ch === "'" || ch === '`') { pStr = ch; continue; }
     if (ch === '(') pDepth += 1;
     else if (ch === ')') {
       pDepth -= 1;
-      if (pDepth === 0) {
-        parenEnd = i;
-        break;
-      }
+      if (pDepth === 0) { parenEnd = i; break; }
     }
   }
   assert.notEqual(parenEnd, -1, `函数参数括号未闭合: ${funcHeader}`);
@@ -553,10 +526,10 @@ function extractTopLevelFunction(source, funcHeader) {
 
 test('1. orb-positioning.detectBlockingHostModal 准确识别社区讨论独立页选项与 DOM 节点', () => {
   const { doc } = createMockDom();
-  assert.deepEqual(orbPosMod.detectBlockingHostModal(doc, { communityLoungeActive: true }), {
-    blocked: true,
-    reason: 'community-lounge'
-  });
+  assert.deepEqual(
+    orbPosMod.detectBlockingHostModal(doc, { communityLoungeActive: true }),
+    { blocked: true, reason: 'community-lounge' }
+  );
 
   const clPage = doc.createElement('section');
   clPage.id = 'ag-community-lounge-page';
@@ -628,9 +601,7 @@ test('2. main.js syncRadialOrbVisibility 在上下文汇总或社区讨论打开
     dockPosition: 'aux',
     dockFallbackReason: '',
     el: (id) => (id === 'ctx-radial-orb' ? orbEl : null),
-    setAttrIfChanged: (node, k, v) => {
-      if (node && node.getAttribute?.(k) !== v) node.setAttribute?.(k, v);
-    },
+    setAttrIfChanged: (node, k, v) => { if (node && node.getAttribute?.(k) !== v) node.setAttribute?.(k, v); },
     isModeFeatureEnabled: () => true,
     ensureRadialHostAtBodyEnd: () => {},
     applyOrbPositionToDom: () => {},
@@ -650,11 +621,7 @@ test('2. main.js syncRadialOrbVisibility 在上下文汇总或社区讨论打开
   clPage.hidden = false;
   ctx.runSync();
   ctx.runSync();
-  assert.equal(
-    doc.documentElement.getAttribute('data-om-fullpage-active'),
-    'true',
-    '社区讨论打开后 data-om-fullpage-active 不得被重置为 false'
-  );
+  assert.equal(doc.documentElement.getAttribute('data-om-fullpage-active'), 'true', '社区讨论打开后 data-om-fullpage-active 不得被重置为 false');
   assert.equal(orbEl.hidden, true, '社区讨论打开时 80% 悬浮圆球必须隐藏');
   assert.equal(orbEl.style.display, 'none');
   const maskForCl = doc.getElementById('ag-standalone-titlebar-mask');
@@ -766,16 +733,9 @@ test('4. syncStandaloneTitlebarMask 精确遮盖中间旧会话顶栏，避让�
   shell.appendChild(sidebar);
   doc.body.appendChild(shell);
 
-  const res = insightsMod.syncStandaloneTitlebarMask(doc, win, {
-    active: true,
-    sidebarContainer: sidebar
-  });
+  const res = insightsMod.syncStandaloneTitlebarMask(doc, win, { active: true, sidebarContainer: sidebar });
   assert.equal(res.visible, true);
-  assert.equal(
-    res.left,
-    300,
-    'maskLeft 必须是三态胶囊右沿 292 + 8 = 300，绝不遮挡左上全局工具簇且能盖住 330px 起的旧会话面包屑'
-  );
+  assert.equal(res.left, 300, 'maskLeft 必须是三态胶囊右沿 292 + 8 = 300，绝不遮挡左上全局工具簇且能盖住 330px 起的旧会话面包屑');
   assert.equal(res.right, 138, 'winControlsReserveRight 必须精确避让右上角 138px 窗口控制区');
   assert.equal(res.height, 38);
   assert.equal(res.background, 'rgb(28, 28, 32)');
@@ -788,10 +748,7 @@ test('4. syncStandaloneTitlebarMask 精确遮盖中间旧会话顶栏，避让�
   assert.equal(maskEl.style.getPropertyValue('-webkit-app-region'), 'drag');
 
   winCtrls.remove();
-  const fallbackRes = insightsMod.syncStandaloneTitlebarMask(doc, win, {
-    active: true,
-    sidebarContainer: sidebar
-  });
+  const fallbackRes = insightsMod.syncStandaloneTitlebarMask(doc, win, { active: true, sidebarContainer: sidebar });
   assert.equal(fallbackRes.right, 140, '缺失窗口控制容器时必须兜底预留 140px');
 
   const offRes = insightsMod.syncStandaloneTitlebarMask(doc, win, { active: false });
@@ -857,11 +814,7 @@ test('5. 独立页打开时彻底压灭左侧旧会话双高亮、设置 bottom:
     document: doc,
     window: win,
     lang: 'zh-CN',
-    tokenData: {
-      summary: { totalTokens: 1000 },
-      dailyMap: {},
-      crossSessionInsights: { sessionArchives: [] }
-    },
+    tokenData: { summary: { totalTokens: 1000 }, dailyMap: {}, crossSessionInsights: { sessionArchives: [] } },
     liveState: {},
     accountState: { activeAccount: null, accounts: [] }
   });
@@ -881,16 +834,8 @@ test('5. 独立页打开时彻底压灭左侧旧会话双高亮、设置 bottom:
   assert.equal(insightsBtn.getAttribute('aria-current'), 'page');
 
   const pageEl = doc.getElementById('ag-context-insights-page');
-  assert.equal(
-    pageEl.style.getPropertyValue('bottom'),
-    '0px',
-    '上下文汇总独立页必须直铺 bottom: 0px'
-  );
-  assert.equal(
-    pageEl.style.getPropertyValue('right'),
-    '0px',
-    '上下文汇总独立页必须直铺 right: 0px'
-  );
+  assert.equal(pageEl.style.getPropertyValue('bottom'), '0px', '上下文汇总独立页必须直铺 bottom: 0px');
+  assert.equal(pageEl.style.getPropertyValue('right'), '0px', '上下文汇总独立页必须直铺 right: 0px');
   assert.equal(doc.getElementById('ag-standalone-titlebar-mask')?.hidden, false);
 
   ctrl.closeContextDetails({ viaNativeNav: false });
@@ -905,22 +850,13 @@ test('6. 原生插件 hostTransport 模式下（无 __AGContextMeterLive）外�
   const mainSrc = fs.readFileSync(MAIN_JS_PATH, 'utf8');
   const hostTransportSrc = fs.readFileSync(HOST_TRANSPORT_JS_PATH, 'utf8');
 
-  assert.match(
-    mainSrc,
-    /onOpenExternal:\s*\(url\)\s*=>\s*\{\s*void openExternalViaHostPriority\(url\);\s*\}/
-  );
-  assert.match(
-    mainSrc,
-    /getSubmitStatus:\s*\(opts\)\s*=>\s*fetchCommunitySubmitStatusFromHost\(opts\)/
-  );
+  assert.match(mainSrc, /onOpenExternal:\s*\(url\)\s*=>\s*\{\s*void openExternalViaHostPriority\(url\);\s*\}/);
+  assert.match(mainSrc, /getSubmitStatus:\s*\(opts\)\s*=>\s*fetchCommunitySubmitStatusFromHost\(opts\)/);
   assert.match(mainSrc, /liveRoute:\s*'\/community-lounge-feed'/);
   assert.match(mainSrc, /liveRoute:\s*'\/community-lounge-comment'/);
   assert.match(mainSrc, /liveRoute:\s*'\/community-auth-start'/);
   assert.match(mainSrc, /liveRoute:\s*'\/community-auth-poll'/);
-  assert.match(
-    mainSrc,
-    /el\('btn-panel-switch-compact'\)\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{[\s\S]{0,120}\.blur\?\.\(\)/
-  );
+  assert.match(mainSrc, /el\('btn-panel-switch-compact'\)\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{[\s\S]{0,120}\.blur\?\.\(\)/);
 
   const hasLiveFn = extractTopLevelFunction(mainSrc, 'function hasLiveHttpBridge()');
   const shouldPreferFn = extractTopLevelFunction(mainSrc, 'function shouldPreferLiveHost(');
@@ -981,9 +917,9 @@ test('6. 原生插件 hostTransport 模式下（无 __AGContextMeterLive）外�
 
   vm.createContext(sandbox);
   vm.runInContext(
-    `${hostTransportSrc}\n${hasLiveFn}\n${shouldPreferFn}\n${callBackendFn}\n${openExtFn}\n${openQuickPortalFn}\n` +
-      `this.openExternalViaHostPriority = openExternalViaHostPriority;\n` +
-      `this.openQuickPortalUrlSafe = openQuickPortalUrlSafe;\n`,
+    `${hostTransportSrc}\n${hasLiveFn}\n${shouldPreferFn}\n${callBackendFn}\n${openExtFn}\n${openQuickPortalFn}\n`
+    + `this.openExternalViaHostPriority = openExternalViaHostPriority;\n`
+    + `this.openQuickPortalUrlSafe = openQuickPortalUrlSafe;\n`,
     sandbox
   );
 
@@ -1025,9 +961,7 @@ test('7. ensureComposerStatusBarMounted 在独立页激活时立刻隐藏底部�
     isHostMarketplaceActive: () => false,
     sessionViewsFullPageActive: () => false,
     isModeFeatureEnabled: () => true,
-    removeAllPaneCloneStatusBars: () => {
-      clonesRemoved += 1;
-    }
+    removeAllPaneCloneStatusBars: () => { clonesRemoved += 1; }
   };
   vm.createContext(ctx);
   vm.runInContext(`${csbMountSrc}\nthis.runMount = ensureComposerStatusBarMounted;`, ctx);
@@ -1088,19 +1022,15 @@ test('8. Issue #491：完整工作台（pageDockFullVisible）不得将 data-om-
     panelDockMode: 'page',
     dockPosition: 'page',
     dockFallbackReason: '',
-    el: (id) => (id === 'ctx-radial-orb' ? orbEl : id === 'panel' ? panelEl : null),
-    setAttrIfChanged: (node, k, v) => {
-      if (node && node.getAttribute?.(k) !== v) node.setAttribute?.(k, v);
-    },
+    el: (id) => (id === 'ctx-radial-orb' ? orbEl : (id === 'panel' ? panelEl : null)),
+    setAttrIfChanged: (node, k, v) => { if (node && node.getAttribute?.(k) !== v) node.setAttribute?.(k, v); },
     isModeFeatureEnabled: () => true,
     ensureRadialHostAtBodyEnd: () => {},
     applyOrbPositionToDom: () => {},
     syncFloatingOrbState: () => {},
     closeRadialMenu: () => {},
     syncRadialOrbHiddenUi: () => {},
-    syncDynamicBgViewVisibility: (arg) => {
-      lastDynBgArg = arg;
-    }
+    syncDynamicBgViewVisibility: (arg) => { lastDynBgArg = arg; }
   };
   vm.createContext(ctx);
   vm.runInContext(`${syncOrbSrc}\nthis.runSync = syncRadialOrbVisibility;`, ctx);
@@ -1113,11 +1043,7 @@ test('8. Issue #491：完整工作台（pageDockFullVisible）不得将 data-om-
   );
   assert.equal(orbEl.hidden, true, '完整工作台打开时 80% 悬浮圆球仍须隐藏');
   assert.equal(orbEl.style.display, 'none');
-  assert.equal(
-    lastDynBgArg?.fullpageBlocked,
-    true,
-    '完整工作台打开时动态背景仍须收到 fullpageBlocked=true 让位'
-  );
+  assert.equal(lastDynBgArg?.fullpageBlocked, true, '完整工作台打开时动态背景仍须收到 fullpageBlocked=true 让位');
   const maskInStudio = doc.getElementById('ag-standalone-titlebar-mask');
   assert.ok(!maskInStudio || maskInStudio.hidden, '完整工作台打开时不得激活独立页顶栏遮罩带');
 

@@ -13,10 +13,7 @@ const LEFT_UUID = '11111111-1111-4111-8111-111111111111';
 const RIGHT_UUID = '22222222-2222-4222-8222-222222222222';
 
 function splitSelectorGroups(selector) {
-  return String(selector || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
 function matchesSingleCompound(el, rawToken) {
@@ -35,13 +32,7 @@ function matchesSingleCompound(el, rawToken) {
       rest = rest.slice(m[0].length);
     } else if (rest.startsWith('.')) {
       const m = rest.match(/^\.([a-zA-Z0-9_-]+)/);
-      if (
-        !m ||
-        !String(el.className || '')
-          .split(/\s+/)
-          .includes(m[1])
-      )
-        return false;
+      if (!m || !String(el.className || '').split(/\s+/).includes(m[1])) return false;
       rest = rest.slice(m[0].length);
     } else if (rest.startsWith('[')) {
       const m = rest.match(/^\[([^=\]]+)(?:="([^"]*)")?\]/);
@@ -95,12 +86,8 @@ function createNavHarness(options = {}) {
       this.innerHTML = '';
       this.value = '';
       this.style = {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          delete this[k];
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        removeProperty(k) { delete this[k]; }
       };
       this.attrs = new Map();
       this.children = [];
@@ -110,9 +97,7 @@ function createNavHarness(options = {}) {
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return [this._textContent, ...this.children.map((c) => c.textContent)]
-        .filter(Boolean)
-        .join('');
+      return [this._textContent, ...this.children.map((c) => c.textContent)].filter(Boolean).join('');
     }
     set textContent(v) {
       this._textContent = String(v == null ? '' : v);
@@ -219,23 +204,9 @@ function createNavHarness(options = {}) {
     hidden: false,
     visibilityState: 'visible',
     activeElement: null,
-    documentElement: new MockEl('HTML', {
-      left: 0,
-      top: 0,
-      right: 1280,
-      bottom: 800,
-      width: 1280,
-      height: 800
-    }),
+    documentElement: new MockEl('HTML', { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }),
     head: new MockEl('HEAD'),
-    body: new MockEl('BODY', {
-      left: 0,
-      top: 0,
-      right: 1280,
-      bottom: 800,
-      width: 1280,
-      height: 800
-    }),
+    body: new MockEl('BODY', { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }),
     createElement(tag) {
       return new MockEl(tag);
     },
@@ -355,9 +326,7 @@ function createTraceHarness(options = {}) {
       strokeRect() {},
       setLineDash() {},
       fillText() {},
-      measureText(txt) {
-        return { width: String(txt || '').length * 6 };
-      }
+      measureText(txt) { return { width: String(txt || '').length * 6 }; }
     };
   }
 
@@ -368,37 +337,19 @@ function createTraceHarness(options = {}) {
       ownerDocument: doc,
       nodeType: 1,
       children: [],
-      get childNodes() {
-        return this.children;
-      },
-      get firstChild() {
-        return this.children[0] || null;
-      },
-      style: {
-        setProperty() {},
-        removeProperty() {},
-        getPropertyValue() {
-          return '';
-        }
-      },
+      get childNodes() { return this.children; },
+      get firstChild() { return this.children[0] || null; },
+      style: { setProperty() {}, removeProperty() {}, getPropertyValue() { return ''; } },
       classList: {
         _s: new Set(),
-        add(c) {
-          this._s.add(c);
-        },
-        remove(c) {
-          this._s.delete(c);
-        },
+        add(c) { this._s.add(c); },
+        remove(c) { this._s.delete(c); },
         toggle(c, force) {
-          if (force === undefined)
-            return this._s.has(c) ? (this._s.delete(c), false) : (this._s.add(c), true);
-          if (force) this._s.add(c);
-          else this._s.delete(c);
+          if (force === undefined) return this._s.has(c) ? (this._s.delete(c), false) : (this._s.add(c), true);
+          if (force) this._s.add(c); else this._s.delete(c);
           return Boolean(force);
         },
-        contains(c) {
-          return this._s.has(c);
-        }
+        contains(c) { return this._s.has(c); }
       },
       _attrs: new Map(),
       _listeners: new Map(),
@@ -422,38 +373,20 @@ function createTraceHarness(options = {}) {
         if (this.className === 'om-tl-wf-tree-col') metricReads.wfTreeClientWidth += 1;
         return this._clientWidth;
       },
-      set clientWidth(v) {
-        this._clientWidth = v;
-      },
-      get clientHeight() {
-        return this._clientHeight;
-      },
-      set clientHeight(v) {
-        this._clientHeight = v;
-      },
+      set clientWidth(v) { this._clientWidth = v; },
+      get clientHeight() { return this._clientHeight; },
+      set clientHeight(v) { this._clientHeight = v; },
       get offsetWidth() {
         if (this.className === 'om-tl-wf-tooltip') metricReads.wfTipOffsetWidth += 1;
         if (this.className === 'om-tl-hover-tip') metricReads.tlTipOffsetWidth += 1;
         return this._offsetWidth;
       },
-      set offsetWidth(v) {
-        this._offsetWidth = v;
-      },
-      get offsetHeight() {
-        return this._offsetHeight;
-      },
-      set offsetHeight(v) {
-        this._offsetHeight = v;
-      },
-      setAttribute(k, v) {
-        this._attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return this._attrs.has(k) ? this._attrs.get(k) : null;
-      },
-      removeAttribute(k) {
-        this._attrs.delete(k);
-      },
+      set offsetWidth(v) { this._offsetWidth = v; },
+      get offsetHeight() { return this._offsetHeight; },
+      set offsetHeight(v) { this._offsetHeight = v; },
+      setAttribute(k, v) { this._attrs.set(k, String(v)); },
+      getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; },
+      removeAttribute(k) { this._attrs.delete(k); },
       appendChild(child) {
         if (!child) return child;
         if (child.nodeType === 11) {
@@ -465,13 +398,8 @@ function createTraceHarness(options = {}) {
         child.parentNode = this;
         return child;
       },
-      append(...kids) {
-        for (const k of kids) this.appendChild(k);
-      },
-      replaceChildren(...kids) {
-        this.children = [];
-        for (const k of kids) this.appendChild(k);
-      },
+      append(...kids) { for (const k of kids) this.appendChild(k); },
+      replaceChildren(...kids) { this.children = []; for (const k of kids) this.appendChild(k); },
       remove() {},
       addEventListener(type, cb) {
         const arr = this._listeners.get(type) || [];
@@ -490,25 +418,17 @@ function createTraceHarness(options = {}) {
         }
       },
       getBoundingClientRect() {
-        const defaultH = this.className === 'om-tl-main-canvas' ? 232 : this._clientHeight || 232;
+        const defaultH = this.className === 'om-tl-main-canvas' ? 232 : (this._clientHeight || 232);
         const h = parseFloat(this.style.height) || defaultH;
         const w = this._clientWidth || 640;
         return { left: 0, top: 0, width: w, height: h };
       },
       setPointerCapture() {},
       releasePointerCapture() {},
-      querySelector() {
-        return null;
-      },
-      querySelectorAll() {
-        return [];
-      },
-      getRootNode() {
-        return doc;
-      },
-      cloneNode() {
-        return createEl(doc, tagUpper);
-      }
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      getRootNode() { return doc; },
+      cloneNode() { return createEl(doc, tagUpper); }
     };
     if (tagUpper === 'CANVAS') {
       let cachedCtx = null;
@@ -602,9 +522,7 @@ function createTraceHarness(options = {}) {
 
   function findOne(root, pred) {
     let hit = null;
-    walk(root, (el) => {
-      if (!hit && pred(el)) hit = el;
-    });
+    walk(root, (el) => { if (!hit && pred(el)) hit = el; });
     return hit;
   }
 
@@ -658,25 +576,11 @@ test('双栏路由无 ?focused= 参数时 resolveActiveSession 优先识别 DOM 
     search: ''
   });
 
-  const leftConv = new env.MockEl('DIV', {
-    left: 0,
-    top: 0,
-    right: 640,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const leftConv = new env.MockEl('DIV', { left: 0, top: 0, right: 640, bottom: 800, width: 640, height: 800 });
   leftConv.setAttribute('data-testid', 'conversation-view');
   leftConv.setAttribute('data-cascade-id', LEFT_UUID);
 
-  const rightConv = new env.MockEl('DIV', {
-    left: 640,
-    top: 0,
-    right: 1280,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const rightConv = new env.MockEl('DIV', { left: 640, top: 0, right: 1280, bottom: 800, width: 640, height: 800 });
   rightConv.setAttribute('data-testid', 'conversation-view');
   rightConv.setAttribute('data-cascade-id', RIGHT_UUID);
   rightConv.setAttribute('data-focused', 'true');
@@ -728,48 +632,20 @@ test('双栏快捷键加书签严格过滤 mountedStars 归属，杜绝左栏消
     search: ''
   });
 
-  const leftConv = new env.MockEl('DIV', {
-    left: 0,
-    top: 0,
-    right: 640,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const leftConv = new env.MockEl('DIV', { left: 0, top: 0, right: 640, bottom: 800, width: 640, height: 800 });
   leftConv.setAttribute('data-testid', 'conversation-view');
   leftConv.setAttribute('data-cascade-id', LEFT_UUID);
-  const leftMsg = new env.MockEl('DIV', {
-    left: 20,
-    top: 340,
-    right: 600,
-    bottom: 390,
-    width: 580,
-    height: 50
-  });
+  const leftMsg = new env.MockEl('DIV', { left: 20, top: 340, right: 600, bottom: 390, width: 580, height: 50 });
   leftMsg.setAttribute('data-testid', 'user-message');
   leftMsg.setAttribute('data-ag-step-index', '1');
   leftMsg.textContent = '左栏居中提问消息';
   leftConv.appendChild(leftMsg);
 
-  const rightConv = new env.MockEl('DIV', {
-    left: 640,
-    top: 0,
-    right: 1280,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const rightConv = new env.MockEl('DIV', { left: 640, top: 0, right: 1280, bottom: 800, width: 640, height: 800 });
   rightConv.setAttribute('data-testid', 'conversation-view');
   rightConv.setAttribute('data-cascade-id', RIGHT_UUID);
   rightConv.setAttribute('data-focused', 'true');
-  const rightMsg = new env.MockEl('DIV', {
-    left: 660,
-    top: 50,
-    right: 1240,
-    bottom: 100,
-    width: 580,
-    height: 50
-  });
+  const rightMsg = new env.MockEl('DIV', { left: 660, top: 50, right: 1240, bottom: 100, width: 580, height: 50 });
   rightMsg.setAttribute('data-testid', 'user-message');
   rightMsg.setAttribute('data-ag-step-index', '7');
   rightMsg.textContent = '右栏实际目标消息';
@@ -813,46 +689,18 @@ test('无 data-cascade-id 的槽位式双栏中右栏快捷键加书签仍严格
     search: ''
   });
 
-  const leftConv = new env.MockEl('DIV', {
-    left: 0,
-    top: 0,
-    right: 640,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const leftConv = new env.MockEl('DIV', { left: 0, top: 0, right: 640, bottom: 800, width: 640, height: 800 });
   leftConv.setAttribute('data-testid', 'conversation-view');
-  const leftMsg = new env.MockEl('DIV', {
-    left: 20,
-    top: 350,
-    right: 600,
-    bottom: 390,
-    width: 580,
-    height: 40
-  });
+  const leftMsg = new env.MockEl('DIV', { left: 20, top: 350, right: 600, bottom: 390, width: 580, height: 40 });
   leftMsg.setAttribute('data-testid', 'user-message');
   leftMsg.setAttribute('data-ag-step-index', '2');
   leftMsg.textContent = '左栏槽位消息';
   leftConv.appendChild(leftMsg);
 
-  const rightConv = new env.MockEl('DIV', {
-    left: 640,
-    top: 0,
-    right: 1280,
-    bottom: 800,
-    width: 640,
-    height: 800
-  });
+  const rightConv = new env.MockEl('DIV', { left: 640, top: 0, right: 1280, bottom: 800, width: 640, height: 800 });
   rightConv.setAttribute('data-testid', 'conversation-view');
   rightConv.setAttribute('data-focused', 'true');
-  const rightMsg = new env.MockEl('DIV', {
-    left: 660,
-    top: 20,
-    right: 1240,
-    bottom: 60,
-    width: 580,
-    height: 40
-  });
+  const rightMsg = new env.MockEl('DIV', { left: 660, top: 20, right: 1240, bottom: 60, width: 580, height: 40 });
   rightMsg.setAttribute('data-testid', 'user-message');
   rightMsg.setAttribute('data-ag-step-index', '9');
   rightMsg.textContent = '右栏槽位消息';
@@ -887,12 +735,9 @@ test('execution-trace 闲置零 window 拖拽监听，框选按需挂载并在 b
   const h = createTraceHarness({ dpr: 2 });
   const container = h.doc.createElement('div');
   h.doc.body.appendChild(container);
-  const handle = h.sandbox.renderExecutionTraceInto(container, buildTraceNodes(8), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = h.sandbox.renderExecutionTraceInto(container, buildTraceNodes(8), { lang: 'zh-CN', active: true });
 
-  const listenerCount = (type) => h.winListeners.get(type)?.size || 0;
+  const listenerCount = (type) => (h.winListeners.get(type)?.size || 0);
   assert.equal(listenerCount('pointermove'), 0);
   assert.equal(listenerCount('pointerup'), 0);
   assert.equal(listenerCount('pointercancel'), 0);
@@ -944,16 +789,10 @@ test('wfCanvas 与 fgCanvas 悬停移动经单帧 rAF 合并并缓存容器与 t
   const h = createTraceHarness({ dpr: 2 });
   const container = h.doc.createElement('div');
   h.doc.body.appendChild(container);
-  const handle = h.sandbox.renderExecutionTraceInto(container, buildTraceNodes(12), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = h.sandbox.renderExecutionTraceInto(container, buildTraceNodes(12), { lang: 'zh-CN', active: true });
 
   const fgCanvas = h.findOne(container, (el) => el.getAttribute('data-om-tl-canvas') === 'true');
-  const wfCanvas = h.findOne(
-    container,
-    (el) => el.getAttribute('data-om-tl-waterfall-canvas') === 'true'
-  );
+  const wfCanvas = h.findOne(container, (el) => el.getAttribute('data-om-tl-waterfall-canvas') === 'true');
   assert.ok(fgCanvas && wfCanvas);
 
   const initialWfDraws = h.metricReads.wfDrawCount;
@@ -999,15 +838,9 @@ test('onWinKeyDown 排除 isContentEditable 宿主聊天框并守卫 IME 组合�
   const h = createTraceHarness({ dpr: 1 });
   const container = h.doc.createElement('div');
   h.doc.body.appendChild(container);
-  const handle = h.sandbox.renderExecutionTraceInto(container, buildTraceNodes(6), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = h.sandbox.renderExecutionTraceInto(container, buildTraceNodes(6), { lang: 'zh-CN', active: true });
 
-  const drawerToggle = h.findOne(
-    container,
-    (el) => el.getAttribute('data-om-tl-drawer-toggle') === 'true'
-  );
+  const drawerToggle = h.findOne(container, (el) => el.getAttribute('data-om-tl-drawer-toggle') === 'true');
   drawerToggle.dispatch('click');
   assert.equal(handle.getState().drawerOpen, true);
 
@@ -1042,22 +875,13 @@ test('2000+ 行超长会话瀑布图 wfCanvas 物理高度绝不超 16384px 限�
   const container = h.doc.createElement('div');
   h.doc.body.appendChild(container);
   const data = buildTraceNodes(2200);
-  const handle = h.sandbox.renderExecutionTraceInto(container, data, {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = h.sandbox.renderExecutionTraceInto(container, data, { lang: 'zh-CN', active: true });
 
   const wfScroll = h.findOne(container, (el) => el.getAttribute('data-om-tl-wf-scroll') === 'true');
   const wfGanttCol = h.findOne(container, (el) => el.className === 'om-tl-wf-gantt-col');
-  const wfCanvas = h.findOne(
-    container,
-    (el) => el.getAttribute('data-om-tl-waterfall-canvas') === 'true'
-  );
+  const wfCanvas = h.findOne(container, (el) => el.getAttribute('data-om-tl-waterfall-canvas') === 'true');
   const wfTreeCol = h.findOne(container, (el) => el.getAttribute('data-om-tl-wf-tree') === 'true');
-  const wfTooltip = h.findOne(
-    container,
-    (el) => el.getAttribute('data-om-tl-wf-tooltip') === 'true'
-  );
+  const wfTooltip = h.findOne(container, (el) => el.getAttribute('data-om-tl-wf-tooltip') === 'true');
   assert.ok(wfScroll && wfGanttCol && wfCanvas && wfTreeCol && wfTooltip);
 
   const totalRows = handle.getState().waterfallRowCount;
@@ -1093,14 +917,8 @@ test('2000+ 行超长会话瀑布图 wfCanvas 物理高度绝不超 16384px 限�
 });
 
 test('构建裁剪标记与合规红线完整保留', () => {
-  const traceSrc = fs.readFileSync(
-    path.join(ROOT_DIR, 'src', 'renderer', 'execution-trace.js'),
-    'utf8'
-  );
-  const navSrc = fs.readFileSync(
-    path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'),
-    'utf8'
-  );
+  const traceSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'execution-trace.js'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
   assert.ok(traceSrc.includes('// @ag-ide-exclude-start:desktop-fullpage-timeline'));
   assert.ok(traceSrc.includes('// @ag-ide-exclude-end:desktop-fullpage-timeline'));
   assert.equal(/Pro\s+Max/i.test(traceSrc), false);

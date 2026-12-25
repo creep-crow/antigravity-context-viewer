@@ -7,18 +7,18 @@
 - Run `npm test` after source changes. Tests use temporary directories for settings and usage data.
 - Keep local transcripts, installation manifests, backups and capture output outside the repository.
 - The runtime uses Node.js built-ins and the bundled ASAR engine. No `npm install` is needed.
-- Install Git pre-commit hooks once with `pre-commit install` to run pinned Prettier, Ruff, `node --check`, `cargo fmt --check`, `cargo clippy`, and repository hygiene checks on staged files.
-- To run the exact lint and format checks enforced by `.github/workflows/lint.yml` locally (run `npm run format` to auto-format JS/JSON/Markdown):
+- Install Git pre-commit hooks once with `pre-commit install` to run pinned Prettier, Ruff, `node --check`, `rustfmt --check`, `cargo clippy`, and repository hygiene checks on staged files.
+- To run the scoped lint and format checks enforced by `.github/workflows/lint.yml` locally (run `npm run format:changed` to auto-format changed JS/JSON/Markdown files):
 
 ```sh
-npm run format:check
+npm run format:check:changed
 git ls-files -z '*.js' ':!lib/meter-renderer.js' | xargs -0 -n1 node --check
-npm run check:locales
 npm run check:i18n-strict
 npm run check:clean -- --no-release
-ruff check .
-ruff format --check .
-cargo fmt --manifest-path native/acv-native/Cargo.toml -- --check
+# When editing locale/i18n, Python, or Rust files:
+npm run check:locales
+ruff check <changed.py> && ruff format --check <changed.py>
+rustfmt --edition 2021 --check <changed.rs>
 cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings
 ```
 

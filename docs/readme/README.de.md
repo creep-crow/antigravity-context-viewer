@@ -84,14 +84,14 @@ Speichere getrennte Presets für Kompakt- und Vollmodus. Verwalte Modellbudgets,
 
 ## Architektur und Konfigurations-Kurzreferenz
 
-| Aufgabe           | Wo zu finden                                          | Datenquelle und Grenzen                                                          |
-| ----------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Anfrage prüfen    | Sitzungskopf → Kontext-Anatomie / Turn-Stream         | Aktuelle Sitzungsdaten und verfügbare Quellen. Cache-Timer ist ein Schätzwert.   |
-| Verlauf ansehen   | Nutzungsprofil und Kontext-Übersicht                  | Lokales SQLite-Journal. API-Referenzwerte sind keine tatsächlichen Abrechnungen. |
-| Kontingent prüfen | Einstellungen → Konten & Kontingent                   | Client-Schnappschüsse; inaktive Konten können veraltet sein.                     |
-| Budget festlegen  | Einstellungen → Modelle → Pro-Modell-Einstellungen    | Lokaler CloudCode-Proxy greift innerhalb von Client- und Servergrenzen.          |
-| Kontext retten    | Einstellungen → Context Viewer → Komprimierung & Kern | Rehydrate stellt mit Python bis zu 45 KB aus lokalen Daten wieder her.           |
-| Oberfläche ändern | Einstellungen → Context Viewer → Sprache & Info       | 21 Panel-Sprachen sowie dunkles, helles oder System-Design.                      |
+| Aufgabe | Wo zu finden | Datenquelle und Grenzen |
+| --- | --- | --- |
+| Anfrage prüfen | Sitzungskopf → Kontext-Anatomie / Turn-Stream | Aktuelle Sitzungsdaten und verfügbare Quellen. Cache-Timer ist ein Schätzwert. |
+| Verlauf ansehen | Nutzungsprofil und Kontext-Übersicht | Lokales SQLite-Journal. API-Referenzwerte sind keine tatsächlichen Abrechnungen. |
+| Kontingent prüfen | Einstellungen → Konten & Kontingent | Client-Schnappschüsse; inaktive Konten können veraltet sein. |
+| Budget festlegen | Einstellungen → Modelle → Pro-Modell-Einstellungen | Lokaler CloudCode-Proxy greift innerhalb von Client- und Servergrenzen. |
+| Kontext retten | Einstellungen → Context Viewer → Komprimierung & Kern | Rehydrate stellt mit Python bis zu 45 KB aus lokalen Daten wieder her. |
+| Oberfläche ändern | Einstellungen → Context Viewer → Sprache & Info | 21 Panel-Sprachen sowie dunkles, helles oder System-Design. |
 
 ## Einsatzbereich, Kompatibilität & UI-Sprachen
 
@@ -133,7 +133,6 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Ausführungsregeln für KI-Agenten (siehe [`AGENTS.md`](../../AGENTS.md))**:
->
 > - **Keine externen Abhängigkeiten**: Eingebaute reine Node.js-ASAR-Engine ([`lib/asar-engine.js`](../../lib/asar-engine.js)); kein `npm install` nötig.
 > - **Grenzen von `node cli.js live`**: CDP-Injektion lädt nur den Renderer neu und ersetzt keinen Neustart für `lib/meter-main.js` oder Preload-Hooks.
 > - **Host nicht aus einer Sitzung heraus beenden**: Beenden Sie `Antigravity.exe` nie aus einem internen Chat; lassen Sie den Nutzer manuell neu starten.
@@ -209,6 +208,7 @@ Auf **Visual Studio Code** verifiziert — 21 Sprachen und strikte Workspace-Iso
 - **Funktionsgrenzen**: Statusleiste, Seitenleiste, Editor-Tab, Sitzungsexport und direktes Öffnen lokaler Memory-/Skill-/MCP-Dateien. Reine Desktop-Funktionen sind deaktiviert.
 
 </details>
+
 
 ---
 

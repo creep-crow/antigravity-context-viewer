@@ -22,25 +22,22 @@ test('Round 20-1: SQLite 热库 loadPricingLedger 真 LRU 零重读，且同毫�
     const ledgerPath = path.join(agDir, 'pricing_ledger_v1.json');
     const nowIso = new Date().toISOString();
 
-    assert.equal(
-      storage.writeSqliteLedgerAllSync(ledgerPath, {
-        version: '1.0.0',
-        updatedAt: nowIso,
-        calls: {
-          call_1: {
-            callId: 'call_1',
-            cascadeId: 'cas-epoch-1',
-            source: 'desktop',
-            model: 'gemini-4-neon',
-            inputTokens: 1000,
-            outputTokens: 200,
-            totalTokens: 1200,
-            timestampMs: Date.now()
-          }
+    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: nowIso,
+      calls: {
+        call_1: {
+          callId: 'call_1',
+          cascadeId: 'cas-epoch-1',
+          source: 'desktop',
+          model: 'gemini-4-neon',
+          inputTokens: 1000,
+          outputTokens: 200,
+          totalTokens: 1200,
+          timestampMs: Date.now()
         }
-      }).ok,
-      true
-    );
+      }
+    }).ok, true);
 
     const ep1 = storage.getSqliteWriteEpoch(ledgerPath);
     assert.ok(ep1 > 0, 'writeSqliteLedgerAllSync 应递增写版本号');
@@ -58,29 +55,24 @@ test('Round 20-1: SQLite 热库 loadPricingLedger 真 LRU 零重读，且同毫�
     assert.equal(st2.ledgerFullReads, 1);
     assert.equal(st2.sqliteLedgerCacheHits, 1);
 
-    assert.equal(
-      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
-        upserts: [
-          {
-            key: 'call_2',
-            value: {
-              callId: 'call_2',
-              cascadeId: 'cas-epoch-1',
-              source: 'desktop',
-              model: 'claude-opus-5-5',
-              inputTokens: 5000,
-              outputTokens: 500,
-              totalTokens: 5500,
-              timestampMs: Date.now()
-            }
-          }
-        ],
-        deletes: [],
-        version: '1.0.0',
-        updatedAt: nowIso
-      }).ok,
-      true
-    );
+    assert.equal(storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      upserts: [{
+        key: 'call_2',
+        value: {
+          callId: 'call_2',
+          cascadeId: 'cas-epoch-1',
+          source: 'desktop',
+          model: 'claude-opus-5-5',
+          inputTokens: 5000,
+          outputTokens: 500,
+          totalTokens: 5500,
+          timestampMs: Date.now()
+        }
+      }],
+      deletes: [],
+      version: '1.0.0',
+      updatedAt: nowIso
+    }).ok, true);
     const ep2 = storage.getSqliteWriteEpoch(ledgerPath);
     assert.ok(ep2 > ep1, 'upsertSqliteLedgerCallsSync 必须递增写版本号');
 
@@ -106,69 +98,55 @@ test('Round 20-2: computeAccountApiUsageSummary 同毫秒写入即时刷新，�
     const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
     const nowIso = new Date(nowMs).toISOString();
 
-    assert.equal(
-      storage.writeSqliteLedgerAllSync(ledgerPath, {
-        version: '1.0.0',
-        updatedAt: nowIso,
-        calls: {
-          api_1: {
-            callId: 'api_1',
-            cascadeId: 'cas-api-1',
-            source: 'desktop',
-            accountScopeKey: scopeKey,
-            accountAttributionConfidence: 'verified_session_window',
-            model: 'claude-opus-5-5',
-            inputTokens: 1_000_000,
-            outputTokens: 0,
-            totalTokens: 1_000_000,
-            timestampMs: nowMs - 1000
-          }
+    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: nowIso,
+      calls: {
+        api_1: {
+          callId: 'api_1',
+          cascadeId: 'cas-api-1',
+          source: 'desktop',
+          accountScopeKey: scopeKey,
+          accountAttributionConfidence: 'verified_session_window',
+          model: 'claude-opus-5-5',
+          inputTokens: 1_000_000,
+          outputTokens: 0,
+          totalTokens: 1_000_000,
+          timestampMs: nowMs - 1000
         }
-      }).ok,
-      true
-    );
+      }
+    }).ok, true);
 
     const accounts = [{ email: 'epoch-api@example.com', accountScopeKey: scopeKey }];
     const s1 = collector.computeAccountApiUsageSummary(accounts, { agDir, nowMs });
     assert.equal(s1[scopeKey]?.equivalentApiSpendUsd, 4);
 
-    assert.equal(
-      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
-        upserts: [
-          {
-            key: 'api_2',
-            value: {
-              callId: 'api_2',
-              cascadeId: 'cas-api-1',
-              source: 'desktop',
-              accountScopeKey: scopeKey,
-              accountAttributionConfidence: 'verified_session_window',
-              model: 'claude-opus-5-5',
-              inputTokens: 1_000_000,
-              outputTokens: 0,
-              totalTokens: 1_000_000,
-              timestampMs: nowMs - 500
-            }
-          }
-        ],
-        deletes: [],
-        version: '1.0.0',
-        updatedAt: nowIso
-      }).ok,
-      true
-    );
+    assert.equal(storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      upserts: [{
+        key: 'api_2',
+        value: {
+          callId: 'api_2',
+          cascadeId: 'cas-api-1',
+          source: 'desktop',
+          accountScopeKey: scopeKey,
+          accountAttributionConfidence: 'verified_session_window',
+          model: 'claude-opus-5-5',
+          inputTokens: 1_000_000,
+          outputTokens: 0,
+          totalTokens: 1_000_000,
+          timestampMs: nowMs - 500
+        }
+      }],
+      deletes: [],
+      version: '1.0.0',
+      updatedAt: nowIso
+    }).ok, true);
 
     const s2 = collector.computeAccountApiUsageSummary(accounts, { agDir, nowMs });
-    assert.equal(
-      s2[scopeKey]?.equivalentApiSpendUsd,
-      8,
-      '同毫秒写入后 API 价值汇总应立即刷新至 $8'
-    );
+    assert.equal(s2[scopeKey]?.equivalentApiSpendUsd, 8, '同毫秒写入后 API 价值汇总应立即刷新至 $8');
 
     const walPath = `${storage.getPricingLedgerSqlitePath(ledgerPath)}-wal`;
-    try {
-      fs.rmSync(walPath, { force: true });
-    } catch {}
+    try { fs.rmSync(walPath, { force: true }); } catch { }
     const sigWithoutWal = collector.computeTokenHistoryFastDiskSig({ agDir, agCliDir });
     fs.writeFileSync(walPath, '');
     const sigWithEmptyWal = collector.computeTokenHistoryFastDiskSig({ agDir, agCliDir });
@@ -188,39 +166,17 @@ test('Round 20-3: updateTokensPerPpCalibration 对跨设备并发/取整离群�
     nowMs: 1_700_000_000_000
   };
 
-  const e1 = taskQuota.updateTokensPerPpCalibration(store, {
-    ...baseArgs,
-    deltaTokens: 400_000,
-    deltaPp: 2
-  });
-  const e2 = taskQuota.updateTokensPerPpCalibration(store, {
-    ...baseArgs,
-    deltaTokens: 600_000,
-    deltaPp: 3
-  });
+  const e1 = taskQuota.updateTokensPerPpCalibration(store, { ...baseArgs, deltaTokens: 400_000, deltaPp: 2 });
+  const e2 = taskQuota.updateTokensPerPpCalibration(store, { ...baseArgs, deltaTokens: 600_000, deltaPp: 3 });
   assert.equal(e1.tokensPerPp, 200_000);
   assert.equal(e2.tokensPerPp, 200_000);
   assert.equal(e2.sampleCount, 2);
 
-  const eLow = taskQuota.updateTokensPerPpCalibration(store, {
-    ...baseArgs,
-    deltaTokens: 10_000,
-    deltaPp: 20
-  });
+  const eLow = taskQuota.updateTokensPerPpCalibration(store, { ...baseArgs, deltaTokens: 10_000, deltaPp: 20 });
   assert.equal(eLow.outlierClamped, true, '偏离 >5x 应触发离群夹紧保护');
-  assert.ok(
-    eLow.tokensPerPp >= 175_000 && eLow.tokensPerPp <= 200_000,
-    `单次极端下探离群后应保持稳健，实际 ${eLow.tokensPerPp}`
-  );
+  assert.ok(eLow.tokensPerPp >= 175_000 && eLow.tokensPerPp <= 200_000, `单次极端下探离群后应保持稳健，实际 ${eLow.tokensPerPp}`);
 
-  const eHigh = taskQuota.updateTokensPerPpCalibration(store, {
-    ...baseArgs,
-    deltaTokens: 100_000_000,
-    deltaPp: 0.1
-  });
+  const eHigh = taskQuota.updateTokensPerPpCalibration(store, { ...baseArgs, deltaTokens: 100_000_000, deltaPp: 0.1 });
   assert.equal(eHigh.outlierClamped, true, '极端冲高离群应触发夹紧保护');
-  assert.ok(
-    eHigh.tokensPerPp <= 300_000,
-    `单次极端冲高离群不得把基线炸飞，实际 ${eHigh.tokensPerPp}`
-  );
+  assert.ok(eHigh.tokensPerPp <= 300_000, `单次极端冲高离群不得把基线炸飞，实际 ${eHigh.tokensPerPp}`);
 });

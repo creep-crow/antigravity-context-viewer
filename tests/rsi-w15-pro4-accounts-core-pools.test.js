@@ -18,9 +18,7 @@ function createMockStateDb(dbPath, entries = {}) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   try {
-    db.exec(
-      'CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);'
-    );
+    db.exec('CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);');
     const stmt = db.prepare('INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)');
     for (const [k, v] of Object.entries(entries)) {
       stmt.run(k, String(v));
@@ -207,80 +205,44 @@ test('R15-07: 环境变量路径指纹隔离、测试桩实例隔离、execFileS
   const envTwo = { PATH: '/opt/b/bin:/usr/bin' };
 
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envOne,
-      spawnSync: runnerA,
-      nowMs: 1000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envOne, spawnSync: runnerA, nowMs: 1000 }),
     '/opt/homebrew/bin/node'
   );
   assert.equal(spawnCallsA, 2);
 
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envOne,
-      spawnSync: runnerA,
-      nowMs: 2000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envOne, spawnSync: runnerA, nowMs: 2000 }),
     '/opt/homebrew/bin/node'
   );
   assert.equal(spawnCallsA, 2);
 
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envTwo,
-      spawnSync: runnerA,
-      nowMs: 3000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envTwo, spawnSync: runnerA, nowMs: 3000 }),
     '/opt/homebrew/bin/node'
   );
   assert.equal(spawnCallsA, 4);
 
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envOne,
-      execFileSync: runnerB,
-      nowMs: 4000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envOne, execFileSync: runnerB, nowMs: 4000 }),
     '/usr/bin/node'
   );
   assert.equal(execCallsB, 3);
 
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envOne,
-      execFileSync: runnerB,
-      nowMs: 5000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envOne, execFileSync: runnerB, nowMs: 5000 }),
     '/usr/bin/node'
   );
   assert.equal(execCallsB, 3);
 
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envOne,
-      execFileSync: runnerB,
-      noCache: true,
-      nowMs: 6000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envOne, execFileSync: runnerB, noCache: true, nowMs: 6000 }),
     '/usr/bin/node'
   );
   assert.equal(execCallsB, 6);
 
   accountsMod.resetSystemNodeBinaryCacheForTest();
   assert.equal(
-    accountsMod.resolveSystemNodeBinary({
-      platform: 'darwin',
-      env: envOne,
-      spawnSync: runnerA,
-      nowMs: 7000
-    }),
+    accountsMod.resolveSystemNodeBinary({ platform: 'darwin', env: envOne, spawnSync: runnerA, nowMs: 7000 }),
     '/opt/homebrew/bin/node'
   );
   assert.equal(spawnCallsA, 6);
@@ -401,12 +363,7 @@ test('R15-08: Antigravity 2.43.1 独立 Gemini Helium 配额池识别、排序�
           groupId: 'grp-carbon',
           displayName: 'Gemini 4 Carbon',
           buckets: [
-            {
-              bucketId: 'carbon-weekly',
-              window: 'weekly',
-              remainingFraction: 0.91,
-              resetTime: reset7d
-            }
+            { bucketId: 'carbon-weekly', window: 'weekly', remainingFraction: 0.91, resetTime: reset7d }
           ]
         },
         {
@@ -414,18 +371,15 @@ test('R15-08: Antigravity 2.43.1 独立 Gemini Helium 配额池识别、排序�
           displayName: 'Gemini Helium',
           buckets: [
             { bucketId: 'helium-5h', window: '5h', remainingFraction: 0.44, resetTime: reset5h },
-            {
-              bucketId: 'helium-weekly',
-              window: 'weekly',
-              remainingFraction: 0.62,
-              resetTime: reset7d
-            }
+            { bucketId: 'helium-weekly', window: 'weekly', remainingFraction: 0.62, resetTime: reset7d }
           ]
         },
         {
           groupId: 'grp-3p',
           displayName: 'Claude / GPT-OSS',
-          buckets: [{ bucketId: '3p-5h', window: '5h', remainingFraction: 0.7, resetTime: reset5h }]
+          buckets: [
+            { bucketId: '3p-5h', window: '5h', remainingFraction: 0.7, resetTime: reset5h }
+          ]
         },
         {
           groupId: 'grp-main',
@@ -433,12 +387,7 @@ test('R15-08: Antigravity 2.43.1 独立 Gemini Helium 配额池识别、排序�
           description: 'Gemini 4 Neon, Gemini 4 Hydrogen',
           buckets: [
             { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.82, resetTime: reset5h },
-            {
-              bucketId: 'gemini-weekly',
-              window: 'weekly',
-              remainingFraction: 0.88,
-              resetTime: reset7d
-            }
+            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.88, resetTime: reset7d }
           ]
         }
       ]
@@ -446,12 +395,12 @@ test('R15-08: Antigravity 2.43.1 独立 Gemini Helium 配额池识别、排序�
   });
 
   assert.deepEqual(
-    snap.pools.map((p) => p.poolKey),
+    snap.pools.map(p => p.poolKey),
     ['shared_gemini_main', 'shared_gemini_helium', 'shared_3p_pool', 'shared_gemini_carbon']
   );
 
-  const mainPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
-  const heliumPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_helium');
+  const mainPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const heliumPool = snap.pools.find(p => p.poolKey === 'shared_gemini_helium');
   assert.ok(mainPool);
   assert.ok(heliumPool);
 
@@ -459,23 +408,11 @@ test('R15-08: Antigravity 2.43.1 独立 Gemini Helium 配额池识别、排序�
   assert.equal(heliumPool.buckets.length, 2);
   assert.equal(mainPool.percentText, '82%');
   assert.equal(heliumPool.percentText, '44%');
-  assert.equal(
-    mainPool.buckets.every((b) => !b.unavailableForAccounting),
-    true
-  );
-  assert.equal(
-    heliumPool.buckets.every((b) => !b.unavailableForAccounting),
-    true
-  );
+  assert.equal(mainPool.buckets.every(b => !b.unavailableForAccounting), true);
+  assert.equal(heliumPool.buckets.every(b => !b.unavailableForAccounting), true);
 
-  assert.equal(
-    mainPool.models.some((m) => /neon/i.test(m.productLabel)),
-    true
-  );
-  assert.equal(
-    mainPool.models.some((m) => /helium/i.test(m.productLabel)),
-    false
-  );
+  assert.equal(mainPool.models.some(m => /neon/i.test(m.productLabel)), true);
+  assert.equal(mainPool.models.some(m => /helium/i.test(m.productLabel)), false);
   assert.equal(heliumPool.models.length, 1);
   assert.equal(heliumPool.models[0].productLabel, 'Gemini Helium');
   assert.deepEqual(heliumPool.models[0].efforts, ['High', 'Medium']);
@@ -514,7 +451,7 @@ test('R15-08: 独立 Helium 简短标题与无 configs 回退匹配、无权限�
   });
 
   assert.deepEqual(
-    summaryOnlySnap.pools.map((p) => p.poolKey),
+    summaryOnlySnap.pools.map(p => p.poolKey),
     ['shared_gemini_main', 'shared_gemini_helium']
   );
   assert.equal(summaryOnlySnap.pools[0].buckets[0].unavailableForAccounting, undefined);
@@ -544,7 +481,7 @@ test('R15-08: 独立 Helium 简短标题与无 configs 回退匹配、无权限�
     }
   });
 
-  const heliumPool = noPermSnap.pools.find((p) => p.poolKey === 'shared_gemini_helium');
+  const heliumPool = noPermSnap.pools.find(p => p.poolKey === 'shared_gemini_helium');
   assert.ok(heliumPool);
   assert.equal(heliumPool.status, 'no_permission');
 });
@@ -582,12 +519,7 @@ test('R15-08: 未拆分 Helium 池时 100% 向后兼容归属 shared_gemini_main
           description: 'Gemini 4 Neon, Gemini Helium, Gemini 4 Hydrogen',
           buckets: [
             { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.75, resetTime: reset5h },
-            {
-              bucketId: 'gemini-weekly',
-              window: 'weekly',
-              remainingFraction: 0.85,
-              resetTime: reset7d
-            }
+            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.85, resetTime: reset7d }
           ]
         }
       ]
@@ -596,18 +528,9 @@ test('R15-08: 未拆分 Helium 池时 100% 向后兼容归属 shared_gemini_main
 
   assert.equal(mergedSnap.pools.length, 1);
   assert.equal(mergedSnap.pools[0].poolKey, 'shared_gemini_main');
-  assert.equal(
-    mergedSnap.pools[0].models.some((m) => /helium/i.test(m.productLabel)),
-    true
-  );
-  assert.equal(
-    mergedSnap.pools[0].models.some((m) => /neon/i.test(m.productLabel)),
-    true
-  );
-  assert.equal(
-    mergedSnap.pools[0].buckets.every((b) => !b.unavailableForAccounting),
-    true
-  );
+  assert.equal(mergedSnap.pools[0].models.some(m => /helium/i.test(m.productLabel)), true);
+  assert.equal(mergedSnap.pools[0].models.some(m => /neon/i.test(m.productLabel)), true);
+  assert.equal(mergedSnap.pools[0].buckets.every(b => !b.unavailableForAccounting), true);
   assert.equal(mergedSnap.currentModel.poolKey, 'shared_gemini_main');
   assert.equal(mergedSnap.badge.text, '75%');
 
@@ -653,11 +576,8 @@ test('R15-08: 未拆分 Helium 池时 100% 向后兼容归属 shared_gemini_main
     }
   });
 
-  const dupPool = duplicateMainSnap.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const dupPool = duplicateMainSnap.pools.find(p => p.poolKey === 'shared_gemini_main');
   assert.ok(dupPool);
   assert.equal(dupPool.buckets.length, 2);
-  assert.equal(
-    dupPool.buckets.every((b) => b.unavailableForAccounting === true),
-    true
-  );
+  assert.equal(dupPool.buckets.every(b => b.unavailableForAccounting === true), true);
 });

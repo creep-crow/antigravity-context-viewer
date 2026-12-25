@@ -37,8 +37,8 @@ pub fn walk_ancestors(
     state: &mut Map<String, Value>,
     deadline: Instant,
 ) -> Result<(Vec<Segment>, &'static str, bool), Abort> {
-    let fork_mode =
-        std::env::var("AGY_REHYDRATE_FORK_MODE").unwrap_or_else(|_| "explicit".to_string());
+    let fork_mode = std::env::var("AGY_REHYDRATE_FORK_MODE")
+        .unwrap_or_else(|_| "explicit".to_string());
     let Some(brain) = brain_dir else {
         return Ok((vec![child_seg], "", false));
     };
@@ -133,7 +133,11 @@ pub fn walk_ancestors(
         let p_dir = p_sys.join("logs");
         let p_full = p_dir.join("transcript_full.jsonl");
 
-        if is_link(&p_cid_dir) || is_link(&p_sys) || is_link(&p_dir) || !is_reg_nosym(&p_full) {
+        if is_link(&p_cid_dir)
+            || is_link(&p_sys)
+            || is_link(&p_dir)
+            || !is_reg_nosym(&p_full)
+        {
             break;
         }
         let Ok(p_full_real) = realpath(&p_full) else {
@@ -155,9 +159,7 @@ pub fn walk_ancestors(
         }
         if p_seg.max_step < need {
             let wk = format!("{}:{}", latest_tok, p_cid);
-            let wc = strict_int(p_waits.get(&wk))
-                .filter(|&v| v >= 0)
-                .unwrap_or(0);
+            let wc = strict_int(p_waits.get(&wk)).filter(|&v| v >= 0).unwrap_or(0);
             if wc < max_waits {
                 p_waits.insert(wk, json!(wc + 1));
                 state.insert(

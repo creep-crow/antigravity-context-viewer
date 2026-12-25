@@ -11,11 +11,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const cmdkMod = require(path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav'));
-const {
-  CdpClient,
-  findBrowserExecutable,
-  waitForPageReady
-} = require('./host-settings-browser-fixture');
+const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
 const { openTestBrowser } = require('./isolated-browser');
 
 function createMemoryStorage() {
@@ -35,11 +31,9 @@ function createMemoryStorage() {
 
 function createRealisticFakeDom() {
   function parseAttrSelector(selector) {
-    const m = String(selector).match(
-      /^\[([A-Za-z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]$/
-    );
+    const m = String(selector).match(/^\[([A-Za-z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]$/);
     if (!m) return null;
-    return { name: m[1], value: m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] };
+    return { name: m[1], value: m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]) };
   }
 
   function matchesSimple(el, selector) {
@@ -47,9 +41,7 @@ function createRealisticFakeDom() {
     if (!sel) return false;
     if (sel.startsWith('#')) return el.id === sel.slice(1);
     if (sel.startsWith('.')) {
-      const classes = String(el.className || '')
-        .split(/\s+/)
-        .filter(Boolean);
+      const classes = String(el.className || '').split(/\s+/).filter(Boolean);
       return classes.includes(sel.slice(1));
     }
     if (sel.startsWith('[')) {
@@ -104,9 +96,7 @@ function createRealisticFakeDom() {
 
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return [this._textContent, ...this.children.map((c) => c.textContent)]
-        .filter(Boolean)
-        .join('');
+      return [this._textContent, ...this.children.map((c) => c.textContent)].filter(Boolean).join('');
     }
 
     set textContent(v) {
@@ -181,14 +171,8 @@ function createRealisticFakeDom() {
     dispatchEvent(event) {
       const evt = event || {};
       evt.target = evt.target || this;
-      if (typeof evt.preventDefault !== 'function')
-        evt.preventDefault = () => {
-          evt.defaultPrevented = true;
-        };
-      if (typeof evt.stopPropagation !== 'function')
-        evt.stopPropagation = () => {
-          evt.propagationStopped = true;
-        };
+      if (typeof evt.preventDefault !== 'function') evt.preventDefault = () => { evt.defaultPrevented = true; };
+      if (typeof evt.stopPropagation !== 'function') evt.stopPropagation = () => { evt.propagationStopped = true; };
       const chain = [];
       let cur = this;
       while (cur) {
@@ -220,10 +204,7 @@ function createRealisticFakeDom() {
     }
 
     matches(selector) {
-      const parts = String(selector)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(selector).split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((part) => matchesSimple(this, part));
     }
 
@@ -237,10 +218,7 @@ function createRealisticFakeDom() {
     }
 
     querySelectorAll(selector) {
-      const parts = String(selector)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(selector).split(',').map((s) => s.trim()).filter(Boolean);
       const out = [];
       const walk = (node) => {
         for (const ch of node.children) {
@@ -342,10 +320,7 @@ test('宿主气泡阻断冒泡时捕获阶段仍能收藏星标、写入楼层�
 
   const bms = ctrl.getBookmarks('sess-capture-1');
   assert.equal(bms.length, 1, '即使宿主节点拦截冒泡，星标仍应成功写入书签');
-  assert.ok(
-    bms[0].preview.includes('验证捕获阶段收藏与阻断冒泡的提问'),
-    '书签应提取宿主消息正文作为预览'
-  );
+  assert.ok(bms[0].preview.includes('验证捕获阶段收藏与阻断冒泡的提问'), '书签应提取宿主消息正文作为预览');
   assert.ok(star.className.includes('is-active'));
   assert.equal(star.getAttribute('aria-pressed'), 'true');
   assert.ok(star.innerHTML.includes('fill="currentColor"'));
@@ -385,11 +360,7 @@ test('启动时会话 ID 延迟就绪、切换会话复用 DOM 与 React 擦除�
   conv.setAttribute('data-cascade-id', 'sess-A');
   const star = msg.querySelector('.ag-msg-star');
   assert.ok(star);
-  assert.equal(
-    star.getAttribute('data-ag-cascade-id'),
-    null,
-    '原生消息星标不应静态写死动态会话 ID'
-  );
+  assert.equal(star.getAttribute('data-ag-cascade-id'), null, '原生消息星标不应静态写死动态会话 ID');
 
   star.click();
   assert.equal(ctrl.getBookmarks('sess-A').length, 1, '延迟就绪后点击星标应写入 sess-A');
@@ -402,17 +373,10 @@ test('启动时会话 ID 延迟就绪、切换会话复用 DOM 与 React 擦除�
   ctrl.syncSessionScope('sess-B');
 
   assert.ok(!star.className.includes('is-active'), '切入未收藏的 sess-B 后星标不应错亮');
-  assert.ok(
-    !ctrl.getMarkup().bookmarks.includes('复用 DOM 的消息节点'),
-    '切入 sess-B 后书签抽屉应同步刷新为空'
-  );
+  assert.ok(!ctrl.getMarkup().bookmarks.includes('复用 DOM 的消息节点'), '切入 sess-B 后书签抽屉应同步刷新为空');
 
   star.click();
-  assert.equal(
-    ctrl.getBookmarks('sess-B').length,
-    1,
-    '在 sess-B 点击星标应写入 sess-B 而非旧会话 sess-A'
-  );
+  assert.equal(ctrl.getBookmarks('sess-B').length, 1, '在 sess-B 点击星标应写入 sess-B 而非旧会话 sess-A');
   assert.equal(ctrl.getBookmarks('sess-A').length, 1, 'sess-A 原书签应保留');
 
   msg.removeChild(star);
@@ -420,10 +384,7 @@ test('启动时会话 ID 延迟就绪、切换会话复用 DOM 与 React 擦除�
   const reattached = ctrl.enhanceMessageStars();
   assert.equal(reattached, 1, '丢失星标的消息节点应自动重新挂载');
   const healedStar = msg.querySelector('.ag-msg-star');
-  assert.ok(
-    healedStar && healedStar.className.includes('is-active'),
-    '自愈后的星标应保持 sess-B 已收藏激活态'
-  );
+  assert.ok(healedStar && healedStar.className.includes('is-active'), '自愈后的星标应保持 sess-B 已收藏激活态');
 
   ctrl.dispose();
 });
@@ -466,23 +427,13 @@ test('未点过上下提问（getCurrentStepIndex 返回 null）时 Alt+B / book
   assert.equal(cmdRes.result.bookmarked, true);
   assert.equal(ctrl.getBookmarks('sess-kbd-1').length, 1);
 
-  const activeStars = doc
-    .querySelectorAll('.ag-msg-star')
-    .filter((s) => s.className.includes('is-active'));
+  const activeStars = doc.querySelectorAll('.ag-msg-star').filter((s) => s.className.includes('is-active'));
   assert.equal(activeStars.length, 1, '命令收藏后页面对应星标应同步点亮');
 
   ctrl.openBookmarksPanel();
   assert.equal(ctrl.getPaletteState().bookmarksPanelOpen, true);
-  assert.ok(
-    ctrl.getMarkup().bookmarks.includes('data-ag-bookmark-add-current="1"'),
-    '书签抽屉应提供快捷添加书签按钮'
-  );
-  const escHandled = ctrl.handleKeyDown({
-    key: 'Escape',
-    target: doc.body,
-    preventDefault() {},
-    stopPropagation() {}
-  });
+  assert.ok(ctrl.getMarkup().bookmarks.includes('data-ag-bookmark-add-current="1"'), '书签抽屉应提供快捷添加书签按钮');
+  const escHandled = ctrl.handleKeyDown({ key: 'Escape', target: doc.body, preventDefault() {}, stopPropagation() {} });
   assert.equal(escHandled, true);
   assert.equal(ctrl.getPaletteState().bookmarksPanelOpen, false, '按 Esc 应关闭书签抽屉');
 
@@ -497,10 +448,7 @@ test('真实 Chromium 浏览器 E2E：阻断冒泡的气泡点击星标（含内
   }
 
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-bm-star-e2e-'));
-  const cmdkSrc = fs.readFileSync(
-    path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'),
-    'utf8'
-  );
+  const cmdkSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
 
   const html = `<!doctype html>
 <html>
@@ -560,70 +508,44 @@ test('真实 Chromium 浏览器 E2E：阻断冒泡的气泡点击星标（含内
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
-  t.after(() => {
-    server.close();
-    server.closeAllConnections();
-  });
+  t.after(() => { server.close(); server.closeAllConnections(); });
 
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const proc = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-crash-reporter',
-      '--disable-extensions',
-      '--disable-sync',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profileDir}`,
-      '--window-size=1120,820',
-      `${origin}/`
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  );
+  const proc = spawn(browser, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--disable-background-networking', '--disable-crash-reporter', '--disable-extensions',
+    '--disable-sync', '--remote-debugging-port=0', `--user-data-dir=${profileDir}`,
+    '--window-size=1120,820', `${origin}/`
+  ], { stdio: 'ignore', windowsHide: true });
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      await Promise.race([closed, cdp.send('Browser.close').catch(() => {}), delay(500)]);
+      await Promise.race([closed, cdp.send('Browser.close').catch(() => { }), delay(500)]);
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) {
       proc.kill();
       if (process.platform === 'win32') {
-        try {
-          spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
-            stdio: 'ignore',
-            windowsHide: true
-          });
-        } catch {}
+        try { spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch { }
       }
       await Promise.race([closed, delay(1000)]);
     }
     proc.unref();
-    try {
-      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
-    } catch {}
+    try { fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }); } catch { }
   });
 
   const deadline = Date.now() + 15000;
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const port = Number(
-        fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-      );
+      const port = Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
       if (!port) continue;
-      const tabs = await (
-        await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })
-      ).json();
+      const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
       const tab = tabs.find((e) => e.type === 'page' && e.url === `${origin}/`);
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch {}
+    } catch { }
   }
   assert.ok(cdp, 'Chromium 启动失败');
   await cdp.connect();
@@ -641,13 +563,7 @@ test('真实 Chromium 浏览器 E2E：阻断冒泡的气泡点击星标（含内
     })()`);
     assert.ok(pt && pt.w > 0 && pt.h > 0, `元素不可点击: ${selector}`);
     for (const type of ['mousePressed', 'mouseReleased']) {
-      await cdp.send('Input.dispatchMouseEvent', {
-        type,
-        x: pt.x,
-        y: pt.y,
-        button: 'left',
-        clickCount: 1
-      });
+      await cdp.send('Input.dispatchMouseEvent', { type, x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
     }
   };
 
@@ -701,33 +617,22 @@ test('真实 Chromium 浏览器 E2E：阻断冒泡的气泡点击星标（含内
 test('完整打包产物 lib/meter-renderer.js 真实 Chromium E2E：星标收藏、Alt+B、书签跳转与会话切换同步', async (t) => {
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-bm-bundle-home-'));
   t.after(() => {
-    try {
-      fs.rmSync(homeDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
-    } catch {}
+    try { fs.rmSync(homeDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }); } catch { }
   });
 
   const browser = await openTestBrowser(t, homeDir, () => {
     window.__agBookmarkTestScrollHits = [];
     const origScroll = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (...args) {
-      if (
-        this &&
-        this.getAttribute &&
-        (this.getAttribute('data-testid') === 'user-message' ||
-          this.getAttribute('data-ag-step-index') != null)
-      ) {
-        window.__agBookmarkTestScrollHits.push(
-          this.id || this.getAttribute('data-ag-step-index') || ''
-        );
+      if (this && this.getAttribute && (this.getAttribute('data-testid') === 'user-message' || this.getAttribute('data-ag-step-index') != null)) {
+        window.__agBookmarkTestScrollHits.push(this.id || this.getAttribute('data-ag-step-index') || '');
       }
       return origScroll ? origScroll.apply(this, args) : undefined;
     };
   });
   if (!browser) return;
 
-  await browser.waitFor(
-    'Boolean(window.__agRsiProductivityCtrls && window.__agRsiProductivityCtrls.cmd && document.getElementById("ag-cmdk-nav-root"))'
-  );
+  await browser.waitFor('Boolean(window.__agRsiProductivityCtrls && window.__agRsiProductivityCtrls.cmd && document.getElementById("ag-cmdk-nav-root"))');
 
   await browser.evaluate(`(() => {
     const main = document.querySelector('.host-main') || document.body;
@@ -768,10 +673,7 @@ test('完整打包产物 lib/meter-renderer.js 真实 Chromium E2E：星标收�
     return { ok: r.ok, hits: window.__agBookmarkTestScrollHits.slice(), hasOutline: Boolean(document.getElementById('bm-msg-1').style.outline) };
   })()`);
   assert.equal(jumpRes.ok, true);
-  assert.ok(
-    jumpRes.hits.includes('bm-msg-1') || jumpRes.hasOutline,
-    '完整包书签跳转应定位并高亮 #bm-msg-1'
-  );
+  assert.ok(jumpRes.hits.includes('bm-msg-1') || jumpRes.hasOutline, '完整包书签跳转应定位并高亮 #bm-msg-1');
 
   const afterSwitch = await browser.evaluate(`(() => {
     const conv = document.getElementById('e2e-conv');

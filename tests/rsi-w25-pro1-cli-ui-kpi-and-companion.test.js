@@ -20,21 +20,15 @@ function makeTempDir(prefix = 'acv-w25-pro1-') {
 
 function httpGetJson(url) {
   return new Promise((resolve, reject) => {
-    http
-      .get(url, { agent: false }, (res) => {
-        let raw = '';
-        res.on('data', (chunk) => {
-          raw += chunk;
-        });
-        res.on('end', () => {
-          let body = null;
-          try {
-            body = JSON.parse(raw);
-          } catch {}
-          resolve({ status: res.statusCode, headers: res.headers, raw, body });
-        });
-      })
-      .on('error', reject);
+    http.get(url, { agent: false }, (res) => {
+      let raw = '';
+      res.on('data', (chunk) => { raw += chunk; });
+      res.on('end', () => {
+        let body = null;
+        try { body = JSON.parse(raw); } catch {}
+        resolve({ status: res.statusCode, headers: res.headers, raw, body });
+      });
+    }).on('error', reject);
   });
 }
 
@@ -76,46 +70,23 @@ function createDashboardVmHarness(fetchHandler) {
       dispatch: (ev, eventObj) => {
         for (const fn of listeners.get(ev) || []) fn(eventObj);
       },
-      getAttribute: (name) => (name === 'data-theme' ? el._theme || 'dark' : null),
-      setAttribute: (name, val) => {
-        if (name === 'data-theme') el._theme = val;
-      }
+      getAttribute: (name) => (name === 'data-theme' ? (el._theme || 'dark') : null),
+      setAttribute: (name, val) => { if (name === 'data-theme') el._theme = val; }
     };
     elements.set(id, el);
     return el;
   };
 
   for (const id of [
-    'targeted-session-host',
-    'session-container',
-    'filter-session-count',
-    'filter-session-query',
-    'filter-session-status',
-    'sort-session-by',
-    'cross-session-stats',
-    'kpi-today-tokens',
-    'kpi-month-tokens',
-    'kpi-cache-rate',
-    'kpi-cache-tokens',
-    'kpi-source-ratio',
-    'kpi-active-sessions',
-    'kpi-total-sessions',
-    'timeline-modal',
-    'timeline-modal-title',
-    'timeline-modal-meta',
-    'timeline-modal-body',
-    'timeline-btn-close',
-    'context-modal',
-    'modal-model-title',
-    'modal-model-id',
-    'modal-mode-select',
-    'modal-preset-select',
-    'modal-limit-input',
-    'modal-btn-cancel',
-    'modal-btn-save',
-    'modal-btn-clear',
-    'btn-refresh',
-    'btn-toggle-theme'
+    'targeted-session-host', 'session-container', 'filter-session-count', 'filter-session-query',
+    'filter-session-status', 'sort-session-by', 'cross-session-stats',
+    'kpi-today-tokens', 'kpi-month-tokens', 'kpi-cache-rate', 'kpi-cache-tokens',
+    'kpi-source-ratio', 'kpi-active-sessions', 'kpi-total-sessions',
+    'timeline-modal', 'timeline-modal-title', 'timeline-modal-meta', 'timeline-modal-body',
+    'timeline-btn-close', 'context-modal', 'modal-model-title', 'modal-model-id',
+    'modal-mode-select', 'modal-preset-select', 'modal-limit-input',
+    'modal-btn-cancel', 'modal-btn-save', 'modal-btn-clear',
+    'btn-refresh', 'btn-toggle-theme'
   ]) {
     makeEl(id);
   }
@@ -202,14 +173,13 @@ function createDashboardVmHarness(fetchHandler) {
 function writeTranscriptWithWorkspace(rootDir, cascadeId, workspaceDir) {
   const logsDir = path.join(rootDir, 'brain', cascadeId, '.system_generated', 'logs');
   fs.mkdirSync(logsDir, { recursive: true });
-  const content =
-    [
-      JSON.stringify({
-        step_index: 0,
-        type: 'SYSTEM_PROMPT',
-        content: `Command Working Directory: ${workspaceDir}\nActive Workspaces:\n- ${workspaceDir}`
-      })
-    ].join('\n') + '\n';
+  const content = [
+    JSON.stringify({
+      step_index: 0,
+      type: 'SYSTEM_PROMPT',
+      content: `Command Working Directory: ${workspaceDir}\nActive Workspaces:\n- ${workspaceDir}`
+    })
+  ].join('\n') + '\n';
   fs.writeFileSync(path.join(logsDir, 'transcript.jsonl'), content, 'utf8');
 }
 
@@ -228,11 +198,7 @@ test('R25-01: /api/usage and dashboard loadData strictly separate today, month, 
   const writeUsageTranscript = (dir, id, rows) => {
     const logs = path.join(dir, 'brain', id, '.system_generated', 'logs');
     fs.mkdirSync(logs, { recursive: true });
-    fs.writeFileSync(
-      path.join(logs, 'transcript.jsonl'),
-      rows.map((r) => JSON.stringify(r)).join('\n') + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(path.join(logs, 'transcript.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
   };
 
   writeUsageTranscript(agCliDir, '11111111-1111-4111-8111-111111111111', [
@@ -316,9 +282,7 @@ test('R25-01: /api/usage and dashboard loadData strictly separate today, month, 
   });
   await harness.waitForFetches();
 
-  const requestedUsageUrls = harness.fetchCalls
-    .map((c) => c.url)
-    .filter((u) => u.startsWith('/api/usage'));
+  const requestedUsageUrls = harness.fetchCalls.map((c) => c.url).filter((u) => u.startsWith('/api/usage'));
   assert.ok(requestedUsageUrls.includes('/api/usage?period=today'));
   assert.ok(requestedUsageUrls.includes('/api/usage?period=month'));
   assert.ok(requestedUsageUrls.includes('/api/usage'));
@@ -354,36 +318,16 @@ test('R25-01: cache hit rate includes cacheCreationTokens/cacheWriteTokens in de
       return { json: async () => ({ ok: true, sessions: [] }) };
     }
     if (url === '/api/usage?period=today') {
-      return {
-        json: async () => ({
-          ok: true,
-          totals: { totalTokens: 0, inputTokens: 0, cacheTokens: 0, cacheCreationTokens: 0 }
-        })
-      };
+      return { json: async () => ({ ok: true, totals: { totalTokens: 0, inputTokens: 0, cacheTokens: 0, cacheCreationTokens: 0 } }) };
     }
     if (url === '/api/usage?period=month') {
-      return {
-        json: async () => ({
-          ok: true,
-          totals: {
-            totalTokens: 50000,
-            inputTokens: 1000,
-            cacheTokens: 1000,
-            cacheWriteTokens: 8000
-          }
-        })
-      };
+      return { json: async () => ({ ok: true, totals: { totalTokens: 50000, inputTokens: 1000, cacheTokens: 1000, cacheWriteTokens: 8000 } }) };
     }
     if (url === '/api/usage') {
       return {
         json: async () => ({
           ok: true,
-          totals: {
-            totalTokens: 250000,
-            inputTokens: 1000,
-            cacheTokens: 1000,
-            cacheWriteTokens: 8000
-          },
+          totals: { totalTokens: 250000, inputTokens: 1000, cacheTokens: 1000, cacheWriteTokens: 8000 },
           sourceBreakdown: { cli: 120000, desktop: 130000 }
         })
       };
@@ -393,10 +337,7 @@ test('R25-01: cache hit rate includes cacheCreationTokens/cacheWriteTokens in de
   await zeroTodayHarness.waitForFetches();
 
   assert.equal(zeroTodayHarness.elements.get('kpi-today-tokens').innerText, '0');
-  assert.equal(
-    zeroTodayHarness.elements.get('kpi-month-tokens').innerText,
-    '本月: 50.0K · 全量: 250.0K'
-  );
+  assert.equal(zeroTodayHarness.elements.get('kpi-month-tokens').innerText, '本月: 50.0K · 全量: 250.0K');
   assert.equal(zeroTodayHarness.elements.get('kpi-cache-rate').innerText, '10.0%');
 
   const missingTodayHarness = createDashboardVmHarness(async (url) => {
@@ -407,12 +348,7 @@ test('R25-01: cache hit rate includes cacheCreationTokens/cacheWriteTokens in de
       return {
         json: async () => ({
           ok: true,
-          totals: {
-            totalTokens: 999000,
-            inputTokens: 1000,
-            cacheTokens: 1000,
-            cacheCreationTokens: 8000
-          }
+          totals: { totalTokens: 999000, inputTokens: 1000, cacheTokens: 1000, cacheCreationTokens: 8000 }
         })
       };
     }
@@ -506,16 +442,7 @@ test('R25-02: resolveCliWorkspace falls back across isolated profile, agCliDir/b
   const wsProfileA = path.join(root, 'ws-profile-a');
   const wsProfileTarget = path.join(root, 'ws-profile-target');
   const wsDesktop = path.join(root, 'ws-desktop');
-  for (const dir of [
-    homeDir,
-    agCliDir,
-    profilesDir,
-    agDir,
-    wsCliPrimary,
-    wsProfileA,
-    wsProfileTarget,
-    wsDesktop
-  ]) {
+  for (const dir of [homeDir, agCliDir, profilesDir, agDir, wsCliPrimary, wsProfileA, wsProfileTarget, wsDesktop]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 
@@ -738,15 +665,9 @@ test('R25-02: runAsWrapper supports --conversation=<id>, rejects dash-prefixed v
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  assert.equal(
-    companion.extractConversationIdFromArgs(['--conversation', 'sess-space-1']),
-    'sess-space-1'
-  );
+  assert.equal(companion.extractConversationIdFromArgs(['--conversation', 'sess-space-1']), 'sess-space-1');
   assert.equal(companion.extractConversationIdFromArgs(['--conversation=sess-eq-2']), 'sess-eq-2');
-  assert.equal(
-    companion.extractConversationIdFromArgs(['--conversation', '--model', 'gemini-4']),
-    null
-  );
+  assert.equal(companion.extractConversationIdFromArgs(['--conversation', '--model', 'gemini-4']), null);
   assert.equal(companion.extractConversationIdFromArgs(['--conversation=-fake']), null);
   assert.equal(companion.extractConversationIdFromArgs(['--conversation=']), null);
   assert.equal(companion.extractConversationIdFromArgs(['--', '--conversation=pos-arg']), null);

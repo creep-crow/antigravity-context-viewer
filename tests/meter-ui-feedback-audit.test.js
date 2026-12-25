@@ -20,25 +20,13 @@ test('公共异步函数 runWithFeedback: <100ms 加载态、防重复点击、�
       disabled: false,
       dataset: {},
       children: [],
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      removeAttribute(k) { attrs.delete(k); },
       classList: {
-        add(c) {
-          cls.add(c);
-        },
-        remove(c) {
-          cls.delete(c);
-        },
-        contains(c) {
-          return cls.has(c);
-        }
+        add(c) { cls.add(c); },
+        remove(c) { cls.delete(c); },
+        contains(c) { return cls.has(c); }
       }
     };
   };
@@ -46,30 +34,21 @@ test('公共异步函数 runWithFeedback: <100ms 加载态、防重复点击、�
   const btn = makeFakeBtn('刷新数据');
   let resolveFn = null;
   let callCount = 0;
-  const p1 = uiFeedback.runWithFeedback(
-    btn,
-    () => {
-      callCount += 1;
-      return new Promise((resolve) => {
-        resolveFn = resolve;
-      });
-    },
-    {
-      loadingText: '刷新中…',
-      successText: (r) => (r.added > 0 ? `已刷新 · 新增 ${r.added} 条` : '已经是最新'),
-      showToast: (msg, tone) => toasts.push({ msg, tone })
-    }
-  );
+  const p1 = uiFeedback.runWithFeedback(btn, () => {
+    callCount += 1;
+    return new Promise((resolve) => { resolveFn = resolve; });
+  }, {
+    loadingText: '刷新中…',
+    successText: (r) => r.added > 0 ? `已刷新 · 新增 ${r.added} 条` : '已经是最新',
+    showToast: (msg, tone) => toasts.push({ msg, tone })
+  });
   assert.equal(btn.disabled, true);
   assert.equal(btn.getAttribute('aria-busy'), 'true');
   assert.equal(btn.getAttribute('data-ag-fb-loading'), 'true');
   assert.equal(btn.classList.contains('ag-fb-loading'), true);
   assert.equal(btn.textContent, '刷新中…');
 
-  const p2 = await uiFeedback.runWithFeedback(btn, async () => {
-    callCount += 1;
-    return { ok: true };
-  });
+  const p2 = await uiFeedback.runWithFeedback(btn, async () => { callCount += 1; return { ok: true }; });
   assert.equal(p2.busy, true);
   assert.equal(callCount, 1);
 
@@ -135,104 +114,41 @@ test('关闭「允许插件直接请求 Google 接口」时导入当前账号正
     assert.equal(res.account?.email, 'local-active@example.com');
     assert.equal(fetchCalls.length, 0, '导入当前账号不得向 *.googleapis.com 发出任何请求');
   } finally {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
   }
 });
 
-test(
-  '全页面自动交互反馈检查：普通窗口与最大化窗口双状态全部通过（失败数为 0，真实请求为 0）',
-  { timeout: 90000 },
-  async (t) => {
-    const modUrl = pathToFileURL(
-      path.join(__dirname, '..', 'scripts', 'audit-ui-interactions.mjs')
-    ).href;
-    const { runFullUiAudit } = await import(modUrl);
+test('全页面自动交互反馈检查：普通窗口与最大化窗口双状态全部通过（失败数为 0，真实请求为 0）', { timeout: 90000 }, async (t) => {
+  const modUrl = pathToFileURL(path.join(__dirname, '..', 'scripts', 'audit-ui-interactions.mjs')).href;
+  const { runFullUiAudit } = await import(modUrl);
 
-    for (const mode of ['normal', 'maximized']) {
-      const res = await runFullUiAudit({ windowMode: mode });
-      assert.equal(res.realFetchCount, 0, `[${mode}] 测试期间真实接口请求数必须为 0`);
-      assert.ok(
-        res.totalCount >= 900,
-        `[${mode}] 全量盘点元素总数应覆盖所有页面 (actual=${res.totalCount})`
-      );
-      assert.equal(
-        res.summary.deadPointerCount,
-        0,
-        `[${mode}] 不得存在看起来能点但无事件的元素: ${JSON.stringify(res.deadPointerItems)}`
-      );
-      assert.equal(
-        res.summary.missingActiveCount,
-        0,
-        `[${mode}] 所有可交互元素必须有纯 CSS :active 按压反馈`
-      );
-      assert.equal(
-        res.summary.missingFocusCount,
-        0,
-        `[${mode}] 所有可交互元素必须有 :focus-visible 焦点框`
-      );
-      assert.equal(res.summary.missingHoverCount, 0, `[${mode}] 所有可交互元素必须有悬停样式反馈`);
-      assert.equal(
-        res.summary.missingNoDragCount,
-        0,
-        `[${mode}] 顶部覆层交互元素必须全部声明 no-drag: ${JSON.stringify(res.missingNoDrag)}`
-      );
-      assert.equal(
-        res.summary.missingDisabledHintCount,
-        0,
-        `[${mode}] 所有禁用按钮必须有原因提示: ${JSON.stringify(res.missingDisabledHint)}`
-      );
-      assert.ok(
-        res.cssIntegrity.totalStyleCount >= 10,
-        `[${mode}] 应覆盖全部插件注入 style 含 Shadow DOM (actual=${res.cssIntegrity.totalStyleCount})`
-      );
-      assert.ok(
-        res.cssIntegrity.shadowStyleCount >= 5,
-        `[${mode}] 应覆盖 Shadow DOM 内 style (actual=${res.cssIntegrity.shadowStyleCount})`
-      );
-      assert.equal(
-        res.summary.cssFailedStyleCount,
-        0,
-        `[${mode}] 所有插件注入 CSS 经 CSSStyleSheet.replaceSync 解析不得有语法损坏或丢规则: ${JSON.stringify(res.cssIntegrity.failedStyles)}`
-      );
-      assert.equal(
-        res.summary.cssDroppedRuleCount,
-        0,
-        `[${mode}] 插件注入 CSS 丢弃规则数必须为 0: ${JSON.stringify(res.cssIntegrity.failedStyles)}`
-      );
-      assert.equal(
-        res.summary.settingsNavCheckTotal,
-        5,
-        `[${mode}] 设置弹窗三项导航与切回宿主连续校验应为 5 步`
-      );
-      assert.equal(
-        res.summary.settingsNavCheckFailed,
-        0,
-        `[${mode}] 设置弹窗点击每个插件导航项必须可见且 hidden 时 computed display 必须为 none: ${JSON.stringify(res.settingsNavChecks.filter((x) => !x.ok))}`
-      );
-      assert.equal(
-        res.summary.dynamicCheckFailed,
-        0,
-        `[${mode}] 动态自动点击检查必须全通过: ${JSON.stringify(res.failedDynamicChecks)}`
-      );
-    }
+  for (const mode of ['normal', 'maximized']) {
+    const res = await runFullUiAudit({ windowMode: mode });
+    assert.equal(res.realFetchCount, 0, `[${mode}] 测试期间真实接口请求数必须为 0`);
+    assert.ok(res.totalCount >= 900, `[${mode}] 全量盘点元素总数应覆盖所有页面 (actual=${res.totalCount})`);
+    assert.equal(res.summary.deadPointerCount, 0, `[${mode}] 不得存在看起来能点但无事件的元素: ${JSON.stringify(res.deadPointerItems)}`);
+    assert.equal(res.summary.missingActiveCount, 0, `[${mode}] 所有可交互元素必须有纯 CSS :active 按压反馈`);
+    assert.equal(res.summary.missingFocusCount, 0, `[${mode}] 所有可交互元素必须有 :focus-visible 焦点框`);
+    assert.equal(res.summary.missingHoverCount, 0, `[${mode}] 所有可交互元素必须有悬停样式反馈`);
+    assert.equal(res.summary.missingNoDragCount, 0, `[${mode}] 顶部覆层交互元素必须全部声明 no-drag: ${JSON.stringify(res.missingNoDrag)}`);
+    assert.equal(res.summary.missingDisabledHintCount, 0, `[${mode}] 所有禁用按钮必须有原因提示: ${JSON.stringify(res.missingDisabledHint)}`);
+    assert.ok(res.cssIntegrity.totalStyleCount >= 10, `[${mode}] 应覆盖全部插件注入 style 含 Shadow DOM (actual=${res.cssIntegrity.totalStyleCount})`);
+    assert.ok(res.cssIntegrity.shadowStyleCount >= 5, `[${mode}] 应覆盖 Shadow DOM 内 style (actual=${res.cssIntegrity.shadowStyleCount})`);
+    assert.equal(res.summary.cssFailedStyleCount, 0, `[${mode}] 所有插件注入 CSS 经 CSSStyleSheet.replaceSync 解析不得有语法损坏或丢规则: ${JSON.stringify(res.cssIntegrity.failedStyles)}`);
+    assert.equal(res.summary.cssDroppedRuleCount, 0, `[${mode}] 插件注入 CSS 丢弃规则数必须为 0: ${JSON.stringify(res.cssIntegrity.failedStyles)}`);
+    assert.equal(res.summary.settingsNavCheckTotal, 5, `[${mode}] 设置弹窗三项导航与切回宿主连续校验应为 5 步`);
+    assert.equal(res.summary.settingsNavCheckFailed, 0, `[${mode}] 设置弹窗点击每个插件导航项必须可见且 hidden 时 computed display 必须为 none: ${JSON.stringify(res.settingsNavChecks.filter(x => !x.ok))}`);
+    assert.equal(res.summary.dynamicCheckFailed, 0, `[${mode}] 动态自动点击检查必须全通过: ${JSON.stringify(res.failedDynamicChecks)}`);
   }
-);
+});
 
 test('原生设置页 CSS :host 块完整且无块外残留，:host([hidden]) 规则保持有效', () => {
   const css = contextSettingsUi.buildNativeSettingsPageCss();
-  assert.ok(
-    css.includes(':host([hidden]) {\n  display: none !important;\n}'),
-    ':host([hidden]) 隐藏规则必须完整存在'
-  );
+  assert.ok(css.includes(':host([hidden]) {\n  display: none !important;\n}'), ':host([hidden]) 隐藏规则必须完整存在');
   const hostMatch = css.match(/:host\s*\{([\s\S]*?)\}/);
   assert.ok(hostMatch, '必须存在 :host 规则块');
   assert.ok(hostMatch[1].includes('line-height: 1.45;'), 'line-height: 1.45 必须在 :host 块内部');
-  assert.ok(
-    hostMatch[1].includes('-webkit-font-smoothing: antialiased;'),
-    '-webkit-font-smoothing: antialiased 必须在 :host 块内部'
-  );
+  assert.ok(hostMatch[1].includes('-webkit-font-smoothing: antialiased;'), '-webkit-font-smoothing: antialiased 必须在 :host 块内部');
   assert.ok(hostMatch[1].includes('-webkit-app-region: no-drag;'), ':host 块内部必须包含 no-drag');
 
   let depth = 0;
@@ -243,36 +159,19 @@ test('原生设置页 CSS :host 块完整且无块外残留，:host([hidden]) �
     const ch = css[i];
     const next = css[i + 1];
     if (inComment) {
-      if (ch === '*' && next === '/') {
-        inComment = false;
-        i++;
-      }
+      if (ch === '*' && next === '/') { inComment = false; i++; }
       continue;
     }
     if (inStr) {
-      if (ch === '\\') {
-        i++;
-        continue;
-      }
+      if (ch === '\\') { i++; continue; }
       if (ch === inStr) inStr = null;
       continue;
     }
-    if (ch === '/' && next === '*') {
-      inComment = true;
-      i++;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      inStr = ch;
-      continue;
-    }
+    if (ch === '/' && next === '*') { inComment = true; i++; continue; }
+    if (ch === '"' || ch === "'") { inStr = ch; continue; }
     if (ch === '{') {
       if (depth === 0) {
-        assert.equal(
-          outsideBuf.includes(';'),
-          false,
-          `选择器前发现块外残留声明: ${outsideBuf.trim().slice(0, 120)}`
-        );
+        assert.equal(outsideBuf.includes(';'), false, `选择器前发现块外残留声明: ${outsideBuf.trim().slice(0, 120)}`);
         outsideBuf = '';
       }
       depth++;
@@ -305,12 +204,8 @@ test('全插件所有文本输入框与文本域聚焦态无外圈强调色选�
   );
 
   const rendererDir = path.join(__dirname, '..', 'src', 'renderer');
-  const files = fs
-    .readdirSync(rendererDir)
-    .filter((f) => /\.(js|css)$/.test(f))
-    .sort();
-  const inputRuleRe =
-    /([^{}\n]*(?:input(?!\[type=["'](?:checkbox|radio|range)["']\])|textarea|search|filter-input|unlock-input|fmt-input|px-input|sub-input|compact-input|custom-input|date-input|range-input|pb-url|ag-se-num|ag-se-text-input|ag-cp-input|ag-spd-input|om-collab-input|om-ctx-input|ag-plan-price-inline-input)[^{}\n]*:focus(?:-visible|-within)?[^{}]*)\{([^}]*)\}/gi;
+  const files = fs.readdirSync(rendererDir).filter((f) => /\.(js|css)$/.test(f)).sort();
+  const inputRuleRe = /([^{}\n]*(?:input(?!\[type=["'](?:checkbox|radio|range)["']\])|textarea|search|filter-input|unlock-input|fmt-input|px-input|sub-input|compact-input|custom-input|date-input|range-input|pb-url|ag-se-num|ag-se-text-input|ag-cp-input|ag-spd-input|om-collab-input|om-ctx-input|ag-plan-price-inline-input)[^{}\n]*:focus(?:-visible|-within)?[^{}]*)\{([^}]*)\}/gi;
   const violations = [];
   let matchedRules = 0;
 
@@ -319,41 +214,24 @@ test('全插件所有文本输入框与文本域聚焦态无外圈强调色选�
     let m;
     while ((m = inputRuleRe.exec(src)) !== null) {
       const sel = m[1].trim().replace(/\s+/g, ' ');
-      if (
-        /\.ctx-toggle-input\b|input\[type=["'](?:checkbox|radio|range)["']\]|::-webkit-slider-thumb/.test(
-          sel
-        )
-      )
-        continue;
+      if (/\.ctx-toggle-input\b|input\[type=["'](?:checkbox|radio|range)["']\]|::-webkit-slider-thumb/.test(sel)) continue;
       if (/\.ag-search-result\b|data-ag-search-result|\.ag-cl-search-clear\b/.test(sel)) continue;
       matchedRules += 1;
       const body = m[2].trim().replace(/\s+/g, ' ');
-      const decls = body
-        .split(';')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const decls = body.split(';').map((s) => s.trim()).filter(Boolean);
       const hasBadOutline = decls.some((d) => {
         const kv = d.match(/^outline\s*:\s*(.+)$/i);
         if (!kv) return false;
-        const val = kv[1]
-          .replace(/!important/i, '')
-          .trim()
-          .toLowerCase();
+        const val = kv[1].replace(/!important/i, '').trim().toLowerCase();
         return val !== 'none' && val !== '0' && val !== '0px';
       });
       const hasBadShadow = decls.some((d) => {
         const kv = d.match(/^box-shadow\s*:\s*(.+)$/i);
         if (!kv) return false;
-        const val = kv[1]
-          .replace(/!important/i, '')
-          .trim()
-          .toLowerCase();
+        const val = kv[1].replace(/!important/i, '').trim().toLowerCase();
         return val !== 'none';
       });
-      const hasAccentBorder =
-        /border-color\s*:\s*[^;]*(?:accent|primary|3274f6|4f8cff|2563eb|10b981|60a5fa|ac-check)/i.test(
-          body
-        );
+      const hasAccentBorder = /border-color\s*:\s*[^;]*(?:accent|primary|3274f6|4f8cff|2563eb|10b981|60a5fa|ac-check)/i.test(body);
       if (hasBadOutline || hasBadShadow || hasAccentBorder) {
         violations.push({ file, sel, body, hasBadOutline, hasBadShadow, hasAccentBorder });
       }
@@ -361,9 +239,5 @@ test('全插件所有文本输入框与文本域聚焦态无外圈强调色选�
   }
 
   assert.ok(matchedRules >= 20, `应覆盖全插件各模块的文本输入框聚焦规则 (actual=${matchedRules})`);
-  assert.deepEqual(
-    violations,
-    [],
-    `以下文本输入框仍存在强调色选定框或外圈聚焦样式: ${JSON.stringify(violations, null, 2)}`
-  );
+  assert.deepEqual(violations, [], `以下文本输入框仍存在强调色选定框或外圈聚焦样式: ${JSON.stringify(violations, null, 2)}`);
 });

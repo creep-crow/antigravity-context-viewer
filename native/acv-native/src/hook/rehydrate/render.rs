@@ -48,7 +48,7 @@ pub fn open_fence(text: &str) -> String {
     }
 
     match ch {
-        Some(fc) => std::iter::repeat_n(fc, n).collect(),
+        Some(fc) => std::iter::repeat(fc).take(n).collect(),
         None => String::new(),
     }
 }
@@ -92,10 +92,7 @@ pub fn render_timeline(items: &[(bool, String)], budget: isize) -> String {
     if total == 0 || budget <= 48 {
         return String::new();
     }
-    let hdr = format!(
-        "## 1. Complete User Request Timeline ({} messages)\n",
-        total
-    );
+    let hdr = format!("## 1. Complete User Request Timeline ({} messages)\n", total);
     let avail = budget - (u8len(&hdr) as isize);
     let lines: Vec<String> = items
         .iter()
@@ -110,7 +107,10 @@ pub fn render_timeline(items: &[(bool, String)], budget: isize) -> String {
     let mut used: isize = 0;
     let mut seen_m: usize = 0;
     let mut hi: usize = 0;
-    while hi < items.len() && seen_m < 5 && used + (u8len(&lines[hi]) as isize) + 42 <= avail {
+    while hi < items.len()
+        && seen_m < 5
+        && used + (u8len(&lines[hi]) as isize) + 42 <= avail
+    {
         head.push(lines[hi].clone());
         used += (u8len(&lines[hi]) as isize) + if head.len() > 1 { 1 } else { 0 };
         if items[hi].0 {
@@ -220,7 +220,7 @@ pub fn render_file_sec(title: &str, slots: &[FileSlot], budget: isize) -> String
             .map(|m| m.as_str().len())
             .max()
             .unwrap_or(2);
-        let fence: String = "`".repeat(max_run + 1);
+        let fence: String = std::iter::repeat('`').take(max_run + 1).collect();
         let lang = if disp.to_lowercase().ends_with(".md") {
             "markdown"
         } else {
@@ -228,10 +228,8 @@ pub fn render_file_sec(title: &str, slots: &[FileSlot], budget: isize) -> String
         };
         let pfx = format!("### {}\n{}{}\n", disp, fence, lang);
         let sfx = format!("\n{}", fence);
-        let bcap = cap
-            - (u8len(&pfx) as isize)
-            - (u8len(&sfx) as isize)
-            - if !blocks.is_empty() { 2 } else { 0 };
+        let bcap =
+            cap - (u8len(&pfx) as isize) - (u8len(&sfx) as isize) - if !blocks.is_empty() { 2 } else { 0 };
         if bcap <= 16 {
             break;
         }
@@ -340,8 +338,9 @@ pub fn build_message(
             String::new()
         };
         let b3 = if !all_ws.is_empty() {
-            (((b as f64) * 0.45) as isize)
-                .max(b - (u8len(&s4_full) as isize) - if !s4_full.is_empty() { 2 } else { 0 })
+            (((b as f64) * 0.45) as isize).max(
+                b - (u8len(&s4_full) as isize) - if !s4_full.is_empty() { 2 } else { 0 },
+            )
         } else {
             b
         };

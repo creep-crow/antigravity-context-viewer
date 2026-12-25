@@ -8,11 +8,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const {
-  CdpClient,
-  findBrowserExecutable,
-  waitForPageReady
-} = require('./host-settings-browser-fixture');
+const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 
@@ -481,11 +477,7 @@ async function launchChromiumFixture(t) {
     return null;
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pro3189-sliders-'));
-  t.after(() => {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
-  });
+  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
 
   const html = buildFixtureHtml();
   const routes = {
@@ -506,40 +498,31 @@ async function launchChromiumFixture(t) {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
-  t.after(() => {
-    server.close();
-    server.closeAllConnections();
-  });
+  t.after(() => { server.close(); server.closeAllConnections(); });
 
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const proc = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-background-networking',
-      '--disable-extensions',
-      '--disable-sync',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${tmpDir}`,
-      '--window-size=1360,920',
-      `${origin}/`
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  );
+  const proc = spawn(browser, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--disable-sync',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${tmpDir}`,
+    '--window-size=1360,920',
+    `${origin}/`
+  ], { stdio: 'ignore', windowsHide: true });
 
   let launchError = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
-  proc.on('error', (err) => {
-    launchError = err;
-  });
+  proc.on('error', (err) => { launchError = err; });
 
   let cdp = null;
   t.after(async () => {
     if (cdp) {
-      await Promise.race([closed, cdp.send('Browser.close').catch(() => {}), delay(600)]);
+      await Promise.race([closed, cdp.send('Browser.close').catch(() => { }), delay(600)]);
       cdp.close();
       await Promise.race([closed, delay(1000)]);
     }
@@ -552,16 +535,12 @@ async function launchChromiumFixture(t) {
     if (launchError) throw launchError;
     await delay(75);
     try {
-      const port = Number(
-        fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-      );
+      const port = Number(fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
       if (!port) continue;
-      const tabs = await (
-        await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })
-      ).json();
+      const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
       const tab = tabs.find((entry) => entry.type === 'page' && entry.url === `${origin}/`);
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch {}
+    } catch { }
   }
   if (!cdp) throw new Error('Chromium did not load PRO-3189 sliders fixture');
 
@@ -569,17 +548,9 @@ async function launchChromiumFixture(t) {
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   try {
-    await waitForPageReady(
-      cdp,
-      'document.body?.dataset.fixture === "ready" && document.readyState === "complete"',
-      10000
-    );
+    await waitForPageReady(cdp, 'document.body?.dataset.fixture === "ready" && document.readyState === "complete"', 10000);
   } catch (err) {
-    const diag = await cdp
-      .evaluate(
-        `({ readyState: document.readyState, fixture: document.body?.dataset?.fixture, errors: window.__pro3189Errors || [], hasInsights: typeof window.AGInsightsAndViews, hasHeatmap: typeof window.renderProfileHeatmapInto, hasSpeed: typeof window.AGModelSpeedCompare })`
-      )
-      .catch(() => ({}));
+    const diag = await cdp.evaluate(`({ readyState: document.readyState, fixture: document.body?.dataset?.fixture, errors: window.__pro3189Errors || [], hasInsights: typeof window.AGInsightsAndViews, hasHeatmap: typeof window.renderProfileHeatmapInto, hasSpeed: typeof window.AGModelSpeedCompare })`).catch(() => ({}));
     throw new Error(`${err.message} | diag=${JSON.stringify(diag)}`);
   }
   return { cdp };
@@ -590,21 +561,10 @@ function assertAuditReport(report, label, { isDark }) {
   for (const seg of report.segReports) {
     assert.ok(seg.buttons.length >= 2, `[${label}] 分段容器 ${seg.className} 应至少包含 2 个按钮`);
     if (seg.hasMagneticActive === 'true') {
-      assert.equal(
-        seg.gliderReady,
-        'true',
-        `[${label}] 离线挂载补测后 ${seg.className} 首帧无需悬停即应标记 data-glider-ready="true"`
-      );
+      assert.equal(seg.gliderReady, 'true', `[${label}] 离线挂载补测后 ${seg.className} 首帧无需悬停即应标记 data-glider-ready="true"`);
       assert.ok(seg.activePill, `[${label}] ${seg.className} 必须存在 .ag-seg-active-pill`);
-      assert.equal(
-        seg.activePill.opacity,
-        '1',
-        `[${label}] ${seg.className} .ag-seg-active-pill 首帧 opacity 必须为 1`
-      );
-      assert.ok(
-        seg.activePill.width > 10 && seg.activePill.height > 10,
-        `[${label}] ${seg.className} .ag-seg-active-pill 宽高必须 > 10 (${JSON.stringify(seg.activePill)})`
-      );
+      assert.equal(seg.activePill.opacity, '1', `[${label}] ${seg.className} .ag-seg-active-pill 首帧 opacity 必须为 1`);
+      assert.ok(seg.activePill.width > 10 && seg.activePill.height > 10, `[${label}] ${seg.className} .ag-seg-active-pill 宽高必须 > 10 (${JSON.stringify(seg.activePill)})`);
       if (isDark) {
         assert.notEqual(
           seg.activePill.backgroundColor,
@@ -647,35 +607,32 @@ function assertAuditReport(report, label, { isDark }) {
   }
 }
 
-test(
-  'PRO-3189 真实 Headless Chromium：极端宿主深黑按钮样式污染下，上下文汇总页 + 个人主页全部分段滑块与按钮高对比可见、零未选中黑框、首帧无需悬停滑块就位',
-  { timeout: 60000 },
-  async (t) => {
-    const ctx = await launchChromiumFixture(t);
-    if (!ctx) return;
-    const { cdp } = ctx;
+test('PRO-3189 真实 Headless Chromium：极端宿主深黑按钮样式污染下，上下文汇总页 + 个人主页全部分段滑块与按钮高对比可见、零未选中黑框、首帧无需悬停滑块就位', { timeout: 60000 }, async (t) => {
+  const ctx = await launchChromiumFixture(t);
+  if (!ctx) return;
+  const { cdp } = ctx;
 
-    const insightsDark = await cdp.evaluate(`(async () => {
+  const insightsDark = await cdp.evaluate(`(async () => {
     window.__pro3189.setTheme('dark');
     window.__pro3189.ctrl.openContextDetails();
     await window.__pro3189.waitFrames(4);
     return window.__pro3189.auditContainer('#ag-context-insights-page');
   })()`);
-    assertAuditReport(insightsDark, 'Insights-Dark-Overview', { isDark: true });
-    assert.ok(
-      insightsDark.segReports.some((s) => s.className.includes('ag-ci-top-tabs')),
-      '必须覆盖 .ag-ci-top-tabs 顶栏双标签滑块'
-    );
-    assert.ok(
-      insightsDark.segReports.some((s) => s.className.includes('ag-ci-range-seg')),
-      '必须覆盖日期范围分段滑块'
-    );
-    assert.ok(
-      insightsDark.segReports.some((s) => s.className.includes('ag-ci-source-seg')),
-      '必须覆盖来源筛选分段滑块'
-    );
+  assertAuditReport(insightsDark, 'Insights-Dark-Overview', { isDark: true });
+  assert.ok(
+    insightsDark.segReports.some((s) => s.className.includes('ag-ci-top-tabs')),
+    '必须覆盖 .ag-ci-top-tabs 顶栏双标签滑块'
+  );
+  assert.ok(
+    insightsDark.segReports.some((s) => s.className.includes('ag-ci-range-seg')),
+    '必须覆盖日期范围分段滑块'
+  );
+  assert.ok(
+    insightsDark.segReports.some((s) => s.className.includes('ag-ci-source-seg')),
+    '必须覆盖来源筛选分段滑块'
+  );
 
-    const insightsCompare = await cdp.evaluate(`(async () => {
+  const insightsCompare = await cdp.evaluate(`(async () => {
     const compareBtn = document.querySelector('#ag-context-insights-page .ag-ci-top-tab[data-ag-ci-tab="compare"]');
     compareBtn.click();
     await window.__pro3189.waitFrames(5);
@@ -686,10 +643,10 @@ test(
     const backAudit = window.__pro3189.auditContainer('#ag-context-insights-page');
     return { compareAudit, backAudit };
   })()`);
-    assertAuditReport(insightsCompare.compareAudit, 'Insights-Dark-Compare', { isDark: true });
-    assertAuditReport(insightsCompare.backAudit, 'Insights-Dark-BackToOverview', { isDark: true });
+  assertAuditReport(insightsCompare.compareAudit, 'Insights-Dark-Compare', { isDark: true });
+  assertAuditReport(insightsCompare.backAudit, 'Insights-Dark-BackToOverview', { isDark: true });
 
-    const profileDark = await cdp.evaluate(`(async () => {
+  const profileDark = await cdp.evaluate(`(async () => {
     window.__pro3189.ctrl.openProfileHome({ subtab: 'tokens' });
     await window.__pro3189.waitFrames(5);
     // 打开色阶自定义抽屉以一并验收 .om-hm-preset-btn 预设按钮抗污染
@@ -698,27 +655,25 @@ test(
     await window.__pro3189.waitFrames(3);
     return window.__pro3189.auditContainer('#ag-profile-home-page');
   })()`);
-    assertAuditReport(profileDark, 'Profile-Dark', { isDark: true });
-    assert.ok(
-      profileDark.segReports.some(
-        (s) => s.className.includes('ag-ph-seg') && s.buttons.length >= 6
-      ),
-      '必须覆盖个人主页 7 大子标签滑块'
-    );
-    assert.ok(
-      profileDark.segReports.some((s) => s.className.includes('om-hm-ranges')),
-      '必须覆盖热力图周期滑块 [每天 | 每周 | 每月 | 今年 | 累计总量]'
-    );
-    assert.ok(
-      profileDark.segReports.some((s) => s.className.includes('om-v-subbar-pills')),
-      '必须覆盖 5 个可视化子视图滑块'
-    );
-    assert.ok(
-      profileDark.actionReports.some((a) => a.className.includes('om-hm-preset-btn')),
-      '必须覆盖热力图预设按钮 .om-hm-preset-btn'
-    );
+  assertAuditReport(profileDark, 'Profile-Dark', { isDark: true });
+  assert.ok(
+    profileDark.segReports.some((s) => s.className.includes('ag-ph-seg') && s.buttons.length >= 6),
+    '必须覆盖个人主页 7 大子标签滑块'
+  );
+  assert.ok(
+    profileDark.segReports.some((s) => s.className.includes('om-hm-ranges')),
+    '必须覆盖热力图周期滑块 [每天 | 每周 | 每月 | 今年 | 累计总量]'
+  );
+  assert.ok(
+    profileDark.segReports.some((s) => s.className.includes('om-v-subbar-pills')),
+    '必须覆盖 5 个可视化子视图滑块'
+  );
+  assert.ok(
+    profileDark.actionReports.some((a) => a.className.includes('om-hm-preset-btn')),
+    '必须覆盖热力图预设按钮 .om-hm-preset-btn'
+  );
 
-    const hoverScrollCheck = await cdp.evaluate(`(async () => {
+  const hoverScrollCheck = await cdp.evaluate(`(async () => {
     const seg = document.querySelector('#ag-profile-home-page [data-om-ph-subtabs="true"]');
     const btns = Array.from(seg.querySelectorAll('.ag-ph-seg-btn'));
     const lastBtn = btns[btns.length - 1];
@@ -747,33 +702,19 @@ test(
       afterScrollW
     };
   })()`);
-    assert.equal(
-      hoverScrollCheck.duringAttr,
-      'true',
-      '悬停时 .ag-seg-hover-pill 应标记 data-hover-active="true"'
-    );
-    assert.ok(
-      hoverScrollCheck.duringWidth > 10,
-      `悬停时 .ag-seg-hover-pill 宽度应 > 10，实测 ${hoverScrollCheck.duringWidth}`
-    );
-    assert.ok(
-      hoverScrollCheck.duringOpacity >= 0.95,
-      `悬停时 .ag-seg-hover-pill 应显现，实测 opacity=${hoverScrollCheck.duringOpacity}`
-    );
-    assert.equal(
-      hoverScrollCheck.afterAttr,
-      'false',
-      'hideHover 后应标记 data-hover-active="false"'
-    );
-    assert.equal(hoverScrollCheck.afterWidth, 0, 'hideHover 后悬停胶囊宽度必须归零');
-    assert.equal(hoverScrollCheck.afterHeight, 0, 'hideHover 后悬停胶囊高度必须归零');
-    assert.equal(hoverScrollCheck.afterOpacity, 0, 'hideHover 后悬停胶囊 opacity 必须为 0');
-    assert.ok(
-      hoverScrollCheck.afterScrollW <= hoverScrollCheck.baseScrollW + 1,
-      `hideHover 后不得撑大容器 scrollWidth (base=${hoverScrollCheck.baseScrollW}, after=${hoverScrollCheck.afterScrollW})`
-    );
+  assert.equal(hoverScrollCheck.duringAttr, 'true', '悬停时 .ag-seg-hover-pill 应标记 data-hover-active="true"');
+  assert.ok(hoverScrollCheck.duringWidth > 10, `悬停时 .ag-seg-hover-pill 宽度应 > 10，实测 ${hoverScrollCheck.duringWidth}`);
+  assert.ok(hoverScrollCheck.duringOpacity >= 0.95, `悬停时 .ag-seg-hover-pill 应显现，实测 opacity=${hoverScrollCheck.duringOpacity}`);
+  assert.equal(hoverScrollCheck.afterAttr, 'false', 'hideHover 后应标记 data-hover-active="false"');
+  assert.equal(hoverScrollCheck.afterWidth, 0, 'hideHover 后悬停胶囊宽度必须归零');
+  assert.equal(hoverScrollCheck.afterHeight, 0, 'hideHover 后悬停胶囊高度必须归零');
+  assert.equal(hoverScrollCheck.afterOpacity, 0, 'hideHover 后悬停胶囊 opacity 必须为 0');
+  assert.ok(
+    hoverScrollCheck.afterScrollW <= hoverScrollCheck.baseScrollW + 1,
+    `hideHover 后不得撑大容器 scrollWidth (base=${hoverScrollCheck.baseScrollW}, after=${hoverScrollCheck.afterScrollW})`
+  );
 
-    const multiThemeAudit = await cdp.evaluate(`(async () => {
+  const multiThemeAudit = await cdp.evaluate(`(async () => {
     window.__pro3189.setTheme('light');
     await new Promise((r) => setTimeout(r, 240));
     await window.__pro3189.waitFrames(3);
@@ -791,8 +732,7 @@ test(
     const insightsLight = window.__pro3189.auditContainer('#ag-context-insights-page');
     return { profileLight, profilePurple, insightsLight };
   })()`);
-    assertAuditReport(multiThemeAudit.profileLight, 'Profile-Light', { isDark: false });
-    assertAuditReport(multiThemeAudit.profilePurple, 'Profile-Purple', { isDark: true });
-    assertAuditReport(multiThemeAudit.insightsLight, 'Insights-Light', { isDark: false });
-  }
-);
+  assertAuditReport(multiThemeAudit.profileLight, 'Profile-Light', { isDark: false });
+  assertAuditReport(multiThemeAudit.profilePurple, 'Profile-Purple', { isDark: true });
+  assertAuditReport(multiThemeAudit.insightsLight, 'Insights-Light', { isDark: false });
+});

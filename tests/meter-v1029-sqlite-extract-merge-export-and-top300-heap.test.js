@@ -71,29 +71,15 @@ test('切片8-1: SQLite 落库免疫 stepIndex null/空串/false 变 0，且 tim
 
     const db = new DatabaseSync(storage.getPricingLedgerSqlitePath(ledgerPath), { readOnly: true });
     try {
-      const rows = db
-        .prepare('SELECT call_key, step_index, timestamp FROM calls ORDER BY call_key')
-        .all();
+      const rows = db.prepare('SELECT call_key, step_index, timestamp FROM calls ORDER BY call_key').all();
       const byKey = Object.fromEntries(rows.map((r) => [r.call_key, r]));
       assert.equal(byKey.c_step0_real.step_index, 0);
-      assert.equal(
-        byKey.c_step_null.step_index,
-        null,
-        'stepIndex: null 不得被 Number(null)===0 落库为 0'
-      );
+      assert.equal(byKey.c_step_null.step_index, null, 'stepIndex: null 不得被 Number(null)===0 落库为 0');
       assert.equal(byKey.c_step_empty.step_index, null, 'stepIndex: "" 不得落库为 0');
       assert.equal(byKey.c_step_false.step_index, null, 'stepIndex: false 不得落库为 0');
       assert.equal(byKey.c_step0_real.timestamp, realMs, 'timestamp: "" 必须回退读取 timestampMs');
-      assert.equal(
-        byKey.c_step_null.timestamp,
-        secTs * 1000,
-        'timestamp: 0 必须回退读取 10 位秒级 tsMs 并转毫秒'
-      );
-      assert.equal(
-        byKey.c_step_empty.timestamp,
-        realMs + 5000,
-        'timestamp: false 必须回退读取 recordedAtMs'
-      );
+      assert.equal(byKey.c_step_null.timestamp, secTs * 1000, 'timestamp: 0 必须回退读取 10 位秒级 tsMs 并转毫秒');
+      assert.equal(byKey.c_step_empty.timestamp, realMs + 5000, 'timestamp: false 必须回退读取 recordedAtMs');
     } finally {
       db.close();
     }
@@ -119,63 +105,57 @@ test('切片8-2: 外部 JSON 同步升级未归属记录并清理 unattributedRe
     const oldMs = Date.parse('2026-01-10T10:00:00Z');
     const hotMs = Date.parse('2026-12-14T10:00:00Z');
 
-    fs.writeFileSync(
-      ledgerPath,
-      JSON.stringify({
-        version: '1.0.0',
-        updatedAt: '2026-12-14T10:00:00Z',
-        calls: {
-          c_old: {
-            callId: 'c_old',
-            date: '2026-01-10',
-            timestamp: oldMs,
-            source: 'desktop',
-            model: 'gemini-4-hydrogen',
-            inputTokens: 1000,
-            outputTokens: 200,
-            totalTokens: 1200
-          },
-          c_hot_upgrade: {
-            callId: 'c_hot_upgrade',
-            date: '2026-12-14',
-            timestamp: hotMs,
-            source: 'desktop',
-            model: 'claude-opus-5-5',
-            inputTokens: 500,
-            outputTokens: 100,
-            totalTokens: 600,
-            accountAttributionConfidence: 'unattributed',
-            unattributedReason: 'before_account_tracking'
-          }
+    fs.writeFileSync(ledgerPath, JSON.stringify({
+      version: '1.0.0',
+      updatedAt: '2026-12-14T10:00:00Z',
+      calls: {
+        c_old: {
+          callId: 'c_old',
+          date: '2026-01-10',
+          timestamp: oldMs,
+          source: 'desktop',
+          model: 'gemini-4-hydrogen',
+          inputTokens: 1000,
+          outputTokens: 200,
+          totalTokens: 1200
+        },
+        c_hot_upgrade: {
+          callId: 'c_hot_upgrade',
+          date: '2026-12-14',
+          timestamp: hotMs,
+          source: 'desktop',
+          model: 'claude-opus-5-5',
+          inputTokens: 500,
+          outputTokens: 100,
+          totalTokens: 600,
+          accountAttributionConfidence: 'unattributed',
+          unattributedReason: 'before_account_tracking'
         }
-      })
-    );
+      }
+    }));
 
     const mig = storage.ensureSqliteLedgerMigratedSync(ledgerPath, { force: true });
     assert.equal(mig.ok, true);
 
-    fs.writeFileSync(
-      ledgerPath,
-      JSON.stringify({
-        version: '1.0.0',
-        updatedAt: '2026-12-14T10:05:00Z',
-        calls: {
-          c_hot_upgrade: {
-            callId: 'c_hot_upgrade',
-            date: '2026-12-14',
-            timestamp: hotMs,
-            source: 'desktop',
-            model: 'claude-opus-5-5',
-            inputTokens: 500,
-            outputTokens: 100,
-            totalTokens: 600,
-            accountScopeKey: scopeA,
-            accountAttributionConfidence: 'explicit_account_email',
-            attributionRepairVersion: 'elv89-v3'
-          }
+    fs.writeFileSync(ledgerPath, JSON.stringify({
+      version: '1.0.0',
+      updatedAt: '2026-12-14T10:05:00Z',
+      calls: {
+        c_hot_upgrade: {
+          callId: 'c_hot_upgrade',
+          date: '2026-12-14',
+          timestamp: hotMs,
+          source: 'desktop',
+          model: 'claude-opus-5-5',
+          inputTokens: 500,
+          outputTokens: 100,
+          totalTokens: 600,
+          accountScopeKey: scopeA,
+          accountAttributionConfidence: 'explicit_account_email',
+          attributionRepairVersion: 'elv89-v3'
         }
-      })
-    );
+      }
+    }));
     const futureTime = new Date(Date.now() + 3000);
     fs.utimesSync(ledgerPath, futureTime, futureTime);
 
@@ -184,16 +164,8 @@ test('切片8-2: 外部 JSON 同步升级未归属记录并清理 unattributedRe
     const afterUpgrade = storage.readSqliteLedgerAllSync(ledgerPath);
     const upgraded = afterUpgrade.calls.c_hot_upgrade;
     assert.equal(upgraded.accountScopeKey, scopeA);
-    assert.equal(
-      upgraded.accountAttributionConfidence,
-      'explicit_account_email',
-      '外部归属修复必须覆盖旧的 unattributed 置信度'
-    );
-    assert.equal(
-      Object.prototype.hasOwnProperty.call(upgraded, 'unattributedReason'),
-      false,
-      '升级为已归属后必须清除过时的 unattributedReason'
-    );
+    assert.equal(upgraded.accountAttributionConfidence, 'explicit_account_email', '外部归属修复必须覆盖旧的 unattributed 置信度');
+    assert.equal(Object.prototype.hasOwnProperty.call(upgraded, 'unattributedReason'), false, '升级为已归属后必须清除过时的 unattributedReason');
 
     const arch = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, {
       retentionDays: 90,
@@ -210,9 +182,7 @@ test('切片8-2: 外部 JSON 同步升级未归属记录并清理 unattributedRe
     const hotJson = JSON.parse(fs.readFileSync(exportHotOnlyPath, 'utf8'));
     assert.deepEqual(Object.keys(hotJson.calls), ['c_hot_upgrade']);
 
-    const expAll = storage.exportSqliteLedgerToJsonSync(ledgerPath, exportAllPath, {
-      includeColdArchive: true
-    });
+    const expAll = storage.exportSqliteLedgerToJsonSync(ledgerPath, exportAllPath, { includeColdArchive: true });
     assert.equal(expAll.ok, true);
     assert.equal(expAll.hotWritten, 1);
     assert.equal(expAll.coldWritten, 1);
@@ -250,12 +220,12 @@ test('切片8-3: 大账本 Top-300 最小堆精确排序、大写 CLI/IDE 归一
         callId,
         cascadeId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
         stepIndex: idx,
-        source: isTopNewest ? 'CLI' : isSecondNewest ? 'IDE' : idx % 2 === 0 ? 'CLI' : 'cli',
+        source: isTopNewest ? 'CLI' : (isSecondNewest ? 'IDE' : (idx % 2 === 0 ? 'CLI' : 'cli')),
         model: 'claude-opus-5-5',
         modelLabel: 'Claude Opus 5.5',
         inputTokens: 1000,
         cacheReadTokens: 500,
-        cacheCreationInputTokens: isTopNewest ? '' : isSecondNewest ? false : 0,
+        cacheCreationInputTokens: isTopNewest ? '' : (isSecondNewest ? false : 0),
         outputTokens: 100,
         totalTokens: 1600,
         date: todayKey,
@@ -299,11 +269,7 @@ test('切片8-3: 大账本 Top-300 最小堆精确排序、大写 CLI/IDE 归一
     assert.ok(newest.costUSD > 0, 'isPriced:true 但 costUSD:null 必须重新按价目计算正费用');
 
     const cliBuckets = history.speedMissingCallBuckets.filter((b) => b.source === 'cli');
-    assert.equal(
-      cliBuckets.length,
-      1,
-      '大小写混杂的 accountScopeKey 与 CLI/cli 必须合并为单个 speedMissingCallBucket'
-    );
+    assert.equal(cliBuckets.length, 1, '大小写混杂的 accountScopeKey 与 CLI/cli 必须合并为单个 speedMissingCallBucket');
     assert.equal(cliBuckets[0].accountScopeKey, scopeLower);
     assert.equal(cliBuckets[0].count, 419);
   } finally {

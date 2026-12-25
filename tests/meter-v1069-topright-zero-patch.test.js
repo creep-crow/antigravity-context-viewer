@@ -28,9 +28,7 @@ function findBrowserExecutable() {
     '/usr/bin/chromium'
   ].filter(Boolean);
   for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
+    try { if (fs.existsSync(p)) return p; } catch { }
   }
   return null;
 }
@@ -53,7 +51,7 @@ async function waitForJson(url, timeoutMs = 15000) {
     try {
       const res = await fetch(url);
       if (res.ok) return await res.json();
-    } catch {}
+    } catch { }
     await new Promise((r) => setTimeout(r, 120));
   }
   throw new Error(`Timeout waiting for ${url}`);
@@ -77,12 +75,10 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -91,23 +87,13 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 function decodePng(buf) {
@@ -136,7 +122,7 @@ function decodePng(buf) {
     }
   }
   assert.equal(bitDepth, 8, `仅支持 8-bit PNG，实际=${bitDepth}`);
-  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  const bpp = colorType === 6 ? 4 : (colorType === 2 ? 3 : 0);
   assert.ok(bpp === 3 || bpp === 4, `仅支持 RGB/RGBA PNG，实际 colorType=${colorType}`);
   const raw = zlib.inflateSync(Buffer.concat(idatChunks));
   const stride = width * bpp;
@@ -158,7 +144,7 @@ function decodePng(buf) {
       const cur = raw[srcOff + x];
       const a = x >= bpp ? pixels[dstOff + x - bpp] : 0;
       const b = y > 0 ? pixels[dstOff - stride + x] : 0;
-      const c = x >= bpp && y > 0 ? pixels[dstOff - stride + x - bpp] : 0;
+      const c = (x >= bpp && y > 0) ? pixels[dstOff - stride + x - bpp] : 0;
       let val = cur;
       if (f === 1) val = (cur + a) & 0xff;
       else if (f === 2) val = (cur + b) & 0xff;
@@ -184,10 +170,7 @@ function rgbMaxDiff(a, b) {
 }
 
 test('1. 源码与打包产物契约：全状态零门控外层透明规则 + 常态按钮规则保留悬停/聚焦/激活 + 外层壳标记与卸载清理', () => {
-  for (const [label, src] of [
-    ['src/renderer/main.js', MAIN_SRC],
-    ['lib/meter-renderer.js', BUNDLE_SRC]
-  ]) {
+  for (const [label, src] of [['src/renderer/main.js', MAIN_SRC], ['lib/meter-renderer.js', BUNDLE_SRC]]) {
     assert.match(
       src,
       /'\[data-testid="window-controls-reserve"\],\[data-testid="custom-window-controls"\],\.window-controls,\.window-controls-container,\[data-ag-top-ctrl-wrap="true"\],html\.ag-dynbg-active \[data-side-panel-strip\]\{background:transparent !important;background-color:transparent !important;background-image:none !important;border-color:transparent !important;box-shadow:none !important;\}'/,
@@ -208,21 +191,9 @@ test('1. 源码与打包产物契约：全状态零门控外层透明规则 + �
       /\[data-ag-top-ctrl-wrap="true"\] > button:not\(:hover\):not\(:active\):not\(:focus-visible\):not\(\[aria-pressed="true"\]\):not\(\[data-state="open"\]\)/,
       `${label} 必须覆盖外层标记壳直属按钮的常态透明`
     );
-    assert.match(
-      src,
-      /function markHostTopRightControlWrappers\(/,
-      `${label} 必须定义 markHostTopRightControlWrappers`
-    );
-    assert.match(
-      src,
-      /function clearHostTopRightControlWrappers\(/,
-      `${label} 必须定义 clearHostTopRightControlWrappers`
-    );
-    assert.match(
-      src,
-      /function scheduleMarkHostTopRightControlWrappers\(/,
-      `${label} 必须定义 scheduleMarkHostTopRightControlWrappers`
-    );
+    assert.match(src, /function markHostTopRightControlWrappers\(/, `${label} 必须定义 markHostTopRightControlWrappers`);
+    assert.match(src, /function clearHostTopRightControlWrappers\(/, `${label} 必须定义 clearHostTopRightControlWrappers`);
+    assert.match(src, /function scheduleMarkHostTopRightControlWrappers\(/, `${label} 必须定义 scheduleMarkHostTopRightControlWrappers`);
   }
 });
 
@@ -241,9 +212,7 @@ function buildFixtureHtml({
   const htmlAttrs = [
     `class="${themeClass}${thinkingDynBg ? ' ag-dynbg-active ag-dynbg-thinking' : ''}"`,
     auxOpen ? 'data-ag-aux-panel-open="true"' : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
+  ].filter(Boolean).join(' ');
 
   const wcoMarkup = ariaOnlyWco
     ? `<div id="wco-outer-shell" class="wco-outer-shell">
@@ -431,20 +400,16 @@ async function withHeadlessChrome(fn) {
   if (!browserBin) return null;
   const debugPort = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1069-topright-'));
-  const proc = spawn(
-    browserBin,
-    [
-      '--headless=new',
-      '--disable-gpu-sandbox',
-      '--no-sandbox',
-      '--disable-background-timer-throttling',
-      '--window-size=1280,720',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      'about:blank'
-    ],
-    { stdio: 'ignore' }
-  );
+  const proc = spawn(browserBin, [
+    '--headless=new',
+    '--disable-gpu-sandbox',
+    '--no-sandbox',
+    '--disable-background-timer-throttling',
+    '--window-size=1280,720',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ], { stdio: 'ignore' });
   let cdp = null;
   try {
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`);
@@ -460,15 +425,9 @@ async function withHeadlessChrome(fn) {
     await cdp.send('Page.enable');
     return await fn(cdp);
   } finally {
-    try {
-      cdp?.close();
-    } catch {}
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { cdp?.close(); } catch { }
+    try { proc.kill(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 }
 
@@ -522,15 +481,7 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
       return;
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(
-      buildFixtureHtml({
-        themeClass: 'dark',
-        titlebarBg: '#18181a',
-        patchBg: '#28292e',
-        auxOpen: false,
-        thinkingDynBg: false
-      })
-    );
+    res.end(buildFixtureHtml({ themeClass: 'dark', titlebarBg: '#18181a', patchBg: '#28292e', auxOpen: false, thinkingDynBg: false }));
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
@@ -603,11 +554,7 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
       assert.equal(domState.dialogWrapAttr, null, '弹窗内关闭按钮外壳严禁被误标');
       assert.equal(domState.sidebarWrapAttr, null, '左侧栏内按钮外壳严禁被误标');
       assert.equal(domState.roundPillAttr, null, '大圆角胶囊容器严禁被误剥');
-      assert.equal(
-        domState.openIdeBg,
-        'rgb(35, 36, 41)',
-        '“打开 IDE ⌄”按钮原生底色必须 100% 完好保留'
-      );
+      assert.equal(domState.openIdeBg, 'rgb(35, 36, 41)', '“打开 IDE ⌄”按钮原生底色必须 100% 完好保留');
       assert.equal(domState.auxOuterBg, 'rgba(0, 0, 0, 0)');
       assert.equal(domState.auxInnerBg, 'rgba(0, 0, 0, 0)');
       assert.equal(domState.btnAuxBg, 'rgba(0, 0, 0, 0)');
@@ -617,16 +564,8 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
       assert.equal(domState.btnCloseBg, 'rgba(0, 0, 0, 0)');
 
       const afterPx = await sampleScenePixels(cdp);
-      assert.equal(
-        rgbMaxDiff(afterPx.baseRgb, afterPx.auxWrapRgb),
-        0,
-        `常规深色态 [◫] 外壳像素 RGB 差值必须为 0: base=${afterPx.baseRgb} aux=${afterPx.auxWrapRgb}`
-      );
-      assert.equal(
-        rgbMaxDiff(afterPx.baseRgb, afterPx.wcoWrapRgb),
-        0,
-        `常规深色态 — ❐ × 外壳像素 RGB 差值必须为 0: base=${afterPx.baseRgb} wco=${afterPx.wcoWrapRgb}`
-      );
+      assert.equal(rgbMaxDiff(afterPx.baseRgb, afterPx.auxWrapRgb), 0, `常规深色态 [◫] 外壳像素 RGB 差值必须为 0: base=${afterPx.baseRgb} aux=${afterPx.auxWrapRgb}`);
+      assert.equal(rgbMaxDiff(afterPx.baseRgb, afterPx.wcoWrapRgb), 0, `常规深色态 — ❐ × 外壳像素 RGB 差值必须为 0: base=${afterPx.baseRgb} wco=${afterPx.wcoWrapRgb}`);
 
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mouseMoved',
@@ -634,14 +573,8 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
         y: Math.round(afterPx.rects.btnMin.top + afterPx.rects.btnMin.height / 2)
       });
       await new Promise((r) => setTimeout(r, 80));
-      const hoverMinBg = await cdp.eval(
-        `getComputedStyle(document.getElementById('btn-min')).backgroundColor`
-      );
-      assert.notEqual(
-        hoverMinBg,
-        'rgba(0, 0, 0, 0)',
-        `悬停 — 按钮必须保留原生悬停底色，实际=${hoverMinBg}`
-      );
+      const hoverMinBg = await cdp.eval(`getComputedStyle(document.getElementById('btn-min')).backgroundColor`);
+      assert.notEqual(hoverMinBg, 'rgba(0, 0, 0, 0)', `悬停 — 按钮必须保留原生悬停底色，实际=${hoverMinBg}`);
 
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mouseMoved',
@@ -653,22 +586,10 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
         const cs = getComputedStyle(document.getElementById('btn-close'));
         return { bg: cs.backgroundColor, color: cs.color };
       })()`);
-      assert.equal(
-        hoverCloseStyle.bg,
-        'rgb(232, 17, 35)',
-        `悬停 × 按钮必须保留 #e81123 原生红底，实际=${hoverCloseStyle.bg}`
-      );
-      assert.equal(
-        hoverCloseStyle.color,
-        'rgb(255, 255, 255)',
-        `悬停 × 按钮文字必须为白色，实际=${hoverCloseStyle.color}`
-      );
+      assert.equal(hoverCloseStyle.bg, 'rgb(232, 17, 35)', `悬停 × 按钮必须保留 #e81123 原生红底，实际=${hoverCloseStyle.bg}`);
+      assert.equal(hoverCloseStyle.color, 'rgb(255, 255, 255)', `悬停 × 按钮文字必须为白色，实际=${hoverCloseStyle.color}`);
       const hoverClosePx = await sampleScenePixels(cdp);
-      assert.deepEqual(
-        hoverClosePx.closeCornerRgb,
-        [232, 17, 35],
-        '悬停 × 按钮实拍像素必须为 #e81123'
-      );
+      assert.deepEqual(hoverClosePx.closeCornerRgb, [232, 17, 35], '悬停 × 按钮实拍像素必须为 #e81123');
 
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 10, y: 10 });
       await new Promise((r) => setTimeout(r, 60));
@@ -705,23 +626,13 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
         remainIds: Array.from(document.querySelectorAll('[data-ag-top-ctrl-wrap]')).map((n) => n.id || n.className),
         remainStyle: Boolean(document.getElementById('ag-ws-host-workspace-styles'))
       })`);
-      assert.equal(
-        disposeDiag.hasDispose,
-        true,
-        `window.__AGContextMeter.dispose 必须存在: ${JSON.stringify(disposeDiag)}`
-      );
+      assert.equal(disposeDiag.hasDispose, true, `window.__AGContextMeter.dispose 必须存在: ${JSON.stringify(disposeDiag)}`);
       assert.equal(disposeDiag.err, null, `dispose() 不得抛出异常: ${disposeDiag.err}`);
-      assert.equal(
-        afterDispose.remainWrapCount,
-        0,
-        `卸载后必须清理全部 data-ag-top-ctrl-wrap 还原纯净 DOM: ${JSON.stringify(afterDispose)}`
-      );
+      assert.equal(afterDispose.remainWrapCount, 0, `卸载后必须清理全部 data-ag-top-ctrl-wrap 还原纯净 DOM: ${JSON.stringify(afterDispose)}`);
       assert.equal(afterDispose.remainStyle, false, '卸载后必须移除工作区样式表');
     });
   } finally {
-    try {
-      server.close();
-    } catch {}
+    try { server.close(); } catch { }
   }
 });
 
@@ -733,48 +644,15 @@ test('3. 真实无头 Chromium (2x DPR): 浅色常规态 / Nord 自定义主题 
   const cases = [
     {
       name: '常规浅色侧栏收起态',
-      opts: {
-        themeClass: 'light',
-        titlebarBg: '#ffffff',
-        patchBg: '#eaebef',
-        ideBtnBg: '#f3f4f6',
-        fg: '#18181b',
-        hoverBg: 'rgba(0,0,0,0.08)',
-        sidebarBg: '#f4f4f5',
-        auxOpen: false,
-        thinkingDynBg: false,
-        ariaOnlyWco: true
-      }
+      opts: { themeClass: 'light', titlebarBg: '#ffffff', patchBg: '#eaebef', ideBtnBg: '#f3f4f6', fg: '#18181b', hoverBg: 'rgba(0,0,0,0.08)', sidebarBg: '#f4f4f5', auxOpen: false, thinkingDynBg: false, ariaOnlyWco: true }
     },
     {
       name: 'Nord 自定义深蓝灰主题态',
-      opts: {
-        themeClass: 'dark',
-        titlebarBg: '#2e3440',
-        patchBg: '#3b4252',
-        ideBtnBg: '#3b4252',
-        fg: '#eceff4',
-        hoverBg: 'rgba(236,239,244,0.12)',
-        sidebarBg: '#272c36',
-        auxOpen: false,
-        thinkingDynBg: false,
-        ariaOnlyWco: false
-      }
+      opts: { themeClass: 'dark', titlebarBg: '#2e3440', patchBg: '#3b4252', ideBtnBg: '#3b4252', fg: '#eceff4', hoverBg: 'rgba(236,239,244,0.12)', sidebarBg: '#272c36', auxOpen: false, thinkingDynBg: false, ariaOnlyWco: false }
     },
     {
       name: '右侧辅助栏展开 + 思考流光态',
-      opts: {
-        themeClass: 'dark',
-        titlebarBg: '#1b2436',
-        patchBg: '#2d3748',
-        ideBtnBg: '#263147',
-        fg: '#f1f5f9',
-        hoverBg: 'rgba(255,255,255,0.12)',
-        sidebarBg: '#141a26',
-        auxOpen: true,
-        thinkingDynBg: true,
-        ariaOnlyWco: false
-      }
+      opts: { themeClass: 'dark', titlebarBg: '#1b2436', patchBg: '#2d3748', ideBtnBg: '#263147', fg: '#f1f5f9', hoverBg: 'rgba(255,255,255,0.12)', sidebarBg: '#141a26', auxOpen: true, thinkingDynBg: true, ariaOnlyWco: false }
     }
   ];
 
@@ -800,9 +678,7 @@ test('3. 真实无头 Chromium (2x DPR): 浅色常规态 / Nord 自定义主题 
     await withHeadlessChrome(async (cdp) => {
       for (const c of cases) {
         currentHtml = buildFixtureHtml(c.opts);
-        await cdp.send('Page.navigate', {
-          url: `http://127.0.0.1:${port}/?case=${encodeURIComponent(c.name)}`
-        });
+        await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/?case=${encodeURIComponent(c.name)}` });
         await new Promise((r) => setTimeout(r, 220));
         await cdp.eval(`new Promise((resolve, reject) => {
           const load = (src) => new Promise((ok, fail) => {
@@ -815,16 +691,8 @@ test('3. 真实无头 Chromium (2x DPR): 浅色常规态 / Nord 自定义主题 
           load('/meter-core.js').then(() => load('/bundle.js')).then(() => setTimeout(resolve, 260)).catch(reject);
         })`);
         const px = await sampleScenePixels(cdp);
-        assert.equal(
-          rgbMaxDiff(px.baseRgb, px.auxWrapRgb),
-          0,
-          `${c.name}: [◫] 外壳像素差值必须为 0 (base=${px.baseRgb}, aux=${px.auxWrapRgb})`
-        );
-        assert.equal(
-          rgbMaxDiff(px.baseRgb, px.wcoWrapRgb),
-          0,
-          `${c.name}: — ❐ × 外壳像素差值必须为 0 (base=${px.baseRgb}, wco=${px.wcoWrapRgb})`
-        );
+        assert.equal(rgbMaxDiff(px.baseRgb, px.auxWrapRgb), 0, `${c.name}: [◫] 外壳像素差值必须为 0 (base=${px.baseRgb}, aux=${px.auxWrapRgb})`);
+        assert.equal(rgbMaxDiff(px.baseRgb, px.wcoWrapRgb), 0, `${c.name}: — ❐ × 外壳像素差值必须为 0 (base=${px.baseRgb}, wco=${px.wcoWrapRgb})`);
         const ideBtnLayout = await cdp.eval(`(() => {
           const btn = document.getElementById('btn-open-ide');
           if (!btn) return null;
@@ -832,25 +700,12 @@ test('3. 真实无头 Chromium (2x DPR): 浅色常规态 / Nord 自定义主题 
           const r = btn.getBoundingClientRect();
           return { whiteSpace: cs.whiteSpace, flexShrink: cs.flexShrink, height: Math.round(r.height) };
         })()`);
-        assert.equal(
-          ideBtnLayout?.whiteSpace,
-          'nowrap',
-          `${c.name}: 常规态窄顶栏「打开 IDE ⌄」必须具备 white-space: nowrap 防折行保护`
-        );
-        assert.equal(
-          ideBtnLayout?.flexShrink,
-          '0',
-          `${c.name}: 常规态窄顶栏「打开 IDE ⌄」必须具备 flex-shrink: 0 防挤压`
-        );
-        assert.ok(
-          ideBtnLayout && ideBtnLayout.height <= 34,
-          `${c.name}: 「打开 IDE ⌄」按钮必须保持单行高度 (height=${ideBtnLayout?.height})`
-        );
+        assert.equal(ideBtnLayout?.whiteSpace, 'nowrap', `${c.name}: 常规态窄顶栏「打开 IDE ⌄」必须具备 white-space: nowrap 防折行保护`);
+        assert.equal(ideBtnLayout?.flexShrink, '0', `${c.name}: 常规态窄顶栏「打开 IDE ⌄」必须具备 flex-shrink: 0 防挤压`);
+        assert.ok(ideBtnLayout && ideBtnLayout.height <= 34, `${c.name}: 「打开 IDE ⌄」按钮必须保持单行高度 (height=${ideBtnLayout?.height})`);
       }
     });
   } finally {
-    try {
-      server.close();
-    } catch {}
+    try { server.close(); } catch { }
   }
 });

@@ -59,14 +59,9 @@ function createSelfSignedHostCert(hostname) {
   };
   const utc = (d) => {
     const pad = (n) => String(n).padStart(2, '0');
-    const str =
-      String(d.getUTCFullYear()).slice(-2) +
-      pad(d.getUTCMonth() + 1) +
-      pad(d.getUTCDate()) +
-      pad(d.getUTCHours()) +
-      pad(d.getUTCMinutes()) +
-      pad(d.getUTCSeconds()) +
-      'Z';
+    const str = String(d.getUTCFullYear()).slice(-2)
+      + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate())
+      + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
     return tlv(0x17, Buffer.from(str, 'ascii'));
   };
 
@@ -78,7 +73,7 @@ function createSelfSignedHostCert(hostname) {
   const sanExt = seq(oid([2, 5, 29, 17]), tlv(0x04, sanVal));
   const exts = tlv(0xa3, seq(sanExt));
   const serial = crypto.randomBytes(8);
-  serial[0] = serial[0] & 0x7f || 0x01;
+  serial[0] = (serial[0] & 0x7f) || 0x01;
 
   const tbs = seq(
     tlv(0xa0, intBuf(2)),
@@ -92,10 +87,7 @@ function createSelfSignedHostCert(hostname) {
   );
   const sig = crypto.sign('sha256', tbs, privateKey);
   const certDer = seq(tbs, sha256WithRsaAlg, bitStr(sig));
-  const b64 = certDer
-    .toString('base64')
-    .match(/.{1,64}/g)
-    .join('\n');
+  const b64 = certDer.toString('base64').match(/.{1,64}/g).join('\n');
   return {
     key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     cert: `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`
@@ -157,18 +149,12 @@ test('R20-03: writePrivateJsonAtomicSync writes 0o600 temp file with random suff
   assert.equal(writeRecords.length, 1);
   assert.notEqual(writeRecords[0].path, targetFile);
   assert.equal(path.dirname(writeRecords[0].path), tmpDir);
-  assert.match(
-    path.basename(writeRecords[0].path),
-    /^\.\.live-session\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/
-  );
+  assert.match(path.basename(writeRecords[0].path), /^\.\.live-session\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/);
   assert.equal(writeRecords[0].opts.mode, 0o600);
   assert.equal(chmodRecords.length, 1);
   assert.equal(chmodRecords[0].mode, 0o600);
   assert.equal(renameRecords.length, 3);
-  assert.deepEqual(JSON.parse(fs.readFileSync(targetFile, 'utf8')), {
-    pid: process.pid,
-    token: 'tok_secret_123'
-  });
+  assert.deepEqual(JSON.parse(fs.readFileSync(targetFile, 'utf8')), { pid: process.pid, token: 'tok_secret_123' });
 
   const originalContent = fs.readFileSync(targetFile, 'utf8');
   const failingWrites = [];
@@ -186,12 +172,11 @@ test('R20-03: writePrivateJsonAtomicSync writes 0o600 temp file with random suff
   };
 
   assert.throws(
-    () =>
-      cliMod.writePrivateJsonAtomicSync(
-        targetFile,
-        { pid: 999999, token: 'should_not_overwrite' },
-        { fs: alwaysFailFs, renameRetryDelaysMs: [1, 1] }
-      ),
+    () => cliMod.writePrivateJsonAtomicSync(
+      targetFile,
+      { pid: 999999, token: 'should_not_overwrite' },
+      { fs: alwaysFailFs, renameRetryDelaysMs: [1, 1] }
+    ),
     /persistent EBUSY/
   );
   assert.equal(failingWrites.includes(targetFile), false);
@@ -241,14 +226,8 @@ test('R20-03: runWatchDaemon persists watch-meta.json and watch.pid atomically w
   assert.ok(pidRename);
   assert.notEqual(metaRename.src, metaDest);
   assert.notEqual(pidRename.src, pidDest);
-  assert.equal(
-    writeCalls.some((w) => path.resolve(w.path) === path.resolve(metaDest)),
-    false
-  );
-  assert.equal(
-    writeCalls.some((w) => path.resolve(w.path) === path.resolve(pidDest)),
-    false
-  );
+  assert.equal(writeCalls.some((w) => path.resolve(w.path) === path.resolve(metaDest)), false);
+  assert.equal(writeCalls.some((w) => path.resolve(w.path) === path.resolve(pidDest)), false);
   for (const w of writeCalls) {
     assert.equal(w.mode, 0o600);
   }
@@ -263,10 +242,7 @@ test('R20-03: enhance, modules, and proxy:* subcommands honor --state-dir withou
   fs.mkdirSync(decoyDir, { recursive: true });
   fs.mkdirSync(isolatedDir, { recursive: true });
 
-  const decoyCfg = modulesConfig.loadModulesConfig({
-    stateDir: decoyDir,
-    allowLegacyMigration: false
-  });
+  const decoyCfg = modulesConfig.loadModulesConfig({ stateDir: decoyDir, allowLegacyMigration: false });
   decoyCfg.modules.chinese.language = 'en';
   decoyCfg.modules.chinese.enabled = false;
   decoyCfg.modules.chinese.brandTitle = 'english';
@@ -282,10 +258,7 @@ test('R20-03: enhance, modules, and proxy:* subcommands honor --state-dir withou
     envWithDecoy
   );
   assert.equal(enhanceRun.status, 0, `stderr=${enhanceRun.stderr} stdout=${enhanceRun.stdout}`);
-  const isolatedAfterEnhance = modulesConfig.loadModulesConfig({
-    stateDir: isolatedDir,
-    allowLegacyMigration: false
-  });
+  const isolatedAfterEnhance = modulesConfig.loadModulesConfig({ stateDir: isolatedDir, allowLegacyMigration: false });
   assert.equal(isolatedAfterEnhance.modules.chinese.language, 'zh-CN');
   assert.equal(isolatedAfterEnhance.modules.chinese.brandTitle, 'translated');
   assert.equal(fs.readFileSync(path.join(decoyDir, 'modules.json'), 'utf8'), decoySnapshotBefore);
@@ -295,24 +268,23 @@ test('R20-03: enhance, modules, and proxy:* subcommands honor --state-dir withou
     envWithDecoy
   );
   assert.equal(proxySetRun.status, 0, `stderr=${proxySetRun.stderr} stdout=${proxySetRun.stdout}`);
-  const isolatedAfterProxySet = modulesConfig.loadModulesConfig({
-    stateDir: isolatedDir,
-    allowLegacyMigration: false
-  });
+  const isolatedAfterProxySet = modulesConfig.loadModulesConfig({ stateDir: isolatedDir, allowLegacyMigration: false });
   assert.equal(isolatedAfterProxySet.modules.proxy.proxyUrl, 'http://127.0.0.1:17891');
   assert.equal(fs.readFileSync(path.join(decoyDir, 'modules.json'), 'utf8'), decoySnapshotBefore);
 
-  const modulesRun = runCliSubprocess(['modules', '--state-dir', isolatedDir], envWithDecoy);
+  const modulesRun = runCliSubprocess(
+    ['modules', '--state-dir', isolatedDir],
+    envWithDecoy
+  );
   assert.equal(modulesRun.status, 0, `stderr=${modulesRun.stderr} stdout=${modulesRun.stdout}`);
   assert.match(modulesRun.stdout, /http:\/\/127\.0\.0\.1:17891/);
   assert.equal(modulesRun.stdout.includes('19999'), false);
 
-  const proxyTestRun = runCliSubprocess(['proxy:test', '--state-dir', isolatedDir], envWithDecoy);
-  assert.equal(
-    proxyTestRun.status,
-    0,
-    `stderr=${proxyTestRun.stderr} stdout=${proxyTestRun.stdout}`
+  const proxyTestRun = runCliSubprocess(
+    ['proxy:test', '--state-dir', isolatedDir],
+    envWithDecoy
   );
+  assert.equal(proxyTestRun.status, 0, `stderr=${proxyTestRun.stderr} stdout=${proxyTestRun.stdout}`);
   assert.match(proxyTestRun.stdout, /127\.0\.0\.1:17891/);
   assert.equal(proxyTestRun.stdout.includes('19999'), false);
 
@@ -368,12 +340,8 @@ test('R20-04: probeHttpLikeProxyPort validates TLS certs by default, allows opt-
 
   let destroyedEarly = false;
   const floodTlsServer = tls.createServer({ key: certPair.key, cert: certPair.cert }, (sock) => {
-    sock.on('error', () => {
-      destroyedEarly = true;
-    });
-    sock.on('close', () => {
-      destroyedEarly = true;
-    });
+    sock.on('error', () => { destroyedEarly = true; });
+    sock.on('close', () => { destroyedEarly = true; });
     sock.once('data', () => {
       const chunk = Buffer.alloc(1024, 0x41);
       for (let i = 0; i < 64; i++) {
@@ -463,9 +431,7 @@ test('R20-05: openUrlInDefaultBrowser enforces loopback URLs, blocks real spawn 
       cliUi.openUrlInDefaultBrowser(badUrl, {
         platform: 'win32',
         env: { AG_NO_BROWSER_OPEN: '' },
-        spawn: () => {
-          throw new Error(`disallowed URL reached spawn: ${badUrl}`);
-        }
+        spawn: () => { throw new Error(`disallowed URL reached spawn: ${badUrl}`); }
       }),
       false
     );
@@ -531,11 +497,7 @@ test('R20-05: startCliUiServer verifies /api/status ok and pid before reusing an
       return fs.renameSync(src, dest);
     }
   };
-  cliUi.writeRunningUiServer(
-    { port: 59001, pid: process.pid, url: 'http://127.0.0.1:59001' },
-    stateDir,
-    { fs: wrappedFs }
-  );
+  cliUi.writeRunningUiServer({ port: 59001, pid: process.pid, url: 'http://127.0.0.1:59001' }, stateDir, { fs: wrappedFs });
   assert.equal(writeModes.length, 1);
   assert.equal(writeModes[0].mode, 0o600);
   assert.equal(renamed.length, 1);
@@ -554,10 +516,7 @@ test('R20-05: startCliUiServer verifies /api/status ok and pid before reusing an
   t.after(() => imposterServer.close());
   const imposterPort = imposterServer.address().port;
 
-  cliUi.writeRunningUiServer(
-    { port: imposterPort, pid: process.pid, url: `http://127.0.0.1:${imposterPort}` },
-    stateDir
-  );
+  cliUi.writeRunningUiServer({ port: imposterPort, pid: process.pid, url: `http://127.0.0.1:${imposterPort}` }, stateDir);
 
   const freshSrv = await cliUi.startCliUiServer({
     port: imposterPort,

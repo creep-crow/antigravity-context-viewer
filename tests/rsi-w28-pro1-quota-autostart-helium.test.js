@@ -11,10 +11,7 @@ const core = require('../lib/meter-core');
 const autostart = require('../lib/meter-quota-autostart');
 
 const ROOT = path.join(__dirname, '..');
-const QUOTA_BOARD_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'quota-board.js'),
-  'utf8'
-);
+const QUOTA_BOARD_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-board.js'), 'utf8');
 const I18N_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
 const AUTOSTART_SRC = fs.readFileSync(path.join(ROOT, 'lib', 'meter-quota-autostart.js'), 'utf8');
 
@@ -29,18 +26,8 @@ const SOURCE = 'host_quota_summary';
 const NOW = Date.UTC(2026, 11, 25, 10, 0, 0);
 const MINUTE = 60000;
 
-const FULL_BUCKET = Object.freeze({
-  remainingFraction: 1,
-  hasResetTime: false,
-  resetAtMs: null,
-  source: SOURCE
-});
-const ACTIVE_BUCKET = Object.freeze({
-  remainingFraction: 0.88,
-  hasResetTime: true,
-  resetAtMs: NOW + 7 * 86400000,
-  source: SOURCE
-});
+const FULL_BUCKET = Object.freeze({ remainingFraction: 1, hasResetTime: false, resetAtMs: null, source: SOURCE });
+const ACTIVE_BUCKET = Object.freeze({ remainingFraction: 0.88, hasResetTime: true, resetAtMs: NOW + 7 * 86400000, source: SOURCE });
 
 function makeTmpDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -53,59 +40,34 @@ function createMiniElement(tag, ownerDocument) {
   const listeners = new Map();
   const classSet = new Set();
   const style = {};
-  style.setProperty = (k, v) => {
-    style[k] = String(v);
-  };
+  style.setProperty = (k, v) => { style[k] = String(v); };
   style.getPropertyValue = (k) => style[k] || '';
   return {
     tagName: String(tag || 'div').toUpperCase(),
     ownerDocument,
     parentNode: null,
-    get parentElement() {
-      return this.parentNode;
-    },
+    get parentElement() { return this.parentNode; },
     children: [],
     style,
     hidden: false,
     title: '',
     type: '',
     _text: '',
-    get textContent() {
-      return this._text;
-    },
-    set textContent(v) {
-      this._text = String(v ?? '');
-    },
-    get className() {
-      return Array.from(classSet).join(' ');
-    },
+    get textContent() { return this._text; },
+    set textContent(v) { this._text = String(v ?? ''); },
+    get className() { return Array.from(classSet).join(' '); },
     set className(v) {
       classSet.clear();
-      for (const token of String(v || '')
-        .split(/\s+/)
-        .filter(Boolean))
-        classSet.add(token);
+      for (const token of String(v || '').split(/\s+/).filter(Boolean)) classSet.add(token);
     },
     classList: {
-      add(...tokens) {
-        for (const tok of tokens) if (tok) classSet.add(tok);
-      },
-      remove(...tokens) {
-        for (const tok of tokens) classSet.delete(tok);
-      },
-      contains(tok) {
-        return classSet.has(tok);
-      }
+      add(...tokens) { for (const tok of tokens) if (tok) classSet.add(tok); },
+      remove(...tokens) { for (const tok of tokens) classSet.delete(tok); },
+      contains(tok) { return classSet.has(tok); }
     },
-    setAttribute(k, v) {
-      attrs.set(String(k), String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    setAttribute(k, v) { attrs.set(String(k), String(v)); },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (!child) return child;
       if (child.parentNode && child.parentNode !== this) child.parentNode.removeChild(child);
@@ -138,15 +100,11 @@ function createMiniElement(tag, ownerDocument) {
         type: ev.type,
         stopped: false,
         defaultPrevented: false,
-        stopPropagation() {
-          this.stopped = true;
-        },
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
+        stopPropagation() { this.stopped = true; },
+        preventDefault() { this.defaultPrevented = true; },
         ...ev
       };
-      for (const fn of listeners.get(event.type) || []) fn(event);
+      for (const fn of (listeners.get(event.type) || [])) fn(event);
       if (!event.stopped && this.parentNode) this.parentNode.dispatchEvent(event);
       return event;
     },
@@ -178,19 +136,13 @@ function createQuotaBoardSandbox({ lang = 'en', getQuotaAutoStartSummary } = {})
   const dict = i18nCtx.__I18N;
   const t = (key, vars = {}) => {
     const raw = dict[key]?.[lang] ?? dict[key]?.en ?? key;
-    return String(raw).replace(/\{(\w+)\}/g, (_, k) =>
-      vars[k] !== undefined ? String(vars[k]) : `{${k}}`
-    );
+    return String(raw).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
   };
 
   const doc = {
     documentElement: null,
-    createElement(tag) {
-      return createMiniElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return createMiniElement(tag, doc);
-    }
+    createElement(tag) { return createMiniElement(tag, doc); },
+    createElementNS(_ns, tag) { return createMiniElement(tag, doc); }
   };
   doc.documentElement = createMiniElement('html', doc);
   const boardEl = doc.createElement('div');
@@ -243,8 +195,7 @@ function createQuotaBoardSandbox({ lang = 'en', getQuotaAutoStartSummary } = {})
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(
-    QUOTA_BOARD_SRC +
-      '\nthis.__exports = { buildQuotaBoardItemsFromView, createQuotaBoardController, qbResolveRowAutoStartBadge };',
+    QUOTA_BOARD_SRC + '\nthis.__exports = { buildQuotaBoardItemsFromView, createQuotaBoardController, qbResolveRowAutoStartBadge };',
     sandbox
   );
   return { ...sandbox.__exports, doc, boardEl, t };
@@ -265,18 +216,15 @@ test('R28-01: QUOTA_AUTOSTART_POOLS natively includes shared_gemini_helium witho
     predictInlineMaxTokens: 64,
     predictReasoningEffort: ''
   });
-  assert.deepEqual(
-    core.normalizePredictionGeneration({
-      predictMaxTokens: 512,
-      predictInlineMaxTokens: 128,
-      predictReasoningEffort: 'low'
-    }),
-    {
-      predictMaxTokens: 512,
-      predictInlineMaxTokens: 128,
-      predictReasoningEffort: 'low'
-    }
-  );
+  assert.deepEqual(core.normalizePredictionGeneration({
+    predictMaxTokens: 512,
+    predictInlineMaxTokens: 128,
+    predictReasoningEffort: 'low'
+  }), {
+    predictMaxTokens: 512,
+    predictInlineMaxTokens: 128,
+    predictReasoningEffort: 'low'
+  });
 
   const off = core.summarizeQuotaAutoStartStatus({});
   assert.equal(off.enabled, false);
@@ -285,12 +233,9 @@ test('R28-01: QUOTA_AUTOSTART_POOLS natively includes shared_gemini_helium witho
   assert.equal(off.pools[HELIUM_POOL]?.state, 'off');
   assert.equal(off.pools[HELIUM_POOL]?.selected, false);
 
-  const heliumOnly = core.summarizeQuotaAutoStartStatus(
-    {
-      config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] }
-    },
-    { nowMs: NOW, accountScopeKey: ACCOUNT_A }
-  );
+  const heliumOnly = core.summarizeQuotaAutoStartStatus({
+    config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] }
+  }, { nowMs: NOW, accountScopeKey: ACCOUNT_A });
   assert.equal(heliumOnly.enabled, true);
   assert.equal(heliumOnly.blockReason, '');
   assert.deepEqual(heliumOnly.enabledPools, [HELIUM_POOL]);
@@ -301,33 +246,15 @@ test('R28-01: QUOTA_AUTOSTART_POOLS natively includes shared_gemini_helium witho
   assert.equal(heliumOnly.pools[MAIN_POOL].state, 'off');
 
   const maskA = '…' + ACCOUNT_A.slice(-4);
-  const heliumCooldown = core.summarizeQuotaAutoStartStatus(
-    {
-      config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] },
-      cooldowns: [
-        {
-          account: maskA,
-          poolKey: HELIUM_POOL,
-          windowKey: 'weekly',
-          untilMs: NOW + 25 * MINUTE,
-          reason: 'verified'
-        }
-      ],
-      audit: [
-        {
-          atMs: NOW - 5000,
-          account: maskA,
-          poolKey: HELIUM_POOL,
-          windowKey: 'weekly',
-          modelId: 'MODEL_PLACEHOLDER_M558',
-          durationMs: 15000,
-          result: 'verified',
-          verified: true
-        }
-      ]
-    },
-    { nowMs: NOW, accountScopeKey: ACCOUNT_A }
-  );
+  const heliumCooldown = core.summarizeQuotaAutoStartStatus({
+    config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] },
+    cooldowns: [
+      { account: maskA, poolKey: HELIUM_POOL, windowKey: 'weekly', untilMs: NOW + 25 * MINUTE, reason: 'verified' }
+    ],
+    audit: [
+      { atMs: NOW - 5000, account: maskA, poolKey: HELIUM_POOL, windowKey: 'weekly', modelId: 'MODEL_PLACEHOLDER_M558', durationMs: 15000, result: 'verified', verified: true }
+    ]
+  }, { nowMs: NOW, accountScopeKey: ACCOUNT_A });
   assert.equal(heliumCooldown.enabled, true);
   assert.equal(heliumCooldown.pools[HELIUM_POOL].state, 'cooldown');
   assert.equal(heliumCooldown.pools[HELIUM_POOL].windows.weekly.state, 'cooldown');
@@ -345,44 +272,16 @@ test('R28-01: quota-board natively renders auto-start badges for shared_gemini_h
         poolKey: MAIN_POOL,
         models: ['gemini-4-neon-high'],
         buckets: [
-          {
-            bucketId: 'gemini_weekly',
-            windowKey: 'weekly',
-            windowShort: '7d',
-            remainingFraction: 0.7,
-            hasResetTime: true,
-            resetAtMs: NOW + 5 * 86400000
-          },
-          {
-            bucketId: 'gemini_5h',
-            windowKey: '5h',
-            windowShort: '5h',
-            remainingFraction: 0.8,
-            hasResetTime: true,
-            resetAtMs: NOW + 3 * 3600000
-          }
+          { bucketId: 'gemini_weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.7, hasResetTime: true, resetAtMs: NOW + 5 * 86400000 },
+          { bucketId: 'gemini_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.8, hasResetTime: true, resetAtMs: NOW + 3 * 3600000 }
         ]
       },
       {
         poolKey: THIRD_POOL,
         models: ['claude-sonnet-5'],
         buckets: [
-          {
-            bucketId: '3p_weekly',
-            windowKey: 'weekly',
-            windowShort: '7d',
-            remainingFraction: 0.6,
-            hasResetTime: true,
-            resetAtMs: NOW + 4 * 86400000
-          },
-          {
-            bucketId: '3p_5h',
-            windowKey: '5h',
-            windowShort: '5h',
-            remainingFraction: 0.9,
-            hasResetTime: true,
-            resetAtMs: NOW + 2 * 3600000
-          }
+          { bucketId: '3p_weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.6, hasResetTime: true, resetAtMs: NOW + 4 * 86400000 },
+          { bucketId: '3p_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.9, hasResetTime: true, resetAtMs: NOW + 2 * 3600000 }
         ]
       },
       {
@@ -397,12 +296,9 @@ test('R28-01: quota-board natively renders auto-start badges for shared_gemini_h
     ]
   });
 
-  const armedSummary = core.summarizeQuotaAutoStartStatus(
-    {
-      config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] }
-    },
-    { nowMs: NOW, accountScopeKey: ACCOUNT_A }
-  );
+  const armedSummary = core.summarizeQuotaAutoStartStatus({
+    config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] }
+  }, { nowMs: NOW, accountScopeKey: ACCOUNT_A });
 
   const env = createQuotaBoardSandbox({ lang: 'en', getQuotaAutoStartSummary: () => armedSummary });
   const clicked = [];
@@ -419,10 +315,10 @@ test('R28-01: quota-board natively renders auto-start badges for shared_gemini_h
     {}
   );
   ctrl.syncStatic(specWeekly.items, { forceStatic: true });
-  const weeklyRows = ctrl.getDebugState().rows.filter((r) => r.poolKey === HELIUM_POOL);
+  const weeklyRows = ctrl.getDebugState().rows.filter(r => r.poolKey === HELIUM_POOL);
   assert.equal(weeklyRows.length, 2);
-  assert.equal(weeklyRows.find((r) => r.id.includes('helium_weekly')).autoStartState, 'armed');
-  assert.equal(weeklyRows.find((r) => r.id.includes('helium_5h')).autoStartState, null);
+  assert.equal(weeklyRows.find(r => r.id.includes('helium_weekly')).autoStartState, 'armed');
+  assert.equal(weeklyRows.find(r => r.id.includes('helium_5h')).autoStartState, null);
 
   const heliumChip = env.boardEl.querySelector('.qb-autostart-chip');
   assert.ok(heliumChip);
@@ -442,26 +338,17 @@ test('R28-01: quota-board natively renders auto-start badges for shared_gemini_h
     {}
   );
   ctrl.syncStatic(specFive.items, { forceStatic: true });
-  const fiveRows = ctrl.getDebugState().rows.filter((r) => r.poolKey === HELIUM_POOL);
-  assert.equal(fiveRows.find((r) => r.id.includes('helium_weekly')).autoStartState, null);
-  assert.equal(fiveRows.find((r) => r.id.includes('helium_5h')).autoStartState, 'armed');
+  const fiveRows = ctrl.getDebugState().rows.filter(r => r.poolKey === HELIUM_POOL);
+  assert.equal(fiveRows.find(r => r.id.includes('helium_weekly')).autoStartState, null);
+  assert.equal(fiveRows.find(r => r.id.includes('helium_5h')).autoStartState, 'armed');
 
   const maskA = '…' + ACCOUNT_A.slice(-4);
-  const cdSummary = core.summarizeQuotaAutoStartStatus(
-    {
-      config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] },
-      cooldowns: [
-        {
-          account: maskA,
-          poolKey: HELIUM_POOL,
-          windowKey: 'weekly',
-          untilMs: NOW + 10 * MINUTE,
-          reason: 'cooldown'
-        }
-      ]
-    },
-    { nowMs: NOW, accountScopeKey: ACCOUNT_A }
-  );
+  const cdSummary = core.summarizeQuotaAutoStartStatus({
+    config: { weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] },
+    cooldowns: [
+      { account: maskA, poolKey: HELIUM_POOL, windowKey: 'weekly', untilMs: NOW + 10 * MINUTE, reason: 'cooldown' }
+    ]
+  }, { nowMs: NOW, accountScopeKey: ACCOUNT_A });
   const specCd = env.buildQuotaBoardItemsFromView(
     makeHeliumView({
       helium7d: { remainingFraction: 1, hasResetTime: false, resetAtMs: null },
@@ -471,15 +358,9 @@ test('R28-01: quota-board natively renders auto-start badges for shared_gemini_h
     { quotaAutoStartSummary: cdSummary }
   );
   ctrl.syncStatic(specCd.items, { forceStatic: true });
-  assert.equal(
-    ctrl.getDebugState().rows.find((r) => r.id.includes('helium_weekly')).autoStartState,
-    'cooldown'
-  );
+  assert.equal(ctrl.getDebugState().rows.find(r => r.id.includes('helium_weekly')).autoStartState, 'cooldown');
   ctrl.tickLiveCountdowns(NOW + 10 * MINUTE + 1000);
-  assert.equal(
-    ctrl.getDebugState().rows.find((r) => r.id.includes('helium_weekly')).autoStartState,
-    'armed'
-  );
+  assert.equal(ctrl.getDebugState().rows.find(r => r.id.includes('helium_weekly')).autoStartState, 'armed');
 
   const minimalSummary = {
     weeklyEnabled: true,
@@ -489,16 +370,12 @@ test('R28-01: quota-board natively renders auto-start badges for shared_gemini_h
     enabledPools: [HELIUM_POOL],
     pools: {}
   };
-  const fallbackBadge = env.qbResolveRowAutoStartBadge(
-    {
-      poolKey: HELIUM_POOL,
-      windowKey: 'weekly',
-      noPermission: false,
-      isFullUnstarted: true
-    },
-    minimalSummary,
-    NOW
-  );
+  const fallbackBadge = env.qbResolveRowAutoStartBadge({
+    poolKey: HELIUM_POOL,
+    windowKey: 'weekly',
+    noPermission: false,
+    isFullUnstarted: true
+  }, minimalSummary, NOW);
   assert.equal(fallbackBadge?.state, 'armed');
   assert.equal(fallbackBadge?.poolKey, HELIUM_POOL);
 });
@@ -530,15 +407,9 @@ test('R28-02: evaluateAndTrigger avoids starving remaining pools when an earlier
   const startedPools = new Set();
   const ctrl = autostart.createQuotaAutoStartController({
     stateDir,
-    loadConfig: () => ({
-      weeklyEnabled: true,
-      fiveHourEnabled: false,
-      enabledPools: [MAIN_POOL, THIRD_POOL, HELIUM_POOL]
-    }),
+    loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: false, enabledPools: [MAIN_POOL, THIRD_POOL, HELIUM_POOL] }),
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     listRunningConversations: async () => [],
     invokeTrigger: async (item) => {
       sent.push({ poolKey: item.poolKey, modelId: item.modelId });
@@ -556,20 +427,8 @@ test('R28-02: evaluateAndTrigger avoids starving remaining pools when an earlier
       fetchedAtMs: clock,
       pools: {
         [MAIN_POOL]: { source: SOURCE, buckets: { weekly: FULL_BUCKET, '5h': FULL_BUCKET } },
-        [THIRD_POOL]: {
-          source: SOURCE,
-          buckets: {
-            weekly: startedPools.has(THIRD_POOL) ? ACTIVE_BUCKET : FULL_BUCKET,
-            '5h': FULL_BUCKET
-          }
-        },
-        [HELIUM_POOL]: {
-          source: SOURCE,
-          buckets: {
-            weekly: startedPools.has(HELIUM_POOL) ? ACTIVE_BUCKET : FULL_BUCKET,
-            '5h': FULL_BUCKET
-          }
-        }
+        [THIRD_POOL]: { source: SOURCE, buckets: { weekly: startedPools.has(THIRD_POOL) ? ACTIVE_BUCKET : FULL_BUCKET, '5h': FULL_BUCKET } },
+        [HELIUM_POOL]: { source: SOURCE, buckets: { weekly: startedPools.has(HELIUM_POOL) ? ACTIVE_BUCKET : FULL_BUCKET, '5h': FULL_BUCKET } }
       }
     })
   });
@@ -583,10 +442,7 @@ test('R28-02: evaluateAndTrigger avoids starving remaining pools when an earlier
   assert.equal(res.results[1].verified, true);
   assert.equal(res.results[2].poolKey, HELIUM_POOL);
   assert.equal(res.results[2].verified, true);
-  assert.deepEqual(
-    sent.map((s) => s.poolKey),
-    [MAIN_POOL, THIRD_POOL, HELIUM_POOL]
-  );
+  assert.deepEqual(sent.map(s => s.poolKey), [MAIN_POOL, THIRD_POOL, HELIUM_POOL]);
   assert.equal(sent[2].modelId, 'MODEL_PLACEHOLDER_M558');
 
   const expiredDir = makeTmpDir(t, 'rsi-w28-expired-fallback-');
@@ -594,15 +450,9 @@ test('R28-02: evaluateAndTrigger avoids starving remaining pools when an earlier
   const expiredSent = [];
   const expiredCtrl = autostart.createQuotaAutoStartController({
     stateDir: expiredDir,
-    loadConfig: () => ({
-      weeklyEnabled: true,
-      fiveHourEnabled: false,
-      enabledPools: [MAIN_POOL, HELIUM_POOL]
-    }),
+    loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: false, enabledPools: [MAIN_POOL, HELIUM_POOL] }),
     nowFn: () => expiredClock,
-    delay: async (ms) => {
-      expiredClock += ms;
-    },
+    delay: async (ms) => { expiredClock += ms; },
     listRunningConversations: async () => [],
     invokeTrigger: async (item) => {
       expiredSent.push(item.poolKey);
@@ -624,15 +474,9 @@ test('R28-02: evaluateAndTrigger avoids starving remaining pools when an earlier
   const haltSent = [];
   const haltCtrl = autostart.createQuotaAutoStartController({
     stateDir: haltDir,
-    loadConfig: () => ({
-      weeklyEnabled: true,
-      fiveHourEnabled: false,
-      enabledPools: [MAIN_POOL, HELIUM_POOL]
-    }),
+    loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: false, enabledPools: [MAIN_POOL, HELIUM_POOL] }),
     nowFn: () => haltClock,
-    delay: async (ms) => {
-      haltClock += ms;
-    },
+    delay: async (ms) => { haltClock += ms; },
     listRunningConversations: async () => [],
     invokeTrigger: async (item) => {
       haltSent.push(item.poolKey);
@@ -665,35 +509,17 @@ test('R28-02: evaluateAndTrigger forwards opts.clientModelConfigs, planStatus, l
 
   const ctrl = autostart.createQuotaAutoStartController({
     stateDir,
-    loadConfig: () => ({
-      weeklyEnabled: true,
-      fiveHourEnabled: false,
-      enabledPools: [MAIN_POOL, HELIUM_POOL]
-    }),
+    loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: false, enabledPools: [MAIN_POOL, HELIUM_POOL] }),
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     fetchQuota: async () => ({
       source: SOURCE,
       isFresh: true,
       accountScopeKey: ACCOUNT_A,
       fetchedAtMs: clock,
       pools: {
-        [MAIN_POOL]: {
-          source: SOURCE,
-          buckets: {
-            weekly: startedPools.has(MAIN_POOL) ? ACTIVE_BUCKET : FULL_BUCKET,
-            '5h': FULL_BUCKET
-          }
-        },
-        [HELIUM_POOL]: {
-          source: SOURCE,
-          buckets: {
-            weekly: startedPools.has(HELIUM_POOL) ? ACTIVE_BUCKET : FULL_BUCKET,
-            '5h': FULL_BUCKET
-          }
-        }
+        [MAIN_POOL]: { source: SOURCE, buckets: { weekly: startedPools.has(MAIN_POOL) ? ACTIVE_BUCKET : FULL_BUCKET, '5h': FULL_BUCKET } },
+        [HELIUM_POOL]: { source: SOURCE, buckets: { weekly: startedPools.has(HELIUM_POOL) ? ACTIVE_BUCKET : FULL_BUCKET, '5h': FULL_BUCKET } }
       }
     })
   });
@@ -758,15 +584,9 @@ test('R28-02: scoped getStatus preserves real account-filtered lastAttempt while
 
   const ctrl = autostart.createQuotaAutoStartController({
     stateDir,
-    loadConfig: () => ({
-      weeklyEnabled: true,
-      fiveHourEnabled: false,
-      enabledPools: [MAIN_POOL, HELIUM_POOL]
-    }),
+    loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: false, enabledPools: [MAIN_POOL, HELIUM_POOL] }),
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     listRunningConversations: async () => [],
     invokeTrigger: async () => ({ ok: true }),
     fetchQuota: async ({ accountScopeKey, target }) => ({
@@ -782,9 +602,7 @@ test('R28-02: scoped getStatus preserves real account-filtered lastAttempt while
 
   await ctrl.evaluateAndTrigger({
     ...makeSnapFor(ACCOUNT_A),
-    pools: {
-      [HELIUM_POOL]: { source: SOURCE, buckets: { weekly: FULL_BUCKET, '5h': FULL_BUCKET } }
-    }
+    pools: { [HELIUM_POOL]: { source: SOURCE, buckets: { weekly: FULL_BUCKET, '5h': FULL_BUCKET } } }
   });
   clock += 5000;
   await ctrl.evaluateAndTrigger({
@@ -822,50 +640,39 @@ test('R28-02: scoped getStatus preserves real account-filtered lastAttempt while
 
   const legacyDir = makeTmpDir(t, 'rsi-w28-legacy-audit-');
   const legacyFile = path.join(legacyDir, autostart.QUOTA_AUTOSTART_STATE_FILE);
-  fs.writeFileSync(
-    legacyFile,
-    JSON.stringify({
-      schemaVersion: 1,
-      windows: {
-        [`${ACCOUNT_A}/${HELIUM_POOL}/weekly`]: {
-          untilMs: NOW + 30 * MINUTE,
-          attempts: 1,
-          reason: 'verified'
-        }
-      },
-      blocks: {},
-      orphans: [],
-      audit: [
-        {
-          atMs: NOW - 10000,
-          account: '…cdef',
-          poolKey: HELIUM_POOL,
-          windowKey: 'weekly',
-          modelId: 'MODEL_PLACEHOLDER_M558',
-          durationMs: 15000,
-          result: 'verified',
-          verified: true
-        }
-      ]
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(legacyFile, JSON.stringify({
+    schemaVersion: 1,
+    windows: {
+      [`${ACCOUNT_A}/${HELIUM_POOL}/weekly`]: {
+        untilMs: NOW + 30 * MINUTE,
+        attempts: 1,
+        reason: 'verified'
+      }
+    },
+    blocks: {},
+    orphans: [],
+    audit: [
+      {
+        atMs: NOW - 10000,
+        account: '…cdef',
+        poolKey: HELIUM_POOL,
+        windowKey: 'weekly',
+        modelId: 'MODEL_PLACEHOLDER_M558',
+        durationMs: 15000,
+        result: 'verified',
+        verified: true
+      }
+    ]
+  }), 'utf8');
 
   const legacyCtrl = autostart.createQuotaAutoStartController({
     stateDir: legacyDir,
-    loadConfig: () => ({
-      weeklyEnabled: true,
-      fiveHourEnabled: false,
-      enabledPools: [HELIUM_POOL]
-    }),
+    loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: false, enabledPools: [HELIUM_POOL] }),
     nowFn: () => NOW
   });
   const legacyStatusA = legacyCtrl.getStatus(ACCOUNT_A);
   assert.equal(legacyStatusA.ok, true);
-  assert.equal(
-    legacyStatusA.summary.pools[HELIUM_POOL].lastAttempt?.modelId,
-    'MODEL_PLACEHOLDER_M558'
-  );
+  assert.equal(legacyStatusA.summary.pools[HELIUM_POOL].lastAttempt?.modelId, 'MODEL_PLACEHOLDER_M558');
 
   legacyCtrl.blockAccount(ACCOUNT_COLLISION, 'http_429');
   const legacyAfterCollision = legacyCtrl.getStatus(ACCOUNT_COLLISION);

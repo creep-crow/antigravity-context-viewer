@@ -6,35 +6,13 @@ const mod = require('../src/renderer/right-pane-session.js');
 
 function createMiniDom() {
   class MiniClassList {
-    constructor(el) {
-      this._el = el;
-      this._set = new Set();
-    }
-    _load(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
-    add(...xs) {
-      xs.forEach((x) => x && this._set.add(x));
-    }
-    remove(...xs) {
-      xs.forEach((x) => this._set.delete(x));
-    }
-    contains(x) {
-      return this._set.has(x);
-    }
-    toggle(x, f) {
-      const on = f === undefined ? !this._set.has(x) : Boolean(f);
-      if (on) this._set.add(x);
-      else this._set.delete(x);
-      return on;
-    }
-    toString() {
-      return Array.from(this._set).join(' ');
-    }
+    constructor(el) { this._el = el; this._set = new Set(); }
+    _load(str) { this._set = new Set(String(str || '').split(/\s+/).filter(Boolean)); }
+    add(...xs) { xs.forEach(x => x && this._set.add(x)); }
+    remove(...xs) { xs.forEach(x => this._set.delete(x)); }
+    contains(x) { return this._set.has(x); }
+    toggle(x, f) { const on = f === undefined ? !this._set.has(x) : Boolean(f); if (on) this._set.add(x); else this._set.delete(x); return on; }
+    toString() { return Array.from(this._set).join(' '); }
   }
 
   function matchSingleSelector(el, sel) {
@@ -63,9 +41,7 @@ function createMiniDom() {
   }
 
   function matchesSelector(el, selector) {
-    return String(selector)
-      .split(',')
-      .some((part) => matchSingleSelector(el, part));
+    return String(selector).split(',').some(part => matchSingleSelector(el, part));
   }
 
   class MiniElement {
@@ -84,33 +60,20 @@ function createMiniDom() {
       this.title = '';
       this.type = '';
     }
-    get id() {
-      return this._attrs.get('id') || '';
-    }
-    set id(v) {
-      this._attrs.set('id', String(v));
-    }
-    get className() {
-      return this.classList.toString();
-    }
-    set className(v) {
-      this.classList._load(v);
-    }
+    get id() { return this._attrs.get('id') || ''; }
+    set id(v) { this._attrs.set('id', String(v)); }
+    get className() { return this.classList.toString(); }
+    set className(v) { this.classList._load(v); }
     get textContent() {
       if (this.children.length === 0) return this._text;
-      return this._text + this.children.map((c) => c.textContent).join('');
+      return this._text + this.children.map(c => c.textContent).join('');
     }
     set textContent(v) {
       this._text = String(v ?? '');
       this.children = [];
     }
-    get innerHTML() {
-      return this.textContent;
-    }
-    set innerHTML(v) {
-      this._text = String(v ?? '');
-      this.children = [];
-    }
+    get innerHTML() { return this.textContent; }
+    set innerHTML(v) { this._text = String(v ?? ''); this.children = []; }
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -124,9 +87,7 @@ function createMiniDom() {
       if (k === 'class') return this.className;
       return this._attrs.has(k) ? this._attrs.get(k) : null;
     }
-    removeAttribute(k) {
-      this._attrs.delete(k);
-    }
+    removeAttribute(k) { this._attrs.delete(k); }
     appendChild(child) {
       if (child && child.isFragment) {
         const list = child.children.slice();
@@ -174,12 +135,8 @@ function createMiniDom() {
         target: this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        }
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; }
       };
       const docCaps = this.ownerDocument?._listeners?.get('click:cap');
       if (docCaps) {
@@ -213,27 +170,18 @@ function createMiniDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    getClientRects() {
-      return this.hidden ? [] : [{ width: 100, height: 24 }];
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    getClientRects() { return this.hidden ? [] : [{ width: 100, height: 24 }]; }
   }
 
   const doc = {
     _listeners: new Map(),
-    createElement(tag) {
-      return new MiniElement(tag, doc);
-    },
+    createElement(tag) { return new MiniElement(tag, doc); },
     createDocumentFragment() {
       return {
         isFragment: true,
         children: [],
-        appendChild(c) {
-          this.children.push(c);
-          return c;
-        }
+        appendChild(c) { this.children.push(c); return c; }
       };
     },
     addEventListener(type, fn, capture = false) {
@@ -245,15 +193,9 @@ function createMiniDom() {
       const key = `${type}:${capture ? 'cap' : 'bub'}`;
       this._listeners.get(key)?.delete(fn);
     },
-    querySelectorAll(sel) {
-      return doc.root.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.root.querySelector(sel);
-    },
-    getElementById(id) {
-      return doc.root.querySelector(`#${id}`);
-    }
+    querySelectorAll(sel) { return doc.root.querySelectorAll(sel); },
+    querySelector(sel) { return doc.root.querySelector(sel); },
+    getElementById(id) { return doc.root.querySelector(`#${id}`); }
   };
   doc.root = new MiniElement('html', doc);
   doc.head = new MiniElement('head', doc);
@@ -264,19 +206,18 @@ function createMiniDom() {
 }
 
 test('相邻轮次计算：仅同会话、同模型、同窗口、同口径可比，支持精简负增长，跨条件全部明确返回原因', () => {
-  const mk = (overrides = {}) =>
-    mod.normalizeSessionTurnRecord({
-      callId: 'c1',
-      cascadeId: 'sess-A',
-      stepIndex: 1,
-      timestamp: 1733300000000,
-      model: 'Gemini 3.1 Pro',
-      inputTokens: 10000,
-      cacheReadTokens: 20000,
-      hasInputCacheFields: true,
-      windowTokens: 512000,
-      ...overrides
-    });
+  const mk = (overrides = {}) => mod.normalizeSessionTurnRecord({
+    callId: 'c1',
+    cascadeId: 'sess-A',
+    stepIndex: 1,
+    timestamp: 1733300000000,
+    model: 'Gemini 3.1 Pro',
+    inputTokens: 10000,
+    cacheReadTokens: 20000,
+    hasInputCacheFields: true,
+    windowTokens: 512000,
+    ...overrides
+  });
 
   const t1 = mk({ callId: 'c1', stepIndex: 1, inputTokens: 10000, cacheReadTokens: 20000 });
   const t2 = mk({ callId: 'c2', stepIndex: 2, inputTokens: 12000, cacheReadTokens: 30000 });
@@ -305,13 +246,7 @@ test('相邻轮次计算：仅同会话、同模型、同窗口、同口径可�
   assert.equal(cmpFlat.delta, 0);
   assert.equal(cmpFlat.direction, 'flat');
 
-  const otherSess = mk({
-    callId: 'c5',
-    cascadeId: 'sess-B',
-    stepIndex: 5,
-    inputTokens: 20000,
-    cacheReadTokens: 10000
-  });
+  const otherSess = mk({ callId: 'c5', cascadeId: 'sess-B', stepIndex: 5, inputTokens: 20000, cacheReadTokens: 10000 });
   const cmpSess = mod.compareAdjacentTurnRecords(t1, otherSess);
   assert.equal(cmpSess.comparable, false);
   assert.equal(cmpSess.reasonCode, 'session_changed');
@@ -336,24 +271,12 @@ test('相邻轮次计算：仅同会话、同模型、同窗口、同口径可�
   assert.equal(cmpSameModel.comparable, true);
   assert.equal(cmpSameModel.delta, 2000);
 
-  const otherModel = mk({
-    callId: 'c6',
-    stepIndex: 6,
-    model: 'Claude Sonnet 4.6',
-    inputTokens: 15000,
-    cacheReadTokens: 20000
-  });
+  const otherModel = mk({ callId: 'c6', stepIndex: 6, model: 'Claude Sonnet 4.6', inputTokens: 15000, cacheReadTokens: 20000 });
   const cmpModel = mod.compareAdjacentTurnRecords(t1, otherModel);
   assert.equal(cmpModel.comparable, false);
   assert.equal(cmpModel.reasonCode, 'model_switched');
 
-  const otherWin = mk({
-    callId: 'c7',
-    stepIndex: 7,
-    windowTokens: 1000000,
-    inputTokens: 15000,
-    cacheReadTokens: 20000
-  });
+  const otherWin = mk({ callId: 'c7', stepIndex: 7, windowTokens: 1000000, inputTokens: 15000, cacheReadTokens: 20000 });
   const cmpWin = mod.compareAdjacentTurnRecords(t1, otherWin);
   assert.equal(cmpWin.comparable, false);
   assert.equal(cmpWin.reasonCode, 'window_changed');
@@ -471,10 +394,7 @@ test('右栏首屏聚合与 A->B->A 会话切换隔离：缓存读取独立展�
   assert.equal(rB.rendered, true);
   assert.match(mount.querySelector('[data-testid="ag-rp-session-id"]').textContent, /会话乙/);
   assert.match(mount.querySelector('[data-ag-rp-source="estimated"]').textContent, /估算值/);
-  assert.equal(
-    mount.querySelector('[data-testid="ag-rp-jump-latest"]').getAttribute('data-linkable'),
-    'false'
-  );
+  assert.equal(mount.querySelector('[data-testid="ag-rp-jump-latest"]').getAttribute('data-linkable'), 'false');
 
   const rBackA = mod.renderRightPaneSessionCard(mount, detailA, { document: doc, lang: 'zh-CN' });
   assert.equal(rBackA.rendered, true);
@@ -505,9 +425,7 @@ test('原生消息可靠跳转：通过 React Fiber 与展开旧消息定位并�
   view.appendChild(turnWrap);
 
   let scrolledTarget = null;
-  resp95.scrollIntoView = function () {
-    scrolledTarget = this.id;
-  };
+  resp95.scrollIntoView = function () { scrolledTarget = this.id; };
   tb95.__reactFiber$test = {
     memoizedProps: {},
     return: {
@@ -525,9 +443,7 @@ test('原生消息可靠跳转：通过 React Fiber 与展开旧消息定位并�
     const olderResp = doc.createElement('div');
     olderResp.setAttribute('data-testid', 'agent-response');
     olderResp.id = 'resp-40';
-    olderResp.scrollIntoView = function () {
-      scrolledTarget = this.id;
-    };
+    olderResp.scrollIntoView = function () { scrolledTarget = this.id; };
     olderResp.__reactFiber$test = {
       memoizedProps: { stepIndex: 40, conversationId: 'sess-A' }
     };
@@ -601,13 +517,11 @@ test('客户端内置上下文浮层桥接：点击 context-usage-indicator 注�
     document: doc,
     enabled: true,
     lang: 'zh-CN',
-    onOpenRightPane: () => {
-      openedCount++;
-    }
+    onOpenRightPane: () => { openedCount++; }
   });
 
   trigger.click();
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise(r => setTimeout(r, 60));
 
   const entryBtn = doc.querySelector('[data-testid="ag-context-meter-native-popover-entry"]');
   assert.ok(entryBtn, '应在原生 context-usage-panel 内注入入口按钮');
@@ -617,7 +531,7 @@ test('客户端内置上下文浮层桥接：点击 context-usage-indicator 注�
 
   bridge.setEnabled(false);
   trigger.click();
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise(r => setTimeout(r, 60));
   assert.equal(doc.querySelector('[data-testid="ag-context-meter-native-popover-entry"]'), null);
 
   bridge.dispose();

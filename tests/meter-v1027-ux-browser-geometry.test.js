@@ -26,7 +26,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -39,30 +39,9 @@ class MiniCdp {
     this.ready = new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 8000);
       t.unref?.();
-      this.ws.addEventListener(
-        'open',
-        () => {
-          clearTimeout(t);
-          resolve();
-        },
-        { once: true }
-      );
-      this.ws.addEventListener(
-        'error',
-        (err) => {
-          clearTimeout(t);
-          reject(err);
-        },
-        { once: true }
-      );
-      this.ws.addEventListener(
-        'close',
-        () => {
-          clearTimeout(t);
-          reject(new Error('CDP WebSocket closed before open'));
-        },
-        { once: true }
-      );
+      this.ws.addEventListener('open', () => { clearTimeout(t); resolve(); }, { once: true });
+      this.ws.addEventListener('error', (err) => { clearTimeout(t); reject(err); }, { once: true });
+      this.ws.addEventListener('close', () => { clearTimeout(t); reject(new Error('CDP WebSocket closed before open')); }, { once: true });
     });
     this.ws.addEventListener('message', (ev) => {
       try {
@@ -73,20 +52,16 @@ class MiniCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
     this.ws.addEventListener('close', () => {
       for (const [, p] of this.pending.entries()) {
-        try {
-          p.reject(new Error('CDP WebSocket closed'));
-        } catch {}
+        try { p.reject(new Error('CDP WebSocket closed')); } catch { }
       }
       this.pending.clear();
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}, timeoutMs = 15000) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -98,36 +73,20 @@ class MiniCdp {
       }, timeoutMs);
       timer.unref?.();
       this.pending.set(id, {
-        resolve: (v) => {
-          clearTimeout(timer);
-          resolve(v);
-        },
-        reject: (e) => {
-          clearTimeout(timer);
-          reject(e);
-        }
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); }
       });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 async function launchChromiumPage(html) {
@@ -175,23 +134,19 @@ async function launchChromiumPage(html) {
   const port = server.address().port;
   const pageUrl = `http://127.0.0.1:${port}/`;
 
-  const proc = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--disable-extensions',
-      '--disable-background-networking',
-      '--disable-sync',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=0',
-      '--window-size=1680,900',
-      `--user-data-dir=${userDataDir}`,
-      pageUrl
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
-  );
+  const proc = spawn(browserPath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-sync',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    '--window-size=1680,900',
+    `--user-data-dir=${userDataDir}`,
+    pageUrl
+  ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
   const wsBrowserUrl = await new Promise((resolve, reject) => {
     let buf = '';
@@ -199,45 +154,26 @@ async function launchChromiumPage(html) {
     proc.stderr.on('data', (chunk) => {
       buf += chunk.toString('utf8');
       const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
+      if (m) { clearTimeout(timer); resolve(m[1]); }
     });
-    proc.on('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chromium exited ${code}`));
-    });
+    proc.on('exit', (code) => { clearTimeout(timer); reject(new Error(`Chromium exited ${code}`)); });
   });
 
   const cdpPort = new URL(wsBrowserUrl).port;
   let targetWs = null;
   for (let i = 0; i < 40; i++) {
     try {
-      const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`, {
-        signal: AbortSignal.timeout(2500)
-      });
+      const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`, { signal: AbortSignal.timeout(2500) });
       const list = await resp.json();
-      const target = list.find(
-        (item) => item.type === 'page' && String(item.url || '').startsWith(pageUrl)
-      );
-      if (target?.webSocketDebuggerUrl) {
-        targetWs = target.webSocketDebuggerUrl;
-        break;
-      }
-    } catch {}
+      const target = list.find((item) => item.type === 'page' && String(item.url || '').startsWith(pageUrl));
+      if (target?.webSocketDebuggerUrl) { targetWs = target.webSocketDebuggerUrl; break; }
+    } catch { }
     await new Promise((r) => setTimeout(r, 100));
   }
   if (!targetWs) {
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { proc.kill(); } catch { }
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
   assert.ok(targetWs, '必须获取到测试页 CDP WebSocket');
   const cdp = new MiniCdp(targetWs);
@@ -245,48 +181,26 @@ async function launchChromiumPage(html) {
   await cdp.send('Runtime.enable');
 
   for (let i = 0; i < 60; i++) {
-    const ready = await cdp
-      .eval(
-        `document.readyState === 'complete' && Boolean(document.body && document.body.children.length > 0)`
-      )
-      .catch(() => false);
+    const ready = await cdp.eval(`document.readyState === 'complete' && Boolean(document.body && document.body.children.length > 0)`).catch(() => false);
     if (ready) break;
     await new Promise((r) => setTimeout(r, 80));
   }
 
   const cleanup = () => {
-    try {
-      cdp.close();
-    } catch {}
-    try {
-      proc.stdout?.destroy?.();
-    } catch {}
-    try {
-      proc.stderr?.destroy?.();
-    } catch {}
+    try { cdp.close(); } catch { }
+    try { proc.stdout?.destroy?.(); } catch { }
+    try { proc.stderr?.destroy?.(); } catch { }
     try {
       if (process.platform === 'win32' && proc.pid) {
-        spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
-          stdio: 'ignore',
-          windowsHide: true,
-          timeout: 3000
-        });
+        spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 3000 });
       } else {
         proc.kill('SIGKILL');
       }
-    } catch {}
-    try {
-      proc.unref?.();
-    } catch {}
-    try {
-      server.closeAllConnections?.();
-    } catch {}
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
+    try { proc.unref?.(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   return { cdp, cleanup };
@@ -360,21 +274,11 @@ test('4.1 真实 Chromium: Context Anatomy 在 1680px 大屏下的 320px~1080px 
         };
       })()`);
 
-      assert.ok(
-        m.viewportW >= 1200,
-        `必须保持大屏视口验证容器查询独立于视口宽度 (vw=${m.viewportW})`
-      );
-      assert.ok(
-        m.scrollW <= m.clientW + 2,
-        `宽 ${w}px 下不得产生横向溢出 (scrollW=${m.scrollW}, clientW=${m.clientW})`
-      );
+      assert.ok(m.viewportW >= 1200, `必须保持大屏视口验证容器查询独立于视口宽度 (vw=${m.viewportW})`);
+      assert.ok(m.scrollW <= m.clientW + 2, `宽 ${w}px 下不得产生横向溢出 (scrollW=${m.scrollW}, clientW=${m.clientW})`);
       if (w <= 780) {
         assert.equal(m.splitCols, 1, `大屏下宽 ${w}px 辅助栏分栏必须经 @container deck 退化为单列`);
-        assert.equal(
-          m.row4Cols,
-          1,
-          `大屏下宽 ${w}px 辅助栏事件/文件行必须经 @container deck 退化为单列`
-        );
+        assert.equal(m.row4Cols, 1, `大屏下宽 ${w}px 辅助栏事件/文件行必须经 @container deck 退化为单列`);
       } else {
         assert.equal(m.splitCols, 2, `宽 ${w}px 辅助栏分栏必须恢复双列排版`);
         assert.equal(m.row4Cols, 2, `宽 ${w}px 辅助栏事件/文件行必须恢复双列排版`);
@@ -629,20 +533,12 @@ test('4.2 真实 Chromium: 设置页极矮视口单滚动条 ResizeObserver 动�
     })()`);
 
     assert.equal(res.brandBtnBefore, true, '初始未改品牌文字时重启按钮应隐藏');
-    assert.equal(
-      res.brandAfterArrow,
-      'hidden',
-      '在分段器上按 ArrowRight 必须直接切换到下一选项 hidden'
-    );
+    assert.equal(res.brandAfterArrow, 'hidden', '在分段器上按 ArrowRight 必须直接切换到下一选项 hidden');
     assert.equal(res.brandBtnAfter, false, '切换品牌文字后就近重启客户端按钮必须立即显现');
     assert.equal(res.clientLangRestartHidden, false, '客户端语言待重启态时就近重启按钮必须显现');
     assert.equal(res.barFontDisabled, true, '底栏与回复尾标同关时字号行必须置灰禁用');
     assert.equal(res.autoCompactInpDisabled, true, '自动压缩关闭时阈值输入框必须禁用');
-    assert.equal(
-      res.perTurnSubDisabled,
-      true,
-      '自动查询关闭时账号页每轮统计必须带标准 is-sub-disabled 类'
-    );
+    assert.equal(res.perTurnSubDisabled, true, '自动查询关闭时账号页每轮统计必须带标准 is-sub-disabled 类');
     assert.equal(res.whInitSaveDisabled, true, 'Webhook 无变更时保存按钮应置灰');
     assert.equal(res.whInitSaveHint, true, 'Webhook 禁用保存按钮必须提供 data-disabled-hint');
     assert.equal(res.whInitTestDisabled, true, 'Webhook 空 URL 时测试按钮必须禁用');
@@ -654,11 +550,7 @@ test('4.2 真实 Chromium: 设置页极矮视口单滚动条 ResizeObserver 动�
     assert.equal(res.installInitDisabled, true, '宿主路径无草稿变更时保存按钮必须禁用并附原因提示');
     assert.equal(res.installAfterInputEnabled, true, '输入自定义宿主路径后保存按钮必须实时启用');
     assert.equal(res.acSearchClearedByEsc, true, '账号页搜索框按 Escape 必须一键清空');
-    assert.equal(
-      res.acViewSwitchedToCards,
-      true,
-      '账号页视图切换按 ArrowRight 必须切至卡片视图并同步 aria-checked'
-    );
+    assert.equal(res.acViewSwitchedToCards, true, '账号页视图切换按 ArrowRight 必须切至卡片视图并同步 aria-checked');
   } finally {
     cleanup();
   }
@@ -745,11 +637,7 @@ test('4.3 真实 Chromium: 宿主设置弹窗动态缩放后 ResizeObserver 自�
       };
     })()`);
 
-    assert.equal(
-      out.lateSuppressedAttr,
-      'true',
-      `缩放后动态挂载到 body 右栏区域的宿主滚动条必须被自动压制: ${JSON.stringify(out)}`
-    );
+    assert.equal(out.lateSuppressedAttr, 'true', `缩放后动态挂载到 body 右栏区域的宿主滚动条必须被自动压制: ${JSON.stringify(out)}`);
     assert.equal(out.lateDisplay, 'none', '被压制的右栏悬浮滚动条计算样式 display 必须为 none');
     assert.equal(out.leftSuppressedAttr, null, '左侧导航栏滚动条绝不得被误压制');
     assert.notEqual(out.leftDisplay, 'none', '左侧导航栏滚动条必须保持可见');
@@ -1067,109 +955,48 @@ test('4.4 真实 Chromium: Full Studio 12 卡全屏 Alt+方向键轮换、可排
 
     for (const chk of res.widthChecks) {
       assert.ok(chk.cardCount >= 4, `宽度 ${chk.w}px 必须渲染出可见卡片`);
-      assert.ok(
-        chk.maxOverflow <= 2,
-        `宽度 ${chk.w}px 卡片不得向右溢出 stage: maxOverflow=${chk.maxOverflow}px`
-      );
+      assert.ok(chk.maxOverflow <= 2, `宽度 ${chk.w}px 卡片不得向右溢出 stage: maxOverflow=${chk.maxOverflow}px`);
     }
     assert.equal(res.fsInit, 'request-cost', '双击标题必须进入 request-cost 单卡全屏');
     assert.equal(res.fsInitAria, 'true', '全屏激活药丸必须设置 aria-pressed="true"');
     assert.notEqual(res.fsAfterRight, res.fsInit, 'Alt+ArrowRight 必须切换到下一张全屏卡');
     assert.equal(res.fsAfterLeft, res.fsInit, 'Alt+ArrowLeft 必须切回原全屏卡');
     assert.equal(res.sortTabIdx, '0', '可排序表头必须可键盘聚焦 tabindex="0"');
-    assert.notEqual(
-      res.sortAfter,
-      res.sortBefore,
-      `表头按 Enter 必须切换 aria-sort 状态 (before=${res.sortBefore}, after=${res.sortAfter})`
-    );
+    assert.notEqual(res.sortAfter, res.sortBefore, `表头按 Enter 必须切换 aria-sort 状态 (before=${res.sortBefore}, after=${res.sortAfter})`);
     assert.equal(res.rowTabIdx, '0', '可交互表格行必须具备 tabindex="0"');
     assert.equal(res.drawerOpen, true, '聚焦表格行按 Enter 必须直接打开详情抽屉');
     assert.equal(res.crumbRole, 'button', '抽屉面包屑必须具备 role="button"');
     assert.equal(res.closeAria, 'Close', '抽屉关闭按钮必须具备 aria-label="Close"');
-    assert.equal(
-      res.focusAfterExitFs,
-      'request-cost',
-      '从全屏退出时焦点必须归还原卡片全屏按钮而非掉回 body'
-    );
+    assert.equal(res.focusAfterExitFs, 'request-cost', '从全屏退出时焦点必须归还原卡片全屏按钮而非掉回 body');
     assert.equal(res.kpi0Role, 'button', '总览 KPI 指标格必须具备 role="button"');
     assert.equal(res.kpiMovedTo, '1', 'KPI 指标格按 ArrowRight 必须把焦点平滑移到下一格');
     assert.equal(res.tabListRole, 'tablist', '卡片头 Tab 栏必须具备 role="tablist"');
-    assert.equal(
-      res.tabFocusPreserved,
-      true,
-      '卡片头 Tab 按 ArrowRight 切换重绘后必须自动保焦到新激活 Tab'
-    );
+    assert.equal(res.tabFocusPreserved, true, '卡片头 Tab 按 ArrowRight 切换重绘后必须自动保焦到新激活 Tab');
     assert.equal(res.qExpOpen, 'true', '聚焦 #fsp-q 展开搜索弹层后 aria-expanded 必须为 true');
-    assert.ok(
-      res.qDescOpen && res.qDescOpen.startsWith('fsp-qi-'),
-      `搜索弹层展开后 aria-activedescendant 必须指向有效候选项 ID: ${res.qDescOpen}`
-    );
+    assert.ok(res.qDescOpen && res.qDescOpen.startsWith('fsp-qi-'), `搜索弹层展开后 aria-activedescendant 必须指向有效候选项 ID: ${res.qDescOpen}`);
     assert.equal(res.qImeSafe, true, '中文 IME 拼字期敲 Enter 不得误提交并清空搜索词');
-    assert.equal(
-      res.qExpClosed,
-      'false',
-      '按 Escape 收起搜索弹层后 aria-expanded 必须复位为 false'
-    );
+    assert.equal(res.qExpClosed, 'false', '按 Escape 收起搜索弹层后 aria-expanded 必须复位为 false');
     assert.equal(res.qDescClosed, null, '按 Escape 收起搜索弹层后必须清除 aria-activedescendant');
     assert.equal(res.qExpReopened, 'true', '搜索弹层关闭时按 ArrowDown 必须主动展开弹层');
     assert.equal(res.qExpAfterTab, 'false', '按 Tab 离开搜索框时必须自动收起弹层防止遮挡卡片');
-    assert.equal(
-      res.custFocusPreserved,
-      true,
-      '自定义卡片弹层内切换卡片开关重绘后必须保留焦点在原开关上'
-    );
+    assert.equal(res.custFocusPreserved, true, '自定义卡片弹层内切换卡片开关重绘后必须保留焦点在原开关上');
     assert.equal(res.custEscReturned, true, '按 Esc 关闭自定义卡片弹层后焦点必须归还给 .fsp-cbtn');
-    assert.ok(
-      res.scrollCullInfo && res.scrollCullInfo.aboveCount > 0,
-      `矮视口向下滚动后应有滚出顶部的 Canvas: ${JSON.stringify(res.scrollCullInfo)}`
-    );
-    assert.ok(
-      res.scrollCullInfo.culledCount >= res.scrollCullInfo.aboveCount,
-      `滚出视口上方（rect.bottom < 0）的 Canvas 必须全部被裁剪: ${JSON.stringify(res.scrollCullInfo)}`
-    );
-    assert.ok(
-      res.scrollCullInfo.viewportCount < res.scrollCullInfo.totalCanvases,
-      `视口裁剪生效后实际绘制数必须严格小于总 Canvas 数: ${JSON.stringify(res.scrollCullInfo)}`
-    );
-    assert.equal(
-      res.drawerResizeCheck?.wideDock,
-      true,
-      '1200px 宽屏打开抽屉必须进入 fsp-dock 停靠态'
-    );
-    assert.equal(
-      res.drawerResizeCheck?.narrowFloat,
-      true,
-      '缩窄到 360px 时抽屉必须自动退出 fsp-dock 转为 fsp-float 防止挤压 12 卡'
-    );
-    assert.ok(
-      res.drawerResizeCheck?.narrowDrWidth > 0 && res.drawerResizeCheck.narrowDrWidth <= 360,
-      `360px 窄屏浮层抽屉宽度必须受容器钳制不溢出: ${res.drawerResizeCheck?.narrowDrWidth}`
-    );
-    assert.equal(
-      res.drawerResizeCheck?.restoredDock,
-      true,
-      '重新拉宽到 1200px 时抽屉必须自动恢复 fsp-dock 停靠态'
-    );
-    assert.ok(
-      res.qpopResizeCheck &&
-        res.qpopResizeCheck.narrowQPopW > 0 &&
-        res.qpopResizeCheck.narrowQPopW <= 340,
-      `340px 窄屏搜索弹层宽度必须实时跟窄: ${JSON.stringify(res.qpopResizeCheck)}`
-    );
-    assert.ok(
-      res.qpopResizeCheck.overflowPx <= 2,
-      `340px 窄屏搜索弹层不得向右溢出面板: ${JSON.stringify(res.qpopResizeCheck)}`
-    );
+    assert.ok(res.scrollCullInfo && res.scrollCullInfo.aboveCount > 0, `矮视口向下滚动后应有滚出顶部的 Canvas: ${JSON.stringify(res.scrollCullInfo)}`);
+    assert.ok(res.scrollCullInfo.culledCount >= res.scrollCullInfo.aboveCount, `滚出视口上方（rect.bottom < 0）的 Canvas 必须全部被裁剪: ${JSON.stringify(res.scrollCullInfo)}`);
+    assert.ok(res.scrollCullInfo.viewportCount < res.scrollCullInfo.totalCanvases, `视口裁剪生效后实际绘制数必须严格小于总 Canvas 数: ${JSON.stringify(res.scrollCullInfo)}`);
+    assert.equal(res.drawerResizeCheck?.wideDock, true, '1200px 宽屏打开抽屉必须进入 fsp-dock 停靠态');
+    assert.equal(res.drawerResizeCheck?.narrowFloat, true, '缩窄到 360px 时抽屉必须自动退出 fsp-dock 转为 fsp-float 防止挤压 12 卡');
+    assert.ok(res.drawerResizeCheck?.narrowDrWidth > 0 && res.drawerResizeCheck.narrowDrWidth <= 360, `360px 窄屏浮层抽屉宽度必须受容器钳制不溢出: ${res.drawerResizeCheck?.narrowDrWidth}`);
+    assert.equal(res.drawerResizeCheck?.restoredDock, true, '重新拉宽到 1200px 时抽屉必须自动恢复 fsp-dock 停靠态');
+    assert.ok(res.qpopResizeCheck && res.qpopResizeCheck.narrowQPopW > 0 && res.qpopResizeCheck.narrowQPopW <= 340, `340px 窄屏搜索弹层宽度必须实时跟窄: ${JSON.stringify(res.qpopResizeCheck)}`);
+    assert.ok(res.qpopResizeCheck.overflowPx <= 2, `340px 窄屏搜索弹层不得向右溢出面板: ${JSON.stringify(res.qpopResizeCheck)}`);
   } finally {
     cleanup();
   }
 });
 
 test('4.5 真实 Chromium: Turn Stream (execution-trace) 320px/560px/1080px 容器查询零溢出、模式方向键、行展开保焦、IME/Esc 与等价轮询零重绘', async (t) => {
-  const traceSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'execution-trace.js'),
-    'utf8'
-  );
+  const traceSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'execution-trace.js'), 'utf8');
   const html = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><style>
@@ -1258,19 +1085,13 @@ test('4.5 真实 Chromium: Turn Stream (execution-trace) 320px/560px/1080px 容�
     })()`);
 
     for (const item of res.widths) {
-      assert.ok(
-        item.overflowPx <= 2,
-        `Turn Stream 宽度 ${item.w}px 不得横向溢出: overflowPx=${item.overflowPx}`
-      );
+      assert.ok(item.overflowPx <= 2, `Turn Stream 宽度 ${item.w}px 不得横向溢出: overflowPx=${item.overflowPx}`);
     }
     assert.equal(res.widths[0].tsDisplay, 'none', '320px 极窄栏下容器查询应隐藏时间戳列释放空间');
     assert.equal(res.modeAfterArrow, 'turn', '模式按钮按 ArrowRight 应切换到 turn 模式');
     assert.equal(res.modeFocusPreserved, true, '模式方向键切换后焦点应跟到新激活按钮');
     assert.equal(res.expandedRowFocusId, 'n2', '流水行按 Enter 展开重绘后必须保留焦点在原行头');
-    assert.ok(
-      res.detailText.includes('[REDACTED]') && !res.detailText.includes('ya29.'),
-      'Turn Stream 详情预览必须脱敏 ya29. OAuth 令牌'
-    );
+    assert.ok(res.detailText.includes('[REDACTED]') && !res.detailText.includes('ya29.'), 'Turn Stream 详情预览必须脱敏 ya29. OAuth 令牌');
     assert.equal(res.movedRowId, 'n3', '流水行按 ArrowDown 应平滑移动焦点到下一行');
     assert.ok(res.sAria && res.sAria.length > 0, '搜索框必须具备多语言 aria-label');
     assert.equal(res.countDuringIme, 4, '中文 IME 拼字期不得提前触发过滤');
@@ -1283,10 +1104,7 @@ test('4.5 真实 Chromium: Turn Stream (execution-trace) 320px/560px/1080px 容�
 });
 
 test('4.6 真实 Chromium: Agent Collab Hub 320px/520px/1080px 容器查询零溢出、子页签方向键保焦、搜索输入不丢焦光标与等价轮询零重绘', async (t) => {
-  const collabSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'),
-    'utf8'
-  );
+  const collabSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'), 'utf8');
   const html = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><style>
@@ -1383,10 +1201,7 @@ test('4.6 真实 Chromium: Agent Collab Hub 320px/520px/1080px 容器查询零�
     })()`);
 
     for (const item of res.widths) {
-      assert.ok(
-        item.overflowPx <= 2,
-        `Agent Collab Hub 宽度 ${item.w}px 不得横向溢出: overflowPx=${item.overflowPx}`
-      );
+      assert.ok(item.overflowPx <= 2, `Agent Collab Hub 宽度 ${item.w}px 不得横向溢出: overflowPx=${item.overflowPx}`);
     }
     assert.equal(res.widths[0].ovCols, 1, '320px 窄栏下容器查询必须切为单列');
     assert.equal(res.widths[0].statCols, 2, '320px 窄栏下统计卡必须切为 2x2 防挤压');

@@ -12,17 +12,16 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
 const { execFile, spawn } = require('node:child_process');
-const execFileAsync = (cmd, args, opts) =>
-  new Promise((resolve, reject) => {
-    execFile(cmd, args, opts, (err, stdout, stderr) => {
-      if (err) {
-        err.stdout = stdout;
-        err.stderr = stderr;
-        return reject(err);
-      }
-      resolve(stdout);
-    });
+const execFileAsync = (cmd, args, opts) => new Promise((resolve, reject) => {
+  execFile(cmd, args, opts, (err, stdout, stderr) => {
+    if (err) {
+      err.stdout = stdout;
+      err.stderr = stderr;
+      return reject(err);
+    }
+    resolve(stdout);
   });
+});
 
 const {
   resolveRuntimeChineseConfig,
@@ -32,12 +31,7 @@ const {
   probeRuntimeI18nTargets
 } = require('../lib/live-i18n');
 const { createLiveRequestHandler } = require('../lib/live-host');
-const {
-  saveModulesConfig,
-  loadModulesConfig,
-  PROJECT_VERSION,
-  getHostCoreBuildId
-} = require('../lib/modules-config');
+const { saveModulesConfig, loadModulesConfig, PROJECT_VERSION, getHostCoreBuildId } = require('../lib/modules-config');
 const cli = require('../cli');
 
 function createDomPageSandbox(sandboxOpts = {}) {
@@ -65,43 +59,30 @@ function createDomPageSandbox(sandboxOpts = {}) {
       style: {},
       get textContent() {
         if (this.nodeType === 3) return this.nodeValue;
-        return this.childNodes
-          .map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent))
-          .join('');
+        return this.childNodes.map(c => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join('');
       },
-      getAttribute(k) {
-        return attrs.get(k) ?? null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      hasAttribute(k) { return attrs.has(k); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
       matches(sel) {
-        return String(sel || '')
-          .split(',')
-          .some((s) => {
-            const t = s.trim();
-            if (!t) return false;
-            if (t.startsWith('#')) return this.id === t.slice(1);
-            if (t.startsWith('.')) return this.className.split(/\s+/).includes(t.slice(1));
-            const am = t.match(/^([a-z]+)?\[([^=\]]+)(?:="([^"]*)")?\]$/i);
-            if (am) {
-              const [, tg, at, vl] = am;
-              if ((!tg || this.tagName === tg.toUpperCase()) && this.hasAttribute(at)) {
-                return vl === undefined || this.getAttribute(at) === vl;
-              }
-              return false;
+        return String(sel || '').split(',').some(s => {
+          const t = s.trim();
+          if (!t) return false;
+          if (t.startsWith('#')) return this.id === t.slice(1);
+          if (t.startsWith('.')) return this.className.split(/\s+/).includes(t.slice(1));
+          const am = t.match(/^([a-z]+)?\[([^=\]]+)(?:="([^"]*)")?\]$/i);
+          if (am) {
+            const [, tg, at, vl] = am;
+            if ((!tg || this.tagName === tg.toUpperCase()) && this.hasAttribute(at)) {
+              return vl === undefined || this.getAttribute(at) === vl;
             }
-            return this.tagName === t.toUpperCase();
-          });
+            return false;
+          }
+          return this.tagName === t.toUpperCase();
+        });
       },
       closest(selList) {
-        const sels = String(selList || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const sels = String(selList || '').split(',').map(s => s.trim()).filter(Boolean);
         let cur = this.nodeType === 1 ? this : this.parentElement;
         while (cur && cur.nodeType === 1) {
           for (const s of sels) {
@@ -175,16 +156,8 @@ function createDomPageSandbox(sandboxOpts = {}) {
   const footerText = wrapProtected('div', { className: 'ag-cm-turn-footer' }, 'Cache');
   const inputEl = el('input', { attrs: { placeholder: 'Ask anything', value: 'Settings' } });
   const textareaText = wrapProtected('textarea', {}, 'Settings');
-  const editableText = wrapProtected(
-    'div',
-    { isContentEditable: true, attrs: { contenteditable: 'true' } },
-    'Settings'
-  );
-  const lexicalText = wrapProtected(
-    'div',
-    { attrs: { 'data-lexical-editor': 'true', role: 'textbox' } },
-    'Split Right'
-  );
+  const editableText = wrapProtected('div', { isContentEditable: true, attrs: { contenteditable: 'true' } }, 'Settings');
+  const lexicalText = wrapProtected('div', { attrs: { 'data-lexical-editor': 'true', role: 'textbox' } }, 'Split Right');
   const monacoText = wrapProtected('div', { className: 'monaco-editor' }, 'Settings');
   const markdownText = wrapProtected('div', { className: 'markdown-body' }, 'Planning');
   const codeText = wrapProtected('code', {}, 'Runtime permission');
@@ -207,22 +180,19 @@ function createDomPageSandbox(sandboxOpts = {}) {
   };
 
   const findBySelector = (root, selList) => {
-    const sels = String(selList || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const sels = String(selList || '').split(',').map(s => s.trim()).filter(Boolean);
     const stack = [root];
     while (stack.length) {
       const cur = stack.shift();
       if (!cur || cur.nodeType !== 1) continue;
-      if (sels.some((s) => cur.matches(s))) return cur;
+      if (sels.some(s => cur.matches(s))) return cur;
       for (const c of cur.children) stack.push(c);
     }
     return null;
   };
 
   const listeners = {};
-  const nodeFilterObj = { SHOW_ALL: 0xffffffff, SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
+  const nodeFilterObj = { SHOW_ALL: 0xFFFFFFFF, SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
   const docMock = {
     documentElement: body,
     body,
@@ -241,12 +211,7 @@ function createDomPageSandbox(sandboxOpts = {}) {
       const list = [];
       const walk = (node) => {
         if (!node) return;
-        const mask =
-          node.nodeType === 1
-            ? nodeFilterObj.SHOW_ELEMENT
-            : node.nodeType === 3
-              ? nodeFilterObj.SHOW_TEXT
-              : 0;
+        const mask = node.nodeType === 1 ? nodeFilterObj.SHOW_ELEMENT : (node.nodeType === 3 ? nodeFilterObj.SHOW_TEXT : 0);
         if ((whatToShow & mask) !== 0) list.push(node);
         if (Array.isArray(node.childNodes)) {
           for (const child of node.childNodes) walk(child);
@@ -268,12 +233,7 @@ function createDomPageSandbox(sandboxOpts = {}) {
 
   const sandbox = {
     window: {
-      ...(isHostPage
-        ? {
-            __APP_CONFIG__: { csrfToken: 'mock' },
-            __AGContextMeter: { version: '0.9.3', snapshot: () => null }
-          }
-        : {}),
+      ...(isHostPage ? { __APP_CONFIG__: { csrfToken: 'mock' }, __AGContextMeter: { version: '0.9.3', snapshot: () => null } } : {}),
       document: docMock
     },
     document: docMock,
@@ -372,9 +332,9 @@ function createRealMockCdpServer(pageStates) {
       .digest('base64');
     socket.write(
       'HTTP/1.1 101 Switching Protocols\r\n' +
-        'Upgrade: websocket\r\n' +
-        'Connection: Upgrade\r\n' +
-        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
     );
 
     let rxBuf = Buffer.alloc(0);
@@ -417,39 +377,26 @@ function createRealMockCdpServer(pageStates) {
           }
           const msg = JSON.parse(payload.toString('utf8'));
           if (msg.method === 'Runtime.evaluate') {
-            pageStates.evalCalls.push({
-              targetId,
-              len: String(msg.params?.expression || '').length
-            });
+            pageStates.evalCalls.push({ targetId, len: String(msg.params?.expression || '').length });
             const targetCtx = pageStates.contexts.get(targetId);
             if (typeof pageStates.onEvaluate === 'function') {
               const hookRes = pageStates.onEvaluate({ targetId, msg, targetCtx });
               if (hookRes && hookRes.throwError) {
-                socket.write(
-                  encodeWsTextFrame(
-                    JSON.stringify({
-                      id: msg.id,
-                      result: { exceptionDetails: { text: hookRes.throwError } }
-                    })
-                  )
-                );
+                socket.write(encodeWsTextFrame(JSON.stringify({
+                  id: msg.id,
+                  result: { exceptionDetails: { text: hookRes.throwError } }
+                })));
                 continue;
               }
             }
             try {
               const value = vm.runInNewContext(msg.params.expression, targetCtx.sandbox);
-              socket.write(
-                encodeWsTextFrame(JSON.stringify({ id: msg.id, result: { result: { value } } }))
-              );
+              socket.write(encodeWsTextFrame(JSON.stringify({ id: msg.id, result: { result: { value } } })));
             } catch (err) {
-              socket.write(
-                encodeWsTextFrame(
-                  JSON.stringify({
-                    id: msg.id,
-                    result: { exceptionDetails: { text: err.message } }
-                  })
-                )
-              );
+              socket.write(encodeWsTextFrame(JSON.stringify({
+                id: msg.id,
+                result: { exceptionDetails: { text: err.message } }
+              })));
             }
           }
         }
@@ -457,19 +404,14 @@ function createRealMockCdpServer(pageStates) {
     });
   });
 
-  const close = () =>
-    new Promise((resolve) => {
-      for (const s of activeSockets) {
-        try {
-          s.destroy();
-        } catch {}
-      }
-      activeSockets.clear();
-      try {
-        server.closeAllConnections?.();
-      } catch {}
-      server.close(() => resolve());
-    });
+  const close = () => new Promise((resolve) => {
+    for (const s of activeSockets) {
+      try { s.destroy(); } catch {}
+    }
+    activeSockets.clear();
+    try { server.closeAllConnections?.(); } catch {}
+    server.close(() => resolve());
+  });
 
   return { server, close };
 }
@@ -486,64 +428,26 @@ test('live-i18n 构建有效载荷并包含零个人路径/账户硬编码、保
 
   const cdpSnap = {
     pages: [
-      {
-        id: 'page-1',
-        type: 'page',
-        url: 'https://127.0.0.1:41000/?token=abc#frag',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/page-1'
-      },
-      {
-        id: 'bad-remote',
-        type: 'page',
-        url: 'https://example.com/',
-        webSocketDebuggerUrl: 'ws://192.168.1.50:58321/devtools/page/bad'
-      }
+      { id: 'page-1', type: 'page', url: 'https://127.0.0.1:41000/?token=abc#frag', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/page-1' },
+      { id: 'bad-remote', type: 'page', url: 'https://example.com/', webSocketDebuggerUrl: 'ws://192.168.1.50:58321/devtools/page/bad' }
     ],
     allPages: [
-      {
-        id: 'plugin-builtin',
-        type: 'iframe',
-        url: 'plugin://swarm--swarm_board-1/',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-builtin'
-      },
-      {
-        id: 'plugin-builtin-ag',
-        type: 'iframe',
-        url: 'plugin://antigravity--settings/',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-builtin-ag'
-      },
-      {
-        id: 'plugin-thirdparty',
-        type: 'iframe',
-        url: 'plugin://figma--canvas/',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-thirdparty'
-      },
-      {
-        id: 'plugin-mcp-app',
-        type: 'iframe',
-        url: 'plugin://thirdparty-mcp--dashboard/',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-mcp-app'
-      },
-      {
-        id: 'web-iframe',
-        type: 'iframe',
-        url: 'https://example.com/embed',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/web-iframe'
-      }
+      { id: 'plugin-builtin', type: 'iframe', url: 'plugin://swarm--swarm_board-1/', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-builtin' },
+      { id: 'plugin-builtin-ag', type: 'iframe', url: 'plugin://antigravity--settings/', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-builtin-ag' },
+      { id: 'plugin-thirdparty', type: 'iframe', url: 'plugin://figma--canvas/', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-thirdparty' },
+      { id: 'plugin-mcp-app', type: 'iframe', url: 'plugin://thirdparty-mcp--dashboard/', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/plugin-mcp-app' },
+      { id: 'web-iframe', type: 'iframe', url: 'https://example.com/embed', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/web-iframe' }
     ]
   };
   const targets = collectLocalizationTargets(cdpSnap);
   assert.deepEqual(
-    targets.map((t) => t.id),
+    targets.map(t => t.id),
     ['page-1', 'plugin-builtin', 'plugin-builtin-ag'],
     'CR-04: 默认仅保留宿主 page 与内置白名单 plugin:// 子框架，跳过第三方 UI 插件'
   );
 
   const optInTargets = collectLocalizationTargets(cdpSnap, { includeAllPluginIframes: true });
-  assert.equal(
-    optInTargets.some((t) => t.id === 'plugin-thirdparty'),
-    true
-  );
+  assert.equal(optInTargets.some(t => t.id === 'plugin-thirdparty'), true);
 });
 
 test('CDP 运行时汉化注入真实 WebSocket + DOM 沙盒: TreeWalker/后备遍历、保护集、状态切换与 CR-05 宿主核验', async (t) => {
@@ -567,35 +471,15 @@ test('CDP 运行时汉化注入真实 WebSocket + DOM 沙盒: TreeWalker/后备�
     ])
   };
   const mock = createRealMockCdpServer(pageStates);
-  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const port = mock.server.address().port;
   const origin = `http://127.0.0.1:${port}`;
   pageStates.listEntries = [
-    {
-      id: 'page-main',
-      type: 'page',
-      url: `${origin}/c/test`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main`
-    },
-    {
-      id: 'page-other',
-      type: 'page',
-      url: `${origin}/local-preview`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-other`
-    },
-    {
-      id: 'iframe-plugin',
-      type: 'iframe',
-      url: 'plugin://swarm--swarm_board-60000/',
-      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/iframe-plugin`
-    },
-    {
-      id: 'iframe-thirdparty',
-      type: 'iframe',
-      url: 'plugin://figma--design-panel/',
-      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/iframe-thirdparty`
-    }
+    { id: 'page-main', type: 'page', url: `${origin}/c/test`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main` },
+    { id: 'page-other', type: 'page', url: `${origin}/local-preview`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-other` },
+    { id: 'iframe-plugin', type: 'iframe', url: 'plugin://swarm--swarm_board-60000/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/iframe-plugin` },
+    { id: 'iframe-thirdparty', type: 'iframe', url: 'plugin://figma--design-panel/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/iframe-thirdparty` }
   ];
 
   const cfg = loadModulesConfig({ stateDir });
@@ -609,7 +493,7 @@ test('CDP 运行时汉化注入真实 WebSocket + DOM 沙盒: TreeWalker/后备�
   assert.equal(firstRes.targetCount, 3, '第三方 plugin://figam 不应出现在待注入目标中');
   assert.equal(firstRes.injectedCount, 2, '仅主页面与内置 plugin:// 注入，非宿主 page 跳过');
   assert.equal(firstRes.skippedCount, 1);
-  assert.equal(firstRes.targets.find((x) => x.id === 'page-other')?.reason, 'non_host_page');
+  assert.equal(firstRes.targets.find(x => x.id === 'page-other')?.reason, 'non_host_page');
   assert.ok(mainDom.getTreeWalkerCalls() >= 0);
 
   assert.equal(mainDom.nodes.uiBtnText.nodeValue, '设置');
@@ -646,10 +530,7 @@ test('CDP 运行时汉化注入真实 WebSocket + DOM 沙盒: TreeWalker/后备�
   saveModulesConfig(cfg, { stateDir });
   const brandRes = await injectRuntimeI18nIntoTargets({ stateDir, port, strictPort: true });
   assert.equal(brandRes.ok, true);
-  assert.equal(
-    brandRes.targets.some((x) => x.brandRefreshed === true),
-    true
-  );
+  assert.equal(brandRes.targets.some(x => x.brandRefreshed === true), true);
   assert.equal(mainDom.nodes.brandText.nodeValue, '反重力');
 
   cfg.modules.chinese.brandTitle = 'hidden';
@@ -672,10 +553,7 @@ test('CDP 运行时汉化注入真实 WebSocket + DOM 沙盒: TreeWalker/后备�
   assert.equal(probe.totalTargets, 3);
   assert.equal(probe.targets[0].contextMeterActive, true);
 
-  const modal = mainDom.el('div', {
-    className: 'agy-dialog settings-modal-container',
-    attrs: { role: 'dialog' }
-  });
+  const modal = mainDom.el('div', { className: 'agy-dialog settings-modal-container', attrs: { role: 'dialog' } });
   for (let i = 0; i < 650; i++) {
     const row = mainDom.el('div', { className: 'settings-row' });
     const lbl = mainDom.el('span');
@@ -706,28 +584,18 @@ test('CR-01 & CR-08 回归: 仅品牌模式切换至开启中文、词典 buildH
       contexts: new Map([['page-cr01', dom]])
     };
     const mock = createRealMockCdpServer(pageStates);
-    await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
+    await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
     t.after(() => mock.close());
     const port = mock.server.address().port;
     pageStates.listEntries = [
-      {
-        id: 'page-cr01',
-        type: 'page',
-        url: `http://127.0.0.1:${port}/c/cr01`,
-        webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-cr01`
-      }
+      { id: 'page-cr01', type: 'page', url: `http://127.0.0.1:${port}/c/cr01`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-cr01` }
     ];
 
     const rBrandOnly = await injectRuntimeI18nIntoTargets({
       stateDir,
       port,
       strictPort: true,
-      chineseConfig: {
-        enabled: false,
-        language: 'en',
-        brandTitle: 'translated',
-        shouldInject: true
-      }
+      chineseConfig: { enabled: false, language: 'en', brandTitle: 'translated', shouldInject: true }
     });
     assert.equal(rBrandOnly.ok, true);
     assert.equal(dom.nodes.brandText.nodeValue, '反重力');
@@ -737,28 +605,17 @@ test('CR-01 & CR-08 回归: 仅品牌模式切换至开启中文、词典 buildH
       stateDir,
       port,
       strictPort: true,
-      chineseConfig: {
-        enabled: true,
-        language: 'zh-CN',
-        brandTitle: 'translated',
-        shouldInject: true
-      }
+      chineseConfig: { enabled: true, language: 'zh-CN', brandTitle: 'translated', shouldInject: true }
     });
     assert.equal(rEnable.ok, true);
-    assert.equal(
-      dom.nodes.uiBtnText.nodeValue,
-      '设置',
-      `enableTreeWalker=${enableTreeWalker}: 从仅品牌切到中文必须真正汉化界面`
-    );
+    assert.equal(dom.nodes.uiBtnText.nodeValue, '设置', `enableTreeWalker=${enableTreeWalker}: 从仅品牌切到中文必须真正汉化界面`);
     assert.equal(dom.nodes.brandText.nodeValue, '反重力');
     if (enableTreeWalker) {
       assert.ok(dom.getTreeWalkerCalls() > 0, 'TreeWalker 分支必须被真实执行');
     }
 
     const dictPath = path.join(tmpDir, `dict-${enableTreeWalker}.json`);
-    const baseDict = JSON.parse(
-      fs.readFileSync(path.join(__dirname, '..', 'i18n', 'zh-CN.json'), 'utf8')
-    );
+    const baseDict = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', 'zh-CN.json'), 'utf8'));
     baseDict.exact['Custom Demo Button'] = '自定义演示按钮';
     fs.writeFileSync(dictPath, JSON.stringify(baseDict), 'utf8');
     const rUpgrade = await injectRuntimeI18nIntoTargets({
@@ -766,19 +623,10 @@ test('CR-01 & CR-08 回归: 仅品牌模式切换至开启中文、词典 buildH
       port,
       strictPort: true,
       dictPath,
-      chineseConfig: {
-        enabled: true,
-        language: 'zh-CN',
-        brandTitle: 'translated',
-        shouldInject: true
-      }
+      chineseConfig: { enabled: true, language: 'zh-CN', brandTitle: 'translated', shouldInject: true }
     });
     assert.equal(rUpgrade.ok, true);
-    assert.equal(
-      dom.nodes.customBtnText.nodeValue,
-      '自定义演示按钮',
-      '词典 buildHash 升级后新增词条应即时生效'
-    );
+    assert.equal(dom.nodes.customBtnText.nodeValue, '自定义演示按钮', '词典 buildHash 升级后新增词条应即时生效');
   }
 
   const legacyDom = createDomPageSandbox({ enableTreeWalker: true, isHostPage: true });
@@ -794,37 +642,23 @@ test('CR-01 & CR-08 回归: 仅品牌模式切换至开启中文、词典 buildH
     contexts: new Map([['page-legacy', legacyDom]])
   };
   const legacyMock = createRealMockCdpServer(legacyStates);
-  await new Promise((r) => legacyMock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => legacyMock.server.listen(0, '127.0.0.1', r));
   t.after(() => legacyMock.close());
   const legacyPort = legacyMock.server.address().port;
   legacyStates.listEntries = [
-    {
-      id: 'page-legacy',
-      type: 'page',
-      url: `http://127.0.0.1:${legacyPort}/c/legacy`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${legacyPort}/devtools/page/page-legacy`
-    }
+    { id: 'page-legacy', type: 'page', url: `http://127.0.0.1:${legacyPort}/c/legacy`, webSocketDebuggerUrl: `ws://127.0.0.1:${legacyPort}/devtools/page/page-legacy` }
   ];
   const rLegacy = await injectRuntimeI18nIntoTargets({
     stateDir,
     port: legacyPort,
     strictPort: true,
-    chineseConfig: {
-      enabled: true,
-      language: 'zh-CN',
-      brandTitle: 'translated',
-      shouldInject: true
-    }
+    chineseConfig: { enabled: true, language: 'zh-CN', brandTitle: 'translated', shouldInject: true }
   });
   assert.equal(rLegacy.ok, false);
   assert.equal(rLegacy.reloadRequired, true);
   assert.equal(rLegacy.targets[0].reloadRequired, true);
   assert.equal(rLegacy.targets[0].reason, 'already_initialized_reload_required');
-  assert.equal(
-    legacyDom.sandbox.window.__AGY_RUNTIME_I18N_META__.configSig,
-    '0:en:translated',
-    '不得篡改旧运行时元数据'
-  );
+  assert.equal(legacyDom.sandbox.window.__AGY_RUNTIME_I18N_META__.configSig, '0:en:translated', '不得篡改旧运行时元数据');
 });
 
 test('CR-05 回归: 当 CDP 端口仅存在非宿主本地页面时拒绝注入并返回 no_host_page_targets', async (t) => {
@@ -840,16 +674,11 @@ test('CR-05 回归: 当 CDP 端口仅存在非宿主本地页面时拒绝注入�
     contexts: new Map([['page-foreign', foreignDom]])
   };
   const mock = createRealMockCdpServer(states);
-  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const port = mock.server.address().port;
   states.listEntries = [
-    {
-      id: 'page-foreign',
-      type: 'page',
-      url: `http://127.0.0.1:${port}/preview.html`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-foreign`
-    }
+    { id: 'page-foreign', type: 'page', url: `http://127.0.0.1:${port}/preview.html`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-foreign` }
   ];
 
   const res = await injectRuntimeI18nIntoTargets({
@@ -919,16 +748,11 @@ test('CR-02 回归: live-host 免改盘图形设置面板 /modules-status 与 /t
     contexts: new Map([['page-gui', dom]])
   };
   const cdpMock = createRealMockCdpServer(pageStates);
-  await new Promise((r) => cdpMock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => cdpMock.server.listen(0, '127.0.0.1', r));
   t.after(() => cdpMock.close());
   const cdpPort = cdpMock.server.address().port;
   pageStates.listEntries = [
-    {
-      id: 'page-gui',
-      type: 'page',
-      url: `http://127.0.0.1:${cdpPort}/c/gui`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${cdpPort}/devtools/page/page-gui`
-    }
+    { id: 'page-gui', type: 'page', url: `http://127.0.0.1:${cdpPort}/c/gui`, webSocketDebuggerUrl: `ws://127.0.0.1:${cdpPort}/devtools/page/page-gui` }
   ];
 
   const secret = 'cr02-secret';
@@ -938,41 +762,32 @@ test('CR-02 回归: live-host 免改盘图形设置面板 /modules-status 与 /t
     cdpPort
   });
   const srv = http.createServer(handler);
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  t.after(
-    () =>
-      new Promise((r) => {
-        try {
-          srv.closeAllConnections?.();
-        } catch {}
-        srv.close(r);
-      })
-  );
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise(r => {
+    try { srv.closeAllConnections?.(); } catch {}
+    srv.close(r);
+  }));
 
-  const postJson = (route, payload) =>
-    new Promise((resolve, reject) => {
-      const req = http.request(
-        {
-          hostname: '127.0.0.1',
-          port: srv.address().port,
-          path: route,
-          method: 'POST',
-          headers: {
-            Origin: 'vscode-file://vscode-app',
-            'X-AG-Context-Token': secret,
-            'Content-Type': 'application/json',
-            Connection: 'close'
-          }
-        },
-        (res) => {
-          let d = '';
-          res.on('data', (c) => (d += c));
-          res.on('end', () => resolve(JSON.parse(d)));
-        }
-      );
-      req.on('error', reject);
-      req.end(JSON.stringify(payload));
+  const postJson = (route, payload) => new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port: srv.address().port,
+      path: route,
+      method: 'POST',
+      headers: {
+        Origin: 'vscode-file://vscode-app',
+        'X-AG-Context-Token': secret,
+        'Content-Type': 'application/json',
+        Connection: 'close'
+      }
+    }, res => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => resolve(JSON.parse(d)));
     });
+    req.on('error', reject);
+    req.end(JSON.stringify(payload));
+  });
 
   const st0 = await postJson('/modules-status', { asarPath: fakeAsar });
   assert.equal(st0.ok, true);
@@ -1024,10 +839,7 @@ test('CR-02 回归: live-host 免改盘图形设置面板 /modules-status 与 /t
   });
   assert.equal(meterErr.ok, false);
   assert.equal(meterErr.status, 'install_failed');
-  assert.equal(
-    crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
-    shaBefore
-  );
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), shaBefore);
 });
 
 test('CR-06 & CR-08 回归: watch 接入真实 Mock CDP (未就绪子框架/原地刷新/部分失败退避/Cmd+R/自重载参数保留) 且 app.asar 零修改', async (t) => {
@@ -1069,19 +881,13 @@ test('CR-06 & CR-08 回归: watch 接入真实 Mock CDP (未就绪子框架/原�
     }
   };
   const mock = createRealMockCdpServer(pageStates);
-  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const port = mock.server.address().port;
   const origin = `http://127.0.0.1:${port}`;
-  fs.writeFileSync(
-    path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'),
-    `${port}\n/devtools/browser/mock\n`,
-    'utf8'
-  );
+  fs.writeFileSync(path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'), `${port}\n/devtools/browser/mock\n`, 'utf8');
 
-  const pkgVer = JSON.parse(
-    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
-  ).version;
+  const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
 
   let pollCount = 0;
   const origQuery = cli.queryLiveWindow;
@@ -1104,57 +910,24 @@ test('CR-06 & CR-08 回归: watch 接入真实 Mock CDP (未就绪子框架/原�
       pollCount++;
       if (pollCount === 1) {
         pageStates.listEntries = [
-          {
-            id: 'page-main',
-            type: 'page',
-            url: `${origin}/c/w1`,
-            webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main`
-          },
+          { id: 'page-main', type: 'page', url: `${origin}/c/w1`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main` },
           { id: 'plug-swarm', type: 'iframe', url: 'plugin://swarm--board/' },
-          {
-            id: 'plug-figma',
-            type: 'iframe',
-            url: 'plugin://figma--canvas/',
-            webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/plug-figma`
-          }
+          { id: 'plug-figma', type: 'iframe', url: 'plugin://figma--canvas/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/plug-figma` }
         ];
       } else if (pollCount === 2) {
         failSwarmOnce = true;
         pageStates.listEntries = [
-          {
-            id: 'page-main',
-            type: 'page',
-            url: `${origin}/c/w1`,
-            webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main`
-          },
-          {
-            id: 'plug-swarm',
-            type: 'iframe',
-            url: 'plugin://swarm--board/',
-            webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/plug-swarm`
-          },
-          {
-            id: 'plug-figma',
-            type: 'iframe',
-            url: 'plugin://figma--canvas/',
-            webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/plug-figma`
-          }
+          { id: 'page-main', type: 'page', url: `${origin}/c/w1`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main` },
+          { id: 'plug-swarm', type: 'iframe', url: 'plugin://swarm--board/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/plug-swarm` },
+          { id: 'plug-figma', type: 'iframe', url: 'plugin://figma--canvas/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/plug-figma` }
         ];
       } else if (pollCount === 3) {
       } else if (pollCount === 4) {
-        assert.equal(
-          swarmDom.nodes.uiBtnText.nodeValue,
-          '设置',
-          '第 3 轮失败恢复后 swarm 必须已完成汉化'
-        );
+        assert.equal(swarmDom.nodes.uiBtnText.nodeValue, '设置', '第 3 轮失败恢复后 swarm 必须已完成汉化');
         swarmDom = createDomPageSandbox({ enableTreeWalker: true, isHostPage: true });
         pageStates.contexts.set('plug-swarm', swarmDom);
       } else if (pollCount === 5) {
-        assert.equal(
-          swarmDom.nodes.uiBtnText.nodeValue,
-          '设置',
-          '同 id/url 原地刷新后的 swarm 必须被重新汉化'
-        );
+        assert.equal(swarmDom.nodes.uiBtnText.nodeValue, '设置', '同 id/url 原地刷新后的 swarm 必须被重新汉化');
         mainDom = createDomPageSandbox({ enableTreeWalker: true, isHostPage: true });
         pageStates.contexts.set('page-main', mainDom);
       } else if (pollCount === 6) {
@@ -1171,23 +944,11 @@ test('CR-06 & CR-08 回归: watch 接入真实 Mock CDP (未就绪子框架/原�
       reused: true,
       backendSource: 'live-host',
       backendVersion: pkgVer,
-      liveInfo: {
-        pid: process.pid,
-        port: 54321,
-        token: 'tok',
-        version: pkgVer,
-        origins: live.origins
-      }
+      liveInfo: { pid: process.pid, port: 54321, token: 'tok', version: pkgVer, origins: live.origins }
     }),
     _hotInject: async () => {
       mainDom.sandbox.window.__AGContextMeter = { version: pkgVer };
-      return {
-        ok: true,
-        injectedCount: 1,
-        windowCount: 1,
-        backendVersion: pkgVer,
-        backendSource: 'live-host'
-      };
+      return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: pkgVer, backendSource: 'live-host' };
     },
     _hotDispose: async () => true
   });
@@ -1195,16 +956,8 @@ test('CR-06 & CR-08 回归: watch 接入真实 Mock CDP (未就绪子框架/原�
   assert.equal(res.ok, true);
   assert.equal(res.exitReason, 'window_closed');
   assert.ok(res.runtimeI18nInjectedCount >= 3);
-  assert.equal(
-    thirdPartyDom.nodes.uiBtnText.nodeValue,
-    'Settings',
-    '第三方 figma plugin:// 子框架在 watch 中也不得被误注入'
-  );
-  assert.equal(
-    crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
-    shaBefore,
-    'watch 全生命周期不得修改 app.asar'
-  );
+  assert.equal(thirdPartyDom.nodes.uiBtnText.nodeValue, 'Settings', '第三方 figma plugin:// 子框架在 watch 中也不得被误注入');
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), shaBefore, 'watch 全生命周期不得修改 app.asar');
 
   for (const chFlag of [true, false]) {
     const reloadStateDir = path.join(tmpDir, `reload-${chFlag}`);
@@ -1212,29 +965,9 @@ test('CR-06 & CR-08 回归: watch 接入真实 Mock CDP (未就绪子框架/原�
     let capturedArgs = null;
     const fakeRoot = path.join(tmpDir, `root-${chFlag}`);
     fs.mkdirSync(fakeRoot, { recursive: true });
-    for (const f of [
-      'cli.js',
-      'install.js',
-      'restore.js',
-      'live-host.js',
-      'live-i18n.js',
-      'host-recovery.js',
-      'local-api.js',
-      'meter-collector.js',
-      'meter-storage.js',
-      'meter-proxy.js',
-      'meter-cli-launcher.js',
-      'meter-context-unlock.js',
-      'meter-enhance.js',
-      'macos-binary-utils.js',
-      'modules-config.js',
-      'asar-engine.js',
-      'package.json'
-    ]) {
+    for (const f of ['cli.js', 'install.js', 'restore.js', 'live-host.js', 'live-i18n.js', 'host-recovery.js', 'local-api.js', 'meter-collector.js', 'meter-storage.js', 'meter-proxy.js', 'meter-cli-launcher.js', 'meter-context-unlock.js', 'meter-enhance.js', 'macos-binary-utils.js', 'modules-config.js', 'asar-engine.js', 'package.json']) {
       const repoRoot = path.resolve(__dirname, '..');
-      const srcPath = fs.existsSync(path.join(repoRoot, f))
-        ? path.join(repoRoot, f)
-        : path.join(repoRoot, 'lib', f);
+      const srcPath = fs.existsSync(path.join(repoRoot, f)) ? path.join(repoRoot, f) : path.join(repoRoot, 'lib', f);
       fs.copyFileSync(srcPath, path.join(fakeRoot, f));
     }
     const res2 = await cli.runWatchDaemon({
@@ -1294,16 +1027,11 @@ test('CR-07 & CR-08 回归: CLI --state-dir/--port 真实 CDP 注入、status UR
     contexts: new Map([['page-cli', dom]])
   };
   const mock = createRealMockCdpServer(pageStates);
-  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const port = mock.server.address().port;
   pageStates.listEntries = [
-    {
-      id: 'page-cli',
-      type: 'page',
-      url: `http://127.0.0.1:${port}/c/cli?token=secret-123#frag`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-cli`
-    }
+    { id: 'page-cli', type: 'page', url: `http://127.0.0.1:${port}/c/cli?token=secret-123#frag`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-cli` }
   ];
 
   const env = {
@@ -1315,106 +1043,61 @@ test('CR-07 & CR-08 回归: CLI --state-dir/--port 真实 CDP 注入、status UR
   };
   delete env.AG_METER_STATE_DIR;
 
-  const outLive = await execFileAsync(
-    process.execPath,
-    [
-      path.join(__dirname, '..', 'cli.js'),
-      'chinese:enable',
-      '--live',
-      '--port',
-      String(port),
-      '--state-dir',
-      stateDir,
-      '--path',
-      fakeAsar
-    ],
-    { env, encoding: 'utf8' }
-  );
+  const outLive = await execFileAsync(process.execPath, [
+    path.join(__dirname, '..', 'cli.js'),
+    'chinese:enable',
+    '--live',
+    '--port', String(port),
+    '--state-dir', stateDir,
+    '--path', fakeAsar
+  ], { env, encoding: 'utf8' });
   assert.match(outLive, /立即通过 CDP 注入/);
-  assert.equal(
-    dom.nodes.uiBtnText.nodeValue,
-    '设置',
-    'CLI --live --port 必须真实注入 Mock CDP 窗口'
-  );
+  assert.equal(dom.nodes.uiBtnText.nodeValue, '设置', 'CLI --live --port 必须真实注入 Mock CDP 窗口');
   assert.equal(loadModulesConfig({ stateDir }).modules.chinese.enabled, true);
-  assert.equal(
-    crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
-    shaBefore
-  );
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), shaBefore);
 
-  const statusOut = await execFileAsync(
-    process.execPath,
-    [
-      path.join(__dirname, '..', 'cli.js'),
-      'status',
-      '--port',
-      String(port),
-      '--state-dir',
-      stateDir
-    ],
-    { env, encoding: 'utf8' }
-  );
+  const statusOut = await execFileAsync(process.execPath, [
+    path.join(__dirname, '..', 'cli.js'),
+    'status',
+    '--port', String(port),
+    '--state-dir', stateDir
+  ], { env, encoding: 'utf8' });
   const statusJson = JSON.parse(statusOut);
   assert.equal(statusJson.runtimeI18n.activeTargets, 1);
   assert.equal(statusJson.runtimeI18n.chineseActiveTargets, 1);
   assert.equal(statusJson.runtimeI18n.targets[0].url, `http://127.0.0.1:${port}/c/cli`);
 
-  await execFileAsync(
-    process.execPath,
-    [
-      path.join(__dirname, '..', 'cli.js'),
-      'chinese:disable',
-      '--live',
-      '--state-dir',
-      stateDir,
-      '--path',
-      fakeAsar
-    ],
-    { env, encoding: 'utf8' }
-  );
+  await execFileAsync(process.execPath, [
+    path.join(__dirname, '..', 'cli.js'),
+    'chinese:disable',
+    '--live',
+    '--state-dir', stateDir,
+    '--path', fakeAsar
+  ], { env, encoding: 'utf8' });
   assert.equal(loadModulesConfig({ stateDir }).modules.chinese.enabled, false);
-  assert.equal(
-    crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
-    shaBefore
-  );
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), shaBefore);
 
   if (process.platform === 'darwin') {
     dom = createDomPageSandbox({ enableTreeWalker: true, isHostPage: true });
     pageStates.contexts.set('page-cli', dom);
-    const outUnknownSig = await execFileAsync(
-      process.execPath,
-      [
-        path.join(__dirname, '..', 'cli.js'),
-        'chinese:enable',
-        '--port',
-        String(port),
-        '--state-dir',
-        stateDir,
-        '--path',
-        fakeAsar
-      ],
-      { env, encoding: 'utf8' }
-    );
+    const outUnknownSig = await execFileAsync(process.execPath, [
+      path.join(__dirname, '..', 'cli.js'),
+      'chinese:enable',
+      '--port', String(port),
+      '--state-dir', stateDir,
+      '--path', fakeAsar
+    ], { env, encoding: 'utf8' });
     assert.match(outUnknownSig, /免改盘 CDP 运行时模式/);
     assert.equal(dom.nodes.uiBtnText.nodeValue, '设置');
-    assert.equal(
-      crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
-      shaBefore
-    );
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), shaBefore);
 
-    await execFileAsync(
-      process.execPath,
-      [
-        path.join(__dirname, '..', 'cli.js'),
-        'chinese:disable',
-        '--live',
-        '--state-dir',
-        stateDir,
-        '--path',
-        fakeAsar
-      ],
-      { env, encoding: 'utf8' }
-    );
+    await execFileAsync(process.execPath, [
+      path.join(__dirname, '..', 'cli.js'),
+      'chinese:disable',
+      '--live',
+      '--state-dir', stateDir,
+      '--path', fakeAsar
+    ], { env, encoding: 'utf8' });
 
     dom = createDomPageSandbox({ enableTreeWalker: true, isHostPage: true });
     pageStates.contexts.set('page-cli', dom);
@@ -1424,65 +1107,39 @@ test('CR-07 & CR-08 回归: CLI --state-dir/--port 真实 CDP 注入、status UR
       '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>ElectronAsarIntegrity</key><dict><key>algorithm</key><string>SHA256</string></dict></dict></plist>',
       'utf8'
     );
-    const outIntegrity = await execFileAsync(
-      process.execPath,
-      [
-        path.join(__dirname, '..', 'cli.js'),
-        'chinese:enable',
-        '--port',
-        String(port),
-        '--state-dir',
-        stateDir,
-        '--path',
-        fakeAsar
-      ],
-      { env, encoding: 'utf8' }
-    );
+    const outIntegrity = await execFileAsync(process.execPath, [
+      path.join(__dirname, '..', 'cli.js'),
+      'chinese:enable',
+      '--port', String(port),
+      '--state-dir', stateDir,
+      '--path', fakeAsar
+    ], { env, encoding: 'utf8' });
     assert.match(outIntegrity, /ElectronAsarIntegrity/);
     assert.match(outIntegrity, /免改盘 CDP 运行时模式/);
     assert.equal(dom.nodes.uiBtnText.nodeValue, '设置');
-    assert.equal(
-      crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
-      shaBefore
-    );
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), shaBefore);
 
-    await execFileAsync(
-      process.execPath,
-      [
-        path.join(__dirname, '..', 'cli.js'),
-        'chinese:disable',
-        '--live',
-        '--state-dir',
-        stateDir,
-        '--path',
-        fakeAsar
-      ],
-      { env, encoding: 'utf8' }
-    );
+    await execFileAsync(process.execPath, [
+      path.join(__dirname, '..', 'cli.js'),
+      'chinese:disable',
+      '--live',
+      '--state-dir', stateDir,
+      '--path', fakeAsar
+    ], { env, encoding: 'utf8' });
     let failedAsExpected = false;
     try {
-      await execFileAsync(
-        process.execPath,
-        [
-          path.join(__dirname, '..', 'cli.js'),
-          'chinese:enable',
-          '--force-mac-asar',
-          '--state-dir',
-          stateDir,
-          '--path',
-          fakeAsar
-        ],
-        { env, encoding: 'utf8' }
-      );
+      await execFileAsync(process.execPath, [
+        path.join(__dirname, '..', 'cli.js'),
+        'chinese:enable',
+        '--force-mac-asar',
+        '--state-dir', stateDir,
+        '--path', fakeAsar
+      ], { env, encoding: 'utf8' });
     } catch {
       failedAsExpected = true;
     }
     assert.equal(failedAsExpected, true);
-    assert.equal(
-      loadModulesConfig({ stateDir }).modules.chinese.enabled,
-      false,
-      '改盘失败不得提前污染 modules.json'
-    );
+    assert.equal(loadModulesConfig({ stateDir }).modules.chinese.enabled, false, '改盘失败不得提前污染 modules.json');
   }
 });
 
@@ -1497,21 +1154,17 @@ test('R2-01 回归: ensureLiveBridgeIfNeeded 透传 --cdp-port/AG_CDP_PORT 且�
   const pkgVer = PROJECT_VERSION;
   const hostBuildId = getHostCoreBuildId(__dirname);
 
-  fs.writeFileSync(
-    path.join(stateDir, '.live-session.json'),
-    JSON.stringify({
-      pid: process.pid,
-      port: 61001,
-      token: 'wrong-port-tok',
-      origin: 'https://127.0.0.1:62221',
-      origins: ['https://127.0.0.1:62221'],
-      cdpPort: 58321,
-      version: pkgVer,
-      hostBuildId,
-      hasQuota: true
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(stateDir, '.live-session.json'), JSON.stringify({
+    pid: process.pid,
+    port: 61001,
+    token: 'wrong-port-tok',
+    origin: 'https://127.0.0.1:62221',
+    origins: ['https://127.0.0.1:62221'],
+    cdpPort: 58321,
+    version: pkgVer,
+    hostBuildId,
+    hasQuota: true
+  }), 'utf8');
 
   let capturedArgs = null;
   let capturedEnv = null;
@@ -1532,20 +1185,16 @@ test('R2-01 回归: ensureLiveBridgeIfNeeded 透传 --cdp-port/AG_CDP_PORT 且�
         capturedArgs = args;
         capturedEnv = opts.env;
         const stampPath = args[args.indexOf('--stamp') + 1];
-        fs.writeFileSync(
-          stampPath,
-          JSON.stringify({
-            pid: process.pid,
-            port: 61002,
-            token: 'custom-port-tok',
-            origin: 'https://127.0.0.1:62221',
-            origins: ['https://127.0.0.1:62221'],
-            cdpPort: 58921,
-            version: pkgVer,
-            hostBuildId
-          }),
-          'utf8'
-        );
+        fs.writeFileSync(stampPath, JSON.stringify({
+          pid: process.pid,
+          port: 61002,
+          token: 'custom-port-tok',
+          origin: 'https://127.0.0.1:62221',
+          origins: ['https://127.0.0.1:62221'],
+          cdpPort: 58921,
+          version: pkgVer,
+          hostBuildId
+        }), 'utf8');
         return { pid: process.pid, unref() {} };
       },
       _probeLiveHost: async (info) => {
@@ -1566,10 +1215,7 @@ test('R2-01 回归: ensureLiveBridgeIfNeeded 透传 --cdp-port/AG_CDP_PORT 且�
   assert.notEqual(bridgeRes.reused, true, '不同 CDP 端口的已有 live-host 不得被复用');
   assert.equal(probeHits, 1, '应仅探测新拉起的 live-host，不探测错端口旧实例');
   const flagIdx = capturedArgs.indexOf('--cdp-port');
-  assert.ok(
-    flagIdx >= 0 && capturedArgs[flagIdx + 1] === '58921',
-    'spawn 参数必须包含 --cdp-port 58921'
-  );
+  assert.ok(flagIdx >= 0 && capturedArgs[flagIdx + 1] === '58921', 'spawn 参数必须包含 --cdp-port 58921');
   assert.equal(capturedEnv.AG_CDP_PORT, '58921', '子进程环境必须透传 AG_CDP_PORT=58921');
   assert.equal(bridgeRes.liveInfo.cdpPort, 58921);
 });
@@ -1595,22 +1241,13 @@ test('R2-01 回归: 真实 live-host.js 子进程多实例隔离与严格端口�
     contexts: new Map([['page-decoy', decoyDom]])
   };
   const decoyMock = createRealMockCdpServer(decoyStates);
-  await new Promise((r) => decoyMock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => decoyMock.server.listen(0, '127.0.0.1', r));
   t.after(() => decoyMock.close());
   const portA = decoyMock.server.address().port;
   decoyStates.listEntries = [
-    {
-      id: 'page-decoy',
-      type: 'page',
-      url: `http://127.0.0.1:${portA}/c/decoy`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${portA}/devtools/page/page-decoy`
-    }
+    { id: 'page-decoy', type: 'page', url: `http://127.0.0.1:${portA}/c/decoy`, webSocketDebuggerUrl: `ws://127.0.0.1:${portA}/devtools/page/page-decoy` }
   ];
-  fs.writeFileSync(
-    path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'),
-    `${portA}\n/devtools/browser/decoy\n`,
-    'utf8'
-  );
+  fs.writeFileSync(path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'), `${portA}\n/devtools/browser/decoy\n`, 'utf8');
 
   const targetDom = createDomPageSandbox({ enableTreeWalker: true, isHostPage: true });
   const targetStates = {
@@ -1619,59 +1256,40 @@ test('R2-01 回归: 真实 live-host.js 子进程多实例隔离与严格端口�
     contexts: new Map([['page-target', targetDom]])
   };
   const targetMock = createRealMockCdpServer(targetStates);
-  await new Promise((r) => targetMock.server.listen(0, '127.0.0.1', r));
+  await new Promise(r => targetMock.server.listen(0, '127.0.0.1', r));
   let targetClosed = false;
-  t.after(() => (targetClosed ? Promise.resolve() : targetMock.close()));
+  t.after(() => targetClosed ? Promise.resolve() : targetMock.close());
   const portB = targetMock.server.address().port;
   const originB = `http://127.0.0.1:${portB}`;
   targetStates.listEntries = [
-    {
-      id: 'page-target',
-      type: 'page',
-      url: `${originB}/c/target`,
-      webSocketDebuggerUrl: `ws://127.0.0.1:${portB}/devtools/page/page-target`
-    }
+    { id: 'page-target', type: 'page', url: `${originB}/c/target`, webSocketDebuggerUrl: `ws://127.0.0.1:${portB}/devtools/page/page-target` }
   ];
 
   const stampPath = path.join(stateDir, '.live-session.r201.json');
   const originsB64 = Buffer.from(JSON.stringify([originB]), 'utf8').toString('base64');
-  const child = spawn(
-    process.execPath,
-    [
-      path.join(__dirname, '..', 'lib', 'live-host.js'),
-      '--cdp-port',
-      String(portB),
-      '--stamp',
-      stampPath,
-      '--origins-b64',
-      originsB64,
-      '--state-dir',
-      stateDir
-    ],
-    {
-      env: {
-        ...process.env,
-        HOME: fakeHome,
-        APPDATA: appDataDir,
-        XDG_CONFIG_HOME: path.join(fakeHome, '.config'),
-        AG_METER_STATE_DIR: stateDir,
-        AG_METER_TEST_MODE: '1',
-        AG_CDP_PORT: String(portB)
-      },
-      stdio: ['ignore', 'pipe', 'pipe']
-    }
-  );
+  const child = spawn(process.execPath, [
+    path.join(__dirname, '..', 'lib', 'live-host.js'),
+    '--cdp-port', String(portB),
+    '--stamp', stampPath,
+    '--origins-b64', originsB64,
+    '--state-dir', stateDir
+  ], {
+    env: {
+      ...process.env,
+      HOME: fakeHome,
+      APPDATA: appDataDir,
+      XDG_CONFIG_HOME: path.join(fakeHome, '.config'),
+      AG_METER_STATE_DIR: stateDir,
+      AG_METER_TEST_MODE: '1',
+      AG_CDP_PORT: String(portB)
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
   let childLogs = '';
-  child.stdout?.on('data', (c) => {
-    childLogs += c.toString();
-  });
-  child.stderr?.on('data', (c) => {
-    childLogs += c.toString();
-  });
+  child.stdout?.on('data', c => { childLogs += c.toString(); });
+  child.stderr?.on('data', c => { childLogs += c.toString(); });
   t.after(() => {
-    try {
-      child.kill('SIGTERM');
-    } catch {}
+    try { child.kill('SIGTERM'); } catch {}
   });
 
   let liveInfo = null;
@@ -1684,35 +1302,31 @@ test('R2-01 回归: 真实 live-host.js 子进程多实例隔离与严格端口�
       } catch {}
     }
     if (child.exitCode !== null) break;
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 50));
   }
   assert.ok(liveInfo && liveInfo.port, `真实 live-host.js 应顺利启动并写出 stamp: ${childLogs}`);
   assert.equal(liveInfo.cdpPort, portB);
 
-  const postLive = (route, payload) =>
-    new Promise((resolve, reject) => {
-      const req = http.request(
-        {
-          hostname: '127.0.0.1',
-          port: liveInfo.port,
-          path: route,
-          method: 'POST',
-          headers: {
-            Origin: originB,
-            'X-AG-Context-Token': liveInfo.token,
-            'Content-Type': 'application/json',
-            Connection: 'close'
-          }
-        },
-        (res) => {
-          let d = '';
-          res.on('data', (c) => (d += c));
-          res.on('end', () => resolve(JSON.parse(d)));
-        }
-      );
-      req.on('error', reject);
-      req.end(JSON.stringify(payload));
+  const postLive = (route, payload) => new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port: liveInfo.port,
+      path: route,
+      method: 'POST',
+      headers: {
+        Origin: originB,
+        'X-AG-Context-Token': liveInfo.token,
+        'Content-Type': 'application/json',
+        Connection: 'close'
+      }
+    }, res => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => resolve(JSON.parse(d)));
     });
+    req.on('error', reject);
+    req.end(JSON.stringify(payload));
+  });
 
   const rtInfo = await postLive('/runtime-info', {});
   assert.equal(rtInfo.ok, true);
@@ -1728,11 +1342,7 @@ test('R2-01 回归: 真实 live-host.js 子进程多实例隔离与严格端口�
   assert.equal(toggleOn.restartRequired, false);
   assert.equal(toggleOn.runtime.chineseActive, true);
   assert.equal(targetDom.nodes.uiBtnText.nodeValue, '设置', '目标实例 B 必须完成实时汉化');
-  assert.equal(
-    decoyStates.evalCalls.length,
-    0,
-    '严禁向 DevToolsActivePort 默认诱饵实例 A 发起任何 CDP 调用'
-  );
+  assert.equal(decoyStates.evalCalls.length, 0, '严禁向 DevToolsActivePort 默认诱饵实例 A 发起任何 CDP 调用');
   assert.equal(decoyDom.nodes.uiBtnText.nodeValue, 'Settings');
 
   const statusB = await postLive('/modules-status', { asarPath: fakeAsar });
@@ -1750,11 +1360,7 @@ test('R2-01 回归: 真实 live-host.js 子进程多实例隔离与严格端口�
   assert.equal(toggleAfterClose.ok, true);
   assert.equal(toggleAfterClose.runtime.chineseActive, false);
   assert.equal(toggleAfterClose.restartRequired, true);
-  assert.equal(
-    decoyStates.evalCalls.length,
-    0,
-    '目标端口失效时绝不得回退连接 DevToolsActivePort 诱饵实例'
-  );
+  assert.equal(decoyStates.evalCalls.length, 0, '目标端口失效时绝不得回退连接 DevToolsActivePort 诱饵实例');
   assert.equal(decoyDom.nodes.uiBtnText.nodeValue, 'Settings');
   assert.equal(decoyDom.nodes.brandText.nodeValue, 'Antigravity');
 

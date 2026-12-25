@@ -64,8 +64,7 @@ function makeStatefulCdpFactory(envByWs) {
         }
         if (expression.includes('i18nActive:')) {
           const chineseActive = Boolean(
-            env.init &&
-              (!env.config || (env.config.enabled !== false && env.config.language !== 'en'))
+            env.init && (!env.config || (env.config.enabled !== false && env.config.language !== 'en'))
           );
           return {
             i18nActive: env.init,
@@ -130,54 +129,10 @@ test('R21-07A: shouldAuditPersistedRows 与 exportQuotaLedgerJson 透传 windowK
   const DAY = '2026-12-21';
 
   const healthy5hRows = [
-    {
-      day_ymd: DAY,
-      slot_idx: 0,
-      consumed_pp: 45,
-      sample_count: 2,
-      start_fraction: 1.0,
-      end_fraction: 0.55,
-      reset_crossed: 0,
-      first_ts_ms: atUtc(0, 10),
-      last_ts_ms: atUtc(4, 30),
-      updated_at_ms: atUtc(4, 30)
-    },
-    {
-      day_ymd: DAY,
-      slot_idx: 1,
-      consumed_pp: 40,
-      sample_count: 2,
-      start_fraction: 1.0,
-      end_fraction: 0.6,
-      reset_crossed: 1,
-      first_ts_ms: atUtc(6, 10),
-      last_ts_ms: atUtc(10, 30),
-      updated_at_ms: atUtc(10, 30)
-    },
-    {
-      day_ymd: DAY,
-      slot_idx: 2,
-      consumed_pp: 45,
-      sample_count: 2,
-      start_fraction: 1.0,
-      end_fraction: 0.55,
-      reset_crossed: 1,
-      first_ts_ms: atUtc(12, 10),
-      last_ts_ms: atUtc(16, 30),
-      updated_at_ms: atUtc(16, 30)
-    },
-    {
-      day_ymd: DAY,
-      slot_idx: 3,
-      consumed_pp: 40,
-      sample_count: 2,
-      start_fraction: 1.0,
-      end_fraction: 0.6,
-      reset_crossed: 1,
-      first_ts_ms: atUtc(18, 10),
-      last_ts_ms: atUtc(22, 30),
-      updated_at_ms: atUtc(22, 30)
-    }
+    { day_ymd: DAY, slot_idx: 0, consumed_pp: 45, sample_count: 2, start_fraction: 1.0, end_fraction: 0.55, reset_crossed: 0, first_ts_ms: atUtc(0, 10), last_ts_ms: atUtc(4, 30), updated_at_ms: atUtc(4, 30) },
+    { day_ymd: DAY, slot_idx: 1, consumed_pp: 40, sample_count: 2, start_fraction: 1.0, end_fraction: 0.60, reset_crossed: 1, first_ts_ms: atUtc(6, 10), last_ts_ms: atUtc(10, 30), updated_at_ms: atUtc(10, 30) },
+    { day_ymd: DAY, slot_idx: 2, consumed_pp: 45, sample_count: 2, start_fraction: 1.0, end_fraction: 0.55, reset_crossed: 1, first_ts_ms: atUtc(12, 10), last_ts_ms: atUtc(16, 30), updated_at_ms: atUtc(16, 30) },
+    { day_ymd: DAY, slot_idx: 3, consumed_pp: 40, sample_count: 2, start_fraction: 1.0, end_fraction: 0.60, reset_crossed: 1, first_ts_ms: atUtc(18, 10), last_ts_ms: atUtc(22, 30), updated_at_ms: atUtc(22, 30) }
   ];
 
   const watermarkMs = atUtc(23, 0);
@@ -186,18 +141,7 @@ test('R21-07A: shouldAuditPersistedRows 与 exportQuotaLedgerJson 透传 windowK
 
   const excessive5hRows = [
     ...healthy5hRows,
-    {
-      day_ymd: DAY,
-      slot_idx: 4,
-      consumed_pp: 350,
-      sample_count: 2,
-      start_fraction: 1.0,
-      end_fraction: 0.5,
-      reset_crossed: 1,
-      first_ts_ms: atUtc(22, 40),
-      last_ts_ms: atUtc(22, 50),
-      updated_at_ms: atUtc(22, 50)
-    }
+    { day_ymd: DAY, slot_idx: 4, consumed_pp: 350, sample_count: 2, start_fraction: 1.0, end_fraction: 0.5, reset_crossed: 1, first_ts_ms: atUtc(22, 40), last_ts_ms: atUtc(22, 50), updated_at_ms: atUtc(22, 50) }
   ];
   assert.equal(ledger.shouldAuditPersistedRows(excessive5hRows, watermarkMs, '5h'), true);
 
@@ -222,11 +166,11 @@ test('R21-07A: shouldAuditPersistedRows 与 exportQuotaLedgerJson 透传 windowK
   });
 
   const seq = [
-    [atUtc(0, 10), 1.0, atUtc(5, 0)],
+    [atUtc(0, 10), 1.00, atUtc(5, 0)],
     [atUtc(4, 30), 0.55, atUtc(5, 0)],
-    [atUtc(6, 10), 0.6, atUtc(11, 0)],
+    [atUtc(6, 10), 0.60, atUtc(11, 0)],
     [atUtc(12, 10), 0.55, atUtc(17, 0)],
-    [atUtc(18, 10), 0.6, atUtc(23, 0)]
+    [atUtc(18, 10), 0.60, atUtc(23, 0)]
   ];
   for (const [ts, frac, rst] of seq) {
     assert.equal(ledger.ingestHostQuotaSnapshotToLedger(make5hSnap(ts, frac, rst), opts).ok, true);
@@ -235,43 +179,29 @@ test('R21-07A: shouldAuditPersistedRows 与 exportQuotaLedgerJson 透传 windowK
   const dbPath = storage.getPricingLedgerSqlitePath(ledgerJsonPath);
   const rw = new DatabaseSync(dbPath);
   try {
-    rw.prepare(
-      `UPDATE quota_boundary_snapshots
+    rw.prepare(`UPDATE quota_boundary_snapshots
       SET remaining_fraction = 0.05
-      WHERE account_scope_key = ? AND pool_key = ? AND window_key = '5h' AND sampled_at_ms = ?`
-    ).run(ACCOUNT, POOL, atUtc(18, 10));
+      WHERE account_scope_key = ? AND pool_key = ? AND window_key = '5h' AND sampled_at_ms = ?`).run(ACCOUNT, POOL, atUtc(18, 10));
   } finally {
     rw.close();
   }
 
-  const exportedClean = JSON.parse(
-    ledger.exportQuotaLedgerJson({ ...opts, accountScopeKey: ACCOUNT })
-  );
-  const slot3Clean = exportedClean.slots.find(
-    (s) => s.window_key === '5h' && s.day_ymd === DAY && s.slot_idx === 3
-  );
+  const exportedClean = JSON.parse(ledger.exportQuotaLedgerJson({ ...opts, accountScopeKey: ACCOUNT }));
+  const slot3Clean = exportedClean.slots.find(s => s.window_key === '5h' && s.day_ymd === DAY && s.slot_idx === 3);
   assert.ok(slot3Clean);
   assert.equal(slot3Clean.consumed_pp, 40);
 
   const rwDirty = new DatabaseSync(dbPath);
   try {
-    rwDirty
-      .prepare(
-        `UPDATE quota_slot_ledger
+    rwDirty.prepare(`UPDATE quota_slot_ledger
       SET consumed_pp = 150
-      WHERE account_scope_key = ? AND pool_key = ? AND window_key = '5h' AND day_ymd = ? AND slot_idx = 3`
-      )
-      .run(ACCOUNT, POOL, DAY);
+      WHERE account_scope_key = ? AND pool_key = ? AND window_key = '5h' AND day_ymd = ? AND slot_idx = 3`).run(ACCOUNT, POOL, DAY);
   } finally {
     rwDirty.close();
   }
 
-  const exportedRepaired = JSON.parse(
-    ledger.exportQuotaLedgerJson({ ...opts, accountScopeKey: ACCOUNT })
-  );
-  const slot3Repaired = exportedRepaired.slots.find(
-    (s) => s.window_key === '5h' && s.day_ymd === DAY && s.slot_idx === 3
-  );
+  const exportedRepaired = JSON.parse(ledger.exportQuotaLedgerJson({ ...opts, accountScopeKey: ACCOUNT }));
+  const slot3Repaired = exportedRepaired.slots.find(s => s.window_key === '5h' && s.day_ymd === DAY && s.slot_idx === 3);
   assert.ok(slot3Repaired);
   assert.equal(slot3Repaired.consumed_pp, 95);
 });
@@ -300,60 +230,32 @@ test('R21-07B: claude-opus-4-7 及其思考变体准确归入 shared_3p_pool 且
 
   storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
     upserts: [
-      {
-        key: 'opus47-1',
-        value: {
-          accountScopeKey: ACCOUNT,
-          timestamp: atUtc(1, 30),
-          model: 'claude-opus-4-7',
-          inputTokens: 1000,
-          outputTokens: 0,
-          totalTokens: 1000
-        }
-      },
-      {
-        key: 'opus47-think',
-        value: {
-          accountScopeKey: ACCOUNT,
-          timestamp: atUtc(2, 30),
-          model: 'claude-opus-4-7-thinking-high',
-          inputTokens: 1000,
-          outputTokens: 0,
-          totalTokens: 1000
-        }
-      }
+      { key: 'opus47-1', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(1, 30), model: 'claude-opus-4-7', inputTokens: 1000, outputTokens: 0, totalTokens: 1000 } },
+      { key: 'opus47-think', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(2, 30), model: 'claude-opus-4-7-thinking-high', inputTokens: 1000, outputTokens: 0, totalTokens: 1000 } }
     ]
   });
 
   const pushSnap = (ts, frac) => {
-    const res = ledger.ingestHostQuotaSnapshotToLedger(
-      {
-        isFresh: true,
-        source: SOURCE,
-        accountScopeKey: ACCOUNT,
-        fetchedAtMs: ts,
-        pools: {
-          [POOL]: {
-            source: SOURCE,
-            buckets: {
-              weekly: {
-                remainingFraction: frac,
-                resetAtMs: resetAt,
-                source: SOURCE,
-                precisionDecimals: 4
-              }
-            }
+    const res = ledger.ingestHostQuotaSnapshotToLedger({
+      isFresh: true,
+      source: SOURCE,
+      accountScopeKey: ACCOUNT,
+      fetchedAtMs: ts,
+      pools: {
+        [POOL]: {
+          source: SOURCE,
+          buckets: {
+            weekly: { remainingFraction: frac, resetAtMs: resetAt, source: SOURCE, precisionDecimals: 4 }
           }
         }
-      },
-      opts
-    );
+      }
+    }, opts);
     assert.equal(res.ok, true);
   };
 
   pushSnap(atUtc(1, 0), 1.0);
-  pushSnap(atUtc(2, 0), 0.9);
-  pushSnap(atUtc(3, 0), 0.8);
+  pushSnap(atUtc(2, 0), 0.90);
+  pushSnap(atUtc(3, 0), 0.80);
 
   const summary = ledger.queryQuotaPeriodSummary({
     ...opts,
@@ -368,7 +270,7 @@ test('R21-07B: claude-opus-4-7 及其思考变体准确归入 shared_3p_pool 且
   assert.equal(cap.pricedPp, 20);
   assert.equal(cap.approxTotalTokens, 10000);
 
-  const eqMap = Object.fromEntries(cap.models.map((m) => [m.modelKey, m.equivalentTokens]));
+  const eqMap = Object.fromEntries(cap.models.map(m => [m.modelKey, m.equivalentTokens]));
   assert.equal(eqMap['claude-opus-4-7'], 10000);
   assert.equal(eqMap['claude-opus-5-5'], 12500);
   assert.equal(eqMap['claude-sonnet-5-5'], 25000);
@@ -379,48 +281,24 @@ test('R21-07B: claude-opus-4-7 及其思考变体准确归入 shared_3p_pool 且
   const compatOpts = { stateDir: compatDir, ledgerJsonPath: compatJson, tzOffsetMinutes: 0 };
   storage.upsertSqliteLedgerCallsSync(compatJson, {
     upserts: [
-      {
-        key: 'opus55-only',
-        value: {
-          accountScopeKey: ACCOUNT,
-          timestamp: atUtc(1, 30),
-          model: 'claude-opus-5-5',
-          inputTokens: 1000,
-          outputTokens: 0,
-          totalTokens: 1000
-        }
-      }
+      { key: 'opus55-only', value: { accountScopeKey: ACCOUNT, timestamp: atUtc(1, 30), model: 'claude-opus-5-5', inputTokens: 1000, outputTokens: 0, totalTokens: 1000 } }
     ]
   });
-  for (const [ts, frac] of [
-    [atUtc(1, 0), 1.0],
-    [atUtc(2, 0), 0.9]
-  ]) {
-    assert.equal(
-      ledger.ingestHostQuotaSnapshotToLedger(
-        {
-          isFresh: true,
+  for (const [ts, frac] of [[atUtc(1, 0), 1.0], [atUtc(2, 0), 0.90]]) {
+    assert.equal(ledger.ingestHostQuotaSnapshotToLedger({
+      isFresh: true,
+      source: SOURCE,
+      accountScopeKey: ACCOUNT,
+      fetchedAtMs: ts,
+      pools: {
+        [POOL]: {
           source: SOURCE,
-          accountScopeKey: ACCOUNT,
-          fetchedAtMs: ts,
-          pools: {
-            [POOL]: {
-              source: SOURCE,
-              buckets: {
-                weekly: {
-                  remainingFraction: frac,
-                  resetAtMs: resetAt,
-                  source: SOURCE,
-                  precisionDecimals: 4
-                }
-              }
-            }
+          buckets: {
+            weekly: { remainingFraction: frac, resetAtMs: resetAt, source: SOURCE, precisionDecimals: 4 }
           }
-        },
-        compatOpts
-      ).ok,
-      true
-    );
+        }
+      }
+    }, compatOpts).ok, true);
   }
   const compatSummary = ledger.queryQuotaPeriodSummary({
     ...compatOpts,
@@ -429,7 +307,7 @@ test('R21-07B: claude-opus-4-7 及其思考变体准确归入 shared_3p_pool 且
     endDayYmd: DAY
   });
   assert.deepEqual(
-    compatSummary.byPool[POOL].weeklyCapacity.models.map((m) => m.modelKey),
+    compatSummary.byPool[POOL].weeklyCapacity.models.map(m => m.modelKey),
     ['claude-sonnet-5-5', 'claude-opus-5-5']
   );
 });
@@ -442,13 +320,11 @@ test('R21-07C: CDP 热汉化按 targetId + sameOrigin + buildSignature 缓存，
   const env1 = createMockRuntimeEnv({ init: false });
   const env2 = createMockRuntimeEnv({ init: false });
   const envPlugin = createMockRuntimeEnv({ init: false });
-  const { factory, stats } = makeStatefulCdpFactory(
-    new Map([
-      [wsPage1, env1],
-      [wsPage2, env2],
-      [wsPlugin, envPlugin]
-    ])
-  );
+  const { factory, stats } = makeStatefulCdpFactory(new Map([
+    [wsPage1, env1],
+    [wsPage2, env2],
+    [wsPlugin, envPlugin]
+  ]));
 
   let activeTarget = {
     id: 'spa-1',
@@ -589,12 +465,7 @@ test('R21-07C: CDP 热汉化按 targetId + sameOrigin + buildSignature 缓存，
     url: 'http://127.0.0.1:41001/c/55555555-5555-5555-5555-555555555555?focused=left',
     webSocketDebuggerUrl: wsPage2
   };
-  const cfgBrandChanged = {
-    enabled: true,
-    language: 'zh-CN',
-    brandTitle: 'translated',
-    shouldInject: true
-  };
+  const cfgBrandChanged = { enabled: true, language: 'zh-CN', brandTitle: 'translated', shouldInject: true };
   const rBrandChange = await liveI18n.injectRuntimeI18nIntoTargets({
     chineseConfig: cfgBrandChanged,
     verifiedTargetTtlMs: 3000,
@@ -674,37 +545,14 @@ test('R21-07D: 本地回环地址校验补齐 IPv6 ::1 / [::1] / 0:0:0:0:0:0:0:1
 
   const targets = liveI18n.collectLocalizationTargets({
     pages: [
-      {
-        id: 'v6-short',
-        type: 'page',
-        url: 'http://[::1]:41000/c/1',
-        webSocketDebuggerUrl: 'ws://[::1]:58321/devtools/page/v6-short'
-      },
-      {
-        id: 'v6-full',
-        type: 'page',
-        url: 'http://[::1]:41000/c/2',
-        webSocketDebuggerUrl: 'ws://[0:0:0:0:0:0:0:1]:58321/devtools/page/v6-full'
-      },
-      {
-        id: 'v6-bad',
-        type: 'page',
-        url: 'http://[::2]:41000/c/3',
-        webSocketDebuggerUrl: 'ws://[::2]:58321/devtools/page/v6-bad'
-      }
+      { id: 'v6-short', type: 'page', url: 'http://[::1]:41000/c/1', webSocketDebuggerUrl: 'ws://[::1]:58321/devtools/page/v6-short' },
+      { id: 'v6-full', type: 'page', url: 'http://[::1]:41000/c/2', webSocketDebuggerUrl: 'ws://[0:0:0:0:0:0:0:1]:58321/devtools/page/v6-full' },
+      { id: 'v6-bad', type: 'page', url: 'http://[::2]:41000/c/3', webSocketDebuggerUrl: 'ws://[::2]:58321/devtools/page/v6-bad' }
     ],
     allPages: [
-      {
-        id: 'v6-iframe',
-        type: 'iframe',
-        url: 'plugin://agy--inspector/',
-        webSocketDebuggerUrl: 'ws://[::1]:58321/devtools/page/v6-iframe'
-      }
+      { id: 'v6-iframe', type: 'iframe', url: 'plugin://agy--inspector/', webSocketDebuggerUrl: 'ws://[::1]:58321/devtools/page/v6-iframe' }
     ]
   });
 
-  assert.deepEqual(
-    targets.map((item) => item.id),
-    ['v6-short', 'v6-full', 'v6-iframe']
-  );
+  assert.deepEqual(targets.map(item => item.id), ['v6-short', 'v6-full', 'v6-iframe']);
 });

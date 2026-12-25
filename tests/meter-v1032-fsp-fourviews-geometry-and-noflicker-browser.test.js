@@ -29,7 +29,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -43,30 +43,9 @@ class MiniCdp {
     this.ready = new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 10000);
       t.unref?.();
-      this.ws.addEventListener(
-        'open',
-        () => {
-          clearTimeout(t);
-          resolve();
-        },
-        { once: true }
-      );
-      this.ws.addEventListener(
-        'error',
-        (err) => {
-          clearTimeout(t);
-          reject(err);
-        },
-        { once: true }
-      );
-      this.ws.addEventListener(
-        'close',
-        () => {
-          clearTimeout(t);
-          reject(new Error('CDP WebSocket closed before open'));
-        },
-        { once: true }
-      );
+      this.ws.addEventListener('open', () => { clearTimeout(t); resolve(); }, { once: true });
+      this.ws.addEventListener('error', (err) => { clearTimeout(t); reject(err); }, { once: true });
+      this.ws.addEventListener('close', () => { clearTimeout(t); reject(new Error('CDP WebSocket closed before open')); }, { once: true });
     });
     this.ws.addEventListener('message', (ev) => {
       try {
@@ -81,20 +60,16 @@ class MiniCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
     this.ws.addEventListener('close', () => {
       for (const [, p] of this.pending.entries()) {
-        try {
-          p.reject(new Error('CDP WebSocket closed'));
-        } catch {}
+        try { p.reject(new Error('CDP WebSocket closed')); } catch { }
       }
       this.pending.clear();
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}, timeoutMs = 15000) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -106,28 +81,16 @@ class MiniCdp {
       }, timeoutMs);
       timer.unref?.();
       this.pending.set(id, {
-        resolve: (v) => {
-          clearTimeout(timer);
-          resolve(v);
-        },
-        reject: (e) => {
-          clearTimeout(timer);
-          reject(e);
-        }
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); }
       });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
@@ -137,11 +100,7 @@ class MiniCdp {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, Buffer.from(res.data, 'base64'));
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 function buildMockSessions() {
@@ -193,16 +152,7 @@ function buildMockSessions() {
         elapsedMs: Math.round((modelDur + toolDur) * 1000),
         tps: Number((out / Math.max(0.4, streamSec)).toFixed(1)),
         cacheHitPct: Number(((cacheRead / Math.max(1, ctx)) * 100).toFixed(1)),
-        toolCalls:
-          i % 2 === 0
-            ? [
-                {
-                  name: i % 4 === 0 ? 'run_command' : 'read_file',
-                  durationSec: Number(toolDur.toFixed(2)),
-                  status: 'ok'
-                }
-              ]
-            : []
+        toolCalls: i % 2 === 0 ? [{ name: i % 4 === 0 ? 'run_command' : 'read_file', durationSec: Number(toolDur.toFixed(2)), status: 'ok' }] : []
       });
       ctx = Math.min(260000, ctx + fresh + Math.round(out * 0.5));
     }
@@ -249,57 +199,13 @@ function buildMockSessions() {
     steps: 80,
     requests: richCalls,
     files: [
-      {
-        path: 'src/renderer/main.js',
-        basename: 'main.js',
-        edited: true,
-        writeCount: 4,
-        readCount: 8,
-        addedLines: 148,
-        removedLines: 36,
-        lastStepIndex: 72,
-        testStatus: 'tested_ok'
-      },
-      {
-        path: 'src/renderer/full-session-panel.js',
-        basename: 'full-session-panel.js',
-        edited: true,
-        writeCount: 6,
-        readCount: 11,
-        addedLines: 190,
-        removedLines: 48,
-        lastStepIndex: 76,
-        testStatus: 'tested_ok'
-      },
-      {
-        path: 'src/renderer/styles.css',
-        basename: 'styles.css',
-        edited: true,
-        writeCount: 3,
-        readCount: 5,
-        addedLines: 82,
-        removedLines: 22,
-        lastStepIndex: 78,
-        testStatus: 'tested_ok'
-      }
+      { path: 'src/renderer/main.js', basename: 'main.js', edited: true, writeCount: 4, readCount: 8, addedLines: 148, removedLines: 36, lastStepIndex: 72, testStatus: 'tested_ok' },
+      { path: 'src/renderer/full-session-panel.js', basename: 'full-session-panel.js', edited: true, writeCount: 6, readCount: 11, addedLines: 190, removedLines: 48, lastStepIndex: 76, testStatus: 'tested_ok' },
+      { path: 'src/renderer/styles.css', basename: 'styles.css', edited: true, writeCount: 3, readCount: 5, addedLines: 82, removedLines: 22, lastStepIndex: 78, testStatus: 'tested_ok' }
     ],
     commands: [
-      {
-        command: 'npm run build:renderer',
-        program: 'npm',
-        durationSec: 1.8,
-        status: 'completed',
-        exitCode: 0,
-        stepIndex: 12
-      },
-      {
-        command: 'node --test tests/meter-full-session-panel.test.js',
-        program: 'node',
-        durationSec: 4.2,
-        status: 'completed',
-        exitCode: 0,
-        stepIndex: 28
-      }
+      { command: 'npm run build:renderer', program: 'npm', durationSec: 1.8, status: 'completed', exitCode: 0, stepIndex: 12 },
+      { command: 'node --test tests/meter-full-session-panel.test.js', program: 'node', durationSec: 4.2, status: 'completed', exitCode: 0, stepIndex: 28 }
     ]
   };
 
@@ -364,26 +270,15 @@ function buildMockSessions() {
     turns: 1,
     steps: 2,
     requests: [singleCall],
-    files: [
-      {
-        path: 'src/renderer/main.js',
-        basename: 'main.js',
-        edited: false,
-        readCount: 1,
-        lastStepIndex: 2,
-        testStatus: 'read_only'
-      }
-    ],
+    files: [{ path: 'src/renderer/main.js', basename: 'main.js', edited: false, readCount: 1, lastStepIndex: 2, testStatus: 'read_only' }],
     commands: []
   };
-  const singleTurns = [
-    {
-      turnKey: 'turn-1',
-      turnIndex: 1,
-      preview: '单请求会话验证趋势单标签与导轨摘要',
-      calls: [singleCall]
-    }
-  ];
+  const singleTurns = [{
+    turnKey: 'turn-1',
+    turnIndex: 1,
+    preview: '单请求会话验证趋势单标签与导轨摘要',
+    calls: [singleCall]
+  }];
 
   const richContextFromDb = {
     usedTokens: richCalls[richCalls.length - 1].contextTokens,
@@ -427,16 +322,7 @@ function buildMockSessions() {
       }
     ]
   };
-  return {
-    cid,
-    singleCid,
-    richScan,
-    richTurns,
-    richContextFromDb,
-    singleScan,
-    singleTurns,
-    singleContextFromDb
-  };
+  return { cid, singleCid, richScan, richTurns, richContextFromDb, singleScan, singleTurns, singleContextFromDb };
 }
 
 function buildMockHostHtml(mockData) {
@@ -703,7 +589,7 @@ async function waitForJson(url, timeoutMs = 12000) {
     try {
       const res = await fetch(url);
       if (res.ok) return await res.json();
-    } catch {}
+    } catch { }
     await new Promise((r) => setTimeout(r, 120));
   }
   throw new Error(`Timeout waiting for ${url}`);
@@ -724,35 +610,15 @@ test('1. 纯函数防抽搐不变量: computeOverviewRequiredMinH 单调不增�
     '920px 临界断点处所需最小高度严禁反单调暴涨'
   );
 
-  assert.equal(
-    fspMod.computeOverviewRequiredMinH(1130, { prevOvTwoRow: true }),
-    258,
-    '原双排态在 1120+10px 保持双排'
-  );
-  assert.equal(
-    fspMod.computeOverviewRequiredMinH(1110, { prevOvTwoRow: false }),
-    254,
-    '原单排态在 1120-10px 保持单排'
-  );
+  assert.equal(fspMod.computeOverviewRequiredMinH(1130, { prevOvTwoRow: true }), 258, '原双排态在 1120+10px 保持双排');
+  assert.equal(fspMod.computeOverviewRequiredMinH(1110, { prevOvTwoRow: false }), 254, '原单排态在 1120-10px 保持单排');
 
-  assert.equal(
-    fspMod.resolveGrid24WidthBand(610, 'narrow'),
-    'narrow',
-    '600px 断点右移 10px 保持 narrow'
-  );
+  assert.equal(fspMod.resolveGrid24WidthBand(610, 'narrow'), 'narrow', '600px 断点右移 10px 保持 narrow');
   assert.equal(fspMod.resolveGrid24WidthBand(590, 'mid'), 'mid', '600px 断点左移 10px 保持 mid');
   assert.equal(fspMod.resolveGrid24WidthBand(930, 'mid'), 'mid', '920px 断点右移 10px 保持 mid');
   assert.equal(fspMod.resolveGrid24WidthBand(910, 'wide'), 'wide', '920px 断点左移 10px 保持 wide');
-  assert.equal(
-    fspMod.resolveGrid24WidthBand(1210, 'wide'),
-    'wide',
-    '1200px 断点右移 10px 保持 wide'
-  );
-  assert.equal(
-    fspMod.resolveGrid24WidthBand(1190, 'full'),
-    'full',
-    '1200px 断点左移 10px 保持 full'
-  );
+  assert.equal(fspMod.resolveGrid24WidthBand(1210, 'wide'), 'wide', '1200px 断点右移 10px 保持 wide');
+  assert.equal(fspMod.resolveGrid24WidthBand(1190, 'full'), 'full', '1200px 断点左移 10px 保持 full');
 });
 
 test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零遮挡零露底双向秒切、三档临界宽度零抽搐、620px 抽屉遮罩零腰斩与 1R 单标签', async (t) => {
@@ -764,9 +630,7 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
 
   const mockData = buildMockSessions();
   const html = buildMockHostHtml(mockData);
-  const screenshotDir = process.env.AG_V1032_SCREENSHOT_DIR
-    ? path.resolve(process.env.AG_V1032_SCREENSHOT_DIR)
-    : '';
+  const screenshotDir = process.env.AG_V1032_SCREENSHOT_DIR ? path.resolve(process.env.AG_V1032_SCREENSHOT_DIR) : '';
 
   const server = http.createServer((req, res) => {
     const reqPath = String(req.url || '/').split('?')[0];
@@ -788,50 +652,31 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
   const port = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1032-fsp-browser-'));
 
-  const child = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--window-size=1440,900',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      `http://127.0.0.1:${port}/c/${mockData.cid}`
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'] }
-  );
+  const child = spawn(browserPath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--window-size=1440,900',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    `http://127.0.0.1:${port}/c/${mockData.cid}`
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
   let cdp = null;
   const cleanup = async () => {
-    try {
-      await cdp?.send('Browser.close', {}, 2000);
-    } catch {}
-    try {
-      cdp?.close();
-    } catch {}
-    try {
-      child.stderr?.destroy?.();
-    } catch {}
-    try {
-      child.kill('SIGKILL');
-    } catch {}
-    try {
-      child.unref?.();
-    } catch {}
+    try { await cdp?.send('Browser.close', {}, 2000); } catch { }
+    try { cdp?.close(); } catch { }
+    try { child.stderr?.destroy?.(); } catch { }
+    try { child.kill('SIGKILL'); } catch { }
+    try { child.unref?.(); } catch { }
     await new Promise((r) => setTimeout(r, 150));
-    try {
-      server.closeAllConnections?.();
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { server.closeAllConnections?.(); server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   try {
@@ -841,25 +686,14 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       child.stderr.on('data', (c) => {
         buf += c.toString('utf8');
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
-          clearTimeout(timer);
-          resolve(m[1]);
-        }
+        if (m) { clearTimeout(timer); resolve(m[1]); }
       });
-      child.once('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`Browser exited ${code}: ${buf}`));
-      });
+      child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Browser exited ${code}: ${buf}`)); });
     });
-    const listUrl = wsEndpoint
-      .replace(/^ws:/, 'http:')
-      .replace(/\/devtools\/browser\/.*$/, '/json/list');
+    const listUrl = wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list');
     const targets = await waitForJson(listUrl, 10000);
     const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
-    assert.ok(
-      pageTarget && pageTarget.webSocketDebuggerUrl,
-      '必须找到无头 Chromium 测试页 CDP 目标'
-    );
+    assert.ok(pageTarget && pageTarget.webSocketDebuggerUrl, '必须找到无头 Chromium 测试页 CDP 目标');
 
     cdp = new MiniCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
@@ -899,20 +733,11 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
           };
         })()`);
         lastBootDiag = diag;
-        if (diag?.ok) {
-          bootOk = true;
-          break;
-        }
-      } catch (e) {
-        lastBootDiag = { evalErr: String(e?.message || e) };
-      }
+        if (diag?.ok) { bootOk = true; break; }
+      } catch (e) { lastBootDiag = { evalErr: String(e?.message || e) }; }
       await new Promise((r) => setTimeout(r, 100));
     }
-    assert.equal(
-      bootOk,
-      true,
-      `插件渲染器与四界面条必须成功挂载 (diag=${JSON.stringify(lastBootDiag)}, exceptions=${JSON.stringify(cdp.exceptions)})`
-    );
+    assert.equal(bootOk, true, `插件渲染器与四界面条必须成功挂载 (diag=${JSON.stringify(lastBootDiag)}, exceptions=${JSON.stringify(cdp.exceptions)})`);
 
     await cdp.eval(`(async () => {
       const api = window.__AGContextMeter;
@@ -960,10 +785,7 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       };
     })()`);
     assert.equal(beforeStudio.scrollTop, 260, '初始原生对话滚动位置应为 260');
-    assert.ok(
-      beforeStudio.barTop >= beforeStudio.hdrBottom - 1,
-      `进入 studio 前四界面条应在宿主标题栏下方: barTop=${beforeStudio.barTop}, hdrBottom=${beforeStudio.hdrBottom}`
-    );
+    assert.ok(beforeStudio.barTop >= beforeStudio.hdrBottom - 1, `进入 studio 前四界面条应在宿主标题栏下方: barTop=${beforeStudio.barTop}, hdrBottom=${beforeStudio.hdrBottom}`);
 
     await cdp.eval(`(async () => {
       document.querySelector('.om-st-tab[data-om-tab="studio"]').click();
@@ -1024,75 +846,24 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
     assert.equal(studioGeom.studioAriaSelected, 'true', '完整工作台页签必须 aria-selected="true"');
     assert.equal(studioGeom.panelHidden, false, '完整工作台 #panel 必须可见');
     const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-    assert.equal(
-      studioGeom.versionText,
-      pkgVersion,
-      `顶栏版本号必须显示为 ${pkgVersion}，实测="${studioGeom.versionText}"`
-    );
-    assert.equal(
-      studioGeom.pageActionsDisplay,
-      'none',
-      '四界面横条可见时 #dock-page-actions 必须彻底隐藏'
-    );
-    assert.equal(
-      studioGeom.pageActionsHeight,
-      0,
-      '四界面横条可见时 #dock-page-actions 占位高度必须为 0px'
-    );
-    assert.equal(
-      studioGeom.pageBackDisplay,
-      'none',
-      '四界面横条可见时 #btn-dock-page-back 必须彻底隐藏'
-    );
-    assert.equal(
-      studioGeom.pageBackHeight,
-      0,
-      '四界面横条可见时 #btn-dock-page-back 占位高度必须为 0px'
-    );
-    assert.ok(
-      studioGeom.reqDistBarCount >= 5,
-      `宽屏全景请求明细「耗时占比」列必须真实渲染进度条，实测=${studioGeom.reqDistBarCount}`
-    );
-    assert.ok(
-      studioGeom.reqDistCellW >= 80 && studioGeom.reqDistCellW <= 165,
-      `「耗时占比」列宽应紧凑无 220px 空白断带，实测=${studioGeom.reqDistCellW}px`
-    );
-    assert.ok(
-      Math.abs(studioGeom.barTop - beforeStudio.barTop) <= 1,
-      `点击完整工作台后四界面条位移必须为 0px: before=${beforeStudio.barTop}, after=${studioGeom.barTop}`
-    );
-    assert.equal(
-      studioGeom.overlapWithHeaderPx,
-      0,
-      `完整工作台与 44px 宿主标题栏重叠面积必须为 0px，实测=${studioGeom.overlapWithHeaderPx}px`
-    );
-    assert.ok(
-      studioGeom.hostTop >= studioGeom.barBottom - 1,
-      `完整工作台顶边(${studioGeom.hostTop}) 必须 >= 四界面条底边(${studioGeom.barBottom})`
-    );
-    assert.ok(
-      Math.abs(studioGeom.hostBottom - studioGeom.convBottom) <= 2,
-      `完整工作台底边(${studioGeom.hostBottom}) 必须贴齐会话底边(${studioGeom.convBottom})`
-    );
-    assert.equal(
-      studioGeom.convHiddenAttr,
-      'true',
-      '底层原生对话必须标记 data-om-session-chat-hidden="true" 零露底'
-    );
+    assert.equal(studioGeom.versionText, pkgVersion, `顶栏版本号必须显示为 ${pkgVersion}，实测="${studioGeom.versionText}"`);
+    assert.equal(studioGeom.pageActionsDisplay, 'none', '四界面横条可见时 #dock-page-actions 必须彻底隐藏');
+    assert.equal(studioGeom.pageActionsHeight, 0, '四界面横条可见时 #dock-page-actions 占位高度必须为 0px');
+    assert.equal(studioGeom.pageBackDisplay, 'none', '四界面横条可见时 #btn-dock-page-back 必须彻底隐藏');
+    assert.equal(studioGeom.pageBackHeight, 0, '四界面横条可见时 #btn-dock-page-back 占位高度必须为 0px');
+    assert.ok(studioGeom.reqDistBarCount >= 5, `宽屏全景请求明细「耗时占比」列必须真实渲染进度条，实测=${studioGeom.reqDistBarCount}`);
+    assert.ok(studioGeom.reqDistCellW >= 80 && studioGeom.reqDistCellW <= 165, `「耗时占比」列宽应紧凑无 220px 空白断带，实测=${studioGeom.reqDistCellW}px`);
+    assert.ok(Math.abs(studioGeom.barTop - beforeStudio.barTop) <= 1, `点击完整工作台后四界面条位移必须为 0px: before=${beforeStudio.barTop}, after=${studioGeom.barTop}`);
+    assert.equal(studioGeom.overlapWithHeaderPx, 0, `完整工作台与 44px 宿主标题栏重叠面积必须为 0px，实测=${studioGeom.overlapWithHeaderPx}px`);
+    assert.ok(studioGeom.hostTop >= studioGeom.barBottom - 1, `完整工作台顶边(${studioGeom.hostTop}) 必须 >= 四界面条底边(${studioGeom.barBottom})`);
+    assert.ok(Math.abs(studioGeom.hostBottom - studioGeom.convBottom) <= 2, `完整工作台底边(${studioGeom.hostBottom}) 必须贴齐会话底边(${studioGeom.convBottom})`);
+    assert.equal(studioGeom.convHiddenAttr, 'true', '底层原生对话必须标记 data-om-session-chat-hidden="true" 零露底');
     assert.equal(studioGeom.convInert, true, '底层原生对话必须标记 inert');
-    assert.ok(
-      studioGeom.handoffTop >= studioGeom.barBottom - 1 && studioGeom.handoffHeight >= 20,
-      `第一排“复制交接词”按钮必须 100% 完整可见不被削头: top=${studioGeom.handoffTop}, h=${studioGeom.handoffHeight}, barBottom=${studioGeom.barBottom}`
-    );
-    assert.ok(
-      studioGeom.scrollbarGutter.includes('stable'),
-      `#panel 必须设置 scrollbar-gutter: stable，实测="${studioGeom.scrollbarGutter}"`
-    );
+    assert.ok(studioGeom.handoffTop >= studioGeom.barBottom - 1 && studioGeom.handoffHeight >= 20, `第一排“复制交接词”按钮必须 100% 完整可见不被削头: top=${studioGeom.handoffTop}, h=${studioGeom.handoffHeight}, barBottom=${studioGeom.barBottom}`);
+    assert.ok(studioGeom.scrollbarGutter.includes('stable'), `#panel 必须设置 scrollbar-gutter: stable，实测="${studioGeom.scrollbarGutter}"`);
 
     if (screenshotDir) {
-      await cdp.screenshotTo(
-        path.join(screenshotDir, '01-宽屏完整工作台-全景预设-顶栏零遮挡四界面条置顶对齐.png')
-      );
+      await cdp.screenshotTo(path.join(screenshotDir, '01-宽屏完整工作台-全景预设-顶栏零遮挡四界面条置顶对齐.png'));
     }
 
     const presets = ['panorama', 'triad', 'debug', 'cost_perf'];
@@ -1147,41 +918,16 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       };
     })()`);
     assert.equal(triadWideCheck.activePreset, 'triad', '必须成功切到核心三视图预设');
-    assert.ok(
-      triadWideCheck.roDelta <= 3,
-      `宽屏切换核心三视图 RO 布局次数必须有界收敛 <= 3，实测=${triadWideCheck.roDelta}`
-    );
-    assert.ok(
-      triadWideCheck.overflowDelta <= 2,
-      `核心三视图下严禁出现多余假滚动条: scrollH=${triadWideCheck.scrollH}, clientH=${triadWideCheck.clientH}`
-    );
-    assert.ok(
-      triadWideCheck.trendBarStats &&
-        triadWideCheck.trendBarStats.totalBars >= 40 &&
-        triadWideCheck.trendBarStats.nonZeroBars === triadWideCheck.trendBarStats.totalBars &&
-        triadWideCheck.trendBarStats.growComplete,
-      `上下文趋势主图 R1~R40 必须 100% 饱满渲染且动画收敛: ${JSON.stringify(triadWideCheck.trendBarStats)}`
-    );
-    assert.ok(
-      triadWideCheck.nonZeroCatPills >= 6,
-      `上下文趋势图例必须显示真实非 0 分类数值，实测 nonZero=${triadWideCheck.nonZeroCatPills}/${triadWideCheck.catPillCount}`
-    );
+    assert.ok(triadWideCheck.roDelta <= 3, `宽屏切换核心三视图 RO 布局次数必须有界收敛 <= 3，实测=${triadWideCheck.roDelta}`);
+    assert.ok(triadWideCheck.overflowDelta <= 2, `核心三视图下严禁出现多余假滚动条: scrollH=${triadWideCheck.scrollH}, clientH=${triadWideCheck.clientH}`);
+    assert.ok(triadWideCheck.trendBarStats && triadWideCheck.trendBarStats.totalBars >= 40 && triadWideCheck.trendBarStats.nonZeroBars === triadWideCheck.trendBarStats.totalBars && triadWideCheck.trendBarStats.growComplete, `上下文趋势主图 R1~R40 必须 100% 饱满渲染且动画收敛: ${JSON.stringify(triadWideCheck.trendBarStats)}`);
+    assert.ok(triadWideCheck.nonZeroCatPills >= 6, `上下文趋势图例必须显示真实非 0 分类数值，实测 nonZero=${triadWideCheck.nonZeroCatPills}/${triadWideCheck.catPillCount}`);
     assert.equal(triadWideCheck.ttftDuplicateP95, false, '首字延迟 P50 格严禁连续出现重复 P95 行');
-    assert.deepEqual(
-      triadWideCheck.truncatedKpis,
-      [],
-      `常规宽屏 12 格 KPI 副文案必须 0 残词截断，实测截断=${JSON.stringify(triadWideCheck.truncatedKpis)}`
-    );
-    assert.equal(
-      triadWideCheck.try3BtnInTriad,
-      false,
-      '已在核心三视图预设时，引导条严禁再渲染“试试核心三视图”按钮'
-    );
+    assert.deepEqual(triadWideCheck.truncatedKpis, [], `常规宽屏 12 格 KPI 副文案必须 0 残词截断，实测截断=${JSON.stringify(triadWideCheck.truncatedKpis)}`);
+    assert.equal(triadWideCheck.try3BtnInTriad, false, '已在核心三视图预设时，引导条严禁再渲染“试试核心三视图”按钮');
 
     if (screenshotDir) {
-      await cdp.screenshotTo(
-        path.join(screenshotDir, '02-宽屏完整工作台-核心三视图预设-一屏稳定零抽搐.png')
-      );
+      await cdp.screenshotTo(path.join(screenshotDir, '02-宽屏完整工作台-核心三视图预设-一屏稳定零抽搐.png'));
     }
 
     const widthPlans = [
@@ -1213,18 +959,9 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
             stageW: Math.round(sr.getElementById('fsp-stage').getBoundingClientRect().width)
           };
         })()`);
-        assert.ok(
-          res.roDelta <= 3,
-          `[${wp.name} stageW=${res.stageW}] 切换预设 ${pid} 460ms 内 RO 重排次数必须 <= 3（0 抽搐），实测=${res.roDelta}`
-        );
-        assert.ok(
-          res.roSteadyDelta === 0,
-          `[${wp.name} stageW=${res.stageW}] 切换预设 ${pid} 静默观察期 360ms 内 RO 重排必须完全静止 (0)，实测=${res.roSteadyDelta}`
-        );
-        assert.ok(
-          res.seqSteadyDelta <= 2,
-          `[${wp.name}] 切换预设 ${pid} 静默观察期 360ms 内布局总增量必须 <= 2（完全收敛），实测=${res.seqSteadyDelta}`
-        );
+        assert.ok(res.roDelta <= 3, `[${wp.name} stageW=${res.stageW}] 切换预设 ${pid} 460ms 内 RO 重排次数必须 <= 3（0 抽搐），实测=${res.roDelta}`);
+        assert.ok(res.roSteadyDelta === 0, `[${wp.name} stageW=${res.stageW}] 切换预设 ${pid} 静默观察期 360ms 内 RO 重排必须完全静止 (0)，实测=${res.roSteadyDelta}`);
+        assert.ok(res.seqSteadyDelta <= 2, `[${wp.name}] 切换预设 ${pid} 静默观察期 360ms 内布局总增量必须 <= 2（完全收敛），实测=${res.seqSteadyDelta}`);
       }
     }
 
@@ -1279,41 +1016,19 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       };
     })()`);
 
-    assert.ok(
-      Math.abs(narrowCheck.rootW - 620) <= 6,
-      `分屏窄态主区宽度应约 620px，实测=${narrowCheck.rootW}`
-    );
+    assert.ok(Math.abs(narrowCheck.rootW - 620) <= 6, `分屏窄态主区宽度应约 620px，实测=${narrowCheck.rootW}`);
     assert.equal(narrowCheck.drOn, true, '点击请求行后详情抽屉必须打开');
-    assert.equal(
-      narrowCheck.drSheet,
-      true,
-      'hostW < 720 窄分屏下详情抽屉必须升级为紧凑全幅 Sheet (fsp-sheet)'
-    );
-    assert.ok(
-      narrowCheck.drLeftOffset >= 8 &&
-        narrowCheck.drLeftOffset <= 14 &&
-        narrowCheck.drW >= narrowCheck.rootW - 26,
-      `620px 窄态全幅 Sheet 抽屉必须四周留 10px 精致边距覆盖舞台零左缘切字: leftOffset=${narrowCheck.drLeftOffset}, drW=${narrowCheck.drW}, rootW=${narrowCheck.rootW}`
-    );
-    assert.equal(
-      narrowCheck.hasSheetBackBtn,
-      true,
-      '窄屏全幅 Sheet 头部最左侧必须提供醒目 ← 返回按钮'
-    );
+    assert.equal(narrowCheck.drSheet, true, 'hostW < 720 窄分屏下详情抽屉必须升级为紧凑全幅 Sheet (fsp-sheet)');
+    assert.ok(narrowCheck.drLeftOffset >= 8 && narrowCheck.drLeftOffset <= 14 && narrowCheck.drW >= narrowCheck.rootW - 26, `620px 窄态全幅 Sheet 抽屉必须四周留 10px 精致边距覆盖舞台零左缘切字: leftOffset=${narrowCheck.drLeftOffset}, drW=${narrowCheck.drW}, rootW=${narrowCheck.rootW}`);
+    assert.equal(narrowCheck.hasSheetBackBtn, true, '窄屏全幅 Sheet 头部最左侧必须提供醒目 ← 返回按钮');
     assert.equal(narrowCheck.bdOn, true, 'Sheet 抽屉必须同步激活毛玻璃背板遮罩');
     assert.equal(narrowCheck.bdOpacity, '1', '背板遮罩必须可见 opacity=1');
-    assert.equal(
-      narrowCheck.bdBackdropFilter,
-      'none',
-      `背板遮罩已剥离重型 backdrop-filter 以稳帧，实测="${narrowCheck.bdBackdropFilter}"`
-    );
+    assert.equal(narrowCheck.bdBackdropFilter, 'none', `背板遮罩已剥离重型 backdrop-filter 以稳帧，实测="${narrowCheck.bdBackdropFilter}"`);
     assert.equal(narrowCheck.bdPointerEvents, 'auto', '背板遮罩必须可点击关闭');
     assert.equal(narrowCheck.ovClippedCells, 0, '会话就绪 KPI 卡片主数值严禁被底边硬裁切');
 
     if (screenshotDir) {
-      await cdp.screenshotTo(
-        path.join(screenshotDir, '03-分屏窄态620px-打开详情抽屉-遮罩层级清晰零腰斩.png')
-      );
+      await cdp.screenshotTo(path.join(screenshotDir, '03-分屏窄态620px-打开详情抽屉-遮罩层级清晰零腰斩.png'));
     }
 
     const drawerDismissCheck = await cdp.eval(`(async () => {
@@ -1360,32 +1075,13 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       const tokBdOverflowY = tokBd ? getComputedStyle(tokBd).overflowY : '';
       return { closedByBackdrop, reopened, closedByBackBtn, midFloatOk, midBlur, closedByEsc, tokTabsCount, tokBdOverflowY };
     })()`);
-    assert.equal(
-      drawerDismissCheck.closedByBackdrop,
-      true,
-      '点击半透明背板遮罩必须一键关闭详情抽屉'
-    );
+    assert.equal(drawerDismissCheck.closedByBackdrop, true, '点击半透明背板遮罩必须一键关闭详情抽屉');
     assert.equal(drawerDismissCheck.reopened, true, '再次点击请求行必须重新打开详情抽屉');
-    assert.equal(
-      drawerDismissCheck.closedByBackBtn,
-      true,
-      '点击窄屏 Sheet 头部 ← 返回按钮必须关闭抽屉且保持工作台打开'
-    );
+    assert.equal(drawerDismissCheck.closedByBackBtn, true, '点击窄屏 Sheet 头部 ← 返回按钮必须关闭抽屉且保持工作台打开');
     assert.equal(drawerDismissCheck.midFloatOk, true, '780px 中屏浮层抽屉必须启用 fsp-float');
-    assert.equal(
-      drawerDismissCheck.midBlur,
-      'none',
-      `中屏浮层抽屉背板已剥离重型 backdrop-filter 以稳帧，实测="${drawerDismissCheck.midBlur}"`
-    );
-    assert.equal(
-      drawerDismissCheck.closedByEsc,
-      true,
-      '按 Esc 必须优先关闭详情抽屉且保持完整工作台打开'
-    );
-    assert.ok(
-      drawerDismissCheck.tokTabsCount >= 2 || drawerDismissCheck.tokBdOverflowY === 'auto',
-      `620px 窄态下 Token 与费用卡片必须启用双标签切换或内部滚动保护: tabs=${drawerDismissCheck.tokTabsCount}, overflowY=${drawerDismissCheck.tokBdOverflowY}`
-    );
+    assert.equal(drawerDismissCheck.midBlur, 'none', `中屏浮层抽屉背板已剥离重型 backdrop-filter 以稳帧，实测="${drawerDismissCheck.midBlur}"`);
+    assert.equal(drawerDismissCheck.closedByEsc, true, '按 Esc 必须优先关闭详情抽屉且保持完整工作台打开');
+    assert.ok(drawerDismissCheck.tokTabsCount >= 2 || drawerDismissCheck.tokBdOverflowY === 'auto', `620px 窄态下 Token 与费用卡片必须启用双标签切换或内部滚动保护: tabs=${drawerDismissCheck.tokTabsCount}, overflowY=${drawerDismissCheck.tokBdOverflowY}`);
 
     const singleReqCheck = await cdp.eval(`(async () => {
       window.__setAuxSidebarWidth(0);
@@ -1466,55 +1162,26 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
         allHeightUnified: btnStyles.length > 0 && btnStyles.every((x) => x.h >= 22 && x.h <= 25) && new Set(btnStyles.map((x) => x.h)).size === 1
       };
     })()`);
-    assert.ok(
-      singleReqCheck.preSwitchChainLen >= 1,
-      '切换会话前应先成功挂上 40R 会话的 R39 筛选以真实复现跨会话场景'
-    );
-    assert.equal(
-      singleReqCheck.staleChainLen,
-      0,
-      '切入 1R 新会话后必须自动彻底清空前会话 R39 脏筛选'
-    );
+    assert.ok(singleReqCheck.preSwitchChainLen >= 1, '切换会话前应先成功挂上 40R 会话的 R39 筛选以真实复现跨会话场景');
+    assert.equal(singleReqCheck.staleChainLen, 0, '切入 1R 新会话后必须自动彻底清空前会话 R39 脏筛选');
     assert.equal(singleReqCheck.winScopeNull, true, '切入新会话后 winScope 必须自动清空');
     assert.equal(singleReqCheck.drawerOpen, false, '切入新会话后旧会话详情抽屉必须自动关闭');
-    assert.equal(
-      singleReqCheck.ovHasZeroLinkedPoison,
-      false,
-      '1R 会话总览卡严禁被旧筛选毒化成「已联动 0 请求 / 无费率」'
-    );
-    assert.deepEqual(
-      singleReqCheck.trendLabels,
-      ['R1'],
-      `单请求 1R 趋势图横轴严禁双 R1，必须仅 ['R1']，实测=${JSON.stringify(singleReqCheck.trendLabels)}`
-    );
+    assert.equal(singleReqCheck.ovHasZeroLinkedPoison, false, '1R 会话总览卡严禁被旧筛选毒化成「已联动 0 请求 / 无费率」');
+    assert.deepEqual(singleReqCheck.trendLabels, ['R1'], `单请求 1R 趋势图横轴严禁双 R1，必须仅 ['R1']，实测=${JSON.stringify(singleReqCheck.trendLabels)}`);
     assert.ok(
-      singleReqCheck.singleReqGeom &&
-        singleReqCheck.singleReqGeom.mainCenterX === singleReqCheck.singleReqGeom.ttftCenterX &&
-        singleReqCheck.singleReqGeom.mainCenterX === singleReqCheck.singleReqGeom.outCenterX &&
-        singleReqCheck.singleReqGeom.mainCenterX === singleReqCheck.singleReqGeom.labelCenterX &&
-        Math.abs(singleReqCheck.singleReqGeom.dotX - singleReqCheck.singleReqGeom.mainCenterX) <=
-          0.5,
+      singleReqCheck.singleReqGeom
+      && singleReqCheck.singleReqGeom.mainCenterX === singleReqCheck.singleReqGeom.ttftCenterX
+      && singleReqCheck.singleReqGeom.mainCenterX === singleReqCheck.singleReqGeom.outCenterX
+      && singleReqCheck.singleReqGeom.mainCenterX === singleReqCheck.singleReqGeom.labelCenterX
+      && Math.abs(singleReqCheck.singleReqGeom.dotX - singleReqCheck.singleReqGeom.mainCenterX) <= 0.5,
       `单请求 1R 趋势主图绿点/主柱与下方迷你柱/标签 X 中心必须严格对齐: ${JSON.stringify(singleReqCheck.singleReqGeom)}`
     );
-    assert.ok(
-      singleReqCheck.pulseSummary && singleReqCheck.pulseSummary.includes('R1'),
-      `单请求 1R 请求明细迷你图必须渲染导轨数值摘要，实测=${singleReqCheck.pulseSummary}`
-    );
-    assert.equal(
-      singleReqCheck.allRadiusUnified,
-      true,
-      `预设顶栏所有按钮必须保持统一 6px/7px 圆角，实测=${JSON.stringify(singleReqCheck.btnStyles)}`
-    );
-    assert.equal(
-      singleReqCheck.allHeightUnified,
-      true,
-      `预设顶栏所有按钮必须保持统一 22px~24px 高度，实测=${JSON.stringify(singleReqCheck.btnStyles)}`
-    );
+    assert.ok(singleReqCheck.pulseSummary && singleReqCheck.pulseSummary.includes('R1'), `单请求 1R 请求明细迷你图必须渲染导轨数值摘要，实测=${singleReqCheck.pulseSummary}`);
+    assert.equal(singleReqCheck.allRadiusUnified, true, `预设顶栏所有按钮必须保持统一 6px/7px 圆角，实测=${JSON.stringify(singleReqCheck.btnStyles)}`);
+    assert.equal(singleReqCheck.allHeightUnified, true, `预设顶栏所有按钮必须保持统一 22px~24px 高度，实测=${JSON.stringify(singleReqCheck.btnStyles)}`);
 
     if (screenshotDir) {
-      await cdp.screenshotTo(
-        path.join(screenshotDir, '04-单请求会话1R-趋势与明细优雅空态单标签.png')
-      );
+      await cdp.screenshotTo(path.join(screenshotDir, '04-单请求会话1R-趋势与明细优雅空态单标签.png'));
     }
 
     await cdp.eval(`(async () => {
@@ -1571,24 +1238,15 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
         barBottom: Math.round(barRect.bottom)
       };
     })()`);
-    assert.equal(
-      traceState.panelHidden,
-      true,
-      '从完整工作台点击时间线后，完整工作台 #panel 必须立即隐藏退出'
-    );
+    assert.equal(traceState.panelHidden, true, '从完整工作台点击时间线后，完整工作台 #panel 必须立即隐藏退出');
     assert.equal(traceState.traceActive, 'true', '时间线页签必须高亮');
     assert.equal(traceState.studioActive, 'false', '完整工作台页签必须取消高亮');
     assert.equal(traceState.stageHidden, false, '四界面舞台必须显示');
     assert.equal(traceState.tracePaneHidden, false, '时间线容器必须可见');
-    assert.ok(
-      traceState.stageTop >= traceState.barBottom - 1 && traceState.stageH > 300,
-      '时间线舞台必须占满四界面条正下方区域'
-    );
+    assert.ok(traceState.stageTop >= traceState.barBottom - 1 && traceState.stageH > 300, '时间线舞台必须占满四界面条正下方区域');
 
     if (screenshotDir) {
-      await cdp.screenshotTo(
-        path.join(screenshotDir, '05-从完整工作台秒切到时间线视图-零残留零卡死.png')
-      );
+      await cdp.screenshotTo(path.join(screenshotDir, '05-从完整工作台秒切到时间线视图-零残留零卡死.png'));
     }
 
     const roundTrip = await cdp.eval(`(async () => {
@@ -1633,22 +1291,10 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
     assert.equal(roundTrip[3].activeAttr, 'true');
     assert.equal(roundTrip[3].panelHidden, true, '切回对话后完整工作台必须关闭');
     assert.equal(roundTrip[3].stageHidden, true, '切回对话后四界面舞台必须隐藏');
-    assert.equal(
-      roundTrip[3].convHiddenAttr,
-      null,
-      '切回对话后原生 conversation-view 必须完全恢复可见'
-    );
+    assert.equal(roundTrip[3].convHiddenAttr, null, '切回对话后原生 conversation-view 必须完全恢复可见');
     assert.equal(roundTrip[3].convInert, false, '切回对话后原生 conversation-view 必须移除 inert');
-    assert.equal(
-      roundTrip[3].scrollTop,
-      260,
-      `切回对话后原生聊天 scrollTop 必须原位保留为 260，实测=${roundTrip[3].scrollTop}`
-    );
-    assert.equal(
-      roundTrip[3].panelDockAttr,
-      'popover',
-      '退出完整工作台后必须恢复用户原有 popover 停靠偏好'
-    );
+    assert.equal(roundTrip[3].scrollTop, 260, `切回对话后原生聊天 scrollTop 必须原位保留为 260，实测=${roundTrip[3].scrollTop}`);
+    assert.equal(roundTrip[3].panelDockAttr, 'popover', '退出完整工作台后必须恢复用户原有 popover 停靠偏好');
 
     const lightCheck = await cdp.eval(`(async () => {
       window.__setHostTheme('light');
@@ -1674,38 +1320,24 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
     assert.equal(lightCheck.theme, 'light');
     assert.equal(lightCheck.overlapPx, 0, '浅色主题下完整工作台同样必须与标题栏 0px 重叠');
     assert.equal(lightCheck.preset, 'triad');
-    assert.ok(
-      lightCheck.trendBarStats &&
-        lightCheck.trendBarStats.nonZeroBars === lightCheck.trendBarStats.totalBars &&
-        lightCheck.trendBarStats.growComplete,
-      `浅色主题核心三视图趋势图 40 根柱必须全部饱满渲染: ${JSON.stringify(lightCheck.trendBarStats)}`
-    );
+    assert.ok(lightCheck.trendBarStats && lightCheck.trendBarStats.nonZeroBars === lightCheck.trendBarStats.totalBars && lightCheck.trendBarStats.growComplete, `浅色主题核心三视图趋势图 40 根柱必须全部饱满渲染: ${JSON.stringify(lightCheck.trendBarStats)}`);
 
     if (screenshotDir) {
-      await cdp.screenshotTo(
-        path.join(screenshotDir, '06-浅色主题完整工作台-核心三视图整体协调性.png')
-      );
+      await cdp.screenshotTo(path.join(screenshotDir, '06-浅色主题完整工作台-核心三视图整体协调性.png'));
     }
 
-    assert.equal(
-      cdp.exceptions.length,
-      0,
-      `页面全程不得出现未捕获 JS 异常: ${JSON.stringify(cdp.exceptions)}`
-    );
-    console.log(
-      '[v1032-metrics]',
-      JSON.stringify({
-        beforeStudio,
-        studioGeom,
-        triadWideCheck,
-        narrowCheck,
-        drawerDismissCheck,
-        singleReqCheck,
-        traceState,
-        roundTrip,
-        lightCheck
-      })
-    );
+    assert.equal(cdp.exceptions.length, 0, `页面全程不得出现未捕获 JS 异常: ${JSON.stringify(cdp.exceptions)}`);
+    console.log('[v1032-metrics]', JSON.stringify({
+      beforeStudio,
+      studioGeom,
+      triadWideCheck,
+      narrowCheck,
+      drawerDismissCheck,
+      singleReqCheck,
+      traceState,
+      roundTrip,
+      lightCheck
+    }));
   } finally {
     await cleanup();
   }

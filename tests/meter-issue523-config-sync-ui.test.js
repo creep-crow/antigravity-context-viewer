@@ -117,40 +117,23 @@ const REQUIRED_KEYS = [
 ];
 
 const COLOR_EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
-const PURPLE_COLOR_RE =
-  /#(?:6366f1|8b5cf6|a855f7|7c3aed|9333ea|6d28d9|5b21b6|c084fc|d8b4fe|a78bfa)\b|\b(?:purple|violet|indigo|rebeccapurple|magenta)\b/i;
+const PURPLE_COLOR_RE = /#(?:6366f1|8b5cf6|a855f7|7c3aed|9333ea|6d28d9|5b21b6|c084fc|d8b4fe|a78bfa)\b|\b(?:purple|violet|indigo|rebeccapurple|magenta)\b/i;
 
 function loadI18nRuntime() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
   const ctx = vm.createContext({
-    console,
-    Intl,
-    URL,
-    Date,
-    Math,
-    JSON,
-    Object,
-    Array,
-    Map,
-    Set,
-    RegExp,
-    String,
-    Number,
-    Boolean
+    console, Intl, URL, Date, Math, JSON, Object, Array, Map, Set, RegExp, String, Number, Boolean
   });
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.runInContext(
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
-      '\nglobalThis.__tForLang = tForLang;\nglobalThis.__PANEL_I18N = PANEL_I18N;',
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
+      + '\nglobalThis.__tForLang = tForLang;\nglobalThis.__PANEL_I18N = PANEL_I18N;',
     ctx
   );
   return {
@@ -201,46 +184,28 @@ function createHtmlMiniDom(htmlText) {
         files: [],
         style: {},
         _textContent: '',
-        get id() {
-          return attrs.get('id') || '';
-        },
+        get id() { return attrs.get('id') || ''; },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() {
-          return Array.from(classes).join(' ');
-        },
+        get className() { return Array.from(classes).join(' '); },
         set className(v) {
           classes.clear();
-          String(v || '')
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach((c) => classes.add(c));
+          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) {
-            cs.forEach((c) => classes.add(c));
-          },
-          remove(...cs) {
-            cs.forEach((c) => classes.delete(c));
-          },
-          contains(c) {
-            return classes.has(c);
-          },
+          add(...cs) { cs.forEach((c) => classes.add(c)); },
+          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+          contains(c) { return classes.has(c); },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) {
-                classes.delete(c);
-                return false;
-              }
-              classes.add(c);
-              return true;
+              if (classes.has(c)) { classes.delete(c); return false; }
+              classes.add(c); return true;
             }
-            if (force) classes.add(c);
-            else classes.delete(c);
+            if (force) classes.add(c); else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -324,10 +289,7 @@ function createHtmlMiniDom(htmlText) {
           el.dispatchEvent({ type: 'click', target: el, stopPropagation() {} });
         },
         querySelectorAll(selector) {
-          const parts = String(selector || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
+          const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
           const out = [];
           const walk = (node) => {
             for (const c of node.children) {
@@ -383,19 +345,7 @@ function createHtmlMiniDom(htmlText) {
   const root = doc.createElement('div');
   doc.body.appendChild(root);
 
-  const VOID_TAGS = new Set([
-    'input',
-    'br',
-    'hr',
-    'img',
-    'meta',
-    'link',
-    'line',
-    'polyline',
-    'rect',
-    'path',
-    'circle'
-  ]);
+  const VOID_TAGS = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'line', 'polyline', 'rect', 'path', 'circle']);
   const noComments = String(htmlText || '').replace(/<!--[\s\S]*?-->/g, '');
   const stack = [root];
   const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
@@ -425,12 +375,7 @@ function createHtmlMiniDom(htmlText) {
     let am;
     while ((am = attrRe.exec(rawAttrs)) !== null) {
       const aName = am[1];
-      const aVal =
-        am[2] !== undefined
-          ? decodeEntities(am[2])
-          : am[3] !== undefined
-            ? decodeEntities(am[3])
-            : '';
+      const aVal = am[2] !== undefined ? decodeEntities(am[2]) : (am[3] !== undefined ? decodeEntities(am[3]) : '');
       el.setAttribute(aName, aVal);
     }
     parent.appendChild(el);
@@ -449,11 +394,7 @@ test('视觉铁律：零紫色、零彩色 Emoji、1.6px 单色 SVG、深浅双�
   assert.equal(COLOR_EMOJI_RE.test(css), false, 'CSS 不得包含彩色 Emoji');
   assert.equal(COLOR_EMOJI_RE.test(html), false, 'HTML 模板不得包含彩色 Emoji');
   assert.match(css, /:host\(\[data-theme="light"/, 'CSS 必须包含浅色主题自适应变量');
-  assert.match(
-    css,
-    /:active:not\(:disabled\)\s*\{\s*transform:\s*scale\(0\.97\)/,
-    '按钮与分段胶囊必须具备按压缩放微动效'
-  );
+  assert.match(css, /:active:not\(:disabled\)\s*\{\s*transform:\s*scale\(0\.97\)/, '按钮与分段胶囊必须具备按压缩放微动效');
   assert.doesNotMatch(css, /overflow(?:-y)?:\s*(?:auto|scroll)/, '卡片内部严禁引入双滚动条');
 
   for (const [name, svg] of Object.entries(cbsUi.SVG_ICONS)) {
@@ -490,10 +431,7 @@ test('请求桥接器：精确兼容 HTTP baseUrl fetch 与 Sidecar /api/invoke 
       return { ok: true, status: 200, json: async () => ({ ok: true, via: 'sidecar' }) };
     }
   });
-  const resSidecar = await sidecarTransport.request('/config-backup-export', {
-    includeCredentials: true,
-    passphrase: 'p1'
-  });
+  const resSidecar = await sidecarTransport.request('/config-backup-export', { includeCredentials: true, passphrase: 'p1' });
   assert.equal(resSidecar.ok, true);
   assert.equal(sidecarCalls.length, 1);
   assert.equal(sidecarCalls[0].url, '/api/invoke');
@@ -545,10 +483,7 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
     document: doc,
     autoLoad: false,
     downloadBlob: (fileName, content) => downloaded.push({ fileName, content }),
-    copyText: async (txt) => {
-      copied.push(txt);
-      return true;
-    },
+    copyText: async (txt) => { copied.push(txt); return true; },
     onRefreshSettings: (detail) => refreshedEvents.push(detail),
     saveSettings: async (patch) => {
       savedSettingsCalls.push(patch);
@@ -575,23 +510,14 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
         return {
           ok: true,
           fileName: 'acv-backup-20261224.json',
-          bundle: {
-            version: 1,
-            encrypted: Boolean(body.passphrase),
-            data: { panelLanguage: 'zh-CN' }
-          },
+          bundle: { version: 1, encrypted: Boolean(body.passphrase), data: { panelLanguage: 'zh-CN' } },
           meta: { appVersion: '1.1.24', includeCredentials: body.includeCredentials }
         };
       }
       if (route === '/config-backup-preview') {
         return {
           ok: true,
-          meta: {
-            appVersion: '1.1.24',
-            exportedAt: '2026-12-24T08:00:00.000Z',
-            encrypted: true,
-            includeCredentials: true
-          },
+          meta: { appVersion: '1.1.24', exportedAt: '2026-12-24T08:00:00.000Z', encrypted: true, includeCredentials: true },
           sectionsSummary: { settings: 18, externalModels: 4, customThemes: 2, accounts: 3 }
         };
       }
@@ -616,8 +542,7 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
         return {
           ok: true,
           state: {
-            lastPushAt:
-              body.action === 'push' ? '2026-12-24T11:20:00.000Z' : '2026-12-24T09:10:00.000Z',
+            lastPushAt: body.action === 'push' ? '2026-12-24T11:20:00.000Z' : '2026-12-24T09:10:00.000Z',
             lastPullAt: body.action === 'pull' ? '2026-12-24T11:25:00.000Z' : null,
             lastError: null,
             remoteUpdatedAt: '2026-12-24T11:20:00.000Z'
@@ -663,9 +588,7 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
   assert.equal(root.getElementById('ag-cbs-import-preview').hidden, true);
   assert.equal(root.getElementById('ag-cbs-backup-feedback').getAttribute('data-tone'), 'error');
 
-  await ctrl.handleImportFileSelected({
-    text: async () => JSON.stringify({ version: 1, encrypted: true })
-  });
+  await ctrl.handleImportFileSelected({ text: async () => JSON.stringify({ version: 1, encrypted: true }) });
   const previewBox = root.getElementById('ag-cbs-import-preview');
   assert.equal(previewBox.hidden, false);
   assert.match(root.getElementById('ag-cbs-preview-sections').textContent, /外部模型与提供方/);
@@ -674,10 +597,7 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
   assert.equal(previewBox.hidden, true);
   assert.match(root.getElementById('ag-cbs-backup-feedback').textContent, /snap-pre-import-99/);
   assert.equal(refreshedEvents.length, 1);
-  assert.equal(
-    dispatchedEvents.some((e) => e.type === 'ag:config-backup-imported'),
-    true
-  );
+  assert.equal(dispatchedEvents.some((e) => e.type === 'ag:config-backup-imported'), true);
 
   root.getElementById('ag-cbs-tab-gist').click();
   assert.equal(root.getElementById('ag-cbs-pane-folder').hidden, true);
@@ -690,11 +610,7 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
   assert.equal(gistSaveCall.body.provider, 'gist');
   assert.equal(gistSaveCall.body.gistId, 'gist-abc-123');
   assert.equal(gistSaveCall.body.gistToken, 'ghp_live_secret_token');
-  assert.equal(
-    root.getElementById('ag-cbs-inp-gist-token').value,
-    '',
-    '保存后应清空明文令牌输入框'
-  );
+  assert.equal(root.getElementById('ag-cbs-inp-gist-token').value, '', '保存后应清空明文令牌输入框');
 
   root.getElementById('ag-cbs-tab-webdav').click();
   assert.equal(root.getElementById('ag-cbs-pane-gist').hidden, true);
@@ -733,15 +649,9 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
   assert.equal(refreshedEvents.length, 3, '快照恢复成功后应触发设置刷新');
 
   await ctrl.handleToggleRemoteMcp('remoteControlMcpEnabled');
-  assert.equal(
-    root.getElementById('ag-cbs-sw-remoteControlMcpEnabled').getAttribute('aria-checked'),
-    'true'
-  );
+  assert.equal(root.getElementById('ag-cbs-sw-remoteControlMcpEnabled').getAttribute('aria-checked'), 'true');
   await ctrl.handleToggleRemoteMcp('remoteControlAllowSwitch');
-  assert.equal(
-    root.getElementById('ag-cbs-sw-remoteControlAllowSwitch').getAttribute('aria-checked'),
-    'true'
-  );
+  assert.equal(root.getElementById('ag-cbs-sw-remoteControlAllowSwitch').getAttribute('aria-checked'), 'true');
   assert.deepEqual(savedSettingsCalls[savedSettingsCalls.length - 1], {
     remoteControlMcpEnabled: true,
     remoteControlAllowSwitch: true
@@ -752,14 +662,8 @@ test('核心全链路交互：导出下载/复制、导入预览/确认、Gist/W
     lang: 'zh-CN',
     settings: { remoteControlMcpEnabled: false, remoteControlAllowSwitch: false }
   });
-  assert.equal(
-    root.getElementById('ag-cbs-sw-remoteControlMcpEnabled').getAttribute('aria-checked'),
-    'true'
-  );
-  assert.equal(
-    root.getElementById('ag-cbs-sw-remoteControlAllowSwitch').getAttribute('aria-checked'),
-    'true'
-  );
+  assert.equal(root.getElementById('ag-cbs-sw-remoteControlMcpEnabled').getAttribute('aria-checked'), 'true');
+  assert.equal(root.getElementById('ag-cbs-sw-remoteControlAllowSwitch').getAttribute('aria-checked'), 'true');
 });
 
 test('21 国语言全量契约与热切换零残留验证', async () => {
@@ -771,20 +675,9 @@ test('21 国语言全量契约与热切换零残留验证', async () => {
     const expectedPh = extractPlaceholders(i18n.panelI18n[key].en).join(',');
     for (const langSpec of PANEL_LANGUAGES) {
       const val = i18n.tForLang(langSpec.code, key);
-      assert.ok(
-        typeof val === 'string' && val.trim().length > 0 && val !== key,
-        `${langSpec.code} 缺少有效译文: ${key}`
-      );
-      assert.equal(
-        extractPlaceholders(val).join(','),
-        expectedPh,
-        `${langSpec.code} 占位符不匹配: ${key}`
-      );
-      assert.equal(
-        COLOR_EMOJI_RE.test(val),
-        false,
-        `${langSpec.code} 译文含禁止的彩色 Emoji: ${key}`
-      );
+      assert.ok(typeof val === 'string' && val.trim().length > 0 && val !== key, `${langSpec.code} 缺少有效译文: ${key}`);
+      assert.equal(extractPlaceholders(val).join(','), expectedPh, `${langSpec.code} 占位符不匹配: ${key}`);
+      assert.equal(COLOR_EMOJI_RE.test(val), false, `${langSpec.code} 译文含禁止的彩色 Emoji: ${key}`);
     }
   }
 
@@ -799,38 +692,20 @@ test('21 国语言全量契约与热切换零残留验证', async () => {
       if (route === '/config-sync-status') {
         return {
           ok: true,
-          config: {
-            provider: 'gist',
-            hasGistToken: true,
-            maskedGistToken: 'ghp_***1234',
-            hasWebdavPassword: true
-          },
+          config: { provider: 'gist', hasGistToken: true, maskedGistToken: 'ghp_***1234', hasWebdavPassword: true },
           state: { lastPushAt: '2026-12-24T09:10:00.000Z', lastError: null }
         };
       }
       if (route === '/config-backup-snapshots') {
         return {
           ok: true,
-          snapshots: [
-            {
-              id: 'snap-lang-1',
-              createdAt: '2026-12-24T09:00:00.000Z',
-              reason: 'import',
-              sizeBytes: 4096,
-              appVersion: '1.1.24'
-            }
-          ]
+          snapshots: [{ id: 'snap-lang-1', createdAt: '2026-12-24T09:00:00.000Z', reason: 'import', sizeBytes: 4096, appVersion: '1.1.24' }]
         };
       }
       if (route === '/config-backup-preview') {
         return {
           ok: true,
-          meta: {
-            appVersion: '1.1.24',
-            exportedAt: '2026-12-24T08:30:00.000Z',
-            encrypted: false,
-            includeCredentials: false
-          },
+          meta: { appVersion: '1.1.24', exportedAt: '2026-12-24T08:30:00.000Z', encrypted: false, includeCredentials: false },
           sectionsSummary: { settings: 10, webhook: 2 }
         };
       }
@@ -845,50 +720,16 @@ test('21 国语言全量契约与热切换零残留验证', async () => {
   for (const lang of probeLangs) {
     const tFn = i18n.makeT(lang);
     cbsUi.renderConfigBackupSyncSettings(root, { t: tFn, lang, isLightTheme: lang === 'en' });
-    assert.equal(
-      root.getElementById('ag-ns-sec-config-sync').querySelector('h2').textContent,
-      tFn('cfgSync.secTitle')
-    );
-    assert.equal(
-      root.getElementById('ag-cbs-btn-export').textContent,
-      tFn('cfgSync.btnExportFile')
-    );
-    assert.equal(
-      root.getElementById('ag-cbs-inp-passphrase').placeholder,
-      tFn('cfgSync.passphrasePlaceholder')
-    );
-    assert.equal(
-      root.getElementById('ag-cbs-inp-gist-token').placeholder,
-      tFn('cfgSync.gistTokenSavedPlaceholder', { masked: 'ghp_***1234' })
-    );
-    assert.equal(
-      root.getElementById('ag-cbs-title-remoteControlMcpEnabled').textContent,
-      tFn('remoteMcp.readToggleTitle')
-    );
-    assert.ok(
-      root
-        .getElementById('ag-cbs-preview-sections')
-        .textContent.includes(tFn('cfgSync.section.webhook')),
-      `${lang} 预览分区未刷新`
-    );
-    assert.ok(
-      root
-        .getElementById('ag-cbs-snapshots-list')
-        .textContent.includes(tFn('cfgSync.snapReasonImport')),
-      `${lang} 快照原因未刷新`
-    );
-    assert.ok(
-      root
-        .getElementById('ag-cbs-snapshots-list')
-        .textContent.includes(tFn('cfgSync.snapRestoreBtn')),
-      `${lang} 快照恢复按钮未刷新`
-    );
+    assert.equal(root.getElementById('ag-ns-sec-config-sync').querySelector('h2').textContent, tFn('cfgSync.secTitle'));
+    assert.equal(root.getElementById('ag-cbs-btn-export').textContent, tFn('cfgSync.btnExportFile'));
+    assert.equal(root.getElementById('ag-cbs-inp-passphrase').placeholder, tFn('cfgSync.passphrasePlaceholder'));
+    assert.equal(root.getElementById('ag-cbs-inp-gist-token').placeholder, tFn('cfgSync.gistTokenSavedPlaceholder', { masked: 'ghp_***1234' }));
+    assert.equal(root.getElementById('ag-cbs-title-remoteControlMcpEnabled').textContent, tFn('remoteMcp.readToggleTitle'));
+    assert.ok(root.getElementById('ag-cbs-preview-sections').textContent.includes(tFn('cfgSync.section.webhook')), `${lang} 预览分区未刷新`);
+    assert.ok(root.getElementById('ag-cbs-snapshots-list').textContent.includes(tFn('cfgSync.snapReasonImport')), `${lang} 快照原因未刷新`);
+    assert.ok(root.getElementById('ag-cbs-snapshots-list').textContent.includes(tFn('cfgSync.snapRestoreBtn')), `${lang} 快照恢复按钮未刷新`);
     if (lang !== 'zh-TW') {
-      assert.doesNotMatch(
-        root.getElementById('ag-ns-sec-config-sync').textContent,
-        /配置备份与跨设备同步/,
-        `${lang} 切换后残留中文标题`
-      );
+      assert.doesNotMatch(root.getElementById('ag-ns-sec-config-sync').textContent, /配置备份与跨设备同步/, `${lang} 切换后残留中文标题`);
     }
   }
 });
@@ -907,14 +748,8 @@ test('严格国际化静态审计 + 设置页集成 + 桌面/IDE 双构建与体
   const entries = settingsUi.buildPluginSettingsSearchIndex({ lang: 'zh-CN' });
   const hitSync = settingsUi.matchPluginSettingsSearch(entries, 'WebDAV');
   const hitMcp = settingsUi.matchPluginSettingsSearch(entries, 'Remote Control');
-  assert.ok(
-    hitSync.some((e) => e.id === 'updates.configSync'),
-    '搜索 WebDAV 应命中跨设备云同步'
-  );
-  assert.ok(
-    hitMcp.some((e) => e.id === 'updates.remoteControlMcp'),
-    '搜索 Remote Control 应命中手机端联动卡片'
-  );
+  assert.ok(hitSync.some((e) => e.id === 'updates.configSync'), '搜索 WebDAV 应命中跨设备云同步');
+  assert.ok(hitMcp.some((e) => e.id === 'updates.remoteControlMcp'), '搜索 Remote Control 应命中手机端联动卡片');
 
   assert.equal(IDE_EXCLUDED_RENDERER_MODULES.has('config-backup-sync-ui.js'), true);
 
@@ -929,16 +764,8 @@ test('严格国际化静态审计 + 设置页集成 + 桌面/IDE 双构建与体
     const ideCode = fs.readFileSync(ideOut, 'utf8');
 
     assert.ok(deskCode.includes('AGConfigBackupSyncUI'), '桌面构建产物必须包含配置同步前端模块');
-    assert.equal(
-      ideCode.includes('AGConfigBackupSyncUI'),
-      false,
-      'IDE 精简包不得混入桌面专属配置同步模块'
-    );
-    assert.equal(
-      ideCode.includes('ag-ns-sec-config-sync'),
-      false,
-      'IDE 精简包不得混入桌面专属配置同步 DOM'
-    );
+    assert.equal(ideCode.includes('AGConfigBackupSyncUI'), false, 'IDE 精简包不得混入桌面专属配置同步模块');
+    assert.equal(ideCode.includes('ag-ns-sec-config-sync'), false, 'IDE 精简包不得混入桌面专属配置同步 DOM');
     assert.ok(ideRes.bytes < 7.6 * 1024 * 1024, `IDE 精简包超出 7.6 MiB 上限: ${ideRes.bytes}`);
     assert.ok(deskRes.bytes > 0);
 

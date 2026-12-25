@@ -56,26 +56,13 @@ test('v1.0.33 单元：languageServer 按需安全挂载、默认关闭零拦截
 
   const injectedOnce = modularInstaller.injectCustomModelsLsHook(sampleLsSource);
   assert.equal(injectedOnce.injected, true, '应成功注入 languageServer.js 按需钩子');
-  assert.ok(
-    injectedOnce.source.includes(modularInstaller.TAGS.CUSTOM_MODELS_LS_START),
-    '应包含 LS 注入起始标记'
-  );
-  assert.ok(
-    injectedOnce.source.includes(modularInstaller.TAGS.CUSTOM_MODELS_LS_END),
-    '应包含 LS 注入结束标记'
-  );
-  assert.ok(
-    injectedOnce.source.includes('resolveCustomModelsLsEndpointIfEnabled'),
-    '应按需调用主进程安全入口'
-  );
+  assert.ok(injectedOnce.source.includes(modularInstaller.TAGS.CUSTOM_MODELS_LS_START), '应包含 LS 注入起始标记');
+  assert.ok(injectedOnce.source.includes(modularInstaller.TAGS.CUSTOM_MODELS_LS_END), '应包含 LS 注入结束标记');
+  assert.ok(injectedOnce.source.includes('resolveCustomModelsLsEndpointIfEnabled'), '应按需调用主进程安全入口');
 
   const injectedTwice = modularInstaller.injectCustomModelsLsHook(injectedOnce.source);
   assert.equal(injectedTwice.injected, true);
-  assert.equal(
-    injectedTwice.source,
-    injectedOnce.source,
-    '重复注入 languageServer.js 必须 100% 幂等'
-  );
+  assert.equal(injectedTwice.source, injectedOnce.source, '重复注入 languageServer.js 必须 100% 幂等');
 
   const restored = modularInstaller.cleanLanguageServerSource(injectedOnce.source);
   assert.equal(restored, sampleLsSource, '卸载清洗 languageServer.js 后必须与原始源码字节完全一致');
@@ -96,21 +83,9 @@ test('v1.0.33 单元：languageServer 按需安全挂载、默认关闭零拦截
     '}'
   ].join('\r\n');
   const injected2401 = modularInstaller.injectCustomModelsLsHook(real2401LsSource);
-  assert.equal(
-    injected2401.injected,
-    true,
-    '2.40.1 真实 new Promise 嵌套结构下必须成功注入 languageServer.js 钩子'
-  );
-  assert.equal(
-    modularInstaller.validateSyntax(injected2401.source, 'languageServer.js'),
-    true,
-    '2.40.1 注入后 JS 语法必须合法'
-  );
-  assert.equal(
-    modularInstaller.cleanLanguageServerSource(injected2401.source),
-    real2401LsSource,
-    '2.40.1 CRLF 源码卸载清洗后必须逐字节 100% 还原'
-  );
+  assert.equal(injected2401.injected, true, '2.40.1 真实 new Promise 嵌套结构下必须成功注入 languageServer.js 钩子');
+  assert.equal(modularInstaller.validateSyntax(injected2401.source, 'languageServer.js'), true, '2.40.1 注入后 JS 语法必须合法');
+  assert.equal(modularInstaller.cleanLanguageServerSource(injected2401.source), real2401LsSource, '2.40.1 CRLF 源码卸载清洗后必须逐字节 100% 还原');
 
   const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1033-cm-disabled-'));
   const prevEnv = process.env.AG_METER_CUSTOM_MODELS_PATH;
@@ -119,46 +94,19 @@ test('v1.0.33 单元：languageServer 按需安全挂载、默认关闭零拦截
     const isolatedCfgFile = path.join(isolatedDir, 'custom-models.json');
     process.env.AG_METER_CUSTOM_MODELS_PATH = isolatedCfgFile;
     process.env.AG_METER_CUSTOM_MODELS_FILE = isolatedCfgFile;
-    const epDisabled = await meterMain.resolveCustomModelsLsEndpointIfEnabled(
-      'https://daily-cloudcode-pa.googleapis.com'
-    );
+    const epDisabled = await meterMain.resolveCustomModelsLsEndpointIfEnabled('https://daily-cloudcode-pa.googleapis.com');
     assert.equal(epDisabled, null, '外部模型未启用时必须返回 null，零拦截零修改 LS 参数');
 
-    assert.equal(
-      modelIcons.resolveModelBrand({ id: 'deepseek-chat', label: 'DeepSeek V4.1 (High)' }),
-      'deepseek'
-    );
-    assert.equal(
-      modelIcons.resolveModelBrand({ id: 'openrouter/anthropic/claude-opus-4-6' }),
-      'claude'
-    );
+    assert.equal(modelIcons.resolveModelBrand({ id: 'deepseek-chat', label: 'DeepSeek V4.1 (High)' }), 'deepseek');
+    assert.equal(modelIcons.resolveModelBrand({ id: 'openrouter/anthropic/claude-opus-4-6' }), 'claude');
     assert.equal(modelIcons.resolveModelBrand({ id: 'gpt-5.4-codex' }), 'openai');
     assert.equal(modelIcons.resolveModelBrand({ id: 'grok-4-fast' }), 'grok');
     assert.equal(modelIcons.resolveModelBrand({ id: 'qwen3-coder-plus' }), 'qwen');
-    assert.equal(
-      modelIcons.resolveModelBrand({
-        id: 'my-private-model',
-        baseUrl: 'https://api.deepseek.com/v1'
-      }),
-      'deepseek'
-    );
-    assert.equal(
-      modelIcons.resolveModelBrand({ id: 'my-private-model', protocol: 'claude' }),
-      'claude'
-    );
-    assert.equal(
-      modelIcons.resolveModelBrand({
-        id: 'unknown-local-llm',
-        baseUrl: 'http://127.0.0.1:8080/v1'
-      }),
-      'custom'
-    );
+    assert.equal(modelIcons.resolveModelBrand({ id: 'my-private-model', baseUrl: 'https://api.deepseek.com/v1' }), 'deepseek');
+    assert.equal(modelIcons.resolveModelBrand({ id: 'my-private-model', protocol: 'claude' }), 'claude');
+    assert.equal(modelIcons.resolveModelBrand({ id: 'unknown-local-llm', baseUrl: 'http://127.0.0.1:8080/v1' }), 'custom');
     assert.equal(modelIcons.stripThinkingEffortSuffix('DeepSeek R1 (High)'), 'DeepSeek R1');
-    assert.ok(
-      modelIcons
-        .getBrandSvgDataUri('deepseek', 'dark')
-        .startsWith('data:image/svg+xml;charset=utf-8,')
-    );
+    assert.ok(modelIcons.getBrandSvgDataUri('deepseek', 'dark').startsWith('data:image/svg+xml;charset=utf-8,'));
 
     const dsDerived = providerCatalog.derive('deepseek-v4.1-flash');
     assert.ok(dsDerived.model.levels.length >= 2, 'DeepSeek 模型应默认激活多档思考强度');
@@ -195,138 +143,60 @@ test('v1.0.33 单元：languageServer 按需安全挂载、默认关闭零拦截
     assert.equal(saved.enabled, true);
     const fullDiskCfg = customModels.readConfig();
     const cmInstance = customModels.createModels(fullDiskCfg);
-    const rewrittenStr = cmInstance.rewrite(
-      JSON.stringify({
-        models: {
-          existing: { model: 'MODEL_PLACEHOLDER_M1', displayName: 'Gemini 3.1 Pro (High)' }
-        },
-        groupedModels: {}
-      }),
-      false
-    );
+    const rewrittenStr = cmInstance.rewrite(JSON.stringify({
+      models: {
+        existing: { model: 'MODEL_PLACEHOLDER_M1', displayName: 'Gemini 3.1 Pro (High)' }
+      },
+      groupedModels: {}
+    }), false);
     const rewritten = JSON.parse(rewrittenStr);
-    const dsConfigs = Object.values(rewritten.models || {}).filter((c) =>
-      String(c.displayName || '').startsWith('DeepSeek R1')
-    );
+    const dsConfigs = Object.values(rewritten.models || {}).filter((c) => String(c.displayName || '').startsWith('DeepSeek R1'));
     assert.ok(dsConfigs.length >= 3, '多档思考强度应展开为原生多槽配置');
-    assert.ok(
-      dsConfigs[0].iconDetails?.uri?.startsWith('data:image/svg+xml;charset=utf-8,'),
-      '应自动附加原生 iconDetails.uri'
-    );
-    assert.ok(
-      dsConfigs[0].iconDetails?.darkUri?.startsWith('data:image/svg+xml;charset=utf-8,'),
-      '应自动附加原生 iconDetails.darkUri'
-    );
+    assert.ok(dsConfigs[0].iconDetails?.uri?.startsWith('data:image/svg+xml;charset=utf-8,'), '应自动附加原生 iconDetails.uri');
+    assert.ok(dsConfigs[0].iconDetails?.darkUri?.startsWith('data:image/svg+xml;charset=utf-8,'), '应自动附加原生 iconDetails.darkUri');
     const groupVals = Object.values(rewritten.groupedModels || {});
-    assert.ok(
-      groupVals.length >= 1 && groupVals[0].supportedThinkingLevels.length >= 3,
-      'groupedModels 应激活多档 supportedThinkingLevels'
-    );
-    assert.ok(
-      groupVals[0].iconDetails?.uri?.startsWith('data:image/svg+xml;charset=utf-8,'),
-      'groupedModels 应自动附加原生 iconDetails'
-    );
+    assert.ok(groupVals.length >= 1 && groupVals[0].supportedThinkingLevels.length >= 3, 'groupedModels 应激活多档 supportedThinkingLevels');
+    assert.ok(groupVals[0].iconDetails?.uri?.startsWith('data:image/svg+xml;charset=utf-8,'), 'groupedModels 应自动附加原生 iconDetails');
 
     const quickRes = customModels.saveQuickEffort(1620, 'high');
-    assert.equal(
-      quickRes.providers[0].models[0].effort,
-      'high',
-      'saveQuickEffort 应返回并持久化更新后的思考强度'
-    );
-    assert.equal(
-      customModels.panelConfig(customModels.readConfig()).providers[0].models[0].effort,
-      'high',
-      '单槽内联切换的思考强度应写入配置'
-    );
+    assert.equal(quickRes.providers[0].models[0].effort, 'high', 'saveQuickEffort 应返回并持久化更新后的思考强度');
+    assert.equal(customModels.panelConfig(customModels.readConfig()).providers[0].models[0].effort, 'high', '单槽内联切换的思考强度应写入配置');
 
     const meterCore = require('../lib/meter-core');
     const modelPricing = require('../lib/model-pricing');
     const customGen = require('../lib/custom-generation');
     const http = require('node:http');
     const dsPreset = providerCatalog.presets.find((p) => p.preset === 'deepseek');
-    assert.ok(
-      dsPreset &&
-        dsPreset.models.some(
-          (m) =>
-            m.id === 'deepseek-flash' && m.label === 'DeepSeek-V4.1-Flash 1214' && m.vision === true
-        ),
-      'DeepSeek 官方预设应包含在线模型 deepseek-flash (DeepSeek-V4.1-Flash 1214, 1M 多模态)'
-    );
-    assert.equal(
-      meterCore.getModelPoolKey('deepseek-flash'),
-      'deepseek',
-      'deepseek-flash 应归入独立的 deepseek 池而非 gemini-3.8-flash'
-    );
-    assert.equal(
-      meterCore.getModelPoolKey('deepseek-v4.1-flash-1214'),
-      'deepseek',
-      'deepseek-v4.1-flash-1214 应归入独立的 deepseek 池而非 gemini-3.8-flash'
-    );
-    assert.equal(
-      meterCore.detectModelVendor('deepseek-v4.1-flash-1214'),
-      'DeepSeek',
-      'detectModelVendor 应准确识别 DeepSeek'
-    );
-    assert.equal(
-      meterCore.groupModelProduct('DeepSeek V4.1 Flash 1214', 'deepseek-v4.1-flash-1214')
-        .productLabel,
-      'DeepSeek V4.1 Flash 1214'
-    );
+    assert.ok(dsPreset && dsPreset.models.some((m) => m.id === 'deepseek-flash' && m.label === 'DeepSeek-V4.1-Flash 1214' && m.vision === true), 'DeepSeek 官方预设应包含在线模型 deepseek-flash (DeepSeek-V4.1-Flash 1214, 1M 多模态)');
+    assert.equal(meterCore.getModelPoolKey('deepseek-flash'), 'deepseek', 'deepseek-flash 应归入独立的 deepseek 池而非 gemini-3.8-flash');
+    assert.equal(meterCore.getModelPoolKey('deepseek-v4.1-flash-1214'), 'deepseek', 'deepseek-v4.1-flash-1214 应归入独立的 deepseek 池而非 gemini-3.8-flash');
+    assert.equal(meterCore.detectModelVendor('deepseek-v4.1-flash-1214'), 'DeepSeek', 'detectModelVendor 应准确识别 DeepSeek');
+    assert.equal(meterCore.groupModelProduct('DeepSeek V4.1 Flash 1214', 'deepseek-v4.1-flash-1214').productLabel, 'DeepSeek V4.1 Flash 1214');
 
     const pricingLookup = modelPricing.index({
-      providers: [
-        {
-          id: 'deepseek',
-          models: [
-            {
-              slot: 1621,
-              id: 'deepseek-flash',
-              upstreamId: 'deepseek-flash',
-              label: 'DeepSeek V4.1 Flash'
-            }
-          ]
-        }
-      ]
+      providers: [{
+        id: 'deepseek',
+        models: [{ slot: 1621, id: 'deepseek-flash', upstreamId: 'deepseek-flash', label: 'DeepSeek V4.1 Flash' }]
+      }]
     });
     const upgradedHit = pricingLookup({
       modelExactId: 'MODEL_PLACEHOLDER_M1621',
       responseModel: 'deepseek-v4.1-flash-1214'
     });
     assert.ok(upgradedHit, '应命中占位符槽位 1621');
-    assert.equal(
-      upgradedHit.id,
-      'deepseek-v4.1-flash-1214',
-      '上游返回具体快照 deepseek-v4.1-flash-1214 时应自动升级识别 ID'
-    );
-    assert.equal(
-      upgradedHit.label,
-      'DeepSeek V4.1 Flash 1214',
-      '上游返回 deepseek-v4.1-flash-1214 时应展示真实快照标签'
-    );
-    assert.ok(
-      upgradedHit.pricing && upgradedHit.pricing.input === 0.15,
-      'deepseek-v4.1-flash-1214 应匹配官方定价'
-    );
+    assert.equal(upgradedHit.id, 'deepseek-v4.1-flash-1214', '上游返回具体快照 deepseek-v4.1-flash-1214 时应自动升级识别 ID');
+    assert.equal(upgradedHit.label, 'DeepSeek V4.1 Flash 1214', '上游返回 deepseek-v4.1-flash-1214 时应展示真实快照标签');
+    assert.ok(upgradedHit.pricing && upgradedHit.pricing.input === 0.15, 'deepseek-v4.1-flash-1214 应匹配官方定价');
 
     let capturedMeta = null;
     const mockDsServer = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' });
-      res.write(
-        'data: ' +
-          JSON.stringify({
-            id: 'chatcmpl-1214',
-            model: 'deepseek-v4.1-flash-1214',
-            choices: [
-              { delta: { reasoning_content: '思考中...', content: '你好' }, finish_reason: 'stop' }
-            ],
-            usage: {
-              prompt_tokens: 120,
-              completion_tokens: 18,
-              prompt_tokens_details: { cached_tokens: 64 }
-            }
-          }) +
-          '\n\n'
-      );
+      res.write('data: ' + JSON.stringify({
+        id: 'chatcmpl-1214',
+        model: 'deepseek-v4.1-flash-1214',
+        choices: [{ delta: { reasoning_content: '思考中...', content: '你好' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 120, completion_tokens: 18, prompt_tokens_details: { cached_tokens: 64 } }
+      }) + '\n\n');
       res.end('data: [DONE]\n\n');
     });
     await new Promise((r) => mockDsServer.listen(0, '127.0.0.1', r));
@@ -337,17 +207,9 @@ test('v1.0.33 单元：languageServer 按需安全挂载、默认关闭零拦截
       const mockClientRes = Object.assign(new EventEmitter(), {
         headersSent: false,
         writableEnded: false,
-        writeHead() {
-          this.headersSent = true;
-        },
-        write(c) {
-          chunks.push(String(c));
-          return true;
-        },
-        end(c) {
-          if (c) chunks.push(String(c));
-          this.writableEnded = true;
-        }
+        writeHead() { this.headersSent = true; },
+        write(c) { chunks.push(String(c)); return true; },
+        end(c) { if (c) chunks.push(String(c)); this.writableEnded = true; }
       });
       await customGen.generate(
         {
@@ -362,20 +224,11 @@ test('v1.0.33 单元：languageServer 按需安全挂载、默认关闭零拦截
         true,
         mockClientRes,
         async () => undefined,
-        (meta) => {
-          capturedMeta = meta;
-        }
+        (meta) => { capturedMeta = meta; }
       );
       const ssePayload = chunks.join('');
-      assert.ok(
-        ssePayload.includes('"modelVersion":"deepseek-v4.1-flash-1214"'),
-        '回传给客户端的 SSE 响应必须携带真实 modelVersion: deepseek-v4.1-flash-1214'
-      );
-      assert.equal(
-        capturedMeta?.actualModel,
-        'deepseek-v4.1-flash-1214',
-        'onMeta 回调应上报上游真实型号 deepseek-v4.1-flash-1214'
-      );
+      assert.ok(ssePayload.includes('"modelVersion":"deepseek-v4.1-flash-1214"'), '回传给客户端的 SSE 响应必须携带真实 modelVersion: deepseek-v4.1-flash-1214');
+      assert.equal(capturedMeta?.actualModel, 'deepseek-v4.1-flash-1214', 'onMeta 回调应上报上游真实型号 deepseek-v4.1-flash-1214');
     } finally {
       mockDsServer.closeAllConnections?.();
       await new Promise((r) => mockDsServer.close(r));
@@ -402,90 +255,49 @@ test('v1.0.33 单元：swarm-native-bridge 磁盘真源直读与 LS GetSidecars 
     const convWorker = '44444444-4444-4444-8444-444444444444';
 
     fs.mkdirSync(path.join(tmpAppData, 'brain', convNoSwarm), { recursive: true });
-    const emptyDisk = swarmBridge.inspectConversationSwarmDiskState({
-      conversationId: convNoSwarm,
-      force: true
-    });
+    const emptyDisk = swarmBridge.inspectConversationSwarmDiskState({ conversationId: convNoSwarm, force: true });
     assert.equal(emptyDisk.hasSwarm, false, '无 Swarm 会话应返回 hasSwarm=false');
 
-    const flatSwarmDir = path.join(
-      tmpAppData,
-      'brain',
-      convFlatSwarm,
-      '.system_generated',
-      'swarm'
-    );
+    const flatSwarmDir = path.join(tmpAppData, 'brain', convFlatSwarm, '.system_generated', 'swarm');
     fs.mkdirSync(flatSwarmDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(flatSwarmDir, 'swarm.json'),
-      JSON.stringify({ title: 'Flat Swarm Squad' })
-    );
-    fs.writeFileSync(
-      path.join(flatSwarmDir, 'members.json'),
-      JSON.stringify({
-        members: [
-          { name: 'coordinator', status: 'working', conversation_id: convFlatSwarm },
-          { name: 'ui-worker', status: 'waiting', conversation_id: convWorker }
-        ]
-      })
-    );
-    const flatDisk = swarmBridge.inspectConversationSwarmDiskState({
-      conversationId: convFlatSwarm,
-      force: true
-    });
+    fs.writeFileSync(path.join(flatSwarmDir, 'swarm.json'), JSON.stringify({ title: 'Flat Swarm Squad' }));
+    fs.writeFileSync(path.join(flatSwarmDir, 'members.json'), JSON.stringify({
+      members: [
+        { name: 'coordinator', status: 'working', conversation_id: convFlatSwarm },
+        { name: 'ui-worker', status: 'waiting', conversation_id: convWorker }
+      ]
+    }));
+    const flatDisk = swarmBridge.inspectConversationSwarmDiskState({ conversationId: convFlatSwarm, force: true });
     assert.equal(flatDisk.hasSwarm, true, '平面 UUID Swarm 应命中磁盘真源');
     assert.equal(flatDisk.boardSummary.title, 'Flat Swarm Squad');
     assert.equal(flatDisk.boardSummary.memberCount, 2);
 
-    const workerDisk = swarmBridge.inspectConversationSwarmDiskState({
-      conversationId: convWorker,
-      force: true
-    });
+    const workerDisk = swarmBridge.inspectConversationSwarmDiskState({ conversationId: convWorker, force: true });
     assert.equal(workerDisk.hasSwarm, true, 'Worker 会话应能反查到所属 Swarm');
     assert.equal(workerDisk.swarmId, convFlatSwarm);
 
-    const v1SwarmDir = path.join(
-      tmpAppData,
-      'brain',
-      'v1',
-      'default',
-      'user-a',
-      convV1Swarm,
-      '.system_generated',
-      'swarm'
-    );
+    const v1SwarmDir = path.join(tmpAppData, 'brain', 'v1', 'default', 'user-a', convV1Swarm, '.system_generated', 'swarm');
     fs.mkdirSync(v1SwarmDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(v1SwarmDir, 'swarm.json'),
-      JSON.stringify({ title: 'V1 Nested Swarm' })
-    );
-    const v1Disk = swarmBridge.inspectConversationSwarmDiskState({
-      conversationId: convV1Swarm,
-      force: true
-    });
+    fs.writeFileSync(path.join(v1SwarmDir, 'swarm.json'), JSON.stringify({ title: 'V1 Nested Swarm' }));
+    const v1Disk = swarmBridge.inspectConversationSwarmDiskState({ conversationId: convV1Swarm, force: true });
     assert.equal(v1Disk.hasSwarm, true, 'v1 多级目录 Swarm 应命中磁盘真源');
     assert.equal(v1Disk.boardSummary.title, 'V1 Nested Swarm');
 
-    const traversalDisk = swarmBridge.inspectConversationSwarmDiskState({
-      conversationId: '../../etc/passwd',
-      force: true
-    });
+    const traversalDisk = swarmBridge.inspectConversationSwarmDiskState({ conversationId: '../../etc/passwd', force: true });
     assert.equal(traversalDisk.hasSwarm, false, '非法 conversationId 必须被安全拒绝');
 
     mockLsServer = http.createServer((req, res) => {
       if (req.url && req.url.includes('GetSidecars')) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            sidecars: [
-              {
-                sidecarId: 'swarm/swarm_board',
-                baseUrl: 'http://127.0.0.1:49152',
-                webPort: 49152
-              }
-            ]
-          })
-        );
+        res.end(JSON.stringify({
+          sidecars: [
+            {
+              sidecarId: 'swarm/swarm_board',
+              baseUrl: 'http://127.0.0.1:49152',
+              webPort: 49152
+            }
+          ]
+        }));
         return;
       }
       res.writeHead(404);
@@ -501,26 +313,12 @@ test('v1.0.33 单元：swarm-native-bridge 磁盘真源直读与 LS GetSidecars 
       customSchemeModule: { extensionAuthorities: fakeAuthorities }
     });
     assert.equal(reg1.sidecarFound, true, '主动 GetSidecars 探测应成功找到 swarm/swarm_board');
-    assert.equal(
-      reg1.registeredInCustomScheme,
-      true,
-      '应成功注册进 customScheme.extensionAuthorities'
-    );
-    assert.equal(
-      fakeAuthorities.has('existing-plugin.sidecar'),
-      true,
-      '严禁清除既有 extensionAuthorities 条目'
-    );
+    assert.equal(reg1.registeredInCustomScheme, true, '应成功注册进 customScheme.extensionAuthorities');
+    assert.equal(fakeAuthorities.has('existing-plugin.sidecar'), true, '严禁清除既有 extensionAuthorities 条目');
     assert.equal(fakeAuthorities.get('existing-plugin.sidecar'), 'http://127.0.0.1:12345');
-    assert.ok(
-      reg1.authority && fakeAuthorities.has(reg1.authority),
-      '应幂等写入计算出的 Swarm sidecar authority'
-    );
+    assert.ok(reg1.authority && fakeAuthorities.has(reg1.authority), '应幂等写入计算出的 Swarm sidecar authority');
     assert.equal(fakeAuthorities.get(reg1.authority), 'http://127.0.0.1:49152/');
-    assert.ok(
-      String(reg1.pluginUrl || '').startsWith('plugin://'),
-      '应返回原生 plugin:// 路由地址'
-    );
+    assert.ok(String(reg1.pluginUrl || '').startsWith('plugin://'), '应返回原生 plugin:// 路由地址');
 
     const reg2 = await swarmBridge.discoverAndRegisterNativeSwarmSidecar({
       lsPort,
@@ -532,17 +330,15 @@ test('v1.0.33 单元：swarm-native-bridge 磁盘真源直读与 LS GetSidecars 
 
     const tokenLsServer = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          sidecars: [
-            {
-              sidecarId: 'swarm/swarm_board',
-              baseUrl: 'http://localhost:61513/?token=ui_gateway_secret_tok',
-              webPort: 61511
-            }
-          ]
-        })
-      );
+      res.end(JSON.stringify({
+        sidecars: [
+          {
+            sidecarId: 'swarm/swarm_board',
+            baseUrl: 'http://localhost:61513/?token=ui_gateway_secret_tok',
+            webPort: 61511
+          }
+        ]
+      }));
     });
     await new Promise((resolve) => tokenLsServer.listen(0, '127.0.0.1', resolve));
     try {
@@ -553,21 +349,9 @@ test('v1.0.33 单元：swarm-native-bridge 磁盘真源直读与 LS GetSidecars 
         customSchemeModule: { extensionAuthorities: tokenAuthorities }
       });
       assert.equal(regTok.authority, 'swarm--swarm_board-61511');
-      assert.equal(
-        tokenAuthorities.get('swarm--swarm_board-61511'),
-        'http://localhost:61513/',
-        'extensionAuthorities 应存储不带查询串的网关 origin'
-      );
-      assert.equal(
-        regTok.pluginUrl,
-        'plugin://swarm--swarm_board-61511/?token=ui_gateway_secret_tok',
-        'pluginUrl 必须保留网关 UI token 以免冷启动 401'
-      );
-      assert.equal(
-        regTok.baseUrl,
-        'http://localhost:61513/?token=ui_gateway_secret_tok',
-        'baseUrl 必须保留网关 UI token'
-      );
+      assert.equal(tokenAuthorities.get('swarm--swarm_board-61511'), 'http://localhost:61513/', 'extensionAuthorities 应存储不带查询串的网关 origin');
+      assert.equal(regTok.pluginUrl, 'plugin://swarm--swarm_board-61511/?token=ui_gateway_secret_tok', 'pluginUrl 必须保留网关 UI token 以免冷启动 401');
+      assert.equal(regTok.baseUrl, 'http://localhost:61513/?token=ui_gateway_secret_tok', 'baseUrl 必须保留网关 UI token');
     } finally {
       await new Promise((r) => tokenLsServer.close(() => r()));
     }
@@ -581,121 +365,23 @@ test('v1.0.33 单元：swarm-native-bridge 磁盘真源直读与 LS GetSidecars 
   }
 });
 
-test(
-  'v1.0.33 Chromium 实拍 01 & 02：模型选择器全位置品牌图标、多档思考强度子菜单、单槽内联切换与底部快捷入口（深/浅双色）',
-  { timeout: 90000 },
-  async () => {
-    const verifyMod = await import(
-      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
-    );
-    const { dir: shotDir, cleanup } = resolveShotDir();
-    const spriteJson = JSON.stringify(modelIcons.MODEL_ICON_SPRITE);
-    const installFnSrc = modelIcons.installModelIcons.toString();
+test('v1.0.33 Chromium 实拍 01 & 02：模型选择器全位置品牌图标、多档思考强度子菜单、单槽内联切换与底部快捷入口（深/浅双色）', { timeout: 90000 }, async () => {
+  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
+  const { dir: shotDir, cleanup } = resolveShotDir();
+  const spriteJson = JSON.stringify(modelIcons.MODEL_ICON_SPRITE);
+  const installFnSrc = modelIcons.installModelIcons.toString();
 
-    const brandMeta = [
-      {
-        label: 'DeepSeek V4.1',
-        id: 'deepseek-v4.1',
-        upstreamId: 'deepseek-v4.1',
-        providerId: 'deepseek',
-        providerName: 'DeepSeek',
-        preset: 'deepseek',
-        protocol: 'openai',
-        baseUrl: 'https://api.deepseek.com',
-        brand: 'deepseek',
-        levels: ['low', 'medium', 'high'],
-        effort: 'high',
-        slot: 0,
-        grouped: true,
-        supportsEffort: true
-      },
-      {
-        label: 'DeepSeek V4.1 (High)',
-        id: 'deepseek-v4.1',
-        upstreamId: 'deepseek-v4.1',
-        providerId: 'deepseek',
-        preset: 'deepseek',
-        brand: 'deepseek',
-        levels: ['low', 'medium', 'high'],
-        effort: 'high',
-        slot: 0,
-        grouped: true,
-        supportsEffort: true
-      },
-      {
-        label: 'GPT-5.4 Codex',
-        id: 'gpt-5.4-codex',
-        upstreamId: 'gpt-5.4-codex',
-        providerId: 'openai',
-        providerName: 'OpenAI',
-        preset: 'openai',
-        protocol: 'openai',
-        baseUrl: 'https://api.openai.com',
-        brand: 'openai',
-        levels: ['low', 'medium', 'high', 'xhigh'],
-        effort: 'high',
-        slot: 1,
-        grouped: true,
-        supportsEffort: true
-      },
-      {
-        label: 'Claude Opus 4.6',
-        id: 'claude-opus-4-6',
-        upstreamId: 'claude-opus-4-6',
-        providerId: 'claude',
-        providerName: 'Anthropic',
-        preset: 'claude',
-        protocol: 'claude',
-        baseUrl: 'https://api.anthropic.com',
-        brand: 'claude',
-        levels: ['low', 'medium', 'high', 'max'],
-        effort: 'high',
-        slot: 2,
-        grouped: true,
-        supportsEffort: true
-      },
-      {
-        label: 'DeepSeek Reasoner',
-        id: 'deepseek-reasoner',
-        upstreamId: 'deepseek-reasoner',
-        providerId: 'deepseek',
-        preset: 'deepseek',
-        brand: 'deepseek',
-        quickLevels: ['low', 'medium', 'high'],
-        effort: 'medium',
-        slot: 3,
-        grouped: false,
-        supportsEffort: true
-      },
-      {
-        label: 'Qwen3 Coder Plus',
-        id: 'qwen3-coder-plus',
-        upstreamId: 'qwen3-coder-plus',
-        providerId: 'qwen',
-        preset: 'qwen',
-        brand: 'qwen',
-        levels: [],
-        effort: '',
-        slot: 4,
-        grouped: false,
-        supportsEffort: false
-      },
-      {
-        label: 'Grok 4 Fast',
-        id: 'grok-4-fast',
-        upstreamId: 'grok-4-fast',
-        providerId: 'grok',
-        preset: 'grok',
-        brand: 'grok',
-        levels: [],
-        effort: '',
-        slot: 5,
-        grouped: false,
-        supportsEffort: false
-      }
-    ];
+  const brandMeta = [
+    { label: 'DeepSeek V4.1', id: 'deepseek-v4.1', upstreamId: 'deepseek-v4.1', providerId: 'deepseek', providerName: 'DeepSeek', preset: 'deepseek', protocol: 'openai', baseUrl: 'https://api.deepseek.com', brand: 'deepseek', levels: ['low', 'medium', 'high'], effort: 'high', slot: 0, grouped: true, supportsEffort: true },
+    { label: 'DeepSeek V4.1 (High)', id: 'deepseek-v4.1', upstreamId: 'deepseek-v4.1', providerId: 'deepseek', preset: 'deepseek', brand: 'deepseek', levels: ['low', 'medium', 'high'], effort: 'high', slot: 0, grouped: true, supportsEffort: true },
+    { label: 'GPT-5.4 Codex', id: 'gpt-5.4-codex', upstreamId: 'gpt-5.4-codex', providerId: 'openai', providerName: 'OpenAI', preset: 'openai', protocol: 'openai', baseUrl: 'https://api.openai.com', brand: 'openai', levels: ['low', 'medium', 'high', 'xhigh'], effort: 'high', slot: 1, grouped: true, supportsEffort: true },
+    { label: 'Claude Opus 4.6', id: 'claude-opus-4-6', upstreamId: 'claude-opus-4-6', providerId: 'claude', providerName: 'Anthropic', preset: 'claude', protocol: 'claude', baseUrl: 'https://api.anthropic.com', brand: 'claude', levels: ['low', 'medium', 'high', 'max'], effort: 'high', slot: 2, grouped: true, supportsEffort: true },
+    { label: 'DeepSeek Reasoner', id: 'deepseek-reasoner', upstreamId: 'deepseek-reasoner', providerId: 'deepseek', preset: 'deepseek', brand: 'deepseek', quickLevels: ['low', 'medium', 'high'], effort: 'medium', slot: 3, grouped: false, supportsEffort: true },
+    { label: 'Qwen3 Coder Plus', id: 'qwen3-coder-plus', upstreamId: 'qwen3-coder-plus', providerId: 'qwen', preset: 'qwen', brand: 'qwen', levels: [], effort: '', slot: 4, grouped: false, supportsEffort: false },
+    { label: 'Grok 4 Fast', id: 'grok-4-fast', upstreamId: 'grok-4-fast', providerId: 'grok', preset: 'grok', brand: 'grok', levels: [], effort: '', slot: 5, grouped: false, supportsEffort: false }
+  ];
 
-    const customHtml = `<!doctype html>
+  const customHtml = `<!doctype html>
 <html lang="zh-CN" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -927,16 +613,12 @@ test(
 </body>
 </html>`;
 
-    const session = await verifyMod.launchReworkBrowserSession({
-      width: 1120,
-      height: 700,
-      customHtml
-    });
-    try {
-      const { cdp } = session;
-      await sleep(350);
+  const session = await verifyMod.launchReworkBrowserSession({ width: 1120, height: 700, customHtml });
+  try {
+    const { cdp } = session;
+    await sleep(350);
 
-      const darkAudit = await cdp.evaluate(`(() => {
+    const darkAudit = await cdp.evaluate(`(() => {
       try { window.__AGContextMeter?.dispose?.(); } catch { }
       for (const n of document.querySelectorAll('#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host, [data-om-aux-fallback-host]')) {
         try { n.remove(); } catch { }
@@ -966,47 +648,23 @@ test(
       };
     })()`);
 
-      assert.equal(darkAudit.triggerBrand, 'deepseek', '触发器按钮应自动渲染 DeepSeek 矢量图标');
-      assert.deepEqual(
-        darkAudit.groupBrands,
-        ['deepseek', 'openai', 'claude'],
-        'effortGroup 行应精准渲染 DeepSeek/OpenAI/Claude 品牌图标'
-      );
-      assert.deepEqual(
-        darkAudit.itemBrands,
-        ['deepseek', 'qwen', 'grok'],
-        '普通菜单行应精准渲染 DeepSeek/Qwen/Grok 品牌图标'
-      );
-      assert.equal(darkAudit.hasInlineEffortBar, true, '单槽多档模型行应出现内联思考强度切换胶囊');
-      assert.equal(darkAudit.hasFooter, true, '菜单底部应挂载原生模型提供方快捷配置入口');
-      assert.equal(darkAudit.hasFooterRobot, true, '菜单底部入口左侧应渲染简笔画小机器人图标');
-      assert.equal(darkAudit.hasFooterChevron, true, '菜单底部入口右侧应渲染原生向右箭头');
-      assert.equal(
-        darkAudit.footerText,
-        '模型提供方',
-        '菜单底部入口应仅展示「模型提供方」，去掉右侧冗余「配置」文字'
-      );
-      assert.doesNotMatch(
-        darkAudit.footerText,
-        /配置|Configure|設定|설정/,
-        '菜单底部入口右侧不得再含「配置 / Configure」文字'
-      );
-      assert.doesNotMatch(darkAudit.footerText, /↗/, '菜单底部入口不应再含斜箭头 ↗');
-      assert.equal(
-        darkAudit.events.quickEffortCalls.length,
-        1,
-        '点击内联思考强度胶囊应触发 saveQuickEffort 回调'
-      );
-      assert.equal(darkAudit.events.quickEffortCalls[0].effort, 'high');
-      assert.equal(
-        darkAudit.events.openSettingsCalls,
-        1,
-        '点击底部配置入口应触发 onOpenSettings 回调'
-      );
+    assert.equal(darkAudit.triggerBrand, 'deepseek', '触发器按钮应自动渲染 DeepSeek 矢量图标');
+    assert.deepEqual(darkAudit.groupBrands, ['deepseek', 'openai', 'claude'], 'effortGroup 行应精准渲染 DeepSeek/OpenAI/Claude 品牌图标');
+    assert.deepEqual(darkAudit.itemBrands, ['deepseek', 'qwen', 'grok'], '普通菜单行应精准渲染 DeepSeek/Qwen/Grok 品牌图标');
+    assert.equal(darkAudit.hasInlineEffortBar, true, '单槽多档模型行应出现内联思考强度切换胶囊');
+    assert.equal(darkAudit.hasFooter, true, '菜单底部应挂载原生模型提供方快捷配置入口');
+    assert.equal(darkAudit.hasFooterRobot, true, '菜单底部入口左侧应渲染简笔画小机器人图标');
+    assert.equal(darkAudit.hasFooterChevron, true, '菜单底部入口右侧应渲染原生向右箭头');
+    assert.equal(darkAudit.footerText, '模型提供方', '菜单底部入口应仅展示「模型提供方」，去掉右侧冗余「配置」文字');
+    assert.doesNotMatch(darkAudit.footerText, /配置|Configure|設定|설정/, '菜单底部入口右侧不得再含「配置 / Configure」文字');
+    assert.doesNotMatch(darkAudit.footerText, /↗/, '菜单底部入口不应再含斜箭头 ↗');
+    assert.equal(darkAudit.events.quickEffortCalls.length, 1, '点击内联思考强度胶囊应触发 saveQuickEffort 回调');
+    assert.equal(darkAudit.events.quickEffortCalls[0].effort, 'high');
+    assert.equal(darkAudit.events.openSettingsCalls, 1, '点击底部配置入口应触发 onOpenSettings 回调');
 
-      await capturePng(cdp, shotDir, '01-model-selector-provider-icons-and-effort-dark.png');
+    await capturePng(cdp, shotDir, '01-model-selector-provider-icons-and-effort-dark.png');
 
-      await cdp.evaluate(`(() => {
+    await cdp.evaluate(`(() => {
       document.documentElement.setAttribute('data-theme', 'light');
       document.documentElement.classList.remove('dark');
       document.documentElement.classList.add('light');
@@ -1014,9 +672,9 @@ test(
       if (b) b.textContent = 'Light Theme';
       window.__CV_HANDLE__?.repaint?.();
     })()`);
-      await sleep(250);
+    await sleep(250);
 
-      const lightCheck = await cdp.evaluate(`(() => {
+    const lightCheck = await cdp.evaluate(`(() => {
       const svgs = Array.from(document.querySelectorAll('svg[data-cv-brand]'));
       return {
         count: svgs.length,
@@ -1026,33 +684,27 @@ test(
         })
       };
     })()`);
-      assert.ok(lightCheck.count >= 7, '浅色模式下全部 7 处品牌图标均应保持挂载');
-      assert.equal(lightCheck.allVisible, true, '浅色模式下所有 SVG 图标均应可见');
+    assert.ok(lightCheck.count >= 7, '浅色模式下全部 7 处品牌图标均应保持挂载');
+    assert.equal(lightCheck.allVisible, true, '浅色模式下所有 SVG 图标均应可见');
 
-      await capturePng(cdp, shotDir, '02-model-selector-provider-icons-light.png');
-    } finally {
-      await session.close();
-      if (cleanup) fs.rmSync(shotDir, { recursive: true, force: true });
-    }
+    await capturePng(cdp, shotDir, '02-model-selector-provider-icons-light.png');
+  } finally {
+    await session.close();
+    if (cleanup) fs.rmSync(shotDir, { recursive: true, force: true });
   }
-);
+});
 
-test(
-  'v1.0.33 Chromium 实拍 03 & 04：主设置页零双滚动条外部模型配置中心 + 个人用量页外部模型独立计费隔离',
-  { timeout: 120000 },
-  async () => {
-    const verifyMod = await import(
-      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
-    );
-    const { dir: shotDir, cleanup } = resolveShotDir();
-    const baseHtml = verifyMod.createAntigravityHostFixtureHtml({ width: 1440, height: 920 });
+test('v1.0.33 Chromium 实拍 03 & 04：主设置页零双滚动条外部模型配置中心 + 个人用量页外部模型独立计费隔离', { timeout: 120000 }, async () => {
+  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
+  const { dir: shotDir, cleanup } = resolveShotDir();
+  const baseHtml = verifyMod.createAntigravityHostFixtureHtml({ width: 1440, height: 920 });
 
-    const today = new Date();
-    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const yesterday = new Date(Date.now() - 86400000);
-    const yestKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const yesterday = new Date(Date.now() - 86400000);
+  const yestKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
 
-    const mockPatch = `
+  const mockPatch = `
   <script>
   (() => {
     document.documentElement.setAttribute('data-theme', 'dark');
@@ -1327,18 +979,14 @@ test(
   })();
   </script>`;
 
-    const customHtml = baseHtml.replace('</body>', `${mockPatch}\n</body>`);
-    const session = await verifyMod.launchReworkBrowserSession({
-      width: 1440,
-      height: 920,
-      customHtml
-    });
-    try {
-      const { cdp } = session;
-      await verifyMod.seedRichSessionForStage4(cdp);
-      await sleep(450);
+  const customHtml = baseHtml.replace('</body>', `${mockPatch}\n</body>`);
+  const session = await verifyMod.launchReworkBrowserSession({ width: 1440, height: 920, customHtml });
+  try {
+    const { cdp } = session;
+    await verifyMod.seedRichSessionForStage4(cdp);
+    await sleep(450);
 
-      await cdp.evaluate(`(async () => {
+    await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
       if (api && typeof api.openExternalModelsCenter === 'function') {
         api.openExternalModelsCenter();
@@ -1357,9 +1005,9 @@ test(
         }
       }
     })()`);
-      await sleep(450);
+    await sleep(450);
 
-      const settingsAudit = await cdp.evaluate(`(() => {
+    const settingsAudit = await cdp.evaluate(`(() => {
       const hostPage = document.getElementById('ag-cm-host-settings-models-page');
       const mainHost = document.getElementById('ag-context-meter');
       const roots = [hostPage?.shadowRoot, mainHost?.shadowRoot, document].filter(Boolean);
@@ -1388,27 +1036,16 @@ test(
       };
     })()`);
 
-      assert.equal(
-        settingsAudit.found,
-        true,
-        `主设置页模型设置必须渲染 #ext-models-center: ${JSON.stringify(settingsAudit)}`
-      );
-      assert.equal(
-        settingsAudit.nestedScrollers.length,
-        0,
-        `外部模型配置中心严禁出现内部嵌套滚动条，实际发现: ${JSON.stringify(settingsAudit.nestedScrollers)}`
-      );
-      assert.ok(
-        settingsAudit.brandSvgs >= 3,
-        `配置中心应展示服务商与模型品牌矢量图标，实际: ${settingsAudit.brandSvgs}`
-      );
-      assert.ok(settingsAudit.modelCards >= 3, '应展示已配置的 3 个外部模型卡片');
-      assert.ok(settingsAudit.effortPills >= 3, '展开抽屉后应展示多档思考强度切换胶囊');
-      assert.ok(settingsAudit.providerTabs >= 4, '应展示服务商分段胶囊导航');
+    assert.equal(settingsAudit.found, true, `主设置页模型设置必须渲染 #ext-models-center: ${JSON.stringify(settingsAudit)}`);
+    assert.equal(settingsAudit.nestedScrollers.length, 0, `外部模型配置中心严禁出现内部嵌套滚动条，实际发现: ${JSON.stringify(settingsAudit.nestedScrollers)}`);
+    assert.ok(settingsAudit.brandSvgs >= 3, `配置中心应展示服务商与模型品牌矢量图标，实际: ${settingsAudit.brandSvgs}`);
+    assert.ok(settingsAudit.modelCards >= 3, '应展示已配置的 3 个外部模型卡片');
+    assert.ok(settingsAudit.effortPills >= 3, '展开抽屉后应展示多档思考强度切换胶囊');
+    assert.ok(settingsAudit.providerTabs >= 4, '应展示服务商分段胶囊导航');
 
-      await capturePng(cdp, shotDir, '03-settings-external-models-center-dark.png');
+    await capturePng(cdp, shotDir, '03-settings-external-models-center-dark.png');
 
-      await cdp.evaluate(`(async () => {
+    await cdp.evaluate(`(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       const modal = document.querySelector('[data-testid="settings-modal"], [role="dialog"]');
       if (modal) modal.style.display = 'none';
@@ -1442,9 +1079,9 @@ test(
         }
       }
     })()`);
-      await sleep(400);
+    await sleep(400);
 
-      const usageAudit = await cdp.evaluate(`(() => {
+    const usageAudit = await cdp.evaluate(`(() => {
       const page = document.getElementById('ag-profile-home-page');
       if (!page) return { found: false };
       const text = page.innerText || '';
@@ -1459,51 +1096,29 @@ test(
       };
     })()`);
 
-      assert.equal(usageAudit.found, true, '个人用量主页应正常打开');
-      assert.equal(usageAudit.visible, true, '个人用量主页应可见');
-      assert.equal(
-        usageAudit.hasExternalLabel,
-        true,
-        `应选中并展示「外部模型」独立分类，实际: ${usageAudit.preview}`
-      );
-      assert.equal(
-        usageAudit.hasDeepSeek,
-        true,
-        `外部模型账单视图应包含 DeepSeek V4.1 调用记录，实际: ${usageAudit.preview}`
-      );
-      assert.equal(
-        usageAudit.hasClaude,
-        true,
-        `外部模型账单视图应包含 Claude Opus 4.6 调用记录，实际: ${usageAudit.preview}`
-      );
-      assert.equal(
-        usageAudit.hasBuiltinLeaked,
-        false,
-        '选中「外部模型」独立分类时不得混入内置登录账号 Gemini 模型记录'
-      );
+    assert.equal(usageAudit.found, true, '个人用量主页应正常打开');
+    assert.equal(usageAudit.visible, true, '个人用量主页应可见');
+    assert.equal(usageAudit.hasExternalLabel, true, `应选中并展示「外部模型」独立分类，实际: ${usageAudit.preview}`);
+    assert.equal(usageAudit.hasDeepSeek, true, `外部模型账单视图应包含 DeepSeek V4.1 调用记录，实际: ${usageAudit.preview}`);
+    assert.equal(usageAudit.hasClaude, true, `外部模型账单视图应包含 Claude Opus 4.6 调用记录，实际: ${usageAudit.preview}`);
+    assert.equal(usageAudit.hasBuiltinLeaked, false, '选中「外部模型」独立分类时不得混入内置登录账号 Gemini 模型记录');
 
-      await capturePng(cdp, shotDir, '04-usage-external-models-billing-isolation.png');
-    } finally {
-      await session.close();
-      if (cleanup) fs.rmSync(shotDir, { recursive: true, force: true });
-    }
+    await capturePng(cdp, shotDir, '04-usage-external-models-billing-isolation.png');
+  } finally {
+    await session.close();
+    if (cleanup) fs.rmSync(shotDir, { recursive: true, force: true });
   }
-);
+});
 
-test(
-  'v1.0.33 Chromium 实拍 05 & 06：Swarm 冷启动零预点底层直连（无 Swarm 0ms 官方空态 + 有 Swarm 直挂看板 + 跨会话实时同步）',
-  { timeout: 120000 },
-  async () => {
-    const verifyMod = await import(
-      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
-    );
-    const { dir: shotDir, cleanup } = resolveShotDir();
+test('v1.0.33 Chromium 实拍 05 & 06：Swarm 冷启动零预点底层直连（无 Swarm 0ms 官方空态 + 有 Swarm 直挂看板 + 跨会话实时同步）', { timeout: 120000 }, async () => {
+  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
+  const { dir: shotDir, cleanup } = resolveShotDir();
 
-    const swarmBoardServer = http.createServer((req, res) => {
-      const urlObj = new URL(req.url, 'http://127.0.0.1');
-      const conv = urlObj.searchParams.get('conv') || 'unknown';
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html>
+  const swarmBoardServer = http.createServer((req, res) => {
+    const urlObj = new URL(req.url, 'http://127.0.0.1');
+    const conv = urlObj.searchParams.get('conv') || 'unknown';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -1605,16 +1220,16 @@ test(
   </script>
 </body>
 </html>`);
-    });
+  });
 
-    await new Promise((resolve) => swarmBoardServer.listen(0, '127.0.0.1', resolve));
-    const boardPort = swarmBoardServer.address().port;
-    const EMPTY_CONV_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-    const ACTIVE_CONV_UUID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-    const activeBoardUrl = `http://127.0.0.1:${boardPort}/swarm-board?conv=${ACTIVE_CONV_UUID}`;
+  await new Promise((resolve) => swarmBoardServer.listen(0, '127.0.0.1', resolve));
+  const boardPort = swarmBoardServer.address().port;
+  const EMPTY_CONV_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const ACTIVE_CONV_UUID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const activeBoardUrl = `http://127.0.0.1:${boardPort}/swarm-board?conv=${ACTIVE_CONV_UUID}`;
 
-    const baseHtml = verifyMod.createAntigravityHostFixtureHtml({ width: 1440, height: 920 });
-    const coldStartPatch = `
+  const baseHtml = verifyMod.createAntigravityHostFixtureHtml({ width: 1440, height: 920 });
+  const coldStartPatch = `
   <style>
     html[data-theme="dark"], html.dark {
       --background: #141416;
@@ -1698,32 +1313,26 @@ test(
   })();
   </script>`;
 
-    const customHtml = baseHtml.replace('</body>', `${coldStartPatch}\n</body>`);
-    const session = await verifyMod.launchReworkBrowserSession({
-      width: 1440,
-      height: 920,
-      customHtml
-    });
+  const customHtml = baseHtml.replace('</body>', `${coldStartPatch}\n</body>`);
+  const session = await verifyMod.launchReworkBrowserSession({ width: 1440, height: 920, customHtml });
 
-    try {
-      const { cdp } = session;
-      await verifyMod.seedRichSessionForStage4(cdp);
-      await sleep(350);
+  try {
+    const { cdp } = session;
+    await verifyMod.seedRichSessionForStage4(cdp);
+    await sleep(350);
 
-      const slotCount = await cdp.evaluate(
-        `document.querySelectorAll('[data-testid="sidecar-iframe-slot"]').length`
-      );
-      assert.equal(slotCount, 0, '冷启动测试前提：DOM 中必须不存在任何 sidecar-iframe-slot');
+    const slotCount = await cdp.evaluate(`document.querySelectorAll('[data-testid="sidecar-iframe-slot"]').length`);
+    assert.equal(slotCount, 0, '冷启动测试前提：DOM 中必须不存在任何 sidecar-iframe-slot');
 
-      const t0 = Date.now();
-      await cdp.evaluate(`(() => {
+    const t0 = Date.now();
+    await cdp.evaluate(`(() => {
       const btn = document.querySelector('[data-om-session-tabs] [data-om-tab="collab"]');
       if (btn) btn.click();
     })()`);
-      await sleep(500);
-      const elapsedMs = Date.now() - t0;
+    await sleep(500);
+    const elapsedMs = Date.now() - t0;
 
-      const emptySwarmState = await cdp.evaluate(`(() => {
+    const emptySwarmState = await cdp.evaluate(`(() => {
       const ph = document.querySelector('[data-om-swarm-state]');
       const frame = document.querySelector('[data-om-swarm-frame="true"]');
       const text = ph ? (ph.innerText || '') : '';
@@ -1739,20 +1348,16 @@ test(
       };
     })()`);
 
-      assert.equal(
-        emptySwarmState.state,
-        'official-empty',
-        `无 Swarm 会话冷启动必须立出官方 empty 空状态，实际: ${JSON.stringify(emptySwarmState)}`
-      );
-      assert.equal(emptySwarmState.hasFrame, false, '无 Swarm 会话不应盲挂空 iframe');
-      assert.equal(emptySwarmState.hasSvg, true, '空状态应包含官方矢量图标');
-      assert.equal(emptySwarmState.hasTitle, true, '空状态标题应为 No Swarm in this conversation');
-      assert.equal(emptySwarmState.hasSubtitle, true, '空状态副标题应为 Watching for a swarm');
-      assert.ok(elapsedMs < 3000, `冷启动空状态渲染耗时应远低于 3s，实际 ${elapsedMs}ms`);
+    assert.equal(emptySwarmState.state, 'official-empty', `无 Swarm 会话冷启动必须立出官方 empty 空状态，实际: ${JSON.stringify(emptySwarmState)}`);
+    assert.equal(emptySwarmState.hasFrame, false, '无 Swarm 会话不应盲挂空 iframe');
+    assert.equal(emptySwarmState.hasSvg, true, '空状态应包含官方矢量图标');
+    assert.equal(emptySwarmState.hasTitle, true, '空状态标题应为 No Swarm in this conversation');
+    assert.equal(emptySwarmState.hasSubtitle, true, '空状态副标题应为 Watching for a swarm');
+    assert.ok(elapsedMs < 3000, `冷启动空状态渲染耗时应远低于 3s，实际 ${elapsedMs}ms`);
 
-      await capturePng(cdp, shotDir, '05-swarm-coldstart-no-swarm-empty-state-dark.png');
+    await capturePng(cdp, shotDir, '05-swarm-coldstart-no-swarm-empty-state-dark.png');
 
-      await cdp.evaluate(`(async () => {
+    await cdp.evaluate(`(async () => {
       window.__ACTIVE_CONV_ID__ = '${ACTIVE_CONV_UUID}';
       for (const el of document.querySelectorAll('.left-nav-item[data-session-id]')) {
         el.classList.toggle('active', el.getAttribute('data-session-id') === '${ACTIVE_CONV_UUID}');
@@ -1769,9 +1374,9 @@ test(
         { title: 'Swarm 编队冷启动直连验证会话', keepCollabTab: true }
       );
     })()`);
-      await sleep(900);
+    await sleep(900);
 
-      const activeSwarmState = await cdp.evaluate(`(async () => {
+    const activeSwarmState = await cdp.evaluate(`(async () => {
       const frame = document.querySelector('[data-om-swarm-frame="true"]');
       const ph = document.querySelector('[data-om-swarm-state]');
       let frameText = '';
@@ -1807,30 +1412,15 @@ test(
       };
     })()`);
 
-      assert.equal(activeSwarmState.slotCount, 0, '全程严禁依赖官方右侧插件的 sidecar-iframe-slot');
-      assert.equal(
-        activeSwarmState.hasFrame,
-        true,
-        `有 Swarm 会话冷启动必须直接挂载直连 iframe，实际: ${JSON.stringify(activeSwarmState)}`
-      );
-      assert.ok(
-        activeSwarmState.frameSrc.includes(ACTIVE_CONV_UUID),
-        '直连 iframe src 应指向当前活跃 Swarm 会话'
-      );
-      assert.equal(
-        activeSwarmState.hasSquadTitle,
-        true,
-        '直连看板 iframe 内应完整渲染 Swarm 编队标题'
-      );
-      assert.equal(
-        activeSwarmState.hasWorkers,
-        true,
-        '直连看板 iframe 内应展示所有活跃 Worker 成员'
-      );
+    assert.equal(activeSwarmState.slotCount, 0, '全程严禁依赖官方右侧插件的 sidecar-iframe-slot');
+    assert.equal(activeSwarmState.hasFrame, true, `有 Swarm 会话冷启动必须直接挂载直连 iframe，实际: ${JSON.stringify(activeSwarmState)}`);
+    assert.ok(activeSwarmState.frameSrc.includes(ACTIVE_CONV_UUID), '直连 iframe src 应指向当前活跃 Swarm 会话');
+    assert.equal(activeSwarmState.hasSquadTitle, true, '直连看板 iframe 内应完整渲染 Swarm 编队标题');
+    assert.equal(activeSwarmState.hasWorkers, true, '直连看板 iframe 内应展示所有活跃 Worker 成员');
 
-      await capturePng(cdp, shotDir, '06-swarm-coldstart-active-swarm-direct-mount.png');
+    await capturePng(cdp, shotDir, '06-swarm-coldstart-active-swarm-direct-mount.png');
 
-      await cdp.evaluate(`(async () => {
+    await cdp.evaluate(`(async () => {
       window.__ACTIVE_CONV_ID__ = '${EMPTY_CONV_UUID}';
       for (const el of document.querySelectorAll('.left-nav-item[data-session-id]')) {
         el.classList.toggle('active', el.getAttribute('data-session-id') === '${EMPTY_CONV_UUID}');
@@ -1847,9 +1437,9 @@ test(
         { title: '普通单会话（无 Swarm）', keepCollabTab: true }
       );
     })()`);
-      await sleep(800);
+    await sleep(800);
 
-      const backToEmptyState = await cdp.evaluate(`(() => {
+    const backToEmptyState = await cdp.evaluate(`(() => {
       const ph = document.querySelector('[data-om-swarm-state]');
       const frame = document.querySelector('[data-om-swarm-frame="true"]');
       return {
@@ -1859,21 +1449,12 @@ test(
       };
     })()`);
 
-      assert.equal(
-        backToEmptyState.state,
-        'official-empty',
-        `切回无 Swarm 会话必须实时恢复官方空状态，实际: ${JSON.stringify(backToEmptyState)}`
-      );
-      assert.equal(
-        backToEmptyState.hasFrame,
-        false,
-        '切回无 Swarm 会话必须卸除旧会话 Swarm iframe，绝不残留'
-      );
-      assert.ok(/No Swarm in this conversation/i.test(backToEmptyState.text));
-    } finally {
-      await session.close();
-      await new Promise((r) => swarmBoardServer.close(() => r()));
-      if (cleanup) fs.rmSync(shotDir, { recursive: true, force: true });
-    }
+    assert.equal(backToEmptyState.state, 'official-empty', `切回无 Swarm 会话必须实时恢复官方空状态，实际: ${JSON.stringify(backToEmptyState)}`);
+    assert.equal(backToEmptyState.hasFrame, false, '切回无 Swarm 会话必须卸除旧会话 Swarm iframe，绝不残留');
+    assert.ok(/No Swarm in this conversation/i.test(backToEmptyState.text));
+  } finally {
+    await session.close();
+    await new Promise((r) => swarmBoardServer.close(() => r()));
+    if (cleanup) fs.rmSync(shotDir, { recursive: true, force: true });
   }
-);
+});

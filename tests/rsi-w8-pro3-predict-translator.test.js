@@ -61,32 +61,30 @@ function createWorkStepsHarness(initialHidden = false) {
       return child;
     }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .some((raw) => {
-          const s = raw.trim();
-          if (!s) return false;
-          if (s.startsWith('#')) return this.id === s.slice(1);
-          if (s.startsWith('.')) return this.className.split(/\s+/).includes(s.slice(1));
-          const containsAm = s.match(/^\[([^=*^~$\]]+)\*="([^"]*)"(?:\s+i)?\]$/);
-          if (containsAm) {
-            const val = this.getAttribute(containsAm[1]);
-            return val !== null && val.toLowerCase().includes(containsAm[2].toLowerCase());
-          }
-          const prefixAm = s.match(/^\[([^=*^~$\]]+)\^="([^"]*)"(?:\s+i)?\]$/);
-          if (prefixAm) {
-            const val = this.getAttribute(prefixAm[1]);
-            return val !== null && val.toLowerCase().startsWith(prefixAm[2].toLowerCase());
-          }
-          const am = s.match(/^\[([^=*^~$\]]+?)(?:="([^"]*)")?(?:\s+i)?\]$/);
-          if (am) {
-            const val = this.getAttribute(am[1]);
-            if (val === null) return false;
-            if (am[2] === undefined) return true;
-            return val.toLowerCase() === am[2].toLowerCase();
-          }
-          return this.tagName === s.toUpperCase();
-        });
+      return String(sel || '').split(',').some((raw) => {
+        const s = raw.trim();
+        if (!s) return false;
+        if (s.startsWith('#')) return this.id === s.slice(1);
+        if (s.startsWith('.')) return this.className.split(/\s+/).includes(s.slice(1));
+        const containsAm = s.match(/^\[([^=*^~$\]]+)\*="([^"]*)"(?:\s+i)?\]$/);
+        if (containsAm) {
+          const val = this.getAttribute(containsAm[1]);
+          return val !== null && val.toLowerCase().includes(containsAm[2].toLowerCase());
+        }
+        const prefixAm = s.match(/^\[([^=*^~$\]]+)\^="([^"]*)"(?:\s+i)?\]$/);
+        if (prefixAm) {
+          const val = this.getAttribute(prefixAm[1]);
+          return val !== null && val.toLowerCase().startsWith(prefixAm[2].toLowerCase());
+        }
+        const am = s.match(/^\[([^=*^~$\]]+?)(?:="([^"]*)")?(?:\s+i)?\]$/);
+        if (am) {
+          const val = this.getAttribute(am[1]);
+          if (val === null) return false;
+          if (am[2] === undefined) return true;
+          return val.toLowerCase() === am[2].toLowerCase();
+        }
+        return this.tagName === s.toUpperCase();
+      });
     }
     closest(sel) {
       closestCalls += 1;
@@ -123,7 +121,7 @@ function createWorkStepsHarness(initialHidden = false) {
       const list = [];
       const walk = (n) => {
         if (!n) return;
-        if (n.nodeType === 3 && whatToShow & 4) list.push(n);
+        if (n.nodeType === 3 && (whatToShow & 4)) list.push(n);
         for (const ch of n.childNodes || []) walk(ch);
       };
       walk(root);
@@ -213,9 +211,7 @@ function createWorkStepsHarness(initialHidden = false) {
     flushOneRaf,
     getPendingRafCount,
     getClosestCalls: () => closestCalls,
-    resetClosestCalls: () => {
-      closestCalls = 0;
-    }
+    resetClosestCalls: () => { closestCalls = 0; }
   };
 }
 
@@ -237,12 +233,11 @@ test('R8-05-A: CloudCode 429 cooldown blocks subsequent requests unconditionally
     return {
       ok: true,
       status: 200,
-      text: async () =>
-        JSON.stringify({
-          response: {
-            candidates: [{ content: { parts: [{ text: '重新运行测试并核对结果' }] } }]
-          }
-        })
+      text: async () => JSON.stringify({
+        response: {
+          candidates: [{ content: { parts: [{ text: '重新运行测试并核对结果' }] } }]
+        }
+      })
     };
   };
 
@@ -251,12 +246,7 @@ test('R8-05-A: CloudCode 429 cooldown blocks subsequent requests unconditionally
     turnId: 't1',
     turns: [
       { role: 'user', sourceType: 'user', text: '帮我修复限流逻辑', status: 'completed' },
-      {
-        role: 'assistant',
-        sourceType: 'assistant',
-        text: '已经完成修复，请验证效果。',
-        status: 'completed'
-      }
+      { role: 'assistant', sourceType: 'assistant', text: '已经完成修复，请验证效果。', status: 'completed' }
     ]
   };
 
@@ -338,12 +328,7 @@ test('R8-05-B: cache key and Single-Flight isolate strictIsolation and auth fing
     cascadeId: 'r8-05-key',
     turns: [
       { role: 'user', sourceType: 'user', text: '跑一下构建并验证', status: 'completed' },
-      {
-        role: 'assistant',
-        sourceType: 'assistant',
-        text: '构建与测试已完成。',
-        status: 'completed'
-      }
+      { role: 'assistant', sourceType: 'assistant', text: '构建与测试已完成。', status: 'completed' }
     ]
   });
 
@@ -406,25 +391,14 @@ test('R8-05-B: cache key and Single-Flight isolate strictIsolation and auth fing
   const makeGen = (label) => async () => {
     genCalls += 1;
     await new Promise((resolve) => gates.push(resolve));
-    return {
-      ok: true,
-      transport: 'mock',
-      model: 'gpt-4o-mini',
-      rawText: `核对 ${label} 的执行结果`,
-      latencyMs: 5
-    };
+    return { ok: true, transport: 'mock', model: 'gpt-4o-mini', rawText: `核对 ${label} 的执行结果`, latencyMs: 5 };
   };
 
   const input = {
     cascadeId: 'r8-05-sf',
     turns: [
       { role: 'user', sourceType: 'user', text: '跑一下构建并验证', status: 'completed' },
-      {
-        role: 'assistant',
-        sourceType: 'assistant',
-        text: '构建与测试已完成。',
-        status: 'completed'
-      }
+      { role: 'assistant', sourceType: 'assistant', text: '构建与测试已完成。', status: 'completed' }
     ]
   };
 
@@ -465,12 +439,7 @@ test('R8-05-B: cache key and Single-Flight isolate strictIsolation and auth fing
   assert.equal(genCalls, 3);
   for (const release of gates) release();
 
-  const [rStrictA1, rStrictA2, rFallbackA, rStrictB] = await Promise.all([
-    pStrictA1,
-    pStrictA2,
-    pFallbackA,
-    pStrictB
-  ]);
+  const [rStrictA1, rStrictA2, rFallbackA, rStrictB] = await Promise.all([pStrictA1, pStrictA2, pFallbackA, pStrictB]);
   assert.equal(rStrictA1.suggestion, '核对 strict-A 的执行结果');
   assert.equal(rStrictA2.suggestion, '核对 strict-A 的执行结果');
   assert.equal(rStrictA2.singleFlightHit, true);
@@ -575,8 +544,9 @@ test('R8-06-B: L2 disk cache merges existing disk entries before atomic random-s
       {
         cacheFilePath: cacheFile,
         diskFlushDebounceMs: 10,
-        transportFn: async ({ channel }) =>
-          channel === 'gtx' ? { ok: true, translations: ['检查 ACVTK0X 构建产物'] } : { ok: false }
+        transportFn: async ({ channel }) => (channel === 'gtx'
+          ? { ok: true, translations: ['检查 ACVTK0X 构建产物'] }
+          : { ok: false })
       }
     );
     assert.equal(r1.ok, true);
@@ -593,8 +563,9 @@ test('R8-06-B: L2 disk cache merges existing disk entries before atomic random-s
       {
         cacheFilePath: cacheFile,
         diskFlushDebounceMs: 10,
-        transportFn: async ({ channel }) =>
-          channel === 'gtx' ? { ok: true, translations: ['验证 ACVTK0X 输出日志'] } : { ok: false }
+        transportFn: async ({ channel }) => (channel === 'gtx'
+          ? { ok: true, translations: ['验证 ACVTK0X 输出日志'] }
+          : { ok: false })
       }
     );
     assert.equal(r2.ok, true);
@@ -603,10 +574,7 @@ test('R8-06-B: L2 disk cache merges existing disk entries before atomic random-s
     const mergedDisk = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
     assert.equal(mergedDisk.entries[concurrentExternalKey], '外部进程同步落盘的译文');
     assert.equal(Object.values(mergedDisk.entries).includes('检查 first-module.js 构建产物'), true);
-    assert.equal(
-      Object.values(mergedDisk.entries).includes('验证 second-module.js 输出日志'),
-      true
-    );
+    assert.equal(Object.values(mergedDisk.entries).includes('验证 second-module.js 输出日志'), true);
 
     assert.ok(capturedTmpPaths.length >= 2);
     for (const p of capturedTmpPaths) {
@@ -674,10 +642,7 @@ test('R8-07-A: streaming English suffix appended onto translated thought text re
     await sleep(60);
 
     assert.equal(txt.nodeValue, '正在检查构建流水线并验证所有单元测试。');
-    assert.equal(
-      requestedTexts.includes('Checking the build pipeline and verifying all unit tests.'),
-      true
-    );
+    assert.equal(requestedTexts.includes('Checking the build pipeline and verifying all unit tests.'), true);
 
     ctrl.setEnabled(false);
     assert.equal(txt.nodeValue, 'Checking the build pipeline and verifying all unit tests.');
@@ -823,10 +788,7 @@ test('R8-07-C: hidden document suspends sliced scanning until visibilitychange a
     while (h.flushOneRaf() && guard < 20) {
       guard += 1;
     }
-    assert.equal(
-      nodes.every((n) => n.nodeValue.startsWith('已思考')),
-      true
-    );
+    assert.equal(nodes.every((n) => n.nodeValue.startsWith('已思考')), true);
 
     const extraRow = h.doc.createElement('div');
     const extraNodes = [];
@@ -840,9 +802,7 @@ test('R8-07-C: hidden document suspends sliced scanning until visibilitychange a
     scope.appendChild(extraRow);
 
     ctrl.scanNow(extraRow);
-    const afterFirstScanNowSlice = extraNodes.filter((n) =>
-      n.nodeValue.startsWith('已工作')
-    ).length;
+    const afterFirstScanNowSlice = extraNodes.filter((n) => n.nodeValue.startsWith('已工作')).length;
     assert.ok(afterFirstScanNowSlice > 0 && afterFirstScanNowSlice < extraNodes.length);
     assert.equal(h.getPendingRafCount(), 1);
 
@@ -850,10 +810,7 @@ test('R8-07-C: hidden document suspends sliced scanning until visibilitychange a
     while (h.flushOneRaf() && guard2 < 20) {
       guard2 += 1;
     }
-    assert.equal(
-      extraNodes.every((n) => n.nodeValue.startsWith('已工作')),
-      true
-    );
+    assert.equal(extraNodes.every((n) => n.nodeValue.startsWith('已工作')), true);
 
     ctrl.dispose();
     assert.equal(h.doc.getListenerCount('visibilitychange'), 0);

@@ -55,12 +55,7 @@ function createAuditedDomEnv(opts = {}) {
       this._set = new Set();
     }
     _syncFrom(s) {
-      this._set = new Set(
-        String(s || '')
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(s || '').trim().split(/\s+/).filter(Boolean));
     }
     _syncTo() {
       this._el._className = Array.from(this._set).join(' ');
@@ -91,23 +86,20 @@ function createAuditedDomEnv(opts = {}) {
   }
 
   function makeDataset(el) {
-    return new Proxy(
-      {},
-      {
-        get(_t, prop) {
-          if (typeof prop !== 'string') return undefined;
-          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-          const val = el.getAttribute(attr);
-          return val === null ? undefined : val;
-        },
-        set(_t, prop, val) {
-          if (typeof prop !== 'string') return true;
-          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-          el.setAttribute(attr, String(val ?? ''));
-          return true;
-        }
+    return new Proxy({}, {
+      get(_t, prop) {
+        if (typeof prop !== 'string') return undefined;
+        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+        const val = el.getAttribute(attr);
+        return val === null ? undefined : val;
+      },
+      set(_t, prop, val) {
+        if (typeof prop !== 'string') return true;
+        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+        el.setAttribute(attr, String(val ?? ''));
+        return true;
       }
-    );
+    });
   }
 
   function makeStyleObj() {
@@ -242,37 +234,23 @@ function createAuditedDomEnv(opts = {}) {
       this.classList = new AuditedClassList(this);
       this.dataset = makeDataset(this);
     }
-    get childNodes() {
-      return this.children;
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
-    get lastElementChild() {
-      return this.children.length ? this.children[this.children.length - 1] : null;
-    }
-    get childElementCount() {
-      return this.children.length;
-    }
+    get childNodes() { return this.children; }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
+    get lastElementChild() { return this.children.length ? this.children[this.children.length - 1] : null; }
+    get childElementCount() { return this.children.length; }
     get nextSibling() {
       const p = this.parentElement || this.parentNode;
       if (!p) return null;
       const idx = p.children.indexOf(this);
       return idx >= 0 && idx + 1 < p.children.length ? p.children[idx + 1] : null;
     }
-    get id() {
-      return this._id;
-    }
+    get id() { return this._id; }
     set id(v) {
       this._id = String(v || '');
       this._attrs.set('id', this._id);
     }
-    get className() {
-      return this._className;
-    }
+    get className() { return this._className; }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFrom(this._className);
@@ -281,11 +259,7 @@ function createAuditedDomEnv(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        ) {
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
           return true;
         }
         cur = cur.parentElement || cur.parentNode;
@@ -309,9 +283,7 @@ function createAuditedDomEnv(opts = {}) {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       for (let i = 0; i < this.children.length; i += 1) {
@@ -335,9 +307,7 @@ function createAuditedDomEnv(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
     removeAttribute(k) {
       const key = String(k);
       this._attrs.delete(key);
@@ -370,12 +340,7 @@ function createAuditedDomEnv(opts = {}) {
       child.parentNode = this;
       this.children.push(child);
       if (autoNotifyObservers) {
-        this._notifyObservers({
-          type: 'childList',
-          target: this,
-          addedNodes: [child],
-          removedNodes: []
-        });
+        this._notifyObservers({ type: 'childList', target: this, addedNodes: [child], removedNodes: [] });
       }
       return child;
     }
@@ -394,12 +359,7 @@ function createAuditedDomEnv(opts = {}) {
       if (pos >= 0) this.children.splice(pos, 0, child);
       else this.children.push(child);
       if (autoNotifyObservers) {
-        this._notifyObservers({
-          type: 'childList',
-          target: this,
-          addedNodes: [child],
-          removedNodes: []
-        });
+        this._notifyObservers({ type: 'childList', target: this, addedNodes: [child], removedNodes: [] });
       }
       return child;
     }
@@ -516,9 +476,7 @@ function createAuditedDomEnv(opts = {}) {
     }
     animate(keyframes, options) {
       let resolveFinish;
-      const finished = new Promise((r) => {
-        resolveFinish = r;
-      });
+      const finished = new Promise((r) => { resolveFinish = r; });
       const el = this;
       const anim = {
         keyframes,
@@ -542,18 +500,10 @@ function createAuditedDomEnv(opts = {}) {
       this._anims.push(anim);
       return anim;
     }
-    getAnimations() {
-      return this._anims.slice();
-    }
-    setPointerCapture(pid) {
-      this._capturedPid = pid;
-    }
-    hasPointerCapture(pid) {
-      return this._capturedPid === pid;
-    }
-    releasePointerCapture(pid) {
-      if (this._capturedPid === pid) this._capturedPid = null;
-    }
+    getAnimations() { return this._anims.slice(); }
+    setPointerCapture(pid) { this._capturedPid = pid; }
+    hasPointerCapture(pid) { return this._capturedPid === pid; }
+    releasePointerCapture(pid) { if (this._capturedPid === pid) this._capturedPid = null; }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
@@ -569,31 +519,19 @@ function createAuditedDomEnv(opts = {}) {
     dispatchEvent(ev) {
       const e = ev || { type: 'click' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault)
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
-      if (!e.stopPropagation)
-        e.stopPropagation = () => {
-          e.propagationStopped = true;
-        };
+      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+      if (!e.stopPropagation) e.stopPropagation = () => { e.propagationStopped = true; };
       for (const fn of Array.from(this._listeners.get(e.type) || [])) fn(e);
       return !e.defaultPrevented;
     }
-    click() {
-      this.dispatchEvent({ type: 'click', target: this });
-    }
+    click() { this.dispatchEvent({ type: 'click', target: this }); }
     focus() {
       this.ownerDocument.activeElement = this;
       this.dispatchEvent({ type: 'focus', target: this });
     }
     scrollIntoView() {}
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
-    getClientRects() {
-      return this.hidden ? [] : [{ ...this._rect }];
-    }
+    getBoundingClientRect() { return { ...this._rect }; }
+    getClientRects() { return this.hidden ? [] : [{ ...this._rect }]; }
   }
 
   class AuditedMutationObserver {
@@ -674,73 +612,41 @@ function createAuditedDomEnv(opts = {}) {
     head: null,
     body: null,
     activeElement: null,
-    get visibilityState() {
-      return visState;
-    },
-    set visibilityState(v) {
-      visState = String(v);
-    },
-    get hidden() {
-      return visState === 'hidden';
-    },
-    set hidden(v) {
-      visState = v ? 'hidden' : 'visible';
-    },
-    createElement(tag) {
-      return new AuditedElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new AuditedElement(tag, doc);
-    },
+    get visibilityState() { return visState; },
+    set visibilityState(v) { visState = String(v); },
+    get hidden() { return visState === 'hidden'; },
+    set hidden(v) { visState = v ? 'hidden' : 'visible'; },
+    createElement(tag) { return new AuditedElement(tag, doc); },
+    createElementNS(_ns, tag) { return new AuditedElement(tag, doc); },
     createTextNode(txt) {
-      return {
-        nodeType: 3,
-        nodeValue: String(txt ?? ''),
-        textContent: String(txt ?? ''),
-        parentElement: null,
-        parentNode: null
-      };
+      return { nodeType: 3, nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null, parentNode: null };
     },
     createDocumentFragment() {
       return {
         nodeType: 11,
         _isFrag: true,
         children: [],
-        appendChild(c) {
-          this.children.push(c);
-          return c;
-        }
+        appendChild(c) { this.children.push(c); return c; }
       };
     },
-    getElementById(id) {
-      return doc.documentElement.getElementById(id);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel) || doc.head.querySelector(sel) || null;
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
+    getElementById(id) { return doc.documentElement.getElementById(id); },
+    querySelector(sel) { return doc.body.querySelector(sel) || doc.head.querySelector(sel) || null; },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
     addEventListener(type, fn, options) {
       const cap = normalizeCapture(options);
-      const exists = activeDocListeners.some(
-        (r) => r.type === type && r.fn === fn && r.capture === cap
-      );
+      const exists = activeDocListeners.some((r) => r.type === type && r.fn === fn && r.capture === cap);
       if (!exists) activeDocListeners.push({ type, fn, options, capture: cap });
     },
     removeEventListener(type, fn, options) {
       const cap = normalizeCapture(options);
-      const idx = activeDocListeners.findIndex(
-        (r) => r.type === type && r.fn === fn && r.capture === cap
-      );
+      const idx = activeDocListeners.findIndex((r) => r.type === type && r.fn === fn && r.capture === cap);
       if (idx >= 0) activeDocListeners.splice(idx, 1);
     },
     dispatchEvent(ev) {
       const type = typeof ev === 'string' ? ev : ev.type;
-      const evt =
-        typeof ev === 'string'
-          ? { type, target: doc, preventDefault() {}, stopPropagation() {} }
-          : { target: doc, preventDefault() {}, stopPropagation() {}, ...ev };
+      const evt = typeof ev === 'string'
+        ? { type, target: doc, preventDefault() {}, stopPropagation() {} }
+        : { target: doc, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const rec of activeDocListeners.slice()) {
         if (rec.type === type) rec.fn(evt);
       }
@@ -788,37 +694,26 @@ function createAuditedDomEnv(opts = {}) {
       const isReducedQuery = String(query).includes('prefers-reduced-motion');
       const set = isReducedQuery ? mediaListeners.reduced : mediaListeners.scheme;
       return {
-        get matches() {
-          return isReducedQuery ? isReducedMotion : isLightScheme;
-        },
-        addEventListener(_t, fn) {
-          set.add(fn);
-        },
-        removeEventListener(_t, fn) {
-          set.delete(fn);
-        }
+        get matches() { return isReducedQuery ? isReducedMotion : isLightScheme; },
+        addEventListener(_t, fn) { set.add(fn); },
+        removeEventListener(_t, fn) { set.delete(fn); }
       };
     },
     addEventListener(type, fn, options) {
       const cap = normalizeCapture(options);
-      const exists = activeWinListeners.some(
-        (r) => r.type === type && r.fn === fn && r.capture === cap
-      );
+      const exists = activeWinListeners.some((r) => r.type === type && r.fn === fn && r.capture === cap);
       if (!exists) activeWinListeners.push({ type, fn, options, capture: cap });
     },
     removeEventListener(type, fn, options) {
       const cap = normalizeCapture(options);
-      const idx = activeWinListeners.findIndex(
-        (r) => r.type === type && r.fn === fn && r.capture === cap
-      );
+      const idx = activeWinListeners.findIndex((r) => r.type === type && r.fn === fn && r.capture === cap);
       if (idx >= 0) activeWinListeners.splice(idx, 1);
     },
     dispatchEvent(ev) {
       const type = typeof ev === 'string' ? ev : ev.type;
-      const evt =
-        typeof ev === 'string'
-          ? { type, target: win, preventDefault() {}, stopPropagation() {} }
-          : { target: win, preventDefault() {}, stopPropagation() {}, ...ev };
+      const evt = typeof ev === 'string'
+        ? { type, target: win, preventDefault() {}, stopPropagation() {} }
+        : { target: win, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const rec of activeWinListeners.slice()) {
         if (rec.type === type) rec.fn(evt);
       }
@@ -1084,16 +979,8 @@ test('W10-C-1: compact-right-pane.js 连续 200 轮 mount -> 数据更新 -> hid
       assert.equal(stats.observerCount, 0, `第 ${i + 1} 轮卸载后 observerCount 必须归零`);
       assert.equal(stats.listenerCount, 0, `第 ${i + 1} 轮卸载后 listenerCount 必须归零`);
       assert.equal(stats.timerCount, 0, `第 ${i + 1} 轮卸载后 timerCount 必须归零`);
-      assert.equal(
-        env.doc.getElementById(compactMod.COMPACT_ROOT_ID),
-        null,
-        `第 ${i + 1} 轮卸载后根节点必须移除`
-      );
-      assert.equal(
-        scrollBox.children.length,
-        1,
-        `第 ${i + 1} 轮卸载后 scrollBox 子节点数必须回归基线 1`
-      );
+      assert.equal(env.doc.getElementById(compactMod.COMPACT_ROOT_ID), null, `第 ${i + 1} 轮卸载后根节点必须移除`);
+      assert.equal(scrollBox.children.length, 1, `第 ${i + 1} 轮卸载后 scrollBox 子节点数必须回归基线 1`);
       env.assertZeroLeaks(`compact-right-pane 第 ${i + 1} 轮`);
     }
   });
@@ -1118,9 +1005,7 @@ test('W10-C-2: turn-branch.js 连续 200 轮 observe + 50 工具栏注入 + 菜�
       for (let j = 0; j < 50; j += 1) {
         toolbars.push(createToolbarNode(env.doc, chatRoot));
       }
-      obs.trigger([
-        { type: 'childList', target: chatRoot, addedNodes: toolbars, removedNodes: [] }
-      ]);
+      obs.trigger([{ type: 'childList', target: chatRoot, addedNodes: toolbars, removedNodes: [] }]);
       env.flushRaf();
 
       const mountedBtns = chatRoot.querySelectorAll(`[${turnBranchMod.MORE_BTN_ATTR}="true"]`);
@@ -1129,10 +1014,7 @@ test('W10-C-2: turn-branch.js 连续 200 轮 observe + 50 工具栏注入 + 菜�
       const targetTb = toolbars[i % 50];
       const targetBtn = targetTb.querySelector(`[${turnBranchMod.MORE_BTN_ATTR}="true"]`);
       ctrl.openMenuForButton(targetBtn, targetTb);
-      assert.ok(
-        env.doc.getElementById(turnBranchMod.MENU_ID),
-        `第 ${i + 1} 轮打开菜单后应存在菜单节点`
-      );
+      assert.ok(env.doc.getElementById(turnBranchMod.MENU_ID), `第 ${i + 1} 轮打开菜单后应存在菜单节点`);
       ctrl.closeMenu();
       ctrl.openMenuForButton(targetBtn, targetTb);
 
@@ -1142,21 +1024,9 @@ test('W10-C-2: turn-branch.js 连续 200 轮 observe + 50 工具栏注入 + 菜�
 
       ctrl.dispose();
       assert.equal(obs.active, false, `第 ${i + 1} 轮 dispose 后 observer 必须 disconnect`);
-      assert.equal(
-        env.doc.getElementById(turnBranchMod.MENU_ID),
-        null,
-        `第 ${i + 1} 轮 dispose 后菜单节点必须移除`
-      );
-      assert.equal(
-        env.doc.getElementById(turnBranchMod.TOAST_ID),
-        null,
-        `第 ${i + 1} 轮 dispose 后 toast 必须移除`
-      );
-      assert.equal(
-        env.doc.getElementById('ag-turn-branch-styles'),
-        null,
-        `第 ${i + 1} 轮 dispose 后样式表必须移除`
-      );
+      assert.equal(env.doc.getElementById(turnBranchMod.MENU_ID), null, `第 ${i + 1} 轮 dispose 后菜单节点必须移除`);
+      assert.equal(env.doc.getElementById(turnBranchMod.TOAST_ID), null, `第 ${i + 1} 轮 dispose 后 toast 必须移除`);
+      assert.equal(env.doc.getElementById('ag-turn-branch-styles'), null, `第 ${i + 1} 轮 dispose 后样式表必须移除`);
       assert.equal(
         chatRoot.querySelectorAll(`[${turnBranchMod.MORE_BTN_ATTR}="true"]`).length,
         0,
@@ -1176,16 +1046,14 @@ test('W10-C-3: theme-tri-switch.js 与 morph-indicator-toolbar.js 连续 200 轮
   withGlobalRuntimeHooks(triEnv, () => {
     const keysCycle = ['Home', 'ArrowRight', 'End', 'ArrowRight', 'ArrowLeft'];
     for (let i = 0; i < CYCLES; i += 1) {
-      let currentMode = i % 3 === 0 ? 'auto' : i % 3 === 1 ? 'dark' : 'light';
+      let currentMode = i % 3 === 0 ? 'auto' : (i % 3 === 1 ? 'dark' : 'light');
       const sw = AGThemeTriSwitch.mount({
         document: triEnv.doc,
         window: triEnv.win,
         labels: { group: 'Theme', dark: 'Dark', auto: 'System', light: 'Light' },
         getMode: () => currentMode,
         getEffective: () => (currentMode === 'light' ? 'light' : 'dark'),
-        onSelect: (m) => {
-          currentMode = m;
-        }
+        onSelect: (m) => { currentMode = m; }
       });
       triEnv.doc.body.appendChild(sw.host);
       triEnv.flushTimeouts();
@@ -1214,31 +1082,11 @@ test('W10-C-3: theme-tri-switch.js 与 morph-indicator-toolbar.js 连续 200 轮
 
       sw.dispose();
       assert.equal(sw.getState().disposed, true);
-      assert.equal(
-        track.getListenerCount(),
-        0,
-        `theme-tri-switch 第 ${i + 1} 轮 track 监听必须归零`
-      );
-      assert.equal(
-        optDark.getListenerCount(),
-        0,
-        `theme-tri-switch 第 ${i + 1} 轮 dark 选项监听必须归零`
-      );
-      assert.equal(
-        optAuto.getListenerCount(),
-        0,
-        `theme-tri-switch 第 ${i + 1} 轮 auto 选项监听必须归零`
-      );
-      assert.equal(
-        optLight.getListenerCount(),
-        0,
-        `theme-tri-switch 第 ${i + 1} 轮 light 选项监听必须归零`
-      );
-      assert.equal(
-        triEnv.doc.body.children.length,
-        0,
-        `theme-tri-switch 第 ${i + 1} 轮宿主节点必须移除`
-      );
+      assert.equal(track.getListenerCount(), 0, `theme-tri-switch 第 ${i + 1} 轮 track 监听必须归零`);
+      assert.equal(optDark.getListenerCount(), 0, `theme-tri-switch 第 ${i + 1} 轮 dark 选项监听必须归零`);
+      assert.equal(optAuto.getListenerCount(), 0, `theme-tri-switch 第 ${i + 1} 轮 auto 选项监听必须归零`);
+      assert.equal(optLight.getListenerCount(), 0, `theme-tri-switch 第 ${i + 1} 轮 light 选项监听必须归零`);
+      assert.equal(triEnv.doc.body.children.length, 0, `theme-tri-switch 第 ${i + 1} 轮宿主节点必须移除`);
       triEnv.assertZeroLeaks(`theme-tri-switch 第 ${i + 1} 轮`);
     }
   });
@@ -1295,11 +1143,7 @@ test('W10-C-3: theme-tri-switch.js 与 morph-indicator-toolbar.js 连续 200 轮
       assert.equal(ctrl.getState().hasPendingHiddenSnapshot, false);
 
       ctrl.dispose();
-      assert.equal(
-        container.children.length,
-        0,
-        `morph-toolbar 第 ${i + 1} 轮 dispose 后容器节点必须归零`
-      );
+      assert.equal(container.children.length, 0, `morph-toolbar 第 ${i + 1} 轮 dispose 后容器节点必须归零`);
       morphEnv.assertZeroLeaks(`morph-indicator-toolbar 第 ${i + 1} 轮`);
     }
   });
@@ -1335,23 +1179,10 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
         }
       ],
       delegatedTasks: [
-        {
-          id: `t-${step % 4}`,
-          role: 'Researcher',
-          title: `Task ${step}`,
-          status: step % 2 === 0 ? 'in_progress' : 'completed'
-        }
+        { id: `t-${step % 4}`, role: 'Researcher', title: `Task ${step}`, status: step % 2 === 0 ? 'in_progress' : 'completed' }
       ],
       crossEvents: [
-        {
-          id: `ev-${step}`,
-          kind: step % 2 === 0 ? 'delegate' : 'report',
-          from: 'main',
-          to: `sub-${step % 3}`,
-          stepIndex: step + 1,
-          status: 'completed',
-          summary: `sync ${step}`
-        }
+        { id: `ev-${step}`, kind: step % 2 === 0 ? 'delegate' : 'report', from: 'main', to: `sub-${step % 3}`, stepIndex: step + 1, status: 'completed', summary: `sync ${step}` }
       ]
     }
   });
@@ -1363,46 +1194,10 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
     executionTrace: {
       totalSpanSec: 18 + (step % 12),
       nodes: [
-        {
-          id: `u-${step}`,
-          category: 'user',
-          label: '用户输入',
-          turnIndex: 1,
-          startOffsetSec: 0,
-          durationSec: 0.4,
-          status: 'completed',
-          tokens: 600
-        },
-        {
-          id: `th-${step}`,
-          category: 'thinking',
-          label: '模型思考',
-          turnIndex: 1,
-          startOffsetSec: 0.4,
-          durationSec: 2.1,
-          status: 'completed',
-          tokens: 1200
-        },
-        {
-          id: `tl-${step}`,
-          category: 'tool',
-          label: 'read_file',
-          turnIndex: 1,
-          startOffsetSec: 2.5,
-          durationSec: 0.6,
-          status: step % 2 === 0 ? 'running' : 'completed',
-          tokens: 900
-        },
-        {
-          id: `as-${step}`,
-          category: 'assistant',
-          label: '助手输出',
-          turnIndex: 1,
-          startOffsetSec: 3.1,
-          durationSec: 1.8,
-          status: 'completed',
-          tokens: 1500
-        }
+        { id: `u-${step}`, category: 'user', label: '用户输入', turnIndex: 1, startOffsetSec: 0, durationSec: 0.4, status: 'completed', tokens: 600 },
+        { id: `th-${step}`, category: 'thinking', label: '模型思考', turnIndex: 1, startOffsetSec: 0.4, durationSec: 2.1, status: 'completed', tokens: 1200 },
+        { id: `tl-${step}`, category: 'tool', label: 'read_file', turnIndex: 1, startOffsetSec: 2.5, durationSec: 0.6, status: step % 2 === 0 ? 'running' : 'completed', tokens: 900 },
+        { id: `as-${step}`, category: 'assistant', label: '助手输出', turnIndex: 1, startOffsetSec: 3.1, durationSec: 1.8, status: 'completed', tokens: 1500 }
       ]
     },
     liveSignal: {
@@ -1439,14 +1234,8 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
       MutationObserver: env.AuditedMutationObserver,
       debounceMs: 80
     });
-    const collabHandle = collabSb.renderAgentCollabInto(collabHost, buildCollabPayload(0), {
-      lang: 'zh-CN',
-      active: true
-    });
-    const traceHandle = traceSb.renderExecutionTraceInto(traceHost, buildTracePayload(0), {
-      lang: 'zh-CN',
-      active: true
-    });
+    const collabHandle = collabSb.renderAgentCollabInto(collabHost, buildCollabPayload(0), { lang: 'zh-CN', active: true });
+    const traceHandle = traceSb.renderExecutionTraceInto(traceHost, buildTracePayload(0), { lang: 'zh-CN', active: true });
     env.flushRaf();
 
     for (let i = 1; i <= CYCLES; i += 1) {
@@ -1458,8 +1247,7 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
       kxObs.syncNow();
 
       collabHandle.update(buildCollabPayload(i), { lang: i % 3 === 0 ? 'en' : 'zh-CN' });
-      if (i % 4 === 0)
-        traceHandle.setView(traceHandle.getState().view === 'timeline' ? 'xray' : 'timeline');
+      if (i % 4 === 0) traceHandle.setView(traceHandle.getState().view === 'timeline' ? 'xray' : 'timeline');
       traceHandle.update(buildTracePayload(i), { lang: i % 3 === 0 ? 'en' : 'zh-CN' });
       env.flushRaf();
 
@@ -1467,17 +1255,9 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
       collabHandle.update(buildCollabPayload(i + 1000));
       traceHandle.update(buildTracePayload(i + 1000));
       kxObs.syncNow();
-      assert.equal(
-        env.activeIntervals.size,
-        0,
-        `长存活第 ${i} 轮 hidden 态严禁存在孤儿 setInterval`
-      );
+      assert.equal(env.activeIntervals.size, 0, `长存活第 ${i} 轮 hidden 态严禁存在孤儿 setInterval`);
       assert.equal(env.activeRafs.size, 0, `长存活第 ${i} 轮 hidden 态严禁存在挂起 rAF 堆积`);
-      assert.equal(
-        env.activeTimeouts.size,
-        0,
-        `长存活第 ${i} 轮 hidden 态严禁存在挂起 setTimeout 堆积`
-      );
+      assert.equal(env.activeTimeouts.size, 0, `长存活第 ${i} 轮 hidden 态严禁存在挂起 setTimeout 堆积`);
       assert.ok(
         env.doc.querySelectorAll(`[${kernelXrayMod.CHAT_BADGE_ATTR}="true"]`).length <= 1,
         `长存活第 ${i} 轮主聊天微副标不得重复堆积`
@@ -1486,11 +1266,7 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
       env.doc.setVisibility('visible');
       env.flushRaf();
       env.flushTimeouts();
-      assert.equal(
-        env.activeIntervals.size,
-        0,
-        `长存活第 ${i} 轮 visible 态严禁存在孤儿 setInterval`
-      );
+      assert.equal(env.activeIntervals.size, 0, `长存活第 ${i} 轮 visible 态严禁存在孤儿 setInterval`);
     }
 
     collabHandle.cleanup();
@@ -1509,10 +1285,7 @@ test('W10-C-4: agent-collab-hub / kernel-xray / execution-trace 连续 200 轮�
         MutationObserver: env.AuditedMutationObserver,
         debounceMs: 60
       });
-      const c = collabSb.renderAgentCollabInto(collabHost, buildCollabPayload(i), {
-        lang: 'zh-CN',
-        active: true
-      });
+      const c = collabSb.renderAgentCollabInto(collabHost, buildCollabPayload(i), { lang: 'zh-CN', active: true });
       const tr = traceSb.renderExecutionTraceInto(traceHost, buildTracePayload(i), {
         lang: 'zh-CN',
         active: true,
@@ -1553,29 +1326,13 @@ test('W10-C-5: colors / i18n / model-pricing / model-icons / asar-engine 有界 
       classList: { contains: () => false }
     };
     const sb = {
-      host: {
-        style: makeStyleProxy(new Map()),
-        setAttribute() {},
-        getAttribute: () => null,
-        removeAttribute() {}
-      },
+      host: { style: makeStyleProxy(new Map()), setAttribute() {}, getAttribute: () => null, removeAttribute() {} },
       state: { disposed: false },
       activeDisposers: new Set(),
       el: () => null,
       t: (k) => k,
       console,
-      Math,
-      Date,
-      Set,
-      Symbol,
-      Number,
-      String,
-      Array,
-      Object,
-      Boolean,
-      RegExp,
-      JSON,
-      Promise,
+      Math, Date, Set, Symbol, Number, String, Array, Object, Boolean, RegExp, JSON, Promise,
       Map: TrackedMap,
       setTimeout: () => 0,
       clearTimeout: () => {},
@@ -1583,11 +1340,7 @@ test('W10-C-5: colors / i18n / model-pricing / model-icons / asar-engine 有界 
       localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
       document: {
         documentElement: docEl,
-        body: {
-          style: makeStyleProxy(new Map()),
-          getAttribute: () => null,
-          classList: { contains: () => false }
-        },
+        body: { style: makeStyleProxy(new Map()), getAttribute: () => null, classList: { contains: () => false } },
         head: null,
         getElementById: () => null,
         querySelector: () => null,
@@ -1646,12 +1399,7 @@ this.__COLORS_API__ = {
       c.computeContrastRatio(hex, '#18181b');
       c.interpolateHex(hex, '#ffffff', (i % 100) / 100);
       c.solveContrastColor(hex, '#ffffff', ['#18181b'], 4.5);
-      c.computeAccentContrastTokens(hex, 'dark', {
-        bg: '#18181b',
-        fg: '#f4f4f5',
-        card: '#27272a',
-        popoverBg: '#1f1f23'
-      });
+      c.computeAccentContrastTokens(hex, 'dark', { bg: '#18181b', fg: '#f4f4f5', card: '#27272a', popoverBg: '#1f1f23' });
       c.poolDeriveLight(hex);
       c.buildPoolRampInput(hex);
     }
@@ -1669,10 +1417,7 @@ this.__COLORS_API__ = {
     ];
     for (const [name, limit] of expectedLimits) {
       const sz = c.caches[name].size;
-      assert.ok(
-        sz > 0 && sz <= limit,
-        `colors.js 缓存 ${name} 当前大小 ${sz} 必须严格 <= ${limit}`
-      );
+      assert.ok(sz > 0 && sz <= limit, `colors.js 缓存 ${name} 当前大小 ${sz} 必须严格 <= ${limit}`);
     }
   }
 
@@ -1683,24 +1428,9 @@ this.__COLORS_API__ = {
     for (const f of fs.readdirSync(localesDir).filter((x) => x.endsWith('.json'))) {
       bundles[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, f), 'utf8'));
     }
-    const patched = i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
-      JSON.stringify(bundles)
-    );
+    const patched = i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles));
     const sb = {
-      console,
-      Intl,
-      Map,
-      Set,
-      Symbol,
-      Object,
-      Array,
-      RegExp,
-      Math,
-      Number,
-      String,
-      Boolean,
-      JSON,
-      Date,
+      console, Intl, Map, Set, Symbol, Object, Array, RegExp, Math, Number, String, Boolean, JSON, Date,
       window: {},
       globalThis: {}
     };
@@ -1723,16 +1453,8 @@ this.__I18N_API__ = {
     for (let i = 0; i < STRESS_KEYS; i += 1) {
       i18n.isolateRtlCached(`الاستخدام ${i * 13} tokens · ${i % 100}%`, 'ar');
     }
-    assert.equal(
-      i18n.templateCache.size,
-      2048,
-      `i18n _i18nTemplateLru 必须严格封顶 2048，当前 ${i18n.templateCache.size}`
-    );
-    assert.equal(
-      i18n.rtlCache.size,
-      1024,
-      `i18n _i18nRtlLru 必须严格封顶 1024，当前 ${i18n.rtlCache.size}`
-    );
+    assert.equal(i18n.templateCache.size, 2048, `i18n _i18nTemplateLru 必须严格封顶 2048，当前 ${i18n.templateCache.size}`);
+    assert.equal(i18n.rtlCache.size, 1024, `i18n _i18nRtlLru 必须严格封顶 1024，当前 ${i18n.rtlCache.size}`);
   }
 
   {
@@ -1742,21 +1464,8 @@ this.__I18N_API__ = {
     const sb = {
       module: mod,
       exports: mod.exports,
-      require: (id) =>
-        id === 'node:crypto' ? require('node:crypto') : require(path.resolve(ROOT, 'lib', id)),
-      console,
-      Math,
-      Date,
-      Set,
-      Symbol,
-      Object,
-      Array,
-      RegExp,
-      Number,
-      String,
-      Boolean,
-      JSON,
-      Error,
+      require: (id) => (id === 'node:crypto' ? require('node:crypto') : require(path.resolve(ROOT, 'lib', id))),
+      console, Math, Date, Set, Symbol, Object, Array, RegExp, Number, String, Boolean, JSON, Error,
       Map: TrackedMap
     };
     sb.globalThis = sb;
@@ -1781,8 +1490,7 @@ this.__PRICING_CACHES__ = {
 
       const m1 = i % 1400;
       const m2 = m1 + 1 + (Math.floor(i / 1400) % 30);
-      const fmt = (m) =>
-        `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
       caches.windowsFn(`${fmt(m1)}-${fmt(m2)}`);
 
       pricing.index({
@@ -1807,10 +1515,7 @@ this.__PRICING_CACHES__ = {
     assert.equal(caches.indexCache.size, 32, 'model-pricing INDEX_CACHE 必须严格封顶 32');
 
     const maxLiveSize = Math.max(...createdMaps.map((m) => m.size));
-    assert.ok(
-      maxLiveSize <= 1024,
-      `model-pricing 所有内部 Map 实时尺寸必须 <= 1024，当前最大 ${maxLiveSize}`
-    );
+    assert.ok(maxLiveSize <= 1024, `model-pricing 所有内部 Map 实时尺寸必须 <= 1024，当前最大 ${maxLiveSize}`);
     assert.ok(
       createdMaps.some((m) => m.size === 1024),
       'model-pricing lookupLru 应满载至 1024 并稳定触发 LRU 淘汰'
@@ -1825,18 +1530,7 @@ this.__PRICING_CACHES__ = {
       module: mod,
       exports: mod.exports,
       require,
-      console,
-      Math,
-      Date,
-      Set,
-      Symbol,
-      Object,
-      Array,
-      RegExp,
-      Number,
-      String,
-      Boolean,
-      JSON,
+      console, Math, Date, Set, Symbol, Object, Array, RegExp, Number, String, Boolean, JSON,
       encodeURIComponent,
       Map: TrackedMap
     };
@@ -1847,20 +1541,7 @@ this.__PRICING_CACHES__ = {
     assert.equal(createdMaps.length, 4, 'model-icons.js 应精确初始化 4 个有界 LRU Map');
     const [stripMap, brandMap, svgMarkupMap, svgUriMap] = createdMaps;
 
-    const brands = [
-      'deepseek',
-      'claude',
-      'openai',
-      'gemini',
-      'grok',
-      'qwen',
-      'kimi',
-      'minimax',
-      'zhipu',
-      'mistral',
-      'meta',
-      'custom'
-    ];
+    const brands = ['deepseek', 'claude', 'openai', 'gemini', 'grok', 'qwen', 'kimi', 'minimax', 'zhipu', 'mistral', 'meta', 'custom'];
     for (let i = 0; i < STRESS_KEYS; i += 1) {
       icons.stripThinkingEffortSuffix(`Model-X-${i} (High)`);
       icons.resolveModelBrand({
@@ -1875,36 +1556,18 @@ this.__PRICING_CACHES__ = {
       icons.getBrandSvgDataUri(`brand-key-${i % 100}`, i % 2 === 0 ? 'dark' : 'light');
     }
 
-    assert.equal(
-      stripMap.size,
-      512,
-      `model-icons STRIP_SUFFIX_CACHE 必须封顶 512，当前 ${stripMap.size}`
-    );
-    assert.equal(
-      brandMap.size,
-      512,
-      `model-icons RESOLVE_BRAND_CACHE 必须封顶 512，当前 ${brandMap.size}`
-    );
-    assert.equal(
-      svgMarkupMap.size,
-      128,
-      `model-icons SVG_MARKUP_CACHE 必须封顶 128，当前 ${svgMarkupMap.size}`
-    );
-    assert.ok(
-      svgUriMap.size > 0 && svgUriMap.size <= 64,
-      `model-icons SVG_DATA_URI_CACHE 必须 <= 64，当前 ${svgUriMap.size}`
-    );
+    assert.equal(stripMap.size, 512, `model-icons STRIP_SUFFIX_CACHE 必须封顶 512，当前 ${stripMap.size}`);
+    assert.equal(brandMap.size, 512, `model-icons RESOLVE_BRAND_CACHE 必须封顶 512，当前 ${brandMap.size}`);
+    assert.equal(svgMarkupMap.size, 128, `model-icons SVG_MARKUP_CACHE 必须封顶 128，当前 ${svgMarkupMap.size}`);
+    assert.ok(svgUriMap.size > 0 && svgUriMap.size <= 64, `model-icons SVG_DATA_URI_CACHE 必须 <= 64，当前 ${svgUriMap.size}`);
   }
 
   {
-    const headerPayload = Buffer.from(
-      JSON.stringify({
-        files: {
-          'package.json': { size: 16, offset: '0' }
-        }
-      }),
-      'utf8'
-    );
+    const headerPayload = Buffer.from(JSON.stringify({
+      files: {
+        'package.json': { size: 16, offset: '0' }
+      }
+    }), 'utf8');
     const pad = (4 - (headerPayload.length % 4)) % 4;
     const aligned = headerPayload.length + pad;
     const fakeAsarBuf = Buffer.alloc(16 + aligned + 16);
@@ -1926,9 +1589,7 @@ this.__PRICING_CACHES__ = {
           ino: p.length
         };
       },
-      openSync() {
-        return nextFd++;
-      },
+      openSync() { return nextFd++; },
       readSync(_fd, buf, offset, length, position) {
         const end = Math.min(fakeAsarBuf.length, position + length);
         const copied = fakeAsarBuf.copy(buf, offset, position, end);
@@ -1947,16 +1608,8 @@ this.__PRICING_CACHES__ = {
     }
 
     const stats = asarEngine.getAsarHeaderCacheStats();
-    assert.equal(
-      stats.size,
-      asarEngine.ASAR_HEADER_CACHE_MAX,
-      `asarHeaderCache 必须严格封顶 ${asarEngine.ASAR_HEADER_CACHE_MAX}`
-    );
-    assert.equal(
-      stats.evictions,
-      STRESS_KEYS - asarEngine.ASAR_HEADER_CACHE_MAX,
-      '2,000 个差异归档必须触发 1,992 次 LRU 淘汰'
-    );
+    assert.equal(stats.size, asarEngine.ASAR_HEADER_CACHE_MAX, `asarHeaderCache 必须严格封顶 ${asarEngine.ASAR_HEADER_CACHE_MAX}`);
+    assert.equal(stats.evictions, STRESS_KEYS - asarEngine.ASAR_HEADER_CACHE_MAX, '2,000 个差异归档必须触发 1,992 次 LRU 淘汰');
     asarEngine.resetAsarHeaderCacheStats();
 
     const asarSrc = fs.readFileSync(path.join(ROOT, 'lib', 'asar-engine.js'), 'utf8');
@@ -1990,19 +1643,13 @@ this.__ASAR_EPOCHS_PROBE__ = { bumpAsarWriteEpoch, asarWriteEpochs };`,
     for (let i = 0; i < STRESS_KEYS; i += 1) {
       probe.bumpAsarWriteEpoch(`/virtual/epoch-${i}/app.asar`);
     }
-    assert.ok(
-      probe.asarWriteEpochs.size <= 64,
-      `asarWriteEpochs 尺寸必须 <= 64，当前 ${probe.asarWriteEpochs.size}`
-    );
+    assert.ok(probe.asarWriteEpochs.size <= 64, `asarWriteEpochs 尺寸必须 <= 64，当前 ${probe.asarWriteEpochs.size}`);
   }
 });
 
 test('W10-C-6: 全套 200 轮压力门禁总耗时 <= 5000ms 且严禁包含永久禁用词', () => {
   const elapsedMs = performance.now() - SUITE_START_MS;
-  assert.ok(
-    elapsedMs <= 5000,
-    `全套 200 轮压力门禁总耗时 ${elapsedMs.toFixed(1)}ms 超过 5000ms 红线`
-  );
+  assert.ok(elapsedMs <= 5000, `全套 200 轮压力门禁总耗时 ${elapsedMs.toFixed(1)}ms 超过 5000ms 红线`);
 
   const forbiddenRe = new RegExp(
     `${String.fromCharCode(0x9a7e, 0x9a76, 0x8231)}|cock${String.fromCharCode(0x70)}it|${String.fromCharCode(0x5723, 0x8bde)}`,

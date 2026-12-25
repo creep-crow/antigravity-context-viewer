@@ -203,25 +203,18 @@ test('private HTTP requires opt-in and cannot enable public HTTP', () => {
   c.providers[0].baseUrl = 'http://example.org/v1';
   assert.throws(() => createModels(c));
 });
-test('assigns free slots without recycling disabled models or changing existing identities', (t) => {
-  const fs = require('node:fs'),
-    path = require('node:path');
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'cv-auto-'));
-  t.after(() => fs.rmSync(dir, { recursive: true }));
-  const file = path.join(dir, 'models.json');
-  const { saveConfig } = require('../lib/custom-models');
-  const c = config('https://example.org/v1');
-  c.providers[0].models = [{ id: 'a' }, { id: 'b', slot: 1650, enabled: false }];
-  const result = saveConfig(c, file);
-  assert.deepEqual(
-    result.providers[0].models.map((m) => m.slot),
-    [1649, 1650]
-  );
-  result.providers[0].models.unshift({ id: 'c' });
-  assert.deepEqual(
-    saveConfig(result, file).providers[0].models.map((m) => m.slot),
-    [1648, 1649, 1650]
-  );
+test('assigns free slots without recycling disabled models or changing existing identities', t=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cv-auto-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true}));
+ const file=path.join(dir,'models.json');
+ const {saveConfig}=require('../lib/custom-models');
+ const c=config('https://example.org/v1');
+ c.providers[0].models=[{id:'a'}, {id:'b',slot:1650,enabled:false}];
+ const result=saveConfig(c,file);
+ assert.deepEqual(result.providers[0].models.map(m=>m.slot),[1649,1650]);
+ result.providers[0].models.unshift({id:'c'});
+ assert.deepEqual(saveConfig(result,file).providers[0].models.map(m=>m.slot),[1648,1649,1650]);
 });
 test('shared proxy updates validated custom model snapshot without rebuilding the process', () => {
   const { createCloudCodeContextProxy } = require('../lib/cloudcode-proxy');
@@ -229,15 +222,10 @@ test('shared proxy updates validated custom model snapshot without rebuilding th
   assert.equal(proxy.getStatus().customModels.length, 0);
   const config = {
     enabled: true,
-    providers: [
-      {
-        id: 'live',
-        protocol: 'responses',
-        baseUrl: 'https://example.org/v1',
-        apiKey: 'secret',
-        models: [{ id: 'live-model', slot: 1599, enabled: true }]
-      }
-    ]
+    providers: [{
+      id: 'live', protocol: 'responses', baseUrl: 'https://example.org/v1', apiKey: 'secret',
+      models: [{ id: 'live-model', slot: 1599, enabled: true }]
+    }]
   };
   const status = proxy.updateCustomModels(config);
   assert.equal(status.length, 1);
@@ -268,32 +256,19 @@ test('generation status isolates concurrent requests, errors and cancellations',
   const server = http.createServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => {
-    server.close();
-    server.closeAllConnections();
-  });
+  t.after(() => { server.close(); server.closeAllConnections(); });
   const models = createModels(config('http://127.0.0.1:' + server.address().port + '/v1'));
   const status = () => models.status()[0];
   async function start() {
-    const req = require('node:stream').Readable.from([
-      Buffer.from(
-        JSON.stringify({
-          modelId: 2610,
-          request: { contents: [{ role: 'user', parts: [{ text: 'private-input' }] }] }
-        })
-      )
-    ]);
+    const req = require('node:stream').Readable.from([Buffer.from(JSON.stringify({
+      modelId: 2610, request: { contents: [{ role: 'user', parts: [{ text: 'private-input' }] }] }
+    }))]);
     req.headers = {};
     const res = new (require('node:stream').PassThrough)();
     res.writeHead = () => {};
     res.resume();
     const incoming = once(server, 'request');
-    const done = models.route(
-      req,
-      res,
-      new URL('http://localhost/v1internal:streamGenerateContent'),
-      () => undefined
-    );
+    const done = models.route(req, res, new URL('http://localhost/v1internal:streamGenerateContent'), () => undefined);
     const [request, provider] = await incoming;
     request.resume();
     assert.equal(status().lastAttempt.state, 'pending');
@@ -302,15 +277,12 @@ test('generation status isolates concurrent requests, errors and cancellations',
   }
   const success = async (run) => {
     run.provider.writeHead(200, { 'content-type': 'text/event-stream' });
-    run.provider.end(
-      'data: {"type":"response.completed","response":{"usage":{"input_tokens":12}}}\n\n'
-    );
+    run.provider.end('data: {"type":"response.completed","response":{"usage":{"input_tokens":12}}}\n\n');
     await run.done;
   };
   await success(await start());
   assert.equal(status().usage.promptTokenCount, 12);
-  const slow = await start(),
-    failed = await start();
+  const slow = await start(), failed = await start();
   failed.provider.writeHead(404);
   failed.provider.end('private-error');
   await assert.rejects(failed.done, /Provider rejected/);
@@ -354,24 +326,15 @@ test('DeepSeek V4 keeps effort consistent and normalizes only schema positions',
   const literal = { type: 'STRING', minLength: '1' };
   const body = {
     contents: [{ role: 'model', parts: [{ text: 'ok' }] }],
-    tools: [
-      {
-        functionDeclarations: [
-          { name: 'empty', parameters: { type: 6 } },
-          {
-            name: 'example',
-            parameters: {},
-            parametersJsonSchema: {
-              type: 'OBJECT',
-              properties: {
-                type: { type: ['STRING', 7, 0], minLength: '1', default: literal },
-                other: { type: 'TYPE_UNSPECIFIED', maxLength: '9007199254740993' }
-              }
-            }
-          }
-        ]
-      }
-    ]
+    tools: [{ functionDeclarations: [
+      { name: 'empty', parameters: { type: 6 } },
+      { name: 'example', parameters: {}, parametersJsonSchema: {
+        type: 'OBJECT', properties: {
+          type: { type: ['STRING', 7, 0], minLength: '1', default: literal },
+          other: { type: 'TYPE_UNSPECIFIED', maxLength: '9007199254740993' }
+        }
+      } }
+    ] }]
   };
   const out = payload(m, body, true);
   assert.equal(out.thinking.type, 'enabled');
@@ -390,11 +353,7 @@ test('DeepSeek V4 keeps effort consistent and normalizes only schema positions',
 });
 
 test('DeepSeek Flash alias maps intermediate effort levels', () => {
-  for (const [effort, expected] of [
-    ['medium', 'high'],
-    ['high', 'high'],
-    ['xhigh', 'high']
-  ]) {
+  for (const [effort, expected] of [['medium','high'], ['high','high'], ['xhigh','high']]) {
     const req = payload({ protocol: 'deepseek', id: 'deepseek-flash', effort }, {}, true);
     assert.equal(req.thinking.type, 'enabled');
     assert.equal(req.reasoning_effort, expected);
@@ -413,205 +372,151 @@ test('native role picker preserves native IDs and isolates each role across refr
   for (const snapshot of [native, merged, native]) {
     assert.equal(JSON.stringify(parse(JSON.stringify(snapshot))), JSON.stringify(merged));
   }
-  for (const data of [
-    { ...native, other: 1 },
-    { ...native, executors: [null] },
-    { nested: native }
-  ])
+  for (const data of [{ ...native, other: 1 }, { ...native, executors: [null] }, { nested: native }])
     assert.equal(JSON.stringify(parse(JSON.stringify(data))), JSON.stringify(data));
   assert.equal(JSON.stringify(parse(JSON.stringify(native), (_, v) => v)), JSON.stringify(native));
   assert.throws(() => parse('{'));
 });
 
-test('native effort families keep stable slots, role IDs and vision flags', (t) => {
+test('native effort families keep stable slots, role IDs and vision flags', t => {
   const fs = require('node:fs');
   const dir = fs.mkdtempSync(require('node:os').tmpdir() + '/cv-effort-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = dir + '/config.json';
   const { readConfig, saveConfig } = require('../lib/custom-models');
   const conf = config('https://example.org/v1');
-  conf.providers[0].models = [
-    { ...model, effort: 'high', vision: true, levels: ['high', 'low', 'xhigh'] }
-  ];
+  conf.providers[0].models = [{ ...model, effort: 'high', vision: true, levels: ['high','low','xhigh'] }];
   const panel = saveConfig(conf, file);
   const c = createModels(readConfig(file));
   const d = JSON.parse(c.rewrite('{"models":{}}', false));
   const family = Object.keys(d.groupedModels)[0];
   assert.equal(c.select({ model: family }).slot, 1610);
   assert.equal(d.groupedModels[family].defaultThinkingSuffix, 'high');
-  assert.deepEqual(
-    d.groupedModels[family].supportedThinkingLevels.map((x) => x.thinkingSuffix),
-    ['low', 'high', 'xhigh']
-  );
+  assert.deepEqual(d.groupedModels[family].supportedThinkingLevels.map(x=>x.thinkingSuffix), ['low','high','xhigh']);
   const low = d.models[family + '-low'];
   assert.equal(low.thinkingLevel, 1);
   assert.equal(low.supportedMimeTypes['image/png'], true);
-  assert.equal(c.select({ model: low.model }).effort, 'low');
-  const input = {
-    flags: [
-      { name: 'orchestrator-model-roles', stringValue: '{"orchestrators":[],"executors":[]}' }
-    ]
-  };
-  assert.deepEqual(
-    JSON.parse(JSON.parse(c.rewrite(JSON.stringify(input), true)).flags[0].stringValue)
-      .orchestrators,
-    [family]
-  );
+  assert.equal(c.select({model:low.model}).effort, 'low');
+  const input = { flags: [{name:'orchestrator-model-roles',stringValue:'{"orchestrators":[],"executors":[]}'}] };
+  assert.deepEqual(JSON.parse(JSON.parse(c.rewrite(JSON.stringify(input), true)).flags[0].stringValue).orchestrators,[family]);
   panel.providers[0].models[0].effort = 'low';
   saveConfig(panel, file);
   const next = createModels(readConfig(file));
-  assert.equal(next.select({ model: family }).placeholder, low.model);
-  assert.equal(next.select({ model: 'MODEL_PLACEHOLDER_M1610' }).effort, 'high');
+  assert.equal(next.select({model:family}).placeholder,low.model);
+  assert.equal(next.select({model:'MODEL_PLACEHOLDER_M1610'}).effort,'high');
 });
 
 test('image and tool controls apply to each transport', () => {
-  const image = { inlineData: { mimeType: 'image/png', data: 'YWJj' } };
-  const body = {
-    contents: [{ role: 'user', parts: [image] }],
-    tools: [{ functionDeclarations: [{ name: 'probe' }] }]
-  };
-  for (const protocol of ['responses', 'deepseek', 'chat', 'claude']) {
-    const m = { id: 'demo', protocol, vision: true, tools: false, effort: 'high' };
-    const req = payload(m, body, true);
-    assert.equal(req.tools, undefined);
+  const image = { inlineData: { mimeType:'image/png', data:'YWJj' } };
+  const body = { contents:[{role:'user',parts:[image]}],tools:[{functionDeclarations:[{name:'probe'}]}] };
+  for (const protocol of ['responses','deepseek','chat','claude']) {
+    const m = {id:'demo',protocol,vision:true,tools:false,effort:'high'};
+    const req = payload(m,body,true);
+    assert.equal(req.tools,undefined);
     const item = (req.input || req.messages)[0].content[0];
     if (protocol === 'claude') {
-      assert.equal(item.source.data, 'YWJj');
-      assert.equal(req.output_config.effort, 'high');
-    } else assert.equal(item.image_url.url || item.image_url, 'data:image/png;base64,YWJj');
-    assert.throws(() => payload({ ...m, vision: false }, body, true), /Unsupported media/);
+      assert.equal(item.source.data,'YWJj');
+      assert.equal(req.output_config.effort,'high');
+    } else assert.equal(item.image_url.url || item.image_url,'data:image/png;base64,YWJj');
+    assert.throws(()=>payload({...m,vision:false},body,true), /Unsupported media/);
   }
 });
 
-test('provider presets, editable names and same-origin OpenAI protocol switch', (t) => {
-  const { presets } = require('../lib/provider-catalog');
-  const { saveConfig, readConfig } = require('../lib/custom-models');
-  const fs = require('node:fs'),
-    dir = fs.mkdtempSync(require('node:os').tmpdir() + '/providers-');
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const path = dir + '/models.json';
-  const saved = saveConfig(
-    {
-      enabled: true,
-      providers: presets.map((p) => ({ ...p, id: p.preset, apiKey: 'test-provider' }))
-    },
-    path
-  );
-  assert.equal(saved.providers.length, 3);
-  assert.equal(JSON.stringify(saved).includes('test-provider'), false);
-  const p = saved.providers[0];
-  p.protocol = 'chat';
-  p.name = '我的模型';
-  saveConfig(saved, path);
-  const stored = readConfig(path);
-  assert.equal(stored.providers[0].name, p.name);
-  const selected = createModels(stored).select({ model: 'MODEL_PLACEHOLDER_M' + p.models[0].slot });
-  assert.equal(selected.url.pathname, '/v1/chat/completions');
-  assert.ok(payload(selected, {}, false).max_completion_tokens);
-  p.baseUrl = 'https://another.example/v1';
-  assert.throws(() => saveConfig(saved, path));
+test('provider presets, editable names and same-origin OpenAI protocol switch', t => {
+  const {presets} = require('../lib/provider-catalog');
+  const {saveConfig, readConfig}=require('../lib/custom-models');
+  const fs=require('node:fs'), dir=fs.mkdtempSync(require('node:os').tmpdir()+'/providers-');
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const path=dir+'/models.json';
+  const saved=saveConfig({enabled:true,providers:presets.map(p=>({...p,id:p.preset,apiKey:'test-provider'}))},path);
+  assert.equal(saved.providers.length,3);
+  assert.equal(JSON.stringify(saved).includes('test-provider'),false);
+  const p=saved.providers[0];
+  p.protocol='chat';
+  p.name='我的模型';
+  saveConfig(saved,path);
+  const stored=readConfig(path);
+  assert.equal(stored.providers[0].name,p.name);
+  const selected=createModels(stored).select({model:'MODEL_PLACEHOLDER_M'+p.models[0].slot});
+  assert.equal(selected.url.pathname,'/v1/chat/completions');
+  assert.ok(payload(selected,{},false).max_completion_tokens);
+  p.baseUrl='https://another.example/v1';
+  assert.throws(()=>saveConfig(saved,path));
 });
 
-test('detection reads metadata only, prioritizes endpoint limits and refuses redirects', async (t) => {
-  const { detect } = require('../lib/provider-catalog');
-  let requests = 0;
-  const server = http.createServer((req, res) => {
+test('detection reads metadata only, prioritizes endpoint limits and refuses redirects', async t=>{
+  const {detect}=require('../lib/provider-catalog');
+  let requests=0;
+  const server=http.createServer((req,res)=>{
     requests++;
-    assert.equal(req.method, 'GET');
-    assert.equal(req.headers.authorization, 'Bearer demo-provider');
-    if (req.url === '/redirect/models') return res.writeHead(302, { location: '/v1/models' }).end();
-    assert.equal(req.url, '/v1/models');
-    res.end(
-      JSON.stringify({
-        data: [
-          { id: 'deepseek-flash', context_window: 8192, supports_vision: false },
-          {
-            id: 'local',
-            capabilities: { image_input: { supported: true } },
-            supported_parameters: ['tools'],
-            max_output_tokens: 512
-          }
-        ]
-      })
-    );
+    assert.equal(req.method,'GET');
+    assert.equal(req.headers.authorization,'Bearer demo-provider');
+    if(req.url==='/redirect/models')return res.writeHead(302,{location:'/v1/models'}).end();
+    assert.equal(req.url,'/v1/models');
+    res.end(JSON.stringify({data:[{id:'deepseek-flash',context_window:8192,supports_vision:false},
+      {id:'local',capabilities:{image_input:{supported:true}},supported_parameters:['tools'],max_output_tokens:512}]}));
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => {
-    server.close();
-    server.closeAllConnections();
-  });
-  const base = 'http://127.0.0.1:' + server.address().port;
-  const p = config(base + '/v1').providers[0];
-  const rows = await detect(p, '/unused-cv-test');
-  assert.equal(rows[0].model.context, 8192);
-  assert.equal(rows[0].model.vision, false);
-  assert.equal(rows[1].model.tools, true);
-  assert.equal(rows[1].model.output, 512);
-  await assert.rejects(detect({ ...p, baseUrl: base + '/redirect' }, '/unused-cv-test'), /302/);
-  assert.equal(requests, 2);
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections();});
+  const base='http://127.0.0.1:'+server.address().port;
+  const p=config(base+'/v1').providers[0];
+  const rows=await detect(p,'/unused-cv-test');
+  assert.equal(rows[0].model.context,8192);
+  assert.equal(rows[0].model.vision,false);
+  assert.equal(rows[1].model.tools,true);
+  assert.equal(rows[1].model.output,512);
+  await assert.rejects(detect({...p,baseUrl:base+'/redirect'},'/unused-cv-test'),/302/);
+  assert.equal(requests,2);
 });
 
-test('cc-switch model limits, thinking variants and GPT detection cap', () => {
-  const { derive } = require('../lib/provider-catalog');
-  const get = (id) => derive(id).model;
-  assert.equal(derive({ id: 'gpt-6.3-astra', context_window: 1050000 }).model.context, 272000);
-  assert.equal(derive({ id: 'gpt-6.3-astra', context_window: 64000 }).model.context, 64000);
-  assert.equal(get('gpt-6.3-astra').levels.includes('none'), false);
+test('cc-switch model limits, thinking variants and GPT detection cap',()=>{
+  const {derive}=require('../lib/provider-catalog');
+  const get=id=>derive(id).model;
+  assert.equal(derive({id:'gpt-6.3-astra',context_window:1050000}).model.context,272000);
+  assert.equal(derive({id:'gpt-6.3-astra',context_window:64000}).model.context,64000);
+  assert.equal(get('gpt-6.3-astra').levels.includes('none'),false);
   assert.ok(get('gpt-6.2-sol').levels.includes('none'));
-  assert.equal(get('gpt-5.3-codex-spark').context, 128000);
-  assert.equal(get('gpt-image-1').context, undefined);
-  assert.equal(get('deepseek-v4-pro').vision, false);
-  assert.equal(get('deepseek-flash').output, 384000);
-  assert.equal(get('claude-opus-4-6').effort, 'max');
-  assert.deepEqual(get('claude-haiku-5-5').levels, []);
+  assert.equal(get('gpt-5.3-codex-spark').context,128000);
+  assert.equal(get('gpt-image-1').context,undefined);
+  assert.equal(get('deepseek-v4-pro').vision,false);
+  assert.equal(get('deepseek-flash').output,384000);
+  assert.equal(get('claude-opus-4-6').effort,'max');
+  assert.deepEqual(get('claude-haiku-5-5').levels,[]);
 });
 
-test('DeepSeek uses compatible routes and preserves disabled thinking across protocols', () => {
-  const { bases } = require('../lib/provider-catalog').presets.find((p) => p.preset === 'deepseek');
-  for (const [protocol, path] of Object.entries({
-    chat: '/v1/chat/completions',
-    responses: '/responses',
-    claude: '/anthropic/v1/messages'
-  })) {
-    const c = config(bases[protocol], protocol);
-    const m = createModels(c).select({ modelId: 2610 });
-    assert.equal(m.url.pathname, path);
-    for (const [effort, value] of [
-      ['minimal', 'low'],
-      ['xhigh', 'high'],
-      ['ultra', 'max']
-    ]) {
-      const req = payload({ ...m, effort }, {}, true);
-      assert.equal(
-        req.reasoning?.effort ?? req.output_config?.effort ?? req.reasoning_effort,
-        value
-      );
-      const off = payload({ ...m, effort, thinking: false }, {}, true);
-      assert.equal(off.thinking.type, 'disabled');
-      assert.equal(off.reasoning ?? off.output_config ?? off.reasoning_effort, undefined);
+test('DeepSeek uses compatible routes and preserves disabled thinking across protocols',()=>{
+  const {bases}=require('../lib/provider-catalog').presets.find(p=>p.preset==='deepseek');
+  for(const [protocol,path] of Object.entries({chat:'/v1/chat/completions',responses:'/responses',claude:'/anthropic/v1/messages'})){
+    const c=config(bases[protocol],protocol);
+    const m=createModels(c).select({modelId:2610});
+    assert.equal(m.url.pathname,path);
+    for(const [effort,value] of [['minimal','low'],['xhigh','high'],['ultra','max']]){
+      const req=payload({...m,effort},{},true);
+      assert.equal(req.reasoning?.effort??req.output_config?.effort??req.reasoning_effort,value);
+      const off=payload({...m,effort,thinking:false},{},true);
+      assert.equal(off.thinking.type,'disabled');
+      assert.equal(off.reasoning??off.output_config??off.reasoning_effort,undefined);
     }
   }
 });
 
-test('explicit removal retires model and reasoning slots and allows empty providers', (t) => {
-  const { saveConfig, readConfig } = require('../lib/custom-models');
-  const fs = require('node:fs'),
-    dir = fs.mkdtempSync(require('node:os').tmpdir() + '/cv-remove-');
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const file = dir + '/models.json',
-    c = config('https://example.org');
-  c.providers[0].models = [{ id: 'old', effort: 'high', levels: ['low', 'high'] }];
-  const ui = saveConfig(c, file);
-  const { slot, id } = ui.providers[0].models.pop();
-  assert.throws(() => saveConfig(ui, file));
-  ui.removed = [{ provider: 'example', id, slot }];
-  const empty = saveConfig(ui, file);
-  assert.equal(empty.providers[0].models.length, 0);
-  assert.equal(readConfig(file).retiredSlots.length, 2);
-  empty.providers[0].models.push({ id: 'new' });
-  assert.equal(saveConfig(empty, file).providers[0].models[0].slot, 1648);
-  assert.throws(() => saveConfig(ui, file));
+test('explicit removal retires model and reasoning slots and allows empty providers',t=>{
+  const {saveConfig,readConfig}=require('../lib/custom-models');
+  const fs=require('node:fs'),dir=fs.mkdtempSync(require('node:os').tmpdir()+'/cv-remove-');
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=dir+'/models.json', c=config('https://example.org');
+  c.providers[0].models=[{id:'old',effort:'high',levels:['low','high']}];
+  const ui=saveConfig(c,file);
+  const {slot,id}=ui.providers[0].models.pop();
+  assert.throws(()=>saveConfig(ui,file));
+  ui.removed=[{provider:'example',id,slot}];
+  const empty=saveConfig(ui,file);
+  assert.equal(empty.providers[0].models.length,0);
+  assert.equal(readConfig(file).retiredSlots.length,2);
+  empty.providers[0].models.push({id:'new'});
+  assert.equal(saveConfig(empty,file).providers[0].models[0].slot,1648);
+  assert.throws(()=>saveConfig(ui,file));
 });
 
 test('listExperiments rewrite disables use-aicode-mendel so periodic Mendel refreshes keep custom roles', () => {
@@ -621,10 +526,7 @@ test('listExperiments rewrite disables use-aicode-mendel so periodic Mendel refr
   const cm = createModels(c);
   const raw = JSON.stringify({
     flags: [
-      {
-        name: 'orchestrator-model-roles',
-        stringValue: JSON.stringify({ orchestrators: ['native-o'], executors: ['native-e'] })
-      },
+      { name: 'orchestrator-model-roles', stringValue: JSON.stringify({ orchestrators: ['native-o'], executors: ['native-e'] }) },
       { name: 'use-aicode-mendel', boolValue: true },
       { keyString: 'shadow-call-aicode-mendel', bool_value: true },
       { name: 'unrelated-flag', boolValue: true }
@@ -635,16 +537,8 @@ test('listExperiments rewrite disables use-aicode-mendel so periodic Mendel refr
   const rolesDoc = JSON.parse(byName('orchestrator-model-roles').stringValue);
   assert.ok(rolesDoc.orchestrators.length === 2, 'custom orchestrator should be appended');
   assert.ok(rolesDoc.executors.length === 2, 'custom executor should be appended');
-  assert.equal(
-    byName('use-aicode-mendel').boolValue,
-    false,
-    'use-aicode-mendel must be forced false'
-  );
-  assert.equal(
-    byName('shadow-call-aicode-mendel').bool_value,
-    false,
-    'shadow-call-aicode-mendel must be forced false'
-  );
+  assert.equal(byName('use-aicode-mendel').boolValue, false, 'use-aicode-mendel must be forced false');
+  assert.equal(byName('shadow-call-aicode-mendel').bool_value, false, 'shadow-call-aicode-mendel must be forced false');
   assert.equal(byName('unrelated-flag').boolValue, true, 'unrelated flags must remain untouched');
 });
 
@@ -660,27 +554,23 @@ test('CloudCode proxy rejects non-loopback Host, browser Origin/Sec-Fetch-Site, 
       return;
     }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        status: 'completed',
-        output: [{ type: 'message', content: [{ text: 'ok' }] }]
-      })
-    );
+    res.end(JSON.stringify({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ text: 'ok' }] }]
+    }));
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port;
   const cfg = {
     enabled: true,
-    providers: [
-      {
-        baseUrl: base + '/v1',
-        protocol: 'responses',
-        id: 'example',
-        apiKey: 'secret-provider-key',
-        models: [{ slot: 1650, id: 'demo', roles: ['orchestrator'] }]
-      }
-    ]
+    providers: [{
+      baseUrl: base + '/v1',
+      protocol: 'responses',
+      id: 'example',
+      apiKey: 'secret-provider-key',
+      models: [{ slot: 1650, id: 'demo', roles: ['orchestrator'] }]
+    }]
   };
   const proxy = createCloudCodeContextProxy({
     allowLoopbackUpstreamForTest: true,
@@ -704,12 +594,7 @@ test('CloudCode proxy rejects non-loopback Host, browser Origin/Sec-Fetch-Site, 
     request: { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }
   });
 
-  const sendRaw = ({
-    method = 'POST',
-    path = '/v1internal:generateContent',
-    headers = {},
-    body = payloadStr
-  }) =>
+  const sendRaw = ({ method = 'POST', path = '/v1internal:generateContent', headers = {}, body = payloadStr }) =>
     new Promise((resolve, reject) => {
       const req = http.request(
         { host: '127.0.0.1', port: Number(proxyPort), method, path, headers },

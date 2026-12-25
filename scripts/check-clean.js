@@ -20,24 +20,8 @@ const SKIP_DIRS = new Set([
 ]);
 
 const TEXT_EXTENSIONS = new Set([
-  '.js',
-  '.mjs',
-  '.cjs',
-  '.json',
-  '.md',
-  '.bat',
-  '.cmd',
-  '.ps1',
-  '.sh',
-  '.py',
-  '.css',
-  '.html',
-  '.cs',
-  '.yml',
-  '.yaml',
-  '.txt',
-  '.rs',
-  '.toml'
+  '.js', '.mjs', '.cjs', '.json', '.md', '.bat', '.cmd', '.ps1', '.sh',
+  '.py', '.css', '.html', '.cs', '.yml', '.yaml', '.txt', '.rs', '.toml'
 ]);
 
 const CLI_OUTPUT_FILES = new Set([
@@ -86,29 +70,25 @@ const BLOCKING_RULES = [
   {
     id: 'local-absolute-path',
     label: '本机个人绝对路径',
-    regex:
-      /(?:[A-Za-z]:\\(?:Users\\elvis|AI_plugin|AntigravityContextMeter|Downloads)|\/Users\/elvis)/gi,
+    regex: /(?:[A-Za-z]:\\(?:Users\\elvis|AI_plugin|AntigravityContextMeter|Downloads)|\/Users\/elvis)/gi,
     scope: 'all'
   },
   {
     id: 'personal-account-email',
     label: '个人真实邮箱或账号',
-    regex:
-      /(?:1213811112222elvis|elvisbeiyong123|elvisnanisbest|jpchen0319|qq2049323189)(?:@gmail\.com)?/gi,
+    regex: /(?:1213811112222elvis|elvisbeiyong123|elvisnanisbest|jpchen0319|qq2049323189)(?:@gmail\.com)?/gi,
     scope: 'all'
   },
   {
     id: 'cli-bracket-or-emoji-tag',
     label: '命令行诊断方括号标签或前缀 emoji',
-    regex:
-      /\[(?:ELV-\d+[^\]]*|[^\]]*诊断|自愈[^\]]*|Watch|Installation|Restore|Packaging|Failure-Rollback|Fatal Rollback Error|macOS 预检|构建成功)\]|(?:console\.(?:log|warn|error|info)\s*\(\s*['"`]\s*[🚀✅❌⚠️🔧🔍📦🛠🎉✨🔥💡⚡🛡️📌🔄🧹🎯👉🚨ℹ️🪟🇨🇳⚪🟢🟡🔴⏳⏸️🗑️🔎📁🌐💻👋🩹])/g,
+    regex: /\[(?:ELV-\d+[^\]]*|[^\]]*诊断|自愈[^\]]*|Watch|Installation|Restore|Packaging|Failure-Rollback|Fatal Rollback Error|macOS 预检|构建成功)\]|(?:console\.(?:log|warn|error|info)\s*\(\s*['"`]\s*[🚀✅❌⚠️🔧🔍📦🛠🎉✨🔥💡⚡🛡️📌🔄🧹🎯👉🚨ℹ️🪟🇨🇳⚪🟢🟡🔴⏳⏸️🗑️🔎📁🌐💻👋🩹])/g,
     scope: 'cli'
   },
   {
     id: 'user-visible-exaggeration',
     label: '用户可见文案中的绝对化或夸张用语',
-    regex:
-      /(?:绝不|严禁|彻底|精准|完美|强力|一键搞定|零(?:遗漏|开销|回归|闪烁|阻塞|延迟|卡顿|误差|侵入|入侵|依赖|相依|感知|风险|冲突|损耗|失败|丢失|污染|泄漏|泄露|漂移|抖动|中断|报错|改盘|改\s*app\.asar|工具开销))/g,
+    regex: /(?:绝不|严禁|彻底|精准|完美|强力|一键搞定|零(?:遗漏|开销|回归|闪烁|阻塞|延迟|卡顿|误差|侵入|入侵|依赖|相依|感知|风险|冲突|损耗|失败|丢失|污染|泄漏|泄露|漂移|抖动|中断|报错|改盘|改\s*app\.asar|工具开销))/g,
     scope: 'visible'
   },
   {
@@ -120,15 +100,13 @@ const BLOCKING_RULES = [
   {
     id: 'external-reference-trace',
     label: '外部同类项目或参考实现残留',
-    regex:
-      /(?:QuotaPoolsWidget|computeQuotaPaceInfo|antigravity-usage-monitor|Antigravity-Manager|沿用参考|参考实现|1:1\s*复刻|Codex\s*录屏)/gi,
+    regex: /(?:QuotaPoolsWidget|computeQuotaPaceInfo|antigravity-usage-monitor|Antigravity-Manager|沿用参考|参考实现|1:1\s*复刻|Codex\s*录屏)/gi,
     scope: 'all'
   },
   {
     id: 'release-notes-internal-terms',
     label: 'RELEASE_NOTES.md 中的内部实现名词',
-    regex:
-      /(?:限速关卡|单测|computeUnifiedDisplaySpeed|runWithFeedback|syncQuotaFromHost|directBackupAccountQuotaQueryEnabled)/g,
+    regex: /(?:限速关卡|单测|computeUnifiedDisplaySpeed|runWithFeedback|syncQuotaFromHost|directBackupAccountQuotaQueryEnabled)/g,
     scope: 'release_notes'
   }
 ];
@@ -137,17 +115,14 @@ const ADVISORY_RULES = [
   {
     id: 'comment-absolute-words',
     label: '注释中的绝对化或禁止类AI用语',
-    regex:
-      /(?:绝不|严禁|禁止|彻底|精准|全面|完美|强力|一键搞定|绝对(?!定位|路径|阈值|时间|值|时刻|坐|像素|偏移|宽度|高度|地址|URL|重置)|零(?:遗漏|开销|回归|闪烁|阻塞|延迟|卡顿|误差|侵入|依赖|感知|风险|冲突|损耗|失败|丢失|污染|泄漏|泄露|漂移|抖动|中断|报错|固定坐标|残留|裁切|重叠))/g
+    regex: /(?:绝不|严禁|禁止|彻底|精准|全面|完美|强力|一键搞定|绝对(?!定位|路径|阈值|时间|值|时刻|坐|像素|偏移|宽度|高度|地址|URL|重置)|零(?:遗漏|开销|回归|闪烁|阻塞|延迟|卡顿|误差|侵入|依赖|感知|风险|冲突|损耗|失败|丢失|污染|泄漏|泄露|漂移|抖动|中断|报错|固定坐标|残留|裁切|重叠))/g
   }
 ];
 
 function loadWhitelist() {
   const raw = JSON.parse(fs.readFileSync(WHITELIST_PATH, 'utf8'));
-  const fileSet = new Set(
-    (raw.fileAllowlist || []).map((e) => String(e.path || '').replace(/\\/g, '/'))
-  );
-  const patterns = (raw.patternAllowlist || []).map((e) => ({
+  const fileSet = new Set((raw.fileAllowlist || []).map(e => String(e.path || '').replace(/\\/g, '/')));
+  const patterns = (raw.patternAllowlist || []).map(e => ({
     id: e.id,
     reason: e.reason,
     regex: new RegExp(e.regex, 'gi')
@@ -166,12 +141,7 @@ function stripWhitelistedSegments(line, patterns) {
 
 function isCommentOnlyLine(trimmed, ext) {
   if (ext === '.js' || ext === '.mjs' || ext === '.cjs' || ext === '.cs' || ext === '.css') {
-    return (
-      trimmed.startsWith('//') ||
-      trimmed.startsWith('/*') ||
-      trimmed.startsWith('*') ||
-      trimmed.startsWith('*/')
-    );
+    return trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('*/');
   }
   if (ext === '.py' || ext === '.sh') {
     return trimmed.startsWith('#');
@@ -187,10 +157,7 @@ function stripInlineJsComment(line) {
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (inStr) {
-      if (ch === '\\') {
-        i++;
-        continue;
-      }
+      if (ch === '\\') { i++; continue; }
       if (ch === inStr) inStr = null;
       continue;
     }
@@ -216,10 +183,7 @@ function extractJsStringLiteralsOnLine(codeOnly) {
       let j = i + 1;
       while (j < len) {
         const c2 = codeOnly[j];
-        if (c2 === '\\') {
-          j += 2;
-          continue;
-        }
+        if (c2 === '\\') { j += 2; continue; }
         if (c2 === quote) {
           out.push(codeOnly.slice(i, j + 1));
           j += 1;
@@ -239,9 +203,9 @@ function scanTextContent(relPath, content, whitelist) {
   const normRelRaw = relPath.replace(/\\/g, '/');
   const normRel = normRelRaw.startsWith('context-viewer/')
     ? normRelRaw.slice('context-viewer/'.length)
-    : normRelRaw.startsWith('context-meter/')
+    : (normRelRaw.startsWith('context-meter/')
       ? normRelRaw.slice('context-meter/'.length)
-      : normRelRaw;
+      : normRelRaw);
   if (whitelist.fileSet.has(normRel) || whitelist.fileSet.has(normRelRaw)) {
     return { blocking: [], advisory: {} };
   }
@@ -423,9 +387,7 @@ function runCheckClean(options = {}) {
   const libRendererPath = path.join(rootDir, 'lib', 'meter-renderer.js');
   const flatRendererPath = path.join(rootDir, 'meter-renderer.js');
   const rendererPath = fs.existsSync(libRendererPath) ? libRendererPath : flatRendererPath;
-  const rendererRel = fs.existsSync(libRendererPath)
-    ? 'lib/meter-renderer.js'
-    : 'meter-renderer.js';
+  const rendererRel = fs.existsSync(libRendererPath) ? 'lib/meter-renderer.js' : 'meter-renderer.js';
   const rendererRes = fs.existsSync(rendererPath)
     ? aggregateScan([{ rel: rendererRel, full: rendererPath }], whitelist)
     : { scannedFiles: 0, blocking: [], advisory: { 'comment-absolute-words': 0 } };
@@ -464,7 +426,7 @@ function runCheckClean(options = {}) {
 
   const releaseReports = [];
   for (const zp of zipPaths) {
-    const entries = readZipEntries(zp).map((e) => ({
+    const entries = readZipEntries(zp).map(e => ({
       rel: e.name,
       content: e.data.toString('utf8')
     }));
@@ -496,31 +458,23 @@ function runCheckClean(options = {}) {
 function formatReport(report) {
   const lines = [];
   lines.push('Release Clean Check Summary');
-  lines.push(
-    `- Whitelist loaded: ${report.whitelistFileCount} file rules, ${report.whitelistPatternCount} pattern rules`
-  );
-  lines.push(
-    `- Source files scanned: ${report.source.scannedFiles} | blocking: ${report.source.blocking.length} | advisory (comment absolute words): ${report.source.advisory['comment-absolute-words'] || 0}`
-  );
-  lines.push(
-    `- Built meter-renderer.js scanned: ${report.renderer.scannedFiles} | blocking: ${report.renderer.blocking.length} | advisory (comment absolute words): ${report.renderer.advisory['comment-absolute-words'] || 0}`
-  );
+  lines.push(`- Whitelist loaded: ${report.whitelistFileCount} file rules, ${report.whitelistPatternCount} pattern rules`);
+  lines.push(`- Source files scanned: ${report.source.scannedFiles} | blocking: ${report.source.blocking.length} | advisory (comment absolute words): ${report.source.advisory['comment-absolute-words'] || 0}`);
+  lines.push(`- Built meter-renderer.js scanned: ${report.renderer.scannedFiles} | blocking: ${report.renderer.blocking.length} | advisory (comment absolute words): ${report.renderer.advisory['comment-absolute-words'] || 0}`);
 
   if (report.releases.length > 0) {
     lines.push(`- Release archives scanned: ${report.releases.length}`);
     for (const r of report.releases) {
-      lines.push(
-        `  * ${r.zipName}: ${r.scannedFiles}/${r.totalZipEntries} text files | blocking: ${r.blocking.length} | advisory: ${r.advisory['comment-absolute-words'] || 0}`
-      );
+      lines.push(`  * ${r.zipName}: ${r.scannedFiles}/${r.totalZipEntries} text files | blocking: ${r.blocking.length} | advisory: ${r.advisory['comment-absolute-words'] || 0}`);
     }
   } else {
     lines.push('- Release archives scanned: 0 (no release zip found or specified)');
   }
 
   const allBlocking = [
-    ...report.source.blocking.map((h) => ({ scope: 'source', ...h })),
-    ...report.renderer.blocking.map((h) => ({ scope: 'meter-renderer.js', ...h })),
-    ...report.releases.flatMap((r) => r.blocking.map((h) => ({ scope: r.zipName, ...h })))
+    ...report.source.blocking.map(h => ({ scope: 'source', ...h })),
+    ...report.renderer.blocking.map(h => ({ scope: 'meter-renderer.js', ...h })),
+    ...report.releases.flatMap(r => r.blocking.map(h => ({ scope: r.zipName, ...h })))
   ];
 
   if (allBlocking.length > 0) {
@@ -547,7 +501,7 @@ if (require.main === module) {
   if (zipIdx !== -1 && args[zipIdx + 1]) opts.zipPath = args[zipIdx + 1];
   if (args.includes('--no-release')) opts.scanDefaultRelease = false;
   const outIdx = args.indexOf('--out');
-  const outPath = outIdx !== -1 && args[outIdx + 1] ? path.resolve(args[outIdx + 1]) : null;
+  const outPath = (outIdx !== -1 && args[outIdx + 1]) ? path.resolve(args[outIdx + 1]) : null;
 
   const report = runCheckClean(opts);
   const formatted = formatReport(report);

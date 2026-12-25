@@ -22,15 +22,7 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return (
-    candidates.find((p) => {
-      try {
-        return fs.existsSync(p);
-      } catch {
-        return false;
-      }
-    }) || null
-  );
+  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
 
 async function runInChromium(html, routes = {}) {
@@ -46,9 +38,7 @@ async function runInChromium(html, routes = {}) {
     }
     if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
       const entry = routes[reqPath];
-      res.writeHead(200, {
-        'Content-Type': entry.contentType || 'application/javascript; charset=utf-8'
-      });
+      res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
       res.end(entry.body);
       return;
     }
@@ -107,25 +97,13 @@ async function runInChromium(html, routes = {}) {
     let pageTarget = null;
     for (let i = 0; i < 40; i++) {
       const list = await new Promise((resolve, reject) => {
-        http
-          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-            let buf = '';
-            r.on('data', (d) => {
-              buf += d.toString('utf8');
-            });
-            r.on('end', () => {
-              try {
-                resolve(JSON.parse(buf));
-              } catch (e) {
-                reject(e);
-              }
-            });
-          })
-          .on('error', reject);
+        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+          let buf = '';
+          r.on('data', (d) => { buf += d.toString('utf8'); });
+          r.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(e); } });
+        }).on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find(
-        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
-      );
+      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -147,20 +125,14 @@ async function runInChromium(html, routes = {}) {
         else p.resolve(msg.result);
       }
     });
-    const cdpCall = (method, params = {}) =>
-      new Promise((resolve, reject) => {
-        const id = ++rpcId;
-        pending.set(id, { resolve, reject });
-        ws.send(JSON.stringify({ id, method, params }));
-      });
+    const cdpCall = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++rpcId;
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
     const evalVal = async (expression) => {
-      const r = await cdpCall('Runtime.evaluate', {
-        expression,
-        returnByValue: true,
-        awaitPromise: true
-      });
-      if (r?.exceptionDetails)
-        throw new Error(r.exceptionDetails.text || JSON.stringify(r.exceptionDetails));
+      const r = await cdpCall('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || JSON.stringify(r.exceptionDetails));
       return r?.result?.value;
     };
     try {
@@ -175,20 +147,14 @@ async function runInChromium(html, routes = {}) {
       const result = await evalVal('window.__TEST_RESULT__');
       return { skipped: false, result };
     } finally {
-      try {
-        ws.close();
-      } catch {}
+      try { ws.close(); } catch { }
     }
   } finally {
     if (cdpProc) {
-      try {
-        cdpProc.kill('SIGKILL');
-      } catch {}
+      try { cdpProc.kill('SIGKILL'); } catch { }
     }
     await new Promise((resolve) => server.close(resolve));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 }
 
@@ -201,79 +167,28 @@ test('Static sync parity between proto-pack-a/b/c/d.js and full-session-panel.js
   const embedded = fsp.slice(fsp.indexOf('// === BEGIN FSP_PROTO_JS ==='));
 
   for (const [label, src, markers] of [
-    [
-      'proto-pack-a',
-      packA,
-      [
-        'const onKeyDown02 = (e) =>',
-        "aria-selected=\"${st.seg === r.id ? 'true' : 'false'}\"",
-        "aria-selected=\"${st.round === r.pi ? 'true' : 'false'}\""
-      ]
-    ],
-    [
-      'proto-pack-b',
-      packB,
-      [
-        'function notifySel04()',
-        'data-c04-inspector="1"',
-        'const hasInspector = Boolean(focusSeg().s);',
-        'const nextPin = inst.pin === m.ev.id ? null : m.ev.id;'
-      ]
-    ],
-    [
-      'proto-pack-c',
-      packC,
-      [
-        "const gRow = e.target.closest('tr[data-gstep]');",
-        "if (b.drillType === 'leaf')",
-        'if (state.selFile === hit.basename && state.pvOpen)',
-        'const sameDir = state.fset && state.fset.size === g.fileNames.length',
-        'if (state.selectedCmdId === id)',
-        'if (!inDrawer && state.node === nextNode)',
-        "aria-expanded=\"${rangeOpen ? 'true' : 'false'}\""
-      ]
-    ],
+    ['proto-pack-a', packA, ['const onKeyDown02 = (e) =>', 'aria-selected="${st.seg === r.id ? \'true\' : \'false\'}"', 'aria-selected="${st.round === r.pi ? \'true\' : \'false\'}"']],
+    ['proto-pack-b', packB, ['function notifySel04()', 'data-c04-inspector="1"', 'const hasInspector = Boolean(focusSeg().s);', 'const nextPin = inst.pin === m.ev.id ? null : m.ev.id;']],
+    ['proto-pack-c', packC, ['const gRow = e.target.closest(\'tr[data-gstep]\');', 'if (b.drillType === \'leaf\')', 'if (state.selFile === hit.basename && state.pvOpen)', 'const sameDir = state.fset && state.fset.size === g.fileNames.length', 'if (state.selectedCmdId === id)', 'if (!inDrawer && state.node === nextNode)', 'aria-expanded="${rangeOpen ? \'true\' : \'false\'}"']],
     ['proto-pack-d', packD, ['if (st.filter.agent === name) {']]
   ]) {
     for (const marker of markers) {
       assert.ok(src.includes(marker), `${label} must include ${marker}`);
-      assert.ok(
-        embedded.includes(marker),
-        `full-session-panel.js embedded copy must mirror ${marker}`
-      );
+      assert.ok(embedded.includes(marker), `full-session-panel.js embedded copy must mirror ${marker}`);
     }
   }
-  assert.ok(
-    !packC.includes("data-a=\"open-range\"${rangeOpen ? ' disabled' : ''}"),
-    'proto-pack-c must not self-lock open-range with disabled'
-  );
-  assert.ok(
-    !embedded.includes("data-a=\"open-range\"${rangeOpen ? ' disabled' : ''}"),
-    'embedded copy must not self-lock open-range with disabled'
-  );
-  assert.ok(
-    fsp.includes("localStorage.getItem('ag_second_click_toggle_dismiss_enabled') !== 'false'"),
-    'host applyAction must honor ag_second_click_toggle_dismiss_enabled'
-  );
+  assert.ok(!packC.includes('data-a="open-range"${rangeOpen ? \' disabled\' : \'\'}'), 'proto-pack-c must not self-lock open-range with disabled');
+  assert.ok(!embedded.includes('data-a="open-range"${rangeOpen ? \' disabled\' : \'\'}'), 'embedded copy must not self-lock open-range with disabled');
+  assert.ok(fsp.includes("localStorage.getItem('ag_second_click_toggle_dismiss_enabled') !== 'false'"), 'host applyAction must honor ag_second_click_toggle_dismiss_enabled');
 });
 
 test('Full Panel 12-card standalone packs and host drawer second-click toggle dismiss & keyboard a11y', async (t) => {
   const routes = {
-    '/pack-a.js': {
-      body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-a.js'), 'utf8')
-    },
-    '/pack-b.js': {
-      body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-b.js'), 'utf8')
-    },
-    '/pack-c.js': {
-      body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-c.js'), 'utf8')
-    },
-    '/pack-d.js': {
-      body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-d.js'), 'utf8')
-    },
-    '/fsp.js': {
-      body: fs.readFileSync(path.join(ROOT, 'src/renderer/full-session-panel.js'), 'utf8')
-    }
+    '/pack-a.js': { body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-a.js'), 'utf8') },
+    '/pack-b.js': { body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-b.js'), 'utf8') },
+    '/pack-c.js': { body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-c.js'), 'utf8') },
+    '/pack-d.js': { body: fs.readFileSync(path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-d.js'), 'utf8') },
+    '/fsp.js': { body: fs.readFileSync(path.join(ROOT, 'src/renderer/full-session-panel.js'), 'utf8') }
   };
 
   const html = `<!DOCTYPE html>
@@ -678,28 +593,12 @@ test('Full Panel 12-card standalone packs and host drawer second-click toggle di
   const r = res.result;
   assert.ok(r, 'Expected Chromium test output');
 
-  assert.equal(
-    r.c04InitialHasInspector,
-    false,
-    'c04 must not force-render inspector pane when sel is null'
-  );
-  assert.equal(
-    r.c04InitialSplit,
-    false,
-    'c04 must render single-column full width when no segment is selected'
-  );
+  assert.equal(r.c04InitialHasInspector, false, 'c04 must not force-render inspector pane when sel is null');
+  assert.equal(r.c04InitialSplit, false, 'c04 must render single-column full width when no segment is selected');
   assert.equal(r.c04AfterClick1Inspector, true, 'c04 first row click must open inspector pane');
   assert.equal(r.c04AfterClick1Split, true, 'c04 first row click must switch to split layout');
-  assert.equal(
-    r.c04AfterClick2Inspector,
-    false,
-    'c04 second click on same row must collapse inspector pane'
-  );
-  assert.equal(
-    r.c04AfterClick2Split,
-    false,
-    'c04 second click must restore single-column full width'
-  );
+  assert.equal(r.c04AfterClick2Inspector, false, 'c04 second click on same row must collapse inspector pane');
+  assert.equal(r.c04AfterClick2Split, false, 'c04 second click must restore single-column full width');
   assert.equal(r.c04SelNullEmitted, true, 'c04 hostManaged second click must emit { sel: null }');
   assert.equal(r.c04CanvasEnterOpen, true, 'c04 trace canvas Enter must open inspector');
   assert.equal(r.c04CanvasSpaceClose, true, 'c04 trace canvas Space must toggle inspector closed');
@@ -722,17 +621,10 @@ test('Full Panel 12-card standalone packs and host drawer second-click toggle di
   assert.equal(r.c07InjAriaExp1, 'true');
   assert.equal(r.c07InjEscClose, true, 'c07 Escape must collapse preview');
   if (r.c07LeafDepthBefore != null) {
-    assert.equal(
-      r.c07LeafDepthAfter,
-      r.c07LeafDepthBefore - 1,
-      'c07 clicking treemap leaf at item depth must pop one level'
-    );
+    assert.equal(r.c07LeafDepthAfter, r.c07LeafDepthBefore - 1, 'c07 clicking treemap leaf at item depth must pop one level');
   }
 
-  assert.ok(
-    Array.isArray(r.c09DirClick1) && r.c09DirClick1.length > 0,
-    'c09 dir click 1 must filter directory'
-  );
+  assert.ok(Array.isArray(r.c09DirClick1) && r.c09DirClick1.length > 0, 'c09 dir click 1 must filter directory');
   assert.equal(r.c09DirClick2, null, 'c09 dir click 2 must clear directory filter');
   assert.equal(r.c09DimClick1, 'write', 'c09 fdim click 1 must set dimension');
   assert.equal(r.c09DimClick2, 'all', 'c09 fdim click 2 must return to all');
@@ -740,11 +632,7 @@ test('Full Panel 12-card standalone packs and host drawer second-click toggle di
   assert.equal(r.c09KeyEnter2Pv, false, 'c09 row second Enter must close code preview');
   if (r.c09CanvasClick1Pv !== undefined) {
     assert.equal(r.c09CanvasClick1Pv, true, 'c09 fmatrix canvas first click must open .pv-bar');
-    assert.equal(
-      r.c09CanvasClick2Pv,
-      false,
-      'c09 fmatrix canvas second click on same file must close .pv-bar'
-    );
+    assert.equal(r.c09CanvasClick2Pv, false, 'c09 fmatrix canvas second click on same file must close .pv-bar');
     assert.equal(r.c09CanvasClick2Sel, null, 'c09 fmatrix canvas second click must clear selFile');
   }
 
@@ -761,30 +649,14 @@ test('Full Panel 12-card standalone packs and host drawer second-click toggle di
   assert.equal(r.c12Click1DrawerOpen, true);
   assert.equal(r.c12Click2Node, null, 'c12 non-drawer second click must clear state.node');
   assert.equal(r.c12Click2DrawerOpen, false, 'c12 non-drawer second click must close #fsp-drawer');
-  assert.equal(
-    r.c12RangeBtnDisabled,
-    false,
-    'c12 open-range button must not be self-locked disabled'
-  );
+  assert.equal(r.c12RangeBtnDisabled, false, 'c12 open-range button must not be self-locked disabled');
   assert.equal(r.c12RangeBtnExpanded1, 'true');
   assert.equal(r.c12RangeToggleOffNode, null, 'c12 open-range second click must close drawer');
   assert.equal(r.c12RangeBtnExpanded2, 'false');
-  assert.equal(
-    r.c12RangeToggleOnNode,
-    'trange:selection',
-    'c12 open-range third click must reopen drawer'
-  );
+  assert.equal(r.c12RangeToggleOnNode, 'trange:selection', 'c12 open-range third click must reopen drawer');
 
-  assert.equal(
-    r.c11AgentClearedWithTrange,
-    true,
-    'c11 toggleAgentFilter must clear active agent even when trange is active'
-  );
-  assert.equal(
-    r.c11TrangePreserved,
-    true,
-    'c11 toggleAgentFilter must preserve trange when clearing agent'
-  );
+  assert.equal(r.c11AgentClearedWithTrange, true, 'c11 toggleAgentFilter must clear active agent even when trange is active');
+  assert.equal(r.c11TrangePreserved, true, 'c11 toggleAgentFilter must preserve trange when clearing agent');
   assert.equal(r.c11LaneHasAriaPressed, true, 'c11 lane rows must expose aria-pressed');
 
   assert.equal(r.c01KeySegOn, true, 'c01 row Enter must toggle segment filter');
@@ -793,46 +665,18 @@ test('Full Panel 12-card standalone packs and host drawer second-click toggle di
   assert.equal(r.c02KeySelOff, true, 'c02 row second Enter must unselect request');
   assert.equal(r.c03KeySelOn, true, 'c03 row Enter must select request');
   assert.equal(r.c03KeySelOff, true, 'c03 row second Enter must unselect request');
-  assert.equal(
-    r.c05KeyTokAria1,
-    'true',
-    'c05 tok row Enter must select and expose aria-selected=true'
-  );
+  assert.equal(r.c05KeyTokAria1, 'true', 'c05 tok row Enter must select and expose aria-selected=true');
   assert.equal(r.c05KeyEscAria, 'false', 'c05 Escape must clear selection');
-  assert.equal(
-    r.c06KeyReqAria1,
-    'true',
-    'c06 req row Enter must select and expose aria-selected=true'
-  );
+  assert.equal(r.c06KeyReqAria1, 'true', 'c06 req row Enter must select and expose aria-selected=true');
   assert.equal(r.c06KeyReqAria2, 'false', 'c06 req row second Enter must toggle off');
 
   assert.equal(r.hostKeyDivOpen, true, 'host keydown must activate [data-fsp-f][tabindex="0"]');
   assert.equal(r.hostKeyDivClose, true, 'host keydown second Enter must dismiss drawer');
-  assert.equal(
-    r.hostNativeBtnKeyNotIntercepted,
-    true,
-    'host keydown must not intercept native <button> Enter to avoid double toggle'
-  );
+  assert.equal(r.hostNativeBtnKeyNotIntercepted, true, 'host keydown must not intercept native <button> Enter to avoid double toggle');
   assert.equal(r.hostNativeBtnClickOpen, true, 'host first click must open drawer');
   assert.equal(r.hostNativeBtnClickClose, true, 'host second click must close drawer');
-  assert.equal(
-    r.hostWinClick1Open,
-    true,
-    'host FSP_WIN_KINDS first call with openDrawer:true must open drawer'
-  );
-  assert.equal(
-    r.hostWinClick2Close,
-    true,
-    'host FSP_WIN_KINDS second call even with openDrawer:true must toggle dismiss drawer'
-  );
-  assert.equal(
-    r.hostOptOutClick1Open,
-    true,
-    'host click with toggle-dismiss disabled must open drawer'
-  );
-  assert.equal(
-    r.hostOptOutClick2StillOpen,
-    true,
-    'host second click with toggle-dismiss disabled must keep drawer open'
-  );
+  assert.equal(r.hostWinClick1Open, true, 'host FSP_WIN_KINDS first call with openDrawer:true must open drawer');
+  assert.equal(r.hostWinClick2Close, true, 'host FSP_WIN_KINDS second call even with openDrawer:true must toggle dismiss drawer');
+  assert.equal(r.hostOptOutClick1Open, true, 'host click with toggle-dismiss disabled must open drawer');
+  assert.equal(r.hostOptOutClick2StillOpen, true, 'host second click with toggle-dismiss disabled must keep drawer open');
 });

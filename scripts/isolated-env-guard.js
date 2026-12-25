@@ -37,7 +37,7 @@ function normalizeSandboxPath(inputPath, options = {}) {
 
   const useWin = options.platform
     ? options.platform === 'win32'
-    : isWindowsStylePath(raw) || (process.platform === 'win32' && !raw.startsWith('/'));
+    : (isWindowsStylePath(raw) || (process.platform === 'win32' && !raw.startsWith('/')));
 
   if (useWin) {
     const resolved = path.win32.resolve(raw.replace(/\//g, '\\'));
@@ -57,11 +57,9 @@ function toComparisonKey(normalizedPath, caseInsensitive) {
 function isSameOrInsidePath(candidatePath, rootPath, options = {}) {
   const useWin = options.platform
     ? options.platform === 'win32'
-    : isWindowsStylePath(candidatePath) || isWindowsStylePath(rootPath);
+    : (isWindowsStylePath(candidatePath) || isWindowsStylePath(rootPath));
 
-  const normCandidate = normalizeSandboxPath(candidatePath, {
-    platform: useWin ? 'win32' : 'posix'
-  });
+  const normCandidate = normalizeSandboxPath(candidatePath, { platform: useWin ? 'win32' : 'posix' });
   const normRoot = normalizeSandboxPath(rootPath, { platform: useWin ? 'win32' : 'posix' });
   if (!normCandidate || !normRoot) return false;
 
@@ -138,15 +136,12 @@ function assertSandboxEnvNoSplitBrain(envObj, realUserProfile, options = {}) {
   const rawHome = readEnvCaseInsensitive(envObj, 'HOME');
   const rawExpected = options.expectedSandboxRoot || rawUserProfile || rawHome;
   if (!rawExpected) {
-    throw createGuardError(
-      'ERR_SANDBOX_ENV_INVALID',
-      '缺少沙盒根目录（USERPROFILE / HOME 均为空）'
-    );
+    throw createGuardError('ERR_SANDBOX_ENV_INVALID', '缺少沙盒根目录（USERPROFILE / HOME 均为空）');
   }
 
   const useWin = options.platform
     ? options.platform === 'win32'
-    : isWindowsStylePath(rawExpected) || isWindowsStylePath(realUserProfile || '');
+    : (isWindowsStylePath(rawExpected) || isWindowsStylePath(realUserProfile || ''));
   const pathOpts = { platform: useWin ? 'win32' : 'posix' };
 
   const sandboxRoot = normalizeSandboxPath(rawExpected, pathOpts);
@@ -155,10 +150,11 @@ function assertSandboxEnvNoSplitBrain(envObj, realUserProfile, options = {}) {
   const realRoot = realUserProfile ? normalizeSandboxPath(realUserProfile, pathOpts) : '';
 
   if (!userProfile || !home) {
-    throw createGuardError('ERR_SANDBOX_ENV_INVALID', 'USERPROFILE 与 HOME 必须同时设置且非空', {
-      userProfile,
-      home
-    });
+    throw createGuardError(
+      'ERR_SANDBOX_ENV_INVALID',
+      'USERPROFILE 与 HOME 必须同时设置且非空',
+      { userProfile, home }
+    );
   }
 
   const sandboxKey = toComparisonKey(sandboxRoot, useWin);
@@ -181,24 +177,17 @@ function assertSandboxEnvNoSplitBrain(envObj, realUserProfile, options = {}) {
     );
   }
 
-  const localAppData = normalizeSandboxPath(
-    readEnvCaseInsensitive(envObj, 'LOCALAPPDATA'),
-    pathOpts
-  );
+  const localAppData = normalizeSandboxPath(readEnvCaseInsensitive(envObj, 'LOCALAPPDATA'), pathOpts);
   const appData = normalizeSandboxPath(readEnvCaseInsensitive(envObj, 'APPDATA'), pathOpts);
   const tempDir = normalizeSandboxPath(readEnvCaseInsensitive(envObj, 'TEMP'), pathOpts);
   const tmpDir = normalizeSandboxPath(readEnvCaseInsensitive(envObj, 'TMP'), pathOpts);
-  const xdgConfigHome = normalizeSandboxPath(
-    readEnvCaseInsensitive(envObj, 'XDG_CONFIG_HOME'),
-    pathOpts
-  );
-  const xdgCacheHome = normalizeSandboxPath(
-    readEnvCaseInsensitive(envObj, 'XDG_CACHE_HOME'),
-    pathOpts
-  );
+  const xdgConfigHome = normalizeSandboxPath(readEnvCaseInsensitive(envObj, 'XDG_CONFIG_HOME'), pathOpts);
+  const xdgCacheHome = normalizeSandboxPath(readEnvCaseInsensitive(envObj, 'XDG_CACHE_HOME'), pathOpts);
 
   const allowedTempRoots = Array.isArray(options.allowedTempRoots)
-    ? options.allowedTempRoots.map((p) => normalizeSandboxPath(p, pathOpts)).filter(Boolean)
+    ? options.allowedTempRoots
+        .map(p => normalizeSandboxPath(p, pathOpts))
+        .filter(Boolean)
     : [];
 
   const requiredDirs = [
@@ -234,12 +223,10 @@ function assertSandboxEnvNoSplitBrain(envObj, realUserProfile, options = {}) {
       );
     }
 
-    const insideSandbox =
-      isSameOrInsidePath(item.val, sandboxRoot, pathOpts) &&
+    const insideSandbox = isSameOrInsidePath(item.val, sandboxRoot, pathOpts) &&
       toComparisonKey(item.val, useWin) !== sandboxKey;
-    const insideAllowedTemp =
-      item.allowTempWhitelist &&
-      allowedTempRoots.some((root) => isSameOrInsidePath(item.val, root, pathOpts));
+    const insideAllowedTemp = item.allowTempWhitelist &&
+      allowedTempRoots.some(root => isSameOrInsidePath(item.val, root, pathOpts));
 
     if (!insideSandbox && !insideAllowedTemp) {
       throw createGuardError(
@@ -270,17 +257,14 @@ function buildConsistentSandboxEnv(sandboxRoot, baseEnv = process.env, options =
     throw createGuardError('ERR_SANDBOX_ENV_INVALID', 'sandboxRoot 不能为空');
   }
 
-  const sourceEnv = baseEnv && typeof baseEnv === 'object' ? baseEnv : {};
-  const inferredRealHost =
-    options.realUserProfile !== undefined
-      ? options.realUserProfile
-      : readEnvCaseInsensitive(sourceEnv, 'USERPROFILE') ||
-        readEnvCaseInsensitive(sourceEnv, 'HOME');
+  const sourceEnv = (baseEnv && typeof baseEnv === 'object') ? baseEnv : {};
+  const inferredRealHost = options.realUserProfile !== undefined
+    ? options.realUserProfile
+    : (readEnvCaseInsensitive(sourceEnv, 'USERPROFILE') || readEnvCaseInsensitive(sourceEnv, 'HOME'));
 
   const useWin = options.platform
     ? options.platform === 'win32'
-    : isWindowsStylePath(rawSandbox) ||
-      (!rawSandbox.startsWith('/') && process.platform === 'win32');
+    : (isWindowsStylePath(rawSandbox) || (!rawSandbox.startsWith('/') && process.platform === 'win32'));
   const pathMod = useWin ? path.win32 : path.posix;
   const pathOpts = { platform: useWin ? 'win32' : 'posix' };
   const pathDelimiter = useWin ? ';' : ':';
@@ -301,7 +285,7 @@ function buildConsistentSandboxEnv(sandboxRoot, baseEnv = process.env, options =
     if (v !== undefined) cleanedBase[k] = String(v);
   }
 
-  const extraEnv = options.extraEnv && typeof options.extraEnv === 'object' ? options.extraEnv : {};
+  const extraEnv = (options.extraEnv && typeof options.extraEnv === 'object') ? options.extraEnv : {};
   const extraPath = readEnvCaseInsensitive(extraEnv, 'PATH');
   const prependJoined = Array.isArray(options.prependPath)
     ? options.prependPath.filter(Boolean).join(pathDelimiter)
@@ -346,7 +330,7 @@ function buildConsistentSandboxEnv(sandboxRoot, baseEnv = process.env, options =
   const effectiveRealProfile =
     inferredRealHost && normalizeSandboxPath(inferredRealHost, pathOpts) !== normalizedRoot
       ? inferredRealHost
-      : options.realUserProfile || '';
+      : (options.realUserProfile || '');
 
   assertSandboxEnvNoSplitBrain(result, effectiveRealProfile, {
     expectedSandboxRoot: normalizedRoot,

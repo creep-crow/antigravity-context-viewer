@@ -9,9 +9,7 @@ const { loadPricingLedger, savePricingLedger } = require('../lib/meter-collector
 const ledger154TmpDirs = new Set();
 process.once('exit', () => {
   for (const dir of ledger154TmpDirs) {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-    } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch {}
   }
   ledger154TmpDirs.clear();
 });

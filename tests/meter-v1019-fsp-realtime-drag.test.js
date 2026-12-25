@@ -24,7 +24,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -47,7 +47,7 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
 
@@ -71,19 +71,14 @@ class CdpClient {
       awaitPromise: true
     });
     if (res?.exceptionDetails) {
-      const desc =
-        res.exceptionDetails.exception?.description ||
-        res.exceptionDetails.text ||
-        JSON.stringify(res.exceptionDetails);
+      const desc = res.exceptionDetails.exception?.description || res.exceptionDetails.text || JSON.stringify(res.exceptionDetails);
       throw new Error(`Page eval error: ${desc}`);
     }
     return res?.result?.value;
   }
 
   close() {
-    try {
-      this.ws.close();
-    } catch {}
+    try { this.ws.close(); } catch { }
   }
 }
 
@@ -97,7 +92,7 @@ async function waitForJson(url, timeoutMs = 10000) {
     } catch (e) {
       lastErr = e;
     }
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 120));
   }
   throw lastErr || new Error(`Timed out waiting for ${url}`);
 }
@@ -278,10 +273,7 @@ async function launchSession(opts = {}) {
   const browserPath = findBrowserExecutable();
   assert.ok(browserPath, '本机必须存在 Chrome 或 Edge 用于真实 DOM 验收');
   const coreCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-  const rendererCode = fs.readFileSync(
-    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-    'utf8'
-  );
+  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
   const html = buildFixtureHtml(opts);
 
   const server = http.createServer((req, res) => {
@@ -305,68 +297,49 @@ async function launchSession(opts = {}) {
     res.end('not found');
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const httpPort = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fsp-drag-'));
   const debugPort = 39000 + Math.floor(Math.random() * 9000);
 
-  const child = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-extensions',
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--window-size=1680,920',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      `http://127.0.0.1:${httpPort}/c/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`
-    ],
-    { stdio: 'ignore' }
-  );
+  const child = spawn(browserPath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--disable-extensions',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--window-size=1680,920',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`,
+    `http://127.0.0.1:${httpPort}/c/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`
+  ], { stdio: 'ignore' });
 
   let cdp = null;
   const close = async () => {
-    try {
-      cdp?.close();
-    } catch {}
-    try {
-      child.kill('SIGKILL');
-    } catch {}
-    await new Promise((r) => setTimeout(r, 120));
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { cdp?.close(); } catch { }
+    try { child.kill('SIGKILL'); } catch { }
+    await new Promise(r => setTimeout(r, 120));
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   try {
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
-    const pageTarget = targets.find(
-      (t) => t.type === 'page' && String(t.url || '').includes(`127.0.0.1:${httpPort}`)
-    );
+    const pageTarget = targets.find(t => t.type === 'page' && String(t.url || '').includes(`127.0.0.1:${httpPort}`));
     assert.ok(pageTarget && pageTarget.webSocketDebuggerUrl, '未找到测试页面 CDP 目标');
     cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1680,
-      height: 920,
-      deviceScaleFactor: 1,
-      mobile: false
+      width: 1680, height: 920, deviceScaleFactor: 1, mobile: false
     });
     const navDeadline = Date.now() + 5000;
     while (Date.now() < navDeadline) {
-      const navReady = await cdp
-        .evaluate(`Boolean(location.protocol === 'http:' && document.readyState !== 'loading')`)
-        .catch(() => false);
+      const navReady = await cdp.evaluate(`Boolean(location.protocol === 'http:' && document.readyState !== 'loading')`).catch(() => false);
       if (navReady) break;
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise(r => setTimeout(r, 80));
     }
     await cdp.evaluate(`(async () => {
       const loadScript = (src) => new Promise((resolve, reject) => {
@@ -380,7 +353,7 @@ async function launchSession(opts = {}) {
       await loadScript('/meter-renderer.js');
       return true;
     })()`);
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise(r => setTimeout(r, 900));
     return { cdp, close };
   } catch (err) {
     await close();
@@ -417,7 +390,7 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
     })()`);
     assert.equal(initState.mounted, true);
     assert.equal(initState.hasFsp, true, `initState=${JSON.stringify(initState)}`);
-    await new Promise((r) => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, 350));
 
     const startPt = await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter').shadowRoot;
@@ -425,20 +398,10 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
       const auxR = document.getElementById('aux-outer').getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 260), auxW: Math.round(auxR.width) };
     })()`);
-    assert.ok(
-      startPt.auxW >= 400 && startPt.auxW <= 440,
-      `初始辅助栏宽应约 420px，实际: ${startPt.auxW}`
-    );
+    assert.ok(startPt.auxW >= 400 && startPt.auxW <= 440, `初始辅助栏宽应约 420px，实际: ${startPt.auxW}`);
 
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: startPt.x,
-      y: startPt.y,
-      button: 'left',
-      buttons: 1,
-      clickCount: 1
-    });
-    await new Promise((r) => setTimeout(r, 40));
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: startPt.x, y: startPt.y, button: 'left', buttons: 1, clickCount: 1 });
+    await new Promise(r => setTimeout(r, 40));
 
     const targets = [420, 580, 780, 1020];
     const observedTiers = [];
@@ -453,7 +416,7 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
         button: 'left',
         buttons: 1
       });
-      await new Promise((r) => setTimeout(r, 110));
+      await new Promise(r => setTimeout(r, 110));
 
       const snap = await cdp.evaluate(`(() => {
         const host = document.getElementById('ag-context-meter');
@@ -494,54 +457,25 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
       })()`);
 
       assert.equal(snap.resizing, true, `目标宽度 ${targetW}px 采样时必须仍处于拖拽按住态`);
-      assert.ok(
-        Math.abs(snap.auxW - targetW) <= 6,
-        `拖拽目标 ${targetW}px 应即时到位，实际 auxW=${snap.auxW}`
-      );
-      assert.equal(
-        snap.offscreenCount,
-        0,
-        '完整面板拖拽期间严禁给卡片打 data-ag-drag-offscreen 隐藏空洞'
-      );
+      assert.ok(Math.abs(snap.auxW - targetW) <= 6, `拖拽目标 ${targetW}px 应即时到位，实际 auxW=${snap.auxW}`);
+      assert.equal(snap.offscreenCount, 0, '完整面板拖拽期间严禁给卡片打 data-ag-drag-offscreen 隐藏空洞');
       assert.ok(snap.visibleCardCount >= 1, `目标宽度 ${targetW}px 必须存在可见卡片`);
-      assert.ok(
-        snap.rightVoidPx <= 1,
-        `目标宽度 ${targetW}px 拖拽中途未松手右侧虚空必须 === 0 (<=1px)，实际=${snap.rightVoidPx}px (gridW=${snap.gridW}, stageW=${snap.stageW})`
-      );
-      assert.ok(
-        snap.stageW >= snap.auxW - 20,
-        `stageW 应实时跟随 auxW，stageW=${snap.stageW}, auxW=${snap.auxW}, initState=${JSON.stringify(initState)}, snap=${JSON.stringify(snap)}`
-      );
+      assert.ok(snap.rightVoidPx <= 1, `目标宽度 ${targetW}px 拖拽中途未松手右侧虚空必须 === 0 (<=1px)，实际=${snap.rightVoidPx}px (gridW=${snap.gridW}, stageW=${snap.stageW})`);
+      assert.ok(snap.stageW >= snap.auxW - 20, `stageW 应实时跟随 auxW，stageW=${snap.stageW}, auxW=${snap.auxW}, initState=${JSON.stringify(initState)}, snap=${JSON.stringify(snap)}`);
       if (snap.maxCanvasW > 0) {
-        assert.ok(
-          Math.abs(snap.maxCanvasBufW - snap.maxCanvasW) <= 4,
-          `Canvas 像素缓冲宽度必须随卡片同步重绘防拉伸，bufW=${snap.maxCanvasBufW}, cssW=${snap.maxCanvasW}`
-        );
+        assert.ok(Math.abs(snap.maxCanvasBufW - snap.maxCanvasW) <= 4, `Canvas 像素缓冲宽度必须随卡片同步重绘防拉伸，bufW=${snap.maxCanvasBufW}, cssW=${snap.maxCanvasW}`);
         prevCanvasW = Math.max(prevCanvasW, snap.maxCanvasW);
       }
       observedTiers.push(snap.tier);
     }
 
-    assert.ok(
-      new Set(observedTiers).size >= 2,
-      `宽幅拖拽 420->1020px 期间响应式档位必须实时切换，实际序列: ${JSON.stringify(observedTiers)}`
-    );
+    assert.ok(new Set(observedTiers).size >= 2, `宽幅拖拽 420->1020px 期间响应式档位必须实时切换，实际序列: ${JSON.stringify(observedTiers)}`);
 
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: startPt.x - (1020 - startPt.auxW),
-      y: startPt.y,
-      button: 'left',
-      buttons: 0,
-      clickCount: 1
-    });
-    await new Promise((r) => setTimeout(r, 180));
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: startPt.x - (1020 - startPt.auxW), y: startPt.y, button: 'left', buttons: 0, clickCount: 1 });
+    await new Promise(r => setTimeout(r, 180));
 
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1000,
-      height: 920,
-      deviceScaleFactor: 1,
-      mobile: false
+      width: 1000, height: 920, deviceScaleFactor: 1, mobile: false
     });
     await cdp.evaluate(`(() => {
       document.documentElement.style.width = '1000px';
@@ -552,7 +486,7 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
       if (wsRow) wsRow.style.width = '1000px';
       window.dispatchEvent(new Event('resize'));
     })()`);
-    await new Promise((r) => setTimeout(r, 260));
+    await new Promise(r => setTimeout(r, 260));
     const afterSelfRo = await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter').shadowRoot;
       const grid = sr.getElementById('fsp-grid');
@@ -563,14 +497,8 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
       const maxR = cards.reduce((m, c) => Math.max(m, c.getBoundingClientRect().right), 0);
       return { stageW: Math.round(stageR.width), gridW: Math.round(gridR.width), rightVoidPx: Math.max(0, Math.round(gridR.right - maxR)) };
     })()`);
-    assert.ok(
-      afterSelfRo.gridW >= 460 && afterSelfRo.gridW <= 800,
-      `窗口缩至 1000px 后自驱动 RO 应重排到新容器宽，实际 gridW=${afterSelfRo.gridW}, stageW=${afterSelfRo.stageW}`
-    );
-    assert.ok(
-      afterSelfRo.rightVoidPx <= 1,
-      `窗口缩放自驱动 RO 后右侧虚空必须 === 0，实际=${afterSelfRo.rightVoidPx}px`
-    );
+    assert.ok(afterSelfRo.gridW >= 460 && afterSelfRo.gridW <= 800, `窗口缩至 1000px 后自驱动 RO 应重排到新容器宽，实际 gridW=${afterSelfRo.gridW}, stageW=${afterSelfRo.stageW}`);
+    assert.ok(afterSelfRo.rightVoidPx <= 1, `窗口缩放自驱动 RO 后右侧虚空必须 === 0，实际=${afterSelfRo.rightVoidPx}px`);
   } finally {
     await session.close();
   }
@@ -591,7 +519,7 @@ test('辅助栏完整面板交界紧凑 6px 边距三线对齐、常规底色零
         p.style.display = '';
       }
     })()`);
-    await new Promise((r) => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, 350));
 
     const normalSeam = await cdp.evaluate(`(() => {
       const host = document.getElementById('ag-context-meter');
@@ -629,28 +557,11 @@ test('辅助栏完整面板交界紧凑 6px 边距三线对齐、常规底色零
       };
     })()`);
 
-    assert.equal(
-      normalSeam.convBg,
-      'rgb(20, 23, 28)',
-      `主会话背景应为 #14171c: ${normalSeam.convBg}`
-    );
-    assert.equal(
-      normalSeam.panelBg,
-      normalSeam.convBg,
-      `常规深色主题右侧面板外围底色必须与主会话 100% 同色零色差，panel=${normalSeam.panelBg}, conv=${normalSeam.convBg}`
-    );
-    assert.ok(
-      normalSeam.stagePadL <= 6 && normalSeam.stagePadR <= 8,
-      `辅助栏 stage 左右内边距应收紧至 6px/8px，实际 L=${normalSeam.stagePadL}, R=${normalSeam.stagePadR}`
-    );
-    assert.ok(
-      normalSeam.leftGapFromAuxEdge >= 4 && normalSeam.leftGapFromAuxEdge <= 8,
-      `交界左留白必须紧凑落在 4..8px（不再 14px+ 宽带），实际=${normalSeam.leftGapFromAuxEdge}px`
-    );
-    assert.ok(
-      normalSeam.cardAlignDelta <= 1,
-      `卡片左边缘必须与 grid 垂直对齐，偏差=${normalSeam.cardAlignDelta}px`
-    );
+    assert.equal(normalSeam.convBg, 'rgb(20, 23, 28)', `主会话背景应为 #14171c: ${normalSeam.convBg}`);
+    assert.equal(normalSeam.panelBg, normalSeam.convBg, `常规深色主题右侧面板外围底色必须与主会话 100% 同色零色差，panel=${normalSeam.panelBg}, conv=${normalSeam.convBg}`);
+    assert.ok(normalSeam.stagePadL <= 6 && normalSeam.stagePadR <= 8, `辅助栏 stage 左右内边距应收紧至 6px/8px，实际 L=${normalSeam.stagePadL}, R=${normalSeam.stagePadR}`);
+    assert.ok(normalSeam.leftGapFromAuxEdge >= 4 && normalSeam.leftGapFromAuxEdge <= 8, `交界左留白必须紧凑落在 4..8px（不再 14px+ 宽带），实际=${normalSeam.leftGapFromAuxEdge}px`);
+    assert.ok(normalSeam.cardAlignDelta <= 1, `卡片左边缘必须与 grid 垂直对齐，偏差=${normalSeam.cardAlignDelta}px`);
 
     const dynSeam = await cdp.evaluate(`(() => {
       document.documentElement.classList.add('ag-dynbg-active');
@@ -668,21 +579,9 @@ test('辅助栏完整面板交界紧凑 6px 边距三线对齐、常规底色零
       return { panelBg, stageBg, topBlur };
     })()`);
 
-    assert.equal(
-      dynSeam.panelBg,
-      'rgba(0, 0, 0, 0)',
-      `动态光学背景开启时 #panel 外围底色必须通透 transparent，实际=${dynSeam.panelBg}`
-    );
-    assert.equal(
-      dynSeam.stageBg,
-      'rgba(0, 0, 0, 0)',
-      `动态光学背景开启时 #fsp-stage 底色必须通透 transparent，实际=${dynSeam.stageBg}`
-    );
-    assert.equal(
-      dynSeam.topBlur,
-      'none',
-      `动态光学背景开启时 .fsp-topchrome 应保持无重型 backdrop-filter 稳定高刷帧率，实际=${dynSeam.topBlur}`
-    );
+    assert.equal(dynSeam.panelBg, 'rgba(0, 0, 0, 0)', `动态光学背景开启时 #panel 外围底色必须通透 transparent，实际=${dynSeam.panelBg}`);
+    assert.equal(dynSeam.stageBg, 'rgba(0, 0, 0, 0)', `动态光学背景开启时 #fsp-stage 底色必须通透 transparent，实际=${dynSeam.stageBg}`);
+    assert.equal(dynSeam.topBlur, 'none', `动态光学背景开启时 .fsp-topchrome 应保持无重型 backdrop-filter 稳定高刷帧率，实际=${dynSeam.topBlur}`);
   } finally {
     await session.close();
   }

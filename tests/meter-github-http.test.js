@@ -32,10 +32,7 @@ test('callers reuse shared parseGithubRateLimitHeaders and have no local duplica
   assert.equal(communitySubmit.parseGithubRateLimitHeaders, githubHttp.parseGithubRateLimitHeaders);
   assert.equal(starBadge.parseGithubRateLimitHeaders, githubHttp.parseGithubRateLimitHeaders);
 
-  const communitySrc = fs.readFileSync(
-    path.join(ROOT_DIR, 'lib', 'meter-community-submit.js'),
-    'utf8'
-  );
+  const communitySrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-community-submit.js'), 'utf8');
   const starSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-star-badge.js'), 'utf8');
 
   for (const fnName of [
@@ -50,11 +47,7 @@ test('callers reuse shared parseGithubRateLimitHeaders and have no local duplica
     'stripSensitiveHeadersForRedirect'
   ]) {
     const defRe = new RegExp(`function\\s+${fnName}\\s*\\(`);
-    assert.equal(
-      defRe.test(communitySrc),
-      false,
-      `meter-community-submit.js should not define ${fnName}`
-    );
+    assert.equal(defRe.test(communitySrc), false, `meter-community-submit.js should not define ${fnName}`);
     assert.equal(defRe.test(starSrc), false, `meter-star-badge.js should not define ${fnName}`);
   }
 });
@@ -65,30 +58,18 @@ test('isLoopbackHostName, readRespHeaderCaseInsensitive, and parseGithubRateLimi
   assert.equal(githubHttp.isLoopbackHostName('[::1]'), true);
   assert.equal(githubHttp.isLoopbackHostName('api.github.com'), false);
 
-  assert.equal(
-    githubHttp.readRespHeaderCaseInsensitive(
-      { 'X-RateLimit-Remaining': '42' },
-      'x-ratelimit-remaining'
-    ),
-    '42'
-  );
-  assert.equal(
-    githubHttp.readRespHeaderCaseInsensitive({ 'Set-Cookie': ['a=1', 'b=2'] }, 'set-cookie'),
-    'a=1, b=2'
-  );
+  assert.equal(githubHttp.readRespHeaderCaseInsensitive({ 'X-RateLimit-Remaining': '42' }, 'x-ratelimit-remaining'), '42');
+  assert.equal(githubHttp.readRespHeaderCaseInsensitive({ 'Set-Cookie': ['a=1', 'b=2'] }, 'set-cookie'), 'a=1, b=2');
   const mapLike = { get: (k) => (k === 'etag' ? '"abc"' : null) };
   assert.equal(githubHttp.readRespHeaderCaseInsensitive(mapLike, 'ETag'), '"abc"');
   assert.equal(githubHttp.readRespHeaderCaseInsensitive(null, 'etag'), '');
 
   const nowMs = Date.parse('2026-12-24T00:00:00Z');
-  const rl1 = githubHttp.parseGithubRateLimitHeaders(
-    {
-      'X-RateLimit-Limit': '60',
-      'X-RateLimit-Remaining': '0',
-      'X-RateLimit-Reset': '1800000000'
-    },
-    nowMs
-  );
+  const rl1 = githubHttp.parseGithubRateLimitHeaders({
+    'X-RateLimit-Limit': '60',
+    'X-RateLimit-Remaining': '0',
+    'X-RateLimit-Reset': '1800000000'
+  }, nowMs);
   assert.deepEqual(rl1, {
     limit: 60,
     remaining: 0,
@@ -97,12 +78,9 @@ test('isLoopbackHostName, readRespHeaderCaseInsensitive, and parseGithubRateLimi
     retryAfterSec: null
   });
 
-  const rl2 = githubHttp.parseGithubRateLimitHeaders(
-    {
-      'Retry-After': 'Thu, 24 Dec 2026 00:01:30 GMT'
-    },
-    nowMs
-  );
+  const rl2 = githubHttp.parseGithubRateLimitHeaders({
+    'Retry-After': 'Thu, 24 Dec 2026 00:01:30 GMT'
+  }, nowMs);
   assert.equal(rl2.retryAfterSec, 90);
   assert.equal(rl2.resetEpochSec, Math.ceil(nowMs / 1000) + 90);
 });
@@ -122,14 +100,8 @@ test('redirect allowlisting, auth retention, and sensitive header stripping', ()
 
   assert.equal(githubHttp.shouldKeepAuthHeaderOnRedirect(apiUrl, webUrl), true);
   assert.equal(githubHttp.shouldKeepAuthHeaderOnRedirect(apiUrl, evilUrl), false);
-  assert.equal(
-    githubHttp.shouldKeepAuthHeaderOnRedirect(localHttp, new URL('http://localhost:8080/other')),
-    true
-  );
-  assert.equal(
-    githubHttp.shouldKeepAuthHeaderOnRedirect(localHttp, new URL('http://127.0.0.1:8080/other')),
-    false
-  );
+  assert.equal(githubHttp.shouldKeepAuthHeaderOnRedirect(localHttp, new URL('http://localhost:8080/other')), true);
+  assert.equal(githubHttp.shouldKeepAuthHeaderOnRedirect(localHttp, new URL('http://127.0.0.1:8080/other')), false);
 
   const stripped = githubHttp.stripSensitiveHeadersForRedirect({
     Authorization: 'Bearer secret',
@@ -145,13 +117,9 @@ test('redirect allowlisting, auth retention, and sensitive header stripping', ()
 });
 
 test('parseCanonicalRepoRedirect handles repository ID and renamed repo paths', () => {
-  const orig = new URL(
-    'https://api.github.com/repos/elviscjn-cjn/antigravity-context-viewer/issues'
-  );
+  const orig = new URL('https://api.github.com/repos/elviscjn-cjn/antigravity-context-viewer/issues');
   const byId = new URL('https://api.github.com/repositories/1079825753/issues');
-  const renamed = new URL(
-    'https://api.github.com/repos/elvisc06/antigravity-context-viewer/issues'
-  );
+  const renamed = new URL('https://api.github.com/repos/elvisc06/antigravity-context-viewer/issues');
   const unrelatedOrig = new URL('https://api.github.com/repos/other/repo/issues');
 
   assert.deepEqual(
@@ -164,12 +132,7 @@ test('parseCanonicalRepoRedirect handles repository ID and renamed repo paths', 
     }
   );
   assert.deepEqual(
-    githubHttp.parseCanonicalRepoRedirect(
-      orig,
-      renamed,
-      'elviscjn-cjn',
-      'antigravity-context-viewer'
-    ),
+    githubHttp.parseCanonicalRepoRedirect(orig, renamed, 'elviscjn-cjn', 'antigravity-context-viewer'),
     {
       kind: 'renamed',
       origin: 'https://api.github.com',
@@ -180,12 +143,7 @@ test('parseCanonicalRepoRedirect handles repository ID and renamed repo paths', 
     }
   );
   assert.equal(
-    githubHttp.parseCanonicalRepoRedirect(
-      unrelatedOrig,
-      byId,
-      'elviscjn-cjn',
-      'antigravity-context-viewer'
-    ),
+    githubHttp.parseCanonicalRepoRedirect(unrelatedOrig, byId, 'elviscjn-cjn', 'antigravity-context-viewer'),
     null
   );
 });
@@ -201,12 +159,7 @@ test('meter-community-submit classifyGithubErrorCategory preserves exact branche
   assert.equal(classify({ ok: false, status: 502 }), 'network_offline');
 
   // hasAuthToken gate on 403 auth errors
-  const reqAuthRes = {
-    ok: false,
-    status: 403,
-    headers: {},
-    data: { message: 'Resource requires authentication' }
-  };
+  const reqAuthRes = { ok: false, status: 403, headers: {}, data: { message: 'Resource requires authentication' } };
   assert.equal(classify(reqAuthRes, false), null);
   assert.equal(classify(reqAuthRes, true), 'auth_expired');
 
@@ -216,17 +169,11 @@ test('meter-community-submit classifyGithubErrorCategory preserves exact branche
 
   // api rate limit matches; quota exceeded does not match in community-submit
   assert.equal(
-    classify(
-      { ok: false, status: 403, headers: {}, data: { message: 'API rate limit exceeded' } },
-      false
-    ),
+    classify({ ok: false, status: 403, headers: {}, data: { message: 'API rate limit exceeded' } }, false),
     'rate_limited'
   );
   assert.equal(
-    classify(
-      { ok: false, status: 403, headers: {}, data: { message: 'Quota exceeded for request' } },
-      false
-    ),
+    classify({ ok: false, status: 403, headers: {}, data: { message: 'Quota exceeded for request' } }, false),
     null
   );
 });
@@ -251,23 +198,13 @@ test('meter-star-badge classifyGithubErrorCategory preserves exact branches', ()
     'auth_expired'
   );
   assert.equal(
-    classify({
-      ok: false,
-      status: 403,
-      headers: {},
-      data: { message: 'Resource requires authentication' }
-    }),
+    classify({ ok: false, status: 403, headers: {}, data: { message: 'Resource requires authentication' } }),
     null
   );
 
   // quota exceeded matches in star-badge
   assert.equal(
-    classify({
-      ok: false,
-      status: 403,
-      headers: {},
-      data: { message: 'Quota exceeded for request' }
-    }),
+    classify({ ok: false, status: 403, headers: {}, data: { message: 'Quota exceeded for request' } }),
     'rate_limited'
   );
 });
@@ -275,10 +212,7 @@ test('meter-star-badge classifyGithubErrorCategory preserves exact branches', ()
 test('scripts/build-vscode.js includes meter-github-http.js in VSCODE_RUNTIME_FILES', () => {
   const { VSCODE_RUNTIME_FILES } = require(path.join(ROOT_DIR, 'scripts', 'build-vscode.js'));
   const manifest = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
-  assert.ok(
-    Array.isArray(VSCODE_RUNTIME_FILES),
-    'VSCODE_RUNTIME_FILES list should be exported by scripts/build-vscode.js'
-  );
+  assert.ok(Array.isArray(VSCODE_RUNTIME_FILES), 'VSCODE_RUNTIME_FILES list should be exported by scripts/build-vscode.js');
   assert.deepEqual(VSCODE_RUNTIME_FILES, manifest.VSCODE_RUNTIME_FILES);
   assert.equal(VSCODE_RUNTIME_FILES.includes('meter-github-http.js'), true);
   assert.equal(VSCODE_RUNTIME_FILES.includes('runtime-manifest.js'), true);

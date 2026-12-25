@@ -56,50 +56,35 @@ function createMockNode(tag) {
       },
       contains: (c) => classes.has(c)
     },
-    get className() {
-      return Array.from(classes).join(' ');
-    },
+    get className() { return Array.from(classes).join(' '); },
     set className(v) {
       classes.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classes.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
     },
     _text: '',
     _innerHTML: '',
-    get textContent() {
-      return el._text;
-    },
-    set textContent(v) {
-      el._text = String(v ?? '');
-    },
-    get innerHTML() {
-      return el._innerHTML;
-    },
-    set innerHTML(v) {
-      el._innerHTML = String(v ?? '');
-    },
+    get textContent() { return el._text; },
+    set textContent(v) { el._text = String(v ?? ''); },
+    get innerHTML() { return el._innerHTML; },
+    set innerHTML(v) { el._innerHTML = String(v ?? ''); },
     setAttribute: (k, v) => {
       attrs.set(k, String(v));
       if (k === 'id') el.id = String(v);
     },
-    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : k === 'id' ? el.id : null),
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : (k === 'id' ? el.id : null)),
     removeAttribute: (k) => {
       attrs.delete(k);
       if (k === 'id') el.id = '';
     },
     appendChild: (ch) => {
-      if (ch.parentElement)
-        ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
+      if (ch.parentElement) ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
       ch.parentElement = el;
       ch.isConnected = true;
       el.children.push(ch);
       return ch;
     },
     insertBefore: (ch, ref) => {
-      if (ch.parentElement)
-        ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
+      if (ch.parentElement) ch.parentElement.children = ch.parentElement.children.filter((x) => x !== ch);
       ch.parentElement = el;
       ch.isConnected = true;
       const idx = el.children.indexOf(ref);
@@ -125,41 +110,25 @@ function createMockNode(tag) {
     get nextElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
     },
-    get firstElementChild() {
-      return el.children[0] || null;
-    },
-    get lastElementChild() {
-      return el.children[el.children.length - 1] || null;
-    },
+    get firstElementChild() { return el.children[0] || null; },
+    get lastElementChild() { return el.children[el.children.length - 1] || null; },
     addEventListener: (t, fn) => {
       if (!listeners.has(t)) listeners.set(t, []);
       listeners.get(t).push(fn);
     },
     removeEventListener: (t, fn) => {
-      if (listeners.has(t))
-        listeners.set(
-          t,
-          listeners.get(t).filter((x) => x !== fn)
-        );
+      if (listeners.has(t)) listeners.set(t, listeners.get(t).filter((x) => x !== fn));
     },
     matches: (sel) => {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => {
-        if (p === '[data-testid="conversation-view"]')
-          return el.getAttribute('data-testid') === 'conversation-view';
-        if (p === '[data-testid="cascade-system-message-toolbar"]')
-          return el.getAttribute('data-testid') === 'cascade-system-message-toolbar';
-        if (p === '[data-testid="conversation-header"]')
-          return el.getAttribute('data-testid') === 'conversation-header';
-        if (p === '[data-testid="titlebar-more-actions"]')
-          return el.getAttribute('data-testid') === 'titlebar-more-actions';
-        if (p === '[data-testid="breadcrumb-segment"]')
-          return el.getAttribute('data-testid') === 'breadcrumb-segment';
+        if (p === '[data-testid="conversation-view"]') return el.getAttribute('data-testid') === 'conversation-view';
+        if (p === '[data-testid="cascade-system-message-toolbar"]') return el.getAttribute('data-testid') === 'cascade-system-message-toolbar';
+        if (p === '[data-testid="conversation-header"]') return el.getAttribute('data-testid') === 'conversation-header';
+        if (p === '[data-testid="titlebar-more-actions"]') return el.getAttribute('data-testid') === 'titlebar-more-actions';
+        if (p === '[data-testid="breadcrumb-segment"]') return el.getAttribute('data-testid') === 'breadcrumb-segment';
         if (p === '[data-pane-id]') return el.getAttribute('data-pane-id') !== null;
         if (p === '[data-cascade-id]') return el.getAttribute('data-cascade-id') !== null;
         if (p === '[data-conversation-id]') return el.getAttribute('data-conversation-id') !== null;
@@ -168,21 +137,17 @@ function createMockNode(tag) {
         if (p === '[data-turn-number]') return el.getAttribute('data-turn-number') !== null;
         if (p === '[data-turn-order]') return el.getAttribute('data-turn-order') !== null;
         if (p === '[data-turn-index]') return el.getAttribute('data-turn-index') !== null;
-        if (p === '[data-ag-turn-share-btn="true"]')
-          return el.getAttribute('data-ag-turn-share-btn') === 'true';
+        if (p === '[data-ag-turn-share-btn="true"]') return el.getAttribute('data-ag-turn-share-btn') === 'true';
         if (p === '.conv-header') return el.classList.contains('conv-header');
         if (p === '.ag-topbar-share-label') return el.classList.contains('ag-topbar-share-label');
-        if (p === '[class*="@container/titlebar"]')
-          return el.className.includes('@container/titlebar');
+        if (p === '[class*="@container/titlebar"]') return el.className.includes('@container/titlebar');
         if (p === '#ag-context-meter') return el.id === 'ag-context-meter';
         if (p === '#ag-session-export-modal-host') return el.id === 'ag-session-export-modal-host';
         if (p === '#ag-topbar-share-btn') return el.id === 'ag-topbar-share-btn';
         if (p === '#ag-session-status-pill-host') return el.id === 'ag-session-status-pill-host';
-        if (p === '[data-testid="side-question-tab-conversation"]')
-          return el.getAttribute('data-testid') === 'side-question-tab-conversation';
+        if (p === '[data-testid="side-question-tab-conversation"]') return el.getAttribute('data-testid') === 'side-question-tab-conversation';
         if (p === '[data-side-question]') return el.getAttribute('data-side-question') !== null;
-        if (p === '.side-question-container')
-          return el.classList.contains('side-question-container');
+        if (p === '.side-question-container') return el.classList.contains('side-question-container');
         return false;
       });
     },
@@ -206,8 +171,7 @@ function createMockNode(tag) {
       walk(el);
       return out;
     },
-    getBoundingClientRect: () =>
-      el.__rect || { left: 0, top: 0, width: 640, height: 800, right: 640, bottom: 800 }
+    getBoundingClientRect: () => el.__rect || { left: 0, top: 0, width: 640, height: 800, right: 640, bottom: 800 }
   };
   return el;
 }
@@ -243,15 +207,7 @@ test('R16-05A: options.wslHomes 探测 WSL2 会话日志并端到端导出无 TR
   try {
     const fakeWslHome = path.join(tmpRoot, 'wsl-ubuntu-home-alice');
     const cid = 'wsl2-session-9901';
-    const logsDir = path.join(
-      fakeWslHome,
-      '.gemini',
-      'antigravity-cli',
-      'brain',
-      cid,
-      '.system_generated',
-      'logs'
-    );
+    const logsDir = path.join(fakeWslHome, '.gemini', 'antigravity-cli', 'brain', cid, '.system_generated', 'logs');
     fs.mkdirSync(logsDir, { recursive: true });
     const steps = [
       {
@@ -279,14 +235,8 @@ test('R16-05A: options.wslHomes 探测 WSL2 会话日志并端到端导出无 TR
       homeDir: emptyLocalHome,
       wslHomes: [fakeWslHome]
     });
-    assert.ok(
-      dirs.some((d) => d.toLowerCase().endsWith(path.join('.gemini', 'antigravity').toLowerCase()))
-    );
-    assert.ok(
-      dirs.some((d) =>
-        d.toLowerCase().endsWith(path.join('.gemini', 'antigravity-cli').toLowerCase())
-      )
-    );
+    assert.ok(dirs.some((d) => d.toLowerCase().endsWith(path.join('.gemini', 'antigravity').toLowerCase())));
+    assert.ok(dirs.some((d) => d.toLowerCase().endsWith(path.join('.gemini', 'antigravity-cli').toLowerCase())));
 
     const located = findTranscriptPath(cid, {
       platform: 'win32',
@@ -329,11 +279,7 @@ test('R16-05B: Windows \\\\wsl.localhost 目录探测带短 TTL 缓存、跳过 
       readdirCalls += 1;
       const key = String(dirPath).toLowerCase();
       if (key === '\\\\wsl.localhost') {
-        return [
-          makeDirent('docker-desktop'),
-          makeDirent('docker-desktop-data'),
-          makeDirent('Ubuntu-24.04')
-        ];
+        return [makeDirent('docker-desktop'), makeDirent('docker-desktop-data'), makeDirent('Ubuntu-24.04')];
       }
       if (key === '\\\\wsl.localhost\\ubuntu-24.04\\home') {
         return [makeDirent('dev')];
@@ -354,10 +300,7 @@ test('R16-05B: Windows \\\\wsl.localhost 目录探测带短 TTL 缓存、跳过 
   });
   assert.ok(dirs1.includes('\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\.gemini\\antigravity'));
   assert.ok(dirs1.includes('\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\.gemini\\antigravity-cli'));
-  assert.equal(
-    dirs1.some((d) => d.toLowerCase().includes('docker-desktop')),
-    false
-  );
+  assert.equal(dirs1.some((d) => d.toLowerCase().includes('docker-desktop')), false);
   const callsAfterFirst = readdirCalls;
   assert.equal(callsAfterFirst, 2);
 
@@ -462,22 +405,15 @@ test('R16-05C: __bold__ 词边界守卫、*italic* 紧贴非空白守卫与 Mark
 
   assert.equal(renderInlineMarkdownToHtml('2 * 3 * 4 = 24'), '2 * 3 * 4 = 24');
   assert.equal(renderInlineMarkdownToHtml('a * b + c * d'), 'a * b + c * d');
-  assert.equal(
-    renderInlineMarkdownToHtml('* not italic * and *a * b*'),
-    '* not italic * and *a * b*'
-  );
-  assert.equal(
-    renderInlineMarkdownToHtml('Use *italic* and *x* here'),
-    'Use <em>italic</em> and <em>x</em> here'
-  );
+  assert.equal(renderInlineMarkdownToHtml('* not italic * and *a * b*'), '* not italic * and *a * b*');
+  assert.equal(renderInlineMarkdownToHtml('Use *italic* and *x* here'), 'Use <em>italic</em> and <em>x</em> here');
   assert.equal(renderInlineMarkdownToHtml('中文*强调*文本'), '中文<em>强调</em>文本');
 
-  const apostropheFileLine =
-    "查看 [报告](file:///d:/Users/O'Brien/report's.md) 与 [草案](file:///d:/My Docs/O'Brien's 'final') 和 [单引号目录](file:///d:/dir/'quoted')";
+  const apostropheFileLine = "查看 [报告](file:///d:/Users/O'Brien/report's.md) 与 [草案](file:///d:/My Docs/O'Brien's 'final') 和 [单引号目录](file:///d:/dir/'quoted')";
   const apostropheHtml = renderInlineMarkdownToHtml(apostropheFileLine);
-  assert.ok(apostropheHtml.includes('href="file:///d:/Users/O&#39;Brien/report&#39;s.md"'));
-  assert.ok(apostropheHtml.includes('href="file:///d:/My Docs/O&#39;Brien&#39;s &#39;final&#39;"'));
-  assert.ok(apostropheHtml.includes('href="file:///d:/dir/&#39;quoted&#39;"'));
+  assert.ok(apostropheHtml.includes("href=\"file:///d:/Users/O&#39;Brien/report&#39;s.md\""));
+  assert.ok(apostropheHtml.includes("href=\"file:///d:/My Docs/O&#39;Brien&#39;s &#39;final&#39;\""));
+  assert.ok(apostropheHtml.includes("href=\"file:///d:/dir/&#39;quoted&#39;\""));
 
   const extractedApostrophe = extractLinksFromMarkdown(apostropheFileLine);
   assert.deepEqual(
@@ -489,15 +425,11 @@ test('R16-05C: __bold__ 词边界守卫、*italic* 紧贴非空白守卫与 Mark
     ]
   );
 
-  const titledDouble = renderInlineMarkdownToHtml(
-    '[Docs](https://example.com/guide "O\'Brien\'s guide")'
-  );
+  const titledDouble = renderInlineMarkdownToHtml('[Docs](https://example.com/guide "O\'Brien\'s guide")');
   assert.ok(titledDouble.includes('href="https://example.com/guide"'));
   assert.ok(titledDouble.includes('title="O&#39;Brien&#39;s guide"'));
 
-  const titledSingle = renderInlineMarkdownToHtml(
-    "[Docs](https://example.com/guide 'Single Title')"
-  );
+  const titledSingle = renderInlineMarkdownToHtml("[Docs](https://example.com/guide 'Single Title')");
   assert.ok(titledSingle.includes('href="https://example.com/guide"'));
   assert.ok(titledSingle.includes('title="Single Title"'));
 
@@ -505,10 +437,8 @@ test('R16-05C: __bold__ 词边界守卫、*italic* 紧贴非空白守卫与 Mark
   assert.equal(mismatchedQuote.includes('title="mismatch"'), false);
   assert.ok(mismatchedQuote.includes('href="file:///d:/a/b.md &quot;mismatch&#39;"'));
 
-  const angleTitled = renderInlineMarkdownToHtml(
-    '[Guide](<file:///d:/My Docs/O\'Brien\'s.md> "Local Guide")'
-  );
-  assert.ok(angleTitled.includes('href="file:///d:/My Docs/O&#39;Brien&#39;s.md"'));
+  const angleTitled = renderInlineMarkdownToHtml('[Guide](<file:///d:/My Docs/O\'Brien\'s.md> "Local Guide")');
+  assert.ok(angleTitled.includes("href=\"file:///d:/My Docs/O&#39;Brien&#39;s.md\""));
 });
 
 test('R16-06A: syncShareEntrypoints 在 400ms 内感知新增工具栏并即时更新上一回合 data-ag-turn-is-last', () => {
@@ -536,11 +466,7 @@ test('R16-06A: syncShareEntrypoints 在 400ms 内感知新增工具栏并即时�
   const doc = createMockDoc(head, body);
   const ctrl = sessionExportUi.createSessionExportController({
     document: doc,
-    window: {
-      innerWidth: 1280,
-      innerHeight: 800,
-      getComputedStyle: () => ({ getPropertyValue: () => '' })
-    },
+    window: { innerWidth: 1280, innerHeight: 800, getComputedStyle: () => ({ getPropertyValue: () => '' }) },
     lang: 'zh-CN',
     shareButtonPosition: 'top-right',
     getHeaderElement: () => header,

@@ -8,38 +8,18 @@ const AGComposerDrafts = require('../src/renderer/composer-drafts.js');
 function createCompactMockDom(winOverrides = {}) {
   const docListeners = new Map();
   class MockClassList {
-    constructor(el) {
-      this._el = el;
-      this._set = new Set();
-    }
-    add(...cls) {
-      cls.forEach((c) => this._set.add(c));
-      this._sync();
-    }
-    remove(...cls) {
-      cls.forEach((c) => this._set.delete(c));
-      this._sync();
-    }
+    constructor(el) { this._el = el; this._set = new Set(); }
+    add(...cls) { cls.forEach((c) => this._set.add(c)); this._sync(); }
+    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._sync(); }
     toggle(c, force) {
       const on = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (on) this._set.add(c);
-      else this._set.delete(c);
+      if (on) this._set.add(c); else this._set.delete(c);
       this._sync();
       return on;
     }
-    contains(c) {
-      return this._set.has(c);
-    }
-    _sync() {
-      this._el._className = [...this._set].join(' ');
-    }
-    _fromStr(s) {
-      this._set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
+    contains(c) { return this._set.has(c); }
+    _sync() { this._el._className = [...this._set].join(' '); }
+    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
   }
 
   class MockNode {
@@ -61,19 +41,10 @@ function createCompactMockDom(winOverrides = {}) {
       this._listeners = new Map();
       this._rect = null;
     }
-    get id() {
-      return this.attributes.get('id') || '';
-    }
-    set id(v) {
-      this.attributes.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._fromStr(v);
-    }
+    get id() { return this.attributes.get('id') || ''; }
+    set id(v) { this.attributes.set('id', String(v || '')); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -82,15 +53,11 @@ function createCompactMockDom(winOverrides = {}) {
       }
       return false;
     }
-    get childElementCount() {
-      return this.children.length;
-    }
+    get childElementCount() { return this.children.length; }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentElement.children.length
-        ? this.parentElement.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
     }
     getBoundingClientRect() {
       if (this.hidden) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
@@ -114,15 +81,9 @@ function createCompactMockDom(winOverrides = {}) {
       this.attributes.set(k, String(v));
       if (k === 'class') this.className = String(v);
     }
-    getAttribute(k) {
-      return this.attributes.has(k) ? this.attributes.get(k) : null;
-    }
-    hasAttribute(k) {
-      return this.attributes.has(k);
-    }
-    removeAttribute(k) {
-      this.attributes.delete(k);
-    }
+    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+    hasAttribute(k) { return this.attributes.has(k); }
+    removeAttribute(k) { this.attributes.delete(k); }
     appendChild(child) {
       if (!child) return child;
       if (child._isFrag) {
@@ -168,12 +129,9 @@ function createCompactMockDom(winOverrides = {}) {
       }
       return false;
     }
-    focus() {
-      this.ownerDocument.activeElement = this;
-    }
+    focus() { this.ownerDocument.activeElement = this; }
     blur() {
-      if (this.ownerDocument.activeElement === this)
-        this.ownerDocument.activeElement = this.ownerDocument.body;
+      if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = this.ownerDocument.body;
       this.dispatchEvent({ type: 'blur', bubbles: false });
     }
     select() {}
@@ -181,21 +139,15 @@ function createCompactMockDom(winOverrides = {}) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this._listeners.get(type)?.delete(fn);
-    }
+    removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
     dispatchEvent(rawEv) {
       let stopped = false;
       const ev = {
         bubbles: true,
         defaultPrevented: false,
         target: this,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          stopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { stopped = true; },
         ...rawEv
       };
       let cur = this;
@@ -215,9 +167,7 @@ function createCompactMockDom(winOverrides = {}) {
       }
       return ev;
     }
-    click() {
-      return this.dispatchEvent({ type: 'click', bubbles: true });
-    }
+    click() { return this.dispatchEvent({ type: 'click', bubbles: true }); }
     _matchesSingle(sel) {
       const s = sel.trim();
       if (!s) return false;
@@ -226,22 +176,16 @@ function createCompactMockDom(winOverrides = {}) {
       const tagAttr = s.match(/^([a-z0-9_-]+)\[([^=\]]+)(?:="([^"]*)")?\]$/i);
       if (tagAttr) {
         if (this.tagName !== tagAttr[1].toUpperCase()) return false;
-        return tagAttr[3] !== undefined
-          ? this.getAttribute(tagAttr[2]) === tagAttr[3]
-          : this.hasAttribute(tagAttr[2]);
+        return tagAttr[3] !== undefined ? this.getAttribute(tagAttr[2]) === tagAttr[3] : this.hasAttribute(tagAttr[2]);
       }
       const attrOnly = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
       if (attrOnly) {
-        return attrOnly[2] !== undefined
-          ? this.getAttribute(attrOnly[1]) === attrOnly[2]
-          : this.hasAttribute(attrOnly[1]);
+        return attrOnly[2] !== undefined ? this.getAttribute(attrOnly[1]) === attrOnly[2] : this.hasAttribute(attrOnly[1]);
       }
       return this.tagName === s.toUpperCase();
     }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .some((part) => this._matchesSingle(part));
+      return String(sel || '').split(',').some((part) => this._matchesSingle(part));
     }
     closest(sel) {
       let cur = this;
@@ -254,7 +198,7 @@ function createCompactMockDom(winOverrides = {}) {
     querySelectorAll(sel) {
       const out = [];
       const walk = (n) => {
-        for (const c of n.children || []) {
+        for (const c of (n.children || [])) {
           if (c && typeof c.matches === 'function') {
             if (c.matches(sel)) out.push(c);
             walk(c);
@@ -264,9 +208,7 @@ function createCompactMockDom(winOverrides = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   }
 
   const win = {
@@ -282,50 +224,20 @@ function createCompactMockDom(winOverrides = {}) {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return new MockNode(tag, doc);
-    },
-    createElementNS(ns, tag) {
-      return new MockNode(tag, doc);
-    },
-    createTextNode(text) {
-      return { nodeType: 3, nodeValue: String(text ?? ''), textContent: String(text ?? '') };
-    },
-    createDocumentFragment() {
-      return {
-        _isFrag: true,
-        children: [],
-        appendChild(c) {
-          this.children.push(c);
-          return c;
-        }
-      };
-    },
-    getElementById(id) {
-      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
+    createElement(tag) { return new MockNode(tag, doc); },
+    createElementNS(ns, tag) { return new MockNode(tag, doc); },
+    createTextNode(text) { return { nodeType: 3, nodeValue: String(text ?? ''), textContent: String(text ?? '') }; },
+    createDocumentFragment() { return { _isFrag: true, children: [], appendChild(c) { this.children.push(c); return c; } }; },
+    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
     dispatchEvent(rawEv) {
-      const ev = {
-        defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {},
-        ...rawEv
-      };
+      const ev = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...rawEv };
       for (const fn of [...(docListeners.get(ev.type) || [])]) fn(ev);
       return ev;
     }
@@ -353,27 +265,17 @@ function createDraftsMiniDom(winOverrides = {}) {
       className: attrs.class || '',
       classList: {
         add(...cls) {
-          const cur = new Set(
-            String(el.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const cur = new Set(String(el.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) cur.add(c);
           el.className = [...cur].join(' ');
         },
         remove(...cls) {
-          const cur = new Set(
-            String(el.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const cur = new Set(String(el.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) cur.delete(c);
           el.className = [...cur].join(' ');
         },
         contains(c) {
-          return String(el.className || '')
-            .split(/\s+/)
-            .includes(c);
+          return String(el.className || '').split(/\s+/).includes(c);
         }
       },
       style: {},
@@ -392,24 +294,18 @@ function createDraftsMiniDom(winOverrides = {}) {
         if (k === 'class') this.className = String(v);
         notifyMutation(this, 'attributes', k);
       },
-      getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
-      },
-      hasAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k);
-      },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
       removeAttribute(k) {
         delete attrs[k];
         notifyMutation(this, 'attributes', k);
       },
-      getBoundingClientRect() {
-        return { ...this._rect };
-      },
+      getBoundingClientRect() { return { ...this._rect }; },
       appendChild(c) {
         c.parentElement = this;
         const mark = (n, state) => {
           n.isConnected = state;
-          for (const ch of n.children || []) mark(ch, state);
+          for (const ch of (n.children || [])) mark(ch, state);
         };
         mark(c, this.isConnected);
         children.push(c);
@@ -425,7 +321,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         this.parentElement = null;
         const mark = (n) => {
           n.isConnected = false;
-          for (const ch of n.children || []) mark(ch);
+          for (const ch of (n.children || [])) mark(ch);
         };
         mark(this);
         if (parent) notifyMutation(parent, 'childList', null, [], [this]);
@@ -453,9 +349,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         }
         return false;
       },
-      focus() {
-        doc.activeElement = this;
-      },
+      focus() { doc.activeElement = this; },
       addEventListener(type, fn, opts) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push({ fn, once: Boolean(opts?.once) });
@@ -470,9 +364,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         const event = {
           target: this,
           defaultPrevented: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
           stopPropagation() {},
           ...ev
         };
@@ -484,14 +376,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         return !event.defaultPrevented;
       },
       click() {
-        const ev = {
-          type: 'click',
-          target: this,
-          button: 0,
-          isTrusted: true,
-          preventDefault() {},
-          stopPropagation() {}
-        };
+        const ev = { type: 'click', target: this, button: 0, isTrusted: true, preventDefault() {}, stopPropagation() {} };
         for (const fn of [...(docListeners.get('click') || [])]) fn(ev);
         this.dispatchEvent(ev);
       },
@@ -510,13 +395,7 @@ function createDraftsMiniDom(winOverrides = {}) {
             rest = rest.slice(m[0].length);
           } else if (rest[0] === '.') {
             const m = rest.match(/^\.([a-z0-9_-]+)/i);
-            if (
-              !m ||
-              !String(this.className || '')
-                .split(/\s+/)
-                .includes(m[1])
-            )
-              return false;
+            if (!m || !String(this.className || '').split(/\s+/).includes(m[1])) return false;
             rest = rest.slice(m[0].length);
           } else if (rest[0] === '[') {
             const m = rest.match(/^\[([^=\]]+)(?:(\*)?="([^"]*)")?\]/);
@@ -540,10 +419,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         return true;
       },
       _matchesOne(p) {
-        const chain = String(p || '')
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean);
+        const chain = String(p || '').trim().split(/\s+/).filter(Boolean);
         if (!chain.length) return false;
         if (!this._matchesSimple(chain[chain.length - 1])) return false;
         let cur = this.parentElement;
@@ -562,10 +438,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         return true;
       },
       matches(sel) {
-        return String(sel || '')
-          .split(',')
-          .map((s) => s.trim())
-          .some((p) => this._matchesOne(p));
+        return String(sel || '').split(',').map((s) => s.trim()).some((p) => this._matchesOne(p));
       },
       closest(sel) {
         let cur = this;
@@ -578,7 +451,7 @@ function createDraftsMiniDom(winOverrides = {}) {
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
-          for (const ch of n.children || []) {
+          for (const ch of (n.children || [])) {
             if (ch.matches && ch.matches(sel)) out.push(ch);
             walk(ch);
           }
@@ -586,9 +459,7 @@ function createDraftsMiniDom(winOverrides = {}) {
         walk(this);
         return out;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     };
     return el;
   }
@@ -598,11 +469,7 @@ function createDraftsMiniDom(winOverrides = {}) {
       if (obs.disconnected || !obs.target) continue;
       if (type === 'attributes') {
         if (!obs.options?.attributes) continue;
-        if (
-          Array.isArray(obs.options.attributeFilter) &&
-          !obs.options.attributeFilter.includes(attributeName)
-        )
-          continue;
+        if (Array.isArray(obs.options.attributeFilter) && !obs.options.attributeFilter.includes(attributeName)) continue;
       } else if (type === 'childList') {
         if (!obs.options?.childList) continue;
       }
@@ -658,15 +525,9 @@ function createDraftsMiniDom(winOverrides = {}) {
       }
       return el;
     },
-    getElementById(id) {
-      return body.querySelector(`#${id}`) || head.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return body.querySelectorAll(sel);
-    },
+    getElementById(id) { return body.querySelector(`#${id}`) || head.querySelector(`#${id}`); },
+    querySelector(sel) { return body.querySelector(sel); },
+    querySelectorAll(sel) { return body.querySelectorAll(sel); },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -703,15 +564,9 @@ function createDraftsMiniDom(winOverrides = {}) {
 function createMemoryStorage() {
   const map = new Map();
   return {
-    getItem(k) {
-      return map.has(k) ? map.get(k) : null;
-    },
-    setItem(k, v) {
-      map.set(k, String(v));
-    },
-    removeItem(k) {
-      map.delete(k);
-    }
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); }
   };
 }
 
@@ -785,13 +640,7 @@ test('R22-10A: acInp Chinese IME composition guards Enter and Escape across loca
   acInp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: true, keyCode: 229 });
   acInp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 229 });
   acInp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 27 });
-  doc.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: true,
-    keyCode: 229,
-    target: acInp
-  });
+  doc.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: true, keyCode: 229, target: acInp });
   doc.dispatchEvent({ type: 'keydown', key: 'Process', keyCode: 229, target: acInp });
   assert.equal(savedCalls.length, 0);
   assert.equal(doc.querySelector('[data-testid="ag-compact-autocompact-input"]'), acInp);
@@ -828,14 +677,7 @@ test('R22-10B: findOverviewToggleButton prefers focused or rightmost split pane 
     const toggleBtn = doc.createElement('button');
     toggleBtn.setAttribute('data-testid', 'toggle-overview-panel');
     toggleBtn.setAttribute('aria-label', 'Toggle Overview Panel');
-    toggleBtn._rect = {
-      left: leftPx,
-      top: 10,
-      right: leftPx + 28,
-      bottom: 34,
-      width: 28,
-      height: 24
-    };
+    toggleBtn._rect = { left: leftPx, top: 10, right: leftPx + 28, bottom: 34, width: 28, height: 24 };
     bar.appendChild(toggleBtn);
     const editor = doc.createElement('div');
     editor.setAttribute('data-lexical-editor', 'true');
@@ -860,16 +702,10 @@ test('R22-10B: findOverviewToggleButton prefers focused or rightmost split pane 
   assert.equal(compactMod.findOverviewToggleButton(doc), right.toggleBtn);
 
   right.pane.removeAttribute('data-focused');
-  win.location = {
-    pathname: '/c/conv-left-1111+conv-right-2222',
-    search: '?focused=conv-left-1111'
-  };
+  win.location = { pathname: '/c/conv-left-1111+conv-right-2222', search: '?focused=conv-left-1111' };
   assert.equal(compactMod.findOverviewToggleButton(doc), left.toggleBtn);
 
-  win.location = {
-    pathname: '/c/conv-left-1111+conv-right-2222',
-    search: '?focused=conv-right-2222'
-  };
+  win.location = { pathname: '/c/conv-left-1111+conv-right-2222', search: '?focused=conv-right-2222' };
   assert.equal(compactMod.findOverviewToggleButton(doc), right.toggleBtn);
 
   left.pane.removeAttribute('data-pane-id');
@@ -912,19 +748,13 @@ test('R22-11A: attachBannerLayoutObservers scopes subtree attribute observer to 
   });
   const storage = createMemoryStorage();
   const fakeNow = 1799400000000;
-  storage.setItem(
-    AGComposerDrafts.LOCAL_CACHE_KEY,
-    JSON.stringify({
-      [scopeLeft]: { text: 'Left pane unsent draft', updatedAt: fakeNow - 2000 }
-    })
-  );
+  storage.setItem(AGComposerDrafts.LOCAL_CACHE_KEY, JSON.stringify({
+    [scopeLeft]: { text: 'Left pane unsent draft', updatedAt: fakeNow - 2000 }
+  }));
 
   const splitRoot = makeEl('div', { class: 'split-root' });
   const paneLeft = makeEl('div', { 'data-pane-id': scopeLeft });
-  const convLeft = makeEl('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': scopeLeft
-  });
+  const convLeft = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': scopeLeft });
   const compLeft = makeEl('div', { class: 'surface-composer' });
   const edLeft = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   compLeft.appendChild(edLeft);
@@ -932,10 +762,7 @@ test('R22-11A: attachBannerLayoutObservers scopes subtree attribute observer to 
   paneLeft.appendChild(compLeft);
 
   const paneRight = makeEl('div', { 'data-pane-id': scopeRight });
-  const convRight = makeEl('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': scopeRight
-  });
+  const convRight = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': scopeRight });
   const streamNodeRight = makeEl('div', { 'data-testid': 'agent-response' });
   convRight.appendChild(streamNodeRight);
   const compRight = makeEl('div', { class: 'surface-composer' });
@@ -963,11 +790,7 @@ test('R22-11A: attachBannerLayoutObservers scopes subtree attribute observer to 
   assert.equal(ctrl.getStatus().bannerVisible, true);
 
   const layoutAttrObservers = observers.filter(
-    (o) =>
-      !o.disconnected &&
-      o.options?.attributes &&
-      Array.isArray(o.options?.attributeFilter) &&
-      o.options.attributeFilter.includes('style')
+    (o) => !o.disconnected && o.options?.attributes && Array.isArray(o.options?.attributeFilter) && o.options.attributeFilter.includes('style')
   );
   assert.equal(layoutAttrObservers.length, 1);
   assert.equal(layoutAttrObservers[0].target, paneLeft);
@@ -1019,18 +842,12 @@ test('R22-11A-fallback: attachBannerLayoutObservers scopes to conversation-view 
   });
   const storage = createMemoryStorage();
   const fakeNow = 1799420000000;
-  storage.setItem(
-    AGComposerDrafts.LOCAL_CACHE_KEY,
-    JSON.stringify({
-      [scopeConv]: { text: 'Single conversation draft', updatedAt: fakeNow - 2000 },
-      'draft:new:proj-demo': { text: 'Home pane draft', updatedAt: fakeNow - 2000 }
-    })
-  );
+  storage.setItem(AGComposerDrafts.LOCAL_CACHE_KEY, JSON.stringify({
+    [scopeConv]: { text: 'Single conversation draft', updatedAt: fakeNow - 2000 },
+    'draft:new:proj-demo': { text: 'Home pane draft', updatedAt: fakeNow - 2000 }
+  }));
 
-  const convView = makeEl('div', {
-    'data-testid': 'conversation-view',
-    'data-cascade-id': scopeConv
-  });
+  const convView = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': scopeConv });
   const comp = makeEl('div', { class: 'surface-composer' });
   const ed = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   comp.appendChild(ed);
@@ -1051,11 +868,7 @@ test('R22-11A-fallback: attachBannerLayoutObservers scopes to conversation-view 
   ctrl.start();
   assert.equal(ctrl.getStatus().bannerVisible, true);
   const convLayoutObs = observers.filter(
-    (o) =>
-      !o.disconnected &&
-      o.options?.attributes &&
-      Array.isArray(o.options?.attributeFilter) &&
-      o.options.attributeFilter.includes('style')
+    (o) => !o.disconnected && o.options?.attributes && Array.isArray(o.options?.attributeFilter) && o.options.attributeFilter.includes('style')
   );
   assert.equal(convLayoutObs.length, 1);
   assert.equal(convLayoutObs[0].target, convView);
@@ -1073,11 +886,7 @@ test('R22-11A-fallback: attachBannerLayoutObservers scopes to conversation-view 
 
   assert.equal(ctrl.getStatus().bannerVisible, true);
   const homeLayoutObs = observers.filter(
-    (o) =>
-      !o.disconnected &&
-      o.options?.attributes &&
-      Array.isArray(o.options?.attributeFilter) &&
-      o.options.attributeFilter.includes('style')
+    (o) => !o.disconnected && o.options?.attributes && Array.isArray(o.options?.attributeFilter) && o.options.attributeFilter.includes('style')
   );
   assert.equal(homeLayoutObs.length, 1);
   assert.equal(homeLayoutObs[0].target, home);
@@ -1091,16 +900,13 @@ test('R22-11B: hideRecoveryBanner safely closes open dialog before removing Shad
   });
   const storage = createMemoryStorage();
   const fakeNow = 1799410000000;
-  storage.setItem(
-    AGComposerDrafts.LOCAL_CACHE_KEY,
-    JSON.stringify({
-      [scopeA]: {
-        text: 'Draft with attachment in pane A',
-        updatedAt: fakeNow - 3000,
-        files: [{ id: 'a'.repeat(32), name: 'spec.png', size: 2048, type: 'image/png' }]
-      }
-    })
-  );
+  storage.setItem(AGComposerDrafts.LOCAL_CACHE_KEY, JSON.stringify({
+    [scopeA]: {
+      text: 'Draft with attachment in pane A',
+      updatedAt: fakeNow - 3000,
+      files: [{ id: 'a'.repeat(32), name: 'spec.png', size: 2048, type: 'image/png' }]
+    }
+  }));
 
   const splitRoot = makeEl('div', { class: 'split-root' });
   const paneA = makeEl('div', { 'data-pane-id': scopeA });

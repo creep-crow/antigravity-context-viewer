@@ -8,30 +8,13 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const autostart = require('../lib/autostart');
 
 const POSIX_ONLY_COMMANDS = new Set([
-  'ps',
-  'which',
-  'pgrep',
-  'open',
-  'xdg-open',
-  'osascript',
-  'launchctl',
-  'codesign',
-  'xattr',
-  'killall',
-  '/usr/bin/security',
-  'secret-tool',
-  '/bin/sh',
-  '/bin/bash',
-  'clang',
-  'pkill'
+  'ps', 'which', 'pgrep', 'open', 'xdg-open', 'osascript',
+  'launchctl', 'codesign', 'xattr', 'killall', '/usr/bin/security',
+  'secret-tool', '/bin/sh', '/bin/bash', 'clang', 'pkill'
 ]);
 
 const INTENTIONAL_VISIBLE_ALLOWLIST = [
-  {
-    file: 'cli.js',
-    pattern:
-      /spawn\(execPath,\s*\[\]|spawn\(target\.execPath,\s*launchArgs|spawn\(exePath,\s*proxyLaunchArgs|stdio:\s*'inherit'/
-  },
+  { file: 'cli.js', pattern: /spawn\(execPath,\s*\[\]|spawn\(target\.execPath,\s*launchArgs|spawn\(exePath,\s*proxyLaunchArgs|stdio:\s*'inherit'/ },
   { file: 'lib/launcher-config.js', pattern: /spawn\((?:targetExe,\s*args|exe,\s*finalArgs)/ },
   { file: 'lib/meter-collector.js', pattern: /spawn\(hostExecPath,\s*relaunchArgs/ },
   { file: 'lib/meter-cli-companion.js', pattern: /spawn\(opts\.runTarget,\s*opts\.runArgs/ },
@@ -77,12 +60,7 @@ test('static audit: all Windows background subprocess calls set windowsHide: tru
       const m = callRe.exec(line);
       if (!m) continue;
       if (/\bfunction\s+(?:spawn|exec)/.test(line) || /\.includes\s*\(/.test(line)) continue;
-      if (
-        (rel === 'autostart.js' || rel === 'lib/autostart.js') &&
-        /\bexec\s*\(/.test(line) &&
-        !/\bexecFileSync\s*\(/.test(line)
-      )
-        continue;
+      if ((rel === 'autostart.js' || rel === 'lib/autostart.js') && /\bexec\s*\(/.test(line) && !/\bexecFileSync\s*\(/.test(line)) continue;
 
       const firstArgRaw = m[1].trim();
       const literalMatch = firstArgRaw.match(/^['"]([^'"]+)['"]$/);
@@ -97,9 +75,7 @@ test('static audit: all Windows background subprocess calls set windowsHide: tru
       if (isAllowedVisible) continue;
 
       const prevContext = lines.slice(Math.max(0, i - 15), i + 1).join('\n');
-      if (
-        /platform\s*===\s*['"](?:linux|darwin)['"]|platform\s*!==\s*['"]win32['"]/.test(prevContext)
-      ) {
+      if (/platform\s*===\s*['"](?:linux|darwin)['"]|platform\s*!==\s*['"]win32['"]/.test(prevContext)) {
         continue;
       }
 
@@ -119,43 +95,24 @@ test('intentional visible terminals are not hidden by windowsHide: true', () => 
   const idx = launcherSrc.indexOf('spawn(foundTerm.full, termArgs');
   assert.ok(idx > 0, 'meter-cli-launcher.js should launch user terminal');
   const slice = launcherSrc.slice(idx, idx + 320);
-  assert.equal(
-    /windowsHide\s*:\s*true/.test(slice),
-    false,
-    'User-launched terminal must not set windowsHide: true'
-  );
+  assert.equal(/windowsHide\s*:\s*true/.test(slice), false, 'User-launched terminal must not set windowsHide: true');
 
-  const companionSrc = fs.readFileSync(
-    path.join(ROOT_DIR, 'lib', 'meter-cli-companion.js'),
-    'utf8'
-  );
+  const companionSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-cli-companion.js'), 'utf8');
   const cIdx = companionSrc.indexOf('spawn(opts.runTarget, opts.runArgs');
   assert.ok(cIdx > 0, 'meter-cli-companion.js should launch companion terminal');
   const cSlice = companionSrc.slice(cIdx, cIdx + 320);
-  assert.equal(
-    /windowsHide\s*:\s*true/.test(cSlice),
-    false,
-    'Companion terminal must not set windowsHide: true'
-  );
+  assert.equal(/windowsHide\s*:\s*true/.test(cSlice), false, 'Companion terminal must not set windowsHide: true');
 
   const revealSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-file-reveal.js'), 'utf8');
   const rIdx = revealSrc.indexOf("command = 'explorer.exe'");
   assert.ok(rIdx > 0, 'meter-file-reveal.js should spawn explorer.exe on win32');
   const rSlice = revealSrc.slice(Math.max(0, rIdx - 160), rIdx + 240);
-  assert.equal(
-    /windowsHide\s*:\s*false/.test(rSlice),
-    true,
-    'Windows explorer.exe reveal must set windowsHide: false'
-  );
+  assert.equal(/windowsHide\s*:\s*false/.test(rSlice), true, 'Windows explorer.exe reveal must set windowsHide: false');
 });
 
 test('autostart.js hides Windows reg window and caches run-key queries across rapid settings switches', () => {
   const src = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'autostart.js'), 'utf8');
-  assert.match(
-    src,
-    /function defaultExec[\s\S]*?windowsHide:\s*true/,
-    'autostart defaultExec must pass windowsHide: true'
-  );
+  assert.match(src, /function defaultExec[\s\S]*?windowsHide:\s*true/, 'autostart defaultExec must pass windowsHide: true');
 
   assert.equal(typeof autostart.invalidateWindowsAutostartCache, 'function');
   let calls = 0;

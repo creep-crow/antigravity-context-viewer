@@ -12,10 +12,7 @@ const starBadge = require('../lib/meter-star-badge');
 test('normalizeGithubUsernameInput strips @ prefix and GitHub profile URLs cleanly', () => {
   assert.equal(starBadge.normalizeGithubUsernameInput('@yfy2333'), 'yfy2333');
   assert.equal(starBadge.normalizeGithubUsernameInput('https://github.com/yfy2333'), 'yfy2333');
-  assert.equal(
-    starBadge.normalizeGithubUsernameInput('https://github.com/yfy2333/?tab=stars'),
-    'yfy2333'
-  );
+  assert.equal(starBadge.normalizeGithubUsernameInput('https://github.com/yfy2333/?tab=stars'), 'yfy2333');
   assert.equal(starBadge.normalizeGithubUsernameInput('github.com/yfy2333/'), 'yfy2333');
   assert.equal(starBadge.normalizeGithubUsernameInput('  <yfy2333>  '), 'yfy2333');
 });
@@ -34,22 +31,13 @@ test('verifyStarBadgeAsync accepts @username and profile URLs and matches elvisc
           return {
             status: 200,
             headers: {},
-            data: [
-              {
-                starred_at: '2026-12-24T11:32:18Z',
-                repo: { id: 1079825753, full_name: 'elvisc06/antigravity-context-viewer' }
-              }
-            ]
+            data: [{ starred_at: '2026-12-24T11:32:18Z', repo: { id: 1079825753, full_name: 'elvisc06/antigravity-context-viewer' } }]
           };
         }
         return {
           status: 200,
           headers: {},
-          data: {
-            id: 1079825753,
-            full_name: 'elvisc06/antigravity-context-viewer',
-            stargazers_count: 3736
-          }
+          data: { id: 1079825753, full_name: 'elvisc06/antigravity-context-viewer', stargazers_count: 3736 }
         };
       }
     }
@@ -83,12 +71,7 @@ test('verifyStarBadgeAsync retries anonymously on expired 401 token and falls ba
           return {
             status: 200,
             headers: {},
-            data: [
-              {
-                starred_at: '2026-12-24T11:32:18Z',
-                repo: { full_name: 'elvisc06/antigravity-context-viewer' }
-              }
-            ]
+            data: [{ starred_at: '2026-12-24T11:32:18Z', repo: { full_name: 'elvisc06/antigravity-context-viewer' } }]
           };
         }
         return { status: 200, headers: {}, data: { stargazers_count: 3736 } };
@@ -115,12 +98,7 @@ test('verifyStarBadgeAsync retries anonymously on expired 401 token and falls ba
           return {
             ok: true,
             code: 0,
-            stdout: JSON.stringify([
-              {
-                starred_at: '2026-12-24T11:32:18Z',
-                repo: { full_name: 'elvisc06/antigravity-context-viewer' }
-              }
-            ]),
+            stdout: JSON.stringify([{ starred_at: '2026-12-24T11:32:18Z', repo: { full_name: 'elvisc06/antigravity-context-viewer' } }]),
             stderr: ''
           };
         }
@@ -145,10 +123,8 @@ test('oneClick mode succeeds via elvisc06 fallback when legacy PUT hits 307 rena
       ghRunner: async (args) => {
         const cmd = args.join(' ');
         calls.push(cmd);
-        if (cmd === '--version')
-          return { ok: true, code: 0, stdout: 'gh version 2.60.0', stderr: '' };
-        if (cmd === 'api user --jq .login')
-          return { ok: true, code: 0, stdout: 'yfy2333\n', stderr: '' };
+        if (cmd === '--version') return { ok: true, code: 0, stdout: 'gh version 2.60.0', stderr: '' };
+        if (cmd === 'api user --jq .login') return { ok: true, code: 0, stdout: 'yfy2333\n', stderr: '' };
         if (cmd === 'api -X PUT /user/starred/elviscjn-cjn/antigravity-context-viewer') {
           return { ok: false, code: 1, stdout: '', stderr: 'HTTP 307Moved' };
         }

@@ -16,16 +16,14 @@ const { createReleaseZip } = require('../scripts/package-release');
 
 const NATIVE_KEY = nativeBin.getNativePlatformKey();
 const NATIVE_EXE = nativeBin.getNativeExeName();
-const BUILT_BIN_CANDIDATES = NATIVE_KEY
-  ? [
-      process.env.ACV_NATIVE_BIN,
-      path.join(ROOT_DIR, 'native', 'bin', NATIVE_KEY, NATIVE_EXE),
-      path.join(ROOT_DIR, 'dist', 'native', NATIVE_KEY, NATIVE_EXE)
-    ].filter(Boolean)
-  : [];
-const NATIVE_BIN_PATH = BUILT_BIN_CANDIDATES.find((p) => fs.existsSync(p)) || null;
+const BUILT_BIN_CANDIDATES = NATIVE_KEY ? [
+  process.env.ACV_NATIVE_BIN,
+  path.join(ROOT_DIR, 'native', 'bin', NATIVE_KEY, NATIVE_EXE),
+  path.join(ROOT_DIR, 'dist', 'native', NATIVE_KEY, NATIVE_EXE)
+].filter(Boolean) : [];
+const NATIVE_BIN_PATH = BUILT_BIN_CANDIDATES.find(p => fs.existsSync(p)) || null;
 const PY_INFO = rehydrate.resolvePython310();
-const PYTHON_EXE = PY_INFO && PY_INFO.ok ? PY_INFO.executable || PY_INFO.command : null;
+const PYTHON_EXE = PY_INFO && PY_INFO.ok ? (PY_INFO.executable || PY_INFO.command) : null;
 
 const REHYDRATE_PY = path.join(ROOT_DIR, 'rehydrate', 'rehydrate_after_compact.py');
 const NUDGE_PY = path.join(ROOT_DIR, 'rehydrate', 'silent_turn_nudge.py');
@@ -36,9 +34,7 @@ function makeTmpDir(prefix = 'acv-native-test-') {
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
 }
 
 function sha256(buf) {
@@ -83,11 +79,7 @@ function setupSessionTree(rootDir, cid, transcriptLines, fullLines = null, works
   fs.mkdirSync(logsDir, { recursive: true });
   fs.mkdirSync(wsDir, { recursive: true });
   const tPath = path.join(logsDir, 'transcript.jsonl');
-  fs.writeFileSync(
-    tPath,
-    transcriptLines.join('\n') + (transcriptLines.length ? '\n' : ''),
-    'utf8'
-  );
+  fs.writeFileSync(tPath, transcriptLines.join('\n') + (transcriptLines.length ? '\n' : ''), 'utf8');
   if (fullLines !== null) {
     const fPath = path.join(logsDir, 'transcript_full.jsonl');
     fs.writeFileSync(fPath, fullLines.join('\n') + (fullLines.length ? '\n' : ''), 'utf8');
@@ -102,7 +94,7 @@ function setupSessionTree(rootDir, cid, transcriptLines, fullLines = null, works
 
 function createSamplePng(width, height) {
   const buf = Buffer.alloc(24);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+  Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).copy(buf, 0);
   buf.writeUInt32BE(13, 8);
   buf.write('IHDR', 12, 'ascii');
   buf.writeUInt32BE(width, 16);
@@ -135,21 +127,21 @@ function createSampleBmp(width, height, os2 = false) {
   return buf;
 }
 
-function createSampleJpeg(width, height, { sofMarker = 0xc0, appPaddingBytes = 0 } = {}) {
-  const chunks = [Buffer.from([0xff, 0xd8])];
+function createSampleJpeg(width, height, { sofMarker = 0xC0, appPaddingBytes = 0 } = {}) {
+  const chunks = [Buffer.from([0xFF, 0xD8])];
   if (appPaddingBytes > 0) {
     let rem = appPaddingBytes;
     while (rem > 0) {
       const segPayload = Math.min(rem, 60000);
       const seg = Buffer.alloc(4 + segPayload);
-      seg[0] = 0xff;
-      seg[1] = 0xe1;
+      seg[0] = 0xFF;
+      seg[1] = 0xE1;
       seg.writeUInt16BE(segPayload + 2, 2);
       chunks.push(seg);
       rem -= segPayload;
     }
   }
-  chunks.push(Buffer.from([0xff, 0xff, 0xff, sofMarker]));
+  chunks.push(Buffer.from([0xFF, 0xFF, 0xFF, sofMarker]));
   const sof = Buffer.alloc(9);
   sof.writeUInt16BE(9, 0);
   sof[2] = 8;
@@ -157,7 +149,7 @@ function createSampleJpeg(width, height, { sofMarker = 0xc0, appPaddingBytes = 0
   sof.writeUInt16BE(width, 5);
   sof[7] = 3;
   chunks.push(sof);
-  chunks.push(Buffer.from([0xff, 0xd9]));
+  chunks.push(Buffer.from([0xFF, 0xD9]));
   return Buffer.concat(chunks);
 }
 
@@ -180,14 +172,8 @@ function createSampleTiff(width, height, bigEndian = false) {
   w16(42, 2);
   w32(8, 4);
   w16(2, 8);
-  w16(256, 10);
-  w16(4, 12);
-  w32(1, 14);
-  w32(width, 18);
-  w16(257, 22);
-  w16(4, 24);
-  w32(1, 26);
-  w32(height, 30);
+  w16(256, 10); w16(4, 12); w32(1, 14); w32(width, 18);
+  w16(257, 22); w16(4, 24); w32(1, 26); w32(height, 30);
   return buf;
 }
 
@@ -207,10 +193,7 @@ function createClassicPdf(pageCount) {
 function createObjStmPdf(pageCount) {
   const objs = [
     [1, '<< /Type /Catalog /Pages 2 0 R >>'],
-    [
-      2,
-      `<< /Type /Pages /Kids [${Array.from({ length: pageCount }, (_, i) => `${3 + i} 0 R`).join(' ')}] /Count ${pageCount} >>`
-    ]
+    [2, `<< /Type /Pages /Kids [${Array.from({ length: pageCount }, (_, i) => `${3 + i} 0 R`).join(' ')}] /Count ${pageCount} >>`]
   ];
   for (let i = 0; i < pageCount; i++) {
     objs.push([3 + i, '<< /Type /Page /Parent 2 0 R >>']);
@@ -277,18 +260,16 @@ test('T14 & T25: parity pins, version --json, and static __dirname isolation aud
 });
 
 test('T7: silent-nudge byte-for-byte parity between Python 3.12 and acv-native', (t) => {
-  if (!NATIVE_BIN_PATH || !PYTHON_EXE)
-    return t.skip('requires both native binary and Python 3.10+');
+  if (!NATIVE_BIN_PATH || !PYTHON_EXE) return t.skip('requires both native binary and Python 3.10+');
   const tmp = makeTmpDir('acv-t7-');
   try {
-    const mkSilent = (step, iso) =>
-      JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        step_index: step,
-        created_at: iso,
-        content: '',
-        tool_calls: [{ id: `c${step}`, name: 'read_file', arguments: { Path: '/tmp/a' } }]
-      });
+    const mkSilent = (step, iso) => JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      step_index: step,
+      created_at: iso,
+      content: '',
+      tool_calls: [{ id: `c${step}`, name: 'read_file', arguments: { Path: '/tmp/a' } }]
+    });
 
     const cases = [
       {
@@ -341,42 +322,20 @@ test('T7: silent-nudge byte-for-byte parity between Python 3.12 and acv-native',
       const dirRs = path.join(tmp, `rs-${i}`);
       const treePy = setupSessionTree(dirPy, 'sess-nudge', c.lines);
       const treeRs = setupSessionTree(dirRs, 'sess-nudge', c.lines);
-      const envPy = {
-        USERPROFILE: dirPy,
-        HOME: dirPy,
-        AG_NUDGE_TURN_THRESHOLD: '5',
-        AG_NUDGE_SECONDS_THRESHOLD: '60'
-      };
-      const envRs = {
-        USERPROFILE: dirRs,
-        HOME: dirRs,
-        AG_NUDGE_TURN_THRESHOLD: '5',
-        AG_NUDGE_SECONDS_THRESHOLD: '60'
-      };
+      const envPy = { USERPROFILE: dirPy, HOME: dirPy, AG_NUDGE_TURN_THRESHOLD: '5', AG_NUDGE_SECONDS_THRESHOLD: '60' };
+      const envRs = { USERPROFILE: dirRs, HOME: dirRs, AG_NUDGE_TURN_THRESHOLD: '5', AG_NUDGE_SECONDS_THRESHOLD: '60' };
 
       const outPy = runPyHook(NUDGE_PY, JSON.stringify({ transcriptPath: treePy.tPath }), envPy);
-      const outRs = runNativeHook(
-        'silent-nudge',
-        JSON.stringify({ transcriptPath: treeRs.tPath }),
-        envRs
-      );
+      const outRs = runNativeHook('silent-nudge', JSON.stringify({ transcriptPath: treeRs.tPath }), envRs);
       assert.equal(outRs, outPy, `mismatch in case "${c.name}"`);
 
       if (c.repeat) {
         const outPy2 = runPyHook(NUDGE_PY, JSON.stringify({ transcriptPath: treePy.tPath }), envPy);
-        const outRs2 = runNativeHook(
-          'silent-nudge',
-          JSON.stringify({ transcriptPath: treeRs.tPath }),
-          envRs
-        );
+        const outRs2 = runNativeHook('silent-nudge', JSON.stringify({ transcriptPath: treeRs.tPath }), envRs);
         assert.equal(outPy2, '{}\n');
         assert.equal(outRs2, '{}\n');
-        const stPy = JSON.parse(
-          fs.readFileSync(path.join(treePy.logsDir, 'anti_silence_nudge_state.json'), 'utf8')
-        );
-        const stRs = JSON.parse(
-          fs.readFileSync(path.join(treeRs.logsDir, 'anti_silence_nudge_state.json'), 'utf8')
-        );
+        const stPy = JSON.parse(fs.readFileSync(path.join(treePy.logsDir, 'anti_silence_nudge_state.json'), 'utf8'));
+        const stRs = JSON.parse(fs.readFileSync(path.join(treeRs.logsDir, 'anti_silence_nudge_state.json'), 'utf8'));
         assert.equal(stRs.last_nudged_anchor, stPy.last_nudged_anchor);
         assert.equal(stRs.silent_turns, stPy.silent_turns);
       }
@@ -384,11 +343,7 @@ test('T7: silent-nudge byte-for-byte parity between Python 3.12 and acv-native',
 
     const bigDirPy = path.join(tmp, 'big-py');
     const bigDirRs = path.join(tmp, 'big-rs');
-    const filler = JSON.stringify({
-      type: 'USER_INPUT',
-      step_index: 1,
-      content: 'x'.repeat(10000)
-    });
+    const filler = JSON.stringify({ type: 'USER_INPUT', step_index: 1, content: 'x'.repeat(10000) });
     const bigLines = Array.from({ length: 30 }, () => filler);
     bigLines.push(
       JSON.stringify({ type: 'USER_INPUT', step_index: 100, content: 'tail-start' }),
@@ -400,14 +355,8 @@ test('T7: silent-nudge byte-for-byte parity between Python 3.12 and acv-native',
     );
     const btPy = setupSessionTree(bigDirPy, 'sess-big', bigLines);
     const btRs = setupSessionTree(bigDirRs, 'sess-big', bigLines);
-    const oPy = runPyHook(NUDGE_PY, JSON.stringify({ transcriptPath: btPy.tPath }), {
-      USERPROFILE: bigDirPy,
-      HOME: bigDirPy
-    });
-    const oRs = runNativeHook('silent-nudge', JSON.stringify({ transcriptPath: btRs.tPath }), {
-      USERPROFILE: bigDirRs,
-      HOME: bigDirRs
-    });
+    const oPy = runPyHook(NUDGE_PY, JSON.stringify({ transcriptPath: btPy.tPath }), { USERPROFILE: bigDirPy, HOME: bigDirPy });
+    const oRs = runNativeHook('silent-nudge', JSON.stringify({ transcriptPath: btRs.tPath }), { USERPROFILE: bigDirRs, HOME: bigDirRs });
     assert.equal(oRs, oPy);
     assert.ok(oRs.includes('[进度轻推]'));
   } finally {
@@ -416,8 +365,7 @@ test('T7: silent-nudge byte-for-byte parity between Python 3.12 and acv-native',
 });
 
 test('T8, T9, T10, T11, T12, T13: rehydrate parity (basic, resume, fork, redaction, budgets, cross-runtime)', (t) => {
-  if (!NATIVE_BIN_PATH || !PYTHON_EXE)
-    return t.skip('requires both native binary and Python 3.10+');
+  if (!NATIVE_BIN_PATH || !PYTHON_EXE) return t.skip('requires both native binary and Python 3.10+');
   const tmp = makeTmpDir('acv-rehydrate-parity-');
   try {
     const redactCorpus = [
@@ -439,25 +387,8 @@ test('T8, T9, T10, T11, T12, T13: rehydrate parity (basic, resume, fork, redacti
       'line1\r\npassword=supersecret99\r\n\x1c token=kept_after_fs_char',
       '````markdown\n# embedded 4-backtick fence\n````'
     ];
-    const keys = [
-      'api_key',
-      'access_token',
-      'password',
-      'client_secret',
-      'token',
-      'secret',
-      'my_custom_key'
-    ];
-    const vals = [
-      'hunter22',
-      'abcdef123456',
-      'true',
-      'null',
-      '$ENV_VAR',
-      'self.token',
-      'getSecret()',
-      'xyz_987654'
-    ];
+    const keys = ['api_key', 'access_token', 'password', 'client_secret', 'token', 'secret', 'my_custom_key'];
+    const vals = ['hunter22', 'abcdef123456', 'true', 'null', '$ENV_VAR', 'self.token', 'getSecret()', 'xyz_987654'];
     for (let i = 0; i < 200; i++) {
       const k = keys[i % keys.length];
       const v = vals[(i * 3 + 1) % vals.length];
@@ -478,8 +409,7 @@ test('T8, T9, T10, T11, T12, T13: rehydrate parity (basic, resume, fork, redacti
         JSON.stringify({
           type: 'USER_INPUT',
           step_index: 1,
-          content:
-            '<ADDITIONAL_METADATA>meta</ADDITIONAL_METADATA><USER_REQUEST>请修复 password=hunter22 并检查代码</USER_REQUEST>'
+          content: '<ADDITIONAL_METADATA>meta</ADDITIONAL_METADATA><USER_REQUEST>请修复 password=hunter22 并检查代码</USER_REQUEST>'
         }),
         JSON.stringify({
           type: 'PLANNER_RESPONSE',
@@ -490,37 +420,12 @@ test('T8, T9, T10, T11, T12, T13: rehydrate parity (basic, resume, fork, redacti
             { id: 't1', name: 'edit_file', arguments: { Path: codeFile } },
             { id: 't2', name: 'read_file', arguments: { Path: specFile } },
             { id: 't3', name: 'read_file', arguments: { Path: secretFile } },
-            {
-              id: 't4',
-              name: 'run_command',
-              arguments: { toolSummary: 'Run tests', CommandLine: 'echo Bearer secretToken123' }
-            }
+            { id: 't4', name: 'run_command', arguments: { toolSummary: 'Run tests', CommandLine: 'echo Bearer secretToken123' } }
           ]
         }),
-        JSON.stringify({
-          type: 'TOOL_RESULT',
-          step_index: 3,
-          tool_call_id: 't1',
-          status: 'DONE',
-          error: 0,
-          content: 'ok'
-        }),
-        JSON.stringify({
-          type: 'TOOL_RESULT',
-          step_index: 4,
-          tool_call_id: 't2',
-          status: 'DONE',
-          error: '',
-          content: 'ok'
-        }),
-        JSON.stringify({
-          type: 'TOOL_RESULT',
-          step_index: 5,
-          tool_call_id: 't3',
-          status: 'DONE',
-          error: false,
-          content: 'ok'
-        }),
+        JSON.stringify({ type: 'TOOL_RESULT', step_index: 3, tool_call_id: 't1', status: 'DONE', error: 0, content: 'ok' }),
+        JSON.stringify({ type: 'TOOL_RESULT', step_index: 4, tool_call_id: 't2', status: 'DONE', error: '', content: 'ok' }),
+        JSON.stringify({ type: 'TOOL_RESULT', step_index: 5, tool_call_id: 't3', status: 'DONE', error: false, content: 'ok' }),
         JSON.stringify({ type: 'CHECKPOINT', step_index: 6, created_at: '2026-12-17T06:00:00Z' })
       ];
       const tLines = [
@@ -541,116 +446,55 @@ test('T8, T9, T10, T11, T12, T13: rehydrate parity (basic, resume, fork, redacti
     const dataPy = buildMainLines(treePy.wsDir);
     const dataRs = buildMainLines(treeRs.wsDir);
     fs.writeFileSync(treePy.tPath, dataPy.tLines.join('\n') + '\n', 'utf8');
-    fs.writeFileSync(
-      path.join(treePy.logsDir, 'transcript_full.jsonl'),
-      dataPy.fullLines.join('\n') + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(path.join(treePy.logsDir, 'transcript_full.jsonl'), dataPy.fullLines.join('\n') + '\n', 'utf8');
     fs.writeFileSync(treeRs.tPath, dataRs.tLines.join('\n') + '\n', 'utf8');
-    fs.writeFileSync(
-      path.join(treeRs.logsDir, 'transcript_full.jsonl'),
-      dataRs.fullLines.join('\n') + '\n',
-      'utf8'
-    );
+    fs.writeFileSync(path.join(treeRs.logsDir, 'transcript_full.jsonl'), dataRs.fullLines.join('\n') + '\n', 'utf8');
 
-    const payloadPy = JSON.stringify({
-      transcriptPath: treePy.tPath,
-      workspacePaths: [treePy.wsDir]
-    });
-    const payloadRs = JSON.stringify({
-      transcriptPath: treeRs.tPath,
-      workspacePaths: [treeRs.wsDir]
-    });
+    const payloadPy = JSON.stringify({ transcriptPath: treePy.tPath, workspacePaths: [treePy.wsDir] });
+    const payloadRs = JSON.stringify({ transcriptPath: treeRs.tPath, workspacePaths: [treeRs.wsDir] });
 
     const envBase = { AGY_REHYDRATE_INCLUDE_CMD: '1', AGY_REHYDRATE_MAX_BYTES: '4096' };
-    const outPy = runPyHook(REHYDRATE_PY, payloadPy, {
-      ...envBase,
-      USERPROFILE: dirPy,
-      HOME: dirPy
-    });
-    const outRs = runNativeHook('rehydrate', payloadRs, {
-      ...envBase,
-      USERPROFILE: dirRs,
-      HOME: dirRs
-    });
+    const outPy = runPyHook(REHYDRATE_PY, payloadPy, { ...envBase, USERPROFILE: dirPy, HOME: dirPy });
+    const outRs = runNativeHook('rehydrate', payloadRs, { ...envBase, USERPROFILE: dirRs, HOME: dirRs });
 
-    const normPy = outPy
-      .split(treePy.wsDir.replace(/\\/g, '\\\\'))
-      .join('<WS>')
-      .split(treePy.wsDir)
-      .join('<WS>');
-    const normRs = outRs
-      .split(treeRs.wsDir.replace(/\\/g, '\\\\'))
-      .join('<WS>')
-      .split(treeRs.wsDir)
-      .join('<WS>');
+    const normPy = outPy.split(treePy.wsDir.replace(/\\/g, '\\\\')).join('<WS>').split(treePy.wsDir).join('<WS>');
+    const normRs = outRs.split(treeRs.wsDir.replace(/\\/g, '\\\\')).join('<WS>').split(treeRs.wsDir).join('<WS>');
     assert.equal(normRs, normPy, 'rehydrate output must match Python byte-for-byte');
     assert.ok(outRs.includes('[POST-COMPACT REHYDRATION v1 | checkpoint=6 | cp_uid='));
     assert.equal(outRs.includes('should_never_be_restored'), false, '.env must not be restored');
     assert.equal(outRs.includes('password=hunter22'), false, 'secret password must be redacted');
     assert.ok(outRs.includes('password=[REDACTED]'), 'redacted placeholder must appear');
 
-    assert.equal(
-      runNativeHook('rehydrate', payloadRs, { USERPROFILE: dirRs, HOME: dirRs }),
-      '{}\n'
-    );
+    assert.equal(runNativeHook('rehydrate', payloadRs, { USERPROFILE: dirRs, HOME: dirRs }), '{}\n');
 
-    fs.appendFileSync(
-      treeRs.tPath,
-      JSON.stringify({ type: 'CHECKPOINT', step_index: 9, created_at: '2026-12-17T06:05:00Z' }) +
-        '\n'
-    );
+    fs.appendFileSync(treeRs.tPath, JSON.stringify({ type: 'CHECKPOINT', step_index: 9, created_at: '2026-12-17T06:05:00Z' }) + '\n');
     fs.appendFileSync(
       path.join(treeRs.logsDir, 'transcript_full.jsonl'),
-      JSON.stringify({ type: 'USER_INPUT', step_index: 8, content: '第二轮压缩前请求' }) +
-        '\n' +
-        JSON.stringify({ type: 'CHECKPOINT', step_index: 9, created_at: '2026-12-17T06:05:00Z' }) +
-        '\n'
+      JSON.stringify({ type: 'USER_INPUT', step_index: 8, content: '第二轮压缩前请求' }) + '\n' +
+      JSON.stringify({ type: 'CHECKPOINT', step_index: 9, created_at: '2026-12-17T06:05:00Z' }) + '\n'
     );
     const outPyAfterRs = runPyHook(REHYDRATE_PY, payloadRs, { USERPROFILE: dirRs, HOME: dirRs });
-    assert.ok(
-      outPyAfterRs.includes('checkpoint=9'),
-      'Python should resume from native state seamlessly'
-    );
+    assert.ok(outPyAfterRs.includes('checkpoint=9'), 'Python should resume from native state seamlessly');
     assert.ok(outPyAfterRs.includes('第二轮压缩前请求'));
 
-    fs.appendFileSync(
-      treeRs.tPath,
-      JSON.stringify({ type: 'CHECKPOINT', step_index: 12, created_at: '2026-12-17T06:10:00Z' }) +
-        '\n'
-    );
+    fs.appendFileSync(treeRs.tPath, JSON.stringify({ type: 'CHECKPOINT', step_index: 12, created_at: '2026-12-17T06:10:00Z' }) + '\n');
     fs.appendFileSync(
       path.join(treeRs.logsDir, 'transcript_full.jsonl'),
-      JSON.stringify({ type: 'USER_INPUT', step_index: 11, content: '第三轮由原生接棒' }) +
-        '\n' +
-        JSON.stringify({ type: 'CHECKPOINT', step_index: 12, created_at: '2026-12-17T06:10:00Z' }) +
-        '\n'
+      JSON.stringify({ type: 'USER_INPUT', step_index: 11, content: '第三轮由原生接棒' }) + '\n' +
+      JSON.stringify({ type: 'CHECKPOINT', step_index: 12, created_at: '2026-12-17T06:10:00Z' }) + '\n'
     );
     const outRsAfterPy = runNativeHook('rehydrate', payloadRs, { USERPROFILE: dirRs, HOME: dirRs });
-    assert.ok(
-      outRsAfterPy.includes('checkpoint=12'),
-      'Native should resume from Python state seamlessly'
-    );
+    assert.ok(outRsAfterPy.includes('checkpoint=12'), 'Native should resume from Python state seamlessly');
     assert.ok(outRsAfterPy.includes('第三轮由原生接棒'));
 
     const forkPy = path.join(tmp, 'fork-py');
     const forkRs = path.join(tmp, 'fork-rs');
     const parentLines = [
       JSON.stringify({ type: 'USER_INPUT', step_index: 1, content: '父会话原始需求' }),
-      JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        step_index: 2,
-        status: 'DONE',
-        content: '父会话回复'
-      })
+      JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 2, status: 'DONE', content: '父会话回复' })
     ];
     const childLines = [
-      JSON.stringify({
-        type: 'USER_INPUT',
-        step_index: 3,
-        parentConversationId: 'parent-01',
-        content: '子会话继续'
-      }),
+      JSON.stringify({ type: 'USER_INPUT', step_index: 3, parentConversationId: 'parent-01', content: '子会话继续' }),
       JSON.stringify({ type: 'CHECKPOINT', step_index: 4, created_at: '2026-12-17T07:00:00Z' })
     ];
     setupSessionTree(forkPy, 'parent-01', parentLines, parentLines);
@@ -658,14 +502,8 @@ test('T8, T9, T10, T11, T12, T13: rehydrate parity (basic, resume, fork, redacti
     setupSessionTree(forkRs, 'parent-01', parentLines, parentLines);
     const fChildRs = setupSessionTree(forkRs, 'child-01', childLines, childLines);
 
-    const foPy = runPyHook(REHYDRATE_PY, JSON.stringify({ transcriptPath: fChildPy.tPath }), {
-      USERPROFILE: forkPy,
-      HOME: forkPy
-    });
-    const foRs = runNativeHook('rehydrate', JSON.stringify({ transcriptPath: fChildRs.tPath }), {
-      USERPROFILE: forkRs,
-      HOME: forkRs
-    });
+    const foPy = runPyHook(REHYDRATE_PY, JSON.stringify({ transcriptPath: fChildPy.tPath }), { USERPROFILE: forkPy, HOME: forkPy });
+    const foRs = runNativeHook('rehydrate', JSON.stringify({ transcriptPath: fChildRs.tPath }), { USERPROFILE: forkRs, HOME: forkRs });
     assert.equal(foRs, foPy, '/fork ancestor chain output must match Python byte-for-byte');
     assert.ok(foRs.includes('--- [/fork parent-0 -> child-01 @ step 3] ---'));
     assert.ok(foRs.includes('父会话原始需求'));
@@ -700,32 +538,19 @@ test('T15 & T16: attachment-scan images, text encodings, Chinese paths, and PDF 
     fs.writeFileSync(gifPath, createSampleGif(320, 240));
     fs.writeFileSync(bmpOs2Path, createSampleBmp(400, 300, true));
     fs.writeFileSync(bmpNegPath, createSampleBmp(800, -600, false));
-    fs.writeFileSync(
-      jpgProgPath,
-      createSampleJpeg(1024, 768, { sofMarker: 0xc2, appPaddingBytes: 80000 })
-    );
+    fs.writeFileSync(jpgProgPath, createSampleJpeg(1024, 768, { sofMarker: 0xC2, appPaddingBytes: 80000 }));
     fs.writeFileSync(webpPath, createSampleWebpVp8x(1280, 720));
     fs.writeFileSync(tiffLePath, createSampleTiff(640, 480, false));
     fs.writeFileSync(tiffBePath, createSampleTiff(512, 512, true));
     fs.writeFileSync(emptyImgPath, Buffer.alloc(0));
     fs.writeFileSync(utf8Path, '\uFEFFHello 世界 12345', 'utf8');
-    fs.writeFileSync(
-      utf16LePath,
-      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('ABC测试', 'utf16le')])
-    );
+    fs.writeFileSync(utf16LePath, Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from('ABC测试', 'utf16le')]));
     const bePairs = Buffer.from('HI', 'utf16le');
-    for (let i = 0; i < bePairs.length; i += 2) {
-      const tmpB = bePairs[i];
-      bePairs[i] = bePairs[i + 1];
-      bePairs[i + 1] = tmpB;
-    }
-    fs.writeFileSync(utf16BePath, Buffer.concat([Buffer.from([0xfe, 0xff]), bePairs]));
+    for (let i = 0; i < bePairs.length; i += 2) { const tmpB = bePairs[i]; bePairs[i] = bePairs[i + 1]; bePairs[i + 1] = tmpB; }
+    fs.writeFileSync(utf16BePath, Buffer.concat([Buffer.from([0xFE, 0xFF]), bePairs]));
     fs.writeFileSync(pdfClassicPath, createClassicPdf(3));
     fs.writeFileSync(pdfObjStmPath, createObjStmPdf(5));
-    fs.writeFileSync(
-      pdfEncPath,
-      Buffer.from('%PDF-1.4\n1 0 obj << /Encrypt 2 0 R >> endobj\n%%EOF\n', 'ascii')
-    );
+    fs.writeFileSync(pdfEncPath, Buffer.from('%PDF-1.4\n1 0 obj << /Encrypt 2 0 R >> endobj\n%%EOF\n', 'ascii'));
     fs.writeFileSync(pdfBadPath, Buffer.from('not a pdf at all', 'ascii'));
     fs.writeFileSync(officePath, Buffer.from('fake xlsx', 'ascii'));
 
@@ -758,13 +583,10 @@ test('T15 & T16: attachment-scan images, text encodings, Chinese paths, and PDF 
     });
     assert.equal(resLines.status, 0);
     const byKey = new Map(
-      resLines.stdout
-        .trim()
-        .split(/\r?\n/)
-        .map((l) => {
-          const obj = JSON.parse(l);
-          return [obj.key, obj];
-        })
+      resLines.stdout.trim().split(/\r?\n/).map(l => {
+        const obj = JSON.parse(l);
+        return [obj.key, obj];
+      })
     );
 
     assert.equal(byKey.get('png').dimensions, '1920×1080');
@@ -808,24 +630,16 @@ test('T15 & T16: attachment-scan images, text encodings, Chinese paths, and PDF 
 
     if (PYTHON_EXE) {
       const pyRes = spawnSync(PYTHON_EXE, ['-X', 'utf8', ATTACH_PY, '--json-lines'], {
-        input: JSON.stringify([
-          { key: 'u16le', path: utf16LePath },
-          { key: 'gif', path: gifPath }
-        ]),
+        input: JSON.stringify([{ key: 'u16le', path: utf16LePath }, { key: 'gif', path: gifPath }]),
         encoding: 'utf8',
         windowsHide: true,
         timeout: 15000
       });
       assert.equal(pyRes.status, 0);
-      const pyMap = new Map(
-        pyRes.stdout
-          .trim()
-          .split(/\r?\n/)
-          .map((l) => {
-            const o = JSON.parse(l);
-            return [o.key, o];
-          })
-      );
+      const pyMap = new Map(pyRes.stdout.trim().split(/\r?\n/).map(l => {
+        const o = JSON.parse(l);
+        return [o.key, o];
+      }));
       assert.deepEqual(byKey.get('u16le'), pyMap.get('u16le'));
       assert.deepEqual(byKey.get('gif'), pyMap.get('gif'));
     }
@@ -847,11 +661,7 @@ test('T18, T19, T20, T21, T22: native hooks without Python, spaces/& path cmd ex
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(
       path.join(configDir, 'hooks.json'),
-      JSON.stringify(
-        { herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr-cli' }] } },
-        null,
-        2
-      ) + '\n'
+      JSON.stringify({ herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr-cli' }] } }, null, 2) + '\n'
     );
 
     const commonOpts = {
@@ -870,11 +680,7 @@ test('T18, T19, T20, T21, T22: native hooks without Python, spaces/& path cmd ex
     assert.equal(applyRh.status.nativeBinaryOk, true);
     assert.equal(rehydrate.isNativeHookCommand(applyRh.status.command), true);
     assert.equal(
-      rehydrate.commandTargetsScript(
-        applyRh.status.command,
-        applyRh.status.deployedScriptPath,
-        process.platform
-      ),
+      rehydrate.commandTargetsScript(applyRh.status.command, applyRh.status.deployedScriptPath, process.platform),
       true
     );
 
@@ -890,21 +696,11 @@ test('T18, T19, T20, T21, T22: native hooks without Python, spaces/& path cmd ex
     }
 
     assert.equal(
-      rehydrate.buildNativeHookCommand(
-        'C:\\bad%dir\\acv-rehydrate-0123456789ab.exe',
-        'rehydrate',
-        'C:\\bad%dir\\rehydrate_after_compact.py',
-        'win32'
-      ),
+      rehydrate.buildNativeHookCommand('C:\\bad%dir\\acv-rehydrate-0123456789ab.exe', 'rehydrate', 'C:\\bad%dir\\rehydrate_after_compact.py', 'win32'),
       null
     );
     assert.equal(
-      rehydrate.buildNativeHookCommand(
-        'C:\\bad;dir\\acv-rehydrate-0123456789ab.exe',
-        'rehydrate',
-        'C:\\bad;dir\\rehydrate_after_compact.py',
-        'win32'
-      ),
+      rehydrate.buildNativeHookCommand('C:\\bad;dir\\acv-rehydrate-0123456789ab.exe', 'rehydrate', 'C:\\bad;dir\\rehydrate_after_compact.py', 'win32'),
       null
     );
 
@@ -919,10 +715,7 @@ test('T18, T19, T20, T21, T22: native hooks without Python, spaces/& path cmd ex
     assert.equal(repaired.status.status, 'enabled');
 
     const hooksDir = path.join(configDir, 'hooks');
-    const oldBin = path.join(
-      hooksDir,
-      `acv-rehydrate-aaaaaaaaaaaa${process.platform === 'win32' ? '.exe' : ''}`
-    );
+    const oldBin = path.join(hooksDir, `acv-rehydrate-aaaaaaaaaaaa${process.platform === 'win32' ? '.exe' : ''}`);
     const oldTrash = path.join(hooksDir, '.acv-trash-deadbeef.old');
     fs.writeFileSync(oldBin, 'old');
     fs.writeFileSync(oldTrash, 'trash');
@@ -939,12 +732,12 @@ test('T18, T19, T20, T21, T22: native hooks without Python, spaces/& path cmd ex
 
     const disNd = rehydrate.disableAntiSilenceNudge(commonOpts);
     assert.equal(disNd.ok, true);
-    const leftNudgeBins = fs.readdirSync(hooksDir).filter((f) => f.startsWith('acv-nudge-'));
+    const leftNudgeBins = fs.readdirSync(hooksDir).filter(f => f.startsWith('acv-nudge-'));
     assert.deepEqual(leftNudgeBins, []);
 
     const restRh = rehydrate.restoreRehydrate(commonOpts);
     assert.equal(restRh.ok, true);
-    const leftRhBins = fs.readdirSync(hooksDir).filter((f) => f.startsWith('acv-rehydrate-'));
+    const leftRhBins = fs.readdirSync(hooksDir).filter(f => f.startsWith('acv-rehydrate-'));
     assert.deepEqual(leftRhBins, []);
 
     const hooksFinal = JSON.parse(fs.readFileSync(path.join(configDir, 'hooks.json'), 'utf8'));
@@ -969,24 +762,18 @@ test('T23 & T24: installNativeBinary security guards, MOTW strip, and release ZI
     assert.equal(nativeBin.resolvePackagedNativeBinary(path.join(tmp, 'app.asar', 'dist')), null);
 
     const mfPath = path.join(fakeSource, 'native', 'native-manifest.json');
-    fs.writeFileSync(
-      mfPath,
-      JSON.stringify({
-        schema: 1,
-        binaries: { [NATIVE_KEY]: { sha256: '0'.repeat(64) } }
-      })
-    );
+    fs.writeFileSync(mfPath, JSON.stringify({
+      schema: 1,
+      binaries: { [NATIVE_KEY]: { sha256: '0'.repeat(64) } }
+    }));
     const badRes = nativeBin.installNativeBinary({ sourceRoot: fakeSource, stateDir });
     assert.equal(badRes.ok, false);
     assert.equal(badRes.reason, 'manifest_mismatch');
 
-    fs.writeFileSync(
-      mfPath,
-      JSON.stringify({
-        schema: 1,
-        binaries: { [NATIVE_KEY]: { sha256: expectedSha } }
-      })
-    );
+    fs.writeFileSync(mfPath, JSON.stringify({
+      schema: 1,
+      binaries: { [NATIVE_KEY]: { sha256: expectedSha } }
+    }));
     const okRes = nativeBin.installNativeBinary({ sourceRoot: fakeSource, stateDir });
     assert.equal(okRes.ok, true);
     assert.equal(okRes.probeOk, true);
@@ -1001,22 +788,15 @@ test('T23 & T24: installNativeBinary security guards, MOTW strip, and release ZI
     const skipRes = nativeBin.installNativeBinary({ sourceRoot: emptySrc, stateDir });
     assert.equal(skipRes.ok, true);
     assert.equal(skipRes.skipped, true);
-    assert.ok(
-      fs.existsSync(okRes.path),
-      'existing binary must be preserved when source lacks binary'
-    );
+    assert.ok(fs.existsSync(okRes.path), 'existing binary must be preserved when source lacks binary');
 
-    const fakePosixBin = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x0d, 0x0a, 0x00, 0xff]);
-    const zipBuf = createReleaseZip(
-      ['native/bin/linux-x64/acv-native', 'native/native-manifest.json'],
-      null,
-      {
-        fileOverrides: {
-          'native/bin/linux-x64/acv-native': fakePosixBin,
-          'native/native-manifest.json': JSON.stringify({ schema: 1, binaries: {} }) + '\n'
-        }
+    const fakePosixBin = Buffer.from([0x7F, 0x45, 0x4C, 0x46, 0x0D, 0x0A, 0x00, 0xFF]);
+    const zipBuf = createReleaseZip(['native/bin/linux-x64/acv-native', 'native/native-manifest.json'], null, {
+      fileOverrides: {
+        'native/bin/linux-x64/acv-native': fakePosixBin,
+        'native/native-manifest.json': JSON.stringify({ schema: 1, binaries: {} }) + '\n'
       }
-    );
+    });
     const cdOffset = zipBuf.readUInt32LE(zipBuf.length - 6);
     const extAttr = zipBuf.readUInt32LE(cdOffset + 38);
     const unixMode = extAttr >>> 16;
@@ -1028,11 +808,7 @@ test('T23 & T24: installNativeBinary security guards, MOTW strip, and release ZI
     const localExtraLen = zipBuf.readUInt16LE(localOff + 28);
     const dataStart = localOff + 30 + localNameLen + localExtraLen;
     const inflated = zlib.inflateRawSync(zipBuf.subarray(dataStart, dataStart + compSize));
-    assert.equal(
-      inflated.equals(fakePosixBin),
-      true,
-      'Unix binary bytes must not be altered by CRLF normalization'
-    );
+    assert.equal(inflated.equals(fakePosixBin), true, 'Unix binary bytes must not be altered by CRLF normalization');
   } finally {
     rmDirSafe(tmp);
   }

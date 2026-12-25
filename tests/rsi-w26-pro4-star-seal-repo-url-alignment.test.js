@@ -20,9 +20,7 @@ function createTempDir(prefix) {
   return {
     dir,
     cleanup() {
-      try {
-        fs.rmSync(dir, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
     }
   };
 }
@@ -48,14 +46,14 @@ function createMockTransport(routeHandler) {
       calls.push(reqOpts);
       const req = new EventEmitter();
       req.setTimeout = () => req;
-      req.destroy = () => {};
+      req.destroy = () => { };
       req.end = () => {
         process.nextTick(() => {
           const out = routeHandler(reqOpts) || { status: 404, headers: {}, body: '{}' };
           const res = new EventEmitter();
           res.statusCode = out.status;
           res.headers = out.headers || { 'content-type': 'application/json' };
-          res.resume = () => {};
+          res.resume = () => { };
           cb(res);
           const payload = typeof out.body === 'string' ? out.body : JSON.stringify(out.body);
           if (payload) res.emit('data', Buffer.from(payload, 'utf8'));
@@ -83,11 +81,9 @@ test('R26-08-1: verifyStarBadgeAsync blocks claimed write when writeMachineSeal 
     }
     if (req.url.startsWith('/users/seal-tester/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify([
-          { starred_at: recentIso, repo: { full_name: 'elvisc06/antigravity-context-viewer' } }
-        ])
-      );
+      res.end(JSON.stringify([
+        { starred_at: recentIso, repo: { full_name: 'elvisc06/antigravity-context-viewer' } }
+      ]));
       return;
     }
     res.writeHead(404);
@@ -207,7 +203,10 @@ test('R26-08-2: resolveSealDir preserves stateDir priority, fallback compatibili
       starBadgeBackend.resolveSealDir({ settingsPath, targetDir, agDir }),
       path.resolve(settingsDir)
     );
-    assert.equal(starBadgeBackend.resolveSealDir({ targetDir, agDir }), path.resolve(targetDir));
+    assert.equal(
+      starBadgeBackend.resolveSealDir({ targetDir, agDir }),
+      path.resolve(targetDir)
+    );
     assert.equal(
       starBadgeBackend.resolveSealDir({ agDir: path.join(agDir, 'custom_plan_v1.json') }),
       path.resolve(agDir)
@@ -215,20 +214,13 @@ test('R26-08-2: resolveSealDir preserves stateDir priority, fallback compatibili
 
     const envStateDir = path.join(tmp.dir, 'env-state');
     assert.equal(
-      starBadgeBackend.resolveSealDir({
-        env: { AG_METER_STATE_DIR: envStateDir },
-        platform: 'win32'
-      }),
+      starBadgeBackend.resolveSealDir({ env: { AG_METER_STATE_DIR: envStateDir }, platform: 'win32' }),
       path.resolve(envStateDir)
     );
 
     const winLocal = path.join(tmp.dir, 'win-local');
     assert.equal(
-      starBadgeBackend.resolveSealDir({
-        env: { LOCALAPPDATA: winLocal },
-        platform: 'win32',
-        homeDir: tmp.dir
-      }),
+      starBadgeBackend.resolveSealDir({ env: { LOCALAPPDATA: winLocal }, platform: 'win32', homeDir: tmp.dir }),
       path.join(winLocal, 'AntigravityContextMeter')
     );
 
@@ -239,11 +231,7 @@ test('R26-08-2: resolveSealDir preserves stateDir priority, fallback compatibili
 
     const linuxXdg = path.join(tmp.dir, 'xdg-state');
     assert.equal(
-      starBadgeBackend.resolveSealDir({
-        env: { XDG_STATE_HOME: linuxXdg },
-        platform: 'linux',
-        homeDir: tmp.dir
-      }),
+      starBadgeBackend.resolveSealDir({ env: { XDG_STATE_HOME: linuxXdg }, platform: 'linux', homeDir: tmp.dir }),
       path.join(linuxXdg, 'AntigravityContextMeter')
     );
 
@@ -253,10 +241,7 @@ test('R26-08-2: resolveSealDir preserves stateDir priority, fallback compatibili
       badgeNumber: 42,
       tier: 'founder',
       claimedAt: '2026-12-25T00:00:00.000Z',
-      machineFingerprint: starBadgeBackend.computeMachineFingerprint({
-        hostname: 'H1',
-        osUsername: 'U1'
-      })
+      machineFingerprint: starBadgeBackend.computeMachineFingerprint({ hostname: 'H1', osUsername: 'U1' })
     };
     const writeRes = starBadgeBackend.writeMachineSeal(badge, {
       stateDir,
@@ -298,7 +283,9 @@ test('R26-08-3: verifyStarBadgeAsync forwards proxySettings, proxyUrl, proxyMod,
     if (reqPath.startsWith('/users/proxy-user/starred')) {
       return {
         status: 200,
-        body: [{ starred_at: recentIso, repo: { full_name: 'other/repo-1' } }]
+        body: [
+          { starred_at: recentIso, repo: { full_name: 'other/repo-1' } }
+        ]
       };
     }
     if (reqPath === '/user') {
@@ -347,9 +334,7 @@ test('R26-08-3: verifyStarBadgeAsync forwards proxySettings, proxyUrl, proxyMod,
           return null;
         },
         readStarBadge: () => stored,
-        writeStarBadge: (next) => {
-          stored = next;
-        }
+        writeStarBadge: (next) => { stored = next; }
       }
     );
 
@@ -461,24 +446,9 @@ test('R26-09-1: display URLs align to elvisc06/antigravity-context-viewer while 
   assert.equal(quickPortalUi.PR_COMPARE_URL, `${expectedRepoUrl}/compare`);
   assert.equal(quickPortalUi.GUESTBOOK_ISSUE_URL, `${expectedRepoUrl}/issues/161`);
 
-  assert.equal(
-    quickPortalUi.isSafeHttpsUrl(
-      'https://github.com/elvisc06/antigravity-context-viewer/issues/161'
-    ),
-    true
-  );
-  assert.equal(
-    quickPortalUi.isSafeHttpsUrl(
-      'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161'
-    ),
-    true
-  );
-  assert.equal(
-    quickPortalUi.isSafeHttpsUrl(
-      'https://github.com/evil-owner/antigravity-context-viewer/issues/161'
-    ),
-    false
-  );
+  assert.equal(quickPortalUi.isSafeHttpsUrl('https://github.com/elvisc06/antigravity-context-viewer/issues/161'), true);
+  assert.equal(quickPortalUi.isSafeHttpsUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161'), true);
+  assert.equal(quickPortalUi.isSafeHttpsUrl('https://github.com/evil-owner/antigravity-context-viewer/issues/161'), false);
 
   assert.equal(sessionExport.PROJECT_BRAND_URL, expectedRepoUrl);
   const mdOut = sessionExport.renderTranscriptMarkdown(
@@ -492,33 +462,14 @@ test('R26-09-1: display URLs align to elvisc06/antigravity-context-viewer while 
   );
   assert.ok(htmlOut.includes(expectedRepoUrl));
 
-  const loungeSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'community-lounge.js'),
-    'utf8'
-  );
+  const loungeSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'community-lounge.js'), 'utf8');
   assert.ok(loungeSrc.includes("const REPO_FULL_NAME = 'elvisc06/antigravity-context-viewer';"));
-  assert.ok(
-    loungeSrc.includes("const KNOWN_REPO_OWNER_LOGINS = new Set(['elvisc06', 'elviscjn-cjn']);")
-  );
-  assert.ok(
-    loungeSrc.includes('github\\.com\\/(?:elviscjn-cjn|elvisc06)\\/antigravity-context-viewer')
-  );
-  assert.ok(
-    loungeSrc.includes("statusTooltip: 'Open elvisc06/antigravity-context-viewer Issues on GitHub'")
-  );
-  assert.ok(
-    loungeSrc.includes("loadingIndexSub: 'Connecting to elvisc06/antigravity-context-viewer'")
-  );
-  assert.ok(
-    loungeSrc.includes(
-      "loadingIndexSub: '\\u6b63\\u5728\\u62c9\\u53d6 elvisc06/antigravity-context-viewer \\u6700\\u65b0\\u52a8\\u6001'"
-    )
-  );
-  assert.ok(
-    loungeSrc.includes(
-      "loadingIndexSub: '\\u6b63\\u5728\\u62c9\\u53d6 elvisc06/antigravity-context-viewer \\u6700\\u65b0\\u52d5\\u614b'"
-    )
-  );
+  assert.ok(loungeSrc.includes("const KNOWN_REPO_OWNER_LOGINS = new Set(['elvisc06', 'elviscjn-cjn']);"));
+  assert.ok(loungeSrc.includes('github\\.com\\/(?:elviscjn-cjn|elvisc06)\\/antigravity-context-viewer'));
+  assert.ok(loungeSrc.includes("statusTooltip: 'Open elvisc06/antigravity-context-viewer Issues on GitHub'"));
+  assert.ok(loungeSrc.includes("loadingIndexSub: 'Connecting to elvisc06/antigravity-context-viewer'"));
+  assert.ok(loungeSrc.includes("loadingIndexSub: '\\u6b63\\u5728\\u62c9\\u53d6 elvisc06/antigravity-context-viewer \\u6700\\u65b0\\u52a8\\u6001'"));
+  assert.ok(loungeSrc.includes("loadingIndexSub: '\\u6b63\\u5728\\u62c9\\u53d6 elvisc06/antigravity-context-viewer \\u6700\\u65b0\\u52d5\\u614b'"));
   assert.ok(loungeSrc.includes("author: 'elvisc06',"));
 });
 
@@ -551,34 +502,24 @@ test('R26-09-2: meter-community-submit preserves legacy mock API path while reco
   let responseAuthor = 'elvisc06';
   const srv = await startLocalServer((req, res) => {
     seenPaths.push(req.url);
-    if (
-      req.method === 'POST' &&
-      req.url === '/repos/elviscjn-cjn/antigravity-context-viewer/issues'
-    ) {
+    if (req.method === 'POST' && req.url === '/repos/elviscjn-cjn/antigravity-context-viewer/issues') {
       res.writeHead(201, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          number: 901,
-          state: 'open',
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/901',
-          user: { login: responseAuthor }
-        })
-      );
+      res.end(JSON.stringify({
+        number: 901,
+        state: 'open',
+        html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/901',
+        user: { login: responseAuthor }
+      }));
       return;
     }
-    if (
-      req.method === 'POST' &&
-      req.url === '/repos/elviscjn-cjn/antigravity-context-viewer/pulls'
-    ) {
+    if (req.method === 'POST' && req.url === '/repos/elviscjn-cjn/antigravity-context-viewer/pulls') {
       res.writeHead(201, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          number: 902,
-          state: 'open',
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/pull/902',
-          user: { login: responseAuthor }
-        })
-      );
+      res.end(JSON.stringify({
+        number: 902,
+        state: 'open',
+        html_url: 'https://github.com/elvisc06/antigravity-context-viewer/pull/902',
+        user: { login: responseAuthor }
+      }));
       return;
     }
     res.writeHead(404);
@@ -591,11 +532,7 @@ test('R26-09-2: meter-community-submit preserves legacy mock API path while reco
 
     responseAuthor = 'elvisc06';
     const apiIssueNewOwner = await communitySubmit.submitCommunityIssue(
-      {
-        title: 'Dual owner API issue test',
-        body: 'Verifying elvisc06 owner badge',
-        githubToken: 'ghp_mocktoken1234567890'
-      },
+      { title: 'Dual owner API issue test', body: 'Verifying elvisc06 owner badge', githubToken: 'ghp_mocktoken1234567890' },
       { apiBaseUrl: srv.baseUrl, useProxy: false }
     );
     assert.equal(apiIssueNewOwner.ok, true);
@@ -617,11 +554,7 @@ test('R26-09-2: meter-community-submit preserves legacy mock API path while reco
 
     responseAuthor = 'community-dev';
     const apiIssueNormal = await communitySubmit.submitCommunityIssue(
-      {
-        title: 'Regular user API issue test',
-        body: 'Verifying regular user badge',
-        githubToken: 'ghp_mocktoken1234567890'
-      },
+      { title: 'Regular user API issue test', body: 'Verifying regular user badge', githubToken: 'ghp_mocktoken1234567890' },
       { apiBaseUrl: srv.baseUrl, useProxy: false }
     );
     assert.equal(apiIssueNormal.ok, true);
@@ -637,19 +570,9 @@ test('R26-09-2: meter-community-submit preserves legacy mock API path while reco
         useProxy: false,
         ghRunner: async (args) => {
           if (args[0] === 'auth') {
-            return {
-              ok: true,
-              stdout: 'Logged in to github.com account elvisc06 (keyring)',
-              stderr: '',
-              code: 0
-            };
+            return { ok: true, stdout: 'Logged in to github.com account elvisc06 (keyring)', stderr: '', code: 0 };
           }
-          return {
-            ok: true,
-            stdout: 'https://github.com/elvisc06/antigravity-context-viewer/issues/903\n',
-            stderr: '',
-            code: 0
-          };
+          return { ok: true, stdout: 'https://github.com/elvisc06/antigravity-context-viewer/issues/903\n', stderr: '', code: 0 };
         }
       }
     );
@@ -668,19 +591,9 @@ test('R26-09-2: meter-community-submit preserves legacy mock API path while reco
         useProxy: false,
         ghRunner: async (args) => {
           if (args[0] === 'auth') {
-            return {
-              ok: true,
-              stdout: 'Logged in to github.com account elvisc06 (keyring)',
-              stderr: '',
-              code: 0
-            };
+            return { ok: true, stdout: 'Logged in to github.com account elvisc06 (keyring)', stderr: '', code: 0 };
           }
-          return {
-            ok: true,
-            stdout: 'https://github.com/elvisc06/antigravity-context-viewer/pull/904\n',
-            stderr: '',
-            code: 0
-          };
+          return { ok: true, stdout: 'https://github.com/elvisc06/antigravity-context-viewer/pull/904\n', stderr: '', code: 0 };
         }
       }
     );

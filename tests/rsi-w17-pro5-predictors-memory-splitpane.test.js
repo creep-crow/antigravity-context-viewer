@@ -51,10 +51,7 @@ function matchSingleSelector(el, rawSel) {
 }
 
 function matchCompoundSelector(el, rawSel) {
-  const tokens = String(rawSel || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const tokens = String(rawSel || '').trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) return false;
   if (!matchSingleSelector(el, tokens[tokens.length - 1])) return false;
   let cur = el.parentElement;
@@ -74,9 +71,7 @@ function matchCompoundSelector(el, rawSel) {
 }
 
 function matchSelector(el, sel) {
-  return String(sel || '')
-    .split(',')
-    .some((part) => matchCompoundSelector(el, part));
+  return String(sel || '').split(',').some((part) => matchCompoundSelector(el, part));
 }
 
 function createSplitPaneDomEnv(initialLoc = {}) {
@@ -120,15 +115,9 @@ function createSplitPaneDomEnv(initialLoc = {}) {
       nodeValue: String(val ?? ''),
       ownerDocument: doc,
       parentElement: null,
-      get parentNode() {
-        return this.parentElement;
-      },
-      get textContent() {
-        return this.nodeValue;
-      },
-      set textContent(v) {
-        this.nodeValue = String(v ?? '');
-      },
+      get parentNode() { return this.parentElement; },
+      get textContent() { return this.nodeValue; },
+      set textContent(v) { this.nodeValue = String(v ?? ''); },
       remove() {
         if (!this.parentElement) return;
         const idx = this.parentElement.childNodes.indexOf(this);
@@ -144,30 +133,25 @@ function createSplitPaneDomEnv(initialLoc = {}) {
     const styleMap = new Map();
     const elListeners = new Map();
 
-    const styleProxy = new Proxy(
-      {},
-      {
-        get(_t, prop) {
-          if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
-          if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-          if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
-          return styleMap.get(String(prop)) || '';
-        },
-        set(_t, prop, v) {
-          styleMap.set(String(prop), String(v));
-          return true;
-        }
+    const styleProxy = new Proxy({}, {
+      get(_t, prop) {
+        if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
+        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+        if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
+        return styleMap.get(String(prop)) || '';
+      },
+      set(_t, prop, v) {
+        styleMap.set(String(prop), String(v));
+        return true;
       }
-    );
+    });
 
     const el = {
       nodeType: 1,
       tagName: String(tagName || 'DIV').toUpperCase(),
       ownerDocument: doc,
       parentElement: null,
-      get parentNode() {
-        return this.parentElement;
-      },
+      get parentNode() { return this.parentElement; },
       childNodes: [],
       hidden: false,
       disabled: false,
@@ -175,44 +159,21 @@ function createSplitPaneDomEnv(initialLoc = {}) {
       style: styleProxy,
       _rect: { left: 100, top: 100, width: 420, height: 40, right: 520, bottom: 140 },
       _clientRectCalls: 0,
-      get children() {
-        return el.childNodes.filter((n) => n.nodeType === 1);
-      },
-      get childElementCount() {
-        return el.children.length;
-      },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
-      get firstChild() {
-        return el.childNodes[0] || null;
-      },
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
+      get children() { return el.childNodes.filter((n) => n.nodeType === 1); },
+      get childElementCount() { return el.children.length; },
+      get firstElementChild() { return el.children[0] || null; },
+      get firstChild() { return el.childNodes[0] || null; },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return Array.from(classes).join(' '); },
       set className(v) {
         classes.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => classes.add(c));
+        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) {
-          cs.forEach((c) => c && classes.add(c));
-        },
-        remove(...cs) {
-          cs.forEach((c) => classes.delete(c));
-        },
-        contains(c) {
-          return classes.has(c);
-        }
+        add(...cs) { cs.forEach((c) => c && classes.add(c)); },
+        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+        contains(c) { return classes.has(c); }
       },
       get isConnected() {
         let cur = el;
@@ -246,9 +207,7 @@ function createSplitPaneDomEnv(initialLoc = {}) {
         if (k === 'class') return classes.size > 0;
         return attrs.has(String(k));
       },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement) child.remove?.();
@@ -299,16 +258,12 @@ function createSplitPaneDomEnv(initialLoc = {}) {
         }
         return false;
       },
-      getBoundingClientRect() {
-        return { ...el._rect };
-      },
+      getBoundingClientRect() { return { ...el._rect }; },
       getClientRects() {
         el._clientRectCalls += 1;
         return [el.getBoundingClientRect()];
       },
-      matches(sel) {
-        return matchSelector(el, sel);
-      },
+      matches(sel) { return matchSelector(el, sel); },
       closest(sel) {
         let cur = el;
         while (cur && cur.nodeType === 1) {
@@ -328,16 +283,12 @@ function createSplitPaneDomEnv(initialLoc = {}) {
         walk(el);
         return out;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
       addEventListener(type, fn) {
         if (!elListeners.has(type)) elListeners.set(type, new Set());
         elListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) {
-        elListeners.get(type)?.delete(fn);
-      },
+      removeEventListener(type, fn) { elListeners.get(type)?.delete(fn); },
       dispatchEvent(ev) {
         const e = ev || { type: '' };
         if (!e.target) e.target = el;
@@ -347,9 +298,7 @@ function createSplitPaneDomEnv(initialLoc = {}) {
         }
         return true;
       },
-      focus() {
-        doc.activeElement = el;
-      },
+      focus() { doc.activeElement = el; },
       scrollIntoView() {}
     };
     return el;
@@ -384,21 +333,14 @@ function createSplitPaneDomEnv(initialLoc = {}) {
     document: doc,
     location: locationObj,
     MutationObserver: FakeMutationObserver,
-    getComputedStyle: () => ({
-      display: 'block',
-      visibility: 'visible',
-      opacity: '1',
-      position: 'relative'
-    }),
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1', position: 'relative' }),
     getSelection: () => ({ rangeCount: 0, isCollapsed: true, removeAllRanges() {}, addRange() {} }),
     setTimeout: (fn, ms) => {
       const id = timerSeq++;
       timers.set(id, { fn, at: now + (Number(ms) || 0) });
       return id;
     },
-    clearTimeout: (id) => {
-      timers.delete(id);
-    },
+    clearTimeout: (id) => { timers.delete(id); },
     requestAnimationFrame: (fn) => {
       const id = rafSeq++;
       rafQueue.push({ id, fn });
@@ -434,12 +376,7 @@ function createSplitPaneDomEnv(initialLoc = {}) {
     return cur;
   }
 
-  function appendBareConversationPane({
-    userText = '',
-    assistantText = '',
-    projectName = '',
-    locationLabel = 'Local'
-  } = {}) {
+  function appendBareConversationPane({ userText = '', assistantText = '', projectName = '', locationLabel = 'Local' } = {}) {
     const pane = makeEl('DIV');
     pane.setAttribute('data-testid', 'conversation-view');
     if (projectName) {
@@ -495,9 +432,7 @@ function createSplitPaneDomEnv(initialLoc = {}) {
     buildDeepChain,
     appendBareConversationPane,
     getNow: () => now,
-    advanceNow: (ms) => {
-      now += ms;
-    },
+    advanceNow: (ms) => { now += ms; },
     flushRaf: () => {
       const batch = rafQueue.splice(0, rafQueue.length);
       for (const item of batch) item.fn(now);
@@ -520,14 +455,12 @@ function createNextPromptHarness(env, { stateOverrides = {}, predictImpl = null 
     ...stateOverrides
   };
   env.win.contextMeterAPI = {
-    predictNextPrompt:
-      predictImpl ||
-      (async (payload) => ({
-        ok: true,
-        cascadeId: payload.cascadeId,
-        suggestion: `Next for ${payload.cascadeId}`,
-        model: 'MODEL_TEST'
-      }))
+    predictNextPrompt: predictImpl || (async (payload) => ({
+      ok: true,
+      cascadeId: payload.cascadeId,
+      suggestion: `Next for ${payload.cascadeId}`,
+      model: 'MODEL_TEST'
+    }))
   };
   const sandbox = {
     window: env.win,
@@ -539,22 +472,11 @@ function createNextPromptHarness(env, { stateOverrides = {}, predictImpl = null 
     state,
     localStorage: { getItem: () => null, setItem: () => {} },
     activeDisposers: new Set(),
-    sameRouteId: (a, b) =>
-      Boolean(a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()),
+    sameRouteId: (a, b) => Boolean(a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()),
     hasLiveHttpBridge: () => false,
     hasHostTransport: () => false,
     console,
-    Set,
-    Map,
-    Array,
-    Object,
-    String,
-    Number,
-    Boolean,
-    Date,
-    Math,
-    RegExp,
-    Promise,
+    Set, Map, Array, Object, String, Number, Boolean, Date, Math, RegExp, Promise,
     setTimeout: env.win.setTimeout,
     clearTimeout: env.win.clearTimeout
   };
@@ -590,10 +512,7 @@ test('R17-09 next-prompt: 2.43.1 split-pane slot binding without data-cascade-id
       return {
         ok: true,
         cascadeId: payload.cascadeId,
-        suggestion:
-          payload.cascadeId === rightId
-            ? 'Run router_right.ts integration tests'
-            : 'Check billing_left.ts',
+        suggestion: payload.cascadeId === rightId ? 'Run router_right.ts integration tests' : 'Check billing_left.ts',
         model: 'MODEL_FLASH'
       };
     }
@@ -611,10 +530,7 @@ test('R17-09 next-prompt: 2.43.1 split-pane slot binding without data-cascade-id
   assert.equal(np.findActiveVisibleComposer(`${leftId}+${rightId}`), right.composer);
   assert.equal(np.findActiveVisibleComposer(leftId), left.composer);
 
-  const predRes = await np.maybeRequestNextPromptPrediction({
-    source: 'manual-test',
-    bypassCache: true
-  });
+  const predRes = await np.maybeRequestNextPromptPrediction({ source: 'manual-test', bypassCache: true });
   assert.equal(predRes.ok, true);
   assert.equal(capturedPayloads.length, 1);
   assert.equal(capturedPayloads[0].cascadeId, rightId);
@@ -634,10 +550,7 @@ test('R17-09 next-prompt: 2.43.1 split-pane slot binding without data-cascade-id
   env.location.search = `?focused=${rightId}`;
   const deepRightNode = env.buildDeepChain(right.pane, 26);
   np.cachedNextPromptConvViews.clear();
-  assert.equal(
-    np.isNextPromptChatTargetOutsideEditorFast(deepRightNode, left.editor, left.composer),
-    true
-  );
+  assert.equal(np.isNextPromptChatTargetOutsideEditorFast(deepRightNode, left.editor, left.composer), true);
   assert.equal(np.cachedNextPromptConvViews.has(right.pane), true);
   np.refreshCachedNextPromptConvViews(true);
   assert.equal(np.cachedNextPromptConvViews.has(left.pane), true);
@@ -648,12 +561,7 @@ test('R17-09 next-prompt: 2.43.1 split-pane slot binding without data-cascade-id
     stateOverrides: { route: rightId },
     predictImpl: async (payload) => {
       if (transientFail) return { ok: false, reason: 'missing_assistant_reply' };
-      return {
-        ok: true,
-        cascadeId: payload.cascadeId,
-        suggestion: `Sug ${payload.turnId}`,
-        model: 'MODEL_FLASH'
-      };
+      return { ok: true, cascadeId: payload.cascadeId, suggestion: `Sug ${payload.turnId}`, model: 'MODEL_FLASH' };
     }
   });
   boundedNp.setEnabled(true);
@@ -725,23 +633,16 @@ test('R17-09 typing-predictor: 2.43.1 split-pane isolation, unfocused focused-sl
     getProjectKey: () => 'D:/SplitRepo',
     getRecentTurns: (ed) => {
       if (left.pane.contains(ed)) {
-        return [
-          { role: 'user', text: 'Left question' },
-          { role: 'assistant', text: 'Left answer' }
-        ];
+        return [{ role: 'user', text: 'Left question' }, { role: 'assistant', text: 'Left answer' }];
       }
-      return [
-        { role: 'user', text: 'Right question' },
-        { role: 'assistant', text: 'Right answer' }
-      ];
+      return [{ role: 'user', text: 'Right question' }, { role: 'assistant', text: 'Right answer' }];
     },
     requestPrediction: async (payload) => {
       payloads.push(payload);
       return {
         ok: true,
         cascadeId: payload.cascadeId,
-        suggestion:
-          payload.cascadeId === rightId ? 'Right followup suggestion' : 'Left followup suggestion',
+        suggestion: payload.cascadeId === rightId ? 'Right followup suggestion' : 'Left followup suggestion',
         model: 'MODEL_FLASH'
       };
     },
@@ -786,14 +687,7 @@ test('R17-09 typing-predictor: 2.43.1 split-pane isolation, unfocused focused-sl
     }
   });
   for (let f = 0; f < 60; f += 1) {
-    activeObserver.trigger([
-      {
-        type: 'childList',
-        target: deepRightStream,
-        addedNodes: [env.makeEl('SPAN')],
-        removedNodes: []
-      }
-    ]);
+    activeObserver.trigger([{ type: 'childList', target: deepRightStream, addedNodes: [env.makeEl('SPAN')], removedNodes: [] }]);
   }
   assert.equal(draftReadsDuringStream, 0);
   assert.equal(predictor.getActiveSuggestion(left.editor), 'Left followup suggestion');
@@ -851,12 +745,7 @@ test('R17-09 typing-predictor: 2.43.1 split-pane isolation, unfocused focused-sl
     getRecentTurns: () => [],
     requestPrediction: async (payload) => {
       hintReqCount += 1;
-      return {
-        ok: true,
-        cascadeId: payload.cascadeId,
-        suggestion: `S-${hintReqCount}`,
-        model: 'MODEL_FLASH'
-      };
+      return { ok: true, cascadeId: payload.cascadeId, suggestion: `S-${hintReqCount}`, model: 'MODEL_FLASH' };
     }
   });
   hintPredictor.start();
@@ -927,22 +816,8 @@ test('R17-10 project-memory: split-pane 120Hz right-pane stream causes zero getC
     cancelAnimationFrame: env.win.cancelAnimationFrame,
     performance: { now: () => env.getNow() },
     URLSearchParams,
-    CustomEvent: function CustomEvent(type, init) {
-      return { type, detail: init?.detail };
-    },
-    console,
-    Set,
-    Map,
-    Array,
-    Object,
-    String,
-    Number,
-    Boolean,
-    Date,
-    Math,
-    RegExp,
-    Promise,
-    JSON,
+    CustomEvent: function CustomEvent(type, init) { return { type, detail: init?.detail }; },
+    console, Set, Map, Array, Object, String, Number, Boolean, Date, Math, RegExp, Promise, JSON,
     setTimeout: env.win.setTimeout,
     clearTimeout: env.win.clearTimeout
   };
@@ -992,12 +867,7 @@ test('R17-10 project-memory: split-pane 120Hz right-pane stream causes zero getC
     pmObserver.trigger([
       { type: 'childList', target: deepRight, addedNodes: [env.makeEl('SPAN')], removedNodes: [] },
       { type: 'childList', target: deepLeft, addedNodes: [env.makeEl('SPAN')], removedNodes: [] },
-      {
-        type: 'childList',
-        target: unrelatedAside,
-        addedNodes: [env.makeEl('DIV')],
-        removedNodes: []
-      }
+      { type: 'childList', target: unrelatedAside, addedNodes: [env.makeEl('DIV')], removedNodes: [] }
     ]);
   }
   assert.equal(env.rafQueue.length, 0);

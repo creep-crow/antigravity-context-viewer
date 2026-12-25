@@ -54,20 +54,12 @@ test('v1.0.29 切片 2-1: 分片同步大小写归一化防 Windows 覆盖丢数
       }
     };
 
-    const recRes = collector.recordModelCalls(Object.values(calls), {
-      ledgerPath,
-      agDir: tmpDir,
-      disableSqlite: true
-    });
+    const recRes = collector.recordModelCalls(Object.values(calls), { ledgerPath, agDir: tmpDir, disableSqlite: true });
     assert.equal(recRes.ok, true);
     const partFile = path.join(tmpDir, 'account_ledgers', `${scopeLower}.json`);
     assert.equal(fs.existsSync(partFile), true, '应生成小写规范化分片文件');
     const partJson = JSON.parse(fs.readFileSync(partFile, 'utf8'));
-    assert.equal(
-      partJson.callCount,
-      2,
-      '大小写混杂的同一账号记录必须合并，严禁 Windows 同名覆盖丢失'
-    );
+    assert.equal(partJson.callCount, 2, '大小写混杂的同一账号记录必须合并，严禁 Windows 同名覆盖丢失');
     assert.equal(Object.keys(partJson.calls || {}).length, 2);
 
     const sqlWrite = storage.writeSqliteLedgerAllSync(ledgerPath, {
@@ -96,23 +88,19 @@ test('v1.0.29 切片 2-2: computeAccountApiUsageSummary 已过重置点不倒推
   const twoDaysAgoMs = nowMs - 2 * 86400 * 1000;
   const twoHoursAgoMs = nowMs - 2 * 3600 * 1000;
 
-  const accounts = [
-    {
-      accountScopeKey: 'acct_reset_guard',
-      email: 'reset.guard@example.com',
-      quotaSnapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            buckets: [
-              { windowKey: '5h', resetTimeIso: new Date(nowMs - 5 * 60 * 1000).toISOString() },
-              { windowKey: '7d', resetTimeIso: new Date(nowMs + 5 * 86400 * 1000).toISOString() }
-            ]
-          }
+  const accounts = [{
+    accountScopeKey: 'acct_reset_guard',
+    email: 'reset.guard@example.com',
+    quotaSnapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', resetTimeIso: new Date(nowMs - 5 * 60 * 1000).toISOString() },
+          { windowKey: '7d', resetTimeIso: new Date(nowMs + 5 * 86400 * 1000).toISOString() }
         ]
-      }
+      }]
     }
-  ];
+  }];
   const summary = collector.computeAccountApiUsageSummary(accounts, {
     nowMs,
     calls: [
@@ -143,17 +131,9 @@ test('v1.0.29 切片 2-2: computeAccountApiUsageSummary 已过重置点不倒推
   assert.ok(accSum);
   const w5h = accSum.poolWindows['shared_gemini_main::5h'];
   const w7d = accSum.poolWindows['shared_gemini_main::weekly'];
-  assert.equal(
-    w5h.windowLedgerTokens,
-    0,
-    '5h 桶已过重置点，不应倒推 5h 把 2 小时前旧周期消耗计入新周期'
-  );
+  assert.equal(w5h.windowLedgerTokens, 0, '5h 桶已过重置点，不应倒推 5h 把 2 小时前旧周期消耗计入新周期');
   assert.equal(w5h.windowCostUsd, 0);
-  assert.equal(
-    w7d.windowLedgerTokens,
-    180000,
-    'weekly 桶应通过 resetTimeIso 正确计入本周期全部 180K Token'
-  );
+  assert.equal(w7d.windowLedgerTokens, 180000, 'weekly 桶应通过 resetTimeIso 正确计入本周期全部 180K Token');
   assert.equal(w7d.windowCostUsd, 2);
 
   const baseResetMs = nowMs + 4 * 3600 * 1000;
@@ -161,19 +141,17 @@ test('v1.0.29 切片 2-2: computeAccountApiUsageSummary 已过重置点不倒推
     poolKey: 'shared_gemini_main',
     models: [{ modelIds: ['gemini-4-neon-high'], productLabel: 'Gemini 4 Neon' }]
   };
-  const step1Events = [
-    {
-      accountScopeKey: 'acct_jitter',
-      modelExactId: 'gemini-4-neon-high',
-      poolKey: 'shared_gemini_main',
-      sharedGroupKey: 'shared_gemini_main',
-      timestampMs: nowMs - 30 * 60 * 1000,
-      inputTokens: 800000,
-      cacheReadTokens: 100000,
-      outputTokens: 100000,
-      totalTokens: 1000000
-    }
-  ];
+  const step1Events = [{
+    accountScopeKey: 'acct_jitter',
+    modelExactId: 'gemini-4-neon-high',
+    poolKey: 'shared_gemini_main',
+    sharedGroupKey: 'shared_gemini_main',
+    timestampMs: nowMs - 30 * 60 * 1000,
+    inputTokens: 800000,
+    cacheReadTokens: 100000,
+    outputTokens: 100000,
+    totalTokens: 1000000
+  }];
   const r0 = core.computeBucketTokenEstimate(
     pool,
     { windowKey: '5h', remainingFraction: 1.0, hasResetTime: true, resetAtMs: baseResetMs },
@@ -181,13 +159,8 @@ test('v1.0.29 切片 2-2: computeAccountApiUsageSummary 已过重置点不倒推
   );
   const r1 = core.computeBucketTokenEstimate(
     pool,
-    { windowKey: '5h', remainingFraction: 0.9, hasResetTime: true, resetAtMs: baseResetMs },
-    {
-      nowMs,
-      accountScopeKey: 'acct_jitter',
-      usageEvents: step1Events,
-      calibrationEntry: r0.nextCalibrationEntry
-    }
+    { windowKey: '5h', remainingFraction: 0.90, hasResetTime: true, resetAtMs: baseResetMs },
+    { nowMs, accountScopeKey: 'acct_jitter', usageEvents: step1Events, calibrationEntry: r0.nextCalibrationEntry }
   );
   assert.equal(r1.estSource, 'delta');
   assert.equal(r1.isReliable, true);
@@ -195,19 +168,10 @@ test('v1.0.29 切片 2-2: computeAccountApiUsageSummary 已过重置点不倒推
 
   const r2 = core.computeBucketTokenEstimate(
     pool,
-    { windowKey: '5h', remainingFraction: 0.9, hasResetTime: true, resetAtMs: baseResetMs + 25000 },
-    {
-      nowMs: nowMs + 60000,
-      accountScopeKey: 'acct_jitter',
-      usageEvents: step1Events,
-      calibrationEntry: r1.nextCalibrationEntry
-    }
+    { windowKey: '5h', remainingFraction: 0.90, hasResetTime: true, resetAtMs: baseResetMs + 25000 },
+    { nowMs: nowMs + 60000, accountScopeKey: 'acct_jitter', usageEvents: step1Events, calibrationEntry: r1.nextCalibrationEntry }
   );
-  assert.equal(
-    r2.estSource,
-    'delta',
-    '±25s 重置时间微抖动应保持同周期 delta 可靠校准，不能降级为 cached'
-  );
+  assert.equal(r2.estSource, 'delta', '±25s 重置时间微抖动应保持同周期 delta 可靠校准，不能降级为 cached');
   assert.equal(r2.isReliable, true);
   assert.equal(r2.isStaleCalibration, false);
   assert.equal(r2.hasFullCycleCoverage, true);
@@ -231,24 +195,9 @@ test('v1.0.29 切片 2-3: IDE Bridge 排除无权限/过期池防误报警与入
         activeStatus: 'healthy',
         activePool: { remainingFraction: 0.82 },
         pools: [
-          {
-            poolKey: 'shared_3p_pool',
-            status: 'no_permission',
-            noPermission: true,
-            remainingFraction: 0
-          },
-          {
-            poolKey: 'shared_gemini_carbon',
-            status: 'exhausted',
-            remainingFraction: 0,
-            primaryBucket: { isResetPassed: true }
-          },
-          {
-            poolKey: 'shared_gemini_main',
-            status: 'healthy',
-            remainingFraction: 0.82,
-            primaryBucket: { isResetPassed: false }
-          }
+          { poolKey: 'shared_3p_pool', status: 'no_permission', noPermission: true, remainingFraction: 0 },
+          { poolKey: 'shared_gemini_carbon', status: 'exhausted', remainingFraction: 0, primaryBucket: { isResetPassed: true } },
+          { poolKey: 'shared_gemini_main', status: 'healthy', remainingFraction: 0.82, primaryBucket: { isResetPassed: false } }
         ]
       }
     }),
@@ -259,9 +208,7 @@ test('v1.0.29 切片 2-3: IDE Bridge 排除无权限/过期池防误报警与入
 
   let capturedCalls = null;
   const bridge = ideBridge.createIdeBridge({
-    getSharedAccountsManager: () => ({
-      getOverviewState: () => ({ activeAccountEmail: null, accountSessions: [] })
-    }),
+    getSharedAccountsManager: () => ({ getOverviewState: () => ({ activeAccountEmail: null, accountSessions: [] }) }),
     recordModelCallsAsync: async (calls) => {
       capturedCalls = calls;
       return { ok: true, changed: true };
@@ -269,13 +216,7 @@ test('v1.0.29 切片 2-3: IDE Bridge 排除无权限/过期池防误报警与入
   });
   try {
     const recOut = await bridge.dispatch('/record-calls', {
-      calls: [
-        null,
-        'bad',
-        [1, 2],
-        { callId: 'c1', source: 'CLI', inputTokens: 100 },
-        { callId: 'c2', source: 'Desktop', inputTokens: 200 }
-      ]
+      calls: [null, 'bad', [1, 2], { callId: 'c1', source: 'CLI', inputTokens: 100 }, { callId: 'c2', source: 'Desktop', inputTokens: 200 }]
     });
     assert.equal(recOut.ok, true);
     assert.equal(capturedCalls.length, 2);
@@ -294,13 +235,10 @@ test('v1.0.29 切片 2-3: IDE Bridge 排除无权限/过期池防误报警与入
     fs.mkdirSync(agDir, { recursive: true });
     fs.mkdirSync(agCliDir, { recursive: true });
 
-    cliUi.writeRunningUiServer(
-      { port: 56799, pid: process.pid, url: 'http://127.0.0.1:56799' },
-      stateDir
-    );
+    cliUi.writeRunningUiServer({ port: 56799, pid: process.pid, url: 'http://127.0.0.1:56799' }, stateDir);
     const readBack = cliUi.readRunningUiServer(stateDir);
     assert.equal(readBack?.port, 56799);
-    const leftoverTmp = fs.readdirSync(stateDir).filter((f) => f.includes('.tmp'));
+    const leftoverTmp = fs.readdirSync(stateDir).filter(f => f.includes('.tmp'));
     assert.deepEqual(leftoverTmp, []);
     cliUi.clearRunningUiServer(stateDir);
 

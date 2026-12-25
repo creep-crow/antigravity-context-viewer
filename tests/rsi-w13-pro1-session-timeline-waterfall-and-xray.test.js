@@ -16,58 +16,28 @@ function createTestEnv(opts = {}) {
   const storage = new Map(Object.entries(opts.storage || {}));
   const localStorage = {
     getItem: (k) => (storage.has(String(k)) ? storage.get(String(k)) : null),
-    setItem: (k, v) => {
-      storage.set(String(k), String(v));
-    },
-    removeItem: (k) => {
-      storage.delete(String(k));
-    },
-    clear: () => {
-      storage.clear();
-    }
+    setItem: (k, v) => { storage.set(String(k), String(v)); },
+    removeItem: (k) => { storage.delete(String(k)); },
+    clear: () => { storage.clear(); }
   };
 
   class MockClassList {
-    constructor(el) {
-      this._el = el;
-      this._set = new Set();
-    }
-    add(...cs) {
-      cs.forEach((c) => {
-        if (c) this._set.add(c);
-      });
-      this._sync();
-    }
-    remove(...cs) {
-      cs.forEach((c) => this._set.delete(c));
-      this._sync();
-    }
+    constructor(el) { this._el = el; this._set = new Set(); }
+    add(...cs) { cs.forEach((c) => { if (c) this._set.add(c); }); this._sync(); }
+    remove(...cs) { cs.forEach((c) => this._set.delete(c)); this._sync(); }
     toggle(c, force) {
       const next = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (next) this._set.add(c);
-      else this._set.delete(c);
+      if (next) this._set.add(c); else this._set.delete(c);
       this._sync();
       return next;
     }
-    contains(c) {
-      return this._set.has(c);
-    }
-    _sync() {
-      this._el._className = Array.from(this._set).join(' ');
-    }
-    _fromStr(s) {
-      this._set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
+    contains(c) { return this._set.has(c); }
+    _sync() { this._el._className = Array.from(this._set).join(' '); }
+    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
   }
 
   function makeCanvasCtx(log) {
-    const record = (op, args) => {
-      log.push({ op, args });
-    };
+    const record = (op, args) => { log.push({ op, args }); };
     return {
       setTransform() {},
       clearRect() {},
@@ -75,37 +45,19 @@ function createTestEnv(opts = {}) {
       restore() {},
       beginPath() {},
       closePath() {},
-      moveTo(x, y) {
-        record('moveTo', [x, y]);
-      },
-      lineTo(x, y) {
-        record('lineTo', [x, y]);
-      },
-      bezierCurveTo(a, b, c, d, e, f) {
-        record('bezierCurveTo', [a, b, c, d, e, f]);
-      },
-      arc(x, y, r) {
-        record('arc', [x, y, r]);
-      },
-      rect(x, y, w, h) {
-        record('rect', [x, y, w, h]);
-      },
-      roundRect(x, y, w, h) {
-        record('roundRect', [x, y, w, h]);
-      },
+      moveTo(x, y) { record('moveTo', [x, y]); },
+      lineTo(x, y) { record('lineTo', [x, y]); },
+      bezierCurveTo(a, b, c, d, e, f) { record('bezierCurveTo', [a, b, c, d, e, f]); },
+      arc(x, y, r) { record('arc', [x, y, r]); },
+      rect(x, y, w, h) { record('rect', [x, y, w, h]); },
+      roundRect(x, y, w, h) { record('roundRect', [x, y, w, h]); },
       clip() {},
       fill() {},
-      stroke() {
-        record('stroke', []);
-      },
-      fillRect(x, y, w, h) {
-        record('fillRect', [x, y, w, h]);
-      },
+      stroke() { record('stroke', []); },
+      fillRect(x, y, w, h) { record('fillRect', [x, y, w, h]); },
       strokeRect() {},
       setLineDash() {},
-      fillText(t, x, y) {
-        record('fillText', [t, x, y]);
-      },
+      fillText(t, x, y) { record('fillText', [t, x, y]); },
       drawImage() {},
       measureText: (t) => ({ width: String(t || '').length * 6 }),
       fillStyle: '',
@@ -138,15 +90,9 @@ function createTestEnv(opts = {}) {
         transform: '',
         cursor: '',
         backgroundColor: '',
-        setProperty(k, v) {
-          this._props.set(k, String(v));
-        },
-        removeProperty(k) {
-          this._props.delete(k);
-        },
-        getPropertyValue(k) {
-          return this._props.get(k) || '';
-        }
+        setProperty(k, v) { this._props.set(k, String(v)); },
+        removeProperty(k) { this._props.delete(k); },
+        getPropertyValue(k) { return this._props.get(k) || ''; }
       };
       this._textContent = '';
       this.title = '';
@@ -165,31 +111,18 @@ function createTestEnv(opts = {}) {
       this._drawLog = [];
       this._ctx2d = makeCanvasCtx(this._drawLog);
     }
-    get childNodes() {
-      return this.children;
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
+    get childNodes() { return this.children; }
+    get firstChild() { return this.children[0] || null; }
     get nextSibling() {
       const p = this.parentElement || this.parentNode;
       if (!p) return null;
       const idx = p.children.indexOf(this);
       return idx >= 0 && idx + 1 < p.children.length ? p.children[idx + 1] : null;
     }
-    get id() {
-      return this._attrs.get('id') || '';
-    }
-    set id(v) {
-      this._attrs.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._fromStr(v);
-    }
+    get id() { return this._attrs.get('id') || ''; }
+    set id(v) { this._attrs.set('id', String(v || '')); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -210,30 +143,18 @@ function createTestEnv(opts = {}) {
       this._attrs.set(String(k), String(v));
       if (k === 'class') this.className = String(v);
     }
-    getAttribute(k) {
-      return this._attrs.has(String(k)) ? this._attrs.get(String(k)) : null;
-    }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this._attrs.delete(String(k));
-    }
-    getRootNode() {
-      return this.ownerDocument;
-    }
-    getContext(kind) {
-      return kind === '2d' ? this._ctx2d : null;
-    }
+    getAttribute(k) { return this._attrs.has(String(k)) ? this._attrs.get(String(k)) : null; }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
+    removeAttribute(k) { this._attrs.delete(String(k)); }
+    getRootNode() { return this.ownerDocument; }
+    getContext(kind) { return kind === '2d' ? this._ctx2d : null; }
     getBoundingClientRect() {
       const h = parseInt(this.style.height, 10) || (this.tagName === 'CANVAS' ? 232 : 240);
       return { left: 0, top: 0, width: this.clientWidth || 800, height: h };
     }
     setPointerCapture() {}
     releasePointerCapture() {}
-    focus() {
-      this.ownerDocument.activeElement = this;
-    }
+    focus() { this.ownerDocument.activeElement = this; }
     scrollIntoView() {}
     appendChild(child) {
       if (!child) return child;
@@ -265,10 +186,7 @@ function createTestEnv(opts = {}) {
       return child;
     }
     replaceChildren(...kids) {
-      for (const c of this.children) {
-        c.parentElement = null;
-        c.parentNode = null;
-      }
+      for (const c of this.children) { c.parentElement = null; c.parentNode = null; }
       this.children = [];
       for (const k of kids) this.appendChild(k);
     }
@@ -289,18 +207,11 @@ function createTestEnv(opts = {}) {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) {
-          return p
-            .slice(1)
-            .split('.')
-            .filter(Boolean)
-            .every((c) => this.classList.contains(c));
+          return p.slice(1).split('.').filter(Boolean).every((c) => this.classList.contains(c));
         }
         if (/^[a-z0-9-]+$/i.test(p)) return this.tagName === p.toUpperCase();
         const m = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
@@ -332,9 +243,7 @@ function createTestEnv(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     addEventListener(type, fn) {
       const list = this._listeners.get(type) || [];
       list.push(fn);
@@ -349,9 +258,7 @@ function createTestEnv(opts = {}) {
       const evt = { type, target: this, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const fn of (this._listeners.get(type) || []).slice()) fn(evt);
     }
-    click() {
-      this.dispatch('click', { button: 0 });
-    }
+    click() { this.dispatch('click', { button: 0 }); }
   }
 
   let qsaCalls = 0;
@@ -370,9 +277,7 @@ function createTestEnv(opts = {}) {
       rafMap.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafMap.delete(id);
-    },
+    cancelAnimationFrame(id) { rafMap.delete(id); },
     addEventListener(type, fn) {
       const arr = winListeners.get(type) || [];
       arr.push(fn);
@@ -407,16 +312,8 @@ function createTestEnv(opts = {}) {
     body: null,
     createElement: (t) => new MockEl(t, doc),
     createElementNS: (_ns, t) => new MockEl(t, doc),
-    createDocumentFragment: () => ({
-      nodeType: 11,
-      children: [],
-      appendChild(c) {
-        this.children.push(c);
-        return c;
-      }
-    }),
-    getElementById: (id) =>
-      doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null,
+    createDocumentFragment: () => ({ nodeType: 11, children: [], appendChild(c) { this.children.push(c); return c; } }),
+    getElementById: (id) => doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null,
     querySelector: (sel) => doc.body.querySelector(sel),
     querySelectorAll: (sel) => {
       qsaCalls += 1;
@@ -433,9 +330,7 @@ function createTestEnv(opts = {}) {
       if (idx >= 0) arr.splice(idx, 1);
     },
     getQsaCalls: () => qsaCalls,
-    resetQsaCalls: () => {
-      qsaCalls = 0;
-    },
+    resetQsaCalls: () => { qsaCalls = 0; },
     getListenerCount: () => Array.from(docListeners.values()).reduce((s, a) => s + a.length, 0)
   };
   doc.head = new MockEl('head', doc);
@@ -477,155 +372,19 @@ function buildRealisticSessionPayload() {
     executionTrace: {
       totalSpanSec: 180,
       nodes: [
-        {
-          id: 'ev-t1-ttft',
-          turnIndex: 1,
-          stepIndex: 1,
-          category: 'ttft',
-          label: 'TTFT Cold Start',
-          startMs: base,
-          endMs: base + 2200,
-          durationSec: 2.2,
-          ttftMs: 2200,
-          tokens: 1200,
-          status: 'ok',
-          summary: 'Initial cold start wait'
-        },
-        {
-          id: 'ev-t1-think',
-          turnIndex: 1,
-          stepIndex: 2,
-          category: 'thinking',
-          label: 'Deep Reasoning',
-          startMs: base + 2200,
-          endMs: base + 14200,
-          durationSec: 12.0,
-          inputTokens: 24000,
-          cacheReadTokens: 16000,
-          outputTokens: 2200,
-          tokens: 42200,
-          costUsd: 0.082,
-          status: 'ok',
-          summary: 'Planning multi-lane architecture'
-        },
-        {
-          id: 'ev-t1-read1',
-          turnIndex: 1,
-          stepIndex: 3,
-          category: 'file_read',
-          label: 'read_file',
-          filePath: 'src/renderer/execution-trace.js',
-          startMs: base + 14500,
-          endMs: base + 20500,
-          durationSec: 6.0,
-          tokens: 4500,
-          status: 'ok',
-          summary: 'Read execution-trace.js'
-        },
-        {
-          id: 'ev-t1-read2',
-          turnIndex: 1,
-          stepIndex: 4,
-          category: 'file_read',
-          label: 'read_file',
-          filePath: 'src/renderer/kernel-xray.js',
-          startMs: base + 15000,
-          endMs: base + 21000,
-          durationSec: 6.0,
-          tokens: 3800,
-          status: 'ok',
-          summary: 'Read kernel-xray.js'
-        },
-        {
-          id: 'ev-t1-cmd',
-          turnIndex: 1,
-          stepIndex: 5,
-          category: 'command',
-          label: 'run_command',
-          command: 'npm test',
-          argsSummary: 'npm test',
-          outputSummary: 'PASS 100%',
-          exitCode: 0,
-          startMs: base + 22000,
-          endMs: base + 36000,
-          durationSec: 14.0,
-          tokens: 1600,
-          status: 'ok',
-          summary: 'Run baseline tests'
-        },
-        {
-          id: 'ev-t2-sub1',
-          turnIndex: 2,
-          stepIndex: 6,
-          category: 'subagent',
-          label: 'Subagent Alpha',
-          agentRole: 'subagent',
-          startMs: base + 65000,
-          endMs: base + 105000,
-          durationSec: 40.0,
-          tokens: 28000,
-          costUsd: 0.045,
-          status: 'ok',
-          summary: 'Parallel worker 1'
-        },
-        {
-          id: 'ev-t2-sub2',
-          turnIndex: 2,
-          stepIndex: 7,
-          category: 'subagent',
-          label: 'Subagent Beta',
-          agentRole: 'subagent',
-          startMs: base + 67000,
-          endMs: base + 101000,
-          durationSec: 34.0,
-          tokens: 22000,
-          costUsd: 0.036,
-          status: 'ok',
-          summary: 'Parallel worker 2'
-        },
-        {
-          id: 'ev-t2-edit',
-          turnIndex: 2,
-          stepIndex: 8,
-          category: 'file_edit',
-          label: 'edit_file',
-          filePath: 'src/renderer/execution-trace.js',
-          addLines: 140,
-          delLines: 22,
-          diffPreview: '+const a = 1;\n-const a = 0;',
-          startMs: base + 110000,
-          endMs: base + 132000,
-          durationSec: 22.0,
-          tokens: 6400,
-          status: 'ok',
-          summary: 'Update trace renderer'
-        },
-        {
-          id: 'ev-t2-err',
-          turnIndex: 2,
-          stepIndex: 9,
-          category: 'rate_limit',
-          label: '429 Retry',
-          httpStatus: 429,
-          retryCount: 2,
-          startMs: base + 140000,
-          endMs: base + 165000,
-          durationSec: 25.0,
-          tokens: 500,
-          status: 'error',
-          summary: 'Rate limit backoff'
-        }
+        { id: 'ev-t1-ttft', turnIndex: 1, stepIndex: 1, category: 'ttft', label: 'TTFT Cold Start', startMs: base, endMs: base + 2200, durationSec: 2.2, ttftMs: 2200, tokens: 1200, status: 'ok', summary: 'Initial cold start wait' },
+        { id: 'ev-t1-think', turnIndex: 1, stepIndex: 2, category: 'thinking', label: 'Deep Reasoning', startMs: base + 2200, endMs: base + 14200, durationSec: 12.0, inputTokens: 24000, cacheReadTokens: 16000, outputTokens: 2200, tokens: 42200, costUsd: 0.082, status: 'ok', summary: 'Planning multi-lane architecture' },
+        { id: 'ev-t1-read1', turnIndex: 1, stepIndex: 3, category: 'file_read', label: 'read_file', filePath: 'src/renderer/execution-trace.js', startMs: base + 14500, endMs: base + 20500, durationSec: 6.0, tokens: 4500, status: 'ok', summary: 'Read execution-trace.js' },
+        { id: 'ev-t1-read2', turnIndex: 1, stepIndex: 4, category: 'file_read', label: 'read_file', filePath: 'src/renderer/kernel-xray.js', startMs: base + 15000, endMs: base + 21000, durationSec: 6.0, tokens: 3800, status: 'ok', summary: 'Read kernel-xray.js' },
+        { id: 'ev-t1-cmd', turnIndex: 1, stepIndex: 5, category: 'command', label: 'run_command', command: 'npm test', argsSummary: 'npm test', outputSummary: 'PASS 100%', exitCode: 0, startMs: base + 22000, endMs: base + 36000, durationSec: 14.0, tokens: 1600, status: 'ok', summary: 'Run baseline tests' },
+        { id: 'ev-t2-sub1', turnIndex: 2, stepIndex: 6, category: 'subagent', label: 'Subagent Alpha', agentRole: 'subagent', startMs: base + 65000, endMs: base + 105000, durationSec: 40.0, tokens: 28000, costUsd: 0.045, status: 'ok', summary: 'Parallel worker 1' },
+        { id: 'ev-t2-sub2', turnIndex: 2, stepIndex: 7, category: 'subagent', label: 'Subagent Beta', agentRole: 'subagent', startMs: base + 67000, endMs: base + 101000, durationSec: 34.0, tokens: 22000, costUsd: 0.036, status: 'ok', summary: 'Parallel worker 2' },
+        { id: 'ev-t2-edit', turnIndex: 2, stepIndex: 8, category: 'file_edit', label: 'edit_file', filePath: 'src/renderer/execution-trace.js', addLines: 140, delLines: 22, diffPreview: '+const a = 1;\n-const a = 0;', startMs: base + 110000, endMs: base + 132000, durationSec: 22.0, tokens: 6400, status: 'ok', summary: 'Update trace renderer' },
+        { id: 'ev-t2-err', turnIndex: 2, stepIndex: 9, category: 'rate_limit', label: '429 Retry', httpStatus: 429, retryCount: 2, startMs: base + 140000, endMs: base + 165000, durationSec: 25.0, tokens: 500, status: 'error', summary: 'Rate limit backoff' }
       ]
     },
     contextChangeEvents: [
-      {
-        id: 'ev-compact-1',
-        type: 'compact',
-        timestamp: base + 135000,
-        turnIndex: 2,
-        stepIndex: 8,
-        freedTokens: 128000
-      }
+      { id: 'ev-compact-1', type: 'compact', timestamp: base + 135000, turnIndex: 2, stepIndex: 8, freedTokens: 128000 }
     ]
   };
 }
@@ -664,29 +423,14 @@ test('2. 双 Canvas 2D 自由矩形反向磁吸框选、偏好事件同步与 >=
   const host = env.doc.createElement('div');
   env.doc.body.appendChild(host);
 
-  const handle = sb.renderExecutionTraceInto(host, buildRealisticSessionPayload(), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = sb.renderExecutionTraceInto(host, buildRealisticSessionPayload(), { lang: 'zh-CN', active: true });
   const canvas = host.querySelector('[data-om-tl-canvas="true"]');
   assert.ok(canvas);
 
   canvas.dispatch('pointerdown', { button: 0, pointerId: 1, clientX: 600, clientY: 152 });
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 1,
-    clientX: 60,
-    clientY: 126,
-    altKey: false
-  });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 60, clientY: 126, altKey: false });
   env.win.flushRaf(16);
-  env.win.dispatchEvent({
-    type: 'pointerup',
-    pointerId: 1,
-    clientX: 60,
-    clientY: 126,
-    altKey: false
-  });
+  env.win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 60, clientY: 126, altKey: false });
   env.win.flushRaf(200);
 
   const afterSel = handle.getState();
@@ -706,7 +450,7 @@ test('2. 双 Canvas 2D 自由矩形反向磁吸框选、偏好事件同步与 >=
   }
   const zoomed = handle.getState();
   assert.ok(zoomed.zoom >= 10000);
-  assert.ok(zoomed.viewEndMs - zoomed.viewStartMs <= 20);
+  assert.ok((zoomed.viewEndMs - zoomed.viewStartMs) <= 20);
   const ticks = sb.omTraceComputeTicks(zoomed.viewStartMs, zoomed.viewEndMs, 800);
   assert.ok(ticks.stepMs <= 2);
 
@@ -727,10 +471,7 @@ test('3. 因果调用树右侧逐行对齐瀑布流色块、琥珀色因果连�
   const host = env.doc.createElement('div');
   env.doc.body.appendChild(host);
 
-  const handle = sb.renderExecutionTraceInto(host, buildRealisticSessionPayload(), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = sb.renderExecutionTraceInto(host, buildRealisticSessionPayload(), { lang: 'zh-CN', active: true });
   const st0 = handle.getState();
   assert.equal(st0.waterfallRowCount, 12);
   assert.ok(st0.waterfallLinkCount >= 6);
@@ -755,20 +496,11 @@ test('3. 因果调用树右侧逐行对齐瀑布流色块、琥珀色因果连�
   assert.equal(handle.getState().waterfallLinkCount, 0);
 
   host.querySelector('[data-om-tl-layout="tree"]').click();
-  assert.equal(
-    host.querySelector('[data-om-tl-workbench="true"]').getAttribute('data-layout'),
-    'tree'
-  );
+  assert.equal(host.querySelector('[data-om-tl-workbench="true"]').getAttribute('data-layout'), 'tree');
   host.querySelector('[data-om-tl-layout="log"]').click();
-  assert.equal(
-    host.querySelector('[data-om-tl-workbench="true"]').getAttribute('data-layout'),
-    'log'
-  );
+  assert.equal(host.querySelector('[data-om-tl-workbench="true"]').getAttribute('data-layout'), 'log');
   host.querySelector('[data-om-tl-layout="split"]').click();
-  assert.equal(
-    host.querySelector('[data-om-tl-workbench="true"]').getAttribute('data-layout'),
-    'split'
-  );
+  assert.equal(host.querySelector('[data-om-tl-workbench="true"]').getAttribute('data-layout'), 'split');
 
   handle.cleanup();
 });
@@ -779,10 +511,7 @@ test('4. 全界面原处二次点击 Toggle 关闭规范（Turn、拐点、瀑�
   const host = env.doc.createElement('div');
   env.doc.body.appendChild(host);
 
-  const handle = sb.renderExecutionTraceInto(host, buildRealisticSessionPayload(), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const handle = sb.renderExecutionTraceInto(host, buildRealisticSessionPayload(), { lang: 'zh-CN', active: true });
 
   const turn1Btn = host.querySelector('[data-om-tl-turn-pill="1"]');
   turn1Btn.click();
@@ -880,42 +609,15 @@ test('5. 看板小组件 renderExecutionTraceWidget：特殊 nodeId 不崩溃、
     executionTrace: {
       totalSpanSec: 5,
       nodes: [
-        {
-          id: trickyId,
-          category: 'tool',
-          label: 'edit_file',
-          summary: 'special id',
-          stepIndex: 1,
-          turnIndex: 1,
-          durationSec: 1.2,
-          tokens: 300,
-          status: 'ok'
-        }
+        { id: trickyId, category: 'tool', label: 'edit_file', summary: 'special id', stepIndex: 1, turnIndex: 1, durationSec: 1.2, tokens: 300, status: 'ok' }
       ],
       ganttTracks: {
-        tool: [
-          {
-            nodeId: trickyId,
-            label: 'edit_file',
-            stepIndex: 1,
-            turnIndex: 1,
-            startOffsetSec: 0.5,
-            durationSec: 1.2,
-            status: 'ok',
-            summary: 'special id'
-          }
-        ]
+        tool: [{ nodeId: trickyId, label: 'edit_file', stepIndex: 1, turnIndex: 1, startOffsetSec: 0.5, durationSec: 1.2, status: 'ok', summary: 'special id' }]
       }
     }
   };
 
-  const widgetState = {
-    traceMode: 'duration',
-    traceCatFilter: 'all',
-    traceSearchQuery: '',
-    traceSelectedNodeId: null,
-    sessionTimeline: tl
-  };
+  const widgetState = { traceMode: 'duration', traceCatFilter: 'all', traceSearchQuery: '', traceSelectedNodeId: null, sessionTimeline: tl };
   const sandbox = {
     console,
     document: env.doc,
@@ -933,10 +635,7 @@ test('5. 看板小组件 renderExecutionTraceWidget：特殊 nodeId 不崩溃、
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(
-    fs.readFileSync(path.join(ROOT, 'src/renderer/execution-trace.js'), 'utf8'),
-    sandbox
-  );
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/renderer/execution-trace.js'), 'utf8'), sandbox);
 
   sandbox.initExecutionTraceControls();
   sandbox.renderExecutionTraceWidget(tl);
@@ -977,13 +676,7 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
   doc.body.appendChild(chatRow);
 
   const streamTextBox = doc.createElement('div');
-  const streamTextNode = {
-    nodeType: 3,
-    nodeValue: 'token 1',
-    textContent: 'token 1',
-    parentElement: streamTextBox,
-    parentNode: streamTextBox
-  };
+  const streamTextNode = { nodeType: 3, nodeValue: 'token 1', textContent: 'token 1', parentElement: streamTextBox, parentNode: streamTextBox };
   streamTextBox.children.push(streamTextNode);
   doc.body.appendChild(streamTextBox);
 
@@ -997,10 +690,7 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
   pluginEl.setAttribute('data-ag-plugin-owned', 'true');
   doc.body.appendChild(pluginEl);
 
-  const snap0 = kernelXray.buildKernelXraySnapshot(
-    { lang: 'en', contextUsed: 80000, contextBudget: 200000 },
-    { isRunning: true, phase: 'thinking', thinkingTps: 45 }
-  );
+  const snap0 = kernelXray.buildKernelXraySnapshot({ lang: 'en', contextUsed: 80000, contextBudget: 200000 }, { isRunning: true, phase: 'thinking', thinkingTps: 45 });
   const r0 = kernelXray.syncChatRunningBadge(doc, snap0);
   assert.equal(r0.mounted, 1);
   assert.equal(r0.cacheHit, false);
@@ -1009,13 +699,7 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
   for (let i = 1; i <= 20; i += 1) {
     const snapN = kernelXray.buildKernelXraySnapshot(
       { lang: 'en', contextUsed: 80000 + i * 500, contextBudget: 200000 },
-      {
-        isRunning: true,
-        phase: i % 2 === 0 ? 'tool_exec' : 'thinking',
-        thinkingTps: 45 + i,
-        activeToolName: 'read_file',
-        activeToolElapsedMs: i * 40
-      }
+      { isRunning: true, phase: i % 2 === 0 ? 'tool_exec' : 'thinking', thinkingTps: 45 + i, activeToolName: 'read_file', activeToolElapsedMs: i * 40 }
     );
     const res = kernelXray.syncChatRunningBadge(doc, snapN);
     assert.equal(res.mounted, 1);
@@ -1027,9 +711,7 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
 
   let observerCb = null;
   class FakeMO {
-    constructor(cb) {
-      observerCb = cb;
-    }
+    constructor(cb) { observerCb = cb; }
     observe() {}
     disconnect() {}
   }
@@ -1040,10 +722,7 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
     return origSetTimeout(fn, ms);
   };
   try {
-    const obs = kernelXray.installChatRunningBadgeObserver(doc, () => snap0, {
-      MutationObserver: FakeMO,
-      debounceMs: 500
-    });
+    const obs = kernelXray.installChatRunningBadgeObserver(doc, () => snap0, { MutationObserver: FakeMO, debounceMs: 500 });
     assert.ok(observerCb);
 
     observerCb([
@@ -1053,7 +732,9 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
     ]);
     assert.equal(syncSchedules, 0);
 
-    observerCb([{ type: 'childList', target: chatRow, addedNodes: [], removedNodes: [runLabel] }]);
+    observerCb([
+      { type: 'childList', target: chatRow, addedNodes: [], removedNodes: [runLabel] }
+    ]);
     assert.equal(syncSchedules, 1);
     obs.dispose();
   } finally {
@@ -1061,10 +742,7 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
   }
 
   runLabel.remove();
-  const snapAfterDetach = kernelXray.buildKernelXraySnapshot(
-    { lang: 'en', contextUsed: 90000, contextBudget: 200000 },
-    { isRunning: true, phase: 'thinking', thinkingTps: 60 }
-  );
+  const snapAfterDetach = kernelXray.buildKernelXraySnapshot({ lang: 'en', contextUsed: 90000, contextBudget: 200000 }, { isRunning: true, phase: 'thinking', thinkingTps: 60 });
   const rDetached = kernelXray.syncChatRunningBadge(doc, snapAfterDetach);
   assert.equal(rDetached.cacheHit, false);
   assert.equal(rDetached.mounted, 0);
@@ -1072,10 +750,8 @@ test('6. R13-07 P0 kernel-xray #516 流式期 O(1) 缓存命中零全文档 quer
 
 test('7. 源码静态红线门禁：零禁用名称、零 Emoji、零空闲 infinite 动画、零重字重、零亮紫硬编码', () => {
   const files = ['src/renderer/execution-trace.js', 'src/renderer/kernel-xray.js'];
-  const emojiRe =
-    /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{FE0F}]/u;
-  const brightPurpleRe =
-    /#(?:9333ea|a855f7|c084fc|7c3aed|8b5cf6|d946ef|e879f9|a21caf|6d28d9|5b21b6|7e22ce)\b/i;
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{FE0F}]/u;
+  const brightPurpleRe = /#(?:9333ea|a855f7|c084fc|7c3aed|8b5cf6|d946ef|e879f9|a21caf|6d28d9|5b21b6|7e22ce)\b/i;
   const heavyFwRe = /font-weight\s*[:=]\s*['"]?(?:[6-9]\d\d|bold)/i;
 
   for (const rel of files) {

@@ -21,17 +21,12 @@ test('W12-C 1: pruneDeadProcessRegistryEntries 自动回收过期死 PID、保�
   assert.equal(ttl, 5 * 60 * 1000);
 
   const reg = {
-    1001: { pid: 1001, sessionId: 'dead-expired-1', cwd: '/repo/a', updatedAt: now - ttl - 1000 },
-    1002: { pid: 1002, sessionId: 'dead-no-ts', cwd: '/repo/b' },
-    1003: { pid: 1003, sessionId: 'dead-grace-recent', cwd: '/repo/c', updatedAt: now - 60_000 },
-    2001: {
-      pid: 2001,
-      sessionId: 'alive-old',
-      cwd: '/repo/d',
-      updatedAt: now - 24 * 60 * 60 * 1000
-    },
+    '1001': { pid: 1001, sessionId: 'dead-expired-1', cwd: '/repo/a', updatedAt: now - ttl - 1000 },
+    '1002': { pid: 1002, sessionId: 'dead-no-ts', cwd: '/repo/b' },
+    '1003': { pid: 1003, sessionId: 'dead-grace-recent', cwd: '/repo/c', updatedAt: now - 60_000 },
+    '2001': { pid: 2001, sessionId: 'alive-old', cwd: '/repo/d', updatedAt: now - 24 * 60 * 60 * 1000 },
     'bad-key': { pid: 0, sessionId: 'invalid-key', updatedAt: now },
-    3001: { pid: 3001, sessionId: '   ', updatedAt: now }
+    '3001': { pid: 3001, sessionId: '   ', updatedAt: now }
   };
 
   const aliveSet = new Set([2001]);
@@ -50,11 +45,7 @@ test('W12-C 1: pruneDeadProcessRegistryEntries 自动回收过期死 PID、保�
   assert.equal(res.registry['1002'], undefined);
   assert.equal(res.registry['bad-key'], undefined);
   assert.equal(res.registry['3001'], undefined);
-  assert.equal(
-    res.registry['1003']?.sessionId,
-    'dead-grace-recent',
-    '宽限期内的近期退出记录应保留'
-  );
+  assert.equal(res.registry['1003']?.sessionId, 'dead-grace-recent', '宽限期内的近期退出记录应保留');
   assert.equal(res.registry['2001']?.sessionId, 'alive-old', '存活 PID 不受年龄阈值影响');
 
   const second = companion.pruneDeadProcessRegistryEntries(res.registry, {
@@ -84,7 +75,7 @@ test('W12-C 2: 存活 PID 即使超龄也严格保留，并在真实进程注册
       cwd: tmpDir,
       updatedAt: now - 48 * 60 * 60 * 1000
     },
-    2147483601: {
+    '2147483601': {
       pid: 2147483601,
       sessionId: 'sess-dead-old',
       cwd: tmpDir,
@@ -106,11 +97,7 @@ test('W12-C 2: 存活 PID 即使超龄也严格保留，并在真实进程注册
   assert.equal(recRes.removedDead, 1);
 
   const after = companion.readProcessRegistry(tmpDir);
-  assert.equal(
-    after[String(process.pid)]?.sessionId,
-    'sess-current-alive',
-    '当前真实存活进程必须严格保留'
-  );
+  assert.equal(after[String(process.pid)]?.sessionId, 'sess-current-alive', '当前真实存活进程必须严格保留');
   assert.equal(after['2147483601'], undefined, '超过 5 分钟的死 PID 必须已回收');
   assert.equal(after['2147483602']?.sessionId, 'sess-new-peer');
 });
@@ -274,14 +261,13 @@ test('W12-C 6: readTailJsonlRecordsSync 对超长无换行损坏单行、超长�
   const hugeLine = '{"corrupt_huge":"' + 'Z'.repeat(20 * 1024);
   const deepNested = '['.repeat(12000) + ']'.repeat(12000);
   const nulLine = '{"bad":\u0000\u0001\u0002}';
-  const content =
-    [
-      JSON.stringify({ sessionId: 'ok-1', usedTokens: 100 }),
-      hugeLine,
-      deepNested,
-      nulLine,
-      JSON.stringify({ sessionId: 'ok-2', usedTokens: 256 })
-    ].join('\n') + '\n';
+  const content = [
+    JSON.stringify({ sessionId: 'ok-1', usedTokens: 100 }),
+    hugeLine,
+    deepNested,
+    nulLine,
+    JSON.stringify({ sessionId: 'ok-2', usedTokens: 256 })
+  ].join('\n') + '\n';
   fs.writeFileSync(mixedPath, content, 'utf8');
 
   const res2 = adapter.readTailJsonlRecordsSync(mixedPath, {
@@ -339,27 +325,14 @@ test('W12-C 7: 后台子进程 probes 显式携带 windowsHide: true 与合理 t
     if (!execCallRe.test(line)) continue;
     checkedAdapterCalls += 1;
     const block = adapterLines.slice(i, Math.min(adapterLines.length, i + 10)).join('\n');
-    assert.match(
-      block,
-      /windowsHide\s*:\s*true/,
-      `meter-cli-adapter.js:${i + 1} 缺少 windowsHide: true`
-    );
+    assert.match(block, /windowsHide\s*:\s*true/, `meter-cli-adapter.js:${i + 1} 缺少 windowsHide: true`);
     assert.match(block, /timeout\s*:/, `meter-cli-adapter.js:${i + 1} 缺少 timeout 配置`);
   }
   assert.ok(checkedAdapterCalls >= 4, '应至少覆盖全部 4 处后台探测/自检调用');
 
-  const companionSrc = fs.readFileSync(
-    path.join(ROOT_DIR, 'lib', 'meter-cli-companion.js'),
-    'utf8'
-  );
-  assert.match(
-    companionSrc,
-    /spawnSync\('cmd\.exe',\s*\['\/d',\s*'\/c',\s*'title'[\s\S]*?windowsHide:\s*true[\s\S]*?timeout:\s*1000/
-  );
-  assert.match(
-    companionSrc,
-    /try\s*\{\s*child\s*=\s*spawn\(opts\.runTarget,\s*opts\.runArgs,[\s\S]*?windowsHide:\s*false[\s\S]*?\}\s*catch\s*\(/
-  );
+  const companionSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-cli-companion.js'), 'utf8');
+  assert.match(companionSrc, /spawnSync\('cmd\.exe',\s*\['\/d',\s*'\/c',\s*'title'[\s\S]*?windowsHide:\s*true[\s\S]*?timeout:\s*1000/);
+  assert.match(companionSrc, /try\s*\{\s*child\s*=\s*spawn\(opts\.runTarget,\s*opts\.runArgs,[\s\S]*?windowsHide:\s*false[\s\S]*?\}\s*catch\s*\(/);
 
   assert.doesNotThrow(() => {
     companion.setTerminalTitle('Context 42% & echo hacked | > NUL \x07');
@@ -381,11 +354,7 @@ test('W12-C 8: 零永久禁用词静态守卫', () => {
   for (const filePath of filesToAudit) {
     const content = fs.readFileSync(filePath, 'utf8');
     for (const re of forbiddenPatterns) {
-      assert.equal(
-        re.test(content),
-        false,
-        `文件 ${path.basename(filePath)} 不得包含永久禁用词 ${re}`
-      );
+      assert.equal(re.test(content), false, `文件 ${path.basename(filePath)} 不得包含永久禁用词 ${re}`);
     }
   }
 });

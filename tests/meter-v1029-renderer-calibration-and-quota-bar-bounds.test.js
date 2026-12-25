@@ -59,11 +59,7 @@ test('切片10-1: buildAccountsTokenCalibrationIndex 免疫 nowMs:null 与 bucke
       }
     }
   });
-  assert.equal(
-    calExpired.byAccount.get(scopeA)?.get('shared_gemini_main::5h'),
-    undefined,
-    'nowMs:null 回退当前时间后必须正常淘汰超时 30 天的 5h 缓存'
-  );
+  assert.equal(calExpired.byAccount.get(scopeA)?.get('shared_gemini_main::5h'), undefined, 'nowMs:null 回退当前时间后必须正常淘汰超时 30 天的 5h 缓存');
   assert.ok(nowMs > 0);
 });
 
@@ -96,22 +92,11 @@ test('切片10-2: resolveAccountBarTokenEstimate 免疫 estRemainingTokens:null 
     }
   };
 
-  const est = ctxSettingsUi.resolveAccountBarTokenEstimate(
-    acc,
-    barSpec,
-    bucket,
-    pool,
-    calIndex,
-    'zh-CN'
-  );
+  const est = ctxSettingsUi.resolveAccountBarTokenEstimate(acc, barSpec, bucket, pool, calIndex, 'zh-CN');
   assert.ok(est, '应穿透损坏的优先级 1 命中优先级 2 历史斜率估算');
   assert.equal(est.source, 'history_interval');
   assert.equal(est.estTotalTokens, 10000000);
-  assert.equal(
-    est.estRemainingTokens,
-    6000000,
-    'remainingFraction 为空串时应回退 barSpec.pct=60% 而非 Number("")===0'
-  );
+  assert.equal(est.estRemainingTokens, 6000000, 'remainingFraction 为空串时应回退 barSpec.pct=60% 而非 Number("")===0');
 });
 
 test('切片10-3: buildAccountQuotaBarsSpec 免疫 nowMs:null、空串/布尔分数误标 0% 及秒级/布尔 resetAtMs 误标已重置', () => {
@@ -133,22 +118,20 @@ test('切片10-3: buildAccountQuotaBarsSpec 免疫 nowMs:null、空串/布尔分
         },
         {
           poolKey: 'shared_3p_pool',
-          buckets: [{ windowShort: '5h', remainingFraction: false, resetAtMs: futureSec }]
+          buckets: [
+            { windowShort: '5h', remainingFraction: false, resetAtMs: futureSec }
+          ]
         }
       ]
     }
   };
 
-  const bars = ctxSettingsUi.buildAccountQuotaBarsSpec(
-    acc,
-    {
-      poolGemini5h: 'Gemini 5H',
-      poolGeminiWeekly: 'Gemini 7D',
-      pool3p5h: 'Claude 5H',
-      backupAssumedReset: '≈ 已重置'
-    },
-    { nowMs }
-  );
+  const bars = ctxSettingsUi.buildAccountQuotaBarsSpec(acc, {
+    poolGemini5h: 'Gemini 5H',
+    poolGeminiWeekly: 'Gemini 7D',
+    pool3p5h: 'Claude 5H',
+    backupAssumedReset: '≈ 已重置'
+  }, { nowMs });
 
   const g5h = bars.find((b) => b.barKey === 'gemini:5h');
   const g7d = bars.find((b) => b.barKey === 'gemini:7d');

@@ -32,18 +32,14 @@ function makeQuotaSnapshot(specs = {}) {
   const pools = [];
   if (specs.gemini5h != null || specs.gemini7d != null) {
     const buckets = [];
-    if (specs.gemini5h != null)
-      buckets.push({ windowKey: '5h', windowShort: '5h', remainingFraction: specs.gemini5h });
-    if (specs.gemini7d != null)
-      buckets.push({ windowKey: 'weekly', windowShort: '7d', remainingFraction: specs.gemini7d });
+    if (specs.gemini5h != null) buckets.push({ windowKey: '5h', windowShort: '5h', remainingFraction: specs.gemini5h });
+    if (specs.gemini7d != null) buckets.push({ windowKey: 'weekly', windowShort: '7d', remainingFraction: specs.gemini7d });
     pools.push({ poolKey: 'shared_gemini_main', buckets });
   }
   if (specs.claude5h != null || specs.claude7d != null) {
     const buckets = [];
-    if (specs.claude5h != null)
-      buckets.push({ windowKey: '5h', windowShort: '5h', remainingFraction: specs.claude5h });
-    if (specs.claude7d != null)
-      buckets.push({ windowKey: 'weekly', windowShort: '7d', remainingFraction: specs.claude7d });
+    if (specs.claude5h != null) buckets.push({ windowKey: '5h', windowShort: '5h', remainingFraction: specs.claude5h });
+    if (specs.claude7d != null) buckets.push({ windowKey: 'weekly', windowShort: '7d', remainingFraction: specs.claude7d });
     pools.push({ poolKey: 'shared_3p_pool', buckets });
   }
   return { fetchedAtMs: Date.now(), pools };
@@ -53,55 +49,42 @@ function makeCredStoreMock() {
   let active = { email: 'active@example.com', refreshToken: 'rt_active', accessToken: 'at_active' };
   return {
     captureSnapshot: () => ({ ...active }),
-    restoreSnapshot: (snap) => {
-      active = { ...snap };
-      return { ok: true };
-    },
-    applyCredential: (cred) => {
-      active = { ...cred };
-      return { ok: true };
-    },
+    restoreSnapshot: (snap) => { active = { ...snap }; return { ok: true }; },
+    applyCredential: (cred) => { active = { ...cred }; return { ok: true }; },
     getActive: () => active
   };
 }
 
 test('第 10 项: 旧版单目标配置自动无损迁移为 targets 数组，非法旧规则仍保持阻断', () => {
-  assert.deepEqual(normalizeAutoSwitchTargets(undefined, 'shared_3p_pool', '7d'), [
-    'shared_3p_pool:7d'
-  ]);
-  assert.deepEqual(normalizeAutoSwitchTargets(undefined, 'legacy_removed_pool', 'primary'), []);
   assert.deepEqual(
-    normalizeAutoSwitchTargets([
-      'shared_3p_pool:7d',
-      'shared_gemini_main:5h',
-      'shared_gemini_main:5h'
-    ]),
+    normalizeAutoSwitchTargets(undefined, 'shared_3p_pool', '7d'),
+    ['shared_3p_pool:7d']
+  );
+  assert.deepEqual(
+    normalizeAutoSwitchTargets(undefined, 'legacy_removed_pool', 'primary'),
+    []
+  );
+  assert.deepEqual(
+    normalizeAutoSwitchTargets(['shared_3p_pool:7d', 'shared_gemini_main:5h', 'shared_gemini_main:5h']),
     ['shared_gemini_main:5h', 'shared_3p_pool:7d']
   );
 
   const dir = makeTempDir('ag-r3e-migrate-');
   try {
     const storePath = path.join(dir, 'accounts_v1.json');
-    fs.writeFileSync(
-      storePath,
-      JSON.stringify(
-        {
-          version: 1,
-          activeAccountEmail: 'a@example.com',
-          accounts: {},
-          autoSwitch: {
-            enabled: true,
-            poolKey: 'shared_3p_pool',
-            windowKey: '7d',
-            metricMode: 'remaining_pct',
-            thresholdPct: 15,
-            candidates: ['b@example.com']
-          }
-        },
-        null,
-        2
-      )
-    );
+    fs.writeFileSync(storePath, JSON.stringify({
+      version: 1,
+      activeAccountEmail: 'a@example.com',
+      accounts: {},
+      autoSwitch: {
+        enabled: true,
+        poolKey: 'shared_3p_pool',
+        windowKey: '7d',
+        metricMode: 'remaining_pct',
+        thresholdPct: 15,
+        candidates: ['b@example.com']
+      }
+    }, null, 2));
     const mgr = createAccountsManager({ stateDir: dir, credentialStore: makeCredStoreMock() });
     const ov = mgr.getOverviewState();
     assert.deepEqual(ov.autoSwitch.targets, ['shared_3p_pool:7d']);
@@ -118,47 +101,40 @@ test('第 10 项: 多条件自动切号任一目标达阈值即触发，且候�
     const credStore = makeCredStoreMock();
     const nowMs = Date.now();
     const storePath = path.join(dir, 'accounts_v1.json');
-    fs.writeFileSync(
-      storePath,
-      JSON.stringify(
-        {
-          version: 1,
-          activeAccountEmail: 'active@example.com',
-          accounts: {
-            'active@example.com': {
-              email: 'active@example.com',
-              credential: { accessToken: 'at0', refreshToken: 'rt0' },
-              lastQuotaUpdatedAtMs: nowMs,
-              quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.85, claude7d: 0.08 })
-            },
-            'cand-bad@example.com': {
-              email: 'cand-bad@example.com',
-              credential: { accessToken: 'at1', refreshToken: 'rt1' },
-              lastQuotaUpdatedAtMs: nowMs,
-              quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.95, claude7d: 0.05 })
-            },
-            'cand-good@example.com': {
-              email: 'cand-good@example.com',
-              credential: { accessToken: 'at2', refreshToken: 'rt2' },
-              lastQuotaUpdatedAtMs: nowMs,
-              quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.72, claude7d: 0.88 })
-            }
-          },
-          autoSwitch: {
-            enabled: true,
-            targets: ['shared_gemini_main:5h', 'shared_3p_pool:7d'],
-            metricMode: 'remaining_pct',
-            thresholdPct: 10,
-            debounceSec: 0,
-            cooldownSec: 60,
-            strategy: 'highest_quota',
-            candidates: ['cand-bad@example.com', 'cand-good@example.com']
-          }
+    fs.writeFileSync(storePath, JSON.stringify({
+      version: 1,
+      activeAccountEmail: 'active@example.com',
+      accounts: {
+        'active@example.com': {
+          email: 'active@example.com',
+          credential: { accessToken: 'at0', refreshToken: 'rt0' },
+          lastQuotaUpdatedAtMs: nowMs,
+          quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.85, claude7d: 0.08 })
         },
-        null,
-        2
-      )
-    );
+        'cand-bad@example.com': {
+          email: 'cand-bad@example.com',
+          credential: { accessToken: 'at1', refreshToken: 'rt1' },
+          lastQuotaUpdatedAtMs: nowMs,
+          quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.95, claude7d: 0.05 })
+        },
+        'cand-good@example.com': {
+          email: 'cand-good@example.com',
+          credential: { accessToken: 'at2', refreshToken: 'rt2' },
+          lastQuotaUpdatedAtMs: nowMs,
+          quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.72, claude7d: 0.88 })
+        }
+      },
+      autoSwitch: {
+        enabled: true,
+        targets: ['shared_gemini_main:5h', 'shared_3p_pool:7d'],
+        metricMode: 'remaining_pct',
+        thresholdPct: 10,
+        debounceSec: 0,
+        cooldownSec: 60,
+        strategy: 'highest_quota',
+        candidates: ['cand-bad@example.com', 'cand-good@example.com']
+      }
+    }, null, 2));
 
     const mgr = createAccountsManager({ stateDir: dir, credentialStore: credStore });
     const ovBefore = mgr.getOverviewState();
@@ -181,21 +157,9 @@ test('第 10 项: 多条件自动切号任一目标达阈值即触发，且候�
     assert.equal(evalRes.toEmail, 'cand-good@example.com');
     assert.deepEqual(evalRes.triggeredTargets, ['shared_3p_pool:7d']);
 
-    const sig1 = buildAutoSwitchRuleSignature({
-      targets: ['shared_gemini_main:5h'],
-      autoRestartClient: true,
-      thresholdPct: 10
-    });
-    const sig2 = buildAutoSwitchRuleSignature({
-      targets: ['shared_gemini_main:5h', 'shared_3p_pool:7d'],
-      autoRestartClient: true,
-      thresholdPct: 10
-    });
-    const sig3 = buildAutoSwitchRuleSignature({
-      targets: ['shared_gemini_main:5h', 'shared_3p_pool:7d'],
-      autoRestartClient: false,
-      thresholdPct: 10
-    });
+    const sig1 = buildAutoSwitchRuleSignature({ targets: ['shared_gemini_main:5h'], autoRestartClient: true, thresholdPct: 10 });
+    const sig2 = buildAutoSwitchRuleSignature({ targets: ['shared_gemini_main:5h', 'shared_3p_pool:7d'], autoRestartClient: true, thresholdPct: 10 });
+    const sig3 = buildAutoSwitchRuleSignature({ targets: ['shared_gemini_main:5h', 'shared_3p_pool:7d'], autoRestartClient: false, thresholdPct: 10 });
     assert.notEqual(sig1, sig2);
     assert.notEqual(sig2, sig3);
   } finally {
@@ -209,41 +173,34 @@ test('第 11 项: 关闭自动重启开关后仅写凭据提示手动重启，�
     const credStore = makeCredStoreMock();
     const nowMs = Date.now();
     const storePath = path.join(dir, 'accounts_v1.json');
-    fs.writeFileSync(
-      storePath,
-      JSON.stringify(
-        {
-          version: 1,
-          activeAccountEmail: 'active@example.com',
-          accounts: {
-            'active@example.com': {
-              email: 'active@example.com',
-              credential: { accessToken: 'at0', refreshToken: 'rt0' },
-              lastQuotaUpdatedAtMs: nowMs,
-              quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.05 })
-            },
-            'backup@example.com': {
-              email: 'backup@example.com',
-              credential: { accessToken: 'at1', refreshToken: 'rt1' },
-              lastQuotaUpdatedAtMs: nowMs,
-              quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.9 })
-            }
-          },
-          autoSwitch: {
-            enabled: true,
-            targets: ['shared_gemini_main:5h'],
-            autoRestartClient: false,
-            metricMode: 'remaining_pct',
-            thresholdPct: 10,
-            debounceSec: 0,
-            cooldownSec: 120,
-            candidates: ['backup@example.com']
-          }
+    fs.writeFileSync(storePath, JSON.stringify({
+      version: 1,
+      activeAccountEmail: 'active@example.com',
+      accounts: {
+        'active@example.com': {
+          email: 'active@example.com',
+          credential: { accessToken: 'at0', refreshToken: 'rt0' },
+          lastQuotaUpdatedAtMs: nowMs,
+          quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.05 })
         },
-        null,
-        2
-      )
-    );
+        'backup@example.com': {
+          email: 'backup@example.com',
+          credential: { accessToken: 'at1', refreshToken: 'rt1' },
+          lastQuotaUpdatedAtMs: nowMs,
+          quotaSnapshot: makeQuotaSnapshot({ gemini5h: 0.90 })
+        }
+      },
+      autoSwitch: {
+        enabled: true,
+        targets: ['shared_gemini_main:5h'],
+        autoRestartClient: false,
+        metricMode: 'remaining_pct',
+        thresholdPct: 10,
+        debounceSec: 0,
+        cooldownSec: 120,
+        candidates: ['backup@example.com']
+      }
+    }, null, 2));
 
     const mgr = createAccountsManager({ stateDir: dir, credentialStore: credStore });
     let restartCalled = 0;
@@ -253,10 +210,7 @@ test('第 11 项: 关闭自动重启开关后仅写凭据提示手动重启，�
       syncState: 'fresh',
       requiresClientRestart: true,
       skipTokenRefresh: true,
-      restartClient: () => {
-        restartCalled++;
-        return { ok: true, supported: true };
-      },
+      restartClient: () => { restartCalled++; return { ok: true, supported: true }; },
       nowMs
     });
     assert.equal(resOff.ok, true);
@@ -269,14 +223,10 @@ test('第 11 项: 关闭自动重启开关后仅写凭据提示手动重启，�
     assert.equal(liveDesc.commandHint, 'node cli.js watch --persistent');
     assert.match(liveDesc.guidance, /watch --persistent/);
 
-    const winDesc = describeAutoSwitchRestartBlockedReason('multi_window_open', {
-      openWindowCount: 3
-    });
+    const winDesc = describeAutoSwitchRestartBlockedReason('multi_window_open', { openWindowCount: 3 });
     assert.match(winDesc.title, /3/);
 
-    const draftDesc = describeAutoSwitchRestartBlockedReason('unsaved_draft_present', {
-      hasComposerDraft: true
-    });
+    const draftDesc = describeAutoSwitchRestartBlockedReason('unsaved_draft_present', { hasComposerDraft: true });
     assert.match(draftDesc.title, /草稿/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -289,34 +239,23 @@ test('第零节第 3 点: 合法升级写入新 app.asar 后，守护进程跳�
     const fakeAsar = path.join(dir, 'app.asar');
     fs.writeFileSync(fakeAsar, 'NEW_VERSION_ASAR_PAYLOAD_V101');
     const newSha = crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex');
-    const targetKey = crypto
-      .createHash('sha256')
-      .update(path.resolve(fakeAsar))
-      .digest('hex')
-      .slice(0, 8);
+    const targetKey = crypto.createHash('sha256').update(path.resolve(fakeAsar)).digest('hex').slice(0, 8);
 
-    fs.writeFileSync(
-      path.join(dir, 'installation.json'),
-      JSON.stringify(
-        {
-          meterVersion: '1.0.1',
-          version: '2.38.0',
+    fs.writeFileSync(path.join(dir, 'installation.json'), JSON.stringify({
+      meterVersion: '1.0.1',
+      version: '2.38.0',
+      installed: fakeAsar,
+      patchedSha256: newSha,
+      targets: {
+        [targetKey]: {
+          targetKey,
           installed: fakeAsar,
-          patchedSha256: newSha,
-          targets: {
-            [targetKey]: {
-              targetKey,
-              installed: fakeAsar,
-              version: '2.38.0',
-              meterVersion: '1.0.1',
-              patchedSha256: newSha
-            }
-          }
-        },
-        null,
-        2
-      )
-    );
+          version: '2.38.0',
+          meterVersion: '1.0.1',
+          patchedSha256: newSha
+        }
+      }
+    }, null, 2));
 
     const syncRes = syncGuardStateAfterInstall({
       stateDir: dir,
@@ -369,16 +308,7 @@ test('第零节第 3 点: 合法升级写入新 app.asar 后，守护进程跳�
 test('第 12 项: plugin.json 规范、logo.png 哈希、隔离注册/卸载三重保护、只读 config 与启停门禁全链路', async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const pluginJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugin.json'), 'utf8'));
-  const allowedKeys = [
-    'name',
-    'displayName',
-    'version',
-    'description',
-    'logo',
-    'homepage',
-    'repository',
-    'suggestedPrompts'
-  ];
+  const allowedKeys = ['name', 'displayName', 'version', 'description', 'logo', 'homepage', 'repository', 'suggestedPrompts'];
   assert.deepEqual(Object.keys(pluginJson).sort(), [...allowedKeys].sort());
   assert.ok(Array.isArray(pluginJson.suggestedPrompts) && pluginJson.suggestedPrompts.length > 0);
   assert.equal(pluginJson.name, 'context-viewer');
@@ -404,51 +334,31 @@ test('第 12 项: plugin.json 规范、logo.png 哈希、隔离注册/卸载三�
   const extractedLogo = zlib.inflateRawSync(logoZip.subarray(dataStart, dataStart + compSize));
   assert.equal(uncompSize, logoBuf.length);
   assert.equal(extractedLogo.length, logoBuf.length);
-  assert.equal(
-    crypto.createHash('sha256').update(extractedLogo).digest('hex').toUpperCase(),
-    logoSha
-  );
+  assert.equal(crypto.createHash('sha256').update(extractedLogo).digest('hex').toUpperCase(), logoSha);
 
   const tmpRoot = makeTempDir('ag-r3e-plugin-');
   try {
     const managedDir = path.join(tmpRoot, 'managed-plugin');
-    const regOk = registerAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: managedDir
-    });
+    const regOk = registerAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: managedDir });
     assert.equal(regOk.registered, true);
     assert.equal(regOk.managed, true);
     assert.equal(fs.existsSync(path.join(managedDir, 'plugin.json')), true);
     assert.equal(fs.existsSync(path.join(managedDir, 'assets', 'logo.png')), true);
     assert.equal(
-      crypto
-        .createHash('sha256')
-        .update(fs.readFileSync(path.join(managedDir, 'assets', 'logo.png')))
-        .digest('hex')
-        .toUpperCase(),
+      crypto.createHash('sha256').update(fs.readFileSync(path.join(managedDir, 'assets', 'logo.png'))).digest('hex').toUpperCase(),
       logoSha
     );
     assert.equal(fs.existsSync(path.join(managedDir, '.managed-by-context-meter')), true);
 
     fs.writeFileSync(path.join(managedDir, 'assets', 'logo.png'), Buffer.from('stale-old-logo'));
-    const regUpgrade = registerAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: managedDir
-    });
+    const regUpgrade = registerAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: managedDir });
     assert.equal(regUpgrade.registered, true);
     assert.equal(
-      crypto
-        .createHash('sha256')
-        .update(fs.readFileSync(path.join(managedDir, 'assets', 'logo.png')))
-        .digest('hex')
-        .toUpperCase(),
+      crypto.createHash('sha256').update(fs.readFileSync(path.join(managedDir, 'assets', 'logo.png'))).digest('hex').toUpperCase(),
       logoSha
     );
 
-    const unregOk = unregisterAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: managedDir
-    });
+    const unregOk = unregisterAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: managedDir });
     assert.equal(unregOk.unregistered, true);
     assert.equal(unregOk.removed, true);
     assert.equal(fs.existsSync(managedDir), false);
@@ -457,10 +367,7 @@ test('第 12 项: plugin.json 规范、logo.png 哈希、隔离注册/卸载三�
     fs.mkdirSync(path.join(gitRepoDir, '.git'), { recursive: true });
     const legacyManifestRaw = JSON.stringify({ name: 'context-meter', version: '0.8.0' });
     fs.writeFileSync(path.join(gitRepoDir, 'plugin.json'), legacyManifestRaw);
-    const regRepo = registerAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: gitRepoDir
-    });
+    const regRepo = registerAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: gitRepoDir });
     assert.equal(regRepo.registered, false);
     assert.equal(regRepo.repoProtected, true);
     assert.equal(regRepo.existingVersion, '0.8.0');
@@ -469,54 +376,35 @@ test('第 12 项: plugin.json 规范、logo.png 哈希、隔离注册/卸载三�
     assert.equal(fs.readFileSync(path.join(gitRepoDir, 'plugin.json'), 'utf8'), legacyManifestRaw);
     assert.equal(fs.existsSync(path.join(gitRepoDir, '.managed-by-context-meter')), false);
 
-    const unregRepo = unregisterAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: gitRepoDir
-    });
+    const unregRepo = unregisterAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: gitRepoDir });
     assert.equal(unregRepo.unregistered, false);
     assert.equal(unregRepo.reason, 'repo_protected');
     assert.equal(fs.existsSync(gitRepoDir), true);
 
-    const regSame = registerAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: path.resolve(__dirname, '..')
-    });
+    const regSame = registerAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: path.resolve(__dirname, '..') });
     assert.equal(regSame.registered, true);
     assert.equal(regSame.skippedSameDir, true);
-    const unregSame = unregisterAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: path.resolve(__dirname, '..')
-    });
+    const unregSame = unregisterAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: path.resolve(__dirname, '..') });
     assert.equal(unregSame.unregistered, false);
     assert.equal(unregSame.reason, 'same_dir_protected');
 
     const unmanagedDir = path.join(tmpRoot, 'unmanaged-dir');
     fs.mkdirSync(unmanagedDir, { recursive: true });
     fs.writeFileSync(path.join(unmanagedDir, 'plugin.json'), '{}');
-    const unregUnmanaged = unregisterAntigravityPlugin({
-      sourceDir: path.resolve(__dirname, '..'),
-      pluginDir: unmanagedDir
-    });
+    const unregUnmanaged = unregisterAntigravityPlugin({ sourceDir: path.resolve(__dirname, '..'), pluginDir: unmanagedDir });
     assert.equal(unregUnmanaged.unregistered, false);
     assert.equal(unregUnmanaged.reason, 'unmanaged_protected');
     assert.equal(fs.existsSync(unmanagedDir), true);
 
     const cfgPath = path.join(tmpRoot, 'config.json');
-    const cfgDisabledRaw = JSON.stringify(
-      { plugins: { 'context-meter': { enabled: false } } },
-      null,
-      2
-    );
+    const cfgDisabledRaw = JSON.stringify({ plugins: { 'context-meter': { enabled: false } } }, null, 2);
     fs.writeFileSync(cfgPath, cfgDisabledRaw, 'utf8');
     const cfgShaBefore = crypto.createHash('sha256').update(fs.readFileSync(cfgPath)).digest('hex');
 
     const stOff = readOfficialPluginEnabledState({ configPath: cfgPath, bypassCache: true });
     assert.equal(stOff.enabled, false);
     assert.equal(stOff.explicit, true);
-    assert.equal(
-      crypto.createHash('sha256').update(fs.readFileSync(cfgPath)).digest('hex'),
-      cfgShaBefore
-    );
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(cfgPath)).digest('hex'), cfgShaBefore);
 
     const secret = 'test-secret-r3e';
     const handler = createLiveRequestHandler({
@@ -525,49 +413,35 @@ test('第 12 项: plugin.json 规范、logo.png 哈希、隔离注册/卸载三�
       getAllowedOrigins: () => ['https://127.0.0.1:1234']
     });
     const server = http.createServer(handler);
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const port = server.address().port;
     try {
-      const postPluginState = () =>
-        new Promise((resolve, reject) => {
-          const body = JSON.stringify({ configPath: cfgPath });
-          const req = http.request(
-            {
-              hostname: '127.0.0.1',
-              port,
-              path: '/plugin-state',
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(body),
-                Origin: 'https://127.0.0.1:1234',
-                'X-AG-Context-Token': secret
-              }
-            },
-            (res) => {
-              let raw = '';
-              res.on('data', (c) => {
-                raw += c;
-              });
-              res.on('end', () => resolve(JSON.parse(raw)));
-            }
-          );
-          req.on('error', reject);
-          req.end(body);
+      const postPluginState = () => new Promise((resolve, reject) => {
+        const body = JSON.stringify({ configPath: cfgPath });
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port,
+          path: '/plugin-state',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(body),
+            'Origin': 'https://127.0.0.1:1234',
+            'X-AG-Context-Token': secret
+          }
+        }, res => {
+          let raw = '';
+          res.on('data', c => { raw += c; });
+          res.on('end', () => resolve(JSON.parse(raw)));
         });
+        req.on('error', reject);
+        req.end(body);
+      });
 
       const events = [];
       const gate = createPluginToggleGate({ initialEnabled: true, pollIntervalMs: 500 });
-      gate.register('mod-a', {
-        order: 10,
-        mount: () => events.push('mount:a'),
-        dispose: () => events.push('dispose:a')
-      });
-      gate.register('mod-b', {
-        order: 20,
-        mount: () => events.push('mount:b'),
-        dispose: () => events.push('dispose:b')
-      });
+      gate.register('mod-a', { order: 10, mount: () => events.push('mount:a'), dispose: () => events.push('dispose:a') });
+      gate.register('mod-b', { order: 20, mount: () => events.push('mount:b'), dispose: () => events.push('dispose:b') });
 
       const r1 = await postPluginState();
       assert.equal(r1.enabled, false);
@@ -583,7 +457,7 @@ test('第 12 项: plugin.json 规范、logo.png 哈希、隔离注册/卸载三�
       assert.deepEqual(events, ['dispose:b', 'dispose:a', 'mount:a', 'mount:b']);
       gate.destroy();
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise(resolve => server.close(resolve));
     }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

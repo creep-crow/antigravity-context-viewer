@@ -70,42 +70,28 @@ function createSyntheticSessionPayload({ withSubagents = true, withHostContextDb
     const isInterrupted = i === 13;
     const isStreaming = i === 14;
     const freshInput = 2400 + i * 520;
-    const cacheRead = i === 1 ? 0 : i === 6 ? 1200 : 14000 + i * 3800;
+    const cacheRead = i === 1 ? 0 : (i === 6 ? 1200 : 14000 + i * 3800);
     const thinking = 420 + (i % 4) * 180;
     const regularOutput = 560 + (i % 5) * 210;
     const output = regularOutput + thinking;
-    const ctxUsed = i === 9 ? 22000 : 20000 + i * 7200;
+    const ctxUsed = i === 9 ? 22000 : (20000 + i * 7200);
     calls.push({
       callId: `call-${i}`,
       stepIndex: i * 3,
       turnIndex: Math.ceil(i / 2),
       timestamp: baseTs + i * 18000,
-      model: isUnpriced
-        ? 'custom-unpriced-xyz-model'
-        : i % 3 === 0
-          ? 'gemini-3.8-flash'
-          : 'gemini-2.5-pro',
-      modelLabel: isUnpriced
-        ? 'Custom Unpriced XYZ'
-        : i % 3 === 0
-          ? 'Gemini 3.8 Flash'
-          : 'Gemini 2.5 Pro',
+      model: isUnpriced ? 'custom-unpriced-xyz-model' : (i % 3 === 0 ? 'gemini-3.8-flash' : 'gemini-2.5-pro'),
+      modelLabel: isUnpriced ? 'Custom Unpriced XYZ' : (i % 3 === 0 ? 'Gemini 3.8 Flash' : 'Gemini 2.5 Pro'),
       inputTokens: freshInput,
       cacheReadTokens: cacheRead,
       outputTokens: output,
       thinkingTokens: thinking,
       contextWindowTokens: ctxUsed,
       ttftSec: 0.45 + (i % 4) * 0.28,
-      streamingSec: isStreaming ? 1.2 : 1.6 + (i % 5) * 0.9,
-      durationSec: isStreaming ? null : 2.1 + (i % 5) * 1.15,
-      streamingTps: isStreaming ? 48.2 : 38 + (i % 6) * 7.5,
-      status: isFailed
-        ? 'failed'
-        : isInterrupted
-          ? 'interrupted'
-          : isStreaming
-            ? 'streaming'
-            : 'completed',
+      streamingSec: isStreaming ? 1.2 : (1.6 + (i % 5) * 0.9),
+      durationSec: isStreaming ? null : (2.1 + (i % 5) * 1.15),
+      streamingTps: isStreaming ? 48.2 : (38 + (i % 6) * 7.5),
+      status: isFailed ? 'failed' : (isInterrupted ? 'interrupted' : (isStreaming ? 'streaming' : 'completed')),
       error: isFailed ? 'HTTP 429 rate limited' : null,
       retryCount: i === 7 ? 2 : 0,
       agentRole: withSubagents && i % 5 === 0 ? 'subagent' : 'main',
@@ -123,165 +109,49 @@ function createSyntheticSessionPayload({ withSubagents = true, withHostContextDb
     });
   }
 
-  const contextFromDb = withHostContextDb
-    ? {
-        source: 'host_db',
-        usedTokens: 104800,
-        maxTokens: 200000,
-        groups: [
-          { key: 'system', label: 'System Prompt', tokens: 8400 },
-          {
-            key: 'tools',
-            label: 'MCP Tools',
-            tokens: 12600,
-            children: [
-              { label: 'read_file', tokens: 6200 },
-              { label: 'run_command', tokens: 6400 }
-            ]
-          },
-          { key: 'rules', label: 'Rules & Instructions', tokens: 4200 },
-          { key: 'skills', label: 'Skills', tokens: 3800 },
-          { key: 'dialogue', label: 'User & Assistant Messages', tokens: 28500 },
-          { key: 'toolResults', label: 'Tool Outputs', tokens: 24900 },
-          { key: 'files', label: 'Workspace Files', tokens: 16200 },
-          { key: 'thinking', label: 'Thinking Trace', tokens: 6200 }
-        ]
-      }
-    : null;
+  const contextFromDb = withHostContextDb ? {
+    source: 'host_db',
+    usedTokens: 104800,
+    maxTokens: 200000,
+    groups: [
+      { key: 'system', label: 'System Prompt', tokens: 8400 },
+      { key: 'tools', label: 'MCP Tools', tokens: 12600, children: [{ label: 'read_file', tokens: 6200 }, { label: 'run_command', tokens: 6400 }] },
+      { key: 'rules', label: 'Rules & Instructions', tokens: 4200 },
+      { key: 'skills', label: 'Skills', tokens: 3800 },
+      { key: 'dialogue', label: 'User & Assistant Messages', tokens: 28500 },
+      { key: 'toolResults', label: 'Tool Outputs', tokens: 24900 },
+      { key: 'files', label: 'Workspace Files', tokens: 16200 },
+      { key: 'thinking', label: 'Thinking Trace', tokens: 6200 }
+    ]
+  } : null;
 
   const timeline = {
     cascadeId: 'sess-fsp-test-001',
     turns,
     contextFromDb,
     contextChangeEvents: [
-      {
-        stepIndex: 18,
-        type: 'cache_break',
-        summary: '规则文件变更触发缓存重建',
-        deltaTokens: 8200
-      },
+      { stepIndex: 18, type: 'cache_break', summary: '规则文件变更触发缓存重建', deltaTokens: 8200 },
       { stepIndex: 27, type: 'compaction', summary: '自动压缩历史上下文', tokensSaved: 42000 }
     ],
     fileActivities: [
-      {
-        path: 'src/renderer/full-session-panel.js',
-        basename: 'full-session-panel.js',
-        primaryKind: 'write',
-        readCount: 2,
-        writeCount: 3,
-        totalCount: 5,
-        addedLines: 420,
-        removedLines: 12,
-        lastStepIndex: 12,
-        operations: [{ kind: 'write', stepIndex: 12 }]
-      },
-      {
-        path: 'meter-core.js',
-        basename: 'meter-core.js',
-        primaryKind: 'write',
-        readCount: 1,
-        writeCount: 2,
-        totalCount: 3,
-        addedLines: 185,
-        removedLines: 8,
-        lastStepIndex: 25,
-        operations: [{ kind: 'write', stepIndex: 25 }]
-      },
-      {
-        path: 'src/renderer/styles.css',
-        basename: 'styles.css',
-        primaryKind: 'read',
-        readCount: 2,
-        writeCount: 0,
-        totalCount: 2,
-        addedLines: 0,
-        removedLines: 0,
-        lastStepIndex: 9,
-        operations: [{ kind: 'read', stepIndex: 9 }]
-      }
+      { path: 'src/renderer/full-session-panel.js', basename: 'full-session-panel.js', primaryKind: 'write', readCount: 2, writeCount: 3, totalCount: 5, addedLines: 420, removedLines: 12, lastStepIndex: 12, operations: [{ kind: 'write', stepIndex: 12 }] },
+      { path: 'meter-core.js', basename: 'meter-core.js', primaryKind: 'write', readCount: 1, writeCount: 2, totalCount: 3, addedLines: 185, removedLines: 8, lastStepIndex: 25, operations: [{ kind: 'write', stepIndex: 25 }] },
+      { path: 'src/renderer/styles.css', basename: 'styles.css', primaryKind: 'read', readCount: 2, writeCount: 0, totalCount: 2, addedLines: 0, removedLines: 0, lastStepIndex: 9, operations: [{ kind: 'read', stepIndex: 9 }] }
     ],
     commandExecutions: [
-      {
-        id: 'cmd-1',
-        stepIndex: 14,
-        program: 'npm',
-        command: 'npm run build:renderer',
-        exitCode: 0,
-        status: 'completed',
-        durationSec: 1.4,
-        timestamp: baseTs + 90000
-      },
-      {
-        id: 'cmd-2',
-        stepIndex: 20,
-        program: 'node',
-        command: 'node scripts/check-clean.js --no-release',
-        exitCode: 1,
-        status: 'failed',
-        durationSec: 0.9,
-        timestamp: baseTs + 126000
-      },
-      {
-        id: 'cmd-3',
-        stepIndex: 24,
-        program: 'git',
-        command: 'git status --short',
-        exitCode: null,
-        status: '',
-        durationSec: null,
-        timestamp: baseTs + 144000
-      }
+      { id: 'cmd-1', stepIndex: 14, program: 'npm', command: 'npm run build:renderer', exitCode: 0, status: 'completed', durationSec: 1.4, timestamp: baseTs + 90000 },
+      { id: 'cmd-2', stepIndex: 20, program: 'node', command: 'node scripts/check-clean.js --no-release', exitCode: 1, status: 'failed', durationSec: 0.9, timestamp: baseTs + 126000 },
+      { id: 'cmd-3', stepIndex: 24, program: 'git', command: 'git status --short', exitCode: null, status: '', durationSec: null, timestamp: baseTs + 144000 }
     ],
     executionTrace: {
       nodes: [
-        {
-          stepIndex: 3,
-          category: 'model',
-          label: 'llm_call',
-          summary: '读取工作区基线',
-          durationSec: 2.3,
-          startMs: baseTs + 18000,
-          status: 'completed'
-        },
-        {
-          stepIndex: 9,
-          category: 'file',
-          label: 'read_file',
-          summary: 'src/renderer/styles.css',
-          durationSec: null,
-          startMs: baseTs + 54000,
-          status: 'completed',
-          filePath: 'src/renderer/styles.css'
-        },
-        {
-          stepIndex: 12,
-          category: 'file',
-          label: 'edit_file',
-          summary: 'src/renderer/full-session-panel.js',
-          durationSec: 0.35,
-          startMs: baseTs + 72000,
-          status: 'completed',
-          filePath: 'src/renderer/full-session-panel.js'
-        },
-        ...(withSubagents
-          ? [
-              {
-                stepIndex: 30,
-                category: 'subagent',
-                agentRole: 'subagent',
-                label: 'invoke_subagent',
-                summary: 'researcher',
-                durationSec: 3.1,
-                startMs: baseTs + 180000,
-                status: 'completed'
-              }
-            ]
-          : [])
+        { stepIndex: 3, category: 'model', label: 'llm_call', summary: '读取工作区基线', durationSec: 2.3, startMs: baseTs + 18000, status: 'completed' },
+        { stepIndex: 9, category: 'file', label: 'read_file', summary: 'src/renderer/styles.css', durationSec: null, startMs: baseTs + 54000, status: 'completed', filePath: 'src/renderer/styles.css' },
+        { stepIndex: 12, category: 'file', label: 'edit_file', summary: 'src/renderer/full-session-panel.js', durationSec: 0.35, startMs: baseTs + 72000, status: 'completed', filePath: 'src/renderer/full-session-panel.js' },
+        ...(withSubagents ? [{ stepIndex: 30, category: 'subagent', agentRole: 'subagent', label: 'invoke_subagent', summary: 'researcher', durationSec: 3.1, startMs: baseTs + 180000, status: 'completed' }] : [])
       ]
     },
-    agentFleetSummary: withSubagents
-      ? { subagents: [{ name: 'researcher', status: 'completed' }] }
-      : { subagents: [] }
+    agentFleetSummary: withSubagents ? { subagents: [{ name: 'researcher', status: 'completed' }] } : { subagents: [] }
   };
 
   const latest = {
@@ -321,10 +191,7 @@ function assertNoOverlapAndNoOverflow(rects, gridWidth, label) {
     const a = rects[i];
     assert.ok(a.w > 0 && a.h > 0, `${label}: 卡片 ${a.id} 宽高必须 > 0, 实际 ${a.w}x${a.h}`);
     assert.ok(a.x >= -1, `${label}: 卡片 ${a.id} 左边界溢出 x=${a.x}`);
-    assert.ok(
-      a.x + a.w <= gridWidth + 1.5,
-      `${label}: 卡片 ${a.id} 右边界溢出 (${a.x + a.w} > ${gridWidth})`
-    );
+    assert.ok(a.x + a.w <= gridWidth + 1.5, `${label}: 卡片 ${a.id} 右边界溢出 (${a.x + a.w} > ${gridWidth})`);
     for (let j = i + 1; j < rects.length; j++) {
       const b = rects[j];
       const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
@@ -350,7 +217,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -400,12 +267,10 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -414,23 +279,13 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 test('1. 统一派生账本：思考 Token 不重复加总、筛选同源重算、无费率标明、宿主 DB 优先、缺退出码标未知', () => {
@@ -438,61 +293,28 @@ test('1. 统一派生账本：思考 Token 不重复加总、筛选同源重算�
   const ledger = core.buildFullSessionLedger(payload);
 
   assert.equal(ledger.requests.length, 14, '应保留全部请求，包括流式/失败/中断请求');
-  assert.ok(
-    ledger.requests.some((r) => r.status === 'streaming'),
-    '必须保留流式进行中请求'
-  );
-  assert.ok(
-    ledger.requests.some((r) => r.status === 'failed'),
-    '必须保留失败请求'
-  );
-  assert.ok(
-    ledger.requests.some((r) => r.status === 'interrupted'),
-    '必须保留中断请求'
-  );
+  assert.ok(ledger.requests.some((r) => r.status === 'streaming'), '必须保留流式进行中请求');
+  assert.ok(ledger.requests.some((r) => r.status === 'failed'), '必须保留失败请求');
+  assert.ok(ledger.requests.some((r) => r.status === 'interrupted'), '必须保留中断请求');
 
   const tot = ledger.totals;
-  assert.equal(
-    tot.freshInputTokens + tot.cacheReadTokens + tot.outputTokens,
-    tot.totalTokens,
-    '总 Token 必须严格等于 fresh + cache + output'
-  );
-  assert.equal(
-    tot.regularOutputTokens + tot.thinkingTokens,
-    tot.outputTokens,
-    '常规输出 + 思考输出 必须等于总输出'
-  );
+  assert.equal(tot.freshInputTokens + tot.cacheReadTokens + tot.outputTokens, tot.totalTokens, '总 Token 必须严格等于 fresh + cache + output');
+  assert.equal(tot.regularOutputTokens + tot.thinkingTokens, tot.outputTokens, '常规输出 + 思考输出 必须等于总输出');
   assert.ok(tot.thinkingTokens > 0 && tot.thinkingTokens <= tot.outputTokens);
 
   assert.equal(tot.unpricedCount, 1, '第 12 笔无费率请求必须计入 unpricedCount');
   const onlyUnpriced = core.computeFullSessionScopedStats(ledger, new Set([12]), null);
-  assert.equal(
-    onlyUnpriced.hasAnyPriced,
-    false,
-    '全为无费率请求的筛选集 hasAnyPriced 必须为 false'
-  );
+  assert.equal(onlyUnpriced.hasAnyPriced, false, '全为无费率请求的筛选集 hasAnyPriced 必须为 false');
   assert.equal(onlyUnpriced.unpricedCount, 1);
 
   const subset = core.computeFullSessionScopedStats(ledger, new Set([2, 3, 4, 5]), null);
-  const expectedSubCost = [2, 3, 4, 5].reduce(
-    (acc, n) => acc + ledger.requests.find((r) => r.n === n).costUSD,
-    0
-  );
-  assert.ok(
-    Math.abs(subset.totalCostUSD - expectedSubCost) < 1e-5,
-    '筛选集费用必须与选中请求之和严格相等'
-  );
+  const expectedSubCost = [2, 3, 4, 5].reduce((acc, n) => acc + ledger.requests.find((r) => r.n === n).costUSD, 0);
+  assert.ok(Math.abs(subset.totalCostUSD - expectedSubCost) < 1e-5, '筛选集费用必须与选中请求之和严格相等');
 
   assert.equal(ledger.contextStructure.isEstimated, false, '存在宿主 contextFromDb 时应标为非估算');
   assert.equal(ledger.contextStructure.items.length, 8);
-  const estLedger = core.buildFullSessionLedger(
-    createSyntheticSessionPayload({ withHostContextDb: false })
-  );
-  assert.equal(
-    estLedger.contextStructure.isEstimated,
-    true,
-    '无宿主 contextFromDb 时回退估算必须明确标 isEstimated=true'
-  );
+  const estLedger = core.buildFullSessionLedger(createSyntheticSessionPayload({ withHostContextDb: false }));
+  assert.equal(estLedger.contextStructure.isEstimated, true, '无宿主 contextFromDb 时回退估算必须明确标 isEstimated=true');
 
   assert.equal(core.normalizeFullPanelCommandStatus({ exitCode: null, status: '' }), 'unknown');
   assert.equal(core.normalizeFullPanelCommandStatus({ exitCode: 0 }), 'completed');
@@ -503,53 +325,27 @@ test('1. 统一派生账本：思考 Token 不重复加总、筛选同源重算�
   const noDurStep = ledger.steps.find((s) => s.opName === 'read_file');
   assert.equal(noDurStep.durationSec, null, '缺失工具耗时必须保持 null');
 
-  assert.ok(
-    Array.isArray(ledger.contextStructure.growthSources) &&
-      ledger.contextStructure.growthSources.length > 0,
-    '应派生真实上下文增长来源'
-  );
-  assert.ok(
-    Array.isArray(ledger.readSearchLogs) && ledger.readSearchLogs.length > 0,
-    '应派生真实读取与检索流水'
-  );
-  assert.ok(
-    Array.isArray(ledger.programStats) && ledger.programStats.length === 3,
-    '应按程序聚合 3 个程序统计'
-  );
+  assert.ok(Array.isArray(ledger.contextStructure.growthSources) && ledger.contextStructure.growthSources.length > 0, '应派生真实上下文增长来源');
+  assert.ok(Array.isArray(ledger.readSearchLogs) && ledger.readSearchLogs.length > 0, '应派生真实读取与检索流水');
+  assert.ok(Array.isArray(ledger.programStats) && ledger.programStats.length === 3, '应按程序聚合 3 个程序统计');
   const gitProg = ledger.programStats.find((p) => p.program === 'git');
   assert.equal(gitProg.successRatePct, null, '全为未知退出码的程序成功率必须为 null');
   const npmProg = ledger.programStats.find((p) => p.program === 'npm');
   assert.equal(npmProg.successRatePct, 100);
   const nodeProg = ledger.programStats.find((p) => p.program === 'node');
   assert.equal(nodeProg.successRatePct, 0);
-  assert.ok(
-    Array.isArray(ledger.flowSamples) && ledger.flowSamples.length >= ledger.requests.length,
-    '应派生实时吞吐采样序列'
-  );
+  assert.ok(Array.isArray(ledger.flowSamples) && ledger.flowSamples.length >= ledger.requests.length, '应派生实时吞吐采样序列');
   assert.equal(ledger.fieldCoverage.length, 6, '应统计 6 项核心字段覆盖率');
   assert.equal(ledger.fieldCoverage.find((f) => f.key === 'promptTokens').coveragePct, 100);
   assert.equal(ledger.fieldCoverage.find((f) => f.key === 'contextStructure').precision, 'exact');
-  assert.equal(
-    estLedger.fieldCoverage.find((f) => f.key === 'contextStructure').precision,
-    'estimated'
-  );
+  assert.equal(estLedger.fieldCoverage.find((f) => f.key === 'contextStructure').precision, 'estimated');
 
   const modelTokSum = tot.byModel.reduce((a, m) => a + m.totalTokens, 0);
   assert.equal(modelTokSum, tot.totalTokens, '多模型 Token 之和必须严格等于 totalTokens');
-  const fourDimCost =
-    (tot.freshInputCostUSD || 0) +
-    (tot.cacheReadCostUSD || 0) +
-    (tot.regularOutputCostUSD || 0) +
-    (tot.thinkingCostUSD || 0);
+  const fourDimCost = (tot.freshInputCostUSD || 0) + (tot.cacheReadCostUSD || 0) + (tot.regularOutputCostUSD || 0) + (tot.thinkingCostUSD || 0);
   const modelCostSum = tot.byModel.reduce((a, m) => a + (m.costUSD || 0), 0);
-  assert.ok(
-    Math.abs(fourDimCost - tot.totalCostUSD) < 1e-4,
-    `四维费用之和 ${fourDimCost} 必须等于总费用 ${tot.totalCostUSD}`
-  );
-  assert.ok(
-    Math.abs(modelCostSum - tot.totalCostUSD) < 1e-4,
-    `多模型费用之和 ${modelCostSum} 必须等于总费用 ${tot.totalCostUSD}`
-  );
+  assert.ok(Math.abs(fourDimCost - tot.totalCostUSD) < 1e-4, `四维费用之和 ${fourDimCost} 必须等于总费用 ${tot.totalCostUSD}`);
+  assert.ok(Math.abs(modelCostSum - tot.totalCostUSD) < 1e-4, `多模型费用之和 ${modelCostSum} 必须等于总费用 ${tot.totalCostUSD}`);
 
   const ins = collector.extractSessionToolInsights([
     { name: 'run_command', args: { CommandLine: 'echo hi' }, stepIndex: 1 },
@@ -571,19 +367,10 @@ test('2. 布局引擎 computeFullPanelLayout: 300->2600px 零重叠零溢出、�
   const cardsCfgOf = (pid) => {
     const p = FULL_PANEL_BUILTIN_PRESETS[pid];
     assert.ok(p, `预设 ${pid} 必须存在`);
-    return p.items.map(([id, span24, hWeight, customH]) => ({
-      id,
-      vis: true,
-      span24,
-      hWeight,
-      customH: customH ?? null
-    }));
+    return p.items.map(([id, span24, hWeight, customH]) => ({ id, vis: true, span24, hWeight, customH: customH ?? null }));
   };
 
-  const widthsForward = [
-    300, 364, 420, 540, 560, 580, 674, 900, 920, 940, 1034, 1260, 1280, 1300, 1434, 1660, 1680,
-    1700, 2100, 2560, 2600
-  ];
+  const widthsForward = [300, 364, 420, 540, 560, 580, 674, 900, 920, 940, 1034, 1260, 1280, 1300, 1434, 1660, 1680, 1700, 2100, 2560, 2600];
   const widthsAll = [...widthsForward, ...[...widthsForward].reverse()];
 
   let prevTier = null;
@@ -620,7 +407,7 @@ test('2. 布局引擎 computeFullPanelLayout: 300->2600px 零重叠零溢出、�
     const reqR = res.boxes['request-cost'];
     const trdR = res.boxes['trend-pulse'];
     if (w >= 920) {
-      const bottomDiff = Math.abs(reqR.y + reqR.h - (trdR.y + trdR.h));
+      const bottomDiff = Math.abs((reqR.y + reqR.h) - (trdR.y + trdR.h));
       assert.ok(bottomDiff <= 2, `triad@${w} 并排双卡底边差必须 <= 2px，实际 ${bottomDiff}px`);
     }
   }
@@ -639,82 +426,27 @@ test('2. 布局引擎 computeFullPanelLayout: 300->2600px 零重叠零溢出、�
     }
   }
 
-  const atL = computeFullPanelLayout({
-    width: 1034,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    prevTier: null,
-    hasSubagentActivity: true
-  });
+  const atL = computeFullPanelLayout({ width: 1034, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), prevTier: null, hasSubagentActivity: true });
   assert.equal(atL.tier, 'L');
-  const nearDown = computeFullPanelLayout({
-    width: 910,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    prevTier: 'L',
-    hasSubagentActivity: true
-  });
+  const nearDown = computeFullPanelLayout({ width: 910, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), prevTier: 'L', hasSubagentActivity: true });
   assert.equal(nearDown.tier, 'L', '920 - 10 = 910 在 ±16px 滞回带内不应抖动回 M');
-  const pastDown = computeFullPanelLayout({
-    width: 895,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    prevTier: 'L',
-    hasSubagentActivity: true
-  });
+  const pastDown = computeFullPanelLayout({ width: 895, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), prevTier: 'L', hasSubagentActivity: true });
   assert.equal(pastDown.tier, 'M', '跌破 920 - 16 = 904 后应切回 M');
-  const nearUp = computeFullPanelLayout({
-    width: 928,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    prevTier: 'M',
-    hasSubagentActivity: true
-  });
+  const nearUp = computeFullPanelLayout({ width: 928, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), prevTier: 'M', hasSubagentActivity: true });
   assert.equal(nearUp.tier, 'M', '920 + 8 = 928 在 ±16px 滞回带内不应抖动升 L');
-  const pastUp = computeFullPanelLayout({
-    width: 942,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    prevTier: 'M',
-    hasSubagentActivity: true
-  });
+  const pastUp = computeFullPanelLayout({ width: 942, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), prevTier: 'M', hasSubagentActivity: true });
   assert.equal(pastUp.tier, 'L', '超过 920 + 16 = 936 后应升为 L');
 
-  const noSub = computeFullPanelLayout({
-    width: 1434,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    hasSubagentActivity: false
-  });
+  const noSub = computeFullPanelLayout({ width: 1434, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), hasSubagentActivity: false });
   assert.equal(noSub.boxes['agent-collab'], undefined, '无子代理时全景模式应自动收合子代理卡片');
   assertNoOverlapAndNoOverflow(Object.values(noSub.boxes), 1434, 'panorama-noSub@1434');
 
-  const ltr = computeFullPanelLayout({
-    width: 1434,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    hasSubagentActivity: true,
-    isRtl: false
-  });
-  const rtl = computeFullPanelLayout({
-    width: 1434,
-    availHeight: 900,
-    presetId: 'panorama',
-    cardsCfg: cardsCfgOf('panorama'),
-    hasSubagentActivity: true,
-    isRtl: true
-  });
+  const ltr = computeFullPanelLayout({ width: 1434, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), hasSubagentActivity: true, isRtl: false });
+  const rtl = computeFullPanelLayout({ width: 1434, availHeight: 900, presetId: 'panorama', cardsCfg: cardsCfgOf('panorama'), hasSubagentActivity: true, isRtl: true });
   assertNoOverlapAndNoOverflow(Object.values(rtl.boxes), 1434, 'panorama-rtl@1434');
   const ltrReq = ltr.boxes['request-cost'];
   const rtlReq = rtl.boxes['request-cost'];
-  assert.ok(Math.abs(ltrReq.x + ltrReq.w - (1434 - rtlReq.x)) <= 2, 'RTL 下卡片 x 坐标应镜像对称');
+  assert.ok(Math.abs((ltrReq.x + ltrReq.w) - (1434 - rtlReq.x)) <= 2, 'RTL 下卡片 x 坐标应镜像对称');
 });
 
 test('3. fullPanelLayoutV1 独立持久化往返，旧 sessionCockpitLayout SHA256 读写前后完全一致', () => {
@@ -725,22 +457,14 @@ test('3. fullPanelLayoutV1 独立持久化往返，旧 sessionCockpitLayout SHA2
       activeCustomId: 'legacy-custom-1',
       presetOrder: ['legacy-custom-1', 'debug', 'cockpit', 'speed_cost', 'collab', 'minimal'],
       customPresets: [
-        {
-          id: 'legacy-custom-1',
-          name: 'Old Preset',
-          presetId: 'debug',
-          widgets: [{ id: 'overview-kpi', visible: true, span: 12, order: 0 }]
-        }
+        { id: 'legacy-custom-1', name: 'Old Preset', presetId: 'debug', widgets: [{ id: 'overview-kpi', visible: true, span: 12, order: 0 }] }
       ],
       widgets: [
         { id: 'overview-kpi', visible: true, span: 12, order: 0 },
         { id: 'execution-trace', visible: true, span: 6, order: 1 }
       ]
     };
-    const r0 = collector.savePluginSettings(
-      { sessionCockpitLayout: legacyCockpit },
-      { agDir: tmpDir }
-    );
+    const r0 = collector.savePluginSettings({ sessionCockpitLayout: legacyCockpit }, { agDir: tmpDir });
     assert.equal(r0.ok, true);
     const beforeLegacy = collector.getPluginSettings({ agDir: tmpDir }).sessionCockpitLayout;
     const beforeHash = sha256(JSON.stringify(beforeLegacy));
@@ -785,11 +509,7 @@ test('3. fullPanelLayoutV1 独立持久化往返，旧 sessionCockpitLayout SHA2
     assert.equal(loaded.fullPanelLayoutV1.panCardH['request-cost'], 460);
 
     const afterHash = sha256(JSON.stringify(loaded.sessionCockpitLayout));
-    assert.equal(
-      afterHash,
-      beforeHash,
-      '保存 fullPanelLayoutV1 不得修改旧 sessionCockpitLayout 一字节'
-    );
+    assert.equal(afterHash, beforeHash, '保存 fullPanelLayoutV1 不得修改旧 sessionCockpitLayout 一字节');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -811,16 +531,10 @@ test('4. 20 种语言词典均含 12 张卡片新短标题及全部 fsp.* 词条
     'session.widget.techDrawer': '技术信息与附件'
   };
   for (const [k, zh] of Object.entries(expectedZhTitles)) {
-    assert.ok(
-      I18N_SRC.includes(`'${k}': { 'zh-CN': "${zh}"`),
-      `i18n.js 必须更新 ${k} 为短标题 "${zh}"`
-    );
+    assert.ok(I18N_SRC.includes(`'${k}': { 'zh-CN': "${zh}"`), `i18n.js 必须更新 ${k} 为短标题 "${zh}"`);
   }
 
-  const localeFiles = fs
-    .readdirSync(path.join(ROOT, 'src/renderer/locales'))
-    .filter((f) => f.endsWith('.json'))
-    .sort();
+  const localeFiles = fs.readdirSync(path.join(ROOT, 'src/renderer/locales')).filter((f) => f.endsWith('.json')).sort();
   assert.equal(localeFiles.length, 18, '必须存在全部 18 个扩展语言包');
   const fspKeys = new Set();
   for (const m of I18N_SRC.matchAll(/'(fsp\.[a-zA-Z0-9_.-]+)':\s*\{/g)) fspKeys.add(m[1]);
@@ -829,10 +543,7 @@ test('4. 20 种语言词典均含 12 张卡片新短标题及全部 fsp.* 词条
   for (const lf of localeFiles) {
     const bundle = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/renderer/locales', lf), 'utf8'));
     for (const k of [...Object.keys(expectedZhTitles), ...fspKeys]) {
-      assert.ok(
-        typeof bundle[k] === 'string' && bundle[k].trim().length > 0,
-        `${lf} 缺少非空键 ${k}`
-      );
+      assert.ok(typeof bundle[k] === 'string' && bundle[k].trim().length > 0, `${lf} 缺少非空键 ${k}`);
     }
   }
 });
@@ -845,29 +556,17 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
   }
 
   const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
-  const fspEnd = TEMPLATE_SRC.lastIndexOf(
-    '</div>',
-    TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"')
-  );
+  const fspEnd = TEMPLATE_SRC.lastIndexOf('</div>', TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"'));
   assert.ok(fspStart > 0 && fspEnd > fspStart, 'template.html 必须包含 #fsp-root 区块');
   const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
 
   const localesDir = path.join(ROOT, 'src/renderer/locales');
   const localeBundlesObj = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
-    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(
-      fs.readFileSync(path.join(localesDir, lf), 'utf8')
-    );
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
-    JSON.stringify(localeBundlesObj)
-  );
-  const payloadJson = JSON.stringify(
-    createSyntheticSessionPayload({ withSubagents: true, withHostContextDb: true })
-  );
+  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localeBundlesObj));
+  const payloadJson = JSON.stringify(createSyntheticSessionPayload({ withSubagents: true, withHostContextDb: true }));
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -971,21 +670,17 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
   let cdp = null;
 
   try {
-    proc = spawn(
-      browserPath,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        `--remote-debugging-port=${debugPort}`,
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=2560,1440',
-        `http://127.0.0.1:${httpPort}/`
-      ],
-      { stdio: 'ignore', windowsHide: true }
-    );
+    proc = spawn(browserPath, [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=2560,1440',
+      `http://127.0.0.1:${httpPort}/`
+    ], { stdio: 'ignore', windowsHide: true });
 
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
     const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
@@ -994,18 +689,11 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 2560,
-      height: 1440,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false });
 
     for (let attempt = 0; attempt < 40; attempt++) {
       try {
-        const ready = await cdp.eval(
-          `Boolean(window.__fspCtrl && window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`
-        );
+        const ready = await cdp.eval(`Boolean(window.__fspCtrl && window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`);
         if (ready) break;
       } catch (e) {
         if (!/Execution context was destroyed/i.test(String(e && e.message))) throw e;
@@ -1062,16 +750,8 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
       return report;
     })()`);
 
-    assertNoOverlapAndNoOverflow(
-      geomReport.debug2560.cards,
-      geomReport.debug2560.gridW,
-      'Chromium-debug@2560'
-    );
-    assertNoOverlapAndNoOverflow(
-      geomReport.costPerf2560.cards,
-      geomReport.costPerf2560.gridW,
-      'Chromium-cost_perf@2560'
-    );
+    assertNoOverlapAndNoOverflow(geomReport.debug2560.cards, geomReport.debug2560.gridW, 'Chromium-debug@2560');
+    assertNoOverlapAndNoOverflow(geomReport.costPerf2560.cards, geomReport.costPerf2560.gridW, 'Chromium-cost_perf@2560');
 
     for (const [wStr, m] of Object.entries(geomReport.panorama)) {
       assert.equal(m.cards.length, 12, `Chromium panorama@${wStr} 必须渲染 12 张卡`);
@@ -1083,7 +763,7 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
       if (Number(wStr) >= 920) {
         const reqC = m.cards.find((c) => c.id === 'request-cost');
         const trdC = m.cards.find((c) => c.id === 'trend-pulse');
-        const diff = Math.abs(reqC.y + reqC.h - (trdC.y + trdC.h));
+        const diff = Math.abs((reqC.y + reqC.h) - (trdC.y + trdC.h));
         assert.ok(diff <= 2, `Chromium triad@${wStr} 底边差必须 <= 2px，实际 ${diff}px`);
       }
     }
@@ -1216,25 +896,14 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     }
     for (const idx of [5, 7, 8, 9, 10, 11]) {
       if (Object.prototype.hasOwnProperty.call(interactRes.ovBrushMap, String(idx))) {
-        assert.equal(
-          interactRes.ovBrushMap[String(idx)],
-          false,
-          `总览 KPI 索引 ${idx} 必须 _brush === null`
-        );
+        assert.equal(interactRes.ovBrushMap[String(idx)], false, `总览 KPI 索引 ${idx} 必须 _brush === null`);
       }
     }
     assert.equal(interactRes.timingAnyBrush, true, '耗时与速度卡 Canvas 应支持单选与划定范围框选');
     assert.equal(interactRes.linkedReqCount, 5, 'R2–R6 区间必须联动 5 笔请求');
     assert.notEqual(interactRes.spBefore, interactRes.spAfter, '按 H 键必须切换重点强调态');
-    assert.equal(
-      interactRes.hasHiddenTip,
-      true,
-      `3 卡预设搜隐藏卡片条目打开抽屉必须显示隐藏卡片提示条: ${JSON.stringify(interactRes.debugDrawer)}`
-    );
-    assert.ok(
-      interactRes.cardsAfterExpand.includes(interactRes.expandedCardId),
-      '点击提示条一键展开后该卡片必须出现在面板中'
-    );
+    assert.equal(interactRes.hasHiddenTip, true, `3 卡预设搜隐藏卡片条目打开抽屉必须显示隐藏卡片提示条: ${JSON.stringify(interactRes.debugDrawer)}`);
+    assert.ok(interactRes.cardsAfterExpand.includes(interactRes.expandedCardId), '点击提示条一键展开后该卡片必须出现在面板中');
     assert.equal(interactRes.sortPillShown, true, '点击表头必须激活排序底条胶囊');
     assert.equal(interactRes.arDir, 'rtl', '阿拉伯语下 #fsp-root 必须切换为 RTL');
 
@@ -1351,73 +1020,28 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
       return { fsCheck, brushResults, drawerCheck, spotBtnText, emWhiteSpaces, arAxisLeft, arTtftWidth };
     })()`);
 
-    assert.equal(
-      secondaryRes.fsCheck['token-breakdown'].hasSplit3,
-      true,
-      'token-breakdown FS 宽屏应展开 3 栏'
-    );
+    assert.equal(secondaryRes.fsCheck['token-breakdown'].hasSplit3, true, 'token-breakdown FS 宽屏应展开 3 栏');
     assert.equal(secondaryRes.fsCheck['token-breakdown'].canvases[0].v, 'scope');
     assert.equal(secondaryRes.fsCheck['token-breakdown'].canvases[0].brushKind, 'time');
 
     const timeCanvases = secondaryRes.fsCheck['timing-speed'].canvases;
-    assert.ok(
-      timeCanvases.some((c) => c.v === 'wfall') && timeCanvases.some((c) => c.v === 'spdist'),
-      'timing-speed FS 必须同时渲染 wfall 和 spdist'
-    );
+    assert.ok(timeCanvases.some((c) => c.v === 'wfall') && timeCanvases.some((c) => c.v === 'spdist'), 'timing-speed FS 必须同时渲染 wfall 和 spdist');
     const wfallCvMeta = timeCanvases.find((c) => c.v === 'wfall');
     const spdistCvMeta = timeCanvases.find((c) => c.v === 'spdist');
-    assert.equal(
-      wfallCvMeta.brushKind,
-      'wfallRows',
-      'timing-speed 的 wfall 画布应提供纵向多行范围框选'
-    );
-    assert.equal(
-      spdistCvMeta.brushKind,
-      'spdist',
-      'timing-speed 的 spdist 画布应提供右侧速度曲线范围框选'
-    );
-    assert.equal(
-      secondaryRes.fsCheck['timing-speed'].histRows,
-      14,
-      'timing-speed FS 必须保留全部 14 行历史请求日志'
-    );
+    assert.equal(wfallCvMeta.brushKind, 'wfallRows', 'timing-speed 的 wfall 画布应提供纵向多行范围框选');
+    assert.equal(spdistCvMeta.brushKind, 'spdist', 'timing-speed 的 spdist 画布应提供右侧速度曲线范围框选');
+    assert.equal(secondaryRes.fsCheck['timing-speed'].histRows, 14, 'timing-speed FS 必须保留全部 14 行历史请求日志');
 
-    assert.equal(
-      secondaryRes.fsCheck['context-inspector'].hasSplit3,
-      true,
-      'context-inspector FS 宽屏应展开 3 栏'
-    );
+    assert.equal(secondaryRes.fsCheck['context-inspector'].hasSplit3, true, 'context-inspector FS 宽屏应展开 3 栏');
     assert.equal(secondaryRes.fsCheck['context-inspector'].canvases[0].v, 'memmap');
-    assert.equal(
-      secondaryRes.fsCheck['context-events'].hasSplit2,
-      true,
-      'context-events FS 应展开左右 2 栏'
-    );
-    assert.equal(
-      secondaryRes.fsCheck['context-events'].evLeftRows,
-      secondaryRes.fsCheck['context-events'].evRightSum,
-      'context-events 左右双栏事件总数必须严格相等'
-    );
+    assert.equal(secondaryRes.fsCheck['context-events'].hasSplit2, true, 'context-events FS 应展开左右 2 栏');
+    assert.equal(secondaryRes.fsCheck['context-events'].evLeftRows, secondaryRes.fsCheck['context-events'].evRightSum, 'context-events 左右双栏事件总数必须严格相等');
     assert.equal(secondaryRes.fsCheck['file-radar'].hasSplit2, true);
     assert.equal(secondaryRes.fsCheck['command-audit'].hasSplit2, true);
-    assert.equal(
-      secondaryRes.fsCheck['agent-collab'].agReqSum,
-      14,
-      'agent-collab 各代理请求数之和必须等于总请求数 14'
-    );
-    assert.ok(
-      secondaryRes.fsCheck['agent-collab'].canvases.some((c) => c.v === 'agmulti'),
-      'agent-collab FS 必须渲染 agmulti 多轨并发波形'
-    );
-    assert.equal(
-      secondaryRes.fsCheck['tech-drawer'].hasSplit3,
-      true,
-      'tech-drawer FS 宽屏应展开 3 栏'
-    );
-    assert.ok(
-      secondaryRes.fsCheck['tech-drawer'].canvases.some((c) => c.v === 'ipclat'),
-      'tech-drawer FS 必须渲染 ipclat 采集延迟波形'
-    );
+    assert.equal(secondaryRes.fsCheck['agent-collab'].agReqSum, 14, 'agent-collab 各代理请求数之和必须等于总请求数 14');
+    assert.ok(secondaryRes.fsCheck['agent-collab'].canvases.some((c) => c.v === 'agmulti'), 'agent-collab FS 必须渲染 agmulti 多轨并发波形');
+    assert.equal(secondaryRes.fsCheck['tech-drawer'].hasSplit3, true, 'tech-drawer FS 宽屏应展开 3 栏');
+    assert.ok(secondaryRes.fsCheck['tech-drawer'].canvases.some((c) => c.v === 'ipclat'), 'tech-drawer FS 必须渲染 ipclat 采集延迟波形');
 
     for (const [cid, info] of Object.entries(secondaryRes.fsCheck)) {
       assert.ok(info.overflowX <= 1, `${cid} FS 模式下不允许横向溢出，实际 ${info.overflowX}px`);
@@ -1428,15 +1052,8 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     assert.equal(secondaryRes.brushResults.ticks.winScope.k, 'srange');
     assert.equal(secondaryRes.brushResults.fmatrix.winScope.k, 'fset');
     assert.equal(secondaryRes.brushResults.memmap.winScope.k, 'mrange');
-    assert.ok(
-      secondaryRes.brushResults.evline.bounds &&
-        secondaryRes.brushResults.evline.bounds.sMin != null,
-      'evline 拖选必须产出 M.bounds.sMin/sMax'
-    );
-    assert.ok(
-      secondaryRes.brushResults.ticks.bounds && secondaryRes.brushResults.ticks.bounds.sMin != null,
-      'ticks 拖选必须产出 M.bounds.sMin/sMax'
-    );
+    assert.ok(secondaryRes.brushResults.evline.bounds && secondaryRes.brushResults.evline.bounds.sMin != null, 'evline 拖选必须产出 M.bounds.sMin/sMax');
+    assert.ok(secondaryRes.brushResults.ticks.bounds && secondaryRes.brushResults.ticks.bounds.sMin != null, 'ticks 拖选必须产出 M.bounds.sMin/sMax');
 
     assert.equal(Object.keys(secondaryRes.drawerCheck).length, 20);
     for (const [k, info] of Object.entries(secondaryRes.drawerCheck)) {
@@ -1445,15 +1062,8 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     }
 
     assert.ok(secondaryRes.spotBtnText.includes('✦'), '重点强调按钮必须包含 ✦ 前缀');
-    assert.ok(
-      secondaryRes.emWhiteSpaces.length > 0 &&
-        secondaryRes.emWhiteSpaces.every((ws) => ws === 'nowrap'),
-      '总览 XL/FS 第三行 em 必须单行防折行'
-    );
-    assert.ok(
-      secondaryRes.arAxisLeft > secondaryRes.arTtftWidth,
-      `阿语动态左轴 x0 (${secondaryRes.arAxisLeft}px) 必须大于阿语左轴标签宽度 (${secondaryRes.arTtftWidth}px)`
-    );
+    assert.ok(secondaryRes.emWhiteSpaces.length > 0 && secondaryRes.emWhiteSpaces.every((ws) => ws === 'nowrap'), '总览 XL/FS 第三行 em 必须单行防折行');
+    assert.ok(secondaryRes.arAxisLeft > secondaryRes.arTtftWidth, `阿语动态左轴 x0 (${secondaryRes.arAxisLeft}px) 必须大于阿语左轴标签宽度 (${secondaryRes.arTtftWidth}px)`);
 
     const previewAndGeomRes = await cdp.eval(`(async () => {
       currentPanelLanguage = 'zh-CN';
@@ -1497,20 +1107,9 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     })()`);
 
     assert.equal(previewAndGeomRes.hasWfall, true, 'cost_perf@2560 下 timing-speed 必须渲染 wfall');
-    assert.equal(
-      previewAndGeomRes.hasSpdist,
-      true,
-      'cost_perf@2560 下 timing-speed 必须渲染 spdist'
-    );
-    assert.equal(
-      previewAndGeomRes.hasTimeHist,
-      true,
-      'cost_perf@2560 下 timing-speed 必须渲染 time_hist'
-    );
-    assert.ok(
-      previewAndGeomRes.qClientW >= previewAndGeomRes.phWidth,
-      `宽屏搜索框宽度(${previewAndGeomRes.qClientW}px) 必须容纳完整占位符(${previewAndGeomRes.phWidth}px: ${previewAndGeomRes.placeholder})`
-    );
+    assert.equal(previewAndGeomRes.hasSpdist, true, 'cost_perf@2560 下 timing-speed 必须渲染 spdist');
+    assert.equal(previewAndGeomRes.hasTimeHist, true, 'cost_perf@2560 下 timing-speed 必须渲染 time_hist');
+    assert.ok(previewAndGeomRes.qClientW >= previewAndGeomRes.phWidth, `宽屏搜索框宽度(${previewAndGeomRes.qClientW}px) 必须容纳完整占位符(${previewAndGeomRes.phWidth}px: ${previewAndGeomRes.placeholder})`);
     assert.equal(previewAndGeomRes.injLineCount, 3, '抽屉原地源码预览必须渲染 3 行内容');
     assert.equal(previewAndGeomRes.injScriptCount, 0, '抽屉预览绝不可解析 HTML 为 script/img 节点');
     assert.match(previewAndGeomRes.injLine2, /<script>/, '原始标签必须以纯文本展示');
@@ -1543,45 +1142,26 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     assert.equal(perfRes.count, 200);
     assert.ok(perfRes.p95 < 120, `200 次连续宽度重排 P95 耗时过高: ${perfRes.p95}ms`);
     if (process.env.AG_FSP_DUMP_REPORT === '1') {
-      console.log(
-        'FSP_BROWSER_REPORT_JSON:' +
-          JSON.stringify({
-            perf: perfRes,
-            arAxisLeft: secondaryRes.arAxisLeft,
-            arTtftWidth: secondaryRes.arTtftWidth,
-            spotBtnText: secondaryRes.spotBtnText,
-            fsCheck: secondaryRes.fsCheck,
-            brushResults: secondaryRes.brushResults,
-            debug2560: geomReport.debug2560,
-            costPerf2560: geomReport.costPerf2560,
-            panoramaCoords: Object.fromEntries(
-              Object.entries(geomReport.panorama).map(([k, v]) => [
-                k,
-                { tier: v.tier, gridW: v.gridW, cards: v.cards }
-              ])
-            ),
-            triadCoords: Object.fromEntries(
-              Object.entries(geomReport.triad).map(([k, v]) => [
-                k,
-                { tier: v.tier, gridW: v.gridW, cards: v.cards }
-              ])
-            )
-          })
-      );
+      console.log('FSP_BROWSER_REPORT_JSON:' + JSON.stringify({
+        perf: perfRes,
+        arAxisLeft: secondaryRes.arAxisLeft,
+        arTtftWidth: secondaryRes.arTtftWidth,
+        spotBtnText: secondaryRes.spotBtnText,
+        fsCheck: secondaryRes.fsCheck,
+        brushResults: secondaryRes.brushResults,
+        debug2560: geomReport.debug2560,
+        costPerf2560: geomReport.costPerf2560,
+        panoramaCoords: Object.fromEntries(Object.entries(geomReport.panorama).map(([k, v]) => [k, { tier: v.tier, gridW: v.gridW, cards: v.cards }])),
+        triadCoords: Object.fromEntries(Object.entries(geomReport.triad).map(([k, v]) => [k, { tier: v.tier, gridW: v.gridW, cards: v.cards }]))
+      }));
     }
   } finally {
     if (cdp) cdp.close();
     if (proc) {
-      try {
-        proc.kill();
-      } catch {}
+      try { proc.kill(); } catch { }
     }
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -1620,36 +1200,13 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
       },
       setAttribute: (k, v) => attrs.set(k, String(v)),
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
-      appendChild: (ch) => {
-        el.childNodes.push(ch);
-        if (ch && ch.tagName) el.children.push(ch);
-        return ch;
-      },
-      replaceChildren: (...kids) => {
-        el.children = [];
-        el.childNodes = [];
-        kids.forEach((k) => el.appendChild(k));
-      },
-      remove: () => {
-        el.isConnected = false;
-      },
-      addEventListener: (tp, fn) => {
-        if (!listeners.has(tp)) listeners.set(tp, []);
-        listeners.get(tp).push(fn);
-      },
-      removeEventListener: (tp, fn) => {
-        if (listeners.has(tp))
-          listeners.set(
-            tp,
-            listeners.get(tp).filter((x) => x !== fn)
-          );
-      },
-      dispatchEvent: (ev) => {
-        for (const fn of listeners.get(ev.type) || []) fn(ev);
-      },
-      get childElementCount() {
-        return el.children.length;
-      }
+      appendChild: (ch) => { el.childNodes.push(ch); if (ch && ch.tagName) el.children.push(ch); return ch; },
+      replaceChildren: (...kids) => { el.children = []; el.childNodes = []; kids.forEach((k) => el.appendChild(k)); },
+      remove: () => { el.isConnected = false; },
+      addEventListener: (tp, fn) => { if (!listeners.has(tp)) listeners.set(tp, []); listeners.get(tp).push(fn); },
+      removeEventListener: (tp, fn) => { if (listeners.has(tp)) listeners.set(tp, listeners.get(tp).filter((x) => x !== fn)); },
+      dispatchEvent: (ev) => { for (const fn of (listeners.get(ev.type) || [])) fn(ev); },
+      get childElementCount() { return el.children.length; }
     };
     return el;
   };
@@ -1657,16 +1214,8 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
   const fakeDoc = {
     head: makeFakeEl('head'),
     body: makeFakeEl('body'),
-    createElement: (tag) => {
-      const n = makeFakeEl(tag);
-      allCreated.push(n);
-      return n;
-    },
-    createElementNS: (_ns, tag) => {
-      const n = makeFakeEl(tag);
-      allCreated.push(n);
-      return n;
-    },
+    createElement: (tag) => { const n = makeFakeEl(tag); allCreated.push(n); return n; },
+    createElementNS: (_ns, tag) => { const n = makeFakeEl(tag); allCreated.push(n); return n; },
     getElementById: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {},
@@ -1681,12 +1230,7 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
     onDismiss: (r) => dismissReasons.push(r)
   });
 
-  const r1 = showcase.sync({
-    shouldShow: true,
-    displayMode: 'compact',
-    lang: 'ar',
-    theme: 'light'
-  });
+  const r1 = showcase.sync({ shouldShow: true, displayMode: 'compact', lang: 'ar', theme: 'light' });
   assert.equal(r1.visible, true);
   assert.equal(showcase.isVisible(), true);
   const overlay = allCreated.find((n) => n.getAttribute('data-testid') === 'ag-dual-mode-showcase');
@@ -1694,9 +1238,7 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
   assert.equal(overlay.getAttribute('dir'), 'rtl');
   assert.equal(overlay.getAttribute('data-theme'), 'light');
 
-  const btnFull = allCreated.find(
-    (n) => n.getAttribute('data-testid') === 'ag-dual-mode-choose-full'
-  );
+  const btnFull = allCreated.find((n) => n.getAttribute('data-testid') === 'ag-dual-mode-choose-full');
   assert.ok(btnFull);
   btnFull.dispatchEvent({ type: 'click', stopPropagation: () => {} });
   assert.deepEqual(chosenModes, ['full']);
@@ -1704,9 +1246,7 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
 
   const r2 = showcase.open({ force: true, displayMode: 'full', lang: 'zh-CN', theme: 'dark' });
   assert.equal(r2.visible, true);
-  const btnCompact = [...allCreated]
-    .reverse()
-    .find((n) => n.getAttribute('data-testid') === 'ag-dual-mode-choose-compact');
+  const btnCompact = [...allCreated].reverse().find((n) => n.getAttribute('data-testid') === 'ag-dual-mode-choose-compact');
   assert.ok(btnCompact);
   btnCompact.dispatchEvent({ type: 'click', stopPropagation: () => {} });
   assert.deepEqual(chosenModes, ['full', 'compact']);
@@ -1714,10 +1254,7 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
   assert.match(TEMPLATE_SRC, /id="btn-panel-switch-compact"/);
   assert.match(TEMPLATE_SRC, /id="panel-display-mode-segmented"/);
   assert.match(TEMPLATE_SRC, /id="btn-open-dual-mode-showcase"/);
-  const ctxSettingsSrc = fs.readFileSync(
-    path.join(ROOT, 'src/renderer/context-settings-ui.js'),
-    'utf8'
-  );
+  const ctxSettingsSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/context-settings-ui.js'), 'utf8');
   assert.match(ctxSettingsSrc, /data-testid="ag-ns-open-dual-mode-showcase"/);
   const compactSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/compact-right-pane.js'), 'utf8');
   assert.doesNotMatch(compactSrc, /ag-compact-header-switch-full/);
@@ -1729,27 +1266,10 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
     ...createSyntheticSessionPayload(),
     contextInventory: {
       memoryFiles: [
-        {
-          itemId: 'ctxfile_aaaa1111bbbb2222',
-          name: 'AGENTS.md',
-          scope: 'user',
-          estimatedTokens: 120
-        },
-        {
-          itemId: 'ctxfile_cccc3333dddd4444',
-          name: 'AGENTS.md',
-          scope: 'plugin:demo',
-          estimatedTokens: 180
-        }
+        { itemId: 'ctxfile_aaaa1111bbbb2222', name: 'AGENTS.md', scope: 'user', estimatedTokens: 120 },
+        { itemId: 'ctxfile_cccc3333dddd4444', name: 'AGENTS.md', scope: 'plugin:demo', estimatedTokens: 180 }
       ],
-      skills: [
-        {
-          itemId: 'ctxfile_eeee5555ffff6666',
-          name: 'frontend-design',
-          scope: 'agents',
-          estimatedTokens: 240
-        }
-      ],
+      skills: [{ itemId: 'ctxfile_eeee5555ffff6666', name: 'frontend-design', scope: 'agents', estimatedTokens: 240 }],
       mcpInstructions: [],
       mcpTools: []
     }
@@ -1760,42 +1280,27 @@ test('6. 双模式并排视觉预览引导持久化、重复唤起、对称模�
   assert.equal(agentsItems[0].path, undefined, '注入项不得包含明文绝对路径');
 });
 
-test(
-  '7. 全场景真实 Chromium: 五档面板宽度定制面板零越界、方形点亮磁贴、双端拖拽排序、预设自由删复与动态休眠',
-  { timeout: 60000 },
-  async (t) => {
-    const browserPath = findBrowserExecutable();
-    if (!browserPath) {
-      t.skip('未检测到本机 Chrome/Edge 可执行文件');
-      return;
-    }
+test('7. 全场景真实 Chromium: 五档面板宽度定制面板零越界、方形点亮磁贴、双端拖拽排序、预设自由删复与动态休眠', { timeout: 60000 }, async (t) => {
+  const browserPath = findBrowserExecutable();
+  if (!browserPath) {
+    t.skip('未检测到本机 Chrome/Edge 可执行文件');
+    return;
+  }
 
-    const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
-    const fspEnd = TEMPLATE_SRC.lastIndexOf(
-      '</div>',
-      TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"')
-    );
-    assert.ok(fspStart > 0 && fspEnd > fspStart, 'template.html 必须包含 #fsp-root 区块');
-    const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
+  const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
+  const fspEnd = TEMPLATE_SRC.lastIndexOf('</div>', TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"'));
+  assert.ok(fspStart > 0 && fspEnd > fspStart, 'template.html 必须包含 #fsp-root 区块');
+  const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
 
-    const localesDir = path.join(ROOT, 'src/renderer/locales');
-    const localeBundlesObj = {};
-    for (const lf of fs
-      .readdirSync(localesDir)
-      .filter((f) => f.endsWith('.json'))
-      .sort()) {
-      localeBundlesObj[lf.slice(0, -5)] = JSON.parse(
-        fs.readFileSync(path.join(localesDir, lf), 'utf8')
-      );
-    }
-    const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
-      JSON.stringify(localeBundlesObj)
-    );
-    const payloadJson = JSON.stringify(
-      createSyntheticSessionPayload({ withSubagents: true, withHostContextDb: true })
-    );
+  const localesDir = path.join(ROOT, 'src/renderer/locales');
+  const localeBundlesObj = {};
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
+  }
+  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localeBundlesObj));
+  const payloadJson = JSON.stringify(createSyntheticSessionPayload({ withSubagents: true, withHostContextDb: true }));
 
-    const html = `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
@@ -1870,69 +1375,58 @@ test(
 </body>
 </html>`;
 
-    const server = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(CORE_SRC);
-      } else if (req.url === '/i18n.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(i18nBundled);
-      } else if (req.url === '/full-session-panel.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(FSP_SRC);
-      } else {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
-      }
-    });
+  const server = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(CORE_SRC);
+    } else if (req.url === '/i18n.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(i18nBundled);
+    } else if (req.url === '/full-session-panel.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(FSP_SRC);
+    } else {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+    }
+  });
 
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const httpPort = server.address().port;
-    const debugPort = await getFreePort();
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fsp-geom5-'));
-    let proc = null;
-    let cdp = null;
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const httpPort = server.address().port;
+  const debugPort = await getFreePort();
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fsp-geom5-'));
+  let proc = null;
+  let cdp = null;
 
-    try {
-      proc = spawn(
-        browserPath,
-        [
-          '--headless=new',
-          '--disable-gpu',
-          '--no-first-run',
-          '--no-default-browser-check',
-          '--disable-extensions',
-          `--remote-debugging-port=${debugPort}`,
-          `--user-data-dir=${userDataDir}`,
-          '--window-size=2560,1440',
-          `http://127.0.0.1:${httpPort}/`
-        ],
-        { stdio: 'ignore', windowsHide: true }
-      );
+  try {
+    proc = spawn(browserPath, [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=2560,1440',
+      `http://127.0.0.1:${httpPort}/`
+    ], { stdio: 'ignore', windowsHide: true });
 
-      const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
-      const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
-      assert.ok(pageTarget, '必须发现 Headless 页面 CDP 目标');
+    const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
+    const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
+    assert.ok(pageTarget, '必须发现 Headless 页面 CDP 目标');
 
-      cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
-      await cdp.connect();
-      await cdp.send('Runtime.enable');
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width: 2560,
-        height: 1440,
-        deviceScaleFactor: 1,
-        mobile: false
-      });
+    cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
+    await cdp.connect();
+    await cdp.send('Runtime.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false });
 
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const ready = await cdp.eval(
-          `Boolean(window.__fspCtrl && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`
-        );
-        if (ready) break;
-        await new Promise((r) => setTimeout(r, 80));
-      }
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const ready = await cdp.eval(`Boolean(window.__fspCtrl && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`);
+      if (ready) break;
+      await new Promise((r) => setTimeout(r, 80));
+    }
 
-      const res = await cdp.eval(`(async () => {
+    const res = await cdp.eval(`(async () => {
       const sh = window.__fspShadow;
       const panel = window.__fspPanel;
       const waitFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -2219,188 +1713,75 @@ test(
       };
     })()`);
 
-      for (const w of [340, 380, 450, 680, 960, 1080, 2560]) {
-        const m = res.byWidth[w];
-        assert.ok(
-          m.cbtnRect.left >= m.panelRect.left - 1 && m.cbtnRect.right <= m.panelRect.right + 1,
-          `${w}px 定制按钮必须在面板内部`
-        );
-        assert.ok(
-          m.custRect.width > 180 && m.custRect.height > 120,
-          `${w}px 定制面板必须正常渲染尺寸`
-        );
-        assert.ok(
-          m.custRect.left >= m.panelRect.left - 1,
-          `${w}px 定制面板左侧越界: custLeft=${m.custRect.left}, panelLeft=${m.panelRect.left}`
-        );
-        assert.ok(
-          m.custRect.right <= m.panelRect.right + 1,
-          `${w}px 定制面板右侧越界: custRight=${m.custRect.right}, panelRight=${m.panelRect.right}`
-        );
-        assert.ok(
-          m.custRect.top >= m.panelRect.top - 1,
-          `${w}px 定制面板顶部越界: custTop=${m.custRect.top}, panelTop=${m.panelRect.top}`
-        );
-        assert.ok(
-          m.custRect.bottom <= m.winH + 1,
-          `${w}px 定制面板底部越界: custBottom=${m.custRect.bottom}, winH=${m.winH}`
-        );
-        assert.equal(m.checkboxes, 0, `${w}px 定制面板不得包含原生 checkbox 开关`);
-        assert.equal(m.toggles, 12, `${w}px 定制面板必须包含 12 个方形点亮磁贴`);
-        assert.equal(m.drags, 12, `${w}px 定制面板必须包含 12 个拖拽手柄`);
-        assert.ok(
-          m.fullWidthBtns.length === 12 && m.fullWidthBtns.every((t) => t === '全宽'),
-          `${w}px 第 6 档比例胶囊文案必须为全宽`
-        );
-        assert.equal(
-          m.csqAfterTransform,
-          'none',
-          `${w}px 方形 LED 点亮灯块不得包含旋转对勾: ${m.csqAfterTransform}`
-        );
-        assert.ok(m.ovGeom && m.ovGeom.cellCount >= 6, `${w}px 总览卡必须正常渲染 KPI 格`);
-        assert.ok(
-          m.ovGeom.maxTextOverlap <= 1,
-          `${w}px KPI 文本底边不得压入 .fsp-kbg 折线带: maxOverlap=${m.ovGeom.maxTextOverlap}px, bad=${JSON.stringify(m.ovGeom.badCells)}`
-        );
-        assert.ok(
-          m.ovGeom.scrollH <= m.ovGeom.clientH + 2,
-          `${w}px 总览卡不得发生纵向坍塌裁切: scrollH=${m.ovGeom.scrollH}, clientH=${m.ovGeom.clientH}`
-        );
-        assert.ok(
-          m.ovGeom.maxCellOverflowBottom <= 1,
-          `${w}px KPI 格底边不得越出总览卡内边: diff=${m.ovGeom.maxCellOverflowBottom}px`
-        );
-        if (w <= 340) {
-          assert.equal(
-            m.reqFlagCells,
-            0,
-            `${w}px 超窄面板下请求明细表必须隐藏最右标记列以防半字硬切`
-          );
-          assert.ok(
-            m.reqOverflowX <= 1,
-            `${w}px 超窄面板下请求明细表不得出现横向裁切溢出: overflowX=${m.reqOverflowX}px`
-          );
-        }
-        if (w <= 450) {
-          assert.equal(
-            m.compactAttr,
-            'true',
-            `${w}px 窄面板下定制列表必须启用双层紧凑布局 data-compact="true"`
-          );
-        }
-        assert.equal(m.presetBtns.length, 4, `${w}px 应渲染全部 4 个初始预设`);
-        for (const pb of m.presetBtns) {
-          assert.equal(pb.inPanel, true, `${w}px 预设按钮 ${pb.id} 不得越出面板边界`);
-          assert.doesNotMatch(pb.text, /极客|三剑客/, `预设名不得包含旧昵称: ${pb.text}`);
-        }
-        assert.ok(
-          m.qClientW + 2 >= m.phWidth,
-          `${w}px 搜索框宽度(${m.qClientW}px) 必须容纳完整占位符(${m.phWidth}px: ${m.placeholder})`
-        );
-        assert.ok(
-          m.fbOverflowX <= 2,
-          `${w}px 筛选提示栏不得出现横向裁切，overflowX=${m.fbOverflowX}px`
-        );
+    for (const w of [340, 380, 450, 680, 960, 1080, 2560]) {
+      const m = res.byWidth[w];
+      assert.ok(m.cbtnRect.left >= m.panelRect.left - 1 && m.cbtnRect.right <= m.panelRect.right + 1, `${w}px 定制按钮必须在面板内部`);
+      assert.ok(m.custRect.width > 180 && m.custRect.height > 120, `${w}px 定制面板必须正常渲染尺寸`);
+      assert.ok(m.custRect.left >= m.panelRect.left - 1, `${w}px 定制面板左侧越界: custLeft=${m.custRect.left}, panelLeft=${m.panelRect.left}`);
+      assert.ok(m.custRect.right <= m.panelRect.right + 1, `${w}px 定制面板右侧越界: custRight=${m.custRect.right}, panelRight=${m.panelRect.right}`);
+      assert.ok(m.custRect.top >= m.panelRect.top - 1, `${w}px 定制面板顶部越界: custTop=${m.custRect.top}, panelTop=${m.panelRect.top}`);
+      assert.ok(m.custRect.bottom <= m.winH + 1, `${w}px 定制面板底部越界: custBottom=${m.custRect.bottom}, winH=${m.winH}`);
+      assert.equal(m.checkboxes, 0, `${w}px 定制面板不得包含原生 checkbox 开关`);
+      assert.equal(m.toggles, 12, `${w}px 定制面板必须包含 12 个方形点亮磁贴`);
+      assert.equal(m.drags, 12, `${w}px 定制面板必须包含 12 个拖拽手柄`);
+      assert.ok(m.fullWidthBtns.length === 12 && m.fullWidthBtns.every((t) => t === '全宽'), `${w}px 第 6 档比例胶囊文案必须为全宽`);
+      assert.equal(m.csqAfterTransform, 'none', `${w}px 方形 LED 点亮灯块不得包含旋转对勾: ${m.csqAfterTransform}`);
+      assert.ok(m.ovGeom && m.ovGeom.cellCount >= 6, `${w}px 总览卡必须正常渲染 KPI 格`);
+      assert.ok(m.ovGeom.maxTextOverlap <= 1, `${w}px KPI 文本底边不得压入 .fsp-kbg 折线带: maxOverlap=${m.ovGeom.maxTextOverlap}px, bad=${JSON.stringify(m.ovGeom.badCells)}`);
+      assert.ok(m.ovGeom.scrollH <= m.ovGeom.clientH + 2, `${w}px 总览卡不得发生纵向坍塌裁切: scrollH=${m.ovGeom.scrollH}, clientH=${m.ovGeom.clientH}`);
+      assert.ok(m.ovGeom.maxCellOverflowBottom <= 1, `${w}px KPI 格底边不得越出总览卡内边: diff=${m.ovGeom.maxCellOverflowBottom}px`);
+      if (w <= 340) {
+        assert.equal(m.reqFlagCells, 0, `${w}px 超窄面板下请求明细表必须隐藏最右标记列以防半字硬切`);
+        assert.ok(m.reqOverflowX <= 1, `${w}px 超窄面板下请求明细表不得出现横向裁切溢出: overflowX=${m.reqOverflowX}px`);
       }
-
-      for (const gw of [380, 680, 960, 1080]) {
-        const g = res.grid24OvChecks[gw];
-        assert.ok(
-          g.scrollH <= g.clientH + 2,
-          `grid24@${gw}px 总览卡不得坍塌: scrollH=${g.scrollH}, clientH=${g.clientH}`
-        );
-        assert.ok(g.maxOvp <= 1, `grid24@${gw}px KPI 文本不得压入 .fsp-kbg: maxOvp=${g.maxOvp}px`);
-        assert.ok(
-          g.maxBotOver <= 1,
-          `grid24@${gw}px KPI 格底边不得被卡片裁断: maxBotOver=${g.maxBotOver}px`
-        );
+      if (w <= 450) {
+        assert.equal(m.compactAttr, 'true', `${w}px 窄面板下定制列表必须启用双层紧凑布局 data-compact="true"`);
       }
+      assert.equal(m.presetBtns.length, 4, `${w}px 应渲染全部 4 个初始预设`);
+      for (const pb of m.presetBtns) {
+        assert.equal(pb.inPanel, true, `${w}px 预设按钮 ${pb.id} 不得越出面板边界`);
+        assert.doesNotMatch(pb.text, /极客|三剑客/, `预设名不得包含旧昵称: ${pb.text}`);
+      }
+      assert.ok(m.qClientW + 2 >= m.phWidth, `${w}px 搜索框宽度(${m.qClientW}px) 必须容纳完整占位符(${m.phWidth}px: ${m.placeholder})`);
+      assert.ok(m.fbOverflowX <= 2, `${w}px 筛选提示栏不得出现横向裁切，overflowX=${m.fbOverflowX}px`);
+    }
 
-      assert.equal(
-        res.arCheck.fbIdle,
-        'true',
-        '无筛选空闲态 #fsp-fb 必须标记 data-fsp-idle="true"'
-      );
-      assert.equal(
-        res.arCheck.hasIdleHintNode,
-        false,
-        '空闲态筛选栏不得再渲染常驻三行教学长句 .fsp-idle-hint'
-      );
-      assert.equal(
-        res.arCheck.cntDir,
-        'ltr',
-        'RTL 下 .fsp-cnt 必须锁定 direction: ltr 防 BiDi 乱序'
-      );
-      assert.equal(
-        res.arCheck.cntBidi,
-        'isolate',
-        'RTL 下 .fsp-cnt 必须启用 unicode-bidi: isolate'
-      );
-      assert.ok(
-        res.arCheck.spotTitle.endsWith('الحجم'),
-        `RTL 提示语收纳到重点强调悬停标题后必须完整闭合不漏末词: ${res.arCheck.spotTitle}`
-      );
+    for (const gw of [380, 680, 960, 1080]) {
+      const g = res.grid24OvChecks[gw];
+      assert.ok(g.scrollH <= g.clientH + 2, `grid24@${gw}px 总览卡不得坍塌: scrollH=${g.scrollH}, clientH=${g.clientH}`);
+      assert.ok(g.maxOvp <= 1, `grid24@${gw}px KPI 文本不得压入 .fsp-kbg: maxOvp=${g.maxOvp}px`);
+      assert.ok(g.maxBotOver <= 1, `grid24@${gw}px KPI 格底边不得被卡片裁断: maxBotOver=${g.maxBotOver}px`);
+    }
 
-      const presetTexts1080 = res.byWidth[1080].presetBtns.map((b) => b.text);
-      assert.ok(presetTexts1080.some((s) => s.includes('全景')));
-      assert.ok(presetTexts1080.some((s) => s.includes('核心三视图')));
-      assert.ok(presetTexts1080.some((s) => s.includes('执行排障')));
-      assert.ok(presetTexts1080.some((s) => s.includes('成本与耗时')));
+    assert.equal(res.arCheck.fbIdle, 'true', '无筛选空闲态 #fsp-fb 必须标记 data-fsp-idle="true"');
+    assert.equal(res.arCheck.hasIdleHintNode, false, '空闲态筛选栏不得再渲染常驻三行教学长句 .fsp-idle-hint');
+    assert.equal(res.arCheck.cntDir, 'ltr', 'RTL 下 .fsp-cnt 必须锁定 direction: ltr 防 BiDi 乱序');
+    assert.equal(res.arCheck.cntBidi, 'isolate', 'RTL 下 .fsp-cnt 必须启用 unicode-bidi: isolate');
+    assert.ok(res.arCheck.spotTitle.endsWith('الحجم'), `RTL 提示语收纳到重点强调悬停标题后必须完整闭合不漏末词: ${res.arCheck.spotTitle}`);
 
-      assert.equal(res.checkedBefore, 'true');
-      assert.equal(res.checkedAfter, 'false');
-      assert.equal(res.cardHiddenAfter, true);
-      assert.notDeepEqual(
-        res.orderAfterCustDrag,
-        res.orderBeforeCustDrag,
-        '配置面板内手柄拖拽必须真实改变卡片排序'
-      );
-      assert.notDeepEqual(
-        res.orderAfterGridDrag,
-        res.orderBeforeGridDrag,
-        '主网格卡片头拖拽必须真实改变卡片排序'
-      );
+    const presetTexts1080 = res.byWidth[1080].presetBtns.map((b) => b.text);
+    assert.ok(presetTexts1080.some((s) => s.includes('全景')));
+    assert.ok(presetTexts1080.some((s) => s.includes('核心三视图')));
+    assert.ok(presetTexts1080.some((s) => s.includes('执行排障')));
+    assert.ok(presetTexts1080.some((s) => s.includes('成本与耗时')));
 
-      assert.equal(
-        res.visibleAfterDelete.includes('debug'),
-        false,
-        '点击 × 后初始预设 debug 必须立即消失'
-      );
-      assert.ok(
-        res.deletedBuiltinsSaved.includes('debug'),
-        '删除的初始预设必须持久化至 deletedBuiltinPresets'
-      );
-      assert.equal(
-        res.visibleAfterReload.includes('debug'),
-        false,
-        '重载持久化后被删初始预设绝不可复活'
-      );
-      assert.ok(
-        ['panorama', 'triad', 'debug', 'cost_perf'].every((id) =>
-          res.visibleAfterRestore.includes(id)
-        ),
-        '点击恢复初始预设后全部 4 个初始预设必须恢复'
-      );
-      assert.ok(
-        res.customPresetsAfterRestore.includes('我的自定义'),
-        '恢复初始预设不得清空用户自定义预设'
-      );
+    assert.equal(res.checkedBefore, 'true');
+    assert.equal(res.checkedAfter, 'false');
+    assert.equal(res.cardHiddenAfter, true);
+    assert.notDeepEqual(res.orderAfterCustDrag, res.orderBeforeCustDrag, '配置面板内手柄拖拽必须真实改变卡片排序');
+    assert.notDeepEqual(res.orderAfterGridDrag, res.orderBeforeGridDrag, '主网格卡片头拖拽必须真实改变卡片排序');
 
-      assert.ok(
-        res.motion.m1 > res.motion.m0 && res.motion.p1 !== res.motion.p0,
-        `面板可见时动态引擎必须推进: ${JSON.stringify(res.motion)}`
-      );
-      assert.equal(
-        res.motion.mHiddenB,
-        res.motion.mHiddenA,
-        `面板隐藏后动态引擎必须彻底休眠停止计数: ${JSON.stringify(res.motion)}`
-      );
-      assert.ok(
-        res.motion.mResumed > res.motion.mHiddenB,
-        `恢复可见后动态引擎必须重新唤醒: ${JSON.stringify(res.motion)}`
-      );
+    assert.equal(res.visibleAfterDelete.includes('debug'), false, '点击 × 后初始预设 debug 必须立即消失');
+    assert.ok(res.deletedBuiltinsSaved.includes('debug'), '删除的初始预设必须持久化至 deletedBuiltinPresets');
+    assert.equal(res.visibleAfterReload.includes('debug'), false, '重载持久化后被删初始预设绝不可复活');
+    assert.ok(['panorama', 'triad', 'debug', 'cost_perf'].every((id) => res.visibleAfterRestore.includes(id)), '点击恢复初始预设后全部 4 个初始预设必须恢复');
+    assert.ok(res.customPresetsAfterRestore.includes('我的自定义'), '恢复初始预设不得清空用户自定义预设');
 
-      const idlePollRes = await cdp.eval(`(() => {
+    assert.ok(res.motion.m1 > res.motion.m0 && res.motion.p1 !== res.motion.p0, `面板可见时动态引擎必须推进: ${JSON.stringify(res.motion)}`);
+    assert.equal(res.motion.mHiddenB, res.motion.mHiddenA, `面板隐藏后动态引擎必须彻底休眠停止计数: ${JSON.stringify(res.motion)}`);
+    assert.ok(res.motion.mResumed > res.motion.mHiddenB, `恢复可见后动态引擎必须重新唤醒: ${JSON.stringify(res.motion)}`);
+
+    const idlePollRes = await cdp.eval(`(() => {
       const baseInput = {
         route: 'sess-idle-fast-poll',
         sessionTitle: '静置轮询性能验证',
@@ -2448,26 +1829,14 @@ test(
         reqCountAfterChange: stAfter.totals.reqCount
       };
     })()`);
-      assert.equal(idlePollRes.hasDrawerNode, true, '详情抽屉必须正常挂载内容节点');
-      assert.equal(
-        idlePollRes.idleBuildCalls,
-        0,
-        '静置会话连续 6 次轮询必须零次重跑 buildFullSessionLedger'
-      );
-      assert.equal(idlePollRes.idleRebuildDelta, 0, '静置会话连续 6 次轮询不得触发列表 DOM 重建');
-      assert.equal(
-        idlePollRes.sameDrawerDomRef,
-        true,
-        '静置轮询不得重写抽屉 innerHTML 冲毁既有 DOM 引用与用户选区'
-      );
-      assert.equal(
-        idlePollRes.afterChangeBuildCalls,
-        1,
-        '新增请求到达后必须立即穿透指纹缓存重新构建账本'
-      );
-      assert.equal(idlePollRes.reqCountAfterChange, 3, '新增请求后统计总数必须更新为 3');
+    assert.equal(idlePollRes.hasDrawerNode, true, '详情抽屉必须正常挂载内容节点');
+    assert.equal(idlePollRes.idleBuildCalls, 0, '静置会话连续 6 次轮询必须零次重跑 buildFullSessionLedger');
+    assert.equal(idlePollRes.idleRebuildDelta, 0, '静置会话连续 6 次轮询不得触发列表 DOM 重建');
+    assert.equal(idlePollRes.sameDrawerDomRef, true, '静置轮询不得重写抽屉 innerHTML 冲毁既有 DOM 引用与用户选区');
+    assert.equal(idlePollRes.afterChangeBuildCalls, 1, '新增请求到达后必须立即穿透指纹缓存重新构建账本');
+    assert.equal(idlePollRes.reqCountAfterChange, 3, '新增请求后统计总数必须更新为 3');
 
-      const p15Res = await cdp.eval(`(() => {
+    const p15Res = await cdp.eval(`(() => {
       const makeInput = () => ({
         route: 'sess-p15-rolling-hash',
         sessionTitle: 'P1-5 滚动哈希零漏检验证',
@@ -2550,21 +1919,13 @@ test(
         themeRefreshDelta: bAfterThemeRefresh - bAfterIdle
       };
     })()`);
-      assert.equal(
-        p15Res.midCallDelta,
-        1,
-        '修改中间 calls[1].inputTokens 必须穿透短路重建账本 (+1)'
-      );
-      assert.equal(p15Res.taskDelta, 1, '修改 taskList[0].status 必须穿透短路刷新 (+1)');
-      assert.equal(p15Res.histEvDelta, 1, '回填历史压缩事件 afterTokens 必须穿透短路刷新 (+1)');
-      assert.equal(p15Res.idleDelta, 0, '数据完全不变时滚动哈希必须稳定短路 (+0)');
-      assert.equal(
-        p15Res.themeRefreshDelta,
-        1,
-        'refreshI18nAndTheme 必须清空签名使下次 updateData 刷新 (+1)'
-      );
+    assert.equal(p15Res.midCallDelta, 1, '修改中间 calls[1].inputTokens 必须穿透短路重建账本 (+1)');
+    assert.equal(p15Res.taskDelta, 1, '修改 taskList[0].status 必须穿透短路刷新 (+1)');
+    assert.equal(p15Res.histEvDelta, 1, '回填历史压缩事件 afterTokens 必须穿透短路刷新 (+1)');
+    assert.equal(p15Res.idleDelta, 0, '数据完全不变时滚动哈希必须稳定短路 (+0)');
+    assert.equal(p15Res.themeRefreshDelta, 1, 'refreshI18nAndTheme 必须清空签名使下次 updateData 刷新 (+1)');
 
-      const v21CbRes = await cdp.eval(`(() => {
+    const v21CbRes = await cdp.eval(`(() => {
       const root = window.__fspShadow;
       const panBtn = root.querySelector('[data-fsp-preset="panorama"]');
       if (panBtn) panBtn.click();
@@ -2599,30 +1960,13 @@ test(
 
       return { titles, drawerAfterReq, drawerAfterFlag };
     })()`);
-      assert.ok(
-        v21CbRes.titles.some((t) => t.includes('8m') && t.includes('5m')),
-        `应包含空闲 8m 过期悬停说明, 实际: ${JSON.stringify(v21CbRes.titles)}`
-      );
-      assert.ok(
-        v21CbRes.titles.some(
-          (t) => t.includes('claude-sonnet-5-5') && t.includes('claude-opus-5-5')
-        ),
-        `应包含模型切换悬停说明, 实际: ${JSON.stringify(v21CbRes.titles)}`
-      );
-      assert.ok(
-        v21CbRes.titles.some((t) => t.includes('前缀') || t.includes('prefix')),
-        `应包含前缀变更悬停说明, 实际: ${JSON.stringify(v21CbRes.titles)}`
-      );
-      assert.ok(
-        v21CbRes.drawerAfterReq.includes('8m'),
-        `R3 请求详情抽屉应显示空闲 8m 断缓存原因, 实际: ${v21CbRes.drawerAfterReq}`
-      );
-      assert.ok(
-        v21CbRes.drawerAfterFlag.includes('3 R'),
-        `flag:cache_break 抽屉应仅统计主代理 3 次真断缓存（排除子代理首轮）, 实际: ${v21CbRes.drawerAfterFlag}`
-      );
+    assert.ok(v21CbRes.titles.some((t) => t.includes('8m') && t.includes('5m')), `应包含空闲 8m 过期悬停说明, 实际: ${JSON.stringify(v21CbRes.titles)}`);
+    assert.ok(v21CbRes.titles.some((t) => t.includes('claude-sonnet-5-5') && t.includes('claude-opus-5-5')), `应包含模型切换悬停说明, 实际: ${JSON.stringify(v21CbRes.titles)}`);
+    assert.ok(v21CbRes.titles.some((t) => t.includes('前缀') || t.includes('prefix')), `应包含前缀变更悬停说明, 实际: ${JSON.stringify(v21CbRes.titles)}`);
+    assert.ok(v21CbRes.drawerAfterReq.includes('8m'), `R3 请求详情抽屉应显示空闲 8m 断缓存原因, 实际: ${v21CbRes.drawerAfterReq}`);
+    assert.ok(v21CbRes.drawerAfterFlag.includes('3 R'), `flag:cache_break 抽屉应仅统计主代理 3 次真断缓存（排除子代理首轮）, 实际: ${v21CbRes.drawerAfterFlag}`);
 
-      const v21HandoffRes = await cdp.eval(`(() => {
+    const v21HandoffRes = await cdp.eval(`(() => {
       const root = window.__fspShadow;
       currentPanelLanguage = 'zh-CN';
       window.__fspCtrl.refreshI18nAndTheme();
@@ -2685,27 +2029,18 @@ test(
         nbPrompt: stNb.lastHandoffPrompt
       };
     })()`);
-      assert.equal(v21HandoffRes.labelBefore, '复制交接词');
-      assert.equal(
-        v21HandoffRes.hasCbtnClass,
-        false,
-        'copyhandoff 按钮不得占用 .fsp-cbtn 以免干扰定制弹窗选择器'
-      );
-      assert.equal(v21HandoffRes.hasOkClass, true, '点击后应立即点亮 .fsp-handoff-ok 状态');
-      assert.ok(v21HandoffRes.zhChars > 100 && v21HandoffRes.zhChars <= 1800);
-      assert.equal(
-        v21HandoffRes.labelAfterZh,
-        `已复制新会话交接词 (${v21HandoffRes.zhChars} 字符)`
-      );
-      assert.ok(
-        v21HandoffRes.zhPrompt.includes('`src/renderer/full-session-panel.js` — modified (+68/-0)')
-      );
-      assert.ok(v21HandoffRes.zhPrompt.includes('`README.md` — read-only'));
-      assert.ok(v21HandoffRes.zhPrompt.includes('[进行中] Next step B'));
-      assert.ok(v21HandoffRes.labelAfterNb.startsWith('Overlevering for ny økt kopiert ('));
-      assert.ok(v21HandoffRes.nbPrompt.includes('# Overleveringsnotat for ny økt'));
+    assert.equal(v21HandoffRes.labelBefore, '复制交接词');
+    assert.equal(v21HandoffRes.hasCbtnClass, false, 'copyhandoff 按钮不得占用 .fsp-cbtn 以免干扰定制弹窗选择器');
+    assert.equal(v21HandoffRes.hasOkClass, true, '点击后应立即点亮 .fsp-handoff-ok 状态');
+    assert.ok(v21HandoffRes.zhChars > 100 && v21HandoffRes.zhChars <= 1800);
+    assert.equal(v21HandoffRes.labelAfterZh, `已复制新会话交接词 (${v21HandoffRes.zhChars} 字符)`);
+    assert.ok(v21HandoffRes.zhPrompt.includes('`src/renderer/full-session-panel.js` — modified (+68/-0)'));
+    assert.ok(v21HandoffRes.zhPrompt.includes('`README.md` — read-only'));
+    assert.ok(v21HandoffRes.zhPrompt.includes('[进行中] Next step B'));
+    assert.ok(v21HandoffRes.labelAfterNb.startsWith('Overlevering for ny økt kopiert ('));
+    assert.ok(v21HandoffRes.nbPrompt.includes('# Overleveringsnotat for ny økt'));
 
-      const v22CacheWriteRes = await cdp.eval(`(() => {
+    const v22CacheWriteRes = await cdp.eval(`(() => {
       const shell = document.getElementById('panel-shell');
       if (shell) shell.style.width = '1440px';
       window.__mountCtrl(null);
@@ -2777,52 +2112,24 @@ test(
         matchedReqRows
       };
     })()`);
-      assert.equal(
-        v22CacheWriteRes.hasZeroWriteRow,
-        false,
-        'cacheWriteTokens === 0 时不得渲染 tok:cache_write 行'
-      );
-      assert.equal(v22CacheWriteRes.zeroWriteRowCount, 4);
-      assert.equal(
-        v22CacheWriteRes.hasCwRow,
-        true,
-        'cacheWriteTokens > 0 时必须渲染 tok:cache_write 行'
-      );
-      assert.equal(v22CacheWriteRes.activeRowCount, 5);
-      assert.ok(
-        v22CacheWriteRes.badgeTextZh.includes('写缓存倍增'),
-        `应渲染写缓存倍增微标，实际为: ${v22CacheWriteRes.badgeTextZh}`
-      );
-      assert.ok(
-        v22CacheWriteRes.badgeTitleZh.includes('2 次非首轮请求'),
-        `悬停提示应准确指明 2 次非首轮重算: ${v22CacheWriteRes.badgeTitleZh}`
-      );
-      assert.ok(
-        v22CacheWriteRes.badgeTextNb.includes('Hurtigbuffer omskrevet'),
-        `nb-NO 微标译文应生效: ${v22CacheWriteRes.badgeTextNb}`
-      );
-      assert.deepEqual(
-        v22CacheWriteRes.matchedReqRows.sort(),
-        ['req:1', 'req:3', 'req:4'],
-        '点击 tok:cache_write 必须精准过滤出 cacheWriteTokens > 0 的请求'
-      );
+    assert.equal(v22CacheWriteRes.hasZeroWriteRow, false, 'cacheWriteTokens === 0 时不得渲染 tok:cache_write 行');
+    assert.equal(v22CacheWriteRes.zeroWriteRowCount, 4);
+    assert.equal(v22CacheWriteRes.hasCwRow, true, 'cacheWriteTokens > 0 时必须渲染 tok:cache_write 行');
+    assert.equal(v22CacheWriteRes.activeRowCount, 5);
+    assert.ok(v22CacheWriteRes.badgeTextZh.includes('写缓存倍增'), `应渲染写缓存倍增微标，实际为: ${v22CacheWriteRes.badgeTextZh}`);
+    assert.ok(v22CacheWriteRes.badgeTitleZh.includes('2 次非首轮请求'), `悬停提示应准确指明 2 次非首轮重算: ${v22CacheWriteRes.badgeTitleZh}`);
+    assert.ok(v22CacheWriteRes.badgeTextNb.includes('Hurtigbuffer omskrevet'), `nb-NO 微标译文应生效: ${v22CacheWriteRes.badgeTextNb}`);
+    assert.deepEqual(v22CacheWriteRes.matchedReqRows.sort(), ['req:1', 'req:3', 'req:4'], '点击 tok:cache_write 必须精准过滤出 cacheWriteTokens > 0 的请求');
 
-      if (process.env.AG_FSP_DUMP_REPORT === '1') {
-        console.log('FSP_GEOM5_REPORT_JSON:' + JSON.stringify(res.byWidth));
-      }
-    } finally {
-      if (cdp) cdp.close();
-      if (proc) {
-        try {
-          proc.kill();
-        } catch {}
-      }
-      try {
-        server.close();
-      } catch {}
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
+    if (process.env.AG_FSP_DUMP_REPORT === '1') {
+      console.log('FSP_GEOM5_REPORT_JSON:' + JSON.stringify(res.byWidth));
     }
+  } finally {
+    if (cdp) cdp.close();
+    if (proc) {
+      try { proc.kill(); } catch { }
+    }
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
-);
+});

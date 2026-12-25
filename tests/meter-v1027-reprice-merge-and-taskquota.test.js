@@ -76,42 +76,32 @@ test('Round 4-2: recordModelCalls 合并流式与终态记录时完整保留 cac
     const cid = '44444444-5555-6666-7777-888888888888';
     const createdAt = '2026-12-14T10:00:00.000Z';
 
-    const r1 = collector.recordModelCalls(
-      [
-        {
-          callId: 'resp_merge_cw_001',
-          cascadeId: cid,
-          stepIndex: 1,
-          model: 'claude-sonnet-5-5',
-          inputTokens: 100_000,
-          cacheCreationInputTokens: 400_000,
-          cacheReadTokens: 0,
-          outputTokens: 10_000,
-          status: 'streaming',
-          created_at: createdAt
-        }
-      ],
-      { agDir: tmpDir }
-    );
+    const r1 = collector.recordModelCalls([{
+      callId: 'resp_merge_cw_001',
+      cascadeId: cid,
+      stepIndex: 1,
+      model: 'claude-sonnet-5-5',
+      inputTokens: 100_000,
+      cacheCreationInputTokens: 400_000,
+      cacheReadTokens: 0,
+      outputTokens: 10_000,
+      status: 'streaming',
+      created_at: createdAt
+    }], { agDir: tmpDir });
     assert.equal(r1.ok, true);
     assert.equal(r1.changed, true);
 
-    const r2 = collector.recordModelCalls(
-      [
-        {
-          callId: 'resp_merge_cw_001',
-          cascadeId: cid,
-          stepIndex: 1,
-          model: 'claude-sonnet-5-5',
-          inputTokens: 100_000,
-          cacheReadTokens: 0,
-          outputTokens: 100_000,
-          status: 'final',
-          created_at: createdAt
-        }
-      ],
-      { agDir: tmpDir }
-    );
+    const r2 = collector.recordModelCalls([{
+      callId: 'resp_merge_cw_001',
+      cascadeId: cid,
+      stepIndex: 1,
+      model: 'claude-sonnet-5-5',
+      inputTokens: 100_000,
+      cacheReadTokens: 0,
+      outputTokens: 100_000,
+      status: 'final',
+      created_at: createdAt
+    }], { agDir: tmpDir });
     assert.equal(r2.ok, true);
     assert.equal(r2.changed, true);
 
@@ -134,48 +124,30 @@ test('Round 4-3: createTaskQuotaTracker 有界淘汰已结算历史任务，防�
     accountScopeKey: 'acct_tq@example.com',
     fetchedAtMs: ts,
     snapshot: {
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          sourceType: 'quota_summary_and_configs',
-          buckets: [
-            { windowKey: '5h', remainingFraction: frac, resetAtMs: baseMs + 5 * 3600 * 1000 },
-            { windowKey: 'weekly', remainingFraction: frac, resetAtMs: baseMs + 7 * 86400 * 1000 }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [
+          { windowKey: '5h', remainingFraction: frac, resetAtMs: baseMs + 5 * 3600 * 1000 },
+          { windowKey: 'weekly', remainingFraction: frac, resetAtMs: baseMs + 7 * 86400 * 1000 }
+        ]
+      }]
     }
   });
 
   tracker.recordSnapshot(makeSnap(0.99, baseMs), { nowMs: baseMs });
-  tracker.beginTask({
-    taskId: 'running_keep',
-    accountScopeKey: 'acct_tq@example.com',
-    poolKey: 'shared_gemini_main',
-    nowMs: baseMs + 10
-  });
+  tracker.beginTask({ taskId: 'running_keep', accountScopeKey: 'acct_tq@example.com', poolKey: 'shared_gemini_main', nowMs: baseMs + 10 });
 
   for (let i = 0; i < 45; i++) {
     const tStart = baseMs + 1000 + i * 2000;
     const tEnd = tStart + 500;
     tracker.recordSnapshot(makeSnap(Math.max(0.1, 0.99 - i * 0.01), tStart), { nowMs: tStart });
-    tracker.beginTask({
-      taskId: `done_${i}`,
-      accountScopeKey: 'acct_tq@example.com',
-      poolKey: 'shared_gemini_main',
-      nowMs: tStart
-    });
+    tracker.beginTask({ taskId: `done_${i}`, accountScopeKey: 'acct_tq@example.com', poolKey: 'shared_gemini_main', nowMs: tStart });
     tracker.finishTask(`done_${i}`, { nowMs: tEnd });
-    tracker.recordSnapshot(makeSnap(Math.max(0.1, 0.985 - i * 0.01), tEnd + 100), {
-      nowMs: tEnd + 100
-    });
+    tracker.recordSnapshot(makeSnap(Math.max(0.1, 0.985 - i * 0.01), tEnd + 100), { nowMs: tEnd + 100 });
   }
 
   assert.ok(tracker.getTaskObservation('running_keep'), '运行中的任务绝不可被淘汰');
-  assert.equal(
-    tracker.getTaskObservation('done_0'),
-    null,
-    '超过 maxRetainedTasks 上限的最旧已结算任务应已被回收'
-  );
+  assert.equal(tracker.getTaskObservation('done_0'), null, '超过 maxRetainedTasks 上限的最旧已结算任务应已被回收');
   assert.ok(tracker.getTaskObservation('done_44'), '最新完成的任务应被保留');
 });

@@ -14,28 +14,14 @@ const cmdkMod = require('../src/renderer/command-palette-and-nav.js');
 function createDomEnv(options = {}) {
   const storageMap = new Map();
   const localStorage = {
-    getItem(k) {
-      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(String(k));
-    }
+    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
+    setItem(k, v) { storageMap.set(String(k), String(v)); },
+    removeItem(k) { storageMap.delete(String(k)); }
   };
 
   class ClassList {
-    constructor(el) {
-      this.el = el;
-    }
-    _set() {
-      return new Set(
-        String(this.el.className || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
+    constructor(el) { this.el = el; }
+    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
     add(...tokens) {
       const s = this._set();
       for (const tok of tokens) if (tok) s.add(tok);
@@ -49,14 +35,11 @@ function createDomEnv(options = {}) {
     toggle(tok, force) {
       const s = this._set();
       const want = force !== undefined ? Boolean(force) : !s.has(tok);
-      if (want) s.add(tok);
-      else s.delete(tok);
+      if (want) s.add(tok); else s.delete(tok);
       this.el.className = Array.from(s).join(' ');
       return want;
     }
-    contains(tok) {
-      return this._set().has(tok);
-    }
+    contains(tok) { return this._set().has(tok); }
   }
 
   class El {
@@ -83,15 +66,12 @@ function createDomEnv(options = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
-          return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -103,12 +83,8 @@ function createDomEnv(options = {}) {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     }
-    getAttribute(k) {
-      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
-    }
-    removeAttribute(k) {
-      this.attributes.delete(String(k));
-    }
+    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
+    removeAttribute(k) { this.attributes.delete(String(k)); }
     appendChild(ch) {
       if (!ch) return ch;
       ch.remove?.();
@@ -151,20 +127,12 @@ function createDomEnv(options = {}) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    }
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault)
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
-      if (!e.stopPropagation)
-        e.stopPropagation = () => {
-          e.stopped = true;
-        };
+      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
+      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
       let cur = this;
       while (cur && !e.stopped) {
         const set = cur.listeners?.get?.(e.type);
@@ -175,30 +143,20 @@ function createDomEnv(options = {}) {
       }
       return !e.defaultPrevented;
     }
-    click() {
-      this.dispatchEvent({ type: 'click', target: this });
-    }
-    getBoundingClientRect() {
-      return this._rect;
-    }
+    click() { this.dispatchEvent({ type: 'click', target: this }); }
+    getBoundingClientRect() { return this._rect; }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .some((part) => {
-          if (!part) return false;
-          if (part.startsWith('#')) return this.id === part.slice(1);
-          if (part.startsWith('.'))
-            return String(this.className || '')
-              .split(/\s+/)
-              .includes(part.slice(1));
-          const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-          if (attrM) {
-            const val = this.getAttribute(attrM[1]);
-            return attrM[2] !== undefined ? val === attrM[2] : val !== null;
-          }
-          return this.tagName === part.toUpperCase();
-        });
+      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
+        if (!part) return false;
+        if (part.startsWith('#')) return this.id === part.slice(1);
+        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
+        const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+        if (attrM) {
+          const val = this.getAttribute(attrM[1]);
+          return attrM[2] !== undefined ? val === attrM[2] : val !== null;
+        }
+        return this.tagName === part.toUpperCase();
+      });
     }
     closest(sel) {
       let cur = this;
@@ -219,19 +177,13 @@ function createDomEnv(options = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
   }
 
@@ -243,15 +195,9 @@ function createDomEnv(options = {}) {
       this._targets = [];
       mutationObservers.push(this);
     }
-    observe(target, config) {
-      this._targets.push({ target, config });
-    }
-    disconnect() {
-      this._targets = [];
-    }
-    trigger(records) {
-      if (this._targets.length > 0) this._cb(records, this);
-    }
+    observe(target, config) { this._targets.push({ target, config }); }
+    disconnect() { this._targets = []; }
+    trigger(records) { if (this._targets.length > 0) this._cb(records, this); }
   }
 
   let rafSeq = 1;
@@ -261,9 +207,7 @@ function createDomEnv(options = {}) {
     rafQueue.set(id, fn);
     return id;
   };
-  const cancelAnimationFrame = (id) => {
-    rafQueue.delete(id);
-  };
+  const cancelAnimationFrame = (id) => { rafQueue.delete(id); };
   const flushNextRaf = () => {
     const first = rafQueue.entries().next();
     if (first.done) return false;
@@ -280,21 +224,15 @@ function createDomEnv(options = {}) {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) {
-      return new El(tag, doc);
-    },
+    createElement(tag) { return new El(tag, doc); },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) {
-        for (const fn of Array.from(set)) fn(ev);
-      }
+      if (set) { for (const fn of Array.from(set)) fn(ev); }
     },
     getElementById(id) {
       const walk = (n) => {
@@ -312,9 +250,7 @@ function createDomEnv(options = {}) {
       if (String(sel || '').trim() === 'pre') docQueryAllPreCalls += 1;
       return this.documentElement.querySelectorAll(sel);
     },
-    querySelector(sel) {
-      return this.documentElement.querySelector(sel);
-    }
+    querySelector(sel) { return this.documentElement.querySelector(sel); }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -339,19 +275,15 @@ function createDomEnv(options = {}) {
     requestAnimationFrame,
     cancelAnimationFrame,
     location: { pathname: '/c/session-a', hash: '' },
-    navigator: { clipboard: { writeText: async () => {} } },
+    navigator: { clipboard: { writeText: async () => { } } },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
-      if (set) {
-        for (const fn of Array.from(set)) fn(ev);
-      }
+      if (set) { for (const fn of Array.from(set)) fn(ev); }
     }
   };
   doc.defaultView = win;
@@ -366,17 +298,12 @@ function createDomEnv(options = {}) {
     cancelAnimationFrame,
     flushNextRaf,
     getDocQueryAllPreCalls: () => docQueryAllPreCalls,
-    resetDocQueryAllPreCalls: () => {
-      docQueryAllPreCalls = 0;
-    }
+    resetDocQueryAllPreCalls: () => { docQueryAllPreCalls = 0; }
   };
 }
 
 function loadContextSettingsUiModule(win, doc) {
-  const code = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
-    'utf8'
-  );
+  const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
   const mod = { exports: {} };
   const sandbox = {
     module: mod,
@@ -407,20 +334,11 @@ test('T1: lib/meter-collector.js 持久化 questionNavCapsuleEnabled（默认 tr
     const initial = collector.getPluginSettings({ stateDir: tmpDir });
     assert.equal(initial.questionNavCapsuleEnabled, true, '默认应开启提问导航悬浮条');
 
-    const savedOff = collector.savePluginSettings(
-      { questionNavCapsuleEnabled: false },
-      { stateDir: tmpDir }
-    );
+    const savedOff = collector.savePluginSettings({ questionNavCapsuleEnabled: false }, { stateDir: tmpDir });
     assert.equal(savedOff.ok, true);
-    assert.equal(
-      collector.getPluginSettings({ stateDir: tmpDir }).questionNavCapsuleEnabled,
-      false
-    );
+    assert.equal(collector.getPluginSettings({ stateDir: tmpDir }).questionNavCapsuleEnabled, false);
 
-    const savedOn = collector.savePluginSettings(
-      { uiPreferences: { questionNavCapsuleEnabled: true } },
-      { stateDir: tmpDir }
-    );
+    const savedOn = collector.savePluginSettings({ uiPreferences: { questionNavCapsuleEnabled: true } }, { stateDir: tmpDir });
     assert.equal(savedOn.ok, true);
     assert.equal(collector.getPluginSettings({ stateDir: tmpDir }).questionNavCapsuleEnabled, true);
   } finally {
@@ -481,10 +399,7 @@ test('T2: 设置页 UI 开关、搜索索引与悬浮条零 main.js 冲突实时
     lang: 'zh-CN',
     observeChatDom: false,
     requestAnimationFrame: env.requestAnimationFrame,
-    saveSettings: async (payload) => {
-      savedPayloads.push(payload);
-      return { ok: true };
-    }
+    saveSettings: async (payload) => { savedPayloads.push(payload); return { ok: true }; }
   });
   ctrl.start();
   const cap = env.doc.querySelector('[data-ag-nav-capsule]');
@@ -504,27 +419,16 @@ test('T2: 设置页 UI 开关、搜索索引与悬浮条零 main.js 冲突实时
 
   const hideBtn = env.doc.querySelector('[data-ag-nav-action="hide"]');
   assert.ok(hideBtn, '胶囊上应提供 × 隐藏微按钮');
-  assert.ok(
-    String(hideBtn.getAttribute('title') || '').includes('Ctrl+K'),
-    '隐藏按钮提示必须告知可在设置或 Ctrl+K 重新开启'
-  );
+  assert.ok(String(hideBtn.getAttribute('title') || '').includes('Ctrl+K'), '隐藏按钮提示必须告知可在设置或 Ctrl+K 重新开启');
   hideBtn.click();
   assert.equal(cap.hidden, true, '点击胶囊 × 必须当帧隐藏悬浮条');
   assert.equal(env.localStorage.getItem('ag_question_nav_capsule_enabled'), 'false');
-  assert.equal(
-    swEl.getAttribute('aria-checked'),
-    'false',
-    '胶囊 × 隐藏后必须实时同步关闭设置页中的对应开关'
-  );
+  assert.equal(swEl.getAttribute('aria-checked'), 'false', '胶囊 × 隐藏后必须实时同步关闭设置页中的对应开关');
   assert.equal(savedPayloads.length, 1);
   assert.equal(savedPayloads[0].questionNavCapsuleEnabled, false);
 
   env.localStorage.setItem('ag_question_nav_capsule_enabled', 'true');
-  env.win.dispatchEvent({
-    type: 'storage',
-    key: 'ag_question_nav_capsule_enabled',
-    newValue: 'true'
-  });
+  env.win.dispatchEvent({ type: 'storage', key: 'ag_question_nav_capsule_enabled', newValue: 'true' });
   assert.equal(cap.hidden, false);
   assert.equal(swEl.getAttribute('aria-checked'), 'true');
 
@@ -581,47 +485,24 @@ test('T3: 悬浮条关闭后 Ctrl+K 面板、快捷键跳上/下一提问与书�
   const cap = env.doc.querySelector('[data-ag-nav-capsule]');
   assert.equal(cap.hidden, true);
 
-  const handledPrev = ctrl.handleKeyDown({
-    key: '[',
-    code: 'BracketLeft',
-    altKey: true,
-    target: env.doc.body
-  });
+  const handledPrev = ctrl.handleKeyDown({ key: '[', code: 'BracketLeft', altKey: true, target: env.doc.body });
   assert.equal(handledPrev, true);
   assert.equal(jumps[0].stepIndex, 2);
 
-  const handledNext = ctrl.handleKeyDown({
-    key: ']',
-    code: 'BracketRight',
-    altKey: true,
-    target: env.doc.body
-  });
+  const handledNext = ctrl.handleKeyDown({ key: ']', code: 'BracketRight', altKey: true, target: env.doc.body });
   assert.equal(handledNext, true);
   assert.equal(jumps[1].stepIndex, 10);
 
-  const handledBm = ctrl.handleKeyDown({
-    key: 'b',
-    code: 'KeyB',
-    altKey: true,
-    target: env.doc.body
-  });
+  const handledBm = ctrl.handleKeyDown({ key: 'b', code: 'KeyB', altKey: true, target: env.doc.body });
   assert.equal(handledBm, true);
   assert.equal(ctrl.getBookmarks('sess-1').length, 1);
 
-  const handledPalette = ctrl.handleKeyDown({
-    key: 'k',
-    code: 'KeyK',
-    ctrlKey: true,
-    target: env.doc.body
-  });
+  const handledPalette = ctrl.handleKeyDown({ key: 'k', code: 'KeyK', ctrlKey: true, target: env.doc.body });
   assert.equal(handledPalette, true);
   assert.equal(ctrl.getPaletteState().open, true);
 
   const matched = cmdkMod.filterCommands('悬浮条', { lang: 'zh-CN' });
-  assert.ok(
-    matched.some((c) => c.id === 'nav.capsule.toggle'),
-    'Ctrl+K 应能搜到显示/隐藏提问导航悬浮条命令'
-  );
+  assert.ok(matched.some((c) => c.id === 'nav.capsule.toggle'), 'Ctrl+K 应能搜到显示/隐藏提问导航悬浮条命令');
 
   const execRes = ctrl.executeCommand('nav.capsule.toggle');
   assert.equal(execRes.ok, true);
@@ -703,11 +584,7 @@ test('T4: 贴边收起/展开微按钮持久化与窄屏 (<520px) 自动紧凑/�
 
 test('T5: Issue #516 增量 DOM 性能基准：2,000 个代码块挂载耗时 < 25ms、0 次全文档 pre 扫描、会话切换清队列、200ms 提问计数节流、0 空转 rAF 与 0 infinite 动画', () => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.doesNotMatch(
-    css,
-    /\binfinite\b/i,
-    'command-palette-and-nav CSS 空闲静止态必须有 0 个 infinite 动画'
-  );
+  assert.doesNotMatch(css, /\binfinite\b/i, 'command-palette-and-nav CSS 空闲静止态必须有 0 个 infinite 动画');
 
   const env = createDomEnv();
   let activeSessionId = 'session-1758-steps';
@@ -764,23 +641,17 @@ test('T5: Issue #516 增量 DOM 性能基准：2,000 个代码块挂载耗时 < 
   assert.ok(chatObs, '应挂载增量 MutationObserver');
 
   const t0 = performance.now();
-  chatObs.trigger([
-    {
-      type: 'childList',
-      target: env.doc.body,
-      addedNodes: [chatContainer],
-      removedNodes: []
-    }
-  ]);
+  chatObs.trigger([{
+    type: 'childList',
+    target: env.doc.body,
+    addedNodes: [chatContainer],
+    removedNodes: []
+  }]);
   const ranFirstFrame = env.flushNextRaf();
   const firstFrameTotalMs = performance.now() - t0;
 
   assert.equal(ranFirstFrame, true);
-  assert.equal(
-    env.getDocQueryAllPreCalls(),
-    0,
-    'MutationObserver 增量挂载期间严禁对整棵 document 调用 querySelectorAll("pre")'
-  );
+  assert.equal(env.getDocQueryAllPreCalls(), 0, 'MutationObserver 增量挂载期间严禁对整棵 document 调用 querySelectorAll("pre")');
   assert.ok(
     firstFrameTotalMs < 25,
     `2,000 个代码块增量入队与首帧切片总耗时应 < 25ms，实测 ${firstFrameTotalMs.toFixed(2)}ms`
@@ -792,11 +663,7 @@ test('T5: Issue #516 增量 DOM 性能基准：2,000 个代码块挂载耗时 < 
     const routeChanged = ctrl.onSessionRouteChange();
     assert.equal(routeChanged, true);
     const statsAfterSwitch = ctrl.getPerfStats();
-    assert.equal(
-      statsAfterSwitch.pendingWorkCount,
-      0,
-      '切换会话路由后必须立即清空上一会话尚未处理的队列'
-    );
+    assert.equal(statsAfterSwitch.pendingWorkCount, 0, '切换会话路由后必须立即清空上一会话尚未处理的队列');
     assert.equal(statsAfterSwitch.hasActiveRaf, false, '清空队列后不应残留活动 rAF');
     assert.ok(statsAfterSwitch.queueClearedCount >= 1);
   } else {
@@ -827,11 +694,7 @@ test('T5: Issue #516 增量 DOM 性能基准：2,000 个代码块挂载耗时 < 
   ctrl.enqueueAddedNodes([fullContainer]);
   const flushRes = ctrl.flushIncrementalQueue();
   assert.equal(flushRes.done, true);
-  assert.equal(
-    fullContainer.querySelectorAll('[data-ag-cb-enhanced="true"]').length,
-    2000,
-    '分帧消化完成后全部 2,000 个代码块均应完成增强'
-  );
+  assert.equal(fullContainer.querySelectorAll('[data-ag-cb-enhanced="true"]').length, 2000, '分帧消化完成后全部 2,000 个代码块均应完成增强');
   assert.equal(ctrl.getPerfStats().hasActiveRaf, false, '队列清空进入空闲静止态后必须 0 空转 rAF');
   assert.equal(env.rafQueue.size, 0, '空闲静止态 rAF 队列必须为空');
 
@@ -850,10 +713,7 @@ test('T5: Issue #516 增量 DOM 性能基准：2,000 个代码块挂载耗时 < 
   );
   const activeTimers = fakeTimers.filter((t) => !t.cancelled);
   assert.equal(activeTimers.length, 1, '50 次提问计数刷新应合并为单个节流定时器');
-  assert.ok(
-    activeTimers[0].ms <= 200 && activeTimers[0].ms >= 16,
-    '节流定时器窗口应在 200ms 预算内'
-  );
+  assert.ok(activeTimers[0].ms <= 200 && activeTimers[0].ms >= 16, '节流定时器窗口应在 200ms 预算内');
   activeTimers[0].fn();
   assert.equal(
     ctrl.getPerfStats().questionCountRefreshCount,
@@ -861,15 +721,13 @@ test('T5: Issue #516 增量 DOM 性能基准：2,000 个代码块挂载耗时 < 
     '200ms 窗口到期后应仅合并执行 1 次刷新'
   );
 
-  console.log(
-    `[PERF_BENCHMARK_JSON] ${JSON.stringify({
-      codeBlocksCount: 2000,
-      firstFrameEnqueueAndSliceMs: Number(firstFrameTotalMs.toFixed(3)),
-      fullFlushSlices: flushRes.slices,
-      docQueryAllPreCalls: env.getDocQueryAllPreCalls(),
-      idleActiveRafCount: env.rafQueue.size
-    })}`
-  );
+  console.log(`[PERF_BENCHMARK_JSON] ${JSON.stringify({
+    codeBlocksCount: 2000,
+    firstFrameEnqueueAndSliceMs: Number(firstFrameTotalMs.toFixed(3)),
+    fullFlushSlices: flushRes.slices,
+    docQueryAllPreCalls: env.getDocQueryAllPreCalls(),
+    idleActiveRafCount: env.rafQueue.size
+  })}`);
 
   ctrl.dispose();
 });

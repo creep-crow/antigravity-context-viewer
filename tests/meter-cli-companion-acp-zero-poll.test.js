@@ -32,28 +32,15 @@ test('isNonInteractiveCliInvocation identifies T3 ACP, MCP, version/help flags, 
     true
   );
   assert.equal(
-    companion.isNonInteractiveCliInvocation(['--model', 'gemini-4-neon'], {
-      stdout: ttyOut,
-      stderr: headlessOut
-    }),
+    companion.isNonInteractiveCliInvocation(['--model', 'gemini-4-neon'], { stdout: ttyOut, stderr: headlessOut }),
     false
   );
 });
 
 test('runCompanion wrapper enters zero-poll passive passthrough for acp without spawning cmd.exe or scanning brain dirs', () => {
   const writes = [];
-  const fakeStdout = {
-    isTTY: false,
-    write(chunk) {
-      writes.push(String(chunk));
-    }
-  };
-  const fakeStderr = {
-    isTTY: false,
-    write(chunk) {
-      writes.push(String(chunk));
-    }
-  };
+  const fakeStdout = { isTTY: false, write(chunk) { writes.push(String(chunk)); } };
+  const fakeStderr = { isTTY: false, write(chunk) { writes.push(String(chunk)); } };
   let spawned = null;
 
   const res = companion.runCompanion({
@@ -84,29 +71,14 @@ test('runCompanion wrapper enters zero-poll passive passthrough for acp without 
 test('setTerminalTitle emits OSC sequence only on TTY streams and never spawns cmd.exe on headless streams', () => {
   const headlessWrites = [];
   companion.setTerminalTitle('Hello Headless', {
-    stdout: {
-      isTTY: false,
-      write(s) {
-        headlessWrites.push(s);
-      }
-    },
-    stderr: {
-      isTTY: false,
-      write(s) {
-        headlessWrites.push(s);
-      }
-    }
+    stdout: { isTTY: false, write(s) { headlessWrites.push(s); } },
+    stderr: { isTTY: false, write(s) { headlessWrites.push(s); } }
   });
   assert.equal(headlessWrites.length, 0);
 
   const ttyWrites = [];
   companion.setTerminalTitle('Hello TTY', {
-    stdout: {
-      isTTY: true,
-      write(s) {
-        ttyWrites.push(s);
-      }
-    },
+    stdout: { isTTY: true, write(s) { ttyWrites.push(s); } },
     stderr: { isTTY: false, write() {} }
   });
   assert.equal(ttyWrites.length, 1);

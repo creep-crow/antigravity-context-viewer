@@ -54,9 +54,7 @@ function postBridgeJson(baseUrl, routePath, body, headers = {}) {
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
           let json = null;
-          try {
-            json = JSON.parse(text);
-          } catch {}
+          try { json = JSON.parse(text); } catch { }
           resolve({ status: res.statusCode, headers: res.headers, text, json });
         });
       }
@@ -96,7 +94,9 @@ test('R24-01a: 单槽位模型锚定并持久化 baseEffort，内联切档与再
           baseUrl: 'https://api.anthropic.com/v1',
           apiKey: 'sk-claude-secret',
           enabled: true,
-          models: [{ id: 'claude-sonnet-4-5', slot: 1612, budget: 2048, thinking: true }]
+          models: [
+            { id: 'claude-sonnet-4-5', slot: 1612, budget: 2048, thinking: true }
+          ]
         }
       ]
     },
@@ -166,15 +166,15 @@ test('R24-01a: 单槽位模型锚定并持久化 baseEffort，内联切档与再
           baseUrl: 'https://example.org/v1',
           apiKey: 'sk-legacy',
           enabled: true,
-          models: [{ id: 'legacy-model', slot: 1615, effort: 'high', thinking: true }]
+          models: [
+            { id: 'legacy-model', slot: 1615, effort: 'high', thinking: true }
+          ]
         }
       ]
     },
     legacyFile
   );
-  const legacyInitialSlug = createModels(readConfig(legacyFile)).select({
-    model: 'MODEL_PLACEHOLDER_M1615'
-  }).slug;
+  const legacyInitialSlug = createModels(readConfig(legacyFile)).select({ model: 'MODEL_PLACEHOLDER_M1615' }).slug;
   saveQuickEffort(1615, 'low', legacyFile);
   const legacyDisk = readConfig(legacyFile);
   assert.equal(legacyDisk.providers[0].models[0].baseEffort, 'high');
@@ -201,20 +201,8 @@ test('R24-01b: 单模型切至 none 后 extractCustomModelBrandMeta 保持 suppo
           apiKey: 'sk-meta-secret',
           enabled: true,
           models: [
-            {
-              id: 'custom-thinker',
-              label: 'Custom Thinker',
-              slot: 1620,
-              effort: 'high',
-              thinking: true
-            },
-            {
-              id: 'deepseek-v4.1-flash',
-              label: 'DeepSeek Flash',
-              slot: 1621,
-              effort: 'high',
-              thinking: true
-            }
+            { id: 'custom-thinker', label: 'Custom Thinker', slot: 1620, effort: 'high', thinking: true },
+            { id: 'deepseek-v4.1-flash', label: 'DeepSeek Flash', slot: 1621, effort: 'high', thinking: true }
           ]
         }
       ]
@@ -253,20 +241,8 @@ test('R24-01b: 单模型切至 none 后 extractCustomModelBrandMeta 保持 suppo
         models: [
           { id: 'plain-llama-8b', label: 'Plain Llama', slot: 1622, thinking: false },
           { id: 'gpt-5-mini', label: 'GPT-5 Mini', slot: 1623, thinking: false },
-          {
-            id: 'custom-explicit-off',
-            label: 'Explicit Off',
-            slot: 1624,
-            effort: 'none',
-            thinking: false
-          },
-          {
-            id: 'custom-base-anchored',
-            label: 'Base Anchored',
-            slot: 1625,
-            baseEffort: 'high',
-            thinking: false
-          }
+          { id: 'custom-explicit-off', label: 'Explicit Off', slot: 1624, effort: 'none', thinking: false },
+          { id: 'custom-base-anchored', label: 'Base Anchored', slot: 1625, baseEffort: 'high', thinking: false }
         ]
       }
     ]
@@ -302,30 +278,16 @@ test('R24-02a: buildIdeStatusSummary 与 /ide-status-summary 补齐 enforceAutoQ
       if (String(method).includes('Trajector')) {
         return {
           trajectorySummaries: {
-            '11111111-1111-1111-1111-111111111111': {
-              summary: 'Demo',
-              lastModifiedTime: 1700000000000,
-              stepCount: 2
-            }
+            '11111111-1111-1111-1111-111111111111': { summary: 'Demo', lastModifiedTime: 1700000000000, stepCount: 2 }
           }
         };
       }
       remoteQuotaRpcCalls += 1;
-      return {
-        userStatus: {
-          email: 'gate@example.com',
-          cascadeModelConfigData: { clientModelConfigs: [] }
-        }
-      };
+      return { userStatus: { email: 'gate@example.com', cascadeModelConfigData: { clientModelConfigs: [] } } };
     },
     getUserStatus: async () => {
       remoteQuotaRpcCalls += 1;
-      return {
-        userStatus: {
-          email: 'gate@example.com',
-          cascadeModelConfigData: { clientModelConfigs: [] }
-        }
-      };
+      return { userStatus: { email: 'gate@example.com', cascadeModelConfigData: { clientModelConfigs: [] } } };
     },
     getQuotaSummary: async () => {
       remoteQuotaRpcCalls += 1;
@@ -437,50 +399,30 @@ test('R24-02b: LOOPBACK_ORIGIN_RE 与桥接 HTTP 服务同时放行 127.0.0.1、
     bridge.dispose();
   });
 
-  const okIpv6 = await postBridgeJson(
-    srv.baseUrl,
-    '/runtime-info',
-    {},
-    {
-      'X-AG-Context-Token': srv.token,
-      Origin: 'http://[::1]:43210'
-    }
-  );
+  const okIpv6 = await postBridgeJson(srv.baseUrl, '/runtime-info', {}, {
+    'X-AG-Context-Token': srv.token,
+    Origin: 'http://[::1]:43210'
+  });
   assert.equal(okIpv6.status, 200);
   assert.equal(okIpv6.headers['access-control-allow-origin'], 'http://[::1]:43210');
 
-  const okIpv6Https = await postBridgeJson(
-    srv.baseUrl,
-    '/runtime-info',
-    {},
-    {
-      'X-AG-Context-Token': srv.token,
-      Origin: 'https://[::1]:63643'
-    }
-  );
+  const okIpv6Https = await postBridgeJson(srv.baseUrl, '/runtime-info', {}, {
+    'X-AG-Context-Token': srv.token,
+    Origin: 'https://[::1]:63643'
+  });
   assert.equal(okIpv6Https.status, 200);
   assert.equal(okIpv6Https.headers['access-control-allow-origin'], 'https://[::1]:63643');
 
-  const badSpoofedIpv6 = await postBridgeJson(
-    srv.baseUrl,
-    '/runtime-info',
-    {},
-    {
-      'X-AG-Context-Token': srv.token,
-      Origin: 'http://[::1].evil.com:43210'
-    }
-  );
+  const badSpoofedIpv6 = await postBridgeJson(srv.baseUrl, '/runtime-info', {}, {
+    'X-AG-Context-Token': srv.token,
+    Origin: 'http://[::1].evil.com:43210'
+  });
   assert.equal(badSpoofedIpv6.status, 403);
 
-  const badSpoofedLocalhost = await postBridgeJson(
-    srv.baseUrl,
-    '/runtime-info',
-    {},
-    {
-      'X-AG-Context-Token': srv.token,
-      Origin: 'http://localhost.evil.com:43210'
-    }
-  );
+  const badSpoofedLocalhost = await postBridgeJson(srv.baseUrl, '/runtime-info', {}, {
+    'X-AG-Context-Token': srv.token,
+    Origin: 'http://localhost.evil.com:43210'
+  });
   assert.equal(badSpoofedLocalhost.status, 403);
 });
 
@@ -501,11 +443,7 @@ test('R24-02c: createIdeBridge 全链路透传 options.stateDir 与 options.home
 
   const mockMgr = {
     detectCurrentActiveAccount: async () => ({ email: 'sandbox@example.com' }),
-    getOverviewState: () => ({
-      activeAccountEmail: 'sandbox@example.com',
-      accounts: [],
-      accountSessions: []
-    }),
+    getOverviewState: () => ({ activeAccountEmail: 'sandbox@example.com', accounts: [], accountSessions: [] }),
     syncActiveHostQuotaSnapshot() {}
   };
 
@@ -520,11 +458,7 @@ test('R24-02c: createIdeBridge 全链路透传 options.stateDir 与 options.home
       origin: 'http://127.0.0.1:42001',
       call: async () => ({
         trajectorySummaries: {
-          '22222222-2222-2222-2222-222222222222': {
-            summary: 'Sandbox',
-            lastModifiedTime: 1700000000000,
-            stepCount: 1
-          }
+          '22222222-2222-2222-2222-222222222222': { summary: 'Sandbox', lastModifiedTime: 1700000000000, stepCount: 1 }
         }
       })
     }),
@@ -550,11 +484,7 @@ test('R24-02c: createIdeBridge 全链路透传 options.stateDir 与 options.home
   });
   t.after(() => spyBridge.dispose());
 
-  await spyBridge.dispatch('/get-settings', {
-    settingsPath: decoyDir,
-    targetDir: decoyDir,
-    agDir: decoyDir
-  });
+  await spyBridge.dispatch('/get-settings', { settingsPath: decoyDir, targetDir: decoyDir, agDir: decoyDir });
   await spyBridge.dispatch('/save-settings', { uiPreferences: { panelLanguage: 'en' } });
   await spyBridge.dispatch('/ide-status-summary', {});
   await spyBridge.dispatch('/record-calls', { calls: [] });

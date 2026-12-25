@@ -26,12 +26,8 @@ function createInteractiveMiniDom() {
       this.attrs = new Map();
       this.dataset = {};
       this.style = {
-        setProperty(k, v) {
-          this[k] = v;
-        },
-        removeProperty(k) {
-          delete this[k];
-        }
+        setProperty(k, v) { this[k] = v; },
+        removeProperty(k) { delete this[k]; }
       };
       this.hidden = false;
       this.disabled = false;
@@ -43,20 +39,12 @@ function createInteractiveMiniDom() {
       this._innerHTML = '';
       this.classList = {
         add: (...cls) => {
-          const cur = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const cur = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) cur.add(c);
           this.className = Array.from(cur).join(' ');
         },
         remove: (...cls) => {
-          const cur = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const cur = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) cur.delete(c);
           this.className = Array.from(cur).join(' ');
         },
@@ -67,31 +55,22 @@ function createInteractiveMiniDom() {
           else this.classList.remove(c);
           return next;
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
     }
 
-    get parentNode() {
-      return this.parentElement;
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    get parentNode() { return this.parentElement; }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx > 0 ? this.parentElement.children[idx - 1] || null : null;
+      return idx > 0 ? (this.parentElement.children[idx - 1] || null) : null;
     }
     get isConnected() {
       let cur = this;
@@ -101,24 +80,12 @@ function createInteractiveMiniDom() {
       }
       return false;
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.attrs.set('id', String(v || ''));
-    }
-    get className() {
-      return this.attrs.get('class') || '';
-    }
-    set className(v) {
-      this.attrs.set('class', String(v || ''));
-    }
-    get title() {
-      return this.attrs.get('title') || '';
-    }
-    set title(v) {
-      this.attrs.set('title', String(v || ''));
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.attrs.set('id', String(v || '')); }
+    get className() { return this.attrs.get('class') || ''; }
+    set className(v) { this.attrs.set('class', String(v || '')); }
+    get title() { return this.attrs.get('title') || ''; }
+    set title(v) { this.attrs.set('title', String(v || '')); }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this.children.map((c) => c.textContent).join(' ');
@@ -127,9 +94,7 @@ function createInteractiveMiniDom() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this.children = [];
       this._innerHTML = String(v ?? '');
@@ -158,9 +123,7 @@ function createInteractiveMiniDom() {
       const k = String(name);
       return this.attrs.has(k) ? this.attrs.get(k) : null;
     }
-    hasAttribute(name) {
-      return this.attrs.has(String(name));
-    }
+    hasAttribute(name) { return this.attrs.has(String(name)); }
     removeAttribute(name) {
       const k = String(name);
       this.attrs.delete(k);
@@ -233,16 +196,9 @@ function createInteractiveMiniDom() {
         _immediateStopped: false,
         target: this,
         currentTarget: this,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this._stopped = true;
-        },
-        stopImmediatePropagation() {
-          this._stopped = true;
-          this._immediateStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this._stopped = true; },
+        stopImmediatePropagation() { this._stopped = true; this._immediateStopped = true; },
         ...ev
       };
       const docCaptureListeners = this.ownerDocument._getListeners(evt.type, true);
@@ -261,9 +217,7 @@ function createInteractiveMiniDom() {
       for (let i = path.length - 1; i >= 0; i -= 1) {
         const node = path[i];
         evt.currentTarget = node;
-        const arr = (listenersByTarget.get(node) || []).filter(
-          (x) => x.type === evt.type && x.capture
-        );
+        const arr = (listenersByTarget.get(node) || []).filter((x) => x.type === evt.type && x.capture);
         for (const h of arr) {
           h.fn(evt);
           if (evt._immediateStopped) break;
@@ -273,9 +227,7 @@ function createInteractiveMiniDom() {
       for (let i = 0; i < path.length; i += 1) {
         const node = path[i];
         evt.currentTarget = node;
-        const arr = (listenersByTarget.get(node) || []).filter(
-          (x) => x.type === evt.type && !x.capture
-        );
+        const arr = (listenersByTarget.get(node) || []).filter((x) => x.type === evt.type && !x.capture);
         for (const h of arr) {
           h.fn(evt);
           if (evt._immediateStopped) break;
@@ -294,10 +246,7 @@ function createInteractiveMiniDom() {
       this.dispatchEvent({ type: 'click', ...extra });
     }
     matches(selector) {
-      const parts = String(selector || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((sel) => matchSimpleSelector(this, sel));
     }
     closest(selector) {
@@ -413,9 +362,7 @@ function createInteractiveMiniDom() {
     },
     removeEventListener(type, fn, capture = false) {
       const isCap = typeof capture === 'boolean' ? capture : Boolean(capture?.capture);
-      const idx = winListeners.findIndex(
-        (x) => x.type === type && x.fn === fn && x.capture === isCap
-      );
+      const idx = winListeners.findIndex((x) => x.type === type && x.fn === fn && x.capture === isCap);
       if (idx >= 0) winListeners.splice(idx, 1);
     },
     dispatchEvent(ev) {
@@ -440,31 +387,19 @@ function createInteractiveMiniDom() {
     head: null,
     body: null,
     _getListeners(type, capture) {
-      return docListeners
-        .filter((x) => x.type === type && x.capture === Boolean(capture))
-        .map((x) => x.fn);
+      return docListeners.filter((x) => x.type === type && x.capture === Boolean(capture)).map((x) => x.fn);
     },
-    createElement(tag) {
-      return new MiniElement(tag, doc);
-    },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    createElement(tag) { return new MiniElement(tag, doc); },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn, capture = false) {
       const isCap = typeof capture === 'boolean' ? capture : Boolean(capture?.capture);
       docListeners.push({ type, fn, capture: isCap });
     },
     removeEventListener(type, fn, capture = false) {
       const isCap = typeof capture === 'boolean' ? capture : Boolean(capture?.capture);
-      const idx = docListeners.findIndex(
-        (x) => x.type === type && x.fn === fn && x.capture === isCap
-      );
+      const idx = docListeners.findIndex((x) => x.type === type && x.fn === fn && x.capture === isCap);
       if (idx >= 0) docListeners.splice(idx, 1);
     },
     dispatchEvent(ev) {
@@ -474,16 +409,9 @@ function createInteractiveMiniDom() {
         defaultPrevented: false,
         _stopped: false,
         _immediateStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this._stopped = true;
-        },
-        stopImmediatePropagation() {
-          this._stopped = true;
-          this._immediateStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this._stopped = true; },
+        stopImmediatePropagation() { this._stopped = true; this._immediateStopped = true; },
         ...ev
       };
       for (const h of docListeners.slice()) {
@@ -514,15 +442,9 @@ function createInteractiveMiniDom() {
 function createMemoryStorage() {
   const map = new Map();
   return {
-    getItem(k) {
-      return map.has(k) ? map.get(k) : null;
-    },
-    setItem(k, v) {
-      map.set(String(k), String(v));
-    },
-    removeItem(k) {
-      map.delete(String(k));
-    }
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(String(k), String(v)); },
+    removeItem(k) { map.delete(String(k)); }
   };
 }
 
@@ -545,9 +467,7 @@ function createDeepFiberChain(depth, providerProps) {
   return {
     leafFiber: cur,
     getWalkCount: () => walkCount,
-    resetWalkCount: () => {
-      walkCount = 0;
-    }
+    resetWalkCount: () => { walkCount = 0; }
   };
 }
 
@@ -598,12 +518,9 @@ test('R12-05.1: extractHostSidebarContext memoizes within same frame across side
   wrap.appendChild(sb);
   doc.body.appendChild(wrap);
 
-  storage.setItem(
-    AGStatusPill.STATUS_STORAGE_KEY,
-    JSON.stringify({
-      s1: { status: 'in_review', updatedAt: base + 30000, source: 'manual' }
-    })
-  );
+  storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
+    s1: { status: 'in_review', updatedAt: base + 30000, source: 'manual' }
+  }));
 
   const statsBefore = AGSidebarStatus.getHostSidebarContextCacheStats();
   const ctx1 = AGSidebarStatus.extractHostSidebarContext(doc);
@@ -772,12 +689,9 @@ test('R12-05.3: onDocArchiveActionClick ignores settings/dialog delete buttons a
   wrap.appendChild(sb);
   doc.body.appendChild(wrap);
 
-  storage.setItem(
-    AGStatusPill.STATUS_STORAGE_KEY,
-    JSON.stringify({
-      s1: { status: 'in_review', updatedAt: base, source: 'manual' }
-    })
-  );
+  storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
+    s1: { status: 'in_review', updatedAt: base, source: 'manual' }
+  }));
 
   const scheduledCallbacks = [];
   win.setTimeout = (cb, ms) => {
@@ -928,15 +842,9 @@ test('R12-06.1: sidebar-recent submenu moves focus in, wraps ArrowDown/ArrowUp, 
   focusables[0].dispatchEvent({
     type: 'keydown',
     key: 'Escape',
-    preventDefault() {
-      escapeDefaultPrevented = true;
-    },
-    stopPropagation() {
-      escapeStopped = true;
-    },
-    stopImmediatePropagation() {
-      escapeStopped = true;
-    }
+    preventDefault() { escapeDefaultPrevented = true; },
+    stopPropagation() { escapeStopped = true; },
+    stopImmediatePropagation() { escapeStopped = true; }
   });
   assert.equal(ctrl.getSubmenuEl(), null);
   assert.equal(escapeDefaultPrevented, true);
@@ -1109,23 +1017,9 @@ test('R12-06.2: sidebar-quick-pin dispatches Escape on kebab poll timeout/cancel
   assert.equal(delayedPinBtn.getAttribute('aria-pressed'), 'true');
 
   const validSamples = [
-    '剛剛',
-    '剛才',
-    '5 分鐘',
-    '3 小時',
-    '2 週',
-    '5 min',
-    '12 mins',
-    '2 hr',
-    '4 hrs',
-    '3 wk',
-    '1 wks',
-    'now',
-    'just now',
-    '刚刚',
-    '10分钟',
-    '1小时',
-    '2周'
+    '剛剛', '剛才', '5 分鐘', '3 小時', '2 週',
+    '5 min', '12 mins', '2 hr', '4 hrs', '3 wk', '1 wks',
+    'now', 'just now', '刚刚', '10分钟', '1小时', '2周'
   ];
   for (const sample of validSamples) {
     assert.equal(AGSidebarQuickPin.ROW_TIME_BADGE_RE.test(sample), true, sample);

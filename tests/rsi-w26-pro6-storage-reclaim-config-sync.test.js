@@ -29,9 +29,7 @@ async function createTempRootAsync(t, prefix = 'acv-w26-pro6-') {
 function createTempRootSync(t, prefix = 'acv-w26-pro6-cfg-') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
   });
   return dir;
 }
@@ -49,8 +47,7 @@ async function writeAgedFile(absPath, sizeOrContent, mtimeMs, fillByte = null) {
   await fsp.mkdir(path.dirname(absPath), { recursive: true });
   let buf;
   if (typeof sizeOrContent === 'number') {
-    buf =
-      fillByte !== null ? Buffer.alloc(sizeOrContent, fillByte) : crypto.randomBytes(sizeOrContent);
+    buf = fillByte !== null ? Buffer.alloc(sizeOrContent, fillByte) : crypto.randomBytes(sizeOrContent);
   } else if (Buffer.isBuffer(sizeOrContent)) {
     buf = sizeOrContent;
   } else {
@@ -160,12 +157,8 @@ test('R26-12B: reclaimSessionTempStorage 与 restoreReclaimedStorage 跨实例�
 
   let releaseReclaimGate = null;
   let signalReclaimEntered = null;
-  const reclaimEntered = new Promise((resolve) => {
-    signalReclaimEntered = resolve;
-  });
-  const reclaimGate = new Promise((resolve) => {
-    releaseReclaimGate = resolve;
-  });
+  const reclaimEntered = new Promise((resolve) => { signalReclaimEntered = resolve; });
+  const reclaimGate = new Promise((resolve) => { releaseReclaimGate = resolve; });
 
   const slowReclaimFs = {
     existsSync: fs.existsSync,
@@ -225,12 +218,8 @@ test('R26-12B: reclaimSessionTempStorage 与 restoreReclaimedStorage 跨实例�
 
   let releaseRestoreGate = null;
   let signalRestoreEntered = null;
-  const restoreEntered = new Promise((resolve) => {
-    signalRestoreEntered = resolve;
-  });
-  const restoreGate = new Promise((resolve) => {
-    releaseRestoreGate = resolve;
-  });
+  const restoreEntered = new Promise((resolve) => { signalRestoreEntered = resolve; });
+  const restoreGate = new Promise((resolve) => { releaseRestoreGate = resolve; });
 
   const slowRestoreFs = {
     existsSync: fs.existsSync,
@@ -303,18 +292,14 @@ test('R26-12C: Vault 文件级锁阻断跨进程活跃操作并自动清理过�
   const lockFilePath = storageStats.resolveVaultLockFilePath(vaultRoot);
   await fsp.mkdir(path.dirname(lockFilePath), { recursive: true });
 
-  await fsp.writeFile(
-    lockFilePath,
-    JSON.stringify({
-      version: 1,
-      pid: process.pid,
-      op: 'restore',
-      txId: 'tx_1735000000000_abcdef01',
-      nonce: 'external-live-nonce',
-      createdAtMs: Date.now()
-    }),
-    'utf8'
-  );
+  await fsp.writeFile(lockFilePath, JSON.stringify({
+    version: 1,
+    pid: process.pid,
+    op: 'restore',
+    txId: 'tx_1735000000000_abcdef01',
+    nonce: 'external-live-nonce',
+    createdAtMs: Date.now()
+  }), 'utf8');
 
   const blockedByFileLock = await scanner.reclaimSessionTempStorage({
     confirmed: true,
@@ -327,18 +312,14 @@ test('R26-12C: Vault 文件级锁阻断跨进程活跃操作并自动清理过�
   assert.equal(fs.existsSync(lockFilePath), true);
   assert.equal(fs.existsSync(scratchFile), true);
 
-  await fsp.writeFile(
-    lockFilePath,
-    JSON.stringify({
-      version: 1,
-      pid: 99999999,
-      op: 'reclaim',
-      txId: null,
-      nonce: 'dead-process-nonce',
-      createdAtMs: Date.now() - 120000
-    }),
-    'utf8'
-  );
+  await fsp.writeFile(lockFilePath, JSON.stringify({
+    version: 1,
+    pid: 99999999,
+    op: 'reclaim',
+    txId: null,
+    nonce: 'dead-process-nonce',
+    createdAtMs: Date.now() - 120000
+  }), 'utf8');
 
   const recoveredReclaim = await scanner.reclaimSessionTempStorage({
     confirmed: true,
@@ -372,14 +353,10 @@ test('R26-12D: atomicWriteJsonFile 与 atomicWriteTextFile 对 EPERM/EBUSY/EACCE
     }
   };
 
-  const jsonRes = configSync.atomicWriteJsonFile(
-    jsonTarget,
-    { ok: true, seq: 1 },
-    {
-      fs: transientJsonFs,
-      renameRetryDelaysMs: [1, 1, 1]
-    }
-  );
+  const jsonRes = configSync.atomicWriteJsonFile(jsonTarget, { ok: true, seq: 1 }, {
+    fs: transientJsonFs,
+    renameRetryDelaysMs: [1, 1, 1]
+  });
   assert.equal(jsonRes.ok, true);
   assert.equal(jsonAttempts, 4);
   assert.deepEqual(readJsonSync(jsonTarget), { ok: true, seq: 1 });
@@ -415,14 +392,10 @@ test('R26-12D: atomicWriteJsonFile 与 atomicWriteTextFile 对 EPERM/EBUSY/EACCE
       throw err;
     }
   };
-  const failRes = configSync.atomicWriteJsonFile(
-    jsonTarget,
-    { ok: false },
-    {
-      fs: alwaysFailFs,
-      renameRetryDelaysMs: [1, 1]
-    }
-  );
+  const failRes = configSync.atomicWriteJsonFile(jsonTarget, { ok: false }, {
+    fs: alwaysFailFs,
+    renameRetryDelaysMs: [1, 1]
+  });
   assert.equal(failRes.ok, false);
   assert.equal(failRes.code, 'EPERM');
   assert.deepEqual(readJsonSync(jsonTarget), { ok: true, seq: 1 });
@@ -475,10 +448,7 @@ test('R26-12E: 多文件配置包导入写盘中途抛错自动调用 restoreCon
       },
       modulesConfig: {
         schemaVersion: 2,
-        modules: {
-          meter: { enabled: true },
-          proxy: { enabled: true, url: 'http://127.0.0.1:7890' }
-        }
+        modules: { meter: { enabled: true }, proxy: { enabled: true, url: 'http://127.0.0.1:7890' } }
       },
       userMetadata: {
         sessionTags: { version: 1, tagsBySession: { 'conv-new': ['tag-a'] } },
@@ -615,10 +585,7 @@ test('R26-12F: 跨设备导入配置包保留本机通过 verifyStarBadgeWithSea
   assert.equal(afterCross.uiPreferences.themeMode, 'light');
   assert.equal(afterCross.uiPreferences.panelLanguage, 'ja-JP');
   assert.deepEqual(afterCross.uiPreferences.starBadge, localStarBadge);
-  const afterCrossVerify = starBadgeMod.verifyStarBadgeWithSeal(
-    afterCross.uiPreferences.starBadge,
-    localMachineOpts
-  );
+  const afterCrossVerify = starBadgeMod.verifyStarBadgeWithSeal(afterCross.uiPreferences.starBadge, localMachineOpts);
   assert.equal(afterCrossVerify.sealValid, true);
   assert.equal(afterCrossVerify.badge.claimed, true);
   assert.equal(afterCrossVerify.badge.username, 'LocalSupporter');
@@ -686,10 +653,7 @@ test('R26-12F: 跨设备导入配置包保留本机通过 verifyStarBadgeWithSea
     includeCredentials: false
   });
   assert.equal(exportedNoCreds.ok, true);
-  assert.equal(
-    exportedNoCreds.bundle.data.settings.uiPreferences.starBadge.machineFingerprint,
-    undefined
-  );
+  assert.equal(exportedNoCreds.bundle.data.settings.uiPreferences.starBadge.machineFingerprint, undefined);
 
   const sameMachineUpdatedBadge = {
     ...localStarBadge,

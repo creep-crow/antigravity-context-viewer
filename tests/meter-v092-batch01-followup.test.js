@@ -12,18 +12,9 @@ const core = require('../lib/meter-core');
 const accountsMod = require('../lib/meter-accounts');
 const mainMod = require('../lib/meter-main');
 
-const RENDERER_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-  'utf8'
-);
-const I18N_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
-  'utf8'
-);
-const TPL_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
-  'utf8'
-);
+const RENDERER_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+const I18N_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
+const TPL_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
 
 function createBatch01Harness(options = {}) {
   const shadowElements = new Map();
@@ -89,21 +80,15 @@ function createBatch01Harness(options = {}) {
           return k === 'display' ? this.display : '';
         }
       },
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && docElements.get(prev) === node) docElements.delete(prev);
         attrs.set('id', String(v || ''));
         if (v) docElements.set(String(v), node);
       },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       classList: {
         add(...cs) {
           const list = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -202,7 +187,7 @@ function createBatch01Harness(options = {}) {
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
-          for (const c of n.children || []) {
+          for (const c of (n.children || [])) {
             if (matchesSel(c, sel)) out.push(c);
             walk(c);
           }
@@ -227,8 +212,8 @@ function createBatch01Harness(options = {}) {
         const evt = typeof ev === 'string' ? { type: ev } : { ...ev };
         if (!evt.target) evt.target = node;
         if (!evt.currentTarget) evt.currentTarget = node;
-        if (!evt.preventDefault) evt.preventDefault = () => {};
-        if (!evt.stopPropagation) evt.stopPropagation = () => {};
+        if (!evt.preventDefault) evt.preventDefault = () => { };
+        if (!evt.stopPropagation) evt.stopPropagation = () => { };
         let cur = node;
         while (cur) {
           const fns = cur._listenersMap?.get(evt.type) || [];
@@ -242,8 +227,8 @@ function createBatch01Harness(options = {}) {
       trigger(type, extra = {}) {
         node.dispatchEvent({ type, target: node, ...extra });
       },
-      focus() {},
-      scrollIntoView() {},
+      focus() { },
+      scrollIntoView() { },
       attachShadow() {
         const sr = makeNode('shadow-root');
         sr.host = node;
@@ -265,18 +250,14 @@ function createBatch01Harness(options = {}) {
       get nextElementSibling() {
         if (!node.parentElement || !Array.isArray(node.parentElement.children)) return null;
         const idx = node.parentElement.children.indexOf(node);
-        return idx >= 0 && idx + 1 < node.parentElement.children.length
-          ? node.parentElement.children[idx + 1]
-          : null;
+        return idx >= 0 && idx + 1 < node.parentElement.children.length ? node.parentElement.children[idx + 1] : null;
       },
       get previousElementSibling() {
         if (!node.parentElement || !Array.isArray(node.parentElement.children)) return null;
         const idx = node.parentElement.children.indexOf(node);
         return idx > 0 ? node.parentElement.children[idx - 1] : null;
       },
-      get innerHTML() {
-        return _innerHtml;
-      },
+      get innerHTML() { return _innerHtml; },
       set innerHTML(val) {
         _innerHtml = String(val || '');
         if (!val) {
@@ -284,20 +265,14 @@ function createBatch01Harness(options = {}) {
         } else if (/<[a-z0-9-][^>]*\bid="/i.test(_innerHtml)) {
           node.children = [];
           let nsRoot = null;
-          for (const m of _innerHtml.matchAll(
-            /<(section|button|div|span|h1|h2|p|input|select|label|header)\b([^>]*)>/gi
-          )) {
+          for (const m of _innerHtml.matchAll(/<(section|button|div|span|h1|h2|p|input|select|label|header)\b([^>]*)>/gi)) {
             const rawAttrs = m[2] || '';
             const idMatch = rawAttrs.match(/\bid="([^"]+)"/i);
-            const hasNsAttr = /\bdata-ag-ns-(seg|switch|select|input|action|color)\b/i.test(
-              rawAttrs
-            );
+            const hasNsAttr = /\bdata-ag-ns-(seg|switch|select|input|action|color)\b/i.test(rawAttrs);
             if (!idMatch && !hasNsAttr) continue;
             const sub = makeNode(m[1]);
             if (idMatch) sub.id = idMatch[1];
-            for (const am of rawAttrs.matchAll(
-              /\b(data-[a-z0-9-]+|role|type|aria-[a-z-]+)="([^"]*)"/gi
-            )) {
+            for (const am of rawAttrs.matchAll(/\b(data-[a-z0-9-]+|role|type|aria-[a-z-]+)="([^"]*)"/gi)) {
               sub.setAttribute(am[1], am[2]);
             }
             if (sub.id === 'ag-ns-root') {
@@ -321,7 +296,7 @@ function createBatch01Harness(options = {}) {
 
   function findById(root, id) {
     if (!root || !id) return null;
-    for (const c of root.children || []) {
+    for (const c of (root.children || [])) {
       if (c.id === id) return c;
       const deep = findById(c, id);
       if (deep) return deep;
@@ -331,19 +306,10 @@ function createBatch01Harness(options = {}) {
 
   function matchesSel(node, sel) {
     if (!node || !sel) return false;
-    const parts = String(sel)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
     for (const p of parts) {
       if (p === '.relative.flex.w-full.h-full') {
-        if (
-          node.classList?.contains('relative') &&
-          node.classList?.contains('flex') &&
-          node.classList?.contains('w-full') &&
-          node.classList?.contains('h-full')
-        )
-          return true;
+        if (node.classList?.contains('relative') && node.classList?.contains('flex') && node.classList?.contains('w-full') && node.classList?.contains('h-full')) return true;
         continue;
       }
       if (p === '[data-testid="settings-sidebar"]') {
@@ -363,16 +329,11 @@ function createBatch01Harness(options = {}) {
         continue;
       }
       if (p === 'button[id^="settings-nav-item-"]') {
-        if (node.tagName === 'BUTTON' && String(node.id || '').startsWith('settings-nav-item-'))
-          return true;
+        if (node.tagName === 'BUTTON' && String(node.id || '').startsWith('settings-nav-item-')) return true;
         continue;
       }
       if (p === 'button[data-testid^="settings-nav-item-"]') {
-        if (
-          node.tagName === 'BUTTON' &&
-          String(node.getAttribute?.('data-testid') || '').startsWith('settings-nav-item-')
-        )
-          return true;
+        if (node.tagName === 'BUTTON' && String(node.getAttribute?.('data-testid') || '').startsWith('settings-nav-item-')) return true;
         continue;
       }
       const attrOnly = p.match(/^\[([a-z0-9-]+)\]$/i);
@@ -448,35 +409,19 @@ function createBatch01Harness(options = {}) {
     paneSettings.appendChild(fallbackBanner);
     paneSettings.appendChild(workspace);
     for (const cardId of [
-      'settings-general-card',
-      'settings-display-card',
-      'settings-region-card',
-      'settings-accounts-card',
-      'settings-unlock-card',
-      'settings-enhance-card',
-      'settings-rehydrate-card',
-      'settings-update-card',
-      'settings-diag-card'
+      'settings-general-card', 'settings-display-card', 'settings-region-card',
+      'settings-accounts-card', 'settings-unlock-card', 'settings-enhance-card',
+      'settings-rehydrate-card', 'settings-update-card', 'settings-diag-card'
     ]) {
       workspace.appendChild(ensureEl(cardId, 'div'));
     }
     const acctCard = ensureEl('settings-accounts-card', 'div');
     for (const cid of [
-      'chk-auto-switch-enabled',
-      'sel-auto-switch-pool',
-      'sel-auto-switch-metric',
-      'sel-auto-switch-window',
-      'inp-auto-switch-threshold',
-      'auto-switch-candidates-list',
-      'btn-save-auto-switch',
-      'auto-switch-save-status',
-      'auto-switch-status-pill',
-      'quota-accounts-list',
-      'accounts-list'
+      'chk-auto-switch-enabled', 'sel-auto-switch-pool', 'sel-auto-switch-metric',
+      'sel-auto-switch-window', 'inp-auto-switch-threshold', 'auto-switch-candidates-list',
+      'btn-save-auto-switch', 'auto-switch-save-status', 'auto-switch-status-pill', 'quota-accounts-list', 'accounts-list'
     ]) {
-      acctCard.appendChild(
-        ensureEl(cid, cid.startsWith('chk') || cid.startsWith('inp') ? 'input' : 'div')
-      );
+      acctCard.appendChild(ensureEl(cid, cid.startsWith('chk') || cid.startsWith('inp') ? 'input' : 'div'));
     }
 
     ensureEl('global-restart-modal', 'div', { hidden: true });
@@ -492,7 +437,7 @@ function createBatch01Harness(options = {}) {
   const origShadowQs = shadowRoot.querySelector.bind(shadowRoot);
   Object.defineProperty(shadowRoot, 'innerHTML', {
     get: () => '',
-    set: () => {},
+    set: () => { },
     configurable: true
   });
   const host = makeNode('div');
@@ -556,7 +501,7 @@ function createBatch01Harness(options = {}) {
       },
       dispatchEvent(ev = {}) {
         const t = ev.type || ev;
-        for (const fn of docListeners.get(t) || []) fn(ev);
+        for (const fn of (docListeners.get(t) || [])) fn(ev);
       }
     },
     window: {
@@ -571,22 +516,13 @@ function createBatch01Harness(options = {}) {
         saveSettings: async (payload) => {
           savedSettingsPayloads.push(payload);
           if (payload?.uiPreferences) {
-            storedSettings.uiPreferences = {
-              ...storedSettings.uiPreferences,
-              ...payload.uiPreferences
-            };
+            storedSettings.uiPreferences = { ...storedSettings.uiPreferences, ...payload.uiPreferences };
           }
-          if (payload?.allowBetaUpdates !== undefined)
-            storedSettings.uiPreferences.allowBetaUpdates = Boolean(payload.allowBetaUpdates);
-          if (payload?.nextPromptEnabled !== undefined)
-            storedSettings.uiPreferences.nextPromptEnabled = Boolean(payload.nextPromptEnabled);
+          if (payload?.allowBetaUpdates !== undefined) storedSettings.uiPreferences.allowBetaUpdates = Boolean(payload.allowBetaUpdates);
+          if (payload?.nextPromptEnabled !== undefined) storedSettings.uiPreferences.nextPromptEnabled = Boolean(payload.nextPromptEnabled);
           return { ok: true, ...storedSettings };
         },
-        getRuntimeInfo: async () => ({
-          ok: true,
-          backendVersion: '0.9.2',
-          runtimeMode: 'installed'
-        }),
+        getRuntimeInfo: async () => ({ ok: true, backendVersion: '0.9.2', runtimeMode: 'installed' }),
         getQuota: async () => ({ ok: true, collectorVersion: '0.9.2', pools: [] }),
         getAccountsOverview: async () => {
           if (overviewQueue.length > 0) {
@@ -594,14 +530,7 @@ function createBatch01Harness(options = {}) {
             if (typeof next === 'function') return await next();
             activeOverview = next;
           }
-          return (
-            activeOverview || {
-              ok: true,
-              accounts: [],
-              autoSwitch: { enabled: false },
-              autoSwitchStatus: { state: 'off' }
-            }
-          );
+          return activeOverview || { ok: true, accounts: [], autoSwitch: { enabled: false }, autoSwitchStatus: { state: 'off' } };
         },
         accountsAction: async (req) => {
           const action = req?.action;
@@ -615,25 +544,20 @@ function createBatch01Harness(options = {}) {
         openExternal: async () => ({ ok: true })
       },
       getComputedStyle: () => ({ backgroundColor: 'rgb(30, 30, 30)', color: 'rgb(220, 220, 220)' }),
-      addEventListener() {},
-      removeEventListener() {}
+      addEventListener() { },
+      removeEventListener() { }
     },
     fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }),
     AbortController,
     EventSource: undefined,
     WebSocket: undefined,
     MutationObserver: undefined,
-    requestAnimationFrame: (fn) => {
-      try {
-        fn();
-      } catch {}
-      return 1;
-    },
-    cancelAnimationFrame() {},
+    requestAnimationFrame: (fn) => { try { fn(); } catch { } return 1; },
+    cancelAnimationFrame() { },
     setTimeout,
     clearTimeout,
     setInterval: () => 1,
-    clearInterval() {},
+    clearInterval() { },
     URL,
     Blob: undefined,
     performance: { now: () => Date.now() },
@@ -721,15 +645,9 @@ function createBatch01Harness(options = {}) {
       cur.setAttribute('data-active', 'true');
       nativeGeneralContent.textContent = text;
     };
-    btnGeneral.addEventListener('click', () =>
-      switchNativeTo('General', 'Native General Settings Body')
-    );
-    btnBrowser.addEventListener('click', () =>
-      switchNativeTo('Browser', 'Native Browser Settings Body')
-    );
-    btnAccount.addEventListener('click', () =>
-      switchNativeTo('Account', 'Native Account Settings Body')
-    );
+    btnGeneral.addEventListener('click', () => switchNativeTo('General', 'Native General Settings Body'));
+    btnBrowser.addEventListener('click', () => switchNativeTo('Browser', 'Native Browser Settings Body'));
+    btnAccount.addEventListener('click', () => switchNativeTo('Account', 'Native Account Settings Body'));
 
     return {
       dialog,
@@ -758,9 +676,7 @@ function createBatch01Harness(options = {}) {
     accountsActionCalls,
     getStoredSettings: () => storedSettings,
     getActiveOverview: () => activeOverview,
-    setActiveOverview: (ov) => {
-      activeOverview = ov;
-    },
+    setActiveOverview: (ov) => { activeOverview = ov; },
     flush
   };
 }
@@ -770,11 +686,7 @@ test('第 1 项：宿主设置真实结构独立 Context Meter 页、右侧保�
   try {
     await h.api.restoreSettingsForTest();
     const modal = h.mountRealHostSettingsModal();
-    assert.equal(
-      h.api.syncHostSettingsForTest(),
-      true,
-      '应准确识别真实 settings-sidebar 与右栏 splitRow'
-    );
+    assert.equal(h.api.syncHostSettingsForTest(), true, '应准确识别真实 settings-sidebar 与右栏 splitRow');
 
     const navBtn = h.docElements.get('ag-cm-host-settings-nav');
     assert.ok(navBtn, '左侧导航必须插入 Context Meter 独立入口');
@@ -792,11 +704,7 @@ test('第 1 项：宿主设置真实结构独立 Context Meter 页、右侧保�
     assert.equal(navBtn.getAttribute('data-active'), 'true');
     assert.equal(navBtn.getAttribute('aria-selected'), 'true');
     assert.equal(modal.btnGeneral.getAttribute('aria-selected'), 'false', '原生导航高亮必须消退');
-    assert.equal(
-      modal.nativeGeneralContent.hidden,
-      true,
-      '原生右侧内容在 Context Meter 页下应隐藏'
-    );
+    assert.equal(modal.nativeGeneralContent.hidden, true, '原生右侧内容在 Context Meter 页下应隐藏');
 
     const hsState = h.api.getHostSettingsStateForTest();
     assert.equal(hsState.mounted, true);
@@ -804,11 +712,7 @@ test('第 1 项：宿主设置真实结构独立 Context Meter 页、右侧保�
     assert.equal(hsState.nativeSettingsPageReady, true);
     assert.equal(hsState.hasShadowRoot, true);
     const workspace = h.elements.get('ag-cm-settings-workspace');
-    assert.equal(
-      modal.rightPane.querySelector('#ag-hs-btn-open-settings'),
-      null,
-      '不得再渲染跳回插件看板的旧按钮'
-    );
+    assert.equal(modal.rightPane.querySelector('#ag-hs-btn-open-settings'), null, '不得再渲染跳回插件看板的旧按钮');
 
     assert.notEqual(h.elements.get('global-restart-modal').parentElement, workspace);
     assert.notEqual(h.elements.get('account-remove-modal').parentElement, workspace);
@@ -819,11 +723,7 @@ test('第 1 项：宿主设置真实结构独立 Context Meter 页、右侧保�
     assert.ok(swBeta, '右侧设置 Shadow DOM 内必须包含 #ag-ns-sw-betaChannel');
     swBeta.click();
     await h.flush();
-    assert.ok(
-      h.savedSettingsPayloads.some(
-        (p) => p.allowBetaUpdates === true || p.uiPreferences?.allowBetaUpdates === true
-      )
-    );
+    assert.ok(h.savedSettingsPayloads.some((p) => p.allowBetaUpdates === true || p.uiPreferences?.allowBetaUpdates === true));
 
     modal.btnAccount.click();
     await h.flush();
@@ -855,32 +755,17 @@ test('第 1 项：宿主设置真实结构独立 Context Meter 页、右侧保�
     assert.equal(h.api.getHostSettingsStateForTest().selected, true);
     assert.equal(navBtn.getAttribute('data-active'), 'true');
     assert.equal(navBtn.getAttribute('aria-selected'), 'true');
-    assert.equal(
-      modal.btnBrowser.getAttribute('aria-selected'),
-      'false',
-      '切回 Context Meter 时上一次原生导航选中态必须消退'
-    );
+    assert.equal(modal.btnBrowser.getAttribute('aria-selected'), 'false', '切回 Context Meter 时上一次原生导航选中态必须消退');
     assert.equal(freshNativeBody.hidden, true, '新替换右栏中的原生内容节点必须被隐藏');
-    assert.ok(
-      replacedPane.querySelector('#ag-cm-host-settings-page'),
-      '必须重新挂载或绑定到新右栏节点'
-    );
+    assert.ok(replacedPane.querySelector('#ag-cm-host-settings-page'), '必须重新挂载或绑定到新右栏节点');
     modal.rightPane = replacedPane;
     modal.nativeGeneralContent = freshNativeBody;
 
     await h.api.restoreSettingsForTest();
     h.api.openContextSettingsForTest({ section: 'settings-update-card' });
     await h.flush();
-    assert.equal(
-      h.api.getUpdateStateForTest().allowBetaUpdates,
-      true,
-      '重新读回必须恢复已保存更新通道状态'
-    );
-    assert.equal(
-      hostPage.shadowRoot.getElementById('ag-ns-sw-betaChannel').getAttribute('aria-checked'),
-      'true',
-      '右侧页重新打开必须显示已保存开关值'
-    );
+    assert.equal(h.api.getUpdateStateForTest().allowBetaUpdates, true, '重新读回必须恢复已保存更新通道状态');
+    assert.equal(hostPage.shadowRoot.getElementById('ag-ns-sw-betaChannel').getAttribute('aria-checked'), 'true', '右侧页重新打开必须显示已保存开关值');
 
     modal.dialog.remove();
     h.api.openContextSettingsForTest({ section: 'general' });
@@ -914,22 +799,8 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
               label: 'Gemini 主模型池',
               models: ['Gemini 4 Pro High', 'Gemini 4 Flash'],
               buckets: [
-                {
-                  bucketId: '5h',
-                  label: '5h',
-                  windowKey: '5h',
-                  remainingFraction: 0.68,
-                  remainingPct: 68,
-                  resetText: '2h 15m'
-                },
-                {
-                  bucketId: '7d',
-                  label: '7d',
-                  windowKey: '7d',
-                  remainingFraction: 0.84,
-                  remainingPct: 84,
-                  resetText: '5d 04h'
-                }
+                { bucketId: '5h', label: '5h', windowKey: '5h', remainingFraction: 0.68, remainingPct: 68, resetText: '2h 15m' },
+                { bucketId: '7d', label: '7d', windowKey: '7d', remainingFraction: 0.84, remainingPct: 84, resetText: '5d 04h' }
               ]
             },
             {
@@ -937,14 +808,7 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
               label: 'Claude 备选共享池',
               models: ['Claude Sonnet'],
               buckets: [
-                {
-                  bucketId: '5h',
-                  label: '5h',
-                  windowKey: '5h',
-                  remainingFraction: 0.92,
-                  remainingPct: 92,
-                  resetText: '4h 10m'
-                }
+                { bucketId: '5h', label: '5h', windowKey: '5h', remainingFraction: 0.92, remainingPct: 92, resetText: '4h 10m' }
               ]
             }
           ]
@@ -964,20 +828,8 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
               label: 'Gemini 主模型池',
               models: ['Gemini 4 Pro High'],
               buckets: [
-                {
-                  bucketId: '5h',
-                  label: '5h',
-                  windowKey: '5h',
-                  remainingPct: 97,
-                  resetText: '4h 50m'
-                },
-                {
-                  bucketId: '7d',
-                  label: '7d',
-                  windowKey: '7d',
-                  remainingPct: 99,
-                  resetText: '6d 20h'
-                }
+                { bucketId: '5h', label: '5h', windowKey: '5h', remainingPct: 97, resetText: '4h 50m' },
+                { bucketId: '7d', label: '7d', windowKey: '7d', remainingPct: 99, resetText: '6d 20h' }
               ]
             }
           ]
@@ -1000,11 +852,7 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
     initialLocalStorage: { ag_ctx_active_tab: 'settings' },
     initialOverview: currentOverview,
     onAccountsAction: async (action, payload) => {
-      if (
-        (action === 'switch' || action === 'switch_account') &&
-        (payload?.email === 'bob.jones@example.com' ||
-          payload?.targetEmail === 'bob.jones@example.com')
-      ) {
+      if ((action === 'switch' || action === 'switch_account') && (payload?.email === 'bob.jones@example.com' || payload?.targetEmail === 'bob.jones@example.com')) {
         currentOverview = {
           ...currentOverview,
           ok: true,
@@ -1022,30 +870,11 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
   });
 
   try {
-    const tplSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'src/renderer/template.html'),
-      'utf8'
-    );
-    assert.equal(
-      tplSrc.includes('id="ctx-tabs-bar"'),
-      false,
-      '旧主分页栏 #ctx-tabs-bar 必须已移除'
-    );
-    assert.equal(
-      tplSrc.includes('id="tab-ctx-accounts"'),
-      false,
-      '冗余 #tab-ctx-accounts 必须已移除'
-    );
-    assert.equal(
-      tplSrc.includes('id="pane-ctx-accounts"'),
-      false,
-      '冗余 #pane-ctx-accounts 必须已移除'
-    );
-    assert.equal(
-      tplSrc.includes('id="pane-ctx-speed"'),
-      false,
-      '旧速度对比 #pane-ctx-speed 必须已移除'
-    );
+    const tplSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/template.html'), 'utf8');
+    assert.equal(tplSrc.includes('id="ctx-tabs-bar"'), false, '旧主分页栏 #ctx-tabs-bar 必须已移除');
+    assert.equal(tplSrc.includes('id="tab-ctx-accounts"'), false, '冗余 #tab-ctx-accounts 必须已移除');
+    assert.equal(tplSrc.includes('id="pane-ctx-accounts"'), false, '冗余 #pane-ctx-accounts 必须已移除');
+    assert.equal(tplSrc.includes('id="pane-ctx-speed"'), false, '旧速度对比 #pane-ctx-speed 必须已移除');
     assert.equal(h.api.getAccountsTabStateForTest().legacyAccountsTabPresent, false);
 
     assert.equal(h.api.getAccountsTabStateForTest().activeContextTab, 'session');
@@ -1068,16 +897,9 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
 
     const beforeSessionModel = h.api.syncContextModelSelectionForTest().activeSessionModelKey;
     h.api.selectQuotaPoolBrowseForTest('shared_claude_alt');
-    assert.equal(
-      h.api.syncContextModelSelectionForTest().activeSessionModelKey,
-      beforeSessionModel,
-      '展开其他共享池绝不能修改当前会话模型'
-    );
+    assert.equal(h.api.syncContextModelSelectionForTest().activeSessionModelKey, beforeSessionModel, '展开其他共享池绝不能修改当前会话模型');
 
-    const switchBtn = h.elements
-      .get('quota-accounts-list')
-      .querySelectorAll('button')
-      .find((b) => String(b.textContent).includes('切'));
+    const switchBtn = h.elements.get('quota-accounts-list').querySelectorAll('button').find((b) => String(b.textContent).includes('切'));
     assert.ok(switchBtn, '应渲染切换账号按钮');
     switchBtn.click();
     await h.flush();
@@ -1092,689 +914,484 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
 });
 
 test('第 3 项：自动切号总开关直提与校验、双维度状态反馈、失败恢复与 mutationSeq 防倒灌', async () => {
-  let saveShouldFail = false;
-  let releaseSlowAction = null;
-  let releaseSlowOverview = null;
-  const baseOverview = {
-    ok: true,
-    activeAccountEmail: 'a@example.com',
-    accounts: [
-      {
-        email: 'a@example.com',
-        maskedEmail: 'a***@example.com',
-        isActive: true,
-        hasRefreshToken: true
+    let saveShouldFail = false;
+    let releaseSlowAction = null;
+    let releaseSlowOverview = null;
+    const baseOverview = {
+      ok: true,
+      activeAccountEmail: 'a@example.com',
+      accounts: [
+        { email: 'a@example.com', maskedEmail: 'a***@example.com', isActive: true, hasRefreshToken: true },
+        { email: 'b@example.com', maskedEmail: 'b***@example.com', isActive: false, hasRefreshToken: true }
+      ],
+      autoSwitch: {
+        enabled: false,
+        poolKey: 'shared_gemini_main',
+        metricMode: 'remaining_pct',
+        windowKey: '5h',
+        thresholdPct: 20,
+        candidates: ['b@example.com']
       },
-      {
-        email: 'b@example.com',
-        maskedEmail: 'b***@example.com',
-        isActive: false,
-        hasRefreshToken: true
-      }
-    ],
-    autoSwitch: {
-      enabled: false,
-      poolKey: 'shared_gemini_main',
-      metricMode: 'remaining_pct',
-      windowKey: '5h',
-      thresholdPct: 20,
-      candidates: ['b@example.com']
-    },
-    autoSwitchStatus: { state: 'off', blockedReason: null }
-  };
-
-  const h = createBatch01Harness({
-    initialOverview: baseOverview,
-    initialLocalStorage: { ag_auto_quota_refresh_enabled: 'true' },
-    onAccountsAction: async (action, payload) => {
-      if (action === 'update_auto_switch') {
-        if (releaseSlowAction === 'wait') {
-          await new Promise((r) => {
-            releaseSlowAction = r;
-          });
-        }
-        if (saveShouldFail) {
-          return { ok: false, error: '网络超时写入失败' };
-        }
-        const curOv = h.getActiveOverview() || baseOverview;
-        const nextOv = {
-          ...baseOverview,
-          autoSwitch: { ...baseOverview.autoSwitch, ...(payload?.config || payload) },
-          ...curOv,
-          autoSwitch: { ...curOv.autoSwitch, ...(payload?.config || payload) },
-          autoSwitchStatus:
-            (payload?.config?.enabled ?? payload?.enabled)
-              ? { state: 'watching', blockedReason: null }
-              : { state: 'off', blockedReason: null }
-        };
-        h.setActiveOverview(nextOv);
-        return { ok: true, overview: nextOv };
-      }
-      return { ok: true, overview: h.getActiveOverview?.() || baseOverview };
-    }
-  });
-
-  try {
-    h.api.setAccountsOverviewForTest(baseOverview);
-    await h.flush();
-
-    const chk = h.elements.get('chk-auto-switch-enabled');
-    const th = h.elements.get('inp-auto-switch-threshold');
-    const saveStatus = h.elements.get('auto-switch-save-status');
-    assert.equal(
-      h.elements.get('quota-entry-autoswitch-pill'),
-      undefined,
-      '额度看板已移除底部多账号入口卡'
-    );
-    const quotaPill = h.elements.get('auto-switch-status-pill');
-
-    chk.checked = true;
-    chk.trigger('change');
-    await h.flush();
-    assert.equal(
-      h.api.getAccountsTabStateForTest().autoSwitchEnabled,
-      true,
-      '无未保存修改时总开关应直接提交启用'
-    );
-    assert.equal(quotaPill.textContent, '已开启 · 监控中');
-    assert.equal(h.elements.get('auto-switch-status-pill').textContent, '已开启 · 监控中');
-
-    saveShouldFail = true;
-    chk.checked = false;
-    chk.trigger('change');
-    await h.flush();
-    assert.equal(chk.checked, true, '直切保存失败必须恢复到最后确认值 true');
-    assert.match(saveStatus.textContent, /失败.*网络超时|网络超时/);
-
-    saveShouldFail = false;
-    chk.checked = false;
-    chk.trigger('change');
-    await h.flush();
-    assert.equal(h.api.getAccountsTabStateForTest().autoSwitchEnabled, false);
-
-    releaseSlowAction = 'wait';
-    const actionCallsBeforeRapid = h.accountsActionCalls.length;
-    chk.checked = true;
-    chk.trigger('change');
-    assert.equal(chk.disabled, true, '保存进行中必须置禁用态防止重复点击');
-    chk.checked = false;
-    chk.trigger('change');
-    assert.equal(
-      h.accountsActionCalls.length,
-      actionCallsBeforeRapid + 1,
-      '快速连续点击仅允许提交一次'
-    );
-    if (typeof releaseSlowAction === 'function') releaseSlowAction();
-    releaseSlowAction = null;
-    await h.flush();
-    assert.equal(chk.disabled, false);
-    assert.equal(chk.checked, true);
-
-    th.value = '25';
-    th.trigger('input');
-    assert.match(saveStatus.textContent, /未保存|待保存/);
-    assert.match(quotaPill.textContent, /待保存/);
-    assert.equal(h.api.getAccountsTabStateForTest().draftDirty, true);
-
-    saveShouldFail = true;
-    h.elements.get('btn-save-auto-switch').click();
-    await h.flush();
-    assert.match(saveStatus.textContent, /失败.*网络超时|网络超时/);
-    assert.equal(chk.checked, true, '保存失败不得把用户勾选草稿洗掉');
-    assert.equal(th.value, '25');
-    assert.equal(h.api.getAccountsTabStateForTest().draftDirty, true);
-
-    let slowOverviewFired = false;
-    h.sandbox.window.contextMeterAPI.getAccountsOverview = () => {
-      if (!slowOverviewFired) {
-        slowOverviewFired = true;
-        return new Promise((res) => {
-          releaseSlowOverview = res;
-        });
-      }
-      return Promise.resolve(h.getActiveOverview());
-    };
-    h.api.switchContextTabForTest('accounts');
-    saveShouldFail = false;
-    const seqBeforeSave = h.api.getAccountsTabStateForTest().mutationSeq;
-    h.elements.get('btn-save-auto-switch').click();
-    await h.flush();
-    const seqAfterSave = h.api.getAccountsTabStateForTest().mutationSeq;
-    assert.ok(seqAfterSave > seqBeforeSave, '保存成功必须递增 mutationSeq');
-    assert.equal(h.api.getAccountsTabStateForTest().autoSwitchEnabled, true);
-    assert.equal(quotaPill.textContent, '已开启 · 监控中');
-    assert.equal(h.api.getAccountsTabStateForTest().draftDirty, false);
-
-    if (releaseSlowOverview)
-      releaseSlowOverview({
-        ...baseOverview,
-        autoSwitch: { ...baseOverview.autoSwitch, enabled: false }
-      });
-    await h.flush();
-    assert.equal(
-      h.api.getAccountsTabStateForTest().autoSwitchEnabled,
-      true,
-      '旧 overview 晚到绝不得回滚已保存状态'
-    );
-    assert.equal(quotaPill.textContent, '已开启 · 监控中');
-
-    h.api.setAccountsOverviewForTest({
-      ...baseOverview,
-      autoSwitch: { ...baseOverview.autoSwitch, enabled: true, candidates: [] },
-      autoSwitchStatus: { state: 'no_candidates', blockedReason: 'no_candidates_configured' }
-    });
-    assert.equal(quotaPill.textContent, '已开启 · 受阻 · 缺少候选账号');
-    assert.match(h.elements.get('auto-switch-last-note').textContent, /候选账号/);
-
-    h.api.setAccountsOverviewForTest({
-      ...baseOverview,
-      autoSwitch: { ...baseOverview.autoSwitch, enabled: false, candidates: [] },
       autoSwitchStatus: { state: 'off', blockedReason: null }
-    });
-    chk.checked = true;
-    chk.trigger('change');
-    await h.flush();
-    assert.equal(chk.checked, false, '缺少备选账号时总开关直开必须恢复为 false 并提示');
-    assert.match(saveStatus.textContent, /备选账号/);
+    };
 
-    h.api.setAccountsOverviewForTest({
-      ...baseOverview,
-      autoSwitch: { ...baseOverview.autoSwitch, enabled: true, candidates: ['b@example.com'] },
-      autoSwitchStatus: { state: 'waiting_idle', blockedReason: 'live_mode_cannot_auto_restart' }
+    const h = createBatch01Harness({
+      initialOverview: baseOverview,
+      initialLocalStorage: { ag_auto_quota_refresh_enabled: 'true' },
+      onAccountsAction: async (action, payload) => {
+        if (action === 'update_auto_switch') {
+          if (releaseSlowAction === 'wait') {
+            await new Promise((r) => { releaseSlowAction = r; });
+          }
+          if (saveShouldFail) {
+            return { ok: false, error: '网络超时写入失败' };
+          }
+          const curOv = h.getActiveOverview() || baseOverview;
+          const nextOv = {
+            ...baseOverview,
+            autoSwitch: { ...baseOverview.autoSwitch, ...(payload?.config || payload) },
+            ...curOv,
+            autoSwitch: { ...curOv.autoSwitch, ...(payload?.config || payload) },
+            autoSwitchStatus: (payload?.config?.enabled ?? payload?.enabled) ? { state: 'watching', blockedReason: null } : { state: 'off', blockedReason: null }
+          };
+          h.setActiveOverview(nextOv);
+          return { ok: true, overview: nextOv };
+        }
+        return { ok: true, overview: h.getActiveOverview?.() || baseOverview };
+      }
     });
-    assert.equal(quotaPill.textContent, '已开启 · 等待当前生成完成');
-    assert.match(h.elements.get('auto-switch-last-note').textContent, /免改盘|重启/);
-  } finally {
-    h.api.dispose();
-  }
-});
 
-test('第 4 项：deriveTrustedAutoSwitchQuotaContext、countOpenHostWindows、可控时钟阈值评估、防误切与失败恢复', async () => {
-  const Module = require('node:module');
-  const sharedWc = {
-    id: 42,
-    getURL: () => 'http://127.0.0.1:43210/c/conv1',
-    isDestroyed: () => false
-  };
-  const fakeWin1 = { isDestroyed: () => false, webContents: sharedWc };
-  const fakeWin2Dup = { isDestroyed: () => false, webContents: sharedWc };
-  const fakeWin3 = {
-    isDestroyed: () => false,
-    webContents: {
-      id: 99,
-      getURL: () => 'http://127.0.0.1:43210/c/conv2',
-      isDestroyed: () => false
-    }
-  };
-  const fakeWinDestroyed = { isDestroyed: () => true, webContents: { id: 100 } };
-  const origLoad = Module._load;
-  Module._load = function (request, parent, isMain) {
-    if (request === './utils') {
-      return { getHubWindows: () => [fakeWin1, fakeWinDestroyed] };
-    }
-    if (request === 'electron') {
-      return {
-        BrowserWindow: { getAllWindows: () => [fakeWin1, fakeWin2Dup, fakeWin3] },
-        BaseWindow: { getAllWindows: () => [fakeWin3] }
+    try {
+      h.api.setAccountsOverviewForTest(baseOverview);
+      await h.flush();
+
+      const chk = h.elements.get('chk-auto-switch-enabled');
+      const th = h.elements.get('inp-auto-switch-threshold');
+      const saveStatus = h.elements.get('auto-switch-save-status');
+      assert.equal(h.elements.get('quota-entry-autoswitch-pill'), undefined, '额度看板已移除底部多账号入口卡');
+      const quotaPill = h.elements.get('auto-switch-status-pill');
+
+      chk.checked = true;
+      chk.trigger('change');
+      await h.flush();
+      assert.equal(h.api.getAccountsTabStateForTest().autoSwitchEnabled, true, '无未保存修改时总开关应直接提交启用');
+      assert.equal(quotaPill.textContent, '已开启 · 监控中');
+      assert.equal(h.elements.get('auto-switch-status-pill').textContent, '已开启 · 监控中');
+
+      saveShouldFail = true;
+      chk.checked = false;
+      chk.trigger('change');
+      await h.flush();
+      assert.equal(chk.checked, true, '直切保存失败必须恢复到最后确认值 true');
+      assert.match(saveStatus.textContent, /失败.*网络超时|网络超时/);
+
+      saveShouldFail = false;
+      chk.checked = false;
+      chk.trigger('change');
+      await h.flush();
+      assert.equal(h.api.getAccountsTabStateForTest().autoSwitchEnabled, false);
+
+      releaseSlowAction = 'wait';
+      const actionCallsBeforeRapid = h.accountsActionCalls.length;
+      chk.checked = true;
+      chk.trigger('change');
+      assert.equal(chk.disabled, true, '保存进行中必须置禁用态防止重复点击');
+      chk.checked = false;
+      chk.trigger('change');
+      assert.equal(h.accountsActionCalls.length, actionCallsBeforeRapid + 1, '快速连续点击仅允许提交一次');
+      if (typeof releaseSlowAction === 'function') releaseSlowAction();
+      releaseSlowAction = null;
+      await h.flush();
+      assert.equal(chk.disabled, false);
+      assert.equal(chk.checked, true);
+
+      th.value = '25';
+      th.trigger('input');
+      assert.match(saveStatus.textContent, /未保存|待保存/);
+      assert.match(quotaPill.textContent, /待保存/);
+      assert.equal(h.api.getAccountsTabStateForTest().draftDirty, true);
+
+      saveShouldFail = true;
+      h.elements.get('btn-save-auto-switch').click();
+      await h.flush();
+      assert.match(saveStatus.textContent, /失败.*网络超时|网络超时/);
+      assert.equal(chk.checked, true, '保存失败不得把用户勾选草稿洗掉');
+      assert.equal(th.value, '25');
+      assert.equal(h.api.getAccountsTabStateForTest().draftDirty, true);
+
+      let slowOverviewFired = false;
+      h.sandbox.window.contextMeterAPI.getAccountsOverview = () => {
+        if (!slowOverviewFired) {
+          slowOverviewFired = true;
+          return new Promise((res) => { releaseSlowOverview = res; });
+        }
+        return Promise.resolve(h.getActiveOverview());
       };
-    }
-    return origLoad.apply(this, arguments);
-  };
-  let winCount = 0;
-  try {
-    winCount = mainMod.countOpenHostWindows();
-  } finally {
-    Module._load = origLoad;
-  }
-  assert.equal(winCount, 2, '相同 webContents.id 窗口必须去重，有效宿主窗口应精确为 2');
+      h.api.switchContextTabForTest('accounts');
+      saveShouldFail = false;
+      const seqBeforeSave = h.api.getAccountsTabStateForTest().mutationSeq;
+      h.elements.get('btn-save-auto-switch').click();
+      await h.flush();
+      const seqAfterSave = h.api.getAccountsTabStateForTest().mutationSeq;
+      assert.ok(seqAfterSave > seqBeforeSave, '保存成功必须递增 mutationSeq');
+      assert.equal(h.api.getAccountsTabStateForTest().autoSwitchEnabled, true);
+      assert.equal(quotaPill.textContent, '已开启 · 监控中');
+      assert.equal(h.api.getAccountsTabStateForTest().draftDirty, false);
 
-  const freshSnap = {
-    ok: true,
-    email: 'a@example.com',
-    snapshot: {
-      syncState: 'fresh',
-      updatedAtMs: 100000,
-      pools: [{ poolKey: 'p1', buckets: [{ bucketId: '5h', windowKey: '5h', remainingPct: 12 }] }]
-    }
-  };
-  assert.equal(
-    accountsMod.deriveTrustedAutoSwitchQuotaContext({
-      res: freshSnap,
-      activeEmail: 'a@example.com',
-      nowMs: 110000
-    }).trusted,
-    true
-  );
-  assert.equal(
-    accountsMod.deriveTrustedAutoSwitchQuotaContext({
-      res: freshSnap,
-      activeEmail: 'a@example.com',
-      nowMs: 300000
-    }).syncState,
-    'stale'
-  );
-  assert.equal(
-    accountsMod.deriveTrustedAutoSwitchQuotaContext({
-      res: freshSnap,
-      activeEmail: 'b@example.com',
-      nowMs: 110000
-    }).syncState,
-    'account_mismatch'
-  );
-  assert.equal(
-    accountsMod.deriveTrustedAutoSwitchQuotaContext({
-      res: { ok: false, error: 'timeout' },
-      activeEmail: 'a@example.com',
-      nowMs: 110000
-    }).trusted,
-    false
-  );
+      if (releaseSlowOverview) releaseSlowOverview({ ...baseOverview, autoSwitch: { ...baseOverview.autoSwitch, enabled: false } });
+      await h.flush();
+      assert.equal(h.api.getAccountsTabStateForTest().autoSwitchEnabled, true, '旧 overview 晚到绝不得回滚已保存状态');
+      assert.equal(quotaPill.textContent, '已开启 · 监控中');
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-b01-'));
-  let activeCred = {
-    email: 'a@example.com',
-    accessToken: 'tok-a',
-    refreshToken: 'ref-a',
-    expiresAt: new Date(Date.now() + 3600000).toISOString()
-  };
-  let restartCalls = 0;
-  let forceRestartFailure = false;
-  const preCheckCalls = [];
+      h.api.setAccountsOverviewForTest({
+        ...baseOverview,
+        autoSwitch: { ...baseOverview.autoSwitch, enabled: true, candidates: [] },
+        autoSwitchStatus: { state: 'no_candidates', blockedReason: 'no_candidates_configured' }
+      });
+      assert.equal(quotaPill.textContent, '已开启 · 受阻 · 缺少候选账号');
+      assert.match(h.elements.get('auto-switch-last-note').textContent, /候选账号/);
 
-  const mockCredStore = {
-    getPaths: () => ({
-      desktopDbPath: '',
-      ideDbPath: '',
-      googleAccountsPath: '',
-      oauthCredsPath: ''
-    }),
-    readWindowsSystemCredential: () => null,
-    readMacKeychainCredential: () => null,
-    captureSnapshot: () => ({ ...activeCred }),
-    applyCredential: (cred) => {
-      activeCred = { ...cred };
-      return { ok: true };
-    },
-    restoreSnapshot: (snap) => {
-      activeCred = { ...snap };
-      return { ok: true };
-    }
-  };
+      h.api.setAccountsOverviewForTest({
+        ...baseOverview,
+        autoSwitch: { ...baseOverview.autoSwitch, enabled: false, candidates: [] },
+        autoSwitchStatus: { state: 'off', blockedReason: null }
+      });
+      chk.checked = true;
+      chk.trigger('change');
+      await h.flush();
+      assert.equal(chk.checked, false, '缺少备选账号时总开关直开必须恢复为 false 并提示');
+      assert.match(saveStatus.textContent, /备选账号/);
 
-  const mgr = accountsMod.createAccountsManager({
-    stateDir: tmpDir,
-    credentialStore: mockCredStore,
-    getHostUserStatus: async () => ({ email: activeCred.email }),
-    restartLanguageServers: async () => {
-      restartCalls++;
-      if (forceRestartFailure) return { ok: false, error: 'mock_restart_failed' };
-      return { ok: true };
+      h.api.setAccountsOverviewForTest({
+        ...baseOverview,
+        autoSwitch: { ...baseOverview.autoSwitch, enabled: true, candidates: ['b@example.com'] },
+        autoSwitchStatus: { state: 'waiting_idle', blockedReason: 'live_mode_cannot_auto_restart' }
+      });
+      assert.equal(quotaPill.textContent, '已开启 · 等待当前生成完成');
+      assert.match(h.elements.get('auto-switch-last-note').textContent, /免改盘|重启/);
+    } finally {
+      h.api.dispose();
     }
   });
 
-  try {
-    mgr.addAccountWithCredential({
+  test('第 4 项：deriveTrustedAutoSwitchQuotaContext、countOpenHostWindows、可控时钟阈值评估、防误切与失败恢复', async () => {
+    const Module = require('node:module');
+    const sharedWc = { id: 42, getURL: () => 'http://127.0.0.1:43210/c/conv1', isDestroyed: () => false };
+    const fakeWin1 = { isDestroyed: () => false, webContents: sharedWc };
+    const fakeWin2Dup = { isDestroyed: () => false, webContents: sharedWc };
+    const fakeWin3 = { isDestroyed: () => false, webContents: { id: 99, getURL: () => 'http://127.0.0.1:43210/c/conv2', isDestroyed: () => false } };
+    const fakeWinDestroyed = { isDestroyed: () => true, webContents: { id: 100 } };
+    const origLoad = Module._load;
+    Module._load = function (request, parent, isMain) {
+      if (request === './utils') {
+        return { getHubWindows: () => [fakeWin1, fakeWinDestroyed] };
+      }
+      if (request === 'electron') {
+        return {
+          BrowserWindow: { getAllWindows: () => [fakeWin1, fakeWin2Dup, fakeWin3] },
+          BaseWindow: { getAllWindows: () => [fakeWin3] }
+        };
+      }
+      return origLoad.apply(this, arguments);
+    };
+    let winCount = 0;
+    try {
+      winCount = mainMod.countOpenHostWindows();
+    } finally {
+      Module._load = origLoad;
+    }
+    assert.equal(winCount, 2, '相同 webContents.id 窗口必须去重，有效宿主窗口应精确为 2');
+
+    const freshSnap = {
+      ok: true,
+      email: 'a@example.com',
+      snapshot: {
+        syncState: 'fresh',
+        updatedAtMs: 100000,
+        pools: [{ poolKey: 'p1', buckets: [{ bucketId: '5h', windowKey: '5h', remainingPct: 12 }] }]
+      }
+    };
+    assert.equal(accountsMod.deriveTrustedAutoSwitchQuotaContext({ res: freshSnap, activeEmail: 'a@example.com', nowMs: 110000 }).trusted, true);
+    assert.equal(accountsMod.deriveTrustedAutoSwitchQuotaContext({ res: freshSnap, activeEmail: 'a@example.com', nowMs: 300000 }).syncState, 'stale');
+    assert.equal(accountsMod.deriveTrustedAutoSwitchQuotaContext({ res: freshSnap, activeEmail: 'b@example.com', nowMs: 110000 }).syncState, 'account_mismatch');
+    assert.equal(accountsMod.deriveTrustedAutoSwitchQuotaContext({ res: { ok: false, error: 'timeout' }, activeEmail: 'a@example.com', nowMs: 110000 }).trusted, false);
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-b01-'));
+    let activeCred = {
       email: 'a@example.com',
       accessToken: 'tok-a',
       refreshToken: 'ref-a',
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      setActive: true
-    });
-    mgr.addAccountWithCredential({
-      email: 'b@example.com',
-      accessToken: 'tok-b',
-      refreshToken: 'ref-b',
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      setActive: false
-    });
-    await mgr.updateAutoSwitchConfig({
-      enabled: true,
-      poolKey: 'shared_gemini_main',
-      metricMode: 'remaining_pct',
-      windowKey: '5h',
-      thresholdPct: 20,
-      debounceSec: 15,
-      cooldownSec: 600,
-      waitUntilIdle: true,
-      candidates: ['b@example.com']
+      expiresAt: new Date(Date.now() + 3600000).toISOString()
+    };
+    let restartCalls = 0;
+    let forceRestartFailure = false;
+    const preCheckCalls = [];
+
+    const mockCredStore = {
+      getPaths: () => ({ desktopDbPath: '', ideDbPath: '', googleAccountsPath: '', oauthCredsPath: '' }),
+      readWindowsSystemCredential: () => null,
+      readMacKeychainCredential: () => null,
+      captureSnapshot: () => ({ ...activeCred }),
+      applyCredential: (cred) => {
+        activeCred = { ...cred };
+        return { ok: true };
+      },
+      restoreSnapshot: (snap) => {
+        activeCred = { ...snap };
+        return { ok: true };
+      }
+    };
+
+    const mgr = accountsMod.createAccountsManager({
+      stateDir: tmpDir,
+      credentialStore: mockCredStore,
+      getHostUserStatus: async () => ({ email: activeCred.email }),
+      restartLanguageServers: async () => {
+        restartCalls++;
+        if (forceRestartFailure) return { ok: false, error: 'mock_restart_failed' };
+        return { ok: true };
+      }
     });
 
-    const makeSnapshot = (frac5h, extra = {}) => ({
-      syncState: 'fresh',
-      pools: [
-        {
+    try {
+      mgr.addAccountWithCredential({
+        email: 'a@example.com',
+        accessToken: 'tok-a',
+        refreshToken: 'ref-a',
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        setActive: true
+      });
+      mgr.addAccountWithCredential({
+        email: 'b@example.com',
+        accessToken: 'tok-b',
+        refreshToken: 'ref-b',
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        setActive: false
+      });
+      await mgr.updateAutoSwitchConfig({
+        enabled: true,
+        poolKey: 'shared_gemini_main',
+        metricMode: 'remaining_pct',
+        windowKey: '5h',
+        thresholdPct: 20,
+        debounceSec: 15,
+        cooldownSec: 600,
+        waitUntilIdle: true,
+        candidates: ['b@example.com']
+      });
+
+      const makeSnapshot = (frac5h, extra = {}) => ({
+        syncState: 'fresh',
+        pools: [{
           poolKey: 'shared_gemini_main',
           title: 'Gemini',
           remainingFraction: frac5h,
           primaryBucket: { windowKey: '5h', windowShort: '5h', remainingFraction: frac5h },
-          buckets: [
-            {
-              bucketId: 'b5h',
-              windowKey: '5h',
-              windowShort: '5h',
-              remainingFraction: frac5h,
-              isResetPassed: Boolean(extra.resetPassed)
-            }
-          ]
+          buckets: [{
+            bucketId: 'b5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: frac5h,
+            isResetPassed: Boolean(extra.resetPassed)
+          }]
+        }]
+      });
+
+      await mgr.refreshAccountQuota('b@example.com', { mockQuotaSnapshot: makeSnapshot(0.85), nowMs: 90000 });
+      await mgr.refreshAccountQuota('a@example.com', { mockQuotaSnapshot: makeSnapshot(0.45), nowMs: 95000 });
+
+      let r = await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: makeSnapshot(0.45), syncState: 'fresh', nowMs: 100000 });
+      assert.equal(r.action, 'ok_above_threshold');
+      assert.equal(restartCalls, 0);
+
+      r = await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: makeSnapshot(0.05, { resetPassed: true }), syncState: 'fresh', nowMs: 110000 });
+      assert.equal(r.action, 'blocked');
+      assert.equal(r.reason, 'target_window_reset_passed');
+
+      await mgr.updateAutoSwitchConfig({ debounceSec: 0 });
+      r = await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: makeSnapshot(0.05), syncState: 'fresh', hasUnsavedDraft: true, nowMs: 120000 });
+      assert.equal(r.action, 'waiting_idle');
+      assert.equal(r.reason, 'unsaved_draft_present');
+
+      r = await mgr.evaluateAutoSwitch({
+        activeEmail: 'a@example.com',
+        activeSnapshot: makeSnapshot(0.05),
+        syncState: 'fresh',
+        openWindowCount: 2,
+        requiresClientRestart: true,
+        blockedRestartReason: 'multi_window_open',
+        nowMs: 130000
+      });
+      assert.equal(r.action, 'blocked');
+      assert.equal(r.reason, 'multi_window_open');
+
+      await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: makeSnapshot(0.45), syncState: 'fresh', nowMs: 135000 });
+      await mgr.updateAutoSwitchConfig({ debounceSec: 10 });
+      r = await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: makeSnapshot(0.10), syncState: 'fresh', isGenerating: true, openWindowCount: 1, nowMs: 140000 });
+      assert.equal(r.action, 'pending_debounce');
+      r = await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: makeSnapshot(0.10), syncState: 'fresh', isGenerating: true, openWindowCount: 1, nowMs: 155000 });
+      assert.equal(r.action, 'waiting_idle');
+      assert.equal(r.reason, 'generation_in_progress');
+
+      await mgr.updateAutoSwitchConfig({ debounceSec: 0 });
+      r = await mgr.evaluateAutoSwitch({
+        activeEmail: 'a@example.com',
+        activeSnapshot: makeSnapshot(0.08),
+        syncState: 'fresh',
+        isGenerating: false,
+        openWindowCount: 1,
+        skipTokenRefresh: true,
+        nowMs: 160000,
+        preCommitCheck: ({ phase }) => {
+          preCheckCalls.push(phase);
+          return phase === 'before_credential_write' ? { ok: false, deferred: true, reason: 'became_busy_before_write' } : { ok: true };
         }
-      ]
-    });
+      });
+      assert.equal(r.action, 'waiting_idle');
+      assert.equal(activeCred.email, 'a@example.com', 'before_credential_write 拦截时凭据绝不能被改写');
 
-    await mgr.refreshAccountQuota('b@example.com', {
-      mockQuotaSnapshot: makeSnapshot(0.85),
-      nowMs: 90000
-    });
-    await mgr.refreshAccountQuota('a@example.com', {
-      mockQuotaSnapshot: makeSnapshot(0.45),
-      nowMs: 95000
-    });
+      r = await mgr.evaluateAutoSwitch({
+        activeEmail: 'a@example.com',
+        activeSnapshot: makeSnapshot(0.08),
+        syncState: 'fresh',
+        isGenerating: false,
+        openWindowCount: 1,
+        skipTokenRefresh: true,
+        requiresClientRestart: true,
+        restartClient: async () => {
+          restartCalls++;
+          if (forceRestartFailure) return { ok: false, error: 'mock_restart_failed' };
+          return { ok: true, restartPending: true };
+        },
+        nowMs: 170000,
+        preCommitCheck: ({ phase }) => {
+          preCheckCalls.push(phase);
+          return phase === 'before_restart' ? { ok: false, deferred: true, reason: 'window_became_busy_before_restart' } : { ok: true };
+        }
+      });
+      assert.equal(r.action, 'waiting_idle');
+      assert.equal(activeCred.email, 'a@example.com', 'before_restart 动态中止必须把写出的凭据恢复回 a@example.com');
+      assert.equal(restartCalls, 0);
 
-    let r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.45),
-      syncState: 'fresh',
-      nowMs: 100000
-    });
-    assert.equal(r.action, 'ok_above_threshold');
-    assert.equal(restartCalls, 0);
+      r = await mgr.evaluateAutoSwitch({
+        activeEmail: 'a@example.com',
+        activeSnapshot: makeSnapshot(0.08),
+        syncState: 'fresh',
+        isGenerating: false,
+        openWindowCount: 1,
+        skipTokenRefresh: true,
+        nowMs: 180000,
+        preCommitCheck: () => ({ ok: true })
+      });
+      assert.equal(r.action, 'switched');
+      assert.equal(activeCred.email, 'b@example.com');
+      assert.equal(restartCalls, 1);
 
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.05, { resetPassed: true }),
-      syncState: 'fresh',
-      nowMs: 110000
-    });
-    assert.equal(r.action, 'blocked');
-    assert.equal(r.reason, 'target_window_reset_passed');
+      r = await mgr.evaluateAutoSwitch({ activeEmail: 'b@example.com', activeSnapshot: makeSnapshot(0.08), syncState: 'fresh', isGenerating: false, openWindowCount: 1, nowMs: 181000 });
+      assert.equal(r.action, 'cooldown');
+      assert.equal(restartCalls, 1);
 
-    await mgr.updateAutoSwitchConfig({ debounceSec: 0 });
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.05),
-      syncState: 'fresh',
-      hasUnsavedDraft: true,
-      nowMs: 120000
-    });
-    assert.equal(r.action, 'waiting_idle');
-    assert.equal(r.reason, 'unsaved_draft_present');
+      await mgr.updateAutoSwitchConfig({ candidates: ['a@example.com'], enabled: true, debounceSec: 0 });
+      r = await mgr.evaluateAutoSwitch({
+        activeEmail: 'b@example.com',
+        activeSnapshot: makeSnapshot(0.05),
+        syncState: 'fresh',
+        isGenerating: false,
+        openWindowCount: 1,
+        skipTokenRefresh: true,
+        skipCandidateRefresh: true,
+        directBackupAccountQuotaQueryEnabled: true,
+        requiresClientRestart: true,
+        nowMs: 900000
+      });
+      assert.equal(r.action, 'all_candidates_exhausted', '候选账号快照过期时必须阻止切号');
 
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.05),
-      syncState: 'fresh',
-      openWindowCount: 2,
-      requiresClientRestart: true,
-      blockedRestartReason: 'multi_window_open',
-      nowMs: 130000
-    });
-    assert.equal(r.action, 'blocked');
-    assert.equal(r.reason, 'multi_window_open');
+      await mgr.refreshAccountQuota('a@example.com', { mockQuotaSnapshot: makeSnapshot(0.92), nowMs: 895000 });
+      forceRestartFailure = true;
+      r = await mgr.evaluateAutoSwitch({
+        activeEmail: 'b@example.com',
+        activeSnapshot: makeSnapshot(0.05),
+        syncState: 'fresh',
+        isGenerating: false,
+        openWindowCount: 1,
+        skipTokenRefresh: true,
+        requiresClientRestart: true,
+        restartClient: async () => ({ ok: false, error: 'mock_restart_failed' }),
+        nowMs: 900000
+      });
+      assert.equal(r.ok, false);
+      assert.equal(r.action, 'switch_failed_halted');
+      assert.equal(activeCred.email, 'b@example.com', '重启硬失败必须回滚到切前账号 b@example.com');
+      assert.equal(mgr.getOverviewState().autoSwitch.enabled, false, '重启硬失败后自动切号开关必须安全降级关闭');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 
-    await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.45),
-      syncState: 'fresh',
-      nowMs: 135000
-    });
-    await mgr.updateAutoSwitchConfig({ debounceSec: 10 });
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.1),
-      syncState: 'fresh',
-      isGenerating: true,
-      openWindowCount: 1,
-      nowMs: 140000
-    });
-    assert.equal(r.action, 'pending_debounce');
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.1),
-      syncState: 'fresh',
-      isGenerating: true,
-      openWindowCount: 1,
-      nowMs: 155000
-    });
-    assert.equal(r.action, 'waiting_idle');
-    assert.equal(r.reason, 'generation_in_progress');
+  test('第 5 项：窗口拖动防吞区域、双向客户端语言切换保留品牌、与宿主强调色开关绑定', async () => {
+    const CSS_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
+    assert.doesNotMatch(RENDERER_SOURCE, /#ag-context-meter-radial-host[^}]*-webkit-app-region:\s*no-drag/i, 'radialHost 外壳禁止带 no-drag');
+    assert.match(CSS_SOURCE, /\.ctx-radial-orb:not\(\[hidden\]\)[\s\S]*?-webkit-app-region:\s*no-drag/);
+    assert.match(RENDERER_SOURCE, /#ag-context-meter\[hidden\][\s\S]*?pointer-events:\s*none\s*!important/);
+    assert.match(CSS_SOURCE, /--ag-host-accent,\s*var\(--primary,\s*#3274f6\)/);
 
-    await mgr.updateAutoSwitchConfig({ debounceSec: 0 });
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.08),
-      syncState: 'fresh',
-      isGenerating: false,
-      openWindowCount: 1,
-      skipTokenRefresh: true,
-      nowMs: 160000,
-      preCommitCheck: ({ phase }) => {
-        preCheckCalls.push(phase);
-        return phase === 'before_credential_write'
-          ? { ok: false, deferred: true, reason: 'became_busy_before_write' }
-          : { ok: true };
-      }
-    });
-    assert.equal(r.action, 'waiting_idle');
-    assert.equal(
-      activeCred.email,
-      'a@example.com',
-      'before_credential_write 拦截时凭据绝不能被改写'
-    );
+    const modConfigMod = require('../lib/modules-config');
+    const tmpCfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-lang-cfg-'));
+    const tmpCfg = path.join(tmpCfgDir, 'modules.json');
+    try {
+      const baseCfg = JSON.parse(JSON.stringify(modConfigMod.DEFAULT_CONFIG));
+      baseCfg.modules.chinese = { enabled: false, language: 'en', brandTitle: 'translated' };
+      modConfigMod.saveModulesConfig(baseCfg, { configPath: tmpCfg });
+      assert.equal(fs.existsSync(tmpCfg), true, 'configPath 必须真实写入临时文件而非主力目录');
 
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.08),
-      syncState: 'fresh',
-      isGenerating: false,
-      openWindowCount: 1,
-      skipTokenRefresh: true,
-      requiresClientRestart: true,
-      restartClient: async () => {
-        restartCalls++;
-        if (forceRestartFailure) return { ok: false, error: 'mock_restart_failed' };
-        return { ok: true, restartPending: true };
-      },
-      nowMs: 170000,
-      preCommitCheck: ({ phase }) => {
-        preCheckCalls.push(phase);
-        return phase === 'before_restart'
-          ? { ok: false, deferred: true, reason: 'window_became_busy_before_restart' }
-          : { ok: true };
-      }
-    });
-    assert.equal(r.action, 'waiting_idle');
-    assert.equal(
-      activeCred.email,
-      'a@example.com',
-      'before_restart 动态中止必须把写出的凭据恢复回 a@example.com'
-    );
-    assert.equal(restartCalls, 0);
+      const c1 = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
+      c1.modules.chinese.enabled = true;
+      c1.modules.chinese.language = 'zh-CN';
+      modConfigMod.saveModulesConfig(c1, { configPath: tmpCfg });
+      const readZh = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
+      assert.equal(readZh.modules.chinese.enabled, true);
+      assert.equal(readZh.modules.chinese.language, 'zh-CN');
+      assert.equal(readZh.modules.chinese.brandTitle, 'translated');
 
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'a@example.com',
-      activeSnapshot: makeSnapshot(0.08),
-      syncState: 'fresh',
-      isGenerating: false,
-      openWindowCount: 1,
-      skipTokenRefresh: true,
-      nowMs: 180000,
-      preCommitCheck: () => ({ ok: true })
-    });
-    assert.equal(r.action, 'switched');
-    assert.equal(activeCred.email, 'b@example.com');
-    assert.equal(restartCalls, 1);
+      readZh.modules.chinese.enabled = false;
+      readZh.modules.chinese.language = 'en';
+      modConfigMod.saveModulesConfig(readZh, { configPath: tmpCfg });
+      const backToEn = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
+      assert.equal(backToEn.modules.chinese.enabled, false);
+      assert.equal(backToEn.modules.chinese.language, 'en');
+      assert.equal(backToEn.modules.chinese.brandTitle, 'translated', '切回原生英文必须保留品牌偏好');
 
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'b@example.com',
-      activeSnapshot: makeSnapshot(0.08),
-      syncState: 'fresh',
-      isGenerating: false,
-      openWindowCount: 1,
-      nowMs: 181000
-    });
-    assert.equal(r.action, 'cooldown');
-    assert.equal(restartCalls, 1);
+      const meterMainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
+      assert.doesNotMatch(meterMainSrc, /!targetEnable[\s\S]{0,160}brandTitle\s*=\s*['"]english['"]/, 'meter-main 切回英文不得重置 brandTitle');
+    } finally {
+      fs.rmSync(tmpCfgDir, { recursive: true, force: true });
+    }
+  });
 
-    await mgr.updateAutoSwitchConfig({
-      candidates: ['a@example.com'],
-      enabled: true,
-      debounceSec: 0
-    });
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'b@example.com',
-      activeSnapshot: makeSnapshot(0.05),
-      syncState: 'fresh',
-      isGenerating: false,
-      openWindowCount: 1,
-      skipTokenRefresh: true,
-      skipCandidateRefresh: true,
-      directBackupAccountQuotaQueryEnabled: true,
-      requiresClientRestart: true,
-      nowMs: 900000
-    });
-    assert.equal(r.action, 'all_candidates_exhausted', '候选账号快照过期时必须阻止切号');
-
-    await mgr.refreshAccountQuota('a@example.com', {
-      mockQuotaSnapshot: makeSnapshot(0.92),
-      nowMs: 895000
-    });
-    forceRestartFailure = true;
-    r = await mgr.evaluateAutoSwitch({
-      activeEmail: 'b@example.com',
-      activeSnapshot: makeSnapshot(0.05),
-      syncState: 'fresh',
-      isGenerating: false,
-      openWindowCount: 1,
-      skipTokenRefresh: true,
-      requiresClientRestart: true,
-      restartClient: async () => ({ ok: false, error: 'mock_restart_failed' }),
-      nowMs: 900000
-    });
-    assert.equal(r.ok, false);
-    assert.equal(r.action, 'switch_failed_halted');
-    assert.equal(activeCred.email, 'b@example.com', '重启硬失败必须回滚到切前账号 b@example.com');
-    assert.equal(
-      mgr.getOverviewState().autoSwitch.enabled,
-      false,
-      '重启硬失败后自动切号开关必须安全降级关闭'
-    );
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
-test('第 5 项：窗口拖动防吞区域、双向客户端语言切换保留品牌、与宿主强调色开关绑定', async () => {
-  const CSS_SOURCE = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
-    'utf8'
-  );
-  assert.doesNotMatch(
-    RENDERER_SOURCE,
-    /#ag-context-meter-radial-host[^}]*-webkit-app-region:\s*no-drag/i,
-    'radialHost 外壳禁止带 no-drag'
-  );
-  assert.match(
-    CSS_SOURCE,
-    /\.ctx-radial-orb:not\(\[hidden\]\)[\s\S]*?-webkit-app-region:\s*no-drag/
-  );
-  assert.match(
-    RENDERER_SOURCE,
-    /#ag-context-meter\[hidden\][\s\S]*?pointer-events:\s*none\s*!important/
-  );
-  assert.match(CSS_SOURCE, /--ag-host-accent,\s*var\(--primary,\s*#3274f6\)/);
-
-  const modConfigMod = require('../lib/modules-config');
-  const tmpCfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-lang-cfg-'));
-  const tmpCfg = path.join(tmpCfgDir, 'modules.json');
-  try {
-    const baseCfg = JSON.parse(JSON.stringify(modConfigMod.DEFAULT_CONFIG));
-    baseCfg.modules.chinese = { enabled: false, language: 'en', brandTitle: 'translated' };
-    modConfigMod.saveModulesConfig(baseCfg, { configPath: tmpCfg });
-    assert.equal(fs.existsSync(tmpCfg), true, 'configPath 必须真实写入临时文件而非主力目录');
-
-    const c1 = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
-    c1.modules.chinese.enabled = true;
-    c1.modules.chinese.language = 'zh-CN';
-    modConfigMod.saveModulesConfig(c1, { configPath: tmpCfg });
-    const readZh = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
-    assert.equal(readZh.modules.chinese.enabled, true);
-    assert.equal(readZh.modules.chinese.language, 'zh-CN');
-    assert.equal(readZh.modules.chinese.brandTitle, 'translated');
-
-    readZh.modules.chinese.enabled = false;
-    readZh.modules.chinese.language = 'en';
-    modConfigMod.saveModulesConfig(readZh, { configPath: tmpCfg });
-    const backToEn = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
-    assert.equal(backToEn.modules.chinese.enabled, false);
-    assert.equal(backToEn.modules.chinese.language, 'en');
-    assert.equal(backToEn.modules.chinese.brandTitle, 'translated', '切回原生英文必须保留品牌偏好');
-
-    const meterMainSrc = fs.readFileSync(
-      path.join(__dirname, '..', 'lib', 'meter-main.js'),
-      'utf8'
-    );
-    assert.doesNotMatch(
-      meterMainSrc,
-      /!targetEnable[\s\S]{0,160}brandTitle\s*=\s*['"]english['"]/,
-      'meter-main 切回英文不得重置 brandTitle'
-    );
-  } finally {
-    fs.rmSync(tmpCfgDir, { recursive: true, force: true });
-  }
-});
-
-test('不带括号校验：本次新增与修改的所有三语 i18n 文案及新增 HTML 文本不得出现中英文括号', () => {
-  const newKeys = [
-    'tab.accounts',
-    'accounts.editRulesBtn',
-    'accounts.status.unsaved',
-    'accounts.status.saving',
-    'accounts.status.save_failed',
-    'accounts.status.no_candidates',
-    'accounts.status.watching',
-    'accounts.status.waiting_idle',
-    'accounts.status.error',
-    'accounts.blockedReason.no_candidates',
-    'accounts.blockedReason.unsaved_draft',
-    'accounts.blockedReason.reset_passed',
-    'accounts.blockedReason.account_mismatch',
-    'accounts.thresholdLabel',
-    'accounts.manageBtn',
-    'accounts.entryRuleUnsaved',
-    'accounts.loadErrorSummary',
-    'accounts.toggleNeedSaveDraft',
-    'accounts.toggleNeedCandidates',
-    'accountsTab.switchTitle',
-    'accountsTab.autoSwitchTitle',
-    'accountsTab.poolsTitle',
-    'accountsTab.mainPoolLabel',
-    'accountsTab.poolsBrowseHint',
-    'accountsTab.compareMovedHint',
-    'accountsTab.openPoolsBtn',
-    'accountsTab.openQuotaBoardBtn',
-    'accountsTab.noPermissionBanner',
-    'settings.fallback.title',
-    'settings.fallback.defaultReason',
-    'settings.fallback.retryHost',
-    'settings.fallback.noHostModal',
-    'settings.fallback.standaloneBrowser',
-    'settings.clientLang.applyRestart',
-    'mod.zh.submitting',
-    'mod.zh.readbackMismatch',
-    'prefs.saving',
-    'prefs.stateOn',
-    'prefs.stateOff',
-    'prefs.toggleFailed',
-    'quota.refresh.cached',
-    'quota.refresh.fallbackTip',
-    'quota.fallback.banner',
-    'quota.fallback.noDataBanner'
-  ];
-  for (const key of newKeys) {
-    const m = I18N_SOURCE.match(new RegExp(`'${key.replace(/\./g, '\\.')}'\\s*:\\s*\\{[^\\n]+\\}`));
-    assert.ok(m, `必须存在词条 ${key}`);
-    assert.doesNotMatch(m[0], /[（）()]/, `三语词条 ${key} 禁止出现中英文括号`);
-  }
-});
+  test('不带括号校验：本次新增与修改的所有三语 i18n 文案及新增 HTML 文本不得出现中英文括号', () => {
+    const newKeys = [
+      'tab.accounts', 'accounts.editRulesBtn', 'accounts.status.unsaved',
+      'accounts.status.saving', 'accounts.status.save_failed', 'accounts.status.no_candidates',
+      'accounts.status.watching', 'accounts.status.waiting_idle', 'accounts.status.error',
+      'accounts.blockedReason.no_candidates', 'accounts.blockedReason.unsaved_draft',
+      'accounts.blockedReason.reset_passed', 'accounts.blockedReason.account_mismatch',
+      'accounts.thresholdLabel', 'accounts.manageBtn', 'accounts.entryRuleUnsaved',
+      'accounts.loadErrorSummary', 'accounts.toggleNeedSaveDraft', 'accounts.toggleNeedCandidates',
+      'accountsTab.switchTitle', 'accountsTab.autoSwitchTitle', 'accountsTab.poolsTitle',
+      'accountsTab.mainPoolLabel', 'accountsTab.poolsBrowseHint', 'accountsTab.compareMovedHint',
+      'accountsTab.openPoolsBtn', 'accountsTab.openQuotaBoardBtn', 'accountsTab.noPermissionBanner',
+      'settings.fallback.title', 'settings.fallback.defaultReason', 'settings.fallback.retryHost',
+      'settings.fallback.noHostModal', 'settings.fallback.standaloneBrowser',
+      'settings.clientLang.applyRestart', 'mod.zh.submitting', 'mod.zh.readbackMismatch',
+      'prefs.saving', 'prefs.stateOn', 'prefs.stateOff', 'prefs.toggleFailed',
+      'quota.refresh.cached', 'quota.refresh.fallbackTip', 'quota.fallback.banner', 'quota.fallback.noDataBanner'
+    ];
+    for (const key of newKeys) {
+      const m = I18N_SOURCE.match(new RegExp(`'${key.replace(/\./g, '\\.')}'\\s*:\\s*\\{[^\\n]+\\}`));
+      assert.ok(m, `必须存在词条 ${key}`);
+      assert.doesNotMatch(m[0], /[（）()]/, `三语词条 ${key} 禁止出现中英文括号`);
+    }
+  });
 
 test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节点重绑、Windows独立菜单栏拖拽、dialog重启弹窗、无noticeId历史事件与跨冷启动零重播', async () => {
   const h = createBatch01Harness();
@@ -1798,9 +1415,7 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
       wrap.className = 'relative group/nav-item mx-2';
       const btn = h.makeNode('button');
       btn.setAttribute('data-testid', `settings-nav-item-${name}`);
-      btn.className = active
-        ? 'flex items-center w-full bg-sidebar-secondary'
-        : 'flex items-center w-full hover:bg-sidebar-muted';
+      btn.className = active ? 'flex items-center w-full bg-sidebar-secondary' : 'flex items-center w-full hover:bg-sidebar-muted';
       btn.textContent = name;
       wrap.appendChild(btn);
       return { wrap, btn };
@@ -1835,37 +1450,17 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
     h.api.syncHostSettingsForTest();
     const firstNavBtn = h.docElements.get('ag-cm-host-settings-nav');
     assert.ok(firstNavBtn && firstNavBtn !== staleBtn, '必须替换未绑定当前控制器的遗留僵尸按钮');
-    assert.equal(
-      firstNavBtn.parentElement.getAttribute('data-ag-hs-nav-wrapper'),
-      'true',
-      'VX 模式下应以同构 wrapper 挂入 navList'
-    );
-    assert.equal(
-      firstNavBtn.parentElement.parentElement,
-      groupGeneral,
-      'wrapper 必须是 navList 直接子项'
-    );
-    assert.equal(
-      itemBrowser.wrap.nextElementSibling,
-      firstNavBtn.parentElement,
-      '必须紧跟在 Browser wrapper 之后而非塞进 Browser wrapper 内部'
-    );
+    assert.equal(firstNavBtn.parentElement.getAttribute('data-ag-hs-nav-wrapper'), 'true', 'VX 模式下应以同构 wrapper 挂入 navList');
+    assert.equal(firstNavBtn.parentElement.parentElement, groupGeneral, 'wrapper 必须是 navList 直接子项');
+    assert.equal(itemBrowser.wrap.nextElementSibling, firstNavBtn.parentElement, '必须紧跟在 Browser wrapper 之后而非塞进 Browser wrapper 内部');
 
     h.api.syncHostSettingsForTest();
     h.api.syncHostSettingsForTest();
-    assert.equal(
-      h.docElements.get('ag-cm-host-settings-nav'),
-      firstNavBtn,
-      '多次 syncModalMount 不得销毁重建导航按钮'
-    );
+    assert.equal(h.docElements.get('ag-cm-host-settings-nav'), firstNavBtn, '多次 syncModalMount 不得销毁重建导航按钮');
 
     firstNavBtn.click();
     await h.flush();
-    assert.equal(
-      h.api.getHostSettingsStateForTest().selected,
-      true,
-      '一次点击必须立即选中 Context Meter'
-    );
+    assert.equal(h.api.getHostSettingsStateForTest().selected, true, '一次点击必须立即选中 Context Meter');
     assert.equal(nativeGeneral.hidden, true, '激活后必须隐藏原生 General 内容');
     assert.equal(firstNavBtn.getAttribute('data-active'), 'true');
 
@@ -1893,24 +1488,11 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
     h.api.syncWindowControlsOverlayForTest();
     const fixStyle = h.docElements.get('ag-topbar-host-fix');
     assert.ok(fixStyle, '必须存在 #ag-topbar-host-fix 样式节点');
-    assert.match(
-      fixStyle.textContent,
-      /\[data-testid="title-menu-bar"\][\s\S]*?-webkit-app-region:\s*drag/
-    );
-    assert.match(
-      fixStyle.textContent,
-      /\[class\*="@container\/titlebar"\]:not\(\[style\*="cursor: grab"\]\)/
-    );
-    assert.match(
-      fixStyle.textContent,
-      /\[data-testid="title-menu-bar"\] \[data-testid="title-menu-bar-item"\]/
-    );
+    assert.match(fixStyle.textContent, /\[data-testid="title-menu-bar"\][\s\S]*?-webkit-app-region:\s*drag/);
+    assert.match(fixStyle.textContent, /\[class\*="@container\/titlebar"\]:not\(\[style\*="cursor: grab"\]\)/);
+    assert.match(fixStyle.textContent, /\[data-testid="title-menu-bar"\] \[data-testid="title-menu-bar-item"\]/);
 
-    assert.match(
-      TPL_SOURCE,
-      /<dialog\s+id="global-restart-modal"/,
-      'global-restart-modal 必须使用原生 <dialog> 元素'
-    );
+    assert.match(TPL_SOURCE, /<dialog\s+id="global-restart-modal"/, 'global-restart-modal 必须使用原生 <dialog> 元素');
   } finally {
     h.api.dispose();
   }
@@ -1924,14 +1506,7 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
         'a@example.com': { email: 'a@example.com', credential: { refreshToken: 'rA' } },
         'b@example.com': { email: 'b@example.com', credential: { refreshToken: 'rB' } }
       },
-      autoSwitch: {
-        enabled: true,
-        poolKey: 'shared_gemini_main',
-        windowKey: '5h',
-        metricMode: 'remaining_pct',
-        thresholdPct: 10,
-        candidates: ['a@example.com']
-      },
+      autoSwitch: { enabled: true, poolKey: 'shared_gemini_main', windowKey: '5h', metricMode: 'remaining_pct', thresholdPct: 10, candidates: ['a@example.com'] },
       autoSwitchStatus: {
         state: 'watching',
         lastSwitchAtMs: 1795570170000,
@@ -1951,24 +1526,12 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
       accountSessions: [],
       lastDiagnostics: []
     };
-    fs.writeFileSync(
-      path.join(tmpDir, 'accounts_v1.json'),
-      JSON.stringify(legacyStore, null, 2),
-      'utf8'
-    );
+    fs.writeFileSync(path.join(tmpDir, 'accounts_v1.json'), JSON.stringify(legacyStore, null, 2), 'utf8');
 
     const mgr = accountsMod.createAccountsManager({ stateDir: tmpDir });
     const legacyOv = mgr.getOverviewState();
-    assert.equal(
-      legacyOv.autoSwitchStatus.lastResult.isLegacyNotice,
-      true,
-      '缺 noticeId 的历史成功记录必须识别为历史旧事件'
-    );
-    assert.equal(
-      legacyOv.autoSwitchStatus.lastResult.noticeConsumed,
-      true,
-      '缺 noticeId 的历史成功记录必须视为已消费零回放'
-    );
+    assert.equal(legacyOv.autoSwitchStatus.lastResult.isLegacyNotice, true, '缺 noticeId 的历史成功记录必须识别为历史旧事件');
+    assert.equal(legacyOv.autoSwitchStatus.lastResult.noticeConsumed, true, '缺 noticeId 的历史成功记录必须视为已消费零回放');
     assert.ok(legacyOv.autoSwitchStatus.lastResult.message, '历史记录本身仍保留可查阅');
 
     const h1 = createBatch01Harness({ initialOverview: legacyOv });
@@ -1976,11 +1539,7 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
       h1.api.setAccountsOverviewForTest(legacyOv);
       await h1.flush();
       const noticeStateLegacy = h1.api.getAutoSwitchNoticeStateForTest?.();
-      assert.equal(
-        Boolean(noticeStateLegacy?.visible),
-        false,
-        '缺 noticeId 的历史事件冷启动不得弹出成功提示'
-      );
+      assert.equal(Boolean(noticeStateLegacy?.visible), false, '缺 noticeId 的历史事件冷启动不得弹出成功提示');
     } finally {
       h1.api.dispose();
     }
@@ -1990,11 +1549,7 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
       noticeId: 'as_new_event_20261125_01',
       noticeConsumedAtMs: null
     };
-    fs.writeFileSync(
-      path.join(tmpDir, 'accounts_v1.json'),
-      JSON.stringify(legacyStore, null, 2),
-      'utf8'
-    );
+    fs.writeFileSync(path.join(tmpDir, 'accounts_v1.json'), JSON.stringify(legacyStore, null, 2), 'utf8');
     const freshOv = mgr.getOverviewState();
     assert.equal(freshOv.autoSwitchStatus.lastResult.noticeConsumed, false);
 
@@ -2004,28 +1559,18 @@ test('v0.9.3 实机返工回归：2.35.1 VX外层包装导航零重建与旧节�
     });
     assert.equal(ackRes.ok, true);
     assert.equal(ackRes.consumed, true);
-    assert.ok(
-      ackRes.overview.autoSwitchStatus.consumedNoticeIds.includes('as_new_event_20261125_01')
-    );
+    assert.ok(ackRes.overview.autoSwitchStatus.consumedNoticeIds.includes('as_new_event_20261125_01'));
     assert.equal(ackRes.overview.autoSwitchStatus.lastResult.noticeConsumed, true);
 
     const mgrAfterRestart = accountsMod.createAccountsManager({ stateDir: tmpDir });
     const restartedOv = mgrAfterRestart.getOverviewState();
-    assert.equal(
-      restartedOv.autoSwitchStatus.lastResult.noticeConsumed,
-      true,
-      '跨冷启动后磁盘仍保持已消费状态'
-    );
+    assert.equal(restartedOv.autoSwitchStatus.lastResult.noticeConsumed, true, '跨冷启动后磁盘仍保持已消费状态');
     const h2 = createBatch01Harness({ initialOverview: restartedOv });
     try {
       h2.api.setAccountsOverviewForTest(restartedOv);
       await h2.flush();
       const noticeStateRestart = h2.api.getAutoSwitchNoticeStateForTest?.();
-      assert.equal(
-        Boolean(noticeStateRestart?.visible),
-        false,
-        '跨冷启动换随机端口清空 localStorage 后绝不得重播旧成功提示'
-      );
+      assert.equal(Boolean(noticeStateRestart?.visible), false, '跨冷启动换随机端口清空 localStorage 后绝不得重播旧成功提示');
     } finally {
       h2.api.dispose();
     }

@@ -8,9 +8,7 @@ const path = require('node:path');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const AGOrbPositioning = require(path.join(ROOT_DIR, 'src/renderer/orb-positioning.js'));
-const AGMorphIndicatorToolbar = require(
-  path.join(ROOT_DIR, 'src/renderer/morph-indicator-toolbar.js')
-);
+const AGMorphIndicatorToolbar = require(path.join(ROOT_DIR, 'src/renderer/morph-indicator-toolbar.js'));
 const AGRightPaneSession = require(path.join(ROOT_DIR, 'src/renderer/right-pane-session.js'));
 const AGAuxQuickSwitch = require(path.join(ROOT_DIR, 'src/renderer/aux-quick-switch.js'));
 
@@ -43,11 +41,7 @@ function createMockDom(opts = {}) {
       this._set = new Set();
     }
     _load(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
     _sync() {
       this._el._className = Array.from(this._set).join(' ');
@@ -105,10 +99,7 @@ function createMockDom(opts = {}) {
   }
 
   function matchComplexSelector(el, selector) {
-    const groups = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     return groups.some((group) => {
       const parts = group.split(/\s+/).filter(Boolean);
       if (!parts.length) return false;
@@ -188,50 +179,28 @@ function createMockDom(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        ) {
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
           return true;
         }
         cur = cur.parentNode || cur.parentElement || null;
       }
       return false;
     }
-    get id() {
-      return this._id;
-    }
-    set id(v) {
-      this._id = String(v || '');
-      this._attrs.set('id', this._id);
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._load(this._className);
-      this._attrs.set('class', this._className);
-    }
+    get id() { return this._id; }
+    set id(v) { this._id = String(v || ''); this._attrs.set('id', this._id); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._load(this._className); this._attrs.set('class', this._className); }
     get textContent() {
       if (this.children.length === 0) return this._text;
       return this._text + this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
-      for (const ch of this.children) {
-        ch.parentNode = null;
-        ch.parentElement = null;
-      }
+      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
       this.children = [];
       this._text = String(v ?? '');
     }
-    get innerHTML() {
-      return this._html;
-    }
-    set innerHTML(v) {
-      this._html = String(v ?? '');
-    }
+    get innerHTML() { return this._html; }
+    set innerHTML(v) { this._html = String(v ?? ''); }
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -249,12 +218,8 @@ function createMockDom(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this._attrs.delete(String(k));
-    }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
+    removeAttribute(k) { this._attrs.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       if (child.parentNode) child.remove();
@@ -274,10 +239,7 @@ function createMockDom(opts = {}) {
       return child;
     }
     replaceChildren(...nodes) {
-      for (const ch of this.children) {
-        ch.parentNode = null;
-        ch.parentElement = null;
-      }
+      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
       this.children = [];
       this._text = '';
       for (const n of nodes) if (n) this.appendChild(n);
@@ -308,24 +270,12 @@ function createMockDom(opts = {}) {
         bottom: (r.top ?? 0) + (r.height ?? 46)
       };
     }
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
-    getClientRects() {
-      return this.hidden ? [] : [{ width: 100, height: 24 }];
-    }
-    getRootNode() {
-      return this.ownerDocument;
-    }
-    setPointerCapture(pid) {
-      this._capturedPointerId = pid;
-    }
-    releasePointerCapture(pid) {
-      if (this._capturedPointerId === pid) this._capturedPointerId = null;
-    }
-    matches(sel) {
-      return matchComplexSelector(this, sel);
-    }
+    getBoundingClientRect() { return { ...this._rect }; }
+    getClientRects() { return this.hidden ? [] : [{ width: 100, height: 24 }]; }
+    getRootNode() { return this.ownerDocument; }
+    setPointerCapture(pid) { this._capturedPointerId = pid; }
+    releasePointerCapture(pid) { if (this._capturedPointerId === pid) this._capturedPointerId = null; }
+    matches(sel) { return matchComplexSelector(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -345,12 +295,8 @@ function createMockDom(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    getElementById(id) {
-      return this.querySelector(`#${id}`);
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    getElementById(id) { return this.querySelector(`#${id}`); }
     addEventListener(type, fn, capture = false) {
       addListener(this._listeners, type, fn, capture);
     }
@@ -363,15 +309,9 @@ function createMockDom(opts = {}) {
         target: rawEv?.target || this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
-        stopImmediatePropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       const chain = [];
@@ -422,48 +362,24 @@ function createMockDom(opts = {}) {
     nodeType: 9,
     activeElement: null,
     defaultView: null,
-    get visibilityState() {
-      return visibilityState;
-    },
-    set visibilityState(v) {
-      visibilityState = v;
-    },
-    get hidden() {
-      return visibilityState === 'hidden';
-    },
-    createElement(tag) {
-      return new MockElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new MockElement(tag, doc);
-    },
-    getElementById(id) {
-      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel) || doc.head.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)];
-    },
-    addEventListener(type, fn, capture = false) {
-      addListener(docListeners, type, fn, capture);
-    },
-    removeEventListener(type, fn, capture = false) {
-      removeListener(docListeners, type, fn, capture);
-    },
+    get visibilityState() { return visibilityState; },
+    set visibilityState(v) { visibilityState = v; },
+    get hidden() { return visibilityState === 'hidden'; },
+    createElement(tag) { return new MockElement(tag, doc); },
+    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
+    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.body.querySelector(sel) || doc.head.querySelector(sel); },
+    querySelectorAll(sel) { return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)]; },
+    addEventListener(type, fn, capture = false) { addListener(docListeners, type, fn, capture); },
+    removeEventListener(type, fn, capture = false) { removeListener(docListeners, type, fn, capture); },
     dispatchEvent(rawEv) {
       const ev = {
         type: rawEv?.type || 'event',
         target: rawEv?.target || doc.body,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       for (const fn of Array.from(docListeners.get(`${ev.type}:true`) || [])) fn(ev);
@@ -482,38 +398,20 @@ function createMockDom(opts = {}) {
 
   const win = {
     document: doc,
-    get innerWidth() {
-      return viewportW;
-    },
-    set innerWidth(v) {
-      viewportW = v;
-    },
-    get innerHeight() {
-      return viewportH;
-    },
-    set innerHeight(v) {
-      viewportH = v;
-    },
-    get screenX() {
-      return screenX;
-    },
-    set screenX(v) {
-      screenX = v;
-    },
-    get screenY() {
-      return screenY;
-    },
-    set screenY(v) {
-      screenY = v;
-    },
+    get innerWidth() { return viewportW; },
+    set innerWidth(v) { viewportW = v; },
+    get innerHeight() { return viewportH; },
+    set innerHeight(v) { viewportH = v; },
+    get screenX() { return screenX; },
+    set screenX(v) { screenX = v; },
+    get screenY() { return screenY; },
+    set screenY(v) { screenY = v; },
     requestAnimationFrame(cb) {
       const id = ++rafSeq;
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
     getComputedStyle(el) {
       return {
         display: el?.style?.display || '',
@@ -522,30 +420,20 @@ function createMockDom(opts = {}) {
     },
     matchMedia(query) {
       return {
-        matches: /prefers-reduced-motion:\s*reduce/i.test(String(query || ''))
-          ? reducedMotion
-          : false,
+        matches: /prefers-reduced-motion:\s*reduce/i.test(String(query || '')) ? reducedMotion : false,
         addEventListener() {},
         removeEventListener() {}
       };
     },
-    addEventListener(type, fn, capture = false) {
-      addListener(winListeners, type, fn, capture);
-    },
-    removeEventListener(type, fn, capture = false) {
-      removeListener(winListeners, type, fn, capture);
-    },
+    addEventListener(type, fn, capture = false) { addListener(winListeners, type, fn, capture); },
+    removeEventListener(type, fn, capture = false) { removeListener(winListeners, type, fn, capture); },
     dispatchEvent(rawEv) {
       const ev = {
         type: rawEv?.type || 'event',
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       for (const fn of Array.from(winListeners.get(`${ev.type}:true`) || [])) fn(ev);
@@ -573,14 +461,8 @@ function createMockDom(opts = {}) {
     win,
     rafQueue,
     flushRaf,
-    setViewport(w, h) {
-      viewportW = w;
-      viewportH = h;
-    },
-    setScreenPos(x, y) {
-      screenX = x;
-      screenY = y;
-    }
+    setViewport(w, h) { viewportW = w; viewportH = h; },
+    setScreenPos(x, y) { screenX = x; screenY = y; }
   };
 }
 
@@ -612,14 +494,8 @@ test('R7-10A: orb-positioning 负坐标最小化阈值 <= -30000 保护左侧多
   assert.equal(env.rafQueue.size, 1);
   env.flushRaf();
 
-  const bounds1080 = AGOrbPositioning.computeSafeOrbBounds(
-    1920,
-    1080,
-    AGOrbPositioning.ORB_SIZE_PX
-  );
-  const expectedY1080 = Math.round(
-    bounds1080.minY + initialRatio * (bounds1080.maxY - bounds1080.minY)
-  );
+  const bounds1080 = AGOrbPositioning.computeSafeOrbBounds(1920, 1080, AGOrbPositioning.ORB_SIZE_PX);
+  const expectedY1080 = Math.round(bounds1080.minY + initialRatio * (bounds1080.maxY - bounds1080.minY));
   assert.equal(ctrl.getState().displayPos.x, bounds1080.maxX);
   assert.equal(ctrl.getState().displayPos.y, expectedY1080);
   assert.equal(ctrl.getState().userAnchor.snapEdge, 'right');
@@ -632,20 +508,13 @@ test('R7-10A: orb-positioning 负坐标最小化阈值 <= -30000 保护左侧多
   assert.equal(ctrl.getState().metrics.resizeRelayouts, 1);
 
   env.setScreenPos(-15360, 0);
-  ctrl.setAnchorFromExternal(
-    { x: 12, y: 50, snapEdge: 'right', yRatio: 0 },
-    { forceRecompute: true }
-  );
+  ctrl.setAnchorFromExternal({ x: 12, y: 50, snapEdge: 'right', yRatio: 0 }, { forceRecompute: true });
   env.setViewport(190, 420);
   env.win.dispatchEvent({ type: 'resize' });
   env.flushRaf();
 
   const narrowPos = ctrl.getState().displayPos;
-  const narrowBounds = AGOrbPositioning.computeSafeOrbBounds(
-    190,
-    420,
-    AGOrbPositioning.ORB_SIZE_PX
-  );
+  const narrowBounds = AGOrbPositioning.computeSafeOrbBounds(190, 420, AGOrbPositioning.ORB_SIZE_PX);
   assert.equal(narrowPos.x, narrowBounds.maxX);
   assert.ok(narrowPos.y >= AGOrbPositioning.TOP_RIGHT_WINDOW_CONTROLS_EXCLUSION.height);
 
@@ -654,12 +523,7 @@ test('R7-10A: orb-positioning 负坐标最小化阈值 <= -30000 保护左侧多
   env.flushRaf();
   assert.equal(ctrl.getState().displayPos.x, AGOrbPositioning.computeSafeOrbBounds(1600, 900).maxX);
 
-  const narrowDirect = AGOrbPositioning.avoidTopRightWindowControls(
-    { x: 132, y: 20 },
-    190,
-    400,
-    46
-  );
+  const narrowDirect = AGOrbPositioning.avoidTopRightWindowControls({ x: 132, y: 20 }, 190, 400, 46);
   assert.equal(narrowDirect.avoidedTopRight, true);
   assert.equal(narrowDirect.y, 56);
 
@@ -684,56 +548,22 @@ test('R7-10B: orb-positioning 吸附过渡半途重按锁定 DOM 瞬时位置零
   });
   ctrl.attach(orb);
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 1,
-    clientX: 320,
-    clientY: 320,
-    timeStamp: 10
-  });
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 1,
-    buttons: 1,
-    clientX: 60,
-    clientY: 320,
-    timeStamp: 40
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 320, clientY: 320, timeStamp: 10 });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 1, buttons: 1, clientX: 60, clientY: 320, timeStamp: 40 });
   env.flushRaf();
-  env.win.dispatchEvent({
-    type: 'pointerup',
-    pointerId: 1,
-    clientX: 60,
-    clientY: 320,
-    timeStamp: 60
-  });
+  env.win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 60, clientY: 320, timeStamp: 60 });
 
   assert.equal(orb.classList.contains('is-snapping'), true);
   assert.equal(ctrl.getState().userAnchor.x, 12);
 
   orb.setRect({ left: 184, top: 300, width: 46, height: 46 });
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 2,
-    clientX: 204,
-    clientY: 320,
-    timeStamp: 120
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 2, clientX: 204, clientY: 320, timeStamp: 120 });
 
   assert.equal(orb.classList.contains('is-snapping'), false);
   assert.equal(orb.style.left, '184px');
   assert.deepEqual(ctrl.getState().displayPos, { x: 184, y: 300 });
 
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 2,
-    buttons: 1,
-    clientX: 244,
-    clientY: 350,
-    timeStamp: 320
-  });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 2, buttons: 1, clientX: 244, clientY: 350, timeStamp: 320 });
   env.flushRaf();
   assert.deepEqual(ctrl.getState().displayPos, { x: 224, y: 330 });
 
@@ -742,46 +572,18 @@ test('R7-10B: orb-positioning 吸附过渡半途重按锁定 DOM 瞬时位置零
   assert.equal(orb.classList.contains('is-dragging'), false);
   assert.deepEqual(ctrl.getState().userAnchor, { x: 224, y: 330 });
 
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 2,
-    buttons: 1,
-    clientX: 500,
-    clientY: 500,
-    timeStamp: 500
-  });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 2, buttons: 1, clientX: 500, clientY: 500, timeStamp: 500 });
   env.flushRaf();
   assert.deepEqual(ctrl.getState().displayPos, { x: 224, y: 330 });
 
   orb.setRect({ left: 224, top: 330, width: 46, height: 46 });
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 3,
-    clientX: 244,
-    clientY: 350,
-    timeStamp: 600
-  });
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 3,
-    buttons: 1,
-    clientX: 344,
-    clientY: 410,
-    timeStamp: 900
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 3, clientX: 244, clientY: 350, timeStamp: 600 });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 3, buttons: 1, clientX: 344, clientY: 410, timeStamp: 900 });
   env.flushRaf();
   assert.equal(ctrl.getState().isDragging, true);
   assert.deepEqual(ctrl.getState().displayPos, { x: 324, y: 390 });
 
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 3,
-    buttons: 0,
-    clientX: 360,
-    clientY: 420,
-    timeStamp: 960
-  });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 3, buttons: 0, clientX: 360, clientY: 420, timeStamp: 960 });
   assert.equal(ctrl.getState().isDragging, false);
   assert.equal(orb.classList.contains('is-dragging'), false);
   assert.deepEqual(ctrl.getState().userAnchor, { x: 324, y: 390 });
@@ -916,26 +718,8 @@ test('R7-12A: right-pane-session triggerJump 序号与会话切换防串台，lo
     sessionTitle: 'Alpha',
     latest: { model: 'Gemini 3.1 Pro', actual: 50000, serviceLimit: 512000 },
     calls: [
-      {
-        callId: 'a-1',
-        cascadeId: 'sess-alpha',
-        stepIndex: 10,
-        timestamp: 1733300010000,
-        model: 'Gemini 3.1 Pro',
-        inputTokens: 20000,
-        cacheReadTokens: 10000,
-        hasInputCacheFields: true
-      },
-      {
-        callId: 'a-2',
-        cascadeId: 'sess-alpha',
-        stepIndex: 12,
-        timestamp: 1733300020000,
-        model: 'Gemini 3.1 Pro',
-        inputTokens: 30000,
-        cacheReadTokens: 20000,
-        hasInputCacheFields: true
-      }
+      { callId: 'a-1', cascadeId: 'sess-alpha', stepIndex: 10, timestamp: 1733300010000, model: 'Gemini 3.1 Pro', inputTokens: 20000, cacheReadTokens: 10000, hasInputCacheFields: true },
+      { callId: 'a-2', cascadeId: 'sess-alpha', stepIndex: 12, timestamp: 1733300020000, model: 'Gemini 3.1 Pro', inputTokens: 30000, cacheReadTokens: 20000, hasInputCacheFields: true }
     ]
   });
   const detailB = AGRightPaneSession.computeRightPaneSessionDetail({
@@ -943,24 +727,12 @@ test('R7-12A: right-pane-session triggerJump 序号与会话切换防串台，lo
     sessionTitle: 'Beta',
     latest: { model: 'Gemini 3.1 Pro', actual: 80000, serviceLimit: 512000 },
     calls: [
-      {
-        callId: 'b-1',
-        cascadeId: 'sess-beta',
-        stepIndex: 20,
-        timestamp: 1733300030000,
-        model: 'Gemini 3.1 Pro',
-        inputTokens: 50000,
-        cacheReadTokens: 30000,
-        hasInputCacheFields: true
-      }
+      { callId: 'b-1', cascadeId: 'sess-beta', stepIndex: 20, timestamp: 1733300030000, model: 'Gemini 3.1 Pro', inputTokens: 50000, cacheReadTokens: 30000, hasInputCacheFields: true }
     ]
   });
 
   const resolvers = [];
-  const onJumpToMessage = () =>
-    new Promise((resolve) => {
-      resolvers.push(resolve);
-    });
+  const onJumpToMessage = () => new Promise((resolve) => { resolvers.push(resolve); });
 
   AGRightPaneSession.renderRightPaneSessionCard(mount, detailA, {
     document: env.doc,
@@ -1006,9 +778,7 @@ test('R7-12A: right-pane-session triggerJump 序号与会话切换防串台，lo
   convView.appendChild(olderBtn);
   const existingMsg = env.doc.createElement('div');
   existingMsg.setAttribute('data-testid', 'agent-response');
-  existingMsg.__reactFiber$test = {
-    memoizedProps: { stepIndex: 50, conversationId: 'sess-alpha' }
-  };
+  existingMsg.__reactFiber$test = { memoizedProps: { stepIndex: 50, conversationId: 'sess-alpha' } };
   convView.appendChild(existingMsg);
   env.doc.body.appendChild(convView);
 
@@ -1019,12 +789,8 @@ test('R7-12A: right-pane-session triggerJump 序号与会话切换防串台，lo
     olderClicks += 1;
     const loadedMsg = env.doc.createElement('div');
     loadedMsg.setAttribute('data-testid', 'agent-response');
-    loadedMsg.__reactFiber$test = {
-      memoizedProps: { stepIndex: 10, conversationId: 'sess-alpha' }
-    };
-    loadedMsg.scrollIntoView = () => {
-      scrolledOld = true;
-    };
+    loadedMsg.__reactFiber$test = { memoizedProps: { stepIndex: 10, conversationId: 'sess-alpha' } };
+    loadedMsg.scrollIntoView = () => { scrolledOld = true; };
     convView.appendChild(loadedMsg);
     activeSess = 'sess-beta';
   });

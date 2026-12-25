@@ -55,50 +55,27 @@ function buildMinimalCleanAsar(destAsarPath) {
 
 test('R9-01: cli.js preserves shebang, includes --target-pid & --proxy-script, splits --flag=value, last-wins duplicates, and rejects flag-as-value with missing_flag_value', (t) => {
   const cliSource = fs.readFileSync(path.join(REPO_ROOT, 'cli.js'), 'utf8');
-  assert.ok(
-    cliSource.startsWith('#!/usr/bin/env node\n') || cliSource.startsWith('#!/usr/bin/env node\r\n')
-  );
+  assert.ok(cliSource.startsWith('#!/usr/bin/env node\n') || cliSource.startsWith('#!/usr/bin/env node\r\n'));
 
   assert.equal(cli.CLI_VALUE_FLAGS.has('--target-pid'), true);
   assert.equal(cli.CLI_VALUE_FLAGS.has('--proxy-script'), true);
 
-  const pStatusline = cli.parseCliArgs([
-    'statusline',
-    '--target-pid=43210',
-    '--state-dir=/tmp/a',
-    '--state-dir=/tmp/b'
-  ]);
+  const pStatusline = cli.parseCliArgs(['statusline', '--target-pid=43210', '--state-dir=/tmp/a', '--state-dir=/tmp/b']);
   assert.equal(pStatusline.showHelp, false);
   assert.equal(pStatusline.cmd, 'statusline');
   assert.equal(cli.getParsedFlagValue(pStatusline, '--target-pid'), '43210');
   assert.equal(cli.getParsedFlagValue(pStatusline, '--state-dir'), '/tmp/b');
 
-  const pInstallCli = cli.parseCliArgs([
-    'install-cli',
-    '--proxy-script',
-    '/opt/a.cmd',
-    '--proxy-script=/opt/b.cmd'
-  ]);
+  const pInstallCli = cli.parseCliArgs(['install-cli', '--proxy-script', '/opt/a.cmd', '--proxy-script=/opt/b.cmd']);
   assert.equal(pInstallCli.showHelp, false);
   assert.equal(pInstallCli.cmd, 'install-cli');
   assert.equal(cli.getParsedFlagValue(pInstallCli, '--proxy-script'), '/opt/b.cmd');
 
-  const pEqWithEqualsInVal = cli.parseCliArgs([
-    'proxy:enable',
-    '--proxy-url=http://u:p=1@127.0.0.1:7890'
-  ]);
+  const pEqWithEqualsInVal = cli.parseCliArgs(['proxy:enable', '--proxy-url=http://u:p=1@127.0.0.1:7890']);
   assert.equal(pEqWithEqualsInVal.showHelp, false);
-  assert.equal(
-    cli.getParsedFlagValue(pEqWithEqualsInVal, '--proxy-url'),
-    'http://u:p=1@127.0.0.1:7890'
-  );
+  assert.equal(cli.getParsedFlagValue(pEqWithEqualsInVal, '--proxy-url'), 'http://u:p=1@127.0.0.1:7890');
 
-  const pAliasLastWins = cli.parseCliArgs([
-    'launch-cli',
-    '-a',
-    'first@example.com',
-    '--account=second@example.com'
-  ]);
+  const pAliasLastWins = cli.parseCliArgs(['launch-cli', '-a', 'first@example.com', '--account=second@example.com']);
   assert.equal(pAliasLastWins.showHelp, false);
   assert.equal(cli.getParsedFlagValue(pAliasLastWins, '--account', '-a'), 'second@example.com');
 
@@ -120,16 +97,12 @@ test('R9-01: cli.js preserves shebang, includes --target-pid & --proxy-script, s
 
   const scratchCwd = makeTempDir('acv-r901-cwd-');
   t.after(() => fs.rmSync(scratchCwd, { recursive: true, force: true }));
-  const childRes = cp.spawnSync(
-    process.execPath,
-    [path.join(REPO_ROOT, 'cli.js'), 'install', '--state-dir', '--force'],
-    {
-      cwd: scratchCwd,
-      encoding: 'utf8',
-      timeout: 10000,
-      env: { ...process.env, AG_METER_TEST_MODE: '1' }
-    }
-  );
+  const childRes = cp.spawnSync(process.execPath, [path.join(REPO_ROOT, 'cli.js'), 'install', '--state-dir', '--force'], {
+    cwd: scratchCwd,
+    encoding: 'utf8',
+    timeout: 10000,
+    env: { ...process.env, AG_METER_TEST_MODE: '1' }
+  });
   assert.equal(childRes.status, 1);
   assert.match(childRes.stderr, /missing_flag_value/);
   assert.equal(fs.existsSync(path.join(scratchCwd, '--force')), false);
@@ -152,28 +125,24 @@ test('R9-02: runMacDockLauncher reads runtimeI18nActive without 6000ms timeout a
 
   let runLiveCalls = 0;
   const startedAt = Date.now();
-  const dockExisting = await cli.runMacDockLauncher(
-    null,
-    { port: 58321 },
-    {
-      platform: 'darwin',
-      stateDir,
-      ensureWatcher: false,
-      mountWaitMs: 4000,
-      _activateHost: () => {},
-      _queryLiveWindow: async () => ({
-        running: true,
-        pageFound: true,
-        cdpPort: 58321,
-        active: true,
-        runtimeI18nActive: true
-      }),
-      _runLiveCommand: async () => {
-        runLiveCalls++;
-        return { ok: true };
-      }
+  const dockExisting = await cli.runMacDockLauncher(null, { port: 58321 }, {
+    platform: 'darwin',
+    stateDir,
+    ensureWatcher: false,
+    mountWaitMs: 4000,
+    _activateHost: () => {},
+    _queryLiveWindow: async () => ({
+      running: true,
+      pageFound: true,
+      cdpPort: 58321,
+      active: true,
+      runtimeI18nActive: true
+    }),
+    _runLiveCommand: async () => {
+      runLiveCalls++;
+      return { ok: true };
     }
-  );
+  });
   const elapsedExisting = Date.now() - startedAt;
   assert.equal(dockExisting.ok, true);
   assert.equal(dockExisting.i18nActive, true);
@@ -182,41 +151,33 @@ test('R9-02: runMacDockLauncher reads runtimeI18nActive without 6000ms timeout a
 
   let pollCount = 0;
   const launchStart = Date.now();
-  const dockLaunched = await cli.runMacDockLauncher(
-    null,
-    { port: 58325 },
-    {
-      platform: 'darwin',
-      stateDir,
-      ensureWatcher: false,
-      mountWaitMs: 6000,
-      mountPollMs: 10,
-      _hostTarget: {
-        platform: 'darwin',
-        appBundlePath: '/Applications/Antigravity.app',
-        execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity'
-      },
-      _isHostRunning: async () => false,
-      _isPortFree: async () => true,
-      _launchHost: async () => ({ launchMethod: 'direct_binary', pid: 1001 }),
-      _activateHost: () => {},
-      _queryLiveWindow: async () => {
-        pollCount++;
-        if (pollCount === 1) return { running: false, pageFound: false };
-        return {
-          running: true,
-          pageFound: true,
-          cdpPort: 58325,
-          active: true,
-          runtimeI18nActive: true
-        };
-      },
-      _runLiveCommand: async () => {
-        runLiveCalls++;
-        return { ok: true };
-      }
+  const dockLaunched = await cli.runMacDockLauncher(null, { port: 58325 }, {
+    platform: 'darwin',
+    stateDir,
+    ensureWatcher: false,
+    mountWaitMs: 6000,
+    mountPollMs: 10,
+    _hostTarget: { platform: 'darwin', appBundlePath: '/Applications/Antigravity.app', execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity' },
+    _isHostRunning: async () => false,
+    _isPortFree: async () => true,
+    _launchHost: async () => ({ launchMethod: 'direct_binary', pid: 1001 }),
+    _activateHost: () => {},
+    _queryLiveWindow: async () => {
+      pollCount++;
+      if (pollCount === 1) return { running: false, pageFound: false };
+      return {
+        running: true,
+        pageFound: true,
+        cdpPort: 58325,
+        active: true,
+        runtimeI18nActive: true
+      };
+    },
+    _runLiveCommand: async () => {
+      runLiveCalls++;
+      return { ok: true };
     }
-  );
+  });
   const elapsedLaunch = Date.now() - launchStart;
   assert.equal(dockLaunched.ok, true);
   assert.equal(dockLaunched.mounted, true);
@@ -230,19 +191,8 @@ test('R9-02: runMacDockLauncher reads runtimeI18nActive without 6000ms timeout a
     {
       port: 58326,
       stateDir,
-      _queryLiveWindow: async () => ({
-        running: true,
-        cdpEnabled: true,
-        pageFound: true,
-        cdpPort: 58326,
-        origin: 'https://127.0.0.1:1',
-        origins: ['https://127.0.0.1:1']
-      }),
-      _ensureBridge: async () => ({
-        ready: true,
-        liveInfo: { port: 58399, token: 't', origin: 'https://127.0.0.1:1' },
-        backendSource: 'live-host'
-      }),
+      _queryLiveWindow: async () => ({ running: true, cdpEnabled: true, pageFound: true, cdpPort: 58326, origin: 'https://127.0.0.1:1', origins: ['https://127.0.0.1:1'] }),
+      _ensureBridge: async () => ({ ready: true, liveInfo: { port: 58399, token: 't', origin: 'https://127.0.0.1:1' }, backendSource: 'live-host' }),
       _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
     },
     null,
@@ -279,10 +229,7 @@ test('R9-02: statusline parses chunked nested-brace JSON up to 64KB and rejects 
   };
   const serialized = JSON.stringify(nestedPayload);
   const stream = new PassThrough();
-  const readPromise = cli.readStatuslineStdinJson(stream, {
-    maxBytes: cli.STATUSLINE_STDIN_MAX_BYTES,
-    timeoutMs: 500
-  });
+  const readPromise = cli.readStatuslineStdinJson(stream, { maxBytes: cli.STATUSLINE_STDIN_MAX_BYTES, timeoutMs: 500 });
   stream.write(serialized.slice(0, serialized.indexOf('}') + 1));
   await new Promise((r) => setTimeout(r, 15));
   stream.write(serialized.slice(serialized.indexOf('}') + 1, 2500));
@@ -292,10 +239,7 @@ test('R9-02: statusline parses chunked nested-brace JSON up to 64KB and rejects 
   assert.deepEqual(parsed, nestedPayload);
 
   const oversizedStream = new PassThrough();
-  const oversizedPromise = cli.readStatuslineStdinJson(oversizedStream, {
-    maxBytes: cli.STATUSLINE_STDIN_MAX_BYTES,
-    timeoutMs: 200
-  });
+  const oversizedPromise = cli.readStatuslineStdinJson(oversizedStream, { maxBytes: cli.STATUSLINE_STDIN_MAX_BYTES, timeoutMs: 200 });
   oversizedStream.write('{"big":"' + 'x'.repeat(65 * 1024) + '"}');
   oversizedStream.end();
   const oversizedResult = await oversizedPromise;
@@ -305,14 +249,7 @@ test('R9-02: statusline parses chunked nested-brace JSON up to 64KB and rejects 
   try {
     const slProc = cp.spawnSync(
       process.execPath,
-      [
-        path.join(REPO_ROOT, 'cli.js'),
-        'statusline',
-        '--target-pid=987654',
-        `--state-dir=${slTmp}`,
-        `--ag-dir=${slTmp}`,
-        `--cli-dir=${slTmp}`
-      ],
+      [path.join(REPO_ROOT, 'cli.js'), 'statusline', '--target-pid=987654', `--state-dir=${slTmp}`, `--ag-dir=${slTmp}`, `--cli-dir=${slTmp}`],
       {
         input: serialized,
         encoding: 'utf8',
@@ -352,25 +289,21 @@ test('R9-02: detached spawn helpers attach null-safe error listener without cras
   });
   assert.equal(relaunchRes.ok, true);
 
-  const dockRes = await cli.runMacDockLauncher(
-    null,
-    { port: 58330 },
-    {
-      platform: 'darwin',
-      stateDir,
-      ensureWatcher: true,
-      _spawnWatch: makeErrorChild('EACCES'),
-      onSpawnError: (err) => captured.push({ where: 'dock-watch', code: err.code }),
-      _activateHost: () => {},
-      _queryLiveWindow: async () => ({
-        running: true,
-        pageFound: true,
-        cdpPort: 58330,
-        active: true,
-        runtimeI18nActive: true
-      })
-    }
-  );
+  const dockRes = await cli.runMacDockLauncher(null, { port: 58330 }, {
+    platform: 'darwin',
+    stateDir,
+    ensureWatcher: true,
+    _spawnWatch: makeErrorChild('EACCES'),
+    onSpawnError: (err) => captured.push({ where: 'dock-watch', code: err.code }),
+    _activateHost: () => {},
+    _queryLiveWindow: async () => ({
+      running: true,
+      pageFound: true,
+      cdpPort: 58330,
+      active: true,
+      runtimeI18nActive: true
+    })
+  });
   assert.equal(dockRes.ok, true);
 
   const minimalObj = cli.attachDetachedSpawnSafely({ pid: 99, unref() {} });
@@ -421,8 +354,7 @@ test('R9-03: install target-dir writability probe short-circuits EROFS/EACCES be
     });
 
     await assert.rejects(
-      () =>
-        installMod.install({ path: asarPath, stateDir, noHotInject: true, _rawFs: readOnlyRawFs }),
+      () => installMod.install({ path: asarPath, stateDir, noHotInject: true, _rawFs: readOnlyRawFs }),
       (err) => {
         assert.equal(err.code, errCode);
         assert.equal(err.targetDirReadOnly, true);
@@ -480,14 +412,7 @@ test('R9-03: installation.json and 64-entry LRU .new-doc-script-ids.json write a
   t.after(() => srv.close());
   const srvPort = srv.address().port;
 
-  const jsonRes = await installMod.postLiveHttpJson(
-    srvPort,
-    'tok-1',
-    '/runtime-info',
-    'https://127.0.0.1:1',
-    {},
-    2500
-  );
+  const jsonRes = await installMod.postLiveHttpJson(srvPort, 'tok-1', '/runtime-info', 'https://127.0.0.1:1', {}, 2500);
   assert.equal(jsonRes.ok, true);
   assert.equal(jsonRes.label, payloadObj.label);
 
@@ -524,8 +449,7 @@ test('R9-03: installation.json and 64-entry LRU .new-doc-script-ids.json write a
 });
 
 test('R9-05 & R9-06: acv-native Rust source enforces share_mode(0x7), open_rb_nofollow in attach, checked TIFF math, 16MiB bounded reader, and nudge 1-byte lookback', () => {
-  const readRs = (rel) =>
-    fs.readFileSync(path.join(REPO_ROOT, 'native', 'acv-native', 'src', rel), 'utf8');
+  const readRs = (rel) => fs.readFileSync(path.join(REPO_ROOT, 'native', 'acv-native', 'src', rel), 'utf8');
 
   const fsguardRs = readRs('fsguard.rs');
   assert.match(fsguardRs, /FILE_SHARE_ALL:\s*u32\s*=\s*0x7/);

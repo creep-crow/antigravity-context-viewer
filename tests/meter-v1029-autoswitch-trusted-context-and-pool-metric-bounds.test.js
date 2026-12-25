@@ -61,18 +61,14 @@ test('切片9-2: evaluateAutoSwitchCandidateReadiness 免疫空串/布尔损坏�
         lastQuotaUpdatedAtMs: nowMs - 10000,
         quotaSnapshot: {
           fetchedAtMs: nowMs - 10000,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowShort: '5h',
-                  remainingFraction: '',
-                  resetAtMs: true
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [{
+              windowShort: '5h',
+              remainingFraction: '',
+              resetAtMs: true
+            }]
+          }]
         }
       },
       {
@@ -81,18 +77,14 @@ test('切片9-2: evaluateAutoSwitchCandidateReadiness 免疫空串/布尔损坏�
         lastQuotaUpdatedAtMs: nowMs - 10000,
         quotaSnapshot: {
           fetchedAtMs: nowMs - 10000,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowShort: '5h',
-                  remainingFraction: false,
-                  resetAtMs: futureSec
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [{
+              windowShort: '5h',
+              remainingFraction: false,
+              resetAtMs: futureSec
+            }]
+          }]
         }
       },
       {
@@ -101,18 +93,14 @@ test('切片9-2: evaluateAutoSwitchCandidateReadiness 免疫空串/布尔损坏�
         lastQuotaUpdatedAtMs: nowMs - 10000,
         quotaSnapshot: {
           fetchedAtMs: nowMs - 10000,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  windowShort: '5h',
-                  remainingFraction: 0.05,
-                  resetAtMs: futureSec
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [{
+              windowShort: '5h',
+              remainingFraction: 0.05,
+              resetAtMs: futureSec
+            }]
+          }]
         }
       },
       {
@@ -121,61 +109,38 @@ test('切片9-2: evaluateAutoSwitchCandidateReadiness 免疫空串/布尔损坏�
         lastQuotaUpdatedAtMs: null,
         quotaSnapshot: {
           fetchedAtMs: nowMs - 20000,
-          pools: [
-            {
-              poolKey: 'shared_gemini_main',
-              buckets: [
-                {
-                  bucketId: 'quota_5h',
-                  remainingFraction: 0.8,
-                  resetAtMs: futureSec
-                }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'shared_gemini_main',
+            buckets: [{
+              bucketId: 'quota_5h',
+              remainingFraction: 0.8,
+              resetAtMs: futureSec
+            }]
+          }]
         }
       }
     ];
 
-    const readiness = mgr.evaluateAutoSwitchCandidateReadiness(
-      accounts,
-      {
-        poolKey: 'shared_gemini_main',
-        windowKey: '5h',
-        metricMode: 'remaining_pct',
-        thresholdPct: null,
-        candidates: accounts.map((a) => a.email)
-      },
-      {
-        nowMs,
-        maxStaleMs: null,
-        enforceMaxAge: true,
-        activeEmail: 'active@example.com'
-      }
-    );
+    const readiness = mgr.evaluateAutoSwitchCandidateReadiness(accounts, {
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      metricMode: 'remaining_pct',
+      thresholdPct: null,
+      candidates: accounts.map((a) => a.email)
+    }, {
+      nowMs,
+      maxStaleMs: null,
+      enforceMaxAge: true,
+      activeEmail: 'active@example.com'
+    });
 
-    assert.deepEqual(readiness.missingWindowEmails.sort(), [
-      'corrupt-bool@example.com',
-      'corrupt-empty@example.com'
-    ]);
-    assert.deepEqual(
-      readiness.belowThresholdEmails,
-      ['low-sec-reset@example.com'],
-      '秒级未来 resetAtMs + 5% 余量必须在默认 10% 阈值下被拦截'
-    );
-    assert.deepEqual(
-      readiness.staleOrErrorEmails,
-      [],
-      'quotaSnapshot.fetchedAtMs 新鲜且 maxStaleMs:null 回退 5min，不应误标 stale'
-    );
+    assert.deepEqual(readiness.missingWindowEmails.sort(), ['corrupt-bool@example.com', 'corrupt-empty@example.com']);
+    assert.deepEqual(readiness.belowThresholdEmails, ['low-sec-reset@example.com'], '秒级未来 resetAtMs + 5% 余量必须在默认 10% 阈值下被拦截');
+    assert.deepEqual(readiness.staleOrErrorEmails, [], 'quotaSnapshot.fetchedAtMs 新鲜且 maxStaleMs:null 回退 5min，不应误标 stale');
     assert.equal(readiness.switchableCount, 1);
     assert.equal(readiness.eligible[0].email, 'healthy-bucketid@example.com');
     assert.equal(readiness.eligible[0].remainingPct, 80);
-    assert.equal(
-      readiness.eligible[0].assumedReset,
-      false,
-      '未来秒级 resetAtMs 绝不可被误标为 assumedReset'
-    );
+    assert.equal(readiness.eligible[0].assumedReset, false, '未来秒级 resetAtMs 绝不可被误标为 assumedReset');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -206,14 +171,11 @@ test('切片9-3: ide-bridge /record-calls 将大写 IDE/CLI/DESKTOP 源全部归
     });
     assert.equal(res.ok, true);
     assert.equal(res.changed, true);
-    assert.deepEqual(
-      captured.map((c) => [c.callId, c.source]),
-      [
-        ['c1', 'ide'],
-        ['c2', 'cli'],
-        ['c3', 'desktop']
-      ]
-    );
+    assert.deepEqual(captured.map((c) => [c.callId, c.source]), [
+      ['c1', 'ide'],
+      ['c2', 'cli'],
+      ['c3', 'desktop']
+    ]);
   } finally {
     bridge.dispose();
   }

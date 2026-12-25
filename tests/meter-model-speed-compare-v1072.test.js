@@ -24,45 +24,17 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
 
 function buildFourModelRecords() {
   const specs = [
-    {
-      name: 'Gemini 4 Neon (High)',
-      key: 'gemini-4-neon',
-      effort: 'High',
-      baseTps: 185,
-      baseTtft: 2.8,
-      baseCost: 0.0018
-    },
-    {
-      name: 'Gemini 4 Helium (XHigh)',
-      key: 'gemini-4-helium',
-      effort: 'XHigh',
-      baseTps: 245,
-      baseTtft: 4.1,
-      baseCost: 0.0024
-    },
-    {
-      name: 'Gemini 4 Carbon (High)',
-      key: 'gemini-4-carbon',
-      effort: 'High',
-      baseTps: 120,
-      baseTtft: 1.1,
-      baseCost: 0.0009
-    },
-    {
-      name: 'Claude Sonnet 4.6 (High)',
-      key: 'claude-sonnet-4.6',
-      effort: 'High',
-      baseTps: 152,
-      baseTtft: 1.9,
-      baseCost: 0.0031
-    }
+    { name: 'Gemini 4 Neon (High)', key: 'gemini-4-neon', effort: 'High', baseTps: 185, baseTtft: 2.8, baseCost: 0.0018 },
+    { name: 'Gemini 4 Helium (XHigh)', key: 'gemini-4-helium', effort: 'XHigh', baseTps: 245, baseTtft: 4.1, baseCost: 0.0024 },
+    { name: 'Gemini 4 Carbon (High)', key: 'gemini-4-carbon', effort: 'High', baseTps: 120, baseTtft: 1.1, baseCost: 0.0009 },
+    { name: 'Claude Sonnet 4.6 (High)', key: 'claude-sonnet-4.6', effort: 'High', baseTps: 152, baseTtft: 1.9, baseCost: 0.0031 }
   ];
   const records = [];
   let seq = 0;
@@ -83,9 +55,7 @@ function buildFourModelRecords() {
         modelLabel: sp.name,
         effort: sp.effort,
         date: `2026-12-${String(1 + (i % 15)).padStart(2, '0')}`,
-        timestamp: Date.parse(
-          `2026-12-${String(1 + (i % 15)).padStart(2, '0')}T10:${String(i).padStart(2, '0')}:00Z`
-        ),
+        timestamp: Date.parse(`2026-12-${String(1 + (i % 15)).padStart(2, '0')}T10:${String(i).padStart(2, '0')}:00Z`),
         inputTokens: 2000 + i * 350,
         cacheReadTokens: 4000,
         outputTokens: outTok,
@@ -106,30 +76,9 @@ function buildFourModelRecords() {
 
 function buildMultiStepAgentRecords() {
   const models = [
-    {
-      name: 'Gemini 4 Neon (High)',
-      key: 'gemini-4-neon',
-      effort: 'High',
-      stepCounts: [2, 6, 12, 18],
-      dur: 4.2,
-      tps: 170
-    },
-    {
-      name: 'Gemini 4 Helium (XHigh)',
-      key: 'gemini-4-helium',
-      effort: 'XHigh',
-      stepCounts: [3, 8, 16],
-      dur: 5.5,
-      tps: 210
-    },
-    {
-      name: 'Gemini 4 Carbon (High)',
-      key: 'gemini-4-carbon',
-      effort: 'High',
-      stepCounts: [2, 4, 10],
-      dur: 3.1,
-      tps: 130
-    }
+    { name: 'Gemini 4 Neon (High)', key: 'gemini-4-neon', effort: 'High', stepCounts: [2, 6, 12, 18], dur: 4.2, tps: 170 },
+    { name: 'Gemini 4 Helium (XHigh)', key: 'gemini-4-helium', effort: 'XHigh', stepCounts: [3, 8, 16], dur: 5.5, tps: 210 },
+    { name: 'Gemini 4 Carbon (High)', key: 'gemini-4-carbon', effort: 'High', stepCounts: [2, 4, 10], dur: 3.1, tps: 130 }
   ];
   const records = [];
   let callSeq = 0;
@@ -199,11 +148,7 @@ test('1. 多模型胜率擂台（Chromium 实测）：任意 2/3/4 款同场对�
     assert.equal(snap4.hasH2h, false);
     const parseRgb = (css) => (css.match(/\d+/g) || []).slice(0, 3).map(Number);
     const [br, bg, bb] = parseRgb(snap4.pillBorder);
-    assert.equal(
-      bb > 180 && br > 110 && bg < 130,
-      false,
-      `已选胶囊边框不得为亮紫色: ${snap4.pillBorder}`
-    );
+    assert.equal(bb > 180 && br > 110 && bg < 130, false, `已选胶囊边框不得为亮紫色: ${snap4.pillBorder}`);
 
     await ev(`click('[data-msc-arena-quick="top3"]')`);
     await pause(80);
@@ -249,11 +194,7 @@ test('1. 多模型胜率擂台（Chromium 实测）：任意 2/3/4 款同场对�
 
     await ev(`q('[data-spd-act="duel"][data-val="${firstCellVal}"]').click()`);
     await pause(60);
-    assert.equal(
-      await ev(`document.querySelectorAll('[data-kde-model]').length`),
-      4,
-      '再次点击矩阵格应恢复全部 4 款同场'
-    );
+    assert.equal(await ev(`document.querySelectorAll('[data-kde-model]').length`), 4, '再次点击矩阵格应恢复全部 4 款同场');
 
     const hoverSnap = await ev(`(() => {
       const svg = q('[data-msc-kde-svg]');
@@ -267,9 +208,7 @@ test('1. 多模型胜率擂台（Chromium 实测）：任意 2/3/4 款同场对�
         tipText: tip.textContent
       };
     })()`);
-    t.diagnostic(
-      'arena-hover: ' + JSON.stringify({ ...hoverSnap, tipTextLen: hoverSnap.tipText.length })
-    );
+    t.diagnostic('arena-hover: ' + JSON.stringify({ ...hoverSnap, tipTextLen: hoverSnap.tipText.length }));
     assert.equal(hoverSnap.crosshairVisible, true);
     assert.equal(hoverSnap.visibleDots, 4, '悬停准星必须同步显示全部 4 款模型交点圆点');
     assert.equal(hoverSnap.tipOpen, true);
@@ -370,33 +309,13 @@ test('2. 任务耗时竞速（Chromium 实测）：从 50 tok 点播放 60fps �
     t.diagnostic('race-500ms-delta: ' + JSON.stringify({ before: beforeSnap, after: afterSnap }));
 
     assert.equal(afterSnap.btnText, '停止竞速');
-    assert.ok(
-      afterSnap.tokens > 200 && afterSnap.tokens < 4000,
-      `500ms 后 targetTokens 应从 50 显著递增，实得 ${afterSnap.tokens}`
-    );
-    assert.equal(
-      afterSnap.inputVal,
-      afterSnap.tokens,
-      '顶部滑块 value 必须与 targetTokens 实时同步'
-    );
-    assert.equal(
-      afterSnap.outputVal,
-      afterSnap.tokens,
-      '顶部 tok 读数必须与 targetTokens 实时同步'
-    );
-    assert.ok(
-      afterSnap.scanX > beforeSnap.scanX + 20,
-      `左侧扫描游标 X 坐标必须显著右移: ${beforeSnap.scanX} -> ${afterSnap.scanX}`
-    );
+    assert.ok(afterSnap.tokens > 200 && afterSnap.tokens < 4000, `500ms 后 targetTokens 应从 50 显著递增，实得 ${afterSnap.tokens}`);
+    assert.equal(afterSnap.inputVal, afterSnap.tokens, '顶部滑块 value 必须与 targetTokens 实时同步');
+    assert.equal(afterSnap.outputVal, afterSnap.tokens, '顶部 tok 读数必须与 targetTokens 实时同步');
+    assert.ok(afterSnap.scanX > beforeSnap.scanX + 20, `左侧扫描游标 X 坐标必须显著右移: ${beforeSnap.scanX} -> ${afterSnap.scanX}`);
     assert.ok(afterSnap.firstMarkX > beforeSnap.firstMarkX + 20, '折线交点圆点必须同步右移');
-    assert.ok(
-      afterSnap.rights.some((r, idx) => r < beforeSnap.rights[idx] - 1),
-      '右侧模型进度条宽度必须动态增长（--right 减小）'
-    );
-    assert.ok(
-      afterSnap.times.some((tm, idx) => tm > beforeSnap.times[idx] + 0.3),
-      '右侧模型耗时读数必须动态递增'
-    );
+    assert.ok(afterSnap.rights.some((r, idx) => r < beforeSnap.rights[idx] - 1), '右侧模型进度条宽度必须动态增长（--right 减小）');
+    assert.ok(afterSnap.times.some((tm, idx) => tm > beforeSnap.times[idx] + 0.3), '右侧模型耗时读数必须动态递增');
     assert.equal(afterSnap.sameRowNodes, true, '播放期间右侧行 DOM 必须原地复用不被销毁');
     assert.equal(afterSnap.addedNodes, 0, '播放期间不得重写 places.innerHTML 新建 DOM 节点');
 
@@ -417,10 +336,7 @@ test('2. 任务耗时竞速（Chromium 实测）：从 50 tok 点播放 60fps �
     }))()`);
     t.diagnostic('race-replay-from-4000: ' + JSON.stringify(replaySnap));
     assert.equal(replaySnap.running, true);
-    assert.ok(
-      replaySnap.tokens >= 50 && replaySnap.tokens < 1500,
-      `终点 4000 重播应重置回 50 重新推进，实得 ${replaySnap.tokens}`
-    );
+    assert.ok(replaySnap.tokens >= 50 && replaySnap.tokens < 1500, `终点 4000 重播应重置回 50 重新推进，实得 ${replaySnap.tokens}`);
   });
 });
 
@@ -467,22 +383,12 @@ test('3. Agent 多步会话滑块（Chromium 实测）：2→15 连续滑动 inp
     t.diagnostic('agent-slider-sweep: ' + JSON.stringify(sweep));
     assert.ok(sweep.maxAttr >= 15, `Agent 最少步骤滑块最大值应至少为 15，实得 ${sweep.maxAttr}`);
     assert.equal(sweep.barTransDur, '0s', 'Agent 区间条不得叠加滞后 CSS transition');
-    assert.equal(
-      sweep.allSameSliderRef,
-      true,
-      '连续滑动 2→15 期间 <input type="range"> 必须始终是同一个 DOM 实例'
-    );
+    assert.equal(sweep.allSameSliderRef, true, '连续滑动 2→15 期间 <input type="range"> 必须始终是同一个 DOM 实例');
     assert.equal(sweep.allSameRowRefs, true, '连续滑动期间模型行 DOM 必须原地复用不被重建');
     assert.equal(sweep.first.out, '≥ 2');
     assert.equal(sweep.last.out, '≥ 15');
-    assert.ok(
-      sweep.last.pct > sweep.mid.pct && sweep.mid.pct > sweep.first.pct,
-      '滑块 --pct 必须实时递增'
-    );
-    assert.ok(
-      sweep.first.visibleRows === 3 && sweep.last.visibleRows === 2,
-      `阈值升至 15 时可见模型行应从 3 降至 2，实得 ${sweep.first.visibleRows} -> ${sweep.last.visibleRows}`
-    );
+    assert.ok(sweep.last.pct > sweep.mid.pct && sweep.mid.pct > sweep.first.pct, '滑块 --pct 必须实时递增');
+    assert.ok(sweep.first.visibleRows === 3 && sweep.last.visibleRows === 2, `阈值升至 15 时可见模型行应从 3 降至 2，实得 ${sweep.first.visibleRows} -> ${sweep.last.visibleRows}`);
 
     await ev(`window.__dragSlider = q('[data-range-key="agentMin"]'); void 0`);
     let midDragState = null;
@@ -507,25 +413,15 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
   const src = fs.readFileSync(srcPath, 'utf8');
   const dict = JSON.parse(fs.readFileSync(dictPath, 'utf8'));
 
-  for (const [label, content] of [
-    ['model-speed-compare.js', src],
-    ['i18n-extra-module-d.json', JSON.stringify(dict)]
-  ]) {
+  for (const [label, content] of [['model-speed-compare.js', src], ['i18n-extra-module-d.json', JSON.stringify(dict)]]) {
     assert.doesNotMatch(content, /驾驶舱|全景驾驶舱|cockpit|圣诞/i, `${label} 不得包含禁用词`);
-    assert.doesNotMatch(
-      content,
-      /#8b5cf6|#a855f7|#7c3aed|#9333ea|rgb\(\s*139\s*,\s*92\s*,\s*246\s*\)/i,
-      `${label} 不得包含紫色字面量`
-    );
+    assert.doesNotMatch(content, /#8b5cf6|#a855f7|#7c3aed|#9333ea|rgb\(\s*139\s*,\s*92\s*,\s*246\s*\)/i, `${label} 不得包含紫色字面量`);
   }
 
   const usedKeys = new Set([...src.matchAll(/\bt\(\s*'(msc\.[a-zA-Z0-9_.-]+)'/g)].map((m) => m[1]));
   assert.ok(usedKeys.size >= 15, `应提取到新增 msc.* 键，实得 ${usedKeys.size}`);
   for (const k of usedKeys) {
-    assert.ok(
-      Object.prototype.hasOwnProperty.call(dict, k),
-      `scripts/i18n-extra-module-d.json 缺少键 ${k}`
-    );
+    assert.ok(Object.prototype.hasOwnProperty.call(dict, k), `scripts/i18n-extra-module-d.json 缺少键 ${k}`);
   }
 
   const allLangCodes = PANEL_LANGUAGES.map((l) => l.code);
@@ -539,11 +435,7 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
       assert.equal(typeof val, 'string', `${key}[${code}] 必须是字符串`);
       assert.ok(val.trim().length > 0, `${key}[${code}] 不得为空`);
       assert.doesNotMatch(val, /[()（）]/, `${key}[${code}] 禁止包含中英文括号: ${val}`);
-      assert.equal(
-        extractPlaceholders(val).join(','),
-        refPh,
-        `${key}[${code}] 占位符与英文基准不一致`
-      );
+      assert.equal(extractPlaceholders(val).join(','), refPh, `${key}[${code}] 占位符与英文基准不一致`);
       if (!['zh-CN', 'zh-TW', 'ja'].includes(code)) {
         assert.doesNotMatch(val, /[\u4e00-\u9fff]/, `${key}[${code}] 存在中文残留: ${val}`);
       }

@@ -45,28 +45,21 @@ test('Track 2 static contract: main.js enforces composer 1-line min-height floor
   );
 });
 
-test(
-  'Real Chromium E2E: main chat composer never collapses below 1 line height or overlaps footer, while preserving multi-line grow, inline min-height override, and non-composer inline editors',
-  { timeout: 60000 },
-  async (t) => {
-    const browser = findBrowserExecutable().path;
-    if (!browser) {
-      t.skip('No local Chromium/Edge executable available');
-      return;
-    }
+test('Real Chromium E2E: main chat composer never collapses below 1 line height or overlaps footer, while preserving multi-line grow, inline min-height override, and non-composer inline editors', { timeout: 60000 }, async (t) => {
+  const browser = findBrowserExecutable().path;
+  if (!browser) {
+    t.skip('No local Chromium/Edge executable available');
+    return;
+  }
 
-    const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
-    const cssMatch = mainSrc.match(
-      /(\.surface-composer \[data-lexical-editor="true"\],\.surface-composer-card \[data-lexical-editor="true"\],\[data-testid="agent-input-box"\] \[data-lexical-editor="true"\]\{[^}]+\})/
-    );
-    const pEmptyMatch = mainSrc.match(
-      /(\.surface-composer \[data-lexical-editor="true"\] > p:only-child:empty::before[^{]+\{[^}]+\})/
-    );
-    assert.ok(cssMatch, 'Expected broadened composer min-height CSS rule in src/renderer/main.js');
-    assert.ok(pEmptyMatch, 'Expected empty paragraph :before height rule in src/renderer/main.js');
-    const guardRuleCss = cssMatch[1] + '\n' + pEmptyMatch[1].replace(/\\\\200B/g, '\\200B');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
+  const cssMatch = mainSrc.match(/(\.surface-composer \[data-lexical-editor="true"\],\.surface-composer-card \[data-lexical-editor="true"\],\[data-testid="agent-input-box"\] \[data-lexical-editor="true"\]\{[^}]+\})/);
+  const pEmptyMatch = mainSrc.match(/(\.surface-composer \[data-lexical-editor="true"\] > p:only-child:empty::before[^{]+\{[^}]+\})/);
+  assert.ok(cssMatch, 'Expected broadened composer min-height CSS rule in src/renderer/main.js');
+  assert.ok(pEmptyMatch, 'Expected empty paragraph :before height rule in src/renderer/main.js');
+  const guardRuleCss = cssMatch[1] + '\n' + pEmptyMatch[1].replace(/\\\\200B/g, '\\200B');
 
-    const html = `<!doctype html><html><head><style>
+  const html = `<!doctype html><html><head><style>
     :root { --spacing: 0.25rem; }
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; }
@@ -119,82 +112,56 @@ test(
     </div>
   </body></html>`;
 
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-composer-col-'));
-    t.after(() => {
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
-    });
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-composer-col-'));
+  t.after(() => { try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { } });
 
-    const server = http.createServer((_req, res) => {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    });
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    t.after(() => server.close());
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
 
-    const port = server.address().port;
-    const chromeEnv = { ...process.env };
-    if (process.platform === 'win32' && process.env.HOMEDRIVE && process.env.HOMEPATH) {
-      const sysHome = `${process.env.HOMEDRIVE}${process.env.HOMEPATH}`;
-      chromeEnv.USERPROFILE = sysHome;
-      chromeEnv.HOME = sysHome;
-    }
-    const child = spawn(
-      browser,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-sandbox',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=1280,800',
-        'about:blank'
-      ],
-      { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv, windowsHide: true }
-    );
-    t.after(() => {
-      try {
-        child.kill();
-      } catch {}
-    });
+  const port = server.address().port;
+  const chromeEnv = { ...process.env };
+  if (process.platform === 'win32' && process.env.HOMEDRIVE && process.env.HOMEPATH) {
+    const sysHome = `${process.env.HOMEDRIVE}${process.env.HOMEPATH}`;
+    chromeEnv.USERPROFILE = sysHome;
+    chromeEnv.HOME = sysHome;
+  }
+  const child = spawn(browser, [
+    '--headless=new', '--disable-gpu', '--no-sandbox',
+    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,800', 'about:blank'
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv, windowsHide: true });
+  t.after(() => { try { child.kill(); } catch { } });
 
-    let wsUrl = '';
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('CDP startup timeout')), 12000);
-      child.stderr.on('data', (chunk) => {
-        const m = String(chunk).match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
-          wsUrl = m[1];
-          clearTimeout(timer);
-          resolve();
-        }
-      });
+  let wsUrl = '';
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('CDP startup timeout')), 12000);
+    child.stderr.on('data', (chunk) => {
+      const m = String(chunk).match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) { wsUrl = m[1]; clearTimeout(timer); resolve(); }
     });
+  });
 
-    const debugPort = Number(wsUrl.match(/:(\d+)\//)[1]);
-    const targets = await new Promise((resolve, reject) => {
-      http
-        .get(`http://127.0.0.1:${debugPort}/json`, (res) => {
-          let d = '';
-          res.on('data', (c) => {
-            d += c;
-          });
-          res.on('end', () => resolve(JSON.parse(d)));
-        })
-        .on('error', reject);
-    });
-    const cdp = new CdpClient(targets.find((x) => x.type === 'page').webSocketDebuggerUrl);
-    await cdp.connect();
-    t.after(() => cdp.close());
-    await cdp.send('Page.enable');
-    await cdp.send('Runtime.enable');
-    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
-    await new Promise((r) => setTimeout(r, 400));
+  const debugPort = Number(wsUrl.match(/:(\d+)\//)[1]);
+  const targets = await new Promise((resolve, reject) => {
+    http.get(`http://127.0.0.1:${debugPort}/json`, (res) => {
+      let d = ''; res.on('data', (c) => { d += c; }); res.on('end', () => resolve(JSON.parse(d)));
+    }).on('error', reject);
+  });
+  const cdp = new CdpClient(targets.find((x) => x.type === 'page').webSocketDebuggerUrl);
+  await cdp.connect();
+  t.after(() => cdp.close());
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+  await new Promise((r) => setTimeout(r, 400));
 
-    const r = await cdp.send('Runtime.evaluate', {
-      returnByValue: true,
-      expression: `(() => {
+  const r = await cdp.send('Runtime.evaluate', {
+    returnByValue: true,
+    expression: `(() => {
       const ed = document.getElementById('ed-main');
       const ph = document.getElementById('ph-main');
       const ft = document.getElementById('ft-main');
@@ -223,62 +190,35 @@ test(
       })();
       return { sNormal, sCollapsedDom, sMultiline, sInlineExpanded, sAfterRestore, inlineH, nestedH, emptyDivCollapsed };
     })()`
-    });
-    assert.ok(
-      !r.exceptionDetails,
-      `Unexpected browser exception: ${JSON.stringify(r.exceptionDetails)}`
-    );
-    const res = r.result.value;
-    assert.equal(res.sNormal.edH, 40, 'Healthy 1-line composer height must remain exactly 40px');
-    assert.equal(res.sNormal.overlap, false, 'Healthy composer must not overlap footer');
-    assert.equal(
-      res.sCollapsedDom.edH,
-      40,
-      'Empty <p></p> missing <br> must NOT collapse below 40px'
-    );
-    assert.equal(
-      res.sCollapsedDom.overlap,
-      false,
-      'Placeholder must NOT overlap footer when <br> is missing'
-    );
-    assert.equal(res.sMultiline.edH, 88, '3-line composer must auto-grow to 88px (3*24 + 16)');
-    assert.equal(
-      res.sInlineExpanded.edH,
-      96,
-      'Inline min-height from ghost suggestion must override CSS floor cleanly'
-    );
-    assert.equal(
-      res.sAfterRestore.edH,
-      40,
-      'Removing inline min-height must safely fall back to 40px floor'
-    );
-    assert.equal(res.sAfterRestore.overlap, false, 'No overlap after restoring inline min-height');
-    assert.equal(res.inlineH, 8, 'Non-composer compact inline editor must NOT be forced to 40px');
-    assert.equal(
-      res.nestedH,
-      40,
-      'Nested wrapper composer without direct-child .surface-composer-card must stay 40px'
-    );
-    assert.equal(res.emptyDivCollapsed, 40, 'Completely empty editor div must still stay >= 40px');
+  });
+  assert.ok(!r.exceptionDetails, `Unexpected browser exception: ${JSON.stringify(r.exceptionDetails)}`);
+  const res = r.result.value;
+  assert.equal(res.sNormal.edH, 40, 'Healthy 1-line composer height must remain exactly 40px');
+  assert.equal(res.sNormal.overlap, false, 'Healthy composer must not overlap footer');
+  assert.equal(res.sCollapsedDom.edH, 40, 'Empty <p></p> missing <br> must NOT collapse below 40px');
+  assert.equal(res.sCollapsedDom.overlap, false, 'Placeholder must NOT overlap footer when <br> is missing');
+  assert.equal(res.sMultiline.edH, 88, '3-line composer must auto-grow to 88px (3*24 + 16)');
+  assert.equal(res.sInlineExpanded.edH, 96, 'Inline min-height from ghost suggestion must override CSS floor cleanly');
+  assert.equal(res.sAfterRestore.edH, 40, 'Removing inline min-height must safely fall back to 40px floor');
+  assert.equal(res.sAfterRestore.overlap, false, 'No overlap after restoring inline min-height');
+  assert.equal(res.inlineH, 8, 'Non-composer compact inline editor must NOT be forced to 40px');
+  assert.equal(res.nestedH, 40, 'Nested wrapper composer without direct-child .surface-composer-card must stay 40px');
+  assert.equal(res.emptyDivCollapsed, 40, 'Completely empty editor div must still stay >= 40px');
+});
+
+test('Real Chromium Full-Bundle E2E: exact 8-step repro sequence (Full -> Compact -> Overview -> Studio -> Side Panel -> Conv Switch without data-session-id -> Return -> Side Panel Collapse) keeps studio overlay intact, releases inert immediately, and prevents composer vertical collapse', { timeout: 60000 }, async (t) => {
+  const browser = findBrowserExecutable().path;
+  if (!browser) {
+    t.skip('No local Chromium/Edge executable available');
+    return;
   }
-);
 
-test(
-  'Real Chromium Full-Bundle E2E: exact 8-step repro sequence (Full -> Compact -> Overview -> Studio -> Side Panel -> Conv Switch without data-session-id -> Return -> Side Panel Collapse) keeps studio overlay intact, releases inert immediately, and prevents composer vertical collapse',
-  { timeout: 60000 },
-  async (t) => {
-    const browser = findBrowserExecutable().path;
-    if (!browser) {
-      t.skip('No local Chromium/Edge executable available');
-      return;
-    }
+  const coreCode = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
+  const bundleCode = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
+  const CID1 = '11111111-1111-1111-1111-111111111111';
+  const CID2 = '22222222-2222-2222-2222-222222222222';
 
-    const coreCode = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
-    const bundleCode = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
-    const CID1 = '11111111-1111-1111-1111-111111111111';
-    const CID2 = '22222222-2222-2222-2222-222222222222';
-
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     :root { --spacing: 0.25rem; }
     *, *::before, *::after { box-sizing: border-box; }
     html { margin: 0; padding: 0; width: 1440px; height: 900px; overflow: hidden; }
@@ -398,103 +338,67 @@ test(
     <script src="/meter-renderer.js"></script>
   </body></html>`;
 
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-col-full-'));
-    t.after(() => {
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
-    });
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-col-full-'));
+  t.after(() => { try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { } });
 
-    const srv = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(coreCode);
-        return;
-      }
-      if (req.url === '/meter-renderer.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(bundleCode);
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    });
-    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-    t.after(() => srv.close());
-
-    const port = srv.address().port;
-    const chromeEnv = { ...process.env };
-    if (process.platform === 'win32' && process.env.HOMEDRIVE && process.env.HOMEPATH) {
-      const sysHome = `${process.env.HOMEDRIVE}${process.env.HOMEPATH}`;
-      chromeEnv.USERPROFILE = sysHome;
-      chromeEnv.HOME = sysHome;
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(coreCode);
+      return;
     }
-    const proc = spawn(
-      browser,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-sandbox',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=1440,900',
-        'about:blank'
-      ],
-      { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv, windowsHide: true }
-    );
-    t.after(() => {
-      try {
-        proc.kill();
-      } catch {}
+    if (req.url === '/meter-renderer.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(bundleCode);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  t.after(() => srv.close());
+
+  const port = srv.address().port;
+  const chromeEnv = { ...process.env };
+  if (process.platform === 'win32' && process.env.HOMEDRIVE && process.env.HOMEPATH) {
+    const sysHome = `${process.env.HOMEDRIVE}${process.env.HOMEPATH}`;
+    chromeEnv.USERPROFILE = sysHome;
+    chromeEnv.HOME = sysHome;
+  }
+  const proc = spawn(browser, [
+    '--headless=new', '--disable-gpu', '--no-sandbox',
+    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`,
+    '--window-size=1440,900', 'about:blank'
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv, windowsHide: true });
+  t.after(() => { try { proc.kill(); } catch { } });
+
+  let wsEndpoint = '';
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('CDP startup timeout')), 12000);
+    let buf = '';
+    proc.stderr.on('data', (c) => {
+      buf += c.toString('utf8');
+      const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) { clearTimeout(timer); wsEndpoint = m[1]; resolve(); }
     });
+  });
 
-    let wsEndpoint = '';
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('CDP startup timeout')), 12000);
-      let buf = '';
-      proc.stderr.on('data', (c) => {
-        buf += c.toString('utf8');
-        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
-          clearTimeout(timer);
-          wsEndpoint = m[1];
-          resolve();
-        }
-      });
-    });
+  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
+  const cdp = new CdpClient((targets.find((x) => x.type === 'page') || targets[0]).webSocketDebuggerUrl);
+  await cdp.connect();
+  t.after(() => cdp.close());
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/c/${CID1}` });
 
-    const targets = await (
-      await fetch(
-        wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
-      )
-    ).json();
-    const cdp = new CdpClient(
-      (targets.find((x) => x.type === 'page') || targets[0]).webSocketDebuggerUrl
-    );
-    await cdp.connect();
-    t.after(() => cdp.close());
-    await cdp.send('Page.enable');
-    await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
-    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/c/${CID1}` });
+  const evalJs = async (expression) => {
+    const res = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res?.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
+    return res?.result?.value;
+  };
 
-    const evalJs = async (expression) => {
-      const res = await cdp.send('Runtime.evaluate', {
-        expression,
-        returnByValue: true,
-        awaitPromise: true
-      });
-      if (res?.exceptionDetails)
-        throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
-      return res?.result?.value;
-    };
-
-    const result = await evalJs(`(async () => {
+  const result = await evalJs(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const start = Date.now();
     while (!window.__AGContextMeter && Date.now() - start < 5000) await sleep(50);
@@ -587,70 +491,23 @@ test(
     return { sStudio, sSideOpenInStudio, sImmediatelyAfterRowClick, sConv2, sAfterSideCollapse };
   })()`);
 
-    assert.equal(
-      result.sStudio.hostDock,
-      'page',
-      'Studio tab in compact mode must dock host as page overlay'
-    );
-    assert.equal(result.sStudio.hostStudio, 'true');
-    assert.equal(
-      result.sSideOpenInStudio.hostDock,
-      'page',
-      'Opening side panel while in compact studio must NOT rip host out of page dock'
-    );
-    assert.equal(
-      result.sSideOpenInStudio.hostStudio,
-      'true',
-      'Opening side panel while in compact studio must keep studio stage overlay active'
-    );
-    assert.equal(
-      result.sSideOpenInStudio.hostHidden,
-      false,
-      'Studio overlay must remain visible (no blank gray middle screen)'
-    );
-    assert.ok(
-      result.sSideOpenInStudio.hostW > 300 && result.sSideOpenInStudio.hostH > 300,
-      `Studio overlay must retain non-zero stage size, got ${result.sSideOpenInStudio.hostW}x${result.sSideOpenInStudio.hostH}`
-    );
+  assert.equal(result.sStudio.hostDock, 'page', 'Studio tab in compact mode must dock host as page overlay');
+  assert.equal(result.sStudio.hostStudio, 'true');
+  assert.equal(result.sSideOpenInStudio.hostDock, 'page', 'Opening side panel while in compact studio must NOT rip host out of page dock');
+  assert.equal(result.sSideOpenInStudio.hostStudio, 'true', 'Opening side panel while in compact studio must keep studio stage overlay active');
+  assert.equal(result.sSideOpenInStudio.hostHidden, false, 'Studio overlay must remain visible (no blank gray middle screen)');
+  assert.ok(result.sSideOpenInStudio.hostW > 300 && result.sSideOpenInStudio.hostH > 300, `Studio overlay must retain non-zero stage size, got ${result.sSideOpenInStudio.hostW}x${result.sSideOpenInStudio.hostH}`);
 
-    assert.equal(
-      result.sImmediatelyAfterRowClick.cvInert,
-      false,
-      'Clicking non-active sidebar row without data-session-id must immediately release inert'
-    );
-    assert.equal(
-      result.sImmediatelyAfterRowClick.cvHidden,
-      null,
-      'Clicking non-active sidebar row must immediately release data-om-session-chat-hidden'
-    );
+  assert.equal(result.sImmediatelyAfterRowClick.cvInert, false, 'Clicking non-active sidebar row without data-session-id must immediately release inert');
+  assert.equal(result.sImmediatelyAfterRowClick.cvHidden, null, 'Clicking non-active sidebar row must immediately release data-om-session-chat-hidden');
 
-    assert.equal(
-      result.sConv2.edH,
-      40,
-      'Conv 2 composer must stay 40px after switch even if empty <p> lost <br>'
-    );
-    assert.equal(result.sConv2.overlap, false, 'Conv 2 placeholder must never overlap footer');
-    assert.equal(
-      result.sConv2.hostStudio,
-      null,
-      'Exiting studio back to compact mode must clear data-studio-stage-overlay'
-    );
-    assert.equal(
-      result.sConv2.hostW,
-      0,
-      'Exiting studio back to compact mode must leave 0px overlay footprint over conversation'
-    );
-    assert.equal(
-      result.sAfterSideCollapse.edH,
-      40,
-      'Conv 1 composer must stay 40px after side-panel collapse'
-    );
-    assert.equal(
-      result.sAfterSideCollapse.overlap,
-      false,
-      'Conv 1 placeholder must never overlap footer after side-panel collapse'
-    );
-    assert.equal(result.sAfterSideCollapse.cvInert, false);
-    assert.equal(result.sAfterSideCollapse.cvHidden, null);
-  }
-);
+  assert.equal(result.sConv2.edH, 40, 'Conv 2 composer must stay 40px after switch even if empty <p> lost <br>');
+  assert.equal(result.sConv2.overlap, false, 'Conv 2 placeholder must never overlap footer');
+  assert.equal(result.sConv2.hostStudio, null, 'Exiting studio back to compact mode must clear data-studio-stage-overlay');
+  assert.equal(result.sConv2.hostW, 0, 'Exiting studio back to compact mode must leave 0px overlay footprint over conversation');
+  assert.equal(result.sAfterSideCollapse.edH, 40, 'Conv 1 composer must stay 40px after side-panel collapse');
+  assert.equal(result.sAfterSideCollapse.overlap, false, 'Conv 1 placeholder must never overlap footer after side-panel collapse');
+  assert.equal(result.sAfterSideCollapse.cvInert, false);
+  assert.equal(result.sAfterSideCollapse.cvHidden, null);
+});
+

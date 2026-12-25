@@ -76,33 +76,15 @@ test('R12-10: createStateStore heals partial corrupt state, quarantines bad file
       acct_1111222233334444: { untilMs: 'broken', reason: 'http_429' }
     },
     windows: {
-      [`${ACCOUNT_A}/${MAIN_POOL}/weekly`]: {
-        untilMs: NOW + 1800000,
-        attempts: 1,
-        reason: 'verified'
-      },
+      [`${ACCOUNT_A}/${MAIN_POOL}/weekly`]: { untilMs: NOW + 1800000, attempts: 1, reason: 'verified' },
       [`${ACCOUNT_A}/${MAIN_POOL}/5h`]: { broken: true }
     },
     orphans: [
-      {
-        id: 'probe-keep-1',
-        scope: ACCOUNT_A,
-        key: `${ACCOUNT_A}/${MAIN_POOL}/weekly`,
-        atMs: NOW - 1000
-      },
+      { id: 'probe-keep-1', scope: ACCOUNT_A, key: `${ACCOUNT_A}/${MAIN_POOL}/weekly`, atMs: NOW - 1000 },
       { id: 'bad-orphan-missing-fields' }
     ],
     audit: [
-      {
-        atMs: NOW - 500,
-        account: '…cdef',
-        poolKey: MAIN_POOL,
-        windowKey: 'weekly',
-        modelId: 'MODEL_PLACEHOLDER_M558',
-        durationMs: 1200,
-        result: 'verified',
-        verified: true
-      },
+      { atMs: NOW - 500, account: '…cdef', poolKey: MAIN_POOL, windowKey: 'weekly', modelId: 'MODEL_PLACEHOLDER_M558', durationMs: 1200, result: 'verified', verified: true },
       { account: 'leak@example.invalid', bad: true }
     ],
     probeIds: [
@@ -123,10 +105,7 @@ test('R12-10: createStateStore heals partial corrupt state, quarantines bad file
   assert.equal(healed.orphans[0].id, 'probe-keep-1');
   assert.equal(Object.keys(healed.windows).length, 1);
   assert.equal(healed.audit.length, 1);
-  assert.deepEqual(
-    healed.probeIds.map((p) => p.id),
-    ['probe-keep-1', 'probe-strip-extra']
-  );
+  assert.deepEqual(healed.probeIds.map((p) => p.id), ['probe-keep-1', 'probe-strip-extra']);
   assert.deepEqual(healed.futureMeta, { rollout: '2.43.1' });
 
   const backups = fs.readdirSync(dir).filter((f) => f.includes('.corrupt.') && f.endsWith('.json'));
@@ -161,20 +140,11 @@ test('R12-10: createStateStore supports extension fields, shared_gemini_helium, 
     },
     windows: {
       [`${ACCOUNT_A}/${HELIUM_POOL}/weekly`]: {
-        untilMs: NOW + 60000,
-        attempts: 1,
-        reason: 'future_ok_reason',
-        thinkingLevel: 'LOW'
+        untilMs: NOW + 60000, attempts: 1, reason: 'future_ok_reason', thinkingLevel: 'LOW'
       }
     },
     orphans: [
-      {
-        id: 'helium-probe-1',
-        scope: ACCOUNT_A,
-        key: `${ACCOUNT_A}/${HELIUM_POOL}/weekly`,
-        atMs: NOW,
-        extraTag: 'v2'
-      }
+      { id: 'helium-probe-1', scope: ACCOUNT_A, key: `${ACCOUNT_A}/${HELIUM_POOL}/weekly`, atMs: NOW, extraTag: 'v2' }
     ],
     audit: Array.from({ length: 35 }, (_, idx) => ({
       atMs: NOW - idx * 1000,
@@ -227,28 +197,10 @@ test('R12-10: invokeTrigger safely forwards sanitized thinkingHint according to 
   const makeCall = () => async (method, body) => {
     if (method === 'CreateConversation') {
       captured.push(body);
-      return {
-        conversation: {
-          id: 'probe-th-1',
-          annotations: {
-            title: autostart.QUOTA_AUTOSTART_TITLE,
-            tags: [autostart.QUOTA_AUTOSTART_TAG]
-          },
-          state: { runState: 1 }
-        }
-      };
+      return { conversation: { id: 'probe-th-1', annotations: { title: autostart.QUOTA_AUTOSTART_TITLE, tags: [autostart.QUOTA_AUTOSTART_TAG] }, state: { runState: 1 } } };
     }
     if (method === 'GetConversation') {
-      return {
-        conversation: {
-          id: 'probe-th-1',
-          annotations: {
-            title: autostart.QUOTA_AUTOSTART_TITLE,
-            tags: [autostart.QUOTA_AUTOSTART_TAG]
-          },
-          state: { runState: 1 }
-        }
-      };
+      return { conversation: { id: 'probe-th-1', annotations: { title: autostart.QUOTA_AUTOSTART_TITLE, tags: [autostart.QUOTA_AUTOSTART_TAG] }, state: { runState: 1 } } };
     }
     return {};
   };
@@ -257,15 +209,10 @@ test('R12-10: invokeTrigger safely forwards sanitized thinkingHint according to 
   const channel = autostart.createConversationChannel({
     call: makeCall(),
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    }
+    delay: async (ms) => { clock += ms; }
   });
 
-  await channel.invokeTrigger({
-    modelId: 'MODEL_PLACEHOLDER_M558',
-    thinkingHint: { thinkingLevel: 'low', injected: 'x' }
-  });
+  await channel.invokeTrigger({ modelId: 'MODEL_PLACEHOLDER_M558', thinkingHint: { thinkingLevel: 'low', injected: 'x' } });
   assert.deepEqual(captured[0], {
     title: autostart.QUOTA_AUTOSTART_TITLE,
     model: 'MODEL_PLACEHOLDER_M558',
@@ -283,24 +230,16 @@ test('R12-10: invokeTrigger safely forwards sanitized thinkingHint according to 
     thinkingBudget: 0
   });
 
-  await channel.invokeTrigger({
-    modelId: 'gemini-4-flash',
-    thinkingHint: { thinkingLevel: 'HIGH', thinkingBudget: 4096, prompt: 'override' }
-  });
+  await channel.invokeTrigger({ modelId: 'gemini-4-flash', thinkingHint: { thinkingLevel: 'HIGH', thinkingBudget: 4096, prompt: 'override' } });
   assert.deepEqual(Object.keys(captured[2]).sort(), ['model', 'prompt', 'tags', 'title']);
 
   const unsupportedChannel = autostart.createConversationChannel({
     call: makeCall(),
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     supportsThinkingHint: false
   });
-  await unsupportedChannel.invokeTrigger({
-    modelId: 'MODEL_PLACEHOLDER_M558',
-    thinkingHint: { thinkingLevel: 'MINIMAL' }
-  });
+  await unsupportedChannel.invokeTrigger({ modelId: 'MODEL_PLACEHOLDER_M558', thinkingHint: { thinkingLevel: 'MINIMAL' } });
   assert.deepEqual(Object.keys(captured[3]).sort(), ['model', 'prompt', 'tags', 'title']);
 });
 
@@ -312,38 +251,26 @@ test('R12-10: familyRank and effort handle shared_gemini_helium and 2.43.1 m556-
   const neonMin = { modelId: 'gemini-4-neon-minimal', label: 'Gemini Neon (Minimal)' };
   const sonnet = { modelId: 'claude-sonnet-5', label: 'Claude Sonnet' };
 
-  const pickedMainAll = autostart.selectMinimalModelForPool(
-    [m559, m556, m557, m558, neonMin],
-    MAIN_POOL
-  );
+  const pickedMainAll = autostart.selectMinimalModelForPool([m559, m556, m557, m558, neonMin], MAIN_POOL);
   assert.equal(pickedMainAll?.modelId, 'MODEL_PLACEHOLDER_M558');
   assert.deepEqual(pickedMainAll?.thinkingHint, { thinkingLevel: 'LOW' });
 
-  const pickedMainNoLow = autostart.selectMinimalModelForPool(
-    [m559, m556, m557, neonMin],
-    MAIN_POOL
-  );
+  const pickedMainNoLow = autostart.selectMinimalModelForPool([m559, m556, m557, neonMin], MAIN_POOL);
   assert.equal(pickedMainNoLow?.modelId, 'MODEL_PLACEHOLDER_M557');
 
   const pickedMainHighVsXHigh = autostart.selectMinimalModelForPool([m559, m556], MAIN_POOL);
   assert.equal(pickedMainHighVsXHigh?.modelId, 'MODEL_PLACEHOLDER_M556');
 
-  const pickedHeliumPool = autostart.selectMinimalModelForPool(
-    [sonnet, neonMin, m559, m556, m557, m558],
-    HELIUM_POOL
-  );
+  const pickedHeliumPool = autostart.selectMinimalModelForPool([sonnet, neonMin, m559, m556, m557, m558], HELIUM_POOL);
   assert.equal(pickedHeliumPool?.modelId, 'MODEL_PLACEHOLDER_M558');
   assert.deepEqual(pickedHeliumPool?.thinkingHint, { thinkingLevel: 'LOW' });
 
-  const pickedHeliumNamed = autostart.selectMinimalModelForPool(
-    [
-      { modelId: 'gemini-helium-xhigh' },
-      { modelId: 'gemini-helium-high' },
-      { modelId: 'gemini-helium-medium' },
-      { modelId: 'gemini-helium-low' }
-    ],
-    HELIUM_POOL
-  );
+  const pickedHeliumNamed = autostart.selectMinimalModelForPool([
+    { modelId: 'gemini-helium-xhigh' },
+    { modelId: 'gemini-helium-high' },
+    { modelId: 'gemini-helium-medium' },
+    { modelId: 'gemini-helium-low' }
+  ], HELIUM_POOL);
   assert.equal(pickedHeliumNamed?.modelId, 'gemini-helium-low');
   assert.deepEqual(pickedHeliumNamed?.thinkingHint, { thinkingLevel: 'LOW' });
 
@@ -429,18 +356,12 @@ test('R12-09: findTextSection enforces PE32+ (0x20b) magic and strict Buffer bou
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ optMagic: 0x010b })), /0x20b|魔数/);
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ optMagic: 0x0107 })), /0x20b|魔数/);
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ optMagic: 0xdead })), /0x20b|魔数/);
-  assert.throws(
-    () => unlock.findTextSection(buildPeBuffer({ optMagic: 0x0000, imageBase: 0n })),
-    /0x20b|魔数/
-  );
+  assert.throws(() => unlock.findTextSection(buildPeBuffer({ optMagic: 0x0000, imageBase: 0n })), /0x20b|魔数/);
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ peOff: 0xfff0 })), /越界|截断/);
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ optSize: 32 })), /可选头/);
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ optSize: 0x2000 })), /可选头/);
   assert.throws(() => unlock.findTextSection(buildPeBuffer({ nsec: 500 })), /节表|截断/);
-  assert.throws(
-    () => unlock.findTextSection(buildPeBuffer({ textRawPtr: 0x900, textRawSize: 0x900 })),
-    /超出文件边界/
-  );
+  assert.throws(() => unlock.findTextSection(buildPeBuffer({ textRawPtr: 0x900, textRawSize: 0x900 })), /超出文件边界/);
 
   const truncatedElf = Buffer.alloc(64, 0);
   truncatedElf.write('\x7fELF', 0, 'ascii');
@@ -508,11 +429,7 @@ test('R12-09: syncExternalContextConfigs uses randomized atomicWriteJsonFileSync
 
   const cliSettingsDir = path.join(homeDir, '.gemini', 'antigravity-cli');
   fs.mkdirSync(cliSettingsDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(cliSettingsDir, 'settings.json'),
-    JSON.stringify({ theme: 'dark' }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(cliSettingsDir, 'settings.json'), JSON.stringify({ theme: 'dark' }), 'utf8');
 
   const tmpPathsSeen = [];
   let ebusyCount = 0;
@@ -541,13 +458,9 @@ test('R12-09: syncExternalContextConfigs uses randomized atomicWriteJsonFileSync
     assert.ok(!name.endsWith(`.tmp-${process.pid}`));
   }
 
-  const cfg = JSON.parse(
-    fs.readFileSync(path.join(homeDir, '.gemini', 'config', 'config.json'), 'utf8')
-  );
+  const cfg = JSON.parse(fs.readFileSync(path.join(homeDir, '.gemini', 'config', 'config.json'), 'utf8'));
   const settings = JSON.parse(fs.readFileSync(path.join(cliSettingsDir, 'settings.json'), 'utf8'));
-  const modeBridge = JSON.parse(
-    fs.readFileSync(path.join(homeDir, '.gemini', 'antigravity', 'context-mode.json'), 'utf8')
-  );
+  const modeBridge = JSON.parse(fs.readFileSync(path.join(homeDir, '.gemini', 'antigravity', 'context-mode.json'), 'utf8'));
   assert.equal(cfg.contextWindow, '512K');
   assert.equal(settings.contextWindow, '512K');
   assert.equal(settings.theme, 'dark');

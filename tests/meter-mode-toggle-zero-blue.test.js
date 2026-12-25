@@ -8,10 +8,7 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const STYLES_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
 const TEMPLATE_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'template.html'), 'utf8');
-const COMPACT_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'),
-  'utf8'
-);
+const COMPACT_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
 const compactMod = require(path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'));
 
 const FORBIDDEN_BLUE_PATTERNS = [
@@ -50,7 +47,11 @@ function extractCssDecl(body, propName) {
 
 function assertNoBlueTokens(cssChunk, label) {
   for (const item of FORBIDDEN_BLUE_PATTERNS) {
-    assert.equal(item.re.test(cssChunk), false, `${label} 严禁包含蓝色样式值 ${item.name}`);
+    assert.equal(
+      item.re.test(cssChunk),
+      false,
+      `${label} 严禁包含蓝色样式值 ${item.name}`
+    );
   }
 }
 
@@ -75,20 +76,14 @@ function createLightweightDom() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        ) {
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
           return true;
         }
         cur = cur.parentElement;
       }
       return false;
     }
-    get childElementCount() {
-      return this.children.length;
-    }
+    get childElementCount() { return this.children.length; }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -96,12 +91,8 @@ function createLightweightDom() {
         ? this.parentElement.children[idx + 1]
         : null;
     }
-    get textContent() {
-      return this._textContent;
-    }
-    set textContent(v) {
-      this._textContent = String(v ?? '');
-    }
+    get textContent() { return this._textContent; }
+    set textContent(v) { this._textContent = String(v ?? ''); }
     setAttribute(name, value) {
       const k = String(name);
       const val = String(value);
@@ -172,18 +163,10 @@ function createLightweightDom() {
         type,
         target: this,
         ...ev,
-        preventDefault() {
-          defaultPrevented = true;
-        },
-        stopPropagation() {
-          propagationStopped = true;
-        },
-        get defaultPrevented() {
-          return defaultPrevented;
-        },
-        get propagationStopped() {
-          return propagationStopped;
-        }
+        preventDefault() { defaultPrevented = true; },
+        stopPropagation() { propagationStopped = true; },
+        get defaultPrevented() { return defaultPrevented; },
+        get propagationStopped() { return propagationStopped; }
       };
       for (const fn of Array.from(this.listeners.get(type) || [])) {
         fn(eventObj);
@@ -208,10 +191,7 @@ function createLightweightDom() {
     matchesSelector(sel) {
       const s = sel.trim();
       if (s.startsWith('#')) return this.id === s.slice(1);
-      if (s.startsWith('.'))
-        return String(this.className || '')
-          .split(/\s+/)
-          .includes(s.slice(1));
+      if (s.startsWith('.')) return String(this.className || '').split(/\s+/).includes(s.slice(1));
       const attrMatch = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
       if (attrMatch) {
         const val = this.getAttribute(attrMatch[1]);
@@ -220,10 +200,7 @@ function createLightweightDom() {
       return this.tagName.toLowerCase() === s.toLowerCase();
     }
     querySelectorAll(selector) {
-      const parts = String(selector || '')
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean);
+      const parts = String(selector || '').split(',').map((x) => x.trim()).filter(Boolean);
       const out = [];
       const walk = (node) => {
         for (const ch of node.children) {
@@ -273,15 +250,9 @@ function createLightweightDom() {
         }
       }
     },
-    createElement(tag) {
-      return new FakeElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new FakeElement(tag, doc);
-    },
-    createDocumentFragment() {
-      return new FakeElement('#document-fragment', doc);
-    },
+    createElement(tag) { return new FakeElement(tag, doc); },
+    createElementNS(_ns, tag) { return new FakeElement(tag, doc); },
+    createDocumentFragment() { return new FakeElement('#document-fragment', doc); },
     getElementById(id) {
       const all = [...doc.head.querySelectorAll(`#${id}`), ...doc.body.querySelectorAll(`#${id}`)];
       return all[0] || null;
@@ -303,128 +274,44 @@ function createLightweightDom() {
 }
 
 test('1. styles.css 中 .panel-mode-switch-btn 零蓝色且具备中性悬浮与 scale(0.94) 按压反馈，template.html 含纯线条图标', () => {
-  const blocks = extractCssBlocksBySelector(
-    STYLES_SRC,
-    /\.panel-mode-switch-btn|#btn-panel-switch-compact/
-  );
-  assert.ok(
-    blocks.length >= 6,
-    `应匹配到完整深/浅主题 .panel-mode-switch-btn 规则块，实际=${blocks.length}`
-  );
+  const blocks = extractCssBlocksBySelector(STYLES_SRC, /\.panel-mode-switch-btn|#btn-panel-switch-compact/);
+  assert.ok(blocks.length >= 6, `应匹配到完整深/浅主题 .panel-mode-switch-btn 规则块，实际=${blocks.length}`);
 
   const combined = blocks.map((b) => b.full).join('\n\n');
   assertNoBlueTokens(combined, 'styles.css (.panel-mode-switch-btn)');
-  assert.equal(
-    /transition\s*:\s*all\b/i.test(combined),
-    false,
-    '.panel-mode-switch-btn 严禁使用 transition: all'
-  );
+  assert.equal(/transition\s*:\s*all\b/i.test(combined), false, '.panel-mode-switch-btn 严禁使用 transition: all');
 
-  assert.match(
-    combined,
-    /\.panel-mode-switch-btn:hover\b/,
-    '必须存在 .panel-mode-switch-btn:hover 规则'
-  );
-  assert.match(
-    combined,
-    /\.panel-mode-switch-btn:active\b/,
-    '必须存在 .panel-mode-switch-btn:active 规则'
-  );
-  assert.match(
-    combined,
-    /\.panel-mode-switch-btn:focus-visible\b/,
-    '必须存在 .panel-mode-switch-btn:focus-visible 规则'
-  );
+  assert.match(combined, /\.panel-mode-switch-btn:hover\b/, '必须存在 .panel-mode-switch-btn:hover 规则');
+  assert.match(combined, /\.panel-mode-switch-btn:active\b/, '必须存在 .panel-mode-switch-btn:active 规则');
+  assert.match(combined, /\.panel-mode-switch-btn:focus-visible\b/, '必须存在 .panel-mode-switch-btn:focus-visible 规则');
   assert.match(combined, /outline:\s*none\s*!important;/, '必须强制清除焦点 outline');
   assert.match(combined, /box-shadow:\s*none\s*!important;/, '必须强制清除阴影/蓝色外框');
 
   const darkBase = blocks.find((b) => b.selector === '.panel-mode-switch-btn');
-  const darkFocus = blocks.find(
-    (b) =>
-      !b.selector.includes('light') &&
-      b.selector.includes('.panel-mode-switch-btn:focus-visible') &&
-      !b.selector.includes(':active')
-  );
+  const darkFocus = blocks.find((b) => !b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:focus-visible') && !b.selector.includes(':active'));
   const darkHover = blocks.find((b) => b.selector === '.panel-mode-switch-btn:hover');
-  const darkActive = blocks.find(
-    (b) => !b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:active')
-  );
-  assert.ok(
-    darkBase && darkFocus && darkHover && darkActive,
-    '必须存在深色静态/focus/hover/active 全套规则块'
-  );
+  const darkActive = blocks.find((b) => !b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:active'));
+  assert.ok(darkBase && darkFocus && darkHover && darkActive, '必须存在深色静态/focus/hover/active 全套规则块');
 
-  assert.match(
-    extractCssDecl(darkBase.body, 'transition'),
-    /transform\s+85ms.*background-color\s+120ms/,
-    '深色常态应声明合成器 transform + background-color 轻量过渡'
-  );
-  assert.equal(
-    extractCssDecl(darkFocus.body, 'background-color'),
-    extractCssDecl(darkBase.body, 'background-color'),
-    '深色 :focus-visible 不得产生染色'
-  );
-  assert.match(
-    extractCssDecl(darkHover.body, 'background-color'),
-    /rgba\(255,\s*255,\s*255,\s*0\.10?\)/,
-    '深色 :hover 必须具备中性微亮底色'
-  );
-  assert.match(
-    extractCssDecl(darkActive.body, 'background-color'),
-    /rgba\(255,\s*255,\s*255,\s*0\.15\)/,
-    '深色 :active 必须具备中性按压底色'
-  );
-  assert.match(
-    extractCssDecl(darkActive.body, 'transform'),
-    /scale\(0\.94\)\s*!important/,
-    '深色 :active 必须具备 scale(0.94) 按压缩放'
-  );
+  assert.match(extractCssDecl(darkBase.body, 'transition'), /transform\s+85ms.*background-color\s+120ms/, '深色常态应声明合成器 transform + background-color 轻量过渡');
+  assert.equal(extractCssDecl(darkFocus.body, 'background-color'), extractCssDecl(darkBase.body, 'background-color'), '深色 :focus-visible 不得产生染色');
+  assert.match(extractCssDecl(darkHover.body, 'background-color'), /rgba\(255,\s*255,\s*255,\s*0\.10?\)/, '深色 :hover 必须具备中性微亮底色');
+  assert.match(extractCssDecl(darkActive.body, 'background-color'), /rgba\(255,\s*255,\s*255,\s*0\.15\)/, '深色 :active 必须具备中性按压底色');
+  assert.match(extractCssDecl(darkActive.body, 'transform'), /scale\(0\.94\)\s*!important/, '深色 :active 必须具备 scale(0.94) 按压缩放');
 
-  const lightBase = blocks.find(
-    (b) =>
-      b.selector.includes('light') &&
-      b.selector.includes('.panel-mode-switch-btn:focus-visible') &&
-      !b.selector.includes(':active')
-  );
-  const lightHover = blocks.find(
-    (b) =>
-      b.selector.includes('light') &&
-      b.selector.includes('.panel-mode-switch-btn:hover') &&
-      !b.selector.includes(':active')
-  );
-  const lightActive = blocks.find(
-    (b) => b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:active')
-  );
+  const lightBase = blocks.find((b) => b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:focus-visible') && !b.selector.includes(':active'));
+  const lightHover = blocks.find((b) => b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:hover') && !b.selector.includes(':active'));
+  const lightActive = blocks.find((b) => b.selector.includes('light') && b.selector.includes('.panel-mode-switch-btn:active'));
   assert.ok(lightBase && lightHover && lightActive, '必须存在浅色静态/hover/active 全套规则块');
-  assert.match(
-    extractCssDecl(lightHover.body, 'background-color'),
-    /rgba\(24,\s*24,\s*27,\s*0\.08\)/,
-    '浅色 :hover 必须具备中性微亮底色'
-  );
-  assert.match(
-    extractCssDecl(lightActive.body, 'background-color'),
-    /rgba\(24,\s*24,\s*27,\s*0\.12\)/,
-    '浅色 :active 必须具备中性按压底色'
-  );
-  assert.match(
-    extractCssDecl(lightActive.body, 'transform'),
-    /scale\(0\.94\)\s*!important/,
-    '浅色 :active 必须具备 scale(0.94) 按压缩放'
-  );
+  assert.match(extractCssDecl(lightHover.body, 'background-color'), /rgba\(24,\s*24,\s*27,\s*0\.08\)/, '浅色 :hover 必须具备中性微亮底色');
+  assert.match(extractCssDecl(lightActive.body, 'background-color'), /rgba\(24,\s*24,\s*27,\s*0\.12\)/, '浅色 :active 必须具备中性按压底色');
+  assert.match(extractCssDecl(lightActive.body, 'transform'), /scale\(0\.94\)\s*!important/, '浅色 :active 必须具备 scale(0.94) 按压缩放');
 
   const btnMatch = TEMPLATE_SRC.match(/<button\s+id="btn-panel-switch-compact"[\s\S]*?<\/button>/);
   assert.ok(btnMatch, 'template.html 必须包含 #btn-panel-switch-compact 按钮');
   const btnHtml = btnMatch[0];
-  assert.match(
-    btnHtml,
-    /class="panel-mode-switch-icon"/,
-    '#btn-panel-switch-compact 必须包含 .panel-mode-switch-icon 图标节点'
-  );
-  assert.match(
-    btnHtml,
-    /<svg\b[^>]*stroke="currentColor"/,
-    '图标必须为继承 currentColor 的纯线条 SVG'
-  );
+  assert.match(btnHtml, /class="panel-mode-switch-icon"/, '#btn-panel-switch-compact 必须包含 .panel-mode-switch-icon 图标节点');
+  assert.match(btnHtml, /<svg\b[^>]*stroke="currentColor"/, '图标必须为继承 currentColor 的纯线条 SVG');
   assert.match(btnHtml, /class="panel-mode-lbl-full"/, '必须保留 .panel-mode-lbl-full 节点');
   assert.match(btnHtml, /class="panel-mode-lbl-compact"/, '必须保留 .panel-mode-lbl-compact 节点');
   assert.match(btnHtml, /class="panel-mode-lbl-tight"/, '必须保留 .panel-mode-lbl-tight 节点');
@@ -438,157 +325,59 @@ test('2. compact-right-pane.js 中顶栏正圆悬浮圈、scale(0.88) 按压、�
   const omtCss = COMPACT_SRC.slice(omtStart, omtEnd);
 
   assertNoBlueTokens(omtCss, 'compact-right-pane.js (OVERVIEW_MODE_TOGGLE_CSS)');
-  assert.equal(
-    /transition\s*:\s*all\b/i.test(omtCss),
-    false,
-    'OVERVIEW_MODE_TOGGLE_CSS 严禁使用 transition: all'
-  );
-  assert.match(
-    omtCss,
-    /html\s+body\s+#\$\{OVERVIEW_MODE_TOGGLE_ID\}/,
-    'OVERVIEW_MODE_TOGGLE_CSS 必须使用高特异性选择器'
-  );
+  assert.equal(/transition\s*:\s*all\b/i.test(omtCss), false, 'OVERVIEW_MODE_TOGGLE_CSS 严禁使用 transition: all');
+  assert.match(omtCss, /html\s+body\s+#\$\{OVERVIEW_MODE_TOGGLE_ID\}/, 'OVERVIEW_MODE_TOGGLE_CSS 必须使用高特异性选择器');
   assert.match(omtCss, /\[aria-pressed\]/, '必须覆写 [aria-pressed] 防止宿主蓝底污染');
   assert.match(omtCss, /\[data-active\]/, '必须覆写 [data-active] 防止宿主蓝底污染');
   assert.match(omtCss, /\[data-state\]/, '必须覆写 [data-state] 防止宿主蓝底污染');
   assert.match(omtCss, /\[data-mode-icon\]/, '必须覆写 [data-mode-icon] 保持双态无常驻亮底');
   assert.match(omtCss, /\[data-theme="light"\]/, '必须覆写浅色主题 [data-theme="light"] 全状态');
-  assert.equal(
-    /data-guide-highlight/.test(omtCss),
-    false,
-    '不得包含 data-guide-highlight 彩色高亮'
-  );
-  assert.equal(
-    /data-active="true"/.test(omtCss),
-    false,
-    '不得包含 data-active="true" 彩色激活覆写'
-  );
+  assert.equal(/data-guide-highlight/.test(omtCss), false, '不得包含 data-guide-highlight 彩色高亮');
+  assert.equal(/data-active="true"/.test(omtCss), false, '不得包含 data-active="true" 彩色激活覆写');
 
   const normalizedOmtCss = omtCss
     .replace(/\$\{OVERVIEW_MODE_TOGGLE_ID\}/g, 'ag-overview-mode-toggle-btn')
     .replace(/\$\{OVERVIEW_MODE_TOGGLE_TOOLTIP_ID\}/g, 'ag-overview-mode-toggle-tooltip');
   const omtBlocks = extractCssBlocksBySelector(normalizedOmtCss, /#ag-overview-mode-toggle-btn\b/);
 
-  const darkIdle = omtBlocks.find(
-    (b) =>
-      !b.selector.includes('[data-theme="light"]') &&
-      !b.selector.includes(':hover') &&
-      !b.selector.includes(':active') &&
-      !b.selector.includes('::before') &&
-      !b.selector.includes(' svg') &&
-      !b.selector.includes('#ag-overview-mode-toggle-tooltip')
-  );
-  const darkHover = omtBlocks.find(
-    (b) =>
-      !b.selector.includes('[data-theme="light"]') &&
-      b.selector.includes(':hover:not(:active):not([data-pressing="true"])')
-  );
-  const darkActive = omtBlocks.find(
-    (b) =>
-      !b.selector.includes('[data-theme="light"]') &&
-      !b.selector.includes(':not(:active)') &&
-      b.selector.includes('[data-pressing="true"]') &&
-      b.selector.includes(':active')
-  );
+  const darkIdle = omtBlocks.find((b) => !b.selector.includes('[data-theme="light"]') && !b.selector.includes(':hover') && !b.selector.includes(':active') && !b.selector.includes('::before') && !b.selector.includes(' svg') && !b.selector.includes('#ag-overview-mode-toggle-tooltip'));
+  const darkHover = omtBlocks.find((b) => !b.selector.includes('[data-theme="light"]') && b.selector.includes(':hover:not(:active):not([data-pressing="true"])'));
+  const darkActive = omtBlocks.find((b) => !b.selector.includes('[data-theme="light"]') && !b.selector.includes(':not(:active)') && b.selector.includes('[data-pressing="true"]') && b.selector.includes(':active'));
 
-  const lightIdle = omtBlocks.find(
-    (b) =>
-      b.selector.includes('[data-theme="light"]') &&
-      !b.selector.includes(':hover') &&
-      !b.selector.includes(':active')
-  );
-  const lightHover = omtBlocks.find(
-    (b) =>
-      b.selector.includes('[data-theme="light"]') &&
-      b.selector.includes(':hover:not(:active):not([data-pressing="true"])')
-  );
-  const lightActive = omtBlocks.find(
-    (b) =>
-      b.selector.includes('[data-theme="light"]') &&
-      !b.selector.includes(':not(:active)') &&
-      b.selector.includes('[data-pressing="true"]') &&
-      b.selector.includes(':active')
-  );
+  const lightIdle = omtBlocks.find((b) => b.selector.includes('[data-theme="light"]') && !b.selector.includes(':hover') && !b.selector.includes(':active'));
+  const lightHover = omtBlocks.find((b) => b.selector.includes('[data-theme="light"]') && b.selector.includes(':hover:not(:active):not([data-pressing="true"])'));
+  const lightActive = omtBlocks.find((b) => b.selector.includes('[data-theme="light"]') && !b.selector.includes(':not(:active)') && b.selector.includes('[data-pressing="true"]') && b.selector.includes(':active'));
 
   assert.ok(darkIdle && darkHover && darkActive, '深色模式必须包含常态/悬浮/按压三套独立规则块');
   assert.ok(lightIdle && lightHover && lightActive, '浅色模式必须包含常态/悬浮/按压三套独立规则块');
 
-  assert.equal(
-    extractCssDecl(darkIdle.body, 'border-radius'),
-    '9999px !important',
-    '顶栏主按钮必须为 9999px 正圆'
-  );
-  assert.equal(
-    extractCssDecl(darkIdle.body, 'background'),
-    'transparent !important',
-    '深色常态背景必须严格 transparent'
-  );
+  assert.equal(extractCssDecl(darkIdle.body, 'border-radius'), '9999px !important', '顶栏主按钮必须为 9999px 正圆');
+  assert.equal(extractCssDecl(darkIdle.body, 'background'), 'transparent !important', '深色常态背景必须严格 transparent');
   assert.equal(extractCssDecl(darkIdle.body, 'background-color'), 'transparent !important');
   assert.equal(extractCssDecl(darkIdle.body, 'border'), 'none !important');
   assert.equal(extractCssDecl(darkIdle.body, 'outline'), 'none !important');
   assert.equal(extractCssDecl(darkIdle.body, 'box-shadow'), 'none !important');
-  assert.match(
-    extractCssDecl(darkIdle.body, 'transition'),
-    /transform\s+85ms.*background-color\s+120ms.*color\s+120ms/,
-    '常态须使用 transform + background-color + color 过渡'
-  );
+  assert.match(extractCssDecl(darkIdle.body, 'transition'), /transform\s+85ms.*background-color\s+120ms.*color\s+120ms/, '常态须使用 transform + background-color + color 过渡');
 
-  assert.equal(
-    extractCssDecl(lightIdle.body, 'border-radius'),
-    '9999px !important',
-    '浅色顶栏主按钮必须为 9999px 正圆'
-  );
-  assert.equal(
-    extractCssDecl(lightIdle.body, 'background'),
-    'transparent !important',
-    '浅色常态背景必须严格 transparent'
-  );
+  assert.equal(extractCssDecl(lightIdle.body, 'border-radius'), '9999px !important', '浅色顶栏主按钮必须为 9999px 正圆');
+  assert.equal(extractCssDecl(lightIdle.body, 'background'), 'transparent !important', '浅色常态背景必须严格 transparent');
   assert.match(extractCssDecl(lightIdle.body, 'color'), /rgba\(63,\s*63,\s*70,\s*0\.86\)/);
 
-  assert.match(
-    extractCssDecl(darkHover.body, 'background-color'),
-    /rgba\(255,\s*255,\s*255,\s*0\.10?\)\s*!important/,
-    '深色 :hover 必须渲染正圆中性底圈'
-  );
+  assert.match(extractCssDecl(darkHover.body, 'background-color'), /rgba\(255,\s*255,\s*255,\s*0\.10?\)\s*!important/, '深色 :hover 必须渲染正圆中性底圈');
   assert.equal(extractCssDecl(darkHover.body, 'color'), '#f4f4f5 !important');
-  assert.match(
-    extractCssDecl(lightHover.body, 'background-color'),
-    /rgba\(24,\s*24,\s*27,\s*0\.08\)\s*!important/,
-    '浅色 :hover 必须渲染正圆中性底圈'
-  );
+  assert.match(extractCssDecl(lightHover.body, 'background-color'), /rgba\(24,\s*24,\s*27,\s*0\.08\)\s*!important/, '浅色 :hover 必须渲染正圆中性底圈');
   assert.equal(extractCssDecl(lightHover.body, 'color'), '#18181b !important');
 
-  assert.equal(
-    extractCssDecl(darkActive.body, 'transform'),
-    'scale(0.88) !important',
-    '深色按压态必须具备 scale(0.88) 物理下沉'
-  );
-  assert.match(
-    extractCssDecl(darkActive.body, 'background-color'),
-    /rgba\(255,\s*255,\s*255,\s*0\.16\)\s*!important/,
-    '深色按压态必须加深中性圆底'
-  );
+  assert.equal(extractCssDecl(darkActive.body, 'transform'), 'scale(0.88) !important', '深色按压态必须具备 scale(0.88) 物理下沉');
+  assert.match(extractCssDecl(darkActive.body, 'background-color'), /rgba\(255,\s*255,\s*255,\s*0\.16\)\s*!important/, '深色按压态必须加深中性圆底');
   assert.equal(extractCssDecl(darkActive.body, 'color'), '#ffffff !important');
 
-  assert.equal(
-    extractCssDecl(lightActive.body, 'transform'),
-    'scale(0.88) !important',
-    '浅色按压态必须具备 scale(0.88) 物理下沉'
-  );
-  assert.match(
-    extractCssDecl(lightActive.body, 'background-color'),
-    /rgba\(24,\s*24,\s*27,\s*0\.13\)\s*!important/,
-    '浅色按压态必须加深中性圆底'
-  );
+  assert.equal(extractCssDecl(lightActive.body, 'transform'), 'scale(0.88) !important', '浅色按压态必须具备 scale(0.88) 物理下沉');
+  assert.match(extractCssDecl(lightActive.body, 'background-color'), /rgba\(24,\s*24,\s*27,\s*0\.13\)\s*!important/, '浅色按压态必须加深中性圆底');
   assert.equal(extractCssDecl(lightActive.body, 'color'), '#09090b !important');
 
-  const tipBlocks = extractCssBlocksBySelector(
-    normalizedOmtCss,
-    /#ag-overview-mode-toggle-tooltip\b/
-  );
-  const tipBase = tipBlocks.find(
-    (b) => b.selector === 'html body #ag-overview-mode-toggle-tooltip'
-  );
+  const tipBlocks = extractCssBlocksBySelector(normalizedOmtCss, /#ag-overview-mode-toggle-tooltip\b/);
+  const tipBase = tipBlocks.find((b) => b.selector === 'html body #ag-overview-mode-toggle-tooltip');
   const tipVisible = tipBlocks.find((b) => b.selector.includes('[data-visible="true"]'));
   const tipLight = tipBlocks.find((b) => b.selector.includes('[data-theme="light"]'));
   assert.ok(tipBase && tipVisible && tipLight, '必须定义原生同款胶囊 Tooltip 深/浅及显隐规则');
@@ -598,60 +387,32 @@ test('2. compact-right-pane.js 中顶栏正圆悬浮圈、scale(0.88) 按压、�
   assert.equal(extractCssDecl(tipLight.body, 'background'), '#ffffff');
 
   const topbarStart = COMPACT_SRC.indexOf('const COMPACT_TOPBAR_CSS =');
-  const topbarCss = COMPACT_SRC.slice(topbarStart, omtStart).replace(
-    /\$\{COMPACT_TOPBAR_HOST_ID\}/g,
-    'ag-compact-topbar-host'
-  );
-  const ctbFullBlocks = extractCssBlocksBySelector(topbarCss, /\.ag-ctb-full\b/).filter(
-    (b) => !b.selector.includes(':not(.ag-ctb-full)')
-  );
+  const topbarCss = COMPACT_SRC.slice(topbarStart, omtStart)
+    .replace(/\$\{COMPACT_TOPBAR_HOST_ID\}/g, 'ag-compact-topbar-host');
+  const ctbFullBlocks = extractCssBlocksBySelector(topbarCss, /\.ag-ctb-full\b/)
+    .filter((b) => !b.selector.includes(':not(.ag-ctb-full)'));
   assert.ok(ctbFullBlocks.length >= 6, '应匹配到 .ag-ctb-full 深浅常态/hover/active 完整样式块');
   const ctbCombined = ctbFullBlocks.map((b) => b.full).join('\n');
   assertNoBlueTokens(ctbCombined, 'compact-right-pane.js (.ag-ctb-full)');
   const ctbHoverBlocks = ctbFullBlocks.filter((b) => b.selector.includes(':hover:not(:active)'));
-  const ctbActiveBlocks = ctbFullBlocks.filter(
-    (b) =>
-      !b.selector.includes(':not(:active)') &&
-      b.selector.includes(':active') &&
-      b.selector.includes('[data-pressing="true"]')
-  );
+  const ctbActiveBlocks = ctbFullBlocks.filter((b) => !b.selector.includes(':not(:active)') && b.selector.includes(':active') && b.selector.includes('[data-pressing="true"]'));
   assert.equal(ctbHoverBlocks.length, 2, '.ag-ctb-full 深/浅主题均须声明中性 :hover');
-  assert.equal(
-    ctbActiveBlocks.length,
-    2,
-    '.ag-ctb-full 深/浅主题均须声明 :active + [data-pressing="true"]'
-  );
+  assert.equal(ctbActiveBlocks.length, 2, '.ag-ctb-full 深/浅主题均须声明 :active + [data-pressing="true"]');
   for (const b of ctbActiveBlocks) {
-    assert.equal(
-      extractCssDecl(b.body, 'transform'),
-      'scale(0.93) !important',
-      '.ag-ctb-full 按压态须具备 scale(0.93)'
-    );
+    assert.equal(extractCssDecl(b.body, 'transform'), 'scale(0.93) !important', '.ag-ctb-full 按压态须具备 scale(0.93)');
   }
 
-  const cpHdrCss = COMPACT_SRC.slice(0, topbarStart).replace(
-    /\$\{COMPACT_ROOT_ID\}/g,
-    'ag-compact-right-pane-root'
-  );
+  const cpHdrCss = COMPACT_SRC.slice(0, topbarStart)
+    .replace(/\$\{COMPACT_ROOT_ID\}/g, 'ag-compact-right-pane-root');
   const cpHdrSwitchBlocks = extractCssBlocksBySelector(cpHdrCss, /\.ag-cp-hdr-switch-btn\b/);
-  assert.ok(
-    cpHdrSwitchBlocks.length >= 6,
-    '应匹配到 .ag-cp-hdr-switch-btn 深浅常态/hover/active 完整样式块'
-  );
-  assertNoBlueTokens(
-    cpHdrSwitchBlocks.map((b) => b.full).join('\n'),
-    'compact-right-pane.js (.ag-cp-hdr-switch-btn)'
-  );
+  assert.ok(cpHdrSwitchBlocks.length >= 6, '应匹配到 .ag-cp-hdr-switch-btn 深浅常态/hover/active 完整样式块');
+  assertNoBlueTokens(cpHdrSwitchBlocks.map((b) => b.full).join('\n'), 'compact-right-pane.js (.ag-cp-hdr-switch-btn)');
   const cpHdrHoverBlocks = cpHdrSwitchBlocks.filter((b) => b.selector.endsWith(':hover'));
   const cpHdrActiveBlocks = cpHdrSwitchBlocks.filter((b) => b.selector.includes(':active'));
   assert.equal(cpHdrHoverBlocks.length, 2, '.ag-cp-hdr-switch-btn 深/浅主题均须声明中性 :hover');
   assert.equal(cpHdrActiveBlocks.length, 2, '.ag-cp-hdr-switch-btn 深/浅主题均须声明 :active');
   for (const b of cpHdrActiveBlocks) {
-    assert.equal(
-      extractCssDecl(b.body, 'transform'),
-      'scale(0.93) !important',
-      '.ag-cp-hdr-switch-btn 按压态须具备 scale(0.93)'
-    );
+    assert.equal(extractCssDecl(b.body, 'transform'), 'scale(0.93) !important', '.ag-cp-hdr-switch-btn 按压态须具备 scale(0.93)');
   }
 });
 
@@ -681,11 +442,7 @@ test('3. #ag-overview-mode-toggle-btn 双形态 SVG、data-pressing 物理按压
   assert.equal(btn.getAttribute('data-active'), null);
   assert.equal(btn.getAttribute('data-state'), null);
   assert.equal(btn.getAttribute('style'), null);
-  assert.equal(
-    btn.getAttribute('title'),
-    null,
-    '按钮严禁存在原生 title 属性以免弹出系统白框 Tooltip'
-  );
+  assert.equal(btn.getAttribute('title'), null, '按钮严禁存在原生 title 属性以免弹出系统白框 Tooltip');
   assert.equal(btn.title, '', 'btn.title 必须为空字符串');
   assert.ok(btn.getAttribute('aria-label'), '必须保留 aria-label 无障碍属性');
 
@@ -712,8 +469,7 @@ test('3. #ag-overview-mode-toggle-btn 双形态 SVG、data-pressing 物理按压
   const styleEl = doc.getElementById('ag-overview-mode-toggle-style');
   assert.ok(styleEl);
   const latestCss = styleEl.textContent;
-  styleEl.textContent =
-    '#ag-overview-mode-toggle-btn:hover { background: #3b82f6 !important; color: #ffffff !important; }';
+  styleEl.textContent = '#ag-overview-mode-toggle-btn:hover { background: #3b82f6 !important; color: #ffffff !important; }';
   const syncSkipped = ctrl.sync({ displayMode: mode, lang: 'zh-CN', theme: 'dark' });
   assert.equal(syncSkipped.mounted, true);
   assert.equal(styleEl.textContent, latestCss);
@@ -724,33 +480,18 @@ test('3. #ag-overview-mode-toggle-btn 双形态 SVG、data-pressing 物理按压
   assert.equal(tipEl.parentElement, doc.body, 'Tooltip 必须挂在 doc.body 顶层');
   assert.equal(tipEl.getAttribute('data-visible'), 'true');
   assert.equal(tipEl.getAttribute('data-theme'), 'dark');
-  assert.ok(
-    tipEl.textContent.includes('精简'),
-    `完整态悬浮提示应引导开启精简模式，实测=${tipEl.textContent}`
-  );
+  assert.ok(tipEl.textContent.includes('精简'), `完整态悬浮提示应引导开启精简模式，实测=${tipEl.textContent}`);
   assert.equal(tipEl.style.top, '42px', 'Tooltip 应定位在按钮 bottom(36px) 正下方 6px');
 
   btn.dispatchEvent('pointerleave');
-  assert.equal(
-    tipEl.getAttribute('data-visible'),
-    'false',
-    'pointerleave 必须立即收起胶囊 Tooltip'
-  );
+  assert.equal(tipEl.getAttribute('data-visible'), 'false', 'pointerleave 必须立即收起胶囊 Tooltip');
 
   btn.dispatchEvent('mouseenter');
   assert.equal(tipEl.getAttribute('data-visible'), 'true');
 
   const pdEv = btn.dispatchEvent('pointerdown');
-  assert.equal(
-    pdEv.defaultPrevented,
-    false,
-    'pointerdown 严禁调用 preventDefault()，以确保 Chromium 激活 CSS :active'
-  );
-  assert.equal(
-    btn.getAttribute('data-pressing'),
-    'true',
-    'pointerdown 必须设置 data-pressing="true" 双保险按压态'
-  );
+  assert.equal(pdEv.defaultPrevented, false, 'pointerdown 严禁调用 preventDefault()，以确保 Chromium 激活 CSS :active');
+  assert.equal(btn.getAttribute('data-pressing'), 'true', 'pointerdown 必须设置 data-pressing="true" 双保险按压态');
   assert.equal(tipEl.getAttribute('data-visible'), 'false', '按下按钮时应立即收起悬浮提示框');
 
   const mdEv = btn.dispatchEvent('mousedown');
@@ -796,11 +537,7 @@ test('3. #ag-overview-mode-toggle-btn 双形态 SVG、data-pressing 物理按压
   btn.dispatchEvent('mouseenter');
   assert.equal(tipEl.getAttribute('data-visible'), 'true');
   assert.equal(tipEl.getAttribute('data-theme'), 'light');
-  assert.match(
-    tipEl.textContent,
-    /full mode/i,
-    `英文精简态 Tooltip 应展示切回完整模式英文文案，实测=${tipEl.textContent}`
-  );
+  assert.match(tipEl.textContent, /full mode/i, `英文精简态 Tooltip 应展示切回完整模式英文文案，实测=${tipEl.textContent}`);
 
   btn.click();
   assert.equal(mode, 'full');
@@ -812,11 +549,7 @@ test('3. #ag-overview-mode-toggle-btn 双形态 SVG、data-pressing 物理按压
   ctrl.dispose();
   assert.equal(ctrl.getListenerStats().listenerCount, 0);
   assert.equal(ctrl.getListenerStats().mounted, false);
-  assert.equal(
-    doc.getElementById('ag-overview-mode-toggle-tooltip'),
-    null,
-    'dispose/unmount 后必须彻底移除胶囊 Tooltip'
-  );
+  assert.equal(doc.getElementById('ag-overview-mode-toggle-tooltip'), null, 'dispose/unmount 后必须彻底移除胶囊 Tooltip');
   assert.equal(doc._observers.size, 0, 'dispose 后必须断开 MutationObserver 守卫');
 });
 
@@ -829,9 +562,7 @@ test('4. 精简顶栏兜底「完整」按钮 .ag-ctb-full 支持物理按压态
   const topbarCtrl = compactMod.createCompactTopbarController({
     document: doc,
     isRightPaneMounted: () => false,
-    onSwitchToFull: () => {
-      switchedCount += 1;
-    }
+    onSwitchToFull: () => { switchedCount += 1; }
   });
 
   const res = topbarCtrl.render(
@@ -844,37 +575,17 @@ test('4. 精简顶栏兜底「完整」按钮 .ag-ctb-full 支持物理按压态
   const fullBtn = doc.querySelector('[data-testid="ag-compact-topbar-switch-full"]');
   assert.ok(fullBtn, '概览未挂载时应渲染兜底切换完整按钮');
   const pdEv = fullBtn.dispatchEvent('pointerdown');
-  assert.equal(
-    pdEv.defaultPrevented,
-    false,
-    '.ag-ctb-full pointerdown 不得调用 preventDefault 以保留 :active'
-  );
-  assert.equal(
-    fullBtn.getAttribute('data-pressing'),
-    'true',
-    '.ag-ctb-full pointerdown 必须写入 data-pressing="true"'
-  );
-  assert.equal(
-    fullBtn.dispatchEvent('mousedown').defaultPrevented,
-    true,
-    '.ag-ctb-full mousedown 必须 preventDefault 防焦'
-  );
+  assert.equal(pdEv.defaultPrevented, false, '.ag-ctb-full pointerdown 不得调用 preventDefault 以保留 :active');
+  assert.equal(fullBtn.getAttribute('data-pressing'), 'true', '.ag-ctb-full pointerdown 必须写入 data-pressing="true"');
+  assert.equal(fullBtn.dispatchEvent('mousedown').defaultPrevented, true, '.ag-ctb-full mousedown 必须 preventDefault 防焦');
   fullBtn.dispatchEvent('pointerup');
-  assert.equal(
-    fullBtn.getAttribute('data-pressing'),
-    null,
-    '.ag-ctb-full pointerup 必须清除 data-pressing'
-  );
+  assert.equal(fullBtn.getAttribute('data-pressing'), null, '.ag-ctb-full pointerup 必须清除 data-pressing');
 
   fullBtn.dispatchEvent('pointerdown');
   fullBtn.focus();
   fullBtn.click();
   assert.equal(switchedCount, 1);
-  assert.equal(
-    fullBtn.getAttribute('data-pressing'),
-    null,
-    '.ag-ctb-full click 后必须清除 data-pressing'
-  );
+  assert.equal(fullBtn.getAttribute('data-pressing'), null, '.ag-ctb-full click 后必须清除 data-pressing');
   assert.notEqual(doc.activeElement, fullBtn, '.ag-ctb-full 点击后必须 blur 释放焦点');
 
   topbarCtrl.dispose();

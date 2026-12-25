@@ -65,10 +65,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
   }
 
   function matchComplexSelector(el, rawSelector) {
-    const groups = String(rawSelector || '')
-      .split(',')
-      .map((g) => g.trim())
-      .filter(Boolean);
+    const groups = String(rawSelector || '').split(',').map((g) => g.trim()).filter(Boolean);
     return groups.some((group) => {
       const normalized = group.replace(/^:scope\s*>\s*/, '');
       const parts = normalized.split(/\s+/).filter(Boolean);
@@ -99,32 +96,12 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
   }
 
   class SandboxClassList {
-    constructor(el) {
-      this._el = el;
-      this._set = new Set();
-    }
-    _syncFrom(s) {
-      this._set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
-    _syncTo() {
-      this._el._className = Array.from(this._set).join(' ');
-      this._el._attrs.set('class', this._el._className);
-    }
-    add(...cs) {
-      cs.forEach((c) => c && this._set.add(c));
-      this._syncTo();
-    }
-    remove(...cs) {
-      cs.forEach((c) => c && this._set.delete(c));
-      this._syncTo();
-    }
-    contains(c) {
-      return this._set.has(c);
-    }
+    constructor(el) { this._el = el; this._set = new Set(); }
+    _syncFrom(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    _syncTo() { this._el._className = Array.from(this._set).join(' '); this._el._attrs.set('class', this._el._className); }
+    add(...cs) { cs.forEach((c) => c && this._set.add(c)); this._syncTo(); }
+    remove(...cs) { cs.forEach((c) => c && this._set.delete(c)); this._syncTo(); }
+    contains(c) { return this._set.has(c); }
   }
 
   const shadowElements = new Map();
@@ -156,62 +133,30 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
           if (p === 'removeProperty') return (k) => t.delete(String(k));
           return t.get(String(p)) || '';
         },
-        set(t, p, v) {
-          t.set(String(p), valToStr(v));
-          return true;
-        }
+        set(t, p, v) { t.set(String(p), valToStr(v)); return true; }
       });
     }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        )
-          return true;
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() {
-      return this._id;
-    }
-    set id(v) {
-      this._id = String(v || '');
-      this.setAttribute('id', this._id);
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._syncFrom(this._className);
-      this._attrs.set('class', this._className);
-    }
+    get id() { return this._id; }
+    set id(v) { this._id = String(v || ''); this.setAttribute('id', this._id); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._syncFrom(this._className); this._attrs.set('class', this._className); }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
     }
-    set textContent(v) {
-      this.children = [];
-      this._textContent = String(v ?? '');
-    }
-    get innerHTML() {
-      return this._innerHTML;
-    }
-    set innerHTML(v) {
-      this._innerHTML = String(v ?? '');
-      this.children = [];
-      this._textContent = '';
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    set textContent(v) { this.children = []; this._textContent = String(v ?? ''); }
+    get innerHTML() { return this._innerHTML; }
+    set innerHTML(v) { this._innerHTML = String(v ?? ''); this.children = []; this._textContent = ''; }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get nextElementSibling() {
       const p = this.parentNode;
       if (!p || !Array.isArray(p.children)) return null;
@@ -231,16 +176,9 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       if (key === 'id') this._id = val;
       if (key === 'class') this.classList._syncFrom(val);
     }
-    getAttribute(k) {
-      const key = String(k);
-      return this._attrs.has(key) ? this._attrs.get(key) : null;
-    }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this._attrs.delete(String(k));
-    }
+    getAttribute(k) { const key = String(k); return this._attrs.has(key) ? this._attrs.get(key) : null; }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
+    removeAttribute(k) { this._attrs.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       child.remove();
@@ -260,10 +198,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       return child;
     }
     replaceChildren(...nodes) {
-      for (const c of this.children) {
-        c.parentNode = null;
-        c.parentElement = null;
-      }
+      for (const c of this.children) { c.parentNode = null; c.parentElement = null; }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -296,9 +231,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       }
       return false;
     }
-    matches(sel) {
-      return matchComplexSelector(this, sel);
-    }
+    matches(sel) { return matchComplexSelector(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -318,9 +251,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     attachShadow() {
       const sr = new SandboxElement('#shadow-root', this.ownerDocument);
       sr.host = this;
@@ -341,16 +272,10 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    }
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    getBoundingClientRect() { return { ...this._rect }; }
   }
-  function valToStr(v) {
-    return v == null ? '' : String(v);
-  }
+  function valToStr(v) { return v == null ? '' : String(v); }
 
   const doc = {
     hidden: false,
@@ -360,25 +285,15 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
     body: null,
     activeElement: null,
     listeners: new Map(),
-    createElement(tag) {
-      return new SandboxElement(tag, doc);
-    },
-    getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
+    createElement(tag) { return new SandboxElement(tag, doc); },
+    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
     addEventListener(type, fn) {
       if (!doc.listeners.has(type)) doc.listeners.set(type, new Set());
       doc.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      doc.listeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { doc.listeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       for (const fn of Array.from(doc.listeners.get(ev.type) || [])) fn(ev);
       return true;
@@ -400,9 +315,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       if (args.length === 0) super(fakeNowMs);
       else super(...args);
     }
-    static now() {
-      return fakeNowMs;
-    }
+    static now() { return fakeNowMs; }
   };
 
   function flushTimeoutsUpTo(targetMs) {
@@ -416,9 +329,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       if (!nextEntry) break;
       scheduledTimeouts.delete(nextEntry.id);
       fakeNowMs = nextEntry.dueAt;
-      try {
-        nextEntry.fn();
-      } catch {}
+      try { nextEntry.fn(); } catch { }
     }
     fakeNowMs = targetMs;
   }
@@ -427,21 +338,15 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
   function flushMicrotasks() {
     while (microtasks.length > 0) {
       const fn = microtasks.shift();
-      try {
-        fn();
-      } catch {}
+      try { fn(); } catch { }
     }
   }
 
   const storageMap = new Map();
   const localStorage = {
     getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
-    setItem: (k, v) => {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem: (k) => {
-      storageMap.delete(String(k));
-    }
+    setItem: (k, v) => { storageMap.set(String(k), String(v)); },
+    removeItem: (k) => { storageMap.delete(String(k)); }
   };
 
   const loc = {
@@ -463,23 +368,10 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
     localStorage,
     location: loc,
     history: { pushState() {}, replaceState() {} },
-    navigator: {
-      userAgent: 'Mozilla/5.0',
-      language: 'zh-CN',
-      clipboard: { writeText: async () => {} }
-    },
+    navigator: { userAgent: 'Mozilla/5.0', language: 'zh-CN', clipboard: { writeText: async () => {} } },
     Date: FakeDate,
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
-    getComputedStyle: () => ({
-      display: 'flex',
-      visibility: 'visible',
-      opacity: '1',
-      flexDirection: 'column',
-      color: 'rgb(255,255,255)',
-      backgroundColor: 'rgb(24,24,27)',
-      fontFamily: 'sans-serif',
-      position: 'relative'
-    }),
+    getComputedStyle: () => ({ display: 'flex', visibility: 'visible', opacity: '1', flexDirection: 'column', color: 'rgb(255,255,255)', backgroundColor: 'rgb(24,24,27)', fontFamily: 'sans-serif', position: 'relative' }),
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     setInterval(fn, ms) {
       if (ms === 500 && !tickFn) tickFn = fn;
@@ -491,64 +383,21 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       scheduledTimeouts.set(id, { id, fn, dueAt: fakeNowMs + Math.max(0, Number(delay) || 0) });
       return id;
     },
-    clearTimeout(id) {
-      scheduledTimeouts.delete(id);
-    },
-    queueMicrotask(fn) {
-      microtasks.push(fn);
-    },
-    requestAnimationFrame() {
-      return nextTimerId++;
-    },
+    clearTimeout(id) { scheduledTimeouts.delete(id); },
+    queueMicrotask(fn) { microtasks.push(fn); },
+    requestAnimationFrame() { return nextTimerId++; },
     cancelAnimationFrame() {},
-    MutationObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-    ResizeObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-    IntersectionObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-    CustomEvent: class {
-      constructor(type, init = {}) {
-        this.type = type;
-        this.detail = init.detail;
-      }
-    },
-    Event: class {
-      constructor(type) {
-        this.type = type;
-      }
-    },
-    KeyboardEvent: class {
-      constructor(type, init = {}) {
-        this.type = type;
-        this.key = init.key || '';
-      }
-    },
+    MutationObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    CustomEvent: class { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
+    Event: class { constructor(type) { this.type = type; } },
+    KeyboardEvent: class { constructor(type, init = {}) { this.type = type; this.key = init.key || ''; } },
     AbortController: globalThis.AbortController,
     URL: globalThis.URL,
     URLSearchParams: globalThis.URLSearchParams,
     Intl: globalThis.Intl,
-    Map,
-    Set,
-    WeakMap,
-    WeakSet,
-    Promise,
-    Array,
-    Object,
-    Number,
-    String,
-    Boolean,
-    RegExp,
-    Math,
-    JSON,
-    Error,
-    TypeError,
+    Map, Set, WeakMap, WeakSet, Promise, Array, Object, Number, String, Boolean, RegExp, Math, JSON, Error, TypeError,
     innerWidth: 1440,
     innerHeight: 900,
     screenX: 0,
@@ -559,9 +408,7 @@ function createOrbSlashSandbox(initialRoute = '11111111-1111-4111-8111-111111111
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
       return true;
@@ -655,22 +502,14 @@ test('PR1: 选取斜杠指令菜单项按 Enter 时不启动悬浮球首字计�
     h.editor.appendChild(chip);
 
     h.advance(300);
-    assert.equal(
-      h.api.getPendingRequestStateForTest(),
-      null,
-      '斜杠补全浮层打开时按 Enter 不得启动 pending 等待态'
-    );
+    assert.equal(h.api.getPendingRequestStateForTest(), null, '斜杠补全浮层打开时按 Enter 不得启动 pending 等待态');
     assert.notEqual(h.getOrbMode(), 'waiting', '悬浮球不得进入 waiting 计时状态');
 
     h.editor.textContent = '/plugin';
     h.pressEnter();
     h.editor.textContent = '/plugin ';
     h.advance(300);
-    assert.equal(
-      h.api.getPendingRequestStateForTest(),
-      null,
-      '回车后输入框未清空且无执行证据时，L2 确认应放弃假提交'
-    );
+    assert.equal(h.api.getPendingRequestStateForTest(), null, '回车后输入框未清空且无执行证据时，L2 确认应放弃假提交');
     assert.notEqual(h.getOrbMode(), 'waiting');
 
     h.editor.textContent = '/swarm 分析两个 bug';
@@ -681,20 +520,12 @@ test('PR1: 选取斜杠指令菜单项按 Enter 时不启动悬浮球首字计�
     const pending = h.api.getPendingRequestStateForTest();
     assert.ok(pending, '真实提交清空输入框后应启动首字计时');
     assert.equal(pending.stage, 'dispatched');
-    assert.equal(
-      pending.dispatchedAtMs,
-      pressTs,
-      'TTFT 起点应精确对准实际提交回车时刻，不被 100ms 校验延迟吞掉'
-    );
+    assert.equal(pending.dispatchedAtMs, pressTs, 'TTFT 起点应精确对准实际提交回车时刻，不被 100ms 校验延迟吞掉');
     assert.equal(h.getOrbMode(), 'waiting');
 
     h.editor.textContent = '继续补写内容';
     h.typeInput();
-    assert.equal(
-      h.api.getPendingRequestStateForTest(),
-      null,
-      '未获 RPC 确认的 DOM 等待态在用户继续输入时应立即撤销'
-    );
+    assert.equal(h.api.getPendingRequestStateForTest(), null, '未获 RPC 确认的 DOM 等待态在用户继续输入时应立即撤销');
     assert.notEqual(h.getOrbMode(), 'waiting');
 
     h.editor.textContent = '测试超时回滚';
@@ -703,22 +534,14 @@ test('PR1: 选取斜杠指令菜单项按 Enter 时不启动悬浮球首字计�
     h.advance(100);
     assert.equal(h.api.getPendingRequestStateForTest()?.stage, 'dispatched');
     h.advance(4600);
-    assert.equal(
-      h.api.getPendingRequestStateForTest(),
-      null,
-      '超过 4.5s 仍无 RPC 或宿主运行证据时应自动回滚假等待'
-    );
+    assert.equal(h.api.getPendingRequestStateForTest(), null, '超过 4.5s 仍无 RPC 或宿主运行证据时应自动回滚假等待');
 
     h.sendBtn.setAttribute('aria-label', 'Send message (Ctrl+Enter)');
     h.editor.textContent = '换行测试';
     h.pressEnter();
     h.editor.textContent = '';
     h.advance(300);
-    assert.equal(
-      h.api.getPendingRequestStateForTest(),
-      null,
-      'Ctrl+Enter 模式下单独按 Enter 不得触发计时'
-    );
+    assert.equal(h.api.getPendingRequestStateForTest(), null, 'Ctrl+Enter 模式下单独按 Enter 不得触发计时');
 
     h.sendBtn.setAttribute('aria-label', 'Send message (Enter)');
     h.sendBtn.disabled = true;
@@ -726,11 +549,7 @@ test('PR1: 选取斜杠指令菜单项按 Enter 时不启动悬浮球首字计�
     h.pressEnter();
     h.editor.textContent = '';
     h.advance(300);
-    assert.equal(
-      h.api.getPendingRequestStateForTest(),
-      null,
-      '发送按钮处于 disabled 时不得触发计时'
-    );
+    assert.equal(h.api.getPendingRequestStateForTest(), null, '发送按钮处于 disabled 时不得触发计时');
   } finally {
     h.api.dispose();
   }
@@ -749,79 +568,37 @@ test('PR1: composer-glow 在原生斜杠补全浮层打开按 Enter 时不误闪
       disabled: false,
       textContent: '',
       children: [],
-      style: {
-        display: '',
-        visibility: '',
-        setProperty() {},
-        getPropertyValue() {
-          return '';
-        },
-        removeProperty() {}
-      },
-      getAttribute(k) {
-        return map.has(k) ? map.get(k) : null;
-      },
-      setAttribute(k, v) {
-        map.set(k, String(v));
-      },
-      hasAttribute(k) {
-        return map.has(k);
-      },
-      removeAttribute(k) {
-        map.delete(k);
-      },
-      appendChild(ch) {
-        this.children.push(ch);
-        ch.parentElement = this;
-        return ch;
-      },
-      remove() {
-        this.isConnected = false;
-      },
+      style: { display: '', visibility: '', setProperty() {}, getPropertyValue() { return ''; }, removeProperty() {} },
+      getAttribute(k) { return map.has(k) ? map.get(k) : null; },
+      setAttribute(k, v) { map.set(k, String(v)); },
+      hasAttribute(k) { return map.has(k); },
+      removeAttribute(k) { map.delete(k); },
+      appendChild(ch) { this.children.push(ch); ch.parentElement = this; return ch; },
+      remove() { this.isConnected = false; },
       closest(sel) {
-        if (sel.includes('contenteditable') && this.getAttribute('contenteditable') === 'true')
-          return this;
+        if (sel.includes('contenteditable') && this.getAttribute('contenteditable') === 'true') return this;
         return null;
       },
-      contains(t) {
-        return t === this || this.children.includes(t);
-      },
+      contains(t) { return t === this || this.children.includes(t); },
       querySelector(sel) {
         if (sel.includes('send-button')) return sendBtn;
-        if (
-          this === shell &&
-          (sel.includes('contenteditable') || sel.includes('lexical') || sel.includes('textarea'))
-        )
-          return editor;
+        if (this === shell && (sel.includes('contenteditable') || sel.includes('lexical') || sel.includes('textarea'))) return editor;
         return null;
       },
-      querySelectorAll() {
-        return [];
-      },
+      querySelectorAll() { return []; },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, new Set());
         listeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) {
-        listeners.get(type)?.delete(fn);
-      },
-      getBoundingClientRect() {
-        return { left: 100, top: 600, width: 600, height: 80, right: 700, bottom: 680 };
-      }
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      getBoundingClientRect() { return { left: 100, top: 600, width: 600, height: 80, right: 700, bottom: 680 }; }
     };
     return node;
   };
 
-  const editor = makeNode('div', {
-    contenteditable: 'true',
-    'data-lexical-editor': 'true',
-    role: 'combobox'
-  });
+  const editor = makeNode('div', { 'contenteditable': 'true', 'data-lexical-editor': 'true', role: 'combobox' });
   editor.textContent = '/sw';
-  const sendBtn = makeNode('button', {
-    'data-testid': 'send-button',
-    'aria-label': 'Send message (Enter)'
-  });
+  const sendBtn = makeNode('button', { 'data-testid': 'send-button', 'aria-label': 'Send message (Enter)' });
   const shell = makeNode('div', { class: 'surface-composer' });
   shell.appendChild(editor);
   shell.appendChild(sendBtn);
@@ -850,13 +627,7 @@ test('PR1: composer-glow 在原生斜杠补全浮层打开按 Enter 时不误闪
     innerWidth: 1440,
     innerHeight: 900,
     devicePixelRatio: 1,
-    getComputedStyle: () => ({
-      borderRadius: '16px',
-      display: 'block',
-      visibility: 'visible',
-      opacity: '1',
-      position: 'static'
-    }),
+    getComputedStyle: () => ({ borderRadius: '16px', display: 'block', visibility: 'visible', opacity: '1', position: 'static' }),
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: () => 1,
     cancelAnimationFrame() {},
@@ -867,49 +638,20 @@ test('PR1: composer-glow 在原生斜杠补全浮层打开按 Enter 时不误闪
   const ctrl = AGComposerGlow.createComposerGlowController({
     document: doc,
     window: win,
-    initialConfig: {
-      enabled: true,
-      trigger: 'on-send',
-      style: 'aurora',
-      brightness: 1,
-      sharpness: 1,
-      colorPreset: 'default'
-    }
+    initialConfig: { enabled: true, trigger: 'on-send', style: 'aurora', brightness: 1, sharpness: 1, colorPreset: 'default' }
   });
   ctrl.start();
   try {
     for (const fn of listeners.get('keydown') || []) {
-      fn({
-        key: 'Enter',
-        keyCode: 13,
-        shiftKey: false,
-        altKey: false,
-        ctrlKey: false,
-        metaKey: false,
-        isComposing: false,
-        target: editor
-      });
+      fn({ key: 'Enter', keyCode: 13, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, isComposing: false, target: editor });
     }
     const st1 = ctrl.getMetrics();
-    assert.equal(
-      st1.instances[0].sendActive,
-      false,
-      '斜杠补全浮层打开按 Enter 不得触发输入框发送光效'
-    );
+    assert.equal(st1.instances[0].sendActive, false, '斜杠补全浮层打开按 Enter 不得触发输入框发送光效');
 
     popupOpen = false;
     editor.textContent = '/swarm 开始执行';
     for (const fn of listeners.get('keydown') || []) {
-      fn({
-        key: 'Enter',
-        keyCode: 13,
-        shiftKey: false,
-        altKey: false,
-        ctrlKey: false,
-        metaKey: false,
-        isComposing: false,
-        target: editor
-      });
+      fn({ key: 'Enter', keyCode: 13, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, isComposing: false, target: editor });
     }
     const st2 = ctrl.getMetrics();
     assert.equal(st2.instances[0].sendActive, true, '斜杠浮层关闭后真实提交应正常触发发送光效');

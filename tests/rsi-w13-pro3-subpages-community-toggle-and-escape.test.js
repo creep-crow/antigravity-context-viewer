@@ -13,14 +13,8 @@ const reqSortDropdown = require('../src/renderer/req-sort-dropdown.js');
 const requestsTable = require('../src/renderer/requests-table.js');
 const communityLounge = require('../src/renderer/community-lounge.js');
 
-const COLLAB_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'),
-  'utf8'
-);
-const INSPECTOR_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'context-inspector.js'),
-  'utf8'
-);
+const COLLAB_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'), 'utf8');
+const INSPECTOR_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-inspector.js'), 'utf8');
 
 function createMockDom(opts = {}) {
   class MockClassList {
@@ -51,11 +45,7 @@ function createMockDom(opts = {}) {
       this.el._className = Array.from(this.set).join(' ');
     }
     setFromString(s) {
-      this.set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
       this.el._className = Array.from(this.set).join(' ');
     }
   }
@@ -72,12 +62,8 @@ function createMockDom(opts = {}) {
       this.listeners = new Map();
       this.listenerRecords = [];
       this.style = {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          delete this[k];
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        removeProperty(k) { delete this[k]; }
       };
       this._className = '';
       this.classList = new MockClassList(this);
@@ -98,28 +84,15 @@ function createMockDom(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        )
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.attrs.set('id', String(v || ''));
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this.classList.setFromString(v);
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.attrs.set('id', String(v || '')); }
+    get className() { return this._className; }
+    set className(v) { this.classList.setFromString(v); }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this.children.map((c) => c.textContent).join('');
@@ -128,26 +101,16 @@ function createMockDom(opts = {}) {
       this.children = [];
       this._textContent = v == null ? '' : String(v);
     }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get lastElementChild() {
-      return this.children[this.children.length - 1] || null;
-    }
+    get firstChild() { return this.children[0] || null; }
+    get lastElementChild() { return this.children[this.children.length - 1] || null; }
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
     }
-    setAttribute(k, v) {
-      this.attrs.set(k, String(v));
-    }
-    getAttribute(k) {
-      return this.attrs.has(k) ? this.attrs.get(k) : null;
-    }
-    removeAttribute(k) {
-      this.attrs.delete(k);
-    }
+    setAttribute(k, v) { this.attrs.set(k, String(v)); }
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+    removeAttribute(k) { this.attrs.delete(k); }
     attachShadow() {
       const sh = new MockNode('#shadow-root', this.ownerDocument, 11);
       sh.host = this;
@@ -161,14 +124,7 @@ function createMockDom(opts = {}) {
     }
     getBoundingClientRect() {
       if (this._customRect) return this._customRect;
-      return {
-        width: this.clientWidth,
-        height: this.clientHeight,
-        top: 0,
-        left: 0,
-        right: this.clientWidth,
-        bottom: this.clientHeight
-      };
+      return { width: this.clientWidth, height: this.clientHeight, top: 0, left: 0, right: this.clientWidth, bottom: this.clientHeight };
     }
     appendChild(child) {
       if (!child) return child;
@@ -256,16 +212,9 @@ function createMockDom(opts = {}) {
         stopped: false,
         immediateStopped: false,
         defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.stopped = true;
-        },
-        stopImmediatePropagation() {
-          this.stopped = true;
-          this.immediateStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.stopped = true; },
+        stopImmediatePropagation() { this.stopped = true; this.immediateStopped = true; },
         composedPath() {
           const p = [];
           let cur = this.target;
@@ -291,10 +240,7 @@ function createMockDom(opts = {}) {
       this.dispatchEvent({ type: 'click', target: this, detail: 1 });
     }
     matches(selector) {
-      return String(selector)
-        .split(',')
-        .map((s) => s.trim())
-        .some((sel) => matchSingle(this, sel));
+      return String(selector).split(',').map((s) => s.trim()).some((sel) => matchSingle(this, sel));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -362,18 +308,10 @@ function createMockDom(opts = {}) {
 
   const storageMap = new Map();
   const localStorage = {
-    getItem(k) {
-      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(String(k));
-    },
-    clear() {
-      storageMap.clear();
-    }
+    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
+    setItem(k, v) { storageMap.set(String(k), String(v)); },
+    removeItem(k) { storageMap.delete(String(k)); },
+    clear() { storageMap.clear(); }
   };
 
   const docListeners = new Map();
@@ -386,18 +324,14 @@ function createMockDom(opts = {}) {
     navigator: { clipboard: { writeText: async () => {} } },
     addEventListener() {},
     removeEventListener() {},
-    requestAnimationFrame: opts.enableRaf
-      ? (fn) => {
-          const id = ++rafSeq;
-          rafQueue.set(id, fn);
-          return id;
-        }
-      : undefined,
-    cancelAnimationFrame: opts.enableRaf
-      ? (id) => {
-          rafQueue.delete(id);
-        }
-      : undefined,
+    requestAnimationFrame: opts.enableRaf ? ((fn) => {
+      const id = ++rafSeq;
+      rafQueue.set(id, fn);
+      return id;
+    }) : undefined,
+    cancelAnimationFrame: opts.enableRaf ? ((id) => {
+      rafQueue.delete(id);
+    }) : undefined,
     flushRaf() {
       const entries = Array.from(rafQueue.entries());
       rafQueue.clear();
@@ -415,26 +349,18 @@ function createMockDom(opts = {}) {
     body: null,
     documentElement: null,
     _pointTarget: null,
-    createElement(tag) {
-      return new MockNode(tag, doc, 1);
-    },
-    createElementNS(_ns, tag) {
-      return new MockNode(tag, doc, 1);
-    },
+    createElement(tag) { return new MockNode(tag, doc, 1); },
+    createElementNS(_ns, tag) { return new MockNode(tag, doc, 1); },
     createTextNode(txt) {
       const n = new MockNode('#text', doc, 3);
       n._textContent = String(txt || '');
       return n;
     },
-    createDocumentFragment() {
-      return new MockNode('#fragment', doc, 11);
-    },
+    createDocumentFragment() { return new MockNode('#fragment', doc, 11); },
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
     },
-    elementFromPoint() {
-      return doc._pointTarget;
-    },
+    elementFromPoint() { return doc._pointTarget; },
     addEventListener(t, fn) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
@@ -453,16 +379,9 @@ function createMockDom(opts = {}) {
         stopped: false,
         immediateStopped: false,
         defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.stopped = true;
-        },
-        stopImmediatePropagation() {
-          this.stopped = true;
-          this.immediateStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.stopped = true; },
+        stopImmediatePropagation() { this.stopped = true; this.immediateStopped = true; },
         composedPath() {
           const p = [];
           let cur = this.target;
@@ -542,8 +461,7 @@ test('Swarm 协作子页与驾驶舱：回执行与事件行移除默认首项�
     'ctx-collab-tasks',
     'ctx-collab-receipt-stream',
     'ctx-collab-receipt-detail'
-  ])
-    makeEl(id);
+  ]) makeEl(id);
 
   const ctx = loadScriptInVm(COLLAB_SRC, 'agent-collab-hub.js', {
     window: win,
@@ -561,75 +479,20 @@ test('Swarm 协作子页与驾驶舱：回执行与事件行移除默认首项�
   doc.body.appendChild(host);
   const sampleData = {
     agentCollabHub: {
-      mainAgent: {
-        modelLabel: 'Gemini Helium',
-        status: 'running',
-        totalTokens: 5000,
-        inputTokens: 2000,
-        cacheReadTokens: 2000,
-        outputTokens: 1000,
-        callCount: 2
-      },
+      mainAgent: { modelLabel: 'Gemini Helium', status: 'running', totalTokens: 5000, inputTokens: 2000, cacheReadTokens: 2000, outputTokens: 1000, callCount: 2 },
       subagents: [
-        {
-          id: 'sub-1',
-          childCid: 'cid-1',
-          role: 'research',
-          modelLabel: 'Gemini 4 Neon',
-          status: 'completed',
-          totalTokens: 3000,
-          inputTokens: 1500,
-          cacheReadTokens: 1000,
-          outputTokens: 500,
-          callCount: 1
-        }
+        { id: 'sub-1', childCid: 'cid-1', role: 'research', modelLabel: 'Gemini 4 Neon', status: 'completed', totalTokens: 3000, inputTokens: 1500, cacheReadTokens: 1000, outputTokens: 500, callCount: 1 }
       ],
       delegatedTasks: [
-        {
-          id: 'tk-1',
-          agentId: 'sub-1',
-          role: 'research',
-          type: 'scan',
-          status: 'in_progress',
-          summary: 'Scan docs'
-        },
-        {
-          id: 'tk-2',
-          agentId: 'sub-1',
-          role: 'research',
-          type: 'verify',
-          status: 'completed',
-          summary: 'Done'
-        }
+        { id: 'tk-1', agentId: 'sub-1', role: 'research', type: 'scan', status: 'in_progress', summary: 'Scan docs' },
+        { id: 'tk-2', agentId: 'sub-1', role: 'research', type: 'verify', status: 'completed', summary: 'Done' }
       ],
       interactionReceipts: [
-        {
-          id: 'rc-1',
-          stepIndex: 1,
-          kind: 'delegate',
-          fromAgent: 'main',
-          toAgent: 'research',
-          summary: 'First',
-          detail: 'Detail A'
-        },
-        {
-          id: 'rc-2',
-          stepIndex: 2,
-          kind: 'report',
-          fromAgent: 'research',
-          toAgent: 'main',
-          summary: 'Second',
-          detail: 'Detail B'
-        }
+        { id: 'rc-1', stepIndex: 1, kind: 'delegate', fromAgent: 'main', toAgent: 'research', summary: 'First', detail: 'Detail A' },
+        { id: 'rc-2', stepIndex: 2, kind: 'report', fromAgent: 'research', toAgent: 'main', summary: 'Second', detail: 'Detail B' }
       ],
       collaborationTimeline: [
-        {
-          stepIndex: 1,
-          kind: 'delegate',
-          role: 'research',
-          agentId: 'sub-1',
-          detail: 'Delegate task'
-        }
+        { stepIndex: 1, kind: 'delegate', role: 'research', agentId: 'sub-1', detail: 'Delegate task' }
       ]
     }
   };
@@ -639,15 +502,9 @@ test('Swarm 协作子页与驾驶舱：回执行与事件行移除默认首项�
   const rootChip = host.querySelector('[data-om-graph-node="main"]');
   assert.equal(rootChip.getAttribute('aria-pressed'), 'false');
   rootChip.click();
-  assert.equal(
-    host.querySelector('[data-om-graph-node="main"]').getAttribute('aria-pressed'),
-    'true'
-  );
+  assert.equal(host.querySelector('[data-om-graph-node="main"]').getAttribute('aria-pressed'), 'true');
   host.querySelector('[data-om-graph-node="main"]').click();
-  assert.equal(
-    host.querySelector('[data-om-graph-node="main"]').getAttribute('aria-pressed'),
-    'false'
-  );
+  assert.equal(host.querySelector('[data-om-graph-node="main"]').getAttribute('aria-pressed'), 'false');
 
   const taskRunPill = host.querySelector('[data-om-task-filter="in_progress"]');
   taskRunPill.click();
@@ -669,30 +526,17 @@ test('Swarm 协作子页与驾驶舱：回执行与事件行移除默认首项�
 
   firstEvRow.click();
   assert.equal(ctrl.getState().selectedEventId, 'rc-1');
-  assert.equal(
-    host.querySelector('[data-om-collab-event-row="rc-1"]').getAttribute('aria-selected'),
-    'true'
-  );
+  assert.equal(host.querySelector('[data-om-collab-event-row="rc-1"]').getAttribute('aria-selected'), 'true');
   assert.match(host.querySelector('[data-om-collab-event-detail="true"]').textContent, /Detail A/);
 
   host.querySelector('[data-om-collab-event-row="rc-1"]').click();
   assert.equal(ctrl.getState().selectedEventId, null);
-  assert.equal(
-    host.querySelector('[data-om-collab-event-row="rc-1"]').getAttribute('aria-selected'),
-    'false'
-  );
-  assert.match(
-    host.querySelector('[data-om-collab-event-detail="true"]').textContent,
-    /选择左侧事件节点/
-  );
+  assert.equal(host.querySelector('[data-om-collab-event-row="rc-1"]').getAttribute('aria-selected'), 'false');
+  assert.match(host.querySelector('[data-om-collab-event-detail="true"]').textContent, /选择左侧事件节点/);
 
-  host
-    .querySelector('[data-om-collab-event-row="rc-1"]')
-    .dispatchEvent({ type: 'keydown', key: 'Enter' });
+  host.querySelector('[data-om-collab-event-row="rc-1"]').dispatchEvent({ type: 'keydown', key: 'Enter' });
   assert.equal(ctrl.getState().selectedEventId, 'rc-1');
-  host
-    .querySelector('[data-om-collab-event-row="rc-1"]')
-    .dispatchEvent({ type: 'keydown', key: ' ' });
+  host.querySelector('[data-om-collab-event-row="rc-1"]').dispatchEvent({ type: 'keydown', key: ' ' });
   assert.equal(ctrl.getState().selectedEventId, null);
 
   ctx.renderAgentCollabHubWidget(sampleData);
@@ -704,41 +548,20 @@ test('Swarm 协作子页与驾驶舱：回执行与事件行移除默认首项�
   assert.equal(firstRc.getAttribute('aria-selected'), 'false');
   firstRc.click();
   assert.equal(state.collabSelectedReceiptId, 'rc-1');
-  assert.equal(
-    byId
-      .get('ctx-collab-receipt-stream')
-      .querySelector('[data-receipt-id="rc-1"]')
-      .getAttribute('aria-selected'),
-    'true'
-  );
+  assert.equal(byId.get('ctx-collab-receipt-stream').querySelector('[data-receipt-id="rc-1"]').getAttribute('aria-selected'), 'true');
   assert.match(byId.get('ctx-collab-receipt-detail').textContent, /Detail A/);
 
-  byId
-    .get('ctx-collab-receipt-stream')
-    .querySelector('[data-receipt-id="rc-1"]')
-    .dispatchEvent({ type: 'keydown', key: 'Enter' });
+  byId.get('ctx-collab-receipt-stream').querySelector('[data-receipt-id="rc-1"]').dispatchEvent({ type: 'keydown', key: 'Enter' });
   assert.equal(state.collabSelectedReceiptId, null);
-  assert.equal(
-    byId
-      .get('ctx-collab-receipt-stream')
-      .querySelector('[data-receipt-id="rc-1"]')
-      .getAttribute('aria-selected'),
-    'false'
-  );
-  assert.match(
-    byId.get('ctx-collab-receipt-detail').textContent,
-    /session\.collab\.receiptDetailEmpty/
-  );
+  assert.equal(byId.get('ctx-collab-receipt-stream').querySelector('[data-receipt-id="rc-1"]').getAttribute('aria-selected'), 'false');
+  assert.match(byId.get('ctx-collab-receipt-detail').textContent, /session\.collab\.receiptDetailEmpty/);
 
   const nodeCard = byId.get('ctx-collab-topology-list').querySelector('.ctx-collab-node-card');
   assert.equal(nodeCard.getAttribute('tabindex'), '0');
   assert.equal(nodeCard.getAttribute('aria-pressed'), 'false');
   nodeCard.dispatchEvent({ type: 'keydown', key: 'Enter' });
   assert.equal(state.collabSelectedAgent, 'main');
-  byId
-    .get('ctx-collab-topology-list')
-    .querySelector('.ctx-collab-node-card')
-    .dispatchEvent({ type: 'keydown', key: ' ' });
+  byId.get('ctx-collab-topology-list').querySelector('.ctx-collab-node-card').dispatchEvent({ type: 'keydown', key: ' ' });
   assert.equal(state.collabSelectedAgent, null);
 
   ctrl.cleanup();
@@ -790,17 +613,7 @@ test('社区讨论页：二次点击话题卡片/弹幕气泡收起详情显示�
         return {
           ok: true,
           thread: th,
-          comments: [
-            {
-              id: 'c1',
-              commentId: 1,
-              threadNumber: th.number,
-              author: 'alice',
-              body: 'Hello',
-              createdMs: now - 1000,
-              htmlUrl: th.htmlUrl
-            }
-          ],
+          comments: [{ id: 'c1', commentId: 1, threadNumber: th.number, author: 'alice', body: 'Hello', createdMs: now - 1000, htmlUrl: th.htmlUrl }],
           totalComments: 1,
           syncedAt: now
         };
@@ -808,17 +621,7 @@ test('社区讨论页：二次点击话题卡片/弹幕气泡收起详情显示�
       return {
         ok: true,
         threads: sampleThreads,
-        recentComments: [
-          {
-            id: 'c1',
-            commentId: 1,
-            threadNumber: 161,
-            author: 'alice',
-            body: 'Ticker msg',
-            createdMs: now - 1000,
-            htmlUrl: sampleThreads[0].htmlUrl
-          }
-        ],
+        recentComments: [{ id: 'c1', commentId: 1, threadNumber: 161, author: 'alice', body: 'Ticker msg', createdMs: now - 1000, htmlUrl: sampleThreads[0].htmlUrl }],
         openIssuesCount: 1,
         openPrsCount: 1,
         syncedAt: now
@@ -889,8 +692,7 @@ test('上下文检查器：Toggle、R13-09 轮聚合 cacheWrite 与色段、失�
   let clipboardShouldReject = true;
   const fakeNavigator = {
     clipboard: {
-      writeText: () =>
-        clipboardShouldReject ? Promise.reject(new Error('denied')) : Promise.resolve()
+      writeText: () => (clipboardShouldReject ? Promise.reject(new Error('denied')) : Promise.resolve())
     }
   };
 
@@ -916,25 +718,15 @@ test('上下文检查器：Toggle、R13-09 轮聚合 cacheWrite 与色段、失�
     return n;
   };
   for (const id of [
-    'btn-inspector-view-tree',
-    'btn-inspector-view-slices',
-    'ctx-tree-mode-full',
-    'ctx-tree-mode-delta',
-    'btn-inspector-sort-size',
-    'btn-inspector-sort-order',
-    'btn-inspector-sort-name',
-    'ctx-comp-preview-mode-raw',
-    'ctx-comp-preview-mode-render',
-    'ctx-tree-coverage-badge',
-    'ctx-tree-scope-note',
-    'ctx-composition-tree-list',
-    'ctx-slices-list',
-    'ctx-comp-preview-title',
-    'ctx-comp-preview-meta',
-    'ctx-comp-preview-body',
+    'btn-inspector-view-tree', 'btn-inspector-view-slices',
+    'ctx-tree-mode-full', 'ctx-tree-mode-delta',
+    'btn-inspector-sort-size', 'btn-inspector-sort-order', 'btn-inspector-sort-name',
+    'ctx-comp-preview-mode-raw', 'ctx-comp-preview-mode-render',
+    'ctx-tree-coverage-badge', 'ctx-tree-scope-note',
+    'ctx-composition-tree-list', 'ctx-slices-list',
+    'ctx-comp-preview-title', 'ctx-comp-preview-meta', 'ctx-comp-preview-body',
     'ctx-inspector-attachments'
-  ])
-    makeEl(id);
+  ]) makeEl(id);
   const searchInp = makeEl('inp-inspector-search', 'input');
   const copyBtn = makeEl('btn-comp-preview-copy', 'button');
   copyBtn.textContent = 'copyBtn';
@@ -987,41 +779,19 @@ test('上下文检查器：Toggle、R13-09 轮聚合 cacheWrite 与色段、失�
         turnIndex: 1,
         preview: 'Turn 1',
         calls: [
-          {
-            stepIndex: 1,
-            inputTokens: 1000,
-            cacheWriteTokens: 2000,
-            cacheReadTokens: 1000,
-            outputTokens: 200,
-            durationSec: 2,
-            timestamp: nowTs - 4000
-          },
-          {
-            stepIndex: 2,
-            inputTokens: 1000,
-            cacheWriteTokens: 1000,
-            cacheReadTokens: 4000,
-            outputTokens: 300,
-            durationSec: 3,
-            timestamp: nowTs - 2000
-          }
+          { stepIndex: 1, inputTokens: 1000, cacheWriteTokens: 2000, cacheReadTokens: 1000, outputTokens: 200, durationSec: 2, timestamp: nowTs - 4000 },
+          { stepIndex: 2, inputTokens: 1000, cacheWriteTokens: 1000, cacheReadTokens: 4000, outputTokens: 300, durationSec: 3, timestamp: nowTs - 2000 }
         ]
       }
     ],
-    contextChangeEvents: [{ type: 'inject', summary: 'Rule loaded', timestamp: nowTs - 3000 }],
+    contextChangeEvents: [
+      { type: 'inject', summary: 'Rule loaded', timestamp: nowTs - 3000 }
+    ],
     fileActivities: [
       { path: 'src/a.js', readCount: 2, writeCount: 0, searchCount: 0, totalCount: 2 }
     ],
     commandExecutions: [
-      {
-        program: 'npm',
-        command: 'npm test',
-        status: 'failed',
-        isSlow: false,
-        isBackground: false,
-        durationSec: 1.5,
-        timestamp: nowTs - 1000
-      }
+      { program: 'npm', command: 'npm test', status: 'failed', isSlow: false, isBackground: false, durationSec: 1.5, timestamp: nowTs - 1000 }
     ]
   };
 
@@ -1049,31 +819,23 @@ test('上下文检查器：Toggle、R13-09 轮聚合 cacheWrite 与色段、失�
   bars[0].click();
   assert.equal(ctrl.getState().selectedStepIdx, 1);
 
-  const byTurnBtn = host.querySelector(
-    '[data-om-seg-group="timeline-group"][data-om-seg-val="turn"]'
-  );
+  const byTurnBtn = host.querySelector('[data-om-seg-group="timeline-group"][data-om-seg-val="turn"]');
   byTurnBtn.click();
   assert.match(host.querySelector('[data-om-step-detail="true"]').textContent, /50%/);
 
-  const evFilterBtn = host.querySelector(
-    '[data-om-seg-group="event-filter"][data-om-seg-val="inject"]'
-  );
+  const evFilterBtn = host.querySelector('[data-om-seg-group="event-filter"][data-om-seg-val="inject"]');
   evFilterBtn.click();
   assert.equal(ctrl.getState().eventFilter, 'inject');
   host.querySelector('[data-om-seg-group="event-filter"][data-om-seg-val="inject"]').click();
   assert.equal(ctrl.getState().eventFilter, 'all');
 
-  const fileFilterBtn = host.querySelector(
-    '[data-om-seg-group="file-filter"][data-om-seg-val="read"]'
-  );
+  const fileFilterBtn = host.querySelector('[data-om-seg-group="file-filter"][data-om-seg-val="read"]');
   fileFilterBtn.click();
   assert.equal(ctrl.getState().fileFilter, 'read');
   host.querySelector('[data-om-seg-group="file-filter"][data-om-seg-val="read"]').click();
   assert.equal(ctrl.getState().fileFilter, 'all');
 
-  const cmdFilterBtn = host.querySelector(
-    '[data-om-seg-group="cmd-filter"][data-om-seg-val="failed"]'
-  );
+  const cmdFilterBtn = host.querySelector('[data-om-seg-group="cmd-filter"][data-om-seg-val="failed"]');
   cmdFilterBtn.click();
   assert.equal(ctrl.getState().cmdFilter, 'failed');
   host.querySelector('[data-om-seg-group="cmd-filter"][data-om-seg-val="failed"]').click();
@@ -1100,20 +862,11 @@ test('上下文检查器：Toggle、R13-09 轮聚合 cacheWrite 与色段、失�
         key: 'system',
         median: 500,
         count: 1,
-        entries: [
-          { id: 'e1', stepIndex: 3, label: 'sys.md', tokens: 500, preview: 'System instructions' }
-        ]
+        entries: [{ id: 'e1', stepIndex: 3, label: 'sys.md', tokens: 500, preview: 'System instructions' }]
       }
     ],
     sequentialSlices: [
-      {
-        id: 'sl-1',
-        seqOrder: 1,
-        category: 'system',
-        label: 'Slice 1',
-        tokens: 500,
-        preview: 'Slice body'
-      }
+      { id: 'sl-1', seqOrder: 1, category: 'system', label: 'Slice 1', tokens: 500, preview: 'Slice body' }
     ]
   };
   ctx.initContextInspectorControls();
@@ -1184,12 +937,7 @@ test('预算引擎 R13-10：PLACEHOLDER_M 补齐 model_placeholder_m 前缀与 2
   }
   assert.deepEqual(
     seenGroupInputs.map((x) => x.modelId),
-    [
-      'model_placeholder_m556',
-      'model_placeholder_m557',
-      'model_placeholder_m558',
-      'model_placeholder_m559'
-    ]
+    ['model_placeholder_m556', 'model_placeholder_m557', 'model_placeholder_m558', 'model_placeholder_m559']
   );
 
   const strResolved = budgetEngine.resolveRequestModel(
@@ -1203,21 +951,8 @@ test('预算引擎 R13-10：PLACEHOLDER_M 补齐 model_placeholder_m 前缀与 2
   for (let i = 0; i < 45; i += 1) {
     const conv = `conv-${i}`;
     const prod = `product:test:m-${i}`;
-    tracker.beginDispatch({
-      cascadeId: conv,
-      productKey: prod,
-      targetMode: 'fixed',
-      targetLimitTokens: 200000,
-      timestamp: 1000 + i
-    });
-    tracker.recordObservation({
-      convoId: conv,
-      productKey: prod,
-      budget: 200000,
-      callId: `call-${i}`,
-      stepCount: i,
-      ts: 2000 + i
-    });
+    tracker.beginDispatch({ cascadeId: conv, productKey: prod, targetMode: 'fixed', targetLimitTokens: 200000, timestamp: 1000 + i });
+    tracker.recordObservation({ convoId: conv, productKey: prod, budget: 200000, callId: `call-${i}`, stepCount: i, ts: 2000 + i });
   }
   const stats = tracker.getTrackerStats();
   assert.equal(stats.maxScopeEntries, 20);
@@ -1301,17 +1036,17 @@ test('请求明细表 R13-11 P0 与排序下拉 R13-12：隐藏态不吞全局 E
   errBtn.click();
   assert.equal(t.getState().statusFilter, 'all');
 
-  const firstRow =
-    t.shadow.querySelector('tr.rt-row[data-rt-row-key="call:\\"quote\\"[1]"]') ||
-    t.shadow
-      .querySelectorAll('tr.rt-row')
-      .find((r) => r.getAttribute('data-rt-row-key') === 'call:"quote"[1]');
+  const firstRow = t.shadow.querySelector('tr.rt-row[data-rt-row-key="call:\\"quote\\"[1]"]')
+    || t.shadow.querySelectorAll('tr.rt-row').find((r) => r.getAttribute('data-rt-row-key') === 'call:"quote"[1]');
   assert.ok(firstRow);
   assert.equal(firstRow.getAttribute('tabindex'), '0');
   firstRow.dispatchEvent({ type: 'keydown', key: 'Enter' });
   assert.equal(t.getState().expandedCallId, 'call:"quote"[1]');
 
-  records = [{ ...records[0], output_tokens: 600 }, records[1]];
+  records = [
+    { ...records[0], output_tokens: 600 },
+    records[1]
+  ];
   assert.doesNotThrow(() => t.update());
 
   box.hidden = true;

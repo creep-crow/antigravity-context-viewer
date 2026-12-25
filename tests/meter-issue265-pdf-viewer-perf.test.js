@@ -35,22 +35,9 @@ test('Issue #265: src/i18n/i18n-runtime.js and i18n/i18n-runtime.js remain byte-
   const srcContent = fs.readFileSync(srcPath, 'utf8');
   const distContent = fs.readFileSync(distPath, 'utf8');
 
-  assert.equal(
-    srcContent,
-    distContent,
-    'src/i18n/i18n-runtime.js and i18n/i18n-runtime.js must stay byte-identical'
-  );
-  for (const marker of [
-    'textLayer',
-    'pdf-viewport',
-    'annotationLayer',
-    'pdf-text-layer',
-    'hiddenCanvasElement'
-  ]) {
-    assert.ok(
-      srcContent.includes(marker),
-      `i18n-runtime.js must explicitly exempt PDF marker "${marker}"`
-    );
+  assert.equal(srcContent, distContent, 'src/i18n/i18n-runtime.js and i18n/i18n-runtime.js must stay byte-identical');
+  for (const marker of ['textLayer', 'pdf-viewport', 'annotationLayer', 'pdf-text-layer', 'hiddenCanvasElement']) {
+    assert.ok(srcContent.includes(marker), `i18n-runtime.js must explicitly exempt PDF marker "${marker}"`);
   }
 });
 
@@ -72,24 +59,14 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
       children: [],
       childNodes: [],
       _attrs: { ...attrs },
-      hasAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(this._attrs, k);
-      },
-      getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? String(this._attrs[k]) : null;
-      },
-      setAttribute(k, v) {
-        this._attrs[k] = String(v);
-      },
-      removeAttribute(k) {
-        delete this._attrs[k];
-      },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? String(this._attrs[k]) : null; },
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      removeAttribute(k) { delete this._attrs[k]; },
       closest(sel) {
         let cur = this;
         while (cur && cur.nodeType === 1) {
-          const clsList = String(cur.className || '')
-            .split(/\s+/)
-            .filter(Boolean);
+          const clsList = String(cur.className || '').split(/\s+/).filter(Boolean);
           const tid = cur.getAttribute('data-testid') || '';
           if (
             (sel.includes('.textLayer') && clsList.includes('textLayer')) ||
@@ -105,26 +82,15 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
       }
     };
     Object.defineProperty(node, 'childElementCount', {
-      get() {
-        return this.children.length;
-      }
+      get() { return this.children.length; }
     });
     Object.defineProperty(node, 'textContent', {
       get() {
         if (this.children.length > 50) textContentGetterHitsOnLargeContainer += 1;
-        return this.childNodes
-          .map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent))
-          .join('');
+        return this.childNodes.map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join('');
       },
       set(v) {
-        const t = {
-          nodeType: 3,
-          nodeValue: String(v),
-          parentElement: node,
-          parentNode: node,
-          previousSibling: null,
-          nextSibling: null
-        };
+        const t = { nodeType: 3, nodeValue: String(v), parentElement: node, parentNode: node, previousSibling: null, nextSibling: null };
         this.children = [];
         this.childNodes = [t];
       }
@@ -136,14 +102,7 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
   }
 
   function makeText(val) {
-    return {
-      nodeType: 3,
-      nodeValue: String(val),
-      parentElement: null,
-      parentNode: null,
-      previousSibling: null,
-      nextSibling: null
-    };
+    return { nodeType: 3, nodeValue: String(val), parentElement: null, parentNode: null, previousSibling: null, nextSibling: null };
   }
 
   function appendNode(parent, child) {
@@ -161,9 +120,7 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
 
   let mutationCb = null;
   class FakeMutationObserver {
-    constructor(cb) {
-      mutationCb = cb;
-    }
+    constructor(cb) { mutationCb = cb; }
     observe() {}
     disconnect() {}
   }
@@ -174,27 +131,13 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
   appendNode(body, uiBtn);
 
   const pdfViewport = makeEl('div', { className: 'pdf-viewport', 'data-testid': 'pdf-viewport' });
-  const pageContainer = makeEl('div', {
-    className: 'page-container',
-    'data-testid': 'page-container'
-  });
+  const pageContainer = makeEl('div', { className: 'page-container', 'data-testid': 'page-container' });
   const textLayer = makeEl('div', { className: 'textLayer', 'data-testid': 'pdf-text-layer' });
   appendNode(pageContainer, textLayer);
   appendNode(pdfViewport, pageContainer);
   appendNode(body, pdfViewport);
 
-  const sampleWords = [
-    'Settings',
-    'Models',
-    'Overview',
-    'Search',
-    'History',
-    'Open',
-    'Close',
-    'Algorithm',
-    'Table',
-    'View'
-  ];
+  const sampleWords = ['Settings', 'Models', 'Overview', 'Search', 'History', 'Open', 'Close', 'Algorithm', 'Table', 'View'];
   const pdfSpans = [];
   for (let i = 0; i < 2500; i += 1) {
     const w = sampleWords[i % sampleWords.length];
@@ -210,17 +153,13 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
     readyState: 'complete',
     addEventListener() {},
     removeEventListener() {},
-    querySelector() {
-      return null;
-    },
-    querySelectorAll() {
-      return [];
-    },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
     createTreeWalker(root) {
       const flat = [];
       (function walk(n) {
         flat.push(n);
-        for (const c of n.childNodes || []) walk(c);
+        for (const c of (n.childNodes || [])) walk(c);
       })(root);
       let idx = 0;
       return {
@@ -244,15 +183,9 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
     WeakSet,
     Set,
     Map,
-    setTimeout: (fn) => {
-      fn();
-      return 1;
-    },
+    setTimeout: (fn) => { fn(); return 1; },
     clearTimeout: () => {},
-    requestAnimationFrame: (fn) => {
-      fn();
-      return 1;
-    },
+    requestAnimationFrame: (fn) => { fn(); return 1; },
     performance: { now: () => Date.now() }
   };
   sandbox.window = sandbox;
@@ -261,26 +194,12 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
   const t0 = performance.now();
   vm.runInNewContext(runtimeCode, sandbox);
   if (typeof mutationCb === 'function') {
-    mutationCb([
-      {
-        type: 'childList',
-        target: textLayer,
-        addedNodes: pdfSpans.map((x) => x.sp),
-        removedNodes: []
-      }
-    ]);
+    mutationCb([{ type: 'childList', target: textLayer, addedNodes: pdfSpans.map((x) => x.sp), removedNodes: [] }]);
   }
   const elapsedMs = performance.now() - t0;
 
-  assert.ok(
-    elapsedMs < 250,
-    `Expected PDF 2,500-span mutation batch to short-circuit quickly, took ${elapsedMs.toFixed(1)}ms`
-  );
-  assert.equal(
-    textContentGetterHitsOnLargeContainer,
-    0,
-    'Must never read .textContent on large .textLayer container'
-  );
+  assert.ok(elapsedMs < 250, `Expected PDF 2,500-span mutation batch to short-circuit quickly, took ${elapsedMs.toFixed(1)}ms`);
+  assert.equal(textContentGetterHitsOnLargeContainer, 0, 'Must never read .textContent on large .textLayer container');
   for (let i = 0; i < pdfSpans.length; i += 1) {
     assert.equal(
       pdfSpans[i].sp.childNodes[0].nodeValue,

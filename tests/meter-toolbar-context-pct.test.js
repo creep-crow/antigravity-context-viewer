@@ -7,15 +7,11 @@ const { pathToFileURL } = require('node:url');
 
 let helperPromise = null;
 function loadHelpers() {
-  if (!helperPromise)
-    helperPromise = import(
-      pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href
-    );
+  if (!helperPromise) helperPromise = import(pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href);
   return helperPromise;
 }
 
-const OUT_DIR =
-  process.env.AG_PCT_SHOT_DIR || path.join(require('node:os').tmpdir(), 'ag-context-pct-shots');
+const OUT_DIR = process.env.AG_PCT_SHOT_DIR || path.join(require('node:os').tmpdir(), 'ag-context-pct-shots');
 
 async function measurePct(cdp, text) {
   return cdp.evaluate(`(async () => {
@@ -67,10 +63,7 @@ async function measurePct(cdp, text) {
 
 test('顶栏上下文圆环百分比移到圆环右下角：四种数值 × 深/浅主题零裁切、零重叠、ID 不变', async (t) => {
   const helpers = await loadHelpers();
-  const session = await helpers.launchReworkBrowserSession({
-    auxCoexistMode: 'tab',
-    auxViewTab: 'plugin'
-  });
+  const session = await helpers.launchReworkBrowserSession({ auxCoexistMode: 'tab', auxViewTab: 'plugin' });
   const { cdp } = session;
   try {
     const seeded = await cdp.evaluate(`(async () => {
@@ -109,81 +102,29 @@ test('顶栏上下文圆环百分比移到圆环右下角：四种数值 × 深/
         const m = await measurePct(cdp, text);
         assert.equal(m.found, true, '必须存在上下文百分比角标');
         assert.equal(m.id, 'ag-v2-mtb-context-pct', 'DOM ID 必须保持不变');
-        assert.ok(
-          String(m.className).includes('ag-v2-mtb-ring-pct'),
-          '类名 .ag-v2-mtb-ring-pct 必须保留'
-        );
+        assert.ok(String(m.className).includes('ag-v2-mtb-ring-pct'), '类名 .ag-v2-mtb-ring-pct 必须保留');
         assert.equal(m.position, 'absolute');
         const cx = (m.pctRect.left + m.pctRect.right) / 2;
         const cy = (m.pctRect.top + m.pctRect.bottom) / 2;
-        assert.ok(
-          cx > m.ringCenterX,
-          `${theme.label} ${text}: 角标中心必须位于圆环中心右侧 (${cx.toFixed(2)} > ${m.ringCenterX.toFixed(2)})`
-        );
-        assert.ok(
-          cy > m.ringCenterY,
-          `${theme.label} ${text}: 角标中心必须位于圆环中心下方 (${cy.toFixed(2)} > ${m.ringCenterY.toFixed(2)})`
-        );
-        assert.ok(
-          Math.abs(m.pctRect.right - m.ringRect.right) <= 3,
-          `${theme.label} ${text}: 右边缘应贴合圆环 (${m.pctRect.right.toFixed(2)} vs ${m.ringRect.right.toFixed(2)})`
-        );
-        assert.ok(
-          Math.abs(m.pctRect.bottom - m.ringRect.bottom) <= 3,
-          `${theme.label} ${text}: 下边缘应贴合圆环 (${m.pctRect.bottom.toFixed(2)} vs ${m.ringRect.bottom.toFixed(2)})`
-        );
-        assert.ok(
-          m.pctRect.left >= m.slotRect.left - 0.51,
-          `${theme.label} ${text}: 不得超出槽位左边界`
-        );
-        assert.ok(
-          m.pctRect.right <= m.slotRect.right + 0.51,
-          `${theme.label} ${text}: 不得超出槽位右边界 (${m.pctRect.right.toFixed(2)} vs ${m.slotRect.right.toFixed(2)})`
-        );
-        assert.ok(
-          m.pctRect.top >= m.slotRect.top - 0.51,
-          `${theme.label} ${text}: 不得超出槽位上边界`
-        );
-        assert.ok(
-          m.pctRect.bottom <= m.slotRect.bottom + 0.51,
-          `${theme.label} ${text}: 不得超出槽位下边界 (${m.pctRect.bottom.toFixed(2)} vs ${m.slotRect.bottom.toFixed(2)})`
-        );
+        assert.ok(cx > m.ringCenterX, `${theme.label} ${text}: 角标中心必须位于圆环中心右侧 (${cx.toFixed(2)} > ${m.ringCenterX.toFixed(2)})`);
+        assert.ok(cy > m.ringCenterY, `${theme.label} ${text}: 角标中心必须位于圆环中心下方 (${cy.toFixed(2)} > ${m.ringCenterY.toFixed(2)})`);
+        assert.ok(Math.abs(m.pctRect.right - m.ringRect.right) <= 3, `${theme.label} ${text}: 右边缘应贴合圆环 (${m.pctRect.right.toFixed(2)} vs ${m.ringRect.right.toFixed(2)})`);
+        assert.ok(Math.abs(m.pctRect.bottom - m.ringRect.bottom) <= 3, `${theme.label} ${text}: 下边缘应贴合圆环 (${m.pctRect.bottom.toFixed(2)} vs ${m.ringRect.bottom.toFixed(2)})`);
+        assert.ok(m.pctRect.left >= m.slotRect.left - 0.51, `${theme.label} ${text}: 不得超出槽位左边界`);
+        assert.ok(m.pctRect.right <= m.slotRect.right + 0.51, `${theme.label} ${text}: 不得超出槽位右边界 (${m.pctRect.right.toFixed(2)} vs ${m.slotRect.right.toFixed(2)})`);
+        assert.ok(m.pctRect.top >= m.slotRect.top - 0.51, `${theme.label} ${text}: 不得超出槽位上边界`);
+        assert.ok(m.pctRect.bottom <= m.slotRect.bottom + 0.51, `${theme.label} ${text}: 不得超出槽位下边界 (${m.pctRect.bottom.toFixed(2)} vs ${m.slotRect.bottom.toFixed(2)})`);
         if (m.shellRect) {
-          assert.ok(
-            m.pctRect.right <= m.shellRect.right + 0.51 &&
-              m.pctRect.left >= m.shellRect.left - 0.51,
-            `${theme.label} ${text}: 不得超出胶囊外壳`
-          );
+          assert.ok(m.pctRect.right <= m.shellRect.right + 0.51 && m.pctRect.left >= m.shellRect.left - 0.51, `${theme.label} ${text}: 不得超出胶囊外壳`);
         }
-        assert.deepEqual(
-          m.overlaps,
-          [],
-          `${theme.label} ${text}: 角标不得与相邻槽位重叠 (${JSON.stringify(m.overlaps)})`
-        );
-        assert.match(
-          m.background,
-          /^(rgba?\(|color\()/,
-          `${theme.label} ${text}: 角标必须有底色（压在进度弧上仍可读）`
-        );
-        assert.notEqual(
-          m.background,
-          'rgba(0, 0, 0, 0)',
-          `${theme.label} ${text}: 角标底色不得透明`
-        );
+        assert.deepEqual(m.overlaps, [], `${theme.label} ${text}: 角标不得与相邻槽位重叠 (${JSON.stringify(m.overlaps)})`);
+        assert.match(m.background, /^(rgba?\(|color\()/, `${theme.label} ${text}: 角标必须有底色（压在进度弧上仍可读）`);
+        assert.notEqual(m.background, 'rgba(0, 0, 0, 0)', `${theme.label} ${text}: 角标底色不得透明`);
         assert.notEqual(m.background, 'transparent', `${theme.label} ${text}: 角标底色不得透明`);
         assert.notEqual(m.color, m.background, `${theme.label} ${text}: 文字颜色不得与底色相同`);
         assert.equal(m.whiteSpace, 'nowrap', '不得换行');
         assert.ok(m.slotClickable, '槽位点击区域必须保留');
-        report.push({
-          theme: theme.mode,
-          text,
-          pct: m.pctRect,
-          ring: m.ringRect,
-          slot: m.slotRect,
-          fontSize: m.fontSize,
-          background: m.background,
-          color: m.color
-        });
+        report.push({ theme: theme.mode, text, pct: m.pctRect, ring: m.ringRect, slot: m.slotRect, fontSize: m.fontSize, background: m.background, color: m.color });
       }
       try {
         const clipInfo = await cdp.evaluate(`(() => {
@@ -194,16 +135,10 @@ test('顶栏上下文圆环百分比移到圆环右下角：四种数值 × 深/
           return { x: Math.max(0, r.left - 12), y: Math.max(0, r.top - 12), width: Math.min(220, r.width + 90), height: r.height + 24 };
         })()`);
         if (clipInfo) {
-          const shot = await cdp.send('Page.captureScreenshot', {
-            format: 'png',
-            clip: { ...clipInfo, scale: 4 }
-          });
-          fs.writeFileSync(
-            path.join(OUT_DIR, `context-pct-${theme.mode}.png`),
-            Buffer.from(shot.data, 'base64')
-          );
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...clipInfo, scale: 4 } });
+          fs.writeFileSync(path.join(OUT_DIR, `context-pct-${theme.mode}.png`), Buffer.from(shot.data, 'base64'));
         }
-      } catch {}
+      } catch { }
     }
     console.log('[context-pct] ' + JSON.stringify(report, null, 0));
 
@@ -213,30 +148,11 @@ test('顶栏上下文圆环百分比移到圆环右下角：四种数值 × 深/
     })()`);
     const narrow = await measurePct(cdp, '100%');
     if (narrow.found && narrow.slotRect.width > 0) {
-      assert.ok(
-        narrow.pctRect.right <= narrow.slotRect.right + 0.51,
-        `紧凑档: 不得超出槽位右边界 (${narrow.pctRect.right.toFixed(2)} vs ${narrow.slotRect.right.toFixed(2)})`
-      );
-      assert.ok(
-        narrow.pctRect.bottom <= narrow.slotRect.bottom + 0.51,
-        `紧凑档: 不得超出槽位下边界 (${narrow.pctRect.bottom.toFixed(2)} vs ${narrow.slotRect.bottom.toFixed(2)})`
-      );
+      assert.ok(narrow.pctRect.right <= narrow.slotRect.right + 0.51, `紧凑档: 不得超出槽位右边界 (${narrow.pctRect.right.toFixed(2)} vs ${narrow.slotRect.right.toFixed(2)})`);
+      assert.ok(narrow.pctRect.bottom <= narrow.slotRect.bottom + 0.51, `紧凑档: 不得超出槽位下边界 (${narrow.pctRect.bottom.toFixed(2)} vs ${narrow.slotRect.bottom.toFixed(2)})`);
       assert.ok(narrow.pctRect.left >= narrow.slotRect.left - 0.51, '紧凑档: 不得超出槽位左边界');
-      assert.deepEqual(
-        narrow.overlaps,
-        [],
-        `紧凑档: 角标不得与相邻槽位重叠 (${JSON.stringify(narrow.overlaps)})`
-      );
-      console.log(
-        '[context-pct-narrow] ' +
-          JSON.stringify({
-            text: '100%',
-            pct: narrow.pctRect,
-            slot: narrow.slotRect,
-            ring: narrow.ringRect,
-            background: narrow.background
-          })
-      );
+      assert.deepEqual(narrow.overlaps, [], `紧凑档: 角标不得与相邻槽位重叠 (${JSON.stringify(narrow.overlaps)})`);
+      console.log('[context-pct-narrow] ' + JSON.stringify({ text: '100%', pct: narrow.pctRect, slot: narrow.slotRect, ring: narrow.ringRect, background: narrow.background }));
     } else {
       console.log('[context-pct-narrow] 该宽度档位未渲染上下文圆环，跳过');
     }

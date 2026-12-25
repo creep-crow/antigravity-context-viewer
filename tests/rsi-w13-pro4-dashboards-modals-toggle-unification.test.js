@@ -57,10 +57,7 @@ function matchesSingleSelector(node, rawSel) {
 }
 
 function matchesCompoundSelector(node, selector) {
-  const parts = String(selector || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const parts = String(selector || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return false;
   if (!matchesSingleSelector(node, parts[parts.length - 1])) return false;
   let cur = node.parentElement || node.parentNode || null;
@@ -82,27 +79,15 @@ function matchesCompoundSelector(node, selector) {
 function matchesSelectorList(node, selector) {
   return String(selector || '')
     .split(',')
-    .map((s) => s.trim())
+    .map(s => s.trim())
     .filter(Boolean)
-    .some((sel) => matchesCompoundSelector(node, sel));
+    .some(sel => matchesCompoundSelector(node, sel));
 }
 
 function parseMiniHtml(doc, html) {
   const root = [];
   const stack = [{ children: root }];
-  const voidTags = new Set([
-    'input',
-    'img',
-    'br',
-    'hr',
-    'meta',
-    'link',
-    'path',
-    'circle',
-    'line',
-    'rect',
-    'stop'
-  ]);
+  const voidTags = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'line', 'rect', 'stop']);
   const tokenRe = /<\/([a-zA-Z0-9_-]+)\s*>|<([a-zA-Z0-9_-]+)([^>]*?)(\/?)>|([^<]+)/g;
   let m;
   while ((m = tokenRe.exec(String(html || ''))) !== null) {
@@ -125,14 +110,7 @@ function parseMiniHtml(doc, html) {
       let am;
       while ((am = attrRe.exec(attrRaw)) !== null) {
         const k = am[1];
-        const v =
-          am[2] !== undefined
-            ? am[2]
-            : am[3] !== undefined
-              ? am[3]
-              : am[4] !== undefined
-                ? am[4]
-                : '';
+        const v = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
         el.setAttribute(k, v);
       }
       const parent = stack[stack.length - 1];
@@ -168,28 +146,18 @@ function createFakeCanvasContext() {
     lineJoin: 'miter',
     lineCap: 'butt',
     clearRect() {},
-    fillRect(...a) {
-      ops.push(['fillRect', ...a]);
-    },
-    strokeRect(...a) {
-      ops.push(['strokeRect', ...a]);
-    },
+    fillRect(...a) { ops.push(['fillRect', ...a]); },
+    strokeRect(...a) { ops.push(['strokeRect', ...a]); },
     fillText() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
     arc() {},
     rect() {},
-    roundRect(...a) {
-      ops.push(['roundRect', ...a]);
-    },
+    roundRect(...a) { ops.push(['roundRect', ...a]); },
     clip() {},
-    fill() {
-      ops.push(['fill']);
-    },
-    stroke() {
-      ops.push(['stroke']);
-    },
+    fill() { ops.push(['fill']); },
+    stroke() { ops.push(['stroke']); },
     save() {},
     restore() {},
     setLineDash() {}
@@ -205,11 +173,7 @@ function createRichDom(winOverrides = {}) {
       this.set = new Set();
     }
     syncFromString(str) {
-      this.set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this.set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
     add(...names) {
       for (const n of names) if (n) this.set.add(n);
@@ -220,18 +184,9 @@ function createRichDom(winOverrides = {}) {
       this.el._className = Array.from(this.set).join(' ');
     }
     toggle(name, force) {
-      if (force === true) {
-        this.add(name);
-        return true;
-      }
-      if (force === false) {
-        this.remove(name);
-        return false;
-      }
-      if (this.set.has(name)) {
-        this.remove(name);
-        return false;
-      }
+      if (force === true) { this.add(name); return true; }
+      if (force === false) { this.remove(name); return false; }
+      if (this.set.has(name)) { this.remove(name); return false; }
       this.add(name);
       return true;
     }
@@ -269,15 +224,9 @@ function createRichDom(winOverrides = {}) {
       const styleBacking = {};
       this.style = new Proxy(styleBacking, {
         get(target, prop) {
-          if (prop === 'setProperty')
-            return (k, v) => {
-              target[k] = String(v);
-            };
+          if (prop === 'setProperty') return (k, v) => { target[k] = String(v); };
           if (prop === 'getPropertyValue') return (k) => target[k] || '';
-          if (prop === 'removeProperty')
-            return (k) => {
-              delete target[k];
-            };
+          if (prop === 'removeProperty') return (k) => { delete target[k]; };
           return target[prop] ?? '';
         },
         set(target, prop, value) {
@@ -285,21 +234,18 @@ function createRichDom(winOverrides = {}) {
           return true;
         }
       });
-      this.dataset = new Proxy(
-        {},
-        {
-          get: (_, prop) => {
-            const attr = 'data-' + String(prop).replace(/[A-Z]/g, (ch) => '-' + ch.toLowerCase());
-            const val = this.attrs.get(attr);
-            return val === undefined ? undefined : val;
-          },
-          set: (_, prop, value) => {
-            const attr = 'data-' + String(prop).replace(/[A-Z]/g, (ch) => '-' + ch.toLowerCase());
-            this.setAttribute(attr, String(value));
-            return true;
-          }
+      this.dataset = new Proxy({}, {
+        get: (_, prop) => {
+          const attr = 'data-' + String(prop).replace(/[A-Z]/g, ch => '-' + ch.toLowerCase());
+          const val = this.attrs.get(attr);
+          return val === undefined ? undefined : val;
+        },
+        set: (_, prop, value) => {
+          const attr = 'data-' + String(prop).replace(/[A-Z]/g, ch => '-' + ch.toLowerCase());
+          this.setAttribute(attr, String(value));
+          return true;
         }
-      );
+      });
     }
 
     get isConnected() {
@@ -320,41 +266,27 @@ function createRichDom(winOverrides = {}) {
       return sr;
     }
 
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
-    get childNodes() {
-      return this.children;
-    }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
+    get childNodes() { return this.children; }
 
     get nextElementSibling() {
       const p = this.parentElement || this.parentNode;
       if (!p || !Array.isArray(p.children)) return null;
       const idx = p.children.indexOf(this);
-      return idx >= 0 ? p.children[idx + 1] || null : null;
+      return idx >= 0 ? (p.children[idx + 1] || null) : null;
     }
 
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.setAttribute('id', String(v || ''));
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.setAttribute('id', String(v || '')); }
 
-    get type() {
-      return this._type;
-    }
+    get type() { return this._type; }
     set type(v) {
       this._type = String(v || '');
       this.attrs.set('type', this._type);
     }
 
-    get className() {
-      return this._className;
-    }
+    get className() { return this._className; }
     set className(v) {
       this._className = String(v || '');
       this.classList.syncFromString(this._className);
@@ -363,7 +295,7 @@ function createRichDom(winOverrides = {}) {
 
     get textContent() {
       if (this.children.length === 0) return this._textChunks.join('');
-      return this._textChunks.join('') + this.children.map((c) => c.textContent).join('');
+      return this._textChunks.join('') + this.children.map(c => c.textContent).join('');
     }
     set textContent(v) {
       this.children = [];
@@ -371,9 +303,7 @@ function createRichDom(winOverrides = {}) {
       this._innerHTML = String(v ?? '');
     }
 
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.children = [];
@@ -382,13 +312,9 @@ function createRichDom(winOverrides = {}) {
       for (const n of nodes) this.appendChild(n);
     }
 
-    get ariaPressed() {
-      return this.getAttribute('aria-pressed');
-    }
+    get ariaPressed() { return this.getAttribute('aria-pressed'); }
 
-    getBoundingClientRect() {
-      return this._rect;
-    }
+    getBoundingClientRect() { return this._rect; }
 
     getContext(kind) {
       if (kind === '2d') {
@@ -398,9 +324,7 @@ function createRichDom(winOverrides = {}) {
       return null;
     }
 
-    getRootNode() {
-      return this.ownerDocument;
-    }
+    getRootNode() { return this.ownerDocument; }
 
     setAttribute(name, value) {
       const k = String(name);
@@ -545,16 +469,9 @@ function createRichDom(winOverrides = {}) {
       if (!ev.target) ev.target = this;
       let stopped = false;
       let immediateStopped = false;
-      ev.stopPropagation = () => {
-        stopped = true;
-      };
-      ev.stopImmediatePropagation = () => {
-        stopped = true;
-        immediateStopped = true;
-      };
-      ev.preventDefault = () => {
-        ev.defaultPrevented = true;
-      };
+      ev.stopPropagation = () => { stopped = true; };
+      ev.stopImmediatePropagation = () => { stopped = true; immediateStopped = true; };
+      ev.preventDefault = () => { ev.defaultPrevented = true; };
       const path = [];
       let cur = this;
       while (cur) {
@@ -619,12 +536,7 @@ function createRichDom(winOverrides = {}) {
     }
 
     fire(type, extra = {}) {
-      return this.dispatchEvent({
-        type,
-        bubbles:
-          type !== 'mouseenter' && type !== 'mouseleave' && type !== 'focus' && type !== 'blur',
-        ...extra
-      });
+      return this.dispatchEvent({ type, bubbles: type !== 'mouseenter' && type !== 'mouseleave' && type !== 'focus' && type !== 'blur', ...extra });
     }
 
     querySelector(selector) {
@@ -644,9 +556,7 @@ function createRichDom(winOverrides = {}) {
     }
 
     scrollIntoView() {}
-    animate() {
-      return { onfinish: null, oncancel: null, cancel() {} };
-    }
+    animate() { return { onfinish: null, oncancel: null, cancel() {} }; }
   }
 
   const doc = {
@@ -654,21 +564,13 @@ function createRichDom(winOverrides = {}) {
     hidden: false,
     visibilityState: 'visible',
     activeElement: null,
-    createElement(tag) {
-      return new FakeElement(tag, doc);
-    },
-    createElementNS(_, tag) {
-      return new FakeElement(tag, doc);
-    },
+    createElement(tag) { return new FakeElement(tag, doc); },
+    createElementNS(_, tag) { return new FakeElement(tag, doc); },
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn, opts) {
       if (!listenersByDoc.has(type)) listenersByDoc.set(type, new Set());
       const capture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
@@ -685,9 +587,7 @@ function createRichDom(winOverrides = {}) {
     dispatchEvent(event) {
       const ev = { bubbles: false, ...event };
       if (!ev.target) ev.target = doc;
-      ev.preventDefault = () => {
-        ev.defaultPrevented = true;
-      };
+      ev.preventDefault = () => { ev.defaultPrevented = true; };
       ev.stopPropagation = () => {};
       const set = listenersByDoc.get(ev.type);
       if (set) {
@@ -707,15 +607,9 @@ function createRichDom(winOverrides = {}) {
   const storageMap = new Map();
   const localStorage = {
     getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
-    setItem: (k, v) => {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem: (k) => {
-      storageMap.delete(String(k));
-    },
-    clear: () => {
-      storageMap.clear();
-    }
+    setItem: (k, v) => { storageMap.set(String(k), String(v)); },
+    removeItem: (k) => { storageMap.delete(String(k)); },
+    clear: () => { storageMap.clear(); }
   };
 
   const win = {
@@ -731,10 +625,7 @@ function createRichDom(winOverrides = {}) {
       getPropertyValue: () => ''
     }),
     matchMedia: () => ({ matches: false }),
-    requestAnimationFrame: (fn) => {
-      fn();
-      return 1;
-    },
+    requestAnimationFrame: (fn) => { fn(); return 1; },
     cancelAnimationFrame: () => {},
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -771,24 +662,8 @@ test('1. insights-and-views: 侧栏按钮双态关闭、四视图二次点击回
     },
     crossSessionInsights: {
       sessionArchives: [
-        {
-          cascadeId: 'c-1',
-          title: 'S1',
-          date: today,
-          totalTokens: 30000,
-          costUSD: 0.4,
-          callCount: 2,
-          source: 'desktop'
-        },
-        {
-          cascadeId: 'c-2',
-          title: 'S2',
-          date: today,
-          totalTokens: 20000,
-          costUSD: 0.2,
-          callCount: 2,
-          source: 'cli'
-        }
+        { cascadeId: 'c-1', title: 'S1', date: today, totalTokens: 30000, costUSD: 0.4, callCount: 2, source: 'desktop' },
+        { cascadeId: 'c-2', title: 'S2', date: today, totalTokens: 20000, costUSD: 0.2, callCount: 2, source: 'cli' }
       ]
     }
   };
@@ -799,16 +674,14 @@ test('1. insights-and-views: 侧栏按钮双态关闭、四视图二次点击回
     lang: 'zh-CN',
     tokenData,
     accountState: {
-      accounts: [
-        {
-          email: 'elvis@example.com',
-          accountId: 'acc-1',
-          accountScopeKey: 'acct_1111222233334444',
-          tierKey: 'ultra20',
-          tierName: '20x ULTRA',
-          isActive: true
-        }
-      ]
+      accounts: [{
+        email: 'elvis@example.com',
+        accountId: 'acc-1',
+        accountScopeKey: 'acct_1111222233334444',
+        tierKey: 'ultra20',
+        tierName: '20x ULTRA',
+        isActive: true
+      }]
     },
     getPlanStatus: () => ({ tierKey: 'ultra20', tierName: '20x ULTRA', priceMode: 'preset' })
   });
@@ -870,11 +743,7 @@ test('1. insights-and-views: 侧栏按钮双态关闭、四视图二次点击回
   assert.equal(heroPill.getAttribute('aria-pressed'), 'false');
 
   mountedBtn.click();
-  assert.equal(
-    ctrl.getState().profileActive,
-    false,
-    '个人主页打开时点击侧栏按钮应直接关闭个人主页切回原生对话'
-  );
+  assert.equal(ctrl.getState().profileActive, false, '个人主页打开时点击侧栏按钮应直接关闭个人主页切回原生对话');
   assert.equal(ctrl.getState().active, false);
 
   ctrl.destroy();
@@ -913,38 +782,15 @@ test('1. insights-and-views: 侧栏按钮双态关闭、四视图二次点击回
   squadTab.click();
   assert.equal(fourViews.getView('pane-1'), 'chat');
 
-  const reqBox = insightsMod.buildSessionRequestDetail(
-    doc,
-    {
-      sessionCalls: [
-        {
-          stepIndex: 1,
-          modelLabel: 'Gemini',
-          totalTokens: 4000,
-          inputTokens: 3000,
-          cacheReadTokens: 1000,
-          durationSec: 2.1
-        },
-        {
-          stepIndex: 2,
-          modelLabel: 'Claude',
-          totalTokens: 6000,
-          inputTokens: 4000,
-          cacheReadTokens: 2000,
-          durationSec: 3.4
-        }
-      ],
-      contextByStep: [
-        {
-          stepIndex: 1,
-          usedTokens: 4000,
-          maxTokens: 20000,
-          groups: [{ label: 'Messages', tokens: 4000 }]
-        }
-      ]
-    },
-    {}
-  );
+  const reqBox = insightsMod.buildSessionRequestDetail(doc, {
+    sessionCalls: [
+      { stepIndex: 1, modelLabel: 'Gemini', totalTokens: 4000, inputTokens: 3000, cacheReadTokens: 1000, durationSec: 2.1 },
+      { stepIndex: 2, modelLabel: 'Claude', totalTokens: 6000, inputTokens: 4000, cacheReadTokens: 2000, durationSec: 3.4 }
+    ],
+    contextByStep: [
+      { stepIndex: 1, usedTokens: 4000, maxTokens: 20000, groups: [{ label: 'Messages', tokens: 4000 }] }
+    ]
+  }, {});
   const rows = reqBox.querySelectorAll('.ag-ci-sess-req-item');
   const detailHost = reqBox.querySelector('[data-om-ci-session-req-detail="true"]');
   assert.equal(rows.length, 2);
@@ -971,7 +817,7 @@ test('2. quota-activity: .om-qa-hit-rect 实装 pinnedIdx 锁定、鼠标移开�
 
   const wrap = doc.createElement('div');
   doc.body.appendChild(wrap);
-  const pad2 = (n) => String(n).padStart(2, '0');
+  const pad2 = n => String(n).padStart(2, '0');
   const formatYmd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   const parseYmd = (s) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
@@ -995,18 +841,12 @@ test('2. quota-activity: .om-qa-hit-rect 实装 pinnedIdx 锁定、鼠标移开�
     Map,
     WeakSet,
     Promise,
-    CustomEvent: class CustomEvent {
-      constructor(type, opts) {
-        this.type = type;
-        this.detail = opts?.detail;
-      }
-    },
+    CustomEvent: class CustomEvent { constructor(type, opts) { this.type = type; this.detail = opts?.detail; } },
     omHmParseYmd: parseYmd,
     omHmFormatYmd: formatYmd,
     omHmAddDays: addDays,
     omHmShortTok: (n) => String(n),
-    omHmMonotoneSplinePath: (pts) =>
-      pts.map((p, idx) => `${idx ? 'L' : 'M'}${p.x} ${p.y}`).join(' '),
+    omHmMonotoneSplinePath: (pts) => pts.map((p, idx) => `${idx ? 'L' : 'M'}${p.x} ${p.y}`).join(' '),
     __AG_T_FOR_LANG__: (_lang, key) => key.split('.').pop()
   };
   sandbox.globalThis = sandbox;
@@ -1052,15 +892,11 @@ test('2. quota-activity: .om-qa-hit-rect 实装 pinnedIdx 锁定、鼠标移开�
 
   const host = doc.createElement('div');
   wrap.appendChild(host);
-  qa.drawLines(
-    host,
-    {
-      today: parseYmd('2026-12-20'),
-      todayKey: '2026-12-20',
-      firstStr: '2026-12-01'
-    },
-    false
-  );
+  qa.drawLines(host, {
+    today: parseYmd('2026-12-20'),
+    todayKey: '2026-12-20',
+    firstStr: '2026-12-01'
+  }, false);
 
   const tooltip = host.querySelector('[data-qa-tooltip="true"]');
   const cross = host.querySelector('[data-qa-crosshair="true"]');
@@ -1116,16 +952,9 @@ test('3. cross-session-insights: 工作区胶囊二次点击退回 all 同步 ar
   const sec = doc.createElement('section');
   sec.id = 'cross-session-insights-section';
   const ids = [
-    'csi-date-filter-pill',
-    'btn-csi-clear-date',
-    'csi-summary-pills',
-    'csi-7d-chart-svg',
-    'csi-top-tools',
-    'csi-top-commands',
-    'csi-top-skills',
-    'csi-workspace-filters',
-    'csi-archive-sorts',
-    'csi-archive-list'
+    'csi-date-filter-pill', 'btn-csi-clear-date', 'csi-summary-pills',
+    'csi-7d-chart-svg', 'csi-top-tools', 'csi-top-commands',
+    'csi-top-skills', 'csi-workspace-filters', 'csi-archive-sorts', 'csi-archive-list'
   ];
   const byId = new Map([[sec.id, sec]]);
   for (const id of ids) {
@@ -1174,26 +1003,8 @@ test('3. cross-session-insights: 工作区胶囊二次点击退回 all 同步 ar
         topCommands: [],
         topSkills: [],
         sessionArchives: [
-          {
-            cascadeId: 'arch-1',
-            title: 'Alpha',
-            date: '2026-12-20',
-            workspaceTag: 'repo-a',
-            totalTokens: 3000,
-            costUSD: 0.08,
-            callCount: 2,
-            updatedAt: 20
-          },
-          {
-            cascadeId: 'arch-2',
-            title: 'Beta',
-            date: '2026-12-20',
-            workspaceTag: 'repo-b',
-            totalTokens: 2000,
-            costUSD: 0.04,
-            callCount: 1,
-            updatedAt: 10
-          }
+          { cascadeId: 'arch-1', title: 'Alpha', date: '2026-12-20', workspaceTag: 'repo-a', totalTokens: 3000, costUSD: 0.08, callCount: 2, updatedAt: 20 },
+          { cascadeId: 'arch-2', title: 'Beta', date: '2026-12-20', workspaceTag: 'repo-b', totalTokens: 2000, costUSD: 0.04, callCount: 1, updatedAt: 10 }
         ]
       }
     }
@@ -1239,10 +1050,7 @@ test('3. cross-session-insights: 工作区胶囊二次点击退回 all 同步 ar
 
 test('4. usage-billing-center: drawBalance 点击与 Enter/Space 锁定及二次点击解锁，legend 按钮实时同步 aria-pressed', () => {
   const { doc, win } = createRichDom();
-  const billingSrc = fs.readFileSync(
-    path.join(ROOT, 'src/renderer/usage-billing-center.js'),
-    'utf8'
-  );
+  const billingSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/usage-billing-center.js'), 'utf8');
   const sandbox = {
     window: win,
     document: doc,
@@ -1263,17 +1071,10 @@ test('4. usage-billing-center: drawBalance 点击与 Enter/Space 锁定及二次
     matchMedia: win.matchMedia,
     requestAnimationFrame: win.requestAnimationFrame,
     cancelAnimationFrame: win.cancelAnimationFrame,
-    ResizeObserver: class ResizeObserver {
-      observe() {}
-      disconnect() {}
-    },
+    ResizeObserver: class ResizeObserver { observe() {} disconnect() {} },
     setTimeout,
     clearTimeout,
-    setInterval: (fn, ms) => {
-      const id = setInterval(fn, ms);
-      id?.unref?.();
-      return id;
-    },
+    setInterval: (fn, ms) => { const id = setInterval(fn, ms); id?.unref?.(); return id; },
     clearInterval
   };
   sandbox.globalThis = sandbox;
@@ -1287,15 +1088,7 @@ test('4. usage-billing-center: drawBalance 点击与 Enter/Space 锁定及二次
     [now - 2 * hour, 0, 1, 6, 3, 4, 0, 500, 3000, 1000, 0.15, 0, 6, [1, 0, 0, 0], 95, 5],
     [now - 26 * hour, 0, 1, 2, 3, 4, 1, 800, 4000, 1500, 0.2, 0, 2, [1, 0, 0, 0], 85, 5]
   ];
-  const labels = [
-    acctScope,
-    'sess-1',
-    'Gemini 3',
-    'high',
-    'shared_gemini_main',
-    'chat',
-    'Claude 4'
-  ];
+  const labels = [acctScope, 'sess-1', 'Gemini 3', 'high', 'shared_gemini_main', 'chat', 'Claude 4'];
 
   const center = sandbox.createUsageBillingCenter({
     t: (k) => k,
@@ -1308,18 +1101,14 @@ test('4. usage-billing-center: drawBalance 点击与 Enter/Space 锁定及二次
       plan: { tierName: 'Pro', officialPriceMonthly: 20 },
       snapshot: {
         fetchedAtMs: now,
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            buckets: [
-              {
-                windowKey: '5h',
-                remainingFraction: 0.72,
-                resetAtMs: now + 2 * hour
-              }
-            ]
-          }
-        ]
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          buckets: [{
+            windowKey: '5h',
+            remainingFraction: 0.72,
+            resetAtMs: now + 2 * hour
+          }]
+        }]
       },
       quotaLedger: {
         ok: true,
@@ -1362,10 +1151,10 @@ test('4. usage-billing-center: drawBalance 点击与 Enter/Space 锁定及二次
   const valEl = sr.querySelector('.bh-v');
   const defaultReadout = valEl.textContent;
 
-  const validIdx = bhCanvas.pg.bars.findIndex((b) => b.pct != null && Math.round(b.pct) !== 72);
+  const validIdx = bhCanvas.pg.bars.findIndex(b => b.pct != null && Math.round(b.pct) !== 72);
   assert.ok(validIdx >= 0, '存在可点击的有效余额柱');
   const targetBar = bhCanvas.pg.bars[validIdx];
-  const clickX = ((targetBar.x + targetBar.w / 2) * bhCanvas._rect.width) / bhCanvas.width;
+  const clickX = (targetBar.x + targetBar.w / 2) * bhCanvas._rect.width / bhCanvas.width;
 
   bhCanvas.fire('click', { clientX: clickX, clientY: 40 });
   assert.equal(bhCanvas.pg.selected, validIdx, '首次点击余额柱应锁定 selected');
@@ -1404,24 +1193,12 @@ test('4. usage-billing-center: drawBalance 点击与 Enter/Space 锁定及二次
   assert.equal(legendBtns[0].getAttribute('aria-pressed'), 'true');
 
   legendBtns[0].click({ detail: 0 });
-  assert.equal(
-    sr.querySelector('[data-action="legend:0"]').getAttribute('aria-pressed'),
-    'false',
-    '键盘点击图例立即同步 aria-pressed=false'
-  );
+  assert.equal(sr.querySelector('[data-action="legend:0"]').getAttribute('aria-pressed'), 'false', '键盘点击图例立即同步 aria-pressed=false');
   sr.querySelector('[data-action="legend:0"]').click({ detail: 0 });
-  assert.equal(
-    sr.querySelector('[data-action="legend:0"]').getAttribute('aria-pressed'),
-    'true',
-    '二次点击图例立即同步 aria-pressed=true'
-  );
+  assert.equal(sr.querySelector('[data-action="legend:0"]').getAttribute('aria-pressed'), 'true', '二次点击图例立即同步 aria-pressed=true');
 
   sr.querySelector('[data-action="legend:0"]').click({ detail: 1 });
-  assert.equal(
-    sr.querySelector('[data-action="legend:0"]').getAttribute('aria-pressed'),
-    'false',
-    '鼠标单击图例应即时同步 aria-pressed'
-  );
+  assert.equal(sr.querySelector('[data-action="legend:0"]').getAttribute('aria-pressed'), 'false', '鼠标单击图例应即时同步 aria-pressed');
 
   mounted.destroy();
 });
@@ -1451,30 +1228,9 @@ test('5. model-speed-compare: 非按钮 [data-series] 聚光灯双态与防误�
   vm.runInNewContext(mscSrc, sandbox);
 
   const specs = [
-    {
-      name: 'Gemini 4 Neon (High)',
-      key: 'gemini-4-neon',
-      effort: 'High',
-      baseTps: 185,
-      baseTtft: 1.4,
-      baseCost: 0.0018
-    },
-    {
-      name: 'Gemini 4 Carbon (High)',
-      key: 'gemini-4-carbon',
-      effort: 'High',
-      baseTps: 120,
-      baseTtft: 0.9,
-      baseCost: 0.0009
-    },
-    {
-      name: 'Claude Sonnet 4.6 (High)',
-      key: 'claude-sonnet-4.6',
-      effort: 'High',
-      baseTps: 145,
-      baseTtft: 1.8,
-      baseCost: 0.0031
-    }
+    { name: 'Gemini 4 Neon (High)', key: 'gemini-4-neon', effort: 'High', baseTps: 185, baseTtft: 1.4, baseCost: 0.0018 },
+    { name: 'Gemini 4 Carbon (High)', key: 'gemini-4-carbon', effort: 'High', baseTps: 120, baseTtft: 0.9, baseCost: 0.0009 },
+    { name: 'Claude Sonnet 4.6 (High)', key: 'claude-sonnet-4.6', effort: 'High', baseTps: 145, baseTtft: 1.8, baseCost: 0.0031 }
   ];
   const records = [];
   let seq = 0;
@@ -1495,9 +1251,7 @@ test('5. model-speed-compare: 非按钮 [data-series] 聚光灯双态与防误�
         modelLabel: sp.name,
         effort: sp.effort,
         date: `2026-12-${String(10 + (i % 10)).padStart(2, '0')}`,
-        timestamp: Date.parse(
-          `2026-12-${String(10 + (i % 10)).padStart(2, '0')}T10:${String(i).padStart(2, '0')}:00Z`
-        ),
+        timestamp: Date.parse(`2026-12-${String(10 + (i % 10)).padStart(2, '0')}T10:${String(i).padStart(2, '0')}:00Z`),
         inputTokens: 2000 + i * 5000,
         contextWindowTokens: 8000 + i * 16000,
         cacheReadTokens: 4000,
@@ -1534,21 +1288,13 @@ test('5. model-speed-compare: 非按钮 [data-series] 聚光灯双态与防误�
   nestedLink.setAttribute('href', '#ignore');
   lbRows[0].appendChild(nestedLink);
   nestedLink.click();
-  assert.equal(
-    lbRows[0].classList.contains('is-lit'),
-    true,
-    '点击内部 a[href] 不应误切 pinned 状态'
-  );
+  assert.equal(lbRows[0].classList.contains('is-lit'), true, '点击内部 a[href] 不应误切 pinned 状态');
 
   const nestedAct = doc.createElement('button');
   nestedAct.setAttribute('data-spd-act', 'noop');
   lbRows[0].appendChild(nestedAct);
   nestedAct.click();
-  assert.equal(
-    lbRows[0].classList.contains('is-lit'),
-    true,
-    '点击内部 [data-spd-act] 不应误切 pinned 状态'
-  );
+  assert.equal(lbRows[0].classList.contains('is-lit'), true, '点击内部 [data-spd-act] 不应误切 pinned 状态');
 
   const nestedInput = doc.createElement('input');
   lbRows[0].appendChild(nestedInput);
@@ -1596,9 +1342,7 @@ test('5. model-speed-compare: 非按钮 [data-series] 聚光灯双态与防误�
   assert.equal(standingRows[1].classList.contains('is-lit'), false);
   assert.equal(standingRows[1].getAttribute('aria-pressed'), 'false');
 
-  const fieldBtn = host.querySelector(
-    '[data-spd-act="set-opt"][data-key="dumbMode"][data-val="field"]'
-  );
+  const fieldBtn = host.querySelector('[data-spd-act="set-opt"][data-key="dumbMode"][data-val="field"]');
   assert.ok(fieldBtn);
   fieldBtn.click();
 
@@ -1609,24 +1353,12 @@ test('5. model-speed-compare: 非按钮 [data-series] 聚光灯双态与防误�
 
   fieldDuelCells[0].click();
   const pickedCell = host.querySelector(`[data-spd-act="duel"][data-val="${targetVal}"]`);
-  assert.equal(
-    pickedCell.getAttribute('aria-pressed'),
-    'true',
-    'field 模式点击对决格应聚焦并同步 aria-pressed=true'
-  );
-  assert.equal(
-    host.querySelectorAll('[data-kde-model]').length,
-    2,
-    'field 模式聚焦后应只展示对决 2 款模型'
-  );
+  assert.equal(pickedCell.getAttribute('aria-pressed'), 'true', 'field 模式点击对决格应聚焦并同步 aria-pressed=true');
+  assert.equal(host.querySelectorAll('[data-kde-model]').length, 2, 'field 模式聚焦后应只展示对决 2 款模型');
 
   pickedCell.click();
   const restoredCell = host.querySelector(`[data-spd-act="duel"][data-val="${targetVal}"]`);
-  assert.equal(
-    restoredCell.getAttribute('aria-pressed'),
-    'false',
-    'field 模式二次点击同一对决格应取消聚焦并复原'
-  );
+  assert.equal(restoredCell.getAttribute('aria-pressed'), 'false', 'field 模式二次点击同一对决格应取消聚焦并复原');
   assert.equal(host.querySelectorAll('[data-kde-model]').length, 3, '取消聚焦后应复原全部模型');
 
   ctrl.destroy();
@@ -1703,21 +1435,13 @@ test('6. session-storage-ui: 排序按钮退回 total + aria-pressed，顶部 4 
   assert.equal(sortTotal.getAttribute('aria-pressed'), 'false');
 
   sortReclaim.click();
-  assert.equal(
-    sortTotal.getAttribute('aria-pressed'),
-    'true',
-    '二次点击已激活的 reclaimable 排序应退回 total'
-  );
+  assert.equal(sortTotal.getAttribute('aria-pressed'), 'true', '二次点击已激活的 reclaimable 排序应退回 total');
   assert.equal(sortReclaim.getAttribute('aria-pressed'), 'false');
 
   sortMedia.click();
   assert.equal(sortMedia.getAttribute('aria-pressed'), 'true');
   sortMedia.click();
-  assert.equal(
-    sortTotal.getAttribute('aria-pressed'),
-    'true',
-    '二次点击已激活的 media 排序应退回 total'
-  );
+  assert.equal(sortTotal.getAttribute('aria-pressed'), 'true', '二次点击已激活的 media 排序应退回 total');
   assert.equal(sortMedia.getAttribute('aria-pressed'), 'false');
 
   const tempCheckbox = modal.querySelector('.ag-scc-row-checkbox[data-session-id="s-temp"]');
@@ -1745,43 +1469,25 @@ test('6. session-storage-ui: 排序按钮退回 total + aria-pressed，顶部 4 
 
   const mediaLegend = modal.querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="media"]');
   mediaLegend.click();
-  assert.equal(
-    modal
-      .querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="media"]')
-      .getAttribute('aria-pressed'),
-    'true'
-  );
+  assert.equal(modal.querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="media"]').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(
-    modal.querySelectorAll('.ag-scc-row').map((r) => r.getAttribute('data-session-row-id')),
+    modal.querySelectorAll('.ag-scc-row').map(r => r.getAttribute('data-session-row-id')),
     ['s-media'],
     '点击 media 图例应仅展示 mediaBytes > 0 的会话'
   );
 
   modal.querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="media"]').click();
-  assert.equal(
-    modal
-      .querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="media"]')
-      .getAttribute('aria-pressed'),
-    'false'
-  );
-  assert.equal(
-    modal.querySelectorAll('.ag-scc-row').length,
-    3,
-    '二次点击 media 图例应恢复全部会话'
-  );
+  assert.equal(modal.querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="media"]').getAttribute('aria-pressed'), 'false');
+  assert.equal(modal.querySelectorAll('.ag-scc-row').length, 3, '二次点击 media 图例应恢复全部会话');
 
   const restoredCheckbox = modal.querySelector('.ag-scc-row-checkbox[data-session-id="s-temp"]');
   assert.equal(restoredCheckbox.checked, true, '切换图例筛选不得丢失会话勾选状态');
-  assert.equal(
-    modal.querySelector('#ag-scc-search-input'),
-    searchInput,
-    '切换图例筛选不得重建搜索框打断 IME'
-  );
+  assert.equal(modal.querySelector('#ag-scc-search-input'), searchInput, '切换图例筛选不得重建搜索框打断 IME');
 
   const artLegend = modal.querySelector('.ag-scc-legend-item[data-ag-scc-legend-cat="artifact"]');
   artLegend.click();
   assert.deepEqual(
-    modal.querySelectorAll('.ag-scc-row').map((r) => r.getAttribute('data-session-row-id')),
+    modal.querySelectorAll('.ag-scc-row').map(r => r.getAttribute('data-session-row-id')),
     ['s-art']
   );
 

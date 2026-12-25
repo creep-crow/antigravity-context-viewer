@@ -70,7 +70,7 @@ test('R20-01a: decodeContentBuffer enforces maxOutputLength across gzip/deflate/
 
   const bombJson = JSON.stringify({
     models: {
-      MODEL_BOMB: {
+      'MODEL_BOMB': {
         model: 'MODEL_BOMB',
         displayName: 'Bomb Model',
         description: 'x'.repeat(64 * 1024)
@@ -110,17 +110,11 @@ test('R20-01a: decodeContentBuffer enforces maxOutputLength across gzip/deflate/
   });
 
   const resp = await new Promise((resolve, reject) => {
-    const req = http.request(
-      `${st.localUrl}/v1internal:fetchAvailableModels`,
-      { method: 'POST' },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () =>
-          resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) })
-        );
-      }
-    );
+    const req = http.request(`${st.localUrl}/v1internal:fetchAvailableModels`, { method: 'POST' }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
     req.on('error', reject);
     req.end('{}');
   });
@@ -188,17 +182,11 @@ test('R20-01b: encodeContentBuffer uses fast Brotli quality 4 and rewrites br ca
   });
 
   const resp = await new Promise((resolve, reject) => {
-    const req = http.request(
-      `${st.localUrl}/v1internal:fetchAvailableModels`,
-      { method: 'POST' },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () =>
-          resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) })
-        );
-      }
-    );
+    const req = http.request(`${st.localUrl}/v1internal:fetchAvailableModels`, { method: 'POST' }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
     req.on('error', reject);
     req.end('{}');
   });
@@ -206,8 +194,7 @@ test('R20-01b: encodeContentBuffer uses fast Brotli quality 4 and rewrites br ca
   assert.equal(resp.status, 200);
   assert.equal(resp.headers['content-encoding'], 'br');
   const decoded = JSON.parse(zlib.brotliDecompressSync(resp.body).toString('utf8'));
-  const checkpointerRaw =
-    decoded.models.MODEL_NATIVE_0.modelExperiments.experiments[CHECKPOINTER_KEY].stringValue;
+  const checkpointerRaw = decoded.models.MODEL_NATIVE_0.modelExperiments.experiments[CHECKPOINTER_KEY].stringValue;
   const checkpointer = JSON.parse(checkpointerRaw);
   assert.equal(checkpointer.max_token_limit, '512000');
   assert.equal(proxy.getStatus().rewriteCount, 1);
@@ -222,28 +209,24 @@ test('R20-01c: disabling context override while custom models remain enabled doe
     upstreamHits.push({ url: req.url, raw });
     if (req.url.startsWith('/v1internal:fetchAvailableModels')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          models: {
-            MODEL_NATIVE: {
-              model: 'MODEL_NATIVE',
-              displayName: 'Native Model',
-              maxTokens: 1000000
-            }
+      res.end(JSON.stringify({
+        models: {
+          MODEL_NATIVE: {
+            model: 'MODEL_NATIVE',
+            displayName: 'Native Model',
+            maxTokens: 1000000
           }
-        })
-      );
+        }
+      }));
       return;
     }
     if (req.url.startsWith('/v1/chat/completions')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          model: 'demo-model',
-          choices: [{ message: { content: 'custom-ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 10, completion_tokens: 5 }
-        })
-      );
+      res.end(JSON.stringify({
+        model: 'demo-model',
+        choices: [{ message: { content: 'custom-ok' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 10, completion_tokens: 5 }
+      }));
       return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -346,33 +329,12 @@ test('R20-01c: disabling context override while custom models remain enabled doe
 });
 
 test('R20-01d: custom.route loop guard checks loopback hostname plus port and does not reject remote gateways sharing the same port', async (t) => {
-  assert.equal(
-    isLoopbackProxySelfTarget(new URL('http://127.0.0.1:45678/v1/chat/completions'), 45678),
-    true
-  );
-  assert.equal(
-    isLoopbackProxySelfTarget(new URL('http://localhost:45678/v1/chat/completions'), 45678),
-    true
-  );
-  assert.equal(
-    isLoopbackProxySelfTarget(new URL('http://[::1]:45678/v1/chat/completions'), 45678),
-    true
-  );
-  assert.equal(
-    isLoopbackProxySelfTarget(new URL('http://127.0.0.1:45679/v1/chat/completions'), 45678),
-    false
-  );
-  assert.equal(
-    isLoopbackProxySelfTarget(
-      new URL('https://gateway.example.test:45678/v1/chat/completions'),
-      45678
-    ),
-    false
-  );
-  assert.equal(
-    isLoopbackProxySelfTarget(new URL('http://192.168.1.50:45678/v1/chat/completions'), 45678),
-    false
-  );
+  assert.equal(isLoopbackProxySelfTarget(new URL('http://127.0.0.1:45678/v1/chat/completions'), 45678), true);
+  assert.equal(isLoopbackProxySelfTarget(new URL('http://localhost:45678/v1/chat/completions'), 45678), true);
+  assert.equal(isLoopbackProxySelfTarget(new URL('http://[::1]:45678/v1/chat/completions'), 45678), true);
+  assert.equal(isLoopbackProxySelfTarget(new URL('http://127.0.0.1:45679/v1/chat/completions'), 45678), false);
+  assert.equal(isLoopbackProxySelfTarget(new URL('https://gateway.example.test:45678/v1/chat/completions'), 45678), false);
+  assert.equal(isLoopbackProxySelfTarget(new URL('http://192.168.1.50:45678/v1/chat/completions'), 45678), false);
 
   const connectTargets = [];
   const mockConnectProxy = http.createServer((_req, res) => {
@@ -444,9 +406,7 @@ test('R20-01d: custom.route loop guard checks loopback hostname plus port and do
   assert.equal(localhostLoopResp.status, 502);
   assert.equal(connectTargets.length, 0);
 
-  proxy.updateCustomModels(
-    buildCustomModelsConfig(`https://remote-gw.example.test:${selfPort}/v1`, 'chat')
-  );
+  proxy.updateCustomModels(buildCustomModelsConfig(`https://remote-gw.example.test:${selfPort}/v1`, 'chat'));
   const remoteSamePortResp = await fetch(`${started.localUrl}/v1internal:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -486,12 +446,7 @@ test('R20-02a: OpenAI Responses payload emits output_text for assistant inlineDa
         {
           role: 'user',
           parts: [
-            {
-              inlineData: {
-                mimeType: 'text/plain',
-                data: Buffer.from('follow-up', 'utf8').toString('base64')
-              }
-            }
+            { inlineData: { mimeType: 'text/plain', data: Buffer.from('follow-up', 'utf8').toString('base64') } }
           ]
         }
       ]
@@ -517,7 +472,9 @@ test('R20-02a: OpenAI Responses payload emits output_text for assistant inlineDa
     },
     {
       role: 'user',
-      content: [{ type: 'input_text', text: 'follow-up' }]
+      content: [
+        { type: 'input_text', text: 'follow-up' }
+      ]
     }
   ]);
 
@@ -582,15 +539,7 @@ test('R20-02b: budgetOnlyClaude recognizes slash and dot gateway prefixes withou
       sampleBody,
       true
     );
-    assert.deepEqual(
-      out.thinking,
-      { type: 'adaptive' },
-      `${modelId} should keep adaptive thinking`
-    );
-    assert.deepEqual(
-      out.output_config,
-      { effort: 'high' },
-      `${modelId} should keep output_config effort`
-    );
+    assert.deepEqual(out.thinking, { type: 'adaptive' }, `${modelId} should keep adaptive thinking`);
+    assert.deepEqual(out.output_config, { effort: 'high' }, `${modelId} should keep output_config effort`);
   }
 });

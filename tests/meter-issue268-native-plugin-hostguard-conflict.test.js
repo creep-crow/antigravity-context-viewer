@@ -26,9 +26,7 @@ function makeWinRegistryStub(initialCommand = null) {
     const op = String(args[0] || '').toLowerCase();
     if (cmd === 'reg' && op === 'query') {
       if (!registeredCmd) {
-        const err = new Error(
-          'ERROR: The system was unable to find the specified registry key or value.'
-        );
+        const err = new Error('ERROR: The system was unable to find the specified registry key or value.');
         err.stderr = err.message;
         throw err;
       }
@@ -56,32 +54,27 @@ function makeWinRegistryStub(initialCommand = null) {
 async function postJson(port, route, body, token, origin) {
   return await new Promise((resolve, reject) => {
     const raw = JSON.stringify(body || {});
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port,
-        path: route,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(raw),
-          Origin: origin,
-          'X-AG-Context-Token': token
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
-          let json = null;
-          try {
-            json = JSON.parse(text);
-          } catch {}
-          resolve({ status: res.statusCode, text, json });
-        });
+    const req = http.request({
+      host: '127.0.0.1',
+      port,
+      path: route,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(raw),
+        'Origin': origin,
+        'X-AG-Context-Token': token
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json = null;
+        try { json = JSON.parse(text); } catch { }
+        resolve({ status: res.statusCode, text, json });
+      });
+    });
     req.on('error', reject);
     req.write(raw);
     req.end();
@@ -110,7 +103,7 @@ async function startTestBridgeServer({ nativeSidecarMode, autostartExec }) {
     port,
     secret,
     origin,
-    close: () => new Promise((resolve) => server.close(() => resolve()))
+    close: () => new Promise(resolve => server.close(() => resolve()))
   };
 }
 
@@ -177,13 +170,7 @@ test('Issue #268 用例 2: 原生插件模式下 /host-guard-action enable/recov
   };
   saveModulesConfig(initCfg, { stateDir });
 
-  const enableRes = await postJson(
-    srv.port,
-    '/host-guard-action',
-    { action: 'enable' },
-    srv.secret,
-    srv.origin
-  );
+  const enableRes = await postJson(srv.port, '/host-guard-action', { action: 'enable' }, srv.secret, srv.origin);
   assert.equal(enableRes.status, 200);
   assert.equal(enableRes.json?.ok, false);
   assert.equal(enableRes.json?.unsupportedInNativePlugin, true);
@@ -192,13 +179,7 @@ test('Issue #268 用例 2: 原生插件模式下 /host-guard-action enable/recov
   assert.equal(enableRes.json?.overview?.nativePluginMode, true);
   assert.equal(enableRes.json?.overview?.status, 'official_plugin_managed');
 
-  const recoverRes = await postJson(
-    srv.port,
-    '/host-guard-action',
-    { action: 'recover' },
-    srv.secret,
-    srv.origin
-  );
+  const recoverRes = await postJson(srv.port, '/host-guard-action', { action: 'recover' }, srv.secret, srv.origin);
   assert.equal(recoverRes.status, 200);
   assert.equal(recoverRes.json?.ok, false);
   assert.equal(recoverRes.json?.unsupportedInNativePlugin, true);
@@ -220,10 +201,7 @@ test('Issue #268 用例 2: 原生插件模式下 /host-guard-action enable/recov
   assert.equal(spawned, false, '原生插件模式下绝不可拉起外置守护进程');
 
   assert.equal(regStub.isRegistered(), false);
-  assert.equal(
-    regStub.calls.some((c) => c[0] === 'reg' && c[1] === 'add'),
-    false
-  );
+  assert.equal(regStub.calls.some(c => c[0] === 'reg' && c[1] === 'add'), false);
   assert.equal(fs.existsSync(path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME)), false);
   const afterCfg = loadModulesConfig({ stateDir, platform: 'win32' });
   assert.equal(afterCfg.modules.hostGuard.enabled, false);
@@ -254,30 +232,20 @@ test('Issue #268 用例 3: 存量已踩坑用户升级重启 Sidecar 自动自�
 
   const targetPaths = getTargetGuardPaths(stateDir, 'default');
   fs.mkdirSync(path.dirname(targetPaths.lockPath), { recursive: true });
-  writeTargetGuardLock(stateDir, 'default', {
-    pid: 999999,
-    mode: 'persistent',
-    targetKey: 'default'
-  });
+  writeTargetGuardLock(stateDir, 'default', { pid: 999999, mode: 'persistent', targetKey: 'default' });
   assert.equal(fs.existsSync(targetPaths.lockPath), true);
 
   const staleLiveSessionPath = path.join(stateDir, '.live-session.json');
-  fs.writeFileSync(
-    staleLiveSessionPath,
-    JSON.stringify({
-      pid: 999999,
-      port: 49999,
-      token: 'stale-external-token'
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(staleLiveSessionPath, JSON.stringify({
+    pid: 999999,
+    port: 49999,
+    token: 'stale-external-token'
+  }), 'utf8');
 
   const regStub = makeWinRegistryStub(`wscript.exe //B "${vbsPath}"`);
   assert.equal(regStub.isRegistered(), true);
 
-  const sidecarUrl = pathToFileURL(
-    path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs')
-  ).href;
+  const sidecarUrl = pathToFileURL(path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs')).href;
   const sidecarMod = await import(sidecarUrl);
 
   const runtime = await sidecarMod.bootNativeSidecarRuntime({
@@ -304,11 +272,7 @@ test('Issue #268 用例 3: 存量已踩坑用户升级重启 Sidecar 自动自�
   assert.equal(fs.existsSync(vbsPath), false, '残留 host-guard-launcher.vbs 必须被删除');
   assert.equal(regStub.isRegistered(), false, '残留 Windows 自启注册表项必须被注销');
   assert.equal(fs.existsSync(targetPaths.lockPath), false, '残留 guard.lock 必须被清理');
-  assert.equal(
-    fs.existsSync(staleLiveSessionPath),
-    false,
-    '残留的死外置 .live-session.json 必须被清理'
-  );
+  assert.equal(fs.existsSync(staleLiveSessionPath), false, '残留的死外置 .live-session.json 必须被清理');
 
   const healedCfg = loadModulesConfig({ stateDir, platform: 'win32' });
   assert.equal(healedCfg.modules.hostGuard.enabled, false);
@@ -349,27 +313,17 @@ test('Issue #268 用例 4: 前端设置页在 nativePluginMode 下开关为 unch
     attrs: { 'data-ag-ns-switch': 'hostGuardEnabled' },
     classList: { toggle() {} },
     disabled: false,
-    getAttribute(k) {
-      return this.attrs[k] ?? null;
-    },
-    setAttribute(k, v) {
-      this.attrs[k] = String(v);
-    },
-    removeAttribute(k) {
-      delete this.attrs[k];
-    },
-    closest() {
-      return null;
-    }
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    closest() { return null; }
   };
   const swStatusEl = {
     id: 'ag-ns-status-hostGuardEnabled',
     hidden: true,
     textContent: '',
     attrs: {},
-    setAttribute(k, v) {
-      this.attrs[k] = String(v);
-    }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
   };
   const hgBadgeEl = { hidden: true, textContent: '', className: '' };
   const hgMetaEl = { hidden: true, textContent: '' };

@@ -125,29 +125,17 @@ function createClockDom() {
       this.className = '';
       this.classList = {
         add: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) if (c) set.add(c);
           this.className = Array.from(set).join(' ');
         },
         remove: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) set.delete(c);
           this.className = Array.from(set).join(' ');
         },
         toggle: (c, force) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           const has = set.has(c);
           const next = force !== undefined ? Boolean(force) : !has;
           if (next) set.add(c);
@@ -155,10 +143,7 @@ function createClockDom() {
           this.className = Array.from(set).join(' ');
           return next;
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
     }
 
@@ -261,12 +246,8 @@ function createClockDom() {
         target: this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...ev
       };
       const fns = (this.listeners.get(eventObj.type) || []).slice();
@@ -354,10 +335,7 @@ function createClockDom() {
     },
     removeEventListener(type, fn) {
       const list = docListeners.get(type) || [];
-      docListeners.set(
-        type,
-        list.filter((f) => f !== fn)
-      );
+      docListeners.set(type, list.filter((f) => f !== fn));
     }
   };
   doc.documentElement = new NodeEl('html', doc);
@@ -459,62 +437,16 @@ function makeCollabPayload(rev = 1) {
         }
       ],
       delegatedTasks: [
-        {
-          id: 't1',
-          childCid: 'cid-alpha',
-          role: 'researcher',
-          type: 'scan',
-          status: 'in_progress',
-          summary: `Alpha scan ${rev}`
-        },
-        {
-          id: 't2',
-          childCid: 'cid-beta',
-          role: 'verifier',
-          type: 'test',
-          status: 'completed',
-          summary: `Beta verify ${rev}`
-        }
+        { id: 't1', childCid: 'cid-alpha', role: 'researcher', type: 'scan', status: 'in_progress', summary: `Alpha scan ${rev}` },
+        { id: 't2', childCid: 'cid-beta', role: 'verifier', type: 'test', status: 'completed', summary: `Beta verify ${rev}` }
       ],
       collaborationTimeline: [
-        {
-          stepIndex: 1,
-          kind: 'delegate',
-          role: 'researcher',
-          childCid: 'cid-alpha',
-          detail: `alpha topology scan rev-${rev}`,
-          totalTokens: 1500
-        },
-        {
-          stepIndex: 2,
-          kind: 'report',
-          role: 'verifier',
-          childCid: 'cid-beta',
-          detail: `beta final check rev-${rev}`,
-          totalTokens: 900
-        }
+        { stepIndex: 1, kind: 'delegate', role: 'researcher', childCid: 'cid-alpha', detail: `alpha topology scan rev-${rev}`, totalTokens: 1500 },
+        { stepIndex: 2, kind: 'report', role: 'verifier', childCid: 'cid-beta', detail: `beta final check rev-${rev}`, totalTokens: 900 }
       ],
       interactionReceipts: [
-        {
-          id: 'r1',
-          stepIndex: 1,
-          kind: 'delegate',
-          fromAgent: 'main',
-          toAgent: 'researcher',
-          toAgentId: 'cid-alpha',
-          summary: `alpha receipt ${rev}`,
-          detail: `alpha payload rev-${rev}`
-        },
-        {
-          id: 'r2',
-          stepIndex: 2,
-          kind: 'report',
-          fromAgent: 'verifier',
-          toAgent: 'main',
-          fromAgentId: 'cid-beta',
-          summary: `beta receipt ${rev}`,
-          detail: `beta payload rev-${rev}`
-        }
+        { id: 'r1', stepIndex: 1, kind: 'delegate', fromAgent: 'main', toAgent: 'researcher', toAgentId: 'cid-alpha', summary: `alpha receipt ${rev}`, detail: `alpha payload rev-${rev}` },
+        { id: 'r2', stepIndex: 2, kind: 'report', fromAgent: 'verifier', toAgent: 'main', fromAgentId: 'cid-beta', summary: `beta receipt ${rev}`, detail: `beta payload rev-${rev}` }
       ]
     }
   };
@@ -544,25 +476,22 @@ test('R22-04: countJsonlLines streams exact full-file line count with small buff
 });
 
 test('R22-04: buildSwarmTopology breaks mutual, 3-node, tail-into-cycle and self cycles and rebuilds childIds and childrenByParent from acyclic parentId', () => {
-  const topo = swarmBridge.buildSwarmTopology(
-    {
-      swarmId: 'swarm-cycle-clean',
-      title: 'Cycle Cleanliness',
-      coordinatorId: 'coord-root',
-      members: [
-        { name: 'coordinator', role: 'coordinator', conversation_id: 'coord-root' },
-        { name: 'ok-child', conversation_id: 'node-ok', parentConversationId: 'coord-root' },
-        { name: 'mut-a', conversation_id: 'node-a', parentConversationId: 'node-b' },
-        { name: 'mut-b', conversation_id: 'node-b', parentConversationId: 'node-a' },
-        { name: 'tail-a', conversation_id: 'node-tail', parentConversationId: 'node-a' },
-        { name: 'tri-1', conversation_id: 'tri-1', parentConversationId: 'tri-2' },
-        { name: 'tri-2', conversation_id: 'tri-2', parentConversationId: 'tri-3' },
-        { name: 'tri-3', conversation_id: 'tri-3', parentConversationId: 'tri-1' },
-        { name: 'self-x', conversation_id: 'node-self', parentConversationId: 'node-self' }
-      ]
-    },
-    { attachUnparentedToCoordinator: false }
-  );
+  const topo = swarmBridge.buildSwarmTopology({
+    swarmId: 'swarm-cycle-clean',
+    title: 'Cycle Cleanliness',
+    coordinatorId: 'coord-root',
+    members: [
+      { name: 'coordinator', role: 'coordinator', conversation_id: 'coord-root' },
+      { name: 'ok-child', conversation_id: 'node-ok', parentConversationId: 'coord-root' },
+      { name: 'mut-a', conversation_id: 'node-a', parentConversationId: 'node-b' },
+      { name: 'mut-b', conversation_id: 'node-b', parentConversationId: 'node-a' },
+      { name: 'tail-a', conversation_id: 'node-tail', parentConversationId: 'node-a' },
+      { name: 'tri-1', conversation_id: 'tri-1', parentConversationId: 'tri-2' },
+      { name: 'tri-2', conversation_id: 'tri-2', parentConversationId: 'tri-3' },
+      { name: 'tri-3', conversation_id: 'tri-3', parentConversationId: 'tri-1' },
+      { name: 'self-x', conversation_id: 'node-self', parentConversationId: 'node-self' }
+    ]
+  }, { attachUnparentedToCoordinator: false });
 
   const byId = new Map(topo.nodes.map((n) => [n.id, n]));
 
@@ -581,7 +510,9 @@ test('R22-04: buildSwarmTopology breaks mutual, 3-node, tail-into-cycle and self
   }
 
   for (const parentNode of topo.nodes) {
-    const expectedKids = topo.nodes.filter((n) => n.parentId === parentNode.id).map((n) => n.id);
+    const expectedKids = topo.nodes
+      .filter((n) => n.parentId === parentNode.id)
+      .map((n) => n.id);
     assert.deepEqual(parentNode.childIds, expectedKids);
     if (expectedKids.length > 0) {
       assert.deepEqual(topo.childrenByParent[parentNode.id], expectedKids);
@@ -592,10 +523,7 @@ test('R22-04: buildSwarmTopology breaks mutual, 3-node, tail-into-cycle and self
 
   const nodeA = byId.get('node-a');
   const nodeB = byId.get('node-b');
-  assert.notEqual(
-    nodeA.parentId,
-    nodeB.id === nodeA.parentId ? (nodeB.parentId === nodeA.id ? nodeB.id : '') : ''
-  );
+  assert.notEqual(nodeA.parentId, nodeB.id === nodeA.parentId ? (nodeB.parentId === nodeA.id ? nodeB.id : '') : '');
   if (nodeA.parentId === null) {
     assert.equal(nodeB.parentId, 'node-a');
     assert.equal(nodeB.childIds.includes('node-a'), false);
@@ -620,11 +548,7 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
       async json() {
         return {
           sidecars: [
-            {
-              sidecarId: 'swarm/swarm_board',
-              webPort: 46111,
-              baseUrl: 'https://[::1]:46111/board?auth=ok'
-            }
+            { sidecarId: 'swarm/swarm_board', webPort: 46111, baseUrl: 'https://[::1]:46111/board?auth=ok' }
           ]
         };
       }
@@ -637,10 +561,7 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
     customSchemeModule: null,
     fetchFn: makeFetch()
   });
-  assert.equal(
-    seenUrls[0],
-    'https://[::1]:55111/exa.language_server_pb.LanguageServerService/GetSidecars'
-  );
+  assert.equal(seenUrls[0], 'https://[::1]:55111/exa.language_server_pb.LanguageServerService/GetSidecars');
 
   await swarmBridge.discoverAndRegisterNativeSwarmSidecar({
     languageServerModule: {
@@ -650,10 +571,7 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
     customSchemeModule: null,
     fetchFn: makeFetch()
   });
-  assert.equal(
-    seenUrls[1],
-    'http://localhost:55112/exa.language_server_pb.LanguageServerService/GetSidecars'
-  );
+  assert.equal(seenUrls[1], 'http://localhost:55112/exa.language_server_pb.LanguageServerService/GetSidecars');
 
   await swarmBridge.discoverAndRegisterNativeSwarmSidecar({
     authBootstrapModule: {
@@ -663,22 +581,15 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
     customSchemeModule: null,
     fetchFn: makeFetch()
   });
-  assert.equal(
-    seenUrls[2],
-    'https://[::1]:55113/exa.language_server_pb.LanguageServerService/GetSidecars'
-  );
+  assert.equal(seenUrls[2], 'https://[::1]:55113/exa.language_server_pb.LanguageServerService/GetSidecars');
 
   const localhostHits = [];
   const lhServer = http.createServer((req, res) => {
     localhostHits.push({ url: req.url, host: req.headers.host });
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        sidecars: [
-          { sidecarId: 'swarm/swarm_board', webPort: 47222, baseUrl: 'http://localhost:47222/' }
-        ]
-      })
-    );
+    res.end(JSON.stringify({
+      sidecars: [{ sidecarId: 'swarm/swarm_board', webPort: 47222, baseUrl: 'http://localhost:47222/' }]
+    }));
   });
   await new Promise((resolve) => lhServer.listen(0, 'localhost', resolve));
   t.after(() => lhServer.close());
@@ -701,13 +612,9 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
     v6Server = http.createServer((req, res) => {
       v6Hits.push({ url: req.url, host: req.headers.host });
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          sidecars: [
-            { sidecarId: 'swarm/swarm_board', webPort: 47333, baseUrl: 'http://[::1]:47333/' }
-          ]
-        })
-      );
+      res.end(JSON.stringify({
+        sidecars: [{ sidecarId: 'swarm/swarm_board', webPort: 47333, baseUrl: 'http://[::1]:47333/' }]
+      }));
     });
     await new Promise((resolve, reject) => {
       v6Server.once('error', reject);
@@ -727,9 +634,7 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
     assert.match(String(v6Hits[0].host || ''), /^\[::1\]:/);
   } catch {
     if (v6Server) {
-      try {
-        v6Server.close();
-      } catch {}
+      try { v6Server.close(); } catch { }
     }
   }
 
@@ -743,21 +648,13 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
   const upperMember = 'EEFF0011-2233-4455-6677-8899AABBCCDD';
   const swarmDir = path.join(tmp, 'brain', upperCoord, '.system_generated', 'swarm');
   fs.mkdirSync(swarmDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(swarmDir, 'swarm.json'),
-    JSON.stringify({ title: 'Case Insensitive Swarm' }),
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(swarmDir, 'members.json'),
-    JSON.stringify({
-      members: [
-        { name: 'coordinator', role: 'coordinator', conversation_id: upperCoord },
-        { name: 'worker-case', role: 'worker', conversation_id: upperMember }
-      ]
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(swarmDir, 'swarm.json'), JSON.stringify({ title: 'Case Insensitive Swarm' }), 'utf8');
+  fs.writeFileSync(path.join(swarmDir, 'members.json'), JSON.stringify({
+    members: [
+      { name: 'coordinator', role: 'coordinator', conversation_id: upperCoord },
+      { name: 'worker-case', role: 'worker', conversation_id: upperMember }
+    ]
+  }), 'utf8');
 
   swarmBridge.clearSwarmDiskCacheForTest();
   const memberLowerLookup = swarmBridge.inspectConversationSwarmDiskState({
@@ -784,14 +681,14 @@ test('R22-04: discoverAndRegisterNativeSwarmSidecar and postJsonLoopback probe a
       { name: 'coordinator', role: 'coordinator', conversation_id: upperCoord },
       { name: 'worker-case', role: 'worker', conversation_id: upperMember }
     ],
-    sessions: [{ conversationId: upperMember.toLowerCase(), totalTokens: 9876 }],
-    parentLinks: [{ childId: upperMember.toLowerCase(), parentId: upperCoord.toLowerCase() }],
+    sessions: [
+      { conversationId: upperMember.toLowerCase(), totalTokens: 9876 }
+    ],
+    parentLinks: [
+      { childId: upperMember.toLowerCase(), parentId: upperCoord.toLowerCase() }
+    ],
     messages: [
-      {
-        senderId: upperCoord.toLowerCase(),
-        recipientId: upperMember.toLowerCase(),
-        ts: 1700000100000
-      }
+      { senderId: upperCoord.toLowerCase(), recipientId: upperMember.toLowerCase(), ts: 1700000100000 }
     ]
   });
   assert.equal(caseTopo.nodeCount, 2);
@@ -858,9 +755,7 @@ test('R22-05: agent-collab-hub lazily renders inactive subtabs via dirty flags a
   st = ctrl.getState();
   assert.equal(st.paneRenderCounts.members, 1);
   assert.equal(st.dirtyPanes.members, false);
-  assert.ok(
-    host.querySelector('[data-om-collab-pane="members"]').textContent.includes('Researcher 3')
-  );
+  assert.ok(host.querySelector('[data-om-collab-pane="members"]').textContent.includes('Researcher 3'));
   assert.ok(host.querySelector('[data-om-collab-bar-seg="cache-write"]'));
 
   host.querySelector('[data-om-collab-subtab="graph"]').click();
@@ -878,9 +773,7 @@ test('R22-05: agent-collab-hub lazily renders inactive subtabs via dirty flags a
   st = ctrl.getState();
   assert.equal(st.paneRenderCounts.overview, 2);
   assert.equal(st.dirtyPanes.overview, false);
-  assert.ok(
-    host.querySelector('[data-om-collab-pane="overview"]').textContent.includes('Squad Rev 3')
-  );
+  assert.ok(host.querySelector('[data-om-collab-pane="overview"]').textContent.includes('Squad Rev 3'));
 
   ctrl.cleanup();
 });
@@ -958,10 +851,7 @@ test('R22-05: agent-collab-hub debounces search inputs by 120ms, supports sync m
   syncInput.value = 'beta';
   syncInput.dispatchEvent({ type: 'input', isComposing: false });
   assert.equal(syncCtrl.getState().crossQuery, 'beta');
-  assert.equal(
-    syncHost.querySelectorAll('[data-om-collab-cross-body="true"] .om-collab-row').length,
-    1
-  );
+  assert.equal(syncHost.querySelectorAll('[data-om-collab-cross-body="true"] .om-collab-row').length, 1);
   syncCtrl.cleanup();
 });
 

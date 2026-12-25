@@ -13,12 +13,8 @@ function createMockTextNode(value, ownerDoc) {
     nodeValue: String(value ?? ''),
     ownerDocument: ownerDoc,
     parentElement: null,
-    get textContent() {
-      return this.nodeValue;
-    },
-    set textContent(v) {
-      this.nodeValue = String(v ?? '');
-    },
+    get textContent() { return this.nodeValue; },
+    set textContent(v) { this.nodeValue = String(v ?? ''); },
     remove() {
       if (!this.parentElement) return;
       const idx = this.parentElement.childNodes.indexOf(this);
@@ -34,28 +30,19 @@ function createMockElement(tagName, ownerDoc) {
   const classes = new Set();
   const styleMap = new Map();
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_target, prop) {
-        if (prop === 'setProperty')
-          return (k, v) => {
-            styleMap.set(String(k), String(v));
-          };
-        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-        if (prop === 'removeProperty')
-          return (k) => {
-            styleMap.delete(String(k));
-          };
-        if (prop === '_map') return styleMap;
-        return styleMap.get(String(prop)) || '';
-      },
-      set(_target, prop, val) {
-        styleMap.set(String(prop), String(val));
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_target, prop) {
+      if (prop === 'setProperty') return (k, v) => { styleMap.set(String(k), String(v)); };
+      if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+      if (prop === 'removeProperty') return (k) => { styleMap.delete(String(k)); };
+      if (prop === '_map') return styleMap;
+      return styleMap.get(String(prop)) || '';
+    },
+    set(_target, prop, val) {
+      styleMap.set(String(prop), String(val));
+      return true;
     }
-  );
+  });
 
   const el = {
     nodeType: 1,
@@ -90,51 +77,30 @@ function createMockElement(tagName, ownerDoc) {
     get children() {
       return el.childNodes.filter((n) => n.nodeType === 1);
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v || ''));
-    },
-    get className() {
-      return Array.from(classes).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v || '')); },
+    get className() { return Array.from(classes).join(' '); },
     set className(v) {
       classes.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classes.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
     },
     classList: {
-      add(...cs) {
-        cs.forEach((c) => classes.add(c));
-      },
-      remove(...cs) {
-        cs.forEach((c) => classes.delete(c));
-      },
-      contains(c) {
-        return classes.has(c);
-      },
+      add(...cs) { cs.forEach((c) => classes.add(c)); },
+      remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+      contains(c) { return classes.has(c); },
       toggle(c, force) {
         if (force === undefined) {
-          if (classes.has(c)) {
-            classes.delete(c);
-            return false;
-          }
-          classes.add(c);
-          return true;
+          if (classes.has(c)) { classes.delete(c); return false; }
+          classes.add(c); return true;
         }
-        if (force) classes.add(c);
-        else classes.delete(c);
+        if (force) classes.add(c); else classes.delete(c);
         return Boolean(force);
       }
     },
     get isConnected() {
       let cur = el;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
@@ -159,12 +125,8 @@ function createMockElement(tagName, ownerDoc) {
       if (k === 'class') return el.className || null;
       return attrs.has(String(k)) ? attrs.get(String(k)) : null;
     },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove?.();
@@ -226,12 +188,10 @@ function createMockElement(tagName, ownerDoc) {
       if (!e.target) e.target = el;
       if (typeof e.preventDefault !== 'function') {
         e.defaultPrevented = false;
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
+        e.preventDefault = () => { e.defaultPrevented = true; };
       }
       if (typeof e.stopPropagation !== 'function') {
-        e.stopPropagation = () => {};
+        e.stopPropagation = () => { };
       }
       const set = listeners.get(e.type);
       if (set) {
@@ -257,23 +217,19 @@ function createMockElement(tagName, ownerDoc) {
       shadowColor: 'transparent',
       shadowBlur: 0,
       filter: 'none',
-      setTransform(a, b, c, d, e, f) {
-        drawLog.transforms.push([a, b, c, d, e, f]);
-      },
-      clearRect() {
-        drawLog.clearCount += 1;
-      },
-      save() {},
-      restore() {},
-      translate() {},
-      scale() {},
-      beginPath() {},
-      moveTo() {},
-      lineTo() {},
-      closePath() {},
-      arc() {},
-      rect() {},
-      roundRect() {},
+      setTransform(a, b, c, d, e, f) { drawLog.transforms.push([a, b, c, d, e, f]); },
+      clearRect() { drawLog.clearCount += 1; },
+      save() { },
+      restore() { },
+      translate() { },
+      scale() { },
+      beginPath() { },
+      moveTo() { },
+      lineTo() { },
+      closePath() { },
+      arc() { },
+      rect() { },
+      roundRect() { },
       fill() {
         drawLog.composites.push(this.globalCompositeOperation);
         drawLog.fillCount += 1;
@@ -282,12 +238,8 @@ function createMockElement(tagName, ownerDoc) {
         drawLog.composites.push(this.globalCompositeOperation);
         drawLog.fillRectCount += 1;
       },
-      createRadialGradient() {
-        return { addColorStop() {} };
-      },
-      createLinearGradient() {
-        return { addColorStop() {} };
-      }
+      createRadialGradient() { return { addColorStop() { } }; },
+      createLinearGradient() { return { addColorStop() { } }; }
     };
     el._mockCtx = mockCtx;
     el.getContext = (kind) => (kind === '2d' ? mockCtx : null);
@@ -332,9 +284,7 @@ function matchesSingleSelector(el, rawSel) {
 }
 
 function matchesSimpleSelector(el, sel) {
-  return String(sel || '')
-    .split(',')
-    .some((part) => matchesSingleSelector(el, part));
+  return String(sel || '').split(',').some((part) => matchesSingleSelector(el, part));
 }
 
 function createFakeDomEnv(opts = {}) {
@@ -352,12 +302,8 @@ function createFakeDomEnv(opts = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return createMockElement(tag, doc);
-    },
-    createTextNode(val) {
-      return createMockTextNode(val, doc);
-    },
+    createElement(tag) { return createMockElement(tag, doc); },
+    createTextNode(val) { return createMockTextNode(val, doc); },
     createRange() {
       const r = {
         startContainer: null,
@@ -372,14 +318,12 @@ function createFakeDomEnv(opts = {}) {
             this.endContainer = node;
             this.endOffset = off;
           }
-          this.collapsed =
-            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
         },
         setEnd(node, off) {
           this.endContainer = node;
           this.endOffset = off;
-          this.collapsed =
-            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
         },
         collapse(toStart) {
           if (toStart) {
@@ -400,10 +344,7 @@ function createFakeDomEnv(opts = {}) {
         },
         toString() {
           if (this.startContainer === this.endContainer && this.startContainer?.nodeType === 3) {
-            return String(this.startContainer.nodeValue || '').slice(
-              this.startOffset,
-              this.endOffset
-            );
+            return String(this.startContainer.nodeValue || '').slice(this.startOffset, this.endOffset);
           }
           return '';
         },
@@ -417,7 +358,7 @@ function createFakeDomEnv(opts = {}) {
       const walk = (node) => {
         if (!node) return null;
         if (node.id === id) return node;
-        for (const ch of node.children || []) {
+        for (const ch of (node.children || [])) {
           const hit = walk(ch);
           if (hit) return hit;
         }
@@ -456,30 +397,22 @@ function createFakeDomEnv(opts = {}) {
     devicePixelRatio: opts.dpr ?? 1.25,
     performance: { now: () => now },
     getComputedStyle(el) {
-      return (
-        el?._computedStyle || {
-          display: 'block',
-          visibility: 'visible',
-          opacity: '1',
-          fontSize: '16px',
-          lineHeight: '24px',
-          paddingLeft: '8px',
-          paddingTop: '8px',
-          backgroundColor: 'rgb(24, 24, 24)'
-        }
-      );
+      return el?._computedStyle || {
+        display: 'block',
+        visibility: 'visible',
+        opacity: '1',
+        fontSize: '16px',
+        lineHeight: '24px',
+        paddingLeft: '8px',
+        paddingTop: '8px',
+        backgroundColor: 'rgb(24, 24, 24)'
+      };
     },
     getSelection() {
       return {
-        get rangeCount() {
-          return selectionState.rangeCount;
-        },
-        get focusNode() {
-          return selectionState.focusNode;
-        },
-        get focusOffset() {
-          return selectionState.focusOffset;
-        },
+        get rangeCount() { return selectionState.rangeCount; },
+        get focusNode() { return selectionState.focusNode; },
+        get focusOffset() { return selectionState.focusOffset; },
         getRangeAt(idx) {
           if (idx === 0 && selectionState.range) return selectionState.range;
           throw new Error('Range out of bounds');
@@ -490,8 +423,8 @@ function createFakeDomEnv(opts = {}) {
       const isReduce = String(query).includes('prefers-reduced-motion');
       return {
         matches: isReduce ? reducedMotion : false,
-        addEventListener() {},
-        removeEventListener() {}
+        addEventListener() { },
+        removeEventListener() { }
       };
     },
     requestAnimationFrame(cb) {
@@ -551,9 +484,7 @@ function createFakeDomEnv(opts = {}) {
     getNow: () => now,
     getPendingRafCount: () => rafQueue.size,
     setSelectionRange,
-    setReducedMotion: (v) => {
-      reducedMotion = Boolean(v);
-    }
+    setReducedMotion: (v) => { reducedMotion = Boolean(v); }
   };
 }
 
@@ -568,8 +499,7 @@ function buildLiveProbedComposerDom(env) {
   editor.setAttribute('role', 'combobox');
   editor.setAttribute('aria-label', 'Message input');
   editor.setAttribute('data-lexical-editor', 'true');
-  editor.className =
-    'max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none';
+  editor.className = 'max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none';
   editor._rect = { left: 834, top: 1019, width: 630, height: 40, right: 1464, bottom: 1059 };
   editor._computedStyle = {
     display: 'block',
@@ -681,65 +611,26 @@ test('1. typingPredictionFx 配置归一化、12 套色板与越界夹紧', () =
   assert.equal(fxMod.normalizeTypingPredictionFxConfig({ palette: 'Codex' }).palette, 'gpt');
   assert.equal(fxMod.normalizeTypingPredictionFxConfig({ palette: 'harness' }).palette, 'deepseek');
   assert.equal(fxMod.normalizeTypingPredictionFxConfig({ palette: 'Harness' }).palette, 'deepseek');
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.palette.google']['zh-CN'],
-    'Google'
-  );
+  assert.equal(fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.palette.google']['zh-CN'], 'Google');
   assert.equal(fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.palette.claude']['zh-CN'], 'CC');
   assert.equal(fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.palette.gpt']['zh-CN'], 'Codex');
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.palette.deepseek']['zh-CN'],
-    'Harness'
-  );
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.paletteCat.vendor']['zh-CN'],
-    '智能体与工具'
-  );
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.paletteCat.vendor'].en,
-    'Tools & Harnesses'
-  );
+  assert.equal(fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.palette.deepseek']['zh-CN'], 'Harness');
+  assert.equal(fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.paletteCat.vendor']['zh-CN'], '智能体与工具');
+  assert.equal(fxMod.TYPING_PREDICTION_FX_I18N['typingPredictionFx.paletteCat.vendor'].en, 'Tools & Harnesses');
 
   assert.equal(fxMod.TYPING_PREDICTION_FX_PALETTES.length, 12);
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_PALETTES.filter((p) => p.category === 'classic').length,
-    4
-  );
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_PALETTES.filter((p) => p.category === 'vendor').length,
-    3
-  );
-  assert.equal(
-    fxMod.TYPING_PREDICTION_FX_PALETTES.filter((p) => p.category === 'spectrum').length,
-    5
-  );
+  assert.equal(fxMod.TYPING_PREDICTION_FX_PALETTES.filter((p) => p.category === 'classic').length, 4);
+  assert.equal(fxMod.TYPING_PREDICTION_FX_PALETTES.filter((p) => p.category === 'vendor').length, 3);
+  assert.equal(fxMod.TYPING_PREDICTION_FX_PALETTES.filter((p) => p.category === 'spectrum').length, 5);
   for (const pal of fxMod.TYPING_PREDICTION_FX_PALETTES) {
-    assert.ok(
-      pal.dark.core && pal.dark.haloRGB && pal.dark.particles.length >= 3,
-      `${pal.id} 缺少深色参数`
-    );
-    assert.ok(
-      pal.light.core && pal.light.haloRGB && pal.light.particles.length >= 3,
-      `${pal.id} 缺少浅色参数`
-    );
+    assert.ok(pal.dark.core && pal.dark.haloRGB && pal.dark.particles.length >= 3, `${pal.id} 缺少深色参数`);
+    assert.ok(pal.light.core && pal.light.haloRGB && pal.light.particles.length >= 3, `${pal.id} 缺少浅色参数`);
     if (pal.isMulti) {
-      assert.ok(
-        Array.isArray(pal.dark.slices) && pal.dark.slices.length >= 3,
-        `${pal.id} 多色深色缺少 slices`
-      );
-      assert.ok(
-        Array.isArray(pal.light.slices) && pal.light.slices.length >= 3,
-        `${pal.id} 多色浅色缺少 slices`
-      );
+      assert.ok(Array.isArray(pal.dark.slices) && pal.dark.slices.length >= 3, `${pal.id} 多色深色缺少 slices`);
+      assert.ok(Array.isArray(pal.light.slices) && pal.light.slices.length >= 3, `${pal.id} 多色浅色缺少 slices`);
     } else {
-      assert.ok(
-        Array.isArray(pal.dark.cones) && pal.dark.cones.length === 2,
-        `${pal.id} 单色深色缺少 cones`
-      );
-      assert.ok(
-        Array.isArray(pal.light.cones) && pal.light.cones.length === 2,
-        `${pal.id} 单色浅色缺少 cones`
-      );
+      assert.ok(Array.isArray(pal.dark.cones) && pal.dark.cones.length === 2, `${pal.id} 单色深色缺少 cones`);
+      assert.ok(Array.isArray(pal.light.cones) && pal.light.cones.length === 2, `${pal.id} 单色浅色缺少 cones`);
     }
   }
 });
@@ -775,27 +666,12 @@ test('2. 光标坐标换算与偏差实测（实机 Lexical + DPR=1.25 + 多行�
   assert.equal(Math.abs(st1.targetPos.y - 20), 0, '实机光标 Y 中心偏差必须为 0.0px');
   assert.equal(Math.abs(st1.targetPos.h - 20), 0, '实机光标高度偏差必须为 0.0px');
   const pad = fxMod.TYPING_PREDICTION_FX_CANVAS_PAD;
-  assert.ok(
-    pad >= 2 * fxMod.TYPING_PREDICTION_FX_MAX_BLUR,
-    '画布四周羽化余量必须 >= 2 倍最大模糊半径'
-  );
+  assert.ok(pad >= 2 * fxMod.TYPING_PREDICTION_FX_MAX_BLUR, '画布四周羽化余量必须 >= 2 倍最大模糊半径');
   assert.equal(st1.lastDpr, 1.25, '实机 DPR=1.25 必须精确保留');
-  assert.equal(
-    sess.canvasEl.width,
-    Math.round((630 + pad * 2) * 1.25),
-    'Canvas 物理宽度必须包含四周柔光余量并按 DPR=1.25 缩放'
-  );
-  assert.equal(
-    sess.canvasEl.height,
-    Math.round((40 + pad * 2) * 1.25),
-    'Canvas 物理高度必须包含四周柔光余量并按 DPR=1.25 缩放'
-  );
+  assert.equal(sess.canvasEl.width, Math.round((630 + pad * 2) * 1.25), 'Canvas 物理宽度必须包含四周柔光余量并按 DPR=1.25 缩放');
+  assert.equal(sess.canvasEl.height, Math.round((40 + pad * 2) * 1.25), 'Canvas 物理高度必须包含四周柔光余量并按 DPR=1.25 缩放');
   const lastTransform = sess.canvasEl._mockCtx._drawLog.transforms.at(-1);
-  assert.deepEqual(
-    lastTransform,
-    [1.25, 0, 0, 1.25, pad * 1.25, pad * 1.25],
-    'Canvas 2D transform 必须按 DPR 缩放并平移余量以 0.0px 对齐光标'
-  );
+  assert.deepEqual(lastTransform, [1.25, 0, 0, 1.25, pad * 1.25, pad * 1.25], 'Canvas 2D transform 必须按 DPR 缩放并平移余量以 0.0px 对齐光标');
 
   activeRects = [];
   const beforeEditorKids = dom.editor.childNodes.length;
@@ -830,21 +706,12 @@ test('2. 光标坐标换算与偏差实测（实机 Lexical + DPR=1.25 + 多行�
   p2._rect = { left: 842, top: 979, width: 614, height: 24, right: 1456, bottom: 1003 };
   dom.editor.dispatchEvent({ type: 'scroll' });
   const st4 = sess.getStateForTest();
-  assert.equal(
-    st4.caretVisibleInViewport,
-    false,
-    '光标滚出 overflow-y: auto 可视区时应停止悬空绘制'
-  );
+  assert.equal(st4.caretVisibleInViewport, false, '光标滚出 overflow-y: auto 可视区时应停止悬空绘制');
 
   env.setSelectionRange(null);
   dom.editor.scrollTop = 0;
   dom.editor._rect = { left: 834, top: 1019, width: 630, height: 40, right: 1464, bottom: 1059 };
-  const emptyMeasure = fxMod.measureCaretInEditor(
-    dom.editor,
-    dom.editor.getBoundingClientRect(),
-    env.win,
-    env.doc
-  );
+  const emptyMeasure = fxMod.measureCaretInEditor(dom.editor, dom.editor.getBoundingClientRect(), env.win, env.doc);
   assert.equal(emptyMeasure.source, 'padding-lineheight-fallback');
   assert.equal(emptyMeasure.x, 8);
   assert.equal(emptyMeasure.y, 20);
@@ -856,9 +723,7 @@ test('2. 光标坐标换算与偏差实测（实机 Lexical + DPR=1.25 + 多行�
 test('3. 中文 IME 组词/候选确认保护与零拦截宿主键盘', () => {
   const env = createFakeDomEnv({
     dpr: 1.25,
-    rangeRectResolver: () => [
-      { left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }
-    ]
+    rangeRectResolver: () => [{ left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }]
   });
   const dom = buildLiveProbedComposerDom(env);
   const range = env.doc.createRange();
@@ -881,30 +746,14 @@ test('3. 中文 IME 组词/候选确认保护与零拦截宿主键盘', () => {
   const sess = ctrl.getSessionForTest(dom.editor);
 
   assert.equal(sess.getStateForTest().hasPrediction, true, '初始应探测到原生预测节点');
-  assert.equal(
-    predEl.getAttribute('data-ag-typing-fx-ghost'),
-    'true',
-    '应为原生预测节点附加光学遮罩标记'
-  );
+  assert.equal(predEl.getAttribute('data-ag-typing-fx-ghost'), 'true', '应为原生预测节点附加光学遮罩标记');
 
   dom.editor.dispatchEvent({ type: 'compositionstart', data: 'ni' });
   assert.equal(sess.getStateForTest().isComposing, true);
   assert.equal(sess.getStateForTest().hasPrediction, false, 'IME 组词期间应暂停预测遮罩');
-  assert.equal(
-    predEl.getAttribute('data-ag-typing-fx-ghost'),
-    null,
-    'IME 组词期间应还原宿主预测节点属性'
-  );
+  assert.equal(predEl.getAttribute('data-ag-typing-fx-ghost'), null, 'IME 组词期间应还原宿主预测节点属性');
 
-  const imeTabEv = {
-    type: 'keydown',
-    key: 'Tab',
-    isComposing: true,
-    defaultPrevented: false,
-    preventDefault() {
-      this.defaultPrevented = true;
-    }
-  };
+  const imeTabEv = { type: 'keydown', key: 'Tab', isComposing: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
   dom.editor.dispatchEvent(imeTabEv);
   assert.equal(imeTabEv.defaultPrevented, false, '绝不可拦截宿主 Tab 键盘事件');
 
@@ -913,15 +762,7 @@ test('3. 中文 IME 组词/候选确认保护与零拦截宿主键盘', () => {
   assert.equal(sess.getStateForTest().isComposing, false);
 
   env.advanceTime(30);
-  const graceTabEv = {
-    type: 'keydown',
-    key: 'Tab',
-    isComposing: false,
-    defaultPrevented: false,
-    preventDefault() {
-      this.defaultPrevented = true;
-    }
-  };
+  const graceTabEv = { type: 'keydown', key: 'Tab', isComposing: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
   dom.editor.dispatchEvent(graceTabEv);
   assert.equal(graceTabEv.defaultPrevented, false);
   dom.txtNode.nodeValue += '你好';
@@ -935,9 +776,7 @@ test('4. 严禁伪造预测内容 + 原生预测渐显 + 真实 Tab 采纳扫光
   let caretLeft = 922;
   const env = createFakeDomEnv({
     dpr: 1.25,
-    rangeRectResolver: () => [
-      { left: caretLeft, top: 1029, right: caretLeft, bottom: 1049, width: 0, height: 20 }
-    ]
+    rangeRectResolver: () => [{ left: caretLeft, top: 1029, right: caretLeft, bottom: 1049, width: 0, height: 20 }]
   });
   const dom = buildLiveProbedComposerDom(env);
   dom.txtNode.nodeValue = '';
@@ -955,12 +794,7 @@ test('4. 严禁伪造预测内容 + 原生预测渐显 + 真实 Tab 采纳扫光
   const ctrl = fxMod.createTypingPredictionFxController({
     document: env.doc,
     window: env.win,
-    initialConfig: {
-      ...fxMod.createDefaultTypingPredictionFxConfig(),
-      enabled: true,
-      predictEnabled: true,
-      triggerMode: 'prediction-only'
-    }
+    initialConfig: { ...fxMod.createDefaultTypingPredictionFxConfig(), enabled: true, predictEnabled: true, triggerMode: 'prediction-only' }
   });
   ctrl.start();
   const sess = ctrl.getSessionForTest(dom.editor);
@@ -983,28 +817,14 @@ test('4. 严禁伪造预测内容 + 原生预测渐显 + 真实 Tab 采纳扫光
   assert.equal(realPred.getAttribute('data-ag-typing-fx-ghost'), 'true');
   assert.equal(realPred.style.getPropertyValue('--ag-tfx-ghost-opacity'), '0.78');
 
-  const noopTab = {
-    type: 'keydown',
-    key: 'Tab',
-    defaultPrevented: false,
-    preventDefault() {
-      this.defaultPrevented = true;
-    }
-  };
+  const noopTab = { type: 'keydown', key: 'Tab', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
   dom.editor.dispatchEvent(noopTab);
   assert.equal(noopTab.defaultPrevented, false, '不得拦截宿主 Tab');
   env.advanceTime(220);
   dom.editor.dispatchEvent({ type: 'keyup', key: 'Tab' });
   assert.equal(ctrl.getMetrics().sweepsTriggered, 0, '宿主未真实采纳文本时不得误触扫光');
 
-  const acceptTab = {
-    type: 'keydown',
-    key: 'Tab',
-    defaultPrevented: false,
-    preventDefault() {
-      this.defaultPrevented = true;
-    }
-  };
+  const acceptTab = { type: 'keydown', key: 'Tab', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
   dom.editor.dispatchEvent(acceptTab);
   assert.equal(acceptTab.defaultPrevented, false, '保留宿主原生 Tab 采纳行为');
   dom.txtNode.nodeValue = '请帮我检查最新测试日志与构建结果';
@@ -1024,9 +844,7 @@ test('4. 严禁伪造预测内容 + 原生预测渐显 + 真实 Tab 采纳扫光
 test('5. 深浅主题跟随、prefers-reduced-motion 降级与空闲零帧验证', () => {
   const env = createFakeDomEnv({
     dpr: 1.25,
-    rangeRectResolver: () => [
-      { left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }
-    ]
+    rangeRectResolver: () => [{ left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }]
   });
   const dom = buildLiveProbedComposerDom(env);
   const range = env.doc.createRange();
@@ -1046,20 +864,13 @@ test('5. 深浅主题跟随、prefers-reduced-motion 降级与空闲零帧验证
   const sess = ctrl.getSessionForTest(dom.editor);
 
   env.stepFrames(3, 16);
-  assert.ok(
-    sess.canvasEl._mockCtx._drawLog.composites.includes('lighter'),
-    '深色主题应使用 lighter 混合模式'
-  );
+  assert.ok(sess.canvasEl._mockCtx._drawLog.composites.includes('lighter'), '深色主题应使用 lighter 混合模式');
 
   sess.canvasEl._mockCtx._drawLog.composites.length = 0;
   isLight = true;
   ctrl.notifyThemeChange();
   env.stepFrames(2, 16);
-  assert.equal(
-    sess.canvasEl._mockCtx._drawLog.composites.includes('lighter'),
-    false,
-    '浅色主题禁止使用过曝 lighter 混合'
-  );
+  assert.equal(sess.canvasEl._mockCtx._drawLog.composites.includes('lighter'), false, '浅色主题禁止使用过曝 lighter 混合');
   assert.ok(sess.canvasEl._mockCtx._drawLog.composites.includes('source-over'));
 
   isLight = false;
@@ -1102,9 +913,7 @@ test('5. 深浅主题跟随、prefers-reduced-motion 降级与空闲零帧验证
 test('6. 挂载与销毁严格隔离：绝不注入 Lexical 子节点，绝不影响外圈光环', () => {
   const env = createFakeDomEnv({
     dpr: 1.25,
-    rangeRectResolver: () => [
-      { left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }
-    ]
+    rangeRectResolver: () => [{ left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }]
   });
   const dom = buildLiveProbedComposerDom(env);
   const initialLexicalHtml = dom.editor.textContent;
@@ -1118,46 +927,18 @@ test('6. 挂载与销毁严格隔离：绝不注入 Lexical 子节点，绝不�
   ctrl.start();
 
   assert.equal(dom.editor.childNodes.length, initialLexicalKids, '严禁往 Lexical 内部注入子节点');
-  assert.equal(
-    dom.editor.querySelectorAll('[data-ag-typing-fx]').length,
-    0,
-    'Lexical 内部不得存在任何打字光效节点'
-  );
-  assert.equal(
-    dom.hostParent.querySelectorAll('[data-ag-typing-fx="layer"]').length,
-    1,
-    '仅在直接父级挂载独立覆盖层'
-  );
+  assert.equal(dom.editor.querySelectorAll('[data-ag-typing-fx]').length, 0, 'Lexical 内部不得存在任何打字光效节点');
+  assert.equal(dom.hostParent.querySelectorAll('[data-ag-typing-fx="layer"]').length, 1, '仅在直接父级挂载独立覆盖层');
   assert.equal(env.doc.getElementById('ag-typing-fx-styles') !== null, true);
 
   ctrl.syncTargets();
-  assert.equal(
-    dom.hostParent.querySelectorAll('[data-ag-typing-fx="layer"]').length,
-    1,
-    '重复同步不得残留重复覆盖层'
-  );
+  assert.equal(dom.hostParent.querySelectorAll('[data-ag-typing-fx="layer"]').length, 1, '重复同步不得残留重复覆盖层');
 
   ctrl.dispose();
-  assert.equal(
-    env.doc.querySelectorAll('[data-ag-typing-fx]').length,
-    0,
-    '销毁后不得残留任何 data-ag-typing-fx 节点'
-  );
-  assert.equal(
-    env.doc.getElementById('ag-typing-fx-styles'),
-    null,
-    '销毁后必须移除 #ag-typing-fx-styles'
-  );
-  assert.equal(
-    env.doc.querySelectorAll('[data-ag-composer-glow]').length,
-    1,
-    '销毁绝不可触碰外圈光环节点'
-  );
-  assert.equal(
-    env.doc.getElementById('ag-composer-glow-styles'),
-    dom.glowStyle,
-    '销毁绝不可移除外圈光环样式'
-  );
+  assert.equal(env.doc.querySelectorAll('[data-ag-typing-fx]').length, 0, '销毁后不得残留任何 data-ag-typing-fx 节点');
+  assert.equal(env.doc.getElementById('ag-typing-fx-styles'), null, '销毁后必须移除 #ag-typing-fx-styles');
+  assert.equal(env.doc.querySelectorAll('[data-ag-composer-glow]').length, 1, '销毁绝不可触碰外圈光环节点');
+  assert.equal(env.doc.getElementById('ag-composer-glow-styles'), dom.glowStyle, '销毁绝不可移除外圈光环样式');
   assert.equal(dom.editor.textContent, initialLexicalHtml, '销毁绝不可改变宿主草稿内容');
 });
 
@@ -1180,11 +961,7 @@ test('7. 设置页控件 HTML/CSS 规范、三语零括号与零原型路径泄�
   assert.equal(html.includes('已开启'), false, '开关旁禁止静态已开启文案');
   assert.equal(html.includes('已关闭'), false, '开关旁禁止静态已关闭文案');
 
-  assert.equal(
-    /(?:#(?:8b5cf6|a855f7|9333ea|7c3aed|c084fc)|\bpurple\b)/i.test(css),
-    false,
-    '设置页 CSS 严禁硬编码紫色'
-  );
+  assert.equal(/(?:#(?:8b5cf6|a855f7|9333ea|7c3aed|c084fc)|\bpurple\b)/i.test(css), false, '设置页 CSS 严禁硬编码紫色');
 
   const keys = Object.keys(fxMod.TYPING_PREDICTION_FX_I18N);
   assert.ok(keys.length >= 30, '三语文案键数应覆盖全部分组与色板');
@@ -1197,27 +974,12 @@ test('7. 设置页控件 HTML/CSS 规范、三语零括号与零原型路径泄�
     }
   }
 
-  const modSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'typing-prediction-fx.js'),
-    'utf8'
-  );
-  assert.equal(
-    /打字预测\.html|typing-prediction-preview\.html|预测字\.mp4|预测字提示词/i.test(modSrc),
-    false,
-    '源码严禁泄露原型文件名'
-  );
-  assert.equal(
-    /[A-Za-z]:\\(?:Users|Desktop|AntigravityContextMeter|Downloads)/i.test(modSrc),
-    false,
-    '源码严禁泄露本机绝对路径'
-  );
+  const modSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
+  assert.equal(/打字预测\.html|typing-prediction-preview\.html|预测字\.mp4|预测字提示词/i.test(modSrc), false, '源码严禁泄露原型文件名');
+  assert.equal(/[A-Za-z]:\\(?:Users|Desktop|AntigravityContextMeter|Downloads)/i.test(modSrc), false, '源码严禁泄露本机绝对路径');
 
   const entries = fxMod.buildTypingPredictionSearchEntries();
-  assert.equal(
-    entries.length,
-    16,
-    '应为全部设置行生成搜索索引条目（含智能续写预测、推理后端及外部模型/自定义端点/严格隔离 3 项）'
-  );
+  assert.equal(entries.length, 16, '应为全部设置行生成搜索索引条目（含智能续写预测、推理后端及外部模型/自定义端点/严格隔离 3 项）');
   assert.equal(new Set(entries.map((e) => e.id)).size, entries.length, '搜索条目 ID 必须唯一');
 });
 
@@ -1347,22 +1109,19 @@ test('9. 后端持久化读写夹紧与渲染层接线完整性验证', () => {
     const defLoaded = collector.getPluginSettings({ settingsPath });
     assert.deepEqual(defLoaded.typingPredictionFx, fxMod.createDefaultTypingPredictionFxConfig());
 
-    collector.savePluginSettings(
-      {
-        typingPredictionFx: {
-          enabled: true,
-          triggerMode: 'prediction-only',
-          palette: 'aurora-cyan-violet',
-          beamRange: 999,
-          beamSpread: 0.1,
-          beamAlpha: 2.5,
-          particleDensity: -3,
-          ghostOpacity: 0.99,
-          acceptSweep: false
-        }
-      },
-      { settingsPath }
-    );
+    collector.savePluginSettings({
+      typingPredictionFx: {
+        enabled: true,
+        triggerMode: 'prediction-only',
+        palette: 'aurora-cyan-violet',
+        beamRange: 999,
+        beamSpread: 0.1,
+        beamAlpha: 2.5,
+        particleDensity: -3,
+        ghostOpacity: 0.99,
+        acceptSweep: false
+      }
+    }, { settingsPath });
 
     const reloaded = collector.getPluginSettings({ settingsPath });
     assert.deepEqual(reloaded.typingPredictionFx, {
@@ -1405,9 +1164,7 @@ test('9. 后端持久化读写夹紧与渲染层接线完整性验证', () => {
 test('10. 预测字柔光无矩形硬边、底部 1px 平行细光线出现/淡出与高级参数实时预览卡停帧验证', () => {
   const env = createFakeDomEnv({
     dpr: 1.25,
-    rangeRectResolver: () => [
-      { left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }
-    ]
+    rangeRectResolver: () => [{ left: 922, top: 1029, right: 922, bottom: 1049, width: 0, height: 20 }]
   });
   const dom = buildLiveProbedComposerDom(env);
   const range = env.doc.createRange();
@@ -1424,15 +1181,8 @@ test('10. 预测字柔光无矩形硬边、底部 1px 平行细光线出现/淡�
   ctrl.start();
 
   const styleText = env.doc.getElementById(fxMod.TYPING_PREDICTION_FX_STYLE_TAG_ID).textContent;
-  assert.match(
-    styleText,
-    /\.ag-typing-fx-layer\[data-ag-typing-fx="layer"\][\s\S]*overflow:\s*visible/
-  );
-  assert.equal(
-    /\.ag-typing-fx-layer\[data-ag-typing-fx="layer"\][^}]*overflow:\s*hidden/.test(styleText),
-    false,
-    '不得对光束层设置 overflow: hidden'
-  );
+  assert.match(styleText, /\.ag-typing-fx-layer\[data-ag-typing-fx="layer"\][\s\S]*overflow:\s*visible/);
+  assert.equal(/\.ag-typing-fx-layer\[data-ag-typing-fx="layer"\][^}]*overflow:\s*hidden/.test(styleText), false, '不得对光束层设置 overflow: hidden');
 
   const sess = ctrl.getSessionForTest(dom.editor);
   ctrl.setInlinePrediction(dom.editor, { text: '并汇总全部结果', mode: 'inline', source: 'test' });
@@ -1478,11 +1228,7 @@ test('10. 预测字柔光无矩形硬边、底部 1px 平行细光线出现/淡�
   pv.syncVisibility();
   assert.equal(pv.getMetrics().rafActive, true, '展开后预测字预览卡应运行');
   const beforeFrames = pv.getMetrics().frameCount;
-  pv.setConfig({
-    ...fxMod.createDefaultTypingPredictionFxConfig(),
-    palette: 'google',
-    beamRange: 360
-  });
+  pv.setConfig({ ...fxMod.createDefaultTypingPredictionFxConfig(), palette: 'google', beamRange: 360 });
   assert.ok(pv.getMetrics().frameCount > beforeFrames, '切换色板与滑杆参数后应立即重绘预览');
   pv.setIntersectingForTest(false);
   assert.equal(pv.getMetrics().rafActive, false);
@@ -1532,29 +1278,13 @@ test('11. 回车/Shift+Enter 换行时彩色光标与隐字提示精准落到新
   assert.ok(sess);
 
   const stB1 = sess.getStateForTest();
-  assert.equal(
-    stB1.targetPos.x,
-    8,
-    'Shift+Enter 后彩色光标 X 应在第二行行首 8px，不能留在第一行末尾 40px'
-  );
-  assert.equal(
-    stB1.targetPos.y,
-    44,
-    'Shift+Enter 后彩色光标 Y 应在第二行中心 44px，不能留在第一行 20px'
-  );
+  assert.equal(stB1.targetPos.x, 8, 'Shift+Enter 后彩色光标 X 应在第二行行首 8px，不能留在第一行末尾 40px');
+  assert.equal(stB1.targetPos.y, 44, 'Shift+Enter 后彩色光标 Y 应在第二行中心 44px，不能留在第一行 20px');
 
   ctrl.setInlinePrediction(dom.editor, { text: '第二行续写', mode: 'inline', source: 'test' });
   assert.equal(sess.ghostOverlayEl.hidden, false);
-  assert.equal(
-    sess.ghostOverlayEl.style.top,
-    '32.00px',
-    '隐字提示 top 应随光标落至第二行 44 - 12 = 32px'
-  );
-  assert.equal(
-    sess.ghostOverlayEl.style.textIndent,
-    '0.00px',
-    '隐字提示 textIndent 在新行行首应为 0px'
-  );
+  assert.equal(sess.ghostOverlayEl.style.top, '32.00px', '隐字提示 top 应随光标落至第二行 44 - 12 = 32px');
+  assert.equal(sess.ghostOverlayEl.style.textIndent, '0.00px', '隐字提示 textIndent 在新行行首应为 0px');
 
   const br3 = env.doc.createElement('br');
   br3._rect = { left: 842, top: 1077, width: 0, height: 20, right: 842, bottom: 1097 };
@@ -1622,11 +1352,7 @@ test('11. 回车/Shift+Enter 换行时彩色光标与隐字提示精准落到新
   dom.editor.dispatchEvent({ type: 'input' });
   const stSplit = sess.getStateForTest();
   assert.equal(stSplit.targetPos.x, 8);
-  assert.equal(
-    stSplit.targetPos.y,
-    44,
-    'insertLineBreak 拆出第二个换行文本节点 offset=0 时仍应落在第二行行首'
-  );
+  assert.equal(stSplit.targetPos.y, 44, 'insertLineBreak 拆出第二个换行文本节点 offset=0 时仍应落在第二行行首');
 
   splitNlNode.remove();
   dom.txtNode.nodeValue = '测试';
@@ -1647,3 +1373,6 @@ test('11. 回车/Shift+Enter 换行时彩色光标与隐字提示精准落到新
 
   ctrl.dispose();
 });
+
+
+

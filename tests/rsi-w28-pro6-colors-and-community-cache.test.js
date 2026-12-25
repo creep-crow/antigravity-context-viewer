@@ -15,10 +15,14 @@ const ROOT = path.resolve(__dirname, '..');
 const communitySubmit = require(path.join(ROOT, 'lib', 'meter-community-submit.js'));
 
 const PNG_BYTES = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
   0x42, 0x60, 0x82
 ]);
 
@@ -38,11 +42,7 @@ function listenServer(server) {
 
 function closeServer(server) {
   return new Promise((resolve) => {
-    try {
-      server.close(() => resolve());
-    } catch {
-      resolve();
-    }
+    try { server.close(() => resolve()); } catch { resolve(); }
   });
 }
 
@@ -138,14 +138,7 @@ function createMockColorsEnv() {
       this.children = [];
       this.attrs = new Map();
       this._listeners = new Map();
-      this._rect = options.rect || {
-        left: 0,
-        top: 0,
-        width: 200,
-        height: 100,
-        right: 200,
-        bottom: 100
-      };
+      this._rect = options.rect || { left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 };
       this._classSet = new Set();
       this._styleMap = new Map();
       this.hidden = false;
@@ -166,39 +159,22 @@ function createMockColorsEnv() {
         }
       });
       this.classList = {
-        add: (...names) =>
-          names.forEach((n) => {
-            if (n) this._classSet.add(n);
-          }),
+        add: (...names) => names.forEach((n) => { if (n) this._classSet.add(n); }),
         remove: (...names) => names.forEach((n) => this._classSet.delete(n)),
         contains: (name) => this._classSet.has(name)
       };
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.attrs.set('id', String(v || ''));
-    }
-    get className() {
-      return Array.from(this._classSet).join(' ');
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.attrs.set('id', String(v || '')); }
+    get className() { return Array.from(this._classSet).join(' '); }
     set className(v) {
-      this._classSet = new Set(
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._classSet = new Set(String(v || '').split(/\s+/).filter(Boolean));
       this.attrs.set('class', this.className);
     }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        ) {
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) {
           return true;
         }
         cur = cur.parentElement || cur.parentNode;
@@ -298,7 +274,7 @@ function createMockColorsEnv() {
         if (node.nodeType === 1 && wanted.includes(node.getAttribute('data-testid'))) {
           out.push(node);
         }
-        for (const ch of node.children || []) walk(ch);
+        for (const ch of (node.children || [])) walk(ch);
       };
       walk(doc.body);
       return out;
@@ -335,23 +311,9 @@ function createMockColorsEnv() {
 
   const pop = makeEl('color-picker-popover', 'div');
   pop.hidden = true;
-  const svArea = makeEl('cp-sv-area', 'div', {
-    left: 100,
-    top: 100,
-    width: 200,
-    height: 100,
-    right: 300,
-    bottom: 200
-  });
+  const svArea = makeEl('cp-sv-area', 'div', { left: 100, top: 100, width: 200, height: 100, right: 300, bottom: 200 });
   const svThumb = makeEl('cp-sv-thumb', 'div');
-  const hueWrap = makeEl('cp-hue-wrap', 'div', {
-    left: 100,
-    top: 220,
-    width: 360,
-    height: 14,
-    right: 460,
-    bottom: 234
-  });
+  const hueWrap = makeEl('cp-hue-wrap', 'div', { left: 100, top: 220, width: 360, height: 14, right: 460, bottom: 234 });
   const hueThumb = makeEl('cp-hue-thumb', 'div');
   const sidePreview = makeEl('cp-side-preview', 'div');
   const inHex = makeEl('cp-input-hex', 'input');
@@ -423,23 +385,9 @@ function createMockColorsEnv() {
     el: (id) => byId.get(id) || null,
     t: (k) => k,
     console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Symbol,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    Promise,
+    Math, Date, Map, Set, Symbol, Number, String, Array, Object, Boolean, RegExp, JSON, Promise,
     MutationObserver: FakeMutationObserver,
-    CustomEvent: function CustomEvent(type, init) {
-      return { type, detail: init?.detail };
-    },
+    CustomEvent: function CustomEvent(type, init) { return { type, detail: init?.detail }; },
     setTimeout: sched.setTimeout,
     clearTimeout: sched.clearTimeout,
     requestAnimationFrame: sched.requestAnimationFrame,
@@ -486,9 +434,7 @@ this.__W28_COLORS__ = {
     inHex,
     observerInstances,
     activeDisposers,
-    bumpHostColors: () => {
-      hostColorTick += 1;
-    },
+    bumpHostColors: () => { hostColorTick += 1; },
     api: sb.__W28_COLORS__
   };
 }
@@ -514,11 +460,7 @@ test('R28-10 (1): isInThemeConversationViewFast 多栏 Set 缓存与 48 层/clos
 
   const leftLeaf = buildDeepChain(leftConv, 6, true);
   const rightDeepCodeLeaf = buildDeepChain(rightViewport, 36, true);
-  const rightDeepTextNode = {
-    nodeType: 3,
-    parentElement: rightDeepCodeLeaf,
-    parentNode: rightDeepCodeLeaf
-  };
+  const rightDeepTextNode = { nodeType: 3, parentElement: rightDeepCodeLeaf, parentNode: rightDeepCodeLeaf };
 
   const headObserver = env.observerInstances[1];
   assert.ok(headObserver, '应存在 headStyleObserver');
@@ -528,26 +470,14 @@ test('R28-10 (1): isInThemeConversationViewFast 多栏 Set 缓存与 48 层/clos
 
   headObserver.cb([{ type: 'childList', target: leftLeaf }]);
   assert.equal(env.sched.rafs.size, 0, '左栏对话节点变更不得触发 headStyleObserver 重扫');
-  assert.equal(
-    env.api.hasCachedConvView(leftConv),
-    true,
-    '左栏 conversation-view 应被缓存进多栏 Set'
-  );
-  assert.equal(
-    env.api.hasCachedConvView(rightViewport),
-    true,
-    '右栏 autoscroll-viewport 应被同时缓存进多栏 Set'
-  );
+  assert.equal(env.api.hasCachedConvView(leftConv), true, '左栏 conversation-view 应被缓存进多栏 Set');
+  assert.equal(env.api.hasCachedConvView(rightViewport), true, '右栏 autoscroll-viewport 应被同时缓存进多栏 Set');
 
   headObserver.cb([
     { type: 'childList', target: rightDeepCodeLeaf },
     { type: 'characterData', target: rightDeepTextNode }
   ]);
-  assert.equal(
-    env.sched.rafs.size,
-    0,
-    '右分栏 36 层深流式代码块与文本节点必须被过滤，不得触发主题重扫'
-  );
+  assert.equal(env.sched.rafs.size, 0, '右分栏 36 层深流式代码块与文本节点必须被过滤，不得触发主题重扫');
 
   const dynamicSplitPane = env.doc.createElement('div');
   dynamicSplitPane.setAttribute('data-testid', 'conversation-view');
@@ -557,16 +487,8 @@ test('R28-10 (1): isInThemeConversationViewFast 多栏 Set 缓存与 48 层/clos
   dynamicDeepLeaf.closest = undefined;
 
   headObserver.cb([{ type: 'childList', target: dynamicDeepLeaf }]);
-  assert.equal(
-    env.sched.rafs.size,
-    0,
-    '动态新增右栏即使无 closest 也必须通过 48 层祖先攀爬命中并过滤'
-  );
-  assert.equal(
-    env.api.hasCachedConvView(dynamicSplitPane),
-    true,
-    '48 层攀爬命中的动态右栏应自动纳入多栏 Set 缓存'
-  );
+  assert.equal(env.sched.rafs.size, 0, '动态新增右栏即使无 closest 也必须通过 48 层祖先攀爬命中并过滤');
+  assert.equal(env.api.hasCachedConvView(dynamicSplitPane), true, '48 层攀爬命中的动态右栏应自动纳入多栏 Set 缓存');
 
   const ultraDeepPane = env.doc.createElement('div');
   ultraDeepPane.setAttribute('data-testid', 'autoscroll-viewport');
@@ -575,24 +497,14 @@ test('R28-10 (1): isInThemeConversationViewFast 多栏 Set 缓存与 48 层/clos
 
   headObserver.cb([{ type: 'childList', target: ultraDeepLeaf }]);
   assert.equal(env.sched.rafs.size, 0, '超深层右栏流式节点应通过原生 closest 命中过滤');
-  assert.equal(
-    env.api.hasCachedConvView(ultraDeepPane),
-    true,
-    '原生 closest 命中的超深层容器应加入 Set 缓存'
-  );
+  assert.equal(env.api.hasCachedConvView(ultraDeepPane), true, '原生 closest 命中的超深层容器应加入 Set 缓存');
 
   ultraDeepPane.remove();
   const nonChatNode = env.doc.createElement('style');
   env.doc.head.appendChild(nonChatNode);
-  headObserver.cb([
-    { type: 'childList', target: nonChatNode, addedNodes: [nonChatNode], removedNodes: [] }
-  ]);
+  headObserver.cb([{ type: 'childList', target: nonChatNode, addedNodes: [nonChatNode], removedNodes: [] }]);
   assert.equal(env.sched.rafs.size, 1, '非对话区宿主样式变更仍应正常调度主题重扫');
-  assert.equal(
-    env.api.hasCachedConvView(ultraDeepPane),
-    false,
-    '已断连的旧分栏容器应在下轮检查时从 Set 自动淘汰'
-  );
+  assert.equal(env.api.hasCachedConvView(ultraDeepPane), false, '已断连的旧分栏容器应在下轮检查时从 Set 自动淘汰');
 
   for (const fn of env.activeDisposers) fn();
   assert.equal(env.api.getCachedConvViewsSize(), 0, 'dispose 时必须清空多栏对话容器缓存 Set');
@@ -624,49 +536,25 @@ test('R28-10 (2): 拾色器拖拽期间监听 window blur 与 document visibilit
   assert.equal(afterBlur.hasPendingPointer, false);
   assert.equal(afterBlur.pointerAttached, false, 'window blur 必须清理全局移动监听标志');
   assert.equal(afterBlur.guardAttached, false);
-  assert.equal(
-    env.winListeners.get('mousemove')?.size || 0,
-    0,
-    'window blur 后必须移除全局 mousemove 监听'
-  );
-  assert.equal(
-    env.winListeners.get('mouseup')?.size || 0,
-    0,
-    'window blur 后必须移除全局 mouseup 监听'
-  );
+  assert.equal(env.winListeners.get('mousemove')?.size || 0, 0, 'window blur 后必须移除全局 mousemove 监听');
+  assert.equal(env.winListeners.get('mouseup')?.size || 0, 0, 'window blur 后必须移除全局 mouseup 监听');
   assert.equal(env.winListeners.get('blur')?.size || 0, 0, 'window blur 后必须移除 blur 监听');
-  assert.equal(
-    env.docListeners.get('visibilitychange')?.size || 0,
-    visCountDuringDrag - 1,
-    'window blur 后必须移除拖拽 visibilitychange 监听'
-  );
+  assert.equal(env.docListeners.get('visibilitychange')?.size || 0, visCountDuringDrag - 1, 'window blur 后必须移除拖拽 visibilitychange 监听');
 
   const colorAfterBlur = env.api.customColors.ringUsed;
   env.windowObj.dispatchEvent({ type: 'mousemove', clientX: 295, clientY: 105 });
   env.sched.flushAllRafs();
-  assert.equal(
-    env.api.customColors.ringUsed,
-    colorAfterBlur,
-    '切回窗口移动鼠标不得产生粘滞跟随变色'
-  );
+  assert.equal(env.api.customColors.ringUsed, colorAfterBlur, '切回窗口移动鼠标不得产生粘滞跟随变色');
 
   env.hueWrap.dispatchEvent({ type: 'mousedown', clientX: 260, clientY: 225 });
   assert.equal(env.api.getDragState().draggingHue, true, '失焦后再次按下必须能重新恢复拖拽');
-  assert.equal(
-    env.winListeners.get('mousemove')?.size || 0,
-    1,
-    '再次拖拽必须自动重新绑定全局 mousemove'
-  );
+  assert.equal(env.winListeners.get('mousemove')?.size || 0, 1, '再次拖拽必须自动重新绑定全局 mousemove');
   assert.equal(env.winListeners.get('blur')?.size || 0, 1, '再次拖拽必须自动重新绑定 window blur');
 
   env.doc.visibilityState = 'visible';
   env.doc.hidden = false;
   env.doc.dispatchEvent({ type: 'visibilitychange' });
-  assert.equal(
-    env.api.getDragState().draggingHue,
-    true,
-    '页面仍可见时 visibilitychange 不应误中断拖拽'
-  );
+  assert.equal(env.api.getDragState().draggingHue, true, '页面仍可见时 visibilitychange 不应误中断拖拽');
 
   env.windowObj.dispatchEvent({ type: 'mousemove', clientX: 340, clientY: 225 });
   env.doc.visibilityState = 'hidden';
@@ -676,26 +564,14 @@ test('R28-10 (2): 拾色器拖拽期间监听 window blur 与 document visibilit
   const afterHide = env.api.getDragState();
   assert.equal(afterHide.draggingHue, false, '页面隐藏 visibilitychange 必须立即结束 Hue 拖拽态');
   assert.equal(afterHide.hasRaf, false);
-  assert.equal(
-    env.winListeners.get('mousemove')?.size || 0,
-    0,
-    '页面隐藏后必须清理全局 mousemove 监听'
-  );
-  assert.equal(
-    env.winListeners.get('mouseup')?.size || 0,
-    0,
-    '页面隐藏后必须清理全局 mouseup 监听'
-  );
+  assert.equal(env.winListeners.get('mousemove')?.size || 0, 0, '页面隐藏后必须清理全局 mousemove 监听');
+  assert.equal(env.winListeners.get('mouseup')?.size || 0, 0, '页面隐藏后必须清理全局 mouseup 监听');
   assert.equal(env.winListeners.get('blur')?.size || 0, 0, '页面隐藏后必须清理 window blur 监听');
 
   const colorAfterHide = env.api.customColors.ringUsed;
   env.windowObj.dispatchEvent({ type: 'mousemove', clientX: 110, clientY: 225 });
   env.sched.flushAllRafs();
-  assert.equal(
-    env.api.customColors.ringUsed,
-    colorAfterHide,
-    '页面恢复后移动鼠标不得产生粘滞跟随变色'
-  );
+  assert.equal(env.api.customColors.ringUsed, colorAfterHide, '页面恢复后移动鼠标不得产生粘滞跟随变色');
 
   for (const fn of env.activeDisposers) fn();
 });
@@ -742,12 +618,10 @@ test('R28-11 (1): 社区帖子流全量、增量与单帖 401 降级匿名重试
     }
     if (parsed.pathname.endsWith('/issues')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify([
-          makeFakeIssue(communitySubmit.COMMUNITY_LOUNGE_ISSUE_NUMBER, { title: 'Lounge' }),
-          makeFakeIssue(240, { title: 'Thread 240', comments: 1 })
-        ])
-      );
+      res.end(JSON.stringify([
+        makeFakeIssue(communitySubmit.COMMUNITY_LOUNGE_ISSUE_NUMBER, { title: 'Lounge' }),
+        makeFakeIssue(240, { title: 'Thread 240', comments: 1 })
+      ]));
       return;
     }
     res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -764,15 +638,12 @@ test('R28-11 (1): 社区帖子流全量、增量与单帖 401 降级匿名重试
   };
   const t0 = 1_750_000_000_000;
 
-  communitySubmit.writeSavedOAuthRecord(
-    {
-      accessToken: expiredToken,
-      login: 'stale-alice',
-      scope: 'public_repo',
-      createdAt: t0
-    },
-    { oauthStorePath }
-  );
+  communitySubmit.writeSavedOAuthRecord({
+    accessToken: expiredToken,
+    login: 'stale-alice',
+    scope: 'public_repo',
+    createdAt: t0
+  }, { oauthStorePath });
 
   const fullDegraded = await communitySubmit.fetchCommunityLoungeFeed(
     { mode: 'index', force: true },
@@ -795,15 +666,12 @@ test('R28-11 (1): 社区帖子流全量、增量与单帖 401 降级匿名重试
   assert.equal(threadDegraded.authReady, false, '单帖 401 降级匿名后 authReady 必须为 false');
   assert.equal(threadDegraded.authLogin, '', '单帖 401 降级匿名后 authLogin 必须同步清空');
 
-  communitySubmit.writeSavedOAuthRecord(
-    {
-      accessToken: activeToken,
-      login: 'valid-bob',
-      scope: 'public_repo',
-      createdAt: t0 + 2000
-    },
-    { oauthStorePath }
-  );
+  communitySubmit.writeSavedOAuthRecord({
+    accessToken: activeToken,
+    login: 'valid-bob',
+    scope: 'public_repo',
+    createdAt: t0 + 2000
+  }, { oauthStorePath });
 
   const warmIndex = await communitySubmit.fetchCommunityLoungeFeed(
     { mode: 'index', force: true },
@@ -846,11 +714,7 @@ test('R28-11 (2): uploadCommunityImage 显式传 branch 匹配非 main 默认分
     req.on('end', () => {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let body = null;
-      try {
-        body = rawBody ? JSON.parse(rawBody) : null;
-      } catch {
-        body = null;
-      }
+      try { body = rawBody ? JSON.parse(rawBody) : null; } catch { body = null; }
       const urlPath = new URL(req.url || '/', 'http://127.0.0.1').pathname;
 
       if (req.method === 'GET' && urlPath === '/user') {
@@ -862,34 +726,21 @@ test('R28-11 (2): uploadCommunityImage 显式传 branch 匹配非 main 默认分
       if (req.method === 'GET' && urlPath === `/repos/${state.login}/acv-community-assets`) {
         state.repoCalls += 1;
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            name: 'acv-community-assets',
-            private: false,
-            default_branch: state.defaultBranch
-          })
-        );
+        res.end(JSON.stringify({
+          name: 'acv-community-assets',
+          private: false,
+          default_branch: state.defaultBranch
+        }));
         return;
       }
-      const putMatch = new RegExp(
-        `^/repos/${state.login}/acv-community-assets/contents/(.+)$`
-      ).exec(urlPath);
+      const putMatch = new RegExp(`^/repos/${state.login}/acv-community-assets/contents/(.+)$`).exec(urlPath);
       if (req.method === 'PUT' && putMatch) {
         state.putBodies.push(body);
         if (state.nextPutStatus) {
           const code = state.nextPutStatus;
           state.nextPutStatus = null;
           res.writeHead(code, { 'Content-Type': 'application/json' });
-          res.end(
-            JSON.stringify({
-              message:
-                code === 401
-                  ? 'Bad credentials'
-                  : code === 403
-                    ? 'Forbidden'
-                    : 'Unprocessable Entity'
-            })
-          );
+          res.end(JSON.stringify({ message: code === 401 ? 'Bad credentials' : (code === 403 ? 'Forbidden' : 'Unprocessable Entity') }));
           return;
         }
         const objectPath = putMatch[1];
@@ -925,15 +776,8 @@ test('R28-11 (2): uploadCommunityImage 显式传 branch 匹配非 main 默认分
   assert.equal(r1.ok, true);
   assert.equal(state.userCalls, 1);
   assert.equal(state.repoCalls, 1);
-  assert.equal(
-    state.putBodies[0]?.branch,
-    'master',
-    'Contents PUT 请求体必须显式传入 repoRes.defaultBranch'
-  );
-  assert.ok(
-    r1.url.includes('/master/uploads/'),
-    '回退图片 URL 必须与 defaultBranch=master 保持一致'
-  );
+  assert.equal(state.putBodies[0]?.branch, 'master', 'Contents PUT 请求体必须显式传入 repoRes.defaultBranch');
+  assert.ok(r1.url.includes('/master/uploads/'), '回退图片 URL 必须与 defaultBranch=master 保持一致');
 
   const r2 = await communitySubmit.uploadCommunityImage(payload, { ...opts, nowMs: t0 + 1000 });
   assert.equal(r2.ok, true);
@@ -948,10 +792,7 @@ test('R28-11 (2): uploadCommunityImage 显式传 branch 匹配非 main 默认分
   assert.equal(r401.requiresAuth, true);
   assert.equal(r401.status, 401);
 
-  const rAfter401 = await communitySubmit.uploadCommunityImage(payload, {
-    ...opts,
-    nowMs: t0 + 3000
-  });
+  const rAfter401 = await communitySubmit.uploadCommunityImage(payload, { ...opts, nowMs: t0 + 3000 });
   assert.equal(rAfter401.ok, true);
   assert.equal(state.userCalls, 2, '401 后必须立即驱逐内存登录身份缓存，下次调用重新请求 /user');
   assert.equal(state.repoCalls, 2, '401 后必须立即驱逐图床仓库缓存，下次调用重新请求 /repos');
@@ -963,10 +804,7 @@ test('R28-11 (2): uploadCommunityImage 显式传 branch 匹配非 main 默认分
   assert.equal(r403.requiresAuth, true);
   assert.equal(r403.status, 403);
 
-  const rAfter403 = await communitySubmit.uploadCommunityImage(payload, {
-    ...opts,
-    nowMs: t0 + 5000
-  });
+  const rAfter403 = await communitySubmit.uploadCommunityImage(payload, { ...opts, nowMs: t0 + 5000 });
   assert.equal(rAfter403.ok, true);
   assert.equal(state.userCalls, 3, '403 后必须立即驱逐内存登录身份缓存，下次调用重新请求 /user');
   assert.equal(state.repoCalls, 3, '403 后必须立即驱逐图床仓库缓存，下次调用重新请求 /repos');
@@ -975,10 +813,6 @@ test('R28-11 (2): uploadCommunityImage 显式传 branch 匹配非 main 默认分
   state.nextPutStatus = 422;
   const r422 = await communitySubmit.uploadCommunityImage(payload, { ...opts, nowMs: t0 + 6000 });
   assert.equal(r422.ok, true);
-  assert.equal(
-    state.putBodies[state.putBodies.length - 1]?.branch,
-    'assets-release',
-    '422 重探仓库后 PUT 必须使用最新的 defaultBranch'
-  );
+  assert.equal(state.putBodies[state.putBodies.length - 1]?.branch, 'assets-release', '422 重探仓库后 PUT 必须使用最新的 defaultBranch');
   assert.ok(r422.url.includes('/assets-release/uploads/'));
 });

@@ -114,34 +114,18 @@ test('Round 18-2: 运行时配额缓存与内联图片尺寸缓存严格执行�
       `cachedQuotaStateByOrigin 应 <= ${stats.limits.cachedQuotaStateByOrigin}，实际 ${stats.sizes.cachedQuotaStateByOrigin}`
     );
 
-    const hotImg = collector.inspectInlineImageMeta(
-      'hot.png',
-      'image/png',
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-    );
+    const hotImg = collector.inspectInlineImageMeta('hot.png', 'image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
     assert.equal(hotImg.cacheHit, false);
     for (let i = 0; i < 520; i++) {
       if (i === 250) {
-        const hit = collector.inspectInlineImageMeta(
-          'hot.png',
-          'image/png',
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-        );
+        const hit = collector.inspectInlineImageMeta('hot.png', 'image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
         assert.equal(hit.cacheHit, true);
       }
-      collector.inspectInlineImageMeta(
-        `img_${i}.bin`,
-        'image/png',
-        Buffer.from(`payload_${i}_${'x'.repeat(20)}`).toString('base64')
-      );
+      collector.inspectInlineImageMeta(`img_${i}.bin`, 'image/png', Buffer.from(`payload_${i}_${'x'.repeat(20)}`).toString('base64'));
     }
     const stats2 = collector.getRuntimeCacheBoundsStatsForTest();
     assert.equal(stats2.sizes.inlineImageDimsCache, 512);
-    const hotStillHit = collector.inspectInlineImageMeta(
-      'hot.png',
-      'image/png',
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-    );
+    const hotStillHit = collector.inspectInlineImageMeta('hot.png', 'image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
     assert.equal(hotStillHit.cacheHit, true, '频繁命中的内联图片应通过真 LRU 晋升免于误淘汰');
   } finally {
     collector.resetQuotaHostCacheForTest();
@@ -166,11 +150,7 @@ test('Round 18-3: summarizeApiCost 与 summarizeSessionApiValue 未计价分支�
   const apiCost = core.summarizeApiCost(unpricedCalls);
   assert.equal(apiCost.unpricedRequestsCount, 2);
   assert.equal(apiCost.unpricedTokens, 80_000);
-  assert.equal(
-    apiCost.unpricedReasons.missingUsage,
-    0,
-    '纯写缓存未计价调用不得误判为 missingUsage'
-  );
+  assert.equal(apiCost.unpricedReasons.missingUsage, 0, '纯写缓存未计价调用不得误判为 missingUsage');
   assert.equal(apiCost.unpricedReasons.unsupportedModel, 2);
 
   const sessVal = core.summarizeSessionApiValue(unpricedCalls);

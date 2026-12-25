@@ -26,16 +26,10 @@ test('切片13-1: requests-table 写缓存计费对账守恒、命中率分母�
   assert.equal(detail.isPriced, true);
   assert.equal(detail.hasCacheWrite, true);
   assert.equal(detail.cacheWrite, 80000);
-  assert.ok(
-    detail.cacheWriteUnit > detail.inputUnit,
-    `expected 1.25x cacheWriteUnit > inputUnit, got ${detail.cacheWriteUnit} vs ${detail.inputUnit}`
-  );
+  assert.ok(detail.cacheWriteUnit > detail.inputUnit, `expected 1.25x cacheWriteUnit > inputUnit, got ${detail.cacheWriteUnit} vs ${detail.inputUnit}`);
   assert.ok(detail.cacheWriteCost > 0);
   const sumParts = detail.inputCost + detail.cacheWriteCost + detail.cacheCost + detail.outputCost;
-  assert.ok(
-    Math.abs(sumParts - detail.costUSD) < 1e-6,
-    `cost parts sum ${sumParts} !== costUSD ${detail.costUSD}`
-  );
+  assert.ok(Math.abs(sumParts - detail.costUSD) < 1e-6, `cost parts sum ${sumParts} !== costUSD ${detail.costUSD}`);
   assert.ok(detail.savedUSD > 0);
 
   const dirtyRec = {
@@ -90,40 +84,31 @@ test('切片13-1: requests-table 写缓存计费对账守恒、命中率分母�
 });
 
 test('切片13-2: plan-page-redesign 严守官方锁定 tierLockedByOfficial 防手选 override 篡改与降级串档', () => {
-  const lockedProMeta = planRedesign.resolveVisualTierMeta(
-    {
-      tierKey: 'pro',
-      tierName: 'Google AI Pro',
-      tierLockedByOfficial: true,
-      planTierOverride: 'ultra_20x'
-    },
-    core
-  );
+  const lockedProMeta = planRedesign.resolveVisualTierMeta({
+    tierKey: 'pro',
+    tierName: 'Google AI Pro',
+    tierLockedByOfficial: true,
+    planTierOverride: 'ultra_20x'
+  }, core);
   assert.equal(lockedProMeta.specKey, 'pro');
   assert.equal(lockedProMeta.badgeLabel, 'PRO');
 
-  const lockedU5Meta = planRedesign.resolveVisualTierMeta(
-    {
-      tierKey: 'ultra',
-      multiplier: 5,
-      tierName: 'Google AI Ultra 5x',
-      tierLockedByOfficial: true,
-      planTierOverride: 'ultra_20x'
-    },
-    core
-  );
+  const lockedU5Meta = planRedesign.resolveVisualTierMeta({
+    tierKey: 'ultra',
+    multiplier: 5,
+    tierName: 'Google AI Ultra 5x',
+    tierLockedByOfficial: true,
+    planTierOverride: 'ultra_20x'
+  }, core);
   assert.equal(lockedU5Meta.specKey, 'ultra_5x');
   assert.equal(lockedU5Meta.badgeLabel, '5x ULTRA');
 
-  const unsplitUltraMeta = planRedesign.resolveVisualTierMeta(
-    {
-      tierKey: 'ultra',
-      tierName: 'Google AI Ultra',
-      tierLockedByOfficial: true,
-      planTierOverride: 'ultra_20x'
-    },
-    core
-  );
+  const unsplitUltraMeta = planRedesign.resolveVisualTierMeta({
+    tierKey: 'ultra',
+    tierName: 'Google AI Ultra',
+    tierLockedByOfficial: true,
+    planTierOverride: 'ultra_20x'
+  }, core);
   assert.equal(unsplitUltraMeta.specKey, 'ultra_20x');
 
   const accLockedPro = {
@@ -164,10 +149,7 @@ test('切片13-2: plan-page-redesign 严守官方锁定 tierLockedByOfficial 防
 });
 
 test('切片13-3: cross-session-insights dailyMap 兜底聚合纳入 cacheWrite 修正命中率分母', () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'cross-session-insights.js'),
-    'utf8'
-  );
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'cross-session-insights.js'), 'utf8');
   const wrapped = `
     (function() {
       ${src}

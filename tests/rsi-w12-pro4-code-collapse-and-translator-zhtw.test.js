@@ -19,60 +19,45 @@ function createCollapseDom() {
 
   function matchesSelector(el, sel) {
     if (!el || el.nodeType !== 1) return false;
-    return String(sel || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .some((part) => {
-        if (part.startsWith('#')) return el.id === part.slice(1);
-        if (part.startsWith('.'))
-          return String(el.className || '')
-            .split(/\s+/)
-            .includes(part.slice(1));
-        const tagAttr = part.match(/^([a-zA-Z0-9_-]+)\[([^=\]^$*]+)(?:([*^$]?=)"([^"]*)")?\]$/);
-        if (tagAttr) {
-          if (el.tagName !== tagAttr[1].toUpperCase()) return false;
-          const val = el.getAttribute(tagAttr[2]);
-          if (tagAttr[3] === undefined) return val !== null;
-          if (val === null) return false;
-          if (tagAttr[3] === '=') return val === tagAttr[4];
-          if (tagAttr[3] === '^=') return val.startsWith(tagAttr[4]);
-          if (tagAttr[3] === '*=') return val.includes(tagAttr[4]);
-          if (tagAttr[3] === '$=') return val.endsWith(tagAttr[4]);
-          return false;
-        }
-        const attrOnly = part.match(/^\[([^=\]^$*]+)(?:([*^$]?=)"([^"]*)")?\]$/);
-        if (attrOnly) {
-          const val = el.getAttribute(attrOnly[1]);
-          if (attrOnly[2] === undefined) return val !== null;
-          if (val === null) return false;
-          if (attrOnly[2] === '=') return val === attrOnly[3];
-          if (attrOnly[2] === '^=') return val.startsWith(attrOnly[3]);
-          if (attrOnly[2] === '*=') return val.includes(attrOnly[3]);
-          if (attrOnly[2] === '$=') return val.endsWith(attrOnly[3]);
-          return false;
-        }
-        if (/^[a-zA-Z0-9_-]+$/.test(part)) return el.tagName === part.toUpperCase();
+    return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
+      if (part.startsWith('#')) return el.id === part.slice(1);
+      if (part.startsWith('.')) return String(el.className || '').split(/\s+/).includes(part.slice(1));
+      const tagAttr = part.match(/^([a-zA-Z0-9_-]+)\[([^=\]^$*]+)(?:([*^$]?=)"([^"]*)")?\]$/);
+      if (tagAttr) {
+        if (el.tagName !== tagAttr[1].toUpperCase()) return false;
+        const val = el.getAttribute(tagAttr[2]);
+        if (tagAttr[3] === undefined) return val !== null;
+        if (val === null) return false;
+        if (tagAttr[3] === '=') return val === tagAttr[4];
+        if (tagAttr[3] === '^=') return val.startsWith(tagAttr[4]);
+        if (tagAttr[3] === '*=') return val.includes(tagAttr[4]);
+        if (tagAttr[3] === '$=') return val.endsWith(tagAttr[4]);
         return false;
-      });
+      }
+      const attrOnly = part.match(/^\[([^=\]^$*]+)(?:([*^$]?=)"([^"]*)")?\]$/);
+      if (attrOnly) {
+        const val = el.getAttribute(attrOnly[1]);
+        if (attrOnly[2] === undefined) return val !== null;
+        if (val === null) return false;
+        if (attrOnly[2] === '=') return val === attrOnly[3];
+        if (attrOnly[2] === '^=') return val.startsWith(attrOnly[3]);
+        if (attrOnly[2] === '*=') return val.includes(attrOnly[3]);
+        if (attrOnly[2] === '$=') return val.endsWith(attrOnly[3]);
+        return false;
+      }
+      if (/^[a-zA-Z0-9_-]+$/.test(part)) return el.tagName === part.toUpperCase();
+      return false;
+    });
   }
 
   function makeText(value) {
     return {
       nodeType: 3,
       nodeValue: String(value ?? ''),
-      get data() {
-        return this.nodeValue;
-      },
-      set data(v) {
-        this.nodeValue = String(v ?? '');
-      },
-      get textContent() {
-        return this.nodeValue;
-      },
-      set textContent(v) {
-        this.nodeValue = String(v ?? '');
-      },
+      get data() { return this.nodeValue; },
+      set data(v) { this.nodeValue = String(v ?? ''); },
+      get textContent() { return this.nodeValue; },
+      set textContent(v) { this.nodeValue = String(v ?? ''); },
       parentNode: null,
       get isConnected() {
         let cur = this.parentNode;
@@ -199,7 +184,7 @@ function createCollapseDom() {
         if (idx >= 0) arr.splice(idx, 1);
       },
       click() {
-        for (const fn of [...(listeners.get('click') || [])]) fn({ stopPropagation() {} });
+        for (const fn of [...(listeners.get('click') || [])]) fn({ stopPropagation() { } });
       },
       matches(sel) {
         return matchesSelector(this, sel);
@@ -304,10 +289,7 @@ function createCollapseDom() {
       if (!ob.active) continue;
       const matched = ob.targets.some((entry) => {
         if (record.type === 'characterData' && !entry.opts.characterData) return false;
-        return (
-          entry.target === target ||
-          (typeof entry.target.contains === 'function' && entry.target.contains(target))
-        );
+        return entry.target === target || (typeof entry.target.contains === 'function' && entry.target.contains(target));
       });
       if (matched) ob.cb([record]);
     }
@@ -375,8 +357,7 @@ function createTranslatorDom(storageInit = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.body || cur === this.ownerDocument.documentElement)
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.documentElement) return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
@@ -425,29 +406,23 @@ function createTranslatorDom(storageInit = {}) {
       return child;
     }
     matches(selector) {
-      return String(selector || '')
-        .split(',')
-        .map((s) => s.trim())
-        .some((part) => {
-          if (!part) return false;
-          if (part.startsWith('#')) return this.id === part.slice(1);
-          if (part.startsWith('.'))
-            return String(this.className || '')
-              .split(/\s+/)
-              .includes(part.slice(1));
-          const attrMatch = part.match(/^\[([a-zA-Z0-9_-]+)(?:([*^]?=)"([^"]*)")?(?:\s+i)?\]$/);
-          if (attrMatch) {
-            const val = this.getAttribute(attrMatch[1]);
-            if (val === null) return false;
-            if (!attrMatch[2]) return true;
-            const lhs = part.endsWith(' i]') ? val.toLowerCase() : val;
-            const rhs = part.endsWith(' i]') ? attrMatch[3].toLowerCase() : attrMatch[3];
-            if (attrMatch[2] === '=') return lhs === rhs;
-            if (attrMatch[2] === '*=') return lhs.includes(rhs);
-            if (attrMatch[2] === '^=') return lhs.startsWith(rhs);
-          }
-          return this.tagName === part.toUpperCase();
-        });
+      return String(selector || '').split(',').map((s) => s.trim()).some((part) => {
+        if (!part) return false;
+        if (part.startsWith('#')) return this.id === part.slice(1);
+        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
+        const attrMatch = part.match(/^\[([a-zA-Z0-9_-]+)(?:([*^]?=)"([^"]*)")?(?:\s+i)?\]$/);
+        if (attrMatch) {
+          const val = this.getAttribute(attrMatch[1]);
+          if (val === null) return false;
+          if (!attrMatch[2]) return true;
+          const lhs = part.endsWith(' i]') ? val.toLowerCase() : val;
+          const rhs = part.endsWith(' i]') ? attrMatch[3].toLowerCase() : attrMatch[3];
+          if (attrMatch[2] === '=') return lhs === rhs;
+          if (attrMatch[2] === '*=') return lhs.includes(rhs);
+          if (attrMatch[2] === '^=') return lhs.startsWith(rhs);
+        }
+        return this.tagName === part.toUpperCase();
+      });
     }
     closest(selector) {
       let cur = this;
@@ -464,12 +439,8 @@ function createTranslatorDom(storageInit = {}) {
     visibilityState: 'visible',
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return new MiniElement(tag, doc);
-    },
-    createTextNode(text) {
-      return new MiniText(text, doc);
-    },
+    createElement(tag) { return new MiniElement(tag, doc); },
+    createTextNode(text) { return new MiniText(text, doc); },
     createTreeWalker(rootNode) {
       const nodes = [];
       const walk = (n) => {
@@ -612,23 +583,13 @@ test('R12-07-2: MutationObserver enables characterData and collapses streaming p
   assert.equal(pre.getAttribute(collapseMod.CODE_COLLAPSE_STATE_ATTR), null);
 
   proseText.nodeValue += '\nmore prose';
-  emitMutationFor(proseText, {
-    type: 'characterData',
-    target: proseText,
-    addedNodes: [],
-    removedNodes: []
-  });
+  emitMutationFor(proseText, { type: 'characterData', target: proseText, addedNodes: [], removedNodes: [] });
   await sleep(260);
   assert.equal(pre.getAttribute(collapseMod.CODE_COLLAPSE_STATE_ATTR), null);
 
   const grownLines = Array.from({ length: 16 }, (_, idx) => `stream_line_${idx + 1}`).join('\n');
   textNode.nodeValue = grownLines;
-  emitMutationFor(textNode, {
-    type: 'characterData',
-    target: textNode,
-    addedNodes: [],
-    removedNodes: []
-  });
+  emitMutationFor(textNode, { type: 'characterData', target: textNode, addedNodes: [], removedNodes: [] });
 
   await sleep(700);
   assert.equal(pre.getAttribute(collapseMod.CODE_COLLAPSE_STATE_ATTR), 'true');
@@ -638,12 +599,7 @@ test('R12-07-2: MutationObserver enables characterData and collapses streaming p
   assert.ok(bar.querySelector('.ag-cc-meta').textContent.includes('16'));
 
   textNode.nodeValue = Array.from({ length: 22 }, (_, idx) => `stream_line_${idx + 1}`).join('\n');
-  emitMutationFor(textNode, {
-    type: 'characterData',
-    target: textNode,
-    addedNodes: [],
-    removedNodes: []
-  });
+  emitMutationFor(textNode, { type: 'characterData', target: textNode, addedNodes: [], removedNodes: [] });
   await sleep(700);
   assert.equal(pre.getAttribute('data-ag-code-lines'), '22');
   assert.ok(bar.querySelector('.ag-cc-meta').textContent.includes('22'));
@@ -702,12 +658,8 @@ test('R12-07-3: split view observes and scans all active conversation-view panes
 
   assert.equal(leftInitial.pre.getAttribute(collapseMod.CODE_COLLAPSE_STATE_ATTR), 'true');
   assert.equal(rightInitial.pre.getAttribute(collapseMod.CODE_COLLAPSE_STATE_ATTR), 'true');
-  assert.ok(
-    leftInitial.pre.nextElementSibling.getAttribute(collapseMod.CODE_COLLAPSE_BAR_ATTR) === 'true'
-  );
-  assert.ok(
-    rightInitial.pre.nextElementSibling.getAttribute(collapseMod.CODE_COLLAPSE_BAR_ATTR) === 'true'
-  );
+  assert.ok(leftInitial.pre.nextElementSibling.getAttribute(collapseMod.CODE_COLLAPSE_BAR_ATTR) === 'true');
+  assert.ok(rightInitial.pre.nextElementSibling.getAttribute(collapseMod.CODE_COLLAPSE_BAR_ATTR) === 'true');
 
   const rightAdded = appendLongCodeBlock(doc, rightPane.turn, 14);
   emitMutationFor(rightPane.turn, {
@@ -749,10 +701,7 @@ test('R12-08-1: all four local dictionaries provide idiomatic zh-TW mappings wit
   assert.equal(wsMod.WORK_STEPS_ZH_DICT['zh-TW'].lessThanOneMin, '不到 1 分鐘');
   assert.equal(wsMod.formatDurationZh('< 1m', 'zh-TW'), '不到 1 分鐘');
   assert.equal(wsMod.formatDurationZh('1h 2m 3s', 'zh-TW'), '1 小時 2 分 3 秒');
-  assert.equal(
-    wsMod.translateFixedSummaryPhrases('Read file, ran command, explored codebase', 'zh-TW'),
-    '讀取檔案、執行命令、已探索程式碼庫'
-  );
+  assert.equal(wsMod.translateFixedSummaryPhrases('Read file, ran command, explored codebase', 'zh-TW'), '讀取檔案、執行命令、已探索程式碼庫');
 
   const { doc, win } = createTranslatorDom();
   const scope = doc.createElement('div');
@@ -826,8 +775,9 @@ test('R12-08-2: flushMicroBatch clears queuedSnapshotByNode and processedStateBy
       batchCalls.push({ texts: texts.slice(), targetLang });
       const translations = {};
       for (const txt of texts) {
-        translations[txt] =
-          targetLang === 'zh-TW' ? '仔細檢查分割視窗渲染生命週期' : '仔细检查分屏渲染生命周期';
+        translations[txt] = targetLang === 'zh-TW'
+          ? '仔細檢查分割視窗渲染生命週期'
+          : '仔细检查分屏渲染生命周期';
       }
       return { ok: true, translations };
     }

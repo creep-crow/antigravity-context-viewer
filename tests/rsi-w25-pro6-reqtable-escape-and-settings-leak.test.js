@@ -35,11 +35,7 @@ function createTrackedMockDom() {
       this.el._className = Array.from(this.set).join(' ');
     }
     setFromString(s) {
-      this.set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
       this.el._className = Array.from(this.set).join(' ');
     }
   }
@@ -79,12 +75,7 @@ function createTrackedMockDom() {
       if (this._isConnectedOverride !== undefined) return this._isConnectedOverride;
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument
-        )
-          return true;
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.documentElement || cur === this.ownerDocument) return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
@@ -286,10 +277,7 @@ function createTrackedMockDom() {
       this.dispatchEvent({ type: 'click', target: this });
     }
     matches(selector) {
-      return String(selector)
-        .split(',')
-        .map((s) => s.trim())
-        .some((sel) => matchSingle(this, sel));
+      return String(selector).split(',').map((s) => s.trim()).some((sel) => matchSingle(this, sel));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -448,9 +436,9 @@ function createTrackedMockDom() {
   doc.documentElement.appendChild(doc.body);
 
   const win = {
-    navigator: { clipboard: { writeText: async () => {} } },
-    addEventListener() {},
-    removeEventListener() {}
+    navigator: { clipboard: { writeText: async () => { } } },
+    addEventListener() { },
+    removeEventListener() { }
   };
   doc.defaultView = win;
   return { doc, win, MockNode };
@@ -672,7 +660,7 @@ test('R25-11: detail row copy feedback timers are tracked and cleared on destroy
       window: win,
       sortDropdownMod: reqSortDropdown,
       initialWidth: 1200,
-      copyText: async () => {},
+      copyText: async () => { },
       getRecords: () => [makeSampleRecord()]
     });
 
@@ -834,11 +822,7 @@ test('R25-12: IME 229 guards protect accounts search Escape, blur resets composi
 
   settingsMount.panelOpen.click();
   assert.equal(settingsMount.panelDialog.open, true);
-  let ev = settingsMount.panelDialog.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: true
-  });
+  let ev = settingsMount.panelDialog.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: true });
   assert.equal(ev.defaultPrevented, false);
   assert.equal(settingsMount.panelDialog.open, true);
   ev = settingsMount.panelDialog.dispatchEvent({ type: 'keydown', key: 'Escape', keyCode: 229 });

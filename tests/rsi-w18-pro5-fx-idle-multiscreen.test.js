@@ -81,56 +81,31 @@ function createMockEnv(opts = {}) {
       },
       toggle(name, force) {
         const key = String(name);
-        if (force === true) {
-          set.add(key);
-          el._className = Array.from(set).join(' ');
-          return true;
-        }
-        if (force === false) {
-          set.delete(key);
-          el._className = Array.from(set).join(' ');
-          return false;
-        }
-        if (set.has(key)) {
-          set.delete(key);
-          el._className = Array.from(set).join(' ');
-          return false;
-        }
+        if (force === true) { set.add(key); el._className = Array.from(set).join(' '); return true; }
+        if (force === false) { set.delete(key); el._className = Array.from(set).join(' '); return false; }
+        if (set.has(key)) { set.delete(key); el._className = Array.from(set).join(' '); return false; }
         set.add(key);
         el._className = Array.from(set).join(' ');
         return true;
       },
-      contains(name) {
-        return set.has(String(name));
-      }
+      contains(name) { return set.has(String(name)); }
     };
   }
 
   function makeStyle() {
     const props = new Map();
-    return new Proxy(
-      {
-        cssText: '',
-        setProperty(k, v) {
-          props.set(String(k), String(v));
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return props.has(String(k)) ? props.get(String(k)) : this[k] || '';
-        },
-        removeProperty(k) {
-          props.delete(String(k));
-          delete this[k];
-        }
-      },
-      {
-        set(target, prop, value) {
-          target[prop] = value;
-          if (typeof prop === 'string') props.set(prop, String(value ?? ''));
-          return true;
-        }
+    return new Proxy({
+      cssText: '',
+      setProperty(k, v) { props.set(String(k), String(v)); this[k] = String(v); },
+      getPropertyValue(k) { return props.has(String(k)) ? props.get(String(k)) : (this[k] || ''); },
+      removeProperty(k) { props.delete(String(k)); delete this[k]; }
+    }, {
+      set(target, prop, value) {
+        target[prop] = value;
+        if (typeof prop === 'string') props.set(prop, String(value ?? ''));
+        return true;
       }
-    );
+    });
   }
 
   function matchesSimple(el, selector) {
@@ -202,12 +177,8 @@ function createMockEnv(opts = {}) {
       parentElement: null,
       parentNode: null,
       childNodes: [],
-      get children() {
-        return this.childNodes.filter((n) => n.nodeType === 1);
-      },
-      get childElementCount() {
-        return this.children.length;
-      },
+      get children() { return this.childNodes.filter((n) => n.nodeType === 1); },
+      get childElementCount() { return this.children.length; },
       isConnected: false,
       hidden: false,
       disabled: false,
@@ -224,16 +195,9 @@ function createMockEnv(opts = {}) {
       _rect: { left: 100, top: 200, width: 640, height: 48, right: 740, bottom: 248 },
       style: makeStyle(),
       _listeners: listeners,
-      get id() {
-        return this._id;
-      },
-      set id(v) {
-        this._id = String(v || '');
-        attrs.set('id', this._id);
-      },
-      get className() {
-        return this._className;
-      },
+      get id() { return this._id; },
+      set id(v) { this._id = String(v || ''); attrs.set('id', this._id); },
+      get className() { return this._className; },
       set className(v) {
         this._className = String(v || '');
         const parts = this._className.split(/\s+/).filter(Boolean);
@@ -259,19 +223,11 @@ function createMockEnv(opts = {}) {
         const key = String(k);
         return attrs.has(key) ? attrs.get(key) : null;
       },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(child) {
         if (!child) return child;
-        if (
-          child.parentNode &&
-          child.parentNode !== this &&
-          typeof child.parentNode.removeChild === 'function'
-        ) {
+        if (child.parentNode && child.parentNode !== this && typeof child.parentNode.removeChild === 'function') {
           child.parentNode.removeChild(child);
         }
         child.parentElement = this;
@@ -356,13 +312,7 @@ function createMockEnv(opts = {}) {
         listeners.get(type)?.delete(fn);
       },
       dispatchEvent(ev) {
-        const eventObj = {
-          target: this,
-          currentTarget: this,
-          preventDefault() {},
-          stopPropagation() {},
-          ...ev
-        };
+        const eventObj = { target: this, currentTarget: this, preventDefault() {}, stopPropagation() {}, ...ev };
         const set = listeners.get(eventObj.type);
         if (set) {
           for (const fn of Array.from(set)) fn(eventObj);
@@ -395,12 +345,8 @@ function createMockEnv(opts = {}) {
         parentNode: null,
         ownerDocument: doc,
         isConnected: false,
-        get textContent() {
-          return this.nodeValue;
-        },
-        set textContent(v) {
-          this.nodeValue = String(v ?? '');
-        }
+        get textContent() { return this.nodeValue; },
+        set textContent(v) { this.nodeValue = String(v ?? ''); }
       };
     },
     getElementById(id) {
@@ -491,7 +437,7 @@ function createMockEnv(opts = {}) {
       const st = el?.style || {};
       return {
         position: st.position || 'static',
-        display: el?.hidden ? 'none' : st.display || 'block',
+        display: el?.hidden ? 'none' : (st.display || 'block'),
         visibility: st.visibility || 'visible',
         backgroundColor: st.backgroundColor || 'rgb(18, 20, 24)',
         borderTopLeftRadius: '14px',
@@ -504,9 +450,7 @@ function createMockEnv(opts = {}) {
         fontFamily: 'sans-serif',
         overflowY: 'visible',
         maxHeight: 'none',
-        getPropertyValue(prop) {
-          return st.getPropertyValue ? st.getPropertyValue(prop) : '';
-        }
+        getPropertyValue(prop) { return st.getPropertyValue ? st.getPropertyValue(prop) : ''; }
       };
     },
     matchMedia() {
@@ -517,12 +461,7 @@ function createMockEnv(opts = {}) {
       };
     },
     getSelection() {
-      return {
-        rangeCount: 0,
-        getRangeAt() {
-          return null;
-        }
-      };
+      return { rangeCount: 0, getRangeAt() { return null; } };
     },
     requestAnimationFrame(cb) {
       stats.rafScheduled += 1;
@@ -833,9 +772,7 @@ test('R18-10: typing-prediction-fx 双关闭态零会话零监听零爬树，开
       crawledParent = true;
       return null;
     },
-    getAttribute() {
-      return null;
-    }
+    getAttribute() { return null; }
   };
   activeMo.callback([{ type: 'childList', target: fakeTarget, addedNodes: [], removedNodes: [] }]);
   assert.equal(crawledParent, false);

@@ -9,14 +9,8 @@ const vm = require('node:vm');
 const core = require('../lib/meter-core');
 
 const ROOT = path.resolve(__dirname, '..');
-const INSPECTOR_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'context-inspector.js'),
-  'utf8'
-);
-const FSP_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-  'utf8'
-);
+const INSPECTOR_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-inspector.js'), 'utf8');
+const FSP_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
 
 function loadContextInspectorInVm() {
   const ctx = {
@@ -133,10 +127,7 @@ test('切片18-3: resolveEffectivePlanStatus 免疫 nowMs null/空串/布尔 197
     acquisitionCostUSD: 20
   };
   for (const badNow of [null, '', '   ', false, true, 0, -100]) {
-    const status = core.resolveEffectivePlanStatus(null, expiredPlan, {
-      nowMs: badNow,
-      tzOffsetMinutes: 480
-    });
+    const status = core.resolveEffectivePlanStatus(null, expiredPlan, { nowMs: badNow, tzOffsetMinutes: 480 });
     assert.equal(status.isExpired, true, `nowMs=${String(badNow)} 不应导致已过期订阅被误判有效`);
   }
 
@@ -163,21 +154,22 @@ test('切片18-4: calculateIntervalCost 免疫 nowMs null/空串/布尔防日均
   };
   const dateKeys = ['2026-12-01', '2026-12-02', '2026-12-03'];
 
-  const resNullNow = core.calculateIntervalCost(dailyMap, dateKeys, 'gemini-3.8-flash', {
-    nowMs: null,
-    tzOffsetMinutes: 0
-  });
-  const resValidNow = core.calculateIntervalCost(dailyMap, dateKeys, 'gemini-3.8-flash', {
-    nowMs: Date.parse('2026-12-15T00:00:00Z'),
-    tzOffsetMinutes: 0
-  });
+  const resNullNow = core.calculateIntervalCost(dailyMap, dateKeys, 'gemini-3.8-flash', { nowMs: null, tzOffsetMinutes: 0 });
+  const resValidNow = core.calculateIntervalCost(
+    dailyMap,
+    dateKeys,
+    'gemini-3.8-flash',
+    { nowMs: Date.parse('2026-12-15T00:00:00Z'), tzOffsetMinutes: 0 }
+  );
   assert.equal(resNullNow.pastDays, 3);
   assert.equal(resNullNow.dailyAverageUSD, resValidNow.dailyAverageUSD);
 
-  const resSecNow = core.calculateIntervalCost(dailyMap, dateKeys, 'gemini-3.8-flash', {
-    nowMs: Math.floor(Date.parse('2026-12-02T12:00:00Z') / 1000),
-    tzOffsetMinutes: 0
-  });
+  const resSecNow = core.calculateIntervalCost(
+    dailyMap,
+    dateKeys,
+    'gemini-3.8-flash',
+    { nowMs: Math.floor(Date.parse('2026-12-02T12:00:00Z') / 1000), tzOffsetMinutes: 0 }
+  );
   assert.equal(resSecNow.pastDays, 2);
 
   const resBoolCost = core.calculateIntervalCost(
@@ -186,10 +178,7 @@ test('切片18-4: calculateIntervalCost 免疫 nowMs null/空串/布尔防日均
     'gemini-3.8-flash',
     { nowMs: Date.parse('2026-12-15T00:00:00Z'), tzOffsetMinutes: 0 }
   );
-  assert.ok(
-    resBoolCost.totalCostUSD < 0.05,
-    `costUSD:true 不应误计为 $1，实得 ${resBoolCost.totalCostUSD}`
-  );
+  assert.ok(resBoolCost.totalCostUSD < 0.05, `costUSD:true 不应误计为 $1，实得 ${resBoolCost.totalCostUSD}`);
 });
 
 test('切片18-5: context-inspector.omCtxBuildSnapshot 写缓存全口径贯通、空串命中率防误报与超大会话零栈溢出', () => {
@@ -282,7 +271,7 @@ test('切片18-6: full-session-panel 边界数值格式化、150k 极值零栈�
 
   const huge = new Array(150000);
   for (let i = 0; i < huge.length; i++) {
-    huge[i] = i === 12345 ? -42.5 : i === 98765 ? 999999.25 : i * 0.5;
+    huge[i] = i === 12345 ? -42.5 : (i === 98765 ? 999999.25 : i * 0.5);
   }
   assert.equal(fsp.fspArrMin(huge), -42.5);
   assert.equal(fsp.fspArrMax(huge), 999999.25);

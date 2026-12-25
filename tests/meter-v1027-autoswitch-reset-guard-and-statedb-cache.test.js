@@ -24,12 +24,7 @@ test('Round 25-1: inspectPoolMetric 与 evaluateAutoSwitch 窗口别名互认、
     const stateDir = path.join(tmpDir, 'state');
     const nowMs = Date.UTC(2026, 11, 14, 18, 0, 0);
     const credStore = {
-      getPaths: () => ({
-        desktopDbPath: '',
-        ideDbPath: '',
-        googleAccountsPath: '',
-        oauthCredsPath: ''
-      }),
+      getPaths: () => ({ desktopDbPath: '', ideDbPath: '', googleAccountsPath: '', oauthCredsPath: '' }),
       readWindowsSystemCredential: () => null,
       readMacKeychainCredential: () => null,
       captureSnapshot: () => ({ email: 'a@example.com' }),
@@ -45,27 +40,25 @@ test('Round 25-1: inspectPoolMetric 与 evaluateAutoSwitch 窗口别名互认、
 
     const aliasSnap = {
       fetchedAtMs: nowMs - 60_000,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          buckets: [
-            {
-              bucketId: 'b1',
-              windowKey: 'five_hour',
-              remainingFraction: 0.42,
-              resetAtMs: nowMs + 3 * 3600_000
-            },
-            {
-              bucketId: 'b2',
-              windowKey: '7d',
-              windowShort: '7D',
-              remainingFraction: 0.78,
-              resetAtMs: nowMs + 4 * 86400_000
-            }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        title: 'Gemini',
+        buckets: [
+          {
+            bucketId: 'b1',
+            windowKey: 'five_hour',
+            remainingFraction: 0.42,
+            resetAtMs: nowMs + 3 * 3600_000
+          },
+          {
+            bucketId: 'b2',
+            windowKey: '7d',
+            windowShort: '7D',
+            remainingFraction: 0.78,
+            resetAtMs: nowMs + 4 * 86400_000
+          }
+        ]
+      }]
     };
     const m5h = mgr.inspectPoolMetric(aliasSnap, 'shared_gemini_main', '5H', { nowMs });
     assert.equal(m5h.ok, true);
@@ -79,12 +72,10 @@ test('Round 25-1: inspectPoolMetric 与 evaluateAutoSwitch 窗口别名互认、
 
     const expiredByWinSnap = {
       fetchedAtMs: nowMs - 6 * 3600_000,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [{ bucketId: 'b1', windowKey: 'five_hour', remainingFraction: 0.04 }]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        buckets: [{ bucketId: 'b1', windowKey: 'five_hour', remainingFraction: 0.04 }]
+      }]
     };
     const assumed = mgr.inspectPoolMetric(expiredByWinSnap, 'shared_gemini_main', '5h', {
       nowMs,
@@ -96,21 +87,17 @@ test('Round 25-1: inspectPoolMetric 与 evaluateAutoSwitch 窗口别名互认、
 
     const expiredResetSnap = {
       fetchedAtMs: nowMs - 10 * 60_000,
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          buckets: [
-            {
-              bucketId: 'b1',
-              windowKey: 'five_hour',
-              remainingFraction: 0.03,
-              resetAtMs: nowMs - 5_000,
-              isResetPassed: false
-            }
-          ]
-        }
-      ]
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        title: 'Gemini',
+        buckets: [{
+          bucketId: 'b1',
+          windowKey: 'five_hour',
+          remainingFraction: 0.03,
+          resetAtMs: nowMs - 5_000,
+          isResetPassed: false
+        }]
+      }]
     };
     const blockedMetric = mgr.inspectPoolMetric(expiredResetSnap, 'shared_gemini_main', '5h', {
       nowMs,
@@ -120,18 +107,8 @@ test('Round 25-1: inspectPoolMetric 与 evaluateAutoSwitch 窗口别名互认、
     assert.equal(blockedMetric.reason, 'target_window_reset_passed');
 
     const futureExp = new Date(nowMs + 3600_000).toISOString();
-    mgr.addAccountWithCredential({
-      email: 'a@example.com',
-      accessToken: 'tA',
-      refreshToken: 'rA',
-      expiresAt: futureExp
-    });
-    mgr.addAccountWithCredential({
-      email: 'b@example.com',
-      accessToken: 'tB',
-      refreshToken: 'rB',
-      expiresAt: futureExp
-    });
+    mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'tA', refreshToken: 'rA', expiresAt: futureExp });
+    mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tB', refreshToken: 'rB', expiresAt: futureExp });
     await mgr.refreshAccountQuota('b@example.com', { mockQuotaSnapshot: aliasSnap, nowMs });
     await mgr.updateAutoSwitchConfig({
       enabled: true,
@@ -196,10 +173,7 @@ test('Round 25-2: readStateDbItems/writeStateDbItems 多键集并存缓存、忽
     const r2 = accounts.readStateDbItems(dbPath, ['kB', 'kA']);
     assert.equal(r1.kA, 'val-aaaa');
     assert.equal(r2.kB, 'val-bbbb');
-    assert.ok(
-      accounts.getStateDbItemsCacheSizeForTest() >= beforeSize + 2 ||
-        accounts.getStateDbItemsCacheSizeForTest() === 32
-    );
+    assert.ok(accounts.getStateDbItemsCacheSizeForTest() >= beforeSize + 2 || accounts.getStateDbItemsCacheSizeForTest() === 32);
 
     fs.writeFileSync(`${dbPath}-wal`, Buffer.alloc(0));
     const r1Again = accounts.readStateDbItems(dbPath, ['kA']);
@@ -304,15 +278,15 @@ test('Round 25-3: collectTokenHistoryAsync 打通 speedRecords/recentRequestLogs
       livePlanStatus: { userEmail: email, cascadeModelConfigs: [] }
     });
 
-    const sp1 = (res.speedRecords || []).find((r) => r.callId === 'call-r25-cw-1');
-    const sp2 = (res.speedRecords || []).find((r) => r.callId === 'call-r25-cw-2');
+    const sp1 = (res.speedRecords || []).find(r => r.callId === 'call-r25-cw-1');
+    const sp2 = (res.speedRecords || []).find(r => r.callId === 'call-r25-cw-2');
     assert.ok(sp1, 'speedRecords 应包含 call-r25-cw-1');
     assert.ok(sp2, 'speedRecords 应包含 call-r25-cw-2');
     assert.equal(sp1.cacheCreationTokens, 40_000);
     assert.equal(sp2.cacheCreationTokens, 15_000);
 
-    const log1 = (res.recentRequestLogs || []).find((r) => r.callId === 'call-r25-cw-1');
-    const log2 = (res.recentRequestLogs || []).find((r) => r.callId === 'call-r25-cw-2');
+    const log1 = (res.recentRequestLogs || []).find(r => r.callId === 'call-r25-cw-1');
+    const log2 = (res.recentRequestLogs || []).find(r => r.callId === 'call-r25-cw-2');
     assert.ok(log1 && log2);
     assert.equal(log1.cacheCreationInputTokens, 40_000);
     assert.equal(log1.cacheReadPct, 50.0);
@@ -320,8 +294,8 @@ test('Round 25-3: collectTokenHistoryAsync 打通 speedRecords/recentRequestLogs
     assert.equal(log2.cacheReadPct, 50.0);
     assert.ok(Number(log1.costUSD) > 0, 'recentRequestLogs 应正确计算含写缓存成本');
 
-    const rmu1 = (res.recentModelUsage || []).find((r) => r.id === 'call-r25-cw-1');
-    const rmu2 = (res.recentModelUsage || []).find((r) => r.id === 'call-r25-cw-2');
+    const rmu1 = (res.recentModelUsage || []).find(r => r.id === 'call-r25-cw-1');
+    const rmu2 = (res.recentModelUsage || []).find(r => r.id === 'call-r25-cw-2');
     assert.ok(rmu1, '大写 accountScopeKey 不应导致 recentModelUsage 漏计');
     assert.ok(rmu2, '大写 accountScopeKey 不应导致 recentModelUsage 漏计');
     assert.equal(rmu1.cacheCreationInputTokens, 40_000);

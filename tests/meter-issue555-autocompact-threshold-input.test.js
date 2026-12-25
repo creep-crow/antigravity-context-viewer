@@ -41,18 +41,13 @@ function createIssue555Harness(options = {}) {
   const bodyChildren = [];
   const savedPayloads = [];
   let activeElementRef = null;
-  let saveSettingsHandler =
-    options.saveSettingsHandler ||
-    (async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      return { ok: true };
-    });
+  let saveSettingsHandler = options.saveSettingsHandler || (async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return { ok: true };
+  });
 
   function matchesSelector(node, sel) {
-    const parts = String(sel || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const p of parts) {
       if (p.startsWith('#') && node.id === p.slice(1)) return true;
       if (p.startsWith('.') && node.classList?.contains?.(p.slice(1))) return true;
@@ -61,14 +56,8 @@ function createIssue555Harness(options = {}) {
       const attrEq = p.match(/^\[([a-z0-9-]+)="([^"]*)"\]$/i);
       if (attrEq && node.getAttribute?.(attrEq[1]) === attrEq[2]) return true;
       if (p === 'button' && node.tagName === 'BUTTON') return true;
-      if (
-        p === 'button[id^="settings-nav-item-"]' &&
-        node.tagName === 'BUTTON' &&
-        String(node.id || '').startsWith('settings-nav-item-')
-      )
-        return true;
-      if (p === '#settings-nav-item-Browser' && node.id === 'settings-nav-item-Browser')
-        return true;
+      if (p === 'button[id^="settings-nav-item-"]' && node.tagName === 'BUTTON' && String(node.id || '').startsWith('settings-nav-item-')) return true;
+      if (p === '#settings-nav-item-Browser' && node.id === 'settings-nav-item-Browser') return true;
       if (p === '#ag-cm-host-settings-nav' && node.id === 'ag-cm-host-settings-nav') return true;
     }
     return false;
@@ -117,21 +106,15 @@ function createIssue555Harness(options = {}) {
       get activeElement() {
         return activeElementRef;
       },
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && docElements.get(prev) === node) docElements.delete(prev);
         attrs.set('id', String(v));
         if (v) docElements.set(String(v), node);
       },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       classList: {
         add(c) {
           const list = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -184,11 +167,7 @@ function createIssue555Harness(options = {}) {
       },
       appendChild(child) {
         if (!child) return child;
-        if (
-          child.parentElement &&
-          child.parentElement !== this &&
-          typeof child.remove === 'function'
-        ) {
+        if (child.parentElement && child.parentElement !== this && typeof child.remove === 'function') {
           child.remove();
         } else if (child.parentElement === this) {
           const curIdx = this.children.indexOf(child);
@@ -228,10 +207,7 @@ function createIssue555Harness(options = {}) {
       },
       closest(sel) {
         let cur = this;
-        const parts = String(sel || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
         while (cur) {
           for (const p of parts) {
             if (p.startsWith('.') && cur.classList?.contains?.(p.slice(1))) return cur;
@@ -256,7 +232,7 @@ function createIssue555Harness(options = {}) {
       querySelectorAll(sel) {
         const res = [];
         const walk = (n) => {
-          for (const c of n.children || []) {
+          for (const c of (n.children || [])) {
             if (matchesSelector(c, sel)) res.push(c);
             walk(c);
           }
@@ -316,29 +292,20 @@ function createIssue555Harness(options = {}) {
       },
       set innerHTML(val) {
         _innerHtml = String(val || '');
-        if (
-          _innerHtml &&
-          (this.id === 'ag-cm-host-settings-page' || this.id === 'ag-cm-host-settings-nav')
-        ) {
+        if (_innerHtml && (this.id === 'ag-cm-host-settings-page' || this.id === 'ag-cm-host-settings-nav')) {
           this.children = [];
           let nsRoot = null;
-          for (const m of _innerHtml.matchAll(
-            /<(section|button|input|select|span|h1|h2|p|div|header|label)\b([^>]*)>/gi
-          )) {
+          for (const m of _innerHtml.matchAll(/<(section|button|input|select|span|h1|h2|p|div|header|label)\b([^>]*)>/gi)) {
             const rawAttrs = m[2] || '';
             const idMatch = rawAttrs.match(/\bid="([^"]+)"/i);
-            const hasNsAttr = /\bdata-ag-ns-(seg|switch|select|input|action|color)\b/i.test(
-              rawAttrs
-            );
+            const hasNsAttr = /\bdata-ag-ns-(seg|switch|select|input|action|color)\b/i.test(rawAttrs);
             if (!idMatch && !hasNsAttr) continue;
             const sub = createMockNode(m[1]);
             sub.ownerDocument = sandbox.document;
             if (idMatch) sub.id = idMatch[1];
             const classMatch = rawAttrs.match(/\bclass="([^"]*)"/i);
             if (classMatch) sub.className = classMatch[1];
-            for (const am of rawAttrs.matchAll(
-              /\b(data-[a-z0-9-]+|role|type|value|min|max|aria-[a-z-]+)="([^"]*)"/gi
-            )) {
+            for (const am of rawAttrs.matchAll(/\b(data-[a-z0-9-]+|role|type|value|min|max|aria-[a-z-]+)="([^"]*)"/gi)) {
               sub.setAttribute(am[1], am[2]);
             }
             if (sub.id === 'ag-ns-root') {
@@ -368,12 +335,8 @@ function createIssue555Harness(options = {}) {
       }
       return elements.get(id);
     },
-    querySelectorAll() {
-      return [];
-    },
-    querySelector() {
-      return null;
-    },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
     addEventListener() {},
     removeEventListener() {}
   });
@@ -422,7 +385,7 @@ function createIssue555Harness(options = {}) {
       querySelectorAll(sel) {
         const res = [];
         const walk = (n) => {
-          for (const c of n.children || []) {
+          for (const c of (n.children || [])) {
             if (matchesSelector(c, sel)) res.push(c);
             walk(c);
           }
@@ -442,7 +405,7 @@ function createIssue555Harness(options = {}) {
       },
       dispatchEvent(ev = {}) {
         const t = ev.type || ev;
-        for (const fn of docListeners.get(t) || []) fn(ev);
+        for (const fn of (docListeners.get(t) || [])) fn(ev);
       }
     },
     window: {
@@ -558,12 +521,7 @@ test('Issue #555: fast toggle save unlocks autoCompactThreshold input and ignore
   assert.equal(inp.disabled, true);
   assert.equal(inp.value, '85');
 
-  const compactSaves = () =>
-    h.savedPayloads.filter(
-      (p) =>
-        p?.uiPreferences &&
-        ('autoCompactEnabled' in p.uiPreferences || 'autoCompactThreshold' in p.uiPreferences)
-    );
+  const compactSaves = () => h.savedPayloads.filter((p) => p?.uiPreferences && ('autoCompactEnabled' in p.uiPreferences || 'autoCompactThreshold' in p.uiPreferences));
   assert.equal(compactSaves().length, 0);
 
   sw.click();
@@ -573,10 +531,7 @@ test('Issue #555: fast toggle save unlocks autoCompactThreshold input and ignore
   await h.wait(40);
   assert.equal(inp.disabled, false);
   assert.equal(compactSaves().length, 1);
-  assert.deepEqual(compactSaves()[0].uiPreferences, {
-    autoCompactEnabled: true,
-    autoCompactThreshold: 85
-  });
+  assert.deepEqual(compactSaves()[0].uiPreferences, { autoCompactEnabled: true, autoCompactThreshold: 85 });
 
   inp.focus();
   inp.value = '9';
@@ -592,10 +547,7 @@ test('Issue #555: fast toggle save unlocks autoCompactThreshold input and ignore
   inp.trigger('keydown', { key: 'Enter', isComposing: false, keyCode: 13 });
   await h.wait(40);
   assert.equal(compactSaves().length, 2);
-  assert.deepEqual(compactSaves()[1].uiPreferences, {
-    autoCompactEnabled: true,
-    autoCompactThreshold: 90
-  });
+  assert.deepEqual(compactSaves()[1].uiPreferences, { autoCompactEnabled: true, autoCompactThreshold: 90 });
   assert.equal(inp.disabled, false);
   assert.equal(inp.value, '90');
 
@@ -614,10 +566,7 @@ test('Issue #555: fast toggle save unlocks autoCompactThreshold input and ignore
   inp.blur();
   await h.wait(40);
   assert.equal(compactSaves().length, 3);
-  assert.deepEqual(compactSaves()[2].uiPreferences, {
-    autoCompactEnabled: true,
-    autoCompactThreshold: 78
-  });
+  assert.deepEqual(compactSaves()[2].uiPreferences, { autoCompactEnabled: true, autoCompactThreshold: 78 });
   assert.equal(inp.disabled, false);
   assert.equal(inp.value, '78');
 
@@ -641,10 +590,9 @@ test('Issue #555: fast toggle save unlocks autoCompactThreshold input and ignore
 test('Issue #555: slow save over 450ms enters autoCompactBusy disabled protection and restores enabled after completion', async () => {
   let resolveSlowSave = null;
   const h = createIssue555Harness({
-    saveSettingsHandler: () =>
-      new Promise((resolve) => {
-        resolveSlowSave = resolve;
-      })
+    saveSettingsHandler: () => new Promise((resolve) => {
+      resolveSlowSave = resolve;
+    })
   });
   await h.wait(40);
   const { sw, inp } = h.mountAndOpenNativeSettings();

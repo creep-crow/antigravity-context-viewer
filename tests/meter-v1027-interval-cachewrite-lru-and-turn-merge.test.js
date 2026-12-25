@@ -36,13 +36,7 @@ test('Round 23-1: getDailyModelCost 与 calculateIntervalCost / calculateUnified
     assert.equal(sameTotDiffCw.costUSD, 14);
 
     const dailyMap = {
-      '2026-12-14': {
-        input: 1_000_000,
-        cacheWrite: 1_000_000,
-        cache: 0,
-        output: 0,
-        total: 2_000_000
-      }
+      '2026-12-14': { input: 1_000_000, cacheWrite: 1_000_000, cache: 0, output: 0, total: 2_000_000 }
     };
     const interval = core.calculateUnifiedIntervalCost(dailyMap, ['2026-12-14'], {
       modelKey: 'claude-opus-5-5',
@@ -78,12 +72,7 @@ test('Round 23-3: groupSessionCallsByTurns 流式→终态合并保底保留写�
   const cascadeId = '33333333-4444-4555-8666-777777777777';
   const ts = Date.UTC(2026, 11, 14, 12, 0, 0);
   const turns = [
-    {
-      stepIndex: 0,
-      turnIndex: 1,
-      timestamp: ts - 5000,
-      userText: 'Test stream to final cacheWrite merge'
-    }
+    { stepIndex: 0, turnIndex: 1, timestamp: ts - 5000, userText: 'Test stream to final cacheWrite merge' }
   ];
   const calls = [
     {

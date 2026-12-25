@@ -30,47 +30,15 @@ function createFakeEnvFixture(rootDir) {
   fs.mkdirSync(path.join(agentsSkillsDir, '中文 技能'), { recursive: true });
   fs.mkdirSync(mcpServerDir, { recursive: true });
 
-  fs.writeFileSync(
-    path.join(userRulesDir, 'AGENTS.md'),
-    '# User AGENTS\nUSER_ONLY_MARKER_111\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(pluginRulesDir, 'AGENTS.md'),
-    '# Plugin AGENTS\nPLUGIN_ONLY_MARKER_222\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(userSkillsDir, 'shared-skill', 'SKILL.md'),
-    '# User Skill\nSKILL_USER_AAA\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(agentsSkillsDir, 'shared-skill', 'SKILL.md'),
-    '# Agents Skill\nSKILL_AGENTS_BBB\n',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(userRulesDir, 'AGENTS.md'), '# User AGENTS\nUSER_ONLY_MARKER_111\n', 'utf8');
+  fs.writeFileSync(path.join(pluginRulesDir, 'AGENTS.md'), '# Plugin AGENTS\nPLUGIN_ONLY_MARKER_222\n', 'utf8');
+  fs.writeFileSync(path.join(userSkillsDir, 'shared-skill', 'SKILL.md'), '# User Skill\nSKILL_USER_AAA\n', 'utf8');
+  fs.writeFileSync(path.join(agentsSkillsDir, 'shared-skill', 'SKILL.md'), '# Agents Skill\nSKILL_AGENTS_BBB\n', 'utf8');
 
-  fs.writeFileSync(
-    path.join(userRulesDir, '核心 规则 说明.md'),
-    '# 中文规则\n中文内容正常显示\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(agentsSkillsDir, '中文 技能', 'SKILL.md'),
-    '# 中文技能\n技能说明正文\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(mcpServerDir, 'instructions.md'),
-    '# Demo MCP Instructions\nMCP_INS_CONTENT\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(mcpServerDir, '中文 工具.json'),
-    JSON.stringify({ name: '中文 工具', description: '工具定义正文' }, null, 2),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(userRulesDir, '核心 规则 说明.md'), '# 中文规则\n中文内容正常显示\n', 'utf8');
+  fs.writeFileSync(path.join(agentsSkillsDir, '中文 技能', 'SKILL.md'), '# 中文技能\n技能说明正文\n', 'utf8');
+  fs.writeFileSync(path.join(mcpServerDir, 'instructions.md'), '# Demo MCP Instructions\nMCP_INS_CONTENT\n', 'utf8');
+  fs.writeFileSync(path.join(mcpServerDir, '中文 工具.json'), JSON.stringify({ name: '中文 工具', description: '工具定义正文' }, null, 2), 'utf8');
 
   const bigBuf = Buffer.alloc(1024 * 1024 + 4096, 'A');
   fs.writeFileSync(path.join(userRulesDir, 'huge-rule.md'), bigBuf);
@@ -84,31 +52,15 @@ function createFakeEnvFixture(rootDir) {
   fs.writeFileSync(path.join(userRulesDir, 'secret.txt'), 'SHOULD_NOT_READ', 'utf8');
   fs.writeFileSync(path.join(mcpServerDir, 'run.exe'), 'MZ', 'utf8');
 
-  return {
-    geminiRoot,
-    agentsRoot,
-    userRulesDir,
-    pluginRulesDir,
-    userSkillsDir,
-    agentsSkillsDir,
-    mcpServerDir
-  };
+  return { geminiRoot, agentsRoot, userRulesDir, pluginRulesDir, userSkillsDir, agentsSkillsDir, mcpServerDir };
 }
 
 test('上下文跳转-后端安全扫描与读取: 同名多来源、中文空格、伪造编号、目录外链接、删除与超大截断', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ctx-jump-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  assert.equal(
-    typeof collector.readContextInventoryItemById,
-    'function',
-    'meter-collector 必须导出 readContextInventoryItemById'
-  );
-  assert.equal(
-    typeof collector.revealContextInventoryItemById,
-    'function',
-    'meter-collector 必须导出 revealContextInventoryItemById'
-  );
+  assert.equal(typeof collector.readContextInventoryItemById, 'function', 'meter-collector 必须导出 readContextInventoryItemById');
+  assert.equal(typeof collector.revealContextInventoryItemById, 'function', 'meter-collector 必须导出 revealContextInventoryItemById');
 
   const fx = createFakeEnvFixture(root);
 
@@ -122,46 +74,35 @@ test('上下文跳转-后端安全扫描与读取: 同名多来源、中文空�
   try {
     fs.symlinkSync(outsideFile, path.join(fx.userRulesDir, 'escape-link.md'), 'file');
     symlinkCreated = true;
-  } catch {}
+  } catch {
+  }
   let junctionCreated = false;
   try {
     fs.symlinkSync(outsideDir, path.join(fx.userSkillsDir, 'escape-junction'), 'junction');
     junctionCreated = true;
-  } catch {}
+  } catch { }
 
   const realLinkedSkillsTarget = path.join(root, 'real-linked-skills');
   fs.mkdirSync(path.join(realLinkedSkillsTarget, 'linked-skill'), { recursive: true });
-  fs.writeFileSync(
-    path.join(realLinkedSkillsTarget, 'linked-skill', 'SKILL.md'),
-    '# Linked Skill OK\nLINKED_OK_999\n',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(realLinkedSkillsTarget, 'linked-skill', 'SKILL.md'), '# Linked Skill OK\nLINKED_OK_999\n', 'utf8');
   const linkedAgentsRoot = path.join(root, 'agents-with-junction');
   fs.mkdirSync(linkedAgentsRoot, { recursive: true });
   let rootJunctionCreated = false;
   try {
     fs.symlinkSync(realLinkedSkillsTarget, path.join(linkedAgentsRoot, 'skills'), 'junction');
     rootJunctionCreated = true;
-  } catch {}
+  } catch { }
 
-  const inv = collector.collectContextEnvInventory({
-    force: true,
-    geminiRoot: fx.geminiRoot,
-    agentsRoot: fx.agentsRoot
-  });
+  const inv = collector.collectContextEnvInventory({ force: true, geminiRoot: fx.geminiRoot, agentsRoot: fx.agentsRoot });
   assert.ok(Array.isArray(inv.memoryFiles) && inv.memoryFiles.length >= 4);
 
-  const agentsFiles = inv.memoryFiles.filter((m) => m.name === 'AGENTS.md');
+  const agentsFiles = inv.memoryFiles.filter(m => m.name === 'AGENTS.md');
   assert.equal(agentsFiles.length, 2, '两个来源的同名 AGENTS.md 都必须保留');
-  assert.ok(
-    agentsFiles[0].itemId &&
-      agentsFiles[1].itemId &&
-      agentsFiles[0].itemId !== agentsFiles[1].itemId
-  );
+  assert.ok(agentsFiles[0].itemId && agentsFiles[1].itemId && agentsFiles[0].itemId !== agentsFiles[1].itemId);
   assert.equal(agentsFiles[0].path, undefined, '前端清单项不得暴露任意路径字段');
 
-  const userAgents = agentsFiles.find((m) => m.scope === 'user');
-  const pluginAgents = agentsFiles.find((m) => m.scope === 'plugin:demo-plugin');
+  const userAgents = agentsFiles.find(m => m.scope === 'user');
+  const pluginAgents = agentsFiles.find(m => m.scope === 'plugin:demo-plugin');
   const readUser = collector.readContextInventoryItemById(userAgents.itemId);
   const readPlugin = collector.readContextInventoryItemById(pluginAgents.itemId);
   assert.equal(readUser.ok, true);
@@ -169,22 +110,18 @@ test('上下文跳转-后端安全扫描与读取: 同名多来源、中文空�
   assert.match(readUser.content, /USER_ONLY_MARKER_111/);
   assert.match(readPlugin.content, /PLUGIN_ONLY_MARKER_222/);
 
-  const sharedSkills = inv.skills.filter((s) => s.name === 'shared-skill');
+  const sharedSkills = inv.skills.filter(s => s.name === 'shared-skill');
   assert.equal(sharedSkills.length, 2, '不同来源的同名技能必须各自保留');
   assert.notEqual(sharedSkills[0].itemId, sharedSkills[1].itemId);
-  const rSkillUser = collector.readContextInventoryItemById(
-    sharedSkills.find((s) => s.scope === 'user').itemId
-  );
-  const rSkillAgents = collector.readContextInventoryItemById(
-    sharedSkills.find((s) => s.scope === 'agents').itemId
-  );
+  const rSkillUser = collector.readContextInventoryItemById(sharedSkills.find(s => s.scope === 'user').itemId);
+  const rSkillAgents = collector.readContextInventoryItemById(sharedSkills.find(s => s.scope === 'agents').itemId);
   assert.match(rSkillUser.content, /SKILL_USER_AAA/);
   assert.match(rSkillAgents.content, /SKILL_AGENTS_BBB/);
 
-  const cnRule = inv.memoryFiles.find((m) => m.name === '核心 规则 说明.md');
-  const cnSkill = inv.skills.find((s) => s.name === '中文 技能');
-  const mcpIns = inv.mcpInstructions.find((i) => i.server === 'demo_mcp');
-  const cnTool = inv.mcpTools.find((mt) => mt.tool === '中文 工具');
+  const cnRule = inv.memoryFiles.find(m => m.name === '核心 规则 说明.md');
+  const cnSkill = inv.skills.find(s => s.name === '中文 技能');
+  const mcpIns = inv.mcpInstructions.find(i => i.server === 'demo_mcp');
+  const cnTool = inv.mcpTools.find(mt => mt.tool === '中文 工具');
   assert.ok(cnRule?.itemId && cnSkill?.itemId && mcpIns?.itemId && cnTool?.itemId);
   assert.match(collector.readContextInventoryItemById(cnRule.itemId).content, /中文内容正常显示/);
   assert.match(collector.readContextInventoryItemById(cnSkill.itemId).content, /技能说明正文/);
@@ -199,7 +136,7 @@ test('上下文跳转-后端安全扫描与读取: 同名多来源、中文空�
   assert.equal(pathInjectRes.errorCode, 'unknown_item_id');
 
   if (symlinkCreated) {
-    const esc = inv.memoryFiles.find((m) => m.name === 'escape-link.md');
+    const esc = inv.memoryFiles.find(m => m.name === 'escape-link.md');
     if (esc?.itemId) {
       const escRes = collector.readContextInventoryItemById(esc.itemId);
       assert.equal(escRes.ok, false);
@@ -207,7 +144,7 @@ test('上下文跳转-后端安全扫描与读取: 同名多来源、中文空�
     }
   }
   if (junctionCreated) {
-    const escSk = inv.skills.find((s) => s.name === 'escape-junction');
+    const escSk = inv.skills.find(s => s.name === 'escape-junction');
     if (escSk?.itemId) {
       const escRes = collector.readContextInventoryItemById(escSk.itemId);
       assert.equal(escRes.ok, false);
@@ -215,19 +152,15 @@ test('上下文跳转-后端安全扫描与读取: 同名多来源、中文空�
     }
   }
   if (rootJunctionCreated) {
-    const invLinked = collector.collectContextEnvInventory({
-      force: true,
-      geminiRoot: fx.geminiRoot,
-      agentsRoot: linkedAgentsRoot
-    });
-    const lsk = invLinked.skills.find((s) => s.name === 'linked-skill');
+    const invLinked = collector.collectContextEnvInventory({ force: true, geminiRoot: fx.geminiRoot, agentsRoot: linkedAgentsRoot });
+    const lsk = invLinked.skills.find(s => s.name === 'linked-skill');
     assert.ok(lsk?.itemId, '技能目录本身为联接时仍须可扫描');
     const lskRead = collector.readContextInventoryItemById(lsk.itemId);
     assert.equal(lskRead.ok, true);
     assert.match(lskRead.content, /LINKED_OK_999/);
   }
 
-  const huge = inv.memoryFiles.find((m) => m.name === 'huge-rule.md');
+  const huge = inv.memoryFiles.find(m => m.name === 'huge-rule.md');
   const hugeRes = collector.readContextInventoryItemById(huge.itemId);
   assert.equal(hugeRes.ok, true);
   assert.equal(hugeRes.truncated, true);
@@ -245,28 +178,16 @@ test('上下文跳转-标准版 IPC 与插件版 live-host 路由返回一致且
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ctx-jump-ipc-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const fx = createFakeEnvFixture(root);
-  const inv = collector.collectContextEnvInventory({
-    force: true,
-    geminiRoot: fx.geminiRoot,
-    agentsRoot: fx.agentsRoot
-  });
-  const targetItem = inv.memoryFiles.find((m) => m.name === 'AGENTS.md' && m.scope === 'user');
+  const inv = collector.collectContextEnvInventory({ force: true, geminiRoot: fx.geminiRoot, agentsRoot: fx.agentsRoot });
+  const targetItem = inv.memoryFiles.find(m => m.name === 'AGENTS.md' && m.scope === 'user');
   assert.ok(targetItem?.itemId);
 
   const ipcHandlers = new Map();
-  meterMain.registerMeterIpcHandlers({
-    handle(ch, fn) {
-      ipcHandlers.set(ch, fn);
-    }
-  });
+  meterMain.registerMeterIpcHandlers({ handle(ch, fn) { ipcHandlers.set(ch, fn); } });
   const readIpc = ipcHandlers.get('context-meter:read-context-item');
   const revealIpc = ipcHandlers.get('context-meter:reveal-context-item');
   assert.equal(typeof readIpc, 'function', '标准版必须注册 context-meter:read-context-item IPC');
-  assert.equal(
-    typeof revealIpc,
-    'function',
-    '标准版必须注册 context-meter:reveal-context-item IPC'
-  );
+  assert.equal(typeof revealIpc, 'function', '标准版必须注册 context-meter:reveal-context-item IPC');
 
   const secret = 'ctx-jump-test-secret';
   const origin = 'http://127.0.0.1:43210';
@@ -275,46 +196,31 @@ test('上下文跳转-标准版 IPC 与插件版 live-host 路由返回一致且
     getAllowedOrigins: () => new Set([origin])
   });
   const srv = http.createServer(handler);
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  t.after(
-    () =>
-      new Promise((r) => {
-        srv.close(() => r());
-        srv.closeAllConnections?.();
-      })
-  );
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise(r => { srv.close(() => r()); srv.closeAllConnections?.(); }));
   const port = srv.address().port;
 
-  const postLive = (route, body) =>
-    new Promise((resolve, reject) => {
-      const raw = JSON.stringify(body);
-      const req = http.request(
-        {
-          hostname: '127.0.0.1',
-          port,
-          path: route,
-          method: 'POST',
-          headers: {
-            Origin: origin,
-            'Content-Type': 'application/json',
-            'X-AG-Context-Token': secret,
-            'Content-Length': Buffer.byteLength(raw)
-          }
-        },
-        (res) => {
-          const chunks = [];
-          res.on('data', (c) => chunks.push(c));
-          res.on('end', () =>
-            resolve({
-              status: res.statusCode,
-              json: JSON.parse(Buffer.concat(chunks).toString('utf8'))
-            })
-          );
-        }
-      );
-      req.on('error', reject);
-      req.end(raw);
+  const postLive = (route, body) => new Promise((resolve, reject) => {
+    const raw = JSON.stringify(body);
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: route,
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-AG-Context-Token': secret,
+        'Content-Length': Buffer.byteLength(raw)
+      }
+    }, (res) => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
     });
+    req.on('error', reject);
+    req.end(raw);
+  });
 
   const logged = [];
   const origLog = console.log;
@@ -345,75 +251,33 @@ test('上下文跳转-标准版 IPC 与插件版 live-host 路由返回一致且
     console.warn = origWarn;
     console.error = origErr;
   }
-  assert.equal(
-    logged.some((line) => line.includes('USER_ONLY_MARKER_111')),
-    false,
-    '文件内容绝不可写入日志'
-  );
+  assert.equal(logged.some(line => line.includes('USER_ONLY_MARKER_111')), false, '文件内容绝不可写入日志');
 });
 
 test('上下文跳转-前端交互: 无目标不可点、HTML不执行、键盘触发、定时刷新保留、快速连点与切会话重置、20语种完整', async () => {
   const envInventory = {
     memoryFiles: [
       { itemId: 'id_mem_user', name: 'AGENTS.md', scope: 'user', bytes: 120, estimatedTokens: 30 },
-      {
-        itemId: 'id_mem_plugin',
-        name: 'AGENTS.md',
-        scope: 'plugin:demo',
-        bytes: 200,
-        estimatedTokens: 50
-      }
+      { itemId: 'id_mem_plugin', name: 'AGENTS.md', scope: 'plugin:demo', bytes: 200, estimatedTokens: 50 }
     ],
-    skills: [{ itemId: 'id_skill_1', name: 'frontend-design', scope: 'agents' }],
+    skills: [
+      { itemId: 'id_skill_1', name: 'frontend-design', scope: 'agents' }
+    ],
     mcpInstructions: [
-      {
-        itemId: 'id_mcp_ins_1',
-        server: 'figma_figma',
-        name: 'figma_figma/instructions.md',
-        bytes: 300,
-        estimatedTokens: 75
-      }
+      { itemId: 'id_mcp_ins_1', server: 'figma_figma', name: 'figma_figma/instructions.md', bytes: 300, estimatedTokens: 75 }
     ],
     mcpTools: [
-      {
-        itemId: 'id_mcp_tool_loaded',
-        server: 'figma_figma',
-        tool: 'whoami',
-        fullName: 'mcp_figma_figma_whoami',
-        bytes: 400,
-        estimatedTokens: 100
-      },
-      {
-        itemId: 'id_mcp_tool_deferred',
-        server: 'figma_figma',
-        tool: 'get_metadata',
-        fullName: 'mcp_figma_figma_get_metadata',
-        bytes: 500,
-        estimatedTokens: 125
-      }
+      { itemId: 'id_mcp_tool_loaded', server: 'figma_figma', tool: 'whoami', fullName: 'mcp_figma_figma_whoami', bytes: 400, estimatedTokens: 100 },
+      { itemId: 'id_mcp_tool_deferred', server: 'figma_figma', tool: 'get_metadata', fullName: 'mcp_figma_figma_get_metadata', bytes: 500, estimatedTokens: 125 }
     ],
     skillsCount: 1
   };
   const dbContext = {
     totalTokens: 10000,
     groups: [
-      {
-        label: 'Chat Messages',
-        tokens: 5000,
-        children: [
-          { label: 'User', tokens: 2000 },
-          { label: 'Assistant', tokens: 3000 }
-        ]
-      },
+      { label: 'Chat Messages', tokens: 5000, children: [{ label: 'User', tokens: 2000 }, { label: 'Assistant', tokens: 3000 }] },
       { label: 'Tool Results', tokens: 2500, children: [] },
-      {
-        label: 'Tools',
-        tokens: 1000,
-        children: [
-          { label: 'mcp_figma_figma_whoami', tokens: 100 },
-          { label: 'read_file', tokens: 900 }
-        ]
-      },
+      { label: 'Tools', tokens: 1000, children: [{ label: 'mcp_figma_figma_whoami', tokens: 100 }, { label: 'read_file', tokens: 900 }] },
       { label: 'Mcp Tools', tokens: 300, children: [{ label: 'mcp_servers', tokens: 300 }] },
       { label: 'Rules', tokens: 600, children: [] },
       { label: 'Skills', tokens: 600, children: [] }
@@ -428,37 +292,19 @@ test('上下文跳转-前端交互: 无目标不可点、HTML不执行、键盘�
     lang: 'zh-CN'
   });
 
-  const msgRow = model.rows.find((r) => r.key === 'messages');
-  assert.ok(
-    msgRow && msgRow.children.every((ch) => !ch.itemId),
-    '用户/助手消息汇总数字绝不可分配 itemId'
-  );
-  const sysToolsRow = model.rows.find((r) => r.key === 'systemTools');
-  assert.ok(
-    sysToolsRow && sysToolsRow.children.every((ch) => !ch.itemId),
-    '内置系统工具无唯一定义文件，不可分配 itemId'
-  );
-  const memRow = model.rows.find((r) => r.key === 'memoryFiles');
-  assert.deepEqual(
-    memRow.children.map((c) => c.itemId),
-    ['id_mem_user', 'id_mem_plugin']
-  );
-  const skillRow = model.rows.find((r) => r.key === 'skills');
-  assert.deepEqual(
-    skillRow.children.map((c) => c.itemId),
-    ['id_skill_1']
-  );
-  const insRow = model.rows.find((r) => r.key === 'mcpInstructions');
-  assert.deepEqual(
-    insRow.children.map((c) => c.itemId),
-    ['id_mcp_ins_1']
-  );
-  const mcpRow = model.rows.find((r) => r.key === 'mcpTools');
-  assert.deepEqual(
-    mcpRow.children.map((c) => c.itemId),
-    ['id_mcp_tool_loaded']
-  );
-  const invDeferred = model.inventoryLists.find((i) => i.key === 'deferred_mcp');
+  const msgRow = model.rows.find(r => r.key === 'messages');
+  assert.ok(msgRow && msgRow.children.every(ch => !ch.itemId), '用户/助手消息汇总数字绝不可分配 itemId');
+  const sysToolsRow = model.rows.find(r => r.key === 'systemTools');
+  assert.ok(sysToolsRow && sysToolsRow.children.every(ch => !ch.itemId), '内置系统工具无唯一定义文件，不可分配 itemId');
+  const memRow = model.rows.find(r => r.key === 'memoryFiles');
+  assert.deepEqual(memRow.children.map(c => c.itemId), ['id_mem_user', 'id_mem_plugin']);
+  const skillRow = model.rows.find(r => r.key === 'skills');
+  assert.deepEqual(skillRow.children.map(c => c.itemId), ['id_skill_1']);
+  const insRow = model.rows.find(r => r.key === 'mcpInstructions');
+  assert.deepEqual(insRow.children.map(c => c.itemId), ['id_mcp_ins_1']);
+  const mcpRow = model.rows.find(r => r.key === 'mcpTools');
+  assert.deepEqual(mcpRow.children.map(c => c.itemId), ['id_mcp_tool_loaded']);
+  const invDeferred = model.inventoryLists.find(i => i.key === 'deferred_mcp');
   assert.equal(invDeferred.items[0].itemId, 'id_mcp_tool_deferred');
 
   const requiredKeys = [
@@ -477,61 +323,30 @@ test('上下文跳转-前端交互: 无目标不可点、HTML不执行、键盘�
     }
   }
   const localesDir = path.join(__dirname, '..', 'src', 'renderer', 'locales');
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter(f => f.endsWith('.json')).sort()) {
     const dict = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
     for (const k of requiredKeys) {
       assert.ok(dict[`compactRightPane.${k}`], `${lf} 必须包含 compactRightPane.${k}`);
     }
   }
 
-  assert.equal(
-    typeof compactPane.createContextFileViewerController,
-    'function',
-    'compact-right-pane 必须导出 createContextFileViewerController'
-  );
+  assert.equal(typeof compactPane.createContextFileViewerController, 'function',
+    'compact-right-pane 必须导出 createContextFileViewerController');
   let resolveA, resolveB;
   const openCalls = [];
   const ctrl = compactPane.createContextFileViewerController({
-    readContextItem: (itemId) =>
-      new Promise((resolve) => {
-        openCalls.push(itemId);
-        if (itemId === 'id_mem_user') resolveA = resolve;
-        else resolveB = resolve;
-      })
+    readContextItem: (itemId) => new Promise((resolve) => {
+      openCalls.push(itemId);
+      if (itemId === 'id_mem_user') resolveA = resolve;
+      else resolveB = resolve;
+    })
   });
 
-  const pA = ctrl.open({
-    itemId: 'id_mem_user',
-    label: 'A.md',
-    sessionId: 'sess-A',
-    scrollTop: 120
-  });
-  const pB = ctrl.open({
-    itemId: 'id_mem_plugin',
-    label: 'B.md',
-    sessionId: 'sess-A',
-    scrollTop: 120
-  });
-  resolveB({
-    ok: true,
-    itemId: 'id_mem_plugin',
-    name: 'B.md',
-    ext: '.md',
-    content: '<script>alert(1)</script>FINAL_B',
-    truncated: false
-  });
+  const pA = ctrl.open({ itemId: 'id_mem_user', label: 'A.md', sessionId: 'sess-A', scrollTop: 120 });
+  const pB = ctrl.open({ itemId: 'id_mem_plugin', label: 'B.md', sessionId: 'sess-A', scrollTop: 120 });
+  resolveB({ ok: true, itemId: 'id_mem_plugin', name: 'B.md', ext: '.md', content: '<script>alert(1)</script>FINAL_B', truncated: false });
   await pB;
-  resolveA({
-    ok: true,
-    itemId: 'id_mem_user',
-    name: 'A.md',
-    ext: '.md',
-    content: 'STALE_A',
-    truncated: false
-  });
+  resolveA({ ok: true, itemId: 'id_mem_user', name: 'A.md', ext: '.md', content: 'STALE_A', truncated: false });
   await pA;
   assert.equal(ctrl.getState().itemId, 'id_mem_plugin');
   assert.match(ctrl.getState().data.content, /FINAL_B/);
@@ -561,7 +376,7 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
       children: [],
       childNodes: [],
       classList: {
-        add: (...cs) => cs.forEach((c) => classes.add(c)),
+        add: (...cs) => cs.forEach(c => classes.add(c)),
         contains: (c) => classes.has(c)
       },
       setAttribute: (k, v) => attrs.set(k, String(v)),
@@ -576,7 +391,7 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
         listeners.get(type).push(fn);
       },
       dispatchEvent: (ev) => {
-        for (const fn of listeners.get(ev.type) || []) fn(ev);
+        for (const fn of (listeners.get(ev.type) || [])) fn(ev);
       }
     };
     createdElements.push(el);
@@ -589,8 +404,7 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
 
   let backCalls = 0;
   let revealCalls = 0;
-  const xssPayload =
-    '<script>window.__XSS=1</script><img src=x onerror="window.__XSS=2"><svg onload="window.__XSS=3">';
+  const xssPayload = '<script>window.__XSS=1</script><img src=x onerror="window.__XSS=2"><svg onload="window.__XSS=3">';
   const viewerEl = compactPane.renderContextFileViewerDom(
     fakeDoc,
     {
@@ -598,58 +412,27 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
       label: 'xss-test.md',
       meta: 'user',
       status: 'ready',
-      data: {
-        ok: true,
-        ext: '.md',
-        content: xssPayload,
-        truncated: true,
-        totalBytes: 2 * 1024 * 1024
-      }
+      data: { ok: true, ext: '.md', content: xssPayload, truncated: true, totalBytes: 2 * 1024 * 1024 }
     },
     compactPane.getCopy('ar'),
     'ar',
-    {
-      onBack: () => {
-        backCalls++;
-      },
-      onReveal: () => {
-        revealCalls++;
-      }
-    }
+    { onBack: () => { backCalls++; }, onReveal: () => { revealCalls++; } }
   );
 
   assert.equal(viewerEl.getAttribute('dir'), 'rtl');
   assert.equal(viewerEl.getAttribute('data-ag-ws-owned'), 'true');
 
-  assert.equal(
-    createdElements.some((e) => ['SCRIPT', 'IMG', 'SVG', 'IFRAME'].includes(e.tagName)),
-    false,
-    '绝不可把文件内容解析为可执行 HTML 标签'
-  );
-  const preEl = createdElements.find((e) => e.tagName === 'PRE');
-  assert.ok(
-    preEl && preEl.childNodes.some((n) => n.nodeType === 3 && n.textContent.includes('<script>')),
-    '原始内容必须以纯文本节点安全展示'
-  );
+  assert.equal(createdElements.some(e => ['SCRIPT', 'IMG', 'SVG', 'IFRAME'].includes(e.tagName)), false, '绝不可把文件内容解析为可执行 HTML 标签');
+  const preEl = createdElements.find(e => e.tagName === 'PRE');
+  assert.ok(preEl && preEl.childNodes.some(n => n.nodeType === 3 && n.textContent.includes('<script>')), '原始内容必须以纯文本节点安全展示');
 
-  const truncEl = createdElements.find(
-    (e) => e.getAttribute('data-testid') === 'ag-compact-file-viewer-truncated'
-  );
+  const truncEl = createdElements.find(e => e.getAttribute('data-testid') === 'ag-compact-file-viewer-truncated');
   assert.ok(truncEl && truncEl.textContent.includes('1 MB'));
-  const backBtn = createdElements.find(
-    (e) => e.getAttribute('data-testid') === 'ag-compact-file-viewer-back'
-  );
-  const revealBtn = createdElements.find(
-    (e) => e.getAttribute('data-testid') === 'ag-compact-file-viewer-reveal'
-  );
+  const backBtn = createdElements.find(e => e.getAttribute('data-testid') === 'ag-compact-file-viewer-back');
+  const revealBtn = createdElements.find(e => e.getAttribute('data-testid') === 'ag-compact-file-viewer-reveal');
   backBtn.dispatchEvent({ type: 'click', stopPropagation: () => {} });
   revealBtn.dispatchEvent({ type: 'click', stopPropagation: () => {} });
-  viewerEl.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    preventDefault: () => {},
-    stopPropagation: () => {}
-  });
+  viewerEl.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault: () => {}, stopPropagation: () => {} });
   assert.equal(backCalls, 2);
   assert.equal(revealCalls, 1);
 
@@ -659,11 +442,7 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
     n.style = {};
     n.querySelector = () => null;
     n.querySelectorAll = () => [];
-    n.replaceChildren = (...kids) => {
-      n.children = [];
-      n.childNodes = [];
-      kids.forEach((k) => n.appendChild(k));
-    };
+    n.replaceChildren = (...kids) => { n.children = []; n.childNodes = []; kids.forEach(k => n.appendChild(k)); };
     n.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 200 });
     popNodes.push(n);
     return n;
@@ -684,27 +463,12 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
     dbContext: {
       totalTokens: 5000,
       groups: [
-        {
-          label: 'Chat Messages',
-          tokens: 4000,
-          children: [
-            { label: 'User', tokens: 2000 },
-            { label: 'Assistant', tokens: 2000 }
-          ]
-        },
+        { label: 'Chat Messages', tokens: 4000, children: [{ label: 'User', tokens: 2000 }, { label: 'Assistant', tokens: 2000 }] },
         { label: 'Rules', tokens: 1000, children: [] }
       ]
     },
     envInventory: {
-      memoryFiles: [
-        {
-          itemId: 'ctxfile_1111222233334444',
-          name: 'elvis-rule.md',
-          scope: 'user',
-          bytes: 800,
-          estimatedTokens: 200
-        }
-      ]
+      memoryFiles: [{ itemId: 'ctxfile_1111222233334444', name: 'elvis-rule.md', scope: 'user', bytes: 800, estimatedTokens: 200 }]
     },
     lang: 'zh-CN'
   });
@@ -715,31 +479,14 @@ test('上下文跳转-DOM 安全与交互: HTML 内容绝不解析执行、键�
     onOpenContextItem: (item) => openedFromPopover.push(item)
   });
 
-  const clickableSubrows = popNodes.filter(
-    (n) => n.className === 'ag-cp-subrow' && n.classList.contains('is-clickable')
-  );
-  const nonClickableSubrows = popNodes.filter(
-    (n) => n.className === 'ag-cp-subrow' && !n.classList.contains('is-clickable')
-  );
+  const clickableSubrows = popNodes.filter(n => n.className === 'ag-cp-subrow' && n.classList.contains('is-clickable'));
+  const nonClickableSubrows = popNodes.filter(n => n.className === 'ag-cp-subrow' && !n.classList.contains('is-clickable'));
   assert.equal(clickableSubrows.length, 1, '浮层中只有具备真实 itemId 的记忆文件应可点');
   assert.ok(nonClickableSubrows.length >= 2, '浮层中用户/助手消息汇总行必须不可点');
-  assert.ok(
-    nonClickableSubrows.every((n) => n.tabIndex === -1 && n.getAttribute('role') === null),
-    '不可点项不得设 tabIndex 或 role=button'
-  );
+  assert.ok(nonClickableSubrows.every(n => n.tabIndex === -1 && n.getAttribute('role') === null), '不可点项不得设 tabIndex 或 role=button');
 
-  clickableSubrows[0].dispatchEvent({
-    type: 'keydown',
-    key: 'Enter',
-    preventDefault: () => {},
-    stopPropagation: () => {}
-  });
-  clickableSubrows[0].dispatchEvent({
-    type: 'keydown',
-    key: ' ',
-    preventDefault: () => {},
-    stopPropagation: () => {}
-  });
+  clickableSubrows[0].dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault: () => {}, stopPropagation: () => {} });
+  clickableSubrows[0].dispatchEvent({ type: 'keydown', key: ' ', preventDefault: () => {}, stopPropagation: () => {} });
   assert.equal(openedFromPopover.length, 2);
   assert.equal(openedFromPopover[0].itemId, 'ctxfile_1111222233334444');
 });
@@ -750,27 +497,19 @@ test('上下文跳转-无主分类行时仍展示本机 MCP 说明清单', () =>
     theme: 'dark',
     dbContext: {
       totalTokens: 50000,
-      groups: [{ label: 'Chat Messages', tokens: 48000, children: [] }]
+      groups: [
+        { label: 'Chat Messages', tokens: 48000, children: [] }
+      ]
     },
     envInventory: {
       memoryFiles: [{ itemId: 'id_mem_1', name: 'AGENTS.md', scope: 'user', estimatedTokens: 100 }],
       skills: [],
-      mcpInstructions: [
-        {
-          itemId: 'id_ins_1',
-          server: 'figma_figma',
-          name: 'figma_figma/instructions.md',
-          estimatedTokens: 800
-        }
-      ],
+      mcpInstructions: [{ itemId: 'id_ins_1', server: 'figma_figma', name: 'figma_figma/instructions.md', estimatedTokens: 800 }],
       mcpTools: []
     }
   });
-  const insInv = model.inventoryLists.find((g) => g.key === 'mcp_instructions');
-  assert.ok(
-    insInv,
-    '当主分类无 MCP 说明行但本机有 MCP 说明文件时，应在清单中展示 mcp_instructions'
-  );
+  const insInv = model.inventoryLists.find(g => g.key === 'mcp_instructions');
+  assert.ok(insInv, '当主分类无 MCP 说明行但本机有 MCP 说明文件时，应在清单中展示 mcp_instructions');
   assert.equal(insInv.count, 1);
   assert.equal(insInv.items[0].itemId, 'id_ins_1');
 });
@@ -815,11 +554,7 @@ test('会话文件受控预览: 追踪文本文件可读、大文件256KB截断�
   assert.equal(outRes.errorCode, 'untracked_session_file');
 
   const ipcHandlers = new Map();
-  meterMain.registerMeterIpcHandlers({
-    handle(ch, fn) {
-      ipcHandlers.set(ch, fn);
-    }
-  });
+  meterMain.registerMeterIpcHandlers({ handle(ch, fn) { ipcHandlers.set(ch, fn); } });
   const readSessIpc = ipcHandlers.get('context-meter:read-session-file');
   assert.equal(typeof readSessIpc, 'function');
 
@@ -827,46 +562,31 @@ test('会话文件受控预览: 追踪文本文件可读、大文件256KB截断�
   const origin = 'http://127.0.0.1:43211';
   const handler = createLiveRequestHandler({ secret, getAllowedOrigins: () => new Set([origin]) });
   const srv = http.createServer(handler);
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  t.after(
-    () =>
-      new Promise((r) => {
-        srv.close(() => r());
-        srv.closeAllConnections?.();
-      })
-  );
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise(r => { srv.close(() => r()); srv.closeAllConnections?.(); }));
   const port = srv.address().port;
 
-  const postLive = (route, body) =>
-    new Promise((resolve, reject) => {
-      const raw = JSON.stringify(body);
-      const req = http.request(
-        {
-          hostname: '127.0.0.1',
-          port,
-          path: route,
-          method: 'POST',
-          headers: {
-            Origin: origin,
-            'Content-Type': 'application/json',
-            'X-AG-Context-Token': secret,
-            'Content-Length': Buffer.byteLength(raw)
-          }
-        },
-        (res) => {
-          const chunks = [];
-          res.on('data', (c) => chunks.push(c));
-          res.on('end', () =>
-            resolve({
-              status: res.statusCode,
-              json: JSON.parse(Buffer.concat(chunks).toString('utf8'))
-            })
-          );
-        }
-      );
-      req.on('error', reject);
-      req.end(raw);
+  const postLive = (route, body) => new Promise((resolve, reject) => {
+    const raw = JSON.stringify(body);
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: route,
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-AG-Context-Token': secret,
+        'Content-Length': Buffer.byteLength(raw)
+      }
+    }, (res) => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
     });
+    req.on('error', reject);
+    req.end(raw);
+  });
 
   const mockLocalEvent = {
     senderFrame: { url: 'http://127.0.0.1:43211/c/test-session' },
@@ -904,111 +624,51 @@ test('Issue #292: 补齐全局 GEMINI.md、严格过滤 config.json 已禁用插
 
   const geminiMdPath = path.join(geminiRoot, 'GEMINI.md');
   fs.writeFileSync(geminiMdPath, '# Global Memory\nGLOBAL_GEMINI_MD_CONTENT_292\n', 'utf8');
-  fs.writeFileSync(
-    path.join(demoPluginRules, 'AGENTS.md'),
-    '# Disabled Plugin Rule\nSHOULD_SKIP_DEMO\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(boolOffPluginRules, 'AGENTS.md'),
-    '# Bool Disabled Plugin Rule\nSHOULD_SKIP_BOOL\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(enabledPluginRules, 'AGENTS.md'),
-    '# Enabled Plugin Rule\nENABLED_PLUGIN_RULE\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(unlistedPluginRules, 'AGENTS.md'),
-    '# Unlisted Plugin Rule\nUNLISTED_PLUGIN_RULE\n',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(demoPluginRules, 'AGENTS.md'), '# Disabled Plugin Rule\nSHOULD_SKIP_DEMO\n', 'utf8');
+  fs.writeFileSync(path.join(boolOffPluginRules, 'AGENTS.md'), '# Bool Disabled Plugin Rule\nSHOULD_SKIP_BOOL\n', 'utf8');
+  fs.writeFileSync(path.join(enabledPluginRules, 'AGENTS.md'), '# Enabled Plugin Rule\nENABLED_PLUGIN_RULE\n', 'utf8');
+  fs.writeFileSync(path.join(unlistedPluginRules, 'AGENTS.md'), '# Unlisted Plugin Rule\nUNLISTED_PLUGIN_RULE\n', 'utf8');
 
   const configPath = path.join(configDir, 'config.json');
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify(
-      {
-        plugins: {
-          'demo-plugin': { enabled: false },
-          'bool-off-plugin': false,
-          'enabled-plugin': { enabled: true }
-        }
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+  fs.writeFileSync(configPath, JSON.stringify({
+    plugins: {
+      'demo-plugin': { enabled: false },
+      'bool-off-plugin': false,
+      'enabled-plugin': { enabled: true }
+    }
+  }, null, 2), 'utf8');
 
   const inv1 = collector.collectContextEnvInventory({ agDir });
-  const geminiItem = inv1.memoryFiles.find((m) => m.name === 'GEMINI.md' && m.scope === 'user');
+  const geminiItem = inv1.memoryFiles.find(m => m.name === 'GEMINI.md' && m.scope === 'user');
   assert.ok(geminiItem && geminiItem.itemId, '必须包含全局 ~/.gemini/GEMINI.md');
   const readGemini = collector.readContextInventoryItemById(geminiItem.itemId);
   assert.equal(readGemini.ok, true, 'readContextInventoryItemById 必须能正常读取 GEMINI.md');
   assert.match(readGemini.content, /GLOBAL_GEMINI_MD_CONTENT_292/);
 
-  assert.equal(
-    inv1.memoryFiles.some((m) => m.scope === 'plugin:demo-plugin'),
-    false,
-    'enabled: false 插件绝不可出现在 memoryFiles'
-  );
-  assert.equal(
-    inv1.memoryFiles.some((m) => m.scope === 'plugin:bool-off-plugin'),
-    false,
-    '布尔值 false 插件绝不可出现在 memoryFiles'
-  );
-  assert.equal(
-    inv1.memoryFiles.some((m) => m.scope === 'plugin:enabled-plugin'),
-    true,
-    'enabled: true 插件必须保留'
-  );
-  assert.equal(
-    inv1.memoryFiles.some((m) => m.scope === 'plugin:unlisted-plugin'),
-    true,
-    'config.json 未记录的默认插件必须保留'
-  );
+  assert.equal(inv1.memoryFiles.some(m => m.scope === 'plugin:demo-plugin'), false, 'enabled: false 插件绝不可出现在 memoryFiles');
+  assert.equal(inv1.memoryFiles.some(m => m.scope === 'plugin:bool-off-plugin'), false, '布尔值 false 插件绝不可出现在 memoryFiles');
+  assert.equal(inv1.memoryFiles.some(m => m.scope === 'plugin:enabled-plugin'), true, 'enabled: true 插件必须保留');
+  assert.equal(inv1.memoryFiles.some(m => m.scope === 'plugin:unlisted-plugin'), true, 'config.json 未记录的默认插件必须保留');
 
   const invCached = collector.collectContextEnvInventory({ agDir });
   assert.equal(invCached, inv1, '配置与 GEMINI.md 未变更时应命中 TTL 缓存');
 
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify(
-      {
-        plugins: {
-          'demo-plugin': { enabled: false },
-          'bool-off-plugin': false,
-          'enabled-plugin': { enabled: false }
-        }
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+  fs.writeFileSync(configPath, JSON.stringify({
+    plugins: {
+      'demo-plugin': { enabled: false },
+      'bool-off-plugin': false,
+      'enabled-plugin': { enabled: false }
+    }
+  }, null, 2), 'utf8');
   const inv2 = collector.collectContextEnvInventory({ agDir });
   assert.notEqual(inv2, inv1, '修改 config.json 后无需 force 必须立即失效缓存');
-  assert.equal(
-    inv2.memoryFiles.some((m) => m.scope === 'plugin:enabled-plugin'),
-    false,
-    '动态禁用后的插件必须立即过滤掉'
-  );
-  assert.equal(
-    inv2.memoryFiles.some((m) => m.scope === 'plugin:unlisted-plugin'),
-    true,
-    '未禁用插件仍应保留'
-  );
+  assert.equal(inv2.memoryFiles.some(m => m.scope === 'plugin:enabled-plugin'), false, '动态禁用后的插件必须立即过滤掉');
+  assert.equal(inv2.memoryFiles.some(m => m.scope === 'plugin:unlisted-plugin'), true, '未禁用插件仍应保留');
 
-  fs.writeFileSync(
-    geminiMdPath,
-    '# Global Memory\nGLOBAL_GEMINI_MD_CONTENT_292\nEXTRA_UPDATED_LINE_FOR_FINGERPRINT\n',
-    'utf8'
-  );
+  fs.writeFileSync(geminiMdPath, '# Global Memory\nGLOBAL_GEMINI_MD_CONTENT_292\nEXTRA_UPDATED_LINE_FOR_FINGERPRINT\n', 'utf8');
   const inv3 = collector.collectContextEnvInventory({ agDir });
   assert.notEqual(inv3, inv2, '修改 GEMINI.md 后无需 force 必须立即失效缓存');
-  const updatedGemini = inv3.memoryFiles.find((m) => m.name === 'GEMINI.md' && m.scope === 'user');
+  const updatedGemini = inv3.memoryFiles.find(m => m.name === 'GEMINI.md' && m.scope === 'user');
   assert.ok(updatedGemini && updatedGemini.bytes > geminiItem.bytes);
 });
 
@@ -1049,18 +709,10 @@ test('Issue #292: 会话 .db 提取真实加载的 <RULE[...]> 明细、按权�
   };
 
   const rulesChild = Buffer.concat([encFieldBytes(1, 'user_rules'), encFieldVarint(3, 1001)]);
-  const rulesGroup = Buffer.concat([
-    encFieldBytes(1, 'Rules'),
-    encFieldVarint(4, 1001),
-    encFieldBytes(5, rulesChild)
-  ]);
+  const rulesGroup = Buffer.concat([encFieldBytes(1, 'Rules'), encFieldVarint(4, 1001), encFieldBytes(5, rulesChild)]);
   const chatGroup = Buffer.concat([encFieldBytes(1, 'Chat Messages'), encFieldVarint(4, 8999)]);
   const breakdown = Buffer.concat([encFieldBytes(1, rulesGroup), encFieldBytes(1, chatGroup)]);
-  const ctxMeta = Buffer.concat([
-    encFieldVarint(1, 10000),
-    encFieldVarint(4, 200000),
-    encFieldBytes(3, breakdown)
-  ]);
+  const ctxMeta = Buffer.concat([encFieldVarint(1, 10000), encFieldVarint(4, 200000), encFieldBytes(3, breakdown)]);
   const field9 = encFieldBytes(10, ctxMeta);
   const promptText = [
     `<RULE[user_global]>${'G'.repeat(500)}</RULE[user_global]>`,
@@ -1086,10 +738,7 @@ test('Issue #292: 会话 .db 提取真实加载的 <RULE[...]> 明细、按权�
   }
 
   const dbCtx = collector.readLatestDbContextForConversation(cascadeId, { geminiRoot });
-  assert.ok(
-    dbCtx && Array.isArray(dbCtx.loadedRules),
-    'readLatestDbContextForConversation 必须返回 loadedRules'
-  );
+  assert.ok(dbCtx && Array.isArray(dbCtx.loadedRules), 'readLatestDbContextForConversation 必须返回 loadedRules');
   assert.equal(dbCtx.loadedRules.length, 3);
   assert.equal(dbCtx.loadedRules[0].label, 'GEMINI.md');
   assert.equal(dbCtx.loadedRules[0].scope, 'user');
@@ -1100,10 +749,7 @@ test('Issue #292: 会话 .db 提取真实加载的 <RULE[...]> 明细、按权�
 
   const sumTok = dbCtx.loadedRules.reduce((s, r) => s + r.tokens, 0);
   assert.equal(sumTok, 1001, '分摊后的整数 tokens 之和必须精确等于 Rules 总 token 数');
-  assert.ok(
-    dbCtx.loadedRules[0].tokens > dbCtx.loadedRules[1].tokens &&
-      dbCtx.loadedRules[1].tokens > dbCtx.loadedRules[2].tokens
-  );
+  assert.ok(dbCtx.loadedRules[0].tokens > dbCtx.loadedRules[1].tokens && dbCtx.loadedRules[1].tokens > dbCtx.loadedRules[2].tokens);
 
   const rGlobal = collector.readContextInventoryItemById(dbCtx.loadedRules[0].itemId);
   const rWs = collector.readContextInventoryItemById(dbCtx.loadedRules[1].itemId);
@@ -1114,31 +760,15 @@ test('Issue #292: 会话 .db 提取真实加载的 <RULE[...]> 明细、按权�
 
   collector.collectContextEnvInventory({ force: true, geminiRoot });
   const rWsAfterRescan = collector.readContextInventoryItemById(dbCtx.loadedRules[1].itemId);
-  assert.equal(
-    rWsAfterRescan.ok,
-    true,
-    'contextEnvInventory 重扫后会话已加载工作区规则仍应可安全读取'
-  );
+  assert.equal(rWsAfterRescan.ok, true, 'contextEnvInventory 重扫后会话已加载工作区规则仍应可安全读取');
   assert.match(rWsAfterRescan.content, /DB_WORKSPACE_AGENTS_MARKER/);
 });
 
 test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRules > 本机扫描 local_scan）及 21 语文案校验', () => {
   const localEnvInventory = {
     memoryFiles: [
-      {
-        itemId: 'ctxfile_9999000011112222',
-        name: 'local-only.md',
-        scope: 'user',
-        bytes: 400,
-        estimatedTokens: 111
-      },
-      {
-        itemId: 'ctxfile_9999000011113333',
-        name: 'AGENTS.md',
-        scope: 'plugin:other',
-        bytes: 600,
-        estimatedTokens: 167
-      }
+      { itemId: 'ctxfile_9999000011112222', name: 'local-only.md', scope: 'user', bytes: 400, estimatedTokens: 111 },
+      { itemId: 'ctxfile_9999000011113333', name: 'AGENTS.md', scope: 'plugin:other', bytes: 600, estimatedTokens: 167 }
     ]
   };
 
@@ -1151,38 +781,17 @@ test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRul
       maxTokens: 100000,
       groups: [
         { label: 'Chat Messages', tokens: 3500, children: [] },
-        {
-          label: 'Rules',
-          tokens: 1500,
-          children: [
-            { label: 'host-rule-a.md', tokens: 900 },
-            { label: 'host-rule-b.md', tokens: 600 }
-          ]
-        }
+        { label: 'Rules', tokens: 1500, children: [{ label: 'host-rule-a.md', tokens: 900 }, { label: 'host-rule-b.md', tokens: 600 }] }
       ],
-      loadedRules: [
-        {
-          label: 'GEMINI.md',
-          scope: 'user',
-          tokens: 1500,
-          bytes: 5000,
-          itemId: 'ctxfile_aaaa1111bbbb2222'
-        }
-      ]
+      loadedRules: [{ label: 'GEMINI.md', scope: 'user', tokens: 1500, bytes: 5000, itemId: 'ctxfile_aaaa1111bbbb2222' }]
     },
     envInventory: localEnvInventory
   });
-  const mem1 = m1.rows.find((r) => r.key === 'memoryFiles');
+  const mem1 = m1.rows.find(r => r.key === 'memoryFiles');
   assert.equal(mem1.count, 2);
-  assert.deepEqual(
-    mem1.children.map((c) => c.label),
-    ['host-rule-a.md', 'host-rule-b.md']
-  );
-  assert.ok(mem1.children.every((c) => c.source === 'host_db'));
-  assert.equal(
-    mem1.children.some((c) => c.label === 'local-only.md'),
-    false
-  );
+  assert.deepEqual(mem1.children.map(c => c.label), ['host-rule-a.md', 'host-rule-b.md']);
+  assert.ok(mem1.children.every(c => c.source === 'host_db'));
+  assert.equal(mem1.children.some(c => c.label === 'local-only.md'), false);
 
   const m2 = compactPane.buildCompactContextModel({
     lang: 'zh-CN',
@@ -1196,37 +805,19 @@ test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRul
         { label: 'Rules', tokens: 1500, children: [{ label: 'user_rules', tokens: 1500 }] }
       ],
       loadedRules: [
-        {
-          label: 'GEMINI.md',
-          scope: 'user',
-          tokens: 1000,
-          bytes: 3200,
-          itemId: 'ctxfile_aaaa1111bbbb2222'
-        },
-        {
-          label: 'AGENTS.md',
-          scope: 'workspace',
-          tokens: 500,
-          bytes: 1600,
-          itemId: 'ctxfile_cccc3333dddd4444'
-        }
+        { label: 'GEMINI.md', scope: 'user', tokens: 1000, bytes: 3200, itemId: 'ctxfile_aaaa1111bbbb2222' },
+        { label: 'AGENTS.md', scope: 'workspace', tokens: 500, bytes: 1600, itemId: 'ctxfile_cccc3333dddd4444' }
       ]
     },
     envInventory: localEnvInventory
   });
-  const mem2 = m2.rows.find((r) => r.key === 'memoryFiles');
+  const mem2 = m2.rows.find(r => r.key === 'memoryFiles');
   assert.equal(mem2.count, 2);
-  assert.deepEqual(
-    mem2.children.map((c) => [c.label, c.meta, c.itemId, c.source]),
-    [
-      ['GEMINI.md', '', 'ctxfile_aaaa1111bbbb2222', 'host_db'],
-      ['AGENTS.md', 'workspace', 'ctxfile_cccc3333dddd4444', 'host_db']
-    ]
-  );
-  assert.equal(
-    mem2.children.some((c) => c.label === 'local-only.md'),
-    false
-  );
+  assert.deepEqual(mem2.children.map(c => [c.label, c.meta, c.itemId, c.source]), [
+    ['GEMINI.md', '', 'ctxfile_aaaa1111bbbb2222', 'host_db'],
+    ['AGENTS.md', 'workspace', 'ctxfile_cccc3333dddd4444', 'host_db']
+  ]);
+  assert.equal(mem2.children.some(c => c.label === 'local-only.md'), false);
 
   const m3 = compactPane.buildCompactContextModel({
     lang: 'zh-CN',
@@ -1242,13 +833,10 @@ test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRul
     },
     envInventory: localEnvInventory
   });
-  const mem3 = m3.rows.find((r) => r.key === 'memoryFiles');
+  const mem3 = m3.rows.find(r => r.key === 'memoryFiles');
   assert.equal(mem3.count, 2);
-  assert.ok(
-    mem3.children.every((c) => c.source === 'local_scan'),
-    '退回本机扫描时子项 source 必须为 local_scan'
-  );
-  const invMem = m3.inventoryLists.find((i) => i.key === 'memory_files');
+  assert.ok(mem3.children.every(c => c.source === 'local_scan'), '退回本机扫描时子项 source 必须为 local_scan');
+  const invMem = m3.inventoryLists.find(i => i.key === 'memory_files');
   assert.ok(invMem && invMem.source === 'local_scan' && invMem.label === '记忆文件 · 本机扫描');
 
   const popNodes = [];
@@ -1264,10 +852,7 @@ test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRul
       tabIndex: -1,
       children: [],
       childNodes: [],
-      classList: {
-        add: (...cs) => cs.forEach((c) => classes.add(c)),
-        contains: (c) => classes.has(c)
-      },
+      classList: { add: (...cs) => cs.forEach(c => classes.add(c)), contains: (c) => classes.has(c) },
       setAttribute: (k, v) => attrs.set(k, String(v)),
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
       appendChild: (ch) => {
@@ -1275,11 +860,7 @@ test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRul
         if (ch && ch.tagName) el.children.push(ch);
         return ch;
       },
-      replaceChildren: (...kids) => {
-        el.children = [];
-        el.childNodes = [];
-        kids.forEach((k) => el.appendChild(k));
-      },
+      replaceChildren: (...kids) => { el.children = []; el.childNodes = []; kids.forEach(k => el.appendChild(k)); },
       querySelector: () => null,
       querySelectorAll: () => [],
       addEventListener: () => {},
@@ -1307,46 +888,22 @@ test('Issue #292: compact-right-pane 3级优先级（宿主明细 > db loadedRul
     expandedSet: new Set(['memoryFiles']),
     preserveInitialExpanded: true
   });
-  const localScanSubrows = popNodes.filter(
-    (n) => n.className === 'ag-cp-subrow' && n.getAttribute('data-cp-item-source') === 'local_scan'
-  );
-  assert.equal(
-    localScanSubrows.length,
-    2,
-    '退回本机扫描时 2 个子行都应标记 data-cp-item-source=local_scan'
-  );
-  assert.ok(
-    localScanSubrows.every((n) => collectText(n).includes('本机扫描 · 未确认加载')),
-    '每个本机扫描子项必须明确渲染「本机扫描 · 未确认加载」'
-  );
+  const localScanSubrows = popNodes.filter(n => n.className === 'ag-cp-subrow' && n.getAttribute('data-cp-item-source') === 'local_scan');
+  assert.equal(localScanSubrows.length, 2, '退回本机扫描时 2 个子行都应标记 data-cp-item-source=local_scan');
+  assert.ok(localScanSubrows.every(n => collectText(n).includes('本机扫描 · 未确认加载')), '每个本机扫描子项必须明确渲染「本机扫描 · 未确认加载」');
 
   for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     const dVal = compactPane.COMPACT_I18N[lang].detailSourceLocalScan;
     const iVal = compactPane.COMPACT_I18N[lang].invMemoryFiles;
-    assert.ok(
-      dVal && !/[()（）]/.test(dVal),
-      `COMPACT_I18N[${lang}].detailSourceLocalScan 必须存在且不含圆括号`
-    );
-    assert.ok(
-      iVal && !/[()（）]/.test(iVal),
-      `COMPACT_I18N[${lang}].invMemoryFiles 必须存在且不含圆括号`
-    );
+    assert.ok(dVal && !/[()（）]/.test(dVal), `COMPACT_I18N[${lang}].detailSourceLocalScan 必须存在且不含圆括号`);
+    assert.ok(iVal && !/[()（）]/.test(iVal), `COMPACT_I18N[${lang}].invMemoryFiles 必须存在且不含圆括号`);
   }
   const localesDir = path.join(__dirname, '..', 'src', 'renderer', 'locales');
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter(f => f.endsWith('.json')).sort()) {
     const dict = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
     const dVal = dict['compactRightPane.detailSourceLocalScan'];
     const iVal = dict['compactRightPane.invMemoryFiles'];
-    assert.ok(
-      dVal && !/[()（）]/.test(dVal),
-      `${lf} 必须包含不含圆括号的 compactRightPane.detailSourceLocalScan`
-    );
-    assert.ok(
-      iVal && !/[()（）]/.test(iVal),
-      `${lf} 必须包含不含圆括号的 compactRightPane.invMemoryFiles`
-    );
+    assert.ok(dVal && !/[()（）]/.test(dVal), `${lf} 必须包含不含圆括号的 compactRightPane.detailSourceLocalScan`);
+    assert.ok(iVal && !/[()（）]/.test(iVal), `${lf} 必须包含不含圆括号的 compactRightPane.invMemoryFiles`);
   }
 });

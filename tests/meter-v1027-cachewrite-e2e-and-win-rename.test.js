@@ -74,24 +74,12 @@ test('Round 5-1: transcript.jsonl 写缓存(cache_creation_tokens)端到端贯�
     });
 
     assert.ok(history.costEstimate, 'history.costEstimate 应存在');
-    assert.equal(
-      Number(history.costEstimate.pricedCostUSD.toFixed(4)),
-      16.1,
-      '总 API 价值应精确等于 $16.10'
-    );
-    assert.equal(
-      Number((history.costEstimate.costBreakdown?.cacheCreationUSD || 0).toFixed(4)),
-      10.0,
-      '写缓存分项费用应精确等于 $10.00'
-    );
-    assert.equal(
-      history.costEstimate.byCategory?.cacheCreationTokens,
-      2_000_000,
-      '写缓存分项 Token 应精确等于 2,000,000'
-    );
+    assert.equal(Number(history.costEstimate.pricedCostUSD.toFixed(4)), 16.1, '总 API 价值应精确等于 $16.10');
+    assert.equal(Number((history.costEstimate.costBreakdown?.cacheCreationUSD || 0).toFixed(4)), 10.0, '写缓存分项费用应精确等于 $10.00');
+    assert.equal(history.costEstimate.byCategory?.cacheCreationTokens, 2_000_000, '写缓存分项 Token 应精确等于 2,000,000');
 
     assert.ok(Array.isArray(history.recentRequestLogs) && history.recentRequestLogs.length >= 1);
-    const reqRow = history.recentRequestLogs.find((r) => r.callId === 'resp_cw_e2e_001');
+    const reqRow = history.recentRequestLogs.find(r => r.callId === 'resp_cw_e2e_001');
     assert.ok(reqRow, 'recentRequestLogs 应包含目标请求');
     assert.equal(reqRow.cacheCreationInputTokens, 2_000_000);
     assert.equal(reqRow.totalTokens, 3_600_000);
@@ -103,7 +91,7 @@ test('Round 5-1: transcript.jsonl 写缓存(cache_creation_tokens)端到端贯�
     const attributedSum = Object.values(dayModels).reduce((s, r) => s + Number(r.total || 0), 0);
     assert.equal(attributedSum, 3_600_000, '模型明细总 Token 应精确等于 3,600,000');
 
-    const usageEvt = (history.recentModelUsage || []).find((u) => u.id === 'resp_cw_e2e_001');
+    const usageEvt = (history.recentModelUsage || []).find(u => u.id === 'resp_cw_e2e_001');
     assert.ok(usageEvt, 'recentModelUsage 应包含目标调用');
     assert.equal(usageEvt.cacheCreationInputTokens, 2_000_000);
     assert.equal(usageEvt.totalTokens, 3_600_000);
@@ -156,15 +144,11 @@ test('Round 5-2: safeWriteJsonSync 与 writeMapJsonStreamingSync 遇到 Windows 
         return fs.renameSync(src, dst);
       }
     };
-    const r1 = storage.safeWriteJsonSync(
-      jsonPath,
-      { v: 2 },
-      { fs: flakyFs1, renameRetryDelaysMs: [1, 2, 3] }
-    );
+    const r1 = storage.safeWriteJsonSync(jsonPath, { v: 2 }, { fs: flakyFs1, renameRetryDelaysMs: [1, 2, 3] });
     assert.equal(r1.ok, true);
     assert.equal(attempts1, 3);
     assert.deepEqual(JSON.parse(fs.readFileSync(jsonPath, 'utf8')), { v: 2 });
-    assert.equal(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')).length, 0);
+    assert.equal(fs.readdirSync(tmpDir).filter(f => f.endsWith('.tmp')).length, 0);
 
     const streamPath = path.join(tmpDir, 'ledger_stream.json');
     let attempts2 = 0;
@@ -203,17 +187,13 @@ test('Round 5-2: safeWriteJsonSync 与 writeMapJsonStreamingSync 遇到 Windows 
         throw err;
       }
     };
-    const r3 = storage.safeWriteJsonSync(
-      permPath,
-      { intact: false },
-      { fs: permBusyFs, renameRetryDelaysMs: [1, 1] }
-    );
+    const r3 = storage.safeWriteJsonSync(permPath, { intact: false }, { fs: permBusyFs, renameRetryDelaysMs: [1, 1] });
     assert.equal(r3.ok, false);
     assert.equal(r3.phase, 'rename');
     assert.equal(r3.code, 'EPERM');
     assert.equal(attempts3, 3, '应尝试初始 1 次 + 2 次退避重试');
     assert.deepEqual(JSON.parse(fs.readFileSync(permPath, 'utf8')), { intact: true });
-    assert.equal(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')).length, 0);
+    assert.equal(fs.readdirSync(tmpDir).filter(f => f.endsWith('.tmp')).length, 0);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -238,31 +218,26 @@ test('Round 5-3: recordModelCalls 同步账号分片账本遇到瞬态 EBUSY 自
         return fs.renameSync(src, dst);
       }
     };
-    const res = collector.recordModelCalls(
-      [
-        {
-          callId: 'call_part_retry_1',
-          cascadeId: '66666666-7777-8888-9999-000000000000',
-          stepIndex: 1,
-          model: 'claude-sonnet-5-5',
-          accountScopeKey: acctScope,
-          accountAttributionConfidence: 'exact_live',
-          inputTokens: 100_000,
-          cacheCreationInputTokens: 200_000,
-          outputTokens: 10_000,
-          totalTokens: 310_000,
-          created_at: '2026-12-14T12:00:00.000Z'
-        }
-      ],
-      { agDir: tmpDir, fs: flakyPartFs, disableSqlite: true }
-    );
+    const res = collector.recordModelCalls([{
+      callId: 'call_part_retry_1',
+      cascadeId: '66666666-7777-8888-9999-000000000000',
+      stepIndex: 1,
+      model: 'claude-sonnet-5-5',
+      accountScopeKey: acctScope,
+      accountAttributionConfidence: 'exact_live',
+      inputTokens: 100_000,
+      cacheCreationInputTokens: 200_000,
+      outputTokens: 10_000,
+      totalTokens: 310_000,
+      created_at: '2026-12-14T12:00:00.000Z'
+    }], { agDir: tmpDir, fs: flakyPartFs, disableSqlite: true });
 
     assert.equal(res.ok, true);
     assert.ok(partRenameTries >= 2, '账号分片写入应自动经历瞬态 EBUSY 重试后成功');
     const partDir = path.join(tmpDir, 'account_ledgers');
     const partFile = path.join(partDir, `${acctScope}.json`);
     assert.equal(fs.existsSync(partFile), true);
-    assert.equal(fs.readdirSync(partDir).filter((f) => f.endsWith('.tmp')).length, 0);
+    assert.equal(fs.readdirSync(partDir).filter(f => f.endsWith('.tmp')).length, 0);
     const partData = JSON.parse(fs.readFileSync(partFile, 'utf8'));
     assert.equal(partData.calls.call_part_retry_1.cacheCreationInputTokens, 200_000);
   } finally {

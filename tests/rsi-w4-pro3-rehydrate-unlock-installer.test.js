@@ -115,18 +115,16 @@ test('R4-05.1: scanTranscriptJsonlBounded 尾部扫描对齐完整行首时不�
 
   const filePath = path.join(tmpDir, 'transcript.jsonl');
   const prefixLine = JSON.stringify({ role: 'user', content: 'prefix-' + 'A'.repeat(200) }) + '\n';
-  const summaryLine =
-    JSON.stringify({
-      conversationId: 'conv-align-01',
-      role: 'compact_summary',
-      summary: '关键压缩摘要必须完整保留'
-    }) + '\n';
-  const tailUserLine =
-    JSON.stringify({
-      conversationId: 'conv-align-01',
-      role: 'user',
-      content: '继续下一步校验'
-    }) + '\n';
+  const summaryLine = JSON.stringify({
+    conversationId: 'conv-align-01',
+    role: 'compact_summary',
+    summary: '关键压缩摘要必须完整保留'
+  }) + '\n';
+  const tailUserLine = JSON.stringify({
+    conversationId: 'conv-align-01',
+    role: 'user',
+    content: '继续下一步校验'
+  }) + '\n';
 
   const fullBuf = Buffer.from(prefixLine + summaryLine + tailUserLine, 'utf8');
   fs.writeFileSync(filePath, fullBuf);
@@ -213,14 +211,7 @@ test('R4-05.3: extractRehydrateContextFromJsonl 完整支持数组 content block
   rehydrate.clearRehydrateCacheForTest();
 
   const filePath = path.join(tmpDir, 'structured.jsonl');
-  const deepNested = {
-    type: 'text',
-    content: {
-      content: {
-        content: { content: { content: { content: { content: { text: '超深层不应越界' } } } } }
-      }
-    }
-  };
+  const deepNested = { type: 'text', content: { content: { content: { content: { content: { content: { content: { text: '超深层不应越界' } } } } } } } };
   const hugeBlocks = Array.from({ length: 200 }, (_, idx) => ({
     type: 'text',
     text: `块${idx}-` + 'X'.repeat(20)
@@ -239,13 +230,18 @@ test('R4-05.3: extractRehydrateContextFromJsonl 完整支持数组 content block
     }),
     JSON.stringify({
       role: 'user',
-      parts: [{ text: 'Gemini 片段一' }, { text: 'Gemini 片段二' }]
+      parts: [
+        { text: 'Gemini 片段一' },
+        { text: 'Gemini 片段二' }
+      ]
     }),
     JSON.stringify({
       type: 'message',
       message: {
         role: 'user',
-        content: [{ type: 'text', text: { value: '嵌套消息数组值' } }]
+        content: [
+          { type: 'text', text: { value: '嵌套消息数组值' } }
+        ]
       }
     }),
     JSON.stringify({
@@ -280,14 +276,8 @@ test('R4-05.3: extractRehydrateContextFromJsonl 完整支持数组 content block
   assert.equal(ctx.recentUserPrompts[1], 'Gemini 片段一\nGemini 片段二');
   assert.equal(ctx.recentUserPrompts[2], '嵌套消息数组值');
   assert.equal(ctx.recentCheckpoints[0], '嵌套摘要第一句\n嵌套摘要第二句');
-  assert.equal(
-    ctx.recentUserPrompts.some((p) => p.includes('内部思维不应进入用户提示')),
-    false
-  );
-  assert.equal(
-    ctx.recentUserPrompts.some((p) => p.includes('超深层不应越界')),
-    false
-  );
+  assert.equal(ctx.recentUserPrompts.some((p) => p.includes('内部思维不应进入用户提示')), false);
+  assert.equal(ctx.recentUserPrompts.some((p) => p.includes('超深层不应越界')), false);
 
   const boundedPrompt = ctx.recentUserPrompts[ctx.recentUserPrompts.length - 1];
   assert.ok(boundedPrompt.startsWith('块0-'));
@@ -306,10 +296,7 @@ test('R4-06.1: saveManifest 与 saveGate3BSidecar 使用同目录 pid + randomBy
       manifestAttempts += 1;
       manifestTmpNames.push(path.basename(from));
       assert.equal(path.dirname(from), path.dirname(to));
-      assert.match(
-        path.basename(from),
-        new RegExp(`^\\.manifest\\.json\\.${process.pid}\\.[0-9a-f]{12}\\.tmp$`)
-      );
+      assert.match(path.basename(from), new RegExp(`^\\.manifest\\.json\\.${process.pid}\\.[0-9a-f]{12}\\.tmp$`));
       if (manifestAttempts <= 2) {
         const err = new Error('transient lock');
         err.code = manifestAttempts === 1 ? 'EBUSY' : 'EPERM';
@@ -320,10 +307,7 @@ test('R4-06.1: saveManifest 与 saveGate3BSidecar 使用同目录 pid + randomBy
   });
 
   assert.equal(manifestAttempts, 3);
-  assert.deepEqual(unlock.loadManifest(tmpDir), {
-    targetPath: 'C:\\demo\\ls.exe',
-    configuredMode: 'fixed'
-  });
+  assert.deepEqual(unlock.loadManifest(tmpDir), { targetPath: 'C:\\demo\\ls.exe', configuredMode: 'fixed' });
   assert.equal(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')).length, 0);
 
   if (process.platform !== 'win32') {
@@ -337,10 +321,7 @@ test('R4-06.1: saveManifest 与 saveGate3BSidecar 使用同目录 pid + randomBy
     renameSync: (from, to) => {
       sidecarAttempts += 1;
       assert.equal(path.dirname(from), path.dirname(to));
-      assert.match(
-        path.basename(from),
-        new RegExp(`^\\.gate3b\\.json\\.${process.pid}\\.[0-9a-f]{12}\\.tmp$`)
-      );
+      assert.match(path.basename(from), new RegExp(`^\\.gate3b\\.json\\.${process.pid}\\.[0-9a-f]{12}\\.tmp$`));
       if (sidecarAttempts === 1) {
         const err = new Error('transient access');
         err.code = 'EACCES';
@@ -366,10 +347,7 @@ test('R4-06.1: saveManifest 与 saveGate3BSidecar 使用同目录 pid + randomBy
     });
   }, /persistent busy/);
 
-  assert.deepEqual(unlock.loadManifest(tmpDir), {
-    targetPath: 'C:\\demo\\ls.exe',
-    configuredMode: 'fixed'
-  });
+  assert.deepEqual(unlock.loadManifest(tmpDir), { targetPath: 'C:\\demo\\ls.exe', configuredMode: 'fixed' });
   assert.equal(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')).length, 0);
 });
 
@@ -382,9 +360,7 @@ test('R4-06.2: atomicWriteBinaryAsync 并发写入具备随机熵不撞车，且
     fs.writeFileSync(tp, Buffer.from('init'));
   }
 
-  const writes = targets.map((tp, i) =>
-    unlock.atomicWriteBinaryAsync(tp, Buffer.from(`payload-${i}`), 'new')
-  );
+  const writes = targets.map((tp, i) => unlock.atomicWriteBinaryAsync(tp, Buffer.from(`payload-${i}`), 'new'));
   const results = await Promise.all(writes);
   for (let i = 0; i < targets.length; i += 1) {
     assert.equal(results[i].ok, true);
@@ -423,14 +399,7 @@ test('R4-06.3: sidecar 字节逆向还原成功后同步归位存量 manifest �
     fs.writeFileSync(binPath, origBuf);
 
     const applyRes = useAsync
-      ? await unlock.applyUnlockAsync({
-          targetPath: binPath,
-          backupDir,
-          mode: 'fixed',
-          limitTokens: 512000,
-          skipProcessCheck: true,
-          useWorker: false
-        })
+      ? await unlock.applyUnlockAsync({ targetPath: binPath, backupDir, mode: 'fixed', limitTokens: 512000, skipProcessCheck: true, useWorker: false })
       : unlock.applyUnlock({ targetPath: binPath, backupDir, mode: 'fixed', limitTokens: 512000 });
     assert.equal(applyRes.ok, true);
 
@@ -447,12 +416,7 @@ test('R4-06.3: sidecar 字节逆向还原成功后同步归位存量 manifest �
     unlock.saveManifest(mfBefore, backupDir);
 
     const restoreRes = useAsync
-      ? await unlock.restoreUnlockAsync({
-          targetPath: binPath,
-          backupDir,
-          skipProcessCheck: true,
-          useWorker: false
-        })
+      ? await unlock.restoreUnlockAsync({ targetPath: binPath, backupDir, skipProcessCheck: true, useWorker: false })
       : unlock.restoreUnlock({ targetPath: binPath, backupDir });
     assert.equal(restoreRes.ok, true);
     assert.equal(Buffer.compare(fs.readFileSync(binPath), origBuf), 0);

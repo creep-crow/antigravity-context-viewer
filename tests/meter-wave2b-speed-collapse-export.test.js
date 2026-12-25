@@ -24,9 +24,7 @@ function findBrowserExecutable() {
     '/usr/bin/chromium-browser'
   ].filter(Boolean);
   for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
+    try { if (fs.existsSync(p)) return p; } catch { }
   }
   return null;
 }
@@ -65,10 +63,7 @@ test('1. model-speed-compare: computeKDE 记忆化缓存命中、置换不变性
     AGModelSpeedCompare.computeKDE([10 + k, 20 + k, 35 + k], 0, 200, 32);
   }
   const statsAfterOverflow = AGModelSpeedCompare.getKdeCacheStats();
-  assert.ok(
-    statsAfterOverflow.size <= statsAfterOverflow.maxEntries,
-    'KDE 缓存必须严格受限于最大条目数'
-  );
+  assert.ok(statsAfterOverflow.size <= statsAfterOverflow.maxEntries, 'KDE 缓存必须严格受限于最大条目数');
 });
 
 test('2. model-speed-compare（Chromium 实测）: 擂台 KDE 缓存零重算、悬停零回流与隐藏/面板收起自动暂停竞速', async (t) => {
@@ -77,13 +72,7 @@ test('2. model-speed-compare（Chromium 实测）: 擂台 KDE 缓存零重算、
   const specs = [
     { name: 'Gemini 4 Neon (High)', key: 'gemini-4-neon', effort: 'High', tps: 185, ttft: 2.2 },
     { name: 'Gemini 4 Carbon (High)', key: 'gemini-4-carbon', effort: 'High', tps: 120, ttft: 1.0 },
-    {
-      name: 'Gemini 4 Helium (XHigh)',
-      key: 'gemini-4-helium',
-      effort: 'XHigh',
-      tps: 240,
-      ttft: 3.6
-    }
+    { name: 'Gemini 4 Helium (XHigh)', key: 'gemini-4-helium', effort: 'XHigh', tps: 240, ttft: 3.6 }
   ];
   let seq = 0;
   for (const sp of specs) {
@@ -101,9 +90,7 @@ test('2. model-speed-compare（Chromium 实测）: 擂台 KDE 缓存零重算、
         modelKey: sp.key,
         effort: sp.effort,
         date: `2026-12-${String(1 + (i % 10)).padStart(2, '0')}`,
-        timestamp: Date.parse(
-          `2026-12-${String(1 + (i % 10)).padStart(2, '0')}T10:${String(i).padStart(2, '0')}:00Z`
-        ),
+        timestamp: Date.parse(`2026-12-${String(1 + (i % 10)).padStart(2, '0')}T10:${String(i).padStart(2, '0')}:00Z`),
         inputTokens: 2000,
         outputTokens: outTok,
         responseTokens: outTok,
@@ -119,9 +106,7 @@ test('2. model-speed-compare（Chromium 实测）: 擂台 KDE 缓存零重算、
 
   await withChrome(async (c) => {
     const ev = (s) => c.eval(s);
-    await ev(
-      `AGModelSpeedCompare.clearKdeCache(); window.records=${JSON.stringify(records)}; mount(records); view('matrix');`
-    );
+    await ev(`AGModelSpeedCompare.clearKdeCache(); window.records=${JSON.stringify(records)}; mount(records); view('matrix');`);
     await pause(140);
 
     const hoverAndResizeSnap = await ev(`(() => {
@@ -150,25 +135,10 @@ test('2. model-speed-compare（Chromium 实测）: 擂台 KDE 缓存零重算、
       return { before, afterHover, afterResize, hoverRectReads };
     })()`);
 
-    assert.equal(
-      hoverAndResizeSnap.hoverRectReads,
-      1,
-      '连续 12 次悬停扫描只允许懒读 1 次 getBoundingClientRect，零高频回流'
-    );
-    assert.equal(
-      hoverAndResizeSnap.afterHover.misses,
-      hoverAndResizeSnap.before.misses,
-      '悬停扫描绝不重算 KDE'
-    );
-    assert.equal(
-      hoverAndResizeSnap.afterResize.misses,
-      hoverAndResizeSnap.before.misses,
-      '窗口缩放重绘时样本签名未变，KDE 必须零重算'
-    );
-    assert.ok(
-      hoverAndResizeSnap.afterResize.hits >= hoverAndResizeSnap.before.hits + 3,
-      '窗口缩放重绘 3 款模型 KDE 应全部命中缓存'
-    );
+    assert.equal(hoverAndResizeSnap.hoverRectReads, 1, '连续 12 次悬停扫描只允许懒读 1 次 getBoundingClientRect，零高频回流');
+    assert.equal(hoverAndResizeSnap.afterHover.misses, hoverAndResizeSnap.before.misses, '悬停扫描绝不重算 KDE');
+    assert.equal(hoverAndResizeSnap.afterResize.misses, hoverAndResizeSnap.before.misses, '窗口缩放重绘时样本签名未变，KDE 必须零重算');
+    assert.ok(hoverAndResizeSnap.afterResize.hits >= hoverAndResizeSnap.before.hits + 3, '窗口缩放重绘 3 款模型 KDE 应全部命中缓存');
 
     await ev(`view('crossover'); action('race');`);
     await pause(120);
@@ -200,18 +170,10 @@ test('2. model-speed-compare（Chromium 实测）: 擂台 KDE 缓存零重算、
       return { restarted, afterCollapse, afterDestroy };
     })()`);
     assert.equal(collapseAndDestroySnap.restarted, true);
-    assert.equal(
-      collapseAndDestroySnap.afterCollapse.wfRaceRunning,
-      false,
-      '面板收起时必须自动暂停竞速播放'
-    );
+    assert.equal(collapseAndDestroySnap.afterCollapse.wfRaceRunning, false, '面板收起时必须自动暂停竞速播放');
     assert.equal(collapseAndDestroySnap.afterCollapse.hasWfRaf, false);
     assert.equal(collapseAndDestroySnap.afterDestroy.disposed, true);
-    assert.equal(
-      collapseAndDestroySnap.afterDestroy.activeGlobalListeners,
-      0,
-      'destroy() 后全局监听器计数必须严格归零'
-    );
+    assert.equal(collapseAndDestroySnap.afterDestroy.activeGlobalListeners, 0, 'destroy() 后全局监听器计数必须严格归零');
   });
 });
 
@@ -238,35 +200,21 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
       parentNode: null,
       children: [],
       ownerDocument: ownerDoc,
-      get offsetHeight() {
-        layoutReadCount += 1;
-        return 2400;
-      },
-      get scrollHeight() {
-        layoutReadCount += 1;
-        return 2400;
-      },
+      get offsetHeight() { layoutReadCount += 1; return 2400; },
+      get scrollHeight() { layoutReadCount += 1; return 2400; },
       get nextSibling() {
         if (!this.parentNode) return null;
         const idx = this.parentNode.children.indexOf(this);
-        return idx >= 0 && idx + 1 < this.parentNode.children.length
-          ? this.parentNode.children[idx + 1]
-          : null;
+        return idx >= 0 && idx + 1 < this.parentNode.children.length ? this.parentNode.children[idx + 1] : null;
       },
-      get nextElementSibling() {
-        return this.nextSibling;
-      },
+      get nextElementSibling() { return this.nextSibling; },
       setAttribute(k, v) {
         attrs.set(String(k), String(v));
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(ch) {
         if (ch.parentNode) ch.parentNode.removeChild(ch);
         ch.parentNode = this;
@@ -284,10 +232,7 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
       },
       removeChild(ch) {
         const idx = this.children.indexOf(ch);
-        if (idx >= 0) {
-          this.children.splice(idx, 1);
-          ch.parentNode = null;
-        }
+        if (idx >= 0) { this.children.splice(idx, 1); ch.parentNode = null; }
         return ch;
       },
       addEventListener(type, fn) {
@@ -295,37 +240,21 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
         listeners.get(type).push(fn);
       },
       click() {
-        for (const fn of listeners.get('click') || []) fn({ stopPropagation() {} });
+        for (const fn of (listeners.get('click') || [])) fn({ stopPropagation() {} });
       },
-      closest() {
-        return null;
-      },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
+      closest() { return null; },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
           for (const ch of node.children) {
             if (sel === 'pre' && ch.tagName === 'PRE') out.push(ch);
             else if (sel === 'code' && ch.tagName === 'CODE') out.push(ch);
-            else if (sel === '.code-block' && String(ch.className || '').includes('code-block'))
-              out.push(ch);
-            else if (sel === '.code-line' && String(ch.className || '').includes('code-line'))
-              out.push(ch);
+            else if (sel === '.code-block' && String(ch.className || '').includes('code-block')) out.push(ch);
+            else if (sel === '.code-line' && String(ch.className || '').includes('code-line')) out.push(ch);
             else if (sel === '.ag-cc-meta' && ch.className === 'ag-cc-meta') out.push(ch);
-            else if (
-              sel === 'button[data-ag-cc-action="toggle"]' &&
-              ch.tagName === 'BUTTON' &&
-              ch.getAttribute('data-ag-cc-action') === 'toggle'
-            )
-              out.push(ch);
-            else if (
-              sel === 'button[data-ag-cc-action="copy"]' &&
-              ch.tagName === 'BUTTON' &&
-              ch.getAttribute('data-ag-cc-action') === 'copy'
-            )
-              out.push(ch);
+            else if (sel === 'button[data-ag-cc-action="toggle"]' && ch.tagName === 'BUTTON' && ch.getAttribute('data-ag-cc-action') === 'toggle') out.push(ch);
+            else if (sel === 'button[data-ag-cc-action="copy"]' && ch.tagName === 'BUTTON' && ch.getAttribute('data-ag-cc-action') === 'copy') out.push(ch);
             walk(ch);
           }
         };
@@ -339,17 +268,12 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
   const doc = {
     head: null,
     body: null,
-    createElement(tag) {
-      return makeTrackedEl(tag, doc);
-    },
+    createElement(tag) { return makeTrackedEl(tag, doc); },
     getElementById(id) {
       const find = (n) => {
         if (!n) return null;
         if (n.id === id) return n;
-        for (const ch of n.children) {
-          const h = find(ch);
-          if (h) return h;
-        }
+        for (const ch of n.children) { const h = find(ch); if (h) return h; }
         return null;
       };
       return find(doc.head) || find(doc.body);
@@ -391,11 +315,7 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
     return origQsa(sel);
   };
   assert.equal(AGCodeBlockCollapse.countCodeLines(nativePre), 10000);
-  assert.equal(
-    qsaCodeLineCalled,
-    false,
-    '原生 .code-block 应直接 O(1) 读取 children.length 而非全量 querySelectorAll'
-  );
+  assert.equal(qsaCodeLineCalled, false, '原生 .code-block 应直接 O(1) 读取 children.length 而非全量 querySelectorAll');
 
   const scroller = doc.createElement('div');
   scroller.className = 'overflow-y-auto';
@@ -403,14 +323,7 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
   scroller.scrollTop = 2500;
   Object.defineProperty(scroller, 'clientHeight', { value: 600 });
   Object.defineProperty(scroller, 'scrollHeight', { value: 6000 });
-  scroller.getBoundingClientRect = () => ({
-    top: 0,
-    bottom: 600,
-    height: 600,
-    left: 0,
-    right: 800,
-    width: 800
-  });
+  scroller.getBoundingClientRect = () => ({ top: 0, bottom: 600, height: 600, left: 0, right: 800, width: 800 });
 
   const longPre = doc.createElement('pre');
   const longCode = doc.createElement('code');
@@ -445,14 +358,7 @@ test('3. code-block-collapse: 万行代码块零布局测量快速计数、缓�
   };
   bar.getBoundingClientRect = () => {
     const preR = longPre.getBoundingClientRect();
-    return {
-      top: preR.bottom,
-      bottom: preR.bottom + 32,
-      height: 32,
-      left: 0,
-      right: 760,
-      width: 760
-    };
+    return { top: preR.bottom, bottom: preR.bottom + 32, height: 32, left: 0, right: 760, width: 760 };
   };
 
   assert.equal(bar.getBoundingClientRect().top, 300);
@@ -528,10 +434,7 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
         }
         return false;
       },
-      focus() {
-        this.focusCount += 1;
-        focusedEl = this;
-      },
+      focus() { this.focusCount += 1; focusedEl = this; },
       set innerHTML(val) {
         this._innerHTML = String(val || '');
         children.length = 0;
@@ -542,21 +445,10 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
           children.push(lbl);
         }
       },
-      get innerHTML() {
-        return this._innerHTML || '';
-      },
-      setAttribute(k, v) {
-        attrs[k] = String(v);
-        if (k === 'id') this.id = String(v);
-      },
-      getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
-      },
-      appendChild(child) {
-        child.parentElement = this;
-        children.push(child);
-        return child;
-      },
+      get innerHTML() { return this._innerHTML || ''; },
+      setAttribute(k, v) { attrs[k] = String(v); if (k === 'id') this.id = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      appendChild(child) { child.parentElement = this; children.push(child); return child; },
       remove() {
         if (this.parentElement) {
           const i = this.parentElement.children.indexOf(this);
@@ -581,7 +473,7 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
         if (idx >= 0) arr.splice(idx, 1);
       },
       click() {
-        for (const fn of listeners.get('click') || []) {
+        for (const fn of (listeners.get('click') || [])) {
           fn({ target: this, preventDefault() {}, stopPropagation() {} });
         }
       },
@@ -593,31 +485,23 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
         let cur = this;
         while (cur) {
           for (const p of parts) {
-            if (
-              p.includes('conversation-row-sidebar') &&
-              cur.getAttribute('data-testid') === 'conversation-row-sidebar'
-            )
-              return cur;
+            if (p.includes('conversation-row-sidebar') && cur.getAttribute('data-testid') === 'conversation-row-sidebar') return cur;
           }
           cur = cur.parentElement;
         }
         return null;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
-          for (const ch of node.children || []) {
+          for (const ch of (node.children || [])) {
             const cls = String(ch.className || '').split(/\s+/);
-            const matched =
-              (sel.startsWith('.') && cls.includes(sel.slice(1))) ||
-              (sel === 'button[data-testid="conversation-kebab"]' &&
-                ch.tagName === 'BUTTON' &&
-                ch.getAttribute('data-testid') === 'conversation-kebab') ||
-              (sel.includes('conversation-title') &&
-                ch.getAttribute('data-testid') === 'conversation-title');
+            const matched = (
+              (sel.startsWith('.') && cls.includes(sel.slice(1)))
+              || (sel === 'button[data-testid="conversation-kebab"]' && ch.tagName === 'BUTTON' && ch.getAttribute('data-testid') === 'conversation-kebab')
+              || (sel.includes('conversation-title') && ch.getAttribute('data-testid') === 'conversation-title')
+            );
             if (matched) out.push(ch);
             walk(ch);
           }
@@ -639,9 +523,7 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
     head,
     body,
     documentElement: body,
-    get activeElement() {
-      return focusedEl;
-    },
+    get activeElement() { return focusedEl; },
     createElement: (t) => makeEl(t),
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
@@ -655,13 +537,7 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
     },
     fireKey(key) {
       let prevented = false;
-      const ev = {
-        key,
-        preventDefault() {
-          prevented = true;
-        },
-        stopPropagation() {}
-      };
+      const ev = { key, preventDefault() { prevented = true; }, stopPropagation() {} };
       for (const fn of (docListeners.get('keydown') || []).slice()) fn(ev);
       return prevented;
     },
@@ -670,24 +546,14 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
       for (const fn of (docListeners.get('contextmenu') || []).slice()) fn(ev);
     }
   };
-  const win = {
-    innerWidth: 1280,
-    innerHeight: 800,
-    addEventListener() {},
-    removeEventListener() {}
-  };
+  const win = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
 
-  const row = makeEl('div', {
-    'data-testid': 'conversation-row-sidebar',
-    'data-cascade-id': 'sess-kb-01'
-  });
+  const row = makeEl('div', { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'sess-kb-01' });
   const titleSpan = makeEl('span', { 'data-testid': 'conversation-title' });
   titleSpan.textContent = '键盘测试会话';
   const kebab = makeEl('button', { 'data-testid': 'conversation-kebab' });
   let kebabClicked = false;
-  kebab.addEventListener('click', () => {
-    kebabClicked = true;
-  });
+  kebab.addEventListener('click', () => { kebabClicked = true; });
   row.appendChild(titleSpan);
   row.appendChild(kebab);
   body.appendChild(row);
@@ -780,9 +646,7 @@ test('5. meter-session-export: 嵌套 3/4 反引号围栏自动升阶、未闭�
       type: 'PLANNER_RESPONSE',
       created_at: '2026-12-20T09:00:02.000Z',
       model: 'gemini-4-neon',
-      tool_calls: [
-        { name: 'write_file', args: { snippet: '````md\n```js\nconsole.log(1)\n```\n````' } }
-      ],
+      tool_calls: [{ name: 'write_file', args: { snippet: '````md\n```js\nconsole.log(1)\n```\n````' } }],
       content: '第一轮答复包含未闭合代码块：\n```js\nconst broken = true;'
     },
     {
@@ -806,29 +670,15 @@ test('5. meter-session-export: 嵌套 3/4 反引号围栏自动升阶、未闭�
     }
   ];
 
-  const trickyParsed = SessionExport.buildStructuredTurnsFromSteps(trickySteps, {
-    sessionTitle: '嵌套围栏测试'
-  });
-  const mdOut = SessionExport.renderTranscriptMarkdown(trickyParsed, {
-    includeTools: true,
-    includeThinking: true
-  });
+  const trickyParsed = SessionExport.buildStructuredTurnsFromSteps(trickySteps, { sessionTitle: '嵌套围栏测试' });
+  const mdOut = SessionExport.renderTranscriptMarkdown(trickyParsed, { includeTools: true, includeThinking: true });
   assert.ok(mdOut.includes('`````json\n'), '含 4 反引号的 JSON 参数必须使用 5 反引号包裹');
   assert.ok(mdOut.includes('`````text\n'), '含 4 反引号的工具输出必须使用 5 反引号包裹');
 
   const roundtripHtml = SessionExport.renderMarkdownToHtml(mdOut);
-  assert.ok(
-    roundtripHtml.includes('<h2 class="ag-exp-h ag-exp-h2">第 2 轮'),
-    '第 2 轮标题不得被第 1 轮未闭合代码块吞没'
-  );
-  assert.ok(
-    roundtripHtml.includes('href="https://example.com/turn2-ok"'),
-    '第 2 轮裸链接必须正常解析'
-  );
-  assert.ok(
-    roundtripHtml.includes('href="https://example.com/docs"'),
-    '第 2 轮 Markdown 链接必须正常解析'
-  );
+  assert.ok(roundtripHtml.includes('<h2 class="ag-exp-h ag-exp-h2">第 2 轮'), '第 2 轮标题不得被第 1 轮未闭合代码块吞没');
+  assert.ok(roundtripHtml.includes('href="https://example.com/turn2-ok"'), '第 2 轮裸链接必须正常解析');
+  assert.ok(roundtripHtml.includes('href="https://example.com/docs"'), '第 2 轮 Markdown 链接必须正常解析');
   assert.equal(roundtripHtml.includes('<script>alert('), false, '危险 HTML 标签必须被严格转义');
 
   const longSteps = [];
@@ -844,16 +694,13 @@ test('5. meter-session-export: 嵌套 3/4 反引号围栏自动升阶、未闭�
       type: 'PLANNER_RESPONSE',
       created_at: '2026-12-20T10:00:01.000Z',
       model: 'gemini-4-neon',
-      content:
-        i % 50 === 0
-          ? `第 ${i} 轮含代码与链接 https://example.com/r/${i}\n\`\`\`js\nconst turn = ${i};\n\`\`\``
-          : `第 ${i} 轮纯文本回复：已完成检查，数值符合预期。`
+      content: i % 50 === 0
+        ? `第 ${i} 轮含代码与链接 https://example.com/r/${i}\n\`\`\`js\nconst turn = ${i};\n\`\`\``
+        : `第 ${i} 轮纯文本回复：已完成检查，数值符合预期。`
     });
   }
 
-  const parsedLong = SessionExport.buildStructuredTurnsFromSteps(longSteps, {
-    sessionTitle: '1500轮压力测试'
-  });
+  const parsedLong = SessionExport.buildStructuredTurnsFromSteps(longSteps, { sessionTitle: '1500轮压力测试' });
   assert.equal(parsedLong.totalTurns, 1500);
 
   const tMdStart = performance.now();
@@ -870,12 +717,6 @@ test('5. meter-session-export: 嵌套 3/4 反引号围栏自动升阶、未闭�
   assert.ok(bigHtml.includes('id="turn-1500"'));
   assert.ok(bigHtml.includes('A &amp; B &lt; C'));
   assert.ok(bigHtml.includes('href="https://example.com/r/1500"'));
-  assert.ok(
-    mdDurationMs < 2000,
-    `1500 轮 Markdown 导出应在 2s 内完成，实际 ${mdDurationMs.toFixed(1)}ms`
-  );
-  assert.ok(
-    htmlDurationMs < 2500,
-    `1500 轮 HTML 导出应在 2.5s 内完成，实际 ${htmlDurationMs.toFixed(1)}ms`
-  );
+  assert.ok(mdDurationMs < 2000, `1500 轮 Markdown 导出应在 2s 内完成，实际 ${mdDurationMs.toFixed(1)}ms`);
+  assert.ok(htmlDurationMs < 2500, `1500 轮 HTML 导出应在 2.5s 内完成，实际 ${htmlDurationMs.toFixed(1)}ms`);
 });

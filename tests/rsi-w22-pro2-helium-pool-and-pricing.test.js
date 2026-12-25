@@ -13,14 +13,10 @@ const accountsMod = require('../lib/meter-accounts');
 const pricingMod = require('../lib/model-pricing');
 
 function computeCvSlug(providerId, modelId, effort) {
-  return (
-    'cv-' +
-    crypto
-      .createHash('sha256')
-      .update(JSON.stringify([providerId, modelId, effort]))
-      .digest('hex')
-      .slice(0, 20)
-  );
+  return 'cv-' + crypto.createHash('sha256')
+    .update(JSON.stringify([providerId, modelId, effort]))
+    .digest('hex')
+    .slice(0, 20);
 }
 
 test('R22-02: resolveEffectiveSharedQuotaGroupKey 独立 Helium 池感知与无参向后兼容', () => {
@@ -49,29 +45,21 @@ test('R22-02: resolveEffectiveSharedQuotaGroupKey 独立 Helium 池感知与无�
       'shared_gemini_helium'
     );
     assert.equal(
-      coreMod.resolveEffectiveSharedQuotaGroupKey(input, {
-        pools: [{ poolKey: 'shared_gemini_helium' }]
-      }),
+      coreMod.resolveEffectiveSharedQuotaGroupKey(input, { pools: [{ poolKey: 'shared_gemini_helium' }] }),
       'shared_gemini_helium'
     );
   }
 
   assert.equal(
-    coreMod.resolveEffectiveSharedQuotaGroupKey('gemini-4-neon-high', {
-      hasDedicatedHeliumPool: true
-    }),
+    coreMod.resolveEffectiveSharedQuotaGroupKey('gemini-4-neon-high', { hasDedicatedHeliumPool: true }),
     'shared_gemini_main'
   );
   assert.equal(
-    coreMod.resolveEffectiveSharedQuotaGroupKey('gemini-4-hydrogen-high', {
-      hasDedicatedHeliumPool: true
-    }),
+    coreMod.resolveEffectiveSharedQuotaGroupKey('gemini-4-hydrogen-high', { hasDedicatedHeliumPool: true }),
     'shared_gemini_main'
   );
   assert.equal(
-    coreMod.resolveEffectiveSharedQuotaGroupKey('claude-sonnet-5-5', {
-      hasDedicatedHeliumPool: true
-    }),
+    coreMod.resolveEffectiveSharedQuotaGroupKey('claude-sonnet-5-5', { hasDedicatedHeliumPool: true }),
     'shared_3p_pool'
   );
   assert.equal(
@@ -79,9 +67,7 @@ test('R22-02: resolveEffectiveSharedQuotaGroupKey 独立 Helium 池感知与无�
     'shared_gemini_argon'
   );
   assert.equal(
-    coreMod.resolveEffectiveSharedQuotaGroupKey('gemini-4-carbon', {
-      hasDedicatedHeliumPool: true
-    }),
+    coreMod.resolveEffectiveSharedQuotaGroupKey('gemini-4-carbon', { hasDedicatedHeliumPool: true }),
     'shared_gemini_carbon'
   );
 });
@@ -142,12 +128,7 @@ test('R22-02: buildModelQuotaSnapshot baseModels 与 orchestratorConfigs 独立 
           description: 'Gemini 4 Neon, Gemini 4 Hydrogen',
           buckets: [
             { bucketId: 'main-5h', window: '5h', remainingFraction: 0.87, resetTime: reset5h },
-            {
-              bucketId: 'main-weekly',
-              window: 'weekly',
-              remainingFraction: 0.92,
-              resetTime: reset7d
-            }
+            { bucketId: 'main-weekly', window: 'weekly', remainingFraction: 0.92, resetTime: reset7d }
           ]
         },
         {
@@ -155,24 +136,15 @@ test('R22-02: buildModelQuotaSnapshot baseModels 与 orchestratorConfigs 独立 
           displayName: 'Gemini Helium',
           buckets: [
             { bucketId: 'helium-5h', window: '5h', remainingFraction: 0.38, resetTime: reset5h },
-            {
-              bucketId: 'helium-weekly',
-              window: 'weekly',
-              remainingFraction: 0.64,
-              resetTime: reset7d
-            }
+            { bucketId: 'helium-weekly', window: 'weekly', remainingFraction: 0.64, resetTime: reset7d }
           ]
         }
       ]
     }
   });
 
-  const heliumBase = dedicatedSnap.groupedModels.baseModels.find(
-    (m) => m.productLabel === 'Gemini Helium'
-  );
-  const neonBase = dedicatedSnap.groupedModels.baseModels.find(
-    (m) => m.productLabel === 'Gemini 4 Neon'
-  );
+  const heliumBase = dedicatedSnap.groupedModels.baseModels.find(m => m.productLabel === 'Gemini Helium');
+  const neonBase = dedicatedSnap.groupedModels.baseModels.find(m => m.productLabel === 'Gemini 4 Neon');
   assert.ok(heliumBase);
   assert.ok(neonBase);
 
@@ -189,12 +161,8 @@ test('R22-02: buildModelQuotaSnapshot baseModels 与 orchestratorConfigs 独立 
   assert.equal(neonBase.remainingFraction, 0.87);
   assert.equal(neonBase.percentText, '87%');
 
-  const orchHelium = dedicatedSnap.groupedModels.orchestrator.presets.find(
-    (p) => p.modelId === 'gemini-pro-orchestrator-helium'
-  );
-  const orchNeon = dedicatedSnap.groupedModels.orchestrator.presets.find(
-    (p) => p.modelId === 'gemini-pro-orchestrator-neon'
-  );
+  const orchHelium = dedicatedSnap.groupedModels.orchestrator.presets.find(p => p.modelId === 'gemini-pro-orchestrator-helium');
+  const orchNeon = dedicatedSnap.groupedModels.orchestrator.presets.find(p => p.modelId === 'gemini-pro-orchestrator-neon');
   assert.ok(orchHelium);
   assert.ok(orchNeon);
   assert.equal(orchHelium.poolKey, 'shared_gemini_helium');
@@ -223,9 +191,7 @@ test('R22-02: buildModelQuotaSnapshot baseModels 与 orchestratorConfigs 独立 
     }
   });
 
-  const mergedHeliumBase = mergedSnap.groupedModels.baseModels.find(
-    (m) => m.productLabel === 'Gemini Helium'
-  );
+  const mergedHeliumBase = mergedSnap.groupedModels.baseModels.find(m => m.productLabel === 'Gemini Helium');
   assert.ok(mergedHeliumBase);
   assert.equal(mergedHeliumBase.poolKey, 'shared_gemini_main');
   assert.equal(mergedHeliumBase.remainingFraction, 0.87);
@@ -313,7 +279,11 @@ test('R22-02: fetchAccountQuotaViaCloudCode 闭合独立 shared_gemini_helium �
             name: 'default',
             groups: [
               {
-                modelIds: ['gemini-4-neon-high', 'gemini-helium-high', 'MODEL_PLACEHOLDER_M557']
+                modelIds: [
+                  'gemini-4-neon-high',
+                  'gemini-helium-high',
+                  'MODEL_PLACEHOLDER_M557'
+                ]
               }
             ]
           }
@@ -327,7 +297,7 @@ test('R22-02: fetchAccountQuotaViaCloudCode 闭合独立 shared_gemini_helium �
             displayName: 'Gemini Helium (High)',
             model: 'MODEL_PLACEHOLDER_M556'
           },
-          MODEL_PLACEHOLDER_M557: {
+          'MODEL_PLACEHOLDER_M557': {
             displayName: 'Gemini Helium (Medium)',
             model: 'gemini-helium-medium'
           }
@@ -349,18 +319,8 @@ test('R22-02: fetchAccountQuotaViaCloudCode 闭合独立 shared_gemini_helium �
               groupId: 'grp-helium',
               displayName: 'Gemini Helium',
               buckets: [
-                {
-                  bucketId: 'helium-5h',
-                  window: '5h',
-                  remainingFraction: 0.41,
-                  resetTime: reset5h
-                },
-                {
-                  bucketId: 'helium-weekly',
-                  window: 'weekly',
-                  remainingFraction: 0.72,
-                  resetTime: reset7d
-                }
+                { bucketId: 'helium-5h', window: '5h', remainingFraction: 0.41, resetTime: reset5h },
+                { bucketId: 'helium-weekly', window: 'weekly', remainingFraction: 0.72, resetTime: reset7d }
               ]
             }
           ]
@@ -385,19 +345,15 @@ test('R22-02: fetchAccountQuotaViaCloudCode 闭合独立 shared_gemini_helium �
     fetch: makeMockFetch(true)
   });
 
-  const heliumPool = dedicatedRes.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_helium');
-  const mainPool = dedicatedRes.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const heliumPool = dedicatedRes.snapshot.pools.find(p => p.poolKey === 'shared_gemini_helium');
+  const mainPool = dedicatedRes.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main');
   assert.ok(heliumPool);
   assert.ok(mainPool);
   assert.equal(heliumPool.percentText, '41%');
   assert.equal(mainPool.percentText, '89%');
 
-  const heliumBase = dedicatedRes.snapshot.groupedModels.baseModels.find(
-    (m) => m.productLabel === 'Gemini Helium'
-  );
-  const neonBase = dedicatedRes.snapshot.groupedModels.baseModels.find(
-    (m) => m.productLabel === 'Gemini 4 Neon'
-  );
+  const heliumBase = dedicatedRes.snapshot.groupedModels.baseModels.find(m => m.productLabel === 'Gemini Helium');
+  const neonBase = dedicatedRes.snapshot.groupedModels.baseModels.find(m => m.productLabel === 'Gemini 4 Neon');
   assert.ok(heliumBase);
   assert.ok(neonBase);
   assert.equal(heliumBase.poolKey, 'shared_gemini_helium');
@@ -412,13 +368,8 @@ test('R22-02: fetchAccountQuotaViaCloudCode 闭合独立 shared_gemini_helium �
     nowMs,
     fetch: makeMockFetch(false)
   });
-  assert.equal(
-    mergedRes.snapshot.pools.some((p) => p.poolKey === 'shared_gemini_helium'),
-    false
-  );
-  const mergedHeliumBase = mergedRes.snapshot.groupedModels.baseModels.find(
-    (m) => m.productLabel === 'Gemini Helium'
-  );
+  assert.equal(mergedRes.snapshot.pools.some(p => p.poolKey === 'shared_gemini_helium'), false);
+  const mergedHeliumBase = mergedRes.snapshot.groupedModels.baseModels.find(m => m.productLabel === 'Gemini Helium');
   assert.ok(mergedHeliumBase);
   assert.equal(mergedHeliumBase.poolKey, 'shared_gemini_main');
   assert.equal(mergedHeliumBase.remainingFraction, 0.89);
@@ -582,12 +533,7 @@ test('R22-03: quote 多协议 Token 字段全兼容与四类 Token 有限非负�
   assert.deepEqual(longRes.rules, ['long']);
 
   const invalidCases = [
-    {
-      inputTokens: Number.NaN,
-      outputTokens: Number.POSITIVE_INFINITY,
-      cacheReadTokens: -500,
-      cacheWriteTokens: Number.NEGATIVE_INFINITY
-    },
+    { inputTokens: Number.NaN, outputTokens: Number.POSITIVE_INFINITY, cacheReadTokens: -500, cacheWriteTokens: Number.NEGATIVE_INFINITY },
     { input_tokens: -100, output_tokens: -200, cached_tokens: 'invalid', cache_write_tokens: true },
     null,
     undefined

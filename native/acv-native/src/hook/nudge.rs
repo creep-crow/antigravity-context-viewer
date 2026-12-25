@@ -201,7 +201,9 @@ pub fn parse_iso_timestamp(raw: &str) -> Option<f64> {
         }
         pos += 1;
         let time_and_tz = &b[pos..];
-        let tz_idx = time_and_tz.iter().position(|&ch| ch == b'+' || ch == b'-');
+        let tz_idx = time_and_tz
+            .iter()
+            .position(|&ch| ch == b'+' || ch == b'-');
         let (time_bytes, tz_bytes) = match tz_idx {
             Some(i) => (&time_and_tz[..i], Some(&time_and_tz[i..])),
             None => (time_and_tz, None),
@@ -247,11 +249,7 @@ pub fn parse_iso_timestamp(raw: &str) -> Option<f64> {
             }
             let mut val: u32 = 0;
             for i in 0..6 {
-                let d = if i < fb.len() {
-                    (fb[i] - b'0') as u32
-                } else {
-                    0
-                };
+                let d = if i < fb.len() { (fb[i] - b'0') as u32 } else { 0 };
                 val = val * 10 + d;
             }
             micro = val;

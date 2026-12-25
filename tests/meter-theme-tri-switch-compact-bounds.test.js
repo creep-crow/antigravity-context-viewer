@@ -9,10 +9,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const SWITCH_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'theme-tri-switch.js'),
-  'utf8'
-);
+const SWITCH_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'theme-tri-switch.js'), 'utf8');
 const MAIN_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
 
 function loadThemeTriSwitchModule() {
@@ -35,9 +32,7 @@ function findBrowserExecutable() {
     '/usr/bin/chromium'
   ].filter(Boolean);
   for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
+    try { if (fs.existsSync(p)) return p; } catch { }
   }
   return null;
 }
@@ -48,7 +43,7 @@ async function waitForJson(url, timeoutMs = 12000) {
     try {
       const res = await fetch(url);
       if (res.ok) return await res.json();
-    } catch {}
+    } catch { }
     await new Promise((r) => setTimeout(r, 80));
   }
   throw new Error(`Timed out waiting for ${url}`);
@@ -72,44 +67,29 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
 
-  async connect() {
-    await this.readyPromise;
-  }
+  async connect() { await this.readyPromise; }
 
   async send(method, params = {}) {
     const id = ++this.seq;
-    const p = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-    });
+    const p = new Promise((resolve, reject) => { this.pending.set(id, { resolve, reject }); });
     this.ws.send(JSON.stringify({ id, method, params }));
     return p;
   }
 
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      const desc =
-        res.exceptionDetails.exception?.description ||
-        res.exceptionDetails.text ||
-        JSON.stringify(res.exceptionDetails);
+      const desc = res.exceptionDetails.exception?.description || res.exceptionDetails.text || JSON.stringify(res.exceptionDetails);
       throw new Error(`Page eval error: ${desc}`);
     }
     return res?.result?.value;
   }
 
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 test('1. 紧凑三态切换胶囊导出几何常量与三档 0.0px 同心对称关系', () => {
@@ -118,11 +98,7 @@ test('1. 紧凑三态切换胶囊导出几何常量与三档 0.0px 同心对称�
   assert.equal(mod.TRACK_H, 118, 'TRACK_H 必须为 118');
   assert.equal(mod.THUMB_W, 88, 'THUMB_W 必须为 88');
   assert.equal(mod.THUMB_H, 100, 'THUMB_H 必须为 100');
-  assert.equal(
-    mod.TRAVEL_PX,
-    mod.TRACK_W - 18 - mod.THUMB_W,
-    'TRAVEL_PX 必须等于 TRACK_W - 18 - THUMB_W'
-  );
+  assert.equal(mod.TRAVEL_PX, mod.TRACK_W - 18 - mod.THUMB_W, 'TRAVEL_PX 必须等于 TRACK_W - 18 - THUMB_W');
   assert.equal(mod.TRAVEL_PX, 176, 'TRAVEL_PX 必须为 176');
   assert.equal(mod.CANVAS_CSS, 72, 'CANVAS_CSS 必须为 72');
   assert.equal(mod.ZOOM, 0.22, 'ZOOM 必须为 0.22');
@@ -144,11 +120,7 @@ test('1. 紧凑三态切换胶囊导出几何常量与三档 0.0px 同心对称�
   ];
   assert.deepEqual(thumbCenters, [53, 141, 229], '三档滑块中心应为 53 / 141 / 229');
   assert.deepEqual(hintCenters, thumbCenters, '三档提示图标格中心应与滑块中心 0.0px 同心重合');
-  assert.equal(
-    pad + mod.TRAVEL_PX + mod.THUMB_W,
-    mod.TRACK_W - pad,
-    '右档右缘应与轨道右侧对称留白 9px'
-  );
+  assert.equal(pad + mod.TRAVEL_PX + mod.THUMB_W, mod.TRACK_W - pad, '右档右缘应与轨道右侧对称留白 9px');
   assert.equal(pad + mod.THUMB_H + pad, mod.TRACK_H, '上下留白各 9px 应严格等于 TRACK_H');
 
   assert.match(SWITCH_SRC, /:host\s*\{[^}]*margin-left:\s*2px;/);
@@ -176,12 +148,8 @@ test('2. 粒子点阵在 CANVAS_CSS=72 内渲染无裁切且三档节点完整',
     save() {},
     restore() {},
     beginPath() {},
-    roundRect(x, y, w, h) {
-      drawn.push({ x, y, w, h });
-    },
-    rect(x, y, w, h) {
-      drawn.push({ x, y, w, h });
-    },
+    roundRect(x, y, w, h) { drawn.push({ x, y, w, h }); },
+    rect(x, y, w, h) { drawn.push({ x, y, w, h }); },
     fill() {}
   };
   for (const p of [0, 0.5, 1]) {
@@ -189,13 +157,8 @@ test('2. 粒子点阵在 CANVAS_CSS=72 内渲染无裁切且三档节点完整',
     mod.renderParticles(ctx, p, 1000, [255, 255, 255]);
     assert.ok(drawn.length >= 20, `p=${p} 应渲染足够点阵像素`);
     for (const d of drawn) {
-      assert.ok(
-        d.x >= 0 &&
-          d.y >= 0 &&
-          d.x + d.w <= mod.CANVAS_CSS + 0.5 &&
-          d.y + d.h <= mod.CANVAS_CSS + 0.5,
-        `p=${p} 点阵越界 (${d.x.toFixed(1)}, ${d.y.toFixed(1)}, ${d.w.toFixed(1)}, ${d.h.toFixed(1)}) > ${mod.CANVAS_CSS}`
-      );
+      assert.ok(d.x >= 0 && d.y >= 0 && d.x + d.w <= mod.CANVAS_CSS + 0.5 && d.y + d.h <= mod.CANVAS_CSS + 0.5,
+        `p=${p} 点阵越界 (${d.x.toFixed(1)}, ${d.y.toFixed(1)}, ${d.w.toFixed(1)}, ${d.h.toFixed(1)}) > ${mod.CANVAS_CSS}`);
     }
   }
 });
@@ -274,22 +237,12 @@ test('3. 模拟 256px 左侧栏与 search right=182px 顶栏挂载实测 left=18
   const { port } = server.address();
   const debugPort = 34000 + Math.floor(Math.random() * 8000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-tri-compact-'));
-  const proc = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--hide-scrollbars',
-      '--force-device-scale-factor=1',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=640,200',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  );
+  const proc = spawn(browserPath, [
+    '--headless=new', '--no-first-run', '--no-default-browser-check',
+    '--disable-extensions', '--hide-scrollbars', '--force-device-scale-factor=1',
+    `--remote-debugging-port=${debugPort}`, `--user-data-dir=${userDataDir}`,
+    '--window-size=640,200', `http://127.0.0.1:${port}/`
+  ], { stdio: 'ignore', windowsHide: true });
 
   try {
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
@@ -322,44 +275,14 @@ test('3. 模拟 256px 左侧栏与 search right=182px 顶栏挂载实测 left=18
       };
     })()`);
 
-    assert.equal(
-      Math.round(metrics.searchRight),
-      182,
-      `搜索按钮右缘应为 182px，实测 ${metrics.searchRight}`
-    );
-    assert.equal(
-      Math.round(metrics.sidebarRight),
-      256,
-      `侧栏右边界应为 256px，实测 ${metrics.sidebarRight}`
-    );
-    assert.equal(
-      Math.round(metrics.host.left),
-      186,
-      `开关左缘应为 186px，实测 ${metrics.host.left}`
-    );
-    assert.equal(
-      Math.round(metrics.host.width),
-      62,
-      `开关宽度应为 62px，实测 ${metrics.host.width}`
-    );
-    assert.equal(
-      Math.round(metrics.host.height),
-      26,
-      `开关高度应为 26px，实测 ${metrics.host.height}`
-    );
-    assert.equal(
-      Math.round(metrics.host.right),
-      248,
-      `开关右缘应为 248px，实测 ${metrics.host.right}`
-    );
-    assert.ok(
-      metrics.host.right < metrics.sidebarRight,
-      `开关右缘(${metrics.host.right})必须小于侧栏边界(${metrics.sidebarRight})`
-    );
-    assert.ok(
-      metrics.nonTransparentPixels > 100,
-      `粒子点阵画布必须有可见渲染像素，实测 ${metrics.nonTransparentPixels}`
-    );
+    assert.equal(Math.round(metrics.searchRight), 182, `搜索按钮右缘应为 182px，实测 ${metrics.searchRight}`);
+    assert.equal(Math.round(metrics.sidebarRight), 256, `侧栏右边界应为 256px，实测 ${metrics.sidebarRight}`);
+    assert.equal(Math.round(metrics.host.left), 186, `开关左缘应为 186px，实测 ${metrics.host.left}`);
+    assert.equal(Math.round(metrics.host.width), 62, `开关宽度应为 62px，实测 ${metrics.host.width}`);
+    assert.equal(Math.round(metrics.host.height), 26, `开关高度应为 26px，实测 ${metrics.host.height}`);
+    assert.equal(Math.round(metrics.host.right), 248, `开关右缘应为 248px，实测 ${metrics.host.right}`);
+    assert.ok(metrics.host.right < metrics.sidebarRight, `开关右缘(${metrics.host.right})必须小于侧栏边界(${metrics.sidebarRight})`);
+    assert.ok(metrics.nonTransparentPixels > 100, `粒子点阵画布必须有可见渲染像素，实测 ${metrics.nonTransparentPixels}`);
 
     const cy = metrics.track.top + metrics.track.height / 2;
     const xDark = metrics.track.left + metrics.track.width * 0.16;
@@ -367,21 +290,9 @@ test('3. 模拟 256px 左侧栏与 search right=182px 顶栏挂载实测 left=18
     const xLight = metrics.track.left + metrics.track.width * 0.84;
 
     const clickAt = async (x) => {
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mousePressed',
-        x,
-        y: cy,
-        button: 'left',
-        clickCount: 1
-      });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y: cy, button: 'left', clickCount: 1 });
       await new Promise((r) => setTimeout(r, 25));
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        x,
-        y: cy,
-        button: 'left',
-        clickCount: 1
-      });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y: cy, button: 'left', clickCount: 1 });
       await new Promise((r) => setTimeout(r, 90));
     };
 
@@ -392,39 +303,21 @@ test('3. 模拟 256px 左侧栏与 search right=182px 顶栏挂载实测 left=18
     await clickAt(xDark);
     assert.equal(await cdp.evaluate('window.__mode'), 'dark', '点击左档应切换为 dark');
 
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: xDark,
-      y: cy,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: xDark, y: cy, button: 'left', clickCount: 1 });
     for (let i = 1; i <= 6; i++) {
       const xi = xDark + ((xLight - xDark) * i) / 6;
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: xi, y: cy, buttons: 1 });
       await new Promise((r) => setTimeout(r, 15));
     }
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: xLight,
-      y: cy,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: xLight, y: cy, button: 'left', clickCount: 1 });
     await new Promise((r) => setTimeout(r, 90));
     assert.equal(await cdp.evaluate('window.__mode'), 'light', '拖拽到右侧应切换为 light');
 
     cdp.close();
   } finally {
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      server.close();
-    } catch {}
+    try { proc.kill(); } catch { }
+    try { server.close(); } catch { }
     await new Promise((r) => setTimeout(r, 250));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });

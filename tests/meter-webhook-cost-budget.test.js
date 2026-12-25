@@ -23,9 +23,7 @@ function createLocalWebhookServer(handler) {
     req.on('end', () => {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let jsonBody = null;
-      try {
-        jsonBody = JSON.parse(rawBody);
-      } catch {}
+      try { jsonBody = JSON.parse(rawBody); } catch { }
       const rec = {
         method: req.method,
         url: req.url,
@@ -63,25 +61,13 @@ test('Slack provider formatting, URL masking, SSRF preservation, and cost payloa
   const slackUrl = 'https://hooks.slack.com/services/T00000001/B00000002/SuperSecretSlackToken9999';
   assert.equal(webhook.validateWebhookTargetUrl(slackUrl).ok, true);
   const masked = webhook.maskWebhookUrl(slackUrl);
-  assert.ok(
-    !masked.includes('SuperSecretSlackToken9999'),
-    `Slack webhook token must be masked: ${masked}`
-  );
+  assert.ok(!masked.includes('SuperSecretSlackToken9999'), `Slack webhook token must be masked: ${masked}`);
   assert.ok(masked.includes('••••'), `Masked Slack URL should include mask marker: ${masked}`);
 
   // SSRF protections remain intact for Slack
-  assert.equal(
-    webhook.validateWebhookTargetUrl('http://hooks.slack.com/services/T0/B0/X0').ok,
-    false
-  );
-  assert.equal(
-    webhook.validateWebhookTargetUrl('https://user:pass@hooks.slack.com/services/T0/B0/X0').ok,
-    false
-  );
-  assert.equal(
-    webhook.validateWebhookTargetUrl('https://169.254.169.254/services/T0/B0/X0').ok,
-    false
-  );
+  assert.equal(webhook.validateWebhookTargetUrl('http://hooks.slack.com/services/T0/B0/X0').ok, false);
+  assert.equal(webhook.validateWebhookTargetUrl('https://user:pass@hooks.slack.com/services/T0/B0/X0').ok, false);
+  assert.equal(webhook.validateWebhookTargetUrl('https://169.254.169.254/services/T0/B0/X0').ok, false);
 
   const safeData = webhook.buildSafeWebhookEventPayload({
     event: 'cost_budget_warning',
@@ -109,10 +95,7 @@ test('Slack provider formatting, URL masking, SSRF preservation, and cost payloa
 
   const formatted = webhook.formatProviderRequest('slack', slackUrl, safeData);
   assert.equal(formatted.provider, 'slack');
-  assert.ok(
-    typeof formatted.bodyObject.text === 'string' &&
-      formatted.bodyObject.text.includes('$8.25 / $10.00')
-  );
+  assert.ok(typeof formatted.bodyObject.text === 'string' && formatted.bodyObject.text.includes('$8.25 / $10.00'));
   assert.ok(formatted.bodyObject.text.includes('82.5%'));
   assert.ok(Array.isArray(formatted.bodyObject.blocks) && formatted.bodyObject.blocks.length === 2);
   assert.equal(formatted.bodyObject.blocks[0].type, 'header');
@@ -170,48 +153,38 @@ test('costBudget validation, defaults, and persistence across reloads', () => {
       { costBudget: { warningPct: Number.NaN }, expectedCode: 'invalid_warning_pct' }
     ];
     for (const tc of invalidCases) {
-      const res = collector.savePluginSettings(
-        {
-          webhookNotification: {
-            enabled: false,
-            provider: 'slack',
-            url: 'https://hooks.slack.com/services/T1/B1/SecretToken123456',
-            costBudget: tc.costBudget
-          }
-        },
-        tmpDir
-      );
-      assert.equal(
-        res.ok,
-        false,
-        `Should reject invalid costBudget: ${JSON.stringify(tc.costBudget)}`
-      );
+      const res = collector.savePluginSettings({
+        webhookNotification: {
+          enabled: false,
+          provider: 'slack',
+          url: 'https://hooks.slack.com/services/T1/B1/SecretToken123456',
+          costBudget: tc.costBudget
+        }
+      }, tmpDir);
+      assert.equal(res.ok, false, `Should reject invalid costBudget: ${JSON.stringify(tc.costBudget)}`);
       assert.equal(res.code, tc.expectedCode);
     }
 
     // Save valid Slack + costBudget settings and verify persistence
-    const saveOk = collector.savePluginSettings(
-      {
-        webhookNotification: {
-          enabled: true,
-          provider: 'slack',
-          url: 'https://hooks.slack.com/services/T1/B1/SecretToken123456',
-          events: {
-            switchSucceeded: true,
-            switchFailed: true,
-            quotaLow: true,
-            costBudgetWarning: true,
-            costBudgetExceeded: false
-          },
-          costBudget: {
-            dailyCapUSD: 10,
-            monthlyCapUSD: 100.5,
-            warningPct: 85
-          }
+    const saveOk = collector.savePluginSettings({
+      webhookNotification: {
+        enabled: true,
+        provider: 'slack',
+        url: 'https://hooks.slack.com/services/T1/B1/SecretToken123456',
+        events: {
+          switchSucceeded: true,
+          switchFailed: true,
+          quotaLow: true,
+          costBudgetWarning: true,
+          costBudgetExceeded: false
+        },
+        costBudget: {
+          dailyCapUSD: 10,
+          monthlyCapUSD: 100.5,
+          warningPct: 85
         }
-      },
-      tmpDir
-    );
+      }
+    }, tmpDir);
     assert.equal(saveOk.ok, true);
 
     const reloaded = collector.getPluginSettings(tmpDir).webhookNotification;
@@ -236,28 +209,25 @@ test('Threshold boundary math, disabled event/cap suppression, and per-period de
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-budget-eval-'));
   try {
     const hookUrl = `${srv.baseUrl}/slack-cost`;
-    const saveRes = collector.savePluginSettings(
-      {
-        webhookNotification: {
-          enabled: true,
-          provider: 'slack',
-          url: hookUrl,
-          events: {
-            switchSucceeded: true,
-            switchFailed: true,
-            quotaLow: true,
-            costBudgetWarning: true,
-            costBudgetExceeded: true
-          },
-          costBudget: {
-            dailyCapUSD: 10,
-            monthlyCapUSD: 100,
-            warningPct: 80
-          }
+    const saveRes = collector.savePluginSettings({
+      webhookNotification: {
+        enabled: true,
+        provider: 'slack',
+        url: hookUrl,
+        events: {
+          switchSucceeded: true,
+          switchFailed: true,
+          quotaLow: true,
+          costBudgetWarning: true,
+          costBudgetExceeded: true
+        },
+        costBudget: {
+          dailyCapUSD: 10,
+          monthlyCapUSD: 100,
+          warningPct: 80
         }
-      },
-      tmpDir
-    );
+      }
+    }, tmpDir);
     assert.equal(saveRes.ok, true);
 
     // 1. Below warning threshold -> 0 alerts
@@ -343,30 +313,26 @@ test('Threshold boundary math, disabled event/cap suppression, and per-period de
       sendOptions: { maxRetries: 0 }
     });
     assert.equal(srv.received.length, 5);
-    const markersDay2 =
-      collector.loadCustomPlanSettings(tmpDir).uiPreferences.costBudgetAlertMarkers;
+    const markersDay2 = collector.loadCustomPlanSettings(tmpDir).uiPreferences.costBudgetAlertMarkers;
     assert.ok(markersDay2['daily:2026-12-25:warning']);
     assert.ok(markersDay2['monthly:2026-12:exceeded']);
 
     // 8. Disabled cost event checkboxes suppress cost alerts without affecting switch_succeeded
-    collector.savePluginSettings(
-      {
-        webhookNotification: {
-          enabled: true,
-          provider: 'slack',
-          url: hookUrl,
-          events: {
-            switchSucceeded: true,
-            switchFailed: true,
-            quotaLow: true,
-            costBudgetWarning: false,
-            costBudgetExceeded: false
-          },
-          costBudget: { dailyCapUSD: 5, monthlyCapUSD: 50, warningPct: 80 }
-        }
-      },
-      tmpDir
-    );
+    collector.savePluginSettings({
+      webhookNotification: {
+        enabled: true,
+        provider: 'slack',
+        url: hookUrl,
+        events: {
+          switchSucceeded: true,
+          switchFailed: true,
+          quotaLow: true,
+          costBudgetWarning: false,
+          costBudgetExceeded: false
+        },
+        costBudget: { dailyCapUSD: 5, monthlyCapUSD: 50, warningPct: 80 }
+      }
+    }, tmpDir);
     await collector.evaluateCostBudgetAlertsAsync({
       dailySpendUSD: 20,
       monthlySpendUSD: 200,
@@ -379,16 +345,12 @@ test('Threshold boundary math, disabled event/cap suppression, and per-period de
     assert.equal(srv.received.length, 5, 'Disabled cost checkboxes must suppress cost alerts');
 
     const rawCfg = collector.loadRawWebhookNotificationConfig(tmpDir);
-    const swRes = await webhook.sendWebhookNotification(
-      rawCfg,
-      {
-        event: 'switch_succeeded',
-        fromAccount: 'a@example.com',
-        toAccount: 'b@example.com',
-        nowMs: 1798310410000
-      },
-      { maxRetries: 0 }
-    );
+    const swRes = await webhook.sendWebhookNotification(rawCfg, {
+      event: 'switch_succeeded',
+      fromAccount: 'a@example.com',
+      toAccount: 'b@example.com',
+      nowMs: 1798310410000
+    }, { maxRetries: 0 });
     assert.equal(swRes.ok, true);
     assert.equal(swRes.skipped, false);
     assert.equal(srv.received.length, 6, 'Existing switch_succeeded webhook must continue working');
@@ -406,46 +368,40 @@ test('collectTokenHistoryAsync computes costEstimateToday alongside costEstimate
     const todayKey = collector.formatLocalDateKey(new Date());
     const nowIso = new Date().toISOString();
 
-    collector.savePluginSettings(
-      {
-        webhookNotification: {
-          enabled: true,
-          provider: 'slack',
-          url: `${srv.baseUrl}/collector-slack`,
-          events: {
-            switchSucceeded: true,
-            switchFailed: true,
-            quotaLow: true,
-            costBudgetWarning: true,
-            costBudgetExceeded: true
-          },
-          costBudget: {
-            dailyCapUSD: 1,
-            monthlyCapUSD: 0,
-            warningPct: 80
-          }
+    collector.savePluginSettings({
+      webhookNotification: {
+        enabled: true,
+        provider: 'slack',
+        url: `${srv.baseUrl}/collector-slack`,
+        events: {
+          switchSucceeded: true,
+          switchFailed: true,
+          quotaLow: true,
+          costBudgetWarning: true,
+          costBudgetExceeded: true
+        },
+        costBudget: {
+          dailyCapUSD: 1,
+          monthlyCapUSD: 0,
+          warningPct: 80
         }
-      },
-      tmpDir
-    );
+      }
+    }, tmpDir);
 
     // Seed a priced ledger call for today whose cost exceeds $1
     const ledgerPath = collector.getPricingLedgerPath(tmpDir);
-    collector.recordModelCalls(
-      [
-        {
-          callId: 'evt-today-cost-1',
-          date: todayKey,
-          timestamp: Date.now(),
-          model: 'claude-opus-5-5',
-          inputTokens: 400000,
-          outputTokens: 50000,
-          cacheReadTokens: 0,
-          source: 'desktop'
-        }
-      ],
-      { ledgerPath }
-    );
+    collector.recordModelCalls([
+      {
+        callId: 'evt-today-cost-1',
+        date: todayKey,
+        timestamp: Date.now(),
+        model: 'claude-opus-5-5',
+        inputTokens: 400000,
+        outputTokens: 50000,
+        cacheReadTokens: 0,
+        source: 'desktop'
+      }
+    ], { ledgerPath });
 
     const snap = await collector.collectTokenHistoryAsync({
       agDir: tmpDir,
@@ -456,10 +412,7 @@ test('collectTokenHistoryAsync computes costEstimateToday alongside costEstimate
 
     assert.ok(snap.costEstimateToday, 'Snapshot must include costEstimateToday');
     assert.ok(snap.summary.costEstimateToday, 'Snapshot summary must include costEstimateToday');
-    assert.ok(
-      snap.costEstimateToday.pricedCostUSD >= 1,
-      `Expected daily pricedCostUSD >= 1, got ${snap.costEstimateToday.pricedCostUSD}`
-    );
+    assert.ok(snap.costEstimateToday.pricedCostUSD >= 1, `Expected daily pricedCostUSD >= 1, got ${snap.costEstimateToday.pricedCostUSD}`);
     assert.ok(snap.costEstimateCurrentMonth.pricedCostUSD >= snap.costEstimateToday.pricedCostUSD);
 
     // Wait briefly for fire-and-forget async webhook delivery to complete
@@ -467,11 +420,7 @@ test('collectTokenHistoryAsync computes costEstimateToday alongside costEstimate
     while (srv.received.length === 0 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 25));
     }
-    assert.equal(
-      srv.received.length,
-      1,
-      'Async budget alert should dispatch to Slack after collector refresh'
-    );
+    assert.equal(srv.received.length, 1, 'Async budget alert should dispatch to Slack after collector refresh');
     assert.ok(srv.received[0].jsonBody.text.includes(todayKey));
   } finally {
     await srv.close();
@@ -483,16 +432,10 @@ test('Settings UI markup, search index, and 21-language cost budget error resolu
   const html = contextSettingsUi.buildHostAccountsPageHtml();
   assert.ok(html.includes('<option value="slack"'), 'Provider select must include slack option');
   assert.ok(html.includes('id="ag-ns-chk-wh-cost-warn"'), 'UI must include cost warning checkbox');
-  assert.ok(
-    html.includes('id="ag-ns-chk-wh-cost-exceeded"'),
-    'UI must include cost exceeded checkbox'
-  );
+  assert.ok(html.includes('id="ag-ns-chk-wh-cost-exceeded"'), 'UI must include cost exceeded checkbox');
   assert.ok(html.includes('id="ag-ns-inp-wh-dailyCap"'), 'UI must include daily cap input');
   assert.ok(html.includes('id="ag-ns-inp-wh-monthlyCap"'), 'UI must include monthly cap input');
-  assert.ok(
-    html.includes('id="ag-ns-inp-wh-warningPct"'),
-    'UI must include warning percentage input'
-  );
+  assert.ok(html.includes('id="ag-ns-inp-wh-warningPct"'), 'UI must include warning percentage input');
 
   const searchItems = contextSettingsUi.buildPluginSettingsSearchIndex({ lang: 'en' });
   const whItem = searchItems.find((it) => it.id === 'accountsPage.webhookNotification');
@@ -504,25 +447,12 @@ test('Settings UI markup, search index, and 21-language cost budget error resolu
   const localeBundles = {};
   for (const fn of fs.readdirSync(localesDir)) {
     if (fn.endsWith('.json')) {
-      localeBundles[fn.replace(/\.json$/, '')] = JSON.parse(
-        fs.readFileSync(path.join(localesDir, fn), 'utf8')
-      );
+      localeBundles[fn.replace(/\.json$/, '')] = JSON.parse(fs.readFileSync(path.join(localesDir, fn), 'utf8'));
     }
   }
   const i18nCode = fs.readFileSync(i18nPath, 'utf8');
   const ctx = {
-    Object,
-    Array,
-    String,
-    Number,
-    Boolean,
-    Set,
-    Map,
-    RegExp,
-    Math,
-    JSON,
-    Date,
-    console,
+    Object, Array, String, Number, Boolean, Set, Map, RegExp, Math, JSON, Date, console,
     currentPanelLanguage: 'en',
     AG_LOCALE_BUNDLES: localeBundles,
     window: { AG_LOCALE_BUNDLES: localeBundles },
@@ -530,26 +460,16 @@ test('Settings UI markup, search index, and 21-language cost budget error resolu
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(
-    `${i18nCode}\n;globalThis.__resolveWhErr = resolveWebhookErrorText; globalThis.__langs = PANEL_LANGUAGES;`,
-    ctx
-  );
+  vm.runInContext(`${i18nCode}\n;globalThis.__resolveWhErr = resolveWebhookErrorText; globalThis.__langs = PANEL_LANGUAGES;`, ctx);
 
   const nonCjkLangs = ctx.__langs
     .map((l) => l.code)
     .filter((c) => !['zh-CN', 'zh-TW', 'ja'].includes(c));
   for (const langCode of nonCjkLangs) {
     for (const code of ['invalid_cost_budget', 'invalid_warning_pct']) {
-      const msg = ctx.__resolveWhErr(
-        { ok: false, code, error: '费用上限必须为大于等于 0 的有效数字' },
-        langCode
-      );
+      const msg = ctx.__resolveWhErr({ ok: false, code, error: '费用上限必须为大于等于 0 的有效数字' }, langCode);
       assert.ok(msg && !msg.startsWith('ns.webhook.'), `${langCode} / ${code} must resolve`);
-      assert.equal(
-        /[\u4e00-\u9fff]/.test(msg),
-        false,
-        `${langCode} / ${code} must not leak Chinese: ${msg}`
-      );
+      assert.equal(/[\u4e00-\u9fff]/.test(msg), false, `${langCode} / ${code} must not leak Chinese: ${msg}`);
     }
   }
 });

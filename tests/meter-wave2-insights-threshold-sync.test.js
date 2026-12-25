@@ -7,19 +7,9 @@ const vm = require('node:vm');
 
 const core = require('../lib/meter-core');
 
-function createInsightsHeatmapHarness({
-  settings = null,
-  theme = 'dark',
-  now = '2026-12-10T12:00:00'
-} = {}) {
-  const heatmapSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'),
-    'utf8'
-  );
-  const insightsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'insights-and-views.js'),
-    'utf8'
-  );
+function createInsightsHeatmapHarness({ settings = null, theme = 'dark', now = '2026-12-10T12:00:00' } = {}) {
+  const heatmapSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'), 'utf8');
+  const insightsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'insights-and-views.js'), 'utf8');
   const docListeners = new Map();
   const winListeners = new Map();
   const lsStore = new Map();
@@ -29,9 +19,7 @@ function createInsightsHeatmapHarness({
     constructor(...args) {
       super(...(args.length ? args : [fixedNowMs]));
     }
-    static now() {
-      return fixedNowMs;
-    }
+    static now() { return fixedNowMs; }
   }
 
   function mkEl(tag) {
@@ -57,113 +45,47 @@ function createInsightsHeatmapHarness({
       scrollLeft: 0,
       dataset: {},
       ownerDocument: null,
-      style: new Proxy(
-        {},
-        {
-          set(t, k, v) {
-            t[k] = String(v);
-            styleMap.set(k, String(v));
-            return true;
-          },
-          get(t, k) {
-            if (k === 'setProperty')
-              return (p, v) => {
-                t[p] = String(v);
-                styleMap.set(p, String(v));
-              };
-            if (k === 'removeProperty')
-              return (p) => {
-                delete t[p];
-                styleMap.delete(p);
-              };
-            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-            return t[k] || '';
-          }
+      style: new Proxy({}, {
+        set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
+        get(t, k) {
+          if (k === 'setProperty') return (p, v) => { t[p] = String(v); styleMap.set(p, String(v)); };
+          if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
+          if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+          return t[k] || '';
         }
-      ),
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      }),
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) {
-        el.children = [];
-        _text = String(v ?? '');
-      },
-      get innerHTML() {
-        return _html;
-      },
-      set innerHTML(v) {
-        _html = String(v ?? '');
-        if (!v) el.children = [];
-      },
-      get firstChild() {
-        return el.children[0] || null;
-      },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
-      get lastElementChild() {
-        return el.children[el.children.length - 1] || null;
-      },
-      get childElementCount() {
-        return el.children.length;
-      },
+      set textContent(v) { el.children = []; _text = String(v ?? ''); },
+      get innerHTML() { return _html; },
+      set innerHTML(v) { _html = String(v ?? ''); if (!v) el.children = []; },
+      get firstChild() { return el.children[0] || null; },
+      get firstElementChild() { return el.children[0] || null; },
+      get lastElementChild() { return el.children[el.children.length - 1] || null; },
+      get childElementCount() { return el.children.length; },
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
-      get nextElementSibling() {
-        return el.nextSibling;
-      },
+      get nextElementSibling() { return el.nextSibling; },
       classList: {
-        add(...cs) {
-          const s = new Set(el.className.split(/\s+/).filter(Boolean));
-          cs.forEach((c) => c && s.add(c));
-          el.className = [...s].join(' ');
-        },
-        remove(...cs) {
-          const s = new Set(el.className.split(/\s+/).filter(Boolean));
-          cs.forEach((c) => s.delete(c));
-          el.className = [...s].join(' ');
-        },
-        toggle(c, f) {
-          const on = f === undefined ? !this.contains(c) : Boolean(f);
-          if (on) this.add(c);
-          else this.remove(c);
-          return on;
-        },
-        contains(c) {
-          return el.className.split(/\s+/).includes(c);
-        }
+        add(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => c && s.add(c)); el.className = [...s].join(' '); },
+        remove(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.delete(c)); el.className = [...s].join(' '); },
+        toggle(c, f) { const on = f === undefined ? !this.contains(c) : Boolean(f); if (on) this.add(c); else this.remove(c); return on; },
+        contains(c) { return el.className.split(/\s+/).includes(c); }
       },
-      setAttribute(k, v) {
-        attrs.set(String(k), String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
-      getBoundingClientRect() {
-        return { left: 240, top: 36, right: 1200, bottom: 800, width: 960, height: 764 };
-      },
+      setAttribute(k, v) { attrs.set(String(k), String(v)); },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
+      getBoundingClientRect() { return { left: 240, top: 36, right: 1200, bottom: 800, width: 960, height: 764 }; },
       appendChild(ch) {
         if (!ch) return ch;
         if (ch._isFrag) {
@@ -193,50 +115,36 @@ function createInsightsHeatmapHarness({
       },
       removeChild(ch) {
         const idx = el.children.indexOf(ch);
-        if (idx >= 0) {
-          el.children.splice(idx, 1);
-          ch.parentElement = null;
-        }
+        if (idx >= 0) { el.children.splice(idx, 1); ch.parentElement = null; }
         return ch;
       },
-      remove() {
-        if (el.parentElement) el.parentElement.removeChild(el);
-      },
-      contains(node) {
-        return node === el || el.children.some((c) => c.contains && c.contains(node));
-      },
+      remove() { if (el.parentElement) el.parentElement.removeChild(el); },
+      contains(node) { return node === el || el.children.some((c) => c.contains && c.contains(node)); },
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .some((part) => {
-            if (part === '*') return true;
-            let r = part;
-            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]*)")?\]/g;
-            let m;
-            while ((m = attrRe.exec(part)) !== null) {
-              const [, k, op, val] = m;
-              const actual = el.getAttribute(k);
-              if (actual === null) return false;
-              if (op === '=' && actual !== val) return false;
-              if (op === '^=' && !actual.startsWith(val)) return false;
-              if (op === '*=' && !actual.includes(val)) return false;
-              r = r.replace(m[0], '');
-            }
-            const idM = r.match(/#([\w-]+)/);
-            if (idM) {
-              if (el.id !== idM[1]) return false;
-              r = r.replace(idM[0], '');
-            }
-            for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
-              if (!el.classList.contains(cm[1])) return false;
-              r = r.replace(cm[0], '');
-            }
-            r = r.trim();
-            if (r && r.toUpperCase() !== el.tagName) return false;
-            return true;
-          });
+        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
+          if (part === '*') return true;
+          let r = part;
+          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]*)")?\]/g;
+          let m;
+          while ((m = attrRe.exec(part)) !== null) {
+            const [, k, op, val] = m;
+            const actual = el.getAttribute(k);
+            if (actual === null) return false;
+            if (op === '=' && actual !== val) return false;
+            if (op === '^=' && !actual.startsWith(val)) return false;
+            if (op === '*=' && !actual.includes(val)) return false;
+            r = r.replace(m[0], '');
+          }
+          const idM = r.match(/#([\w-]+)/);
+          if (idM) { if (el.id !== idM[1]) return false; r = r.replace(idM[0], ''); }
+          for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
+            if (!el.classList.contains(cm[1])) return false;
+            r = r.replace(cm[0], '');
+          }
+          r = r.trim();
+          if (r && r.toUpperCase() !== el.tagName) return false;
+          return true;
+        });
       },
       closest(sel) {
         let cur = el;
@@ -268,36 +176,23 @@ function createInsightsHeatmapHarness({
         walk(el);
         return out;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
       addEventListener(ev, fn, opts) {
-        const map = opts === true || opts?.capture ? capListeners : listeners;
+        const map = (opts === true || opts?.capture) ? capListeners : listeners;
         if (!map.has(ev)) map.set(ev, []);
         map.get(ev).push(fn);
       },
       removeEventListener(ev, fn, opts) {
-        const map = opts === true || opts?.capture ? capListeners : listeners;
+        const map = (opts === true || opts?.capture) ? capListeners : listeners;
         if (!map.has(ev)) return;
-        map.set(
-          ev,
-          map.get(ev).filter((f) => f !== fn)
-        );
+        map.set(ev, map.get(ev).filter((f) => f !== fn));
       },
       dispatchEvent(ev) {
-        const eventObj = {
-          target: el,
-          currentTarget: el,
-          preventDefault() {},
-          stopPropagation() {},
-          ...ev
-        };
+        const eventObj = { target: el, currentTarget: el, preventDefault() {}, stopPropagation() {}, ...ev };
         for (const fn of (listeners.get(ev.type) || []).slice()) fn(eventObj);
         return true;
       },
-      focus() {
-        doc.activeElement = el;
-      },
+      focus() { doc.activeElement = el; },
       click() {
         const ev = { type: 'click', target: el, preventDefault() {}, stopPropagation() {} };
         for (const fn of (listeners.get('click') || []).slice()) fn(ev);
@@ -337,22 +232,10 @@ function createInsightsHeatmapHarness({
     head,
     body,
     activeElement: null,
-    createElement: (tag) => {
-      const n = mkEl(tag);
-      n.ownerDocument = doc;
-      return n;
-    },
-    createElementNS: (_ns, tag) => {
-      const n = mkEl(tag);
-      n.ownerDocument = doc;
-      return n;
-    },
+    createElement: (tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
+    createElementNS: (_ns, tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
     createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt || ''), children: [] }),
-    createDocumentFragment: () => {
-      const f = mkEl('fragment');
-      f._isFrag = true;
-      return f;
-    },
+    createDocumentFragment: () => { const f = mkEl('fragment'); f._isFrag = true; return f; },
     getElementById: (id) => docEl.querySelector(`[id="${id}"]`),
     querySelector: (sel) => docEl.querySelector(sel),
     querySelectorAll: (sel) => docEl.querySelectorAll(sel),
@@ -362,10 +245,7 @@ function createInsightsHeatmapHarness({
     },
     removeEventListener(ev, fn) {
       if (!docListeners.has(ev)) return;
-      docListeners.set(
-        ev,
-        docListeners.get(ev).filter((f) => f !== fn)
-      );
+      docListeners.set(ev, docListeners.get(ev).filter((f) => f !== fn));
     }
   };
 
@@ -381,9 +261,7 @@ function createInsightsHeatmapHarness({
         getPropertyValue: (p) => node?.style?.getPropertyValue?.(p) || ''
       };
     },
-    setTimeout: (fn) => {
-      return 1;
-    },
+    setTimeout: (fn) => { return 1; },
     clearTimeout() {},
     addEventListener(ev, fn) {
       if (!winListeners.has(ev)) winListeners.set(ev, []);
@@ -391,18 +269,13 @@ function createInsightsHeatmapHarness({
     },
     removeEventListener(ev, fn) {
       if (!winListeners.has(ev)) return;
-      winListeners.set(
-        ev,
-        winListeners.get(ev).filter((f) => f !== fn)
-      );
+      winListeners.set(ev, winListeners.get(ev).filter((f) => f !== fn));
     },
     dispatchEvent(ev) {
       for (const fn of (winListeners.get(ev.type) || []).slice()) fn(ev);
       return true;
     },
-    _listenerCount(ev) {
-      return (winListeners.get(ev) || []).length;
-    }
+    _listenerCount(ev) { return (winListeners.get(ev) || []).length; }
   };
   win.__AGContextMeterSettings = settings || { uiPreferences: {} };
 
@@ -410,27 +283,11 @@ function createInsightsHeatmapHarness({
     window: win,
     document: doc,
     globalThis: { __AGContextMeterCore: core },
-    console,
-    Math,
-    Date: FixedDate,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    Intl,
-    queueMicrotask,
+    console, Math, Date: FixedDate, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON, Intl, queueMicrotask,
     computeTimelineWindow() {},
     syncTokenHistoryFromHost() {},
     CustomEvent: class CustomEvent {
-      constructor(type, init = {}) {
-        this.type = type;
-        this.detail = init.detail;
-      }
+      constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
     },
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
@@ -469,7 +326,7 @@ function buildTokenDataFromDaily(dailyEntries, todayStr = '2026-12-10', sessions
           input: Math.round((total * 0.2) / sessCount),
           cache: Math.round((total * 0.7) / sessCount),
           output: Math.round((total * 0.1) / sessCount),
-          costUSD: Number(((total / sessCount / 1e6) * 0.12).toFixed(4))
+          costUSD: Number((((total / sessCount) / 1e6) * 0.12).toFixed(4))
         });
       }
     }
@@ -498,8 +355,7 @@ function mountInsightsPage(harness, tokenData, extraDeps = {}) {
   win.dispatchEvent({ type: 'ag-open-context-details' });
   const pageEl = ctrl.getPageEl();
   const cell = (dk) => pageEl.querySelector(`.ag-ci-heat-cell[data-date="${dk}"]`);
-  const legendDot = (lvl) =>
-    pageEl.querySelector(`.ag-ci-heat-legend .ag-ci-heat-cell[data-level="${lvl}"]`);
+  const legendDot = (lvl) => pageEl.querySelector(`.ag-ci-heat-legend .ag-ci-heat-cell[data-level="${lvl}"]`);
   const heatCard = () => pageEl.querySelector('[data-om-ci-heatmap="true"]');
   return { ctrl, pageEl, cell, legendDot, heatCard };
 }
@@ -507,19 +363,16 @@ function mountInsightsPage(harness, tokenData, extraDeps = {}) {
 test('Wave 2 Slice A: Context Insights 8W heatmap follows quantile and absolute thresholds over full ledger with exact legend and hover tips', () => {
   const h = createInsightsHeatmapHarness();
 
-  const tokenData = buildTokenDataFromDaily(
-    {
-      '2026-08-01': 100e6,
-      '2026-08-02': 300e6,
-      '2026-08-03': 500e6,
-      '2026-08-04': 700e6,
-      '2026-12-01': 200e6,
-      '2026-12-02': 400e6,
-      '2026-12-03': 600e6,
-      '2026-12-04': 800e6
-    },
-    '2026-12-10'
-  );
+  const tokenData = buildTokenDataFromDaily({
+    '2026-08-01': 100e6,
+    '2026-08-02': 300e6,
+    '2026-08-03': 500e6,
+    '2026-08-04': 700e6,
+    '2026-12-01': 200e6,
+    '2026-12-02': 400e6,
+    '2026-12-03': 600e6,
+    '2026-12-04': 800e6
+  }, '2026-12-10');
 
   const { ctrl, cell, legendDot, heatCard } = mountInsightsPage(h, tokenData);
 
@@ -560,10 +413,7 @@ test('Wave 2 Slice A: Context Insights 8W heatmap follows quantile and absolute 
   assert.equal(legendDot(4).getAttribute('data-range-label'), 'L4: > 600M');
   assert.match(cell('2026-12-03').getAttribute('data-tip'), /L3: 240M – 600M/);
 
-  profileCtrl.setHeatThresholdConfig({
-    mode: 'absolute',
-    thresholdsM: [199.999999, 400, 799.999999]
-  });
+  profileCtrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [199.999999, 400, 799.999999] });
   assert.equal(cell('2026-12-01').getAttribute('data-level'), '2');
   assert.equal(cell('2026-12-02').getAttribute('data-level'), '2');
   assert.equal(cell('2026-12-03').getAttribute('data-level'), '3');
@@ -576,15 +426,12 @@ test('Wave 2 Slice A: Context Insights 8W heatmap follows quantile and absolute 
 
 test('Wave 2 Slice A: <4 active days fallback, tied quantiles (∅), and clock-skew future-date clamping', () => {
   const hSmall = createInsightsHeatmapHarness();
-  const smallData = buildTokenDataFromDaily(
-    {
-      '2026-12-01': 2e6,
-      '2026-12-02': 15e6,
-      '2026-12-03': 65e6,
-      '2026-12-12': 999e6
-    },
-    '2026-12-10'
-  );
+  const smallData = buildTokenDataFromDaily({
+    '2026-12-01': 2e6,
+    '2026-12-02': 15e6,
+    '2026-12-03': 65e6,
+    '2026-12-12': 999e6
+  }, '2026-12-10');
   const smallView = mountInsightsPage(hSmall, smallData);
   assert.equal(smallView.legendDot(1).getAttribute('data-range-label'), 'L1: >0 – 3M');
   assert.equal(smallView.legendDot(2).getAttribute('data-range-label'), 'L2: 3M – 15M');
@@ -601,16 +448,13 @@ test('Wave 2 Slice A: <4 active days fallback, tied quantiles (∅), and clock-s
   smallView.ctrl.destroy();
 
   const hTied = createInsightsHeatmapHarness();
-  const tiedData = buildTokenDataFromDaily(
-    {
-      '2026-12-01': 100e6,
-      '2026-12-02': 100e6,
-      '2026-12-03': 100e6,
-      '2026-12-04': 100e6,
-      '2026-12-05': 200e6
-    },
-    '2026-12-10'
-  );
+  const tiedData = buildTokenDataFromDaily({
+    '2026-12-01': 100e6,
+    '2026-12-02': 100e6,
+    '2026-12-03': 100e6,
+    '2026-12-04': 100e6,
+    '2026-12-05': 200e6
+  }, '2026-12-10');
   const tiedView = mountInsightsPage(hTied, tiedData);
   assert.equal(tiedView.cell('2026-12-01').getAttribute('data-level'), '1');
   assert.equal(tiedView.cell('2026-12-05').getAttribute('data-level'), '4');
@@ -653,15 +497,10 @@ test('Wave 2 Slice A: sessions mode stays unchanged, threshold events defer clea
   assert.doesNotMatch(cell('2026-12-04').getAttribute('data-tip'), /L4:/);
 
   const cardBefore = heatCard();
-  h.win.dispatchEvent(
-    new h.sb.CustomEvent('ag-heatmap-threshold-change', {
-      detail: { mode: 'absolute', thresholdsM: [50, 100, 200] }
-    })
-  );
-  assert.ok(
-    heatCard() === cardBefore,
-    'sessions mode should not rebuild DOM on token threshold event'
-  );
+  h.win.dispatchEvent(new h.sb.CustomEvent('ag-heatmap-threshold-change', {
+    detail: { mode: 'absolute', thresholdsM: [50, 100, 200] }
+  }));
+  assert.ok(heatCard() === cardBefore, 'sessions mode should not rebuild DOM on token threshold event');
 
   pageEl.querySelector('.ag-ci-seg-btn[data-metric="tokens"]').click();
   assert.equal(heatCard().getAttribute('data-threshold-mode'), 'absolute');
@@ -670,22 +509,18 @@ test('Wave 2 Slice A: sessions mode stays unchanged, threshold events defer clea
   assert.equal(legendDot(1).getAttribute('data-range-label'), 'L1: >0 – 50M');
 
   const cardValid = heatCard();
-  h.win.dispatchEvent(
-    new h.sb.CustomEvent('ag-heatmap-threshold-change', {
-      detail: { mode: 'absolute', thresholdsM: [200, 50, 10] }
-    })
-  );
+  h.win.dispatchEvent(new h.sb.CustomEvent('ag-heatmap-threshold-change', {
+    detail: { mode: 'absolute', thresholdsM: [200, 50, 10] }
+  }));
   assert.ok(heatCard() === cardValid);
   assert.equal(legendDot(1).getAttribute('data-range-label'), 'L1: >0 – 50M');
 
   ctrl.destroy();
   assert.equal(h.win._listenerCount('ag-heatmap-threshold-change'), beforeListeners);
   assert.doesNotThrow(() => {
-    h.win.dispatchEvent(
-      new h.sb.CustomEvent('ag-heatmap-threshold-change', {
-        detail: { mode: 'absolute', thresholdsM: [1, 5, 20] }
-      })
-    );
+    h.win.dispatchEvent(new h.sb.CustomEvent('ag-heatmap-threshold-change', {
+      detail: { mode: 'absolute', thresholdsM: [1, 5, 20] }
+    }));
   });
 });
 
@@ -749,22 +584,15 @@ test('a selected heatmap day shows the same session count as the cell when the s
 
 test('future-only Token data cannot move the start of the grid beyond today or change its scale', () => {
   const { insightsMod } = createInsightsHeatmapHarness();
-  const opts = {
-    metric: 'tokens',
-    todayStr: '2026-12-10',
-    firstUseDate: '2027-02-01',
-    heatThresholdConfig: { mode: 'absolute', thresholdsM: [3, 15, 60] }
-  };
+  const opts = { metric: 'tokens', todayStr: '2026-12-10', firstUseDate: '2027-02-01',
+    heatThresholdConfig: { mode: 'absolute', thresholdsM: [3, 15, 60] } };
   const future = { '2027-02-01': { total: 900e6 } };
   const empty = insightsMod.buildLeftToRightHeatmapModel(future, opts);
   assert.equal(empty.earliestDate, opts.todayStr);
   assert.equal(empty.maxValue, 0);
-  assert.ok(empty.columns.flatMap((c) => c.days).some((d) => d.isToday));
-  const real = insightsMod.buildLeftToRightHeatmapModel(
-    { ...future, '2026-12-08': { total: 40e6, tokens: 1 } },
-    opts
-  );
-  const day = real.columns.flatMap((c) => c.days).find((d) => d.date === '2026-12-08');
+  assert.ok(empty.columns.flatMap(c => c.days).some(d => d.isToday));
+  const real = insightsMod.buildLeftToRightHeatmapModel({ ...future, '2026-12-08': { total: 40e6, tokens: 1 } }, opts);
+  const day = real.columns.flatMap(c => c.days).find(d => d.date === '2026-12-08');
   assert.equal(real.maxValue, 40e6);
   assert.equal(day.level, 3, 'use the same total as the eight-week chart and the threshold sample');
 });
@@ -773,20 +601,15 @@ test('Wave 2 Slice A: light and dark host themes preserve theme attributes and f
   for (const theme of ['dark', 'light']) {
     const h = createInsightsHeatmapHarness({
       theme,
-      settings: {
-        uiPreferences: { heatThresholdConfig: { mode: 'absolute', thresholdsM: [3, 15, 60] } }
-      }
+      settings: { uiPreferences: { heatThresholdConfig: { mode: 'absolute', thresholdsM: [3, 15, 60] } } }
     });
-    const tokenData = buildTokenDataFromDaily(
-      {
-        '2026-12-01': 2e6,
-        '2026-12-02': 10e6,
-        '2026-12-03': 40e6,
-        '2026-12-04': 80e6,
-        '2026-12-12': 500e6
-      },
-      '2026-12-10'
-    );
+    const tokenData = buildTokenDataFromDaily({
+      '2026-12-01': 2e6,
+      '2026-12-02': 10e6,
+      '2026-12-03': 40e6,
+      '2026-12-04': 80e6,
+      '2026-12-12': 500e6
+    }, '2026-12-10');
     const { ctrl, pageEl, cell, legendDot } = mountInsightsPage(h, tokenData);
     assert.equal(pageEl.getAttribute('data-ag-page-theme'), theme, `theme=${theme}`);
     assert.equal(cell('2026-12-01').getAttribute('data-level'), '1', `theme=${theme}`);

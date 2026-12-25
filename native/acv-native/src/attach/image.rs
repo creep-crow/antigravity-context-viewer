@@ -1,9 +1,7 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-#[cfg(test)]
 use std::path::Path;
 
-#[cfg(test)]
 use crate::fsguard::open_rb_nofollow;
 
 const MAX_JPEG_SCAN_BYTES: u64 = 16 * 1024 * 1024;
@@ -202,11 +200,10 @@ fn parse_tiff(f: &mut File, head: &[u8]) -> Option<(u32, u32)> {
         let count = read_u16(&cnt_buf) as u64;
         let mut entry = [0u8; 12];
         for i in 0..count.min(4096) {
-            let Some(entry_off) = i.checked_mul(12).and_then(|delta| {
-                ifd_off
-                    .checked_add(2)
-                    .and_then(|base| base.checked_add(delta))
-            }) else {
+            let Some(entry_off) = i
+                .checked_mul(12)
+                .and_then(|delta| ifd_off.checked_add(2).and_then(|base| base.checked_add(delta)))
+            else {
                 break;
             };
             if !read_exact_at(f, entry_off, &mut entry) {
@@ -239,11 +236,10 @@ fn parse_tiff(f: &mut File, head: &[u8]) -> Option<(u32, u32)> {
         let count = read_u64(&cnt_buf);
         let mut entry = [0u8; 20];
         for i in 0..count.min(4096) {
-            let Some(entry_off) = i.checked_mul(20).and_then(|delta| {
-                ifd_off
-                    .checked_add(8)
-                    .and_then(|base| base.checked_add(delta))
-            }) else {
+            let Some(entry_off) = i
+                .checked_mul(20)
+                .and_then(|delta| ifd_off.checked_add(8).and_then(|base| base.checked_add(delta)))
+            else {
                 break;
             };
             if !read_exact_at(f, entry_off, &mut entry) {
@@ -309,7 +305,6 @@ pub fn parse_image_dimensions_file(f: &mut File) -> Option<(u32, u32)> {
     None
 }
 
-#[cfg(test)]
 pub fn parse_image_dimensions(path: &Path) -> Option<(u32, u32)> {
     let mut f = open_rb_nofollow(path).ok()?;
     parse_image_dimensions_file(&mut f)

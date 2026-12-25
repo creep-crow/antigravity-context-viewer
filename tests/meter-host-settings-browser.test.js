@@ -8,21 +8,13 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 
-const {
-  findBrowserExecutable,
-  CdpClient,
-  createHostFixtureHtml,
-  waitForPageReady,
-  CURRENT_PKG_VERSION
-} = require('./host-settings-browser-fixture');
+const { findBrowserExecutable, CdpClient, createHostFixtureHtml, waitForPageReady, CURRENT_PKG_VERSION } = require('./host-settings-browser-fixture');
 
 test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到底再回顶、真实键盘按键、矮窗适配、切页异步重挂载与主题强调色同步', async (t) => {
   const browserProbe = findBrowserExecutable();
   const browserPath = browserProbe.path;
   if (!browserPath) {
-    t.skip(
-      `未检测到本机 Chrome/Edge/Chromium 可执行文件 (platform=${process.platform}，已探测 ${browserProbe.checked.length} 处，可设 AG_CM_TEST_BROWSER 环境变量指定)，跳过真实浏览器 CDP 布局测试`
-    );
+    t.skip(`未检测到本机 Chrome/Edge/Chromium 可执行文件 (platform=${process.platform}，已探测 ${browserProbe.checked.length} 处，可设 AG_CM_TEST_BROWSER 环境变量指定)，跳过真实浏览器 CDP 布局测试`);
     return;
   }
 
@@ -47,20 +39,16 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
   const port = server.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-browser-test-'));
-  const chromeProc = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--window-size=1200,760',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
-  );
+  const chromeProc = spawn(browserPath, [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--window-size=1200,760',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
   let cdp = null;
   try {
@@ -79,31 +67,19 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
       chromeProc.stdout.on('data', onData);
     });
 
-    const pagesRes = await fetch(
-      `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
-    );
+    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
     const pages = await pagesRes.json();
     const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
     assert.ok(targetPage?.webSocketDebuggerUrl, '必须获取到 CDP page WebSocket 地址');
 
     cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
     await cdp.connect();
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1200,
-      height: 760,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 760, deviceScaleFactor: 1, mobile: false });
 
-    await waitForPageReady(
-      cdp,
-      `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`
-    );
+    await waitForPageReady(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`);
 
-    await t.test(
-      'personal reply instructions can be saved and reopened from General settings',
-      async () => {
-        await cdp.evaluate(`(() => {
+    await t.test('personal reply instructions can be saved and reopened from General settings', async () => {
+      await cdp.evaluate(`(() => {
         document.querySelector('#native-general-body').insertAdjacentHTML('beforeend', '<div id="agent-permissions"><div class="agy-card"><button>Remote</button></div></div>');
         let saved = '';
         window.contextMeterAPI.personalInstructions = async (q) => {
@@ -111,85 +87,51 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
           return { ok: true, text: saved };
         };
       })()`);
-        await waitForPageReady(
-          cdp,
-          "Boolean(document.querySelector('#agent-permissions .ag-personal-instructions'))"
-        );
-        const editor = '.ag-personal-instructions';
-        await cdp.evaluate(`document.querySelector('${editor} button').click()`);
-        await waitForPageReady(cdp, "!document.querySelector('#ag-instructions-editor').hidden");
-        await cdp.evaluate(
-          `document.querySelector('${editor} textarea').value = '用中文回答'; document.querySelector('${editor} .ag-instructions-actions button:last-child').click()`
-        );
-        await waitForPageReady(cdp, "document.querySelector('#ag-instructions-editor').hidden");
-        await cdp.evaluate(`document.querySelector('${editor} button').click()`);
-        await waitForPageReady(
-          cdp,
-          `!document.querySelector('#ag-instructions-editor').hidden && document.querySelector('${editor} textarea').value === '用中文回答'`
-        );
-        await cdp.evaluate(
-          "document.querySelector('.ag-instructions-actions button:first-child').click()"
-        );
-      }
-    );
+      await waitForPageReady(cdp, "Boolean(document.querySelector('#agent-permissions .ag-personal-instructions'))");
+      const editor = '.ag-personal-instructions';
+      await cdp.evaluate(`document.querySelector('${editor} button').click()`);
+      await waitForPageReady(cdp, "!document.querySelector('#ag-instructions-editor').hidden");
+      await cdp.evaluate(`document.querySelector('${editor} textarea').value = '用中文回答'; document.querySelector('${editor} .ag-instructions-actions button:last-child').click()`);
+      await waitForPageReady(cdp, "document.querySelector('#ag-instructions-editor').hidden");
+      await cdp.evaluate(`document.querySelector('${editor} button').click()`);
+      await waitForPageReady(cdp, `!document.querySelector('#ag-instructions-editor').hidden && document.querySelector('${editor} textarea').value === '用中文回答'`);
+      await cdp.evaluate("document.querySelector('.ag-instructions-actions button:first-child').click()");
+    });
 
-    await t.test(
-      'personal reply instructions follow the selected language without replacing an open draft',
-      async () => {
-        const row = '.ag-personal-instructions';
-        const draft = 'A user-authored draft / 用户原文';
-        const switchTo = (lang) =>
-          cdp.evaluate(`window.__AGContextMeter.setPanelLanguage('${lang}', { persist: false })`);
-        const readText = (selector) =>
-          cdp.evaluate(`document.querySelector('${row} ${selector}').textContent`);
+    await t.test('personal reply instructions follow the selected language without replacing an open draft', async () => {
+      const row = '.ag-personal-instructions';
+      const draft = 'A user-authored draft / 用户原文';
+      const switchTo = (lang) => cdp.evaluate(`window.__AGContextMeter.setPanelLanguage('${lang}', { persist: false })`);
+      const readText = (selector) => cdp.evaluate(`document.querySelector('${row} ${selector}').textContent`);
+      await switchTo('en');
+      assert.equal(await readText('strong'), 'Custom reply instructions');
+      assert.equal(await readText('button'), 'Edit instructions');
+      assert.match(await readText('p'), /all local projects/);
+      await cdp.evaluate(`document.querySelector('${row} button').click()`);
+      await waitForPageReady(cdp, "!document.querySelector('#ag-instructions-editor').hidden");
+      await cdp.evaluate(`const area = document.querySelector('${row} textarea'); area.value = ${JSON.stringify(draft)}; area.setSelectionRange(2, 6);`);
+      try {
+        await switchTo('zh-CN');
+        assert.equal(await readText('strong'), '自定义回复指令');
         await switchTo('en');
-        assert.equal(await readText('strong'), 'Custom reply instructions');
-        assert.equal(await readText('button'), 'Edit instructions');
-        assert.match(await readText('p'), /all local projects/);
-        await cdp.evaluate(`document.querySelector('${row} button').click()`);
-        await waitForPageReady(cdp, "!document.querySelector('#ag-instructions-editor').hidden");
-        await cdp.evaluate(
-          `const area = document.querySelector('${row} textarea'); area.value = ${JSON.stringify(draft)}; area.setSelectionRange(2, 6);`
-        );
-        try {
-          await switchTo('zh-CN');
-          assert.equal(await readText('strong'), '自定义回复指令');
-          await switchTo('en');
-          const state = await cdp.evaluate(`(() => {
+        const state = await cdp.evaluate(`(() => {
           const r = document.querySelector('${row}');
           const a = r.querySelector('textarea');
           return [a.value, a.selectionStart, a.selectionEnd, a.placeholder, a.getAttribute('aria-label'),
             ...Array.from(r.querySelectorAll('.ag-instructions-actions button'), b => b.textContent)];
         })()`);
-          assert.deepEqual(state, [
-            draft,
-            2,
-            6,
-            'For example, start with the conclusion, then explain why.',
-            'Custom reply instructions',
-            'Cancel',
-            'Save'
-          ]);
-          await cdp.evaluate(
-            `document.querySelector('${row} .ag-instructions-actions button:last-child').click()`
-          );
-          await waitForPageReady(
-            cdp,
-            `document.querySelector('${row} [role=status]').textContent === 'Saved'`
-          );
-          await switchTo('zh-CN');
-          assert.equal(await readText('[role=status]'), '已保存');
-        } finally {
-          await switchTo('zh-CN');
-        }
+        assert.deepEqual(state, [draft, 2, 6, 'For example, start with the conclusion, then explain why.', 'Custom reply instructions', 'Cancel', 'Save']);
+        await cdp.evaluate(`document.querySelector('${row} .ag-instructions-actions button:last-child').click()`);
+        await waitForPageReady(cdp, `document.querySelector('${row} [role=status]').textContent === 'Saved'`);
+        await switchTo('zh-CN');
+        assert.equal(await readText('[role=status]'), '已保存');
+      } finally {
+        await switchTo('zh-CN');
       }
-    );
+    });
 
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-nav').click()`);
-    await waitForPageReady(
-      cdp,
-      `document.getElementById('ag-cm-host-settings-nav').getAttribute('data-active') === 'true'`
-    );
+    await waitForPageReady(cdp, `document.getElementById('ag-cm-host-settings-nav').getAttribute('data-active') === 'true'`);
 
     const initMetrics = await cdp.evaluate(`(() => {
       const rp = document.getElementById('host-right-pane');
@@ -220,34 +162,17 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
     assert.equal(initMetrics.rpOverflowY, 'hidden');
     assert.equal(initMetrics.rpScrollTop, 0, '进入设置页后宿主外层右栏不得发生偏移');
     assert.equal(initMetrics.pgScrollTop, 0, '默认进入设置页应从顶部开始');
-    assert.ok(
-      initMetrics.pgClientH >= 480,
-      `设置页可见高度应贴合弹窗而非被压扁, 实得 ${initMetrics.pgClientH}`
-    );
-    assert.ok(
-      initMetrics.pgScrollH > initMetrics.pgClientH,
-      `设置页内容必须真实溢出以触发滚动: scrollH=${initMetrics.pgScrollH}, clientH=${initMetrics.pgClientH}`
-    );
-    assert.equal(
-      initMetrics.closeHitId,
-      'host-close-settings-btn',
-      '右上角宿主关闭按钮必须可正常命中'
-    );
+    assert.ok(initMetrics.pgClientH >= 480, `设置页可见高度应贴合弹窗而非被压扁, 实得 ${initMetrics.pgClientH}`);
+    assert.ok(initMetrics.pgScrollH > initMetrics.pgClientH, `设置页内容必须真实溢出以触发滚动: scrollH=${initMetrics.pgScrollH}, clientH=${initMetrics.pgClientH}`);
+    assert.equal(initMetrics.closeHitId, 'host-close-settings-btn', '右上角宿主关闭按钮必须可正常命中');
 
-    const explicitShotDir = process.env.AG_CM_EXPORT_SCREENSHOT_DIR
-      ? path.resolve(process.env.AG_CM_EXPORT_SCREENSHOT_DIR)
-      : '';
+    const explicitShotDir = process.env.AG_CM_EXPORT_SCREENSHOT_DIR ? path.resolve(process.env.AG_CM_EXPORT_SCREENSHOT_DIR) : '';
     const shotDir = explicitShotDir || path.join(userDataDir, 'screenshots');
     fs.mkdirSync(shotDir, { recursive: true });
     const shotDarkTop = await cdp.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(shotDir, '01-native-settings-dark-top.png'),
-      Buffer.from(shotDarkTop.data, 'base64')
-    );
+    fs.writeFileSync(path.join(shotDir, '01-native-settings-dark-top.png'), Buffer.from(shotDarkTop.data, 'base64'));
 
-    await cdp.evaluate(
-      `document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-cat-updates').click()`
-    );
+    await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-cat-updates').click()`);
     await new Promise((r) => setTimeout(r, 80));
 
     const wheelX = Math.round(initMetrics.pgLeft + initMetrics.pgWidth / 2);
@@ -278,23 +203,15 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
     })()`);
 
     assert.equal(bottomMetrics.rpScrollTop, 0, '滚轮滚动期间宿主右栏背景 scrollTop 必须始终保持 0');
-    assert.ok(
-      bottomMetrics.pgScrollTop > 100 && bottomMetrics.pgScrollTop >= bottomMetrics.maxScroll - 4,
-      `连续滚轮必须滚到底部: scrollTop=${bottomMetrics.pgScrollTop}, max=${bottomMetrics.maxScroll}`
-    );
+    assert.ok(bottomMetrics.pgScrollTop > 100 && bottomMetrics.pgScrollTop >= bottomMetrics.maxScroll - 4, `连续滚轮必须滚到底部: scrollTop=${bottomMetrics.pgScrollTop}, max=${bottomMetrics.maxScroll}`);
     assert.equal(bottomMetrics.clearInView, true, '底部第 9 组清理缓存按钮必须真正进入可视区');
 
     const beforeToggleScroll = bottomMetrics.pgScrollTop;
-    await cdp.evaluate(
-      `document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-sw-betaChannel').click()`
-    );
+    await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-sw-betaChannel').click()`);
     await new Promise((r) => setTimeout(r, 120));
 
     const shotDarkBottom = await cdp.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(shotDir, '02-native-settings-dark-scrolled-bottom.png'),
-      Buffer.from(shotDarkBottom.data, 'base64')
-    );
+    fs.writeFileSync(path.join(shotDir, '02-native-settings-dark-scrolled-bottom.png'), Buffer.from(shotDarkBottom.data, 'base64'));
 
     const afterBottomToggle = await cdp.evaluate(`(() => {
       const pg = document.getElementById('ag-cm-host-settings-page');
@@ -310,15 +227,10 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
     assert.equal(afterBottomToggle.ariaChecked, 'true');
     assert.equal(afterBottomToggle.savedBeta, true);
     assert.equal(afterBottomToggle.statusText, '', '第 01 批开关稳态不显示冗余已开启/已关闭文字');
-    assert.ok(
-      Math.abs(afterBottomToggle.scrollTop - beforeToggleScroll) <= 2,
-      '底部保存刷新不得跳回顶部'
-    );
+    assert.ok(Math.abs(afterBottomToggle.scrollTop - beforeToggleScroll) <= 2, '底部保存刷新不得跳回顶部');
 
     await waitForPageReady(cdp, `window.__testQuotaResolvedCount > 0`, 5000);
-    await cdp.evaluate(
-      `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`
-    );
+    await cdp.evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
     const autoSwitchCheck = await cdp.evaluate(`(() => {
       const pg = document.getElementById('ag-cm-host-settings-page');
       const sr = pg.shadowRoot;
@@ -380,56 +292,22 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
       };
     })()`);
     assert.equal(autoSwitchCheck.enhancedAll, true, '所有自定义 select 必须替换为自定义下拉组件');
-    assert.equal(
-      autoSwitchCheck.hasRedundantTargetSel,
-      false,
-      '冗余单选下拉框 ag-ns-sel-autoSwitchTarget 必须已移除，统一由 4 池多选芯片控制'
-    );
-    assert.equal(
-      autoSwitchCheck.hasBillingCard,
-      false,
-      '插件设置页不得再显示「订阅与费用估算」卡片'
-    );
-    assert.equal(
-      autoSwitchCheck.accountsSubTitle,
-      '账号与额度',
-      '移除费用区后子页标题应统一改名为「账号与额度」'
-    );
-    assert.equal(
-      autoSwitchCheck.cardOverflow,
-      'visible',
-      '设置卡片 overflow 必须为 visible 防止下拉菜单裁切'
-    );
-    assert.equal(
-      autoSwitchCheck.menuBg,
-      'rgb(30, 30, 34)',
-      '暗色主题自定义下拉浮层必须为深色不透明背景而非系统白底'
-    );
-    assert.ok(
-      autoSwitchCheck.menuHeight > 40,
-      `自定义下拉菜单必须完整展开无裁切, 实得 height=${autoSwitchCheck.menuHeight}`
-    );
+    assert.equal(autoSwitchCheck.hasRedundantTargetSel, false, '冗余单选下拉框 ag-ns-sel-autoSwitchTarget 必须已移除，统一由 4 池多选芯片控制');
+    assert.equal(autoSwitchCheck.hasBillingCard, false, '插件设置页不得再显示「订阅与费用估算」卡片');
+    assert.equal(autoSwitchCheck.accountsSubTitle, '账号与额度', '移除费用区后子页标题应统一改名为「账号与额度」');
+    assert.equal(autoSwitchCheck.cardOverflow, 'visible', '设置卡片 overflow 必须为 visible 防止下拉菜单裁切');
+    assert.equal(autoSwitchCheck.menuBg, 'rgb(30, 30, 34)', '暗色主题自定义下拉浮层必须为深色不透明背景而非系统白底');
+    assert.ok(autoSwitchCheck.menuHeight > 40, `自定义下拉菜单必须完整展开无裁切, 实得 height=${autoSwitchCheck.menuHeight}`);
     assert.equal(autoSwitchCheck.metricValueAfter, 'used_pct');
     assert.equal(autoSwitchCheck.hasOldPool, false, '旧 ag-ns-sel-autoSwitchPool 必须已移除');
     assert.equal(autoSwitchCheck.hasOldWin, false, '旧 ag-ns-sel-autoSwitchWindow 必须已移除');
-    assert.deepEqual(autoSwitchCheck.validOpts, [
-      'shared_gemini_main:5h',
-      'shared_gemini_main:7d',
-      'shared_3p_pool:5h',
-      'shared_3p_pool:7d'
-    ]);
+    assert.deepEqual(autoSwitchCheck.validOpts, ['shared_gemini_main:5h', 'shared_gemini_main:7d', 'shared_3p_pool:5h', 'shared_3p_pool:7d']);
     assert.equal(autoSwitchCheck.hasForbidden, false, '四项芯片不得残留 Argon / Carbon / 主窗口');
     assert.match(autoSwitchCheck.initialSummary, /Gemini 5H 额度.*已用 28%.*剩余 72%/);
-    assert.match(
-      autoSwitchCheck.updatedSummary,
-      /Claude \/ GPT 7D 额度.*已用 ≥ 15%.*已用 25%.*剩余 75%/
-    );
+    assert.match(autoSwitchCheck.updatedSummary, /Claude \/ GPT 7D 额度.*已用 ≥ 15%.*已用 25%.*剩余 75%/);
     await new Promise((r) => setTimeout(r, 80));
     const shotAutoSwitch = await cdp.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(shotDir, '04-native-settings-autoswitch-4targets.png'),
-      Buffer.from(shotAutoSwitch.data, 'base64')
-    );
+    fs.writeFileSync(path.join(shotDir, '04-native-settings-autoswitch-4targets.png'), Buffer.from(shotAutoSwitch.data, 'base64'));
     await cdp.evaluate(`(() => {
       const nav = document.getElementById('ag-cm-host-settings-nav');
       if (nav) nav.click();
@@ -451,51 +329,20 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
       });
       await new Promise((r) => setTimeout(r, 20));
     }
-    const backTopScroll = await cdp.evaluate(
-      `document.getElementById('ag-cm-host-settings-page').scrollTop`
-    );
+    const backTopScroll = await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').scrollTop`);
     assert.equal(backTopScroll, 0, '滚轮向上应能顺利滚回顶部');
 
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: wheelX,
-      y: wheelY,
-      button: 'left',
-      clickCount: 1
-    });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: wheelX,
-      y: wheelY,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: wheelX, y: wheelY, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: wheelX, y: wheelY, button: 'left', clickCount: 1 });
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').focus();`);
     const dispatchKey = async (key, code, windowsVirtualKeyCode) => {
-      await cdp.send('Input.dispatchKeyEvent', {
-        type: 'rawKeyDown',
-        key,
-        code,
-        windowsVirtualKeyCode,
-        nativeVirtualKeyCode: windowsVirtualKeyCode
-      });
-      await cdp.send('Input.dispatchKeyEvent', {
-        type: 'keyUp',
-        key,
-        code,
-        windowsVirtualKeyCode,
-        nativeVirtualKeyCode: windowsVirtualKeyCode
-      });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode });
       await new Promise((r) => setTimeout(r, 320));
     };
     await dispatchKey('PageDown', 'PageDown', 34);
-    const afterPageDown = await cdp.evaluate(
-      `document.getElementById('ag-cm-host-settings-page').scrollTop`
-    );
-    assert.ok(
-      afterPageDown > 100,
-      `真实 PageDown 按键必须驱动滚动容器向下滚动, 实得 scrollTop=${afterPageDown}`
-    );
+    const afterPageDown = await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').scrollTop`);
+    assert.ok(afterPageDown > 100, `真实 PageDown 按键必须驱动滚动容器向下滚动, 实得 scrollTop=${afterPageDown}`);
 
     await dispatchKey('End', 'End', 35);
     const afterEndMetrics = await cdp.evaluate(`(() => {
@@ -511,33 +358,18 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
         clearInView: clearRect.top >= pgRect.top && clearRect.bottom <= pgRect.bottom + 4
       };
     })()`);
-    assert.ok(
-      afterEndMetrics.scrollTop >= afterEndMetrics.maxScroll - 8,
-      `真实 End 按键必须滚到底部: scrollTop=${afterEndMetrics.scrollTop}, max=${afterEndMetrics.maxScroll}`
-    );
+    assert.ok(afterEndMetrics.scrollTop >= afterEndMetrics.maxScroll - 8, `真实 End 按键必须滚到底部: scrollTop=${afterEndMetrics.scrollTop}, max=${afterEndMetrics.maxScroll}`);
     assert.equal(afterEndMetrics.clearFocused, true, '底部清理缓存按钮必须可通过键盘获得焦点');
-    assert.equal(
-      afterEndMetrics.clearInView,
-      true,
-      '真实 End 按键后底部清理缓存按钮必须处于可视区'
-    );
+    assert.equal(afterEndMetrics.clearInView, true, '真实 End 按键后底部清理缓存按钮必须处于可视区');
 
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').focus();`);
     await dispatchKey('Home', 'Home', 36);
-    const afterHomeScroll = await cdp.evaluate(
-      `document.getElementById('ag-cm-host-settings-page').scrollTop`
-    );
-    assert.equal(
-      afterHomeScroll,
-      0,
-      `真实 Home 按键必须滚回顶部, 实得 scrollTop=${afterHomeScroll}`
-    );
+    const afterHomeScroll = await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').scrollTop`);
+    assert.equal(afterHomeScroll, 0, `真实 Home 按键必须滚回顶部, 实得 scrollTop=${afterHomeScroll}`);
 
     await cdp.evaluate(`document.getElementById('settings-nav-item-Browser').click()`);
     await new Promise((r) => setTimeout(r, 60));
-    const browserActive = await cdp.evaluate(
-      `document.getElementById('native-browser-body').hidden === false && document.getElementById('ag-cm-host-settings-page').hidden === true`
-    );
+    const browserActive = await cdp.evaluate(`document.getElementById('native-browser-body').hidden === false && document.getElementById('ag-cm-host-settings-page').hidden === true`);
     assert.equal(browserActive, true);
 
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-nav').click()`);
@@ -553,12 +385,7 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
       document.documentElement.style.setProperty('--accent', '#2563eb');
       document.documentElement.setAttribute('data-theme', 'light');
     })()`);
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 960,
-      height: 500,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 500, deviceScaleFactor: 1, mobile: false });
     await new Promise((r) => setTimeout(r, 280));
 
     const lightShortMetrics = await cdp.evaluate(`(() => {
@@ -581,34 +408,19 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
 
     assert.equal(lightShortMetrics.theme, 'light');
     assert.equal(lightShortMetrics.hostAccent, '#2563eb');
-    assert.equal(
-      lightShortMetrics.swBg,
-      'rgb(37, 99, 235)',
-      '开启态开关颜色必须同步宿主强调色 #2563eb'
-    );
+    assert.equal(lightShortMetrics.swBg, 'rgb(37, 99, 235)', '开启态开关颜色必须同步宿主强调色 #2563eb');
     assert.ok(lightShortMetrics.pgScrollH > lightShortMetrics.pgClientH);
     assert.ok(lightShortMetrics.pgScrollTopAfterBottom > 100);
-    assert.equal(
-      lightShortMetrics.closeHitId,
-      'host-close-settings-btn',
-      '矮窗口浅色模式下关闭按钮仍可命中'
-    );
+    assert.equal(lightShortMetrics.closeHitId, 'host-close-settings-btn', '矮窗口浅色模式下关闭按钮仍可命中');
 
     const shotLightShort = await cdp.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(shotDir, '03-native-settings-light-short-window.png'),
-      Buffer.from(shotLightShort.data, 'base64')
-    );
+    fs.writeFileSync(path.join(shotDir, '03-native-settings-light-short-window.png'), Buffer.from(shotLightShort.data, 'base64'));
   } finally {
     if (cdp) cdp.close();
-    try {
-      chromeProc.kill();
-    } catch {}
+    try { chromeProc.kill(); } catch { }
     server.close();
     await new Promise((r) => setTimeout(r, 150));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -620,10 +432,7 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
   }
 
   const coreSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-  const rendererSource = fs.readFileSync(
-    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-    'utf8'
-  );
+  const rendererSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -731,16 +540,8 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
 </html>`;
 
   const server = http.createServer((req, res) => {
-    if (req.url === '/meter-core.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-      res.end(coreSource);
-      return;
-    }
-    if (req.url === '/meter-renderer.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-      res.end(rendererSource);
-      return;
-    }
+    if (req.url === '/meter-core.js') { res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }); res.end(coreSource); return; }
+    if (req.url === '/meter-renderer.js') { res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }); res.end(rendererSource); return; }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(html);
   });
@@ -748,20 +549,16 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
   const port = server.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-v093-browser-'));
-  const chromeProc = spawn(
-    browser.path,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1280,820',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
-  );
+  const chromeProc = spawn(browser.path, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,820',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
   let cdp = null;
   try {
@@ -771,42 +568,26 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
       chromeProc.stderr.on('data', (chunk) => {
         stderrBuf += chunk.toString('utf8');
         const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) {
-          clearTimeout(timer);
-          resolve(m[1]);
-        }
+        if (m) { clearTimeout(timer); resolve(m[1]); }
       });
-      chromeProc.on('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`Chrome 提前退出: ${code}`));
-      });
+      chromeProc.on('exit', (code) => { clearTimeout(timer); reject(new Error(`Chrome 提前退出: ${code}`)); });
     });
     const listPort = new URL(wsUrl).port;
     let targetWs = null;
     for (let i = 0; i < 40; i++) {
       const resp = await fetch(`http://127.0.0.1:${listPort}/json/list`);
       const targets = await resp.json();
-      const pageTarget = targets.find(
-        (x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`)
-      );
-      if (pageTarget?.webSocketDebuggerUrl) {
-        targetWs = pageTarget.webSocketDebuggerUrl;
-        break;
-      }
+      const pageTarget = targets.find((x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`));
+      if (pageTarget?.webSocketDebuggerUrl) { targetWs = pageTarget.webSocketDebuggerUrl; break; }
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(targetWs, '必须连接目标页面 CDP');
     cdp = new CdpClient(targetWs);
     await cdp.connect();
     await cdp.send('Runtime.enable');
-    await waitForPageReady(
-      cdp,
-      `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`
-    );
+    await waitForPageReady(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`);
 
-    await cdp.evaluate(
-      `window.__NAV_REF_0 = document.getElementById('ag-cm-host-settings-nav'); true;`
-    );
+    await cdp.evaluate(`window.__NAV_REF_0 = document.getElementById('ag-cm-host-settings-nav'); true;`);
     await new Promise((r) => setTimeout(r, 220));
     const navStability = await cdp.evaluate(`(() => {
       const nav = document.getElementById('ag-cm-host-settings-nav');
@@ -830,27 +611,11 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
     assert.equal(navStability.wrapAttr, 'true');
     assert.equal(navStability.inGroup, true);
     assert.equal(navStability.afterBrowserWrap, true);
-    assert.equal(
-      navStability.hasGroupHeader,
-      true,
-      '旧版无分组标题 VX 侧栏也应优雅降级展示 Context Viewer 独立分类小标题'
-    );
+    assert.equal(navStability.hasGroupHeader, true, '旧版无分组标题 VX 侧栏也应优雅降级展示 Context Viewer 独立分类小标题');
     assert.equal(navStability.navCount, 1);
 
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: navStability.clickX,
-      y: navStability.clickY,
-      button: 'left',
-      clickCount: 1
-    });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: navStability.clickX,
-      y: navStability.clickY,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: navStability.clickX, y: navStability.clickY, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: navStability.clickX, y: navStability.clickY, button: 'left', clickCount: 1 });
     await new Promise((r) => setTimeout(r, 120));
     const afterFirstClick = await cdp.evaluate(`(() => ({
       navActive: document.getElementById('ag-cm-host-settings-nav').getAttribute('data-active'),
@@ -858,11 +623,7 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
       generalHidden: document.getElementById('pane-general').hidden
     }))()`);
     assert.equal(afterFirstClick.navActive, 'true', '首次点击行内空白必须立刻选中 Context Meter');
-    assert.equal(
-      afterFirstClick.pageHidden,
-      false,
-      '首次点击必须立刻显示右侧 Context Meter 设置页'
-    );
+    assert.equal(afterFirstClick.pageHidden, false, '首次点击必须立刻显示右侧 Context Meter 设置页');
     assert.equal(afterFirstClick.generalHidden, true, '激活后原生 General 必须隐藏');
 
     await cdp.evaluate(`(() => {
@@ -870,15 +631,11 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
       sr.getElementById('ag-ns-btn-client-zh').click();
       sr.getElementById('ag-ns-btn-apply-client-lang').click();
     })()`);
-    await waitForPageReady(
-      cdp,
-      `(() => {
+    await waitForPageReady(cdp, `(() => {
       const mh = document.getElementById('ag-context-meter-modal-host');
       const dlg = mh?.shadowRoot?.getElementById('global-restart-modal');
       return Boolean(dlg && dlg.open && !dlg.hidden);
-    })()`,
-      5000
-    );
+    })()`, 5000);
 
     const modalHit = await cdp.evaluate(`(() => {
       const mh = document.getElementById('ag-context-meter-modal-host');
@@ -905,31 +662,11 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
     assert.equal(modalHit.tagName, 'DIALOG');
     assert.equal(modalHit.isOpen, true);
     assert.ok(modalHit.confirmWidth > 30 && modalHit.confirmHeight > 18);
-    assert.equal(
-      modalHit.topAtConfirmId,
-      'ag-context-meter-modal-host',
-      '确认按钮坐标处顶层命中必须是 modal-host 而非宿主设置弹窗'
-    );
-    assert.equal(
-      modalHit.shadowHitId,
-      'btn-modal-restart-confirm',
-      'Shadow 内部必须精确命中确认重启按钮'
-    );
+    assert.equal(modalHit.topAtConfirmId, 'ag-context-meter-modal-host', '确认按钮坐标处顶层命中必须是 modal-host 而非宿主设置弹窗');
+    assert.equal(modalHit.shadowHitId, 'btn-modal-restart-confirm', 'Shadow 内部必须精确命中确认重启按钮');
 
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: modalHit.cancelX,
-      y: modalHit.cancelY,
-      button: 'left',
-      clickCount: 1
-    });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: modalHit.cancelX,
-      y: modalHit.cancelY,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: modalHit.cancelX, y: modalHit.cancelY, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: modalHit.cancelX, y: modalHit.cancelY, button: 'left', clickCount: 1 });
     await new Promise((r) => setTimeout(r, 80));
     const afterCancel = await cdp.evaluate(`(() => {
       const mh = document.getElementById('ag-context-meter-modal-host');
@@ -946,143 +683,101 @@ test('v0.9.3 实机返工浏览器回归：VX外层包裹导航首点直达零�
     assert.equal(afterCancel.settingsStillOpen, true);
     assert.equal(afterCancel.restartCalls, 0);
 
-    await cdp.evaluate(
-      `document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-btn-apply-client-lang').click();`
-    );
-    await waitForPageReady(
-      cdp,
-      `Boolean(document.getElementById('ag-context-meter-modal-host')?.shadowRoot?.getElementById('global-restart-modal')?.open)`,
-      5000
-    );
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: modalHit.confirmX,
-      y: modalHit.confirmY,
-      button: 'left',
-      clickCount: 1
-    });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: modalHit.confirmX,
-      y: modalHit.confirmY,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').shadowRoot.getElementById('ag-ns-btn-apply-client-lang').click();`);
+    await waitForPageReady(cdp, `Boolean(document.getElementById('ag-context-meter-modal-host')?.shadowRoot?.getElementById('global-restart-modal')?.open)`, 5000);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: modalHit.confirmX, y: modalHit.confirmY, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: modalHit.confirmX, y: modalHit.confirmY, button: 'left', clickCount: 1 });
     await waitForPageReady(cdp, `window.__TEST_RESTART_CALLS === 1`, 5000);
-    assert.equal(
-      await cdp.evaluate(`window.__TEST_RESTART_CALLS`),
-      1,
-      '点击确认重启必须调用宿主 restartHost 链路'
-    );
+    assert.equal(await cdp.evaluate(`window.__TEST_RESTART_CALLS`), 1, '点击确认重启必须调用宿主 restartHost 链路');
   } finally {
     if (cdp) cdp.close();
-    try {
-      chromeProc.kill();
-    } catch {}
+    try { chromeProc.kill(); } catch { }
     server.close();
     await new Promise((r) => setTimeout(r, 150));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });
 
-test(
-  '设置快捷入口跳转宿主设置页高亮目标区块且与搜索高亮及非用户挂载互斥',
-  { timeout: 60000 },
-  async (t) => {
-    const browser = findBrowserExecutable();
-    if (!browser.path) {
-      t.skip('未检测到本机 Chrome/Edge');
+test('设置快捷入口跳转宿主设置页高亮目标区块且与搜索高亮及非用户挂载互斥', { timeout: 60000 }, async (t) => {
+  const browser = findBrowserExecutable();
+  if (!browser.path) {
+    t.skip('未检测到本机 Chrome/Edge');
+    return;
+  }
+
+  const coreSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
+  const rendererSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const html = createHostFixtureHtml().replace(
+    '<aside data-testid="settings-sidebar">',
+    '<aside data-testid="settings-sidebar"><input data-testid="settings-search-input" type="search" /><ul data-testid="settings-search-results" role="listbox"></ul>'
+  );
+
+  const server = http.createServer((req, res) => {
+    if (req.url === '/meter-core.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(coreSource);
       return;
     }
+    if (req.url === '/meter-renderer.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(rendererSource);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
 
-    const coreSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-    const rendererSource = fs.readFileSync(
-      path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-      'utf8'
-    );
-    const html = createHostFixtureHtml().replace(
-      '<aside data-testid="settings-sidebar">',
-      '<aside data-testid="settings-sidebar"><input data-testid="settings-search-input" type="search" /><ul data-testid="settings-search-results" role="listbox"></ul>'
-    );
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-shortcut-hl-'));
+  const chromeProc = spawn(browser.path, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,840',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
-    const server = http.createServer((req, res) => {
-      if (req.url === '/meter-core.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(coreSource);
-        return;
-      }
-      if (req.url === '/meter-renderer.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(rendererSource);
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    });
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const port = server.address().port;
-
-    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-shortcut-hl-'));
-    const chromeProc = spawn(
-      browser.path,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${userDataDir}`,
-        '--window-size=1280,840',
-        `http://127.0.0.1:${port}/`
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    );
-
-    let cdp = null;
-    try {
-      const wsUrl = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('等待 Chrome DevTools 端口超时')), 15000);
-        let stderrBuf = '';
-        chromeProc.stderr.on('data', (chunk) => {
-          stderrBuf += chunk.toString('utf8');
-          const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-          if (m) {
-            clearTimeout(timer);
-            resolve(m[1]);
-          }
-        });
-        chromeProc.on('exit', (code) => {
+  let cdp = null;
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('等待 Chrome DevTools 端口超时')), 15000);
+      let stderrBuf = '';
+      chromeProc.stderr.on('data', (chunk) => {
+        stderrBuf += chunk.toString('utf8');
+        const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
           clearTimeout(timer);
-          reject(new Error(`Chrome 提前退出: ${code}`));
-        });
-      });
-      const listPort = new URL(wsUrl).port;
-      let targetWs = null;
-      for (let i = 0; i < 40; i++) {
-        const resp = await fetch(`http://127.0.0.1:${listPort}/json/list`);
-        const targets = await resp.json();
-        const pageTarget = targets.find(
-          (x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`)
-        );
-        if (pageTarget?.webSocketDebuggerUrl) {
-          targetWs = pageTarget.webSocketDebuggerUrl;
-          break;
+          resolve(m[1]);
         }
-        await new Promise((r) => setTimeout(r, 100));
+      });
+      chromeProc.on('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome 提前退出: ${code}`));
+      });
+    });
+    const listPort = new URL(wsUrl).port;
+    let targetWs = null;
+    for (let i = 0; i < 40; i++) {
+      const resp = await fetch(`http://127.0.0.1:${listPort}/json/list`);
+      const targets = await resp.json();
+      const pageTarget = targets.find((x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`));
+      if (pageTarget?.webSocketDebuggerUrl) {
+        targetWs = pageTarget.webSocketDebuggerUrl;
+        break;
       }
-      assert.ok(targetWs);
-      cdp = new CdpClient(targetWs);
-      await cdp.connect();
-      await cdp.send('Runtime.enable');
-      await waitForPageReady(
-        cdp,
-        `Boolean(window.__AGContextMeter && document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`,
-        10000
-      );
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(targetWs);
+    cdp = new CdpClient(targetWs);
+    await cdp.connect();
+    await cdp.send('Runtime.enable');
+    await waitForPageReady(cdp, `Boolean(window.__AGContextMeter && document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`, 10000);
 
-      const openShortcut = await cdp.evaluate(`(async () => {
+    const openShortcut = await cdp.evaluate(`(async () => {
       const res = window.__AGContextMeter.openContextSettingsForTest({ section: 'settings-about-update-card' });
       await new Promise((r) => setTimeout(r, 420));
       const hostPage = document.getElementById('ag-cm-host-settings-page');
@@ -1104,19 +799,15 @@ test(
         headPropCount: document.head.querySelectorAll('#ag-settings-highlight-property').length
       };
     })()`);
-      assert.equal(openShortcut.mode, 'host');
-      assert.equal(openShortcut.targetActive, true);
-      assert.equal(openShortcut.targetHasSearchFocus, false);
-      assert.equal(openShortcut.rootActive, false);
-      assert.equal(openShortcut.panelActive, false);
-      assert.equal(openShortcut.headPropCount, 1);
-      assert.ok(
-        Number.isFinite(openShortcut.angle1) &&
-          Number.isFinite(openShortcut.angle2) &&
-          openShortcut.angle2 > openShortcut.angle1
-      );
+    assert.equal(openShortcut.mode, 'host');
+    assert.equal(openShortcut.targetActive, true);
+    assert.equal(openShortcut.targetHasSearchFocus, false);
+    assert.equal(openShortcut.rootActive, false);
+    assert.equal(openShortcut.panelActive, false);
+    assert.equal(openShortcut.headPropCount, 1);
+    assert.ok(Number.isFinite(openShortcut.angle1) && Number.isFinite(openShortcut.angle2) && openShortcut.angle2 > openShortcut.angle1);
 
-      const paletteShortcut = await cdp.evaluate(`(async () => {
+    const paletteShortcut = await cdp.evaluate(`(async () => {
       const meterRoot = document.getElementById('ag-context-meter')?.shadowRoot;
       const paletteBtn = meterRoot?.getElementById('btn-panel-palette');
       paletteBtn?.click();
@@ -1133,13 +824,13 @@ test(
         rootHighlighted: Boolean(rootEl?.classList.contains('ag-settings-highlight'))
       };
     })()`);
-      assert.equal(paletteShortcut.clicked, true);
-      assert.equal(paletteShortcut.colorsVisible, true);
-      assert.equal(paletteShortcut.colorsHighlighted, true);
-      assert.equal(paletteShortcut.prevCleared, true);
-      assert.equal(paletteShortcut.rootHighlighted, false);
+    assert.equal(paletteShortcut.clicked, true);
+    assert.equal(paletteShortcut.colorsVisible, true);
+    assert.equal(paletteShortcut.colorsHighlighted, true);
+    assert.equal(paletteShortcut.prevCleared, true);
+    assert.equal(paletteShortcut.rootHighlighted, false);
 
-      const searchExclusivity = await cdp.evaluate(`(async () => {
+    const searchExclusivity = await cdp.evaluate(`(async () => {
       const sr = document.getElementById('ag-cm-host-settings-page')?.shadowRoot;
       const searchInput = document.querySelector('[data-testid="settings-search-input"]');
       const resultsEl = document.querySelector('[data-testid="settings-search-results"]');
@@ -1164,13 +855,13 @@ test(
         overlapping
       };
     })()`);
-      assert.ok(searchExclusivity.matchedCount >= 1);
-      assert.equal(searchExclusivity.clickedOption, true);
-      assert.equal(searchExclusivity.searchFocusCount, 1);
-      assert.equal(searchExclusivity.shortcutHighlightCount, 0);
-      assert.equal(searchExclusivity.overlapping, false);
+    assert.ok(searchExclusivity.matchedCount >= 1);
+    assert.equal(searchExclusivity.clickedOption, true);
+    assert.equal(searchExclusivity.searchFocusCount, 1);
+    assert.equal(searchExclusivity.shortcutHighlightCount, 0);
+    assert.equal(searchExclusivity.overlapping, false);
 
-      const nonUserCheck = await cdp.evaluate(`(async () => {
+    const nonUserCheck = await cdp.evaluate(`(async () => {
       await new Promise((r) => setTimeout(r, 2050));
       const sr = document.getElementById('ag-cm-host-settings-page')?.shadowRoot;
       const clearedAfterTimeout = !sr?.querySelector('.ag-settings-highlight');
@@ -1180,10 +871,10 @@ test(
       const anyAfterNonUser = Boolean(sr?.querySelector('.ag-settings-highlight'));
       return { clearedAfterTimeout, anyAfterNonUser };
     })()`);
-      assert.equal(nonUserCheck.clearedAfterTimeout, true);
-      assert.equal(nonUserCheck.anyAfterNonUser, false);
+    assert.equal(nonUserCheck.clearedAfterTimeout, true);
+    assert.equal(nonUserCheck.anyAfterNonUser, false);
 
-      const fallbackCheck = await cdp.evaluate(`(async () => {
+    const fallbackCheck = await cdp.evaluate(`(async () => {
       const res = window.__AGContextMeter.openContextSettingsForTest({
         section: 'settings-about-update-card',
         forceFallbackPane: true
@@ -1198,19 +889,14 @@ test(
         panelActive: Boolean(panelEl?.classList.contains('ag-settings-highlight'))
       };
     })()`);
-      assert.equal(fallbackCheck.mode, 'fallback');
-      assert.equal(fallbackCheck.targetActive, true);
-      assert.equal(fallbackCheck.panelActive, false);
-    } finally {
-      if (cdp) cdp.close();
-      try {
-        chromeProc.kill();
-      } catch {}
-      server.close();
-      await new Promise((r) => setTimeout(r, 150));
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
-    }
+    assert.equal(fallbackCheck.mode, 'fallback');
+    assert.equal(fallbackCheck.targetActive, true);
+    assert.equal(fallbackCheck.panelActive, false);
+  } finally {
+    if (cdp) cdp.close();
+    try { chromeProc.kill(); } catch {  }
+    server.close();
+    await new Promise((r) => setTimeout(r, 150));
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {  }
   }
-);
+});

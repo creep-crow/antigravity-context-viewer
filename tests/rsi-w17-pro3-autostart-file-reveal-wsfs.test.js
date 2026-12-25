@@ -43,12 +43,7 @@ test('R17-05: normalizeQuotaAutoStartConfig preserves shared_gemini_helium and d
   assert.deepEqual(normAll.enabledPools, [MAIN_POOL, THIRD_POOL, CARBON_POOL, HELIUM_POOL]);
 
   const fullBucket = { remainingFraction: 1, hasResetTime: false, resetAtMs: null, source: SOURCE };
-  const activeBucket = {
-    remainingFraction: 0.9,
-    hasResetTime: true,
-    resetAtMs: NOW + 7 * 86400000,
-    source: SOURCE
-  };
+  const activeBucket = { remainingFraction: 0.9, hasResetTime: true, resetAtMs: NOW + 7 * 86400000, source: SOURCE };
   const snap = {
     source: SOURCE,
     isFresh: true,
@@ -65,9 +60,7 @@ test('R17-05: normalizeQuotaAutoStartConfig preserves shared_gemini_helium and d
   };
 
   const detected = autostart.detectUnstartedQuotaTargets(snap, normSingle, NOW);
-  assert.deepEqual(detected, [
-    { poolKey: HELIUM_POOL, windowKey: 'weekly', reason: 'weekly_unstarted' }
-  ]);
+  assert.deepEqual(detected, [{ poolKey: HELIUM_POOL, windowKey: 'weekly', reason: 'weekly_unstarted' }]);
 
   const stateDir = makeTmpDir(t, 'rsi-w17-helium-');
   let clock = NOW;
@@ -76,20 +69,13 @@ test('R17-05: normalizeQuotaAutoStartConfig preserves shared_gemini_helium and d
     stateDir,
     loadConfig: () => ({ weeklyEnabled: true, fiveHourEnabled: true, enabledPools: [HELIUM_POOL] }),
     nowFn: () => clock,
-    delay: async (ms) => {
-      clock += ms;
-    },
+    delay: async (ms) => { clock += ms; },
     listRunningConversations: async () => [],
-    invokeTrigger: async (item) => {
-      triggered.push(item);
-      return { ok: true };
-    },
+    invokeTrigger: async (item) => { triggered.push(item); return { ok: true }; },
     fetchQuota: async () => ({
       ...snap,
       fetchedAtMs: clock,
-      pools: {
-        [HELIUM_POOL]: { source: SOURCE, buckets: { weekly: activeBucket, '5h': fullBucket } }
-      }
+      pools: { [HELIUM_POOL]: { source: SOURCE, buckets: { weekly: activeBucket, '5h': fullBucket } } }
     })
   });
 
@@ -142,12 +128,7 @@ test('R17-05: read-only APIs never write or quarantine on disk, while write-path
     fetchedAtMs: NOW,
     clientModelConfigs: [{ modelId: 'gemini-3.8-flash-lite', label: 'Gemini Flash Lite' }],
     pools: {
-      [MAIN_POOL]: {
-        source: SOURCE,
-        buckets: {
-          weekly: { remainingFraction: 1, hasResetTime: false, resetAtMs: null, source: SOURCE }
-        }
-      }
+      [MAIN_POOL]: { source: SOURCE, buckets: { weekly: { remainingFraction: 1, hasResetTime: false, resetAtMs: null, source: SOURCE } } }
     }
   };
   const partialCtrl = autostart.createQuotaAutoStartController({
@@ -191,10 +172,7 @@ test('R17-05: read-only APIs never write or quarantine on disk, while write-path
   const lock = acquireSyncFileLock(lockedFile, { timeoutMs: 250 });
   try {
     assert.throws(() => store.read());
-    assert.deepEqual(
-      fs.readdirSync(lockedDir).filter((f) => f.includes('.corrupt.')),
-      []
-    );
+    assert.deepEqual(fs.readdirSync(lockedDir).filter((f) => f.includes('.corrupt.')), []);
   } finally {
     lock.release();
   }
@@ -221,26 +199,18 @@ test('R17-05: clearCooldown prunes expired and recoverable blocks for target sco
     nowFn: () => clock
   });
 
-  fs.writeFileSync(
-    stateFile,
-    JSON.stringify({
-      schemaVersion: 1,
-      windows: {
-        [`${ACCOUNT_A}/${HELIUM_POOL}/weekly`]: {
-          untilMs: clock + 600000,
-          attempts: 1,
-          reason: 'verified'
-        }
-      },
-      blocks: {
-        [ACCOUNT_A]: { untilMs: clock - 1000, reason: 'http_429' },
-        [ACCOUNT_B]: { untilMs: clock - 1000, reason: 'http_401' }
-      },
-      orphans: [],
-      audit: []
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(stateFile, JSON.stringify({
+    schemaVersion: 1,
+    windows: {
+      [`${ACCOUNT_A}/${HELIUM_POOL}/weekly`]: { untilMs: clock + 600000, attempts: 1, reason: 'verified' }
+    },
+    blocks: {
+      [ACCOUNT_A]: { untilMs: clock - 1000, reason: 'http_429' },
+      [ACCOUNT_B]: { untilMs: clock - 1000, reason: 'http_401' }
+    },
+    orphans: [],
+    audit: []
+  }), 'utf8');
 
   const clearedExpired = ctrl.clearCooldown(ACCOUNT_A);
   assert.equal(clearedExpired.ok, true);
@@ -249,20 +219,16 @@ test('R17-05: clearCooldown prunes expired and recoverable blocks for target sco
   assert.equal(disk1.blocks[ACCOUNT_B]?.reason, 'http_401');
   assert.equal(disk1.windows[`${ACCOUNT_A}/${HELIUM_POOL}/weekly`].untilMs, 0);
 
-  fs.writeFileSync(
-    stateFile,
-    JSON.stringify({
-      schemaVersion: 1,
-      windows: {},
-      blocks: {
-        [ACCOUNT_A]: { untilMs: clock + 3600000, reason: 'http_429', recoverable: true },
-        [ACCOUNT_B]: { untilMs: clock + 3600000, reason: 'http_403' }
-      },
-      orphans: [],
-      audit: []
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(stateFile, JSON.stringify({
+    schemaVersion: 1,
+    windows: {},
+    blocks: {
+      [ACCOUNT_A]: { untilMs: clock + 3600000, reason: 'http_429', recoverable: true },
+      [ACCOUNT_B]: { untilMs: clock + 3600000, reason: 'http_403' }
+    },
+    orphans: [],
+    audit: []
+  }), 'utf8');
 
   assert.equal(ctrl.isBlocked(ACCOUNT_A), true);
   const clearedRecoverable = ctrl.clearCooldown(ACCOUNT_A);
@@ -303,11 +269,7 @@ test('R17-06: isSensitiveLocalPath blocks Antigravity, plugin credentials, oauth
     'C:\\Users\\alice\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\abc\\logins.json'
   ];
   for (const p of blockedWin) {
-    assert.equal(
-      wsFs.isSensitiveLocalPath(p, 'win32'),
-      true,
-      `expected win32 sensitive block: ${p}`
-    );
+    assert.equal(wsFs.isSensitiveLocalPath(p, 'win32'), true, `expected win32 sensitive block: ${p}`);
   }
 
   const blockedPosix = [
@@ -323,16 +285,8 @@ test('R17-06: isSensitiveLocalPath blocks Antigravity, plugin credentials, oauth
     '/Users/alice/Library/Application Support/Google/Chrome/Default/Web Data'
   ];
   for (const p of blockedPosix) {
-    assert.equal(
-      wsFs.isSensitiveLocalPath(p, 'darwin'),
-      true,
-      `expected darwin sensitive block: ${p}`
-    );
-    assert.equal(
-      wsFs.isSensitiveLocalPath(p, 'linux'),
-      true,
-      `expected linux sensitive block: ${p}`
-    );
+    assert.equal(wsFs.isSensitiveLocalPath(p, 'darwin'), true, `expected darwin sensitive block: ${p}`);
+    assert.equal(wsFs.isSensitiveLocalPath(p, 'linux'), true, `expected linux sensitive block: ${p}`);
   }
 
   const safePaths = [
@@ -344,11 +298,7 @@ test('R17-06: isSensitiveLocalPath blocks Antigravity, plugin credentials, oauth
   ];
   for (const p of safePaths) {
     const plat = /^[A-Za-z]:/.test(p) ? 'win32' : 'darwin';
-    assert.equal(
-      wsFs.isSensitiveLocalPath(p, plat),
-      false,
-      `expected non-sensitive path allowed: ${p}`
-    );
+    assert.equal(wsFs.isSensitiveLocalPath(p, plat), false, `expected non-sensitive path allowed: ${p}`);
   }
 
   const base = makeTmpDir(t, 'rsi-w17-cred-shield-');
@@ -374,20 +324,14 @@ test('R17-06: isSensitiveLocalPath blocks Antigravity, plugin credentials, oauth
   ];
   for (const f of realSensitiveFiles) {
     fs.writeFileSync(f, 'PLAINTEXT_OAUTH_REFRESH_TOKEN', 'utf8');
-    const r = wsFs.readWorkspaceFile(
-      { path: f, allowLocalReadOnly: true },
-      { workspaceRoots: [wsRoot], useCollectorRoots: false }
-    );
+    const r = wsFs.readWorkspaceFile({ path: f, allowLocalReadOnly: true }, { workspaceRoots: [wsRoot], useCollectorRoots: false });
     assert.equal(r.ok, false, `must reject outside read-only for ${f}`);
     assert.equal(r.errorCode, 'sensitive_path_blocked');
   }
 
   const safeFile = path.join(outside, 'notes.txt');
   fs.writeFileSync(safeFile, 'harmless-text', 'utf8');
-  const okSafe = wsFs.readWorkspaceFile(
-    { path: safeFile, allowLocalReadOnly: true },
-    { workspaceRoots: [wsRoot], useCollectorRoots: false }
-  );
+  const okSafe = wsFs.readWorkspaceFile({ path: safeFile, allowLocalReadOnly: true }, { workspaceRoots: [wsRoot], useCollectorRoots: false });
   assert.equal(okSafe.ok, true);
   assert.equal(okSafe.content, 'harmless-text');
 });
@@ -429,10 +373,7 @@ test('R17-06: HTML preview server enforces Origin-Agent-Cluster, loopback checks
   fs.writeFileSync(path.join(pageDir, 'antigravity-oauth-token'), 'raw-oauth-secret', 'utf8');
   fs.writeFileSync(path.join(pageDir, 'Cookies'), 'cookie-secret', 'utf8');
 
-  const ticket = await wsFs.createHtmlPreviewTicket(htmlPath, {
-    allowLocalReadOnly: true,
-    useCollectorRoots: false
-  });
+  const ticket = await wsFs.createHtmlPreviewTicket(htmlPath, { allowLocalReadOnly: true, useCollectorRoots: false });
   assert.equal(ticket.ok, true);
 
   const okResp = await fetch(ticket.url);
@@ -440,27 +381,22 @@ test('R17-06: HTML preview server enforces Origin-Agent-Cluster, loopback checks
   assert.equal(okResp.headers.get('origin-agent-cluster'), '?1');
 
   for (const leakName of ['accounts_v1.json', 'antigravity-oauth-token', 'Cookies']) {
-    const leakResp = await fetch(
-      `${ticket.origin}/preview/${ticket.token}/${encodeURIComponent(leakName)}`
-    );
+    const leakResp = await fetch(`${ticket.origin}/preview/${ticket.token}/${encodeURIComponent(leakName)}`);
     assert.equal(leakResp.status, 403, `preview server must reject sensitive sibling ${leakName}`);
     assert.equal(leakResp.headers.get('origin-agent-cluster'), '?1');
   }
 
   const u = new URL(ticket.url);
   const ipv6HostResp = await new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port: Number(u.port),
-        path: u.pathname,
-        headers: { Host: `[::1]:${u.port}` }
-      },
-      (res) => {
-        res.resume();
-        resolve({ status: res.statusCode, oac: res.headers['origin-agent-cluster'] });
-      }
-    );
+    const req = http.request({
+      host: '127.0.0.1',
+      port: Number(u.port),
+      path: u.pathname,
+      headers: { Host: `[::1]:${u.port}` }
+    }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode, oac: res.headers['origin-agent-cluster'] });
+    });
     req.on('error', reject);
     req.end();
   });
@@ -468,18 +404,15 @@ test('R17-06: HTML preview server enforces Origin-Agent-Cluster, loopback checks
   assert.equal(ipv6HostResp.oac, '?1');
 
   const badHostResp = await new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port: Number(u.port),
-        path: u.pathname,
-        headers: { Host: `127.0.0.1.evil.test:${u.port}` }
-      },
-      (res) => {
-        res.resume();
-        resolve({ status: res.statusCode, oac: res.headers['origin-agent-cluster'] });
-      }
-    );
+    const req = http.request({
+      host: '127.0.0.1',
+      port: Number(u.port),
+      path: u.pathname,
+      headers: { Host: `127.0.0.1.evil.test:${u.port}` }
+    }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode, oac: res.headers['origin-agent-cluster'] });
+    });
     req.on('error', reject);
     req.end();
   });
@@ -494,25 +427,17 @@ test('R17-06: meter-file-reveal uses platform-aware sameLocalPath for expectedRe
     statSync: () => ({ isDirectory: () => false, isFile: () => true, size: 12 })
   };
 
-  const policyCaseMatch = fileReveal.classifyLocalFileOpenPolicy(
-    'd:\\work\\project\\note.md',
-    winFakeFs,
-    {
-      platform: 'win32',
-      expectedRealPath: 'd:\\Work\\project\\note.md'
-    }
-  );
+  const policyCaseMatch = fileReveal.classifyLocalFileOpenPolicy('d:\\work\\project\\note.md', winFakeFs, {
+    platform: 'win32',
+    expectedRealPath: 'd:\\Work\\project\\note.md'
+  });
   assert.equal(policyCaseMatch.reason, undefined);
   assert.equal(policyCaseMatch.tier, 'normal');
 
-  const policyMismatch = fileReveal.classifyLocalFileOpenPolicy(
-    'd:\\work\\project\\note.md',
-    winFakeFs,
-    {
-      platform: 'win32',
-      expectedRealPath: 'D:\\Work\\Other\\Note.md'
-    }
-  );
+  const policyMismatch = fileReveal.classifyLocalFileOpenPolicy('d:\\work\\project\\note.md', winFakeFs, {
+    platform: 'win32',
+    expectedRealPath: 'D:\\Work\\Other\\Note.md'
+  });
   assert.equal(policyMismatch.reason, 'path_verification_failed');
 
   const revealed = [];
@@ -539,14 +464,10 @@ test('R17-06: meter-file-reveal uses platform-aware sameLocalPath for expectedRe
     realpathSync: () => '/home/alice/Note.md',
     statSync: () => ({ isDirectory: () => false, isFile: () => true, size: 12 })
   };
-  const linuxCaseMismatch = fileReveal.classifyLocalFileOpenPolicy(
-    '/home/alice/Note.md',
-    linuxFakeFs,
-    {
-      platform: 'linux',
-      expectedRealPath: '/home/alice/note.md'
-    }
-  );
+  const linuxCaseMismatch = fileReveal.classifyLocalFileOpenPolicy('/home/alice/Note.md', linuxFakeFs, {
+    platform: 'linux',
+    expectedRealPath: '/home/alice/note.md'
+  });
   assert.equal(linuxCaseMismatch.reason, 'path_verification_failed');
 
   const tmpRoot = makeTmpDir(t, 'rsi-w17-snippet-perm-');

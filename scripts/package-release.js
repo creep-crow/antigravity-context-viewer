@@ -10,26 +10,15 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const outDirArgIdx = process.argv.indexOf('--out-dir');
-const DIST_DIR =
-  outDirArgIdx !== -1 && process.argv[outDirArgIdx + 1]
-    ? path.resolve(process.argv[outDirArgIdx + 1])
-    : process.env.DIST_DIR
-      ? path.resolve(process.env.DIST_DIR)
-      : path.join(ROOT_DIR, 'dist', 'release');
+const DIST_DIR = outDirArgIdx !== -1 && process.argv[outDirArgIdx + 1]
+  ? path.resolve(process.argv[outDirArgIdx + 1])
+  : (process.env.DIST_DIR ? path.resolve(process.env.DIST_DIR) : path.join(ROOT_DIR, 'dist', 'release'));
 
 const { COMMON_FILES } = require('../lib/runtime-manifest');
 
 const PLATFORMS = [
-  {
-    name: 'windows_amd64',
-    nativeKey: 'win32-x64',
-    scripts: ['install.bat', 'uninstall.bat', 'scripts/cli-window-helper.exe']
-  },
-  {
-    name: 'windows_arm64',
-    nativeKey: 'win32-arm64',
-    scripts: ['install.bat', 'uninstall.bat', 'scripts/cli-window-helper.exe']
-  },
+  { name: 'windows_amd64', nativeKey: 'win32-x64', scripts: ['install.bat', 'uninstall.bat', 'scripts/cli-window-helper.exe'] },
+  { name: 'windows_arm64', nativeKey: 'win32-arm64', scripts: ['install.bat', 'uninstall.bat', 'scripts/cli-window-helper.exe'] },
   { name: 'darwin_amd64', nativeKey: 'darwin-x64', scripts: ['install.sh', 'uninstall.sh'] },
   { name: 'darwin_arm64', nativeKey: 'darwin-arm64', scripts: ['install.sh', 'uninstall.sh'] },
   { name: 'linux_amd64', nativeKey: 'linux-x64', scripts: ['install.sh', 'uninstall.sh'] },
@@ -43,11 +32,7 @@ function sha256File(filePath) {
 function supportsCscDeterministicFlag(cscExe) {
   if (!cscExe || !fs.existsSync(cscExe)) return false;
   try {
-    const out = execFileSync(cscExe, ['/help'], {
-      encoding: 'utf8',
-      stdio: 'pipe',
-      windowsHide: true
-    });
+    const out = execFileSync(cscExe, ['/help'], { encoding: 'utf8', stdio: 'pipe', windowsHide: true });
     return /(?:^|\s)[/-]deterministic\b/i.test(String(out || ''));
   } catch {
     return false;
@@ -64,7 +49,7 @@ function normalizeLegacyHelper(file) {
   const directory = optional + 96;
   const sectionCount = image.readUInt16LE(pe + 6);
   const sectionTable = optional + image.readUInt16LE(pe + 20);
-  const offsetOf = (rva) => {
+  const offsetOf = rva => {
     for (let i = 0; i < sectionCount; i++) {
       const section = sectionTable + i * 40;
       const start = image.readUInt32LE(section + 12);
@@ -74,25 +59,17 @@ function normalizeLegacyHelper(file) {
     throw new Error('Invalid Windows helper metadata address');
   };
   const cli = offsetOf(image.readUInt32LE(directory + 14 * 8));
-  if (
-    image.readUInt32LE(directory + 4 * 8 + 4) ||
-    image.readUInt32LE(cli + 36) ||
-    image.readUInt32LE(optional + 64)
-  ) {
+  if (image.readUInt32LE(directory + 4 * 8 + 4) || image.readUInt32LE(cli + 36) || image.readUInt32LE(optional + 64)) {
     throw new Error('Refusing to normalize signed or checksummed Windows helper');
   }
   const metadata = offsetOf(image.readUInt32LE(cli + 8));
-  if (image.toString('ascii', metadata, metadata + 4) !== 'BSJB')
-    throw new Error('Invalid Windows helper metadata');
+  if (image.toString('ascii', metadata, metadata + 4) !== 'BSJB') throw new Error('Invalid Windows helper metadata');
   const streamHeader = metadata + 16 + image.readUInt32LE(metadata + 12);
   const count = image.readUInt16LE(streamHeader + 2);
   for (let i = 0, stream = streamHeader + 4; i < count; i++) {
     const end = image.indexOf(0, stream + 8);
     if (end < stream + 8) break;
-    if (
-      image.toString('ascii', stream + 8, end) === '#GUID' &&
-      image.readUInt32LE(stream + 4) === 16
-    ) {
+    if (image.toString('ascii', stream + 8, end) === '#GUID' && image.readUInt32LE(stream + 4) === 16) {
       const guid = metadata + image.readUInt32LE(stream);
       if (guid + 16 > image.length) break;
       image.fill(0, guid, guid + 16);
@@ -110,26 +87,20 @@ function normalizeLegacyHelper(file) {
 function ensureWindowsHelper(opts = {}) {
   const rootDir = opts.rootDir ? path.resolve(opts.rootDir) : ROOT_DIR;
   const platform = opts.platform || process.platform;
-  const csSrc = opts.csSrc
-    ? path.resolve(opts.csSrc)
-    : path.join(rootDir, 'scripts', 'cli-window-helper.cs');
+  const csSrc = opts.csSrc ? path.resolve(opts.csSrc) : path.join(rootDir, 'scripts', 'cli-window-helper.cs');
   const useCiArtifact = opts.useCiArtifact === true || platform !== 'win32';
 
   if (!useCiArtifact) {
     if (!fs.existsSync(csSrc)) {
       throw new Error(`缺少 Windows 辅助程序源码 ${csSrc}，拒绝使用任何未验证预编译二进制！`);
     }
-    const cscCandidates = Array.isArray(opts.cscCandidates)
-      ? opts.cscCandidates
-      : [
-          'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
-          'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe'
-        ];
-    const cscExe = cscCandidates.find((p) => p && fs.existsSync(p));
+    const cscCandidates = Array.isArray(opts.cscCandidates) ? opts.cscCandidates : [
+      'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
+      'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe'
+    ];
+    const cscExe = cscCandidates.find(p => p && fs.existsSync(p));
     if (!cscExe) {
-      throw new Error(
-        '未找到 .NET Framework csc.exe，无法从源码编译 scripts/cli-window-helper.cs，已终止本地打包！'
-      );
+      throw new Error('未找到 .NET Framework csc.exe，无法从源码编译 scripts/cli-window-helper.cs，已终止本地打包！');
     }
 
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-win-helper-'));
@@ -141,11 +112,7 @@ function ensureWindowsHelper(opts = {}) {
         cscArgs.push('/deterministic');
       }
       cscArgs.push(`/out:${tempHelperPath}`, csSrc);
-      const res = spawnSync(cscExe, cscArgs, {
-        encoding: 'utf8',
-        stdio: 'pipe',
-        windowsHide: true
-      });
+      const res = spawnSync(cscExe, cscArgs, { encoding: 'utf8', stdio: 'pipe', windowsHide: true });
       if (res.error) {
         throw res.error;
       }
@@ -159,9 +126,7 @@ function ensureWindowsHelper(opts = {}) {
       if (!deterministic) normalizeLegacyHelper(tempHelperPath);
       const helperSha256 = sha256File(tempHelperPath);
       const size = fs.statSync(tempHelperPath).size;
-      console.log(
-        `已在临时目录源码编译 cli-window-helper.exe (${size} 字节, SHA-256: ${helperSha256})`
-      );
+      console.log(`已在临时目录源码编译 cli-window-helper.exe (${size} 字节, SHA-256: ${helperSha256})`);
       return {
         helperPath: tempHelperPath,
         helperSha256,
@@ -171,12 +136,8 @@ function ensureWindowsHelper(opts = {}) {
         source: 'local_source_build'
       };
     } catch (e) {
-      try {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      } catch {}
-      throw new Error(
-        `本地源码编译 scripts/cli-window-helper.cs 失败，已终止打包 (禁止回退残留 .exe): ${e.message}`
-      );
+      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch { }
+      throw new Error(`本地源码编译 scripts/cli-window-helper.cs 失败，已终止打包 (禁止回退残留 .exe): ${e.message}`);
     }
   }
 
@@ -191,8 +152,7 @@ function ensureWindowsHelper(opts = {}) {
     throw new Error(`缺少 CI 构建产物 ${ciHelperPath}，拒绝打包！`);
   }
 
-  let expectedSha =
-    typeof opts.expectedSha256 === 'string' ? opts.expectedSha256.trim().toLowerCase() : '';
+  let expectedSha = typeof opts.expectedSha256 === 'string' ? opts.expectedSha256.trim().toLowerCase() : '';
   if (!expectedSha) {
     if (!fs.existsSync(ciSha256File)) {
       throw new Error(`缺少 CI 辅助程序哈希校验文件 ${ciSha256File}，无法验证构建来源！`);
@@ -207,9 +167,7 @@ function ensureWindowsHelper(opts = {}) {
 
   const actualSha = sha256File(ciHelperPath).toLowerCase();
   if (actualSha !== expectedSha) {
-    throw new Error(
-      `CI 构建的 cli-window-helper.exe 哈希校验失败 (期望: ${expectedSha}, 实际: ${actualSha})！`
-    );
+    throw new Error(`CI 构建的 cli-window-helper.exe 哈希校验失败 (期望: ${expectedSha}, 实际: ${actualSha})！`);
   }
 
   console.log(`已验证 CI 源码构建产物 scripts/cli-window-helper.exe (SHA-256: ${actualSha})`);
@@ -279,14 +237,10 @@ function ensureNativeBinaries(opts = {}) {
           target: built.triple
         }
       };
-      console.log(
-        `已在临时目录源码编译 acv-native (${key}, ${built.size} 字节, SHA-256: ${built.sha256.slice(0, 16)}...)`
-      );
+      console.log(`已在临时目录源码编译 acv-native (${key}, ${built.size} 字节, SHA-256: ${built.sha256.slice(0, 16)}...)`);
       return { binaries, tempDir, meta };
     } catch (err) {
-      try {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
       if (process.env.ACV_NATIVE_OPTIONAL === '1' || opts.nativeOptional === true) {
         console.warn(`跳过原生引擎打包 (ACV_NATIVE_OPTIONAL): ${err.message}`);
         return { binaries: {}, tempDir: null, meta };
@@ -395,9 +349,7 @@ function resolvePackagedEntryBuffer(relative, helperPath, fileOverrides = null) 
     if (!fs.existsSync(file)) throw new Error(`缺少必需的发布文件: ${relative}`);
     raw = fs.readFileSync(file);
   }
-  const isBinaryAsset =
-    /\.(?:exe|png|jpe?g|webp|ico|gif|pdf|zip|woff2?|ttf|otf|wasm)$/i.test(relative) ||
-    relative.startsWith('native/bin/');
+  const isBinaryAsset = /\.(?:exe|png|jpe?g|webp|ico|gif|pdf|zip|woff2?|ttf|otf|wasm)$/i.test(relative) || relative.startsWith('native/bin/');
   if (!isBinaryAsset) {
     const lf = raw.toString('utf8').replace(/\r\n/g, '\n');
     raw = Buffer.from(relative.endsWith('.bat') ? lf.replace(/\n/g, '\r\n') : lf);
@@ -405,13 +357,7 @@ function resolvePackagedEntryBuffer(relative, helperPath, fileOverrides = null) 
   return raw;
 }
 
-function buildPackagedPluginMarkerJson({
-  version,
-  pluginName,
-  helperPath,
-  fileOverrides = null,
-  requiredFiles = []
-}) {
+function buildPackagedPluginMarkerJson({ version, pluginName, helperPath, fileOverrides = null, requiredFiles = [] }) {
   const fileDigests = {};
   for (const rel of requiredFiles) {
     const cleanRel = String(rel).replace(/\\/g, '/');
@@ -421,21 +367,15 @@ function buildPackagedPluginMarkerJson({
       sha256: crypto.createHash('sha256').update(buf).digest('hex')
     };
   }
-  return (
-    JSON.stringify(
-      {
-        managedBy: 'antigravity-context-viewer',
-        edition: 'native-plugin',
-        pluginName,
-        version,
-        rendererVersion: version,
-        packagedRelease: true,
-        fileDigests
-      },
-      null,
-      2
-    ) + '\n'
-  );
+  return JSON.stringify({
+    managedBy: 'antigravity-context-viewer',
+    edition: 'native-plugin',
+    pluginName,
+    version,
+    rendererVersion: version,
+    packagedRelease: true,
+    fileDigests
+  }, null, 2) + '\n';
 }
 
 function createReleaseZip(fileList, helperPath, options = {}) {
@@ -443,13 +383,9 @@ function createReleaseZip(fileList, helperPath, options = {}) {
   const centralChunks = [];
   let localOffset = 0;
   const dosDate = ((2020 - 1980) << 9) | (1 << 5) | 1;
-  const rawPrefix =
-    typeof options.entryPrefix === 'string' ? options.entryPrefix.replace(/^\/+|\/+$/g, '') : '';
+  const rawPrefix = typeof options.entryPrefix === 'string' ? options.entryPrefix.replace(/^\/+|\/+$/g, '') : '';
   const entryPrefix = rawPrefix ? `${rawPrefix}/` : '';
-  const fileOverrides =
-    options.fileOverrides && typeof options.fileOverrides === 'object'
-      ? options.fileOverrides
-      : null;
+  const fileOverrides = options.fileOverrides && typeof options.fileOverrides === 'object' ? options.fileOverrides : null;
 
   for (const relative of fileList) {
     const raw = resolvePackagedEntryBuffer(relative, helperPath, fileOverrides);
@@ -473,8 +409,7 @@ function createReleaseZip(fileList, helperPath, options = {}) {
     central.writeUInt32LE(0x02014b50);
     central.writeUInt16LE(0x0314, 4);
     fields.copy(central, 6);
-    const mode =
-      relative.endsWith('.sh') || relative.startsWith('native/bin/') ? 0o100755 : 0o100644;
+    const mode = (relative.endsWith('.sh') || relative.startsWith('native/bin/')) ? 0o100755 : 0o100644;
     central.writeUInt32LE(mode * 65536, 38);
     central.writeUInt32LE(localOffset, 42);
     localChunks.push(local, name, packed);
@@ -500,11 +435,7 @@ function packagePlatform(plat, version, options = {}) {
 
   fs.mkdirSync(targetDistDir, { recursive: true });
   const nativeKeys = plat.nativeKey ? [plat.nativeKey] : [];
-  const { fileList: nativeFiles, fileOverrides: nativeOverrides } = buildNativeZipOverrides(
-    options.nativeInfo,
-    nativeKeys,
-    version
-  );
+  const { fileList: nativeFiles, fileOverrides: nativeOverrides } = buildNativeZipOverrides(options.nativeInfo, nativeKeys, version);
   const archive = createReleaseZip(
     [...COMMON_FILES, ...plat.scripts, ...nativeFiles].sort(),
     options.helperPath,
@@ -521,30 +452,18 @@ function packagePluginBundle(version, options = {}) {
   const targetDistDir = options.distDir ? path.resolve(options.distDir) : DIST_DIR;
   const zipFilename = `antigravity-context-viewer_${version}_plugin.zip`;
   const zipPath = path.join(targetDistDir, zipFilename);
-  const {
-    NATIVE_PLUGIN_FILES,
-    REQUIRED_NATIVE_PLUGIN_FILES,
-    NATIVE_PLUGIN_MARKER_FILE
-  } = require('../lib/native-plugin-installer');
+  const { NATIVE_PLUGIN_FILES, REQUIRED_NATIVE_PLUGIN_FILES, NATIVE_PLUGIN_MARKER_FILE } = require('../lib/native-plugin-installer');
   const nativeFileSet = new Set([...NATIVE_PLUGIN_FILES, NATIVE_PLUGIN_MARKER_FILE]);
   if (options.helperPath) {
     nativeFileSet.add('scripts/cli-window-helper.exe');
   }
-  const allNativeKeys = options.nativeInfo?.binaries
-    ? Object.keys(options.nativeInfo.binaries).sort()
-    : [];
-  const { fileList: nativeFiles, fileOverrides: nativeOverrides } = buildNativeZipOverrides(
-    options.nativeInfo,
-    allNativeKeys,
-    version
-  );
+  const allNativeKeys = options.nativeInfo?.binaries ? Object.keys(options.nativeInfo.binaries).sort() : [];
+  const { fileList: nativeFiles, fileOverrides: nativeOverrides } = buildNativeZipOverrides(options.nativeInfo, allNativeKeys, version);
   for (const nf of nativeFiles) nativeFileSet.add(nf);
   const pluginManifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'plugin.json'), 'utf8'));
-  const normalizedManifestJson =
-    JSON.stringify({ ...pluginManifest, version, name: 'context-viewer' }, null, 2) + '\n';
+  const normalizedManifestJson = JSON.stringify({ ...pluginManifest, version, name: 'context-viewer' }, null, 2) + '\n';
   const pkgJsonObj = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
-  const normalizedPkgJson =
-    JSON.stringify({ ...pkgJsonObj, version, displayVersion: version }, null, 2) + '\n';
+  const normalizedPkgJson = JSON.stringify({ ...pkgJsonObj, version, displayVersion: version }, null, 2) + '\n';
   const baseOverrides = {
     ...nativeOverrides,
     'plugin.json': normalizedManifestJson,
@@ -574,31 +493,19 @@ function packageNativePluginBundle(version, options = {}) {
   const targetDistDir = options.distDir ? path.resolve(options.distDir) : DIST_DIR;
   const zipFilename = `antigravity-context-viewer_${version}_native-plugin.zip`;
   const zipPath = path.join(targetDistDir, zipFilename);
-  const {
-    NATIVE_PLUGIN_FILES,
-    REQUIRED_NATIVE_PLUGIN_FILES,
-    NATIVE_PLUGIN_MARKER_FILE
-  } = require('../lib/native-plugin-installer');
+  const { NATIVE_PLUGIN_FILES, REQUIRED_NATIVE_PLUGIN_FILES, NATIVE_PLUGIN_MARKER_FILE } = require('../lib/native-plugin-installer');
   const nativeFileSet = new Set([...NATIVE_PLUGIN_FILES, NATIVE_PLUGIN_MARKER_FILE]);
   if (options.helperPath) {
     nativeFileSet.add('scripts/cli-window-helper.exe');
   }
-  const allNativeKeys = options.nativeInfo?.binaries
-    ? Object.keys(options.nativeInfo.binaries).sort()
-    : [];
-  const { fileList: nativeFiles, fileOverrides: nativeOverrides } = buildNativeZipOverrides(
-    options.nativeInfo,
-    allNativeKeys,
-    version
-  );
+  const allNativeKeys = options.nativeInfo?.binaries ? Object.keys(options.nativeInfo.binaries).sort() : [];
+  const { fileList: nativeFiles, fileOverrides: nativeOverrides } = buildNativeZipOverrides(options.nativeInfo, allNativeKeys, version);
   for (const nf of nativeFiles) nativeFileSet.add(nf);
   const sortedFiles = Array.from(nativeFileSet).sort();
   const pluginManifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'plugin.json'), 'utf8'));
-  const legacyManifestJson =
-    JSON.stringify({ ...pluginManifest, version, name: 'context-meter' }, null, 2) + '\n';
+  const legacyManifestJson = JSON.stringify({ ...pluginManifest, version, name: 'context-meter' }, null, 2) + '\n';
   const pkgJsonObj = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
-  const normalizedPkgJson =
-    JSON.stringify({ ...pkgJsonObj, version, displayVersion: version }, null, 2) + '\n';
+  const normalizedPkgJson = JSON.stringify({ ...pkgJsonObj, version, displayVersion: version }, null, 2) + '\n';
   const baseOverrides = {
     ...nativeOverrides,
     'plugin.json': legacyManifestJson,
@@ -638,20 +545,10 @@ function packageVsixBundle(version, options = {}) {
       syncSourcePackage: false
     });
     const sha = sha256File(built.vsixPath);
-    console.log(
-      `Packaged ${vsixFilename} (${built.bytes} bytes) - SHA-256: ${sha.slice(0, 16)}...`
-    );
-    return {
-      name: vsixFilename,
-      path: built.vsixPath,
-      sha256: sha,
-      size: built.bytes,
-      edition: 'vscode'
-    };
+    console.log(`Packaged ${vsixFilename} (${built.bytes} bytes) - SHA-256: ${sha.slice(0, 16)}...`);
+    return { name: vsixFilename, path: built.vsixPath, sha256: sha, size: built.bytes, edition: 'vscode' };
   } finally {
-    try {
-      fs.rmSync(stageOutDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(stageOutDir, { recursive: true, force: true }); } catch { }
   }
 }
 
@@ -663,9 +560,7 @@ function main(options = {}) {
   try {
     if (!options.skipBuild) {
       console.log('Building latest meter-renderer.js from src/renderer/...');
-      execFileSync('node', [path.join(ROOT_DIR, 'scripts', 'build-renderer.js')], {
-        stdio: 'inherit'
-      });
+      execFileSync('node', [path.join(ROOT_DIR, 'scripts', 'build-renderer.js')], { stdio: 'inherit' });
     }
 
     const version = getVersion();
@@ -694,39 +589,25 @@ function main(options = {}) {
           size: cached.size,
           reusedFrom: cached.name
         };
-        console.log(
-          `复用同载荷资产 ${zipFilename} (${reused.size} 字节) - SHA-256: ${reused.sha256.slice(0, 16)}...`
-        );
+        console.log(`复用同载荷资产 ${zipFilename} (${reused.size} 字节) - SHA-256: ${reused.sha256.slice(0, 16)}...`);
         results.push(reused);
         continue;
       }
-      const r = packagePlatform(plat, version, {
-        distDir: targetDistDir,
-        helperPath: helperInfo.helperPath,
-        nativeInfo
-      });
+      const r = packagePlatform(plat, version, { distDir: targetDistDir, helperPath: helperInfo.helperPath, nativeInfo });
       builtBySignature.set(signature, r);
       results.push(r);
     }
 
-    const pluginRes = packagePluginBundle(version, {
-      distDir: targetDistDir,
-      helperPath: helperInfo.helperPath,
-      nativeInfo
-    });
+    const pluginRes = packagePluginBundle(version, { distDir: targetDistDir, helperPath: helperInfo.helperPath, nativeInfo });
     results.push(pluginRes);
 
-    const nativeRes = packageNativePluginBundle(version, {
-      distDir: targetDistDir,
-      helperPath: helperInfo.helperPath,
-      nativeInfo
-    });
+    const nativeRes = packageNativePluginBundle(version, { distDir: targetDistDir, helperPath: helperInfo.helperPath, nativeInfo });
     results.push(nativeRes);
 
     const vsixRes = packageVsixBundle(version, { distDir: targetDistDir });
     results.push(vsixRes);
 
-    const checksumLines = results.map((r) => `${r.sha256}  ${r.name}`).join('\n') + '\n';
+    const checksumLines = results.map(r => `${r.sha256}  ${r.name}`).join('\n') + '\n';
     const checksumFile = path.join(targetDistDir, 'checksums.txt');
     fs.writeFileSync(checksumFile, checksumLines, 'utf8');
     console.log(`已生成 checksums.txt (共 ${results.length} 个资产包)`);
@@ -735,7 +616,7 @@ function main(options = {}) {
       const { runCheckClean, formatReport } = require('./check-clean');
       const cleanReport = runCheckClean({
         rootDir: ROOT_DIR,
-        zipPaths: results.map((r) => r.path)
+        zipPaths: results.map(r => r.path)
       });
       console.log(formatReport(cleanReport));
       if (!cleanReport.ok) {
@@ -749,14 +630,10 @@ function main(options = {}) {
     return results;
   } finally {
     if (helperInfo?.tempDir) {
-      try {
-        fs.rmSync(helperInfo.tempDir, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(helperInfo.tempDir, { recursive: true, force: true }); } catch { }
     }
     if (nativeInfo?.tempDir) {
-      try {
-        fs.rmSync(nativeInfo.tempDir, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(nativeInfo.tempDir, { recursive: true, force: true }); } catch { }
     }
   }
 }
@@ -765,15 +642,5 @@ if (require.main === module) {
   main();
 }
 
-module.exports = {
-  main,
-  packagePlatform,
-  packagePluginBundle,
-  packageNativePluginBundle,
-  packageVsixBundle,
-  createReleaseZip,
-  ensureWindowsHelper,
-  ensureNativeBinaries,
-  buildNativeZipOverrides,
-  supportsCscDeterministicFlag
-};
+module.exports = { main, packagePlatform, packagePluginBundle, packageNativePluginBundle, packageVsixBundle, createReleaseZip, ensureWindowsHelper, ensureNativeBinaries, buildNativeZipOverrides, supportsCscDeterministicFlag };
+

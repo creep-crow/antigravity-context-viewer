@@ -43,8 +43,8 @@ ENV_NAME = b"AGY_CLI_AUTO_COMPACT_OVERRIDE"
 FUNC_OFFERS = "model.SelectorModel.offersContextWindow"
 FUNC_OVERRIDE = "store.AutoCompactOverride"
 
-RET_TRUE_ARM64 = struct.pack("<II", 0x52800020, 0xD65F03C0)  # mov w0,#1 ; ret
-RET_TRUE_X64 = bytes.fromhex("b801000000c3")  # mov eax,1 ; ret
+RET_TRUE_ARM64 = struct.pack("<II", 0x52800020, 0xD65F03C0)      # mov w0,#1 ; ret
+RET_TRUE_X64 = bytes.fromhex("b801000000c3")                     # mov eax,1 ; ret
 # nop ; mov x0,xzr ; mov x1,xzr   (arm64: the folded Getenv argument setup)
 GETENV_STUB_ARM64 = struct.pack("<III", 0xD503201F, 0xAA1F03E0, 0xAA1F03E1)
 
@@ -56,7 +56,6 @@ class PatchError(Exception):
 # --------------------------------------------------------------------------
 # binary format: locate the code section that ftab entry offsets are relative to
 # --------------------------------------------------------------------------
-
 
 def find_text_section(data):
     """Return (text_vmaddr, text_fileoff, arch).
@@ -84,7 +83,7 @@ def _macho_text(data):
             nsects = struct.unpack_from("<I", data, off + 64)[0]
             sect = off + 72
             for _ in range(nsects):
-                if data[sect : sect + 16].rstrip(b"\0") == b"__text":
+                if data[sect:sect + 16].rstrip(b"\0") == b"__text":
                     addr, _sz, offset = struct.unpack_from("<QQI", data, sect + 32)
                     return addr, offset, arch
                 sect += 80
@@ -108,7 +107,7 @@ def _elf_text(data):
         sh = shoff + i * shentsize
         nameoff = struct.unpack_from("<I", data, sh)[0]
         end = data.find(b"\0", strtab_off + nameoff)
-        name = data[strtab_off + nameoff : end]
+        name = data[strtab_off + nameoff:end]
         if name == b".text":
             addr, offset = struct.unpack_from("<QQ", data, sh + 16)
             return addr, offset, arch
@@ -117,7 +116,7 @@ def _elf_text(data):
 
 def _pe_text(data):
     pe = struct.unpack_from("<I", data, 0x3C)[0]
-    if data[pe : pe + 4] != b"PE\0\0":
+    if data[pe:pe + 4] != b"PE\0\0":
         raise PatchError("bad PE signature")
     machine = struct.unpack_from("<H", data, pe + 4)[0]
     arch = {0xAA64: "arm64", 0x8664: "x86-64"}.get(machine)
@@ -129,11 +128,9 @@ def _pe_text(data):
     image_base = struct.unpack_from("<Q", data, opt + 24)[0]
     sect = opt + opt_size
     for _ in range(nsec):
-        name = data[sect : sect + 8].rstrip(b"\0")
+        name = data[sect:sect + 8].rstrip(b"\0")
         if name == b".text":
-            _vsize, vaddr, _rawsize, rawptr = struct.unpack_from(
-                "<IIII", data, sect + 8
-            )
+            vsize, vaddr, rawsize, rawptr = struct.unpack_from("<IIII", data, sect + 8)
             return image_base + vaddr, rawptr, arch
         sect += 40
     raise PatchError(".text section not found")
@@ -143,7 +140,6 @@ def _pe_text(data):
 # Go symbol table
 # --------------------------------------------------------------------------
 
-
 def find_pclntab(data):
     magic = struct.pack("<I", PCLNTAB_MAGIC)
     pos = 0
@@ -152,15 +148,13 @@ def find_pclntab(data):
         if i < 0:
             raise PatchError("Go pclntab not found")
         pos = i + 1
-        if (
-            data[i + 6] not in (1, 2, 4) or data[i + 7] != 8
-        ):  # minLC (x86-64=1), ptrSize
+        if data[i + 6] not in (1, 2, 4) or data[i + 7] != 8:   # minLC (x86-64=1), ptrSize
             continue
         nfunc = struct.unpack_from("<Q", data, i + 8)[0]
         if not 1000 < nfunc < 5_000_000:
             continue
         fn_off = struct.unpack_from("<Q", data, i + 32)[0]
-        head = data[i + fn_off : i + fn_off + 16]
+        head = data[i + fn_off:i + fn_off + 16]
         if not head or not all(0x20 <= c < 0x7F for c in head):
             continue
         return i, nfunc
@@ -201,25 +195,22 @@ def build_functions(data):
 # patch 1
 # --------------------------------------------------------------------------
 
-
 def patch_offers(data, funcs, text_va, text_off, arch):
     if FUNC_OFFERS not in funcs:
         raise PatchError(f"symbol not found: {FUNC_OFFERS}")
     entryoff, _ = funcs[FUNC_OFFERS]
     blob = RET_TRUE_ARM64 if arch == "arm64" else RET_TRUE_X64
     off = text_off + entryoff
-    if bytes(data[off : off + len(blob)]) == blob:
+    if bytes(data[off:off + len(blob)]) == blob:
         return False, f"{FUNC_OFFERS}: already patched"
-    data[off : off + len(blob)] = blob
-    return True, (
-        f"{FUNC_OFFERS}: entry {text_va + entryoff:#x} -> return true ({blob.hex(' ')})"
-    )
+    data[off:off + len(blob)] = blob
+    return True, (f"{FUNC_OFFERS}: entry {text_va + entryoff:#x} -> "
+                  f"return true ({blob.hex(' ')})")
 
 
 # --------------------------------------------------------------------------
 # patch 2 (arm64 only)
 # --------------------------------------------------------------------------
-
 
 def encode_adrp(rd, pc, target):
     delta = ((target & ~0xFFF) - (pc & ~0xFFF)) >> 12
@@ -255,7 +246,7 @@ def patch_env(data, funcs, text_va, text_off, arch):
 
     entryoff, _ = funcs[FUNC_OVERRIDE]
     start = text_off + entryoff
-    body = bytes(data[start : start + 512])
+    body = bytes(data[start:start + 512])
 
     name_off = data.find(ENV_NAME)
     if name_off < 0:
@@ -267,9 +258,8 @@ def patch_env(data, funcs, text_va, text_off, arch):
     if len(hits) != 1:
         if body.find(struct.pack("<I", encode_adrp(0, site_va, target))) >= 0:
             return False, f"{FUNC_OVERRIDE}: already patched"
-        raise PatchError(
-            f"{FUNC_OVERRIDE}: expected 1 folded Getenv stub, found {len(hits)}"
-        )
+        raise PatchError(f"{FUNC_OVERRIDE}: expected 1 folded Getenv stub, "
+                         f"found {len(hits)}")
 
     site = start + hits[0]
     bl_site = site + 12
@@ -282,34 +272,25 @@ def patch_env(data, funcs, text_va, text_off, arch):
     if cur != trim_va:
         raise PatchError("that bl does not target strings.TrimSpace")
 
-    words = (
-        encode_adrp(0, site_va + hits[0], target),
-        encode_add_imm(0, 0, target & 0xFFF),
-        encode_movz64(1, len(ENV_NAME)),
-        encode_bl(bl_pc, text_va + funcs["os.Getenv"][0]),
-    )
-    data[site : site + 16] = b"".join(struct.pack("<I", w) for w in words)
-    return True, (
-        f"{FUNC_OVERRIDE}: reads {ENV_NAME.decode()} "
-        f"(strings.TrimSpace -> os.Getenv @ {bl_pc:#x})"
-    )
+    words = (encode_adrp(0, site_va + hits[0], target),
+             encode_add_imm(0, 0, target & 0xFFF),
+             encode_movz64(1, len(ENV_NAME)),
+             encode_bl(bl_pc, text_va + funcs["os.Getenv"][0]))
+    data[site:site + 16] = b"".join(struct.pack("<I", w) for w in words)
+    return True, (f"{FUNC_OVERRIDE}: reads {ENV_NAME.decode()} "
+                  f"(strings.TrimSpace -> os.Getenv @ {bl_pc:#x})")
 
 
 # --------------------------------------------------------------------------
-
 
 def resign(path):
     if sys.platform != "darwin":
         print("[i] non-macOS target: no ad-hoc signing step applied")
         return
-    subprocess.run(
-        ["codesign", "--force", "--sign", "-", "--options", "runtime", path],
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["codesign", "--verify", "--verbose=1", path], check=True, capture_output=True
-    )
+    subprocess.run(["codesign", "--force", "--sign", "-", "--options", "runtime", path],
+                   check=True, capture_output=True)
+    subprocess.run(["codesign", "--verify", "--verbose=1", path],
+                   check=True, capture_output=True)
 
 
 def main():
@@ -331,10 +312,8 @@ def main():
 
     text_va, text_off, arch = find_text_section(data)
     funcs = build_functions(bytes(data))
-    print(
-        f"[i] {src}\n[i] arch={arch} text_va={text_va:#x} text_off={text_off:#x} "
-        f"symbols={len(funcs)}"
-    )
+    print(f"[i] {src}\n[i] arch={arch} text_va={text_va:#x} text_off={text_off:#x} "
+          f"symbols={len(funcs)}")
 
     for key in (FUNC_OFFERS, FUNC_OVERRIDE, "strings.TrimSpace", "os.Getenv"):
         if key in funcs:

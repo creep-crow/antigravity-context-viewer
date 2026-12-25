@@ -17,9 +17,7 @@ const FIRST_USE = '2026-12-10';
 const MAIN_POOL = 'shared_gemini_main';
 
 function parseTranslate3d(transformStr) {
-  const m = String(transformStr || '').match(
-    /translate3d\(\s*([+-]?\d+(?:\.\d+)?)px\s*,\s*([+-]?\d+(?:\.\d+)?)px\s*,\s*0(?:px)?\s*\)/i
-  );
+  const m = String(transformStr || '').match(/translate3d\(\s*([+-]?\d+(?:\.\d+)?)px\s*,\s*([+-]?\d+(?:\.\d+)?)px\s*,\s*0(?:px)?\s*\)/i);
   if (!m) return null;
   return { x: Number(m[1]), y: Number(m[2]) };
 }
@@ -35,17 +33,11 @@ function buildNormalData() {
     const s1 = (i + 1) * 4_000_000;
     const s2 = (i + 2) * 5_000_000;
     const s3 = (i + 3) * 7_000_000;
-    dailyMap[dk] = {
-      total: s0 + s1 + s2 + s3,
-      input: s0,
-      cache: s1 + s2,
-      output: s3,
-      costUSD: 0.42 * (i + 1)
-    };
+    dailyMap[dk] = { total: s0 + s1 + s2 + s3, input: s0, cache: s1 + s2, output: s3, costUSD: 0.42 * (i + 1) };
     tokenSlots[dk] = [s0, s1, s2, s3];
     mainDailyMap[dk] = {
       totalPp: 8 + (i % 5) * 3,
-      slots: [0, 1, 2, 3].map((slotIdx) => ({ slotIdx, samples: 2, pp: 2 + slotIdx }))
+      slots: [0, 1, 2, 3].map(slotIdx => ({ slotIdx, samples: 2, pp: 2 + slotIdx }))
     };
   }
   return {
@@ -88,43 +80,25 @@ function mountMockHeatmapEnv(data, opts = {}) {
       this.rectCallCount = 0;
       this.style = {
         _vars: {},
-        setProperty(k, v) {
-          this._vars[k] = String(v);
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._vars[k] || '';
-        }
+        setProperty(k, v) { this._vars[k] = String(v); this[k] = String(v); },
+        getPropertyValue(k) { return this._vars[k] || ''; }
       };
       this.classList = {
         add: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => c && s.add(c));
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          cs.forEach(c => c && s.add(c));
           this.className = [...s].join(' ');
         },
         remove: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => s.delete(c));
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          cs.forEach(c => s.delete(c));
           this.className = [...s].join(' ');
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
       this.ownerDocument = doc;
     }
-    getRootNode() {
-      return doc;
-    }
+    getRootNode() { return doc; }
     setAttribute(k, v) {
       this.attrs[k] = String(v);
       if (k === 'class') this.className = String(v);
@@ -133,9 +107,7 @@ function mountMockHeatmapEnv(data, opts = {}) {
       if (k === 'class') return this.className;
       return k in this.attrs ? this.attrs[k] : null;
     }
-    removeAttribute(k) {
-      delete this.attrs[k];
-    }
+    removeAttribute(k) { delete this.attrs[k]; }
     appendChild(n) {
       if (n.tagName === 'fragment') {
         for (const c of n.children) this.appendChild(c);
@@ -145,37 +117,17 @@ function mountMockHeatmapEnv(data, opts = {}) {
       }
       return n;
     }
-    append(...nodes) {
-      nodes.forEach((n) => this.appendChild(n));
-    }
-    replaceChildren(...nodes) {
-      this.children = [];
-      this.append(...nodes);
-    }
-    addEventListener(k, fn) {
-      (this.listeners[k] ||= []).push(fn);
-    }
-    removeEventListener(k, fn) {
-      this.listeners[k] = (this.listeners[k] || []).filter((f) => f !== fn);
-    }
+    append(...nodes) { nodes.forEach(n => this.appendChild(n)); }
+    replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
+    removeEventListener(k, fn) { this.listeners[k] = (this.listeners[k] || []).filter(f => f !== fn); }
     fire(k, extra = {}) {
       for (const fn of (this.listeners[k] || []).slice()) {
-        fn({
-          target: this,
-          currentTarget: this,
-          stopPropagation() {},
-          preventDefault() {},
-          ...extra
-        });
+        fn({ target: this, currentTarget: this, stopPropagation() {}, preventDefault() {}, ...extra });
       }
     }
-    click() {
-      if (!this.disabled) this.fire('click');
-    }
-    focus() {
-      doc.activeElement = this;
-      this.fire('focus');
-    }
+    click() { if (!this.disabled) this.fire('click'); }
+    focus() { doc.activeElement = this; this.fire('focus'); }
     getBoundingClientRect() {
       this.rectCallCount += 1;
       return { ...this._rect };
@@ -197,13 +149,11 @@ function mountMockHeatmapEnv(data, opts = {}) {
       return null;
     }
     querySelectorAll(selector) {
-      const nodes = this.children.flatMap((c) => [c, ...c.querySelectorAll('*')]);
+      const nodes = this.children.flatMap(c => [c, ...c.querySelectorAll('*')]);
       if (selector === '*') return nodes;
-      return nodes.filter((c) => matchesSimpleSelector(c, selector));
+      return nodes.filter(c => matchesSimpleSelector(c, selector));
     }
-    querySelector(selector) {
-      return this.querySelectorAll(selector)[0] || null;
-    }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   }
 
   function matchesSimpleSelector(node, selector) {
@@ -211,29 +161,23 @@ function mountMockHeatmapEnv(data, opts = {}) {
     const tagMatch = selector.match(/^([a-zA-Z0-9_-]+)/);
     const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
     const attrs = Array.from(selector.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g));
-    const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map((m) => m[1]);
+    const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map(m => m[1]);
     if (!tagName && !attrs.length && !classes.length) return false;
     if (tagName && node.tagName !== tagName) return false;
-    const okAttr = attrs.every(
-      ([, k, v]) => k in node.attrs && (v === undefined || node.attrs[k] === v)
-    );
-    const okCls = classes.every((cls) => node.classList.contains(cls));
+    const okAttr = attrs.every(([, k, v]) => k in node.attrs && (v === undefined || node.attrs[k] === v));
+    const okCls = classes.every(cls => node.classList.contains(cls));
     return okAttr && okCls;
   }
 
   const doc = {
-    createElement: (tag) => new MockElement(tag),
+    createElement: tag => new MockElement(tag),
     createElementNS: (_, tag) => new MockElement(tag),
-    createTextNode: (v) => Object.assign(new MockElement('text'), { textContent: v }),
+    createTextNode: v => Object.assign(new MockElement('text'), { textContent: v }),
     createDocumentFragment: () => new MockElement('fragment'),
     head: null,
     activeElement: null,
-    addEventListener(k, fn) {
-      (docListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      docListeners[k] = (docListeners[k] || []).filter((f) => f !== fn);
-    },
+    addEventListener(k, fn) { (docListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { docListeners[k] = (docListeners[k] || []).filter(f => f !== fn); },
     fireDoc(k, ev = {}) {
       for (const fn of (docListeners[k] || []).slice()) {
         fn({ stopPropagation() {}, preventDefault() {}, ...ev });
@@ -249,9 +193,7 @@ function mountMockHeatmapEnv(data, opts = {}) {
     rafQueue.set(id, cb);
     return id;
   };
-  const cancelAnimationFrame = (id) => {
-    rafQueue.delete(id);
-  };
+  const cancelAnimationFrame = (id) => { rafQueue.delete(id); };
   const flushRaf = () => {
     const entries = Array.from(rafQueue.entries());
     rafQueue.clear();
@@ -264,12 +206,8 @@ function mountMockHeatmapEnv(data, opts = {}) {
     innerHeight: 800,
     requestAnimationFrame,
     cancelAnimationFrame,
-    addEventListener(k, fn) {
-      (winListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      winListeners[k] = (winListeners[k] || []).filter((f) => f !== fn);
-    },
+    addEventListener(k, fn) { (winListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { winListeners[k] = (winListeners[k] || []).filter(f => f !== fn); },
     dispatchEvent(ev) {
       for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev);
       return true;
@@ -277,51 +215,27 @@ function mountMockHeatmapEnv(data, opts = {}) {
   };
 
   class MockDate extends Date {
-    constructor(...args) {
-      super(...(args.length ? args : [2026, 11, 21, 10, 0, 0]));
-    }
-    static now() {
-      return new Date(2026, 11, 21, 10, 0, 0).getTime();
-    }
+    constructor(...args) { super(...(args.length ? args : [2026, 11, 21, 10, 0, 0])); }
+    static now() { return new Date(2026, 11, 21, 10, 0, 0).getTime(); }
   }
 
   const ctx = {
-    console,
-    Math,
-    Date: MockDate,
-    Number,
-    String,
-    Array,
-    Object,
-    Set,
-    Map,
-    RegExp,
-    Intl,
-    JSON,
-    Error,
-    TypeError,
-    parseInt,
-    parseFloat,
-    isNaN,
-    isFinite,
+    console, Math, Date: MockDate, Number, String, Array, Object, Set, Map, RegExp, Intl, JSON, Error, TypeError,
+    parseInt, parseFloat, isNaN, isFinite,
     requestAnimationFrame,
     cancelAnimationFrame,
     document: doc,
     window: winObj,
     localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => {
-        store.set(k, String(v));
-      },
-      removeItem: (k) => {
-        store.delete(k);
-      }
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: k => { store.delete(k); }
     },
     CustomEvent: function CustomEvent(type, init = {}) {
       this.type = type;
       this.detail = init.detail;
     },
-    __AG_NORMALIZE_PANEL_LANG__: (l) => l || 'zh-CN',
+    __AG_NORMALIZE_PANEL_LANG__: l => l || 'zh-CN',
     __AG_T_FOR_LANG__: (_, k) => k
   };
   ctx.globalThis = ctx;
@@ -344,13 +258,11 @@ function mountMockHeatmapEnv(data, opts = {}) {
     doc,
     win: winObj,
     ctx,
-    get: (sel) => mount.querySelector(sel),
-    all: (sel) => mount.querySelectorAll(sel),
+    get: sel => mount.querySelector(sel),
+    all: sel => mount.querySelectorAll(sel),
     flushRaf,
     getRafScheduledCount: () => rafScheduledCount,
-    resetRafScheduledCount: () => {
-      rafScheduledCount = 0;
-    }
+    resetRafScheduledCount: () => { rafScheduledCount = 0; }
   };
 }
 
@@ -398,16 +310,8 @@ test('1. 分时段折线高频 pointermove 扫描：容器矩形缓存命中、r
     const clientX = 100 + k * 24;
     stage.fire('pointermove', { clientX, clientY: 120 });
   }
-  assert.equal(
-    stage.rectCallCount,
-    initialCount,
-    '连续 30 次 pointermove 期间容器 getBoundingClientRect 必须 100% 命中缓存（0 次额外调用）'
-  );
-  assert.equal(
-    env.getRafScheduledCount(),
-    1,
-    '同帧内 30 次 pointermove 必须被 rAF 合并为 1 次调度'
-  );
+  assert.equal(stage.rectCallCount, initialCount, '连续 30 次 pointermove 期间容器 getBoundingClientRect 必须 100% 命中缓存（0 次额外调用）');
+  assert.equal(env.getRafScheduledCount(), 1, '同帧内 30 次 pointermove 必须被 rAF 合并为 1 次调度');
 
   const flushed = env.flushRaf();
   assert.equal(flushed, 1, '应执行 1 次合帧回调');
@@ -438,11 +342,7 @@ test('1. 分时段折线高频 pointermove 扫描：容器矩形缓存命中、r
 });
 
 test('2. 月度脉冲与周际山脊连续 pointermove 扫描：零逐事件回流、scroll/resize 失效与 GPU translate3d 四边防裁切', () => {
-  const env = mountMockHeatmapEnv(buildNormalData(), {
-    lang: 'zh-CN',
-    range: 'month',
-    monthView: 'pulse'
-  });
+  const env = mountMockHeatmapEnv(buildNormalData(), { lang: 'zh-CN', range: 'month', monthView: 'pulse' });
   const mStage = env.get('[data-om-hm-month-stage="pulse"]');
   const svg = env.get('[data-om-hm-pulse-svg="true"]');
   const tip = env.get('[data-om-hm-month-tooltip="true"]');
@@ -463,15 +363,8 @@ test('2. 月度脉冲与周际山脊连续 pointermove 扫描：零逐事件回�
   }
   assert.equal(env.getRafScheduledCount(), 1, '月度脉冲连续 25 次 pointermove 应合并为单帧 rAF');
   env.flushRaf();
-  assert.equal(
-    mStage.rectCallCount,
-    stageCountAfterEnter,
-    '25 次扫描期间 mStage.getBoundingClientRect 必须命中缓存'
-  );
-  assert.ok(
-    svg.rectCallCount <= 1,
-    '25 次扫描期间 svg.getBoundingClientRect 至多测 1 次，实际: ' + svg.rectCallCount
-  );
+  assert.equal(mStage.rectCallCount, stageCountAfterEnter, '25 次扫描期间 mStage.getBoundingClientRect 必须命中缓存');
+  assert.ok(svg.rectCallCount <= 1, '25 次扫描期间 svg.getBoundingClientRect 至多测 1 次，实际: ' + svg.rectCallCount);
 
   const tr = parseTranslate3d(tip.style.transform);
   assert.ok(tr, '月度悬浮卡应采用 GPU translate3d 定位: ' + tip.style.transform);
@@ -524,11 +417,7 @@ test('3. 极端账本数据回归：0 用量空账本、仅 1 天稀疏账本、
           tokenStartDayYmd: TODAY,
           tokenEndDayYmd: TODAY,
           tokenSlots: { [TODAY]: [0, 125_000, 0, 0] },
-          byPool: {
-            [MAIN_POOL]: {
-              dailyMap: { [TODAY]: { totalPp: 4.5, slots: [{ slotIdx: 1, samples: 1, pp: 4.5 }] } }
-            }
-          }
+          byPool: { [MAIN_POOL]: { dailyMap: { [TODAY]: { totalPp: 4.5, slots: [{ slotIdx: 1, samples: 1, pp: 4.5 }] } } } }
         }
       },
       firstUseDate: TODAY
@@ -539,20 +428,8 @@ test('3. 极端账本数据回归：0 用量空账本、仅 1 天稀疏账本、
         firstUseDate: FIRST_USE,
         todayStr: TODAY,
         dailyMap: {
-          '2026-12-18': {
-            total: 1_850_000_000,
-            input: 450_000_000,
-            cache: 1_200_000_000,
-            output: 200_000_000,
-            costUSD: 412.5
-          },
-          [TODAY]: {
-            total: 2_500_000_000_000,
-            input: 500_000_000_000,
-            cache: 1_800_000_000_000,
-            output: 200_000_000_000,
-            costUSD: 99999.9
-          }
+          '2026-12-18': { total: 1_850_000_000, input: 450_000_000, cache: 1_200_000_000, output: 200_000_000, costUSD: 412.5 },
+          [TODAY]: { total: 2_500_000_000_000, input: 500_000_000_000, cache: 1_800_000_000_000, output: 200_000_000_000, costUSD: 99999.9 }
         },
         quotaLedger: {
           accountScopeKey: 'acct_huge',
@@ -563,13 +440,7 @@ test('3. 极端账本数据回归：0 用量空账本、仅 1 天稀疏账本、
             '2026-12-18': [450_000_000, 600_000_000, 500_000_000, 300_000_000],
             [TODAY]: [600_000_000_000, 800_000_000_000, 700_000_000_000, 400_000_000_000]
           },
-          byPool: {
-            [MAIN_POOL]: {
-              dailyMap: {
-                [TODAY]: { totalPp: 185.5, slots: [{ slotIdx: 0, samples: 4, pp: 185.5 }] }
-              }
-            }
-          }
+          byPool: { [MAIN_POOL]: { dailyMap: { [TODAY]: { totalPp: 185.5, slots: [{ slotIdx: 0, samples: 4, pp: 185.5 }] } } } }
         }
       },
       firstUseDate: FIRST_USE
@@ -582,21 +453,13 @@ test('3. 极端账本数据回归：0 用量空账本、仅 1 天稀疏账本、
     for (const sub of ['daily_1', 'daily_classic', 'daily_2', 'daily_slots_line']) {
       env.ctrl.setSubview('day', sub);
       const issues = collectInvalidSvgCoords(env.mount);
-      assert.deepEqual(
-        issues,
-        [],
-        `${c.name} -> day/${sub} 不得出现非法 SVG 坐标: ${issues.join('; ')}`
-      );
+      assert.deepEqual(issues, [], `${c.name} -> day/${sub} 不得出现非法 SVG 坐标: ${issues.join('; ')}`);
     }
 
     for (const rng of ['week', 'month', 'year', 'all']) {
       env.ctrl.setRange(rng);
       const issues = collectInvalidSvgCoords(env.mount);
-      assert.deepEqual(
-        issues,
-        [],
-        `${c.name} -> ${rng} 不得出现非法 SVG 坐标: ${issues.join('; ')}`
-      );
+      assert.deepEqual(issues, [], `${c.name} -> ${rng} 不得出现非法 SVG 坐标: ${issues.join('; ')}`);
     }
 
     if (c.name.includes('>1B')) {
@@ -655,24 +518,14 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
       scrollLeft: 0,
       dataset: {},
       style: {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this[k] || '';
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        getPropertyValue(k) { return this[k] || ''; }
       },
       classList: {
         _set: new Set(),
-        add(...cs) {
-          cs.forEach((c) => c && this._set.add(c));
-        },
-        remove(...cs) {
-          cs.forEach((c) => this._set.delete(c));
-        },
-        contains(c) {
-          return this._set.has(c);
-        }
+        add(...cs) { cs.forEach(c => c && this._set.add(c)); },
+        remove(...cs) { cs.forEach(c => this._set.delete(c)); },
+        contains(c) { return this._set.has(c); }
       },
       _rect: { left: 100, top: 100, right: 280, bottom: 150, width: 180, height: 50 },
       rectCalls: 0,
@@ -680,18 +533,10 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
         this.rectCalls += 1;
         return { ...this._rect };
       },
-      setAttribute(k, v) {
-        attrs.set(String(k), String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      setAttribute(k, v) { attrs.set(String(k), String(v)); },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(ch) {
         ch.parentNode = el;
         ch.parentElement = el;
@@ -728,28 +573,15 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
       },
       removeEventListener(k, fn) {
         if (!listeners.has(k)) return;
-        listeners.set(
-          k,
-          listeners.get(k).filter((f) => f !== fn)
-        );
+        listeners.set(k, listeners.get(k).filter(f => f !== fn));
       },
       fire(k, extra = {}) {
         for (const fn of (listeners.get(k) || []).slice()) {
-          fn({
-            target: el,
-            currentTarget: el,
-            stopPropagation() {},
-            preventDefault() {},
-            ...extra
-          });
+          fn({ target: el, currentTarget: el, stopPropagation() {}, preventDefault() {}, ...extra });
         }
       },
-      querySelector() {
-        return null;
-      },
-      querySelectorAll() {
-        return [];
-      }
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
     };
     return el;
   }
@@ -759,26 +591,14 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
   const doc = {
     head,
     body,
-    documentElement: {
-      clientWidth: 1200,
-      clientHeight: 800,
-      setAttribute() {},
-      removeAttribute() {},
-      getAttribute() {
-        return '';
-      }
-    },
+    documentElement: { clientWidth: 1200, clientHeight: 800, setAttribute() {}, removeAttribute() {}, getAttribute() { return ''; } },
     createElement: mkNode,
     createElementNS: (_, t) => mkNode(t),
-    getElementById: (id) => body.children.find((c) => c.id === id) || null,
+    getElementById: (id) => body.children.find(c => c.id === id) || null,
     querySelector: () => null,
     querySelectorAll: () => [],
-    addEventListener(k, fn) {
-      (docListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      docListeners[k] = (docListeners[k] || []).filter((f) => f !== fn);
-    }
+    addEventListener(k, fn) { (docListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { docListeners[k] = (docListeners[k] || []).filter(f => f !== fn); }
   };
   const win = {
     innerWidth: 1200,
@@ -789,41 +609,15 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
-    addEventListener(k, fn) {
-      (winListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      winListeners[k] = (winListeners[k] || []).filter((f) => f !== fn);
-    },
-    dispatchEvent(ev) {
-      for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev);
-      return true;
-    }
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    addEventListener(k, fn) { (winListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { winListeners[k] = (winListeners[k] || []).filter(f => f !== fn); },
+    dispatchEvent(ev) { for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev); return true; }
   };
 
   const sandbox = {
-    console,
-    Math,
-    Date,
-    Number,
-    String,
-    Array,
-    Object,
-    Set,
-    Map,
-    RegExp,
-    Intl,
-    JSON,
-    Error,
-    TypeError,
-    parseInt,
-    parseFloat,
-    isNaN,
-    isFinite,
-    queueMicrotask,
+    console, Math, Date, Number, String, Array, Object, Set, Map, RegExp, Intl, JSON, Error, TypeError,
+    parseInt, parseFloat, isNaN, isFinite, queueMicrotask,
     document: doc,
     window: win,
     module: { exports: {} },
@@ -837,10 +631,7 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
   const combinedCss = `${mod.SIDEBAR_INSIGHTS_HOST_CSS || ''}\n${mod.INSIGHTS_VIEWS_CSS || ''}`;
   assert.match(combinedCss, /#ag-ci-hover-tip\s*\{[\s\S]*will-change:\s*transform,\s*opacity/);
   assert.match(combinedCss, /@keyframes\s+agRefreshSpin/);
-  assert.match(
-    combinedCss,
-    /\.ag-session-view-tab:active:not\(:disabled\)\s*\{[\s\S]*scale\(0\.97\)/
-  );
+  assert.match(combinedCss, /\.ag-session-view-tab:active:not\(:disabled\)\s*\{[\s\S]*scale\(0\.97\)/);
   assert.match(combinedCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 
   const hostCtrl = mod.createSidebarInsightsHostController({
@@ -850,7 +641,7 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
     getTheme: () => 'dark'
   });
   hostCtrl.openPage?.();
-  const pageEl = body.children.find((c) => c.id === mod.INSIGHTS_FULLPAGE_ID);
+  const pageEl = body.children.find(c => c.id === mod.INSIGHTS_FULLPAGE_ID);
   assert.ok(pageEl, '应挂载详细上下文全页容器');
   pageEl.setAttribute('data-ag-page-theme', 'dark');
 
@@ -859,25 +650,16 @@ test('5. insights-and-views 全局 hoverTip 零回流缓存、rAF 单帧合并�
   pageEl.appendChild(chip);
 
   pageEl.fire('pointerover', { target: chip, currentTarget: pageEl, clientX: 200, clientY: 200 });
-  const tipEl = body.children.find((c) => c.id === 'ag-ci-hover-tip');
+  const tipEl = body.children.find(c => c.id === 'ag-ci-hover-tip');
   assert.ok(tipEl, '应创建 #ag-ci-hover-tip 悬浮提示');
   const tipRectAfterShow = tipEl.rectCalls;
   const chipRectAfterShow = chip.rectCalls;
 
   rafCount = 0;
   for (let i = 0; i < 20; i++) {
-    pageEl.fire('pointermove', {
-      target: chip,
-      currentTarget: pageEl,
-      clientX: 1100 + i * 5,
-      clientY: 700 + i * 5
-    });
+    pageEl.fire('pointermove', { target: chip, currentTarget: pageEl, clientX: 1100 + i * 5, clientY: 700 + i * 5 });
   }
-  assert.equal(
-    tipEl.rectCalls,
-    tipRectAfterShow,
-    '连续 20 次 pointermove 不得重复测量 hoverTipEl 矩形'
-  );
+  assert.equal(tipEl.rectCalls, tipRectAfterShow, '连续 20 次 pointermove 不得重复测量 hoverTipEl 矩形');
   assert.equal(chip.rectCalls, chipRectAfterShow, '连续 20 次 pointermove 不得重复测量锚点矩形');
   assert.equal(rafCount, 1, '同帧 20 次 pointermove 必须 rAF 合并为 1 次调度');
 
@@ -896,24 +678,12 @@ test('6. GPU 合成层微动效、reduced-motion 降级与全局门禁红线静�
   const qaSrc = fs.readFileSync(QUOTA_ACTIVITY_SRC_PATH, 'utf8');
   const ivSrc = fs.readFileSync(INSIGHTS_SRC_PATH, 'utf8');
 
-  assert.equal(
-    /createElement\(['"`]select['"`]\)/.test(qaSrc),
-    false,
-    'quota-activity.js 不得回退原生 select'
-  );
-  assert.equal(
-    /type\s*=\s*['"`]date['"`]/.test(qaSrc),
-    false,
-    'quota-activity.js 不得回退原生 date 输入'
-  );
+  assert.equal(/createElement\(['"`]select['"`]\)/.test(qaSrc), false, 'quota-activity.js 不得回退原生 select');
+  assert.equal(/type\s*=\s*['"`]date['"`]/.test(qaSrc), false, 'quota-activity.js 不得回退原生 date 输入');
   assert.match(qaSrc, /\.om-qa-cal-popover\s*\{[\s\S]*width:\s*248px/);
   assert.match(qaSrc, /'stroke-width':\s*'1\.25'/);
   assert.match(qaSrc, /will-change:\s*transform,\s*opacity/);
-  assert.equal(
-    /transition:[^;\n]*\bleft\b/.test(qaSrc),
-    false,
-    '.om-qa-tooltip 不得对 left 属性做 CSS transition'
-  );
+  assert.equal(/transition:[^;\n]*\bleft\b/.test(qaSrc), false, '.om-qa-tooltip 不得对 left 属性做 CSS transition');
   assert.match(qaSrc, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 
   assert.match(hmSrc, /@keyframes\s+omHmDrawerIn/);
@@ -923,11 +693,7 @@ test('6. GPU 合成层微动效、reduced-motion 降级与全局门禁红线静�
   assert.match(hmSrc, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 
   const forbidden = ['驾驶舱', '全景驾驶舱', 'cockpit', '圣诞'];
-  for (const [name, src] of [
-    ['heatmap.js', hmSrc],
-    ['quota-activity.js', qaSrc],
-    ['insights-and-views.js', ivSrc]
-  ]) {
+  for (const [name, src] of [['heatmap.js', hmSrc], ['quota-activity.js', qaSrc], ['insights-and-views.js', ivSrc]]) {
     for (const word of forbidden) {
       assert.equal(src.toLowerCase().includes(word), false, `${name} 不得包含禁用词 "${word}"`);
     }

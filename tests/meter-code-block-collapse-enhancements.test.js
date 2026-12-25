@@ -31,13 +31,9 @@ function createMockElement(tagName, ownerDoc) {
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentNode.children.length
-        ? this.parentNode.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < this.parentNode.children.length ? this.parentNode.children[idx + 1] : null;
     },
-    get nextElementSibling() {
-      return this.nextSibling;
-    },
+    get nextElementSibling() { return this.nextSibling; },
     setAttribute(k, v) {
       const key = String(k);
       const val = String(v);
@@ -45,12 +41,8 @@ function createMockElement(tagName, ownerDoc) {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (child.parentNode) child.parentNode.removeChild(child);
       child.parentNode = this;
@@ -93,16 +85,11 @@ function createMockElement(tagName, ownerDoc) {
       if (idx >= 0) list.splice(idx, 1);
     },
     click() {
-      for (const fn of listeners.get('click') || []) fn({ stopPropagation() {} });
+      for (const fn of (listeners.get('click') || [])) fn({ stopPropagation() {} });
     },
     matches(sel) {
-      const parts = String(sel)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const clsList = String(this.className || '')
-        .split(/\s+/)
-        .filter(Boolean);
+      const parts = String(sel).split(',').map(s => s.trim()).filter(Boolean);
+      const clsList = String(this.className || '').split(/\s+/).filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this.id === p.slice(1)) return true;
         if (p.startsWith('.') && clsList.includes(p.slice(1))) return true;
@@ -123,26 +110,14 @@ function createMockElement(tagName, ownerDoc) {
       }
       return null;
     },
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
     querySelectorAll(sel) {
       const out = [];
       const walk = (node) => {
         for (const ch of node.children) {
           if (typeof ch.matches === 'function' && ch.matches(sel)) out.push(ch);
-          else if (
-            sel === 'button[data-ag-cc-action="toggle"]' &&
-            ch.tagName === 'BUTTON' &&
-            ch.getAttribute('data-ag-cc-action') === 'toggle'
-          )
-            out.push(ch);
-          else if (
-            sel === 'button[data-ag-cc-action="copy"]' &&
-            ch.tagName === 'BUTTON' &&
-            ch.getAttribute('data-ag-cc-action') === 'copy'
-          )
-            out.push(ch);
+          else if (sel === 'button[data-ag-cc-action="toggle"]' && ch.tagName === 'BUTTON' && ch.getAttribute('data-ag-cc-action') === 'toggle') out.push(ch);
+          else if (sel === 'button[data-ag-cc-action="copy"]' && ch.tagName === 'BUTTON' && ch.getAttribute('data-ag-cc-action') === 'copy') out.push(ch);
           walk(ch);
         }
       };
@@ -161,9 +136,7 @@ function createMockDocument() {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return createMockElement(tag, doc);
-    },
+    createElement(tag) { return createMockElement(tag, doc); },
     getElementById(id) {
       const find = (node) => {
         if (!node) return null;
@@ -176,12 +149,8 @@ function createMockDocument() {
       };
       return find(doc.head) || find(doc.body);
     },
-    querySelector(sel) {
-      return doc.body ? doc.body.querySelector(sel) : null;
-    },
-    querySelectorAll(sel) {
-      return doc.body ? doc.body.querySelectorAll(sel) : [];
-    },
+    querySelector(sel) { return doc.body ? doc.body.querySelector(sel) : null; },
+    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -193,7 +162,7 @@ function createMockDocument() {
       if (idx >= 0) list.splice(idx, 1);
     },
     dispatchEvent(type) {
-      for (const fn of docListeners.get(type) || []) fn({ type });
+      for (const fn of (docListeners.get(type) || [])) fn({ type });
     }
   };
   doc.documentElement = createMockElement('html', doc);
@@ -256,7 +225,7 @@ test('20 种语言与阿拉伯语 RTL: 所有 locale 包含完整 codeCollapse �
     assert.ok(i18nSrc.includes(`'${k}'`), `src/renderer/i18n.js 必须包含键 ${k}`);
   }
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
-  const localeFiles = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json'));
+  const localeFiles = fs.readdirSync(localesDir).filter(f => f.endsWith('.json'));
   assert.equal(localeFiles.length, 18, '应存在 18 个扩展语言包');
   for (const lf of localeFiles) {
     const dict = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
@@ -290,10 +259,7 @@ test('20 种语言与阿拉伯语 RTL: 所有 locale 包含完整 codeCollapse �
   const bar = pre.nextElementSibling;
   assert.ok(bar && bar.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true');
   assert.equal(bar.getAttribute('dir'), 'rtl', '阿拉伯语下操作栏必须带 dir="rtl"');
-  assert.equal(
-    bar.querySelector('button[data-ag-cc-action="toggle"]').textContent,
-    arDict['codeCollapse.expand']
-  );
+  assert.equal(bar.querySelector('button[data-ag-cc-action="toggle"]').textContent, arDict['codeCollapse.expand']);
   ctrl.dispose();
 });
 
@@ -314,12 +280,8 @@ test('性能隔离与窗口隐藏暂停: 观察器限定聊天区、忽略输入
   const observedTargets = [];
   let mutationCb = null;
   class FakeMutationObserver {
-    constructor(cb) {
-      mutationCb = cb;
-    }
-    observe(target, opts) {
-      observedTargets.push({ target, opts });
-    }
+    constructor(cb) { mutationCb = cb; }
+    observe(target, opts) { observedTargets.push({ target, opts }); }
     disconnect() {}
   }
 
@@ -339,23 +301,14 @@ test('性能隔离与窗口隐藏暂停: 观察器限定聊天区、忽略输入
   ctrl.start();
 
   assert.equal(observedTargets.length, 1);
-  assert.equal(
-    observedTargets[0].target,
-    chat,
-    'MutationObserver 应优先观察聊天消息区容器而非整个 document.body'
-  );
+  assert.equal(observedTargets[0].target, chat, 'MutationObserver 应优先观察聊天消息区容器而非整个 document.body');
 
   const baseScans = scanCalls;
   mutationCb([
     { target: composer, type: 'characterData', addedNodes: [], removedNodes: [] },
-    {
-      target: pluginHost,
-      type: 'childList',
-      addedNodes: [doc.createElement('span')],
-      removedNodes: []
-    }
+    { target: pluginHost, type: 'childList', addedNodes: [doc.createElement('span')], removedNodes: [] }
   ]);
-  await new Promise((r) => setTimeout(r, 260));
+  await new Promise(r => setTimeout(r, 260));
   assert.equal(scanCalls, baseScans, '输入框和插件面板变动不得触发代码块重扫');
 
   doc.hidden = true;
@@ -365,14 +318,14 @@ test('性能隔离与窗口隐藏暂停: 观察器限定聊天区、忽略输入
   const lines = Array.from({ length: 16 }, (_, i) => `console.log(${i});`);
   const pre = makeNativeCodeBlock(doc, chat, lines);
   mutationCb([{ target: chat, type: 'childList', addedNodes: [pre], removedNodes: [] }]);
-  await new Promise((r) => setTimeout(r, 320));
+  await new Promise(r => setTimeout(r, 320));
   assert.equal(scanCalls, baseScans, '窗口隐藏期间不得执行扫描');
   assert.equal(pre.getAttribute(CODE_COLLAPSE_STATE_ATTR), null, '窗口隐藏期间应暂缓折叠处理');
 
   doc.hidden = false;
   doc.visibilityState = 'visible';
   doc.dispatchEvent('visibilitychange');
-  await new Promise((r) => setTimeout(r, 260));
+  await new Promise(r => setTimeout(r, 260));
   assert.ok(scanCalls > baseScans, '窗口恢复可见后应自动补扫积压变更');
   assert.equal(pre.getAttribute(CODE_COLLAPSE_STATE_ATTR), 'true');
 
@@ -396,16 +349,8 @@ test('安全边界与原样纯文本复制: 跳过插件面板和文件查看器
     const wrap = doc.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) wrap.setAttribute(k, v);
     doc.body.appendChild(wrap);
-    const pre = makeNativeCodeBlock(
-      doc,
-      wrap,
-      Array.from({ length: 20 }, (_, i) => `line ${i}`)
-    );
-    assert.equal(
-      shouldSkipPre(pre),
-      true,
-      `必须跳过容器 ${tag} ${JSON.stringify(attrs)} 内的代码块`
-    );
+    const pre = makeNativeCodeBlock(doc, wrap, Array.from({ length: 20 }, (_, i) => `line ${i}`));
+    assert.equal(shouldSkipPre(pre), true, `必须跳过容器 ${tag} ${JSON.stringify(attrs)} 内的代码块`);
   }
 
   const chat = doc.createElement('div');
@@ -418,11 +363,7 @@ test('安全边界与原样纯文本复制: 跳过插件面板和文件查看器
   ];
   const pre = makeNativeCodeBlock(doc, chat, rawLines);
   const extracted = extractCodeText(pre);
-  assert.equal(
-    extracted,
-    rawLines.join('\n'),
-    '提取的代码必须与原始代码逐字符完全一致且不含行号或标题'
-  );
+  assert.equal(extracted, rawLines.join('\n'), '提取的代码必须与原始代码逐字符完全一致且不含行号或标题');
 });
 
 test('打字隔离: 当 conversation-view 同时包含消息滚动区与输入框时，观察器必须收窄至纯消息区且不含输入框', () => {
@@ -444,9 +385,7 @@ test('打字隔离: 当 conversation-view 同时包含消息滚动区与输入�
 
   const observed = [];
   class FakeMO {
-    observe(target, opts) {
-      observed.push({ target, opts });
-    }
+    observe(target, opts) { observed.push({ target, opts }); }
     disconnect() {}
   }
 
@@ -482,9 +421,7 @@ test('SPA 切会话重绑: 切换会话后旧消息区被替换且新消息异�
 
   const observed = [];
   class FakeMO {
-    observe(target, opts) {
-      observed.push({ target, opts });
-    }
+    observe(target, opts) { observed.push({ target, opts }); }
     disconnect() {}
   }
 
@@ -495,11 +432,7 @@ test('SPA 切会话重绑: 切换会话后旧消息区被替换且新消息异�
     prefs: { enabled: true }
   });
   ctrl.start();
-  assert.equal(
-    observed[observed.length - 1].target,
-    msgA,
-    '对话 A 应锁定到不含输入框的 flex-grow 消息区，而非 pointer-events-none 装饰层或整颗 conversation-view'
-  );
+  assert.equal(observed[observed.length - 1].target, msgA, '对话 A 应锁定到不含输入框的 flex-grow 消息区，而非 pointer-events-none 装饰层或整颗 conversation-view');
 
   ctrl.notifyRouteChange();
   await new Promise((r) => setTimeout(r, 180));
@@ -509,28 +442,13 @@ test('SPA 切会话重绑: 切换会话后旧消息区被替换且新消息异�
   convB.setAttribute('data-testid', 'conversation-view');
   const msgB = doc.createElement('div');
   msgB.className = 'relative self-stretch flex-grow basis-0 min-h-0';
-  const preB = makeNativeCodeBlock(
-    doc,
-    msgB,
-    Array.from({ length: 15 }, (_, i) => `const b${i} = ${i};`)
-  );
+  const preB = makeNativeCodeBlock(doc, msgB, Array.from({ length: 15 }, (_, i) => `const b${i} = ${i};`));
   convB.appendChild(msgB);
   doc.body.appendChild(convB);
 
   await new Promise((r) => setTimeout(r, 450));
-  assert.equal(
-    preB.getAttribute('data-ag-code-collapsed'),
-    'true',
-    '切到新对话异步渲染出的长代码块必须自动折叠'
-  );
-  assert.ok(
-    preB.nextElementSibling &&
-      preB.nextElementSibling.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true',
-    '新对话长代码块必须挂出底部操作栏'
-  );
-  assert.ok(
-    observed.some((entry) => entry.target === convB || entry.target === msgB),
-    '观察器必须重新绑定到新对话容器'
-  );
+  assert.equal(preB.getAttribute('data-ag-code-collapsed'), 'true', '切到新对话异步渲染出的长代码块必须自动折叠');
+  assert.ok(preB.nextElementSibling && preB.nextElementSibling.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true', '新对话长代码块必须挂出底部操作栏');
+  assert.ok(observed.some((entry) => entry.target === convB || entry.target === msgB), '观察器必须重新绑定到新对话容器');
   ctrl.dispose();
 });

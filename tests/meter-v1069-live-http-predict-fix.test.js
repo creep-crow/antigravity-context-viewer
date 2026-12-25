@@ -9,15 +9,10 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAIN_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
-const NEXT_PROMPT_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'next-prompt.js'),
-  'utf8'
-);
+const NEXT_PROMPT_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'next-prompt.js'), 'utf8');
 const BUNDLE_SRC = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
 const typingPredictorMod = require(path.join(ROOT, 'src', 'renderer', 'typing-predictor.js'));
-const typingPredictionFxMod = require(
-  path.join(ROOT, 'src', 'renderer', 'typing-prediction-fx.js')
-);
+const typingPredictionFxMod = require(path.join(ROOT, 'src', 'renderer', 'typing-prediction-fx.js'));
 
 function createTinyElement(tagName = 'div', id = '') {
   const attrs = new Map();
@@ -39,52 +34,24 @@ function createTinyElement(tagName = 'div', id = '') {
     isConnected: true,
     style: {},
     classList: {
-      add(...xs) {
-        xs.forEach((x) => x && classSet.add(String(x)));
-      },
-      remove(...xs) {
-        xs.forEach((x) => classSet.delete(String(x)));
-      },
-      contains(x) {
-        return classSet.has(String(x));
-      },
+      add(...xs) { xs.forEach((x) => x && classSet.add(String(x))); },
+      remove(...xs) { xs.forEach((x) => classSet.delete(String(x))); },
+      contains(x) { return classSet.has(String(x)); },
       toggle(x, force) {
         const k = String(x);
-        if (force === true) {
-          classSet.add(k);
-          return true;
-        }
-        if (force === false) {
-          classSet.delete(k);
-          return false;
-        }
-        if (classSet.has(k)) {
-          classSet.delete(k);
-          return false;
-        }
+        if (force === true) { classSet.add(k); return true; }
+        if (force === false) { classSet.delete(k); return false; }
+        if (classSet.has(k)) { classSet.delete(k); return false; }
         classSet.add(k);
         return true;
       }
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      if (v) attrs.set('id', String(v));
-      else attrs.delete('id');
-    },
-    setAttribute(k, v) {
-      attrs.set(String(k), String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { if (v) attrs.set('id', String(v)); else attrs.delete('id'); },
+    setAttribute(k, v) { attrs.set(String(k), String(v)); },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(c) {
       c.parentElement = this;
       c.parentNode = this;
@@ -95,12 +62,8 @@ function createTinyElement(tagName = 'div', id = '') {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type).add(fn);
     },
-    querySelector() {
-      return null;
-    },
-    querySelectorAll() {
-      return [];
-    }
+    querySelector() { return null; },
+    querySelectorAll() { return []; }
   };
   return el;
 }
@@ -117,10 +80,7 @@ function extractFunctionSource(src, signaturePrefix) {
     if (ch === '(') pDepth += 1;
     else if (ch === ')') {
       pDepth -= 1;
-      if (pDepth === 0) {
-        parenEnd = i;
-        break;
-      }
+      if (pDepth === 0) { parenEnd = i; break; }
     }
   }
   assert.ok(parenEnd > parenStart, `未找到参数列表右括号: ${signaturePrefix}`);
@@ -133,18 +93,12 @@ function extractFunctionSource(src, signaturePrefix) {
   for (let i = braceStart; i < src.length; i++) {
     const ch = src[i];
     if (inStr) {
-      if (esc) {
-        esc = false;
-        continue;
-      }
-      if (ch === '\\') {
-        esc = true;
-        continue;
-      }
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
       if (ch === q) inStr = false;
       continue;
     }
-    if (ch === "'" || ch === '"' || ch === '`') {
+    if (ch === '\'' || ch === '"' || ch === '`') {
       inStr = true;
       q = ch;
       continue;
@@ -173,17 +127,11 @@ function extractFunctionSource(src, signaturePrefix) {
 }
 
 test('1. 源码与打包产物契约：resolveLiveHttpUrl 位于 postLiveHttpEndpoint 上方，且消除裸 fetch(resolveLiveHttpUrl(...))', () => {
-  for (const [label, src] of [
-    ['src/renderer/main.js', MAIN_SRC],
-    ['lib/meter-renderer.js', BUNDLE_SRC]
-  ]) {
+  for (const [label, src] of [['src/renderer/main.js', MAIN_SRC], ['lib/meter-renderer.js', BUNDLE_SRC]]) {
     const resolveIdx = src.indexOf('function resolveLiveHttpUrl(');
     const postIdx = src.indexOf('async function postLiveHttpEndpoint(');
     assert.ok(resolveIdx > 0, `${label} 必须定义 resolveLiveHttpUrl`);
-    assert.ok(
-      postIdx > resolveIdx,
-      `${label} 中 resolveLiveHttpUrl 必须定义在 postLiveHttpEndpoint 上方`
-    );
+    assert.ok(postIdx > resolveIdx, `${label} 中 resolveLiveHttpUrl 必须定义在 postLiveHttpEndpoint 上方`);
     assert.equal(
       src.includes('fetch(resolveLiveHttpUrl('),
       false,
@@ -241,13 +189,11 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
       }
       if (req.url === '/predict-next-prompt') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            ok: true,
-            suggestion: '并运行全部单元测试确认修复结果',
-            model: 'external_provider:gpt-5-mini'
-          })
-        );
+        res.end(JSON.stringify({
+          ok: true,
+          suggestion: '并运行全部单元测试确认修复结果',
+          model: 'external_provider:gpt-5-mini'
+        }));
         return;
       }
       if (req.url === '/translate-work-steps') {
@@ -257,13 +203,7 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
           return;
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            ok: true,
-            translations: { 'Running tests': '正在运行测试' },
-            source: 'live-http'
-          })
-        );
+        res.end(JSON.stringify({ ok: true, translations: { 'Running tests': '正在运行测试' }, source: 'live-http' }));
         return;
       }
       res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -288,10 +228,7 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
       },
       hasHostTransport: () => false,
       invokeHostTransport: async () => ({ ok: true, source: 'host-transport' }),
-      hasLiveHttpBridge: () =>
-        Boolean(
-          sandbox.window.__AGContextMeterLive?.port && sandbox.window.__AGContextMeterLive?.token
-        ),
+      hasLiveHttpBridge: () => Boolean(sandbox.window.__AGContextMeterLive?.port && sandbox.window.__AGContextMeterLive?.token),
       shouldPreferLiveHost: (ipcAvailable) => !ipcAvailable
     };
 
@@ -301,14 +238,8 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
     );
     const { resolveLiveHttpUrl, postLiveHttpEndpoint, invokeWorkStepsBridge } = sandbox.__out;
 
-    assert.equal(
-      resolveLiveHttpUrl('/predict-next-prompt'),
-      `http://127.0.0.1:${port}/predict-next-prompt`
-    );
-    assert.equal(
-      resolveLiveHttpUrl('translate-work-steps'),
-      `http://127.0.0.1:${port}/translate-work-steps`
-    );
+    assert.equal(resolveLiveHttpUrl('/predict-next-prompt'), `http://127.0.0.1:${port}/predict-next-prompt`);
+    assert.equal(resolveLiveHttpUrl('translate-work-steps'), `http://127.0.0.1:${port}/translate-work-steps`);
     sandbox.window.__AGContextMeterLive = {};
     assert.equal(resolveLiveHttpUrl('/predict-next-prompt'), '');
     sandbox.window.__AGContextMeterLive = { port, token: TOKEN, nativePlugin: true };
@@ -322,9 +253,7 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
     assert.equal(predRes.suggestion, '并运行全部单元测试确认修复结果');
     assert.equal(received[received.length - 1].token, TOKEN);
 
-    const wsRes = await invokeWorkStepsBridge('/translate-work-steps', 'translateWorkSteps', {
-      texts: ['Running tests']
-    });
+    const wsRes = await invokeWorkStepsBridge('/translate-work-steps', 'translateWorkSteps', { texts: ['Running tests'] });
     assert.equal(wsRes.ok, true);
     assert.equal(wsRes.translations['Running tests'], '正在运行测试');
     assert.equal(received[received.length - 1].token, TOKEN);
@@ -335,18 +264,10 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
     sandbox.window.contextMeterAPI = {
       translateWorkSteps: async (p) => {
         ipcFallbackCalled += 1;
-        return {
-          ok: true,
-          translations: { 'Running tests': 'IPC 回退译文' },
-          count: p.texts.length
-        };
+        return { ok: true, translations: { 'Running tests': 'IPC 回退译文' }, count: p.texts.length };
       }
     };
-    const wsFallbackRes = await invokeWorkStepsBridge(
-      '/translate-work-steps',
-      'translateWorkSteps',
-      { texts: ['Running tests'] }
-    );
+    const wsFallbackRes = await invokeWorkStepsBridge('/translate-work-steps', 'translateWorkSteps', { texts: ['Running tests'] });
     assert.equal(ipcFallbackCalled, 1);
     assert.equal(wsFallbackRes.ok, true);
     assert.equal(wsFallbackRes.translations['Running tests'], 'IPC 回退译文');
@@ -356,16 +277,9 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
     sandbox.hasHostTransport = () => true;
     sandbox.invokeHostTransport = async (routePath, body) => {
       hostTransportCalls += 1;
-      return {
-        ok: true,
-        routePath,
-        source: body?.source || 'host-transport',
-        suggestion: '来自宿主传输层建议'
-      };
+      return { ok: true, routePath, source: body?.source || 'host-transport', suggestion: '来自宿主传输层建议' };
     };
-    const htRes = await postLiveHttpEndpoint('/predict-next-prompt', {
-      source: 'typing-predictor'
-    });
+    const htRes = await postLiveHttpEndpoint('/predict-next-prompt', { source: 'typing-predictor' });
     assert.equal(hostTransportCalls, 1);
     assert.equal(htRes.ok, true);
     assert.equal(htRes.suggestion, '来自宿主传输层建议');
@@ -407,9 +321,7 @@ test('3. typingPredictor 实时预测诊断与设置页错误回显生命周期�
     getPredictBackend: () => 'external_models',
     getRouteId: () => 'route-161',
     getRecentTurns: () => [{ user: '你好', assistant: '已准备好检查代码。' }],
-    onDiagnosticsChange: () => {
-      diagChangeEvents += 1;
-    },
+    onDiagnosticsChange: () => { diagChangeEvents += 1; },
     requestPrediction: async (_payload, opts) => {
       if (mode === 'abort') {
         const e = new Error('The operation was aborted');
@@ -527,13 +439,11 @@ test('5. 打包产物 lib/meter-renderer.js 原生插件模式端到端：无 co
           return;
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            ok: true,
-            suggestion: '并把验证证据写入结果文件',
-            model: 'external_provider:responses-mini'
-          })
-        );
+        res.end(JSON.stringify({
+          ok: true,
+          suggestion: '并把验证证据写入结果文件',
+          model: 'external_provider:responses-mini'
+        }));
         return;
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -547,13 +457,8 @@ test('5. 打包产物 lib/meter-renderer.js 原生插件模式端到端：无 co
   try {
     const bundleResolve = extractFunctionSource(BUNDLE_SRC, 'function resolveLiveHttpUrl(');
     const bundlePost = extractFunctionSource(BUNDLE_SRC, 'async function postLiveHttpEndpoint(');
-    const reqPredMatch = BUNDLE_SRC.match(
-      /requestPrediction:\s*async\s*\(payload,\s*reqOpts\s*=\s*\{\}\)\s*=>\s*\{[\s\S]*?return\s*\{\s*ok:\s*false,\s*error:\s*'no_prediction_transport'\s*\};\s*\}/
-    );
-    assert.ok(
-      reqPredMatch,
-      'lib/meter-renderer.js 中必须能定位完整的 typingPredictor requestPrediction 实现'
-    );
+    const reqPredMatch = BUNDLE_SRC.match(/requestPrediction:\s*async\s*\(payload,\s*reqOpts\s*=\s*\{\}\)\s*=>\s*\{[\s\S]*?return\s*\{\s*ok:\s*false,\s*error:\s*'no_prediction_transport'\s*\};\s*\}/);
+    assert.ok(reqPredMatch, 'lib/meter-renderer.js 中必须能定位完整的 typingPredictor requestPrediction 实现');
     const reqPredExpr = reqPredMatch[0].replace(/^requestPrediction:\s*/, '');
 
     const sandbox = {
@@ -565,10 +470,7 @@ test('5. 打包产物 lib/meter-renderer.js 原生插件模式端到端：无 co
       },
       hasHostTransport: () => false,
       invokeHostTransport: async () => ({ ok: false }),
-      hasLiveHttpBridge: () =>
-        Boolean(
-          sandbox.window.__AGContextMeterLive?.port && sandbox.window.__AGContextMeterLive?.token
-        ),
+      hasLiveHttpBridge: () => Boolean(sandbox.window.__AGContextMeterLive?.port && sandbox.window.__AGContextMeterLive?.token),
       shouldPreferLiveHost: (ipcAvailable) => !ipcAvailable
     };
     vm.runInNewContext(
@@ -576,10 +478,7 @@ test('5. 打包产物 lib/meter-renderer.js 原生插件模式端到端：无 co
       sandbox
     );
 
-    const okOut = await sandbox.__reqPred(
-      { mode: 'inline', draftPrefix: '请跑完单测', cascadeId: 'cid-161' },
-      {}
-    );
+    const okOut = await sandbox.__reqPred({ mode: 'inline', draftPrefix: '请跑完单测', cascadeId: 'cid-161' }, {});
     assert.equal(okOut.ok, true, '原生插件模式下 requestPrediction 必须成功返回预测建议');
     assert.equal(okOut.suggestion, '并把验证证据写入结果文件');
     const predHit = hits.find((h) => h.url === '/predict-next-prompt');
@@ -588,10 +487,7 @@ test('5. 打包产物 lib/meter-renderer.js 原生插件模式端到端：无 co
     assert.equal(predHit.body.source, 'typing-predictor');
 
     failNext = true;
-    const errOut = await sandbox.__reqPred(
-      { mode: 'inline', draftPrefix: '请跑完单测', cascadeId: 'cid-161' },
-      {}
-    );
+    const errOut = await sandbox.__reqPred({ mode: 'inline', draftPrefix: '请跑完单测', cascadeId: 'cid-161' }, {});
     assert.equal(errOut.ok, false);
     assert.match(String(errOut.error || ''), /responses_upstream_502/);
 
@@ -605,3 +501,4 @@ test('5. 打包产物 lib/meter-renderer.js 原生插件模式端到端：无 co
     await new Promise((resolve) => srv.close(resolve));
   }
 });
+

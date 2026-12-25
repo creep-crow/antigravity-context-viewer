@@ -31,12 +31,12 @@ function makeTempDir(prefix = 'ag-w7a-') {
 function hasLoneSurrogate(str) {
   for (let i = 0; i < str.length; i += 1) {
     const c = str.charCodeAt(i);
-    if (c >= 0xd800 && c <= 0xdbff) {
+    if (c >= 0xD800 && c <= 0xDBFF) {
       if (i + 1 >= str.length) return true;
       const next = str.charCodeAt(i + 1);
-      if (next < 0xdc00 || next > 0xdfff) return true;
+      if (next < 0xDC00 || next > 0xDFFF) return true;
       i += 1;
-    } else if (c >= 0xdc00 && c <= 0xdfff) {
+    } else if (c >= 0xDC00 && c <= 0xDFFF) {
       return true;
     }
   }
@@ -62,19 +62,11 @@ test('W7-A 1: Windows 保留设备名 (含 CON.md / aux.json / LPT1.html)、非�
     assert.equal(isWindowsReservedName(name), true, `应识别为 Windows 保留设备名: ${name}`);
 
     const safeSuggested = sanitizeExportFilename(name, fixedDate, 'md');
-    assert.equal(
-      isWindowsReservedName(safeSuggested),
-      false,
-      `sanitizeExportFilename 不得输出保留名: ${safeSuggested}`
-    );
+    assert.equal(isWindowsReservedName(safeSuggested), false, `sanitizeExportFilename 不得输出保留名: ${safeSuggested}`);
     assert.equal(safeSuggested, 'antigravity-session-2026-12-21.md');
 
     const safeTarget = sanitizeExportTargetFilename(name, { defaultExt: 'md' });
-    assert.equal(
-      isWindowsReservedName(safeTarget),
-      false,
-      `sanitizeExportTargetFilename 不得输出保留名: ${safeTarget}`
-    );
+    assert.equal(isWindowsReservedName(safeTarget), false, `sanitizeExportTargetFilename 不得输出保留名: ${safeTarget}`);
     assert.equal(/[\s.]$/.test(safeTarget), false, `净化后不得以空格或句点结尾: ${safeTarget}`);
   }
 
@@ -82,15 +74,10 @@ test('W7-A 1: Windows 保留设备名 (含 CON.md / aux.json / LPT1.html)、非�
   assert.equal(sanitizeExportTargetFilename('aux.json'), 'export-aux.json');
   assert.equal(sanitizeExportTargetFilename('LPT1.html'), 'export-LPT1.html');
   assert.equal(sanitizeExportTargetFilename('report\x00\x1f<>:"/\\|?*.md . . '), 'report-.md');
-  assert.equal(
-    sanitizeExportTargetFilename('   ...   ', { defaultExt: 'html' }),
-    'antigravity-session.html'
-  );
+  assert.equal(sanitizeExportTargetFilename('   ...   ', { defaultExt: 'html' }), 'antigravity-session.html');
 
   const baseDir = path.join(os.tmpdir(), 'w7a-path-check');
-  const cleanedPath = sanitizeExportOutputPath(path.join(baseDir, 'LPT1.html'), {
-    defaultExt: 'html'
-  });
+  const cleanedPath = sanitizeExportOutputPath(path.join(baseDir, 'LPT1.html'), { defaultExt: 'html' });
   assert.equal(path.dirname(cleanedPath), path.resolve(baseDir));
   assert.equal(path.basename(cleanedPath), 'export-LPT1.html');
 });
@@ -200,10 +187,7 @@ test('W7-A 3: 2,000 轮大对话导出线性构建吞吐、内容完整性与临
   fs.mkdirSync(logsDir, { recursive: true });
   fs.writeFileSync(
     path.join(logsDir, 'transcript.jsonl'),
-    steps
-      .slice(0, 20)
-      .map((s) => JSON.stringify(s))
-      .join('\n') + '\n',
+    steps.slice(0, 20).map((s) => JSON.stringify(s)).join('\n') + '\n',
     'utf8'
   );
 
@@ -229,9 +213,7 @@ test('W7-A 3: 2,000 轮大对话导出线性构建吞吐、内容完整性与临
   let failClosed = 0;
   const failingFsp = {
     mkdir: (...a) => fs.promises.mkdir(...a),
-    rename: async () => {
-      throw new Error('simulated rename failure');
-    },
+    rename: async () => { throw new Error('simulated rename failure'); },
     unlink: (...a) => fs.promises.unlink(...a),
     open: async (filePath, flags) => {
       const fh = await fs.promises.open(filePath, flags);
@@ -245,25 +227,17 @@ test('W7-A 3: 2,000 轮大对话导出线性构建吞吐、内容完整性与临
     }
   };
   await assert.rejects(
-    () =>
-      writeExportFileAtomically(path.join(tmpDir, 'out', 'fail-target.md'), 'hello', 'utf8', {
-        fsp: failingFsp
-      }),
+    () => writeExportFileAtomically(path.join(tmpDir, 'out', 'fail-target.md'), 'hello', 'utf8', { fsp: failingFsp }),
     /simulated rename failure/
   );
   assert.equal(failClosed, 1, '失败路径仍需确定性关闭句柄');
-  assert.deepEqual(
-    fs.readdirSync(path.join(tmpDir, 'out')).filter((f) => f.endsWith('.tmp')),
-    []
-  );
+  assert.deepEqual(fs.readdirSync(path.join(tmpDir, 'out')).filter((f) => f.endsWith('.tmp')), []);
 });
 
 test('W7-A 4: Sidecar HTTP/RPC 只读快照与只读路由短窗 Single-Flight 合并，写操作不合并且写后即时失效', async (t) => {
   const prevTestMode = process.env.AG_METER_TEST_MODE;
   process.env.AG_METER_TEST_MODE = '1';
-  const mainMod = await import(
-    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
-  );
+  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
 
   let nowMs = 1000;
   const sf = mainMod.createSingleFlightReadCache({ defaultWindowMs: 500, now: () => nowMs });
@@ -271,9 +245,7 @@ test('W7-A 4: Sidecar HTTP/RPC 只读快照与只读路由短窗 Single-Flight �
   let readExecs = 0;
   const slowRead1 = sf.run('k1', () => {
     readExecs += 1;
-    return new Promise((resolve) => {
-      slowReadResolve = resolve;
-    });
+    return new Promise((resolve) => { slowReadResolve = resolve; });
   });
   const slowRead2 = sf.run('k1', () => {
     readExecs += 1;
@@ -313,9 +285,7 @@ test('W7-A 4: Sidecar HTTP/RPC 只读快照与只读路由短窗 Single-Flight �
   let launcherCalls = 0;
   let rt = null;
   t.after(async () => {
-    try {
-      if (rt) await rt.shutdown({ disposeWindows: false });
-    } catch {}
+    try { if (rt) await rt.shutdown({ disposeWindows: false }); } catch { }
     if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
     else process.env.AG_METER_TEST_MODE = prevTestMode;
   });
@@ -337,57 +307,33 @@ test('W7-A 4: Sidecar HTTP/RPC 只读快照与只读路由短窗 Single-Flight �
   const snaps = await Promise.all(
     Array.from({ length: 6 }, () => rt.dispatchPanelApi('/api/snapshot', {}))
   );
-  assert.equal(
-    snaps.every((s) => s.ok === true && s.accounts?.version === 1),
-    true
-  );
-  assert.equal(
-    invokeCounts.get('/accounts-overview'),
-    1,
-    '并发 6 次快照应合并为 1 次 /accounts-overview'
-  );
+  assert.equal(snaps.every((s) => s.ok === true && s.accounts?.version === 1), true);
+  assert.equal(invokeCounts.get('/accounts-overview'), 1, '并发 6 次快照应合并为 1 次 /accounts-overview');
   assert.equal(invokeCounts.get('/quota'), 1, '并发 6 次快照应合并为 1 次 /quota');
   assert.equal(launcherCalls, 1, '并发 6 次快照应合并为 1 次 launcher 检查');
 
   const readInvokes = await Promise.all(
-    Array.from({ length: 4 }, () =>
-      rt.dispatchPanelApi('/api/invoke', { route: '/runtime-info', body: {} })
-    )
+    Array.from({ length: 4 }, () => rt.dispatchPanelApi('/api/invoke', { route: '/runtime-info', body: {} }))
   );
-  assert.equal(
-    readInvokes.every((r) => r.ok === true && r.version === 1),
-    true
-  );
-  assert.equal(
-    invokeCounts.get('/runtime-info'),
-    1,
-    '并发只读 /api/invoke 必须 Single-Flight 合并'
-  );
+  assert.equal(readInvokes.every((r) => r.ok === true && r.version === 1), true);
+  assert.equal(invokeCounts.get('/runtime-info'), 1, '并发只读 /api/invoke 必须 Single-Flight 合并');
 
   const writes = await Promise.all([
     rt.dispatchPanelApi('/api/invoke', { route: '/save-settings', body: { a: 1 } }),
     rt.dispatchPanelApi('/api/invoke', { route: '/save-settings', body: { a: 2 } })
   ]);
-  assert.equal(
-    writes.every((w) => w.ok === true),
-    true
-  );
+  assert.equal(writes.every((w) => w.ok === true), true);
   assert.equal(invokeCounts.get('/save-settings'), 2, '写操作绝不得被 Single-Flight 合并');
 
   const snapAfterWrite = await rt.dispatchPanelApi('/api/snapshot', {});
   assert.equal(snapAfterWrite.accounts.version, 3, '写后只读快照必须即时失效并读取新版本');
-  const runtimeAfterWrite = await rt.dispatchPanelApi('/api/invoke', {
-    route: '/runtime-info',
-    body: {}
-  });
+  const runtimeAfterWrite = await rt.dispatchPanelApi('/api/invoke', { route: '/runtime-info', body: {} });
   assert.equal(runtimeAfterWrite.version, 3, '写后只读 /api/invoke 必须即时失效');
   assert.equal(invokeCounts.get('/runtime-info'), 2);
 });
 
 test('W7-A 5: MCP Entry 只读 RPC Single-Flight 合并（独立保留各请求 id）与写操作即时失效', async () => {
-  const mcpMod = await import(
-    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
-  );
+  const mcpMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
   const readCache = mcpMod.createMcpReadSingleFlightCache({ windowMs: 500 });
 
   let stateVersion = 1;
@@ -410,61 +356,23 @@ test('W7-A 5: MCP Entry 只读 RPC Single-Flight 合并（独立保留各请求 
     }
   };
 
-  const reads = await Promise.all(
-    [101, 102, 103, 104, 105].map((id) =>
-      mcpMod.dispatchMcpEntryMessage(
-        {
-          jsonrpc: '2.0',
-          id,
-          method: 'tools/call',
-          params: { name: 'get_accounts_quota', arguments: {} }
-        },
-        { enableRemoteControl: true, remoteMcpModule: mockRemoteMcp, readCache }
-      )
-    )
-  );
+  const reads = await Promise.all([101, 102, 103, 104, 105].map((id) => mcpMod.dispatchMcpEntryMessage(
+    { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } },
+    { enableRemoteControl: true, remoteMcpModule: mockRemoteMcp, readCache }
+  )));
   assert.equal(quotaCalls, 1, '并发 5 次 MCP 只读配额查询应合并为 1 次底层调用');
-  assert.deepEqual(
-    reads.map((r) => r.id),
-    [101, 102, 103, 104, 105],
-    '每个并发调用方必须拿到自己的 JSON-RPC id'
-  );
-  assert.equal(
-    reads.every((r) => r.result.version === 1),
-    true
-  );
+  assert.deepEqual(reads.map((r) => r.id), [101, 102, 103, 104, 105], '每个并发调用方必须拿到自己的 JSON-RPC id');
+  assert.equal(reads.every((r) => r.result.version === 1), true);
 
-  const switches = await Promise.all(
-    [201, 202].map((id) =>
-      mcpMod.dispatchMcpEntryMessage(
-        {
-          jsonrpc: '2.0',
-          id,
-          method: 'tools/call',
-          params: { name: 'request_account_switch', arguments: { confirm: true, targetIndex: 2 } }
-        },
-        {
-          enableRemoteControl: true,
-          allowRemoteSwitch: true,
-          remoteMcpModule: mockRemoteMcp,
-          readCache
-        }
-      )
-    )
-  );
+  const switches = await Promise.all([201, 202].map((id) => mcpMod.dispatchMcpEntryMessage(
+    { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'request_account_switch', arguments: { confirm: true, targetIndex: 2 } } },
+    { enableRemoteControl: true, allowRemoteSwitch: true, remoteMcpModule: mockRemoteMcp, readCache }
+  )));
   assert.equal(switchCalls, 2, 'MCP 写操作不得合并');
-  assert.deepEqual(
-    switches.map((r) => r.id),
-    [201, 202]
-  );
+  assert.deepEqual(switches.map((r) => r.id), [201, 202]);
 
   const readAfterSwitch = await mcpMod.dispatchMcpEntryMessage(
-    {
-      jsonrpc: '2.0',
-      id: 301,
-      method: 'tools/call',
-      params: { name: 'get_accounts_quota', arguments: {} }
-    },
+    { jsonrpc: '2.0', id: 301, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } },
     { enableRemoteControl: true, remoteMcpModule: mockRemoteMcp, readCache }
   );
   assert.equal(quotaCalls, 2, '切号写操作后只读缓存必须即时失效');
@@ -483,36 +391,21 @@ test('W7-A 5: MCP Entry 只读 RPC Single-Flight 合并（独立保留各请求 
     remoteMcpModule: mockRemoteMcp,
     readCache: trReadCache
   });
-  inStream.write(
-    `${JSON.stringify({ jsonrpc: '2.0', id: 401, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } })}\n`
-  );
-  inStream.write(
-    `${JSON.stringify({ jsonrpc: '2.0', id: 402, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } })}\n`
-  );
+  inStream.write(`${JSON.stringify({ jsonrpc: '2.0', id: 401, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } })}\n`);
+  inStream.write(`${JSON.stringify({ jsonrpc: '2.0', id: 402, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } })}\n`);
   inStream.end();
   await tr.flush();
   tr.destroy();
 
-  const lines = outBuf
-    .join('')
-    .trim()
-    .split(/\r?\n/)
-    .map((l) => JSON.parse(l));
+  const lines = outBuf.join('').trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(lines.length, 2);
-  assert.deepEqual(
-    lines.map((l) => l.id).sort((a, b) => a - b),
-    [401, 402]
-  );
+  assert.deepEqual(lines.map((l) => l.id).sort((a, b) => a - b), [401, 402]);
   assert.equal(quotaCalls - beforeTrCalls, 1, 'Stdio 传输层并发只读查询应合并为 1 次执行');
 });
 
 test('W7-A 6: Sidecar 与 MCP Entry 在 SIGINT/SIGTERM 及父进程 stdin 关闭时彻底回收定时器、监听器与子服务', async () => {
-  const mainMod = await import(
-    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
-  );
-  const mcpMod = await import(
-    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
-  );
+  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const mcpMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
 
   const fakeProc = new EventEmitter();
   const fakeStdin = new PassThrough();
@@ -545,16 +438,10 @@ test('W7-A 6: Sidecar 与 MCP Entry 在 SIGINT/SIGTERM 及父进程 stdin 关闭
     output: mcpOut,
     flushTimeoutMs: 200,
     transport: {
-      flush: async () => {
-        flushed += 1;
-      },
-      destroy: () => {
-        destroyed += 1;
-      }
+      flush: async () => { flushed += 1; },
+      destroy: () => { destroyed += 1; }
     },
-    exit: (code) => {
-      exitCodes.push(code);
-    }
+    exit: (code) => { exitCodes.push(code); }
   });
   mcpIn.resume();
   mcpIn.end();
@@ -619,9 +506,7 @@ test('W7-A 6: Sidecar 与 MCP Entry 在 SIGINT/SIGTERM 及父进程 stdin 关闭
   await readyPromise;
   const exitWait = new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      try {
-        child.kill('SIGKILL');
-      } catch {}
+      try { child.kill('SIGKILL'); } catch { }
       reject(new Error('orphan sidecar did not exit after parent stdin closed'));
     }, 5000);
     child.once('exit', (code, signal) => {

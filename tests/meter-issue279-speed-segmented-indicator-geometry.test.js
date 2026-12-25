@@ -26,7 +26,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -39,30 +39,9 @@ class MiniCdp {
     this.ready = new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 8000);
       t.unref?.();
-      this.ws.addEventListener(
-        'open',
-        () => {
-          clearTimeout(t);
-          resolve();
-        },
-        { once: true }
-      );
-      this.ws.addEventListener(
-        'error',
-        (err) => {
-          clearTimeout(t);
-          reject(err);
-        },
-        { once: true }
-      );
-      this.ws.addEventListener(
-        'close',
-        () => {
-          clearTimeout(t);
-          reject(new Error('CDP WebSocket closed before open'));
-        },
-        { once: true }
-      );
+      this.ws.addEventListener('open', () => { clearTimeout(t); resolve(); }, { once: true });
+      this.ws.addEventListener('error', (err) => { clearTimeout(t); reject(err); }, { once: true });
+      this.ws.addEventListener('close', () => { clearTimeout(t); reject(new Error('CDP WebSocket closed before open')); }, { once: true });
     });
     this.ws.addEventListener('message', (ev) => {
       try {
@@ -73,20 +52,16 @@ class MiniCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
     this.ws.addEventListener('close', () => {
       for (const [, p] of this.pending.entries()) {
-        try {
-          p.reject(new Error('CDP WebSocket closed'));
-        } catch {}
+        try { p.reject(new Error('CDP WebSocket closed')); } catch { }
       }
       this.pending.clear();
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}, timeoutMs = 15000) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -98,36 +73,20 @@ class MiniCdp {
       }, timeoutMs);
       timer.unref?.();
       this.pending.set(id, {
-        resolve: (v) => {
-          clearTimeout(timer);
-          resolve(v);
-        },
-        reject: (e) => {
-          clearTimeout(timer);
-          reject(e);
-        }
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); }
       });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 async function launchChromiumPage(html) {
@@ -150,23 +109,19 @@ async function launchChromiumPage(html) {
   const port = server.address().port;
   const pageUrl = `http://127.0.0.1:${port}/`;
 
-  const proc = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--disable-extensions',
-      '--disable-background-networking',
-      '--disable-sync',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=0',
-      '--window-size=1360,960',
-      `--user-data-dir=${userDataDir}`,
-      pageUrl
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
-  );
+  const proc = spawn(browserPath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-sync',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    '--window-size=1360,960',
+    `--user-data-dir=${userDataDir}`,
+    pageUrl
+  ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
   const wsBrowserUrl = await new Promise((resolve, reject) => {
     let buf = '';
@@ -174,45 +129,26 @@ async function launchChromiumPage(html) {
     proc.stderr.on('data', (chunk) => {
       buf += chunk.toString('utf8');
       const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
+      if (m) { clearTimeout(timer); resolve(m[1]); }
     });
-    proc.on('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chromium exited ${code}`));
-    });
+    proc.on('exit', (code) => { clearTimeout(timer); reject(new Error(`Chromium exited ${code}`)); });
   });
 
   const cdpPort = new URL(wsBrowserUrl).port;
   let targetWs = null;
   for (let i = 0; i < 40; i++) {
     try {
-      const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`, {
-        signal: AbortSignal.timeout(2500)
-      });
+      const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`, { signal: AbortSignal.timeout(2500) });
       const list = await resp.json();
-      const target = list.find(
-        (item) => item.type === 'page' && String(item.url || '').startsWith(pageUrl)
-      );
-      if (target?.webSocketDebuggerUrl) {
-        targetWs = target.webSocketDebuggerUrl;
-        break;
-      }
-    } catch {}
+      const target = list.find((item) => item.type === 'page' && String(item.url || '').startsWith(pageUrl));
+      if (target?.webSocketDebuggerUrl) { targetWs = target.webSocketDebuggerUrl; break; }
+    } catch { }
     await new Promise((r) => setTimeout(r, 100));
   }
   if (!targetWs) {
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { proc.kill(); } catch { }
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
   assert.ok(targetWs, '必须获取到测试页 CDP WebSocket');
   const cdp = new MiniCdp(targetWs);
@@ -220,46 +156,26 @@ async function launchChromiumPage(html) {
   await cdp.send('Runtime.enable');
 
   for (let i = 0; i < 60; i++) {
-    const ready = await cdp
-      .eval(`document.readyState === 'complete' && Boolean(window.__speedCompareMount)`)
-      .catch(() => false);
+    const ready = await cdp.eval(`document.readyState === 'complete' && Boolean(window.__speedCompareMount)`).catch(() => false);
     if (ready) break;
     await new Promise((r) => setTimeout(r, 80));
   }
 
   const cleanup = () => {
-    try {
-      cdp.close();
-    } catch {}
-    try {
-      proc.stdout?.destroy?.();
-    } catch {}
-    try {
-      proc.stderr?.destroy?.();
-    } catch {}
+    try { cdp.close(); } catch { }
+    try { proc.stdout?.destroy?.(); } catch { }
+    try { proc.stderr?.destroy?.(); } catch { }
     try {
       if (process.platform === 'win32' && proc.pid) {
-        spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
-          stdio: 'ignore',
-          windowsHide: true,
-          timeout: 3000
-        });
+        spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 3000 });
       } else {
         proc.kill('SIGKILL');
       }
-    } catch {}
-    try {
-      proc.unref?.();
-    } catch {}
-    try {
-      server.closeAllConnections?.();
-    } catch {}
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
+    try { proc.unref?.(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
 
   return { cdp, cleanup };
@@ -308,14 +224,8 @@ function buildSampleRecords() {
 function assertIndicatorGeometry(sample, label) {
   assert.ok(sample, `${label}: 必须存在滑块几何快照`);
   assert.ok(sample.hasIndicator, `${label}: 必须生成 .ag-spd-seg-indicator`);
-  assert.ok(
-    sample.indRect.width > 10,
-    `${label}: 滑块宽度应为有效正值，实测 ${sample.indRect.width}`
-  );
-  assert.ok(
-    sample.activeRect.width > 10,
-    `${label}: 激活按钮宽度应为有效正值，实测 ${sample.activeRect.width}`
-  );
+  assert.ok(sample.indRect.width > 10, `${label}: 滑块宽度应为有效正值，实测 ${sample.indRect.width}`);
+  assert.ok(sample.activeRect.width > 10, `${label}: 激活按钮宽度应为有效正值，实测 ${sample.activeRect.width}`);
   const leftDiff = Math.abs(sample.indRect.left - sample.activeRect.left);
   const widthDiff = Math.abs(sample.indRect.width - sample.activeRect.width);
   const heightDiff = Math.abs(sample.indRect.height - sample.activeRect.height);
@@ -345,38 +255,18 @@ test('静态防回归：model-speed-compare 分段滑块严禁 scaleX 像素放�
   const src = fs.readFileSync(path.join(ROOT, 'src/renderer/model-speed-compare.js'), 'utf8');
   const syncBlockMatch = src.match(/function syncSegmentedIndicator\([\s\S]*?\n    \}/);
   assert.ok(syncBlockMatch, '必须存在 syncSegmentedIndicator 函数');
-  assert.doesNotMatch(
-    syncBlockMatch[0],
-    /scaleX\(/,
-    'syncSegmentedIndicator 严禁再使用 scaleX(width) 导致 2~3 倍宽度溢出'
-  );
-  assert.match(
-    syncBlockMatch[0],
-    /ind\.style\.width\s*=/,
-    'syncSegmentedIndicator 必须直接设置像素宽度 width'
-  );
+  assert.doesNotMatch(syncBlockMatch[0], /scaleX\(/, 'syncSegmentedIndicator 严禁再使用 scaleX(width) 导致 2~3 倍宽度溢出');
+  assert.match(syncBlockMatch[0], /ind\.style\.width\s*=/, 'syncSegmentedIndicator 必须直接设置像素宽度 width');
 
   const segCssMatch = src.match(/\.ag-spd-seg\s*\{[\s\S]*?\}/);
   assert.ok(segCssMatch, '必须存在 .ag-spd-seg 样式规则');
-  assert.match(
-    segCssMatch[0],
-    /box-sizing:\s*border-box/,
-    '.ag-spd-seg 必须显式设置 box-sizing: border-box'
-  );
+  assert.match(segCssMatch[0], /box-sizing:\s*border-box/, '.ag-spd-seg 必须显式设置 box-sizing: border-box');
   assert.match(segCssMatch[0], /overflow:\s*hidden/, '.ag-spd-seg 必须显式设置 overflow: hidden');
 
   const indCssMatch = src.match(/\.ag-spd-seg-indicator\s*\{[\s\S]*?\}/);
   assert.ok(indCssMatch, '必须存在 .ag-spd-seg-indicator 样式规则');
-  assert.match(
-    indCssMatch[0],
-    /box-sizing:\s*border-box/,
-    '.ag-spd-seg-indicator 必须显式设置 box-sizing: border-box'
-  );
-  assert.doesNotMatch(
-    indCssMatch[0],
-    /width:\s*1px/,
-    '.ag-spd-seg-indicator 不得再保留 width: 1px 配合 scaleX 的旧写法'
-  );
+  assert.match(indCssMatch[0], /box-sizing:\s*border-box/, '.ag-spd-seg-indicator 必须显式设置 box-sizing: border-box');
+  assert.doesNotMatch(indCssMatch[0], /width:\s*1px/, '.ag-spd-seg-indicator 不得再保留 width: 1px 配合 scaleX 的旧写法');
 });
 
 test('真实 Chromium 双主题（Light / Dark）几何回归：顶部与世代跃迁哑铃 1vN 分段滑块零溢出且零覆盖锚点基准', async (t) => {
@@ -471,9 +361,7 @@ test('真实 Chromium 双主题（Light / Dark）几何回归：顶部与世代�
   try {
     const dumpReport = [];
     for (const theme of ['light', 'dark']) {
-      await cdp.eval(
-        `(async () => { window.__speedCompareMount(${JSON.stringify(theme)}, 'zh-CN'); await window.__waitSettled(260); return true; })()`
-      );
+      await cdp.eval(`(async () => { window.__speedCompareMount(${JSON.stringify(theme)}, 'zh-CN'); await window.__waitSettled(260); return true; })()`);
 
       const rateSamples = {};
       for (const rateVal of ['e2e', 'streaming']) {
@@ -567,25 +455,12 @@ test('真实 Chromium 双主题（Light / Dark）几何回归：顶部与世代�
         const allSegs = Array.from(document.querySelectorAll('.ag-spd-seg')).filter((s) => s.offsetWidth > 0);
         return allSegs.map((s) => window.__measureSeg(s));
       })()`);
-      assert.ok(
-        resizeAndLangSnap.length >= 4,
-        `[${theme}] 切换语言+缩放后应检测到至少 4 组可见分段按钮`
-      );
+      assert.ok(resizeAndLangSnap.length >= 4, `[${theme}] 切换语言+缩放后应检测到至少 4 组可见分段按钮`);
       for (let idx = 0; idx < resizeAndLangSnap.length; idx++) {
-        assertIndicatorGeometry(
-          resizeAndLangSnap[idx],
-          `[${theme}] 切英文+960px缩放-第${idx + 1}组分段`
-        );
+        assertIndicatorGeometry(resizeAndLangSnap[idx], `[${theme}] 切英文+960px缩放-第${idx + 1}组分段`);
       }
 
-      dumpReport.push({
-        theme,
-        rateSamples,
-        statSamples,
-        dumbPairSnap,
-        dumbFieldSnap,
-        resizeSegCount: resizeAndLangSnap.length
-      });
+      dumpReport.push({ theme, rateSamples, statSamples, dumbPairSnap, dumbFieldSnap, resizeSegCount: resizeAndLangSnap.length });
     }
     if (process.env.AG_ISSUE279_DUMP_METRICS === '1') {
       console.log('[ISSUE279_METRICS_JSON]', JSON.stringify(dumpReport));

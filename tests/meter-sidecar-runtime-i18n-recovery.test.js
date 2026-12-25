@@ -12,7 +12,10 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const liveI18n = require('../lib/live-i18n');
-const { evaluatePageNeedsReinject, reinjectMissingCdpPagesIfNeeded } = require('../lib/live-host');
+const {
+  evaluatePageNeedsReinject,
+  reinjectMissingCdpPagesIfNeeded
+} = require('../lib/live-host');
 const { loadModulesConfig, saveModulesConfig } = require('../lib/modules-config');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -52,10 +55,7 @@ function makeStatefulCdpFactory(envByWs) {
         if (expression.includes('i18nActive:')) {
           return {
             i18nActive: env.init,
-            chineseActive: Boolean(
-              env.init &&
-                (!env.config || (env.config.enabled !== false && env.config.language !== 'en'))
-            ),
+            chineseActive: Boolean(env.init && (!env.config || (env.config.enabled !== false && env.config.language !== 'en'))),
             mode: env.meta?.mode || (env.init ? 'preload-or-external' : null),
             buildHash: env.meta?.buildHash || null,
             configSig: env.meta?.configSig || null,
@@ -103,9 +103,7 @@ function createStubEmbeddedHost(port = 49123) {
   return {
     port,
     setWindowCount() {},
-    registerOrigin(o) {
-      origins.add(o);
-    },
+    registerOrigin(o) { origins.add(o); },
     cdpBridgeMgr: {
       async syncPages() {}
     },
@@ -118,17 +116,12 @@ function createStubEmbeddedHost(port = 49123) {
         ...extra
       };
     },
-    async invokeLocal() {
-      return { ok: true };
-    },
+    async invokeLocal() { return { ok: true }; },
     async stop() {}
   };
 }
 
-function writeChineseModuleConfig(
-  stateDir,
-  { enabled = true, language = 'zh-CN', brandTitle = 'english', meterEnabled = true } = {}
-) {
+function writeChineseModuleConfig(stateDir, { enabled = true, language = 'zh-CN', brandTitle = 'english', meterEnabled = true } = {}) {
   const cfg = loadModulesConfig({ stateDir });
   cfg.modules.meter.enabled = meterEnabled;
   cfg.modules.chinese.enabled = enabled;
@@ -143,36 +136,19 @@ test('live-i18n: 主页面冷启动未水合返回 non_host_page 时，即使内
   const wsIframe = 'ws://127.0.0.1:58321/devtools/page/swarm-boot';
   const mainEnv = createMockRuntimeEnv({ init: false, isHostPage: false });
   const iframeEnv = createMockRuntimeEnv({ init: false, isHostPage: true });
-  const { factory } = makeStatefulCdpFactory(
-    new Map([
-      [wsMain, mainEnv],
-      [wsIframe, iframeEnv]
-    ])
-  );
+  const { factory } = makeStatefulCdpFactory(new Map([
+    [wsMain, mainEnv],
+    [wsIframe, iframeEnv]
+  ]));
 
   const discover = async () => ({
     port: 58321,
     pages: [
-      {
-        id: 'main-boot',
-        type: 'page',
-        url: 'http://127.0.0.1:41000/',
-        webSocketDebuggerUrl: wsMain
-      }
+      { id: 'main-boot', type: 'page', url: 'http://127.0.0.1:41000/', webSocketDebuggerUrl: wsMain }
     ],
     allPages: [
-      {
-        id: 'main-boot',
-        type: 'page',
-        url: 'http://127.0.0.1:41000/',
-        webSocketDebuggerUrl: wsMain
-      },
-      {
-        id: 'swarm-boot',
-        type: 'iframe',
-        url: 'plugin://swarm--board-1/',
-        webSocketDebuggerUrl: wsIframe
-      }
+      { id: 'main-boot', type: 'page', url: 'http://127.0.0.1:41000/', webSocketDebuggerUrl: wsMain },
+      { id: 'swarm-boot', type: 'iframe', url: 'plugin://swarm--board-1/', webSocketDebuggerUrl: wsIframe }
     ]
   });
 
@@ -196,8 +172,8 @@ test('live-i18n: 主页面冷启动未水合返回 non_host_page 时，即使内
   });
   assert.equal(readyRes.ok, true);
   assert.equal(mainEnv.init, true);
-  assert.equal(readyRes.targets.find((t) => t.id === 'main-boot')?.ok, true);
-  assert.equal(readyRes.targets.find((t) => t.id === 'main-boot')?.reason, undefined);
+  assert.equal(readyRes.targets.find(t => t.id === 'main-boot')?.ok, true);
+  assert.equal(readyRes.targets.find(t => t.id === 'main-boot')?.reason, undefined);
 });
 
 test('live-host: inspectPageInjectionState 在单次复检中回传运行时汉化存活态并在重注后置为待补注', async (t) => {
@@ -281,12 +257,7 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
     else delete process.env.AG_DIR;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
-  writeChineseModuleConfig(tmpDir, {
-    enabled: true,
-    language: 'zh-CN',
-    brandTitle: 'english',
-    meterEnabled: true
-  });
+  writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'english', meterEnabled: true });
 
   const mainMod = await import(MAIN_MJS_URL);
   const pageMain = {
@@ -347,12 +318,9 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
         if (nextReinjectPlan.setRuntimeI18n !== undefined) {
           prev.runtimeI18nActive = nextReinjectPlan.setRuntimeI18n;
           prev.runtimeI18nChineseActive = Boolean(nextReinjectPlan.setRuntimeI18n);
-          prev.runtimeI18nConfigSig =
-            nextReinjectPlan.configSig !== undefined
-              ? nextReinjectPlan.configSig
-              : nextReinjectPlan.setRuntimeI18n
-                ? '1:zh-CN:english'
-                : null;
+          prev.runtimeI18nConfigSig = nextReinjectPlan.configSig !== undefined
+            ? nextReinjectPlan.configSig
+            : (nextReinjectPlan.setRuntimeI18n ? '1:zh-CN:english' : null);
           prev.runtimeI18nBuildHash = nextReinjectPlan.setRuntimeI18n ? 'hash12345678' : null;
         }
         opts.verifiedPageMap.set(key, prev);
@@ -370,47 +338,29 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
         config: opts.chineseConfig
       });
       if (typeof nextInjectResult === 'function') return nextInjectResult(opts);
-      return (
-        nextInjectResult || {
-          ok: true,
-          buildHash: 'hash12345678',
-          configSig: '1:zh-CN:english',
-          injectedCount: 1,
-          skippedCount: 0,
-          failedCount: 0,
-          targets: [{ id: pageMain.id, type: 'page', url: pageMain.url, ok: true, skipped: false }]
-        }
-      );
+      return nextInjectResult || {
+        ok: true,
+        buildHash: 'hash12345678',
+        configSig: '1:zh-CN:english',
+        injectedCount: 1,
+        skippedCount: 0,
+        failedCount: 0,
+        targets: [
+          { id: pageMain.id, type: 'page', url: pageMain.url, ok: true, skipped: false }
+        ]
+      };
     },
     _probeRuntimeI18n: async () => {
       probeCalls += 1;
-      return (
-        nextProbeResult || {
-          activeTargets: 2,
-          chineseActiveTargets: 2,
-          totalTargets: 2,
-          targets: [
-            {
-              id: pageMain.id,
-              type: 'page',
-              url: pageMain.url,
-              i18nActive: true,
-              chineseActive: true,
-              buildHash: 'hash12345678',
-              configSig: '1:zh-CN:english'
-            },
-            {
-              id: swarmIframe.id,
-              type: 'iframe',
-              url: swarmIframe.url,
-              i18nActive: true,
-              chineseActive: true,
-              buildHash: 'hash12345678',
-              configSig: '1:zh-CN:english'
-            }
-          ]
-        }
-      );
+      return nextProbeResult || {
+        activeTargets: 2,
+        chineseActiveTargets: 2,
+        totalTargets: 2,
+        targets: [
+          { id: pageMain.id, type: 'page', url: pageMain.url, i18nActive: true, chineseActive: true, buildHash: 'hash12345678', configSig: '1:zh-CN:english' },
+          { id: swarmIframe.id, type: 'iframe', url: swarmIframe.url, i18nActive: true, chineseActive: true, buildHash: 'hash12345678', configSig: '1:zh-CN:english' }
+        ]
+      };
     }
   });
   t.after(() => rt.shutdown({ disposeWindows: false }));
@@ -423,14 +373,7 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
     skippedCount: 1,
     failedCount: 0,
     targets: [
-      {
-        id: pageMain.id,
-        type: 'page',
-        url: pageMain.url,
-        ok: true,
-        skipped: true,
-        reason: 'non_host_page'
-      },
+      { id: pageMain.id, type: 'page', url: pageMain.url, ok: true, skipped: true, reason: 'non_host_page' },
       { id: swarmIframe.id, type: 'iframe', url: swarmIframe.url, ok: true, skipped: false }
     ]
   };
@@ -474,22 +417,8 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
     chineseActiveTargets: 1,
     totalTargets: 2,
     targets: [
-      {
-        id: pageMain.id,
-        type: 'page',
-        url: pageMain.url,
-        i18nActive: true,
-        chineseActive: true,
-        buildHash: 'hash12345678',
-        configSig: '1:zh-CN:english'
-      },
-      {
-        id: swarmIframe.id,
-        type: 'iframe',
-        url: swarmIframe.url,
-        i18nActive: false,
-        chineseActive: false
-      }
+      { id: pageMain.id, type: 'page', url: pageMain.url, i18nActive: true, chineseActive: true, buildHash: 'hash12345678', configSig: '1:zh-CN:english' },
+      { id: swarmIframe.id, type: 'iframe', url: swarmIframe.url, i18nActive: false, chineseActive: false }
     ]
   };
   await rt.runDualModePollCycle();
@@ -503,40 +432,20 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
   await rt.runDualModePollCycle();
   assert.equal(injectCalls.length, 7, 'pages 短暂清空后恢复时必须重新注入汉化');
 
-  writeChineseModuleConfig(tmpDir, {
-    enabled: false,
-    language: 'en',
-    brandTitle: 'english',
-    meterEnabled: true
-  });
+  writeChineseModuleConfig(tmpDir, { enabled: false, language: 'en', brandTitle: 'english', meterEnabled: true });
   await rt.runDualModePollCycle();
   assert.equal(injectCalls.length, 7, '关闭中文且品牌为英文时不应注入');
-  writeChineseModuleConfig(tmpDir, {
-    enabled: true,
-    language: 'zh-CN',
-    brandTitle: 'english',
-    meterEnabled: true
-  });
+  writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'english', meterEnabled: true });
   await rt.runDualModePollCycle();
   assert.equal(injectCalls.length, 8, '重新开启中文后必须重新注入');
 
-  writeChineseModuleConfig(tmpDir, {
-    enabled: true,
-    language: 'zh-CN',
-    brandTitle: 'translated',
-    meterEnabled: true
-  });
+  writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'translated', meterEnabled: true });
   nextInjectResult = {
     ok: false,
     reloadRequired: true,
     targets: [{ id: pageMain.id, type: 'page', url: pageMain.url, ok: false, reloadRequired: true }]
   };
-  nextReinjectPlan = {
-    reinjected: false,
-    ownedByAnother: false,
-    setRuntimeI18n: true,
-    configSig: '1:zh-CN:english'
-  };
+  nextReinjectPlan = { reinjected: false, ownedByAnother: false, setRuntimeI18n: true, configSig: '1:zh-CN:english' };
   await rt.runDualModePollCycle();
   assert.equal(injectCalls.length, 9);
   await rt.runDualModePollCycle();
@@ -555,31 +464,16 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
   await rt.runDualModePollCycle();
   assert.equal(injectCalls.length, 10, '窗口真实重载后必须解除 reloadRequired 并完成注入');
 
-  writeChineseModuleConfig(tmpDir, {
-    enabled: true,
-    language: 'zh-CN',
-    brandTitle: 'translated',
-    meterEnabled: false
-  });
-  nextReinjectPlan = {
-    reinjected: false,
-    ownedByAnother: false,
-    setRuntimeI18n: undefined,
-    skippedReason: 'meter_disabled'
-  };
+  writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'translated', meterEnabled: false });
+  nextReinjectPlan = { reinjected: false, ownedByAnother: false, setRuntimeI18n: undefined, skippedReason: 'meter_disabled' };
   nextProbeResult = {
     activeTargets: 0,
     chineseActiveTargets: 0,
     totalTargets: 1,
-    targets: [
-      { id: pageMain.id, type: 'page', url: pageMain.url, i18nActive: false, chineseActive: false }
-    ]
+    targets: [{ id: pageMain.id, type: 'page', url: pageMain.url, i18nActive: false, chineseActive: false }]
   };
   const probesBeforeMeterDisabled = probeCalls;
   await rt.runDualModePollCycle();
-  assert.ok(
-    probeCalls > probesBeforeMeterDisabled,
-    'meter_disabled 模式下应走只读探活检查汉化存活态'
-  );
+  assert.ok(probeCalls > probesBeforeMeterDisabled, 'meter_disabled 模式下应走只读探活检查汉化存活态');
   assert.equal(injectCalls.length, 11, 'meter_disabled 模式下探活发现汉化失活后必须自动补注');
 });

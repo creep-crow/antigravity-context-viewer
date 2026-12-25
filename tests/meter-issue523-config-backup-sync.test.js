@@ -10,7 +10,11 @@ const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 
 const configSync = require('../lib/meter-config-sync');
-const { ALLOWED_ROUTES, LIVE_CAPABILITIES, createLiveRequestHandler } = require('../lib/live-host');
+const {
+  ALLOWED_ROUTES,
+  LIVE_CAPABILITIES,
+  createLiveRequestHandler
+} = require('../lib/live-host');
 
 const EXPECTED_ISSUE523_ROUTES = [
   '/config-backup-export',
@@ -28,9 +32,7 @@ function makeTmpDir(prefix = 'ag-issue523-') {
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
 }
 
 function writeJson(filePath, data) {
@@ -133,13 +135,7 @@ function seedFullStateDir(stateDir, overrides = {}) {
       'conv-001': {
         text: '请帮我核对配置同步加密规范',
         updatedAt: 1735000001000,
-        attachments: [
-          {
-            id: 'deadbeef00112233445566778899aabb',
-            size: 12345678,
-            localPath: 'D:\\huge\\video.mp4'
-          }
-        ]
+        attachments: [{ id: 'deadbeef00112233445566778899aabb', size: 12345678, localPath: 'D:\\huge\\video.mp4' }]
       }
     }
   });
@@ -177,45 +173,32 @@ function seedFullStateDir(stateDir, overrides = {}) {
   });
 
   fs.writeFileSync(path.join(stateDir, 'pricing-ledger.sqlite'), Buffer.alloc(384 * 1024, 0x41));
-  fs.writeFileSync(
-    path.join(stateDir, 'pricing_ledger_v1.json'),
-    JSON.stringify({ hugeLedger: 'X'.repeat(200 * 1024) })
-  );
-  fs.writeFileSync(
-    path.join(stateDir, 'token_usage_archive_v2.json'),
-    JSON.stringify({ hugeArchive: 'Y'.repeat(200 * 1024) })
-  );
+  fs.writeFileSync(path.join(stateDir, 'pricing_ledger_v1.json'), JSON.stringify({ hugeLedger: 'X'.repeat(200 * 1024) }));
+  fs.writeFileSync(path.join(stateDir, 'token_usage_archive_v2.json'), JSON.stringify({ hugeArchive: 'Y'.repeat(200 * 1024) }));
 }
 
 function httpJsonRequest({ port, method = 'POST', routePath, headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
     const payload = body !== null && method !== 'GET' ? JSON.stringify(body) : null;
-    const req = http.request(
-      {
-        hostname: '127.0.0.1',
-        port,
-        path: routePath,
-        method,
-        headers: {
-          ...(payload !== null
-            ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
-            : {}),
-          ...headers
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
-          let json = null;
-          try {
-            json = JSON.parse(text);
-          } catch {}
-          resolve({ status: res.statusCode, text, json, headers: res.headers });
-        });
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: routePath,
+      method,
+      headers: {
+        ...(payload !== null ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}),
+        ...headers
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json = null;
+        try { json = JSON.parse(text); } catch { }
+        resolve({ status: res.statusCode, text, json, headers: res.headers });
+      });
+    });
     req.on('error', reject);
     if (payload !== null) req.write(payload);
     req.end();
@@ -243,10 +226,7 @@ test('Issue #523: 默认脱敏导出零凭据泄漏、轻量排除大账本，�
     assert.equal(exported.bundle.data.credentials, undefined);
 
     const serialized = JSON.stringify(exported.bundle);
-    assert.ok(
-      Buffer.byteLength(serialized, 'utf8') < 32 * 1024,
-      `脱敏备份包过大: ${serialized.length} 字节`
-    );
+    assert.ok(Buffer.byteLength(serialized, 'utf8') < 32 * 1024, `脱敏备份包过大: ${serialized.length} 字节`);
 
     const forbiddenSecrets = [
       'ghp_superSecretCommunityPat9876543210',
@@ -264,24 +244,12 @@ test('Issue #523: 默认脱敏导出零凭据泄漏、轻量排除大账本，�
     }
 
     assert.equal(exported.bundle.data.settings.uiPreferences.themeMode, 'dark');
-    assert.equal(
-      exported.bundle.data.settings.uiPreferences.webhookNotification.lowQuotaThresholdPct,
-      15
-    );
+    assert.equal(exported.bundle.data.settings.uiPreferences.webhookNotification.lowQuotaThresholdPct, 15);
     assert.equal(exported.bundle.data.settings.uiPreferences.webhookNotification.url, '');
     assert.equal(exported.bundle.data.modulesConfig.modules.proxy.url, 'http://127.0.0.1:7890/');
-    assert.deepEqual(exported.bundle.data.userMetadata.sessionTags.tagsBySession['conv-001'], [
-      'architecture',
-      'issue-523'
-    ]);
-    assert.equal(
-      exported.bundle.data.userMetadata.composerDrafts.entries['conv-001'].text,
-      '请帮我核对配置同步加密规范'
-    );
-    assert.equal(
-      exported.bundle.data.userMetadata.composerDrafts.entries['conv-001'].attachments,
-      undefined
-    );
+    assert.deepEqual(exported.bundle.data.userMetadata.sessionTags.tagsBySession['conv-001'], ['architecture', 'issue-523']);
+    assert.equal(exported.bundle.data.userMetadata.composerDrafts.entries['conv-001'].text, '请帮我核对配置同步加密规范');
+    assert.equal(exported.bundle.data.userMetadata.composerDrafts.entries['conv-001'].attachments, undefined);
 
     writeJson(path.join(dstDir, 'custom_plan_v1.json'), {
       uiPreferences: {
@@ -304,18 +272,9 @@ test('Issue #523: 默认脱敏导出零凭据泄漏、轻量排除大账本，�
 
     const dstSettings = readJson(path.join(dstDir, 'custom_plan_v1.json'));
     assert.equal(dstSettings.uiPreferences.themeMode, 'dark');
-    assert.equal(
-      dstSettings.uiPreferences.communityGithubPat,
-      'ghp_existingLocalPatMustSurvive123456'
-    );
-    assert.equal(
-      dstSettings.uiPreferences.webhookNotification.url,
-      'https://hooks.slack.com/services/T000/B000/localSecretSurvive'
-    );
-    assert.equal(
-      dstSettings.uiPreferences.typingPredictionFx.predictCustomApiKey,
-      'sk-local-predict-must-survive'
-    );
+    assert.equal(dstSettings.uiPreferences.communityGithubPat, 'ghp_existingLocalPatMustSurvive123456');
+    assert.equal(dstSettings.uiPreferences.webhookNotification.url, 'https://hooks.slack.com/services/T000/B000/localSecretSurvive');
+    assert.equal(dstSettings.uiPreferences.typingPredictionFx.predictCustomApiKey, 'sk-local-predict-must-survive');
   } finally {
     rmDirSafe(srcDir);
     rmDirSafe(dstDir);
@@ -360,10 +319,7 @@ test('Issue #523: 含凭据 AES-256-GCM 加密导出、预览摘要、错误密�
     assert.equal(wrongPreview.ok, false);
     assert.equal(wrongPreview.code, 'ERR_BAD_PASSPHRASE');
 
-    const wrongImport = configSync.importConfigBundle(env, {
-      stateDir: dstDir,
-      passphrase: 'wrong-password'
-    });
+    const wrongImport = configSync.importConfigBundle(env, { stateDir: dstDir, passphrase: 'wrong-password' });
     assert.equal(wrongImport.ok, false);
     assert.equal(wrongImport.code, 'ERR_BAD_PASSPHRASE');
     assert.equal(fs.existsSync(path.join(dstDir, 'custom_plan_v1.json')), false);
@@ -376,21 +332,9 @@ test('Issue #523: 含凭据 AES-256-GCM 加密导出、预览摘要、错误密�
     assert.equal(tamperedRes.ok, false);
     assert.equal(tamperedRes.code, 'ERR_BAD_PASSPHRASE');
 
-    assert.equal(
-      configSync.importConfigBundle('{broken json', { stateDir: dstDir }).code,
-      'ERR_INVALID_BUNDLE'
-    );
-    assert.equal(
-      configSync.importConfigBundle({ schema: 'unknown/v9', data: {} }, { stateDir: dstDir }).code,
-      'ERR_INVALID_BUNDLE'
-    );
-    assert.equal(
-      configSync.importConfigBundle(
-        { ...env, iv: Buffer.alloc(4).toString('base64') },
-        { stateDir: dstDir, passphrase }
-      ).code,
-      'ERR_INVALID_BUNDLE'
-    );
+    assert.equal(configSync.importConfigBundle('{broken json', { stateDir: dstDir }).code, 'ERR_INVALID_BUNDLE');
+    assert.equal(configSync.importConfigBundle({ schema: 'unknown/v9', data: {} }, { stateDir: dstDir }).code, 'ERR_INVALID_BUNDLE');
+    assert.equal(configSync.importConfigBundle({ ...env, iv: Buffer.alloc(4).toString('base64') }, { stateDir: dstDir, passphrase }).code, 'ERR_INVALID_BUNDLE');
 
     const unlockedPreview = configSync.previewConfigBundle(env, { passphrase });
     assert.equal(unlockedPreview.ok, true);
@@ -400,31 +344,16 @@ test('Issue #523: 含凭据 AES-256-GCM 加密导出、预览摘要、错误密�
     assert.equal(unlockedPreview.sectionsSummary.credentials.oauthAccountsCount, 1);
     assert.equal(unlockedPreview.sectionsSummary.userMetadata.sessionTagsCount, 2);
 
-    const imported = configSync.importConfigBundle(env, {
-      stateDir: dstDir,
-      passphrase,
-      includeCredentials: true
-    });
+    const imported = configSync.importConfigBundle(env, { stateDir: dstDir, passphrase, includeCredentials: true });
     assert.equal(imported.ok, true);
-    assert.deepEqual(imported.appliedSections.sort(), [
-      'credentials',
-      'modulesConfig',
-      'settings',
-      'userMetadata'
-    ]);
+    assert.deepEqual(imported.appliedSections.sort(), ['credentials', 'modulesConfig', 'settings', 'userMetadata']);
 
     const dstSettings = readJson(path.join(dstDir, 'custom_plan_v1.json'));
     const dstModels = readJson(path.join(dstDir, 'context-viewer-models.json'));
     const dstAccounts = readJson(path.join(dstDir, 'accounts_v1.json'));
     const dstTags = readJson(path.join(dstDir, 'session_user_tags_v1.json'));
-    assert.equal(
-      dstSettings.uiPreferences.communityGithubPat,
-      'ghp_superSecretCommunityPat9876543210'
-    );
-    assert.equal(
-      dstSettings.uiPreferences.webhookNotification.url,
-      'https://oapi.dingtalk.com/robot/send?access_token=ding_secret_token_999999'
-    );
+    assert.equal(dstSettings.uiPreferences.communityGithubPat, 'ghp_superSecretCommunityPat9876543210');
+    assert.equal(dstSettings.uiPreferences.webhookNotification.url, 'https://oapi.dingtalk.com/robot/send?access_token=ding_secret_token_999999');
     assert.equal(dstModels.providers[0].apiKey, 'sk-deepseek-prod-secret-xyz987654321');
     assert.equal(dstAccounts.accounts[0].refreshToken, '1//0g_oauth_refresh_secret_777777');
     assert.deepEqual(dstTags.tagsBySession['conv-001'], ['architecture', 'issue-523']);
@@ -483,28 +412,15 @@ test('Issue #523: 导入前自动滚动快照生成、10 份上限淘汰与一�
     assert.ok(listed.snapshots[0].sizeBytes > 0);
     assert.equal(listed.snapshots[0].reason, 'pre-import');
 
-    assert.equal(
-      readJson(path.join(workDir, 'custom_plan_v1.json')).uiPreferences.revisionTag,
-      'rev-12'
-    );
+    assert.equal(readJson(path.join(workDir, 'custom_plan_v1.json')).uiPreferences.revisionTag, 'rev-12');
     const restored = configSync.restoreConfigSnapshot(createdSnapIds[11], { stateDir: workDir });
     assert.equal(restored.ok, true);
     assert.equal(restored.restoredId, createdSnapIds[11]);
-    assert.equal(
-      readJson(path.join(workDir, 'custom_plan_v1.json')).uiPreferences.revisionTag,
-      'rev-11'
-    );
+    assert.equal(readJson(path.join(workDir, 'custom_plan_v1.json')).uiPreferences.revisionTag, 'rev-11');
     assert.equal(readJson(path.join(workDir, 'panel_presets_v1.json')).activePreset, 'preset-11');
 
-    assert.equal(
-      configSync.restoreConfigSnapshot('../etc/passwd', { stateDir: workDir }).code,
-      'ERR_INVALID_SNAPSHOT_ID'
-    );
-    assert.equal(
-      configSync.restoreConfigSnapshot('snap-20260101-000000000-ffffff', { stateDir: workDir })
-        .code,
-      'ERR_SNAPSHOT_NOT_FOUND'
-    );
+    assert.equal(configSync.restoreConfigSnapshot('../etc/passwd', { stateDir: workDir }).code, 'ERR_INVALID_SNAPSHOT_ID');
+    assert.equal(configSync.restoreConfigSnapshot('snap-20260101-000000000-ffffff', { stateDir: workDir }).code, 'ERR_SNAPSHOT_NOT_FOUND');
   } finally {
     rmDirSafe(workDir);
   }
@@ -523,17 +439,14 @@ test('Issue #523: Folder 云盘通道安全目录护栏、加密 push/pull 闭�
     assert.equal(configSync.validateSyncFolderPath('/etc', 'linux').ok, false);
     assert.equal(configSync.validateSyncFolderPath('/Users', 'darwin').ok, false);
 
-    const saveA = configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        autoSync: true,
-        includeCredentials: true,
-        passphrase: 'CloudFolder#Key2026',
-        folderPath: cloudFolder
-      },
-      { stateDir: devA }
-    );
+    const saveA = configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      autoSync: true,
+      includeCredentials: true,
+      passphrase: 'CloudFolder#Key2026',
+      folderPath: cloudFolder
+    }, { stateDir: devA });
     assert.equal(saveA.ok, true);
     assert.equal(saveA.config.provider, 'folder');
     assert.equal(saveA.config.hasEncryptionPassphrase, true);
@@ -550,26 +463,20 @@ test('Issue #523: Folder 云盘通道安全目录护栏、加密 push/pull 闭�
     assert.equal(fs.existsSync(syncFile), true);
     assert.equal(readJson(syncFile).encrypted, true);
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        includeCredentials: true,
-        passphrase: 'CloudFolder#Key2026',
-        folderPath: cloudFolder
-      },
-      { stateDir: devB }
-    );
+    configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      includeCredentials: true,
+      passphrase: 'CloudFolder#Key2026',
+      folderPath: cloudFolder
+    }, { stateDir: devB });
     writeJson(path.join(devB, 'custom_plan_v1.json'), { uiPreferences: { themeMode: 'light' } });
 
     const pullB = await configSync.runConfigSync({ action: 'pull' }, { stateDir: devB });
     assert.equal(pullB.ok, true);
     assert.ok(pullB.snapshotId, 'pull 覆盖本地前必须自动创建滚动快照');
     assert.equal(readJson(path.join(devB, 'custom_plan_v1.json')).uiPreferences.themeMode, 'dark');
-    assert.equal(
-      readJson(path.join(devB, 'accounts_v1.json')).accounts[0].refreshToken,
-      '1//0g_oauth_refresh_secret_777777'
-    );
+    assert.equal(readJson(path.join(devB, 'accounts_v1.json')).accounts[0].refreshToken, '1//0g_oauth_refresh_secret_777777');
 
     const updatedA = readJson(path.join(devA, 'custom_plan_v1.json'));
     updatedA.uiPreferences.themeMode = 'light';
@@ -585,18 +492,12 @@ test('Issue #523: Folder 云盘通道安全目录护栏、加密 push/pull 闭�
       };
       configSync.notifyConfigChangedForAutoSync(devA, { debounceMs: 40, onComplete: doneCb });
       configSync.notifyConfigChangedForAutoSync(devA, { debounceMs: 40, onComplete: doneCb });
-      const sched = configSync.notifyConfigChangedForAutoSync(devA, {
-        debounceMs: 40,
-        onComplete: doneCb
-      });
+      const sched = configSync.notifyConfigChangedForAutoSync(devA, { debounceMs: 40, onComplete: doneCb });
       assert.equal(sched.scheduled, true);
     });
     assert.equal(autoSyncDoneCount, 1);
     assert.equal(lastAutoRes?.ok, true);
-    const decryptedAfterAuto = configSync.decryptConfigBundle(
-      readJson(syncFile),
-      'CloudFolder#Key2026'
-    );
+    const decryptedAfterAuto = configSync.decryptConfigBundle(readJson(syncFile), 'CloudFolder#Key2026');
     assert.equal(decryptedAfterAuto.ok, true);
     assert.equal(decryptedAfterAuto.bundle.data.settings.uiPreferences.themeMode, 'light');
   } finally {
@@ -623,33 +524,23 @@ test('Issue #523: GitHub 私有 Gist 通道（Mock HTTPS Transport、社区 Toke
     assert.equal(stBefore.config.canReuseCommunityGithubToken, true);
     assert.equal(stBefore.config.hasGistToken, false);
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        includeCredentials: false
-      },
-      { stateDir: devA }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      includeCredentials: false
+    }, { stateDir: devA });
 
-    const blockedRes = await configSync.runConfigSync(
-      { action: 'test' },
-      {
-        stateDir: devA,
-        env: { ...process.env, AG_METER_TEST_MODE: '1' }
-      }
-    );
+    const blockedRes = await configSync.runConfigSync({ action: 'test' }, {
+      stateDir: devA,
+      env: { ...process.env, AG_METER_TEST_MODE: '1' }
+    });
     assert.equal(blockedRes.ok, false);
     assert.equal(blockedRes.code, 'ERR_TEST_MODE_NETWORK_BLOCKED');
 
     const gistStore = new Map();
     const calls = [];
     const mockTransport = async (req) => {
-      calls.push({
-        method: req.method,
-        url: req.url,
-        auth: req.headers.Authorization || req.headers.authorization
-      });
+      calls.push({ method: req.method, url: req.url, auth: req.headers.Authorization || req.headers.authorization });
       if (req.method === 'POST' && req.url === 'https://api.github.com/gists') {
         const parsed = JSON.parse(req.body);
         assert.equal(parsed.public, false, '自动创建的 Gist 必须是私有的 (public: false)');
@@ -681,10 +572,7 @@ test('Issue #523: GitHub 私有 Gist 通道（Mock HTTPS Transport、社区 Toke
       return { status: 404, headers: {}, body: '{}' };
     };
 
-    const push1 = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devA, transport: mockTransport }
-    );
+    const push1 = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, transport: mockTransport });
     assert.equal(push1.ok, true);
     assert.equal(push1.detail.created, true);
     assert.equal(push1.detail.isPrivate, true);
@@ -693,67 +581,43 @@ test('Issue #523: GitHub 私有 Gist 通道（Mock HTTPS Transport、社区 Toke
     assert.equal(calls[0].method, 'POST');
     assert.equal(calls[0].auth, 'Bearer gho_reusedCommunityOAuthToken123456');
 
-    const push2 = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devA, transport: mockTransport }
-    );
+    const push2 = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, transport: mockTransport });
     assert.equal(push2.ok, true);
     assert.equal(push2.detail.created, false);
     const patchCalls = calls.filter((c) => c.method === 'PATCH');
     assert.equal(patchCalls.length, 1);
     assert.equal(patchCalls[0].url, 'https://api.github.com/gists/a1b2c3d4e5f6a1b2c3d4');
 
-    const savedDedicated = configSync.saveSyncSettings(
-      {
-        gistToken: 'ghp_dedicatedSyncTokenSecret888888'
-      },
-      { stateDir: devA }
-    );
+    const savedDedicated = configSync.saveSyncSettings({
+      gistToken: 'ghp_dedicatedSyncTokenSecret888888'
+    }, { stateDir: devA });
     assert.equal(savedDedicated.config.hasGistToken, true);
     assert.equal(savedDedicated.config.maskedGistToken, 'ghp_***');
-    assert.equal(
-      JSON.stringify(savedDedicated).includes('ghp_dedicatedSyncTokenSecret888888'),
-      false
-    );
+    assert.equal(JSON.stringify(savedDedicated).includes('ghp_dedicatedSyncTokenSecret888888'), false);
 
-    const savedKeep = configSync.saveSyncSettings(
-      {
-        autoSync: true,
-        gistToken: 'ghp_***'
-      },
-      { stateDir: devA }
-    );
+    const savedKeep = configSync.saveSyncSettings({
+      autoSync: true,
+      gistToken: 'ghp_***'
+    }, { stateDir: devA });
     assert.equal(savedKeep.config.hasGistToken, true);
     assert.equal(savedKeep.config.autoSync, true);
 
-    const testGist = await configSync.runConfigSync(
-      { action: 'test' },
-      { stateDir: devA, transport: mockTransport }
-    );
+    const testGist = await configSync.runConfigSync({ action: 'test' }, { stateDir: devA, transport: mockTransport });
     assert.equal(testGist.ok, true);
     assert.equal(testGist.detail.tokenSource, 'dedicated');
     assert.equal(calls[calls.length - 1].auth, 'Bearer ghp_dedicatedSyncTokenSecret888888');
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        gistId: 'a1b2c3d4e5f6a1b2c3d4',
-        gistToken: 'ghp_deviceBToken123456'
-      },
-      { stateDir: devB }
-    );
-    const pullB = await configSync.runConfigSync(
-      { action: 'pull' },
-      { stateDir: devB, transport: mockTransport }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      gistId: 'a1b2c3d4e5f6a1b2c3d4',
+      gistToken: 'ghp_deviceBToken123456'
+    }, { stateDir: devB });
+    const pullB = await configSync.runConfigSync({ action: 'pull' }, { stateDir: devB, transport: mockTransport });
     assert.equal(pullB.ok, true);
     assert.ok(pullB.snapshotId);
     assert.equal(readJson(path.join(devB, 'custom_plan_v1.json')).uiPreferences.themeMode, 'dark');
-    assert.deepEqual(
-      readJson(path.join(devB, 'session_user_tags_v1.json')).tagsBySession['conv-001'],
-      ['architecture', 'issue-523']
-    );
+    assert.deepEqual(readJson(path.join(devB, 'session_user_tags_v1.json')).tagsBySession['conv-001'], ['architecture', 'issue-523']);
   } finally {
     rmDirSafe(devA);
     rmDirSafe(devB);
@@ -775,19 +639,14 @@ test('Issue #523: WebDAV 通道 HTTPS/SSRF 严格拦截与真实回环 WebDAV Ba
   for (const [badUrl, expectedCode] of blockedCases) {
     const res = configSync.validateWebDavUrl(badUrl);
     assert.equal(res.ok, false, `危险 WebDAV URL 未被拦截: ${badUrl}`);
-    assert.equal(
-      res.code,
-      expectedCode,
-      `URL ${badUrl} 错误码不符: 期望 ${expectedCode}, 实际 ${res.code}`
-    );
+    assert.equal(res.code, expectedCode, `URL ${badUrl} 错误码不符: 期望 ${expectedCode}, 实际 ${res.code}`);
   }
   assert.equal(configSync.validateWebDavUrl('https://dav.jianguoyun.com/dav/Antigravity').ok, true);
   assert.equal(configSync.validateWebDavUrl('https://192.168.1.50:5006/dav/sync').ok, true);
   assert.equal(configSync.validateWebDavUrl('http://127.0.0.1:8080/dav').ok, true);
 
   const storage = new Map();
-  const expectedAuth =
-    'Basic ' + Buffer.from('elvis:webdavSecretPass!99', 'utf8').toString('base64');
+  const expectedAuth = 'Basic ' + Buffer.from('elvis:webdavSecretPass!99', 'utf8').toString('base64');
   const davServer = http.createServer((req, res) => {
     if (req.headers.authorization !== expectedAuth) {
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="WebDAV"' });
@@ -795,7 +654,7 @@ test('Issue #523: WebDAV 通道 HTTPS/SSRF 严格拦截与真实回环 WebDAV Ba
       return;
     }
     if (req.method === 'OPTIONS') {
-      res.writeHead(200, { DAV: '1, 2', Allow: 'OPTIONS, GET, PUT, PROPFIND' });
+      res.writeHead(200, { 'DAV': '1, 2', 'Allow': 'OPTIONS, GET, PUT, PROPFIND' });
       res.end();
       return;
     }
@@ -832,28 +691,22 @@ test('Issue #523: WebDAV 通道 HTTPS/SSRF 严格拦截与真实回环 WebDAV Ba
   try {
     seedFullStateDir(devA);
 
-    const saved = configSync.saveSyncSettings(
-      {
-        provider: 'webdav',
-        enabled: true,
-        includeCredentials: true,
-        passphrase: 'DavEnc#Pass2026',
-        webdavUrl: davBaseUrl,
-        webdavUsername: 'elvis',
-        webdavPassword: 'webdavSecretPass!99'
-      },
-      { stateDir: devA }
-    );
+    const saved = configSync.saveSyncSettings({
+      provider: 'webdav',
+      enabled: true,
+      includeCredentials: true,
+      passphrase: 'DavEnc#Pass2026',
+      webdavUrl: davBaseUrl,
+      webdavUsername: 'elvis',
+      webdavPassword: 'webdavSecretPass!99'
+    }, { stateDir: devA });
     assert.equal(saved.ok, true);
     assert.equal(saved.config.hasWebdavPassword, true);
     assert.equal(JSON.stringify(saved).includes('webdavSecretPass!99'), false);
 
-    const savedAgain = configSync.saveSyncSettings(
-      {
-        webdavUsername: 'elvis'
-      },
-      { stateDir: devA }
-    );
+    const savedAgain = configSync.saveSyncSettings({
+      webdavUsername: 'elvis'
+    }, { stateDir: devA });
     assert.equal(savedAgain.config.hasWebdavPassword, true);
 
     const testDav = await configSync.runConfigSync({ action: 'test' }, { stateDir: devA });
@@ -864,25 +717,19 @@ test('Issue #523: WebDAV 通道 HTTPS/SSRF 严格拦截与真实回环 WebDAV Ba
     assert.equal(pushDav.ok, true);
     assert.equal(storage.has(`/dav/acv/${configSync.SYNC_BACKUP_FILENAME}`), true);
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'webdav',
-        enabled: true,
-        includeCredentials: true,
-        passphrase: 'DavEnc#Pass2026',
-        webdavUrl: davBaseUrl,
-        webdavUsername: 'elvis',
-        webdavPassword: 'webdavSecretPass!99'
-      },
-      { stateDir: devB }
-    );
+    configSync.saveSyncSettings({
+      provider: 'webdav',
+      enabled: true,
+      includeCredentials: true,
+      passphrase: 'DavEnc#Pass2026',
+      webdavUrl: davBaseUrl,
+      webdavUsername: 'elvis',
+      webdavPassword: 'webdavSecretPass!99'
+    }, { stateDir: devB });
     const pullDav = await configSync.runConfigSync({ action: 'pull' }, { stateDir: devB });
     assert.equal(pullDav.ok, true);
     assert.ok(pullDav.snapshotId);
-    assert.equal(
-      readJson(path.join(devB, 'context-viewer-models.json')).providers[0].apiKey,
-      'sk-deepseek-prod-secret-xyz987654321'
-    );
+    assert.equal(readJson(path.join(devB, 'context-viewer-models.json')).providers[0].apiKey, 'sk-deepseek-prod-secret-xyz987654321');
   } finally {
     await new Promise((resolve) => davServer.close(resolve));
     rmDirSafe(devA);
@@ -891,18 +738,13 @@ test('Issue #523: WebDAV 通道 HTTPS/SSRF 严格拦截与真实回环 WebDAV Ba
 });
 
 test('Issue #523: live-host.js 与 sidecars/panel/main.mjs 路由白名单及全套 HTTP / /api/invoke 往返验证', async () => {
-  const sidecarModuleUrl = pathToFileURL(
-    path.resolve(__dirname, '../sidecars/panel/main.mjs')
-  ).href;
+  const sidecarModuleUrl = pathToFileURL(path.resolve(__dirname, '../sidecars/panel/main.mjs')).href;
   const sidecarMod = await import(sidecarModuleUrl);
 
   assert.equal(LIVE_CAPABILITIES.configBackupSync, true);
   for (const route of EXPECTED_ISSUE523_ROUTES) {
     assert.ok(ALLOWED_ROUTES.includes(route), `live-host ALLOWED_ROUTES 缺失路由: ${route}`);
-    assert.ok(
-      sidecarMod.ALLOWED_SIDECAR_INVOKE_ROUTES.has(route),
-      `sidecar ALLOWED_SIDECAR_INVOKE_ROUTES 缺失路由: ${route}`
-    );
+    assert.ok(sidecarMod.ALLOWED_SIDECAR_INVOKE_ROUTES.has(route), `sidecar ALLOWED_SIDECAR_INVOKE_ROUTES 缺失路由: ${route}`);
   }
 
   const liveStateDir = makeTmpDir('ag-523-live-');
@@ -1120,9 +962,7 @@ test('Issue #523: live-host.js 与 sidecars/panel/main.mjs 路由白名单及全
     assert.equal(directRestore.json.restoredId, invImport.json.snapshotId);
   } finally {
     if (sidecarRt) await sidecarRt.shutdown({ disposeWindows: false });
-    try {
-      handler.dispose?.();
-    } catch {}
+    try { handler.dispose?.(); } catch { }
     await new Promise((resolve) => liveServer.close(resolve));
     rmDirSafe(liveStateDir);
     rmDirSafe(syncFolder);
@@ -1149,10 +989,7 @@ test('Issue #523: 异步非阻塞 PBKDF2 导出/解密/导入闭环与 768KB 包
 
     const decOk = await configSync.decryptConfigBundleAsync(exported.bundle, passphrase);
     assert.equal(decOk.ok, true);
-    assert.equal(
-      decOk.bundle.data.credentials.accounts.accounts[0].refreshToken,
-      '1//0g_oauth_refresh_secret_777777'
-    );
+    assert.equal(decOk.bundle.data.credentials.accounts.accounts[0].refreshToken, '1//0g_oauth_refresh_secret_777777');
 
     const decBad = await configSync.decryptConfigBundleAsync(exported.bundle, 'wrong-async-pass');
     assert.equal(decBad.ok, false);
@@ -1168,10 +1005,7 @@ test('Issue #523: 异步非阻塞 PBKDF2 导出/解密/导入闭环与 768KB 包
     });
     assert.equal(imported.ok, true);
     assert.ok(imported.snapshotId);
-    assert.equal(
-      readJson(path.join(dstDir, 'context-viewer-models.json')).providers[0].apiKey,
-      'sk-deepseek-prod-secret-xyz987654321'
-    );
+    assert.equal(readJson(path.join(dstDir, 'context-viewer-models.json')).providers[0].apiKey, 'sk-deepseek-prod-secret-xyz987654321');
 
     const oversizedPayload = {
       schema: 'ag-config-backup/v1',
@@ -1189,10 +1023,7 @@ test('Issue #523: 异步非阻塞 PBKDF2 导出/解密/导入闭环与 768KB 包
         }
       }
     };
-    const oversizedStrRes = await configSync.importConfigBundleAsync(
-      JSON.stringify(oversizedPayload),
-      { stateDir: dstDir }
-    );
+    const oversizedStrRes = await configSync.importConfigBundleAsync(JSON.stringify(oversizedPayload), { stateDir: dstDir });
     assert.equal(oversizedStrRes.ok, false);
     assert.equal(oversizedStrRes.code, 'ERR_INVALID_BUNDLE');
 
@@ -1213,33 +1044,24 @@ test('Issue #523: Folder 与 Gist 远端较新版本防误覆盖保护 (ERR_REMO
     seedFullStateDir(devA);
     seedFullStateDir(devB);
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        includeCredentials: false,
-        folderPath: cloudFolder
-      },
-      { stateDir: devA }
-    );
-    configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        includeCredentials: false,
-        folderPath: cloudFolder
-      },
-      { stateDir: devB }
-    );
+    configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      includeCredentials: false,
+      folderPath: cloudFolder
+    }, { stateDir: devA });
+    configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      includeCredentials: false,
+      folderPath: cloudFolder
+    }, { stateDir: devB });
 
     const t1 = Date.parse('2026-12-24T08:00:00.000Z');
     const t2 = Date.parse('2026-12-24T09:00:00.000Z');
     const t3 = Date.parse('2026-12-24T10:00:00.000Z');
 
-    const pushA1 = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devA, nowMs: t1 }
-    );
+    const pushA1 = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, nowMs: t1 });
     assert.equal(pushA1.ok, true);
 
     const bSettings = readJson(path.join(devB, 'custom_plan_v1.json'));
@@ -1249,10 +1071,7 @@ test('Issue #523: Folder 与 Gist 远端较新版本防误覆盖保护 (ERR_REMO
     const pushB = await configSync.runConfigSync({ action: 'push' }, { stateDir: devB, nowMs: t2 });
     assert.equal(pushB.ok, true);
 
-    const blockedPushA = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devA, nowMs: t3 }
-    );
+    const blockedPushA = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, nowMs: t3 });
     assert.equal(blockedPushA.ok, false);
     assert.equal(blockedPushA.code, 'ERR_REMOTE_NEWER');
     assert.equal(blockedPushA.remoteExportedAt, new Date(t2).toISOString());
@@ -1260,10 +1079,7 @@ test('Issue #523: Folder 与 Gist 远端较新版本防误覆盖保护 (ERR_REMO
     const syncFile = path.join(cloudFolder, configSync.SYNC_BACKUP_FILENAME);
     assert.equal(readJson(syncFile).data.settings.uiPreferences.themeMode, 'light');
 
-    const forcedPushA = await configSync.runConfigSync(
-      { action: 'push', force: true },
-      { stateDir: devA, nowMs: t3 }
-    );
+    const forcedPushA = await configSync.runConfigSync({ action: 'push', force: true }, { stateDir: devA, nowMs: t3 });
     assert.equal(forcedPushA.ok, true);
     assert.equal(readJson(syncFile).data.settings.uiPreferences.themeMode, 'dark');
 
@@ -1292,48 +1108,30 @@ test('Issue #523: Folder 与 Gist 远端较新版本防误覆盖保护 (ERR_REMO
       return { status: 404, headers: {}, body: '{}' };
     };
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        gistId: '',
-        gistToken: 'ghp_conflictDeviceAToken123456'
-      },
-      { stateDir: devA }
-    );
-    const gistPushA1 = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devA, transport: mockTransport, nowMs: t1 }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      gistId: '',
+      gistToken: 'ghp_conflictDeviceAToken123456'
+    }, { stateDir: devA });
+    const gistPushA1 = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, transport: mockTransport, nowMs: t1 });
     assert.equal(gistPushA1.ok, true);
 
-    configSync.saveSyncSettings(
-      {
-        provider: 'gist',
-        enabled: true,
-        gistId,
-        gistToken: 'ghp_conflictDeviceBToken123456'
-      },
-      { stateDir: devB }
-    );
-    const gistPushB = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devB, transport: mockTransport, nowMs: t2 }
-    );
+    configSync.saveSyncSettings({
+      provider: 'gist',
+      enabled: true,
+      gistId,
+      gistToken: 'ghp_conflictDeviceBToken123456'
+    }, { stateDir: devB });
+    const gistPushB = await configSync.runConfigSync({ action: 'push' }, { stateDir: devB, transport: mockTransport, nowMs: t2 });
     assert.equal(gistPushB.ok, true);
 
-    const gistConflictA = await configSync.runConfigSync(
-      { action: 'push' },
-      { stateDir: devA, transport: mockTransport, nowMs: t3 }
-    );
+    const gistConflictA = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, transport: mockTransport, nowMs: t3 });
     assert.equal(gistConflictA.ok, false);
     assert.equal(gistConflictA.code, 'ERR_REMOTE_NEWER');
     assert.equal(gistConflictA.remoteExportedAt, new Date(t2).toISOString());
 
-    const gistForcedA = await configSync.runConfigSync(
-      { action: 'push', force: true },
-      { stateDir: devA, transport: mockTransport, nowMs: t3 }
-    );
+    const gistForcedA = await configSync.runConfigSync({ action: 'push', force: true }, { stateDir: devA, transport: mockTransport, nowMs: t3 });
     assert.equal(gistForcedA.ok, true);
   } finally {
     rmDirSafe(devA);
@@ -1364,42 +1162,29 @@ test('Issue #523: 损坏或空配置文件创建快照必须 fail-closed 返回 
 
     const customSettingsPath = path.join(workDir, 'settings.json');
     fs.writeFileSync(customSettingsPath, '{"truncated":', 'utf8');
-    const customSnap = configSync.createRollingSnapshot({
-      stateDir: workDir,
-      settingsPath: customSettingsPath
-    });
+    const customSnap = configSync.createRollingSnapshot({ stateDir: workDir, settingsPath: customSettingsPath });
     assert.equal(customSnap.ok, false);
     assert.equal(customSnap.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
     assert.ok(customSnap.error.includes('settings.json'));
 
-    const importBlocked = configSync.importConfigBundle(
-      {
-        schema: 'ag-config-backup/v1',
-        exportedAt: new Date().toISOString(),
-        includesCredentials: false,
-        encrypted: false,
-        sections: ['settings'],
-        data: { settings: { version: '1.0.0', uiPreferences: { themeMode: 'light' } } }
-      },
-      { stateDir: workDir, settingsPath: customSettingsPath }
-    );
+    const importBlocked = configSync.importConfigBundle({
+      schema: 'ag-config-backup/v1',
+      exportedAt: new Date().toISOString(),
+      includesCredentials: false,
+      encrypted: false,
+      sections: ['settings'],
+      data: { settings: { version: '1.0.0', uiPreferences: { themeMode: 'light' } } }
+    }, { stateDir: workDir, settingsPath: customSettingsPath });
     assert.equal(importBlocked.ok, false);
     assert.equal(importBlocked.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
     assert.equal(fs.readFileSync(customSettingsPath, 'utf8'), '{"truncated":');
 
-    if (
-      process.platform !== 'win32' &&
-      typeof process.getuid === 'function' &&
-      process.getuid() !== 0
-    ) {
+    if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
       const lockedPath = path.join(workDir, 'locked_settings.json');
       writeJson(lockedPath, { version: '1.0.0' });
       fs.chmodSync(lockedPath, 0o000);
       try {
-        const lockedSnap = configSync.createRollingSnapshot({
-          stateDir: workDir,
-          settingsPath: lockedPath
-        });
+        const lockedSnap = configSync.createRollingSnapshot({ stateDir: workDir, settingsPath: lockedPath });
         assert.equal(lockedSnap.ok, false);
         assert.equal(lockedSnap.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
         assert.ok(lockedSnap.error.includes('locked_settings.json'));
@@ -1428,10 +1213,7 @@ test('Issue #523: restoreConfigSnapshot 拒绝历史 { existed: true, data: null
       platform: process.platform,
       files: {
         settings: { existed: true, data: null },
-        modulesConfig: {
-          existed: true,
-          data: { schemaVersion: 2, modules: { meter: { enabled: false } } }
-        },
+        modulesConfig: { existed: true, data: { schemaVersion: 2, modules: { meter: { enabled: false } } } },
         customModels: { existed: false, data: null },
         accounts: { existed: false, data: null },
         userMetadata: {
@@ -1446,22 +1228,9 @@ test('Issue #523: restoreConfigSnapshot 拒绝历史 { existed: true, data: null
     assert.equal(restoreRes.code, 'ERR_SNAPSHOT_UNRESTORABLE_ENTRIES');
     assert.ok(Array.isArray(restoreRes.skippedUnrestorableFiles));
     assert.equal(restoreRes.skippedUnrestorableFiles.length, 2);
-    assert.ok(
-      restoreRes.skippedUnrestorableFiles.some(
-        (item) => item.section === 'settings' && item.file === 'custom_plan_v1.json'
-      )
-    );
-    assert.ok(
-      restoreRes.skippedUnrestorableFiles.some(
-        (item) =>
-          item.section === 'userMetadata.sessionTags' && item.file === 'session_user_tags_v1.json'
-      )
-    );
-    assert.deepEqual(
-      readJson(path.join(workDir, 'modules.json')),
-      modulesBefore,
-      'fail-closed 不应半途覆盖其他配置文件'
-    );
+    assert.ok(restoreRes.skippedUnrestorableFiles.some((item) => item.section === 'settings' && item.file === 'custom_plan_v1.json'));
+    assert.ok(restoreRes.skippedUnrestorableFiles.some((item) => item.section === 'userMetadata.sessionTags' && item.file === 'session_user_tags_v1.json'));
+    assert.deepEqual(readJson(path.join(workDir, 'modules.json')), modulesBefore, 'fail-closed 不应半途覆盖其他配置文件');
   } finally {
     rmDirSafe(workDir);
   }
@@ -1487,11 +1256,7 @@ test('Issue #523: JSON 字面量 null 与非普通文件配置路径在快照创
         settings: { version: '1.0.0', uiPreferences: { themeMode: 'light' } },
         modulesConfig: { schemaVersion: 2, modules: { meter: { enabled: false } } },
         userMetadata: {
-          sessionTags: {
-            version: 1,
-            updatedAt: 1735000009999,
-            tagsBySession: { 'conv-999': ['imported'] }
-          }
+          sessionTags: { version: 1, updatedAt: 1735000009999, tagsBySession: { 'conv-999': ['imported'] } }
         }
       }
     };
@@ -1512,9 +1277,7 @@ test('Issue #523: JSON 字面量 null 与非普通文件配置路径在快照创
     assert.equal(fs.readFileSync(tagsPath, 'utf8'), tagsBefore);
     assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
 
-    const nullImportAsync = await configSync.importConfigBundleAsync(incomingBundle, {
-      stateDir: workDir
-    });
+    const nullImportAsync = await configSync.importConfigBundleAsync(incomingBundle, { stateDir: workDir });
     assert.equal(nullImportAsync.ok, false);
     assert.equal(nullImportAsync.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
     assert.equal(fs.readFileSync(settingsPath, 'utf8'), 'null');
@@ -1555,3 +1318,4 @@ test('Issue #523: JSON 字面量 null 与非普通文件配置路径在快照创
     rmDirSafe(workDir);
   }
 });
+

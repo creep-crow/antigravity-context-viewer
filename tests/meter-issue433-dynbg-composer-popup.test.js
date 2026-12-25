@@ -10,21 +10,18 @@ function createMockElement(tagName, ownerDoc) {
   const classSet = new Set();
   const styleProps = new Map();
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_, prop) {
-        if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
-        if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
-        if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
-        return styleProps.get(String(prop)) || '';
-      },
-      set(_, prop, val) {
-        styleProps.set(String(prop), String(val));
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
+      if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
+      if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
+      return styleProps.get(String(prop)) || '';
+    },
+    set(_, prop, val) {
+      styleProps.set(String(prop), String(val));
+      return true;
     }
-  );
+  });
 
   const el = {
     nodeType: 1,
@@ -36,27 +33,17 @@ function createMockElement(tagName, ownerDoc) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v));
-    },
-    get className() {
-      return Array.from(classSet).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v)); },
+    get className() { return Array.from(classSet).join(' '); },
     set className(v) {
       classSet.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classSet.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
     },
     classList: {
       add: (...cs) => cs.forEach((c) => classSet.add(c)),
@@ -69,18 +56,10 @@ function createMockElement(tagName, ownerDoc) {
       },
       contains: (c) => classSet.has(c)
     },
-    setAttribute(k, v) {
-      attrs.set(String(k), String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    setAttribute(k, v) { attrs.set(String(k), String(v)); },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -93,16 +72,11 @@ function createMockElement(tagName, ownerDoc) {
       if (idx >= 0) this.parentElement.children.splice(idx, 1);
       this.parentElement = null;
     },
-    addEventListener() {},
-    removeEventListener() {},
-    getBoundingClientRect() {
-      return { ...this.__rect };
-    },
+    addEventListener() { },
+    removeEventListener() { },
+    getBoundingClientRect() { return { ...this.__rect }; },
     matches(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1).replace(/\\./g, '.');
         if (p.startsWith('.')) return classSet.has(p.slice(1));
@@ -133,15 +107,13 @@ function createMockElement(tagName, ownerDoc) {
       walk(this);
       return out;
     },
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
     getContext() {
       return {
         fillStyle: '',
-        fillRect: () => {},
-        createRadialGradient: () => ({ addColorStop: () => {} }),
-        createLinearGradient: () => ({ addColorStop: () => {} })
+        fillRect: () => { },
+        createRadialGradient: () => ({ addColorStop: () => { } }),
+        createLinearGradient: () => ({ addColorStop: () => { } })
       };
     }
   };
@@ -154,20 +126,14 @@ test('Issue #433: 开启「动态光学背景」在深色与浅色主题下均�
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return createMockElement(tag, doc);
-    },
-    addEventListener() {},
-    removeEventListener() {},
+    createElement(tag) { return createMockElement(tag, doc); },
+    addEventListener() { },
+    removeEventListener() { },
     querySelectorAll(sel) {
       return doc.head.querySelectorAll(sel).concat(doc.body.querySelectorAll(sel));
     },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return doc.querySelector(`#${id}`);
-    }
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return doc.querySelector(`#${id}`); }
   };
   doc.documentElement = createMockElement('html', doc);
   doc.head = createMockElement('head', doc);
@@ -197,8 +163,7 @@ test('Issue #433: 开启「动态光学背景」在深色与浅色主题下均�
   const mentionMenu = doc.createElement('div');
   mentionMenu.setAttribute('role', 'listbox');
   mentionMenu.setAttribute('data-mention-menu', '');
-  mentionMenu.className =
-    'absolute left-0 w-full bottom-full mb-2 bg-card rounded-2xl border z-[6000]';
+  mentionMenu.className = 'absolute left-0 w-full bottom-full mb-2 bg-card rounded-2xl border z-[6000]';
   mentionMenu.__rect = { left: 344, top: 436, width: 712, height: 240, right: 1056, bottom: 676 };
 
   const statusBar = doc.createElement('div');
@@ -216,17 +181,17 @@ test('Issue #433: 开启「动态光学背景」在深色与浅色主题下均�
     innerHeight: 800,
     devicePixelRatio: 1,
     performance: { now: () => 1000 },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener() { },
+    removeEventListener() { },
     requestAnimationFrame: () => 1,
-    cancelAnimationFrame() {},
-    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    cancelAnimationFrame() { },
+    matchMedia: () => ({ matches: false, addEventListener() { }, removeEventListener() { } }),
     getComputedStyle: (el) => ({
       display: 'block',
       visibility: 'visible',
       opacity: '1',
-      borderRadius: el === composerCard ? '16px' : el === composerOuter ? '20px' : '0px',
-      borderTopLeftRadius: el === composerCard ? '16px' : el === composerOuter ? '20px' : '0px',
+      borderRadius: el === composerCard ? '16px' : (el === composerOuter ? '20px' : '0px'),
+      borderTopLeftRadius: el === composerCard ? '16px' : (el === composerOuter ? '20px' : '0px'),
       backgroundColor: el === mentionMenu ? 'rgb(255, 255, 255)' : 'rgba(0, 0, 0, 0)',
       backgroundImage: 'none'
     })
@@ -251,8 +216,7 @@ test('Issue #433: 开启「动态光学背景」在深色与浅色主题下均�
     assert.ok(styleEl, '动态光学背景运行时样式表应成功挂载');
     const css = String(styleEl.textContent || '');
 
-    const composerCssBlocks =
-      css.match(/[^{}]*(?:data-ag-dynbg-chrome="composer"|surface-composer)[^{}]*\{[^}]*\}/g) || [];
+    const composerCssBlocks = css.match(/[^{}]*(?:data-ag-dynbg-chrome="composer"|surface-composer)[^{}]*\{[^}]*\}/g) || [];
     assert.ok(composerCssBlocks.length >= 2, '应包含深浅模式输入框样式规则块');
     for (const block of composerCssBlocks) {
       assert.doesNotMatch(
@@ -275,21 +239,9 @@ test('Issue #433: 开启「动态光学背景」在深色与浅色主题下均�
     assert.equal(composerOuter.getAttribute('data-ag-dynbg-chrome'), 'composer-outer');
     assert.equal(composerCard.getAttribute('data-ag-dynbg-chrome'), 'composer');
     assert.equal(formEl.getAttribute('data-ag-dynbg-inner-clear'), 'true');
-    assert.equal(
-      mentionMenu.hasAttribute('data-ag-dynbg-inner-clear'),
-      false,
-      '@ / / 补全菜单不得被打上 inner-clear 透明标记'
-    );
-    assert.equal(
-      mentionMenu.hasAttribute('data-ag-dynbg-surface'),
-      false,
-      '@ / / 补全菜单不得被打上 surface 透明标记'
-    );
-    assert.equal(
-      mentionMenu.hasAttribute('data-ag-dynbg-glass'),
-      false,
-      '@ / / 补全菜单不得被打上 glass 标记'
-    );
+    assert.equal(mentionMenu.hasAttribute('data-ag-dynbg-inner-clear'), false, '@ / / 补全菜单不得被打上 inner-clear 透明标记');
+    assert.equal(mentionMenu.hasAttribute('data-ag-dynbg-surface'), false, '@ / / 补全菜单不得被打上 surface 透明标记');
+    assert.equal(mentionMenu.hasAttribute('data-ag-dynbg-glass'), false, '@ / / 补全菜单不得被打上 glass 标记');
 
     ctrl.dispose();
   }

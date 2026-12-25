@@ -25,7 +25,11 @@ const {
   getSessionBatchState
 } = batchEngine;
 
-const { createSessionSearchIndex, createSessionSearchDispatcher, createTagStore } = searchLib;
+const {
+  createSessionSearchIndex,
+  createSessionSearchDispatcher,
+  createTagStore
+} = searchLib;
 
 function createSandbox(t, prefix = 'acv-rsi-w3-pro5-') {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -38,9 +42,7 @@ function createSandbox(t, prefix = 'acv-rsi-w3-pro5-') {
   fs.mkdirSync(project1Dir, { recursive: true });
   fs.mkdirSync(project2Dir, { recursive: true });
   t.after(() => {
-    try {
-      fs.rmSync(rootDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(rootDir, { recursive: true, force: true }); } catch { }
   });
   return {
     rootDir,
@@ -67,48 +69,22 @@ function seedSession(sandbox, sessionId, title, projectDir) {
   const logsDir = path.join(sessionDir, '.system_generated', 'logs');
   fs.mkdirSync(logsDir, { recursive: true });
   const transcriptPath = path.join(logsDir, 'transcript.jsonl');
-  fs.writeFileSync(
-    transcriptPath,
-    [
-      JSON.stringify({
-        type: 'USER_INPUT',
-        step_index: 0,
-        created_at: '2026-12-24T08:00:00.000Z',
-        content: title
-      }),
-      JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        step_index: 1,
-        created_at: '2026-12-24T08:00:05.000Z',
-        content: `reply:${title}`
-      })
-    ].join('\n') + '\n',
-    'utf8'
-  );
+  fs.writeFileSync(transcriptPath, [
+    JSON.stringify({ type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T08:00:00.000Z', content: title }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 1, created_at: '2026-12-24T08:00:05.000Z', content: `reply:${title}` })
+  ].join('\n') + '\n', 'utf8');
   const artifactPath = path.join(sessionDir, 'artifact.md');
-  fs.writeFileSync(
-    artifactPath,
-    `# ${title}\n${crypto.createHash('sha256').update(sessionId).digest('hex')}\n`,
-    'utf8'
-  );
+  fs.writeFileSync(artifactPath, `# ${title}\n${crypto.createHash('sha256').update(sessionId).digest('hex')}\n`, 'utf8');
   const binding = normalizeProjectBinding(projectDir);
   const wsMetaPath = path.join(sessionDir, 'workspace.json');
-  fs.writeFileSync(
-    wsMetaPath,
-    JSON.stringify(
-      {
-        schemaVersion: 1,
-        sessionId,
-        projectUri: binding.projectUri,
-        workspaceUri: binding.projectUri,
-        workspaceRoot: binding.workspaceRoot,
-        projectName: binding.projectName
-      },
-      null,
-      2
-    ) + '\n',
-    'utf8'
-  );
+  fs.writeFileSync(wsMetaPath, JSON.stringify({
+    schemaVersion: 1,
+    sessionId,
+    projectUri: binding.projectUri,
+    workspaceUri: binding.projectUri,
+    workspaceRoot: binding.workspaceRoot,
+    projectName: binding.projectName
+  }, null, 2) + '\n', 'utf8');
   return {
     sessionId,
     sessionDir,
@@ -127,20 +103,10 @@ test('R3-03: batch 与 search-index 共享 session_user_tags_v1.json 双向兼�
   const tagsFilePath = path.join(sandbox.stateDir, USER_TAGS_FILENAME);
 
   writeTranscript(sandbox.appDataDir, sA, [
-    {
-      type: 'USER_INPUT',
-      step_index: 0,
-      created_at: '2026-12-24T08:00:00.000Z',
-      content: 'session alpha content'
-    }
+    { type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T08:00:00.000Z', content: 'session alpha content' }
   ]);
   writeTranscript(sandbox.appDataDir, sB, [
-    {
-      type: 'USER_INPUT',
-      step_index: 0,
-      created_at: '2026-12-24T08:01:00.000Z',
-      content: 'session beta content'
-    }
+    { type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T08:01:00.000Z', content: 'session beta content' }
   ]);
 
   const searchIndex = createSessionSearchIndex({
@@ -151,14 +117,11 @@ test('R3-03: batch 与 search-index 共享 session_user_tags_v1.json 双向兼�
 
   assert.deepEqual(searchIndex.listTags(sA), []);
 
-  const batchAdd = batchUpdateTags(
-    {
-      sessionIds: [sA],
-      mode: 'add',
-      tags: ['#Release', '#BatchOnly']
-    },
-    sandbox.opts
-  );
+  const batchAdd = batchUpdateTags({
+    sessionIds: [sA],
+    mode: 'add',
+    tags: ['#Release', '#BatchOnly']
+  }, sandbox.opts);
   assert.equal(batchAdd.ok, true);
 
   const afterBatchDisk = JSON.parse(fs.readFileSync(tagsFilePath, 'utf8'));
@@ -168,10 +131,7 @@ test('R3-03: batch 与 search-index 共享 session_user_tags_v1.json 双向兼�
 
   assert.deepEqual(searchIndex.listTags(sA), ['release', 'batchonly']);
   const searchByBatchTag = searchIndex.searchSessions({ tags: ['batchonly'] });
-  assert.deepEqual(
-    searchByBatchTag.results.map((r) => r.cascadeId),
-    [sA]
-  );
+  assert.deepEqual(searchByBatchTag.results.map((r) => r.cascadeId), [sA]);
 
   const addSearchRes = searchIndex.addTag(sB, '#SearchSide');
   assert.equal(addSearchRes.ok, true);
@@ -188,53 +148,42 @@ test('R3-03: batch 与 search-index 共享 session_user_tags_v1.json 双向兼�
   assert.deepEqual(batchStateAfterSearch.userTags[sA], ['release', 'batchonly', 'fromsearch']);
   assert.deepEqual(batchStateAfterSearch.userTags[sB], ['searchside']);
 
-  const batchRemove = batchUpdateTags(
-    {
-      sessionIds: [sA],
-      mode: 'remove',
-      tags: ['#batchonly']
-    },
-    sandbox.opts
-  );
+  const batchRemove = batchUpdateTags({
+    sessionIds: [sA],
+    mode: 'remove',
+    tags: ['#batchonly']
+  }, sandbox.opts);
   assert.equal(batchRemove.ok, true);
   assert.deepEqual(searchIndex.listTags(sA), ['release', 'fromsearch']);
   assert.deepEqual(searchIndex.listTags(sB), ['searchside']);
 
-  fs.writeFileSync(
-    tagsFilePath,
-    JSON.stringify(
-      {
-        schemaVersion: 1,
-        updatedAt: '2026-12-24T09:00:00.000Z',
-        sessions: {
-          [sA]: ['legacy-from-sessions'],
-          [sC]: ['only-in-sessions']
-        },
-        tagsBySession: {
-          [sA]: ['legacy-from-search', 'legacy-from-sessions'],
-          [sB]: ['only-in-tagsBySession']
-        }
-      },
-      null,
-      2
-    ) + '\n',
-    'utf8'
-  );
+  fs.writeFileSync(tagsFilePath, JSON.stringify({
+    schemaVersion: 1,
+    updatedAt: '2026-12-24T09:00:00.000Z',
+    sessions: {
+      [sA]: ['legacy-from-sessions'],
+      [sC]: ['only-in-sessions']
+    },
+    tagsBySession: {
+      [sA]: ['legacy-from-search', 'legacy-from-sessions'],
+      [sB]: ['only-in-tagsBySession']
+    }
+  }, null, 2) + '\n', 'utf8');
   const bumped = new Date(Date.now() + 8000);
   fs.utimesSync(tagsFilePath, bumped, bumped);
 
-  assert.deepEqual(searchIndex.listTags(sA).slice().sort(), [
-    'legacy-from-search',
-    'legacy-from-sessions'
-  ]);
+  assert.deepEqual(
+    searchIndex.listTags(sA).slice().sort(),
+    ['legacy-from-search', 'legacy-from-sessions']
+  );
   assert.deepEqual(searchIndex.listTags(sB), ['only-in-tagsbysession']);
   assert.deepEqual(searchIndex.listTags(sC), ['only-in-sessions']);
 
   const mergedBatchState = getSessionBatchState(sandbox.opts);
-  assert.deepEqual(mergedBatchState.userTags[sA].map((x) => x.toLowerCase()).sort(), [
-    'legacy-from-search',
-    'legacy-from-sessions'
-  ]);
+  assert.deepEqual(
+    mergedBatchState.userTags[sA].map((x) => x.toLowerCase()).sort(),
+    ['legacy-from-search', 'legacy-from-sessions']
+  );
   assert.deepEqual(mergedBatchState.userTags[sB], ['only-in-tagsBySession']);
   assert.deepEqual(mergedBatchState.userTags[sC], ['only-in-sessions']);
 
@@ -251,18 +200,8 @@ test('R3-04: 分支回退重写体积变大且落在多字节 UTF-8 半腰时降
   const sandbox = createSandbox(t, 'acv-r304-anchor-');
   const cid = 'branch-rewrite-utf8';
   const transcriptPath = writeTranscript(sandbox.appDataDir, cid, [
-    {
-      type: 'USER_INPUT',
-      step_index: 0,
-      created_at: '2026-12-24T01:00:00.000Z',
-      content: '旧分支提问 GHOST_TOKEN_ALPHA 原文内容'
-    },
-    {
-      type: 'PLANNER_RESPONSE',
-      step_index: 1,
-      created_at: '2026-12-24T01:01:00.000Z',
-      content: '旧分支回答 GHOST_TOKEN_BETA 即将回退'
-    }
+    { type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T01:00:00.000Z', content: '旧分支提问 GHOST_TOKEN_ALPHA 原文内容' },
+    { type: 'PLANNER_RESPONSE', step_index: 1, created_at: '2026-12-24T01:01:00.000Z', content: '旧分支回答 GHOST_TOKEN_BETA 即将回退' }
   ]);
 
   const index = createSessionSearchIndex({
@@ -290,7 +229,7 @@ test('R3-04: 分支回退重写体积变大且落在多字节 UTF-8 半腰时降
   });
   const rewrittenBuf = Buffer.from(`${rewrittenLine0}\n${rewrittenLine1}\n`, 'utf8');
   assert.ok(rewrittenBuf.length > oldSize);
-  assert.notEqual(rewrittenBuf[oldSize - 1], 0x0a);
+  assert.notEqual(rewrittenBuf[oldSize - 1], 0x0A);
 
   fs.writeFileSync(transcriptPath, rewrittenBuf);
   const future = new Date(Date.now() + 5000);
@@ -310,10 +249,7 @@ test('R3-04: 分支回退重写体积变大且落在多字节 UTF-8 半腰时降
 
   const msgs = index.getSessionMessages(cid);
   assert.equal(msgs.length, 2);
-  assert.equal(
-    msgs.some((m) => m.text.includes('\uFFFD')),
-    false
-  );
+  assert.equal(msgs.some((m) => m.text.includes('\uFFFD')), false);
 
   fs.appendFileSync(
     transcriptPath,
@@ -334,30 +270,13 @@ test('R3-04: 分支回退重写体积变大且落在多字节 UTF-8 半腰时降
   assert.equal(index.searchSessions({ keyword: 'VALID_APPEND_TOKEN' }).total, 1);
 
   const cidNoNl = 'no-trailing-nl-session';
-  const noNlPath = writeTranscript(
-    sandbox.appDataDir,
-    cidNoNl,
-    [
-      {
-        type: 'USER_INPUT',
-        step_index: 0,
-        created_at: '2026-12-24T03:00:00.000Z',
-        content: 'NO_NL_FIRST'
-      }
-    ],
-    { noTrailingNewline: true }
-  );
+  const noNlPath = writeTranscript(sandbox.appDataDir, cidNoNl, [
+    { type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T03:00:00.000Z', content: 'NO_NL_FIRST' }
+  ], { noTrailingNewline: true });
   await index.indexAll();
   fs.appendFileSync(
     noNlPath,
-    '\n' +
-      JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        step_index: 1,
-        created_at: '2026-12-24T03:01:00.000Z',
-        content: 'NO_NL_SECOND'
-      }) +
-      '\n',
+    '\n' + JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 1, created_at: '2026-12-24T03:01:00.000Z', content: 'NO_NL_SECOND' }) + '\n',
     'utf8'
   );
   const future3 = new Date(Date.now() + 15000);
@@ -372,20 +291,13 @@ test('R3-04: indexAll 与 dispatcher.ensureIndexed 在非 force 扫描在途时�
   const sandbox = createSandbox(t, 'acv-r304-force-');
   const cid = 'concurrent-force-session';
   const transcriptPath = writeTranscript(sandbox.appDataDir, cid, [
-    {
-      type: 'USER_INPUT',
-      step_index: 0,
-      created_at: '2026-12-24T04:00:00.000Z',
-      content: 'INITIAL_CONTENT_V1'
-    }
+    { type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T04:00:00.000Z', content: 'INITIAL_CONTENT_V1' }
   ]);
 
   let gateResolve = null;
   let blockFirstOpen = false;
   let openGateHitResolve = null;
-  const openGateHit = new Promise((resolve) => {
-    openGateHitResolve = resolve;
-  });
+  const openGateHit = new Promise((resolve) => { openGateHitResolve = resolve; });
 
   const controlledFsp = {
     stat: (...args) => fs.promises.stat(...args),
@@ -393,9 +305,7 @@ test('R3-04: indexAll 与 dispatcher.ensureIndexed 在非 force 扫描在途时�
       if (blockFirstOpen) {
         blockFirstOpen = false;
         openGateHitResolve();
-        await new Promise((resolve) => {
-          gateResolve = resolve;
-        });
+        await new Promise((resolve) => { gateResolve = resolve; });
       }
       return fs.promises.open(...args);
     }
@@ -412,12 +322,7 @@ test('R3-04: indexAll 与 dispatcher.ensureIndexed 在非 force 扫描在途时�
 
   fs.appendFileSync(
     transcriptPath,
-    JSON.stringify({
-      type: 'PLANNER_RESPONSE',
-      step_index: 1,
-      created_at: '2026-12-24T04:01:00.000Z',
-      content: 'APPENDED_V2'
-    }) + '\n',
+    JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 1, created_at: '2026-12-24T04:01:00.000Z', content: 'APPENDED_V2' }) + '\n',
     'utf8'
   );
   const ts2 = new Date(Date.now() + 4000);
@@ -428,12 +333,7 @@ test('R3-04: indexAll 与 dispatcher.ensureIndexed 在非 force 扫描在途时�
   await openGateHit;
 
   writeTranscript(sandbox.appDataDir, cid, [
-    {
-      type: 'USER_INPUT',
-      step_index: 0,
-      created_at: '2026-12-24T04:02:00.000Z',
-      content: 'FORCED_REBUILD_V3'
-    }
+    { type: 'USER_INPUT', step_index: 0, created_at: '2026-12-24T04:02:00.000Z', content: 'FORCED_REBUILD_V3' }
   ]);
   const ts3 = new Date(Date.now() + 9000);
   fs.utimesSync(transcriptPath, ts3, ts3);
@@ -452,9 +352,7 @@ test('R3-04: indexAll 与 dispatcher.ensureIndexed 在非 force 扫描在途时�
   const indexCalls = [];
   let releaseFirstDispatch = null;
   let firstDispatchStartedResolve = null;
-  const firstDispatchStarted = new Promise((resolve) => {
-    firstDispatchStartedResolve = resolve;
-  });
+  const firstDispatchStarted = new Promise((resolve) => { firstDispatchStartedResolve = resolve; });
 
   const stubIndex = {
     tagStore: createTagStore({ stateDir: sandbox.stateDir }),
@@ -463,19 +361,9 @@ test('R3-04: indexAll 与 dispatcher.ensureIndexed 在非 force 扫描在途时�
       indexCalls.push(Boolean(opts.force));
       if (indexCalls.length === 1) {
         firstDispatchStartedResolve();
-        await new Promise((resolve) => {
-          releaseFirstDispatch = resolve;
-        });
+        await new Promise((resolve) => { releaseFirstDispatch = resolve; });
       }
-      return {
-        indexedAt: Date.now(),
-        totalJobs: 1,
-        full: opts.force ? 1 : 0,
-        append: 0,
-        reused: 0,
-        skipped: 0,
-        sessions: []
-      };
+      return { indexedAt: Date.now(), totalJobs: 1, full: opts.force ? 1 : 0, append: 0, reused: 0, skipped: 0, sessions: [] };
     },
     searchSessions: () => ({ ok: true, total: 0, results: [], query: {} })
   };
@@ -510,18 +398,8 @@ test('R3-05: normalizeProjectBinding 控制字符过滤与恢复清单路径穿�
   assert.equal(/[\x00-\x1f\x7f]/.test(encodedDirty.projectName), false);
   assert.equal(/[\x00-\x1f\x7f]/.test(encodedDirty.workspaceRoot), false);
 
-  const s1 = seedSession(
-    sandbox,
-    'e1000001-1111-4111-8111-111111111111',
-    '安全护栏测试 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'e2000002-2222-4222-8222-222222222222',
-    '安全护栏测试 2',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'e1000001-1111-4111-8111-111111111111', '安全护栏测试 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'e2000002-2222-4222-8222-222222222222', '安全护栏测试 2', sandbox.project1Dir);
 
   const victimDir = path.join(sandbox.rootDir, 'outside-victim');
   fs.mkdirSync(victimDir, { recursive: true });
@@ -529,14 +407,11 @@ test('R3-05: normalizeProjectBinding 控制字符过滤与恢复清单路径穿�
   fs.writeFileSync(victimFile, 'DO_NOT_DELETE', 'utf8');
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
-  const delRes = batchDeleteSessionsWithBackup(
-    {
-      sessionIds: [s1.sessionId],
-      confirmed: true,
-      confirmToken: delToken
-    },
-    sandbox.opts
-  );
+  const delRes = batchDeleteSessionsWithBackup({
+    sessionIds: [s1.sessionId],
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
   assert.equal(delRes.ok, true);
 
   const manifestPath = path.join(delRes.backupDir, MANIFEST_FILENAME);
@@ -549,13 +424,7 @@ test('R3-05: normalizeProjectBinding 控制字符过滤与恢复清单路径穿�
   };
 
   writeManifest((m) => {
-    m.sessions[0].originalDir = path.join(
-      sandbox.appDataDir,
-      'brain',
-      '..',
-      '..',
-      'outside-victim'
-    );
+    m.sessions[0].originalDir = path.join(sandbox.appDataDir, 'brain', '..', '..', 'outside-victim');
     m.sessions[0].existedOnDisk = false;
   });
   const checkEscapeOriginal = verifyBackupIntegrity(delRes.txId, sandbox.opts);
@@ -595,30 +464,10 @@ test('R3-05: normalizeProjectBinding 控制字符过滤与恢复清单路径穿�
 
 test('R3-05: 批量迁移中途失败仅回滚已触碰的前 k 项且单项回滚异常不中断其余项恢复', (t) => {
   const sandbox = createSandbox(t, 'acv-r305-rollback-');
-  const s1 = seedSession(
-    sandbox,
-    'f1000001-1111-4111-8111-111111111111',
-    '精准回滚 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'f2000002-2222-4222-8222-222222222222',
-    '精准回滚 2',
-    sandbox.project1Dir
-  );
-  const s3 = seedSession(
-    sandbox,
-    'f3000003-3333-4333-8333-333333333333',
-    '精准回滚 3',
-    sandbox.project1Dir
-  );
-  const s4 = seedSession(
-    sandbox,
-    'f4000004-4444-4444-8444-444444444444',
-    '精准回滚 4',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'f1000001-1111-4111-8111-111111111111', '精准回滚 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'f2000002-2222-4222-8222-222222222222', '精准回滚 2', sandbox.project1Dir);
+  const s3 = seedSession(sandbox, 'f3000003-3333-4333-8333-333333333333', '精准回滚 3', sandbox.project1Dir);
+  const s4 = seedSession(sandbox, 'f4000004-4444-4444-8444-444444444444', '精准回滚 4', sandbox.project1Dir);
 
   const ids = [s1.sessionId, s2.sessionId, s3.sessionId, s4.sessionId];
   const token = issueBatchConfirmToken({
@@ -637,23 +486,20 @@ test('R3-05: 批量迁移中途失败仅回滚已触碰的前 k 项且单项回�
   const s3MetaStatBefore = fs.statSync(s3.wsMetaPath);
   const s4MetaStatBefore = fs.statSync(s4.wsMetaPath);
 
-  const midFailRes = batchMigrateSessionsProject(
-    {
-      sessionIds: ids,
-      targetProject: sandbox.project2Dir,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      fs: spyFs,
-      faultHook(ctx) {
-        if (ctx.phase === 'after_migrate_session_write' && ctx.index === 1) {
-          fs.appendFileSync(path.join(ctx.sessionDir, 'artifact.md'), 'BROKEN', 'utf8');
-        }
+  const midFailRes = batchMigrateSessionsProject({
+    sessionIds: ids,
+    targetProject: sandbox.project2Dir,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    fs: spyFs,
+    faultHook(ctx) {
+      if (ctx.phase === 'after_migrate_session_write' && ctx.index === 1) {
+        fs.appendFileSync(path.join(ctx.sessionDir, 'artifact.md'), 'BROKEN', 'utf8');
       }
     }
-  );
+  });
 
   assert.equal(midFailRes.ok, false);
   assert.equal(midFailRes.code, 'SHA256_INTEGRITY_MISMATCH');
@@ -661,14 +507,8 @@ test('R3-05: 批量迁移中途失败仅回滚已触碰的前 k 项且单项回�
   assert.deepEqual(midFailRes.touchedSessionIds, [s1.sessionId, s2.sessionId]);
   assert.deepEqual(midFailRes.rolledBackSessionIds, [s1.sessionId, s2.sessionId]);
 
-  assert.equal(
-    renamedTargets.some((p) => p.includes(s3.sessionId)),
-    false
-  );
-  assert.equal(
-    renamedTargets.some((p) => p.includes(s4.sessionId)),
-    false
-  );
+  assert.equal(renamedTargets.some((p) => p.includes(s3.sessionId)), false);
+  assert.equal(renamedTargets.some((p) => p.includes(s4.sessionId)), false);
   assert.equal(fs.statSync(s3.wsMetaPath).mtimeMs, s3MetaStatBefore.mtimeMs);
   assert.equal(fs.statSync(s4.wsMetaPath).mtimeMs, s4MetaStatBefore.mtimeMs);
 
@@ -676,41 +516,34 @@ test('R3-05: 批量迁移中途失败仅回滚已触碰的前 k 项且单项回�
     const scan = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       scan.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({
-        relPath: f.relPath,
-        size: f.size,
-        sha256: f.sha256
-      }))
+      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
     );
   }
 
   const partialRollbackAttempts = [];
-  const partialRes = batchMigrateSessionsProject(
-    {
-      sessionIds: ids,
-      targetProject: sandbox.project2Dir,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      faultHook(ctx) {
-        if (ctx.phase === 'after_migrate_session_write' && ctx.index === 2) {
-          const err = new Error('Simulated disk error at session 3');
-          err.code = 'EIO';
-          throw err;
-        }
-        if (ctx.phase === 'before_rollback_session') {
-          partialRollbackAttempts.push(ctx.sessionId);
-          if (ctx.sessionId === s1.sessionId) {
-            const rbErr = new Error('Simulated EACCES during s1 rollback');
-            rbErr.code = 'EACCES';
-            throw rbErr;
-          }
+  const partialRes = batchMigrateSessionsProject({
+    sessionIds: ids,
+    targetProject: sandbox.project2Dir,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    faultHook(ctx) {
+      if (ctx.phase === 'after_migrate_session_write' && ctx.index === 2) {
+        const err = new Error('Simulated disk error at session 3');
+        err.code = 'EIO';
+        throw err;
+      }
+      if (ctx.phase === 'before_rollback_session') {
+        partialRollbackAttempts.push(ctx.sessionId);
+        if (ctx.sessionId === s1.sessionId) {
+          const rbErr = new Error('Simulated EACCES during s1 rollback');
+          rbErr.code = 'EACCES';
+          throw rbErr;
         }
       }
     }
-  );
+  });
 
   assert.equal(partialRes.ok, false);
   assert.equal(partialRes.code, 'EIO');
@@ -725,29 +558,15 @@ test('R3-05: 批量迁移中途失败仅回滚已触碰的前 k 项且单项回�
     const scan = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       scan.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({
-        relPath: f.relPath,
-        size: f.size,
-        sha256: f.sha256
-      }))
+      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
     );
   }
 });
 
 test('R3-05: 批量删除中途 EBUSY 失败时自动从校验备份回滚已删会话并保持元数据不变', (t) => {
   const sandbox = createSandbox(t, 'acv-r305-del-rollback-');
-  const s1 = seedSession(
-    sandbox,
-    'd1000001-1111-4111-8111-111111111111',
-    '批量删除回滚 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'd2000002-2222-4222-8222-222222222222',
-    '批量删除回滚 2',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'd1000001-1111-4111-8111-111111111111', '批量删除回滚 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'd2000002-2222-4222-8222-222222222222', '批量删除回滚 2', sandbox.project1Dir);
 
   batchUpdateTags({ sessionIds: [s1.sessionId], mode: 'add', tags: ['#keep-s1'] }, sandbox.opts);
   batchUpdateTags({ sessionIds: [s2.sessionId], mode: 'add', tags: ['#keep-s2'] }, sandbox.opts);
@@ -766,17 +585,14 @@ test('R3-05: 批量删除中途 EBUSY 失败时自动从校验备份回滚已删
     return fs.rmSync(target, opts);
   };
 
-  const res = batchDeleteSessionsWithBackup(
-    {
-      sessionIds: ids,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      fs: busyFs
-    }
-  );
+  const res = batchDeleteSessionsWithBackup({
+    sessionIds: ids,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    fs: busyFs
+  });
 
   assert.equal(res.ok, false);
   assert.equal(res.code, 'EBUSY');
@@ -792,37 +608,20 @@ test('R3-05: 批量删除中途 EBUSY 失败时自动从校验备份回滚已删
     const scan = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       scan.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({
-        relPath: f.relPath,
-        size: f.size,
-        sha256: f.sha256
-      }))
+      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
     );
   }
 
   const stateAfter = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateAfter.userTags[s1.sessionId], stateBefore.userTags[s1.sessionId]);
   assert.deepEqual(stateAfter.userTags[s2.sessionId], stateBefore.userTags[s2.sessionId]);
-  assert.equal(
-    stateAfter.transactions.some((tx) => tx.txId === res.txId),
-    false
-  );
+  assert.equal(stateAfter.transactions.some((tx) => tx.txId === res.txId), false);
 });
 
 test('R3-05: 批量删除中途失败且自动回滚也失败时持久化部分事务，支持 undoBatchTransaction 恢复已删会话', (t) => {
   const sandbox = createSandbox(t, 'acv-r305-del-partial-tx-');
-  const s1 = seedSession(
-    sandbox,
-    'd3000003-3333-4333-8333-333333333333',
-    '部分事务恢复 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'd4000004-4444-4444-8444-444444444444',
-    '部分事务恢复 2',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'd3000003-3333-4333-8333-333333333333', '部分事务恢复 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'd4000004-4444-4444-8444-444444444444', '部分事务恢复 2', sandbox.project1Dir);
 
   batchUpdateTags({ sessionIds: [s1.sessionId], mode: 'add', tags: ['#recover-s1'] }, sandbox.opts);
   batchUpdateTags({ sessionIds: [s2.sessionId], mode: 'add', tags: ['#intact-s2'] }, sandbox.opts);
@@ -840,24 +639,21 @@ test('R3-05: 批量删除中途失败且自动回滚也失败时持久化部分�
     return fs.rmSync(target, opts);
   };
 
-  const res = batchDeleteSessionsWithBackup(
-    {
-      sessionIds: ids,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      fs: doubleFailFs,
-      faultHook(ctx) {
-        if (ctx.phase === 'before_rollback_session' && ctx.sessionId === s1.sessionId) {
-          const rbErr = new Error('Simulated EACCES during s1 rollback');
-          rbErr.code = 'EACCES';
-          throw rbErr;
-        }
+  const res = batchDeleteSessionsWithBackup({
+    sessionIds: ids,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    fs: doubleFailFs,
+    faultHook(ctx) {
+      if (ctx.phase === 'before_rollback_session' && ctx.sessionId === s1.sessionId) {
+        const rbErr = new Error('Simulated EACCES during s1 rollback');
+        rbErr.code = 'EACCES';
+        throw rbErr;
       }
     }
-  );
+  });
 
   assert.equal(res.ok, false);
   assert.equal(res.code, 'EBUSY');
@@ -897,27 +693,11 @@ test('R3-05: 批量删除中途失败且自动回滚也失败时持久化部分�
 
 test('R3-05: 批量删除中途在会话2已部分删除 artifact.md 后抛出 EBUSY 时必须校验并恢复在途会话', (t) => {
   const sandbox = createSandbox(t, 'acv-r305-del-partial-rm-');
-  const s1 = seedSession(
-    sandbox,
-    'd5000005-5555-4555-8555-555555555555',
-    '在途部分删除回滚 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'd6000006-6666-4666-8666-666666666666',
-    '在途部分删除回滚 2',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'd5000005-5555-4555-8555-555555555555', '在途部分删除回滚 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'd6000006-6666-4666-8666-666666666666', '在途部分删除回滚 2', sandbox.project1Dir);
 
-  batchUpdateTags(
-    { sessionIds: [s1.sessionId], mode: 'add', tags: ['#keep-partial-s1'] },
-    sandbox.opts
-  );
-  batchUpdateTags(
-    { sessionIds: [s2.sessionId], mode: 'add', tags: ['#keep-partial-s2'] },
-    sandbox.opts
-  );
+  batchUpdateTags({ sessionIds: [s1.sessionId], mode: 'add', tags: ['#keep-partial-s1'] }, sandbox.opts);
+  batchUpdateTags({ sessionIds: [s2.sessionId], mode: 'add', tags: ['#keep-partial-s2'] }, sandbox.opts);
   const stateBefore = getSessionBatchState(sandbox.opts);
 
   const ids = [s1.sessionId, s2.sessionId];
@@ -937,64 +717,40 @@ test('R3-05: 批量删除中途在会话2已部分删除 artifact.md 后抛出 E
     return fs.rmSync(target, opts);
   };
 
-  const res = batchDeleteSessionsWithBackup(
-    {
-      sessionIds: ids,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      fs: partialRmFs
-    }
-  );
+  const res = batchDeleteSessionsWithBackup({
+    sessionIds: ids,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    fs: partialRmFs
+  });
 
   assert.equal(res.ok, false);
   assert.equal(res.code, 'EBUSY');
   assert.equal(res.rolledBack, true);
   assert.deepEqual(res.rolledBackSessionIds, [s1.sessionId, s2.sessionId]);
   assert.deepEqual(res.deletedIds, []);
-  assert.equal(
-    fs.existsSync(path.join(s2.sessionDir, 'artifact.md')),
-    true,
-    '会话 2 被部分删除的 artifact.md 必须已恢复'
-  );
+  assert.equal(fs.existsSync(path.join(s2.sessionDir, 'artifact.md')), true, '会话 2 被部分删除的 artifact.md 必须已恢复');
 
   for (const seeded of [s1, s2]) {
     const scan = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       scan.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({
-        relPath: f.relPath,
-        size: f.size,
-        sha256: f.sha256
-      }))
+      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
     );
   }
 
   const stateAfter = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateAfter.userTags[s1.sessionId], stateBefore.userTags[s1.sessionId]);
   assert.deepEqual(stateAfter.userTags[s2.sessionId], stateBefore.userTags[s2.sessionId]);
-  assert.equal(
-    stateAfter.transactions.some((tx) => tx.txId === res.txId),
-    false
-  );
+  assert.equal(stateAfter.transactions.some((tx) => tx.txId === res.txId), false);
 });
 
 test('R3-05: 部分回滚失败后执行 undoBatchTransaction 仅恢复受损会话，不覆盖未受影响会话新增文件与元数据', (t) => {
   const sandbox = createSandbox(t, 'acv-r305-del-scoped-undo-');
-  const s1 = seedSession(
-    sandbox,
-    'd7000007-7777-4777-8777-777777777777',
-    '定向撤销 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'd8000008-8888-4888-8888-888888888888',
-    '定向撤销 2',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'd7000007-7777-4777-8777-777777777777', '定向撤销 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'd8000008-8888-4888-8888-888888888888', '定向撤销 2', sandbox.project1Dir);
 
   batchUpdateTags({ sessionIds: [s1.sessionId], mode: 'add', tags: ['#orig-s1'] }, sandbox.opts);
   batchUpdateTags({ sessionIds: [s2.sessionId], mode: 'add', tags: ['#orig-s2'] }, sandbox.opts);
@@ -1012,24 +768,21 @@ test('R3-05: 部分回滚失败后执行 undoBatchTransaction 仅恢复受损会
     return fs.rmSync(target, opts);
   };
 
-  const res = batchDeleteSessionsWithBackup(
-    {
-      sessionIds: ids,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      fs: failFs,
-      faultHook(ctx) {
-        if (ctx.phase === 'before_rollback_session' && ctx.sessionId === s1.sessionId) {
-          const rbErr = new Error('Simulated EACCES during s1 rollback');
-          rbErr.code = 'EACCES';
-          throw rbErr;
-        }
+  const res = batchDeleteSessionsWithBackup({
+    sessionIds: ids,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    fs: failFs,
+    faultHook(ctx) {
+      if (ctx.phase === 'before_rollback_session' && ctx.sessionId === s1.sessionId) {
+        const rbErr = new Error('Simulated EACCES during s1 rollback');
+        rbErr.code = 'EACCES';
+        throw rbErr;
       }
     }
-  );
+  });
 
   assert.equal(res.ok, false);
   assert.equal(res.rolledBack, false);
@@ -1038,10 +791,7 @@ test('R3-05: 部分回滚失败后执行 undoBatchTransaction 仅恢复受损会
 
   const addedFilePath = path.join(s2.sessionDir, 'added-after-error.md');
   fs.writeFileSync(addedFilePath, '# Created after partial delete error\n', 'utf8');
-  batchUpdateTags(
-    { sessionIds: [s2.sessionId], mode: 'add', tags: ['#post-error-s2'] },
-    sandbox.opts
-  );
+  batchUpdateTags({ sessionIds: [s2.sessionId], mode: 'add', tags: ['#post-error-s2'] }, sandbox.opts);
   batchSetPinned({ sessionIds: [s2.sessionId], pinned: true }, sandbox.opts);
 
   const undoRes = undoBatchTransaction(res.txId, sandbox.opts);
@@ -1055,11 +805,7 @@ test('R3-05: 部分回滚失败后执行 undoBatchTransaction 仅恢复受损会
     s1.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
   );
 
-  assert.equal(
-    fs.existsSync(addedFilePath),
-    true,
-    '未受影响会话新增的 added-after-error.md 不得被撤销删除'
-  );
+  assert.equal(fs.existsSync(addedFilePath), true, '未受影响会话新增的 added-after-error.md 不得被撤销删除');
   assert.equal(fs.readFileSync(addedFilePath, 'utf8'), '# Created after partial delete error\n');
 
   const stateAfterUndo = getSessionBatchState(sandbox.opts);
@@ -1070,18 +816,8 @@ test('R3-05: 部分回滚失败后执行 undoBatchTransaction 仅恢复受损会
 
 test('R3-05: 在途会话部分删除且自动回滚失败时持久化部分事务并仅恢复受损的在途会话', (t) => {
   const sandbox = createSandbox(t, 'acv-r305-del-partial-inprog-undo-');
-  const s1 = seedSession(
-    sandbox,
-    'd9000009-9999-4999-8999-999999999999',
-    '在途回滚失败 1',
-    sandbox.project1Dir
-  );
-  const s2 = seedSession(
-    sandbox,
-    'da00000a-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    '在途回滚失败 2',
-    sandbox.project1Dir
-  );
+  const s1 = seedSession(sandbox, 'd9000009-9999-4999-8999-999999999999', '在途回滚失败 1', sandbox.project1Dir);
+  const s2 = seedSession(sandbox, 'da00000a-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '在途回滚失败 2', sandbox.project1Dir);
 
   batchUpdateTags({ sessionIds: [s1.sessionId], mode: 'add', tags: ['#s1-tag'] }, sandbox.opts);
   batchUpdateTags({ sessionIds: [s2.sessionId], mode: 'add', tags: ['#s2-tag'] }, sandbox.opts);
@@ -1103,24 +839,21 @@ test('R3-05: 在途会话部分删除且自动回滚失败时持久化部分事�
     return fs.rmSync(target, opts);
   };
 
-  const res = batchDeleteSessionsWithBackup(
-    {
-      sessionIds: ids,
-      confirmed: true,
-      confirmToken: token
-    },
-    {
-      ...sandbox.opts,
-      fs: partialRmFs,
-      faultHook(ctx) {
-        if (ctx.phase === 'before_rollback_session' && ctx.sessionId === s2.sessionId) {
-          const rbErr = new Error('Simulated EBUSY during s2 rollback');
-          rbErr.code = 'EBUSY';
-          throw rbErr;
-        }
+  const res = batchDeleteSessionsWithBackup({
+    sessionIds: ids,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    fs: partialRmFs,
+    faultHook(ctx) {
+      if (ctx.phase === 'before_rollback_session' && ctx.sessionId === s2.sessionId) {
+        const rbErr = new Error('Simulated EBUSY during s2 rollback');
+        rbErr.code = 'EBUSY';
+        throw rbErr;
       }
     }
-  );
+  });
 
   assert.equal(res.ok, false);
   assert.equal(res.rolledBack, false);
@@ -1148,3 +881,4 @@ test('R3-05: 在途会话部分删除且自动回滚失败时持久化部分事�
   assert.deepEqual(stateAfterUndo.userTags[s1.sessionId], ['s1-tag', 's1-after']);
   assert.deepEqual(stateAfterUndo.userTags[s2.sessionId], ['s2-tag']);
 });
+

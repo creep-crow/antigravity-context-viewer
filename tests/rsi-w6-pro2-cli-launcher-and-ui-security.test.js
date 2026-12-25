@@ -57,35 +57,28 @@ function sendRawHttp(port, rawRequest) {
 
 function postJson(port, urlPath, payload, headers = {}) {
   return new Promise((resolve, reject) => {
-    const bodyBuf = Buffer.isBuffer(payload)
-      ? payload
-      : Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload), 'utf8');
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port,
-        path: urlPath,
-        method: 'POST',
-        agent: false,
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': bodyBuf.length,
-          ...headers
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          const raw = Buffer.concat(chunks).toString('utf8');
-          let json = null;
-          try {
-            json = JSON.parse(raw);
-          } catch {}
-          resolve({ status: res.statusCode, headers: res.headers, raw, json });
-        });
+    const bodyBuf = Buffer.isBuffer(payload) ? payload : Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload), 'utf8');
+    const req = http.request({
+      host: '127.0.0.1',
+      port,
+      path: urlPath,
+      method: 'POST',
+      agent: false,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': bodyBuf.length,
+        ...headers
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        let json = null;
+        try { json = JSON.parse(raw); } catch {}
+        resolve({ status: res.statusCode, headers: res.headers, raw, json });
+      });
+    });
     req.on('error', reject);
     req.end(bodyBuf);
   });
@@ -146,11 +139,7 @@ test('R6-03: Windows .cmd handles (x86) parentheses cwd, escapes % expansion, an
       windowsHide: true,
       encoding: 'utf8'
     });
-    assert.equal(
-      runWithProbe.status,
-      0,
-      `stderr=${runWithProbe.stderr} stdout=${runWithProbe.stdout}`
-    );
+    assert.equal(runWithProbe.status, 0, `stderr=${runWithProbe.stderr} stdout=${runWithProbe.stdout}`);
     assert.ok(fs.existsSync(res.probeFile));
     assert.equal(fs.readFileSync(res.probeFile, 'utf8').trim(), path.resolve(wsDir));
     assert.ok(fs.existsSync(markerFile));
@@ -246,12 +235,10 @@ test('R6-03: detached terminal spawn attaches error listener across Win32, macOS
 
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(capturedErrors.length, 4);
-  assert.deepEqual(capturedErrors.map((e) => e.platform).sort(), [
-    'darwin',
-    'linux',
-    'win32-fallback',
-    'win32-no-helper'
-  ]);
+  assert.deepEqual(
+    capturedErrors.map((e) => e.platform).sort(),
+    ['darwin', 'linux', 'win32-fallback', 'win32-no-helper']
+  );
 
   const minimalChild = spawnDetachedSafely(() => ({ pid: 42, unref() {} }));
   assert.equal(minimalChild.pid, 42);
@@ -274,9 +261,7 @@ test('R6-03: macOS AppleScript escapes CR/LF/quotes and Linux rejects directory 
     env: { HTTP_PROXY: 'http://127.0.0.1:7890\r\n" & do shell script "id' }
   });
   assert.equal(macInspect.ok, true);
-  const doScriptLines = macInspect.appleScript
-    .split('\n')
-    .filter((l) => l.trim().startsWith('do script '));
+  const doScriptLines = macInspect.appleScript.split('\n').filter((l) => l.trim().startsWith('do script '));
   assert.equal(doScriptLines.length, 1);
   assert.ok(doScriptLines[0].includes('\\r\\n'));
   assert.equal(macInspect.appleScript.includes('do shell script "id'), false);
@@ -296,7 +281,7 @@ test('R6-03: macOS AppleScript escapes CR/LF/quotes and Linux rejects directory 
   const mockFs = {
     statSync: (p) => fs.statSync(p),
     accessSync: (p, mode) => {
-      if (path.resolve(p) === path.resolve(xtermNoExec) && mode & fs.constants.X_OK) {
+      if (path.resolve(p) === path.resolve(xtermNoExec) && (mode & fs.constants.X_OK)) {
         const err = new Error('EACCES');
         err.code = 'EACCES';
         throw err;
@@ -385,46 +370,23 @@ test('R6-04: Dashboard HTML prevents stored DOM XSS, removes inline onclick, han
       dispatch: (ev, eventObj) => {
         for (const fn of listeners.get(ev) || []) fn(eventObj);
       },
-      getAttribute: (name) => (name === 'data-theme' ? el._theme || 'dark' : null),
-      setAttribute: (name, val) => {
-        if (name === 'data-theme') el._theme = val;
-      }
+      getAttribute: (name) => (name === 'data-theme' ? (el._theme || 'dark') : null),
+      setAttribute: (name, val) => { if (name === 'data-theme') el._theme = val; }
     };
     elements.set(id, el);
     return el;
   };
 
   for (const id of [
-    'targeted-session-host',
-    'session-container',
-    'filter-session-count',
-    'filter-session-query',
-    'filter-session-status',
-    'sort-session-by',
-    'cross-session-stats',
-    'kpi-today-tokens',
-    'kpi-month-tokens',
-    'kpi-cache-rate',
-    'kpi-cache-tokens',
-    'kpi-source-ratio',
-    'kpi-active-sessions',
-    'kpi-total-sessions',
-    'timeline-modal',
-    'timeline-modal-title',
-    'timeline-modal-meta',
-    'timeline-modal-body',
-    'timeline-btn-close',
-    'context-modal',
-    'modal-model-title',
-    'modal-model-id',
-    'modal-mode-select',
-    'modal-preset-select',
-    'modal-limit-input',
-    'modal-btn-cancel',
-    'modal-btn-save',
-    'modal-btn-clear',
-    'btn-refresh',
-    'btn-toggle-theme'
+    'targeted-session-host', 'session-container', 'filter-session-count', 'filter-session-query',
+    'filter-session-status', 'sort-session-by', 'cross-session-stats',
+    'kpi-today-tokens', 'kpi-month-tokens', 'kpi-cache-rate', 'kpi-cache-tokens',
+    'kpi-source-ratio', 'kpi-active-sessions', 'kpi-total-sessions',
+    'timeline-modal', 'timeline-modal-title', 'timeline-modal-meta', 'timeline-modal-body',
+    'timeline-btn-close', 'context-modal', 'modal-model-title', 'modal-model-id',
+    'modal-mode-select', 'modal-preset-select', 'modal-limit-input',
+    'modal-btn-cancel', 'modal-btn-save', 'modal-btn-clear',
+    'btn-refresh', 'btn-toggle-theme'
   ]) {
     makeEl(id);
   }
@@ -503,18 +465,10 @@ test('R6-04: Dashboard HTML prevents stored DOM XSS, removes inline onclick, han
     fetch: (url, opts) => {
       fetchCalls.push({ url, opts });
       if (url === '/api/sessions') {
-        return Promise.resolve({
-          json: () => Promise.resolve({ ok: true, sessions: [evilSession] })
-        });
+        return Promise.resolve({ json: () => Promise.resolve({ ok: true, sessions: [evilSession] }) });
       }
       if (url === '/api/usage') {
-        return Promise.resolve({
-          json: () =>
-            Promise.resolve({
-              ok: true,
-              totals: { totalTokens: 100, inputTokens: 50, cacheTokens: 50 }
-            })
-        });
+        return Promise.resolve({ json: () => Promise.resolve({ ok: true, totals: { totalTokens: 100, inputTokens: 50, cacheTokens: 50 } }) });
       }
       if (url.startsWith('/api/session-timeline?sessionId=sess-A')) {
         return new Promise((resolve) => {
@@ -639,30 +593,17 @@ test('R6-04: startCliUiServer blocks DNS Rebinding Host, enforces CSRF token, en
   assert.equal(process.listenerCount('SIGTERM'), beforeSigterm + 1);
   assert.ok(typeof srv.csrfToken === 'string' && srv.csrfToken.length >= 32);
 
-  for (const badHost of [
-    'evil.example:56780',
-    '127.0.0.1.evil.example',
-    'localhost.attacker.test:80'
-  ]) {
-    const res = await sendRawHttp(
-      srv.port,
-      `GET /api/status HTTP/1.1\r\nHost: ${badHost}\r\nConnection: close\r\n\r\n`
-    );
+  for (const badHost of ['evil.example:56780', '127.0.0.1.evil.example', 'localhost.attacker.test:80']) {
+    const res = await sendRawHttp(srv.port, `GET /api/status HTTP/1.1\r\nHost: ${badHost}\r\nConnection: close\r\n\r\n`);
     assert.equal(res.status, 403, `Host ${badHost} must be rejected with 403`);
   }
 
   for (const goodHost of [`127.0.0.1:${srv.port}`, `localhost:${srv.port}`, `[::1]:${srv.port}`]) {
-    const res = await sendRawHttp(
-      srv.port,
-      `GET /api/status HTTP/1.1\r\nHost: ${goodHost}\r\nConnection: close\r\n\r\n`
-    );
+    const res = await sendRawHttp(srv.port, `GET /api/status HTTP/1.1\r\nHost: ${goodHost}\r\nConnection: close\r\n\r\n`);
     assert.equal(res.status, 200, `Host ${goodHost} must succeed`);
   }
 
-  const pageRes = await sendRawHttp(
-    srv.port,
-    `GET / HTTP/1.1\r\nHost: 127.0.0.1:${srv.port}\r\nConnection: close\r\n\r\n`
-  );
+  const pageRes = await sendRawHttp(srv.port, `GET / HTTP/1.1\r\nHost: 127.0.0.1:${srv.port}\r\nConnection: close\r\n\r\n`);
   assert.equal(pageRes.status, 200);
   assert.ok(pageRes.body.includes(`content="${srv.csrfToken}"`));
 
@@ -700,41 +641,30 @@ test('R6-04: startCliUiServer blocks DNS Rebinding Host, enforces CSRF token, en
   assert.equal(validToken.json.ok, true);
   assert.equal(validToken.json.limitTokens, 320000);
 
-  const splitPayloadBuf = Buffer.from(
-    JSON.stringify({
-      model: '模型-中文多字节测试',
-      mode: 'fixed',
-      limitTokens: 256000,
-      syncCliSettings: false
-    }),
-    'utf8'
-  );
+  const splitPayloadBuf = Buffer.from(JSON.stringify({
+    model: '模型-中文多字节测试',
+    mode: 'fixed',
+    limitTokens: 256000,
+    syncCliSettings: false
+  }), 'utf8');
   const splitIdx = splitPayloadBuf.indexOf(Buffer.from('中', 'utf8')) + 1;
   assert.ok(splitIdx > 1);
   const splitRes = await new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port: srv.port,
-        path: '/api/context-set',
-        method: 'POST',
-        agent: false,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CLI-UI-CSRF-Token': srv.csrfToken
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () =>
-          resolve({
-            status: res.statusCode,
-            json: JSON.parse(Buffer.concat(chunks).toString('utf8'))
-          })
-        );
+    const req = http.request({
+      host: '127.0.0.1',
+      port: srv.port,
+      path: '/api/context-set',
+      method: 'POST',
+      agent: false,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CLI-UI-CSRF-Token': srv.csrfToken
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+    });
     req.on('error', reject);
     req.write(splitPayloadBuf.subarray(0, splitIdx));
     setTimeout(() => {
@@ -745,38 +675,32 @@ test('R6-04: startCliUiServer blocks DNS Rebinding Host, enforces CSRF token, en
   assert.equal(splitRes.json.ok, true);
   assert.equal(splitRes.json.model, '模型-中文多字节测试');
 
-  const oversizePayload = JSON.stringify({
-    model: 'x'.repeat(MAX_POST_BODY_BYTES + 1024),
-    mode: 'fixed',
-    limitTokens: 128000
-  });
-  const oversizeRes = await postJson(srv.port, '/api/context-set', oversizePayload, {
-    'X-CLI-UI-CSRF-Token': srv.csrfToken
-  });
+  const oversizePayload = JSON.stringify({ model: 'x'.repeat(MAX_POST_BODY_BYTES + 1024), mode: 'fixed', limitTokens: 128000 });
+  const oversizeRes = await postJson(
+    srv.port,
+    '/api/context-set',
+    oversizePayload,
+    { 'X-CLI-UI-CSRF-Token': srv.csrfToken }
+  );
   assert.equal(oversizeRes.status, 413);
 
   const chunkedOversizeRes = await new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port: srv.port,
-        path: '/api/context-set',
-        method: 'POST',
-        agent: false,
-        headers: {
-          'Content-Type': 'application/json',
-          'Transfer-Encoding': 'chunked',
-          'X-CLI-UI-CSRF-Token': srv.csrfToken
-        }
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () =>
-          resolve({ status: res.statusCode, raw: Buffer.concat(chunks).toString('utf8') })
-        );
+    const req = http.request({
+      host: '127.0.0.1',
+      port: srv.port,
+      path: '/api/context-set',
+      method: 'POST',
+      agent: false,
+      headers: {
+        'Content-Type': 'application/json',
+        'Transfer-Encoding': 'chunked',
+        'X-CLI-UI-CSRF-Token': srv.csrfToken
       }
-    );
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, raw: Buffer.concat(chunks).toString('utf8') }));
+    });
     req.on('error', (err) => {
       if (err.code === 'ECONNRESET') resolve({ status: 413, raw: '' });
       else reject(err);
@@ -806,11 +730,11 @@ test('R6-04: startCliUiServer blocks DNS Rebinding Host, enforces CSRF token, en
   t.after(() => strictSrv.close());
   assert.notEqual(strictSrv.csrfToken, srv.csrfToken);
 
-  const headlessNoTokenStrict = await postJson(strictSrv.port, '/api/context-set', {
-    model: 'gemini-4-carbon',
-    mode: 'fixed',
-    limitTokens: 128000
-  });
+  const headlessNoTokenStrict = await postJson(
+    strictSrv.port,
+    '/api/context-set',
+    { model: 'gemini-4-carbon', mode: 'fixed', limitTokens: 128000 }
+  );
   assert.equal(headlessNoTokenStrict.status, 403);
 
   strictSrv.server.close();
@@ -825,12 +749,9 @@ test('R6-04: openUrlInDefaultBrowser respects AG_METER_TEST_MODE=1 and handles a
     throw new Error('real spawn must never be called');
   });
 
-  assert.equal(
-    openUrlInDefaultBrowser('http://127.0.0.1:56780/', {
-      env: { ...process.env, AG_NO_BROWSER_OPEN: '', AG_METER_TEST_MODE: '1' }
-    }),
-    false
-  );
+  assert.equal(openUrlInDefaultBrowser('http://127.0.0.1:56780/', {
+    env: { ...process.env, AG_NO_BROWSER_OPEN: '', AG_METER_TEST_MODE: '1' }
+  }), false);
 
   const errors = [];
   const opened = openUrlInDefaultBrowser('http://127.0.0.1:56780/', {

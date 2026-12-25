@@ -120,29 +120,17 @@ function createInteractiveDom() {
       this.className = '';
       this.classList = {
         add: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) if (c) set.add(c);
           this.className = Array.from(set).join(' ');
         },
         remove: (...cls) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           for (const c of cls) set.delete(c);
           this.className = Array.from(set).join(' ');
         },
         toggle: (c, force) => {
-          const set = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           const has = set.has(c);
           const next = force !== undefined ? Boolean(force) : !has;
           if (next) set.add(c);
@@ -150,10 +138,7 @@ function createInteractiveDom() {
           this.className = Array.from(set).join(' ');
           return next;
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
     }
 
@@ -164,11 +149,7 @@ function createInteractiveDom() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        ) {
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
           return true;
         }
         cur = cur.parentNode;
@@ -179,9 +160,7 @@ function createInteractiveDom() {
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentNode.children.length
-        ? this.parentNode.children[idx + 1]
-        : null;
+      return idx >= 0 && idx + 1 < this.parentNode.children.length ? this.parentNode.children[idx + 1] : null;
     }
 
     get previousElementSibling() {
@@ -347,12 +326,8 @@ function createInteractiveDom() {
         currentTarget: this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...ev
       };
       const pathNodes = [];
@@ -445,10 +420,7 @@ function createInteractiveDom() {
     },
     removeEventListener(type, fn) {
       const list = docListeners.get(type) || [];
-      docListeners.set(
-        type,
-        list.filter((f) => f !== fn)
-      );
+      docListeners.set(type, list.filter((f) => f !== fn));
     }
   };
   doc.documentElement = new NodeEl('html', doc);
@@ -458,7 +430,7 @@ function createInteractiveDom() {
   doc.documentElement.appendChild(doc.body);
   const win = {
     document: doc,
-    localStorage: { getItem: () => null, setItem: () => {} },
+    localStorage: { getItem: () => null, setItem: () => { } },
     setTimeout,
     clearTimeout
   };
@@ -528,51 +500,15 @@ function makeCollabPayload(overrides = {}) {
         }
       ],
       delegatedTasks: [
-        {
-          id: 't1',
-          role: 'researcher',
-          type: 'research',
-          status: 'in_progress',
-          summary: 'Inspect cache metrics'
-        }
+        { id: 't1', role: 'researcher', type: 'research', status: 'in_progress', summary: 'Inspect cache metrics' }
       ],
       collaborationTimeline: overrides.crossEvents || [
-        {
-          stepIndex: 1,
-          kind: 'delegate',
-          role: 'researcher',
-          agentId: 'sub-1',
-          detail: '分析中文分词索引',
-          totalTokens: 1200
-        },
-        {
-          stepIndex: 2,
-          kind: 'report',
-          role: 'researcher',
-          agentId: 'sub-1',
-          detail: 'Verify cache write ratio',
-          totalTokens: 800
-        }
+        { stepIndex: 1, kind: 'delegate', role: 'researcher', agentId: 'sub-1', detail: '分析中文分词索引', totalTokens: 1200 },
+        { stepIndex: 2, kind: 'report', role: 'researcher', agentId: 'sub-1', detail: 'Verify cache write ratio', totalTokens: 800 }
       ],
       interactionReceipts: overrides.receipts || [
-        {
-          id: 'r1',
-          stepIndex: 1,
-          kind: 'delegate',
-          fromAgent: 'main',
-          toAgent: 'researcher',
-          summary: '派发检索任务',
-          detail: '检索缓存写入指标'
-        },
-        {
-          id: 'r2',
-          stepIndex: 2,
-          kind: 'report',
-          fromAgent: 'researcher',
-          toAgent: 'main',
-          summary: 'Status report',
-          detail: 'All metrics green'
-        }
+        { id: 'r1', stepIndex: 1, kind: 'delegate', fromAgent: 'main', toAgent: 'researcher', summary: '派发检索任务', detail: '检索缓存写入指标' },
+        { id: 'r2', stepIndex: 2, kind: 'report', fromAgent: 'researcher', toAgent: 'main', summary: 'Status report', detail: 'All metrics green' }
       ]
     }
   };
@@ -584,10 +520,7 @@ test('R19-09: agent-collab-hub preserves active search input during IME composit
   const host = doc.createElement('div');
   doc.body.appendChild(host);
 
-  const ctrl = sandbox.renderAgentCollabInto(host, makeCollabPayload(), {
-    lang: 'zh-CN',
-    active: true
-  });
+  const ctrl = sandbox.renderAgentCollabInto(host, makeCollabPayload(), { lang: 'zh-CN', active: true });
   const boardTab = host.querySelector('[data-om-collab-subtab="board"]');
   assert.ok(boardTab);
   boardTab.click();
@@ -597,39 +530,14 @@ test('R19-09: agent-collab-hub preserves active search input during IME composit
   crossInputBefore.focus();
   crossInputBefore.dispatchEvent({ type: 'compositionstart' });
   crossInputBefore.value = 'zhongwen';
-  crossInputBefore.dispatchEvent({
-    type: 'input',
-    isComposing: true,
-    inputType: 'insertCompositionText'
-  });
+  crossInputBefore.dispatchEvent({ type: 'input', isComposing: true, inputType: 'insertCompositionText' });
   assert.equal(ctrl.getState().crossComposing, true);
 
   const polledPayload = makeCollabPayload({
     crossEvents: [
-      {
-        stepIndex: 1,
-        kind: 'delegate',
-        role: 'researcher',
-        agentId: 'sub-1',
-        detail: '分析中文分词索引',
-        totalTokens: 1200
-      },
-      {
-        stepIndex: 2,
-        kind: 'report',
-        role: 'researcher',
-        agentId: 'sub-1',
-        detail: 'Verify cache write ratio',
-        totalTokens: 800
-      },
-      {
-        stepIndex: 3,
-        kind: 'report',
-        role: 'researcher',
-        agentId: 'sub-1',
-        detail: '中文实时增量推送',
-        totalTokens: 900
-      }
+      { stepIndex: 1, kind: 'delegate', role: 'researcher', agentId: 'sub-1', detail: '分析中文分词索引', totalTokens: 1200 },
+      { stepIndex: 2, kind: 'report', role: 'researcher', agentId: 'sub-1', detail: 'Verify cache write ratio', totalTokens: 800 },
+      { stepIndex: 3, kind: 'report', role: 'researcher', agentId: 'sub-1', detail: '中文实时增量推送', totalTokens: 900 }
     ]
   });
   ctrl.update(polledPayload);
@@ -667,35 +575,15 @@ test('R19-09: agent-collab-hub preserves active search input during IME composit
   eventInputBefore.value = 'paifa';
   assert.equal(ctrl.getState().eventComposing, true);
 
-  ctrl.update(
-    makeCollabPayload({
-      receipts: [
-        {
-          id: 'r1',
-          stepIndex: 1,
-          kind: 'delegate',
-          fromAgent: 'main',
-          toAgent: 'researcher',
-          summary: '派发检索任务',
-          detail: '检索缓存写入指标'
-        },
-        {
-          id: 'r3',
-          stepIndex: 3,
-          kind: 'message',
-          fromAgent: 'main',
-          toAgent: 'researcher',
-          summary: '派发增量校验',
-          detail: '确认事件列表更新'
-        }
-      ]
-    })
-  );
+  ctrl.update(makeCollabPayload({
+    receipts: [
+      { id: 'r1', stepIndex: 1, kind: 'delegate', fromAgent: 'main', toAgent: 'researcher', summary: '派发检索任务', detail: '检索缓存写入指标' },
+      { id: 'r3', stepIndex: 3, kind: 'message', fromAgent: 'main', toAgent: 'researcher', summary: '派发增量校验', detail: '确认事件列表更新' }
+    ]
+  }));
   assert.strictEqual(host.querySelector('[data-om-collab-search="event"]'), eventInputBefore);
   assert.equal(ctrl.getState().eventComposing, true);
-  assert.ok(
-    host.querySelector('[data-om-collab-event-body="true"]').textContent.includes('派发增量校验')
-  );
+  assert.ok(host.querySelector('[data-om-collab-event-body="true"]').textContent.includes('派发增量校验'));
 
   eventInputBefore.value = '增量校验';
   eventInputBefore.blur();
@@ -758,9 +646,7 @@ test('R19-09: agent-collab-hub includes cacheWriteTokens in normalization, signa
     elMap.set(id, node);
   }
   sandbox.renderAgentCollabHubWidget(basePayload);
-  const widgetCwSegs = elMap
-    .get('ctx-collab-topology-list')
-    .querySelectorAll('[data-om-collab-bar-seg="cache-write"]');
+  const widgetCwSegs = elMap.get('ctx-collab-topology-list').querySelectorAll('[data-om-collab-bar-seg="cache-write"]');
   assert.equal(widgetCwSegs.length, 2);
 
   const legacyBar = sandbox.buildCollabMiniBar(100, 200, 50);
@@ -781,25 +667,14 @@ test('R19-09: swarm-native-bridge counts >32MB board.jsonl via chunked scan and 
   const convId = 'conv-w19-large-board';
   const swarmDir = path.join(tmp, 'brain', convId, '.system_generated', 'swarm');
   fs.mkdirSync(swarmDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(swarmDir, 'swarm.json'),
-    JSON.stringify({ title: 'Huge Board Squad' }),
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(swarmDir, 'members.json'),
-    JSON.stringify({
-      members: [{ name: 'worker-1', conversation_id: 'conv-w19-worker-1', status: 'active' }]
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(swarmDir, 'swarm.json'), JSON.stringify({ title: 'Huge Board Squad' }), 'utf8');
+  fs.writeFileSync(path.join(swarmDir, 'members.json'), JSON.stringify({
+    members: [{ name: 'worker-1', conversation_id: 'conv-w19-worker-1', status: 'active' }]
+  }), 'utf8');
 
   const boardFile = path.join(swarmDir, 'board.jsonl');
   const payloadPad = 'x'.repeat(3900);
-  const singleLine = Buffer.from(
-    `${JSON.stringify({ sender: 'worker-1', text: payloadPad })}\n`,
-    'utf8'
-  );
+  const singleLine = Buffer.from(`${JSON.stringify({ sender: 'worker-1', text: payloadPad })}\n`, 'utf8');
   const repeatLinesPerChunk = 128;
   const chunkBuf = Buffer.concat(Array.from({ length: repeatLinesPerChunk }, () => singleLine));
   const targetSize = 33 * 1024 * 1024;
@@ -837,22 +712,10 @@ test('R19-09: swarm-native-bridge counts >32MB board.jsonl via chunked scan and 
   assert.ok(lowerBoundCount > 0);
   assert.ok(lowerBoundCount <= expectedLines);
 
-  assert.equal(
-    swarmBridge.normalizeLoopbackSidecarBaseUrl('http://[::1]:43210/board'),
-    'http://[::1]:43210/'
-  );
-  assert.equal(
-    swarmBridge.normalizeLoopbackSidecarBaseUrl('https://[::1]:43210/board?token=abc'),
-    'https://[::1]:43210/'
-  );
-  assert.equal(
-    swarmBridge.normalizeLoopbackSidecarBaseUrl('https://127.0.0.1:43210/app'),
-    'https://127.0.0.1:43210/'
-  );
-  assert.equal(
-    swarmBridge.normalizeLoopbackSidecarBaseUrl('https://localhost:43210'),
-    'https://localhost:43210/'
-  );
+  assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('http://[::1]:43210/board'), 'http://[::1]:43210/');
+  assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('https://[::1]:43210/board?token=abc'), 'https://[::1]:43210/');
+  assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('https://127.0.0.1:43210/app'), 'https://127.0.0.1:43210/');
+  assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('https://localhost:43210'), 'https://localhost:43210/');
   assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('https://example.com:43210'), null);
   assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('http://[::2]:43210'), null);
   assert.equal(swarmBridge.normalizeLoopbackSidecarBaseUrl('ftp://127.0.0.1:43210'), null);
@@ -954,30 +817,16 @@ test('R19-10: aux-quick-switch keeps panel active on Classic + dropdown trigger,
   assert.equal(pluginHostA.hidden, false);
   assert.equal(events.filter((e) => e.isActive === false).length, 0);
 
-  const mountedMenuItem = classicDropdown.querySelector(
-    '[data-testid="side-panel-plus-context-meter"]'
-  );
+  const mountedMenuItem = classicDropdown.querySelector('[data-testid="side-panel-plus-context-meter"]');
   assert.ok(mountedMenuItem);
-  assert.equal(
-    mountedMenuItem.title,
-    auxQuickSwitch.getAuxQuickSwitchCopy('zh-CN').contextMeterTabTitle
-  );
+  assert.equal(mountedMenuItem.title, auxQuickSwitch.getAuxQuickSwitchCopy('zh-CN').contextMeterTabTitle);
 
   ctrl.sync(paneA, pluginHostA, { lang: 'en' });
-  assert.equal(
-    mountedMenuItem.title,
-    auxQuickSwitch.getAuxQuickSwitchCopy('en').contextMeterTabTitle
-  );
-  assert.equal(
-    mountedMenuItem.getAttribute('aria-label'),
-    auxQuickSwitch.getAuxQuickSwitchCopy('en').newTabLauncherTitle
-  );
+  assert.equal(mountedMenuItem.title, auxQuickSwitch.getAuxQuickSwitchCopy('en').contextMeterTabTitle);
+  assert.equal(mountedMenuItem.getAttribute('aria-label'), auxQuickSwitch.getAuxQuickSwitchCopy('en').newTabLauncherTitle);
 
   ctrl.sync(paneA, pluginHostA, { lang: 'zh-TW' });
-  assert.equal(
-    mountedMenuItem.title,
-    auxQuickSwitch.getAuxQuickSwitchCopy('zh-TW').contextMeterTabTitle
-  );
+  assert.equal(mountedMenuItem.title, auxQuickSwitch.getAuxQuickSwitchCopy('zh-TW').contextMeterTabTitle);
 
   openFileItem.click();
   assert.equal(ctrl.getState().active, false);
@@ -997,9 +846,7 @@ test('R19-10: aux-quick-switch keeps panel active on Classic + dropdown trigger,
 });
 
 test('R19-10: host-settings-nav-align includes usage-billing nav id and generates full aligned CSS rules', () => {
-  assert.ok(
-    hostSettingsNavAlign.HOST_SETTINGS_NAV_IDS.includes('ag-cm-host-settings-usage-billing-nav')
-  );
+  assert.ok(hostSettingsNavAlign.HOST_SETTINGS_NAV_IDS.includes('ag-cm-host-settings-usage-billing-nav'));
   const css = hostSettingsNavAlign.buildAlignedHostSettingsNavCss();
   assert.ok(css.includes('#ag-cm-host-settings-usage-billing-nav'));
   assert.ok(css.includes('#ag-cm-host-settings-usage-billing-nav > .ag-hs-nav-icon'));

@@ -34,9 +34,7 @@ function sha256Hex(bufOrStr) {
 function createTempDirSync(t, prefix = 'acv-w28-pro2-') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   });
   return dir;
 }
@@ -79,10 +77,9 @@ function createMockPeBinary(options = {}) {
   buf.writeUInt32LE(0x200, sect + 20);
 
   const textOff = 0x200;
-  const clampOrig =
-    variant === '128k'
-      ? Buffer.from('81f900f40100ba00f401000f42d1', 'hex')
-      : Buffer.from('81fa00e80300be00e803000f42f2', 'hex');
+  const clampOrig = variant === '128k'
+    ? Buffer.from('81f900f40100ba00f401000f42d1', 'hex')
+    : Buffer.from('81fa00e80300be00e803000f42f2', 'hex');
   const defOrig = Buffer.from('c7400c00e80300', 'hex');
 
   const fn3aOff = textOff + 0x100;
@@ -186,11 +183,7 @@ test('R28-03A: applyUnlock 与 applyUnlockAsync 幂等提前返回时自动自�
   const cliSettingsPath = path.join(homeDir, '.gemini', 'antigravity-cli', 'settings.json');
   const modeFilePath = path.join(stateDir, 'context-mode.json');
   fs.mkdirSync(path.dirname(cliSettingsPath), { recursive: true });
-  fs.writeFileSync(
-    cliSettingsPath,
-    '{\n  "theme": "dark",\n  "contextWindow": "256K",\n}\n',
-    'utf8'
-  );
+  fs.writeFileSync(cliSettingsPath, '{\n  "theme": "dark",\n  "contextWindow": "256K",\n}\n', 'utf8');
 
   const commonOpts = {
     targetPath: binPath,
@@ -208,16 +201,8 @@ test('R28-03A: applyUnlock 与 applyUnlockAsync 幂等提前返回时自动自�
   assert.equal(JSON.parse(fs.readFileSync(cliSettingsPath, 'utf8')).contextWindow, '512K');
 
   fs.writeFileSync(cfgPath, '{\n  "customKey": 1,\n  "contextWindow": "256K",\n}\n', 'utf8');
-  fs.writeFileSync(
-    cliSettingsPath,
-    '{\n  "theme": "dark",\n  "contextWindow": "128K",\n}\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    modeFilePath,
-    JSON.stringify({ mode: '256k', effectiveMode: 'default', limitTokens: null }),
-    'utf8'
-  );
+  fs.writeFileSync(cliSettingsPath, '{\n  "theme": "dark",\n  "contextWindow": "128K",\n}\n', 'utf8');
+  fs.writeFileSync(modeFilePath, JSON.stringify({ mode: '256k', effectiveMode: 'default', limitTokens: null }), 'utf8');
 
   const syncIdemFixed = applyUnlock({ ...commonOpts, mode: 'fixed', limitTokens: 512000 });
   assert.equal(syncIdemFixed.ok, true);
@@ -230,33 +215,19 @@ test('R28-03A: applyUnlock 与 applyUnlockAsync 幂等提前返回时自动自�
   assert.equal(JSON.parse(fs.readFileSync(modeFilePath, 'utf8')).limitTokens, 512000);
 
   fs.writeFileSync(cfgPath, '{\n  "contextWindow": "999K",\n}\n', 'utf8');
-  fs.writeFileSync(
-    modeFilePath,
-    JSON.stringify({ mode: '256k', effectiveMode: 'default' }),
-    'utf8'
-  );
+  fs.writeFileSync(modeFilePath, JSON.stringify({ mode: '256k', effectiveMode: 'default' }), 'utf8');
 
-  const asyncIdemFixed = await applyUnlockAsync({
-    ...commonOpts,
-    mode: 'fixed',
-    limitTokens: 512000
-  });
+  const asyncIdemFixed = await applyUnlockAsync({ ...commonOpts, mode: 'fixed', limitTokens: 512000 });
   assert.equal(asyncIdemFixed.ok, true);
   assert.equal(asyncIdemFixed.alreadyMatched, true);
-  assert.ok(
-    Array.isArray(asyncIdemFixed.syncedConfigs) && asyncIdemFixed.syncedConfigs.length >= 3
-  );
+  assert.ok(Array.isArray(asyncIdemFixed.syncedConfigs) && asyncIdemFixed.syncedConfigs.length >= 3);
   assert.equal(JSON.parse(fs.readFileSync(cfgPath, 'utf8')).contextWindow, '512K');
   assert.equal(JSON.parse(fs.readFileSync(modeFilePath, 'utf8')).limitTokens, 512000);
 
   const switchDyn = await applyUnlockAsync({ ...commonOpts, mode: 'dynamic' });
   assert.equal(switchDyn.ok, true);
   fs.writeFileSync(cfgPath, '{\n  "contextWindow": "512K",\n}\n', 'utf8');
-  fs.writeFileSync(
-    modeFilePath,
-    JSON.stringify({ mode: '512k', effectiveMode: 'fixed', limitTokens: 512000 }),
-    'utf8'
-  );
+  fs.writeFileSync(modeFilePath, JSON.stringify({ mode: '512k', effectiveMode: 'fixed', limitTokens: 512000 }), 'utf8');
 
   const asyncIdemDyn = await applyUnlockAsync({ ...commonOpts, mode: 'dynamic' });
   assert.equal(asyncIdemDyn.ok, true);
@@ -267,31 +238,20 @@ test('R28-03A: applyUnlock 与 applyUnlockAsync 幂等提前返回时自动自�
   const restored = restoreUnlock(commonOpts);
   assert.equal(restored.ok, true);
   fs.writeFileSync(cfgPath, '{\n  "contextWindow": "512K",\n}\n', 'utf8');
-  fs.writeFileSync(
-    modeFilePath,
-    JSON.stringify({ mode: '512k', effectiveMode: 'fixed', limitTokens: 512000 }),
-    'utf8'
-  );
+  fs.writeFileSync(modeFilePath, JSON.stringify({ mode: '512k', effectiveMode: 'fixed', limitTokens: 512000 }), 'utf8');
 
   const repeatRestoreSync = restoreUnlock(commonOpts);
   assert.equal(repeatRestoreSync.ok, true);
   assert.equal(repeatRestoreSync.alreadyRestored, true);
-  assert.ok(
-    Array.isArray(repeatRestoreSync.syncedConfigs) && repeatRestoreSync.syncedConfigs.length >= 3
-  );
+  assert.ok(Array.isArray(repeatRestoreSync.syncedConfigs) && repeatRestoreSync.syncedConfigs.length >= 3);
   assert.equal(JSON.parse(fs.readFileSync(cfgPath, 'utf8')).contextWindow, undefined);
-  assert.equal(
-    readExternalContextConfig({ homeDir, stateDir }).contextModeBridge.effectiveMode,
-    'default'
-  );
+  assert.equal(readExternalContextConfig({ homeDir, stateDir }).contextModeBridge.effectiveMode, 'default');
 
   fs.writeFileSync(cfgPath, '{\n  "contextWindow": "512K",\n}\n', 'utf8');
   const repeatRestoreAsync = await restoreUnlockAsync(commonOpts);
   assert.equal(repeatRestoreAsync.ok, true);
   assert.equal(repeatRestoreAsync.alreadyRestored, true);
-  assert.ok(
-    Array.isArray(repeatRestoreAsync.syncedConfigs) && repeatRestoreAsync.syncedConfigs.length >= 3
-  );
+  assert.ok(Array.isArray(repeatRestoreAsync.syncedConfigs) && repeatRestoreAsync.syncedConfigs.length >= 3);
   assert.equal(JSON.parse(fs.readFileSync(cfgPath, 'utf8')).contextWindow, undefined);
 });
 
@@ -387,18 +347,8 @@ test('R28-03C: synthesizeAnalysisStatus 路径缓存键仅在 win32/darwin 转�
   const sharedInput = {
     gate3a: { status: 'patched', mode: 'fixed', limit: 512000 },
     gate3b: { status: 'patched' },
-    proc: {
-      isRunning: true,
-      locked: false,
-      pid: 4321,
-      path: targetLower,
-      startTimeMs: procStartAfter
-    },
-    manifest: {
-      targetPath: targetLower,
-      patchedSha256: sha,
-      patchedAt: new Date(basePatchTime).toISOString()
-    },
+    proc: { isRunning: true, locked: false, pid: 4321, path: targetLower, startTimeMs: procStartAfter },
+    manifest: { targetPath: targetLower, patchedSha256: sha, patchedAt: new Date(basePatchTime).toISOString() },
     stats: { mtimeMs: basePatchTime },
     target: targetUpper,
     currentSha256: sha,
@@ -488,11 +438,7 @@ test('R28-04A: restoreReclaimedStorage 仅允许 committed/partial 还原，拒�
       ...manifestBase,
       manifestHash: buildCanonicalManifestHash(manifestBase)
     };
-    await fsp.writeFile(
-      path.join(txDir, 'manifest.json'),
-      JSON.stringify(manifest, null, 2),
-      'utf8'
-    );
+    await fsp.writeFile(path.join(txDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
   };
 
   const stagingTxId = 'tx_1735000001000_aaaa1111';
@@ -522,10 +468,7 @@ test('R28-04A: restoreReclaimedStorage 仅允许 committed/partial 还原，拒�
   assert.equal(await fsp.readFile(liveFilePath, 'utf8'), newerContent);
 
   const defaultList = await scanner.listReclaimTransactions();
-  assert.deepEqual(
-    defaultList.map((item) => item.txId),
-    [partialTxId]
-  );
+  assert.deepEqual(defaultList.map((item) => item.txId), [partialTxId]);
   assert.equal(defaultList[0].state, 'partial');
   assert.equal(defaultList[0].restorable, true);
   assert.equal(defaultList[0].uncommittedResidual, false);
@@ -555,11 +498,7 @@ test('R28-04B: gunzipAsync 启用 maxOutputLength 防护阻断异常膨胀压缩
   const cid = 'conv-gunzip-bomb-guard';
   const sessionDir = path.join(appDataDir, 'brain', cid);
   const targetFile = path.join(sessionDir, 'scratch', 'small.log');
-  await writeAgedFile(
-    targetFile,
-    'small-legit-payload-64-bytes-padded-0123456789012345678901234567',
-    expiredMtime
-  );
+  await writeAgedFile(targetFile, 'small-legit-payload-64-bytes-padded-0123456789012345678901234567', expiredMtime);
 
   const scanner = storageStats.createSessionStorageScanner({
     appDataDir,
@@ -592,10 +531,7 @@ test('R28-04B: gunzipAsync 启用 maxOutputLength 防护阻断异常膨胀压缩
   const txOversizeDir = path.join(vaultRoot, txIdOversize);
   await fsp.mkdir(path.join(txOversizeDir, 'blobs'), { recursive: true });
   const legitBuf = Buffer.alloc(2048, 0x41);
-  await fsp.writeFile(
-    path.join(txOversizeDir, 'blobs', 'blob_00001.gz'),
-    await gzipAsync(legitBuf)
-  );
+  await fsp.writeFile(path.join(txOversizeDir, 'blobs', 'blob_00001.gz'), await gzipAsync(legitBuf));
   const oversizeManifestBase = {
     version: 1,
     txId: txIdOversize,
@@ -605,35 +541,27 @@ test('R28-04B: gunzipAsync 启用 maxOutputLength 防护阻断异常膨胀压缩
     totalReclaimedBytes: legitBuf.length,
     fileCount: 1,
     policy: storageStats.normalizeReclaimPolicy({ nowMs }),
-    entries: [
-      {
-        index: 1,
-        conversationId: cid,
-        appDataDir,
-        sessionDir,
-        relPath: 'scratch/oversize.log',
-        originalPath: path.join(sessionDir, 'scratch', 'oversize.log'),
-        blobFile: 'blob_00001.gz',
-        size: legitBuf.length,
-        mtimeMs: expiredMtime,
-        tempKind: 'scratch',
-        sha256: sha256Hex(legitBuf)
-      }
-    ]
+    entries: [{
+      index: 1,
+      conversationId: cid,
+      appDataDir,
+      sessionDir,
+      relPath: 'scratch/oversize.log',
+      originalPath: path.join(sessionDir, 'scratch', 'oversize.log'),
+      blobFile: 'blob_00001.gz',
+      size: legitBuf.length,
+      mtimeMs: expiredMtime,
+      tempKind: 'scratch',
+      sha256: sha256Hex(legitBuf)
+    }]
   };
   await fsp.writeFile(
     path.join(txOversizeDir, 'manifest.json'),
-    JSON.stringify(
-      { ...oversizeManifestBase, manifestHash: buildCanonicalManifestHash(oversizeManifestBase) },
-      null,
-      2
-    ),
+    JSON.stringify({ ...oversizeManifestBase, manifestHash: buildCanonicalManifestHash(oversizeManifestBase) }, null, 2),
     'utf8'
   );
 
-  const capBlocked = await scanner.restoreReclaimedStorage(txIdOversize, {
-    maxRestoreBlobBytes: 1024
-  });
+  const capBlocked = await scanner.restoreReclaimedStorage(txIdOversize, { maxRestoreBlobBytes: 1024 });
   assert.equal(capBlocked.ok, false);
   assert.equal(capBlocked.errorCode, 'BLOB_DECOMPRESS_LIMIT_EXCEEDED');
 
@@ -652,29 +580,23 @@ test('R28-04B: gunzipAsync 启用 maxOutputLength 防护阻断异常膨胀压缩
     totalReclaimedBytes: 0,
     fileCount: 1,
     policy: storageStats.normalizeReclaimPolicy({ nowMs }),
-    entries: [
-      {
-        index: 1,
-        conversationId: cid,
-        appDataDir,
-        sessionDir,
-        relPath: 'scratch/empty.log',
-        originalPath: emptyTarget,
-        blobFile: 'blob_00001.gz',
-        size: 0,
-        mtimeMs: expiredMtime,
-        tempKind: 'scratch',
-        sha256: sha256Hex(emptyBuf)
-      }
-    ]
+    entries: [{
+      index: 1,
+      conversationId: cid,
+      appDataDir,
+      sessionDir,
+      relPath: 'scratch/empty.log',
+      originalPath: emptyTarget,
+      blobFile: 'blob_00001.gz',
+      size: 0,
+      mtimeMs: expiredMtime,
+      tempKind: 'scratch',
+      sha256: sha256Hex(emptyBuf)
+    }]
   };
   await fsp.writeFile(
     path.join(txEmptyDir, 'manifest.json'),
-    JSON.stringify(
-      { ...emptyManifestBase, manifestHash: buildCanonicalManifestHash(emptyManifestBase) },
-      null,
-      2
-    ),
+    JSON.stringify({ ...emptyManifestBase, manifestHash: buildCanonicalManifestHash(emptyManifestBase) }, null, 2),
     'utf8'
   );
 

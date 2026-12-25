@@ -19,34 +19,16 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
   let nextTimerId = 1;
 
   function makeClassList(el) {
-    const getSet = () =>
-      new Set(
-        String(el.className || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    const save = (set) => {
-      el.className = Array.from(set).join(' ');
-    };
+    const getSet = () => new Set(String(el.className || '').split(/\s+/).filter(Boolean));
+    const save = (set) => { el.className = Array.from(set).join(' '); };
     return {
-      add(...cls) {
-        const s = getSet();
-        cls.forEach((c) => c && s.add(c));
-        save(s);
-      },
-      remove(...cls) {
-        const s = getSet();
-        cls.forEach((c) => s.delete(c));
-        save(s);
-      },
-      contains(c) {
-        return getSet().has(c);
-      },
+      add(...cls) { const s = getSet(); cls.forEach((c) => c && s.add(c)); save(s); },
+      remove(...cls) { const s = getSet(); cls.forEach((c) => s.delete(c)); save(s); },
+      contains(c) { return getSet().has(c); },
       toggle(c, force) {
         const s = getSet();
         const next = force === undefined ? !s.has(c) : Boolean(force);
-        if (next) s.add(c);
-        else s.delete(c);
+        if (next) s.add(c); else s.delete(c);
         save(s);
         return next;
       }
@@ -72,7 +54,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
     let m;
     while ((m = attrRe.exec(rest)) !== null) {
       const k = m[1].trim();
-      const val = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+      const val = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
       const actual = el.getAttribute(k);
       if (val === undefined) {
         if (actual === null) return false;
@@ -89,10 +71,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
   }
 
   function matchesSelector(el, selector) {
-    const parts = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const tokens = part.split(/\s+/).filter(Boolean);
       if (tokens.length === 1) {
@@ -127,32 +106,18 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
       style: {},
       dataset: {},
       parentElement: null,
-      get parentNode() {
-        return this.parentElement;
-      },
-      get children() {
-        return children;
-      },
-      get childNodes() {
-        return children;
-      },
-      get childElementCount() {
-        return children.length;
-      },
-      get firstChild() {
-        return children[0] || null;
-      },
-      get firstElementChild() {
-        return children[0] || null;
-      },
-      get lastChild() {
-        return children[children.length - 1] || null;
-      },
+      get parentNode() { return this.parentElement; },
+      get children() { return children; },
+      get childNodes() { return children; },
+      get childElementCount() { return children.length; },
+      get firstChild() { return children[0] || null; },
+      get firstElementChild() { return children[0] || null; },
+      get lastChild() { return children[children.length - 1] || null; },
       get nextSibling() {
         if (!this.parentElement) return null;
         const arr = this.parentElement.children;
         const idx = arr.indexOf(this);
-        return idx >= 0 ? arr[idx + 1] || null : null;
+        return idx >= 0 ? (arr[idx + 1] || null) : null;
       },
       get previousSibling() {
         if (!this.parentElement) return null;
@@ -185,9 +150,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
           children.length = 0;
         }
       },
-      get innerHTML() {
-        return this._innerHTML || '';
-      },
+      get innerHTML() { return this._innerHTML || ''; },
       setAttribute(k, v) {
         const key = String(k);
         const val = String(v);
@@ -287,14 +250,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
         listeners.get(type)?.delete(fn);
       },
       dispatchEvent(ev) {
-        const evt = {
-          target: this,
-          currentTarget: this,
-          preventDefault() {},
-          stopPropagation() {},
-          stopImmediatePropagation() {},
-          ...ev
-        };
+        const evt = { target: this, currentTarget: this, preventDefault() { }, stopPropagation() { }, stopImmediatePropagation() { }, ...ev };
         for (const fn of Array.from(listeners.get(evt.type) || [])) fn(evt);
         return true;
       },
@@ -310,8 +266,8 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
   }
 
   class MockMutationObserver {
-    observe() {}
-    disconnect() {}
+    observe() { }
+    disconnect() { }
   }
 
   const parsedInitial = new URL(initialUrl);
@@ -371,11 +327,11 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
     requestAnimationFrame() {
       return nextRafId++;
     },
-    cancelAnimationFrame() {},
+    cancelAnimationFrame() { },
     setTimeout() {
       return nextTimerId++;
     },
-    clearTimeout() {},
+    clearTimeout() { },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
@@ -427,9 +383,7 @@ function createDomHarness(initialUrl = 'https://app.local/c/conv-only') {
     const link = createEl('a');
     link.setAttribute('href', `/c/${encodeURIComponent(sid)}`);
     let nativeLinkClicks = 0;
-    link.addEventListener('click', () => {
-      nativeLinkClicks += 1;
-    });
+    link.addEventListener('click', () => { nativeLinkClicks += 1; });
     const titleSpan = createEl('span');
     titleSpan.className = 'truncate';
     titleSpan.textContent = title || sid;
@@ -483,12 +437,7 @@ test('R24-08a: 2.43.1 双栏跳过 _new 占位与 data-focused="true" 聚焦槽�
 
   assert.equal(AGSidebarStatus.resolveActiveRouteSessionId(h.win, h.doc), 'pane-right-1');
 
-  const navRightTarget = AGSidebarStatus.resolveSplitPaneNavigationTarget(
-    h.win,
-    'pane-next',
-    null,
-    h.doc
-  );
+  const navRightTarget = AGSidebarStatus.resolveSplitPaneNavigationTarget(h.win, 'pane-next', null, h.doc);
   assert.equal(navRightTarget.inSplit, true);
   assert.equal(navRightTarget.cascadeParam, 'pane-left-1+pane-next');
   assert.equal(navRightTarget.url, '/c/pane-left-1+pane-next?focused=pane-next');
@@ -497,34 +446,19 @@ test('R24-08a: 2.43.1 双栏跳过 _new 占位与 data-focused="true" 聚焦槽�
   leftView.setAttribute('data-focused', 'true');
   rightView.setAttribute('data-focused', 'false');
   assert.equal(AGSidebarStatus.resolveActiveRouteSessionId(h.win, h.doc), 'pane-left-1');
-  const navPreserveNew = AGSidebarStatus.resolveSplitPaneNavigationTarget(
-    h.win,
-    'pane-other',
-    null,
-    h.doc
-  );
+  const navPreserveNew = AGSidebarStatus.resolveSplitPaneNavigationTarget(h.win, 'pane-other', null, h.doc);
   assert.equal(navPreserveNew.cascadeParam, 'pane-other+_new');
   assert.equal(navPreserveNew.url, '/c/pane-other+_new?focused=pane-other');
 
   leftView.setAttribute('data-focused', 'false');
   rightView.setAttribute('data-focused', 'true');
   assert.equal(AGSidebarStatus.resolveActiveRouteSessionId(h.win, h.doc), '');
-  const navFillNew = AGSidebarStatus.resolveSplitPaneNavigationTarget(
-    h.win,
-    'pane-other',
-    null,
-    h.doc
-  );
+  const navFillNew = AGSidebarStatus.resolveSplitPaneNavigationTarget(h.win, 'pane-other', null, h.doc);
   assert.equal(navFillNew.cascadeParam, 'pane-left-1+pane-other');
   assert.equal(navFillNew.url, '/c/pane-left-1+pane-other?focused=pane-other');
 
   rightView.setAttribute('data-focused', 'false');
-  const navFallbackNew = AGSidebarStatus.resolveSplitPaneNavigationTarget(
-    h.win,
-    'pane-filled',
-    null,
-    h.doc
-  );
+  const navFallbackNew = AGSidebarStatus.resolveSplitPaneNavigationTarget(h.win, 'pane-filled', null, h.doc);
   assert.equal(navFallbackNew.cascadeParam, 'pane-left-1+pane-filled');
   assert.equal(navFallbackNew.url, '/c/pane-left-1+pane-filled?focused=pane-filled');
 
@@ -611,39 +545,25 @@ test('R24-08b: 双栏模式下优先保留分栏路由跳转，严禁模拟点�
     }
   };
 
-  assert.equal(
-    AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-c', {
-      router: fakeRouter
-    }),
-    true
-  );
+  assert.equal(AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-c', { router: fakeRouter }), true);
   assert.equal(rowC.getNativeLinkClicks(), 0);
   assert.equal(routerCalls.length, 1);
   assert.equal(routerCalls[0].params.cascadeId, 'pane-a+pane-c');
   assert.deepEqual(routerCalls[0].search({ focused: 'pane-b' }), { focused: 'pane-c' });
 
-  assert.equal(
-    AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-c', null),
-    true
-  );
+  assert.equal(AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-c', null), true);
   assert.equal(rowC.getNativeLinkClicks(), 0);
   assert.equal(hSplit.win.location.pathname, '/c/pane-a+pane-c');
   assert.equal(hSplit.win.location.search, '?focused=pane-c');
 
   hSplit.applyUrlUpdate('/c/pane-a+_new?focused=pane-a');
-  assert.equal(
-    AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-b', null),
-    true
-  );
+  assert.equal(AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-b', null), true);
   assert.equal(rowB.getNativeLinkClicks(), 0);
   assert.equal(hSplit.win.location.pathname, '/c/pane-b+_new');
   assert.equal(hSplit.win.location.search, '?focused=pane-b');
 
   hSplit.applyUrlUpdate('/c/pane-a');
-  assert.equal(
-    AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-c', null),
-    true
-  );
+  assert.equal(AGSidebarStatus.navigateToConversation(hSplit.doc, hSplit.win, 'pane-c', null), true);
   assert.equal(rowC.getNativeLinkClicks(), 1);
 
   const hRecent = createDomHarness('https://app.local/c/pane-a+pane-b?focused=pane-b');
@@ -672,9 +592,8 @@ test('R24-08b: 双栏模式下优先保留分栏路由跳转，严禁模拟点�
       ]
     });
     recentCtrl.start();
-    const recentRowC = Array.from(hRecent.doc.querySelectorAll('[data-ag-recent-row="true"]')).find(
-      (r) => r.getAttribute('data-cascade-id') === 'pane-c'
-    );
+    const recentRowC = Array.from(hRecent.doc.querySelectorAll('[data-ag-recent-row="true"]'))
+      .find((r) => r.getAttribute('data-cascade-id') === 'pane-c');
     assert.ok(recentRowC);
     recentRowC.click();
     assert.equal(recNativeC.getNativeLinkClicks(), 0);
@@ -755,32 +674,20 @@ test('R24-08c: 修饰键松键与失焦徽标治愈严格收敛左侧边栏容�
 
   h.resetMetrics();
 
-  const ctrlReleaseEv = {
-    type: 'keyup',
-    key: 'Control',
-    code: 'ControlLeft',
-    ctrlKey: false,
-    metaKey: false
-  };
+  const ctrlReleaseEv = { type: 'keyup', key: 'Control', code: 'ControlLeft', ctrlKey: false, metaKey: false };
   h.win.dispatchEvent(ctrlReleaseEv);
   const mAfterCtrl = h.getMetrics();
   assert.equal(mAfterCtrl.getComputedStyleCalls, 0);
   assert.equal(
-    mAfterCtrl.docQsaCalls.filter(
-      (s) => s.includes('shortcut-badge') || s.includes('shortcut-keycap')
-    ).length,
+    mAfterCtrl.docQsaCalls.filter((s) => s.includes('shortcut-badge') || s.includes('shortcut-keycap')).length,
     0
   );
   assert.equal(
-    mAfterCtrl.scopedQsaCalls.filter(
-      (c) => c.root === sidebarWrap && c.selector.includes('shortcut-badge')
-    ).length,
+    mAfterCtrl.scopedQsaCalls.filter((c) => c.root === sidebarWrap && c.selector.includes('shortcut-badge')).length,
     1
   );
   assert.equal(
-    h.dispatchedWinEvents.filter(
-      (e) => e.type === 'keyup' && e.code === 'ControlLeft' && e !== ctrlReleaseEv
-    ).length,
+    h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft' && e !== ctrlReleaseEv).length,
     0
   );
 
@@ -790,15 +697,11 @@ test('R24-08c: 修饰键松键与失焦徽标治愈严格收敛左侧边栏容�
   const mAfterBlur = h.getMetrics();
   assert.equal(mAfterBlur.getComputedStyleCalls, 0);
   assert.equal(
-    mAfterBlur.docQsaCalls.filter(
-      (s) => s.includes('shortcut-badge') || s.includes('shortcut-keycap')
-    ).length,
+    mAfterBlur.docQsaCalls.filter((s) => s.includes('shortcut-badge') || s.includes('shortcut-keycap')).length,
     0
   );
   assert.equal(
-    mAfterBlur.scopedQsaCalls.filter(
-      (c) => c.root === sidebarWrap && c.selector.includes('shortcut-badge')
-    ).length,
+    mAfterBlur.scopedQsaCalls.filter((c) => c.root === sidebarWrap && c.selector.includes('shortcut-badge')).length,
     1
   );
 
@@ -815,25 +718,15 @@ test('R24-08c: 修饰键松键与失焦徽标治愈严格收敛左侧边栏容�
   }
 
   h.resetMetrics();
-  const realReleaseEv = {
-    type: 'keyup',
-    key: 'Control',
-    code: 'ControlRight',
-    ctrlKey: false,
-    metaKey: false
-  };
+  const realReleaseEv = { type: 'keyup', key: 'Control', code: 'ControlRight', ctrlKey: false, metaKey: false };
   h.win.dispatchEvent(realReleaseEv);
   const mAfterHeal = h.getMetrics();
   assert.equal(
-    mAfterHeal.docQsaCalls.filter(
-      (s) => s.includes('shortcut-badge') || s.includes('shortcut-keycap')
-    ).length,
+    mAfterHeal.docQsaCalls.filter((s) => s.includes('shortcut-badge') || s.includes('shortcut-keycap')).length,
     0
   );
   assert.equal(
-    mAfterHeal.scopedQsaCalls.filter(
-      (c) => c.root === sidebarWrap && c.selector.includes('shortcut-badge')
-    ).length,
+    mAfterHeal.scopedQsaCalls.filter((c) => c.root === sidebarWrap && c.selector.includes('shortcut-badge')).length,
     1
   );
   assert.equal(mAfterHeal.getComputedStyleCalls, 1);

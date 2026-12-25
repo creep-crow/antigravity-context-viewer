@@ -25,7 +25,10 @@ const {
   saveQuickEffort,
   inferSubagentSlot
 } = require('../lib/custom-models');
-const { createCloudCodeContextProxy, CHECKPOINTER_KEY } = require('../lib/cloudcode-proxy');
+const {
+  createCloudCodeContextProxy,
+  CHECKPOINTER_KEY
+} = require('../lib/cloudcode-proxy');
 
 function createMockSseRes() {
   const chunks = [];
@@ -120,11 +123,10 @@ test('R11-09a: mergeStreamUsage 单调非零合并防护 Claude message_delta �
   assert.equal(merged.output_tokens, 240);
   assert.equal(merged.input_tokens_details.cached_tokens, 800);
   assert.equal(merged.input_tokens_details.cache_creation_tokens, 200);
-  assert.equal({}.polluted, undefined);
+  assert.equal(({}).polluted, undefined);
 
   const { base } = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {
-    }
+    for await (const _ of req) { }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const frames = [
       {
@@ -188,14 +190,11 @@ test('R11-09a: mergeStreamUsage 单调非零合并防护 Claude message_delta �
 });
 
 test('R11-09b: usageOf 补齐非 Claude 协议 cache_creation_input_tokens 与嵌套缓存写字段归一化', () => {
-  const openRouterChat = usageOf(
-    {
-      prompt_tokens: 1000,
-      prompt_tokens_details: { cached_tokens: 600, cache_write_tokens: 200 },
-      completion_tokens: 50
-    },
-    false
-  );
+  const openRouterChat = usageOf({
+    prompt_tokens: 1000,
+    prompt_tokens_details: { cached_tokens: 600, cache_write_tokens: 200 },
+    completion_tokens: 50
+  }, false);
   assert.deepEqual(openRouterChat, {
     promptTokenCount: 1000,
     candidatesTokenCount: 50,
@@ -204,14 +203,11 @@ test('R11-09b: usageOf 补齐非 Claude 协议 cache_creation_input_tokens 与�
     cacheWriteTokens: 200
   });
 
-  const responsesDetails = usageOf(
-    {
-      input_tokens: 800,
-      input_tokens_details: { cached_tokens: 300, cache_creation_tokens: 150 },
-      output_tokens: 40
-    },
-    false
-  );
+  const responsesDetails = usageOf({
+    input_tokens: 800,
+    input_tokens_details: { cached_tokens: 300, cache_creation_tokens: 150 },
+    output_tokens: 40
+  }, false);
   assert.deepEqual(responsesDetails, {
     promptTokenCount: 800,
     candidatesTokenCount: 40,
@@ -220,15 +216,12 @@ test('R11-09b: usageOf 补齐非 Claude 协议 cache_creation_input_tokens 与�
     cacheWriteTokens: 150
   });
 
-  const relayAnthropicSplit = usageOf(
-    {
-      prompt_tokens: 100,
-      cache_read_input_tokens: 800,
-      cache_creation_input_tokens: 300,
-      completion_tokens: 50
-    },
-    false
-  );
+  const relayAnthropicSplit = usageOf({
+    prompt_tokens: 100,
+    cache_read_input_tokens: 800,
+    cache_creation_input_tokens: 300,
+    completion_tokens: 50
+  }, false);
   assert.deepEqual(relayAnthropicSplit, {
     promptTokenCount: 1200,
     candidatesTokenCount: 50,
@@ -237,14 +230,11 @@ test('R11-09b: usageOf 补齐非 Claude 协议 cache_creation_input_tokens 与�
     cacheWriteTokens: 300
   });
 
-  const uncountedCacheWrite = usageOf(
-    {
-      prompt_tokens: 100,
-      cache_creation_input_tokens: 400,
-      completion_tokens: 25
-    },
-    false
-  );
+  const uncountedCacheWrite = usageOf({
+    prompt_tokens: 100,
+    cache_creation_input_tokens: 400,
+    completion_tokens: 25
+  }, false);
   assert.deepEqual(uncountedCacheWrite, {
     promptTokenCount: 500,
     candidatesTokenCount: 25,
@@ -253,14 +243,11 @@ test('R11-09b: usageOf 补齐非 Claude 协议 cache_creation_input_tokens 与�
     cacheWriteTokens: 400
   });
 
-  const ephemeralBuckets = usageOf(
-    {
-      input_tokens: 50,
-      cache_creation: { ephemeral_5m_input_tokens: 250, ephemeral_1h_input_tokens: 150 },
-      output_tokens: 10
-    },
-    true
-  );
+  const ephemeralBuckets = usageOf({
+    input_tokens: 50,
+    cache_creation: { ephemeral_5m_input_tokens: 250, ephemeral_1h_input_tokens: 150 },
+    output_tokens: 10
+  }, true);
   assert.deepEqual(ephemeralBuckets, {
     promptTokenCount: 450,
     candidatesTokenCount: 10,
@@ -273,34 +260,27 @@ test('R11-09b: usageOf 补齐非 Claude 协议 cache_creation_input_tokens 与�
 test('R11-09c: 用户中途取消与流中断时 finally 兜底回调 onMeta 归账已产生用量', async (t) => {
   let mode = 'cancel';
   const { base } = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {
-    }
+    for await (const _ of req) { }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    res.write(
-      `data: ${JSON.stringify({
-        type: 'message_start',
-        message: {
-          model: 'claude-opus-4-6',
-          usage: {
-            input_tokens: 900,
-            cache_read_input_tokens: 300,
-            cache_creation_input_tokens: 100,
-            output_tokens: 1
-          }
+    res.write(`data: ${JSON.stringify({
+      type: 'message_start',
+      message: {
+        model: 'claude-opus-4-6',
+        usage: {
+          input_tokens: 900,
+          cache_read_input_tokens: 300,
+          cache_creation_input_tokens: 100,
+          output_tokens: 1
         }
-      })}\n\n`
-    );
-    res.write(
-      `data: ${JSON.stringify({ type: 'content_block_delta', delta: { text: 'partial-token' } })}\n\n`
-    );
+      }
+    })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { text: 'partial-token' } })}\n\n`);
     if (mode === 'truncated') {
       res.end();
       return;
     }
     if (mode === 'complete') {
-      res.write(
-        `data: ${JSON.stringify({ type: 'message_delta', usage: { output_tokens: 12 } })}\n\n`
-      );
+      res.write(`data: ${JSON.stringify({ type: 'message_delta', usage: { output_tokens: 12 } })}\n\n`);
       res.end(`data: ${JSON.stringify({ type: 'message_stop' })}\n\n`);
       return;
     }
@@ -308,45 +288,32 @@ test('R11-09c: 用户中途取消与流中断时 finally 兜底回调 onMeta 归
 
   const models = createModels({
     enabled: true,
-    providers: [
-      {
-        id: 'ant',
-        protocol: 'claude',
-        baseUrl: `${base}/v1`,
-        apiKey: 'sk-ant',
-        models: [{ id: 'claude-opus-4-6', slot: 1620 }]
-      }
-    ]
+    providers: [{
+      id: 'ant',
+      protocol: 'claude',
+      baseUrl: `${base}/v1`,
+      apiKey: 'sk-ant',
+      models: [{ id: 'claude-opus-4-6', slot: 1620 }]
+    }]
   });
 
   const makeRouteReq = () => {
-    const req = Readable.from([
-      Buffer.from(
-        JSON.stringify({
-          modelId: 2620,
-          request: { contents: [{ role: 'user', parts: [{ text: 'hello' }] }] }
-        })
-      )
-    ]);
+    const req = Readable.from([Buffer.from(JSON.stringify({
+      modelId: 2620,
+      request: { contents: [{ role: 'user', parts: [{ text: 'hello' }] }] }
+    }))]);
     req.headers = {};
     return req;
   };
 
   mode = 'cancel';
   const cancelRes = new PassThrough();
-  cancelRes.writeHead = () => {
-    cancelRes.headersSent = true;
-  };
+  cancelRes.writeHead = () => { cancelRes.headersSent = true; };
   cancelRes.once('data', () => {
     cancelRes.destroy();
   });
   await assert.rejects(
-    models.route(
-      makeRouteReq(),
-      cancelRes,
-      new URL('http://127.0.0.1/v1internal:streamGenerateContent?alt=sse'),
-      async () => false
-    ),
+    models.route(makeRouteReq(), cancelRes, new URL('http://127.0.0.1/v1internal:streamGenerateContent?alt=sse'), async () => false),
     { name: 'AbortError' }
   );
   const cancelledStatus = models.status()[0];
@@ -402,10 +369,7 @@ test('R11-09c: 用户中途取消与流中断时 finally 兜底回调 onMeta 归
     { keepaliveIntervalMs: 0 }
   );
   assert.equal(normalUsage.candidatesTokenCount, 12);
-  assert.equal(
-    normalMetaCalls.some((m) => m.partial === true),
-    false
-  );
+  assert.equal(normalMetaCalls.some((m) => m.partial === true), false);
 });
 
 test('R11-09d: events() 强制 16MB 单事件缓冲上限且不误杀跨事件总流量大于上限的正常长流', async () => {
@@ -417,39 +381,28 @@ test('R11-09d: events() 强制 16MB 单事件缓冲上限且不误杀跨事件�
   for (let i = 0; i < 17; i += 1) over16MbChunks.push(oneMbBlock);
   const oversizeStream = Readable.from(over16MbChunks);
   oversizeStream.headers = { 'content-type': 'text/event-stream' };
-  await assert.rejects(
-    async () => {
-      for await (const _ of events(oversizeStream)) {
-      }
-    },
-    (err) => err && err.code === 'SSE_EVENT_TOO_LARGE'
-  );
+  await assert.rejects(async () => {
+    for await (const _ of events(oversizeStream)) { }
+  }, (err) => err && err.code === 'SSE_EVENT_TOO_LARGE');
 
   const multiLineOver = Readable.from([
     Buffer.from(`data: ${'x'.repeat(600)}\n`),
     Buffer.from(`data: ${'y'.repeat(600)}\n\n`)
   ]);
   multiLineOver.headers = { 'content-type': 'text/event-stream' };
-  await assert.rejects(
-    async () => {
-      for await (const _ of events(multiLineOver, { maxEventBytes: 1024 })) {
-      }
-    },
-    (err) => err && err.code === 'SSE_EVENT_TOO_LARGE'
-  );
+  await assert.rejects(async () => {
+    for await (const _ of events(multiLineOver, { maxEventBytes: 1024 })) { }
+  }, (err) => err && err.code === 'SSE_EVENT_TOO_LARGE');
 
   const nonSseOver = Readable.from([Buffer.from(JSON.stringify({ big: 'z'.repeat(1200) }))]);
   nonSseOver.headers = { 'content-type': 'application/json' };
-  await assert.rejects(
-    async () => {
-      for await (const _ of events(nonSseOver, { maxEventBytes: 1024 })) {
-      }
-    },
-    (err) => err && err.code === 'SSE_EVENT_TOO_LARGE'
-  );
+  await assert.rejects(async () => {
+    for await (const _ of events(nonSseOver, { maxEventBytes: 1024 })) { }
+  }, (err) => err && err.code === 'SSE_EVENT_TOO_LARGE');
 
-  const manySmallFrames = Array.from({ length: 20 }, (_, i) =>
-    Buffer.from(`data: ${JSON.stringify({ idx: i, pad: 'p'.repeat(80) })}\n\n`)
+  const manySmallFrames = Array.from(
+    { length: 20 },
+    (_, i) => Buffer.from(`data: ${JSON.stringify({ idx: i, pad: 'p'.repeat(80) })}\n\n`)
   );
   const multiEventStream = Readable.from(manySmallFrames);
   multiEventStream.headers = { 'content-type': 'text/event-stream' };
@@ -463,25 +416,18 @@ test('R11-09d: events() 强制 16MB 单事件缓冲上限且不误杀跨事件�
 
 test('R11-09e: responses 终态提前 break 时若 upstream 未完结立即 destroy（含 keepAlive Agent）', async (t) => {
   let resolveUpstreamClosed;
-  const upstreamClosed = new Promise((r) => {
-    resolveUpstreamClosed = r;
-  });
+  const upstreamClosed = new Promise((r) => { resolveUpstreamClosed = r; });
 
   const { base } = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {
-    }
+    for await (const _ of req) { }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.socket?.setNoDelay(true);
     res.once('close', () => resolveUpstreamClosed(true));
-    res.write(
-      `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'done-early' })}\n\n`
-    );
-    res.write(
-      `data: ${JSON.stringify({
-        type: 'response.completed',
-        response: { usage: { input_tokens: 33, output_tokens: 11 } }
-      })}\n\n`
-    );
+    res.write(`data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'done-early' })}\n\n`);
+    res.write(`data: ${JSON.stringify({
+      type: 'response.completed',
+      response: { usage: { input_tokens: 33, output_tokens: 11 } }
+    })}\n\n`);
   });
 
   const keepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 4 });
@@ -517,8 +463,7 @@ test('R11-09e: responses 终态提前 break 时若 upstream 未完结立即 dest
 test('R11-09f: cloudcode-proxy 未发头透传脱敏 401/429 状态码与摘要，已发 Keepalive 200 头后写出标准 SSE error 帧并优雅 end', async (t) => {
   let mode = '401';
   const { base } = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {
-    }
+    for await (const _ of req) { }
     if (req.url.startsWith('/v1internal:')) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ models: {} }));
@@ -526,34 +471,28 @@ test('R11-09f: cloudcode-proxy 未发头透传脱敏 401/429 状态码与摘要�
     }
     if (mode === '401') {
       res.writeHead(401, { 'content-type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          error: {
-            message: 'Invalid API key sk-live-secret-99999 with Bearer tok-secret-abcdef123'
-          }
-        })
-      );
+      res.end(JSON.stringify({
+        error: {
+          message: 'Invalid API key sk-live-secret-99999 with Bearer tok-secret-abcdef123'
+        }
+      }));
       return;
     }
     if (mode === '429') {
       res.writeHead(429, { 'content-type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          error: { message: 'Rate limit exceeded for model gpt-5' }
-        })
-      );
+      res.end(JSON.stringify({
+        error: { message: 'Rate limit exceeded for model gpt-5' }
+      }));
       return;
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.flushHeaders();
     res.socket?.setNoDelay(true);
     await new Promise((r) => setTimeout(r, 85));
-    res.end(
-      `data: ${JSON.stringify({
-        type: 'response.failed',
-        error: { message: 'Backend overloaded for key sk-live-secret-99999' }
-      })}\n\n`
-    );
+    res.end(`data: ${JSON.stringify({
+      type: 'response.failed',
+      error: { message: 'Backend overloaded for key sk-live-secret-99999' }
+    })}\n\n`);
   });
 
   const prevEnv = process.env.AG_SSE_KEEPALIVE_MS;
@@ -563,15 +502,13 @@ test('R11-09f: cloudcode-proxy 未发头透传脱敏 401/429 状态码与摘要�
     upstreamUrl: base,
     customModels: {
       enabled: true,
-      providers: [
-        {
-          id: 'err_prov',
-          protocol: 'responses',
-          baseUrl: `${base}/v1`,
-          apiKey: 'sk-live-secret-99999',
-          models: [{ id: 'gpt-5', slot: 1621 }]
-        }
-      ]
+      providers: [{
+        id: 'err_prov',
+        protocol: 'responses',
+        baseUrl: `${base}/v1`,
+        apiKey: 'sk-live-secret-99999',
+        models: [{ id: 'gpt-5', slot: 1621 }]
+      }]
     }
   });
   t.after(async () => {
@@ -580,21 +517,15 @@ test('R11-09f: cloudcode-proxy 未发头透传脱敏 401/429 状态码与摘要�
     await proxy.stop({ restoreUpstream: false });
   });
 
-  const st = await proxy.applyConfig({
-    enabled: true,
-    overrides: {},
-    syncLs: false,
-    skipProbe: true
+  const st = await proxy.applyConfig({ enabled: true, overrides: {}, syncLs: false, skipProbe: true });
+  const sendReq = () => fetch(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      modelId: 2621,
+      request: { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }
+    })
   });
-  const sendReq = () =>
-    fetch(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        modelId: 2621,
-        request: { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }
-      })
-    });
 
   mode = '401';
   const resp401 = await sendReq();
@@ -637,32 +568,25 @@ test('R11-10a: saveQuickEffort 匹配主 slot 与 levelSlots 子档，分组模�
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
   const cfgFile = path.join(tmpDir, 'models.json');
 
-  saveConfig(
-    {
+  saveConfig({
+    enabled: true,
+    providers: [{
+      id: 'ds_grouped',
+      preset: 'deepseek',
+      protocol: 'deepseek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-ds-grouped',
       enabled: true,
-      providers: [
-        {
-          id: 'ds_grouped',
-          preset: 'deepseek',
-          protocol: 'deepseek',
-          baseUrl: 'https://api.deepseek.com/v1',
-          apiKey: 'sk-ds-grouped',
-          enabled: true,
-          models: [
-            {
-              id: 'deepseek-v4',
-              label: 'DeepSeek V4',
-              slot: 1610,
-              effort: 'high',
-              thinking: true,
-              levels: ['low', 'high']
-            }
-          ]
-        }
-      ]
-    },
-    cfgFile
-  );
+      models: [{
+        id: 'deepseek-v4',
+        label: 'DeepSeek V4',
+        slot: 1610,
+        effort: 'high',
+        thinking: true,
+        levels: ['low', 'high']
+      }]
+    }]
+  }, cfgFile);
 
   const initialDisk = readConfig(cfgFile);
   const lowSubSlot = initialDisk.providers[0].models[0].levelSlots.low;
@@ -740,34 +664,25 @@ test('R11-10b: inferSubagentSlot 识别 Antigravity 2.43.1 helium 与 m556~m559 
         pro: 'prov_a::pro-override-model'
       }
     },
-    providers: [
-      {
-        id: 'prov_a',
-        protocol: 'chat',
-        baseUrl: 'https://example.org/v1',
-        apiKey: 'sk-test',
-        models: [
-          { id: 'fallback-model', slot: 1630 },
-          { id: 'pro-override-model', slot: 1631 }
-        ]
-      }
-    ]
+    providers: [{
+      id: 'prov_a',
+      protocol: 'chat',
+      baseUrl: 'https://example.org/v1',
+      apiKey: 'sk-test',
+      models: [
+        { id: 'fallback-model', slot: 1630 },
+        { id: 'pro-override-model', slot: 1631 }
+      ]
+    }]
   });
 
   const url = new URL('http://127.0.0.1:9000/v1internal:streamGenerateContent?alt=sse');
-  for (const rawModel of [
-    'gemini-helium-high',
-    'MODEL_PLACEHOLDER_M556',
-    'MODEL_PLACEHOLDER_M559'
-  ]) {
-    const routed = cm.resolveSubagentTarget(
-      {
-        model: rawModel,
-        isSubagent: true,
-        request: { contents: [{ role: 'user', parts: [{ text: 'inspect' }] }] }
-      },
-      url
-    );
+  for (const rawModel of ['gemini-helium-high', 'MODEL_PLACEHOLDER_M556', 'MODEL_PLACEHOLDER_M559']) {
+    const routed = cm.resolveSubagentTarget({
+      model: rawModel,
+      isSubagent: true,
+      request: { contents: [{ role: 'user', parts: [{ text: 'inspect' }] }] }
+    }, url);
     assert.ok(routed);
     assert.equal(routed.meta.slot, 'pro');
     assert.equal(routed.model.id, 'pro-override-model');
@@ -777,24 +692,20 @@ test('R11-10b: inferSubagentSlot 识别 Antigravity 2.43.1 helium 与 m556~m559 
 test('R11-10c: rewrite 对 groupedModels.supportedThinkingLevels 去重并保持升序', () => {
   const cm = createModels({
     enabled: true,
-    providers: [
-      {
-        id: 'dedup_prov',
-        protocol: 'responses',
-        baseUrl: 'https://example.org/v1',
-        apiKey: 'sk-dedup',
-        models: [
-          {
-            id: 'gpt-5',
-            label: 'GPT-5',
-            slot: 1640,
-            effort: 'high',
-            levels: ['none', 'low', 'high'],
-            levelSlots: { none: 1641, low: 1642 }
-          }
-        ]
-      }
-    ]
+    providers: [{
+      id: 'dedup_prov',
+      protocol: 'responses',
+      baseUrl: 'https://example.org/v1',
+      apiKey: 'sk-dedup',
+      models: [{
+        id: 'gpt-5',
+        label: 'GPT-5',
+        slot: 1640,
+        effort: 'high',
+        levels: ['none', 'low', 'high'],
+        levelSlots: { none: 1641, low: 1642 }
+      }]
+    }]
   });
 
   const baseSlug = cm.select({ model: 'MODEL_PLACEHOLDER_M1640' }).family;
@@ -813,29 +724,24 @@ test('R11-10c: rewrite 对 groupedModels.supportedThinkingLevels 去重并保持
   });
 
   const rewritten = JSON.parse(cm.rewrite(upstreamPayload, false));
-  const suffixes = rewritten.groupedModels[baseSlug].supportedThinkingLevels.map(
-    (x) => x.thinkingSuffix
-  );
+  const suffixes = rewritten.groupedModels[baseSlug].supportedThinkingLevels.map((x) => x.thinkingSuffix);
   assert.deepEqual(suffixes, ['none', 'low', 'high']);
 });
 
 test('R11-10d: cloudcode-proxy 在 custom.rewrite 注入完成后统一补齐 CHECKPOINTER_KEY 动态上下文窗口扩容覆盖', async (t) => {
   const { base } = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {
-    }
+    for await (const _ of req) { }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        models: {
-          'gemini-helium-high': {
-            displayName: 'Gemini Helium (High)',
-            model: 'MODEL_PLACEHOLDER_M556',
-            maxTokens: 1000000,
-            maxOutputTokens: 65536
-          }
+    res.end(JSON.stringify({
+      models: {
+        'gemini-helium-high': {
+          displayName: 'Gemini Helium (High)',
+          model: 'MODEL_PLACEHOLDER_M556',
+          maxTokens: 1000000,
+          maxOutputTokens: 65536
         }
-      })
-    );
+      }
+    }));
   });
 
   const proxy = createCloudCodeContextProxy({
@@ -843,23 +749,19 @@ test('R11-10d: cloudcode-proxy 在 custom.rewrite 注入完成后统一补齐 CH
     upstreamUrl: base,
     customModels: {
       enabled: true,
-      providers: [
-        {
-          id: 'ctx_prov',
-          protocol: 'claude',
-          baseUrl: `${base}/v1`,
-          apiKey: 'sk-ctx',
-          models: [
-            {
-              id: 'claude-1m',
-              label: 'Claude 1M',
-              slot: 1645,
-              context: 1000000,
-              output: 128000
-            }
-          ]
-        }
-      ]
+      providers: [{
+        id: 'ctx_prov',
+        protocol: 'claude',
+        baseUrl: `${base}/v1`,
+        apiKey: 'sk-ctx',
+        models: [{
+          id: 'claude-1m',
+          label: 'Claude 1M',
+          slot: 1645,
+          context: 1000000,
+          output: 128000
+        }]
+      }]
     }
   });
   t.after(async () => {
@@ -889,8 +791,7 @@ test('R11-10d: cloudcode-proxy 在 custom.rewrite 注入完成后统一补齐 CH
     catalogDynamic.models[customSlug].modelExperiments.experiments[CHECKPOINTER_KEY].stringValue
   );
   const nativeCkDynamic = JSON.parse(
-    catalogDynamic.models['gemini-helium-high'].modelExperiments.experiments[CHECKPOINTER_KEY]
-      .stringValue
+    catalogDynamic.models['gemini-helium-high'].modelExperiments.experiments[CHECKPOINTER_KEY].stringValue
   );
   assert.equal(customCkDynamic.max_token_limit, '872000');
   assert.equal(nativeCkDynamic.max_token_limit, '934464');

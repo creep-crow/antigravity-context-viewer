@@ -89,9 +89,7 @@ function startLocalHttpServer(host, handler) {
     req.on('end', () => {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let jsonBody = null;
-      try {
-        jsonBody = JSON.parse(rawBody);
-      } catch {}
+      try { jsonBody = JSON.parse(rawBody); } catch { }
       const rec = {
         method: req.method,
         url: req.url,
@@ -174,11 +172,7 @@ test('R26-10B: tryHotInjectDetailed isolates homeDir config and handles truncate
   fs.mkdirSync(geminiCfgDir, { recursive: true });
   fs.mkdirSync(appDataDir, { recursive: true });
 
-  fs.writeFileSync(
-    path.join(stateDir, '.live-session.json'),
-    '{"port": 18888, "token": "half-written',
-    'utf8'
-  );
+  fs.writeFileSync(path.join(stateDir, '.live-session.json'), '{"port": 18888, "token": "half-written', 'utf8');
   fs.writeFileSync(
     path.join(geminiCfgDir, 'config.json'),
     JSON.stringify({ plugins: { 'context-viewer': { enabled: false } } }, null, 2),
@@ -193,22 +187,16 @@ test('R26-10B: tryHotInjectDetailed isolates homeDir config and handles truncate
     homeDir,
     appDataDir,
     bundleDir: REPO_ROOT,
-    targetPages: [
-      {
-        id: 'page-r2610-b',
-        url: 'http://127.0.0.1:54981/',
-        title: 'Antigravity',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/r2610'
-      }
-    ],
+    targetPages: [{
+      id: 'page-r2610-b',
+      url: 'http://127.0.0.1:54981/',
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/r2610'
+    }],
     _createCdpClient: async () => ({
       evaluate: async (expr) => {
         evaluated.push(expr);
-        return {
-          result: {
-            value: { rendererVersion: '1.1.53', backendSource: 'disk', backendVersion: '1.1.53' }
-          }
-        };
+        return { result: { value: { rendererVersion: '1.1.53', backendSource: 'disk', backendVersion: '1.1.53' } } };
       },
       evaluateValue: async () => false,
       call: async () => ({ identifier: 'script-1' }),
@@ -217,18 +205,11 @@ test('R26-10B: tryHotInjectDetailed isolates homeDir config and handles truncate
   });
 
   assert.equal(report.ok, true, `unexpected failure: ${JSON.stringify(report)}`);
-  const pluginStateExpr = evaluated.find((e) =>
-    e.startsWith('window.__AGContextMeterOfficialPluginState=')
-  );
+  const pluginStateExpr = evaluated.find((e) => e.startsWith('window.__AGContextMeterOfficialPluginState='));
   assert.ok(pluginStateExpr);
-  const injectedState = JSON.parse(
-    pluginStateExpr.slice('window.__AGContextMeterOfficialPluginState='.length)
-  );
+  const injectedState = JSON.parse(pluginStateExpr.slice('window.__AGContextMeterOfficialPluginState='.length));
   assert.equal(injectedState.enabled, false);
-  assert.equal(
-    path.resolve(injectedState.configPath),
-    path.resolve(path.join(geminiCfgDir, 'config.json'))
-  );
+  assert.equal(path.resolve(injectedState.configPath), path.resolve(path.join(geminiCfgDir, 'config.json')));
   assert.equal(fs.existsSync(path.join(stateDir, '.new-doc-script-ids.json')), true);
 });
 
@@ -254,33 +235,25 @@ test('R26-10C: restore forwards isolated stateDir, homeDir and pluginDir across 
   const targetKey = computeAsarTargetKey(targetAsar);
 
   const writeManifest = () => {
-    fs.writeFileSync(
-      path.join(stateDir, 'installation.json'),
-      JSON.stringify(
-        {
-          version: '2.43.1',
+    fs.writeFileSync(path.join(stateDir, 'installation.json'), JSON.stringify({
+      version: '2.43.1',
+      installed: targetAsar,
+      backup: backupAsar,
+      originalSha256: origSha,
+      patchedSha256: patchedSha,
+      backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } },
+      targets: {
+        [targetKey]: {
+          targetKey,
           installed: targetAsar,
+          version: '2.43.1',
           backup: backupAsar,
           originalSha256: origSha,
           patchedSha256: patchedSha,
-          backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } },
-          targets: {
-            [targetKey]: {
-              targetKey,
-              installed: targetAsar,
-              version: '2.43.1',
-              backup: backupAsar,
-              originalSha256: origSha,
-              patchedSha256: patchedSha,
-              backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } }
-            }
-          }
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+          backupsByVersion: { '2.43.1': { backup: backupAsar, sha256: origSha } }
+        }
+      }
+    }, null, 2), 'utf8');
   };
 
   writeManifest();
@@ -330,13 +303,11 @@ test('R26-10C: restore forwards isolated stateDir, homeDir and pluginDir across 
     skipPluginUnregistration: true,
     skipMacResign: true,
     hotDisposeOptions: {
-      targetPages: [
-        {
-          id: 'page-r2610-c',
-          url: 'http://127.0.0.1:54981/',
-          webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/c'
-        }
-      ],
+      targetPages: [{
+        id: 'page-r2610-c',
+        url: 'http://127.0.0.1:54981/',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/c'
+      }],
       _createCdpClient: async () => ({
         evaluate: async () => ({ result: { value: [] } }),
         call: async (method, params) => {
@@ -384,28 +355,20 @@ test('R26-10D: install preserves backupsByVersion when target path differs by Wi
   const legacySha = sha256File(legacyBackup);
   const flippedInstalledPath = flipWindowsDriveLetterCase(targetAsar).replace(/\\/g, '/');
 
-  fs.writeFileSync(
-    path.join(stateDir, 'installation.json'),
-    JSON.stringify(
-      {
-        meterVersion: '1.1.52',
-        version: '2.42.0',
-        installed: flippedInstalledPath,
+  fs.writeFileSync(path.join(stateDir, 'installation.json'), JSON.stringify({
+    meterVersion: '1.1.52',
+    version: '2.42.0',
+    installed: flippedInstalledPath,
+    backup: legacyBackup,
+    originalSha256: legacySha,
+    backupsByVersion: {
+      '2.42.0': {
         backup: legacyBackup,
-        originalSha256: legacySha,
-        backupsByVersion: {
-          '2.42.0': {
-            backup: legacyBackup,
-            sha256: legacySha,
-            recordedAt: '2026-12-01T00:00:00.000Z'
-          }
-        }
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+        sha256: legacySha,
+        recordedAt: '2026-12-01T00:00:00.000Z'
+      }
+    }
+  }, null, 2), 'utf8');
 
   const res = await installMod.install({
     path: targetAsar,
@@ -432,15 +395,13 @@ test('R26-10E: postLiveHttpJson and probeBlocked resolve IPv6 [::1] loopback hos
 
   const localSrv = await startLocalHttpServer('127.0.0.1', (rec, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        ok: true,
-        backendVersion: '1.1.53',
-        receivedOrigin: rec.headers.origin || null,
-        receivedHost: rec.headers.host || null,
-        route: rec.url
-      })
-    );
+    res.end(JSON.stringify({
+      ok: true,
+      backendVersion: '1.1.53',
+      receivedOrigin: rec.headers.origin || null,
+      receivedHost: rec.headers.host || null,
+      route: rec.url
+    }));
   });
   t.after(() => localSrv.close());
 
@@ -521,20 +482,14 @@ test('R26-10E: postLiveHttpJson and probeBlocked resolve IPv6 [::1] loopback hos
       backendSource: 'live-host'
     },
     liveVerified: true,
-    targetPages: [
-      {
-        id: 'page-ipv6',
-        url: `${ipv6Origin}/`,
-        title: 'Antigravity',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/ipv6'
-      }
-    ],
+    targetPages: [{
+      id: 'page-ipv6',
+      url: `${ipv6Origin}/`,
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/ipv6'
+    }],
     _createCdpClient: async () => ({
-      evaluate: async () => ({
-        result: {
-          value: { rendererVersion: '1.1.53', backendSource: 'live-host', backendVersion: '1.1.53' }
-        }
-      }),
+      evaluate: async () => ({ result: { value: { rendererVersion: '1.1.53', backendSource: 'live-host', backendVersion: '1.1.53' } } }),
       evaluateValue: async (expr) => {
         probeExprs.push(expr);
         return false;
@@ -572,94 +527,70 @@ test('R26-11A: sendWebhookNotification hashes raw email before masking so same-p
   };
   const nowMs = 1766000000000;
 
-  const q1 = await webhook.sendWebhookNotification(
-    cfg,
-    {
-      event: 'quota_low',
-      fromAccount: 'elvis.alpha@gmail.com',
-      poolKey: 'shared_gemini_main:5h',
-      poolLabel: 'Gemini 5H',
-      remainingPct: 8,
-      nowMs
-    },
-    { maxRetries: 0 }
-  );
+  const q1 = await webhook.sendWebhookNotification(cfg, {
+    event: 'quota_low',
+    fromAccount: 'elvis.alpha@gmail.com',
+    poolKey: 'shared_gemini_main:5h',
+    poolLabel: 'Gemini 5H',
+    remainingPct: 8,
+    nowMs
+  }, { maxRetries: 0 });
   assert.equal(q1.ok, true);
   assert.equal(q1.skipped, false);
 
-  const q2 = await webhook.sendWebhookNotification(
-    cfg,
-    {
-      event: 'quota_low',
-      fromAccount: 'elvis.beta@gmail.com',
-      poolKey: 'shared_gemini_main:5h',
-      poolLabel: 'Gemini 5H',
-      remainingPct: 8,
-      nowMs: nowMs + 1000
-    },
-    { maxRetries: 0 }
-  );
+  const q2 = await webhook.sendWebhookNotification(cfg, {
+    event: 'quota_low',
+    fromAccount: 'elvis.beta@gmail.com',
+    poolKey: 'shared_gemini_main:5h',
+    poolLabel: 'Gemini 5H',
+    remainingPct: 8,
+    nowMs: nowMs + 1000
+  }, { maxRetries: 0 });
   assert.equal(q2.ok, true);
   assert.equal(q2.skipped, false);
 
-  const q1Repeat = await webhook.sendWebhookNotification(
-    cfg,
-    {
-      event: 'quota_low',
-      fromAccount: 'ELVIS.ALPHA@gmail.com',
-      poolKey: 'shared_gemini_main:5h',
-      poolLabel: 'Gemini 5H',
-      remainingPct: 8,
-      nowMs: nowMs + 2000
-    },
-    { maxRetries: 0 }
-  );
+  const q1Repeat = await webhook.sendWebhookNotification(cfg, {
+    event: 'quota_low',
+    fromAccount: 'ELVIS.ALPHA@gmail.com',
+    poolKey: 'shared_gemini_main:5h',
+    poolLabel: 'Gemini 5H',
+    remainingPct: 8,
+    nowMs: nowMs + 2000
+  }, { maxRetries: 0 });
   assert.equal(q1Repeat.ok, true);
   assert.equal(q1Repeat.skipped, true);
   assert.equal(q1Repeat.reason, 'quota_low_cooldown');
 
-  const sf1 = await webhook.sendWebhookNotification(
-    cfg,
-    {
-      event: 'switch_failed',
-      fromAccount: 'elvis.alpha@gmail.com',
-      poolKey: 'shared_3p_pool:5h',
-      poolLabel: 'Claude 5H',
-      reason: 'quota_exhausted',
-      nowMs: nowMs + 3000
-    },
-    { maxRetries: 0 }
-  );
+  const sf1 = await webhook.sendWebhookNotification(cfg, {
+    event: 'switch_failed',
+    fromAccount: 'elvis.alpha@gmail.com',
+    poolKey: 'shared_3p_pool:5h',
+    poolLabel: 'Claude 5H',
+    reason: 'quota_exhausted',
+    nowMs: nowMs + 3000
+  }, { maxRetries: 0 });
   assert.equal(sf1.ok, true);
   assert.equal(sf1.skipped, false);
 
-  const sf2 = await webhook.sendWebhookNotification(
-    cfg,
-    {
-      event: 'switch_failed',
-      fromAccount: 'elvis.beta@gmail.com',
-      poolKey: 'shared_3p_pool:5h',
-      poolLabel: 'Claude 5H',
-      reason: 'quota_exhausted',
-      nowMs: nowMs + 3500
-    },
-    { maxRetries: 0 }
-  );
+  const sf2 = await webhook.sendWebhookNotification(cfg, {
+    event: 'switch_failed',
+    fromAccount: 'elvis.beta@gmail.com',
+    poolKey: 'shared_3p_pool:5h',
+    poolLabel: 'Claude 5H',
+    reason: 'quota_exhausted',
+    nowMs: nowMs + 3500
+  }, { maxRetries: 0 });
   assert.equal(sf2.ok, true);
   assert.equal(sf2.skipped, false);
 
-  const sf1Dup = await webhook.sendWebhookNotification(
-    cfg,
-    {
-      event: 'switch_failed',
-      fromAccount: 'elvis.alpha@gmail.com',
-      poolKey: 'shared_3p_pool:5h',
-      poolLabel: 'Claude 5H',
-      reason: 'quota_exhausted',
-      nowMs: nowMs + 4000
-    },
-    { maxRetries: 0 }
-  );
+  const sf1Dup = await webhook.sendWebhookNotification(cfg, {
+    event: 'switch_failed',
+    fromAccount: 'elvis.alpha@gmail.com',
+    poolKey: 'shared_3p_pool:5h',
+    poolLabel: 'Claude 5H',
+    reason: 'quota_exhausted',
+    nowMs: nowMs + 4000
+  }, { maxRetries: 0 });
   assert.equal(sf1Dup.ok, true);
   assert.equal(sf1Dup.skipped, true);
   assert.equal(sf1Dup.reason, 'alert_deduped');
@@ -750,86 +681,62 @@ test('R26-11B: buildWebhookAlertDedupeKey and sendWebhookNotification separate q
   };
 
   const [wecomResA, wecomResB] = await Promise.all([
-    webhook.sendWebhookNotification(
-      {
-        enabled: true,
-        provider: 'wecom',
-        url: `${srv.baseUrl}/cgi-bin/webhook/send?key=group-A-secret`,
-        events: { switchFailed: true }
-      },
-      ev,
-      { maxRetries: 0 }
-    ),
-    webhook.sendWebhookNotification(
-      {
-        enabled: true,
-        provider: 'wecom',
-        url: `${srv.baseUrl}/cgi-bin/webhook/send?key=group-B-secret`,
-        events: { switchFailed: true }
-      },
-      ev,
-      { maxRetries: 0 }
-    )
+    webhook.sendWebhookNotification({
+      enabled: true,
+      provider: 'wecom',
+      url: `${srv.baseUrl}/cgi-bin/webhook/send?key=group-A-secret`,
+      events: { switchFailed: true }
+    }, ev, { maxRetries: 0 }),
+    webhook.sendWebhookNotification({
+      enabled: true,
+      provider: 'wecom',
+      url: `${srv.baseUrl}/cgi-bin/webhook/send?key=group-B-secret`,
+      events: { switchFailed: true }
+    }, ev, { maxRetries: 0 })
   ]);
   assert.equal(wecomResA.ok, true);
   assert.equal(wecomResA.skipped, false);
   assert.equal(wecomResB.ok, true);
   assert.equal(wecomResB.skipped, false);
 
-  const wecomDupA = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'wecom',
-      url: `${srv.baseUrl}/cgi-bin/webhook/send?key=group-A-secret`,
-      events: { switchFailed: true }
-    },
-    { ...ev, nowMs: nowMs + 1000 },
-    { maxRetries: 0 }
-  );
+  const wecomDupA = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'wecom',
+    url: `${srv.baseUrl}/cgi-bin/webhook/send?key=group-A-secret`,
+    events: { switchFailed: true }
+  }, { ...ev, nowMs: nowMs + 1000 }, { maxRetries: 0 });
   assert.equal(wecomDupA.ok, true);
   assert.equal(wecomDupA.skipped, true);
   assert.equal(wecomDupA.reason, 'alert_deduped');
 
   const [tgResA, tgResB] = await Promise.all([
-    webhook.sendWebhookNotification(
-      {
-        enabled: true,
-        provider: 'telegram',
-        url: `${srv.baseUrl}/bot999:SECRET/sendMessage`,
-        telegramChatId: '-100111111',
-        events: { switchFailed: true }
-      },
-      ev,
-      { maxRetries: 0 }
-    ),
-    webhook.sendWebhookNotification(
-      {
-        enabled: true,
-        provider: 'telegram',
-        url: `${srv.baseUrl}/bot999:SECRET/sendMessage`,
-        telegramChatId: '-100222222',
-        events: { switchFailed: true }
-      },
-      ev,
-      { maxRetries: 0 }
-    )
+    webhook.sendWebhookNotification({
+      enabled: true,
+      provider: 'telegram',
+      url: `${srv.baseUrl}/bot999:SECRET/sendMessage`,
+      telegramChatId: '-100111111',
+      events: { switchFailed: true }
+    }, ev, { maxRetries: 0 }),
+    webhook.sendWebhookNotification({
+      enabled: true,
+      provider: 'telegram',
+      url: `${srv.baseUrl}/bot999:SECRET/sendMessage`,
+      telegramChatId: '-100222222',
+      events: { switchFailed: true }
+    }, ev, { maxRetries: 0 })
   ]);
   assert.equal(tgResA.ok, true);
   assert.equal(tgResA.skipped, false);
   assert.equal(tgResB.ok, true);
   assert.equal(tgResB.skipped, false);
 
-  const tgDupB = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'telegram',
-      url: `${srv.baseUrl}/bot999:SECRET/sendMessage`,
-      telegramChatId: '-100222222',
-      events: { switchFailed: true }
-    },
-    { ...ev, nowMs: nowMs + 1500 },
-    { maxRetries: 0 }
-  );
+  const tgDupB = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'telegram',
+    url: `${srv.baseUrl}/bot999:SECRET/sendMessage`,
+    telegramChatId: '-100222222',
+    events: { switchFailed: true }
+  }, { ...ev, nowMs: nowMs + 1500 }, { maxRetries: 0 });
   assert.equal(tgDupB.ok, true);
   assert.equal(tgDupB.skipped, true);
   assert.equal(tgDupB.reason, 'alert_deduped');

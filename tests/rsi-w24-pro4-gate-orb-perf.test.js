@@ -30,9 +30,7 @@ function createPluginGateStreamHarness() {
       parentNode: null,
       parentElement: null,
       textContent: '',
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
@@ -110,7 +108,7 @@ function createPluginGateStreamHarness() {
   function findById(node, id) {
     if (!node) return null;
     if (node.id === id) return node;
-    for (const ch of node.children || []) {
+    for (const ch of (node.children || [])) {
       const hit = findById(ch, id);
       if (hit) return hit;
     }
@@ -224,20 +222,14 @@ function createOrbPerfHarness(opts = {}) {
   }
 
   function addTracked(map, type, fn, captureOrOpts) {
-    const capture =
-      typeof captureOrOpts === 'boolean'
-        ? captureOrOpts
-        : Boolean(captureOrOpts && captureOrOpts.capture);
+    const capture = typeof captureOrOpts === 'boolean' ? captureOrOpts : Boolean(captureOrOpts && captureOrOpts.capture);
     const k = keyOf(type, capture);
     if (!map.has(k)) map.set(k, new Set());
     map.get(k).add(fn);
   }
 
   function removeTracked(map, type, fn, captureOrOpts) {
-    const capture =
-      typeof captureOrOpts === 'boolean'
-        ? captureOrOpts
-        : Boolean(captureOrOpts && captureOrOpts.capture);
+    const capture = typeof captureOrOpts === 'boolean' ? captureOrOpts : Boolean(captureOrOpts && captureOrOpts.capture);
     const k = keyOf(type, capture);
     map.get(k)?.delete(fn);
   }
@@ -264,17 +256,13 @@ function createOrbPerfHarness(opts = {}) {
       const actual = el.getAttribute(attrM[1]);
       if (!attrM[2]) return actual !== null;
       if (attrM[2] === '=') return actual === attrM[3];
-      if (attrM[2] === '*=')
-        return actual !== null && actual.toLowerCase().includes(attrM[3].toLowerCase());
+      if (attrM[2] === '*=') return actual !== null && actual.toLowerCase().includes(attrM[3].toLowerCase());
     }
     return false;
   }
 
   function matchAny(el, sel) {
-    const parts = String(sel || '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
+    const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
     for (let i = 0; i < parts.length; i += 1) {
       if (matchSingle(el, parts[i])) return true;
     }
@@ -309,41 +297,26 @@ function createOrbPerfHarness(opts = {}) {
         backgroundColor: ''
       };
       this.classList = {
-        add: (...items) => {
-          for (const c of items) if (c) this._classes.add(String(c));
-        },
-        remove: (...items) => {
-          for (const c of items) this._classes.delete(String(c));
-        },
+        add: (...items) => { for (const c of items) if (c) this._classes.add(String(c)); },
+        remove: (...items) => { for (const c of items) this._classes.delete(String(c)); },
         contains: (c) => this._classes.has(String(c))
       };
     }
-    get id() {
-      return this._id;
-    }
+    get id() { return this._id; }
     set id(v) {
       this._id = String(v || '');
       if (this._id) this._attrs.set('id', this._id);
       else this._attrs.delete('id');
     }
-    get className() {
-      return Array.from(this._classes).join(' ');
-    }
+    get className() { return Array.from(this._classes).join(' '); }
     set className(v) {
-      this._classes = new Set(
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean));
     }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    get firstElementChild() { return this.children[0] || null; }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body)
-          return true;
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body) return true;
         cur = cur.parentNode || cur.parentElement || null;
       }
       return false;
@@ -392,9 +365,7 @@ function createOrbPerfHarness(opts = {}) {
       counters.getBoundingClientRect += 1;
       return { ...this._rect };
     }
-    matches(sel) {
-      return matchAny(this, sel);
-    }
+    matches(sel) { return matchAny(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -417,12 +388,8 @@ function createOrbPerfHarness(opts = {}) {
         target: rawEv?.target || this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       for (const fn of Array.from(this._listeners.get(keyOf(ev.type, true)) || [])) fn(ev);
@@ -434,7 +401,7 @@ function createOrbPerfHarness(opts = {}) {
   function walkTree(root, pred, stopOnFirst) {
     const out = [];
     const walk = (node) => {
-      for (const ch of node.children || []) {
+      for (const ch of (node.children || [])) {
         if (pred(ch)) {
           out.push(ch);
           if (stopOnFirst) return true;
@@ -448,18 +415,10 @@ function createOrbPerfHarness(opts = {}) {
   }
 
   const doc = {
-    get visibilityState() {
-      return visibilityState;
-    },
-    set visibilityState(v) {
-      visibilityState = v;
-    },
-    get hidden() {
-      return visibilityState === 'hidden';
-    },
-    createElement(tag) {
-      return new MockElement(tag, doc);
-    },
+    get visibilityState() { return visibilityState; },
+    set visibilityState(v) { visibilityState = v; },
+    get hidden() { return visibilityState === 'hidden'; },
+    createElement(tag) { return new MockElement(tag, doc); },
     getElementById(id) {
       counters.getElementById += 1;
       return walkTree(doc.body, (n) => n.id === id, true)[0] || null;
@@ -476,23 +435,15 @@ function createOrbPerfHarness(opts = {}) {
       counters.querySelectorAll += 1;
       return walkTree(doc.body, (n) => n.matches(sel), false);
     },
-    addEventListener(type, fn, optsOrCapture) {
-      addTracked(docListeners, type, fn, optsOrCapture);
-    },
-    removeEventListener(type, fn, optsOrCapture) {
-      removeTracked(docListeners, type, fn, optsOrCapture);
-    },
+    addEventListener(type, fn, optsOrCapture) { addTracked(docListeners, type, fn, optsOrCapture); },
+    removeEventListener(type, fn, optsOrCapture) { removeTracked(docListeners, type, fn, optsOrCapture); },
     dispatchEvent(rawEv) {
       const ev = {
         type: rawEv?.type || 'event',
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       for (const fn of Array.from(docListeners.get(keyOf(ev.type, true)) || [])) fn(ev);
@@ -505,40 +456,24 @@ function createOrbPerfHarness(opts = {}) {
   doc.documentElement.appendChild(doc.body);
 
   const win = {
-    get innerWidth() {
-      return viewportW;
-    },
-    get innerHeight() {
-      return viewportH;
-    },
+    get innerWidth() { return viewportW; },
+    get innerHeight() { return viewportH; },
     requestAnimationFrame(cb) {
       const id = ++rafSeq;
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
-    matchMedia() {
-      return { matches: false, addEventListener() {}, removeEventListener() {} };
-    },
-    addEventListener(type, fn, optsOrCapture) {
-      addTracked(winListeners, type, fn, optsOrCapture);
-    },
-    removeEventListener(type, fn, optsOrCapture) {
-      removeTracked(winListeners, type, fn, optsOrCapture);
-    },
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    matchMedia() { return { matches: false, addEventListener() {}, removeEventListener() {} }; },
+    addEventListener(type, fn, optsOrCapture) { addTracked(winListeners, type, fn, optsOrCapture); },
+    removeEventListener(type, fn, optsOrCapture) { removeTracked(winListeners, type, fn, optsOrCapture); },
     dispatchEvent(rawEv) {
       const ev = {
         type: rawEv?.type || 'event',
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...rawEv
       };
       for (const fn of Array.from(winListeners.get(keyOf(ev.type, true)) || [])) fn(ev);
@@ -614,8 +549,8 @@ test('R24-05 1/2: plugin-gate 常态启用模式采用根属性精准观察，�
 
   try {
     for (let i = 0; i < 500; i += 1) {
-      const target = i % 3 === 0 ? codeBlock : i % 3 === 1 ? turnWrap : convView;
-      const tokenNode = i % 2 === 0 ? h.createEl('span') : h.createTextNode(`tok-${i}`, target);
+      const target = (i % 3 === 0) ? codeBlock : ((i % 3 === 1) ? turnWrap : convView);
+      const tokenNode = (i % 2 === 0) ? h.createEl('span') : h.createTextNode(`tok-${i}`, target);
       if (tokenNode.nodeType === 1) {
         tokenNode.textContent = `tok-${i}`;
         target.appendChild(tokenNode);
@@ -632,10 +567,7 @@ test('R24-05 1/2: plugin-gate 常态启用模式采用根属性精准观察，�
     assert.equal(gate.getStatus().resumeFlushCount, statusBefore.resumeFlushCount);
     assert.equal(gate.getStatus().domSyncCount, statusBefore.domSyncCount);
     assert.equal(gate.getStatus().domSyncSkippedCount, statusBefore.domSyncSkippedCount);
-    assert.ok(
-      h.getStats().getAttrCalls < 20,
-      `缓存命中后不得反复回溯父链，实际 getAttrCalls=${h.getStats().getAttrCalls}`
-    );
+    assert.ok(h.getStats().getAttrCalls < 20, `缓存命中后不得反复回溯父链，实际 getAttrCalls=${h.getStats().getAttrCalls}`);
   } finally {
     Array.prototype.sort = origSort;
   }
@@ -661,12 +593,8 @@ test('R24-05 2/2: plugin-gate 根属性被篡改时单帧自愈，且总开关�
 
   gate.register('core-ui', {
     order: 10,
-    mount() {
-      mountCalls += 1;
-    },
-    dispose() {
-      disposeCalls += 1;
-    }
+    mount() { mountCalls += 1; },
+    dispose() { disposeCalls += 1; }
   });
 
   const obs = h.createdObservers[0];
@@ -745,109 +673,41 @@ test('R24-07 1/3: 悬浮球空闲期 window 拖拽与按键监听严格归 0，�
   assertZeroDragWindowListeners('attach 后空闲态');
   assert.equal(env.countWinListeners('resize'), 1);
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 1,
-    clientX: 620,
-    clientY: 420,
-    timeStamp: 10
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 620, clientY: 420, timeStamp: 10 });
   assert.equal(env.countWinListeners('pointermove'), 1);
   assert.equal(env.countWinListeners('pointerup'), 1);
   assert.equal(env.countWinListeners('pointercancel'), 1);
   assert.equal(env.countWinListeners('blur'), 1);
   assert.equal(env.countWinListeners('keydown', true), 1);
 
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 1,
-    buttons: 1,
-    clientX: 540,
-    clientY: 360,
-    timeStamp: 30
-  });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 1, buttons: 1, clientX: 540, clientY: 360, timeStamp: 30 });
   env.flushRaf();
-  env.win.dispatchEvent({
-    type: 'pointerup',
-    pointerId: 1,
-    clientX: 540,
-    clientY: 360,
-    timeStamp: 50
-  });
+  env.win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 540, clientY: 360, timeStamp: 50 });
   assertZeroDragWindowListeners('pointerup 结束拖拽后');
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 2,
-    clientX: 540,
-    clientY: 360,
-    timeStamp: 80
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 2, clientX: 540, clientY: 360, timeStamp: 80 });
   assert.equal(env.countWinListeners('pointermove'), 1);
   env.win.dispatchEvent({ type: 'pointercancel', pointerId: 2 });
   assertZeroDragWindowListeners('pointercancel 取消后');
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 3,
-    clientX: 540,
-    clientY: 360,
-    timeStamp: 120
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 3, clientX: 540, clientY: 360, timeStamp: 120 });
   assert.equal(env.countWinListeners('blur'), 1);
   env.win.dispatchEvent({ type: 'blur' });
   assertZeroDragWindowListeners('window blur 取消后');
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 4,
-    clientX: 540,
-    clientY: 360,
-    timeStamp: 160
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 4, clientX: 540, clientY: 360, timeStamp: 160 });
   orb.dispatchEvent({ type: 'lostpointercapture', pointerId: 4 });
   assertZeroDragWindowListeners('lostpointercapture 后');
 
   for (let i = 0; i < 30; i += 1) {
-    orb.dispatchEvent({
-      type: 'pointerdown',
-      button: 0,
-      pointerId: 100 + i,
-      clientX: 540,
-      clientY: 360,
-      timeStamp: 200 + i * 20
-    });
-    env.win.dispatchEvent({
-      type: 'pointermove',
-      pointerId: 100 + i,
-      buttons: 1,
-      clientX: 560,
-      clientY: 380,
-      timeStamp: 205 + i * 20
-    });
+    orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 100 + i, clientX: 540, clientY: 360, timeStamp: 200 + i * 20 });
+    env.win.dispatchEvent({ type: 'pointermove', pointerId: 100 + i, buttons: 1, clientX: 560, clientY: 380, timeStamp: 205 + i * 20 });
     env.flushRaf();
-    env.win.dispatchEvent({
-      type: 'pointerup',
-      pointerId: 100 + i,
-      clientX: 560,
-      clientY: 380,
-      timeStamp: 210 + i * 20
-    });
+    env.win.dispatchEvent({ type: 'pointerup', pointerId: 100 + i, clientX: 560, clientY: 380, timeStamp: 210 + i * 20 });
   }
   assertZeroDragWindowListeners('30 轮拖拽循环后');
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 999,
-    clientX: 560,
-    clientY: 380,
-    timeStamp: 900
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 999, clientX: 560, clientY: 380, timeStamp: 900 });
   assert.equal(env.countWinListeners('keydown', true), 1);
   ctrl.detach();
   assertZeroDragWindowListeners('detach 后');
@@ -871,22 +731,8 @@ test('R24-07 2/3: 拖拽中 Escape 遵守 IME 守卫并阻断传播防误关底�
   });
   ctrl.attach(orb);
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 1,
-    clientX: 520,
-    clientY: 340,
-    timeStamp: 10
-  });
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 1,
-    buttons: 1,
-    clientX: 620,
-    clientY: 420,
-    timeStamp: 40
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 520, clientY: 340, timeStamp: 10 });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 1, buttons: 1, clientX: 620, clientY: 420, timeStamp: 40 });
   env.flushRaf();
   assert.equal(ctrl.getState().isDragging, true);
 
@@ -900,12 +746,7 @@ test('R24-07 2/3: 拖拽中 Escape 遵守 IME 守卫并阻断传播防误关底�
   assert.equal(imeEv2.propagationStopped, false);
   assert.equal(ctrl.getState().isDragging, true);
 
-  const escEv = env.win.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 27
-  });
+  const escEv = env.win.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 27 });
   assert.equal(escEv.defaultPrevented, true);
   assert.equal(escEv.propagationStopped, true);
   assert.equal(ctrl.getState().isDragging, false);
@@ -1016,10 +857,7 @@ test('R24-07 3/3: detectBlockingHostModal 在 120ms 负缓存窗口内对原地 
   env.doc.body.appendChild(deepHost);
 
   AGOrbPositioning.invalidateModalProbeCache(env.doc);
-  assert.equal(
-    AGOrbPositioning.detectBlockingHostModal(env.doc, { now: () => fakeNow }).blocked,
-    false
-  );
+  assert.equal(AGOrbPositioning.detectBlockingHostModal(env.doc, { now: () => fakeNow }).blocked, false);
 
   fakeNow += 15;
   const lateCommunity = env.doc.createElement('section');

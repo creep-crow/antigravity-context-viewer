@@ -41,62 +41,35 @@ test('切片20-1: meter-cli-monitor 时区防空串/布尔退回、状态行速�
     modelMetaByKey: {}
   };
   const sampleNow = new Date('2026-12-14T20:30:00Z');
-  const baseRes = await cliMonitor.queryCliUsage({
-    period: 'today',
-    now: sampleNow,
-    _history: fakeHistory
-  });
+  const baseRes = await cliMonitor.queryCliUsage({ period: 'today', now: sampleNow, _history: fakeHistory });
   for (const badTz of ['', '   ', false, true]) {
-    const r = await cliMonitor.queryCliUsage({
-      period: 'today',
-      now: sampleNow,
-      tzOffsetMinutes: badTz,
-      _history: fakeHistory
-    });
-    assert.equal(
-      r.totals.totalTokens,
-      baseRes.totals.totalTokens,
-      `tzOffsetMinutes=${String(badTz)} 不应误切 UTC+0`
-    );
+    const r = await cliMonitor.queryCliUsage({ period: 'today', now: sampleNow, tzOffsetMinutes: badTz, _history: fakeHistory });
+    assert.equal(r.totals.totalTokens, baseRes.totals.totalTokens, `tzOffsetMinutes=${String(badTz)} 不应误切 UTC+0`);
   }
-  const utcPlus8 = await cliMonitor.queryCliUsage({
-    period: 'today',
-    now: sampleNow,
-    tzOffsetMinutes: 480,
-    _history: fakeHistory
-  });
+  const utcPlus8 = await cliMonitor.queryCliUsage({ period: 'today', now: sampleNow, tzOffsetMinutes: 480, _history: fakeHistory });
   assert.equal(utcPlus8.totals.totalTokens, 3300);
 
   for (const badSpeed of ['', '   ', false, true, null, undefined]) {
-    const line = cliMonitor.formatCliStatusLine(
-      {
-        contextUsedTokens: 10000,
-        contextBudgetTokens: 100000,
-        speedTokPerSec: badSpeed,
-        cacheHitRate: 50,
-        sessionTotalTokens: 15000,
-        turnCount: 1,
-        stepCount: 2
-      },
-      { columns: 200 }
-    );
-    assert.ok(
-      line.includes('— tok/s'),
-      `speedTokPerSec=${String(badSpeed)} 应渲染为 — tok/s，实得: ${line}`
-    );
-  }
-  const goodLine = cliMonitor.formatCliStatusLine(
-    {
+    const line = cliMonitor.formatCliStatusLine({
       contextUsedTokens: 10000,
       contextBudgetTokens: 100000,
-      speedTokPerSec: 42.5,
+      speedTokPerSec: badSpeed,
       cacheHitRate: 50,
       sessionTotalTokens: 15000,
       turnCount: 1,
       stepCount: 2
-    },
-    { columns: 200 }
-  );
+    }, { columns: 200 });
+    assert.ok(line.includes('— tok/s'), `speedTokPerSec=${String(badSpeed)} 应渲染为 — tok/s，实得: ${line}`);
+  }
+  const goodLine = cliMonitor.formatCliStatusLine({
+    contextUsedTokens: 10000,
+    contextBudgetTokens: 100000,
+    speedTokPerSec: 42.5,
+    cacheHitRate: 50,
+    sessionTotalTokens: 15000,
+    turnCount: 1,
+    stepCount: 2
+  }, { columns: 200 });
   assert.ok(goodLine.includes('42.5 tok/s'));
 
   const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-v1029-s20-cli-'));
@@ -122,12 +95,7 @@ test('切片20-1: meter-cli-monitor 时区防空串/布尔退回、状态行速�
       }) + '\n',
       'utf8'
     );
-    const scanned = cliMonitor.scanCliSessions({
-      homeDir: sandboxDir,
-      agCliDir: cliDir,
-      agDir,
-      stateDir: sandboxDir
-    });
+    const scanned = cliMonitor.scanCliSessions({ homeDir: sandboxDir, agCliDir: cliDir, agDir, stateDir: sandboxDir });
     const found = (scanned.sessions || []).find((s) => s.sessionId === 'sess-bad-timing-001');
     assert.ok(found, '应扫描到沙箱 CLI 会话');
     assert.equal(found.latestCallMetrics?.ttftSec ?? null, null);
@@ -178,21 +146,9 @@ test('切片20-3: meter-main 重启延迟与 Hub 端口轮询间隔防 null/空�
 });
 
 test('切片20-4: src/renderer/main.js 实时请求覆盖层写缓存全链路/空费重算/大写源归一化与配额时间防 1970', () => {
-  const ageSrc = extractSliceBetween(
-    MAIN_RENDERER_SRC,
-    'function formatQuotaAgeLabel(',
-    'let pendingAutoQuotaPersistPromise'
-  );
-  const reqFmtSrc = extractSliceBetween(
-    MAIN_RENDERER_SRC,
-    'function parseReqStrictNum(',
-    'function resolveReqSpeedDisplayInfo('
-  );
-  const overlaySrc = extractSliceBetween(
-    MAIN_RENDERER_SRC,
-    'function buildLiveCallOverlayRecord(',
-    'function collectMergedRawRequestRecords('
-  );
+  const ageSrc = extractSliceBetween(MAIN_RENDERER_SRC, 'function formatQuotaAgeLabel(', 'let pendingAutoQuotaPersistPromise');
+  const reqFmtSrc = extractSliceBetween(MAIN_RENDERER_SRC, 'function parseReqStrictNum(', 'function resolveReqSpeedDisplayInfo(');
+  const overlaySrc = extractSliceBetween(MAIN_RENDERER_SRC, 'function buildLiveCallOverlayRecord(', 'function collectMergedRawRequestRecords(');
 
   const ctx = {
     Math,
@@ -211,38 +167,30 @@ test('切片20-4: src/renderer/main.js 实时请求覆盖层写缓存全链路/�
     formatUsdMetricTooltip: (u) => `$${u.toFixed(4)}`
   };
   vm.createContext(ctx);
-  vm.runInContext(`${ageSrc}\n${reqFmtSrc}\n${overlaySrc}`, ctx, {
-    filename: 'main-live-overlay-slice.js'
-  });
+  vm.runInContext(`${ageSrc}\n${reqFmtSrc}\n${overlaySrc}`, ctx, { filename: 'main-live-overlay-slice.js' });
 
   const realNow = Date.now();
   const twoHoursAgo = realNow - 2 * 3600 * 1000;
   for (const badNow of [null, '', '   ', false, true]) {
     const lbl = ctx.formatQuotaAgeLabel(twoHoursAgo, badNow);
-    assert.ok(
-      lbl.includes('quota.age.hourAgo'),
-      `nowMs=${String(badNow)} 不应误报 justNow，实得: ${lbl}`
-    );
+    assert.ok(lbl.includes('quota.age.hourAgo'), `nowMs=${String(badNow)} 不应误报 justNow，实得: ${lbl}`);
   }
   const secFetched = Math.floor((realNow - 5 * 60 * 1000) / 1000);
   const secNow = Math.floor(realNow / 1000);
   assert.ok(ctx.formatQuotaAgeLabel(secFetched, secNow).includes('"n":5'));
 
-  const rec = ctx.buildLiveCallOverlayRecord(
-    {
-      callId: 'c-cw-1',
-      source: 'CLI',
-      model: 'claude-opus-5-5',
-      timestamp: Math.floor(Date.parse('2026-12-15T04:00:00Z') / 1000),
-      inputTokens: 20000,
-      cache_creation_tokens: 80000,
-      cacheReadTokens: 100000,
-      outputTokens: 5000,
-      isPriced: true,
-      costUSD: null
-    },
-    'acct_0123456789abcdef'
-  );
+  const rec = ctx.buildLiveCallOverlayRecord({
+    callId: 'c-cw-1',
+    source: 'CLI',
+    model: 'claude-opus-5-5',
+    timestamp: Math.floor(Date.parse('2026-12-15T04:00:00Z') / 1000),
+    inputTokens: 20000,
+    cache_creation_tokens: 80000,
+    cacheReadTokens: 100000,
+    outputTokens: 5000,
+    isPriced: true,
+    costUSD: null
+  }, 'acct_0123456789abcdef');
 
   assert.equal(rec.source, 'cli');
   assert.equal(rec.timestamp, Date.parse('2026-12-15T04:00:00Z'));
@@ -250,10 +198,7 @@ test('切片20-4: src/renderer/main.js 实时请求覆盖层写缓存全链路/�
   assert.equal(rec.totalTokens, 205000);
   assert.equal(rec.cacheReadPct, 50);
   assert.equal(rec.isPriced, true);
-  assert.ok(
-    rec.costUSD > 0.5,
-    `isPriced:true 且 costUSD:null 必须触发含写缓存的真实重算，实得 ${rec.costUSD}`
-  );
+  assert.ok(rec.costUSD > 0.5, `isPriced:true 且 costUSD:null 必须触发含写缓存的真实重算，实得 ${rec.costUSD}`);
 
   const recIde = ctx.buildLiveCallOverlayRecord({
     source: 'IDE',

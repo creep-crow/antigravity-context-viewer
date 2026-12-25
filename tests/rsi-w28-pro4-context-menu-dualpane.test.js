@@ -12,9 +12,7 @@ const fileReveal = require('../lib/meter-file-reveal');
 function makeTmpDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
   });
   return dir;
 }
@@ -31,10 +29,7 @@ function createDualPaneMockDom() {
     if (!s || !el || el.nodeType !== 1) return false;
     if (s.includes(',')) return s.split(',').some((part) => matchesSimpleSelector(el, part));
     if (s.startsWith('#')) return el.id === s.slice(1);
-    if (s.startsWith('.'))
-      return String(el.className || '')
-        .split(/\s+/)
-        .includes(s.slice(1));
+    if (s.startsWith('.')) return String(el.className || '').split(/\s+/).includes(s.slice(1));
     const attrOnly = s.match(/^\[([^=\]^$*]+)(?:([*^$]?=)"([^"]*)")?\]$/);
     if (attrOnly) {
       const val = el.getAttribute(attrOnly[1]);
@@ -84,22 +79,12 @@ function createDualPaneMockDom() {
       closestCalls: 0,
       convClosestCalls: 0,
       style: {
-        setProperty(k, v) {
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          delete this[k];
-        },
-        getPropertyValue(k) {
-          return this[k] || '';
-        }
+        setProperty(k, v) { this[k] = String(v); },
+        removeProperty(k) { delete this[k]; },
+        getPropertyValue(k) { return this[k] || ''; }
       },
-      get childElementCount() {
-        return children.length;
-      },
-      get innerHTML() {
-        return _innerHtml;
-      },
+      get childElementCount() { return children.length; },
+      get innerHTML() { return _innerHtml; },
       set innerHTML(v) {
         _innerHtml = String(v || '');
         if (!_innerHtml) children.length = 0;
@@ -110,15 +95,9 @@ function createDualPaneMockDom() {
         if (k === 'id') el.id = s;
         if (k === 'class') el.className = s;
       },
-      getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
-      },
-      hasAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k);
-      },
-      removeAttribute(k) {
-        delete attrs[k];
-      },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+      removeAttribute(k) { delete attrs[k]; },
       appendChild(child) {
         child.parentElement = el;
         children.push(child);
@@ -152,10 +131,7 @@ function createDualPaneMockDom() {
       },
       closest(sel) {
         el.closestCalls += 1;
-        if (
-          String(sel || '').includes('conversation-view') ||
-          String(sel || '').includes('autoscroll-viewport')
-        ) {
+        if (String(sel || '').includes('conversation-view') || String(sel || '').includes('autoscroll-viewport')) {
           el.convClosestCalls += 1;
         }
         let cur = el;
@@ -185,22 +161,15 @@ function createDualPaneMockDom() {
       },
       removeEventListener(type, fn) {
         if (!listeners.has(type)) return;
-        listeners.set(
-          type,
-          listeners.get(type).filter((f) => f !== fn)
-        );
+        listeners.set(type, listeners.get(type).filter((f) => f !== fn));
       },
       dispatchEvent(ev) {
         const eventObj = {
           target: el,
           defaultPrevented: false,
           propagationStopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this.propagationStopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this.propagationStopped = true; },
           ...ev
         };
         for (const fn of [...(listeners.get(eventObj.type) || [])]) {
@@ -246,9 +215,7 @@ function createDualPaneMockDom() {
     documentElement,
     body,
     hidden: false,
-    get activeElement() {
-      return docActiveElement;
-    },
+    get activeElement() { return docActiveElement; },
     createElement: (tag) => makeEl(tag),
     getElementById(id) {
       return body.querySelector(`#${id}`) || documentElement.querySelector(`#${id}`);
@@ -267,22 +234,15 @@ function createDualPaneMockDom() {
     },
     removeEventListener(type, fn) {
       if (!docListeners.has(type)) return;
-      docListeners.set(
-        type,
-        docListeners.get(type).filter((f) => f !== fn)
-      );
+      docListeners.set(type, docListeners.get(type).filter((f) => f !== fn));
     },
     dispatchEvent(type, ev = {}) {
       const eventObj = {
         type,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         ...ev
       };
       for (const fn of [...(docListeners.get(type) || [])]) {
@@ -317,10 +277,7 @@ function createDualPaneMockDom() {
     },
     removeEventListener(type, fn) {
       if (!winListeners.has(type)) return;
-      winListeners.set(
-        type,
-        winListeners.get(type).filter((f) => f !== fn)
-      );
+      winListeners.set(type, winListeners.get(type).filter((f) => f !== fn));
     }
   };
 
@@ -330,15 +287,12 @@ function createDualPaneMockDom() {
     makeEl,
     observers,
     getPreviewHeaderQueryCount: () => previewHeaderQueryCount,
-    resetPreviewHeaderQueryCount: () => {
-      previewHeaderQueryCount = 0;
-    }
+    resetPreviewHeaderQueryCount: () => { previewHeaderQueryCount = 0; }
   };
 }
 
 test('R28-07.1: previewObserver Set cache skips dual-pane 120Hz streaming mutations with zero preview rescans and prunes disconnected panes', async () => {
-  const { doc, win, makeEl, observers, getPreviewHeaderQueryCount, resetPreviewHeaderQueryCount } =
-    createDualPaneMockDom();
+  const { doc, win, makeEl, observers, getPreviewHeaderQueryCount, resetPreviewHeaderQueryCount } = createDualPaneMockDom();
 
   const leftConv = makeEl('div', { 'data-testid': 'conversation-view' });
   const leftPara = makeEl('p');
@@ -454,25 +408,14 @@ test('R28-07.2: IME composing Escape does not close workspace create/rename moda
     onProbeLocalHtml: async () => ({ ok: true, isHtml: true, risky: true, sizeBytes: 409600 }),
     onWorkspaceFs: async (payload) => {
       if (payload.action === 'verifyPath') {
-        return {
-          ok: true,
-          realPath: 'D:\\ws\\app.ts',
-          isDirectory: false,
-          relativePath: 'app.ts',
-          workspaceRoot: 'D:\\ws'
-        };
+        return { ok: true, realPath: 'D:\\ws\\app.ts', isDirectory: false, relativePath: 'app.ts', workspaceRoot: 'D:\\ws' };
       }
       return { ok: true };
     }
   });
   hub.start();
 
-  doc.dispatchEvent('contextmenu', {
-    target: fileLabel,
-    clientX: 60,
-    clientY: 60,
-    composedPath: () => [fileLabel, fileRow, sidebar, doc.body]
-  });
+  doc.dispatchEvent('contextmenu', { target: fileLabel, clientX: 60, clientY: 60, composedPath: () => [fileLabel, fileRow, sidebar, doc.body] });
   await new Promise((r) => setTimeout(r, 20));
   const menuSr = hub.getMenuHost()?.shadowRoot;
   assert.ok(menuSr);
@@ -487,38 +430,19 @@ test('R28-07.2: IME composing Escape does not close workspace create/rename moda
   const inp = modalSr.querySelector('input');
   assert.ok(inp);
 
-  const imeEscOnInput = inp.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: true,
-    keyCode: 27
-  });
+  const imeEscOnInput = inp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: true, keyCode: 27 });
   assert.equal(imeEscOnInput.defaultPrevented, false);
   assert.equal(hub.getModalHost(), modalHost);
 
-  const ime229OnDoc = doc.dispatchEvent('keydown', {
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 229,
-    target: inp
-  });
+  const ime229OnDoc = doc.dispatchEvent('keydown', { key: 'Escape', isComposing: false, keyCode: 229, target: inp });
   assert.equal(ime229OnDoc.defaultPrevented, false);
   assert.equal(hub.getModalHost(), modalHost);
 
-  const normalEscOnInput = inp.dispatchEvent({
-    type: 'keydown',
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 27
-  });
+  const normalEscOnInput = inp.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 27 });
   assert.equal(normalEscOnInput.defaultPrevented, true);
   assert.equal(hub.getModalHost(), null);
 
-  doc.dispatchEvent('click', {
-    target: htmlLink,
-    button: 0,
-    composedPath: () => [htmlLink, convView, doc.body]
-  });
+  doc.dispatchEvent('click', { target: htmlLink, button: 0, composedPath: () => [htmlLink, convView, doc.body] });
   await new Promise((r) => setTimeout(r, 20));
   const guardHost = hub.getHtmlGuardHost();
   assert.ok(guardHost);
@@ -527,11 +451,7 @@ test('R28-07.2: IME composing Escape does not close workspace create/rename moda
   assert.equal(guardIme1.defaultPrevented, false);
   assert.equal(hub.getHtmlGuardHost(), guardHost);
 
-  const guardIme2 = doc.dispatchEvent('keydown', {
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 229
-  });
+  const guardIme2 = doc.dispatchEvent('keydown', { key: 'Escape', isComposing: false, keyCode: 229 });
   assert.equal(guardIme2.defaultPrevented, false);
   assert.equal(hub.getHtmlGuardHost(), guardHost);
 
@@ -545,10 +465,7 @@ test('R28-07.2: IME composing Escape does not close workspace create/rename moda
 test('R28-07.3: workspaceFileTreeSingleClickNewTab opens regular files on single click with double-click dedupe while keeping PDF/MD passthrough and media lightbox intact', async () => {
   const { doc, win, makeEl } = createDualPaneMockDom();
 
-  const sidebar = makeEl('section', {
-    'data-testid': 'tab-file-tree-sidebar',
-    'data-workspace-root': 'D:\\ws'
-  });
+  const sidebar = makeEl('section', { 'data-testid': 'tab-file-tree-sidebar', 'data-workspace-root': 'D:\\ws' });
   const makeRow = (filePath, name) => {
     const row = makeEl('div', { role: 'treeitem', 'data-file-path': filePath });
     const icon = makeEl('span', { 'data-testid': 'file-tree-node-icon' });
@@ -681,9 +598,7 @@ test('R28-08.1: revealLocalFileInManager falls back to OS file manager on non-em
     fs: winFakeFs,
     electronShell: {
       openPath: async () => 'ShellExecuteEx failed',
-      showItemInFolder: () => {
-        throw new Error('should_not_hide_directory_fallback');
-      }
+      showItemInFolder: () => { throw new Error('should_not_hide_directory_fallback'); }
     },
     spawnProcess: (cmd, args, opts) => {
       spawnedWin.push({ cmd, args, opts });
@@ -745,15 +660,9 @@ test('R28-08.2: openCodeSnippetSafe rejects symlink snippet directory and symlin
       err.code = 'ENOENT';
       throw err;
     },
-    mkdirSync: () => {
-      mkdirCount += 1;
-    },
-    writeFileSync: () => {
-      writeCount += 1;
-    },
-    chmodSync: () => {
-      chmodCount += 1;
-    }
+    mkdirSync: () => { mkdirCount += 1; },
+    writeFileSync: () => { writeCount += 1; },
+    chmodSync: () => { chmodCount += 1; }
   };
 
   const dirBlocked = await fileReveal.openCodeSnippetSafe(
@@ -810,9 +719,7 @@ test('R28-08.2: openCodeSnippetSafe rejects symlink snippet directory and symlin
       throw err;
     },
     mkdirSync: () => {},
-    writeFileSync: () => {
-      raceWriteCount += 1;
-    },
+    writeFileSync: () => { raceWriteCount += 1; },
     chmodSync: () => {}
   };
 

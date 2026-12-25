@@ -22,21 +22,18 @@ function createMockNode(tagName, ownerDoc) {
   const styleProps = new Map();
   const listeners = new Map();
 
-  const styleProxy = new Proxy(
-    {},
-    {
-      get(_, prop) {
-        if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
-        if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
-        if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
-        return styleProps.get(String(prop)) || '';
-      },
-      set(_, prop, val) {
-        styleProps.set(String(prop), String(val));
-        return true;
-      }
+  const styleProxy = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
+      if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
+      if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
+      return styleProps.get(String(prop)) || '';
+    },
+    set(_, prop, val) {
+      styleProps.set(String(prop), String(val));
+      return true;
     }
-  );
+  });
 
   const el = {
     tagName: String(tagName || 'DIV').toUpperCase(),
@@ -53,34 +50,20 @@ function createMockNode(tagName, ownerDoc) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-          return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v));
-    },
-    get className() {
-      return Array.from(classSet).join(' ');
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v)); },
+    get className() { return Array.from(classSet).join(' '); },
     set className(v) {
       classSet.clear();
-      String(v || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .forEach((c) => classSet.add(c));
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
     },
-    get firstChild() {
-      return children[0] || null;
-    },
-    get firstElementChild() {
-      return children[0] || null;
-    },
+    get firstChild() { return children[0] || null; },
+    get firstElementChild() { return children[0] || null; },
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -91,12 +74,8 @@ function createMockNode(tagName, ownerDoc) {
       remove: (...cs) => cs.forEach((c) => classSet.delete(c)),
       toggle: (c, force) => {
         if (force === undefined) {
-          if (classSet.has(c)) {
-            classSet.delete(c);
-            return false;
-          }
-          classSet.add(c);
-          return true;
+          if (classSet.has(c)) { classSet.delete(c); return false; }
+          classSet.add(c); return true;
         }
         if (force) classSet.add(c);
         else classSet.delete(c);
@@ -104,18 +83,10 @@ function createMockNode(tagName, ownerDoc) {
       },
       contains: (c) => classSet.has(c)
     },
-    setAttribute(k, v) {
-      attrs.set(String(k), String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-    },
-    hasAttribute(k) {
-      return attrs.has(String(k));
-    },
-    removeAttribute(k) {
-      attrs.delete(String(k));
-    },
+    setAttribute(k, v) { attrs.set(String(k), String(v)); },
+    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+    hasAttribute(k) { return attrs.has(String(k)); },
+    removeAttribute(k) { attrs.delete(String(k)); },
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -149,9 +120,7 @@ function createMockNode(tagName, ownerDoc) {
       if (!listeners.has(ev)) listeners.set(ev, new Set());
       listeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      listeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
     dispatchEvent(evObj) {
       const set = listeners.get(evObj.type);
       if (set) for (const fn of Array.from(set)) fn(evObj);
@@ -164,10 +133,7 @@ function createMockNode(tagName, ownerDoc) {
       };
     },
     matches(sel) {
-      const parts = String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
       return parts.some((p) => {
         if (p.includes(':not(')) {
           const base = p.split(':not(')[0].trim();
@@ -182,8 +148,7 @@ function createMockNode(tagName, ownerDoc) {
         if (p.startsWith('.')) return classSet.has(p.slice(1));
         const attrContains = /^\[([^=\]]+)\*="([^"]*)"\]$/.exec(p);
         if (attrContains) {
-          const val =
-            attrContains[1] === 'class' ? this.className : this.getAttribute(attrContains[1]) || '';
+          const val = attrContains[1] === 'class' ? this.className : (this.getAttribute(attrContains[1]) || '');
           return val.includes(attrContains[2]);
         }
         const attrEq = /^\[([^=\]]+)="([^"]*)"\]$/.exec(p);
@@ -212,19 +177,15 @@ function createMockNode(tagName, ownerDoc) {
       walk(this);
       return out;
     },
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return this.querySelector(`#${id}`);
-    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return this.querySelector(`#${id}`); },
     getContext(kind) {
       if (kind === '2d') {
         return {
           fillStyle: '',
-          fillRect: () => {},
-          createRadialGradient: () => ({ addColorStop: () => {} }),
-          createLinearGradient: () => ({ addColorStop: () => {} })
+          fillRect: () => { },
+          createRadialGradient: () => ({ addColorStop: () => { } }),
+          createLinearGradient: () => ({ addColorStop: () => { } })
         };
       }
       return null;
@@ -242,20 +203,12 @@ function createMockDynEnv(opts = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) {
-      return createMockNode(tag, doc);
-    },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelectorAll(sel) {
-      return doc.head.querySelectorAll(sel).concat(doc.body.querySelectorAll(sel));
-    },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    },
-    getElementById(id) {
-      return doc.querySelector(`#${id}`);
-    }
+    createElement(tag) { return createMockNode(tag, doc); },
+    addEventListener() { },
+    removeEventListener() { },
+    querySelectorAll(sel) { return doc.head.querySelectorAll(sel).concat(doc.body.querySelectorAll(sel)); },
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
+    getElementById(id) { return doc.querySelector(`#${id}`); }
   };
   doc.documentElement = createMockNode('html', doc);
   doc.head = createMockNode('head', doc);
@@ -270,8 +223,7 @@ function createMockDynEnv(opts = {}) {
     performance: { now: () => nowMs },
     matchMedia: () => ({ matches: false }),
     getComputedStyle: (el) => ({
-      backgroundColor:
-        el?.__computedStyle?.backgroundColor || el?.style?.backgroundColor || 'rgba(0, 0, 0, 0)',
+      backgroundColor: el?.__computedStyle?.backgroundColor || el?.style?.backgroundColor || 'rgba(0, 0, 0, 0)',
       backgroundImage: el?.__computedStyle?.backgroundImage || 'none',
       display: el?.__computedStyle?.display || 'block',
       visibility: el?.__computedStyle?.visibility || 'visible',
@@ -281,16 +233,10 @@ function createMockDynEnv(opts = {}) {
       borderRadius: '0px',
       getPropertyValue: (k) => (k === '--background' ? '#18181a' : '')
     }),
-    requestAnimationFrame(cb) {
-      const id = nextRafId++;
-      rafQueue.set(id, cb);
-      return id;
-    },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
-    addEventListener() {},
-    removeEventListener() {}
+    requestAnimationFrame(cb) { const id = nextRafId++; rafQueue.set(id, cb); return id; },
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    addEventListener() { },
+    removeEventListener() { }
   };
   return { doc, win, rafQueue };
 }
@@ -318,50 +264,25 @@ function createRendererOverlayHarness({
       hidden: false,
       children: [],
       style: {
-        setProperty(k, v) {
-          props.set(k, v);
-        },
-        removeProperty(k) {
-          props.delete(k);
-        },
-        getPropertyValue(k) {
-          return props.get(k) || '';
-        }
+        setProperty(k, v) { props.set(k, v); },
+        removeProperty(k) { props.delete(k); },
+        getPropertyValue(k) { return props.get(k) || ''; }
       },
       classList: {
         add: (...cs) => cs.forEach((c) => classes.add(c)),
         remove: (...cs) => cs.forEach((c) => classes.delete(c)),
         contains: (c) => classes.has(c)
       },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-        if (k === 'id') docElements.set(String(v), el);
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
-      addEventListener() {},
-      removeEventListener() {},
-      appendChild(c) {
-        if (c) {
-          c.parentElement = el;
-          el.children.push(c);
-        }
-        return c;
-      },
-      querySelectorAll() {
-        return [];
-      },
-      replaceChildren() {
-        el.children = [];
-      },
-      remove() {},
-      getBoundingClientRect() {
-        return { left: 0, top: 0, width: 1000, height: 44, right: 1000, bottom: 44 };
-      }
+      setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id') docElements.set(String(v), el); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      removeAttribute(k) { attrs.delete(k); },
+      addEventListener() { },
+      removeEventListener() { },
+      appendChild(c) { if (c) { c.parentElement = el; el.children.push(c); } return c; },
+      querySelectorAll() { return []; },
+      replaceChildren() { el.children = []; },
+      remove() { },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1000, height: 44, right: 1000, bottom: 44 }; }
     };
     return el;
   };
@@ -382,16 +303,13 @@ function createRendererOverlayHarness({
     _tag: 'title-menu-bar',
     hidden: !hasVisibleMenuBar,
     getAttribute: () => null,
-    getBoundingClientRect: () =>
-      hasVisibleMenuBar
-        ? { left: 0, top: 0, width: 1280, height: 30 }
-        : { left: 0, top: 0, width: 0, height: 0 }
+    getBoundingClientRect: () => (hasVisibleMenuBar ? { left: 0, top: 0, width: 1280, height: 30 } : { left: 0, top: 0, width: 0, height: 0 })
   };
 
   const host = makeEl('div');
   const shadowEls = new Map();
   host.attachShadow = () => ({
-    set innerHTML(_) {},
+    set innerHTML(_) { },
     getElementById(id) {
       if (!shadowEls.has(id)) shadowEls.set(id, makeEl('div'));
       return shadowEls.get(id);
@@ -416,26 +334,18 @@ function createRendererOverlayHarness({
       body: bodyEl,
       hidden: false,
       createElement: () => {
-        if (firstCreate) {
-          firstCreate = false;
-          return host;
-        }
+        if (firstCreate) { firstCreate = false; return host; }
         return makeEl('div');
       },
       getElementById: (id) => docElements.get(id) || null,
       querySelector: (sel) => {
-        if (sel === '[data-testid="title-menu-bar"]')
-          return hasVisibleMenuBar ? menuBarNode : menuBarDisplay === 'none' ? menuBarNode : null;
-        if (
-          sel === '[class*="@container/titlebar"]' ||
-          String(sel || '').includes('@container/titlebar')
-        )
-          return titlebarNode;
+        if (sel === '[data-testid="title-menu-bar"]') return hasVisibleMenuBar ? menuBarNode : (menuBarDisplay === 'none' ? menuBarNode : null);
+        if (sel === '[class*="@container/titlebar"]' || String(sel || '').includes('@container/titlebar')) return titlebarNode;
         return null;
       },
       querySelectorAll: () => [],
-      addEventListener() {},
-      removeEventListener() {}
+      addEventListener() { },
+      removeEventListener() { }
     },
     getComputedStyle: (target) => {
       if (target === docEl) {
@@ -478,7 +388,7 @@ function createRendererOverlayHarness({
       __APP_CONFIG__: { csrfToken: 'test' },
       matchMedia: (q) => ({ matches: q.includes('dark') ? !isLight : false }),
       contextMeterAPI: {
-        scan: () => new Promise(() => {}),
+        scan: () => new Promise(() => { }),
         getSettings: async () => ({ ok: true, settings: {} }),
         syncOverlay: (opts) => overlayCalls.push(opts)
       }
@@ -487,10 +397,10 @@ function createRendererOverlayHarness({
     AbortController,
     Date,
     setTimeout: () => 1,
-    clearTimeout() {},
+    clearTimeout() { },
     setInterval: () => 1,
-    clearInterval() {},
-    fetch: () => new Promise(() => {})
+    clearInterval() { },
+    fetch: () => new Promise(() => { })
   };
   sandbox.window.getComputedStyle = sandbox.getComputedStyle;
   vm.createContext(sandbox);
@@ -528,30 +438,18 @@ test('1. Fork 分支会话：findStageAssociatedHeaders 全量捕获标题栏、
   const ctrlA = dynamicBgMod.createDynamicBgController({
     document: envA.doc,
     window: envA.win,
-    initialConfig: {
-      dynamicBgEnabled: true,
-      dynamicBgScope: 'canvas',
-      dynamicBgThinkingMode: 'every'
-    },
+    initialConfig: { dynamicBgEnabled: true, dynamicBgScope: 'canvas', dynamicBgThinkingMode: 'every' },
     getIsLightTheme: () => false,
     getMainStageEl: () => stageA
   });
   ctrlA.start();
   ctrlA.updateHostSignal({ route: '', phase: 'waiting', isGenerating: true, isThinking: true });
-  assert.equal(
-    ctrlA.getMetrics().activeState,
-    'thinking',
-    'Fork 会话思考态不得误判成空欢迎页而退化'
-  );
+  assert.equal(ctrlA.getMetrics().activeState, 'thinking', 'Fork 会话思考态不得误判成空欢迎页而退化');
   const canvasA = envA.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
   assert.equal(canvasA.style.top, '0px', 'Canvas 顶边必须自下而上吸附至 0px');
   assert.equal(canvasA.style.height, '800px', 'Canvas 必须无缝铺满顶部标题栏+Fork横条+主舞台');
   assert.equal(forkA.getAttribute('data-ag-dynbg-header'), 'true');
-  assert.equal(
-    forkInnerA.getAttribute('data-ag-dynbg-surface'),
-    'true',
-    'Fork 横条内部实色容器必须同步透明化'
-  );
+  assert.equal(forkInnerA.getAttribute('data-ag-dynbg-surface'), 'true', 'Fork 横条内部实色容器必须同步透明化');
   ctrlA.dispose();
 
   const envB = createMockDynEnv({ innerWidth: 1280, innerHeight: 800, dpr: 1 });
@@ -590,32 +488,15 @@ test('1. Fork 分支会话：findStageAssociatedHeaders 全量捕获标题栏、
   const ctrlB = dynamicBgMod.createDynamicBgController({
     document: envB.doc,
     window: envB.win,
-    initialConfig: {
-      dynamicBgEnabled: true,
-      dynamicBgScope: 'canvas',
-      dynamicBgThinkingMode: 'every'
-    },
+    initialConfig: { dynamicBgEnabled: true, dynamicBgScope: 'canvas', dynamicBgThinkingMode: 'every' },
     getIsLightTheme: () => false,
     getMainStageEl: () => stageB
   });
   ctrlB.start();
-  ctrlB.updateHostSignal({
-    route: 'fork-sess-2',
-    phase: 'waiting',
-    isGenerating: true,
-    isThinking: true
-  });
+  ctrlB.updateHostSignal({ route: 'fork-sess-2', phase: 'waiting', isGenerating: true, isThinking: true });
   const canvasB = envB.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
-  assert.equal(
-    canvasB.style.top,
-    '0px',
-    '组合顶壳 + stageParent 外包场景下 Canvas 顶边也必须直达 0px'
-  );
-  assert.equal(
-    topStackWrap.getAttribute('data-ag-dynbg-surface'),
-    'true',
-    '组合顶壳必须标上 data-ag-dynbg-surface="true"'
-  );
+  assert.equal(canvasB.style.top, '0px', '组合顶壳 + stageParent 外包场景下 Canvas 顶边也必须直达 0px');
+  assert.equal(topStackWrap.getAttribute('data-ag-dynbg-surface'), 'true', '组合顶壳必须标上 data-ag-dynbg-surface="true"');
   ctrlB.dispose();
 });
 
@@ -639,37 +520,20 @@ test('2. 浏览器挖洞保护：隐藏/残留 data-ag-browser-hole-active 自�
   const ctrl = dynamicBgMod.createDynamicBgController({
     document: env.doc,
     window: env.win,
-    initialConfig: {
-      dynamicBgEnabled: true,
-      dynamicBgScope: 'full',
-      dynamicBgThinkingMode: 'every'
-    },
+    initialConfig: { dynamicBgEnabled: true, dynamicBgScope: 'full', dynamicBgThinkingMode: 'every' },
     getIsLightTheme: () => false,
     getMainStageEl: () => stage
   });
   ctrl.start();
-  ctrl.updateHostSignal({
-    route: 'sess-hole-test',
-    phase: 'waiting',
-    isGenerating: true,
-    isThinking: true
-  });
+  ctrl.updateHostSignal({ route: 'sess-hole-test', phase: 'waiting', isGenerating: true, isThinking: true });
   const canvas = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
-  assert.equal(
-    env.doc.documentElement.hasAttribute('data-ag-browser-hole-active'),
-    false,
-    '仅有隐藏洞时必须自愈清除 data-ag-browser-hole-active'
-  );
+  assert.equal(env.doc.documentElement.hasAttribute('data-ag-browser-hole-active'), false, '仅有隐藏洞时必须自愈清除 data-ag-browser-hole-active');
   assert.equal(canvas.style.clipPath || '', '', '不可见洞口不得错误裁剪动态背景 Canvas');
 
   hiddenHole.__computedStyle = { display: 'block', visibility: 'visible', opacity: '1' };
   env.doc.documentElement.setAttribute('data-ag-browser-hole-active', 'true');
   ctrl.notifyLayoutBoundsChanged();
-  assert.match(
-    canvas.style.clipPath || '',
-    /^polygon\(evenodd,/,
-    '真实可见内置浏览器洞必须继续启用 evenodd 精准裁洞'
-  );
+  assert.match(canvas.style.clipPath || '', /^polygon\(evenodd,/, '真实可见内置浏览器洞必须继续启用 evenodd 精准裁洞');
   ctrl.dispose();
 });
 
@@ -688,16 +552,8 @@ test('3. 原生标题栏覆层：无独立菜单栏窗口透明底板 #00000000 
   try {
     assert.ok(hDark.overlayCalls.length >= 1, '启动时必须同步一次原生标题栏覆层');
     const last = hDark.overlayCalls[hDark.overlayCalls.length - 1];
-    assert.equal(
-      last.color,
-      '#00000000',
-      '无独立菜单栏窗口的 titleBarOverlay 底板必须全透明 #00000000，根除右上角黑块'
-    );
-    assert.equal(
-      last.frameColor,
-      '#18181a',
-      'frameColor 必须优先取 --ag-host-chat-bg / @container/titlebar / --background，而非更黑的 #131313'
-    );
+    assert.equal(last.color, '#00000000', '无独立菜单栏窗口的 titleBarOverlay 底板必须全透明 #00000000，根除右上角黑块');
+    assert.equal(last.frameColor, '#18181a', 'frameColor 必须优先取 --ag-host-chat-bg / @container/titlebar / --background，而非更黑的 #131313');
     assert.equal(last.symbolColor, '#f4f4f6');
   } finally {
     hDark.sandbox.__AGContextMeter.dispose();
@@ -733,11 +589,7 @@ test('3. 原生标题栏覆层：无独立菜单栏窗口透明底板 #00000000 
   });
   try {
     const lastNormal = hMenu.overlayCalls[hMenu.overlayCalls.length - 1];
-    assert.equal(
-      lastNormal.color,
-      '#212121',
-      '带可见独立菜单栏的经典窗口在常规态应保留精确菜单栏底色'
-    );
+    assert.equal(lastNormal.color, '#212121', '带可见独立菜单栏的经典窗口在常规态应保留精确菜单栏底色');
   } finally {
     hMenu.sandbox.__AGContextMeter.dispose();
   }
@@ -756,9 +608,7 @@ function findBrowserExecutable() {
     '/usr/bin/chromium'
   ].filter(Boolean);
   for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
+    try { if (fs.existsSync(p)) return p; } catch { }
   }
   return null;
 }
@@ -781,7 +631,7 @@ async function waitForJson(url, timeoutMs = 12000) {
     try {
       const res = await fetch(url);
       if (res.ok) return await res.json();
-    } catch {}
+    } catch { }
     await new Promise((r) => setTimeout(r, 120));
   }
   throw new Error(`Timeout waiting for ${url}`);
@@ -805,12 +655,10 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.ready;
-  }
+  async connect() { await this.ready; }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -819,23 +667,13 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
-      );
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
     }
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 test('4. 真实无头 Chromium (2x DPR): Fork 分支会话思考态 Canvas top===0 零断层且右上角窗口控制区零黑补丁块', async (t) => {
@@ -952,20 +790,16 @@ test('4. 真实无头 Chromium (2x DPR): Fork 分支会话思考态 Canvas top==
   const httpPort = server.address().port;
   const debugPort = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1063-fork-'));
-  const proc = spawn(
-    browserBin,
-    [
-      '--headless=new',
-      '--disable-gpu-sandbox',
-      '--no-sandbox',
-      '--disable-background-timer-throttling',
-      '--window-size=1280,800',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      'about:blank'
-    ],
-    { stdio: 'ignore' }
-  );
+  const proc = spawn(browserBin, [
+    '--headless=new',
+    '--disable-gpu-sandbox',
+    '--no-sandbox',
+    '--disable-background-timer-throttling',
+    '--window-size=1280,800',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ], { stdio: 'ignore' });
 
   let cdp = null;
   try {
@@ -973,12 +807,7 @@ test('4. 真实无头 Chromium (2x DPR): Fork 分支会话思考态 Canvas top==
     const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
-      height: 800,
-      deviceScaleFactor: 2,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
     await cdp.send('Page.enable');
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/` });
     await new Promise((r) => setTimeout(r, 450));
@@ -1023,42 +852,18 @@ test('4. 真实无头 Chromium (2x DPR): Fork 分支会话思考态 Canvas top==
     })()`);
 
     assert.ok(result.canvasRect, 'Canvas 必须成功挂载');
-    assert.equal(
-      result.canvasRect.top,
-      0,
-      `Fork 会话思考态 Canvas top 必须为 0px，实际=${result.canvasRect.top}`
-    );
-    assert.equal(
-      result.canvasRect.height,
-      800,
-      `Canvas 高度应铺满 800px，实际=${result.canvasRect.height}`
-    );
-    assert.equal(
-      result.forkHeaderAttr,
-      'true',
-      'Fork 分支横条必须标上 data-ag-dynbg-header="true"'
-    );
+    assert.equal(result.canvasRect.top, 0, `Fork 会话思考态 Canvas top 必须为 0px，实际=${result.canvasRect.top}`);
+    assert.equal(result.canvasRect.height, 800, `Canvas 高度应铺满 800px，实际=${result.canvasRect.height}`);
+    assert.equal(result.forkHeaderAttr, 'true', 'Fork 分支横条必须标上 data-ag-dynbg-header="true"');
     assert.equal(result.titleHeaderAttr, 'true', '主标题栏必须标上 data-ag-dynbg-header="true"');
     assert.equal(result.forkBg, 'rgba(0, 0, 0, 0)', `Fork 横条背景必须透明，实际=${result.forkBg}`);
     assert.equal(result.titleBg, 'rgba(0, 0, 0, 0)', `标题栏背景必须透明，实际=${result.titleBg}`);
-    assert.equal(
-      result.wcoBg,
-      'rgba(0, 0, 0, 0)',
-      `右上角窗口控制区背景必须全透明零黑块，实际=${result.wcoBg}`
-    );
+    assert.equal(result.wcoBg, 'rgba(0, 0, 0, 0)', `右上角窗口控制区背景必须全透明零黑块，实际=${result.wcoBg}`);
   } finally {
-    try {
-      cdp?.close();
-    } catch {}
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { cdp?.close(); } catch { }
+    try { proc.kill(); } catch { }
+    try { server.close(); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -1066,29 +871,10 @@ test('v1.0.63: 新版 customWindowControls 下主进程与渲染层均不得调�
   const fs = require('fs');
   const path = require('path');
   const meterMainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
-  const colorsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
-    'utf8'
-  );
+  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.match(
-    meterMainSrc,
-    /require\('\.\/customWindowControls'\)/,
-    'meter-main.js 必须识别宿主同级 customWindowControls 模块'
-  );
-  assert.match(
-    meterMainSrc,
-    /options\.customWindowControls === true/,
-    'meter-main.js 必须尊重渲染层传入的 customWindowControls 标记'
-  );
-  assert.match(
-    colorsSrc,
-    /customWindowControls:\s*hasCustomControls/,
-    'colors.js syncOverlay 必须透传 customWindowControls 状态'
-  );
-  assert.match(
-    mainSrc,
-    /window\.electronNative\?\.customWindowControls === true/,
-    'main.js 在 customWindowControls 开启时不得计算额外 WCO 右侧留白'
-  );
+  assert.match(meterMainSrc, /require\('\.\/customWindowControls'\)/, 'meter-main.js 必须识别宿主同级 customWindowControls 模块');
+  assert.match(meterMainSrc, /options\.customWindowControls === true/, 'meter-main.js 必须尊重渲染层传入的 customWindowControls 标记');
+  assert.match(colorsSrc, /customWindowControls:\s*hasCustomControls/, 'colors.js syncOverlay 必须透传 customWindowControls 状态');
+  assert.match(mainSrc, /window\.electronNative\?\.customWindowControls === true/, 'main.js 在 customWindowControls 开启时不得计算额外 WCO 右侧留白');
 });

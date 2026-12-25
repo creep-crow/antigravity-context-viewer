@@ -35,21 +35,17 @@ const TIMINGS = {
 };
 
 function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function cliLoginComplete(text) {
   const plain = String(text).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
-  const explicitSuccess =
-    /\bLogged in\b|\bSuccessfully authenticated\b|\bAuthentication successful\b|登录成功|已登录|身份验证成功/i.test(
-      plain
-    );
-  const signedInHome =
-    /Antigravity CLI\s+\d/i.test(plain) &&
-    /[^\s@]+@[^\s@]+\.[^\s@]+/.test(plain) &&
-    /Gemini\s+[\d.]+/i.test(plain) &&
-    /^\s*>\s*$/m.test(plain) &&
-    /\? for shortcuts/i.test(plain);
+  const explicitSuccess = /\bLogged in\b|\bSuccessfully authenticated\b|\bAuthentication successful\b|登录成功|已登录|身份验证成功/i.test(plain);
+  const signedInHome = /Antigravity CLI\s+\d/i.test(plain)
+    && /[^\s@]+@[^\s@]+\.[^\s@]+/.test(plain)
+    && /Gemini\s+[\d.]+/i.test(plain)
+    && /^\s*>\s*$/m.test(plain)
+    && /\? for shortcuts/i.test(plain);
   return explicitSuccess || signedInHome;
 }
 
@@ -58,9 +54,7 @@ const LOGS_DIR = path.join(
   'AntigravityContextMeter',
   'demo_logs'
 );
-try {
-  fs.mkdirSync(LOGS_DIR, { recursive: true });
-} catch {}
+try { fs.mkdirSync(LOGS_DIR, { recursive: true }); } catch {}
 
 const runStamp = new Date().toISOString().replace(/[:.]/g, '-');
 const runLogFile = path.join(LOGS_DIR, `demo_record_${runStamp}.log`);
@@ -69,23 +63,19 @@ const summaryJsonFile = path.join(LOGS_DIR, `demo_summary_${runStamp}.json`);
 function writeLog(line) {
   const ts = new Date().toISOString().split('T')[1].slice(0, 12);
   const formatted = `[${ts}] ${line}`;
-  try {
-    fs.appendFileSync(runLogFile, formatted + '\n', 'utf8');
-  } catch {}
+  try { fs.appendFileSync(runLogFile, formatted + '\n', 'utf8'); } catch {}
 }
 
 async function getCdpTarget() {
   const portFile = path.join(process.env.APPDATA || '', 'Antigravity', 'DevToolsActivePort');
   if (!fs.existsSync(portFile)) {
-    throw new Error(
-      '未找到 Antigravity 调试端口文件 (DevToolsActivePort)，请确保 Antigravity 客户端正在运行。'
-    );
+    throw new Error('未找到 Antigravity 调试端口文件 (DevToolsActivePort)，请确保 Antigravity 客户端正在运行。');
   }
   const cdpPort = Number(fs.readFileSync(portFile, 'utf8').split(/\r?\n/)[0]);
   const pages = await new Promise((resolve, reject) => {
-    const req = http.get(`http://127.0.0.1:${cdpPort}/json/list`, (res) => {
+    const req = http.get(`http://127.0.0.1:${cdpPort}/json/list`, res => {
       let b = '';
-      res.on('data', (c) => (b += c));
+      res.on('data', c => (b += c));
       res.on('end', () => {
         try {
           resolve(JSON.parse(b));
@@ -97,9 +87,7 @@ async function getCdpTarget() {
     req.on('error', reject);
     req.setTimeout(3000, () => req.destroy(new Error('连接 Antigravity CDP 端口超时')));
   });
-  const target = pages.find(
-    (x) => x.type === 'page' && /^https:\/\/127\.0\.0\.1:\d+\//.test(x.url)
-  );
+  const target = pages.find(x => x.type === 'page' && /^https:\/\/127\.0\.0\.1:\d+\//.test(x.url));
   if (!target) throw new Error('未在 Antigravity 中找到主工作区页面。');
   return { target, cdpPort };
 }
@@ -449,19 +437,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 }
 `;
 
-  const child = spawn(
-    'powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
-    {
-      stdio: ['pipe', 'pipe', 'inherit'],
-      windowsHide: true
-    }
-  );
+  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+    windowsHide: true
+  });
 
   const queue = [];
   let buffer = '';
 
-  child.stdout.on('data', (chunk) => {
+  child.stdout.on('data', chunk => {
     buffer += chunk.toString('utf8');
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop();
@@ -478,7 +462,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   function sendCmd(cmdStr, timeoutMs = TIMINGS.timeout.mouseCmd) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        const idx = queue.findIndex((q) => q.timer === timer);
+        const idx = queue.findIndex(q => q.timer === timer);
         if (idx !== -1) queue.splice(idx, 1);
         reject(new Error(`鼠标驱动指令超时 (${timeoutMs}ms): ${cmdStr}`));
       }, timeoutMs);
@@ -488,30 +472,26 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   }
 
   return {
-    waitReady: () =>
-      new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('初始化原生鼠标驱动超时')), 8000);
-        queue.push({ resolve, reject, timer });
-      }),
+    waitReady: () => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('初始化原生鼠标驱动超时')), 8000);
+      queue.push({ resolve, reject, timer });
+    }),
     prepareWindow: () => sendCmd('PREPARE'),
     getMetrics: () => sendCmd('METRICS'),
     focusTarget: () => sendCmd('FOCUS'),
     move: (x, y, durationMs = TIMINGS.move.standard) =>
-      sendCmd(
-        `MOVE ${Math.round(x)} ${Math.round(y)} ${Math.round(durationMs)}`,
-        Math.max(5000, durationMs + 2000)
-      ),
+      sendCmd(`MOVE ${Math.round(x)} ${Math.round(y)} ${Math.round(durationMs)}`, Math.max(5000, durationMs + 2000)),
     click: () => sendCmd('CLICK'),
-    wheel: (delta) => sendCmd(`WHEEL ${Math.round(delta)}`),
+    wheel: delta => sendCmd(`WHEEL ${Math.round(delta)}`),
     getAllTerminals: () => sendCmd('GET_TERMS'),
-    findNewTerminal: (beforeStr) => sendCmd(`FIND_NEW_TERM ${beforeStr || ''}`),
-    checkWindowAlive: (hwnd) => sendCmd(`CHECK_WINDOW ${hwnd}`),
-    readTerminal: async (hwnd) => {
+    findNewTerminal: beforeStr => sendCmd(`FIND_NEW_TERM ${beforeStr || ''}`),
+    checkWindowAlive: hwnd => sendCmd(`CHECK_WINDOW ${hwnd}`),
+    readTerminal: async hwnd => {
       const response = await sendCmd(`READ_TERM ${hwnd}`, 12000);
       if (!response.startsWith('TEXT ')) return '';
       return Buffer.from(response.slice(5), 'base64').toString('utf8');
     },
-    closeWindowSafe: (hwnd) => sendCmd(`CLOSE_WINDOW ${hwnd}`),
+    closeWindowSafe: hwnd => sendCmd(`CLOSE_WINDOW ${hwnd}`),
     close: () => {
       try {
         child.stdin.write('QUIT\n');
@@ -528,9 +508,7 @@ async function main() {
 
   console.log('================================================================');
   console.log('⚡ Antigravity Context Viewer 自动化产品演示录制引擎');
-  console.log(
-    `   运行模式: [${argScene === 'all' ? '全部 9 段完整连录' : '独立片段 #' + argScene}]${isDryRun ? ' [演练模式 DRY-RUN]' : ''}`
-  );
+  console.log(`   运行模式: [${argScene === 'all' ? '全部 9 段完整连录' : '独立片段 #' + argScene}]${isDryRun ? ' [演练模式 DRY-RUN]' : ''}`);
   console.log(`   日志文件: ${runLogFile}`);
   console.log('================================================================\n');
 
@@ -543,22 +521,8 @@ async function main() {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('WebSocket 连接超时')), 5000);
-    ws.addEventListener(
-      'open',
-      () => {
-        clearTimeout(t);
-        resolve();
-      },
-      { once: true }
-    );
-    ws.addEventListener(
-      'error',
-      (err) => {
-        clearTimeout(t);
-        reject(err);
-      },
-      { once: true }
-    );
+    ws.addEventListener('open', () => { clearTimeout(t); resolve(); }, { once: true });
+    ws.addEventListener('error', err => { clearTimeout(t); reject(err); }, { once: true });
   });
 
   let reqId = 1;
@@ -569,7 +533,7 @@ async function main() {
         ws.removeEventListener('message', onMsg);
         reject(new Error(`CDP 请求超时 (${method})`));
       }, timeoutMs);
-      const onMsg = (ev) => {
+      const onMsg = ev => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.id === curId) {
@@ -592,9 +556,7 @@ async function main() {
       awaitPromise: true
     });
     if (res?.exceptionDetails) {
-      throw new Error(
-        `页面脚本执行异常: ${res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`
-      );
+      throw new Error(`页面脚本执行异常: ${res.exceptionDetails.text || JSON.stringify(res.exceptionDetails)}`);
     }
     return res?.result?.value;
   }
@@ -643,45 +605,22 @@ async function main() {
       const wrapper = fs.readFileSync(real.exePath, 'utf8');
       const target = wrapper.match(/"([^"\r\n]*agy\.exe)"/i);
       if (!target) throw new Error('CLI 包装器中未找到真实可执行文件');
-      real.exePath = path.resolve(
-        target[1].replace(/%~dp0/gi, path.dirname(real.exePath) + path.sep)
-      );
+      real.exePath = path.resolve(target[1].replace(/%~dp0/gi, path.dirname(real.exePath) + path.sep));
     }
-    if (!/\.exe$/i.test(real.exePath) || !fs.existsSync(real.exePath))
-      throw new Error('真实 CLI 路径无效，隐私模式禁止回退');
+    if (!/\.exe$/i.test(real.exePath) || !fs.existsSync(real.exePath)) throw new Error('真实 CLI 路径无效，隐私模式禁止回退');
     const email = backupSnapshot?.email;
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new Error('未识别真实账号，无法安全建立 CLI 显示过滤');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('未识别真实账号，无法安全建立 CLI 显示过滤');
     const dir = path.join(LOGS_DIR, 'privacy_runtime', runStamp);
     fs.mkdirSync(dir, { recursive: true });
     const exe = path.join(dir, 'demo-private-cli.exe');
-    const result = spawnSync(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        "$ErrorActionPreference='Stop'; Add-Type -Path $env:DEMO_RELAY_SOURCE -OutputAssembly $env:DEMO_RELAY_EXE -OutputType ConsoleApplication"
-      ],
-      {
-        env: {
-          ...process.env,
-          DEMO_RELAY_SOURCE: path.join(__dirname, 'demo-private-cli.cs'),
-          DEMO_RELAY_EXE: exe
-        },
-        windowsHide: true,
-        encoding: 'utf8',
-        timeout: 30000
-      }
-    );
-    if (result.error || result.status !== 0)
-      throw new Error('CLI 隐私终端编译失败: ' + (result.error?.message || result.stderr));
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      "$ErrorActionPreference='Stop'; Add-Type -Path $env:DEMO_RELAY_SOURCE -OutputAssembly $env:DEMO_RELAY_EXE -OutputType ConsoleApplication"], {
+      env: { ...process.env, DEMO_RELAY_SOURCE: path.join(__dirname, 'demo-private-cli.cs'), DEMO_RELAY_EXE: exe },
+      windowsHide: true, encoding: 'utf8', timeout: 30000
+    });
+    if (result.error || result.status !== 0) throw new Error('CLI 隐私终端编译失败: ' + (result.error?.message || result.stderr));
     privacyConfigFile = exe + '.privacy-data.txt';
-    fs.writeFileSync(
-      privacyConfigFile,
-      [real.exePath, email].map((x) => Buffer.from(x).toString('base64')).join('\n'),
-      { mode: 0o600 }
-    );
+    fs.writeFileSync(privacyConfigFile, [real.exePath, email].map(x => Buffer.from(x).toString('base64')).join('\n'), { mode: 0o600 });
     return exe;
   }
 
@@ -753,24 +692,12 @@ async function main() {
   async function cleanupAndExit(code = 0) {
     if (isCleaningUp) return;
     isCleaningUp = true;
-    try {
-      await resetPanelsClean();
-    } catch {}
-    try {
-      await restoreUserSettings();
-    } catch {}
-    try {
-      await evaluate(`window.__demoPrivacy?.restore?.()`);
-    } catch {}
-    try {
-      if (privacyConfigFile) fs.unlinkSync(privacyConfigFile);
-    } catch {}
-    try {
-      mouse.close();
-    } catch {}
-    try {
-      ws.close();
-    } catch {}
+    try { await resetPanelsClean(); } catch {}
+    try { await restoreUserSettings(); } catch {}
+    try { await evaluate(`window.__demoPrivacy?.restore?.()`); } catch {}
+    try { if (privacyConfigFile) fs.unlinkSync(privacyConfigFile); } catch {}
+    try { mouse.close(); } catch {}
+    try { ws.close(); } catch {}
     process.exit(code);
   }
 
@@ -938,10 +865,7 @@ async function main() {
   writeLog(`原生窗口诊断: ${prepRes}`);
   if (!hasDesktopCursor && !isDryRun) {
     await cleanupAndExit(1);
-    throw new Error(
-      '无法读取真实系统指针. 请在已解锁的交互桌面终端运行此 Node 命令；正式模式禁止 CDP 代点. 原生诊断: ' +
-        prepRes
-    );
+    throw new Error('无法读取真实系统指针. 请在已解锁的交互桌面终端运行此 Node 命令；正式模式禁止 CDP 代点. 原生诊断: ' + prepRes);
   }
 
   const vpInit = await evaluate(`({
@@ -991,10 +915,8 @@ async function main() {
     const probe2 = await evaluate(`window.__realMouseProbe`);
 
     if (
-      probe1 &&
-      probe2 &&
-      probe1.clientX !== null &&
-      probe2.clientX !== null &&
+      probe1 && probe2 &&
+      probe1.clientX !== null && probe2.clientX !== null &&
       probe2.seq > probe1.seq &&
       Math.abs(probe2.clientX - probe1.clientX) > 40 &&
       Math.abs(probe2.clientY - probe1.clientY) > 40
@@ -1006,12 +928,7 @@ async function main() {
       writeLog(
         `双点闭环校准成功: scale=(${calibScaleX.toFixed(4)}, ${calibScaleY.toFixed(4)}), origin=(${calibOriginX.toFixed(1)}, ${calibOriginY.toFixed(1)})`
       );
-    } else if (
-      probe2 &&
-      probe2.seq > (probe1?.seq || 0) &&
-      probe2.clientX !== null &&
-      Date.now() - probe2.ts < 1500
-    ) {
+    } else if (probe2 && probe2.seq > (probe1?.seq || 0) && probe2.clientX !== null && Date.now() - probe2.ts < 1500) {
       calibOriginX += (c2X - probe2.clientX) * calibScaleX;
       calibOriginY += (c2Y - probe2.clientY) * calibScaleY;
       writeLog(
@@ -1203,11 +1120,12 @@ async function main() {
       if (hasDesktopCursor && pr && pr.clientX !== null && Date.now() - pr.ts < 800) {
         const errX = targetCx - pr.clientX;
         const errY = targetCy - pr.clientY;
-        const outsideRect =
+        const outsideRect = (
           pr.clientX < checkAndHome.rect.left + 1 ||
           pr.clientX > checkAndHome.rect.right - 1 ||
           pr.clientY < checkAndHome.rect.top + 1 ||
-          pr.clientY > checkAndHome.rect.bottom - 1;
+          pr.clientY > checkAndHome.rect.bottom - 1
+        );
         if (outsideRect || Math.abs(errX) > 2.5 || Math.abs(errY) > 2.5) {
           calibOriginX += errX * calibScaleX;
           calibOriginY += errY * calibScaleY;
@@ -1253,12 +1171,8 @@ async function main() {
             hit: top === el || el.contains(top) };
         })()`);
         if (!hit) throw new Error('未收到真实指针位置: ' + selector);
-        const dx = hit.cx - hit.x,
-          dy = hit.cy - hit.y;
-        if (hit.hit && Math.abs(dx) <= 3 && Math.abs(dy) <= 3) {
-          aligned = true;
-          break;
-        }
+        const dx = hit.cx - hit.x, dy = hit.cy - hit.y;
+        if (hit.hit && Math.abs(dx) <= 3 && Math.abs(dy) <= 3) { aligned = true; break; }
         calibOriginX += dx * calibScaleX;
         calibOriginY += dy * calibScaleY;
         const corrected = mapCssToPhysical(hit.cx, hit.cy);
@@ -1281,12 +1195,9 @@ async function main() {
     } = options;
 
     const pt = await moveMouseToElement(selector, { moveMs, offsetX, offsetY });
-    writeLog(
-      `hover -> ${selector} [screen=(${pt.physX},${pt.physY}), css=(${Math.round(pt.clientX)},${Math.round(pt.clientY)})]`
-    );
+    writeLog(`hover -> ${selector} [screen=(${pt.physX},${pt.physY}), css=(${Math.round(pt.clientX)},${Math.round(pt.clientY)})]`);
 
-    if (isDryRun && !hasDesktopCursor)
-      await evaluate(`
+    if (isDryRun && !hasDesktopCursor) await evaluate(`
       (() => {
         const sr = document.getElementById('ag-context-meter')?.shadowRoot;
         const el = sr?.querySelector(${JSON.stringify(selector)});
@@ -1299,9 +1210,8 @@ async function main() {
     `);
 
     if (expectTooltip) {
-      await waitForCondition(
-        async () => {
-          return await evaluate(`
+      await waitForCondition(async () => {
+        return await evaluate(`
           (() => {
             const sr = document.getElementById('ag-context-meter')?.shadowRoot;
             const tip = sr?.querySelector(${JSON.stringify(expectTooltip)});
@@ -1314,10 +1224,7 @@ async function main() {
             );
           })()
         `);
-        },
-        2000,
-        `悬停提示显示 (${expectTooltip})`
-      );
+      }, 2000, `悬停提示显示 (${expectTooltip})`);
     }
 
     if (holdMs > 0) await sleep(holdMs);
@@ -1335,9 +1242,7 @@ async function main() {
     } = options;
 
     let pt = await moveMouseToElement(selector, { moveMs, offsetX, offsetY });
-    writeLog(
-      `click -> ${selector} [screen=(${pt.physX},${pt.physY}), css=(${Math.round(pt.clientX)},${Math.round(pt.clientY)})]`
-    );
+    writeLog(`click -> ${selector} [screen=(${pt.physX},${pt.physY}), css=(${Math.round(pt.clientX)},${Math.round(pt.clientY)})]`);
 
     await evaluate(`
       (() => {
@@ -1354,43 +1259,21 @@ async function main() {
     await mouse.click();
 
     if (isDryRun && !hasDesktopCursor) {
-      await callCdp('Input.dispatchMouseEvent', {
-        type: 'mouseMoved',
-        x: pt.clientX,
-        y: pt.clientY
-      });
-      await callCdp('Input.dispatchMouseEvent', {
-        type: 'mousePressed',
-        button: 'left',
-        clickCount: 1,
-        x: pt.clientX,
-        y: pt.clientY
-      });
+      await callCdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.clientX, y: pt.clientY });
+      await callCdp('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, x: pt.clientX, y: pt.clientY });
       await sleep(30);
-      await callCdp('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        button: 'left',
-        clickCount: 1,
-        x: pt.clientX,
-        y: pt.clientY
-      });
+      await callCdp('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: pt.clientX, y: pt.clientY });
     } else {
-      const hitQuickly = await waitForCondition(
-        async () => {
-          if (expectedState) {
-            const ok = await expectedState();
-            if (ok) return true;
-          }
-          return await evaluate(`Boolean(window.__lastDemoClickHit)`);
-        },
-        320,
-        `首次物理点击响应 (${selector})`
-      );
+      const hitQuickly = await waitForCondition(async () => {
+        if (expectedState) {
+          const ok = await expectedState();
+          if (ok) return true;
+        }
+        return await evaluate(`Boolean(window.__lastDemoClickHit)`);
+      }, 320, `首次物理点击响应 (${selector})`);
 
       if (!hitQuickly) {
-        writeLog(
-          `首次物理点击未触发响应 (${selector})，正在重新聚焦窗口并执行二次真实物理点击校准...`
-        );
+        writeLog(`首次物理点击未触发响应 (${selector})，正在重新聚焦窗口并执行二次真实物理点击校准...`);
         await mouse.focusTarget();
         pt = await moveMouseToElement(selector, { moveMs: TIMINGS.move.micro, offsetX, offsetY });
         await sleep(30);
@@ -1399,15 +1282,9 @@ async function main() {
     }
 
     if (expectedState && typeof expectedState === 'function') {
-      const satisfied = await waitForCondition(
-        expectedState,
-        stateTimeout,
-        `点击后目标状态就绪 (${selector})`
-      );
+      const satisfied = await waitForCondition(expectedState, stateTimeout, `点击后目标状态就绪 (${selector})`);
       if (!satisfied) {
-        throw new Error(
-          `[点击结果验证失败] 点击 ${selector} 后未在 ${stateTimeout}ms 内达到预期界面状态`
-        );
+        throw new Error(`[点击结果验证失败] 点击 ${selector} 后未在 ${stateTimeout}ms 内达到预期界面状态`);
       }
     } else {
       await sleep(50);
@@ -1417,12 +1294,7 @@ async function main() {
     return pt;
   }
 
-  async function smoothScrollPanelBy(
-    panelSelector,
-    deltaY,
-    durationMs = 360,
-    holdMs = TIMINGS.hold.inspect
-  ) {
+  async function smoothScrollPanelBy(panelSelector, deltaY, durationMs = 360, holdMs = TIMINGS.hold.inspect) {
     writeLog(`scroll -> ${panelSelector} (deltaY=${deltaY})`);
     await evaluate(`
       (async () => {
@@ -1488,33 +1360,23 @@ async function main() {
   }
 
   async function ensureContextPanelOpen() {
-    const isOpen = await evaluate(
-      `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.hidden`
-    );
+    const isOpen = await evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.hidden`);
     if (!isOpen) {
       await realClick('#badge', {
         moveMs: TIMINGS.move.standard,
         holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.hidden`
-          )
+        expectedState: async () => evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.hidden`)
       });
     }
   }
 
   async function ensureTokensPanelOpen() {
-    const isOpen = await evaluate(
-      `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden`
-    );
+    const isOpen = await evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden`);
     if (!isOpen) {
       await realClick('#badge-tokens', {
         moveMs: TIMINGS.move.standard,
         holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden`
-          )
+        expectedState: async () => evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden`)
       });
       await sleep(TIMINGS.hold.settle);
     }
@@ -1522,9 +1384,7 @@ async function main() {
 
   async function scene1_ContextAndSpeed() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 1/9] 顶栏与上下文：完整窗口开场 -> 顶栏悬停气泡 -> 会话上下文面板 -> 核心用量与生成速度'
-    );
+    console.log('▶ [场景 1/9] 顶栏与上下文：完整窗口开场 -> 顶栏悬停气泡 -> 会话上下文面板 -> 核心用量与生成速度');
     writeLog('[Scene 1] 开始');
 
     await resetPanelsClean();
@@ -1540,10 +1400,7 @@ async function main() {
     await realClick('#badge', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.hidden`
-        )
+      expectedState: async () => evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.hidden`)
     });
 
     await realHover('#key-summary', {
@@ -1567,26 +1424,16 @@ async function main() {
 
   async function scene2_TechSpecsAndAttachments() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 2/9] 技术参数与附件：展开底层参数 -> 分段平滑滚动浏览 -> 重新扫描整段会话与附件'
-    );
+    console.log('▶ [场景 2/9] 技术参数与附件：展开底层参数 -> 分段平滑滚动浏览 -> 重新扫描整段会话与附件');
     writeLog('[Scene 2] 开始');
 
     await ensureContextPanelOpen();
 
-    if (
-      !(await evaluate(
-        `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#btn-toggle-details')?.getAttribute('aria-expanded') === 'true'`
-      ))
-    )
-      await realClick('#btn-toggle-details', {
-        moveMs: TIMINGS.move.standard,
-        holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#btn-toggle-details')?.getAttribute('aria-expanded') === 'true'`
-          )
-      });
+    if (!(await evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#btn-toggle-details')?.getAttribute('aria-expanded') === 'true'`))) await realClick('#btn-toggle-details', {
+      moveMs: TIMINGS.move.standard,
+      holdMs: TIMINGS.hold.inspect,
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#btn-toggle-details')?.getAttribute('aria-expanded') === 'true'`)
+    });
 
     await smoothScrollPanelBy('#panel', 190, 360, TIMINGS.hold.transition);
     await realHover('#actual', {
@@ -1619,23 +1466,13 @@ async function main() {
     });
 
     await ensureContextPanelOpen();
-    const remainingScroll = await evaluate(
-      `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.scrollTop || 0`
-    );
+    const remainingScroll = await evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel')?.scrollTop || 0`);
     await smoothScrollPanelBy('#panel', -remainingScroll, 360, TIMINGS.hold.settle);
-    if (
-      await evaluate(
-        `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#btn-toggle-details')?.getAttribute('aria-expanded') === 'true'`
-      )
-    )
-      await realClick('#btn-toggle-details', {
-        moveMs: TIMINGS.move.standard,
-        holdMs: TIMINGS.hold.transition,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#drawer-body')?.style.display === 'none'`
-          )
-      });
+    if (await evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#btn-toggle-details')?.getAttribute('aria-expanded') === 'true'`)) await realClick('#btn-toggle-details', {
+      moveMs: TIMINGS.move.standard,
+      holdMs: TIMINGS.hold.transition,
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#drawer-body')?.style.display === 'none'`)
+    });
 
     const dur = Number(((Date.now() - t0) / 1000).toFixed(1));
     sceneStats.push({ scene: 2, name: '技术参数与附件', durationSec: dur });
@@ -1644,9 +1481,7 @@ async function main() {
 
   async function scene3_TokensAndHeatmap() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 3/9] Token 统计与图表：统计卡片 -> 日/周/月/年/累计 5 视图切换 -> 活跃数据气泡与翻页'
-    );
+    console.log('▶ [场景 3/9] Token 统计与图表：统计卡片 -> 日/周/月/年/累计 5 视图切换 -> 活跃数据气泡与翻页');
     writeLog('[Scene 3] 开始');
 
     await ensureTokensPanelOpen();
@@ -1661,35 +1496,19 @@ async function main() {
       await realClick('#tok-view-tokens', {
         moveMs: TIMINGS.move.snappy,
         holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`
-          )
+        expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`)
       });
     }
 
-    await realHover('#t-total-val', {
-      moveMs: TIMINGS.move.standard,
-      offsetX: 35,
-      holdMs: TIMINGS.hold.inspect
-    });
-    await realHover('#t-today-val', {
-      moveMs: TIMINGS.move.snappy,
-      offsetX: 35,
-      holdMs: TIMINGS.hold.inspect
-    });
+    await realHover('#t-total-val', { moveMs: TIMINGS.move.standard, offsetX: 35, holdMs: TIMINGS.hold.inspect });
+    await realHover('#t-today-val', { moveMs: TIMINGS.move.snappy, offsetX: 35, holdMs: TIMINGS.hold.inspect });
 
-    const isDailyActive = await evaluate(
-      `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-tab-daily')?.classList.contains('active')`
-    );
+    const isDailyActive = await evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-tab-daily')?.classList.contains('active')`);
     if (!isDailyActive) {
       await realClick('#h-tab-daily', {
         moveMs: TIMINGS.move.snappy,
         holdMs: TIMINGS.hold.transition,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-tab-daily')?.classList.contains('active')`
-          )
+        expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-tab-daily')?.classList.contains('active')`)
       });
     }
 
@@ -1717,10 +1536,7 @@ async function main() {
     await realClick('#h-tab-weekly', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-weekly-box')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-weekly-box')?.style.display !== 'none'`)
     });
     const activeWeekStart = await evaluate(`
       (() => {
@@ -1747,10 +1563,7 @@ async function main() {
     await realClick('#h-tab-monthly', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-monthly-box')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-monthly-box')?.style.display !== 'none'`)
     });
     const activeMonthDate = await evaluate(`
       (() => {
@@ -1769,32 +1582,19 @@ async function main() {
       });
     }
 
-    const canPagePrev = await evaluate(
-      `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-page-prev')?.disabled`
-    );
+    const canPagePrev = await evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-page-prev')?.disabled`);
     if (canPagePrev) {
-      await realClick('#h-page-prev', {
-        moveMs: TIMINGS.move.snappy,
-        holdMs: TIMINGS.hold.inspect
-      });
-      const canPageNext = await evaluate(
-        `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-page-next')?.disabled`
-      );
+      await realClick('#h-page-prev', { moveMs: TIMINGS.move.snappy, holdMs: TIMINGS.hold.inspect });
+      const canPageNext = await evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-page-next')?.disabled`);
       if (canPageNext) {
-        await realClick('#h-page-next', {
-          moveMs: TIMINGS.move.snappy,
-          holdMs: TIMINGS.hold.inspect
-        });
+        await realClick('#h-page-next', { moveMs: TIMINGS.move.snappy, holdMs: TIMINGS.hold.inspect });
       }
     }
 
     await realClick('#h-tab-yearly', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-yearly-box')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-yearly-box')?.style.display !== 'none'`)
     });
     const peakBubbleIdx = await evaluate(`
       (() => {
@@ -1828,24 +1628,15 @@ async function main() {
       })()
     `);
     if (hasSubRatio) {
-      await realHover('#h-sum-sub-ratio-wrap', {
-        moveMs: TIMINGS.move.standard,
-        holdMs: TIMINGS.hold.read
-      });
+      await realHover('#h-sum-sub-ratio-wrap', { moveMs: TIMINGS.move.standard, holdMs: TIMINGS.hold.read });
     } else {
-      await realHover('#h-summary-bar', {
-        moveMs: TIMINGS.move.standard,
-        holdMs: TIMINGS.hold.inspect
-      });
+      await realHover('#h-summary-bar', { moveMs: TIMINGS.move.standard, holdMs: TIMINGS.hold.inspect });
     }
 
     await realClick('#h-tab-cum', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-cum-box')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-cum-box')?.style.display !== 'none'`)
     });
     await realHover('#h-cum-canvas', {
       moveMs: TIMINGS.move.standard,
@@ -1857,10 +1648,7 @@ async function main() {
     await realClick('#h-tab-daily', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-tab-daily')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#h-tab-daily')?.classList.contains('active')`)
     });
 
     const dur = Number(((Date.now() - t0) / 1000).toFixed(1));
@@ -1878,28 +1666,19 @@ async function main() {
     await realClick('#src-tab-desktop', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.read,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#src-tab-desktop')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#src-tab-desktop')?.classList.contains('active')`)
     });
 
     await realClick('#src-tab-cli', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.read,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#src-tab-cli')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#src-tab-cli')?.classList.contains('active')`)
     });
 
     await realClick('#src-tab-all', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#src-tab-all')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#src-tab-all')?.classList.contains('active')`)
     });
 
     const dur = Number(((Date.now() - t0) / 1000).toFixed(1));
@@ -1909,9 +1688,7 @@ async function main() {
 
   async function scene5_CountryAndSubscription() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 5/9] 国家、订阅地区与币种：下拉搜索选择 -> 价格币种联动 -> 自定义订阅设置示例'
-    );
+    console.log('▶ [场景 5/9] 国家、订阅地区与币种：下拉搜索选择 -> 价格币种联动 -> 自定义订阅设置示例');
     writeLog('[Scene 5] 开始');
 
     await ensureTokensPanelOpen();
@@ -1926,20 +1703,14 @@ async function main() {
       await realClick('#btn-plan-detail-toggle', {
         moveMs: TIMINGS.move.standard,
         holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-detail-card')?.style.display !== 'none'`
-          )
+        expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-detail-card')?.style.display !== 'none'`)
       });
     }
 
     await realClick('#direct-country-trigger', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-country-wrap')?.classList.contains('is-open')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-country-wrap')?.classList.contains('is-open')`)
     });
     await realTypeInInput('#direct-country-menu .ag-dropdown-search-input', 'JP', {
       moveMs: TIMINGS.move.snappy,
@@ -1948,19 +1719,13 @@ async function main() {
     await realClick('#direct-country-menu .ag-dropdown-item', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-country-wrap')?.classList.contains('is-open')`
-        )
+      expectedState: async () => evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-country-wrap')?.classList.contains('is-open')`)
     });
 
     await realClick('#direct-region-trigger', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-region-wrap')?.classList.contains('is-open')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-region-wrap')?.classList.contains('is-open')`)
     });
     await realTypeInInput('#direct-region-menu .ag-dropdown-search-input', 'KR', {
       moveMs: TIMINGS.move.snappy,
@@ -1969,10 +1734,7 @@ async function main() {
     await realClick('#direct-region-menu .ag-dropdown-item', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-region-wrap')?.classList.contains('is-open')`
-        )
+      expectedState: async () => evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#direct-region-wrap')?.classList.contains('is-open')`)
     });
 
     await realHover('#direct-currency-trigger', {
@@ -1987,10 +1749,7 @@ async function main() {
     await realClick('#btn-edit-plan-custom', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-custom-form')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-custom-form')?.style.display !== 'none'`)
     });
     await realTypeInInput('#input-custom-acq-name', 'Pixel 11 Pro 赠送示例', {
       moveMs: TIMINGS.move.snappy,
@@ -2004,18 +1763,12 @@ async function main() {
     await realClick('#btn-custom-plan-cancel', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-custom-form')?.style.display === 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-custom-form')?.style.display === 'none'`)
     });
     await realClick('#btn-plan-detail-collapse', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-detail-card')?.style.display === 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#plan-detail-card')?.style.display === 'none'`)
     });
 
     const dur = Number(((Date.now() - t0) / 1000).toFixed(1));
@@ -2025,9 +1778,7 @@ async function main() {
 
   async function scene6_ApiCostBreakdown() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 6/9] API 参考金额：金额视图 -> 统计范围与估值模式切换 -> 输入/缓存/输出三栏明细'
-    );
+    console.log('▶ [场景 6/9] API 参考金额：金额视图 -> 统计范围与估值模式切换 -> 输入/缓存/输出三栏明细');
     writeLog('[Scene 6] 开始');
 
     await ensureTokensPanelOpen();
@@ -2035,10 +1786,7 @@ async function main() {
     await realClick('#tok-view-cost', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-estimate-card')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-estimate-card')?.style.display !== 'none'`)
     });
 
     await realHover('#cost-non-paid-badge', {
@@ -2049,82 +1797,49 @@ async function main() {
     await realClick('#btn-cost-details-toggle', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-details-pane')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-details-pane')?.style.display !== 'none'`)
     });
 
     await realClick('#cost-btn-scope-all', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.read,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-scope-all')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-scope-all')?.classList.contains('active')`)
     });
     await realClick('#cost-btn-scope-period', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-scope-period')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-scope-period')?.classList.contains('active')`)
     });
 
     await realClick('#cost-btn-mode-hybrid', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-mode-hybrid')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-mode-hybrid')?.classList.contains('active')`)
     });
     await realClick('#cost-btn-mode-identified', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-mode-identified')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-mode-identified')?.classList.contains('active')`)
     });
     await realClick('#cost-btn-mode-ref', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-mode-ref')?.classList.contains('active')`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-btn-mode-ref')?.classList.contains('active')`)
     });
 
-    await realHover('#ref-cost-input-val', {
-      moveMs: TIMINGS.move.standard,
-      holdMs: TIMINGS.hold.inspect
-    });
-    await realHover('#ref-cost-cache-val', {
-      moveMs: TIMINGS.move.snappy,
-      holdMs: TIMINGS.hold.inspect
-    });
-    await realHover('#ref-cost-output-val', {
-      moveMs: TIMINGS.move.snappy,
-      holdMs: TIMINGS.hold.read
-    });
+    await realHover('#ref-cost-input-val', { moveMs: TIMINGS.move.standard, holdMs: TIMINGS.hold.inspect });
+    await realHover('#ref-cost-cache-val', { moveMs: TIMINGS.move.snappy, holdMs: TIMINGS.hold.inspect });
+    await realHover('#ref-cost-output-val', { moveMs: TIMINGS.move.snappy, holdMs: TIMINGS.hold.read });
 
     await realClick('#btn-cost-details-collapse', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-details-pane')?.style.display === 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#cost-details-pane')?.style.display === 'none'`)
     });
     await realClick('#tok-view-tokens', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`)
     });
 
     const dur = Number(((Date.now() - t0) / 1000).toFixed(1));
@@ -2134,73 +1849,49 @@ async function main() {
 
   async function scene7_ThemeAndPalette() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 7/9] 外观与主题：色阶预设切换 -> 单档调色盘实际改色与结果展示 -> 深浅主题切换'
-    );
+    console.log('▶ [场景 7/9] 外观与主题：色阶预设切换 -> 单档调色盘实际改色与结果展示 -> 深浅主题切换');
     writeLog('[Scene 7] 开始');
 
     await ensureTokensPanelOpen();
 
-    const inTokensView = await evaluate(
-      `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`
-    );
+    const inTokensView = await evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`);
     if (!inTokensView) {
       await realClick('#tok-view-tokens', {
         moveMs: TIMINGS.move.snappy,
         holdMs: TIMINGS.hold.transition,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`
-          )
+        expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#tokens-main-view')?.style.display !== 'none'`)
       });
     }
 
-    const isPaletteOpen = await evaluate(
-      `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#token-color-drawer-body')?.style.display !== 'none'`
-    );
+    const isPaletteOpen = await evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#token-color-drawer-body')?.style.display !== 'none'`);
     if (!isPaletteOpen) {
       await realClick('#btn-panel-tokens-palette', {
         moveMs: TIMINGS.move.standard,
         holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#token-color-drawer-body')?.style.display !== 'none'`
-          )
+        expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#token-color-drawer-body')?.style.display !== 'none'`)
       });
     }
 
     await realClick('.heat-preset-btn[data-heat-preset="green"]', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.read,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('.heat-preset-btn[data-heat-preset="green"]')?.getAttribute('data-active') === 'true'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('.heat-preset-btn[data-heat-preset="green"]')?.getAttribute('data-active') === 'true'`)
     });
     await realClick('.heat-preset-btn[data-heat-preset="yellow"]', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.read,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('.heat-preset-btn[data-heat-preset="yellow"]')?.getAttribute('data-active') === 'true'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('.heat-preset-btn[data-heat-preset="yellow"]')?.getAttribute('data-active') === 'true'`)
     });
     await realClick('.heat-preset-btn[data-heat-preset="blue"]', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.read,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('.heat-preset-btn[data-heat-preset="blue"]')?.getAttribute('data-active') === 'true'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('.heat-preset-btn[data-heat-preset="blue"]')?.getAttribute('data-active') === 'true'`)
     });
 
     await realClick('#heat-leg-4', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.inspect,
-      expectedState: async () =>
-        evaluate(
-          `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#color-picker-popover')?.hidden`
-        )
+      expectedState: async () => evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#color-picker-popover')?.hidden`)
     });
 
     await realClick('.cp-preset-dot[data-cp-hex="#ef4444"]', {
@@ -2216,33 +1907,19 @@ async function main() {
     await realClick('#cp-close', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `Boolean(document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#color-picker-popover')?.hidden)`
-        )
+      expectedState: async () => evaluate(`Boolean(document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#color-picker-popover')?.hidden)`)
     });
 
-    await realClick('#reset-heat-lvls', {
-      moveMs: TIMINGS.move.snappy,
-      holdMs: TIMINGS.hold.transition
-    });
-    await realClick('.heat-preset-btn[data-heat-preset="purple"]', {
-      moveMs: TIMINGS.move.snappy,
-      holdMs: TIMINGS.hold.transition
-    });
+    await realClick('#reset-heat-lvls', { moveMs: TIMINGS.move.snappy, holdMs: TIMINGS.hold.transition });
+    await realClick('.heat-preset-btn[data-heat-preset="purple"]', { moveMs: TIMINGS.move.snappy, holdMs: TIMINGS.hold.transition });
     await realClick('#btn-toggle-token-colors', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#token-color-drawer-body')?.style.display === 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#token-color-drawer-body')?.style.display === 'none'`)
     });
     await smoothScrollPanelBy('#panel-tokens', -600, 260, 150);
 
-    const initialThemeAttr = await evaluate(
-      `document.getElementById('ag-context-meter')?.getAttribute('data-theme')`
-    );
+    const initialThemeAttr = await evaluate(`document.getElementById('ag-context-meter')?.getAttribute('data-theme')`);
     await realClick('#theme-toggle-tokens', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.read
@@ -2251,9 +1928,7 @@ async function main() {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.read
     });
-    const afterThemeAttr = await evaluate(
-      `document.getElementById('ag-context-meter')?.getAttribute('data-theme')`
-    );
+    const afterThemeAttr = await evaluate(`document.getElementById('ag-context-meter')?.getAttribute('data-theme')`);
     if (afterThemeAttr !== initialThemeAttr) {
       await realClick('#theme-toggle-tokens', {
         moveMs: TIMINGS.move.snappy,
@@ -2276,30 +1951,21 @@ async function main() {
     await realClick('#btn-check-update', {
       moveMs: TIMINGS.move.standard,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#update-popover')?.style.display !== 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#update-popover')?.style.display !== 'none'`)
     });
 
-    const updateReady = await waitForCondition(
-      async () => {
-        return await evaluate(`
+    const updateReady = await waitForCondition(async () => {
+      return await evaluate(`
         (() => {
           const body = document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#up-pop-body');
           const txt = body?.textContent?.trim() || '';
           return txt.length > 0 && !txt.includes('正在检测最新版本');
         })()
       `);
-      },
-      TIMINGS.timeout.update,
-      '在线更新网络检查返回'
-    );
+    }, TIMINGS.timeout.update, '在线更新网络检查返回');
 
     if (!updateReady) {
-      console.log(
-        `   ⚠️ [更新检查提示] 网络请求超出 ${TIMINGS.timeout.update}ms 未返回最终结果，已按超时保护继续。`
-      );
+      console.log(`   ⚠️ [更新检查提示] 网络请求超出 ${TIMINGS.timeout.update}ms 未返回最终结果，已按超时保护继续。`);
       writeLog(`更新检查网络等待超出 ${TIMINGS.timeout.update}ms，触发超时报告`);
     }
 
@@ -2312,10 +1978,7 @@ async function main() {
     await realClick('#btn-close-update-pop', {
       moveMs: TIMINGS.move.snappy,
       holdMs: TIMINGS.hold.transition,
-      expectedState: async () =>
-        evaluate(
-          `document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#update-popover')?.style.display === 'none'`
-        )
+      expectedState: async () => evaluate(`document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#update-popover')?.style.display === 'none'`)
     });
 
     const dur = Number(((Date.now() - t0) / 1000).toFixed(1));
@@ -2325,22 +1988,15 @@ async function main() {
 
   async function scene9_CliLaunchAndFinalRestoration() {
     const t0 = Date.now();
-    console.log(
-      '▶ [场景 9/9] CLI 启动与最终收尾：顶栏点击启动 CLI -> 等待终端启动完成 -> 真实点击关闭终端 -> 恢复 Antigravity 完整窗口全景'
-    );
+    console.log('▶ [场景 9/9] CLI 启动与最终收尾：顶栏点击启动 CLI -> 等待终端启动完成 -> 真实点击关闭终端 -> 恢复 Antigravity 完整窗口全景');
     writeLog('[Scene 9] 开始');
 
-    const isTokensOpen = await evaluate(
-      `!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden`
-    );
+    const isTokensOpen = await evaluate(`!document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden`);
     if (isTokensOpen) {
       await realClick('#close-tokens', {
         moveMs: TIMINGS.move.standard,
         holdMs: TIMINGS.hold.inspect,
-        expectedState: async () =>
-          evaluate(
-            `Boolean(document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden)`
-          )
+        expectedState: async () => evaluate(`Boolean(document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#panel-tokens')?.hidden)`)
       });
     } else {
       await resetPanelsClean();
@@ -2355,20 +2011,14 @@ async function main() {
     );
     const beforeProbeMtime = fs.existsSync(probeFile) ? fs.statSync(probeFile).mtimeMs : 0;
 
-    await realHover('#badge-cli', {
-      moveMs: TIMINGS.move.standard,
-      holdMs: TIMINGS.hold.transition
-    });
+    await realHover('#badge-cli', { moveMs: TIMINGS.move.standard, holdMs: TIMINGS.hold.transition });
 
     if (isDryRun) {
-      console.log(
-        '   🧪 [Dry-Run 演练模式] 已验证 #badge-cli 可见可点击，跳过实际拉起外部终端进程。'
-      );
+      console.log('   🧪 [Dry-Run 演练模式] 已验证 #badge-cli 可见可点击，跳过实际拉起外部终端进程。');
       writeLog('[Scene 9] Dry-Run 跳过实际启动终端');
     } else {
       const privateCli = await preparePrivateCli();
-      if (privateCli)
-        await evaluate(`(() => {
+      if (privateCli) await evaluate(`(() => {
         const button = document.getElementById('ag-context-meter')?.shadowRoot?.querySelector('#badge-cli');
         const handler = event => {
           event.stopImmediatePropagation();
@@ -2384,9 +2034,7 @@ async function main() {
       await realClick('#badge-cli', {
         moveMs: TIMINGS.move.micro,
         holdMs: TIMINGS.hold.transition,
-        expectedState: privateCli
-          ? async () => evaluate('Boolean(window.__demoPrivateCliLaunch)')
-          : null
+        expectedState: privateCli ? async () => evaluate('Boolean(window.__demoPrivateCliLaunch)') : null
       });
       if (privateCli) {
         const launch = await evaluate('window.__demoPrivateCliLaunch');
@@ -2409,8 +2057,7 @@ async function main() {
             closeX: Number(parts[6]),
             closeY: Number(parts[7])
           };
-          const probeUpdated =
-            fs.existsSync(probeFile) && fs.statSync(probeFile).mtimeMs > beforeProbeMtime;
+          const probeUpdated = fs.existsSync(probeFile) && fs.statSync(probeFile).mtimeMs > beforeProbeMtime;
           if (probeUpdated || Date.now() - waitStart > 1800) {
             break;
           }
@@ -2419,35 +2066,27 @@ async function main() {
       }
 
       if (termInfo) {
-        writeLog(
-          `检测到本次启动的 CLI 终端窗口: HWND=${termInfo.hwnd}, 关闭按钮物理坐标=(${termInfo.closeX}, ${termInfo.closeY})`
-        );
+        writeLog(`检测到本次启动的 CLI 终端窗口: HWND=${termInfo.hwnd}, 关闭按钮物理坐标=(${termInfo.closeX}, ${termInfo.closeY})`);
         console.log('   ⏳ 等待 CLI 登录完成画面（最长 90 秒）...');
         const loginStart = Date.now();
         let readySince = 0;
         let loginReady = false;
         while (Date.now() - loginStart < TIMINGS.timeout.cliLogin) {
-          if ((await mouse.checkWindowAlive(termInfo.hwnd)) !== 'ALIVE') {
+          if (await mouse.checkWindowAlive(termInfo.hwnd) !== 'ALIVE') {
             throw new Error('CLI 登录完成前窗口已关闭，未执行自动关闭.');
           }
           const terminalText = await mouse.readTerminal(termInfo.hwnd);
-          if (privacyMode && terminalText.includes(backupSnapshot.email))
-            throw new Error('隐私检查失败: 终端仍包含真实账号，停止演示');
+          if (privacyMode && terminalText.includes(backupSnapshot.email)) throw new Error('隐私检查失败: 终端仍包含真实账号，停止演示');
           if (cliLoginComplete(terminalText)) {
             if (!readySince) readySince = Date.now();
-            if (Date.now() - readySince >= 2000) {
-              loginReady = true;
-              break;
-            }
+            if (Date.now() - readySince >= 2000) { loginReady = true; break; }
           } else {
             readySince = 0;
           }
           await sleep(500);
         }
         if (!loginReady) {
-          throw new Error(
-            '90 秒内未读到 CLI 登录成功画面（或终端文本不可读），保留本次终端，不提前关闭.'
-          );
+          throw new Error('90 秒内未读到 CLI 登录成功画面（或终端文本不可读），保留本次终端，不提前关闭.');
         }
         writeLog('CLI 登录完成画面已连续确认 2 秒，展示 4 秒后关闭（不记录终端账号文本）');
         if (privacyMode) writeLog('CLI 隐私检查通过: 真实账号未出现在终端可读画面');
@@ -2458,19 +2097,13 @@ async function main() {
         await sleep(80);
         await mouse.click();
 
-        const closedQuickly = await waitForCondition(
-          async () => {
-            const st = await mouse.checkWindowAlive(termInfo.hwnd);
-            return st === 'CLOSED';
-          },
-          1000,
-          'CLI 终端窗口关闭确认'
-        );
+        const closedQuickly = await waitForCondition(async () => {
+          const st = await mouse.checkWindowAlive(termInfo.hwnd);
+          return st === 'CLOSED';
+        }, 1000, 'CLI 终端窗口关闭确认');
 
         if (!closedQuickly) {
-          writeLog(
-            `右上角首次点击后窗口仍存在 (可能因 Windows Terminal 多标签确认或边框偏移)，对该 HWND 执行安全关闭收尾`
-          );
+          writeLog(`右上角首次点击后窗口仍存在 (可能因 Windows Terminal 多标签确认或边框偏移)，对该 HWND 执行安全关闭收尾`);
           await mouse.closeWindowSafe(termInfo.hwnd);
           await sleep(200);
         }
@@ -2485,13 +2118,8 @@ async function main() {
 
     await resetPanelsClean();
 
-    const endVp = await evaluate(
-      `({ innerWidth: window.innerWidth, innerHeight: window.innerHeight })`
-    );
-    const safeEndPt = mapCssToPhysical(
-      Math.round((endVp?.innerWidth || vpInit.innerWidth) * 0.72),
-      88
-    );
+    const endVp = await evaluate(`({ innerWidth: window.innerWidth, innerHeight: window.innerHeight })`);
+    const safeEndPt = mapCssToPhysical(Math.round((endVp?.innerWidth || vpInit.innerWidth) * 0.72), 88);
     await mouse.move(safeEndPt.x, safeEndPt.y, TIMINGS.move.calm);
     await sleep(TIMINGS.hold.panoramic);
 
@@ -2501,15 +2129,15 @@ async function main() {
   }
 
   const SCENE_MAP = {
-    1: { name: '顶栏与上下文', fn: scene1_ContextAndSpeed },
-    2: { name: '技术参数与附件', fn: scene2_TechSpecsAndAttachments },
-    3: { name: 'Token统计与图表', fn: scene3_TokensAndHeatmap },
-    4: { name: '来源筛选', fn: scene4_SourceFilter },
-    5: { name: '国家、订阅地区与币种', fn: scene5_CountryAndSubscription },
-    6: { name: 'API参考金额', fn: scene6_ApiCostBreakdown },
-    7: { name: '外观与主题', fn: scene7_ThemeAndPalette },
-    8: { name: '更新检查', fn: scene8_UpdateCheck },
-    9: { name: 'CLI启动与最终收尾', fn: scene9_CliLaunchAndFinalRestoration }
+    '1': { name: '顶栏与上下文', fn: scene1_ContextAndSpeed },
+    '2': { name: '技术参数与附件', fn: scene2_TechSpecsAndAttachments },
+    '3': { name: 'Token统计与图表', fn: scene3_TokensAndHeatmap },
+    '4': { name: '来源筛选', fn: scene4_SourceFilter },
+    '5': { name: '国家、订阅地区与币种', fn: scene5_CountryAndSubscription },
+    '6': { name: 'API参考金额', fn: scene6_ApiCostBreakdown },
+    '7': { name: '外观与主题', fn: scene7_ThemeAndPalette },
+    '8': { name: '更新检查', fn: scene8_UpdateCheck },
+    '9': { name: 'CLI启动与最终收尾', fn: scene9_CliLaunchAndFinalRestoration }
   };
 
   try {
@@ -2535,11 +2163,7 @@ async function main() {
   try {
     fs.writeFileSync(
       summaryJsonFile,
-      JSON.stringify(
-        { mode: argScene, isDryRun, totalDurationSec, scenes: sceneStats, logFile: runLogFile },
-        null,
-        2
-      ),
+      JSON.stringify({ mode: argScene, isDryRun, totalDurationSec, scenes: sceneStats, logFile: runLogFile }, null, 2),
       'utf8'
     );
   } catch {}
@@ -2551,15 +2175,13 @@ async function main() {
   }
   console.log(`📄 运行日志: ${runLogFile}`);
   console.log(`📊 耗时统计: ${summaryJsonFile}`);
-  console.log(
-    '💡 说明: 脚本已将焦点、面板构图与顶栏入口恢复至开场全景状态；Recordly 镜头缩放回拉由录制工具自动缩放或后期合成完成。'
-  );
+  console.log('💡 说明: 脚本已将焦点、面板构图与顶栏入口恢复至开场全景状态；Recordly 镜头缩放回拉由录制工具自动缩放或后期合成完成。');
   console.log('================================================================');
 
   await cleanupAndExit(0);
 }
 
-main().catch((err) => {
+main().catch(err => {
   console.error('❌ 致命错误:', err.message);
   process.exit(1);
 });

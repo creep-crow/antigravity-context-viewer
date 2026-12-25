@@ -37,11 +37,7 @@ function createFakeDomHarness() {
       this._set = new Set();
     }
     _syncFrom(raw) {
-      this._set = new Set(
-        String(raw || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(raw || '').split(/\s+/).filter(Boolean));
     }
     add(...names) {
       for (const n of names) if (n) this._set.add(n);
@@ -106,10 +102,7 @@ function createFakeDomHarness() {
 
   function matchSelector(el, selector) {
     if (!el || el.nodeType !== 1) return false;
-    const groups = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     for (const group of groups) {
       const parts = group.split(/\s+/).filter(Boolean);
       if (parts.length === 1) {
@@ -164,25 +157,15 @@ function createFakeDomHarness() {
       this._rect = { left: 0, top: 0, width: 200, height: 120, right: 200, bottom: 120 };
       this._visible = true;
     }
-    get id() {
-      return this.attrs.get('id') || '';
-    }
-    set id(v) {
-      this.setAttribute('id', String(v || ''));
-    }
-    get className() {
-      return this.classList.toString();
-    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.setAttribute('id', String(v || '')); }
+    get className() { return this.classList.toString(); }
     set className(v) {
       this.classList._syncFrom(v);
       this.attrs.set('class', this.classList.toString());
     }
-    get title() {
-      return this._title;
-    }
-    set title(v) {
-      this._title = String(v ?? '');
-    }
+    get title() { return this._title; }
+    set title(v) { this._title = String(v ?? ''); }
     get textContent() {
       if (this.children.length === 0) return this._text;
       return this._text + this.children.map((c) => c.textContent).join('');
@@ -199,11 +182,7 @@ function createFakeDomHarness() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        ) {
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) {
           return true;
         }
         cur = cur.parentNode || cur.parentElement || cur.host || null;
@@ -298,22 +277,9 @@ function createFakeDomHarness() {
       event.target = event.target || this;
       let stopped = false;
       let stoppedImmediate = false;
-      event.preventDefault =
-        event.preventDefault ||
-        (() => {
-          event.defaultPrevented = true;
-        });
-      event.stopPropagation =
-        event.stopPropagation ||
-        (() => {
-          stopped = true;
-        });
-      event.stopImmediatePropagation =
-        event.stopImmediatePropagation ||
-        (() => {
-          stoppedImmediate = true;
-          stopped = true;
-        });
+      event.preventDefault = event.preventDefault || (() => { event.defaultPrevented = true; });
+      event.stopPropagation = event.stopPropagation || (() => { stopped = true; });
+      event.stopImmediatePropagation = event.stopImmediatePropagation || (() => { stoppedImmediate = true; stopped = true; });
       const chain = [];
       let cur = this;
       while (cur) {
@@ -397,21 +363,11 @@ function createFakeDomHarness() {
     body: null,
     _listeners: new Map(),
     _onRectRead: null,
-    createElement(tag) {
-      return new FakeElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new FakeElement(tag, doc);
-    },
-    getElementById(id) {
-      return doc.documentElement.getElementById(id);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    createElement(tag) { return new FakeElement(tag, doc); },
+    createElementNS(_ns, tag) { return new FakeElement(tag, doc); },
+    getElementById(id) { return doc.documentElement.getElementById(id); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(type, fn) {
       if (!doc._listeners.has(type)) doc._listeners.set(type, []);
       doc._listeners.get(type).push(fn);
@@ -489,10 +445,7 @@ function loadHostSettingsHarness() {
   const { doc } = createFakeDomHarness();
   const sched = createManualScheduler();
   const winListeners = new Map();
-  const hostSettingsSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'host-settings.js'),
-    'utf8'
-  );
+  const hostSettingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'host-settings.js'), 'utf8');
 
   const modal = doc.createElement('div');
   modal.setAttribute('role', 'dialog');
@@ -541,9 +494,7 @@ function loadHostSettingsHarness() {
       const idx = list.indexOf(fn);
       if (idx !== -1) list.splice(idx, 1);
     },
-    dispatchEvent() {
-      return true;
-    },
+    dispatchEvent() { return true; },
     getComputedStyle() {
       return {
         display: 'block',
@@ -570,26 +521,9 @@ function loadHostSettingsHarness() {
     document: doc,
     globalThis: null,
     console,
-    Math,
-    Date,
-    Map,
-    Set,
-    WeakSet,
-    WeakMap,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    Promise,
-    CustomEvent: function CustomEvent(type, init) {
-      return { type, detail: init?.detail };
-    },
-    KeyboardEvent: function KeyboardEvent(type, init) {
-      return { type, ...(init || {}) };
-    },
+    Math, Date, Map, Set, WeakSet, WeakMap, Number, String, Array, Object, Boolean, RegExp, JSON, Promise,
+    CustomEvent: function CustomEvent(type, init) { return { type, detail: init?.detail }; },
+    KeyboardEvent: function KeyboardEvent(type, init) { return { type, ...(init || {}) }; },
     MutationObserver: FakeMutationObserver,
     getComputedStyle: windowObj.getComputedStyle,
     setTimeout: sched.setTimeout,
@@ -597,8 +531,7 @@ function loadHostSettingsHarness() {
     requestAnimationFrame: sched.requestAnimationFrame,
     cancelAnimationFrame: sched.cancelAnimationFrame,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    buildNativeSettingsPageHtml: () =>
-      '<div id="ag-ns-sec-typing-fx"></div><div id="ag-ns-sec-dynamic-bg"></div>',
+    buildNativeSettingsPageHtml: () => '<div id="ag-ns-sec-typing-fx"></div><div id="ag-ns-sec-dynamic-bg"></div>',
     buildPluginSettingsSearchIndex: settingsUi.buildPluginSettingsSearchIndex,
     matchPluginSettingsSearch: settingsUi.matchPluginSettingsSearch,
     resolveSubpageForSection: settingsUi.resolveSubpageForSection,
@@ -643,23 +576,9 @@ function loadColorsPickerHarness() {
 
   const pop = makeNode('color-picker-popover', 'div');
   pop.hidden = true;
-  const svArea = makeNode('cp-sv-area', 'div', {
-    left: 100,
-    top: 100,
-    width: 200,
-    height: 100,
-    right: 300,
-    bottom: 200
-  });
+  const svArea = makeNode('cp-sv-area', 'div', { left: 100, top: 100, width: 200, height: 100, right: 300, bottom: 200 });
   const svThumb = makeNode('cp-sv-thumb', 'div');
-  const hueWrap = makeNode('cp-hue-wrap', 'div', {
-    left: 100,
-    top: 220,
-    width: 360,
-    height: 14,
-    right: 460,
-    bottom: 234
-  });
+  const hueWrap = makeNode('cp-hue-wrap', 'div', { left: 100, top: 220, width: 360, height: 14, right: 460, bottom: 234 });
   const hueThumb = makeNode('cp-hue-thumb', 'div');
   const sidePreview = makeNode('cp-side-preview', 'div');
   const inHex = makeNode('cp-input-hex', 'input');
@@ -680,9 +599,7 @@ function loadColorsPickerHarness() {
   const activeDisposers = new Set();
   let lastMutationCb = null;
   class FakeMutationObserver {
-    constructor(cb) {
-      lastMutationCb = cb;
-    }
+    constructor(cb) { lastMutationCb = cb; }
     observe() {}
     disconnect() {}
   }
@@ -722,37 +639,17 @@ function loadColorsPickerHarness() {
     el: (id) => byId.get(id) || null,
     t: (k) => k,
     console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Symbol,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    Promise,
+    Math, Date, Map, Set, Symbol, Number, String, Array, Object, Boolean, RegExp, JSON, Promise,
     MutationObserver: FakeMutationObserver,
-    CustomEvent: function CustomEvent(type, init) {
-      return { type, detail: init?.detail };
-    },
+    CustomEvent: function CustomEvent(type, init) { return { type, detail: init?.detail }; },
     setTimeout: sched.setTimeout,
     clearTimeout: sched.clearTimeout,
     requestAnimationFrame: sched.requestAnimationFrame,
     cancelAnimationFrame: sched.cancelAnimationFrame,
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
-      setItem: (k, v) => {
-        lsCounters.setItem += 1;
-        lsStore.set(k, String(v));
-      },
-      removeItem: (k) => {
-        lsCounters.removeItem += 1;
-        lsStore.delete(k);
-      }
+      setItem: (k, v) => { lsCounters.setItem += 1; lsStore.set(k, String(v)); },
+      removeItem: (k) => { lsCounters.removeItem += 1; lsStore.delete(k); }
     },
     document: doc,
     window: windowObj,
@@ -830,14 +727,7 @@ function loadTrendPulseHarness() {
       return node;
     },
     console,
-    Math,
-    Number,
-    String,
-    Boolean,
-    Array,
-    Object,
-    Set,
-    Map,
+    Math, Number, String, Boolean, Array, Object, Set, Map,
     globalThis: null
   };
   sb.globalThis = sb;
@@ -867,16 +757,8 @@ test('R18-11: host-settings dispose 显式回收 typing-fx 与 dynamic-bg WebGL 
 
   let tfxDisposed = 0;
   let dbgDisposed = 0;
-  tfxSec.__agTfxPreviewCtrl = {
-    dispose() {
-      tfxDisposed += 1;
-    }
-  };
-  dbgSec.__agDbgPreviewCtrl = {
-    dispose() {
-      dbgDisposed += 1;
-    }
-  };
+  tfxSec.__agTfxPreviewCtrl = { dispose() { tfxDisposed += 1; } };
+  dbgSec.__agDbgPreviewCtrl = { dispose() { dbgDisposed += 1; } };
 
   modal.remove();
   const fpDialog = doc.createElement('div');
@@ -934,28 +816,17 @@ test('R18-11: syncFastpickSettingsResults 零 getBoundingClientRect 回流且搜
   ctrl.syncModalMount({ force: true });
 
   let rectReads = 0;
-  doc._onRectRead = () => {
-    rectReads += 1;
-  };
+  doc._onRectRead = () => { rectReads += 1; };
 
   const queries = ['主', '主题', '颜', '颜色', '热力', '配额', '语言', '主题'];
   for (const q of queries) {
     fpInput.value = q;
     fpInput.dispatchEvent({ type: 'input', bubbles: true });
-    fpInput.dispatchEvent({
-      type: 'keyup',
-      key: 'a',
-      keyCode: 65,
-      isComposing: false,
-      bubbles: true
-    });
+    fpInput.dispatchEvent({ type: 'keyup', key: 'a', keyCode: 65, isComposing: false, bubbles: true });
   }
 
   assert.equal(rectReads, 0, 'Fastpick 每次敲键同步严禁循环调用 getBoundingClientRect');
-  assert.ok(
-    fpDialog.querySelector('[data-ag-fastpick-section="true"]'),
-    '应正常插入 Fastpick 插件结果分区'
-  );
+  assert.ok(fpDialog.querySelector('[data-ag-fastpick-section="true"]'), '应正常插入 Fastpick 插件结果分区');
 
   fpInput.hidden = true;
   fpInput.value = '新查询';
@@ -979,9 +850,7 @@ test('R18-11: syncFastpickSettingsResults 零 getBoundingClientRect 回流且搜
     key: 'ArrowDown',
     keyCode: 229,
     isComposing: false,
-    preventDefault() {
-      imeKeydownPrevented = true;
-    }
+    preventDefault() { imeKeydownPrevented = true; }
   });
   assert.equal(imeKeydownPrevented, false, 'keyCode === 229 的合成态 keydown 不得劫持方向键');
   assert.equal(ctrl.getSettingsNavigationStateForTest().searchActiveIndex, 0);
@@ -992,9 +861,7 @@ test('R18-11: syncFastpickSettingsResults 零 getBoundingClientRect 回流且搜
     key: 'ArrowDown',
     keyCode: 40,
     isComposing: true,
-    preventDefault() {
-      imeComposingPrevented = true;
-    }
+    preventDefault() { imeComposingPrevented = true; }
   });
   assert.equal(imeComposingPrevented, false, 'isComposing === true 的 keydown 不得劫持方向键');
   assert.equal(ctrl.getSettingsNavigationStateForTest().searchActiveIndex, 0);
@@ -1002,11 +869,7 @@ test('R18-11: syncFastpickSettingsResults 零 getBoundingClientRect 回流且搜
   const prevChildrenCount = searchList.children.length;
   searchInput.value = '颜色';
   searchInput.dispatchEvent({ type: 'keyup', key: 'Process', keyCode: 229, isComposing: true });
-  assert.equal(
-    ctrl.getSettingsNavigationStateForTest().searchQuery,
-    '主题',
-    'IME 合成态 keyup 不得触发同步覆盖'
-  );
+  assert.equal(ctrl.getSettingsNavigationStateForTest().searchQuery, '主题', 'IME 合成态 keyup 不得触发同步覆盖');
   assert.equal(searchList.children.length, prevChildrenCount);
 
   let normalPrevented = false;
@@ -1017,9 +880,7 @@ test('R18-11: syncFastpickSettingsResults 零 getBoundingClientRect 回流且搜
     key: 'ArrowDown',
     keyCode: 40,
     isComposing: false,
-    preventDefault() {
-      normalPrevented = true;
-    }
+    preventDefault() { normalPrevented = true; }
   });
   assert.equal(normalPrevented, true, '非 IME 合成态方向键应正常接管导航');
 
@@ -1033,11 +894,7 @@ test('R18-12: colors.js 空配额覆盖色显式 removeItem、120Hz 拖拽 rAF �
   assert.ok(h.lsStore.get('ag-quota-pool-colors')?.includes('#FF3366'));
 
   h.api.resetCustomColors();
-  assert.equal(
-    h.lsStore.get('ag-quota-pool-colors'),
-    undefined,
-    '重置清空全部配额池自定义色后必须显式 removeItem'
-  );
+  assert.equal(h.lsStore.get('ag-quota-pool-colors'), undefined, '重置清空全部配额池自定义色后必须显式 removeItem');
 
   h.api.openColorPicker('ringUsed', null, 'Ring Used');
   h.sched.flushNextRaf();
@@ -1048,9 +905,7 @@ test('R18-12: colors.js 空配额覆盖色显式 removeItem、120Hz 拖拽 rAF �
   assert.equal(h.api.getDragState().draggingSv, true);
 
   for (let i = 1; i <= 12; i += 1) {
-    h.winListeners
-      .get('mousemove')
-      .forEach((fn) => fn({ clientX: 150 + i * 10, clientY: 120 + i * 3 }));
+    h.winListeners.get('mousemove').forEach((fn) => fn({ clientX: 150 + i * 10, clientY: 120 + i * 3 }));
   }
   assert.equal(h.sched.rafs.size, 1, '120Hz 单帧内多次 mousemove 必须合并为单次 rAF');
   assert.equal(h.lsCounters.setItem, 0, 'rAF 刷新前不得写入 localStorage');
@@ -1074,11 +929,7 @@ test('R18-12: colors.js 空配额覆盖色显式 removeItem、120Hz 拖拽 rAF �
 
   h.winListeners.get('mousemove').forEach((fn) => fn({ clientX: 420, clientY: 225 }));
   h.sched.flushNextRaf();
-  assert.equal(
-    h.api.customColors.ringUsed,
-    hexAfterClose,
-    '关闭拾色器后 mousemove 不得继续修改颜色'
-  );
+  assert.equal(h.api.customColors.ringUsed, hexAfterClose, '关闭拾色器后 mousemove 不得继续修改颜色');
 
   h.api.setCustomColor('ringUsed', '#123456');
   h.api.triggerOverlayDebounce();
@@ -1089,31 +940,11 @@ test('R18-12: colors.js 空配额覆盖色显式 removeItem、120Hz 拖拽 rAF �
 
   for (const fn of h.activeDisposers) fn();
 
-  assert.equal(
-    h.api.getDragState().hasPersistTimer,
-    false,
-    'activeDisposers 必须清理 customColorsPersistTimer'
-  );
-  assert.equal(
-    h.api.getDragState().hasOverlayTimer,
-    false,
-    'activeDisposers 必须清理 overlaySyncDebounceTimer'
-  );
-  assert.equal(
-    h.api.getDragState().hasStorageTimer,
-    false,
-    'activeDisposers 必须清理拖拽防抖写盘定时器'
-  );
-  assert.equal(
-    h.winListeners.get('mousemove')?.size || 0,
-    0,
-    'activeDisposers 必须解绑 window mousemove'
-  );
-  assert.equal(
-    h.winListeners.get('mouseup')?.size || 0,
-    0,
-    'activeDisposers 必须解绑 window mouseup'
-  );
+  assert.equal(h.api.getDragState().hasPersistTimer, false, 'activeDisposers 必须清理 customColorsPersistTimer');
+  assert.equal(h.api.getDragState().hasOverlayTimer, false, 'activeDisposers 必须清理 overlaySyncDebounceTimer');
+  assert.equal(h.api.getDragState().hasStorageTimer, false, 'activeDisposers 必须清理拖拽防抖写盘定时器');
+  assert.equal(h.winListeners.get('mousemove')?.size || 0, 0, 'activeDisposers 必须解绑 window mousemove');
+  assert.equal(h.winListeners.get('mouseup')?.size || 0, 0, 'activeDisposers 必须解绑 window mouseup');
 });
 
 test('R18-12: trend-pulse 非截断复位、headroomRatio 纳入签名防误短路及步点悬停零整树 replaceChildren', () => {
@@ -1121,48 +952,11 @@ test('R18-12: trend-pulse 非截断复位、headroomRatio 纳入签名防误短�
   tp.clearTrendSparklineCache();
 
   const pts = [
-    {
-      index: 0,
-      stepIndex: 1,
-      turnIndex: 1,
-      callId: 'c1',
-      label: '#1',
-      totalContextTokens: 30000,
-      deltaTokens: 10000,
-      durationSec: 1.1
-    },
-    {
-      index: 1,
-      stepIndex: 2,
-      turnIndex: 1,
-      callId: 'c2',
-      label: '#2',
-      totalContextTokens: 60000,
-      deltaTokens: 30000,
-      durationSec: 2.2
-    },
-    {
-      index: 2,
-      stepIndex: 3,
-      turnIndex: 2,
-      callId: 'c3',
-      label: '#3',
-      totalContextTokens: 90000,
-      deltaTokens: 30000,
-      durationSec: 1.7
-    }
+    { index: 0, stepIndex: 1, turnIndex: 1, callId: 'c1', label: '#1', totalContextTokens: 30000, deltaTokens: 10000, durationSec: 1.1 },
+    { index: 1, stepIndex: 2, turnIndex: 1, callId: 'c2', label: '#2', totalContextTokens: 60000, deltaTokens: 30000, durationSec: 2.2 },
+    { index: 2, stepIndex: 3, turnIndex: 2, callId: 'c3', label: '#3', totalContextTokens: 90000, deltaTokens: 30000, durationSec: 1.7 }
   ];
-  const layout = {
-    width: 320,
-    height: 96,
-    padL: 8,
-    padR: 8,
-    padT: 8,
-    padB: 8,
-    plotW: 304,
-    plotH: 80,
-    slotW: 100
-  };
+  const layout = { width: 320, height: 96, padL: 8, padR: 8, padT: 8, padB: 8, plotW: 304, plotH: 80, slotW: 100 };
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const truncEl = byId.get('ctx-trend-trunc-note');
 
@@ -1191,11 +985,7 @@ test('R18-12: trend-pulse 非截断复位、headroomRatio 纳入签名防误短�
   const r2 = tp.renderTrendSparkline(sparkSvg, pts, { ...layout, headroomRatio: 1.35 });
   assert.equal(r2.skipped, false, 'headroomRatio 变化后 projected.signature 必须更新并触发重绘');
   assert.notEqual(r2.signature, r1.signature);
-  assert.notEqual(
-    sparkSvg.children[0].getAttribute('d'),
-    pathD1,
-    '阈值系数变化后折线坐标必须重新投影'
-  );
+  assert.notEqual(sparkSvg.children[0].getAttribute('d'), pathD1, '阈值系数变化后折线坐标必须重新投影');
 
   const quickbar = byId.get('ctx-trend-step-quickbar');
   const timelineSrc = {
@@ -1224,14 +1014,8 @@ test('R18-12: trend-pulse 非截断复位、headroomRatio 纳入签名防误短�
   tp.handleTrendPointHover(pts[1], timelineSrc);
   assert.equal(quickbar.classList.contains('is-empty'), false);
 
-  assert.equal(
-    quickbar.writeCounts.replaceChildren,
-    initialReplaceCount,
-    '高频步点悬停与空态切换不得触发整树 replaceChildren'
-  );
-  const rowRefsAfter = quickbar.children.filter((ch) =>
-    ch.classList.contains('ctx-trend-quick-row')
-  );
+  assert.equal(quickbar.writeCounts.replaceChildren, initialReplaceCount, '高频步点悬停与空态切换不得触发整树 replaceChildren');
+  const rowRefsAfter = quickbar.children.filter((ch) => ch.classList.contains('ctx-trend-quick-row'));
   for (let i = 0; i < 3; i += 1) {
     assert.strictEqual(rowRefsAfter[i], rowRefs[i], '应复用既有快览行子节点');
   }

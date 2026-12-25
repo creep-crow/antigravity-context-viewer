@@ -27,9 +27,7 @@ function makeTmpDir(prefix = 'ag-w14-pro2-') {
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
 }
 
 async function startHttpServer(handler) {
@@ -56,10 +54,7 @@ async function startHttpServer(handler) {
   };
 }
 
-async function invokeHandlerHttp(
-  serverBaseUrl,
-  { method = 'POST', routePath, token, origin, body = null }
-) {
+async function invokeHandlerHttp(serverBaseUrl, { method = 'POST', routePath, token, origin, body = null }) {
   const url = `${serverBaseUrl}${routePath}`;
   const headers = {
     Origin: origin,
@@ -73,9 +68,7 @@ async function invokeHandlerHttp(
   const resp = await fetch(url, init);
   const text = await resp.text();
   let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {}
+  try { json = JSON.parse(text); } catch { }
   return {
     status: resp.status,
     headers: resp.headers,
@@ -131,83 +124,77 @@ test('Issue #551: parses payload.data.latest_reset, enforces 15min cache, 15s fo
     }
     if (mode === 'malicious_urls') {
       res.writeHead(200, { 'Content-Type': 'application/json', ETag: '"etag-mal"' });
-      res.end(
-        JSON.stringify({
-          latest_reset: {
-            id: 'reset-top-2',
-            kind: 'quota_reset',
-            reset_type: 'manual',
-            scope: 'global',
-            announced_at: '2026-12-25T01:00:00Z',
-            text: 'Top level fallback payload',
-            verification: 'verified',
-            announced: true,
-            source: {
-              url: 'javascript:alert(1)',
-              author: 'bad_actor'
-            }
-          },
-          stats: {
-            total: 12,
-            last_reset_at: '2026-12-25T01:00:00Z',
-            days_since_last: 0,
-            avg_interval_days: 7.5
+      res.end(JSON.stringify({
+        latest_reset: {
+          id: 'reset-top-2',
+          kind: 'quota_reset',
+          reset_type: 'manual',
+          scope: 'global',
+          announced_at: '2026-12-25T01:00:00Z',
+          text: 'Top level fallback payload',
+          verification: 'verified',
+          announced: true,
+          source: {
+            url: 'javascript:alert(1)',
+            author: 'bad_actor'
           }
-        })
-      );
+        },
+        stats: {
+          total: 12,
+          last_reset_at: '2026-12-25T01:00:00Z',
+          days_since_last: 0,
+          avg_interval_days: 7.5
+        }
+      }));
       return;
     }
     if (mode === 'http_non_tls_url') {
       res.writeHead(200, { 'Content-Type': 'application/json', ETag: '"etag-http"' });
-      res.end(
-        JSON.stringify({
-          data: {
-            latest_reset: {
-              id: 'reset-http-3',
-              kind: 'quota_reset',
-              reset_type: 'scheduled',
-              scope: 'pro',
-              announced_at: '2026-12-25T02:00:00Z',
-              text: 'Non-HTTPS source url should be stripped',
-              verification: 'community',
-              announced: true,
-              source: {
-                url: 'http://insecure.example.com/post/1',
-                author: 'someone'
-              }
+      res.end(JSON.stringify({
+        data: {
+          latest_reset: {
+            id: 'reset-http-3',
+            kind: 'quota_reset',
+            reset_type: 'scheduled',
+            scope: 'pro',
+            announced_at: '2026-12-25T02:00:00Z',
+            text: 'Non-HTTPS source url should be stripped',
+            verification: 'community',
+            announced: true,
+            source: {
+              url: 'http://insecure.example.com/post/1',
+              author: 'someone'
             }
           }
-        })
-      );
+        }
+      }));
       return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json', ETag: currentEtag });
-    res.end(
-      JSON.stringify({
-        data: {
-          latest_reset: {
-            id: 'reset-2026-12-25',
-            kind: 'quota_reset',
-            reset_type: 'weekly',
-            scope: 'gemini_cli',
-            announced_at: '2026-12-24T20:00:00Z',
-            text: 'Quota reset confirmed across regions.',
-            verification: 'confirmed',
-            announced: true,
-            source: {
-              url: 'https://x.com/gemini_resets/status/1234567890',
-              author: '@gemini_resets'
-            }
-          },
-          stats: {
-            total: 42,
-            last_reset_at: '2026-12-24T20:00:00Z',
-            days_since_last: 1,
-            avg_interval_days: 6.8
+    res.end(JSON.stringify({
+      data: {
+        latest_reset: {
+          id: 'reset-2026-12-25',
+          kind: 'quota_reset',
+          reset_type: 'weekly',
+          scope: 'gemini_cli',
+          announced_at: '2026-12-24T20:00:00Z',
+          text: 'Quota reset confirmed across regions.',
+          verification: 'confirmed',
+          announced: true,
+          source: {
+            url: 'https://x.com/gemini_resets/status/1234567890',
+            author: '@gemini_resets'
           }
+        },
+        stats: {
+          total: 42,
+          last_reset_at: '2026-12-24T20:00:00Z',
+          days_since_last: 1,
+          avg_interval_days: 6.8
         }
-      })
-    );
+      }
+    }));
   });
   t.after(() => mockUpstream.close());
 
@@ -360,16 +347,8 @@ test('Issue #551: live-host serves GET and POST /gemini-reset-status without tri
           sourceUrl: 'https://gemini-resets.com/zh-CN',
           sourceAuthor: 'Gemini Resets'
         },
-        stats: {
-          total: 1,
-          lastResetAt: '2026-12-25T00:00:00Z',
-          daysSinceLast: 0,
-          avgIntervalDays: 7
-        },
-        attribution: {
-          text: 'Gemini Resets',
-          url: 'https://gemini-resets.com/zh-CN?ref=gh-agy-context-viewer'
-        },
+        stats: { total: 1, lastResetAt: '2026-12-25T00:00:00Z', daysSinceLast: 0, avgIntervalDays: 7 },
+        attribution: { text: 'Gemini Resets', url: 'https://gemini-resets.com/zh-CN?ref=gh-agy-context-viewer' },
         fetchedAt: '2026-12-25T00:00:01Z',
         fromCache: false
       };
@@ -414,15 +393,11 @@ test('R14-03 P0: encrypted backup export, preview, and import execute asynchrono
     rmDirSafe(dstStateDir);
   });
 
-  fs.writeFileSync(
-    path.join(srcStateDir, 'custom_plan_v1.json'),
-    JSON.stringify({
-      version: '1.0.0',
-      lastAccount: 'async@example.com',
-      uiPreferences: { panelLanguage: 'zh-CN', themeMode: 'dark' }
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(srcStateDir, 'custom_plan_v1.json'), JSON.stringify({
+    version: '1.0.0',
+    lastAccount: 'async@example.com',
+    uiPreferences: { panelLanguage: 'zh-CN', themeMode: 'dark' }
+  }), 'utf8');
 
   const origin = 'http://127.0.0.1:41902';
   const token = 'w14-pro2-backup-token';
@@ -438,9 +413,7 @@ test('R14-03 P0: encrypted backup export, preview, and import execute asynchrono
   });
 
   let exportTicks = 0;
-  const exportTimer = setInterval(() => {
-    exportTicks += 1;
-  }, 5);
+  const exportTimer = setInterval(() => { exportTicks += 1; }, 5);
   let expRes;
   try {
     expRes = await invokeHandlerHttp(srv.baseUrl, {
@@ -473,16 +446,12 @@ test('R14-03 P0: encrypted backup export, preview, and import execute asynchrono
   assert.equal(lockedPreview.json.ok, true);
   assert.equal(lockedPreview.json.requiresPassphrase, true);
 
-  const badPassPreview = await previewConfigBundleNonBlocking(expRes.json.bundle, {
-    passphrase: 'wrong-password'
-  });
+  const badPassPreview = await previewConfigBundleNonBlocking(expRes.json.bundle, { passphrase: 'wrong-password' });
   assert.equal(badPassPreview.ok, false);
   assert.equal(badPassPreview.code, 'ERR_BAD_PASSPHRASE');
 
   let previewTicks = 0;
-  const previewTimer = setInterval(() => {
-    previewTicks += 1;
-  }, 5);
+  const previewTimer = setInterval(() => { previewTicks += 1; }, 5);
   let unlockedPreview;
   try {
     unlockedPreview = await invokeHandlerHttp(srv.baseUrl, {
@@ -503,9 +472,7 @@ test('R14-03 P0: encrypted backup export, preview, and import execute asynchrono
   assert.ok(previewTicks >= 1);
 
   let importTicks = 0;
-  const importTimer = setInterval(() => {
-    importTicks += 1;
-  }, 5);
+  const importTimer = setInterval(() => { importTicks += 1; }, 5);
   let impRes;
   try {
     impRes = await invokeHandlerHttp(srv.baseUrl, {
@@ -526,9 +493,7 @@ test('R14-03 P0: encrypted backup export, preview, and import execute asynchrono
   assert.equal(impRes.json.ok, true);
   assert.ok(importTicks >= 1);
 
-  const importedSettings = JSON.parse(
-    fs.readFileSync(path.join(dstStateDir, 'custom_plan_v1.json'), 'utf8')
-  );
+  const importedSettings = JSON.parse(fs.readFileSync(path.join(dstStateDir, 'custom_plan_v1.json'), 'utf8'));
   assert.equal(importedSettings.lastAccount, 'async@example.com');
 });
 
@@ -542,37 +507,17 @@ test('R14-03 P0: /config-sync-run forwards force flag to allow conflict overwrit
     rmDirSafe(sharedFolder);
   });
 
-  fs.writeFileSync(
-    path.join(devA, 'custom_plan_v1.json'),
-    JSON.stringify({ version: '1.0.0', lastAccount: 'a@example.com' }),
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(devB, 'custom_plan_v1.json'),
-    JSON.stringify({ version: '1.0.0', lastAccount: 'b@example.com' }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(devA, 'custom_plan_v1.json'), JSON.stringify({ version: '1.0.0', lastAccount: 'a@example.com' }), 'utf8');
+  fs.writeFileSync(path.join(devB, 'custom_plan_v1.json'), JSON.stringify({ version: '1.0.0', lastAccount: 'b@example.com' }), 'utf8');
 
-  const saveA = configSync.saveSyncSettings(
-    { enabled: true, provider: 'folder', folderPath: sharedFolder },
-    { stateDir: devA }
-  );
-  const saveB = configSync.saveSyncSettings(
-    { enabled: true, provider: 'folder', folderPath: sharedFolder },
-    { stateDir: devB }
-  );
+  const saveA = configSync.saveSyncSettings({ enabled: true, provider: 'folder', folderPath: sharedFolder }, { stateDir: devA });
+  const saveB = configSync.saveSyncSettings({ enabled: true, provider: 'folder', folderPath: sharedFolder }, { stateDir: devB });
   assert.equal(saveA.ok, true);
   assert.equal(saveB.ok, true);
 
-  const initialPushA = await configSync.runConfigSync(
-    { action: 'push' },
-    { stateDir: devA, nowMs: Date.now() - 120000 }
-  );
+  const initialPushA = await configSync.runConfigSync({ action: 'push' }, { stateDir: devA, nowMs: Date.now() - 120000 });
   assert.equal(initialPushA.ok, true);
-  const newerPushB = await configSync.runConfigSync(
-    { action: 'push', force: true },
-    { stateDir: devB, nowMs: Date.now() + 60000 }
-  );
+  const newerPushB = await configSync.runConfigSync({ action: 'push', force: true }, { stateDir: devB, nowMs: Date.now() + 60000 });
   assert.equal(newerPushB.ok, true);
 
   const origin = 'http://127.0.0.1:41903';
@@ -692,10 +637,7 @@ test('R14-04 P1: Windows directory scan falls back to opendir when cmd.exe is un
     process.env.SYSTEMROOT = 'Z:\\NonExistentWindowsRootForTest';
     const fallbackRes = await listSiblingMedia(imgA);
     assert.equal(fallbackRes.ok, true);
-    assert.deepEqual(
-      fallbackRes.items.map((i) => i.name),
-      ['a.png', 'b.png']
-    );
+    assert.deepEqual(fallbackRes.items.map(i => i.name), ['a.png', 'b.png']);
   } finally {
     if (prevSystemRoot === undefined) delete process.env.SystemRoot;
     else process.env.SystemRoot = prevSystemRoot;

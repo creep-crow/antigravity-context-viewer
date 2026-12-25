@@ -37,26 +37,11 @@ function createHighRefreshMockEnv(opts = {}) {
   };
 
   function makeClassList(el) {
-    const getSet = () =>
-      new Set(
-        String(el._className || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    const save = (s) => {
-      el._className = Array.from(s).join(' ');
-    };
+    const getSet = () => new Set(String(el._className || '').split(/\s+/).filter(Boolean));
+    const save = (s) => { el._className = Array.from(s).join(' '); };
     return {
-      add(...cls) {
-        const s = getSet();
-        for (const c of cls) if (c) s.add(c);
-        save(s);
-      },
-      remove(...cls) {
-        const s = getSet();
-        for (const c of cls) s.delete(c);
-        save(s);
-      },
+      add(...cls) { const s = getSet(); for (const c of cls) if (c) s.add(c); save(s); },
+      remove(...cls) { const s = getSet(); for (const c of cls) s.delete(c); save(s); },
       toggle(c, force) {
         const s = getSet();
         const on = typeof force === 'boolean' ? force : !s.has(c);
@@ -65,30 +50,25 @@ function createHighRefreshMockEnv(opts = {}) {
         save(s);
         return on;
       },
-      contains(c) {
-        return getSet().has(c);
-      }
+      contains(c) { return getSet().has(c); }
     };
   }
 
   function makeStyle() {
     const props = new Map();
-    return new Proxy(
-      {},
-      {
-        get(_target, prop) {
-          if (prop === 'setProperty') return (k, v) => props.set(String(k), String(v));
-          if (prop === 'getPropertyValue') return (k) => props.get(String(k)) || '';
-          if (prop === 'removeProperty') return (k) => props.delete(String(k));
-          if (prop === 'cssText') return props.get('cssText') || '';
-          return props.get(String(prop)) || '';
-        },
-        set(_target, prop, value) {
-          props.set(String(prop), value == null ? '' : String(value));
-          return true;
-        }
+    return new Proxy({}, {
+      get(_target, prop) {
+        if (prop === 'setProperty') return (k, v) => props.set(String(k), String(v));
+        if (prop === 'getPropertyValue') return (k) => props.get(String(k)) || '';
+        if (prop === 'removeProperty') return (k) => props.delete(String(k));
+        if (prop === 'cssText') return props.get('cssText') || '';
+        return props.get(String(prop)) || '';
+      },
+      set(_target, prop, value) {
+        props.set(String(prop), value == null ? '' : String(value));
+        return true;
       }
-    );
+    });
   }
 
   function makeMockWebGL() {
@@ -103,37 +83,35 @@ function createHighRefreshMockEnv(opts = {}) {
       TRIANGLES: 4,
       COLOR_BUFFER_BIT: 16384,
       isContextLost: () => false,
-      getExtension: () => ({ loseContext() {} }),
+      getExtension: () => ({ loseContext() { } }),
       createShader: () => ({}),
-      shaderSource() {},
-      compileShader() {},
+      shaderSource() { },
+      compileShader() { },
       getShaderParameter: () => true,
-      deleteShader() {},
+      deleteShader() { },
       createProgram: () => ({}),
-      attachShader() {},
-      linkProgram() {},
+      attachShader() { },
+      linkProgram() { },
       getProgramParameter: () => true,
-      useProgram() {},
-      deleteProgram() {},
+      useProgram() { },
+      deleteProgram() { },
       createBuffer: () => ({}),
-      bindBuffer() {},
-      bufferData() {},
-      deleteBuffer() {},
+      bindBuffer() { },
+      bufferData() { },
+      deleteBuffer() { },
       getAttribLocation: () => 0,
-      enableVertexAttribArray() {},
-      vertexAttribPointer() {},
+      enableVertexAttribArray() { },
+      vertexAttribPointer() { },
       getUniformLocation: (_p, name) => ({ name }),
-      viewport() {},
-      clearColor() {},
-      clear() {},
-      uniform1f() {},
-      uniform1i() {},
-      uniform2f() {},
-      uniform3f() {},
-      uniform4f() {},
-      drawArrays() {
-        counters.glDrawCalls += 1;
-      }
+      viewport() { },
+      clearColor() { },
+      clear() { },
+      uniform1f() { },
+      uniform1i() { },
+      uniform2f() { },
+      uniform3f() { },
+      uniform4f() { },
+      drawArrays() { counters.glDrawCalls += 1; }
     };
   }
 
@@ -188,16 +166,10 @@ function createHighRefreshMockEnv(opts = {}) {
       tagName: String(tagName || 'DIV').toUpperCase(),
       ownerDocument: ownerDoc,
       parentNode: null,
-      get parentElement() {
-        return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
-      },
+      get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; },
       children: [],
-      get childNodes() {
-        return this.children;
-      },
-      get childElementCount() {
-        return this.children.length;
-      },
+      get childNodes() { return this.children; },
+      get childElementCount() { return this.children.length; },
       hidden: false,
       disabled: false,
       width: 0,
@@ -210,35 +182,22 @@ function createHighRefreshMockEnv(opts = {}) {
       get isConnected() {
         let cur = this;
         while (cur) {
-          if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
-            return true;
+          if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
           cur = cur.parentNode || cur.host;
         }
         return false;
       },
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return this._className;
-      },
-      set className(v) {
-        this._className = String(v || '');
-      },
-      get innerHTML() {
-        return innerHtmlVal;
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return this._className; },
+      set className(v) { this._className = String(v || ''); },
+      get innerHTML() { return innerHtmlVal; },
       set innerHTML(v) {
         counters.innerHtmlWrites += 1;
         innerHtmlVal = String(v ?? '');
         if (innerHtmlVal === '') this.children = [];
       },
-      get textContent() {
-        return textContentVal;
-      },
+      get textContent() { return textContentVal; },
       set textContent(v) {
         counters.textContentWrites += 1;
         textContentVal = String(v ?? '');
@@ -247,9 +206,7 @@ function createHighRefreshMockEnv(opts = {}) {
         counters.offsetWidthReads += 1;
         return this._rect.width;
       },
-      get offsetHeight() {
-        return this._rect.height;
-      },
+      get offsetHeight() { return this._rect.height; },
       setAttribute(name, val) {
         const key = String(name);
         const nextVal = String(val);
@@ -262,9 +219,7 @@ function createHighRefreshMockEnv(opts = {}) {
         const key = String(name);
         return attrs.has(key) ? attrs.get(key) : null;
       },
-      hasAttribute(name) {
-        return attrs.has(String(name));
-      },
+      hasAttribute(name) { return attrs.has(String(name)); },
       removeAttribute(name) {
         const key = String(name);
         attrs.delete(key);
@@ -304,9 +259,7 @@ function createHighRefreshMockEnv(opts = {}) {
         }
         return null;
       },
-      matches(sel) {
-        return matchesSimpleSelector(this, sel);
-      },
+      matches(sel) { return matchesSimpleSelector(this, sel); },
       querySelectorAll(sel) {
         const out = [];
         const walk = (root) => {
@@ -318,9 +271,7 @@ function createHighRefreshMockEnv(opts = {}) {
         walk(this);
         return out;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       attachShadow() {
         const sr = createNode('SHADOW-ROOT', ownerDoc);
         sr.host = this;
@@ -361,9 +312,7 @@ function createHighRefreshMockEnv(opts = {}) {
     hidden: false,
     visibilityState: 'visible',
     activeElement: null,
-    createElement(tag) {
-      return createNode(tag, doc);
-    },
+    createElement(tag) { return createNode(tag, doc); },
     getElementById(id) {
       const target = String(id || '');
       const findIn = (root) => {
@@ -377,20 +326,14 @@ function createHighRefreshMockEnv(opts = {}) {
       };
       return findIn(doc.documentElement);
     },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
     addEventListener(type, fn) {
       const key = String(type);
       if (!docListeners.has(key)) docListeners.set(key, new Set());
       docListeners.get(key).add(fn);
     },
-    removeEventListener(type, fn) {
-      docListeners.get(String(type))?.delete(fn);
-    },
+    removeEventListener(type, fn) { docListeners.get(String(type))?.delete(fn); },
     dispatchEvent(ev) {
       const set = docListeners.get(String(ev?.type || ''));
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -422,11 +365,7 @@ function createHighRefreshMockEnv(opts = {}) {
     _notifyAttr(node, attrName) {
       if (!this._target || !this._opts?.attributes) return;
       if (node !== this._target && !(this._opts.subtree && this._target.contains(node))) return;
-      if (
-        Array.isArray(this._opts.attributeFilter) &&
-        !this._opts.attributeFilter.includes(attrName)
-      )
-        return;
+      if (Array.isArray(this._opts.attributeFilter) && !this._opts.attributeFilter.includes(attrName)) return;
       this._cb([{ type: 'attributes', target: node, attributeName: attrName }]);
     }
   }
@@ -440,7 +379,7 @@ function createHighRefreshMockEnv(opts = {}) {
     screenY: 0,
     MutationObserver: MockMutationObserver,
     performance: { now: () => nowMs },
-    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    matchMedia: () => ({ matches: false, addEventListener() { }, removeEventListener() { } }),
     getComputedStyle(el) {
       counters.getComputedStyleCalls += 1;
       return {
@@ -481,9 +420,7 @@ function createHighRefreshMockEnv(opts = {}) {
       if (!winListeners.has(key)) winListeners.set(key, new Set());
       winListeners.get(key).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(String(type))?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(String(type))?.delete(fn); },
     dispatchEvent(ev) {
       const set = winListeners.get(String(ev?.type || ''));
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -661,46 +598,18 @@ test('composer-glow.js 在 120Hz / 500Hz 高刷屏严守 30fps 硬门限、帧�
 
   env.stepRefreshFrames(120, 8.333);
   const metrics120 = ctrl.getMetrics();
-  assert.ok(
-    metrics120.drawCount <= 31,
-    `120Hz 1 秒内绘制次数必须 <= 31 (30fps)，实际为 ${metrics120.drawCount}`
-  );
-  assert.ok(
-    metrics120.drawCount >= 18,
-    `120Hz 1 秒内应保持正常可见动画帧，实际为 ${metrics120.drawCount}`
-  );
-  assert.ok(
-    120 - metrics120.drawCount >= 89,
-    `120Hz 应至少削减 74% 以上重绘帧，实际削减 ${120 - metrics120.drawCount}`
-  );
-  assert.equal(
-    env.counters.getBoundingClientRectCalls,
-    rectBeforeLoop,
-    'rAF 帧循环内严禁调用 getBoundingClientRect'
-  );
-  assert.equal(
-    env.counters.getComputedStyleCalls,
-    csBeforeLoop,
-    'rAF 帧循环内严禁调用 getComputedStyle'
-  );
+  assert.ok(metrics120.drawCount <= 31, `120Hz 1 秒内绘制次数必须 <= 31 (30fps)，实际为 ${metrics120.drawCount}`);
+  assert.ok(metrics120.drawCount >= 18, `120Hz 1 秒内应保持正常可见动画帧，实际为 ${metrics120.drawCount}`);
+  assert.ok(120 - metrics120.drawCount >= 89, `120Hz 应至少削减 74% 以上重绘帧，实际削减 ${120 - metrics120.drawCount}`);
+  assert.equal(env.counters.getBoundingClientRectCalls, rectBeforeLoop, 'rAF 帧循环内严禁调用 getBoundingClientRect');
+  assert.equal(env.counters.getComputedStyleCalls, csBeforeLoop, 'rAF 帧循环内严禁调用 getComputedStyle');
 
   ctrl.resetMetrics();
   env.stepRefreshFrames(500, 2);
   const metrics500 = ctrl.getMetrics();
-  assert.ok(
-    metrics500.drawCount <= 31,
-    `500Hz 1 秒内绘制次数必须 <= 31 (30fps)，实际为 ${metrics500.drawCount}`
-  );
-  assert.equal(
-    env.counters.getBoundingClientRectCalls,
-    rectBeforeLoop,
-    '500Hz rAF 帧循环内严禁调用 getBoundingClientRect'
-  );
-  assert.equal(
-    env.counters.getComputedStyleCalls,
-    csBeforeLoop,
-    '500Hz rAF 帧循环内严禁调用 getComputedStyle'
-  );
+  assert.ok(metrics500.drawCount <= 31, `500Hz 1 秒内绘制次数必须 <= 31 (30fps)，实际为 ${metrics500.drawCount}`);
+  assert.equal(env.counters.getBoundingClientRectCalls, rectBeforeLoop, '500Hz rAF 帧循环内严禁调用 getBoundingClientRect');
+  assert.equal(env.counters.getComputedStyleCalls, csBeforeLoop, '500Hz rAF 帧循环内严禁调用 getComputedStyle');
 
   env.doc.hidden = true;
   env.doc.visibilityState = 'hidden';
@@ -753,12 +662,7 @@ test('dynamic-bg.js 在思考流活跃期与 data-ag-thinking-active 期间限�
     nowMs: env.getNow
   });
   ctrl.start();
-  ctrl.updateHostSignal({
-    route: 'conv-120hz',
-    phase: 'waiting',
-    isGenerating: true,
-    streamingTps: 0
-  });
+  ctrl.updateHostSignal({ route: 'conv-120hz', phase: 'waiting', isGenerating: true, streamingTps: 0 });
   assert.equal(ctrl.getMetrics().activeState, 'thinking');
   assert.equal(ctrl.getMetrics().thinkingThrottled, true);
 
@@ -766,18 +670,9 @@ test('dynamic-bg.js 在思考流活跃期与 data-ag-thinking-active 期间限�
   ctrl.resetMetrics();
   env.stepRefreshFrames(120, 8.333);
   const thinkingMetrics = ctrl.getMetrics();
-  assert.ok(
-    thinkingMetrics.frameCount <= 20,
-    `120Hz 思考态 1 秒渲染帧数必须 <= 20fps，实际为 ${thinkingMetrics.frameCount}`
-  );
-  assert.ok(
-    thinkingMetrics.frameCount >= 12,
-    `120Hz 思考态应维持平滑低功耗动画，实际为 ${thinkingMetrics.frameCount}`
-  );
-  assert.ok(
-    thinkingMetrics.throttledSkippedFrames >= 95,
-    `120Hz 思考态应跳过绝大多数冗余帧，实际跳过 ${thinkingMetrics.throttledSkippedFrames}`
-  );
+  assert.ok(thinkingMetrics.frameCount <= 20, `120Hz 思考态 1 秒渲染帧数必须 <= 20fps，实际为 ${thinkingMetrics.frameCount}`);
+  assert.ok(thinkingMetrics.frameCount >= 12, `120Hz 思考态应维持平滑低功耗动画，实际为 ${thinkingMetrics.frameCount}`);
+  assert.ok(thinkingMetrics.throttledSkippedFrames >= 95, `120Hz 思考态应跳过绝大多数冗余帧，实际跳过 ${thinkingMetrics.throttledSkippedFrames}`);
 
   env.doc.hidden = true;
   env.doc.visibilityState = 'hidden';
@@ -820,12 +715,7 @@ test('status-pill.js 与 orb-positioning.js 思考计时器零写放大、零布
   orbCtrl.attach(orbEl);
   assert.equal(env.rafQueue.size, 0);
 
-  pillCtrl.sync({
-    sessionId: 'sess-timer',
-    status: 'in_progress',
-    thinking: true,
-    customLabel: '思考中 1s'
-  });
+  pillCtrl.sync({ sessionId: 'sess-timer', status: 'in_progress', thinking: true, customLabel: '思考中 1s' });
   assert.equal(env.doc.documentElement.getAttribute('data-ag-thinking-active'), 'true');
   assert.equal(orbEl.style.backdropFilter, 'none');
   assert.equal(orbEl.style.webkitBackdropFilter, 'none');
@@ -841,46 +731,16 @@ test('status-pill.js 与 orb-positioning.js 思考计时器零写放大、零布
     orbCtrl.updateThinkingTimerText('2s');
   }
   for (let i = 0; i < 60; i += 1) {
-    pillCtrl.sync({
-      sessionId: 'sess-timer',
-      status: 'in_progress',
-      thinking: true,
-      customLabel: '思考中 3s',
-      animate: true
-    });
+    pillCtrl.sync({ sessionId: 'sess-timer', status: 'in_progress', thinking: true, customLabel: '思考中 3s', animate: true });
     orbCtrl.updateThinkingTimerText('3s');
   }
 
-  assert.equal(
-    env.counters.innerHtmlWrites,
-    innerBeforeTicks,
-    '计时器高频 tick 严禁重建 innerHTML'
-  );
-  assert.equal(
-    env.counters.getBoundingClientRectCalls,
-    rectBeforeTicks,
-    '计时器高频 tick 严禁调用 getBoundingClientRect'
-  );
-  assert.equal(
-    env.counters.offsetWidthReads,
-    offsetBeforeTicks,
-    '计时器高频 tick 严禁触发 offsetWidth 同步回流'
-  );
-  assert.equal(
-    pillCtrl.getPerfStats().labelWriteCount - pillLabelWritesBefore,
-    2,
-    'status-pill 仅在显示文本实际变化时写入叶节点'
-  );
-  assert.equal(
-    orbCtrl.getState().metrics.timerTextWrites,
-    2,
-    'orb-positioning 仅在显示文本实际变化时写入叶节点'
-  );
-  assert.equal(
-    orbCtrl.getState().metrics.timerSkippedTicks,
-    118,
-    'orb-positioning 未变化的重复 tick 必须全部跳过'
-  );
+  assert.equal(env.counters.innerHtmlWrites, innerBeforeTicks, '计时器高频 tick 严禁重建 innerHTML');
+  assert.equal(env.counters.getBoundingClientRectCalls, rectBeforeTicks, '计时器高频 tick 严禁调用 getBoundingClientRect');
+  assert.equal(env.counters.offsetWidthReads, offsetBeforeTicks, '计时器高频 tick 严禁触发 offsetWidth 同步回流');
+  assert.equal(pillCtrl.getPerfStats().labelWriteCount - pillLabelWritesBefore, 2, 'status-pill 仅在显示文本实际变化时写入叶节点');
+  assert.equal(orbCtrl.getState().metrics.timerTextWrites, 2, 'orb-positioning 仅在显示文本实际变化时写入叶节点');
+  assert.equal(orbCtrl.getState().metrics.timerSkippedTicks, 118, 'orb-positioning 未变化的重复 tick 必须全部跳过');
 
   pillCtrl.sync({ sessionId: 'sess-timer', status: 'completed', thinking: false });
   assert.equal(env.doc.documentElement.hasAttribute('data-ag-thinking-active'), false);

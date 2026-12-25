@@ -34,28 +34,14 @@ function createDomNode(tagName = 'DIV') {
       display: '',
       opacity: '',
       visibility: '',
-      setProperty(k, v) {
-        props.set(k, String(v));
-      },
-      removeProperty(k) {
-        props.delete(k);
-      },
-      getPropertyValue(k) {
-        return props.get(k) || '';
-      }
+      setProperty(k, v) { props.set(k, String(v)); },
+      removeProperty(k) { props.delete(k); },
+      getPropertyValue(k) { return props.get(k) || ''; }
     },
-    get id() {
-      return attrs.get('id') || '';
-    },
-    set id(v) {
-      attrs.set('id', String(v));
-    },
-    get className() {
-      return attrs.get('class') || '';
-    },
-    set className(v) {
-      attrs.set('class', String(v || ''));
-    },
+    get id() { return attrs.get('id') || ''; },
+    set id(v) { attrs.set('id', String(v)); },
+    get className() { return attrs.get('class') || ''; },
+    set className(v) { attrs.set('class', String(v || '')); },
     classList: {
       add(...cs) {
         const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -65,7 +51,7 @@ function createDomNode(tagName = 'DIV') {
         attrs.set('class', cur.join(' '));
       },
       remove(...cs) {
-        const cur = (attrs.get('class') || '').split(/\s+/).filter((x) => x && !cs.includes(x));
+        const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && !cs.includes(x));
         attrs.set('class', cur.join(' '));
       },
       contains(c) {
@@ -74,11 +60,7 @@ function createDomNode(tagName = 'DIV') {
     },
     get textContent() {
       if (node.childNodes.length > 0) {
-        return node.childNodes
-          .map((ch) =>
-            ch.nodeType === 3 ? String(ch.nodeValue || '') : String(ch.textContent || '')
-          )
-          .join('');
+        return node.childNodes.map(ch => (ch.nodeType === 3 ? String(ch.nodeValue || '') : String(ch.textContent || ''))).join('');
       }
       return node._ownText;
     },
@@ -87,15 +69,9 @@ function createDomNode(tagName = 'DIV') {
       node.childNodes = [];
       node.children = [];
     },
-    setAttribute(k, v) {
-      attrs.set(k, String(v));
-    },
-    getAttribute(k) {
-      return attrs.has(k) ? attrs.get(k) : null;
-    },
-    removeAttribute(k) {
-      attrs.delete(k);
-    },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    removeAttribute(k) { attrs.delete(k); },
     appendChild(child) {
       if (!child) return child;
       child.parentElement = node;
@@ -106,8 +82,8 @@ function createDomNode(tagName = 'DIV') {
     remove() {
       if (node.parentElement) {
         const p = node.parentElement;
-        p.childNodes = p.childNodes.filter((x) => x !== node);
-        p.children = p.children.filter((x) => x !== node);
+        p.childNodes = p.childNodes.filter(x => x !== node);
+        p.children = p.children.filter(x => x !== node);
       }
       node.parentElement = null;
       node.isConnected = false;
@@ -207,10 +183,7 @@ function matchesSingleSimpleSelector(el, rawSel) {
 }
 
 function matchesDescendantSelector(el, rawSelector) {
-  const parts = String(rawSelector || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const parts = String(rawSelector || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return false;
   if (!matchesSingleSimpleSelector(el, parts[parts.length - 1])) return false;
   let cur = el.parentElement;
@@ -230,10 +203,7 @@ function matchesDescendantSelector(el, rawSelector) {
 }
 
 function matchesComplexSelectorList(el, selector) {
-  const parts = String(selector || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const parts = String(selector || '').split(',').map(s => s.trim()).filter(Boolean);
   for (const part of parts) {
     if (matchesDescendantSelector(el, part)) return true;
   }
@@ -261,33 +231,19 @@ function loadRendererNextPromptHarness({
     body,
     documentElement: html,
     hidden: false,
-    get activeElement() {
-      return activeEl;
-    },
-    setActiveElement(el) {
-      activeEl = el;
-    },
-    createElement(tag) {
-      return createDomNode(tag);
-    },
-    getElementById(id) {
-      return html.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return html.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return html.querySelectorAll(sel);
-    },
+    get activeElement() { return activeEl; },
+    setActiveElement(el) { activeEl = el; },
+    createElement(tag) { return createDomNode(tag); },
+    getElementById(id) { return html.querySelector(`#${id}`); },
+    querySelector(sel) { return html.querySelector(sel); },
+    querySelectorAll(sel) { return html.querySelectorAll(sel); },
     addEventListener(t, fn) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) {
-      docListeners.get(t)?.delete(fn);
-    },
+    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
     dispatchEvent(ev) {
-      for (const fn of docListeners.get(ev.type) || []) fn(ev);
+      for (const fn of (docListeners.get(ev.type) || [])) fn(ev);
     }
   };
 
@@ -319,23 +275,14 @@ function loadRendererNextPromptHarness({
     location: loc,
     addEventListener: doc.addEventListener,
     removeEventListener: doc.removeEventListener,
-    getComputedStyle: () => ({
-      position: 'static',
-      display: 'block',
-      visibility: 'visible',
-      opacity: '1'
-    }),
+    getComputedStyle: () => ({ position: 'static', display: 'block', visibility: 'visible', opacity: '1' }),
     contextMeterAPI: {
       predictNextPrompt: async (payload) => {
         predictCalls.push(payload);
         if (typeof predictNextPromptImpl === 'function') {
           return predictNextPromptImpl(payload, predictCalls.length);
         }
-        return {
-          ok: true,
-          suggestion: `suggestion-${predictCalls.length}`,
-          model: 'gemini-3-flash'
-        };
+        return { ok: true, suggestion: `suggestion-${predictCalls.length}`, model: 'gemini-3-flash' };
       }
     }
   };
@@ -352,13 +299,7 @@ function loadRendererNextPromptHarness({
     ANTIGRAVITY_TOKEN_DATA: { rawPayload: {}, planStatus: {} },
     currentPanelLanguage: 'zh-CN',
     activeDisposers: new Set(),
-    sameRouteId: (a, b) =>
-      String(a || '')
-        .trim()
-        .toLowerCase() ===
-      String(b || '')
-        .trim()
-        .toLowerCase(),
+    sameRouteId: (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(),
     t: (k) => k,
     Date,
     setTimeout,
@@ -422,19 +363,12 @@ test('backend: local OAuth store LRU isolates predictions per active account wit
     turnId: 'turn-1',
     turns: [
       { role: 'user', sourceType: 'user', text: 'Run the test suite now', status: 'completed' },
-      {
-        role: 'assistant',
-        sourceType: 'assistant',
-        text: 'All tests passed cleanly.',
-        status: 'completed'
-      }
+      { role: 'assistant', sourceType: 'assistant', text: 'All tests passed cleanly.', status: 'completed' }
     ]
   };
   const ctx = nextPrompt.buildPredictionContext(input);
 
-  const keyAlpha = nextPrompt.buildNextPromptCacheKey(ctx, 'enhanced', {
-    accountsManager: mockMgr
-  });
+  const keyAlpha = nextPrompt.buildNextPromptCacheKey(ctx, 'enhanced', { accountsManager: mockMgr });
   assert.ok(!keyAlpha.includes('alpha.user@example.com'));
 
   let genCalls = 0;
@@ -442,25 +376,17 @@ test('backend: local OAuth store LRU isolates predictions per active account wit
     genCalls += 1;
     return {
       ok: true,
-      rawText: activeEmail.startsWith('alpha')
-        ? 'Commit the changes for alpha'
-        : 'Deploy the build for beta',
+      rawText: activeEmail.startsWith('alpha') ? 'Commit the changes for alpha' : 'Deploy the build for beta',
       model: 'gemini-3-flash',
       transport: 'mock'
     };
   };
 
-  const rAlpha1 = await nextPrompt.predictNextPromptAsync(input, {
-    accountsManager: mockMgr,
-    generateFn
-  });
+  const rAlpha1 = await nextPrompt.predictNextPromptAsync(input, { accountsManager: mockMgr, generateFn });
   assert.equal(rAlpha1.suggestion, 'Commit the changes for alpha');
   assert.equal(genCalls, 1);
 
-  const rAlpha2 = await nextPrompt.predictNextPromptAsync(input, {
-    accountsManager: mockMgr,
-    generateFn
-  });
+  const rAlpha2 = await nextPrompt.predictNextPromptAsync(input, { accountsManager: mockMgr, generateFn });
   assert.equal(rAlpha2.cacheHit, true);
   assert.equal(rAlpha2.suggestion, 'Commit the changes for alpha');
   assert.equal(genCalls, 1);
@@ -470,10 +396,7 @@ test('backend: local OAuth store LRU isolates predictions per active account wit
   assert.notEqual(keyAlpha, keyBeta);
   assert.ok(!keyBeta.includes('beta.user@example.com'));
 
-  const rBeta = await nextPrompt.predictNextPromptAsync(input, {
-    accountsManager: mockMgr,
-    generateFn
-  });
+  const rBeta = await nextPrompt.predictNextPromptAsync(input, { accountsManager: mockMgr, generateFn });
   assert.equal(Boolean(rBeta.cacheHit), false);
   assert.equal(rBeta.suggestion, 'Deploy the build for beta');
   assert.equal(genCalls, 2);
@@ -529,12 +452,11 @@ test('backend: OAuth token pre-refresh and 401 refresh re-read latest store to p
       fetch: async () => ({
         ok: true,
         status: 200,
-        text: async () =>
-          JSON.stringify({
-            response: {
-              candidates: [{ content: { parts: [{ text: 'Check logs now' }] } }]
-            }
-          })
+        text: async () => JSON.stringify({
+          response: {
+            candidates: [{ content: { parts: [{ text: 'Check logs now' }] } }]
+          }
+        })
       })
     });
 
@@ -545,14 +467,8 @@ test('backend: OAuth token pre-refresh and 401 refresh re-read latest store to p
     const afterPreStore = mgr.loadStore();
     assert.equal(afterPreStore.activeAccountEmail, 'acct-b@example.com');
     assert.ok(afterPreStore.accounts['acct-b@example.com']);
-    assert.equal(
-      afterPreStore.accounts['acct-b@example.com'].credential.accessToken,
-      'ya29.concurrent-token-b'
-    );
-    assert.equal(
-      afterPreStore.accounts['acct-a@example.com'].credential.accessToken,
-      'ya29.fresh-token-a-1'
-    );
+    assert.equal(afterPreStore.accounts['acct-b@example.com'].credential.accessToken, 'ya29.concurrent-token-b');
+    assert.equal(afterPreStore.accounts['acct-a@example.com'].credential.accessToken, 'ya29.fresh-token-a-1');
 
     let fetchAttempt = 0;
     const retry401Res = await nextPrompt.callCloudCodeGenerateContent(prompts, {
@@ -583,21 +499,16 @@ test('backend: OAuth token pre-refresh and 401 refresh re-read latest store to p
       fetch: async () => {
         fetchAttempt += 1;
         if (fetchAttempt === 1) {
-          return {
-            ok: false,
-            status: 401,
-            text: async () => JSON.stringify({ error: { message: 'unauthorized' } })
-          };
+          return { ok: false, status: 401, text: async () => JSON.stringify({ error: { message: 'unauthorized' } }) };
         }
         return {
           ok: true,
           status: 200,
-          text: async () =>
-            JSON.stringify({
-              response: {
-                candidates: [{ content: { parts: [{ text: 'Verify retry output' }] } }]
-              }
-            })
+          text: async () => JSON.stringify({
+            response: {
+              candidates: [{ content: { parts: [{ text: 'Verify retry output' }] } }]
+            }
+          })
         };
       }
     });
@@ -607,10 +518,7 @@ test('backend: OAuth token pre-refresh and 401 refresh re-read latest store to p
     const after401Store = mgr.loadStore();
     assert.equal(after401Store.activeAccountEmail, 'acct-c@example.com');
     assert.ok(after401Store.accounts['acct-c@example.com']);
-    assert.equal(
-      after401Store.accounts['acct-b@example.com'].credential.accessToken,
-      'ya29.fresh-token-b-401'
-    );
+    assert.equal(after401Store.accounts['acct-b@example.com'].credential.accessToken, 'ya29.fresh-token-b-401');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -683,12 +591,7 @@ test('backend: external native gemini protocol resolves generateContent endpoint
         apiKey: 'AIzaSyTestKey1234567890',
         enabled: true,
         models: [
-          {
-            id: 'gemini-2.5-flash',
-            upstreamId: 'gemini-2.5-flash',
-            label: 'Gemini 2.5 Flash',
-            enabled: true
-          }
+          { id: 'gemini-2.5-flash', upstreamId: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', enabled: true }
         ]
       }
     ]
@@ -714,12 +617,7 @@ test('backend: external native gemini protocol resolves generateContent endpoint
       turnId: 'turn-gem-1',
       turns: [
         { role: 'user', sourceType: 'user', text: 'Build the bundle', status: 'completed' },
-        {
-          role: 'assistant',
-          sourceType: 'assistant',
-          text: 'Bundle built successfully.',
-          status: 'completed'
-        }
+        { role: 'assistant', sourceType: 'assistant', text: 'Bundle built successfully.', status: 'completed' }
       ]
     },
     {
@@ -732,24 +630,23 @@ test('backend: external native gemini protocol resolves generateContent endpoint
         return {
           ok: true,
           status: 200,
-          text: async () =>
-            JSON.stringify({
-              candidates: [
-                {
-                  content: {
-                    parts: [
-                      { thought: true, text: 'thinking block should be ignored' },
-                      { text: 'Run the regression tests next' }
-                    ]
-                  }
+          text: async () => JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { thought: true, text: 'thinking block should be ignored' },
+                    { text: 'Run the regression tests next' }
+                  ]
                 }
-              ],
-              usageMetadata: {
-                promptTokenCount: 42,
-                candidatesTokenCount: 8,
-                totalTokenCount: 50
               }
-            })
+            ],
+            usageMetadata: {
+              promptTokenCount: 42,
+              candidatesTokenCount: 8,
+              totalTokenCount: 50
+            }
+          })
         };
       }
     }
@@ -757,10 +654,7 @@ test('backend: external native gemini protocol resolves generateContent endpoint
 
   assert.equal(res.ok, true);
   assert.equal(res.suggestion, 'Run the regression tests next');
-  assert.equal(
-    capturedUrl,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
-  );
+  assert.equal(capturedUrl, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
   assert.equal(capturedHeaders['x-goog-api-key'], 'AIzaSyTestKey1234567890');
   assert.equal(capturedHeaders.Authorization, undefined);
   assert.ok(capturedBody.systemInstruction?.parts?.[0]?.text);
@@ -818,19 +712,10 @@ test('renderer: account key is included in prediction signature and isolates LRU
 
     const turns = [
       { role: 'user', sourceType: 'user', text: 'Check lint status', status: 'completed' },
-      {
-        role: 'assistant',
-        sourceType: 'assistant',
-        text: 'Zero lint issues found.',
-        status: 'completed'
-      }
+      { role: 'assistant', sourceType: 'assistant', text: 'Zero lint issues found.', status: 'completed' }
     ];
 
-    const sigAlpha = harness.exports.buildRendererNextPromptSignature({
-      turns,
-      model: 'gemini-3-flash',
-      lang: 'en'
-    });
+    const sigAlpha = harness.exports.buildRendererNextPromptSignature({ turns, model: 'gemini-3-flash', lang: 'en' });
     const r1 = await harness.exports.maybeRequestNextPromptPrediction({
       routeId: '11111111-1111-1111-1111-111111111111',
       composer: comp,
@@ -854,11 +739,7 @@ test('renderer: account key is included in prediction signature and isolates LRU
     harness.accountsUiState.overview.activeAccountScopeKey = 'acct:beta@example.com';
     harness.quotaState.accountScopeKey = 'acct:beta@example.com';
 
-    const sigBeta = harness.exports.buildRendererNextPromptSignature({
-      turns,
-      model: 'gemini-3-flash',
-      lang: 'en'
-    });
+    const sigBeta = harness.exports.buildRendererNextPromptSignature({ turns, model: 'gemini-3-flash', lang: 'en' });
     assert.notEqual(sigAlpha, sigBeta);
     assert.ok(!sigBeta.includes('beta@example.com'));
 
@@ -936,12 +817,7 @@ test('renderer: 2.43.1 split pane scopes stop-button and approval checks to each
       turnKey: 'left-turn-1',
       turns: [
         { role: 'user', sourceType: 'user', text: 'Start left task', status: 'completed' },
-        {
-          role: 'assistant',
-          sourceType: 'assistant',
-          text: 'Working on left task',
-          status: 'completed'
-        }
+        { role: 'assistant', sourceType: 'assistant', text: 'Working on left task', status: 'completed' }
       ]
     });
     assert.equal(leftSkip.skipped, true);
@@ -953,12 +829,7 @@ test('renderer: 2.43.1 split pane scopes stop-button and approval checks to each
       turnKey: 'right-turn-1',
       turns: [
         { role: 'user', sourceType: 'user', text: 'Fix right pane bug', status: 'completed' },
-        {
-          role: 'assistant',
-          sourceType: 'assistant',
-          text: 'Right pane fix applied.',
-          status: 'completed'
-        }
+        { role: 'assistant', sourceType: 'assistant', text: 'Right pane fix applied.', status: 'completed' }
       ]
     });
     assert.equal(rightRes.ok, true);
@@ -1019,11 +890,7 @@ test('renderer: extractRecentTurnsFromActiveSession handles 2.43.1 CORTEX_STEP_T
     conv.appendChild(comp);
     harness.body.appendChild(conv);
 
-    const turns = harness.exports.extractRecentTurnsFromActiveSession({
-      editorEl: ed,
-      composerEl: comp,
-      routeId
-    });
+    const turns = harness.exports.extractRecentTurnsFromActiveSession({ editorEl: ed, composerEl: comp, routeId });
     assert.equal(turns.length, 2);
     assert.equal(turns[0].text, 'Check 2.43.1 step parsing');
     assert.equal(turns[1].text, 'Parsed 2.43.1 structured items cleanly.');

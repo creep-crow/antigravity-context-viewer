@@ -36,17 +36,9 @@ test('R27-03: classifyLedgerCallQuotaPoolKey 独立 Helium 池上下文检测与
     { pools: [{ poolKey: 'shared_gemini_helium' }] },
     { pools: { shared_gemini_helium: { buckets: {} } } },
     { windows: [{ poolKey: 'shared_gemini_helium', winKey: '5h' }] },
-    {
-      windows: new Map([
-        ['shared_gemini_helium::5h', { poolKey: 'shared_gemini_helium', winKey: '5h' }]
-      ])
-    },
+    { windows: new Map([['shared_gemini_helium::5h', { poolKey: 'shared_gemini_helium', winKey: '5h' }]]) },
     { windows: { 'shared_gemini_helium::weekly': { poolKey: 'shared_gemini_helium' } } },
-    {
-      quotaSnapshot: {
-        pools: [{ poolKey: 'shared_gemini_main' }, { poolKey: 'shared_gemini_helium' }]
-      }
-    }
+    { quotaSnapshot: { pools: [{ poolKey: 'shared_gemini_main' }, { poolKey: 'shared_gemini_helium' }] } }
   ];
 
   for (const call of heliumCalls) {
@@ -81,7 +73,7 @@ test('R27-03: classifyLedgerCallQuotaPoolKey 独立 Helium 池上下文检测与
   }
 });
 
-test('R27-03: computeAccountApiUsageSummary 与 summarizeAccountWindowUsage 透传独立 Helium 池不污染主池', (t) => {
+test('R27-03: computeAccountApiUsageSummary 与 summarizeAccountWindowUsage 透传独立 Helium 池不污染主池', t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-r27-helium-summary-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
@@ -193,13 +185,10 @@ test('R27-03: computeAccountApiUsageSummary 与 summarizeAccountWindowUsage 透�
   assert.equal(mrg.poolWindows['shared_gemini_main::5h'].windowCostUsd, 0.31);
 
   const ledgerFile = collector.getPricingLedgerPath(tmpDir);
-  collector.savePricingLedger(
-    {
-      version: 2,
-      calls: Object.fromEntries(calls.map((c) => [c.callId, c]))
-    },
-    ledgerFile
-  );
+  collector.savePricingLedger({
+    version: 2,
+    calls: Object.fromEntries(calls.map(c => [c.callId, c]))
+  }, ledgerFile);
 
   const heliumWin = collector.summarizeAccountWindowUsage({
     agDir: tmpDir,
@@ -283,13 +272,9 @@ test('R27-04: buildSessionSummarySnapshotFromTimeline 统一写缓存别名提�
       outputTokens: 300,
       timestamp: 1700000001000
     };
-    const snap = collector.buildSessionSummarySnapshotFromTimeline(
-      'cid-alias',
-      {
-        turns: [{ stepIndex: 2, calls: [call] }]
-      },
-      { budgetTokens: 200000 }
-    );
+    const snap = collector.buildSessionSummarySnapshotFromTimeline('cid-alias', {
+      turns: [{ stepIndex: 2, calls: [call] }]
+    }, { budgetTokens: 200000 });
 
     assert.equal(snap.totalTokens, 1000 + 2000 + val + 300);
     assert.ok(snap.latest);
@@ -310,13 +295,9 @@ test('R27-04: buildSessionSummarySnapshotFromTimeline 统一写缓存别名提�
     outputTokens: 400,
     timestamp: 1700000002000
   };
-  const snapNum = collector.buildSessionSummarySnapshotFromTimeline(
-    'cid-included-num',
-    {
-      turns: [{ stepIndex: 3, calls: [includedNumericCall] }]
-    },
-    { budgetTokens: 200000 }
-  );
+  const snapNum = collector.buildSessionSummarySnapshotFromTimeline('cid-included-num', {
+    turns: [{ stepIndex: 3, calls: [includedNumericCall] }]
+  }, { budgetTokens: 200000 });
   assert.equal(snapNum.totalTokens, 1800 + 2000 + 400);
   assert.equal(snapNum.latest.actual, 1800 + 2000);
   assert.equal(snapNum.latest.cacheCreationInputTokens, 800);
@@ -335,13 +316,9 @@ test('R27-04: buildSessionSummarySnapshotFromTimeline 统一写缓存别名提�
     outputTokens: 400,
     timestamp: 1700000003000
   };
-  const snapBool = collector.buildSessionSummarySnapshotFromTimeline(
-    'cid-included-bool',
-    {
-      turns: [{ stepIndex: 4, calls: [includedBoolCall] }]
-    },
-    { budgetTokens: 200000 }
-  );
+  const snapBool = collector.buildSessionSummarySnapshotFromTimeline('cid-included-bool', {
+    turns: [{ stepIndex: 4, calls: [includedBoolCall] }]
+  }, { budgetTokens: 200000 });
   assert.equal(snapBool.totalTokens, 1800 + 2000 + 400);
   assert.equal(snapBool.latest.actual, 1800 + 2000);
   assert.equal(snapBool.latest.cacheWriteTokens, 800);
@@ -357,13 +334,9 @@ test('R27-04: buildSessionSummarySnapshotFromTimeline 统一写缓存别名提�
     outputTokens: 500,
     timestamp: 1700000004000
   };
-  const snapFresh = collector.buildSessionSummarySnapshotFromTimeline(
-    'cid-fresh-includes',
-    {
-      turns: [{ stepIndex: 5, calls: [freshIncludesCall] }]
-    },
-    { budgetTokens: 200000 }
-  );
+  const snapFresh = collector.buildSessionSummarySnapshotFromTimeline('cid-fresh-includes', {
+    turns: [{ stepIndex: 5, calls: [freshIncludesCall] }]
+  }, { budgetTokens: 200000 });
   assert.equal(snapFresh.totalTokens, 1900 + 2500 + 500);
   assert.equal(snapFresh.latest.actual, 1900 + 2500);
   assert.equal(snapFresh.latest.cacheCreationInputTokens, 900);
@@ -372,7 +345,7 @@ test('R27-04: buildSessionSummarySnapshotFromTimeline 统一写缓存别名提�
   assert.equal(snapFresh.latest.freshInputIncludesCacheWrite, true);
 });
 
-test('R27-04: standaloneMemoryPath 与 projectMemoryRequest 严格遵循自定义隔离目录不越界宿主主目录', async (t) => {
+test('R27-04: standaloneMemoryPath 与 projectMemoryRequest 严格遵循自定义隔离目录不越界宿主主目录', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-r27-mem-sandbox-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -413,79 +386,53 @@ test('R27-04: standaloneMemoryPath 与 projectMemoryRequest 严格遵循自定�
   const origin = 'https://127.0.0.1:49227';
   const sessionFetch = async (url) => {
     const method = String(url).split('/').pop();
-    const data =
-      method === 'GetCascadeTrajectory'
-        ? {
-            cloud: false,
-            isRemote: false,
-            trajectory: {
-              cascadeId: cid,
-              metadata: { projectId: 'outside-of-project' }
-            }
-          }
-        : {};
-    return {
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(data),
-      json: async () => data
-    };
+    const data = method === 'GetCascadeTrajectory'
+      ? {
+        cloud: false,
+        isRemote: false,
+        trajectory: {
+          cascadeId: cid,
+          metadata: { projectId: 'outside-of-project' }
+        }
+      }
+      : {};
+    return { ok: true, status: 200, text: async () => JSON.stringify(data), json: async () => data };
   };
 
   for (const dirOpts of [{ agDir }, { stateDir }, { targetDir }]) {
     const expectedStandalone = collector.standaloneMemoryPath(dirOpts);
     const reqOpts = { ...dirOpts, csrfToken: 'fixture', projectMemoryLocal: true, sessionFetch };
 
-    const statusBefore = await collector.projectMemoryRequest(
-      origin,
-      { action: 'standalone-status' },
-      reqOpts
-    );
+    const statusBefore = await collector.projectMemoryRequest(origin, { action: 'standalone-status' }, reqOpts);
     assert.equal(statusBefore.ok, true);
     assert.equal(statusBefore.enabled, false);
 
-    const toggled = await collector.projectMemoryRequest(
-      origin,
-      {
-        action: 'toggle',
-        enabled: true,
-        draft: { kind: 'standalone', remote: false }
-      },
-      reqOpts
-    );
+    const toggled = await collector.projectMemoryRequest(origin, {
+      action: 'toggle',
+      enabled: true,
+      draft: { kind: 'standalone', remote: false }
+    }, reqOpts);
     assert.equal(toggled.ok, true);
     assert.equal(toggled.enabled, true);
     assert.equal(fs.realpathSync(toggled.workspacePath), fs.realpathSync(expectedStandalone));
 
-    const statusAfter = await collector.projectMemoryRequest(
-      origin,
-      { action: 'standalone-status' },
-      reqOpts
-    );
+    const statusAfter = await collector.projectMemoryRequest(origin, { action: 'standalone-status' }, reqOpts);
     assert.equal(statusAfter.ok, true);
     assert.equal(statusAfter.enabled, true);
 
-    const promptRes = await collector.projectMemoryRequest(
-      origin,
-      {
-        action: 'standalone-prompt',
-        conversation: cid
-      },
-      reqOpts
-    );
+    const promptRes = await collector.projectMemoryRequest(origin, {
+      action: 'standalone-prompt',
+      conversation: cid
+    }, reqOpts);
     assert.equal(promptRes.ok, true);
     assert.ok(String(promptRes.guide || '').includes(expectedStandalone));
 
-    const disabled = await collector.projectMemoryRequest(
-      origin,
-      {
-        action: 'toggle',
-        enabled: false,
-        draft: { kind: 'standalone', remote: false },
-        expectedWorkspacePath: expectedStandalone
-      },
-      reqOpts
-    );
+    const disabled = await collector.projectMemoryRequest(origin, {
+      action: 'toggle',
+      enabled: false,
+      draft: { kind: 'standalone', remote: false },
+      expectedWorkspacePath: expectedStandalone
+    }, reqOpts);
     assert.equal(disabled.ok, true);
     assert.equal(disabled.enabled, false);
   }
@@ -493,7 +440,7 @@ test('R27-04: standaloneMemoryPath 与 projectMemoryRequest 严格遵循自定�
   assert.equal(fs.existsSync(path.join(envDecoyDir, 'scratch')), false);
 });
 
-test('R27-03: meter-quota-ledger 独立 Helium 池 SQLite 账本回放精准归池不污染主池', (t) => {
+test('R27-03: meter-quota-ledger 独立 Helium 池 SQLite 账本回放精准归池不污染主池', t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-r27-ledger-e2e-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
@@ -504,38 +451,35 @@ test('R27-03: meter-quota-ledger 独立 Helium 池 SQLite 账本回放精准归�
   const resetAtMs = Date.UTC(2026, 11, 27, 0, 0, 0);
 
   const ledgerFile = collector.getPricingLedgerPath(tmpDir);
-  collector.savePricingLedger(
-    {
-      version: 2,
-      calls: {
-        'helium-ledger-call-1': {
-          callId: 'helium-ledger-call-1',
-          accountScopeKey: scopeKey,
-          model: 'MODEL_PLACEHOLDER_M556',
-          modelExactId: 'MODEL_PLACEHOLDER_M556',
-          inputTokens: 100000,
-          cacheReadTokens: 200000,
-          outputTokens: 20000,
-          totalTokens: 320000,
-          timestamp: tCall,
-          source: 'desktop'
-        },
-        'neon-ledger-call-1': {
-          callId: 'neon-ledger-call-1',
-          accountScopeKey: scopeKey,
-          model: 'gemini-4-neon-high',
-          modelExactId: 'gemini-4-neon-high',
-          inputTokens: 50000,
-          cacheReadTokens: 100000,
-          outputTokens: 10000,
-          totalTokens: 160000,
-          timestamp: tCall,
-          source: 'desktop'
-        }
+  collector.savePricingLedger({
+    version: 2,
+    calls: {
+      'helium-ledger-call-1': {
+        callId: 'helium-ledger-call-1',
+        accountScopeKey: scopeKey,
+        model: 'MODEL_PLACEHOLDER_M556',
+        modelExactId: 'MODEL_PLACEHOLDER_M556',
+        inputTokens: 100000,
+        cacheReadTokens: 200000,
+        outputTokens: 20000,
+        totalTokens: 320000,
+        timestamp: tCall,
+        source: 'desktop'
+      },
+      'neon-ledger-call-1': {
+        callId: 'neon-ledger-call-1',
+        accountScopeKey: scopeKey,
+        model: 'gemini-4-neon-high',
+        modelExactId: 'gemini-4-neon-high',
+        inputTokens: 50000,
+        cacheReadTokens: 100000,
+        outputTokens: 10000,
+        totalTokens: 160000,
+        timestamp: tCall,
+        source: 'desktop'
       }
-    },
-    ledgerFile
-  );
+    }
+  }, ledgerFile);
 
   const makeSnap = (fetchedAtMs, mainFrac, heliumFrac) => ({
     source: 'host_quota_summary',
@@ -570,7 +514,7 @@ test('R27-03: meter-quota-ledger 独立 Helium 池 SQLite 账本回放精准归�
   });
 
   const ingestOpts = { stateDir: tmpDir, tzOffsetMinutes: 0 };
-  const r1 = quotaLedger.ingestHostQuotaSnapshotToLedger(makeSnap(t1, 0.9, 0.8), ingestOpts);
+  const r1 = quotaLedger.ingestHostQuotaSnapshotToLedger(makeSnap(t1, 0.90, 0.80), ingestOpts);
   const r2 = quotaLedger.ingestHostQuotaSnapshotToLedger(makeSnap(t2, 0.85, 0.72), ingestOpts);
   assert.equal(r1.ok, true);
   assert.equal(r2.ok, true);
@@ -590,7 +534,7 @@ test('R27-03: meter-quota-ledger 独立 Helium 池 SQLite 账本回放精准归�
   assert.equal(summary.byPool.shared_gemini_main.weeklyCapacity.matchedTokens, 160000);
 });
 
-test('R27-04: collect 触发 captureProjectPreferences 尊重自定义隔离目录不触碰环境 AG_DIR', async (t) => {
+test('R27-04: collect 触发 captureProjectPreferences 尊重自定义隔离目录不触碰环境 AG_DIR', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-r27-capture-sandbox-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -617,59 +561,41 @@ test('R27-04: collect 触发 captureProjectPreferences 尊重自定义隔离目�
   ];
   const sessionFetch = async (url) => {
     const method = String(url).split('/').pop();
-    const data =
-      method === 'GetCascadeTrajectory'
-        ? {
-            status: 'CASCADE_RUN_STATUS_IDLE',
-            numTotalSteps: steps.length,
-            numTotalGeneratorMetadata: 0,
-            isRemote: false,
-            cloud: false,
-            trajectory: {
-              cascadeId: cid,
-              steps,
-              metadata: { projectId: 'outside-of-project' }
-            }
-          }
-        : method === 'GetAllCascadeTrajectories'
-          ? { trajectorySummaries: { [cid]: { status: 'CASCADE_RUN_STATUS_IDLE', stepCount: 1 } } }
-          : {};
-    return {
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(data),
-      json: async () => data
-    };
+    const data = method === 'GetCascadeTrajectory'
+      ? {
+        status: 'CASCADE_RUN_STATUS_IDLE',
+        numTotalSteps: steps.length,
+        numTotalGeneratorMetadata: 0,
+        isRemote: false,
+        cloud: false,
+        trajectory: {
+          cascadeId: cid,
+          steps,
+          metadata: { projectId: 'outside-of-project' }
+        }
+      }
+      : (method === 'GetAllCascadeTrajectories'
+        ? { trajectorySummaries: { [cid]: { status: 'CASCADE_RUN_STATUS_IDLE', stepCount: 1 } } }
+        : {});
+    return { ok: true, status: 200, text: async () => JSON.stringify(data), json: async () => data };
   };
 
-  const reqOpts = {
-    agDir: customAgDir,
-    csrfToken: 'fixture',
-    projectMemoryLocal: true,
-    sessionFetch
-  };
-  const toggled = await collector.projectMemoryRequest(
-    origin,
-    {
-      action: 'toggle',
-      enabled: true,
-      draft: { kind: 'standalone', remote: false }
-    },
-    reqOpts
-  );
+  const reqOpts = { agDir: customAgDir, csrfToken: 'fixture', projectMemoryLocal: true, sessionFetch };
+  const toggled = await collector.projectMemoryRequest(origin, {
+    action: 'toggle',
+    enabled: true,
+    draft: { kind: 'standalone', remote: false }
+  }, reqOpts);
   assert.equal(toggled.ok, true);
   assert.equal(toggled.enabled, true);
 
-  const readRes = await collector.projectMemoryRequest(
-    origin,
-    {
-      action: 'read',
-      conversation: cid
-    },
-    reqOpts
-  );
+  const readRes = await collector.projectMemoryRequest(origin, {
+    action: 'read',
+    conversation: cid
+  }, reqOpts);
   assert.equal(readRes.ok, true);
   assert.equal(readRes.enabled, true);
-  assert.ok(readRes.notes.some((n) => String(n.text || '').includes('霜蓝')));
+  assert.ok(readRes.notes.some(n => String(n.text || '').includes('霜蓝')));
   assert.equal(fs.existsSync(path.join(envDecoyDir, 'scratch')), false);
 });
+

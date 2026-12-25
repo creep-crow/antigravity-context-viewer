@@ -22,9 +22,7 @@ function makeTmpDir(prefix = 'ag-r21-pro3-') {
 }
 
 function rmDirSafe(dir) {
-  try {
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
 }
 
 function writeJson(filePath, data) {
@@ -94,14 +92,9 @@ function createSelfSignedHostCert(hostname) {
   };
   const utc = (d) => {
     const pad = (n) => String(n).padStart(2, '0');
-    const str =
-      String(d.getUTCFullYear()).slice(-2) +
-      pad(d.getUTCMonth() + 1) +
-      pad(d.getUTCDate()) +
-      pad(d.getUTCHours()) +
-      pad(d.getUTCMinutes()) +
-      pad(d.getUTCSeconds()) +
-      'Z';
+    const str = String(d.getUTCFullYear()).slice(-2)
+      + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate())
+      + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
     return tlv(0x17, Buffer.from(str, 'ascii'));
   };
 
@@ -113,7 +106,7 @@ function createSelfSignedHostCert(hostname) {
   const sanExt = seq(oid([2, 5, 29, 17]), tlv(0x04, sanVal));
   const exts = tlv(0xa3, seq(sanExt));
   const serial = crypto.randomBytes(8);
-  serial[0] = serial[0] & 0x7f || 0x01;
+  serial[0] = (serial[0] & 0x7f) || 0x01;
 
   const tbs = seq(
     tlv(0xa0, intBuf(2)),
@@ -127,10 +120,7 @@ function createSelfSignedHostCert(hostname) {
   );
   const sig = crypto.sign('sha256', tbs, privateKey);
   const certDer = seq(tbs, sha256WithRsaAlg, bitStr(sig));
-  const b64 = certDer
-    .toString('base64')
-    .match(/.{1,64}/g)
-    .join('\n');
+  const b64 = certDer.toString('base64').match(/.{1,64}/g).join('\n');
   return {
     key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     cert: `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`
@@ -152,7 +142,7 @@ async function startConnectForwardProxy(upstreamPort, mode = 'forward') {
   const server = net.createServer((clientSock) => {
     openClientSockets.add(clientSock);
     clientSock.on('close', () => openClientSockets.delete(clientSock));
-    clientSock.on('error', () => {});
+    clientSock.on('error', () => { });
 
     let headerBuf = '';
     let upgraded = false;
@@ -177,9 +167,7 @@ async function startConnectForwardProxy(upstreamPort, mode = 'forward') {
       if (mode === 'reset_after_connect') {
         clientSock.write('HTTP/1.1 200 Connection Established\r\n\r\n');
         setTimeout(() => {
-          try {
-            clientSock.destroy();
-          } catch {}
+          try { clientSock.destroy(); } catch { }
         }, 15);
         return;
       }
@@ -193,19 +181,13 @@ async function startConnectForwardProxy(upstreamPort, mode = 'forward') {
         upstreamSock.pipe(clientSock);
       });
       upstreamSock.on('error', () => {
-        try {
-          clientSock.destroy();
-        } catch {}
+        try { clientSock.destroy(); } catch { }
       });
       upstreamSock.on('close', () => {
-        try {
-          clientSock.destroy();
-        } catch {}
+        try { clientSock.destroy(); } catch { }
       });
       clientSock.on('close', () => {
-        try {
-          upstreamSock.destroy();
-        } catch {}
+        try { upstreamSock.destroy(); } catch { }
       });
     };
     clientSock.on('data', onData);
@@ -219,16 +201,8 @@ async function startConnectForwardProxy(upstreamPort, mode = 'forward') {
     openClientSockets,
     openUpstreamSockets,
     close: async () => {
-      for (const s of openClientSockets) {
-        try {
-          s.destroy();
-        } catch {}
-      }
-      for (const s of openUpstreamSockets) {
-        try {
-          s.destroy();
-        } catch {}
-      }
+      for (const s of openClientSockets) { try { s.destroy(); } catch { } }
+      for (const s of openUpstreamSockets) { try { s.destroy(); } catch { } }
       await closeServer(server);
     }
   };
@@ -242,7 +216,7 @@ async function startSocks5ForwardProxy(upstreamPort) {
   const server = net.createServer((clientSock) => {
     openClientSockets.add(clientSock);
     clientSock.on('close', () => openClientSockets.delete(clientSock));
-    clientSock.on('error', () => {});
+    clientSock.on('error', () => { });
 
     let stage = 'greeting';
     let buf = Buffer.alloc(0);
@@ -294,19 +268,13 @@ async function startSocks5ForwardProxy(upstreamPort) {
           upstreamSock.pipe(clientSock);
         });
         upstreamSock.on('error', () => {
-          try {
-            clientSock.destroy();
-          } catch {}
+          try { clientSock.destroy(); } catch { }
         });
         upstreamSock.on('close', () => {
-          try {
-            clientSock.destroy();
-          } catch {}
+          try { clientSock.destroy(); } catch { }
         });
         clientSock.on('close', () => {
-          try {
-            upstreamSock.destroy();
-          } catch {}
+          try { upstreamSock.destroy(); } catch { }
         });
       }
     };
@@ -321,16 +289,8 @@ async function startSocks5ForwardProxy(upstreamPort) {
     openClientSockets,
     openUpstreamSockets,
     close: async () => {
-      for (const s of openClientSockets) {
-        try {
-          s.destroy();
-        } catch {}
-      }
-      for (const s of openUpstreamSockets) {
-        try {
-          s.destroy();
-        } catch {}
-      }
+      for (const s of openClientSockets) { try { s.destroy(); } catch { } }
+      for (const s of openUpstreamSockets) { try { s.destroy(); } catch { } }
       await closeServer(server);
     }
   };
@@ -391,16 +351,13 @@ test('R21-05 (1): WebDAV IP 黑名单拦截 AWS IPv6 元数据段与 IPv4-mapped
         }
       }
     });
-    configSync.saveSyncSettings(
-      {
-        provider: 'webdav',
-        enabled: true,
-        webdavUrl: 'https://rebind-dav.example.test/dav/acv',
-        webdavUsername: 'davuser',
-        webdavPassword: 'davpassword'
-      },
-      { stateDir: workDir }
-    );
+    configSync.saveSyncSettings({
+      provider: 'webdav',
+      enabled: true,
+      webdavUrl: 'https://rebind-dav.example.test/dav/acv',
+      webdavUsername: 'davuser',
+      webdavPassword: 'davpassword'
+    }, { stateDir: workDir });
 
     const ssrfDnsCases = [
       [{ address: '127.0.0.1', family: 4 }],
@@ -408,61 +365,49 @@ test('R21-05 (1): WebDAV IP 黑名单拦截 AWS IPv6 元数据段与 IPv4-mapped
       [{ address: 'fe80::1', family: 6 }],
       [{ address: 'fd00:ec2::254', family: 6 }],
       [{ address: '0:0:0:0:0:ffff:169.254.169.254', family: 6 }],
-      [
-        { address: '93.184.216.34', family: 4 },
-        { address: '::ffff:127.0.0.1', family: 6 }
-      ]
+      [{ address: '93.184.216.34', family: 4 }, { address: '::ffff:127.0.0.1', family: 6 }]
     ];
 
     for (const resolvedRecords of ssrfDnsCases) {
       let tunnelInvoked = 0;
-      const syncRes = await configSync.runConfigSync(
-        { action: 'test' },
-        {
-          stateDir: workDir,
-          dnsLookup: (_host, _opts, cb) => cb(null, resolvedRecords),
-          requestWithProxyTunnel: async () => {
-            tunnelInvoked += 1;
-            return { ok: true, status: 200, headers: {}, text: '' };
-          }
+      const syncRes = await configSync.runConfigSync({ action: 'test' }, {
+        stateDir: workDir,
+        dnsLookup: (_host, _opts, cb) => cb(null, resolvedRecords),
+        requestWithProxyTunnel: async () => {
+          tunnelInvoked += 1;
+          return { ok: true, status: 200, headers: {}, text: '' };
         }
-      );
+      });
       assert.equal(syncRes.ok, false);
       assert.equal(syncRes.code, 'ERR_WEBDAV_SSRF_BLOCKED');
       assert.equal(tunnelInvoked, 0, '命中受限 DNS 记录时绝不允许调用代理隧道');
     }
 
     let safeTunnelInvoked = 0;
-    const publicDnsRes = await configSync.runConfigSync(
-      { action: 'test' },
-      {
-        stateDir: workDir,
-        dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '93.184.216.34', family: 4 }]),
-        requestWithProxyTunnel: async () => {
-          safeTunnelInvoked += 1;
-          return { ok: true, status: 200, headers: { dav: '1, 2' }, text: '' };
-        }
+    const publicDnsRes = await configSync.runConfigSync({ action: 'test' }, {
+      stateDir: workDir,
+      dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '93.184.216.34', family: 4 }]),
+      requestWithProxyTunnel: async () => {
+        safeTunnelInvoked += 1;
+        return { ok: true, status: 200, headers: { dav: '1, 2' }, text: '' };
       }
-    );
+    });
     assert.equal(publicDnsRes.ok, true);
     assert.equal(safeTunnelInvoked, 1);
 
     let proxyOnlyDnsInvoked = 0;
-    const enotfoundRes = await configSync.runConfigSync(
-      { action: 'test' },
-      {
-        stateDir: workDir,
-        dnsLookup: (_host, _opts, cb) => {
-          const err = new Error('getaddrinfo ENOTFOUND');
-          err.code = 'ENOTFOUND';
-          cb(err);
-        },
-        requestWithProxyTunnel: async () => {
-          proxyOnlyDnsInvoked += 1;
-          return { ok: true, status: 200, headers: { dav: '1, 2' }, text: '' };
-        }
+    const enotfoundRes = await configSync.runConfigSync({ action: 'test' }, {
+      stateDir: workDir,
+      dnsLookup: (_host, _opts, cb) => {
+        const err = new Error('getaddrinfo ENOTFOUND');
+        err.code = 'ENOTFOUND';
+        cb(err);
+      },
+      requestWithProxyTunnel: async () => {
+        proxyOnlyDnsInvoked += 1;
+        return { ok: true, status: 200, headers: { dav: '1, 2' }, text: '' };
       }
-    );
+    });
     assert.equal(enotfoundRes.ok, true);
     assert.equal(proxyOnlyDnsInvoked, 1);
   } finally {
@@ -474,99 +419,72 @@ test('R21-05 (2): 开启自动同步且包含敏感凭据时无可用加密口�
   const workDir = makeTmpDir('ag-r21-pass-guard-');
   const syncFolder = makeTmpDir('ag-r21-pass-folder-');
   try {
-    const blockedInitial = configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        autoSync: true,
-        includeCredentials: true,
-        folderPath: syncFolder
-      },
-      { stateDir: workDir }
-    );
+    const blockedInitial = configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      autoSync: true,
+      includeCredentials: true,
+      folderPath: syncFolder
+    }, { stateDir: workDir });
     assert.equal(blockedInitial.ok, false);
     assert.equal(blockedInitial.code, 'ERR_PASSPHRASE_REQUIRED');
     assert.equal(fs.existsSync(path.join(workDir, configSync.SYNC_SETTINGS_FILENAME)), false);
 
-    const blockedMaskedPlaceholder = configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        autoSync: true,
-        includeCredentials: true,
-        passphrase: '••••',
-        folderPath: syncFolder
-      },
-      { stateDir: workDir }
-    );
+    const blockedMaskedPlaceholder = configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      autoSync: true,
+      includeCredentials: true,
+      passphrase: '••••',
+      folderPath: syncFolder
+    }, { stateDir: workDir });
     assert.equal(blockedMaskedPlaceholder.ok, false);
     assert.equal(blockedMaskedPlaceholder.code, 'ERR_PASSPHRASE_REQUIRED');
 
-    const manualCredAllowed = configSync.saveSyncSettings(
-      {
-        provider: 'folder',
-        enabled: true,
-        autoSync: false,
-        includeCredentials: true,
-        folderPath: syncFolder
-      },
-      { stateDir: workDir }
-    );
+    const manualCredAllowed = configSync.saveSyncSettings({
+      provider: 'folder',
+      enabled: true,
+      autoSync: false,
+      includeCredentials: true,
+      folderPath: syncFolder
+    }, { stateDir: workDir });
     assert.equal(manualCredAllowed.ok, true);
     assert.equal(manualCredAllowed.config.hasEncryptionPassphrase, false);
 
-    const toggleAutoWithoutPass = configSync.saveSyncSettings(
-      {
-        autoSync: true
-      },
-      { stateDir: workDir }
-    );
+    const toggleAutoWithoutPass = configSync.saveSyncSettings({
+      autoSync: true
+    }, { stateDir: workDir });
     assert.equal(toggleAutoWithoutPass.ok, false);
     assert.equal(toggleAutoWithoutPass.code, 'ERR_PASSPHRASE_REQUIRED');
     assert.equal(configSync.getSyncStatus({ stateDir: workDir }).config.autoSync, false);
 
-    const savedWithPass = configSync.saveSyncSettings(
-      {
-        autoSync: true,
-        includeCredentials: true,
-        passphrase: 'StrongAutoSync#Pass2026'
-      },
-      { stateDir: workDir }
-    );
+    const savedWithPass = configSync.saveSyncSettings({
+      autoSync: true,
+      includeCredentials: true,
+      passphrase: 'StrongAutoSync#Pass2026'
+    }, { stateDir: workDir });
     assert.equal(savedWithPass.ok, true);
     assert.equal(savedWithPass.config.autoSync, true);
     assert.equal(savedWithPass.config.includeCredentials, true);
     assert.equal(savedWithPass.config.hasEncryptionPassphrase, true);
 
-    const updateOtherFieldKeepPass = configSync.saveSyncSettings(
-      {
-        webdavUsername: 'alice'
-      },
-      { stateDir: workDir }
-    );
+    const updateOtherFieldKeepPass = configSync.saveSyncSettings({
+      webdavUsername: 'alice'
+    }, { stateDir: workDir });
     assert.equal(updateOtherFieldKeepPass.ok, true);
     assert.equal(updateOtherFieldKeepPass.config.hasEncryptionPassphrase, true);
 
-    const clearWhileAutoCredEnabled = configSync.saveSyncSettings(
-      {
-        clearPassphrase: true
-      },
-      { stateDir: workDir }
-    );
+    const clearWhileAutoCredEnabled = configSync.saveSyncSettings({
+      clearPassphrase: true
+    }, { stateDir: workDir });
     assert.equal(clearWhileAutoCredEnabled.ok, false);
     assert.equal(clearWhileAutoCredEnabled.code, 'ERR_PASSPHRASE_REQUIRED');
-    assert.equal(
-      configSync.getSyncStatus({ stateDir: workDir }).config.hasEncryptionPassphrase,
-      true
-    );
+    assert.equal(configSync.getSyncStatus({ stateDir: workDir }).config.hasEncryptionPassphrase, true);
 
-    const clearWhileDisablingAuto = configSync.saveSyncSettings(
-      {
-        autoSync: false,
-        clearPassphrase: true
-      },
-      { stateDir: workDir }
-    );
+    const clearWhileDisablingAuto = configSync.saveSyncSettings({
+      autoSync: false,
+      clearPassphrase: true
+    }, { stateDir: workDir });
     assert.equal(clearWhileDisablingAuto.ok, true);
     assert.equal(clearWhileDisablingAuto.config.hasEncryptionPassphrase, false);
   } finally {
@@ -632,32 +550,23 @@ test('R21-05 (3): 配置导入与快照恢复对核心配置文件加文件锁�
 
     const settingsPath = path.join(workDir, 'custom_plan_v1.json');
     const activeLockPath = `${settingsPath}.lock`;
-    fs.writeFileSync(
-      activeLockPath,
-      JSON.stringify({ pid: process.pid, createdAtMs: Date.now() }),
-      'utf8'
-    );
+    fs.writeFileSync(activeLockPath, JSON.stringify({ pid: process.pid, createdAtMs: Date.now() }), 'utf8');
     try {
-      const blockedByLock = configSync.importConfigBundle(
-        {
-          ...fullBundle,
-          data: {
-            settings: { version: '1.0.0', uiPreferences: { themeMode: 'light' } }
-          }
-        },
-        {
-          stateDir: workDir,
-          createSnapshot: false,
-          fileLockOptions: { timeoutMs: 80, pollMs: 10, staleMs: 60000 }
+      const blockedByLock = configSync.importConfigBundle({
+        ...fullBundle,
+        data: {
+          settings: { version: '1.0.0', uiPreferences: { themeMode: 'light' } }
         }
-      );
+      }, {
+        stateDir: workDir,
+        createSnapshot: false,
+        fileLockOptions: { timeoutMs: 80, pollMs: 10, staleMs: 60000 }
+      });
       assert.equal(blockedByLock.ok, false);
       assert.equal(blockedByLock.code, 'ERR_IMPORT_WRITE_FAILED');
       assert.equal(readJson(settingsPath).uiPreferences.themeMode, 'dark');
     } finally {
-      try {
-        fs.unlinkSync(activeLockPath);
-      } catch {}
+      try { fs.unlinkSync(activeLockPath); } catch { }
     }
 
     const previewDual = configSync.previewConfigBundle(fullBundle);
@@ -759,15 +668,9 @@ test('R21-06 (1): Webhook 目标主机黑名单完整拦截 Azure/GCP/AWS 云元
     assert.equal(res.code, 'ssrf_blocked_ip');
   }
 
-  assert.equal(
-    webhook.validateWebhookTargetUrl('https://api.telegram.org/bot123:abc/sendMessage').ok,
-    true
-  );
+  assert.equal(webhook.validateWebhookTargetUrl('https://api.telegram.org/bot123:abc/sendMessage').ok, true);
   assert.equal(webhook.validateWebhookTargetUrl('https://discord.com/api/webhooks/1/tok').ok, true);
-  assert.equal(
-    webhook.validateWebhookTargetUrl('https://hooks.slack.com/services/T1/B1/X1').ok,
-    true
-  );
+  assert.equal(webhook.validateWebhookTargetUrl('https://hooks.slack.com/services/T1/B1/X1').ok, true);
   assert.equal(webhook.validateWebhookTargetUrl('https://[2606:4700:4700::1111]/hook').ok, true);
 });
 
@@ -779,23 +682,20 @@ test('R21-06 (2): Webhook 投递支持环境变量代理、系统代理与 SOCKS
   const certPair = createSelfSignedHostCert(targetHost);
   const receivedWebhookHits = [];
 
-  const upstreamHttpsServer = https.createServer(
-    { key: certPair.key, cert: certPair.cert },
-    (req, res) => {
-      const chunks = [];
-      req.on('data', (c) => chunks.push(c));
-      req.on('end', () => {
-        receivedWebhookHits.push({
-          method: req.method,
-          url: req.url,
-          sni: req.socket?.servername || '',
-          body: Buffer.concat(chunks).toString('utf8')
-        });
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end('{"ok":true}');
+  const upstreamHttpsServer = https.createServer({ key: certPair.key, cert: certPair.cert }, (req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      receivedWebhookHits.push({
+        method: req.method,
+        url: req.url,
+        sni: req.socket?.servername || '',
+        body: Buffer.concat(chunks).toString('utf8')
       });
-    }
-  );
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+  });
   const upstreamAddr = await listenServer(upstreamHttpsServer, '127.0.0.1');
   t.after(() => closeServer(upstreamHttpsServer));
 
@@ -825,27 +725,23 @@ test('R21-06 (2): Webhook 投递支持环境变量代理、系统代理与 SOCKS
     _proxyMod: trackingProxyMod
   };
 
-  const envRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'telegram',
-      url: `https://${targetHost}/bot123456:secretToken999/sendMessage`,
-      telegramChatId: '-10012345'
-    },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 3000,
-      env: { HTTPS_PROXY: envProxy.proxyUrl },
-      ca: certPair.cert,
-      dnsLookup: (_host, _opts, cb) => {
-        const err = new Error('ENOTFOUND');
-        err.code = 'ENOTFOUND';
-        cb(err);
-      }
+  const envRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'telegram',
+    url: `https://${targetHost}/bot123456:secretToken999/sendMessage`,
+    telegramChatId: '-10012345'
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 3000,
+    env: { HTTPS_PROXY: envProxy.proxyUrl },
+    ca: certPair.cert,
+    dnsLookup: (_host, _opts, cb) => {
+      const err = new Error('ENOTFOUND');
+      err.code = 'ENOTFOUND';
+      cb(err);
     }
-  );
+  });
   assert.equal(envRes.ok, true);
   assert.equal(envRes.statusCode, 200);
   assert.equal(envProxy.connectTargets.length, 1);
@@ -856,29 +752,25 @@ test('R21-06 (2): Webhook 投递支持环境变量代理、系统代理与 SOCKS
   await waitForZeroSockets(envProxy.openClientSockets);
   assert.equal(envProxy.openClientSockets.size, 0, '成功投递后必须销毁 HTTP CONNECT tunnelSocket');
 
-  const sysProxyRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'telegram',
-      url: `https://${targetHost}/bot123456:secretToken999/sendMessage`,
-      telegramChatId: '-10012345'
-    },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 3000,
-      env: {},
-      platform: 'win32',
-      execFileSync: () => `
+  const sysProxyRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'telegram',
+    url: `https://${targetHost}/bot123456:secretToken999/sendMessage`,
+    telegramChatId: '-10012345'
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 3000,
+    env: {},
+    platform: 'win32',
+    execFileSync: () => `
       ProxyEnable    REG_DWORD    0x1
       ProxyServer    REG_SZ       127.0.0.1:${envProxy.port}
       ProxyOverride  REG_SZ       localhost;127.0.0.1
     `,
-      ca: certPair.cert,
-      dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
-    }
-  );
+    ca: certPair.cert,
+    dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
+  });
   assert.equal(sysProxyRes.ok, true);
   assert.equal(envProxy.connectTargets.length, 2);
 
@@ -888,23 +780,19 @@ test('R21-06 (2): Webhook 投递支持环境变量代理、系统代理与 SOCKS
   const socksProxy = await startSocks5ForwardProxy(upstreamAddr.port);
   t.after(() => socksProxy.close());
 
-  const socksRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'telegram',
-      url: `https://${targetHost}/bot123456:secretToken999/sendMessage`,
-      telegramChatId: '-10012345'
-    },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 3000,
-      env: { ALL_PROXY: socksProxy.proxyUrl },
-      ca: certPair.cert,
-      dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
-    }
-  );
+  const socksRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'telegram',
+    url: `https://${targetHost}/bot123456:secretToken999/sendMessage`,
+    telegramChatId: '-10012345'
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 3000,
+    env: { ALL_PROXY: socksProxy.proxyUrl },
+    ca: certPair.cert,
+    dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
+  });
   assert.equal(socksRes.ok, true);
   assert.equal(socksProxy.targetHosts[0], `${targetHost}:443`);
 
@@ -913,80 +801,60 @@ test('R21-06 (2): Webhook 投递支持环境变量代理、系统代理与 SOCKS
 
   const connectCountBeforeNoProxy = envProxy.connectTargets.length;
   let directDnsCalledForBypass = false;
-  const noProxyRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'generic',
-      url: 'https://hooks.slack.com/services/T1/B1/SecretBypass'
+  const noProxyRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'generic',
+    url: 'https://hooks.slack.com/services/T1/B1/SecretBypass'
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 2000,
+    env: {
+      HTTPS_PROXY: envProxy.proxyUrl,
+      NO_PROXY: 'hooks.slack.com'
     },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 2000,
-      env: {
-        HTTPS_PROXY: envProxy.proxyUrl,
-        NO_PROXY: 'hooks.slack.com'
-      },
-      dnsLookup: (host, _opts, cb) => {
-        directDnsCalledForBypass = host === 'hooks.slack.com';
-        const err = new Error('DIRECT_BYPASS_VERIFIED');
-        err.code = 'ENOTFOUND';
-        cb(err);
-      }
+    dnsLookup: (host, _opts, cb) => {
+      directDnsCalledForBypass = host === 'hooks.slack.com';
+      const err = new Error('DIRECT_BYPASS_VERIFIED');
+      err.code = 'ENOTFOUND';
+      cb(err);
     }
-  );
+  });
   assert.equal(noProxyRes.ok, false);
   assert.equal(directDnsCalledForBypass, true, '命中 NO_PROXY 时必须绕过代理走直连');
-  assert.equal(
-    envProxy.connectTargets.length,
-    connectCountBeforeNoProxy,
-    '命中 NO_PROXY 时代理服务器不得收到 CONNECT 请求'
-  );
+  assert.equal(envProxy.connectTargets.length, connectCountBeforeNoProxy, '命中 NO_PROXY 时代理服务器不得收到 CONNECT 请求');
 
   const connectCountBeforeSsrf = envProxy.connectTargets.length;
-  const ssrfBlockedRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'generic',
-      url: 'https://rebind-webhook.example.test/notify'
-    },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 2000,
-      env: { HTTPS_PROXY: envProxy.proxyUrl },
-      dnsLookup: (_host, _opts, cb) => cb(null, [{ address: 'fd00:ec2::254', family: 6 }])
-    }
-  );
+  const ssrfBlockedRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'generic',
+    url: 'https://rebind-webhook.example.test/notify'
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 2000,
+    env: { HTTPS_PROXY: envProxy.proxyUrl },
+    dnsLookup: (_host, _opts, cb) => cb(null, [{ address: 'fd00:ec2::254', family: 6 }])
+  });
   assert.equal(ssrfBlockedRes.ok, false);
   assert.equal(ssrfBlockedRes.code, 'ssrf_blocked_ip');
-  assert.equal(
-    envProxy.connectTargets.length,
-    connectCountBeforeSsrf,
-    '代理前 DNS SSRF 预检命中时必须拦截且不得发起代理 CONNECT'
-  );
+  assert.equal(envProxy.connectTargets.length, connectCountBeforeSsrf, '代理前 DNS SSRF 预检命中时必须拦截且不得发起代理 CONNECT');
 
   const hangProxy = await startConnectForwardProxy(upstreamAddr.port, 'hang_after_connect');
   t.after(() => hangProxy.close());
 
-  const timeoutRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'discord',
-      url: `https://${targetHost}/api/webhooks/1/hang`
-    },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 160,
-      env: { HTTPS_PROXY: hangProxy.proxyUrl },
-      ca: certPair.cert,
-      dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
-    }
-  );
+  const timeoutRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'discord',
+    url: `https://${targetHost}/api/webhooks/1/hang`
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 160,
+    env: { HTTPS_PROXY: hangProxy.proxyUrl },
+    ca: certPair.cert,
+    dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
+  });
   assert.equal(timeoutRes.ok, false);
   assert.equal(timeoutRes.code, 'timeout');
   await waitForZeroSockets(hangProxy.openClientSockets);
@@ -995,32 +863,24 @@ test('R21-06 (2): Webhook 投递支持环境变量代理、系统代理与 SOCKS
   const resetProxy = await startConnectForwardProxy(upstreamAddr.port, 'reset_after_connect');
   t.after(() => resetProxy.close());
 
-  const errorRes = await webhook.sendWebhookNotification(
-    {
-      enabled: true,
-      provider: 'discord',
-      url: `https://${targetHost}/api/webhooks/1/reset`
-    },
-    { event: 'test_ping' },
-    {
-      ...isolatedProxyOpts,
-      maxRetries: 0,
-      timeoutMs: 1500,
-      env: { HTTPS_PROXY: resetProxy.proxyUrl },
-      ca: certPair.cert,
-      dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
-    }
-  );
+  const errorRes = await webhook.sendWebhookNotification({
+    enabled: true,
+    provider: 'discord',
+    url: `https://${targetHost}/api/webhooks/1/reset`
+  }, { event: 'test_ping' }, {
+    ...isolatedProxyOpts,
+    maxRetries: 0,
+    timeoutMs: 1500,
+    env: { HTTPS_PROXY: resetProxy.proxyUrl },
+    ca: certPair.cert,
+    dnsLookup: (_host, _opts, cb) => cb(null, [{ address: '149.154.167.220', family: 4 }])
+  });
   assert.equal(errorRes.ok, false);
   assert.equal(errorRes.code, 'network_error');
   await waitForZeroSockets(resetProxy.openClientSockets);
   assert.equal(resetProxy.openClientSockets.size, 0, '异常断连路径必须无条件销毁 tunnelSocket');
   assert.equal(createdTunnelSockets.length, 5, '应累计建立 5 条真实代理隧道');
   for (let i = 0; i < createdTunnelSockets.length; i += 1) {
-    assert.equal(
-      createdTunnelSockets[i].destroyed,
-      true,
-      `第 ${i + 1} 条隧道的客户端 tunnelSocket 必须处于 destroyed 状态`
-    );
+    assert.equal(createdTunnelSockets[i].destroyed, true, `第 ${i + 1} 条隧道的客户端 tunnelSocket 必须处于 destroyed 状态`);
   }
 });

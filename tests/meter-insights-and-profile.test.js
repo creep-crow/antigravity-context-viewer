@@ -35,108 +35,45 @@ function createMockDom() {
       referrerPolicy: '',
       dataset: {},
       ownerDocument: null,
-      style: new Proxy(
-        {},
-        {
-          set(t, k, v) {
-            t[k] = String(v);
-            styleMap.set(k, String(v));
-            return true;
-          },
-          get(t, k) {
-            if (k === 'setProperty')
-              return (p, v) => {
-                t[p] = String(v);
-                const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
-                t[c] = String(v);
-                styleMap.set(p, String(v));
-              };
-            if (k === 'removeProperty')
-              return (p) => {
-                delete t[p];
-                styleMap.delete(p);
-              };
-            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-            return t[k] || '';
-          }
+      style: new Proxy({}, {
+        set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
+        get(t, k) {
+          if (k === 'setProperty') return (p, v) => { t[p] = String(v); const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase()); t[c] = String(v); styleMap.set(p, String(v)); };
+          if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
+          if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+          return t[k] || '';
         }
-      ),
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      }),
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) {
-        el.children = [];
-        _text = String(v ?? '');
-      },
-      get innerHTML() {
-        return _html;
-      },
-      set innerHTML(v) {
-        _html = String(v ?? '');
-      },
-      get firstChild() {
-        return el.children[0] || null;
-      },
-      get firstElementChild() {
-        return el.children[0] || null;
-      },
+      set textContent(v) { el.children = []; _text = String(v ?? ''); },
+      get innerHTML() { return _html; },
+      set innerHTML(v) { _html = String(v ?? ''); },
+      get firstChild() { return el.children[0] || null; },
+      get firstElementChild() { return el.children[0] || null; },
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
-      get nextElementSibling() {
-        return el.nextSibling;
-      },
+      get nextElementSibling() { return el.nextSibling; },
       classList: {
-        add(...cs) {
-          const s = new Set(el.className.split(/\s+/).filter(Boolean));
-          cs.forEach((c) => c && s.add(c));
-          el.className = [...s].join(' ');
-        },
-        remove(...cs) {
-          const s = new Set(el.className.split(/\s+/).filter(Boolean));
-          cs.forEach((c) => s.delete(c));
-          el.className = [...s].join(' ');
-        },
-        toggle(c, f) {
-          const on = f === undefined ? !this.contains(c) : Boolean(f);
-          if (on) this.add(c);
-          else this.remove(c);
-          return on;
-        },
-        contains(c) {
-          return el.className.split(/\s+/).includes(c);
-        }
+        add(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => c && s.add(c)); el.className = [...s].join(' '); },
+        remove(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.delete(c)); el.className = [...s].join(' '); },
+        toggle(c, f) { const on = f === undefined ? !this.contains(c) : Boolean(f); if (on) this.add(c); else this.remove(c); return on; },
+        contains(c) { return el.className.split(/\s+/).includes(c); }
       },
-      setAttribute(k, v) {
-        attrs.set(String(k), String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
-      getBoundingClientRect() {
-        return { left: 10, top: 680, right: 240, bottom: 720, width: 230, height: 40 };
-      },
+      setAttribute(k, v) { attrs.set(String(k), String(v)); },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
+      getBoundingClientRect() { return { left: 10, top: 680, right: 240, bottom: 720, width: 230, height: 40 }; },
       appendChild(ch) {
         if (!ch) return ch;
         if (ch.parentElement) ch.remove();
@@ -155,73 +92,50 @@ function createMockDom() {
       },
       removeChild(ch) {
         const idx = el.children.indexOf(ch);
-        if (idx >= 0) {
-          el.children.splice(idx, 1);
-          ch.parentElement = null;
-        }
+        if (idx >= 0) { el.children.splice(idx, 1); ch.parentElement = null; }
         return ch;
       },
-      remove() {
-        if (el.parentElement) el.parentElement.removeChild(el);
-      },
-      contains(node) {
-        return node === el || el.children.some((c) => c.contains(node));
-      },
+      remove() { if (el.parentElement) el.parentElement.removeChild(el); },
+      contains(node) { return node === el || el.children.some((c) => c.contains(node)); },
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .some((part) => {
-            if (part === '*') return true;
-            let r = part;
-            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
-            let m;
-            while ((m = attrRe.exec(part)) !== null) {
-              const [, k, op, val] = m;
-              const actual = el.getAttribute(k);
-              if (actual === null) return false;
-              if (op === '=' && actual !== val) return false;
-              if (op === '^=' && !actual.startsWith(val)) return false;
-              if (op === '*=' && !actual.includes(val)) return false;
-              r = r.replace(m[0], '');
-            }
-            const idM = r.match(/#([\w-]+)/);
-            if (idM) {
-              if (el.id !== idM[1]) return false;
-              r = r.replace(idM[0], '');
-            }
-            for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
-              if (!el.classList.contains(cm[1])) return false;
-              r = r.replace(cm[0], '');
-            }
-            const tagPart = r.trim();
-            if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
-            return true;
-          });
+        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
+          if (part === '*') return true;
+          let r = part;
+          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
+          let m;
+          while ((m = attrRe.exec(part)) !== null) {
+            const [, k, op, val] = m;
+            const actual = el.getAttribute(k);
+            if (actual === null) return false;
+            if (op === '=' && actual !== val) return false;
+            if (op === '^=' && !actual.startsWith(val)) return false;
+            if (op === '*=' && !actual.includes(val)) return false;
+            r = r.replace(m[0], '');
+          }
+          const idM = r.match(/#([\w-]+)/);
+          if (idM) { if (el.id !== idM[1]) return false; r = r.replace(idM[0], ''); }
+          for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
+            if (!el.classList.contains(cm[1])) return false;
+            r = r.replace(cm[0], '');
+          }
+          const tagPart = r.trim();
+          if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
+          return true;
+        });
       },
       closest(sel) {
         let cur = el;
-        while (cur) {
-          if (cur.matches(sel)) return cur;
-          cur = cur.parentElement;
-        }
+        while (cur) { if (cur.matches(sel)) return cur; cur = cur.parentElement; }
         return null;
       },
       querySelectorAll(sel) {
-        const parts = String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
         const result = [];
         const seen = new Set();
         const collectSingle = (root, simpleSel) => {
           const list = [];
           const walk = (n) => {
-            for (const c of n.children) {
-              if (c.matches(simpleSel)) list.push(c);
-              walk(c);
-            }
+            for (const c of n.children) { if (c.matches(simpleSel)) list.push(c); walk(c); }
           };
           walk(root);
           return list;
@@ -235,20 +149,13 @@ function createMockDom() {
             curSet = next;
           }
           for (const hit of curSet) {
-            if (!seen.has(hit)) {
-              seen.add(hit);
-              result.push(hit);
-            }
+            if (!seen.has(hit)) { seen.add(hit); result.push(hit); }
           }
         }
         return result;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
-      getElementById(id) {
-        return el.querySelector(`#${id}`);
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      getElementById(id) { return el.querySelector(`#${id}`); },
       addEventListener(type, fn, capture) {
         const map = capture ? capListeners : listeners;
         if (!map.has(type)) map.set(type, new Set());
@@ -261,27 +168,15 @@ function createMockDom() {
         if (el.disabled) return;
         const chain = [];
         let cur = el;
-        while (cur) {
-          chain.unshift(cur);
-          cur = cur.parentElement || cur.host;
-        }
-        const ev = {
-          type: 'click',
-          target: el,
-          composedPath: () => [...chain].reverse(),
-          stopped: false,
-          preventDefault() {},
-          stopPropagation() {
-            this.stopped = true;
-          }
-        };
-        for (const fn of docListeners.get('click:capture') || []) fn(ev);
+        while (cur) { chain.unshift(cur); cur = cur.parentElement || cur.host; }
+        const ev = { type: 'click', target: el, composedPath: () => [...chain].reverse(), stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
+        for (const fn of (docListeners.get('click:capture') || [])) fn(ev);
         for (const node of chain) {
-          for (const fn of node._capListeners?.get('click') || []) fn(ev);
+          for (const fn of (node._capListeners?.get('click') || [])) fn(ev);
           if (ev.stopped) return;
         }
         for (let i = chain.length - 1; i >= 0; i--) {
-          for (const fn of chain[i]._listeners?.get('click') || []) fn(ev);
+          for (const fn of (chain[i]._listeners?.get('click') || [])) fn(ev);
           if (ev.stopped) return;
         }
       },
@@ -298,16 +193,8 @@ function createMockDom() {
     body,
     documentElement: body,
     activeElement: null,
-    createElement: (tag) => {
-      const n = mkEl(tag);
-      n.ownerDocument = doc;
-      return n;
-    },
-    createElementNS: (_ns, tag) => {
-      const n = mkEl(tag);
-      n.ownerDocument = doc;
-      return n;
-    },
+    createElement: (tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
+    createElementNS: (_ns, tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
     getElementById: (id) => head.getElementById(id) || body.getElementById(id),
     querySelector: (sel) => body.querySelector(sel) || head.querySelector(sel),
     querySelectorAll: (sel) => [...head.querySelectorAll(sel), ...body.querySelectorAll(sel)],
@@ -326,12 +213,7 @@ function createMockDom() {
   const win = {
     innerWidth: 1280,
     innerHeight: 800,
-    getComputedStyle: () => ({
-      position: 'relative',
-      backgroundColor: 'rgb(20, 20, 22)',
-      fontSize: '13px',
-      fontWeight: '400'
-    }),
+    getComputedStyle: () => ({ position: 'relative', backgroundColor: 'rgb(20, 20, 22)', fontSize: '13px', fontWeight: '400' }),
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
@@ -408,46 +290,10 @@ function buildSampleTokenData() {
     },
     crossSessionInsights: {
       dailyInsights: {
-        '2026-11-18': {
-          tokens: 200000,
-          input: 50000,
-          cache: 120000,
-          output: 30000,
-          costUSD: 0.35,
-          calls: 6,
-          sessions: 1,
-          cacheReadPct: 70.6
-        },
-        '2026-11-19': {
-          tokens: 350000,
-          input: 80000,
-          cache: 230000,
-          output: 40000,
-          costUSD: 0.62,
-          calls: 9,
-          sessions: 1,
-          cacheReadPct: 74.2
-        },
-        '2026-11-20': {
-          tokens: 500000,
-          input: 120000,
-          cache: 330000,
-          output: 50000,
-          costUSD: 0.98,
-          calls: 14,
-          sessions: 2,
-          cacheReadPct: 73.3
-        },
-        '2026-11-21': {
-          tokens: 200000,
-          input: 50000,
-          cache: 120000,
-          output: 30000,
-          costUSD: 0.4,
-          calls: 5,
-          sessions: 1,
-          cacheReadPct: 70.6
-        }
+        '2026-11-18': { tokens: 200000, input: 50000, cache: 120000, output: 30000, costUSD: 0.35, calls: 6, sessions: 1, cacheReadPct: 70.6 },
+        '2026-11-19': { tokens: 350000, input: 80000, cache: 230000, output: 40000, costUSD: 0.62, calls: 9, sessions: 1, cacheReadPct: 74.2 },
+        '2026-11-20': { tokens: 500000, input: 120000, cache: 330000, output: 50000, costUSD: 0.98, calls: 14, sessions: 2, cacheReadPct: 73.3 },
+        '2026-11-21': { tokens: 200000, input: 50000, cache: 120000, output: 30000, costUSD: 0.40, calls: 5, sessions: 1, cacheReadPct: 70.6 }
       },
       topTools: [
         { name: 'read_file', count: 18, byDate: { '2026-11-20': 12, '2026-11-21': 6 } },
@@ -457,7 +303,9 @@ function buildSampleTokenData() {
         { name: 'tdd', count: 4, byDate: { '2026-11-20': 3, '2026-11-21': 1 } },
         { name: 'diagnosing-bugs', count: 2, byDate: { '2026-11-21': 2 } }
       ],
-      topCommands: [{ program: 'node', count: 11, byDate: { '2026-11-21': 5 } }],
+      topCommands: [
+        { program: 'node', count: 11, byDate: { '2026-11-21': 5 } }
+      ],
       sessionArchives: [
         {
           cascadeId: 's-1',
@@ -572,10 +420,7 @@ test('2. 热力图方向铁律：严格从左往右排列推进，第 1 列即�
   assert.equal(model.direction, 'ltr');
   assert.equal(model.earliestDate, '2026-11-18');
   const col0Dates = model.columns[0].days.map((d) => d.date);
-  assert.ok(
-    col0Dates.includes('2026-11-18'),
-    `第 1 列应包含起点 2026-11-18，实际为 ${col0Dates.join(',')}`
-  );
+  assert.ok(col0Dates.includes('2026-11-18'), `第 1 列应包含起点 2026-11-18，实际为 ${col0Dates.join(',')}`);
   assert.ok(model.columns[0].total > 0, '第 1 列必须有真实活跃数据，不能是空灰列');
 
   for (let i = 1; i < model.columns.length; i++) {
@@ -587,9 +432,7 @@ test('2. 热力图方向铁律：严格从左往右排列推进，第 1 列即�
   assert.ok(model.cumulativePoints.length >= 4);
   for (let i = 1; i < model.cumulativePoints.length; i++) {
     assert.ok(model.cumulativePoints[i].date > model.cumulativePoints[i - 1].date);
-    assert.ok(
-      model.cumulativePoints[i].cumulativeTotal >= model.cumulativePoints[i - 1].cumulativeTotal
-    );
+    assert.ok(model.cumulativePoints[i].cumulativeTotal >= model.cumulativePoints[i - 1].cumulativeTotal);
   }
 });
 
@@ -638,8 +481,7 @@ test('3. 全页「详细上下文」接通真实本地账本（桌面 + CLI）�
   const pageEl = ctrl.getPageEl();
   assert.ok(pageEl && !pageEl.hidden);
 
-  const kpiVal = (key) =>
-    pageEl.querySelector(`[data-kpi-key="${key}"] .ag-ci-kpi-val`)?.textContent;
+  const kpiVal = (key) => pageEl.querySelector(`[data-kpi-key="${key}"] .ag-ci-kpi-val`)?.textContent;
   assert.equal(kpiVal('sessions'), '2 / 34');
   assert.equal(kpiVal('tokens'), '1.25M');
   assert.equal(kpiVal('cost'), '$2.35');
@@ -667,10 +509,7 @@ test('3. 全页「详细上下文」接通真实本地账本（桌面 + CLI）�
   pageEl.querySelector('[data-range="all"]').click();
 
   assert.ok(pageEl.querySelector('[data-ag-ci-7d-chart="true"]'));
-  assert.equal(
-    pageEl.querySelector('[data-heatmap-direction="ltr"]')?.getAttribute('data-heatmap-direction'),
-    'ltr'
-  );
+  assert.equal(pageEl.querySelector('[data-heatmap-direction="ltr"]')?.getAttribute('data-heatmap-direction'), 'ltr');
 
   sidebar.setAttribute('data-testid', 'sidebar');
   const acctHost = doc.createElement('div');
@@ -680,11 +519,7 @@ test('3. 全页「详细上下文」接通真实本地账本（桌面 + CLI）�
   acctHost.appendChild(acctInnerBtn);
   sidebar.appendChild(acctHost);
   acctInnerBtn.click();
-  assert.equal(
-    pageEl.hidden,
-    false,
-    '点击左下角账号胶囊展开菜单时，详细上下文全页必须保持打开在底层'
-  );
+  assert.equal(pageEl.hidden, false, '点击左下角账号胶囊展开菜单时，详细上下文全页必须保持打开在底层');
   sidebar.click();
   assert.equal(pageEl.hidden, false, '点击侧栏容器自身空白处时，详细上下文全页不得误关');
 
@@ -732,50 +567,25 @@ test('3b. 详细上下文交互闭环：工具排行点击过滤会话、热力�
   const toolRow = pageEl.querySelector('[data-rank-kind="tools"] [data-rank-name="read_file"]');
   assert.ok(toolRow, '工具排行必须渲染 read_file 行');
   toolRow.click();
-  assert.ok(
-    pageEl.querySelector(
-      '[data-rank-kind="tools"] [data-rank-name="read_file"][data-selected="true"]'
-    ),
-    '点击工具后必须进入选中态'
-  );
+  assert.ok(pageEl.querySelector('[data-rank-kind="tools"] [data-rank-name="read_file"][data-selected="true"]'), '点击工具后必须进入选中态');
   assert.equal(pageEl.querySelectorAll('.ag-ci-session-card').length, 1, 'read_file 只应留下 s-1');
   assert.match(pageEl.querySelector('.ag-ci-filter-chip')?.textContent || '', /read_file/);
 
   const dayCell = pageEl.querySelector('.ag-ci-heat-cell[data-date="2026-11-21"]');
   assert.ok(dayCell, '热力图必须包含 2026-11-21');
   dayCell.click();
-  assert.ok(
-    pageEl.querySelector('.ag-ci-heat-cell[data-date="2026-11-21"][data-selected="true"]'),
-    '日期点击后必须锁定'
-  );
-  assert.equal(
-    pageEl.querySelectorAll('.ag-ci-session-card').length,
-    1,
-    '工具 + 日期联合筛选后仍只有 s-1'
-  );
+  assert.ok(pageEl.querySelector('.ag-ci-heat-cell[data-date="2026-11-21"][data-selected="true"]'), '日期点击后必须锁定');
+  assert.equal(pageEl.querySelectorAll('.ag-ci-session-card').length, 1, '工具 + 日期联合筛选后仍只有 s-1');
 
   const chips = [...pageEl.querySelectorAll('.ag-ci-filter-chip')];
   assert.ok(chips.length >= 2, '应同时显示工具与日期两个筛选胶囊');
   const toolChip = chips.find((c) => String(c.textContent || '').includes('read_file'));
   assert.ok(toolChip, '必须存在工具筛选胶囊');
   toolChip.click();
-  assert.ok(
-    !pageEl.querySelector(
-      '[data-rank-kind="tools"] [data-rank-name="read_file"][data-selected="true"]'
-    ),
-    '清除胶囊后工具筛选必须解除'
-  );
-  assert.equal(
-    pageEl.querySelectorAll('.ag-ci-session-card').length,
-    2,
-    '仅剩日期筛选时应保留 2026-11-21 当天的两个会话'
-  );
+  assert.ok(!pageEl.querySelector('[data-rank-kind="tools"] [data-rank-name="read_file"][data-selected="true"]'), '清除胶囊后工具筛选必须解除');
+  assert.equal(pageEl.querySelectorAll('.ag-ci-session-card').length, 2, '仅剩日期筛选时应保留 2026-11-21 当天的两个会话');
 
-  assert.equal(
-    pageEl.querySelector('.ag-ci-current-session'),
-    null,
-    '详细页必须彻底移除当前会话上下文区块'
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-current-session'), null, '详细页必须彻底移除当前会话上下文区块');
 });
 
 test('3c. 统计作用域隔离：技能/工具/命令只筛会话，Token 与耗时只跟随项目分布', () => {
@@ -804,32 +614,18 @@ test('3c. 统计作用域隔离：技能/工具/命令只筛会话，Token 与�
   const pageEl = ctrl.getPageEl();
   const readStats = () => ({
     kpi: [...pageEl.querySelectorAll('.ag-ci-kpi-val')].map((e) => e.textContent),
-    token: pageEl.querySelector('[data-om-ci-card="token-stats"] .ag-ci-spectrum strong')
-      ?.textContent,
-    timing: pageEl.querySelector('[data-om-ci-card="timing-stats"] .ag-ci-spectrum strong')
-      ?.textContent,
-    tokenLegend: [
-      ...pageEl.querySelectorAll('[data-om-ci-card="token-stats"] .ag-ci-legend-item')
-    ].map((e) => e.textContent),
-    timingLegend: [
-      ...pageEl.querySelectorAll('[data-om-ci-card="timing-stats"] .ag-ci-legend-item')
-    ].map((e) => e.textContent)
+    token: pageEl.querySelector('[data-om-ci-card="token-stats"] .ag-ci-spectrum strong')?.textContent,
+    timing: pageEl.querySelector('[data-om-ci-card="timing-stats"] .ag-ci-spectrum strong')?.textContent,
+    tokenLegend: [...pageEl.querySelectorAll('[data-om-ci-card="token-stats"] .ag-ci-legend-item')].map((e) => e.textContent),
+    timingLegend: [...pageEl.querySelectorAll('[data-om-ci-card="timing-stats"] .ag-ci-legend-item')].map((e) => e.textContent)
   });
 
   const base = readStats();
   pageEl.querySelector('[data-rank-kind="tools"] [data-rank-name="read_file"]').click();
   const afterTool = readStats();
   assert.deepEqual(afterTool, base, '点击工具只筛会话，Token 统计与耗时统计必须保持项目分布作用域');
-  assert.equal(
-    pageEl.querySelector('.ag-ci-session-count')?.textContent,
-    '1',
-    '点击工具后会话筛选项应生效'
-  );
-  assert.equal(
-    pageEl.querySelector('.ag-ci-group-chip .ag-ci-group-count')?.textContent,
-    '1',
-    '工具筛选后项目分组“全部”计数必须跟随会话筛选'
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '1', '点击工具后会话筛选项应生效');
+  assert.equal(pageEl.querySelector('.ag-ci-group-chip .ag-ci-group-count')?.textContent, '1', '工具筛选后项目分组“全部”计数必须跟随会话筛选');
 
   pageEl.querySelector('[data-rank-kind="skills"] [data-rank-name="tdd"]').click();
   assert.deepEqual(readStats(), base, '点击技能同样不得改变 Token 统计与耗时统计');
@@ -841,11 +637,7 @@ test('3c. 统计作用域隔离：技能/工具/命令只筛会话，Token 与�
   project.click();
   const afterProject = readStats();
   assert.notDeepEqual(afterProject, base, '点击项目分布后 Token 统计与耗时统计必须联动');
-  assert.equal(
-    pageEl.querySelector('.ag-ci-session-count')?.textContent,
-    '1',
-    '项目叠加已有筛选项后会话数仍应正确'
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '1', '项目叠加已有筛选项后会话数仍应正确');
 });
 
 test('3d. 项目映射：会话 projectId 映射到宿主项目名，不用工作区文件夹名冒充项目', () => {
@@ -859,10 +651,7 @@ test('3d. 项目映射：会话 projectId 映射到宿主项目名，不用工�
   mainArea.setAttribute('data-testid', 'main-content');
   doc.body.appendChild(sidebar);
   doc.body.appendChild(mainArea);
-  for (const [id, label] of [
-    ['proj-a', '项目甲'],
-    ['proj-b', '项目乙']
-  ]) {
+  for (const [id, label] of [['proj-a', '项目甲'], ['proj-b', '项目乙']]) {
     const section = doc.createElement('div');
     section.setAttribute('data-sidebar-section-drop-id', id);
     const button = doc.createElement('button');
@@ -884,23 +673,14 @@ test('3d. 项目映射：会话 projectId 映射到宿主项目名，不用工�
   ctrl.syncMount('zh-CN');
   win.__agContextMeterViews.openContextDetails();
   const pageEl = ctrl.getPageEl();
-  const projectRows = [
-    ...pageEl.querySelectorAll('[data-rank-kind="projects"] .ag-ci-rank-row')
-  ].map((row) => row.getAttribute('data-rank-name'));
+  const projectRows = [...pageEl.querySelectorAll('[data-rank-kind="projects"] .ag-ci-rank-row')]
+    .map((row) => row.getAttribute('data-rank-name'));
   assert.deepEqual(projectRows.sort(), ['项目乙', '项目甲'].sort(), '项目排行必须使用宿主项目名');
-  assert.equal(
-    projectRows.includes('AntigravityContextMeter'),
-    false,
-    '不得用工作区文件夹名冒充项目'
-  );
+  assert.equal(projectRows.includes('AntigravityContextMeter'), false, '不得用工作区文件夹名冒充项目');
   assert.equal(projectRows.includes('AntigravityCLI'), false, '不得用工作区文件夹名冒充项目');
-  const groupLabels = [...pageEl.querySelectorAll('.ag-ci-group-chip')].map((chip) =>
-    chip.getAttribute('data-project-filter')
-  );
-  assert.ok(
-    groupLabels.includes('项目甲') && groupLabels.includes('项目乙'),
-    `项目分组胶囊必须使用宿主项目名，实得 ${JSON.stringify(groupLabels)}`
-  );
+  const groupLabels = [...pageEl.querySelectorAll('.ag-ci-group-chip')]
+    .map((chip) => chip.getAttribute('data-project-filter'));
+  assert.ok(groupLabels.includes('项目甲') && groupLabels.includes('项目乙'), `项目分组胶囊必须使用宿主项目名，实得 ${JSON.stringify(groupLabels)}`);
 });
 
 test('3e. 归档筛选改为主题下拉：全部会话 / 仅会话 / 仅已归档 三项真实过滤', () => {
@@ -935,18 +715,15 @@ test('3e. 归档筛选改为主题下拉：全部会话 / 仅会话 / 仅已归�
   };
   const pick = (value) => {
     const menu = openMenu();
-    const option = [...(menu?.querySelectorAll('[data-archive-value]') || [])].find(
-      (el) => el.getAttribute('data-archive-value') === value
-    );
+    const option = [...(menu?.querySelectorAll('[data-archive-value]') || [])]
+      .find((el) => el.getAttribute('data-archive-value') === value);
     option?.click();
   };
 
   let menu = openMenu();
   assert.ok(menu, '点击归档筛选必须打开主题下拉');
   assert.deepEqual(
-    [...menu.querySelectorAll('[data-archive-value]')].map((el) =>
-      el.getAttribute('data-archive-value')
-    ),
+    [...menu.querySelectorAll('[data-archive-value]')].map((el) => el.getAttribute('data-archive-value')),
     ['all', 'active', 'archived'],
     '下拉必须提供全部会话 / 仅会话 / 仅已归档三项'
   );
@@ -956,22 +733,11 @@ test('3e. 归档筛选改为主题下拉：全部会话 / 仅会话 / 仅已归�
     true,
     `仅会话选项必须回写到主题下拉，实得 ${pageEl.querySelector('[data-archive-filter]')?.textContent}`
   );
-  assert.equal(
-    pageEl.querySelector('.ag-ci-session-count')?.textContent,
-    '1',
-    '仅会话应排除已归档会话'
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '1', '仅会话应排除已归档会话');
 
   pick('archived');
-  assert.equal(
-    pageEl.querySelector('.ag-ci-session-count')?.textContent,
-    '1',
-    '仅已归档只保留归档会话'
-  );
-  assert.equal(
-    pageEl.querySelector('[data-archive-filter]')?.textContent.includes('仅已归档'),
-    true
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '1', '仅已归档只保留归档会话');
+  assert.equal(pageEl.querySelector('[data-archive-filter]')?.textContent.includes('仅已归档'), true);
 
   pick('all');
   assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '2', '全部会话恢复两条');
@@ -1006,38 +772,20 @@ test('3f. 活跃度日期联动全部统计卡：只展示当天真实调用，�
     assert.ok(cell, `缺少日期单元格 ${date}`);
     cell.click();
   };
-  const rowsOf = (kind) =>
-    [...pageEl.querySelectorAll(`[data-rank-kind="${kind}"] [data-rank-name]`)].map((el) =>
-      el.getAttribute('data-rank-name')
-    );
+  const rowsOf = (kind) => [...pageEl.querySelectorAll(`[data-rank-kind="${kind}"] [data-rank-name]`)]
+    .map((el) => el.getAttribute('data-rank-name'));
 
   clickDay('2026-11-20');
-  assert.equal(
-    pageEl.querySelector('.ag-ci-session-count')?.textContent,
-    '1',
-    '11-20 只应有 1 个会话'
-  );
-  assert.deepEqual(
-    rowsOf('projects'),
-    ['AntigravityContextMeter'],
-    '项目分布只保留当天实际使用的项目'
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '1', '11-20 只应有 1 个会话');
+  assert.deepEqual(rowsOf('projects'), ['AntigravityContextMeter'], '项目分布只保留当天实际使用的项目');
   assert.deepEqual(rowsOf('tools').sort(), ['edit_file', 'read_file'], '工具卡只保留当天调用');
   assert.deepEqual(rowsOf('skills'), ['tdd'], '技能卡只保留当天加载');
   assert.deepEqual(rowsOf('commands'), [], '当天没有命令调用时不显示 0 行');
   assert.ok(pageEl.querySelector('[data-ag-ci-7d-chart="true"]'), '近 7 天用量不随日期选择变化');
 
   clickDay('2026-11-21');
-  assert.equal(
-    pageEl.querySelector('.ag-ci-session-count')?.textContent,
-    '2',
-    '11-21 应恢复当天两个会话'
-  );
-  assert.deepEqual(
-    rowsOf('projects').sort(),
-    ['AntigravityCLI', 'AntigravityContextMeter'],
-    '11-21 项目只显示当天使用'
-  );
+  assert.equal(pageEl.querySelector('.ag-ci-session-count')?.textContent, '2', '11-21 应恢复当天两个会话');
+  assert.deepEqual(rowsOf('projects').sort(), ['AntigravityCLI', 'AntigravityContextMeter'], '11-21 项目只显示当天使用');
   assert.deepEqual(rowsOf('commands'), ['node'], '11-21 显示当天真实命令');
   for (const kind of ['projects', 'tools', 'skills', 'commands']) {
     for (const el of pageEl.querySelectorAll(`[data-rank-kind="${kind}"] [data-rank-name]`)) {
@@ -1118,13 +866,10 @@ test('4. 个人 Token 用量主页：核心 5 项数据条 + 从左往右热力�
   const profileEl = ctrl.getProfilePageEl();
   assert.ok(profileEl && !profileEl.hidden);
 
-  const topActions = profileEl
-    .querySelectorAll('.ag-ph-topbar button')
-    .map((b) => b.getAttribute('data-ag-ph-action'));
+  const topActions = profileEl.querySelectorAll('.ag-ph-topbar button').map((b) => b.getAttribute('data-ag-ph-action'));
   assert.deepEqual(topActions, ['refresh', 'back']);
 
-  const statVal = (key) =>
-    profileEl.querySelector(`[data-stat-key="${key}"] .ag-ph-stat-val`)?.textContent;
+  const statVal = (key) => profileEl.querySelector(`[data-stat-key="${key}"] .ag-ph-stat-val`)?.textContent;
   assert.equal(statVal('totalTokens'), '1.25M');
   assert.equal(statVal('peakTokens'), '500.0K');
   assert.equal(statVal('longestTask'), '18.5s');
@@ -1134,20 +879,13 @@ test('4. 个人 Token 用量主页：核心 5 项数据条 + 从左往右热力�
   assert.equal(heatCard.getAttribute('data-heatmap-direction'), 'ltr');
   assert.equal(heatCard.getAttribute('data-heatmap-mode'), 'daily');
   profileEl.querySelector('[data-heat-mode="weekly"]').click();
-  assert.equal(
-    profileEl.querySelector('[data-ag-ph-heatmap="true"]').getAttribute('data-heatmap-mode'),
-    'weekly'
-  );
+  assert.equal(profileEl.querySelector('[data-ag-ph-heatmap="true"]').getAttribute('data-heatmap-mode'), 'weekly');
   assert.ok(profileEl.querySelector('[data-weekly-bars="true"]'));
   profileEl.querySelector('[data-heat-mode="cumulative"]').click();
-  assert.equal(
-    profileEl.querySelector('[data-ag-ph-heatmap="true"]').getAttribute('data-heatmap-mode'),
-    'cumulative'
-  );
+  assert.equal(profileEl.querySelector('[data-ag-ph-heatmap="true"]').getAttribute('data-heatmap-mode'), 'cumulative');
   assert.ok(profileEl.querySelector('[data-cumulative-bars="true"]'));
 
-  const cacheVal = (key) =>
-    profileEl.querySelector(`[data-cache-key="${key}"] .ag-ph-cache-val`)?.textContent;
+  const cacheVal = (key) => profileEl.querySelector(`[data-cache-key="${key}"] .ag-ph-cache-val`)?.textContent;
   assert.equal(cacheVal('globalHit'), '72.7%');
   assert.equal(cacheVal('sessionHit'), '78.5%');
   assert.equal(cacheVal('cacheRead'), '800.0K');
@@ -1187,67 +925,36 @@ test('5. 左下角账号胶囊：顶层 Portal z-index 2147483646 防遮挡 + �
         _rawHtml = String(val || '');
         el.children = [];
         if (_rawHtml.includes('ag-sa-anchor')) {
-          const anchor = origCreate('div');
-          anchor.id = 'ag-sa-anchor';
-          const trig = origCreate('button');
-          trig.id = 'ag-sa-trigger';
-          const avBtn = origCreate('button');
-          avBtn.id = 'ag-sa-avatar-btn';
-          const av = origCreate('span');
-          av.id = 'ag-sa-avatar';
-          const avTxt = origCreate('span');
-          avTxt.id = 'ag-sa-avatar-text';
-          const dot = origCreate('span');
-          dot.id = 'ag-sa-status-dot';
-          av.appendChild(avTxt);
-          av.appendChild(dot);
+          const anchor = origCreate('div'); anchor.id = 'ag-sa-anchor';
+          const trig = origCreate('button'); trig.id = 'ag-sa-trigger';
+          const avBtn = origCreate('button'); avBtn.id = 'ag-sa-avatar-btn';
+          const av = origCreate('span'); av.id = 'ag-sa-avatar';
+          const avTxt = origCreate('span'); avTxt.id = 'ag-sa-avatar-text';
+          const dot = origCreate('span'); dot.id = 'ag-sa-status-dot';
+          av.appendChild(avTxt); av.appendChild(dot);
           avBtn.appendChild(av);
-          const nm = origCreate('span');
-          nm.id = 'ag-sa-name';
-          const pl = origCreate('span');
-          pl.id = 'ag-sa-plan';
-          const sb = origCreate('span');
-          sb.id = 'ag-sa-sub';
-          trig.appendChild(nm);
-          trig.appendChild(pl);
-          trig.appendChild(sb);
+          const nm = origCreate('span'); nm.id = 'ag-sa-name';
+          const pl = origCreate('span'); pl.id = 'ag-sa-plan';
+          const sb = origCreate('span'); sb.id = 'ag-sa-sub';
+          trig.appendChild(nm); trig.appendChild(pl); trig.appendChild(sb);
           anchor.appendChild(avBtn);
           anchor.appendChild(trig);
           el.appendChild(anchor);
         } else if (_rawHtml.includes('ag-sa-popover')) {
-          const pop = origCreate('div');
-          pop.id = 'ag-sa-popover';
-          pop.hidden = true;
-          const ttl = origCreate('span');
-          ttl.id = 'ag-sa-pop-title';
-          const cnt = origCreate('span');
-          cnt.id = 'ag-sa-pop-count';
-          const list = origCreate('div');
-          list.id = 'ag-sa-list';
-          const pill = origCreate('div');
-          pill.id = 'ag-sa-hover-pill';
+          const pop = origCreate('div'); pop.id = 'ag-sa-popover'; pop.hidden = true;
+          const ttl = origCreate('span'); ttl.id = 'ag-sa-pop-title';
+          const cnt = origCreate('span'); cnt.id = 'ag-sa-pop-count';
+          const list = origCreate('div'); list.id = 'ag-sa-list';
+          const pill = origCreate('div'); pill.id = 'ag-sa-hover-pill';
           list.appendChild(pill);
-          const fb = origCreate('div');
-          fb.id = 'ag-sa-feedback';
-          const bProf = origCreate('button');
-          bProf.id = 'ag-sa-act-profile';
-          const bRef = origCreate('button');
-          bRef.id = 'ag-sa-act-refresh';
-          const bAdd = origCreate('button');
-          bAdd.id = 'ag-sa-act-add';
-          const bAcc = origCreate('button');
-          bAcc.id = 'ag-sa-act-accounts';
-          const bSet = origCreate('button');
-          bSet.id = 'ag-sa-act-settings';
-          pop.appendChild(ttl);
-          pop.appendChild(cnt);
-          pop.appendChild(list);
-          pop.appendChild(fb);
-          pop.appendChild(bProf);
-          pop.appendChild(bRef);
-          pop.appendChild(bAdd);
-          pop.appendChild(bAcc);
-          pop.appendChild(bSet);
+          const fb = origCreate('div'); fb.id = 'ag-sa-feedback';
+          const bProf = origCreate('button'); bProf.id = 'ag-sa-act-profile';
+          const bRef = origCreate('button'); bRef.id = 'ag-sa-act-refresh';
+          const bAdd = origCreate('button'); bAdd.id = 'ag-sa-act-add';
+          const bAcc = origCreate('button'); bAcc.id = 'ag-sa-act-accounts';
+          const bSet = origCreate('button'); bSet.id = 'ag-sa-act-settings';
+          pop.appendChild(ttl); pop.appendChild(cnt); pop.appendChild(list); pop.appendChild(fb);
+          pop.appendChild(bProf); pop.appendChild(bRef); pop.appendChild(bAdd); pop.appendChild(bAcc); pop.appendChild(bSet);
           el.appendChild(pop);
         }
       }
@@ -1276,50 +983,33 @@ test('5. 左下角账号胶囊：顶层 Portal z-index 2147483646 防遮挡 + �
         accounts: [{ accountId: 'a1', email: 'demo@example.com', name: 'Demo', isActive: true }],
         activeAccount: { accountId: 'a1', email: 'demo@example.com', name: 'Demo', isActive: true }
       }),
-      onOpenProfileHome: (detail) => {
-        profileOpenedCount += 1;
-        profileSources.push(detail && detail.source);
-      }
+      onOpenProfileHome: (detail) => { profileOpenedCount += 1; profileSources.push(detail && detail.source); }
     });
 
     assert.equal(ctrl.start({ watchDom: false }), true);
     const st = ctrl.getStateForTest();
     assert.equal(st.popoverInBodyPortal, true, '上拉菜单必须挂载到 document.body 顶层 Portal');
     assert.equal(st.popoverZIndex, 2147483646);
-    assert.ok(
-      st.popoverZIndex > insightsMod.FULLPAGE_Z_INDEX,
-      '账号菜单 z-index 必须严格高于全页视图'
-    );
+    assert.ok(st.popoverZIndex > insightsMod.FULLPAGE_Z_INDEX, '账号菜单 z-index 必须严格高于全页视图');
 
     assert.ok(ctrl.getShadowRoot().getElementById('ag-sa-popover'));
 
     const avatarBtn = ctrl.getShadowRoot().getElementById('ag-sa-avatar-btn');
     const trigBtn = ctrl.getShadowRoot().getElementById('ag-sa-trigger');
     assert.ok(avatarBtn && trigBtn && avatarBtn !== trigBtn, '头像与其余整块必须是两个独立元素');
-    assert.ok(
-      !trigBtn.querySelector || !trigBtn.querySelector('#ag-sa-avatar-btn'),
-      '头像按钮不得嵌套在切号按钮里'
-    );
+    assert.ok(!trigBtn.querySelector || !trigBtn.querySelector('#ag-sa-avatar-btn'), '头像按钮不得嵌套在切号按钮里');
     assert.equal(avatarBtn.getAttribute('data-om-profile-entry'), 'sidebar-avatar');
     assert.equal(avatarBtn.getAttribute('aria-haspopup'), null);
     assert.equal(avatarBtn.getAttribute('aria-expanded'), null);
     assert.equal(avatarBtn.classList.contains('is-profile-link'), true);
     avatarBtn.click();
     assert.equal(profileOpenedCount, 1, '单击头像必须直达个人用量页');
-    assert.deepEqual(
-      profileSources,
-      ['sidebar-avatar'],
-      '来源标记为 sidebar-avatar，用量页据此默认选中当前账号'
-    );
+    assert.deepEqual(profileSources, ['sidebar-avatar'], '来源标记为 sidebar-avatar，用量页据此默认选中当前账号');
     assert.equal(ctrl.getStateForTest().menuOpen, false, '点击头像时切号菜单必须保持关闭');
 
     trigBtn.click();
     assert.equal(ctrl.getStateForTest().menuOpen, true);
-    assert.equal(
-      avatarBtn.getAttribute('aria-expanded'),
-      null,
-      '展开态头像按钮不应设置 aria-expanded'
-    );
+    assert.equal(avatarBtn.getAttribute('aria-expanded'), null, '展开态头像按钮不应设置 aria-expanded');
     assert.equal(profileOpenedCount, 1, '点击其余整块不得打开用量页');
 
     avatarBtn.click();
@@ -1361,33 +1051,9 @@ test('全页详细上下文「请求明细」：列表、默认带分段请求�
   const { doc } = createMockDom();
   const snapshot = {
     sessionCalls: [
-      {
-        stepIndex: 1,
-        modelLabel: 'Gemini 4 Argon',
-        inputTokens: 4000,
-        cacheReadTokens: 4000,
-        outputTokens: 400,
-        durationSec: 3.2,
-        totalTokens: 8400
-      },
-      {
-        stepIndex: 2,
-        modelLabel: 'Gemini 4 Neon',
-        inputTokens: 5000,
-        cacheReadTokens: 1000,
-        outputTokens: 500,
-        durationSec: 12.4,
-        totalTokens: 6500
-      },
-      {
-        stepIndex: 3,
-        modelLabel: 'Gemini 4 Neon',
-        inputTokens: 6000,
-        cacheReadTokens: 2000,
-        outputTokens: 700,
-        durationSec: 7.1,
-        totalTokens: 8700
-      }
+      { stepIndex: 1, modelLabel: 'Gemini 4 Argon', inputTokens: 4000, cacheReadTokens: 4000, outputTokens: 400, durationSec: 3.2, totalTokens: 8400 },
+      { stepIndex: 2, modelLabel: 'Gemini 4 Neon', inputTokens: 5000, cacheReadTokens: 1000, outputTokens: 500, durationSec: 12.4, totalTokens: 6500 },
+      { stepIndex: 3, modelLabel: 'Gemini 4 Neon', inputTokens: 6000, cacheReadTokens: 2000, outputTokens: 700, durationSec: 7.1, totalTokens: 8700 }
     ],
     contextByStep: [
       {
@@ -1395,11 +1061,7 @@ test('全页详细上下文「请求明细」：列表、默认带分段请求�
         usedTokens: 8000,
         maxTokens: 20000,
         groups: [
-          {
-            label: 'Chat Messages',
-            tokens: 5000,
-            children: [{ label: '2: USER_INPUT', tokens: 4000 }]
-          },
+          { label: 'Chat Messages', tokens: 5000, children: [{ label: '2: USER_INPUT', tokens: 4000 }] },
           { label: 'Skills', tokens: 3000, children: [] }
         ]
       },
@@ -1421,9 +1083,7 @@ test('全页详细上下文「请求明细」：列表、默认带分段请求�
   assert.match(list.children[0].textContent, /7\.1s/, '最新请求耗时格式');
   assert.match(list.children[1].textContent, /12\.4s/, '较早请求耗时格式');
 
-  const detail = box.children.find(
-    (c) => c.getAttribute('data-om-ci-session-req-detail') === 'true'
-  );
+  const detail = box.children.find((c) => c.getAttribute('data-om-ci-session-req-detail') === 'true');
   assert.ok(detail, '明细区存在');
   assert.ok(detail.querySelector('[data-om-ci-session-req-bar]'), '默认选中带官方分段的请求');
   assert.match(detail.textContent, /Chat Messages/);
@@ -1455,17 +1115,10 @@ test('洞察页自定义日期范围：区间过滤日聚合、序列与反向�
     source: 'all'
   });
   assert.equal(ledger.dateRange, 'custom');
-  assert.deepEqual(Object.keys(ledger.filteredDailyMap).sort(), [
-    '2026-11-21',
-    '2026-11-22',
-    '2026-11-23'
-  ]);
+  assert.deepEqual(Object.keys(ledger.filteredDailyMap).sort(), ['2026-11-21', '2026-11-22', '2026-11-23']);
   assert.equal(ledger.summary.totalTokens, 300);
   assert.equal(ledger.summary.activeDaysCount, 3);
-  assert.deepEqual(
-    ledger.dailySeriesRange.map((d) => d.date),
-    ['2026-11-21', '2026-11-22', '2026-11-23']
-  );
+  assert.deepEqual(ledger.dailySeriesRange.map((d) => d.date), ['2026-11-21', '2026-11-22', '2026-11-23']);
 
   const reversed = insightsMod.resolveUnifiedLedgerSnapshot(deps, {
     dateRange: 'custom',
@@ -1475,51 +1128,24 @@ test('洞察页自定义日期范围：区间过滤日聚合、序列与反向�
     source: 'all'
   });
   assert.equal(reversed.summary.totalTokens, 300, '起止写反自动交换');
-  assert.deepEqual(Object.keys(reversed.filteredDailyMap).sort(), [
-    '2026-11-21',
-    '2026-11-22',
-    '2026-11-23'
-  ]);
+  assert.deepEqual(Object.keys(reversed.filteredDailyMap).sort(), ['2026-11-21', '2026-11-22', '2026-11-23']);
 
-  const preset = insightsMod.resolveUnifiedLedgerSnapshot(deps, {
-    dateRange: '7d',
-    todayStr: '2026-11-24',
-    source: 'all'
-  });
+  const preset = insightsMod.resolveUnifiedLedgerSnapshot(deps, { dateRange: '7d', todayStr: '2026-11-24', source: 'all' });
   assert.equal(preset.summary.totalTokens, 500, '预设区间不受自定义值影响');
 });
 
 test('个人用量按账号过滤：日统计/总量/费用随账号变化，分来源与无法归属可独立对账，全部 = 各账号之和', () => {
-  const day = (total, input, cache, output, steps, costUSD) => ({
-    total,
-    tokens: total,
-    input,
-    cache,
-    output,
-    steps,
-    calls: steps,
-    sessions: 1,
-    costUSD
-  });
+  const day = (total, input, cache, output, steps, costUSD) => ({ total, tokens: total, input, cache, output, steps, calls: steps, sessions: 1, costUSD });
   const A = 'acct_aaaaaaaaaaaaaaaa';
   const B = 'acct_bbbbbbbbbbbbbbbb';
   const dailyByAccount = {
-    [A]: {
-      '2026-11-23': day(300, 100, 100, 100, 3, 0.3),
-      '2026-11-24': day(100, 40, 30, 30, 1, 0.1)
-    },
+    [A]: { '2026-11-23': day(300, 100, 100, 100, 3, 0.3), '2026-11-24': day(100, 40, 30, 30, 1, 0.1) },
     [B]: { '2026-11-24': day(200, 80, 60, 60, 2, 0.2) },
     unattributed: { '2026-11-22': day(50, 20, 15, 15, 1, 0.05) }
   };
   const dailyByAccountBySource = {
-    desktop: {
-      [A]: { '2026-11-23': day(300, 100, 100, 100, 3, 0.3) },
-      [B]: { '2026-11-24': day(200, 80, 60, 60, 2, 0.2) }
-    },
-    cli: {
-      [A]: { '2026-11-24': day(100, 40, 30, 30, 1, 0.1) },
-      unattributed: { '2026-11-22': day(50, 20, 15, 15, 1, 0.05) }
-    }
+    desktop: { [A]: { '2026-11-23': day(300, 100, 100, 100, 3, 0.3) }, [B]: { '2026-11-24': day(200, 80, 60, 60, 2, 0.2) } },
+    cli: { [A]: { '2026-11-24': day(100, 40, 30, 30, 1, 0.1) }, unattributed: { '2026-11-22': day(50, 20, 15, 15, 1, 0.05) } }
   };
   const allDaily = {
     '2026-11-22': { total: 50, input: 20, cache: 15, output: 15, steps: 1 },
@@ -1527,23 +1153,11 @@ test('个人用量按账号过滤：日统计/总量/费用随账号变化，分
     '2026-11-24': { total: 300, input: 120, cache: 90, output: 90, steps: 3 }
   };
   const deps = {
-    tokenData: {
-      dailyMap: allDaily,
-      rawPayload: { crossSessionInsights: { dailyByAccount, dailyByAccountBySource } }
-    },
+    tokenData: { dailyMap: allDaily, rawPayload: { crossSessionInsights: { dailyByAccount, dailyByAccountBySource } } },
     liveState: {},
-    accountState: {
-      accounts: [{ accountScopeKey: A, email: 'a@example.com' }],
-      activeAccount: null
-    }
+    accountState: { accounts: [{ accountScopeKey: A, email: 'a@example.com' }], activeAccount: null }
   };
-  const snap = (accountScope, source = 'all') =>
-    insightsMod.resolveUnifiedLedgerSnapshot(deps, {
-      dateRange: 'all',
-      todayStr: '2026-11-24',
-      source,
-      accountScope
-    });
+  const snap = (accountScope, source = 'all') => insightsMod.resolveUnifiedLedgerSnapshot(deps, { dateRange: 'all', todayStr: '2026-11-24', source, accountScope });
 
   const all = snap('all');
   const a = snap(A);
@@ -1553,26 +1167,15 @@ test('个人用量按账号过滤：日统计/总量/费用随账号变化，分
   assert.equal(a.summary.totalTokens, 400);
   assert.equal(b.summary.totalTokens, 200);
   assert.equal(un.summary.totalTokens, 50);
-  assert.equal(
-    a.summary.totalTokens + b.summary.totalTokens + un.summary.totalTokens,
-    all.summary.totalTokens,
-    '各账号之和必须等于全部'
-  );
+  assert.equal(a.summary.totalTokens + b.summary.totalTokens + un.summary.totalTokens, all.summary.totalTokens, '各账号之和必须等于全部');
   assert.deepEqual(Object.keys(a.filteredDailyMap).sort(), ['2026-11-23', '2026-11-24']);
   assert.equal(a.accountScopeApplied, A);
   assert.equal(all.accountScopeApplied, 'all');
-  assert.ok(
-    a.accountScopeKeys.includes(B) && a.accountScopeKeys.includes('unattributed'),
-    '下拉可列出账本里的全部归属键'
-  );
+  assert.ok(a.accountScopeKeys.includes(B) && a.accountScopeKeys.includes('unattributed'), '下拉可列出账本里的全部归属键');
 
   assert.equal(snap(A, 'desktop').summary.totalTokens, 300);
   assert.equal(snap(A, 'cli').summary.totalTokens, 100);
-  assert.equal(
-    snap(B, 'cli').summary.totalTokens,
-    0,
-    '该账号在 CLI 无用量必须为 0，不得回落到全部'
-  );
+  assert.equal(snap(B, 'cli').summary.totalTokens, 0, '该账号在 CLI 无用量必须为 0，不得回落到全部');
   assert.equal(snap('unattributed', 'cli').summary.totalTokens, 50);
 
   assert.equal(snap('acct_zzzzzzzzzzzzzzzz').summary.totalTokens, 0);
@@ -1609,88 +1212,33 @@ test('个人用量页账号范围：头像直达落在当前账号，其他入�
   ctrl.syncMount('zh-CN');
   const views = win.__agContextMeterViews;
 
-  assert.equal(
-    views.openProfileHome({ source: 'sidebar-avatar' }).accountScope,
-    A,
-    '头像直达必须落在当前账号'
-  );
+  assert.equal(views.openProfileHome({ source: 'sidebar-avatar' }).accountScope, A, '头像直达必须落在当前账号');
   views.closeProfileHome?.({ viaNativeNav: true });
   views.closeProfileHome?.({ viaNativeNav: true });
-  assert.equal(
-    views.openProfileHome({ source: 'sidebar-menu' }).accountScope,
-    A,
-    '账号菜单里的个人用量入口同样落在当前账号'
-  );
+  assert.equal(views.openProfileHome({ source: 'sidebar-menu' }).accountScope, A, '账号菜单里的个人用量入口同样落在当前账号');
   views.closeProfileHome?.({ viaNativeNav: true });
-  assert.equal(
-    views.openProfileHome({ source: 'context-details' }).accountScope,
-    'all',
-    '非头像入口默认全部账号'
-  );
+  assert.equal(views.openProfileHome({ source: 'context-details' }).accountScope, 'all', '非头像入口默认全部账号');
   views.closeProfileHome?.({ viaNativeNav: true });
-  assert.equal(
-    views.openProfileHome({ source: 'sidebar-avatar', accountScope: B }).accountScope,
-    B,
-    '显式 accountScope 优先'
-  );
+  assert.equal(views.openProfileHome({ source: 'sidebar-avatar', accountScope: B }).accountScope, B, '显式 accountScope 优先');
   views.closeProfileHome?.({ viaNativeNav: true });
-  assert.equal(
-    views.openProfileHome({ source: 'context-details' }).accountScope,
-    'all',
-    '不沿用上一次的账号选择'
-  );
+  assert.equal(views.openProfileHome({ source: 'context-details' }).accountScope, 'all', '不沿用上一次的账号选择');
 });
 
 test('洞察账号范围：会话列表按 accountScopeKeys 过滤（含跨账号会话），无用量账号不被全局 summary 回填', () => {
   const A = 'acct_aaaaaaaaaaaaaaaa';
   const B = 'acct_bbbbbbbbbbbbbbbb';
-  const day = (total) => ({
-    total,
-    tokens: total,
-    input: total,
-    cache: 0,
-    output: 0,
-    steps: 1,
-    calls: 1,
-    sessions: 1,
-    costUSD: 0
-  });
+  const day = (total) => ({ total, tokens: total, input: total, cache: 0, output: 0, steps: 1, calls: 1, sessions: 1, costUSD: 0 });
   const deps = {
     tokenData: {
       dailyMap: { '2026-11-24': { total: 900, input: 900, cache: 0, output: 0, steps: 3 } },
       summary: { grandTotalTokens: 900 },
       rawPayload: {
         crossSessionInsights: {
-          dailyByAccount: {
-            [A]: { '2026-11-24': day(600) },
-            [B]: { '2026-11-24': day(300) },
-            acct_cccccccccccccccc: {}
-          },
+          dailyByAccount: { [A]: { '2026-11-24': day(600) }, [B]: { '2026-11-24': day(300) }, acct_cccccccccccccccc: {} },
           sessionArchives: [
-            {
-              sessionId: 's-a',
-              cascadeId: 's-a',
-              title: 'only A',
-              date: '2026-11-24',
-              totalTokens: 400,
-              accountScopeKeys: [A]
-            },
-            {
-              sessionId: 's-b',
-              cascadeId: 's-b',
-              title: 'only B',
-              date: '2026-11-24',
-              totalTokens: 300,
-              accountScopeKeys: [B]
-            },
-            {
-              sessionId: 's-ab',
-              cascadeId: 's-ab',
-              title: 'A and B',
-              date: '2026-11-24',
-              totalTokens: 200,
-              accountScopeKeys: [A, B]
-            }
+            { sessionId: 's-a', cascadeId: 's-a', title: 'only A', date: '2026-11-24', totalTokens: 400, accountScopeKeys: [A] },
+            { sessionId: 's-b', cascadeId: 's-b', title: 'only B', date: '2026-11-24', totalTokens: 300, accountScopeKeys: [B] },
+            { sessionId: 's-ab', cascadeId: 's-ab', title: 'A and B', date: '2026-11-24', totalTokens: 200, accountScopeKeys: [A, B] }
           ]
         }
       }
@@ -1698,46 +1246,20 @@ test('洞察账号范围：会话列表按 accountScopeKeys 过滤（含跨账�
     liveState: {},
     accountState: { accounts: [], activeAccount: null }
   };
-  const snap = (accountScope) =>
-    insightsMod.resolveUnifiedLedgerSnapshot(deps, {
-      dateRange: 'all',
-      todayStr: '2026-11-24',
-      source: 'all',
-      accountScope,
-      includeArchived: true
-    });
+  const snap = (accountScope) => insightsMod.resolveUnifiedLedgerSnapshot(deps, { dateRange: 'all', todayStr: '2026-11-24', source: 'all', accountScope, includeArchived: true });
   const ids = (l) => l.sessions.map((s) => s.sessionId).sort();
   assert.deepEqual(ids(snap('all')), ['s-a', 's-ab', 's-b']);
   assert.deepEqual(ids(snap(A)), ['s-a', 's-ab']);
   assert.deepEqual(ids(snap(B)), ['s-ab', 's-b']);
   assert.equal(snap(A).summary.totalTokens, 600);
-  assert.equal(
-    snap('acct_cccccccccccccccc').summary.totalTokens,
-    0,
-    '零用量账号必须为 0，不得回填全局 summary 的 900'
-  );
+  assert.equal(snap('acct_cccccccccccccccc').summary.totalTokens, 0, '零用量账号必须为 0，不得回填全局 summary 的 900');
 });
 
 test('顶栏胶囊在个人用量页与详细上下文页都隐藏（同一条规则覆盖两张全页，且禁止使用 body:has 引发全页样式失效）', () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, '..', 'src/renderer/insights-and-views.js'),
-    'utf8'
-  );
-  assert.match(
-    src,
-    /html\[data-om-fullpage-active="true"\] #ag-om-main-capsule-host \{ display: none !important; \}/,
-    '两张全页打开时都必须通过 html[data-om-fullpage-active="true"] 隐藏会话顶栏胶囊 #ag-om-main-capsule-host'
-  );
-  assert.doesNotMatch(
-    src,
-    /body:has\(/,
-    '禁止在主文档样式表中使用 body:has(...)，防止触发整页样式失效'
-  );
-  assert.match(
-    src,
-    /function syncFullpageActiveAttr\(\)[\s\S]{0,240}pageCtrl\.getState\(\)\.active \|\| profileActive/,
-    'syncFullpageActiveAttr 必须同时覆盖详细上下文页与个人用量页'
-  );
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/insights-and-views.js'), 'utf8');
+  assert.match(src, /html\[data-om-fullpage-active="true"\] #ag-om-main-capsule-host \{ display: none !important; \}/, '两张全页打开时都必须通过 html[data-om-fullpage-active="true"] 隐藏会话顶栏胶囊 #ag-om-main-capsule-host');
+  assert.doesNotMatch(src, /body:has\(/, '禁止在主文档样式表中使用 body:has(...)，防止触发整页样式失效');
+  assert.match(src, /function syncFullpageActiveAttr\(\)[\s\S]{0,240}pageCtrl\.getState\(\)\.active \|\| profileActive/, 'syncFullpageActiveAttr 必须同时覆盖详细上下文页与个人用量页');
 });
 
 test('Token 活动热力图点击常驻、数据刷新保留并更新数字、再点收起、悬停不触发展开', () => {
@@ -1768,23 +1290,7 @@ test('Token 活动热力图点击常驻、数据刷新保留并更新数字、�
     frag._isFrag = true;
     return frag;
   };
-  const sb = {
-    window: win,
-    document: doc,
-    console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }
-  };
+  const sb = { window: win, document: doc, console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON, localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
   vm.createContext(sb);
   vm.runInContext(hmSrc, sb);
 
@@ -1799,24 +1305,14 @@ test('Token 活动热力图点击常驻、数据刷新保留并更新数字、�
     todayStr: '2026-11-20',
     dailyMap: {
       '2026-11-18': { total: 1000, input: 600, cache: 300, output: 100, costUSD: 0.1 },
-      '2026-11-19': {
-        total: day19Total,
-        input: Math.round(day19Total * 0.2),
-        cache: Math.round(day19Total * 0.7),
-        output: Math.round(day19Total * 0.1),
-        costUSD: 1.25
-      },
+      '2026-11-19': { total: day19Total, input: Math.round(day19Total * 0.2), cache: Math.round(day19Total * 0.7), output: Math.round(day19Total * 0.1), costUSD: 1.25 },
       '2026-11-20': { total: 5000, input: 2000, cache: 2500, output: 500, costUSD: 0.5 }
     }
   });
 
-  const ctrl = renderFn(mount, makeData(20000), {
-    lang: 'zh-CN',
-    firstUseDate: '2026-11-18',
-    todayStr: '2026-11-20'
-  });
+  const ctrl = renderFn(mount, makeData(20000), { lang: 'zh-CN', firstUseDate: '2026-11-18', todayStr: '2026-11-20' });
   const fire = (node, type, ev = {}) => {
-    for (const fn of node?._listeners?.get(type) || []) fn({ type, target: node, ...ev });
+    for (const fn of (node?._listeners?.get(type) || [])) fn({ type, target: node, ...ev });
   };
 
   const hoverBar = mount.querySelector('[data-om-hm-hover-bar="true"]');
@@ -1829,11 +1325,7 @@ test('Token 活动热力图点击常驻、数据刷新保留并更新数字、�
   assert.equal(mount.querySelector('[data-om-hm-day-detail="true"]'), null, '悬停不能打开明细');
   assert.ok(hoverBar.textContent.includes('2026-11-19'), '悬停应更新底部提示文字');
   fire(grid, 'mouseleave');
-  assert.equal(
-    mount.querySelector('[data-om-hm-day-detail="true"]'),
-    null,
-    '悬停移开不能改变明细状态'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-day-detail="true"]'), null, '悬停移开不能改变明细状态');
 
   cell19.click();
   assert.equal(ctrl.getSelectedDate(), '2026-11-19');
@@ -1852,25 +1344,16 @@ test('Token 活动热力图点击常驻、数据刷新保留并更新数字、�
   const cell20 = mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-20"]');
   cell20.click();
   assert.equal(ctrl.getSelectedDate(), '2026-11-20');
-  assert.equal(
-    mount.querySelector('[data-om-hm-day-detail="true"]').getAttribute('data-selected-date'),
-    '2026-11-20'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-day-detail="true"]').getAttribute('data-selected-date'), '2026-11-20');
 
   cell20.click();
   assert.equal(ctrl.getSelectedDate(), null);
   assert.equal(mount.querySelector('[data-om-hm-day-detail="true"]'), null, '再点同一格应收起明细');
 
   ctrl.setLang('en');
-  assert.equal(
-    mount.querySelector('[data-om-hm-hover-bar="true"]').textContent,
-    'Click a cell to see that day, click again to close'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-hover-bar="true"]').textContent, 'Click a cell to see that day, click again to close');
   ctrl.setLang('zh-TW');
-  assert.equal(
-    mount.querySelector('[data-om-hm-hover-bar="true"]').textContent,
-    '點擊格子查看當日明細，再點一次收起'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-hover-bar="true"]').textContent, '點擊格子查看當日明細，再點一次收起');
   ctrl.destroy();
 });
 
@@ -1906,12 +1389,8 @@ test('个人详情页点击左侧非 button 会话项与当前会话项均立刻
   doc.body.appendChild(mainArea);
 
   let hostClickedSid = null;
-  curSess.addEventListener('click', () => {
-    hostClickedSid = 'sess-current';
-  });
-  otherSess.addEventListener('click', () => {
-    hostClickedSid = 'sess-other';
-  });
+  curSess.addEventListener('click', () => { hostClickedSid = 'sess-current'; });
+  otherSess.addEventListener('click', () => { hostClickedSid = 'sess-other'; });
 
   const ctrl = insightsMod.createSidebarInsightsHostController({
     document: doc,
@@ -1947,22 +1426,8 @@ test('公共主内容区定位 computeMainContentRect：2.37.0 .agy-sheet 严格
   titleRow.className = 'shrink-0 flex';
   const titleMenu = doc.createElement('div');
   titleMenu.setAttribute('data-testid', 'title-menu-bar');
-  titleMenu.getBoundingClientRect = () => ({
-    left: 0,
-    top: 0,
-    right: 1400,
-    bottom: 30,
-    width: 1400,
-    height: 30
-  });
-  titleRow.getBoundingClientRect = () => ({
-    left: 0,
-    top: 0,
-    right: 1400,
-    bottom: 30,
-    width: 1400,
-    height: 30
-  });
+  titleMenu.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1400, bottom: 30, width: 1400, height: 30 });
+  titleRow.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1400, bottom: 30, width: 1400, height: 30 });
   titleRow.appendChild(titleMenu);
 
   const insetShell = doc.createElement('div');
@@ -1970,36 +1435,15 @@ test('公共主内容区定位 computeMainContentRect：2.37.0 .agy-sheet 严格
   const split = doc.createElement('div');
   split.setAttribute('data-testid', 'sidebar-split');
   const sidebar = doc.createElement('aside');
-  sidebar.getBoundingClientRect = () => ({
-    left: 0,
-    top: 30,
-    right: 256,
-    bottom: 900,
-    width: 256,
-    height: 870
-  });
+  sidebar.getBoundingClientRect = () => ({ left: 0, top: 30, right: 256, bottom: 900, width: 256, height: 870 });
   const sheet = doc.createElement('div');
   sheet.className = 'agy-sheet';
   let sheetLeft = 257;
-  sheet.getBoundingClientRect = () => ({
-    left: sheetLeft,
-    top: 30,
-    right: 1400,
-    bottom: 900,
-    width: 1400 - sheetLeft,
-    height: 870
-  });
+  sheet.getBoundingClientRect = () => ({ left: sheetLeft, top: 30, right: 1400, bottom: 900, width: 1400 - sheetLeft, height: 870 });
 
   const leftFloat = doc.createElement('div');
   leftFloat.className = 'absolute left-0 top-0';
-  leftFloat.getBoundingClientRect = () => ({
-    left: 0,
-    top: 30,
-    right: 174,
-    bottom: 70,
-    width: 174,
-    height: 40
-  });
+  leftFloat.getBoundingClientRect = () => ({ left: 0, top: 30, right: 174, bottom: 70, width: 174, height: 40 });
   const toggleBtn = doc.createElement('button');
   toggleBtn.setAttribute('data-testid', 'sidebar-toggle');
   leftFloat.appendChild(toggleBtn);
@@ -2079,10 +1523,7 @@ test('侧边栏详细上下文按钮不固化静态主题 RGB 内联变量，切
 test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter-core 数值严格一致，覆盖切档、导航、浅深主题、色阶、零用量与短历史', () => {
   const vm = require('node:vm');
   const core = require('../lib/meter-core');
-  const hmFull = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'),
-    'utf8'
-  );
+  const hmFull = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'), 'utf8');
   const hmStart = hmFull.indexOf('const OM_PROFILE_HM_STYLE_ID');
   assert.ok(hmStart > 0);
   const hmSrc = hmFull.slice(hmStart);
@@ -2124,14 +1565,7 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
       }
     };
     el.getRootNode = () => doc;
-    el.getBoundingClientRect = () => ({
-      width: 720,
-      height: 120,
-      top: 0,
-      left: 0,
-      right: 720,
-      bottom: 120
-    });
+    el.getBoundingClientRect = () => ({ width: 720, height: 120, top: 0, left: 0, right: 720, bottom: 120 });
     return el;
   };
   doc.createElement = (tag) => patchEl(origCreate(tag));
@@ -2147,18 +1581,7 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
     window: win,
     document: doc,
     globalThis: { __AGContextMeterCore: core },
-    console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
+    console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON,
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
       setItem: (k, v) => lsStore.set(k, String(v)),
@@ -2176,59 +1599,20 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
     firstUseDate: '2026-11-10',
     todayStr: '2026-12-03',
     dailyMap: {
-      '2026-11-10': {
-        total: 4200000,
-        input: 1000000,
-        cache: 2800000,
-        output: 400000,
-        costUSD: 2.1
-      },
-      '2026-11-12': {
-        total: 18500000,
-        input: 3000000,
-        cache: 14000000,
-        output: 1500000,
-        costUSD: 8.5
-      },
-      '2026-11-15': {
-        total: 65000000,
-        input: 12000000,
-        cache: 48000000,
-        output: 5000000,
-        costUSD: 28.4
-      },
-      '2026-11-28': {
-        total: 12300000,
-        input: 2300000,
-        cache: 9000000,
-        output: 1000000,
-        costUSD: 5.2
-      },
+      '2026-11-10': { total: 4200000, input: 1000000, cache: 2800000, output: 400000, costUSD: 2.1 },
+      '2026-11-12': { total: 18500000, input: 3000000, cache: 14000000, output: 1500000, costUSD: 8.5 },
+      '2026-11-15': { total: 65000000, input: 12000000, cache: 48000000, output: 5000000, costUSD: 28.4 },
+      '2026-11-28': { total: 12300000, input: 2300000, cache: 9000000, output: 1000000, costUSD: 5.2 },
       '2026-12-03': { total: 9800000, input: 1800000, cache: 7200000, output: 800000, costUSD: 4.1 }
     }
   };
-  const expectedCum = core.computeCumulativeStripSummary(
-    ledger.dailyMap,
-    '2026-11-10',
-    '2026-12-03'
-  );
+  const expectedCum = core.computeCumulativeStripSummary(ledger.dailyMap, '2026-11-10', '2026-12-03');
   const expectedWeek0 = 4200000 + 18500000 + 65000000;
 
-  const ctrl = renderFn(mount, ledger, {
-    lang: 'zh-CN',
-    theme: 'light',
-    firstUseDate: '2026-11-10',
-    todayStr: '2026-12-03'
-  });
+  const ctrl = renderFn(mount, ledger, { lang: 'zh-CN', theme: 'light', firstUseDate: '2026-11-10', todayStr: '2026-12-03' });
 
-  assert.equal(
-    mount.querySelector('[data-om-profile-heatmap="true"]').getAttribute('data-theme'),
-    'light'
-  );
-  assert.ok(
-    mount.querySelector('[data-om-v-daily-classic="true"]'),
-    '每天默认必须恢复为原版经典热力图'
-  );
+  assert.equal(mount.querySelector('[data-om-profile-heatmap="true"]').getAttribute('data-theme'), 'light');
+  assert.ok(mount.querySelector('[data-om-v-daily-classic="true"]'), '每天默认必须恢复为原版经典热力图');
   assert.equal(mount.querySelectorAll('[data-om-hm-cell="true"]').length, 364);
   const c15Classic = mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-15"]');
   assert.equal(c15Classic.getAttribute('data-tokens'), '65000000');
@@ -2236,16 +1620,8 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
 
   mount.querySelector('[data-om-v-subview="daily_1"]').click();
   assert.equal(mount.querySelectorAll('[data-om-hm-cell="true"]').length, 133);
-  assert.equal(
-    mount.querySelector('[data-om-v-daily-mode="full"]'),
-    null,
-    '已移除 51 周全景切换按钮'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-v-daily-mode="compact"]'),
-    null,
-    '已移除 19/51 周二级切换按钮'
-  );
+  assert.equal(mount.querySelector('[data-om-v-daily-mode="full"]'), null, '已移除 51 周全景切换按钮');
+  assert.equal(mount.querySelector('[data-om-v-daily-mode="compact"]'), null, '已移除 19/51 周二级切换按钮');
   const c15 = mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-15"]');
   assert.equal(c15.getAttribute('data-tokens'), '65000000');
   assert.equal(c15.getAttribute('data-level'), '4');
@@ -2257,33 +1633,22 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
     if (bar) allSubbarText.push(bar.textContent || '');
   }
   const mergedSubbarText = allSubbarText.join(' | ');
-  assert.equal(
-    /光谱|三联舱|天平|Bento|帕累托|分仓|跑道/.test(mergedSubbarText),
-    false,
-    `子样式栏不得残留生涩词: ${mergedSubbarText}`
-  );
+  assert.equal(/光谱|三联舱|天平|Bento|帕累托|分仓|跑道/.test(mergedSubbarText), false, `子样式栏不得残留生涩词: ${mergedSubbarText}`);
   ctrl.setRange('day');
   ctrl.setSubview('day', 'daily_classic');
 
   ctrl.setRange('week');
   const weekRows = mount.querySelectorAll('[data-om-hm-week-bar="true"]');
   assert.equal(weekRows.length, 10);
-  const weekWithNov15 = weekRows.find((r) => r.getAttribute('data-week-start') === '2026-11-09');
+  const weekWithNov15 = weekRows.find(r => r.getAttribute('data-week-start') === '2026-11-09');
   assert.ok(weekWithNov15, '应包含 2026-11-09 所在自然周');
   assert.equal(weekWithNov15.getAttribute('data-tokens'), String(expectedWeek0));
-  assert.equal(
-    mount.querySelector('[data-om-hm-summary="true"]').getAttribute('data-summary-tokens'),
-    String(expectedCum.intervalTotal)
-  );
+  assert.equal(mount.querySelector('[data-om-hm-summary="true"]').getAttribute('data-summary-tokens'), String(expectedCum.intervalTotal));
   weekWithNov15.click();
   assert.ok(mount.querySelector('[data-om-hm-week-detail="true"]'), '点击周行应展开该周 7 日明细');
 
   ctrl.setRange('month');
-  assert.equal(
-    mount.querySelector('[data-om-v-subbar="true"]'),
-    null,
-    '每月周期应保持原有月度组件，不显示子样式栏'
-  );
+  assert.equal(mount.querySelector('[data-om-v-subbar="true"]'), null, '每月周期应保持原有月度组件，不显示子样式栏');
   assert.equal(mount.querySelectorAll('[data-om-hm-month-day]').length, 31);
   mount.querySelector('[data-om-hm-nav="prev"]').click();
   assert.equal(mount.querySelectorAll('[data-om-hm-month-day]').length, 30);
@@ -2291,12 +1656,9 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
   ctrl.setRange('year');
   const trioMonths = mount.querySelectorAll('[data-om-hm-year-month]');
   assert.equal(trioMonths.length, 3);
-  const novCard = trioMonths.find((x) => x.getAttribute('data-om-hm-year-month') === '2026-11');
-  const decCard = trioMonths.find((x) => x.getAttribute('data-om-hm-year-month') === '2026-12');
-  assert.equal(
-    novCard.getAttribute('data-tokens'),
-    String(4200000 + 18500000 + 65000000 + 12300000)
-  );
+  const novCard = trioMonths.find(x => x.getAttribute('data-om-hm-year-month') === '2026-11');
+  const decCard = trioMonths.find(x => x.getAttribute('data-om-hm-year-month') === '2026-12');
+  assert.equal(novCard.getAttribute('data-tokens'), String(4200000 + 18500000 + 65000000 + 12300000));
   assert.equal(decCard.getAttribute('data-tokens'), '9800000');
   mount.querySelector('[data-om-v-subview="yearly_2"]').click();
   assert.equal(mount.querySelectorAll('[data-om-hm-year-month]').length, 12);
@@ -2327,19 +1689,9 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
   assert.ok(mount.querySelector('[data-om-v-cum-buckets="true"]'));
   const bucketEls = mount.querySelectorAll('[data-om-v-bucket]');
   assert.equal(bucketEls.length, 4);
-  const sumBucketTok = bucketEls.reduce(
-    (s, b) => s + Number(b.getAttribute('data-bucket-tokens') || 0),
-    0
-  );
-  const sumBucketDays = bucketEls.reduce(
-    (s, b) => s + Number(b.getAttribute('data-bucket-days') || 0),
-    0
-  );
-  assert.equal(
-    sumBucketTok,
-    expectedCum.intervalTotal,
-    '四档强度分仓 Token 之和必须严格等于区间总计'
-  );
+  const sumBucketTok = bucketEls.reduce((s, b) => s + Number(b.getAttribute('data-bucket-tokens') || 0), 0);
+  const sumBucketDays = bucketEls.reduce((s, b) => s + Number(b.getAttribute('data-bucket-days') || 0), 0);
+  assert.equal(sumBucketTok, expectedCum.intervalTotal, '四档强度分仓 Token 之和必须严格等于区间总计');
   assert.equal(sumBucketDays, expectedCum.totalDays, '四档强度分仓天数之和必须严格等于区间总天数');
 
   ctrl.setRange('day');
@@ -2358,10 +1710,7 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
   assert.deepEqual(ctrl.getCustomLevels(), custom);
   ctrl.setCustomLevels(null);
 
-  ctrl.update(
-    { firstUseDate: '2026-12-01', todayStr: '2026-12-03', dailyMap: {} },
-    { firstUseDate: '2026-12-01', todayStr: '2026-12-03', range: 'all', theme: 'dark' }
-  );
+  ctrl.update({ firstUseDate: '2026-12-01', todayStr: '2026-12-03', dailyMap: {} }, { firstUseDate: '2026-12-01', todayStr: '2026-12-03', range: 'all', theme: 'dark' });
   assert.ok(mount.querySelector('[data-om-hm-cum-empty="true"]'), '零用量应渲染空态');
   const wrapDark = mount.querySelector('[data-om-profile-heatmap="true"]');
   assert.equal(wrapDark.getAttribute('data-theme'), 'dark');
@@ -2373,10 +1722,7 @@ test('个人主页 Token 活动五档视图恢复：同一账本与 v0.9.3/meter
 test('个人主页热力图 v0.9.3 调色器：五套预设、逐档自定义、图例同色、两端插值与恢复预设', () => {
   const vm = require('node:vm');
   const core = require('../lib/meter-core');
-  const hmFull = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'),
-    'utf8'
-  );
+  const hmFull = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'), 'utf8');
   const hmSrc = hmFull.slice(hmFull.indexOf('const OM_PROFILE_HM_STYLE_ID'));
 
   const { doc, win } = createMockDom();
@@ -2416,14 +1762,7 @@ test('个人主页热力图 v0.9.3 调色器：五套预设、逐档自定义、
       }
     };
     el.getRootNode = () => doc;
-    el.getBoundingClientRect = () => ({
-      width: 720,
-      height: 120,
-      top: 0,
-      left: 0,
-      right: 720,
-      bottom: 120
-    });
+    el.getBoundingClientRect = () => ({ width: 720, height: 120, top: 0, left: 0, right: 720, bottom: 120 });
     return el;
   };
   doc.createElement = (tag) => patchEl(origCreate(tag));
@@ -2439,18 +1778,7 @@ test('个人主页热力图 v0.9.3 调色器：五套预设、逐档自定义、
     window: win,
     document: doc,
     globalThis: { __AGContextMeterCore: core },
-    console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
+    console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON,
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
       setItem: (k, v) => lsStore.set(k, String(v)),
@@ -2472,30 +1800,17 @@ test('个人主页热力图 v0.9.3 调色器：五套预设、逐档自定义、
       '2026-11-15': { total: 90000000 }
     }
   };
-  const ctrl = win.renderProfileHeatmapInto(mount, ledger, {
-    lang: 'zh-CN',
-    theme: 'light',
-    firstUseDate: '2026-11-10',
-    todayStr: '2026-12-03'
-  });
+  const ctrl = win.renderProfileHeatmapInto(mount, ledger, { lang: 'zh-CN', theme: 'light', firstUseDate: '2026-11-10', todayStr: '2026-12-03' });
   const wrap = mount.querySelector('[data-om-profile-heatmap="true"]');
 
   mount.querySelector('[data-om-hm-palette-toggle="true"]').click();
   const presets = mount.querySelectorAll('[data-om-hm-preset]');
-  assert.deepEqual(
-    presets.map((p) => p.getAttribute('data-om-hm-preset')),
-    ['purple', 'yellow', 'green', 'blue', 'red']
-  );
+  assert.deepEqual(presets.map(p => p.getAttribute('data-om-hm-preset')), ['purple', 'yellow', 'green', 'blue', 'red']);
 
   mount.querySelector('[data-om-hm-preset="purple"]').click();
   assert.equal(wrap.style.getPropertyValue('--om-hm-lvl-4'), '#6b21a8');
   assert.equal(mount.querySelector('[data-om-hm-legend-lvl="4"]').style.background, '#6b21a8');
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-15"]')
-      .getAttribute('data-heat-color'),
-    '#6b21a8'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-15"]').getAttribute('data-heat-color'), '#6b21a8');
 
   mount.querySelector('[data-om-hm-preset="blue"]').click();
   const inp3 = mount.querySelector('[data-om-hm-input="heatLvl3"]');
@@ -2503,12 +1818,7 @@ test('个人主页热力图 v0.9.3 调色器：五套预设、逐档自定义、
   inp3.dispatchEvent({ type: 'input', target: inp3 });
   assert.equal(wrap.style.getPropertyValue('--om-hm-lvl-3'), '#ff2d55');
   assert.equal(mount.querySelector('[data-om-hm-legend-lvl="3"]').style.background, '#ff2d55');
-  assert.equal(
-    mount
-      .querySelector('[data-om-hm-cell="true"][data-date="2026-11-14"]')
-      .getAttribute('data-heat-color'),
-    '#ff2d55'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-cell="true"][data-date="2026-11-14"]').getAttribute('data-heat-color'), '#ff2d55');
 
   mount.querySelector('[data-om-hm-reset-lvls="true"]').click();
   assert.equal(wrap.style.getPropertyValue('--om-hm-lvl-3'), '#2563eb');
@@ -2564,11 +1874,7 @@ test('侧栏挂载回退至 before-projects 时不插入项目水平标题行内
   assert.equal(projectsHeaderRow.contains(btn), false, '不得插进项目水平标题行内部');
   assert.equal(btn.parentElement, sidebar, '应作为独立行挂在侧栏父容器内');
   assert.equal(btn.nextSibling, projectsHeaderRow, '应紧贴在项目标题行上方');
-  assert.equal(
-    doc.querySelectorAll('#ag-sidebar-insights-btn').length,
-    1,
-    '回退态全程仅存在一个入口'
-  );
+  assert.equal(doc.querySelectorAll('#ag-sidebar-insights-btn').length, 1, '回退态全程仅存在一个入口');
 
   const customBtn = doc.createElement('button');
   customBtn.setAttribute('data-testid', 'plugins-button');
@@ -2577,11 +1883,7 @@ test('侧栏挂载回退至 before-projects 时不插入项目水平标题行内
   assert.equal(ctrl.syncMount('zh-CN'), true);
   assert.equal(btn.parentElement, navList, '自定义扩展出现后应迁移回导航列表内部');
   assert.equal(customBtn.nextSibling, btn, '应位于自定义扩展按钮正下方');
-  assert.equal(
-    doc.querySelectorAll('#ag-sidebar-insights-btn').length,
-    1,
-    '归位后全程仅存在一个入口'
-  );
+  assert.equal(doc.querySelectorAll('#ag-sidebar-insights-btn').length, 1, '归位后全程仅存在一个入口');
 
   let insertCount = 0;
   const origInsertBefore = navList.insertBefore.bind(navList);
@@ -2596,16 +1898,10 @@ test('侧栏挂载回退至 before-projects 时不插入项目水平标题行内
 test('个人主页每月三视图与五套色阶方向修复：三视图切换持久化、翻页不残留锁定、真实数据一致性、量级刻度、窄宽适配、五套预设亮度递减与零泄露', () => {
   const vm = require('node:vm');
   const core = require('../lib/meter-core');
-  const hmFull = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'),
-    'utf8'
-  );
+  const hmFull = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'), 'utf8');
   const hmSrc = hmFull.slice(hmFull.indexOf('const OM_PROFILE_HM_STYLE_ID'));
   const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
-  const colorsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
-    'utf8'
-  );
+  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
   const builtSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
 
   for (const [label, content] of [
@@ -2663,14 +1959,7 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
         }
       };
       el.getRootNode = () => doc;
-      el.getBoundingClientRect = () => ({
-        width: stageWidth,
-        height: 240,
-        top: 0,
-        left: 0,
-        right: stageWidth,
-        bottom: 240
-      });
+      el.getBoundingClientRect = () => ({ width: stageWidth, height: 240, top: 0, left: 0, right: stageWidth, bottom: 240 });
       return el;
     };
     doc.createElement = (tag) => patchEl(origCreate(tag));
@@ -2686,18 +1975,7 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
       window: win,
       document: doc,
       globalThis: { __AGContextMeterCore: core },
-      console,
-      Math,
-      Date,
-      Map,
-      Set,
-      Number,
-      String,
-      Array,
-      Object,
-      Boolean,
-      RegExp,
-      JSON,
+      console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON,
       localStorage: {
         getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
         setItem: (k, v) => lsStore.set(k, String(v)),
@@ -2722,41 +2000,11 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
       '2026-10-05': { total: 1200000, input: 200000, cache: 900000, output: 100000, costUSD: 0.42 },
       '2026-11-01': { total: 420, input: 300, cache: 0, output: 120, costUSD: 0.0007 },
       '2026-11-08': { total: 0, input: 0, cache: 0, output: 0, costUSD: 0 },
-      '2026-11-14': {
-        total: 186400000,
-        input: 5200000,
-        cache: 179100000,
-        output: 2100000,
-        costUSD: 24.68
-      },
-      '2026-11-19': {
-        total: 53800000,
-        input: 2200000,
-        cache: 51000000,
-        output: 600000,
-        costUSD: 7.51
-      },
-      '2026-12-02': {
-        total: 24500000,
-        input: 1400000,
-        cache: 22800000,
-        output: 300000,
-        costUSD: 3.74
-      },
-      '2026-12-06': {
-        total: 96000000,
-        input: 3600000,
-        cache: 91200000,
-        output: 1200000,
-        costUSD: 13.68
-      },
-      '2026-12-10': {
-        total: 42700000,
-        input: 2100000,
-        cache: 40000000,
-        output: 600000,
-        costUSD: 6.62
-      }
+      '2026-11-14': { total: 186400000, input: 5200000, cache: 179100000, output: 2100000, costUSD: 24.68 },
+      '2026-11-19': { total: 53800000, input: 2200000, cache: 51000000, output: 600000, costUSD: 7.51 },
+      '2026-12-02': { total: 24500000, input: 1400000, cache: 22800000, output: 300000, costUSD: 3.74 },
+      '2026-12-06': { total: 96000000, input: 3600000, cache: 91200000, output: 1200000, costUSD: 13.68 },
+      '2026-12-10': { total: 42700000, input: 2100000, cache: 40000000, output: 600000, costUSD: 6.62 }
     }
   };
 
@@ -2772,24 +2020,10 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   assert.equal(ctrl.getState().monthScaleMode, 'hybrid');
   const pulseSvg = mount.querySelector('[data-om-hm-pulse-svg="true"]');
   assert.ok(pulseSvg);
-  assert.equal(
-    pulseSvg.getAttribute('data-elapsed-count'),
-    '10',
-    '当月 12/10 应仅绘制前 10 天已过日波形'
-  );
-  assert.ok(
-    mount.querySelector('[data-om-hm-today-beacon="2026-12-10"]'),
-    '当月必须渲染今日呼吸信标'
-  );
-  assert.ok(
-    mount.querySelector('[data-om-hm-future-track="true"]'),
-    '当月剩余未来日期绘制虚线轨迹'
-  );
-  assert.equal(
-    mount.querySelector('[data-om-hm-pulse-stem="2026-12-15"]'),
-    null,
-    '未来日期不得绘制活动脉冲杆'
-  );
+  assert.equal(pulseSvg.getAttribute('data-elapsed-count'), '10', '当月 12/10 应仅绘制前 10 天已过日波形');
+  assert.ok(mount.querySelector('[data-om-hm-today-beacon="2026-12-10"]'), '当月必须渲染今日呼吸信标');
+  assert.ok(mount.querySelector('[data-om-hm-future-track="true"]'), '当月剩余未来日期绘制虚线轨迹');
+  assert.equal(mount.querySelector('[data-om-hm-pulse-stem="2026-12-15"]'), null, '未来日期不得绘制活动脉冲杆');
 
   mount.querySelector('[data-om-hm-month-toggle="cumulative"]').click();
   assert.equal(ctrl.getState().monthShowCumulative, true);
@@ -2797,11 +2031,7 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
 
   mount.querySelector('[data-om-hm-month-scale-btn="linear"]').click();
   assert.equal(ctrl.getState().monthScaleMode, 'linear');
-  assert.equal(
-    mount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-month-total'),
-    String(24500000 + 96000000 + 42700000),
-    '切线性比例不得改变月度统计数值'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-month-total'), String(24500000 + 96000000 + 42700000), '切线性比例不得改变月度统计数值');
   const savedPrefs = JSON.parse(lsStore.get('ag_om_profile_month_prefs_v1'));
   assert.equal(savedPrefs.scaleMode, 'linear');
   assert.equal(savedPrefs.showCumulative, true);
@@ -2819,31 +2049,19 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   assert.equal(ridgeDayNode.getAttribute('data-tokens'), pulseTokens);
   assert.equal(ridgeDayNode.getAttribute('data-cost-usd'), pulseCost);
   assert.equal(mount.querySelector('[data-om-hm-day-detail="true"]').textContent, detailTextPulse);
-  assert.ok(
-    mount.querySelectorAll('[data-om-hm-ridge-spark="true"]').length >= 1,
-    '宽容器山脊右侧应展示迷你占比条'
-  );
+  assert.ok(mount.querySelectorAll('[data-om-hm-ridge-spark="true"]').length >= 1, '宽容器山脊右侧应展示迷你占比条');
   mount.querySelector('[data-om-hm-month-align-btn="rolling"]').click();
   assert.equal(ctrl.getState().monthAlignMonSun, false);
-  assert.equal(
-    mount.querySelector('[data-om-hm-ridge-svg="true"]').getAttribute('data-align-mode'),
-    'rolling'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-ridge-svg="true"]').getAttribute('data-align-mode'), 'rolling');
 
   mount.querySelector('[data-om-hm-month-view-btn="dial"]').click();
   assert.equal(ctrl.getState().monthView, 'dial');
   const dialDayNode = mount.querySelector('[data-om-hm-month-day="2026-12-06"]');
   assert.equal(dialDayNode.getAttribute('data-tokens'), pulseTokens);
   assert.equal(dialDayNode.getAttribute('data-cost-usd'), pulseCost);
-  assert.equal(
-    mount.querySelector('[data-om-hm-dial-hud="true"]').getAttribute('data-hud-date'),
-    '2026-12-06'
-  );
+  assert.equal(mount.querySelector('[data-om-hm-dial-hud="true"]').getAttribute('data-hud-date'), '2026-12-06');
   assert.equal(mount.querySelectorAll('[data-om-hm-peak-day]').length, 3);
-  assert.equal(
-    mount.querySelectorAll('[data-om-hm-peak-day]')[0].getAttribute('data-om-hm-peak-day'),
-    '2026-12-06'
-  );
+  assert.equal(mount.querySelectorAll('[data-om-hm-peak-day]')[0].getAttribute('data-om-hm-peak-day'), '2026-12-06');
 
   mount.querySelector('[data-om-hm-nav="prev"]').click();
   assert.equal(ctrl.getState().monthOffset, -1);
@@ -2855,56 +2073,29 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
 
   mount.querySelector('[data-om-hm-nav="prev"]').click();
   mount.querySelector('[data-om-hm-month-scale-btn="hybrid"]').click();
-  assert.equal(
-    mount.querySelectorAll('[data-om-hm-peak-day]').length,
-    1,
-    '有效活跃日不足 3 天时按实际数量展示'
-  );
-  assert.ok(
-    mount.querySelector('[data-om-hm-month-envelope="true"]').textContent.includes('10M'),
-    '轻度使用月应使用 10M 轻度包络'
-  );
+  assert.equal(mount.querySelectorAll('[data-om-hm-peak-day]').length, 1, '有效活跃日不足 3 天时按实际数量展示');
+  assert.ok(mount.querySelector('[data-om-hm-month-envelope="true"]').textContent.includes('10M'), '轻度使用月应使用 10M 轻度包络');
 
-  const scaleMixed = sb.omHmGetScaleContext(
-    [
-      { isFuture: false, tokens: 420 },
-      { isFuture: false, tokens: 1820000 },
-      { isFuture: false, tokens: 186400000 }
-    ],
-    'hybrid',
-    'zh-CN'
-  );
+  const scaleMixed = sb.omHmGetScaleContext([
+    { isFuture: false, tokens: 420 },
+    { isFuture: false, tokens: 1820000 },
+    { isFuture: false, tokens: 186400000 }
+  ], 'hybrid', 'zh-CN');
   assert.equal(scaleMixed.isLightEnvelope, false);
   assert.ok(scaleMixed.map(420) > 0 && scaleMixed.map(420) < scaleMixed.map(1820000));
   assert.ok(scaleMixed.map(1820000) < scaleMixed.map(186400000));
   assert.ok(scaleMixed.map(186400000) < 1);
-  const scaleLight = sb.omHmGetScaleContext(
-    [{ isFuture: false, tokens: 1820000 }],
-    'hybrid',
-    'zh-CN'
-  );
+  const scaleLight = sb.omHmGetScaleContext([{ isFuture: false, tokens: 1820000 }], 'hybrid', 'zh-CN');
   assert.equal(scaleLight.isLightEnvelope, true);
-  assert.ok(
-    scaleLight.map(1820000) > 0.5 && scaleLight.map(1820000) < 0.72,
-    '1.82M 在 10M 轻度包络中应位于合理中段而非满格'
-  );
+  assert.ok(scaleLight.map(1820000) > 0.5 && scaleLight.map(1820000) < 0.72, '1.82M 在 10M 轻度包络中应位于合理中段而非满格');
 
-  ctrl.update(
-    { firstUseDate: '2026-09-01', todayStr: '2026-12-10', dailyMap: {} },
-    { range: 'month', firstUseDate: '2026-09-01', todayStr: '2026-12-10' }
-  );
+  ctrl.update({ firstUseDate: '2026-09-01', todayStr: '2026-12-10', dailyMap: {} }, { range: 'month', firstUseDate: '2026-09-01', todayStr: '2026-12-10' });
   assert.ok(mount.querySelector('[data-om-hm-month-empty="true"]'), '整月无数据时应展示空态');
 
   ctrl.destroy();
   const mount2 = doc.createElement('div');
   doc.body.appendChild(mount2);
-  const ctrl2 = win.renderProfileHeatmapInto(mount2, ledger, {
-    lang: 'zh-CN',
-    theme: 'light',
-    range: 'month',
-    firstUseDate: '2026-10-01',
-    todayStr: '2026-12-10'
-  });
+  const ctrl2 = win.renderProfileHeatmapInto(mount2, ledger, { lang: 'zh-CN', theme: 'light', range: 'month', firstUseDate: '2026-10-01', todayStr: '2026-12-10' });
   assert.equal(ctrl2.getState().monthView, 'dial');
   assert.equal(ctrl2.getState().monthScaleMode, 'hybrid');
   assert.equal(ctrl2.getState().monthShowCumulative, true);
@@ -2915,39 +2106,19 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   const nMount = narrowEnv.doc.createElement('div');
   narrowEnv.doc.body.appendChild(nMount);
   const nCtrl = narrowEnv.win.renderProfileHeatmapInto(nMount, ledger, {
-    lang: 'zh-CN',
-    theme: 'dark',
-    range: 'month',
-    monthView: 'ridgeline',
-    firstUseDate: '2026-10-01',
-    todayStr: '2026-12-10'
+    lang: 'zh-CN', theme: 'dark', range: 'month', monthView: 'ridgeline', firstUseDate: '2026-10-01', todayStr: '2026-12-10'
   });
-  assert.equal(
-    nMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-narrow'),
-    'true'
-  );
-  assert.ok(
-    nMount.querySelectorAll('[data-om-hm-ridge-total="true"]').length >= 1,
-    '窄容器山脊应保留周总额'
-  );
-  assert.equal(
-    nMount.querySelectorAll('[data-om-hm-ridge-spark="true"]').length,
-    0,
-    '窄容器山脊不得显示迷你占比条'
-  );
+  assert.equal(nMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-narrow'), 'true');
+  assert.ok(nMount.querySelectorAll('[data-om-hm-ridge-total="true"]').length >= 1, '窄容器山脊应保留周总额');
+  assert.equal(nMount.querySelectorAll('[data-om-hm-ridge-spark="true"]').length, 0, '窄容器山脊不得显示迷你占比条');
   nMount.querySelector('[data-om-hm-month-view-btn="dial"]').click();
-  assert.equal(
-    nMount.querySelector('[data-om-hm-dial-layout]').getAttribute('data-om-hm-dial-layout'),
-    'stacked',
-    '窄容器刻盘必须改为上下布局'
-  );
+  assert.equal(nMount.querySelector('[data-om-hm-dial-layout]').getAttribute('data-om-hm-dial-layout'), 'stacked', '窄容器刻盘必须改为上下布局');
   nCtrl.destroy();
 
   const lum = (hex) => {
     const clean = hex.replace('#', '');
-    const [r, g, b] = [0, 2, 4]
-      .map((i) => parseInt(clean.slice(i, i + 2), 16) / 255)
-      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(clean.slice(i, i + 2), 16) / 255)
+      .map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   for (const presetName of ['purple', 'yellow', 'green', 'blue', 'red']) {
@@ -2956,37 +2127,22 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
       const pm = envP.doc.createElement('div');
       envP.doc.body.appendChild(pm);
       const pCtrl = envP.win.renderProfileHeatmapInto(pm, ledger, {
-        lang: 'zh-CN',
-        theme: themeMode,
-        range: 'day',
-        firstUseDate: '2026-10-01',
-        todayStr: '2026-12-10'
+        lang: 'zh-CN', theme: themeMode, range: 'day', firstUseDate: '2026-10-01', todayStr: '2026-12-10'
       });
       pm.querySelector('[data-om-hm-palette-toggle="true"]').click();
       pm.querySelector(`[data-om-hm-preset="${presetName}"]`).click();
       const scale = pCtrl.getState().effectiveScale;
       const lums = scale.slice(1).map(lum);
       for (let i = 1; i < lums.length; i++) {
-        assert.ok(
-          lums[i] < lums[i - 1],
-          `${presetName}/${themeMode} 档位 ${i + 1} 应比档位 ${i} 更深: ${scale.join(' -> ')}`
-        );
+        assert.ok(lums[i] < lums[i - 1], `${presetName}/${themeMode} 档位 ${i + 1} 应比档位 ${i} 更深: ${scale.join(' -> ')}`);
       }
       const lowCell = pm.querySelector('[data-om-hm-cell="true"][data-date="2026-11-01"]');
       const highCell = pm.querySelector('[data-om-hm-cell="true"][data-date="2026-11-14"]');
       assert.equal(lowCell.getAttribute('data-level'), '1');
       assert.equal(highCell.getAttribute('data-level'), '4');
-      assert.equal(
-        lowCell.getAttribute('data-heat-color'),
-        pm.querySelector('[data-om-hm-legend-lvl="1"]').style.background
-      );
-      assert.equal(
-        highCell.getAttribute('data-heat-color'),
-        pm.querySelector('[data-om-hm-legend-lvl="4"]').style.background
-      );
-      assert.ok(
-        lum(highCell.getAttribute('data-heat-color')) < lum(lowCell.getAttribute('data-heat-color'))
-      );
+      assert.equal(lowCell.getAttribute('data-heat-color'), pm.querySelector('[data-om-hm-legend-lvl="1"]').style.background);
+      assert.equal(highCell.getAttribute('data-heat-color'), pm.querySelector('[data-om-hm-legend-lvl="4"]').style.background);
+      assert.ok(lum(highCell.getAttribute('data-heat-color')) < lum(lowCell.getAttribute('data-heat-color')));
       const inp4 = pm.querySelector('[data-om-hm-input="heatLvl4"]');
       inp4.value = '#112233';
       inp4.dispatchEvent({ type: 'input', target: inp4 });
@@ -3001,53 +2157,23 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   const cMount = colorEnv.doc.createElement('div');
   colorEnv.doc.body.appendChild(cMount);
   const cCtrl = colorEnv.win.renderProfileHeatmapInto(cMount, ledger, {
-    lang: 'zh-CN',
-    theme: 'dark',
-    range: 'month',
-    firstUseDate: '2026-10-01',
-    todayStr: '2026-12-10'
+    lang: 'zh-CN', theme: 'dark', range: 'month', firstUseDate: '2026-10-01', todayStr: '2026-12-10'
   });
   assert.equal(cCtrl.getState().monthColorMode, 'follow');
   assert.equal(cCtrl.getState().monthAccentColor, '#3b82f6');
-  assert.equal(
-    cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color'),
-    '#3b82f6'
-  );
-  assert.equal(
-    cMount
-      .querySelector('[data-om-hm-month-shell="true"]')
-      .getAttribute('data-om-hm-month-color-mode'),
-    'follow'
-  );
-  assert.ok(
-    cMount.querySelector('[data-om-hm-month-color-btn="true"]'),
-    '每月视图底部应显示月度配色按钮'
-  );
-  assert.equal(
-    cMount.querySelector('[data-om-hm-month-color-reset="true"]'),
-    null,
-    '跟随态不显示额外恢复跟随按钮'
-  );
+  assert.equal(cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color'), '#3b82f6');
+  assert.equal(cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color-mode'), 'follow');
+  assert.ok(cMount.querySelector('[data-om-hm-month-color-btn="true"]'), '每月视图底部应显示月度配色按钮');
+  assert.equal(cMount.querySelector('[data-om-hm-month-color-reset="true"]'), null, '跟随态不显示额外恢复跟随按钮');
 
   cMount.querySelector('[data-om-hm-palette-toggle="true"]').click();
-  assert.ok(
-    cMount.querySelector('[data-om-hm-month-color-row="true"]'),
-    '每月视图抽屉顶部应显示月度图表主色行'
-  );
+  assert.ok(cMount.querySelector('[data-om-hm-month-color-row="true"]'), '每月视图抽屉顶部应显示月度图表主色行');
   cMount.querySelector('[data-om-hm-preset="green"]').click();
   assert.equal(cCtrl.getState().monthColorMode, 'follow');
   assert.equal(cCtrl.getState().monthAccentColor, '#22c55e');
-  assert.equal(
-    cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color'),
-    '#22c55e'
-  );
+  assert.equal(cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color'), '#22c55e');
 
-  cCtrl.update(ledger, {
-    theme: 'light',
-    range: 'month',
-    firstUseDate: '2026-10-01',
-    todayStr: '2026-12-10'
-  });
+  cCtrl.update(ledger, { theme: 'light', range: 'month', firstUseDate: '2026-10-01', todayStr: '2026-12-10' });
   assert.equal(cCtrl.getState().monthColorMode, 'follow');
   assert.equal(cCtrl.getState().monthAccentColor, '#16a34a');
 
@@ -3056,14 +2182,8 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   mInp.dispatchEvent({ type: 'input', target: mInp });
   assert.equal(cCtrl.getState().monthColorMode, 'custom');
   assert.equal(cCtrl.getState().monthAccentColor, '#ff6600');
-  assert.equal(
-    cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color'),
-    '#ff6600'
-  );
-  assert.ok(
-    cMount.querySelector('[data-om-hm-month-color-reset="true"]'),
-    '单独自定义态底部应显示快捷恢复跟随按钮'
-  );
+  assert.equal(cMount.querySelector('[data-om-hm-month-shell="true"]').getAttribute('data-om-hm-month-color'), '#ff6600');
+  assert.ok(cMount.querySelector('[data-om-hm-month-color-reset="true"]'), '单独自定义态底部应显示快捷恢复跟随按钮');
   cMount.querySelector('[data-om-hm-preset="yellow"]').click();
   assert.equal(cCtrl.getState().monthColorMode, 'custom', '切换格子预设不得抹掉月度独立自定义色');
   assert.equal(cCtrl.getState().monthAccentColor, '#ff6600');
@@ -3072,11 +2192,7 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   const cMount2 = colorEnv.doc.createElement('div');
   colorEnv.doc.body.appendChild(cMount2);
   const cCtrl2 = colorEnv.win.renderProfileHeatmapInto(cMount2, ledger, {
-    lang: 'zh-CN',
-    theme: 'dark',
-    range: 'month',
-    firstUseDate: '2026-10-01',
-    todayStr: '2026-12-10'
+    lang: 'zh-CN', theme: 'dark', range: 'month', firstUseDate: '2026-10-01', todayStr: '2026-12-10'
   });
   assert.equal(cCtrl2.getState().monthColorMode, 'custom');
   assert.equal(cCtrl2.getState().monthAccentColor, '#ff6600');
@@ -3086,16 +2202,8 @@ test('个人主页每月三视图与五套色阶方向修复：三视图切换�
   assert.equal(cCtrl2.getState().monthAccentColor, '#3b82f6');
 
   cCtrl2.setRange('day');
-  assert.equal(
-    cMount2.querySelector('[data-om-hm-month-color-btn="true"]'),
-    null,
-    '非每月视图不得显示月度配色按钮'
-  );
-  assert.equal(
-    cMount2.querySelector('[data-om-hm-month-color-row="true"]'),
-    null,
-    '非每月视图抽屉不得显示月度配色行'
-  );
+  assert.equal(cMount2.querySelector('[data-om-hm-month-color-btn="true"]'), null, '非每月视图不得显示月度配色按钮');
+  assert.equal(cMount2.querySelector('[data-om-hm-month-color-row="true"]'), null, '非每月视图抽屉不得显示月度配色行');
   cCtrl2.destroy();
 });
 
@@ -3124,67 +2232,36 @@ test('第三轮第 4 项：侧栏左下角账号胶囊呈现四档金属铁牌�
         _rawHtml = String(val || '');
         el.children = [];
         if (_rawHtml.includes('ag-sa-anchor')) {
-          const anchor = origCreate('div');
-          anchor.id = 'ag-sa-anchor';
-          const trig = origCreate('button');
-          trig.id = 'ag-sa-trigger';
-          const avBtn = origCreate('button');
-          avBtn.id = 'ag-sa-avatar-btn';
-          const av = origCreate('span');
-          av.id = 'ag-sa-avatar';
-          const avTxt = origCreate('span');
-          avTxt.id = 'ag-sa-avatar-text';
-          const dot = origCreate('span');
-          dot.id = 'ag-sa-status-dot';
-          av.appendChild(avTxt);
-          av.appendChild(dot);
+          const anchor = origCreate('div'); anchor.id = 'ag-sa-anchor';
+          const trig = origCreate('button'); trig.id = 'ag-sa-trigger';
+          const avBtn = origCreate('button'); avBtn.id = 'ag-sa-avatar-btn';
+          const av = origCreate('span'); av.id = 'ag-sa-avatar';
+          const avTxt = origCreate('span'); avTxt.id = 'ag-sa-avatar-text';
+          const dot = origCreate('span'); dot.id = 'ag-sa-status-dot';
+          av.appendChild(avTxt); av.appendChild(dot);
           avBtn.appendChild(av);
-          const nm = origCreate('span');
-          nm.id = 'ag-sa-name';
-          const pl = origCreate('span');
-          pl.id = 'ag-sa-plan';
-          const sb = origCreate('span');
-          sb.id = 'ag-sa-sub';
-          trig.appendChild(nm);
-          trig.appendChild(pl);
-          trig.appendChild(sb);
+          const nm = origCreate('span'); nm.id = 'ag-sa-name';
+          const pl = origCreate('span'); pl.id = 'ag-sa-plan';
+          const sb = origCreate('span'); sb.id = 'ag-sa-sub';
+          trig.appendChild(nm); trig.appendChild(pl); trig.appendChild(sb);
           anchor.appendChild(avBtn);
           anchor.appendChild(trig);
           el.appendChild(anchor);
         } else if (_rawHtml.includes('ag-sa-popover')) {
-          const pop = origCreate('div');
-          pop.id = 'ag-sa-popover';
-          pop.hidden = true;
-          const ttl = origCreate('span');
-          ttl.id = 'ag-sa-pop-title';
-          const cnt = origCreate('span');
-          cnt.id = 'ag-sa-pop-count';
-          const list = origCreate('div');
-          list.id = 'ag-sa-list';
-          const pill = origCreate('div');
-          pill.id = 'ag-sa-hover-pill';
+          const pop = origCreate('div'); pop.id = 'ag-sa-popover'; pop.hidden = true;
+          const ttl = origCreate('span'); ttl.id = 'ag-sa-pop-title';
+          const cnt = origCreate('span'); cnt.id = 'ag-sa-pop-count';
+          const list = origCreate('div'); list.id = 'ag-sa-list';
+          const pill = origCreate('div'); pill.id = 'ag-sa-hover-pill';
           list.appendChild(pill);
-          const fb = origCreate('div');
-          fb.id = 'ag-sa-feedback';
-          const bProf = origCreate('button');
-          bProf.id = 'ag-sa-act-profile';
-          const bRef = origCreate('button');
-          bRef.id = 'ag-sa-act-refresh';
-          const bAdd = origCreate('button');
-          bAdd.id = 'ag-sa-act-add';
-          const bAcc = origCreate('button');
-          bAcc.id = 'ag-sa-act-accounts';
-          const bSet = origCreate('button');
-          bSet.id = 'ag-sa-act-settings';
-          pop.appendChild(ttl);
-          pop.appendChild(cnt);
-          pop.appendChild(list);
-          pop.appendChild(fb);
-          pop.appendChild(bProf);
-          pop.appendChild(bRef);
-          pop.appendChild(bAdd);
-          pop.appendChild(bAcc);
-          pop.appendChild(bSet);
+          const fb = origCreate('div'); fb.id = 'ag-sa-feedback';
+          const bProf = origCreate('button'); bProf.id = 'ag-sa-act-profile';
+          const bRef = origCreate('button'); bRef.id = 'ag-sa-act-refresh';
+          const bAdd = origCreate('button'); bAdd.id = 'ag-sa-act-add';
+          const bAcc = origCreate('button'); bAcc.id = 'ag-sa-act-accounts';
+          const bSet = origCreate('button'); bSet.id = 'ag-sa-act-settings';
+          pop.appendChild(ttl); pop.appendChild(cnt); pop.appendChild(list); pop.appendChild(fb);
+          pop.appendChild(bProf); pop.appendChild(bRef); pop.appendChild(bAdd); pop.appendChild(bAcc); pop.appendChild(bSet);
           el.appendChild(pop);
         }
       }
@@ -3206,24 +2283,8 @@ test('第三轮第 4 项：侧栏左下角账号胶囊呈现四档金属铁牌�
     doc.body.appendChild(sidebarFooter);
 
     let stateObj = {
-      accounts: [
-        {
-          accountId: 'a1',
-          email: 'u20@example.com',
-          name: 'UltraUser',
-          tierCode: 'ULTRA',
-          planLabel: 'Google AI Ultra',
-          isActive: true
-        }
-      ],
-      activeAccount: {
-        accountId: 'a1',
-        email: 'u20@example.com',
-        name: 'UltraUser',
-        tierCode: 'ULTRA',
-        planLabel: 'Google AI Ultra',
-        isActive: true
-      },
+      accounts: [{ accountId: 'a1', email: 'u20@example.com', name: 'UltraUser', tierCode: 'ULTRA', planLabel: 'Google AI Ultra', isActive: true }],
+      activeAccount: { accountId: 'a1', email: 'u20@example.com', name: 'UltraUser', tierCode: 'ULTRA', planLabel: 'Google AI Ultra', isActive: true },
       planStatus: { email: 'u20@example.com', planTierOverride: 'ultra_20x', multiplier: 20 },
       planUiPrefs: { platinumPreset: 'warm18k', goldPreset: 'rose' }
     };
@@ -3246,24 +2307,8 @@ test('第三轮第 4 项：侧栏左下角账号胶囊呈现四档金属铁牌�
     assert.equal(planBadge.getAttribute('data-platinum-preset'), 'pt950');
 
     stateObj = {
-      accounts: [
-        {
-          accountId: 'a2',
-          email: 'free@example.com',
-          name: 'FreeUser',
-          tierCode: 'FREE',
-          planLabel: 'Free',
-          isActive: true
-        }
-      ],
-      activeAccount: {
-        accountId: 'a2',
-        email: 'free@example.com',
-        name: 'FreeUser',
-        tierCode: 'FREE',
-        planLabel: 'Free',
-        isActive: true
-      },
+      accounts: [{ accountId: 'a2', email: 'free@example.com', name: 'FreeUser', tierCode: 'FREE', planLabel: 'Free', isActive: true }],
+      activeAccount: { accountId: 'a2', email: 'free@example.com', name: 'FreeUser', tierCode: 'FREE', planLabel: 'Free', isActive: true },
       planStatus: { email: 'free@example.com', tierKey: 'free' },
       planUiPrefs: { platinumPreset: 'warm18k', goldPreset: 'rose' }
     };
@@ -3309,24 +2354,8 @@ test('第三轮第 4 项：个人用量主页 Google 彩色头像圆环区分付
     planUiPrefs: { platinumPreset: 'warm18k', goldPreset: 'rose' }
   };
   let currentAccounts = [
-    {
-      accountId: 'paid',
-      accountScopeKey: 'paid',
-      email: 'paid@example.com',
-      name: 'PaidUser',
-      tierCode: 'ULTRA',
-      planLabel: 'Google AI Ultra 20x',
-      isActive: true
-    },
-    {
-      accountId: 'free',
-      accountScopeKey: 'free',
-      email: 'free@example.com',
-      name: 'FreeUser',
-      tierCode: 'FREE',
-      planLabel: 'Free',
-      isActive: false
-    }
+    { accountId: 'paid', accountScopeKey: 'paid', email: 'paid@example.com', name: 'PaidUser', tierCode: 'ULTRA', planLabel: 'Google AI Ultra 20x', isActive: true },
+    { accountId: 'free', accountScopeKey: 'free', email: 'free@example.com', name: 'FreeUser', tierCode: 'FREE', planLabel: 'Free', isActive: false }
   ];
   const mountCalls = [];
 
@@ -3340,7 +2369,7 @@ test('第三轮第 4 项：个人用量主页 Google 彩色头像圆环区分付
       getPlanStatus: () => currentPlan,
       mountPlanEditor: (mountEl, opts) => {
         mountCalls.push({ mountEl, opts });
-        return { destroy: () => {} };
+        return { destroy: () => { } };
       }
     });
     ctrl.syncMount('zh-CN');
@@ -3349,10 +2378,7 @@ test('第三轮第 4 项：个人用量主页 Google 彩色头像圆环区分付
     const profileEl = doc.getElementById('ag-profile-home-page');
     assert.ok(profileEl, '个人用量主页容器必须存在');
     const ringEl = profileEl.querySelector('[data-ag-ph-avatar-ring="true"]');
-    assert.ok(
-      ringEl && ringEl.getAttribute('data-paid-ring') === 'true',
-      '付费账号必须展示 Google 彩色头像圆环'
-    );
+    assert.ok(ringEl && ringEl.getAttribute('data-paid-ring') === 'true', '付费账号必须展示 Google 彩色头像圆环');
     const heroBadge = profileEl.querySelector('[data-om-ph-hero-tier-badge="true"]');
     assert.ok(heroBadge, '头部邮箱右侧必须展示金属铁牌');
     assert.equal(heroBadge.textContent, '20x ULTRA');
@@ -3365,40 +2391,20 @@ test('第三轮第 4 项：个人用量主页 Google 彩色头像圆环区分付
       ['tokens', 'models', 'cost', 'requests', 'cache', 'plan']
     );
     assert.equal(subtabBtns[5].textContent, '套餐设置');
-    assert.equal(
-      profileEl.querySelector('[data-om-ph-plan-price="true"]'),
-      null,
-      'Token 统计子页不得再堆套餐价格大卡片'
-    );
+    assert.equal(profileEl.querySelector('[data-om-ph-plan-price="true"]'), null, 'Token 统计子页不得再堆套餐价格大卡片');
 
     const openRes = ctrl.openProfileHome({ section: 'plan-price' });
     assert.equal(openRes.subtab, 'plan', 'section=plan-price 必须自动切到 plan 独立子页');
     assert.ok(profileEl.querySelector('[data-om-ph-subview="plan"]'), '必须渲染套餐设置独立视图');
-    assert.ok(
-      profileEl.querySelector('[data-om-ph-plan-price="true"]'),
-      '套餐设置独立子页必须承载套餐价格卡片'
-    );
+    assert.ok(profileEl.querySelector('[data-om-ph-plan-price="true"]'), '套餐设置独立子页必须承载套餐价格卡片');
     await new Promise((r) => setTimeout(r, 10));
     assert.ok(mountCalls.length >= 1, '套餐设置子页必须挂载套餐编辑器');
-    assert.equal(
-      mountCalls[mountCalls.length - 1].opts?.defaultExpanded,
-      true,
-      '套餐设置独立子页挂载编辑器时必须默认展开'
-    );
+    assert.equal(mountCalls[mountCalls.length - 1].opts?.defaultExpanded, true, '套餐设置独立子页挂载编辑器时必须默认展开');
 
-    currentPlan = {
-      email: 'free@example.com',
-      tierKey: 'free',
-      tierName: 'Free',
-      priceMode: 'preset'
-    };
+    currentPlan = { email: 'free@example.com', tierKey: 'free', tierName: 'Free', priceMode: 'preset' };
     ctrl.openProfileHome({ subtab: 'tokens', accountScope: 'free' });
     const freeRing = profileEl.querySelector('[data-ag-ph-avatar-ring="true"]');
-    assert.equal(
-      freeRing.getAttribute('data-paid-ring'),
-      'false',
-      'Free 账号绝不显示 Google 彩色头像圆环'
-    );
+    assert.equal(freeRing.getAttribute('data-paid-ring'), 'false', 'Free 账号绝不显示 Google 彩色头像圆环');
     const freeBadge = profileEl.querySelector('[data-om-ph-hero-tier-badge="true"]');
     assert.equal(freeBadge.textContent, 'FREE');
     assert.equal(freeBadge.getAttribute('data-tier'), 'free');
@@ -3406,10 +2412,7 @@ test('第三轮第 4 项：个人用量主页 Google 彩色头像圆环区分付
     ctrl.syncMount('zh-TW');
     assert.equal(profileEl.querySelector('[data-om-ph-subtab="plan"]').textContent, '套餐設定');
     ctrl.syncMount('en');
-    assert.equal(
-      profileEl.querySelector('[data-om-ph-subtab="plan"]').textContent,
-      'Plan Settings'
-    );
+    assert.equal(profileEl.querySelector('[data-om-ph-subtab="plan"]').textContent, 'Plan Settings');
 
     ctrl.destroy();
   } finally {
@@ -3445,14 +2448,7 @@ test('分账号/分来源模型账本严格隔离（Ultra号绝不混入别号3.
       }
     };
     el.getRootNode = () => doc;
-    el.getBoundingClientRect = () => ({
-      width: 720,
-      height: 120,
-      top: 0,
-      left: 0,
-      right: 720,
-      bottom: 120
-    });
+    el.getBoundingClientRect = () => ({ width: 720, height: 120, top: 0, left: 0, right: 720, bottom: 120 });
     return el;
   };
   doc.createElement = (tag) => patchEl(origCreate(tag));
@@ -3471,22 +2467,8 @@ test('分账号/分来源模型账本严格隔离（Ultra号绝不混入别号3.
     window: win,
     document: doc,
     globalThis: { __AGContextMeterCore: core },
-    console,
-    Math,
-    Date,
-    Map,
-    Set,
-    Number,
-    String,
-    Array,
-    Object,
-    Boolean,
-    RegExp,
-    JSON,
-    parseInt,
-    parseFloat,
-    isFinite,
-    isNaN,
+    console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON,
+    parseInt, parseFloat, isFinite, isNaN,
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
       setItem: (k, v) => lsStore.set(k, String(v)),
@@ -3501,209 +2483,59 @@ test('分账号/分来源模型账本严格隔离（Ultra号绝不混入别号3.
     todayStr: '2026-12-07',
     firstUseDate: '2026-12-01',
     dailyMapBySource: {
-      all: {
-        '2026-12-05': {
-          total: 500000000,
-          input: 50000000,
-          cache: 430000000,
-          output: 20000000,
-          costUSD: 50
-        }
-      },
-      desktop: {
-        '2026-12-05': {
-          total: 400000000,
-          input: 40000000,
-          cache: 345000000,
-          output: 15000000,
-          costUSD: 40
-        }
-      },
-      cli: {
-        '2026-12-05': {
-          total: 100000000,
-          input: 10000000,
-          cache: 85000000,
-          output: 5000000,
-          costUSD: 10
-        }
-      }
+      all: { '2026-12-05': { total: 500000000, input: 50000000, cache: 430000000, output: 20000000, costUSD: 50 } },
+      desktop: { '2026-12-05': { total: 400000000, input: 40000000, cache: 345000000, output: 15000000, costUSD: 40 } },
+      cli: { '2026-12-05': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000, costUSD: 10 } }
     },
     dailyModelMapBySource: {
       all: {
         '2026-12-05': {
-          'gemini-4-neon-high': {
-            total: 300000000,
-            input: 30000000,
-            cache: 260000000,
-            output: 10000000
-          },
-          'gemini-3.8-flash-high': {
-            total: 200000000,
-            input: 20000000,
-            cache: 170000000,
-            output: 10000000
-          }
+          'gemini-4-neon-high': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000 },
+          'gemini-3.8-flash-high': { total: 200000000, input: 20000000, cache: 170000000, output: 10000000 }
         }
       },
       desktop: {
         '2026-12-05': {
-          'gemini-4-neon-high': {
-            total: 300000000,
-            input: 30000000,
-            cache: 260000000,
-            output: 10000000
-          },
-          'gemini-3.8-flash-high': {
-            total: 100000000,
-            input: 10000000,
-            cache: 85000000,
-            output: 5000000
-          }
+          'gemini-4-neon-high': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000 },
+          'gemini-3.8-flash-high': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000 }
         }
       },
       cli: {
         '2026-12-05': {
-          'gemini-3.8-flash-high': {
-            total: 100000000,
-            input: 10000000,
-            cache: 85000000,
-            output: 5000000
-          }
+          'gemini-3.8-flash-high': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000 }
         }
       }
     },
     usageByAccount: {
       acct_ultra: {
         dailyMapBySource: {
-          all: {
-            '2026-12-05': {
-              total: 300000000,
-              input: 30000000,
-              cache: 260000000,
-              output: 10000000,
-              costUSD: 35
-            }
-          },
-          desktop: {
-            '2026-12-05': {
-              total: 300000000,
-              input: 30000000,
-              cache: 260000000,
-              output: 10000000,
-              costUSD: 35
-            }
-          },
+          all: { '2026-12-05': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000, costUSD: 35 } },
+          desktop: { '2026-12-05': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000, costUSD: 35 } },
           cli: {}
         },
         dailyModelMapBySource: {
-          all: {
-            '2026-12-05': {
-              'gemini-4-neon-high': {
-                total: 300000000,
-                input: 30000000,
-                cache: 260000000,
-                output: 10000000
-              }
-            }
-          },
-          desktop: {
-            '2026-12-05': {
-              'gemini-4-neon-high': {
-                total: 300000000,
-                input: 30000000,
-                cache: 260000000,
-                output: 10000000
-              }
-            }
-          },
+          all: { '2026-12-05': { 'gemini-4-neon-high': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000 } } },
+          desktop: { '2026-12-05': { 'gemini-4-neon-high': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000 } } },
           cli: {}
         }
       },
       acct_pro: {
         dailyMapBySource: {
-          all: {
-            '2026-12-05': {
-              total: 200000000,
-              input: 20000000,
-              cache: 170000000,
-              output: 10000000,
-              costUSD: 15
-            }
-          },
-          desktop: {
-            '2026-12-05': {
-              total: 100000000,
-              input: 10000000,
-              cache: 85000000,
-              output: 5000000,
-              costUSD: 5
-            }
-          },
-          cli: {
-            '2026-12-05': {
-              total: 100000000,
-              input: 10000000,
-              cache: 85000000,
-              output: 5000000,
-              costUSD: 10
-            }
-          }
+          all: { '2026-12-05': { total: 200000000, input: 20000000, cache: 170000000, output: 10000000, costUSD: 15 } },
+          desktop: { '2026-12-05': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000, costUSD: 5 } },
+          cli: { '2026-12-05': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000, costUSD: 10 } }
         },
         dailyModelMapBySource: {
-          all: {
-            '2026-12-05': {
-              'gemini-3.8-flash-high': {
-                total: 200000000,
-                input: 20000000,
-                cache: 170000000,
-                output: 10000000
-              }
-            }
-          },
-          desktop: {
-            '2026-12-05': {
-              'gemini-3.8-flash-high': {
-                total: 100000000,
-                input: 10000000,
-                cache: 85000000,
-                output: 5000000
-              }
-            }
-          },
-          cli: {
-            '2026-12-05': {
-              'gemini-3.8-flash-high': {
-                total: 100000000,
-                input: 10000000,
-                cache: 85000000,
-                output: 5000000
-              }
-            }
-          }
+          all: { '2026-12-05': { 'gemini-3.8-flash-high': { total: 200000000, input: 20000000, cache: 170000000, output: 10000000 } } },
+          desktop: { '2026-12-05': { 'gemini-3.8-flash-high': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000 } } },
+          cli: { '2026-12-05': { 'gemini-3.8-flash-high': { total: 100000000, input: 10000000, cache: 85000000, output: 5000000 } } }
         }
       }
     },
     crossSessionInsights: {
       dailyByAccount: {
-        acct_ultra: {
-          '2026-12-05': {
-            total: 300000000,
-            input: 30000000,
-            cache: 260000000,
-            output: 10000000,
-            costUSD: 35
-          }
-        },
-        acct_pro: {
-          '2026-12-05': {
-            total: 200000000,
-            input: 20000000,
-            cache: 170000000,
-            output: 10000000,
-            costUSD: 15
-          }
-        }
+        acct_ultra: { '2026-12-05': { total: 300000000, input: 30000000, cache: 260000000, output: 10000000, costUSD: 35 } },
+        acct_pro: { '2026-12-05': { total: 200000000, input: 20000000, cache: 170000000, output: 10000000, costUSD: 15 } }
       }
     }
   };
@@ -3715,90 +2547,36 @@ test('分账号/分来源模型账本严格隔离（Ultra号绝不混入别号3.
     ]
   };
 
-  const ultraLedger = insightsMod.resolveUnifiedLedgerSnapshot(
-    { tokenData, accountState },
-    { accountScope: 'acct_ultra', source: 'all', todayStr: '2026-12-07' }
-  );
-  assert.deepEqual(
-    Object.keys(ultraLedger.dailyModelMap['2026-12-05'] || {}),
-    ['gemini-4-neon-high'],
-    'Ultra 账号模型账本绝不得串入其他账号的 3.8 Flash'
-  );
+  const ultraLedger = insightsMod.resolveUnifiedLedgerSnapshot({ tokenData, accountState }, { accountScope: 'acct_ultra', source: 'all', todayStr: '2026-12-07' });
+  assert.deepEqual(Object.keys(ultraLedger.dailyModelMap['2026-12-05'] || {}), ['gemini-4-neon-high'], 'Ultra 账号模型账本绝不得串入其他账号的 3.8 Flash');
 
-  const ultraCliLedger = insightsMod.resolveUnifiedLedgerSnapshot(
-    { tokenData, accountState },
-    { accountScope: 'acct_ultra', source: 'cli', todayStr: '2026-12-07' }
-  );
-  assert.deepEqual(
-    ultraCliLedger.dailyModelMap,
-    {},
-    'Ultra 账号 CLI 来源无数据时必须为空对象，不得回退全局模型账本'
-  );
+  const ultraCliLedger = insightsMod.resolveUnifiedLedgerSnapshot({ tokenData, accountState }, { accountScope: 'acct_ultra', source: 'cli', todayStr: '2026-12-07' });
+  assert.deepEqual(ultraCliLedger.dailyModelMap, {}, 'Ultra 账号 CLI 来源无数据时必须为空对象，不得回退全局模型账本');
 
-  const allCliLedger = insightsMod.resolveUnifiedLedgerSnapshot(
-    { tokenData, accountState },
-    { accountScope: 'all', source: 'cli', todayStr: '2026-12-07' }
-  );
-  assert.deepEqual(
-    Object.keys(allCliLedger.dailyModelMap['2026-12-05'] || {}),
-    ['gemini-3.8-flash-high'],
-    '全部账号切 CLI 来源时模型账本应严格同步为 CLI 模型'
-  );
+  const allCliLedger = insightsMod.resolveUnifiedLedgerSnapshot({ tokenData, accountState }, { accountScope: 'all', source: 'cli', todayStr: '2026-12-07' });
+  assert.deepEqual(Object.keys(allCliLedger.dailyModelMap['2026-12-05'] || {}), ['gemini-3.8-flash-high'], '全部账号切 CLI 来源时模型账本应严格同步为 CLI 模型');
 
   const mount = doc.createElement('div');
   doc.body.appendChild(mount);
-  const hmCtrl = renderFn(
-    mount,
-    {
-      dailyMap: ultraLedger.allDailyMap,
-      dailyInsights: ultraLedger.allDailyMap,
-      dailyModelMap: ultraLedger.dailyModelMap,
-      firstUseDate: '2026-12-01',
-      todayStr: '2026-12-07'
-    },
-    {
-      lang: 'zh-CN',
-      theme: 'dark',
-      range: 'all',
-      subviews: { all: 'cum_3' },
-      firstUseDate: '2026-12-01',
-      todayStr: '2026-12-07'
-    }
-  );
-  assert.ok(
-    mount.textContent.includes('gemini-4-neon-high'),
-    'Ultra 账号分类占比应显示 gemini-4-neon-high'
-  );
-  assert.equal(
-    mount.textContent.includes('3.8-flash'),
-    false,
-    'Ultra 账号分类占比绝不得串显其他账号的 3.8 Flash'
-  );
+  const hmCtrl = renderFn(mount, {
+    dailyMap: ultraLedger.allDailyMap,
+    dailyInsights: ultraLedger.allDailyMap,
+    dailyModelMap: ultraLedger.dailyModelMap,
+    firstUseDate: '2026-12-01',
+    todayStr: '2026-12-07'
+  }, { lang: 'zh-CN', theme: 'dark', range: 'all', subviews: { all: 'cum_3' }, firstUseDate: '2026-12-01', todayStr: '2026-12-07' });
+  assert.ok(mount.textContent.includes('gemini-4-neon-high'), 'Ultra 账号分类占比应显示 gemini-4-neon-high');
+  assert.equal(mount.textContent.includes('3.8-flash'), false, 'Ultra 账号分类占比绝不得串显其他账号的 3.8 Flash');
 
-  assert.ok(
-    mount.querySelector('.om-v-subbar-pills'),
-    '子样式栏必须使用对齐「每月」的通透胶囊容器 .om-v-subbar-pills'
-  );
-  assert.equal(
-    hmSrc.includes('--om-v-subbar-bg: #121215'),
-    false,
-    '不得再给子样式栏铺死黑条 #121215'
-  );
-  assert.equal(
-    hmSrc.includes('--om-v-panel-bg: #141417'),
-    false,
-    '不得再给子视图面板铺死黑底 #141417'
-  );
+  assert.ok(mount.querySelector('.om-v-subbar-pills'), '子样式栏必须使用对齐「每月」的通透胶囊容器 .om-v-subbar-pills');
+  assert.equal(hmSrc.includes('--om-v-subbar-bg: #121215'), false, '不得再给子样式栏铺死黑条 #121215');
+  assert.equal(hmSrc.includes('--om-v-panel-bg: #141417'), false, '不得再给子视图面板铺死黑底 #141417');
   hmCtrl.destroy();
 
   const parsedDesc = core.parseUserPlanStatus({
     userStatus: {
       email: 'u@example.com',
-      userTier: {
-        id: 'g1-ultra-tier',
-        name: 'Google AI Ultra',
-        description: 'Google AI Ultra 20倍额度计划'
-      }
+      userTier: { id: 'g1-ultra-tier', name: 'Google AI Ultra', description: 'Google AI Ultra 20倍额度计划' }
     }
   });
   assert.equal(parsedDesc.tierSpecKey, 'ultra_20x');
@@ -3814,16 +2592,14 @@ test('分账号/分来源模型账本严格隔离（Ultra号绝不混入别号3.
   assert.equal(parsedCredits.tierSpecKey, 'ultra_20x');
   assert.equal(parsedCredits.multiplier, 20);
 
-  assert.deepEqual(accountsMod.normalizeSubscriptionTierInfo('Google AI Ultra 20x'), {
-    tierCode: 'ULTRA',
-    tierName: 'Google AI Ultra 20x',
-    rawTier: 'Google AI Ultra 20x'
-  });
-  assert.deepEqual(accountsMod.normalizeSubscriptionTierInfo('ultra_20x'), {
-    tierCode: 'ULTRA',
-    tierName: 'Google AI Ultra 20x',
-    rawTier: 'ultra_20x'
-  });
+  assert.deepEqual(
+    accountsMod.normalizeSubscriptionTierInfo('Google AI Ultra 20x'),
+    { tierCode: 'ULTRA', tierName: 'Google AI Ultra 20x', rawTier: 'Google AI Ultra 20x' }
+  );
+  assert.deepEqual(
+    accountsMod.normalizeSubscriptionTierInfo('ultra_20x'),
+    { tierCode: 'ULTRA', tierName: 'Google AI Ultra 20x', rawTier: 'ultra_20x' }
+  );
 });
 
 test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面时覆盖左右侧栏展开收起 4 种组合、临时滑出与展开侧栏按钮', () => {
@@ -3849,67 +2625,36 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
         _rawHtml = String(val || '');
         el.children = [];
         if (_rawHtml.includes('ag-sa-anchor')) {
-          const anchor = origCreate('div');
-          anchor.id = 'ag-sa-anchor';
-          const trig = origCreate('button');
-          trig.id = 'ag-sa-trigger';
-          const avBtn = origCreate('button');
-          avBtn.id = 'ag-sa-avatar-btn';
-          const av = origCreate('span');
-          av.id = 'ag-sa-avatar';
-          const avTxt = origCreate('span');
-          avTxt.id = 'ag-sa-avatar-text';
-          const dot = origCreate('span');
-          dot.id = 'ag-sa-status-dot';
-          av.appendChild(avTxt);
-          av.appendChild(dot);
+          const anchor = origCreate('div'); anchor.id = 'ag-sa-anchor';
+          const trig = origCreate('button'); trig.id = 'ag-sa-trigger';
+          const avBtn = origCreate('button'); avBtn.id = 'ag-sa-avatar-btn';
+          const av = origCreate('span'); av.id = 'ag-sa-avatar';
+          const avTxt = origCreate('span'); avTxt.id = 'ag-sa-avatar-text';
+          const dot = origCreate('span'); dot.id = 'ag-sa-status-dot';
+          av.appendChild(avTxt); av.appendChild(dot);
           avBtn.appendChild(av);
-          const nm = origCreate('span');
-          nm.id = 'ag-sa-name';
-          const pl = origCreate('span');
-          pl.id = 'ag-sa-plan';
-          const sb = origCreate('span');
-          sb.id = 'ag-sa-sub';
-          trig.appendChild(nm);
-          trig.appendChild(pl);
-          trig.appendChild(sb);
+          const nm = origCreate('span'); nm.id = 'ag-sa-name';
+          const pl = origCreate('span'); pl.id = 'ag-sa-plan';
+          const sb = origCreate('span'); sb.id = 'ag-sa-sub';
+          trig.appendChild(nm); trig.appendChild(pl); trig.appendChild(sb);
           anchor.appendChild(avBtn);
           anchor.appendChild(trig);
           el.appendChild(anchor);
         } else if (_rawHtml.includes('ag-sa-popover')) {
-          const pop = origCreate('div');
-          pop.id = 'ag-sa-popover';
-          pop.hidden = true;
-          const ttl = origCreate('span');
-          ttl.id = 'ag-sa-pop-title';
-          const cnt = origCreate('span');
-          cnt.id = 'ag-sa-pop-count';
-          const list = origCreate('div');
-          list.id = 'ag-sa-list';
-          const pill = origCreate('div');
-          pill.id = 'ag-sa-hover-pill';
+          const pop = origCreate('div'); pop.id = 'ag-sa-popover'; pop.hidden = true;
+          const ttl = origCreate('span'); ttl.id = 'ag-sa-pop-title';
+          const cnt = origCreate('span'); cnt.id = 'ag-sa-pop-count';
+          const list = origCreate('div'); list.id = 'ag-sa-list';
+          const pill = origCreate('div'); pill.id = 'ag-sa-hover-pill';
           list.appendChild(pill);
-          const fb = origCreate('div');
-          fb.id = 'ag-sa-feedback';
-          const bProf = origCreate('button');
-          bProf.id = 'ag-sa-act-profile';
-          const bRef = origCreate('button');
-          bRef.id = 'ag-sa-act-refresh';
-          const bAdd = origCreate('button');
-          bAdd.id = 'ag-sa-act-add';
-          const bAcc = origCreate('button');
-          bAcc.id = 'ag-sa-act-accounts';
-          const bSet = origCreate('button');
-          bSet.id = 'ag-sa-act-settings';
-          pop.appendChild(ttl);
-          pop.appendChild(cnt);
-          pop.appendChild(list);
-          pop.appendChild(fb);
-          pop.appendChild(bProf);
-          pop.appendChild(bRef);
-          pop.appendChild(bAdd);
-          pop.appendChild(bAcc);
-          pop.appendChild(bSet);
+          const fb = origCreate('div'); fb.id = 'ag-sa-feedback';
+          const bProf = origCreate('button'); bProf.id = 'ag-sa-act-profile';
+          const bRef = origCreate('button'); bRef.id = 'ag-sa-act-refresh';
+          const bAdd = origCreate('button'); bAdd.id = 'ag-sa-act-add';
+          const bAcc = origCreate('button'); bAcc.id = 'ag-sa-act-accounts';
+          const bSet = origCreate('button'); bSet.id = 'ag-sa-act-settings';
+          pop.appendChild(ttl); pop.appendChild(cnt); pop.appendChild(list); pop.appendChild(fb);
+          pop.appendChild(bProf); pop.appendChild(bRef); pop.appendChild(bAdd); pop.appendChild(bAcc); pop.appendChild(bSet);
           el.appendChild(pop);
         }
       }
@@ -3937,18 +2682,9 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
     rightToggle.setAttribute('data-testid', 'sidebar-toggle');
     rightToggle.setAttribute('aria-label', '切换侧边栏');
     rightToggle.setAttribute('aria-expanded', 'false');
-    rightToggle.getBoundingClientRect = () => ({
-      left: 1720,
-      top: 76,
-      right: 1748,
-      bottom: 104,
-      width: 28,
-      height: 28
-    });
+    rightToggle.getBoundingClientRect = () => ({ left: 1720, top: 76, right: 1748, bottom: 104, width: 28, height: 28 });
     let rightToggleClicks = 0;
-    rightToggle.addEventListener('click', () => {
-      rightToggleClicks += 1;
-    });
+    rightToggle.addEventListener('click', () => { rightToggleClicks += 1; });
     auxScope.appendChild(rightToggle);
     auxHost.appendChild(auxScope);
 
@@ -3958,14 +2694,7 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
     const peekWrap = doc.createElement('div');
     peekWrap.setAttribute('data-peek-surface', 'closed');
     const sidebarFooter = doc.createElement('div');
-    sidebarFooter.getBoundingClientRect = () => ({
-      left: 0,
-      top: 680,
-      width: 240,
-      height: 48,
-      right: 240,
-      bottom: 728
-    });
+    sidebarFooter.getBoundingClientRect = () => ({ left: 0, top: 680, width: 240, height: 48, right: 240, bottom: 728 });
     const nativeSettingsBtn = doc.createElement('button');
     nativeSettingsBtn.setAttribute('data-testid', 'settings-button');
     sidebarFooter.appendChild(nativeSettingsBtn);
@@ -3979,44 +2708,21 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
     const sheet = doc.createElement('div');
     sheet.className = 'agy-sheet';
     let sheetLeft = 240;
-    sheet.getBoundingClientRect = () => ({
-      left: sheetLeft,
-      top: 30,
-      right: 1440,
-      bottom: 900,
-      width: 1440 - sheetLeft,
-      height: 870
-    });
+    sheet.getBoundingClientRect = () => ({ left: sheetLeft, top: 30, right: 1440, bottom: 900, width: 1440 - sheetLeft, height: 870 });
     sheet.appendChild(auxHost);
     split.appendChild(leftAside);
     split.appendChild(sheet);
 
     const leftFloat = doc.createElement('div');
     leftFloat.className = 'absolute left-0 top-0';
-    leftFloat.getBoundingClientRect = () => ({
-      left: 0,
-      top: 30,
-      right: 174,
-      bottom: 70,
-      width: 174,
-      height: 40
-    });
+    leftFloat.getBoundingClientRect = () => ({ left: 0, top: 30, right: 174, bottom: 70, width: 174, height: 40 });
     const leftToggle = doc.createElement('button');
     leftToggle.setAttribute('data-testid', 'sidebar-toggle');
     leftToggle.setAttribute('aria-label', '切换侧边栏');
     leftToggle.setAttribute('aria-expanded', 'true');
-    leftToggle.getBoundingClientRect = () => ({
-      left: 50,
-      top: 36,
-      right: 78,
-      bottom: 64,
-      width: 28,
-      height: 28
-    });
+    leftToggle.getBoundingClientRect = () => ({ left: 50, top: 36, right: 78, bottom: 64, width: 28, height: 28 });
     let leftToggleClicks = 0;
-    leftToggle.addEventListener('click', () => {
-      leftToggleClicks += 1;
-    });
+    leftToggle.addEventListener('click', () => { leftToggleClicks += 1; });
     leftFloat.appendChild(leftToggle);
 
     insetShell.appendChild(split);
@@ -4038,9 +2744,7 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
         accounts: [{ accountId: 'a1', email: 'demo@example.com', name: 'Demo', isActive: true }],
         activeAccount: { accountId: 'a1', email: 'demo@example.com', name: 'Demo', isActive: true }
       }),
-      onOpenProfileHome: () => {
-        profileOpenedCount += 1;
-      }
+      onOpenProfileHome: () => { profileOpenedCount += 1; }
     });
     assert.equal(ctrl.start({ watchDom: false }), true);
     const avatarBtn = ctrl.getShadowRoot().getElementById('ag-sa-avatar-btn');
@@ -4059,10 +2763,9 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
       rightToggle.setAttribute('aria-expanded', c.rightExp);
       auxHost.setAttribute('data-aux-pane-open', c.rightExp);
       auxHost.setAttribute('data-side-panel-open', c.rightExp);
-      rightToggle.getBoundingClientRect = () =>
-        c.rightExp === 'true'
-          ? { left: 1080, top: 76, right: 1108, bottom: 104, width: 28, height: 28 }
-          : { left: 1720, top: 76, right: 1748, bottom: 104, width: 28, height: 28 };
+      rightToggle.getBoundingClientRect = () => (c.rightExp === 'true'
+        ? { left: 1080, top: 76, right: 1108, bottom: 104, width: 28, height: 28 }
+        : { left: 1720, top: 76, right: 1748, bottom: 104, width: 28, height: 28 });
 
       const beforeProfile = profileOpenedCount;
       const beforeLeftClicks = leftToggleClicks;
@@ -4071,19 +2774,11 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
       avatarBtn.click();
 
       if (c.expectProfile) {
-        assert.equal(
-          hostEl.getAttribute('data-sidebar-collapsed'),
-          'false',
-          `${c.name}: 侧栏收起属性应为 false`
-        );
+        assert.equal(hostEl.getAttribute('data-sidebar-collapsed'), 'false', `${c.name}: 侧栏收起属性应为 false`);
         assert.equal(profileOpenedCount, beforeProfile + 1, `${c.name}: 点头像应进入个人用量主页`);
         assert.equal(ctrl.getStateForTest().menuOpen, false, `${c.name}: 不应弹出账号菜单`);
       } else {
-        assert.equal(
-          hostEl.getAttribute('data-sidebar-collapsed'),
-          'true',
-          `${c.name}: 侧栏收起属性应为 true`
-        );
+        assert.equal(hostEl.getAttribute('data-sidebar-collapsed'), 'true', `${c.name}: 侧栏收起属性应为 true`);
         assert.equal(profileOpenedCount, beforeProfile, `${c.name}: 点头像不应进入个人用量主页`);
         assert.equal(ctrl.getStateForTest().menuOpen, true, `${c.name}: 点头像应弹出账号菜单`);
       }
@@ -4133,11 +2828,7 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
     rightToggle.setAttribute('aria-expanded', 'false');
     const beforeFallbackProfile = profileOpenedCount;
     avatarBtn.click();
-    assert.equal(
-      hostEl.getAttribute('data-sidebar-collapsed'),
-      'false',
-      '找不到左侧按钮时不得误采信右侧栏 aria-expanded="false"'
-    );
+    assert.equal(hostEl.getAttribute('data-sidebar-collapsed'), 'false', '找不到左侧按钮时不得误采信右侧栏 aria-expanded="false"');
     assert.equal(profileOpenedCount, beforeFallbackProfile + 1);
 
     ctrl.dispose();
@@ -4147,7 +2838,7 @@ test('左侧主侧栏按钮查找与头像点击：右侧栏按钮排在前面�
   }
 });
 
-test('个人主页在仅额度变化时更新账本，保持当前视图并丢弃迟到的旧响应', async (t) => {
+test('个人主页在仅额度变化时更新账本，保持当前视图并丢弃迟到的旧响应', async t => {
   const { doc, win } = createMockDom();
   const main = doc.createElement('main');
   main.setAttribute('data-testid', 'main-content');
@@ -4155,24 +2846,18 @@ test('个人主页在仅额度变化时更新账本，保持当前视图并丢�
   const scope = 'acct_1111222233334444';
   const pending = [];
   const displayed = [];
-  let revision = 1,
-    mounted = 0;
+  let revision = 1, mounted = 0;
   win.renderProfileHeatmapInto = () => {
     mounted++;
-    return { setQuotaLedger: (data) => displayed.push(data.revision) };
+    return { setQuotaLedger: data => displayed.push(data.revision) };
   };
   const ctrl = insightsMod.createSidebarInsightsHostController({
-    document: doc,
-    window: win,
-    lang: 'en',
-    tokenData: buildSampleTokenData(),
-    getActiveQuotaScope: () => scope,
-    getQuotaLedgerRevision: () => revision,
-    getQuotaLedger: () =>
-      new Promise((resolve) => {
-        const data = { ok: true, accountScopeKey: scope, revision };
-        pending.push(() => resolve(data));
-      })
+    document: doc, window: win, lang: 'en', tokenData: buildSampleTokenData(),
+    getActiveQuotaScope: () => scope, getQuotaLedgerRevision: () => revision,
+    getQuotaLedger: () => new Promise(resolve => {
+      const data = { ok: true, accountScopeKey: scope, revision };
+      pending.push(() => resolve(data));
+    })
   });
   t.after(() => ctrl.destroy());
   const tick = () => ctrl.syncMount('en');
@@ -4188,7 +2873,7 @@ test('个人主页在仅额度变化时更新账本，保持当前视图并丢�
   assert.equal(pending.length, baseline + 1);
   assert.equal(mounted, before);
   for (const resolve of pending.reverse()) resolve();
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(displayed, [2]);
   tick();
   assert.equal(pending.length, baseline + 1);

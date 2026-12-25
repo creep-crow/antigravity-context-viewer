@@ -7,7 +7,7 @@ use crate::py::strs::py_strip;
 
 pub fn is_reserved_name(name: &str) -> bool {
     let base = name.split('.').next().unwrap_or("");
-    let trimmed = base.trim_end_matches([' ', '.']);
+    let trimmed = base.trim_end_matches(|c| c == ' ' || c == '.');
     let upper = trimmed.to_ascii_uppercase();
     matches!(
         upper.as_str(),
@@ -70,7 +70,11 @@ pub fn safe_abs_path(raw: &str) -> bool {
             return false;
         }
     }
-    for (idx, part) in raw.split(['/', '\\']).filter(|p| !p.is_empty()).enumerate() {
+    for (idx, part) in raw
+        .split(|c| c == '/' || c == '\\')
+        .filter(|p| !p.is_empty())
+        .enumerate()
+    {
         #[cfg(windows)]
         {
             let pb = part.as_bytes();
@@ -115,17 +119,18 @@ pub fn is_link(p: &Path) -> bool {
     let Ok(meta) = fs::symlink_metadata(p) else {
         return false;
     };
+    if meta.file_type().is_symlink() {
+        return true;
+    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-        meta.file_type().is_symlink()
-            || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+            return true;
+        }
     }
-    #[cfg(not(windows))]
-    {
-        meta.file_type().is_symlink()
-    }
+    false
 }
 
 pub fn is_reg_nosym(path: &Path) -> bool {
@@ -169,8 +174,7 @@ pub fn open_rb_nofollow(path: &Path) -> io::Result<File> {
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
             .open(path)?;
         let meta = file.metadata()?;
-        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
-            || !meta.file_type().is_file()
+        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || !meta.file_type().is_file()
         {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "not regular"));
         }
@@ -216,8 +220,7 @@ pub fn file_identity(file: &File) -> io::Result<FileIdentity> {
         };
 
         let mut info = MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-        let ok =
-            unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, info.as_mut_ptr()) };
+        let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, info.as_mut_ptr()) };
         if ok == 0 {
             return Err(io::Error::last_os_error());
         }

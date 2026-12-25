@@ -11,40 +11,16 @@ const collector = require('../lib/meter-collector');
 const core = require('../lib/meter-core');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-const TPL_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
-  'utf8'
-);
-const I18N_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
-  'utf8'
-);
-const STYLES_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
-  'utf8'
-);
+const TPL_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+const I18N_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
+const STYLES_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
 
 function session(unknown = 0) {
   return {
-    groups: Object.fromEntries(
-      ['user', 'assistant', 'thinking', 'tools', 'summaries', 'system', 'definitions'].map((k) => [
-        k,
-        core.empty()
-      ])
-    ),
+    groups: Object.fromEntries(['user', 'assistant', 'thinking', 'tools', 'summaries', 'system', 'definitions'].map(k => [k, core.empty()])),
     total: { chars: 100, low: 10, high: 50 },
     attachmentTotal: core.empty(),
-    attachments: unknown
-      ? [
-          {
-            name: 'img.png',
-            status: 'unknown',
-            unknownParts: ['图像 token 未知'],
-            chars: 0,
-            source: 'user'
-          }
-        ]
-      : [],
+    attachments: unknown ? [{ name: 'img.png', status: 'unknown', unknownParts: ['图像 token 未知'], chars: 0, source: 'user' }] : [],
     unknownFiles: unknown,
     steps: 10,
     userMessages: 2,
@@ -68,32 +44,17 @@ function harness(scanSession = session(), extraSandbox = null) {
         left: '',
         right: '',
         bottom: '',
-        setProperty(k, v) {
-          props.set(k, v);
-        },
-        removeProperty(k) {
-          props.delete(k);
-        },
-        getPropertyValue(k) {
-          return props.get(k) || '';
-        }
+        setProperty(k, v) { props.set(k, v); },
+        removeProperty(k) { props.delete(k); },
+        getPropertyValue(k) { return props.get(k) || ''; }
       },
       children: [],
       hidden: false,
       textContent: '',
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v));
-        if (v) docElements.set(String(v), el);
-      },
-      get className() {
-        return attrs.get('class') || '';
-      },
-      set className(v) {
-        attrs.set('class', String(v || ''));
-      },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
       classList: {
         add(c) {
           const current = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -101,7 +62,7 @@ function harness(scanSession = session(), extraSandbox = null) {
           attrs.set('class', current.join(' '));
         },
         remove(c) {
-          const current = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
+          const current = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
           attrs.set('class', current.join(' '));
         },
         contains(c) {
@@ -116,9 +77,7 @@ function harness(scanSession = session(), extraSandbox = null) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
       },
-      getAttribute(k) {
-        return attrs.get(k) ?? null;
-      },
+      getAttribute(k) { return attrs.get(k) ?? null; },
       removeAttribute(k) {
         if (k === 'id') {
           const id = attrs.get('id');
@@ -144,12 +103,9 @@ function harness(scanSession = session(), extraSandbox = null) {
       },
       querySelectorAll(sel) {
         const found = [];
-        const check = (node) => {
+        const check = node => {
           if (!node) return;
-          if (
-            sel === '#ag-wco-spacer' &&
-            (node.id === 'ag-wco-spacer' || node.getAttribute?.('id') === 'ag-wco-spacer')
-          ) {
+          if (sel === '#ag-wco-spacer' && (node.id === 'ag-wco-spacer' || node.getAttribute?.('id') === 'ag-wco-spacer')) {
             found.push(node);
           }
           if (Array.isArray(node.children)) {
@@ -159,97 +115,57 @@ function harness(scanSession = session(), extraSandbox = null) {
         for (const child of this.children) check(child);
         return found;
       },
-      replaceChildren() {
-        this.children = [];
-      },
-      click() {
-        listeners.get(el)?.get('click')?.();
-      },
-      getBoundingClientRect() {
-        return { left: 100, top: 100, width: 80, height: 28, right: 180, bottom: 128 };
-      },
-      trigger(type, ev = {}) {
-        listeners.get(el)?.get(type)?.(ev);
-      }
+      replaceChildren() { this.children = []; },
+      click() { listeners.get(el)?.get('click')?.(); },
+      getBoundingClientRect() { return { left: 100, top: 100, width: 80, height: 28, right: 180, bottom: 128 }; },
+      trigger(type, ev = {}) { listeners.get(el)?.get(type)?.(ev); }
     };
     return el;
   };
 
   const host = element();
   host.attachShadow = () => ({
-    set innerHTML(value) {},
+    set innerHTML(value) { },
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, element());
       return elements.get(id);
     },
-    querySelectorAll() {
-      return [];
-    },
+    querySelectorAll() { return []; },
     addEventListener(type, fn) {
       if (!listeners.has(host)) listeners.set(host, new Map());
       listeners.get(host).set(type, fn);
     },
-    removeEventListener() {}
+    removeEventListener() { }
   });
 
-  const pending = [],
-    scans = [],
-    timers = [];
+  const pending = [], scans = [], timers = [];
   const docListeners = new Map();
   const storageMap = new Map();
   const lStore = {
-    getItem(k) {
-      return storageMap.has(k) ? storageMap.get(k) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(k, String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(k);
-    },
-    clear() {
-      storageMap.clear();
-    },
-    get(k) {
-      return storageMap.get(k);
-    }
+    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+    setItem(k, v) { storageMap.set(k, String(v)); },
+    removeItem(k) { storageMap.delete(k); },
+    clear() { storageMap.clear(); },
+    get(k) { return storageMap.get(k); }
   };
 
   const auxContainer = element();
   auxContainer.setAttribute('data-side-panel-focus-scope', 'true');
-  auxContainer.getBoundingClientRect = () => ({
-    top: 40,
-    left: 1000,
-    width: 320,
-    height: 760,
-    right: 1320,
-    bottom: 800
-  });
+  auxContainer.getBoundingClientRect = () => ({ top: 40, left: 1000, width: 320, height: 760, right: 1320, bottom: 800 });
 
   const editorContainer = element();
   editorContainer.id = 'workbench.parts.editor';
-  editorContainer.getBoundingClientRect = () => ({
-    top: 40,
-    left: 200,
-    width: 800,
-    height: 760,
-    right: 1000,
-    bottom: 800
-  });
+  editorContainer.getBoundingClientRect = () => ({ top: 40, left: 200, width: 800, height: 760, right: 1000, bottom: 800 });
 
   const sandbox = {
-    location: {
-      protocol: 'https:',
-      hostname: '127.0.0.1',
-      pathname: '/c/11111111-1111-1111-1111-111111111111'
-    },
+    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
     document: {
       createElement: () => element(),
-      getElementById: (id) => {
+      getElementById: id => {
         if (id === 'workbench.parts.editor') return editorContainer;
         return docElements.get(id) || null;
       },
-      documentElement: { appendChild() {} },
+      documentElement: { appendChild() { } },
       addEventListener(type, fn) {
         if (!docListeners.has(type)) docListeners.set(type, new Set());
         docListeners.get(type).add(fn);
@@ -259,7 +175,7 @@ function harness(scanSession = session(), extraSandbox = null) {
       },
       dispatchEvent(ev) {
         const type = ev?.type || ev;
-        for (const fn of docListeners.get(type) || []) fn(ev);
+        for (const fn of (docListeners.get(type) || [])) fn(ev);
       },
       querySelectorAll(sel) {
         if (sel.includes('data-side-panel-open') || sel.includes('data-aux-pane-open')) {
@@ -282,22 +198,17 @@ function harness(scanSession = session(), extraSandbox = null) {
       innerWidth: 1200,
       innerHeight: 800,
       __APP_CONFIG__: { csrfToken: 'test' },
-      contextMeterAPI: { scan: (id) => new Promise((resolve) => scans.push({ id, resolve })) }
+      contextMeterAPI: { scan: id => new Promise(resolve => scans.push({ id, resolve })) }
     },
     localStorage: lStore,
     __AGContextMeterCore: core,
     AbortController,
     Date,
     setTimeout: () => 1,
-    clearTimeout() {},
-    setInterval(callback) {
-      timers.push(callback);
-      return 1;
-    },
-    clearInterval() {},
-    fetch(url, options) {
-      return new Promise((resolve) => pending.push({ url, options, resolve }));
-    },
+    clearTimeout() { },
+    setInterval(callback) { timers.push(callback); return 1; },
+    clearInterval() { },
+    fetch(url, options) { return new Promise(resolve => pending.push({ url, options, resolve })); },
     ...(extraSandbox && typeof extraSandbox === 'object' ? extraSandbox : {})
   };
 
@@ -320,12 +231,9 @@ function harness(scanSession = session(), extraSandbox = null) {
     docElements,
     lStore,
     tick: () => timers[0]?.(),
-    flush: () => new Promise((resolve) => setImmediate(resolve)),
+    flush: () => new Promise(resolve => setImmediate(resolve)),
     finishScan(i = 0) {
-      scans[i]?.resolve({
-        ok: true,
-        data: { session: scanSession, scannedAt: Date.now(), latest: null }
-      });
+      scans[i]?.resolve({ ok: true, data: { session: scanSession, scannedAt: Date.now(), latest: null } });
     }
   };
 }
@@ -389,26 +297,14 @@ test('autoHideTopbarOnDockedPanel 联动: 辅助栏/独立页展开时自动隐�
     assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null);
 
     api.toggle(true, 'context');
-    assert.equal(
-      activeHost.getAttribute('data-dock-collapsed-topbar'),
-      'true',
-      'aux 面板展开时必须带有 data-dock-collapsed-topbar'
-    );
+    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), 'true', 'aux 面板展开时必须带有 data-dock-collapsed-topbar');
 
     api.toggle(false);
-    assert.equal(
-      activeHost.getAttribute('data-dock-collapsed-topbar'),
-      null,
-      '关闭面板后必须清除 data-dock-collapsed-topbar 恢复顶栏'
-    );
+    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null, '关闭面板后必须清除 data-dock-collapsed-topbar 恢复顶栏');
 
     api.setAutoHideTopbarOnDockedPanel(false, { persist: false });
     api.toggle(true, 'context');
-    assert.equal(
-      activeHost.getAttribute('data-dock-collapsed-topbar'),
-      null,
-      '关闭自动隐藏时展开 aux 依然保留顶栏入口'
-    );
+    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null, '关闭自动隐藏时展开 aux 依然保留顶栏入口');
   } finally {
     api.dispose();
   }
@@ -436,18 +332,12 @@ test('旧 5 态配置向下兼容与无损持久化', async () => {
     try {
       api.setPanelDockMode('page', { persist: true });
       assert.equal(h.lStore.get('ag_panel_dock_mode'), 'page');
-      assert.equal(
-        h.lStore.get('ag_dock_position'),
-        'flow',
-        'page 模式下 ag_dock_position 必须持久化为 flow 防止冷启动锁死'
-      );
+      assert.equal(h.lStore.get('ag_dock_position'), 'flow', 'page 模式下 ag_dock_position 必须持久化为 flow 防止冷启动锁死');
     } finally {
       api.dispose();
     }
   } finally {
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -459,9 +349,7 @@ test('底栏交互: 四组按钮分别直达对应看板，二次点击关闭，
     await h.flush();
 
     api.setComposerStateForTest({
-      sessionCalls: [
-        { callId: 'c1', stepIndex: 1, inputTokens: 100, outputTokens: 20, status: 'final' }
-      ],
+      sessionCalls: [{ callId: 'c1', stepIndex: 1, inputTokens: 100, outputTokens: 20, status: 'final' }],
       sessionStats: { usedTokens: 50000, limitTokens: 512000, turnCount: 1, stepCount: 1 }
     });
 
@@ -520,12 +408,7 @@ test('底栏缩略卡居中锚定与空会话提示', async () => {
     assert.match(STYLES_SOURCE, /\.ag-mini-float-card\s*\{[^}]*position:\s*fixed/);
 
     api.setComposerStateForTest({
-      sessionStats: {
-        usedTokens: 50000,
-        inputTokens: 40000,
-        outputTokens: 10000,
-        cachedTokens: 30000
-      },
+      sessionStats: { usedTokens: 50000, inputTokens: 40000, outputTokens: 10000, cachedTokens: 30000 },
       hasActiveTurn: false
     });
     csbTokens.trigger('mouseenter');
@@ -551,33 +434,15 @@ test('底栏缩略卡居中锚定与空会话提示', async () => {
 test('界面可见文案不带括号红线检测', async () => {
   const bracketRegex = /[（）\(\)]/;
 
-  const topbarModeSeg =
-    TPL_SOURCE.match(/<div id="topbar-mode-segmented"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
-  const panelDockModeSeg =
-    TPL_SOURCE.match(/<div id="panel-dock-mode-segmented"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
-  const autoHideChk =
-    TPL_SOURCE.match(/<label id="lbl-autohide-topbar-docked"[^>]*>([\s\S]*?)<\/label>/)?.[1] || '';
+  const topbarModeSeg = TPL_SOURCE.match(/<div id="topbar-mode-segmented"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  const panelDockModeSeg = TPL_SOURCE.match(/<div id="panel-dock-mode-segmented"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  const autoHideChk = TPL_SOURCE.match(/<label id="lbl-autohide-topbar-docked"[^>]*>([\s\S]*?)<\/label>/)?.[1] || '';
 
-  assert.doesNotMatch(
-    topbarModeSeg,
-    bracketRegex,
-    'topbar-mode-segmented 内文案严禁使用中英文括号'
-  );
-  assert.doesNotMatch(
-    panelDockModeSeg,
-    bracketRegex,
-    'panel-dock-mode-segmented 内文案严禁使用中英文括号'
-  );
-  assert.doesNotMatch(
-    autoHideChk,
-    bracketRegex,
-    'lbl-autohide-topbar-docked 文案严禁使用中英文括号'
-  );
+  assert.doesNotMatch(topbarModeSeg, bracketRegex, 'topbar-mode-segmented 内文案严禁使用中英文括号');
+  assert.doesNotMatch(panelDockModeSeg, bracketRegex, 'panel-dock-mode-segmented 内文案严禁使用中英文括号');
+  assert.doesNotMatch(autoHideChk, bracketRegex, 'lbl-autohide-topbar-docked 文案严禁使用中英文括号');
 
-  const i18nMatches =
-    I18N_SOURCE.match(
-      /(settings\.topbarMode|settings\.panelDockMode|settings\.autoHideTopbarDocked|composer\.card\.clickHint)[\s\S]*?['"`]([^'"`]+)['"`]/g
-    ) || [];
+  const i18nMatches = I18N_SOURCE.match(/(settings\.topbarMode|settings\.panelDockMode|settings\.autoHideTopbarDocked|composer\.card\.clickHint)[\s\S]*?['"`]([^'"`]+)['"`]/g) || [];
   for (const m of i18nMatches) {
     assert.doesNotMatch(m, bracketRegex, `i18n 词条严禁含有中英文括号: ${m}`);
   }
@@ -597,22 +462,12 @@ test('Issue #107: 顶栏额度圆环左键切换 5H/7D、右键与 Alt+左键打
     assert.ok(badgeQuota && panelQuota);
 
     const mode0 = api.getQuotaBadgeWindowMode();
-    badgeQuota.trigger('click', {
-      altKey: false,
-      detail: 1,
-      preventDefault() {},
-      stopPropagation() {}
-    });
+    badgeQuota.trigger('click', { altKey: false, detail: 1, preventDefault() {}, stopPropagation() {} });
     const mode1 = api.getQuotaBadgeWindowMode();
     assert.notEqual(mode1, mode0, '左键点击额度圆环应轮切 5H/7D 显示模式');
     assert.equal(panelQuota.hidden, true, '普通左键切换模式不应打开额度大面板');
 
-    badgeQuota.trigger('click', {
-      altKey: true,
-      detail: 1,
-      preventDefault() {},
-      stopPropagation() {}
-    });
+    badgeQuota.trigger('click', { altKey: true, detail: 1, preventDefault() {}, stopPropagation() {} });
     assert.equal(panelQuota.hidden, false, 'Alt+左键应打开额度大面板');
 
     let prevented = false;
@@ -620,15 +475,9 @@ test('Issue #107: 顶栏额度圆环左键切换 5H/7D、右键与 Alt+左键打
     let immediateStopped = false;
     badgeQuota.trigger('contextmenu', {
       target: badgeQuota,
-      preventDefault() {
-        prevented = true;
-      },
-      stopPropagation() {
-        stopped = true;
-      },
-      stopImmediatePropagation() {
-        immediateStopped = true;
-      }
+      preventDefault() { prevented = true; },
+      stopPropagation() { stopped = true; },
+      stopImmediatePropagation() { immediateStopped = true; }
     });
     assert.equal(prevented, true, '额度圆环右键必须 preventDefault 抑制宿主复制菜单');
     assert.equal(stopped, true);
@@ -637,18 +486,8 @@ test('Issue #107: 顶栏额度圆环左键切换 5H/7D、右键与 Alt+左键打
 
     const themeBefore = h.host.getAttribute('data-theme');
     let otherPrevented = false;
-    badgeCtx?.trigger('contextmenu', {
-      target: badgeCtx,
-      preventDefault() {
-        otherPrevented = true;
-      }
-    });
-    badgeTokens?.trigger('contextmenu', {
-      target: badgeTokens,
-      preventDefault() {
-        otherPrevented = true;
-      }
-    });
+    badgeCtx?.trigger('contextmenu', { target: badgeCtx, preventDefault() { otherPrevented = true; } });
+    badgeTokens?.trigger('contextmenu', { target: badgeTokens, preventDefault() { otherPrevented = true; } });
     assert.equal(otherPrevented, false, '其他顶栏图标右键不应被劫持');
     assert.equal(h.host.getAttribute('data-theme'), themeBefore, '其他图标右键严禁误切主题');
     assert.equal(panelQuota.hidden, true);
@@ -718,10 +557,7 @@ test('右侧辅助栏 (aux) 展开或拉宽至 880px/1080px 时，圆形悬浮�
       api.applyOrbPositionToDomForTest();
       const orbLeft = parseFloat(orb.style.left);
       const orbRight = orbLeft + 46;
-      assert.ok(
-        Number.isFinite(orbLeft),
-        `aux@${panelW}px 悬浮球必须有合法 left 像素值: ${orb.style.left}`
-      );
+      assert.ok(Number.isFinite(orbLeft), `aux@${panelW}px 悬浮球必须有合法 left 像素值: ${orb.style.left}`);
       assert.ok(
         orbRight <= panelLeft - 8,
         `aux@${panelW}px 悬浮球右边缘 (${orbRight}) 必须严格位于右侧面板左边缘 (${panelLeft}) 至少 8px 左侧，绝不压在面板图表上`

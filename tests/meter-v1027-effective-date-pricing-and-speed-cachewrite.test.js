@@ -18,11 +18,7 @@ test('Round 22-1: calculateRequestApiCost 从 timestampMs / createdAt 精准匹�
   });
   assert.equal(carbonDec.isPriced, true);
   assert.equal(carbonDec.matchedTier.inputPerMillion, 4);
-  assert.equal(
-    carbonDec.costUSD,
-    6,
-    '2026-12-14 Carbon 1M in + 100k out 应按 $4/$20 计 $6.00，绝不跌落旧价 $3.00'
-  );
+  assert.equal(carbonDec.costUSD, 6, '2026-12-14 Carbon 1M in + 100k out 应按 $4/$20 计 $6.00，绝不跌落旧价 $3.00');
 
   const carbonNov = core.calculateRequestApiCost({
     model: 'gemini-4-carbon',

@@ -18,40 +18,24 @@ test('v1.0.29 切片 3-1: 根治 Number(null)===0 连锁漏洞（fetchedAtMs/res
   const resetIso = new Date(nowMs + 4 * 3600 * 1000).toISOString();
   const resetMs = Date.parse(resetIso);
 
-  const norm = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: null,
-      accountScopeKey: 'ACCT_MIXED_CASE',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.8, resetAtMs: null, reset_time: resetIso },
-              {
-                windowKey: 'weekly',
-                remainingFraction: 0.9,
-                resetAtMs: Math.floor((nowMs + 5 * 86400 * 1000) / 1000)
-              }
-            ]
-          }
+  const norm = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: null,
+    accountScopeKey: 'ACCT_MIXED_CASE',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [
+          { windowKey: '5h', remainingFraction: 0.80, resetAtMs: null, reset_time: resetIso },
+          { windowKey: 'weekly', remainingFraction: 0.90, resetAtMs: Math.floor((nowMs + 5 * 86400 * 1000) / 1000) }
         ]
-      }
-    },
-    { nowMs }
-  );
+      }]
+    }
+  }, { nowMs });
   assert.equal(norm.isFresh, true, 'fetchedAtMs: null 应回退 nowMs 保持 fresh');
   assert.equal(norm.fetchedAtMs, nowMs);
-  assert.equal(
-    norm.pools.shared_gemini_main.buckets['5h'].resetAtMs,
-    resetMs,
-    'resetAtMs: null 时必须解析 reset_time 而非写入 0'
-  );
-  assert.equal(
-    norm.pools.shared_gemini_main.buckets.weekly.resetAtMs,
-    Math.floor((nowMs + 5 * 86400 * 1000) / 1000) * 1000
-  );
+  assert.equal(norm.pools.shared_gemini_main.buckets['5h'].resetAtMs, resetMs, 'resetAtMs: null 时必须解析 reset_time 而非写入 0');
+  assert.equal(norm.pools.shared_gemini_main.buckets.weekly.resetAtMs, Math.floor((nowMs + 5 * 86400 * 1000) / 1000) * 1000);
 
   const estTurn = taskQuota.createEstimatedTurnQuotaObservation({
     taskId: 'task_null_ts',
@@ -65,38 +49,28 @@ test('v1.0.29 切片 3-1: 根治 Number(null)===0 连锁漏洞（fetchedAtMs/res
   assert.equal(estTurn.startedAtMs, nowMs + 1000);
   assert.equal(estTurn.endedAtMs, nowMs + 1000);
 
-  const prevSnapNoReset = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs,
-      accountScopeKey: 'ACCT_MIXED_CASE',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [{ windowKey: '5h', remainingFraction: 0.8, resetAtMs: null }]
-          }
-        ]
-      }
-    },
-    { nowMs }
-  );
-  const nextSnapWithReset = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs + 60000,
-      accountScopeKey: 'acct_mixed_case',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [{ windowKey: '5h', remainingFraction: 0.7, resetAtMs: resetMs }]
-          }
-        ]
-      }
-    },
-    { nowMs: nowMs + 60000 }
-  );
+  const prevSnapNoReset = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs,
+    accountScopeKey: 'ACCT_MIXED_CASE',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.80, resetAtMs: null }]
+      }]
+    }
+  }, { nowMs });
+  const nextSnapWithReset = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs + 60000,
+    accountScopeKey: 'acct_mixed_case',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.70, resetAtMs: resetMs }]
+      }]
+    }
+  }, { nowMs: nowMs + 60000 });
 
   const calStore = new Map();
   const rec = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
@@ -107,46 +81,32 @@ test('v1.0.29 切片 3-1: 根治 Number(null)===0 连锁漏洞（fetchedAtMs/res
     nowMs: nowMs + 60000
   });
   assert.equal(rec.ok, true);
-  assert.equal(
-    rec.windowReports['shared_gemini_main:5h'].crossedReset,
-    false,
-    'prevResetMs=null 不得触发虚假 resetAdvanced'
-  );
+  assert.equal(rec.windowReports['shared_gemini_main:5h'].crossedReset, false, 'prevResetMs=null 不得触发虚假 resetAdvanced');
   assert.equal(rec.turns[0].windows['5h'].status, 'reconciled_real');
   assert.equal(rec.turns[0].windows['5h'].deltaPp, 10);
 
-  const snapA = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs,
-      accountScopeKey: 'acct_jitter',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [{ windowKey: '5h', remainingFraction: 0.8, resetAtMs: resetMs }]
-          }
-        ]
-      }
-    },
-    { nowMs }
-  );
-  const snapB = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs + 10000,
-      accountScopeKey: 'ACCT_JITTER',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [{ windowKey: '5h', remainingFraction: 0.75, resetAtMs: resetMs + 45000 }]
-          }
-        ]
-      }
-    },
-    { nowMs: nowMs + 10000 }
-  );
+  const snapA = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs,
+    accountScopeKey: 'acct_jitter',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.80, resetAtMs: resetMs }]
+      }]
+    }
+  }, { nowMs });
+  const snapB = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs + 10000,
+    accountScopeKey: 'ACCT_JITTER',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.75, resetAtMs: resetMs + 45000 }]
+      }]
+    }
+  }, { nowMs: nowMs + 10000 });
 
   const deltaObs = taskQuota.evaluateTaskQuotaDelta({
     startSnapshot: snapA,
@@ -167,42 +127,28 @@ test('v1.0.29 切片 3-2: Orchestrator (Carbon) 独立池路由、跨账号对�
   assert.equal(taskQuota.normalizePoolKey('Orchestrator (Argon)'), 'shared_gemini_argon');
   assert.equal(taskQuota.normalizePoolKey('MODEL_PLACEHOLDER_M668'), 'shared_gemini_argon');
 
-  const snapAcctA = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs,
-      accountScopeKey: 'acct_alpha',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.9, resetAtMs: nowMs + 4 * 3600 * 1000 }
-            ]
-          }
-        ]
-      }
-    },
-    { nowMs }
-  );
-  const snapAcctB = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs + 30000,
-      accountScopeKey: 'acct_beta',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.4, resetAtMs: nowMs + 4 * 3600 * 1000 }
-            ]
-          }
-        ]
-      }
-    },
-    { nowMs: nowMs + 30000 }
-  );
+  const snapAcctA = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs,
+    accountScopeKey: 'acct_alpha',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.90, resetAtMs: nowMs + 4 * 3600 * 1000 }]
+      }]
+    }
+  }, { nowMs });
+  const snapAcctB = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs + 30000,
+    accountScopeKey: 'acct_beta',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.40, resetAtMs: nowMs + 4 * 3600 * 1000 }]
+      }]
+    }
+  }, { nowMs: nowMs + 30000 });
 
   const turnA = taskQuota.createEstimatedTurnQuotaObservation({
     taskId: 't_alpha',
@@ -231,24 +177,17 @@ test('v1.0.29 切片 3-2: Orchestrator (Carbon) 独立池路由、跨账号对�
   assert.equal(crossRes.reason, 'account_scope_mismatch', '严禁将 A 账号前值与 B 账号后值跨号相减');
   assert.equal(calStore.size, 0, '跨号拦截时绝不污染校准表');
 
-  const snapAcctA2 = taskQuota.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: nowMs + 30000,
-      accountScopeKey: 'ACCT_ALPHA',
-      snapshot: {
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            sourceType: 'quota_summary_and_configs',
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.8, resetAtMs: nowMs + 4 * 3600 * 1000 }
-            ]
-          }
-        ]
-      }
-    },
-    { nowMs: nowMs + 30000 }
-  );
+  const snapAcctA2 = taskQuota.normalizeHostQuotaSnapshot({
+    fetchedAtMs: nowMs + 30000,
+    accountScopeKey: 'ACCT_ALPHA',
+    snapshot: {
+      pools: [{
+        poolKey: 'shared_gemini_main',
+        sourceType: 'quota_summary_and_configs',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.80, resetAtMs: nowMs + 4 * 3600 * 1000 }]
+      }]
+    }
+  }, { nowMs: nowMs + 30000 });
   const sameRes = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
     prevRealSnap: snapAcctA,
     nextRealSnap: snapAcctA2,
@@ -259,28 +198,17 @@ test('v1.0.29 切片 3-2: Orchestrator (Carbon) 独立池路由、跨账号对�
   assert.equal(sameRes.ok, true);
   assert.equal(sameRes.turns[0].windows['5h'].status, 'reconciled_real');
   assert.equal(sameRes.turns[0].windows['5h'].deltaPp, 10);
-  assert.equal(
-    sameRes.turns[1].windows['5h'].status,
-    'estimated',
-    '混入的他号轮次必须保持原样不被错误分摊'
-  );
+  assert.equal(sameRes.turns[1].windows['5h'].status, 'estimated', '混入的他号轮次必须保持原样不被错误分摊');
 
   const tracker = taskQuota.createTaskQuotaTracker();
   for (let i = 0; i < 80; i++) {
-    tracker.recordSnapshot(
-      {
-        fetchedAtMs: nowMs + i * 1000,
-        accountScopeKey: `ACCT_BOUND_${i}`,
-        snapshot: { pools: [] }
-      },
-      { nowMs: nowMs + i * 1000 }
-    );
+    tracker.recordSnapshot({
+      fetchedAtMs: nowMs + i * 1000,
+      accountScopeKey: `ACCT_BOUND_${i}`,
+      snapshot: { pools: [] }
+    }, { nowMs: nowMs + i * 1000 });
   }
-  assert.equal(
-    tracker.getLatestSnapshot('acct_bound_0'),
-    null,
-    '超 64 个账号上限后最旧快照应被 LRU 淘汰'
-  );
+  assert.equal(tracker.getLatestSnapshot('acct_bound_0'), null, '超 64 个账号上限后最旧快照应被 LRU 淘汰');
   assert.ok(tracker.getLatestSnapshot('acct_bound_79'), '最新快照应保留且支持小写查询');
 });
 
@@ -353,14 +281,12 @@ test('v1.0.29 切片 3-3: archiveOldSqliteLedgerCallsSync UNION ALL 全走 idx_c
     const fixDb = new DatabaseSync(sqlitePath);
     try {
       fixDb.prepare("UPDATE calls SET timestamp = 0 WHERE call_key = 'legacy_old_date_1'").run();
-      const plan = fixDb
-        .prepare(
-          'EXPLAIN QUERY PLAN SELECT call_key FROM calls WHERE timestamp > 0 AND timestamp < ? ' +
-            "UNION ALL SELECT call_key FROM calls WHERE timestamp <= 0 AND date != '' AND date < ? " +
-            "UNION ALL SELECT call_key FROM calls WHERE timestamp IS NULL AND date != '' AND date < ?"
-        )
-        .all(nowMs - 30 * 86400000, '2026-11-14', '2026-11-14');
-      const details = plan.map((r) => String(r.detail || '')).join(' | ');
+      const plan = fixDb.prepare(
+        "EXPLAIN QUERY PLAN SELECT call_key FROM calls WHERE timestamp > 0 AND timestamp < ? "
+        + "UNION ALL SELECT call_key FROM calls WHERE timestamp <= 0 AND date != '' AND date < ? "
+        + "UNION ALL SELECT call_key FROM calls WHERE timestamp IS NULL AND date != '' AND date < ?"
+      ).all(nowMs - 30 * 86400000, '2026-11-14', '2026-11-14');
+      const details = plan.map(r => String(r.detail || '')).join(' | ');
       assert.match(details, /USING INDEX idx_calls_ts/i);
       assert.doesNotMatch(details, /SCAN calls\b/i, '冷归档筛选绝不应退化为全表扫描');
     } finally {

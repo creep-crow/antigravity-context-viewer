@@ -16,7 +16,7 @@ async function createIsolatedTempRoot(t) {
   t.after(async () => {
     try {
       await fsp.rm(dir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
   });
   return dir;
 }
@@ -40,10 +40,7 @@ function recomputeManifestHash(manifest) {
     policy: manifest.policy || null,
     entries: Array.isArray(manifest.entries) ? manifest.entries : []
   };
-  return crypto
-    .createHash('sha256')
-    .update(Buffer.from(JSON.stringify(core), 'utf8'))
-    .digest('hex');
+  return crypto.createHash('sha256').update(Buffer.from(JSON.stringify(core), 'utf8')).digest('hex');
 }
 
 function createInteractiveMiniDom(winOverrides = {}) {
@@ -78,11 +75,7 @@ function createInteractiveMiniDom(winOverrides = {}) {
     }
 
     syncFromString(str) {
-      this.set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this.set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
 
     add(...names) {
@@ -137,7 +130,7 @@ function createInteractiveMiniDom(winOverrides = {}) {
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
 
     get id() {
@@ -251,10 +244,7 @@ function createInteractiveMiniDom(winOverrides = {}) {
     }
 
     closest(selector) {
-      const groups = String(selector || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
       let cur = this;
       while (cur) {
         if (groups.some((g) => matchesCompound(cur, g))) return cur;
@@ -276,12 +266,8 @@ function createInteractiveMiniDom(winOverrides = {}) {
       const ev = event || { type: '' };
       if (!ev.target) ev.target = this;
       let stopped = false;
-      ev.stopPropagation = () => {
-        stopped = true;
-      };
-      ev.preventDefault = () => {
-        ev.defaultPrevented = true;
-      };
+      ev.stopPropagation = () => { stopped = true; };
+      ev.preventDefault = () => { ev.defaultPrevented = true; };
       let cur = this;
       while (cur) {
         const set = cur.listeners.get(ev.type);
@@ -304,10 +290,7 @@ function createInteractiveMiniDom(winOverrides = {}) {
     }
 
     querySelectorAll(selector) {
-      const groups = String(selector || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
       const out = [];
       const walk = (node) => {
         for (const child of node.children) {
@@ -501,10 +484,7 @@ test('R12-03-1: restoreReclaimedStorage 强制校验合法会话 ID 与受管 br
   const crossRes = await scanner.restoreReclaimedStorage(rec.txId);
   assert.equal(crossRes.ok, false);
   assert.equal(crossRes.errorCode, 'SESSION_DIR_OUTSIDE_MANAGED_BRAIN');
-  assert.equal(
-    fs.existsSync(path.join(appDataDir, 'brain', 'other-session-id', 'scratch', 'temp.bin')),
-    false
-  );
+  assert.equal(fs.existsSync(path.join(appDataDir, 'brain', 'other-session-id', 'scratch', 'temp.bin')), false);
 });
 
 test('R12-03-2: restoreReclaimedStorage 逐级 safeLstat 拒绝软链接/目录联接点父目录与目标文件', async (t) => {
@@ -613,9 +593,7 @@ test('R12-03-3: restoreReclaimedStorage 写入 restoredAt 并实现幂等与并�
   const blockedOutcomes = outcomes.filter((r) => r.ok === false);
   assert.equal(okOutcomes.length, 1);
   assert.equal(blockedOutcomes.length, 1);
-  assert.ok(
-    ['TX_RESTORE_IN_PROGRESS', 'TX_ALREADY_RESTORED'].includes(blockedOutcomes[0].errorCode)
-  );
+  assert.ok(['TX_RESTORE_IN_PROGRESS', 'TX_ALREADY_RESTORED'].includes(blockedOutcomes[0].errorCode));
   assert.ok(Number(okOutcomes[0].restoredAt) > 0);
 
   const manifestAfter = JSON.parse(await fsp.readFile(rec.vaultManifestPath, 'utf8'));
@@ -667,19 +645,12 @@ test('R12-03-4: ensureCacheLoaded 监听 mtimeMs 热重载，全量扫描裁剪�
 
   await fsp.rm(path.join(appDataDir, 'brain', staleCid), { recursive: true, force: true });
 
-  const partialScan = await scanner.scanAllSessionsStorage({
-    nowMs,
-    conversationIds: [keepCid],
-    persistNow: true
-  });
+  const partialScan = await scanner.scanAllSessionsStorage({ nowMs, conversationIds: [keepCid], persistNow: true });
   assert.equal(partialScan.sessions.length, 1);
 
   const fullScan = await scanner.scanAllSessionsStorage({ nowMs, persistNow: true });
   assert.equal(fullScan.ok, true);
-  assert.deepEqual(
-    fullScan.sessions.map((s) => s.conversationId),
-    [keepCid]
-  );
+  assert.deepEqual(fullScan.sessions.map((s) => s.conversationId), [keepCid]);
 
   const prunedCache = JSON.parse(await fsp.readFile(cachePath, 'utf8'));
   assert.equal(Boolean(prunedCache.sessions[staleKey]), false);
@@ -746,18 +717,12 @@ test('R12-04-1: resolveActiveConversationIdNow 补齐 2.43.1 双窗格 focused �
 
   const pillFocused = doc.getElementById('ag-topbar-storage-pill');
   assert.ok(pillFocused);
-  assert.equal(
-    doc.getElementById('ag-topbar-storage-wrap').getAttribute('data-session-id'),
-    'sess-pane-b'
-  );
+  assert.equal(doc.getElementById('ag-topbar-storage-wrap').getAttribute('data-session-id'), 'sess-pane-b');
   assert.ok(pillFocused.textContent.includes('12.0 MB'));
 
   win.location.search = '';
   ctrl.syncTopbarPill();
-  assert.equal(
-    doc.getElementById('ag-topbar-storage-wrap').getAttribute('data-session-id'),
-    'sess-route-c'
-  );
+  assert.equal(doc.getElementById('ag-topbar-storage-wrap').getAttribute('data-session-id'), 'sess-route-c');
 
   win.location.search = '?focused=_new';
   ctrl.syncTopbarPill();
@@ -774,10 +739,7 @@ test('R12-04-1: resolveActiveConversationIdNow 补齐 2.43.1 双窗格 focused �
     }
   };
   ctrl.syncTopbarPill();
-  assert.equal(
-    doc.getElementById('ag-topbar-storage-wrap').getAttribute('data-session-id'),
-    'sess-pane-b'
-  );
+  assert.equal(doc.getElementById('ag-topbar-storage-wrap').getAttribute('data-session-id'), 'sess-pane-b');
 
   win.__TSR_ROUTER__ = {
     state: {
@@ -819,26 +781,8 @@ test('R12-04-2: 隐藏期间脏标记与 visibilitychange 唤醒补偿刷新，d
     showSidebarBadges: true,
     initialSnapshot: {
       sessions: [
-        {
-          conversationId: 'sess-1',
-          totalBytes: 4 * MB,
-          transcriptBytes: 4 * MB,
-          mediaBytes: 0,
-          tempSystemBytes: 0,
-          artifactOtherBytes: 0,
-          reclaimableBytes: 0,
-          fileCount: 3
-        },
-        {
-          conversationId: 'sess-2',
-          totalBytes: 8 * MB,
-          transcriptBytes: 8 * MB,
-          mediaBytes: 0,
-          tempSystemBytes: 0,
-          artifactOtherBytes: 0,
-          reclaimableBytes: 0,
-          fileCount: 5
-        }
+        { conversationId: 'sess-1', totalBytes: 4 * MB, transcriptBytes: 4 * MB, mediaBytes: 0, tempSystemBytes: 0, artifactOtherBytes: 0, reclaimableBytes: 0, fileCount: 3 },
+        { conversationId: 'sess-2', totalBytes: 8 * MB, transcriptBytes: 8 * MB, mediaBytes: 0, tempSystemBytes: 0, artifactOtherBytes: 0, reclaimableBytes: 0, fileCount: 5 }
       ]
     }
   });
@@ -888,14 +832,10 @@ test('R12-04-3: 复制诊断按钮必须 await 剪贴板写入成功后才切已
       clipboard: {
         writeText: () => {
           if (mode === 'pending') {
-            return new Promise((resolve) => {
-              resolveClip = resolve;
-            });
+            return new Promise((resolve) => { resolveClip = resolve; });
           }
           if (mode === 'reject') {
-            return new Promise((_, reject) => {
-              rejectClip = reject;
-            });
+            return new Promise((_, reject) => { rejectClip = reject; });
           }
           return Promise.resolve();
         }
@@ -976,14 +916,10 @@ test('R12-04-4: 停止覆写宿主原生会话行的 data-theme 属性，改为�
   const MB = 1024 * 1024;
   const css = storageUi.buildSessionStorageCss();
   assert.equal(
-    css.includes(
-      '[data-testid="conversation-row-sidebar"][data-ag-has-storage-badge="true"][data-theme="light"]'
-    ),
+    css.includes('[data-testid="conversation-row-sidebar"][data-ag-has-storage-badge="true"][data-theme="light"]'),
     false
   );
-  assert.ok(
-    css.includes('span[data-ag-session-storage-badge="true"][data-ag-storage-theme="light"]')
-  );
+  assert.ok(css.includes('span[data-ag-session-storage-badge="true"][data-ag-storage-theme="light"]'));
 
   const { doc, win } = createInteractiveMiniDom();
   const sidebar = doc.createElement('aside');
@@ -1010,26 +946,8 @@ test('R12-04-4: 停止覆写宿主原生会话行的 data-theme 属性，改为�
     showTopbarPill: false,
     initialSnapshot: {
       sessions: [
-        {
-          conversationId: 'sess-a',
-          totalBytes: 2 * MB,
-          transcriptBytes: 2 * MB,
-          mediaBytes: 0,
-          tempSystemBytes: 0,
-          artifactOtherBytes: 0,
-          reclaimableBytes: 0,
-          fileCount: 2
-        },
-        {
-          conversationId: 'sess-b',
-          totalBytes: 60 * MB,
-          transcriptBytes: 60 * MB,
-          mediaBytes: 0,
-          tempSystemBytes: 0,
-          artifactOtherBytes: 0,
-          reclaimableBytes: 0,
-          fileCount: 9
-        }
+        { conversationId: 'sess-a', totalBytes: 2 * MB, transcriptBytes: 2 * MB, mediaBytes: 0, tempSystemBytes: 0, artifactOtherBytes: 0, reclaimableBytes: 0, fileCount: 2 },
+        { conversationId: 'sess-b', totalBytes: 60 * MB, transcriptBytes: 60 * MB, mediaBytes: 0, tempSystemBytes: 0, artifactOtherBytes: 0, reclaimableBytes: 0, fileCount: 9 }
       ]
     }
   });

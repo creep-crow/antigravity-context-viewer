@@ -20,7 +20,7 @@ test('Round 24-1: computeBucketTokenEstimate 支持 timestampMs/created_at、大
   const bucket = {
     bucketId: 'b_5h',
     windowKey: 'five_hour',
-    remainingFraction: 0.9,
+    remainingFraction: 0.90,
     hasResetTime: true,
     resetAtMs
   };
@@ -76,9 +76,7 @@ test('Round 24-1: computeBucketTokenEstimate 支持 timestampMs/created_at、大
   assert.equal(est.estTotalTokens, 3_000_000);
   assert.equal(est.estRemainingTokens, 2_700_000);
 
-  const noPerm = core.computeBucketTokenEstimate({ ...pool, noPermission: true }, bucket, {
-    nowMs
-  });
+  const noPerm = core.computeBucketTokenEstimate({ ...pool, noPermission: true }, bucket, { nowMs });
   assert.equal(noPerm.cycleCacheWriteTokens, 0);
 });
 
@@ -93,8 +91,8 @@ test('Round 24-2: applyQuotaTokenEstimates 跨 5h/five_hour 与 weekly/7d 协议
       calibratedAt: nowMs - 18 * 86400_000,
       sampleCount: 3,
       source: 'delta',
-      lastFraction: 0.8,
-      anchorFraction: 0.8,
+      lastFraction: 0.80,
+      anchorFraction: 0.80,
       anchorCycleTokens: 0
     },
     [`${scopeKey}::shared_gemini_main::five_hour`]: {
@@ -104,8 +102,8 @@ test('Round 24-2: applyQuotaTokenEstimates 跨 5h/five_hour 与 weekly/7d 协议
       calibratedAt: nowMs - 2 * 86400_000,
       sampleCount: 2,
       source: 'delta',
-      lastFraction: 0.7,
-      anchorFraction: 0.7,
+      lastFraction: 0.70,
+      anchorFraction: 0.70,
       anchorCycleTokens: 0
     }
   };
@@ -118,20 +116,8 @@ test('Round 24-2: applyQuotaTokenEstimates 跨 5h/five_hour 与 weekly/7d 协议
         poolKey: 'shared_gemini_main',
         models: [{ modelIds: ['gemini-4-neon'] }],
         buckets: [
-          {
-            bucketId: 'b_5h',
-            windowKey: 'five-hour',
-            remainingFraction: 0.7,
-            hasResetTime: true,
-            resetAtMs: nowMs + 3 * 3600_000
-          },
-          {
-            bucketId: 'b_7d',
-            windowKey: '7d',
-            remainingFraction: 0.8,
-            hasResetTime: true,
-            resetAtMs: nowMs + 5 * 86400_000
-          }
+          { bucketId: 'b_5h', windowKey: 'five-hour', remainingFraction: 0.70, hasResetTime: true, resetAtMs: nowMs + 3 * 3600_000 },
+          { bucketId: 'b_7d', windowKey: '7d', remainingFraction: 0.80, hasResetTime: true, resetAtMs: nowMs + 5 * 86400_000 }
         ]
       }
     ]

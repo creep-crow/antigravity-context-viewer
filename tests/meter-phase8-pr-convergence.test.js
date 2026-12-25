@@ -15,39 +15,21 @@ const liveHost = require('../lib/live-host');
 const proxy = require('../lib/meter-proxy');
 
 const MAIN_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-const STYLES_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
-  'utf8'
-);
+const STYLES_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
 const CLI_SRC = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
-const I18N_RUNTIME_SRC = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'),
-  'utf8'
-);
+const I18N_RUNTIME_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
 
 test('Phase 8 (PR #90 / #92 / #81 / #86): 性能收敛结构检验与超长文本/marketplace短路量化', () => {
   assert.match(STYLES_SRC, /\.ag-dropdown-menu\s*\{\s*display:\s*none;/);
-  assert.match(
-    STYLES_SRC,
-    /\.ag-dropdown-wrapper\.is-open \.ag-dropdown-menu\s*\{\s*display:\s*block;/
-  );
+  assert.match(STYLES_SRC, /\.ag-dropdown-wrapper\.is-open \.ag-dropdown-menu\s*\{\s*display:\s*block;/);
   assert.match(STYLES_SRC, /\.ag-panel\[hidden\]\s*\{[\s\S]*display:\s*none !important;/);
-  assert.match(
-    STYLES_SRC,
-    /:host\(\[data-page-hidden="true"\]\) \*[\s\S]*animation-play-state:\s*paused !important/
-  );
+  assert.match(STYLES_SRC, /:host\(\[data-page-hidden="true"\]\) \*[\s\S]*animation-play-state:\s*paused !important/);
   assert.match(CLI_SRC, /lightProbe = Boolean\(options\.lightProbe\)/);
   assert.match(CLI_SRC, /queryLiveWindow\(\{\s*\.\.\.options,\s*lightProbe:\s*true\s*\}\)/);
-  assert.match(
-    MAIN_SRC,
-    /if \(active && host\.getAttribute\?\.\('data-marketplace-active'\) === 'true'\) return true;/
-  );
+  assert.match(MAIN_SRC, /if \(active && host\.getAttribute\?\.\('data-marketplace-active'\) === 'true'\) return true;/);
 
   assert.match(I18N_RUNTIME_SRC, /normalized\.length > 280/);
-  const longText =
-    'This is an extremely long assistant markdown response paragraph explaining compiler optimization details and AST lowering steps across multiple passes without UI labels. '.repeat(
-      3
-    );
+  const longText = 'This is an extremely long assistant markdown response paragraph explaining compiler optimization details and AST lowering steps across multiple passes without UI labels. '.repeat(3);
   assert.ok(longText.length > 280);
   const t0 = performance.now();
   let dummyMatches = 0;
@@ -62,32 +44,11 @@ test('Phase 8 (PR #90 / #92 / #81 / #86): 性能收敛结构检验与超长文�
 test('Phase 8 (SSH/Remote 5层链路): getActiveHubWindowOrigins 远程过滤、同源代理拒绝越权与 isRemote 跳过本地扫盘', async () => {
   const origLoad = Module._load;
   const mockHubWindows = [
-    {
-      isDestroyed: () => false,
-      webContents: { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:51001/c/conv-1' }
-    },
-    {
-      isDestroyed: () => false,
-      webContents: {
-        isDestroyed: () => false,
-        getURL: () => 'https://remote-ssh-host.internal:8443/c/conv-2'
-      }
-    },
-    {
-      isDestroyed: () => false,
-      webContents: {
-        isDestroyed: () => false,
-        getURL: () => 'vscode-remote://ssh-remote+devbox/workspace'
-      }
-    },
-    {
-      isDestroyed: () => false,
-      webContents: { isDestroyed: () => false, getURL: () => 'file:///app/index.html' }
-    },
-    {
-      isDestroyed: () => false,
-      webContents: { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:51002/c/conv-3' }
-    }
+    { isDestroyed: () => false, webContents: { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:51001/c/conv-1' } },
+    { isDestroyed: () => false, webContents: { isDestroyed: () => false, getURL: () => 'https://remote-ssh-host.internal:8443/c/conv-2' } },
+    { isDestroyed: () => false, webContents: { isDestroyed: () => false, getURL: () => 'vscode-remote://ssh-remote+devbox/workspace' } },
+    { isDestroyed: () => false, webContents: { isDestroyed: () => false, getURL: () => 'file:///app/index.html' } },
+    { isDestroyed: () => false, webContents: { isDestroyed: () => false, getURL: () => 'https://127.0.0.1:51002/c/conv-3' } }
   ];
   Module._load = function (request, parent, isMain) {
     if (request === './utils') {
@@ -98,8 +59,8 @@ test('Phase 8 (SSH/Remote 5层链路): getActiveHubWindowOrigins 远程过滤、
     }
     if (request === 'electron') {
       return {
-        app: { on() {}, getPath: () => os.tmpdir() },
-        ipcMain: { handle() {} },
+        app: { on() { }, getPath: () => os.tmpdir() },
+        ipcMain: { handle() { } },
         BrowserWindow: { getAllWindows: () => mockHubWindows },
         BaseWindow: { getAllWindows: () => [] }
       };
@@ -117,32 +78,27 @@ test('Phase 8 (SSH/Remote 5层链路): getActiveHubWindowOrigins 远程过滤、
     delete require.cache[require.resolve('../lib/meter-main')];
   }
 
-  const server = http.createServer(
-    liveHost.createLiveRequestHandler({
-      api: { origin: 'http://127.0.0.1:51001', origins: ['http://127.0.0.1:51001'] },
-      secret: 'ssh-test-secret'
-    })
-  );
+  const server = http.createServer(liveHost.createLiveRequestHandler({
+    api: { origin: 'http://127.0.0.1:51001', origins: ['http://127.0.0.1:51001'] },
+    secret: 'ssh-test-secret'
+  }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
   try {
     const resRemote = await new Promise((resolve, reject) => {
-      const req = http.request(
-        {
-          host: '127.0.0.1',
-          port,
-          path: '/runtime-info',
-          method: 'POST',
-          headers: {
-            Origin: 'https://remote-attacker.example.com:8443',
-            'X-AG-Context-Token': 'ssh-test-secret'
-          }
-        },
-        (res) => {
-          res.resume();
-          res.on('end', () => resolve(res.statusCode));
+      const req = http.request({
+        host: '127.0.0.1',
+        port,
+        path: '/runtime-info',
+        method: 'POST',
+        headers: {
+          Origin: 'https://remote-attacker.example.com:8443',
+          'X-AG-Context-Token': 'ssh-test-secret'
         }
-      );
+      }, (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode));
+      });
       req.on('error', reject);
       req.end('{}');
     });
@@ -151,21 +107,15 @@ test('Phase 8 (SSH/Remote 5层链路): getActiveHubWindowOrigins 远程过滤、
     await new Promise((r) => server.close(r));
   }
 
-  const tinyPngB64 = Buffer.from(
-    '89504e470d0a1a0a0000000d494844520000000200000003',
-    'hex'
-  ).toString('base64');
+  const tinyPngB64 = Buffer.from('89504e470d0a1a0a0000000d494844520000000200000003', 'hex').toString('base64');
   const tmpLocalFile = path.join(os.tmpdir(), `ag-ssh-skip-${Date.now()}.txt`);
   fs.writeFileSync(tmpLocalFile, 'should-not-read-when-remote', 'utf8');
   try {
-    const out = await collector.scanFiles(
-      [
-        { uri: 'vscode-remote://ssh-remote+box/home/dev/app.ts', source: 'user' },
-        { uri: tmpLocalFile, source: 'user' },
-        { uri: 'inline://img1', inlineData: tinyPngB64, mime: 'image/png', source: 'user' }
-      ],
-      { isRemote: true }
-    );
+    const out = await collector.scanFiles([
+      { uri: 'vscode-remote://ssh-remote+box/home/dev/app.ts', source: 'user' },
+      { uri: tmpLocalFile, source: 'user' },
+      { uri: 'inline://img1', inlineData: tinyPngB64, mime: 'image/png', source: 'user' }
+    ], { isRemote: true });
     assert.equal(out[0].remoteSkipped, true);
     assert.equal(out[0].status, 'unknown');
     assert.match(out[0].unknownParts[0], /远程|SSH/);
@@ -184,14 +134,7 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
     const attrs = new Map();
     const listeners = new Map();
     const el = {
-      style: {
-        display: '',
-        left: '',
-        bottom: '',
-        setProperty() {},
-        removeProperty() {},
-        getPropertyValue: () => ''
-      },
+      style: { display: '', left: '', bottom: '', setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
       children: [],
       hidden: false,
       textContent: '',
@@ -202,34 +145,16 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
         if (!listeners.has(el)) listeners.set(el, new Map());
         listeners.get(el).set(t, f);
       },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
-      appendChild(x) {
-        this.children.push(x);
-      },
-      querySelectorAll() {
-        return [];
-      },
-      querySelector() {
-        return null;
-      },
-      replaceChildren() {
-        this.children = [];
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      removeAttribute(k) { attrs.delete(k); },
+      appendChild(x) { this.children.push(x); },
+      querySelectorAll() { return []; },
+      querySelector() { return null; },
+      replaceChildren() { this.children = []; },
       remove() {},
-      getBoundingClientRect() {
-        return { left: 200, top: 600, width: 90, height: 24, right: 290, bottom: 624 };
-      },
-      trigger(t, ev = {}) {
-        listeners.get(el)?.get(t)?.(ev);
-      }
+      getBoundingClientRect() { return { left: 200, top: 600, width: 90, height: 24, right: 290, bottom: 624 }; },
+      trigger(t, ev = {}) { listeners.get(el)?.get(t)?.(ev); }
     };
     return el;
   };
@@ -240,9 +165,7 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
       if (!elements.has(id)) elements.set(id, makeEl());
       return elements.get(id);
     },
-    querySelectorAll() {
-      return [];
-    },
+    querySelectorAll() { return []; },
     addEventListener() {},
     removeEventListener() {}
   });
@@ -252,7 +175,7 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
     location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/ssh-remote-route' },
     document: {
       hidden: false,
-      createElement: () => (first ? ((first = false), host) : makeEl()),
+      createElement: () => (first ? (first = false, host) : makeEl()),
       getElementById: () => null,
       documentElement: { appendChild() {} },
       querySelectorAll: () => [],
@@ -261,11 +184,7 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
       removeEventListener() {}
     },
     window: { innerWidth: 1280, innerHeight: 800, __APP_CONFIG__: { csrfToken: 't' } },
-    localStorage: {
-      getItem: (k) => lStore.get(k) || null,
-      setItem: (k, v) => lStore.set(k, String(v)),
-      removeItem: (k) => lStore.delete(k)
-    },
+    localStorage: { getItem: k => lStore.get(k) || null, setItem: (k, v) => lStore.set(k, String(v)), removeItem: k => lStore.delete(k) },
     __AGContextMeterCore: core,
     AbortController,
     Date,
@@ -283,22 +202,13 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
     assert.ok(api.getPendingRequestStateForTest(), '远程判定前应先处于等待态');
     api.setComposerStateForTest({
       route: 'ssh-remote-route',
-      scan: {
-        conversation: 'ssh-remote-route',
-        session: { isRemote: true, locationKind: 'remote', userMessages: 1, steps: 2 }
-      },
+      scan: { conversation: 'ssh-remote-route', session: { isRemote: true, locationKind: 'remote', userMessages: 1, steps: 2 } },
       latest: { isRemote: true, actual: 1200, budget: 200000 }
     });
     assert.equal(api.getPendingRequestStateForTest(), null, '判定为远程对话后必须立刻停止等待计时');
-    assert.equal(
-      elements.get('badge-speed').getAttribute('data-speed-phase'),
-      'remote_unavailable'
-    );
+    assert.equal(elements.get('badge-speed').getAttribute('data-speed-phase'), 'remote_unavailable');
     assert.match(elements.get('csb-speed-text').textContent, /远程对话/);
-    assert.match(
-      elements.get('csb-group-speed').getAttribute('data-tooltip') || '',
-      /远程\/云端对话/
-    );
+    assert.match(elements.get('csb-group-speed').getAttribute('data-tooltip') || '', /远程\/云端对话/);
 
     elements.get('csb-group-speed').trigger('mouseenter');
     assert.equal(elements.get('csb-card-speed-val').textContent, '远程对话');
@@ -310,20 +220,11 @@ test('Phase 8 (Issue #56): 远程对话停掉等待计时并在底栏速度与�
 test('Phase 8 (PR #34 & PR #72): autoCompact 阈值范围校验与免 TUN 启动器参数契约', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-phase8-compact-'));
   try {
-    const badLow = collector.savePluginSettings(
-      { uiPreferences: { autoCompactEnabled: true, autoCompactThreshold: 40 } },
-      { targetDir: tmpDir }
-    );
+    const badLow = collector.savePluginSettings({ uiPreferences: { autoCompactEnabled: true, autoCompactThreshold: 40 } }, { targetDir: tmpDir });
     assert.equal(badLow.ok, false);
-    const badHigh = collector.savePluginSettings(
-      { uiPreferences: { autoCompactEnabled: true, autoCompactThreshold: 100 } },
-      { targetDir: tmpDir }
-    );
+    const badHigh = collector.savePluginSettings({ uiPreferences: { autoCompactEnabled: true, autoCompactThreshold: 100 } }, { targetDir: tmpDir });
     assert.equal(badHigh.ok, false);
-    const good = collector.savePluginSettings(
-      { uiPreferences: { autoCompactEnabled: true, autoCompactThreshold: 80 } },
-      { targetDir: tmpDir }
-    );
+    const good = collector.savePluginSettings({ uiPreferences: { autoCompactEnabled: true, autoCompactThreshold: 80 } }, { targetDir: tmpDir });
     assert.equal(good.ok, true);
     const loaded = collector.getPluginSettings({ targetDir: tmpDir });
     assert.equal(loaded.uiPreferences.autoCompactEnabled, true);

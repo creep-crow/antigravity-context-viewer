@@ -33,65 +33,21 @@ function createTrackingRawFs() {
     fsyncSync: 0
   };
   const trackedFs = {
-    openSync(...args) {
-      counts.openSync += 1;
-      return fs.openSync(...args);
-    },
-    readSync(...args) {
-      counts.readSync += 1;
-      return fs.readSync(...args);
-    },
-    closeSync(...args) {
-      counts.closeSync += 1;
-      return fs.closeSync(...args);
-    },
-    writeSync(...args) {
-      counts.writeSync += 1;
-      return fs.writeSync(...args);
-    },
-    mkdirSync(...args) {
-      counts.mkdirSync += 1;
-      return fs.mkdirSync(...args);
-    },
-    writeFileSync(...args) {
-      counts.writeFileSync += 1;
-      return fs.writeFileSync(...args);
-    },
-    copyFileSync(...args) {
-      counts.copyFileSync += 1;
-      return fs.copyFileSync(...args);
-    },
-    readdirSync(...args) {
-      counts.readdirSync += 1;
-      return fs.readdirSync(...args);
-    },
-    readlinkSync(...args) {
-      counts.readlinkSync += 1;
-      return fs.readlinkSync(...args);
-    },
-    statSync(...args) {
-      counts.statSync += 1;
-      return fs.statSync(...args);
-    },
-    existsSync(...args) {
-      counts.existsSync += 1;
-      return fs.existsSync(...args);
-    },
-    readFileSync(...args) {
-      return fs.readFileSync(...args);
-    },
-    renameSync(...args) {
-      counts.renameSync += 1;
-      return fs.renameSync(...args);
-    },
-    unlinkSync(...args) {
-      counts.unlinkSync += 1;
-      return fs.unlinkSync(...args);
-    },
-    fsyncSync(...args) {
-      counts.fsyncSync += 1;
-      return fs.fsyncSync(...args);
-    }
+    openSync(...args) { counts.openSync += 1; return fs.openSync(...args); },
+    readSync(...args) { counts.readSync += 1; return fs.readSync(...args); },
+    closeSync(...args) { counts.closeSync += 1; return fs.closeSync(...args); },
+    writeSync(...args) { counts.writeSync += 1; return fs.writeSync(...args); },
+    mkdirSync(...args) { counts.mkdirSync += 1; return fs.mkdirSync(...args); },
+    writeFileSync(...args) { counts.writeFileSync += 1; return fs.writeFileSync(...args); },
+    copyFileSync(...args) { counts.copyFileSync += 1; return fs.copyFileSync(...args); },
+    readdirSync(...args) { counts.readdirSync += 1; return fs.readdirSync(...args); },
+    readlinkSync(...args) { counts.readlinkSync += 1; return fs.readlinkSync(...args); },
+    statSync(...args) { counts.statSync += 1; return fs.statSync(...args); },
+    existsSync(...args) { counts.existsSync += 1; return fs.existsSync(...args); },
+    readFileSync(...args) { return fs.readFileSync(...args); },
+    renameSync(...args) { counts.renameSync += 1; return fs.renameSync(...args); },
+    unlinkSync(...args) { counts.unlinkSync += 1; return fs.unlinkSync(...args); },
+    fsyncSync(...args) { counts.fsyncSync += 1; return fs.fsyncSync(...args); }
   };
   return { trackedFs, counts };
 }
@@ -186,11 +142,7 @@ test('R17-03A: builtinAsar 打包、解包与流式哈希校验统一走注入 _
   const unpackedDir = path.join(srcDir, 'native');
   fs.mkdirSync(distDir, { recursive: true });
   fs.mkdirSync(unpackedDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(srcDir, 'package.json'),
-    JSON.stringify({ name: 'demo', version: '2.43.1' }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'demo', version: '2.43.1' }), 'utf8');
   fs.writeFileSync(path.join(distDir, 'utils.js'), 'exports.ok = true;\n', 'utf8');
   fs.writeFileSync(path.join(unpackedDir, 'bin.dat'), Buffer.from('unpacked-payload-1234'));
 
@@ -216,14 +168,8 @@ test('R17-03A: builtinAsar 打包、解包与流式哈希校验统一走注入 _
     _rawFs: extractTracker.trackedFs
   });
 
-  assert.equal(
-    fs.readFileSync(path.join(extractDir, 'dist', 'utils.js'), 'utf8'),
-    'exports.ok = true;\n'
-  );
-  assert.equal(
-    fs.readFileSync(path.join(extractDir, 'native', 'bin.dat'), 'utf8'),
-    'unpacked-payload-1234'
-  );
+  assert.equal(fs.readFileSync(path.join(extractDir, 'dist', 'utils.js'), 'utf8'), 'exports.ok = true;\n');
+  assert.equal(fs.readFileSync(path.join(extractDir, 'native', 'bin.dat'), 'utf8'), 'unpacked-payload-1234');
   assert.ok(extractTracker.counts.mkdirSync >= 3);
   assert.ok(extractTracker.counts.writeFileSync >= 2);
   assert.ok(extractTracker.counts.copyFileSync >= 1);
@@ -319,16 +265,10 @@ test('R17-03B: modular-installer 直启代理探测超时收敛至 1200ms 且原
 
   const stateDir = path.join(root, 'state-timeout');
   fs.mkdirSync(stateDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(stateDir, 'modules.json'),
-    JSON.stringify({
-      version: 1,
-      modules: {
-        proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:18999', bypassList: 'localhost' }
-      }
-    }),
-    'utf8'
-  );
+  fs.writeFileSync(path.join(stateDir, 'modules.json'), JSON.stringify({
+    version: 1,
+    modules: { proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:18999', bypassList: 'localhost' } }
+  }), 'utf8');
 
   const writeTargets = [];
   const renamePairs = [];
@@ -395,17 +335,11 @@ test('R17-03B: modular-installer 直启代理探测超时收敛至 1200ms 且原
   assert.equal(writeTargets.includes(statusPath), false);
   assert.equal(renamePairs.length, 1);
   assert.equal(renamePairs[0][1], statusPath);
-  assert.match(
-    path.basename(renamePairs[0][0]),
-    /^\.launch-proxy-status\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/
-  );
+  assert.match(path.basename(renamePairs[0][0]), /^\.launch-proxy-status\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/);
   const statusJson = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
   assert.equal(statusJson.bypassed, true);
   assert.equal(statusJson.reason, 'proxy_probe_timeout');
-  assert.deepEqual(
-    fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp')),
-    []
-  );
+  assert.deepEqual(fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp')), []);
 });
 
 test('R17-03B: cleanUtilsSource 兼容 CRLF、单引号、带参 catch、重命名常量与压缩格式窗口钩子清理', () => {
@@ -498,10 +432,7 @@ test('R17-04 P0: syncExternalContextConfigs 支持 JSONC 解析且非空损坏�
 
   assert.equal(synced.includes(cfgPath), true);
   assert.equal(synced.includes(cliSettingsPath), false);
-  assert.equal(
-    synced.some((p) => p.endsWith('context-mode.json')),
-    true
-  );
+  assert.equal(synced.some((p) => p.endsWith('context-mode.json')), true);
 
   const parsedCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   assert.equal(parsedCfg.endpoint, 'https://example.com/v1/*keep*/');
@@ -513,11 +444,7 @@ test('R17-04 P0: syncExternalContextConfigs 支持 JSONC 解析且非空损坏�
   assert.ok(warnings.length >= 1);
   assert.ok(loggedWarnings.length >= 1);
 
-  fs.writeFileSync(
-    cfgPath,
-    '{\n  // comment only contextWindow\n  "contextWindow": "900K",\n}\n',
-    'utf8'
-  );
+  fs.writeFileSync(cfgPath, '{\n  // comment only contextWindow\n  "contextWindow": "900K",\n}\n', 'utf8');
   const readJsoncWindow = unlock.readExternalContextConfig({ homeDir });
   assert.equal(readJsoncWindow.configContextWindow, '900K');
 
@@ -654,16 +581,13 @@ test('R17-04: 状态清单读写加文件锁互斥且静态缓存键在 Linux �
   assert.equal(loaded.configuredLimitTokens, 512000);
   assert.equal(fs.existsSync(lockPath), false);
 
-  fs.writeFileSync(
-    lockPath,
-    JSON.stringify({ pid: process.pid, ts: Date.now(), nonce: 'held-lock' }),
-    'utf8'
-  );
+  fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, ts: Date.now(), nonce: 'held-lock' }), 'utf8');
   assert.throws(
-    () =>
-      unlock.saveManifest({ configuredMode: 'dynamic' }, backupDir, {
-        lockOptions: { timeoutMs: 80, pollMs: 10, staleMs: 60000 }
-      }),
+    () => unlock.saveManifest(
+      { configuredMode: 'dynamic' },
+      backupDir,
+      { lockOptions: { timeoutMs: 80, pollMs: 10, staleMs: 60000 } }
+    ),
     /写锁超时/
   );
   fs.unlinkSync(lockPath);
@@ -672,34 +596,18 @@ test('R17-04: 状态清单读写加文件锁互斥且静态缓存键在 Linux �
   assert.equal(unlock.loadManifest(backupDir).configuredMode, 'dynamic');
   assert.equal(fs.existsSync(lockPath), false);
 
-  const linuxUpper = unlock.normalizeUnlockStaticCacheKey(
-    '/opt/Antigravity/language_server',
-    'linux'
-  );
-  const linuxLower = unlock.normalizeUnlockStaticCacheKey(
-    '/opt/antigravity/language_server',
-    'linux'
-  );
+  const linuxUpper = unlock.normalizeUnlockStaticCacheKey('/opt/Antigravity/language_server', 'linux');
+  const linuxLower = unlock.normalizeUnlockStaticCacheKey('/opt/antigravity/language_server', 'linux');
   assert.notEqual(linuxUpper, linuxLower);
 
-  const winUpper = unlock.normalizeUnlockStaticCacheKey(
-    'C:\\Antigravity\\language_server.exe',
-    'win32'
-  );
-  const winLower = unlock.normalizeUnlockStaticCacheKey(
-    'c:\\antigravity\\language_server.exe',
-    'win32'
-  );
+  const winUpper = unlock.normalizeUnlockStaticCacheKey('C:\\Antigravity\\language_server.exe', 'win32');
+  const winLower = unlock.normalizeUnlockStaticCacheKey('c:\\antigravity\\language_server.exe', 'win32');
   assert.equal(winUpper, winLower);
 
   unlock.invalidateUnlockCache();
   const samplePath = path.join(root, 'MixedCase.bin');
   fs.writeFileSync(samplePath, Buffer.from('not-a-valid-pe-binary'));
-  const res1 = unlock.analyzeBinary(samplePath, {
-    backupDir,
-    platform: 'linux',
-    skipProcessCheck: true
-  });
+  const res1 = unlock.analyzeBinary(samplePath, { backupDir, platform: 'linux', skipProcessCheck: true });
   assert.equal(res1.status, 'unsupported');
   assert.equal(unlock.getUnlockCacheStats().staticEntries, 1);
   unlock.invalidateUnlockCache(samplePath.toLowerCase(), 'linux');

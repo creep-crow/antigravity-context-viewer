@@ -23,15 +23,7 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return (
-    candidates.find((p) => {
-      try {
-        return fs.existsSync(p);
-      } catch {
-        return false;
-      }
-    }) || null
-  );
+  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
 
 async function runInChromium(html, routes = {}) {
@@ -47,9 +39,7 @@ async function runInChromium(html, routes = {}) {
     }
     if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
       const entry = routes[reqPath];
-      res.writeHead(200, {
-        'Content-Type': entry.contentType || 'application/javascript; charset=utf-8'
-      });
+      res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
       res.end(entry.body);
       return;
     }
@@ -110,25 +100,13 @@ async function runInChromium(html, routes = {}) {
     let pageTarget = null;
     for (let i = 0; i < 40; i++) {
       const list = await new Promise((resolve, reject) => {
-        http
-          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-            let buf = '';
-            r.on('data', (d) => {
-              buf += d.toString('utf8');
-            });
-            r.on('end', () => {
-              try {
-                resolve(JSON.parse(buf));
-              } catch (e) {
-                reject(e);
-              }
-            });
-          })
-          .on('error', reject);
+        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+          let buf = '';
+          r.on('data', (d) => { buf += d.toString('utf8'); });
+          r.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(e); } });
+        }).on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find(
-        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
-      );
+      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -150,18 +128,13 @@ async function runInChromium(html, routes = {}) {
         else p.resolve(msg.result);
       }
     });
-    const cdpCall = (method, params = {}) =>
-      new Promise((resolve, reject) => {
-        const id = ++rpcId;
-        pending.set(id, { resolve, reject });
-        ws.send(JSON.stringify({ id, method, params }));
-      });
+    const cdpCall = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++rpcId;
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
     const evalVal = async (expression) => {
-      const r = await cdpCall('Runtime.evaluate', {
-        expression,
-        returnByValue: true,
-        awaitPromise: true
-      });
+      const r = await cdpCall('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
       if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || 'JS eval error');
       return r?.result?.value;
     };
@@ -175,28 +148,19 @@ async function runInChromium(html, routes = {}) {
       const result = await evalVal('window.__TEST_RESULT__');
       return { skipped: false, result };
     } finally {
-      try {
-        ws.close();
-      } catch {}
+      try { ws.close(); } catch { }
     }
   } finally {
     if (cdpProc) {
-      try {
-        cdpProc.kill('SIGKILL');
-      } catch {}
+      try { cdpProc.kill('SIGKILL'); } catch { }
     }
     await new Promise((resolve) => server.close(resolve));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 }
 
 test('Issue #482 (Bug 1): Full Studio keydown preserves typing H, /, [, ], Ctrl+K & IME in contenteditable, Shadow DOM, Monaco, xterm while keeping shortcuts outside editable targets', async (t) => {
-  const fspSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-    'utf8'
-  );
+  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Issue #482 Keydown Test</title></head>
@@ -376,72 +340,26 @@ test('Issue #482 (Bug 1): Full Studio keydown preserves typing H, /, [, ], Ctrl+
 
   const r = res.result;
   assert.ok(r, 'Expected test results from Chromium');
-  for (const key of [
-    'ceH',
-    'ceSlash',
-    'ceBracketL',
-    'ceBracketR',
-    'ceCtrlK',
-    'nestedH',
-    'nestedSlash',
-    'textNodeH',
-    'roleTbH',
-    'roleCbH',
-    'roleCbBracketR',
-    'roleSbSlash',
-    'roleSbCtrlK',
-    'monacoCtrlK',
-    'monacoH',
-    'xtermSlash',
-    'shadowCeH',
-    'shadowCeSlash',
-    'imeH'
-  ]) {
+  for (const key of ['ceH', 'ceSlash', 'ceBracketL', 'ceBracketR', 'ceCtrlK', 'nestedH', 'nestedSlash', 'textNodeH', 'roleTbH', 'roleCbH', 'roleCbBracketR', 'roleSbSlash', 'roleSbCtrlK', 'monacoCtrlK', 'monacoH', 'xtermSlash', 'shadowCeH', 'shadowCeSlash', 'imeH']) {
     assert.equal(r[key].defaultPrevented, false, `${key} should not call preventDefault()`);
     assert.equal(r[key].spotlight, false, `${key} should not toggle spotlight`);
     assert.equal(r[key].qFocused, false, `${key} should not steal focus to #fsp-q`);
   }
 
-  assert.equal(
-    r.nonEditBracketR.defaultPrevented,
-    true,
-    '] outside editable targets with armed req drawer should navigate to next request'
-  );
-  assert.equal(
-    r.nonEditBracketL.defaultPrevented,
-    true,
-    '[ outside editable targets with armed req drawer should navigate to previous request'
-  );
-  assert.equal(
-    r.nonEditH.defaultPrevented,
-    true,
-    `H outside editable targets should still trigger spotlight: ${JSON.stringify(r)}`
-  );
+  assert.equal(r.nonEditBracketR.defaultPrevented, true, '] outside editable targets with armed req drawer should navigate to next request');
+  assert.equal(r.nonEditBracketL.defaultPrevented, true, '[ outside editable targets with armed req drawer should navigate to previous request');
+  assert.equal(r.nonEditH.defaultPrevented, true, `H outside editable targets should still trigger spotlight: ${JSON.stringify(r)}`);
   assert.equal(r.nonEditH.spotlight, true, 'H should turn spotlight ON');
   assert.equal(r.nonEditHToggleOff.spotlight, false, 'Second H should turn spotlight OFF');
-  assert.equal(
-    r.nonEditSlash.defaultPrevented,
-    true,
-    '/ outside editable targets should focus search'
-  );
+  assert.equal(r.nonEditSlash.defaultPrevented, true, '/ outside editable targets should focus search');
   assert.equal(r.nonEditSlash.qFocused, true, '/ should focus #fsp-q');
-  assert.equal(
-    r.nonEditCtrlK.defaultPrevented,
-    true,
-    'Ctrl+K outside editable targets should focus search'
-  );
+  assert.equal(r.nonEditCtrlK.defaultPrevented, true, 'Ctrl+K outside editable targets should focus search');
   assert.equal(r.nonEditCtrlK.qFocused, true, 'Ctrl+K should focus #fsp-q');
 });
 
 test('Issue #482 (Bug 2): insights.unattributedAccount is localized across all 21 languages with zero Chinese fallback leakage', () => {
-  const insightsSrc = fs.readFileSync(
-    path.join(ROOT, 'src', 'renderer', 'insights-and-views.js'),
-    'utf8'
-  );
-  assert.ok(
-    !insightsSrc.includes("copy.unattributedAccount || '无法归属的历史'"),
-    'Must not fall back to hardcoded Simplified Chinese literal'
-  );
+  const insightsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'insights-and-views.js'), 'utf8');
+  assert.ok(!insightsSrc.includes("copy.unattributedAccount || '无法归属的历史'"), 'Must not fall back to hardcoded Simplified Chinese literal');
 
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const exposedSrc = insightsSrc.replace(
@@ -460,21 +378,11 @@ test('Issue #482 (Bug 2): insights.unattributedAccount is localized across all 2
   assert.equal(typeof sandbox.__TEST_GET_INSIGHTS_COPY__, 'function');
   assert.equal(sandbox.__TEST_GET_INSIGHTS_COPY__('zh-CN').unattributedAccount, '无法归属的历史');
   assert.equal(sandbox.__TEST_GET_INSIGHTS_COPY__('zh-TW').unattributedAccount, '無法歸屬的歷史');
-  assert.equal(
-    sandbox.__TEST_GET_INSIGHTS_COPY__('en').unattributedAccount,
-    'Unattributed history'
-  );
+  assert.equal(sandbox.__TEST_GET_INSIGHTS_COPY__('en').unattributedAccount, 'Unattributed history');
 
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
-  const localeFiles = fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort();
-  assert.equal(
-    localeFiles.length,
-    18,
-    'Expected 18 external locale JSON files (21 total languages)'
-  );
+  const localeFiles = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
+  assert.equal(localeFiles.length, 18, 'Expected 18 external locale JSON files (21 total languages)');
   for (const file of localeFiles) {
     const json = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8'));
     const val = json['insights.unattributedAccount'];

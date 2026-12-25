@@ -5,13 +5,7 @@ const path = require('node:path');
 const DICT_FILE = path.join(__dirname, 'swarm-zh-dict.json');
 const DEFAULT_DIR = path.join(
   process.env.USERPROFILE || process.env.HOME || '',
-  '.gemini',
-  'antigravity',
-  'builtin',
-  'plugins',
-  'swarm',
-  'sidecars',
-  'swarm_board'
+  '.gemini', 'antigravity', 'builtin', 'plugins', 'swarm', 'sidecars', 'swarm_board'
 );
 
 const args = process.argv.slice(2);
@@ -45,16 +39,7 @@ if (restore) {
 
 const rawDict = JSON.parse(fs.readFileSync(DICT_FILE, 'utf8'));
 const dict = rawDict.dict || {};
-const rules = (rawDict.rules || []).map(
-  (r) =>
-    '[' +
-    JSON.stringify(r.pattern) +
-    ', ' +
-    JSON.stringify(r.flags || 'g') +
-    ', ' +
-    JSON.stringify(r.replacement) +
-    ']'
-);
+const rules = (rawDict.rules || []).map((r) => '[' + JSON.stringify(r.pattern) + ', ' + JSON.stringify(r.flags || 'g') + ', ' + JSON.stringify(r.replacement) + ']');
 
 const runtime = [
   '(function () {',
@@ -137,19 +122,10 @@ fs.writeFileSync(scriptPath, runtime, 'utf8');
 let html = fs.readFileSync(backupPath, 'utf8');
 const inline = '  <script>\n' + runtime + '</script>\n';
 if (html.includes('<script src="/app.js"></script>')) {
-  html = html.replace(
-    '<script src="/app.js"></script>',
-    '<script src="/app.js"></script>\n' + inline
-  );
+  html = html.replace('<script src="/app.js"></script>', '<script src="/app.js"></script>\n' + inline);
 } else {
   html = html.replace('</body>', inline + '</body>');
 }
 fs.writeFileSync(indexPath, html, 'utf8');
-console.log(
-  '[localize-swarm-ui] 已把本地化脚本内联进 index.html (' +
-    runtime.length +
-    ' 字节, 词典 ' +
-    Object.keys(dict).length +
-    ' 条)'
-);
+console.log('[localize-swarm-ui] 已把本地化脚本内联进 index.html (' + runtime.length + ' 字节, 词典 ' + Object.keys(dict).length + ' 条)');
 console.log('[localize-swarm-ui] 完成: ' + root);

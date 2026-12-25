@@ -22,11 +22,7 @@ test('G6 PR5A: workspace root fence allows ancestor NTFS Junction above root, bl
   fs.writeFileSync(path.join(realWs, 'hello.txt'), 'world', 'utf8');
 
   const junctionContainer = path.join(base, 'junction-storage');
-  fs.symlinkSync(
-    realContainer,
-    junctionContainer,
-    process.platform === 'win32' ? 'junction' : 'dir'
-  );
+  fs.symlinkSync(realContainer, junctionContainer, process.platform === 'win32' ? 'junction' : 'dir');
   const wsViaJunction = path.join(junctionContainer, 'my-project');
 
   const okRes = wsFs.resolvePathInWorkspace(path.join(wsViaJunction, 'hello.txt'), {
@@ -45,28 +41,10 @@ test('G6 PR5A: workspace root fence allows ancestor NTFS Junction above root, bl
   assert.equal(escRes.ok, false);
   assert.equal(escRes.errorCode, 'symlink_escape');
 
-  assert.equal(
-    wsFs.resolvePathInWorkspace('\\\\evil-host\\share\\a.txt', {
-      workspaceRoots: [realWs],
-      useCollectorRoots: false
-    }).errorCode,
-    'unc_blocked'
-  );
-  assert.equal(
-    wsFs.resolvePathInWorkspace(path.join(realWs, '..', '..', 'secret-outside', 'secret.txt'), {
-      workspaceRoots: [realWs],
-      useCollectorRoots: false
-    }).errorCode,
-    'outside_workspace'
-  );
+  assert.equal(wsFs.resolvePathInWorkspace('\\\\evil-host\\share\\a.txt', { workspaceRoots: [realWs], useCollectorRoots: false }).errorCode, 'unc_blocked');
+  assert.equal(wsFs.resolvePathInWorkspace(path.join(realWs, '..', '..', 'secret-outside', 'secret.txt'), { workspaceRoots: [realWs], useCollectorRoots: false }).errorCode, 'outside_workspace');
   if (process.platform === 'win32') {
-    assert.equal(
-      wsFs.resolvePathInWorkspace(path.join(realWs, 'hello.txt:stream'), {
-        workspaceRoots: [realWs],
-        useCollectorRoots: false
-      }).ok,
-      false
-    );
+    assert.equal(wsFs.resolvePathInWorkspace(path.join(realWs, 'hello.txt:stream'), { workspaceRoots: [realWs], useCollectorRoots: false }).ok, false);
   }
 });
 
@@ -80,153 +58,48 @@ test('G6 PR5A: CRUD, rename, copy/move non-collision, self-nesting block, .git/r
   fs.writeFileSync(path.join(gitDir, 'HEAD'), 'ref: refs/heads/main\n', 'utf8');
   const opts = { workspaceRoots: [ws], useCollectorRoots: false };
 
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'createFile', parentDir: ws, name: 'CON.txt' },
-        opts
-      )
-    ).errorCode,
-    'reserved_name'
-  );
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'createFile', parentDir: ws, name: 'bad:name.txt' },
-        opts
-      )
-    ).errorCode,
-    'invalid_name'
-  );
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'createFolder', parentDir: ws, name: '.git' },
-        opts
-      )
-    ).errorCode,
-    'protected_path'
-  );
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'createFile', parentDir: ws, name: 'CON.txt' }, opts)).errorCode, 'reserved_name');
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'createFile', parentDir: ws, name: 'bad:name.txt' }, opts)).errorCode, 'invalid_name');
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'createFolder', parentDir: ws, name: '.git' }, opts)).errorCode, 'protected_path');
 
-  const cFolder = await wsFs.handleWorkspaceFsAction(
-    { action: 'createFolder', parentDir: ws, name: 'docs' },
-    opts
-  );
+  const cFolder = await wsFs.handleWorkspaceFsAction({ action: 'createFolder', parentDir: ws, name: 'docs' }, opts);
   assert.equal(cFolder.ok, true);
-  const cFile = await wsFs.handleWorkspaceFsAction(
-    { action: 'createFile', parentDir: cFolder.realPath, name: 'note.md' },
-    opts
-  );
+  const cFile = await wsFs.handleWorkspaceFsAction({ action: 'createFile', parentDir: cFolder.realPath, name: 'note.md' }, opts);
   assert.equal(cFile.ok, true);
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'createFile', parentDir: cFolder.realPath, name: 'note.md' },
-        opts
-      )
-    ).errorCode,
-    'already_exists'
-  );
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'createFile', parentDir: cFolder.realPath, name: 'note.md' }, opts)).errorCode, 'already_exists');
 
-  const renamed = await wsFs.handleWorkspaceFsAction(
-    { action: 'rename', path: cFile.realPath, newName: 'guide.md' },
-    opts
-  );
+  const renamed = await wsFs.handleWorkspaceFsAction({ action: 'rename', path: cFile.realPath, newName: 'guide.md' }, opts);
   assert.equal(renamed.ok, true);
   assert.equal(path.basename(renamed.realPath), 'guide.md');
-  assert.equal(
-    (await wsFs.handleWorkspaceFsAction({ action: 'rename', path: ws, newName: 'hacked' }, opts))
-      .errorCode,
-    'protected_path'
-  );
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'rename', path: gitDir, newName: 'not-git' },
-        opts
-      )
-    ).errorCode,
-    'protected_path'
-  );
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'rename', path: ws, newName: 'hacked' }, opts)).errorCode, 'protected_path');
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'rename', path: gitDir, newName: 'not-git' }, opts)).errorCode, 'protected_path');
 
-  const copied = await wsFs.handleWorkspaceFsAction(
-    { action: 'copy', paths: [renamed.realPath], destDir: cFolder.realPath },
-    opts
-  );
+  const copied = await wsFs.handleWorkspaceFsAction({ action: 'copy', paths: [renamed.realPath], destDir: cFolder.realPath }, opts);
   assert.equal(copied.ok, true);
   assert.equal(copied.items[0].name, 'guide (1).md');
 
   const subDir = path.join(cFolder.realPath, 'sub');
   fs.mkdirSync(subDir, { recursive: true });
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'copy', paths: [cFolder.realPath], destDir: subDir },
-        opts
-      )
-    ).errorCode,
-    'self_nesting_blocked'
-  );
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'move', paths: [cFolder.realPath], destDir: cFolder.realPath },
-        opts
-      )
-    ).errorCode,
-    'self_nesting_blocked'
-  );
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'copy', paths: [cFolder.realPath], destDir: subDir }, opts)).errorCode, 'self_nesting_blocked');
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'move', paths: [cFolder.realPath], destDir: cFolder.realPath }, opts)).errorCode, 'self_nesting_blocked');
 
-  const noTrash = await wsFs.handleWorkspaceFsAction(
-    { action: 'trash', path: renamed.realPath, confirmed: true },
-    opts
-  );
+  const noTrash = await wsFs.handleWorkspaceFsAction({ action: 'trash', path: renamed.realPath, confirmed: true }, opts);
   assert.equal(noTrash.ok, false);
   assert.equal(noTrash.errorCode, 'trash_unavailable');
-  assert.equal(
-    fs.existsSync(renamed.realPath),
-    true,
-    'file MUST still exist when trash is unavailable'
-  );
+  assert.equal(fs.existsSync(renamed.realPath), true, 'file MUST still exist when trash is unavailable');
 
-  const needConfirm = await wsFs.handleWorkspaceFsAction(
-    { action: 'trash', path: cFolder.realPath },
-    { ...opts, trashItem: async () => {} }
-  );
+  const needConfirm = await wsFs.handleWorkspaceFsAction({ action: 'trash', path: cFolder.realPath }, { ...opts, trashItem: async () => {} });
   assert.equal(needConfirm.ok, false);
   assert.equal(needConfirm.errorCode, 'confirm_non_empty_dir');
   assert.equal(needConfirm.needsConfirm, true);
 
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'trash', path: ws, confirmed: true },
-        { ...opts, trashItem: async () => {} }
-      )
-    ).errorCode,
-    'protected_path'
-  );
-  assert.equal(
-    (
-      await wsFs.handleWorkspaceFsAction(
-        { action: 'trash', path: gitDir, confirmed: true },
-        { ...opts, trashItem: async () => {} }
-      )
-    ).errorCode,
-    'protected_path'
-  );
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'trash', path: ws, confirmed: true }, { ...opts, trashItem: async () => {} })).errorCode, 'protected_path');
+  assert.equal((await wsFs.handleWorkspaceFsAction({ action: 'trash', path: gitDir, confirmed: true }, { ...opts, trashItem: async () => {} })).errorCode, 'protected_path');
 
   const trashed = [];
   const okTrash = await wsFs.handleWorkspaceFsAction(
     { action: 'trash', path: renamed.realPath, confirmed: true },
-    {
-      ...opts,
-      electronShell: {
-        trashItem: async (p) => {
-          trashed.push(p);
-        }
-      }
-    }
+    { ...opts, electronShell: { trashItem: async (p) => { trashed.push(p); } } }
   );
   assert.equal(okTrash.ok, true);
   assert.equal(trashed.length, 1);
@@ -265,12 +138,7 @@ test('G6 PR1+PR5A: Fiber 3-layer workspace tree extraction (3-way file/dir/blank
   };
   fakeIcon.parentElement = fakeRow;
   fakeRow.parentElement = fakeSidebar;
-  fakeIcon.closest = (sel) =>
-    sel.includes('file-tree-node-icon')
-      ? fakeIcon
-      : sel.includes('tab-file-tree-sidebar')
-        ? fakeSidebar
-        : null;
+  fakeIcon.closest = (sel) => (sel.includes('file-tree-node-icon') ? fakeIcon : (sel.includes('tab-file-tree-sidebar') ? fakeSidebar : null));
   fakeRow.closest = (sel) => (sel.includes('tab-file-tree-sidebar') ? fakeSidebar : null);
 
   const hit = ctxHub.extractWorkspaceTreeNodeFromEvent(fakeIcon, [fakeIcon, fakeRow, fakeSidebar]);
@@ -303,28 +171,19 @@ test('G6+G7 backend: readWorkspaceFile binary sniff & writeWorkspaceFile expecte
   assert.equal(r1.content, '# v1\n');
   assert.equal(r1.editable, true);
 
-  const w1 = wsFs.writeWorkspaceFile(
-    { path: mdFile, content: '# v2\n', expectedMtimeMs: r1.mtimeMs },
-    opts
-  );
+  const w1 = wsFs.writeWorkspaceFile({ path: mdFile, content: '# v2\n', expectedMtimeMs: r1.mtimeMs }, opts);
   assert.equal(w1.ok, true);
 
   const bumped = new Date(Date.now() + 5000);
   fs.utimesSync(mdFile, bumped, bumped);
 
-  const wConflict = wsFs.writeWorkspaceFile(
-    { path: mdFile, content: '# stale\n', expectedMtimeMs: w1.mtimeMs },
-    opts
-  );
+  const wConflict = wsFs.writeWorkspaceFile({ path: mdFile, content: '# stale\n', expectedMtimeMs: w1.mtimeMs }, opts);
   assert.equal(wConflict.ok, false);
   assert.equal(wConflict.errorCode, 'conflict_mtime');
   assert.equal(fs.readFileSync(mdFile, 'utf8'), '# v2\n');
 
   const huge = 'a'.repeat(wsFs.MAX_EDIT_FILE_BYTES + 16);
-  assert.equal(
-    wsFs.writeWorkspaceFile({ path: mdFile, content: huge, forceOverwrite: true }, opts).errorCode,
-    'file_too_large'
-  );
+  assert.equal(wsFs.writeWorkspaceFile({ path: mdFile, content: huge, forceOverwrite: true }, opts).errorCode, 'file_too_large');
 });
 
 test('G6+G7 security regression: missing expectedMtimeMs blocked, alias+interior symlink escape blocked, sub/.git move/copy blocked, failed copy rollback, and # HTML probe', async (t) => {
@@ -342,60 +201,33 @@ test('G6+G7 security regression: missing expectedMtimeMs blocked, alias+interior
   fs.writeFileSync(path.join(realWs, 'sub', '.git', 'HEAD'), 'fake', 'utf8');
   fs.writeFileSync(path.join(realWs, 'dir-with-link', 'ok.txt'), 'ok', 'utf8');
   fs.symlinkSync(realWs, aliasWs, process.platform === 'win32' ? 'junction' : 'dir');
-  fs.symlinkSync(
-    outside,
-    path.join(realWs, 'inner-link'),
-    process.platform === 'win32' ? 'junction' : 'dir'
-  );
-  fs.symlinkSync(
-    outside,
-    path.join(realWs, 'dir-with-link', 'bad-link'),
-    process.platform === 'win32' ? 'junction' : 'dir'
-  );
+  fs.symlinkSync(outside, path.join(realWs, 'inner-link'), process.platform === 'win32' ? 'junction' : 'dir');
+  fs.symlinkSync(outside, path.join(realWs, 'dir-with-link', 'bad-link'), process.platform === 'win32' ? 'junction' : 'dir');
 
   const opts = { workspaceRoots: [realWs], useCollectorRoots: false };
 
-  const noMtime = wsFs.writeWorkspaceFile(
-    { path: path.join(realWs, 'doc.md'), content: 'bypassed' },
-    opts
-  );
+  const noMtime = wsFs.writeWorkspaceFile({ path: path.join(realWs, 'doc.md'), content: 'bypassed' }, opts);
   assert.equal(noMtime.ok, false);
   assert.equal(noMtime.errorCode, 'missing_expected_mtime');
   assert.equal(fs.readFileSync(path.join(realWs, 'doc.md'), 'utf8'), 'original');
 
-  const aliasInterior = wsFs.resolvePathInWorkspace(
-    path.join(aliasWs, 'inner-link', 'secret.txt'),
-    opts
-  );
+  const aliasInterior = wsFs.resolvePathInWorkspace(path.join(aliasWs, 'inner-link', 'secret.txt'), opts);
   assert.equal(aliasInterior.ok, false);
   assert.equal(aliasInterior.errorCode, 'symlink_escape');
 
-  const moveGit = await wsFs.handleWorkspaceFsAction(
-    { action: 'move', paths: [path.join(realWs, 'sub', '.git')], destDir: realWs },
-    opts
-  );
+  const moveGit = await wsFs.handleWorkspaceFsAction({ action: 'move', paths: [path.join(realWs, 'sub', '.git')], destDir: realWs }, opts);
   assert.equal(moveGit.ok, false);
   assert.equal(moveGit.errorCode, 'protected_path');
-  const copyGit = await wsFs.handleWorkspaceFsAction(
-    { action: 'copy', paths: [path.join(realWs, 'sub', '.git')], destDir: realWs },
-    opts
-  );
+  const copyGit = await wsFs.handleWorkspaceFsAction({ action: 'copy', paths: [path.join(realWs, 'sub', '.git')], destDir: realWs }, opts);
   assert.equal(copyGit.ok, false);
   assert.equal(copyGit.errorCode, 'protected_path');
 
   const copyDest = path.join(realWs, 'dest');
   fs.mkdirSync(copyDest, { recursive: true });
-  const failCopy = await wsFs.handleWorkspaceFsAction(
-    { action: 'copy', paths: [path.join(realWs, 'dir-with-link')], destDir: copyDest },
-    opts
-  );
+  const failCopy = await wsFs.handleWorkspaceFsAction({ action: 'copy', paths: [path.join(realWs, 'dir-with-link')], destDir: copyDest }, opts);
   assert.equal(failCopy.ok, false);
   assert.equal(failCopy.errorCode, 'symlink_escape');
-  assert.equal(
-    fs.existsSync(path.join(copyDest, 'dir-with-link')),
-    false,
-    'partial copy dir must be rolled back'
-  );
+  assert.equal(fs.existsSync(path.join(copyDest, 'dir-with-link')), false, 'partial copy dir must be rolled back');
 
   const hashHtml = path.join(realWs, 'report#1.html');
   fs.writeFileSync(hashHtml, '<div>' + 'x'.repeat(25000) + '</div>', 'utf8');
@@ -418,29 +250,20 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
       innerHTML: '',
       title: '',
       textContent: '',
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      removeAttribute(k) { attrs.delete(k); },
       addEventListener() {},
       removeEventListener() {},
-      getBoundingClientRect: () =>
-        rect || { top: 0, left: 0, right: 900, bottom: 700, width: 900, height: 700 },
+      getBoundingClientRect: () => rect || { top: 0, left: 0, right: 900, bottom: 700, width: 900, height: 700 },
       appendChild(child) {
-        if (child.parentElement)
-          child.parentElement.children = child.parentElement.children.filter((c) => c !== child);
+        if (child.parentElement) child.parentElement.children = child.parentElement.children.filter(c => c !== child);
         child.parentElement = this;
         this.children.push(child);
         return child;
       },
       insertBefore(child, ref) {
-        if (child.parentElement)
-          child.parentElement.children = child.parentElement.children.filter((c) => c !== child);
+        if (child.parentElement) child.parentElement.children = child.parentElement.children.filter(c => c !== child);
         child.parentElement = this;
         const idx = this.children.indexOf(ref);
         if (idx >= 0) this.children.splice(idx, 0, child);
@@ -449,7 +272,7 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
       },
       remove() {
         if (this.parentElement) {
-          this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+          this.parentElement.children = this.parentElement.children.filter(c => c !== this);
           this.parentElement = null;
         }
       },
@@ -460,12 +283,8 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
         }
         return null;
       },
-      contains(node) {
-        return node === this || this.children.includes(node);
-      },
-      get firstChild() {
-        return this.children[0] || null;
-      }
+      contains(node) { return node === this || this.children.includes(node); },
+      get firstChild() { return this.children[0] || null; }
     };
     return el;
   };
@@ -474,30 +293,9 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
   const sbWrap = makeEl('div', 'sb-wrap');
   const sbList = makeEl('div', 'sb-list');
   sbWrap.appendChild(sbList);
-  const chatView = makeEl('div', 'chat-view', {
-    top: 0,
-    left: 260,
-    right: 1200,
-    bottom: 800,
-    width: 940,
-    height: 800
-  });
-  const topTabsPill = makeEl('div', 'ag-session-tabs-host', {
-    top: 44,
-    left: 274,
-    right: 780,
-    bottom: 84,
-    width: 506,
-    height: 40
-  });
-  const composerEl = makeEl('div', 'composer', {
-    top: 680,
-    left: 280,
-    right: 1180,
-    bottom: 788,
-    width: 900,
-    height: 108
-  });
+  const chatView = makeEl('div', 'chat-view', { top: 0, left: 260, right: 1200, bottom: 800, width: 940, height: 800 });
+  const topTabsPill = makeEl('div', 'ag-session-tabs-host', { top: 44, left: 274, right: 780, bottom: 84, width: 506, height: 40 });
+  const composerEl = makeEl('div', 'composer', { top: 680, left: 280, right: 1180, bottom: 788, width: 900, height: 108 });
   chatView.appendChild(composerEl);
 
   let createdBtn = null;
@@ -513,8 +311,7 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
     },
     getElementById(id) {
       if (id === 'ag-session-tabs-host') return topTabsPill;
-      if (id === 'ag-panel-rescue-dock-btn')
-        return createdBtn && createdBtn.parentElement ? createdBtn : null;
+      if (id === 'ag-panel-rescue-dock-btn') return createdBtn && createdBtn.parentElement ? createdBtn : null;
       return null;
     },
     querySelector(sel) {
@@ -524,9 +321,7 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
       if (sel === '.surface-composer') return composerEl;
       return null;
     },
-    querySelectorAll() {
-      return [];
-    }
+    querySelectorAll() { return []; }
   };
   const win = {
     innerWidth: 1280,
@@ -547,11 +342,7 @@ test('PR1 regression: sidebar rescue dock removes legacy 4 chat corners (normali
 
   for (const legacyPos of ['chat-bottom-left', 'chat-top-left', 'chat-top-right']) {
     ctrl.setConfig({ panelRescueButtonPosition: legacyPos });
-    assert.equal(
-      doc.getElementById('ag-panel-rescue-dock-btn'),
-      null,
-      `legacy ${legacyPos} must normalize to off`
-    );
+    assert.equal(doc.getElementById('ag-panel-rescue-dock-btn'), null, `legacy ${legacyPos} must normalize to off`);
   }
 
   ctrl.setConfig({ panelRescueButtonPosition: 'sidebar-nav' });
@@ -578,34 +369,18 @@ test('Wave 2: revealLocalFileInManager uses electronShell for both file and dire
   const opened = [];
   let spawnCalled = false;
   const fakeShell = {
-    showItemInFolder: (p) => {
-      shown.push(p);
-    },
-    openPath: async (p) => {
-      opened.push(p);
-      return '';
-    }
+    showItemInFolder: (p) => { shown.push(p); },
+    openPath: async (p) => { opened.push(p); return ''; }
   };
-  const spawnGuard = () => {
-    spawnCalled = true;
-    throw new Error('spawn must not be called when electronShell is present');
-  };
+  const spawnGuard = () => { spawnCalled = true; throw new Error('spawn must not be called when electronShell is present'); };
 
-  const rFile = await revealLocalFileInManager(filePath, {
-    electronShell: fakeShell,
-    spawnImpl: spawnGuard,
-    literalPath: true
-  });
+  const rFile = await revealLocalFileInManager(filePath, { electronShell: fakeShell, spawnImpl: spawnGuard, literalPath: true });
   assert.equal(rFile.ok, true);
   assert.equal(rFile.method, 'electron-shell');
   assert.equal(shown.length, 1);
   assert.equal(spawnCalled, false);
 
-  const rDir = await revealLocalFileInManager(subDir, {
-    electronShell: fakeShell,
-    spawnImpl: spawnGuard,
-    literalPath: true
-  });
+  const rDir = await revealLocalFileInManager(subDir, { electronShell: fakeShell, spawnImpl: spawnGuard, literalPath: true });
   assert.equal(rDir.ok, true);
   assert.equal(rDir.method, 'electron-shell');
   assert.equal(opened.length, 1);
@@ -634,20 +409,12 @@ test('Review regression: blank scroll container in multi-row file tree resolves 
       removeAttribute: (k) => map.delete(k),
       closest(sel) {
         let cur = this;
-        const parts = sel.split(',').map((s) => s.trim());
+        const parts = sel.split(',').map(s => s.trim());
         while (cur) {
           for (const p of parts) {
             if (p === '[role="treeitem"]' && cur.getAttribute('role') === 'treeitem') return cur;
-            if (
-              p === '[data-testid="tab-file-tree-sidebar"]' &&
-              cur.getAttribute('data-testid') === 'tab-file-tree-sidebar'
-            )
-              return cur;
-            if (
-              p === '[data-testid="file-tree-node-icon"]' &&
-              cur.getAttribute('data-testid') === 'file-tree-node-icon'
-            )
-              return cur;
+            if (p === '[data-testid="tab-file-tree-sidebar"]' && cur.getAttribute('data-testid') === 'tab-file-tree-sidebar') return cur;
+            if (p === '[data-testid="file-tree-node-icon"]' && cur.getAttribute('data-testid') === 'file-tree-node-icon') return cur;
           }
           cur = cur.parentElement;
         }
@@ -657,11 +424,8 @@ test('Review regression: blank scroll container in multi-row file tree resolves 
         const out = [];
         const walk = (el) => {
           for (const c of el.children) {
-            if (
-              (sel === '[role="treeitem"]' && c.getAttribute('role') === 'treeitem') ||
-              (sel === '[data-testid="file-tree-node-icon"]' &&
-                c.getAttribute('data-testid') === 'file-tree-node-icon')
-            ) {
+            if ((sel === '[role="treeitem"]' && c.getAttribute('role') === 'treeitem')
+              || (sel === '[data-testid="file-tree-node-icon"]' && c.getAttribute('data-testid') === 'file-tree-node-icon')) {
               out.push(c);
             }
             walk(c);
@@ -670,9 +434,7 @@ test('Review regression: blank scroll container in multi-row file tree resolves 
         walk(this);
         return out;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      }
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     };
     for (const c of children) {
       c.parentElement = node;
@@ -686,11 +448,7 @@ test('Review regression: blank scroll container in multi-row file tree resolves 
   const icon2 = makeNode('span', { 'data-testid': 'file-tree-node-icon' });
   const row2 = makeNode('div', { role: 'treeitem', 'data-file-path': 'D:\\ws\\beta.ts' }, [icon2]);
   const scrollList = makeNode('div', { class: 'file-tree-scroll-list' }, [row1, row2]);
-  const sidebar = makeNode(
-    'div',
-    { 'data-testid': 'tab-file-tree-sidebar', 'data-workspace-root': 'D:\\ws' },
-    [scrollList]
-  );
+  const sidebar = makeNode('div', { 'data-testid': 'tab-file-tree-sidebar', 'data-workspace-root': 'D:\\ws' }, [scrollList]);
 
   const blankHit = hubMod.extractWorkspaceTreeNodeFromEvent(scrollList, [scrollList, sidebar]);
   assert.ok(blankHit);
@@ -698,12 +456,7 @@ test('Review regression: blank scroll container in multi-row file tree resolves 
   assert.equal(blankHit.isBlank, true);
   assert.equal(blankHit.rawUri, 'D:\\ws');
 
-  const fileHit = hubMod.extractWorkspaceTreeNodeFromEvent(icon2, [
-    icon2,
-    row2,
-    scrollList,
-    sidebar
-  ]);
+  const fileHit = hubMod.extractWorkspaceTreeNodeFromEvent(icon2, [icon2, row2, scrollList, sidebar]);
   assert.ok(fileHit);
   assert.equal(fileHit.kind, 'file');
   assert.equal(fileHit.rawUri, 'D:\\ws\\beta.ts');
@@ -718,21 +471,9 @@ test('Review regression: unsafe system/drive workspaceRoot blocked, UTF-8 bounda
   const opts = { workspaceRoots: [ws], useCollectorRoots: false };
 
   const fsRoot = path.parse(base).root;
-  assert.equal(
-    wsFs.collectRegisteredWorkspaceRoots({
-      workspaceRoots: [fsRoot, os.homedir()],
-      useCollectorRoots: false
-    }).length,
-    0
-  );
+  assert.equal(wsFs.collectRegisteredWorkspaceRoots({ workspaceRoots: [fsRoot, os.homedir()], useCollectorRoots: false }).length, 0);
   if (process.platform === 'win32' && process.env.SystemRoot) {
-    assert.equal(
-      wsFs.collectRegisteredWorkspaceRoots({
-        workspaceRoots: [process.env.SystemRoot],
-        useCollectorRoots: false
-      }).length,
-      0
-    );
+    assert.equal(wsFs.collectRegisteredWorkspaceRoots({ workspaceRoots: [process.env.SystemRoot], useCollectorRoots: false }).length, 0);
   }
 
   const bigUtf8 = path.join(ws, 'big-cjk.txt');
@@ -742,11 +483,7 @@ test('Review regression: unsafe system/drive workspaceRoot blocked, UTF-8 bounda
   const readBig = wsFs.readWorkspaceFile({ path: bigUtf8 }, opts);
   assert.equal(readBig.ok, true);
   assert.equal(readBig.truncated, true);
-  assert.equal(
-    readBig.content.includes('\uFFFD'),
-    false,
-    'truncated UTF-8 content must not contain U+FFFD replacement char'
-  );
+  assert.equal(readBig.content.includes('\uFFFD'), false, 'truncated UTF-8 content must not contain U+FFFD replacement char');
   assert.equal(readBig.content.length, wsFs.MAX_EDIT_FILE_BYTES - 1);
 
   const aFile = path.join(ws, 'a.txt');
@@ -758,21 +495,11 @@ test('Review regression: unsafe system/drive workspaceRoot blocked, UTF-8 bounda
     opts
   );
   assert.equal(badBatchMove.ok, false);
-  assert.equal(
-    fs.existsSync(aFile),
-    true,
-    'a.txt must NOT be moved when second batch item fails validation'
-  );
+  assert.equal(fs.existsSync(aFile), true, 'a.txt must NOT be moved when second batch item fails validation');
   assert.equal(fs.existsSync(path.join(dstDir, 'a.txt')), false);
 
   const { MAIN_CAPABILITIES } = require('../lib/meter-main');
-  for (const cap of [
-    'openLocalFile',
-    'openContextItem',
-    'workspaceFs',
-    'readWorkspaceFile',
-    'writeWorkspaceFile'
-  ]) {
+  for (const cap of ['openLocalFile', 'openContextItem', 'workspaceFs', 'readWorkspaceFile', 'writeWorkspaceFile']) {
     assert.equal(MAIN_CAPABILITIES[cap], true, `MAIN_CAPABILITIES.${cap} must be true`);
   }
 });
@@ -835,11 +562,7 @@ test('Review regression 2: EXDEV file/dir move, EXDEV EEXIST never deletes pre-e
   );
   assert.equal(raceRes.ok, false);
   assert.equal(raceRes.errorCode, 'already_exists');
-  assert.equal(
-    fs.readFileSync(raceDst, 'utf8'),
-    'pre-existing-precious-data',
-    'pre-existing target must never be deleted on EEXIST'
-  );
+  assert.equal(fs.readFileSync(raceDst, 'utf8'), 'pre-existing-precious-data', 'pre-existing target must never be deleted on EEXIST');
   assert.equal(fs.readFileSync(raceSrc, 'utf8'), 'from-src', 'source must remain intact');
   assert.equal(unlinkedPaths.length, 0);
 
@@ -852,8 +575,5 @@ test('Review regression 2: EXDEV file/dir move, EXDEV EEXIST never deletes pre-e
     { workspaceRoots: [ws], useCollectorRoots: false }
   );
   assert.equal(batchRes.ok, true);
-  assert.equal(
-    fs.readFileSync(path.join(dstDir, 'parent-batch', 'nested.txt'), 'utf8'),
-    'nested-content'
-  );
+  assert.equal(fs.readFileSync(path.join(dstDir, 'parent-batch', 'nested.txt'), 'utf8'), 'nested-content');
 });

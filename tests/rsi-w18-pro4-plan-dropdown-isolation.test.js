@@ -17,10 +17,7 @@ function createDomHarness() {
 
   function matchesSelector(node, sel) {
     if (!node || !sel) return false;
-    const parts = String(sel)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
     if (parts.length > 1) return parts.some((p) => matchesSelector(node, p));
     let rem = sel;
     const attrRe = /\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]/g;
@@ -60,8 +57,7 @@ function createDomHarness() {
       const isClose = Boolean(m[1]);
       const tag = m[2];
       const attrStr = m[3] || '';
-      const selfClose =
-        Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
+      const selfClose = Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
       if (isClose) {
         if (stack.length > 1) stack.pop();
         continue;
@@ -115,24 +111,12 @@ function createDomHarness() {
         transition: '',
         filter: '',
         cssText: '',
-        setProperty(k, v) {
-          styleProps.set(k, String(v));
-          this[k] = String(v);
-        },
-        removeProperty(k) {
-          styleProps.delete(k);
-          delete this[k];
-        },
-        getPropertyValue(k) {
-          return styleProps.get(k) || this[k] || '';
-        }
+        setProperty(k, v) { styleProps.set(k, String(v)); this[k] = String(v); },
+        removeProperty(k) { styleProps.delete(k); delete this[k]; },
+        getPropertyValue(k) { return styleProps.get(k) || this[k] || ''; }
       },
-      get firstChild() {
-        return node.children[0] || null;
-      },
-      get className() {
-        return _className;
-      },
+      get firstChild() { return node.children[0] || null; },
+      get className() { return _className; },
       set className(val) {
         _className = String(val || '');
         classSet.clear();
@@ -141,9 +125,7 @@ function createDomHarness() {
       },
       classList: {
         add(...names) {
-          for (const n of names) {
-            if (n) classSet.add(n);
-          }
+          for (const n of names) { if (n) classSet.add(n); }
           _className = Array.from(classSet).join(' ');
           attrs.set('class', _className);
         },
@@ -160,9 +142,7 @@ function createDomHarness() {
           attrs.set('class', _className);
           return on;
         },
-        contains(n) {
-          return classSet.has(n);
-        }
+        contains(n) { return classSet.has(n); }
       },
       get textContent() {
         return node._textParts.join('') + node.children.map((c) => c.textContent).join('');
@@ -172,9 +152,7 @@ function createDomHarness() {
         node._textParts = [String(v ?? '')];
         _rawInnerHtml = String(v ?? '');
       },
-      get innerHTML() {
-        return _rawInnerHtml;
-      },
+      get innerHTML() { return _rawInnerHtml; },
       set innerHTML(v) {
         _rawInnerHtml = String(v ?? '');
         node._textParts = [];
@@ -192,15 +170,9 @@ function createDomHarness() {
           node.title = sv;
         }
       },
-      getAttribute(k) {
-        return attrs.has(k) ? attrs.get(k) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(k);
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
       appendChild(child) {
         if (!child) return child;
         if (child.nodeType === 11 && !child.host) {
@@ -259,9 +231,7 @@ function createDomHarness() {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -295,19 +265,12 @@ function createDomHarness() {
           currentTarget: node,
           defaultPrevented: false,
           _stopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this._stopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this._stopped = true; },
           composedPath() {
             const p = [];
             let cur = this.target;
-            while (cur) {
-              p.push(cur);
-              cur = cur.parentNode || cur.host || null;
-            }
+            while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
             p.push(doc);
             return p;
           },
@@ -338,12 +301,8 @@ function createDomHarness() {
         }
         return eventObj;
       },
-      _getListeners(type) {
-        return listeners.get(type) || [];
-      },
-      focus() {
-        activeElement = node;
-      }
+      _getListeners(type) { return listeners.get(type) || []; },
+      focus() { activeElement = node; }
     };
     if (id) node.setAttribute('id', id);
     return node;
@@ -360,26 +319,16 @@ function createDomHarness() {
     head,
     body,
     documentElement,
-    get activeElement() {
-      return activeElement;
-    },
-    createElement(tag) {
-      return createEl(tag);
-    },
+    get activeElement() { return activeElement; },
+    createElement(tag) { return createEl(tag); },
     createDocumentFragment() {
       const frag = createEl('#fragment');
       frag.nodeType = 11;
       return frag;
     },
-    getElementById(id) {
-      return elementsById.get(id) || null;
-    },
-    querySelectorAll(sel) {
-      return documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return documentElement.querySelector(sel);
-    },
+    getElementById(id) { return elementsById.get(id) || null; },
+    querySelectorAll(sel) { return documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return documentElement.querySelector(sel); },
     addEventListener(type, fn, capture = false) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       const isCap = typeof capture === 'object' ? Boolean(capture?.capture) : Boolean(capture);
@@ -402,15 +351,9 @@ function createDomHarness() {
         currentTarget: doc,
         defaultPrevented: false,
         _stopped: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this._stopped = true;
-        },
-        composedPath() {
-          return [this.target, body, doc];
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this._stopped = true; },
+        composedPath() { return [this.target, body, doc]; },
         ...ev
       };
       for (const entry of (docListeners.get(type) || []).slice()) {
@@ -449,24 +392,14 @@ function loadDropdownRuntime(opts = {}) {
 
   const storageMap = new Map(Object.entries(opts.initialStorage || {}));
   const localStorage = {
-    getItem(k) {
-      return storageMap.has(k) ? storageMap.get(k) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(k, String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(k);
-    },
-    keys() {
-      return Array.from(storageMap.keys());
-    }
+    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+    setItem(k, v) { storageMap.set(k, String(v)); },
+    removeItem(k) { storageMap.delete(k); },
+    keys() { return Array.from(storageMap.keys()); }
   };
 
   const activeDisposers = new Set();
-  let saveHandler =
-    opts.saveSettings ||
-    (async (payload) => ({ ok: true, customPlan: payload.clearPlan ? null : payload.customPlan }));
+  let saveHandler = opts.saveSettings || (async (payload) => ({ ok: true, customPlan: payload.clearPlan ? null : payload.customPlan }));
 
   win.contextMeterAPI = {
     saveSettings: (payload) => saveHandler(payload)
@@ -498,70 +431,30 @@ function loadDropdownRuntime(opts = {}) {
     Event: undefined,
     __AGContextMeterCore: core,
     ANTIGRAVITY_TOKEN_DATA: {
-      planStatus: opts.initialPlanStatus || {
-        email: '',
-        region: '未知',
-        currency: 'USD',
-        country: '未知'
-      },
-      rawPlanStatus: opts.initialPlanStatus || {
-        email: '',
-        region: '未知',
-        currency: 'USD',
-        country: '未知'
-      }
+      planStatus: opts.initialPlanStatus || { email: '', region: '未知', currency: 'USD', country: '未知' },
+      rawPlanStatus: opts.initialPlanStatus || { email: '', region: '未知', currency: 'USD', country: '未知' }
     },
-    COUNTRY_OPTIONS: [
-      { value: '未知', label: '自动检测', labelEn: 'Auto' },
-      { value: 'US', label: '美国', labelEn: 'US' }
-    ],
-    CURRENCY_OPTIONS: [
-      { value: 'USD', code: 'USD', symbol: '$', label: 'USD · $' },
-      { value: 'JPY', code: 'JPY', symbol: '¥', label: 'JPY · ¥' }
-    ],
+    COUNTRY_OPTIONS: [{ value: '未知', label: '自动检测', labelEn: 'Auto' }, { value: 'US', label: '美国', labelEn: 'US' }],
+    CURRENCY_OPTIONS: [{ value: 'USD', code: 'USD', symbol: '$', label: 'USD · $' }, { value: 'JPY', code: 'JPY', symbol: '¥', label: 'JPY · ¥' }],
     currentPanelLanguage: 'zh-CN',
     isHydratingUiControls: false,
     userActionSeq: 0,
     activeTokenView: 'tokens',
-    el(id) {
-      return elementsById.get(id) || null;
-    },
-    t(key) {
-      return key;
-    },
-    translateBackendText(x) {
-      return x || '';
-    },
-    hasClass(node, cls) {
-      return Boolean(node?.classList?.contains?.(cls));
-    },
-    addClass(node, cls) {
-      node?.classList?.add?.(cls);
-    },
-    removeClass(node, cls) {
-      node?.classList?.remove?.(cls);
-    },
-    runWithUiHydration(fn) {
-      fn();
-    },
-    localizeRegionDisplayValue(v) {
-      return v;
-    },
-    getLocalizedPresetName(p) {
-      return typeof p === 'string' ? p : p?.name || '';
-    },
-    formatPresetRegionLineParts(p) {
-      return { left: p.name, right: '', full: `${p.id} ${p.name}` };
-    },
-    formatSubscriptionSecondaryConversion() {
-      return '';
-    },
-    renderPlanDetail() {},
-    renderActiveCostEstimateView() {},
-    positionFloatingPanels() {},
-    getPluginSearchRoots() {
-      return [shadow, doc];
-    }
+    el(id) { return elementsById.get(id) || null; },
+    t(key) { return key; },
+    translateBackendText(x) { return x || ''; },
+    hasClass(node, cls) { return Boolean(node?.classList?.contains?.(cls)); },
+    addClass(node, cls) { node?.classList?.add?.(cls); },
+    removeClass(node, cls) { node?.classList?.remove?.(cls); },
+    runWithUiHydration(fn) { fn(); },
+    localizeRegionDisplayValue(v) { return v; },
+    getLocalizedPresetName(p) { return typeof p === 'string' ? p : (p?.name || ''); },
+    formatPresetRegionLineParts(p) { return { left: p.name, right: '', full: `${p.id} ${p.name}` }; },
+    formatSubscriptionSecondaryConversion() { return ''; },
+    renderPlanDetail() { },
+    renderActiveCostEstimateView() { },
+    positionFloatingPanels() { },
+    getPluginSearchRoots() { return [shadow, doc]; }
   };
   context.globalThis = context;
 
@@ -577,9 +470,7 @@ function loadDropdownRuntime(opts = {}) {
     createEl,
     storageMap,
     activeDisposers,
-    setSaveHandler(fn) {
-      saveHandler = fn;
-    }
+    setSaveHandler(fn) { saveHandler = fn; }
   };
 }
 
@@ -593,35 +484,15 @@ test('R18-06.1: persistSettingsToHost 浅合并既有全局设置且保存失败
   };
   const rt = loadDropdownRuntime({
     initialSettings,
-    initialPlanStatus: {
-      email: 'alice@example.com',
-      region: 'US 美国',
-      currency: 'USD',
-      actualPricePaid: 19.99
-    }
+    initialPlanStatus: { email: 'alice@example.com', region: 'US 美国', currency: 'USD', actualPricePaid: 19.99 }
   });
 
-  const jpPlan = {
-    region: 'JP 日本',
-    subscriptionRegion: 'JP 日本',
-    currency: 'JPY',
-    actualPricePaid: 2900,
-    priceMode: 'custom'
-  };
-  const okRes = await rt.ctx.persistSettingsToHost({
-    email: 'alice@example.com',
-    customPlan: jpPlan
-  });
+  const jpPlan = { region: 'JP 日本', subscriptionRegion: 'JP 日本', currency: 'JPY', actualPricePaid: 2900, priceMode: 'custom' };
+  const okRes = await rt.ctx.persistSettingsToHost({ email: 'alice@example.com', customPlan: jpPlan });
   assert.equal(okRes.ok, true);
-  assert.deepEqual(rt.win.__AGContextMeterSettings.uiPreferences, {
-    language: 'ja',
-    compactHeader: true
-  });
+  assert.deepEqual(rt.win.__AGContextMeterSettings.uiPreferences, { language: 'ja', compactHeader: true });
   assert.equal(rt.win.__AGContextMeterSettings.themeMode, 'dark');
-  assert.deepEqual(rt.win.__AGContextMeterSettings.colors, {
-    accent: '#38bdf8',
-    surface: '#111827'
-  });
+  assert.deepEqual(rt.win.__AGContextMeterSettings.colors, { accent: '#38bdf8', surface: '#111827' });
   assert.equal(rt.win.__AGContextMeterSettings.customPlan.region, 'JP 日本');
   assert.equal(rt.win.__AGContextMeterSettings.customPlan.actualPricePaid, 2900);
 
@@ -642,56 +513,27 @@ test('R18-06.1: persistSettingsToHost 浅合并既有全局设置且保存失败
   assert.equal(rt.win.__AGContextMeterSettings.customPlan.region, 'JP 日本');
   assert.equal(rt.win.__AGContextMeterSettings.customPlan.actualPricePaid, 2900);
   assert.equal(rt.win.__AGContextMeterSettings.themeMode, 'light');
-  assert.deepEqual(rt.win.__AGContextMeterSettings.uiPreferences, {
-    language: 'ja',
-    compactHeader: true
-  });
-  assert.deepEqual(rt.win.__AGContextMeterSettings.colors, {
-    accent: '#38bdf8',
-    surface: '#111827'
-  });
+  assert.deepEqual(rt.win.__AGContextMeterSettings.uiPreferences, { language: 'ja', compactHeader: true });
+  assert.deepEqual(rt.win.__AGContextMeterSettings.colors, { accent: '#38bdf8', surface: '#111827' });
 
   rt.setSaveHandler(async () => ({ ok: true, customPlan: null }));
-  const clearRes = await rt.ctx.persistSettingsToHost({
-    email: 'alice@example.com',
-    clearPlan: true
-  });
+  const clearRes = await rt.ctx.persistSettingsToHost({ email: 'alice@example.com', clearPlan: true });
   assert.equal(clearRes.ok, true);
   assert.equal(rt.win.__AGContextMeterSettings.customPlan, null);
-  assert.deepEqual(rt.win.__AGContextMeterSettings.uiPreferences, {
-    language: 'ja',
-    compactHeader: true
-  });
-  assert.deepEqual(rt.win.__AGContextMeterSettings.colors, {
-    accent: '#38bdf8',
-    surface: '#111827'
-  });
+  assert.deepEqual(rt.win.__AGContextMeterSettings.uiPreferences, { language: 'ja', compactHeader: true });
+  assert.deepEqual(rt.win.__AGContextMeterSettings.colors, { accent: '#38bdf8', surface: '#111827' });
 });
 
 test('R18-06.2: getStoredCustomPlanSnapshot 按规范化小写 email 分桶严格隔离且不污染全局默认键', async () => {
   const rt = loadDropdownRuntime({
     initialStorage: {
-      ag_custom_plan_default: JSON.stringify({
-        region: 'GB 英国',
-        currency: 'GBP',
-        actualPricePaid: 18.99,
-        priceMode: 'custom'
-      })
+      ag_custom_plan_default: JSON.stringify({ region: 'GB 英国', currency: 'GBP', actualPricePaid: 18.99, priceMode: 'custom' })
     },
     initialPlanStatus: { email: 'Alice@Example.com', region: '未知', currency: 'USD' }
   });
 
-  const alicePlan = {
-    region: 'JP 日本',
-    subscriptionRegion: 'JP 日本',
-    currency: 'JPY',
-    actualPricePaid: 2900,
-    priceMode: 'custom'
-  };
-  const saveAlice = await rt.ctx.persistSettingsToHost({
-    email: 'Alice@Example.com',
-    customPlan: alicePlan
-  });
+  const alicePlan = { region: 'JP 日本', subscriptionRegion: 'JP 日本', currency: 'JPY', actualPricePaid: 2900, priceMode: 'custom' };
+  const saveAlice = await rt.ctx.persistSettingsToHost({ email: 'Alice@Example.com', customPlan: alicePlan });
   assert.equal(saveAlice.ok, true);
   assert.equal(rt.storageMap.has('ag_custom_plan_alice@example.com'), true);
   assert.equal(JSON.parse(rt.storageMap.get('ag_custom_plan_default')).region, 'GB 英国');
@@ -714,13 +556,7 @@ test('R18-06.2: getStoredCustomPlanSnapshot 按规范化小写 email 分桶严�
   assert.equal(readBobUnconfigured.actualPricePaid, null);
   assert.equal(readBobUnconfigured.customActualPrice, null);
 
-  const bobPlan = {
-    region: 'KR 韩国',
-    subscriptionRegion: 'KR 韩国',
-    currency: 'KRW',
-    actualPricePaid: 29000,
-    priceMode: 'custom'
-  };
+  const bobPlan = { region: 'KR 韩国', subscriptionRegion: 'KR 韩国', currency: 'KRW', actualPricePaid: 29000, priceMode: 'custom' };
   await rt.ctx.persistSettingsToHost({ email: 'Bob@Example.com', customPlan: bobPlan });
   assert.equal(rt.ctx.getStoredCustomPlanSnapshot('alice@example.com').region, 'JP 日本');
   assert.equal(rt.ctx.getStoredCustomPlanSnapshot('bob@example.com').region, 'KR 韩国');
@@ -752,12 +588,9 @@ test('R18-06.3: document 外部点击关闭监听仅注册一次且销毁时干�
     triggerId: 'test-dd-trigger',
     labelId: 'test-dd-label',
     menuId: 'test-dd-menu',
-    getOptions: () => [
-      { value: 'a', label: 'Alpha' },
-      { value: 'b', label: 'Beta' }
-    ],
+    getOptions: () => [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }],
     getSelectedValue: () => 'a',
-    onSelect: () => {}
+    onSelect: () => { }
   });
 
   ctrl.open();
@@ -815,20 +648,12 @@ test('R18-07.1: dropdown.js 搜索框 CJK IME 守卫阻止组合态及同帧 com
   searchInput.value = '日本';
   searchInput.dispatch('input');
 
-  const evComposingEnter = searchInput.dispatch('keydown', {
-    key: 'Enter',
-    isComposing: true,
-    keyCode: 13
-  });
+  const evComposingEnter = searchInput.dispatch('keydown', { key: 'Enter', isComposing: true, keyCode: 13 });
   assert.equal(evComposingEnter.defaultPrevented, false);
   assert.equal(selected.length, 0);
   assert.equal(ctrl.isOpen(), true);
 
-  const evKeyCode229 = searchInput.dispatch('keydown', {
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 229
-  });
+  const evKeyCode229 = searchInput.dispatch('keydown', { key: 'Enter', isComposing: false, keyCode: 229 });
   assert.equal(evKeyCode229.defaultPrevented, false);
   assert.equal(selected.length, 0);
   assert.equal(ctrl.isOpen(), true);
@@ -838,20 +663,12 @@ test('R18-07.1: dropdown.js 搜索框 CJK IME 守卫阻止组合态及同帧 com
   assert.equal(ctrl.isOpen(), true);
 
   searchInput.dispatch('compositionend');
-  const evSameFrameEnter = searchInput.dispatch('keydown', {
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 13
-  });
+  const evSameFrameEnter = searchInput.dispatch('keydown', { key: 'Enter', isComposing: false, keyCode: 13 });
   assert.equal(evSameFrameEnter.defaultPrevented, false);
   assert.equal(selected.length, 0);
   assert.equal(ctrl.isOpen(), true);
 
-  const evRealEnter = searchInput.dispatch('keydown', {
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 13
-  });
+  const evRealEnter = searchInput.dispatch('keydown', { key: 'Enter', isComposing: false, keyCode: 13 });
   assert.equal(evRealEnter.defaultPrevented, true);
   assert.deepEqual(selected, ['JP']);
   assert.equal(ctrl.isOpen(), false);
@@ -903,21 +720,13 @@ test('R18-07.2: PlanBlurWheel CJK IME 守卫阻止输入法选词回车误确认
   assert.equal(closed.length, 0);
 
   qEl.dispatch('compositionend');
-  const evSameFrameEsc = qEl.dispatch('keydown', {
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 27
-  });
+  const evSameFrameEsc = qEl.dispatch('keydown', { key: 'Escape', isComposing: false, keyCode: 27 });
   assert.equal(evSameFrameEsc.defaultPrevented, false);
   assert.equal(closed.length, 0);
 
   qEl.dispatch('compositionstart');
   qEl.dispatch('compositionend');
-  const evSameFrameEnter = qEl.dispatch('keydown', {
-    key: 'Enter',
-    isComposing: false,
-    keyCode: 13
-  });
+  const evSameFrameEnter = qEl.dispatch('keydown', { key: 'Enter', isComposing: false, keyCode: 13 });
   assert.equal(evSameFrameEnter.defaultPrevented, false);
   assert.equal(confirmed.length, 0);
 
@@ -945,9 +754,7 @@ test('R18-07.3: LanguageBlurWheel 与弹窗外层文档监听 CJK IME 守卫完�
     triggerEl,
     currentLang: 'zh-CN',
     onConfirm: (item) => confirmed.push(item),
-    onClose: () => {
-      closeCount += 1;
-    }
+    onClose: () => { closeCount += 1; }
   });
 
   assert.ok(pop);

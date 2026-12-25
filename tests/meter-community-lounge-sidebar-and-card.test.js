@@ -48,16 +48,11 @@ function buildI18nBundleScript() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs
-    .readdirSync(localesDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
+  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  return (
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
-    '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n'
-  );
+  return i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
+    + '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n';
 }
 
 function createMockGithubHubServer() {
@@ -70,10 +65,7 @@ function createMockGithubHubServer() {
       state: 'open',
       title: 'Community General Lounge & Feedback Hub',
       body: 'Welcome to the pinned general discussion hall for Antigravity Context Viewer.\nFeel free to share observations or open a dedicated Issue topic directly in the plugin.',
-      user: {
-        login: 'elviscjn-cjn',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-      },
+      user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
       author_association: 'OWNER',
       labels: [{ name: 'discussion', color: '5f8de8' }],
       comments: 2,
@@ -87,15 +79,9 @@ function createMockGithubHubServer() {
       state: 'open',
       title: '[Feature] Support reading anchor lock on long agent sessions',
       body: 'Long thread line 1: When switching tabs after 20 tool calls, scroll position jumps back.\nLine 2: Please add a reading anchor lock.\nLine 3: Additional reproduction context and viewport measurements.\nLine 4: Tested across Windows 11 and macOS.\nLine 5: Expected viewport stays locked on user scroll position.\nLine 6: Extra details to verify long OP body auto-collapse toggle behavior in UI.',
-      user: {
-        login: 'real_dev_463',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1463?v=4'
-      },
+      user: { login: 'real_dev_463', avatar_url: 'https://avatars.githubusercontent.com/u/1463?v=4' },
       author_association: 'NONE',
-      labels: [
-        { name: 'enhancement', color: '34d399' },
-        { name: 'ux', color: 'f59e0b' }
-      ],
+      labels: [{ name: 'enhancement', color: '34d399' }, { name: 'ux', color: 'f59e0b' }],
       comments: 2,
       reactions: { total_count: 9 },
       created_at: new Date(now - 3 * 86400_000).toISOString(),
@@ -107,10 +93,7 @@ function createMockGithubHubServer() {
       state: 'closed',
       title: '[Bug] Instant sidebar theme switch without transition lag',
       body: 'Fixed sidebar theme lag by removing delayed CSS transition on nav items.',
-      user: {
-        login: 'theme_hunter',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1471?v=4'
-      },
+      user: { login: 'theme_hunter', avatar_url: 'https://avatars.githubusercontent.com/u/1471?v=4' },
       author_association: 'CONTRIBUTOR',
       labels: [{ name: 'bug', color: 'f43f5e' }],
       comments: 1,
@@ -124,10 +107,7 @@ function createMockGithubHubServer() {
       state: 'open',
       title: 'feat(quota): expose 5H retry breakdown tooltip',
       body: 'Adds per-retry breakdown inside 5H quota tooltip without polling overhead.',
-      user: {
-        login: 'quota_contrib',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1454?v=4'
-      },
+      user: { login: 'quota_contrib', avatar_url: 'https://avatars.githubusercontent.com/u/1454?v=4' },
       author_association: 'CONTRIBUTOR',
       labels: [{ name: 'quota', color: 'f59e0b' }],
       comments: 1,
@@ -143,10 +123,7 @@ function createMockGithubHubServer() {
       draft: true,
       title: 'wip(export): streaming markdown transcript exporter',
       body: 'Work in progress streaming exporter for ultra-long sessions.',
-      user: {
-        login: 'draft_author',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1478?v=4'
-      },
+      user: { login: 'draft_author', avatar_url: 'https://avatars.githubusercontent.com/u/1478?v=4' },
       author_association: 'NONE',
       labels: [{ name: 'wip', color: '8a92a6' }],
       comments: 0,
@@ -161,10 +138,7 @@ function createMockGithubHubServer() {
       state: 'closed',
       title: 'perf(floating-card): 500Hz GPU translate3d drag compositor',
       body: 'Switches floating card drag to rAF + translate3d with zero layout reflow.',
-      user: {
-        login: 'elviscjn-cjn',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-      },
+      user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
       author_association: 'OWNER',
       labels: [{ name: 'performance', color: '9d86e8' }],
       comments: 2,
@@ -172,59 +146,47 @@ function createMockGithubHubServer() {
       created_at: new Date(now - 2 * 86400_000).toISOString(),
       updated_at: new Date(now - 6 * 60_000).toISOString(),
       html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473',
-      pull_request: {
-        url: `http://mock${repoPath}/pulls/473`,
-        merged_at: new Date(now - 6 * 60_000).toISOString()
-      }
+      pull_request: { url: `http://mock${repoPath}/pulls/473`, merged_at: new Date(now - 6 * 60_000).toISOString() }
     }
   ];
 
   const pullsMap = new Map([
-    [
-      454,
-      {
-        number: 454,
-        state: 'open',
-        draft: false,
-        merged: false,
-        merged_at: null,
-        head: { label: 'quota_contrib:feat/5h-tooltip', ref: 'feat/5h-tooltip' },
-        base: { ref: 'main' },
-        additions: 142,
-        deletions: 19,
-        changed_files: 4
-      }
-    ],
-    [
-      478,
-      {
-        number: 478,
-        state: 'open',
-        draft: true,
-        merged: false,
-        merged_at: null,
-        head: { label: 'draft_author:wip/stream-export', ref: 'wip/stream-export' },
-        base: { ref: 'main' },
-        additions: 63,
-        deletions: 5,
-        changed_files: 2
-      }
-    ],
-    [
-      473,
-      {
-        number: 473,
-        state: 'closed',
-        draft: false,
-        merged: true,
-        merged_at: new Date(now - 6 * 60_000).toISOString(),
-        head: { label: 'elviscjn-cjn:perf/gpu-drag', ref: 'perf/gpu-drag' },
-        base: { ref: 'main' },
-        additions: 84,
-        deletions: 12,
-        changed_files: 3
-      }
-    ]
+    [454, {
+      number: 454,
+      state: 'open',
+      draft: false,
+      merged: false,
+      merged_at: null,
+      head: { label: 'quota_contrib:feat/5h-tooltip', ref: 'feat/5h-tooltip' },
+      base: { ref: 'main' },
+      additions: 142,
+      deletions: 19,
+      changed_files: 4
+    }],
+    [478, {
+      number: 478,
+      state: 'open',
+      draft: true,
+      merged: false,
+      merged_at: null,
+      head: { label: 'draft_author:wip/stream-export', ref: 'wip/stream-export' },
+      base: { ref: 'main' },
+      additions: 63,
+      deletions: 5,
+      changed_files: 2
+    }],
+    [473, {
+      number: 473,
+      state: 'closed',
+      draft: false,
+      merged: true,
+      merged_at: new Date(now - 6 * 60_000).toISOString(),
+      head: { label: 'elviscjn-cjn:perf/gpu-drag', ref: 'perf/gpu-drag' },
+      base: { ref: 'main' },
+      additions: 84,
+      deletions: 12,
+      changed_files: 3
+    }]
   ]);
 
   let nextCommentId = 910100;
@@ -232,151 +194,104 @@ function createMockGithubHubServer() {
   let versionSeq = 1;
 
   const commentsByThread = new Map([
-    [
-      161,
-      [
-        {
-          id: 910001,
-          threadNumber: 161,
-          user: {
-            login: 'elviscjn-cjn',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-          },
-          author_association: 'OWNER',
-          created_at: new Date(now - 120 * 60_000).toISOString(),
-          body: 'Welcome! Open any new Issue to start a dedicated channel directly inside Antigravity.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161#issuecomment-910001',
-          issue_url: `https://api.github.com${repoPath}/issues/161`,
-          reactions: { total_count: 8 }
-        },
-        {
-          id: 910002,
-          threadNumber: 161,
-          user: {
-            login: 'real_dev_112',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1112?v=4'
-          },
-          author_association: 'NONE',
-          created_at: new Date(now - 35 * 60_000).toISOString(),
-          body: 'General lounge #161 ping verified in real time.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161#issuecomment-910002',
-          issue_url: `https://api.github.com${repoPath}/issues/161`,
-          reactions: { total_count: 3 }
-        }
-      ]
-    ],
-    [
-      463,
-      [
-        {
-          id: 910011,
-          threadNumber: 463,
-          user: {
-            login: 'scroll_tester',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1464?v=4'
-          },
-          author_association: 'NONE',
-          created_at: new Date(now - 24 * 60_000).toISOString(),
-          body: 'Reproduced #463 on 240Hz display, anchor lock would help a lot.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/463#issuecomment-910011',
-          issue_url: `https://api.github.com${repoPath}/issues/463`,
-          reactions: { total_count: 4 }
-        },
-        {
-          id: 910012,
-          threadNumber: 463,
-          user: {
-            login: 'elviscjn-cjn',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-          },
-          author_association: 'OWNER',
-          created_at: new Date(now - 10 * 60_000).toISOString(),
-          body: 'Tracking #463 for the next wave.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/463#issuecomment-910012',
-          issue_url: `https://api.github.com${repoPath}/issues/463`,
-          reactions: { total_count: 6 }
-        }
-      ]
-    ],
-    [
-      471,
-      [
-        {
-          id: 910021,
-          threadNumber: 471,
-          user: {
-            login: 'theme_hunter',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1471?v=4'
-          },
-          author_association: 'CONTRIBUTOR',
-          created_at: new Date(now - 45 * 60_000).toISOString(),
-          body: 'Confirmed instant light/dark transition in latest build.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/471#issuecomment-910021',
-          issue_url: `https://api.github.com${repoPath}/issues/471`,
-          reactions: { total_count: 2 }
-        }
-      ]
-    ],
-    [
-      454,
-      [
-        {
-          id: 910031,
-          threadNumber: 454,
-          user: {
-            login: 'elviscjn-cjn',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-          },
-          author_association: 'OWNER',
-          created_at: new Date(now - 18 * 60_000).toISOString(),
-          body: 'Nice breakdown in PR #454, let us verify compact mode alignment.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/454#issuecomment-910031',
-          issue_url: `https://api.github.com${repoPath}/issues/454`,
-          reactions: { total_count: 3 }
-        }
-      ]
-    ],
-    [
-      473,
-      [
-        {
-          id: 910041,
-          threadNumber: 473,
-          user: {
-            login: 'perf_reviewer',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1473?v=4'
-          },
-          author_association: 'CONTRIBUTOR',
-          created_at: new Date(now - 8 * 60_000).toISOString(),
-          body: 'Zero reflow verified on 500Hz monitor in PR #473!',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473#issuecomment-910041',
-          issue_url: `https://api.github.com${repoPath}/issues/473`,
-          reactions: { total_count: 5 }
-        },
-        {
-          id: 910042,
-          threadNumber: 473,
-          user: {
-            login: 'elviscjn-cjn',
-            avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-          },
-          author_association: 'OWNER',
-          created_at: new Date(now - 5 * 60_000).toISOString(),
-          body: 'Merged PR #473 to main.',
-          html_url:
-            'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473#issuecomment-910042',
-          issue_url: `https://api.github.com${repoPath}/issues/473`,
-          reactions: { total_count: 7 }
-        }
-      ]
-    ]
+    [161, [
+      {
+        id: 910001,
+        threadNumber: 161,
+        user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
+        author_association: 'OWNER',
+        created_at: new Date(now - 120 * 60_000).toISOString(),
+        body: 'Welcome! Open any new Issue to start a dedicated channel directly inside Antigravity.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161#issuecomment-910001',
+        issue_url: `https://api.github.com${repoPath}/issues/161`,
+        reactions: { total_count: 8 }
+      },
+      {
+        id: 910002,
+        threadNumber: 161,
+        user: { login: 'real_dev_112', avatar_url: 'https://avatars.githubusercontent.com/u/1112?v=4' },
+        author_association: 'NONE',
+        created_at: new Date(now - 35 * 60_000).toISOString(),
+        body: 'General lounge #161 ping verified in real time.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/161#issuecomment-910002',
+        issue_url: `https://api.github.com${repoPath}/issues/161`,
+        reactions: { total_count: 3 }
+      }
+    ]],
+    [463, [
+      {
+        id: 910011,
+        threadNumber: 463,
+        user: { login: 'scroll_tester', avatar_url: 'https://avatars.githubusercontent.com/u/1464?v=4' },
+        author_association: 'NONE',
+        created_at: new Date(now - 24 * 60_000).toISOString(),
+        body: 'Reproduced #463 on 240Hz display, anchor lock would help a lot.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/463#issuecomment-910011',
+        issue_url: `https://api.github.com${repoPath}/issues/463`,
+        reactions: { total_count: 4 }
+      },
+      {
+        id: 910012,
+        threadNumber: 463,
+        user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
+        author_association: 'OWNER',
+        created_at: new Date(now - 10 * 60_000).toISOString(),
+        body: 'Tracking #463 for the next wave.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/463#issuecomment-910012',
+        issue_url: `https://api.github.com${repoPath}/issues/463`,
+        reactions: { total_count: 6 }
+      }
+    ]],
+    [471, [
+      {
+        id: 910021,
+        threadNumber: 471,
+        user: { login: 'theme_hunter', avatar_url: 'https://avatars.githubusercontent.com/u/1471?v=4' },
+        author_association: 'CONTRIBUTOR',
+        created_at: new Date(now - 45 * 60_000).toISOString(),
+        body: 'Confirmed instant light/dark transition in latest build.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/471#issuecomment-910021',
+        issue_url: `https://api.github.com${repoPath}/issues/471`,
+        reactions: { total_count: 2 }
+      }
+    ]],
+    [454, [
+      {
+        id: 910031,
+        threadNumber: 454,
+        user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
+        author_association: 'OWNER',
+        created_at: new Date(now - 18 * 60_000).toISOString(),
+        body: 'Nice breakdown in PR #454, let us verify compact mode alignment.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/454#issuecomment-910031',
+        issue_url: `https://api.github.com${repoPath}/issues/454`,
+        reactions: { total_count: 3 }
+      }
+    ]],
+    [473, [
+      {
+        id: 910041,
+        threadNumber: 473,
+        user: { login: 'perf_reviewer', avatar_url: 'https://avatars.githubusercontent.com/u/1473?v=4' },
+        author_association: 'CONTRIBUTOR',
+        created_at: new Date(now - 8 * 60_000).toISOString(),
+        body: 'Zero reflow verified on 500Hz monitor in PR #473!',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473#issuecomment-910041',
+        issue_url: `https://api.github.com${repoPath}/issues/473`,
+        reactions: { total_count: 5 }
+      },
+      {
+        id: 910042,
+        threadNumber: 473,
+        user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
+        author_association: 'OWNER',
+        created_at: new Date(now - 5 * 60_000).toISOString(),
+        body: 'Merged PR #473 to main.',
+        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473#issuecomment-910042',
+        issue_url: `https://api.github.com${repoPath}/issues/473`,
+        reactions: { total_count: 7 }
+      }
+    ]]
   ]);
 
   const requests = [];
@@ -398,10 +313,7 @@ function createMockGithubHubServer() {
     requests.push(rec);
 
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      'Accept, If-None-Match, Authorization, Content-Type, X-GitHub-Api-Version'
-    );
+    res.setHeader('Access-Control-Allow-Headers', 'Accept, If-None-Match, Authorization, Content-Type, X-GitHub-Api-Version');
     res.setHeader('Access-Control-Expose-Headers', 'ETag');
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -479,24 +391,17 @@ function createMockGithubHubServer() {
     if (req.method === 'POST' && commentsMatch) {
       const num = Number(commentsMatch[1]);
       let rawBody = '';
-      req.on('data', (c) => {
-        rawBody += c;
-      });
+      req.on('data', (c) => { rawBody += c; });
       req.on('end', () => {
         let bodyObj = {};
-        try {
-          bodyObj = JSON.parse(rawBody || '{}');
-        } catch {}
+        try { bodyObj = JSON.parse(rawBody || '{}'); } catch { }
         const cid = ++nextCommentId;
         const found = issues.find((x) => x.number === num);
         const isPr = Boolean(found?.pull_request);
         const created = {
           id: cid,
           threadNumber: num,
-          user: {
-            login: 'verified_poster',
-            avatar_url: 'https://avatars.githubusercontent.com/u/9999?v=4'
-          },
+          user: { login: 'verified_poster', avatar_url: 'https://avatars.githubusercontent.com/u/9999?v=4' },
           author_association: 'CONTRIBUTOR',
           created_at: new Date().toISOString(),
           body: String(bodyObj.body || ''),
@@ -519,14 +424,10 @@ function createMockGithubHubServer() {
 
     if (req.method === 'POST' && parsed.pathname === `${repoPath}/issues`) {
       let rawBody = '';
-      req.on('data', (c) => {
-        rawBody += c;
-      });
+      req.on('data', (c) => { rawBody += c; });
       req.on('end', () => {
         let bodyObj = {};
-        try {
-          bodyObj = JSON.parse(rawBody || '{}');
-        } catch {}
+        try { bodyObj = JSON.parse(rawBody || '{}'); } catch { }
         const num = nextThreadNumber++;
         const nowIso = new Date().toISOString();
         const created = {
@@ -534,10 +435,7 @@ function createMockGithubHubServer() {
           state: 'open',
           title: String(bodyObj.title || `New Topic #${num}`),
           body: String(bodyObj.body || ''),
-          user: {
-            login: 'verified_poster',
-            avatar_url: 'https://avatars.githubusercontent.com/u/9999?v=4'
-          },
+          user: { login: 'verified_poster', avatar_url: 'https://avatars.githubusercontent.com/u/9999?v=4' },
           author_association: 'CONTRIBUTOR',
           labels: [],
           comments: 0,
@@ -557,14 +455,10 @@ function createMockGithubHubServer() {
 
     if (req.method === 'POST' && parsed.pathname === `${repoPath}/pulls`) {
       let rawBody = '';
-      req.on('data', (c) => {
-        rawBody += c;
-      });
+      req.on('data', (c) => { rawBody += c; });
       req.on('end', () => {
         let bodyObj = {};
-        try {
-          bodyObj = JSON.parse(rawBody || '{}');
-        } catch {}
+        try { bodyObj = JSON.parse(rawBody || '{}'); } catch { }
         const num = nextThreadNumber++;
         const nowIso = new Date().toISOString();
         const headStr = String(bodyObj.head || 'verified_poster:feat/demo');
@@ -575,10 +469,7 @@ function createMockGithubHubServer() {
           draft: false,
           title: String(bodyObj.title || `New PR #${num}`),
           body: String(bodyObj.body || ''),
-          user: {
-            login: 'verified_poster',
-            avatar_url: 'https://avatars.githubusercontent.com/u/9999?v=4'
-          },
+          user: { login: 'verified_poster', avatar_url: 'https://avatars.githubusercontent.com/u/9999?v=4' },
           author_association: 'CONTRIBUTOR',
           labels: [],
           comments: 0,
@@ -620,11 +511,7 @@ function createMockGithubHubServer() {
 }
 
 test('1. 静态与全链路契约：0 处 100% 绿标、0 假种子、0 原生 <select>、0 毛玻璃、0 彩色 Emoji、GPU 拖拽、XSS 清洗与数据归一化', async () => {
-  assert.equal(
-    IDE_EXCLUDED_RENDERER_MODULES.has('community-lounge.js'),
-    true,
-    'IDE 构建必须排除 community-lounge.js'
-  );
+  assert.equal(IDE_EXCLUDED_RENDERER_MODULES.has('community-lounge.js'), true, 'IDE 构建必须排除 community-lounge.js');
 
   const src = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'community-lounge.js'), 'utf8');
   assert.equal(/backdrop-filter\s*:/i.test(src), false, '不得使用 backdrop-filter 毛玻璃');
@@ -632,23 +519,9 @@ test('1. 静态与全链路契约：0 处 100% 绿标、0 假种子、0 原生 <
   assert.equal(/100%\s*Antigravity/i.test(src), false, '不得残留 100% Antigravity 绿标文案');
   assert.equal(/天然入口/.test(src), false, '不得残留 天然入口 文案');
   assert.equal(/ag-cl-verified-pill/.test(src), false, '不得残留认证绿标样式或节点');
-  assert.equal(
-    /\b(?:SEED_MSG_DEFS|SEED_PAIN_DEFS|lin_dev|feizaodemon|mocca_rs|yinshengphy|you_local)\b/.test(
-      src
-    ),
-    false,
-    '不得残留假种子用户或 you_local'
-  );
-  assert.equal(
-    /createElement\(['"]select['"]\)|<select\b/i.test(src),
-    false,
-    '不得使用原生 <select> 下拉框'
-  );
-  assert.equal(
-    /type\s*=\s*['"]checkbox['"]|<input[^>]*checkbox/i.test(src),
-    false,
-    '不得使用原生 <input type="checkbox"> 勾选框'
-  );
+  assert.equal(/\b(?:SEED_MSG_DEFS|SEED_PAIN_DEFS|lin_dev|feizaodemon|mocca_rs|yinshengphy|you_local)\b/.test(src), false, '不得残留假种子用户或 you_local');
+  assert.equal(/createElement\(['"]select['"]\)|<select\b/i.test(src), false, '不得使用原生 <select> 下拉框');
+  assert.equal(/type\s*=\s*['"]checkbox['"]|<input[^>]*checkbox/i.test(src), false, '不得使用原生 <input type="checkbox"> 勾选框');
   assert.equal(/mask-image\s*:/i.test(src), false, '不得使用耗费合成性能的 mask-image');
   assert.match(src, /--cl-bg-page:\s*var\(--ag-host-bg/, '页面大背景必须对齐宿主 --ag-host-bg');
   assert.match(src, /--cl-bg-card:\s*var\(--ag-host-card/, '卡片表面必须对齐宿主 --ag-host-card');
@@ -679,23 +552,17 @@ test('1. 静态与全链路契约：0 处 100% 绿标、0 假种子、0 原生 <
   assert.ok(liveHostSrc.includes("'/community-submit-issue'"));
   assert.ok(liveHostSrc.includes("'/community-submit-pr'"));
 
-  const cleaned = AGCommunityLounge.sanitizePlainText(
-    '<script>alert(1)</script><img src=x onerror=alert(1)> Hello <b>world</b> javascript:void(0)'
-  );
+  const cleaned = AGCommunityLounge.sanitizePlainText('<script>alert(1)</script><img src=x onerror=alert(1)> Hello <b>world</b> javascript:void(0)');
   assert.equal(cleaned.includes('<script'), false);
   assert.equal(cleaned.includes('onerror'), false);
   assert.equal(cleaned.includes('javascript:'), false);
   assert.ok(cleaned.includes('Hello'));
 
-  const cleanedBody = AGCommunityLounge.sanitizeThreadBody(
-    'Line A\n<script>evil()</script>\nLine B'
-  );
+  const cleanedBody = AGCommunityLounge.sanitizeThreadBody('Line A\n<script>evil()</script>\nLine B');
   assert.equal(cleanedBody.includes('<script'), false);
   assert.ok(cleanedBody.includes('Line A') && cleanedBody.includes('Line B'));
 
-  const cleanedMd = AGCommunityLounge.sanitizeMarkdownSource(
-    '<script>evil()</script><img src="https://example.com/a.gif" width="320" alt="demo" onerror="alert(1)">\n![g](https://example.com/b.png)'
-  );
+  const cleanedMd = AGCommunityLounge.sanitizeMarkdownSource('<script>evil()</script><img src="https://example.com/a.gif" width="320" alt="demo" onerror="alert(1)">\n![g](https://example.com/b.png)');
   assert.equal(cleanedMd.includes('<script'), false);
   assert.equal(cleanedMd.includes('onerror'), false);
   assert.ok(cleanedMd.includes('<img src="https://example.com/a.gif" alt="demo" width="320">'));
@@ -710,14 +577,7 @@ test('1. 静态与全链路契约：0 处 100% 绿标、0 假种子、0 原生 <
       pull_request: { merged_at: '2026-12-20T00:00:00Z' },
       html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473'
     },
-    {
-      head: { label: 'elvis:perf' },
-      base: { ref: 'main' },
-      additions: 84,
-      deletions: 12,
-      changed_files: 3,
-      merged: true
-    }
+    { head: { label: 'elvis:perf' }, base: { ref: 'main' }, additions: 84, deletions: 12, changed_files: 3, merged: true }
   );
   assert.equal(prNorm.kind, 'pr');
   assert.equal(prNorm.state, 'merged');
@@ -730,8 +590,7 @@ test('1. 静态与全链路契约：0 处 100% 绿标、0 假种子、0 原生 <
     id: 910041,
     user: { login: 'reviewer' },
     body: 'LGTM!',
-    html_url:
-      'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473#issuecomment-910041'
+    html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/473#issuecomment-910041'
   });
   assert.equal(commentNorm.threadNumber, 473);
 });
@@ -785,20 +644,11 @@ test('2. 纯前端无后端双保险 REST API 兜底：全仓库 Issues + PRs �
   assert.equal(b1.ok, false);
   assert.equal(b1.reason, 'sensitive');
 
-  const b2 = await ctrl.submitNewIssue({
-    category: 'bug',
-    title: 'my bug',
-    body: 'path C:\\Users\\alice\\secret.txt'
-  });
+  const b2 = await ctrl.submitNewIssue({ category: 'bug', title: 'my bug', body: 'path C:\\Users\\alice\\secret.txt' });
   assert.equal(b2.ok, false);
   assert.equal(b2.reason, 'sensitive');
 
-  const b3 = await ctrl.submitNewPr({
-    head: 'bad-branch-no-colon',
-    base: 'main',
-    title: 'test pr',
-    body: 'test body'
-  });
+  const b3 = await ctrl.submitNewPr({ head: 'bad-branch-no-colon', base: 'main', title: 'test pr', body: 'test body' });
   assert.equal(b3.ok, false);
   assert.equal(b3.reason, 'invalid_head');
 
@@ -826,14 +676,10 @@ test('3. 真实 Chromium E2E：全仓库 Issues+PRs 同步渲染、切换任意�
 
   const htmlFile = path.join(tmp, 'community-hub-e2e.html');
   const i18nUrl = pathToFileURL(i18nBundleFile).href;
-  const insightsUrl = pathToFileURL(
-    path.join(ROOT, 'src', 'renderer', 'insights-and-views.js')
-  ).href;
+  const insightsUrl = pathToFileURL(path.join(ROOT, 'src', 'renderer', 'insights-and-views.js')).href;
   const loungeUrl = pathToFileURL(path.join(ROOT, 'src', 'renderer', 'community-lounge.js')).href;
 
-  fs.writeFileSync(
-    htmlFile,
-    `<!doctype html>
+  fs.writeFileSync(htmlFile, `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -1361,26 +1207,20 @@ test('3. 真实 Chromium E2E：全仓库 Issues+PRs 同步渲染、切换任意�
     });
   </script>
 </body>
-</html>`,
-    'utf8'
-  );
+</html>`, 'utf8');
 
-  const dom = await execFileAsync(
-    browser,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--host-resolver-rules=MAP avatars.githubusercontent.com 127.0.0.1',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=20000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ],
-    { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
-  );
+  const dom = await execFileAsync(browser, [
+    '--headless=new',
+    '--no-first-run',
+    '--disable-gpu',
+    '--no-proxy-server',
+    '--host-resolver-rules=MAP avatars.githubusercontent.com 127.0.0.1',
+    '--window-size=1280,820',
+    '--user-data-dir=' + path.join(tmp, 'prof'),
+    '--virtual-time-budget=20000',
+    '--dump-dom',
+    pathToFileURL(htmlFile).href
+  ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 
   const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
   const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
@@ -1394,10 +1234,7 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
     return;
   }
 
-  const TINY_GIF = Buffer.from(
-    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-    'base64'
-  );
+  const TINY_GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
   const now = Date.now();
   const repoPath = '/repos/elviscjn-cjn/antigravity-context-viewer';
 
@@ -1407,10 +1244,7 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
       state: 'open',
       title: 'Community General Lounge #161',
       body: 'Pinned hall with image:\n![banner](https://github.com/user-attachments/assets/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)',
-      user: {
-        login: 'elviscjn-cjn',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
-      },
+      user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
       author_association: 'OWNER',
       labels: [{ name: 'discussion', color: '5f8de8' }],
       comments: 24,
@@ -1426,14 +1260,9 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
     bulkIssues.push({
       number: num,
       state: n % 4 === 0 ? 'closed' : 'open',
-      title: isPr
-        ? `feat(bulk-${n}): pull request #${num}`
-        : `[Feedback] Bulk discussion topic #${num}`,
+      title: isPr ? `feat(bulk-${n}): pull request #${num}` : `[Feedback] Bulk discussion topic #${num}`,
       body: `Detailed body for #${num}`,
-      user: {
-        login: `dev_${n}`,
-        avatar_url: `https://avatars.githubusercontent.com/u/${2000 + n}?v=4`
-      },
+      user: { login: `dev_${n}`, avatar_url: `https://avatars.githubusercontent.com/u/${2000 + n}?v=4` },
       author_association: 'NONE',
       labels: [{ name: isPr ? 'pr' : 'discussion', color: '34d399' }],
       comments: n === 1 ? 2 : 0,
@@ -1448,16 +1277,9 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
   const server = http.createServer((req, res) => {
     const parsed = new URL(req.url || '/', 'http://127.0.0.1');
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      'Accept, If-None-Match, Authorization, Content-Type'
-    );
+    res.setHeader('Access-Control-Allow-Headers', 'Accept, If-None-Match, Authorization, Content-Type');
     res.setHeader('Access-Control-Expose-Headers', 'ETag, Link');
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
+    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
     if (parsed.pathname === '/assets/demo.gif' || parsed.pathname === '/assets/shot.png') {
       res.writeHead(200, { 'Content-Type': 'image/gif' });
@@ -1510,13 +1332,7 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
     apiBaseUrl: mockApiBase,
     createLoungeIssue: async (payload) => {
       capturedMinimalIssuePayload = payload;
-      return {
-        ok: true,
-        number: 601,
-        url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/601',
-        title: payload.title,
-        author: 'elvis'
-      };
+      return { ok: true, number: 601, url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/601', title: payload.title, author: 'elvis' };
     }
   });
   const bulkSync = await nodeCtrl.syncHubIndex({ force: true });
@@ -1542,9 +1358,7 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
   fs.writeFileSync(i18nBundleFile, buildI18nBundleScript(), 'utf8');
   const htmlFile = path.join(tmp, 'community-flagship-e2e.html');
 
-  fs.writeFileSync(
-    htmlFile,
-    `<!doctype html>
+  fs.writeFileSync(htmlFile, `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -1848,26 +1662,20 @@ test('4. 旗舰 8 项全量验收（多页 >120 条全量同步 + 仅标题开 I
     });
   </script>
 </body>
-</html>`,
-    'utf8'
-  );
+</html>`, 'utf8');
 
-  const dom = await execFileAsync(
-    browser,
-    [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--host-resolver-rules=MAP avatars.githubusercontent.com 127.0.0.1, MAP github.com 127.0.0.1',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=20000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ],
-    { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
-  );
+  const dom = await execFileAsync(browser, [
+    '--headless=new',
+    '--no-first-run',
+    '--disable-gpu',
+    '--no-proxy-server',
+    '--host-resolver-rules=MAP avatars.githubusercontent.com 127.0.0.1, MAP github.com 127.0.0.1',
+    '--window-size=1280,820',
+    '--user-data-dir=' + path.join(tmp, 'prof'),
+    '--virtual-time-budget=20000',
+    '--dump-dom',
+    pathToFileURL(htmlFile).href
+  ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 
   const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
   const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);

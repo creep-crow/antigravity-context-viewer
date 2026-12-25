@@ -12,10 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const kernelXray = require('../src/renderer/kernel-xray.js');
 const { createSidebarAccountController } = require('../src/renderer/sidebar-account.js');
 const presetBoardUpgrades = require('../src/renderer/preset-board-upgrades.js');
-const THEME_TRI_SWITCH_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'theme-tri-switch.js'),
-  'utf8'
-);
+const THEME_TRI_SWITCH_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'theme-tri-switch.js'), 'utf8');
 
 function createDomFixture(opts = {}) {
   let qsaCalls = 0;
@@ -52,11 +49,7 @@ function createDomFixture(opts = {}) {
       this._el._className = Array.from(this._set).join(' ');
     }
     _fromString(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
   }
 
@@ -121,15 +114,9 @@ function createDomFixture(opts = {}) {
       this.style = {
         _props: new Map(),
         cssText: '',
-        setProperty(k, v) {
-          this._props.set(String(k), String(v));
-        },
-        removeProperty(k) {
-          this._props.delete(String(k));
-        },
-        getPropertyValue(k) {
-          return this._props.get(String(k)) || '';
-        }
+        setProperty(k, v) { this._props.set(String(k), String(v)); },
+        removeProperty(k) { this._props.delete(String(k)); },
+        getPropertyValue(k) { return this._props.get(String(k)) || ''; }
       };
       this.hidden = false;
       this.disabled = false;
@@ -145,34 +132,22 @@ function createDomFixture(opts = {}) {
       this.offsetWidth = 220;
       this.offsetHeight = 220;
     }
-    get childNodes() {
-      return this.children;
-    }
-    get childElementCount() {
-      return this.children.filter((c) => c.nodeType === 1).length;
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children.find((c) => c.nodeType === 1) || null;
-    }
+    get childNodes() { return this.children; }
+    get childElementCount() { return this.children.filter((c) => c.nodeType === 1).length; }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children.find((c) => c.nodeType === 1) || null; }
     get nextSibling() {
       const p = this.parentElement || this.parentNode;
       if (!p) return null;
       const idx = p.children.indexOf(this);
       return idx >= 0 && idx + 1 < p.children.length ? p.children[idx + 1] : null;
     }
-    get id() {
-      return this._attrs.get('id') || '';
-    }
+    get id() { return this._attrs.get('id') || ''; }
     set id(v) {
       if (!v) this._attrs.delete('id');
       else this._attrs.set('id', String(v));
     }
-    get className() {
-      return this._className;
-    }
+    get className() { return this._className; }
     set className(v) {
       this._className = String(v || '');
       this.classList._fromString(this._className);
@@ -180,11 +155,7 @@ function createDomFixture(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head ||
-          cur === this.ownerDocument.documentElement
-        ) {
+        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) {
           return true;
         }
         cur = cur.parentElement || cur.parentNode;
@@ -203,9 +174,7 @@ function createDomFixture(opts = {}) {
       this.children = [];
       this._text = String(v ?? '');
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       for (const c of this.children) {
         c.parentElement = null;
@@ -217,17 +186,7 @@ function createDomFixture(opts = {}) {
       const stack = [this];
       const tokenRe = /<(\/?)([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
       let m;
-      const voidTags = new Set([
-        'input',
-        'img',
-        'br',
-        'hr',
-        'path',
-        'circle',
-        'line',
-        'rect',
-        'polygon'
-      ]);
+      const voidTags = new Set(['input', 'img', 'br', 'hr', 'path', 'circle', 'line', 'rect', 'polygon']);
       while ((m = tokenRe.exec(this._innerHTML)) !== null) {
         if (m[4] !== undefined) {
           const top = stack[stack.length - 1];
@@ -280,12 +239,8 @@ function createDomFixture(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this._attrs.delete(String(k));
-    }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
+    removeAttribute(k) { this._attrs.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) {
@@ -352,11 +307,7 @@ function createDomFixture(opts = {}) {
       return false;
     }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .some((part) => matchSingleSelector(this, part));
+      return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((part) => matchSingleSelector(this, part));
     }
     closest(sel) {
       let cur = this;
@@ -379,21 +330,12 @@ function createDomFixture(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
-    getClientRects() {
-      return this.hidden ? [] : [this._rect];
-    }
-    focus() {
-      this.ownerDocument.activeElement = this;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    getBoundingClientRect() { return { ...this._rect }; }
+    getClientRects() { return this.hidden ? [] : [this._rect]; }
+    focus() { this.ownerDocument.activeElement = this; }
     blur() {
-      if (this.ownerDocument.activeElement === this)
-        this.ownerDocument.activeElement = this.ownerDocument.body;
+      if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = this.ownerDocument.body;
       this.dispatchEvent({ type: 'blur' });
     }
     setPointerCapture() {}
@@ -413,12 +355,8 @@ function createDomFixture(opts = {}) {
     }
     dispatchEvent(ev) {
       const eventObj = {
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
-        stopPropagation() {
-          this.propagationStopped = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
         target: this,
         currentTarget: this,
         composedPath: () => [this],
@@ -491,20 +429,10 @@ function createDomFixture(opts = {}) {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return new MockElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new MockElement(tag, doc);
-    },
+    createElement(tag) { return new MockElement(tag, doc); },
+    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
     createTextNode(txt) {
-      return {
-        nodeType: 3,
-        nodeValue: String(txt ?? ''),
-        textContent: String(txt ?? ''),
-        parentElement: null,
-        parentNode: null
-      };
+      return { nodeType: 3, nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null, parentNode: null };
     },
     getElementById(id) {
       return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
@@ -546,13 +474,9 @@ function createDomFixture(opts = {}) {
     win,
     MockElement,
     getQsaCalls: () => qsaCalls,
-    resetQsaCalls: () => {
-      qsaCalls = 0;
-    },
+    resetQsaCalls: () => { qsaCalls = 0; },
     getRafCalls: () => rafCalls,
-    resetRafCalls: () => {
-      rafCalls = 0;
-    },
+    resetRafCalls: () => { rafCalls = 0; },
     flushRaf: () => {
       const entries = Array.from(rafMap.entries());
       rafMap.clear();
@@ -596,9 +520,7 @@ test('R21-08A: kernel-xray 空命中负缓存冷却零全页扫描、忽略代�
 
   let observerCb = null;
   class FakeMO {
-    constructor(cb) {
-      observerCb = cb;
-    }
+    constructor(cb) { observerCb = cb; }
     observe() {}
     disconnect() {}
   }
@@ -628,18 +550,10 @@ test('R21-08A: kernel-xray 空命中负缓存冷却零全页扫描、忽略代�
     for (let i = 1; i <= 30; i += 1) {
       fakeNow += 40;
       const nextSnap = kernelXray.buildKernelXraySnapshot(
-        {
-          lang: 'zh-CN',
-          sessionId: 'sess-stream-only',
-          contextUsed: 64000 + i * 120,
-          contextBudget: 200000
-        },
+        { lang: 'zh-CN', sessionId: 'sess-stream-only', contextUsed: 64000 + i * 120, contextBudget: 200000 },
         { isRunning: true, phase: 'thinking', thinkingTps: 88 + i }
       );
-      const r = kernelXray.syncChatRunningBadge(doc, nextSnap, {
-        nowMs: fakeNow,
-        emptyScanCooldownMs: 1800
-      });
+      const r = kernelXray.syncChatRunningBadge(doc, nextSnap, { nowMs: fakeNow, emptyScanCooldownMs: 1800 });
       assert.equal(r.mounted, 0);
       assert.equal(r.cacheHit, true);
       assert.equal(r.negativeCacheHit, true);
@@ -657,12 +571,7 @@ test('R21-08A: kernel-xray 空命中负缓存冷却零全页扫描、忽略代�
       fakeNow += 8;
       observerCb([
         { type: 'characterData', target: codeTextNode, addedNodes: [], removedNodes: [] },
-        {
-          type: 'childList',
-          target: code,
-          addedNodes: [doc.createElement('span')],
-          removedNodes: []
-        },
+        { type: 'childList', target: code, addedNodes: [doc.createElement('span')], removedNodes: [] },
         { type: 'childList', target: mdBody, addedNodes: [mdParagraph], removedNodes: [] }
       ]);
     }
@@ -674,7 +583,9 @@ test('R21-08A: kernel-xray 空命中负缓存冷却零全页扫描、忽略代�
     statusRow.appendChild(nativeStatus);
     conv.appendChild(statusRow);
 
-    observerCb([{ type: 'childList', target: conv, addedNodes: [statusRow], removedNodes: [] }]);
+    observerCb([
+      { type: 'childList', target: conv, addedNodes: [statusRow], removedNodes: [] }
+    ]);
     assert.equal(scheduledCount, 1);
 
     const pendingFn = scheduledCallbacks.pop();
@@ -762,18 +673,10 @@ test('R21-08B: Antigravity 2.43.1 双栏按会话 ID 与焦点分屏严格隔离
   assert.equal(resLeft.mounted, 1);
   assert.equal(leftPane.querySelectorAll(`[${kernelXray.CHAT_BADGE_ATTR}="true"]`).length, 1);
   assert.equal(rightPane.querySelectorAll(`[${kernelXray.CHAT_BADGE_ATTR}="true"]`).length, 0);
-  assert.equal(
-    leftPane.querySelector(`[${kernelXray.CHAT_BADGE_ATTR}="true"]`).getAttribute('aria-live'),
-    null
-  );
+  assert.equal(leftPane.querySelector(`[${kernelXray.CHAT_BADGE_ATTR}="true"]`).getAttribute('aria-live'), null);
 
   const foreignSnap = kernelXray.buildKernelXraySnapshot(
-    {
-      lang: 'en',
-      sessionId: '99999999-aaaa-4bbb-8ccc-dddddddddddd',
-      contextUsed: 50000,
-      contextBudget: 256000
-    },
+    { lang: 'en', sessionId: '99999999-aaaa-4bbb-8ccc-dddddddddddd', contextUsed: 50000, contextBudget: 256000 },
     { isRunning: true, phase: 'thinking', thinkingTps: 60 }
   );
   const resForeign = kernelXray.syncChatRunningBadge(doc, foreignSnap, { window: win });
@@ -813,7 +716,7 @@ test('R21-09A: sidebar-account 追踪全部在树 conversation-view 并移除 16
 
   let rightDeep = rightConv;
   for (let depth = 0; depth < 24; depth += 1) {
-    const nest = doc.createElement(depth === 21 ? 'pre' : depth === 22 ? 'code' : 'div');
+    const nest = doc.createElement(depth === 21 ? 'pre' : (depth === 22 ? 'code' : 'div'));
     rightDeep.appendChild(nest);
     rightDeep = nest;
   }
@@ -835,9 +738,7 @@ test('R21-09A: sidebar-account 追踪全部在树 conversation-view 并移除 16
 
   let capturedObserverCb = null;
   class FakeMO {
-    constructor(cb) {
-      capturedObserverCb = cb;
-    }
+    constructor(cb) { capturedObserverCb = cb; }
     observe() {}
     disconnect() {}
   }
@@ -856,14 +757,7 @@ test('R21-09A: sidebar-account 追踪全部在树 conversation-view 并移除 16
         lang: 'zh-CN',
         theme: 'dark',
         account: { name: 'Elvis', email: 'elvis@example.com', planLabel: 'Google AI Ultra' },
-        accounts: [
-          {
-            name: 'Elvis',
-            email: 'elvis@example.com',
-            isActive: true,
-            planLabel: 'Google AI Ultra'
-          }
-        ]
+        accounts: [{ name: 'Elvis', email: 'elvis@example.com', isActive: true, planLabel: 'Google AI Ultra' }]
       })
     });
     assert.equal(ctrl.start({ watchDom: true }), true);
@@ -895,12 +789,7 @@ test('R21-09A: sidebar-account 追踪全部在树 conversation-view 并移除 16
 
     for (let frame = 0; frame < 30; frame += 1) {
       capturedObserverCb([
-        {
-          type: 'childList',
-          target: lateDeep,
-          addedNodes: [doc.createElement('span')],
-          removedNodes: []
-        }
+        { type: 'childList', target: lateDeep, addedNodes: [doc.createElement('span')], removedNodes: [] }
       ]);
     }
     assert.equal(env.getRafCalls(), 0);
@@ -960,31 +849,20 @@ test('R21-09B: sidebar-account 语言滚轮搜索框拦截 IME 229/isComposing �
         lang: 'zh-CN',
         theme: 'dark',
         account: { name: 'Elvis', email: 'elvis@example.com', planLabel: 'Google AI Ultra' },
-        accounts: [
-          {
-            name: 'Elvis',
-            email: 'elvis@example.com',
-            isActive: true,
-            planLabel: 'Google AI Ultra'
-          }
-        ],
+        accounts: [{ name: 'Elvis', email: 'elvis@example.com', isActive: true, planLabel: 'Google AI Ultra' }],
         quotaView: {
           currentModel: { productLabel: 'Gemini Neon', poolKey: 'gemini_main' },
-          pools: [
-            {
-              poolKey: 'gemini_main',
-              title: 'Gemini',
-              buckets: [
-                { windowKey: '5h', remainingFraction: 0.78, countdownText: '2h 10m' },
-                { windowKey: 'weekly', remainingFraction: 0.61, countdownText: '3d 4h' }
-              ]
-            }
-          ]
+          pools: [{
+            poolKey: 'gemini_main',
+            title: 'Gemini',
+            buckets: [
+              { windowKey: '5h', remainingFraction: 0.78, countdownText: '2h 10m' },
+              { windowKey: 'weekly', remainingFraction: 0.61, countdownText: '3d 4h' }
+            ]
+          }]
         }
       }),
-      onSelectLanguage: (code) => {
-        selectedLangs.push(code);
-      }
+      onSelectLanguage: (code) => { selectedLangs.push(code); }
     });
     assert.equal(ctrl1.start({ watchDom: false }), true);
 
@@ -1041,14 +919,7 @@ test('R21-09B: sidebar-account 语言滚轮搜索框拦截 IME 229/isComposing �
         lang: 'zh-CN',
         theme: 'dark',
         account: { name: 'Elvis', email: 'elvis@example.com', planLabel: 'Google AI Ultra' },
-        accounts: [
-          {
-            name: 'Elvis',
-            email: 'elvis@example.com',
-            isActive: true,
-            planLabel: 'Google AI Ultra'
-          }
-        ]
+        accounts: [{ name: 'Elvis', email: 'elvis@example.com', isActive: true, planLabel: 'Google AI Ultra' }]
       })
     });
     assert.equal(ctrl2.start({ watchDom: false }), true);
@@ -1073,15 +944,9 @@ test('R21-10A: theme-tri-switch 左置多联 4K 屏坐标 -11520/-29999 不误�
   const triMod = sandboxWin.AGThemeTriSwitch;
   assert.ok(triMod && typeof triMod.mount === 'function');
 
-  assert.match(
-    THEME_TRI_SWITCH_SRC,
-    /Number\(win\.screenX\)\s*<=\s*-30000\s*\|\|\s*Number\(win\.screenY\)\s*<=\s*-30000/
-  );
+  assert.match(THEME_TRI_SWITCH_SRC, /Number\(win\.screenX\)\s*<=\s*-30000\s*\|\|\s*Number\(win\.screenY\)\s*<=\s*-30000/);
   assert.equal(/Number\(win\.screenX\)\s*<=\s*-10000/.test(THEME_TRI_SWITCH_SRC), false);
-  assert.match(
-    THEME_TRI_SWITCH_SRC,
-    /e\.isTrusted\s*!==\s*false\s*&&\s*e\.pointerType\s*===\s*'mouse'\s*&&\s*typeof e\.buttons\s*===\s*'number'\s*&&\s*e\.buttons\s*===\s*0/
-  );
+  assert.match(THEME_TRI_SWITCH_SRC, /e\.isTrusted\s*!==\s*false\s*&&\s*e\.pointerType\s*===\s*'mouse'\s*&&\s*typeof e\.buttons\s*===\s*'number'\s*&&\s*e\.buttons\s*===\s*0/);
 
   const env = createDomFixture({ screenX: -11520, screenY: 0 });
   const { doc, win } = env;
@@ -1100,9 +965,7 @@ test('R21-10A: theme-tri-switch 左置多联 4K 屏坐标 -11520/-29999 不误�
         ? { isLight: true, surface: [248, 248, 250], bg: [255, 255, 255], accent: [59, 130, 246] }
         : { isLight: false, surface: [24, 24, 27], bg: [18, 18, 20], accent: [59, 130, 246] };
     },
-    onSelect: (mode) => {
-      currentMode = mode;
-    }
+    onSelect: (mode) => { currentMode = mode; }
   });
   doc.body.appendChild(sw.host);
 
@@ -1134,14 +997,7 @@ test('R21-10A: theme-tri-switch 左置多联 4K 屏坐标 -11520/-29999 不误�
   const wrap = sw.host.shadowRoot.querySelector('.wrap');
   const track = sw.host.shadowRoot.querySelector('.track');
   track._rect = { left: 0, top: 0, right: 62, bottom: 26, width: 62, height: 26 };
-  track.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerType: 'mouse',
-    pointerId: 7,
-    clientX: 10,
-    clientY: 13
-  });
+  track.dispatchEvent({ type: 'pointerdown', button: 0, pointerType: 'mouse', pointerId: 7, clientX: 10, clientY: 13 });
   assert.equal(sw.getState().dragging, true);
   assert.equal(wrap.classList.contains('is-dragging'), true);
   track.dispatchEvent({
@@ -1171,10 +1027,8 @@ test('R21-10A: theme-tri-switch 左置多联 4K 屏坐标 -11520/-29999 不误�
 });
 
 test('R21-10B: preset-board-upgrades 预设名含 $/&/` 特殊序列安全替换，空 presetId 回退避开已删除内置预设', () => {
-  const trickyName = "Alpha $& $$ $` $' $1 Omega";
-  const promptZh = presetBoardUpgrades.formatCopy('zh-CN', 'confirmDeletePrompt', {
-    name: trickyName
-  });
+  const trickyName = 'Alpha $& $$ $` $\' $1 Omega';
+  const promptZh = presetBoardUpgrades.formatCopy('zh-CN', 'confirmDeletePrompt', { name: trickyName });
   assert.equal(promptZh, `将删除预设 ${trickyName}，其余预设与会话数据不受影响`);
 
   const deletedEn = presetBoardUpgrades.formatCopy('en', 'deletedToast', { name: trickyName });

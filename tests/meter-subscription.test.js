@@ -17,12 +17,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer
 
 function session(unknown = 0) {
   return {
-    groups: Object.fromEntries(
-      ['user', 'assistant', 'thinking', 'tools', 'summaries', 'system', 'definitions'].map((k) => [
-        k,
-        core.empty()
-      ])
-    ),
+    groups: Object.fromEntries(['user','assistant','thinking','tools','summaries','system','definitions'].map(k => [k, core.empty()])),
     total: { chars: 100, low: 10, high: 50 },
     attachmentTotal: core.empty(),
     attachments: [],
@@ -43,71 +38,35 @@ function harness(scanSession = session()) {
       style: {
         display: '',
         opacity: '',
-        setProperty(k, v) {
-          props.set(k, v);
-        },
-        removeProperty(k) {
-          props.delete(k);
-        },
-        getPropertyValue(k) {
-          return props.get(k) || '';
-        }
+        setProperty(k, v) { props.set(k, v); },
+        removeProperty(k) { props.delete(k); },
+        getPropertyValue(k) { return props.get(k) || ''; }
       },
-      children: [],
-      hidden: false,
-      textContent: '',
-      value: '',
-      checked: false,
-      disabled: false,
+      children: [], hidden: false, textContent: '', value: '', checked: false, disabled: false,
       addEventListener(type, fn) {
         if (!listeners.has(el)) listeners.set(el, new Map());
         listeners.get(el).set(type, fn);
       },
-      setAttribute(k, v) {
-        attrs.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrs.get(k) ?? null;
-      },
-      removeAttribute(k) {
-        attrs.delete(k);
-      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      removeAttribute(k) { attrs.delete(k); },
       remove() {},
-      appendChild(x) {
-        this.children.push(x);
-      },
-      replaceChildren() {
-        this.children = [];
-      },
-      click() {
-        listeners.get(el)?.get('click')?.();
-      },
-      getBoundingClientRect() {
-        return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 };
-      },
-      trigger(type, ev = {}) {
-        listeners.get(el)?.get(type)?.(ev);
-      }
+      appendChild(x) { this.children.push(x); },
+      replaceChildren() { this.children = []; },
+      click() { listeners.get(el)?.get('click')?.(); },
+      getBoundingClientRect() { return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 }; },
+      trigger(type, ev = {}) { listeners.get(el)?.get(type)?.(ev); }
     };
     return el;
   };
   const host = element();
   host.attachShadow = () => ({
     set innerHTML(value) {},
-    getElementById(id) {
-      if (!elements.has(id)) elements.set(id, element());
-      return elements.get(id);
-    }
+    getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }
   });
-  const pending = [],
-    scans = [],
-    timers = [];
+  const pending = [], scans = [], timers = [];
   const sandbox = {
-    location: {
-      protocol: 'https:',
-      hostname: '127.0.0.1',
-      pathname: '/c/11111111-1111-1111-1111-111111111111'
-    },
+    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
     document: {
       createElement: () => element(),
       documentElement: { appendChild() {} },
@@ -118,7 +77,7 @@ function harness(scanSession = session()) {
     window: {
       __APP_CONFIG__: { csrfToken: 'test' },
       contextMeterAPI: {
-        scan: (id) => new Promise((resolve) => scans.push({ id, resolve })),
+        scan: id => new Promise(resolve => scans.push({ id, resolve })),
         getSettings: async (req) => ({ ok: true, customPlan: null }),
         saveSettings: async (req) => ({ ok: true, customPlan: req.customPlan })
       }
@@ -126,28 +85,14 @@ function harness(scanSession = session()) {
     __AGContextMeterCore: core,
     AbortController: global.AbortController,
     Date,
-    setTimeout: (cb) => {
-      if (typeof cb === 'function') setTimeout(cb, 0);
-      return 1;
-    },
+    setTimeout: (cb) => { if (typeof cb === 'function') setTimeout(cb, 0); return 1; },
     clearTimeout: () => {},
-    setInterval(callback) {
-      timers.push(callback);
-      return 1;
-    },
+    setInterval(callback) { timers.push(callback); return 1; },
     clearInterval: () => {},
-    fetch(url, options) {
-      return new Promise((resolve) => pending.push({ url, options, resolve }));
-    }
+    fetch(url, options) { return new Promise(resolve => pending.push({ url, options, resolve })); }
   };
   let first = true;
-  sandbox.document.createElement = () => {
-    if (first) {
-      first = false;
-      return host;
-    }
-    return element();
-  };
+  sandbox.document.createElement = () => { if (first) { first = false; return host; } return element(); };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   return {
@@ -157,12 +102,9 @@ function harness(scanSession = session()) {
     scans,
     elements,
     tick: () => timers[0](),
-    flush: () => new Promise((resolve) => setImmediate(resolve)),
+    flush: () => new Promise(resolve => setImmediate(resolve)),
     finishScan(i = 0) {
-      scans[i].resolve({
-        ok: true,
-        data: { session: scanSession, scannedAt: Date.now(), latest: null }
-      });
+      scans[i].resolve({ ok: true, data: { session: scanSession, scannedAt: Date.now(), latest: null } });
     }
   };
 }
@@ -174,12 +116,10 @@ function response(chatModel) {
 test('参考价模式下连续切换多个订阅国家与修改账号地区隔离', async () => {
   const h = harness();
   h.finishScan();
-  h.pending[0].resolve(
-    response({
-      usage: { inputTokens: 10000, outputTokens: 1000 },
-      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
-    })
-  );
+  h.pending[0].resolve(response({
+    usage: { inputTokens: 10000, outputTokens: 1000 },
+    chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
+  }));
   await h.flush();
 
   const api = h.sandbox.__AGContextMeter;
@@ -207,13 +147,8 @@ test('参考价模式下连续切换多个订阅国家与修改账号地区隔�
 
   h.elements.get('direct-region-trigger').click();
   let directMenu = h.elements.get('direct-region-menu');
-  let listContainer = directMenu.children.find((c) => c.className === 'ag-dropdown-list-container');
-  let twItem = listContainer.children.find(
-    (it) =>
-      it.textContent.includes('台湾') ||
-      it.textContent.includes('TW') ||
-      it.children?.some((c) => c.textContent.includes('台湾'))
-  );
+  let listContainer = directMenu.children.find(c => c.className === 'ag-dropdown-list-container');
+  let twItem = listContainer.children.find(it => it.textContent.includes('台湾') || it.textContent.includes('TW') || it.children?.some(c => c.textContent.includes('台湾')));
   assert.ok(twItem, 'Taiwan item exists in dropdown');
   twItem.click();
   await h.flush();
@@ -225,11 +160,8 @@ test('参考价模式下连续切换多个订阅国家与修改账号地区隔�
 
   h.elements.get('direct-region-trigger').click();
   directMenu = h.elements.get('direct-region-menu');
-  listContainer = directMenu.children.find((c) => c.className === 'ag-dropdown-list-container');
-  let jpItem = listContainer.children.find(
-    (it) =>
-      it.textContent.includes('日本') || it.children?.some((c) => c.textContent.includes('日本'))
-  );
+  listContainer = directMenu.children.find(c => c.className === 'ag-dropdown-list-container');
+  let jpItem = listContainer.children.find(it => it.textContent.includes('日本') || it.children?.some(c => c.textContent.includes('日本')));
   assert.ok(jpItem, 'Japan item exists in dropdown');
   jpItem.click();
   await h.flush();
@@ -243,11 +175,8 @@ test('参考价模式下连续切换多个订阅国家与修改账号地区隔�
 
   h.elements.get('direct-region-trigger').click();
   directMenu = h.elements.get('direct-region-menu');
-  listContainer = directMenu.children.find((c) => c.className === 'ag-dropdown-list-container');
-  let krItem = listContainer.children.find(
-    (it) =>
-      it.textContent.includes('韩国') || it.children?.some((c) => c.textContent.includes('韩国'))
-  );
+  listContainer = directMenu.children.find(c => c.className === 'ag-dropdown-list-container');
+  let krItem = listContainer.children.find(it => it.textContent.includes('韩国') || it.children?.some(c => c.textContent.includes('韩国')));
   assert.ok(krItem, 'Korea item exists in dropdown');
   krItem.click();
   await h.flush();
@@ -260,12 +189,8 @@ test('参考价模式下连续切换多个订阅国家与修改账号地区隔�
 
   h.elements.get('direct-region-trigger').click();
   directMenu = h.elements.get('direct-region-menu');
-  listContainer = directMenu.children.find((c) => c.className === 'ag-dropdown-list-container');
-  let auItem = listContainer.children.find(
-    (it) =>
-      it.textContent.includes('澳大利亚') ||
-      it.children?.some((c) => c.textContent.includes('澳大利亚'))
-  );
+  listContainer = directMenu.children.find(c => c.className === 'ag-dropdown-list-container');
+  let auItem = listContainer.children.find(it => it.textContent.includes('澳大利亚') || it.children?.some(c => c.textContent.includes('澳大利亚')));
   assert.ok(auItem, 'Australia item exists in dropdown');
   auItem.click();
   await h.flush();
@@ -293,12 +218,10 @@ test('参考价模式下连续切换多个订阅国家与修改账号地区隔�
 test('自定义实付模式下非零金额、0 元与不同周期，且切换订阅国家不覆盖实付', async () => {
   const h = harness();
   h.finishScan();
-  h.pending[0].resolve(
-    response({
-      usage: { inputTokens: 10000, outputTokens: 1000 },
-      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
-    })
-  );
+  h.pending[0].resolve(response({
+    usage: { inputTokens: 10000, outputTokens: 1000 },
+    chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
+  }));
   await h.flush();
 
   const api = h.sandbox.__AGContextMeter;
@@ -341,13 +264,8 @@ test('自定义实付模式下非零金额、0 元与不同周期，且切换订
 
   h.elements.get('direct-region-trigger').click();
   const directMenu = h.elements.get('direct-region-menu');
-  const listContainer = directMenu.children.find(
-    (c) => c.className === 'ag-dropdown-list-container'
-  );
-  const jpItem = listContainer.children.find(
-    (it) =>
-      it.textContent.includes('日本') || it.children?.some((c) => c.textContent.includes('日本'))
-  );
+  const listContainer = directMenu.children.find(c => c.className === 'ag-dropdown-list-container');
+  const jpItem = listContainer.children.find(it => it.textContent.includes('日本') || it.children?.some(c => c.textContent.includes('日本')));
   assert.ok(jpItem, 'Japan item exists');
   jpItem.click();
   await h.flush();
@@ -355,7 +273,7 @@ test('自定义实付模式下非零金额、0 元与不同周期，且切换订
   const settingsAfterJp = api.getPlanSettings();
   assert.match(settingsAfterJp.subscriptionRegion, /日本/);
   assert.equal(settingsAfterJp.currency, 'USD', '实付币种必须保持 USD');
-  assert.equal(settingsAfterJp.actualPricePaid, 12.8, '实付金额必须保持 12.80');
+  assert.equal(settingsAfterJp.actualPricePaid, 12.80, '实付金额必须保持 12.80');
   assert.match(priceVal.textContent, /\$12\.80/);
   assert.match(detPrice.textContent, /\$12\.80 · 月付/);
   assert.equal(detPriceTag.textContent, '用户实付');
@@ -393,18 +311,16 @@ test('并发 restoreSettingsFromHost 与倒序回包防护，控件立即可操�
 
   const h = harness();
   h.finishScan();
-  h.pending[0].resolve(
-    response({
-      usage: { inputTokens: 10000, outputTokens: 1000 },
-      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
-    })
-  );
+  h.pending[0].resolve(response({
+    usage: { inputTokens: 10000, outputTokens: 1000 },
+    chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
+  }));
   await h.flush();
 
   const api = h.sandbox.__AGContextMeter;
 
   h.sandbox.window.contextMeterAPI.getSettings = () => {
-    return new Promise((resolve) => pendingResolvers.push(resolve));
+    return new Promise(resolve => pendingResolvers.push(resolve));
   };
 
   const p1 = api.restoreSettingsFromHost();
@@ -412,13 +328,8 @@ test('并发 restoreSettingsFromHost 与倒序回包防护，控件立即可操�
 
   h.elements.get('direct-region-trigger').click();
   const directMenu = h.elements.get('direct-region-menu');
-  const listContainer = directMenu.children.find(
-    (c) => c.className === 'ag-dropdown-list-container'
-  );
-  const krItem = listContainer.children.find(
-    (it) =>
-      it.textContent.includes('韩国') || it.children?.some((c) => c.textContent.includes('韩国'))
-  );
+  const listContainer = directMenu.children.find(c => c.className === 'ag-dropdown-list-container');
+  const krItem = listContainer.children.find(it => it.textContent.includes('韩国') || it.children?.some(c => c.textContent.includes('韩国')));
   krItem.click();
   await h.flush();
 
@@ -427,21 +338,11 @@ test('并发 restoreSettingsFromHost 与倒序回包防护，控件立即可操�
 
   pendingResolvers[0]?.({
     ok: true,
-    customPlan: {
-      subscriptionRegion: '中国台湾 (TW)',
-      currency: 'TWD',
-      actualPricePaid: 650,
-      priceMode: 'preset'
-    }
+    customPlan: { subscriptionRegion: '中国台湾 (TW)', currency: 'TWD', actualPricePaid: 650, priceMode: 'preset' }
   });
   pendingResolvers[1]?.({
     ok: true,
-    customPlan: {
-      subscriptionRegion: '中国台湾 (TW)',
-      currency: 'TWD',
-      actualPricePaid: 650,
-      priceMode: 'preset'
-    }
+    customPlan: { subscriptionRegion: '中国台湾 (TW)', currency: 'TWD', actualPricePaid: 650, priceMode: 'preset' }
   });
   await Promise.all([p1, p2]);
   await h.flush();
@@ -458,43 +359,37 @@ test('独立配置目录持久化、多账号隔离与重启后显示与落盘�
     const accountA = 'user_alpha@corp.invalid';
     const accountB = 'user_beta@corp.invalid';
 
-    const saveA = savePluginSettings(
-      {
-        email: accountA,
-        customPlan: {
-          accountRegion: '中国大陆 (CN)',
-          subscriptionCountry: '韩国 (KR)',
-          subscriptionRegion: '韩国 (KR)',
-          region: '韩国 (KR)',
-          currency: 'KRW',
-          priceMode: 'preset',
-          priceSource: 'preset_region',
-          actualPricePaid: 29000,
-          billingCycle: '月付'
-        }
-      },
-      { agDir: tmpDir }
-    );
+    const saveA = savePluginSettings({
+      email: accountA,
+      customPlan: {
+        accountRegion: '中国大陆 (CN)',
+        subscriptionCountry: '韩国 (KR)',
+        subscriptionRegion: '韩国 (KR)',
+        region: '韩国 (KR)',
+        currency: 'KRW',
+        priceMode: 'preset',
+        priceSource: 'preset_region',
+        actualPricePaid: 29000,
+        billingCycle: '月付'
+      }
+    }, { agDir: tmpDir });
     assert.equal(saveA.ok, true);
 
-    const saveB = savePluginSettings(
-      {
-        email: accountB,
-        customPlan: {
-          accountRegion: '日本 (JP)',
-          subscriptionCountry: '日本 (JP)',
-          subscriptionRegion: '日本 (JP)',
-          region: '日本 (JP)',
-          currency: 'JPY',
-          priceMode: 'custom',
-          priceSource: 'custom',
-          isZeroExtraCost: true,
-          actualPricePaid: 0,
-          billingCycle: '随套餐赠送/免费'
-        }
-      },
-      { agDir: tmpDir }
-    );
+    const saveB = savePluginSettings({
+      email: accountB,
+      customPlan: {
+        accountRegion: '日本 (JP)',
+        subscriptionCountry: '日本 (JP)',
+        subscriptionRegion: '日本 (JP)',
+        region: '日本 (JP)',
+        currency: 'JPY',
+        priceMode: 'custom',
+        priceSource: 'custom',
+        isZeroExtraCost: true,
+        actualPricePaid: 0,
+        billingCycle: '随套餐赠送/免费'
+      }
+    }, { agDir: tmpDir });
     assert.equal(saveB.ok, true);
 
     const polledA = getPluginSettings({ agDir: tmpDir, email: accountA });
@@ -507,17 +402,13 @@ test('独立配置目录持久化、多账号隔离与重启后显示与落盘�
     assert.equal(polledB.customPlan.priceMode, 'custom');
     assert.equal(polledB.customPlan.actualPricePaid, 0);
 
-    const restoredA = core.resolveEffectivePlanStatus(null, polledA.customPlan, {
-      currentEmail: accountA
-    });
+    const restoredA = core.resolveEffectivePlanStatus(null, polledA.customPlan, { currentEmail: accountA });
     assert.equal(restoredA.subscriptionRegion, '韩国 (KR)');
     assert.equal(restoredA.currency, 'KRW');
     assert.equal(restoredA.actualPricePaid, 29000);
     assert.equal(restoredA.priceMode, 'preset');
 
-    const restoredB = core.resolveEffectivePlanStatus(null, polledB.customPlan, {
-      currentEmail: accountB
-    });
+    const restoredB = core.resolveEffectivePlanStatus(null, polledB.customPlan, { currentEmail: accountB });
     assert.equal(restoredB.subscriptionRegion, '日本 (JP)');
     assert.equal(restoredB.currency, 'JPY');
     assert.equal(restoredB.actualPricePaid, 0);
@@ -593,29 +484,15 @@ test('档位覆盖与实时档位不一致时，官方参考价不得回退到�
     officialPriceMonthly: 19.99,
     email: 'tier.mismatch@example.com'
   };
-  const overridden = core.resolveEffectivePlanStatus(
-    liveProWithPrice,
-    { planTierOverride: 'ultra' },
-    { currentEmail: 'tier.mismatch@example.com' }
-  );
+  const overridden = core.resolveEffectivePlanStatus(liveProWithPrice, { planTierOverride: 'ultra' }, { currentEmail: 'tier.mismatch@example.com' });
   assert.equal(overridden.tierKey, 'ultra');
-  assert.notEqual(
-    overridden.officialPriceMonthly,
-    19.99,
-    'Ultra 覆盖下不得把 Pro 的 19.99 当作官方参考价'
-  );
+  assert.notEqual(overridden.officialPriceMonthly, 19.99, 'Ultra 覆盖下不得把 Pro 的 19.99 当作官方参考价');
   assert.equal(overridden.officialPriceMonthly, null, 'Ultra 参考价是区间，没有单一美元价');
 
-  const same = core.resolveEffectivePlanStatus(liveProWithPrice, null, {
-    currentEmail: 'tier.mismatch@example.com'
-  });
+  const same = core.resolveEffectivePlanStatus(liveProWithPrice, null, { currentEmail: 'tier.mismatch@example.com' });
   assert.equal(same.tierKey, 'pro');
   assert.equal(same.officialPriceMonthly, 19.99);
 
-  const sameOverride = core.resolveEffectivePlanStatus(
-    liveProWithPrice,
-    { planTierOverride: 'pro' },
-    { currentEmail: 'tier.mismatch@example.com' }
-  );
+  const sameOverride = core.resolveEffectivePlanStatus(liveProWithPrice, { planTierOverride: 'pro' }, { currentEmail: 'tier.mismatch@example.com' });
   assert.equal(sameOverride.officialPriceMonthly, 19.99);
 });

@@ -88,10 +88,7 @@ function createIssue553RendererSandbox(opts = {}) {
   }
 
   function matchComplexSelector(el, rawSelector) {
-    const groups = String(rawSelector || '')
-      .split(',')
-      .map((g) => g.trim())
-      .filter(Boolean);
+    const groups = String(rawSelector || '').split(',').map((g) => g.trim()).filter(Boolean);
     return groups.some((group) => {
       const normalized = group.replace(/^:scope\s*>\s*/, '');
       const parts = normalized.split(/\s+/).filter(Boolean);
@@ -122,39 +119,18 @@ function createIssue553RendererSandbox(opts = {}) {
   }
 
   class SandboxClassList {
-    constructor(el) {
-      this._el = el;
-      this._set = new Set();
-    }
-    _syncFrom(s) {
-      this._set = new Set(
-        String(s || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
-    _syncTo() {
-      this._el._className = Array.from(this._set).join(' ');
-      this._el._attrs.set('class', this._el._className);
-    }
-    add(...cs) {
-      cs.forEach((c) => c && this._set.add(c));
-      this._syncTo();
-    }
-    remove(...cs) {
-      cs.forEach((c) => this._set.delete(c));
-      this._syncTo();
-    }
+    constructor(el) { this._el = el; this._set = new Set(); }
+    _syncFrom(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    _syncTo() { this._el._className = Array.from(this._set).join(' '); this._el._attrs.set('class', this._el._className); }
+    add(...cs) { cs.forEach((c) => c && this._set.add(c)); this._syncTo(); }
+    remove(...cs) { cs.forEach((c) => this._set.delete(c)); this._syncTo(); }
     toggle(c, f) {
       const next = f === undefined ? !this._set.has(c) : Boolean(f);
-      if (next) this._set.add(c);
-      else this._set.delete(c);
+      if (next) this._set.add(c); else this._set.delete(c);
       this._syncTo();
       return next;
     }
-    contains(c) {
-      return this._set.has(c);
-    }
+    contains(c) { return this._set.has(c); }
   }
 
   const shadowElements = new Map();
@@ -187,62 +163,30 @@ function createIssue553RendererSandbox(opts = {}) {
           if (p === 'removeProperty') return (k) => t.delete(String(k));
           return t.get(String(p)) || '';
         },
-        set(t, p, v) {
-          t.set(String(p), v == null ? '' : String(v));
-          return true;
-        }
+        set(t, p, v) { t.set(String(p), v == null ? '' : String(v)); return true; }
       });
     }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        )
-          return true;
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() {
-      return this._id;
-    }
-    set id(v) {
-      this._id = String(v || '');
-      this.setAttribute('id', this._id);
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._syncFrom(this._className);
-      this._attrs.set('class', this._className);
-    }
+    get id() { return this._id; }
+    set id(v) { this._id = String(v || ''); this.setAttribute('id', this._id); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._syncFrom(this._className); this._attrs.set('class', this._className); }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
     }
-    set textContent(v) {
-      this.children = [];
-      this._textContent = String(v ?? '');
-    }
-    get innerHTML() {
-      return this._innerHTML;
-    }
-    set innerHTML(v) {
-      this._innerHTML = String(v ?? '');
-      this.children = [];
-      this._textContent = '';
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    set textContent(v) { this.children = []; this._textContent = String(v ?? ''); }
+    get innerHTML() { return this._innerHTML; }
+    set innerHTML(v) { this._innerHTML = String(v ?? ''); this.children = []; this._textContent = ''; }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get nextElementSibling() {
       const p = this.parentNode;
       if (!p || !Array.isArray(p.children)) return null;
@@ -262,16 +206,9 @@ function createIssue553RendererSandbox(opts = {}) {
       if (key === 'id') this._id = val;
       if (key === 'class') this.classList._syncFrom(val);
     }
-    getAttribute(k) {
-      const key = String(k);
-      return this._attrs.has(key) ? this._attrs.get(key) : null;
-    }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this._attrs.delete(String(k));
-    }
+    getAttribute(k) { const key = String(k); return this._attrs.has(key) ? this._attrs.get(key) : null; }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
+    removeAttribute(k) { this._attrs.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       child.remove();
@@ -302,10 +239,7 @@ function createIssue553RendererSandbox(opts = {}) {
       return this.appendChild(child);
     }
     replaceChildren(...nodes) {
-      for (const c of this.children) {
-        c.parentNode = null;
-        c.parentElement = null;
-      }
+      for (const c of this.children) { c.parentNode = null; c.parentElement = null; }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -327,9 +261,7 @@ function createIssue553RendererSandbox(opts = {}) {
       }
       return false;
     }
-    matches(sel) {
-      return matchComplexSelector(this, sel);
-    }
+    matches(sel) { return matchComplexSelector(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -349,9 +281,7 @@ function createIssue553RendererSandbox(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     attachShadow() {
       const sr = new SandboxElement('#shadow-root', this.ownerDocument);
       sr.host = this;
@@ -372,27 +302,15 @@ function createIssue553RendererSandbox(opts = {}) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    }
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
     dispatchEvent(ev) {
-      const evt = {
-        type: ev.type,
-        target: ev.target || this,
-        preventDefault() {},
-        stopPropagation() {},
-        composedPath: () => [this]
-      };
+      const evt = { type: ev.type, target: ev.target || this, preventDefault() {}, stopPropagation() {}, composedPath: () => [this] };
       for (const fn of Array.from(this.listeners.get(ev.type) || [])) fn(evt);
       return true;
     }
-    click() {
-      this.dispatchEvent({ type: 'click', target: this });
-    }
+    click() { this.dispatchEvent({ type: 'click', target: this }); }
     focus() {}
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
+    getBoundingClientRect() { return { ...this._rect }; }
   }
 
   const doc = {
@@ -403,25 +321,17 @@ function createIssue553RendererSandbox(opts = {}) {
     body: null,
     activeElement: null,
     listeners: new Map(),
-    createElement(tag) {
-      return new SandboxElement(tag, doc);
-    },
+    createElement(tag) { return new SandboxElement(tag, doc); },
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
     addEventListener(type, fn) {
       if (!doc.listeners.has(type)) doc.listeners.set(type, new Set());
       doc.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      doc.listeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { doc.listeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       for (const fn of Array.from(doc.listeners.get(ev.type) || [])) fn(ev);
       return true;
@@ -441,12 +351,8 @@ function createIssue553RendererSandbox(opts = {}) {
   }
   const localStorage = {
     getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
-    setItem: (k, v) => {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem: (k) => {
-      storageMap.delete(String(k));
-    }
+    setItem: (k, v) => { storageMap.set(String(k), String(v)); },
+    removeItem: (k) => { storageMap.delete(String(k)); }
   };
 
   let fakeNowMs = 1_750_000_000_000;
@@ -455,9 +361,7 @@ function createIssue553RendererSandbox(opts = {}) {
       if (args.length === 0) super(fakeNowMs);
       else super(...args);
     }
-    static now() {
-      return fakeNowMs;
-    }
+    static now() { return fakeNowMs; }
   };
 
   const loc = {
@@ -480,84 +384,28 @@ function createIssue553RendererSandbox(opts = {}) {
     localStorage,
     location: loc,
     history: { pushState() {}, replaceState() {} },
-    navigator: {
-      userAgent: 'Mozilla/5.0',
-      language: 'zh-CN',
-      clipboard: { writeText: async () => {} }
-    },
+    navigator: { userAgent: 'Mozilla/5.0', language: 'zh-CN', clipboard: { writeText: async () => {} } },
     Date: FakeDate,
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
-    getComputedStyle: () => ({
-      display: 'flex',
-      visibility: 'visible',
-      opacity: '1',
-      flexDirection: 'column',
-      color: 'rgb(255,255,255)',
-      backgroundColor: 'rgb(24,24,27)',
-      fontFamily: 'sans-serif',
-      position: 'relative'
-    }),
+    getComputedStyle: () => ({ display: 'flex', visibility: 'visible', opacity: '1', flexDirection: 'column', color: 'rgb(255,255,255)', backgroundColor: 'rgb(24,24,27)', fontFamily: 'sans-serif', position: 'relative' }),
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    setInterval() {
-      return 1;
-    },
+    setInterval() { return 1; },
     clearInterval() {},
-    setTimeout() {
-      return 1;
-    },
+    setTimeout() { return 1; },
     clearTimeout() {},
-    requestAnimationFrame() {
-      return 1;
-    },
+    requestAnimationFrame() { return 1; },
     cancelAnimationFrame() {},
-    MutationObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-    ResizeObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-    IntersectionObserver: class {
-      observe() {}
-      disconnect() {}
-    },
-    CustomEvent: class {
-      constructor(type, init = {}) {
-        this.type = type;
-        this.detail = init.detail;
-      }
-    },
-    Event: class {
-      constructor(type) {
-        this.type = type;
-      }
-    },
-    KeyboardEvent: class {
-      constructor(type, init = {}) {
-        this.type = type;
-        this.key = init.key || '';
-      }
-    },
+    MutationObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    CustomEvent: class { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
+    Event: class { constructor(type) { this.type = type; } },
+    KeyboardEvent: class { constructor(type, init = {}) { this.type = type; this.key = init.key || ''; } },
     AbortController: globalThis.AbortController,
     URL: globalThis.URL,
     URLSearchParams: globalThis.URLSearchParams,
     Intl: globalThis.Intl,
-    Map,
-    Set,
-    WeakMap,
-    WeakSet,
-    Promise,
-    Array,
-    Object,
-    Number,
-    String,
-    Boolean,
-    RegExp,
-    Math,
-    JSON,
-    Error,
-    TypeError,
+    Map, Set, WeakMap, WeakSet, Promise, Array, Object, Number, String, Boolean, RegExp, Math, JSON, Error, TypeError,
     innerWidth: 1440,
     innerHeight: 900,
     screenX: 0,
@@ -568,9 +416,7 @@ function createIssue553RendererSandbox(opts = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
       return true;
@@ -666,27 +512,11 @@ test('Issue #553 后端权威设置：空白目录保持极简默认关闭，历
   assert.equal(collector.hasManualSavedSessionStatusEntries([]), false);
   assert.equal(collector.hasManualSavedSessionStatusEntries({}), false);
   assert.equal(collector.hasManualSavedSessionStatusEntries({ a: '', b: 'none' }), false);
-  assert.equal(
-    collector.hasManualSavedSessionStatusEntries({ a: { status: 'in_progress' } }),
-    false
-  );
-  assert.equal(
-    collector.hasManualSavedSessionStatusEntries({ a: { status: 'in_review', source: 'auto' } }),
-    false
-  );
+  assert.equal(collector.hasManualSavedSessionStatusEntries({ a: { status: 'in_progress' } }), false);
+  assert.equal(collector.hasManualSavedSessionStatusEntries({ a: { status: 'in_review', source: 'auto' } }), false);
   assert.equal(collector.hasManualSavedSessionStatusEntries({ a: 'todo' }), true);
-  assert.equal(
-    collector.hasManualSavedSessionStatusEntries({
-      a: { status: 'todo', updatedAt: 1700000000000 }
-    }),
-    true
-  );
-  assert.equal(
-    collector.hasManualSavedSessionStatusEntries({
-      a: { status: 'in_progress', source: 'manual' }
-    }),
-    true
-  );
+  assert.equal(collector.hasManualSavedSessionStatusEntries({ a: { status: 'todo', updatedAt: 1700000000000 } }), true);
+  assert.equal(collector.hasManualSavedSessionStatusEntries({ a: { status: 'in_progress', source: 'manual' } }), true);
   assert.equal(collector.hasManualSavedSessionStatusEntries({ a: { status: 'blocked' } }), true);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue553-collector-'));
@@ -699,49 +529,33 @@ test('Issue #553 后端权威设置：空白目录保持极简默认关闭，历
     assert.equal(fresh.sidebarStatusIconEnabledExplicit, false);
     assert.equal(fresh.displayModePresets.compact.sessionStatusPill, false);
 
-    collector.savePluginSettings(
-      {
-        sessionStatusMap: {
-          '11111111-1111-4111-8111-111111111111': {
-            status: 'in_progress',
-            updatedAt: 1700000000000
-          },
-          '22222222-2222-4222-8222-222222222222': {
-            status: 'in_review',
-            source: 'auto',
-            updatedAt: 1700000000001
-          }
-        }
-      },
-      { stateDir: tmpDir }
-    );
+    collector.savePluginSettings({
+      sessionStatusMap: {
+        '11111111-1111-4111-8111-111111111111': { status: 'in_progress', updatedAt: 1700000000000 },
+        '22222222-2222-4222-8222-222222222222': { status: 'in_review', source: 'auto', updatedAt: 1700000000001 }
+      }
+    }, { stateDir: tmpDir });
     const autoOnly = collector.getPluginSettings({ stateDir: tmpDir });
     assert.equal(autoOnly.sessionStatusPillEnabled, false);
     assert.equal(autoOnly.sidebarStatusIconEnabled, false);
     assert.equal(autoOnly.sessionStatusPillEnabledExplicit, false);
     assert.equal(autoOnly.sidebarStatusIconEnabledExplicit, false);
 
-    collector.savePluginSettings(
-      {
-        sessionStatusMap: {
-          '11111111-1111-4111-8111-111111111111': { status: 'todo', updatedAt: 1700000000000 }
-        }
-      },
-      { stateDir: tmpDir }
-    );
+    collector.savePluginSettings({
+      sessionStatusMap: {
+        '11111111-1111-4111-8111-111111111111': { status: 'todo', updatedAt: 1700000000000 }
+      }
+    }, { stateDir: tmpDir });
     const upgraded = collector.getPluginSettings({ stateDir: tmpDir });
     assert.equal(upgraded.sessionStatusPillEnabled, true);
     assert.equal(upgraded.sidebarStatusIconEnabled, true);
     assert.equal(upgraded.sessionStatusPillEnabledExplicit, false);
     assert.equal(upgraded.sidebarStatusIconEnabledExplicit, false);
 
-    collector.savePluginSettings(
-      {
-        sidebarStatusIconEnabled: false,
-        sessionStatusPillEnabled: false
-      },
-      { stateDir: tmpDir }
-    );
+    collector.savePluginSettings({
+      sidebarStatusIconEnabled: false,
+      sessionStatusPillEnabled: false
+    }, { stateDir: tmpDir });
     const explicitOff = collector.getPluginSettings({ stateDir: tmpDir });
     assert.equal(explicitOff.sessionStatusPillEnabled, false);
     assert.equal(explicitOff.sidebarStatusIconEnabled, false);
@@ -838,20 +652,11 @@ test('Issue #553 精简模式批量设置会话状态同样当帧自动显影并
     assert.equal(afterBatch.sidebarIconEnabled, true);
     assert.equal(afterBatch.mounted, true);
     assert.equal(afterBatch.state?.status, 'todo');
-    assert.equal(
-      rowA.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
-      'todo'
-    );
-    assert.equal(
-      rowB.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
-      'in_review'
-    );
+    assert.equal(rowA.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'todo');
+    assert.equal(rowB.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'in_review');
 
     api.setDisplayModePresetForTest('compact', 'sessionStatusPill', true);
-    assert.equal(
-      api.getSessionStatusPillStateForTest().displayModePresets.compact.sessionStatusPill,
-      true
-    );
+    assert.equal(api.getSessionStatusPillStateForTest().displayModePresets.compact.sessionStatusPill, true);
     assert.equal(api.getSessionStatusPillStateForTest().enabled, true);
 
     api.setSessionStatusPillEnabledForTest(false, { persist: true });
@@ -911,16 +716,9 @@ test('Issue #553 loadSettings 恢复仅存于 localStorage 的历史手动状态
     assert.equal(st.state?.status, 'todo');
     assert.equal(hAuto.localStorage.getItem('ag_sidebar_status_icon_enabled'), 'true');
     assert.equal(hAuto.localStorage.getItem('ag_session_status_pill_enabled'), 'true');
-    assert.equal(
-      rowAuto.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
-      'todo'
-    );
+    assert.equal(rowAuto.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'todo');
     const migrated = hAuto.savedPayloads.some(
-      (p) =>
-        p &&
-        p.sidebarStatusIconEnabled === true &&
-        p.sessionStatusPillEnabled === true &&
-        p.sessionStatusMap?.[SID_A]?.status === 'todo'
+      (p) => p && p.sidebarStatusIconEnabled === true && p.sessionStatusPillEnabled === true && p.sessionStatusMap?.[SID_A]?.status === 'todo'
     );
     assert.equal(migrated, true);
   } finally {

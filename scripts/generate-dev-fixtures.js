@@ -13,8 +13,7 @@ const DEFAULT_OUT_DIR = path.resolve(REPO_ROOT, 'test-fixtures', 'dev-corpus');
 function realpathBestEffort(p) {
   if (!p) return '';
   try {
-    let out =
-      typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native(p) : fs.realpathSync(p);
+    let out = typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native(p) : fs.realpathSync(p);
     if (process.platform === 'win32' && /^\\\\\?\\[A-Za-z]:[\\/]/.test(out)) out = out.slice(4);
     return out;
   } catch {
@@ -40,8 +39,7 @@ function resolveTargetWithAncestors(target) {
 
 function assertSafeOutDir(targetDir) {
   const target = path.resolve(String(targetDir || ''));
-  const toNorm = (p) =>
-    process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p);
+  const toNorm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
   const sep = process.platform === 'win32' ? '\\' : '/';
   const targetResolved = resolveTargetWithAncestors(target);
   const candidateNorms = Array.from(new Set([toNorm(target), toNorm(targetResolved)]));
@@ -68,20 +66,13 @@ function assertSafeOutDir(targetDir) {
     path.join(REPO_ROOT, 'scripts'),
     path.join(REPO_ROOT, 'tests'),
     ...(process.platform === 'win32'
-      ? [
-          process.env.SystemRoot,
-          process.env.WINDIR,
-          'C:\\Windows',
-          process.env.ProgramFiles,
-          process.env['ProgramFiles(x86)'],
-          process.env.ProgramData
-        ]
+      ? [process.env.SystemRoot, process.env.WINDIR, 'C:\\Windows', process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData]
       : ['/etc', '/usr', '/bin', '/sbin', '/System', '/Library'])
   ]);
-  const inBlockedSubtree = candidateNorms.some((norm) =>
-    blockedSubtrees.some((b) => norm === b || norm.startsWith(b.endsWith(sep) ? b : b + sep))
+  const inBlockedSubtree = candidateNorms.some(norm =>
+    blockedSubtrees.some(b => norm === b || norm.startsWith(b.endsWith(sep) ? b : b + sep))
   );
-  const isBlockedExact = candidateNorms.some((norm) => blockedExact.includes(norm));
+  const isBlockedExact = candidateNorms.some(norm => blockedExact.includes(norm));
   if (!target || path.dirname(target) === target || isBlockedExact || inBlockedSubtree) {
     throw new Error(`Refusing destructive fixture operation on protected path: ${target}`);
   }
@@ -100,7 +91,7 @@ const CRC_TABLE = (() => {
   const tbl = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
     tbl[n] = c >>> 0;
   }
   return tbl;
@@ -140,13 +131,11 @@ function makeSolidGradientPng(width, height, rgbA, rgbB) {
     const ty = height > 1 ? y / (height - 1) : 0;
     for (let x = 0; x < width; x++) {
       const tx = width > 1 ? x / (width - 1) : 0;
-      const t = tx * 0.65 + ty * 0.35;
+      const t = (tx * 0.65 + ty * 0.35);
       const border = x < 4 || y < 4 || x >= width - 4 || y >= height - 4;
       const off = rowOff + 1 + x * 3;
       if (border) {
-        raw[off] = 240;
-        raw[off + 1] = 244;
-        raw[off + 2] = 248;
+        raw[off] = 240; raw[off + 1] = 244; raw[off + 2] = 248;
       } else {
         raw[off] = Math.round(rgbA[0] + (rgbB[0] - rgbA[0]) * t);
         raw[off + 1] = Math.round(rgbA[1] + (rgbB[1] - rgbA[1]) * t);
@@ -155,24 +144,19 @@ function makeSolidGradientPng(width, height, rgbA, rgbB) {
     }
   }
   const idat = zlib.deflateSync(raw, { level: 6 });
-  return Buffer.concat([
-    sig,
-    pngChunk('IHDR', ihdr),
-    pngChunk('IDAT', idat),
-    pngChunk('IEND', Buffer.alloc(0))
-  ]);
+  return Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', idat), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
 function makeAnimatedGif2Frame() {
   return Buffer.from(
-    '47494638396104000400910000' +
-      '1d4ed810b981f59e0bffffff' +
-      '21ff0b4e45545343415045322e300301000000' +
-      '21f904041e000000' +
-      '2c0000000004000400000205848fa9cbd000' +
-      '21f904041e000000' +
-      '2c00000000040004000002058c8fa9cbd000' +
-      '3b',
+    '47494638396104000400910000'
+    + '1d4ed810b981f59e0bffffff'
+    + '21ff0b4e45545343415045322e300301000000'
+    + '21f904041e000000'
+    + '2c0000000004000400000205848fa9cbd000'
+    + '21f904041e000000'
+    + '2c00000000040004000002058c8fa9cbd000'
+    + '3b',
     'hex'
   );
 }
@@ -280,10 +264,7 @@ function generateDevFixtures(options = {}) {
   const outDir = assertSafeOutDir(options.outDir || DEFAULT_OUT_DIR);
   if (options.clean) {
     let existsOrLink = false;
-    try {
-      fs.lstatSync(outDir);
-      existsOrLink = true;
-    } catch {}
+    try { fs.lstatSync(outDir); existsOrLink = true; } catch { }
     if (existsOrLink) {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
@@ -309,88 +290,37 @@ function generateDevFixtures(options = {}) {
   put(path.join(htmlDir, 'large-spa-1mb.html'), makeLargeSpaHtml(1180000));
   put(path.join(htmlDir, 'minified-single-line.html'), makeMinifiedSingleLineHtml(42000));
 
-  put(
-    path.join(mediaDir, '01_landscape.png'),
-    makeSolidGradientPng(640, 400, [29, 78, 216], [14, 165, 233])
-  );
-  put(
-    path.join(mediaDir, '02_chart.png'),
-    makeSolidGradientPng(640, 400, [16, 185, 129], [5, 150, 105])
-  );
-  put(
-    path.join(mediaDir, '03_square.png'),
-    makeSolidGradientPng(480, 480, [124, 58, 237], [219, 39, 119])
-  );
-  put(
-    path.join(mediaDir, '04_wide_pano.svg'),
-    makeSvgFixture(1440, 360, '#1d4ed8', 'WIDE PANORAMA')
-  );
+  put(path.join(mediaDir, '01_landscape.png'), makeSolidGradientPng(640, 400, [29, 78, 216], [14, 165, 233]));
+  put(path.join(mediaDir, '02_chart.png'), makeSolidGradientPng(640, 400, [16, 185, 129], [5, 150, 105]));
+  put(path.join(mediaDir, '03_square.png'), makeSolidGradientPng(480, 480, [124, 58, 237], [219, 39, 119]));
+  put(path.join(mediaDir, '04_wide_pano.svg'), makeSvgFixture(1440, 360, '#1d4ed8', 'WIDE PANORAMA'));
   put(path.join(mediaDir, '05_anim.gif'), makeAnimatedGif2Frame());
   put(path.join(mediaDir, '06_clip.webm'), makeMinimalWebmHeader());
-  put(
-    path.join(mediaDir, '07_portrait_a.png'),
-    makeSolidGradientPng(300, 460, [15, 118, 110], [20, 184, 166])
-  );
-  put(
-    path.join(mediaDir, '08_portrait_b.png'),
-    makeSolidGradientPng(300, 520, [180, 83, 9], [245, 158, 11])
-  );
-  put(
-    path.join(mediaDir, '09_portrait_c.png'),
-    makeSolidGradientPng(300, 420, [67, 56, 202], [99, 102, 241])
-  );
-  put(
-    path.join(mediaDir, '10_portrait_d.png'),
-    makeSolidGradientPng(300, 490, [190, 24, 93], [244, 63, 94])
-  );
-  put(
-    path.join(mediaDir, '11_portrait_e.png'),
-    makeSolidGradientPng(300, 450, [30, 64, 175], [59, 130, 246])
-  );
-  put(
-    path.join(mediaDir, '12_scroll_a.png'),
-    makeSolidGradientPng(480, 320, [14, 116, 144], [56, 189, 248])
-  );
-  put(
-    path.join(mediaDir, '13_scroll_b.png'),
-    makeSolidGradientPng(480, 320, [109, 40, 217], [167, 139, 250])
-  );
-  put(
-    path.join(mediaDir, '14_scroll_c.png'),
-    makeSolidGradientPng(480, 320, [21, 128, 61], [74, 222, 128])
-  );
-  put(
-    path.join(mediaDir, '15_scroll_d.png'),
-    makeSolidGradientPng(480, 320, [194, 65, 12], [251, 146, 60])
-  );
-  put(
-    path.join(mediaDir, 'corrupt_bad_magic.png'),
-    Buffer.from('NOT A REAL PNG HEADER — CORRUPT FIXTURE\n', 'utf8')
-  );
-  put(
-    path.join(mediaDir, 'unsupported_raw.psd'),
-    Buffer.from('8BPS\x00\x01\x00\x00\x00\x00\x00\x00\x00\x03', 'binary')
-  );
+  put(path.join(mediaDir, '07_portrait_a.png'), makeSolidGradientPng(300, 460, [15, 118, 110], [20, 184, 166]));
+  put(path.join(mediaDir, '08_portrait_b.png'), makeSolidGradientPng(300, 520, [180, 83, 9], [245, 158, 11]));
+  put(path.join(mediaDir, '09_portrait_c.png'), makeSolidGradientPng(300, 420, [67, 56, 202], [99, 102, 241]));
+  put(path.join(mediaDir, '10_portrait_d.png'), makeSolidGradientPng(300, 490, [190, 24, 93], [244, 63, 94]));
+  put(path.join(mediaDir, '11_portrait_e.png'), makeSolidGradientPng(300, 450, [30, 64, 175], [59, 130, 246]));
+  put(path.join(mediaDir, '12_scroll_a.png'), makeSolidGradientPng(480, 320, [14, 116, 144], [56, 189, 248]));
+  put(path.join(mediaDir, '13_scroll_b.png'), makeSolidGradientPng(480, 320, [109, 40, 217], [167, 139, 250]));
+  put(path.join(mediaDir, '14_scroll_c.png'), makeSolidGradientPng(480, 320, [21, 128, 61], [74, 222, 128]));
+  put(path.join(mediaDir, '15_scroll_d.png'), makeSolidGradientPng(480, 320, [194, 65, 12], [251, 146, 60]));
+  put(path.join(mediaDir, 'corrupt_bad_magic.png'), Buffer.from('NOT A REAL PNG HEADER — CORRUPT FIXTURE\n', 'utf8'));
+  put(path.join(mediaDir, 'unsupported_raw.psd'), Buffer.from('8BPS\x00\x01\x00\x00\x00\x00\x00\x00\x00\x03', 'binary'));
 
-  put(
-    path.join(nativeDir, 'sample_doc.md'),
-    [
-      '# Native Dual-Mode Markdown Sample',
-      '',
-      'Double-clicking this file in the Workspace file tree must pass through to Antigravity native preview.',
-      '',
-      '| Case | Expected |',
-      '| :--- | :--- |',
-      '| `.md` | Native dual-mode viewer |',
-      '| `.pdf` | Native annotated PDF viewer |',
-      ''
-    ].join('\n')
-  );
+  put(path.join(nativeDir, 'sample_doc.md'), [
+    '# Native Dual-Mode Markdown Sample',
+    '',
+    'Double-clicking this file in the Workspace file tree must pass through to Antigravity native preview.',
+    '',
+    '| Case | Expected |',
+    '| :--- | :--- |',
+    '| `.md` | Native dual-mode viewer |',
+    '| `.pdf` | Native annotated PDF viewer |',
+    ''
+  ].join('\n'));
   put(path.join(nativeDir, 'sample_annotated.pdf'), makeMinimalPdf());
-  put(
-    path.join(nativeDir, 'sample_binary.bin'),
-    Buffer.from([0x00, 0x01, 0x02, 0x7f, 0x80, 0xff, 0xde, 0xad, 0xbe, 0xef])
-  );
+  put(path.join(nativeDir, 'sample_binary.bin'), Buffer.from([0x00, 0x01, 0x02, 0x7f, 0x80, 0xff, 0xde, 0xad, 0xbe, 0xef]));
 
   const u = (sub) => pathToFileURL(path.join(outDir, sub)).href;
   const checklist = [
@@ -453,17 +383,13 @@ if (require.main === module) {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.remove) {
     const res = removeDevFixtures(opts.outDir);
-    console.log(
-      res.removed
-        ? `Removed developer verification fixtures at ${res.outDir}`
-        : `No developer verification fixtures found at ${res.outDir}`
-    );
+    console.log(res.removed
+      ? `Removed developer verification fixtures at ${res.outDir}`
+      : `No developer verification fixtures found at ${res.outDir}`);
   } else {
     const res = generateDevFixtures(opts);
     const totalBytes = res.files.reduce((sum, f) => sum + f.bytes, 0);
-    console.log(
-      `Generated ${res.count} developer verification fixtures (${totalBytes} bytes) in ${res.outDir}`
-    );
+    console.log(`Generated ${res.count} developer verification fixtures (${totalBytes} bytes) in ${res.outDir}`);
   }
 }
 

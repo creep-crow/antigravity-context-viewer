@@ -16,7 +16,12 @@ const QUOTA_ACTIVITY_SRC = fs.readFileSync(QUOTA_ACTIVITY_SRC_PATH, 'utf8');
 const CHART_PALETTE_SRC = fs.readFileSync(CHART_PALETTE_SRC_PATH, 'utf8');
 
 function createProfileHeatmapHarness(options = {}) {
-  const { initialWidth = 680, dateClass = null, data = {}, opts = {} } = options;
+  const {
+    initialWidth = 680,
+    dateClass = null,
+    data = {},
+    opts = {}
+  } = options;
 
   const docListeners = {};
   const winListeners = {};
@@ -32,13 +37,11 @@ function createProfileHeatmapHarness(options = {}) {
     const tagMatch = selector.match(/^([a-zA-Z0-9_-]+)/);
     const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
     const attrs = Array.from(selector.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g));
-    const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map((m) => m[1]);
+    const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map(m => m[1]);
     if (!tagName && !attrs.length && !classes.length) return false;
     if (tagName && node.tagName !== tagName) return false;
-    const okAttr = attrs.every(
-      ([, k, v]) => k in node.attrs && (v === undefined || node.attrs[k] === v)
-    );
-    const okCls = classes.every((cls) => node.classList.contains(cls));
+    const okAttr = attrs.every(([, k, v]) => k in node.attrs && (v === undefined || node.attrs[k] === v));
+    const okCls = classes.every(cls => node.classList.contains(cls));
     return okAttr && okCls;
   }
 
@@ -55,41 +58,21 @@ function createProfileHeatmapHarness(options = {}) {
       this.disabled = false;
       this.listeners = {};
       this.replaceChildrenCount = 0;
-      this._rect = {
-        width: initialWidth,
-        height: 260,
-        left: 0,
-        top: 0,
-        right: initialWidth,
-        bottom: 260
-      };
+      this._rect = { width: initialWidth, height: 260, left: 0, top: 0, right: initialWidth, bottom: 260 };
       this.style = {
         _vars: {},
-        setProperty(k, v) {
-          this._vars[k] = String(v);
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._vars[k] || '';
-        }
+        setProperty(k, v) { this._vars[k] = String(v); this[k] = String(v); },
+        getPropertyValue(k) { return this._vars[k] || ''; }
       };
       this.classList = {
         add: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => c && s.add(c));
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          cs.forEach(c => c && s.add(c));
           this.className = [...s].join(' ');
         },
         remove: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => s.delete(c));
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          cs.forEach(c => s.delete(c));
           this.className = [...s].join(' ');
         },
         toggle: (c, force) => {
@@ -99,19 +82,12 @@ function createProfileHeatmapHarness(options = {}) {
           else this.classList.remove(c);
           return next;
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
       };
       this.ownerDocument = doc;
     }
-    get childElementCount() {
-      return this.children.length;
-    }
-    getRootNode() {
-      return doc;
-    }
+    get childElementCount() { return this.children.length; }
+    getRootNode() { return doc; }
     setAttribute(k, v) {
       this.attrs[k] = String(v);
       if (k === 'class') this.className = String(v);
@@ -120,12 +96,8 @@ function createProfileHeatmapHarness(options = {}) {
       if (k === 'class') return this.className;
       return k in this.attrs ? this.attrs[k] : null;
     }
-    hasAttribute(k) {
-      return k in this.attrs;
-    }
-    removeAttribute(k) {
-      delete this.attrs[k];
-    }
+    hasAttribute(k) { return k in this.attrs; }
+    removeAttribute(k) { delete this.attrs[k]; }
     appendChild(n) {
       if (n.tagName === 'fragment') {
         for (const c of n.children) this.appendChild(c);
@@ -135,41 +107,22 @@ function createProfileHeatmapHarness(options = {}) {
       }
       return n;
     }
-    append(...nodes) {
-      nodes.forEach((n) => this.appendChild(n));
-    }
+    append(...nodes) { nodes.forEach(n => this.appendChild(n)); }
     replaceChildren(...nodes) {
       this.replaceChildrenCount += 1;
       this.children = [];
       this.append(...nodes);
     }
-    addEventListener(k, fn) {
-      (this.listeners[k] ||= []).push(fn);
-    }
-    removeEventListener(k, fn) {
-      this.listeners[k] = (this.listeners[k] || []).filter((f) => f !== fn);
-    }
+    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
+    removeEventListener(k, fn) { this.listeners[k] = (this.listeners[k] || []).filter(f => f !== fn); }
     fire(k, extra = {}) {
       for (const fn of (this.listeners[k] || []).slice()) {
-        fn({
-          target: this,
-          currentTarget: this,
-          stopPropagation() {},
-          preventDefault() {},
-          ...extra
-        });
+        fn({ target: this, currentTarget: this, stopPropagation() {}, preventDefault() {}, ...extra });
       }
     }
-    click() {
-      if (!this.disabled) this.fire('click');
-    }
-    focus() {
-      doc.activeElement = this;
-      this.fire('focus');
-    }
-    getBoundingClientRect() {
-      return { ...this._rect };
-    }
+    click() { if (!this.disabled) this.fire('click'); }
+    focus() { doc.activeElement = this; this.fire('focus'); }
+    getBoundingClientRect() { return { ...this._rect }; }
     contains(other) {
       let cur = other;
       while (cur) {
@@ -187,13 +140,11 @@ function createProfileHeatmapHarness(options = {}) {
       return null;
     }
     querySelectorAll(selector) {
-      const nodes = this.children.flatMap((c) => [c, ...c.querySelectorAll('*')]);
+      const nodes = this.children.flatMap(c => [c, ...c.querySelectorAll('*')]);
       if (selector === '*') return nodes;
-      return nodes.filter((c) => matchesSimpleSelector(c, selector));
+      return nodes.filter(c => matchesSimpleSelector(c, selector));
     }
-    querySelector(selector) {
-      return this.querySelectorAll(selector)[0] || null;
-    }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   }
 
   const requestAnimationFrame = (cb) => {
@@ -220,16 +171,9 @@ function createProfileHeatmapHarness(options = {}) {
       this.disconnected = false;
       resizeObservers.push(this);
     }
-    observe(target) {
-      this.observed.push(target);
-    }
-    unobserve(target) {
-      this.observed = this.observed.filter((t) => t !== target);
-    }
-    disconnect() {
-      this.disconnected = true;
-      this.observed = [];
-    }
+    observe(target) { this.observed.push(target); }
+    unobserve(target) { this.observed = this.observed.filter(t => t !== target); }
+    disconnect() { this.disconnected = true; this.observed = []; }
     trigger(width, height = 260) {
       if (this.disconnected) return;
       for (const target of this.observed) {
@@ -245,78 +189,43 @@ function createProfileHeatmapHarness(options = {}) {
     requestAnimationFrame,
     cancelAnimationFrame,
     ResizeObserver: MockResizeObserver,
-    addEventListener(k, fn) {
-      (winListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      winListeners[k] = (winListeners[k] || []).filter((f) => f !== fn);
-    },
-    dispatchEvent(ev) {
-      for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev);
-      return true;
-    }
+    addEventListener(k, fn) { (winListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { winListeners[k] = (winListeners[k] || []).filter(f => f !== fn); },
+    dispatchEvent(ev) { for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev); return true; }
   };
 
   const doc = {
     defaultView: winObj,
-    createElement: (tag) => new MockElement(tag),
+    createElement: tag => new MockElement(tag),
     createElementNS: (_, tag) => new MockElement(tag),
-    createTextNode: (v) => Object.assign(new MockElement('text'), { textContent: v }),
+    createTextNode: v => Object.assign(new MockElement('text'), { textContent: v }),
     createDocumentFragment: () => new MockElement('fragment'),
     head: null,
     activeElement: null,
-    addEventListener(k, fn) {
-      (docListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      docListeners[k] = (docListeners[k] || []).filter((f) => f !== fn);
-    }
+    addEventListener(k, fn) { (docListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { docListeners[k] = (docListeners[k] || []).filter(f => f !== fn); }
   };
   doc.head = new MockElement('head');
   const mount = new MockElement('main');
 
   const ctx = {
-    console,
-    Math,
-    Date: dateClass || Date,
-    Number,
-    String,
-    Array,
-    Object,
-    Set,
-    Map,
-    WeakMap,
-    RegExp,
-    Intl,
-    JSON,
-    Error,
-    TypeError,
-    Symbol,
-    parseInt,
-    parseFloat,
-    isNaN,
-    isFinite,
-    setTimeout,
-    clearTimeout,
+    console, Math, Date: dateClass || Date, Number, String, Array, Object, Set, Map, WeakMap, RegExp, Intl, JSON, Error, TypeError, Symbol,
+    parseInt, parseFloat, isNaN, isFinite, setTimeout, clearTimeout,
     requestAnimationFrame,
     cancelAnimationFrame,
     ResizeObserver: MockResizeObserver,
     document: doc,
     window: winObj,
     localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => {
-        store.set(k, String(v));
-      },
-      removeItem: (k) => {
-        store.delete(k);
-      }
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: k => { store.delete(k); }
     },
     CustomEvent: function CustomEvent(type, init = {}) {
       this.type = type;
       this.detail = init.detail;
     },
-    __AG_NORMALIZE_PANEL_LANG__: (l) => l || 'en',
+    __AG_NORMALIZE_PANEL_LANG__: l => l || 'en',
     __AG_T_FOR_LANG__: (_, k) => k
   };
   ctx.globalThis = ctx;
@@ -335,16 +244,13 @@ function createProfileHeatmapHarness(options = {}) {
     ctrl,
     mount,
     wrap: () => mount.querySelector('[data-om-profile-heatmap="true"]'),
-    get: (sel) => mount.querySelector(sel),
-    all: (sel) => mount.querySelectorAll(sel),
+    get: sel => mount.querySelector(sel),
+    all: sel => mount.querySelectorAll(sel),
     flushRaf,
     pendingRafCount: () => rafQueue.size,
     getRafScheduleCount: () => rafScheduleCount,
     getRafCancelCount: () => rafCancelCount,
-    resetRafCounters: () => {
-      rafScheduleCount = 0;
-      rafCancelCount = 0;
-    },
+    resetRafCounters: () => { rafScheduleCount = 0; rafCancelCount = 0; },
     getResizeObserver: () => resizeObservers[resizeObservers.length - 1] || null
   };
 }
@@ -357,29 +263,17 @@ function createCompactWeeklyAndCumHarness() {
 
   const heatPopDate = { textContent: '', children: [], childElementCount: 0, style: {} };
   const heatPopVal = { textContent: '', children: [], childElementCount: 0, style: {} };
-  const heatPopDet = {
-    textContent: '',
-    innerHTML: '',
-    children: [],
-    childElementCount: 0,
-    style: { display: 'none' }
-  };
+  const heatPopDet = { textContent: '', innerHTML: '', children: [], childElementCount: 0, style: { display: 'none' } };
   const heatPop = {
     hidden: true,
     attrs: {},
     style: {},
     children: [heatPopDate, heatPopVal, heatPopDet],
-    get childElementCount() {
-      return this.children.length;
-    },
+    get childElementCount() { return this.children.length; },
     offsetWidth: 160,
     offsetHeight: 54,
-    setAttribute(k, v) {
-      this.attrs[k] = String(v);
-    },
-    getBoundingClientRect() {
-      return { width: 160, height: 54, left: 0, top: 0 };
-    }
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getBoundingClientRect() { return { width: 160, height: 54, left: 0, top: 0 }; }
   };
 
   class MiniEl {
@@ -393,28 +287,13 @@ function createCompactWeeklyAndCumHarness() {
       this.children = [];
       this.listeners = {};
     }
-    setAttribute(k, v) {
-      this.attrs[k] = String(v);
-    }
-    getAttribute(k) {
-      return this.attrs[k] ?? null;
-    }
-    appendChild(c) {
-      this.children.push(c);
-      return c;
-    }
-    replaceChildren(...cs) {
-      this.children = cs;
-    }
-    addEventListener(k, fn) {
-      (this.listeners[k] ||= []).push(fn);
-    }
-    fire(k) {
-      for (const fn of this.listeners[k] || []) fn();
-    }
-    getBoundingClientRect() {
-      return { left: 100, top: 100, width: 10, height: 96 };
-    }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return this.attrs[k] ?? null; }
+    appendChild(c) { this.children.push(c); return c; }
+    replaceChildren(...cs) { this.children = cs; }
+    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
+    fire(k) { for (const fn of this.listeners[k] || []) fn(); }
+    getBoundingClientRect() { return { left: 100, top: 100, width: 10, height: 96 }; }
   }
 
   const weeklyBox = new MiniEl('div');
@@ -424,19 +303,9 @@ function createCompactWeeklyAndCumHarness() {
   };
 
   const ctx = {
-    console,
-    Math,
-    Date,
-    Number,
-    String,
-    Array,
-    Object,
-    WeakMap,
-    Map,
-    Set,
-    isFinite,
+    console, Math, Date, Number, String, Array, Object, WeakMap, Map, Set, isFinite,
     window: { innerWidth: 1200, innerHeight: 800, addEventListener() {} },
-    document: { createElement: (t) => new MiniEl(t), addEventListener() {} },
+    document: { createElement: t => new MiniEl(t), addEventListener() {} },
     heatPop,
     heatPopDate,
     heatPopVal,
@@ -445,7 +314,7 @@ function createCompactWeeklyAndCumHarness() {
     activeCostModel: 'gemini-3.8-flash',
     activeCostMode: 'standard',
     currentPanelLanguage: 'en',
-    el: (id) => (id === 'h-weekly-box' ? weeklyBox : null),
+    el: id => (id === 'h-weekly-box' ? weeklyBox : null),
     getEffectiveHeatmapScale: () => ['#1f1f24', '#335', '#447', '#55a', '#66f'],
     computeTimelineWindow: () => ({
       winStart: new Date(2026, 0, 5),
@@ -454,13 +323,12 @@ function createCompactWeeklyAndCumHarness() {
       totalDays: 364
     }),
     addDays: (dt, delta) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + delta),
-    formatLocalYmd: (dt) =>
-      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
+    formatLocalYmd: dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
     calculateIntervalCost: () => ({ totalCostUSD: 4.5, dailyAverageUSD: 0.64 }),
-    formatUsdMetricDisplay: (v) => `$${Number(v).toFixed(2)}`,
-    fmtYi: (v) => `${(v / 1e6).toFixed(1)}M`,
-    formatCompactTokenCount: (v) => `${(v / 1e6).toFixed(0)}M`,
-    t: (k) => k,
+    formatUsdMetricDisplay: v => `$${Number(v).toFixed(2)}`,
+    fmtYi: v => `${(v / 1e6).toFixed(1)}M`,
+    formatCompactTokenCount: v => `${(v / 1e6).toFixed(0)}M`,
+    t: k => k,
     hidePopover: () => {},
     updateSummaryBar: () => {}
   };
@@ -488,7 +356,7 @@ test('R11-01A: computeWindow uses UTC calendar day diff immune to spring-forward
       const y = this.getFullYear();
       const m = this.getMonth();
       const d = this.getDate();
-      const isDst2026 = y === 2026 && (m > 2 || (m === 2 && d >= 8));
+      const isDst2026 = (y === 2026 && (m > 2 || (m === 2 && d >= 8)));
       return isDst2026 ? base - 3600000 : base;
     }
   }
@@ -498,8 +366,7 @@ test('R11-01A: computeWindow uses UTC calendar day diff immune to spring-forward
 
   const firstDt = new SpringDstDate(2025, 2, 10);
   const todayDt = new SpringDstDate(2026, 2, 9);
-  const buggyElapsed =
-    Math.max(0, Math.floor((todayDt.getTime() - firstDt.getTime()) / 86400000)) + 1;
+  const buggyElapsed = Math.max(0, Math.floor((todayDt.getTime() - firstDt.getTime()) / 86400000)) + 1;
   assert.equal(buggyElapsed, 364);
 
   const h = createProfileHeatmapHarness({
@@ -522,16 +389,9 @@ test('R11-01A: computeWindow uses UTC calendar day diff immune to spring-forward
   assert.equal(h.ctx.omHmDiffCalendarDays(firstDt, todayDt), 364);
   const prevBtn = h.get('[data-om-hm-nav="prev"]');
   assert.ok(prevBtn, 'prev nav button should exist');
-  assert.equal(
-    prevBtn.disabled,
-    false,
-    '365 elapsed calendar days across spring DST must enable canPrev'
-  );
+  assert.equal(prevBtn.disabled, false, '365 elapsed calendar days across spring DST must enable canPrev');
   const winRangeText = h.get('[data-om-hm-win-range="true"]').textContent;
-  assert.ok(
-    winRangeText.includes('2025.03.11') && winRangeText.includes('2026.03.09'),
-    `unexpected window range: ${winRangeText}`
-  );
+  assert.ok(winRangeText.includes('2025.03.11') && winRangeText.includes('2026.03.09'), `unexpected window range: ${winRangeText}`);
   h.ctrl.destroy();
 });
 
@@ -557,19 +417,11 @@ test('R11-01B: yearly view computes real January MoM from previous year December
   });
   h.ctrl.setSubview('year', 'yearly_2');
 
-  const janRow = h
-    .all('[data-om-hm-year-month="2026-01"]')
-    .find((n) => n.classList.contains('om-v-y2-mrow'));
+  const janRow = h.all('[data-om-hm-year-month="2026-01"]').find(n => n.classList.contains('om-v-y2-mrow'));
   assert.ok(janRow, 'January row in yearly_2 should exist');
   const janText = collectAllText(janRow);
-  assert.ok(
-    janText.includes('+50%'),
-    `January MoM should be +50% from 2025-12 (100M -> 150M), got: ${janText}`
-  );
-  assert.ok(
-    janText.includes('150.0%'),
-    `January in-progress vs prev Dec ratio should be 150.0%, got: ${janText}`
-  );
+  assert.ok(janText.includes('+50%'), `January MoM should be +50% from 2025-12 (100M -> 150M), got: ${janText}`);
+  assert.ok(janText.includes('150.0%'), `January in-progress vs prev Dec ratio should be 150.0%, got: ${janText}`);
   h.ctrl.destroy();
 
   const hNoPrev = createProfileHeatmapHarness({
@@ -587,15 +439,9 @@ test('R11-01B: yearly view computes real January MoM from previous year December
     }
   });
   hNoPrev.ctrl.setSubview('year', 'yearly_2');
-  const janRowEmpty = hNoPrev
-    .all('[data-om-hm-year-month="2026-01"]')
-    .find((n) => n.classList.contains('om-v-y2-mrow'));
+  const janRowEmpty = hNoPrev.all('[data-om-hm-year-month="2026-01"]').find(n => n.classList.contains('om-v-y2-mrow'));
   const emptyText = collectAllText(janRowEmpty);
-  assert.equal(
-    /NaN|Infinity|MoM/.test(emptyText),
-    false,
-    `January without prev Dec data must not show MoM/NaN, got: ${emptyText}`
-  );
+  assert.equal(/NaN|Infinity|MoM/.test(emptyText), false, `January without prev Dec data must not show MoM/NaN, got: ${emptyText}`);
   hNoPrev.ctrl.destroy();
 });
 
@@ -647,11 +493,7 @@ test('R11-01C: peak week matches unique startKey without cross-year Wxx collisio
 
   hQuota.ctrl.setSubview('week', 'weekly_2');
   const peakFills = hQuota.all('.om-v-w2-vol-fill.is-peak');
-  assert.equal(
-    peakFills.length,
-    1,
-    'only one week should be marked as peak even across multi-year duplicate Wxx'
-  );
+  assert.equal(peakFills.length, 1, 'only one week should be marked as peak even across multi-year duplicate Wxx');
 
   const crossYearWeekBtn = hQuota.get('[data-week-start="2026-12-28"]');
   assert.ok(crossYearWeekBtn, 'cross-year week 2026-12-28 button should exist');
@@ -662,10 +504,7 @@ test('R11-01C: peak week matches unique startKey without cross-year Wxx collisio
 
   hQuota.ctrl.setRange('all');
   const cumText = collectAllText(hQuota.get('[data-om-hm-cum="true"]'));
-  assert.ok(
-    cumText.includes('2026.12') || cumText.includes('2027.01.03'),
-    `cross-year cumulative short dates must include year, got: ${cumText}`
-  );
+  assert.ok(cumText.includes('2026.12') || cumText.includes('2027.01.03'), `cross-year cumulative short dates must include year, got: ${cumText}`);
   hQuota.ctrl.destroy();
 
   const hSameYear = createProfileHeatmapHarness({
@@ -690,9 +529,7 @@ test('R11-01C: peak week matches unique startKey without cross-year Wxx collisio
 
   const compact = createCompactWeeklyAndCumHarness();
   compact.ctx.renderHeatmapWeekly();
-  const crossCol = compact.weeklyBox.children.find(
-    (c) => c.getAttribute('data-week-start') === '2026-12-28'
-  );
+  const crossCol = compact.weeklyBox.children.find(c => c.getAttribute('data-week-start') === '2026-12-28');
   assert.ok(crossCol, 'compact weekly cross-year column should exist');
   crossCol.fire('mouseenter');
   assert.equal(compact.heatPopDate.textContent, '2026.12.28 - 2027.01.03');
@@ -739,28 +576,16 @@ test('R11-02A: ResizeObserver coalesces in single rAF, skips hidden/zero width, 
   wrap.style.display = '';
   ro.trigger(0);
   h.flushRaf();
-  assert.equal(
-    wrap.replaceChildrenCount,
-    beforeHiddenRenders,
-    'zero-width resize must skip reflow'
-  );
+  assert.equal(wrap.replaceChildrenCount, beforeHiddenRenders, 'zero-width resize must skip reflow');
 
   h.resetRafCounters();
   for (let i = 0; i < 10; i++) {
     ro.trigger(620 - i * 12);
   }
-  assert.equal(
-    h.getRafScheduleCount(),
-    1,
-    '10 rapid resize notifications must coalesce into 1 rAF'
-  );
+  assert.equal(h.getRafScheduleCount(), 1, '10 rapid resize notifications must coalesce into 1 rAF');
   const rendersBeforeFlush = wrap.replaceChildrenCount;
   h.flushRaf();
-  assert.equal(
-    wrap.replaceChildrenCount,
-    rendersBeforeFlush + 1,
-    'crossing 560px in daily_1 must trigger single reflow'
-  );
+  assert.equal(wrap.replaceChildrenCount, rendersBeforeFlush + 1, 'crossing 560px in daily_1 must trigger single reflow');
   assert.equal(h.get('[data-om-hm-grid="true"]').getAttribute('data-stage-bp'), 'compact');
 
   ro.trigger(420);
@@ -814,12 +639,7 @@ test('R11-02B: daily_1 onD1CellHover, daily_2 hover, and month dial renderCenter
 
   h.ctrl.setSubview('day', 'daily_1');
   const colsBox = h.get('[data-om-hm-grid="true"]');
-  const d1Cells = h
-    .all('[data-om-hm-cell="true"]')
-    .filter(
-      (c) =>
-        c.getAttribute('data-date') >= '2026-12-01' && c.getAttribute('data-date') <= '2026-12-18'
-    );
+  const d1Cells = h.all('[data-om-hm-cell="true"]').filter(c => c.getAttribute('data-date') >= '2026-12-01' && c.getAttribute('data-date') <= '2026-12-18');
   assert.ok(d1Cells.length >= 15);
   const d1BannerEl = h.get('[data-om-v-banner="true"]');
   const d1BannerSlot = d1BannerEl.parentNode;
@@ -832,37 +652,17 @@ test('R11-02B: daily_1 onD1CellHover, daily_2 hover, and month dial renderCenter
   for (let i = 0; i < 15; i++) {
     colsBox.fire('mouseover', { target: d1Cells[i] });
   }
-  assert.equal(
-    h.getRafScheduleCount(),
-    1,
-    '15 high-frequency daily_1 hovers must coalesce into 1 rAF'
-  );
+  assert.equal(h.getRafScheduleCount(), 1, '15 high-frequency daily_1 hovers must coalesce into 1 rAF');
   h.flushRaf();
   const lastD1Date = d1Cells[14].getAttribute('data-date');
-  assert.ok(
-    collectAllText(d1TitleEl).includes(lastD1Date),
-    `d1 banner title should show last hovered date ${lastD1Date}`
-  );
-  assert.equal(
-    d1BannerSlot.replaceChildrenCount,
-    0,
-    'd1 bannerSlot must never call replaceChildren during hover'
-  );
-  assert.equal(
-    d1BannerEl.replaceChildrenCount,
-    0,
-    'd1 banner must never call replaceChildren during hover'
-  );
+  assert.ok(collectAllText(d1TitleEl).includes(lastD1Date), `d1 banner title should show last hovered date ${lastD1Date}`);
+  assert.equal(d1BannerSlot.replaceChildrenCount, 0, 'd1 bannerSlot must never call replaceChildren during hover');
+  assert.equal(d1BannerEl.replaceChildrenCount, 0, 'd1 banner must never call replaceChildren during hover');
   assert.strictEqual(h.get('[data-om-v-banner="true"]'), d1BannerEl);
   assert.strictEqual(h.get('[data-om-v-banner="true"]').querySelector('.om-v-banner-s1'), d1S1El);
 
   h.ctrl.setSubview('day', 'daily_2');
-  const d2Cells = h
-    .all('[data-om-hm-cell="true"]')
-    .filter(
-      (c) =>
-        c.getAttribute('data-date') >= '2026-12-01' && c.getAttribute('data-date') <= '2026-12-12'
-    );
+  const d2Cells = h.all('[data-om-hm-cell="true"]').filter(c => c.getAttribute('data-date') >= '2026-12-01' && c.getAttribute('data-date') <= '2026-12-12');
   const d2BannerEl = h.get('[data-om-v-banner="true"]');
   const d2BannerSlot = d2BannerEl.parentNode;
   d2BannerSlot.replaceChildrenCount = 0;
@@ -871,18 +671,10 @@ test('R11-02B: daily_1 onD1CellHover, daily_2 hover, and month dial renderCenter
   for (let i = 0; i < 10; i++) {
     d2Cells[i].fire('mouseenter');
   }
-  assert.equal(
-    h.getRafScheduleCount(),
-    1,
-    '10 high-frequency daily_2 hovers must coalesce into 1 rAF'
-  );
+  assert.equal(h.getRafScheduleCount(), 1, '10 high-frequency daily_2 hovers must coalesce into 1 rAF');
   h.flushRaf();
   assert.ok(collectAllText(d2BannerEl).includes(d2Cells[9].getAttribute('data-date')));
-  assert.equal(
-    d2BannerSlot.replaceChildrenCount,
-    0,
-    'd2 bannerSlot must never call replaceChildren during hover'
-  );
+  assert.equal(d2BannerSlot.replaceChildrenCount, 0, 'd2 bannerSlot must never call replaceChildren during hover');
   assert.strictEqual(h.get('[data-om-v-banner="true"]'), d2BannerEl);
 
   h.ctrl.setRange('month');
@@ -903,25 +695,13 @@ test('R11-02B: daily_1 onD1CellHover, daily_2 hover, and month dial renderCenter
   for (let i = 0; i < 15; i++) {
     rays[i].fire('mouseenter');
   }
-  assert.equal(
-    h.getRafScheduleCount(),
-    1,
-    '15 high-frequency month dial ray hovers must coalesce into 1 rAF'
-  );
+  assert.equal(h.getRafScheduleCount(), 1, '15 high-frequency month dial ray hovers must coalesce into 1 rAF');
   h.flushRaf();
   const targetDay = rays[14].getAttribute('data-om-hm-month-day');
   assert.equal(hudEl.getAttribute('data-hud-date'), targetDay);
-  assert.equal(
-    hudEl.replaceChildrenCount,
-    0,
-    'renderCenterHud must never call replaceChildren during hover'
-  );
+  assert.equal(hudEl.replaceChildrenCount, 0, 'renderCenterHud must never call replaceChildren during hover');
   for (let i = 0; i < hudChildrenSnapshot.length; i++) {
-    assert.strictEqual(
-      hudEl.children[i],
-      hudChildrenSnapshot[i],
-      `persistent HUD text node ${i} must be reused in place`
-    );
+    assert.strictEqual(hudEl.children[i], hudChildrenSnapshot[i], `persistent HUD text node ${i} must be reused in place`);
   }
   assert.equal(rays[14].style.opacity, '1');
   assert.equal(rays[0].style.opacity, '0.28');

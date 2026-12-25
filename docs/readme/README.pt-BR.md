@@ -84,14 +84,14 @@ Salve predefinições independentes para os modos Compacto e Completo. Gerencie 
 
 ## Arquitetura e referência rápida
 
-| Tarefa             | Onde encontrar                                               | Fonte e limites                                                                 |
-| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| Inspecionar pedido | Cabeçalho da sessão → Anatomia do contexto / Fluxo de turnos | Dados da sessão atual e textos disponíveis. O tempo de cache é estimado.        |
-| Revisar histórico  | Perfil de uso e Resumo de contexto                           | Registro SQLite local. Valores API de referência não representam cobrança real. |
-| Conferir cotas     | Configurações → Contas e Cotas                               | Instantâneos do cliente; contas inativas podem defasar.                         |
-| Definir orçamento  | Configurações → Modelos → Configuração por modelo            | O proxy local CloudCode aplica limites respeitando cliente e servidor.          |
-| Recuperar contexto | Configurações → Context Viewer → Compactação e núcleo        | Rehydrate usa Python para restaurar até 45 KB do histórico local.               |
-| Mudar interface    | Configurações → Context Viewer → Idioma e sobre              | 21 idiomas de painel e aparência escura, clara ou do sistema.                   |
+| Tarefa | Onde encontrar | Fonte e limites |
+| --- | --- | --- |
+| Inspecionar pedido | Cabeçalho da sessão → Anatomia do contexto / Fluxo de turnos | Dados da sessão atual e textos disponíveis. O tempo de cache é estimado. |
+| Revisar histórico | Perfil de uso e Resumo de contexto | Registro SQLite local. Valores API de referência não representam cobrança real. |
+| Conferir cotas | Configurações → Contas e Cotas | Instantâneos do cliente; contas inativas podem defasar. |
+| Definir orçamento | Configurações → Modelos → Configuração por modelo | O proxy local CloudCode aplica limites respeitando cliente e servidor. |
+| Recuperar contexto | Configurações → Context Viewer → Compactação e núcleo | Rehydrate usa Python para restaurar até 45 KB do histórico local. |
+| Mudar interface | Configurações → Context Viewer → Idioma e sobre | 21 idiomas de painel e aparência escura, clara ou do sistema. |
 
 ## Escopo, compatibilidade e idiomas
 
@@ -133,7 +133,6 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Regras de execução para agentes de IA (veja [`AGENTS.md`](../../AGENTS.md))**:
->
 > - **Sem dependências externas**: Motor ASAR nativo em Node.js ([`lib/asar-engine.js`](../../lib/asar-engine.js)); não precisa de `npm install`.
 > - **Escopo de `node cli.js live`**: A injeção CDP atualiza apenas o renderizador front-end; não recarrega `lib/meter-main.js` nem módulos de fundo.
 > - **Não force o encerramento do host durante a conversa**: Deixe o usuário reiniciar `Antigravity.exe` manualmente antes de checar `status`.
@@ -209,6 +208,7 @@ Verificada no **Visual Studio Code** com 21 idiomas e isolamento rigoroso por wo
 - **Limites**: Barra de status, barra lateral, aba completa, exportação de sessões e abertura direta de arquivos locais de memória/habilidades/MCP. Recursos exclusivos do desktop ficam ocultos.
 
 </details>
+
 
 ---
 

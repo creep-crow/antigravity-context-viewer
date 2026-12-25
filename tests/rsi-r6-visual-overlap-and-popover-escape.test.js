@@ -3,11 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = (() => {
-  try {
-    return require('jsdom');
-  } catch {
-    return { JSDOM: null };
-  }
+  try { return require('jsdom'); } catch { return { JSDOM: null }; }
 })();
 
 const cmdkMod = require('../src/renderer/command-palette-and-nav.js');
@@ -38,15 +34,12 @@ function createLightDomStub() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
-          return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() {
-      return this._innerHTML;
-    }
+    get innerHTML() { return this._innerHTML; }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       const plain = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -57,12 +50,8 @@ function createLightDomStub() {
       if (k === 'id') this.id = String(v);
       if (k === 'class') this.className = String(v);
     }
-    getAttribute(k) {
-      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
-    }
-    removeAttribute(k) {
-      this.attributes.delete(String(k));
-    }
+    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
+    removeAttribute(k) { this.attributes.delete(String(k)); }
     appendChild(ch) {
       if (!ch) return ch;
       ch.remove?.();
@@ -111,42 +100,26 @@ function createLightDomStub() {
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      e.preventDefault = () => {
-        e.defaultPrevented = true;
-      };
-      e.stopPropagation = () => {
-        e.stopped = true;
-      };
+      e.preventDefault = () => { e.defaultPrevented = true; };
+      e.stopPropagation = () => { e.stopped = true; };
       const set = this.listeners.get(e.type);
-      if (set) {
-        for (const fn of Array.from(set)) fn(e);
-      }
+      if (set) { for (const fn of Array.from(set)) fn(e); }
       return !e.defaultPrevented;
     }
-    click() {
-      this.dispatchEvent({ type: 'click' });
-    }
-    getBoundingClientRect() {
-      return this._rect;
-    }
+    click() { this.dispatchEvent({ type: 'click' }); }
+    getBoundingClientRect() { return this._rect; }
     matches(sel) {
-      return String(sel || '')
-        .split(',')
-        .map((s) => s.trim())
-        .some((part) => {
-          if (!part) return false;
-          if (part.startsWith('#')) return this.id === part.slice(1);
-          if (part.startsWith('.'))
-            return String(this.className || '')
-              .split(/\s+/)
-              .includes(part.slice(1));
-          const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-          if (attrM) {
-            const val = this.getAttribute(attrM[1]);
-            return attrM[2] !== undefined ? val === attrM[2] : val !== null;
-          }
-          return this.tagName === part.toUpperCase();
-        });
+      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
+        if (!part) return false;
+        if (part.startsWith('#')) return this.id === part.slice(1);
+        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
+        const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+        if (attrM) {
+          const val = this.getAttribute(attrM[1]);
+          return attrM[2] !== undefined ? val === attrM[2] : val !== null;
+        }
+        return this.tagName === part.toUpperCase();
+      });
     }
     closest(sel) {
       let cur = this;
@@ -167,16 +140,12 @@ function createLightDomStub() {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    get firstChild() {
-      return this.children[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    get firstChild() { return this.children[0] || null; }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
     }
   }
 
@@ -186,21 +155,15 @@ function createLightDomStub() {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) {
-      return new El(tag, doc);
-    },
+    createElement(tag) { return new El(tag, doc); },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      this.listeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) {
-        for (const fn of Array.from(set)) fn(ev);
-      }
+      if (set) { for (const fn of Array.from(set)) fn(ev); }
     },
     getElementById(id) {
       const walk = (n) => {
@@ -214,45 +177,24 @@ function createLightDomStub() {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) {
-      return this.documentElement.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return this.documentElement.querySelector(sel);
-    }
+    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
+    querySelector(sel) { return this.documentElement.querySelector(sel); }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
   doc.body = new El('body', doc);
   doc.documentElement.appendChild(doc.head);
   doc.documentElement.appendChild(doc.body);
-  const win = {
-    innerWidth: 1365,
-    innerHeight: 912,
-    document: doc,
-    navigator: { clipboard: { writeText: async () => {} } }
-  };
+  const win = { innerWidth: 1365, innerHeight: 912, document: doc, navigator: { clipboard: { writeText: async () => {} } } };
   doc.defaultView = win;
   return { doc, win };
 }
 
 test('RSI R6-1: 代码块 .ag-cb-bar/.ag-cb-btn 与星标 .ag-msg-star 支持宿主正文全局无根前缀样式，彻底消灭裸文字连写', () => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.match(
-    css,
-    /(?:^|\n)\.ag-cb-bar,\s*\n#ag-cmdk-nav-root \.ag-cb-bar/,
-    '代码块工具栏必须支持 #ag-cmdk-nav-root 外部全局选择器'
-  );
-  assert.match(
-    css,
-    /(?:^|\n)\.ag-cb-btn,\s*\n#ag-cmdk-nav-root \.ag-cb-btn/,
-    '代码块按钮必须支持 #ag-cmdk-nav-root 外部全局选择器'
-  );
-  assert.match(
-    css,
-    /\.ag-cb-bar\.is-inline\s*\{/,
-    '挂入代码折叠条时必须提供 .is-inline 内联无边框规则'
-  );
+  assert.match(css, /(?:^|\n)\.ag-cb-bar,\s*\n#ag-cmdk-nav-root \.ag-cb-bar/, '代码块工具栏必须支持 #ag-cmdk-nav-root 外部全局选择器');
+  assert.match(css, /(?:^|\n)\.ag-cb-btn,\s*\n#ag-cmdk-nav-root \.ag-cb-btn/, '代码块按钮必须支持 #ag-cmdk-nav-root 外部全局选择器');
+  assert.match(css, /\.ag-cb-bar\.is-inline\s*\{/, '挂入代码折叠条时必须提供 .is-inline 内联无边框规则');
   assert.match(css, /white-space:\s*nowrap/, '代码块动作按钮必须禁止文字折行');
 });
 
@@ -263,11 +205,7 @@ test('RSI R6-2: 提问书签浮条 syncNavCapsuleGeometry 跟随对话视口右�
   convView._rect = { left: 256, top: 40, right: 1065, bottom: 900, width: 809, height: 860 };
   doc.body.appendChild(convView);
 
-  const ctrl = cmdkMod.createCommandPaletteAndNavController({
-    document: doc,
-    lang: 'zh-CN',
-    observeChatDom: false
-  });
+  const ctrl = cmdkMod.createCommandPaletteAndNavController({ document: doc, lang: 'zh-CN', observeChatDom: false });
   ctrl.start();
 
   const geo1 = ctrl.syncNavCapsuleGeometry();
@@ -284,11 +222,7 @@ test('RSI R6-2: 提问书签浮条 syncNavCapsuleGeometry 跟随对话视口右�
   nestedOv._rect = { left: 1026, top: 40, right: 1345, bottom: 900, width: 319, height: 860 };
   convView.appendChild(nestedOv);
   const geoNested = ctrl.syncNavCapsuleGeometry();
-  assert.equal(
-    geoNested.rightPx,
-    351,
-    '嵌套 overview-panel (left=1026) 展开时浮条应移至 1365-1026+12=351px 零压概览文字'
-  );
+  assert.equal(geoNested.rightPx, 351, '嵌套 overview-panel (left=1026) 展开时浮条应移至 1365-1026+12=351px 零压概览文字');
 
   const clPage = doc.createElement('div');
   clPage.id = 'ag-community-lounge-page';
@@ -324,24 +258,20 @@ test('RSI R6-3: 顶栏磁盘胶囊优先锚定 pane-titlebar-toolbar 避开窗�
     window: win,
     lang: 'zh-CN',
     observeMutations: false,
-    writeClipboard: (txt) => {
-      copiedText = txt;
-    },
+    writeClipboard: (txt) => { copiedText = txt; },
     getActiveConversationId: () => 'conv-1',
     initialSnapshot: {
-      sessions: [
-        {
-          conversationId: 'conv-1',
-          title: '测试会话',
-          totalBytes: 564224,
-          transcriptBytes: 234496,
-          mediaBytes: 87347,
-          tempSystemBytes: 7987,
-          artifactOtherBytes: 234394,
-          reclaimableBytes: 4096,
-          fileCount: 9
-        }
-      ]
+      sessions: [{
+        conversationId: 'conv-1',
+        title: '测试会话',
+        totalBytes: 564224,
+        transcriptBytes: 234496,
+        mediaBytes: 87347,
+        tempSystemBytes: 7987,
+        artifactOtherBytes: 234394,
+        reclaimableBytes: 4096,
+        fileCount: 9
+      }]
     }
   });
   ctrl.start();
@@ -350,17 +280,9 @@ test('RSI R6-3: 顶栏磁盘胶囊优先锚定 pane-titlebar-toolbar 避开窗�
   const pill = doc.getElementById('ag-topbar-storage-pill');
   const pop = doc.getElementById('ag-topbar-storage-popover');
   assert.ok(wrap && pill && pop);
-  assert.equal(
-    wrap.parentElement,
-    toolbar,
-    '胶囊应优先挂入 pane-titlebar-toolbar 而非落入 custom-window-controls 右侧'
-  );
+  assert.equal(wrap.parentElement, toolbar, '胶囊应优先挂入 pane-titlebar-toolbar 而非落入 custom-window-controls 右侧');
   assert.equal(toolbar.firstChild, wrap, '胶囊应位于工具栏起点远离右上角窗口控制三键');
-  assert.equal(
-    pop.parentElement,
-    doc.body,
-    '四分类明细浮层必须挂于 document.body 以逃逸 @container/titlebar 裁剪'
-  );
+  assert.equal(pop.parentElement, doc.body, '四分类明细浮层必须挂于 document.body 以逃逸 @container/titlebar 裁剪');
 
   pill._rect = { left: 820, top: 6, right: 892, bottom: 30, width: 72, height: 24 };
   const coords = ctrl.openTopbarPopover();
@@ -379,16 +301,8 @@ test('RSI R6-3: 顶栏磁盘胶囊优先锚定 pane-titlebar-toolbar 避开窗�
 
 test('RSI R6-4: 批量管理按钮强制 nowrap 零断字、动作坞居中避让输入框单行排布、且支持多选态 Ctrl+A 全选与 Esc 退出', () => {
   const css = batchMod.buildSessionBatchCss();
-  assert.match(
-    css,
-    /\.ag-sbm-toggle-btn\s*\{[\s\S]*?white-space:\s*nowrap/,
-    '批量管理切换键必须 nowrap 防止断行'
-  );
-  assert.match(
-    css,
-    /\.ag-sbm-dock-actions\s*\{[\s\S]*?flex-wrap:\s*nowrap/,
-    '批量动作坞必须单行排布防止删除键掉至第二行'
-  );
+  assert.match(css, /\.ag-sbm-toggle-btn\s*\{[\s\S]*?white-space:\s*nowrap/, '批量管理切换键必须 nowrap 防止断行');
+  assert.match(css, /\.ag-sbm-dock-actions\s*\{[\s\S]*?flex-wrap:\s*nowrap/, '批量动作坞必须单行排布防止删除键掉至第二行');
 
   const { doc, win } = createLightDomStub();
   const sidebar = doc.createElement('aside');
@@ -426,11 +340,7 @@ test('RSI R6-4: 批量管理按钮强制 nowrap 零断字、动作坞居中避�
   assert.ok(dock);
   assert.equal(dock.getAttribute('data-open'), 'true');
   assert.equal(dock.style.left, '661px', '动作坞水平中心应对齐对话主区中心');
-  assert.equal(
-    dock.style.bottom,
-    '166px',
-    '动作坞底部应悬浮于聊天输入框 (top=760) 正上方 14px (912-760+14=166)'
-  );
+  assert.equal(dock.style.bottom, '166px', '动作坞底部应悬浮于聊天输入框 (top=760) 正上方 14px (912-760+14=166)');
 
   doc.dispatchEvent({
     type: 'keydown',
@@ -447,14 +357,8 @@ test('RSI R6-5: main.js 静态契约确保精简模式下清理 [data-testid="au
   const fs = require('node:fs');
   const path = require('node:path');
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.ok(
-    mainSrc.includes('querySelectorAll(\'[data-testid="aux-pane-split"]\')'),
-    '应扫描 aux-pane-split 直接子分栏'
-  );
-  assert.ok(
-    mainSrc.includes("child.style.flexBasis = '0px'"),
-    '应将关闭态右侧辅助子分栏残留的 flexBasis 归零以释放主对话区 100% 宽度'
-  );
+  assert.ok(mainSrc.includes('querySelectorAll(\'[data-testid="aux-pane-split"]\')'), '应扫描 aux-pane-split 直接子分栏');
+  assert.ok(mainSrc.includes('child.style.flexBasis = \'0px\''), '应将关闭态右侧辅助子分栏残留的 flexBasis 归零以释放主对话区 100% 宽度');
 });
 
 test('RSI R6-6: 导航胶囊正常对话可见且不误杀非模态面板，在账号额度/设置/全屏独立页/模态弹窗及关闭开关下通过 CSS+JS 双重隐藏', () => {
@@ -475,8 +379,8 @@ test('RSI R6-6: 导航胶囊正常对话可见且不误杀非模态面板，在�
     '禁止在主文档样式表中使用 body:has(...) 选择器，防止任意 DOM 变更触发整页 UpdateLayoutTree'
   );
   assert.ok(
-    css.includes('html[data-om-fullpage-active="true"] #ag-cmdk-nav-root .ag-nav-capsule') &&
-      css.includes('html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-nav-capsule'),
+    css.includes('html[data-om-fullpage-active="true"] #ag-cmdk-nav-root .ag-nav-capsule')
+      && css.includes('html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-nav-capsule'),
     '必须通过 html 属性提供纯 CSS 隐藏规则覆盖全屏独立页、原生设置弹窗与账号额度页'
   );
 
@@ -596,6 +500,7 @@ test('RSI R6-6: 导航胶囊正常对话可见且不误杀非模态面板，在�
   ctrl.dispose();
 });
 
+
 test('RSI R6-7: 遮挡物可见性精准识别——排除 overview-panel-host 持久化外壳、忽略隐藏态侧栏/概览并在过渡与点击后即时归位', () => {
   const { doc, win } = createLightDomStub();
   win.getComputedStyle = (el) => el?._computedStyle || el?.style || {};
@@ -637,40 +542,21 @@ test('RSI R6-7: 遮挡物可见性精准识别——排除 overview-panel-host �
 
   const geoClosed = ctrl.syncNavCapsuleGeometry();
   assert.equal(geoClosed.visible, true);
-  assert.equal(
-    geoClosed.rightPx,
-    20,
-    '关闭态概览/侧栏及 overview-panel-host 外壳绝不得误判为遮挡物，胶囊必须紧贴有效右缘 (1365-1357+12=20)'
-  );
+  assert.equal(geoClosed.rightPx, 20, '关闭态概览/侧栏及 overview-panel-host 外壳绝不得误判为遮挡物，胶囊必须紧贴有效右缘 (1365-1357+12=20)');
 
   const activeCompactOv = doc.createElement('div');
   activeCompactOv.setAttribute('data-ag-cs-overview-shell', '1');
-  activeCompactOv._rect = {
-    left: 1020,
-    top: 40,
-    right: 1357,
-    bottom: 900,
-    width: 337,
-    height: 860
-  };
+  activeCompactOv._rect = { left: 1020, top: 40, right: 1357, bottom: 900, width: 337, height: 860 };
   host.appendChild(activeCompactOv);
   const geoOpen = ctrl.syncNavCapsuleGeometry();
   assert.equal(geoOpen.visible, true);
-  assert.equal(
-    geoOpen.rightPx,
-    357,
-    '可见精简概览壳 (left=1020) 打开时胶囊应避让至 1365-1020+12=357px'
-  );
+  assert.equal(geoOpen.rightPx, 357, '可见精简概览壳 (left=1020) 打开时胶囊应避让至 1365-1020+12=357px');
   const bmDrawer = doc.querySelector('[data-ag-bookmarks-panel]');
   assert.equal(bmDrawer.style.right, '361px', '书签抽屉应同步右距避开右侧概览');
 
   activeCompactOv._computedStyle = { opacity: '0', pointerEvents: 'none' };
   const geoAfterClose = ctrl.syncNavCapsuleGeometry();
-  assert.equal(
-    geoAfterClose.rightPx,
-    20,
-    '精简概览关闭变为 opacity:0 后必须立刻归位到 20px 不滞留正文中央'
-  );
+  assert.equal(geoAfterClose.rightPx, 20, '精简概览关闭变为 opacity:0 后必须立刻归位到 20px 不滞留正文中央');
 
   ctrl.dispose();
 });
@@ -714,11 +600,7 @@ test('RSI R6-8: 真实正文右侧留白宽度自动折叠为 16x40px 贴边拉�
 
   const geoWide = ctrl.syncNavCapsuleGeometry();
   assert.equal(geoWide.freeGutterSource, 'prose');
-  assert.equal(
-    geoWide.freeGutterPx,
-    201,
-    '应扣减 15px 滚动条并穿透全宽外壳测得真实居中正文留白 (1425 - 1224 = 201px)'
-  );
+  assert.equal(geoWide.freeGutterPx, 201, '应扣减 15px 滚动条并穿透全宽外壳测得真实居中正文留白 (1425 - 1224 = 201px)');
   assert.equal(geoWide.autoCollapsed, false);
   assert.equal(geoWide.collapsed, false);
 
@@ -726,25 +608,14 @@ test('RSI R6-8: 真实正文右侧留白宽度自动折叠为 16x40px 贴边拉�
   pureDivUserMsg.setAttribute('data-testid', 'user-message');
   pureDivUserMsg._rect = { left: 264, top: 20, right: 1416, bottom: 72, width: 1152, height: 52 };
   const centeredBubbleWrap = doc.createElement('div');
-  centeredBubbleWrap._rect = {
-    left: 456,
-    top: 20,
-    right: 1224,
-    bottom: 72,
-    width: 768,
-    height: 52
-  };
+  centeredBubbleWrap._rect = { left: 456, top: 20, right: 1224, bottom: 72, width: 768, height: 52 };
   const bubbleInner = doc.createElement('div');
   bubbleInner._rect = { left: 724, top: 20, right: 1224, bottom: 72, width: 500, height: 52 };
   centeredBubbleWrap.appendChild(bubbleInner);
   pureDivUserMsg.appendChild(centeredBubbleWrap);
   convView.appendChild(pureDivUserMsg);
   const geoPureDivUser = ctrl.syncNavCapsuleGeometry();
-  assert.equal(
-    geoPureDivUser.freeGutterPx,
-    201,
-    '纯 <div> 结构的全宽 user-message 不得拉低居中正文留白导致宽屏误折叠'
-  );
+  assert.equal(geoPureDivUser.freeGutterPx, 201, '纯 <div> 结构的全宽 user-message 不得拉低居中正文留白导致宽屏误折叠');
   assert.equal(geoPureDivUser.collapsed, false);
   pureDivUserMsg.remove();
 
@@ -764,11 +635,7 @@ test('RSI R6-8: 真实正文右侧留白宽度自动折叠为 16x40px 贴边拉�
   assert.equal(geoTight.collapsed, true);
   assert.equal(geoTight.rightPx, 400, '贴边拉耳必须 0px 紧贴右侧概览左边框 (1440-1040=400)');
   assert.equal(cap.getAttribute('data-ag-nav-collapsed'), 'true');
-  assert.equal(
-    cap.className.includes('is-narrow-compact'),
-    false,
-    '非极窄窗格(<520px)不得隐藏展开文字标签'
-  );
+  assert.equal(cap.className.includes('is-narrow-compact'), false, '非极窄窗格(<520px)不得隐藏展开文字标签');
 
   compactOv.remove();
   for (const ch of convView.children.slice()) ch.remove();
@@ -797,14 +664,7 @@ test('RSI R6-8: 真实正文右侧留白宽度自动折叠为 16x40px 贴边拉�
   msgList.appendChild(codeMsg);
 
   const bottomComposer = doc.createElement('div');
-  bottomComposer._rect = {
-    left: 240,
-    top: 760,
-    right: 1440,
-    bottom: 900,
-    width: 1200,
-    height: 140
-  };
+  bottomComposer._rect = { left: 240, top: 760, right: 1440, bottom: 900, width: 1200, height: 140 };
   const compTa = doc.createElement('textarea');
   compTa._rect = { left: 240, top: 768, right: 1440, bottom: 836, width: 1200, height: 68 };
   const compHint = doc.createElement('p');
@@ -818,11 +678,7 @@ test('RSI R6-8: 真实正文右侧留白宽度自动折叠为 16x40px 贴边拉�
 
   const geoTw = ctrl.syncNavCapsuleGeometry();
   assert.equal(geoTw.freeGutterSource, 'prose');
-  assert.equal(
-    geoTw.freeGutterPx,
-    28,
-    '纯 Tailwind 布局应精准排除顶部 header、底部全宽 composer 与内联编辑框，测得 .md-code-surface 右留白 28px'
-  );
+  assert.equal(geoTw.freeGutterPx, 28, '纯 Tailwind 布局应精准排除顶部 header、底部全宽 composer 与内联编辑框，测得 .md-code-surface 右留白 28px');
   assert.equal(geoTw.collapsed, true);
 
   ctrl.dispose();
@@ -830,10 +686,7 @@ test('RSI R6-8: 真实正文右侧留白宽度自动折叠为 16x40px 贴边拉�
 
 test('RSI R6-9: 悬停展开后点击按钮移开自动收回并清空残余焦点、书签抽屉关闭/跳转即时收回及方案 B CSS 契约', () => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.match(
-    css,
-    /\.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\)\s*\{[\s\S]*?width:\s*16px;[\s\S]*?height:\s*40px;[\s\S]*?border-radius:\s*10px 0 0 10px;[\s\S]*?border-right-width:\s*0;[\s\S]*?transform-origin:\s*right center;/
-  );
+  assert.match(css, /\.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\)\s*\{[\s\S]*?width:\s*16px;[\s\S]*?height:\s*40px;[\s\S]*?border-radius:\s*10px 0 0 10px;[\s\S]*?border-right-width:\s*0;[\s\S]*?transform-origin:\s*right center;/);
   assert.doesNotMatch(css, /\binfinite\b/i);
   assert.doesNotMatch(css, /body:has\(/);
 
@@ -850,14 +703,8 @@ test('RSI R6-9: 悬停展开后点击按钮移开自动收回并清空残余焦�
 
   let timerSeq = 1;
   const timers = new Map();
-  const fakeSetTimeout = (fn, ms) => {
-    const id = timerSeq++;
-    timers.set(id, { fn, ms });
-    return id;
-  };
-  const fakeClearTimeout = (id) => {
-    timers.delete(id);
-  };
+  const fakeSetTimeout = (fn, ms) => { const id = timerSeq++; timers.set(id, { fn, ms }); return id; };
+  const fakeClearTimeout = (id) => { timers.delete(id); };
   const flushTimers = () => {
     const items = Array.from(timers.values());
     timers.clear();
@@ -898,14 +745,8 @@ test('RSI R6-9: 悬停展开后点击按钮移开自动收回并清空残余焦�
   assert.equal(ctrl.getNavCapsuleState().hoverExpanded, false);
 
   let blurCount = 0;
-  prevBtn.blur = () => {
-    blurCount += 1;
-    if (doc.activeElement === prevBtn) doc.activeElement = doc.body;
-  };
-  bmBtn.blur = () => {
-    blurCount += 1;
-    if (doc.activeElement === bmBtn) doc.activeElement = doc.body;
-  };
+  prevBtn.blur = () => { blurCount += 1; if (doc.activeElement === prevBtn) doc.activeElement = doc.body; };
+  bmBtn.blur = () => { blurCount += 1; if (doc.activeElement === bmBtn) doc.activeElement = doc.body; };
 
   cap.dispatchEvent({ type: 'mouseenter' });
   assert.equal(ctrl.getNavCapsuleState().hoverExpanded, true);
@@ -915,11 +756,7 @@ test('RSI R6-9: 悬停展开后点击按钮移开自动收回并清空残余焦�
   cap.dispatchEvent({ type: 'focusin', target: prevBtn });
   root.dispatchEvent({ type: 'click', target: prevBtn });
   assert.equal(jumps.length, 1);
-  assert.equal(
-    ctrl.getNavCapsuleState().focused,
-    false,
-    '鼠标点击按钮触发的 focusin 不得置位键盘 navFocused'
-  );
+  assert.equal(ctrl.getNavCapsuleState().focused, false, '鼠标点击按钮触发的 focusin 不得置位键盘 navFocused');
 
   cap.dispatchEvent({ type: 'mouseleave' });
   assert.equal(ctrl.getNavCapsuleState().hoverExpanded, true, '240ms 防抖窗口内保持展开不闪烁');
@@ -941,11 +778,7 @@ test('RSI R6-9: 悬停展开后点击按钮移开自动收回并清空残余焦�
   assert.equal(bmDrawer.hidden, true);
   assert.equal(ctrl.getNavCapsuleState().hovered, false);
   assert.equal(ctrl.getNavCapsuleState().focused, false);
-  assert.equal(
-    ctrl.getNavCapsuleState().hoverExpanded,
-    false,
-    '关闭书签抽屉后必须立即收回拉耳不卡死'
-  );
+  assert.equal(ctrl.getNavCapsuleState().hoverExpanded, false, '关闭书签抽屉后必须立即收回拉耳不卡死');
 
   cap.dispatchEvent({ type: 'mouseenter' });
   root.dispatchEvent({ type: 'click', target: bmBtn });
@@ -967,11 +800,7 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
   const http = require('node:http');
   const { spawn, spawnSync } = require('node:child_process');
   const { setTimeout: delay } = require('node:timers/promises');
-  const {
-    CdpClient,
-    findBrowserExecutable,
-    waitForPageReady
-  } = require('./host-settings-browser-fixture');
+  const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
 
   const browser = findBrowserExecutable().path;
   if (!browser) {
@@ -979,10 +808,7 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
     return;
   }
 
-  const srcJs = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'command-palette-and-nav.js'),
-    'utf8'
-  );
+  const srcJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
   const html = `<!doctype html>
   <html lang="zh-CN"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
@@ -1044,20 +870,10 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
   });
   const origin = `http://127.0.0.1:${server.address().port}`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-nav-v134-e2e-'));
-  const proc = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${dir}`,
-      '--window-size=1600,900',
-      `${origin}/`
-    ],
-    { stdio: 'ignore', windowsHide: true }
-  );
+  const proc = spawn(browser, [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--window-size=1600,900', `${origin}/`
+  ], { stdio: 'ignore', windowsHide: true });
 
   let cdp = null;
   try {
@@ -1065,16 +881,12 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
     while (!cdp && Date.now() < deadline) {
       await delay(80);
       try {
-        const port = Number(
-          fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-        );
+        const port = Number(fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
         if (!port) continue;
-        const tabs = await (
-          await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })
-        ).json();
+        const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
         const tab = tabs.find((entry) => entry.url === `${origin}/`);
         if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-      } catch {}
+      } catch { }
     }
     assert.ok(cdp, 'Headless Chromium 应成功启动并连接 CDP');
     await cdp.connect();
@@ -1084,18 +896,10 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
 
     const wide = await cdp.evaluate('window.__ctrl.syncNavCapsuleGeometry()');
     assert.equal(wide.freeGutterSource, 'prose');
-    assert.ok(
-      wide.freeGutterPx >= 240,
-      `宽屏应穿透 px-6 外壳测得大留白，实得 ${wide.freeGutterPx}`
-    );
+    assert.ok(wide.freeGutterPx >= 240, `宽屏应穿透 px-6 外壳测得大留白，实得 ${wide.freeGutterPx}`);
     assert.equal(wide.collapsed, false);
 
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1220,
-      height: 820,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1220, height: 820, deviceScaleFactor: 1, mobile: false });
     await delay(80);
     const earGeo = await cdp.evaluate(`(() => {
       document.getElementById('ov').classList.remove('hidden');
@@ -1126,40 +930,17 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
     })()`);
     assert.equal(prevPos.st.hoverExpanded, true);
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: prevPos.x, y: prevPos.y });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: prevPos.x,
-      y: prevPos.y,
-      button: 'left',
-      clickCount: 1
-    });
-    await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: prevPos.x,
-      y: prevPos.y,
-      button: 'left',
-      clickCount: 1
-    });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: prevPos.x, y: prevPos.y, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: prevPos.x, y: prevPos.y, button: 'left', clickCount: 1 });
     await delay(40);
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 400, y: 400 });
     await delay(380);
-    const afterLeave = await cdp.evaluate(
-      '({ st: window.__ctrl.getNavCapsuleState(), jumps: window.__jumps.length })'
-    );
+    const afterLeave = await cdp.evaluate('({ st: window.__ctrl.getNavCapsuleState(), jumps: window.__jumps.length })');
     assert.equal(afterLeave.jumps, 1);
-    assert.equal(
-      afterLeave.st.hoverExpanded,
-      false,
-      '真实鼠标点击上一提问并移开后必须自动收回贴边拉耳'
-    );
+    assert.equal(afterLeave.st.hoverExpanded, false, '真实鼠标点击上一提问并移开后必须自动收回贴边拉耳');
     assert.equal(afterLeave.st.focused, false);
 
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1220,
-      height: 820,
-      deviceScaleFactor: 1.5,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1220, height: 820, deviceScaleFactor: 1.5, mobile: false });
     await delay(100);
     const dpr = await cdp.evaluate(`(() => {
       window.__ctrl.syncNavCapsuleGeometry();
@@ -1171,12 +952,7 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
     assert.equal(dpr.h, 40);
     assert.equal(dpr.gap, 0);
 
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1600,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
     await delay(80);
     const afterFade = await cdp.evaluate(`(() => {
       const ov = document.getElementById('ov');
@@ -1187,27 +963,16 @@ test('RSI R6-10 (真 Chromium E2E): 打开精简概览自动收为 16x40px 贴�
     assert.equal(afterFade.collapsed, false, '恢复宽屏大留白后自动恢复常驻展开态');
   } finally {
     if (cdp) {
-      try {
-        await cdp.send('Browser.close');
-      } catch {}
+      try { await cdp.send('Browser.close'); } catch { }
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) {
-      try {
-        proc.kill();
-      } catch {}
+      try { proc.kill(); } catch { }
       if (process.platform === 'win32') {
-        try {
-          spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
-            stdio: 'ignore',
-            windowsHide: true
-          });
-        } catch {}
+        try { spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch { }
       }
     }
     server.close();
-    try {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
-    } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }); } catch { }
   }
 });

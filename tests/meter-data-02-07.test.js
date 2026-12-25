@@ -37,22 +37,15 @@ function makeHostQuotaPayload({
         groups: [
           {
             displayName: 'Gemini Models',
-            description:
-              'Models within this group: Gemini 4 Neon, Gemini 4 Hydrogen, Gemini 3.8 Flash',
+            description: 'Models within this group: Gemini 4 Neon, Gemini 4 Hydrogen, Gemini 3.8 Flash',
             buckets: [
-              {
-                bucketId: 'gemini-weekly',
-                window: 'weekly',
-                remainingFraction: g7d,
-                resetTime: reset7d
-              },
+              { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: g7d, resetTime: reset7d },
               { bucketId: 'gemini-5h', window: '5h', remainingFraction: g5h, resetTime: reset5h }
             ]
           },
           {
             displayName: 'Claude and GPT models',
-            description:
-              'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5, GPT-OSS 120B',
+            description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5, GPT-OSS 120B',
             buckets: [
               { bucketId: '3p-weekly', window: 'weekly', remainingFraction: c7d },
               { bucketId: '3p-5h', window: '5h', remainingFraction: c5h }
@@ -94,15 +87,8 @@ test('02/07 单任务额度观测：正常差值(3pp & 0.4pp)、零变化、同�
     modelId: 'gemini-4-neon-medium',
     nowMs: t0 + 100
   });
-  tracker.recordModelCall('task-001', {
-    modelId: 'gemini-3.8-flash-high',
-    poolKey: 'gemini-3.8-flash'
-  });
-  const obs = tracker.finishTask('task-001', {
-    taskStatus: 'completed',
-    endSnapshot: endRaw,
-    nowMs: t0 + 15000
-  });
+  tracker.recordModelCall('task-001', { modelId: 'gemini-3.8-flash-high', poolKey: 'gemini-3.8-flash' });
+  const obs = tracker.finishTask('task-001', { taskStatus: 'completed', endSnapshot: endRaw, nowMs: t0 + 15000 });
 
   assert.equal(obs.poolKey, 'shared_gemini_main');
   assert.deepEqual(obs.modelIds, ['gemini-4-neon-medium', 'gemini-3.8-flash-high']);
@@ -116,15 +102,12 @@ test('02/07 单任务额度观测：正常差值(3pp & 0.4pp)、零变化、同�
 
   for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     const compact = taskQuota.formatTaskQuotaCompact(obs, lang);
-    assert.ok(
-      compact.includes('5H') && compact.includes('7D'),
-      `${lang} 必须使用大写 5H/7D: ${compact}`
-    );
+    assert.ok(compact.includes('5H') && compact.includes('7D'), `${lang} 必须使用大写 5H/7D: ${compact}`);
     assert.equal(/[()（）]/.test(compact), false, `${lang} 紧凑文案必须零中英文括号: ${compact}`);
   }
 
   const attached = taskQuota.attachTaskQuotaToReplies(obs, ['msg-1', 'msg-2', 'msg-3']);
-  assert.equal(attached.filter((x) => x.taskQuotaSummary !== null).length, 1);
+  assert.equal(attached.filter(x => x.taskQuotaSummary !== null).length, 1);
   assert.equal(attached[2].isTaskTerminalReply, true);
   assert.equal(attached[0].taskQuotaSummary, null);
 
@@ -142,17 +125,12 @@ test('02/07 单任务额度观测：正常差值(3pp & 0.4pp)、零变化、同�
 test('02/07 单任务额度边界：重置/回升/晚到幂等/超窗缺样本/并发不可摊派/切号分段/跨源禁止/取消失败保留观测', () => {
   const t0 = 1795679000000;
   const startSnap = taskQuota.normalizeHostQuotaSnapshot(
-    makeHostQuotaPayload({ g5h: 0.6, g7d: 0.7, reset5h: '2026-11-27T11:21:56Z', fetchedAtMs: t0 }),
+    makeHostQuotaPayload({ g5h: 0.60, g7d: 0.70, reset5h: '2026-11-27T11:21:56Z', fetchedAtMs: t0 }),
     { nowMs: t0 }
   );
 
   const resetSnap = taskQuota.normalizeHostQuotaSnapshot(
-    makeHostQuotaPayload({
-      g5h: 0.99,
-      g7d: 0.695,
-      reset5h: '2026-11-27T16:21:56Z',
-      fetchedAtMs: t0 + 10000
-    }),
+    makeHostQuotaPayload({ g5h: 0.99, g7d: 0.695, reset5h: '2026-11-27T16:21:56Z', fetchedAtMs: t0 + 10000 }),
     { nowMs: t0 + 10000 }
   );
   const resetRes = taskQuota.evaluateTaskQuotaDelta({
@@ -167,12 +145,7 @@ test('02/07 单任务额度边界：重置/回升/晚到幂等/超窗缺样本/�
   assert.equal(resetRes.windows['weekly'].deltaPp, 0.5);
 
   const reboundSnap = taskQuota.normalizeHostQuotaSnapshot(
-    makeHostQuotaPayload({
-      g5h: 0.65,
-      g7d: 0.7,
-      reset5h: '2026-11-27T11:21:56Z',
-      fetchedAtMs: t0 + 10000
-    }),
+    makeHostQuotaPayload({ g5h: 0.65, g7d: 0.70, reset5h: '2026-11-27T11:21:56Z', fetchedAtMs: t0 + 10000 }),
     { nowMs: t0 + 10000 }
   );
   const rebRes = taskQuota.evaluateTaskQuotaDelta({
@@ -185,12 +158,7 @@ test('02/07 单任务额度边界：重置/回升/晚到幂等/超窗缺样本/�
   assert.equal(rebRes.windows['5h'].deltaPp, null);
 
   const userStatusEnd = taskQuota.normalizeHostQuotaSnapshot(
-    makeHostQuotaPayload({
-      g5h: 0.58,
-      g7d: 0.69,
-      fetchedAtMs: t0 + 10000,
-      sourceType: 'model_configs_only'
-    }),
+    makeHostQuotaPayload({ g5h: 0.58, g7d: 0.69, fetchedAtMs: t0 + 10000, sourceType: 'model_configs_only' }),
     { nowMs: t0 + 10000 }
   );
   const mixRes = taskQuota.evaluateTaskQuotaDelta({
@@ -203,20 +171,10 @@ test('02/07 单任务额度边界：重置/回升/晚到幂等/超窗缺样本/�
   assert.equal(mixRes.windows['5h'].deltaPp, null);
 
   const tracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
-  const rawStart = makeHostQuotaPayload({ g5h: 0.8, g7d: 0.9, fetchedAtMs: t0 });
+  const rawStart = makeHostQuotaPayload({ g5h: 0.80, g7d: 0.90, fetchedAtMs: t0 });
   tracker.recordSnapshot(rawStart, { nowMs: t0 });
-  tracker.beginTask({
-    taskId: 't-conc-1',
-    accountScopeKey: rawStart.accountScopeKey,
-    poolKey: 'shared_gemini_main',
-    nowMs: t0 + 100
-  });
-  tracker.beginTask({
-    taskId: 't-conc-2',
-    accountScopeKey: rawStart.accountScopeKey,
-    poolKey: 'shared_gemini_main',
-    nowMs: t0 + 200
-  });
+  tracker.beginTask({ taskId: 't-conc-1', accountScopeKey: rawStart.accountScopeKey, poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
+  tracker.beginTask({ taskId: 't-conc-2', accountScopeKey: rawStart.accountScopeKey, poolKey: 'shared_gemini_main', nowMs: t0 + 200 });
   const pending = tracker.finishTask('t-conc-1', { taskStatus: 'completed', nowMs: t0 + 5000 });
   assert.equal(pending.windows['5h'].status, 'pending_sync');
   assert.equal(pending.windows['5h'].deltaPp, null);
@@ -230,65 +188,31 @@ test('02/07 单任务额度边界：重置/回升/晚到幂等/超窗缺样本/�
   assert.ok(afterLate1.windows['5h'].concurrentTaskIds.includes('t-conc-2'));
   const settledBefore = tracker.getSettledWriteCount();
 
-  const rawLate2 = makeHostQuotaPayload({ g5h: 0.5, g7d: 0.8, fetchedAtMs: t0 + 20000 });
+  const rawLate2 = makeHostQuotaPayload({ g5h: 0.50, g7d: 0.80, fetchedAtMs: t0 + 20000 });
   tracker.recordSnapshot(rawLate2, { nowMs: t0 + 20000 });
   assert.equal(tracker.getTaskObservation('t-conc-1', t0 + 20000).windows['5h'].deltaPp, 4);
   assert.equal(tracker.getSettledWriteCount(), settledBefore);
 
-  tracker.beginTask({
-    taskId: 't-miss',
-    accountScopeKey: rawStart.accountScopeKey,
-    poolKey: 'shared_gemini_main',
-    nowMs: t0 + 40000
-  });
+  tracker.beginTask({ taskId: 't-miss', accountScopeKey: rawStart.accountScopeKey, poolKey: 'shared_gemini_main', nowMs: t0 + 40000 });
   tracker.finishTask('t-miss', { taskStatus: 'completed', nowMs: t0 + 45000 });
   const expiredObs = tracker.getTaskObservation('t-miss', t0 + 90000);
   assert.equal(expiredObs.windows['5h'].status, 'missing_end');
   assert.equal(expiredObs.windows['5h'].deltaPp, null);
 
-  const acctAStart = makeHostQuotaPayload({
-    email: 'a@example.com',
-    g5h: 0.9,
-    g7d: 0.9,
-    fetchedAtMs: t0
-  });
-  const acctAEnd = makeHostQuotaPayload({
-    email: 'a@example.com',
-    g5h: 0.88,
-    g7d: 0.898,
-    fetchedAtMs: t0 + 3000
-  });
-  const acctBStart = makeHostQuotaPayload({
-    email: 'b@example.com',
-    g5h: 0.5,
-    g7d: 0.5,
-    fetchedAtMs: t0 + 3500
-  });
-  const acctBEnd = makeHostQuotaPayload({
-    email: 'b@example.com',
-    g5h: 0.49,
-    g7d: 0.499,
-    fetchedAtMs: t0 + 8000
-  });
+  const acctAStart = makeHostQuotaPayload({ email: 'a@example.com', g5h: 0.90, g7d: 0.90, fetchedAtMs: t0 });
+  const acctAEnd = makeHostQuotaPayload({ email: 'a@example.com', g5h: 0.88, g7d: 0.898, fetchedAtMs: t0 + 3000 });
+  const acctBStart = makeHostQuotaPayload({ email: 'b@example.com', g5h: 0.50, g7d: 0.50, fetchedAtMs: t0 + 3500 });
+  const acctBEnd = makeHostQuotaPayload({ email: 'b@example.com', g5h: 0.49, g7d: 0.499, fetchedAtMs: t0 + 8000 });
   const swTracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   swTracker.recordSnapshot(acctAStart, { nowMs: t0 });
-  swTracker.beginTask({
-    taskId: 't-sw',
-    accountScopeKey: acctAStart.accountScopeKey,
-    poolKey: 'shared_gemini_main',
-    nowMs: t0 + 100
-  });
+  swTracker.beginTask({ taskId: 't-sw', accountScopeKey: acctAStart.accountScopeKey, poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
   swTracker.recordAccountSwitch('t-sw', {
     nextAccountScopeKey: acctBStart.accountScopeKey,
     prevAccountEndSnapshot: acctAEnd,
     nextAccountStartSnapshot: acctBStart,
     nowMs: t0 + 3500
   });
-  const swObs = swTracker.finishTask('t-sw', {
-    taskStatus: 'completed',
-    endSnapshot: acctBEnd,
-    nowMs: t0 + 8000
-  });
+  const swObs = swTracker.finishTask('t-sw', { taskStatus: 'completed', endSnapshot: acctBEnd, nowMs: t0 + 8000 });
   assert.equal(swObs.accountSwitched, true);
   assert.equal(swObs.windows['5h'].status, 'account_switched');
   assert.equal(swObs.windows['5h'].deltaPp, null);
@@ -372,7 +296,7 @@ test('07 实时请求表：端到端速度为默认列与排序共享未舍入�
   assert.equal(burstSpd.source, 'e2e');
   assert.equal(burstSpd.speed, 34.5);
   assert.equal(burstSpd.endToEndTps, 34.5);
-  assert.ok(Math.abs(burstSpd.rawSpeed - 863 / 25.0) < 1e-9);
+  assert.ok(Math.abs(burstSpd.rawSpeed - (863 / 25.0)) < 1e-9);
   assert.equal(burstSpd.e2eSortValue, burstSpd.rawSpeed);
   const compatRow = core.resolveRequestRowSpeed(burstRec);
   assert.equal(compatRow.hasValidE2e, true);
@@ -396,50 +320,24 @@ test('07 实时请求表：端到端速度为默认列与排序共享未舍入�
   assert.equal(unlinkedSpd.sortValue, null);
   assert.equal(unlinkedSpd.reasonCode, 'unlinked_timing');
 
-  const sorted = [burstRec, noOutRec, unlinkedRec, normalRec, liveRec, batchRec].sort(
-    core.compareRequestRowsByE2eSpeed
-  );
-  assert.deepEqual(
-    sorted.map((r) => r.callId),
-    ['req-live', 'req-batch', 'req-normal', 'req-burst', 'req-noout', 'req-unlinked']
-  );
+  const sorted = [burstRec, noOutRec, unlinkedRec, normalRec, liveRec, batchRec]
+    .sort(core.compareRequestRowsByE2eSpeed);
+  assert.deepEqual(sorted.map(r => r.callId), [
+    'req-live',
+    'req-batch',
+    'req-normal',
+    'req-burst',
+    'req-noout',
+    'req-unlinked'
+  ]);
 
-  const rA = {
-    callId: 'a',
-    outputTokens: 100,
-    rawDurationSec: 2.99,
-    status: 'final',
-    timestamp: 100
-  };
-  const rB = {
-    callId: 'b',
-    outputTokens: 100,
-    rawDurationSec: 3.0,
-    status: 'final',
-    timestamp: 200
-  };
-  assert.deepEqual(
-    [rB, rA].sort(core.compareRequestRowsByE2eSpeed).map((x) => x.callId),
-    ['a', 'b']
-  );
+  const rA = { callId: 'a', outputTokens: 100, rawDurationSec: 2.99, status: 'final', timestamp: 100 };
+  const rB = { callId: 'b', outputTokens: 100, rawDurationSec: 3.00, status: 'final', timestamp: 200 };
+  assert.deepEqual([rB, rA].sort(core.compareRequestRowsByE2eSpeed).map(x => x.callId), ['a', 'b']);
 
   const sessSpd = core.summarizeSessionSpeed([
-    {
-      callId: 's1',
-      status: 'final',
-      outputTokens: 100,
-      streamingSec: 1.0,
-      durationSec: 5.0,
-      timestamp: 1000
-    },
-    {
-      callId: 's2',
-      status: 'final',
-      outputTokens: 300,
-      streamingSec: 2.0,
-      durationSec: 10.0,
-      timestamp: 2000
-    }
+    { callId: 's1', status: 'final', outputTokens: 100, streamingSec: 1.0, durationSec: 5.0, timestamp: 1000 },
+    { callId: 's2', status: 'final', outputTokens: 300, streamingSec: 2.0, durationSec: 10.0, timestamp: 2000 }
   ]);
   const streamMode = core.resolveSessionSpeedByMode(sessSpd, 'streaming');
   const e2eMode = core.resolveSessionSpeedByMode(sessSpd, 'e2e');
@@ -467,10 +365,7 @@ test('02 配额看板：5H/7D 大写徽标(保 windowKey 协议)、去同池共�
     document: { createElement: () => ({}), createElementNS: () => ({}) }
   };
   vm.createContext(ctx);
-  vm.runInContext(
-    `${qbSrc}\nthis.__exports = { POOL_PALETTES, buildQuotaBoardItemsFromView, resolveDecileSpec, resolveCellColor, qbFormatBoundaryAwarePercent, qbFormatWindowDisplayTag };`,
-    ctx
-  );
+  vm.runInContext(`${qbSrc}\nthis.__exports = { POOL_PALETTES, buildQuotaBoardItemsFromView, resolveDecileSpec, resolveCellColor, qbFormatBoundaryAwarePercent, qbFormatWindowDisplayTag };`, ctx);
   const qb = ctx.__exports;
 
   assert.equal(qb.POOL_PALETTES['gemini-7d'].shortName, 'Gemini 7D');
@@ -487,25 +382,8 @@ test('02 配额看板：5H/7D 大写徽标(保 windowKey 协议)、去同池共�
         title: 'Gemini Models',
         models: [{ productLabel: 'Gemini 4 Neon' }, { productLabel: 'Gemini 4 Hydrogen' }],
         buckets: [
-          {
-            bucketId: 'gemini-weekly',
-            windowKey: 'weekly',
-            windowShort: '7d',
-            remainingFraction: 0.35,
-            hasResetTime: true,
-            resetAtMs: nowMs + 100 * 3600000,
-            resetTimeText: '未知'
-          },
-          {
-            bucketId: 'gemini-5h',
-            windowKey: '5h',
-            windowShort: '5h',
-            remainingFraction: 0.101,
-            percentText: '10%',
-            hasResetTime: true,
-            resetAtMs: nowMs + 36 * 60000,
-            resetTimeText: ''
-          }
+          { bucketId: 'gemini-weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.35, hasResetTime: true, resetAtMs: nowMs + 100 * 3600000, resetTimeText: '未知' },
+          { bucketId: 'gemini-5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.101, percentText: '10%', hasResetTime: true, resetAtMs: nowMs + 36 * 60000, resetTimeText: '' }
         ]
       },
       {
@@ -513,32 +391,23 @@ test('02 配额看板：5H/7D 大写徽标(保 windowKey 协议)、去同池共�
         title: 'Claude / GPT',
         models: [{ productLabel: 'Claude Opus 5.5' }, { productLabel: 'GPT-OSS 120B' }],
         buckets: [
-          { bucketId: '3p-weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.4 },
-          {
-            bucketId: '3p-5h',
-            windowKey: '5h',
-            windowShort: '5h',
-            remainingFraction: 0.1,
-            percentText: '10%'
-          }
+          { bucketId: '3p-weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.40 },
+          { bucketId: '3p-5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.10, percentText: '10%' }
         ]
       }
     ]
   };
   const { items } = qb.buildQuotaBoardItemsFromView(view, nowMs);
-  const g7 = items.find((i) => i.id === 'gemini-7d');
-  const g5 = items.find((i) => i.id === 'gemini-5h');
-  const s5 = items.find((i) => i.id === 'shared-5h');
+  const g7 = items.find(i => i.id === 'gemini-7d');
+  const g5 = items.find(i => i.id === 'gemini-5h');
+  const s5 = items.find(i => i.id === 'shared-5h');
 
   assert.equal(g7.badges[0].label, '7D');
   assert.equal(g7.windowKey, 'weekly');
   assert.equal(g5.badges[0].label, '5H');
   assert.equal(g5.windowKey, '5h');
   for (const it of items) {
-    assert.equal(
-      it.badges.some((b) => /同池共用|Shared/i.test(b.label)),
-      false
-    );
+    assert.equal(it.badges.some(b => /同池共用|Shared/i.test(b.label)), false);
   }
   assert.equal(g7.timeSummary.includes('未知'), false);
   assert.equal(g5.timeSummary, '36分');
@@ -563,12 +432,8 @@ test('02 PR #83 滚动保护：内外多层容器、后台重绘锚定、滚底�
       scrollHeight: sh,
       clientHeight: ch,
       scrollTop: st,
-      addEventListener(evt, fn) {
-        (listeners[evt] ||= []).push(fn);
-      },
-      emit(evt, payload = {}) {
-        for (const fn of listeners[evt] || []) fn(payload);
-      }
+      addEventListener(evt, fn) { (listeners[evt] ||= []).push(fn); },
+      emit(evt, payload = {}) { for (const fn of (listeners[evt] || [])) fn(payload); }
     };
   };
   const inner = makeNode(1200, 400, 800);
@@ -576,21 +441,11 @@ test('02 PR #83 滚动保护：内外多层容器、后台重绘锚定、滚底�
   let visible = true;
 
   const guard = scrollGuard.createQuotaScrollGuard({
-    resolveContainers: () => [
-      { id: 'view-quota', node: inner },
-      { id: 'host-outer', node: outer }
-    ],
+    resolveContainers: () => [{ id: 'view-quota', node: inner }, { id: 'host-outer', node: outer }],
     isPanelVisible: () => visible,
     now: () => fakeNow,
-    setTimeout: (fn, ms) => {
-      const id = scheduled.length + 1;
-      scheduled.push({ id, fn, ms, cleared: false });
-      return id;
-    },
-    clearTimeout: (id) => {
-      const it = scheduled.find((x) => x.id === id);
-      if (it) it.cleared = true;
-    }
+    setTimeout: (fn, ms) => { const id = scheduled.length + 1; scheduled.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout: (id) => { const it = scheduled.find(x => x.id === id); if (it) it.cleared = true; }
   });
 
   const snap = guard.captureSnapshot();
@@ -636,18 +491,8 @@ test('02 服务边界：自动来源 force 降级本地读数、429 退避保留
               {
                 displayName: 'Gemini Models',
                 buckets: [
-                  {
-                    bucketId: 'gemini-5h',
-                    window: '5h',
-                    remainingFraction: 0.77,
-                    resetTime: '2026-11-27T11:21:56Z'
-                  },
-                  {
-                    bucketId: 'gemini-weekly',
-                    window: 'weekly',
-                    remainingFraction: 0.88,
-                    resetTime: '2026-12-03T07:47:09Z'
-                  }
+                  { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.77, resetTime: '2026-11-27T11:21:56Z' },
+                  { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.88, resetTime: '2026-12-03T07:47:09Z' }
                 ]
               }
             ]
@@ -692,11 +537,7 @@ test('02 服务边界：自动来源 force 降级本地读数、429 退避保留
   assert.equal(errRes.errorKind, 'rate_limit');
   assert.equal(errRes.backoffActive, true);
   assert.equal(errRes.lastSuccessAtMs, 100000, '失败必须保留原采样时间');
-  assert.equal(
-    errRes.snapshot.pools[0].buckets[0].remainingFraction,
-    0.77,
-    '失败必须保留上次可信快照'
-  );
+  assert.equal(errRes.snapshot.pools[0].buckets[0].remainingFraction, 0.77, '失败必须保留上次可信快照');
 
   const countBeforeBackoff = rpc429Count;
   const blockedRes = await collector.fetchQuotaSnapshotFromHost({
@@ -720,28 +561,13 @@ test('02 服务边界：自动来源 force 降级本地读数、429 退避保留
       hostOnlyBoundary: true,
       fetchActiveHostSnapshot: async ({ nowMs }) => {
         hostFetchHits += 1;
-        await new Promise((r) => setTimeout(r, 20));
-        return makeHostQuotaPayload({
-          email: 'active@example.com',
-          g5h: 0.75,
-          g7d: 0.8,
-          fetchedAtMs: nowMs
-        });
+        await new Promise(r => setTimeout(r, 20));
+        return makeHostQuotaPayload({ email: 'active@example.com', g5h: 0.75, g7d: 0.80, fetchedAtMs: nowMs });
       }
     });
     const st = mgr.loadStore();
-    st.accounts['active@example.com'] = {
-      email: 'active@example.com',
-      name: 'Active',
-      credential: {},
-      lastQuotaUpdatedAtMs: 5000
-    };
-    st.accounts['other@example.com'] = {
-      email: 'other@example.com',
-      name: 'Other',
-      credential: { refreshToken: 'rt' },
-      lastQuotaUpdatedAtMs: 4000
-    };
+    st.accounts['active@example.com'] = { email: 'active@example.com', name: 'Active', credential: {}, lastQuotaUpdatedAtMs: 5000 };
+    st.accounts['other@example.com'] = { email: 'other@example.com', name: 'Other', credential: { refreshToken: 'rt' }, lastQuotaUpdatedAtMs: 4000 };
     st.activeAccountEmail = 'active@example.com';
     mgr.saveStore(st);
 
@@ -844,28 +670,18 @@ test('07 子智能体独立模型容量分母：不再借用主窗口 sessionBud
   );
 
   const mainAg = grouped.agentFleetSummary.mainAgent;
-  const subKnown = grouped.agentFleetSummary.subagents.find((s) => s.childCid === 'cid-sub-known');
-  const subUnknown = grouped.agentFleetSummary.subagents.find(
-    (s) => s.childCid === 'cid-sub-unknown'
-  );
+  const subKnown = grouped.agentFleetSummary.subagents.find(s => s.childCid === 'cid-sub-known');
+  const subUnknown = grouped.agentFleetSummary.subagents.find(s => s.childCid === 'cid-sub-unknown');
 
   assert.equal(mainAg.contextBudgetTokens, 512000);
   assert.equal(mainAg.contextPct, 19.5);
-  assert.equal(
-    subKnown.contextBudgetTokens,
-    200000,
-    '子智能体必须使用自身模型 200K 容量，绝不借用主窗口 512K'
-  );
+  assert.equal(subKnown.contextBudgetTokens, 200000, '子智能体必须使用自身模型 200K 容量，绝不借用主窗口 512K');
   assert.equal(subKnown.contextPct, 25.0);
   assert.equal(subKnown.contextBudgetSource, 'model_capability');
   assert.equal(subKnown.cacheHitPct, 80.0);
   assert.ok(subKnown.avgStreamTps > 0);
   assert.equal(subUnknown.contextUsedTokens, 20000, '容量未知时保留可证已用上下文');
-  assert.equal(
-    subUnknown.contextBudgetTokens,
-    null,
-    '容量未知的子智能体严禁借用主窗口 sessionBudgetHint'
-  );
+  assert.equal(subUnknown.contextBudgetTokens, null, '容量未知的子智能体严禁借用主窗口 sessionBudgetHint');
   assert.equal(subUnknown.contextPct, null);
   assert.equal(subUnknown.contextBudgetSource, 'unknown');
 });
@@ -873,24 +689,14 @@ test('07 子智能体独立模型容量分母：不再借用主窗口 sessionBud
 test('07 压缩终态单调保护、已完成去重计数(#34)、Neon Medium M533 归属、图三对账与 Orchestrator 真实性', () => {
   const settled = core.reconcileCompactionTerminalState(
     { taskKey: 'cp-1', phase: 'compacting', beforeTokens: 216800, startedAtMs: 1000 },
-    {
-      taskKey: 'cp-1',
-      phase: 'completed',
-      afterTokens: 61500,
-      checkpointIndexBefore: 458,
-      checkpointIndexAfter: 597
-    },
+    { taskKey: 'cp-1', phase: 'completed', afterTokens: 61500, checkpointIndexBefore: 458, checkpointIndexAfter: 597 },
     5000
   );
   assert.equal(settled.ignored, false);
   assert.equal(settled.record.phase, 'completed');
   assert.equal(settled.record.releasedTokens, 155300);
 
-  const lateCancel = core.reconcileCompactionTerminalState(
-    settled.record,
-    { taskKey: 'cp-1', phase: 'cancelled' },
-    6000
-  );
+  const lateCancel = core.reconcileCompactionTerminalState(settled.record, { taskKey: 'cp-1', phase: 'cancelled' }, 6000);
   assert.equal(lateCancel.ignored, true);
   assert.equal(lateCancel.record.phase, 'completed');
 
@@ -913,83 +719,20 @@ test('07 压缩终态单调保护、已完成去重计数(#34)、Neon Medium M53
   assert.equal(cpSum.failedCount, 1);
   assert.equal(cpSum.coverage, 'partial');
 
-  const neonAttr = core.resolveTurnFooterModelAttribution(
-    [
-      {
-        model: 'MODEL_PLACEHOLDER_M533',
-        inputTokens: 1000000,
-        cacheReadTokens: 1900000,
-        outputTokens: 16600,
-        totalTokens: 2916600
-      },
-      { model: '', outputTokens: 10, totalTokens: 100 }
-    ],
-    { isTurnAggregate: true }
-  );
+  const neonAttr = core.resolveTurnFooterModelAttribution([
+    { model: 'MODEL_PLACEHOLDER_M533', inputTokens: 1000000, cacheReadTokens: 1900000, outputTokens: 16600, totalTokens: 2916600 },
+    { model: '', outputTokens: 10, totalTokens: 100 }
+  ], { isTurnAggregate: true });
   assert.equal(neonAttr.label, 'Gemini 4 Neon (Medium)');
   assert.match(neonAttr.unknownReason, /1 条辅助子调用缺模型字段/);
   assert.equal(/[()（）]/.test(neonAttr.unknownReason), false);
 
-  const rec = core.buildUsageOverviewReconciliation(
-    [
-      {
-        callId: 'u1',
-        date: '2026-11-26',
-        source: 'desktop',
-        accountScopeKey: 'acct_a',
-        modelLabel: 'Gemini 4 Neon',
-        inputTokens: 100,
-        cacheReadTokens: 900,
-        outputTokens: 200,
-        isPriced: true,
-        costUSD: 0.2,
-        status: 'final',
-        outcomeStatus: 'success'
-      },
-      {
-        callId: 'u2',
-        date: '2026-11-26',
-        source: 'desktop',
-        accountScopeKey: 'acct_a',
-        modelLabel: 'Gemini 4 Neon',
-        inputTokens: 100,
-        cacheReadTokens: 0,
-        outputTokens: 50,
-        isPriced: false,
-        status: 'final',
-        outcomeStatus: 'failed',
-        error: 'err'
-      },
-      {
-        callId: 'u3',
-        date: '2026-11-26',
-        source: 'desktop',
-        accountScopeKey: 'acct_a',
-        modelLabel: 'Gemini 4 Neon',
-        inputTokens: 0,
-        cacheReadTokens: 0,
-        outputTokens: 0,
-        isPriced: false,
-        status: 'final',
-        outcomeStatus: 'canceled'
-      },
-      {
-        callId: 'u4',
-        date: '2026-11-26',
-        source: 'desktop',
-        accountScopeKey: 'acct_b',
-        modelLabel: 'Claude Opus 5.5',
-        inputTokens: 500,
-        cacheReadTokens: 500,
-        outputTokens: 100,
-        isPriced: true,
-        costUSD: 0.5,
-        status: 'final',
-        outcomeStatus: 'success'
-      }
-    ],
-    { startDate: '2026-11-26', endDate: '2026-11-26', accountScopeKey: 'acct_a' }
-  );
+  const rec = core.buildUsageOverviewReconciliation([
+    { callId: 'u1', date: '2026-11-26', source: 'desktop', accountScopeKey: 'acct_a', modelLabel: 'Gemini 4 Neon', inputTokens: 100, cacheReadTokens: 900, outputTokens: 200, isPriced: true, costUSD: 0.2, status: 'final', outcomeStatus: 'success' },
+    { callId: 'u2', date: '2026-11-26', source: 'desktop', accountScopeKey: 'acct_a', modelLabel: 'Gemini 4 Neon', inputTokens: 100, cacheReadTokens: 0, outputTokens: 50, isPriced: false, status: 'final', outcomeStatus: 'failed', error: 'err' },
+    { callId: 'u3', date: '2026-11-26', source: 'desktop', accountScopeKey: 'acct_a', modelLabel: 'Gemini 4 Neon', inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, isPriced: false, status: 'final', outcomeStatus: 'canceled' },
+    { callId: 'u4', date: '2026-11-26', source: 'desktop', accountScopeKey: 'acct_b', modelLabel: 'Claude Opus 5.5', inputTokens: 500, cacheReadTokens: 500, outputTokens: 100, isPriced: true, costUSD: 0.5, status: 'final', outcomeStatus: 'success' }
+  ], { startDate: '2026-11-26', endDate: '2026-11-26', accountScopeKey: 'acct_a' });
   assert.equal(rec.requests.total, 3);
   assert.equal(rec.requests.success, 1);
   assert.equal(rec.requests.error, 1);
@@ -1000,9 +743,7 @@ test('07 压缩终态单调保护、已完成去重计数(#34)、Neon Medium M53
   assert.equal(rec.modelTimeline['Gemini 4 Neon'].successRatePct, 50);
 
   const cfgOnly = core.extractOrchestratorTelemetry({
-    cascadeModelConfigs: [
-      { modelId: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)' }
-    ],
+    cascadeModelConfigs: [{ modelId: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)' }],
     sessionCalls: [{ callId: 'c1', model: 'gemini-4-hydrogen-high', totalTokens: 5000 }]
   });
   assert.equal(cfgOnly.status, 'configured_only');
@@ -1010,60 +751,15 @@ test('07 压缩终态单调保护、已完成去重计数(#34)、Neon Medium M53
   assert.equal(cfgOnly.handoffs.length, 0);
 
   const realOrch = core.extractOrchestratorTelemetry({
-    cascadeModelConfigs: [
-      {
-        modelId: 'gemini-pro-orchestrator-neon',
-        label: 'Orchestrator (Neon)',
-        plannerModel: 'Neon',
-        executorModel: 'Flash'
-      }
-    ],
+    cascadeModelConfigs: [{ modelId: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)', plannerModel: 'Neon', executorModel: 'Flash' }],
     sessionCalls: [
-      {
-        callId: 'p1',
-        orchestratorRole: 'planner',
-        modelLabel: 'Gemini 4 Neon',
-        totalTokens: 3000,
-        durationSec: 4,
-        startedAtMs: 1000,
-        completedAtMs: 5000
-      },
-      {
-        callId: 'p1',
-        orchestratorRole: 'planner',
-        modelLabel: 'Gemini 4 Neon',
-        totalTokens: 3000,
-        durationSec: 4,
-        startedAtMs: 1000,
-        completedAtMs: 5000
-      },
-      {
-        callId: 'e1',
-        orchestratorRole: 'executor',
-        modelLabel: 'Gemini 3.8 Flash',
-        totalTokens: 2000,
-        durationSec: 3,
-        startedAtMs: 4000,
-        completedAtMs: 7000
-      }
+      { callId: 'p1', orchestratorRole: 'planner', modelLabel: 'Gemini 4 Neon', totalTokens: 3000, durationSec: 4, startedAtMs: 1000, completedAtMs: 5000 },
+      { callId: 'p1', orchestratorRole: 'planner', modelLabel: 'Gemini 4 Neon', totalTokens: 3000, durationSec: 4, startedAtMs: 1000, completedAtMs: 5000 },
+      { callId: 'e1', orchestratorRole: 'executor', modelLabel: 'Gemini 3.8 Flash', totalTokens: 2000, durationSec: 3, startedAtMs: 4000, completedAtMs: 7000 }
     ],
     trajectoryEvents: [
-      {
-        eventId: 'h1',
-        fromRole: 'planner',
-        toRole: 'executor',
-        actionLabel: '交由执行跑测试',
-        stepIndex: 2,
-        timestamp: 4000
-      },
-      {
-        eventId: 'h1',
-        fromRole: 'planner',
-        toRole: 'executor',
-        actionLabel: '交由执行跑测试',
-        stepIndex: 2,
-        timestamp: 4000
-      }
+      { eventId: 'h1', fromRole: 'planner', toRole: 'executor', actionLabel: '交由执行跑测试', stepIndex: 2, timestamp: 4000 },
+      { eventId: 'h1', fromRole: 'planner', toRole: 'executor', actionLabel: '交由执行跑测试', stepIndex: 2, timestamp: 4000 }
     ]
   });
   assert.equal(realOrch.status, 'recorded');
@@ -1090,63 +786,31 @@ test('07 账本 #60 备份幂等与 #77 当日删历史后继续累计', async (
     const today = collector.formatLocalDateKey(new Date());
     const isoNow = `${today}T02:00:00.000Z`;
 
-    fs.writeFileSync(
-      path.join(brainA, 'transcript.jsonl'),
-      JSON.stringify({
-        created_at: isoNow,
-        chatModel: {
-          model: 'gemini-4-neon-high',
-          usage: {
-            inputTokens: 1000,
-            cacheReadTokens: 2000,
-            outputTokens: 500,
-            responseId: 'resp-a-1'
-          }
-        }
-      }) + '\n'
-    );
-    const run1 = await collector.collectTokenHistoryAsync({
-      agDir: tmpDir,
-      agCliDir: path.join(tmpDir, 'cli'),
-      force: true
-    });
+    fs.writeFileSync(path.join(brainA, 'transcript.jsonl'), JSON.stringify({
+      created_at: isoNow,
+      chatModel: {
+        model: 'gemini-4-neon-high',
+        usage: { inputTokens: 1000, cacheReadTokens: 2000, outputTokens: 500, responseId: 'resp-a-1' }
+      }
+    }) + '\n');
+    const run1 = await collector.collectTokenHistoryAsync({ agDir: tmpDir, agCliDir: path.join(tmpDir, 'cli'), force: true });
     assert.equal(run1.dailyMap[today].total, 3500);
 
     fs.rmSync(brainA, { recursive: true, force: true });
-    fs.writeFileSync(
-      path.join(brainB, 'transcript.jsonl'),
-      JSON.stringify({
-        created_at: `${today}T03:00:00.000Z`,
-        chatModel: {
-          model: 'gemini-4-neon-high',
-          usage: {
-            inputTokens: 1500,
-            cacheReadTokens: 500,
-            outputTokens: 500,
-            responseId: 'resp-b-1'
-          }
-        }
-      }) + '\n'
-    );
-    const run2 = await collector.collectTokenHistoryAsync({
-      agDir: tmpDir,
-      agCliDir: path.join(tmpDir, 'cli'),
-      force: true
-    });
+    fs.writeFileSync(path.join(brainB, 'transcript.jsonl'), JSON.stringify({
+      created_at: `${today}T03:00:00.000Z`,
+      chatModel: {
+        model: 'gemini-4-neon-high',
+        usage: { inputTokens: 1500, cacheReadTokens: 500, outputTokens: 500, responseId: 'resp-b-1' }
+      }
+    }) + '\n');
+    const run2 = await collector.collectTokenHistoryAsync({ agDir: tmpDir, agCliDir: path.join(tmpDir, 'cli'), force: true });
     assert.equal(run2.dailyMap[today].total, 6000, '当日删除旧会话历史后新增用量必须继续累计');
 
-    const rep1 = collector.repairAndMigrateAccountLedger({
-      ledgerPath,
-      agDir: tmpDir,
-      accountSessions: []
-    });
+    const rep1 = collector.repairAndMigrateAccountLedger({ ledgerPath, agDir: tmpDir, accountSessions: [] });
     assert.equal(rep1.ok, true);
     const baksAfter1 = collector.listLedgerRepairBackups(ledgerPath);
-    const rep2 = collector.repairAndMigrateAccountLedger({
-      ledgerPath,
-      agDir: tmpDir,
-      accountSessions: []
-    });
+    const rep2 = collector.repairAndMigrateAccountLedger({ ledgerPath, agDir: tmpDir, accountSessions: [] });
     assert.equal(rep2.ok, true);
     assert.equal(rep2.changed, false, '重复修复必须幂等');
     const baksAfter2 = collector.listLedgerRepairBackups(ledgerPath);
@@ -1184,31 +848,16 @@ test('PR #132: CLI 会话详情对齐 agy 报告总量 (18,250 报告 / 13,299 �
       timestamp: 2000
     }
   ];
-  const groupedCli = core.groupSessionCallsByTurns([], calls, {
-    cascadeId: cid,
-    sessionSource: 'cli'
-  });
+  const groupedCli = core.groupSessionCallsByTurns([], calls, { cascadeId: cid, sessionSource: 'cli' });
   assert.ok(groupedCli.cliReportedUsage, 'CLI 会话必须输出 cliReportedUsage');
-  assert.equal(
-    groupedCli.cliReportedUsage.totalTokens,
-    18250,
-    'CLI 报告总量 = input + output = 18,250'
-  );
+  assert.equal(groupedCli.cliReportedUsage.totalTokens, 18250, 'CLI 报告总量 = input + output = 18,250');
   assert.equal(groupedCli.cliReportedUsage.cacheReadTokens, 13299, '缓存读取总量 = 13,299');
-  assert.equal(
-    groupedCli.sessionTokenTotals.totalTokens,
-    31549,
-    '总处理量 = 18,250 + 13,299 = 31,549'
-  );
+  assert.equal(groupedCli.sessionTokenTotals.totalTokens, 31549, '总处理量 = 18,250 + 13,299 = 31,549');
 
-  const groupedDesktop = core.groupSessionCallsByTurns(
-    [],
-    calls.map((c) => ({ ...c, source: 'desktop' })),
-    {
-      cascadeId: cid,
-      sessionSource: 'desktop'
-    }
-  );
+  const groupedDesktop = core.groupSessionCallsByTurns([], calls.map(c => ({ ...c, source: 'desktop' })), {
+    cascadeId: cid,
+    sessionSource: 'desktop'
+  });
   assert.equal(groupedDesktop.cliReportedUsage, undefined, '非 CLI 会话不得输出 cliReportedUsage');
 });
 
@@ -1255,13 +904,7 @@ test('PR #134: SSH 远端窗口额度回退至本机宿主 LS 且不应跨端口
               userStatus: {
                 email: 'ssh-user@example.com',
                 cascadeModelConfigData: {
-                  clientModelConfigs: [
-                    {
-                      label: 'Gemini 3.8 Flash',
-                      modelOrAlias: { model: 'gemini-3.8-flash' },
-                      quotaInfo: { remainingFraction: 0.85 }
-                    }
-                  ]
+                  clientModelConfigs: [{ label: 'Gemini 3.8 Flash', modelOrAlias: { model: 'gemini-3.8-flash' }, quotaInfo: { remainingFraction: 0.85 } }]
                 }
               }
             };
@@ -1304,19 +947,11 @@ test('PR #134 Tier 2 + PR #132 端到端采集 + 多实例备份上限 + Issue #
             userStatus: {
               email: 'ssh-tier2@example.com',
               cascadeModelConfigData: {
-                clientModelConfigs: [
-                  {
-                    label: 'Gemini 4 Neon (High)',
-                    modelOrAlias: { model: 'gemini-4-neon-high' },
-                    quotaInfo: { remainingFraction: 0.75 }
-                  }
-                ]
+                clientModelConfigs: [{ label: 'Gemini 4 Neon (High)', modelOrAlias: { model: 'gemini-4-neon-high' }, quotaInfo: { remainingFraction: 0.75 } }]
               }
             }
           },
-          quotaSummaryRes: {
-            response: { groups: [{ groupId: 'gemini-5h', remainingFraction: 0.75 }] }
-          }
+          quotaSummaryRes: { response: { groups: [{ groupId: 'gemini-5h', remainingFraction: 0.75 }] } }
         };
       }
     });
@@ -1329,40 +964,12 @@ test('PR #134 Tier 2 + PR #132 端到端采集 + 多实例备份上限 + Issue #
     const cliCid = '11111111-1111-4111-8111-111111111112';
     const cliLogs = path.join(agCliDir, 'brain', cliCid, '.system_generated', 'logs');
     fs.mkdirSync(cliLogs, { recursive: true });
-    fs.writeFileSync(
-      path.join(cliLogs, 'transcript.jsonl'),
-      [
-        JSON.stringify({
-          type: 'PLANNER_RESPONSE',
-          model: 'gemini-4-neon',
-          created_at: '2026-11-01T08:00:00.000Z',
-          step_index: 1,
-          input_tokens: 15356,
-          output_tokens: 268
-        }),
-        JSON.stringify({
-          type: 'PLANNER_RESPONSE',
-          model: 'gemini-4-neon',
-          created_at: '2026-11-01T08:00:05.000Z',
-          step_index: 2,
-          input_tokens: 2464,
-          output_tokens: 162,
-          cache_read_tokens: 13299
-        })
-      ].join('\n') + '\n'
-    );
-    const cliTimeline = await collector.collectSessionTimelineAsync(cliCid, {
-      agDir,
-      agCliDir,
-      stateDir,
-      wslRoots: []
-    });
-    assert.deepEqual(cliTimeline.cliReportedUsage, {
-      inputTokens: 17820,
-      outputTokens: 430,
-      cacheReadTokens: 13299,
-      totalTokens: 18250
-    });
+    fs.writeFileSync(path.join(cliLogs, 'transcript.jsonl'), [
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon', created_at: '2026-11-01T08:00:00.000Z', step_index: 1, input_tokens: 15356, output_tokens: 268 }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon', created_at: '2026-11-01T08:00:05.000Z', step_index: 2, input_tokens: 2464, output_tokens: 162, cache_read_tokens: 13299 })
+    ].join('\n') + '\n');
+    const cliTimeline = await collector.collectSessionTimelineAsync(cliCid, { agDir, agCliDir, stateDir, wslRoots: [] });
+    assert.deepEqual(cliTimeline.cliReportedUsage, { inputTokens: 17820, outputTokens: 430, cacheReadTokens: 13299, totalTokens: 18250 });
     assert.equal(cliTimeline.sessionTokenTotals.totalTokens, 31549);
 
     const bakDir = path.join(tmpRoot, 'elv101');
@@ -1372,17 +979,10 @@ test('PR #134 Tier 2 + PR #132 端到端采集 + 多实例备份上限 + Issue #
     for (let i = 1; i <= 7; i++) {
       fs.writeFileSync(`${lPath}.bak-pre-elv89-${1700000000000 + i}`, JSON.stringify({ seq: i }));
     }
-    const prune3 = collector.pruneLedgerRepairBackups(lPath, {
-      keep: collector.MAX_LEDGER_REPAIR_BACKUPS
-    });
+    const prune3 = collector.pruneLedgerRepairBackups(lPath, { keep: collector.MAX_LEDGER_REPAIR_BACKUPS });
     assert.equal(prune3.keptCount, 3, '归属纠偏备份必须严格受限于 MAX_LEDGER_REPAIR_BACKUPS=3');
     assert.equal(prune3.removedCount, 4);
-    const upClean = collector.cleanupUpgradeLedgerBackups({
-      ledgerPath: lPath,
-      stateDir: bakDir,
-      keep: 1,
-      force: true
-    });
+    const upClean = collector.cleanupUpgradeLedgerBackups({ ledgerPath: lPath, stateDir: bakDir, keep: 1, force: true });
     assert.equal(upClean.keptCount, 1, '升级清理后仅保留最新 1 份历史备份');
     assert.equal(collector.listLedgerRepairBackups(lPath).length, 1);
 
@@ -1402,63 +1002,36 @@ test('PR #134 Tier 2 + PR #132 端到端采集 + 多实例备份上限 + Issue #
     fs.writeFileSync(modPath, corruptRaw, 'utf8');
     const enhanceMod = require('../lib/meter-enhance');
     if (typeof enhanceMod.saveSavedEnhancePreference === 'function') {
-      const savedOk = enhanceMod.saveSavedEnhancePreference(
-        { promptTier: 4 },
-        { stateDir: modStateDir }
-      );
+      const savedOk = enhanceMod.saveSavedEnhancePreference({ promptTier: 4 }, { stateDir: modStateDir });
       assert.equal(savedOk, false);
     }
-    assert.equal(
-      fs.readFileSync(modPath, 'utf8'),
-      corruptRaw,
-      '配置文件损坏时必须 fail-closed 保留原文件，绝不覆盖'
-    );
+    assert.equal(fs.readFileSync(modPath, 'utf8'), corruptRaw, '配置文件损坏时必须 fail-closed 保留原文件，绝不覆盖');
 
     const settingsDir = path.join(tmpRoot, 'cockpit-settings');
     fs.mkdirSync(settingsDir, { recursive: true });
-    const saveCockpit = collector.savePluginSettings(
-      {
-        sessionCockpitLayout: {
-          presetId: 'cockpit',
-          layoutMode: 'freestyle',
-          modules: [],
-          widgets: [
-            {
-              id: 'overview-kpi',
-              span: 4,
-              visible: true,
-              customHeightPx: 48,
-              freeRect: { x: 0, y: 0, w: 96, h: 48, xRatio: 0, wRatio: 0.2, baseW: 480 }
-            }
-          ]
-        }
-      },
-      settingsDir
-    );
+    const saveCockpit = collector.savePluginSettings({
+      sessionCockpitLayout: {
+        presetId: 'cockpit',
+        layoutMode: 'freestyle',
+        modules: [],
+        widgets: [
+          { id: 'overview-kpi', span: 4, visible: true, customHeightPx: 48, freeRect: { x: 0, y: 0, w: 96, h: 48, xRatio: 0, wRatio: 0.2, baseW: 480 } }
+        ]
+      }
+    }, settingsDir);
     assert.equal(saveCockpit.ok, true);
     const loadedCockpit = collector.getPluginSettings(settingsDir).sessionCockpitLayout;
     assert.equal(loadedCockpit.layoutMode, 'freestyle');
     assert.equal(loadedCockpit.emptyGroup, undefined, '非显式删空不得误标 emptyGroup');
-    const ovCard = loadedCockpit.widgets.find((w) => w.id === 'overview-kpi');
+    const ovCard = loadedCockpit.widgets.find(w => w.id === 'overview-kpi');
     assert.equal(ovCard.customHeightPx, 48, '48px 极紧凑高度必须完整持久化读回');
-    assert.deepEqual(ovCard.freeRect, {
-      x: 0,
-      y: 0,
-      w: 96,
-      h: 48,
-      xRatio: 0,
-      wRatio: 0.2,
-      baseW: 480
-    });
+    assert.deepEqual(ovCard.freeRect, { x: 0, y: 0, w: 96, h: 48, xRatio: 0, wRatio: 0.2, baseW: 480 });
 
     collector.savePluginSettings({ barFontScale: 'large', footerContrast: 'high' }, settingsDir);
     const s117 = collector.getPluginSettings(settingsDir);
     assert.equal(s117.barFontScale, 'large');
     assert.equal(s117.footerContrast, 'high');
-    collector.savePluginSettings(
-      { composerStatusFontSize: 'small', turnFooterHighContrast: false },
-      settingsDir
-    );
+    collector.savePluginSettings({ composerStatusFontSize: 'small', turnFooterHighContrast: false }, settingsDir);
     const s117Legacy = collector.getPluginSettings(settingsDir);
     assert.equal(s117Legacy.barFontScale, 'compact');
     assert.equal(s117Legacy.footerContrast, 'standard');
@@ -1476,24 +1049,21 @@ test('Issue #151: spaced/tiered model names normalize to shared_gemini_main and 
 
   const tracker = tq.createTaskQuotaTracker({ syncWindowMs: 60000 });
   const t0 = 1770000000000;
-  tracker.recordSnapshot(
-    {
-      fetchedAtMs: t0,
-      syncState: 'fresh',
-      source: 'quota_summary_and_configs',
-      accountScopeKey: 'acct-151',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', windowShort: '5h', remainingFraction: 0.9 },
-            { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.8 }
-          ]
-        }
-      ]
-    },
-    { nowMs: t0 }
-  );
+  tracker.recordSnapshot({
+    fetchedAtMs: t0,
+    syncState: 'fresh',
+    source: 'quota_summary_and_configs',
+    accountScopeKey: 'acct-151',
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', windowShort: '5h', remainingFraction: 0.90 },
+          { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.80 }
+        ]
+      }
+    ]
+  }, { nowMs: t0 });
 
   tracker.beginTask({
     taskId: 'neon-turn-1',
@@ -1502,30 +1072,24 @@ test('Issue #151: spaced/tiered model names normalize to shared_gemini_main and 
     modelId: 'Gemini 4 Hydrogen (XHigh)',
     nowMs: t0 + 50
   });
-  const finishRes = tracker.finishTask('neon-turn-1', {
-    taskStatus: 'completed',
-    nowMs: t0 + 1000
-  });
+  const finishRes = tracker.finishTask('neon-turn-1', { taskStatus: 'completed', nowMs: t0 + 1000 });
   assert.equal(finishRes.poolKey, 'shared_gemini_main');
 
-  tracker.recordSnapshot(
-    {
-      fetchedAtMs: t0 + 1500,
-      syncState: 'fresh',
-      source: 'quota_summary_and_configs',
-      accountScopeKey: 'acct-151',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', windowShort: '5h', remainingFraction: 0.85 },
-            { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.78 }
-          ]
-        }
-      ]
-    },
-    { nowMs: t0 + 1500 }
-  );
+  tracker.recordSnapshot({
+    fetchedAtMs: t0 + 1500,
+    syncState: 'fresh',
+    source: 'quota_summary_and_configs',
+    accountScopeKey: 'acct-151',
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', windowShort: '5h', remainingFraction: 0.85 },
+          { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.78 }
+        ]
+      }
+    ]
+  }, { nowMs: t0 + 1500 });
 
   const settled = tracker.getTaskObservation('neon-turn-1', t0 + 1600);
   assert.equal(settled.windows['5h'].status, 'observed');
@@ -1533,51 +1097,24 @@ test('Issue #151: spaced/tiered model names normalize to shared_gemini_main and 
   assert.equal(settled.windows.weekly.status, 'observed');
   assert.equal(settled.windows.weekly.deltaPp, 2);
 
-  const normStart = tq.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: t0,
-      syncState: 'fresh',
-      source: 'quota_summary_and_configs',
-      accountScopeKey: 'acct-151',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.9 },
-            { windowKey: 'weekly', remainingFraction: 0.8 }
-          ]
-        }
-      ]
-    },
-    { nowMs: t0 }
-  );
-  const normEnd = tq.normalizeHostQuotaSnapshot(
-    {
-      fetchedAtMs: t0 + 1500,
-      syncState: 'fresh',
-      source: 'quota_summary_and_configs',
-      accountScopeKey: 'acct-151',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.86 },
-            { windowKey: 'weekly', remainingFraction: 0.79 }
-          ]
-        }
-      ]
-    },
-    { nowMs: t0 + 1500 }
-  );
+  const normStart = tq.normalizeHostQuotaSnapshot({
+    fetchedAtMs: t0,
+    syncState: 'fresh',
+    source: 'quota_summary_and_configs',
+    accountScopeKey: 'acct-151',
+    pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.9 }, { windowKey: 'weekly', remainingFraction: 0.8 }] }]
+  }, { nowMs: t0 });
+  const normEnd = tq.normalizeHostQuotaSnapshot({
+    fetchedAtMs: t0 + 1500,
+    syncState: 'fresh',
+    source: 'quota_summary_and_configs',
+    accountScopeKey: 'acct-151',
+    pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.86 }, { windowKey: 'weekly', remainingFraction: 0.79 }] }]
+  }, { nowMs: t0 + 1500 });
   const mergedObs = tq.evaluateTaskQuotaDelta({
     startSnapshot: normStart,
     endSnapshot: normEnd,
-    taskMeta: {
-      taskId: 'carbon-merged',
-      poolKey: 'shared_gemini_carbon',
-      modelIds: ['MODEL_PLACEHOLDER_M667'],
-      taskStatus: 'completed'
-    },
+    taskMeta: { taskId: 'carbon-merged', poolKey: 'shared_gemini_carbon', modelIds: ['MODEL_PLACEHOLDER_M667'], taskStatus: 'completed' },
     nowMs: t0 + 1500
   });
   assert.equal(mergedObs.windows['5h'].status, 'observed');
@@ -1586,24 +1123,13 @@ test('Issue #151: spaced/tiered model names normalize to shared_gemini_main and 
 
   const trackerRace = tq.createTaskQuotaTracker({ syncWindowMs: 90000 });
   const tStart = 1770001000000;
-  trackerRace.recordSnapshot(
-    {
-      fetchedAtMs: tStart,
-      syncState: 'fresh',
-      source: 'quota_summary_and_configs',
-      accountScopeKey: 'acct-race',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.8 },
-            { windowKey: 'weekly', remainingFraction: 0.65 }
-          ]
-        }
-      ]
-    },
-    { nowMs: tStart }
-  );
+  trackerRace.recordSnapshot({
+    fetchedAtMs: tStart,
+    syncState: 'fresh',
+    source: 'quota_summary_and_configs',
+    accountScopeKey: 'acct-race',
+    pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.80 }, { windowKey: 'weekly', remainingFraction: 0.65 }] }]
+  }, { nowMs: tStart });
   trackerRace.beginTask({
     taskId: 'race-turn-1',
     sessionId: 'sess-race',
@@ -1611,28 +1137,14 @@ test('Issue #151: spaced/tiered model names normalize to shared_gemini_main and 
     modelId: 'Gemini 4 Hydrogen (XHigh)',
     nowMs: tStart + 100
   });
-  trackerRace.recordSnapshot(
-    {
-      fetchedAtMs: tStart + 1200,
-      syncState: 'fresh',
-      source: 'quota_summary_and_configs',
-      accountScopeKey: 'acct-race',
-      pools: [
-        {
-          poolKey: 'shared_gemini_main',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.77 },
-            { windowKey: 'weekly', remainingFraction: 0.64 }
-          ]
-        }
-      ]
-    },
-    { nowMs: tStart + 1200 }
-  );
-  const raceFinished = trackerRace.finishTask('race-turn-1', {
-    taskStatus: 'completed',
-    nowMs: tStart + 1000
-  });
+  trackerRace.recordSnapshot({
+    fetchedAtMs: tStart + 1200,
+    syncState: 'fresh',
+    source: 'quota_summary_and_configs',
+    accountScopeKey: 'acct-race',
+    pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.77 }, { windowKey: 'weekly', remainingFraction: 0.64 }] }]
+  }, { nowMs: tStart + 1200 });
+  const raceFinished = trackerRace.finishTask('race-turn-1', { taskStatus: 'completed', nowMs: tStart + 1000 });
   assert.equal(raceFinished.windows['5h'].status, 'observed');
   assert.equal(raceFinished.windows['5h'].deltaPp, 3);
   assert.equal(raceFinished.windows.weekly.status, 'observed');
@@ -1646,34 +1158,15 @@ test('个人用量分账号：采集端按账本归属产出 dailyByAccount / da
     const writeSess = (id, hour, resp, usage) => {
       const dir = path.join(tmpDir, 'brain', id);
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(
-        path.join(dir, 'transcript.jsonl'),
-        JSON.stringify({
-          created_at: `${today}T${hour}:00:00.000Z`,
-          chatModel: { model: 'gemini-4-neon-high', usage: { ...usage, responseId: resp } }
-        }) + '\n'
-      );
+      fs.writeFileSync(path.join(dir, 'transcript.jsonl'), JSON.stringify({
+        created_at: `${today}T${hour}:00:00.000Z`,
+        chatModel: { model: 'gemini-4-neon-high', usage: { ...usage, responseId: resp } }
+      }) + '\n');
     };
-    writeSess('sess-a', '01', 'resp-acct-a', {
-      inputTokens: 1000,
-      cacheReadTokens: 2000,
-      outputTokens: 500
-    });
-    writeSess('sess-b', '02', 'resp-acct-b', {
-      inputTokens: 1500,
-      cacheReadTokens: 500,
-      outputTokens: 500
-    });
-    writeSess('sess-u', '03', 'resp-acct-u', {
-      inputTokens: 400,
-      cacheReadTokens: 100,
-      outputTokens: 100
-    });
-    await collector.collectTokenHistoryAsync({
-      agDir: tmpDir,
-      agCliDir: path.join(tmpDir, 'cli'),
-      force: true
-    });
+    writeSess('sess-a', '01', 'resp-acct-a', { inputTokens: 1000, cacheReadTokens: 2000, outputTokens: 500 });
+    writeSess('sess-b', '02', 'resp-acct-b', { inputTokens: 1500, cacheReadTokens: 500, outputTokens: 500 });
+    writeSess('sess-u', '03', 'resp-acct-u', { inputTokens: 400, cacheReadTokens: 100, outputTokens: 100 });
+    await collector.collectTokenHistoryAsync({ agDir: tmpDir, agCliDir: path.join(tmpDir, 'cli'), force: true });
 
     const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
     const ledger = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
@@ -1681,50 +1174,25 @@ test('个人用量分账号：采集端按账本归属产出 dailyByAccount / da
     const B = 'acct_bbbbbbbbbbbbbbbb';
     let bound = 0;
     for (const call of Object.values(ledger.calls)) {
-      const tok =
-        Number(call.inputTokens || 0) +
-        Number(call.cacheReadTokens ?? call.cacheTokens ?? 0) +
-        Number(call.outputTokens || 0);
-      if (tok === 3500) {
-        call.accountScopeKey = A;
-        call.accountAttributionConfidence = 'explicit_account_email';
-        bound++;
-      }
-      if (tok === 2500) {
-        call.accountScopeKey = B;
-        call.accountAttributionConfidence = 'explicit_account_email';
-        bound++;
-      }
+      const tok = Number(call.inputTokens || 0) + Number(call.cacheReadTokens ?? call.cacheTokens ?? 0) + Number(call.outputTokens || 0);
+      if (tok === 3500) { call.accountScopeKey = A; call.accountAttributionConfidence = 'explicit_account_email'; bound++; }
+      if (tok === 2500) { call.accountScopeKey = B; call.accountAttributionConfidence = 'explicit_account_email'; bound++; }
     }
     assert.equal(bound, 2, '账本里应能找到两条待绑定调用');
     fs.writeFileSync(ledgerPath, JSON.stringify(ledger));
 
-    const run = await collector.collectTokenHistoryAsync({
-      agDir: tmpDir,
-      agCliDir: path.join(tmpDir, 'cli'),
-      force: true
-    });
+    const run = await collector.collectTokenHistoryAsync({ agDir: tmpDir, agCliDir: path.join(tmpDir, 'cli'), force: true });
     const csi = run.crossSessionInsights || {};
     const byAcct = csi.dailyByAccount || {};
     assert.equal(byAcct[A]?.[today]?.total, 3500);
     assert.equal(byAcct[B]?.[today]?.total, 2500);
     assert.equal(byAcct.unattributed?.[today]?.total, 600);
-    const sumParts =
-      byAcct[A][today].total + byAcct[B][today].total + byAcct.unattributed[today].total;
+    const sumParts = (byAcct[A][today].total + byAcct[B][today].total + byAcct.unattributed[today].total);
     assert.equal(sumParts, run.dailyMap[today].total, '各账号 + 无法归属必须等于全部');
-    assert.equal(
-      byAcct[A][today].input + byAcct[A][today].cache + byAcct[A][today].output,
-      3500,
-      '账号日聚合的输入/缓存/输出之和等于总量'
-    );
+    assert.equal(byAcct[A][today].input + byAcct[A][today].cache + byAcct[A][today].output, 3500, '账号日聚合的输入/缓存/输出之和等于总量');
     assert.equal(csi.dailyByAccountBySource?.desktop?.[A]?.[today]?.total, 3500);
-    assert.equal(
-      csi.dailyByAccountBySource?.cli?.[A],
-      undefined,
-      '桌面来源的账号用量不得出现在 CLI 下'
-    );
-    const archiveOf = (id) =>
-      (csi.sessionArchives || []).find((x) => String(x.cascadeId || '').toLowerCase() === id);
+    assert.equal(csi.dailyByAccountBySource?.cli?.[A], undefined, '桌面来源的账号用量不得出现在 CLI 下');
+    const archiveOf = (id) => (csi.sessionArchives || []).find((x) => String(x.cascadeId || '').toLowerCase() === id);
     assert.deepEqual(archiveOf('sess-a')?.accountScopeKeys, [A], '会话存档带上涉及的归属账号');
     assert.deepEqual(archiveOf('sess-b')?.accountScopeKeys, [B]);
     assert.deepEqual(archiveOf('sess-u')?.accountScopeKeys, ['unattributed']);
@@ -1736,14 +1204,7 @@ test('个人用量分账号：采集端按账本归属产出 dailyByAccount / da
 test('10 reconcileCompactionTerminalState 支持 allowMetricsEnrich 回填实测账单并锁定真实值', () => {
   const pending = core.reconcileCompactionTerminalState(
     { taskKey: 'cp-258', phase: 'compacting', beforeTokens: 463885, startedAtMs: 1000 },
-    {
-      taskKey: 'cp-258',
-      phase: 'completed',
-      afterTokens: null,
-      afterTokensSource: null,
-      checkpointIndexBefore: 10614,
-      checkpointIndexAfter: 10844
-    },
+    { taskKey: 'cp-258', phase: 'completed', afterTokens: null, afterTokensSource: null, checkpointIndexBefore: 10614, checkpointIndexAfter: 10844 },
     5000
   );
   assert.equal(pending.ignored, false);
@@ -1754,13 +1215,7 @@ test('10 reconcileCompactionTerminalState 支持 allowMetricsEnrich 回填实测
 
   const enriched = core.reconcileCompactionTerminalState(
     pending.record,
-    {
-      taskKey: 'cp-258',
-      phase: 'completed',
-      allowMetricsEnrich: true,
-      afterTokens: 101311,
-      afterTokensSource: 'actual'
-    },
+    { taskKey: 'cp-258', phase: 'completed', allowMetricsEnrich: true, afterTokens: 101311, afterTokensSource: 'actual' },
     9500
   );
   assert.equal(enriched.ignored, false);
@@ -1772,13 +1227,7 @@ test('10 reconcileCompactionTerminalState 支持 allowMetricsEnrich 回填实测
 
   const downgrade = core.reconcileCompactionTerminalState(
     enriched.record,
-    {
-      taskKey: 'cp-258',
-      phase: 'completed',
-      allowMetricsEnrich: true,
-      afterTokens: 495833,
-      afterTokensSource: 'host_estimate'
-    },
+    { taskKey: 'cp-258', phase: 'completed', allowMetricsEnrich: true, afterTokens: 495833, afterTokensSource: 'host_estimate' },
     11000
   );
   assert.equal(downgrade.ignored, true);
@@ -1787,13 +1236,7 @@ test('10 reconcileCompactionTerminalState 支持 allowMetricsEnrich 回填实测
 
   const dup = core.reconcileCompactionTerminalState(
     enriched.record,
-    {
-      taskKey: 'cp-258',
-      phase: 'completed',
-      allowMetricsEnrich: true,
-      afterTokens: 101311,
-      afterTokensSource: 'actual'
-    },
+    { taskKey: 'cp-258', phase: 'completed', allowMetricsEnrich: true, afterTokens: 101311, afterTokensSource: 'actual' },
     12000
   );
   assert.equal(dup.ignored, true);
@@ -1803,32 +1246,14 @@ test('10 reconcileCompactionTerminalState 支持 allowMetricsEnrich 回填实测
 test('压缩回填仅修改同一任务的未确认账单，新任务不继承上次的终态', () => {
   const reduce = core.reconcileCompactionTerminalState;
   const first = {
-    phase: 'completed',
-    taskKey: 't1',
-    settledTaskKey: 't1',
-    completedAtMs: 5000,
-    beforeTokens: 1000,
-    afterTokens: null,
-    afterTokensSource: null,
-    checkpointIndexBefore: 100,
-    checkpointIndexAfter: 200,
-    settledCheckpointIndex: 200,
-    baselineGeneratorCount: 10
+    phase: 'completed', taskKey: 't1', settledTaskKey: 't1', completedAtMs: 5000,
+    beforeTokens: 1000, afterTokens: null, afterTokensSource: null,
+    checkpointIndexBefore: 100, checkpointIndexAfter: 200, settledCheckpointIndex: 200, baselineGeneratorCount: 10
   };
-  const bill = {
-    phase: 'completed',
-    taskKey: 't1',
-    allowMetricsEnrich: true,
-    afterTokens: 300,
-    afterTokensSource: 'actual'
-  };
+  const bill = { phase: 'completed', taskKey: 't1', allowMetricsEnrich: true, afterTokens: 300, afterTokensSource: 'actual' };
   assert.equal(reduce(first, { ...bill, taskKey: 't2' }).ignored, true);
   assert.equal(reduce(first, { ...bill, afterTokens: 0 }).ignored, true);
-  const paid = reduce(
-    first,
-    { ...bill, completedAtMs: 9000, settledTaskKey: 'other' },
-    9000
-  ).record;
+  const paid = reduce(first, { ...bill, completedAtMs: 9000, settledTaskKey: 'other' }, 9000).record;
   assert.equal(paid.completedAtMs, 5000);
   assert.equal(paid.settledTaskKey, 't1');
   assert.equal(paid.releasedPct, 70);
@@ -1836,48 +1261,19 @@ test('压缩回填仅修改同一任务的未确认账单，新任务不继承�
   assert.equal(late.ignored, true);
   assert.equal(late.record.afterTokens, 300);
 
-  const next = reduce(
-    paid,
-    { isNewTask: true, taskKey: 't2', phase: 'compacting', checkpointIndexBefore: 200 },
-    10000
-  ).record;
-  for (const key of [
-    'completedAtMs',
-    'settledTaskKey',
-    'settledCheckpointIndex',
-    'checkpointIndexAfter',
-    'baselineGeneratorCount',
-    'beforeTokens',
-    'afterTokens',
-    'afterTokensSource',
-    'releasedTokens',
-    'releasedPct'
-  ]) {
+  const next = reduce(paid, { isNewTask: true, taskKey: 't2', phase: 'compacting', checkpointIndexBefore: 200 }, 10000).record;
+  for (const key of ['completedAtMs', 'settledTaskKey', 'settledCheckpointIndex', 'checkpointIndexAfter', 'baselineGeneratorCount',
+    'beforeTokens', 'afterTokens', 'afterTokensSource', 'releasedTokens', 'releasedPct']) {
     assert.equal(next[key], null, key);
   }
-  const done = reduce(
-    next,
-    { phase: 'completed', afterTokens: 93, afterTokensSource: 'actual' },
-    11000
-  ).record;
+  const done = reduce(next, { phase: 'completed', afterTokens: 93, afterTokensSource: 'actual' }, 11000).record;
   assert.equal(done.settledTaskKey, 't2');
   assert.equal(done.completedAtMs, 11000);
   assert.equal(done.releasedPct, null);
-  const small = reduce(
-    { ...next, beforeTokens: 50 },
-    { phase: 'completed', afterTokens: 93, afterTokensSource: 'actual' }
-  ).record;
+  const small = reduce({ ...next, beforeTokens: 50 }, { phase: 'completed', afterTokens: 93, afterTokensSource: 'actual' }).record;
   assert.equal(small.releasedPct, 0);
-  for (const patch of [
-    { beforeTokens: null },
-    { beforeTokens: -10 },
-    { afterTokens: 0 },
-    { afterTokens: NaN }
-  ]) {
-    const incomplete = reduce(
-      { ...paid, phase: 'compacting' },
-      { ...patch, phase: 'completed' }
-    ).record;
+  for (const patch of [{ beforeTokens: null }, { beforeTokens: -10 }, { afterTokens: 0 }, { afterTokens: NaN }]) {
+    const incomplete = reduce({ ...paid, phase: 'compacting' }, { ...patch, phase: 'completed' }).record;
     assert.equal(incomplete.releasedTokens, null);
     assert.equal(incomplete.releasedPct, null);
   }

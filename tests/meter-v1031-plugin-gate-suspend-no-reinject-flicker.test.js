@@ -27,15 +27,9 @@ function createBrowserVmHarness({ getPluginState } = {}) {
       width: '',
       height: '',
       cssText: '',
-      setProperty(k, v) {
-        map.set(String(k), String(v));
-      },
-      removeProperty(k) {
-        map.delete(String(k));
-      },
-      getPropertyValue(k) {
-        return map.get(String(k)) || '';
-      }
+      setProperty(k, v) { map.set(String(k), String(v)); },
+      removeProperty(k) { map.delete(String(k)); },
+      getPropertyValue(k) { return map.get(String(k)) || ''; }
     };
   }
 
@@ -57,11 +51,7 @@ function createBrowserVmHarness({ getPluginState } = {}) {
       attrMap.set(k, String(v));
     }
     const listeners = new Map();
-    const classSet = new Set(
-      String(className || '')
-        .split(/\s+/)
-        .filter(Boolean)
-    );
+    const classSet = new Set(String(className || '').split(/\s+/).filter(Boolean));
     const node = {
       tagName: String(tagName || 'div').toUpperCase(),
       nodeType: 1,
@@ -80,23 +70,16 @@ function createBrowserVmHarness({ getPluginState } = {}) {
       style: makeStyleObj(),
       dataset: {},
       shadowRoot: null,
-      get id() {
-        return attrMap.get('id') || '';
-      },
+      get id() { return attrMap.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrMap.set('id', s);
         else attrMap.delete('id');
       },
-      get className() {
-        return Array.from(classSet).join(' ');
-      },
+      get className() { return Array.from(classSet).join(' '); },
       set className(v) {
         classSet.clear();
-        for (const token of String(v || '')
-          .split(/\s+/)
-          .filter(Boolean))
-          classSet.add(token);
+        for (const token of String(v || '').split(/\s+/).filter(Boolean)) classSet.add(token);
         if (classSet.size) attrMap.set('class', Array.from(classSet).join(' '));
         else attrMap.delete('class');
       },
@@ -107,45 +90,22 @@ function createBrowserVmHarness({ getPluginState } = {}) {
         remove(...items) {
           for (const it of items) classSet.delete(String(it));
         },
-        contains(it) {
-          return classSet.has(String(it));
-        },
+        contains(it) { return classSet.has(String(it)); },
         toggle(it, force) {
           const key = String(it);
-          if (force === true) {
-            classSet.add(key);
-            return true;
-          }
-          if (force === false) {
-            classSet.delete(key);
-            return false;
-          }
-          if (classSet.has(key)) {
-            classSet.delete(key);
-            return false;
-          }
+          if (force === true) { classSet.add(key); return true; }
+          if (force === false) { classSet.delete(key); return false; }
+          if (classSet.has(key)) { classSet.delete(key); return false; }
           classSet.add(key);
           return true;
         }
       },
-      get firstElementChild() {
-        return this.children[0] || null;
-      },
-      get childNodes() {
-        return this.children;
-      },
-      setAttribute(k, v) {
-        attrMap.set(String(k), String(v));
-      },
-      getAttribute(k) {
-        return attrMap.has(String(k)) ? attrMap.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrMap.has(String(k));
-      },
-      removeAttribute(k) {
-        attrMap.delete(String(k));
-      },
+      get firstElementChild() { return this.children[0] || null; },
+      get childNodes() { return this.children; },
+      setAttribute(k, v) { attrMap.set(String(k), String(v)); },
+      getAttribute(k) { return attrMap.has(String(k)) ? attrMap.get(String(k)) : null; },
+      hasAttribute(k) { return attrMap.has(String(k)); },
+      removeAttribute(k) { attrMap.delete(String(k)); },
       appendChild(child) {
         if (!child || typeof child !== 'object') return child;
         if (child.parentNode && typeof child.parentNode.removeChild === 'function') {
@@ -217,10 +177,7 @@ function createBrowserVmHarness({ getPluginState } = {}) {
         return false;
       },
       matches(sel) {
-        const parts = String(sel || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
         const tagLower = this.tagName.toLowerCase();
         for (const p of parts) {
           if (p === tagLower) return true;
@@ -242,10 +199,10 @@ function createBrowserVmHarness({ getPluginState } = {}) {
         return null;
       },
       querySelector(sel) {
-        return findFirstInTree(this, (n) => n !== this && n.matches(sel));
+        return findFirstInTree(this, n => n !== this && n.matches(sel));
       },
       querySelectorAll(sel) {
-        return findAllInTree(this, (n) => n !== this && n.matches(sel));
+        return findAllInTree(this, n => n !== this && n.matches(sel));
       },
       getBoundingClientRect() {
         return { left: 0, top: 0, width: 120, height: 28, right: 120, bottom: 28 };
@@ -264,12 +221,8 @@ function createBrowserVmHarness({ getPluginState } = {}) {
         const shadowEls = new Map();
         const shadowRoot = {
           _html: '',
-          get innerHTML() {
-            return this._html;
-          },
-          set innerHTML(v) {
-            this._html = String(v || '');
-          },
+          get innerHTML() { return this._html; },
+          set innerHTML(v) { this._html = String(v || ''); },
           getElementById(sid) {
             if (!shadowEls.has(sid)) {
               const created = makeNode('div', { id: sid });
@@ -278,15 +231,9 @@ function createBrowserVmHarness({ getPluginState } = {}) {
             }
             return shadowEls.get(sid);
           },
-          querySelector() {
-            return null;
-          },
-          querySelectorAll() {
-            return [];
-          },
-          appendChild(c) {
-            return c;
-          }
+          querySelector() { return null; },
+          querySelectorAll() { return []; },
+          appendChild(c) { return c; }
         };
         this.shadowRoot = shadowRoot;
         return shadowRoot;
@@ -335,9 +282,9 @@ function createBrowserVmHarness({ getPluginState } = {}) {
     createElementNS: (_ns, tag) => makeNode(tag),
     createDocumentFragment: () => makeNode('#fragment'),
     createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt || ''), remove() {} }),
-    getElementById: (id) => findFirstInTree(htmlEl, (n) => n.id === String(id)),
-    querySelector: (sel) => findFirstInTree(htmlEl, (n) => n.matches(sel)),
-    querySelectorAll: (sel) => findAllInTree(htmlEl, (n) => n.matches(sel)),
+    getElementById: (id) => findFirstInTree(htmlEl, n => n.id === String(id)),
+    querySelector: (sel) => findFirstInTree(htmlEl, n => n.matches(sel)),
+    querySelectorAll: (sel) => findAllInTree(htmlEl, n => n.matches(sel)),
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -352,56 +299,32 @@ function createBrowserVmHarness({ getPluginState } = {}) {
 
   const storageMap = new Map();
   const localStorageObj = {
-    getItem(k) {
-      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
-    },
-    setItem(k, v) {
-      storageMap.set(String(k), String(v));
-    },
-    removeItem(k) {
-      storageMap.delete(String(k));
-    },
-    clear() {
-      storageMap.clear();
-    }
+    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
+    setItem(k, v) { storageMap.set(String(k), String(v)); },
+    removeItem(k) { storageMap.delete(String(k)); },
+    clear() { storageMap.clear(); }
   };
 
   const sandbox = {
     innerWidth: 1280,
     innerHeight: 800,
-    location: {
-      protocol: 'http:',
-      hostname: '127.0.0.1',
-      port: '54321',
-      origin: 'http://127.0.0.1:54321',
-      pathname: '/c/11111111-1111-4111-8111-111111111111',
-      hash: ''
-    },
+    location: { protocol: 'http:', hostname: '127.0.0.1', port: '54321', origin: 'http://127.0.0.1:54321', pathname: '/c/11111111-1111-4111-8111-111111111111', hash: '' },
     navigator: { platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
     document: docObj,
     localStorage: localStorageObj,
     __APP_CONFIG__: { csrfToken: 'test-csrf-token' },
     contextMeterAPI: {
       scan: () => new Promise(() => {}),
-      getPluginState:
-        typeof getPluginState === 'function'
-          ? getPluginState
-          : () =>
-              Promise.resolve({
-                ok: true,
-                pluginName: 'context-viewer',
-                enabled: true,
-                explicit: false
-              })
+      getPluginState: typeof getPluginState === 'function'
+        ? getPluginState
+        : () => Promise.resolve({ ok: true, pluginName: 'context-viewer', enabled: true, explicit: false })
     },
     getComputedStyle() {
       return {
         display: 'block',
         visibility: 'visible',
         position: 'static',
-        getPropertyValue() {
-          return '';
-        }
+        getPropertyValue() { return ''; }
       };
     },
     addEventListener(type, fn) {
@@ -424,13 +347,9 @@ function createBrowserVmHarness({ getPluginState } = {}) {
     WeakMap,
     WeakSet,
     Promise,
-    CustomEvent: function CustomEvent(type, init = {}) {
-      return { type, detail: init.detail };
-    },
+    CustomEvent: function CustomEvent(type, init = {}) { return { type, detail: init.detail }; },
     console: { log() {}, warn() {}, error() {}, debug() {} },
-    setTimeout() {
-      return nextTimerId++;
-    },
+    setTimeout() { return nextTimerId++; },
     clearTimeout() {},
     setInterval(fn, ms) {
       const id = nextTimerId++;
@@ -438,12 +357,10 @@ function createBrowserVmHarness({ getPluginState } = {}) {
       return id;
     },
     clearInterval(id) {
-      const item = intervals.find((x) => x.id === id);
+      const item = intervals.find(x => x.id === id);
       if (item) item.cleared = true;
     },
-    requestAnimationFrame() {
-      return nextTimerId++;
-    },
+    requestAnimationFrame() { return nextTimerId++; },
     cancelAnimationFrame() {},
     fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
   };
@@ -461,9 +378,7 @@ function createBrowserVmHarness({ getPluginState } = {}) {
       return vm.runInContext(String(code), ctx);
     },
     cleanup() {
-      try {
-        sandbox.__AGContextMeter?.dispose?.();
-      } catch {}
+      try { sandbox.__AGContextMeter?.dispose?.(); } catch { }
     }
   };
 }
@@ -511,20 +426,10 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
   try {
     const meterMainSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
     const modInstallerSrc = fs.readFileSync(path.join(ROOT, 'lib', 'modular-installer.js'), 'utf8');
-    const activateMatch = meterMainSrc.match(
-      /app\.on\('activate'[\s\S]{0,420}ensureMeterInjected\([^)]+\)/
-    );
-    const secondInstMatch = meterMainSrc.match(
-      /app\.on\('second-instance'[\s\S]{0,480}ensureMeterInjected\([^)]+\)/
-    );
-    assert.ok(
-      activateMatch && activateMatch[0].includes('force: false'),
-      'app.on(activate) 必须使用 force: false'
-    );
-    assert.ok(
-      secondInstMatch && secondInstMatch[0].includes('force: false'),
-      'app.on(second-instance) 必须使用 force: false'
-    );
+    const activateMatch = meterMainSrc.match(/app\.on\('activate'[\s\S]{0,420}ensureMeterInjected\([^)]+\)/);
+    const secondInstMatch = meterMainSrc.match(/app\.on\('second-instance'[\s\S]{0,480}ensureMeterInjected\([^)]+\)/);
+    assert.ok(activateMatch && activateMatch[0].includes('force: false'), 'app.on(activate) 必须使用 force: false');
+    assert.ok(secondInstMatch && secondInstMatch[0].includes('force: false'), 'app.on(second-instance) 必须使用 force: false');
     assert.ok(
       /ensureMeterInjected\(wins\[0\],\s*\{\s*force:\s*false\b/.test(modInstallerSrc),
       'modular-installer focusHook 必须使用 force: false'
@@ -539,16 +444,13 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
       bootSource.includes('window.__AGContextMeterOfficialPluginState = '),
       'getMeterSource 必须同步注入 window.__AGContextMeterOfficialPluginState'
     );
-    const snapMatch = bootSource.match(
-      /window\.__AGContextMeterOfficialPluginState\s*=\s*(\{[^\n]+\});/
-    );
+    const snapMatch = bootSource.match(/window\.__AGContextMeterOfficialPluginState\s*=\s*(\{[^\n]+\});/);
     assert.ok(snapMatch, '同步注入的官方开关快照必须是合法 JSON 对象');
     const parsedBootSnap = JSON.parse(snapMatch[1]);
     assert.equal(parsedBootSnap.enabled, false, '启动快照中 enabled 必须为 false');
 
     harness = createBrowserVmHarness({
-      getPluginState: async () =>
-        readOfficialPluginEnabledState({ configPath: tmpConfigPath, bypassCache: true })
+      getPluginState: async () => readOfficialPluginEnabledState({ configPath: tmpConfigPath, bypassCache: true })
     });
 
     let probeCount = 0;
@@ -603,11 +505,7 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
     const gateApi = harness.sandbox.__AGContextMeterPluginGate;
     assert.ok(meterApi, '挂起态下 __AGContextMeter 实例必须存活');
     assert.ok(gateApi, '挂起态下 __AGContextMeterPluginGate 必须存活');
-    assert.equal(
-      meterApi.isPluginSuspended(),
-      true,
-      '同步启动后 isPluginSuspended() 必须立即为 true'
-    );
+    assert.equal(meterApi.isPluginSuspended(), true, '同步启动后 isPluginSuspended() 必须立即为 true');
     assert.equal(gateApi.isSuspended(), true, 'pluginToggleGate.isSuspended() 必须立即为 true');
     assert.equal(
       harness.docObj.getElementById('ag-context-meter'),
@@ -619,11 +517,7 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
       undefined,
       '启动快照消费后应清理全局变量，避免污染后续热重载或离线单测'
     );
-    assert.equal(
-      gateApi.getStatus().polling,
-      true,
-      'pluginToggleGate 轮询哨兵必须保持运行以便后续恢复'
-    );
+    assert.equal(gateApi.getStatus().polling, true, 'pluginToggleGate 轮询哨兵必须保持运行以便后续恢复');
 
     assert.equal(meterApi.ensureAlive(), true, '挂起态下 ensureAlive() 必须报告实例健康存活');
     assert.equal(
@@ -634,48 +528,33 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
 
     const probeBaseline = probeCount;
     const emitWin = (name) => {
-      for (const fn of winEvents.get(name) || []) fn();
+      for (const fn of (winEvents.get(name) || [])) fn();
     };
     const emitWc = (name) => {
-      for (const fn of wcEvents.get(name) || []) fn();
+      for (const fn of (wcEvents.get(name) || [])) fn();
     };
 
     for (const evtName of ['focus', 'show', 'restore']) {
       mockWc.__agLastAliveConfirmedAt = 0;
       emitWin(evtName);
-      await new Promise((r) => setImmediate(r));
-      await new Promise((r) => setTimeout(r, 10));
+      await new Promise(r => setImmediate(r));
+      await new Promise(r => setTimeout(r, 10));
     }
     for (const evtName of ['did-navigate-in-page', 'dom-ready', 'did-navigate']) {
       mockWc.__agLastAliveConfirmedAt = 0;
       emitWc(evtName);
-      await new Promise((r) => setImmediate(r));
-      await new Promise((r) => setTimeout(r, 10));
+      await new Promise(r => setImmediate(r));
+      await new Promise(r => setTimeout(r, 10));
     }
     mockWc.__agLastAliveConfirmedAt = 0;
     await ensureMeterInjected(mockWin, { force: false });
     mockWc.__agLastAliveConfirmedAt = 0;
     await ensureMeterInjected(mockWin, { force: false });
 
-    assert.ok(
-      probeCount >= probeBaseline + 8,
-      `应真实执行至少 8 次主进程探活，实际 ${probeCount - probeBaseline}`
-    );
-    assert.equal(
-      probeTrueCount,
-      probeCount - 1,
-      '首次注入前 1 次探活为 false，后续所有挂起态探活必须全部返回 true'
-    );
-    assert.equal(
-      fullInjectCount,
-      1,
-      '挂起态下连续触发全量窗口与路由事件必须 0 次重复执行 runtimeSource 重注'
-    );
-    assert.equal(
-      harness.docObj.getElementById('ag-context-meter'),
-      null,
-      '挂起态全事件后 DOM 依然保持零闪现'
-    );
+    assert.ok(probeCount >= probeBaseline + 8, `应真实执行至少 8 次主进程探活，实际 ${probeCount - probeBaseline}`);
+    assert.equal(probeTrueCount, probeCount - 1, '首次注入前 1 次探活为 false，后续所有挂起态探活必须全部返回 true');
+    assert.equal(fullInjectCount, 1, '挂起态下连续触发全量窗口与路由事件必须 0 次重复执行 runtimeSource 重注');
+    assert.equal(harness.docObj.getElementById('ag-context-meter'), null, '挂起态全事件后 DOM 依然保持零闪现');
 
     await flushDiagnosticLogsForTest();
     const diagPath = path.join(tmpStateDir, 'meter-stage-diagnostics.log');
@@ -690,10 +569,7 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
       token: 'tok-v1031'
     };
     const cdpCheck = await evaluatePageNeedsReinject(
-      {
-        url: 'http://127.0.0.1:54321/',
-        webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/1'
-      },
+      { url: 'http://127.0.0.1:54321/', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/1' },
       {
         expectedVer: meterApi.version,
         expectedPort: 49999,
@@ -704,11 +580,7 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
         probeOwnerHealthFn: async () => true
       }
     );
-    assert.equal(
-      cdpCheck.needsInject,
-      false,
-      'live-host 探活遇到挂起态必须判定 needsInject: false'
-    );
+    assert.equal(cdpCheck.needsInject, false, 'live-host 探活遇到挂起态必须判定 needsInject: false');
     assert.equal(cdpCheck.status, 'owned_by_self', 'live-host 探活遇到挂起态应返回 owned_by_self');
 
     writeOfficialConfig(tmpConfigPath, true);
@@ -718,11 +590,7 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
     assert.equal(pollRes.enabled, true);
     assert.equal(pollRes.suspended, false);
     assert.equal(meterApi.isPluginSuspended(), false, '恢复后 isPluginSuspended() 必须为 false');
-    assert.equal(
-      gateApi.isSuspended(),
-      false,
-      '恢复后 pluginToggleGate.isSuspended() 必须为 false'
-    );
+    assert.equal(gateApi.isSuspended(), false, '恢复后 pluginToggleGate.isSuspended() 必须为 false');
     assert.ok(
       harness.docObj.getElementById('ag-context-meter'),
       '恢复后 #ag-context-meter 必须重新挂载到 DOM 中'
@@ -730,14 +598,10 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
     assert.equal(meterApi.ensureAlive(), true, '恢复后 ensureAlive() 必须为 true');
 
     emitWc('did-finish-load');
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setTimeout(r, 20));
     assert.equal(fullInjectCount, 2, 'did-finish-load 整页刷新应正常执行 1 次 force 注入');
-    assert.equal(
-      harness.sandbox.__AGContextMeter.isPluginSuspended(),
-      false,
-      '刷新后应按最新 enabled:true 处于激活态'
-    );
+    assert.equal(harness.sandbox.__AGContextMeter.isPluginSuspended(), false, '刷新后应按最新 enabled:true 处于激活态');
     assert.ok(
       harness.docObj.getElementById('ag-context-meter'),
       '刷新后 #ag-context-meter 必须挂载在 DOM 中'
@@ -745,30 +609,22 @@ test('v1.0.31 回归：官方 Plugins enabled:false 同步零闪现挂起 + 全�
 
     writeOfficialConfig(tmpConfigPath, false);
     emitWc('did-finish-load');
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise(r => setImmediate(r));
+    await new Promise(r => setTimeout(r, 20));
     assert.equal(fullInjectCount, 3, '第二次 did-finish-load 应执行 force 注入');
-    assert.equal(
-      harness.sandbox.__AGContextMeter.isPluginSuspended(),
-      true,
-      '关闭后整页刷新应立即同步挂起'
-    );
+    assert.equal(harness.sandbox.__AGContextMeter.isPluginSuspended(), true, '关闭后整页刷新应立即同步挂起');
     assert.equal(
       harness.docObj.getElementById('ag-context-meter'),
       null,
       '关闭后整页刷新 DOM 中不得残留 #ag-context-meter'
     );
   } finally {
-    try {
-      harness?.cleanup?.();
-    } catch {}
+    try { harness?.cleanup?.(); } catch { }
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
     if (prevOfficialConfig === undefined) delete process.env.AG_OFFICIAL_CONFIG_PATH;
     else process.env.AG_OFFICIAL_CONFIG_PATH = prevOfficialConfig;
-    try {
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch { }
   }
 });
 
@@ -799,13 +655,8 @@ test('v1.0.31 回归：旧键 context-meter enabled:false 同样首帧零闪现�
   try {
     clearMeterSourceCacheForTest();
     const src = getMeterSource();
-    assert.ok(
-      src.includes('window.__AGContextMeterOfficialPluginState = '),
-      '应注入旧键官方状态快照'
-    );
-    const snap = JSON.parse(
-      src.match(/window\.__AGContextMeterOfficialPluginState\s*=\s*(\{[^\n]+\});/)[1]
-    );
+    assert.ok(src.includes('window.__AGContextMeterOfficialPluginState = '), '应注入旧键官方状态快照');
+    const snap = JSON.parse(src.match(/window\.__AGContextMeterOfficialPluginState\s*=\s*(\{[^\n]+\});/)[1]);
     assert.equal(snap.pluginName, 'context-meter');
     assert.equal(snap.enabled, false);
 
@@ -819,25 +670,15 @@ test('v1.0.31 回归：旧键 context-meter enabled:false 同样首帧零闪现�
     const rawCore = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
     const rawRenderer = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
     harness.evalCode(`${rawCore}\n${rawRenderer}`);
-    assert.equal(
-      harness.sandbox.__AGContextMeter.isPluginSuspended(),
-      false,
-      '未再注入禁用快照时应默认激活'
-    );
-    assert.ok(
-      harness.docObj.getElementById('ag-context-meter'),
-      '未再注入禁用快照时应正常挂载 DOM'
-    );
+    assert.equal(harness.sandbox.__AGContextMeter.isPluginSuspended(), false, '未再注入禁用快照时应默认激活');
+    assert.ok(harness.docObj.getElementById('ag-context-meter'), '未再注入禁用快照时应正常挂载 DOM');
   } finally {
-    try {
-      harness?.cleanup?.();
-    } catch {}
+    try { harness?.cleanup?.(); } catch { }
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
     if (prevOfficialConfig === undefined) delete process.env.AG_OFFICIAL_CONFIG_PATH;
     else process.env.AG_OFFICIAL_CONFIG_PATH = prevOfficialConfig;
-    try {
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch { }
   }
 });
+

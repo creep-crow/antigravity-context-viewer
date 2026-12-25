@@ -48,13 +48,9 @@ function createMockBaseWindow({
     contentView,
     calls,
     isDestroyed: () => isDest,
-    setDestroyed: (v) => {
-      isDest = Boolean(v);
-    },
+    setDestroyed: (v) => { isDest = Boolean(v); },
     isFullScreen: () => isFs,
-    setFullScreen: (v) => {
-      isFs = Boolean(v);
-    },
+    setFullScreen: (v) => { isFs = Boolean(v); },
     isMaximized: () => isMax,
     getBounds: () => ({ ...curBounds }),
     maximize() {
@@ -84,15 +80,11 @@ function createMockBaseWindow({
 test('Issue #266: preload bridge exposes windowDragAction and windowDragMove with exact IPC channels', () => {
   const preloadCode = generateMeterPreloadCode();
   assert.ok(
-    preloadCode.includes(
-      'windowDragAction: (payload) => electron_1.ipcRenderer.invoke("context-meter:window-drag-action", payload)'
-    ),
+    preloadCode.includes('windowDragAction: (payload) => electron_1.ipcRenderer.invoke("context-meter:window-drag-action", payload)'),
     'preload must expose windowDragAction via ipcRenderer.invoke'
   );
   assert.ok(
-    preloadCode.includes(
-      'windowDragMove: (payload) => electron_1.ipcRenderer.send("context-meter:window-drag-move", payload)'
-    ),
+    preloadCode.includes('windowDragMove: (payload) => electron_1.ipcRenderer.send("context-meter:window-drag-move", payload)'),
     'preload must expose windowDragMove via ipcRenderer.send'
   );
   assert.equal(MAIN_CAPABILITIES.windowDrag, true);
@@ -100,12 +92,8 @@ test('Issue #266: preload bridge exposes windowDragAction and windowDragMove wit
   const handleChannels = new Map();
   const onChannels = new Map();
   registerMeterIpcHandlers({
-    handle(ch, fn) {
-      handleChannels.set(ch, fn);
-    },
-    on(ch, fn) {
-      onChannels.set(ch, fn);
-    }
+    handle(ch, fn) { handleChannels.set(ch, fn); },
+    on(ch, fn) { onChannels.set(ch, fn); }
   });
   assert.equal(typeof handleChannels.get('context-meter:window-drag-action'), 'function');
   assert.equal(typeof onChannels.get('context-meter:window-drag-move'), 'function');
@@ -149,11 +137,7 @@ test('Issue #266: resolveTargetWindow recursively locates parent BaseWindow via 
     electron: mockElectron,
     hostUtils: null
   });
-  assert.equal(
-    resolved,
-    baseWin,
-    'must resolve top-level BaseWindow when BrowserWindow.fromWebContents and hostUtils are unavailable'
-  );
+  assert.equal(resolved, baseWin, 'must resolve top-level BaseWindow when BrowserWindow.fromWebContents and hostUtils are unavailable');
 
   baseWin.setDestroyed(true);
   const afterDestroy = resolveTargetWindow(targetSender, {
@@ -169,14 +153,12 @@ test('Issue #266: normal drag locks width/height using main-process screen curso
     id: 11,
     getURL: () => 'http://127.0.0.1:43123/',
     _onceHandlers: new Map(),
-    once(ev, fn) {
-      this._onceHandlers.set(ev, fn);
-    }
+    once(ev, fn) { this._onceHandlers.set(ev, fn); }
   };
   const senderB = {
     id: 22,
     getURL: () => 'http://127.0.0.1:43123/',
-    once() {}
+    once() { }
   };
 
   const winA = createMockBaseWindow({
@@ -230,11 +212,7 @@ test('Issue #266: normal drag locks width/height using main-process screen curso
   assert.equal(ctrl.handleAction(evA, { action: 'start' }).ok, true);
   assert.equal(ctrl.hasSession(senderA), true);
   senderA._onceHandlers.get('destroyed')?.();
-  assert.equal(
-    ctrl.hasSession(senderA),
-    false,
-    'destroyed sender must release drag session automatically'
-  );
+  assert.equal(ctrl.hasSession(senderA), false, 'destroyed sender must release drag session automatically');
 });
 
 test('Issue #266: maximized window ignores <5px jitter, unmaximizes beyond 5px with proportional cursor snap, and supports double-click toggle', () => {
@@ -291,21 +269,11 @@ test('Issue #266: maximized window ignores <5px jitter, unmaximizes beyond 5px w
   assert.equal(win.calls.unmaximize, 2);
 
   win.setFullScreen(true);
-  assert.deepEqual(ctrl.handleAction(ev, { action: 'start' }), {
-    ok: false,
-    reason: 'unavailable'
-  });
-  assert.deepEqual(ctrl.handleAction(ev, { action: 'toggle-maximize' }), {
-    ok: false,
-    reason: 'unavailable'
-  });
+  assert.deepEqual(ctrl.handleAction(ev, { action: 'start' }), { ok: false, reason: 'unavailable' });
+  assert.deepEqual(ctrl.handleAction(ev, { action: 'toggle-maximize' }), { ok: false, reason: 'unavailable' });
 });
 
-function createRendererDragHarness({
-  platform = 'Win32',
-  includeExplicitControlsRect = true,
-  windowWidth = 1280
-} = {}) {
+function createRendererDragHarness({ platform = 'Win32', includeExplicitControlsRect = true, windowWidth = 1280 } = {}) {
   const rendererSource = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
   const winListeners = new Map();
   const docListeners = new Map();
@@ -315,17 +283,14 @@ function createRendererDragHarness({
   const actionCalls = [];
   const moveCalls = [];
 
-  function makeNode(
-    tag,
-    {
-      id = '',
-      className = '',
-      attrs = {},
-      rect = { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 },
-      appRegion = '',
-      parent = null
-    } = {}
-  ) {
+  function makeNode(tag, {
+    id = '',
+    className = '',
+    attrs = {},
+    rect = { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 },
+    appRegion = '',
+    parent = null
+  } = {}) {
     const attrMap = new Map(Object.entries(attrs));
     if (id) attrMap.set('id', id);
     if (className) attrMap.set('class', className);
@@ -335,11 +300,9 @@ function createRendererDragHarness({
       style: {
         display: '',
         opacity: '',
-        setProperty() {},
-        removeProperty() {},
-        getPropertyValue() {
-          return '';
-        }
+        setProperty() { },
+        removeProperty() { },
+        getPropertyValue() { return ''; }
       },
       children: [],
       hidden: false,
@@ -348,18 +311,10 @@ function createRendererDragHarness({
       parentNode: parent,
       _appRegion: appRegion,
       _rect: rect,
-      get id() {
-        return attrMap.get('id') || '';
-      },
-      set id(v) {
-        attrMap.set('id', String(v || ''));
-      },
-      get className() {
-        return attrMap.get('class') || '';
-      },
-      set className(v) {
-        attrMap.set('class', String(v || ''));
-      },
+      get id() { return attrMap.get('id') || ''; },
+      set id(v) { attrMap.set('id', String(v || '')); },
+      get className() { return attrMap.get('class') || ''; },
+      set className(v) { attrMap.set('class', String(v || '')); },
       classList: {
         add(c) {
           const cur = (attrMap.get('class') || '').split(/\s+/).filter(Boolean);
@@ -374,17 +329,11 @@ function createRendererDragHarness({
           return (attrMap.get('class') || '').split(/\s+/).includes(c);
         }
       },
-      addEventListener() {},
-      removeEventListener() {},
-      setAttribute(k, v) {
-        attrMap.set(k, String(v));
-      },
-      getAttribute(k) {
-        return attrMap.has(k) ? attrMap.get(k) : null;
-      },
-      removeAttribute(k) {
-        attrMap.delete(k);
-      },
+      addEventListener() { },
+      removeEventListener() { },
+      setAttribute(k, v) { attrMap.set(k, String(v)); },
+      getAttribute(k) { return attrMap.has(k) ? attrMap.get(k) : null; },
+      removeAttribute(k) { attrMap.delete(k); },
       appendChild(child) {
         if (child) {
           child.parentElement = this;
@@ -393,29 +342,16 @@ function createRendererDragHarness({
         }
         return child;
       },
-      remove() {},
-      replaceChildren() {
-        this.children = [];
-      },
-      querySelectorAll() {
-        return [];
-      },
-      querySelector() {
-        return null;
-      },
-      getBoundingClientRect() {
-        return { ...this._rect };
-      },
+      remove() { },
+      replaceChildren() { this.children = []; },
+      querySelectorAll() { return []; },
+      querySelector() { return null; },
+      getBoundingClientRect() { return { ...this._rect }; },
       matches(selector) {
-        const parts = String(selector || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
         const tagLower = this.tagName.toLowerCase();
         const myId = this.id;
-        const myClasses = String(this.className || '')
-          .split(/\s+/)
-          .filter(Boolean);
+        const myClasses = String(this.className || '').split(/\s+/).filter(Boolean);
         for (const p of parts) {
           if (p === tagLower) return true;
           if (p.startsWith('#') && myId === p.slice(1)) return true;
@@ -425,11 +361,7 @@ function createRendererDragHarness({
           const attrContains = p.match(/^\[([a-zA-Z0-9_-]+)\*="([^"]+)"(?:\s+i)?\]$/);
           if (attrContains) {
             const actual = String(this.getAttribute(attrContains[1]) || '');
-            if (
-              p.includes(' i]')
-                ? actual.toLowerCase().includes(attrContains[2].toLowerCase())
-                : actual.includes(attrContains[2])
-            ) {
+            if (p.includes(' i]') ? actual.toLowerCase().includes(attrContains[2].toLowerCase()) : actual.includes(attrContains[2])) {
               return true;
             }
           }
@@ -485,17 +417,10 @@ function createRendererDragHarness({
   });
   const windowControlsEl = includeExplicitControlsRect
     ? makeNode('div', {
-        attrs: { 'data-testid': 'custom-window-controls' },
-        rect: {
-          left: windowWidth - 138,
-          top: 0,
-          width: 138,
-          height: 36,
-          right: windowWidth,
-          bottom: 36
-        },
-        parent: topbarEl
-      })
+      attrs: { 'data-testid': 'custom-window-controls' },
+      rect: { left: windowWidth - 138, top: 0, width: 138, height: 36, right: windowWidth, bottom: 36 },
+      parent: topbarEl
+    })
     : null;
   const chatBodyEl = makeNode('div', {
     className: 'chat-main-content',
@@ -519,17 +444,13 @@ function createRendererDragHarness({
   const makeShadowEl = () => {
     const el = makeNode('div');
     el.attachShadow = () => ({
-      set innerHTML(_v) {},
+      set innerHTML(_v) { },
       getElementById(id) {
         if (!shadowEls.has(id)) shadowEls.set(id, makeNode('div', { id }));
         return shadowEls.get(id);
       },
-      querySelectorAll() {
-        return [];
-      },
-      querySelector() {
-        return null;
-      }
+      querySelectorAll() { return []; },
+      querySelector() { return null; }
     });
     return el;
   };
@@ -561,7 +482,7 @@ function createRendererDragHarness({
     innerHeight: 800,
     __APP_CONFIG__: { csrfToken: 'test-token' },
     contextMeterAPI: {
-      scan: () => new Promise(() => {}),
+      scan: () => new Promise(() => { }),
       windowDragAction: (payload) => {
         actionCalls.push(payload);
         return Promise.resolve({ ok: true, maximized: false });
@@ -592,12 +513,7 @@ function createRendererDragHarness({
   };
 
   const sandbox = {
-    location: {
-      protocol: 'http:',
-      hostname: '127.0.0.1',
-      pathname: '/c/11111111-1111-1111-1111-111111111111',
-      hash: ''
-    },
+    location: { protocol: 'http:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111', hash: '' },
     navigator: { platform, userAgent: platform === 'MacIntel' ? 'Macintosh' : 'Windows NT 10.0' },
     document: docObj,
     window: winObj,
@@ -606,20 +522,12 @@ function createRendererDragHarness({
     Date,
     Math,
     URL,
-    CustomEvent: function CustomEvent(type, init = {}) {
-      return { type, detail: init.detail };
-    },
-    console: { log() {}, warn() {}, error() {}, debug() {} },
-    setTimeout(fn) {
-      const id = timers.length + 1;
-      timers.push(fn);
-      return id;
-    },
-    clearTimeout() {},
-    setInterval() {
-      return 1;
-    },
-    clearInterval() {},
+    CustomEvent: function CustomEvent(type, init = {}) { return { type, detail: init.detail }; },
+    console: { log() { }, warn() { }, error() { }, debug() { } },
+    setTimeout(fn) { const id = timers.length + 1; timers.push(fn); return id; },
+    clearTimeout() { },
+    setInterval() { return 1; },
+    clearInterval() { },
     requestAnimationFrame(fn) {
       const id = nextRafId++;
       rafQueue.push({ id, fn });
@@ -643,22 +551,18 @@ function createRendererDragHarness({
     for (const item of batch) item.fn();
   };
 
-  const makeMouseEvent = (
-    type,
-    target,
-    {
-      button = 0,
-      buttons = 1,
-      clientX = 400,
-      clientY = 18,
-      screenX = 500,
-      screenY = 118,
-      ctrlKey = false,
-      altKey = false,
-      shiftKey = false,
-      metaKey = false
-    } = {}
-  ) => {
+  const makeMouseEvent = (type, target, {
+    button = 0,
+    buttons = 1,
+    clientX = 400,
+    clientY = 18,
+    screenX = 500,
+    screenY = 118,
+    ctrlKey = false,
+    altKey = false,
+    shiftKey = false,
+    metaKey = false
+  } = {}) => {
     const pathChain = [];
     let cur = target;
     while (cur) {
@@ -707,115 +611,76 @@ function createRendererDragHarness({
 }
 
 test('Issue #266: renderer blank-area guard prevents false triggers on buttons, capsules, no-drag nodes, window controls, 5px resize edges, chat area, and macOS', () => {
-  const h = createRendererDragHarness({
-    platform: 'Win32',
-    includeExplicitControlsRect: true,
-    windowWidth: 1280
-  });
+  const h = createRendererDragHarness({ platform: 'Win32', includeExplicitControlsRect: true, windowWidth: 1280 });
   const meter = h.sandbox.__AGContextMeter;
   assert.ok(meter, 'renderer must mount __AGContextMeter');
   assert.equal(meter.getTopbarDragFallbackStateForTest().enabled, true);
 
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })),
     true,
     'blank topbar spacer at (400, 18) must be draggable'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 320, clientY: 20 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 320, clientY: 20 })),
     true,
     'blank topbar root container must be draggable'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.menuBtnEl, { clientX: 60, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.menuBtnEl, { clientX: 60, clientY: 18 })),
     false,
     'topbar button must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.capsuleInnerEl, { clientX: 540, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.capsuleInnerEl, { clientX: 540, clientY: 18 })),
     false,
     'plugin capsule child must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.noDragChildEl, { clientX: 730, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.noDragChildEl, { clientX: 730, clientY: 18 })),
     false,
     'no-drag computed style child must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 1180, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 1180, clientY: 18 })),
     false,
     'top-right custom-window-controls zone must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 5 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 5 })),
     false,
     'top 5px resize edge must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 4, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 4, clientY: 18 })),
     false,
     'left 5px resize edge must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 1276, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.topbarEl, { clientX: 1276, clientY: 18 })),
     false,
     'right 5px resize edge must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.chatBodyEl, { clientX: 400, clientY: 120 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.chatBodyEl, { clientX: 400, clientY: 120 })),
     false,
     'chat body area must never trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { button: 2, clientX: 400, clientY: 18 })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { button: 2, clientX: 400, clientY: 18 })),
     false,
     'right click must not trigger window drag'
   );
   assert.equal(
-    meter.isSafeTopbarBlankDragEventForTest(
-      h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, {
-        ctrlKey: true,
-        clientX: 400,
-        clientY: 18
-      })
-    ),
+    meter.isSafeTopbarBlankDragEventForTest(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { ctrlKey: true, clientX: 400, clientY: 18 })),
     false,
     'modifier key click must not trigger window drag'
   );
 
-  const hFallback = createRendererDragHarness({
-    platform: 'Win32',
-    includeExplicitControlsRect: false,
-    windowWidth: 1280
-  });
+  const hFallback = createRendererDragHarness({ platform: 'Win32', includeExplicitControlsRect: false, windowWidth: 1280 });
   assert.equal(
     hFallback.sandbox.__AGContextMeter.isSafeTopbarBlankDragEventForTest(
-      hFallback.makeMouseEvent('mousedown', hFallback.nodes.topbarEl, {
-        clientX: 1150,
-        clientY: 18
-      })
+      hFallback.makeMouseEvent('mousedown', hFallback.nodes.topbarEl, { clientX: 1150, clientY: 18 })
     ),
     false,
     'rightmost 140px fallback window-controls reserve must be excluded'
@@ -839,28 +704,15 @@ test('Issue #266: renderer attaches zero idle mousemove listeners and cleans up 
   assert.equal(meter.getTopbarDragFallbackStateForTest().tempListenersBound, false);
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, {
-      clientX: 400,
-      clientY: 18,
-      screenX: 500,
-      screenY: 118
-    })
-  );
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18, screenX: 500, screenY: 118 }));
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, true);
   assert.equal(meter.getTopbarDragFallbackStateForTest().tempListenersBound, true);
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount + 1);
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount + 1);
   assert.equal(h.actionCalls.at(-1)?.action, 'start');
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 1, screenX: 510, screenY: 120 })
-  );
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 1, screenX: 525, screenY: 130 })
-  );
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 1, screenX: 540, screenY: 145 })
-  );
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 1, screenX: 510, screenY: 120 }));
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 1, screenX: 525, screenY: 130 }));
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 1, screenX: 540, screenY: 145 }));
   assert.equal(h.moveCalls.length, 0, 'moves should be coalesced until rAF flushes');
   h.flushRaf();
   assert.equal(h.moveCalls.length, 1);
@@ -870,84 +722,54 @@ test('Issue #266: renderer attaches zero idle mousemove listeners and cleans up 
   h.winObj.dispatchEvent({ type: 'mouseup' });
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
   assert.equal(meter.getTopbarDragFallbackStateForTest().tempListenersBound, false);
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount);
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount);
   assert.equal(h.actionCalls.at(-1)?.action, 'end');
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount + 1);
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount + 1);
   h.winObj.dispatchEvent({ type: 'blur' });
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount);
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount);
   assert.equal(h.actionCalls.at(-1)?.action, 'end');
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount + 1);
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 0, screenX: 600, screenY: 200 })
-  );
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount + 1);
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousemove', h.nodes.blankSpacerEl, { buttons: 0, screenX: 600, screenY: 200 }));
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount);
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount);
   assert.equal(h.actionCalls.at(-1)?.action, 'end');
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('dblclick', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
+  h.winObj.dispatchEvent(h.makeMouseEvent('dblclick', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
   assert.equal(h.actionCalls.at(-1)?.action, 'toggle-maximize');
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount + 1);
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount + 1);
   h.docObj.hidden = true;
   h.docObj.dispatchEvent({ type: 'visibilitychange' });
   h.docObj.hidden = false;
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
   assert.equal(meter.getTopbarDragFallbackStateForTest().tempListenersBound, false);
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount);
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount);
   assert.equal(h.actionCalls.at(-1)?.action, 'end');
 
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount + 1);
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount + 1);
   meter.setPluginGateEnabledForTest?.(false);
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
   assert.equal(meter.getTopbarDragFallbackStateForTest().tempListenersBound, false);
-  assert.equal(h.winListeners.get('mousemove')?.size || 0, baselineMoveCount);
+  assert.equal((h.winListeners.get('mousemove')?.size || 0), baselineMoveCount);
   const callsBeforeSuspendedClick = h.actionCalls.length;
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
-  assert.equal(
-    h.actionCalls.length,
-    callsBeforeSuspendedClick,
-    'suspended plugin must not start topbar drag'
-  );
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
+  assert.equal(h.actionCalls.length, callsBeforeSuspendedClick, 'suspended plugin must not start topbar drag');
 
   meter.setPluginGateEnabledForTest?.(true);
   const moveFnsBeforeDisposeDrag = new Set(h.winListeners.get('mousemove') || []);
-  h.winObj.dispatchEvent(
-    h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 })
-  );
-  const addedDragMoveFns = Array.from(h.winListeners.get('mousemove') || []).filter(
-    (fn) => !moveFnsBeforeDisposeDrag.has(fn)
-  );
-  assert.equal(
-    addedDragMoveFns.length,
-    1,
-    'dragging must attach exactly one temporary topbar mousemove listener'
-  );
+  h.winObj.dispatchEvent(h.makeMouseEvent('mousedown', h.nodes.blankSpacerEl, { clientX: 400, clientY: 18 }));
+  const addedDragMoveFns = Array.from(h.winListeners.get('mousemove') || []).filter((fn) => !moveFnsBeforeDisposeDrag.has(fn));
+  assert.equal(addedDragMoveFns.length, 1, 'dragging must attach exactly one temporary topbar mousemove listener');
   meter.dispose();
   for (const fn of addedDragMoveFns) {
-    assert.equal(
-      Boolean(h.winListeners.get('mousemove')?.has(fn)),
-      false,
-      'dispose must remove temporary topbar mousemove listener'
-    );
+    assert.equal(Boolean(h.winListeners.get('mousemove')?.has(fn)), false, 'dispose must remove temporary topbar mousemove listener');
   }
   assert.equal(meter.getTopbarDragFallbackStateForTest().dragging, false);
   assert.equal(meter.getTopbarDragFallbackStateForTest().tempListenersBound, false);

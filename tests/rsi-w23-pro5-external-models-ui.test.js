@@ -99,9 +99,7 @@ function createStrictInteractiveDom() {
 
   function matchesSelector(node, sel) {
     validateStrictSelector(sel);
-    return String(sel || '')
-      .split(',')
-      .some((part) => matchesSimple(node, part));
+    return String(sel || '').split(',').some((part) => matchesSimple(node, part));
   }
 
   function addMapListener(map, type, fn) {
@@ -148,17 +146,13 @@ function createStrictInteractiveDom() {
       type: '',
       autocomplete: '',
       isConnected: true,
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() {
-        return attrs.get('class') || '';
-      },
+      get className() { return attrs.get('class') || ''; },
       set className(v) {
         const s = String(v || '');
         attrs.set('class', s);
@@ -181,9 +175,7 @@ function createStrictInteractiveDom() {
           attrs.set('class', Array.from(classSet).join(' '));
           return on;
         },
-        contains(item) {
-          return classSet.has(item);
-        }
+        contains(item) { return classSet.has(item); }
       },
       get textContent() {
         if (node.children.length > 0) return node.children.map((ch) => ch.textContent).join('');
@@ -210,12 +202,8 @@ function createStrictInteractiveDom() {
           node.hidden = true;
         }
       },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
       removeAttribute(k) {
         attrs.delete(String(k));
         if (k === 'hidden') node.hidden = false;
@@ -250,9 +238,7 @@ function createStrictInteractiveDom() {
         }
         return false;
       },
-      matches(sel) {
-        return matchesSelector(node, sel);
-      },
+      matches(sel) { return matchesSelector(node, sel); },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -273,9 +259,7 @@ function createStrictInteractiveDom() {
         walk(node);
         return out;
       },
-      querySelector(sel) {
-        return node.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
       addEventListener(type, fn, opts) {
         const useCapture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
         addMapListener(useCapture ? captureListeners : bubbleListeners, type, fn);
@@ -284,12 +268,8 @@ function createStrictInteractiveDom() {
         const useCapture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
         removeMapListener(useCapture ? captureListeners : bubbleListeners, type, fn);
       },
-      _getCaptureListeners(type) {
-        return captureListeners.get(type) || [];
-      },
-      _getBubbleListeners(type) {
-        return bubbleListeners.get(type) || [];
-      },
+      _getCaptureListeners(type) { return captureListeners.get(type) || []; },
+      _getBubbleListeners(type) { return bubbleListeners.get(type) || []; },
       dispatch(type, ev = {}) {
         const ancestors = [];
         let cur = node;
@@ -306,12 +286,8 @@ function createStrictInteractiveDom() {
           defaultPrevented: false,
           _stopped: false,
           _immediateStopped: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-          stopPropagation() {
-            this._stopped = true;
-          },
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this._stopped = true; },
           stopImmediatePropagation() {
             this._stopped = true;
             this._immediateStopped = true;
@@ -323,23 +299,21 @@ function createStrictInteractiveDom() {
         };
 
         for (const item of captureChain) {
-          const list =
-            item === win
-              ? winCaptureListeners.get(type) || []
-              : item === doc
-                ? docCaptureListeners.get(type) || []
-                : item._getCaptureListeners(type);
+          const list = item === win
+            ? (winCaptureListeners.get(type) || [])
+            : item === doc
+              ? (docCaptureListeners.get(type) || [])
+              : item._getCaptureListeners(type);
           invokeListenerList(list, eventObj, item);
           if (eventObj._stopped) return eventObj;
         }
 
         for (const item of bubbleChain) {
-          const list =
-            item === win
-              ? winBubbleListeners.get(type) || []
-              : item === doc
-                ? docBubbleListeners.get(type) || []
-                : item._getBubbleListeners(type);
+          const list = item === win
+            ? (winBubbleListeners.get(type) || [])
+            : item === doc
+              ? (docBubbleListeners.get(type) || [])
+              : item._getBubbleListeners(type);
           invokeListenerList(list, eventObj, item);
           if (eventObj._stopped) return eventObj;
         }
@@ -351,9 +325,7 @@ function createStrictInteractiveDom() {
       focus() {
         if (node.ownerDocument) node.ownerDocument.activeElement = node;
       },
-      getRootNode() {
-        return node.ownerDocument;
-      }
+      getRootNode() { return node.ownerDocument; }
     };
     return node;
   }
@@ -361,12 +333,8 @@ function createStrictInteractiveDom() {
   doc = {
     activeElement: null,
     defaultView: null,
-    createElement(tag) {
-      return createNode(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return createNode(tag, doc);
-    },
+    createElement(tag) { return createNode(tag, doc); },
+    createElementNS(_ns, tag) { return createNode(tag, doc); },
     addEventListener(type, fn, opts) {
       const useCapture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
       addMapListener(useCapture ? docCaptureListeners : docBubbleListeners, type, fn);
@@ -474,13 +442,9 @@ test('R23-09.1A: 打开自定义下拉菜单后按 Escape 仅收起下拉框并�
 
   await ctrl.load(true);
 
-  env.doc.addEventListener(
-    'keydown',
-    (ev) => {
-      if (ev.key === 'Escape') docLateCaptureCloseCount += 1;
-    },
-    true
-  );
+  env.doc.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') docLateCaptureCloseCount += 1;
+  }, true);
 
   const selectWrap = container.querySelector('.ctx-ext-select-wrap');
   const trigger = selectWrap.querySelector('.ctx-ext-select-trigger');
@@ -560,11 +524,7 @@ test('R23-09.1B: IME 组合态 isComposing 或 keyCode 229 按 Escape 不关闭�
   assert.equal(keyCode229Ev.defaultPrevented, false);
   assert.equal(keyCode229Ev._stopped, false);
 
-  const realEscEv = firstOpt.dispatch('keydown', {
-    key: 'Escape',
-    isComposing: false,
-    keyCode: 27
-  });
+  const realEscEv = firstOpt.dispatch('keydown', { key: 'Escape', isComposing: false, keyCode: 27 });
   assert.equal(menu.hidden, true);
   assert.equal(realEscEv.defaultPrevented, true);
   assert.equal(realEscEv._stopped, true);
@@ -586,11 +546,7 @@ test('R23-09.2: 多张未保存新建模型卡使用稳定 _uiKey，删前卡后
         savedPayload = structuredClone(req.save);
         return {
           ok: true,
-          config: {
-            enabled: req.save.enabled,
-            subagentRouting: req.save.subagentRouting,
-            providers: req.save.providers
-          },
+          config: { enabled: req.save.enabled, subagentRouting: req.save.subagentRouting, providers: req.save.providers },
           presets: [],
           prices: {}
         };
@@ -618,11 +574,7 @@ test('R23-09.2: 多张未保存新建模型卡使用稳定 _uiKey，删前卡后
 
   await ctrl.load(true);
 
-  const addModelBtn = container
-    .querySelectorAll('button')
-    .find(
-      (b) => b.textContent.includes('Add Model') || b.textContent.includes('extModels.btn.addModel')
-    );
+  const addModelBtn = container.querySelectorAll('button').find((b) => b.textContent.includes('Add Model') || b.textContent.includes('extModels.btn.addModel'));
   assert.ok(addModelBtn);
 
   addModelBtn.click();
@@ -632,14 +584,8 @@ test('R23-09.2: 多张未保存新建模型卡使用稳定 _uiKey，删前卡后
   const initialCards = container.querySelectorAll('.ctx-ext-model-card');
   assert.equal(initialCards.length, 3);
 
-  const idInputs = initialCards.map((card) =>
-    card
-      .querySelectorAll('input')
-      .find((inp) => String(inp.getAttribute('data-ext-model-input') || '').endsWith(':id'))
-  );
-  const cardKeys = idInputs.map((inp) =>
-    String(inp.getAttribute('data-ext-model-input')).replace(/:id$/, '')
-  );
+  const idInputs = initialCards.map((card) => card.querySelectorAll('input').find((inp) => String(inp.getAttribute('data-ext-model-input') || '').endsWith(':id')));
+  const cardKeys = idInputs.map((inp) => String(inp.getAttribute('data-ext-model-input')).replace(/:id$/, ''));
   assert.equal(new Set(cardKeys).size, 3);
   assert.ok(cardKeys.every((k) => /:u\d+$/.test(k)));
 
@@ -657,19 +603,10 @@ test('R23-09.2: 多张未保存新建模型卡使用稳定 _uiKey，删前卡后
   betaPricing.open = true;
   betaPricing.dispatch('toggle');
 
-  assert.equal(
-    initialCards[0].querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'),
-    'false'
-  );
-  assert.equal(
-    initialCards[1].querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'),
-    'true'
-  );
+  assert.equal(initialCards[0].querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'), 'false');
+  assert.equal(initialCards[1].querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'), 'true');
   assert.equal(initialCards[1].querySelector('.ctx-ext-pricing-details').open, true);
-  assert.equal(
-    initialCards[2].querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'),
-    'false'
-  );
+  assert.equal(initialCards[2].querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'), 'false');
 
   initialCards[0].querySelector('[data-action="quick-remove-model"]').click();
 
@@ -681,22 +618,14 @@ test('R23-09.2: 多张未保存新建模型卡使用稳定 _uiKey，删前卡后
   assert.equal(remainingBetaCard.getAttribute('data-ext-model-id'), 'draft-beta');
   assert.equal(remainingGammaCard.getAttribute('data-ext-model-id'), 'draft-gamma');
 
-  assert.equal(
-    remainingBetaCard.querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'),
-    'true'
-  );
+  assert.equal(remainingBetaCard.querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'), 'true');
   assert.equal(remainingBetaCard.querySelector('.ctx-ext-model-drawer').hidden, false);
   assert.equal(remainingBetaCard.querySelector('.ctx-ext-pricing-details').open, true);
-  const betaIdInputAfter = remainingBetaCard
-    .querySelectorAll('input')
-    .find((inp) => String(inp.getAttribute('data-ext-model-input') || '').endsWith(':id'));
+  const betaIdInputAfter = remainingBetaCard.querySelectorAll('input').find((inp) => String(inp.getAttribute('data-ext-model-input') || '').endsWith(':id'));
   assert.equal(betaIdInputAfter.value, 'draft-beta');
   assert.equal(betaIdInputAfter.getAttribute('data-ext-model-input'), `${cardKeys[1]}:id`);
 
-  assert.equal(
-    remainingGammaCard.querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'),
-    'false'
-  );
+  assert.equal(remainingGammaCard.querySelector('.ctx-ext-model-head').getAttribute('aria-expanded'), 'false');
   assert.equal(remainingGammaCard.querySelector('.ctx-ext-model-drawer').hidden, true);
 
   await ctrl.save();
@@ -747,20 +676,15 @@ test('R23-09.3: 自定义服务商标识含双引号与反斜杠时 syncProvider
 
   await ctrl.load(true);
 
-  const findTrickyPill = () =>
-    container
-      .querySelectorAll('[data-provider-tab]')
-      .find((el) => el.getAttribute('data-provider-tab') === trickyProviderId);
+  const findTrickyPill = () => container
+    .querySelectorAll('[data-provider-tab]')
+    .find((el) => el.getAttribute('data-provider-tab') === trickyProviderId);
 
   const pillBefore = findTrickyPill();
   assert.ok(pillBefore);
   assert.equal(pillBefore.querySelector('.ctx-ext-provider-count')?.textContent, '1');
 
-  const addModelBtn = container
-    .querySelectorAll('button')
-    .find(
-      (b) => b.textContent.includes('Add Model') || b.textContent.includes('extModels.btn.addModel')
-    );
+  const addModelBtn = container.querySelectorAll('button').find((b) => b.textContent.includes('Add Model') || b.textContent.includes('extModels.btn.addModel'));
   assert.ok(addModelBtn);
   assert.doesNotThrow(() => addModelBtn.click());
   assert.equal(findTrickyPill().querySelector('.ctx-ext-provider-count')?.textContent, '2');

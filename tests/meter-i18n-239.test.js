@@ -46,16 +46,12 @@ function makeDomNode(tag, opts = {}) {
       return this.childNodes.map((n) => (n.nodeType === 3 ? n.nodeValue : n.textContent)).join('');
     },
     closest(selList) {
-      const sels = String(selList || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const sels = String(selList || '').split(',').map((s) => s.trim()).filter(Boolean);
       let cur = this;
       while (cur && cur.nodeType === 1) {
         for (const s of sels) {
           if (s.startsWith('#') && cur.id === s.slice(1)) return cur;
-          if (s.startsWith('.') && (cur.className || '').split(/\s+/).includes(s.slice(1)))
-            return cur;
+          if (s.startsWith('.') && (cur.className || '').split(/\s+/).includes(s.slice(1))) return cur;
           const mPref = s.match(/^\[([^=\]]+)\^="([^"]*)"\]$/);
           if (mPref) {
             const v = cur.getAttribute(mPref[1]);
@@ -101,9 +97,7 @@ function makeText(val) {
     parentNode: null,
     previousSibling: null,
     nextSibling: null,
-    get textContent() {
-      return this.nodeValue;
-    }
+    get textContent() { return this.nodeValue; }
   };
 }
 
@@ -114,22 +108,13 @@ test('2.39 汉化 1: 上游 v2.39.0 增量合并、保留定制与 2.38 词条�
 
   const rootRtRaw = fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'i18n-runtime.js'), 'utf8');
   const srcRtRaw = fs.readFileSync(path.join(ROOT_DIR, 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
-  assert.equal(
-    rootRtRaw,
-    srcRtRaw,
-    'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须逐字节一致'
-  );
+  assert.equal(rootRtRaw, srcRtRaw, 'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须逐字节一致');
 
   const dict = JSON.parse(rootDictRaw);
   assert.equal(dict.meta.upstreamReleaseVersion, '2.39.0');
   assert.equal(dict.meta.license, 'MIT');
-  assert.ok(
-    Array.isArray(dict.meta.copyright) && dict.meta.copyright.some((c) => c.includes('aabbWei'))
-  );
-  assert.ok(
-    Object.keys(dict.exact).length >= 8000,
-    '增量合并后应同时保留原词条与合入 2.39.0 新增词条'
-  );
+  assert.ok(Array.isArray(dict.meta.copyright) && dict.meta.copyright.some((c) => c.includes('aabbWei')));
+  assert.ok(Object.keys(dict.exact).length >= 8000, '增量合并后应同时保留原词条与合入 2.39.0 新增词条');
 
   const engine = createI18nEngine(dict);
   assert.equal(engine.translate('Fork in Current Folder'), '在当前文件夹中派生');
@@ -170,10 +155,7 @@ test('2.39 汉化 2: fastpick 搜索高亮、文件名、CSS 变量、会话标�
     window: null,
     document: fakeDoc,
     NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
-    MutationObserver: class {
-      observe() {}
-      disconnect() {}
-    },
+    MutationObserver: class { observe() {} disconnect() {} },
     setTimeout: () => 0,
     clearTimeout: () => {},
     console
@@ -185,34 +167,17 @@ test('2.39 汉化 2: fastpick 搜索高亮、文件名、CSS 变量、会话标�
   vm.runInNewContext(rtSrc, sb);
 
   const fpRoot = appendChild(body, makeDomNode('div', { attrs: { 'data-testid': 'fastpick' } }));
-  const fpConvItem = appendChild(
-    fpRoot,
-    makeDomNode('div', {
-      attrs: { 'data-testid': 'fastpick-item-afedfbcd-ca86-4126-9e0d-4c02203edf77' }
-    })
-  );
-  appendChild(
-    fpConvItem,
-    makeDomNode('span', { attrs: { 'data-testid': 'palette-conversation-icon' } })
-  );
+  const fpConvItem = appendChild(fpRoot, makeDomNode('div', { attrs: { 'data-testid': 'fastpick-item-afedfbcd-ca86-4126-9e0d-4c02203edf77' } }));
+  appendChild(fpConvItem, makeDomNode('span', { attrs: { 'data-testid': 'palette-conversation-icon' } }));
   const fpSnippet = appendChild(fpConvItem, makeDomNode('div'));
   appendChild(fpSnippet, makeText('context-'));
-  const hlFile = appendChild(
-    fpSnippet,
-    makeDomNode('span', { attrs: { 'data-testid': 'fuzzy-match-highlight' } })
-  );
+  const hlFile = appendChild(fpSnippet, makeDomNode('span', { attrs: { 'data-testid': 'fuzzy-match-highlight' } }));
   appendChild(hlFile, makeText('settings'));
   appendChild(fpSnippet, makeText('-ui.js & --ag-'));
-  const hlCss = appendChild(
-    fpSnippet,
-    makeDomNode('span', { attrs: { 'data-testid': 'fuzzy-match-highlight' } })
-  );
+  const hlCss = appendChild(fpSnippet, makeDomNode('span', { attrs: { 'data-testid': 'fuzzy-match-highlight' } }));
   appendChild(hlCss, makeText('settings'));
   appendChild(fpSnippet, makeText('-angle & '));
-  const hlIdent = appendChild(
-    fpSnippet,
-    makeDomNode('span', { attrs: { 'data-testid': 'fuzzy-match-highlight' } })
-  );
+  const hlIdent = appendChild(fpSnippet, makeDomNode('span', { attrs: { 'data-testid': 'fuzzy-match-highlight' } }));
   appendChild(hlIdent, makeText('settings'));
   appendChild(fpSnippet, makeText('Res'));
 
@@ -222,49 +187,26 @@ test('2.39 汉化 2: fastpick 搜索高亮、文件名、CSS 变量、会话标�
   appendChild(inlineSeg, makeText('settings'));
   appendChild(inlineHolder, makeText('-angle'));
 
-  const grpHeader = appendChild(
-    body,
-    makeDomNode('div', { attrs: { 'data-testid': 'conversation-group-header' } })
-  );
+  const grpHeader = appendChild(body, makeDomNode('div', { attrs: { 'data-testid': 'conversation-group-header' } }));
   appendChild(grpHeader, makeText('Settings'));
-  const branchOpt = appendChild(
-    body,
-    makeDomNode('div', { attrs: { 'data-testid': 'branch-option' } })
-  );
+  const branchOpt = appendChild(body, makeDomNode('div', { attrs: { 'data-testid': 'branch-option' } }));
   appendChild(branchOpt, makeText('Settings'));
-  const termCwd = appendChild(
-    body,
-    makeDomNode('div', { attrs: { 'data-testid': 'terminal-cwd-1' } })
-  );
+  const termCwd = appendChild(body, makeDomNode('div', { attrs: { 'data-testid': 'terminal-cwd-1' } }));
   appendChild(termCwd, makeText('Settings'));
 
-  const pluginBox = appendChild(
-    body,
-    makeDomNode('div', { id: 'ag-context-meter', attrs: { 'data-ag-plugin-i18n': 'true' } })
-  );
+  const pluginBox = appendChild(body, makeDomNode('div', { id: 'ag-context-meter', attrs: { 'data-ag-plugin-i18n': 'true' } }));
   const pluginLabel = appendChild(pluginBox, makeDomNode('span'));
   appendChild(pluginLabel, makeText('Settings'));
 
-  const hostBtn = appendChild(
-    body,
-    makeDomNode('button', { attrs: { 'data-testid': 'permissions-preset-option-default' } })
-  );
+  const hostBtn = appendChild(body, makeDomNode('button', { attrs: { 'data-testid': 'permissions-preset-option-default' } }));
   appendChild(hostBtn, makeText('Request Review'));
   const hostLimit = appendChild(body, makeDomNode('div'));
   appendChild(hostLimit, makeText('5-hour usage limit reached'));
 
   sb.__AGY_RUN_FULL_SCAN__();
 
-  assert.equal(
-    fpSnippet.textContent,
-    'context-settings-ui.js & --ag-settings-angle & settingsRes',
-    'fastpick 搜索高亮文件名与代码变量绝不可被翻成中文'
-  );
-  assert.equal(
-    inlineHolder.textContent,
-    '--ag-settings-angle',
-    '内联 CSS 变量切片绝不可被翻成中文'
-  );
+  assert.equal(fpSnippet.textContent, 'context-settings-ui.js & --ag-settings-angle & settingsRes', 'fastpick 搜索高亮文件名与代码变量绝不可被翻成中文');
+  assert.equal(inlineHolder.textContent, '--ag-settings-angle', '内联 CSS 变量切片绝不可被翻成中文');
   assert.equal(grpHeader.textContent, 'Settings', '自定义分组名不可被翻译');
   assert.equal(branchOpt.textContent, 'Settings', 'Git 分支名不可被翻译');
   assert.equal(termCwd.textContent, 'Settings', '终端工作目录不可被翻译');

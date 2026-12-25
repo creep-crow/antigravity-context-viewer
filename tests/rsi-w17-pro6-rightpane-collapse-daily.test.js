@@ -10,32 +10,14 @@ const WorkSteps = require('../src/renderer/work-steps-translator');
 
 const at = (y, mo, d, h, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime();
 
-function createMiniRightPaneDom(
-  href = 'https://antigravity.local/c/left-sess+right-sess?focused=right-sess'
-) {
+function createMiniRightPaneDom(href = 'https://antigravity.local/c/left-sess+right-sess?focused=right-sess') {
   class MiniClassList {
-    constructor() {
-      this._set = new Set();
-    }
-    _load(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
-    }
-    add(...xs) {
-      xs.forEach((x) => x && this._set.add(x));
-    }
-    remove(...xs) {
-      xs.forEach((x) => this._set.delete(x));
-    }
-    contains(x) {
-      return this._set.has(x);
-    }
-    toString() {
-      return Array.from(this._set).join(' ');
-    }
+    constructor() { this._set = new Set(); }
+    _load(str) { this._set = new Set(String(str || '').split(/\s+/).filter(Boolean)); }
+    add(...xs) { xs.forEach(x => x && this._set.add(x)); }
+    remove(...xs) { xs.forEach(x => this._set.delete(x)); }
+    contains(x) { return this._set.has(x); }
+    toString() { return Array.from(this._set).join(' '); }
   }
   function matchSingle(el, sel) {
     sel = sel.trim();
@@ -62,9 +44,7 @@ function createMiniRightPaneDom(
     return matchedAny;
   }
   function matches(el, selector) {
-    return String(selector)
-      .split(',')
-      .some((p) => matchSingle(el, p));
+    return String(selector).split(',').some(p => matchSingle(el, p));
   }
   class MiniEl {
     constructor(tag, doc) {
@@ -92,21 +72,13 @@ function createMiniRightPaneDom(
       }
       return false;
     }
-    get id() {
-      return this._attrs.get('id') || '';
-    }
-    set id(v) {
-      this._attrs.set('id', String(v));
-    }
-    get className() {
-      return this.classList.toString();
-    }
-    set className(v) {
-      this.classList._load(v);
-    }
+    get id() { return this._attrs.get('id') || ''; }
+    set id(v) { this._attrs.set('id', String(v)); }
+    get className() { return this.classList.toString(); }
+    set className(v) { this.classList._load(v); }
     get textContent() {
       if (this.children.length === 0) return this._text;
-      return this._text + this.children.map((c) => c.textContent).join('');
+      return this._text + this.children.map(c => c.textContent).join('');
     }
     set textContent(v) {
       this._text = String(v ?? '');
@@ -124,9 +96,7 @@ function createMiniRightPaneDom(
       if (k === 'class') return this.className;
       return this._attrs.has(k) ? this._attrs.get(k) : null;
     }
-    removeAttribute(k) {
-      this._attrs.delete(k);
-    }
+    removeAttribute(k) { this._attrs.delete(k); }
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -179,31 +149,17 @@ function createMiniRightPaneDom(
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
-    getBoundingClientRect() {
-      return this._rect;
-    }
-    getClientRects() {
-      return this.hidden ? [] : [this._rect];
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    getBoundingClientRect() { return this._rect; }
+    getClientRects() { return this.hidden ? [] : [this._rect]; }
   }
   const win = { location: { href } };
   const doc = {
     defaultView: win,
-    createElement(tag) {
-      return new MiniEl(tag, doc);
-    },
-    querySelectorAll(sel) {
-      return doc.root.querySelectorAll(sel);
-    },
-    querySelector(sel) {
-      return doc.root.querySelector(sel);
-    },
-    getElementById(id) {
-      return doc.root.querySelector(`#${id}`);
-    }
+    createElement(tag) { return new MiniEl(tag, doc); },
+    querySelectorAll(sel) { return doc.root.querySelectorAll(sel); },
+    querySelector(sel) { return doc.root.querySelector(sel); },
+    getElementById(id) { return doc.root.querySelector(`#${id}`); }
   };
   doc.root = new MiniEl('html', doc);
   doc.head = new MiniEl('head', doc);
@@ -237,21 +193,15 @@ function createCodeCollapseMockDom() {
       get nextSibling() {
         if (!this.parentNode) return null;
         const idx = this.parentNode.children.indexOf(this);
-        return idx >= 0 && idx + 1 < this.parentNode.children.length
-          ? this.parentNode.children[idx + 1]
-          : null;
+        return idx >= 0 && idx + 1 < this.parentNode.children.length ? this.parentNode.children[idx + 1] : null;
       },
       setAttribute(k, v) {
         attrs.set(String(k), String(v));
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(ch) {
         if (ch.parentNode) ch.parentNode.removeChild(ch);
         ch.parentNode = this;
@@ -286,23 +236,18 @@ function createCodeCollapseMockDom() {
       addEventListener() {},
       removeEventListener() {},
       matches(sel) {
-        return String(sel)
-          .split(',')
-          .some((part) => {
-            const p = part.trim();
-            if (!p) return false;
-            if (p.startsWith('#')) return this.id === p.slice(1);
-            if (p.startsWith('.'))
-              return String(this.className || '')
-                .split(/\s+/)
-                .includes(p.slice(1));
-            const am = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
-            if (am) {
-              const val = this.getAttribute(am[1]);
-              return am[2] === undefined ? val !== null : val === am[2];
-            }
-            return this.tagName === p.toUpperCase();
-          });
+        return String(sel).split(',').some((part) => {
+          const p = part.trim();
+          if (!p) return false;
+          if (p.startsWith('#')) return this.id === p.slice(1);
+          if (p.startsWith('.')) return String(this.className || '').split(/\s+/).includes(p.slice(1));
+          const am = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+          if (am) {
+            const val = this.getAttribute(am[1]);
+            return am[2] === undefined ? val !== null : val === am[2];
+          }
+          return this.tagName === p.toUpperCase();
+        });
       },
       closest(sel) {
         let cur = this;
@@ -312,19 +257,15 @@ function createCodeCollapseMockDom() {
         }
         return null;
       },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
           for (const c of n.children) {
             if (sel === 'button[data-ag-cc-action="toggle"]') {
-              if (c.tagName === 'BUTTON' && c.getAttribute('data-ag-cc-action') === 'toggle')
-                out.push(c);
+              if (c.tagName === 'BUTTON' && c.getAttribute('data-ag-cc-action') === 'toggle') out.push(c);
             } else if (sel === 'button[data-ag-cc-action="copy"]') {
-              if (c.tagName === 'BUTTON' && c.getAttribute('data-ag-cc-action') === 'copy')
-                out.push(c);
+              if (c.tagName === 'BUTTON' && c.getAttribute('data-ag-cc-action') === 'copy') out.push(c);
             } else if (c.matches(sel)) {
               out.push(c);
             }
@@ -343,18 +284,10 @@ function createCodeCollapseMockDom() {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return createEl(tag, doc);
-    },
-    getElementById(id) {
-      return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
-    },
-    querySelector(sel) {
-      return doc.body.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.body.querySelectorAll(sel);
-    },
+    createElement(tag) { return createEl(tag, doc); },
+    getElementById(id) { return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`); },
+    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -404,15 +337,9 @@ function createWorkStepsMockDom() {
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
       appendChild(ch) {
         ch.parentElement = this;
         ch.parentNode = this;
@@ -421,21 +348,12 @@ function createWorkStepsMockDom() {
         return ch;
       },
       closest(sel) {
-        const parts = String(sel)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const parts = String(sel).split(',').map(s => s.trim()).filter(Boolean);
         let cur = this;
         while (cur) {
           for (const p of parts) {
             if (p.startsWith('#') && cur.id === p.slice(1)) return cur;
-            if (
-              p.startsWith('.') &&
-              String(cur.className || '')
-                .split(/\s+/)
-                .includes(p.slice(1))
-            )
-              return cur;
+            if (p.startsWith('.') && String(cur.className || '').split(/\s+/).includes(p.slice(1))) return cur;
             const am = p.match(/^\[([^=\]]+)(?:="([^"]*)")?(?:\s+i)?\]$/);
             if (am) {
               const val = cur.getAttribute(am[1]);
@@ -455,12 +373,8 @@ function createWorkStepsMockDom() {
     visibilityState: 'visible',
     body: null,
     documentElement: null,
-    createElement(tag) {
-      return makeNode(1, tag, doc);
-    },
-    createTextNode(val) {
-      return makeNode(3, val, doc);
-    },
+    createElement(tag) { return makeNode(1, tag, doc); },
+    createTextNode(val) { return makeNode(3, val, doc); },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -541,8 +455,8 @@ test('R17-12: 空池、无权限与重复时间戳快照绝不污染 day.samples
     pools: {
       shared_gemini_main: {
         buckets: {
-          '5h': { remainingFraction: 0.8, resetAtMs: at(2026, 12, 24, 15, 0) },
-          weekly: { remainingFraction: 0.7, resetAtMs: at(2026, 12, 30, 0, 0) }
+          '5h': { remainingFraction: 0.80, resetAtMs: at(2026, 12, 24, 15, 0) },
+          weekly: { remainingFraction: 0.70, resetAtMs: at(2026, 12, 30, 0, 0) }
         }
       }
     }
@@ -556,8 +470,8 @@ test('R17-12: 空池、无权限与重复时间戳快照绝不污染 day.samples
     pools: {
       shared_gemini_main: {
         buckets: {
-          '5h': { remainingFraction: 0.8, resetAtMs: at(2026, 12, 24, 15, 0) },
-          weekly: { remainingFraction: 0.7, resetAtMs: at(2026, 12, 30, 0, 0) }
+          '5h': { remainingFraction: 0.80, resetAtMs: at(2026, 12, 24, 15, 0) },
+          weekly: { remainingFraction: 0.70, resetAtMs: at(2026, 12, 30, 0, 0) }
         }
       }
     }
@@ -572,7 +486,7 @@ test('R17-12: 空池、无权限与重复时间戳快照绝不污染 day.samples
       shared_gemini_main: {
         buckets: {
           '5h': { remainingFraction: 0.75, resetAtMs: at(2026, 12, 24, 15, 0) },
-          weekly: { remainingFraction: 0.7, resetAtMs: at(2026, 12, 30, 0, 0) }
+          weekly: { remainingFraction: 0.70, resetAtMs: at(2026, 12, 30, 0, 0) }
         }
       }
     }
@@ -599,28 +513,13 @@ test('R17-12: 空池、无权限与重复时间戳快照绝不污染 day.samples
 
 test('R17-12: sumSparseBucketsUpTo 兼容 23h/24h/25h 夏令时切换日跨度，pruneOldDays 按日历日裁剪', () => {
   const buckets25h = { 60: 100, 1440: 250, 1470: 300 };
-  const sumAt24h30m = DailyCompare.sumSparseBucketsUpTo(
-    buckets25h,
-    24.5 * 3600000,
-    1,
-    25 * 3600000
-  );
+  const sumAt24h30m = DailyCompare.sumSparseBucketsUpTo(buckets25h, 24.5 * 3600000, 1, 25 * 3600000);
   assert.equal(sumAt24h30m, 350);
-  const sumAt25hEnd = DailyCompare.sumSparseBucketsUpTo(
-    buckets25h,
-    25 * 3600000 - 500,
-    1,
-    25 * 3600000
-  );
+  const sumAt25hEnd = DailyCompare.sumSparseBucketsUpTo(buckets25h, 25 * 3600000 - 500, 1, 25 * 3600000);
   assert.equal(sumAt25hEnd, 650);
 
   const buckets23h = { 10: 50, 1379: 80 };
-  const sumAt23hLastSec = DailyCompare.sumSparseBucketsUpTo(
-    buckets23h,
-    23 * 3600000 - 500,
-    1,
-    23 * 3600000
-  );
+  const sumAt23hLastSec = DailyCompare.sumSparseBucketsUpTo(buckets23h, 23 * 3600000 - 500, 1, 23 * 3600000);
   assert.equal(sumAt23hLastSec, 130);
 
   const s = DailyCompare.createEmptyState();
@@ -688,9 +587,7 @@ test('R17-11: right-pane-session 同显式 callId 原地合并消除 stepIndex:n
   assert.equal(detail.latestLinkability.linkable, true);
   assert.equal(detail.latestLinkability.stepIndex, 6);
 
-  const { doc, win } = createMiniRightPaneDom(
-    'https://antigravity.local/c/Left-UUID+Right-UUID?focused=Right-UUID'
-  );
+  const { doc, win } = createMiniRightPaneDom('https://antigravity.local/c/Left-UUID+Right-UUID?focused=Right-UUID');
 
   const mount = doc.createElement('div');
   doc.body.appendChild(mount);
@@ -717,10 +614,7 @@ test('R17-11: right-pane-session 同显式 callId 原地合并消除 stepIndex:n
   assert.equal(rowBtn.getAttribute('aria-disabled'), 'true');
 
   RightPane.renderRightPaneSessionCard(mount, detail, { document: doc, lang: 'zh-CN' });
-  assert.equal(
-    mount.querySelector('[data-testid="ag-rp-jump-latest"]').getAttribute('aria-disabled'),
-    null
-  );
+  assert.equal(mount.querySelector('[data-testid="ag-rp-jump-latest"]').getAttribute('aria-disabled'), null);
   assert.equal(mount.querySelector('.ag-rp-row-jump').getAttribute('aria-disabled'), null);
 
   const leftView = doc.createElement('div');
@@ -731,9 +625,7 @@ test('R17-11: right-pane-session 同显式 callId 原地合并消除 stepIndex:n
   leftMsg.setAttribute('data-step-index', '15');
   leftMsg.id = 'left-step-15';
   let scrolledId = null;
-  leftMsg.scrollIntoView = () => {
-    scrolledId = 'left-step-15';
-  };
+  leftMsg.scrollIntoView = () => { scrolledId = 'left-step-15'; };
   leftView.appendChild(leftMsg);
 
   const rightView = doc.createElement('div');
@@ -743,9 +635,7 @@ test('R17-11: right-pane-session 同显式 callId 原地合并消除 stepIndex:n
   rightMsg.setAttribute('data-testid', 'agent-response');
   rightMsg.setAttribute('data-step-index', '15');
   rightMsg.id = 'right-step-15';
-  rightMsg.scrollIntoView = () => {
-    scrolledId = 'right-step-15';
-  };
+  rightMsg.scrollIntoView = () => { scrolledId = 'right-step-15'; };
   rightView.appendChild(rightMsg);
 
   doc.body.appendChild(leftView);
@@ -770,9 +660,7 @@ test('R17-11: code-block-collapse 同双栏 pathname 仅切换 ?focused= 不清�
 
   let observerCb = null;
   class FakeMutationObserver {
-    constructor(cb) {
-      observerCb = cb;
-    }
+    constructor(cb) { observerCb = cb; }
     observe() {}
     disconnect() {}
   }

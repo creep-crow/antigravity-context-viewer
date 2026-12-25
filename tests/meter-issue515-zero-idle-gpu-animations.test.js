@@ -30,37 +30,19 @@ function parseCssRules(cssText) {
       while (i < len) {
         const ch = str[i];
         if (inQuote) {
-          if (ch === '\\') {
-            i += 2;
-            continue;
-          }
+          if (ch === '\\') { i += 2; continue; }
           if (ch === inQuote) inQuote = '';
           i += 1;
           continue;
         }
-        if (ch === '"' || ch === "'") {
-          inQuote = ch;
-          i += 1;
-          continue;
-        }
-        if (ch === '(') {
-          parenDepth += 1;
-          i += 1;
-          continue;
-        }
-        if (ch === ')') {
-          parenDepth = Math.max(0, parenDepth - 1);
-          i += 1;
-          continue;
-        }
+        if (ch === '"' || ch === "'") { inQuote = ch; i += 1; continue; }
+        if (ch === '(') { parenDepth += 1; i += 1; continue; }
+        if (ch === ')') { parenDepth = Math.max(0, parenDepth - 1); i += 1; continue; }
         if (parenDepth === 0 && (ch === '{' || ch === ';')) break;
         i += 1;
       }
       if (i >= len) break;
-      if (str[i] === ';') {
-        i += 1;
-        continue;
-      }
+      if (str[i] === ';') { i += 1; continue; }
 
       const header = str.slice(headerStart, i).trim();
       let depth = 1;
@@ -70,29 +52,18 @@ function parseCssRules(cssText) {
       while (i < len && depth > 0) {
         const ch = str[i];
         if (inQuote) {
-          if (ch === '\\') {
-            i += 2;
-            continue;
-          }
+          if (ch === '\\') { i += 2; continue; }
           if (ch === inQuote) inQuote = '';
           i += 1;
           continue;
         }
-        if (ch === '"' || ch === "'") {
-          inQuote = ch;
-          i += 1;
-          continue;
-        }
+        if (ch === '"' || ch === "'") { inQuote = ch; i += 1; continue; }
         if (ch === '{') depth += 1;
         else if (ch === '}') depth -= 1;
         i += 1;
       }
       const body = str.slice(bodyStart, i - 1);
-      if (
-        /^@(?:-\w+-)?keyframes\b/i.test(header) ||
-        /^@property\b/i.test(header) ||
-        /^@font-face\b/i.test(header)
-      ) {
+      if (/^@(?:-\w+-)?keyframes\b/i.test(header) || /^@property\b/i.test(header) || /^@font-face\b/i.test(header)) {
         continue;
       }
       if (/^@(?:media|supports|layer|container)\b/i.test(header)) {
@@ -129,9 +100,7 @@ function splitSelectors(selectorList) {
 }
 
 function isAllowedActiveOrInteractiveInfiniteSelector(sel) {
-  const s = String(sel || '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const s = String(sel || '').replace(/\s+/g, ' ').trim();
   const allowedPatterns = [
     /:hover\b/,
     /:focus-visible\b/,
@@ -220,10 +189,7 @@ function extractTemplateLiteral(src, marker) {
   const start = idx + marker.length;
   let end = start;
   while (end < src.length) {
-    if (src[end] === '\\') {
-      end += 2;
-      continue;
-    }
+    if (src[end] === '\\') { end += 2; continue; }
     if (src[end] === '`') break;
     end += 1;
   }
@@ -251,26 +217,10 @@ function createMockCanvas2d() {
   const grad = { addColorStop: noop };
   const ctx = {
     canvas: { style: {} },
-    save: noop,
-    restore: noop,
-    clearRect: noop,
-    setTransform: noop,
-    translate: noop,
-    scale: noop,
-    rotate: noop,
-    rect: noop,
-    ellipse: noop,
-    clip: noop,
-    beginPath: noop,
-    closePath: noop,
-    moveTo: noop,
-    lineTo: noop,
-    quadraticCurveTo: noop,
-    arc: noop,
-    roundRect: noop,
-    fill: noop,
-    stroke: noop,
-    fillRect: noop,
+    save: noop, restore: noop, clearRect: noop, setTransform: noop,
+    translate: noop, scale: noop, rotate: noop, rect: noop, ellipse: noop, clip: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop,
+    quadraticCurveTo: noop, arc: noop, roundRect: noop, fill: noop, stroke: noop, fillRect: noop,
     createLinearGradient: () => grad,
     createRadialGradient: () => grad,
     globalCompositeOperation: 'source-over',
@@ -285,15 +235,8 @@ function createMockCanvas2d() {
 function createMockWebGL() {
   const noop = () => {};
   return {
-    VERTEX_SHADER: 1,
-    FRAGMENT_SHADER: 2,
-    COMPILE_STATUS: 3,
-    LINK_STATUS: 4,
-    ARRAY_BUFFER: 5,
-    STATIC_DRAW: 6,
-    FLOAT: 7,
-    COLOR_BUFFER_BIT: 8,
-    TRIANGLES: 9,
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4,
+    ARRAY_BUFFER: 5, STATIC_DRAW: 6, FLOAT: 7, COLOR_BUFFER_BIT: 8, TRIANGLES: 9,
     createShader: () => ({}),
     shaderSource: noop,
     compileShader: noop,
@@ -345,29 +288,18 @@ function createRichMockDom(opts = {}) {
 
   function makeStyleObj() {
     const props = new Map();
-    return new Proxy(
-      {
-        cssText: '',
-        setProperty(k, v) {
-          props.set(String(k), String(v));
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return props.has(String(k)) ? props.get(String(k)) : this[k] || '';
-        },
-        removeProperty(k) {
-          props.delete(String(k));
-          delete this[k];
-        }
-      },
-      {
-        set(target, prop, value) {
-          target[prop] = value;
-          if (typeof prop === 'string') props.set(prop, String(value ?? ''));
-          return true;
-        }
+    return new Proxy({
+      cssText: '',
+      setProperty(k, v) { props.set(String(k), String(v)); this[k] = String(v); },
+      getPropertyValue(k) { return props.has(String(k)) ? props.get(String(k)) : (this[k] || ''); },
+      removeProperty(k) { props.delete(String(k)); delete this[k]; }
+    }, {
+      set(target, prop, value) {
+        target[prop] = value;
+        if (typeof prop === 'string') props.set(prop, String(value ?? ''));
+        return true;
       }
-    );
+    });
   }
 
   function makeEl(tag, ownerDoc) {
@@ -397,46 +329,28 @@ function createRichMockDom(opts = {}) {
       _textContent: '',
       _innerHTML: '',
       shadowRoot: null,
-      get id() {
-        return attrs.get('id') || '';
-      },
+      get id() { return attrs.get('id') || ''; },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && ownerDoc._byId.get(prev) === el) ownerDoc._byId.delete(prev);
         attrs.set('id', String(v || ''));
         if (v) ownerDoc._byId.set(String(v), el);
       },
-      get className() {
-        return Array.from(classSet).join(' ');
-      },
+      get className() { return Array.from(classSet).join(' '); },
       set className(v) {
         classSet.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => classSet.add(c));
+        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
       },
       classList: {
-        add(...cs) {
-          cs.forEach((c) => classSet.add(c));
-        },
-        remove(...cs) {
-          cs.forEach((c) => classSet.delete(c));
-        },
-        contains(c) {
-          return classSet.has(c);
-        },
+        add(...cs) { cs.forEach((c) => classSet.add(c)); },
+        remove(...cs) { cs.forEach((c) => classSet.delete(c)); },
+        contains(c) { return classSet.has(c); },
         toggle(c, force) {
           if (force === undefined) {
-            if (classSet.has(c)) {
-              classSet.delete(c);
-              return false;
-            }
-            classSet.add(c);
-            return true;
+            if (classSet.has(c)) { classSet.delete(c); return false; }
+            classSet.add(c); return true;
           }
-          if (force) classSet.add(c);
-          else classSet.delete(c);
+          if (force) classSet.add(c); else classSet.delete(c);
           return Boolean(force);
         }
       },
@@ -448,9 +362,7 @@ function createRichMockDom(opts = {}) {
         el._textContent = String(v ?? '');
         children.length = 0;
       },
-      get innerHTML() {
-        return el._innerHTML;
-      },
+      get innerHTML() { return el._innerHTML; },
       set innerHTML(v) {
         el._innerHTML = String(v ?? '');
         children.length = 0;
@@ -459,14 +371,10 @@ function createRichMockDom(opts = {}) {
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
       },
-      get firstChild() {
-        return children[0] || null;
-      },
-      get childElementCount() {
-        return children.length;
-      },
+      get firstChild() { return children[0] || null; },
+      get childElementCount() { return children.length; },
       setAttribute(k, v) {
         const key = String(k);
         const val = String(v);
@@ -474,15 +382,9 @@ function createRichMockDom(opts = {}) {
         if (key === 'id' && val) ownerDoc._byId.set(val, el);
         if (key === 'class') el.className = val;
       },
-      getAttribute(k) {
-        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
-      },
-      hasAttribute(k) {
-        return attrs.has(String(k));
-      },
-      removeAttribute(k) {
-        attrs.delete(String(k));
-      },
+      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
+      hasAttribute(k) { return attrs.has(String(k)); },
+      removeAttribute(k) { attrs.delete(String(k)); },
       attachShadow() {
         const sr = makeEl('#shadow-root', ownerDoc);
         sr.host = el;
@@ -535,9 +437,7 @@ function createRichMockDom(opts = {}) {
         if (!listeners.has(ev)) listeners.set(ev, new Set());
         listeners.get(ev).add(fn);
       },
-      removeEventListener(ev, fn) {
-        listeners.get(ev)?.delete(fn);
-      },
+      removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
       dispatchEvent(ev) {
         const list = listeners.get(ev.type);
         if (list) for (const fn of Array.from(list)) fn(ev);
@@ -545,9 +445,7 @@ function createRichMockDom(opts = {}) {
       click() {
         el.dispatchEvent({ type: 'click', target: el, stopPropagation() {}, preventDefault() {} });
       },
-      focus() {
-        ownerDoc.activeElement = el;
-      },
+      focus() { ownerDoc.activeElement = el; },
       blur() {},
       contains(node) {
         if (!node) return false;
@@ -563,10 +461,7 @@ function createRichMockDom(opts = {}) {
         return el.tagName.toLowerCase() === s.toLowerCase();
       },
       closest(sel) {
-        const parts = String(sel || '')
-          .split(',')
-          .map((p) => p.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
         let cur = el;
         while (cur) {
           if (parts.some((p) => cur.matches?.(p))) return cur;
@@ -576,25 +471,16 @@ function createRichMockDom(opts = {}) {
       },
       querySelectorAll(sel) {
         const results = [];
-        const parts = String(sel || '')
-          .split(',')
-          .map((p) => p.trim())
-          .filter(Boolean);
+        const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
         const matchSingle = (node, s) => {
           const tokens = s.split(/\s+/).filter(Boolean);
           const leaf = tokens[tokens.length - 1] || s;
           if (leaf.includes('.') && !leaf.startsWith('.')) {
             const [tagPart, ...clsParts] = leaf.split('.');
-            return (
-              node.tagName.toLowerCase() === tagPart.toLowerCase() &&
-              clsParts.every((c) => node.classList.contains(c))
-            );
+            return node.tagName.toLowerCase() === tagPart.toLowerCase() && clsParts.every((c) => node.classList.contains(c));
           }
           if (leaf.startsWith('.') && leaf.slice(1).includes('.')) {
-            return leaf
-              .slice(1)
-              .split('.')
-              .every((c) => node.classList.contains(c));
+            return leaf.slice(1).split('.').every((c) => node.classList.contains(c));
           }
           return node.matches(leaf);
         };
@@ -607,9 +493,7 @@ function createRichMockDom(opts = {}) {
         walk(el);
         return results;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
       getElementById(id) {
         return el.querySelectorAll('#' + id)[0] || null;
       },
@@ -630,13 +514,9 @@ function createRichMockDom(opts = {}) {
         return {
           cancel() {},
           finished: {
-            then(cb) {
-              finishCb = cb;
-            }
+            then(cb) { finishCb = cb; }
           },
-          finishNow() {
-            if (finishCb) finishCb();
-          }
+          finishNow() { if (finishCb) finishCb(); }
         };
       }
     };
@@ -650,9 +530,7 @@ function createRichMockDom(opts = {}) {
       stats.mutationObserversCreated += 1;
     }
     observe() {}
-    disconnect() {
-      this.disconnected = true;
-    }
+    disconnect() { this.disconnected = true; }
   }
 
   class MockResizeObserver {
@@ -662,9 +540,7 @@ function createRichMockDom(opts = {}) {
       stats.resizeObserversCreated += 1;
     }
     observe() {}
-    disconnect() {
-      this.disconnected = true;
-    }
+    disconnect() { this.disconnected = true; }
   }
 
   const doc = {
@@ -672,28 +548,16 @@ function createRichMockDom(opts = {}) {
     visibilityState: 'visible',
     activeElement: null,
     _byId: new Map(),
-    createElement(tag) {
-      return makeEl(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return makeEl(tag, doc);
-    },
-    getElementById(id) {
-      return doc._byId.get(id) || null;
-    },
-    querySelector(sel) {
-      return doc.documentElement.querySelector(sel);
-    },
-    querySelectorAll(sel) {
-      return doc.documentElement.querySelectorAll(sel);
-    },
+    createElement(tag) { return makeEl(tag, doc); },
+    createElementNS(_ns, tag) { return makeEl(tag, doc); },
+    getElementById(id) { return doc._byId.get(id) || null; },
+    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
     addEventListener(ev, fn) {
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      docListeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
     dispatchEvent(ev) {
       const set = docListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -742,17 +606,13 @@ function createRichMockDom(opts = {}) {
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
     setTimeout(cb, delay) {
       const id = nextTimerId++;
       timerQueue.set(id, { cb, at: nowMs + Math.max(0, Number(delay) || 0) });
       return id;
     },
-    clearTimeout(id) {
-      timerQueue.delete(id);
-    },
+    clearTimeout(id) { timerQueue.delete(id); },
     setInterval(cb, delay) {
       stats.intervalScheduled += 1;
       const id = nextTimerId++;
@@ -760,16 +620,12 @@ function createRichMockDom(opts = {}) {
       intervalQueue.set(id, { cb, step, nextAt: nowMs + step });
       return id;
     },
-    clearInterval(id) {
-      intervalQueue.delete(id);
-    },
+    clearInterval(id) { intervalQueue.delete(id); },
     addEventListener(ev, fn) {
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) {
-      winListeners.get(ev)?.delete(fn);
-    },
+    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -838,78 +694,35 @@ test('静态门禁：全部独占渲染模块的 CSS 规则中，默认常驻静
 test('静态门禁：核心毒瘤选择器均已清除默认 infinite 与常驻 will-change', () => {
   const triCss = extractCssFromJsModule('src/renderer/theme-tri-switch.js');
   const triRules = parseCssRules(triCss);
-  const defaultTriGlowRules = triRules.filter(
-    (r) =>
-      splitSelectors(r.selector).includes('.bloom::before') &&
-      !/:hover|:focus-visible|is-switching|is-dragging|data-transitioning|data-syncing|data-page-hidden|data-suspended|data-reduced-motion/.test(
-        r.selector
-      )
-  );
+  const defaultTriGlowRules = triRules.filter((r) => (
+    splitSelectors(r.selector).includes('.bloom::before')
+    && !/:hover|:focus-visible|is-switching|is-dragging|data-transitioning|data-syncing|data-page-hidden|data-suspended|data-reduced-motion/.test(r.selector)
+  ));
   assert.ok(defaultTriGlowRules.length > 0, '应存在 .bloom::before 默认静止态规则');
   const defaultTriGlowMergedBody = defaultTriGlowRules.map((r) => r.body).join('\n');
-  assert.match(
-    defaultTriGlowMergedBody,
-    /animation\s*:\s*none/i,
-    '静止态 .bloom::before 必须为 animation: none'
-  );
-  assert.match(
-    defaultTriGlowMergedBody,
-    /will-change\s*:\s*auto/i,
-    '静止态 .bloom::before 必须为 will-change: auto'
-  );
-  assert.doesNotMatch(
-    defaultTriGlowMergedBody,
-    /\binfinite\b/i,
-    '静止态 .bloom::before 严禁包含 infinite'
-  );
-  assert.doesNotMatch(
-    defaultTriGlowMergedBody,
-    /will-change\s*:\s*transform/i,
-    '静止态 .bloom::before 严禁常驻 will-change: transform'
-  );
+  assert.match(defaultTriGlowMergedBody, /animation\s*:\s*none/i, '静止态 .bloom::before 必须为 animation: none');
+  assert.match(defaultTriGlowMergedBody, /will-change\s*:\s*auto/i, '静止态 .bloom::before 必须为 will-change: auto');
+  assert.doesNotMatch(defaultTriGlowMergedBody, /\binfinite\b/i, '静止态 .bloom::before 严禁包含 infinite');
+  assert.doesNotMatch(defaultTriGlowMergedBody, /will-change\s*:\s*transform/i, '静止态 .bloom::before 严禁常驻 will-change: transform');
 
   const defaultAnchorRule = triRules.find((r) => r.selector.trim() === '.anchor');
   assert.ok(defaultAnchorRule, '应存在 .anchor 默认规则');
-  assert.doesNotMatch(
-    defaultAnchorRule.body,
-    /will-change\s*:\s*transform/i,
-    '静止态 .anchor 不得常驻 will-change: transform'
-  );
+  assert.doesNotMatch(defaultAnchorRule.body, /will-change\s*:\s*transform/i, '静止态 .anchor 不得常驻 will-change: transform');
 
   const badgeCss = extractCssFromJsModule('src/renderer/star-founder-badge.js');
   const badgeRules = parseCssRules(badgeCss);
-  const founderPillDefault = badgeRules.find(
-    (r) => r.selector.trim() === '.ag-star-corner-pill.is-founder::after'
-  );
+  const founderPillDefault = badgeRules.find((r) => r.selector.trim() === '.ag-star-corner-pill.is-founder::after');
   assert.ok(founderPillDefault, '应存在 .ag-star-corner-pill.is-founder::after 常态规则');
-  assert.match(
-    founderPillDefault.body,
-    /animation\s*:\s*none/i,
-    '创世徽章常态必须 animation: none'
-  );
-  assert.doesNotMatch(
-    founderPillDefault.body,
-    /will-change\s*:\s*transform/i,
-    '创世徽章常态不得常驻 will-change: transform'
-  );
+  assert.match(founderPillDefault.body, /animation\s*:\s*none/i, '创世徽章常态必须 animation: none');
+  assert.doesNotMatch(founderPillDefault.body, /will-change\s*:\s*transform/i, '创世徽章常态不得常驻 will-change: transform');
 
-  const founderPillHover = badgeRules.find((r) =>
-    r.selector.includes('.ag-star-corner-pill.is-founder:hover::after')
-  );
+  const founderPillHover = badgeRules.find((r) => r.selector.includes('.ag-star-corner-pill.is-founder:hover::after'));
   assert.ok(founderPillHover, '创世徽章应保留 :hover 单次扫光反馈');
-  assert.match(
-    founderPillHover.body,
-    /agFounderBadgeSheen[\s\S]*\b1\b/,
-    '创世徽章悬停扫光应为单次（iteration-count: 1）'
-  );
+  assert.match(founderPillHover.body, /agFounderBadgeSheen[\s\S]*\b1\b/, '创世徽章悬停扫光应为单次（iteration-count: 1）');
   assert.doesNotMatch(founderPillHover.body, /\binfinite\b/i, '创世徽章悬停扫光不得为 infinite');
 
   const dynCss = extractCssFromJsModule('src/renderer/dynamic-bg.js');
-  assert.doesNotMatch(
-    dynCss,
-    /agDynbgLogoIdleBreath[^;]*infinite/i,
-    '欢迎页 Logo 模糊光晕不得常驻 infinite 呼吸'
-  );
+  assert.doesNotMatch(dynCss, /agDynbgLogoIdleBreath[^;]*infinite/i, '欢迎页 Logo 模糊光晕不得常驻 infinite 呼吸');
 
   const clCss = extractCssFromJsModule('src/renderer/community-lounge.js');
   const clRules = parseCssRules(clCss);
@@ -920,15 +733,8 @@ test('静态门禁：核心毒瘤选择器均已清除默认 infinite 与常驻 
 
   const spMod = loadStatusPillModule();
   for (const idleStatus of ['draft', 'todo', 'in_review', 'completed', 'shipped', 'paused']) {
-    const bareInfiniteRe = new RegExp(
-      `\\[data-status="${idleStatus}"\\]\\s+\\.ag-status-pill-[^{]*\\{[^}]*infinite`,
-      'i'
-    );
-    assert.doesNotMatch(
-      spMod.SHARED_STATUS_ANIMATION_CSS,
-      bareInfiniteRe,
-      `状态 ${idleStatus} 常态不得运行 infinite 动画`
-    );
+    const bareInfiniteRe = new RegExp(`\\[data-status="${idleStatus}"\\]\\s+\\.ag-status-pill-[^{]*\\{[^}]*infinite`, 'i');
+    assert.doesNotMatch(spMod.SHARED_STATUS_ANIMATION_CSS, bareInfiniteRe, `状态 ${idleStatus} 常态不得运行 infinite 动画`);
   }
 });
 
@@ -954,41 +760,18 @@ test('运行时门禁：AGThemeTriSwitch 挂载静止态 0 rAF、0 切换态，�
   assert.equal(env.rafQueue.size, 0, '静止空闲态 rAF 队列必须严格为 0');
   assert.equal(env.stats.rafScheduled, 0, '挂载静止态未交互前不得调度持续 rAF 循环');
   assert.equal(wrap.classList.contains('is-switching'), false, '静止态不得残留 is-switching 类');
-  assert.equal(
-    sw.host.hasAttribute('data-transitioning'),
-    false,
-    '静止态不得残留 data-transitioning 属性'
-  );
+  assert.equal(sw.host.hasAttribute('data-transitioning'), false, '静止态不得残留 data-transitioning 属性');
   assert.equal(sw.getState().animating, false);
 
   sw.choose('dark');
   assert.deepEqual(selectedModes, ['dark']);
-  assert.equal(
-    wrap.classList.contains('is-switching'),
-    true,
-    '切换过渡期间应挂载 is-switching 激活流光'
-  );
-  assert.equal(
-    sw.host.getAttribute('data-transitioning'),
-    'true',
-    '切换过渡期间应挂载 data-transitioning'
-  );
-  assert.ok(
-    env.rafQueue.size > 0 || env.stats.waapiAnimateCalls > 0,
-    '切换期间应触发合成位移或点阵粒子形变'
-  );
+  assert.equal(wrap.classList.contains('is-switching'), true, '切换过渡期间应挂载 is-switching 激活流光');
+  assert.equal(sw.host.getAttribute('data-transitioning'), 'true', '切换过渡期间应挂载 data-transitioning');
+  assert.ok(env.rafQueue.size > 0 || env.stats.waapiAnimateCalls > 0, '切换期间应触发合成位移或点阵粒子形变');
 
   env.stepClock(320, 16);
-  assert.equal(
-    wrap.classList.contains('is-switching'),
-    false,
-    '切换完成后必须立即移除 is-switching 停帧'
-  );
-  assert.equal(
-    sw.host.hasAttribute('data-transitioning'),
-    false,
-    '切换完成后必须移除 data-transitioning'
-  );
+  assert.equal(wrap.classList.contains('is-switching'), false, '切换完成后必须立即移除 is-switching 停帧');
+  assert.equal(sw.host.hasAttribute('data-transitioning'), false, '切换完成后必须移除 data-transitioning');
   assert.equal(env.rafQueue.size, 0, '切换完成后 rAF 队列必须立即归 0');
   assert.equal(sw.getState().animating, false);
 
@@ -1047,10 +830,7 @@ test('运行时门禁：StarFounderBadge 创世金徽章与流光黑金外观静
   assert.equal(env.intervalQueue.size, 0, '徽章挂载静止态 0 定时器');
 
   const compactEl = starBadgeUi.buildCompactCornerBadgeEl(env.doc, founderBadge);
-  assert.ok(
-    compactEl.querySelector('.ag-star-corner-pill.is-founder'),
-    '精简右栏创世徽章应正常渲染'
-  );
+  assert.ok(compactEl.querySelector('.ag-star-corner-pill.is-founder'), '精简右栏创世徽章应正常渲染');
 
   env.doc.hidden = true;
   starBadgeUi.applyFounderGoldThemeAttrs([host, panel], founderBadge, { document: env.doc });
@@ -1123,22 +903,14 @@ test('运行时门禁：ComposerGlow 默认关闭态 0 MutationObserver/0 Resize
   env.stepClock(1500, 16);
   const fbEl = env.doc.querySelector('.ag-composer-glow-fallback');
   assert.ok(fbEl, '无 WebGL 时应挂载 CSS fallback 层');
-  assert.equal(
-    fbEl.getAttribute('data-anim-state'),
-    'running',
-    '活跃期 CSS fallback 应处于 running'
-  );
+  assert.equal(fbEl.getAttribute('data-anim-state'), 'running', '活跃期 CSS fallback 应处于 running');
 
   env.stepClock(31500, 250);
   const metrics = ctrl.getMetrics();
   assert.equal(metrics.idleSleeping, true, '30 秒无操作后必须进入休眠');
   assert.equal(metrics.rafRunning, false, '休眠后 rafRunning 必须为 false');
   assert.equal(env.rafQueue.size, 0, '休眠后 rAF 队列必须为 0');
-  assert.equal(
-    fbEl.getAttribute('data-anim-state'),
-    'paused',
-    '休眠后 CSS fallback 必须切为 paused 停帧'
-  );
+  assert.equal(fbEl.getAttribute('data-anim-state'), 'paused', '休眠后 CSS fallback 必须切为 paused 停帧');
 
   ctrl.dispose();
 });
@@ -1175,11 +947,7 @@ test('运行时门禁：DynamicBg 默认关闭 0 渲染，开启后输入静置 
 
   env.stepClock(13500, 50);
   const stAfterIdle = ctrl.getMetrics();
-  assert.equal(
-    stAfterIdle.pausedReason,
-    'typing_idle',
-    `输入静置 12s 后应自动休眠停帧，实际 pausedReason=${stAfterIdle.pausedReason}`
-  );
+  assert.equal(stAfterIdle.pausedReason, 'typing_idle', `输入静置 12s 后应自动休眠停帧，实际 pausedReason=${stAfterIdle.pausedReason}`);
   assert.equal(stAfterIdle.rafActive, false, '输入静置休眠后 rafActive 必须为 false');
   assert.equal(env.rafQueue.size, 0, '输入静置休眠后 rAF 队列必须为 0');
 
@@ -1206,15 +974,7 @@ test('运行时门禁：CommunityLounge 关闭社区页/悬浮卡后清除弹幕
     fetchHubData: async () => ({
       ok: true,
       threads: [
-        {
-          number: 161,
-          kind: 'issue',
-          title: 'Test topic',
-          author: 'elvis',
-          state: 'open',
-          commentsCount: 1,
-          updatedAt: '2026-12-24T00:00:00Z'
-        }
+        { number: 161, kind: 'issue', title: 'Test topic', author: 'elvis', state: 'open', commentsCount: 1, updatedAt: '2026-12-24T00:00:00Z' }
       ],
       danmaku: [
         { key: 'd1', threadNumber: 161, author: 'elvis', text: 'hello world', isFresh: true }
@@ -1230,11 +990,7 @@ test('运行时门禁：CommunityLounge 关闭社区页/悬浮卡后清除弹幕
   env.doc.hidden = true;
   env.doc.visibilityState = 'hidden';
   env.doc.dispatchEvent({ type: 'visibilitychange' });
-  assert.equal(
-    pageEl.getAttribute('data-cl-page-hidden'),
-    'true',
-    '文档隐藏时社区页必须标记 data-cl-page-hidden="true" 强制停帧'
-  );
+  assert.equal(pageEl.getAttribute('data-cl-page-hidden'), 'true', '文档隐藏时社区页必须标记 data-cl-page-hidden="true" 强制停帧');
 
   env.doc.hidden = false;
   env.doc.visibilityState = 'visible';
@@ -1244,11 +1000,7 @@ test('运行时门禁：CommunityLounge 关闭社区页/悬浮卡后清除弹幕
   ctrl.closeFullPage({ viaNativeNav: true });
   assert.equal(pageEl.hidden, true);
   assert.equal(pageEl.getAttribute('data-cl-paused'), 'true');
-  assert.equal(
-    pageEl.querySelectorAll('.ag-cl-marquee-track').length,
-    0,
-    '关闭社区页后 DOM 中严禁残留后台弹幕轨道'
-  );
+  assert.equal(pageEl.querySelectorAll('.ag-cl-marquee-track').length, 0, '关闭社区页后 DOM 中严禁残留后台弹幕轨道');
 
   ctrl.detachToFloatingCard({ collapsed: true });
   const floatEl = env.doc.getElementById('ag-community-floating-card');
@@ -1257,11 +1009,7 @@ test('运行时门禁：CommunityLounge 关闭社区页/悬浮卡后清除弹幕
   ctrl.closeFloatingCard();
   assert.equal(floatEl.hidden, true);
   assert.equal(floatEl.getAttribute('data-cl-paused'), 'true');
-  assert.equal(
-    floatEl.querySelectorAll('.ag-cl-marquee-track').length,
-    0,
-    '关闭社区悬浮卡后严禁残留后台弹幕轨道'
-  );
+  assert.equal(floatEl.querySelectorAll('.ag-cl-marquee-track').length, 0, '关闭社区悬浮卡后严禁残留后台弹幕轨道');
 
   ctrl.destroy();
 });

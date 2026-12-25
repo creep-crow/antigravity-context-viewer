@@ -84,9 +84,7 @@ fn blake2s_hex(data: &[u8], digest_size: usize) -> String {
     let mut hasher = Blake2sVar::new(digest_size).expect("valid blake2s digest_size");
     hasher.update(data);
     let mut out = vec![0u8; digest_size];
-    hasher
-        .finalize_variable(&mut out)
-        .expect("finalize blake2s");
+    hasher.finalize_variable(&mut out).expect("finalize blake2s");
     let mut hex = String::with_capacity(digest_size * 2);
     for b in out {
         hex.push_str(&format!("{:02x}", b));
@@ -292,10 +290,8 @@ pub fn scan_transcript(
         _ => None,
     };
 
-    let prev_tok_val = first_truthy_state(
-        state,
-        &["latest_cp_token", "pending_cp_token", "done_cp_token"],
-    );
+    let prev_tok_val =
+        first_truthy_state(state, &["latest_cp_token", "pending_cp_token", "done_cp_token"]);
     let prev_tok = parse_tok(prev_tok_val)?;
 
     let state_max_step = strict_int(state.get("max_step"));
@@ -386,8 +382,8 @@ pub fn scan_transcript(
             } => {
                 lines += 1;
                 off = off.saturating_add(bytes_read);
-                bytes_chk =
-                    bytes_chk.saturating_add(bytes_read.min(DEADLINE_CHECK_BYTES as u64) as usize);
+                bytes_chk = bytes_chk
+                    .saturating_add(bytes_read.min(DEADLINE_CHECK_BYTES as u64) as usize);
                 if truncated {
                     continue;
                 }

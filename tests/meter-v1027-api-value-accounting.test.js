@@ -191,12 +191,7 @@ test('切片 2-4: JSONL transcript 增量解析保留 cache_creation_tokens 并�
     const cid = '11111111-2222-3333-4444-555555555555';
     const txPath = path.join(tmpDir, `${cid}.jsonl`);
     const lines = [
-      JSON.stringify({
-        type: 'USER_INPUT',
-        step_index: 0,
-        content: 'Audit API value',
-        created_at: '2026-12-14T10:00:00.000Z'
-      }),
+      JSON.stringify({ type: 'USER_INPUT', step_index: 0, content: 'Audit API value', created_at: '2026-12-14T10:00:00.000Z' }),
       JSON.stringify({
         type: 'PLANNER_RESPONSE',
         step_index: 1,

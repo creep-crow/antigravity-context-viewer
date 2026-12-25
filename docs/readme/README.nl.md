@@ -84,14 +84,14 @@ Bewaar aparte presets voor Compact en Volledig. Beheer modelbudgetten, lokale pr
 
 ## Architectuur en configuratie-overzicht
 
-| Taak                | Waar te vinden                                    | Bron en grenzen                                                           |
-| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------- |
-| Verzoek inspecteren | Sessiekop → Contextanatomie / Beurtstroom         | Huidige sessiedata en beschikbare bronnen. Cachetijd is een schatting.    |
-| Verbruik bekijken   | Gebruiksprofiel en Contextoverzicht               | Lokaal SQLite-logboek. API-referentiewaarden zijn geen echte facturen.    |
-| Quotum controleren  | Instellingen → Accounts & Quotum                  | Gebaseerd op clientmomentopnamen; inactieve accounts kunnen achterlopen.  |
-| Budget instellen    | Instellingen → Modellen → Per model instellen     | Lokale CloudCode-proxy past limieten toe binnen client- en servergrenzen. |
-| Context herstellen  | Instellingen → Context Viewer → Compressie & Kern | Rehydrate gebruikt Python om tot 45 KB uit lokaal archief te herstellen.  |
-| Interface wijzigen  | Instellingen → Context Viewer → Taal & Over       | 21 paneeltalen en donkere, lichte of systeemweergave.                     |
+| Taak | Waar te vinden | Bron en grenzen |
+| --- | --- | --- |
+| Verzoek inspecteren | Sessiekop → Contextanatomie / Beurtstroom | Huidige sessiedata en beschikbare bronnen. Cachetijd is een schatting. |
+| Verbruik bekijken | Gebruiksprofiel en Contextoverzicht | Lokaal SQLite-logboek. API-referentiewaarden zijn geen echte facturen. |
+| Quotum controleren | Instellingen → Accounts & Quotum | Gebaseerd op clientmomentopnamen; inactieve accounts kunnen achterlopen. |
+| Budget instellen | Instellingen → Modellen → Per model instellen | Lokale CloudCode-proxy past limieten toe binnen client- en servergrenzen. |
+| Context herstellen | Instellingen → Context Viewer → Compressie & Kern | Rehydrate gebruikt Python om tot 45 KB uit lokaal archief te herstellen. |
+| Interface wijzigen | Instellingen → Context Viewer → Taal & Over | 21 paneeltalen en donkere, lichte of systeemweergave. |
 
 ## Bereik, platformcompatibiliteit & UI-talen
 
@@ -133,7 +133,6 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Uitvoeringsregels voor AI-agents (zie [`AGENTS.md`](../../AGENTS.md))**:
->
 > - **Geen externe afhankelijkheden**: Ingebouwde pure Node.js ASAR-engine ([`lib/asar-engine.js`](../../lib/asar-engine.js)); geen `npm install` nodig.
 > - **Bereik van `node cli.js live`**: CDP-injectie werkt alleen de frontend-renderer bij en herlaadt geen `lib/meter-main.js` of achtergrondmodules.
 > - **Sluit de host niet geforceerd vanuit een chat**: Laat de gebruiker `Antigravity.exe` handmatig herstarten vóór `status`.
@@ -209,6 +208,7 @@ Geverifieerd in **Visual Studio Code** met 21 talen en strikte workspace-isolati
 - **Grenzen**: Statusbalk, zijbalk, volledig editortabblad, sessie-export en direct openen van lokale geheugen-/skill-/MCP-bestanden. Desktop-specifieke opties zijn uitgesloten.
 
 </details>
+
 
 ---
 

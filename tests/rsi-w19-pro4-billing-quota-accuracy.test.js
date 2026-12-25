@@ -9,16 +9,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const BILLING_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'),
-  'utf8'
-);
+const BILLING_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'), 'utf8');
 const PALETTE_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'chart-palette.js'), 'utf8');
 const HEATMAP_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'heatmap.js'), 'utf8');
-const QUOTA_ACTIVITY_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'renderer', 'quota-activity.js'),
-  'utf8'
-);
+const QUOTA_ACTIVITY_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-activity.js'), 'utf8');
 
 const createUsageBillingCenter = new Function(BILLING_SRC + '; return createUsageBillingCenter')();
 const HOUR = 3600000;
@@ -37,23 +31,11 @@ function createBillingThumbDomSandbox() {
       this.set = new Set();
     }
     add(...names) {
-      ops.push({
-        kind: 'write',
-        op: 'classAdd',
-        target: this.el.tagName,
-        cls: this.el.className,
-        names
-      });
+      ops.push({ kind: 'write', op: 'classAdd', target: this.el.tagName, cls: this.el.className, names });
       for (const n of names) if (n) this.set.add(n);
     }
     remove(...names) {
-      ops.push({
-        kind: 'write',
-        op: 'classRemove',
-        target: this.el.tagName,
-        cls: this.el.className,
-        names
-      });
+      ops.push({ kind: 'write', op: 'classRemove', target: this.el.tagName, cls: this.el.className, names });
       for (const n of names) this.set.delete(n);
     }
     contains(n) {
@@ -123,13 +105,8 @@ function createBillingThumbDomSandbox() {
     matchesSelector(sel) {
       if (sel === '.seg') return this.className.split(/\s+/).includes('seg');
       if (sel === '.ub-seg-thumb') return this.className.split(/\s+/).includes('ub-seg-thumb');
-      if (sel === 'button[aria-pressed=true]')
-        return this.tagName === 'button' && this.attrs['aria-pressed'] === 'true';
-      if (sel === 'button[aria-pressed]')
-        return (
-          this.tagName === 'button' &&
-          Object.prototype.hasOwnProperty.call(this.attrs, 'aria-pressed')
-        );
+      if (sel === 'button[aria-pressed=true]') return this.tagName === 'button' && this.attrs['aria-pressed'] === 'true';
+      if (sel === 'button[aria-pressed]') return this.tagName === 'button' && Object.prototype.hasOwnProperty.call(this.attrs, 'aria-pressed');
       if (sel === '.ub') return this.className.split(/\s+/).includes('ub');
       return false;
     }
@@ -149,9 +126,7 @@ function createBillingThumbDomSandbox() {
     }
     addEventListener() {}
     removeEventListener() {}
-    closest() {
-      return null;
-    }
+    closest() { return null; }
   }
 
   function buildSegTree(root, segSpecs) {
@@ -174,32 +149,12 @@ function createBillingThumbDomSandbox() {
 
   const root = new SimpleNode('main', 'ub');
   let curSegSpecs = [
-    {
-      key: 'tab',
-      buttons: [
-        { active: true, left: 3, width: 64 },
-        { active: false, left: 67, width: 76 }
-      ]
-    },
-    {
-      key: 'period',
-      buttons: [
-        { active: false, left: 3, width: 52 },
-        { active: true, left: 55, width: 60 }
-      ]
-    },
-    {
-      key: 'schedule',
-      buttons: [
-        { active: true, left: 3, width: 70 },
-        { active: false, left: 73, width: 58 }
-      ]
-    }
+    { key: 'tab', buttons: [{ active: true, left: 3, width: 64 }, { active: false, left: 67, width: 76 }] },
+    { key: 'period', buttons: [{ active: false, left: 3, width: 52 }, { active: true, left: 55, width: 60 }] },
+    { key: 'schedule', buttons: [{ active: true, left: 3, width: 70 }, { active: false, left: 73, width: 58 }] }
   ];
   Object.defineProperty(root, 'innerHTML', {
-    get() {
-      return '';
-    },
+    get() { return ''; },
     set() {
       ops.length = 0;
       gcrCallsOnThumb = 0;
@@ -207,17 +162,13 @@ function createBillingThumbDomSandbox() {
     }
   });
   Object.defineProperty(root, 'firstElementChild', {
-    get() {
-      return root.children[0] || null;
-    }
+    get() { return root.children[0] || null; }
   });
 
   const target = {
     activeElement: null,
     innerHTML: '',
-    querySelector(sel) {
-      return sel === '.ub' ? root : root.querySelector(sel);
-    }
+    querySelector(sel) { return sel === '.ub' ? root : root.querySelector(sel); }
   };
   const doc = {
     hidden: false,
@@ -231,12 +182,8 @@ function createBillingThumbDomSandbox() {
     isConnected: true,
     clientWidth: 900,
     clientHeight: 600,
-    closest() {
-      return null;
-    },
-    getBoundingClientRect() {
-      return { width: 900, height: 600 };
-    }
+    closest() { return null; },
+    getBoundingClientRect() { return { width: 900, height: 600 }; }
   };
 
   class FakeResizeObserver {
@@ -304,13 +251,8 @@ function createBillingThumbDomSandbox() {
     getGcrCallsOnThumb: () => gcrCallsOnThumb,
     getPendingRafCount: () => rafQueue.filter((x) => !cancelledRafs.has(x.id)).length,
     getCancelledRafCount: () => cancelledRafs.size,
-    setSegSpecs: (specs) => {
-      curSegSpecs = specs;
-    },
-    clearOps: () => {
-      ops.length = 0;
-      gcrCallsOnThumb = 0;
-    },
+    setSegSpecs: (specs) => { curSegSpecs = specs; },
+    clearOps: () => { ops.length = 0; gcrCallsOnThumb = 0; },
     flushRaf
   };
 }
@@ -379,39 +321,21 @@ function createQuotaActivityTestEnv({
         visibility: '',
         background: '',
         _vars: {},
-        setProperty(k, v) {
-          this._vars[k] = String(v);
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._vars[k] || '';
-        }
+        setProperty(k, v) { this._vars[k] = String(v); this[k] = String(v); },
+        getPropertyValue(k) { return this._vars[k] || ''; }
       };
       this.classList = {
         add: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => {
-            if (c) s.add(c);
-          });
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          cs.forEach((c) => { if (c) s.add(c); });
           this.className = [...s].join(' ');
         },
         remove: (...cs) => {
-          const s = new Set(
-            String(this.className || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
+          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
           cs.forEach((c) => s.delete(c));
           this.className = [...s].join(' ');
         },
-        contains: (c) =>
-          String(this.className || '')
-            .split(/\s+/)
-            .includes(c),
+        contains: (c) => String(this.className || '').split(/\s+/).includes(c),
         toggle: (c, force) => {
           const has = this.classList.contains(c);
           const next = force === undefined ? !has : Boolean(force);
@@ -475,9 +399,7 @@ function createQuotaActivityTestEnv({
         type,
         target: this,
         defaultPrevented: false,
-        preventDefault() {
-          this.defaultPrevented = true;
-        },
+        preventDefault() { this.defaultPrevented = true; },
         stopPropagation() {},
         ...ev
       };
@@ -588,9 +510,7 @@ function createQuotaActivityTestEnv({
     __AG_T_FOR_LANG__: (_lang, key) => key,
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => {
-        store.set(k, String(v));
-      }
+      setItem: (k, v) => { store.set(k, String(v)); }
     }
   };
   if (withPointerEvent) {
@@ -602,9 +522,7 @@ function createQuotaActivityTestEnv({
 
   const context = vm.createContext(sandbox);
   vm.runInContext(PALETTE_SRC, context, { filename: 'chart-palette.js' });
-  vm.runInContext(HEATMAP_SRC.slice(HEATMAP_SRC.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, {
-    filename: 'heatmap.js'
-  });
+  vm.runInContext(HEATMAP_SRC.slice(HEATMAP_SRC.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, { filename: 'heatmap.js' });
   vm.runInContext(QUOTA_ACTIVITY_SRC, context, { filename: 'quota-activity.js' });
 
   return {
@@ -615,8 +533,7 @@ function createQuotaActivityTestEnv({
     createSvgNode: (tag) => doc.createElementNS('http://www.w3.org/2000/svg', tag),
     getFocused: () => focusedEl,
     countDocListeners: (t) => countActive(docListeners, t),
-    fireDoc: (type, ev = {}) =>
-      fireList(docListeners, type, { type, preventDefault() {}, stopPropagation() {}, ...ev }),
+    fireDoc: (type, ev = {}) => fireList(docListeners, type, { type, preventDefault() {}, stopPropagation() {}, ...ev }),
     fireWin: (type, ev = {}) => fireList(winListeners, type, { type, ...ev })
   };
 }
@@ -676,7 +593,9 @@ function buildQuotaLedgerFixture(accountScopeKey = 'acct_alpha') {
           startDayYmd: '2026-12-18',
           endDayYmd: '2026-12-21',
           priceDate: '2026-12-21',
-          models: [{ modelKey: 'gemini-4-helium', equivalentTokens: 36_000_000 }]
+          models: [
+            { modelKey: 'gemini-4-helium', equivalentTokens: 36_000_000 }
+          ]
         }
       },
       shared_3p_pool: {
@@ -718,10 +637,7 @@ test('R19-07 1/3: ledger, summarize, parts, series and resolveWindowRate close c
 
   const tokenParts0 = api.parts(rows[0], 'tokens');
   assert.deepEqual(tokenParts0, [1000, 90500, 300]);
-  assert.equal(
-    tokenParts0.reduce((a, b) => a + b, 0),
-    rows[0].tokens
-  );
+  assert.equal(tokenParts0.reduce((a, b) => a + b, 0), rows[0].tokens);
 
   const costParts0 = api.parts(rows[0], 'cost');
   assert.equal(costParts0.length, 3);
@@ -744,20 +660,17 @@ test('R19-07 1/3: ledger, summarize, parts, series and resolveWindowRate close c
     valid: true,
     shared: false
   };
-  const resolved = api.resolveWindowRate(
-    {
-      rows,
-      now: NOW,
-      intervals: [],
-      active: { accountScopeKey: 'acct_a' },
-      accounts: [],
-      price: {},
-      raw
-    },
-    win
-  );
+  const resolved = api.resolveWindowRate({
+    rows,
+    now: NOW,
+    intervals: [],
+    active: { accountScopeKey: 'acct_a' },
+    accounts: [],
+    price: {},
+    raw
+  }, win);
   assert.equal(resolved.level, 1);
-  assert.ok(Math.abs(resolved.rate - 10 / 92500) < 1e-12);
+  assert.ok(Math.abs(resolved.rate - (10 / 92500)) < 1e-12);
 });
 
 test('R19-07 2/3: windows() maps shared_gemini_helium to Gemini Helium without leaking raw pool keys', () => {
@@ -802,14 +715,8 @@ test('R19-07 3/3: placeThumbs batches all geometry reads before writes and advan
   const handle = billing.mount(sb.host, { account: 'acct_a' });
   assert.equal(sb.getGcrCallsOnThumb(), 0);
   const firstWriteIdx1 = sb.ops.findIndex((o) => o.kind === 'write');
-  const lastReadIdx1 = sb.ops
-    .map((o, i) => (o.kind === 'read' ? i : -1))
-    .filter((i) => i >= 0)
-    .pop();
-  assert.ok(
-    lastReadIdx1 >= 0 && firstWriteIdx1 > lastReadIdx1,
-    'all offset reads must finish before any DOM or style write'
-  );
+  const lastReadIdx1 = sb.ops.map((o, i) => (o.kind === 'read' ? i : -1)).filter((i) => i >= 0).pop();
+  assert.ok(lastReadIdx1 >= 0 && firstWriteIdx1 > lastReadIdx1, 'all offset reads must finish before any DOM or style write');
   assert.equal(sb.getPendingRafCount(), 1);
   assert.equal(sb.flushRaf(), 1);
   for (const thumb of sb.root.querySelectorAll('.ub-seg-thumb')) {
@@ -818,44 +725,16 @@ test('R19-07 3/3: placeThumbs batches all geometry reads before writes and advan
 
   sb.clearOps();
   sb.setSegSpecs([
-    {
-      key: 'tab',
-      buttons: [
-        { active: false, left: 3, width: 64 },
-        { active: true, left: 67, width: 76 }
-      ]
-    },
-    {
-      key: 'period',
-      buttons: [
-        { active: true, left: 3, width: 52 },
-        { active: false, left: 55, width: 60 }
-      ]
-    },
-    {
-      key: 'schedule',
-      buttons: [
-        { active: true, left: 3, width: 70 },
-        { active: false, left: 73, width: 58 }
-      ]
-    }
+    { key: 'tab', buttons: [{ active: false, left: 3, width: 64 }, { active: true, left: 67, width: 76 }] },
+    { key: 'period', buttons: [{ active: true, left: 3, width: 52 }, { active: false, left: 55, width: 60 }] },
+    { key: 'schedule', buttons: [{ active: true, left: 3, width: 70 }, { active: false, left: 73, width: 58 }] }
   ]);
   handle.render({ force: true });
 
-  assert.equal(
-    sb.getGcrCallsOnThumb(),
-    0,
-    'placeThumbs must never trigger forced getBoundingClientRect reflow'
-  );
+  assert.equal(sb.getGcrCallsOnThumb(), 0, 'placeThumbs must never trigger forced getBoundingClientRect reflow');
   const firstWriteIdx2 = sb.ops.findIndex((o) => o.kind === 'write');
-  const lastReadIdx2 = sb.ops
-    .map((o, i) => (o.kind === 'read' ? i : -1))
-    .filter((i) => i >= 0)
-    .pop();
-  assert.ok(
-    lastReadIdx2 >= 0 && firstWriteIdx2 > lastReadIdx2,
-    'second render must keep strict read-batch then write-batch order'
-  );
+  const lastReadIdx2 = sb.ops.map((o, i) => (o.kind === 'read' ? i : -1)).filter((i) => i >= 0).pop();
+  assert.ok(lastReadIdx2 >= 0 && firstWriteIdx2 > lastReadIdx2, 'second render must keep strict read-batch then write-batch order');
 
   const tabThumb = sb.root.querySelectorAll('.seg')[0].querySelector('.ub-seg-thumb');
   assert.equal(tabThumb.classList.contains('ub-seg-no-anim'), true);
@@ -892,10 +771,7 @@ test('R19-08 1/4: poolDisplayName and capacity model table map shared_gemini_hel
     monthOffset: 0,
     yearOffset: 0,
     disposed: false,
-    opts: {
-      todayStr: '2026-12-21',
-      navState: { activityMetric: 'quota', activityPool: 'shared_gemini_helium' }
-    },
+    opts: { todayStr: '2026-12-21', navState: { activityMetric: 'quota', activityPool: 'shared_gemini_helium' } },
     data: { todayStr: '2026-12-21', quotaLedger: buildQuotaLedgerFixture('acct_alpha') }
   };
 
@@ -925,10 +801,7 @@ test('R19-08 1/4: poolDisplayName and capacity model table map shared_gemini_hel
     wrap: env.doc.createElement('div'),
     st: {
       ...st,
-      opts: {
-        todayStr: '2026-12-21',
-        navState: { activityMetric: 'quota', activityPool: 'shared_gemini_main' }
-      }
+      opts: { todayStr: '2026-12-21', navState: { activityMetric: 'quota', activityPool: 'shared_gemini_main' } }
     },
     renderAll() {},
     notifyNavState() {},
@@ -1003,10 +876,7 @@ test('R19-08 2/4: renderPaletteThresholdBar isolates per-input IME composing sta
   assert.equal(previews.length, 2, 'blur must clear stuck composing state on input 0');
   inputs[0].fire('keydown', { key: 'Enter' });
   assert.equal(commits.length, 1, 'Enter must commit cleanly after blur clears composing');
-  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), {
-    mode: 'custom',
-    thresholdsPct: [6, 18, 25]
-  });
+  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), { mode: 'custom', thresholdsPct: [6, 18, 25] });
 
   activity.destroy();
 });
@@ -1019,9 +889,7 @@ test('R19-08 3/4: threshold save failure rolls back cleanly and account switchin
       if (bridgeMode === 'fail_ok_false') return Promise.resolve({ ok: false });
       if (bridgeMode === 'throw') return Promise.reject(new Error('disk_readonly'));
       if (bridgeMode === 'deferred') {
-        return new Promise((resolve) => {
-          pendingResolvers.push(resolve);
-        });
+        return new Promise((resolve) => { pendingResolvers.push(resolve); });
       }
       return Promise.resolve({ ok: true });
     }
@@ -1048,9 +916,7 @@ test('R19-08 3/4: threshold save failure rolls back cleanly and account switchin
     doc: env.doc,
     wrap,
     st,
-    renderAll() {
-      renderCount += 1;
-    },
+    renderAll() { renderCount += 1; },
     notifyNavState() {},
     createSvgNode: env.createSvgNode
   });
@@ -1058,9 +924,7 @@ test('R19-08 3/4: threshold save failure rolls back cleanly and account switchin
   activity.renderPaletteThresholdBar(editor, '2026-12-21', {
     copy: { thresholdBaseLabel: 'Scale', thresholdCutsLabel: 'Cuts (%)' },
     onPreview() {},
-    onCommit() {
-      renderCount += 1;
-    }
+    onCommit() { renderCount += 1; }
   });
 
   const inputs = editor.querySelectorAll('[data-quota-cut]');
@@ -1071,31 +935,19 @@ test('R19-08 3/4: threshold save failure rolls back cleanly and account switchin
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
 
-  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), {
-    mode: 'custom',
-    thresholdsPct: [5, 15, 25]
-  });
+  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), { mode: 'custom', thresholdsPct: [5, 15, 25] });
+  assert.deepEqual(inputs.map((i) => i.value), ['5', '15', '25']);
   assert.deepEqual(
-    inputs.map((i) => i.value),
-    ['5', '15', '25']
+    JSON.parse(env.store.get('ag_quota_heat_threshold_config_v1')),
+    { mode: 'custom', thresholdsPct: [5, 15, 25] }
   );
-  assert.deepEqual(JSON.parse(env.store.get('ag_quota_heat_threshold_config_v1')), {
-    mode: 'custom',
-    thresholdsPct: [5, 15, 25]
-  });
 
   bridgeMode = 'throw';
   activity.setThresholdConfig({ mode: 'custom', thresholdsPct: [3, 12, 22] });
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), {
-    mode: 'custom',
-    thresholdsPct: [5, 15, 25]
-  });
-  assert.equal(
-    env.context.omQuotaRestoreThresholdConfig({ mode: 'custom', thresholdsPct: [4, 14, 28] }),
-    true
-  );
+  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), { mode: 'custom', thresholdsPct: [5, 15, 25] });
+  assert.equal(env.context.omQuotaRestoreThresholdConfig({ mode: 'custom', thresholdsPct: [4, 14, 28] }), true);
 
   bridgeMode = 'deferred';
   inputs[0].value = '1';
@@ -1108,14 +960,8 @@ test('R19-08 3/4: threshold save failure rolls back cleanly and account switchin
   st.opts.quotaHeatThresholdConfig = { mode: 'absolute', thresholdsPct: [5, 15, 25] };
   activity.bounds({ todayStr: '2026-12-21', earliestDate: '2026-12-01', hasFirstUse: true });
 
-  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), {
-    mode: 'absolute',
-    thresholdsPct: [5, 15, 25]
-  });
-  assert.deepEqual(
-    inputs.map((i) => i.value),
-    ['5', '15', '25']
-  );
+  assert.deepEqual(JSON.parse(JSON.stringify(activity.getThresholdConfig())), { mode: 'absolute', thresholdsPct: [5, 15, 25] });
+  assert.deepEqual(inputs.map((i) => i.value), ['5', '15', '25']);
 
   pendingResolvers.shift()({ ok: true });
   await new Promise((r) => setImmediate(r));
@@ -1143,15 +989,8 @@ test('R19-08 4/4: openCal auto-focuses calendar day, navigates via Arrow keys in
     monthOffset: 0,
     yearOffset: 0,
     disposed: false,
-    opts: {
-      todayStr: '2026-12-21',
-      navState: { activityMetric: 'quota', activityPool: 'shared_gemini_main' }
-    },
-    data: {
-      todayStr: '2026-12-21',
-      firstUseDate: '2026-11-28',
-      quotaLedger: buildQuotaLedgerFixture('acct_cal')
-    }
+    opts: { todayStr: '2026-12-21', navState: { activityMetric: 'quota', activityPool: 'shared_gemini_main' } },
+    data: { todayStr: '2026-12-21', firstUseDate: '2026-11-28', quotaLedger: buildQuotaLedgerFixture('acct_cal') }
   };
 
   const activity = env.context.omCreateQuotaActivity({
@@ -1175,16 +1014,8 @@ test('R19-08 4/4: openCal auto-focuses calendar day, navigates via Arrow keys in
   const pointerBeforeOpen = env.countDocListeners('pointerdown');
   dateTrigger.click();
   assert.equal(popover.hidden, false);
-  assert.equal(
-    env.countDocListeners('pointerdown') - pointerBeforeOpen,
-    1,
-    'PointerEvent environment must bind single pointerdown listener'
-  );
-  assert.equal(
-    env.countDocListeners('mousedown'),
-    0,
-    'PointerEvent environment must not double-bind mousedown'
-  );
+  assert.equal(env.countDocListeners('pointerdown') - pointerBeforeOpen, 1, 'PointerEvent environment must bind single pointerdown listener');
+  assert.equal(env.countDocListeners('mousedown'), 0, 'PointerEvent environment must not double-bind mousedown');
 
   const initialFocus = env.getFocused();
   assert.ok(initialFocus, 'openCal must move focus into the calendar grid');
@@ -1208,11 +1039,7 @@ test('R19-08 4/4: openCal auto-focuses calendar day, navigates via Arrow keys in
   env.getFocused().fire('keydown', { key: 'ArrowUp' });
   env.getFocused().fire('keydown', { key: 'ArrowUp' });
   env.getFocused().fire('keydown', { key: 'ArrowUp' });
-  assert.equal(
-    env.getFocused().getAttribute('data-qa-cal-day'),
-    '2026-11-28',
-    'ArrowUp across month boundary rolls month and clamps to minDate'
-  );
+  assert.equal(env.getFocused().getAttribute('data-qa-cal-day'), '2026-11-28', 'ArrowUp across month boundary rolls month and clamps to minDate');
 
   env.getFocused().fire('keydown', { key: 'Enter' });
   assert.equal(popover.hidden, true);

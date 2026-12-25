@@ -47,11 +47,7 @@ function createMockDom(opts = {}) {
       this._set = new Set();
     }
     _load(str) {
-      this._set = new Set(
-        String(str || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      );
+      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
     }
     _sync() {
       this._el._className = Array.from(this._set).join(' ');
@@ -107,10 +103,7 @@ function createMockDom(opts = {}) {
   }
 
   function matchComplexSelector(el, selector) {
-    const groups = String(selector || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
     return groups.some((group) => {
       const parts = group.split(/\s+/).filter(Boolean);
       if (!parts.length) return false;
@@ -166,15 +159,9 @@ function createMockDom(opts = {}) {
       const styleMap = {};
       this.style = new Proxy(styleMap, {
         get(target, prop) {
-          if (prop === 'setProperty')
-            return (k, v) => {
-              target[String(k)] = String(v);
-            };
+          if (prop === 'setProperty') return (k, v) => { target[String(k)] = String(v); };
           if (prop === 'getPropertyValue') return (k) => target[String(k)] || '';
-          if (prop === 'removeProperty')
-            return (k) => {
-              delete target[String(k)];
-            };
+          if (prop === 'removeProperty') return (k) => { delete target[String(k)]; };
           return target[prop] ?? '';
         },
         set(target, prop, val) {
@@ -186,56 +173,31 @@ function createMockDom(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (
-          cur === this.ownerDocument.documentElement ||
-          cur === this.ownerDocument.body ||
-          cur === this.ownerDocument.head
-        ) {
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
           return true;
         }
         cur = cur.parentNode || cur.parentElement || cur.host || null;
       }
       return false;
     }
-    get id() {
-      return this._id;
-    }
-    set id(v) {
-      this._id = String(v || '');
-      this._attrs.set('id', this._id);
-    }
-    get className() {
-      return this._className;
-    }
-    set className(v) {
-      this._className = String(v || '');
-      this.classList._load(this._className);
-      this._attrs.set('class', this._className);
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    get id() { return this._id; }
+    set id(v) { this._id = String(v || ''); this._attrs.set('id', this._id); }
+    get className() { return this._className; }
+    set className(v) { this._className = String(v || ''); this.classList._load(this._className); this._attrs.set('class', this._className); }
+    get firstElementChild() { return this.children[0] || null; }
     get textContent() {
       if (this.children.length === 0) return this._text;
       return this._text + this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
-      for (const ch of this.children) {
-        ch.parentNode = null;
-        ch.parentElement = null;
-      }
+      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
       this.children = [];
       this._text = String(v ?? '');
     }
-    get innerHTML() {
-      return this._html;
-    }
+    get innerHTML() { return this._html; }
     set innerHTML(v) {
       this._html = String(v ?? '');
-      for (const ch of this.children) {
-        ch.parentNode = null;
-        ch.parentElement = null;
-      }
+      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
       this.children = [];
       this._text = '';
     }
@@ -256,12 +218,8 @@ function createMockDom(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) {
-      return this._attrs.has(String(k));
-    }
-    removeAttribute(k) {
-      this._attrs.delete(String(k));
-    }
+    hasAttribute(k) { return this._attrs.has(String(k)); }
+    removeAttribute(k) { this._attrs.delete(String(k)); }
     appendChild(child) {
       if (!child) return child;
       if (child.parentNode) child.remove();
@@ -302,9 +260,7 @@ function createMockDom(opts = {}) {
     }
     setPointerCapture() {}
     releasePointerCapture() {}
-    matches(sel) {
-      return matchComplexSelector(this, sel);
-    }
+    matches(sel) { return matchComplexSelector(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -329,12 +285,8 @@ function createMockDom(opts = {}) {
       walk(this);
       return out;
     }
-    querySelectorAll(sel) {
-      return this._walkMatch(sel, false);
-    }
-    querySelector(sel) {
-      return this._walkMatch(sel, true)[0] || null;
-    }
+    querySelectorAll(sel) { return this._walkMatch(sel, false); }
+    querySelector(sel) { return this._walkMatch(sel, true)[0] || null; }
     addEventListener(type, fn, capture = false) {
       addListener(this._listeners, type, fn, capture);
     }
@@ -365,21 +317,11 @@ function createMockDom(opts = {}) {
   const doc = {
     nodeType: 9,
     activeElement: null,
-    get visibilityState() {
-      return visibilityState;
-    },
-    set visibilityState(v) {
-      visibilityState = v;
-    },
-    get hidden() {
-      return visibilityState === 'hidden';
-    },
-    createElement(tag) {
-      return new MockElement(tag, doc);
-    },
-    createElementNS(_ns, tag) {
-      return new MockElement(tag, doc);
-    },
+    get visibilityState() { return visibilityState; },
+    set visibilityState(v) { visibilityState = v; },
+    get hidden() { return visibilityState === 'hidden'; },
+    createElement(tag) { return new MockElement(tag, doc); },
+    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
     getElementById(id) {
       counters.getElementById += 1;
       const walk = (node) => {
@@ -412,12 +354,8 @@ function createMockDom(opts = {}) {
       counters.querySelectorAll += 1;
       return [...doc.head._walkMatch(sel, false), ...doc.body._walkMatch(sel, false)];
     },
-    addEventListener(type, fn, capture = false) {
-      addListener(docListeners, type, fn, capture);
-    },
-    removeEventListener(type, fn, capture = false) {
-      removeListener(docListeners, type, fn, capture);
-    },
+    addEventListener(type, fn, capture = false) { addListener(docListeners, type, fn, capture); },
+    removeEventListener(type, fn, capture = false) { removeListener(docListeners, type, fn, capture); },
     dispatchEvent(rawEv) {
       const ev = {
         type: rawEv?.type || 'event',
@@ -457,30 +395,14 @@ function createMockDom(opts = {}) {
         this.assignCalls.push(String(url));
       }
     },
-    get innerWidth() {
-      return viewportW;
-    },
-    set innerWidth(v) {
-      viewportW = v;
-    },
-    get innerHeight() {
-      return viewportH;
-    },
-    set innerHeight(v) {
-      viewportH = v;
-    },
-    get screenX() {
-      return screenX;
-    },
-    set screenX(v) {
-      screenX = v;
-    },
-    get screenY() {
-      return screenY;
-    },
-    set screenY(v) {
-      screenY = v;
-    },
+    get innerWidth() { return viewportW; },
+    set innerWidth(v) { viewportW = v; },
+    get innerHeight() { return viewportH; },
+    set innerHeight(v) { viewportH = v; },
+    get screenX() { return screenX; },
+    set screenX(v) { screenX = v; },
+    get screenY() { return screenY; },
+    set screenY(v) { screenY = v; },
     setTimeout,
     clearTimeout,
     requestAnimationFrame(cb) {
@@ -488,24 +410,16 @@ function createMockDom(opts = {}) {
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) {
-      rafQueue.delete(id);
-    },
+    cancelAnimationFrame(id) { rafQueue.delete(id); },
     matchMedia(query) {
       return {
-        matches: /prefers-reduced-motion:\s*reduce/i.test(String(query || ''))
-          ? reducedMotion
-          : false,
+        matches: /prefers-reduced-motion:\s*reduce/i.test(String(query || '')) ? reducedMotion : false,
         addEventListener() {},
         removeEventListener() {}
       };
     },
-    addEventListener(type, fn, capture = false) {
-      addListener(winListeners, type, fn, capture);
-    },
-    removeEventListener(type, fn, capture = false) {
-      removeListener(winListeners, type, fn, capture);
-    },
+    addEventListener(type, fn, capture = false) { addListener(winListeners, type, fn, capture); },
+    removeEventListener(type, fn, capture = false) { removeListener(winListeners, type, fn, capture); },
     dispatchEvent(rawEv) {
       const ev = {
         type: rawEv?.type || 'event',
@@ -543,14 +457,8 @@ function createMockDom(opts = {}) {
     counters,
     resetCounters,
     flushRaf,
-    setViewport(w, h) {
-      viewportW = w;
-      viewportH = h;
-    },
-    setScreenPos(x, y) {
-      screenX = x;
-      screenY = y;
-    }
+    setViewport(w, h) { viewportW = w; viewportH = h; },
+    setScreenPos(x, y) { screenX = x; screenY = y; }
   };
 }
 
@@ -798,14 +706,7 @@ test('R16-08A: orb-positioning 透传 communityLoungeActive 且 detectBlockingHo
   assert.equal(orb.hidden, false);
 
   loungeActive = true;
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 1,
-    clientX: 620,
-    clientY: 420,
-    timeStamp: 10
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 620, clientY: 420, timeStamp: 10 });
   assert.equal(ctrl.getState().hiddenByModal, true);
   assert.equal(ctrl.getState().hiddenReason, 'community-lounge');
   assert.equal(ctrl.getState().isDragging, false);
@@ -861,30 +762,10 @@ test('R16-08B: clearSnapAnimation 中断吸附动画时同步落盘 displayPos �
   });
   ctrl.attach(orb);
 
-  orb.dispatchEvent({
-    type: 'pointerdown',
-    button: 0,
-    pointerId: 1,
-    clientX: 320,
-    clientY: 320,
-    timeStamp: 10
-  });
-  env.win.dispatchEvent({
-    type: 'pointermove',
-    pointerId: 1,
-    buttons: 1,
-    clientX: 60,
-    clientY: 320,
-    timeStamp: 40
-  });
+  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 320, clientY: 320, timeStamp: 10 });
+  env.win.dispatchEvent({ type: 'pointermove', pointerId: 1, buttons: 1, clientX: 60, clientY: 320, timeStamp: 40 });
   env.flushRaf();
-  env.win.dispatchEvent({
-    type: 'pointerup',
-    pointerId: 1,
-    clientX: 60,
-    clientY: 320,
-    timeStamp: 60
-  });
+  env.win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 60, clientY: 320, timeStamp: 60 });
 
   assert.equal(orb.classList.contains('is-snapping'), true);
   assert.equal(orb.style.left, '300px');
@@ -914,14 +795,8 @@ test('R16-08B: clearSnapAnimation 中断吸附动画时同步落盘 displayPos �
 
   const clamped = ctrl.getState().displayPos;
   const bounds = AGOrbPositioning.computeSafeOrbBounds(420, 320, AGOrbPositioning.ORB_SIZE_PX);
-  assert.ok(
-    clamped.x >= bounds.minX && clamped.x <= bounds.maxX,
-    `x=${clamped.x} 超出 [${bounds.minX}, ${bounds.maxX}]`
-  );
-  assert.ok(
-    clamped.y >= bounds.minY && clamped.y <= bounds.maxY,
-    `y=${clamped.y} 超出 [${bounds.minY}, ${bounds.maxY}]`
-  );
+  assert.ok(clamped.x >= bounds.minX && clamped.x <= bounds.maxX, `x=${clamped.x} 超出 [${bounds.minX}, ${bounds.maxX}]`);
+  assert.ok(clamped.y >= bounds.minY && clamped.y <= bounds.maxY, `y=${clamped.y} 超出 [${bounds.minY}, ${bounds.maxY}]`);
   assert.equal(orb.style.left, `${clamped.x}px`);
   assert.equal(orb.style.top, `${clamped.y}px`);
 

@@ -9,10 +9,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const CORE_CODE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-const RENDERER_CODE = fs.readFileSync(
-  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
-  'utf8'
-);
+const RENDERER_CODE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
 
 function findBrowserExecutable() {
   const candidates = [
@@ -30,7 +27,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -58,12 +55,10 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch {}
+      } catch { }
     });
   }
-  async connect() {
-    await this.readyPromise;
-  }
+  async connect() { await this.readyPromise; }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
@@ -71,20 +66,11 @@ class CdpClient {
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true
-    });
-    if (res?.exceptionDetails)
-      throw new Error(`Page eval error: ${JSON.stringify(res.exceptionDetails)}`);
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res?.exceptionDetails) throw new Error(`Page eval error: ${JSON.stringify(res.exceptionDetails)}`);
     return res?.result?.value;
   }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
+  close() { try { this.ws.close(); } catch { } }
 }
 
 function buildMockHostHtml() {
@@ -402,37 +388,25 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
     chromeEnv.USERPROFILE = sysHome;
     chromeEnv.HOME = sysHome;
   }
-  const proc = spawn(
-    browserExe,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1920,960',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv }
-  );
+  const proc = spawn(browserExe, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1920,960',
+    `http://127.0.0.1:${port}/`
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv });
 
   let cdp = null;
   t.after(async () => {
-    try {
-      cdp?.close();
-    } catch {}
-    try {
-      proc.kill();
-    } catch {}
-    try {
-      srv.close();
-    } catch {}
+    try { cdp?.close(); } catch { }
+    try { proc.kill(); } catch { }
+    try { srv.close(); } catch { }
     await new Promise((r) => setTimeout(r, 150));
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
@@ -441,33 +415,18 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
     proc.stderr.on('data', (c) => {
       buf += c.toString('utf8');
       const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
+      if (m) { clearTimeout(timer); resolve(m[1]); }
     });
-    proc.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Browser exited ${code}: ${buf}`));
-    });
+    proc.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Browser exited ${code}: ${buf}`)); });
   });
 
-  const targets = await (
-    await fetch(
-      wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
-    )
-  ).json();
+  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
   const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
   cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 1920,
-    height: 960,
-    deviceScaleFactor: 1,
-    mobile: false
-  });
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
   await cdp.evaluate(`new Promise((resolve, reject) => {
@@ -659,78 +618,29 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
       `[${w}px] 宿主按钮在上方独立行时 bar.style.paddingRight 必须为 '' 或 '0px'，实际=${JSON.stringify(m.inlinePaddingRight)}`
     );
     assert.ok(m.barHeight <= 38, `[${w}px] 宽屏顶栏必须严格单行 (<=38px)，实际=${m.barHeight}px`);
-    assert.ok(
-      m.pbarHeight > 0 && m.pbarHeight <= 36,
-      `[${w}px] 宽屏独立预设栏必须严格单行 (<=36px)，实际=${m.pbarHeight}px`
-    );
+    assert.ok(m.pbarHeight > 0 && m.pbarHeight <= 36, `[${w}px] 宽屏独立预设栏必须严格单行 (<=36px)，实际=${m.pbarHeight}px`);
     assert.equal(m.pbarWrap, null, `[${w}px] 宽屏不得设置 data-pbar-wrap`);
     assert.equal(m.headerWrap, null, `[${w}px] 宽屏不得设置 data-header-wrap`);
     assert.equal(m.closeDisplay, 'none', `[${w}px] aux 停靠态 #close 必须 display:none`);
     assert.equal(m.closeOffsetWidth, 0, `[${w}px] aux 停靠态 #close offsetWidth 必须为 0`);
 
-    assert.ok(
-      m.qsHeight !== null &&
-        m.pbtnHeight !== null &&
-        m.cbtnHeight !== null &&
-        m.modeBtnHeight !== null,
-      `[${w}px] 必须完整渲染分段器与右侧按钮`
-    );
-    assert.ok(
-      Math.abs(m.qsHeight - m.pbtnHeight) <= 0.5,
-      `[${w}px] .ag-aux-qs-bar(${m.qsHeight}) 与 .fsp-pbtn(${m.pbtnHeight}) 高度差须 <=0.5px`
-    );
-    assert.ok(
-      Math.abs(m.qsHeight - m.cbtnHeight) <= 0.5,
-      `[${w}px] .ag-aux-qs-bar(${m.qsHeight}) 与 .fsp-cbtn(${m.cbtnHeight}) 高度差须 <=0.5px`
-    );
-    assert.ok(
-      Math.abs(m.qsHeight - m.modeBtnHeight) <= 0.5,
-      `[${w}px] .ag-aux-qs-bar(${m.qsHeight}) 与 .panel-mode-switch-btn(${m.modeBtnHeight}) 高度差须 <=0.5px`
-    );
+    assert.ok(m.qsHeight !== null && m.pbtnHeight !== null && m.cbtnHeight !== null && m.modeBtnHeight !== null, `[${w}px] 必须完整渲染分段器与右侧按钮`);
+    assert.ok(Math.abs(m.qsHeight - m.pbtnHeight) <= 0.5, `[${w}px] .ag-aux-qs-bar(${m.qsHeight}) 与 .fsp-pbtn(${m.pbtnHeight}) 高度差须 <=0.5px`);
+    assert.ok(Math.abs(m.qsHeight - m.cbtnHeight) <= 0.5, `[${w}px] .ag-aux-qs-bar(${m.qsHeight}) 与 .fsp-cbtn(${m.cbtnHeight}) 高度差须 <=0.5px`);
+    assert.ok(Math.abs(m.qsHeight - m.modeBtnHeight) <= 0.5, `[${w}px] .ag-aux-qs-bar(${m.qsHeight}) 与 .panel-mode-switch-btn(${m.modeBtnHeight}) 高度差须 <=0.5px`);
 
-    assert.ok(
-      m.qsLeft !== null && m.qboxLeft !== null && m.ovLeft !== null,
-      `[${w}px] 必须存在 .ag-aux-qs-bar、#fsp-qbox 与总览大卡`
-    );
-    assert.ok(
-      Math.abs(m.qsLeft - m.qboxLeft) <= 1.5,
-      `[${w}px] 左线对齐：.ag-aux-qs-bar(${m.qsLeft}) vs #fsp-qbox(${m.qboxLeft}) 差须 <=1.5px`
-    );
-    assert.ok(
-      Math.abs(m.qsLeft - m.ovLeft) <= 1.5,
-      `[${w}px] 左线对齐：.ag-aux-qs-bar(${m.qsLeft}) vs 总览大卡(${m.ovLeft}) 差须 <=1.5px`
-    );
-    assert.ok(
-      Math.abs(m.qboxLeft - m.ovLeft) <= 1.5,
-      `[${w}px] 左线对齐：#fsp-qbox(${m.qboxLeft}) vs 总览大卡(${m.ovLeft}) 差须 <=1.5px`
-    );
+    assert.ok(m.qsLeft !== null && m.qboxLeft !== null && m.ovLeft !== null, `[${w}px] 必须存在 .ag-aux-qs-bar、#fsp-qbox 与总览大卡`);
+    assert.ok(Math.abs(m.qsLeft - m.qboxLeft) <= 1.5, `[${w}px] 左线对齐：.ag-aux-qs-bar(${m.qsLeft}) vs #fsp-qbox(${m.qboxLeft}) 差须 <=1.5px`);
+    assert.ok(Math.abs(m.qsLeft - m.ovLeft) <= 1.5, `[${w}px] 左线对齐：.ag-aux-qs-bar(${m.qsLeft}) vs 总览大卡(${m.ovLeft}) 差须 <=1.5px`);
+    assert.ok(Math.abs(m.qboxLeft - m.ovLeft) <= 1.5, `[${w}px] 左线对齐：#fsp-qbox(${m.qboxLeft}) vs 总览大卡(${m.ovLeft}) 差须 <=1.5px`);
 
-    assert.ok(
-      m.ghRight !== null && m.fbCntRight !== null && m.ovRight !== null,
-      `[${w}px] 必须存在 #btn-github-repo、#fsp-fb 右侧统计与总览大卡`
-    );
-    assert.ok(
-      Math.abs(m.ghRight - m.fbCntRight) <= 2.0,
-      `[${w}px] 右线对齐：#btn-github-repo(${m.ghRight}) vs #fsp-fb(.fsp-cnt=${m.fbCntRight}) 差须 <=2.0px (sbW=${m.panelScrollbarWidth})`
-    );
-    assert.ok(
-      Math.abs(m.ghRight - m.ovRight) <= 2.0,
-      `[${w}px] 右线对齐：#btn-github-repo(${m.ghRight}) vs 总览大卡(${m.ovRight}) 差须 <=2.0px (sbW=${m.panelScrollbarWidth})`
-    );
-    assert.ok(
-      Math.abs(m.fbCntRight - m.ovRight) <= 2.0,
-      `[${w}px] 右线对齐：#fsp-fb(.fsp-cnt=${m.fbCntRight}) vs 总览大卡(${m.ovRight}) 差须 <=2.0px`
-    );
+    assert.ok(m.ghRight !== null && m.fbCntRight !== null && m.ovRight !== null, `[${w}px] 必须存在 #btn-github-repo、#fsp-fb 右侧统计与总览大卡`);
+    assert.ok(Math.abs(m.ghRight - m.fbCntRight) <= 2.0, `[${w}px] 右线对齐：#btn-github-repo(${m.ghRight}) vs #fsp-fb(.fsp-cnt=${m.fbCntRight}) 差须 <=2.0px (sbW=${m.panelScrollbarWidth})`);
+    assert.ok(Math.abs(m.ghRight - m.ovRight) <= 2.0, `[${w}px] 右线对齐：#btn-github-repo(${m.ghRight}) vs 总览大卡(${m.ovRight}) 差须 <=2.0px (sbW=${m.panelScrollbarWidth})`);
+    assert.ok(Math.abs(m.fbCntRight - m.ovRight) <= 2.0, `[${w}px] 右线对齐：#fsp-fb(.fsp-cnt=${m.fbCntRight}) vs 总览大卡(${m.ovRight}) 差须 <=2.0px`);
 
-    assert.ok(
-      m.maxCyDelta <= 1.5,
-      `[${w}px] 顶栏可见按钮垂直中心 Y 偏差须 <=1.5px，实际=${m.maxCyDelta.toFixed(2)}px`
-    );
-    assert.deepEqual(
-      m.clippedBtns,
-      [],
-      `[${w}px] 宽屏顶栏所有按钮不得裁切溢出: ${JSON.stringify(m.clippedBtns)}`
-    );
+    assert.ok(m.maxCyDelta <= 1.5, `[${w}px] 顶栏可见按钮垂直中心 Y 偏差须 <=1.5px，实际=${m.maxCyDelta.toFixed(2)}px`);
+    assert.deepEqual(m.clippedBtns, [], `[${w}px] 宽屏顶栏所有按钮不得裁切溢出: ${JSON.stringify(m.clippedBtns)}`);
     assert.deepEqual(m.overlaps, [], `[${w}px] 同行顶栏按钮不得水平重叠`);
   }
 
@@ -742,47 +652,20 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
     );
     assert.equal(m.closeDisplay, 'none', `[${w}px] 窄屏 aux 停靠态 #close 仍须隐藏`);
     assert.equal(m.closeOffsetWidth, 0, `[${w}px] 窄屏 aux 停靠态 #close offsetWidth 必须为 0`);
-    assert.equal(
-      m.pbarFlexWrap,
-      'wrap',
-      `[${w}px] 窄屏 #fsp-pbar 必须 flex-wrap: wrap，严禁单行裁剪`
-    );
-    assert.equal(
-      m.pbarOverflowX,
-      'visible',
-      `[${w}px] 窄屏 #fsp-pbar 必须 overflow-x: visible，严禁滚动隐藏`
-    );
+    assert.equal(m.pbarFlexWrap, 'wrap', `[${w}px] 窄屏 #fsp-pbar 必须 flex-wrap: wrap，严禁单行裁剪`);
+    assert.equal(m.pbarOverflowX, 'visible', `[${w}px] 窄屏 #fsp-pbar 必须 overflow-x: visible，严禁滚动隐藏`);
     if (w >= 470) {
-      assert.ok(
-        m.pbarHeight > 0 && m.pbarHeight <= 36,
-        `[${w}px] >=470px 下独立预设栏必须稳稳单行不掉行 (<=36px)，实际=${m.pbarHeight}px`
-      );
+      assert.ok(m.pbarHeight > 0 && m.pbarHeight <= 36, `[${w}px] >=470px 下独立预设栏必须稳稳单行不掉行 (<=36px)，实际=${m.pbarHeight}px`);
     }
     assert.equal(m.pbtnCount, 4, `[${w}px] 窄屏必须完整呈现全部 4 个预设按钮`);
     assert.equal(m.hasCbtn, true, `[${w}px] 窄屏 [定制] 按钮必须完整可见`);
     assert.equal(m.hasGbtn, true, `[${w}px] 窄屏 [布局说明] 按钮必须完整可见`);
     assert.ok(m.hasQsBtns >= 2, `[${w}px] 窄屏分段切换按钮必须完整可见`);
-    assert.ok(
-      m.minBtnWidth > 16,
-      `[${w}px] 所有可见顶栏按钮宽度须 >16px，实际最小=${m.minBtnWidth.toFixed(2)}px`
-    );
-    assert.deepEqual(
-      m.clippedBtns,
-      [],
-      `[${w}px] 窄屏顶栏按钮严禁腰斩切字或越出右缘: ${JSON.stringify(m.clippedBtns)}`
-    );
-    assert.ok(
-      m.maxOverflowLeft <= 0.5,
-      `[${w}px] 窄屏顶栏按钮不得左侧越界，实际=${m.maxOverflowLeft.toFixed(2)}px`
-    );
-    assert.ok(
-      m.maxOverflowRight <= 1.0,
-      `[${w}px] 窄屏顶栏按钮不得右侧越界，实际=${m.maxOverflowRight.toFixed(2)}px`
-    );
-    assert.ok(
-      Math.abs(m.qsHeight - m.pbtnHeight) <= 0.5,
-      `[${w}px] 窄屏 .ag-aux-qs-bar 与 .fsp-pbtn 高度差须 <=0.5px`
-    );
+    assert.ok(m.minBtnWidth > 16, `[${w}px] 所有可见顶栏按钮宽度须 >16px，实际最小=${m.minBtnWidth.toFixed(2)}px`);
+    assert.deepEqual(m.clippedBtns, [], `[${w}px] 窄屏顶栏按钮严禁腰斩切字或越出右缘: ${JSON.stringify(m.clippedBtns)}`);
+    assert.ok(m.maxOverflowLeft <= 0.5, `[${w}px] 窄屏顶栏按钮不得左侧越界，实际=${m.maxOverflowLeft.toFixed(2)}px`);
+    assert.ok(m.maxOverflowRight <= 1.0, `[${w}px] 窄屏顶栏按钮不得右侧越界，实际=${m.maxOverflowRight.toFixed(2)}px`);
+    assert.ok(Math.abs(m.qsHeight - m.pbtnHeight) <= 0.5, `[${w}px] 窄屏 .ag-aux-qs-bar 与 .fsp-pbtn 高度差须 <=0.5px`);
     assert.deepEqual(m.overlaps, [], `[${w}px] 窄屏同行顶栏按钮不得水平重叠`);
 
     if (w === 380) {
@@ -813,39 +696,17 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
         };
       })()`);
       assert.equal(popGeom.open, true, '[380px] 定制弹窗必须成功展开');
-      assert.equal(
-        popGeom.exceedsClientWidth,
-        false,
-        `[380px] 定制弹窗严禁超出 #fsp-root.clientWidth (${popGeom.contentW}) 压盖滚动条: ${JSON.stringify(popGeom)}`
-      );
-      assert.ok(
-        popGeom.leftGap >= 6 && popGeom.rightGap >= 6,
-        `[380px] 定制弹窗左右边距须 >=6px: ${JSON.stringify(popGeom)}`
-      );
-      assert.ok(
-        popGeom.asymmetry <= 2,
-        `[380px] 定制弹窗左右边距差须 <=2px，实际=${popGeom.asymmetry.toFixed(2)}px (${JSON.stringify(popGeom)})`
-      );
+      assert.equal(popGeom.exceedsClientWidth, false, `[380px] 定制弹窗严禁超出 #fsp-root.clientWidth (${popGeom.contentW}) 压盖滚动条: ${JSON.stringify(popGeom)}`);
+      assert.ok(popGeom.leftGap >= 6 && popGeom.rightGap >= 6, `[380px] 定制弹窗左右边距须 >=6px: ${JSON.stringify(popGeom)}`);
+      assert.ok(popGeom.asymmetry <= 2, `[380px] 定制弹窗左右边距差须 <=2px，实际=${popGeom.asymmetry.toFixed(2)}px (${JSON.stringify(popGeom)})`);
     }
   }
 
   await measureAtAuxWidth(1080, 1440);
 
   async function sendEscapeKey() {
-    await cdp.send('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key: 'Escape',
-      code: 'Escape',
-      windowsVirtualKeyCode: 27,
-      nativeVirtualKeyCode: 27
-    });
-    await cdp.send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key: 'Escape',
-      code: 'Escape',
-      windowsVirtualKeyCode: 27,
-      nativeVirtualKeyCode: 27
-    });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
     await new Promise((r) => setTimeout(r, 120));
   }
 
@@ -921,11 +782,7 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
   })()`);
   assert.equal(afterEditorEsc.activeElId, 'ask-anything-editor', '焦点应在宿主输入框内');
   assert.equal(afterEditorEsc.panelHidden, false, '宿主输入框内按 Esc 绝不可误关右侧完整面板');
-  assert.equal(
-    afterEditorEsc.tabVisible,
-    true,
-    '宿主输入框内按 Esc 绝不可误关 Context Viewer 标签页'
-  );
+  assert.equal(afterEditorEsc.tabVisible, true, '宿主输入框内按 Esc 绝不可误关 Context Viewer 标签页');
 
   await cdp.evaluate(`(() => {
     document.getElementById('ask-anything-editor').blur();
@@ -945,23 +802,11 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
       nativeVisibility: ncStyle ? ncStyle.visibility : 'hidden'
     };
   })()`);
-  assert.equal(
-    afterCloseEsc.tabHidden,
-    true,
-    '无子层按 Esc 必须彻底关闭 Context Viewer 原生标签页'
-  );
+  assert.equal(afterCloseEsc.tabHidden, true, '无子层按 Esc 必须彻底关闭 Context Viewer 原生标签页');
   assert.equal(afterCloseEsc.tabActive, false, '关闭后标签页不得保持激活态');
-  assert.equal(
-    afterCloseEsc.stripPluginActive,
-    null,
-    '关闭后 strip 上不得残留 data-ag-cm-tab-active'
-  );
+  assert.equal(afterCloseEsc.stripPluginActive, null, '关闭后 strip 上不得残留 data-ag-cm-tab-active');
   assert.equal(afterCloseEsc.nativeOccluded, null, '存在其他原生标签页时必须解除对原生内容的遮挡');
-  assert.equal(
-    afterCloseEsc.nativeVisibility,
-    'visible',
-    '存在其他原生标签页时原生内容必须恢复可见'
-  );
+  assert.equal(afterCloseEsc.nativeVisibility, 'visible', '存在其他原生标签页时原生内容必须恢复可见');
 
   await cdp.evaluate(`(async () => {
     document.getElementById('host-plus-btn').click();
@@ -994,10 +839,7 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
   })()`);
   assert.equal(afterReopen.panelHidden, false, '关闭后重开 #panel 必须 100% 恢复可见');
   assert.notEqual(afterReopen.panelDisplay, 'none', '关闭后重开 #panel 不得保持 display:none');
-  assert.ok(
-    afterReopen.panelWidth > 200 && afterReopen.panelHeight > 200,
-    `重开后 #panel 尺寸必须正常，实际=${afterReopen.panelWidth}x${afterReopen.panelHeight}`
-  );
+  assert.ok(afterReopen.panelWidth > 200 && afterReopen.panelHeight > 200, `重开后 #panel 尺寸必须正常，实际=${afterReopen.panelWidth}x${afterReopen.panelHeight}`);
   assert.ok(afterReopen.barWidth > 200, `重开后顶栏宽度必须正常，实际=${afterReopen.barWidth}`);
 
   await cdp.evaluate(`(() => {
@@ -1011,22 +853,10 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
     restoreClicks: window.__hostState.restoreMaximizeClicks,
     closeClicks: window.__hostState.closeClicks
   }))()`);
-  assert.equal(
-    afterSoloMaxEsc.maximized,
-    false,
-    '无其他原生标签且处于最大化时按 Esc 必须退出宿主最大化'
-  );
-  assert.equal(
-    afterSoloMaxEsc.sidePanelOpen,
-    false,
-    '无其他原生标签时按 Esc 必须收起辅助栏，严禁留死黑空壳'
-  );
+  assert.equal(afterSoloMaxEsc.maximized, false, '无其他原生标签且处于最大化时按 Esc 必须退出宿主最大化');
+  assert.equal(afterSoloMaxEsc.sidePanelOpen, false, '无其他原生标签时按 Esc 必须收起辅助栏，严禁留死黑空壳');
 
-  assert.deepEqual(
-    cdp.exceptions,
-    [],
-    `测试全程不得抛出未捕获异常: ${JSON.stringify(cdp.exceptions)}`
-  );
+  assert.deepEqual(cdp.exceptions, [], `测试全程不得抛出未捕获异常: ${JSON.stringify(cdp.exceptions)}`);
 });
 
 function buildMock240TriPaneHtml() {
@@ -1240,8 +1070,7 @@ function buildMock240TriPaneHtml() {
 </html>`;
 }
 
-test(
-  'Antigravity 2.40.0 并排三栏完整功能回归：newTab__empty/WcvBrowser 展开、互换、46px 齐平、右上角零色差与 540px 带重置单行预设栏',
+test('Antigravity 2.40.0 并排三栏完整功能回归：newTab__empty/WcvBrowser 展开、互换、46px 齐平、右上角零色差与 540px 带重置单行预设栏',
   { timeout: 60000 },
   async (t) => {
     const chromePath = findBrowserExecutable();
@@ -1275,42 +1104,26 @@ test(
       chromeEnv240.HOME = sysHome;
     }
 
-    const child = spawn(
-      chromePath,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--remote-debugging-port=0',
-        '--window-size=1706,960',
-        `--user-data-dir=${userDataDir}`,
-        `http://127.0.0.1:${port}/`
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'], env: chromeEnv240 }
-    );
+    const child = spawn(chromePath, [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      '--window-size=1706,960',
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${port}/`
+    ], { stdio: ['ignore', 'pipe', 'pipe'], env: chromeEnv240 });
 
     let cdp = null;
     t.after(async () => {
-      try {
-        cdp?.close();
-      } catch {}
-      try {
-        child.stdout?.destroy?.();
-      } catch {}
-      try {
-        child.stderr?.destroy?.();
-      } catch {}
-      try {
-        child.kill('SIGKILL');
-      } catch {}
-      try {
-        server.closeAllConnections?.();
-      } catch {}
+      try { cdp?.close(); } catch { }
+      try { child.stdout?.destroy?.(); } catch { }
+      try { child.stderr?.destroy?.(); } catch { }
+      try { child.kill('SIGKILL'); } catch { }
+      try { server.closeAllConnections?.(); } catch { }
       await new Promise((r) => server.close(r));
-      try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
-      } catch {}
+      try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
     });
 
     const wsUrl = await new Promise((resolve, reject) => {
@@ -1349,12 +1162,7 @@ test(
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1706,
-      height: 960,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1706, height: 960, deviceScaleFactor: 1, mobile: false });
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
     const readyDeadline = Date.now() + 15000;
@@ -1371,9 +1179,7 @@ test(
         })()`);
         if (ready) break;
       } catch (err) {
-        if (
-          !/Execution context was destroyed|Cannot find context/i.test(String(err?.message || err))
-        ) {
+        if (!/Execution context was destroyed|Cannot find context/i.test(String(err?.message || err))) {
           throw err;
         }
       }
@@ -1414,20 +1220,9 @@ test(
       };
     })()`);
     assert.equal(tab540.hasResetBtn, true, '修改预设后必须显示 [重置] 按钮');
-    assert.ok(
-      tab540.pbarHeight <= 36 && tab540.sameRow,
-      `540px 单栏带 [重置] 按钮时预设栏必须稳居单行不掉行: ${JSON.stringify(tab540)}`
-    );
-    assert.equal(
-      tab540.sheetBg,
-      'rgb(24, 24, 24)',
-      '辅助栏开启时 .agy-sheet 必须统一为主会话底色 rgb(24, 24, 24)'
-    );
-    assert.equal(
-      tab540.reserveBg,
-      'rgba(0, 0, 0, 0)',
-      '右上角 window-controls-reserve 常态背景必须完全透明'
-    );
+    assert.ok(tab540.pbarHeight <= 36 && tab540.sameRow, `540px 单栏带 [重置] 按钮时预设栏必须稳居单行不掉行: ${JSON.stringify(tab540)}`);
+    assert.equal(tab540.sheetBg, 'rgb(24, 24, 24)', '辅助栏开启时 .agy-sheet 必须统一为主会话底色 rgb(24, 24, 24)');
+    assert.equal(tab540.reserveBg, 'rgba(0, 0, 0, 0)', '右上角 window-controls-reserve 常态背景必须完全透明');
     assert.equal(tab540.maxBtnBg, 'rgba(0, 0, 0, 0)', '右上角最大化按钮常态背景必须完全透明');
 
     const splitPluginFirst = await cdp.evaluate(`(async () => {
@@ -1467,65 +1262,24 @@ test(
         barInlinePaddingRight: bar.style.paddingRight || ''
       };
     })()`);
-    assert.equal(
-      splitPluginFirst.tripaneAttr,
-      'true',
-      `2.40.0 点击并排必须进入真三栏: ${JSON.stringify(splitPluginFirst)}`
-    );
-    assert.equal(
-      splitPluginFirst.gridModeAttr,
-      'true',
-      '2.40.0 strip+body 并排必须启用 Grid 双行宿主列'
-    );
-    assert.equal(
-      splitPluginFirst.splitSingleAttr,
-      null,
-      '三栏并排严禁挂 data-ag-aux-split-single 隐藏宿主标签栏'
-    );
-    assert.equal(
-      splitPluginFirst.topAlignedAttr,
-      'true',
-      '三栏并排下插件顶栏必须启用 data-aux-top-aligned="true"'
-    );
+    assert.equal(splitPluginFirst.tripaneAttr, 'true', `2.40.0 点击并排必须进入真三栏: ${JSON.stringify(splitPluginFirst)}`);
+    assert.equal(splitPluginFirst.gridModeAttr, 'true', '2.40.0 strip+body 并排必须启用 Grid 双行宿主列');
+    assert.equal(splitPluginFirst.splitSingleAttr, null, '三栏并排严禁挂 data-ag-aux-split-single 隐藏宿主标签栏');
+    assert.equal(splitPluginFirst.topAlignedAttr, 'true', '三栏并排下插件顶栏必须启用 data-aux-top-aligned="true"');
     assert.equal(splitPluginFirst.swapHidden, false, '三栏并排下 [⇄ 互换] 按钮必须可见');
     assert.equal(splitPluginFirst.swapDisabled, false, '三栏并排下 [⇄ 互换] 按钮必须可用');
     assert.equal(splitPluginFirst.innerResizerHidden, false, '三栏并排下内部分隔拖拽线必须可见');
     assert.notEqual(splitPluginFirst.stripDisplay, 'none', '三栏并排下宿主原生标签栏必须可见');
-    assert.notEqual(
-      splitPluginFirst.bodyDisplay,
-      'none',
-      '三栏并排下宿主 side-panel-new-tab-view 启动器主体必须可见'
-    );
+    assert.notEqual(splitPluginFirst.bodyDisplay, 'none', '三栏并排下宿主 side-panel-new-tab-view 启动器主体必须可见');
     assert.equal(splitPluginFirst.plusVisible, true, '宿主列 + 新建标签按钮必须可见可点');
-    assert.ok(
-      splitPluginFirst.bodyRect.width >= 300,
-      `宿主列宽度必须 >= 300px，实际=${splitPluginFirst.bodyRect.width}`
-    );
-    assert.ok(
-      splitPluginFirst.hostRect.width >= 280,
-      `插件列宽度必须 >= 280px，实际=${splitPluginFirst.hostRect.width}`
-    );
-    assert.ok(
-      splitPluginFirst.hostRect.right <= splitPluginFirst.bodyRect.left + 2,
-      'plugin-first 下插件列必须在中间、宿主列在右侧'
-    );
+    assert.ok(splitPluginFirst.bodyRect.width >= 300, `宿主列宽度必须 >= 300px，实际=${splitPluginFirst.bodyRect.width}`);
+    assert.ok(splitPluginFirst.hostRect.width >= 280, `插件列宽度必须 >= 280px，实际=${splitPluginFirst.hostRect.width}`);
+    assert.ok(splitPluginFirst.hostRect.right <= splitPluginFirst.bodyRect.left + 2, 'plugin-first 下插件列必须在中间、宿主列在右侧');
     assert.equal(Math.round(splitPluginFirst.barRect.top), 0, '插件顶栏必须从 y=0 起始');
-    assert.equal(
-      Math.round(splitPluginFirst.barRect.height),
-      46,
-      `插件顶栏高度必须为 46px 与主会话顶栏齐平: ${JSON.stringify({ hostW: splitPluginFirst.hostRect.width, barRect: splitPluginFirst.barRect, wrap: splitPluginFirst.barHeaderWrap, compactVer: splitPluginFirst.barCompactVer, padR: splitPluginFirst.barPadRightComputed, qsW: splitPluginFirst.qsRect?.width, acW: splitPluginFirst.acRect?.width })}`
-    );
+    assert.equal(Math.round(splitPluginFirst.barRect.height), 46, `插件顶栏高度必须为 46px 与主会话顶栏齐平: ${JSON.stringify({ hostW: splitPluginFirst.hostRect.width, barRect: splitPluginFirst.barRect, wrap: splitPluginFirst.barHeaderWrap, compactVer: splitPluginFirst.barCompactVer, padR: splitPluginFirst.barPadRightComputed, qsW: splitPluginFirst.qsRect?.width, acW: splitPluginFirst.acRect?.width })}`);
     assert.equal(Math.round(splitPluginFirst.stripRect.top), 0, '宿主标签栏必须从 y=0 起始');
-    assert.equal(
-      Math.round(splitPluginFirst.stripRect.height),
-      46,
-      '宿主标签栏高度必须为 46px 与左侧齐平'
-    );
-    assert.equal(
-      splitPluginFirst.barInlinePaddingRight,
-      '',
-      'plugin-first 插件列在中间时顶栏不得浪费右上角避让内边距'
-    );
+    assert.equal(Math.round(splitPluginFirst.stripRect.height), 46, '宿主标签栏高度必须为 46px 与左侧齐平');
+    assert.equal(splitPluginFirst.barInlinePaddingRight, '', 'plugin-first 插件列在中间时顶栏不得浪费右上角避让内边距');
 
     const splitBrowserFirst = await cdp.evaluate(`(async () => {
       const host = document.getElementById('ag-context-meter');
@@ -1557,25 +1311,11 @@ test(
         topRowOverlap
       };
     })()`);
-    assert.equal(
-      splitBrowserFirst.orderAttr,
-      'browser-first',
-      '点击 [⇄ 互换] 后必须切换到 browser-first'
-    );
+    assert.equal(splitBrowserFirst.orderAttr, 'browser-first', '点击 [⇄ 互换] 后必须切换到 browser-first');
     assert.equal(splitBrowserFirst.outerLeftPresent, true, 'browser-first 下必须挂载外左分隔线');
-    assert.ok(
-      splitBrowserFirst.bodyRect.right <= splitBrowserFirst.hostRect.left + 2,
-      'browser-first 下宿主列必须在中间、插件列在最右侧'
-    );
-    assert.ok(
-      splitBrowserFirst.barPaddingRightPx >= 140,
-      `插件列靠最右时顶栏必须自动留出右上角避让 paddingRight，实际=${splitBrowserFirst.barPaddingRightPx}`
-    );
-    assert.equal(
-      splitBrowserFirst.topRowOverlap,
-      false,
-      'browser-first 下插件顶栏按钮严禁与右上角 [⛶ ◧] [— □ ×] 发生任何重叠'
-    );
+    assert.ok(splitBrowserFirst.bodyRect.right <= splitBrowserFirst.hostRect.left + 2, 'browser-first 下宿主列必须在中间、插件列在最右侧');
+    assert.ok(splitBrowserFirst.barPaddingRightPx >= 140, `插件列靠最右时顶栏必须自动留出右上角避让 paddingRight，实际=${splitBrowserFirst.barPaddingRightPx}`);
+    assert.equal(splitBrowserFirst.topRowOverlap, false, 'browser-first 下插件顶栏按钮严禁与右上角 [⛶ ◧] [— □ ×] 发生任何重叠');
 
     const afterWcvAndSwapBack = await cdp.evaluate(`(async () => {
       window.__switchHostBodyToWcvBrowserShell();
@@ -1593,31 +1333,12 @@ test(
         barInlinePaddingRight: bar.style.paddingRight || ''
       };
     })()`);
-    assert.equal(
-      afterWcvAndSwapBack.orderAttr,
-      'plugin-first',
-      '再次点击 [⇄ 互换] 必须切回 plugin-first'
-    );
-    assert.equal(
-      afterWcvAndSwapBack.tripaneAttr,
-      'true',
-      'WcvBrowser 无 webview/iframe 宿主下必须持续保持三栏并排'
-    );
+    assert.equal(afterWcvAndSwapBack.orderAttr, 'plugin-first', '再次点击 [⇄ 互换] 必须切回 plugin-first');
+    assert.equal(afterWcvAndSwapBack.tripaneAttr, 'true', 'WcvBrowser 无 webview/iframe 宿主下必须持续保持三栏并排');
     assert.notEqual(afterWcvAndSwapBack.bodyDisplay, 'none', 'WcvBrowser 宿主主体必须保持可见');
-    assert.ok(
-      afterWcvAndSwapBack.bodyWidth >= 300,
-      `WcvBrowser 宿主列宽度必须 >= 300px，实际=${afterWcvAndSwapBack.bodyWidth}`
-    );
-    assert.equal(
-      afterWcvAndSwapBack.barInlinePaddingRight,
-      '',
-      '切回 plugin-first 后顶栏避让内边距必须即时清零'
-    );
+    assert.ok(afterWcvAndSwapBack.bodyWidth >= 300, `WcvBrowser 宿主列宽度必须 >= 300px，实际=${afterWcvAndSwapBack.bodyWidth}`);
+    assert.equal(afterWcvAndSwapBack.barInlinePaddingRight, '', '切回 plugin-first 后顶栏避让内边距必须即时清零');
 
-    assert.deepEqual(
-      cdp.exceptions,
-      [],
-      `2.40.0 并排三栏回归全程不得抛出异常: ${JSON.stringify(cdp.exceptions)}`
-    );
+    assert.deepEqual(cdp.exceptions, [], `2.40.0 并排三栏回归全程不得抛出异常: ${JSON.stringify(cdp.exceptions)}`);
   }
 );

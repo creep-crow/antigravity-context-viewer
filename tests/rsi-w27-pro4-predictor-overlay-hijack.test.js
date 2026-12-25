@@ -49,10 +49,7 @@ function matchSingleSelector(el, rawSel) {
 }
 
 function matchCompoundSelector(el, rawSel) {
-  const tokens = String(rawSel || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const tokens = String(rawSel || '').trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) return false;
   if (!matchSingleSelector(el, tokens[tokens.length - 1])) return false;
   let cur = el.parentElement;
@@ -72,9 +69,7 @@ function matchCompoundSelector(el, rawSel) {
 }
 
 function matchSelector(el, sel) {
-  return String(sel || '')
-    .split(',')
-    .some((part) => matchCompoundSelector(el, part));
+  return String(sel || '').split(',').some((part) => matchCompoundSelector(el, part));
 }
 
 function createPredictorTestEnv(opts = {}) {
@@ -91,15 +86,9 @@ function createPredictorTestEnv(opts = {}) {
       nodeValue: String(val ?? ''),
       ownerDocument: doc,
       parentElement: null,
-      get parentNode() {
-        return this.parentElement;
-      },
-      get textContent() {
-        return this.nodeValue;
-      },
-      set textContent(v) {
-        this.nodeValue = String(v ?? '');
-      },
+      get parentNode() { return this.parentElement; },
+      get textContent() { return this.nodeValue; },
+      set textContent(v) { this.nodeValue = String(v ?? ''); },
       remove() {
         if (!this.parentElement) return;
         const idx = this.parentElement.childNodes.indexOf(this);
@@ -113,21 +102,18 @@ function createPredictorTestEnv(opts = {}) {
     const attrs = new Map();
     const classes = new Set();
     const styleMap = new Map();
-    const styleProxy = new Proxy(
-      {},
-      {
-        get(_t, prop) {
-          if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
-          if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-          if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
-          return styleMap.get(String(prop)) || '';
-        },
-        set(_t, prop, v) {
-          styleMap.set(String(prop), String(v));
-          return true;
-        }
+    const styleProxy = new Proxy({}, {
+      get(_t, prop) {
+        if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
+        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+        if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
+        return styleMap.get(String(prop)) || '';
+      },
+      set(_t, prop, v) {
+        styleMap.set(String(prop), String(v));
+        return true;
       }
-    );
+    });
 
     const el = {
       nodeType: 1,
@@ -142,40 +128,19 @@ function createPredictorTestEnv(opts = {}) {
       style: styleProxy,
       _rect: { left: 0, top: 0, width: 960, height: 640, right: 960, bottom: 640 },
       _computedStyle: { display: 'block', visibility: 'visible', opacity: '1' },
-      get parentNode() {
-        return this.parentElement;
-      },
-      get children() {
-        return el.childNodes.filter((n) => n.nodeType === 1);
-      },
-      get id() {
-        return attrs.get('id') || '';
-      },
-      set id(v) {
-        attrs.set('id', String(v || ''));
-      },
-      get className() {
-        return Array.from(classes).join(' ');
-      },
+      get parentNode() { return this.parentElement; },
+      get children() { return el.childNodes.filter((n) => n.nodeType === 1); },
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v || '')); },
+      get className() { return Array.from(classes).join(' '); },
       set className(v) {
         classes.clear();
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-          .forEach((c) => classes.add(c));
+        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) {
-          cs.forEach((c) => {
-            if (c) classes.add(c);
-          });
-        },
-        remove(...cs) {
-          cs.forEach((c) => classes.delete(c));
-        },
-        contains(c) {
-          return classes.has(c);
-        }
+        add(...cs) { cs.forEach((c) => { if (c) classes.add(c); }); },
+        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+        contains(c) { return classes.has(c); }
       },
       get isConnected() {
         let cur = el;
@@ -199,22 +164,14 @@ function createPredictorTestEnv(opts = {}) {
         return attrs.has(k) ? attrs.get(k) : null;
       },
       setAttribute(k, v) {
-        if (k === 'class') {
-          el.className = v;
-          return;
-        }
+        if (k === 'class') { el.className = v; return; }
         attrs.set(String(k), String(v));
       },
       removeAttribute(k) {
-        if (k === 'class') {
-          classes.clear();
-          return;
-        }
+        if (k === 'class') { classes.clear(); return; }
         attrs.delete(String(k));
       },
-      getAttributeNames() {
-        return Array.from(attrs.keys());
-      },
+      getAttributeNames() { return Array.from(attrs.keys()); },
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement) child.remove?.();
@@ -236,9 +193,7 @@ function createPredictorTestEnv(opts = {}) {
         }
         return false;
       },
-      matches(sel) {
-        return matchSelector(el, sel);
-      },
+      matches(sel) { return matchSelector(el, sel); },
       closest(sel) {
         let cur = el;
         while (cur && cur.nodeType === 1) {
@@ -250,7 +205,7 @@ function createPredictorTestEnv(opts = {}) {
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
-          for (const ch of node.children || []) {
+          for (const ch of (node.children || [])) {
             if (matchSelector(ch, sel)) out.push(ch);
             walk(ch);
           }
@@ -258,19 +213,13 @@ function createPredictorTestEnv(opts = {}) {
         walk(el);
         return out;
       },
-      querySelector(sel) {
-        return el.querySelectorAll(sel)[0] || null;
-      },
-      getBoundingClientRect() {
-        return { ...el._rect };
-      },
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      getBoundingClientRect() { return { ...el._rect }; },
       focus() {
         el.focusCount += 1;
         doc.activeElement = el;
       },
-      dispatchEvent() {
-        return true;
-      }
+      dispatchEvent() { return true; }
     };
     return el;
   }
@@ -295,27 +244,17 @@ function createPredictorTestEnv(opts = {}) {
         setStart(n, o) {
           this.startContainer = n;
           this.startOffset = o;
-          if (!this.endContainer) {
-            this.endContainer = n;
-            this.endOffset = o;
-          }
-          this.collapsed =
-            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+          if (!this.endContainer) { this.endContainer = n; this.endOffset = o; }
+          this.collapsed = this.startContainer === this.endContainer && this.startOffset === this.endOffset;
         },
         setEnd(n, o) {
           this.endContainer = n;
           this.endOffset = o;
-          this.collapsed =
-            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+          this.collapsed = this.startContainer === this.endContainer && this.startOffset === this.endOffset;
         },
         collapse(toStart) {
-          if (toStart) {
-            this.endContainer = this.startContainer;
-            this.endOffset = this.startOffset;
-          } else {
-            this.startContainer = this.endContainer;
-            this.startOffset = this.endOffset;
-          }
+          if (toStart) { this.endContainer = this.startContainer; this.endOffset = this.startOffset; }
+          else { this.startContainer = this.endContainer; this.startOffset = this.endOffset; }
           this.collapsed = true;
         },
         selectNodeContents(n) {
@@ -327,21 +266,14 @@ function createPredictorTestEnv(opts = {}) {
         },
         toString() {
           if (this.startContainer === this.endContainer && this.startContainer?.nodeType === 3) {
-            return String(this.startContainer.nodeValue || '').slice(
-              this.startOffset,
-              this.endOffset
-            );
+            return String(this.startContainer.nodeValue || '').slice(this.startOffset, this.endOffset);
           }
           return '';
         }
       };
     },
     execCommand(cmd, _ui, val) {
-      if (
-        cmd === 'insertText' &&
-        doc.activeElement &&
-        doc.activeElement.getAttribute?.('contenteditable') === 'true'
-      ) {
+      if (cmd === 'insertText' && doc.activeElement && doc.activeElement.getAttribute?.('contenteditable') === 'true') {
         doc.activeElement.textContent += String(val || '');
         return true;
       }
@@ -352,16 +284,12 @@ function createPredictorTestEnv(opts = {}) {
       if (matchSelector(doc.documentElement, sel)) out.push(doc.documentElement);
       return out.concat(doc.documentElement.querySelectorAll(sel));
     },
-    querySelector(sel) {
-      return doc.querySelectorAll(sel)[0] || null;
-    },
+    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
     getListenerCount() {
       let n = 0;
       for (const s of docListeners.values()) n += s.size;
@@ -371,22 +299,15 @@ function createPredictorTestEnv(opts = {}) {
       const e = ev || { type: '' };
       if (typeof e.preventDefault !== 'function') {
         e.defaultPrevented = false;
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
+        e.preventDefault = () => { e.defaultPrevented = true; };
       }
       if (typeof e.stopPropagation !== 'function') {
         e.stopped = false;
-        e.stopPropagation = () => {
-          e.stopped = true;
-        };
+        e.stopPropagation = () => { e.stopped = true; };
       }
       if (typeof e.stopImmediatePropagation !== 'function') {
         e.stoppedImmediate = false;
-        e.stopImmediatePropagation = () => {
-          e.stopped = true;
-          e.stoppedImmediate = true;
-        };
+        e.stopImmediatePropagation = () => { e.stopped = true; e.stoppedImmediate = true; };
       }
       const winSet = winListeners.get(e.type);
       if (winSet) {
@@ -419,47 +340,27 @@ function createPredictorTestEnv(opts = {}) {
     screenY: opts.screenY ?? 80,
     innerWidth: 1440,
     innerHeight: 900,
-    location: {
-      protocol: 'https:',
-      hostname: '127.0.0.1',
-      pathname: '/c/conv-w27-1',
-      search: '',
-      href: 'https://127.0.0.1/c/conv-w27-1'
-    },
+    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/conv-w27-1', search: '', href: 'https://127.0.0.1/c/conv-w27-1' },
     getComputedStyle: (el) => el?._computedStyle || {},
     getSelection: () => ({
-      get rangeCount() {
-        return selectionState.rangeCount;
-      },
-      get isCollapsed() {
-        return Boolean(selectionState.range?.collapsed);
-      },
-      get anchorNode() {
-        return selectionState.range?.startContainer || null;
-      },
+      get rangeCount() { return selectionState.rangeCount; },
+      get isCollapsed() { return Boolean(selectionState.range?.collapsed); },
+      get anchorNode() { return selectionState.range?.startContainer || null; },
       getRangeAt: () => selectionState.range,
-      removeAllRanges() {
-        selectionState = { rangeCount: 0, range: null };
-      },
-      addRange(r) {
-        selectionState = { rangeCount: 1, range: r };
-      }
+      removeAllRanges() { selectionState = { rangeCount: 0, range: null }; },
+      addRange(r) { selectionState = { rangeCount: 1, range: r }; }
     }),
     setTimeout(fn, ms) {
       const id = timerSeq++;
       timers.set(id, { fn, due: now + Math.max(0, Number(ms) || 0) });
       return id;
     },
-    clearTimeout(id) {
-      timers.delete(id);
-    },
+    clearTimeout(id) { timers.delete(id); },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) {
-      winListeners.get(type)?.delete(fn);
-    },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
     getListenerCount() {
       let n = 0;
       for (const s of winListeners.values()) n += s.size;
@@ -469,22 +370,15 @@ function createPredictorTestEnv(opts = {}) {
       const e = ev || { type: '' };
       if (typeof e.preventDefault !== 'function') {
         e.defaultPrevented = false;
-        e.preventDefault = () => {
-          e.defaultPrevented = true;
-        };
+        e.preventDefault = () => { e.defaultPrevented = true; };
       }
       if (typeof e.stopPropagation !== 'function') {
         e.stopped = false;
-        e.stopPropagation = () => {
-          e.stopped = true;
-        };
+        e.stopPropagation = () => { e.stopped = true; };
       }
       if (typeof e.stopImmediatePropagation !== 'function') {
         e.stoppedImmediate = false;
-        e.stopImmediatePropagation = () => {
-          e.stopped = true;
-          e.stoppedImmediate = true;
-        };
+        e.stopImmediatePropagation = () => { e.stopped = true; e.stoppedImmediate = true; };
       }
       const set = winListeners.get(e.type);
       if (set) {
@@ -548,16 +442,9 @@ function createPredictorTestEnv(opts = {}) {
       defaultPrevented: false,
       stopped: false,
       stoppedImmediate: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      },
-      stopPropagation() {
-        this.stopped = true;
-      },
-      stopImmediatePropagation() {
-        this.stopped = true;
-        this.stoppedImmediate = true;
-      },
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.stopped = true; },
+      stopImmediatePropagation() { this.stopped = true; this.stoppedImmediate = true; },
       ...extra
     };
   }
@@ -794,26 +681,10 @@ test('R27-06B: blocks notifyTurnCompleted and inline scheduling on standalone fu
       win.dispatchEvent(ev);
       assert.equal(ev.defaultPrevented, false, `${spec.name}: ${key} must not preventDefault`);
       assert.equal(ev.stopped, false, `${spec.name}: ${key} must not stopPropagation`);
-      assert.equal(
-        ev.stoppedImmediate,
-        false,
-        `${spec.name}: ${key} must not stopImmediatePropagation`
-      );
-      assert.equal(
-        dom.editor.focusCount,
-        focusBeforeOverlay,
-        `${spec.name}: ${key} must not steal focus`
-      );
-      assert.equal(
-        dom.editor.textContent,
-        '',
-        `${spec.name}: ${key} must not inject text into hidden editor`
-      );
-      assert.equal(
-        predictor.getActiveSuggestion(dom.editor),
-        '',
-        `${spec.name}: pending suggestion must be cleared`
-      );
+      assert.equal(ev.stoppedImmediate, false, `${spec.name}: ${key} must not stopImmediatePropagation`);
+      assert.equal(dom.editor.focusCount, focusBeforeOverlay, `${spec.name}: ${key} must not steal focus`);
+      assert.equal(dom.editor.textContent, '', `${spec.name}: ${key} must not inject text into hidden editor`);
+      assert.equal(predictor.getActiveSuggestion(dom.editor), '', `${spec.name}: pending suggestion must be cleared`);
     }
 
     const blockedTurn = await predictor.notifyTurnCompleted({
@@ -871,11 +742,7 @@ test('R27-06C: guards Escape, Tab, and Arrow keys during IME composition via isC
       { role: 'user', text: 'test ime guards' },
       { role: 'assistant', text: 'ready' }
     ],
-    requestPrediction: async () => ({
-      ok: true,
-      suggestion: 'Verify IME behavior',
-      model: 'MODEL_FLASH'
-    })
+    requestPrediction: async () => ({ ok: true, suggestion: 'Verify IME behavior', model: 'MODEL_FLASH' })
   });
   predictor.start();
 
@@ -1033,10 +900,7 @@ test('R27-06E: discards in-flight prediction if standalone fullpage opens or win
       { role: 'user', text: 'verify in-flight race' },
       { role: 'assistant', text: 'done' }
     ],
-    requestPrediction: () =>
-      new Promise((resolve) => {
-        resolvePending = resolve;
-      })
+    requestPrediction: () => new Promise((resolve) => { resolvePending = resolve; })
   });
   predictor.start();
 

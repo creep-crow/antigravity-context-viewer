@@ -28,12 +28,7 @@ function createBillingTestEnv(opts = {}) {
     while ((m = re.exec(tagStr)) !== null) {
       const k = m[1];
       const v = m[2] ?? m[3] ?? m[4] ?? '';
-      attrs[k] = v
-        .replace(/&quot;/g, '"')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&#39;/g, "'");
+      attrs[k] = v.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'");
     }
     return attrs;
   }
@@ -62,7 +57,7 @@ function createBillingTestEnv(opts = {}) {
   }
 
   function matchesSelector(el, selector) {
-    return selector.split(',').some((part) => {
+    return selector.split(',').some(part => {
       const tokens = part.trim().split(/\s+/).filter(Boolean);
       if (!tokens.length) return false;
       if (!matchesSingle(el, tokens[tokens.length - 1])) return false;
@@ -96,56 +91,20 @@ function createBillingTestEnv(opts = {}) {
       textBaseline: '',
       lineJoin: '',
       lineCap: '',
-      save() {
-        ops.push({ op: 'save' });
-      },
-      restore() {
-        ops.push({ op: 'restore' });
-      },
-      clearRect(x, y, w, h) {
-        ops.push({ op: 'clearRect', x, y, w, h });
-      },
-      fillRect(x, y, w, h) {
-        ops.push({
-          op: 'fillRect',
-          x,
-          y,
-          w,
-          h,
-          fillStyle: this.fillStyle,
-          alpha: this.globalAlpha
-        });
-      },
-      beginPath() {
-        ops.push({ op: 'beginPath' });
-      },
-      rect(x, y, w, h) {
-        ops.push({ op: 'rect', x, y, w, h });
-      },
-      roundRect(x, y, w, h, r) {
-        ops.push({ op: 'roundRect', x, y, w, h, r });
-      },
-      clip() {
-        ops.push({ op: 'clip' });
-      },
-      fill() {
-        ops.push({ op: 'fill', fillStyle: this.fillStyle, alpha: this.globalAlpha });
-      },
-      stroke() {
-        ops.push({ op: 'stroke', strokeStyle: this.strokeStyle, alpha: this.globalAlpha });
-      },
-      moveTo(x, y) {
-        ops.push({ op: 'moveTo', x, y });
-      },
-      lineTo(x, y) {
-        ops.push({ op: 'lineTo', x, y });
-      },
-      arc(x, y, r) {
-        ops.push({ op: 'arc', x, y, r });
-      },
-      fillText(t, x, y) {
-        ops.push({ op: 'fillText', t, x, y });
-      },
+      save() { ops.push({ op: 'save' }); },
+      restore() { ops.push({ op: 'restore' }); },
+      clearRect(x, y, w, h) { ops.push({ op: 'clearRect', x, y, w, h }); },
+      fillRect(x, y, w, h) { ops.push({ op: 'fillRect', x, y, w, h, fillStyle: this.fillStyle, alpha: this.globalAlpha }); },
+      beginPath() { ops.push({ op: 'beginPath' }); },
+      rect(x, y, w, h) { ops.push({ op: 'rect', x, y, w, h }); },
+      roundRect(x, y, w, h, r) { ops.push({ op: 'roundRect', x, y, w, h, r }); },
+      clip() { ops.push({ op: 'clip' }); },
+      fill() { ops.push({ op: 'fill', fillStyle: this.fillStyle, alpha: this.globalAlpha }); },
+      stroke() { ops.push({ op: 'stroke', strokeStyle: this.strokeStyle, alpha: this.globalAlpha }); },
+      moveTo(x, y) { ops.push({ op: 'moveTo', x, y }); },
+      lineTo(x, y) { ops.push({ op: 'lineTo', x, y }); },
+      arc(x, y, r) { ops.push({ op: 'arc', x, y, r }); },
+      fillText(t, x, y) { ops.push({ op: 'fillText', t, x, y }); },
       setLineDash() {}
     };
   }
@@ -162,13 +121,8 @@ function createBillingTestEnv(opts = {}) {
       this.shadowRoot = null;
       this.style = {
         _vars: {},
-        setProperty(k, v) {
-          this._vars[k] = String(v);
-          this[k] = String(v);
-        },
-        getPropertyValue(k) {
-          return this._vars[k] || '';
-        }
+        setProperty(k, v) { this._vars[k] = String(v); this[k] = String(v); },
+        getPropertyValue(k) { return this._vars[k] || ''; }
       };
       this.listeners = {};
       this._text = '';
@@ -189,21 +143,13 @@ function createBillingTestEnv(opts = {}) {
       this._rect = null;
       this.classList = {
         add: (...cs) => {
-          const set = new Set(
-            String(this.attrs.class || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => c && set.add(c));
+          const set = new Set(String(this.attrs.class || '').split(/\s+/).filter(Boolean));
+          cs.forEach(c => c && set.add(c));
           this.attrs.class = [...set].join(' ');
         },
         remove: (...cs) => {
-          const set = new Set(
-            String(this.attrs.class || '')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          cs.forEach((c) => set.delete(c));
+          const set = new Set(String(this.attrs.class || '').split(/\s+/).filter(Boolean));
+          cs.forEach(c => set.delete(c));
           this.attrs.class = [...set].join(' ');
         },
         toggle: (c, force) => {
@@ -213,48 +159,29 @@ function createBillingTestEnv(opts = {}) {
           else this.classList.remove(c);
           return next;
         },
-        contains: (c) =>
-          String(this.attrs.class || '')
-            .split(/\s+/)
-            .includes(c)
+        contains: c => String(this.attrs.class || '').split(/\s+/).includes(c)
       };
     }
-    get id() {
-      return this.attrs.id || '';
-    }
-    set id(v) {
-      this.attrs.id = String(v);
-    }
-    get className() {
-      return this.attrs.class || '';
-    }
-    set className(v) {
-      this.attrs.class = String(v);
-    }
+    get id() { return this.attrs.id || ''; }
+    set id(v) { this.attrs.id = String(v); }
+    get className() { return this.attrs.class || ''; }
+    set className(v) { this.attrs.class = String(v); }
     get clientWidth() {
       this.clientWidthReads += 1;
       return this._clientWidth;
     }
-    set clientWidth(v) {
-      this._clientWidth = v;
-    }
+    set clientWidth(v) { this._clientWidth = v; }
     get clientHeight() {
       this.clientHeightReads += 1;
       return this._clientHeight;
     }
-    set clientHeight(v) {
-      this._clientHeight = v;
-    }
-    get parentElement() {
-      return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
-    }
-    get firstElementChild() {
-      return this.children[0] || null;
-    }
+    set clientHeight(v) { this._clientHeight = v; }
+    get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; }
+    get firstElementChild() { return this.children[0] || null; }
     get nextElementSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
     }
     get previousElementSibling() {
       if (!this.parentNode) return null;
@@ -280,16 +207,14 @@ function createBillingTestEnv(opts = {}) {
     }
     get textContent() {
       if (this.children.length === 0) return this._text;
-      return this._text + this.children.map((c) => c.textContent).join('');
+      return this._text + this.children.map(c => c.textContent).join('');
     }
     set textContent(v) {
       this.textContentWrites += 1;
       this.children = [];
       this._text = String(v ?? '');
     }
-    get innerHTML() {
-      return this._rawHtml || '';
-    }
+    get innerHTML() { return this._rawHtml || ''; }
     set innerHTML(html) {
       this._rawHtml = String(html ?? '');
       this.children = [];
@@ -308,7 +233,7 @@ function createBillingTestEnv(opts = {}) {
       }
     }
     getAttribute(k) {
-      if (k === 'hidden') return this.hidden ? '' : k in this.attrs ? this.attrs[k] : null;
+      if (k === 'hidden') return this.hidden ? '' : (k in this.attrs ? this.attrs[k] : null);
       return k in this.attrs ? this.attrs[k] : null;
     }
     removeAttribute(k) {
@@ -347,24 +272,11 @@ function createBillingTestEnv(opts = {}) {
     getBoundingClientRect() {
       this.rectReads += 1;
       if (this._rect) return { ...this._rect };
-      return {
-        left: 0,
-        top: 0,
-        width: this._clientWidth,
-        height: this._clientHeight,
-        right: this._clientWidth,
-        bottom: this._clientHeight
-      };
+      return { left: 0, top: 0, width: this._clientWidth, height: this._clientHeight, right: this._clientWidth, bottom: this._clientHeight };
     }
-    addEventListener(k, fn) {
-      (this.listeners[k] ||= []).push(fn);
-    }
-    removeEventListener(k, fn) {
-      this.listeners[k] = (this.listeners[k] || []).filter((f) => f !== fn);
-    }
-    matches(sel) {
-      return matchesSelector(this, sel);
-    }
+    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
+    removeEventListener(k, fn) { this.listeners[k] = (this.listeners[k] || []).filter(f => f !== fn); }
+    matches(sel) { return matchesSelector(this, sel); }
     closest(sel) {
       let cur = this;
       while (cur && cur.nodeType === 1) {
@@ -383,7 +295,7 @@ function createBillingTestEnv(opts = {}) {
     }
     querySelectorAll(sel) {
       const out = [];
-      const walk = (node) => {
+      const walk = node => {
         for (const c of node.children) {
           if (matchesSelector(c, sel)) out.push(c);
           walk(c);
@@ -392,9 +304,7 @@ function createBillingTestEnv(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     focus() {
       this.ownerDocument.activeElement = this;
       if (typeof this.onfocus === 'function') this.onfocus({ target: this, currentTarget: this });
@@ -406,13 +316,7 @@ function createBillingTestEnv(opts = {}) {
     click() {
       if (this.disabled) return;
       let cur = this;
-      const ev = {
-        target: this,
-        currentTarget: this,
-        detail: 1,
-        preventDefault() {},
-        stopPropagation() {}
-      };
+      const ev = { target: this, currentTarget: this, detail: 1, preventDefault() {}, stopPropagation() {} };
       if (typeof this.onclick === 'function') this.onclick(ev);
       while (cur) {
         for (const fn of (cur.listeners?.click || []).slice()) fn({ ...ev, currentTarget: cur });
@@ -430,9 +334,7 @@ function createBillingTestEnv(opts = {}) {
       this.parentNode = null;
       this.activeElement = null;
     }
-    get innerHTML() {
-      return this._rawHtml || '';
-    }
+    get innerHTML() { return this._rawHtml || ''; }
     set innerHTML(html) {
       this._rawHtml = String(html ?? '');
       this.children = [];
@@ -452,7 +354,7 @@ function createBillingTestEnv(opts = {}) {
     }
     querySelectorAll(sel) {
       const out = [];
-      const walk = (node) => {
+      const walk = node => {
         for (const c of node.children) {
           if (matchesSelector(c, sel)) out.push(c);
           walk(c);
@@ -461,9 +363,7 @@ function createBillingTestEnv(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) {
-      return this.querySelectorAll(sel)[0] || null;
-    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   }
 
   const VOID_TAGS = new Set(['input', 'br', 'hr', 'img', 'path', 'circle', 'rect', 'line']);
@@ -476,12 +376,7 @@ function createBillingTestEnv(opts = {}) {
     while ((m = tokenRe.exec(cleaned)) !== null) {
       const top = stack[stack.length - 1];
       if (m[4] !== undefined) {
-        const decoded = m[4]
-          .replace(/&quot;/g, '"')
-          .replace(/&amp;/g, '&')
-          .replace(/&lt;/g, '<')
-          .replace(/&gt;/g, '>')
-          .replace(/&#39;/g, "'");
+        const decoded = m[4].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'");
         if (top.children.length === 0) top._text += decoded;
         else top._text += decoded;
       } else if (m[1]) {
@@ -514,15 +409,9 @@ function createBillingTestEnv(opts = {}) {
     visibilityState: 'visible',
     activeElement: null,
     defaultView: null,
-    createElement(tag) {
-      return new MockNode(tag, doc);
-    },
-    addEventListener(k, fn) {
-      (docListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      docListeners[k] = (docListeners[k] || []).filter((f) => f !== fn);
-    },
+    createElement(tag) { return new MockNode(tag, doc); },
+    addEventListener(k, fn) { (docListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { docListeners[k] = (docListeners[k] || []).filter(f => f !== fn); },
     dispatchEvent(ev) {
       for (const fn of (docListeners[ev.type] || []).slice()) fn(ev);
       return true;
@@ -533,14 +422,12 @@ function createBillingTestEnv(opts = {}) {
   doc.body = new MockNode('body', doc);
   doc.documentElement.appendChild(doc.body);
 
-  const requestAnimationFrame = (cb) => {
+  const requestAnimationFrame = cb => {
     const id = ++rafSeq;
     rafQueue.set(id, cb);
     return id;
   };
-  const cancelAnimationFrame = (id) => {
-    rafQueue.delete(id);
-  };
+  const cancelAnimationFrame = id => { rafQueue.delete(id); };
   const flushRaf = () => {
     const entries = [...rafQueue.entries()];
     rafQueue.clear();
@@ -566,12 +453,8 @@ function createBillingTestEnv(opts = {}) {
     requestAnimationFrame,
     cancelAnimationFrame,
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    addEventListener(k, fn) {
-      (winListeners[k] ||= []).push(fn);
-    },
-    removeEventListener(k, fn) {
-      winListeners[k] = (winListeners[k] || []).filter((f) => f !== fn);
-    },
+    addEventListener(k, fn) { (winListeners[k] ||= []).push(fn); },
+    removeEventListener(k, fn) { winListeners[k] = (winListeners[k] || []).filter(f => f !== fn); },
     dispatchEvent(ev) {
       for (const fn of (winListeners[ev.type] || []).slice()) fn(ev);
       return true;
@@ -607,7 +490,7 @@ function createBillingTestEnv(opts = {}) {
     parseFloat,
     isNaN,
     isFinite,
-    CSS: { escape: (s) => String(s) },
+    CSS: { escape: s => String(s) },
     window: win,
     document: doc,
     getComputedStyle,
@@ -622,23 +505,18 @@ function createBillingTestEnv(opts = {}) {
       intervalCallbacks.push(entry);
       return entry;
     },
-    clearInterval: (entry) => {
+    clearInterval: entry => {
       if (entry && typeof entry === 'object') entry.cleared = true;
     },
     ResizeObserver: class {
-      constructor(cb) {
-        this.cb = cb;
-      }
+      constructor(cb) { this.cb = cb; }
       observe() {}
       disconnect() {}
     }
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const createUsageBillingCenter = vm.runInContext(
-    `${BILLING_SRC}\n;createUsageBillingCenter;`,
-    sandbox
-  );
+  const createUsageBillingCenter = vm.runInContext(`${BILLING_SRC}\n;createUsageBillingCenter;`, sandbox);
 
   return {
     createUsageBillingCenter,
@@ -648,9 +526,7 @@ function createBillingTestEnv(opts = {}) {
     flushRaf,
     getPendingRafCount: () => rafQueue.size,
     getComputedStyleReads: () => computedStyleReads,
-    resetDateCtorCalls: () => {
-      dateCtorCalls = 0;
-    },
+    resetDateCtorCalls: () => { dateCtorCalls = 0; },
     getDateCtorCalls: () => dateCtorCalls,
     triggerIntervals: () => {
       for (const entry of intervalCallbacks.slice()) {
@@ -662,10 +538,10 @@ function createBillingTestEnv(opts = {}) {
 
 function buildSamplePayload(nowMs, opts = {}) {
   const scope = 'acct_0123456789abcdef';
-  const fiveEnd = opts.fiveEnd ?? nowMs + 3 * HOUR;
-  const weekEnd = opts.weekEnd ?? nowMs + 6 * DAY;
+  const fiveEnd = opts.fiveEnd ?? (nowMs + 3 * HOUR);
+  const weekEnd = opts.weekEnd ?? (nowMs + 6 * DAY);
   const snapshot = {
-    fetchedAtMs: opts.fetchedAtMs ?? nowMs - 5 * 60000,
+    fetchedAtMs: opts.fetchedAtMs ?? (nowMs - 5 * 60000),
     pools: [
       {
         poolKey: 'shared_gemini_main',
@@ -677,15 +553,7 @@ function buildSamplePayload(nowMs, opts = {}) {
       }
     ]
   };
-  const labels = [
-    scope,
-    'chat-1',
-    'Gemini 3.1 Pro',
-    'High',
-    'shared_gemini_main',
-    'chat',
-    'terminal'
-  ];
+  const labels = [scope, 'chat-1', 'Gemini 3.1 Pro', 'High', 'shared_gemini_main', 'chat', 'terminal'];
   const calls = opts.calls ?? [
     [nowMs - 2 * HOUR, 0, 1, 2, 3, 4, 0, 10000, 5000, 2000, 0.12, 0, 2, [2, 1, 0, 0], 120, 5],
     [nowMs - 2 * DAY, 0, 1, 2, 3, 4, 1, 8000, 4000, 1500, 0.09, 0, 2, [1, 0, 0, 0], 110, 6]
@@ -710,7 +578,9 @@ function buildSamplePayload(nowMs, opts = {}) {
       },
       '5h': {
         shared_gemini_main: {
-          snapshots: [{ ts: nowMs - 5 * 60000, pct: 85, resetAtMs: fiveEnd }],
+          snapshots: [
+            { ts: nowMs - 5 * 60000, pct: 85, resetAtMs: fiveEnd }
+          ],
           verifiedResets: []
         }
       }
@@ -720,28 +590,13 @@ function buildSamplePayload(nowMs, opts = {}) {
     scope,
     snapshot,
     quotaLedger,
-    plan: {
-      tierName: 'Google AI Pro',
-      actualPricePaid: 19.99,
-      actualPricePaidUSD: 19.99,
-      currency: 'USD'
-    },
-    accounts: [
-      {
-        isActive: true,
-        accountScopeKey: scope,
-        email: 'elvis@example.com',
-        quotaSnapshot: snapshot,
-        lastQuotaUpdatedAtMs: snapshot.fetchedAtMs
-      }
-    ],
+    plan: { tierName: 'Google AI Pro', actualPricePaid: 19.99, actualPricePaidUSD: 19.99, currency: 'USD' },
+    accounts: [{ isActive: true, accountScopeKey: scope, email: 'elvis@example.com', quotaSnapshot: snapshot, lastQuotaUpdatedAtMs: snapshot.fetchedAtMs }],
     intervals: [],
     raw: {
       usageBilling: { labels, calls },
       quotaLedger,
-      crossSessionInsights: {
-        sessionArchives: [{ cascadeId: 'chat-1', title: 'Cross Year Session' }]
-      }
+      crossSessionInsights: { sessionArchives: [{ cascadeId: 'chat-1', title: 'Cross Year Session' }] }
     }
   };
 }
@@ -760,7 +615,7 @@ test('R11-03A: cross-year windows prefix year in stamp, detail lists and chart a
   });
 
   const apiDec = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => decNow,
     preferences: () => ({}),
@@ -784,8 +639,8 @@ test('R11-03A: cross-year windows prefix year in stamp, detail lists and chart a
 
     const histRows = ubDec.querySelectorAll('.hist-row');
     assert.ok(histRows.length >= 2);
-    assert.ok(histRows.some((r) => r.textContent.includes('2027/01/03')));
-    assert.ok(histRows.some((r) => r.textContent.includes('2026/12/28')));
+    assert.ok(histRows.some(r => r.textContent.includes('2027/01/03')));
+    assert.ok(histRows.some(r => r.textContent.includes('2026/12/28')));
 
     ctrlDec.state.tab = 'analytics';
     ctrlDec.render({ tabChanged: true });
@@ -799,46 +654,12 @@ test('R11-03A: cross-year windows prefix year in stamp, detail lists and chart a
   const janPayload = buildSamplePayload(janNow, {
     fetchedAtMs: new Date(2026, 11, 31, 23, 50).getTime(),
     calls: [
-      [
-        new Date(2026, 11, 20, 12, 0).getTime(),
-        0,
-        1,
-        2,
-        3,
-        4,
-        0,
-        5000,
-        3000,
-        1000,
-        0.08,
-        0,
-        2,
-        [2, 0, 0, 0],
-        110,
-        5
-      ],
-      [
-        new Date(2027, 0, 2, 15, 0).getTime(),
-        0,
-        1,
-        2,
-        3,
-        4,
-        0,
-        7000,
-        4000,
-        1500,
-        0.11,
-        0,
-        2,
-        [3, 1, 0, 0],
-        125,
-        5
-      ]
+      [new Date(2026, 11, 20, 12, 0).getTime(), 0, 1, 2, 3, 4, 0, 5000, 3000, 1000, 0.08, 0, 2, [2, 0, 0, 0], 110, 5],
+      [new Date(2027, 0, 2, 15, 0).getTime(), 0, 1, 2, 3, 4, 0, 7000, 4000, 1500, 0.11, 0, 2, [3, 1, 0, 0], 125, 5]
     ]
   });
   const apiJan = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => janNow,
     preferences: () => ({}),
@@ -889,7 +710,7 @@ test('R11-03A: cross-year windows prefix year in stamp, detail lists and chart a
     fiveEnd: midYearNow + 2 * HOUR
   });
   const apiMid = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => midYearNow,
     preferences: () => ({}),
@@ -913,7 +734,7 @@ test('R11-03A: cross-year windows prefix year in stamp, detail lists and chart a
 test('R11-03B: series and dailyCounts share exact [start, end) bounds, binary-search DST 23h/25h days and avoid per-row Date allocation', () => {
   const env = createBillingTestEnv({ trackDate: true });
   const api = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en'
   });
 
@@ -957,11 +778,7 @@ test('R11-03B: series and dailyCounts share exact [start, end) bounds, binary-se
   }));
 
   env.resetDateCtorCalls();
-  const sData = api.series(
-    hugeRows,
-    { span: 7, page: 0, group: 'feature', metric: 'requests' },
-    now
-  );
+  const sData = api.series(hugeRows, { span: 7, page: 0, group: 'feature', metric: 'requests' }, now);
   const dateCallsFor20k = env.getDateCtorCalls();
   assert.equal(sData.totals.get('chat'), 20000);
   assert.ok(dateCallsFor20k < 40, `series must not allocate Date per row, got ${dateCallsFor20k}`);
@@ -975,7 +792,7 @@ test('R11-03B: series and dailyCounts share exact [start, end) bounds, binary-se
   });
   const envUi = createBillingTestEnv();
   const apiUi = envUi.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => now,
     preferences: () => ({}),
@@ -992,11 +809,7 @@ test('R11-03B: series and dailyCounts share exact [start, end) bounds, binary-se
     ctrl.state.metric = 'requests';
     ctrl.render({ tabChanged: true });
     const rows = apiUi.ledger(payload.raw, payload.accounts[0]);
-    const seriesOut = apiUi.series(
-      rows,
-      { span: 7, page: 0, group: 'feature', metric: 'requests' },
-      now
-    );
+    const seriesOut = apiUi.series(rows, { span: 7, page: 0, group: 'feature', metric: 'requests' }, now);
     assert.equal(seriesOut.totals.get('chat'), 2);
     const toolTotalEl = host.shadowRoot.querySelector('[data-lc="tools"] .lc-total');
     assert.equal(toolTotalEl.textContent, '5');
@@ -1016,7 +829,7 @@ test('R11-04A: legend hover reuses geometry and palette cache with zero reflow, 
     ]
   });
   const api = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => now,
     preferences: () => ({}),
@@ -1105,10 +918,12 @@ test('R11-04B: zero-height bar draws visible baseline focus indicator and initia
   const env = createBillingTestEnv();
   const now = new Date(2026, 11, 20, 12, 0).getTime();
   const payload = buildSamplePayload(now, {
-    calls: [[now - 4 * DAY, 0, 1, 2, 3, 4, 0, 15000, 6000, 2000, 0.25, 0, 2, [2, 0, 0, 0], 120, 5]]
+    calls: [
+      [now - 4 * DAY, 0, 1, 2, 3, 4, 0, 15000, 6000, 2000, 0.25, 0, 2, [2, 0, 0, 0], 120, 5]
+    ]
   });
   const api = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => now,
     preferences: () => ({}),
@@ -1137,20 +952,14 @@ test('R11-04B: zero-height bar draws visible baseline focus indicator and initia
     assert.ok(stCanvas.pg.hoverBox);
     assert.equal(stCanvas.pg.hoverBox.baseline, true);
     assert.ok(stCanvas.pg.hoverBox.h >= 2);
-    assert.ok(
-      ctx.ops.some((op) => op.op === 'fill'),
-      'zero-height focused bar must draw baseline highlight fill'
-    );
+    assert.ok(ctx.ops.some(op => op.op === 'fill'), 'zero-height focused bar must draw baseline highlight fill');
 
     ctx.ops.length = 0;
     stCanvas.onkeydown({ key: 'Enter', preventDefault() {} });
     assert.equal(stCanvas.pg.hover, lastIdx);
     assert.ok(stCanvas.pg.selBox);
     assert.equal(stCanvas.pg.selBox.baseline, true);
-    assert.ok(
-      ctx.ops.some((op) => op.op === 'stroke'),
-      'selected zero-height bar must stroke baseline highlight'
-    );
+    assert.ok(ctx.ops.some(op => op.op === 'stroke'), 'selected zero-height bar must stroke baseline highlight');
 
     stCanvas.onkeydown({ key: 'ArrowLeft', preventDefault() {} });
     assert.equal(stCanvas.pg.hover, lastIdx - 1);
@@ -1176,7 +985,7 @@ test('R11-04C: isBillingHostVisible traverses ShadowRoot.host and doc.hidden gat
   outerShadow.appendChild(innerContainer);
 
   const api = env.createUsageBillingCenter({
-    t: (k) => k.split('.').pop(),
+    t: k => k.split('.').pop(),
     locale: () => 'en',
     now: () => now,
     preferences: () => ({}),
