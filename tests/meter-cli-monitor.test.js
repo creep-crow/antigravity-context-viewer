@@ -2250,3 +2250,274 @@ test('Test 20: same-prefix same-length edits, atomic replacement, and in-place r
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Test 21: in-place middle edit followed by append does not leave cached totals stale while retaining bounded ordinary append reads', () => {
+  cliMonitor.clearCliMonitorScanCacheForTest();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-mixed-edit-append-'));
+  try {
+    const cliDir = path.join(tmpDir, 'ag-cli');
+    const agDir = path.join(tmpDir, 'ag');
+    const stateDir = path.join(tmpDir, 'state');
+    const sid = '99999999-9999-4999-8999-999999999999';
+    const logsDir = path.join(cliDir, 'brain', sid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    fs.mkdirSync(agDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+
+    const baseMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+    const tPath = path.join(logsDir, 'transcript.jsonl');
+
+    // Part A: Exact reviewer repro — 2 turns (9000 + 2000) with 320-char USER_INPUT before each response.
+    // Edit 9000 -> 6000 in place AND append a 3000-token turn. Prefix & boundary 256-byte samples are unchanged.
+    const userMsg1 = JSON.stringify({
+      step_index: 0,
+      type: 'USER_INPUT',
+      created_at: new Date(baseMs).toISOString(),
+      content: 'u'.repeat(320)
+    });
+    const resp1Orig = JSON.stringify({
+      step_index: 1,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 1000).toISOString(),
+      usage: { input_tokens: 8000, output_tokens: 1000 }
+    });
+    const resp1Edited = JSON.stringify({
+      step_index: 1,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 1000).toISOString(),
+      usage: { input_tokens: 5000, output_tokens: 1000 }
+    });
+    const userMsg2 = JSON.stringify({
+      step_index: 2,
+      type: 'USER_INPUT',
+      created_at: new Date(baseMs + 2000).toISOString(),
+      content: 'v'.repeat(320)
+    });
+    const resp2 = JSON.stringify({
+      step_index: 3,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 3000).toISOString(),
+      usage: { input_tokens: 1800, output_tokens: 200 }
+    });
+    const userMsg3 = JSON.stringify({
+      step_index: 4,
+      type: 'USER_INPUT',
+      created_at: new Date(baseMs + 4000).toISOString(),
+      content: 'w'.repeat(320)
+    });
+    const resp3 = JSON.stringify({
+      step_index: 5,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 5000).toISOString(),
+      usage: { input_tokens: 2700, output_tokens: 300 }
+    });
+
+    const initialSmall = [userMsg1, resp1Orig, userMsg2, resp2].join('\n') + '\n';
+    const mixedEditSmall =
+      [userMsg1, resp1Edited, userMsg2, resp2, userMsg3, resp3].join('\n') + '\n';
+    const initialSmallLen = Buffer.byteLength(initialSmall, 'utf8');
+    assert.equal(initialSmall.slice(0, 256), mixedEditSmall.slice(0, 256));
+    assert.equal(
+      initialSmall.slice(initialSmallLen - 256, initialSmallLen),
+      mixedEditSmall.slice(initialSmallLen - 256, initialSmallLen)
+    );
+
+    const tBaseSec = Math.floor(baseMs / 1000);
+    fs.writeFileSync(tPath, initialSmall, 'utf8');
+    fs.utimesSync(tPath, tBaseSec, tBaseSec);
+    const scanSmall1 = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 10000
+    });
+    assert.equal(scanSmall1.sessions.find((s) => s.sessionId === sid).sessionTotalTokens, 11000);
+
+    // Edit in-place in the same file (9000 -> 6000) and append 3000-token turn -> 6000 + 2000 + 3000 = 11000
+    fs.writeFileSync(tPath, mixedEditSmall, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 5, tBaseSec + 5);
+    const scanSmallWarm = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 15000
+    });
+    assert.equal(
+      scanSmallWarm.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      11000,
+      'warm scan must return 11000 (not stale 14000) after in-place edit + append'
+    );
+
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    const scanSmallCold = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 16000
+    });
+    assert.equal(scanSmallCold.sessions.find((s) => s.sessionId === sid).sessionTotalTokens, 11000);
+
+    // Part B: Large (>1 MB) transcript — ordinary append stays bounded, and even an adversarial
+    // middle edit + append avoiding prefix/midpoint/boundary samples converges via bounded revalidation.
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    const largeTurns = 40;
+    const pad = 'x'.repeat(28000);
+    const largeLines = [];
+    for (let i = 0; i < largeTurns; i += 1) {
+      largeLines.push(
+        JSON.stringify({
+          step_index: i * 2,
+          type: 'USER_INPUT',
+          created_at: new Date(baseMs + i * 1000).toISOString(),
+          content: `Large turn ${i}: ${pad}`
+        })
+      );
+      largeLines.push(
+        JSON.stringify({
+          step_index: i * 2 + 1,
+          type: 'MODEL_RESPONSE',
+          model: 'claude-sonnet-4-6',
+          created_at: new Date(baseMs + i * 1000 + 500).toISOString(),
+          usage: { input_tokens: 9000, output_tokens: 1000 }
+        })
+      );
+    }
+    const largeInitialContent = largeLines.join('\n') + '\n';
+    fs.writeFileSync(tPath, largeInitialContent, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 20, tBaseSec + 20);
+    const largeInitialSize = fs.statSync(tPath).size;
+    assert.ok(largeInitialSize > 1024 * 1024, 'large fixture should exceed 1 MiB');
+
+    const resolvedTPath =
+      process.platform === 'win32' ? path.resolve(tPath).toLowerCase() : path.resolve(tPath);
+    const trackedFds = new Set();
+    let totalSyncReadBytes = 0;
+    const origOpenSync = fs.openSync;
+    const origReadSync = fs.readSync;
+    const origCloseSync = fs.closeSync;
+
+    fs.openSync = function patchedOpenSync(targetPath, ...rest) {
+      const fd = origOpenSync.call(fs, targetPath, ...rest);
+      const norm =
+        process.platform === 'win32'
+          ? path.resolve(String(targetPath)).toLowerCase()
+          : path.resolve(String(targetPath));
+      if (norm === resolvedTPath) trackedFds.add(fd);
+      return fd;
+    };
+    fs.readSync = function patchedReadSync(fd, ...rest) {
+      const n = origReadSync.call(fs, fd, ...rest);
+      if (trackedFds.has(fd) && n > 0) totalSyncReadBytes += n;
+      return n;
+    };
+    fs.closeSync = function patchedCloseSync(fd, ...rest) {
+      trackedFds.delete(fd);
+      return origCloseSync.call(fs, fd, ...rest);
+    };
+
+    try {
+      // Cold scan
+      const scanLarge1 = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 100000
+      });
+      assert.equal(
+        scanLarge1.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+        largeTurns * 10000
+      );
+
+      // Ordinary append must stay bounded
+      const ordinaryAppend =
+        JSON.stringify({
+          step_index: largeTurns * 2 + 1,
+          type: 'MODEL_RESPONSE',
+          model: 'claude-sonnet-4-6',
+          created_at: new Date(baseMs + 101000).toISOString(),
+          usage: { input_tokens: 2700, output_tokens: 300 }
+        }) + '\n';
+      fs.appendFileSync(tPath, ordinaryAppend, 'utf8');
+      fs.utimesSync(tPath, tBaseSec + 25, tBaseSec + 25);
+      const ordinaryAppendBytes = Buffer.byteLength(ordinaryAppend, 'utf8');
+
+      totalSyncReadBytes = 0;
+      const scanLargeAppend = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 102000
+      });
+      assert.equal(
+        scanLargeAppend.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+        largeTurns * 10000 + 3000
+      );
+      assert.ok(
+        totalSyncReadBytes <= ordinaryAppendBytes + 4096,
+        `ordinary append read must stay bounded: read ${totalSyncReadBytes} vs appended ${ordinaryAppendBytes}`
+      );
+
+      // Adversarial edit at turn 3 (avoids prefix, midpoint, and boundary samples) + append
+      const editedLines = [...largeLines];
+      editedLines[3 * 2 + 1] = JSON.stringify({
+        step_index: 3 * 2 + 1,
+        type: 'MODEL_RESPONSE',
+        model: 'claude-sonnet-4-6',
+        created_at: new Date(baseMs + 3 * 1000 + 500).toISOString(),
+        usage: { input_tokens: 6000, output_tokens: 1000 }
+      });
+      const extraAppend =
+        JSON.stringify({
+          step_index: largeTurns * 2 + 3,
+          type: 'MODEL_RESPONSE',
+          model: 'claude-sonnet-4-6',
+          created_at: new Date(baseMs + 103000).toISOString(),
+          usage: { input_tokens: 1700, output_tokens: 300 }
+        }) + '\n';
+      const mixedLargeContent = editedLines.join('\n') + '\n' + ordinaryAppend + extraAppend;
+      fs.writeFileSync(tPath, mixedLargeContent, 'utf8');
+      fs.utimesSync(tPath, tBaseSec + 30, tBaseSec + 30);
+
+      // Expected total: (largeTurns * 10000 - 3000) + 3000 + 2000 = largeTurns * 10000 + 2000
+      const expectedMixedTotal = largeTurns * 10000 + 2000;
+
+      // After bounded TTL revalidation (nowMs + 70s), warm scan MUST converge to expectedMixedTotal
+      const scanRevalidated = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 170000
+      });
+      assert.equal(
+        scanRevalidated.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+        expectedMixedTotal,
+        'bounded revalidation must correct mixed edit + append totals on large files'
+      );
+
+      // After full revalidation, subsequent warm scan returns to 0-byte exact cache hit
+      totalSyncReadBytes = 0;
+      const scanPostRevalWarm = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 250000
+      });
+      assert.equal(totalSyncReadBytes, 0, 'warm scan after full revalidation must read 0 bytes');
+      assert.equal(
+        scanPostRevalWarm.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+        expectedMixedTotal
+      );
+    } finally {
+      fs.openSync = origOpenSync;
+      fs.readSync = origReadSync;
+      fs.closeSync = origCloseSync;
+    }
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

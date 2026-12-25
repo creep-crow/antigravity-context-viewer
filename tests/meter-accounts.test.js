@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
+const util = require('node:util');
 const vm = require('node:vm');
 
 const core = require('../lib/meter-core');
@@ -9999,11 +10000,15 @@ test('reauthorization during loadCodeAssist after mocked token refresh discards 
   }
 });
 
-test('授权失效回归：活跃账号 accessToken 尚有 2h 有效期，loadCodeAssist 返回 401 且强制刷新返回 HTTP 400 invalid_grant 应返回 error/authInvalid:true/HTTP 400 且终态为 error', async () => {
+test('授权失效回归：活跃账号 accessToken 尚有 2h 有效期，loadCodeAssist 返回 401 且强制刷新返回 HTTP 400 invalid_grant 应返回 error/authInvalid:true/HTTP 400 且终态为 error，且抛出错误不泄露凭据字段', async () => {
   const tmpDir = makeTempDir('acm-real-invalid-grant-');
   const emailA = 'invalid-grant@example.com';
   const t0 = Date.now();
   const twoHoursAheadIso = new Date(t0 + 2 * 3600000).toISOString();
+  const syntheticAccessMarker = 'SYNTH_ACCESS_TOKEN_MARKER_9F3C';
+  const syntheticRefreshMarker = 'SYNTH_REFRESH_TOKEN_MARKER_7A2E';
+  const syntheticIdMarker = 'SYNTH_ID_TOKEN_MARKER_4B1D';
+  const syntheticMarkers = [syntheticAccessMarker, syntheticRefreshMarker, syntheticIdMarker];
   let lcaCalls = 0;
   let tokenRefreshCalls = 0;
 
@@ -10046,13 +10051,57 @@ test('授权失效回归：活跃账号 accessToken 尚有 2h 有效期，loadCo
 
     mgr.addAccountWithCredential({
       email: emailA,
-      accessToken: 'tok-valid-2h',
-      refreshToken: 'ref-revoked',
+      accessToken: syntheticAccessMarker,
+      refreshToken: syntheticRefreshMarker,
+      idToken: syntheticIdMarker,
       expiresAt: twoHoursAheadIso
     });
     const stInit = mgr.loadStore();
     stInit.activeAccountEmail = emailA;
     mgr.saveStore(stInit);
+
+    // 1. Direct ensureFreshTokenForAccount rejection must not attach credential markers to the thrown error
+    let directErr = null;
+    try {
+      await mgr.ensureFreshTokenForAccount(emailA, {
+        forceRefresh: true,
+        directBackupAccountQuotaQueryEnabled: true
+      });
+    } catch (err) {
+      directErr = err;
+    }
+    assert.ok(directErr, 'ensureFreshTokenForAccount must reject on invalid_grant');
+    assert.equal(directErr.isAuthInvalid, true);
+    assert.equal(directErr.httpStatus, 400);
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(directErr, '_postInvalidationAuthFingerprint'),
+      false,
+      'thrown error must not carry _postInvalidationAuthFingerprint property'
+    );
+    const serializedErr = JSON.stringify(directErr);
+    const inspectedErr = util.inspect(directErr);
+    for (const marker of syntheticMarkers) {
+      assert.equal(
+        serializedErr.includes(marker),
+        false,
+        `JSON.stringify(err) must not include credential marker ${marker}`
+      );
+      assert.equal(
+        inspectedErr.includes(marker),
+        false,
+        `util.inspect(err) must not include credential marker ${marker}`
+      );
+    }
+
+    // Reset authInvalid and verify refreshAccountQuota preserves corrected invalid_grant classification
+    mgr.addAccountWithCredential({
+      email: emailA,
+      accessToken: syntheticAccessMarker,
+      refreshToken: syntheticRefreshMarker,
+      idToken: syntheticIdMarker,
+      expiresAt: twoHoursAheadIso
+    });
+    tokenRefreshCalls = 0;
 
     const refreshRes = await mgr.refreshAccountQuota(emailA, {
       force: true,
@@ -10073,6 +10122,14 @@ test('授权失效回归：活跃账号 accessToken 尚有 2h 有效期，loadCo
       'error message must be populated'
     );
     assert.equal(refreshRes.diagnostics?.httpStatus, 400);
+    const serializedRes = JSON.stringify(refreshRes);
+    for (const marker of syntheticMarkers) {
+      assert.equal(
+        serializedRes.includes(marker),
+        false,
+        `refreshAccountQuota result must not leak credential marker ${marker}`
+      );
+    }
 
     const statusAfter = mgr.getAccountRefreshStatus(emailA);
     assert.equal(
