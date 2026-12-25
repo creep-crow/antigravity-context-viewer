@@ -59,7 +59,7 @@ jobs:
 
           locales_changed="false"
           if [[ -n "$base_sha" ]]; then
-            if git diff --name-only --diff-filter=ACMR "${base_sha}...HEAD" -- \
+            if git diff --name-only --diff-filter=ACMRD "${base_sha}...HEAD" -- \
               'src/renderer/locales/' 'src/renderer/i18n*' 'src/renderer/template.html' 'i18n/' 'scripts/check-locales.js' \
               | grep -q .; then
               locales_changed="true"
@@ -67,8 +67,8 @@ jobs:
           fi
           echo "locales_changed=$locales_changed" >> "$GITHUB_OUTPUT"
 
-      - name: Run changed-format helper tests
-        run: node --test tests/check-changed-format.test.js
+      - name: Run lint helper and workflow scope tests
+        run: node --test tests/check-changed-format.test.js tests/lint-workflow.test.js
 
       - name: Check formatting on changed JS/JSON/Markdown files (Prettier)
         if: steps.diff-base.outputs.base_sha != ''
@@ -183,13 +183,14 @@ jobs:
             base_sha="$(git rev-parse HEAD~1)"
           fi
 
+          py_list="${RUNNER_TEMP:-/tmp}/changed-py.zlist"
           if [[ -n "$base_sha" ]]; then
-            git diff --name-only --diff-filter=ACMR -z "${base_sha}...HEAD" -- '*.py' > /tmp/changed-py.zlist || true
+            git diff --name-only --diff-filter=ACMR -z "${base_sha}...HEAD" -- '*.py' > "$py_list" || true
           else
-            : > /tmp/changed-py.zlist
+            : > "$py_list"
           fi
 
-          if [[ -s /tmp/changed-py.zlist ]]; then
+          if [[ -s "$py_list" ]]; then
             echo "has_files=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_files=false" >> "$GITHUB_OUTPUT"
@@ -211,14 +212,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xargs -0 ruff check -- < /tmp/changed-py.zlist
+          xargs -0 ruff check -- < "${RUNNER_TEMP:-/tmp}/changed-py.zlist"
 
       - name: Run Ruff format check on changed files
         if: steps.py-files.outputs.has_files == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          xargs -0 ruff format --check -- < /tmp/changed-py.zlist
+          xargs -0 ruff format --check -- < "${RUNNER_TEMP:-/tmp}/changed-py.zlist"
 
   rust-lint:
     name: Rust Format & Clippy (Changed Crate Files)
@@ -257,9 +258,10 @@ jobs:
             base_sha="$(git rev-parse HEAD~1)"
           fi
 
+          rs_list="${RUNNER_TEMP:-/tmp}/changed-rs.zlist"
           if [[ -n "$base_sha" ]]; then
-            git diff --name-only --diff-filter=ACMR -z "${base_sha}...HEAD" -- 'native/acv-native/*.rs' 'native/acv-native/**/*.rs' > /tmp/changed-rs.zlist || true
-            if git diff --name-only --diff-filter=ACMR "${base_sha}...HEAD" -- \
+            git diff --name-only --diff-filter=ACMR -z "${base_sha}...HEAD" -- 'native/acv-native/*.rs' 'native/acv-native/**/*.rs' > "$rs_list" || true
+            if git diff --name-only --diff-filter=ACMRD "${base_sha}...HEAD" -- \
               'native/acv-native/src/' 'native/acv-native/build.rs' 'native/acv-native/Cargo.toml' 'native/acv-native/Cargo.lock' \
               | grep -q .; then
               echo "has_crate_changes=true" >> "$GITHUB_OUTPUT"
@@ -267,11 +269,11 @@ jobs:
               echo "has_crate_changes=false" >> "$GITHUB_OUTPUT"
             fi
           else
-            : > /tmp/changed-rs.zlist
+            : > "$rs_list"
             echo "has_crate_changes=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [[ -s /tmp/changed-rs.zlist ]]; then
+          if [[ -s "$rs_list" ]]; then
             echo "has_rs_files=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_rs_files=false" >> "$GITHUB_OUTPUT"
@@ -290,7 +292,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xargs -0 rustfmt --edition 2021 --check -- < /tmp/changed-rs.zlist
+          xargs -0 rustfmt --edition 2021 --check -- < "${RUNNER_TEMP:-/tmp}/changed-rs.zlist"
 
       - name: Run Rust Clippy (strict)
         if: steps.rs-files.outputs.has_crate_changes == 'true'

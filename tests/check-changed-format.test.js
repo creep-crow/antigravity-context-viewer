@@ -160,3 +160,33 @@ test('collectChangedFiles and main preserve leading-space filenames in a real gi
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('collectChangedFiles and main exclude deleted files from Prettier formatter inputs', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-changed-format-del-'));
+  const git = (args) =>
+    execFileSync('git', args, {
+      cwd: tmpDir,
+      encoding: 'utf8',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+  try {
+    git(['init']);
+    git(['config', 'user.email', 'test@example.com']);
+    git(['config', 'user.name', 'Test User']);
+    fs.mkdirSync(path.join(tmpDir, 'src', 'renderer', 'locales'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'src', 'renderer', 'locales', 'ar.json'), '{}\n', 'utf8');
+    git(['add', '.']);
+    git(['commit', '-m', 'init']);
+    const baseSha = git(['rev-parse', 'HEAD']).trim();
+
+    git(['rm', 'src/renderer/locales/ar.json']);
+    git(['commit', '-m', 'delete locale file']);
+
+    assert.deepEqual(collectChangedFiles(baseSha, tmpDir), []);
+    assert.equal(main(['--check', '--base', baseSha], tmpDir), 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
