@@ -271,8 +271,13 @@ test('双插件包校验 + v1.0.13 真实更新代码兼容实测: _plugin.zip �
       `v1.0.13 真实更新程序应使用兼容包更新成功: ${JSON.stringify(updateRes)}`
     );
     assert.equal(updateRes.nativePluginUpdated, true);
-    assert.ok(v1013DownloadedUrls.includes(legacyCompatZipUrl), 'v1.0.13 更新程序必须下载 _native-plugin.zip 兼容包');
-    const updatedManifest = JSON.parse(fs.readFileSync(path.join(targetLegacyInstallDir, 'plugin.json'), 'utf8'));
+    assert.ok(
+      v1013DownloadedUrls.includes(legacyCompatZipUrl),
+      'v1.0.13 更新程序必须下载 _native-plugin.zip 兼容包'
+    );
+    const updatedManifest = JSON.parse(
+      fs.readFileSync(path.join(targetLegacyInstallDir, 'plugin.json'), 'utf8')
+    );
     assert.equal(updatedManifest.version, ver);
     assert.equal(
       updatedManifest.name,
@@ -621,7 +626,8 @@ const fetcher = async (url, opts = {}) => {
     const plugin1015 = packMod.packagePluginBundle('1.0.15', { distDir: dist1015 });
     const legacy1015 = packMod.packageNativePluginBundle('1.0.15', { distDir: dist1015 });
     const checksum1015 = `${plugin1015.sha256}  ${plugin1015.name}\n${legacy1015.sha256}  ${legacy1015.name}\n`;
-    const base1015Url = 'https://github.com/elvisc06/antigravity-context-viewer/releases/download/v1.0.15';
+    const base1015Url =
+      'https://github.com/elvisc06/antigravity-context-viewer/releases/download/v1.0.15';
     const assets1015Both = [
       { name: 'checksums.txt', browser_download_url: `${base1015Url}/checksums.txt` },
       { name: plugin1015.name, browser_download_url: `${base1015Url}/${plugin1015.name}` },
@@ -754,7 +760,8 @@ const fetcher = async (url, opts = {}) => {
     const dist1016 = path.join(tmpBase, 'dist-1016');
     const legacy1016 = packMod.packageNativePluginBundle('1.0.16', { distDir: dist1016 });
     const checksum1016 = `${legacy1016.sha256}  ${legacy1016.name}\n`;
-    const base1016Url = 'https://github.com/elvisc06/antigravity-context-viewer/releases/download/v1.0.16';
+    const base1016Url =
+      'https://github.com/elvisc06/antigravity-context-viewer/releases/download/v1.0.16';
     const outViewerFallback = runSubprocessInPlaceUpdate({
       installedDir: viewerInstalledDir,
       homeDir: homeViewer,

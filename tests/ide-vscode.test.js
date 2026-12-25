@@ -9,7 +9,12 @@ const { execFileSync } = require('node:child_process');
 
 const rootPkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
 
-const { SUPPORTED_VSCODE_LOCALES, resolveVscodeLang, normalizePanelLocaleCode, t } = require('../ide/vscode/i18n');
+const {
+  SUPPORTED_VSCODE_LOCALES,
+  resolveVscodeLang,
+  normalizePanelLocaleCode,
+  t
+} = require('../ide/vscode/i18n');
 const { formatCompactTokens, formatStatusBarState } = require('../ide/vscode/status-bar');
 const { buildWebviewHtml, serializeBootConfigJson } = require('../ide/vscode/webview-html');
 const {
@@ -26,9 +31,38 @@ const collector = require('../lib/meter-collector');
 const core = require('../lib/meter-core');
 
 const EXPECTED_32_LOCALES = [
-  'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-  'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO',
-  'es-419', 'bn', 'cs', 'fi', 'fil', 'kk', 'ms', 'ro', 'si', 'sv', 'uz'
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'ja',
+  'ko',
+  'es',
+  'fr',
+  'de',
+  'pt-BR',
+  'it',
+  'ru',
+  'uk',
+  'ar',
+  'hi',
+  'id',
+  'vi',
+  'th',
+  'tr',
+  'nl',
+  'pl',
+  'nb-NO',
+  'es-419',
+  'bn',
+  'cs',
+  'fi',
+  'fil',
+  'kk',
+  'ms',
+  'ro',
+  'si',
+  'sv',
+  'uz'
 ];
 
 test('vscode i18n 与 package.nls: 完整覆盖 32 种语言，版本号对齐项目版本且无旧名称残留', () => {
@@ -137,29 +171,29 @@ test('vscode i18n 与 package.nls: 完整覆盖 32 种语言，版本号对齐�
     fr: 'fr',
     de: 'de',
     'pt-BR': 'pt-br',
-    'it': 'it',
-    'ru': 'ru',
-    'uk': 'uk',
-    'ar': 'ar',
-    'hi': 'hi',
-    'id': 'id',
-    'vi': 'vi',
-    'th': 'th',
-    'tr': 'tr',
-    'nl': 'nl',
-    'pl': 'pl',
+    it: 'it',
+    ru: 'ru',
+    uk: 'uk',
+    ar: 'ar',
+    hi: 'hi',
+    id: 'id',
+    vi: 'vi',
+    th: 'th',
+    tr: 'tr',
+    nl: 'nl',
+    pl: 'pl',
     'nb-NO': 'nb',
     'es-419': 'es-419',
-    'bn': 'bn',
-    'cs': 'cs',
-    'fi': 'fi',
-    'fil': 'fil',
-    'kk': 'kk',
-    'ms': 'ms',
-    'ro': 'ro',
-    'si': 'si',
-    'sv': 'sv',
-    'uz': 'uz'
+    bn: 'bn',
+    cs: 'cs',
+    fi: 'fi',
+    fil: 'fil',
+    kk: 'kk',
+    ms: 'ms',
+    ro: 'ro',
+    si: 'si',
+    sv: 'sv',
+    uz: 'uz'
   };
   for (const [code, fileSuffix] of Object.entries(vscodeLocaleMap)) {
     const nlsFile = path.join(__dirname, '..', 'ide', 'vscode', `package.nls.${fileSuffix}.json`);
@@ -846,10 +880,22 @@ test('buildVsix 与发布共存: 版本号同步、脱离仓库独立解压可�
   assert.equal(parsed.embed, 'ide-panel');
 
   const fakeAssets = [
-    { name: `antigravity-context-viewer_${rootPkg.version}.vsix`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}.vsix` },
-    { name: `antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip` },
-    { name: `antigravity-context-viewer_${rootPkg.version}_plugin.zip`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_plugin.zip` },
-    { name: 'checksums.txt', browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/checksums.txt` }
+    {
+      name: `antigravity-context-viewer_${rootPkg.version}.vsix`,
+      browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}.vsix`
+    },
+    {
+      name: `antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip`,
+      browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip`
+    },
+    {
+      name: `antigravity-context-viewer_${rootPkg.version}_plugin.zip`,
+      browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_plugin.zip`
+    },
+    {
+      name: 'checksums.txt',
+      browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/checksums.txt`
+    }
   ];
   const pickedWin = core.findReleaseAsset(fakeAssets, 'win32', 'x64');
   assert.equal(

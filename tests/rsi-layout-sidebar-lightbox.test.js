@@ -445,7 +445,7 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
     const inner01 = card01El.children.find((c) => c.classList.contains('fsp-proto-card-01'));
     assert.ok(inner01, '应挂载 fsp-proto-card-01');
     assert.equal(inner01.classList.contains('t-S'), true, '380x256 窄宽应进入 t-S 断点');
-    assert.match(inner01.innerHTML, /--cols:3;--rows:2/, 't-S 断点 6 指标应输出 3 列 2 行');
+    assert.match(inner01.innerHTML, /--cols:2;--rows:3/, 't-S 断点 6 指标应输出 2 列 3 行');
     assert.match(
       inner01.innerHTML,
       /class="gr fsp-k lay-stack"/,
@@ -456,7 +456,7 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
     h01.resize(280, 256);
     assert.equal(inner01.classList.contains('t-C'), true, '280x256 极窄必须切换至 t-C 断点');
     assert.equal(inner01.classList.contains('t-S'), false, '切换至 t-C 后不得残留 t-S');
-    assert.match(inner01.innerHTML, /--cols:3;--rows:2/, 't-C 断点应维持 6 指标 3 列 2 行');
+    assert.match(inner01.innerHTML, /--cols:1;--rows:6/, 't-C 断点应输出 6 指标 1 列 6 行');
 
     setCardRect(card01El, 600, 256);
     h01.resize(600, 256);
@@ -466,7 +466,7 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
     setCardRect(card01El, 400, 300);
     h01.resize(400, 300);
     assert.equal(inner01.classList.contains('t-L'), true, '400x300 纵向大卡必须切换至 t-L 断点');
-    assert.match(inner01.innerHTML, /--cols:3;--rows:4/, 't-L 断点 12 指标应收敛为 3 列 4 行');
+    assert.match(inner01.innerHTML, /--cols:2;--rows:6/, 't-L 断点 12 指标应收敛为 2 列 6 行');
     h01.destroy?.();
 
     const card10El = createMockElement('div', { id: 'fsp-card-command-audit' });

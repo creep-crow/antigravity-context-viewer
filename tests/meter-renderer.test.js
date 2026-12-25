@@ -1950,7 +1950,10 @@ test('online update and GitHub entry points: openExternal whitelist enforcement 
   assert.match(h.elements.get('up-pop-ver').textContent, /v0\.8\.1/);
 
   h.elements.get('btn-view-release-page').click();
-  assert.equal(openedUrl, 'https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v0.8.1');
+  assert.equal(
+    openedUrl,
+    'https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v0.8.1'
+  );
 
   h.elements.get('btn-apply-update').click();
   await h.flush();

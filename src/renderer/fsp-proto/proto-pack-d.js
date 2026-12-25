@@ -1,7 +1,10 @@
 (function initProtoPackD(rootScope) {
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
-  const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
+  const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || {
+    capture: () => null,
+    restore: () => {}
+  };
 
   const PROTO_D_I18N = Object.freeze({
     'zh-CN': {
@@ -502,8 +505,8 @@
   }
 
   function readPalette(el, themeHint, sharedCss) {
-    const cs = (!sharedCss && typeof getComputedStyle === 'function') ? getComputedStyle(el) : null;
-    const g = (k) => (sharedCss ? sharedCss.get(k) : (cs ? cs.getPropertyValue(k).trim() : ''));
+    const cs = !sharedCss && typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+    const g = (k) => (sharedCss ? sharedCss.get(k) : cs ? cs.getPropertyValue(k).trim() : '');
     const isLight = detectTheme(el, themeHint) === 'light';
     return {
       isLight,
@@ -1917,11 +1920,19 @@
         const ag = st.ledger.agents.find((a) => a.name === agName) || st.ledger.agents[0];
         let cssW, cssH;
         if (st.sharedCss && cv._fspCssW > 0 && cv._fspCssH > 0) {
-          cssW = cv._fspCssW; cssH = cv._fspCssH;
+          cssW = cv._fspCssW;
+          cssH = cv._fspCssH;
         } else {
-          cssW = parseFloat(cv.style.width) || (cv.getBoundingClientRect ? cv.getBoundingClientRect().width : 0) || 52;
-          cssH = parseFloat(cv.style.height) || (cv.getBoundingClientRect ? cv.getBoundingClientRect().height : 0) || 14;
-          cv._fspCssW = cssW; cv._fspCssH = cssH;
+          cssW =
+            parseFloat(cv.style.width) ||
+            (cv.getBoundingClientRect ? cv.getBoundingClientRect().width : 0) ||
+            52;
+          cssH =
+            parseFloat(cv.style.height) ||
+            (cv.getBoundingClientRect ? cv.getBoundingClientRect().height : 0) ||
+            14;
+          cv._fspCssW = cssW;
+          cv._fspCssH = cssH;
         }
         const bw = Math.max(1, Math.round(cssW * dpr));
         const bh = Math.max(1, Math.round(cssH * dpr));

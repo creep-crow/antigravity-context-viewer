@@ -1626,38 +1626,57 @@ test(
     return { parityResults, subViewChecks, spamRebuilds, switchingClassStuck, allCardsFinalDark, crossDarkOnLight };
   })()`);
 
-    const fspSource = fs.readFileSync(
-      path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
-      'utf8'
-    );
-    const hasProtoRedrawTheme = /\bredrawTheme\s*:\s*function|\bfunction\s+redrawTheme\s*\(/.test(
-      fspSource
-    );
-    for (const item of audit.parityResults) {
-      assert.equal(
-        item.rebuilds,
-        0,
-        `Card ${item.cid} must perform 0 innerHTML rebuilds on theme flip, got ${item.rebuilds}`
-      );
-      if (!hasProtoRedrawTheme) continue;
-      for (const cv of item.canvases) {
-        if (cv.key === 'hb#0' || cv.key === 'kp0#1') continue;
-        assert.ok(
-          cv.diffPct >= 0 && cv.diffPct <= 1.5,
-          `Card ${item.cid} canvas ${cv.key} fast redrawTheme diverged from full render by ${cv.diffPct}% (${JSON.stringify(cv)})`
+    const assertThemeParity = (parityResults) => {
+      let checkedCanvases = 0;
+      for (const item of parityResults) {
+        assert.equal(
+          item.rebuilds,
+          0,
+          `Card ${item.cid} must perform 0 innerHTML rebuilds on theme flip, got ${item.rebuilds}`
         );
+        for (const cv of item.canvases) {
+          if (cv.key === 'hb#0' || cv.key === 'kp0#1') continue;
+          checkedCanvases += 1;
+          assert.ok(
+            cv.diffPct >= 0 && cv.diffPct <= 1.5,
+            `Card ${item.cid} canvas ${cv.key} fast redrawTheme diverged from full render by ${cv.diffPct}% (${JSON.stringify(cv)})`
+          );
+        }
       }
-    }
-    const c11 = audit.parityResults.find((r) => r.cid === 'agent-collab');
-    const c11Multi = c11?.canvases.find((c) => c.key === 'agmulti#0');
-    if (hasProtoRedrawTheme) {
+      assert.ok(checkedCanvases > 0, 'Pixel parity audit must verify at least one rendered canvas');
+      const c11 = parityResults.find((r) => r.cid === 'agent-collab');
+      const c11Multi = c11?.canvases.find((c) => c.key === 'agmulti#0');
       assert.ok(
         c11Multi && c11Multi.fastDark > 50 && c11Multi.fastBright === 0,
         `Card 11 agmulti must render dark labels on light theme, got ${JSON.stringify(c11Multi)}`
       );
-    } else {
-      assert.ok(c11Multi, 'Card 11 agmulti canvas must exist');
-    }
+    };
+
+    assertThemeParity(audit.parityResults);
+
+    // Negative controls: ensure parity assertions reject 100% mismatch and inverted agmulti#0 colors
+    assert.throws(
+      () =>
+        assertThemeParity([
+          {
+            cid: 'agent-collab',
+            rebuilds: 0,
+            canvases: [{ key: 'agmulti#0', diffPct: 100, fastDark: 120, fastBright: 0 }]
+          }
+        ]),
+      /diverged from full render/
+    );
+    assert.throws(
+      () =>
+        assertThemeParity([
+          {
+            cid: 'agent-collab',
+            rebuilds: 0,
+            canvases: [{ key: 'agmulti#0', diffPct: 0, fastDark: 0, fastBright: 120 }]
+          }
+        ]),
+      /must render dark labels on light theme/
+    );
 
     for (const sv of audit.subViewChecks) {
       assert.equal(

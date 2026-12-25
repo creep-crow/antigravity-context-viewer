@@ -392,23 +392,61 @@ test('1. 32 国语言全仓改名「完整面板」与零缺失/零违规校验'
     vi: 'Toàn bộ bảng'
   };
   const extra29Langs = [
-    'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-    'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO',
-    'es-419', 'bn', 'cs', 'fi', 'fil', 'kk', 'ms', 'ro', 'si', 'sv', 'uz'
+    'ja',
+    'ko',
+    'es',
+    'fr',
+    'de',
+    'pt-BR',
+    'it',
+    'ru',
+    'uk',
+    'ar',
+    'hi',
+    'id',
+    'vi',
+    'th',
+    'tr',
+    'nl',
+    'pl',
+    'nb-NO',
+    'es-419',
+    'bn',
+    'cs',
+    'fi',
+    'fil',
+    'kk',
+    'ms',
+    'ro',
+    'si',
+    'sv',
+    'uz'
   ];
 
   for (const code of extra29Langs) {
-    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'locales', `${code}.json`), 'utf8'));
+    const data = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'locales', `${code}.json`), 'utf8')
+    );
     const studioVal = data['deck.studio'];
-    assert.ok(typeof studioVal === 'string' && studioVal.trim().length > 0, `${code}.json deck.studio 不能为空`);
+    assert.ok(
+      typeof studioVal === 'string' && studioVal.trim().length > 0,
+      `${code}.json deck.studio 不能为空`
+    );
     assert.notEqual(studioVal, '完整工作台', `${code}.json deck.studio 不得残留 完整工作台`);
     assert.notEqual(studioVal, 'Full Studio', `${code}.json deck.studio 不得残留 Full Studio`);
     assert.ok(!bannedSuffixRe.test(studioVal), `${code}.json deck.studio 不得包含禁用营销后缀`);
     if (code !== 'ja') {
-      assert.ok(!/[\u4e00-\u9fff]/.test(studioVal), `${code}.json deck.studio 不得混入汉字: ${studioVal}`);
+      assert.ok(
+        !/[\u4e00-\u9fff]/.test(studioVal),
+        `${code}.json deck.studio 不得混入汉字: ${studioVal}`
+      );
     }
     if (Object.prototype.hasOwnProperty.call(expectedDeckStudio, code)) {
-      assert.equal(studioVal, expectedDeckStudio[code], `${code}.json deck.studio 必须精确为 ${expectedDeckStudio[code]}`);
+      assert.equal(
+        studioVal,
+        expectedDeckStudio[code],
+        `${code}.json deck.studio 必须精确为 ${expectedDeckStudio[code]}`
+      );
     }
     for (const k of [
       'settingsExtra.timelineMagneticSnapTitle',

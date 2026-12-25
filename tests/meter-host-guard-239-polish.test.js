@@ -645,21 +645,75 @@ test('修复3-系统通知等待退出码与输出校验，失败写日志且不
 });
 
 test('修复3-全部32种语言通知文案完整、优先级回退正确且消灭硬编码中文通知', async (t) => {
-  assert.equal(typeof hostGuard.formatGuardNotification, 'function', '必须导出 formatGuardNotification');
-  assert.equal(typeof hostGuard.resolveNotificationLanguage, 'function', '必须导出 resolveNotificationLanguage');
-  assert.equal(typeof hostGuard.normalizeNotificationLang, 'function', '必须导出 normalizeNotificationLang');
+  assert.equal(
+    typeof hostGuard.formatGuardNotification,
+    'function',
+    '必须导出 formatGuardNotification'
+  );
+  assert.equal(
+    typeof hostGuard.resolveNotificationLanguage,
+    'function',
+    '必须导出 resolveNotificationLanguage'
+  );
+  assert.equal(
+    typeof hostGuard.normalizeNotificationLang,
+    'function',
+    '必须导出 normalizeNotificationLang'
+  );
 
   const all32 = [
-    'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-    'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO',
-    'es-419', 'bn', 'cs', 'fi', 'fil', 'kk', 'ms', 'ro', 'si', 'sv', 'uz'
+    'zh-CN',
+    'zh-TW',
+    'en',
+    'ja',
+    'ko',
+    'es',
+    'fr',
+    'de',
+    'pt-BR',
+    'it',
+    'ru',
+    'uk',
+    'ar',
+    'hi',
+    'id',
+    'vi',
+    'th',
+    'tr',
+    'nl',
+    'pl',
+    'nb-NO',
+    'es-419',
+    'bn',
+    'cs',
+    'fi',
+    'fil',
+    'kk',
+    'ms',
+    'ro',
+    'si',
+    'sv',
+    'uz'
   ];
-  const kinds = ['restart_required', 'ready_restart_required', 'recovered', 'incompatible', 'locked_retry', 'relaunch_stopped'];
+  const kinds = [
+    'restart_required',
+    'ready_restart_required',
+    'recovered',
+    'incompatible',
+    'locked_retry',
+    'relaunch_stopped'
+  ];
   for (const lang of all32) {
     for (const kind of kinds) {
       const msg = hostGuard.formatGuardNotification(kind, { version: '2.39.0' }, { lang });
-      assert.ok(msg && typeof msg.title === 'string' && msg.title.trim().length > 0, `${lang}/${kind} title 不能为空`);
-      assert.ok(typeof msg.body === 'string' && msg.body.trim().length > 0, `${lang}/${kind} body 不能为空`);
+      assert.ok(
+        msg && typeof msg.title === 'string' && msg.title.trim().length > 0,
+        `${lang}/${kind} title 不能为空`
+      );
+      assert.ok(
+        typeof msg.body === 'string' && msg.body.trim().length > 0,
+        `${lang}/${kind} body 不能为空`
+      );
       if (kind !== 'relaunch_stopped') {
         assert.ok(msg.body.includes('2.39.0'), `${lang}/${kind} body 应包含版本号 2.39.0`);
       }
@@ -669,9 +723,12 @@ test('修复3-全部32种语言通知文案完整、优先级回退正确且消�
           `${lang}/${kind} 不得混入中文字符`
         );
       }
-      if (lang === 'bn') assert.ok(/[\u0980-\u09ff]/.test(msg.title + msg.body), `bn/${kind} 应使用孟加拉文`);
-      if (lang === 'kk') assert.ok(/[\u0400-\u04ff]/.test(msg.title + msg.body), `kk/${kind} 应使用哈萨克西里尔文`);
-      if (lang === 'si') assert.ok(/[\u0d80-\u0dff]/.test(msg.title + msg.body), `si/${kind} 应使用僧伽罗文`);
+      if (lang === 'bn')
+        assert.ok(/[\u0980-\u09ff]/.test(msg.title + msg.body), `bn/${kind} 应使用孟加拉文`);
+      if (lang === 'kk')
+        assert.ok(/[\u0400-\u04ff]/.test(msg.title + msg.body), `kk/${kind} 应使用哈萨克西里尔文`);
+      if (lang === 'si')
+        assert.ok(/[\u0d80-\u0dff]/.test(msg.title + msg.body), `si/${kind} 应使用僧伽罗文`);
     }
   }
   assert.equal(hostGuard.normalizeNotificationLang('es-419'), 'es-419');
@@ -721,21 +778,44 @@ test('修复3-全部32种语言通知文案完整、优先级回退正确且消�
   }
 
   const { pathToFileURL } = require('node:url');
-  const sidecarMod = await import(pathToFileURL(path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs')).href);
+  const sidecarMod = await import(
+    pathToFileURL(path.join(__dirname, '..', 'sidecars', 'panel', 'main.mjs')).href
+  );
   for (const code of all32) {
     const b = sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: code });
     assert.equal(b.panelLanguage, code);
     assert.equal(b.isRtl, code === 'ar');
   }
-  assert.equal(sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: 'es-MX' }).panelLanguage, 'es-419');
-  assert.equal(sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: 'tl-PH' }).panelLanguage, 'fil');
-  assert.equal(sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: 'cz' }).panelLanguage, 'cs');
+  assert.equal(
+    sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: 'es-MX' }).panelLanguage,
+    'es-419'
+  );
+  assert.equal(
+    sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: 'tl-PH' }).panelLanguage,
+    'fil'
+  );
+  assert.equal(
+    sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: 'cz' }).panelLanguage,
+    'cs'
+  );
 
-  fs.writeFileSync(settingsPath, JSON.stringify({ uiPreferences: { panelLanguage: 'follow' } }), 'utf8');
-  fs.writeFileSync(path.join(stateDir, 'modules.json'), JSON.stringify({
-    modules: { chinese: { enabled: true, language: 'zh-CN' } }
-  }), 'utf8');
-  assert.equal(hostGuard.resolveNotificationLanguage({ stateDir, settingsPath, systemLocale: 'ja-JP' }), 'zh-CN', '跟随客户端时应读取客户端语言');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({ uiPreferences: { panelLanguage: 'follow' } }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(stateDir, 'modules.json'),
+    JSON.stringify({
+      modules: { chinese: { enabled: true, language: 'zh-CN' } }
+    }),
+    'utf8'
+  );
+  assert.equal(
+    hostGuard.resolveNotificationLanguage({ stateDir, settingsPath, systemLocale: 'ja-JP' }),
+    'zh-CN',
+    '跟随客户端时应读取客户端语言'
+  );
 
   fs.rmSync(path.join(stateDir, 'modules.json'), { force: true });
   assert.equal(

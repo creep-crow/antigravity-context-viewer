@@ -405,10 +405,13 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
     assertBlockedObj(rOpenWithWin, 'openLocalFileSafe(open_with win32)');
   }
 
-  const rOpenBrowserUrl = await openLocalFileSafe('https://github.com/elvisc06/antigravity-context-viewer', {
-    mode: 'browser_html',
-    platform: hostPlatform
-  });
+  const rOpenBrowserUrl = await openLocalFileSafe(
+    'https://github.com/elvisc06/antigravity-context-viewer',
+    {
+      mode: 'browser_html',
+      platform: hostPlatform
+    }
+  );
   assertBlockedObj(rOpenBrowserUrl, 'openLocalFileSafe(browser_html https)');
 
   const rOpenBrowserHtml = await openLocalFileSafe(htmlFile, {
@@ -482,24 +485,34 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
   }
 
   const macCallIdx = mockCalls.length;
-  const okOpenUrlMac = await openLocalFileSafe('https://github.com/elvisc06/antigravity-context-viewer', {
-    mode: 'browser_html',
-    platform: 'darwin',
-    spawn: fakeSpawn
-  });
+  const okOpenUrlMac = await openLocalFileSafe(
+    'https://github.com/elvisc06/antigravity-context-viewer',
+    {
+      mode: 'browser_html',
+      platform: 'darwin',
+      spawn: fakeSpawn
+    }
+  );
   assert.equal(okOpenUrlMac.ok, true);
   assert.equal(mockCalls[macCallIdx].cmd, 'open');
-  assert.deepEqual(mockCalls[macCallIdx].args, ['https://github.com/elvisc06/antigravity-context-viewer']);
+  assert.deepEqual(mockCalls[macCallIdx].args, [
+    'https://github.com/elvisc06/antigravity-context-viewer'
+  ]);
 
   const linuxCallIdx = mockCalls.length;
-  const okOpenUrlLinux = await openLocalFileSafe('https://github.com/elvisc06/antigravity-context-viewer', {
-    mode: 'browser_html',
-    platform: 'linux',
-    spawn: fakeSpawn
-  });
+  const okOpenUrlLinux = await openLocalFileSafe(
+    'https://github.com/elvisc06/antigravity-context-viewer',
+    {
+      mode: 'browser_html',
+      platform: 'linux',
+      spawn: fakeSpawn
+    }
+  );
   assert.equal(okOpenUrlLinux.ok, true);
   assert.equal(mockCalls[linuxCallIdx].cmd, 'xdg-open');
-  assert.deepEqual(mockCalls[linuxCallIdx].args, ['https://github.com/elvisc06/antigravity-context-viewer']);
+  assert.deepEqual(mockCalls[linuxCallIdx].args, [
+    'https://github.com/elvisc06/antigravity-context-viewer'
+  ]);
 
   const prodCalls = [];
   const prodSpawn = makeAsyncSpawnMock(prodCalls);

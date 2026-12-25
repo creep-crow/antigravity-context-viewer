@@ -663,9 +663,36 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       const winRecs = JSON.parse(
         fs.readFileSync(path.join(stateWin, 'launchers', 'shortcut-records.json'), 'utf8')
       );
+      const normalizeWinComparePath = (p) => {
+        if (!p) return '';
+        const raw = String(p).trim();
+        if (!raw) return '';
+        const realpathFn =
+          typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native : fs.realpathSync;
+        let resolved = raw;
+        try {
+          resolved = realpathFn(raw);
+        } catch {
+          try {
+            resolved = path.join(realpathFn(path.dirname(raw)), path.basename(raw));
+          } catch {
+            resolved = path.resolve(raw);
+          }
+        }
+        return path
+          .normalize(resolved)
+          .replace(/^\\\\\?\\/, '')
+          .toLowerCase();
+      };
       const recValues = Object.values(winRecs);
-      const dualRec = recValues.find((r) => r.lnkPath === dualLnk);
-      const sidecarRec = recValues.find((r) => r.lnkPath === sidecarLnk);
+      const dualRec = recValues.find(
+        (r) => normalizeWinComparePath(r.lnkPath) === normalizeWinComparePath(dualLnk)
+      );
+      const sidecarRec = recValues.find(
+        (r) => normalizeWinComparePath(r.lnkPath) === normalizeWinComparePath(sidecarLnk)
+      );
+      assert.ok(dualRec, `expected shortcut record for ${dualLnk}`);
+      assert.ok(sidecarRec, `expected shortcut record for ${sidecarLnk}`);
       assert.equal(dualRec.hadManagedCdp, true);
       assert.equal(sidecarRec.hadManagedCdp, false);
 
@@ -673,9 +700,12 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       assert.equal(winOff.ok, true);
       const dualRestored = readLnk(dualLnk);
       const sidecarRestored = readLnk(sidecarLnk);
-      assert.equal(dualRestored.target.toLowerCase(), fakeExe.toLowerCase());
+      assert.equal(normalizeWinComparePath(dualRestored.target), normalizeWinComparePath(fakeExe));
       assert.equal(dualRestored.args, '--remote-debugging-port=0 --user-flag=dual');
-      assert.equal(sidecarRestored.target.toLowerCase(), fakeExe.toLowerCase());
+      assert.equal(
+        normalizeWinComparePath(sidecarRestored.target),
+        normalizeWinComparePath(fakeExe)
+      );
       assert.equal(sidecarRestored.args, '--user-flag=sidecar');
     } finally {
       fs.rmSync(tmpWin, { recursive: true, force: true });
@@ -1330,7 +1360,8 @@ test('all 20 panel languages localize every proxy status code without Chinese le
     sandbox
   );
 
-  const { PANEL_LANGUAGES, PROXY_STATUS_CODE_KEY_MAP, formatProxyStatusMessage, tForLang } = sandbox.__exports;
+  const { PANEL_LANGUAGES, PROXY_STATUS_CODE_KEY_MAP, formatProxyStatusMessage, tForLang } =
+    sandbox.__exports;
   assert.equal(PANEL_LANGUAGES.length, 32);
 
   const samplePayloads = Object.keys(PROXY_STATUS_CODE_KEY_MAP).map((code) => ({
@@ -1602,6 +1633,28 @@ function Set-ItemProperty {
         });
       };
 
+      const normalizeWinComparePath = (p) => {
+        if (!p) return '';
+        const raw = String(p).trim();
+        if (!raw) return '';
+        const realpathFn =
+          typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native : fs.realpathSync;
+        let resolved = raw;
+        try {
+          resolved = realpathFn(raw);
+        } catch {
+          try {
+            resolved = path.join(realpathFn(path.dirname(raw)), path.basename(raw));
+          } catch {
+            resolved = path.resolve(raw);
+          }
+        }
+        return path
+          .normalize(resolved)
+          .replace(/^\\\\\?\\/, '')
+          .toLowerCase();
+      };
+
       const resolveFinalLaunch = () => {
         const runnerPath = path.join(stateDir, 'launchers', 'ag-context-meter-launch.mjs');
         const lnk = readLnk();
@@ -1613,10 +1666,10 @@ function Set-ItemProperty {
           );
           assert.ok(vbsIdx >= 0, `expected vbs in lnk args: ${lnk.args}`);
           const cap = runRunnerCapture(runnerPath, tokens.slice(vbsIdx + 1));
-          assert.equal(cap.cmd.toLowerCase(), fakeExe.toLowerCase());
+          assert.equal(normalizeWinComparePath(cap.cmd), normalizeWinComparePath(fakeExe));
           lnkFinalArgs = cap.args;
         } else {
-          assert.equal(lnk.target.toLowerCase(), fakeExe.toLowerCase());
+          assert.equal(normalizeWinComparePath(lnk.target), normalizeWinComparePath(fakeExe));
           lnkFinalArgs = tokenizeCmd(lnk.args);
         }
 
@@ -1630,11 +1683,11 @@ function Set-ItemProperty {
           );
           assert.ok(vbsIdx >= 0, `expected vbs in Run value: ${runVal}`);
           const cap = runRunnerCapture(runnerPath, tokens.slice(vbsIdx + 1));
-          assert.equal(cap.cmd.toLowerCase(), fakeExe.toLowerCase());
+          assert.equal(normalizeWinComparePath(cap.cmd), normalizeWinComparePath(fakeExe));
           runFinalArgs = cap.args;
         } else {
           const tokens = tokenizeCmd(runVal);
-          assert.equal(tokens[0].toLowerCase(), fakeExe.toLowerCase());
+          assert.equal(normalizeWinComparePath(tokens[0]), normalizeWinComparePath(fakeExe));
           runFinalArgs = tokens.slice(1);
         }
         return { lnkFinalArgs, runFinalArgs, lnk, runVal };

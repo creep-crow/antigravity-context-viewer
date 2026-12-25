@@ -6475,8 +6475,12 @@ test('PR #191 回归：推断绑定企业账号允许回退至正确客户端、
       PANEL_LOCALE_BUNDLES: bundles
     };
     vm.createContext(sandbox);
-    vm.runInContext(`${i18nSrc}\nglobalThis.__TEST_I18N__ = { PANEL_LANGUAGES, setPanelLanguage: (c) => { currentPanelLanguage = c; }, translateBackendText, t };`, sandbox);
-    const { PANEL_LANGUAGES, setPanelLanguage, translateBackendText } = sandbox.globalThis.__TEST_I18N__;
+    vm.runInContext(
+      `${i18nSrc}\nglobalThis.__TEST_I18N__ = { PANEL_LANGUAGES, setPanelLanguage: (c) => { currentPanelLanguage = c; }, translateBackendText, t };`,
+      sandbox
+    );
+    const { PANEL_LANGUAGES, setPanelLanguage, translateBackendText } =
+      sandbox.globalThis.__TEST_I18N__;
     assert.equal(PANEL_LANGUAGES.length, 32, '应覆盖全部 32 种面板语言');
 
     const msg401 =

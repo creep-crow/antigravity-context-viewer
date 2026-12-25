@@ -391,8 +391,9 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
   );
   assert.ok(reqProtoCard, '0 请求空会话 request-cost 应挂载 fsp-proto-card-02 子卡片');
   assert.ok(
-    !reqProtoCard.innerHTML.includes('canvas class="fsp-strip"'),
-    '0 请求空会话 request-cost 不应渲染空白 canvas.fsp-strip'
+    !reqProtoCard.innerHTML.includes('canvas class="fsp-strip"') &&
+      !/<canvas\b[^>]*\bdata-fsp-v="reqpulse"/i.test(reqProtoCard.innerHTML),
+    '0 请求空会话 request-cost 不应渲染空白 canvas.fsp-strip 或 canvas[data-fsp-v="reqpulse"]'
   );
   assert.ok(
     reqProtoCard.innerHTML.includes('class="emp"') &&

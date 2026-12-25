@@ -504,12 +504,18 @@ test('2. 后端 gh CLI 通道：状态缓存、参数数组防注入、脱敏环
     assert.equal(issueRes.ok, true);
     assert.equal(issueRes.channel, 'gh-cli');
     assert.equal(issueRes.issueNumber, 461);
-    assert.equal(issueRes.issueUrl, 'https://github.com/elvisc06/antigravity-context-viewer/issues/461');
+    assert.equal(
+      issueRes.issueUrl,
+      'https://github.com/elvisc06/antigravity-context-viewer/issues/461'
+    );
     assert.equal(capturedIssueCalls.length, 1);
     assert.deepEqual(capturedIssueCalls[0].slice(0, 7), [
-      'issue', 'create',
-      '--repo', 'elvisc06/antigravity-context-viewer',
-      '--title', '[Bug] Crash when typing $(whoami); rm -rf /',
+      'issue',
+      'create',
+      '--repo',
+      'elvisc06/antigravity-context-viewer',
+      '--title',
+      '[Bug] Crash when typing $(whoami); rm -rf /',
       '--body-file'
     ]);
     assert.equal(fs.existsSync(capturedIssueTmpPath), false, '提交结束后临时正文文件必须立即清理');
@@ -597,11 +603,16 @@ test('2. 后端 gh CLI 通道：状态缓存、参数数组防注入、脱敏环
     assert.equal(prRes.prNumber, 462);
     assert.equal(prRes.prUrl, 'https://github.com/elvisc06/antigravity-context-viewer/pull/462');
     assert.deepEqual(capturedPrCalls[0].slice(0, 11), [
-      'pr', 'create',
-      '--repo', 'elvisc06/antigravity-context-viewer',
-      '--base', 'main',
-      '--head', 'dev-alice:feat/inline-studio',
-      '--title', 'feat(community): inline submission studio',
+      'pr',
+      'create',
+      '--repo',
+      'elvisc06/antigravity-context-viewer',
+      '--base',
+      'main',
+      '--head',
+      'dev-alice:feat/inline-studio',
+      '--title',
+      'feat(community): inline submission studio',
       '--body-file'
     ]);
     assert.equal(fs.existsSync(capturedPrTmpPath), false, 'PR 提交后临时文件必须立即清理');
@@ -633,18 +644,22 @@ test('3. 后端可选本地 Token GitHub API 双通道与设置持久化脱敏�
       }
       if (req.url === '/repos/elvisc06/antigravity-context-viewer/issues') {
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          number: 501,
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/501'
-        }));
+        res.end(
+          JSON.stringify({
+            number: 501,
+            html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/501'
+          })
+        );
         return;
       }
       if (req.url === '/repos/elvisc06/antigravity-context-viewer/pulls') {
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          number: 502,
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/pull/502'
-        }));
+        res.end(
+          JSON.stringify({
+            number: 502,
+            html_url: 'https://github.com/elvisc06/antigravity-context-viewer/pull/502'
+          })
+        );
         return;
       }
       res.writeHead(404);
@@ -741,11 +756,21 @@ test('4. 前端表单完整交互：直发成功原地回显 #编号、无 gh �
     }),
     submitIssue: async (p) => {
       submittedIssues.push(p);
-      return { ok: true, channel: 'gh-cli', issueNumber: 888, issueUrl: 'https://github.com/elvisc06/antigravity-context-viewer/issues/888' };
+      return {
+        ok: true,
+        channel: 'gh-cli',
+        issueNumber: 888,
+        issueUrl: 'https://github.com/elvisc06/antigravity-context-viewer/issues/888'
+      };
     },
     submitPr: async (p) => {
       submittedPrs.push(p);
-      return { ok: true, channel: 'gh-cli', prNumber: 889, prUrl: 'https://github.com/elvisc06/antigravity-context-viewer/pull/889' };
+      return {
+        ok: true,
+        channel: 'gh-cli',
+        prNumber: 889,
+        prUrl: 'https://github.com/elvisc06/antigravity-context-viewer/pull/889'
+      };
     },
     openExternal: (u) => {
       openedA.push(u);
@@ -879,7 +904,10 @@ test('4. 前端表单完整交互：直发成功原地回显 #编号、无 gh �
 
   assert.equal(openedB.length, 2);
   const prWebUrl = new URL(openedB[1]);
-  assert.equal(prWebUrl.pathname, '/elvisc06/antigravity-context-viewer/compare/main...alice%3Afix%2Ftooltip-clamp');
+  assert.equal(
+    prWebUrl.pathname,
+    '/elvisc06/antigravity-context-viewer/compare/main...alice%3Afix%2Ftooltip-clamp'
+  );
   assert.equal(prWebUrl.searchParams.get('expand'), '1');
   assert.equal(
     prWebUrl.searchParams.get('title'),
