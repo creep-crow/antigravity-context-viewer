@@ -2973,3 +2973,359 @@ test('post_verify read-back failure after successful rename rolls back session_b
     assert.equal(getSessionBatchState(sandbox.opts).transactions.length, txCountBefore);
   }
 });
+
+test('undoBatchTransactionAsync compensates manifest.json on post_verify read-back EIO and surfaces failed compensation', async (t) => {
+  // Case 1: Delete Undo — one-shot post-rename readFile EIO on manifest.json followed by ordinary retry
+  {
+    const sandbox = createSandbox(t, 'acv-undo-manifest-pv-del-');
+    const sA = seedSession(sandbox, 'cf300001-1111-4111-8111-111111111111', {
+      payloadBytes: 8 * 1024,
+      label: 'undoManifestDel'
+    });
+
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          {
+            action: 'update_tags',
+            sessionIds: [sA.sessionId],
+            mode: 'replace',
+            tags: ['keep-tag']
+          },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          { action: 'pin', sessionIds: [sA.sessionId], pinned: true },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+
+    const confirmToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sA.sessionId] });
+    const delRes = await dispatchSessionBatchAction(
+      {
+        action: 'delete',
+        sessionIds: [sA.sessionId],
+        confirmed: true,
+        confirmToken
+      },
+      sandbox.opts
+    );
+    assert.equal(delRes.ok, true);
+    assert.equal(fs.existsSync(sA.sessionDir), false);
+
+    const manifestPath = path.resolve(delRes.manifestPath);
+    let manifestRenameCount = 0;
+    let postVerifyFailed = false;
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const faultFs = {
+      ...fs,
+      promises: {
+        ...fs.promises,
+        rename: async (src, dst) => {
+          const res = await origRename(src, dst);
+          if (typeof dst === 'string' && path.resolve(dst) === manifestPath) {
+            manifestRenameCount += 1;
+          }
+          return res;
+        },
+        readFile: async (targetPath, ...rest) => {
+          if (
+            manifestRenameCount === 1 &&
+            !postVerifyFailed &&
+            typeof targetPath === 'string' &&
+            path.resolve(targetPath) === manifestPath
+          ) {
+            postVerifyFailed = true;
+            const err = new Error(`injected EIO post_verify read-back on ${targetPath}`);
+            err.code = 'EIO';
+            throw err;
+          }
+          return origReadFile(targetPath, ...rest);
+        }
+      }
+    };
+
+    const undoFailRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: delRes.txId },
+      { ...sandbox.opts, fs: faultFs }
+    );
+    assert.equal(postVerifyFailed, true);
+    assert.equal(
+      manifestRenameCount,
+      2,
+      'expected commit rename plus compensating rollback rename'
+    );
+    assert.equal(undoFailRes.ok, false);
+    assert.equal(undoFailRes.code, 'EIO');
+    assert.equal(undoFailRes.rolledBack, true);
+
+    const stateAfterFail = getSessionBatchState(sandbox.opts);
+    const txAfterFail = stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId);
+    assert.ok(txAfterFail);
+    assert.equal(txAfterFail.undoneAt, null);
+    const manifestAfterFail = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifestAfterFail.undoneAt, null);
+    assert.equal(fs.existsSync(sA.sessionDir), false);
+    assert.equal((await verifyBackupIntegrityAsync(delRes.txId, sandbox.opts)).ok, true);
+
+    // Ordinary retry must restore both session files and tags/pin (not TX_ALREADY_UNDONE)
+    const retryRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: delRes.txId },
+      sandbox.opts
+    );
+    assert.equal(retryRes.ok, true);
+    assert.equal(fs.existsSync(sA.sessionDir), true);
+    verifyDirectoryMatchesManifestSync(sA.sessionDir, sA.initialManifest, fs);
+
+    const stateAfterRetry = getSessionBatchState(sandbox.opts);
+    assert.deepEqual(stateAfterRetry.userTags[sA.sessionId], ['keep-tag']);
+    assert.deepEqual(stateAfterRetry.sessions[sA.sessionId]?.tags, ['keep-tag']);
+    assert.equal(stateAfterRetry.sessions[sA.sessionId]?.pinned, true);
+    const txAfterRetry = stateAfterRetry.transactions.find((tx) => tx.txId === delRes.txId);
+    assert.ok(txAfterRetry && typeof txAfterRetry.undoneAt === 'string' && txAfterRetry.undoneAt);
+    const manifestAfterRetry = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifestAfterRetry.undoneAt, txAfterRetry.undoneAt);
+  }
+
+  // Case 2: Tag-only Undo — one-shot post-rename readFile EIO on manifest.json followed by ordinary retry
+  {
+    const sandbox = createSandbox(t, 'acv-undo-manifest-pv-tags-');
+    const sT = seedSession(sandbox, 'cf300002-2222-4222-8222-222222222222', {
+      payloadBytes: 4 * 1024,
+      label: 'undoManifestTags'
+    });
+
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          {
+            action: 'update_tags',
+            sessionIds: [sT.sessionId],
+            mode: 'replace',
+            tags: ['original-tag']
+          },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+
+    const tagTx = await dispatchSessionBatchAction(
+      {
+        action: 'update_tags',
+        sessionIds: [sT.sessionId],
+        mode: 'replace',
+        tags: ['updated-tag']
+      },
+      sandbox.opts
+    );
+    assert.equal(tagTx.ok, true);
+
+    const manifestPath = path.resolve(
+      tagTx.manifestPath || path.join(tagTx.backupDir, MANIFEST_FILENAME)
+    );
+    let manifestRenameCount = 0;
+    let postVerifyFailed = false;
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const faultFs = {
+      ...fs,
+      promises: {
+        ...fs.promises,
+        rename: async (src, dst) => {
+          const res = await origRename(src, dst);
+          if (typeof dst === 'string' && path.resolve(dst) === manifestPath) {
+            manifestRenameCount += 1;
+          }
+          return res;
+        },
+        readFile: async (targetPath, ...rest) => {
+          if (
+            manifestRenameCount === 1 &&
+            !postVerifyFailed &&
+            typeof targetPath === 'string' &&
+            path.resolve(targetPath) === manifestPath
+          ) {
+            postVerifyFailed = true;
+            const err = new Error(`injected EIO post_verify read-back on ${targetPath}`);
+            err.code = 'EIO';
+            throw err;
+          }
+          return origReadFile(targetPath, ...rest);
+        }
+      }
+    };
+
+    const undoFailRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: tagTx.txId },
+      { ...sandbox.opts, fs: faultFs }
+    );
+    assert.equal(postVerifyFailed, true);
+    assert.equal(manifestRenameCount, 2);
+    assert.equal(undoFailRes.ok, false);
+    assert.equal(undoFailRes.code, 'EIO');
+    assert.equal(undoFailRes.rolledBack, true);
+
+    const stateAfterFail = getSessionBatchState(sandbox.opts);
+    const txAfterFail = stateAfterFail.transactions.find((tx) => tx.txId === tagTx.txId);
+    assert.ok(txAfterFail);
+    assert.equal(txAfterFail.undoneAt, null);
+    assert.deepEqual(stateAfterFail.userTags[sT.sessionId], ['updated-tag']);
+    assert.deepEqual(stateAfterFail.sessions[sT.sessionId]?.tags, ['updated-tag']);
+    const manifestAfterFail = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifestAfterFail.undoneAt, null);
+
+    const retryRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: tagTx.txId },
+      sandbox.opts
+    );
+    assert.equal(retryRes.ok, true);
+    const stateAfterRetry = getSessionBatchState(sandbox.opts);
+    assert.deepEqual(stateAfterRetry.userTags[sT.sessionId], ['original-tag']);
+    assert.deepEqual(stateAfterRetry.sessions[sT.sessionId]?.tags, ['original-tag']);
+    const txAfterRetry = stateAfterRetry.transactions.find((tx) => tx.txId === tagTx.txId);
+    assert.ok(txAfterRetry && typeof txAfterRetry.undoneAt === 'string' && txAfterRetry.undoneAt);
+    const manifestAfterRetry = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifestAfterRetry.undoneAt, txAfterRetry.undoneAt);
+  }
+
+  // Case 3: Failed manifest compensation after post_verify failure surfaces rolledBack:false & rollbackErrors
+  {
+    const sandbox = createSandbox(t, 'acv-undo-manifest-pv-rbfail-');
+    const sF = seedSession(sandbox, 'cf300003-3333-4333-8333-333333333333', {
+      payloadBytes: 4 * 1024,
+      label: 'undoManifestRbFail'
+    });
+    const confirmToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sF.sessionId] });
+    const delRes = await dispatchSessionBatchAction(
+      {
+        action: 'delete',
+        sessionIds: [sF.sessionId],
+        confirmed: true,
+        confirmToken
+      },
+      sandbox.opts
+    );
+    assert.equal(delRes.ok, true);
+
+    const manifestPath = path.resolve(delRes.manifestPath);
+    let manifestRenameCount = 0;
+    let postVerifyFailed = false;
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const faultFs = {
+      ...fs,
+      promises: {
+        ...fs.promises,
+        rename: async (src, dst) => {
+          if (typeof dst === 'string' && path.resolve(dst) === manifestPath) {
+            manifestRenameCount += 1;
+            if (manifestRenameCount >= 2) {
+              const err = new Error(`injected EIO compensating rename on ${dst}`);
+              err.code = 'EIO';
+              throw err;
+            }
+          }
+          return origRename(src, dst);
+        },
+        readFile: async (targetPath, ...rest) => {
+          if (
+            manifestRenameCount === 1 &&
+            !postVerifyFailed &&
+            typeof targetPath === 'string' &&
+            path.resolve(targetPath) === manifestPath
+          ) {
+            postVerifyFailed = true;
+            const err = new Error(`injected EIO post_verify read-back on ${targetPath}`);
+            err.code = 'EIO';
+            throw err;
+          }
+          return origReadFile(targetPath, ...rest);
+        }
+      }
+    };
+
+    const undoFailRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: delRes.txId },
+      { ...sandbox.opts, fs: faultFs }
+    );
+    assert.equal(postVerifyFailed, true);
+    assert.equal(undoFailRes.ok, false);
+    assert.equal(undoFailRes.rolledBack, false);
+    assert.ok(Array.isArray(undoFailRes.rollbackErrors) && undoFailRes.rollbackErrors.length > 0);
+    assert.equal(
+      undoFailRes.rollbackErrors.some(
+        (entry) => entry && entry.phase === 'rename' && entry.code === 'EIO'
+      ),
+      true
+    );
+  }
+
+  // Case 4: Pre-rename failure on manifest.json does NOT trigger a compensating manifest write
+  {
+    const sandbox = createSandbox(t, 'acv-undo-manifest-prerename-');
+    const sP = seedSession(sandbox, 'cf300004-4444-4444-8444-444444444444', {
+      payloadBytes: 4 * 1024,
+      label: 'undoManifestPreRename'
+    });
+    const confirmToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sP.sessionId] });
+    const delRes = await dispatchSessionBatchAction(
+      {
+        action: 'delete',
+        sessionIds: [sP.sessionId],
+        confirmed: true,
+        confirmToken
+      },
+      sandbox.opts
+    );
+    assert.equal(delRes.ok, true);
+
+    const manifestPath = path.resolve(delRes.manifestPath);
+    let manifestRenameAttempts = 0;
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const faultFs = {
+      ...fs,
+      promises: {
+        ...fs.promises,
+        rename: async (src, dst) => {
+          if (typeof dst === 'string' && path.resolve(dst) === manifestPath) {
+            manifestRenameAttempts += 1;
+            const err = new Error(`injected EIO pre-rename on ${dst}`);
+            err.code = 'EIO';
+            throw err;
+          }
+          return origRename(src, dst);
+        }
+      }
+    };
+
+    const undoFailRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: delRes.txId },
+      { ...sandbox.opts, fs: faultFs }
+    );
+    assert.equal(undoFailRes.ok, false);
+    assert.equal(undoFailRes.rolledBack, true);
+    assert.equal(
+      manifestRenameAttempts,
+      1,
+      'pre-rename failure should not issue a compensating manifest rewrite'
+    );
+    const manifestAfterFail = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifestAfterFail.undoneAt, null);
+
+    const retryRes = await dispatchSessionBatchAction(
+      { action: 'undo', txId: delRes.txId },
+      sandbox.opts
+    );
+    assert.equal(retryRes.ok, true);
+    assert.equal(fs.existsSync(sP.sessionDir), true);
+  }
+});
