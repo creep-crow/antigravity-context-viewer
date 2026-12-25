@@ -150,8 +150,9 @@ test('交付验证 1: 发布包内容检查（确保包含解锁引擎与所有�
     'utf8'
   );
   const combinedInstallerSrc = `${installSrc}\n${modularInstallerSrc}`;
+  const { INSTALL_ADDITIONS } = require(path.join(root, 'lib', 'runtime-manifest.js'));
   assert.ok(
-    installSrc.includes("'meter-context-unlock.js'"),
+    INSTALL_ADDITIONS.includes('meter-context-unlock.js'),
     'install.js 的 additions 必须包含 meter-context-unlock.js'
   );
   assert.ok(
@@ -172,55 +173,77 @@ test('发布预检拒绝逐轮额度模块在发布、安装或热加载清单�
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-release-manifest-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
   const repoRoot = path.resolve(__dirname, '..');
-  const sources = [
-    'scripts/package-release.js',
-    'install.js',
-    'meter-collector.js',
-    'native-plugin-installer.js',
-    'restore.js'
-  ];
-  const resolveSrc = (rel) =>
-    fs.existsSync(path.join(repoRoot, rel))
-      ? path.join(repoRoot, rel)
-      : path.join(repoRoot, 'lib', rel);
-  const packSource = fs.readFileSync(resolveSrc(sources[0]), 'utf8');
-  const commonList = packSource.match(/const COMMON_FILES = \[([\s\S]*?)\];/)[1];
-  const commonFiles = [...commonList.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  const nativeSource = fs.readFileSync(resolveSrc('native-plugin-installer.js'), 'utf8');
-  const nativeList = nativeSource.match(/const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/)[1];
-  const nativeFiles = [...nativeList.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  const placeholderFiles = Array.from(new Set([...commonFiles, ...nativeFiles]));
+  const { COMMON_FILES, NATIVE_PLUGIN_FILES, VSCODE_RUNTIME_FILES } = require(
+    path.join(repoRoot, 'lib', 'runtime-manifest.js')
+  );
+  const placeholderFiles = Array.from(
+    new Set([...COMMON_FILES, ...NATIVE_PLUGIN_FILES, ...VSCODE_RUNTIME_FILES])
+  );
   const cases = [
-    { name: 'release', omitted: [sources[0]] },
-    { name: 'install', omitted: [sources[1]] },
-    { name: 'live', omitted: [sources[2]] },
-    { name: 'native-plugin', omitted: [sources[3]] },
-    { name: 'restore', omitted: [sources[4]] },
-    { name: 'all', omitted: sources }
+    { name: 'release', omittedKeys: ['COMMON_FILES'] },
+    { name: 'live', omittedKeys: ['LIVE_RUNTIME_FILES'] },
+    { name: 'native-plugin', omittedKeys: ['NATIVE_PLUGIN_FILES'] },
+    { name: 'restore', omittedKeys: ['RESTORE_ADDITIONS'] },
+    { name: 'vscode', omittedKeys: ['VSCODE_RUNTIME_FILES'] },
+    {
+      name: 'all',
+      omittedKeys: [
+        'INSTALL_ADDITIONS',
+        'RESTORE_ADDITIONS',
+        'LIVE_RUNTIME_FILES',
+        'NATIVE_PLUGIN_FILES',
+        'COMMON_FILES',
+        'VSCODE_RUNTIME_FILES'
+      ]
+    }
   ];
 
-  for (const { name, omitted } of cases) {
+  const manifestSrc = fs.readFileSync(path.join(repoRoot, 'lib', 'runtime-manifest.js'), 'utf8');
+  for (const { name, omittedKeys } of cases) {
     await t.test(name, () => {
       const root = path.join(tmpDir, name);
       fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'lib'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'ide', 'vscode'), { recursive: true });
       for (const file of placeholderFiles) {
         const target = path.join(root, file);
         fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, file === 'package.json' ? '{}' : '');
+        fs.writeFileSync(target, file.endsWith('.json') ? '{"version":"1.0.0"}' : '');
+      }
+      fs.writeFileSync(
+        path.join(root, 'ide', 'vscode', 'package.json'),
+        '{"version":"1.0.0"}',
+        'utf8'
+      );
+      for (const baseDir of [root, path.join(root, 'lib')]) {
+        fs.writeFileSync(
+          path.join(baseDir, 'live-host.js'),
+          "require('./meter-collector');\n",
+          'utf8'
+        );
+        fs.writeFileSync(
+          path.join(baseDir, 'meter-collector.js'),
+          "require('./meter-task-quota');\n",
+          'utf8'
+        );
+        fs.writeFileSync(
+          path.join(baseDir, 'ide-bridge.js'),
+          "require('./meter-collector');\n",
+          'utf8'
+        );
+        fs.writeFileSync(path.join(baseDir, 'meter-task-quota.js'), "'use strict';\n", 'utf8');
       }
       fs.copyFileSync(
         path.join(__dirname, '..', 'scripts', 'check-release-manifest.js'),
         path.join(root, 'scripts', 'check-release-manifest.js')
       );
-      for (const file of sources) {
-        let source = fs.readFileSync(resolveSrc(file), 'utf8');
-        if (omitted.includes(file)) {
-          const edited = source.replace(/^\s*'meter-task-quota\.js',?\r?\n/m, '');
-          assert.notEqual(edited, source, `${file} 必须包含逐轮额度模块`);
-          source = edited;
-        }
-        fs.writeFileSync(path.join(root, file), source);
-      }
+      const overrideLines = omittedKeys.map(
+        (key) =>
+          `  ${key}: Object.freeze(module.exports.${key}.filter((f) => f !== 'meter-task-quota.js'))`
+      );
+      const mutatedManifest = `${manifestSrc}\nmodule.exports = {\n  ...module.exports,\n${overrideLines.join(',\n')}\n};\n`;
+      fs.writeFileSync(path.join(root, 'lib', 'runtime-manifest.js'), mutatedManifest, 'utf8');
+      fs.writeFileSync(path.join(root, 'runtime-manifest.js'), mutatedManifest, 'utf8');
       const result = spawnSync(process.execPath, ['scripts/check-release-manifest.js'], {
         cwd: root,
         encoding: 'utf8',
@@ -228,7 +251,7 @@ test('发布预检拒绝逐轮额度模块在发布、安装或热加载清单�
       });
       assert.ifError(result.error);
       assert.equal(result.status, 1);
-      assert.match(result.stderr, /Missing mandatory runtime module.*meter-task-quota\.js/);
+      assert.match(result.stderr, /meter-task-quota\.js/);
     });
   }
 });

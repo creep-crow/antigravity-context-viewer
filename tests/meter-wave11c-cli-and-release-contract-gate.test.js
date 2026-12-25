@@ -432,47 +432,34 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
 });
 
 test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建产物静态契约', () => {
-  test('4.1 scripts/package-release.js 四清单对齐、6 平台矩阵与 10 项发版资产源存在性', () => {
+  test('4.1 scripts/package-release.js 清单对齐、6 平台矩阵与 10 项发版资产源存在性', () => {
     const packSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'package-release.js'), 'utf8');
-    const installSrc = fs.readFileSync(resolveRepoSource('install.js'), 'utf8');
-    const collectorSrc = fs.readFileSync(resolveRepoSource('meter-collector.js'), 'utf8');
-    const nativeInstallerSrc = fs.readFileSync(
-      resolveRepoSource('native-plugin-installer.js'),
-      'utf8'
-    );
-    const restoreSrc = fs.readFileSync(resolveRepoSource('restore.js'), 'utf8');
+    const manifest = require(path.join(ROOT, 'lib', 'runtime-manifest.js'));
+    const collectorMod = require(path.join(ROOT, 'lib', 'meter-collector.js'));
+    const nativeInstallerMod = require(path.join(ROOT, 'lib', 'native-plugin-installer.js'));
+    const vscodeMod = require(path.join(ROOT, 'scripts', 'build-vscode.js'));
 
-    const commonFiles = extractStringArray(
-      packSrc,
-      /const COMMON_FILES = \[([\s\S]*?)\];/,
-      'COMMON_FILES'
-    );
-    const installAdditions = extractStringArray(
-      installSrc,
-      /const additions = \[([\s\S]*?)\];/,
-      'install.js additions'
-    );
-    const liveRuntimeFiles = extractStringArray(
-      collectorSrc,
-      /const LIVE_RUNTIME_FILES = \[([\s\S]*?)\];/,
-      'LIVE_RUNTIME_FILES'
-    );
-    const nativePluginFiles = extractStringArray(
-      nativeInstallerSrc,
-      /const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/,
-      'NATIVE_PLUGIN_FILES'
-    );
-    const restoreAdditions = extractStringArray(
-      restoreSrc,
-      /const additions = \[([\s\S]*?)\];/,
-      'restore.js additions'
-    );
+    const commonFiles = manifest.COMMON_FILES;
+    const installAdditions = manifest.INSTALL_ADDITIONS;
+    const liveRuntimeFiles = collectorMod.LIVE_RUNTIME_FILES;
+    const nativePluginFiles = nativeInstallerMod.NATIVE_PLUGIN_FILES;
+    const restoreAdditions = manifest.RESTORE_ADDITIONS;
+    const vscodeRuntimeFiles = vscodeMod.VSCODE_RUNTIME_FILES;
+
+    assert.deepEqual(liveRuntimeFiles, manifest.LIVE_RUNTIME_FILES);
+    assert.deepEqual(nativePluginFiles, manifest.NATIVE_PLUGIN_FILES);
+    assert.deepEqual(vscodeRuntimeFiles, manifest.VSCODE_RUNTIME_FILES);
 
     assert.equal(new Set(commonFiles).size, commonFiles.length, 'COMMON_FILES 不得存在重复项');
     assert.equal(
       new Set(nativePluginFiles).size,
       nativePluginFiles.length,
       'NATIVE_PLUGIN_FILES 不得存在重复项'
+    );
+    assert.equal(
+      new Set(vscodeRuntimeFiles).size,
+      vscodeRuntimeFiles.length,
+      'VSCODE_RUNTIME_FILES 不得存在重复项'
     );
 
     for (const dep of installAdditions) {
@@ -482,7 +469,7 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
       assert.ok(restoreAdditions.includes(dep), `restore.js additions 缺少安装器依赖: ${dep}`);
     }
 
-    for (const rel of [...commonFiles, ...nativePluginFiles]) {
+    for (const rel of [...commonFiles, ...nativePluginFiles, ...vscodeRuntimeFiles]) {
       assert.ok(fs.existsSync(resolveRepoSource(rel)), `发布清单引用的文件不存在: ${rel}`);
     }
 

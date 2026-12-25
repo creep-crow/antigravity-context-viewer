@@ -234,53 +234,48 @@ test('Issue #267 断言 2: 模拟 1.0.23 旧更新器漏拷 meter-webhook.js，�
   assert.equal(parsed.testSendErrorCode, 'webhook_module_missing');
 });
 
-test('Issue #267 断言 3: check-release-manifest.js 在 NATIVE_PLUGIN_FILES 或 restore.js 移除 meter-webhook.js 时拦截', async (t) => {
+test('Issue #267 断言 3: check-release-manifest.js 在 NATIVE_PLUGIN_FILES 或 RESTORE_ADDITIONS 移除 meter-webhook.js 时拦截', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue267-manifest-gate-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-  const packSource = fs.readFileSync(path.join(repoRoot, 'scripts', 'package-release.js'), 'utf8');
-  const commonFiles = [
-    ...packSource.match(/const COMMON_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)
-  ].map((m) => m[1]);
-  const nativeSource = fs.readFileSync(
-    path.join(repoRoot, 'lib', 'native-plugin-installer.js'),
-    'utf8'
+  const { COMMON_FILES, NATIVE_PLUGIN_FILES: manifestNativeFiles, VSCODE_RUNTIME_FILES } = require(
+    path.join(repoRoot, 'lib', 'runtime-manifest.js')
   );
-  const nativeFiles = [
-    ...nativeSource.match(/const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)
-  ].map((m) => m[1]);
-  const allPlaceholders = Array.from(new Set([...commonFiles, ...nativeFiles]));
+  const allPlaceholders = Array.from(
+    new Set([...COMMON_FILES, ...manifestNativeFiles, ...VSCODE_RUNTIME_FILES])
+  );
 
-  const manifestSources = [
-    ['scripts/package-release.js', path.join(repoRoot, 'scripts', 'package-release.js')],
-    ['install.js', path.join(repoRoot, 'lib', 'install.js')],
-    ['meter-collector.js', path.join(repoRoot, 'lib', 'meter-collector.js')],
-    ['native-plugin-installer.js', path.join(repoRoot, 'lib', 'native-plugin-installer.js')],
-    ['restore.js', path.join(repoRoot, 'lib', 'restore.js')]
-  ];
-
-  for (const targetToBreak of ['native-plugin-installer.js', 'restore.js']) {
-    await t.test(`移除 ${targetToBreak} 中的 meter-webhook.js 必须返回非 0`, () => {
-      const workDir = path.join(tmpDir, targetToBreak.replace(/[^a-z0-9]/gi, '_'));
+  for (const [targetName, exportKey, expectedPattern] of [
+    ['native-plugin-installer.js', 'NATIVE_PLUGIN_FILES', /NATIVE_PLUGIN_FILES/],
+    ['restore.js', 'RESTORE_ADDITIONS', /restore additions/]
+  ]) {
+    await t.test(`移除 ${targetName} (${exportKey}) 中的 meter-webhook.js 必须返回非 0`, () => {
+      const workDir = path.join(tmpDir, exportKey.toLowerCase());
       fs.mkdirSync(path.join(workDir, 'scripts'), { recursive: true });
+      fs.mkdirSync(path.join(workDir, 'lib'), { recursive: true });
+      fs.mkdirSync(path.join(workDir, 'ide', 'vscode'), { recursive: true });
       for (const rel of allPlaceholders) {
         const dest = path.join(workDir, rel);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, rel === 'package.json' ? '{}' : '');
+        fs.writeFileSync(dest, rel.endsWith('.json') ? '{"version":"1.0.0"}' : '');
       }
+      fs.writeFileSync(
+        path.join(workDir, 'ide', 'vscode', 'package.json'),
+        '{"version":"1.0.0"}',
+        'utf8'
+      );
       fs.copyFileSync(
         path.join(repoRoot, 'scripts', 'check-release-manifest.js'),
         path.join(workDir, 'scripts', 'check-release-manifest.js')
       );
-      for (const [rel, abs] of manifestSources) {
-        let content = fs.readFileSync(abs, 'utf8');
-        if (rel === targetToBreak) {
-          const edited = content.replace(/^\s*'meter-webhook\.js',?\r?\n/m, '');
-          assert.notEqual(edited, content, `${rel} 应包含 meter-webhook.js`);
-          content = edited;
-        }
-        fs.writeFileSync(path.join(workDir, rel), content, 'utf8');
-      }
+      const manifestSrc = fs.readFileSync(
+        path.join(repoRoot, 'lib', 'runtime-manifest.js'),
+        'utf8'
+      );
+      const mutatedManifest = `${manifestSrc}\nmodule.exports = { ...module.exports, ${exportKey}: Object.freeze(module.exports.${exportKey}.filter((f) => f !== 'meter-webhook.js')) };\n`;
+      fs.writeFileSync(path.join(workDir, 'lib', 'runtime-manifest.js'), mutatedManifest, 'utf8');
+      fs.writeFileSync(path.join(workDir, 'runtime-manifest.js'), mutatedManifest, 'utf8');
+
       const res = spawnSync(process.execPath, ['scripts/check-release-manifest.js'], {
         cwd: workDir,
         encoding: 'utf8',
@@ -289,11 +284,7 @@ test('Issue #267 断言 3: check-release-manifest.js 在 NATIVE_PLUGIN_FILES 或
       assert.ifError(res.error);
       assert.equal(res.status, 1, `缺少 meter-webhook.js 时 check-release-manifest.js 应返回 1`);
       assert.match(res.stderr, /meter-webhook\.js/);
-      if (targetToBreak === 'native-plugin-installer.js') {
-        assert.match(res.stderr, /NATIVE_PLUGIN_FILES/);
-      } else {
-        assert.match(res.stderr, /restore additions/);
-      }
+      assert.match(res.stderr, expectedPattern);
     });
   }
 });
@@ -314,18 +305,18 @@ test('Issue #267 断言 4: applyUpdateAsync 原生插件更新优先委托新版
   const futureVersion = '9.9.9';
   const zipName = `antigravity-context-viewer_${futureVersion}_plugin.zip`;
 
-  const realInstallerSrc = fs.readFileSync(
-    path.join(repoRoot, 'lib', 'native-plugin-installer.js'),
+  const realManifestSrc = fs.readFileSync(
+    path.join(repoRoot, 'lib', 'runtime-manifest.js'),
     'utf8'
   );
-  const upgradedInstallerSrc = realInstallerSrc.replace(
+  const upgradedManifestSrc = realManifestSrc.replace(
     "'meter-webhook.js',",
     `'meter-webhook.js',\n  '${futureFileName}',`
   );
   assert.notEqual(
-    upgradedInstallerSrc,
-    realInstallerSrc,
-    '构造新版 installer 时必须成功追加 futureFileName'
+    upgradedManifestSrc,
+    realManifestSrc,
+    '构造新版 runtime-manifest 时必须成功追加 futureFileName'
   );
 
   const realPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
@@ -340,7 +331,7 @@ test('Issue #267 断言 4: applyUpdateAsync 原生插件更新优先委托新版
   const zipBuf = createReleaseZip(zipFiles, null, {
     entryPrefix: 'context-viewer',
     fileOverrides: {
-      'native-plugin-installer.js': upgradedInstallerSrc,
+      'runtime-manifest.js': upgradedManifestSrc,
       'package.json': upgradedPkgJson,
       'plugin.json': upgradedPluginJson,
       [futureFileName]: futureFileContent

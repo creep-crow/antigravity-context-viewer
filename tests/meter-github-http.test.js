@@ -273,9 +273,13 @@ test('meter-star-badge classifyGithubErrorCategory preserves exact branches', ()
 });
 
 test('scripts/build-vscode.js includes meter-github-http.js in VSCODE_RUNTIME_FILES', () => {
-  const buildVscodeSrc = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'build-vscode.js'), 'utf8');
-  const match = buildVscodeSrc.match(/const VSCODE_RUNTIME_FILES = \[([\s\S]*?)\];/);
-  assert.ok(match, 'VSCODE_RUNTIME_FILES list should exist in scripts/build-vscode.js');
-  const files = [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.equal(files.includes('meter-github-http.js'), true);
+  const { VSCODE_RUNTIME_FILES } = require(path.join(ROOT_DIR, 'scripts', 'build-vscode.js'));
+  const manifest = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
+  assert.ok(
+    Array.isArray(VSCODE_RUNTIME_FILES),
+    'VSCODE_RUNTIME_FILES list should be exported by scripts/build-vscode.js'
+  );
+  assert.deepEqual(VSCODE_RUNTIME_FILES, manifest.VSCODE_RUNTIME_FILES);
+  assert.equal(VSCODE_RUNTIME_FILES.includes('meter-github-http.js'), true);
+  assert.equal(VSCODE_RUNTIME_FILES.includes('runtime-manifest.js'), true);
 });

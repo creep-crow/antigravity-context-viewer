@@ -2272,9 +2272,9 @@ test('v0.8.3 回归 16: plugin.json 与 package.json 版本统一，且原位卸
   );
   assert.equal(pluginManifest.version, pkg.version, 'plugin.json 版本必须与 package.json 一致');
 
-  const restoreSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'restore.js'), 'utf8');
+  const { RESTORE_ADDITIONS } = require(path.join(__dirname, '..', 'lib', 'runtime-manifest.js'));
   assert.ok(
-    restoreSrc.includes("'meter-enhance.js'"),
+    RESTORE_ADDITIONS.includes('meter-enhance.js'),
     'restore.js additions 必须包含 meter-enhance.js 避免原位卸载残留'
   );
 });

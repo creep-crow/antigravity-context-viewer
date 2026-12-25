@@ -10,10 +10,76 @@
   const TYPING_PREDICTION_FX_ACCEPT_WINDOW_MS = 180;
   const TYPING_PREDICTION_FX_MAX_BLUR = 20;
   const TYPING_PREDICTION_FX_CANVAS_PAD = 48;
+  const TYPING_PREDICTION_FX_CHAT_FLOW_MAX_ANCESTOR_DEPTH = 48;
+  const TYPING_PREDICTION_FX_CHAT_FLOW_CACHE_TTL_MS = 1200;
+  const TYPING_PREDICTION_FX_CHAT_FLOW_FORCE_REFRESH_MIN_MS = 150;
+  const TYPING_PREDICTION_FX_OFFSCREEN_MINIMIZE_THRESHOLD = -30000;
+  const TYPING_PREDICTION_FX_STANDALONE_PAGE_SELECTORS = [
+    '#ag-context-insights-page',
+    '#ag-profile-home-page',
+    '#ag-community-lounge-page',
+    '[data-ag-community-page="true"]',
+    '#ag-cm-host-settings-page',
+    '#ag-cm-host-accounts-page',
+    '[data-om-fullpage-active="true"]',
+    '[data-om-context-insights="true"]',
+    '[data-om-profile-home="true"]'
+  ].join(',');
   const BASE_SPREAD_DEG = 18;
   const BASE_PARTICLE_COUNT = 38;
   const BASE_REVEAL_SOFTNESS = 0.72;
 
+  function isWindowOffscreenMinimized(win) {
+    if (!win) return false;
+    try {
+      const sx = Number(win.screenX);
+      const sy = Number(win.screenY);
+      if (Number.isFinite(sx) && sx <= TYPING_PREDICTION_FX_OFFSCREEN_MINIMIZE_THRESHOLD) return true;
+      if (Number.isFinite(sy) && sy <= TYPING_PREDICTION_FX_OFFSCREEN_MINIMIZE_THRESHOLD) return true;
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  function isStandalonePageDisplayedNoLayout(node) {
+    if (!node || node.isConnected === false || node.hidden === true) return false;
+    if (node.getAttribute?.('aria-hidden') === 'true') return false;
+    const disp = String(node.style?.display || '').trim().toLowerCase();
+    const vis = String(node.style?.visibility || '').trim().toLowerCase();
+    if (disp === 'none' || vis === 'hidden') return false;
+    return true;
+  }
+
+  function detectStandalonePageActiveNoLayout(doc) {
+    if (!doc) return false;
+    try {
+      const rootEl = doc.documentElement;
+      const bodyEl = doc.body;
+      if (rootEl?.getAttribute?.('data-ag-standalone-page') === 'true') return true;
+      if (rootEl?.getAttribute?.('data-om-fullpage-active') === 'true') return true;
+      if (bodyEl?.getAttribute?.('data-ag-standalone-page') === 'true') return true;
+      if (bodyEl?.getAttribute?.('data-om-fullpage-active') === 'true') return true;
+      if (typeof doc.querySelectorAll !== 'function') return false;
+      const nodes = doc.querySelectorAll(TYPING_PREDICTION_FX_STANDALONE_PAGE_SELECTORS);
+      if (!nodes) return false;
+      for (let i = 0; i < nodes.length; i += 1) {
+        if (isStandalonePageDisplayedNoLayout(nodes[i])) return true;
+      }
+    } catch { }
+    return false;
+  }
+
+  function isHostDocumentOrWindowPaused(doc, win) {
+    try {
+      if (doc && (doc.hidden === true || doc.visibilityState === 'hidden')) return true;
+    } catch { }
+    if (isWindowOffscreenMinimized(win)) return true;
+    if (detectStandalonePageActiveNoLayout(doc)) return true;
+    return false;
+  }
+
+  const PREDICTION_EFFORTS = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh']);
   const VALID_TRIGGER_MODES = Object.freeze(['always-focus', 'prediction-only']);
   const VALID_PREDICT_BACKENDS = Object.freeze(['host_account', 'external_models', 'custom_endpoint', 'local_only']);
 
@@ -40,6 +106,9 @@
     predictExternalModel: 'auto',
     predictCustomBaseUrl: '',
     predictCustomModel: '',
+    predictMaxTokens: 96,
+    predictInlineMaxTokens: 64,
+    predictReasoningEffort: '',
     predictCustomApiKey: '',
     predictStrictIsolation: true
   });
@@ -590,6 +659,12 @@
       'zh-TW': '本機 Ollama / LM Studio 可留空',
       en: 'Optional for local Ollama / LM Studio'
     }),
+    'typingPredictionFx.generation.title': Object.freeze({ 'zh-CN': '高级预测参数', 'zh-TW': '進階預測參數', en: 'Advanced prediction settings' }),
+    'typingPredictionFx.generation.effort': Object.freeze({ 'zh-CN': '推理强度', 'zh-TW': '推理強度', en: 'Reasoning effort' }),
+    'typingPredictionFx.generation.default': Object.freeze({ 'zh-CN': '模型默认', 'zh-TW': '模型預設值', en: 'Model default' }),
+    'typingPredictionFx.generation.next': Object.freeze({ 'zh-CN': '下一句预测 Token 上限', 'zh-TW': '下一句預測 Token 上限', en: 'Next message token limit' }),
+    'typingPredictionFx.generation.inline': Object.freeze({ 'zh-CN': '实时补全 Token 上限', 'zh-TW': '即時補全 Token 上限', en: 'Inline completion token limit' }),
+    'typingPredictionFx.generation.truncated': Object.freeze({ 'zh-CN': '模型在生成建议前已达到输出上限。请提高对应的 Token 上限或降低推理强度。', 'zh-TW': '模型已達輸出上限，未產生建議。請提高對應的 Token 上限或降低推理強度。', en: 'The model reached the output limit before producing a suggestion. Raise the token limit or lower the reasoning effort.' }),
     'typingPredictionFx.predictStrictIsolation.title': Object.freeze({
       'zh-CN': '严格隔离主账号',
       'zh-TW': '嚴格隔離主帳號',
@@ -943,6 +1018,8 @@
     const predictCustomApiKey = typeof src.predictCustomApiKey === 'string'
       ? src.predictCustomApiKey.trim().slice(0, 512)
       : '';
+    const limit = (value, fallback) =>
+      Number.isInteger(value) && value > 0 && value <= 4096 ? value : fallback;
     const predictStrictIsolation = typeof src.predictStrictIsolation === 'boolean'
       ? src.predictStrictIsolation
       : TYPING_PREDICTION_FX_DEFAULTS.predictStrictIsolation;
@@ -963,6 +1040,9 @@
       predictCustomBaseUrl,
       predictCustomModel,
       predictCustomApiKey,
+      predictMaxTokens: limit(src.predictMaxTokens, 96),
+      predictInlineMaxTokens: limit(src.predictInlineMaxTokens, 64),
+      predictReasoningEffort: PREDICTION_EFFORTS.includes(src.predictReasoningEffort) ? src.predictReasoningEffort : '',
       predictStrictIsolation
     };
   }
@@ -1202,91 +1282,21 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
-  const TFX_TOOL_CARD_TESTID_RE = /(?:ask|question|elicitation|approval|permission|tool-call)/i;
-  const TFX_TOOL_CARD_ACTION_BTN_RE = /^(?:\u8df3\u8fc7|\u7ee7\u7eed|\u63d0\u4ea4|\u53d6\u6d88|Skip|Continue|Submit|Dismiss|Cancel|Next|Back|Previous)(?:\s*[↵↩⏎→←])?$/i;
-  const TFX_MAIN_COMPOSER_CHROME_RE = /\b(?:Orchestrator|Gemini|Claude|GPT|Planning|Fast|Auto)\b/i;
+  function getComposerDomHeuristics() {
+    try {
+      if (rootScope && rootScope.__AGComposerDomHeuristics) return rootScope.__AGComposerDomHeuristics;
+      if (typeof globalThis !== 'undefined' && globalThis.__AGComposerDomHeuristics) return globalThis.__AGComposerDomHeuristics;
+      if (typeof require === 'function') return require('./composer-dom-heuristics.js');
+    } catch { }
+    return null;
+  }
 
   function hasMainComposerToolbarChrome(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return false;
-    try {
-      const btns = Array.from(container.querySelectorAll('button') || []);
-      let modelHits = 0;
-      for (const b of btns) {
-        const tid = String(b.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        const aria = String(b.getAttribute?.('aria-label') || '').trim();
-        if (
-          tid === 'send-button'
-          || tid.includes('model')
-          || tid.includes('mode-selector')
-          || /send|\u53d1\u9001|\u767c\u9001/i.test(aria)
-        ) {
-          return true;
-        }
-        const txt = String(b.textContent || '').trim();
-        if (txt && TFX_MAIN_COMPOSER_CHROME_RE.test(txt)) {
-          modelHits += 1;
-          if (modelHits >= 2) return true;
-        }
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.hasMainComposerToolbarChrome?.(container));
   }
 
   function isInlineConversationToolCardInput(node) {
-    if (!node || node.nodeType !== 1) return false;
-    try {
-      const ownerDoc = node.ownerDocument || (typeof document !== 'undefined' ? document : null);
-      let scan = node;
-      let depth = 0;
-      while (scan && scan.nodeType === 1 && depth < 14) {
-        const tid = String(scan.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (tid === 'conversation-view' || scan === ownerDoc?.body || scan === ownerDoc?.documentElement) break;
-        if (
-          tid === 'agent-response'
-          || tid === 'assistant-message'
-          || tid === 'user-message'
-          || tid === 'user-input-step'
-          || (tid && tid !== 'side-question-tab-conversation' && TFX_TOOL_CARD_TESTID_RE.test(tid))
-          || scan.getAttribute?.('data-turn-index') !== null
-          || scan.getAttribute?.('data-message-id') !== null
-          || scan.getAttribute?.('data-bubble-side') !== null
-          || scan.getAttribute?.('data-message-author-role') !== null
-        ) {
-          return true;
-        }
-        scan = scan.parentElement;
-        depth += 1;
-      }
-
-      let cur = node;
-      let hops = 0;
-      while (cur && cur.nodeType === 1 && hops < 8) {
-        if (cur === ownerDoc?.body || cur === ownerDoc?.documentElement) break;
-        const curTid = String(cur.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (curTid === 'conversation-view' || curTid === 'autoscroll-viewport' || curTid === 'side-question-tab-conversation') break;
-        if (!hasMainComposerToolbarChrome(cur) && typeof cur.querySelectorAll === 'function') {
-          const choiceInputs = cur.querySelectorAll('[role="radio"], [role="checkbox"], input[type="radio"], input[type="checkbox"]');
-          if (choiceInputs && choiceInputs.length >= 2) return true;
-          const btns = Array.from(cur.querySelectorAll('button') || []);
-          const hasQaActionBtn = btns.some(b => TFX_TOOL_CARD_ACTION_BTN_RE.test(String(b.textContent || '').replace(/\s+/g, ' ').trim()));
-          if (hasQaActionBtn) {
-            if (choiceInputs && choiceInputs.length >= 1) return true;
-            if (cur.querySelector?.('[role="radiogroup"], [role="option"], [data-option-index]')) return true;
-            const badgeEls = Array.from(cur.querySelectorAll('span, div, button') || []);
-            const numberedBadges = new Set();
-            for (const el of badgeEls) {
-              if (el.children && el.children.length > 0) continue;
-              const txt = String(el.textContent || '').trim();
-              if (/^[1-9]$/.test(txt)) numberedBadges.add(txt);
-            }
-            if (numberedBadges.size >= 2) return true;
-          }
-        }
-        cur = cur.parentElement;
-        hops += 1;
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.isInlineConversationToolCardInput?.(node, { excludeSideQuestionTab: true }));
   }
 
   const rectReadCache = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -2643,6 +2653,7 @@
 
   function createEditorSession(editorEl, ctxDeps) {
     const { doc, win, getConfig, getThemeDark, getReducedMotion, isGloballyPaused, onFrameRendered } = ctxDeps;
+    const isHostPaused = typeof ctxDeps.isHostPaused === 'function' ? ctxDeps.isHostPaused : () => false;
     const hostParent = editorEl.parentElement || doc.body;
     const mirrorState = { mirrorEl: null };
 
@@ -2733,6 +2744,8 @@
       rafRunning: false,
       sweepsTriggered: 0,
       imeSuppressedCount: 0,
+      chatFlowSkippedMutations: 0,
+      siblingLayoutTriggers: 0,
       lastDpr: 1,
       lastCanvasWidth: 0,
       lastCanvasHeight: 0
@@ -3366,6 +3379,10 @@
 
     function syncEditorFrameState(snap = false, alsoRefreshPrediction = false, instantHide = false) {
       if (disposed) return null;
+      if (isHostPaused()) {
+        stopLoop();
+        return null;
+      }
       const layerSnap = readLayerGeometrySnapshot();
       if (!layerSnap) {
         if (alsoRefreshPrediction) refreshPredictionState(instantHide);
@@ -3506,6 +3523,15 @@
     function renderFrame(now) {
       rafId = null;
       if (disposed) {
+        metrics.rafRunning = false;
+        return;
+      }
+      if (isGloballyPaused()) {
+        beamAlpha = 0;
+        lineAlpha = 0;
+        particles.length = 0;
+        sweepAnim = null;
+        clearCanvas();
         metrics.rafRunning = false;
         return;
       }
@@ -3662,6 +3688,11 @@
 
     function ensureLoopRunning() {
       if (disposed) return;
+      if (isGloballyPaused()) {
+        stopLoop();
+        clearCanvas();
+        return;
+      }
       const reduced = getReducedMotion();
       const active = shouldEmitBeam();
       if (reduced) {
@@ -3783,7 +3814,7 @@
     }
 
     function scheduleCaretSync(opts = {}) {
-      if (disposed || !getConfig().enabled) return;
+      if (disposed || !getConfig().enabled || isGloballyPaused()) return;
       if (opts.force) caretSyncPendingForce = true;
       if (opts.refresh) caretSyncPendingRefresh = true;
       if (opts.accept) caretSyncPendingAccept = true;
@@ -3800,7 +3831,7 @@
         caretSyncPendingAccept = false;
         caretSyncPendingSparks = false;
         inputCoalescedInFrame = false;
-        if (disposed || !getConfig().enabled) return;
+        if (disposed || !getConfig().enabled || isGloballyPaused()) return;
         bumpFrameReadEpoch(win);
         syncEditorFrameState(force, needRefresh, false);
         if (needSparks && !isComposing) spawnKeystrokeSparks();
@@ -3904,7 +3935,7 @@
     if (win && typeof win.ResizeObserver === 'function') {
       try {
         resizeObserver = new win.ResizeObserver(() => {
-          if (disposed || !getConfig().enabled) return;
+          if (disposed || !getConfig().enabled || isGloballyPaused()) return;
           if (doc?.documentElement?.getAttribute?.('data-pane-resizing') === 'true') return;
           bumpFrameReadEpoch(win);
           measureAndSyncCaret(true);
@@ -3917,8 +3948,16 @@
 
     let mutationObserver = null;
     let moPendingTimer = null;
-    let cachedConvView = null;
+    let cachedChatFlowRoots = [];
+    let cachedChatFlowRootSet = new Set();
+    let cachedChatFlowRootsRefreshedAt = 0;
+    let lastForcedChatFlowRefreshAt = 0;
     if (win && typeof win.MutationObserver === 'function' && hostParent) {
+      const TFX_CHAT_FLOW_ROOT_SELECTOR = '[data-testid="conversation-view"], [data-testid="autoscroll-viewport"]';
+      const TFX_CHAT_FLOW_ROOT_TESTIDS = new Set([
+        'conversation-view',
+        'autoscroll-viewport'
+      ]);
       const TFX_CHAT_FLOW_TESTIDS = new Set([
         'conversation-view',
         'message-list',
@@ -3927,14 +3966,90 @@
         'user-input-step',
         'cascade-message',
         'assistant-message',
-        'autoscroll-viewport'
+        'autoscroll-viewport',
+        'tool-call-card',
+        'tool-result-card',
+        'thinking-block'
       ]);
+      const TFX_CHAT_FLOW_CLASS_RE = /(?:^|\s)(?:markdown-body|prose|prose-[^\s]+|md-code-surface)(?:\s|$)/;
       const hostParentTid = hostParent.getAttribute?.('data-testid');
       const hostParentIsLargeContainer = Boolean(
         hostParent === doc?.body
         || hostParent === doc?.documentElement
         || hostParentTid === 'conversation-view'
       );
+      const isChatFlowClassContainerFast = (node) => {
+        if (!node || node.nodeType !== 1) return false;
+        const cl = node.classList;
+        if (cl && typeof cl.contains === 'function') {
+          if (cl.contains('markdown-body') || cl.contains('prose') || cl.contains('md-code-surface')) {
+            return true;
+          }
+        }
+        const cn = typeof node.className === 'string' ? node.className : '';
+        if (cn && (cn.indexOf('markdown-body') !== -1 || cn.indexOf('prose') !== -1 || cn.indexOf('md-code-surface') !== -1)) {
+          return TFX_CHAT_FLOW_CLASS_RE.test(cn);
+        }
+        return false;
+      };
+      const registerChatFlowRoot = (node) => {
+        if (!node || node.nodeType !== 1 || node.isConnected === false) return;
+        if (node === hostParent || node === editorEl) return;
+        if (node.contains?.(editorEl)) return;
+        if (!cachedChatFlowRootSet.has(node)) {
+          cachedChatFlowRootSet.add(node);
+          cachedChatFlowRoots.push(node);
+        }
+      };
+      const refreshChatFlowRootsCache = (force = false) => {
+        const now = nowMs();
+        let hasDisconnected = false;
+        if (cachedChatFlowRoots.length > 0) {
+          for (let i = 0; i < cachedChatFlowRoots.length; i += 1) {
+            const root = cachedChatFlowRoots[i];
+            if (!root || root.isConnected === false) {
+              hasDisconnected = true;
+              break;
+            }
+          }
+        }
+        if (force && !hasDisconnected && lastForcedChatFlowRefreshAt > 0 && (now - lastForcedChatFlowRefreshAt) < TYPING_PREDICTION_FX_CHAT_FLOW_FORCE_REFRESH_MIN_MS) {
+          return cachedChatFlowRoots;
+        }
+        const ttlExpired = cachedChatFlowRootsRefreshedAt === 0 || (now - cachedChatFlowRootsRefreshedAt) >= TYPING_PREDICTION_FX_CHAT_FLOW_CACHE_TTL_MS;
+        if (!force && !hasDisconnected && cachedChatFlowRoots.length > 0 && !ttlExpired) {
+          return cachedChatFlowRoots;
+        }
+        cachedChatFlowRootsRefreshedAt = now;
+        if (force) lastForcedChatFlowRefreshAt = now;
+        const nextList = [];
+        const nextSet = new Set();
+        const addRoot = (node) => {
+          if (!node || node.nodeType !== 1 || node.isConnected === false) return;
+          if (node === hostParent || node === editorEl) return;
+          if (node.contains?.(editorEl)) return;
+          if (!nextSet.has(node)) {
+            nextSet.add(node);
+            nextList.push(node);
+          }
+        };
+        try {
+          if (typeof doc?.querySelectorAll === 'function') {
+            const found = doc.querySelectorAll(TFX_CHAT_FLOW_ROOT_SELECTOR);
+            if (found && found.length > 0) {
+              for (let i = 0; i < found.length; i += 1) {
+                addRoot(found[i]);
+              }
+            }
+          } else if (typeof doc?.querySelector === 'function') {
+            addRoot(doc.querySelector('[data-testid="conversation-view"]'));
+            addRoot(doc.querySelector('[data-testid="autoscroll-viewport"]'));
+          }
+        } catch { }
+        cachedChatFlowRoots = nextList;
+        cachedChatFlowRootSet = nextSet;
+        return cachedChatFlowRoots;
+      };
       const isOwnTypingFxNodeFast = (node) => {
         if (!node) return false;
         if (node === layerEl || node === canvasEl || node === ghostOverlayEl || node === ghostTextEl || node === ghostTabEl) return true;
@@ -3949,11 +4064,13 @@
       };
       const isChatMessageNodeFast = (node) => {
         if (!node || node.nodeType !== 1) return false;
+        if (node === editorEl || node.contains?.(editorEl)) return false;
         const tid = node.getAttribute?.('data-testid');
         if (tid && TFX_CHAT_FLOW_TESTIDS.has(tid)) {
-          if (tid === 'conversation-view' && node.isConnected !== false) cachedConvView = node;
+          if (TFX_CHAT_FLOW_ROOT_TESTIDS.has(tid)) registerChatFlowRoot(node);
           return true;
         }
+        if (isChatFlowClassContainerFast(node)) return true;
         return false;
       };
       const isChatMessageTargetOutsideEditorFast = (tgt) => {
@@ -3961,23 +4078,45 @@
         const el = tgt.nodeType === 1 ? tgt : (tgt.parentElement || tgt.parentNode);
         if (!el || el.nodeType !== 1) return false;
         if (el === editorEl || editorEl.contains?.(el) || el === hostParent) return false;
+        for (let i = 0; i < cachedChatFlowRoots.length; i += 1) {
+          const root = cachedChatFlowRoots[i];
+          if (root && root.isConnected !== false && root !== hostParent && root.contains?.(el)) {
+            return true;
+          }
+        }
         const directTid = el.getAttribute?.('data-testid');
-        if (directTid && TFX_CHAT_FLOW_TESTIDS.has(directTid)) {
-          if (directTid === 'conversation-view' && el.isConnected !== false) cachedConvView = el;
+        if (directTid && TFX_CHAT_FLOW_TESTIDS.has(directTid) && !el.contains?.(editorEl)) {
+          if (TFX_CHAT_FLOW_ROOT_TESTIDS.has(directTid)) registerChatFlowRoot(el);
+          return true;
+        }
+        if (isChatFlowClassContainerFast(el) && !el.contains?.(editorEl)) {
           return true;
         }
         let cur = el.parentElement;
-        for (let step = 0; step < 16 && cur && cur.nodeType === 1; step += 1) {
-          if (cur === hostParent || cur === editorEl || cur === doc?.body || cur === doc?.documentElement) return false;
+        let hitBoundary = false;
+        for (let step = 0; step < TYPING_PREDICTION_FX_CHAT_FLOW_MAX_ANCESTOR_DEPTH && cur && cur.nodeType === 1; step += 1) {
+          if (cur === hostParent || cur === editorEl || cur === doc?.body || cur === doc?.documentElement) {
+            hitBoundary = true;
+            break;
+          }
           const tid = cur.getAttribute?.('data-testid');
-          if (tid && TFX_CHAT_FLOW_TESTIDS.has(tid)) {
-            if (tid === 'conversation-view') cachedConvView = cur;
+          if (tid && TFX_CHAT_FLOW_TESTIDS.has(tid) && !cur.contains?.(editorEl)) {
+            if (TFX_CHAT_FLOW_ROOT_TESTIDS.has(tid)) registerChatFlowRoot(cur);
+            return true;
+          }
+          if (isChatFlowClassContainerFast(cur) && !cur.contains?.(editorEl)) {
             return true;
           }
           cur = cur.parentElement;
         }
-        if (cachedConvView && cachedConvView.isConnected && cachedConvView !== hostParent && cachedConvView.contains?.(el)) {
-          return true;
+        if (!hitBoundary && cur && cur.nodeType === 1) {
+          const refreshed = refreshChatFlowRootsCache(true);
+          for (let i = 0; i < refreshed.length; i += 1) {
+            const root = refreshed[i];
+            if (root && root.isConnected !== false && root !== hostParent && root.contains?.(el)) {
+              return true;
+            }
+          }
         }
         return false;
       };
@@ -3985,10 +4124,8 @@
       try {
         mutationObserver = new win.MutationObserver((records) => {
           const curCfg = getConfig();
-          if (disposed || (!curCfg.enabled && !curCfg.predictEnabled) || !editorEl.isConnected || !records || records.length === 0) return;
-          if (!cachedConvView || !cachedConvView.isConnected) {
-            cachedConvView = doc?.querySelector?.('[data-testid="conversation-view"]') || null;
-          }
+          if (disposed || (!curCfg.enabled && !curCfg.predictEnabled) || isHostPaused() || !editorEl.isConnected || !records || records.length === 0) return;
+          refreshChatFlowRootsCache(false);
           let hasEditorOrVoiceChange = false;
           let hasSiblingLayoutChange = false;
           for (let i = 0; i < records.length; i += 1) {
@@ -3999,7 +4136,10 @@
               hasEditorOrVoiceChange = true;
               continue;
             }
-            if (isChatMessageTargetOutsideEditorFast(tgt)) continue;
+            if (isChatMessageTargetOutsideEditorFast(tgt)) {
+              metrics.chatFlowSkippedMutations += 1;
+              continue;
+            }
             if (hostParentIsLargeContainer && tgt === hostParent && rec.type === 'childList') {
               const added = rec.addedNodes;
               const removed = rec.removedNodes;
@@ -4016,11 +4156,15 @@
                   if (!isOwnTypingFxNodeFast(n) && !isChatMessageNodeFast(n)) { onlyChatOrOwn = false; break; }
                 }
               }
-              if (onlyChatOrOwn) continue;
+              if (onlyChatOrOwn) {
+                metrics.chatFlowSkippedMutations += 1;
+                continue;
+              }
             }
             if (rec.type === 'attributes' && tgt === hostParent && rec.attributeName === 'class') continue;
             hasEditorOrVoiceChange = true;
             hasSiblingLayoutChange = true;
+            metrics.siblingLayoutTriggers += 1;
             break;
           }
           if (!hasEditorOrVoiceChange && !hasSiblingLayoutChange) return;
@@ -4031,7 +4175,7 @@
           if (!getConfig().enabled || !hasSiblingLayoutChange || moPendingTimer !== null) return;
           moPendingTimer = setTimeout(() => {
             moPendingTimer = null;
-            if (disposed || !editorEl.isConnected || !getConfig().enabled) return;
+            if (disposed || !editorEl.isConnected || !getConfig().enabled || isGloballyPaused()) return;
             scheduleCaretSync({ refresh: true, accept: true });
           }, 48);
         });
@@ -4140,6 +4284,7 @@
           lastDpr,
           overlayW,
           overlayH,
+          cachedChatFlowRootCount: cachedChatFlowRoots.length,
           metrics: { ...metrics }
         };
       },
@@ -4148,6 +4293,8 @@
         metrics.idleFrames = 0;
         metrics.sweepsTriggered = 0;
         metrics.imeSuppressedCount = 0;
+        metrics.chatFlowSkippedMutations = 0;
+        metrics.siblingLayoutTriggers = 0;
       },
       dispose() {
         if (disposed) return;
@@ -4177,7 +4324,10 @@
         resizeObserver = null;
         try { mutationObserver?.disconnect?.(); } catch { }
         mutationObserver = null;
-        cachedConvView = null;
+        cachedChatFlowRoots = [];
+        cachedChatFlowRootSet.clear();
+        cachedChatFlowRootsRefreshedAt = 0;
+        lastForcedChatFlowRefreshAt = 0;
         if (moPendingTimer !== null) {
           clearTimeout(moPendingTimer);
           moPendingTimer = null;
@@ -4205,7 +4355,6 @@
     let disposed = false;
     let chatViewHidden = false;
     let hostOverlayHidden = false;
-    let docHidden = Boolean(doc?.hidden);
     let isDarkTheme = getIsLightThemeFn ? !getIsLightThemeFn() : !detectIsLightTheme(doc, win);
     let reducedMotionOverride = null;
     let reducedMotion = detectReducedMotion(win);
@@ -4221,7 +4370,8 @@
     const getThemeDark = () => isDarkTheme;
     const getConfig = () => config;
     const isBothDisabled = () => !config.enabled && !config.predictEnabled;
-    const isGloballyPaused = () => Boolean(disposed || !started || !config.enabled || docHidden || chatViewHidden || hostOverlayHidden);
+    const isHostPaused = () => Boolean(chatViewHidden || hostOverlayHidden || isHostDocumentOrWindowPaused(doc, win));
+    const isGloballyPaused = () => Boolean(disposed || !started || !config.enabled || isHostPaused());
 
     function disposeAllSessions() {
       for (const sess of sessions.values()) {
@@ -4268,6 +4418,7 @@
             getThemeDark,
             getReducedMotion,
             isGloballyPaused,
+            isHostPaused,
             onFrameRendered: (wasIdle) => {
               aggMetrics.totalFrames += 1;
               if (wasIdle) aggMetrics.idleFrames += 1;
@@ -4280,16 +4431,22 @@
     }
 
     const onVisibilityChange = () => {
-      docHidden = Boolean(doc?.hidden);
       if (isBothDisabled() || sessions.size === 0) return;
+      const paused = isHostPaused();
       for (const sess of sessions.values()) {
-        if (docHidden) sess.forceStopWhenHidden();
+        if (paused) sess.forceStopWhenHidden();
         else sess.refresh(false);
       }
     };
 
     const onWindowResize = () => {
       if (disposed || isBothDisabled() || sessions.size === 0) return;
+      if (isHostPaused()) {
+        for (const sess of sessions.values()) {
+          sess.forceStopWhenHidden();
+        }
+        return;
+      }
       bumpFrameReadEpoch(win);
       for (const sess of sessions.values()) {
         sess.refresh(false);
@@ -4308,7 +4465,6 @@
     function start() {
       if (disposed || started) return;
       started = true;
-      docHidden = Boolean(doc?.hidden);
       isDarkTheme = getIsLightThemeFn ? !getIsLightThemeFn() : !detectIsLightTheme(doc, win);
       reducedMotion = detectReducedMotion(win);
       if (!isBothDisabled()) {
@@ -4442,7 +4598,8 @@
         sweepsTriggered,
         imeSuppressedCount,
         isDarkTheme,
-        reducedMotion: getReducedMotion()
+        reducedMotion: getReducedMotion(),
+        globallyPaused: isGloballyPaused()
       };
     }
 
@@ -4497,6 +4654,7 @@
       notifyThemeChange,
       setChatViewHidden,
       setHostOverlayHidden,
+      isGloballyPaused,
       setInlinePrediction,
       clearInlinePrediction,
       getCaretSnapshot,
@@ -4621,7 +4779,13 @@
     };
 
     const isDocumentHiddenNow = () => {
-      try { return Boolean(doc && (doc.hidden === true || doc.visibilityState === 'hidden')); } catch { return false; }
+      try {
+        if (doc && (doc.hidden === true || doc.visibilityState === 'hidden')) return true;
+        if (isWindowOffscreenMinimized(win)) return true;
+        return false;
+      } catch {
+        return false;
+      }
     };
 
     const isContainerHiddenNow = () => {
@@ -5387,6 +5551,19 @@
   min-width: 220px;
   max-width: 280px;
 }
+.ag-tfx-generation {
+  width: 100%;
+  margin-top: 8px;
+}
+.ag-tfx-generation > summary {
+  cursor: pointer;
+  color: var(--ag-ns-text-primary);
+  font-size: 12px;
+}
+.ag-tfx-generation .ag-tfx-select {
+  width: 100%;
+  min-width: 0;
+}
 .ag-tfx-field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -5588,6 +5765,26 @@
               <input type="password" id="ag-tfx-inp-predictCustomApiKey" class="ag-ns-input ag-tfx-input" data-ag-tfx-input="predictCustomApiKey" autocomplete="off" spellcheck="false" data-i18n-placeholder="typingPredictionFx.predictCustomEndpoint.apiKeyPlaceholder" placeholder="${tr('typingPredictionFx.predictCustomEndpoint.apiKeyPlaceholder')}" />
             </label>
           </div>
+          <details id="ag-tfx-generation" class="ag-tfx-generation">
+            <summary data-i18n="typingPredictionFx.generation.title">${tr('typingPredictionFx.generation.title')}</summary>
+            <div class="ag-tfx-field-grid">
+              <div class="ag-tfx-field">
+                <label class="ag-tfx-field-label" for="ag-tfx-effort" data-i18n="typingPredictionFx.generation.effort">${tr('typingPredictionFx.generation.effort')}</label>
+                <select id="ag-tfx-effort" class="ag-ns-select ag-tfx-select">
+                  <option value="" data-i18n="typingPredictionFx.generation.default">${tr('typingPredictionFx.generation.default')}</option>
+                  ${PREDICTION_EFFORTS.map(e => `<option value="${e}">${e}</option>`).join('')}
+                </select>
+              </div>
+              <label class="ag-tfx-field">
+                <span class="ag-tfx-field-label" data-i18n="typingPredictionFx.generation.next">${tr('typingPredictionFx.generation.next')}</span>
+                <input type="number" min="1" max="4096" step="1" id="ag-tfx-inp-predictMaxTokens" class="ag-ns-input ag-tfx-input" />
+              </label>
+              <label class="ag-tfx-field">
+                <span class="ag-tfx-field-label" data-i18n="typingPredictionFx.generation.inline">${tr('typingPredictionFx.generation.inline')}</span>
+                <input type="number" min="1" max="4096" step="1" id="ag-tfx-inp-predictInlineMaxTokens" class="ag-ns-input ag-tfx-input" />
+              </label>
+            </div>
+          </details>
         </div>
 
         <div id="ag-tfx-row-predict-strict-isolation" class="ag-ns-row is-switch-row" data-ag-tfx-switch-row="predictStrictIsolation" hidden>
@@ -5966,6 +6163,22 @@
       }
     });
 
+    const effort = findInRoot(root, 'ag-tfx-effort');
+    effort?.addEventListener?.('change', () => onPatch({ predictReasoningEffort: effort.value }));
+    for (const key of ['predictMaxTokens', 'predictInlineMaxTokens']) {
+      const input = findInRoot(root, 'ag-tfx-inp-' + key);
+      input?.addEventListener?.('change', () => {
+        if (input.value && !input.checkValidity()) {
+          input.reportValidity();
+          input.value = String(sec.__agTfxLastCfg?.[key] ?? TYPING_PREDICTION_FX_DEFAULTS[key]);
+          return;
+        }
+        const value = input.value ? Number(input.value) : TYPING_PREDICTION_FX_DEFAULTS[key];
+        input.value = String(value);
+        onPatch({ [key]: value });
+      });
+    }
+
     const textInputDefs = [
       { id: 'ag-tfx-inp-predictCustomBaseUrl', key: 'predictCustomBaseUrl' },
       { id: 'ag-tfx-inp-predictCustomModel', key: 'predictCustomModel' },
@@ -6150,7 +6363,8 @@
     }
 
     const backendPanel = findInRoot(root, 'ag-tfx-predict-backend-panel');
-    if (backendPanel) backendPanel.hidden = !cfg.predictEnabled;
+    const predictionActive = cfg.predictEnabled || opts.nextPromptEnabled === true;
+    if (backendPanel) backendPanel.hidden = !predictionActive;
 
     const enhanceSelectFn = typeof opts.enhanceSelect === 'function' ? opts.enhanceSelect : null;
 
@@ -6247,6 +6461,17 @@
     syncTextInput('ag-tfx-inp-predictCustomModel', cfg.predictCustomModel, '');
     syncTextInput('ag-tfx-inp-predictCustomApiKey', cfg.predictCustomApiKey, 'typingPredictionFx.predictCustomEndpoint.apiKeyPlaceholder');
 
+    const generation = findInRoot(root, 'ag-tfx-generation');
+    if (generation) generation.hidden = !isCustomEp || /:generateContent(?:[?#]|$)/i.test(cfg.predictCustomBaseUrl);
+    const effort = findInRoot(root, 'ag-tfx-effort');
+    if (effort) {
+      effort.value = cfg.predictReasoningEffort;
+      if (enhanceSelectFn) enhanceSelectFn(effort);
+      effort._agNsDdCtrl?.sync?.();
+    }
+    syncTextInput('ag-tfx-inp-predictMaxTokens', cfg.predictMaxTokens);
+    syncTextInput('ag-tfx-inp-predictInlineMaxTokens', cfg.predictInlineMaxTokens);
+
     const diagErrBox = findInRoot(root, 'ag-tfx-predict-diag-error');
     const diagErrText = findInRoot(root, 'ag-tfx-predict-diag-error-text');
     if (diagErrBox && diagErrText) {
@@ -6280,7 +6505,11 @@
           }
         }
       }
-      if (failureReason) {
+      if (isCustomEp && predictionActive && (failureReason === 'prediction_output_limit'
+          || (opts.nextPromptEnabled && opts.nextPromptReason === 'prediction_output_limit'))) {
+        diagErrText.textContent = resolveText('typingPredictionFx.generation.truncated', lang, tFn);
+        diagErrBox.hidden = false;
+      } else if (failureReason) {
         diagErrText.textContent = `AI Error: ${failureReason}`;
         diagErrBox.hidden = false;
       } else {
@@ -6438,7 +6667,8 @@
         page: 'settings',
         subpage: 'appearance',
         targetId: 'ag-tfx-row-predict-custom-endpoint',
-        keywords: ['custom endpoint', 'openai compatible', 'ollama', 'lm studio', 'vllm', 'base url', tx('typingPredictionFx.predictBackend.customEndpoint', '')]
+        keywords: ['custom endpoint', 'openai compatible', 'ollama', 'lm studio', 'vllm', 'base url', 'reasoning_effort', 'max_tokens',
+          tx('typingPredictionFx.generation.title', ''), tx('typingPredictionFx.generation.effort', ''), tx('typingPredictionFx.predictBackend.customEndpoint', '')]
       },
       {
         id: 'typingPredictionFx.predictStrictIsolation',

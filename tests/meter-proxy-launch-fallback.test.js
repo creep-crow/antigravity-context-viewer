@@ -518,15 +518,18 @@ test('standard edition main-process proxy code skips broken proxy on direct laun
 test('restore.js in-place uninstall removes every install.js plugin file without deleting host files', async (t) => {
   const { restore } = require('../lib/restore');
   const { builtinAsar } = require('../lib/asar-engine');
-  const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
-  const restoreSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'restore.js'), 'utf8');
-  const extractList = (src) => {
-    const m = src.match(/const additions = \[([\s\S]*?)\];/);
-    assert.ok(m, 'additions array must exist');
-    return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-  };
-  const installAdditions = extractList(installSrc);
-  const restoreAdditions = extractList(restoreSrc);
+  const {
+    INSTALL_ADDITIONS: installAdditions,
+    RESTORE_ADDITIONS: restoreAdditions
+  } = require('../lib/runtime-manifest');
+  assert.ok(
+    Array.isArray(installAdditions) && installAdditions.length > 0,
+    'INSTALL_ADDITIONS must exist'
+  );
+  assert.ok(
+    Array.isArray(restoreAdditions) && restoreAdditions.length > 0,
+    'RESTORE_ADDITIONS must exist'
+  );
   for (const file of installAdditions) {
     assert.ok(
       restoreAdditions.includes(file),

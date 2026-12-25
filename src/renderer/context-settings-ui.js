@@ -13957,6 +13957,8 @@ svg[hidden] {
         t: resolvedT,
         isLightTheme: resolvedLightTheme,
         enhanceSelect: function (sel) { return enhanceNativeSelect(container, sel); },
+        nextPromptEnabled: settings.nextPromptEnabled === true,
+        nextPromptReason: status.nextPromptReason,
         predictorDiagnostics: status.typingPredictorDiagnostics || null,
         ...(Array.isArray(data.externalModelsList) ? { externalModelsList: data.externalModelsList } : {})
       });

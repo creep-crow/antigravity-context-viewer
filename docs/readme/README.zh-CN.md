@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.54 (2026-12-25)</b> · 消除工作步骤翻译 120Hz 流式定时器抖动并保护 Antigravity 2.43.1 双栏在途翻译、按焦点分栏隔离提问导航并纳入 2.43.1 Helium 余量评分、修正计费复合档位族名聚合与 Swarm 拓扑有向连线、加固支持者编号印章写入校验并对齐最新仓库展示链接、优化 Windows NTFS 会话空间保鲜与配置同步原子回滚并继续优化 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.56 (2026-12-25)</b> · 补齐 Antigravity 2.43.1 Helium 配额自动起跑徽章与多池防饿死评估、支持上下文解锁幂等自愈外部配置并拦截未提交回收站还原、支持项目记忆无损保留尾部自定义 Markdown 段落、优化右键中枢与动态背景及调色盘在 2.43.1 双栏 120Hz 会话下的性能并继续优化 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elviscjn-cjn/antigravity-context-viewer/releases">下载发行包</a></b></p>

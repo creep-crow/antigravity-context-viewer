@@ -157,7 +157,8 @@ test('上游词典合并一致性、版权署名及 2.34.0 核心界面翻译与
       relNotes
     )
   );
-  assert.ok(pkgScript.includes("'THIRD_PARTY_NOTICES.md'"));
+  const { COMMON_FILES } = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
+  assert.ok(COMMON_FILES.includes('THIRD_PARTY_NOTICES.md'));
 
   const engine = createI18nEngine(dict);
 

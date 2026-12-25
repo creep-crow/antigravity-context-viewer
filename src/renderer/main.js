@@ -17003,89 +17003,20 @@
   }
 
   const COMPOSER_NON_HOST_CONTENT_SELECTOR = '[data-turn-index], [data-bubble-side], [data-testid="autoscroll-viewport"], #conv-messages, [data-testid="cascade-system-message-toolbar"], [data-testid="agent-response"], [data-testid="user-input-step"], [data-testid="assistant-message"], [data-testid="user-message"]';
-  const MAIN_TOOL_CARD_TESTID_RE = /(?:ask|question|elicitation|approval|permission|tool-call)/i;
-  const MAIN_TOOL_CARD_ACTION_BTN_RE = /^(?:跳过|继续|提交|取消|Skip|Continue|Submit|Dismiss|Cancel|Next|Back|Previous)(?:\s*[↵↩⏎→←])?$/i;
-  const MAIN_COMPOSER_TOOLBAR_CHROME_RE = /\b(?:Orchestrator|Gemini|Claude|GPT|Planning|Fast|Auto)\b/i;
+  function getComposerDomHeuristics() {
+    try {
+      if (typeof globalThis !== 'undefined' && globalThis.__AGComposerDomHeuristics) return globalThis.__AGComposerDomHeuristics;
+      if (typeof require === 'function') return require('./composer-dom-heuristics.js');
+    } catch { }
+    return null;
+  }
 
   function hasMainComposerToolbarChrome(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return false;
-    try {
-      const btns = Array.from(container.querySelectorAll('button') || []);
-      let modelHits = 0;
-      for (const b of btns) {
-        const tid = String(b.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        const aria = String(b.getAttribute?.('aria-label') || '').trim();
-        if (
-          tid === 'send-button'
-          || tid.includes('model')
-          || tid.includes('mode-selector')
-          || /send|发送|發送/i.test(aria)
-        ) {
-          return true;
-        }
-        const txt = String(b.textContent || '').trim();
-        if (txt && MAIN_COMPOSER_TOOLBAR_CHROME_RE.test(txt)) {
-          modelHits += 1;
-          if (modelHits >= 2) return true;
-        }
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.hasMainComposerToolbarChrome?.(container));
   }
 
   function isInlineConversationToolCardInput(node) {
-    if (!node || node.nodeType !== 1) return false;
-    try {
-      let scan = node;
-      let depth = 0;
-      while (scan && scan.nodeType === 1 && depth < 14) {
-        const tid = String(scan.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (tid === 'conversation-view' || scan === document.body || scan === document.documentElement) break;
-        if (
-          tid === 'agent-response'
-          || tid === 'assistant-message'
-          || tid === 'user-message'
-          || tid === 'user-input-step'
-          || (tid && MAIN_TOOL_CARD_TESTID_RE.test(tid))
-          || scan.getAttribute?.('data-turn-index') !== null
-          || scan.getAttribute?.('data-message-id') !== null
-          || scan.getAttribute?.('data-bubble-side') !== null
-          || scan.getAttribute?.('data-message-author-role') !== null
-        ) {
-          return true;
-        }
-        scan = scan.parentElement;
-        depth += 1;
-      }
-      let cur = node;
-      let hops = 0;
-      while (cur && cur.nodeType === 1 && hops < 8) {
-        if (cur === document.body || cur === document.documentElement) break;
-        const curTid = String(cur.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (curTid === 'conversation-view' || curTid === 'autoscroll-viewport') break;
-        if (!hasMainComposerToolbarChrome(cur) && typeof cur.querySelectorAll === 'function') {
-          const choiceInputs = cur.querySelectorAll('[role="radio"], [role="checkbox"], input[type="radio"], input[type="checkbox"]');
-          if (choiceInputs && choiceInputs.length >= 2) return true;
-          const btns = Array.from(cur.querySelectorAll('button') || []);
-          const hasQaActionBtn = btns.some(b => MAIN_TOOL_CARD_ACTION_BTN_RE.test(String(b.textContent || '').replace(/\s+/g, ' ').trim()));
-          if (hasQaActionBtn) {
-            if (choiceInputs && choiceInputs.length >= 1) return true;
-            if (cur.querySelector?.('[role="radiogroup"], [role="option"], [data-option-index]')) return true;
-            const badgeEls = Array.from(cur.querySelectorAll('span, div, button') || []);
-            const numberedBadges = new Set();
-            for (const el of badgeEls) {
-              if (el.children && el.children.length > 0) continue;
-              const txt = String(el.textContent || '').trim();
-              if (/^[1-9]$/.test(txt)) numberedBadges.add(txt);
-            }
-            if (numberedBadges.size >= 2) return true;
-          }
-        }
-        cur = cur.parentElement;
-        hops += 1;
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.isInlineConversationToolCardInput?.(node, { excludeSideQuestionTab: false }));
   }
 
   function discoverVisibleSessionPanes() {
@@ -51174,6 +51105,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         predictExternalModel: 'auto',
         predictCustomBaseUrl: '',
         predictCustomModel: '',
+        predictMaxTokens: 96,
+        predictInlineMaxTokens: 64,
+        predictReasoningEffort: '',
         predictCustomApiKey: '',
         predictStrictIsolation: true
       }
@@ -51272,7 +51206,23 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       && typeof nextRaw === 'object'
       && Object.prototype.hasOwnProperty.call(nextRaw, 'predictCustomApiKey')
     );
+    const previous = typingPredictionFxConfig;
     typingPredictionFxConfig = normalizeTypingPredictionFxLocal(merged);
+    if (['predictMaxTokens', 'predictInlineMaxTokens', 'predictReasoningEffort'].some(
+      key => previous?.[key] !== typingPredictionFxConfig[key]
+    )) {
+      typingPredictorCtrl?.resetPredictionCache?.();
+      if (typeof nextPromptLruCache !== 'undefined') nextPromptLruCache.clear();
+      if (typeof nextPromptState !== 'undefined') {
+        if (nextPromptState.lastDiagnostics?.reason === 'prediction_output_limit') {
+          nextPromptState.attemptedTurnKeys.delete(nextPromptState.lastDiagnostics.turnKey);
+          nextPromptState.lastDiagnostics = null;
+        }
+        nextPromptState.seq++;
+        nextPromptState.inFlight = false;
+        nextPromptInFlightBySig.clear();
+      }
+    }
     if (!opts.fromHostRestore && !opts.fromCrossView) {
       typingPredictionFxUserEditSeq += 1;
     }
@@ -51340,6 +51290,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       predictExternalModel: typingPredictionFxConfig?.predictExternalModel || defCfg.predictExternalModel,
       predictCustomBaseUrl: typingPredictionFxConfig?.predictCustomBaseUrl || '',
       predictCustomModel: typingPredictionFxConfig?.predictCustomModel || '',
+      predictMaxTokens: typingPredictionFxConfig.predictMaxTokens,
+      predictInlineMaxTokens: typingPredictionFxConfig.predictInlineMaxTokens,
+      predictReasoningEffort: typingPredictionFxConfig.predictReasoningEffort,
       predictCustomApiKey: typingPredictionFxConfig?.predictCustomApiKey || '',
       predictStrictIsolation: typeof typingPredictionFxConfig?.predictStrictIsolation === 'boolean'
         ? typingPredictionFxConfig.predictStrictIsolation
@@ -54536,6 +54489,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             },
             quickPortalMeta: getQuickPortalRuntimeMeta(),
             quotaProbe: quotaProbeUi,
+            nextPromptReason: typeof nextPromptState !== 'undefined' ? nextPromptState.lastDiagnostics?.reason : '',
             typingPredictorDiagnostics: (typingPredictorCtrl && typeof typingPredictorCtrl.getDiagnostics === 'function')
               ? typingPredictorCtrl.getDiagnostics()
               : null,

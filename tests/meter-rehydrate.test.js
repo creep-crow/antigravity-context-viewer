@@ -1122,14 +1122,22 @@ test('6. 安装器、卸载器与发布打包清单完整包含 rehydrate 模块
   );
   const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
 
-  assert.equal(installSrc.includes("'meter-rehydrate.js'"), true);
+  const { INSTALL_ADDITIONS, RESTORE_ADDITIONS, COMMON_FILES } = require(
+    path.join(__dirname, '..', 'lib', 'runtime-manifest.js')
+  );
+
+  assert.equal(INSTALL_ADDITIONS.includes('meter-rehydrate.js'), true);
   assert.equal(installSrc.includes("'dist/rehydrate/rehydrate_after_compact.py'"), true);
-  assert.equal(restoreSrc.includes("'meter-rehydrate.js'"), true);
+  assert.equal(RESTORE_ADDITIONS.includes('meter-rehydrate.js'), true);
   assert.equal(restoreSrc.includes("'rehydrate'"), true);
-  assert.equal(pkgRelSrc.includes("'meter-rehydrate.js'"), true);
-  assert.equal(pkgRelSrc.includes("'rehydrate/rehydrate_after_compact.py'"), true);
+  assert.equal(COMMON_FILES.includes('meter-rehydrate.js'), true);
+  assert.equal(COMMON_FILES.includes('rehydrate/rehydrate_after_compact.py'), true);
   assert.equal(pkgRelSrc.includes('AGY-rehydrate-slim-lts-release-v2.md'), false);
-  assert.equal(pkgRelSrc.includes("'rehydrate/README.md'"), true);
+  assert.equal(
+    COMMON_FILES.some((f) => f.includes('AGY-rehydrate-slim-lts-release-v2.md')),
+    false
+  );
+  assert.equal(COMMON_FILES.includes('rehydrate/README.md'), true);
   assert.equal(
     preloadSrc.includes(
       'getRehydrateStatus: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-status")'
