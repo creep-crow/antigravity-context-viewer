@@ -823,10 +823,12 @@ test('真浏览器 E2E：强制 window 捕获级 Tab 填入 + Issue #313 三项�
         window.__agMainIssue313Api.mountStatusBarSmart();
         // 显示空框追问建议（含 Tab 填入胶囊）
         window.__agNextPromptTestApi.showSuggestion(comp, ${JSON.stringify(targetSuggestion)});
-        // 模拟宿主把麦克风按钮重绘为加载转圈且当前焦点落在其上
+        // 模拟宿主把麦克风按钮重绘为加载转圈；R6-10B 下按钮聚焦时 Tab 让位，失焦回到 body 且存在隐藏 listbox 选中项时 Tab 必须 100% 拦截
         const mic = document.getElementById('btn-mic');
         mic.textContent = '◌';
-        mic.focus();
+        if (document.activeElement && document.activeElement !== document.body) {
+          document.activeElement.blur();
+        }
         window.__tabEventsObserved = [];
         window.__docTabReachedCount = 0;
         return {
@@ -989,9 +991,10 @@ test('真浏览器 E2E：强制 window 捕获级 Tab 填入 + Issue #313 三项�
         };
         ed.addEventListener('paste', onPaste);
         document.execCommand = () => false;
-        document.getElementById('btn-model').focus();
+        // R6-10A 下交互按钮聚焦时让位；在编辑器内触发 Tab 并模拟 execCommand 返回 false，验证自动回退 ClipboardEvent('paste')
+        ed.focus();
         const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-        document.getElementById('btn-model').dispatchEvent(ev);
+        ed.dispatchEvent(ev);
         const inlineResult = {
           sugBefore,
           prevented: ev.defaultPrevented,

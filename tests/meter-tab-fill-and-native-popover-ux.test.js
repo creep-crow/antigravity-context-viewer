@@ -988,11 +988,9 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
           };
         })();
       `);
-      assert.equal(res.defaultPrevented, true, `next-prompt [${sc}]: Tab 应被拦截`);
-      assert.equal(res.activeIsEditor, true, `next-prompt [${sc}]: 焦点应进入编辑器`);
-      assert.equal(res.editorText, suggestionText, `next-prompt [${sc}]: 文本应原子填入`);
-      assert.equal(res.selCollapsed, true, `next-prompt [${sc}]: 填入后选区必须折叠`);
-      assert.equal(res.selInsideEditor, true, `next-prompt [${sc}]: 填入后光标必须在编辑器内`);
+      // R6-10B (2e1bf313): 焦点落在带 tabindex 的消息节点或外部工具栏按钮等交互控件时，Tab 必须让位给原生键盘导航，不得劫持
+      assert.equal(res.defaultPrevented, false, `next-prompt [${sc}]: 焦点在外部交互/可聚焦控件时 Tab 必须让位（R6-10B）`);
+      assert.equal(res.editorText, '', `next-prompt [${sc}]: 让位时不得误写入草稿`);
     }
 
     const npNonIntercept = await cdp.evaluate(`
@@ -1114,11 +1112,17 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         })();
       `);
       tpResults[sc] = res;
-      assert.equal(res.defaultPrevented, true, `typing-predictor [${sc}]: Tab 必须被 preventDefault 拦截`);
-      assert.equal(res.activeIsEditor, true, `typing-predictor [${sc}]: 焦点必须落入编辑器`);
-      assert.equal(res.editorText, suggestionText, `typing-predictor [${sc}]: 必须原子填入完整文本`);
-      assert.equal(res.selCollapsed, true, `typing-predictor [${sc}]: 填入后 Selection 必须折叠`);
-      assert.equal(res.selInsideEditor, true, `typing-predictor [${sc}]: 填入后光标必须在编辑器内`);
+      if (sc === 'body') {
+        assert.equal(res.defaultPrevented, true, `typing-predictor [${sc}]: Tab 必须被 preventDefault 拦截`);
+        assert.equal(res.activeIsEditor, true, `typing-predictor [${sc}]: 焦点必须落入编辑器`);
+        assert.equal(res.editorText, suggestionText, `typing-predictor [${sc}]: 必须原子填入完整文本`);
+        assert.equal(res.selCollapsed, true, `typing-predictor [${sc}]: 填入后 Selection 必须折叠`);
+        assert.equal(res.selInsideEditor, true, `typing-predictor [${sc}]: 填入后光标必须在编辑器内`);
+      } else {
+        // R6-10A (2e1bf313): 焦点落在外部按钮或带 tabindex 控件时，Tab 必须让位给原生无障碍导航
+        assert.equal(res.defaultPrevented, false, `typing-predictor [${sc}]: 焦点在外部交互/可聚焦控件时 Tab 必须让位（R6-10A）`);
+        assert.equal(res.editorText, '', `typing-predictor [${sc}]: 让位时不得误写入草稿`);
+      }
     }
 
     const tpNonIntercept = await cdp.evaluate(`

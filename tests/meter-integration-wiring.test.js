@@ -312,7 +312,7 @@ test('Behavioral Wiring: meter-task-quota, AGMorphIndicatorToolbar, AGInsightsAn
   const viewsCtrl = iv.createSessionFourViewsController({ document: doc, lang: 'zh-CN' });
   const mountedViews = viewsCtrl.mountSwitcher(viewsHost, 'sess-1');
   assert.ok(mountedViews && mountedViews.bar);
-  assert.equal(mountedViews.bar.querySelectorAll('.ag-session-view-tab').length, 4);
+  assert.equal(mountedViews.bar.querySelectorAll('.ag-session-view-tab').length, iv.SESSION_VIEW_KEYS.length);
 
   const orchTel = core.extractOrchestratorTelemetry({
     cascadeModelConfigs: [{ modelId: 'gemini-pro-orchestrator', label: 'Orchestrator', plannerModel: 'Gemini 4 Pro', executorModel: 'Gemini 3.8 Flash' }],

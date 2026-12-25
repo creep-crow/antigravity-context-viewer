@@ -236,7 +236,8 @@ test('Chromium E2E：2x5 极简裸点阵结构、向上拉伸 +90px、边界夹�
 
       // 3. 边界夹紧验证：向上猛拉超过上限 -> 夹紧在 dynamic maxH (<= 520, >= 160)
       const rightCol = page.querySelector('.ag-cl-hub-right');
-      const expectedMaxH = Math.max(160, Math.min(520, Math.floor((rightCol.getBoundingClientRect().height || window.innerHeight || 720) * 0.65)));
+      const rightColBaseH = Math.max(rightCol.getBoundingClientRect().height || 0, rightCol.clientHeight || 0) || window.innerHeight || 720;
+      const expectedMaxH = Math.max(160, Math.min(520, Math.floor(rightColBaseH * 0.65)));
       grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 3, clientY: 600 }));
       window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 3, clientY: -400 }));
       await waitFrame();

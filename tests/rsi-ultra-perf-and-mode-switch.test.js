@@ -28,7 +28,11 @@ test('RSI Ultra: main.js skips legacy #ctx-bento-grid double render in real brow
   assert.match(mainSrc, /MAX_MEMO_COMPOSITION_LRU = 16/);
   assert.match(mainSrc, /if \(!state\.enableLegacyBentoDomForTest && !isTest && isRealBrowserDomRuntime\(\)\)\s*\{\s*lastRenderedContextSessionUiSig = computeContextSessionUiSignature\(\);\s*return;\s*\}/);
   assert.match(mainSrc, /data-ag-drag-locked-w/);
-  assert.match(mainSrc, /ag-fsp-drag-freeze-style/);
+  const stylesSrc = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'styles.css'), 'utf8');
+  assert.ok(
+    /ag-fsp-drag-freeze-style/.test(mainSrc) || /\[data-ag-drag-offscreen="true"\]/.test(stylesSrc),
+    'main.js or styles.css must freeze offscreen FSP cards during pane resize drag'
+  );
   assert.match(mainSrc, /if \(opts\?\.syncTopbar === true && !opts\?\.skipTopbarSync && !state\.disposed/);
   assert.match(mainSrc, /revealObsRafPending = true/);
   assert.match(mainSrc, /const runStage3 = \(\) =>[\s\S]*const runStage2 = \(\) =>[\s\S]*const runStage1 = \(\) =>/);

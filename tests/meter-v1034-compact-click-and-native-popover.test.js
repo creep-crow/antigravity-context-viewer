@@ -1609,10 +1609,11 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
         api.setAuxGlobalSidePanelPinForTest('open');
         await new Promise(r => setTimeout(r, 100));
 
-        // 切入精简模式（保留 auxGlobalSidePanelPin = 'open' 的历史遗留态）
-        api.setDisplayMode('compact', { persist: false });
+        // 切入精简模式（保留 auxGlobalSidePanelPin = 'open' 的历史遗留态；屏蔽自动打开原生概览，专注校验空壳辅助栏零黑洞）
+        api.setDisplayMode('compact', { persist: false, deferCompactOverviewReveal: true });
         api.setAuxGlobalSidePanelPinForTest('open');
         window.__voidHostStub.setAuxOpen(false);
+        window.__voidHostStub.setOverviewOpen(false);
         window.__counters.auxToggleClicks = 0;
         window.__counters.ovToggleClicks = 0;
 

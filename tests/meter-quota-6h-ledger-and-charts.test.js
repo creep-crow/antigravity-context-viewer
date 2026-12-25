@@ -1711,10 +1711,14 @@ test('quota-snapshot export accepts one explicit account and never falls back to
     assert.ok(!result.stdout.includes(email));
   }
   for (const name of ['--account=', '-a=']) {
-    const invalid = exportFrom(name + email);
-    assert.equal(invalid.status, 1);
-    assert.match(invalid.stderr, /未知或无效参数|Unknown option/i);
-    assert.doesNotMatch(invalid.stdout, /accountScopeKey|no_active_account/);
+    const eqResult = exportFrom(name + email);
+    assert.equal(eqResult.status, 0, eqResult.stderr);
+    assert.equal(JSON.parse(eqResult.stdout).accountScopeKey, collector.buildAccountScopeKey(email));
+    assert.ok(!eqResult.stdout.includes(email));
+    const emptyEq = exportFrom(name);
+    assert.equal(emptyEq.status, 1);
+    assert.match(emptyEq.stderr, /missing_flag_value|参数缺少值|Missing value/i);
+    assert.doesNotMatch(emptyEq.stdout, /accountScopeKey|no_active_account/);
   }
   for (const args of [['--account', '  '], ['--account', email, '-a', 'other@example.invalid']]) {
     assert.equal(exportFrom(...args).status, 1);

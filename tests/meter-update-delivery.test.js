@@ -676,13 +676,15 @@ test('Issue #22: requestGithubUrl 相对重定向跟随、Authorization 不泄�
       req.end = () => {
         const res = new EventEmitter();
         res.resume = () => { };
-        if (opts.hostname === 'github.com' && opts.path === '/elviscjn-cjn/antigravity-context-viewer/releases/latest') {
+        const latestPath = new URL(OFFICIAL_RELEASES_LATEST).pathname;
+        const tagPath = latestPath.replace(/\/latest$/, '/tag/v0.9.6');
+        if (opts.hostname === 'github.com' && opts.path === latestPath) {
           res.statusCode = 302;
-          res.headers = { location: '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6' };
+          res.headers = { location: tagPath };
           process.nextTick(() => cb(res));
           return;
         }
-        if (opts.hostname === 'github.com' && opts.path === '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6') {
+        if (opts.hostname === 'github.com' && opts.path === tagPath) {
           res.statusCode = 200;
           res.headers = {};
           process.nextTick(() => {
@@ -708,7 +710,7 @@ test('Issue #22: requestGithubUrl 相对重定向跟随、Authorization 不泄�
 
     const webRes = await requestGithubUrl(OFFICIAL_RELEASES_LATEST, { resolveWithMeta: true });
     assert.equal(webRes.data, '<html>ok-tag-page</html>');
-    assert.equal(webRes.finalUrl, 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6');
+    assert.equal(webRes.finalUrl, OFFICIAL_RELEASES_LATEST.replace(/\/latest$/, '/tag/v0.9.6'));
     assert.equal(seenRequests[0].headers.Authorization, undefined, '非 API 域禁止携带 GitHub Token');
     assert.equal(seenRequests[1].headers.Authorization, undefined, '重定向目标禁止携带 GitHub Token');
 

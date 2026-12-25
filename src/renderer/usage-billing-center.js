@@ -2099,7 +2099,7 @@ function createUsageBillingCenter(deps) {
         ${dd('group', ['feature', 'model', 'source', 'trigger', 'effort'], groupLabel, tr('groupBy'))}
         ${exportDd}</div></div>
         <div class="ub-export-toast" data-ub-export-toast role="status" aria-live="polite" hidden></div>
-        <div class="row datebar"><span id="ub-usage-date-label" class="date-label" data-range="${esc(range)}" aria-live="polite">${esc(range)}</span>
+        <div class="row datebar"><span id="ub-usage-date-label" class="date-label" data-range="${esc(range)}" aria-live="off">${esc(range)}</span>
         <div class="set">${nav('prev', 'm15 6-6 6 6 6')}${nav('forward', 'm9 6 6 6-6 6', !s.page)}</div></div>
         <div class="plot-wrap"><div class="ub-usage-plot"><canvas class="st-canvas" tabindex="0" aria-label="${tr('usage')}"></canvas>
         <div class="row axis">${[0, Math.floor(days.length / 2), days.length - 1].map(i => `<small>${esc(monthDay(days[i].ts, showYear))}</small>`).join('')}</div></div></div>

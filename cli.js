@@ -5357,10 +5357,13 @@ function formatCliArgError(parsedArgs, locale = 'en') {
         ? `缺少子命令，请先指定命令再传参数: ${arg}`
         : `Missing command before option: ${arg}`;
     case 'missing_value':
-    case 'missing_flag_value':
       return isZh
         ? `参数缺少值: ${arg}`
         : `Missing value for option: ${arg}`;
+    case 'missing_flag_value':
+      return isZh
+        ? `参数缺少值 (missing_flag_value): ${arg}`
+        : `Missing value for option (missing_flag_value): ${arg}`;
     case 'unknown_command':
       return isZh
         ? `未知命令: ${arg}`
@@ -5430,7 +5433,7 @@ function parseCliArgs(args = []) {
         }
         const nextVal = String(args[i + 1] ?? '');
         if (!nextVal.trim() || nextVal.startsWith('-')) {
-          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
+          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_flag_value', unknownArg: a };
         }
         flagValues[a] = nextVal;
         flagOccurrences[a] = (flagOccurrences[a] || 0) + 1;

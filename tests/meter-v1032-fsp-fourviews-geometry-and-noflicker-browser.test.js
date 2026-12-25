@@ -1251,7 +1251,7 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
 
     const roundTrip = await cdp.eval(`(async () => {
       const steps = [];
-      for (const tab of ['stream', 'context', 'studio', 'chat']) {
+      for (const tab of ['trace', 'collab', 'studio', 'chat']) {
         document.querySelector('.om-st-tab[data-om-tab="' + tab + '"]').click();
         await new Promise(r => setTimeout(r, 220));
         const host = document.getElementById('ag-context-meter');
@@ -1273,12 +1273,12 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       return steps;
     })()`);
 
-    assert.equal(roundTrip[0].tab, 'stream');
+    assert.equal(roundTrip[0].tab, 'trace');
     assert.equal(roundTrip[0].activeAttr, 'true');
     assert.equal(roundTrip[0].panelHidden, true);
     assert.equal(roundTrip[0].stageHidden, false);
 
-    assert.equal(roundTrip[1].tab, 'context');
+    assert.equal(roundTrip[1].tab, 'collab');
     assert.equal(roundTrip[1].activeAttr, 'true');
     assert.equal(roundTrip[1].panelHidden, true);
     assert.equal(roundTrip[1].stageHidden, false);

@@ -395,7 +395,8 @@ test('billing center in host settings and profile, Chrome interactions and pixel
     assert.equal(await evaluate("qa('.chat-row').length"), 4, '聊天用量排行默认只显示 4 条');
     await capture(2);
 
-    const usageHoverAudit = await evaluate(`(() => {
+    const usageHoverAudit = await evaluate(`(async () => {
+      const waitRaf = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       const c = q('.st-canvas');
       const rect = c.getBoundingClientRect();
       const labelEl = q('#ub-usage-date-label');
@@ -403,9 +404,11 @@ test('billing center in host settings and profile, Chrome interactions and pixel
       const beforePcts = qa('.lg-pct').map(el => el.textContent.trim());
       const b = c.pg.bars[2];
       c.dispatchEvent(new PointerEvent('pointermove', { clientX: rect.left + (b.x + b.w / 2) * rect.width / c.width, clientY: rect.top + 40, bubbles: true }));
+      await waitRaf();
       const hoverDate = labelEl.textContent.trim();
       const hoverPcts = qa('.lg-pct').map(el => el.textContent.trim());
       c.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+      await waitRaf();
       const backRange = labelEl.textContent.trim();
       return { rangeText, hoverDate, backRange, beforePcts, hoverPcts };
     })()`);

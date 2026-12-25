@@ -497,7 +497,7 @@
         color: var(--foreground, #d4d4d8);
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Segoe UI", monospace;
         font-size: 9.5px;
-        font-weight: 600;
+        font-weight: 500;
         line-height: 1;
         letter-spacing: 0.01em;
         box-sizing: border-box;

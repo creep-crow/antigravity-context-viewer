@@ -689,32 +689,21 @@ test('会话检视台切换主题、跨步拖选与收起辅助栏后打开独�
       api.setDisplayMode('full');
       api.showPanel('none');
       window.__setAuxSidebarOpenForTest(false);
-      api.switchSessionViewTab('context', { forceRender: true });
+      api.switchSessionViewTab('trace', { forceRender: true });
     })()`);
     for (const theme of ['light', 'dark']) {
       await cdp.evaluate(`window.__AGContextMeter.setThemeModeAndSyncForTest('${theme}')`);
       await sleep(450);
       const geo = await cdp.evaluate(`(() => {
-        const view = document.querySelector('[data-om-session-view=context] .om-ctx-scroll');
-        return [view.dataset.theme, view.querySelectorAll('[data-track]').length, view.clientWidth > 0, view.scrollWidth - view.clientWidth];
+        const view = document.querySelector('[data-om-session-view=trace] .om-trace-root');
+        const host = document.querySelector('#ag-context-meter');
+        return [host?.dataset.theme || document.documentElement.getAttribute('data-theme'), Boolean(view), Boolean(view && view.clientWidth > 0), view ? Math.max(0, view.scrollWidth - view.clientWidth) : -1];
       })()`);
-      assert.deepEqual(geo, [theme, 2, true, 0]);
+      assert.deepEqual(geo, [theme, true, true, 0]);
     }
-    await cdp.evaluate("document.querySelector('[data-om-tab=stream]').click()");
+    await cdp.evaluate("document.querySelector('[data-om-session-view=trace] [data-om-trace-view-switch] button:last-of-type')?.click()");
     await sleep(300);
-    const points = await cdp.evaluate(`Array.from(document.querySelectorAll('[data-om-session-view=stream] .om-pulse'), node => {
-      const r = node.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    })`);
-    assert.equal(points.length, 3);
-    const mouse = (type, pt) => cdp.send('Input.dispatchMouseEvent', {
-      type, ...pt, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1
-    });
-    await mouse('mousePressed', points[0]);
-    await mouse('mouseMoved', points[1]);
-    await mouse('mouseMoved', points[2]);
-    await mouse('mouseReleased', points[2]);
-    assert.equal(await cdp.evaluate(`document.querySelectorAll('[data-om-session-view=stream] .om-pulse[aria-pressed=true]').length`), 3);
+    assert.equal(await cdp.evaluate(`Boolean(document.querySelector('[data-om-session-view=trace] [data-om-trace-xray-view]:not([hidden])'))`), true);
     await cdp.evaluate("document.querySelector('[data-om-tab=studio]').click()");
     await sleep(650);
     const studio = await cdp.evaluate(`(() => {

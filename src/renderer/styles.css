@@ -20840,6 +20840,10 @@
     .dock-aux-context-bar[data-aux-tr-tight="true"] > .panel-header-actions.is-merged-into-aux-bar > #acv-quick-portal-topbar {
       display: none !important;
     }
+    .dock-aux-context-bar[data-aux-tr-ultratight="true"] > .ag-aux-qs-bar .ag-aux-qs-label,
+    .dock-aux-context-bar[data-aux-tr-ultratight="true"] > .panel-header-actions.is-merged-into-aux-bar {
+      display: none !important;
+    }
     .panel-mode-switch-btn {
       appearance: none;
       display: inline-flex;
@@ -21875,11 +21879,25 @@
         gap: 3px;
       }
       :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn {
-        padding: 0 6px;
-        gap: 3px;
+        padding: 0 4px;
+        gap: 2px;
       }
       :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) {
-        padding: 0 6px;
+        padding: 0 4px;
+      }
+    }
+    @container ctx-panel (max-width: 440px) {
+      :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
+        padding-inline: 6px;
+        gap: 2px;
+      }
+      :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-pbtn, .fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) {
+        padding: 0 3px;
+        gap: 2px;
+        font-size: 10.5px;
+      }
+      #fsp-pbar:has([data-fsp-act="resetpreset"]) .fsp-plbl {
+        display: none;
       }
     }
     .fsp-plbl { color: var(--fsp-m); font-weight: 450; font-size: 11px; line-height: 16px; font-family: var(--ag-host-font-family, "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif); margin-inline-end: 2px; flex: none; }
@@ -22858,8 +22876,9 @@
     #fsp-custpop[data-short="true"] .fsp-clist { max-height:none; overflow:visible; }
     @media (prefers-reduced-motion:no-preference) { #fsp-pbar { scroll-behavior:smooth; } }
 
-    #fsp-pbar:has([data-fsp-act="resetpreset"]) { column-gap:2px; }
-    #fsp-pbar:has([data-fsp-act="resetpreset"]) .fsp-pbtn { gap:1px; padding-inline:3px; }
+    #fsp-pbar:has([data-fsp-act="resetpreset"]) { column-gap:2px; padding-inline:6px; }
+    #fsp-pbar:has([data-fsp-act="resetpreset"]) .fsp-pbtn { gap:1px; padding-inline:3px; font-size:10.5px; }
+    #fsp-pbar:has([data-fsp-act="resetpreset"]) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) { gap:1px; padding-inline:3px; font-size:10.5px; }
     #fsp-pbar:has([data-fsp-act="resetpreset"]) .fsp-pbtn:not(.fsp-on) .fsp-cntbadge { display:none; }
 
     @keyframes fspSpin360 {

@@ -6820,7 +6820,7 @@
     };
     syncCompactAuxSplitVoidChildren();
     const withinOpeningGuard = compactOpeningOverviewGuardUntil > 0 && Date.now() < compactOpeningOverviewGuardUntil;
-    const recentlyClickedAuxOpen = !bypassCloseCooldown && auxGlobalSidePanelPin === 'open' && lastExplicitSidePanelToggleAtMs > 0 && (Date.now() - lastExplicitSidePanelToggleAtMs) < 1200;
+    const recentlyClickedAuxOpen = !bypassCloseCooldown && auxGlobalSidePanelPin === 'open' && lastExplicitSidePanelToggleAtMs > 0 && lastExplicitSidePanelToggleAtMs !== lastCompactSwitchCloseAtMs && (Date.now() - lastExplicitSidePanelToggleAtMs) < 1200;
     const recentlyClickedAuxClose = !bypassCloseCooldown && lastCompactAuxCloseClickAtMs > 0 && (Date.now() - lastCompactAuxCloseClickAtMs) < 450;
     if (collapseEmptyAux && !withinOpeningGuard && !recentlyClickedAuxOpen) {
       cachedNativeAuxSidebarAt = 0;
@@ -7850,6 +7850,7 @@
     }
   };
   let lastExplicitSidePanelToggleAtMs = 0;
+  let lastCompactSwitchCloseAtMs = 0;
   let lastSessionPaneSwitchAtMs = 0;
   let lastAutoSidePanelSyncAtMs = 0;
   let isSyntheticSidePanelSyncClick = false;
@@ -8404,7 +8405,7 @@
         '[data-ag-aux-split-single="true"] > [data-side-panel-strip]{display:none !important;height:0 !important;min-height:0 !important;border:0 !important;padding:0 !important;margin:0 !important;overflow:hidden !important;}',
         '.surface-composer [data-lexical-editor="true"],.surface-composer-card [data-lexical-editor="true"],[data-testid="agent-input-box"] [data-lexical-editor="true"]{min-height:2.5rem;min-height:calc(var(--tw-leading,1.5rem) + var(--spacing,0.25rem) * 4);min-height:calc(1lh + var(--spacing,0.25rem) * 4);}',
         '.surface-composer [data-lexical-editor="true"] > p:only-child:empty::before,.surface-composer-card [data-lexical-editor="true"] > p:only-child:empty::before,[data-testid="agent-input-box"] [data-lexical-editor="true"] > p:only-child:empty::before{content:"\\200B";display:inline-block;}',
-        'html:has(#ag-context-meter[data-dock="page"]) [data-testid="aux-pane-floating-composer-host"],html:has(#ag-context-meter[data-dock="page"]) .agy-floating-composer-host,html:has(#ag-context-meter[data-dock="page"]) [data-testid="aux-pane-floating-composer"],html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"],html[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host,html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"]{display:none !important;visibility:hidden !important;pointer-events:none !important;}'
+        'html[data-ag-cm-dock-page="true"] [data-testid="aux-pane-floating-composer-host"],html[data-ag-cm-dock-page="true"] .agy-floating-composer-host,html[data-ag-cm-dock-page="true"] [data-testid="aux-pane-floating-composer"],html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"],html[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host,html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"]{display:none !important;visibility:hidden !important;pointer-events:none !important;}'
       ].join('\n');
       document.head.appendChild(st);
       try { markHostTopRightControlWrappers({ skipEnsureStyles: true }); } catch { }
@@ -13100,7 +13101,7 @@
       fbHost.setAttribute('data-ag-ws-owned', 'true');
       if (fbHost.style) {
         fbHost.style.position = 'relative';
-        fbHost.style.zIndex = '50';
+        fbHost.style.zIndex = '20';
         fbHost.style.display = 'flex';
         fbHost.style.flexDirection = 'column';
         fbHost.style.flex = '1 1 auto';
@@ -15080,15 +15081,17 @@
     const isAuxBarOverflowing = () => {
       if (!(bar.clientWidth > 0)) return false;
       if (bar.scrollWidth > bar.clientWidth + 1) return true;
-      if (ac) {
+      if (rev > 0 || ac) {
         const barRectNow = bar.getBoundingClientRect();
-        const acRectNow = ac.getBoundingClientRect();
         const padRight = rev > 0 ? (parseFloat(bar.style.paddingRight) || rev) : 0;
         const limitRight = barRectNow.right - padRight + 1;
-        if (acRectNow.width > 0 && acRectNow.right > limitRight) {
-          return true;
+        if (ac) {
+          const acRectNow = ac.getBoundingClientRect();
+          if (acRectNow.width > 0 && acRectNow.right > limitRight) {
+            return true;
+          }
         }
-        const btns = ac.querySelectorAll?.('button');
+        const btns = bar.querySelectorAll?.('button');
         if (btns) {
           for (const b of btns) {
             if (b.hidden) continue;
@@ -15111,8 +15114,14 @@
     }
     if ((rev > 0 && effectiveW < 280) || isAuxBarOverflowing()) {
       if (bar.getAttribute('data-aux-tr-tight') !== 'true') bar.setAttribute('data-aux-tr-tight', 'true');
-    } else if (bar.hasAttribute('data-aux-tr-tight')) {
-      bar.removeAttribute('data-aux-tr-tight');
+      if (rev > 0 && isAuxBarOverflowing()) {
+        if (bar.getAttribute('data-aux-tr-ultratight') !== 'true') bar.setAttribute('data-aux-tr-ultratight', 'true');
+      } else if (bar.hasAttribute('data-aux-tr-ultratight')) {
+        bar.removeAttribute('data-aux-tr-ultratight');
+      }
+    } else {
+      if (bar.hasAttribute('data-aux-tr-tight')) bar.removeAttribute('data-aux-tr-tight');
+      if (bar.hasAttribute('data-aux-tr-ultratight')) bar.removeAttribute('data-aux-tr-ultratight');
     }
   }
 
@@ -15289,6 +15298,13 @@
 
   function syncDockedPanelsAttribute() {
     const hostDockAttr = host?.getAttribute?.('data-dock') || '';
+    if (typeof document !== 'undefined' && document.documentElement) {
+      if (hostDockAttr === 'page') {
+        setAttrIfChanged(document.documentElement, 'data-ag-cm-dock-page', 'true');
+      } else {
+        removeAttrIfPresent(document.documentElement, 'data-ag-cm-dock-page');
+      }
+    }
     const compactOverlayDocked = Boolean(
       compactFullOverlayOpen
       && (hostDockAttr === 'page' || hostDockAttr === 'aux')
@@ -57624,7 +57640,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     cachedNativeAuxSidebarAt = 0;
     auxGlobalSidePanelPin = 'closed';
     pinnedAuxDockActive = false;
-    lastExplicitSidePanelToggleAtMs = Date.now();
+    const closeNowMs = Date.now();
+    lastExplicitSidePanelToggleAtMs = closeNowMs;
+    lastCompactSwitchCloseAtMs = closeNowMs;
     clearSessionSwitchPinSyncTimers();
     pendingSessionSwitchTargetPane = null;
     pendingSessionSwitchPinSync = null;

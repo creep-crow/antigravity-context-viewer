@@ -922,13 +922,31 @@
   max-width: 100%;
   box-sizing: border-box;
 }
-:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn {
-  padding-inline: 6px;
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
   gap: 3px;
 }
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn {
+  padding-inline: 4px;
+  gap: 2px;
+}
 :is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) {
-  padding-inline: 6px;
+  padding-inline: 4px;
   max-width: 100%;
+}
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) #fsp-pbar:has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 6px;
+  gap: 2px;
+}
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) #fsp-pbar:has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-plbl {
+  display: none;
+}
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) #fsp-pbar:has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-pbtn, .fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) {
+  padding-inline: 3px;
+  gap: 1px;
+  font-size: 10px;
 }
 /* 超长文件路径与终端命令弹性省略，避免窄卡横向溢出 */
 #fsp-root .fsp-card .path,
