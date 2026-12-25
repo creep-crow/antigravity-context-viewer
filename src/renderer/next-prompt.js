@@ -356,90 +356,20 @@
     return globalThis.AGTypingPredictor?.readEditorText?.(editor) ?? String(editor.textContent || '').replace(/\u200B/g, '');
   }
 
-  const NEXT_PROMPT_TOOL_CARD_TESTID_RE = /(?:ask|question|elicitation|approval|permission|tool-call)/i;
-  const NEXT_PROMPT_TOOL_CARD_ACTION_BTN_RE = /^(?:\u8df3\u8fc7|\u7ee7\u7eed|\u63d0\u4ea4|\u53d6\u6d88|Skip|Continue|Submit|Dismiss|Cancel|Next|Back|Previous)(?:\s*[↵↩⏎→←])?$/i;
-  const NEXT_PROMPT_MAIN_COMPOSER_CHROME_RE = /\b(?:Orchestrator|Gemini|Claude|GPT|Planning|Fast|Auto)\b/i;
+  function getNextPromptComposerDomHeuristics() {
+    try {
+      if (typeof globalThis !== 'undefined' && globalThis.__AGComposerDomHeuristics) return globalThis.__AGComposerDomHeuristics;
+      if (typeof require === 'function') return require('./composer-dom-heuristics.js');
+    } catch { }
+    return null;
+  }
 
   function hasMainComposerToolbarChrome(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return false;
-    try {
-      const btns = Array.from(container.querySelectorAll('button') || []);
-      let modelHits = 0;
-      for (const b of btns) {
-        const tid = String(b.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        const aria = String(b.getAttribute?.('aria-label') || '').trim();
-        if (
-          tid === 'send-button'
-          || tid.includes('model')
-          || tid.includes('mode-selector')
-          || /send|\u53d1\u9001|\u767c\u9001/i.test(aria)
-        ) {
-          return true;
-        }
-        const txt = String(b.textContent || '').trim();
-        if (txt && NEXT_PROMPT_MAIN_COMPOSER_CHROME_RE.test(txt)) {
-          modelHits += 1;
-          if (modelHits >= 2) return true;
-        }
-      }
-    } catch { }
-    return false;
+    return Boolean(getNextPromptComposerDomHeuristics()?.hasMainComposerToolbarChrome?.(container));
   }
 
   function isInlineConversationToolCardInput(node) {
-    if (!node || node.nodeType !== 1) return false;
-    try {
-      let scan = node;
-      let depth = 0;
-      while (scan && scan.nodeType === 1 && depth < 14) {
-        const tid = String(scan.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (tid === 'conversation-view' || scan === document.body || scan === document.documentElement) break;
-        if (
-          tid === 'agent-response'
-          || tid === 'assistant-message'
-          || tid === 'user-message'
-          || tid === 'user-input-step'
-          || (tid && tid !== 'side-question-tab-conversation' && NEXT_PROMPT_TOOL_CARD_TESTID_RE.test(tid))
-          || scan.getAttribute?.('data-turn-index') !== null
-          || scan.getAttribute?.('data-message-id') !== null
-          || scan.getAttribute?.('data-bubble-side') !== null
-          || scan.getAttribute?.('data-message-author-role') !== null
-        ) {
-          return true;
-        }
-        scan = scan.parentElement;
-        depth += 1;
-      }
-
-      let cur = node;
-      let hops = 0;
-      while (cur && cur.nodeType === 1 && hops < 8) {
-        if (cur === document.body || cur === document.documentElement) break;
-        const curTid = String(cur.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (curTid === 'conversation-view' || curTid === 'autoscroll-viewport' || curTid === 'side-question-tab-conversation') break;
-        if (!hasMainComposerToolbarChrome(cur) && typeof cur.querySelectorAll === 'function') {
-          const choiceInputs = cur.querySelectorAll('[role="radio"], [role="checkbox"], input[type="radio"], input[type="checkbox"]');
-          if (choiceInputs && choiceInputs.length >= 2) return true;
-          const btns = Array.from(cur.querySelectorAll('button') || []);
-          const hasQaActionBtn = btns.some(b => NEXT_PROMPT_TOOL_CARD_ACTION_BTN_RE.test(String(b.textContent || '').replace(/\s+/g, ' ').trim()));
-          if (hasQaActionBtn) {
-            if (choiceInputs && choiceInputs.length >= 1) return true;
-            if (cur.querySelector?.('[role="radiogroup"], [role="option"], [data-option-index]')) return true;
-            const badgeEls = Array.from(cur.querySelectorAll('span, div, button') || []);
-            const numberedBadges = new Set();
-            for (const el of badgeEls) {
-              if (el.children && el.children.length > 0) continue;
-              const txt = String(el.textContent || '').trim();
-              if (/^[1-9]$/.test(txt)) numberedBadges.add(txt);
-            }
-            if (numberedBadges.size >= 2) return true;
-          }
-        }
-        cur = cur.parentElement;
-        hops += 1;
-      }
-    } catch { }
-    return false;
+    return Boolean(getNextPromptComposerDomHeuristics()?.isInlineConversationToolCardInput?.(node, { excludeSideQuestionTab: true }));
   }
 
   function isElementVisiblyShown(el) {
@@ -2536,7 +2466,8 @@
       const sug = String(res?.suggestion || '').trim();
       if (!res?.ok || !sug) {
         const failReason = res?.reason || res?.error || 'empty';
-        const isTransientMissing = failReason === 'missing_assistant_reply' || failReason === 'missing_real_user_turn' || !res?.ok;
+        const isTransientMissing = failReason !== 'prediction_output_limit'
+          && (failReason === 'missing_assistant_reply' || failReason === 'missing_real_user_turn' || !res?.ok);
         if (isTransientMissing && !nextPromptState._retriedTurnKeys?.has?.(turnKey)) {
           if (!nextPromptState._retriedTurnKeys) nextPromptState._retriedTurnKeys = new Set();
           addBoundedSetEntry(nextPromptState._retriedTurnKeys, turnKey, NEXT_PROMPT_TURN_KEY_MAX);
