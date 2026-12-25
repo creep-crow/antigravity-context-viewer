@@ -618,31 +618,30 @@ test('async undo commit failure: manifest write error rolls back both live direc
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
 });
 
-test('async pre-delete verification: corrupting first staged backup during second session after_backup_session aborts delete, archive_cleanup, and migrate while retaining both originals', async (t) => {
-  const sandbox = createSandbox(t, 'acv-async-cross-session-corrupt-');
-  const s1 = seedSession(sandbox, 'f3000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs1' });
-  const s2 = seedSession(sandbox, 'f3000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs2' });
+function flipSameLengthBytes(filePath) {
+  const beforeSize = fs.statSync(filePath).size;
+  const sample = Buffer.alloc(16);
+  const fd = fs.openSync(filePath, 'r+');
+  try {
+    const bytesRead = fs.readSync(fd, sample, 0, sample.length, 0);
+    assert.ok(bytesRead > 0);
+    for (let i = 0; i < bytesRead; i += 1) {
+      sample[i] ^= 0xff;
+    }
+    fs.writeSync(fd, sample, 0, bytesRead, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  assert.equal(fs.statSync(filePath).size, beforeSize, 'corrupted file must keep exact same byte length');
+}
+
+test('async pre-delete verification (delete): corrupting first staged backup during second session after_backup_session aborts delete while retaining both originals', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-cross-session-delete-');
+  const s1 = seedSession(sandbox, 'f3000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs-del-1' });
+  const s2 = seedSession(sandbox, 'f3000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs-del-2' });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
-  const flipSameLengthBytes = (filePath) => {
-    const beforeSize = fs.statSync(filePath).size;
-    const sample = Buffer.alloc(16);
-    const fd = fs.openSync(filePath, 'r+');
-    try {
-      const bytesRead = fs.readSync(fd, sample, 0, sample.length, 0);
-      assert.ok(bytesRead > 0);
-      for (let i = 0; i < bytesRead; i += 1) {
-        sample[i] ^= 0xff;
-      }
-      fs.writeSync(fd, sample, 0, bytesRead, 0);
-    } finally {
-      fs.closeSync(fd);
-    }
-    assert.equal(fs.statSync(filePath).size, beforeSize, 'corrupted file must keep exact same byte length');
-  };
-
-  // 1. Batch delete: corrupt first staged backup during second session's after_backup_session hook
-  let firstStagedDirDel = null;
+  let firstStagedDir = null;
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
   const delRes = await dispatchSessionBatchAction({
     action: 'delete',
@@ -653,25 +652,32 @@ test('async pre-delete verification: corrupting first staged backup during secon
     ...sandbox.opts,
     faultHook({ phase, sessionId, destSessionDir }) {
       if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        firstStagedDirDel = destSessionDir;
+        firstStagedDir = destSessionDir;
       } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
-        assert.ok(firstStagedDirDel, 'first staged backup dir must have been captured');
-        flipSameLengthBytes(path.join(firstStagedDirDel, '.system_generated', 'logs', 'transcript.jsonl'));
+        assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
+        flipSameLengthBytes(path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl'));
       }
     }
   });
 
   assert.equal(delRes.ok, false);
   assert.equal(delRes.code, 'BACKUP_VERIFY_FAILED_ABORT_DELETE');
+  assert.match(String(delRes.error || ''), /SHA-256/i);
   assert.equal(fs.existsSync(s1.sessionDir), true, 'first original session must survive aborted delete');
   assert.equal(fs.existsSync(s2.sessionDir), true, 'second original session must survive aborted delete');
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
   const stateAfterDelAbort = getSessionBatchState(sandbox.opts);
   assert.equal(stateAfterDelAbort.transactions.some((tx) => tx.txId === delRes.txId), false);
+});
 
-  // 2. Archive cleanup: corrupt first staged backup during second session's after_backup_session hook
-  let firstStagedDirArchive = null;
+test('async pre-delete verification (archive_cleanup): corrupting first staged backup during second session after_backup_session aborts archive_cleanup while retaining both originals', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-cross-session-archive-');
+  const s1 = seedSession(sandbox, 'f4000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs-arch-1' });
+  const s2 = seedSession(sandbox, 'f4000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs-arch-2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  let firstStagedDir = null;
   const archToken = issueBatchConfirmToken({ action: 'archive_cleanup', sessionIds });
   const archRes = await dispatchSessionBatchAction({
     action: 'archive_cleanup',
@@ -682,16 +688,17 @@ test('async pre-delete verification: corrupting first staged backup during secon
     ...sandbox.opts,
     faultHook({ phase, sessionId, destSessionDir }) {
       if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        firstStagedDirArchive = destSessionDir;
+        firstStagedDir = destSessionDir;
       } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
-        assert.ok(firstStagedDirArchive, 'first staged backup dir must have been captured');
-        flipSameLengthBytes(path.join(firstStagedDirArchive, '.system_generated', 'logs', 'transcript.jsonl'));
+        assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
+        flipSameLengthBytes(path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl'));
       }
     }
   });
 
   assert.equal(archRes.ok, false);
   assert.equal(archRes.code, 'BACKUP_VERIFY_FAILED_ABORT_ARCHIVE_CLEANUP');
+  assert.match(String(archRes.error || ''), /SHA-256/i);
   assert.equal(fs.existsSync(s1.sessionDir), true, 'first original session must survive aborted archive_cleanup');
   assert.equal(fs.existsSync(s2.sessionDir), true, 'second original session must survive aborted archive_cleanup');
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
@@ -699,9 +706,16 @@ test('async pre-delete verification: corrupting first staged backup during secon
   const stateAfterArchAbort = getSessionBatchState(sandbox.opts);
   assert.equal(stateAfterArchAbort.sessions[s1.sessionId]?.archived || false, false);
   assert.equal(stateAfterArchAbort.sessions[s2.sessionId]?.archived || false, false);
+  assert.equal(stateAfterArchAbort.transactions.some((tx) => tx.txId === archRes.txId), false);
+});
 
-  // 3. Migrate: corrupt first staged backup during second session's after_backup_session hook
-  let firstStagedDirMig = null;
+test('async pre-delete verification (migrate): corrupting first staged backup during second session after_backup_session aborts migrate while retaining both originals', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-cross-session-migrate-');
+  const s1 = seedSession(sandbox, 'f5000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs-mig-1' });
+  const s2 = seedSession(sandbox, 'f5000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs-mig-2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  let firstStagedDir = null;
   const migToken = issueBatchConfirmToken({
     action: 'migrate_project',
     sessionIds,
@@ -718,10 +732,10 @@ test('async pre-delete verification: corrupting first staged backup during secon
     ...sandbox.opts,
     faultHook({ phase, sessionId, destSessionDir }) {
       if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        firstStagedDirMig = destSessionDir;
+        firstStagedDir = destSessionDir;
       } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
-        assert.ok(firstStagedDirMig, 'first staged backup dir must have been captured');
-        flipSameLengthBytes(path.join(firstStagedDirMig, '.system_generated', 'logs', 'transcript.jsonl'));
+        assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
+        flipSameLengthBytes(path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl'));
       }
     }
   });
