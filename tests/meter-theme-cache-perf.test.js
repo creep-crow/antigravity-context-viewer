@@ -2460,8 +2460,8 @@ test(
     );
     const avgFlipMs = +(res.flipMs.reduce((a, b) => a + b, 0) / res.flipMs.length).toFixed(2);
     assert.ok(
-      Math.max(...res.flipMs) <= 220 && avgFlipMs <= 160,
-      `Each atomic Full Workbench theme flip must stay fast (max<=220ms, avg<=160ms; got max=${Math.max(...res.flipMs)}ms, avg=${avgFlipMs}ms, all=${JSON.stringify(res.flipMs)})`
+      Math.max(...res.flipMs) <= 80 && avgFlipMs <= 55,
+      `Each atomic Full Workbench theme flip must stay fast (max<=80ms, avg<=55ms; got max=${Math.max(...res.flipMs)}ms, avg=${avgFlipMs}ms, all=${JSON.stringify(res.flipMs)})`
     );
     assert.equal(
       res.cardsAllFinalDark,

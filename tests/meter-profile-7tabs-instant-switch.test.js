@@ -878,6 +878,14 @@ test('2. 个人主页 7 大子页签连续切换：按钮与外壳 100% 常驻�
     expectedTabs.map((sk) => [sk, stageEl.querySelector(`[data-ag-ph-pane="${sk}"]`).firstChild])
   );
 
+  // Warm up steady-state retained tab switching before measuring per-switch latency
+  for (let i = expectedTabs.length - 2; i >= 0; i--) {
+    initialBtns[i].click();
+  }
+  for (let i = 1; i < expectedTabs.length; i++) {
+    initialBtns[i].click();
+  }
+
   const switchDurationsMs = [];
   for (let i = expectedTabs.length - 2; i >= 0; i--) {
     const sk = expectedTabs[i];
@@ -896,7 +904,7 @@ test('2. 个人主页 7 大子页签连续切换：按钮与外壳 100% 常驻�
       paneFirstChildSnapshot[sk],
       `${sk} 保活命中时严禁重建内部 DOM`
     );
-    assert.ok(dt < 40, `保活切页至 ${sk} 耗时必须 < 40ms，实测 ${dt.toFixed(3)}ms`);
+    assert.ok(dt < 10, `保活切页至 ${sk} 耗时必须 < 10ms，实测 ${dt.toFixed(3)}ms`);
   }
   for (let i = 1; i < expectedTabs.length; i++) {
     const sk = expectedTabs[i];
@@ -910,7 +918,7 @@ test('2. 个人主页 7 大子页签连续切换：按钮与外壳 100% 常驻�
       paneFirstChildSnapshot[sk],
       `${sk} 二次正向保活命中时严禁重建内部 DOM`
     );
-    assert.ok(dt < 40, `保活切页至 ${sk} 耗时必须 < 40ms，实测 ${dt.toFixed(3)}ms`);
+    assert.ok(dt < 10, `保活切页至 ${sk} 耗时必须 < 10ms，实测 ${dt.toFixed(3)}ms`);
   }
 
   const avgMs = switchDurationsMs.reduce((s, x) => s + x.ms, 0) / switchDurationsMs.length;

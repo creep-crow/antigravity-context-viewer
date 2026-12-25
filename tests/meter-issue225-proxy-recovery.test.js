@@ -1461,7 +1461,7 @@ test('mode switches followed by proxy modify/disable preserve final launch args 
         '      return {',
         "        format: 'module',",
         '        shortCircuit: true,',
-        "        source: `export function spawn(cmd, args, opts) { process.stdout.write(JSON.stringify({ cmd, args, proxyEnv: opts?.env?.HTTP_PROXY || '' })); return { unref() {} }; } export function spawnSync() { return { status: 0, stdout: '', stderr: '' }; }`",
+        "        source: `import { EventEmitter } from 'node:events'; export function spawn(cmd, args, opts) { process.stdout.write(JSON.stringify({ cmd, args, proxyEnv: opts?.env?.HTTP_PROXY || '' })); const child = new EventEmitter(); child.unref = () => {}; return child; } export function spawnSync() { return { status: 0, stdout: '', stderr: '' }; }`",
         '      };',
         '    }',
         '    return nextLoad(url, context);',

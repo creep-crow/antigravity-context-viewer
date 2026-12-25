@@ -386,12 +386,19 @@ test('6. 空会话 (0 请求) 完整上下文面板：距上次请求为 "—" �
     '0 请求空会话 token-breakdown 不应显示 "无费率"'
   );
 
+  const reqProtoCard = reqCard.children.find((c) =>
+    /\bfsp-proto-card-02\b/.test(String(c.className || ''))
+  );
+  assert.ok(reqProtoCard, '0 请求空会话 request-cost 应挂载 fsp-proto-card-02 子卡片');
   assert.ok(
-    !reqCard.innerHTML.includes('canvas class="fsp-strip"') &&
-      (!reqCard.innerHTML.includes('data-fsp-v="reqpulse"') ||
-        reqCard.innerHTML.includes('class="none"') ||
-        reqCard.innerHTML.includes('fsp-proto-card-02')),
+    !reqProtoCard.innerHTML.includes('canvas class="fsp-strip"'),
     '0 请求空会话 request-cost 不应渲染空白 canvas.fsp-strip'
+  );
+  assert.ok(
+    reqProtoCard.innerHTML.includes('class="emp"') &&
+      /<b>0<\/b>/.test(reqProtoCard.innerHTML) &&
+      /<b>—<\/b>/.test(reqProtoCard.innerHTML),
+    '0 请求空会话 request-cost 应渲染可见零请求空态与总费用占位 "—"'
   );
 
   ctrl.updateData(emptyInput);

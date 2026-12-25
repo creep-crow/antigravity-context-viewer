@@ -3940,7 +3940,14 @@
       const fActive = Boolean(state.filter.prog || state.filter.flagFailed || state.filter.step !== null);
       const chip = fActive ? `<button type="button" class="lk" data-act="clr"><span class="lk-tx">${esc(state.filter.prog ? `prog:${state.filter.prog}` : (state.filter.flagFailed ? 'flag:failed' : `S${state.filter.step}`))} · ${matched.length}</span><em>×</em></button>` : '';
       const failCls = cnt.failed > 0 ? 'fail-lnk has-fail' : (cnt.total > 0 ? 'fail-lnk all-ok' : 'fail-lnk');
-      const hdHtml = `<div class="hd"><div class="st"><i class="dot ${dotCls}"></i><span class="st-t">${esc(tx('c10.title', '命令审计'))}</span></div>${isDual ? vzHtml : ''}${chip}<span class="sp-f"></span><button type="button" class="${failCls}${state.filter.flagFailed ? ' on' : ''}" data-act="toggle-failed"><span class="fc-n">${cnt.failed} 失败</span> / ${cnt.total} 命令</button>${isNarrow ? `<div class="vw"><div class="vw-ind"></div><button type="button" data-vw="recent" aria-pressed="${state.narrowTab === 'recent'}">最近</button><button type="button" data-vw="prog" aria-pressed="${state.narrowTab === 'prog'}">程序</button></div>` : ''}<button type="button" class="ib" data-act="rf" aria-label="刷新">${C07_ICO.rf}</button><button type="button" class="ib" data-act="fs" aria-label="最大化">${C07_ICO.fs}</button></div>`;
+      const hdHtml = `<div class="hd"><div class="st"><i class="dot ${dotCls}"></i><span class="st-t">${esc(tx('c10.title', '命令审计'))}</span></div>${isDual && all.length > 0 ? vzHtml : ''}${chip}<span class="sp-f"></span><button type="button" class="${failCls}${state.filter.flagFailed ? ' on' : ''}" data-act="toggle-failed"><span class="fc-n">${cnt.failed} 失败</span> / ${cnt.total} 命令</button>${isNarrow && all.length > 0 ? `<div class="vw"><div class="vw-ind"></div><button type="button" data-vw="recent" aria-pressed="${state.narrowTab === 'recent'}">最近</button><button type="button" data-vw="prog" aria-pressed="${state.narrowTab === 'prog'}">程序</button></div>` : ''}<button type="button" class="ib" data-act="rf" aria-label="刷新">${C07_ICO.rf}</button><button type="button" class="ib" data-act="fs" aria-label="最大化">${C07_ICO.fs}</button></div>`;
+      if (!all.length) {
+        const emptyMsg = esc(tx('c10.empty', '当前会话尚未执行任何终端命令'));
+        const singleEmptyHtml = `<div class="fsp-cmd-empty-state" data-testid="fsp-cmd-single-empty"><b>${emptyMsg}</b></div>`;
+        setCardHtmlKeepRzC(el, hdHtml + singleEmptyHtml, 'command-audit');
+        state.geo = { W: w, H: h, bars: [] };
+        return;
+      }
       const vzBar = !isDual ? `<div class="vz-bar">${vzHtml}</div>` : '';
 
       const curDim = state.metricDim;

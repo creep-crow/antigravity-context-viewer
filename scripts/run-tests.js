@@ -523,17 +523,59 @@ process.once('SIGTERM', () => {
   process.exit(143);
 });
 
+const SERIAL_PERF_TESTS = new Set([
+  'tests/meter-profile-7tabs-instant-switch.test.js',
+  'tests/meter-theme-cache-perf.test.js',
+  'tests/meter-full-session-panel.test.js',
+  'tests/meter-mode-toggle-instant-switch.test.js',
+  'tests/meter-issue516-long-session-switch-and-gate.test.js',
+  'tests/meter-issue516-all-observers-chat-burst.test.js',
+  'tests/meter-nav-capsule-visibility-and-perf.test.js',
+  'tests/meter-fsp-historical-timeline-and-live-motion.test.js',
+  'tests/rsi-r33-host-settings-perf.test.js'
+]);
+
 let result;
 try {
-  result = spawnSync(
-    process.execPath,
-    ['--test', `--test-concurrency=${testConcurrency}`, ...TEST_FILES, ...extraArgs],
-    {
-      cwd: ROOT_DIR,
-      stdio: 'inherit',
-      env: buildTestChildEnv(process.env, testTempRoot)
-    }
-  );
+  const childEnv = buildTestChildEnv(process.env, testTempRoot);
+  if (testConcurrency > 1 && extraArgs.length === 0) {
+    const parallelFiles = TEST_FILES.filter((f) => !SERIAL_PERF_TESTS.has(f));
+    const serialFiles = TEST_FILES.filter((f) => SERIAL_PERF_TESTS.has(f));
+    const parallelRes = spawnSync(
+      process.execPath,
+      ['--test', `--test-concurrency=${testConcurrency}`, ...parallelFiles],
+      {
+        cwd: ROOT_DIR,
+        stdio: 'inherit',
+        env: childEnv
+      }
+    );
+    const serialRes = spawnSync(
+      process.execPath,
+      ['--test', '--test-concurrency=1', ...serialFiles],
+      {
+        cwd: ROOT_DIR,
+        stdio: 'inherit',
+        env: childEnv
+      }
+    );
+    const parallelExit = typeof parallelRes.status === 'number' ? parallelRes.status : 1;
+    const serialExit = typeof serialRes.status === 'number' ? serialRes.status : 1;
+    result = {
+      error: parallelRes.error || serialRes.error || null,
+      status: parallelExit !== 0 ? parallelExit : serialExit
+    };
+  } else {
+    result = spawnSync(
+      process.execPath,
+      ['--test', `--test-concurrency=${testConcurrency}`, ...TEST_FILES, ...extraArgs],
+      {
+        cwd: ROOT_DIR,
+        stdio: 'inherit',
+        env: childEnv
+      }
+    );
+  }
 } finally {
   cleanupTestTempRoot();
 }

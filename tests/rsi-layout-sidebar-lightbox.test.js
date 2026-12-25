@@ -424,7 +424,14 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
     assert.ok(packA && typeof packA.mountCard01 === 'function');
     assert.ok(packC && typeof packC.mountCard10 === 'function');
 
+    const setCardRect = (el, width, height) => {
+      el._rect = { left: 0, top: 0, width, height, right: width, bottom: height };
+      el.clientWidth = width;
+      el.clientHeight = height;
+    };
+
     const card01El = createMockElement('div', { id: 'fsp-card-overview-kpi' });
+    setCardRect(card01El, 380, 256);
     const h01 = packA.mountCard01(
       card01El,
       { contextUsed: 120000, contextLimit: 512000, requests: [] },
@@ -437,22 +444,29 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
     );
     const inner01 = card01El.children.find((c) => c.classList.contains('fsp-proto-card-01'));
     assert.ok(inner01, '应挂载 fsp-proto-card-01');
-    assert.match(
-      inner01.innerHTML,
-      /--cols:[1236];--rows:[2346]/,
-      '380px 窄宽应输出合法的响应式 KPI 网格列/行变量'
-    );
+    assert.equal(inner01.classList.contains('t-S'), true, '380x256 窄宽应进入 t-S 断点');
+    assert.match(inner01.innerHTML, /--cols:3;--rows:2/, 't-S 断点 6 指标应输出 3 列 2 行');
     assert.match(
       inner01.innerHTML,
       /class="gr fsp-k lay-stack"/,
       'KPI 网格容器应挂载 fsp-k lay-stack'
     );
 
+    setCardRect(card01El, 280, 256);
     h01.resize(280, 256);
-    assert.match(inner01.innerHTML, /--cols:[123];--rows:[2346]/, '280px 极窄应收敛为窄列布局');
+    assert.equal(inner01.classList.contains('t-C'), true, '280x256 极窄必须切换至 t-C 断点');
+    assert.equal(inner01.classList.contains('t-S'), false, '切换至 t-C 后不得残留 t-S');
+    assert.match(inner01.innerHTML, /--cols:3;--rows:2/, 't-C 断点应维持 6 指标 3 列 2 行');
 
-    h01.resize(500, 256);
-    assert.match(inner01.innerHTML, /--cols:[36];--rows:[24]/, '500px 应恢复宽列布局');
+    setCardRect(card01El, 600, 256);
+    h01.resize(600, 256);
+    assert.equal(inner01.classList.contains('t-M'), true, '600x256 宽面板必须切换至 t-M 断点');
+    assert.match(inner01.innerHTML, /--cols:6;--rows:2/, 't-M 断点 12 指标应展开为 6 列 2 行');
+
+    setCardRect(card01El, 400, 300);
+    h01.resize(400, 300);
+    assert.equal(inner01.classList.contains('t-L'), true, '400x300 纵向大卡必须切换至 t-L 断点');
+    assert.match(inner01.innerHTML, /--cols:3;--rows:4/, 't-L 断点 12 指标应收敛为 3 列 4 行');
     h01.destroy?.();
 
     const card10El = createMockElement('div', { id: 'fsp-card-command-audit' });
@@ -468,14 +482,16 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
       }
     );
     const emptyMatches = card10El.innerHTML.match(new RegExp(emptyMsg, 'g')) || [];
-    assert.ok(
-      emptyMatches.length >= 1 && emptyMatches.length <= 2,
-      `空命令提示必须正常渲染且有界，实际出现 ${emptyMatches.length} 次`
+    assert.equal(
+      emptyMatches.length,
+      1,
+      `空命令提示必须只渲染 1 次，实际出现 ${emptyMatches.length} 次`
     );
-    assert.match(
-      card10El.innerHTML,
-      /class="emp-o"|class="none"/,
-      '无命令空态应包含明确空态占位元素'
+    assert.equal(/<thead\b/i.test(card10El.innerHTML), false, '无命令空态不得渲染多余空表头');
+    assert.equal(
+      /data-testid="fsp-cmd-single-empty"/.test(card10El.innerHTML),
+      true,
+      '应渲染单一干净空状态面板'
     );
 
     h10.update({
