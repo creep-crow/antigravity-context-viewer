@@ -2077,15 +2077,12 @@ test('12. Issue #286: 外部同源 Hook 冲突平滑备份接管 (.external.bak)
   const prevStateDir = process.env.AG_METER_STATE_DIR;
   process.env.AG_METER_STATE_DIR = env.stateDir;
   try {
-    for (const [rel, needle] of [
-      ['lib/install.js', 'silent_turn_nudge.py'],
-      ['lib/native-plugin-installer.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['lib/meter-collector.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['scripts/package-release.js', "'rehydrate/silent_turn_nudge.py'"]
-    ]) {
-      const content = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-      assert.equal(content.includes(needle), true, `${rel} 必须包含 ${needle}`);
-    }
+    const { LIVE_RUNTIME_FILES, NATIVE_PLUGIN_FILES, COMMON_FILES } = require(path.join(__dirname, '..', 'lib', 'runtime-manifest.js'));
+    assert.equal(LIVE_RUNTIME_FILES.includes('rehydrate/silent_turn_nudge.py'), true, "runtime-manifest.js LIVE_RUNTIME_FILES 必须包含 'rehydrate/silent_turn_nudge.py'");
+    assert.equal(NATIVE_PLUGIN_FILES.includes('rehydrate/silent_turn_nudge.py'), true, "runtime-manifest.js NATIVE_PLUGIN_FILES 必须包含 'rehydrate/silent_turn_nudge.py'");
+    assert.equal(COMMON_FILES.includes('rehydrate/silent_turn_nudge.py'), true, "runtime-manifest.js COMMON_FILES 必须包含 'rehydrate/silent_turn_nudge.py'");
+    const installContent = fs.readFileSync(path.join(__dirname, '..', 'lib/install.js'), 'utf8');
+    assert.equal(installContent.includes('silent_turn_nudge.py'), true, 'lib/install.js 必须包含 silent_turn_nudge.py');
 
     const hooksDir = path.join(env.configDir, 'hooks');
     const hooksJsonPath = path.join(env.configDir, 'hooks.json');
