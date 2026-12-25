@@ -1,0 +1,734 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { performance } = require('node:perf_hooks');
+
+const {
+  MANIFEST_FILENAME,
+  computeFileSha256Sync,
+  scanDirectoryManifestSync,
+  verifyDirectoryMatchesManifestSync,
+  issueBatchConfirmToken,
+  dispatchSessionBatchAction,
+  getSessionBatchState,
+  verifyBackupIntegrityAsync,
+  batchDeleteSessionsWithBackupAsync,
+  undoBatchTransactionAsync
+} = require('../lib/meter-session-batch');
+
+function createSandbox(t, prefix = 'acv-async-batch-') {
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const stateDir = path.join(rootDir, 'state');
+  const appDataDir = path.join(rootDir, 'appdata');
+  const brainDir = path.join(appDataDir, 'brain');
+  const project1Dir = path.join(rootDir, 'projects', 'alpha');
+  const project2Dir = path.join(rootDir, 'projects', 'beta');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(brainDir, { recursive: true });
+  fs.mkdirSync(project1Dir, { recursive: true });
+  fs.mkdirSync(project2Dir, { recursive: true });
+  t.after(() => {
+    try { fs.rmSync(rootDir, { recursive: true, force: true }); } catch { }
+  });
+  return {
+    rootDir,
+    stateDir,
+    appDataDir,
+    brainDir,
+    project1Dir,
+    project2Dir,
+    opts: { stateDir, appDataDir, enforceSandbox: true }
+  };
+}
+
+function seedSession(sandbox, sessionId, { payloadBytes = 0, label = 'test' } = {}) {
+  const sessionDir = path.join(sandbox.brainDir, sessionId);
+  const logsDir = path.join(sessionDir, '.system_generated', 'logs');
+  const emptySubdir = path.join(sessionDir, 'empty_notes');
+  fs.mkdirSync(logsDir, { recursive: true });
+  fs.mkdirSync(emptySubdir, { recursive: true });
+
+  const wsPath = path.join(sessionDir, 'workspace.json');
+  fs.writeFileSync(
+    wsPath,
+    JSON.stringify({ sessionId, workspaceRoot: sandbox.project1Dir, label }, null, 2) + '\n',
+    'utf8'
+  );
+
+  const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+  if (payloadBytes > 0) {
+    // Deterministic pseudo-random buffer to avoid OS sparse-file shortcuts
+    const chunk = crypto.createHash('sha256').update(`${sessionId}-${label}`).digest();
+    const buf = Buffer.allocUnsafe(payloadBytes);
+    for (let off = 0; off < payloadBytes; off += chunk.length) {
+      chunk.copy(buf, off, 0, Math.min(chunk.length, payloadBytes - off));
+    }
+    fs.writeFileSync(transcriptPath, buf);
+  } else {
+    fs.writeFileSync(transcriptPath, `${JSON.stringify({ role: 'user', content: `hello ${label}` })}\n`, 'utf8');
+  }
+
+  const artifactPath = path.join(sessionDir, 'artifact.bin');
+  fs.writeFileSync(artifactPath, Buffer.from(`artifact-${sessionId}-${label}`, 'utf8'));
+
+  const initialManifest = scanDirectoryManifestSync(sessionDir, fs, { ignoreAtomicTmp: true });
+  return { sessionId, sessionDir, transcriptPath, artifactPath, wsPath, initialManifest };
+}
+
+async function measureEventLoopStall(asyncFn, intervalMs = 10) {
+  let maxStallMs = 0;
+  let ticks = 0;
+  let lastTick = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    const delta = now - lastTick;
+    const stall = Math.max(0, delta - intervalMs);
+    if (stall > maxStallMs) maxStallMs = stall;
+    ticks += 1;
+    lastTick = now;
+  }, intervalMs);
+
+  const start = performance.now();
+  try {
+    const result = await asyncFn();
+    const elapsedMs = performance.now() - start;
+    return { result, maxStallMs, ticks, elapsedMs };
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+function createReadCountingFs(trackedPayloadRoot) {
+  const normalizedRoot = path.resolve(trackedPayloadRoot);
+  let asyncReadOpens = 0;
+  let asyncBytesRead = 0;
+  let syncPayloadOpens = 0;
+
+  const isTrackedDataFile = (filePath) => {
+    if (typeof filePath !== 'string') return false;
+    const resolved = path.resolve(filePath);
+    if (resolved.endsWith(MANIFEST_FILENAME) || resolved.endsWith('.json') || resolved.endsWith('.lock')) {
+      return false;
+    }
+    return resolved.startsWith(normalizedRoot);
+  };
+
+  const spyFs = Object.create(fs);
+  spyFs.openSync = (filePath, flags, mode) => {
+    if (isTrackedDataFile(filePath) && (flags === 'r' || flags === undefined)) {
+      syncPayloadOpens += 1;
+    }
+    return fs.openSync(filePath, flags, mode);
+  };
+  const spyPromises = Object.create(fs.promises);
+  spyPromises.open = async (filePath, flags, mode) => {
+    const fh = await fs.promises.open(filePath, flags, mode);
+    if (isTrackedDataFile(filePath) && (flags === 'r' || flags === undefined)) {
+      asyncReadOpens += 1;
+      const origRead = fh.read.bind(fh);
+      fh.read = async (...args) => {
+        const res = await origRead(...args);
+        if (res && typeof res.bytesRead === 'number') {
+          asyncBytesRead += res.bytesRead;
+        }
+        return res;
+      };
+    }
+    return fh;
+  };
+  Object.defineProperty(spyFs, 'promises', {
+    value: spyPromises,
+    enumerable: true,
+    configurable: true
+  });
+
+  return {
+    spyFs,
+    reset() {
+      asyncReadOpens = 0;
+      asyncBytesRead = 0;
+      syncPayloadOpens = 0;
+    },
+    getStats() {
+      return { asyncReadOpens, asyncBytesRead, syncPayloadOpens };
+    }
+  };
+}
+
+test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms event-loop stall with <=2x read amplification', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-160m-');
+  const SESSION_COUNT = 40;
+  const PAYLOAD_BYTES_PER_SESSION = 4 * 1024 * 1024; // 4 MiB * 40 = 160 MiB
+  const sessions = [];
+  let totalTrackedBytes = 0;
+  let totalTrackedFiles = 0;
+
+  for (let i = 0; i < SESSION_COUNT; i += 1) {
+    const hex = String(i + 1).padStart(12, '0');
+    const sid = `a1000000-0000-4000-8000-${hex}`;
+    const seeded = seedSession(sandbox, sid, {
+      payloadBytes: PAYLOAD_BYTES_PER_SESSION,
+      label: `bench-${i + 1}`
+    });
+    sessions.push(seeded);
+    for (const f of seeded.initialManifest.files) {
+      if (!f.relPath.endsWith('.json')) {
+        totalTrackedBytes += f.size;
+        totalTrackedFiles += 1;
+      }
+    }
+  }
+
+  const sessionIds = sessions.map((s) => s.sessionId);
+  const tracker = createReadCountingFs(sandbox.rootDir);
+  const confirmToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+
+  const delBench = await measureEventLoopStall(() => dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken
+  }, { ...sandbox.opts, fs: tracker.spyFs }));
+
+  assert.equal(delBench.result.ok, true);
+  assert.equal(delBench.result.count, SESSION_COUNT);
+  const delStats = tracker.getStats();
+  const delReadAmp = delStats.asyncBytesRead / totalTrackedBytes;
+  const delOpenAmp = delStats.asyncReadOpens / totalTrackedFiles;
+
+  assert.equal(delStats.syncPayloadOpens, 0, 'async delete must not synchronously open session payload files');
+  assert.ok(
+    delReadAmp <= 2.001,
+    `delete read amplification expected <= 2.00x, got ${delReadAmp.toFixed(3)}x (${delStats.asyncBytesRead}/${totalTrackedBytes})`
+  );
+  assert.ok(
+    delOpenAmp <= 2.001,
+    `delete open amplification expected <= 2.00x, got ${delOpenAmp.toFixed(3)}x (${delStats.asyncReadOpens}/${totalTrackedFiles})`
+  );
+  assert.ok(
+    delBench.maxStallMs < 25,
+    `delete max event-loop stall expected < 25 ms, got ${delBench.maxStallMs.toFixed(2)} ms (elapsed=${delBench.elapsedMs.toFixed(1)} ms)`
+  );
+
+  // Verify manifest schemaVersion & transcriptBrainIndex preserved
+  const manifest = JSON.parse(fs.readFileSync(delBench.result.manifestPath, 'utf8'));
+  assert.equal(manifest.schemaVersion, 1);
+  assert.equal(manifest.sessions.length, SESSION_COUNT);
+  assert.ok(manifest.transcriptBrainIndex[sessionIds[0]]?.transcriptSha256);
+
+  // Verify source directories were deleted
+  assert.equal(fs.existsSync(sessions[0].sessionDir), false);
+  assert.equal(fs.existsSync(sessions[SESSION_COUNT - 1].sessionDir), false);
+
+  // Now benchmark async undo on all 40 sessions (160 MiB)
+  tracker.reset();
+  const undoBench = await measureEventLoopStall(() => dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delBench.result.txId
+  }, { ...sandbox.opts, fs: tracker.spyFs }));
+
+  assert.equal(undoBench.result.ok, true);
+  assert.equal(undoBench.result.count, SESSION_COUNT);
+  const undoStats = tracker.getStats();
+  const undoReadAmp = undoStats.asyncBytesRead / totalTrackedBytes;
+  const undoOpenAmp = undoStats.asyncReadOpens / totalTrackedFiles;
+
+  assert.equal(undoStats.syncPayloadOpens, 0, 'async undo must not synchronously open session payload files');
+  assert.ok(
+    undoReadAmp <= 2.001,
+    `undo read amplification expected <= 2.00x, got ${undoReadAmp.toFixed(3)}x (${undoStats.asyncBytesRead}/${totalTrackedBytes})`
+  );
+  assert.ok(
+    undoOpenAmp <= 2.001,
+    `undo open amplification expected <= 2.00x, got ${undoOpenAmp.toFixed(3)}x (${undoStats.asyncReadOpens}/${totalTrackedFiles})`
+  );
+  assert.ok(
+    undoBench.maxStallMs < 25,
+    `undo max event-loop stall expected < 25 ms, got ${undoBench.maxStallMs.toFixed(2)} ms (elapsed=${undoBench.elapsedMs.toFixed(1)} ms)`
+  );
+
+  // Spot-check byte-for-byte restoration on first, middle, and last sessions
+  for (const idx of [0, 19, 39]) {
+    const s = sessions[idx];
+    verifyDirectoryMatchesManifestSync(s.sessionDir, s.initialManifest, fs);
+  }
+});
+
+test('async integrity guards: staged corruption during after_backup_session and backup corruption before undo abort cleanly', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-corrupt-');
+  const s1 = seedSession(sandbox, 'b1000001-1111-4111-8111-111111111111', { payloadBytes: 256 * 1024, label: 's1' });
+  const s2 = seedSession(sandbox, 'b1000002-2222-4222-8222-222222222222', { payloadBytes: 256 * 1024, label: 's2' });
+
+  // 1. Corrupt staged backup file during after_backup_session -> delete must abort with BACKUP_VERIFY_FAILED_ABORT_DELETE
+  const delToken1 = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId, s2.sessionId] });
+  const corruptedDelete = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds: [s1.sessionId, s2.sessionId],
+    confirmed: true,
+    confirmToken: delToken1
+  }, {
+    ...sandbox.opts,
+    faultHook({ phase, sessionId, destSessionDir }) {
+      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+        const stagedTranscript = path.join(destSessionDir, '.system_generated', 'logs', 'transcript.jsonl');
+        const fd = fs.openSync(stagedTranscript, 'r+');
+        try {
+          fs.writeSync(fd, Buffer.from([0xff, 0xfe, 0xfd, 0xfc]), 0, 4, 0);
+        } finally {
+          fs.closeSync(fd);
+        }
+      }
+    }
+  });
+
+  assert.equal(corruptedDelete.ok, false);
+  assert.equal(corruptedDelete.code, 'BACKUP_VERIFY_FAILED_ABORT_DELETE');
+  assert.match(String(corruptedDelete.error || ''), /SHA-256/i);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+
+  // 2. Delete cleanly, then corrupt backup file before undo -> undo must abort with SHA256_INTEGRITY_MISMATCH
+  const delToken2 = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
+  const cleanDelete = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds: [s1.sessionId],
+    confirmed: true,
+    confirmToken: delToken2
+  }, sandbox.opts);
+  assert.equal(cleanDelete.ok, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false);
+
+  const verifyBefore = await dispatchSessionBatchAction({
+    action: 'verify_backup',
+    txId: cleanDelete.txId
+  }, sandbox.opts);
+  assert.equal(verifyBefore.ok, true);
+  assert.equal(verifyBefore.verifiedFileCount, s1.initialManifest.fileCount);
+
+  const backupTranscript = path.join(cleanDelete.backupDir, 'files', s1.sessionId, '.system_generated', 'logs', 'transcript.jsonl');
+  const fd = fs.openSync(backupTranscript, 'r+');
+  try {
+    fs.writeSync(fd, Buffer.from([0xde, 0xad, 0xbe, 0xef]), 0, 4, 16);
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  const corruptedUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: cleanDelete.txId
+  }, sandbox.opts);
+  assert.equal(corruptedUndo.ok, false);
+  assert.equal(corruptedUndo.code, 'SHA256_INTEGRITY_MISMATCH');
+  assert.equal(fs.existsSync(s1.sessionDir), false, 'target session dir must remain untouched when backup is corrupted');
+});
+
+test('async rollback: before_delete_session fault rolls back previously deleted sessions with verified SHA-256 checksums', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-rollback-');
+  const s1 = seedSession(sandbox, 'c1000001-1111-4111-8111-111111111111', { payloadBytes: 128 * 1024, label: 'rb1' });
+  const s2 = seedSession(sandbox, 'c1000002-2222-4222-8222-222222222222', { payloadBytes: 128 * 1024, label: 'rb2' });
+  const s3 = seedSession(sandbox, 'c1000003-3333-4333-8333-333333333333', { payloadBytes: 128 * 1024, label: 'rb3' });
+
+  const sessionIds = [s1.sessionId, s2.sessionId, s3.sessionId];
+  const token = issueBatchConfirmToken({ action: 'delete', sessionIds });
+
+  const res = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: token
+  }, {
+    ...sandbox.opts,
+    faultHook({ phase, sessionId }) {
+      if (phase === 'before_delete_session' && sessionId === s2.sessionId) {
+        const err = new Error('Simulated EBUSY on second session');
+        err.code = 'EBUSY';
+        throw err;
+      }
+    }
+  });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'EBUSY');
+  assert.equal(res.rolledBack, true);
+  assert.equal(res.failedSessionId, s2.sessionId);
+  assert.deepEqual(res.rolledBackSessionIds, [s1.sessionId]);
+  assert.equal(res.rollbackVerifiedFiles, s1.initialManifest.fileCount);
+
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s3.sessionDir, s3.initialManifest, fs);
+});
+
+test('async fallback: custom sync-only options.fs without fs.promises falls back cleanly to sync path', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-fallback-');
+  const s1 = seedSession(sandbox, 'd1000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'syncfb' });
+
+  // Build a sync-only fs wrapper that explicitly lacks fs.promises
+  const syncOnlyFs = {};
+  for (const key of Object.keys(fs)) {
+    if (key === 'promises') continue;
+    const val = fs[key];
+    syncOnlyFs[key] = typeof val === 'function' ? val.bind(fs) : val;
+  }
+
+  const token = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
+  const delRes = await batchDeleteSessionsWithBackupAsync({
+    sessionIds: [s1.sessionId],
+    confirmed: true,
+    confirmToken: token
+  }, { ...sandbox.opts, fs: syncOnlyFs });
+  assert.equal(delRes.ok, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false);
+
+  const verifyRes = await verifyBackupIntegrityAsync(delRes.txId, { ...sandbox.opts, fs: syncOnlyFs });
+  assert.equal(verifyRes.ok, true);
+  assert.equal(verifyRes.verifiedFileCount, s1.initialManifest.fileCount);
+
+  const undoRes = await undoBatchTransactionAsync(delRes.txId, { ...sandbox.opts, fs: syncOnlyFs });
+  assert.equal(undoRes.ok, true);
+  assert.equal(fs.existsSync(s1.sessionDir), true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  assert.equal(
+    computeFileSha256Sync(s1.transcriptPath).sha256,
+    s1.initialManifest.files.find((f) => f.relPath === '.system_generated/logs/transcript.jsonl').sha256
+  );
+});
+
+test('async undo atomicity: corrupting only second backup leaves all live directories and metadata untouched', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-2nd-corrupt-');
+  const s1 = seedSession(sandbox, 'e1000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'u1' });
+  const s2 = seedSession(sandbox, 'e1000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'u2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  // Seed metadata & tags before delete
+  const pinRes = await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts);
+  assert.equal(pinRes.ok, true);
+  const tagRes = await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['important'] }, sandbox.opts);
+  assert.equal(tagRes.ok, true);
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false);
+  assert.equal(fs.existsSync(s2.sessionDir), false);
+
+  // Corrupt ONLY the second session's backup
+  const backup2Transcript = path.join(delRes.backupDir, 'files', s2.sessionId, '.system_generated', 'logs', 'transcript.jsonl');
+  const fd = fs.openSync(backup2Transcript, 'r+');
+  try {
+    fs.writeSync(fd, Buffer.from([0xba, 0xad, 0xf0, 0x0d]), 0, 4, 8);
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  const undoRes = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, sandbox.opts);
+
+  assert.equal(undoRes.ok, false);
+  assert.equal(undoRes.code, 'SHA256_INTEGRITY_MISMATCH');
+  assert.equal(fs.existsSync(s1.sessionDir), false, 'first session dir must NOT be restored when second backup is corrupted');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 'second session dir must remain absent');
+
+  const leftoverEntries = fs.readdirSync(sandbox.brainDir);
+  assert.deepEqual(leftoverEntries, [], 'no leftover staging or swap directories may remain after aborted undo');
+
+  const state = getSessionBatchState(sandbox.opts);
+  assert.equal(state.sessions[s1.sessionId], undefined);
+  assert.equal(state.sessions[s2.sessionId], undefined);
+  assert.equal(state.userTags[s1.sessionId], undefined);
+  assert.equal(state.userTags[s2.sessionId], undefined);
+  const txRec = state.transactions.find((tx) => tx.txId === delRes.txId);
+  assert.ok(txRec);
+  assert.equal(txRec.undoneAt, null);
+
+  const manifest = JSON.parse(fs.readFileSync(delRes.manifestPath, 'utf8'));
+  assert.equal(manifest.undoneAt || null, null);
+});
+
+test('async undo commit failure: mid-swap rename error rolls back already-placed live directory and keeps metadata unchanged', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-swap-fail-');
+  const s1 = seedSession(sandbox, 'f1000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'sw1' });
+  const s2 = seedSession(sandbox, 'f1000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'sw2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+
+  // Inject EIO when renaming staged s2 into its live directory (after s1 has already been renamed!)
+  const failingFs = Object.create(fs);
+  const failingPromises = Object.create(fs.promises);
+  failingPromises.rename = async (src, dest) => {
+    if (path.resolve(dest) === path.resolve(s2.sessionDir)) {
+      const err = new Error('Simulated rename failure on second session during undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.promises.rename(src, dest);
+  };
+  Object.defineProperty(failingFs, 'promises', { value: failingPromises, enumerable: true, configurable: true });
+
+  const undoRes = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, { ...sandbox.opts, fs: failingFs });
+
+  assert.equal(undoRes.ok, false);
+  assert.equal(undoRes.code, 'EIO');
+  assert.equal(undoRes.rolledBack, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false, 'first session dir must be rolled back after second session rename fails');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 'second session dir must remain absent');
+  assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap directories may remain');
+
+  const state = getSessionBatchState(sandbox.opts);
+  const txRec = state.transactions.find((tx) => tx.txId === delRes.txId);
+  assert.ok(txRec);
+  assert.equal(txRec.undoneAt, null);
+
+  // A subsequent clean undo must still succeed completely
+  const retryUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, sandbox.opts);
+  assert.equal(retryUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+});
+
+test('async undo commit failure: manifest write error rolls back both live directories and metadata together (delete & migrate)', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-meta-fail-');
+  const s1 = seedSession(sandbox, 'f2000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'mf1' });
+  const s2 = seedSession(sandbox, 'f2000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'mf2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  // 1. Test delete -> undo where manifest.json write fails AFTER live dirs & batchMeta/tags were mutated
+  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
+  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['keep-me'] }, sandbox.opts)).ok, true);
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+
+  const manifestFailFs = Object.create(fs);
+  manifestFailFs.renameSync = (src, dest) => {
+    if (path.resolve(dest) === path.resolve(delRes.manifestPath)) {
+      const err = new Error('Simulated manifest write failure during undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.renameSync(src, dest);
+  };
+
+  const failedUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, { ...sandbox.opts, fs: manifestFailFs });
+
+  assert.equal(failedUndo.ok, false);
+  assert.equal(failedUndo.code, 'EIO');
+  assert.equal(failedUndo.rolledBack, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false, 's1 dir must be rolled back when commit fails');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 's2 dir must be rolled back when commit fails');
+  assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap dirs');
+
+  const stateAfterFail = getSessionBatchState(sandbox.opts);
+  assert.equal(stateAfterFail.sessions[s1.sessionId], undefined, 's1 metadata must be rolled back to deleted state');
+  assert.equal(stateAfterFail.sessions[s2.sessionId], undefined, 's2 metadata must be rolled back to deleted state');
+  assert.equal(stateAfterFail.userTags[s1.sessionId], undefined, 's1 tags must be rolled back to deleted state');
+  assert.equal(stateAfterFail.userTags[s2.sessionId], undefined, 's2 tags must be rolled back to deleted state');
+  assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
+
+  // Clean undo succeeds after rollback
+  const cleanUndo = await dispatchSessionBatchAction({ action: 'undo', txId: delRes.txId }, sandbox.opts);
+  assert.equal(cleanUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+
+  // 2. Test migrate (existing live dirs swapped to prevSwapDir) -> undo where manifest.json write fails
+  const migToken = issueBatchConfirmToken({
+    action: 'migrate_project',
+    sessionIds,
+    targetProject: sandbox.project2Dir
+  });
+  const migRes = await dispatchSessionBatchAction({
+    action: 'migrate',
+    sessionIds,
+    targetProject: sandbox.project2Dir,
+    targetProjectName: 'beta',
+    confirmed: true,
+    confirmToken: migToken
+  }, sandbox.opts);
+  assert.equal(migRes.ok, true);
+  const migratedS1Manifest = scanDirectoryManifestSync(s1.sessionDir, fs, { ignoreAtomicTmp: true });
+  const migratedS2Manifest = scanDirectoryManifestSync(s2.sessionDir, fs, { ignoreAtomicTmp: true });
+
+  const migManifestFailFs = Object.create(fs);
+  migManifestFailFs.renameSync = (src, dest) => {
+    if (path.resolve(dest) === path.resolve(migRes.manifestPath)) {
+      const err = new Error('Simulated manifest write failure during migrate undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.renameSync(src, dest);
+  };
+
+  const failedMigUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: migRes.txId
+  }, { ...sandbox.opts, fs: migManifestFailFs });
+
+  assert.equal(failedMigUndo.ok, false);
+  assert.equal(failedMigUndo.code, 'EIO');
+  assert.equal(failedMigUndo.rolledBack, true);
+
+  // Live dirs must be swapped back to their migrated project2Dir state
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, migratedS1Manifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, migratedS2Manifest, fs);
+  const migStateAfterFail = getSessionBatchState(sandbox.opts);
+  assert.equal(migStateAfterFail.workspaceMap[s1.sessionId]?.workspaceRoot, sandbox.project2Dir);
+  assert.equal(migStateAfterFail.workspaceMap[s2.sessionId]?.workspaceRoot, sandbox.project2Dir);
+  assert.equal(migStateAfterFail.transactions.find((tx) => tx.txId === migRes.txId)?.undoneAt, null);
+
+  // Clean undo of migrate now restores original project1Dir files and metadata
+  const cleanMigUndo = await dispatchSessionBatchAction({ action: 'undo', txId: migRes.txId }, sandbox.opts);
+  assert.equal(cleanMigUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+});
+
+test('async pre-delete verification: corrupting first staged backup during second session after_backup_session aborts delete, archive_cleanup, and migrate while retaining both originals', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-cross-session-corrupt-');
+  const s1 = seedSession(sandbox, 'f3000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs1' });
+  const s2 = seedSession(sandbox, 'f3000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  const flipSameLengthBytes = (filePath) => {
+    const beforeSize = fs.statSync(filePath).size;
+    const sample = Buffer.alloc(16);
+    const fd = fs.openSync(filePath, 'r+');
+    try {
+      const bytesRead = fs.readSync(fd, sample, 0, sample.length, 0);
+      assert.ok(bytesRead > 0);
+      for (let i = 0; i < bytesRead; i += 1) {
+        sample[i] ^= 0xff;
+      }
+      fs.writeSync(fd, sample, 0, bytesRead, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    assert.equal(fs.statSync(filePath).size, beforeSize, 'corrupted file must keep exact same byte length');
+  };
+
+  // 1. Batch delete: corrupt first staged backup during second session's after_backup_session hook
+  let firstStagedDirDel = null;
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, {
+    ...sandbox.opts,
+    faultHook({ phase, sessionId, destSessionDir }) {
+      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+        firstStagedDirDel = destSessionDir;
+      } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
+        assert.ok(firstStagedDirDel, 'first staged backup dir must have been captured');
+        flipSameLengthBytes(path.join(firstStagedDirDel, '.system_generated', 'logs', 'transcript.jsonl'));
+      }
+    }
+  });
+
+  assert.equal(delRes.ok, false);
+  assert.equal(delRes.code, 'BACKUP_VERIFY_FAILED_ABORT_DELETE');
+  assert.equal(fs.existsSync(s1.sessionDir), true, 'first original session must survive aborted delete');
+  assert.equal(fs.existsSync(s2.sessionDir), true, 'second original session must survive aborted delete');
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+  const stateAfterDelAbort = getSessionBatchState(sandbox.opts);
+  assert.equal(stateAfterDelAbort.transactions.some((tx) => tx.txId === delRes.txId), false);
+
+  // 2. Archive cleanup: corrupt first staged backup during second session's after_backup_session hook
+  let firstStagedDirArchive = null;
+  const archToken = issueBatchConfirmToken({ action: 'archive_cleanup', sessionIds });
+  const archRes = await dispatchSessionBatchAction({
+    action: 'archive_cleanup',
+    sessionIds,
+    confirmed: true,
+    confirmToken: archToken
+  }, {
+    ...sandbox.opts,
+    faultHook({ phase, sessionId, destSessionDir }) {
+      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+        firstStagedDirArchive = destSessionDir;
+      } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
+        assert.ok(firstStagedDirArchive, 'first staged backup dir must have been captured');
+        flipSameLengthBytes(path.join(firstStagedDirArchive, '.system_generated', 'logs', 'transcript.jsonl'));
+      }
+    }
+  });
+
+  assert.equal(archRes.ok, false);
+  assert.equal(archRes.code, 'BACKUP_VERIFY_FAILED_ABORT_ARCHIVE_CLEANUP');
+  assert.equal(fs.existsSync(s1.sessionDir), true, 'first original session must survive aborted archive_cleanup');
+  assert.equal(fs.existsSync(s2.sessionDir), true, 'second original session must survive aborted archive_cleanup');
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+  const stateAfterArchAbort = getSessionBatchState(sandbox.opts);
+  assert.equal(stateAfterArchAbort.sessions[s1.sessionId]?.archived || false, false);
+  assert.equal(stateAfterArchAbort.sessions[s2.sessionId]?.archived || false, false);
+
+  // 3. Migrate: corrupt first staged backup during second session's after_backup_session hook
+  let firstStagedDirMig = null;
+  const migToken = issueBatchConfirmToken({
+    action: 'migrate_project',
+    sessionIds,
+    targetProject: sandbox.project2Dir
+  });
+  const migRes = await dispatchSessionBatchAction({
+    action: 'migrate',
+    sessionIds,
+    targetProject: sandbox.project2Dir,
+    targetProjectName: 'beta',
+    confirmed: true,
+    confirmToken: migToken
+  }, {
+    ...sandbox.opts,
+    faultHook({ phase, sessionId, destSessionDir }) {
+      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+        firstStagedDirMig = destSessionDir;
+      } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
+        assert.ok(firstStagedDirMig, 'first staged backup dir must have been captured');
+        flipSameLengthBytes(path.join(firstStagedDirMig, '.system_generated', 'logs', 'transcript.jsonl'));
+      }
+    }
+  });
+
+  assert.equal(migRes.ok, false);
+  assert.equal(migRes.code, 'SHA256_INTEGRITY_MISMATCH');
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+});
+
