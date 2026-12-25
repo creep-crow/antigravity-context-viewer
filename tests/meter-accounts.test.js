@@ -9791,3 +9791,148 @@ test('切号锁回归：宿主失败回退与直连刷新期间切号锁激活�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('in-flight OAuth refresh must discard late 200 or 400 invalid_grant after addAccountWithCredential reauthorization', async () => {
+  const emailA = 'reauth-race@example.com';
+  const expiredIso = new Date(Date.now() - 3600000).toISOString();
+  const freshExpiresIso = new Date(Date.now() + 7200000).toISOString();
+
+  for (const scenario of [
+    { name: 'late_200_with_switch_lock', oauthStatus: 200, takeLock: true },
+    { name: 'late_400_invalid_grant_with_switch_lock', oauthStatus: 400, takeLock: true },
+    { name: 'late_200_without_switch_lock', oauthStatus: 200, takeLock: false },
+    { name: 'late_400_invalid_grant_without_switch_lock', oauthStatus: 400, takeLock: false }
+  ]) {
+    const tmpDir = makeTempDir(`acm-oauth-reauth-race-${scenario.name}-`);
+    try {
+      let releaseOAuthFetch = null;
+      let oauthFetchStartedResolve = null;
+      const oauthFetchStarted = new Promise((resolve) => {
+        oauthFetchStartedResolve = resolve;
+      });
+      const oauthFetchGate = new Promise((resolve) => {
+        releaseOAuthFetch = resolve;
+      });
+      let oauthFetchCalls = 0;
+
+      const mgr = accountsMod.createAccountsManager({
+        stateDir: tmpDir,
+        directBackupAccountQuotaQueryEnabled: true,
+        oauthClientId: 'test-oauth-client-id',
+        oauthClientSecret: 'test-oauth-client-secret',
+        fetch: async (url) => {
+          const u = String(url);
+          if (u.includes('oauth2.googleapis.com/token')) {
+            oauthFetchCalls += 1;
+            oauthFetchStartedResolve();
+            await oauthFetchGate;
+            if (scenario.oauthStatus === 200) {
+              return {
+                ok: true,
+                status: 200,
+                text: async () =>
+                  JSON.stringify({
+                    access_token: 'tok-late-stale',
+                    expires_in: 3600
+                  }),
+                headers: { get: () => null }
+              };
+            }
+            return {
+              ok: false,
+              status: 400,
+              text: async () =>
+                JSON.stringify({
+                  error: 'invalid_grant',
+                  error_description: 'Token has been expired or revoked.'
+                }),
+              headers: { get: () => null }
+            };
+          }
+          throw new Error(`Unexpected mock fetch URL in ${scenario.name}: ${u}`);
+        }
+      });
+
+      const switchLockPath = mgr.getPaths().switchLockPath;
+      mgr.addAccountWithCredential({
+        email: emailA,
+        accessToken: 'tok-expired-old',
+        refreshToken: 'ref-old',
+        expiresAt: expiredIso
+      });
+      const stInit = mgr.loadStore();
+      stInit.activeAccountEmail = emailA;
+      mgr.saveStore(stInit);
+
+      const refreshPromise = mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: Date.now(),
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+      });
+
+      await oauthFetchStarted;
+      assert.equal(oauthFetchCalls, 1, `${scenario.name}: OAuth refresh should be in flight`);
+
+      if (scenario.takeLock) {
+        fs.writeFileSync(
+          switchLockPath,
+          JSON.stringify({ pid: process.pid, acquiredAtMs: Date.now() }),
+          'utf8'
+        );
+      }
+
+      const reauthRes = mgr.addAccountWithCredential({
+        email: emailA,
+        accessToken: 'tok-fresh-new',
+        refreshToken: 'ref-fresh-new',
+        expiresAt: freshExpiresIso
+      });
+      assert.equal(reauthRes.ok, true);
+
+      releaseOAuthFetch();
+      const refreshRes = await refreshPromise;
+
+      assert.equal(refreshRes.ok, false);
+      if (scenario.takeLock) {
+        assert.equal(refreshRes.status, 'blocked');
+        assert.equal(refreshRes.reason, 'switch_lock_active');
+      } else {
+        assert.equal(refreshRes.status, 'stale_discarded');
+        assert.equal(refreshRes.reason, 'stale_auth_discarded');
+      }
+
+      const accAfter = mgr.loadStore().accounts[emailA];
+      assert.equal(
+        accAfter.credential.accessToken,
+        'tok-fresh-new',
+        `${scenario.name}: new accessToken must survive unchanged`
+      );
+      assert.equal(
+        accAfter.credential.refreshToken,
+        'ref-fresh-new',
+        `${scenario.name}: new refreshToken must survive unchanged`
+      );
+      assert.equal(
+        accAfter.credential.expiresAt,
+        freshExpiresIso,
+        `${scenario.name}: new expiresAt must survive unchanged`
+      );
+      assert.equal(accAfter.authInvalid, false, `${scenario.name}: authInvalid must remain false`);
+      assert.equal(accAfter.authError, null, `${scenario.name}: authError must remain null`);
+      assert.equal(
+        accAfter.lastQuotaError || null,
+        null,
+        `${scenario.name}: lastQuotaError must remain null`
+      );
+      assert.equal(
+        accAfter.lastQuotaErrorMeta || null,
+        null,
+        `${scenario.name}: lastQuotaErrorMeta must remain null`
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+});

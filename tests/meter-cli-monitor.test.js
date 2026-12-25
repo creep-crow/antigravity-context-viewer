@@ -1422,12 +1422,44 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       // Bounded 64 KiB tail read (R13-03/R13-04): scans tail window without full-file O(N) read
       assert.equal(row1.turnCount, 5);
       assert.equal(row1.stepCount, 0);
-      assert.equal(row1.sessionTotalTokens, 10000);
-      assert.equal(row1.sessionInputTokens, 2000);
-      assert.equal(row1.sessionCacheCreationTokens, 3000);
-      assert.equal(row1.sessionCacheTokens, 4000);
-      assert.equal(row1.sessionOutputTokens, 1000);
+      assert.equal(row1.requestCount, 6);
+      assert.equal(row1.transcriptTruncated, true);
+      assert.equal(row1.sessionTotalIsPartial, true);
+      assert.equal(row1.sessionTotalScope, 'partial_tail');
+      assert.equal(row1.sessionTotalTokens, 60000);
+      assert.equal(row1.sessionInputTokens, 12000);
+      assert.equal(row1.sessionCacheCreationTokens, 18000);
+      assert.equal(row1.sessionCacheTokens, 24000);
+      assert.equal(row1.sessionOutputTokens, 6000);
       assert.equal(row1.contextUsedTokens, 10000);
+      const partialStatusLine = cliMonitor.formatCliStatusLine(row1, { columns: 160 });
+      assert.ok(
+        partialStatusLine.includes('累计 60.0K+ tok(部分)'),
+        `truncated window must label partial total accurately, got: ${partialStatusLine}`
+      );
+      const partialFrame = cliMonitor.renderCliMonitorFrame(scan1);
+      assert.ok(
+        partialFrame.includes('累计: 60.0K+(部分) (6+ 次)'),
+        `monitor frame must label partial total & request count, got: ${partialFrame}`
+      );
+      const unknownTruncatedLine = cliMonitor.formatCliStatusLine(
+        {
+          contextUsedTokens: 10000,
+          contextLimitTokens: 200000,
+          contextPercent: 5,
+          sessionTotalTokens: 0,
+          transcriptTruncated: true,
+          sessionTotalIsPartial: true,
+          sessionTotalScope: 'partial_tail',
+          turnCount: 5,
+          stepCount: 0
+        },
+        { columns: 160 }
+      );
+      assert.ok(
+        unknownTruncatedLine.includes('累计 未知(已截断)'),
+        `truncated window without usage totals must label unknown total, got: ${unknownTruncatedLine}`
+      );
 
       const opensAfterFirst = openCount;
       assert.ok(opensAfterFirst >= 1, 'initial cold scan should open transcript.jsonl');
@@ -1452,7 +1484,9 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       assert.equal(statsAfterSecond.misses, 1);
       assert.equal(row2.turnCount, 5);
       assert.equal(row2.stepCount, 0);
-      assert.equal(row2.sessionTotalTokens, 10000);
+      assert.equal(row2.requestCount, 6);
+      assert.equal(row2.sessionTotalIsPartial, true);
+      assert.equal(row2.sessionTotalTokens, 60000);
       assert.equal(row2.contextUsedTokens, 10000);
 
       const detail1 = cliMonitor.getSessionDetail({
@@ -1511,7 +1545,9 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       assert.ok(cliMonitor.getCliMonitorScanCacheStats().invalidations >= 1);
       assert.equal(row3.turnCount, 6);
       assert.equal(row3.stepCount, 0);
-      assert.equal(row3.sessionTotalTokens, 12000);
+      assert.equal(row3.requestCount, 7);
+      assert.equal(row3.sessionTotalIsPartial, true);
+      assert.equal(row3.sessionTotalTokens, 72000);
       assert.equal(row3.contextUsedTokens, 12000);
 
       const detail2 = cliMonitor.getSessionDetail({
@@ -1724,6 +1760,25 @@ test('18. getSessionDetail 区分累计用量与最新上下文：两轮不等�
     assert.equal(detailTurn1.sessionTotalTokens, 9000);
     assert.equal(detailTurn1.sessionTokenTotals?.totalTokens, 9000);
 
+    const scanTurn1 = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs
+    });
+    const listRow1 = scanTurn1.sessions.find((s) => s.sessionId === sid);
+    assert.ok(listRow1);
+    assert.equal(listRow1.contextUsedTokens, 9000);
+    assert.equal(listRow1.sessionTotalTokens, 9000);
+    assert.equal(listRow1.requestCount, 1);
+    assert.equal(listRow1.sessionTotalIsPartial, false);
+    assert.equal(listRow1.sessionTotalScope, 'full_transcript');
+    const statusLine1 = cliMonitor.formatCliStatusLine(listRow1, { columns: 160 });
+    assert.ok(
+      statusLine1.includes('累计 9.0K tok'),
+      `Turn 1 status line should show 9.0K total, got: ${statusLine1}`
+    );
+
     // Append Turn 2: 1900 input + 100 output = 2000 (smaller than Turn 1)
     fs.appendFileSync(
       tPath,
@@ -1770,6 +1825,41 @@ test('18. getSessionDetail 区分累计用量与最新上下文：两轮不等�
       detailTurn2.sessionTokenTotals?.totalTokens,
       11000,
       'sessionTokenTotals.totalTokens must equal cumulative 11000'
+    );
+
+    const scanTurn2 = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: nowMs + 1000
+    });
+    const listRow2 = scanTurn2.sessions.find((s) => s.sessionId === sid);
+    assert.ok(listRow2);
+    assert.equal(
+      listRow2.contextUsedTokens,
+      2000,
+      'scanCliSessions contextUsedTokens must reflect latest turn (2000)'
+    );
+    assert.equal(
+      listRow2.sessionTotalTokens,
+      11000,
+      'scanCliSessions sessionTotalTokens must match getSessionDetail (11000)'
+    );
+    assert.equal(listRow2.sessionInputTokens, 10800);
+    assert.equal(listRow2.sessionOutputTokens, 200);
+    assert.equal(listRow2.requestCount, 2, 'scanCliSessions requestCount must reflect both turns');
+    assert.equal(listRow2.transcriptTruncated, false);
+    assert.equal(listRow2.sessionTotalIsPartial, false);
+    assert.equal(listRow2.sessionTotalScope, 'full_transcript');
+    const statusLine2 = cliMonitor.formatCliStatusLine(listRow2, { columns: 160 });
+    assert.ok(
+      statusLine2.includes('累计 11.0K tok'),
+      `Turn 2 status line must display 11.0K cumulative total, got: ${statusLine2}`
+    );
+    const frame2 = cliMonitor.renderCliMonitorFrame(scanTurn2);
+    assert.ok(
+      frame2.includes('累计: 11.0K (2 次)'),
+      `monitor frame must display 11.0K total and 2 requests, got: ${frame2}`
     );
   } finally {
     cliMonitor.clearCliMonitorScanCacheForTest();
