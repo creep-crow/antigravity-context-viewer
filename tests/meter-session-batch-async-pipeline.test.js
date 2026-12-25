@@ -22,9 +22,7 @@ const {
   batchDeleteSessionsWithBackupAsync,
   undoBatchTransactionAsync
 } = require('../lib/meter-session-batch');
-const {
-  dispatchSessionTagsAction
-} = require('../lib/meter-session-search-index');
+const { dispatchSessionTagsAction } = require('../lib/meter-session-search-index');
 
 function createSandbox(t, prefix = 'acv-async-batch-') {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -38,7 +36,9 @@ function createSandbox(t, prefix = 'acv-async-batch-') {
   fs.mkdirSync(project1Dir, { recursive: true });
   fs.mkdirSync(project2Dir, { recursive: true });
   t.after(() => {
-    try { fs.rmSync(rootDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(rootDir, { recursive: true, force: true });
+    } catch {}
   });
   return {
     rootDir,
@@ -75,7 +75,11 @@ function seedSession(sandbox, sessionId, { payloadBytes = 0, label = 'test' } = 
     }
     fs.writeFileSync(transcriptPath, buf);
   } else {
-    fs.writeFileSync(transcriptPath, `${JSON.stringify({ role: 'user', content: `hello ${label}` })}\n`, 'utf8');
+    fs.writeFileSync(
+      transcriptPath,
+      `${JSON.stringify({ role: 'user', content: `hello ${label}` })}\n`,
+      'utf8'
+    );
   }
 
   const artifactPath = path.join(sessionDir, 'artifact.bin');
@@ -117,7 +121,11 @@ function createReadCountingFs(trackedPayloadRoot) {
   const isTrackedDataFile = (filePath) => {
     if (typeof filePath !== 'string') return false;
     const resolved = path.resolve(filePath);
-    if (resolved.endsWith(MANIFEST_FILENAME) || resolved.endsWith('.json') || resolved.endsWith('.lock')) {
+    if (
+      resolved.endsWith(MANIFEST_FILENAME) ||
+      resolved.endsWith('.json') ||
+      resolved.endsWith('.lock')
+    ) {
       return false;
     }
     return resolved.startsWith(normalizedRoot);
@@ -193,12 +201,17 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
   const tracker = createReadCountingFs(sandbox.rootDir);
   const confirmToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
 
-  const delBench = await measureEventLoopStall(() => dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken
-  }, { ...sandbox.opts, fs: tracker.spyFs }));
+  const delBench = await measureEventLoopStall(() =>
+    dispatchSessionBatchAction(
+      {
+        action: 'delete',
+        sessionIds,
+        confirmed: true,
+        confirmToken
+      },
+      { ...sandbox.opts, fs: tracker.spyFs }
+    )
+  );
 
   assert.equal(delBench.result.ok, true);
   assert.equal(delBench.result.count, SESSION_COUNT);
@@ -206,7 +219,11 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
   const delReadAmp = delStats.asyncBytesRead / totalTrackedBytes;
   const delOpenAmp = delStats.asyncReadOpens / totalTrackedFiles;
 
-  assert.equal(delStats.syncPayloadOpens, 0, 'async delete must not synchronously open session payload files');
+  assert.equal(
+    delStats.syncPayloadOpens,
+    0,
+    'async delete must not synchronously open session payload files'
+  );
   assert.ok(
     delReadAmp <= 2.001,
     `delete read amplification expected <= 2.00x, got ${delReadAmp.toFixed(3)}x (${delStats.asyncBytesRead}/${totalTrackedBytes})`
@@ -232,10 +249,15 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
 
   // Now benchmark async undo on all 40 sessions (160 MiB)
   tracker.reset();
-  const undoBench = await measureEventLoopStall(() => dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delBench.result.txId
-  }, { ...sandbox.opts, fs: tracker.spyFs }));
+  const undoBench = await measureEventLoopStall(() =>
+    dispatchSessionBatchAction(
+      {
+        action: 'undo',
+        txId: delBench.result.txId
+      },
+      { ...sandbox.opts, fs: tracker.spyFs }
+    )
+  );
 
   assert.equal(undoBench.result.ok, true);
   assert.equal(undoBench.result.count, SESSION_COUNT);
@@ -243,7 +265,11 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
   const undoReadAmp = undoStats.asyncBytesRead / totalTrackedBytes;
   const undoOpenAmp = undoStats.asyncReadOpens / totalTrackedFiles;
 
-  assert.equal(undoStats.syncPayloadOpens, 0, 'async undo must not synchronously open session payload files');
+  assert.equal(
+    undoStats.syncPayloadOpens,
+    0,
+    'async undo must not synchronously open session payload files'
+  );
   assert.ok(
     undoReadAmp <= 2.001,
     `undo read amplification expected <= 2.00x, got ${undoReadAmp.toFixed(3)}x (${undoStats.asyncBytesRead}/${totalTrackedBytes})`
@@ -266,30 +292,47 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
 
 test('async integrity guards: staged corruption during after_backup_session and backup corruption before undo abort cleanly', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-corrupt-');
-  const s1 = seedSession(sandbox, 'b1000001-1111-4111-8111-111111111111', { payloadBytes: 256 * 1024, label: 's1' });
-  const s2 = seedSession(sandbox, 'b1000002-2222-4222-8222-222222222222', { payloadBytes: 256 * 1024, label: 's2' });
+  const s1 = seedSession(sandbox, 'b1000001-1111-4111-8111-111111111111', {
+    payloadBytes: 256 * 1024,
+    label: 's1'
+  });
+  const s2 = seedSession(sandbox, 'b1000002-2222-4222-8222-222222222222', {
+    payloadBytes: 256 * 1024,
+    label: 's2'
+  });
 
   // 1. Corrupt staged backup file during after_backup_session -> delete must abort with BACKUP_VERIFY_FAILED_ABORT_DELETE
-  const delToken1 = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId, s2.sessionId] });
-  const corruptedDelete = await dispatchSessionBatchAction({
+  const delToken1 = issueBatchConfirmToken({
     action: 'delete',
-    sessionIds: [s1.sessionId, s2.sessionId],
-    confirmed: true,
-    confirmToken: delToken1
-  }, {
-    ...sandbox.opts,
-    faultHook({ phase, sessionId, destSessionDir }) {
-      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        const stagedTranscript = path.join(destSessionDir, '.system_generated', 'logs', 'transcript.jsonl');
-        const fd = fs.openSync(stagedTranscript, 'r+');
-        try {
-          fs.writeSync(fd, Buffer.from([0xff, 0xfe, 0xfd, 0xfc]), 0, 4, 0);
-        } finally {
-          fs.closeSync(fd);
+    sessionIds: [s1.sessionId, s2.sessionId]
+  });
+  const corruptedDelete = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [s1.sessionId, s2.sessionId],
+      confirmed: true,
+      confirmToken: delToken1
+    },
+    {
+      ...sandbox.opts,
+      faultHook({ phase, sessionId, destSessionDir }) {
+        if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+          const stagedTranscript = path.join(
+            destSessionDir,
+            '.system_generated',
+            'logs',
+            'transcript.jsonl'
+          );
+          const fd = fs.openSync(stagedTranscript, 'r+');
+          try {
+            fs.writeSync(fd, Buffer.from([0xff, 0xfe, 0xfd, 0xfc]), 0, 4, 0);
+          } finally {
+            fs.closeSync(fd);
+          }
         }
       }
     }
-  });
+  );
 
   assert.equal(corruptedDelete.ok, false);
   assert.equal(corruptedDelete.code, 'BACKUP_VERIFY_FAILED_ABORT_DELETE');
@@ -299,23 +342,36 @@ test('async integrity guards: staged corruption during after_backup_session and 
 
   // 2. Delete cleanly, then corrupt backup file before undo -> undo must abort with SHA256_INTEGRITY_MISMATCH
   const delToken2 = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
-  const cleanDelete = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [s1.sessionId],
-    confirmed: true,
-    confirmToken: delToken2
-  }, sandbox.opts);
+  const cleanDelete = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [s1.sessionId],
+      confirmed: true,
+      confirmToken: delToken2
+    },
+    sandbox.opts
+  );
   assert.equal(cleanDelete.ok, true);
   assert.equal(fs.existsSync(s1.sessionDir), false);
 
-  const verifyBefore = await dispatchSessionBatchAction({
-    action: 'verify_backup',
-    txId: cleanDelete.txId
-  }, sandbox.opts);
+  const verifyBefore = await dispatchSessionBatchAction(
+    {
+      action: 'verify_backup',
+      txId: cleanDelete.txId
+    },
+    sandbox.opts
+  );
   assert.equal(verifyBefore.ok, true);
   assert.equal(verifyBefore.verifiedFileCount, s1.initialManifest.fileCount);
 
-  const backupTranscript = path.join(cleanDelete.backupDir, 'files', s1.sessionId, '.system_generated', 'logs', 'transcript.jsonl');
+  const backupTranscript = path.join(
+    cleanDelete.backupDir,
+    'files',
+    s1.sessionId,
+    '.system_generated',
+    'logs',
+    'transcript.jsonl'
+  );
   const fd = fs.openSync(backupTranscript, 'r+');
   try {
     fs.writeSync(fd, Buffer.from([0xde, 0xad, 0xbe, 0xef]), 0, 4, 16);
@@ -323,39 +379,58 @@ test('async integrity guards: staged corruption during after_backup_session and 
     fs.closeSync(fd);
   }
 
-  const corruptedUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: cleanDelete.txId
-  }, sandbox.opts);
+  const corruptedUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: cleanDelete.txId
+    },
+    sandbox.opts
+  );
   assert.equal(corruptedUndo.ok, false);
   assert.equal(corruptedUndo.code, 'SHA256_INTEGRITY_MISMATCH');
-  assert.equal(fs.existsSync(s1.sessionDir), false, 'target session dir must remain untouched when backup is corrupted');
+  assert.equal(
+    fs.existsSync(s1.sessionDir),
+    false,
+    'target session dir must remain untouched when backup is corrupted'
+  );
 });
 
 test('async rollback: before_delete_session fault rolls back previously deleted sessions with verified SHA-256 checksums', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-rollback-');
-  const s1 = seedSession(sandbox, 'c1000001-1111-4111-8111-111111111111', { payloadBytes: 128 * 1024, label: 'rb1' });
-  const s2 = seedSession(sandbox, 'c1000002-2222-4222-8222-222222222222', { payloadBytes: 128 * 1024, label: 'rb2' });
-  const s3 = seedSession(sandbox, 'c1000003-3333-4333-8333-333333333333', { payloadBytes: 128 * 1024, label: 'rb3' });
+  const s1 = seedSession(sandbox, 'c1000001-1111-4111-8111-111111111111', {
+    payloadBytes: 128 * 1024,
+    label: 'rb1'
+  });
+  const s2 = seedSession(sandbox, 'c1000002-2222-4222-8222-222222222222', {
+    payloadBytes: 128 * 1024,
+    label: 'rb2'
+  });
+  const s3 = seedSession(sandbox, 'c1000003-3333-4333-8333-333333333333', {
+    payloadBytes: 128 * 1024,
+    label: 'rb3'
+  });
 
   const sessionIds = [s1.sessionId, s2.sessionId, s3.sessionId];
   const token = issueBatchConfirmToken({ action: 'delete', sessionIds });
 
-  const res = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken: token
-  }, {
-    ...sandbox.opts,
-    faultHook({ phase, sessionId }) {
-      if (phase === 'before_delete_session' && sessionId === s2.sessionId) {
-        const err = new Error('Simulated EBUSY on second session');
-        err.code = 'EBUSY';
-        throw err;
+  const res = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: token
+    },
+    {
+      ...sandbox.opts,
+      faultHook({ phase, sessionId }) {
+        if (phase === 'before_delete_session' && sessionId === s2.sessionId) {
+          const err = new Error('Simulated EBUSY on second session');
+          err.code = 'EBUSY';
+          throw err;
+        }
       }
     }
-  });
+  );
 
   assert.equal(res.ok, false);
   assert.equal(res.code, 'EBUSY');
@@ -371,7 +446,10 @@ test('async rollback: before_delete_session fault rolls back previously deleted 
 
 test('async fallback: custom sync-only options.fs without fs.promises falls back cleanly to sync path', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-fallback-');
-  const s1 = seedSession(sandbox, 'd1000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'syncfb' });
+  const s1 = seedSession(sandbox, 'd1000001-1111-4111-8111-111111111111', {
+    payloadBytes: 32 * 1024,
+    label: 'syncfb'
+  });
 
   // Build a sync-only fs wrapper that explicitly lacks fs.promises
   const syncOnlyFs = {};
@@ -382,15 +460,21 @@ test('async fallback: custom sync-only options.fs without fs.promises falls back
   }
 
   const token = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
-  const delRes = await batchDeleteSessionsWithBackupAsync({
-    sessionIds: [s1.sessionId],
-    confirmed: true,
-    confirmToken: token
-  }, { ...sandbox.opts, fs: syncOnlyFs });
+  const delRes = await batchDeleteSessionsWithBackupAsync(
+    {
+      sessionIds: [s1.sessionId],
+      confirmed: true,
+      confirmToken: token
+    },
+    { ...sandbox.opts, fs: syncOnlyFs }
+  );
   assert.equal(delRes.ok, true);
   assert.equal(fs.existsSync(s1.sessionDir), false);
 
-  const verifyRes = await verifyBackupIntegrityAsync(delRes.txId, { ...sandbox.opts, fs: syncOnlyFs });
+  const verifyRes = await verifyBackupIntegrityAsync(delRes.txId, {
+    ...sandbox.opts,
+    fs: syncOnlyFs
+  });
   assert.equal(verifyRes.ok, true);
   assert.equal(verifyRes.verifiedFileCount, s1.initialManifest.fileCount);
 
@@ -400,35 +484,55 @@ test('async fallback: custom sync-only options.fs without fs.promises falls back
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   assert.equal(
     computeFileSha256Sync(s1.transcriptPath).sha256,
-    s1.initialManifest.files.find((f) => f.relPath === '.system_generated/logs/transcript.jsonl').sha256
+    s1.initialManifest.files.find((f) => f.relPath === '.system_generated/logs/transcript.jsonl')
+      .sha256
   );
 });
 
 test('async undo atomicity: corrupting only second backup leaves all live directories and metadata untouched', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-undo-2nd-corrupt-');
-  const s1 = seedSession(sandbox, 'e1000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'u1' });
-  const s2 = seedSession(sandbox, 'e1000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'u2' });
+  const s1 = seedSession(sandbox, 'e1000001-1111-4111-8111-111111111111', {
+    payloadBytes: 64 * 1024,
+    label: 'u1'
+  });
+  const s2 = seedSession(sandbox, 'e1000002-2222-4222-8222-222222222222', {
+    payloadBytes: 64 * 1024,
+    label: 'u2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
   // Seed metadata & tags before delete
   const pinRes = await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts);
   assert.equal(pinRes.ok, true);
-  const tagRes = await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['important'] }, sandbox.opts);
+  const tagRes = await dispatchSessionBatchAction(
+    { action: 'update_tags', sessionIds, addTags: ['important'] },
+    sandbox.opts
+  );
   assert.equal(tagRes.ok, true);
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
-  const delRes = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const delRes = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(delRes.ok, true);
   assert.equal(fs.existsSync(s1.sessionDir), false);
   assert.equal(fs.existsSync(s2.sessionDir), false);
 
   // Corrupt ONLY the second session's backup
-  const backup2Transcript = path.join(delRes.backupDir, 'files', s2.sessionId, '.system_generated', 'logs', 'transcript.jsonl');
+  const backup2Transcript = path.join(
+    delRes.backupDir,
+    'files',
+    s2.sessionId,
+    '.system_generated',
+    'logs',
+    'transcript.jsonl'
+  );
   const fd = fs.openSync(backup2Transcript, 'r+');
   try {
     fs.writeSync(fd, Buffer.from([0xba, 0xad, 0xf0, 0x0d]), 0, 4, 8);
@@ -436,18 +540,29 @@ test('async undo atomicity: corrupting only second backup leaves all live direct
     fs.closeSync(fd);
   }
 
-  const undoRes = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    sandbox.opts
+  );
 
   assert.equal(undoRes.ok, false);
   assert.equal(undoRes.code, 'SHA256_INTEGRITY_MISMATCH');
-  assert.equal(fs.existsSync(s1.sessionDir), false, 'first session dir must NOT be restored when second backup is corrupted');
+  assert.equal(
+    fs.existsSync(s1.sessionDir),
+    false,
+    'first session dir must NOT be restored when second backup is corrupted'
+  );
   assert.equal(fs.existsSync(s2.sessionDir), false, 'second session dir must remain absent');
 
   const leftoverEntries = fs.readdirSync(sandbox.brainDir);
-  assert.deepEqual(leftoverEntries, [], 'no leftover staging or swap directories may remain after aborted undo');
+  assert.deepEqual(
+    leftoverEntries,
+    [],
+    'no leftover staging or swap directories may remain after aborted undo'
+  );
 
   const state = getSessionBatchState(sandbox.opts);
   assert.equal(state.sessions[s1.sessionId], undefined);
@@ -464,17 +579,26 @@ test('async undo atomicity: corrupting only second backup leaves all live direct
 
 test('async undo commit failure: mid-swap rename error rolls back already-placed live directory and keeps metadata unchanged', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-undo-swap-fail-');
-  const s1 = seedSession(sandbox, 'f1000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'sw1' });
-  const s2 = seedSession(sandbox, 'f1000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'sw2' });
+  const s1 = seedSession(sandbox, 'f1000001-1111-4111-8111-111111111111', {
+    payloadBytes: 32 * 1024,
+    label: 'sw1'
+  });
+  const s2 = seedSession(sandbox, 'f1000002-2222-4222-8222-222222222222', {
+    payloadBytes: 32 * 1024,
+    label: 'sw2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
-  const delRes = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const delRes = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(delRes.ok, true);
 
   // Inject EIO when renaming staged s2 into its live directory (after s1 has already been renamed!)
@@ -488,19 +612,34 @@ test('async undo commit failure: mid-swap rename error rolls back already-placed
     }
     return fs.promises.rename(src, dest);
   };
-  Object.defineProperty(failingFs, 'promises', { value: failingPromises, enumerable: true, configurable: true });
+  Object.defineProperty(failingFs, 'promises', {
+    value: failingPromises,
+    enumerable: true,
+    configurable: true
+  });
 
-  const undoRes = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, { ...sandbox.opts, fs: failingFs });
+  const undoRes = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    { ...sandbox.opts, fs: failingFs }
+  );
 
   assert.equal(undoRes.ok, false);
   assert.equal(undoRes.code, 'EIO');
   assert.equal(undoRes.rolledBack, true);
-  assert.equal(fs.existsSync(s1.sessionDir), false, 'first session dir must be rolled back after second session rename fails');
+  assert.equal(
+    fs.existsSync(s1.sessionDir),
+    false,
+    'first session dir must be rolled back after second session rename fails'
+  );
   assert.equal(fs.existsSync(s2.sessionDir), false, 'second session dir must remain absent');
-  assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap directories may remain');
+  assert.deepEqual(
+    fs.readdirSync(sandbox.brainDir),
+    [],
+    'no leftover staging or swap directories may remain'
+  );
 
   const state = getSessionBatchState(sandbox.opts);
   const txRec = state.transactions.find((tx) => tx.txId === delRes.txId);
@@ -508,10 +647,13 @@ test('async undo commit failure: mid-swap rename error rolls back already-placed
   assert.equal(txRec.undoneAt, null);
 
   // A subsequent clean undo must still succeed completely
-  const retryUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, sandbox.opts);
+  const retryUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    sandbox.opts
+  );
   assert.equal(retryUndo.ok, true);
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
@@ -519,21 +661,41 @@ test('async undo commit failure: mid-swap rename error rolls back already-placed
 
 test('async undo commit failure: manifest write error rolls back both live directories and metadata together (delete & migrate)', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-undo-meta-fail-');
-  const s1 = seedSession(sandbox, 'f2000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'mf1' });
-  const s2 = seedSession(sandbox, 'f2000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'mf2' });
+  const s1 = seedSession(sandbox, 'f2000001-1111-4111-8111-111111111111', {
+    payloadBytes: 32 * 1024,
+    label: 'mf1'
+  });
+  const s2 = seedSession(sandbox, 'f2000002-2222-4222-8222-222222222222', {
+    payloadBytes: 32 * 1024,
+    label: 'mf2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
   // 1. Test delete -> undo where manifest.json write fails AFTER live dirs & batchMeta/tags were mutated
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['keep-me'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds, addTags: ['keep-me'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
-  const delRes = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const delRes = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(delRes.ok, true);
 
   const manifestFailFs = Object.create(fs);
@@ -546,10 +708,13 @@ test('async undo commit failure: manifest write error rolls back both live direc
     return fs.renameSync(src, dest);
   };
 
-  const failedUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, { ...sandbox.opts, fs: manifestFailFs });
+  const failedUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    { ...sandbox.opts, fs: manifestFailFs }
+  );
 
   assert.equal(failedUndo.ok, false);
   assert.equal(failedUndo.code, 'EIO');
@@ -559,14 +724,33 @@ test('async undo commit failure: manifest write error rolls back both live direc
   assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap dirs');
 
   const stateAfterFail = getSessionBatchState(sandbox.opts);
-  assert.equal(stateAfterFail.sessions[s1.sessionId], undefined, 's1 metadata must be rolled back to deleted state');
-  assert.equal(stateAfterFail.sessions[s2.sessionId], undefined, 's2 metadata must be rolled back to deleted state');
-  assert.equal(stateAfterFail.userTags[s1.sessionId], undefined, 's1 tags must be rolled back to deleted state');
-  assert.equal(stateAfterFail.userTags[s2.sessionId], undefined, 's2 tags must be rolled back to deleted state');
+  assert.equal(
+    stateAfterFail.sessions[s1.sessionId],
+    undefined,
+    's1 metadata must be rolled back to deleted state'
+  );
+  assert.equal(
+    stateAfterFail.sessions[s2.sessionId],
+    undefined,
+    's2 metadata must be rolled back to deleted state'
+  );
+  assert.equal(
+    stateAfterFail.userTags[s1.sessionId],
+    undefined,
+    's1 tags must be rolled back to deleted state'
+  );
+  assert.equal(
+    stateAfterFail.userTags[s2.sessionId],
+    undefined,
+    's2 tags must be rolled back to deleted state'
+  );
   assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
 
   // Clean undo succeeds after rollback
-  const cleanUndo = await dispatchSessionBatchAction({ action: 'undo', txId: delRes.txId }, sandbox.opts);
+  const cleanUndo = await dispatchSessionBatchAction(
+    { action: 'undo', txId: delRes.txId },
+    sandbox.opts
+  );
   assert.equal(cleanUndo.ok, true);
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
@@ -577,17 +761,24 @@ test('async undo commit failure: manifest write error rolls back both live direc
     sessionIds,
     targetProject: sandbox.project2Dir
   });
-  const migRes = await dispatchSessionBatchAction({
-    action: 'migrate',
-    sessionIds,
-    targetProject: sandbox.project2Dir,
-    targetProjectName: 'beta',
-    confirmed: true,
-    confirmToken: migToken
-  }, sandbox.opts);
+  const migRes = await dispatchSessionBatchAction(
+    {
+      action: 'migrate',
+      sessionIds,
+      targetProject: sandbox.project2Dir,
+      targetProjectName: 'beta',
+      confirmed: true,
+      confirmToken: migToken
+    },
+    sandbox.opts
+  );
   assert.equal(migRes.ok, true);
-  const migratedS1Manifest = scanDirectoryManifestSync(s1.sessionDir, fs, { ignoreAtomicTmp: true });
-  const migratedS2Manifest = scanDirectoryManifestSync(s2.sessionDir, fs, { ignoreAtomicTmp: true });
+  const migratedS1Manifest = scanDirectoryManifestSync(s1.sessionDir, fs, {
+    ignoreAtomicTmp: true
+  });
+  const migratedS2Manifest = scanDirectoryManifestSync(s2.sessionDir, fs, {
+    ignoreAtomicTmp: true
+  });
 
   const migManifestFailFs = Object.create(fs);
   migManifestFailFs.renameSync = (src, dest) => {
@@ -599,10 +790,13 @@ test('async undo commit failure: manifest write error rolls back both live direc
     return fs.renameSync(src, dest);
   };
 
-  const failedMigUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: migRes.txId
-  }, { ...sandbox.opts, fs: migManifestFailFs });
+  const failedMigUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: migRes.txId
+    },
+    { ...sandbox.opts, fs: migManifestFailFs }
+  );
 
   assert.equal(failedMigUndo.ok, false);
   assert.equal(failedMigUndo.code, 'EIO');
@@ -614,10 +808,16 @@ test('async undo commit failure: manifest write error rolls back both live direc
   const migStateAfterFail = getSessionBatchState(sandbox.opts);
   assert.equal(migStateAfterFail.workspaceMap[s1.sessionId]?.workspaceRoot, sandbox.project2Dir);
   assert.equal(migStateAfterFail.workspaceMap[s2.sessionId]?.workspaceRoot, sandbox.project2Dir);
-  assert.equal(migStateAfterFail.transactions.find((tx) => tx.txId === migRes.txId)?.undoneAt, null);
+  assert.equal(
+    migStateAfterFail.transactions.find((tx) => tx.txId === migRes.txId)?.undoneAt,
+    null
+  );
 
   // Clean undo of migrate now restores original project1Dir files and metadata
-  const cleanMigUndo = await dispatchSessionBatchAction({ action: 'undo', txId: migRes.txId }, sandbox.opts);
+  const cleanMigUndo = await dispatchSessionBatchAction(
+    { action: 'undo', txId: migRes.txId },
+    sandbox.opts
+  );
   assert.equal(cleanMigUndo.ok, true);
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
@@ -637,87 +837,141 @@ function flipSameLengthBytes(filePath) {
   } finally {
     fs.closeSync(fd);
   }
-  assert.equal(fs.statSync(filePath).size, beforeSize, 'corrupted file must keep exact same byte length');
+  assert.equal(
+    fs.statSync(filePath).size,
+    beforeSize,
+    'corrupted file must keep exact same byte length'
+  );
 }
 
 test('async pre-delete verification (delete): corrupting first staged backup during second session after_backup_session aborts delete while retaining both originals', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-cross-session-delete-');
-  const s1 = seedSession(sandbox, 'f3000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs-del-1' });
-  const s2 = seedSession(sandbox, 'f3000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs-del-2' });
+  const s1 = seedSession(sandbox, 'f3000001-1111-4111-8111-111111111111', {
+    payloadBytes: 64 * 1024,
+    label: 'cs-del-1'
+  });
+  const s2 = seedSession(sandbox, 'f3000002-2222-4222-8222-222222222222', {
+    payloadBytes: 64 * 1024,
+    label: 'cs-del-2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
   let firstStagedDir = null;
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
-  const delRes = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken: delToken
-  }, {
-    ...sandbox.opts,
-    faultHook({ phase, sessionId, destSessionDir }) {
-      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        firstStagedDir = destSessionDir;
-      } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
-        assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
-        flipSameLengthBytes(path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl'));
+  const delRes = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: delToken
+    },
+    {
+      ...sandbox.opts,
+      faultHook({ phase, sessionId, destSessionDir }) {
+        if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+          firstStagedDir = destSessionDir;
+        } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
+          assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
+          flipSameLengthBytes(
+            path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl')
+          );
+        }
       }
     }
-  });
+  );
 
   assert.equal(delRes.ok, false);
   assert.equal(delRes.code, 'BACKUP_VERIFY_FAILED_ABORT_DELETE');
   assert.match(String(delRes.error || ''), /SHA-256/i);
-  assert.equal(fs.existsSync(s1.sessionDir), true, 'first original session must survive aborted delete');
-  assert.equal(fs.existsSync(s2.sessionDir), true, 'second original session must survive aborted delete');
+  assert.equal(
+    fs.existsSync(s1.sessionDir),
+    true,
+    'first original session must survive aborted delete'
+  );
+  assert.equal(
+    fs.existsSync(s2.sessionDir),
+    true,
+    'second original session must survive aborted delete'
+  );
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
   const stateAfterDelAbort = getSessionBatchState(sandbox.opts);
-  assert.equal(stateAfterDelAbort.transactions.some((tx) => tx.txId === delRes.txId), false);
+  assert.equal(
+    stateAfterDelAbort.transactions.some((tx) => tx.txId === delRes.txId),
+    false
+  );
 });
 
 test('async pre-delete verification (archive_cleanup): corrupting first staged backup during second session after_backup_session aborts archive_cleanup while retaining both originals', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-cross-session-archive-');
-  const s1 = seedSession(sandbox, 'f4000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs-arch-1' });
-  const s2 = seedSession(sandbox, 'f4000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs-arch-2' });
+  const s1 = seedSession(sandbox, 'f4000001-1111-4111-8111-111111111111', {
+    payloadBytes: 64 * 1024,
+    label: 'cs-arch-1'
+  });
+  const s2 = seedSession(sandbox, 'f4000002-2222-4222-8222-222222222222', {
+    payloadBytes: 64 * 1024,
+    label: 'cs-arch-2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
   let firstStagedDir = null;
   const archToken = issueBatchConfirmToken({ action: 'archive_cleanup', sessionIds });
-  const archRes = await dispatchSessionBatchAction({
-    action: 'archive_cleanup',
-    sessionIds,
-    confirmed: true,
-    confirmToken: archToken
-  }, {
-    ...sandbox.opts,
-    faultHook({ phase, sessionId, destSessionDir }) {
-      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        firstStagedDir = destSessionDir;
-      } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
-        assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
-        flipSameLengthBytes(path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl'));
+  const archRes = await dispatchSessionBatchAction(
+    {
+      action: 'archive_cleanup',
+      sessionIds,
+      confirmed: true,
+      confirmToken: archToken
+    },
+    {
+      ...sandbox.opts,
+      faultHook({ phase, sessionId, destSessionDir }) {
+        if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+          firstStagedDir = destSessionDir;
+        } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
+          assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
+          flipSameLengthBytes(
+            path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl')
+          );
+        }
       }
     }
-  });
+  );
 
   assert.equal(archRes.ok, false);
   assert.equal(archRes.code, 'BACKUP_VERIFY_FAILED_ABORT_ARCHIVE_CLEANUP');
   assert.match(String(archRes.error || ''), /SHA-256/i);
-  assert.equal(fs.existsSync(s1.sessionDir), true, 'first original session must survive aborted archive_cleanup');
-  assert.equal(fs.existsSync(s2.sessionDir), true, 'second original session must survive aborted archive_cleanup');
+  assert.equal(
+    fs.existsSync(s1.sessionDir),
+    true,
+    'first original session must survive aborted archive_cleanup'
+  );
+  assert.equal(
+    fs.existsSync(s2.sessionDir),
+    true,
+    'second original session must survive aborted archive_cleanup'
+  );
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
   const stateAfterArchAbort = getSessionBatchState(sandbox.opts);
   assert.equal(stateAfterArchAbort.sessions[s1.sessionId]?.archived || false, false);
   assert.equal(stateAfterArchAbort.sessions[s2.sessionId]?.archived || false, false);
-  assert.equal(stateAfterArchAbort.transactions.some((tx) => tx.txId === archRes.txId), false);
+  assert.equal(
+    stateAfterArchAbort.transactions.some((tx) => tx.txId === archRes.txId),
+    false
+  );
 });
 
 test('async pre-delete verification (migrate): corrupting first staged backup during second session after_backup_session aborts migrate while retaining both originals', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-cross-session-migrate-');
-  const s1 = seedSession(sandbox, 'f5000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'cs-mig-1' });
-  const s2 = seedSession(sandbox, 'f5000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'cs-mig-2' });
+  const s1 = seedSession(sandbox, 'f5000001-1111-4111-8111-111111111111', {
+    payloadBytes: 64 * 1024,
+    label: 'cs-mig-1'
+  });
+  const s2 = seedSession(sandbox, 'f5000002-2222-4222-8222-222222222222', {
+    payloadBytes: 64 * 1024,
+    label: 'cs-mig-2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
   let firstStagedDir = null;
@@ -726,24 +980,29 @@ test('async pre-delete verification (migrate): corrupting first staged backup du
     sessionIds,
     targetProject: sandbox.project2Dir
   });
-  const migRes = await dispatchSessionBatchAction({
-    action: 'migrate',
-    sessionIds,
-    targetProject: sandbox.project2Dir,
-    targetProjectName: 'beta',
-    confirmed: true,
-    confirmToken: migToken
-  }, {
-    ...sandbox.opts,
-    faultHook({ phase, sessionId, destSessionDir }) {
-      if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
-        firstStagedDir = destSessionDir;
-      } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
-        assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
-        flipSameLengthBytes(path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl'));
+  const migRes = await dispatchSessionBatchAction(
+    {
+      action: 'migrate',
+      sessionIds,
+      targetProject: sandbox.project2Dir,
+      targetProjectName: 'beta',
+      confirmed: true,
+      confirmToken: migToken
+    },
+    {
+      ...sandbox.opts,
+      faultHook({ phase, sessionId, destSessionDir }) {
+        if (phase === 'after_backup_session' && sessionId === s1.sessionId) {
+          firstStagedDir = destSessionDir;
+        } else if (phase === 'after_backup_session' && sessionId === s2.sessionId) {
+          assert.ok(firstStagedDir, 'first staged backup dir must have been captured');
+          flipSameLengthBytes(
+            path.join(firstStagedDir, '.system_generated', 'logs', 'transcript.jsonl')
+          );
+        }
       }
     }
-  });
+  );
 
   assert.equal(migRes.ok, false);
   assert.equal(migRes.code, 'SHA256_INTEGRITY_MISMATCH');
@@ -753,12 +1012,29 @@ test('async pre-delete verification (migrate): corrupting first staged backup du
 
 test('async zero-sync-fs guard: delete and undo with metadata/tags/manifest perform zero synchronous fs calls', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-zero-sync-fs-');
-  const s1 = seedSession(sandbox, 'f6000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'zs1' });
-  const s2 = seedSession(sandbox, 'f6000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'zs2' });
+  const s1 = seedSession(sandbox, 'f6000001-1111-4111-8111-111111111111', {
+    payloadBytes: 64 * 1024,
+    label: 'zs1'
+  });
+  const s2 = seedSession(sandbox, 'f6000002-2222-4222-8222-222222222222', {
+    payloadBytes: 64 * 1024,
+    label: 'zs2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['zero-sync'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds, addTags: ['zero-sync'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const trackedMethods = [
     'existsSync',
@@ -795,22 +1071,36 @@ test('async zero-sync-fs guard: delete and undo with metadata/tags/manifest perf
   try {
     const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
     resetCounts();
-    const delRes = await dispatchSessionBatchAction({
-      action: 'delete',
-      sessionIds,
-      confirmed: true,
-      confirmToken: delToken
-    }, sandbox.opts);
+    const delRes = await dispatchSessionBatchAction(
+      {
+        action: 'delete',
+        sessionIds,
+        confirmed: true,
+        confirmToken: delToken
+      },
+      sandbox.opts
+    );
     assert.equal(delRes.ok, true);
-    assert.deepEqual(counts, {}, `async delete must make 0 synchronous fs calls, got ${JSON.stringify(counts)}`);
+    assert.deepEqual(
+      counts,
+      {},
+      `async delete must make 0 synchronous fs calls, got ${JSON.stringify(counts)}`
+    );
 
     resetCounts();
-    const undoRes = await dispatchSessionBatchAction({
-      action: 'undo',
-      txId: delRes.txId
-    }, sandbox.opts);
+    const undoRes = await dispatchSessionBatchAction(
+      {
+        action: 'undo',
+        txId: delRes.txId
+      },
+      sandbox.opts
+    );
     assert.equal(undoRes.ok, true);
-    assert.deepEqual(counts, {}, `async undo must make 0 synchronous fs calls, got ${JSON.stringify(counts)}`);
+    assert.deepEqual(
+      counts,
+      {},
+      `async undo must make 0 synchronous fs calls, got ${JSON.stringify(counts)}`
+    );
   } finally {
     for (const name of trackedMethods) {
       fs[name] = originals[name];
@@ -829,20 +1119,40 @@ test('async zero-sync-fs guard: delete and undo with metadata/tags/manifest perf
 
 test('async undo commit failure (promises.rename): async manifest write error rolls back both live directories and metadata together', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-undo-async-manifest-fail-');
-  const s1 = seedSession(sandbox, 'f7000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'amf1' });
-  const s2 = seedSession(sandbox, 'f7000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'amf2' });
+  const s1 = seedSession(sandbox, 'f7000001-1111-4111-8111-111111111111', {
+    payloadBytes: 32 * 1024,
+    label: 'amf1'
+  });
+  const s2 = seedSession(sandbox, 'f7000002-2222-4222-8222-222222222222', {
+    payloadBytes: 32 * 1024,
+    label: 'amf2'
+  });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['async-rb'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds, addTags: ['async-rb'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
-  const delRes = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds,
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const delRes = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(delRes.ok, true);
 
   const asyncManifestFailFs = Object.create(fs);
@@ -861,16 +1171,27 @@ test('async undo commit failure (promises.rename): async manifest write error ro
     configurable: true
   });
 
-  const failedUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, { ...sandbox.opts, fs: asyncManifestFailFs });
+  const failedUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    { ...sandbox.opts, fs: asyncManifestFailFs }
+  );
 
   assert.equal(failedUndo.ok, false);
   assert.equal(failedUndo.code, 'EIO');
   assert.equal(failedUndo.rolledBack, true);
-  assert.equal(fs.existsSync(s1.sessionDir), false, 's1 dir must be rolled back on async manifest write failure');
-  assert.equal(fs.existsSync(s2.sessionDir), false, 's2 dir must be rolled back on async manifest write failure');
+  assert.equal(
+    fs.existsSync(s1.sessionDir),
+    false,
+    's1 dir must be rolled back on async manifest write failure'
+  );
+  assert.equal(
+    fs.existsSync(s2.sessionDir),
+    false,
+    's2 dir must be rolled back on async manifest write failure'
+  );
   assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap dirs');
 
   const stateAfterFail = getSessionBatchState(sandbox.opts);
@@ -878,7 +1199,10 @@ test('async undo commit failure (promises.rename): async manifest write error ro
   assert.equal(stateAfterFail.userTags[s1.sessionId], undefined);
   assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
 
-  const retryUndo = await dispatchSessionBatchAction({ action: 'undo', txId: delRes.txId }, sandbox.opts);
+  const retryUndo = await dispatchSessionBatchAction(
+    { action: 'undo', txId: delRes.txId },
+    sandbox.opts
+  );
   assert.equal(retryUndo.ok, true);
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
@@ -886,19 +1210,41 @@ test('async undo commit failure (promises.rename): async manifest write error ro
 
 test('concurrent batch delete + dispatchSessionTagsAction on shared stateDir coordinate asynchronously without stalling the event loop', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-concurrent-tags-');
-  const sA = seedSession(sandbox, 'f8000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'concA' });
-  const sB = seedSession(sandbox, 'f8000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'concB' });
+  const sA = seedSession(sandbox, 'f8000001-1111-4111-8111-111111111111', {
+    payloadBytes: 32 * 1024,
+    label: 'concA'
+  });
+  const sB = seedSession(sandbox, 'f8000002-2222-4222-8222-222222222222', {
+    payloadBytes: 32 * 1024,
+    label: 'concB'
+  });
 
-  assert.equal((await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    addTags: ['tag-a']
-  }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sB.sessionId],
-    addTags: ['tag-b']
-  }, sandbox.opts)).ok, true);
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sA.sessionId],
+          addTags: ['tag-a']
+        },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sB.sessionId],
+          addTags: ['tag-b']
+        },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const tagsFilePath = path.resolve(path.join(sandbox.stateDir, USER_TAGS_FILENAME));
   const tagsLockPath = `${tagsFilePath}.lock`;
@@ -908,7 +1254,11 @@ test('concurrent batch delete + dispatchSessionTagsAction on shared stateDir coo
   const coordFs = Object.create(fs);
   const coordPromises = Object.create(fs.promises);
   coordPromises.readFile = async (targetPath, ...args) => {
-    if (!scheduled && path.resolve(String(targetPath)) === tagsFilePath && fs.existsSync(tagsLockPath)) {
+    if (
+      !scheduled &&
+      path.resolve(String(targetPath)) === tagsFilePath &&
+      fs.existsSync(tagsLockPath)
+    ) {
       scheduled = true;
       tagActionPromise = new Promise((resolve, reject) => {
         setImmediate(() => {
@@ -930,20 +1280,34 @@ test('concurrent batch delete + dispatchSessionTagsAction on shared stateDir coo
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sA.sessionId] });
   const measured = await measureEventLoopStall(async () => {
-    const delRes = await dispatchSessionBatchAction({
-      action: 'delete',
-      sessionIds: [sA.sessionId],
-      confirmed: true,
-      confirmToken: delToken
-    }, { ...sandbox.opts, fs: coordFs });
-    assert.ok(tagActionPromise, 'concurrent dispatchSessionTagsAction must be scheduled during locked read');
+    const delRes = await dispatchSessionBatchAction(
+      {
+        action: 'delete',
+        sessionIds: [sA.sessionId],
+        confirmed: true,
+        confirmToken: delToken
+      },
+      { ...sandbox.opts, fs: coordFs }
+    );
+    assert.ok(
+      tagActionPromise,
+      'concurrent dispatchSessionTagsAction must be scheduled during locked read'
+    );
     const tagRes = await tagActionPromise;
     return { delRes, tagRes };
   });
 
   assert.equal(scheduled, true);
-  assert.equal(measured.result.delRes.ok, true, `batch delete failed: ${JSON.stringify(measured.result.delRes)}`);
-  assert.equal(measured.result.tagRes.ok, true, `concurrent tag add failed: ${JSON.stringify(measured.result.tagRes)}`);
+  assert.equal(
+    measured.result.delRes.ok,
+    true,
+    `batch delete failed: ${JSON.stringify(measured.result.delRes)}`
+  );
+  assert.equal(
+    measured.result.tagRes.ok,
+    true,
+    `concurrent tag add failed: ${JSON.stringify(measured.result.tagRes)}`
+  );
   assert.deepEqual(measured.result.tagRes.tags, ['tag-b', 'kept']);
   assert.ok(
     measured.maxStallMs < 25,
@@ -963,7 +1327,11 @@ function createOneShotLockedReadEioFs(targetFilePath, { requireLock = true } = {
   const customFs = Object.create(fs);
   const customPromises = Object.create(fs.promises);
   customPromises.readFile = async (p, ...args) => {
-    if (!injected && path.resolve(String(p)) === resolvedTarget && (!requireLock || fs.existsSync(lockPath))) {
+    if (
+      !injected &&
+      path.resolve(String(p)) === resolvedTarget &&
+      (!requireLock || fs.existsSync(lockPath))
+    ) {
       injected = true;
       const err = new Error(`Simulated one-shot EIO reading ${path.basename(resolvedTarget)}`);
       err.code = 'EIO';
@@ -984,23 +1352,56 @@ function createOneShotLockedReadEioFs(targetFilePath, { requireLock = true } = {
 
 test('failed locked read (EIO) on user tags during delete preserves B tags, rolls back A, and recovers on retry', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-tags-delete-');
-  const sA = seedSession(sandbox, 'f9000001-1111-4111-8111-111111111111', { payloadBytes: 16 * 1024, label: 'eioA' });
-  const sB = seedSession(sandbox, 'f9000002-2222-4222-8222-222222222222', { payloadBytes: 16 * 1024, label: 'eioB' });
+  const sA = seedSession(sandbox, 'f9000001-1111-4111-8111-111111111111', {
+    payloadBytes: 16 * 1024,
+    label: 'eioA'
+  });
+  const sB = seedSession(sandbox, 'f9000002-2222-4222-8222-222222222222', {
+    payloadBytes: 16 * 1024,
+    label: 'eioB'
+  });
 
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const tagsFilePath = path.join(sandbox.stateDir, USER_TAGS_FILENAME);
   const fault = createOneShotLockedReadEioFs(tagsFilePath, { requireLock: true });
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sA.sessionId] });
 
-  const failedDel = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, { ...sandbox.opts, fs: fault.fs });
+  const failedDel = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    { ...sandbox.opts, fs: fault.fs }
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedDel.ok, false);
@@ -1015,15 +1416,21 @@ test('failed locked read (EIO) on user tags during delete preserves B tags, roll
   assert.deepEqual(stateAfterFail.userTags[sA.sessionId], ['tag-a']);
   assert.deepEqual(stateAfterFail.userTags[sB.sessionId], ['tag-b']);
 
-  const retryDel = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const retryDel = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(retryDel.ok, true);
 
-  const undoRes = await dispatchSessionBatchAction({ action: 'undo', txId: retryDel.txId }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    { action: 'undo', txId: retryDel.txId },
+    sandbox.opts
+  );
   assert.equal(undoRes.ok, true);
   verifyDirectoryMatchesManifestSync(sA.sessionDir, sA.initialManifest, fs);
   const stateAfterUndo = getSessionBatchState(sandbox.opts);
@@ -1035,23 +1442,56 @@ test('failed locked read (EIO) on user tags during delete preserves B tags, roll
 
 test('failed locked read (EIO) on batch metadata during delete preserves B pin, rolls back A files & tags, and recovers on retry', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-meta-delete-');
-  const sA = seedSession(sandbox, 'fa000001-1111-4111-8111-111111111111', { payloadBytes: 16 * 1024, label: 'metaA' });
-  const sB = seedSession(sandbox, 'fa000002-2222-4222-8222-222222222222', { payloadBytes: 16 * 1024, label: 'metaB' });
+  const sA = seedSession(sandbox, 'fa000001-1111-4111-8111-111111111111', {
+    payloadBytes: 16 * 1024,
+    label: 'metaA'
+  });
+  const sB = seedSession(sandbox, 'fa000002-2222-4222-8222-222222222222', {
+    payloadBytes: 16 * 1024,
+    label: 'metaB'
+  });
 
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const metaFilePath = path.join(sandbox.stateDir, BATCH_META_FILENAME);
   const fault = createOneShotLockedReadEioFs(metaFilePath, { requireLock: true });
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sA.sessionId] });
 
-  const failedDel = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, { ...sandbox.opts, fs: fault.fs });
+  const failedDel = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    { ...sandbox.opts, fs: fault.fs }
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedDel.ok, false);
@@ -1065,15 +1505,21 @@ test('failed locked read (EIO) on batch metadata during delete preserves B pin, 
   assert.deepEqual(stateAfterFail.userTags[sA.sessionId], ['tag-a']);
   assert.deepEqual(stateAfterFail.userTags[sB.sessionId], ['tag-b']);
 
-  const retryDel = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const retryDel = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(retryDel.ok, true);
 
-  const undoRes = await dispatchSessionBatchAction({ action: 'undo', txId: retryDel.txId }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    { action: 'undo', txId: retryDel.txId },
+    sandbox.opts
+  );
   assert.equal(undoRes.ok, true);
   verifyDirectoryMatchesManifestSync(sA.sessionDir, sA.initialManifest, fs);
   const stateAfterUndo = getSessionBatchState(sandbox.opts);
@@ -1085,38 +1531,77 @@ test('failed locked read (EIO) on batch metadata during delete preserves B pin, 
 
 test('failed pre-backup metadata read (EIO) aborts delete without committing an incomplete snapshot and preserves A metadata on retry+undo', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-prebackup-');
-  const sA = seedSession(sandbox, 'fb000001-1111-4111-8111-111111111111', { payloadBytes: 16 * 1024, label: 'preA' });
-  const sB = seedSession(sandbox, 'fb000002-2222-4222-8222-222222222222', { payloadBytes: 16 * 1024, label: 'preB' });
+  const sA = seedSession(sandbox, 'fb000001-1111-4111-8111-111111111111', {
+    payloadBytes: 16 * 1024,
+    label: 'preA'
+  });
+  const sB = seedSession(sandbox, 'fb000002-2222-4222-8222-222222222222', {
+    payloadBytes: 16 * 1024,
+    label: 'preB'
+  });
 
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const metaFilePath = path.join(sandbox.stateDir, BATCH_META_FILENAME);
   const fault = createOneShotLockedReadEioFs(metaFilePath, { requireLock: false });
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sA.sessionId] });
 
-  const failedDel = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, { ...sandbox.opts, fs: fault.fs });
+  const failedDel = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    { ...sandbox.opts, fs: fault.fs }
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedDel.ok, false);
   assert.equal(failedDel.code, 'EIO');
   verifyDirectoryMatchesManifestSync(sA.sessionDir, sA.initialManifest, fs);
 
-  const retryDel = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const retryDel = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(retryDel.ok, true);
 
-  const undoRes = await dispatchSessionBatchAction({ action: 'undo', txId: retryDel.txId }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    { action: 'undo', txId: retryDel.txId },
+    sandbox.opts
+  );
   assert.equal(undoRes.ok, true);
   verifyDirectoryMatchesManifestSync(sA.sessionDir, sA.initialManifest, fs);
   const stateAfterUndo = getSessionBatchState(sandbox.opts);
@@ -1128,45 +1613,88 @@ test('failed pre-backup metadata read (EIO) aborts delete without committing an 
 
 test('failed locked read (EIO) on user tags during undo preserves B tags, rolls back A, and recovers on retry', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-tags-undo-');
-  const sA = seedSession(sandbox, 'fc000001-1111-4111-8111-111111111111', { payloadBytes: 16 * 1024, label: 'undoEioA' });
-  const sB = seedSession(sandbox, 'fc000002-2222-4222-8222-222222222222', { payloadBytes: 16 * 1024, label: 'undoEioB' });
+  const sA = seedSession(sandbox, 'fc000001-1111-4111-8111-111111111111', {
+    payloadBytes: 16 * 1024,
+    label: 'undoEioA'
+  });
+  const sB = seedSession(sandbox, 'fc000002-2222-4222-8222-222222222222', {
+    payloadBytes: 16 * 1024,
+    label: 'undoEioB'
+  });
 
-  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] }, sandbox.opts)).ok, true);
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'pin', sessionIds: [sA.sessionId, sB.sessionId] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sA.sessionId], addTags: ['tag-a'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        { action: 'update_tags', sessionIds: [sB.sessionId], addTags: ['tag-b'] },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [sA.sessionId] });
-  const delRes = await dispatchSessionBatchAction({
-    action: 'delete',
-    sessionIds: [sA.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const delRes = await dispatchSessionBatchAction(
+    {
+      action: 'delete',
+      sessionIds: [sA.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
   assert.equal(delRes.ok, true);
 
   const tagsFilePath = path.join(sandbox.stateDir, USER_TAGS_FILENAME);
   const fault = createOneShotLockedReadEioFs(tagsFilePath, { requireLock: true });
 
-  const failedUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, { ...sandbox.opts, fs: fault.fs });
+  const failedUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    { ...sandbox.opts, fs: fault.fs }
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedUndo.ok, false);
   assert.equal(failedUndo.code, 'EIO');
   assert.equal(failedUndo.rolledBack, true);
-  assert.equal(fs.existsSync(sA.sessionDir), false, 'sA dir must be rolled back on failed undo locked read');
+  assert.equal(
+    fs.existsSync(sA.sessionDir),
+    false,
+    'sA dir must be rolled back on failed undo locked read'
+  );
 
   const stateAfterFail = getSessionBatchState(sandbox.opts);
   assert.equal(stateAfterFail.sessions[sB.sessionId]?.pinned, true);
   assert.deepEqual(stateAfterFail.userTags[sB.sessionId], ['tag-b']);
   assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
 
-  const retryUndo = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: delRes.txId
-  }, sandbox.opts);
+  const retryUndo = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: delRes.txId
+    },
+    sandbox.opts
+  );
   assert.equal(retryUndo.ok, true);
   verifyDirectoryMatchesManifestSync(sA.sessionDir, sA.initialManifest, fs);
   const stateAfterRetry = getSessionBatchState(sandbox.opts);
@@ -1178,26 +1706,35 @@ test('failed locked read (EIO) on user tags during undo preserves B tags, rolls 
 
 test('batchUpdateTagsAsync replace: failed locked meta read (EIO) restores affected tags, keeps tx count unchanged, and recovers on retry + undo', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-tags-replace-');
-  const sA = seedSession(sandbox, 'fd000001-1111-4111-8111-111111111111', { payloadBytes: 8 * 1024, label: 'tagRepA' });
+  const sA = seedSession(sandbox, 'fd000001-1111-4111-8111-111111111111', {
+    payloadBytes: 8 * 1024,
+    label: 'tagRepA'
+  });
 
-  const seedRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'replace',
-    tags: ['original']
-  }, sandbox.opts);
+  const seedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'replace',
+      tags: ['original']
+    },
+    sandbox.opts
+  );
   assert.equal(seedRes.ok, true);
   assert.equal(getSessionBatchState(sandbox.opts).transactions.length, 1);
 
   const metaFilePath = path.join(sandbox.stateDir, BATCH_META_FILENAME);
   const fault = createOneShotLockedReadEioFs(metaFilePath, { requireLock: true });
 
-  const failedRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'replace',
-    tags: ['replacement']
-  }, { ...sandbox.opts, fs: fault.fs });
+  const failedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'replace',
+      tags: ['replacement']
+    },
+    { ...sandbox.opts, fs: fault.fs }
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedRes.ok, false);
@@ -1210,22 +1747,28 @@ test('batchUpdateTagsAsync replace: failed locked meta read (EIO) restores affec
   assert.deepEqual(stateAfterFail.sessions[sA.sessionId]?.tags, ['original']);
   assert.equal(stateAfterFail.transactions.length, 1);
 
-  const retryRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'replace',
-    tags: ['replacement']
-  }, sandbox.opts);
+  const retryRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'replace',
+      tags: ['replacement']
+    },
+    sandbox.opts
+  );
   assert.equal(retryRes.ok, true);
   const stateAfterRetry = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateAfterRetry.userTags[sA.sessionId], ['replacement']);
   assert.deepEqual(stateAfterRetry.sessions[sA.sessionId]?.tags, ['replacement']);
   assert.equal(stateAfterRetry.transactions.length, 2);
 
-  const undoRes = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: retryRes.txId
-  }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: retryRes.txId
+    },
+    sandbox.opts
+  );
   assert.equal(undoRes.ok, true);
   const stateAfterUndo = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateAfterUndo.userTags[sA.sessionId], ['original']);
@@ -1234,26 +1777,35 @@ test('batchUpdateTagsAsync replace: failed locked meta read (EIO) restores affec
 
 test('batchUpdateTagsAsync additive: failed locked meta read (EIO) restores affected tags, keeps tx count unchanged, and recovers on retry + undo', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-tags-add-');
-  const sA = seedSession(sandbox, 'fd000002-1111-4111-8111-111111111111', { payloadBytes: 8 * 1024, label: 'tagAddA' });
+  const sA = seedSession(sandbox, 'fd000002-1111-4111-8111-111111111111', {
+    payloadBytes: 8 * 1024,
+    label: 'tagAddA'
+  });
 
-  const seedRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'replace',
-    tags: ['original']
-  }, sandbox.opts);
+  const seedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'replace',
+      tags: ['original']
+    },
+    sandbox.opts
+  );
   assert.equal(seedRes.ok, true);
   assert.equal(getSessionBatchState(sandbox.opts).transactions.length, 1);
 
   const metaFilePath = path.join(sandbox.stateDir, BATCH_META_FILENAME);
   const fault = createOneShotLockedReadEioFs(metaFilePath, { requireLock: true });
 
-  const failedRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'add',
-    tags: ['extra']
-  }, { ...sandbox.opts, fs: fault.fs });
+  const failedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['extra']
+    },
+    { ...sandbox.opts, fs: fault.fs }
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedRes.ok, false);
@@ -1265,22 +1817,28 @@ test('batchUpdateTagsAsync additive: failed locked meta read (EIO) restores affe
   assert.deepEqual(stateAfterFail.sessions[sA.sessionId]?.tags, ['original']);
   assert.equal(stateAfterFail.transactions.length, 1);
 
-  const retryRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'add',
-    tags: ['extra']
-  }, sandbox.opts);
+  const retryRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['extra']
+    },
+    sandbox.opts
+  );
   assert.equal(retryRes.ok, true);
   const stateAfterRetry = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateAfterRetry.userTags[sA.sessionId], ['original', 'extra']);
   assert.deepEqual(stateAfterRetry.sessions[sA.sessionId]?.tags, ['original', 'extra']);
   assert.equal(stateAfterRetry.transactions.length, 2);
 
-  const undoRes = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: retryRes.txId
-  }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: retryRes.txId
+    },
+    sandbox.opts
+  );
   assert.equal(undoRes.ok, true);
   const stateAfterUndo = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateAfterUndo.userTags[sA.sessionId], ['original']);
@@ -1289,55 +1847,91 @@ test('batchUpdateTagsAsync additive: failed locked meta read (EIO) restores affe
 
 test('batchUpdateTagsAsync rollback preserves independent edits to both unrelated and same sessions', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-eio-tags-indep-');
-  const sA = seedSession(sandbox, 'fe000001-1111-4111-8111-111111111111', { payloadBytes: 8 * 1024, label: 'indA' });
-  const sB = seedSession(sandbox, 'fe000002-2222-4222-8222-222222222222', { payloadBytes: 8 * 1024, label: 'indB' });
-  const sC = seedSession(sandbox, 'fe000003-3333-4333-8333-333333333333', { payloadBytes: 8 * 1024, label: 'indC' });
+  const sA = seedSession(sandbox, 'fe000001-1111-4111-8111-111111111111', {
+    payloadBytes: 8 * 1024,
+    label: 'indA'
+  });
+  const sB = seedSession(sandbox, 'fe000002-2222-4222-8222-222222222222', {
+    payloadBytes: 8 * 1024,
+    label: 'indB'
+  });
+  const sC = seedSession(sandbox, 'fe000003-3333-4333-8333-333333333333', {
+    payloadBytes: 8 * 1024,
+    label: 'indC'
+  });
 
-  assert.equal((await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'replace',
-    tags: ['original-a']
-  }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sB.sessionId],
-    mode: 'replace',
-    tags: ['original-b']
-  }, sandbox.opts)).ok, true);
-  assert.equal((await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sC.sessionId],
-    mode: 'replace',
-    tags: ['original-c']
-  }, sandbox.opts)).ok, true);
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sA.sessionId],
+          mode: 'replace',
+          tags: ['original-a']
+        },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sB.sessionId],
+          mode: 'replace',
+          tags: ['original-b']
+        },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
+  assert.equal(
+    (
+      await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sC.sessionId],
+          mode: 'replace',
+          tags: ['original-c']
+        },
+        sandbox.opts
+      )
+    ).ok,
+    true
+  );
 
   const metaFilePath = path.join(sandbox.stateDir, BATCH_META_FILENAME);
   const fault = createOneShotLockedReadEioFs(metaFilePath, { requireLock: true });
 
-  const failedRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId, sC.sessionId],
-    mode: 'replace',
-    tags: ['replacement']
-  }, {
-    ...sandbox.opts,
-    fs: fault.fs,
-    faultHook: async ({ phase }) => {
-      if (phase === 'before_commit_meta') {
-        const resB = await dispatchSessionTagsAction(
-          { action: 'add', sessionId: sB.sessionId, tag: 'independent-b' },
-          { stateDir: sandbox.stateDir, autoIndex: false }
-        );
-        assert.equal(resB.ok, true);
-        const resC = await dispatchSessionTagsAction(
-          { action: 'add', sessionId: sC.sessionId, tag: 'independent-c' },
-          { stateDir: sandbox.stateDir, autoIndex: false }
-        );
-        assert.equal(resC.ok, true);
+  const failedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId, sC.sessionId],
+      mode: 'replace',
+      tags: ['replacement']
+    },
+    {
+      ...sandbox.opts,
+      fs: fault.fs,
+      faultHook: async ({ phase }) => {
+        if (phase === 'before_commit_meta') {
+          const resB = await dispatchSessionTagsAction(
+            { action: 'add', sessionId: sB.sessionId, tag: 'independent-b' },
+            { stateDir: sandbox.stateDir, autoIndex: false }
+          );
+          assert.equal(resB.ok, true);
+          const resC = await dispatchSessionTagsAction(
+            { action: 'add', sessionId: sC.sessionId, tag: 'independent-c' },
+            { stateDir: sandbox.stateDir, autoIndex: false }
+          );
+          assert.equal(resC.ok, true);
+        }
       }
     }
-  });
+  );
 
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedRes.ok, false);
@@ -1356,14 +1950,20 @@ test('batchUpdateTagsAsync rollback preserves independent edits to both unrelate
 
 test('intentional clear via dispatchSessionTagsAction is preserved across subsequent batch update_tags', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-clear-preserve-');
-  const sA = seedSession(sandbox, 'ff000001-1111-4111-8111-111111111111', { payloadBytes: 8 * 1024, label: 'clrA' });
+  const sA = seedSession(sandbox, 'ff000001-1111-4111-8111-111111111111', {
+    payloadBytes: 8 * 1024,
+    label: 'clrA'
+  });
 
-  const seedRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'add',
-    tags: ['seed']
-  }, sandbox.opts);
+  const seedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['seed']
+    },
+    sandbox.opts
+  );
   assert.equal(seedRes.ok, true);
   assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['seed']);
   assert.deepEqual(getSessionBatchState(sandbox.opts).sessions[sA.sessionId]?.tags, ['seed']);
@@ -1375,12 +1975,15 @@ test('intentional clear via dispatchSessionTagsAction is preserved across subseq
   assert.equal(clearRes.ok, true);
   assert.equal(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], undefined);
 
-  const addRes = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'add',
-    tags: ['other']
-  }, sandbox.opts);
+  const addRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['other']
+    },
+    sandbox.opts
+  );
   assert.equal(addRes.ok, true);
   assert.deepEqual(addRes.tagsBySession[sA.sessionId], ['other']);
 
@@ -1389,19 +1992,25 @@ test('intentional clear via dispatchSessionTagsAction is preserved across subseq
   assert.deepEqual(stateAfterAdd.sessions[sA.sessionId]?.tags, ['other']);
 
   // Undo restores the cleared state in userTags and subsequent batch add still does not resurrect 'seed'
-  const undoRes = await dispatchSessionBatchAction({
-    action: 'undo',
-    txId: addRes.txId
-  }, sandbox.opts);
+  const undoRes = await dispatchSessionBatchAction(
+    {
+      action: 'undo',
+      txId: addRes.txId
+    },
+    sandbox.opts
+  );
   assert.equal(undoRes.ok, true);
   assert.equal(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], undefined);
 
-  const addAfterUndo = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'add',
-    tags: ['third']
-  }, sandbox.opts);
+  const addAfterUndo = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['third']
+    },
+    sandbox.opts
+  );
   assert.equal(addAfterUndo.ok, true);
   assert.deepEqual(addAfterUndo.tagsBySession[sA.sessionId], ['third']);
   assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['third']);
@@ -1414,16 +2023,16 @@ test('intentional clear via dispatchSessionTagsAction is preserved across subseq
   assert.equal(removeLastRes.ok, true);
   assert.equal(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], undefined);
 
-  const addAfterRemove = await dispatchSessionBatchAction({
-    action: 'update_tags',
-    sessionIds: [sA.sessionId],
-    mode: 'add',
-    tags: ['fourth']
-  }, sandbox.opts);
+  const addAfterRemove = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['fourth']
+    },
+    sandbox.opts
+  );
   assert.equal(addAfterRemove.ok, true);
   assert.deepEqual(addAfterRemove.tagsBySession[sA.sessionId], ['fourth']);
   assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['fourth']);
 });
-
-
-
