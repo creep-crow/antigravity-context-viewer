@@ -5712,7 +5712,14 @@
       }
       const syncPreindexScope = COMPOSER + ',' + QUEUED_MSG
         + ',[data-testid="input-attachment"],[data-testid="chat-composer-attachment"],.composer-attachment';
-      const syncPreindexTestIds = new Set(['input-attachment', 'chat-composer-attachment', 'agent-input-box']);
+      const syncPreindexTestIds = new Set([
+        'input-attachment',
+        'chat-composer-attachment',
+        'agent-input-box',
+        'composer',
+        'chat-input',
+        'chat-composer-attachments'
+      ]);
       observer = new MutationObserver(records => {
         if (typeof document !== 'undefined' && document.hidden) {
           deferredHiddenScan = true;

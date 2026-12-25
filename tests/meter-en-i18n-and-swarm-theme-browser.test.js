@@ -9,11 +9,23 @@ const { pathToFileURL } = require('node:url');
 
 const OFFICIAL_SWARM_CSS_PATH = path.join(
   os.homedir(),
-  '.gemini', 'antigravity', 'builtin', 'plugins', 'swarm', 'sidecars', 'swarm_board', 'styles.css'
+  '.gemini',
+  'antigravity',
+  'builtin',
+  'plugins',
+  'swarm',
+  'sidecars',
+  'swarm_board',
+  'styles.css'
 );
 const OFFICIAL_SIDECAR_PRELOAD_PATH = path.join(
   os.homedir(),
-  '.gemini', 'antigravity', 'lib', 'node_modules', 'sidecar_sdk', 'preload.js'
+  '.gemini',
+  'antigravity',
+  'lib',
+  'node_modules',
+  'sidecar_sdk',
+  'preload.js'
 );
 
 function sleep(ms) {
@@ -56,22 +68,22 @@ function buildI18nAcceptanceHtml(verifyMod, { width, height }) {
   const extraExact = {
     'Context Details': '上下文详情',
     'Last 7 Days': '最近 7 天',
-    'Refresh': '刷新',
-    'Output': '输出',
-    'More': '更多',
-    'Today': '今天',
-    'Daily': '每天',
-    'Duration': '持续时间',
-    'Turn': '回合',
-    'Chat': '聊天',
+    Refresh: '刷新',
+    Output: '输出',
+    More: '更多',
+    Today: '今天',
+    Daily: '每天',
+    Duration: '持续时间',
+    Turn: '回合',
+    Chat: '聊天',
     'Plugin Info': '插件提示',
-    'Version': '版本信息',
+    Version: '版本信息',
     'Model Budget': '模型额度',
-    'Budget': '额度',
+    Budget: '额度',
     'Open Settings': '打开设置',
     'Usage Profile': '个人用量主页',
-    'Trace': '追踪',
-    'Context': '上下文'
+    Trace: '追踪',
+    Context: '上下文'
   };
   const mergedDict = {
     ...rawDict,
@@ -352,17 +364,20 @@ function createSwarmSidecarServer() {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url || '/', 'http://127.0.0.1');
     if (u.pathname === '/styles.css') {
-      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Connection': 'close' });
+      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', Connection: 'close' });
       res.end(swarmCss);
       return;
     }
     if (u.pathname === '/preload.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Connection': 'close' });
+      res.writeHead(200, {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        Connection: 'close'
+      });
       res.end(preloadJs);
       return;
     }
     const isBoard = u.pathname === '/swarm-board';
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Connection': 'close' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
     res.end(`<!doctype html>
 <html>
 <head>
@@ -386,10 +401,13 @@ function createSwarmSidecarServer() {
         port: addr.port,
         emptyUrl: `http://127.0.0.1:${addr.port}/swarm-empty`,
         boardUrl: `http://127.0.0.1:${addr.port}/swarm-board`,
-        close: () => new Promise((r) => {
-          try { server.closeAllConnections?.(); } catch { }
-          server.close(() => r());
-        })
+        close: () =>
+          new Promise((r) => {
+            try {
+              server.closeAllConnections?.();
+            } catch {}
+            server.close(() => r());
+          })
       });
     });
   });
@@ -532,35 +550,45 @@ async function readSwarmFrameThemeState(cdp) {
   })()`);
 }
 
-test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 English 零中英混排且保留用户中文与工具名', { timeout: 120000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href);
-  const shotDir = process.env.AG_ACCEPTANCE_SCREENSHOT_DIR || '';
-  const customHtml = buildI18nAcceptanceHtml(verifyMod, { width: 1440, height: 920 });
-  const session = await verifyMod.launchReworkBrowserSession({ width: 1440, height: 920, customHtml });
-  const { cdp } = session;
+test(
+  '第四项真 Chromium 验收：宿主开启中文汉化时插件切 English 零中英混排且保留用户中文与工具名',
+  { timeout: 120000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const shotDir = process.env.AG_ACCEPTANCE_SCREENSHOT_DIR || '';
+    const customHtml = buildI18nAcceptanceHtml(verifyMod, { width: 1440, height: 920 });
+    const session = await verifyMod.launchReworkBrowserSession({
+      width: 1440,
+      height: 920,
+      customHtml
+    });
+    const { cdp } = session;
 
-  const allowedUserChinese = [
-    '修复生产环境支付超时故障',
-    '排查本地缓存索引损坏问题',
-    '新增刷新验证：核对缓存命中率',
-    '桌面效率项目',
-    '支付结算中心',
-    '请帮我检查',
-    '的日志',
-    '已核对完支付超时根因并补充重试日志',
-    '第一轮排查开始',
-    '已整理出详细定位结论',
-    '确认会话内四视角切换与数据绑定',
-    '简', '繁'
-  ];
+    const allowedUserChinese = [
+      '修复生产环境支付超时故障',
+      '排查本地缓存索引损坏问题',
+      '新增刷新验证：核对缓存命中率',
+      '桌面效率项目',
+      '支付结算中心',
+      '请帮我检查',
+      '的日志',
+      '已核对完支付超时根因并补充重试日志',
+      '第一轮排查开始',
+      '已整理出详细定位结论',
+      '确认会话内四视角切换与数据绑定',
+      '简',
+      '繁'
+    ];
 
-  const report = { shots: {}, checks: {} };
+    const report = { shots: {}, checks: {} };
 
-  try {
-    await verifyMod.seedRichSessionForStage4(cdp);
-    await sleep(350);
+    try {
+      await verifyMod.seedRichSessionForStage4(cdp);
+      await sleep(350);
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       const h = window.__AGContextMeter;
       if (!h) return;
       const now = Date.now();
@@ -615,14 +643,14 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
         ]
       });
     })()`);
-    await sleep(250);
+      await sleep(250);
 
-    await verifyMod.openDetailedContextFullpage(cdp);
-    await sleep(450);
+      await verifyMod.openDetailedContextFullpage(cdp);
+      await sleep(450);
 
-    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
-    const expectedLangs = PANEL_LANGUAGES.map((l) => l.code);
-    const picker = await cdp.evaluate(`(async () => {
+      const { PANEL_LANGUAGES } = require('../scripts/check-locales');
+      const expectedLangs = PANEL_LANGUAGES.map((l) => l.code);
+      const picker = await cdp.evaluate(`(async () => {
       const tick = (ms = 60) => new Promise(r => setTimeout(r, ms));
       const pill = document.getElementById('host-account-pill');
       pill.click();
@@ -721,34 +749,46 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
         selected: window.__AGContextMeter.getPanelLanguage()
       };
     })()`);
-    assert.equal(picker.hasLegacyModal, false, '应严格在卡片内展开 3D 滚屏而非弹出旧模态窗口');
-    assert.equal(picker.sameCardBounds, true, '打开语言滚屏前后 #ag-sa-popover 卡片宽高必须保持丝毫不变');
-    assert.equal(picker.overlayFillsCard, true, '.sa-language-wheel-overlay 必须以 inset:0 100% 贴合填满原卡片');
-    assert.deepEqual(picker.langs, expectedLangs);
-    assert.equal(picker.current, 'zh-CN');
-    assert.ok(picker.byCode.includes('ja'));
-    assert.deepEqual(picker.byNative, ['ja']);
-    assert.deepEqual(picker.byEnglish, ['ja']);
-    assert.equal(picker.selectedJa, 'ja');
-    assert.equal(picker.persistedJa, 'ja');
-    assert.equal(picker.wheelRetractedAfterJa, true, '选中 ja 后语言滚屏应丝滑收回');
-    assert.equal(picker.popoverKeptOpenAfterJa, true, '选中 ja 收回滚屏后应恢复展示快捷切号卡片');
-    assert.equal(picker.langFlagAfterJa, 'JP', '收回后底部语言行应刷新为日本圆形国旗');
-    assert.equal(picker.currentAfterJa, 'ja');
-    assert.equal(picker.popDirAfterAr, 'rtl', '选中 ar 收回后快捷切号卡片应同步 RTL 方向');
-    assert.equal(picker.wheelRetractedAfterAr, true, '选中 ar 后滚屏应丝滑收回');
-    assert.equal(picker.arDir, 'rtl');
-    assert.equal(picker.matches, 1);
-    assert.equal(picker.enSubText, 'United States · en-US', 'en 副标应显示 United States · en-US 而非重复 English');
-    assert.equal(picker.wheelRetractedAfterEn, true, '选中 en 后语言滚屏应丝滑收回');
-    assert.equal(picker.popoverKeptOpenAfterEn, true, '选中 en 收回滚屏后应保持展示快捷切号卡片');
-    assert.equal(picker.selected, 'en');
-    await sleep(450);
+      assert.equal(picker.hasLegacyModal, false, '应严格在卡片内展开 3D 滚屏而非弹出旧模态窗口');
+      assert.equal(
+        picker.sameCardBounds,
+        true,
+        '打开语言滚屏前后 #ag-sa-popover 卡片宽高必须保持丝毫不变'
+      );
+      assert.equal(
+        picker.overlayFillsCard,
+        true,
+        '.sa-language-wheel-overlay 必须以 inset:0 100% 贴合填满原卡片'
+      );
+      assert.deepEqual(picker.langs, expectedLangs);
+      assert.equal(picker.current, 'zh-CN');
+      assert.ok(picker.byCode.includes('ja'));
+      assert.deepEqual(picker.byNative, ['ja']);
+      assert.deepEqual(picker.byEnglish, ['ja']);
+      assert.equal(picker.selectedJa, 'ja');
+      assert.equal(picker.persistedJa, 'ja');
+      assert.equal(picker.wheelRetractedAfterJa, true, '选中 ja 后语言滚屏应丝滑收回');
+      assert.equal(picker.popoverKeptOpenAfterJa, true, '选中 ja 收回滚屏后应恢复展示快捷切号卡片');
+      assert.equal(picker.langFlagAfterJa, 'JP', '收回后底部语言行应刷新为日本圆形国旗');
+      assert.equal(picker.currentAfterJa, 'ja');
+      assert.equal(picker.popDirAfterAr, 'rtl', '选中 ar 收回后快捷切号卡片应同步 RTL 方向');
+      assert.equal(picker.wheelRetractedAfterAr, true, '选中 ar 后滚屏应丝滑收回');
+      assert.equal(picker.arDir, 'rtl');
+      assert.equal(picker.matches, 1);
+      assert.equal(
+        picker.enSubText,
+        'United States · en-US',
+        'en 副标应显示 United States · en-US 而非重复 English'
+      );
+      assert.equal(picker.wheelRetractedAfterEn, true, '选中 en 后语言滚屏应丝滑收回');
+      assert.equal(picker.popoverKeptOpenAfterEn, true, '选中 en 收回滚屏后应保持展示快捷切号卡片');
+      assert.equal(picker.selected, 'en');
+      await sleep(450);
 
-    await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-    await sleep(250);
+      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
+      await sleep(250);
 
-    const insightsAudit = await cdp.evaluate(`(() => {
+      const insightsAudit = await cdp.evaluate(`(() => {
       const sidebarBtn = document.getElementById('ag-sidebar-insights-btn') || document.querySelector('[data-ag-sidebar-insights="true"]');
       const page = document.getElementById('ag-context-insights-page');
       const accTrigger = page?.querySelector('[data-ag-themed-select="account"], .ag-ci-filter-select');
@@ -768,27 +808,47 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
       };
     })()`);
 
-    assert.equal(insightsAudit.pageVisible, true, '详细上下文全页应保持打开');
-    assert.equal(insightsAudit.sidebarLabel, 'Context Summary', '左侧入口在 English 下应为 Context Summary');
-    assert.ok(insightsAudit.text.includes('修复生产环境支付超时故障'), '中文会话标题应保持原样');
-    assert.ok(insightsAudit.text.includes('桌面效率项目'), '中文项目名应保持原样');
-    const leakedInsights = extractUnexpectedChinese(
-      [insightsAudit.text, insightsAudit.menuText, ...insightsAudit.tipTexts, ...insightsAudit.titleAttrs].join('\n'),
-      allowedUserChinese
-    );
-    assert.deepEqual(leakedInsights, [], `详细上下文页切 English 后不应出现非用户中文残留: ${leakedInsights.join(', ')}`);
-    report.checks.detailedContextOpenedThenSwitched = { sidebarLabel: insightsAudit.sidebarLabel, leakedChinese: leakedInsights };
-    report.shots.detailedContext = await saveScreenshotIfConfigured(cdp, shotDir, 'en-01-detailed-context-opened-then-switched.png');
+      assert.equal(insightsAudit.pageVisible, true, '详细上下文全页应保持打开');
+      assert.equal(
+        insightsAudit.sidebarLabel,
+        'Context Summary',
+        '左侧入口在 English 下应为 Context Summary'
+      );
+      assert.ok(insightsAudit.text.includes('修复生产环境支付超时故障'), '中文会话标题应保持原样');
+      assert.ok(insightsAudit.text.includes('桌面效率项目'), '中文项目名应保持原样');
+      const leakedInsights = extractUnexpectedChinese(
+        [
+          insightsAudit.text,
+          insightsAudit.menuText,
+          ...insightsAudit.tipTexts,
+          ...insightsAudit.titleAttrs
+        ].join('\n'),
+        allowedUserChinese
+      );
+      assert.deepEqual(
+        leakedInsights,
+        [],
+        `详细上下文页切 English 后不应出现非用户中文残留: ${leakedInsights.join(', ')}`
+      );
+      report.checks.detailedContextOpenedThenSwitched = {
+        sidebarLabel: insightsAudit.sidebarLabel,
+        leakedChinese: leakedInsights
+      };
+      report.shots.detailedContext = await saveScreenshotIfConfigured(
+        cdp,
+        shotDir,
+        'en-01-detailed-context-opened-then-switched.png'
+      );
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       window.__AG_I18N_REFRESH_STEP__ = 1;
       const btn = document.querySelector('#ag-context-insights-page [data-ag-ci-action="refresh"]');
       btn?.click();
     })()`);
-    await sleep(600);
-    await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-    await sleep(200);
-    const afterRefreshAudit = await cdp.evaluate(`(() => {
+      await sleep(600);
+      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
+      await sleep(200);
+      const afterRefreshAudit = await cdp.evaluate(`(() => {
       const page = document.getElementById('ag-context-insights-page');
       const refreshBtn = page?.querySelector('[data-ag-ci-action="refresh"]');
       return {
@@ -796,24 +856,41 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
         text: page?.innerText || ''
       };
     })()`);
-    assert.ok(afterRefreshAudit.text.includes('新增刷新验证：核对缓存命中率'), '刷新后新增的中文会话标题应出现并保持原样');
-    assert.ok(afterRefreshAudit.text.includes('支付结算中心'), '刷新后新增的中文项目名应保持原样');
-    const leakedAfterRefresh = extractUnexpectedChinese(
-      afterRefreshAudit.text + '\n' + afterRefreshAudit.refreshBtnText,
-      allowedUserChinese
-    );
-    assert.deepEqual(leakedAfterRefresh, [], `数据刷新后不应出现中文 UI 残留: ${leakedAfterRefresh.join(', ')}`);
-    report.checks.afterRefresh = { refreshBtnText: afterRefreshAudit.refreshBtnText, leakedChinese: leakedAfterRefresh };
-    report.shots.afterRefresh = await saveScreenshotIfConfigured(cdp, shotDir, 'en-05-detailed-context-after-refresh.png');
+      assert.ok(
+        afterRefreshAudit.text.includes('新增刷新验证：核对缓存命中率'),
+        '刷新后新增的中文会话标题应出现并保持原样'
+      );
+      assert.ok(
+        afterRefreshAudit.text.includes('支付结算中心'),
+        '刷新后新增的中文项目名应保持原样'
+      );
+      const leakedAfterRefresh = extractUnexpectedChinese(
+        afterRefreshAudit.text + '\n' + afterRefreshAudit.refreshBtnText,
+        allowedUserChinese
+      );
+      assert.deepEqual(
+        leakedAfterRefresh,
+        [],
+        `数据刷新后不应出现中文 UI 残留: ${leakedAfterRefresh.join(', ')}`
+      );
+      report.checks.afterRefresh = {
+        refreshBtnText: afterRefreshAudit.refreshBtnText,
+        leakedChinese: leakedAfterRefresh
+      };
+      report.shots.afterRefresh = await saveScreenshotIfConfigured(
+        cdp,
+        shotDir,
+        'en-05-detailed-context-after-refresh.png'
+      );
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       const btn = document.querySelector('#ag-context-insights-page [data-ag-ci-action="profile"]');
       btn?.click();
     })()`);
-    await sleep(500);
-    await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-    await sleep(200);
-    const profileAudit = await cdp.evaluate(`(() => {
+      await sleep(500);
+      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
+      await sleep(200);
+      const profileAudit = await cdp.evaluate(`(() => {
       const page = document.getElementById('ag-profile-home-page');
       const tipTexts = Array.from(page?.querySelectorAll('[data-tip]') || []).slice(0, 20).map(n => n.getAttribute('data-tip') || '');
       return {
@@ -822,46 +899,82 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
         tipTexts
       };
     })()`);
-    assert.equal(profileAudit.visible, true, 'Usage Profile 应正常打开');
-    assert.ok(!/US\s*美国/.test(profileAudit.text), 'Usage Profile 地区标签不应出现 US 美国');
-    assert.ok(!/月付|年付/.test(profileAudit.text), 'Usage Profile 周期标签不应出现 月付/年付');
-    const leakedProfile = extractUnexpectedChinese(
-      [profileAudit.text, ...profileAudit.tipTexts].join('\n'),
-      allowedUserChinese
-    );
-    assert.deepEqual(leakedProfile, [], `Usage Profile 在 English 下不应出现中文残留: ${leakedProfile.join(', ')}`);
-    report.checks.usageProfile = { leakedChinese: leakedProfile };
-    report.shots.usageProfile = await saveScreenshotIfConfigured(cdp, shotDir, 'en-04-usage-profile.png');
+      assert.equal(profileAudit.visible, true, 'Usage Profile 应正常打开');
+      assert.ok(!/US\s*美国/.test(profileAudit.text), 'Usage Profile 地区标签不应出现 US 美国');
+      assert.ok(!/月付|年付/.test(profileAudit.text), 'Usage Profile 周期标签不应出现 月付/年付');
+      const leakedProfile = extractUnexpectedChinese(
+        [profileAudit.text, ...profileAudit.tipTexts].join('\n'),
+        allowedUserChinese
+      );
+      assert.deepEqual(
+        leakedProfile,
+        [],
+        `Usage Profile 在 English 下不应出现中文残留: ${leakedProfile.join(', ')}`
+      );
+      report.checks.usageProfile = { leakedChinese: leakedProfile };
+      report.shots.usageProfile = await saveScreenshotIfConfigured(
+        cdp,
+        shotDir,
+        'en-04-usage-profile.png'
+      );
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       document.querySelector('#ag-profile-home-page [data-ag-ph-action="back"]')?.click();
     })()`);
-    await sleep(350);
+      await sleep(350);
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       document.querySelector('[data-om-session-tabs] [data-om-tab="trace"]')?.click();
     })()`);
-    await sleep(450);
-    await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-    await sleep(200);
-    const traceAudit = await cdp.evaluate(`(() => {
+      await sleep(450);
+      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
+      await sleep(200);
+      const traceAudit = await cdp.evaluate(`(() => {
       const tabsText = document.querySelector('[data-om-session-tabs]')?.innerText || '';
       const stageText = document.querySelector('[data-om-session-views-stage]')?.innerText || '';
       const presetActionsText = document.getElementById('ag-context-meter')?.shadowRoot?.getElementById('ctx-custom-preset-actions')?.innerText || '';
       return { tabsText, stageText, presetActionsText };
     })()`);
-    assert.ok(!/覆盖保存|删除预设/.test(traceAudit.presetActionsText), `右侧预设栏切 English 后不应残留中文按钮: ${traceAudit.presetActionsText}`);
-    assert.ok(traceAudit.tabsText.includes('Chat') && traceAudit.tabsText.includes('Trace') && traceAudit.tabsText.includes('Full Panel'), `四视角标签应为英文: ${traceAudit.tabsText}`);
-    assert.ok(!traceAudit.tabsText.includes('Context') && !traceAudit.tabsText.includes('Turn Stream'), `顶栏不应再展示已移除的 Context 或 Turn Stream 标签: ${traceAudit.tabsText}`);
-    assert.ok(traceAudit.stageText.includes('请帮我检查 AntigravityContextMeter 的日志'), 'Trace 应保留中文用户原文');
-    assert.ok(traceAudit.stageText.includes('run_command'), 'Trace 应保留工具标识 run_command');
-    assert.ok(!/用户输入|模型思考|助手输出|模型响应|Gemini 3\.1 Pro 响应/.test(traceAudit.stageText), 'Trace 不应残留 meter-core 系统中文标签');
-    const leakedTrace = extractUnexpectedChinese(traceAudit.tabsText + '\n' + traceAudit.stageText, allowedUserChinese);
-    assert.deepEqual(leakedTrace, [], `Trace 在 English 下不应出现非用户中文残留: ${leakedTrace.join(', ')}`);
-    report.checks.trace = { tabsText: traceAudit.tabsText.trim(), leakedChinese: leakedTrace };
-    report.shots.trace = await saveScreenshotIfConfigured(cdp, shotDir, 'en-02-session-trace.png');
+      assert.ok(
+        !/覆盖保存|删除预设/.test(traceAudit.presetActionsText),
+        `右侧预设栏切 English 后不应残留中文按钮: ${traceAudit.presetActionsText}`
+      );
+      assert.ok(
+        traceAudit.tabsText.includes('Chat') &&
+          traceAudit.tabsText.includes('Trace') &&
+          traceAudit.tabsText.includes('Full Panel'),
+        `四视角标签应为英文: ${traceAudit.tabsText}`
+      );
+      assert.ok(
+        !traceAudit.tabsText.includes('Context') && !traceAudit.tabsText.includes('Turn Stream'),
+        `顶栏不应再展示已移除的 Context 或 Turn Stream 标签: ${traceAudit.tabsText}`
+      );
+      assert.ok(
+        traceAudit.stageText.includes('请帮我检查 AntigravityContextMeter 的日志'),
+        'Trace 应保留中文用户原文'
+      );
+      assert.ok(traceAudit.stageText.includes('run_command'), 'Trace 应保留工具标识 run_command');
+      assert.ok(
+        !/用户输入|模型思考|助手输出|模型响应|Gemini 3\.1 Pro 响应/.test(traceAudit.stageText),
+        'Trace 不应残留 meter-core 系统中文标签'
+      );
+      const leakedTrace = extractUnexpectedChinese(
+        traceAudit.tabsText + '\n' + traceAudit.stageText,
+        allowedUserChinese
+      );
+      assert.deepEqual(
+        leakedTrace,
+        [],
+        `Trace 在 English 下不应出现非用户中文残留: ${leakedTrace.join(', ')}`
+      );
+      report.checks.trace = { tabsText: traceAudit.tabsText.trim(), leakedChinese: leakedTrace };
+      report.shots.trace = await saveScreenshotIfConfigured(
+        cdp,
+        shotDir,
+        'en-02-session-trace.png'
+      );
 
-    const removedTabsAudit = await cdp.evaluate(`(() => {
+      const removedTabsAudit = await cdp.evaluate(`(() => {
       const bar = document.querySelector('[data-om-session-tabs]');
       const tablist = bar?.querySelector('.om-st-tablist');
       const moreBtn = tablist?.querySelector('.om-st-more-btn');
@@ -871,12 +984,12 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
         moreBtnInTablist: Boolean(moreBtn && moreBtn.parentElement === tablist)
       };
     })()`);
-    assert.equal(removedTabsAudit.hasContextTab, false, '顶栏不应再存在已移除的 context 页签');
-    assert.equal(removedTabsAudit.hasStreamTab, false, '顶栏不应再存在已移除的 stream 页签');
-    assert.equal(removedTabsAudit.moreBtnInTablist, true, '更多按钮应内嵌于一体化药丸胶囊内部');
-    report.checks.removedTabs = removedTabsAudit;
+      assert.equal(removedTabsAudit.hasContextTab, false, '顶栏不应再存在已移除的 context 页签');
+      assert.equal(removedTabsAudit.hasStreamTab, false, '顶栏不应再存在已移除的 stream 页签');
+      assert.equal(removedTabsAudit.moreBtnInTablist, true, '更多按钮应内嵌于一体化药丸胶囊内部');
+      report.checks.removedTabs = removedTabsAudit;
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       document.querySelector('[data-om-session-tabs] [data-om-tab="chat"]')?.click();
       const api = window.__AGContextMeter;
       api?.switchAuxMode?.('tab', { persist: false });
@@ -900,94 +1013,128 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
       sr?.getElementById('tab-ctx-session')?.click();
       window.__AGContextMeter?.setPanelLanguage?.('zh-CN');
     })()`);
-    await sleep(350);
-    const limitSourceZh = await cdp.evaluate(`(() => {
+      await sleep(350);
+      const limitSourceZh = await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter')?.shadowRoot;
       const panBtn = sr?.querySelector('#fsp-pbar button[data-fsp-preset="panorama"]');
       const ovTitle = sr?.querySelector('[data-fsp-id="overview-kpi"] .fsp-t');
       return { hidden: !panBtn, text: String(panBtn?.textContent || '').trim(), ov: String(ovTitle?.textContent || '').trim() };
     })()`);
-    assert.equal(limitSourceZh.hidden, false, '中文态完整面板预设栏应显示全景按钮');
-    assert.ok(limitSourceZh.text.includes('全景'), `中文态预设应包含 全景，实际: ${limitSourceZh.text}`);
+      assert.equal(limitSourceZh.hidden, false, '中文态完整面板预设栏应显示全景按钮');
+      assert.ok(
+        limitSourceZh.text.includes('全景'),
+        `中文态预设应包含 全景，实际: ${limitSourceZh.text}`
+      );
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       window.__AGContextMeter?.setPanelLanguage?.('en');
     })()`);
-    await sleep(350);
-    await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-    await sleep(150);
-    const limitSourceEnLive = await cdp.evaluate(`(() => {
+      await sleep(350);
+      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
+      await sleep(150);
+      const limitSourceEnLive = await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter')?.shadowRoot;
       const panBtn = sr?.querySelector('#fsp-pbar button[data-fsp-preset="panorama"]');
       const ovTitle = sr?.querySelector('[data-fsp-id="overview-kpi"] .fsp-t');
       return { hidden: !panBtn, text: String(panBtn?.textContent || '').trim(), ov: String(ovTitle?.textContent || '').trim() };
     })()`);
-    assert.equal(limitSourceEnLive.hidden, false, '已打开页面切 English 后应仍显示预设栏按钮');
-    assert.ok(limitSourceEnLive.text.includes('Panorama'), `已打开页面切 English 后预设应包含 Panorama，实际: ${limitSourceEnLive.text}`);
+      assert.equal(limitSourceEnLive.hidden, false, '已打开页面切 English 后应仍显示预设栏按钮');
+      assert.ok(
+        limitSourceEnLive.text.includes('Panorama'),
+        `已打开页面切 English 后预设应包含 Panorama，实际: ${limitSourceEnLive.text}`
+      );
 
-    await cdp.evaluate(`(() => {
+      await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter')?.shadowRoot;
       sr?.getElementById('btn-ctx-settings')?.click();
     })()`);
-    await sleep(250);
-    await cdp.evaluate(`(() => {
+      await sleep(250);
+      await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter')?.shadowRoot;
       sr?.getElementById('btn-settings-back')?.click();
     })()`);
-    await sleep(300);
-    await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-    await sleep(150);
-    const limitSourceEnReturn = await cdp.evaluate(`(() => {
+      await sleep(300);
+      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
+      await sleep(150);
+      const limitSourceEnReturn = await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter')?.shadowRoot;
       const panBtn = sr?.querySelector('#fsp-pbar button[data-fsp-preset="panorama"]');
       return { hidden: !panBtn, text: String(panBtn?.textContent || '').trim() };
     })()`);
-    assert.ok(limitSourceEnReturn.text.includes('Panorama'), `切走再返回后预设应保持 Panorama，实际: ${limitSourceEnReturn.text}`);
-    report.checks.sessionOverviewLimitSource = {
-      zh: limitSourceZh.text,
-      enLive: limitSourceEnLive.text,
-      enAfterReturn: limitSourceEnReturn.text
-    };
+      assert.ok(
+        limitSourceEnReturn.text.includes('Panorama'),
+        `切走再返回后预设应保持 Panorama，实际: ${limitSourceEnReturn.text}`
+      );
+      report.checks.sessionOverviewLimitSource = {
+        zh: limitSourceZh.text,
+        enLive: limitSourceEnLive.text,
+        enAfterReturn: limitSourceEnReturn.text
+      };
 
-    if (shotDir) {
-      fs.writeFileSync(path.join(shotDir, 'en-i18n-evidence.json'), JSON.stringify(report, null, 2), 'utf8');
+      if (shotDir) {
+        fs.writeFileSync(
+          path.join(shotDir, 'en-i18n-evidence.json'),
+          JSON.stringify(report, null, 2),
+          'utf8'
+        );
+      }
+    } finally {
+      await session.close();
     }
-  } finally {
-    await session.close();
   }
-});
+);
 
-test('第五项真 Chromium 验收：Swarm 深色首次打开、页内切换深浅、跟随系统与切走返回（覆盖空态与看板）', { timeout: 120000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href);
-  const shotDir = process.env.AG_ACCEPTANCE_SCREENSHOT_DIR || '';
-  const server = await createSwarmSidecarServer();
-  const report = { emptyState: {}, boardState: {}, shots: {} };
+test(
+  '第五项真 Chromium 验收：Swarm 深色首次打开、页内切换深浅、跟随系统与切走返回（覆盖空态与看板）',
+  { timeout: 120000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const shotDir = process.env.AG_ACCEPTANCE_SCREENSHOT_DIR || '';
+    const server = await createSwarmSidecarServer();
+    const report = { emptyState: {}, boardState: {}, shots: {} };
 
-  async function verifyScenario(kind, sidecarUrl, shotPrefix) {
-    const customHtml = buildSwarmHostHtml(verifyMod, { width: 1360, height: 860, sidecarUrl });
-    const session = await verifyMod.launchReworkBrowserSession({ width: 1360, height: 860, customHtml });
-    const { cdp } = session;
-    const rec = {};
+    async function verifyScenario(kind, sidecarUrl, shotPrefix) {
+      const customHtml = buildSwarmHostHtml(verifyMod, { width: 1360, height: 860, sidecarUrl });
+      const session = await verifyMod.launchReworkBrowserSession({
+        width: 1360,
+        height: 860,
+        customHtml
+      });
+      const { cdp } = session;
+      const rec = {};
 
-    try {
-      await verifyMod.seedRichSessionForStage4(cdp);
-      await sleep(300);
+      try {
+        await verifyMod.seedRichSessionForStage4(cdp);
+        await sleep(300);
 
-      await cdp.evaluate(`(() => {
+        await cdp.evaluate(`(() => {
         document.querySelector('[data-om-session-tabs] [data-om-tab="collab"]')?.click();
       })()`);
-      await sleep(650);
+        await sleep(650);
 
-      const darkFirst = await readSwarmFrameThemeState(cdp);
-      assert.equal(darkFirst.mounted, true, `${kind}: 首次点击 Swarm 应成功挂载原生 iframe`);
-      assert.equal(darkFirst.datasetTheme, 'dark', `${kind}: 深色首次打开 iframe dataset.theme 应为 dark`);
-      const darkLum = rgbLuminance(darkFirst.bodyBg);
-      assert.ok(darkLum !== null && darkLum < 0.22, `${kind}: 深色首次打开背景不应为白底，实际 ${darkFirst.bodyBg} (lum=${darkLum})`);
-      assert.ok(darkFirst.themeMessageCount >= 1, `${kind}: 应至少收到 1 次 theme-change 消息`);
-      rec.darkFirstOpen = { ...darkFirst, lum: Number(darkLum.toFixed(4)) };
-      report.shots[`${shotPrefix}_dark_first`] = await saveScreenshotIfConfigured(cdp, shotDir, `swarm-${shotPrefix}-01-dark-first-open.png`);
+        const darkFirst = await readSwarmFrameThemeState(cdp);
+        assert.equal(darkFirst.mounted, true, `${kind}: 首次点击 Swarm 应成功挂载原生 iframe`);
+        assert.equal(
+          darkFirst.datasetTheme,
+          'dark',
+          `${kind}: 深色首次打开 iframe dataset.theme 应为 dark`
+        );
+        const darkLum = rgbLuminance(darkFirst.bodyBg);
+        assert.ok(
+          darkLum !== null && darkLum < 0.22,
+          `${kind}: 深色首次打开背景不应为白底，实际 ${darkFirst.bodyBg} (lum=${darkLum})`
+        );
+        assert.ok(darkFirst.themeMessageCount >= 1, `${kind}: 应至少收到 1 次 theme-change 消息`);
+        rec.darkFirstOpen = { ...darkFirst, lum: Number(darkLum.toFixed(4)) };
+        report.shots[`${shotPrefix}_dark_first`] = await saveScreenshotIfConfigured(
+          cdp,
+          shotDir,
+          `swarm-${shotPrefix}-01-dark-first-open.png`
+        );
 
-      await cdp.evaluate(`(async () => {
+        await cdp.evaluate(`(async () => {
         const h = window.__AGContextMeter;
         if (h?.setThemeModeAndSyncForTest) {
           await h.setThemeModeAndSyncForTest('light', { persist: false, syncHost: true });
@@ -999,15 +1146,26 @@ test('第五项真 Chromium 验收：Swarm 深色首次打开、页内切换深�
           document.getElementById('ag-context-meter')?.shadowRoot?.getElementById('theme-toggle')?.click();
         }
       })()`);
-      await sleep(550);
-      const inPageLight = await readSwarmFrameThemeState(cdp);
-      const lightLum = rgbLuminance(inPageLight.bodyBg);
-      assert.equal(inPageLight.datasetTheme, 'light', `${kind}: 页内切浅色后 dataset.theme 应为 light`);
-      assert.ok(lightLum !== null && lightLum > 0.85, `${kind}: 页内切浅色后背景应为浅色，实际 ${inPageLight.bodyBg} (lum=${lightLum})`);
-      rec.inPageLight = { ...inPageLight, lum: Number(lightLum.toFixed(4)) };
-      report.shots[`${shotPrefix}_light`] = await saveScreenshotIfConfigured(cdp, shotDir, `swarm-${shotPrefix}-02-inpage-light.png`);
+        await sleep(550);
+        const inPageLight = await readSwarmFrameThemeState(cdp);
+        const lightLum = rgbLuminance(inPageLight.bodyBg);
+        assert.equal(
+          inPageLight.datasetTheme,
+          'light',
+          `${kind}: 页内切浅色后 dataset.theme 应为 light`
+        );
+        assert.ok(
+          lightLum !== null && lightLum > 0.85,
+          `${kind}: 页内切浅色后背景应为浅色，实际 ${inPageLight.bodyBg} (lum=${lightLum})`
+        );
+        rec.inPageLight = { ...inPageLight, lum: Number(lightLum.toFixed(4)) };
+        report.shots[`${shotPrefix}_light`] = await saveScreenshotIfConfigured(
+          cdp,
+          shotDir,
+          `swarm-${shotPrefix}-02-inpage-light.png`
+        );
 
-      await cdp.evaluate(`(async () => {
+        await cdp.evaluate(`(async () => {
         const h = window.__AGContextMeter;
         if (h?.setThemeModeAndSyncForTest) {
           await h.setThemeModeAndSyncForTest('dark', { persist: false, syncHost: true });
@@ -1019,17 +1177,24 @@ test('第五项真 Chromium 验收：Swarm 深色首次打开、页内切换深�
           document.getElementById('ag-context-meter')?.shadowRoot?.getElementById('theme-toggle')?.click();
         }
       })()`);
-      await sleep(550);
-      const inPageDarkBack = await readSwarmFrameThemeState(cdp);
-      const darkBackLum = rgbLuminance(inPageDarkBack.bodyBg);
-      assert.equal(inPageDarkBack.datasetTheme, 'dark', `${kind}: 页内切回深色后 dataset.theme 应为 dark`);
-      assert.ok(darkBackLum !== null && darkBackLum < 0.22, `${kind}: 页内切回深色后背景应恢复深色，实际 ${inPageDarkBack.bodyBg}`);
-      rec.inPageDarkBack = { ...inPageDarkBack, lum: Number(darkBackLum.toFixed(4)) };
+        await sleep(550);
+        const inPageDarkBack = await readSwarmFrameThemeState(cdp);
+        const darkBackLum = rgbLuminance(inPageDarkBack.bodyBg);
+        assert.equal(
+          inPageDarkBack.datasetTheme,
+          'dark',
+          `${kind}: 页内切回深色后 dataset.theme 应为 dark`
+        );
+        assert.ok(
+          darkBackLum !== null && darkBackLum < 0.22,
+          `${kind}: 页内切回深色后背景应恢复深色，实际 ${inPageDarkBack.bodyBg}`
+        );
+        rec.inPageDarkBack = { ...inPageDarkBack, lum: Number(darkBackLum.toFixed(4)) };
 
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-color-scheme', value: 'light' }]
-      });
-      await cdp.evaluate(`(async () => {
+        await cdp.send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-color-scheme', value: 'light' }]
+        });
+        await cdp.evaluate(`(async () => {
         const h = window.__AGContextMeter;
         document.documentElement.removeAttribute('data-theme');
         document.documentElement.classList.remove('dark', 'light');
@@ -1038,59 +1203,89 @@ test('第五项真 Chromium 验收：Swarm 深色首次打开、页内切换深�
           await h.setThemeModeAndSyncForTest('auto', { persist: false, syncHost: true, hostFollowSystem: true });
         }
       })()`);
-      await sleep(600);
-      const autoLight = await readSwarmFrameThemeState(cdp);
-      const autoLightLum = rgbLuminance(autoLight.bodyBg);
-      assert.equal(autoLight.datasetTheme, 'light', `${kind}: 跟随系统切浅色后 dataset.theme 应为 light`);
-      assert.ok(autoLightLum !== null && autoLightLum > 0.85, `${kind}: 跟随系统浅色背景亮度应 >0.85，实际 ${autoLight.bodyBg}`);
-      rec.followSystemLight = { ...autoLight, lum: Number(autoLightLum.toFixed(4)) };
-      if (kind === 'board') {
-        report.shots.follow_system_light = await saveScreenshotIfConfigured(cdp, shotDir, 'swarm-board-03-follow-system-light.png');
-      }
+        await sleep(600);
+        const autoLight = await readSwarmFrameThemeState(cdp);
+        const autoLightLum = rgbLuminance(autoLight.bodyBg);
+        assert.equal(
+          autoLight.datasetTheme,
+          'light',
+          `${kind}: 跟随系统切浅色后 dataset.theme 应为 light`
+        );
+        assert.ok(
+          autoLightLum !== null && autoLightLum > 0.85,
+          `${kind}: 跟随系统浅色背景亮度应 >0.85，实际 ${autoLight.bodyBg}`
+        );
+        rec.followSystemLight = { ...autoLight, lum: Number(autoLightLum.toFixed(4)) };
+        if (kind === 'board') {
+          report.shots.follow_system_light = await saveScreenshotIfConfigured(
+            cdp,
+            shotDir,
+            'swarm-board-03-follow-system-light.png'
+          );
+        }
 
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-color-scheme', value: 'dark' }]
-      });
-      await sleep(600);
-      const autoDark = await readSwarmFrameThemeState(cdp);
-      const autoDarkLum = rgbLuminance(autoDark.bodyBg);
-      assert.equal(autoDark.datasetTheme, 'dark', `${kind}: 跟随系统切深色后 dataset.theme 应为 dark`);
-      assert.ok(autoDarkLum !== null && autoDarkLum < 0.22, `${kind}: 跟随系统深色背景亮度应 <0.22，实际 ${autoDark.bodyBg}`);
-      rec.followSystemDark = { ...autoDark, lum: Number(autoDarkLum.toFixed(4)) };
-      if (kind === 'board') {
-        report.shots.follow_system_dark = await saveScreenshotIfConfigured(cdp, shotDir, 'swarm-board-04-follow-system-dark.png');
-      }
+        await cdp.send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-color-scheme', value: 'dark' }]
+        });
+        await sleep(600);
+        const autoDark = await readSwarmFrameThemeState(cdp);
+        const autoDarkLum = rgbLuminance(autoDark.bodyBg);
+        assert.equal(
+          autoDark.datasetTheme,
+          'dark',
+          `${kind}: 跟随系统切深色后 dataset.theme 应为 dark`
+        );
+        assert.ok(
+          autoDarkLum !== null && autoDarkLum < 0.22,
+          `${kind}: 跟随系统深色背景亮度应 <0.22，实际 ${autoDark.bodyBg}`
+        );
+        rec.followSystemDark = { ...autoDark, lum: Number(autoDarkLum.toFixed(4)) };
+        if (kind === 'board') {
+          report.shots.follow_system_dark = await saveScreenshotIfConfigured(
+            cdp,
+            shotDir,
+            'swarm-board-04-follow-system-dark.png'
+          );
+        }
 
-      await cdp.evaluate(`(() => {
+        await cdp.evaluate(`(() => {
         document.querySelector('[data-om-session-tabs] [data-om-tab="chat"]')?.click();
       })()`);
-      await sleep(300);
-      const afterLeave = await readSwarmFrameThemeState(cdp);
-      assert.equal(afterLeave.mounted, false, `${kind}: 切走回 Chat 后 Swarm iframe 应卸载`);
+        await sleep(300);
+        const afterLeave = await readSwarmFrameThemeState(cdp);
+        assert.equal(afterLeave.mounted, false, `${kind}: 切走回 Chat 后 Swarm iframe 应卸载`);
 
-      await cdp.evaluate(`(() => {
+        await cdp.evaluate(`(() => {
         document.querySelector('[data-om-session-tabs] [data-om-tab="collab"]')?.click();
       })()`);
-      await sleep(650);
-      const afterReturn = await readSwarmFrameThemeState(cdp);
-      const returnLum = rgbLuminance(afterReturn.bodyBg);
-      assert.equal(afterReturn.mounted, true, `${kind}: 切回 Swarm 后应重新挂载`);
-      assert.equal(afterReturn.datasetTheme, 'dark', `${kind}: 切回 Swarm 后应保持深色`);
-      assert.ok(returnLum !== null && returnLum < 0.22, `${kind}: 切回 Swarm 后背景不应变白，实际 ${afterReturn.bodyBg}`);
-      rec.afterSwitchAwayAndReturn = { ...afterReturn, lum: Number(returnLum.toFixed(4)) };
-    } finally {
-      await session.close();
+        await sleep(650);
+        const afterReturn = await readSwarmFrameThemeState(cdp);
+        const returnLum = rgbLuminance(afterReturn.bodyBg);
+        assert.equal(afterReturn.mounted, true, `${kind}: 切回 Swarm 后应重新挂载`);
+        assert.equal(afterReturn.datasetTheme, 'dark', `${kind}: 切回 Swarm 后应保持深色`);
+        assert.ok(
+          returnLum !== null && returnLum < 0.22,
+          `${kind}: 切回 Swarm 后背景不应变白，实际 ${afterReturn.bodyBg}`
+        );
+        rec.afterSwitchAwayAndReturn = { ...afterReturn, lum: Number(returnLum.toFixed(4)) };
+      } finally {
+        await session.close();
+      }
+      return rec;
     }
-    return rec;
-  }
 
-  try {
-    report.emptyState = await verifyScenario('empty', server.emptyUrl, 'empty');
-    report.boardState = await verifyScenario('board', server.boardUrl, 'board');
-    if (shotDir) {
-      fs.writeFileSync(path.join(shotDir, 'swarm-theme-evidence.json'), JSON.stringify(report, null, 2), 'utf8');
+    try {
+      report.emptyState = await verifyScenario('empty', server.emptyUrl, 'empty');
+      report.boardState = await verifyScenario('board', server.boardUrl, 'board');
+      if (shotDir) {
+        fs.writeFileSync(
+          path.join(shotDir, 'swarm-theme-evidence.json'),
+          JSON.stringify(report, null, 2),
+          'utf8'
+        );
+      }
+    } finally {
+      await server.close();
     }
-  } finally {
-    await server.close();
   }
-});
+);

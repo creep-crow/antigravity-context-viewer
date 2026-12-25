@@ -16,7 +16,10 @@ const { reinjectMissingCdpPagesIfNeeded } = require('../lib/live-host');
 const collector = require('../lib/meter-collector');
 const core = require('../lib/meter-core');
 
-const RENDERER_CODE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+const RENDERER_CODE = fs.readFileSync(
+  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+  'utf8'
+);
 
 function sendWsTextFrame(socket, text) {
   const payload = Buffer.from(String(text), 'utf8');
@@ -51,10 +54,10 @@ async function startMockCdpServer() {
       .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
       .digest('base64');
     socket.write(
-      'HTTP/1.1 101 Switching Protocols\r\n'
-      + 'Upgrade: websocket\r\n'
-      + 'Connection: Upgrade\r\n'
-      + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
     );
 
     let chunks = [];
@@ -74,16 +77,25 @@ async function startMockCdpServer() {
         let len = buf[1] & 0x7f;
         let offset = 2;
         if (len === 126) {
-          if (buf.length < 4) { neededLen = 4; break; }
+          if (buf.length < 4) {
+            neededLen = 4;
+            break;
+          }
           len = buf.readUInt16BE(2);
           offset = 4;
         } else if (len === 127) {
-          if (buf.length < 10) { neededLen = 10; break; }
+          if (buf.length < 10) {
+            neededLen = 10;
+            break;
+          }
           len = Number(buf.readBigUInt64BE(2));
           offset = 10;
         }
         const maskLen = masked ? 4 : 0;
-        if (buf.length < offset + maskLen + len) { neededLen = offset + maskLen + len; break; }
+        if (buf.length < offset + maskLen + len) {
+          neededLen = offset + maskLen + len;
+          break;
+        }
         const mask = masked ? buf.subarray(offset, offset + 4) : null;
         const raw = Buffer.from(buf.subarray(offset + maskLen, offset + maskLen + len));
         buf = buf.subarray(offset + maskLen + len);
@@ -91,27 +103,39 @@ async function startMockCdpServer() {
           for (let i = 0; i < raw.length; i += 1) raw[i] ^= mask[i % 4];
         }
         if (opcode === 0x08) {
-          try { socket.end(); } catch { }
+          try {
+            socket.end();
+          } catch {}
           return;
         }
         if (opcode !== 0x01) continue;
         let msg = null;
-        try { msg = JSON.parse(raw.toString('utf8')); } catch { continue; }
+        try {
+          msg = JSON.parse(raw.toString('utf8'));
+        } catch {
+          continue;
+        }
         if (msg.method === 'Runtime.evaluate') {
           const expr = String(msg.params?.expression || '');
           evaluatedExpressions.push(expr);
           let val = null;
           if (expr.includes('OPTIONS')) val = false;
           else if (expr.includes('__agMeterNewDocScriptIds')) val = [];
-          sendWsTextFrame(socket, JSON.stringify({
-            id: msg.id,
-            result: { result: { type: 'object', value: val } }
-          }));
+          sendWsTextFrame(
+            socket,
+            JSON.stringify({
+              id: msg.id,
+              result: { result: { type: 'object', value: val } }
+            })
+          );
         } else if (msg.method === 'Page.addScriptToEvaluateOnNewDocument') {
-          sendWsTextFrame(socket, JSON.stringify({
-            id: msg.id,
-            result: { identifier: 'mock-script-1' }
-          }));
+          sendWsTextFrame(
+            socket,
+            JSON.stringify({
+              id: msg.id,
+              result: { identifier: 'mock-script-1' }
+            })
+          );
         } else {
           sendWsTextFrame(socket, JSON.stringify({ id: msg.id, result: {} }));
         }
@@ -132,10 +156,11 @@ async function startMockCdpServer() {
     port,
     wsUrl: `ws://127.0.0.1:${port}/devtools/page/mock-446`,
     evaluatedExpressions,
-    close: () => new Promise((resolve) => {
-      server.closeAllConnections?.();
-      server.close(() => resolve());
-    })
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections?.();
+        server.close(() => resolve());
+      })
   };
 }
 
@@ -179,7 +204,10 @@ function createRendererSandbox({
         contains: (c) => classSet.has(c),
         toggle: (c, f) => {
           if (f === undefined) {
-            if (classSet.has(c)) { classSet.delete(c); return false; }
+            if (classSet.has(c)) {
+              classSet.delete(c);
+              return false;
+            }
             classSet.add(c);
             return true;
           }
@@ -188,10 +216,15 @@ function createRendererSandbox({
           return Boolean(f);
         }
       },
-      get className() { return Array.from(classSet).join(' '); },
+      get className() {
+        return Array.from(classSet).join(' ');
+      },
       set className(v) {
         classSet.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((x) => classSet.add(x));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((x) => classSet.add(x));
       },
       setAttribute: (k, v) => attrs.set(String(k), String(v)),
       getAttribute: (k) => (attrs.has(String(k)) ? attrs.get(String(k)) : null),
@@ -212,8 +245,13 @@ function createRendererSandbox({
         const list = listeners.get(ev.type) || [];
         for (const fn of list) fn(ev);
       },
-      appendChild: (c) => { node.children.push(c); return c; },
-      replaceChildren: (...nodes) => { node.children = nodes; },
+      appendChild: (c) => {
+        node.children.push(c);
+        return c;
+      },
+      replaceChildren: (...nodes) => {
+        node.children = nodes;
+      },
       closest: () => null,
       contains: (t) => t === node,
       cloneNode: () => makeEl(null, tagName),
@@ -248,7 +286,9 @@ function createRendererSandbox({
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
+    removeEventListener(ev, fn) {
+      docListeners.get(ev)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = docListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -274,15 +314,29 @@ function createRendererSandbox({
   const sandbox = {
     URL,
     localStorage: {
-      _m: new Map(initialLocalStorage ? Object.entries(initialLocalStorage).map(([k, v]) => [String(k), String(v)]) : []),
-      getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
-      setItem(k, v) { this._m.set(k, String(v)); },
-      removeItem(k) { this._m.delete(k); }
+      _m: new Map(
+        initialLocalStorage
+          ? Object.entries(initialLocalStorage).map(([k, v]) => [String(k), String(v)])
+          : []
+      ),
+      getItem(k) {
+        return this._m.has(k) ? this._m.get(k) : null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
     },
     location: { protocol: 'http:', hostname: '127.0.0.1', port: '54981', pathname: '/' },
     document: docObj,
     matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
-    fetch: fetchImpl || (async () => { throw new Error('network_unavailable'); }),
+    fetch:
+      fetchImpl ||
+      (async () => {
+        throw new Error('network_unavailable');
+      }),
     WebSocket: function () {},
     XMLHttpRequest: function () {},
     CustomEvent: class CustomEvent {
@@ -295,7 +349,9 @@ function createRendererSandbox({
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); },
+    removeEventListener(ev, fn) {
+      winListeners.get(ev)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -308,12 +364,14 @@ function createRendererSandbox({
     ...(idePanelLocalesOverride ? { __AG_IDE_PANEL_LOCALES__: idePanelLocalesOverride } : {}),
     ...(getSettingsImpl || saveSettingsImpl || getContextUnlockStatusImpl
       ? {
-        contextMeterAPI: {
-          ...(getSettingsImpl ? { getSettings: getSettingsImpl } : {}),
-          ...(saveSettingsImpl ? { saveSettings: saveSettingsImpl } : {}),
-          ...(getContextUnlockStatusImpl ? { getContextUnlockStatus: getContextUnlockStatusImpl } : {})
+          contextMeterAPI: {
+            ...(getSettingsImpl ? { getSettings: getSettingsImpl } : {}),
+            ...(saveSettingsImpl ? { saveSettings: saveSettingsImpl } : {}),
+            ...(getContextUnlockStatusImpl
+              ? { getContextUnlockStatus: getContextUnlockStatusImpl }
+              : {})
+          }
         }
-      }
       : {}),
     setTimeout: fakeSetTimeout,
     clearTimeout: fakeClearTimeout,
@@ -325,7 +383,12 @@ function createRendererSandbox({
     console
   };
   sandbox.WebSocket.prototype = { send() {} };
-  sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+  sandbox.XMLHttpRequest.prototype = {
+    open() {},
+    setRequestHeader() {},
+    send() {},
+    addEventListener() {}
+  };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
 
@@ -368,25 +431,28 @@ test('Issue #446: resolveHotInjectSettingsOptions 与 tryHotInjectDetailed 从�
     process.env.AG_DIR = agDir;
     process.env.AG_METER_STATE_DIR = stateDir;
 
-    const saveRes = collector.savePluginSettings({
-      panelLanguage: 'en',
-      displayMode: 'compact',
-      themeMode: 'dark',
-      sessionStatusPillEnabled: true,
-      dynamicBg: { dynamicBgEnabled: true, dynamicBgScope: 'full' },
-      uiPreferences: {
-        topbarUsageStyle: 'classic',
-        heatPreset: 'green',
-        customColors: { panelBg: '#10141c' }
+    const saveRes = collector.savePluginSettings(
+      {
+        panelLanguage: 'en',
+        displayMode: 'compact',
+        themeMode: 'dark',
+        sessionStatusPillEnabled: true,
+        dynamicBg: { dynamicBgEnabled: true, dynamicBgScope: 'full' },
+        uiPreferences: {
+          topbarUsageStyle: 'classic',
+          heatPreset: 'green',
+          customColors: { panelBg: '#10141c' }
+        },
+        customPlan: {
+          account: 'user@example.test',
+          subscriptionRegion: '日本 (JP)',
+          currency: 'JPY',
+          actualPricePaid: 3000,
+          priceMode: 'custom'
+        }
       },
-      customPlan: {
-        account: 'user@example.test',
-        subscriptionRegion: '日本 (JP)',
-        currency: 'JPY',
-        actualPricePaid: 3000,
-        priceMode: 'custom'
-      }
-    }, { agDir });
+      { agDir }
+    );
     assert.equal(saveRes.ok, true);
     assert.equal(fs.existsSync(path.join(agDir, 'custom_plan_v1.json')), true);
     assert.equal(fs.existsSync(path.join(stateDir, 'custom_plan_v1.json')), false);
@@ -401,7 +467,10 @@ test('Issue #446: resolveHotInjectSettingsOptions 与 tryHotInjectDetailed 从�
       { agDir: explicitAgDir },
       '显式传入 agDir 时必须优先使用 agDir'
     );
-    fs.copyFileSync(path.join(agDir, 'custom_plan_v1.json'), path.join(legacyTestStateDir, 'custom_plan_v1.json'));
+    fs.copyFileSync(
+      path.join(agDir, 'custom_plan_v1.json'),
+      path.join(legacyTestStateDir, 'custom_plan_v1.json')
+    );
     assert.deepEqual(
       resolveHotInjectSettingsOptions({ stateDir: legacyTestStateDir }),
       {},
@@ -428,27 +497,60 @@ test('Issue #446: resolveHotInjectSettingsOptions 与 tryHotInjectDetailed 从�
         backendSource: 'live-host'
       },
       liveVerified: true,
-      targetPages: [{
-        id: 'page-446',
-        url: 'http://127.0.0.1:54981/',
-        title: 'Antigravity',
-        webSocketDebuggerUrl: cdpServer.wsUrl
-      }]
+      targetPages: [
+        {
+          id: 'page-446',
+          url: 'http://127.0.0.1:54981/',
+          title: 'Antigravity',
+          webSocketDebuggerUrl: cdpServer.wsUrl
+        }
+      ]
     });
     assert.equal(report.ok, true, `热注入应成功: ${JSON.stringify(report)}`);
 
-    const settingsEval = cdpServer.evaluatedExpressions.find((e) => e.startsWith('window.__AGContextMeterSettings='));
-    assert.ok(settingsEval, 'tryHotInjectDetailed 必须注入 window.__AGContextMeterSettings 启动快照');
-    const injectedSettings = JSON.parse(settingsEval.slice('window.__AGContextMeterSettings='.length));
+    const settingsEval = cdpServer.evaluatedExpressions.find((e) =>
+      e.startsWith('window.__AGContextMeterSettings=')
+    );
+    assert.ok(
+      settingsEval,
+      'tryHotInjectDetailed 必须注入 window.__AGContextMeterSettings 启动快照'
+    );
+    const injectedSettings = JSON.parse(
+      settingsEval.slice('window.__AGContextMeterSettings='.length)
+    );
     assert.equal(injectedSettings.ok, true);
-    assert.equal(injectedSettings.panelLanguage, 'en', '注入快照必须保留用户设置的 panelLanguage=en，而非全默认 zh-CN');
+    assert.equal(
+      injectedSettings.panelLanguage,
+      'en',
+      '注入快照必须保留用户设置的 panelLanguage=en，而非全默认 zh-CN'
+    );
     assert.equal(injectedSettings.displayMode, 'compact', '注入快照必须保留 displayMode=compact');
     assert.equal(injectedSettings.themeMode, 'dark', '注入快照必须保留 themeMode=dark');
-    assert.equal(injectedSettings.uiPreferences?.topbarUsageStyle, 'classic', '注入快照 uiPreferences 必须保留 topbarUsageStyle=classic');
-    assert.equal(injectedSettings.uiPreferences?.heatPreset, 'green', '注入快照 uiPreferences 必须保留 heatPreset=green');
-    assert.equal(injectedSettings.uiPreferences?.customColors?.panelBg, '#10141c', '注入快照 uiPreferences 必须保留 customColors.panelBg');
-    assert.equal(injectedSettings.sessionStatusPillEnabled, true, '注入快照必须保留 sessionStatusPillEnabled=true');
-    assert.equal(injectedSettings.dynamicBg?.dynamicBgEnabled, true, '注入快照必须保留 dynamicBgEnabled=true');
+    assert.equal(
+      injectedSettings.uiPreferences?.topbarUsageStyle,
+      'classic',
+      '注入快照 uiPreferences 必须保留 topbarUsageStyle=classic'
+    );
+    assert.equal(
+      injectedSettings.uiPreferences?.heatPreset,
+      'green',
+      '注入快照 uiPreferences 必须保留 heatPreset=green'
+    );
+    assert.equal(
+      injectedSettings.uiPreferences?.customColors?.panelBg,
+      '#10141c',
+      '注入快照 uiPreferences 必须保留 customColors.panelBg'
+    );
+    assert.equal(
+      injectedSettings.sessionStatusPillEnabled,
+      true,
+      '注入快照必须保留 sessionStatusPillEnabled=true'
+    );
+    assert.equal(
+      injectedSettings.dynamicBg?.dynamicBgEnabled,
+      true,
+      '注入快照必须保留 dynamicBgEnabled=true'
+    );
     assert.equal(injectedSettings.customPlan?.currency, 'JPY', '注入快照必须保留账号订阅配置');
   } finally {
     await cdpServer.close();
@@ -456,7 +558,9 @@ test('Issue #446: resolveHotInjectSettingsOptions 与 tryHotInjectDetailed 从�
     else process.env.AG_DIR = prevAgDir;
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
-    try { fs.rmSync(rootTmp, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(rootTmp, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -469,11 +573,13 @@ test('Issue #446: reinjectMissingCdpPagesIfNeeded 透传显式 agDir 给 hotInje
     const res = await reinjectMissingCdpPagesIfNeeded(
       {
         port: 9222,
-        pages: [{
-          id: 'p1',
-          url: 'http://127.0.0.1:54981/',
-          webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/p1'
-        }]
+        pages: [
+          {
+            id: 'p1',
+            url: 'http://127.0.0.1:54981/',
+            webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/p1'
+          }
+        ]
       },
       { port: 43210, token: 'tok', version: '1.0.97' },
       {
@@ -494,7 +600,9 @@ test('Issue #446: reinjectMissingCdpPagesIfNeeded 透传显式 agDir 给 hotInje
     assert.equal(capturedOpts?.agDir, customAgDir);
     assert.equal(capturedOpts?.stateDir, tmpDir);
   } finally {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -551,7 +659,11 @@ test('Issue #446: 重启语言服务后初次 /get-settings 失败绝不永久�
 
     assert.ok(getSettingsCalls >= 1, '启动时应发起初次 /get-settings 请求');
     const stAfterFail = h.api.getSettingsRestoreStateForTest();
-    assert.equal(stAfterFail.hasCompletedStartupRestore, false, '初次 /get-settings 失败后绝不可将 hasCompletedStartupRestore 置为 true');
+    assert.equal(
+      stAfterFail.hasCompletedStartupRestore,
+      false,
+      '初次 /get-settings 失败后绝不可将 hasCompletedStartupRestore 置为 true'
+    );
     assert.equal(stAfterFail.hasAuthoritativeHostRestore, false);
     assert.equal(stAfterFail.retryScheduled, true, '初次失败后必须安排退避重试定时器');
     assert.equal(stAfterFail.startupRestoreRetryCount, 1);
@@ -565,7 +677,9 @@ test('Issue #446: 重启语言服务后初次 /get-settings 失败绝不永久�
     assert.equal(blockedAuto.reason, 'startup_restore_pending');
     assert.equal(savedPayloads.length, 0, '未完成权威恢复前 autoWrite 绝不能发往 /save-settings');
 
-    const userSaveRes = await h.api.saveSettingsForTest({ uiPreferences: { showTurnFooterStats: false } });
+    const userSaveRes = await h.api.saveSettingsForTest({
+      uiPreferences: { showTurnFooterStats: false }
+    });
     assert.equal(userSaveRes.ok, true);
     assert.equal(savedPayloads.length, 1);
 
@@ -573,12 +687,24 @@ test('Issue #446: 重启语言服务后初次 /get-settings 失败绝不永久�
     await h.flushTimersByDelay((t) => t.delayMs === 500);
 
     const stAfterRetry = h.api.getSettingsRestoreStateForTest();
-    assert.equal(stAfterRetry.hasAuthoritativeHostRestore, true, '退避重试成功后必须置位 hasAuthoritativeHostRestore');
-    assert.equal(stAfterRetry.hasCompletedStartupRestore, true, '退避重试成功后必须置位 hasCompletedStartupRestore');
+    assert.equal(
+      stAfterRetry.hasAuthoritativeHostRestore,
+      true,
+      '退避重试成功后必须置位 hasAuthoritativeHostRestore'
+    );
+    assert.equal(
+      stAfterRetry.hasCompletedStartupRestore,
+      true,
+      '退避重试成功后必须置位 hasCompletedStartupRestore'
+    );
     assert.equal(stAfterRetry.retryScheduled, false, '恢复成功后不得残留重试定时器');
     assert.equal(stAfterRetry.startupRestoreRetryCount, 0, '恢复成功后重试计数归零');
     assert.equal(h.api.getPanelLanguage(), 'en', '重试恢复后 panelLanguage 必须还原为 en');
-    assert.equal(h.api.getCompactVoidGuardStateForTest().displayMode, 'compact', '重试恢复后 displayMode 必须还原为 compact');
+    assert.equal(
+      h.api.getCompactVoidGuardStateForTest().displayMode,
+      'compact',
+      '重试恢复后 displayMode 必须还原为 compact'
+    );
     assert.equal(h.api.getPlanSettings().currency, 'JPY', '重试恢复后 customPlan 必须还原为 JPY');
 
     const allowedAuto = await h.api.saveSettingsForTest(
@@ -623,7 +749,11 @@ test('Issue #446: onHostTransportReady 桥接晚到就绪时立即补拉恢复�
   try {
     await new Promise((r) => setTimeout(r, 25));
     const stMid = h.api.getSettingsRestoreStateForTest();
-    assert.equal(stMid.hasAuthoritativeHostRestore, false, '回退启动快照时不得错误标记为已权威恢复');
+    assert.equal(
+      stMid.hasAuthoritativeHostRestore,
+      false,
+      '回退启动快照时不得错误标记为已权威恢复'
+    );
     assert.equal(stMid.hasCompletedStartupRestore, false);
     assert.equal(stMid.retryScheduled, true);
 
@@ -632,7 +762,10 @@ test('Issue #446: onHostTransportReady 桥接晚到就绪时立即补拉恢复�
     h.sandbox.dispatchEvent(new h.sandbox.CustomEvent('ag-context-meter:transport-ready'));
     await new Promise((r) => setTimeout(r, 25));
 
-    assert.ok(getSettingsCalls > callsBeforeEvent, 'transport-ready 必须立即触发 restoreSettingsFromHost 补拉');
+    assert.ok(
+      getSettingsCalls > callsBeforeEvent,
+      'transport-ready 必须立即触发 restoreSettingsFromHost 补拉'
+    );
     const stDone = h.api.getSettingsRestoreStateForTest();
     assert.equal(stDone.hasAuthoritativeHostRestore, true);
     assert.equal(stDone.hasCompletedStartupRestore, true);
@@ -753,7 +886,9 @@ test('Issue #446: 覆盖竞态与后台写盘防护（飞行中 transport-ready 
     getSettingsImpl: () => {
       reqCountA += 1;
       if (reqCountA === 1) {
-        return new Promise((resolve) => { resolveStuckFirstReq = resolve; });
+        return new Promise((resolve) => {
+          resolveStuckFirstReq = resolve;
+        });
       }
       return Promise.resolve({
         ok: true,
@@ -788,7 +923,12 @@ test('Issue #446: 覆盖竞态与后台写盘防护（飞行中 transport-ready 
     assert.equal(stA.sessionFourViewsEnabled, true);
     assert.equal(stA.profileHomeEnabled, true);
 
-    resolveStuckFirstReq?.({ ok: true, panelLanguage: 'zh-CN', panelLanguageExplicit: true, uiPreferences: { panelLanguage: 'zh-CN' } });
+    resolveStuckFirstReq?.({
+      ok: true,
+      panelLanguage: 'zh-CN',
+      panelLanguageExplicit: true,
+      uiPreferences: { panelLanguage: 'zh-CN' }
+    });
     await new Promise((r) => setTimeout(r, 15));
     assert.equal(hA.api.getPanelLanguage(), 'es', '迟到的旧请求回包绝不能覆盖已恢复的新配置');
   } finally {
@@ -801,7 +941,9 @@ test('Issue #446: 覆盖竞态与后台写盘防护（飞行中 transport-ready 
     getSettingsImpl: () => {
       reqCountB += 1;
       if (reqCountB === 1) {
-        return new Promise((resolve) => { resolveFirstB = resolve; });
+        return new Promise((resolve) => {
+          resolveFirstB = resolve;
+        });
       }
       return Promise.resolve({
         ok: true,
@@ -816,12 +958,21 @@ test('Issue #446: 覆盖竞态与后台写盘防护（飞行中 transport-ready 
     await new Promise((r) => setTimeout(r, 15));
     assert.equal(reqCountB, 1);
     hB.api.bumpUserActionSeqForTest();
-    resolveFirstB?.({ ok: true, panelLanguage: 'it', panelLanguageExplicit: true, uiPreferences: { panelLanguage: 'it' } });
+    resolveFirstB?.({
+      ok: true,
+      panelLanguage: 'it',
+      panelLanguageExplicit: true,
+      uiPreferences: { panelLanguage: 'it' }
+    });
     await new Promise((r) => setTimeout(r, 20));
 
     const stSuperseded = hB.api.getSettingsRestoreStateForTest();
     assert.equal(stSuperseded.hasAuthoritativeHostRestore, false);
-    assert.equal(stSuperseded.retryScheduled, true, 'userActionSeq 递增导致旧回包丢弃后，必须安排补拉而非永久中断恢复');
+    assert.equal(
+      stSuperseded.retryScheduled,
+      true,
+      'userActionSeq 递增导致旧回包丢弃后，必须安排补拉而非永久中断恢复'
+    );
 
     await hB.flushTimersByDelay((t) => t.delayMs === 500);
     assert.equal(reqCountB, 2);
@@ -843,8 +994,16 @@ test('Issue #446: 覆盖竞态与后台写盘防护（飞行中 transport-ready 
         panelLanguageExplicit: true,
         sessionStatusMapPersisted: true,
         sessionStatusMap: {
-          '11111111-1111-1111-1111-111111111111': { status: 'completed', updatedAt: 1700000000000, source: 'manual' },
-          '22222222-2222-2222-2222-222222222222': { status: 'blocked', updatedAt: 1700000000100, source: 'manual' }
+          '11111111-1111-1111-1111-111111111111': {
+            status: 'completed',
+            updatedAt: 1700000000000,
+            source: 'manual'
+          },
+          '22222222-2222-2222-2222-222222222222': {
+            status: 'blocked',
+            updatedAt: 1700000000100,
+            source: 'manual'
+          }
         },
         uiPreferences: { panelLanguage: 'en' }
       };
@@ -856,17 +1015,35 @@ test('Issue #446: 覆盖竞态与后台写盘防护（飞行中 transport-ready 
   });
   try {
     await new Promise((r) => setTimeout(r, 20));
-    hC.api.writeSessionStatusForTest('33333333-3333-3333-3333-333333333333', 'in_progress', { source: 'auto' });
+    hC.api.writeSessionStatusForTest('33333333-3333-3333-3333-333333333333', 'in_progress', {
+      source: 'auto'
+    });
     await hC.flushTimersByDelay((t) => t.delayMs === 160);
 
-    assert.equal(savedPayloadsC.length, 0, '权威恢复完成前，自动会话状态同步绝不可向磁盘回写残缺 sessionStatusMap');
-    assert.equal(hC.api.getSettingsRestoreStateForTest().sessionStatusMapUserMutated, false, '自动会话状态同步不得伪造 sessionStatusMapUserMutated=true');
+    assert.equal(
+      savedPayloadsC.length,
+      0,
+      '权威恢复完成前，自动会话状态同步绝不可向磁盘回写残缺 sessionStatusMap'
+    );
+    assert.equal(
+      hC.api.getSettingsRestoreStateForTest().sessionStatusMapUserMutated,
+      false,
+      '自动会话状态同步不得伪造 sessionStatusMapUserMutated=true'
+    );
 
     readyC = true;
     await hC.flushTimersByDelay((t) => t.delayMs === 500);
     const restoredMap = hC.api.readSessionStatusMapForTest();
-    assert.equal(restoredMap['11111111-1111-1111-1111-111111111111']?.status, 'completed', '重试恢复必须完整还原磁盘手动会话状态 1');
-    assert.equal(restoredMap['22222222-2222-2222-2222-222222222222']?.status, 'blocked', '重试恢复必须完整还原磁盘手动会话状态 2');
+    assert.equal(
+      restoredMap['11111111-1111-1111-1111-111111111111']?.status,
+      'completed',
+      '重试恢复必须完整还原磁盘手动会话状态 1'
+    );
+    assert.equal(
+      restoredMap['22222222-2222-2222-2222-222222222222']?.status,
+      'blocked',
+      '重试恢复必须完整还原磁盘手动会话状态 2'
+    );
   } finally {
     hC.api.dispose();
   }
@@ -901,15 +1078,38 @@ test('Issue #446: 首次权威 /get-settings 恢复中的合法旧配置迁移�
   try {
     await new Promise((r) => setTimeout(r, 25));
     const st1 = h1.api.getSettingsRestoreStateForTest();
-    assert.equal(st1.hasAuthoritativeHostRestore, true, '首次权威恢复后应置位 hasAuthoritativeHostRestore');
+    assert.equal(
+      st1.hasAuthoritativeHostRestore,
+      true,
+      '首次权威恢复后应置位 hasAuthoritativeHostRestore'
+    );
     assert.equal(st1.hasCompletedStartupRestore, true);
 
-    const topbarMigration = savedPayloads1.find((p) => p && p.topbarMode === 'full' && p.hideTopbar === false && p.autoHideTopbarOnDockedPanel === false);
-    const dockMigration = savedPayloads1.find((p) => p && p.dockPosition === 'flow' && p.hideTopbar === false);
-    const diskMigration = savedPayloads1.find((p) => p && p.autoSessionStatusEnabled === false && p.hideAccountEmail === true);
-    assert.ok(topbarMigration, `legacyTopbarResidue 迁移写回不得被误拦，实际落盘: ${JSON.stringify(savedPayloads1)}`);
-    assert.ok(dockMigration, `savedDock==="page" 迁移写回不得被误拦，实际落盘: ${JSON.stringify(savedPayloads1)}`);
-    assert.ok(diskMigration, `diskMigrationPatch 迁移写回不得被误拦，实际落盘: ${JSON.stringify(savedPayloads1)}`);
+    const topbarMigration = savedPayloads1.find(
+      (p) =>
+        p &&
+        p.topbarMode === 'full' &&
+        p.hideTopbar === false &&
+        p.autoHideTopbarOnDockedPanel === false
+    );
+    const dockMigration = savedPayloads1.find(
+      (p) => p && p.dockPosition === 'flow' && p.hideTopbar === false
+    );
+    const diskMigration = savedPayloads1.find(
+      (p) => p && p.autoSessionStatusEnabled === false && p.hideAccountEmail === true
+    );
+    assert.ok(
+      topbarMigration,
+      `legacyTopbarResidue 迁移写回不得被误拦，实际落盘: ${JSON.stringify(savedPayloads1)}`
+    );
+    assert.ok(
+      dockMigration,
+      `savedDock==="page" 迁移写回不得被误拦，实际落盘: ${JSON.stringify(savedPayloads1)}`
+    );
+    assert.ok(
+      diskMigration,
+      `diskMigrationPatch 迁移写回不得被误拦，实际落盘: ${JSON.stringify(savedPayloads1)}`
+    );
     assert.equal(diskMigration.uiPreferences?.autoSessionStatusEnabled, false);
     assert.equal(diskMigration.uiPreferences?.hideAccountEmail, true);
   } finally {
@@ -936,7 +1136,12 @@ test('Issue #446: 首次权威 /get-settings 恢复中的合法旧配置迁移�
       ag_session_auto_status_v1: 'false',
       ag_hide_account_email: 'true'
     },
-    liveBridge: { port: 48889, token: 'live-tok-mig', version: '1.0.97', backendSource: 'live-host' },
+    liveBridge: {
+      port: 48889,
+      token: 'live-tok-mig',
+      version: '1.0.97',
+      backendSource: 'live-host'
+    },
     fetchImpl: async (url, init) => {
       if (String(url).includes('/get-settings')) {
         if (!ready2) throw new Error('ECONNREFUSED ls_restarting');
@@ -954,23 +1159,44 @@ test('Issue #446: 首次权威 /get-settings 恢复中的合法旧配置迁移�
     assert.equal(h2.api.getSettingsRestoreStateForTest().hasAuthoritativeHostRestore, false);
     assert.equal(savedPayloads2.length, 0, '回退启动快照阶段绝不能触发任何迁移写盘');
 
-    const blockedAuto = await h2.api.saveSettingsForTest({ uiPreferences: { displayMode: 'full' } }, { autoWrite: true });
+    const blockedAuto = await h2.api.saveSettingsForTest(
+      { uiPreferences: { displayMode: 'full' } },
+      { autoWrite: true }
+    );
     assert.equal(blockedAuto.ok, false);
     assert.equal(blockedAuto.skipped, true);
     assert.equal(blockedAuto.reason, 'startup_restore_pending');
 
-    const blockedAutoMig = await h2.api.saveSettingsForTest({ topbarMode: 'full' }, { source: 'auto_migration' });
+    const blockedAutoMig = await h2.api.saveSettingsForTest(
+      { topbarMode: 'full' },
+      { source: 'auto_migration' }
+    );
     assert.equal(blockedAutoMig.ok, false);
     assert.equal(blockedAutoMig.skipped, true);
     assert.equal(blockedAutoMig.reason, 'startup_restore_pending');
-    assert.equal(savedPayloads2.length, 0, '未完成权威恢复前任何 autoWrite / auto_migration 均须被拦截');
+    assert.equal(
+      savedPayloads2.length,
+      0,
+      '未完成权威恢复前任何 autoWrite / auto_migration 均须被拦截'
+    );
 
     ready2 = true;
     await h2.flushTimersByDelay((t) => t.delayMs === 500);
     assert.equal(h2.api.getSettingsRestoreStateForTest().hasAuthoritativeHostRestore, true);
-    assert.ok(savedPayloads2.some((p) => p.topbarMode === 'full' && p.hideTopbar === false), '重试权威恢复后应落盘 legacyTopbarResidue 迁移');
-    assert.ok(savedPayloads2.some((p) => p.dockPosition === 'flow'), '重试权威恢复后应落盘 dockPosition=page 迁移');
-    assert.ok(savedPayloads2.some((p) => p.autoSessionStatusEnabled === false && p.hideAccountEmail === true), '重试权威恢复后应落盘 diskMigrationPatch 迁移');
+    assert.ok(
+      savedPayloads2.some((p) => p.topbarMode === 'full' && p.hideTopbar === false),
+      '重试权威恢复后应落盘 legacyTopbarResidue 迁移'
+    );
+    assert.ok(
+      savedPayloads2.some((p) => p.dockPosition === 'flow'),
+      '重试权威恢复后应落盘 dockPosition=page 迁移'
+    );
+    assert.ok(
+      savedPayloads2.some(
+        (p) => p.autoSessionStatusEnabled === false && p.hideAccountEmail === true
+      ),
+      '重试权威恢复后应落盘 diskMigrationPatch 迁移'
+    );
   } finally {
     h2.api.dispose();
   }
@@ -1014,13 +1240,24 @@ test('Issue #446: 首次权威 /get-settings 恢复中的合法旧配置迁移�
   try {
     await new Promise((r) => setTimeout(r, 25));
     const stErr = h3.api.getSettingsRestoreStateForTest();
-    assert.equal(stErr.hasAuthoritativeHostRestore, false, '恢复中途抛错时绝不可提前置位 hasAuthoritativeHostRestore');
+    assert.equal(
+      stErr.hasAuthoritativeHostRestore,
+      false,
+      '恢复中途抛错时绝不可提前置位 hasAuthoritativeHostRestore'
+    );
     assert.equal(stErr.hasCompletedStartupRestore, false);
     assert.equal(stErr.retryScheduled, true, '恢复中途抛错后应调度重试');
     assert.equal(savedPayloads3.length, 0, '恢复中途抛错时，半途收集的迁移写回绝不可提前落盘');
 
-    const blockedAfterErr = await h3.api.saveSettingsForTest({ uiPreferences: { displayMode: 'full' } }, { autoWrite: true });
-    assert.equal(blockedAfterErr.reason, 'startup_restore_pending', '恢复异常回滚后仍须继续拦截背景 autoWrite');
+    const blockedAfterErr = await h3.api.saveSettingsForTest(
+      { uiPreferences: { displayMode: 'full' } },
+      { autoWrite: true }
+    );
+    assert.equal(
+      blockedAfterErr.reason,
+      'startup_restore_pending',
+      '恢复异常回滚后仍须继续拦截背景 autoWrite'
+    );
 
     await h3.flushTimersByDelay((t) => t.delayMs === 500);
     const stRecovered = h3.api.getSettingsRestoreStateForTest();
@@ -1028,7 +1265,11 @@ test('Issue #446: 首次权威 /get-settings 恢复中的合法旧配置迁移�
     assert.equal(stRecovered.hasCompletedStartupRestore, true);
     assert.ok(savedPayloads3.some((p) => p.topbarMode === 'full' && p.hideTopbar === false));
     assert.ok(savedPayloads3.some((p) => p.dockPosition === 'flow'));
-    assert.ok(savedPayloads3.some((p) => p.autoSessionStatusEnabled === false && p.hideAccountEmail === true));
+    assert.ok(
+      savedPayloads3.some(
+        (p) => p.autoSessionStatusEnabled === false && p.hideAccountEmail === true
+      )
+    );
   } finally {
     h3.api.dispose();
   }
@@ -1044,10 +1285,11 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
       backendSource: 'ide-bridge',
       version: '1.0.97',
       capabilities: { embedMode: 'ide-panel', nativeSettings: false, settings: true },
-      loadPanelLocale: (lang) => new Promise((resolve) => {
-        if (lang === 'ja') resolveLocaleJaA = () => resolve({ 'header.title': 'JA' });
-        else resolve({});
-      }),
+      loadPanelLocale: (lang) =>
+        new Promise((resolve) => {
+          if (lang === 'ja') resolveLocaleJaA = () => resolve({ 'header.title': 'JA' });
+          else resolve({});
+        }),
       invoke: async (route, body) => {
         if (route === '/get-settings') {
           reqCountA += 1;
@@ -1081,7 +1323,11 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
   });
   try {
     await new Promise((r) => setTimeout(r, 25));
-    assert.equal(typeof resolveLocaleJaA, 'function', 'IDE 模式下缺失 ja 语言包应挂起等待 loadPanelLocale');
+    assert.equal(
+      typeof resolveLocaleJaA,
+      'function',
+      'IDE 模式下缺失 ja 语言包应挂起等待 loadPanelLocale'
+    );
 
     hA.sandbox.dispatchEvent(new hA.sandbox.CustomEvent('ag-context-meter:transport-ready'));
     await new Promise((r) => setTimeout(r, 25));
@@ -1093,8 +1339,16 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
     resolveLocaleJaA();
     await new Promise((r) => setTimeout(r, 25));
     assert.equal(hA.api.getPanelLanguage(), 'en', '迟到旧请求醒来绝不可把 panelLanguage 回滚为 ja');
-    assert.equal(hA.api.getCompactVoidGuardStateForTest().displayMode, 'compact', '迟到旧请求醒来绝不可把 displayMode 回滚为 full');
-    assert.equal(hA.api.getPlanSettings().currency, 'JPY', '迟到旧请求醒来绝不可把 customPlan 回滚为 USD');
+    assert.equal(
+      hA.api.getCompactVoidGuardStateForTest().displayMode,
+      'compact',
+      '迟到旧请求醒来绝不可把 displayMode 回滚为 full'
+    );
+    assert.equal(
+      hA.api.getPlanSettings().currency,
+      'JPY',
+      '迟到旧请求醒来绝不可把 customPlan 回滚为 USD'
+    );
     assert.equal(savedPayloadsA.length, 0, '迟到旧请求不得刷出过期迁移写盘');
   } finally {
     hA.api.dispose();
@@ -1109,13 +1363,14 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
       backendSource: 'ide-bridge',
       version: '1.0.97',
       capabilities: { embedMode: 'ide-panel', nativeSettings: false, settings: true },
-      loadPanelLocale: (lang) => new Promise((resolve) => {
-        if (lang === 'ja' && !resolveLocaleJaB) {
-          resolveLocaleJaB = () => resolve({ 'header.title': 'JA' });
-        } else {
-          resolve({ 'header.title': 'JA' });
-        }
-      }),
+      loadPanelLocale: (lang) =>
+        new Promise((resolve) => {
+          if (lang === 'ja' && !resolveLocaleJaB) {
+            resolveLocaleJaB = () => resolve({ 'header.title': 'JA' });
+          } else {
+            resolve({ 'header.title': 'JA' });
+          }
+        }),
       invoke: async (route, body) => {
         if (route === '/get-settings') {
           reqCountB += 1;
@@ -1145,7 +1400,11 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
 
     const stSuperseded = hB.api.getSettingsRestoreStateForTest();
     assert.equal(hB.api.getPanelLanguage(), 'zh-CN', 'await 期间用户操作后，过期语言切换必须中止');
-    assert.equal(stSuperseded.hasAuthoritativeHostRestore, false, 'await 期间被用户操作中断时绝不可提交权威恢复');
+    assert.equal(
+      stSuperseded.hasAuthoritativeHostRestore,
+      false,
+      'await 期间被用户操作中断时绝不可提交权威恢复'
+    );
     assert.equal(stSuperseded.retryScheduled, true, 'await 期间被用户操作中断后应调度补拉');
     assert.equal(savedPayloadsB.length, 0, 'await 期间被中断时不得刷出过期迁移');
 
@@ -1166,11 +1425,18 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
     hostTransport: {
       backendSource: 'ide-bridge',
       version: '1.0.97',
-      capabilities: { embedMode: 'ide-panel', nativeSettings: false, settings: true, contextUnlock: true, cloudCodeContextProxy: true },
-      loadPanelLocale: (lang) => new Promise((resolve) => {
-        if (lang === 'ja') resolveLocaleJaC = () => resolve({ 'header.title': 'JA' });
-        else resolve({});
-      }),
+      capabilities: {
+        embedMode: 'ide-panel',
+        nativeSettings: false,
+        settings: true,
+        contextUnlock: true,
+        cloudCodeContextProxy: true
+      },
+      loadPanelLocale: (lang) =>
+        new Promise((resolve) => {
+          if (lang === 'ja') resolveLocaleJaC = () => resolve({ 'header.title': 'JA' });
+          else resolve({});
+        }),
       invoke: async (route, body) => {
         if (route === '/get-settings') {
           return {
@@ -1185,7 +1451,10 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
         }
         if (route === '/context-unlock-status') {
           unlockCallsC1 += 1;
-          return { ok: true, data: { status: 'patched_loaded', runtimeEvidence: { restartDetected: true } } };
+          return {
+            ok: true,
+            data: { status: 'patched_loaded', runtimeEvidence: { restartDetected: true } }
+          };
         }
         if (route === '/cloudcode-context-status') return { ok: true, data: {} };
         if (route === '/save-settings') {
@@ -1236,24 +1505,41 @@ test('Issue #446: 异步语言包加载期间被新恢复抢占、用户操作�
     },
     getContextUnlockStatusImpl: async () => {
       unlockCallsC2 += 1;
-      return { ok: true, data: { status: 'patched_loaded', runtimeEvidence: { restartDetected: true } } };
+      return {
+        ok: true,
+        data: { status: 'patched_loaded', runtimeEvidence: { restartDetected: true } }
+      };
     }
   });
   try {
     await new Promise((r) => setTimeout(r, 25));
-    assert.equal(unlockCallsC2, 0, 'bootSettings 回退阶段不得提前触发 refreshUnlockStatus 误清空待核验状态');
+    assert.equal(
+      unlockCallsC2,
+      0,
+      'bootSettings 回退阶段不得提前触发 refreshUnlockStatus 误清空待核验状态'
+    );
     assert.equal(savedPayloadsC2.length, 0);
 
     await hC2.flushTimersByDelay((t) => t.delayMs === 500);
     assert.equal(hC2.api.getSettingsRestoreStateForTest().hasAuthoritativeHostRestore, false);
-    assert.equal(savedPayloadsC2.length, 0, '权威恢复未完成前 initDetectTimer 触发的 restartVerification 清理写盘必须被拦截');
+    assert.equal(
+      savedPayloadsC2.length,
+      0,
+      '权威恢复未完成前 initDetectTimer 触发的 restartVerification 清理写盘必须被拦截'
+    );
 
     readyC2 = true;
     const unlockCallsBeforeRecovery = unlockCallsC2;
     await hC2.flushTimersByDelay((t) => t.delayMs === 1500);
     assert.equal(hC2.api.getSettingsRestoreStateForTest().hasAuthoritativeHostRestore, true);
-    assert.equal(unlockCallsC2, unlockCallsBeforeRecovery + 1, '权威恢复提交后应触发一次 refreshUnlockStatus');
-    assert.ok(savedPayloadsC2.some((p) => p?.uiPreferences && p.uiPreferences.restartVerification === null));
+    assert.equal(
+      unlockCallsC2,
+      unlockCallsBeforeRecovery + 1,
+      '权威恢复提交后应触发一次 refreshUnlockStatus'
+    );
+    assert.ok(
+      savedPayloadsC2.some((p) => p?.uiPreferences && p.uiPreferences.restartVerification === null)
+    );
   } finally {
     hC2.api.dispose();
   }
@@ -1294,12 +1580,13 @@ test('Issue #446: 权威迁移串行落盘杜绝异步读写丢失、真实 coll
   });
   try {
     const deadlineA = Date.now() + 500;
-    while (Date.now() < deadlineA && (
-      asyncStore.topbarMode !== 'full'
-      || asyncStore.autoSessionStatusEnabled !== false
-      || asyncStore.hideAccountEmail !== true
-      || curInFlight > 0
-    )) {
+    while (
+      Date.now() < deadlineA &&
+      (asyncStore.topbarMode !== 'full' ||
+        asyncStore.autoSessionStatusEnabled !== false ||
+        asyncStore.hideAccountEmail !== true ||
+        curInFlight > 0)
+    ) {
       await new Promise((r) => setTimeout(r, 15));
     }
     await new Promise((r) => setTimeout(r, 20));
@@ -1317,21 +1604,29 @@ test('Issue #446: 权威迁移串行落盘杜绝异步读写丢失、真实 coll
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue446-real-mig-'));
   const auxDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue446-aux-preserve-'));
   try {
-    const seedRes = collector.savePluginSettings({
-      panelLanguage: 'en',
-      topbarMode: 'compact',
-      hideTopbar: true,
-      autoHideTopbarOnDockedPanel: true,
-      dockPosition: 'page'
-    }, { agDir: tmpDir });
-    assert.equal(seedRes.ok, true, `真实 savePluginSettings 写入 topbarMode 不得抛错: ${JSON.stringify(seedRes)}`);
+    const seedRes = collector.savePluginSettings(
+      {
+        panelLanguage: 'en',
+        topbarMode: 'compact',
+        hideTopbar: true,
+        autoHideTopbarOnDockedPanel: true,
+        dockPosition: 'page'
+      },
+      { agDir: tmpDir }
+    );
+    assert.equal(
+      seedRes.ok,
+      true,
+      `真实 savePluginSettings 写入 topbarMode 不得抛错: ${JSON.stringify(seedRes)}`
+    );
 
     const hB = createRendererSandbox({
       initialLocalStorage: {
         ag_session_auto_status_v1: 'false',
         ag_hide_account_email: 'true'
       },
-      getSettingsImpl: async (arg) => collector.getPluginSettings({ agDir: tmpDir, email: arg?.email }),
+      getSettingsImpl: async (arg) =>
+        collector.getPluginSettings({ agDir: tmpDir, email: arg?.email }),
       saveSettingsImpl: async (payload) => collector.savePluginSettings(payload, { agDir: tmpDir })
     });
     try {
@@ -1348,15 +1643,29 @@ test('Issue #446: 权威迁移串行落盘杜绝异步读写丢失、真实 coll
       hB.api.dispose();
     }
 
-    assert.equal(collector.savePluginSettings({ panelDockMode: 'aux', hideTopbar: true }, { agDir: auxDir }).ok, true);
-    assert.equal(collector.savePluginSettings({ topbarMode: 'full', hideTopbar: false, autoHideTopbarOnDockedPanel: false }, { agDir: auxDir }).ok, true);
+    assert.equal(
+      collector.savePluginSettings({ panelDockMode: 'aux', hideTopbar: true }, { agDir: auxDir })
+        .ok,
+      true
+    );
+    assert.equal(
+      collector.savePluginSettings(
+        { topbarMode: 'full', hideTopbar: false, autoHideTopbarOnDockedPanel: false },
+        { agDir: auxDir }
+      ).ok,
+      true
+    );
     const auxPersisted = collector.getPluginSettings({ agDir: auxDir });
     assert.equal(auxPersisted.topbarMode, 'full');
     assert.equal(auxPersisted.panelDockMode, 'aux');
     assert.equal(auxPersisted.dockPosition, 'aux');
   } finally {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
-    try { fs.rmSync(auxDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.rmSync(auxDir, { recursive: true, force: true });
+    } catch {}
   }
 
   const savedPayloadsC1 = [];
@@ -1429,4 +1738,3 @@ test('Issue #446: 权威迁移串行落盘杜绝异步读写丢失、真实 coll
     hC2.api.dispose();
   }
 });
-

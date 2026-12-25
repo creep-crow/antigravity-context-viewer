@@ -34,7 +34,21 @@ function createInteractiveDomEnv(opts = {}) {
     const src = String(html || '');
     const stack = [parent];
     const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*?)(\/?)>|([^<]+)/g;
-    const voidTags = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'ellipse', 'line', 'polygon', 'polyline']);
+    const voidTags = new Set([
+      'input',
+      'img',
+      'br',
+      'hr',
+      'meta',
+      'link',
+      'path',
+      'circle',
+      'rect',
+      'ellipse',
+      'line',
+      'polygon',
+      'polyline'
+    ]);
     let m;
     while ((m = tokenRe.exec(src)) !== null) {
       if (m[5] !== undefined) {
@@ -57,7 +71,8 @@ function createInteractiveDomEnv(opts = {}) {
         continue;
       }
       const el = makeEl(tag);
-      const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+      const attrRe =
+        /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
       let am;
       while ((am = attrRe.exec(attrStr)) !== null) {
         const name = am[1];
@@ -93,7 +108,11 @@ function createInteractiveDomEnv(opts = {}) {
       } else if (op === '^=') {
         if (actual === null || !String(actual).startsWith(expected)) return false;
       } else if (op === '*=') {
-        if (actual === null || !String(actual).toLowerCase().includes(String(expected).toLowerCase())) return false;
+        if (
+          actual === null ||
+          !String(actual).toLowerCase().includes(String(expected).toLowerCase())
+        )
+          return false;
       }
     }
     rest = rest.replace(attrRe, '');
@@ -110,19 +129,21 @@ function createInteractiveDomEnv(opts = {}) {
   }
 
   function matchSelector(el, sel) {
-    return String(sel || '').split(',').some((part) => {
-      const tokens = part.trim().split(/\s+/).filter(Boolean);
-      if (tokens.length === 0) return false;
-      if (!matchSingle(el, tokens[tokens.length - 1])) return false;
-      if (tokens.length === 1) return true;
-      let cur = el.parentElement;
-      let idx = tokens.length - 2;
-      while (cur && idx >= 0) {
-        if (matchSingle(cur, tokens[idx])) idx -= 1;
-        cur = cur.parentElement;
-      }
-      return idx < 0;
-    });
+    return String(sel || '')
+      .split(',')
+      .some((part) => {
+        const tokens = part.trim().split(/\s+/).filter(Boolean);
+        if (tokens.length === 0) return false;
+        if (!matchSingle(el, tokens[tokens.length - 1])) return false;
+        if (tokens.length === 1) return true;
+        let cur = el.parentElement;
+        let idx = tokens.length - 2;
+        while (cur && idx >= 0) {
+          if (matchSingle(cur, tokens[idx])) idx -= 1;
+          cur = cur.parentElement;
+        }
+        return idx < 0;
+      });
   }
 
   function makeText(val) {
@@ -131,8 +152,12 @@ function createInteractiveDomEnv(opts = {}) {
       nodeValue: String(val ?? ''),
       ownerDocument: doc,
       parentElement: null,
-      get textContent() { return this.nodeValue; },
-      set textContent(v) { this.nodeValue = String(v ?? ''); },
+      get textContent() {
+        return this.nodeValue;
+      },
+      set textContent(v) {
+        this.nodeValue = String(v ?? '');
+      },
       remove() {
         if (!this.parentElement) return;
         const idx = this.parentElement.childNodes.indexOf(this);
@@ -150,18 +175,21 @@ function createInteractiveDomEnv(opts = {}) {
     const activeCaptures = new Set();
     let explicitTabIndex = null;
 
-    const styleProxy = new Proxy({}, {
-      get(_t, prop) {
-        if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
-        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-        if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
-        return styleMap.get(String(prop)) || '';
-      },
-      set(_t, prop, v) {
-        styleMap.set(String(prop), String(v));
-        return true;
+    const styleProxy = new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
+          if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+          if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
+          return styleMap.get(String(prop)) || '';
+        },
+        set(_t, prop, v) {
+          styleMap.set(String(prop), String(v));
+          return true;
+        }
       }
-    });
+    );
 
     const el = {
       nodeType,
@@ -176,7 +204,12 @@ function createInteractiveDomEnv(opts = {}) {
       scrollLeft: 0,
       width: 0,
       height: 0,
-      value: (String(tagName || '').toUpperCase() === 'INPUT' || String(tagName || '').toUpperCase() === 'TEXTAREA' || String(tagName || '').toUpperCase() === 'SELECT') ? '' : undefined,
+      value:
+        String(tagName || '').toUpperCase() === 'INPUT' ||
+        String(tagName || '').toUpperCase() === 'TEXTAREA' ||
+        String(tagName || '').toUpperCase() === 'SELECT'
+          ? ''
+          : undefined,
       selectionStart: 0,
       selectionEnd: 0,
       shadowRoot: null,
@@ -201,15 +234,30 @@ function createInteractiveDomEnv(opts = {}) {
         color: 'rgb(244, 244, 246)'
       },
       style: styleProxy,
-      get children() { return el.childNodes.filter((n) => n.nodeType === 1); },
-      get firstChild() { return el.childNodes[0] || null; },
-      get lastChild() { return el.childNodes[el.childNodes.length - 1] || null; },
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return Array.from(classes).join(' '); },
+      get children() {
+        return el.childNodes.filter((n) => n.nodeType === 1);
+      },
+      get firstChild() {
+        return el.childNodes[0] || null;
+      },
+      get lastChild() {
+        return el.childNodes[el.childNodes.length - 1] || null;
+      },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       },
       get tabIndex() {
         if (explicitTabIndex !== null) return explicitTabIndex;
@@ -218,7 +266,13 @@ function createInteractiveDomEnv(opts = {}) {
           return Number.isFinite(parsed) ? parsed : -1;
         }
         const t = el.tagName;
-        if (t === 'BUTTON' || t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || (t === 'A' && attrs.has('href'))) {
+        if (
+          t === 'BUTTON' ||
+          t === 'INPUT' ||
+          t === 'SELECT' ||
+          t === 'TEXTAREA' ||
+          (t === 'A' && attrs.has('href'))
+        ) {
           return 0;
         }
         return -1;
@@ -229,12 +283,21 @@ function createInteractiveDomEnv(opts = {}) {
         attrs.set('tabindex', String(explicitTabIndex));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => { if (c) classes.add(c); }); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); },
+        add(...cs) {
+          cs.forEach((c) => {
+            if (c) classes.add(c);
+          });
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        },
         toggle(c, force) {
           const next = force === undefined ? !classes.has(c) : Boolean(force);
-          if (next) classes.add(c); else classes.delete(c);
+          if (next) classes.add(c);
+          else classes.delete(c);
           return next;
         }
       },
@@ -258,7 +321,9 @@ function createInteractiveDomEnv(opts = {}) {
           el.childNodes.push(tn);
         }
       },
-      get innerHTML() { return el._innerHTML || ''; },
+      get innerHTML() {
+        return el._innerHTML || '';
+      },
       set innerHTML(html) {
         el._innerHTML = String(html || '');
         parseHtmlInto(el, el._innerHTML);
@@ -281,7 +346,9 @@ function createInteractiveDomEnv(opts = {}) {
         if (key === 'hidden') return el.hidden ? '' : null;
         return attrs.has(key) ? attrs.get(key) : null;
       },
-      hasAttribute(k) { return el.getAttribute(k) !== null; },
+      hasAttribute(k) {
+        return el.getAttribute(k) !== null;
+      },
       removeAttribute(k) {
         const key = String(k);
         attrs.delete(key);
@@ -324,8 +391,12 @@ function createInteractiveDomEnv(opts = {}) {
         el.shadowRoot = sr;
         return sr;
       },
-      getBoundingClientRect() { return { ...el._rect }; },
-      matches(sel) { return matchSelector(el, sel); },
+      getBoundingClientRect() {
+        return { ...el._rect };
+      },
+      matches(sel) {
+        return matchSelector(el, sel);
+      },
       closest(sel) {
         let cur = el;
         while (cur && cur.nodeType === 1) {
@@ -345,7 +416,9 @@ function createInteractiveDomEnv(opts = {}) {
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       setPointerCapture(pid) {
         activeCaptures.add(pid);
         el.pointerCaptureLog.push(pid);
@@ -361,7 +434,9 @@ function createInteractiveDomEnv(opts = {}) {
         if (!elListeners.has(type)) elListeners.set(type, new Set());
         elListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) { elListeners.get(type)?.delete(fn); },
+      removeEventListener(type, fn) {
+        elListeners.get(type)?.delete(fn);
+      },
       getListenerCount() {
         let n = 0;
         for (const set of elListeners.values()) n += set.size;
@@ -381,11 +456,19 @@ function createInteractiveDomEnv(opts = {}) {
         if (!e.target) e.target = el;
         if (typeof e.preventDefault !== 'function') {
           e.defaultPrevented = false;
-          e.preventDefault = () => { e.defaultPrevented = true; };
+          e.preventDefault = () => {
+            e.defaultPrevented = true;
+          };
         }
-        if (typeof e.stopPropagation !== 'function') e.stopPropagation = () => { e._stopped = true; };
+        if (typeof e.stopPropagation !== 'function')
+          e.stopPropagation = () => {
+            e._stopped = true;
+          };
         if (typeof e.stopImmediatePropagation !== 'function') {
-          e.stopImmediatePropagation = () => { e._stopped = true; e._stoppedImmediate = true; };
+          e.stopImmediatePropagation = () => {
+            e._stopped = true;
+            e._stoppedImmediate = true;
+          };
         }
         const chain = [];
         let cur = el;
@@ -433,7 +516,9 @@ function createInteractiveDomEnv(opts = {}) {
         }
         return !e.defaultPrevented;
       },
-      _getListeners(type) { return elListeners.get(type) || null; }
+      _getListeners(type) {
+        return elListeners.get(type) || null;
+      }
     };
 
     if (el.tagName === 'CANVAS') {
@@ -441,14 +526,16 @@ function createInteractiveDomEnv(opts = {}) {
       const ctx2d = {
         canvas: el,
         transformCalls,
-        setTransform(a, b, c, d, e, f) { transformCalls.push([a, b, c, d, e, f]); },
-        clearRect() { },
-        save() { },
-        restore() { },
-        beginPath() { },
-        rect() { },
-        roundRect() { },
-        fill() { }
+        setTransform(a, b, c, d, e, f) {
+          transformCalls.push([a, b, c, d, e, f]);
+        },
+        clearRect() {},
+        save() {},
+        restore() {},
+        beginPath() {},
+        rect() {},
+        roundRect() {},
+        fill() {}
       };
       el._ctx2d = ctx2d;
       el.getContext = (k) => (k === '2d' ? ctx2d : null);
@@ -475,17 +562,27 @@ function createInteractiveDomEnv(opts = {}) {
         setStart(n, o) {
           this.startContainer = n;
           this.startOffset = o;
-          if (!this.endContainer) { this.endContainer = n; this.endOffset = o; }
-          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
+          if (!this.endContainer) {
+            this.endContainer = n;
+            this.endOffset = o;
+          }
+          this.collapsed =
+            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
         },
         setEnd(n, o) {
           this.endContainer = n;
           this.endOffset = o;
-          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
+          this.collapsed =
+            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
         },
         collapse(toStart) {
-          if (toStart) { this.endContainer = this.startContainer; this.endOffset = this.startOffset; }
-          else { this.startContainer = this.endContainer; this.startOffset = this.endOffset; }
+          if (toStart) {
+            this.endContainer = this.startContainer;
+            this.endOffset = this.startOffset;
+          } else {
+            this.startContainer = this.endContainer;
+            this.startOffset = this.endOffset;
+          }
           this.collapsed = true;
         },
         selectNodeContents(n) {
@@ -497,14 +594,21 @@ function createInteractiveDomEnv(opts = {}) {
         },
         toString() {
           if (this.startContainer === this.endContainer && this.startContainer?.nodeType === 3) {
-            return String(this.startContainer.nodeValue || '').slice(this.startOffset, this.endOffset);
+            return String(this.startContainer.nodeValue || '').slice(
+              this.startOffset,
+              this.endOffset
+            );
           }
           return '';
         }
       };
     },
     execCommand(cmd, _ui, val) {
-      if (cmd === 'insertText' && doc.activeElement && doc.activeElement.getAttribute?.('contenteditable') === 'true') {
+      if (
+        cmd === 'insertText' &&
+        doc.activeElement &&
+        doc.activeElement.getAttribute?.('contenteditable') === 'true'
+      ) {
         doc.activeElement.textContent += String(val || '');
         return true;
       }
@@ -514,7 +618,7 @@ function createInteractiveDomEnv(opts = {}) {
       const walk = (n) => {
         if (!n) return null;
         if (n.id === id) return n;
-        for (const ch of (n.children || [])) {
+        for (const ch of n.children || []) {
           const hit = walk(ch);
           if (hit) return hit;
         }
@@ -528,7 +632,9 @@ function createInteractiveDomEnv(opts = {}) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     getListenerCount() {
       let n = 0;
       for (const set of docListeners.values()) n += set.size;
@@ -538,11 +644,19 @@ function createInteractiveDomEnv(opts = {}) {
       const e = ev || { type: '' };
       if (typeof e.preventDefault !== 'function') {
         e.defaultPrevented = false;
-        e.preventDefault = () => { e.defaultPrevented = true; };
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
       }
-      if (typeof e.stopPropagation !== 'function') e.stopPropagation = () => { e._stopped = true; };
+      if (typeof e.stopPropagation !== 'function')
+        e.stopPropagation = () => {
+          e._stopped = true;
+        };
       if (typeof e.stopImmediatePropagation !== 'function') {
-        e.stopImmediatePropagation = () => { e._stopped = true; e._stoppedImmediate = true; };
+        e.stopImmediatePropagation = () => {
+          e._stopped = true;
+          e._stoppedImmediate = true;
+        };
       }
       const winSet = winListeners.get(e.type);
       if (winSet) {
@@ -573,40 +687,65 @@ function createInteractiveDomEnv(opts = {}) {
   const win = {
     innerWidth: 1280,
     innerHeight: 800,
-    get devicePixelRatio() { return dprValue; },
-    set devicePixelRatio(v) { dprValue = Number(v) || 1; },
+    get devicePixelRatio() {
+      return dprValue;
+    },
+    set devicePixelRatio(v) {
+      dprValue = Number(v) || 1;
+    },
     performance: { now: () => now },
     getComputedStyle: (el) => el?._computedStyle || {},
     getSelection: () => ({
-      get rangeCount() { return selectionState.rangeCount; },
-      get isCollapsed() { return Boolean(selectionState.range?.collapsed); },
-      get anchorNode() { return selectionState.range?.startContainer || null; },
+      get rangeCount() {
+        return selectionState.rangeCount;
+      },
+      get isCollapsed() {
+        return Boolean(selectionState.range?.collapsed);
+      },
+      get anchorNode() {
+        return selectionState.range?.startContainer || null;
+      },
       getRangeAt: () => selectionState.range,
-      removeAllRanges() { selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 }; },
-      addRange(r) { selectionState = { rangeCount: 1, range: r, focusNode: r.endContainer, focusOffset: r.endOffset }; }
+      removeAllRanges() {
+        selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 };
+      },
+      addRange(r) {
+        selectionState = {
+          rangeCount: 1,
+          range: r,
+          focusNode: r.endContainer,
+          focusOffset: r.endOffset
+        };
+      }
     }),
     matchMedia(query) {
       const q = String(query || '');
       if (q.includes('resolution:')) {
         return {
           matches: true,
-          addEventListener(_t, fn) { dprMediaListeners.add(fn); },
-          removeEventListener(_t, fn) { dprMediaListeners.delete(fn); }
+          addEventListener(_t, fn) {
+            dprMediaListeners.add(fn);
+          },
+          removeEventListener(_t, fn) {
+            dprMediaListeners.delete(fn);
+          }
         };
       }
       return {
         matches: false,
-        addEventListener() { },
-        removeEventListener() { }
+        addEventListener() {},
+        removeEventListener() {}
       };
     },
     requestAnimationFrame: () => 0,
-    cancelAnimationFrame: () => { },
+    cancelAnimationFrame: () => {},
     addEventListener(t, fn) {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      winListeners.get(t)?.delete(fn);
+    },
     getListenerCount() {
       let n = 0;
       for (const set of winListeners.values()) n += set.size;
@@ -624,7 +763,9 @@ function createInteractiveDomEnv(opts = {}) {
       timers.set(id, { fn, runAt: now + Number(ms || 0) });
       return id;
     },
-    clearTimeout(id) { timers.delete(id); }
+    clearTimeout(id) {
+      timers.delete(id);
+    }
   };
 
   function advanceTime(ms) {
@@ -652,8 +793,16 @@ function createInteractiveDomEnv(opts = {}) {
     getDprMediaListenerCount: () => dprMediaListeners.size,
     triggerDprChange,
     setSelectionRange(r) {
-      if (!r) { selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 }; return; }
-      selectionState = { rangeCount: 1, range: r, focusNode: r.endContainer, focusOffset: r.endOffset };
+      if (!r) {
+        selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 };
+        return;
+      }
+      selectionState = {
+        rangeCount: 1,
+        range: r,
+        focusNode: r.endContainer,
+        focusOffset: r.endOffset
+      };
     }
   };
 }
@@ -702,12 +851,22 @@ function createNextPromptSandbox(env, routeId = 'conv-np-r6-10') {
     document: env.doc,
     state,
     activeDisposers,
-    localStorage: { getItem: () => null, setItem: () => { } },
+    localStorage: { getItem: () => null, setItem: () => {} },
     t: (k) => k,
     sameRouteId: (a, b) => Boolean(a && b && String(a).toLowerCase() === String(b).toLowerCase()),
     hasLiveHttpBridge: () => false,
     console,
-    Set, Map, Array, Object, String, Number, Boolean, Date, Math, RegExp, Promise,
+    Set,
+    Map,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Date,
+    Math,
+    RegExp,
+    Promise,
     setTimeout: (fn, ms) => env.win.setTimeout(fn, ms),
     clearTimeout: (id) => env.win.clearTimeout(id)
   };
@@ -780,7 +939,15 @@ test('R6-10A: typing-predictor 全局 Tab 门禁严禁劫持编辑器外交互�
 
   for (const ctrl of externalControls) {
     ctrl.focus();
-    const tabEv = { type: 'keydown', key: 'Tab', target: ctrl, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const tabEv = {
+      type: 'keydown',
+      key: 'Tab',
+      target: ctrl,
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      }
+    };
     ctrl.dispatchEvent(tabEv);
     assert.equal(tabEv.defaultPrevented, false);
     assert.equal(fixture.editor.textContent, '');
@@ -788,7 +955,15 @@ test('R6-10A: typing-predictor 全局 Tab 门禁严禁劫持编辑器外交互�
   }
 
   fixture.composer.focus();
-  const shellTab = { type: 'keydown', key: 'Tab', target: fixture.composer, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const shellTab = {
+    type: 'keydown',
+    key: 'Tab',
+    target: fixture.composer,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   fixture.composer.dispatchEvent(shellTab);
   assert.equal(shellTab.defaultPrevented, true);
   assert.equal(fixture.editor.textContent, 'Run lint and verify build');
@@ -803,7 +978,15 @@ test('R6-10A: typing-predictor 全局 Tab 门禁严禁劫持编辑器外交互�
   });
   assert.equal(res2.ok, true);
   fixture.editor.focus();
-  const editorTab = { type: 'keydown', key: 'Tab', target: fixture.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const editorTab = {
+    type: 'keydown',
+    key: 'Tab',
+    target: fixture.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   fixture.editor.dispatchEvent(editorTab);
   assert.equal(editorTab.defaultPrevented, true);
   assert.equal(fixture.editor.textContent, 'Run lint and verify build');
@@ -838,7 +1021,15 @@ test('R6-10B: next-prompt 全局 Tab 门禁严禁劫持非编辑器交互控件�
 
   for (const ctrl of [fixture.micBtn, sidebarBtn, linkEl, switchEl, shadowRadio]) {
     ctrl.focus();
-    const ev = { type: 'keydown', key: 'Tab', target: ctrl, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const ev = {
+      type: 'keydown',
+      key: 'Tab',
+      target: ctrl,
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      }
+    };
     ctrl.dispatchEvent(ev);
     assert.equal(ev.defaultPrevented, false);
     assert.equal(fixture.editor.textContent, '');
@@ -846,13 +1037,29 @@ test('R6-10B: next-prompt 全局 Tab 门禁严禁劫持非编辑器交互控件�
 
   fixture.editor.focus();
   typeaheadItem.hidden = false;
-  const blockedTab = { type: 'keydown', key: 'Tab', target: fixture.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const blockedTab = {
+    type: 'keydown',
+    key: 'Tab',
+    target: fixture.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   fixture.editor.dispatchEvent(blockedTab);
   assert.equal(blockedTab.defaultPrevented, false);
   assert.equal(fixture.editor.textContent, '');
 
   typeaheadItem.hidden = true;
-  const okTab = { type: 'keydown', key: 'Tab', target: fixture.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const okTab = {
+    type: 'keydown',
+    key: 'Tab',
+    target: fixture.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   fixture.editor.dispatchEvent(okTab);
   assert.equal(okTab.defaultPrevented, true);
   assert.equal(fixture.editor.textContent, 'Inspect remaining warnings');
@@ -885,12 +1092,23 @@ test('R6-10C: typing-predictor 空框 followup 模式下无条件执行原生补
   predictor.start();
 
   fixture.editor.focus();
-  const res = await predictor.notifyTurnCompleted({ source: 'poll-final', editorEl: fixture.editor });
+  const res = await predictor.notifyTurnCompleted({
+    source: 'poll-final',
+    editorEl: fixture.editor
+  });
   assert.equal(res.ok, true);
   assert.equal(predictor.getActiveSuggestion(fixture.editor), 'Run strict i18n check');
 
   popupItem.hidden = false;
-  const tabWhenMenuOpen = { type: 'keydown', key: 'Tab', target: fixture.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const tabWhenMenuOpen = {
+    type: 'keydown',
+    key: 'Tab',
+    target: fixture.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   fixture.editor.dispatchEvent(tabWhenMenuOpen);
   assert.equal(tabWhenMenuOpen.defaultPrevented, false);
   assert.equal(fixture.editor.textContent, '');
@@ -900,7 +1118,15 @@ test('R6-10C: typing-predictor 空框 followup 模式下无条件执行原生补
   assert.equal(directAcceptBlocked.reason, 'native_completion_open');
 
   popupItem.hidden = true;
-  const tabAfterClose = { type: 'keydown', key: 'Tab', target: fixture.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const tabAfterClose = {
+    type: 'keydown',
+    key: 'Tab',
+    target: fixture.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   fixture.editor.dispatchEvent(tabAfterClose);
   assert.equal(tabAfterClose.defaultPrevented, true);
   assert.equal(fixture.editor.textContent, 'Run strict i18n check');
@@ -938,7 +1164,11 @@ test('R6-10D: typing-predictor 与 next-prompt 在 focusout、编辑器重挂载
 
   const outsideBtn = env.doc.createElement('button');
   env.doc.body.appendChild(outsideBtn);
-  fixtureA.editor.dispatchEvent({ type: 'focusout', target: fixtureA.editor, relatedTarget: outsideBtn });
+  fixtureA.editor.dispatchEvent({
+    type: 'focusout',
+    target: fixtureA.editor,
+    relatedTarget: outsideBtn
+  });
   assert.equal(predictor.getState().isComposing, false);
 
   fixtureA.editor.focus();
@@ -1013,8 +1243,12 @@ test('R6-12A: theme-tri-switch 移除非法 aria-valuemin/max、失焦拖拽收�
     labels: { group: 'Theme', dark: 'Dark', auto: 'Auto', light: 'Light' },
     getMode: () => mode,
     getEffective: () => (mode === 'light' ? 'light' : 'dark'),
-    onSelect: (m) => { mode = m; },
-    onDragCancel: () => { cancelCount += 1; }
+    onSelect: (m) => {
+      mode = m;
+    },
+    onDragCancel: () => {
+      cancelCount += 1;
+    }
   });
   env.doc.body.appendChild(sw.host);
 
@@ -1028,7 +1262,13 @@ test('R6-12A: theme-tri-switch 移除非法 aria-valuemin/max、失焦拖拽收�
   assert.equal(canvas.width, 72);
   assert.equal(canvas.height, 72);
 
-  track.dispatchEvent({ type: 'pointerdown', button: 0, pointerType: 'mouse', pointerId: 10, clientX: 50 });
+  track.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerType: 'mouse',
+    pointerId: 10,
+    clientX: 50
+  });
   assert.equal(sw.getState().dragging, true);
   track.dispatchEvent({ type: 'lostpointercapture', pointerId: 10 });
   assert.equal(sw.getState().dragging, false);
@@ -1036,7 +1276,13 @@ test('R6-12A: theme-tri-switch 移除非法 aria-valuemin/max、失焦拖拽收�
   sw.sync('light', 'light');
   assert.equal(sw.getState().mode, 'light');
 
-  track.dispatchEvent({ type: 'pointerdown', button: 0, pointerType: 'mouse', pointerId: 11, clientX: 50 });
+  track.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerType: 'mouse',
+    pointerId: 11,
+    clientX: 50
+  });
   assert.equal(sw.getState().dragging, true);
   env.win.dispatchEvent({ type: 'blur' });
   assert.equal(sw.getState().dragging, false);
@@ -1044,9 +1290,21 @@ test('R6-12A: theme-tri-switch 移除非法 aria-valuemin/max、失焦拖拽收�
   sw.sync('dark', 'dark');
   assert.equal(sw.getState().mode, 'dark');
 
-  track.dispatchEvent({ type: 'pointerdown', button: 0, pointerType: 'mouse', pointerId: 12, clientX: 50 });
+  track.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerType: 'mouse',
+    pointerId: 12,
+    clientX: 50
+  });
   assert.equal(sw.getState().dragging, true);
-  track.dispatchEvent({ type: 'pointermove', pointerType: 'mouse', pointerId: 12, buttons: 0, clientX: 80 });
+  track.dispatchEvent({
+    type: 'pointermove',
+    pointerType: 'mouse',
+    pointerId: 12,
+    buttons: 0,
+    clientX: 80
+  });
   assert.equal(sw.getState().dragging, false);
   assert.equal(cancelCount, 3);
   sw.sync('auto', 'dark');
@@ -1081,8 +1339,12 @@ test('R6-12B: PlanBlurWheel 与 LanguageBlurWheel 在 pointerdown 即刻捕获�
     target: 'country',
     lang: 'en',
     initialCode: 'US',
-    onConfirm: () => { planConfirmed += 1; },
-    onDragCancel: () => { planDragCancels += 1; }
+    onConfirm: () => {
+      planConfirmed += 1;
+    },
+    onDragCancel: () => {
+      planDragCancels += 1;
+    }
   });
 
   const startPlanDrag = (pid) => {
@@ -1112,7 +1374,13 @@ test('R6-12B: PlanBlurWheel 与 LanguageBlurWheel 在 pointerdown 即刻捕获�
   assert.equal(planDragCancels, 2);
 
   startPlanDrag(23);
-  planWheel.vpEl.dispatchEvent({ type: 'pointermove', pointerId: 23, buttons: 0, clientX: 120, clientY: 130 });
+  planWheel.vpEl.dispatchEvent({
+    type: 'pointermove',
+    pointerId: 23,
+    buttons: 0,
+    clientX: 120,
+    clientY: 130
+  });
   assert.equal(planWheel.dragging, false);
   assert.equal(planConfirmed, 0);
   assert.equal(planDragCancels, 3);
@@ -1130,12 +1398,24 @@ test('R6-12B: PlanBlurWheel 与 LanguageBlurWheel 在 pointerdown 即刻捕获�
       win: env.win,
       triggerEl: triggerBtn,
       currentLang: 'en',
-      onSelect: () => { selectedCount += 1; },
-      onClose: () => { closedCount += 1; }
+      onSelect: () => {
+        selectedCount += 1;
+      },
+      onClose: () => {
+        closedCount += 1;
+      }
     });
     const vp = pop.wheel.vpEl;
     const opt = vp.querySelector('.ag-pw-item');
-    vp.dispatchEvent({ type: 'pointerdown', button: 0, buttons: 1, pointerId: 31, clientX: 120, clientY: 150, target: opt });
+    vp.dispatchEvent({
+      type: 'pointerdown',
+      button: 0,
+      buttons: 1,
+      pointerId: 31,
+      clientX: 120,
+      clientY: 150,
+      target: opt
+    });
     assert.equal(pop.wheel.dragging, true);
     assert.ok(vp.pointerCaptureLog.includes(31));
 
@@ -1144,7 +1424,13 @@ test('R6-12B: PlanBlurWheel 与 LanguageBlurWheel 在 pointerdown 即刻捕获�
     } else if (mode === 'blur') {
       env.win.dispatchEvent({ type: 'blur' });
     } else {
-      vp.dispatchEvent({ type: 'pointermove', pointerId: 31, buttons: 0, clientX: 120, clientY: 130 });
+      vp.dispatchEvent({
+        type: 'pointermove',
+        pointerId: 31,
+        buttons: 0,
+        clientX: 120,
+        clientY: 130
+      });
     }
     assert.equal(pop.wheel.dragging, false);
     assert.equal(selectedCount, 0);
@@ -1183,17 +1469,40 @@ test('R6-12C: LanguageBlurWheel 21 项无障碍净化、双滚轮 dialog Tab 循
   const activeId1 = langWheel.vpEl.getAttribute('aria-activedescendant');
   assert.ok(activeId1 && activeId1 !== activeId0 && seenIds.has(activeId1));
 
-  const langFocusables = langWheel.cardEl.querySelectorAll('button, input, [tabindex]').filter((el) => !el.hidden && !el.disabled && el.tabIndex >= 0);
-  assert.equal(langFocusables.some((el) => el.getAttribute('role') === 'option'), false);
+  const langFocusables = langWheel.cardEl
+    .querySelectorAll('button, input, [tabindex]')
+    .filter((el) => !el.hidden && !el.disabled && el.tabIndex >= 0);
+  assert.equal(
+    langFocusables.some((el) => el.getAttribute('role') === 'option'),
+    false
+  );
   const lastLangEl = langFocusables[langFocusables.length - 1];
   const firstLangEl = langFocusables[0];
   lastLangEl.focus();
-  const langWrapFwd = { type: 'keydown', key: 'Tab', shiftKey: false, target: lastLangEl, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const langWrapFwd = {
+    type: 'keydown',
+    key: 'Tab',
+    shiftKey: false,
+    target: lastLangEl,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   lastLangEl.dispatchEvent(langWrapFwd);
   assert.equal(langWrapFwd.defaultPrevented, true);
   assert.equal(env.doc.activeElement, firstLangEl);
 
-  const langWrapBack = { type: 'keydown', key: 'Tab', shiftKey: true, target: firstLangEl, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const langWrapBack = {
+    type: 'keydown',
+    key: 'Tab',
+    shiftKey: true,
+    target: firstLangEl,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   firstLangEl.dispatchEvent(langWrapBack);
   assert.equal(langWrapBack.defaultPrevented, true);
   assert.equal(env.doc.activeElement, lastLangEl);
@@ -1212,22 +1521,45 @@ test('R6-12C: LanguageBlurWheel 21 项无障碍净化、双滚轮 dialog Tab 循
     lang: 'en',
     initialCode: 'US'
   });
-  const planFocusables = planWheel.cardEl.querySelectorAll('button, input, [tabindex]').filter((el) => !el.hidden && !el.disabled && el.tabIndex >= 0);
+  const planFocusables = planWheel.cardEl
+    .querySelectorAll('button, input, [tabindex]')
+    .filter((el) => !el.hidden && !el.disabled && el.tabIndex >= 0);
   const firstPlanEl = planFocusables[0];
   const lastPlanEl = planFocusables[planFocusables.length - 1];
   lastPlanEl.focus();
-  const planWrapFwd = { type: 'keydown', key: 'Tab', shiftKey: false, target: lastPlanEl, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const planWrapFwd = {
+    type: 'keydown',
+    key: 'Tab',
+    shiftKey: false,
+    target: lastPlanEl,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   lastPlanEl.dispatchEvent(planWrapFwd);
   assert.equal(planWrapFwd.defaultPrevented, true);
   assert.equal(env.doc.activeElement, firstPlanEl);
 
-  const planWrapBack = { type: 'keydown', key: 'Tab', shiftKey: true, target: firstPlanEl, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const planWrapBack = {
+    type: 'keydown',
+    key: 'Tab',
+    shiftKey: true,
+    target: firstPlanEl,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   firstPlanEl.dispatchEvent(planWrapBack);
   assert.equal(planWrapBack.defaultPrevented, true);
   assert.equal(env.doc.activeElement, lastPlanEl);
   planWheel.destroy();
 
   const css = redesignMod.buildPlanRedesignCss();
-  assert.match(css, /\.ag-pw-float-pill\s*\{[^}]*min-width:\s*min\(248px,\s*calc\(100%\s*-\s*24px\)\)/);
+  assert.match(
+    css,
+    /\.ag-pw-float-pill\s*\{[^}]*min-width:\s*min\(248px,\s*calc\(100%\s*-\s*24px\)\)/
+  );
   assert.match(css, /\.ag-pw-footer\s*\{[^}]*flex-wrap:\s*wrap/);
 });

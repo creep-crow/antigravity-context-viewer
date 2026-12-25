@@ -11,7 +11,10 @@ const RIGHT_UUID = '22222222-2222-4222-8222-222222222222';
 const THIRD_UUID = '33333333-3333-4333-8333-333333333333';
 
 function splitSelectorGroups(selector) {
-  return String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return String(selector || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function matchesSingleCompound(el, rawToken) {
@@ -30,7 +33,13 @@ function matchesSingleCompound(el, rawToken) {
       rest = rest.slice(m[0].length);
     } else if (rest.startsWith('.')) {
       const m = rest.match(/^\.([a-zA-Z0-9_-]+)/);
-      if (!m || !String(el.className || '').split(/\s+/).includes(m[1])) return false;
+      if (
+        !m ||
+        !String(el.className || '')
+          .split(/\s+/)
+          .includes(m[1])
+      )
+        return false;
       rest = rest.slice(m[0].length);
     } else if (rest.startsWith('[')) {
       const m = rest.match(/^\[([^=\]]+)(?:="([^"]*)")?\]/);
@@ -52,8 +61,16 @@ function matchesSingleCompound(el, rawToken) {
 function matchesSelector(el, selector) {
   for (const group of splitSelectorGroups(selector)) {
     if (group.includes('>')) {
-      const parts = group.split('>').map((s) => s.trim()).filter(Boolean);
-      if (parts.length === 2 && matchesSingleCompound(el, parts[1]) && el.parentNode && matchesSingleCompound(el.parentNode, parts[0])) {
+      const parts = group
+        .split('>')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (
+        parts.length === 2 &&
+        matchesSingleCompound(el, parts[1]) &&
+        el.parentNode &&
+        matchesSingleCompound(el.parentNode, parts[0])
+      ) {
         return true;
       }
       continue;
@@ -102,8 +119,12 @@ function createNavHarness(options = {}) {
       this.innerHTML = '';
       this.value = '';
       this.style = {
-        setProperty(k, v) { this[k] = String(v); },
-        removeProperty(k) { delete this[k]; }
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+        removeProperty(k) {
+          delete this[k];
+        }
       };
       this.attrs = new Map();
       this.children = [];
@@ -239,9 +260,23 @@ function createNavHarness(options = {}) {
   const doc = {
     hidden: false,
     visibilityState: 'visible',
-    documentElement: new MockEl('HTML', { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }),
+    documentElement: new MockEl('HTML', {
+      left: 0,
+      top: 0,
+      right: 1280,
+      bottom: 800,
+      width: 1280,
+      height: 800
+    }),
     head: new MockEl('HEAD'),
-    body: new MockEl('BODY', { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }),
+    body: new MockEl('BODY', {
+      left: 0,
+      top: 0,
+      right: 1280,
+      bottom: 800,
+      width: 1280,
+      height: 800
+    }),
     createElement(tag) {
       return new MockEl(tag);
     },
@@ -369,7 +404,14 @@ function createNavHarness(options = {}) {
 
 test('R14-09 P0: navDocKeydownHandler 忽略 repeat、纯修饰键与输入区快捷键，仅真实 Escape/非输入区快捷键单帧 rAF 节流且 0 连发定时器', () => {
   const env = createNavHarness();
-  const conv = new env.MockEl('MAIN', { left: 260, top: 0, right: 1260, bottom: 800, width: 1000, height: 800 });
+  const conv = new env.MockEl('MAIN', {
+    left: 260,
+    top: 0,
+    right: 1260,
+    bottom: 800,
+    width: 1000,
+    height: 800
+  });
   conv.setAttribute('data-testid', 'conversation-view');
   conv.setAttribute('data-cascade-id', LEFT_UUID);
   conv.setAttribute('data-focused', 'true');
@@ -399,12 +441,29 @@ test('R14-09 P0: navDocKeydownHandler 忽略 repeat、纯修饰键与输入区�
   env.flushRafFrame();
   env.resetCounters();
 
-  env.doc.dispatch('keydown', { key: 'Control', ctrlKey: true, repeat: false, target: nonEditTarget });
+  env.doc.dispatch('keydown', {
+    key: 'Control',
+    ctrlKey: true,
+    repeat: false,
+    target: nonEditTarget
+  });
   for (let i = 0; i < 30; i += 1) {
-    env.doc.dispatch('keydown', { key: 'Control', ctrlKey: true, repeat: true, target: nonEditTarget });
+    env.doc.dispatch('keydown', {
+      key: 'Control',
+      ctrlKey: true,
+      repeat: true,
+      target: nonEditTarget
+    });
   }
   for (const modKey of ['Meta', 'Alt', 'Shift']) {
-    env.doc.dispatch('keydown', { key: modKey, metaKey: modKey === 'Meta', altKey: modKey === 'Alt', shiftKey: modKey === 'Shift', repeat: false, target: nonEditTarget });
+    env.doc.dispatch('keydown', {
+      key: modKey,
+      metaKey: modKey === 'Meta',
+      altKey: modKey === 'Alt',
+      shiftKey: modKey === 'Shift',
+      repeat: false,
+      target: nonEditTarget
+    });
   }
   env.doc.dispatch('keydown', { key: 'b', ctrlKey: true, repeat: true, target: nonEditTarget });
   env.doc.dispatch('keydown', { key: 'c', ctrlKey: true, repeat: false, target: inputEl });
@@ -431,7 +490,14 @@ test('R14-09 P0: navDocKeydownHandler 忽略 repeat、纯修饰键与输入区�
 
 test('R14-09 P0: 普通对话正文点击 0 连发重排，布局按钮 pointerdown+click 合并为单轮，rebind 具备存活节点与节流守卫', () => {
   const env = createNavHarness();
-  const conv = new env.MockEl('MAIN', { left: 260, top: 0, right: 1260, bottom: 800, width: 1000, height: 800 });
+  const conv = new env.MockEl('MAIN', {
+    left: 260,
+    top: 0,
+    right: 1260,
+    bottom: 800,
+    width: 1000,
+    height: 800
+  });
   conv.setAttribute('data-testid', 'conversation-view');
   conv.setAttribute('data-cascade-id', LEFT_UUID);
   conv.setAttribute('data-focused', 'true');
@@ -498,7 +564,14 @@ test('R14-09 P0: 普通对话正文点击 0 连发重排，布局按钮 pointerd
   assert.equal(ctrl.getState().bookmarksPanelOpen, false);
 
   env.doc.body.removeChild(conv);
-  const nextConv = new env.MockEl('MAIN', { left: 260, top: 0, right: 1260, bottom: 800, width: 1000, height: 800 });
+  const nextConv = new env.MockEl('MAIN', {
+    left: 260,
+    top: 0,
+    right: 1260,
+    bottom: 800,
+    width: 1000,
+    height: 800
+  });
   nextConv.setAttribute('data-testid', 'conversation-view');
   nextConv.setAttribute('data-cascade-id', RIGHT_UUID);
   nextConv.setAttribute('data-focused', 'true');
@@ -572,31 +645,48 @@ test('R14-10 P1: 兼容 2.43.1 双栏路由 focused UUID 提取、+ 脏串净化
   assert.equal(ctrl.getBookmarks(LEFT_UUID).length, 1);
 
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: '' } }),
+    ctrl.extractSessionIdFromPathname({
+      location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: '' }
+    }),
     LEFT_UUID
   );
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: '?focused=default' } }),
+    ctrl.extractSessionIdFromPathname({
+      location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: '?focused=default' }
+    }),
     LEFT_UUID
   );
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: `?focused=${LEFT_UUID}+${RIGHT_UUID}` } }),
+    ctrl.extractSessionIdFromPathname({
+      location: {
+        pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`,
+        search: `?focused=${LEFT_UUID}+${RIGHT_UUID}`
+      }
+    }),
     LEFT_UUID
   );
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: '?focused=../evil' } }),
+    ctrl.extractSessionIdFromPathname({
+      location: { pathname: `/c/${LEFT_UUID}+${RIGHT_UUID}`, search: '?focused=../evil' }
+    }),
     LEFT_UUID
   );
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: `/c/default+${THIRD_UUID}`, search: '' } }),
+    ctrl.extractSessionIdFromPathname({
+      location: { pathname: `/c/default+${THIRD_UUID}`, search: '' }
+    }),
     THIRD_UUID
   );
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: '/c/session-legacy-01', search: '' } }),
+    ctrl.extractSessionIdFromPathname({
+      location: { pathname: '/c/session-legacy-01', search: '' }
+    }),
     'session-legacy-01'
   );
   assert.equal(
-    ctrl.extractSessionIdFromPathname({ location: { pathname: '/settings', search: `?focused=${RIGHT_UUID}` } }),
+    ctrl.extractSessionIdFromPathname({
+      location: { pathname: '/settings', search: `?focused=${RIGHT_UUID}` }
+    }),
     ''
   );
 
@@ -618,7 +708,10 @@ test('R14-10 P1: handleKeyDown 对 isComposing 或 keyCode === 229 直接放行�
     observeLayout: false,
     observeChat: false,
     commandHandlers: {
-      'action.export': () => { executedCount += 1; return { ok: true }; }
+      'action.export': () => {
+        executedCount += 1;
+        return { ok: true };
+      }
     }
   });
   ctrl.start();
@@ -635,8 +728,12 @@ test('R14-10 P1: handleKeyDown 对 isComposing 或 keyCode === 229 直接放行�
     shiftKey: false,
     defaultPrevented: false,
     stopped: false,
-    preventDefault() { this.defaultPrevented = true; },
-    stopPropagation() { this.stopped = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      this.stopped = true;
+    },
     ...overrides
   });
 
@@ -679,10 +776,24 @@ test('左侧批量管理栏边界加固：排除右侧原生辅助面板 aside �
 
   const env = createNavHarness({ innerWidth: 1280, innerHeight: 800 });
 
-  const rightAuxOpenAside = new env.MockEl('ASIDE', { left: 700, top: 0, right: 1280, bottom: 800, width: 580, height: 800 });
+  const rightAuxOpenAside = new env.MockEl('ASIDE', {
+    left: 700,
+    top: 0,
+    right: 1280,
+    bottom: 800,
+    width: 580,
+    height: 800
+  });
   rightAuxOpenAside.id = 'host-side-panel';
   rightAuxOpenAside.setAttribute('data-side-panel-open', 'true');
-  const rightFocusScope = new env.MockEl('DIV', { left: 700, top: 0, right: 1280, bottom: 800, width: 580, height: 800 });
+  const rightFocusScope = new env.MockEl('DIV', {
+    left: 700,
+    top: 0,
+    right: 1280,
+    bottom: 800,
+    width: 580,
+    height: 800
+  });
   rightFocusScope.setAttribute('data-side-panel-focus-scope', 'true');
   const rightBody = new env.MockEl('DIV');
   rightBody.setAttribute('data-side-panel-body', 'true');
@@ -690,16 +801,37 @@ test('左侧批量管理栏边界加固：排除右侧原生辅助面板 aside �
   rightAuxOpenAside.appendChild(rightFocusScope);
   env.doc.body.appendChild(rightAuxOpenAside);
 
-  const nestedAuxAside = new env.MockEl('ASIDE', { left: 760, top: 40, right: 1280, bottom: 800, width: 520, height: 760 });
+  const nestedAuxAside = new env.MockEl('ASIDE', {
+    left: 760,
+    top: 40,
+    right: 1280,
+    bottom: 800,
+    width: 520,
+    height: 760
+  });
   rightFocusScope.appendChild(nestedAuxAside);
 
-  const innerBodyWrapperAside = new env.MockEl('ASIDE', { left: 100, top: 0, right: 400, bottom: 800, width: 300, height: 800 });
+  const innerBodyWrapperAside = new env.MockEl('ASIDE', {
+    left: 100,
+    top: 0,
+    right: 400,
+    bottom: 800,
+    width: 300,
+    height: 800
+  });
   const innerBodyChild = new env.MockEl('DIV');
   innerBodyChild.setAttribute('data-side-panel-body', 'true');
   innerBodyWrapperAside.appendChild(innerBodyChild);
   env.doc.body.appendChild(innerBodyWrapperAside);
 
-  const rightHalfToolbarAside = new env.MockEl('ASIDE', { left: 960, top: 0, right: 1280, bottom: 800, width: 320, height: 800 });
+  const rightHalfToolbarAside = new env.MockEl('ASIDE', {
+    left: 960,
+    top: 0,
+    right: 1280,
+    bottom: 800,
+    width: 320,
+    height: 800
+  });
   env.doc.body.appendChild(rightHalfToolbarAside);
 
   assert.equal(batchMod.isRightSideAuxPanelAside(rightAuxOpenAside, env.doc), true);
@@ -715,10 +847,20 @@ test('左侧批量管理栏边界加固：排除右侧原生辅助面板 aside �
   });
   batchCtrl.start();
   assert.equal(rightAuxOpenAside.querySelector('[data-testid="ag-session-batch-header"]'), null);
-  assert.equal(rightHalfToolbarAside.querySelector('[data-testid="ag-session-batch-header"]'), null);
+  assert.equal(
+    rightHalfToolbarAside.querySelector('[data-testid="ag-session-batch-header"]'),
+    null
+  );
   batchCtrl.dispose();
 
-  const leftAside = new env.MockEl('ASIDE', { left: 0, top: 0, right: 260, bottom: 800, width: 260, height: 800 });
+  const leftAside = new env.MockEl('ASIDE', {
+    left: 0,
+    top: 0,
+    right: 260,
+    bottom: 800,
+    width: 260,
+    height: 800
+  });
   leftAside.id = 'mock-left-aside';
   env.doc.body.appendChild(leftAside);
   assert.equal(batchMod.isRightSideAuxPanelAside(leftAside, env.doc), false);
@@ -726,7 +868,14 @@ test('左侧批量管理栏边界加固：排除右侧原生辅助面板 aside �
   assert.ok(anchorFromLeftAside);
   assert.equal(anchorFromLeftAside.parent, leftAside);
 
-  const explicitLeftSidebar = new env.MockEl('DIV', { left: 0, top: 0, right: 260, bottom: 800, width: 260, height: 800 });
+  const explicitLeftSidebar = new env.MockEl('DIV', {
+    left: 0,
+    top: 0,
+    right: 260,
+    bottom: 800,
+    width: 260,
+    height: 800
+  });
   explicitLeftSidebar.setAttribute('data-testid', 'left-sidebar');
   env.doc.body.appendChild(explicitLeftSidebar);
   const anchorFromExplicit = batchMod.findSidebarBatchHeaderAnchor(env.doc);

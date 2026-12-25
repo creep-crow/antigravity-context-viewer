@@ -56,7 +56,9 @@ function createMockCdpServer(handler) {
     }
     if (req.url === '/') {
       res.setHeader('Content-Type', 'text/html');
-      res.end(`<script>window.__APP_CONFIG__ = ${JSON.stringify({ csrfToken: pageState.csrfToken })};</script>`);
+      res.end(
+        `<script>window.__APP_CONFIG__ = ${JSON.stringify({ csrfToken: pageState.csrfToken })};</script>`
+      );
       return;
     }
     res.statusCode = 404;
@@ -84,9 +86,9 @@ function createMockCdpServer(handler) {
       .digest('base64');
     socket.write(
       'HTTP/1.1 101 Switching Protocols\r\n' +
-      'Upgrade: websocket\r\n' +
-      'Connection: Upgrade\r\n' +
-      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
     );
 
     let rxBuf = Buffer.alloc(0);
@@ -139,7 +141,10 @@ function createMockCdpServer(handler) {
               val = true;
             } else if (expr.includes('window.__AGContextMeterCore=')) {
               val = true;
-            } else if (expr.includes('METER_RENDERER_VERSION') || expr.includes('__AGContextMeter?.version')) {
+            } else if (
+              expr.includes('METER_RENDERER_VERSION') ||
+              expr.includes('__AGContextMeter?.version')
+            ) {
               val = {
                 active: Boolean(pageState.hasMeter),
                 version: pageState.version,
@@ -148,21 +153,28 @@ function createMockCdpServer(handler) {
             } else if (handler?.onEvaluate) {
               val = handler.onEvaluate(expr, pageState);
             }
-            socket.write(encodeWsTextFrame(JSON.stringify({ id: msg.id, result: { result: { value: val } } })));
+            socket.write(
+              encodeWsTextFrame(JSON.stringify({ id: msg.id, result: { result: { value: val } } }))
+            );
           }
         }
       }
     });
   });
 
-  const close = () => new Promise((resolve) => {
-    for (const s of activeSockets) {
-      try { s.destroy(); } catch {}
-    }
-    activeSockets.clear();
-    try { server.closeAllConnections?.(); } catch {}
-    server.close(() => resolve());
-  });
+  const close = () =>
+    new Promise((resolve) => {
+      for (const s of activeSockets) {
+        try {
+          s.destroy();
+        } catch {}
+      }
+      activeSockets.clear();
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      server.close(() => resolve());
+    });
 
   return { server, state: pageState, close };
 }
@@ -172,20 +184,34 @@ test('RFC6455 CDP WebSocket 不发送 Origin 头并支持 AG_CDP_PORT 与候选�
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   const mock = createMockCdpServer();
-  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const port = mock.server.address().port;
   const origin = `http://127.0.0.1:${port}`;
   mock.state.pages = [
-    { type: 'page', id: 'page-main', url: `${origin}/c/11111111-1111-4111-8111-111111111111`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main` },
-    { type: 'page', id: 'page-2', url: `http://127.0.0.1:${port + 1}/c/22222222-2222-4222-8222-222222222222`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-2` }
+    {
+      type: 'page',
+      id: 'page-main',
+      url: `${origin}/c/11111111-1111-4111-8111-111111111111`,
+      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-main`
+    },
+    {
+      type: 'page',
+      id: 'page-2',
+      url: `http://127.0.0.1:${port + 1}/c/22222222-2222-4222-8222-222222222222`,
+      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/page-2`
+    }
   ];
 
-  const ws = await connectCdpWebSocket(`ws://127.0.0.1:${port}/devtools/page/page-main`, { timeoutMs: 2500 });
+  const ws = await connectCdpWebSocket(`ws://127.0.0.1:${port}/devtools/page/page-main`, {
+    timeoutMs: 2500
+  });
   ws.close();
   assert.equal(mock.state.hadOriginHeader, false, 'CDP WebSocket 握手不得携带 Origin 请求头');
 
-  const client = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/page-main`, { timeoutMs: 2500 });
+  const client = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/page-main`, {
+    timeoutMs: 2500
+  });
   const appCfg = await client.evaluateValue('(() => window.__APP_CONFIG__)()');
   client.close();
   assert.deepEqual(appCfg, { hasConfig: true, csrfToken: 'mock-cdp-csrf' });
@@ -212,25 +238,39 @@ test('watch 免改盘守护完整生命周期：等待窗口 -> 挂载注入 -> 
 
   const fakeAsarPath = path.join(tmpDir, 'app.asar');
   fs.writeFileSync(fakeAsarPath, 'mock-electron-app-asar-payload-keep-untouched');
-  const asarShaBefore = crypto.createHash('sha256').update(fs.readFileSync(fakeAsarPath)).digest('hex');
+  const asarShaBefore = crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(fakeAsarPath))
+    .digest('hex');
 
-  const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const pkgVer = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
 
   const { spawn } = require('child_process');
-  const dummyChild = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { stdio: 'ignore' });
-  t.after(() => { try { dummyChild.kill('SIGKILL'); } catch {} });
+  const dummyChild = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], {
+    stdio: 'ignore'
+  });
+  t.after(() => {
+    try {
+      dummyChild.kill('SIGKILL');
+    } catch {}
+  });
 
   let probeCall = 0;
   let injectedLog = [];
   let ensureBridgeCalls = 0;
 
-  fs.writeFileSync(path.join(stateDir, '.live-session.json'), JSON.stringify({
-    pid: dummyChild.pid,
-    port: 54321,
-    token: 'tok-watch',
-    version: pkgVer,
-    origins: ['http://127.0.0.1:51001', 'https://127.0.0.1:51002']
-  }));
+  fs.writeFileSync(
+    path.join(stateDir, '.live-session.json'),
+    JSON.stringify({
+      pid: dummyChild.pid,
+      port: 54321,
+      token: 'tok-watch',
+      version: pkgVer,
+      origins: ['http://127.0.0.1:51001', 'https://127.0.0.1:51002']
+    })
+  );
 
   const res = await cli.runWatchDaemon({
     stateDir,
@@ -303,7 +343,13 @@ test('watch 免改盘守护完整生命周期：等待窗口 -> 挂载注入 -> 
     },
     _hotInject: async (opts) => {
       injectedLog.push(opts);
-      return { ok: true, injectedCount: 2, windowCount: 2, backendVersion: pkgVer, backendSource: 'live-host' };
+      return {
+        ok: true,
+        injectedCount: 2,
+        windowCount: 2,
+        backendVersion: pkgVer,
+        backendSource: 'live-host'
+      };
     },
     _hotDispose: async () => true
   });
@@ -318,7 +364,10 @@ test('watch 免改盘守护完整生命周期：等待窗口 -> 挂载注入 -> 
   assert.equal(fs.existsSync(cli.getWatchMetaPath(stateDir)), false);
   assert.equal(fs.existsSync(path.join(stateDir, '.live-session.json')), false);
 
-  const asarShaAfter = crypto.createHash('sha256').update(fs.readFileSync(fakeAsarPath)).digest('hex');
+  const asarShaAfter = crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(fakeAsarPath))
+    .digest('hex');
   assert.equal(asarShaAfter, asarShaBefore, '免改盘 watch 守护全程绝不能改动 app.asar 字节');
 });
 
@@ -328,10 +377,26 @@ test('stopWatchDaemon 清理锁文件并支持单实例接管信号中断', asyn
   const stateDir = path.join(tmpDir, 'state');
   fs.mkdirSync(stateDir, { recursive: true });
 
-  fs.writeFileSync(cli.getWatchPidPath(stateDir), JSON.stringify({ format: 'json', pid: 999998, version: '0.8.7', buildId: 'old', script: __filename }));
+  fs.writeFileSync(
+    cli.getWatchPidPath(stateDir),
+    JSON.stringify({
+      format: 'json',
+      pid: 999998,
+      version: '0.8.7',
+      buildId: 'old',
+      script: __filename
+    })
+  );
   fs.writeFileSync(cli.getWatchMetaPath(stateDir), JSON.stringify({ pid: 999998, buildId: 'old' }));
   const lockInfo = cli.readWatchLockInfo(stateDir);
-  assert.equal(cli.shouldTakeOverWatchLock(lockInfo, { stateDir, expectedVersion: '0.8.8', expectedBuildId: 'new' }), true);
+  assert.equal(
+    cli.shouldTakeOverWatchLock(lockInfo, {
+      stateDir,
+      expectedVersion: '0.8.8',
+      expectedBuildId: 'new'
+    }),
+    true
+  );
 
   const ac = new AbortController();
   setTimeout(() => ac.abort(), 30);
@@ -365,11 +430,15 @@ test('Issue #42: v2.33 免 CDP 时通过 daemon hub 发现运行中 origin、不
   fs.mkdirSync(path.join(appSupportDir, 'Antigravity'), { recursive: true });
   fs.mkdirSync(stateDir, { recursive: true });
 
-  fs.writeFileSync(path.join(daemonDir, 'hub_1.json'), JSON.stringify({
-    pid: process.pid,
-    httpsPort: 54399,
-    csrfToken: 'mock-daemon-csrf'
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(daemonDir, 'hub_1.json'),
+    JSON.stringify({
+      pid: process.pid,
+      httpsPort: 54399,
+      csrfToken: 'mock-daemon-csrf'
+    }),
+    'utf8'
+  );
 
   const liveSnap = await cli.queryLiveWindow({
     appDataDir: appSupportDir,
@@ -386,7 +455,11 @@ test('Issue #42: v2.33 免 CDP 时通过 daemon hub 发现运行中 origin、不
   await assert.rejects(
     cli.runLiveCommand({
       platform: 'darwin',
-      _hostTarget: { platform: 'darwin', appBundlePath: '/Applications/Antigravity.app', execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity' },
+      _hostTarget: {
+        platform: 'darwin',
+        appBundlePath: '/Applications/Antigravity.app',
+        execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity'
+      },
       _queryLiveWindow: async () => liveSnap
     }),
     (err) => {
@@ -424,8 +497,17 @@ test('Issue #42: v2.33 免 CDP 时通过 daemon hub 发现运行中 origin、不
       }
       return { running: false, pageFound: false };
     },
-    _ensureBridge: async () => ({ ready: true, reused: true, backendSource: 'live-host', backendVersion: '0.8.8', liveInfo: { pid: process.pid, port: 54321, token: 't', origins: ['https://127.0.0.1:54399'] } }),
-    _hotInject: async () => { injected++; return { ok: true, injectedCount: 1, windowCount: 1 }; },
+    _ensureBridge: async () => ({
+      ready: true,
+      reused: true,
+      backendSource: 'live-host',
+      backendVersion: '0.8.8',
+      liveInfo: { pid: process.pid, port: 54321, token: 't', origins: ['https://127.0.0.1:54399'] }
+    }),
+    _hotInject: async () => {
+      injected++;
+      return { ok: true, injectedCount: 1, windowCount: 1 };
+    },
     _hotDispose: async () => true
   });
   assert.equal(watchRes.ok, true);
@@ -441,21 +523,35 @@ test('discoverAntigravityCdp 与 connect 自动过滤内置浏览器打开的第
 
   const previewSrv = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end('<html><head><title>Preview App</title></head><body><div>Local Dev Page</div></body></html>');
+    res.end(
+      '<html><head><title>Preview App</title></head><body><div>Local Dev Page</div></body></html>'
+    );
   });
-  await new Promise(r => previewSrv.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => previewSrv.close(r)));
+  await new Promise((r) => previewSrv.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => previewSrv.close(r)));
   const previewOrigin = `http://127.0.0.1:${previewSrv.address().port}`;
 
   const mock = createMockCdpServer();
-  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const port = mock.server.address().port;
   const agOrigin = `http://127.0.0.1:${port}`;
 
   mock.state.pages = [
-    { type: 'page', id: 'preview-page', title: 'Preview App', url: `${previewOrigin}/`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/preview-page` },
-    { type: 'page', id: 'ag-main', title: 'Antigravity', url: `${agOrigin}/c/33333333-3333-4333-8333-333333333333`, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/ag-main` }
+    {
+      type: 'page',
+      id: 'preview-page',
+      title: 'Preview App',
+      url: `${previewOrigin}/`,
+      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/preview-page`
+    },
+    {
+      type: 'page',
+      id: 'ag-main',
+      title: 'Antigravity',
+      url: `${agOrigin}/c/33333333-3333-4333-8333-333333333333`,
+      webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/ag-main`
+    }
   ];
 
   const appDataDir = path.join(tmpDir, 'AppSupport');
@@ -469,9 +565,19 @@ test('discoverAntigravityCdp 与 connect 自动过滤内置浏览器打开的第
 });
 
 test('Issue #78: Win32 WMI 桥接通过 -Property 创建 HideWindow=0、识别 ReturnValue 错误并在失败时安全回退恢复', async (t) => {
-  const script = cli.buildWin32DetachedBridgePowerShellScript('"C:\\Program Files\\node.exe" "D:\\a\'b\\live-host.js"', "D:\\a'b");
-  assert.match(script, /New-CimInstance\s+-ClassName\s+Win32_ProcessStartup\s+-ClientOnly\s+-Property\s+@\{\s*ShowWindow\s*=\s*\[uint16\]0\s*\}/);
-  assert.equal(/\$si\.ShowWindow\s*=/.test(script), false, '不得保留无法生效的后期赋值 $si.ShowWindow = 0');
+  const script = cli.buildWin32DetachedBridgePowerShellScript(
+    '"C:\\Program Files\\node.exe" "D:\\a\'b\\live-host.js"',
+    "D:\\a'b"
+  );
+  assert.match(
+    script,
+    /New-CimInstance\s+-ClassName\s+Win32_ProcessStartup\s+-ClientOnly\s+-Property\s+@\{\s*ShowWindow\s*=\s*\[uint16\]0\s*\}/
+  );
+  assert.equal(
+    /\$si\.ShowWindow\s*=/.test(script),
+    false,
+    '不得保留无法生效的后期赋值 $si.ShowWindow = 0'
+  );
   assert.match(script, /WMI_CREATE_FAILED/);
   assert.match(script, /WMI_PID:/);
 
@@ -480,9 +586,14 @@ test('Issue #78: Win32 WMI 桥接通过 -Property 创建 HideWindow=0、识别 R
   });
   assert.deepEqual(okRes, { ok: true, pid: 43210, error: null });
 
-  const failRes = cli.launchBridgeViaWin32Wmi('"node.exe" "live-host.js"', 'C:\\work', process.env, {
-    _spawnSync: () => ({ status: 1, stdout: '', stderr: 'WMI_CREATE_FAILED:21' })
-  });
+  const failRes = cli.launchBridgeViaWin32Wmi(
+    '"node.exe" "live-host.js"',
+    'C:\\work',
+    process.env,
+    {
+      _spawnSync: () => ({ status: 1, stdout: '', stderr: 'WMI_CREATE_FAILED:21' })
+    }
+  );
   assert.equal(failRes.ok, false);
   assert.equal(failRes.pid, null);
   assert.equal(failRes.error, 'WMI_CREATE_FAILED:21');
@@ -497,7 +608,12 @@ test('Issue #78: Win32 WMI 桥接通过 -Property 创建 HideWindow=0、识别 R
   const wmiErrors = [];
   let spawnFallbackCalled = false;
   const bridgeRes = await cli.ensureLiveBridgeIfNeeded(
-    { running: true, pageFound: true, origin: 'https://127.0.0.1:62222', origins: ['https://127.0.0.1:62222'] },
+    {
+      running: true,
+      pageFound: true,
+      origin: 'https://127.0.0.1:62222',
+      origins: ['https://127.0.0.1:62222']
+    },
     {
       stateDir,
       appDataDir,
@@ -509,13 +625,17 @@ test('Issue #78: Win32 WMI 桥接通过 -Property 创建 HideWindow=0、识别 R
         const stampIdx = args.indexOf('--stamp');
         const stampPath = args[stampIdx + 1];
         assert.equal(opts.windowsHide, true);
-        fs.writeFileSync(stampPath, JSON.stringify({
-          pid: process.pid,
-          port: 61111,
-          token: 'fallback-tok',
-          origin: 'https://127.0.0.1:62222',
-          origins: ['https://127.0.0.1:62222']
-        }), 'utf8');
+        fs.writeFileSync(
+          stampPath,
+          JSON.stringify({
+            pid: process.pid,
+            port: 61111,
+            token: 'fallback-tok',
+            origin: 'https://127.0.0.1:62222',
+            origins: ['https://127.0.0.1:62222']
+          }),
+          'utf8'
+        );
         return { pid: process.pid, unref() {} };
       },
       _probeLiveHost: async () => ({
@@ -544,26 +664,43 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
   {
     let hostRunning = false;
     let launched = null;
-    const res = await cli.cmdLive(null, {}, {
-      silent: true,
-      env: {},
-      launchPollMs: 5,
-      launchTimeoutMs: 500,
-      _hostTarget: specialTarget,
-      _isHostRunning: async () => hostRunning,
-      _isPortFree: async (p) => p !== 58321,
-      _launchHost: async (target, port) => {
-        launched = { target, port };
-        hostRunning = true;
-      },
-      _queryLiveWindow: async () => (
-        hostRunning
-          ? { running: true, pageFound: true, cdpPort: 58322, origin: 'http://127.0.0.1:61010', origins: ['http://127.0.0.1:61010', 'http://127.0.0.1:61011'] }
-          : { running: false }
-      ),
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 59010, token: 't', origins: ['http://127.0.0.1:61010', 'http://127.0.0.1:61011'] } }),
-      _hotInject: async () => ({ ok: true, injectedCount: 2, windowCount: 2 })
-    });
+    const res = await cli.cmdLive(
+      null,
+      {},
+      {
+        silent: true,
+        env: {},
+        launchPollMs: 5,
+        launchTimeoutMs: 500,
+        _hostTarget: specialTarget,
+        _isHostRunning: async () => hostRunning,
+        _isPortFree: async (p) => p !== 58321,
+        _launchHost: async (target, port) => {
+          launched = { target, port };
+          hostRunning = true;
+        },
+        _queryLiveWindow: async () =>
+          hostRunning
+            ? {
+                running: true,
+                pageFound: true,
+                cdpPort: 58322,
+                origin: 'http://127.0.0.1:61010',
+                origins: ['http://127.0.0.1:61010', 'http://127.0.0.1:61011']
+              }
+            : { running: false },
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          liveInfo: {
+            port: 59010,
+            token: 't',
+            origins: ['http://127.0.0.1:61010', 'http://127.0.0.1:61011']
+          }
+        }),
+        _hotInject: async () => ({ ok: true, injectedCount: 2, windowCount: 2 })
+      }
+    );
     assert.equal(res.ok, true);
     assert.equal(res.action, 'launched');
     assert.equal(launched.port, 58322, '端口占用时必须自动跳过被占端口 58321 选择 58322');
@@ -573,45 +710,71 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
 
   {
     await assert.rejects(
-      () => cli.cmdLive(null, { port: 58329, strictPort: true }, {
-        silent: true,
-        env: {},
-        _hostTarget: specialTarget,
-        _isHostRunning: async () => false,
-        _isPortFree: async () => false,
-        _queryLiveWindow: async () => ({ running: false })
-      }),
+      () =>
+        cli.cmdLive(
+          null,
+          { port: 58329, strictPort: true },
+          {
+            silent: true,
+            env: {},
+            _hostTarget: specialTarget,
+            _isHostRunning: async () => false,
+            _isPortFree: async () => false,
+            _queryLiveWindow: async () => ({ running: false })
+          }
+        ),
       /端口 58329 已被其他进程占用/
     );
   }
 
   {
     let launchCount = 0;
-    const res = await cli.cmdLive(null, {}, {
-      silent: true,
-      _hostTarget: specialTarget,
-      _queryLiveWindow: async () => ({ running: true, pageFound: true, cdpPort: 58321, origin: 'http://127.0.0.1:61010', origins: ['http://127.0.0.1:61010'] }),
-      _launchHost: async () => { launchCount++; },
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 59010, token: 't' } }),
-      _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
-    });
+    const res = await cli.cmdLive(
+      null,
+      {},
+      {
+        silent: true,
+        _hostTarget: specialTarget,
+        _queryLiveWindow: async () => ({
+          running: true,
+          pageFound: true,
+          cdpPort: 58321,
+          origin: 'http://127.0.0.1:61010',
+          origins: ['http://127.0.0.1:61010']
+        }),
+        _launchHost: async () => {
+          launchCount++;
+        },
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          liveInfo: { port: 59010, token: 't' }
+        }),
+        _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
+      }
+    );
     assert.equal(res.action, 'connected');
     assert.equal(launchCount, 0);
   }
 
   {
     await assert.rejects(
-      () => cli.cmdLive(null, {}, {
-        silent: true,
-        env: {},
-        launchPollMs: 5,
-        launchTimeoutMs: 25,
-        _hostTarget: specialTarget,
-        _isHostRunning: async () => false,
-        _isPortFree: async () => true,
-        _launchHost: async () => {},
-        _queryLiveWindow: async () => ({ running: false })
-      }),
+      () =>
+        cli.cmdLive(
+          null,
+          {},
+          {
+            silent: true,
+            env: {},
+            launchPollMs: 5,
+            launchTimeoutMs: 25,
+            _hostTarget: specialTarget,
+            _isHostRunning: async () => false,
+            _isPortFree: async () => true,
+            _launchHost: async () => {},
+            _queryLiveWindow: async () => ({ running: false })
+          }
+        ),
       /等待主窗口 CDP 就绪超时/
     );
   }
@@ -619,15 +782,27 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
   {
     let quitCalled = false;
     await assert.rejects(
-      () => cli.cmdLive(null, {}, {
-        silent: true,
-        relaunch: true,
-        env: { ANTIGRAVITY_VSCODE_HOST: '1' },
-        _hostTarget: specialTarget,
-        _isHostRunning: async () => true,
-        _quitHost: async () => { quitCalled = true; },
-        _queryLiveWindow: async () => ({ running: true, cdpEnabled: false, pageFound: false, discoverySource: 'daemon_hub' })
-      }),
+      () =>
+        cli.cmdLive(
+          null,
+          {},
+          {
+            silent: true,
+            relaunch: true,
+            env: { ANTIGRAVITY_VSCODE_HOST: '1' },
+            _hostTarget: specialTarget,
+            _isHostRunning: async () => true,
+            _quitHost: async () => {
+              quitCalled = true;
+            },
+            _queryLiveWindow: async () => ({
+              running: true,
+              cdpEnabled: false,
+              pageFound: false,
+              discoverySource: 'daemon_hub'
+            })
+          }
+        ),
       /内部会话.*--relaunch/
     );
     assert.equal(quitCalled, false);
@@ -637,28 +812,49 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
     let hostRunning = true;
     let cdpEnabled = false;
     const seq = [];
-    const res = await cli.cmdLive(null, {}, {
-      silent: true,
-      relaunch: true,
-      env: {},
-      quitPollMs: 5,
-      quitTimeoutMs: 300,
-      relaunchSettleMs: 0,
-      launchPollMs: 5,
-      launchTimeoutMs: 300,
-      _hostTarget: specialTarget,
-      _isHostRunning: async () => hostRunning,
-      _isPortFree: async () => true,
-      _quitHost: async () => { seq.push('quit'); hostRunning = false; },
-      _launchHost: async (_t, p) => { seq.push(`launch:${p}`); hostRunning = true; cdpEnabled = true; },
-      _queryLiveWindow: async () => (
-        hostRunning && cdpEnabled
-          ? { running: true, cdpEnabled: true, pageFound: true, cdpPort: 58321, origin: 'http://127.0.0.1:61015', origins: ['http://127.0.0.1:61015'] }
-          : { running: false }
-      ),
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 59015, token: 't' } }),
-      _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
-    });
+    const res = await cli.cmdLive(
+      null,
+      {},
+      {
+        silent: true,
+        relaunch: true,
+        env: {},
+        quitPollMs: 5,
+        quitTimeoutMs: 300,
+        relaunchSettleMs: 0,
+        launchPollMs: 5,
+        launchTimeoutMs: 300,
+        _hostTarget: specialTarget,
+        _isHostRunning: async () => hostRunning,
+        _isPortFree: async () => true,
+        _quitHost: async () => {
+          seq.push('quit');
+          hostRunning = false;
+        },
+        _launchHost: async (_t, p) => {
+          seq.push(`launch:${p}`);
+          hostRunning = true;
+          cdpEnabled = true;
+        },
+        _queryLiveWindow: async () =>
+          hostRunning && cdpEnabled
+            ? {
+                running: true,
+                cdpEnabled: true,
+                pageFound: true,
+                cdpPort: 58321,
+                origin: 'http://127.0.0.1:61015',
+                origins: ['http://127.0.0.1:61015']
+              }
+            : { running: false },
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          liveInfo: { port: 59015, token: 't' }
+        }),
+        _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
+      }
+    );
     assert.equal(res.action, 'relaunched');
     assert.deepEqual(seq, ['quit', 'launch:58321']);
     assert.equal(res.port, 58321, '最终连接端口必须与启动目标端口一致');
@@ -668,19 +864,33 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
     let launchCalled = 0;
     let quitAttempts = 0;
     await assert.rejects(
-      () => cli.cmdLive(null, {}, {
-        silent: true,
-        relaunch: true,
-        env: {},
-        quitPollMs: 5,
-        quitTimeoutMs: 30,
-        _hostTarget: specialTarget,
-        _isHostRunning: async () => true,
-        _isPortFree: async () => true,
-        _quitHost: async () => { quitAttempts++; },
-        _launchHost: async () => { launchCalled++; },
-        _queryLiveWindow: async () => ({ running: true, cdpEnabled: false, pageFound: false, discoverySource: 'daemon_hub' })
-      }),
+      () =>
+        cli.cmdLive(
+          null,
+          {},
+          {
+            silent: true,
+            relaunch: true,
+            env: {},
+            quitPollMs: 5,
+            quitTimeoutMs: 30,
+            _hostTarget: specialTarget,
+            _isHostRunning: async () => true,
+            _isPortFree: async () => true,
+            _quitHost: async () => {
+              quitAttempts++;
+            },
+            _launchHost: async () => {
+              launchCalled++;
+            },
+            _queryLiveWindow: async () => ({
+              running: true,
+              cdpEnabled: false,
+              pageFound: false,
+              discoverySource: 'daemon_hub'
+            })
+          }
+        ),
       /等待 Antigravity 优雅退出超时，未强制终止进程/
     );
     assert.equal(quitAttempts, 1, '应仅发起一次优雅退出尝试');
@@ -695,23 +905,31 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
   const { spawn } = require('node:child_process');
   const holder = spawn(process.execPath, ['-e', 'setInterval(()=>{}, 60000)'], { stdio: 'ignore' });
   t.after(() => {
-    try { holder.kill(); } catch {}
+    try {
+      holder.kill();
+    } catch {}
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
   const stateDir = path.join(tmpDir, 'state');
   fs.mkdirSync(stateDir, { recursive: true });
   const curBuildId = cli.getWatchBundleBuildId();
-  fs.writeFileSync(cli.getWatchPidPath(stateDir), JSON.stringify({
-    pid: holder.pid,
-    script: path.resolve(__filename).replace('meter-macos-watch.test.js', 'cli.js'),
-    version: require('../package.json').version,
-    repo: require('../lib/meter-collector').OFFICIAL_REPO,
-    buildId: curBuildId
-  }));
-  fs.writeFileSync(cli.getWatchMetaPath(stateDir), JSON.stringify({
-    pid: holder.pid,
-    buildId: curBuildId
-  }));
+  fs.writeFileSync(
+    cli.getWatchPidPath(stateDir),
+    JSON.stringify({
+      pid: holder.pid,
+      script: path.resolve(__filename).replace('meter-macos-watch.test.js', 'cli.js'),
+      version: require('../package.json').version,
+      repo: require('../lib/meter-collector').OFFICIAL_REPO,
+      buildId: curBuildId
+    })
+  );
+  fs.writeFileSync(
+    cli.getWatchMetaPath(stateDir),
+    JSON.stringify({
+      pid: holder.pid,
+      buildId: curBuildId
+    })
+  );
   const dupRes = await cli.runWatchDaemon({
     stateDir,
     silent: true,
@@ -720,33 +938,55 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
     requireWatchMeta: false,
     watchScript: path.resolve(__filename).replace('meter-macos-watch.test.js', 'cli.js')
   });
-  try { holder.kill(); } catch {}
+  try {
+    holder.kill();
+  } catch {}
   assert.equal(dupRes.alreadyRunning, true);
   assert.equal(dupRes.pid, holder.pid);
 
   {
     let desktopRunning = false;
     let launchedTarget = null;
-    const res = await cli.cmdLive(null, {}, {
-      silent: true,
-      env: {},
-      launchPollMs: 5,
-      launchTimeoutMs: 500,
-      _hostTarget: specialTarget,
-      _isHostRunning: async () => desktopRunning,
-      _isPortFree: async () => true,
-      _launchHost: async (tTarget, p) => {
-        launchedTarget = { execPath: tTarget.execPath, port: p };
-        desktopRunning = true;
-      },
-      _queryLiveWindow: async () => (
-        desktopRunning
-          ? { running: true, cdpEnabled: true, pageFound: true, cdpPort: 58321, origin: 'http://127.0.0.1:61018', origins: ['http://127.0.0.1:61018'] }
-          : { running: true, cdpEnabled: false, pageFound: false, discoverySource: 'daemon_hub', origins: ['https://127.0.0.1:59348'] }
-      ),
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 59018, token: 't', origins: ['http://127.0.0.1:61018'] } }),
-      _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
-    });
+    const res = await cli.cmdLive(
+      null,
+      {},
+      {
+        silent: true,
+        env: {},
+        launchPollMs: 5,
+        launchTimeoutMs: 500,
+        _hostTarget: specialTarget,
+        _isHostRunning: async () => desktopRunning,
+        _isPortFree: async () => true,
+        _launchHost: async (tTarget, p) => {
+          launchedTarget = { execPath: tTarget.execPath, port: p };
+          desktopRunning = true;
+        },
+        _queryLiveWindow: async () =>
+          desktopRunning
+            ? {
+                running: true,
+                cdpEnabled: true,
+                pageFound: true,
+                cdpPort: 58321,
+                origin: 'http://127.0.0.1:61018',
+                origins: ['http://127.0.0.1:61018']
+              }
+            : {
+                running: true,
+                cdpEnabled: false,
+                pageFound: false,
+                discoverySource: 'daemon_hub',
+                origins: ['https://127.0.0.1:59348']
+              },
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          liveInfo: { port: 59018, token: 't', origins: ['http://127.0.0.1:61018'] }
+        }),
+        _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
+      }
+    );
     assert.equal(res.action, 'launched');
     assert.equal(launchedTarget?.execPath, specialTarget.execPath);
   }
@@ -765,17 +1005,25 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
   fs.mkdirSync(stateDir, { recursive: true });
 
   const mock = createMockCdpServer();
-  await new Promise(r => mock.server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
   t.after(() => mock.close());
   const cdpPort = mock.server.address().port;
   mock.state.pages = [];
 
-  fs.writeFileSync(path.join(appSupportDir, 'Antigravity', 'DevToolsActivePort'), `${cdpPort}\n/devtools/browser/mock\n`, 'utf8');
-  fs.writeFileSync(path.join(daemonDir, 'hub_dock.json'), JSON.stringify({
-    pid: process.pid,
-    httpsPort: 56991,
-    csrfToken: 'mock-dock-csrf'
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(appSupportDir, 'Antigravity', 'DevToolsActivePort'),
+    `${cdpPort}\n/devtools/browser/mock\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(daemonDir, 'hub_dock.json'),
+    JSON.stringify({
+      pid: process.pid,
+      httpsPort: 56991,
+      csrfToken: 'mock-dock-csrf'
+    }),
+    'utf8'
+  );
 
   const dockSnap = await cli.queryLiveWindow({
     appDataDir: appSupportDir,
@@ -791,19 +1039,30 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
   assert.equal(dockSnap.reason, 'no_page_targets');
 
   const { spawn } = require('node:child_process');
-  const dummyLiveHost = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { stdio: 'ignore' });
-  t.after(() => { try { dummyLiveHost.kill('SIGKILL'); } catch {} });
+  const dummyLiveHost = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], {
+    stdio: 'ignore'
+  });
+  t.after(() => {
+    try {
+      dummyLiveHost.kill('SIGKILL');
+    } catch {}
+  });
 
-  const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const pkgVer = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
   let step = 0;
   let watchInjections = 0;
-  fs.writeFileSync(path.join(stateDir, '.live-session.json'), JSON.stringify({
-    pid: dummyLiveHost.pid,
-    port: 60037,
-    token: 'tok-dock',
-    version: pkgVer,
-    origins: ['https://127.0.0.1:56991']
-  }));
+  fs.writeFileSync(
+    path.join(stateDir, '.live-session.json'),
+    JSON.stringify({
+      pid: dummyLiveHost.pid,
+      port: 60037,
+      token: 'tok-dock',
+      version: pkgVer,
+      origins: ['https://127.0.0.1:56991']
+    })
+  );
 
   const watchRes = await cli.runWatchDaemon({
     stateDir,
@@ -816,13 +1075,29 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
     _discoverWindow: async () => {
       step++;
       if (step === 1) {
-        return { running: true, cdpEnabled: true, cdpPort, pageFound: true, active: false, origin: 'https://127.0.0.1:56991', origins: ['https://127.0.0.1:56991'] };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort,
+          pageFound: true,
+          active: false,
+          origin: 'https://127.0.0.1:56991',
+          origins: ['https://127.0.0.1:56991']
+        };
       }
       if (step >= 2 && step <= 6) {
         return dockSnap;
       }
       if (step === 7) {
-        return { running: true, cdpEnabled: true, cdpPort, pageFound: true, active: false, origin: 'https://127.0.0.1:56991', origins: ['https://127.0.0.1:56991'] };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort,
+          pageFound: true,
+          active: false,
+          origin: 'https://127.0.0.1:56991',
+          origins: ['https://127.0.0.1:56991']
+        };
       }
       if (step === 8) {
         return {
@@ -844,11 +1119,23 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
       reused: true,
       backendSource: 'live-host',
       backendVersion: pkgVer,
-      liveInfo: { pid: dummyLiveHost.pid, port: 60037, token: 'tok-dock', version: pkgVer, origins: ['https://127.0.0.1:56991'] }
+      liveInfo: {
+        pid: dummyLiveHost.pid,
+        port: 60037,
+        token: 'tok-dock',
+        version: pkgVer,
+        origins: ['https://127.0.0.1:56991']
+      }
     }),
     _hotInject: async () => {
       watchInjections++;
-      return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: pkgVer, backendSource: 'live-host' };
+      return {
+        ok: true,
+        injectedCount: 1,
+        windowCount: 1,
+        backendVersion: pkgVer,
+        backendSource: 'live-host'
+      };
     },
     _hotDispose: async () => true
   });
@@ -870,28 +1157,46 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
     let quitCalls = 0;
     let launchCalls = 0;
 
-    const liveRes = await cli.cmdLive(null, {}, {
-      silent: true,
-      platform: 'darwin',
-      pageReadyTimeoutMs: 10,
-      launchPollMs: 5,
-      launchTimeoutMs: 300,
-      _hostTarget: macTarget,
-      _activateHost: async (target) => {
-        assert.equal(target.appBundlePath, '/Applications/Antigravity.app');
-        activateCalls++;
-        windowActivated = true;
-      },
-      _quitHost: async () => { quitCalls++; },
-      _launchHost: async () => { launchCalls++; },
-      _queryLiveWindow: async () => (
-        windowActivated
-          ? { running: true, cdpEnabled: true, cdpPort, pageFound: true, origin: 'https://127.0.0.1:56991', origins: ['https://127.0.0.1:56991'] }
-          : dockSnap
-      ),
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 60037, token: 'tok-dock' } }),
-      _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
-    });
+    const liveRes = await cli.cmdLive(
+      null,
+      {},
+      {
+        silent: true,
+        platform: 'darwin',
+        pageReadyTimeoutMs: 10,
+        launchPollMs: 5,
+        launchTimeoutMs: 300,
+        _hostTarget: macTarget,
+        _activateHost: async (target) => {
+          assert.equal(target.appBundlePath, '/Applications/Antigravity.app');
+          activateCalls++;
+          windowActivated = true;
+        },
+        _quitHost: async () => {
+          quitCalls++;
+        },
+        _launchHost: async () => {
+          launchCalls++;
+        },
+        _queryLiveWindow: async () =>
+          windowActivated
+            ? {
+                running: true,
+                cdpEnabled: true,
+                cdpPort,
+                pageFound: true,
+                origin: 'https://127.0.0.1:56991',
+                origins: ['https://127.0.0.1:56991']
+              }
+            : dockSnap,
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          liveInfo: { port: 60037, token: 'tok-dock' }
+        }),
+        _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
+      }
+    );
     assert.equal(liveRes.ok, true);
     assert.equal(liveRes.action, 'activated');
     assert.equal(activateCalls, 1, '应通过 macOS open -a 唤醒驻留 Dock 的宿主窗口');
@@ -900,17 +1205,33 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
   }
 
   {
-    const cdpEmpty = await liveHost.inspectLiveCdpState({ appDataDir: appSupportDir, includeCandidatePorts: false });
+    const cdpEmpty = await liveHost.inspectLiveCdpState({
+      appDataDir: appSupportDir,
+      includeCandidatePorts: false
+    });
     assert.equal(cdpEmpty.cdpPortAlive, true);
     assert.equal(cdpEmpty.port, cdpPort);
     assert.equal(cdpEmpty.pages.length, 0);
 
     const verifiedPageMap = new Map();
-    const liveInfo = { port: 60037, token: 'tok-dock', version: pkgVer, backendSource: 'live-host', origins: ['https://127.0.0.1:56991'] };
+    const liveInfo = {
+      port: 60037,
+      token: 'tok-dock',
+      version: pkgVer,
+      backendSource: 'live-host',
+      origins: ['https://127.0.0.1:56991']
+    };
     const reopenedState = {
       cdpPortAlive: true,
       port: cdpPort,
-      pages: [{ id: 'reopened-win-1', type: 'page', url: 'https://127.0.0.1:56991/c/new', webSocketDebuggerUrl: `ws://127.0.0.1:${cdpPort}/devtools/page/reopened-win-1` }],
+      pages: [
+        {
+          id: 'reopened-win-1',
+          type: 'page',
+          url: 'https://127.0.0.1:56991/c/new',
+          webSocketDebuggerUrl: `ws://127.0.0.1:${cdpPort}/devtools/page/reopened-win-1`
+        }
+      ],
       origins: ['https://127.0.0.1:56991']
     };
 
@@ -918,8 +1239,12 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
     const skipped = await liveHost.reinjectMissingCdpPagesIfNeeded(reopenedState, liveInfo, {
       stateDir,
       verifiedPageMap,
-      _createCdpClient: async () => { throw new Error('watch 存活时不应触发 live-host 探测'); },
-      _hotInject: async () => { throw new Error('watch 存活时不应触发 live-host 注入'); }
+      _createCdpClient: async () => {
+        throw new Error('watch 存活时不应触发 live-host 探测');
+      },
+      _hotInject: async () => {
+        throw new Error('watch 存活时不应触发 live-host 注入');
+      }
     });
     assert.equal(skipped.skippedReason, 'watch_active');
     assert.equal(skipped.reinjected, false);
@@ -946,8 +1271,12 @@ test('PR #129: macOS 红灯关窗驻留 Dock 场景 — 零窗口不误报 CDP �
     const cachedSkip = await liveHost.reinjectMissingCdpPagesIfNeeded(reopenedState, liveInfo, {
       stateDir,
       verifiedPageMap,
-      _createCdpClient: async () => { throw new Error('验证缓存期内不应重复探测'); },
-      _hotInject: async () => { throw new Error('已验证页面不应重复注入'); }
+      _createCdpClient: async () => {
+        throw new Error('验证缓存期内不应重复探测');
+      },
+      _hotInject: async () => {
+        throw new Error('已验证页面不应重复注入');
+      }
     });
     assert.equal(cachedSkip.checked, 0);
     assert.equal(cachedSkip.reinjected, false);
@@ -961,12 +1290,15 @@ test('Issue #161 (1): 中文 locale 下 macOS ps 同步/异步进程检测强制
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   const targetAppExec = '/Applications/Antigravity IDE.app/Contents/MacOS/Antigravity IDE';
-  const targetLsPath = '/Applications/Google Antigravity.app/Contents/Resources/bin/language_server';
+  const targetLsPath =
+    '/Applications/Google Antigravity.app/Contents/Resources/bin/language_server';
   const fakePsScript = path.join(tmpDir, 'mock-ps.js');
   const stateFlagPath = path.join(tmpDir, 'host-alive.flag');
   fs.writeFileSync(stateFlagPath, '1', 'utf8');
 
-  fs.writeFileSync(fakePsScript, `
+  fs.writeFileSync(
+    fakePsScript,
+    `
 const fs = require('node:fs');
 const lcAll = process.env.LC_ALL || '';
 const isCLocale = lcAll === 'C' || lcAll === 'POSIX';
@@ -979,15 +1311,25 @@ if (hostAlive) {
 rows.push(' 43211 ' + dateText + ' ' + ${JSON.stringify(targetLsPath)});
 rows.push(' 43212 ' + dateText + ' /Applications/Other App.app/Contents/MacOS/language_server');
 process.stdout.write(rows.join('\\n') + '\\n');
-`, 'utf8');
+`,
+    'utf8'
+  );
 
-  const rawChineseOut = childProcess.execFileSync(process.execPath, [fakePsScript, '-ax', '-o', 'pid=,lstart=,comm='], {
-    encoding: 'utf8',
-    env: { ...process.env, LANG: 'zh_CN.UTF-8', LC_ALL: 'zh_CN.UTF-8', LC_TIME: 'zh_CN.UTF-8' }
-  });
+  const rawChineseOut = childProcess.execFileSync(
+    process.execPath,
+    [fakePsScript, '-ax', '-o', 'pid=,lstart=,comm='],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, LANG: 'zh_CN.UTF-8', LC_ALL: 'zh_CN.UTF-8', LC_TIME: 'zh_CN.UTF-8' }
+    }
+  );
   assert.match(rawChineseOut, /五 12月\/ 4 14:23:44 2026/);
   const { parsePsOutput } = require('../lib/macos-binary-utils');
-  assert.equal(parsePsOutput(rawChineseOut).length, 0, '未设置 LC_ALL=C 时中文 lstart 会导致解析失败');
+  assert.equal(
+    parsePsOutput(rawChineseOut).length,
+    0,
+    '未设置 LC_ALL=C 时中文 lstart 会导致解析失败'
+  );
 
   const origPlatformDesc = Object.getOwnPropertyDescriptor(process, 'platform');
   const origEnv = {
@@ -1030,7 +1372,10 @@ process.stdout.write(rows.join('\\n') + '\\n');
     Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
     delete require.cache[macUtilsPath];
     Module._load = function (request, parent, isMain) {
-      if ((request === 'child_process' || request === 'node:child_process') && parent?.filename === macUtilsPath) {
+      if (
+        (request === 'child_process' || request === 'node:child_process') &&
+        parent?.filename === macUtilsPath
+      ) {
         return proxiedCp;
       }
       return origLoad.apply(this, arguments);
@@ -1045,17 +1390,30 @@ process.stdout.write(rows.join('\\n') + '\\n');
     assert.equal(asyncCaptured.length, 1, '异步路径必须调用一次 ps');
     assert.equal(asyncCaptured[0].lcAll, 'C', 'listMacProcessesAsync 必须向子进程传入 LC_ALL=C');
 
-    for (const [label, list] of [['sync', syncProcs], ['async', asyncProcs]]) {
+    for (const [label, list] of [
+      ['sync', syncProcs],
+      ['async', asyncProcs]
+    ]) {
       assert.equal(list.length, 3, `${label} 路径应解析出全部 3 条进程`);
-      const appProc = list.find(p => p.pid === 43210);
+      const appProc = list.find((p) => p.pid === 43210);
       assert.ok(appProc, `${label} 路径必须识别目标 Antigravity PID 43210`);
       assert.equal(appProc.path, targetAppExec, `${label} 路径必须完整保留含空格可执行路径`);
-      assert.equal(appProc.startTimeMs, Date.parse('Fri Dec  4 14:23:44 2026'), `${label} 路径必须保留有效启动时间戳`);
+      assert.equal(
+        appProc.startTimeMs,
+        Date.parse('Fri Dec  4 14:23:44 2026'),
+        `${label} 路径必须保留有效启动时间戳`
+      );
 
-      const lsProc = list.find(p => p.pid === 43211);
-      assert.ok(lsProc && macUtils.isExactMacLanguageServerProcess(lsProc.path), `${label} 路径必须精确匹配目标 language_server`);
-      const otherProc = list.find(p => p.pid === 43212);
-      assert.ok(otherProc && !macUtils.isExactMacLanguageServerProcess(otherProc.path), `${label} 路径不得误匹配第三方同名 language_server`);
+      const lsProc = list.find((p) => p.pid === 43211);
+      assert.ok(
+        lsProc && macUtils.isExactMacLanguageServerProcess(lsProc.path),
+        `${label} 路径必须精确匹配目标 language_server`
+      );
+      const otherProc = list.find((p) => p.pid === 43212);
+      assert.ok(
+        otherProc && !macUtils.isExactMacLanguageServerProcess(otherProc.path),
+        `${label} 路径不得误匹配第三方同名 language_server`
+      );
     }
 
     delete process.env.AG_METER_TEST_MODE;
@@ -1066,41 +1424,79 @@ process.stdout.write(rows.join('\\n') + '\\n');
       appBundlePath: '/Applications/Antigravity IDE.app',
       execPath: targetAppExec
     };
-    const runningBefore = await cli.isAntigravityHostRunning(targetObj.asarPath, { _hostTarget: targetObj });
-    assert.equal(runningBefore, true, '中文 locale 下 isAntigravityHostRunning 必须准确识别正在运行且路径含空格的目标客户端');
+    const runningBefore = await cli.isAntigravityHostRunning(targetObj.asarPath, {
+      _hostTarget: targetObj
+    });
+    assert.equal(
+      runningBefore,
+      true,
+      '中文 locale 下 isAntigravityHostRunning 必须准确识别正在运行且路径含空格的目标客户端'
+    );
 
     let quitCount = 0;
     let launchCount = 0;
     let relaunched = false;
     let launchedTarget = null;
-    const liveRes = await cli.cmdLive(targetObj.asarPath, { port: 59421 }, {
-      relaunch: true,
-      autoRecover: false,
-      silent: true,
-      env: {},
-      _hostTarget: targetObj,
-      _isPortFree: async () => true,
-      _queryLiveWindow: async () => (
-        relaunched
-          ? { running: true, cdpEnabled: true, cdpPort: 59421, pageFound: true, origin: 'https://127.0.0.1:56111', origins: ['https://127.0.0.1:56111'] }
-          : { running: false, cdpEnabled: false, pageFound: false }
-      ),
-      _quitHost: async () => {
-        quitCount++;
-        try { fs.unlinkSync(stateFlagPath); } catch {}
-      },
-      _launchHost: async (target, port) => {
-        launchCount++;
-        launchedTarget = { target, port };
-        fs.writeFileSync(stateFlagPath, '1', 'utf8');
-        relaunched = true;
-      },
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', backendVersion: '0.9.9', liveInfo: { port: 60421, token: 'tok-live-mac' } }),
-      _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1, backendSource: 'live-host', backendVersion: '0.9.9' }),
-      _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 })
-    });
+    const liveRes = await cli.cmdLive(
+      targetObj.asarPath,
+      { port: 59421 },
+      {
+        relaunch: true,
+        autoRecover: false,
+        silent: true,
+        env: {},
+        _hostTarget: targetObj,
+        _isPortFree: async () => true,
+        _queryLiveWindow: async () =>
+          relaunched
+            ? {
+                running: true,
+                cdpEnabled: true,
+                cdpPort: 59421,
+                pageFound: true,
+                origin: 'https://127.0.0.1:56111',
+                origins: ['https://127.0.0.1:56111']
+              }
+            : { running: false, cdpEnabled: false, pageFound: false },
+        _quitHost: async () => {
+          quitCount++;
+          try {
+            fs.unlinkSync(stateFlagPath);
+          } catch {}
+        },
+        _launchHost: async (target, port) => {
+          launchCount++;
+          launchedTarget = { target, port };
+          fs.writeFileSync(stateFlagPath, '1', 'utf8');
+          relaunched = true;
+        },
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          backendVersion: '0.9.9',
+          liveInfo: { port: 60421, token: 'tok-live-mac' }
+        }),
+        _hotInject: async () => ({
+          ok: true,
+          injectedCount: 1,
+          windowCount: 1,
+          backendSource: 'live-host',
+          backendVersion: '0.9.9'
+        }),
+        _injectRuntimeI18n: async () => ({
+          ok: true,
+          injectedCount: 0,
+          skippedCount: 0,
+          targetCount: 0
+        })
+      }
+    );
     assert.equal(liveRes.ok, true);
-    assert.equal(liveRes.action, 'relaunched', 'live --relaunch 应识别原进程、优雅退出并带 CDP 端口重开挂载');
+    assert.equal(
+      liveRes.action,
+      'relaunched',
+      'live --relaunch 应识别原进程、优雅退出并带 CDP 端口重开挂载'
+    );
     assert.equal(quitCount, 1);
     assert.equal(launchCount, 1);
     assert.equal(launchedTarget?.target?.execPath, targetAppExec);
@@ -1127,12 +1523,21 @@ process.stdout.write(rows.join('\\n') + '\\n');
       const realMacUtils = require('../lib/macos-binary-utils');
       const realSync = realMacUtils.listMacProcessesSync();
       const realAsync = await realMacUtils.listMacProcessesAsync();
-      assert.ok(realSync.some(p => p.pid === process.pid && Number.isFinite(p.startTimeMs)), '真实 macOS 中文 locale 下同步 ps 必须识别当前进程 PID');
-      assert.ok(realAsync.some(p => p.pid === process.pid && Number.isFinite(p.startTimeMs)), '真实 macOS 中文 locale 下异步 ps 必须识别当前进程 PID');
+      assert.ok(
+        realSync.some((p) => p.pid === process.pid && Number.isFinite(p.startTimeMs)),
+        '真实 macOS 中文 locale 下同步 ps 必须识别当前进程 PID'
+      );
+      assert.ok(
+        realAsync.some((p) => p.pid === process.pid && Number.isFinite(p.startTimeMs)),
+        '真实 macOS 中文 locale 下异步 ps 必须识别当前进程 PID'
+      );
     } finally {
-      if (prevLang === undefined) delete process.env.LANG; else process.env.LANG = prevLang;
-      if (prevLcAll === undefined) delete process.env.LC_ALL; else process.env.LC_ALL = prevLcAll;
-      if (prevLcTime === undefined) delete process.env.LC_TIME; else process.env.LC_TIME = prevLcTime;
+      if (prevLang === undefined) delete process.env.LANG;
+      else process.env.LANG = prevLang;
+      if (prevLcAll === undefined) delete process.env.LC_ALL;
+      else process.env.LC_ALL = prevLcAll;
+      if (prevLcTime === undefined) delete process.env.LC_TIME;
+      else process.env.LC_TIME = prevLcTime;
     }
   }
 });
@@ -1152,13 +1557,20 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
       const res = {
         statusCode: 200,
         headers: {},
-        setHeader(k, v) { this.headers[k] = v; },
-        writeHead(code, hdrs = {}) { this.statusCode = code; Object.assign(this.headers, hdrs); },
+        setHeader(k, v) {
+          this.headers[k] = v;
+        },
+        writeHead(code, hdrs = {}) {
+          this.statusCode = code;
+          Object.assign(this.headers, hdrs);
+        },
         end(data) {
           if (data) chunks.push(Buffer.from(String(data)));
           const raw = Buffer.concat(chunks).toString('utf8');
           let json = null;
-          try { json = raw ? JSON.parse(raw) : null; } catch { }
+          try {
+            json = raw ? JSON.parse(raw) : null;
+          } catch {}
           resolve({ statusCode: this.statusCode, raw, json });
         },
         once() {}
@@ -1176,7 +1588,11 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
     });
   }
 
-  assert.equal(liveHost.LIVE_CAPABILITIES.restartHost, false, '无外部 watcher 时默认静态能力不得声明 restartHost');
+  assert.equal(
+    liveHost.LIVE_CAPABILITIES.restartHost,
+    false,
+    '无外部 watcher 时默认静态能力不得声明 restartHost'
+  );
   const noWatcherHandler = liveHost.createLiveRequestHandler({
     api: { origin, origins: [origin] },
     secret,
@@ -1207,8 +1623,15 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
   });
 
   const rtOn = await invokeHandler(withWatcherHandler, '/runtime-info');
-  assert.equal(rtOn.json.capabilities.restartHost, true, '存活 watcher 绑定时 /runtime-info 应声明 restartHost: true');
-  const restartOn = await invokeHandler(withWatcherHandler, '/restart-host', { trigger: 'manual_switch', reason: 'account_switch' });
+  assert.equal(
+    rtOn.json.capabilities.restartHost,
+    true,
+    '存活 watcher 绑定时 /runtime-info 应声明 restartHost: true'
+  );
+  const restartOn = await invokeHandler(withWatcherHandler, '/restart-host', {
+    trigger: 'manual_switch',
+    reason: 'account_switch'
+  });
   assert.equal(restartOn.json.ok, true);
   assert.equal(restartOn.json.supported, true);
   assert.equal(restartOn.json.accepted, true);
@@ -1217,7 +1640,11 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
 
   watchAlive = false;
   const rtDegraded = await invokeHandler(withWatcherHandler, '/runtime-info');
-  assert.equal(rtDegraded.json.capabilities.restartHost, false, 'watcher 进程离线后 restartHost 必须立即降级为 false');
+  assert.equal(
+    rtDegraded.json.capabilities.restartHost,
+    false,
+    'watcher 进程离线后 restartHost 必须立即降级为 false'
+  );
   const restartDegraded = await invokeHandler(withWatcherHandler, '/restart-host');
   assert.equal(restartDegraded.json.supported, false);
   assert.equal(restartDegraded.json.reason, 'live_mode_cannot_auto_restart');
@@ -1238,7 +1665,10 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
     isPidAlive: () => fakePidAlive
   });
   assert.equal(ctrlClient.isAvailable(), true);
-  const ctrlRes = await ctrlClient.requestRestart({ trigger: 'auto_switch', preferredCdpPort: 59501 });
+  const ctrlRes = await ctrlClient.requestRestart({
+    trigger: 'auto_switch',
+    preferredCdpPort: 59501
+  });
   assert.equal(ctrlRes.ok, true);
   assert.equal(ctrlRes.accepted, true);
   assert.equal(ctrlReceived.length, 1);
@@ -1252,10 +1682,18 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
   assert.equal(deadRes.reason, 'live_mode_cannot_auto_restart');
 
   const appliedHistory = [];
-  let currentCred = { email: 'a@example.com', accessToken: 'tok-a', refreshToken: 'ref-a', expiresAt: Date.now() + 3600_000 };
+  let currentCred = {
+    email: 'a@example.com',
+    accessToken: 'tok-a',
+    refreshToken: 'ref-a',
+    expiresAt: Date.now() + 3600_000
+  };
   const mockCredStore = {
     captureSnapshot: () => ({ ...currentCred }),
-    restoreSnapshot: (snap) => { currentCred = { ...snap }; return { ok: true }; },
+    restoreSnapshot: (snap) => {
+      currentCred = { ...snap };
+      return { ok: true };
+    },
     applyCredential: (c) => {
       currentCred = { ...c };
       appliedHistory.push(c.email);
@@ -1302,27 +1740,54 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
   const highSnap = buildQuotaSnap(0.92);
 
   const storeFile = path.join(tmpDir, 'accounts_v1.json');
-  fs.writeFileSync(storeFile, JSON.stringify({
-    version: 3,
-    activeAccountEmail: 'a@example.com',
-    accounts: {
-      'a@example.com': { email: 'a@example.com', name: 'A', credential: { accessToken: 'tok-a', refreshToken: 'ref-a', expiresAt: Date.now() + 3600_000 }, quotaSnapshot: lowSnap, lastQuotaUpdatedAtMs: Date.now() },
-      'b@example.com': { email: 'b@example.com', name: 'B', credential: { accessToken: 'tok-b', refreshToken: 'ref-b', expiresAt: Date.now() + 3600_000 }, quotaSnapshot: highSnap, lastQuotaUpdatedAtMs: Date.now() }
-    },
-    autoSwitch: {
-      enabled: true,
-      poolKey: 'shared_gemini_main',
-      windowKey: '5h',
-      metricMode: 'remaining_pct',
-      thresholdPct: 10,
-      debounceSec: 0,
-      cooldownSec: 60,
-      waitUntilIdle: true,
-      strategy: 'candidate_order',
-      candidates: ['b@example.com']
-    },
-    autoSwitchStatus: { state: 'watching', lastSwitchAtMs: 0, lastResult: null }
-  }, null, 2));
+  fs.writeFileSync(
+    storeFile,
+    JSON.stringify(
+      {
+        version: 3,
+        activeAccountEmail: 'a@example.com',
+        accounts: {
+          'a@example.com': {
+            email: 'a@example.com',
+            name: 'A',
+            credential: {
+              accessToken: 'tok-a',
+              refreshToken: 'ref-a',
+              expiresAt: Date.now() + 3600_000
+            },
+            quotaSnapshot: lowSnap,
+            lastQuotaUpdatedAtMs: Date.now()
+          },
+          'b@example.com': {
+            email: 'b@example.com',
+            name: 'B',
+            credential: {
+              accessToken: 'tok-b',
+              refreshToken: 'ref-b',
+              expiresAt: Date.now() + 3600_000
+            },
+            quotaSnapshot: highSnap,
+            lastQuotaUpdatedAtMs: Date.now()
+          }
+        },
+        autoSwitch: {
+          enabled: true,
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          metricMode: 'remaining_pct',
+          thresholdPct: 10,
+          debounceSec: 0,
+          cooldownSec: 60,
+          waitUntilIdle: true,
+          strategy: 'candidate_order',
+          candidates: ['b@example.com']
+        },
+        autoSwitchStatus: { state: 'watching', lastSwitchAtMs: 0, lastResult: null }
+      },
+      null,
+      2
+    )
+  );
 
   const genBlocked = await mgr.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
@@ -1372,12 +1837,21 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
     requiresClientRestart: true,
     skipCandidateRefresh: true,
     nowMs: Date.now() + 300,
-    restartClient: async () => ({ ok: false, supported: true, reason: 'host_not_found', error: '未找到目标 Antigravity 客户端安装路径' })
+    restartClient: async () => ({
+      ok: false,
+      supported: true,
+      reason: 'host_not_found',
+      error: '未找到目标 Antigravity 客户端安装路径'
+    })
   });
   assert.equal(failRes.action, 'switch_failed_halted');
   assert.match(failRes.error, /未找到目标 Antigravity/);
   assert.equal(currentCred.email, 'a@example.com', '重启失败必须回滚至原账号凭据');
-  assert.equal(mgr.getOverviewState().autoSwitch.enabled, false, '重启失败必须停止自动切号避免重启循环');
+  assert.equal(
+    mgr.getOverviewState().autoSwitch.enabled,
+    false,
+    '重启失败必须停止自动切号避免重启循环'
+  );
 
   mgr.updateAutoSwitchConfig({ enabled: true });
   let oldVerRestartCalls = 0;
@@ -1408,7 +1882,11 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
       resolveHostVersion: () => '2.38.0'
     });
     const ovMultiRes = await invokeHandler(ovMultiHandler, '/accounts-overview', {});
-    assert.equal(ovMultiRes.json.openWindowCount, 2, '/accounts-overview 必须透传当前多窗数量供前端切号守卫使用');
+    assert.equal(
+      ovMultiRes.json.openWindowCount,
+      2,
+      '/accounts-overview 必须透传当前多窗数量供前端切号守卫使用'
+    );
 
     const Module = require('node:module');
     const origLoad = Module._load;
@@ -1416,7 +1894,10 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
     const accountsModPath = require.resolve('../lib/meter-accounts');
     const realAccountsMod = require('../lib/meter-accounts');
     Module._load = function (request, parent, isMain) {
-      if (request === './meter-accounts' && parent?.filename === require.resolve('../lib/live-host')) {
+      if (
+        request === './meter-accounts' &&
+        parent?.filename === require.resolve('../lib/live-host')
+      ) {
         return {
           ...realAccountsMod,
           getSharedAccountsManager: () => mgr,
@@ -1435,16 +1916,28 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
       return origLoad.apply(this, arguments);
     };
     try {
-      const actWithWatch = await invokeHandler(ovMultiHandler, '/accounts-action', { action: 'switch', email: 'b@example.com', deferRestart: true });
+      const actWithWatch = await invokeHandler(ovMultiHandler, '/accounts-action', {
+        action: 'switch',
+        email: 'b@example.com',
+        deferRestart: true
+      });
       assert.equal(actWithWatch.json.requiresClientRestart, true);
       assert.equal(actWithWatch.json.canAutoRestart, true);
       assert.equal(actWithWatch.json.hasRestartClientFn, false);
 
-      const actDirect = await invokeHandler(ovMultiHandler, '/accounts-action', { action: 'switch', email: 'b@example.com', deferRestart: false });
+      const actDirect = await invokeHandler(ovMultiHandler, '/accounts-action', {
+        action: 'switch',
+        email: 'b@example.com',
+        deferRestart: false
+      });
       assert.equal(actDirect.json.canAutoRestart, true);
       assert.equal(actDirect.json.hasRestartClientFn, true);
 
-      const actNoWatch = await invokeHandler(noWatcherHandler, '/accounts-action', { action: 'switch', email: 'b@example.com', deferRestart: true });
+      const actNoWatch = await invokeHandler(noWatcherHandler, '/accounts-action', {
+        action: 'switch',
+        email: 'b@example.com',
+        deferRestart: true
+      });
       assert.equal(actNoWatch.json.canAutoRestart, false);
       assert.equal(actNoWatch.json.hasRestartClientFn, false);
 
@@ -1456,7 +1949,11 @@ test('Issue #161 (2A): live-host 动态 restartHost 能力声明、无 watcher/�
         requestHostRestart: async () => ({ ok: true, supported: true, accepted: true }),
         resolveHostVersion: () => '2.33.0'
       });
-      const actOldVer = await invokeHandler(oldVerHandler, '/accounts-action', { action: 'switch', email: 'b@example.com', deferRestart: false });
+      const actOldVer = await invokeHandler(oldVerHandler, '/accounts-action', {
+        action: 'switch',
+        email: 'b@example.com',
+        deferRestart: false
+      });
       assert.equal(actOldVer.json.requiresClientRestart, false);
       assert.equal(actOldVer.json.canAutoRestart, false);
       assert.equal(actOldVer.json.hasRestartClientFn, false);
@@ -1483,7 +1980,9 @@ test('Issue #161 (2B): persistent watch 切号受控重启唯一执行方、双�
   fs.writeFileSync(fakeExec, '#!/bin/sh\n');
   const asarShaBefore = crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex');
 
-  const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const pkgVer = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
   const targetObj = {
     platform: 'darwin',
     asarPath: fakeAsar,
@@ -1534,8 +2033,9 @@ test('Issue #161 (2B): persistent watch 切号受控重启唯一执行方、双�
     _hostTarget: targetObj,
     _inspectRecovery: () => ({ state: 'healthy', asarPath: fakeAsar, hostVersion: '2.38.0' }),
     _isPortFree: async () => true,
-    _getHostPids: () => (hostPhase === 'running_v1' || hostPhase === 'running_v2') ? [currentHostPid] : [],
-    _isHostRunning: async () => (hostPhase === 'running_v1' || hostPhase === 'running_v2'),
+    _getHostPids: () =>
+      hostPhase === 'running_v1' || hostPhase === 'running_v2' ? [currentHostPid] : [],
+    _isHostRunning: async () => hostPhase === 'running_v1' || hostPhase === 'running_v2',
     _quitHost: async () => {
       quitCalls++;
       hostPhase = 'quitting';
@@ -1550,7 +2050,12 @@ test('Issue #161 (2B): persistent watch 切号受控重启唯一执行方、双�
       currentHostPid = 61002;
       currentCdpPort = port;
       hostPhase = 'running_v2';
-      return { launchMethod: 'direct_binary', execPath: target.execPath, args: [`--remote-debugging-port=${port}`], pid: currentHostPid };
+      return {
+        launchMethod: 'direct_binary',
+        execPath: target.execPath,
+        args: [`--remote-debugging-port=${port}`],
+        pid: currentHostPid
+      };
     },
     onWatchControlReady: (ctrl) => {
       capturedWatchCtrl = ctrl;
@@ -1632,26 +2137,59 @@ test('Issue #161 (2B): persistent watch 切号受控重启唯一执行方、双�
       });
       if (!phaseTriggeredRestart && watchCtrlClient) {
         phaseTriggeredRestart = true;
-        restartReqResult1 = await watchCtrlClient.requestRestart({ trigger: 'manual_switch', reason: 'account_switch', preferredCdpPort: currentCdpPort });
-        restartReqResult2 = await watchCtrlClient.requestRestart({ trigger: 'manual_switch', reason: 'account_switch', preferredCdpPort: currentCdpPort });
+        restartReqResult1 = await watchCtrlClient.requestRestart({
+          trigger: 'manual_switch',
+          reason: 'account_switch',
+          preferredCdpPort: currentCdpPort
+        });
+        restartReqResult2 = await watchCtrlClient.requestRestart({
+          trigger: 'manual_switch',
+          reason: 'account_switch',
+          preferredCdpPort: currentCdpPort
+        });
       }
-      return { ok: true, injectedCount: 1, windowCount: 1, backendSource: 'live-host', backendVersion: pkgVer };
+      return {
+        ok: true,
+        injectedCount: 1,
+        windowCount: 1,
+        backendSource: 'live-host',
+        backendVersion: pkgVer
+      };
     },
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 1, skippedCount: 0, targetCount: 1 })
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 1,
+      skippedCount: 0,
+      targetCount: 1
+    })
   });
 
   const watchRes = await watchPromise;
 
-  assert.ok(capturedWatchCtrl && capturedWatchCtrl.mode === 'persistent', 'persistent watch 必须暴露受控重启控制通道');
-  assert.ok(seenBridgeWatchCtrl && seenBridgeWatchCtrl.pid === process.pid, 'ensureBridge 必须收到当前 watcher 的 watchControl');
+  assert.ok(
+    capturedWatchCtrl && capturedWatchCtrl.mode === 'persistent',
+    'persistent watch 必须暴露受控重启控制通道'
+  );
+  assert.ok(
+    seenBridgeWatchCtrl && seenBridgeWatchCtrl.pid === process.pid,
+    'ensureBridge 必须收到当前 watcher 的 watchControl'
+  );
   assert.equal(restartReqResult1?.ok, true);
   assert.equal(restartReqResult1?.accepted, true);
   assert.equal(restartReqResult1?.duplicate, undefined);
   assert.equal(restartReqResult2?.ok, true);
-  assert.equal(restartReqResult2?.duplicate, true, '并发或重复重启请求必须被单飞锁合并，不触发第二次重启');
+  assert.equal(
+    restartReqResult2?.duplicate,
+    true,
+    '并发或重复重启请求必须被单飞锁合并，不触发第二次重启'
+  );
 
   assert.equal(quitCalls, 1, '切号受控重启只允许执行 1 次优雅退出');
-  assert.equal(launchCalls, 1, '切号受控重启只允许执行 1 次客户端重启，用户主动退出与临时断连绝不能触发重启');
+  assert.equal(
+    launchCalls,
+    1,
+    '切号受控重启只允许执行 1 次客户端重启，用户主动退出与临时断连绝不能触发重启'
+  );
   assert.equal(watchRes.controlledRestartCount, 1);
   assert.equal(watchRes.controlledRestartHistory.length, 1);
   assert.equal(watchRes.controlledRestartHistory[0].ok, true);
@@ -1666,7 +2204,11 @@ test('Issue #161 (2B): persistent watch 切号受控重启唯一执行方、双�
   assert.equal(injectEvents[1].restartCap, true);
 
   assert.ok(stopBridgeCalls >= 2, '受控重启切换桥接与用户主动退出后均应释放旧 live-host 桥接');
-  assert.equal(watchRes.exitReason, 'stopped', 'persistent watch 在用户主动退出客户端后必须保持存活等待，直到收到停止信号');
+  assert.equal(
+    watchRes.exitReason,
+    'stopped',
+    'persistent watch 在用户主动退出客户端后必须保持存活等待，直到收到停止信号'
+  );
 
   const asarShaAfter = crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex');
   assert.equal(asarShaAfter, asarShaBefore, '免改盘受控重启全程绝不能改动 .app 内 app.asar');
@@ -1711,7 +2253,9 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
     _inspectRecovery: () => ({ state: 'healthy', asarPath: fakeAsar, hostVersion: '2.38.0' }),
     _isHostRunning: async () => true,
     _quitHost: async () => {},
-    _launchHost: async () => { launchCount++; },
+    _launchHost: async () => {
+      launchCount++;
+    },
     onWatchControlReady: (ctrl) => {
       ctrlClient = liveHost.createWatchRestartClient({
         controlUrl: ctrl.url,
@@ -1726,12 +2270,17 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
       cdpPort: 59609,
       pageFound: true,
       active: true,
-      version: JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version,
+      version: JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'))
+        .version,
       origin: 'https://127.0.0.1:56909',
       origins: ['https://127.0.0.1:56909'],
       hasIpcBridge: false
     }),
-    _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 60609, token: 'tok' } }),
+    _ensureBridge: async () => ({
+      ready: true,
+      backendSource: 'live-host',
+      liveInfo: { port: 60609, token: 'tok' }
+    }),
     _hotInject: async () => {
       if (!triggered && ctrlClient) {
         triggered = true;
@@ -1739,7 +2288,12 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
       }
       return { ok: true, injectedCount: 1, windowCount: 1 };
     },
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 })
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 0,
+      skippedCount: 0,
+      targetCount: 0
+    })
   });
   assert.equal(launchCount, 0, '优雅退出超时时绝不能重复启动第二个客户端');
   assert.equal(failRes.controlledRestartCount, 0);
@@ -1748,85 +2302,138 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
   assert.equal(failRes.controlledRestartHistory[0].reason, 'relaunch_quit_timeout');
 
   const cliSrc = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
-  assert.match(cliSrc, /const watchLaunchFlags = resolveWatchLaunchFlags\(/, 'watch 命令须统一通过 resolveWatchLaunchFlags 解耦 --no-launch 与 --relaunch');
-  assert.equal(cli.resolveWatchLaunchFlags({ persistent: true, noLaunch: true, relaunch: true }).relaunch, true);
-  assert.equal(cli.resolveWatchLaunchFlags({ persistent: true, noLaunch: true, relaunch: true }).autoLaunch, false);
+  assert.match(
+    cliSrc,
+    /const watchLaunchFlags = resolveWatchLaunchFlags\(/,
+    'watch 命令须统一通过 resolveWatchLaunchFlags 解耦 --no-launch 与 --relaunch'
+  );
+  assert.equal(
+    cli.resolveWatchLaunchFlags({ persistent: true, noLaunch: true, relaunch: true }).relaunch,
+    true
+  );
+  assert.equal(
+    cli.resolveWatchLaunchFlags({ persistent: true, noLaunch: true, relaunch: true }).autoLaunch,
+    false
+  );
 
-  const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.match(rendererSrc, /'\/restart-host':\s*'restartHost'/, 'hasLiveRouteCapability 必须显式映射 /restart-host -> restartHost');
-  assert.match(rendererSrc, /const hasLiveRestart = !hasIpcRestart && hasLiveHttpBridge\(\) && hasLiveRouteCapability\('\/restart-host'\)/, '免改盘手动切号仅在 live-host 声明 restartHost 能力时才自动调用 /restart-host');
-  assert.match(rendererSrc, /await invokeRestartHostApi\(\)/, '免改盘手动切号接续重启应统一通过 invokeRestartHostApi 触发 /restart-host');
+  const rendererSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+    'utf8'
+  );
+  assert.match(
+    rendererSrc,
+    /'\/restart-host':\s*'restartHost'/,
+    'hasLiveRouteCapability 必须显式映射 /restart-host -> restartHost'
+  );
+  assert.match(
+    rendererSrc,
+    /const hasLiveRestart = !hasIpcRestart && hasLiveHttpBridge\(\) && hasLiveRouteCapability\('\/restart-host'\)/,
+    '免改盘手动切号仅在 live-host 声明 restartHost 能力时才自动调用 /restart-host'
+  );
+  assert.match(
+    rendererSrc,
+    /await invokeRestartHostApi\(\)/,
+    '免改盘手动切号接续重启应统一通过 invokeRestartHostApi 触发 /restart-host'
+  );
 
   const stateDirBridge = path.join(tmpDir, 'bridge-state');
   fs.mkdirSync(stateDirBridge, { recursive: true });
   const oldInfoPath = path.join(stateDirBridge, '.live-session.json');
-  const pkgVerNow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
-  fs.writeFileSync(oldInfoPath, JSON.stringify({
-    pid: process.pid,
-    port: 61901,
-    token: 'old-live-tok',
-    origin: 'https://127.0.0.1:56910',
-    origins: ['https://127.0.0.1:56910'],
-    cdpPort: 59610,
-    version: pkgVerNow,
-    hasQuota: true,
-    capabilities: ['scan', 'quota', 'rehydrate']
-  }));
+  const pkgVerNow = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
+  fs.writeFileSync(
+    oldInfoPath,
+    JSON.stringify({
+      pid: process.pid,
+      port: 61901,
+      token: 'old-live-tok',
+      origin: 'https://127.0.0.1:56910',
+      origins: ['https://127.0.0.1:56910'],
+      cdpPort: 59610,
+      version: pkgVerNow,
+      hasQuota: true,
+      capabilities: ['scan', 'quota', 'rehydrate']
+    })
+  );
   let spawnedArgs = null;
   let spawnedEnv = null;
-  const bridgeRes = await cli.ensureLiveBridgeIfNeeded({
-    running: true,
-    pageFound: true,
-    cdpPort: 59610,
-    origin: 'https://127.0.0.1:56910',
-    origins: ['https://127.0.0.1:56910'],
-    hasIpcBridge: false
-  }, {
-    stateDir: stateDirBridge,
-    port: 59610,
-    watchControl: {
-      url: 'http://127.0.0.1:59999/restart-host',
-      token: 'secret-watch-ctrl-token-xyz',
-      pid: process.pid,
-      mode: 'persistent'
-    },
-    _probeLiveHost: async (cand) => ({
-      ok: true,
-      backendVersion: pkgVerNow,
+  const bridgeRes = await cli.ensureLiveBridgeIfNeeded(
+    {
+      running: true,
+      pageFound: true,
       cdpPort: 59610,
+      origin: 'https://127.0.0.1:56910',
       origins: ['https://127.0.0.1:56910'],
-      capabilities: cand.token === 'old-live-tok'
-        ? { scan: true, quota: true, rehydrate: true, restartHost: false }
-        : { scan: true, quota: true, rehydrate: true, restartHost: true }
-    }),
-    _spawn: (execPath, args, opts) => {
-      spawnedArgs = [...args];
-      spawnedEnv = { ...(opts?.env || {}) };
-      const stampIdx = args.indexOf('--stamp');
-      if (stampIdx >= 0 && args[stampIdx + 1]) {
-        fs.writeFileSync(args[stampIdx + 1], JSON.stringify({
-          pid: process.pid,
-          port: 61902,
-          token: 'new-live-tok',
-          origin: 'https://127.0.0.1:56910',
-          origins: ['https://127.0.0.1:56910'],
-          cdpPort: 59610,
-          watchPid: process.pid,
-          watchMode: 'persistent',
-          version: pkgVerNow,
-          hasQuota: true,
-          capabilities: ['scan', 'quota', 'rehydrate', 'restartHost']
-        }));
+      hasIpcBridge: false
+    },
+    {
+      stateDir: stateDirBridge,
+      port: 59610,
+      watchControl: {
+        url: 'http://127.0.0.1:59999/restart-host',
+        token: 'secret-watch-ctrl-token-xyz',
+        pid: process.pid,
+        mode: 'persistent'
+      },
+      _probeLiveHost: async (cand) => ({
+        ok: true,
+        backendVersion: pkgVerNow,
+        cdpPort: 59610,
+        origins: ['https://127.0.0.1:56910'],
+        capabilities:
+          cand.token === 'old-live-tok'
+            ? { scan: true, quota: true, rehydrate: true, restartHost: false }
+            : { scan: true, quota: true, rehydrate: true, restartHost: true }
+      }),
+      _spawn: (execPath, args, opts) => {
+        spawnedArgs = [...args];
+        spawnedEnv = { ...(opts?.env || {}) };
+        const stampIdx = args.indexOf('--stamp');
+        if (stampIdx >= 0 && args[stampIdx + 1]) {
+          fs.writeFileSync(
+            args[stampIdx + 1],
+            JSON.stringify({
+              pid: process.pid,
+              port: 61902,
+              token: 'new-live-tok',
+              origin: 'https://127.0.0.1:56910',
+              origins: ['https://127.0.0.1:56910'],
+              cdpPort: 59610,
+              watchPid: process.pid,
+              watchMode: 'persistent',
+              version: pkgVerNow,
+              hasQuota: true,
+              capabilities: ['scan', 'quota', 'rehydrate', 'restartHost']
+            })
+          );
+        }
+        return { pid: process.pid, unref() {} };
       }
-      return { pid: process.pid, unref() {} };
     }
-  });
+  );
   assert.equal(bridgeRes.ready, true);
-  assert.equal(bridgeRes.reused, false, '当 watch 具备受控重启能力时，不得复用 restartHost=false 的旧 live-host');
-  assert.equal(spawnedEnv.AG_LIVE_WATCH_CTRL_TOKEN, 'secret-watch-ctrl-token-xyz', 'watch 控制令牌必须经由子进程环境变量传递');
-  assert.equal(spawnedArgs.some(a => String(a).includes('secret-watch-ctrl-token-xyz')), false, 'watch 控制令牌严禁出现在命令行 argv 中');
+  assert.equal(
+    bridgeRes.reused,
+    false,
+    '当 watch 具备受控重启能力时，不得复用 restartHost=false 的旧 live-host'
+  );
+  assert.equal(
+    spawnedEnv.AG_LIVE_WATCH_CTRL_TOKEN,
+    'secret-watch-ctrl-token-xyz',
+    'watch 控制令牌必须经由子进程环境变量传递'
+  );
+  assert.equal(
+    spawnedArgs.some((a) => String(a).includes('secret-watch-ctrl-token-xyz')),
+    false,
+    'watch 控制令牌严禁出现在命令行 argv 中'
+  );
   const persistedStampRaw = fs.readFileSync(oldInfoPath, 'utf8');
-  assert.equal(persistedStampRaw.includes('secret-watch-ctrl-token-xyz'), false, 'watch 控制令牌严禁写入 .live-session.json');
+  assert.equal(
+    persistedStampRaw.includes('secret-watch-ctrl-token-xyz'),
+    false,
+    'watch 控制令牌严禁写入 .live-session.json'
+  );
 
   const stateDirNormal = path.join(tmpDir, 'normal-watch-state');
   let normalPhase = 'v1';
@@ -1856,12 +2463,20 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
     _hostTarget: targetObj,
     _isPortFree: async () => true,
     _isHostRunning: async () => normalPhase === 'v1' || normalPhase === 'v2',
-    _quitHost: async () => { normalQuitCount++; normalPhase = 'quitting'; },
+    _quitHost: async () => {
+      normalQuitCount++;
+      normalPhase = 'quitting';
+    },
     _stopLiveBridge: async () => ({ stopped: true, pid: 72001 }),
     _launchHost: async (target, port) => {
       normalLaunchCount++;
       normalPhase = 'v2';
-      return { launchMethod: 'direct_binary', execPath: target.execPath, args: [`--remote-debugging-port=${port}`], pid: 62002 };
+      return {
+        launchMethod: 'direct_binary',
+        execPath: target.execPath,
+        args: [`--remote-debugging-port=${port}`],
+        pid: 62002
+      };
     },
     onWatchControlReady: (ctrl) => {
       normalCtrlClient = liveHost.createWatchRestartClient({
@@ -1873,7 +2488,16 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
     },
     _discoverWindow: async () => {
       if (normalPhase === 'v1') {
-        return { running: true, cdpEnabled: true, cdpPort: 59612, pageFound: true, active: false, origin: 'https://127.0.0.1:56912', origins: ['https://127.0.0.1:56912'], hasIpcBridge: false };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort: 59612,
+          pageFound: true,
+          active: false,
+          origin: 'https://127.0.0.1:56912',
+          origins: ['https://127.0.0.1:56912'],
+          hasIpcBridge: false
+        };
       }
       if (normalPhase === 'v2') {
         normalV2Ticks++;
@@ -1881,24 +2505,51 @@ test('Issue #161 (2C): 受控重启优雅退出超时不强杀不循环、普通
           normalPhase = 'user_quit';
           return { running: false, cdpEnabled: false, pageFound: false };
         }
-        return { running: true, cdpEnabled: true, cdpPort: 59612, pageFound: true, active: normalV2Ticks > 1, version: normalV2Ticks > 1 ? pkgVerNow : null, origin: 'https://127.0.0.1:56913', origins: ['https://127.0.0.1:56913'], hasIpcBridge: false };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort: 59612,
+          pageFound: true,
+          active: normalV2Ticks > 1,
+          version: normalV2Ticks > 1 ? pkgVerNow : null,
+          origin: 'https://127.0.0.1:56913',
+          origins: ['https://127.0.0.1:56913'],
+          hasIpcBridge: false
+        };
       }
       return { running: false, cdpEnabled: false, pageFound: false };
     },
-    _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', backendVersion: pkgVerNow, liveInfo: { port: 60612, token: 'tok-normal' } }),
+    _ensureBridge: async () => ({
+      ready: true,
+      backendSource: 'live-host',
+      backendVersion: pkgVerNow,
+      liveInfo: { port: 60612, token: 'tok-normal' }
+    }),
     _hotInject: async () => {
       if (!normalTriggered && normalCtrlClient) {
         normalTriggered = true;
-        await normalCtrlClient.requestRestart({ trigger: 'manual_switch', preferredCdpPort: 59612 });
+        await normalCtrlClient.requestRestart({
+          trigger: 'manual_switch',
+          preferredCdpPort: 59612
+        });
       }
       return { ok: true, injectedCount: 1, windowCount: 1 };
     },
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 })
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 0,
+      skippedCount: 0,
+      targetCount: 0
+    })
   });
   assert.equal(normalQuitCount, 1);
   assert.equal(normalLaunchCount, 1);
   assert.equal(normalRes.controlledRestartCount, 1);
-  assert.equal(normalRes.exitReason, 'window_closed', '普通 watch 完成受控重启并恢复后，用户主动退出仍须遵守 window_closed 语义');
+  assert.equal(
+    normalRes.exitReason,
+    'window_closed',
+    '普通 watch 完成受控重启并恢复后，用户主动退出仍须遵守 window_closed 语义'
+  );
 });
 
 test('persistent watch with --no-launch --relaunch takes over per host process, isolates from update auto-restart, halts after 2 consecutive failures, and waits >=10s while conversations run', async (t) => {
@@ -1918,12 +2569,20 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
   };
 
   assert.equal(typeof cli.resolveWatchLaunchFlags, 'function');
-  const macFlags = cli.resolveWatchLaunchFlags({ persistent: true, noLaunch: true, relaunch: true });
+  const macFlags = cli.resolveWatchLaunchFlags({
+    persistent: true,
+    noLaunch: true,
+    relaunch: true
+  });
   assert.equal(macFlags.autoLaunch, false);
   assert.equal(macFlags.relaunch, true);
   assert.equal(macFlags.autoBootstrapHost, true);
 
-  const winGuardFlags = cli.resolveWatchLaunchFlags({ persistent: true, noLaunch: true, relaunch: false });
+  const winGuardFlags = cli.resolveWatchLaunchFlags({
+    persistent: true,
+    noLaunch: true,
+    relaunch: false
+  });
   assert.equal(winGuardFlags.autoLaunch, false);
   assert.equal(winGuardFlags.relaunch, false);
   assert.equal(winGuardFlags.autoBootstrapHost, false);
@@ -1936,27 +2595,39 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
   );
   for (const lang of hostGuard.SUPPORTED_NOTIFICATION_LANGS) {
     const entry = hostGuard.GUARD_NOTIFICATION_LOCALES[lang]?.relaunch_stopped;
-    assert.ok(entry && typeof entry.title === 'string' && entry.title.trim().length > 0, `${lang} missing relaunch_stopped.title`);
-    assert.ok(entry && typeof entry.body === 'string' && entry.body.trim().length > 0, `${lang} missing relaunch_stopped.body`);
+    assert.ok(
+      entry && typeof entry.title === 'string' && entry.title.trim().length > 0,
+      `${lang} missing relaunch_stopped.title`
+    );
+    assert.ok(
+      entry && typeof entry.body === 'string' && entry.body.trim().length > 0,
+      `${lang} missing relaunch_stopped.body`
+    );
   }
 
   const macPsSample = [
     '  43101 Wed Dec  9 17:58:12 2026 /Applications/Antigravity.app/Contents/MacOS/Antigravity',
     '  43102 Wed Dec  9 17:58:13 2026 /Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper --type=renderer'
   ].join('\n');
-  const parsedMacProc = cli.inspectHostMainProcessIdentity('/Applications/Antigravity.app/Contents/Resources/app.asar', {
-    platform: 'darwin',
-    _execFileSync: () => macPsSample
-  });
+  const parsedMacProc = cli.inspectHostMainProcessIdentity(
+    '/Applications/Antigravity.app/Contents/Resources/app.asar',
+    {
+      platform: 'darwin',
+      _execFileSync: () => macPsSample
+    }
+  );
   assert.equal(parsedMacProc.ok, true);
   assert.equal(parsedMacProc.pid, 43101);
   assert.equal(parsedMacProc.startTime, 'Wed Dec 9 17:58:12 2026');
   assert.equal(parsedMacProc.processKey, '43101:Wed Dec 9 17:58:12 2026');
 
-  const missingStartProc = cli.inspectHostMainProcessIdentity('/Applications/Antigravity.app/Contents/Resources/app.asar', {
-    platform: 'darwin',
-    _execFileSync: () => '  43101 /Applications/Antigravity.app/Contents/MacOS/Antigravity\n'
-  });
+  const missingStartProc = cli.inspectHostMainProcessIdentity(
+    '/Applications/Antigravity.app/Contents/Resources/app.asar',
+    {
+      platform: 'darwin',
+      _execFileSync: () => '  43101 /Applications/Antigravity.app/Contents/MacOS/Antigravity\n'
+    }
+  );
   assert.equal(missingStartProc.ok, false);
   assert.equal(missingStartProc.reason, 'missing_start_time');
 
@@ -1964,7 +2635,10 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
   fs.mkdirSync(stateDir1, { recursive: true });
   const targetKey1 = computeAsarTargetKey(fakeAsar);
   hostGuard.markAutoRestartedForVersion(stateDir1, targetKey1, '2.39.0', 'sha-2.39.0');
-  assert.equal(hostGuard.hasAutoRestartedForVersion(stateDir1, targetKey1, '2.39.0', 'sha-2.39.0'), true);
+  assert.equal(
+    hostGuard.hasAutoRestartedForVersion(stateDir1, targetKey1, '2.39.0', 'sha-2.39.0'),
+    true
+  );
 
   let phase1 = 'stopped';
   let currentProc1 = null;
@@ -1996,8 +2670,19 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectRecovery: () => ({ state: 'unpatched', hostVersion: '2.39.0', asarSha256: 'sha-2.39.0' }),
-    _inspectHostProcessIdentity: () => currentProc1 || { ok: false, pid: null, startTime: null, processKey: null, reason: 'not_running' },
+    _inspectRecovery: () => ({
+      state: 'unpatched',
+      hostVersion: '2.39.0',
+      asarSha256: 'sha-2.39.0'
+    }),
+    _inspectHostProcessIdentity: () =>
+      currentProc1 || {
+        ok: false,
+        pid: null,
+        startTime: null,
+        processKey: null,
+        reason: 'not_running'
+      },
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isPortFree: async () => true,
     _isHostRunning: async () => phase1 === 'running_no_cdp' || phase1 === 'running_cdp',
@@ -2009,13 +2694,27 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     _launchHost: async (_target, port) => {
       launchCount1 += 1;
       phase1 = 'running_cdp';
-      currentProc1 = { ok: true, pid: 20000 + launchCount1, startTime: `2026-12-09T10:0${launchCount1}:00Z`, processKey: `${20000 + launchCount1}:2026-12-09T10:0${launchCount1}:00Z` };
+      currentProc1 = {
+        ok: true,
+        pid: 20000 + launchCount1,
+        startTime: `2026-12-09T10:0${launchCount1}:00Z`,
+        processKey: `${20000 + launchCount1}:2026-12-09T10:0${launchCount1}:00Z`
+      };
       return { launchMethod: 'open_app', pid: currentProc1.pid, port };
     },
     _stopLiveBridge: async () => ({ stopped: true }),
-    _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 61001, token: 'tok' } }),
+    _ensureBridge: async () => ({
+      ready: true,
+      backendSource: 'live-host',
+      liveInfo: { port: 61001, token: 'tok' }
+    }),
     _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 }),
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 }),
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 0,
+      skippedCount: 0,
+      targetCount: 0
+    }),
     _discoverWindow: async () => {
       discoverCalls1 += 1;
       if (discoverCalls1 <= 2) {
@@ -2025,34 +2724,74 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
       }
       if (discoverCalls1 === 3) {
         phase1 = 'running_no_cdp';
-        currentProc1 = { ok: true, pid: 11001, startTime: 'Wed Dec  9 10:00:01 2026', processKey: '11001:Wed Dec  9 10:00:01 2026' };
+        currentProc1 = {
+          ok: true,
+          pid: 11001,
+          startTime: 'Wed Dec  9 10:00:01 2026',
+          processKey: '11001:Wed Dec  9 10:00:01 2026'
+        };
         return { running: true, cdpEnabled: false, pageFound: false };
       }
       if (discoverCalls1 <= 5) {
-        return { running: true, cdpEnabled: true, cdpPort: 9222, pageFound: true, active: true, origin: 'https://127.0.0.1:51001', origins: ['https://127.0.0.1:51001'] };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort: 9222,
+          pageFound: true,
+          active: true,
+          origin: 'https://127.0.0.1:51001',
+          origins: ['https://127.0.0.1:51001']
+        };
       }
       if (discoverCalls1 === 6) {
         phase1 = 'running_no_cdp';
-        currentProc1 = { ok: true, pid: 11002, startTime: 'Wed Dec  9 10:05:00 2026', processKey: '11002:Wed Dec  9 10:05:00 2026' };
+        currentProc1 = {
+          ok: true,
+          pid: 11002,
+          startTime: 'Wed Dec  9 10:05:00 2026',
+          processKey: '11002:Wed Dec  9 10:05:00 2026'
+        };
         return { running: true, cdpEnabled: false, pageFound: false };
       }
       if (discoverCalls1 <= 8) {
-        return { running: true, cdpEnabled: true, cdpPort: 9222, pageFound: true, active: true, origin: 'https://127.0.0.1:51002', origins: ['https://127.0.0.1:51002'] };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort: 9222,
+          pageFound: true,
+          active: true,
+          origin: 'https://127.0.0.1:51002',
+          origins: ['https://127.0.0.1:51002']
+        };
       }
       phase1 = 'running_no_cdp';
-      currentProc1 = { ok: true, pid: 11001, startTime: 'Wed Dec  9 10:00:01 2026', processKey: '11001:Wed Dec  9 10:00:01 2026' };
+      currentProc1 = {
+        ok: true,
+        pid: 11001,
+        startTime: 'Wed Dec  9 10:00:01 2026',
+        processKey: '11001:Wed Dec  9 10:00:01 2026'
+      };
       return { running: true, cdpEnabled: false, pageFound: false };
     }
   });
 
-  assert.deepEqual(quitPids1, [11001, 11002], 'must take over two distinct processes of the same version and never take over the same process twice');
+  assert.deepEqual(
+    quitPids1,
+    [11001, 11002],
+    'must take over two distinct processes of the same version and never take over the same process twice'
+  );
   assert.equal(launchCount1, 2);
 
   const stateDirIso = path.join(tmpDir, 'state-iso-auto-restart');
   fs.mkdirSync(stateDirIso, { recursive: true });
   const targetKeyIso = computeAsarTargetKey(fakeAsar);
   let isoPhase = 'running_no_cdp';
-  let isoProc = { ok: true, pid: 12001, startTime: 'Wed Dec  9 11:00:00 2026', processKey: '12001:Wed Dec  9 11:00:00 2026' };
+  let isoProc = {
+    ok: true,
+    pid: 12001,
+    startTime: 'Wed Dec  9 11:00:00 2026',
+    processKey: '12001:Wed Dec  9 11:00:00 2026'
+  };
   let isoLaunched = 0;
   await cli.runWatchDaemon({
     stateDir: stateDirIso,
@@ -2077,26 +2816,55 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectRecovery: () => ({ state: 'unpatched', hostVersion: '2.39.0', asarSha256: 'sha-iso-239' }),
+    _inspectRecovery: () => ({
+      state: 'unpatched',
+      hostVersion: '2.39.0',
+      asarSha256: 'sha-iso-239'
+    }),
     _inspectHostProcessIdentity: () => isoProc,
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isPortFree: async () => true,
     _isHostRunning: async () => isoPhase === 'running_no_cdp' || isoPhase === 'running_cdp',
     _hasActiveConversation: async () => false,
-    _quitHost: async () => { isoPhase = 'quitting'; },
+    _quitHost: async () => {
+      isoPhase = 'quitting';
+    },
     _launchHost: async (_target, port) => {
       isoLaunched += 1;
       isoPhase = 'running_cdp';
-      isoProc = { ok: true, pid: 12002, startTime: 'Wed Dec  9 11:00:05 2026', processKey: '12002:Wed Dec  9 11:00:05 2026' };
+      isoProc = {
+        ok: true,
+        pid: 12002,
+        startTime: 'Wed Dec  9 11:00:05 2026',
+        processKey: '12002:Wed Dec  9 11:00:05 2026'
+      };
       return { pid: 12002, port };
     },
     _stopLiveBridge: async () => ({ stopped: true }),
-    _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 61002, token: 'tok' } }),
+    _ensureBridge: async () => ({
+      ready: true,
+      backendSource: 'live-host',
+      liveInfo: { port: 61002, token: 'tok' }
+    }),
     _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 }),
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 }),
-    _discoverWindow: async () => (isoPhase === 'running_cdp'
-      ? { running: true, cdpEnabled: true, cdpPort: 9222, pageFound: true, active: true, origin: 'https://127.0.0.1:51002', origins: ['https://127.0.0.1:51002'] }
-      : { running: true, cdpEnabled: false, pageFound: false })
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 0,
+      skippedCount: 0,
+      targetCount: 0
+    }),
+    _discoverWindow: async () =>
+      isoPhase === 'running_cdp'
+        ? {
+            running: true,
+            cdpEnabled: true,
+            cdpPort: 9222,
+            pageFound: true,
+            active: true,
+            origin: 'https://127.0.0.1:51002',
+            origins: ['https://127.0.0.1:51002']
+          }
+        : { running: true, cdpEnabled: false, pageFound: false }
   });
   assert.equal(isoLaunched, 1);
   assert.equal(
@@ -2113,7 +2881,11 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     hostGuard,
     options: { env: {}, _hasActiveConversation: async () => false }
   });
-  assert.equal(autoRestartGate.eligible, true, 'post-update auto restart must remain eligible after takeover relaunch');
+  assert.equal(
+    autoRestartGate.eligible,
+    true,
+    'post-update auto restart must remain eligible after takeover relaunch'
+  );
 
   const stateDirNoStart = path.join(tmpDir, 'state-no-start');
   fs.mkdirSync(stateDirNoStart, { recursive: true });
@@ -2137,13 +2909,25 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectRecovery: () => ({ state: 'unpatched', hostVersion: '2.39.0', asarSha256: 'sha-nostart' }),
-    _inspectHostProcessIdentity: () => ({ ok: false, pid: 13001, startTime: null, processKey: null, reason: 'missing_start_time' }),
+    _inspectRecovery: () => ({
+      state: 'unpatched',
+      hostVersion: '2.39.0',
+      asarSha256: 'sha-nostart'
+    }),
+    _inspectHostProcessIdentity: () => ({
+      ok: false,
+      pid: 13001,
+      startTime: null,
+      processKey: null,
+      reason: 'missing_start_time'
+    }),
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isPortFree: async () => true,
     _isHostRunning: async () => true,
     _hasActiveConversation: async () => false,
-    _quitHost: async () => { noStartQuits += 1; },
+    _quitHost: async () => {
+      noStartQuits += 1;
+    },
     _launchHost: async () => ({ pid: 13002 }),
     _discoverWindow: async () => ({ running: true, cdpEnabled: false, pageFound: false })
   });
@@ -2152,7 +2936,12 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
   const stateDirFail = path.join(tmpDir, 'state-fail2');
   fs.mkdirSync(stateDirFail, { recursive: true });
   let failPhase = 'running_no_cdp';
-  let failProc = { ok: true, pid: 14001, startTime: 'Wed Dec  9 12:00:01 2026', processKey: '14001:Wed Dec  9 12:00:01 2026' };
+  let failProc = {
+    ok: true,
+    pid: 14001,
+    startTime: 'Wed Dec  9 12:00:01 2026',
+    processKey: '14001:Wed Dec  9 12:00:01 2026'
+  };
   let failQuits = [];
   let failNotifications = [];
   let failStep = 0;
@@ -2180,7 +2969,11 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectRecovery: () => ({ state: 'unpatched', hostVersion: '2.39.0', asarSha256: 'sha-fail2' }),
+    _inspectRecovery: () => ({
+      state: 'unpatched',
+      hostVersion: '2.39.0',
+      asarSha256: 'sha-fail2'
+    }),
     _inspectHostProcessIdentity: () => failProc,
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isPortFree: async () => true,
@@ -2198,43 +2991,101 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
       const nextPid = failProc.pid + 100;
       failPhase = failQuits.length >= 3 ? 'manual_cdp' : 'no_cdp_after_launch';
       inLaunchWait = true;
-      failProc = { ok: true, pid: nextPid, startTime: `Wed Dec  9 12:0${failQuits.length}:10 2026`, processKey: `${nextPid}:Wed Dec  9 12:0${failQuits.length}:10 2026` };
+      failProc = {
+        ok: true,
+        pid: nextPid,
+        startTime: `Wed Dec  9 12:0${failQuits.length}:10 2026`,
+        processKey: `${nextPid}:Wed Dec  9 12:0${failQuits.length}:10 2026`
+      };
       return { pid: nextPid, port };
     },
     _stopLiveBridge: async () => ({ stopped: true }),
-    _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 61003, token: 'tok' } }),
+    _ensureBridge: async () => ({
+      ready: true,
+      backendSource: 'live-host',
+      liveInfo: { port: 61003, token: 'tok' }
+    }),
     _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 }),
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 }),
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 0,
+      skippedCount: 0,
+      targetCount: 0
+    }),
     _sleep: async () => {
       inLaunchWait = false;
       failStep += 1;
       if (failStep === 2) {
-        failProc = { ok: true, pid: 14002, startTime: 'Wed Dec  9 12:10:00 2026', processKey: '14002:Wed Dec  9 12:10:00 2026' };
+        failProc = {
+          ok: true,
+          pid: 14002,
+          startTime: 'Wed Dec  9 12:10:00 2026',
+          processKey: '14002:Wed Dec  9 12:10:00 2026'
+        };
       } else if (failStep === 3 || failStep === 4) {
-        failProc = { ok: true, pid: 14003, startTime: 'Wed Dec  9 12:20:00 2026', processKey: '14003:Wed Dec  9 12:20:00 2026' };
+        failProc = {
+          ok: true,
+          pid: 14003,
+          startTime: 'Wed Dec  9 12:20:00 2026',
+          processKey: '14003:Wed Dec  9 12:20:00 2026'
+        };
       } else if (failStep === 5) {
-        failProc = { ok: true, pid: 14004, startTime: 'Wed Dec  9 12:30:00 2026', processKey: '14004:Wed Dec  9 12:30:00 2026' };
+        failProc = {
+          ok: true,
+          pid: 14004,
+          startTime: 'Wed Dec  9 12:30:00 2026',
+          processKey: '14004:Wed Dec  9 12:30:00 2026'
+        };
         failPhase = 'manual_cdp';
       } else if (failStep === 6) {
-        failProc = { ok: true, pid: 14005, startTime: 'Wed Dec  9 12:40:00 2026', processKey: '14005:Wed Dec  9 12:40:00 2026' };
+        failProc = {
+          ok: true,
+          pid: 14005,
+          startTime: 'Wed Dec  9 12:40:00 2026',
+          processKey: '14005:Wed Dec  9 12:40:00 2026'
+        };
         failPhase = 'running_no_cdp';
       }
     },
     _discoverWindow: async () => {
       if (inLaunchWait) {
         if (failQuits.length >= 3) {
-          return { running: true, cdpEnabled: true, cdpPort: 9222, pageFound: true, active: true, origin: 'https://127.0.0.1:51005', origins: ['https://127.0.0.1:51005'] };
+          return {
+            running: true,
+            cdpEnabled: true,
+            cdpPort: 9222,
+            pageFound: true,
+            active: true,
+            origin: 'https://127.0.0.1:51005',
+            origins: ['https://127.0.0.1:51005']
+          };
         }
         return { running: true, cdpEnabled: false, pageFound: false };
       }
       if (failPhase === 'manual_cdp') {
-        return { running: true, cdpEnabled: true, cdpPort: 9222, pageFound: true, active: true, origin: 'https://127.0.0.1:51004', origins: ['https://127.0.0.1:51004'] };
+        return {
+          running: true,
+          cdpEnabled: true,
+          cdpPort: 9222,
+          pageFound: true,
+          active: true,
+          origin: 'https://127.0.0.1:51004',
+          origins: ['https://127.0.0.1:51004']
+        };
       }
       return { running: true, cdpEnabled: false, pageFound: false };
     }
   });
-  assert.deepEqual(failQuits, [14001, 14002, 14005], 'must skip post-relaunch no-CDP child, halt after 2 failures (skipping 14003), and recover after manual CDP window (taking over 14005)');
-  assert.equal(failNotifications.length, 1, 'must send exactly one system notification when halting after 2 consecutive takeover failures');
+  assert.deepEqual(
+    failQuits,
+    [14001, 14002, 14005],
+    'must skip post-relaunch no-CDP child, halt after 2 failures (skipping 14003), and recover after manual CDP window (taking over 14005)'
+  );
+  assert.equal(
+    failNotifications.length,
+    1,
+    'must send exactly one system notification when halting after 2 consecutive takeover failures'
+  );
 
   const stateDirWait = path.join(tmpDir, 'state-wait-conv');
   fs.mkdirSync(stateDirWait, { recursive: true });
@@ -2265,11 +3116,18 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     maxCycles: 10,
     handleSignals: false,
     _now: () => fakeNow,
-    _sleep: async () => { fakeNow += 4000; },
+    _sleep: async () => {
+      fakeNow += 4000;
+    },
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
     _inspectRecovery: () => ({ state: 'unpatched', hostVersion: '2.39.0', asarSha256: 'sha-wait' }),
-    _inspectHostProcessIdentity: () => ({ ok: true, pid: 15001, startTime: 'Wed Dec  9 13:00:00 2026', processKey: '15001:Wed Dec  9 13:00:00 2026' }),
+    _inspectHostProcessIdentity: () => ({
+      ok: true,
+      pid: 15001,
+      startTime: 'Wed Dec  9 13:00:00 2026',
+      processKey: '15001:Wed Dec  9 13:00:00 2026'
+    }),
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isPortFree: async () => true,
     _isHostRunning: async () => waitPhase !== 'quitting',
@@ -2277,21 +3135,56 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
       checkTimestamps.push(fakeNow);
       return checkTimestamps.length < 3;
     },
-    _quitHost: async () => { waitQuits += 1; waitPhase = 'quitting'; },
-    _launchHost: async (_target, port) => { waitLaunches += 1; waitPhase = 'running_cdp'; return { pid: 15002, port }; },
+    _quitHost: async () => {
+      waitQuits += 1;
+      waitPhase = 'quitting';
+    },
+    _launchHost: async (_target, port) => {
+      waitLaunches += 1;
+      waitPhase = 'running_cdp';
+      return { pid: 15002, port };
+    },
     _stopLiveBridge: async () => ({ stopped: true }),
-    _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', liveInfo: { port: 61004, token: 'tok' } }),
+    _ensureBridge: async () => ({
+      ready: true,
+      backendSource: 'live-host',
+      liveInfo: { port: 61004, token: 'tok' }
+    }),
     _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 }),
-    _injectRuntimeI18n: async () => ({ ok: true, injectedCount: 0, skippedCount: 0, targetCount: 0 }),
-    _discoverWindow: async () => (waitPhase === 'running_cdp'
-      ? { running: true, cdpEnabled: true, cdpPort: 9222, pageFound: true, active: true, origin: 'https://127.0.0.1:51006', origins: ['https://127.0.0.1:51006'] }
-      : { running: true, cdpEnabled: false, pageFound: false })
+    _injectRuntimeI18n: async () => ({
+      ok: true,
+      injectedCount: 0,
+      skippedCount: 0,
+      targetCount: 0
+    }),
+    _discoverWindow: async () =>
+      waitPhase === 'running_cdp'
+        ? {
+            running: true,
+            cdpEnabled: true,
+            cdpPort: 9222,
+            pageFound: true,
+            active: true,
+            origin: 'https://127.0.0.1:51006',
+            origins: ['https://127.0.0.1:51006']
+          }
+        : { running: true, cdpEnabled: false, pageFound: false }
   });
   assert.equal(waitQuits, 1, 'must take over once active conversation finishes');
   assert.equal(waitLaunches, 1);
-  assert.equal(checkTimestamps.length, 3, `expected 3 throttled conversation checks, got ${checkTimestamps.length}`);
-  assert.ok(checkTimestamps[1] - checkTimestamps[0] >= 10000, `expected >=10s between conversation checks, got ${checkTimestamps[1] - checkTimestamps[0]}ms`);
-  assert.ok(checkTimestamps[2] - checkTimestamps[1] >= 10000, `expected >=10s between conversation checks, got ${checkTimestamps[2] - checkTimestamps[1]}ms`);
+  assert.equal(
+    checkTimestamps.length,
+    3,
+    `expected 3 throttled conversation checks, got ${checkTimestamps.length}`
+  );
+  assert.ok(
+    checkTimestamps[1] - checkTimestamps[0] >= 10000,
+    `expected >=10s between conversation checks, got ${checkTimestamps[1] - checkTimestamps[0]}ms`
+  );
+  assert.ok(
+    checkTimestamps[2] - checkTimestamps[1] >= 10000,
+    `expected >=10s between conversation checks, got ${checkTimestamps[2] - checkTimestamps[1]}ms`
+  );
 
   const stateDirTimeout = path.join(tmpDir, 'state-timeout');
   fs.mkdirSync(stateDirTimeout, { recursive: true });
@@ -2318,14 +3211,28 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectRecovery: () => ({ state: 'unpatched', hostVersion: '2.39.0', asarSha256: 'sha-2.39.0-timeout' }),
-    _inspectHostProcessIdentity: () => ({ ok: true, pid: 16001, startTime: 'Wed Dec  9 14:00:00 2026', processKey: '16001:Wed Dec  9 14:00:00 2026' }),
+    _inspectRecovery: () => ({
+      state: 'unpatched',
+      hostVersion: '2.39.0',
+      asarSha256: 'sha-2.39.0-timeout'
+    }),
+    _inspectHostProcessIdentity: () => ({
+      ok: true,
+      pid: 16001,
+      startTime: 'Wed Dec  9 14:00:00 2026',
+      processKey: '16001:Wed Dec  9 14:00:00 2026'
+    }),
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isPortFree: async () => true,
     _isHostRunning: async () => true,
     _hasActiveConversation: async () => false,
-    _quitHost: async () => { timeoutQuits += 1; },
-    _launchHost: async () => { timeoutLaunches += 1; return { pid: 99999 }; },
+    _quitHost: async () => {
+      timeoutQuits += 1;
+    },
+    _launchHost: async () => {
+      timeoutLaunches += 1;
+      return { pid: 99999 };
+    },
     _discoverWindow: async () => ({ running: true, cdpEnabled: false, pageFound: false })
   });
   assert.equal(timeoutQuits, 1, 'must only attempt graceful quit once for the same process');
@@ -2351,10 +3258,17 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectHostProcessIdentity: () => ({ ok: true, pid: 17001, startTime: 'Wed Dec  9 15:00:00 2026', processKey: '17001:Wed Dec  9 15:00:00 2026' }),
+    _inspectHostProcessIdentity: () => ({
+      ok: true,
+      pid: 17001,
+      startTime: 'Wed Dec  9 15:00:00 2026',
+      processKey: '17001:Wed Dec  9 15:00:00 2026'
+    }),
     _isInstallerRunning: async () => ({ running: true, uncertain: false }),
     _isHostRunning: async () => true,
-    _quitHost: async () => { guardQuits += 1; },
+    _quitHost: async () => {
+      guardQuits += 1;
+    },
     _discoverWindow: async () => ({ running: true, cdpEnabled: false, pageFound: false })
   });
   await cli.runWatchDaemon({
@@ -2376,11 +3290,22 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
     handleSignals: false,
     _hostTarget: targetObj,
     _resolveTarget: () => fakeAsar,
-    _inspectHostProcessIdentity: () => ({ ok: true, pid: 17002, startTime: 'Wed Dec  9 15:01:00 2026', processKey: '17002:Wed Dec  9 15:01:00 2026' }),
+    _inspectHostProcessIdentity: () => ({
+      ok: true,
+      pid: 17002,
+      startTime: 'Wed Dec  9 15:01:00 2026',
+      processKey: '17002:Wed Dec  9 15:01:00 2026'
+    }),
     _isInstallerRunning: async () => ({ running: false, uncertain: false }),
     _isHostRunning: async () => true,
-    _quitHost: async () => { guardQuits += 1; },
+    _quitHost: async () => {
+      guardQuits += 1;
+    },
     _discoverWindow: async () => ({ running: true, cdpEnabled: false, pageFound: false })
   });
-  assert.equal(guardQuits, 0, 'must not relaunch while installer is running or inside host session');
+  assert.equal(
+    guardQuits,
+    0,
+    'must not relaunch while installer is running or inside host session'
+  );
 });
