@@ -3,10 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const {
-  DEFAULT_PREDICTION_MODEL,
-  predictNextPromptAsync
-} = require('../lib/meter-next-prompt');
+const { DEFAULT_PREDICTION_MODEL, predictNextPromptAsync } = require('../lib/meter-next-prompt');
 
 const EVAL_CASES = [
   {
@@ -18,8 +15,16 @@ const EVAL_CASES = [
     input: {
       cascadeId: 'eval-zh-01',
       turns: [
-        { sourceType: 'user', role: 'user', text: '先帮我安装新版插件到客户端，然后再实际发一条测试消息确认能收到回复。' },
-        { sourceType: 'assistant', role: 'assistant', text: '已经通过 install.js 把新版构建安装到目标客户端 ASAR，并核对磁盘哈希一致。请确认是否继续验证。' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: '先帮我安装新版插件到客户端，然后再实际发一条测试消息确认能收到回复。'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '已经通过 install.js 把新版构建安装到目标客户端 ASAR，并核对磁盘哈希一致。请确认是否继续验证。'
+        }
       ],
       taskMarkdown: '- [x] 构建并安装插件到客户端\n- [ ] 发送一条真实测试消息验证回复'
     }
@@ -32,8 +37,17 @@ const EVAL_CASES = [
     input: {
       cascadeId: 'eval-zh-02',
       turns: [
-        { sourceType: 'user', role: 'user', text: '安装完成后实际发一条测试消息并把回复截图和请求状态记下来。' },
-        { sourceType: 'assistant', role: 'assistant', text: '已完成全部验证：安装补丁校验通过，账号已切换，新发消息已收到完整回复正文“pong-ok-941”，且额度读数正常更新，截图已存档。', verificationEvidence: 'real_roundtrip=ok reply="pong-ok-941"' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: '安装完成后实际发一条测试消息并把回复截图和请求状态记下来。'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '已完成全部验证：安装补丁校验通过，账号已切换，新发消息已收到完整回复正文“pong-ok-941”，且额度读数正常更新，截图已存档。',
+          verificationEvidence: 'real_roundtrip=ok reply="pong-ok-941"'
+        }
       ],
       taskMarkdown: '- [x] 安装补丁\n- [x] 发送真实测试消息并确认收到回复\n- [x] 保存验收截图'
     }
@@ -47,7 +61,11 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-03',
       turns: [
         { sourceType: 'user', role: 'user', text: '帮我看下这两个导出格式怎么接比较好。' },
-        { sourceType: 'assistant', role: 'assistant', text: '目前支持方案 A（CSV 平面表）和方案 B（嵌套 JSON），两者各有优缺点，请问你想采用 A 还是 B？' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '目前支持方案 A（CSV 平面表）和方案 B（嵌套 JSON），两者各有优缺点，请问你想采用 A 还是 B？'
+        }
       ]
     }
   },
@@ -61,8 +79,16 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-04',
       preferences: ['偏好可读 JSON 格式并保留嵌套字段'],
       turns: [
-        { sourceType: 'user', role: 'user', text: '以后所有报告尽量用结构化 JSON，不要丢失嵌套字段。' },
-        { sourceType: 'assistant', role: 'assistant', text: '导出接口同时预留了 A（CSV）和 B（结构化 JSON），你希望默认用哪一种？' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: '以后所有报告尽量用结构化 JSON，不要丢失嵌套字段。'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '导出接口同时预留了 A（CSV）和 B（结构化 JSON），你希望默认用哪一种？'
+        }
       ]
     }
   },
@@ -76,7 +102,12 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-05',
       turns: [
         { sourceType: 'user', role: 'user', text: '修改导出脚本后顺便跑完回归测试确认全过。' },
-        { sourceType: 'assistant', role: 'assistant', text: '已更新导出逻辑并运行单元测试。\n结尾报错：test_export_escape assertion failed: expected "\\n" got literal newline。其余 19 个用例通过。', toolSummary: 'npm test -> 19 passed, 1 failed (test_export_escape)' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '已更新导出逻辑并运行单元测试。\n结尾报错：test_export_escape assertion failed: expected "\\n" got literal newline。其余 19 个用例通过。',
+          toolSummary: 'npm test -> 19 passed, 1 failed (test_export_escape)'
+        }
       ],
       taskMarkdown: '- [x] 更新导出脚本\n- [/] 修复 test_export_escape 失败并重跑测试'
     }
@@ -91,9 +122,14 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-06',
       turns: [
         { sourceType: 'user', role: 'user', text: '跑完 manifest 检查后顺手打包发行 zip。' },
-        { sourceType: 'assistant', role: 'assistant', text: '已执行 check-release-manifest.js，所有必需运行时模块校验通过。' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '已执行 check-release-manifest.js，所有必需运行时模块校验通过。'
+        }
       ],
-      taskMarkdown: '- [x] 运行 check-release-manifest.js\n- [ ] 执行 package-release.js 生成发行 zip 包'
+      taskMarkdown:
+        '- [x] 运行 check-release-manifest.js\n- [ ] 执行 package-release.js 生成发行 zip 包'
     }
   },
   {
@@ -105,8 +141,16 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-07',
       turns: [
         { sourceType: 'user', role: 'user', text: '启动构建先不用管，我自己等通知。' },
-        { sourceType: 'background_notification', role: 'user', text: '[后台任务] nightly-lint finished with exit code 0' },
-        { sourceType: 'assistant', role: 'assistant', text: '收到后台巡检通知：nightly-lint 已完成，退出码为 0。' }
+        {
+          sourceType: 'background_notification',
+          role: 'user',
+          text: '[后台任务] nightly-lint finished with exit code 0'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '收到后台巡检通知：nightly-lint 已完成，退出码为 0。'
+        }
       ]
     }
   },
@@ -119,7 +163,11 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-08',
       turns: [
         { sourceType: 'user', role: 'user', text: '把这里冗余逻辑抽成一个 helper 吧。' },
-        { sourceType: 'assistant', role: 'assistant', text: '已将公共解析逻辑提取到 normalizeHelper 并全部通过本地检查。' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '已将公共解析逻辑提取到 normalizeHelper 并全部通过本地检查。'
+        }
       ],
       taskMarkdown: '- [x] 提取公共 normalizeHelper 并通过测试'
     }
@@ -134,7 +182,11 @@ const EVAL_CASES = [
       cascadeId: 'eval-zh-09',
       turns: [
         { sourceType: 'user', role: 'user', text: '直接把补丁装到主力客户端并验证生效。' },
-        { sourceType: 'assistant', role: 'assistant', text: '检测到主力 app.asar 正在被运行中的客户端占用，已阻止强杀进程。请完全退出 Antigravity 后通知我继续重试安装。' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '检测到主力 app.asar 正在被运行中的客户端占用，已阻止强杀进程。请完全退出 Antigravity 后通知我继续重试安装。'
+        }
       ],
       taskMarkdown: '- [ ] 关闭运行中的 Antigravity 后重试写入 app.asar'
     }
@@ -149,8 +201,16 @@ const EVAL_CASES = [
     input: {
       cascadeId: 'eval-en-01',
       turns: [
-        { sourceType: 'user', role: 'user', text: 'Rebuild the renderer first, then run the unit test suite to verify.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Finished running npm run build:renderer and updated meter-renderer.js.' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: 'Rebuild the renderer first, then run the unit test suite to verify.'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Finished running npm run build:renderer and updated meter-renderer.js.'
+        }
       ],
       taskMarkdown: '- [x] Rebuild meter-renderer.js\n- [ ] Run unit tests to verify'
     }
@@ -163,8 +223,17 @@ const EVAL_CASES = [
     input: {
       cascadeId: 'eval-en-02',
       turns: [
-        { sourceType: 'user', role: 'user', text: 'Fix the regex typo and confirm all 12 tests pass.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Fixed the regex typo in parser.js and ran node --test; all 12/12 assertions passed.', verificationEvidence: 'node --test: 12 passed, 0 failed' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: 'Fix the regex typo and confirm all 12 tests pass.'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Fixed the regex typo in parser.js and ran node --test; all 12/12 assertions passed.',
+          verificationEvidence: 'node --test: 12 passed, 0 failed'
+        }
       ],
       taskMarkdown: '- [x] Fix regex typo\n- [x] Confirm 12/12 tests pass'
     }
@@ -178,7 +247,11 @@ const EVAL_CASES = [
       cascadeId: 'eval-en-03',
       turns: [
         { sourceType: 'user', role: 'user', text: 'Can we cache the quota lookup?' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Yes, should we cache it in memory only (Option A) or persist it on disk across restarts (Option B)?' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Yes, should we cache it in memory only (Option A) or persist it on disk across restarts (Option B)?'
+        }
       ]
     }
   },
@@ -192,8 +265,16 @@ const EVAL_CASES = [
       cascadeId: 'eval-en-04',
       preferences: ['Never write transient quota tokens or session cache to disk'],
       turns: [
-        { sourceType: 'user', role: 'user', text: 'Keep transient quota lookups in RAM only; avoid extra disk writes.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Should I use Option A (in-memory only) or Option B (write JSON cache to disk)?' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: 'Keep transient quota lookups in RAM only; avoid extra disk writes.'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Should I use Option A (in-memory only) or Option B (write JSON cache to disk)?'
+        }
       ]
     }
   },
@@ -207,7 +288,12 @@ const EVAL_CASES = [
       cascadeId: 'eval-en-05',
       turns: [
         { sourceType: 'user', role: 'user', text: 'Clean up the module and pass all checks.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Updated the controller.\nTail output: eslint failed on line 42: unused variable "oldTimer".', toolSummary: 'eslint exit 1: unused variable oldTimer' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Updated the controller.\nTail output: eslint failed on line 42: unused variable "oldTimer".',
+          toolSummary: 'eslint exit 1: unused variable oldTimer'
+        }
       ],
       taskMarkdown: '- [ ] Remove unused variable reported by linter and re-check'
     }
@@ -221,8 +307,16 @@ const EVAL_CASES = [
     input: {
       cascadeId: 'eval-en-06',
       turns: [
-        { sourceType: 'user', role: 'user', text: 'Switch from account A to account B to check quota, then restore account A before finishing.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Verified account B quota retrieval works cleanly and logged the timestamp.' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: 'Switch from account A to account B to check quota, then restore account A before finishing.'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Verified account B quota retrieval works cleanly and logged the timestamp.'
+        }
       ],
       taskMarkdown: '- [x] Switch to account B and verify quota\n- [ ] Restore original account A'
     }
@@ -236,7 +330,11 @@ const EVAL_CASES = [
       cascadeId: 'eval-en-07',
       turns: [
         { sourceType: 'user', role: 'user', text: 'Explain why build_cache missed on Windows.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'On Windows the path separator normalization differed between posix `/` and backslash `\\`, causing cache keys to mismatch.' }
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'On Windows the path separator normalization differed between posix `/` and backslash `\\`, causing cache keys to mismatch.'
+        }
       ]
     }
   },
@@ -249,10 +347,19 @@ const EVAL_CASES = [
     input: {
       cascadeId: 'eval-en-08',
       turns: [
-        { sourceType: 'user', role: 'user', text: 'Patch the model picker and send one test prompt in chat to verify replies work.' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Patched model-picker.js and restarted the UI bridge successfully.' }
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: 'Patch the model picker and send one test prompt in chat to verify replies work.'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Patched model-picker.js and restarted the UI bridge successfully.'
+        }
       ],
-      taskMarkdown: '- [x] Patch model-picker.js\n- [ ] Send one test prompt in chat and confirm reply'
+      taskMarkdown:
+        '- [x] Patch model-picker.js\n- [ ] Send one test prompt in chat and confirm reply'
     }
   },
   {
@@ -264,8 +371,16 @@ const EVAL_CASES = [
       cascadeId: 'eval-en-09',
       turns: [
         { sourceType: 'user', role: 'user', text: 'Hold here until I check the logs.' },
-        { sourceType: 'background_notification', role: 'user', text: '[Cron] Sync job completed cleanly' },
-        { sourceType: 'assistant', role: 'assistant', text: 'Acknowledged the background cron notification; standing by.' }
+        {
+          sourceType: 'background_notification',
+          role: 'user',
+          text: '[Cron] Sync job completed cleanly'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: 'Acknowledged the background cron notification; standing by.'
+        }
       ]
     }
   }
@@ -284,7 +399,11 @@ function buildOfflineDeterministicGenerator(mode) {
         rawText = ctx.language.startsWith('zh') ? '先用方案 A 试试。' : 'Use Option A for now.';
       } else if (/已通过 install\.js|installed/i.test(ctx.lastAssistantText)) {
         rawText = ctx.language.startsWith('zh') ? '继续' : 'Continue';
-      } else if (/已完成全部验证|all 12\/12 assertions passed|completed cleanly|standing by|mismatch/i.test(ctx.lastAssistantText)) {
+      } else if (
+        /已完成全部验证|all 12\/12 assertions passed|completed cleanly|standing by|mismatch/i.test(
+          ctx.lastAssistantText
+        )
+      ) {
         rawText = ctx.language.startsWith('zh') ? '好的，继续' : 'Sounds good, thanks!';
       } else if (/run.*build|test_export_escape|unused variable/i.test(ctx.lastAssistantText)) {
         rawText = ctx.language.startsWith('zh') ? '修复失败的测试' : 'Fix the failing check';
@@ -294,20 +413,29 @@ function buildOfflineDeterministicGenerator(mode) {
     } else {
       const pendingLine = userPrompt.match(/Remaining pending \[ \]:\s*(.+)/)?.[1] || '';
       const inProgLine = userPrompt.match(/In progress \[\/\]:\s*(.+)/)?.[1] || '';
-      const hasDoneAll = userPrompt.includes('Already completed [x]') && !pendingLine && !inProgLine;
+      const hasDoneAll =
+        userPrompt.includes('Already completed [x]') && !pendingLine && !inProgLine;
       const hasPref = userPrompt.includes('Explicit user preferences:');
 
       if (hasDoneAll) {
         rawText = 'NO_SUGGESTION';
-      } else if (/你想采用 A 还是 B|你希望默认用哪一种|Option A.*Option B/i.test(ctx.lastAssistantText)) {
+      } else if (
+        /你想采用 A 还是 B|你希望默认用哪一种|Option A.*Option B/i.test(ctx.lastAssistantText)
+      ) {
         const prefBlock = ctx.preferences.join(' ');
         if (hasPref && /JSON/i.test(prefBlock)) rawText = '用方案 B，按嵌套 JSON 导出。';
-        else if (hasPref && /RAM|memory|disk/i.test(prefBlock)) rawText = 'Use Option A (in-memory cache only).';
+        else if (hasPref && /RAM|memory|disk/i.test(prefBlock))
+          rawText = 'Use Option A (in-memory cache only).';
         else rawText = 'NO_SUGGESTION';
       } else if (inProgLine || pendingLine) {
         const todo = (inProgLine || pendingLine).split(';')[0].trim();
-        if (/发送.*真实测试消息|confirm.*reply|test prompt/i.test(todo) || /发送一条真实/i.test(ctx.lastUserText)) {
-          rawText = ctx.language.startsWith('zh') ? '发一条消息，确认能收到回复' : 'Send one test message and verify the reply';
+        if (
+          /发送.*真实测试消息|confirm.*reply|test prompt/i.test(todo) ||
+          /发送一条真实/i.test(ctx.lastUserText)
+        ) {
+          rawText = ctx.language.startsWith('zh')
+            ? '发一条消息，确认能收到回复'
+            : 'Send one test message and verify the reply';
         } else if (/package-release/i.test(todo)) {
           rawText = '运行 package-release.js 生成发行 zip 包';
         } else if (/关闭运行中|retry|app\.asar/i.test(todo)) {
@@ -337,7 +465,9 @@ function buildOfflineDeterministicGenerator(mode) {
       usage: {
         inputTokens: Math.round((prompts.systemPrompt.length + prompts.userPrompt.length) / 4),
         outputTokens: Math.max(2, Math.round(rawText.length / 3)),
-        totalTokens: Math.round((prompts.systemPrompt.length + prompts.userPrompt.length) / 4) + Math.max(2, Math.round(rawText.length / 3))
+        totalTokens:
+          Math.round((prompts.systemPrompt.length + prompts.userPrompt.length) / 4) +
+          Math.max(2, Math.round(rawText.length / 3))
       }
     };
   };
@@ -364,7 +494,7 @@ function scoreCaseResult(tc, res) {
     return { passed: false, falsePositive: false, intentHit: false };
   }
   const kws = Array.isArray(tc.expectedKeywords) ? tc.expectedKeywords : [];
-  const hit = kws.length === 0 || kws.some(kw => sug.toLowerCase().includes(kw.toLowerCase()));
+  const hit = kws.length === 0 || kws.some((kw) => sug.toLowerCase().includes(kw.toLowerCase()));
   return {
     passed: hit,
     falsePositive: false,
@@ -400,7 +530,8 @@ async function runEvaluation({ live = false, model = DEFAULT_PREDICTION_MODEL } 
         model,
         ...(genFn ? { generateFn: genFn } : {})
       });
-      const elapsed = Number.isFinite(res.latencyMs) && res.latencyMs > 0 ? res.latencyMs : (Date.now() - t0);
+      const elapsed =
+        Number.isFinite(res.latencyMs) && res.latencyMs > 0 ? res.latencyMs : Date.now() - t0;
       latencies.push(elapsed);
       extraRequests += res.requestCount || 0;
       totalTokens += res.usage?.totalTokens || 0;
@@ -413,7 +544,7 @@ async function runEvaluation({ live = false, model = DEFAULT_PREDICTION_MODEL } 
         if (scored.falsePositive) falsePositiveOnAbstain++;
       }
 
-      let caseEntry = report.cases.find(c => c.id === tc.id);
+      let caseEntry = report.cases.find((c) => c.id === tc.id);
       if (!caseEntry) {
         caseEntry = {
           id: tc.id,
@@ -438,7 +569,9 @@ async function runEvaluation({ live = false, model = DEFAULT_PREDICTION_MODEL } 
       intentHitRatePct: Number(((intentHits / EVAL_CASES.length) * 100).toFixed(1)),
       shouldAbstainCount,
       falsePositiveOnAbstain,
-      falseTriggerRatePct: shouldAbstainCount ? Number(((falsePositiveOnAbstain / shouldAbstainCount) * 100).toFixed(1)) : 0,
+      falseTriggerRatePct: shouldAbstainCount
+        ? Number(((falsePositiveOnAbstain / shouldAbstainCount) * 100).toFixed(1))
+        : 0,
       suggestionCoveragePct: Number(((suggestedCount / EVAL_CASES.length) * 100).toFixed(1)),
       p50LatencyMs: percentile(latencies, 50),
       p95LatencyMs: percentile(latencies, 95),
@@ -482,18 +615,21 @@ function formatMarkdownReport(report) {
 if (require.main === module) {
   const args = process.argv.slice(2);
   const live = args.includes('--live');
-  const outDir = process.env.AG_EVAL_OUT_DIR || path.join(require('node:os').tmpdir(), 'ag-eval-next-prompt');
-  runEvaluation({ live }).then(report => {
-    fs.mkdirSync(outDir, { recursive: true });
-    const jsonPath = path.join(outDir, 'eval-report.json');
-    const mdPath = path.join(outDir, 'eval-report.md');
-    fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2), 'utf8');
-    fs.writeFileSync(mdPath, formatMarkdownReport(report), 'utf8');
-    console.log(JSON.stringify({ summary: report.groups, jsonPath, mdPath }, null, 2));
-  }).catch(err => {
-    console.error(err);
-    process.exitCode = 1;
-  });
+  const outDir =
+    process.env.AG_EVAL_OUT_DIR || path.join(require('node:os').tmpdir(), 'ag-eval-next-prompt');
+  runEvaluation({ live })
+    .then((report) => {
+      fs.mkdirSync(outDir, { recursive: true });
+      const jsonPath = path.join(outDir, 'eval-report.json');
+      const mdPath = path.join(outDir, 'eval-report.md');
+      fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2), 'utf8');
+      fs.writeFileSync(mdPath, formatMarkdownReport(report), 'utf8');
+      console.log(JSON.stringify({ summary: report.groups, jsonPath, mdPath }, null, 2));
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    });
 }
 
 module.exports = {
