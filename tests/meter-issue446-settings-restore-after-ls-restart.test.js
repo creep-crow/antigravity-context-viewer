@@ -57,25 +57,33 @@ async function startMockCdpServer() {
       + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
     );
 
-    let buf = Buffer.alloc(0);
+    let chunks = [];
+    let totalLen = 0;
+    let neededLen = 2;
     socket.on('data', (chunk) => {
-      buf = Buffer.concat([buf, chunk]);
+      chunks.push(chunk);
+      totalLen += chunk.length;
+      if (totalLen < neededLen) return;
+      let buf = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, totalLen);
+      chunks = [];
+      totalLen = 0;
+      neededLen = 2;
       while (buf.length >= 2) {
         const opcode = buf[0] & 0x0f;
         const masked = Boolean(buf[1] & 0x80);
         let len = buf[1] & 0x7f;
         let offset = 2;
         if (len === 126) {
-          if (buf.length < 4) return;
+          if (buf.length < 4) { neededLen = 4; break; }
           len = buf.readUInt16BE(2);
           offset = 4;
         } else if (len === 127) {
-          if (buf.length < 10) return;
+          if (buf.length < 10) { neededLen = 10; break; }
           len = Number(buf.readBigUInt64BE(2));
           offset = 10;
         }
         const maskLen = masked ? 4 : 0;
-        if (buf.length < offset + maskLen + len) return;
+        if (buf.length < offset + maskLen + len) { neededLen = offset + maskLen + len; break; }
         const mask = masked ? buf.subarray(offset, offset + 4) : null;
         const raw = Buffer.from(buf.subarray(offset + maskLen, offset + maskLen + len));
         buf = buf.subarray(offset + maskLen + len);
@@ -107,6 +115,10 @@ async function startMockCdpServer() {
         } else {
           sendWsTextFrame(socket, JSON.stringify({ id: msg.id, result: {} }));
         }
+      }
+      if (buf.length > 0) {
+        chunks.push(buf);
+        totalLen = buf.length;
       }
     });
   });

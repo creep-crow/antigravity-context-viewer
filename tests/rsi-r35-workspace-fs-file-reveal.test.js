@@ -353,6 +353,7 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
     const blockedTestEnvRes = await fileReveal.openLocalFileSafe(localTs, {
       mode: 'default',
       platform: 'win32',
+      allowSimulatedPosixPath: process.platform !== 'win32',
       env: { AG_METER_TEST_MODE: '1', NODE_TEST_CONTEXT: '' },
       electronShell: fakeShell
     });
@@ -364,6 +365,7 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
     const winRes = await fileReveal.openLocalFileSafe(localTs, {
       mode: 'default',
       platform: 'win32',
+      allowSimulatedPosixPath: process.platform !== 'win32',
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
       electronShell: fakeShell,
       spawnProcess: (cmd, args) => { winSpawns.push({ cmd, args }); return { unref() {} }; }

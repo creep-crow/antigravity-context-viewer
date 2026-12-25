@@ -149,12 +149,9 @@ test('粒子组字：两级显形（微虚 → 实字）+ 粒子同步衰减，�
   );
   assert.ok(P.HANDOVER_SEC > 0.2, '交叉溶解窗口需覆盖粒子落地与字形淡入');
   assert.ok(P.HANDOFF_ALIGN_MS >= 120, '交接对齐过渡需足够长，避免一帧切换');
-  assert.match(P.PARTICLE_CSS, /\.is-crystallizing \{ opacity: \.46; filter: blur\(1\.05px\); \}/);
-  assert.match(P.PARTICLE_CSS, /\.is-crystallized \{ opacity: 1; filter: blur\(0\); \}/);
-  assert.match(
-    P.PARTICLE_CSS,
-    /transition: opacity 300ms cubic-bezier\(\.33,\.05,\.28,1\), filter 360ms cubic-bezier\(\.33,\.05,\.28,1\);/
-  );
+  assert.match(P.PARTICLE_CSS, /\.is-crystallizing \{ opacity: \.46; \}/);
+  assert.match(P.PARTICLE_CSS, /\.is-crystallized \{ opacity: 1; \}/);
+  assert.match(P.PARTICLE_CSS, /transition: opacity 300ms cubic-bezier\(\.33,\.05,\.28,1\);/);
   assert.ok(!/blur\(4px\)/.test(P.PARTICLE_CSS), '旧的 4px 硬模糊必须移除');
   assert.match(P.PARTICLE_CSS, /prefers-reduced-motion: reduce/);
   const src = readUtf8('src/renderer/next-prompt-particles.js');

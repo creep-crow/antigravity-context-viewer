@@ -1465,10 +1465,42 @@ test('热注入安全 6.1：CDP 返回 exceptionDetails 时 tryHotInject 判定�
         '\r\n\r\n'
     );
 
-    let recvBuf = Buffer.alloc(0);
+    let recvChunks = [];
+    let recvTotal = 0;
+    let recvNeeded = 2;
     socket.on('data', (chunk) => {
-      recvBuf = Buffer.concat([recvBuf, chunk]);
+      recvChunks.push(chunk);
+      recvTotal += chunk.length;
+      if (recvTotal < recvNeeded) return;
+      let recvBuf = recvChunks.length === 1 ? recvChunks[0] : Buffer.concat(recvChunks, recvTotal);
+      recvChunks = [];
+      recvTotal = 0;
+      recvNeeded = 2;
       while (true) {
+        if (recvBuf.length >= 2) {
+          let l = recvBuf[1] & 0x7f;
+          let off = 2;
+          if (l === 126) {
+            if (recvBuf.length < 4) {
+              recvNeeded = 4;
+              break;
+            }
+            l = recvBuf.readUInt16BE(2);
+            off = 4;
+          } else if (l === 127) {
+            if (recvBuf.length < 10) {
+              recvNeeded = 10;
+              break;
+            }
+            l = Number(recvBuf.readBigUInt64BE(2));
+            off = 10;
+          }
+          if ((recvBuf[1] & 0x80) !== 0) off += 4;
+          if (recvBuf.length < off + l) {
+            recvNeeded = off + l;
+            break;
+          }
+        }
         const frame = decodeWsFrame(recvBuf);
         if (!frame) break;
         recvBuf = recvBuf.subarray(frame.totalBytes);
@@ -1496,6 +1528,10 @@ test('热注入安全 6.1：CDP 返回 exceptionDetails 时 tryHotInject 判定�
           }
           socket.write(encodeWsText(JSON.stringify(respPayload)));
         } catch {}
+      }
+      if (recvBuf.length > 0) {
+        recvChunks.push(recvBuf);
+        recvTotal = recvBuf.length;
       }
     });
   });

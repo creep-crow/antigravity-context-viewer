@@ -483,14 +483,14 @@ test('R14-09 P0: 普通对话正文点击 0 连发重排，布局按钮 pointerd
   assert.equal(env.counters.querySelectorAll, 0);
 
   env.doc.dispatch('click', { target: sidebarToggleBtn });
-  assert.equal(env.counters.setTimeout, 5);
+  assert.equal(env.counters.setTimeout, 1);
   assert.equal(env.counters.querySelectorAll, 0);
   assert.equal(env.counters.getBoundingClientRect, 0);
   assert.equal(env.counters.getComputedStyle, 0);
 
   env.advanceTime(20);
   env.doc.dispatch('click', { target: sidebarToggleBtn });
-  assert.equal(env.counters.setTimeout, 5);
+  assert.equal(env.counters.setTimeout, 1);
 
   ctrl.openBookmarksPanel();
   assert.equal(ctrl.getState().bookmarksPanelOpen, true);

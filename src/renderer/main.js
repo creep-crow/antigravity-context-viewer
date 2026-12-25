@@ -19842,7 +19842,14 @@
       const minIdx = Math.max(0, totalNodes - 400);
       for (let i = totalNodes - 1; i >= minIdx; i--) {
         const n = nodes[i];
-        if (!n || n === host || n.className === 'ag-cm-turn-footer') continue;
+        if (
+          !n
+          || n === host
+          || n.className === 'ag-cm-turn-footer'
+          || n.className === 'ag-cm-turn-compacting-row'
+          || n.getAttribute?.('data-testid') === 'ag-turn-compacting-indicator'
+          || n.closest?.('.ag-cm-turn-compacting-row, .ag-cm-turn-footer, [data-testid="ag-turn-compacting-indicator"]')
+        ) continue;
         if (n.hasAttribute && (
           n.hasAttribute('data-markdown-root') ||
           n.hasAttribute('data-markdown-virtualized') ||

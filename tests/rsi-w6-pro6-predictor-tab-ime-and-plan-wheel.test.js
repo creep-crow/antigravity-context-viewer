@@ -1046,7 +1046,7 @@ test('R6-12A: theme-tri-switch 移除非法 aria-valuemin/max、失焦拖拽收�
 
   track.dispatchEvent({ type: 'pointerdown', button: 0, pointerType: 'mouse', pointerId: 12, clientX: 50 });
   assert.equal(sw.getState().dragging, true);
-  track.dispatchEvent({ type: 'pointermove', pointerId: 12, buttons: 0, clientX: 80 });
+  track.dispatchEvent({ type: 'pointermove', pointerType: 'mouse', pointerId: 12, buttons: 0, clientX: 80 });
   assert.equal(sw.getState().dragging, false);
   assert.equal(cancelCount, 3);
   sw.sync('auto', 'dark');
@@ -1165,8 +1165,9 @@ test('R6-12C: LanguageBlurWheel 21 项无障碍净化、双滚轮 dialog Tab 循
     currentLang: 'zh-CN'
   });
 
+  const { PANEL_LANGUAGES } = require('../scripts/check-locales');
   const options = langWheel.vpEl.querySelectorAll('[role="option"]');
-  assert.equal(options.length, 21);
+  assert.equal(options.length, PANEL_LANGUAGES.length);
   const seenIds = new Set();
   for (const opt of options) {
     assert.equal(opt.tabIndex, -1);

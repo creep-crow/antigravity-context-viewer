@@ -19,9 +19,11 @@ test('全部20种语言概览分类术语统一: Skills->技能, 注入内容->�
   assert.ok(COMPACT_I18N.en.catSkills);
   assert.ok(COMPACT_I18N.en.catInjection);
 
+  const { EXTRA_LANGUAGES } = require('../scripts/check-locales');
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
-  const files = fs.readdirSync(localesDir).filter(f => f.endsWith('.json')).sort();
-  assert.equal(files.length, 18);
+  const expectedFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const files = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
+  assert.deepEqual(files, expectedFiles);
   for (const file of files) {
     const dict = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8'));
     assert.ok(dict['compactRightPane.catSkills'], `${file} 缺少 compactRightPane.catSkills`);

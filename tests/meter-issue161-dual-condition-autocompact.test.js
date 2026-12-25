@@ -1031,9 +1031,10 @@ test('Issue #161 实测 6: v1.1.64 动态显示 New 标与 v1.1.64 版本签，�
     assert.equal(newNodeAt165, null);
     assert.equal(idleRow.hasAttribute('data-ag-has-new-badge'), false);
 
+    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
     const localesReport = validateAllLocales();
     assert.equal(localesReport.ok, true);
-    assert.equal(localesReport.totalLanguages, 21);
+    assert.equal(localesReport.totalLanguages, PANEL_LANGUAGES.length);
 
     const strictAudit = runStrictI18nAudit();
     assert.equal(strictAudit.ok, true);

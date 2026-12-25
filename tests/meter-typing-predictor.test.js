@@ -471,15 +471,27 @@ test('1. 第2项色板改名、兼容别名与 20 语言零括号全量校验', 
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'Harness' }).palette, 'deepseek');
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'deepseek' }).palette, 'deepseek');
 
+  const { EXTRA_LANGUAGES } = require('../scripts/check-locales');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
-  const files = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json'));
-  assert.equal(files.length, 18);
+  const expectedFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const files = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
+  assert.deepEqual(files, expectedFiles);
+  const localizedHarnessLabels = {
+    'bn.json': 'হার্নেস',
+    'kk.json': 'Қаңқа',
+    'ms.json': 'Abah-abah',
+    'si.json': 'හානස්',
+    'sv.json': 'Sele'
+  };
   for (const f of files) {
     const data = JSON.parse(fs.readFileSync(path.join(localesDir, f), 'utf8'));
     assert.equal(data['typingPredictionFx.palette.google'], 'Google', `${f} google`);
     assert.equal(data['typingPredictionFx.palette.claude'], 'CC', `${f} claude`);
     assert.equal(data['typingPredictionFx.palette.gpt'], 'Codex', `${f} gpt`);
-    assert.equal(data['typingPredictionFx.palette.deepseek'], 'Harness', `${f} deepseek`);
+    const expectedDeepseekLabel = localizedHarnessLabels[f] || 'Harness';
+    assert.equal(data['typingPredictionFx.palette.deepseek'], expectedDeepseekLabel, `${f} deepseek`);
+    assert.notEqual(data['typingPredictionFx.palette.deepseek'], 'DeepSeek', `${f} deepseek must not revert to legacy vendor name`);
+    assert.equal(/[()（）]/.test(data['typingPredictionFx.palette.deepseek']), false, `${f} deepseek 禁止括号`);
     for (const key of [
       'typingPredictionFx.paletteCat.vendor',
       'typingPredictionFx.predictEnabled.title',

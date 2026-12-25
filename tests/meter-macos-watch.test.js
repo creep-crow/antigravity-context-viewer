@@ -1928,8 +1928,12 @@ test('persistent watch with --no-launch --relaunch takes over per host process, 
   assert.equal(winGuardFlags.relaunch, false);
   assert.equal(winGuardFlags.autoBootstrapHost, false);
 
+  const { PANEL_LANGUAGES } = require('../scripts/check-locales');
   assert.equal(Array.isArray(hostGuard.SUPPORTED_NOTIFICATION_LANGS), true);
-  assert.equal(hostGuard.SUPPORTED_NOTIFICATION_LANGS.length, 21);
+  assert.deepEqual(
+    [...hostGuard.SUPPORTED_NOTIFICATION_LANGS].sort(),
+    PANEL_LANGUAGES.map((l) => l.code).sort()
+  );
   for (const lang of hostGuard.SUPPORTED_NOTIFICATION_LANGS) {
     const entry = hostGuard.GUARD_NOTIFICATION_LOCALES[lang]?.relaunch_stopped;
     assert.ok(entry && typeof entry.title === 'string' && entry.title.trim().length > 0, `${lang} missing relaunch_stopped.title`);

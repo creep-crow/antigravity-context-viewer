@@ -1870,10 +1870,12 @@ test('20. 发版前代码审查修复回归：切号未知态同步、观测并�
 });
 
 test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周限额 1.5x 配速微提示、账号卡片副标题与 21 语覆盖', async () => {
+  const { EXTRA_LANGUAGES, PANEL_LANGUAGES } = require('../scripts/check-locales');
   const settingsUiMod = require('../src/renderer/context-settings-ui.js');
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
+  const expectedLocaleFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
   const localeFiles = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
-  assert.equal(localeFiles.length, 18, '扩展语言包应有 18 个（合计 21 种面板语言）');
+  assert.deepEqual(localeFiles, expectedLocaleFiles, '扩展语言包应与 EXTRA_LANGUAGES 一致');
 
   const prevLocalize = globalThis.__AG_LOCALIZE_DICT__;
   const prevNormLang = globalThis.__AG_NORMALIZE_PANEL_LANG__;
@@ -1881,8 +1883,12 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
   for (const lf of localeFiles) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  const all21 = ['zh-CN', 'zh-TW', 'en', ...Object.keys(bundles)];
-  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (all21.includes(l) ? l : 'zh-CN');
+  const allLangs = PANEL_LANGUAGES.map((l) => l.code);
+  const getTemplate = (lang, key) =>
+    lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en'
+      ? compactMod.COMPACT_I18N[lang][key]
+      : bundles[lang]?.[`compactRightPane.${key}`];
+  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (allLangs.includes(l) ? l : 'zh-CN');
   globalThis.__AG_LOCALIZE_DICT__ = (lang, triDict, ns) => {
     if (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') return triDict[lang];
     const b = bundles[lang] || {};
@@ -1893,7 +1899,7 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
     return out;
   };
   try {
-    for (const lang of all21) {
+    for (const lang of allLangs) {
       const vWarm = compactMod.formatCacheWarmthView(
         { active: true, state: 'warm', remainingSec: 252, mmss: '4:12', warnRewarmPenalty: false, contextTokens: 84000 },
         lang
@@ -1901,11 +1907,14 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
       assert.ok(vWarm.text.includes('4:12'), `${lang} warm 状态必须包含 4:12`);
       assert.ok(!/\{\w+\}/.test(vWarm.text), `${lang} warm 不得残留占位符`);
 
+      const expTpl = getTemplate(lang, 'cacheExpiringPill');
+      assert.ok(typeof expTpl === 'string' && expTpl.trim().length > 0, `${lang} 缺少 cacheExpiringPill 模板`);
       const vExp = compactMod.formatCacheWarmthView(
         { active: true, state: 'expiring', remainingSec: 42, mmss: '0:42', warnRewarmPenalty: false, contextTokens: 84000 },
         lang
       );
-      assert.ok(vExp.text.includes('<1m'), `${lang} expiring 状态必须包含 <1m`);
+      assert.equal(vExp.text, expTpl, `${lang} expiring 状态必须匹配本地化模板`);
+      assert.ok(!/\{\w+\}/.test(vExp.text), `${lang} expiring 不得残留占位符`);
 
       const vCold = compactMod.formatCacheWarmthView(
         { active: true, state: 'cold', remainingSec: 0, mmss: '0:00', warnRewarmPenalty: true, contextTokens: 84000 },
@@ -1915,6 +1924,8 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
       assert.ok(vCold.tooltip.includes('/compact'), `${lang} cold >=60k Tooltip 必须给出 /compact 决策建议`);
       assert.ok(!/\{\w+\}/.test(vCold.tooltip), `${lang} cold Tooltip 不得残留占位符`);
 
+      const paceTpl = getTemplate(lang, 'weeklyPacingWarn');
+      assert.ok(typeof paceTpl === 'string' && paceTpl.includes('{pace}') && paceTpl.includes('{hours}'), `${lang} weeklyPacingWarn 模板必须包含 {pace} 与 {hours}`);
       const qOver = compactMod.buildCompactQuotaModel({
         lang,
         nowMs: 1_765_600_000_000,
@@ -1931,9 +1942,13 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
           }
         }
       });
-      assert.ok(qOver.windows[1].weeklyPacingText.includes('1.5x'), `${lang} 周限额 1.5x 超速应包含 1.5x`);
+      const expectedPaceText = paceTpl.replace('{pace}', '1.5').replace('{hours}', '56');
+      assert.equal(qOver.windows[1].weeklyPacingText, expectedPaceText, `${lang} 周限额 1.5x 超速应匹配本地化模板插值`);
+      assert.ok(qOver.windows[1].weeklyPacingText.includes('1.5') && qOver.windows[1].weeklyPacingText.includes('56'), `${lang} 周配速文案应包含插值 1.5 与 56`);
+      assert.notEqual(qOver.windows[1].weeklyPacingText, paceTpl.replace('{pace}', '9.9').replace('{hours}', '56'), `${lang} 错误插值不得匹配`);
       assert.ok(!/\{\w+\}/.test(qOver.windows[1].weeklyPacingText), `${lang} 周配速文案不得残留占位符`);
     }
+    assert.ok(/\{\w+\}/.test(getTemplate('en', 'weeklyPacingWarn')), '负向对照：未插值模板必须被占位符正则捕获');
 
     const fixedNow = 1_765_600_000_000;
     const barsOver = settingsUiMod.buildAccountQuotaBarsSpec({
@@ -2042,16 +2057,23 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
 });
 
 test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 轻量首轮防误报、重型底座微标/Top 3 Tooltip 与 21 语覆盖', () => {
+  const { EXTRA_LANGUAGES, PANEL_LANGUAGES } = require('../scripts/check-locales');
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
+  const expectedLocaleFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
   const localeFiles = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
+  assert.deepEqual(localeFiles, expectedLocaleFiles, '扩展语言包应与 EXTRA_LANGUAGES 一致');
   const prevLocalize = globalThis.__AG_LOCALIZE_DICT__;
   const prevNormLang = globalThis.__AG_NORMALIZE_PANEL_LANG__;
   const bundles = {};
   for (const lf of localeFiles) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  const all21 = ['zh-CN', 'zh-TW', 'en', ...Object.keys(bundles)];
-  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (all21.includes(l) ? l : 'zh-CN');
+  const allLangs = PANEL_LANGUAGES.map((l) => l.code);
+  const getTemplate = (lang, key) =>
+    lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en'
+      ? compactMod.COMPACT_I18N[lang][key]
+      : bundles[lang]?.[`compactRightPane.${key}`];
+  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (allLangs.includes(l) ? l : 'zh-CN');
   globalThis.__AG_LOCALIZE_DICT__ = (lang, triDict, ns) => {
     if (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') return triDict[lang];
     const b = bundles[lang] || {};
@@ -2062,7 +2084,9 @@ test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 
     return out;
   };
   try {
-    for (const lang of all21) {
+    for (const lang of allLangs) {
+      const badgeTpl = getTemplate(lang, 'ballastHeavyBadge');
+      assert.ok(typeof badgeTpl === 'string' && badgeTpl.includes('{pct}'), `${lang} ballastHeavyBadge 模板必须包含 {pct}`);
       const view = compactMod.formatBallastSummaryView({
         active: true,
         heavyWarn: true,
@@ -2077,9 +2101,12 @@ test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 
         ]
       }, lang);
       assert.ok(view.summaryText.length > 0 && !/\{\w+\}/.test(view.summaryText), `${lang} summaryText 不得残留占位符`);
-      assert.ok(view.heavyBadgeText.includes('73%') && !/\{\w+\}/.test(view.heavyBadgeText), `${lang} heavyBadgeText 应含 73%`);
+      assert.equal(view.heavyBadgeText, badgeTpl.replace('{pct}', '73'), `${lang} heavyBadgeText 应匹配本地化模板插值 73`);
+      assert.ok(/73\s*%/.test(view.heavyBadgeText) && !/\{\w+\}/.test(view.heavyBadgeText), `${lang} heavyBadgeText 应含 73% 且无占位符残留`);
+      assert.notEqual(view.heavyBadgeText, badgeTpl.replace('{pct}', '42'), `${lang} 错误百分比不得匹配`);
       assert.ok(view.tooltip.includes('mcp_figma') && !/\{\w+\}/.test(view.tooltip), `${lang} tooltip 应包含 Top 常驻项`);
     }
+    assert.ok(/\{\w+\}/.test(getTemplate('fi', 'ballastHeavyBadge')), '负向对照：未插值模板必须被占位符正则捕获');
 
     const { doc, MockMutationObserver } = createMockDom();
     const prevMO = global.MutationObserver;

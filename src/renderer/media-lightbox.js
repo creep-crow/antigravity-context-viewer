@@ -5712,6 +5712,7 @@
       }
       const syncPreindexScope = COMPOSER + ',' + QUEUED_MSG
         + ',[data-testid="input-attachment"],[data-testid="chat-composer-attachment"],.composer-attachment';
+      const syncPreindexTestIds = new Set(['input-attachment', 'chat-composer-attachment', 'agent-input-box']);
       observer = new MutationObserver(records => {
         if (typeof document !== 'undefined' && document.hidden) {
           deferredHiddenScan = true;
@@ -5719,10 +5720,20 @@
         }
         if (checkRouteChangedAndDiscard()) return;
         let queuedAny = false;
+        let lastCheckedTarget = null;
+        let lastTargetOwn = false;
+        let lastTargetInComposer = false;
+        const isLargeRecordBurst = records.length > 64;
         for (let i = 0; i < records.length; i++) {
           const rec = records[i];
           const target = rec && rec.target;
-          if (!target || target.nodeType !== 1 || isPluginOwnPanelNode(target)) continue;
+          if (!target || target.nodeType !== 1) continue;
+          if (target !== lastCheckedTarget) {
+            lastCheckedTarget = target;
+            lastTargetOwn = isPluginOwnPanelNode(target);
+            lastTargetInComposer = lastTargetOwn ? false : Boolean(target.closest?.(syncPreindexScope));
+          }
+          if (lastTargetOwn) continue;
           if (rec.type === 'attributes') {
             if (rec.attributeName === 'src' && target.tagName !== 'IMG' && target.tagName !== 'VIDEO') continue;
             if (pendingAttrRecords.length < MAX_PENDING_MUTATION_NODES) {
@@ -5732,18 +5743,30 @@
             continue;
           }
           if (rec.addedNodes && rec.addedNodes.length) {
-            const inComposer = Boolean(target.closest?.(syncPreindexScope));
+            const inComposer = lastTargetInComposer;
             const totalAdded = rec.addedNodes.length;
             const isBulkBurst = totalAdded > 64;
             const startIdx = isBulkBurst ? Math.max(0, totalAdded - MAX_PENDING_MUTATION_NODES) : 0;
             for (let j = startIdx; j < totalAdded; j++) {
               const added = rec.addedNodes[j];
-              if (!added || added.nodeType !== 1 || isPluginOwnPanelNode(added)) continue;
+              if (!added || added.nodeType !== 1) continue;
+              const addedId = added.id;
+              if (
+                (addedId && (PLUGIN_PANEL_ROOT_IDS.has(addedId) || addedId.startsWith('ag-cm-host-') || addedId.startsWith('ag-sidebar-account-') || addedId.startsWith('ag-sidebar-quota-')))
+                || (typeof added.getAttribute === 'function' && (
+                  added.getAttribute('data-ag-ws-owned') === 'true'
+                  || added.getAttribute('data-ag-meter-ui') === 'true'
+                  || added.getAttribute('data-ag-plugin-i18n') === 'true'
+                  || added.getAttribute('data-ag-media-gallery') !== null
+                  || added.getAttribute('data-ag-media-lightbox') !== null
+                ))
+              ) continue;
 
+              const addedTestId = added.getAttribute?.('data-testid');
               const isAttachmentRoot = added.getAttribute?.('data-queued-msg-id') != null
                 || added.classList?.contains?.('surface-composer')
                 || added.classList?.contains?.('composer-attachment')
-                || (added.getAttribute?.('data-testid') && added.matches?.(syncPreindexScope));
+                || (addedTestId && ((isLargeRecordBurst || isBulkBurst) ? syncPreindexTestIds.has(addedTestId) : added.matches?.(syncPreindexScope)));
               if (inComposer || isAttachmentRoot) {
                 if (added.tagName === 'IMG') indexAttachmentThumbImg(added);
                 else indexAttachmentThumbsInSubtree(added);

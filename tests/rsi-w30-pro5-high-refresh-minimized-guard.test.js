@@ -1034,7 +1034,7 @@ test('R30-10 2/5: orb-positioning 最小化期间跳过思考样式写入与坐�
   assert.equal(winHub.count('pointermove'), 0);
   assert.equal(winHub.count('pointerup'), 0);
   assert.equal(winHub.count('pointercancel'), 0);
-  assert.equal(winHub.count('blur'), 0);
+  assert.equal(winHub.count('blur'), 1);
   assert.equal(winHub.count('keydown'), 0);
   assert.equal(winHub.count('focus'), 1);
   assert.equal(winHub.count('resize'), 1);

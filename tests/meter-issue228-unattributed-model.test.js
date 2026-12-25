@@ -28,8 +28,10 @@ test('all 20 languages define modelsUsage.unattributed, modelsUsage.unknownRawId
   assert.match(i18nSrc, /'modelsUsage\.unknownRawId':\s*\{[^}]*'zh-CN':\s*'未知模型 \(\{id\}\)'/);
   assert.match(i18nSrc, /'modelsUsage\.unattributedNote':\s*\{[^}]*'zh-CN':\s*'[^']*本地记录里没有模型编号[^']*不能证明服务端实际调用了哪个模型/);
 
-  const files = fs.readdirSync(LOCALES_DIR).filter(f => f.endsWith('.json'));
-  assert.equal(files.length, 18, 'expected 18 external locale json files');
+  const { EXTRA_LANGUAGES } = require('../scripts/check-locales');
+  const expectedFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const files = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json')).sort();
+  assert.deepEqual(files, expectedFiles, 'expected external locale json files to match EXTRA_LANGUAGES');
   for (const f of files) {
     const data = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, f), 'utf8'));
     assert.ok(typeof data['modelsUsage.unattributed'] === 'string' && data['modelsUsage.unattributed'].trim().length > 0, `${f} missing modelsUsage.unattributed`);

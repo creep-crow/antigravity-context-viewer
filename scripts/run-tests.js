@@ -558,7 +558,10 @@ const SERIAL_PERF_TESTS = new Set([
   'tests/meter-issue516-all-observers-chat-burst.test.js',
   'tests/meter-nav-capsule-visibility-and-perf.test.js',
   'tests/meter-fsp-historical-timeline-and-live-motion.test.js',
-  'tests/rsi-r33-host-settings-perf.test.js'
+  'tests/rsi-r33-host-settings-perf.test.js',
+  'tests/meter-splitter-geometry-browser.test.js',
+  'tests/meter-ui-feedback-audit.test.js',
+  'tests/meter-issue445-dynbg-webgl-loop.test.js'
 ]);
 
 let result;

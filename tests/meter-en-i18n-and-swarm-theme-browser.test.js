@@ -620,10 +620,8 @@ test('第四项真 Chromium 验收：宿主开启中文汉化时插件切 Englis
     await verifyMod.openDetailedContextFullpage(cdp);
     await sleep(450);
 
-    const expectedLangs = [
-      'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-      'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO'
-    ];
+    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
+    const expectedLangs = PANEL_LANGUAGES.map((l) => l.code);
     const picker = await cdp.evaluate(`(async () => {
       const tick = (ms = 60) => new Promise(r => setTimeout(r, ms));
       const pill = document.getElementById('host-account-pill');

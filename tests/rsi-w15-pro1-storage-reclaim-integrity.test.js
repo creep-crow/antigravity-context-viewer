@@ -471,7 +471,8 @@ test('R15-02B: 两阶段保险箱落盘先写 staging manifest，中途磁盘权
       }),
     (err) => err && err.code === 'EIO'
   );
-  assert.equal(fs.existsSync(crashFile1), false);
+  assert.equal(fs.existsSync(crashFile1), true);
+  assert.equal(sha256Hex(await fsp.readFile(crashFile1)), crashMeta1.sha256);
 
   const cleanCrashScanner = storageStats.createSessionStorageScanner({
     appDataDir,

@@ -839,8 +839,12 @@ test('11. cloudCodeContextAutoRebind 默认持久化为 false、单独切换开�
     assert.ok(ctxSettingsSrc.includes('data-ag-ns-switch="cloudCodeAutoRebind"'), '主窗口设置页应包含防失绑自动重连开关');
     assert.ok(ctxSettingsSrc.includes('data-i18n="sidecar.ctxProxyAutoRebindDesc"'), '主窗口设置页应展示简短风险提示');
 
+    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
     const scI18n = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidecars', 'panel', 'sidecar-i18n.json'), 'utf8'));
-    assert.equal(Object.keys(scI18n).length, 21);
+    assert.deepEqual(
+      Object.keys(scI18n).sort(),
+      PANEL_LANGUAGES.map((l) => l.code).sort()
+    );
     for (const [lang, dict] of Object.entries(scI18n)) {
       assert.ok(typeof dict['sidecar.ctxProxyAutoRebindTitle'] === 'string' && dict['sidecar.ctxProxyAutoRebindTitle'].trim().length > 0, `sidecar-i18n 缺失 title: ${lang}`);
       assert.ok(typeof dict['sidecar.ctxProxyAutoRebindDesc'] === 'string' && dict['sidecar.ctxProxyAutoRebindDesc'].trim().length > 0, `sidecar-i18n 缺失 desc: ${lang}`);
