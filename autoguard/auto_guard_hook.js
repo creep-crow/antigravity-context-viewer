@@ -222,7 +222,21 @@ const COMMAND_WRAPPERS = new Set([
 ]);
 
 function isWindowsPathLike(rawToken) {
-  return /^[a-zA-Z]:[\\/]/.test(rawToken) || /^\.{1,2}\\./.test(rawToken) || /^\.{1,2}\\$/.test(rawToken);
+  const s = String(rawToken || '');
+  return (
+    /^[a-zA-Z]:[\\/]/.test(s) ||
+    /^\.{1,2}\\./.test(s) ||
+    /^\.{1,2}\\$/.test(s) ||
+    /^\\\\[^\\\s]+\\/.test(s)
+  );
+}
+
+function peekUntilDelimiter(str, startIdx, delimiterRe) {
+  let end = startIdx;
+  while (end < str.length && !delimiterRe.test(str[end])) {
+    end += 1;
+  }
+  return str.slice(startIdx, end);
 }
 
 function tokenizeAndNormalizeSegment(rawSegment) {
@@ -240,8 +254,9 @@ function tokenizeAndNormalizeSegment(rawSegment) {
     let hadQuotesOrEscapes = false;
     let inSingle = false;
     let inDouble = false;
+    let doubleQuoteContent = '';
 
-    // Peek raw unquoted span to check if this token looks like a Windows path (e.g. C:\ or .\foo)
+    // Peek raw unquoted span to check if this token looks like a Windows path (e.g. C:\, .\foo, \\server\share\)
     const remaining = s.slice(start);
     const firstWs = remaining.search(/[ \t]/);
     const rawPreview = firstWs === -1 ? remaining : remaining.slice(0, firstWs);
@@ -264,17 +279,32 @@ function tokenizeAndNormalizeSegment(rawSegment) {
       if (inDouble) {
         if (ch === '"') {
           inDouble = false;
+          doubleQuoteContent = '';
           i += 1;
-        } else if (ch === '\\' && i + 1 < s.length && ('"\\$`\n'.includes(s[i + 1]))) {
-          hadQuotesOrEscapes = true;
-          value += s[i + 1];
-          i += 2;
+        } else if (ch === '\\') {
+          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(s, i, /["\r\n]/);
+          if (isWindowsPathLike(quotedPreview)) {
+            value += ch;
+            doubleQuoteContent += ch;
+            i += 1;
+          } else if (i + 1 < s.length && ('"\\$`\n'.includes(s[i + 1]))) {
+            hadQuotesOrEscapes = true;
+            value += s[i + 1];
+            doubleQuoteContent += ch + s[i + 1];
+            i += 2;
+          } else {
+            value += ch;
+            doubleQuoteContent += ch;
+            i += 1;
+          }
         } else if (ch === '`' && i + 1 < s.length) {
           hadQuotesOrEscapes = true;
           value += s[i + 1];
+          doubleQuoteContent += ch + s[i + 1];
           i += 2;
         } else {
           value += ch;
+          doubleQuoteContent += ch;
           i += 1;
         }
         continue;
@@ -293,6 +323,7 @@ function tokenizeAndNormalizeSegment(rawSegment) {
 
       if (ch === '"') {
         inDouble = true;
+        doubleQuoteContent = '';
         hadQuotesOrEscapes = true;
         i += 1;
         continue;
@@ -468,6 +499,8 @@ function parseShellCommand(rawCommand, depth = 0) {
   const nestedBodies = [];
 
   let current = '';
+  let unquotedToken = '';
+  let doubleQuoteContent = '';
   let inSingle = false;
   let inDouble = false;
   let hasChaining = false;
@@ -482,6 +515,7 @@ function parseShellCommand(rawCommand, depth = 0) {
   const pushSegment = (op) => {
     rawSegments.push(current);
     current = '';
+    unquotedToken = '';
     if (op !== null) operators.push(op);
   };
 
@@ -496,10 +530,19 @@ function parseShellCommand(rawCommand, depth = 0) {
     }
 
     if (inDouble) {
-      if (ch === '\\' && i + 1 < raw.length && ('"\\$`\n'.includes(next))) {
-        current += ch + next;
-        i += 1;
-        continue;
+      if (ch === '\\') {
+        const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, i, /["\r\n]/);
+        if (isWindowsPathLike(quotedPreview)) {
+          current += ch;
+          doubleQuoteContent += ch;
+          continue;
+        }
+        if (i + 1 < raw.length && ('"\\$`\n'.includes(next))) {
+          current += ch + next;
+          doubleQuoteContent += ch + next;
+          i += 1;
+          continue;
+        }
       }
       if (ch === '$' && next === '(') {
         hasSubstitution = true;
@@ -507,38 +550,57 @@ function parseShellCommand(rawCommand, depth = 0) {
         hasSubstitution = true;
       }
       current += ch;
-      if (ch === '"') inDouble = false;
+      if (ch === '"') {
+        inDouble = false;
+        doubleQuoteContent = '';
+      } else {
+        doubleQuoteContent += ch;
+      }
       continue;
     }
 
     // Outside quotes
+    if (ch === ' ' || ch === '\t') {
+      unquotedToken = '';
+      current += ch;
+      continue;
+    }
+
     if (ch === "'") {
       inSingle = true;
+      unquotedToken = '';
       current += ch;
       continue;
     }
 
     if (ch === '"') {
       inDouble = true;
+      doubleQuoteContent = '';
+      unquotedToken = '';
       current += ch;
       continue;
     }
 
     if (ch === '\\') {
-      if (/(?:^|[\s"'])[a-zA-Z]:$/.test(current) || /(?:^|[\s"'])\.{1,2}$/.test(current)) {
+      const tokenPreview = unquotedToken + peekUntilDelimiter(raw, i, /[\s"'|&;<>()\r\n]/);
+      if (isWindowsPathLike(tokenPreview)) {
         current += ch;
+        unquotedToken += ch;
       } else if (i + 1 < raw.length) {
         current += ch + next;
+        unquotedToken += ch + next;
         i += 1;
       } else {
         unparseable = true;
         current += ch;
+        unquotedToken += ch;
       }
       continue;
     }
 
     if (ch === '^' && next && next !== ' ' && next !== '\t' && next !== '\r' && next !== '\n') {
       current += ch + next;
+      unquotedToken += ch + next;
       i += 1;
       continue;
     }
@@ -678,6 +740,7 @@ function parseShellCommand(rawCommand, depth = 0) {
     // Handle redirections containing & (e.g. &>, >&, <& , 2>&1) without mis-splitting as background &
     if (ch === '&' && next === '>') {
       hasRedirection = true;
+      unquotedToken = '';
       current += '&>';
       i += 1;
       continue;
@@ -685,6 +748,7 @@ function parseShellCommand(rawCommand, depth = 0) {
 
     if (ch === '>' || ch === '<') {
       hasRedirection = true;
+      unquotedToken = '';
       current += ch;
       if (next === '&' || next === '>' || next === '<') {
         current += next;
@@ -705,6 +769,7 @@ function parseShellCommand(rawCommand, depth = 0) {
     }
 
     current += ch;
+    unquotedToken += ch;
   }
 
   if (inSingle || inDouble) {

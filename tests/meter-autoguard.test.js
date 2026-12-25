@@ -251,6 +251,110 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
   );
 });
 
+test('auto_guard_hook handles ordinary Windows relative, absolute, and quoted directory paths while keeping ambiguous syntax conservative', () => {
+  const ws = path.join(os.tmpdir(), 'sample-ws');
+  const strictCfg = { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true };
+  const smartCfg = { enabled: true, mode: 'smart', protectOutsideWorkspace: true };
+
+  const validWindowsDirCommands = [
+    { cmd: 'Get-ChildItem .\\', expectedArg: '.\\' },
+    { cmd: 'Get-ChildItem .\\docs\\', expectedArg: '.\\docs\\' },
+    { cmd: 'Get-ChildItem ..\\docs\\sub\\', expectedArg: '..\\docs\\sub\\' },
+    { cmd: 'Get-ChildItem .\\docs\\ -Recurse', expectedArg: '.\\docs\\' },
+    { cmd: 'Get-ChildItem C:\\', expectedArg: 'C:\\' },
+    { cmd: 'Get-ChildItem C:\\Users\\Alice\\docs\\', expectedArg: 'C:\\Users\\Alice\\docs\\' },
+    { cmd: 'Get-ChildItem \\\\server\\share\\docs\\', expectedArg: '\\\\server\\share\\docs\\' },
+    { cmd: 'Get-ChildItem ".\\My Docs\\"', expectedArg: '.\\My Docs\\' },
+    { cmd: 'Get-ChildItem "..\\My Docs\\sub\\"', expectedArg: '..\\My Docs\\sub\\' },
+    { cmd: 'Get-ChildItem "C:\\Program Files\\"', expectedArg: 'C:\\Program Files\\' },
+    { cmd: 'Get-ChildItem "C:\\Users\\Alice Bob\\My Docs\\"', expectedArg: 'C:\\Users\\Alice Bob\\My Docs\\' },
+    { cmd: 'Get-ChildItem "C:\\Program Files\\" -Recurse', expectedArg: 'C:\\Program Files\\' },
+    { cmd: 'Get-ChildItem "\\\\server\\share\\My Docs\\"', expectedArg: '\\\\server\\share\\My Docs\\' },
+    { cmd: "Get-ChildItem '.\\My Docs\\'", expectedArg: '.\\My Docs\\' }
+  ];
+
+  for (const { cmd, expectedArg } of validWindowsDirCommands) {
+    const parsed = parseShellCommand(cmd);
+    assert.equal(parsed.unparseable, false, `expected parseable for: ${cmd}`);
+    assert.equal(parsed.segments.length, 1, `expected single segment for: ${cmd}`);
+    assert.equal(parsed.hasUnsafeShellSyntax, false, `expected safe syntax for: ${cmd}`);
+    assert.equal(parsed.hasCommandObfuscation, false, `expected no command obfuscation for: ${cmd}`);
+    assert.equal(parsed.segments[0].tokens[1].value, expectedArg, `expected normalized path token for: ${cmd}`);
+
+    for (const cfg of [strictCfg, smartCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'auto_approve', `expected auto_approve in ${cfg.mode} for: ${cmd}`);
+      assert.equal(r.source, 'allow_rule', `expected allow_rule in ${cfg.mode} for: ${cmd}`);
+    }
+  }
+
+  // POSIX escaped quotes inside non-Windows-path double quotes continue to parse cleanly
+  const posixEscapedQuote = parseShellCommand('git log --grep="say \\"hello\\""');
+  assert.equal(posixEscapedQuote.unparseable, false);
+  assert.equal(posixEscapedQuote.hasUnsafeShellSyntax, false);
+  assert.equal(
+    evaluateToolCallPure(
+      { toolCall: { name: 'run_command', args: { CommandLine: 'git log --grep="say \\"hello\\""' } }, workspacePaths: [ws] },
+      strictCfg
+    ).source,
+    'allow_rule'
+  );
+
+  // Ambiguous trailing backslashes and unclosed quotes remain conservative (force_ask / shell_parse_error)
+  for (const ambiguousCmd of [
+    'git status \\',
+    'git status foo\\',
+    'git status "unclosed\\"',
+    'Get-ChildItem "C:\\Program Files\\unclosed',
+    'Get-ChildItem .\\docs\\"unclosed'
+  ]) {
+    const parsed = parseShellCommand(ambiguousCmd);
+    assert.equal(parsed.unparseable, true, `expected unparseable for: ${ambiguousCmd}`);
+    for (const cfg of [strictCfg, smartCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: ambiguousCmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'force_ask', `expected force_ask in ${cfg.mode} for: ${ambiguousCmd}`);
+      assert.equal(r.source, 'shell_parse_error', `expected shell_parse_error in ${cfg.mode} for: ${ambiguousCmd}`);
+    }
+  }
+
+  // Chaining, substitution, and sensitive paths combined with Windows directory paths are still blocked
+  for (const unsafeWinCmd of [
+    'Get-ChildItem .\\docs\\ && whoami',
+    'Get-ChildItem .\\docs\\&&whoami',
+    'Get-ChildItem "C:\\Program Files\\" && whoami',
+    'Get-ChildItem "C:\\Program Files\\" && whoami "',
+    'Get-ChildItem "C:\\$(whoami)\\"'
+  ]) {
+    for (const cfg of [strictCfg, smartCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: unsafeWinCmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'force_ask', `expected force_ask in ${cfg.mode} for: ${unsafeWinCmd}`);
+    }
+  }
+
+  const sensitiveWinPath = evaluateToolCallPure(
+    { toolCall: { name: 'run_command', args: { CommandLine: 'Get-ChildItem "C:\\Users\\Alice\\.ssh\\"' } }, workspacePaths: [ws] },
+    strictCfg
+  );
+  assert.equal(sensitiveWinPath.decision, 'force_ask');
+  assert.equal(sensitiveWinPath.source, 'ask_rule');
+
+  const chainedDenyWinPath = evaluateToolCallPure(
+    { toolCall: { name: 'run_command', args: { CommandLine: 'Get-ChildItem .\\docs\\;rm -rf /' } }, workspacePaths: [ws] },
+    smartCfg
+  );
+  assert.equal(chainedDenyWinPath.decision, 'deny');
+  assert.equal(chainedDenyWinPath.source, 'deny_rule');
+});
+
 test('auto_guard_hook CLI blocks strict_auto chaining and smart quoting bypass probes via stdin/stdout', () => {
   const envStrict = makeTempEnv();
   const envSmart = makeTempEnv();
