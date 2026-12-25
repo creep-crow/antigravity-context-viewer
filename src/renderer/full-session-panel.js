@@ -17012,7 +17012,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // === BEGIN FSP_PROTO_JS ===
-(function __initFspProtoPacks() {
+(function __initFspProtoPacks(module) {
   const __AG_TR__ = (typeof globalThis !== 'undefined' && typeof globalThis.__AG_TR__ === 'function')
     ? globalThis.__AG_TR__
     : function __agTrFallback(lang, zhCn, zhTw, en, vars) {
@@ -34181,5 +34181,5 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackD;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
 
-})();
+})(undefined);
 // === END FSP_PROTO_JS ===
