@@ -6,6 +6,37 @@
     restore: () => {}
   };
 
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        ro.disconnect();
+      }
+    };
+  }
+
   const PROTO_D_I18N = Object.freeze({
     'zh-CN': {
       'c11.title': '子代理协作',
@@ -3217,17 +3248,13 @@
     cardEl.addEventListener('keydown', onCardKeyDown);
 
     let ro = null;
-    if (!st.opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
+    if (!st.opts.disableResizeObserver) {
+      ro = attachResizeObserver(cardEl, (nw, nh) => {
         if (st.opts.width || st.opts.w) return;
-        const r = cardEl.getBoundingClientRect();
-        const nw = Math.round(r.width);
-        const nh = Math.round(r.height);
         if (nw >= 200 && nh >= 40 && (Math.abs(nw - st.w) >= 2 || Math.abs(nh - st.h) >= 2)) {
           render();
         }
       });
-      ro.observe(cardEl);
     }
 
     render();

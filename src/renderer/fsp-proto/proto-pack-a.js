@@ -28,6 +28,27 @@
 
   const FF = '"Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
 
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0, lastH = 0, raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      lastW = w; lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        ro.disconnect();
+      }
+    };
+  }
+
   const PROTO_A_I18N = Object.freeze({
     'zh-CN': {
       'fsp.preset.quickAddTitle': '新建当前布局为预设',
@@ -2471,9 +2492,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -3624,9 +3644,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -4859,9 +4878,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 

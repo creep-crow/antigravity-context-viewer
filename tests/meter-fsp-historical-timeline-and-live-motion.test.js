@@ -1271,7 +1271,7 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
     };
   }
 
-  let simulatedPanelWidth = 475;
+  let simulatedPanelWidth = 480;
   const elementsById = new Map();
 
   function makeEl(tag, id = '') {
@@ -1497,7 +1497,12 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   ctrl.layout(true);
   flushFrames(2, 16);
 
-  // 1) First light layout at width 475 -> canvas width 275px
+  // 1) Initial full layout at width 480 -> canvas width 280px, then light layout at 475 -> 275px
+  assert.equal(
+    timingCanvas.width,
+    280,
+    `初始 480px 宽度下画布缓冲区应为 280px，实际 ${timingCanvas.width}`
+  );
   simulatedPanelWidth = 475;
   ctrl.scheduleLightLayout(475, { source: 'panel', immediate: true });
   flushFrames(1, 16);
@@ -1513,17 +1518,27 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   simulatedPanelWidth = 485;
   ctrl.scheduleLightLayout(485, { source: 'panel', immediate: true });
 
-  // 3) 32ms later: release and run full layout(false)
+  // 3) 32ms later: release and run full layout(false), then hide before the final static frame executes
   advanceTime(32);
   ctrl.layout(false);
+  panelEl.hidden = true;
+  ctrl.setVisible(false);
+  flushFrames(50, 16);
+  assert.equal(
+    timingCanvas.width,
+    275,
+    `隐藏期间不得提前绘制最终静态帧，实际 ${timingCanvas.width}`
+  );
+  panelEl.hidden = false;
+  ctrl.setVisible(true);
 
-  // 4) After 50 more frames, the final static repaint must have completed (285px) without restarting continuous motion
+  // 4) After 50 more frames, the remembered static repaint must complete (285px) without restarting continuous motion
   flushFrames(50, 16);
   const stAfter = ctrl.getState();
   assert.equal(
     timingCanvas.width,
     285,
-    `reduced-motion 释放 layout(false) 后最终静态重绘必须更新画布缓冲区到 285px，实际 ${timingCanvas.width}`
+    `reduced-motion 隐藏再恢复后最终静态重绘必须更新画布缓冲区到 285px，实际 ${timingCanvas.width}`
   );
   assert.equal(
     stAfter.motionMode,
@@ -1535,6 +1550,27 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
     0,
     `reduced-motion 下连续动效帧计数必须保持为 0，实际 ${stAfter.motionFrameCount}`
   );
+
+  // 5) Also verify visible-panel release path without intermediate hide (485 -> 475 -> 485)
+  advanceTime(200);
+  simulatedPanelWidth = 475;
+  ctrl.scheduleLightLayout(475, { source: 'panel', immediate: true });
+  flushFrames(1, 16);
+  assert.equal(timingCanvas.width, 275);
+  advanceTime(80);
+  simulatedPanelWidth = 485;
+  ctrl.scheduleLightLayout(485, { source: 'panel', immediate: true });
+  advanceTime(32);
+  ctrl.layout(false);
+  flushFrames(50, 16);
+  const stAfterVisible = ctrl.getState();
+  assert.equal(
+    timingCanvas.width,
+    285,
+    `reduced-motion 可见态释放 layout(false) 后最终静态重绘必须更新画布缓冲区到 285px，实际 ${timingCanvas.width}`
+  );
+  assert.equal(stAfterVisible.motionMode, 'stopped');
+  assert.equal(stAfterVisible.motionFrameCount, 0);
 
   ctrl.dispose();
 });

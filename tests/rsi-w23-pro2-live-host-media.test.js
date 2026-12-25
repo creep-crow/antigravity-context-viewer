@@ -462,26 +462,70 @@ const hasWindowsMediaFfi = (() => {
   }
 })();
 
+function setWindowsFileAttributeFixture(filePath, attrKind) {
+  const isLong = filePath.length > 240;
+  if (!isLong) {
+    const attribExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'attrib.exe');
+    const flag = attrKind === 'system' ? '+S' : '+H';
+    childProcess.execFileSync(attribExe, [flag, filePath], { windowsHide: true });
+    return;
+  }
+  const extendedPath = '\\\\?\\' + path.win32.resolve(filePath);
+  if (hasWindowsMediaFfi) {
+    const ffi = process.getBuiltinModule('node:ffi');
+    const kernel32 = ffi.dlopen('kernel32.dll', {
+      SetFileAttributesW: { arguments: ['buffer', 'uint32'], return: 'int32' }
+    });
+    const bit = attrKind === 'system' ? 0x4 : 0x2;
+    assert.notEqual(
+      kernel32.functions.SetFileAttributesW(Buffer.from(extendedPath + '\0', 'utf16le'), bit),
+      0
+    );
+    return;
+  }
+  const attrName = attrKind === 'system' ? 'System' : 'Hidden';
+  const psExe = path.join(
+    process.env.SystemRoot || 'C:\\Windows',
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe'
+  );
+  childProcess.execFileSync(
+    psExe,
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `[System.IO.File]::SetAttributes($env:ACV_ATTR_TARGET, [System.IO.FileAttributes]::${attrName})`
+    ],
+    {
+      windowsHide: true,
+      env: { ...process.env, ACV_ATTR_TARGET: extendedPath }
+    }
+  );
+}
+
 test(
   'R23-04 P1: Windows hidden/system target file is inserted at natural sort position without polluting normal sibling cache',
-  {
-    skip:
-      process.platform !== 'win32'
-        ? 'win32 only'
-        : !hasWindowsMediaFfi
-          ? 'requires node:ffi for zero-child Windows attribute filtering'
-          : false
-  },
+  { skip: process.platform !== 'win32' ? 'win32 only' : false },
   async (t) => {
+    if (process.env.ACV_REQUIRE_WINDOWS_FFI === '1') {
+      assert.equal(
+        hasWindowsMediaFfi,
+        true,
+        'ACV_REQUIRE_WINDOWS_FFI=1 requires node:ffi on this Windows job'
+      );
+    }
+
     const dir = makeTmpDir('ag-w23-hidden-');
     t.after(() => rmDirSafe(dir));
-    const attribExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'attrib.exe');
 
     const soleDir = path.join(dir, 'sole');
     fs.mkdirSync(soleDir);
     const soleHidden = path.join(soleDir, 'OnlyHidden.png');
     fs.writeFileSync(soleHidden, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
-    childProcess.execFileSync(attribExe, ['+H', soleHidden], { windowsHide: true });
+    setWindowsFileAttributeFixture(soleHidden, 'hidden');
 
     const soleRes = await listSiblingMedia(soleHidden);
     assert.equal(soleRes.ok, true);
@@ -500,14 +544,26 @@ test(
     for (const f of [f1, f2Hidden, f3System, f4]) {
       fs.writeFileSync(f, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
     }
-    childProcess.execFileSync(attribExe, ['+H', f2Hidden], { windowsHide: true });
-    childProcess.execFileSync(attribExe, ['+S', f3System], { windowsHide: true });
+    setWindowsFileAttributeFixture(f2Hidden, 'hidden');
+    setWindowsFileAttributeFixture(f3System, 'system');
+
+    const expectedNormal = hasWindowsMediaFfi
+      ? ['pic_1.png', 'pic_4.png']
+      : ['pic_1.png', 'pic_2.png', 'pic_3.png', 'pic_4.png'];
+    const expectedHidden = hasWindowsMediaFfi
+      ? ['pic_1.png', 'pic_2.png', 'pic_4.png']
+      : ['pic_1.png', 'pic_2.png', 'pic_3.png', 'pic_4.png'];
+    const expectedSystem = hasWindowsMediaFfi
+      ? ['pic_1.png', 'pic_3.png', 'pic_4.png']
+      : ['pic_1.png', 'pic_2.png', 'pic_3.png', 'pic_4.png'];
+    const expectedSystemIdx = hasWindowsMediaFfi ? 1 : 2;
+    const expectedPic4Idx = hasWindowsMediaFfi ? 1 : 3;
 
     const openHidden = await listSiblingMedia(f2Hidden);
     assert.equal(openHidden.ok, true);
     assert.deepEqual(
       openHidden.items.map((x) => x.name),
-      ['pic_1.png', 'pic_2.png', 'pic_4.png']
+      expectedHidden
     );
     assert.equal(openHidden.index, 1);
 
@@ -515,19 +571,19 @@ test(
     assert.equal(openSystem.ok, true);
     assert.deepEqual(
       openSystem.items.map((x) => x.name),
-      ['pic_1.png', 'pic_3.png', 'pic_4.png']
+      expectedSystem
     );
-    assert.equal(openSystem.index, 1);
+    assert.equal(openSystem.index, expectedSystemIdx);
 
     const openNormal = await listSiblingMedia(f1);
     assert.equal(openNormal.ok, true);
     assert.deepEqual(
       openNormal.items.map((x) => x.name),
-      ['pic_1.png', 'pic_4.png']
+      expectedNormal
     );
     assert.equal(openNormal.index, 0);
 
-    // Separate fixture opened from a normal image first, verifying both cold scan and cache hit exclude hidden/system siblings.
+    // Separate fixture opened from a normal image first, verifying both cold scan and cache hit.
     const normalFirstDir = path.join(dir, 'normal-first');
     fs.mkdirSync(normalFirstDir);
     const nf1 = path.join(normalFirstDir, 'pic_1.png');
@@ -537,8 +593,8 @@ test(
     for (const f of [nf1, nf2Hidden, nf3System, nf4]) {
       fs.writeFileSync(f, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
     }
-    childProcess.execFileSync(attribExe, ['+H', nf2Hidden], { windowsHide: true });
-    childProcess.execFileSync(attribExe, ['+S', nf3System], { windowsHide: true });
+    setWindowsFileAttributeFixture(nf2Hidden, 'hidden');
+    setWindowsFileAttributeFixture(nf3System, 'system');
 
     // Combined >260-char long-path fixture with hidden/system siblings + explicit selection + zero child processes.
     let longDir = path.join(dir, 'long-hidden');
@@ -558,24 +614,8 @@ test(
         Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')
       );
     }
-    const ffi = process.getBuiltinModule('node:ffi');
-    const kernel32 = ffi.dlopen('kernel32.dll', {
-      SetFileAttributesW: { arguments: ['buffer', 'uint32'], return: 'int32' }
-    });
-    assert.notEqual(
-      kernel32.functions.SetFileAttributesW(
-        Buffer.from('\\\\?\\' + path.win32.resolve(lf2Hidden) + '\0', 'utf16le'),
-        0x2
-      ),
-      0
-    );
-    assert.notEqual(
-      kernel32.functions.SetFileAttributesW(
-        Buffer.from('\\\\?\\' + path.win32.resolve(lf3System) + '\0', 'utf16le'),
-        0x4
-      ),
-      0
-    );
+    setWindowsFileAttributeFixture(lf2Hidden, 'hidden');
+    setWindowsFileAttributeFixture(lf3System, 'system');
 
     let opendirScans = 0;
     let spawnCount = 0;
@@ -606,7 +646,7 @@ test(
       assert.equal(coldNormal.ok, true);
       assert.deepEqual(
         coldNormal.items.map((x) => x.name),
-        ['pic_1.png', 'pic_4.png']
+        expectedNormal
       );
       assert.equal(coldNormal.index, 0);
       assert.equal(opendirScans, 1);
@@ -615,16 +655,16 @@ test(
       assert.equal(cachedNormal.ok, true);
       assert.deepEqual(
         cachedNormal.items.map((x) => x.name),
-        ['pic_1.png', 'pic_4.png']
+        expectedNormal
       );
-      assert.equal(cachedNormal.index, 1);
+      assert.equal(cachedNormal.index, expectedPic4Idx);
       assert.equal(opendirScans, 1);
 
       const cachedHidden = await listSiblingMedia(nf2Hidden);
       assert.equal(cachedHidden.ok, true);
       assert.deepEqual(
         cachedHidden.items.map((x) => x.name),
-        ['pic_1.png', 'pic_2.png', 'pic_4.png']
+        expectedHidden
       );
       assert.equal(cachedHidden.index, 1);
       assert.equal(opendirScans, 1);
@@ -633,7 +673,7 @@ test(
       assert.equal(cachedNormalAgain.ok, true);
       assert.deepEqual(
         cachedNormalAgain.items.map((x) => x.name),
-        ['pic_1.png', 'pic_4.png']
+        expectedNormal
       );
       assert.equal(cachedNormalAgain.index, 0);
       assert.equal(opendirScans, 1);
@@ -642,7 +682,7 @@ test(
       assert.equal(longColdNormal.ok, true);
       assert.deepEqual(
         longColdNormal.items.map((x) => x.name),
-        ['pic_1.png', 'pic_4.png']
+        expectedNormal
       );
       assert.equal(longColdNormal.index, 0);
       assert.equal(opendirScans, 2);
@@ -651,7 +691,7 @@ test(
       assert.equal(longCachedHidden.ok, true);
       assert.deepEqual(
         longCachedHidden.items.map((x) => x.name),
-        ['pic_1.png', 'pic_2.png', 'pic_4.png']
+        expectedHidden
       );
       assert.equal(longCachedHidden.index, 1);
       assert.equal(opendirScans, 2);
@@ -660,18 +700,18 @@ test(
       assert.equal(longCachedSystem.ok, true);
       assert.deepEqual(
         longCachedSystem.items.map((x) => x.name),
-        ['pic_1.png', 'pic_3.png', 'pic_4.png']
+        expectedSystem
       );
-      assert.equal(longCachedSystem.index, 1);
+      assert.equal(longCachedSystem.index, expectedSystemIdx);
       assert.equal(opendirScans, 2);
 
       const longCachedNormal = await listSiblingMedia(lf4);
       assert.equal(longCachedNormal.ok, true);
       assert.deepEqual(
         longCachedNormal.items.map((x) => x.name),
-        ['pic_1.png', 'pic_4.png']
+        expectedNormal
       );
-      assert.equal(longCachedNormal.index, 1);
+      assert.equal(longCachedNormal.index, expectedPic4Idx);
       assert.equal(opendirScans, 2);
 
       assert.equal(spawnCount, 0);

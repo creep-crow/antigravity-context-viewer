@@ -3,6 +3,27 @@
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
   const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
 
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0, lastH = 0, raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      lastW = w; lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        ro.disconnect();
+      }
+    };
+  }
+
   const PROTO_C_I18N = {
     'zh-CN': {
       'c07.title': '上下文解剖',
@@ -2645,8 +2666,7 @@
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
     el.addEventListener('contextmenu', onContextMenu);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -3566,8 +3586,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -4233,8 +4252,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -5046,8 +5064,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {

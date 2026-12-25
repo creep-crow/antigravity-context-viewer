@@ -10479,7 +10479,11 @@
 
     function scheduleDraw(opts = null) {
       if (st.disposed || st.rafId) return;
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if (
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+        || st.explicitHidden
+        || isFspHiddenForDataUpdate()
+      ) {
         st.needsRedrawOnVisible = true;
         return;
       }
@@ -10508,7 +10512,11 @@
         st.rafId = requestAnimationFrame(() => {
           st.rafId = 0;
           if (st.disposed || !st.mounted) return;
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          if (
+            (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+            || st.explicitHidden
+            || isFspHiddenForDataUpdate()
+          ) {
             st.needsRedrawOnVisible = true;
             return;
           }
@@ -15431,6 +15439,9 @@
       if (!(opts && opts.preservePendingDraw) && st.rafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(st.rafId);
         st.rafId = 0;
+        if (!st.disposed && opts && opts.rememberPendingDraw) {
+          st.needsRedrawOnVisible = true;
+        }
       }
       if (st.hoverRafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(st.hoverRafId);
@@ -15584,7 +15595,10 @@
         scheduleDraw();
       }
       if (shouldRunLiveMotion()) startLiveMotionLoop();
-      else stopLiveMotionLoop({ preservePendingDraw: isPanelVisible && !st.explicitHidden && prefersReducedMotionNow() });
+      else stopLiveMotionLoop({
+        preservePendingDraw: isPanelVisible && !st.explicitHidden && prefersReducedMotionNow(),
+        rememberPendingDraw: !isPanelVisible || st.explicitHidden
+      });
     }
 
     function scheduleLightLayout(knownWidth = null, opts = null) {
@@ -16892,13 +16906,26 @@
         refreshThemeOnly({ force: true, sync: true });
         didWork = true;
       }
+      if (st.needsRedrawOnVisible) {
+        st.needsRedrawOnVisible = false;
+        scheduleDraw();
+        didWork = true;
+      }
       return didWork;
     }
 
     function setVisible(visible, opts = {}) {
       st.explicitHidden = !visible;
       if (!visible) {
-        stopLiveMotionLoop();
+        const hadPendingDraw = Boolean(st.rafId || st.lightDrawTrailTimer);
+        if (st.lightDrawTrailTimer) {
+          clearTimeout(st.lightDrawTrailTimer);
+          st.lightDrawTrailTimer = null;
+        }
+        stopLiveMotionLoop({ rememberPendingDraw: true });
+        if (hadPendingDraw && !st.disposed) {
+          st.needsRedrawOnVisible = true;
+        }
         return false;
       }
       return resumeVisible(opts);
@@ -17067,6 +17094,27 @@
   const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
 
   const FF = '"Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0, lastH = 0, raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      lastW = w; lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        ro.disconnect();
+      }
+    };
+  }
 
   const PROTO_A_I18N = (function () {
     const _en = {
@@ -19225,9 +19273,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -20378,9 +20425,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -21613,9 +21659,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -27526,6 +27571,27 @@
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
   const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
 
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0, lastH = 0, raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      lastW = w; lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        ro.disconnect();
+      }
+    };
+  }
+
   const PROTO_C_I18N = (function () {
     const _en = {
   "c07.title": "Context Inspector",
@@ -29928,8 +29994,7 @@
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
     el.addEventListener('contextmenu', onContextMenu);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -30849,8 +30914,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -31515,8 +31579,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -32328,8 +32391,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro = (!options.disableResizeObserver && typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => render()) : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -32429,6 +32491,27 @@
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
   const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
+
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0, lastH = 0, raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      lastW = w; lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        ro.disconnect();
+      }
+    };
+  }
 
   const PROTO_D_I18N = (function () {
     const _en = {
@@ -35149,17 +35232,13 @@
     cardEl.addEventListener('keydown', onCardKeyDown);
 
     let ro = null;
-    if (!st.opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
+    if (!st.opts.disableResizeObserver) {
+      ro = attachResizeObserver(cardEl, (nw, nh) => {
         if (st.opts.width || st.opts.w) return;
-        const r = cardEl.getBoundingClientRect();
-        const nw = Math.round(r.width);
-        const nh = Math.round(r.height);
         if (nw >= 200 && nh >= 40 && (Math.abs(nw - st.w) >= 2 || Math.abs(nh - st.h) >= 2)) {
           render();
         }
       });
-      ro.observe(cardEl);
     }
 
     render();
