@@ -304,6 +304,9 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
       const path = require('node:path');
       const localApiPath = path.resolve(${JSON.stringify(path.join(__dirname, '..', 'lib', 'local-api.js'))});
       const api = require(localApiPath);
+      // Port parsing does not need the optional attachment scanner. On Windows
+      // the Python app alias may provision a runtime inside the test profile.
+      require(path.join(path.dirname(localApiPath), 'meter-collector.js')).resolvePython = () => null;
       const logPath = ${JSON.stringify(logFile)};
       api.discoverAntigravityCdp = async (opts = {}) => {
         const list = fs.existsSync(logPath) ? JSON.parse(fs.readFileSync(logPath, 'utf8')) : [];
@@ -324,7 +327,7 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
     const statusRun = spawnSync(
       process.execPath,
       ['-r', hookFile, path.join(__dirname, '..', 'cli.js'), 'status', '--port', '58321', '--path', fakeAsar],
-      { cwd: path.resolve(__dirname, '..'), env: isolatedEnv, encoding: 'utf8', windowsHide: true }
+      { cwd: path.resolve(__dirname, '..'), env: isolatedEnv, encoding: 'utf8', windowsHide: true, timeout: 15000 }
     );
     assert.equal(statusRun.status, 0, `cli.js status stderr: ${statusRun.stderr}`);
     assert.doesNotMatch(statusRun.stderr + statusRun.stdout, /parseExplicitPort is not a function/);
@@ -334,7 +337,7 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
     const rcRun = spawnSync(
       process.execPath,
       ['-r', hookFile, path.join(__dirname, '..', 'lib', 'runtime-check.js'), '--port', '58321'],
-      { cwd: path.resolve(__dirname, '..'), env: isolatedEnv, encoding: 'utf8', windowsHide: true }
+      { cwd: path.resolve(__dirname, '..'), env: isolatedEnv, encoding: 'utf8', windowsHide: true, timeout: 15000 }
     );
     assert.doesNotMatch(rcRun.stderr + rcRun.stdout, /parseExplicitPort is not a function/);
     assert.match(rcRun.stderr, /Expected exactly one Antigravity page/);
@@ -344,7 +347,7 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
     assert.deepEqual(recorded[0], { port: 58321, strictPort: true });
     assert.deepEqual(recorded[recorded.length - 1], { port: 58321 });
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -387,7 +390,6 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
   const { spawnSync } = require('node:child_process');
   const { parseCliArgs, CLI_KNOWN_COMMANDS, CLI_COMMAND_CATALOG, resolveCliLocale, formatUsage } = require('../cli');
 
-  // Safe bare invocation defaults to help with exitCode 0
   assert.deepEqual(parseCliArgs([]), {
     cmd: 'help',
     showHelp: true,
@@ -440,7 +442,6 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
     }, `${JSON.stringify(helpAfterValueFlag)} must resolve to help before consuming option values`);
   }
 
-  // Flag-only invocations without a subcommand must be rejected explicitly (not defaulted to install)
   assert.deepEqual(parseCliArgs(['--path', 'a.asar']), {
     cmd: 'unknown',
     showHelp: true,
@@ -449,13 +450,11 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
     unknownArg: '--path'
   });
 
-  // Explicit subcommands continue to parse cleanly
   assert.equal(parseCliArgs(['install', '--path', 'a.asar', '--pure-meter-only']).cmd, 'install');
   assert.equal(parseCliArgs(['install', '--path', 'a.asar', '--pure-meter-only']).exitCode, 0);
   assert.equal(parseCliArgs(['status', '--port', '58321']).cmd, 'status');
   assert.equal(parseCliArgs(['proxy:set', 'http://127.0.0.1:7890', '--path', 'a.asar']).cmd, 'proxy:set');
 
-  // Invalid flags, commands, and missing values are rejected
   assert.equal(parseCliArgs(['--unknown']).showHelp, true);
   assert.equal(parseCliArgs(['--unknown']).exitCode, 1);
   assert.equal(parseCliArgs(['unknown-cmd']).showHelp, true);
@@ -473,12 +472,11 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       cmd: 'unknown',
       showHelp: true,
       exitCode: 1,
-      reason: 'missing_value',
+      reason: 'missing_flag_value',
       unknownArg: missingFlag
     }, `${JSON.stringify(argv)} must reject missing value without dispatching command`);
   }
 
-  // Locale resolution precedence: --lang > LC_ALL > LC_MESSAGES > LANG > system locale
   assert.equal(resolveCliLocale(['--lang', 'zh-CN'], { LC_ALL: 'en_US.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'), 'zh-CN');
   assert.equal(resolveCliLocale(['--lang=en'], { LC_ALL: 'zh_CN.UTF-8', LANG: 'zh_CN.UTF-8' }, 'zh-CN'), 'en');
   assert.equal(resolveCliLocale([], { LC_ALL: 'zh_CN.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'), 'zh-CN');
@@ -489,7 +487,6 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
   assert.equal(resolveCliLocale([], {}, 'zh-CN'), 'zh-CN');
   assert.equal(resolveCliLocale([], {}, 'en-US'), 'en');
 
-  // Catalog completeness: 60 commands, zero duplicates, 100% present in both English and Simplified Chinese usage
   const catalogCommands = CLI_COMMAND_CATALOG.flatMap(g => g.commands.map(c => c.name));
   assert.equal(catalogCommands.length, 60, 'CLI_COMMAND_CATALOG must list all 60 commands');
   assert.equal(CLI_KNOWN_COMMANDS.size, 60, 'CLI_KNOWN_COMMANDS must contain 60 unique commands');

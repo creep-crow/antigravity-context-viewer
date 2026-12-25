@@ -3717,7 +3717,7 @@ const PANEL_I18N = {
   'usageBilling.resetsIn': { 'zh-CN': '{time}后重置', 'zh-TW': '{time}後重設', en: 'Resets in {time}' },
   'usageBilling.poolPick': { 'zh-CN': '额度池', 'zh-TW': '額度集區', en: 'Quota pool' },
   'usageBilling.usageSub': { 'zh-CN': '查看套餐用量和额度的使用情况', 'zh-TW': '查看方案用量與額度的使用情況', en: 'See how plan usage and quota were consumed' },
-  'usageBilling.export': { 'zh-CN': '导出', 'zh-TW': '匯出', en: 'Export' },
+  'usageBilling.exportMenu': { 'zh-CN': '导出', 'zh-TW': '匯出', en: 'Export' },
   'usageBilling.exportCsv': { 'zh-CN': '导出 CSV', 'zh-TW': '匯出 CSV', en: 'Export CSV' },
   'usageBilling.exportJson': { 'zh-CN': '导出 JSON', 'zh-TW': '匯出 JSON', en: 'Export JSON' },
   'usageBilling.exportOk': { 'zh-CN': '已导出 {n} 行用量记录（{format}）', 'zh-TW': '已匯出 {n} 筆用量記錄（{format}）', en: 'Exported {n} rows ({format})' },

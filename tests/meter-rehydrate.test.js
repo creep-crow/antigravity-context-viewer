@@ -2077,14 +2077,11 @@ test('12. Issue #286: 外部同源 Hook 冲突平滑备份接管 (.external.bak)
   const prevStateDir = process.env.AG_METER_STATE_DIR;
   process.env.AG_METER_STATE_DIR = env.stateDir;
   try {
-    for (const [rel, needle] of [
-      ['lib/install.js', 'silent_turn_nudge.py'],
-      ['lib/native-plugin-installer.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['lib/meter-collector.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['scripts/package-release.js', "'rehydrate/silent_turn_nudge.py'"]
-    ]) {
-      const content = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-      assert.equal(content.includes(needle), true, `${rel} 必须包含 ${needle}`);
+    const manifest = require('../lib/runtime-manifest');
+    const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
+    assert.ok(installSrc.includes('silent_turn_nudge.py'));
+    for (const key of ['NATIVE_PLUGIN_FILES', 'LIVE_RUNTIME_FILES', 'COMMON_FILES']) {
+      assert.ok(manifest[key].includes('rehydrate/silent_turn_nudge.py'), key);
     }
 
     const hooksDir = path.join(env.configDir, 'hooks');

@@ -4721,9 +4721,8 @@ async function runLiveCommand(cdpOptions = {}, customPath = null, options = {}) 
 const CLI_VALUE_FLAGS = new Set([
   '--path', '--backup', '--port', '--proxy-url', '--bypass', '--out', '--name',
   '--mode', '--limit', '--tier', '--title', '--context', '--brand', '--lang',
-  '--account', '-a', '--model', '--session', '--cwd', '--interval', '--cli-path',
-  '--ag-dir', '--cli-dir', '--state-dir', '--plugin-dir', '--target-pid', '--proxy-script',
-  '--since', '--until'
+  '--account', '-a', '--model', '--since', '--until', '--session', '--cwd', '--interval', '--cli-path',
+  '--ag-dir', '--cli-dir', '--state-dir', '--plugin-dir', '--target-pid', '--proxy-script'
 ]);
 
 const CLI_BOOLEAN_FLAGS = new Set([
@@ -5375,8 +5374,11 @@ function formatCliArgError(parsedArgs, locale = 'en') {
       return isZh
         ? `缺少子命令，请先指定命令再传参数: ${arg}`
         : `Missing command before option: ${arg}`;
-    case 'missing_value':
     case 'missing_flag_value':
+      return isZh
+        ? `缺少参数值 (missing_flag_value): ${arg}`
+        : `Missing value for option (missing_flag_value): ${arg}`;
+    case 'missing_value':
       return isZh
         ? `参数缺少值: ${arg}`
         : `Missing value for option: ${arg}`;
@@ -5408,8 +5410,8 @@ function parseCliArgs(args = []) {
     return { cmd: 'help', showHelp: true, exitCode: 0, reason: 'no_args', unknownArg: null };
   }
 
-  for (const raw of args) {
-    const a = String(raw ?? '');
+  for (let i = 0; i < args.length; i++) {
+    const a = String(args[i] ?? '');
     if (a === '--help' || a === '-h') {
       return { cmd: 'help', showHelp: true, exitCode: 0, reason: 'help', unknownArg: null };
     }
@@ -5449,7 +5451,7 @@ function parseCliArgs(args = []) {
         }
         const nextVal = String(args[i + 1] ?? '');
         if (!nextVal.trim() || nextVal.startsWith('-')) {
-          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
+          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_flag_value', unknownArg: a };
         }
         flagValues[a] = nextVal;
         flagOccurrences[a] = (flagOccurrences[a] || 0) + 1;
@@ -5513,13 +5515,17 @@ function getParsedFlagValue(parsedArgs, ...flagNames) {
   const entries = Array.isArray(parsedArgs.flagEntries) ? parsedArgs.flagEntries : null;
   if (entries) {
     for (let i = entries.length - 1; i >= 0; i--) {
-      if (flagNames.includes(entries[i][0])) return entries[i][1];
+      if (flagNames.includes(entries[i][0])) {
+        return entries[i][1];
+      }
     }
   }
   const vals = parsedArgs.flagValues;
   if (vals) {
     for (let i = flagNames.length - 1; i >= 0; i--) {
-      if (Object.prototype.hasOwnProperty.call(vals, flagNames[i])) return vals[flagNames[i]];
+      if (Object.prototype.hasOwnProperty.call(vals, flagNames[i])) {
+        return vals[flagNames[i]];
+      }
     }
   }
   return undefined;
@@ -6603,34 +6609,38 @@ async function main() {
     if (wantJson && wantCsv) {
       console.error('错误: --json 与 --csv 不能同时使用');
       process.exitCode = 1;
-      return;
-    }
-    const mode = (parsedArgs.positionals || []).find(v => CLI_USAGE_SUBMODES.has(String(v).toLowerCase())) || 'summary';
-    let period = 'all';
-    if (hasFlag('--today')) period = 'today';
-    else if (hasFlag('--week')) period = 'week';
-    else if (hasFlag('--month')) period = 'month';
-    const res = await queryCliUsage({
-      mode,
-      period,
-      since: getFlag('--since'),
-      until: getFlag('--until'),
-      account: getFlag('--account', '-a') ?? null,
-      model: getFlag('--model') ?? null,
-      agDir: getFlag('--ag-dir') || undefined,
-      agCliDir: getFlag('--cli-dir') || undefined,
-      stateDir: getFlag('--state-dir') || undefined,
-      readOnly: true
-    });
-    if (wantJson) {
-      console.log(JSON.stringify(res, null, 2));
-    } else if (wantCsv) {
-      if (res.ok) console.log(formatCliUsageCsv(res));
-      else console.error(res.error || '查询失败');
     } else {
-      console.log(formatCliUsageText(res));
+      const mode = parsedArgs.positionals[0] || 'summary';
+      let period = 'all';
+      if (hasFlag('--today')) period = 'today';
+      else if (hasFlag('--week')) period = 'week';
+      else if (hasFlag('--month')) period = 'month';
+      const res = await queryCliUsage({
+        mode,
+        period,
+        since: getFlag('--since'),
+        until: getFlag('--until'),
+        account: getFlag('--account', '-a'),
+        model: getFlag('--model'),
+        agDir: getFlag('--ag-dir') || undefined,
+        agCliDir: getFlag('--cli-dir') || undefined,
+        stateDir: getFlag('--state-dir') || undefined,
+        readOnly: true
+      });
+      if (wantJson) {
+        console.log(JSON.stringify(res, null, 2));
+      } else if (wantCsv) {
+        if (res.ok) {
+          if (res.partialHistory) console.error('部分历史 / Partial history: archive unavailable');
+          console.log(formatCliUsageCsv(res));
+        } else {
+          console.error(res.error || '查询失败');
+        }
+      } else {
+        console.log(formatCliUsageText(res));
+      }
+      if (!res.ok) process.exitCode = 1;
     }
-    if (!res.ok) process.exitCode = 1;
   } else if (cmd === 'monitor') {
     const { runCliMonitor } = require(resolveLibModule('meter-cli-monitor'));
     const intervalVal = getFlag('--interval');

@@ -42,9 +42,12 @@ test('release.yml supports non-publishing dry_run and verifies all 6 downloaded 
   const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
 
   assert.match(yml, /workflow_dispatch:\s*\n\s+inputs:\s*\n\s+dry_run:/);
-  assert.match(yml, /publish-release:[\s\S]*?if:\s*\$\{\{\s*inputs\.dry_run\s*!=\s*true\s*\}\}/);
+  assert.match(yml, /publish-release:[\s\S]*?if:\s*\$\{\{\s*inputs\.dry_run\s*!=\s*true\s*&&\s*github\.ref_type\s*==\s*'tag'\s*\}\}/);
   assert.match(yml, /^permissions:\s*\n\s+contents:\s*read\b/m);
 
+  const checks = yml.match(/diff -u .*checksums\.txt .*\*\.zip \*\.vsix .*\r?\n\s+sha256sum --strict -c checksums\.txt/g);
+  assert.equal(checks?.length, 2, 'only files covered by the manifest may be staged and published');
+  assert.match(yml, /fail_on_unmatched_files: true/);
   for (const key of Object.keys(TARGET_MAP)) {
     assert.ok(yml.includes(key), `release.yml must explicitly verify native target ${key}`);
   }
@@ -77,7 +80,6 @@ test('post-signing --write-sha256 manifest verifies signed binaries in a non-pub
       fs.writeFileSync(binPath, Buffer.from(`pre-sign-binary-${key}-${spec.triple}`));
 
       if (key.startsWith('darwin-')) {
-        // Record a pre-signing manifest first, then simulate codesign --force mutating the binary.
         writeSha256Manifest(binPath);
         fs.appendFileSync(binPath, Buffer.from('\n__CODESIGN_FORCE_SIGNATURE_BLOB__'));
         assert.throws(
@@ -87,22 +89,19 @@ test('post-signing --write-sha256 manifest verifies signed binaries in a non-pub
         );
       }
 
-      // Recompute final manifest after signing via the CLI entrypoint used by build-native.yml.
       const out = execFileSync(
         process.execPath,
         [path.join(ROOT, 'scripts', 'build-native.js'), '--write-sha256', binPath],
-        { encoding: 'utf8', windowsHide: true }
+        { encoding: 'utf8', windowsHide: true, timeout: 15000 }
       );
       const parsed = JSON.parse(out);
       assert.equal(parsed.sha256, sha256File(binPath));
       expectedNativeHashes[key] = parsed.sha256;
 
-      // Verify manifest matches GNU sha256sum -c format ("<hex>  <filename>\n").
       const manifestText = fs.readFileSync(`${binPath}.sha256`, 'utf8');
       assert.equal(manifestText, `${parsed.sha256}  ${spec.exe}\n`);
     }
 
-    // Run a non-publishing package run into the isolated temp directory.
     const results = packageRelease.main({
       distDir: distReleaseDir,
       distNativeDir,

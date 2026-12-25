@@ -730,11 +730,20 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
     }
   });
 
-  test('5.2 逐一 require 全部 47 个 Node 核心模块 + 校验 renderer bundle 与 python 扫描器关键公开 API 契约', () => {
+  test('5.2 逐一 require 安装清单中的 Node 核心模块 + 校验 renderer bundle 与 python 扫描器关键公开 API 契约', () => {
     const nodeModules = installAdditions.filter((f) => f.endsWith('.js') && f !== 'meter-renderer.js');
-    assert.equal(nodeModules.length, 47, '应包含 47 个 Node.js 核心模块');
 
     const publicApiContract = {
+      'runtime-manifest.js': ['composeManifest'],
+      'meter-github-http.js': ['parseCanonicalRepoRedirect', 'shouldKeepAuthHeaderOnRedirect'],
+      'meter-star-badge.js': ['getStarBadgeStatusAsync', 'verifyStarBadgeAsync'],
+      'meter-community-submit.js': ['encodeGithubBranchPath', 'uploadCommunityImage'],
+      'meter-ledger-export.js': ['exportLedgerContentAsync', 'exportLedgerToDiskAsync'],
+      'meter-config-sync.js': ['saveSyncSettings', 'runConfigSync'],
+      'meter-metrics-spec.js': ['computeGenerationSpeed', 'computeEstimatedCostUsd'],
+      'meter-session-batch.js': ['resolveBatchStateDir', 'dispatchSessionBatchAction'],
+      'meter-session-storage-stats.js': ['listReclaimTransactions', 'restoreReclaimedStorage'],
+      'meter-session-search-index.js': ['createSessionSearchDispatcher', 'handleSessionTagsAction'],
       'asar-engine.js': ['loadAsarEngine', 'readAsarHeader', 'findAsarPath', 'getStateDir', 'isIsolatedTestPath'],
       'modules-config.js': ['loadModulesConfig', 'saveModulesConfig', 'normalizeBrandTitle', 'parseAndValidateProxyUrl'],
       'launch-proxy-probe.js': ['parseArg', 'runLaunchProxyProbe'],
@@ -785,6 +794,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
       'local-api.js': ['connect', 'connectOrigin', 'createReadHotPathCache']
     };
 
+    assert.deepEqual([...nodeModules].sort(), Object.keys(publicApiContract).sort());
     for (const modName of nodeModules) {
       const mod = require(path.join(LIB_DIR, modName));
       assert.ok(mod && (typeof mod === 'object' || typeof mod === 'function'), `lib/${modName} 导出无效`);
@@ -804,7 +814,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
     assert.ok(pySrc.includes('def ') && pySrc.includes('__main__'), 'lib/attachment_scan.py 缺少标准 Python 入口');
   });
 
-  test('5.3 独立隔离沙盒进程批量 require 全部 46 个 Node 核心模块：纯库零落盘且主入口仅写隔离路径', () => {
+  test('5.3 独立隔离沙盒进程批量 require 清单中的 Node 核心模块：纯库零落盘且主入口仅写隔离路径', () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-w7c-sideeffect-'));
     try {
       const fakeLocalAppData = path.join(tmpRoot, 'localappdata');
@@ -818,7 +828,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
 
       const allNodeModules = installAdditions.filter((f) => f.endsWith('.js') && f !== 'meter-renderer.js');
       const pureLibModules = allNodeModules.filter((f) => f !== 'meter-main.js');
-      assert.equal(pureLibModules.length, 46, '除主进程入口 meter-main.js 外应有 46 个纯库模块');
+      assert.equal(pureLibModules.length, allNodeModules.length - 1);
 
       const probeScript = [
         'const path = require("path");',
@@ -848,7 +858,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
 
       const parsedPure = JSON.parse(rawOutPure.trim());
       assert.equal(parsedPure.ok, true);
-      assert.equal(parsedPure.loaded, 46);
+      assert.equal(parsedPure.loaded, pureLibModules.length);
 
       for (const [label, dir] of [
         ['LOCALAPPDATA', fakeLocalAppData],

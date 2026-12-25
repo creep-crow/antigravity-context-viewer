@@ -416,7 +416,7 @@ function createUsageBillingCenter(deps) {
   function escapeUsageCsvCell(value, isString = false) {
     if (value === null || value === undefined) return '';
     let str = String(value);
-    if (isString && /^[=+\-@]/.test(str)) {
+    if (isString && /^[\s\u0000-\u001f]*[=+\-@]/.test(str)) {
       str = `'${str}`;
     }
     if (/[",\r\n]/.test(str)) {
@@ -2277,15 +2277,15 @@ function createUsageBillingCenter(deps) {
       const range = date(start, true) + ' – ' + date(end - 1, true);
       const showYear = differsYear(start, end - 1) || differsYear(start, now) || differsYear(end - 1, now);
       const exportDisabled = sum <= 0;
-      const exportDd = `<div class="dd" data-dd="usageExport"><button type="button" class="dd-trigger" data-dd-toggle="usageExport" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tAny('usageBilling.export', 'Export'))}" title="${esc(exportDisabled ? tAny('usageBilling.exportEmpty', 'No usage data in the active range') : tAny('usageBilling.export', 'Export'))}"${exportDisabled ? ' disabled' : ''}><span class="dd-text">${esc(tAny('usageBilling.export', 'Export'))}</span>${chev}</button>
-        <div class="dd-menu" role="menu" aria-label="${esc(tAny('usageBilling.export', 'Export'))}"><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:csv"><span>${esc(tAny('usageBilling.exportCsv', 'Export CSV'))}</span></button><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:json"><span>${esc(tAny('usageBilling.exportJson', 'Export JSON'))}</span></button></div></div>`;
+      const exportDd = `<div class="dd" data-dd="usageExport"><button type="button" class="dd-trigger" data-dd-toggle="usageExport" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tAny('usageBilling.exportMenu', 'Export'))}" title="${esc(exportDisabled ? tAny('usageBilling.exportEmpty', 'No usage data in the active range') : tAny('usageBilling.exportMenu', 'Export'))}"${exportDisabled ? ' disabled' : ''}><span class="dd-text">${esc(tAny('usageBilling.exportMenu', 'Export'))}</span>${chev}</button>
+        <div class="dd-menu" role="menu" aria-label="${esc(tAny('usageBilling.exportMenu', 'Export'))}"><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:csv"><span>${esc(tAny('usageBilling.exportCsv', 'Export CSV'))}</span></button><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:json"><span>${esc(tAny('usageBilling.exportJson', 'Export JSON'))}</span></button></div></div>`;
       return `<section class="mod"><h2>${tr('usage')}</h2><p>${tr('usageSub')}</p>
         <div class="row toolbar">${spanSeg('span')}<div class="set">
         ${dd('metric', ['tokens', 'cost', 'requests'], k => tr(k), tr('metric'))}
         ${dd('group', ['feature', 'model', 'source', 'trigger', 'effort'], groupLabel, tr('groupBy'))}
         ${exportDd}</div></div>
         <div class="ub-export-toast" data-ub-export-toast role="status" aria-live="polite" hidden></div>
-        <div class="row datebar"><span id="ub-usage-date-label" class="date-label" data-range="${esc(range)}" aria-live="polite">${esc(range)}</span>
+        <div class="row datebar"><span id="ub-usage-date-label" class="date-label" data-range="${esc(range)}" aria-live="off">${esc(range)}</span>
         <div class="set">${nav('prev', 'm15 6-6 6 6 6')}${nav('forward', 'm9 6 6 6-6 6', !s.page)}</div></div>
         <div class="plot-wrap"><div class="ub-usage-plot"><canvas class="st-canvas" tabindex="0" aria-label="${tr('usage')}"></canvas>
         <div class="row axis">${[0, Math.floor(days.length / 2), days.length - 1].map(i => `<small>${esc(monthDay(days[i].ts, showYear))}</small>`).join('')}</div></div></div>

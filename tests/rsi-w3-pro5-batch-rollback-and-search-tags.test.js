@@ -881,4 +881,3 @@ test('R3-05: 在途会话部分删除且自动回滚失败时持久化部分事�
   assert.deepEqual(stateAfterUndo.userTags[s1.sessionId], ['s1-tag', 's1-after']);
   assert.deepEqual(stateAfterUndo.userTags[s2.sessionId], ['s2-tag']);
 });
-

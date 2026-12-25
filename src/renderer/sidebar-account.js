@@ -176,6 +176,7 @@ function createSidebarAccountController(deps = {}) {
   const switchAutoCloseTimers = new Set();
   let menuOpen = false;
   let menuOpener = null;
+  let menuAnchorOverride = null;
   let isClosing = false;
   let languageViewOpen = false;
   let languageWheelCtrl = null;
@@ -212,8 +213,17 @@ function createSidebarAccountController(deps = {}) {
   let activeHoverEl = null;
 
   function isDocHidden() {
-    if (typeof document === 'undefined') return false;
-    return document.hidden === true || document.visibilityState === 'hidden';
+    try {
+      if (typeof document !== 'undefined' && (document.hidden === true || document.visibilityState === 'hidden')) {
+        return true;
+      }
+      const winRef = (typeof document !== 'undefined' && document.defaultView)
+        || (typeof window !== 'undefined' ? window : null);
+      if (winRef && (Number(winRef.screenX) <= -30000 || Number(winRef.screenY) <= -30000)) {
+        return true;
+      }
+    } catch { }
+    return false;
   }
 
   function setAttrIfChanged(el, name, val) {
@@ -460,28 +470,86 @@ function createSidebarAccountController(deps = {}) {
     }
   }
 
+  function normalizeQuotaIdentity(val) {
+    return typeof val === 'string' ? val.trim().toLowerCase() : '';
+  }
+
   function resolveDualWindowQuota(acc, quotaView) {
+    const hasQuotaView = Boolean(quotaView && typeof quotaView === 'object');
+    const flaggedMismatch = Boolean(hasQuotaView && quotaView.accountIdentityMismatch === true);
+    const flaggedStaleDiscarded = Boolean(hasQuotaView && quotaView.staleDiscarded === true);
+    const flaggedUnverified = Boolean(hasQuotaView && quotaView.identityVerified === false);
+
+    const accScope = normalizeQuotaIdentity(acc?.accountScopeKey);
+    const accEmail = normalizeQuotaIdentity(acc?.email);
+    const qvScope = normalizeQuotaIdentity(quotaView?.accountScopeKey);
+    const qvEmail = normalizeQuotaIdentity(quotaView?.email);
+
+    const scopeMismatch = Boolean(qvScope && accScope && qvScope !== accScope);
+    const emailMismatch = Boolean(qvEmail && accEmail && qvEmail !== accEmail);
+    const scopeMatch = Boolean(qvScope && accScope && qvScope === accScope);
+    const emailMatch = Boolean(qvEmail && accEmail && qvEmail === accEmail);
+    const hasQvIdentity = Boolean(qvScope || qvEmail);
+
+    const isMismatch = Boolean(flaggedMismatch || scopeMismatch || emailMismatch);
+    const identityMatched = Boolean(!isMismatch && (scopeMatch || emailMatch));
+    const rejectedLive = Boolean(!hasQuotaView || isMismatch || flaggedStaleDiscarded || flaggedUnverified);
+
+    const livePools = Array.isArray(quotaView?.pools) ? quotaView.pools.filter(Boolean) : [];
+    const accPools = Array.isArray(acc?.quotaSnapshot?.pools) ? acc.quotaSnapshot.pools.filter(Boolean) : [];
+
+    let quotaSource = 'none';
+    let pools = [];
+    let isStale = false;
+    let canUseLiveView = false;
+
+    if (acc) {
+      if (!rejectedLive && identityMatched && livePools.length > 0) {
+        quotaSource = 'live';
+        pools = livePools;
+        canUseLiveView = true;
+        isStale = Boolean(quotaView.syncState === 'stale' || quotaView.isStale === true);
+      } else if (accPools.length > 0) {
+        quotaSource = 'snapshot';
+        pools = accPools;
+        isStale = true;
+      } else if (!rejectedLive && !hasQvIdentity && livePools.length > 0) {
+        quotaSource = 'unverified';
+        pools = livePools;
+        canUseLiveView = true;
+        isStale = true;
+      } else {
+        quotaSource = 'none';
+        pools = [];
+        isStale = Boolean(isMismatch || flaggedStaleDiscarded || flaggedUnverified);
+      }
+    }
+
     const empty = {
       hasAny: false,
       pct5h: null,
       pctWeekly: null,
       poolKey: '',
       poolTitle: '',
-      currentModelLabel: String(quotaView?.currentModel?.productLabel || ''),
-      currentModelPoolKey: String(quotaView?.currentModel?.poolKey || ''),
+      currentModelLabel: canUseLiveView ? String(quotaView?.currentModel?.productLabel || '') : '',
+      currentModelPoolKey: canUseLiveView ? String(quotaView?.currentModel?.poolKey || '') : '',
       isFallbackPool: false,
       reset5h: '',
       resetWeekly: '',
       reset5hTime: '',
       resetWeeklyTime: '',
-      fetchedAtMs: Number(quotaView?.fetchedAtMs || acc?.lastQuotaUpdatedAtMs || 0) || null,
-      credits: null
+      fetchedAtMs: Number(
+        (canUseLiveView ? quotaView?.fetchedAtMs : null)
+        || acc?.quotaSnapshot?.fetchedAtMs
+        || acc?.lastQuotaUpdatedAtMs
+        || 0
+      ) || null,
+      credits: null,
+      quotaSource,
+      isStale,
+      isMismatch: Boolean(acc && isMismatch)
     };
-    if (!acc) return empty;
-    const livePools = Array.isArray(quotaView?.pools) ? quotaView.pools.filter(Boolean) : [];
-    const accPools = Array.isArray(acc?.quotaSnapshot?.pools) ? acc.quotaSnapshot.pools.filter(Boolean) : [];
-    const pools = livePools.length > 0 ? livePools : accPools;
-    if (pools.length === 0) return empty;
+    if (!acc || pools.length === 0) return empty;
 
     const isPermittedPool = (p) => Boolean(p && !p.noPermission && p.status !== 'no_permission');
     const match5h = (b) => {
@@ -521,7 +589,7 @@ function createSidebarAccountController(deps = {}) {
       };
     };
 
-    const curPoolKey = String(quotaView?.currentModel?.poolKey || '').trim();
+    const curPoolKey = canUseLiveView ? String(quotaView?.currentModel?.poolKey || '').trim() : '';
     const matchedCurPool = curPoolKey
       ? (pools.find((p) => String(p?.poolKey || '').trim() === curPoolKey) || null)
       : null;
@@ -566,7 +634,9 @@ function createSidebarAccountController(deps = {}) {
     const { b5h, bWeekly, pct5h, pctWeekly, hasAny } = resolvedInfo;
 
     let credits = null;
-    const rawCredits = quotaView?.credits || acc?.quotaSnapshot?.credits || null;
+    const rawCredits = canUseLiveView
+      ? (quotaView?.credits || acc?.quotaSnapshot?.credits || null)
+      : (acc?.quotaSnapshot?.credits || null);
     if (rawCredits && typeof rawCredits === 'object' && rawCredits.isEstimate !== true) {
       const rawAvail = rawCredits.remaining ?? rawCredits.available;
       if (rawAvail !== null && rawAvail !== undefined && typeof rawAvail !== 'boolean' && rawAvail !== '') {
@@ -586,15 +656,23 @@ function createSidebarAccountController(deps = {}) {
       pctWeekly,
       poolKey: resolvedPoolKey,
       poolTitle: String(pool.title || pool.poolName || ''),
-      currentModelLabel: String(quotaView?.currentModel?.productLabel || ''),
-      currentModelPoolKey: curPoolKey,
+      currentModelLabel: canUseLiveView ? String(quotaView?.currentModel?.productLabel || '') : '',
+      currentModelPoolKey: String(curPoolKey || ''),
       isFallbackPool,
       reset5h: String(b5h?.countdownText || b5h?.resetTimeText || ''),
       resetWeekly: String(bWeekly?.countdownText || bWeekly?.resetTimeText || ''),
       reset5hTime: String(b5h?.resetTimeText || ''),
       resetWeeklyTime: String(bWeekly?.resetTimeText || ''),
-      fetchedAtMs: Number(quotaView?.fetchedAtMs || acc?.lastQuotaUpdatedAtMs || 0) || null,
-      credits
+      fetchedAtMs: Number(
+        (canUseLiveView ? quotaView?.fetchedAtMs : null)
+        || acc?.quotaSnapshot?.fetchedAtMs
+        || acc?.lastQuotaUpdatedAtMs
+        || 0
+      ) || null,
+      credits,
+      quotaSource,
+      isStale,
+      isMismatch
     };
   }
 
@@ -611,7 +689,10 @@ function createSidebarAccountController(deps = {}) {
       sourcePrefix: '额度来源：',
       fallbackPoolPrefix: '当前显示额度池：',
       resetPrefix: '重置 ',
-      leftTpl: '剩余 {n}%'
+      leftTpl: '剩余 {n}%',
+      mismatchBadge: '账号不匹配',
+      cachedBadge: '缓存快照',
+      staleBadge: '已过期'
     }),
     'zh-TW': Object.freeze({
       ringAria: '模型額度',
@@ -625,7 +706,10 @@ function createSidebarAccountController(deps = {}) {
       sourcePrefix: '額度來源：',
       fallbackPoolPrefix: '目前顯示額度池：',
       resetPrefix: '重置 ',
-      leftTpl: '剩餘 {n}%'
+      leftTpl: '剩餘 {n}%',
+      mismatchBadge: '帳號不符',
+      cachedBadge: '快取快照',
+      staleBadge: '已過期'
     }),
     en: Object.freeze({
       ringAria: 'Model quota',
@@ -639,7 +723,10 @@ function createSidebarAccountController(deps = {}) {
       sourcePrefix: 'Usage source: ',
       fallbackPoolPrefix: 'Showing pool: ',
       resetPrefix: 'Resets ',
-      leftTpl: '{n}% left'
+      leftTpl: '{n}% left',
+      mismatchBadge: 'Account mismatch',
+      cachedBadge: 'Cached',
+      staleBadge: 'Stale'
     })
   });
 
@@ -968,6 +1055,7 @@ function createSidebarAccountController(deps = {}) {
   }
 
   function triggerProfileHomeOpen(source = 'sidebar-avatar') {
+    if (quotaCardOpen) closeQuotaCard(false, true);
     closeMenu(false, true);
     if (typeof onOpenProfileHome === 'function') {
       try {
@@ -1838,7 +1926,16 @@ ${sharedTierBadgeCss}
   flex-direction: column;
   gap: 2px;
 }
+.sa-quota-card-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
 .sa-quota-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 11.5px;
   font-weight: 400;
   color: var(--sa-text-muted);
@@ -1847,6 +1944,29 @@ ${sharedTierBadgeCss}
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sa-quota-card-status {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: var(--sa-text-muted);
+  background: color-mix(in srgb, var(--sa-text-muted) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sa-text-muted) 26%, transparent);
+}
+.sa-quota-card-status[data-tone="warn"] {
+  color: var(--sa-warn);
+  background: color-mix(in srgb, var(--sa-warn) 14%, transparent);
+  border-color: color-mix(in srgb, var(--sa-warn) 34%, transparent);
+}
+.sa-quota-card-status[data-tone="danger"] {
+  color: var(--sa-danger);
+  background: color-mix(in srgb, var(--sa-danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--sa-danger) 42%, transparent);
+}
+.sa-quota-card-status[hidden] { display: none !important; }
 .sa-quota-card-sub {
   font-size: 10.5px;
   color: var(--sa-text-muted);
@@ -2061,6 +2181,20 @@ ${sharedTierBadgeCss}
   padding: 1px 7px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
+}
+.sa-pop-count.is-partial-history {
+  border-color: color-mix(in srgb, var(--sa-warn) 55%, var(--sa-border));
+  color: var(--sa-text);
+}
+.sa-pop-partial-warn {
+  margin: 0 10px 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--sa-warn) 45%, var(--sa-border));
+  background: color-mix(in srgb, var(--sa-warn) 12%, var(--sa-surface));
+  color: var(--sa-text);
+  font-size: 10.5px;
+  line-height: 1.35;
 }
 
 /* 列表独立滑动高亮胶囊：约束在可滚动列表容器内，避免遮挡顶部标题或底部操作区 */
@@ -2941,7 +3075,10 @@ ${sharedTierBadgeCss}
 <div id="ag-sa-quota-tooltip" class="sa-quota-tip" role="tooltip" hidden></div>
 <div id="ag-sa-quota-card" class="sa-quota-card" role="dialog" aria-label="模型额度详情" hidden>
   <div class="sa-quota-card-head">
-    <div id="ag-sa-quota-card-title" class="sa-quota-card-title">--</div>
+    <div class="sa-quota-card-head-row">
+      <div id="ag-sa-quota-card-title" class="sa-quota-card-title">--</div>
+      <span id="ag-sa-quota-card-status" class="sa-quota-card-status" hidden></span>
+    </div>
     <div id="ag-sa-quota-card-sub" class="sa-quota-card-sub" hidden></div>
   </div>
   <div class="sa-quota-card-sep" aria-hidden="true"></div>
@@ -2986,6 +3123,7 @@ ${sharedTierBadgeCss}
       <span id="ag-sa-pop-count" class="sa-pop-count">0</span>
     </span>
   </div>
+  <div id="ag-sa-pop-partial-warn" class="sa-pop-partial-warn" data-partial-history="false" role="status" hidden></div>
   <div id="ag-sa-surface" class="sa-menu-surface">
     <div id="ag-sa-top-actions" class="sa-top-actions" style="padding:4px 6px 2px;">
       <button id="ag-sa-act-profile" class="sa-action" type="button" role="menuitem" data-om-profile-entry="sidebar-menu">
@@ -3132,43 +3270,111 @@ ${sharedTierBadgeCss}
     }
   }
 
-  function positionPopover() {
+  function resolveFloatingViewportBounds(anchorEl = null) {
+    const winRef = (typeof document !== 'undefined' && document.defaultView)
+      || (typeof window !== 'undefined' ? window : null);
+    const rawVw = Number(winRef?.innerWidth) || Number(typeof document !== 'undefined' && document.documentElement?.clientWidth) || 1280;
+    const rawVh = Number(winRef?.innerHeight) || Number(typeof document !== 'undefined' && document.documentElement?.clientHeight) || 800;
+    const vw = Math.max(160, rawVw);
+    const vh = Math.max(140, rawVh);
+    let minX = 8;
+    let maxX = Math.max(minX + 120, vw - 8);
+    let minY = 8;
+    let maxY = Math.max(minY + 100, vh - 8);
+    try {
+      const sheetCandidate = (anchorEl && typeof anchorEl.closest === 'function' ? anchorEl.closest('.agy-sheet') : null)
+        || ((!anchorEl || anchorEl === hostEl || shadowRoot?.contains?.(anchorEl)) && hostEl && typeof hostEl.closest === 'function'
+          ? hostEl.closest('.agy-sheet')
+          : null);
+      if (sheetCandidate && typeof sheetCandidate.getBoundingClientRect === 'function') {
+        const sr = sheetCandidate.getBoundingClientRect();
+        if (sr && sr.width > 0 && sr.height > 0 && (sr.left > 40 || sr.width >= 290)) {
+          const candLeft = Math.max(minX, Math.round(sr.left) + 8);
+          const candRight = Math.min(maxX, Math.round(sr.right) - 8);
+          const candTop = Math.max(minY, Math.round(sr.top) + 8);
+          const candBottom = Math.min(maxY, Math.round(sr.bottom) - 8);
+          if (candRight - candLeft >= 180) {
+            minX = candLeft;
+            maxX = candRight;
+          }
+          if (candBottom - candTop >= 140) {
+            minY = candTop;
+            maxY = candBottom;
+          }
+        }
+      }
+    } catch { }
+    return { vw, vh, minX, maxX, minY, maxY };
+  }
+
+  function positionPopover(explicitAnchor = null) {
     if (!shadowRoot) return;
     const pop = getPopEl('ag-sa-popover');
-    const trig = shadowRoot.getElementById('ag-sa-anchor') || shadowRoot.getElementById('ag-sa-trigger');
-    if (!pop || !trig || !menuOpen) return;
+    const activeAnchor = (explicitAnchor && typeof explicitAnchor.getBoundingClientRect === 'function')
+      ? explicitAnchor
+      : ((menuAnchorOverride && menuAnchorOverride.isConnected !== false && typeof menuAnchorOverride.getBoundingClientRect === 'function')
+        ? menuAnchorOverride
+        : (shadowRoot.getElementById('ag-sa-anchor') || shadowRoot.getElementById('ag-sa-trigger')));
+    if (!pop || !activeAnchor || !menuOpen) return;
     try {
-      const rect = trig.getBoundingClientRect?.();
-      const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
-      const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
+      const rect = activeAnchor.getBoundingClientRect?.();
+      const bounds = resolveFloatingViewportBounds(activeAnchor);
+      const availW = Math.max(120, bounds.maxX - bounds.minX);
+      const availH = Math.max(120, bounds.maxY - bounds.minY);
       const baseW = 274;
-      const popW = Math.min(baseW, Math.max(220, vw - 16));
-      pop.style.width = `${popW}px`;
-      const measuredH = pop.offsetHeight > 0 ? pop.offsetHeight : 340;
-      let left = rect && rect.width > 0 ? Math.round(rect.left) : 12;
-      if (left + popW > vw - 8) left = Math.max(8, vw - popW - 8);
-      if (left < 8) left = 8;
-      let bottom = rect && rect.height > 0 ? Math.max(8, Math.round(vh - rect.top + 6)) : 56;
-      if (vh - bottom - measuredH < 8) {
-        bottom = Math.max(8, Math.min(bottom, vh - measuredH - 8));
+      const targetW = Math.min(baseW, availW);
+      pop.style.width = `${targetW}px`;
+      pop.style.maxHeight = `${availH}px`;
+      const preRect = pop.getBoundingClientRect?.();
+      const rawW = Number(pop.offsetWidth) > 0
+        ? Number(pop.offsetWidth)
+        : (Number(preRect?.width) > 0 ? Number(preRect.width) : targetW);
+      const popW = Math.max(120, Math.min(availW, Math.round(rawW)));
+      if (popW !== targetW && !(Number(pop.offsetWidth) > 0)) {
+        pop.style.width = `${popW}px`;
       }
+      const rawH = Number(pop.offsetHeight) > 0
+        ? Number(pop.offsetHeight)
+        : (Number(preRect?.height) > 0 ? Number(preRect.height) : 340);
+      const measuredH = Math.max(100, Math.min(availH, Math.round(rawH)));
+      const hasAnchorRect = Boolean(rect && (rect.width > 0 || rect.height > 0 || rect.left !== 0 || rect.top !== 0));
+      let left = hasAnchorRect ? Math.round(rect.left) : bounds.minX;
+      if (left + popW > bounds.maxX) left = Math.max(bounds.minX, bounds.maxX - popW);
+      if (left < bounds.minX) left = bounds.minX;
+
+      const gap = explicitAnchor || menuAnchorOverride ? 8 : 6;
+      let bottom;
+      if (hasAnchorRect) {
+        const spaceAbove = Math.round(rect.top) - bounds.minY - gap;
+        const spaceBelow = bounds.maxY - Math.round(rect.bottom) - gap;
+        if (spaceAbove < measuredH && spaceBelow > spaceAbove && spaceAbove < 140) {
+          const downTop = Math.max(bounds.minY, Math.min(bounds.maxY - measuredH, Math.round(rect.bottom + gap)));
+          bottom = bounds.vh - downTop - measuredH;
+        } else {
+          bottom = Math.round(bounds.vh - rect.top + gap);
+        }
+      } else {
+        bottom = Math.max(8, bounds.vh - bounds.maxY + 48);
+      }
+      const minBottom = Math.max(8, bounds.vh - bounds.maxY);
+      const maxBottom = Math.max(minBottom, bounds.vh - bounds.minY - measuredH);
+      bottom = Math.max(minBottom, Math.min(maxBottom, bottom));
+      const finalTop = Math.max(bounds.minY, Math.min(bounds.maxY - measuredH, bounds.vh - bottom - measuredH));
+
       pop.style.left = `${left}px`;
       pop.style.bottom = `${bottom}px`;
       pop.style.top = 'auto';
       if (popoverHostEl) {
         popoverHostEl.hidden = false;
-        const pRect = pop.getBoundingClientRect?.();
-        if (pRect && pRect.width > 0 && pRect.height > 0) {
-          popoverHostEl.style.left = `${Math.round(pRect.left)}px`;
-          popoverHostEl.style.top = `${Math.round(pRect.top)}px`;
-          popoverHostEl.style.bottom = 'auto';
-          popoverHostEl.style.right = 'auto';
-          popoverHostEl.style.width = `${Math.round(pRect.width)}px`;
-          popoverHostEl.style.height = `${Math.round(pRect.height)}px`;
-          popoverHostEl.style.pointerEvents = 'auto';
-          popoverHostEl.style.webkitAppRegion = 'no-drag';
-          popoverHostEl.style.appRegion = 'no-drag';
-        }
+        popoverHostEl.style.left = `${left}px`;
+        popoverHostEl.style.top = `${finalTop}px`;
+        popoverHostEl.style.bottom = 'auto';
+        popoverHostEl.style.right = 'auto';
+        popoverHostEl.style.width = `${popW}px`;
+        popoverHostEl.style.height = `${measuredH}px`;
+        popoverHostEl.style.pointerEvents = 'auto';
+        popoverHostEl.style.webkitAppRegion = 'no-drag';
+        popoverHostEl.style.appRegion = 'no-drag';
       }
     } catch { }
   }
@@ -3186,6 +3392,9 @@ ${sharedTierBadgeCss}
       closeAnimTimer = null;
     }
     const avatarOpensMenu = shouldAvatarOpenMenu();
+    menuAnchorOverride = (anchorOverride && typeof anchorOverride.getBoundingClientRect === 'function')
+      ? anchorOverride
+      : null;
     menuOpener = openerOverride
       || anchorOverride
       || shadowRoot.activeElement
@@ -3220,38 +3429,7 @@ ${sharedTierBadgeCss}
     if (pop) {
       pop.classList.remove('is-closing');
       pop.hidden = false;
-      if (anchorOverride && typeof anchorOverride.getBoundingClientRect === 'function') {
-        try {
-          const r = anchorOverride.getBoundingClientRect();
-          const vw = window.innerWidth || 1280;
-          const vh = window.innerHeight || 800;
-          const popW = Math.max(220, pop.offsetWidth || 244);
-          const left = Math.max(8, Math.min(vw - popW - 8, Math.round(r.left)));
-          const pRect = pop.getBoundingClientRect?.();
-          const pw = Math.max(popW, Math.round(pRect?.width || popW));
-          const ph = Math.max(120, Math.round(pRect?.height || pop.offsetHeight || 180));
-          let bottom = Math.max(8, Math.round(vh - r.top + 8));
-          if (vh - bottom - ph < 8) {
-            bottom = Math.max(8, Math.min(bottom, vh - ph - 8));
-          }
-          pop.style.left = `${left}px`;
-          pop.style.bottom = `${bottom}px`;
-          pop.style.top = 'auto';
-          if (popoverHostEl) {
-            popoverHostEl.style.left = `${left}px`;
-            popoverHostEl.style.top = `${Math.max(8, vh - bottom - ph)}px`;
-            popoverHostEl.style.bottom = 'auto';
-            popoverHostEl.style.right = 'auto';
-            popoverHostEl.style.width = `${pw}px`;
-            popoverHostEl.style.height = `${ph}px`;
-            popoverHostEl.style.pointerEvents = 'auto';
-            popoverHostEl.style.webkitAppRegion = 'no-drag';
-            popoverHostEl.style.appRegion = 'no-drag';
-          }
-        } catch { positionPopover(); }
-      } else {
-        positionPopover();
-      }
+      positionPopover(menuAnchorOverride);
       void pop.offsetWidth;
       pop.classList.add('is-open');
     }
@@ -3273,6 +3451,7 @@ ${sharedTierBadgeCss}
       closeAnimTimer = null;
     }
     menuOpen = false;
+    menuAnchorOverride = null;
     pillReady = false;
     activeHoverEl = null;
     const anchor = shadowRoot.getElementById('ag-sa-anchor');
@@ -3371,8 +3550,10 @@ ${sharedTierBadgeCss}
           if (expandedAttr === 'false') return true;
           if (expandedAttr === 'true') return detectCompactMode();
         }
+        const ownSheet = hostEl.closest?.('.agy-sheet') || null;
+        if (ownSheet && ownSheet.getAttribute?.('data-sidebar-closed') === 'true') return true;
         const closedSheet = doc.querySelector?.('.agy-sheet[data-sidebar-closed="true"], [data-sidebar-closed="true"]');
-        if (closedSheet) return true;
+        if (closedSheet && !isToggleInRightOrAuxPanel(closedSheet)) return true;
       }
       const splitRoot = hostEl.closest?.('[data-testid="sidebar-split"]');
       const splitFirst = splitRoot?.children?.[0] || null;
@@ -3488,17 +3669,20 @@ ${sharedTierBadgeCss}
     try {
       const r = ringBtn.getBoundingClientRect?.();
       if (!r || (r.width <= 0 && r.height <= 0)) return;
-      const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
-      const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
-      const tipW = tip.offsetWidth || 136;
-      const tipH = tip.offsetHeight || 28;
+      const bounds = resolveFloatingViewportBounds(ringBtn);
+      const tipW = Math.min(bounds.maxX - bounds.minX, tip.offsetWidth || 136);
+      const tipH = Math.min(bounds.maxY - bounds.minY, tip.offsetHeight || 28);
       let left = Math.round(r.right + 10);
       let top = Math.round(r.top + r.height / 2 - tipH / 2);
-      if (left + tipW > vw - 8) {
-        left = Math.max(8, Math.round(r.left - tipW - 10));
+      if (left + tipW > bounds.maxX) {
+        left = Math.max(bounds.minX, Math.round(r.left - tipW - 10));
       }
-      if (top < 8) top = 8;
-      if (top + tipH > vh - 8) top = Math.max(8, vh - tipH - 8);
+      if (left + tipW > bounds.maxX) {
+        left = Math.max(bounds.minX, bounds.maxX - tipW);
+      }
+      if (left < bounds.minX) left = bounds.minX;
+      if (top < bounds.minY) top = bounds.minY;
+      if (top + tipH > bounds.maxY) top = Math.max(bounds.minY, bounds.maxY - tipH);
       tip.style.left = `${left}px`;
       tip.style.top = `${top}px`;
     } catch { }
@@ -3553,9 +3737,14 @@ ${sharedTierBadgeCss}
       isFallbackPool: false,
       reset5h: '',
       resetWeekly: '',
-      credits: null
+      credits: null,
+      quotaSource: 'none',
+      isStale: false,
+      isMismatch: false
     };
+    const cardEl = getQuotaEl('ag-sa-quota-card');
     const titleEl = getQuotaEl('ag-sa-quota-card-title');
+    const statusEl = getQuotaEl('ag-sa-quota-card-status');
     const subEl = getQuotaEl('ag-sa-quota-card-sub');
     const lbl5h = getQuotaEl('ag-sa-quota-lbl-5h');
     const reset5h = getQuotaEl('ag-sa-quota-reset-5h');
@@ -3569,10 +3758,48 @@ ${sharedTierBadgeCss}
     const manageLbl = getQuotaEl('ag-sa-quota-manage-lbl');
 
     const planTitle = lastPlanInfo?.fullText || lastPlanInfo?.text || s.unknown;
+    if (cardEl) {
+      setAttrIfChanged(cardEl, 'data-quota-source', String(dq.quotaSource || 'none'));
+      setAttrIfChanged(cardEl, 'data-stale', dq.isStale ? 'true' : 'false');
+      setAttrIfChanged(cardEl, 'data-mismatch', dq.isMismatch ? 'true' : 'false');
+    }
     if (titleEl) {
       const nextTitle = `${s.sourcePrefix}${planTitle}`;
       setTextIfChanged(titleEl, nextTitle);
       setTitleIfChanged(titleEl, nextTitle);
+    }
+    if (statusEl) {
+      let badgeText = '';
+      let badgeTone = '';
+      let badgeStatus = '';
+      if (dq.isMismatch) {
+        badgeText = s.mismatchBadge;
+        badgeTone = 'danger';
+        badgeStatus = 'mismatch';
+      } else if (dq.isStale || (dq.quotaSource && dq.quotaSource !== 'live' && dq.quotaSource !== 'none')) {
+        if (dq.quotaSource === 'snapshot') {
+          badgeText = s.cachedBadge;
+          badgeTone = 'warn';
+          badgeStatus = 'cached';
+        } else {
+          badgeText = s.staleBadge;
+          badgeTone = 'warn';
+          badgeStatus = 'stale';
+        }
+      }
+      if (badgeText) {
+        setTextIfChanged(statusEl, badgeText);
+        setTitleIfChanged(statusEl, badgeText);
+        setAttrIfChanged(statusEl, 'data-tone', badgeTone);
+        setAttrIfChanged(statusEl, 'data-status', badgeStatus);
+        if (statusEl.hidden) statusEl.hidden = false;
+      } else {
+        setTextIfChanged(statusEl, '');
+        setTitleIfChanged(statusEl, '');
+        removeAttrIfPresent(statusEl, 'data-tone');
+        removeAttrIfPresent(statusEl, 'data-status');
+        if (!statusEl.hidden) statusEl.hidden = true;
+      }
     }
     if (subEl) {
       if (dq.isFallbackPool && dq.poolTitle) {
@@ -3662,27 +3889,30 @@ ${sharedTierBadgeCss}
     try {
       const r = ringBtn.getBoundingClientRect?.();
       const hostR = hostEl?.getBoundingClientRect?.();
-      const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
-      const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
-      const cardW = Math.min(248, Math.max(210, vw - 16));
+      const bounds = resolveFloatingViewportBounds(ringBtn);
+      const availW = Math.max(120, bounds.maxX - bounds.minX);
+      const availH = Math.max(100, bounds.maxY - bounds.minY);
+      const cardW = Math.min(248, availW);
       card.style.width = `${cardW}px`;
-      const cardH = card.offsetHeight > 0 ? card.offsetHeight : 186;
+      card.style.maxHeight = `${availH}px`;
+      const rawCardH = card.offsetHeight > 0 ? card.offsetHeight : (Number(card.getBoundingClientRect?.()?.height) || 186);
+      const cardH = Math.min(availH, rawCardH);
 
       let left;
       let bottom;
       if (compactMode) {
         left = r && r.width > 0 ? Math.round(r.right + 10) : 56;
-        bottom = r && r.height > 0 ? Math.max(8, Math.round(vh - r.bottom)) : 12;
+        bottom = r && r.height > 0 ? Math.round(bounds.vh - r.bottom) : 12;
       } else {
-        const anchorLeft = hostR && hostR.width > 0 ? Math.round(hostR.left) : (r ? Math.round(r.left) : 8);
+        const anchorLeft = hostR && hostR.width > 0 ? Math.round(hostR.left) : (r ? Math.round(r.left) : bounds.minX);
         left = anchorLeft;
-        bottom = r && r.height > 0 ? Math.max(8, Math.round(vh - r.top + 8)) : 56;
+        bottom = r && r.height > 0 ? Math.round(bounds.vh - r.top + 8) : 56;
       }
-      if (left + cardW > vw - 8) left = Math.max(8, vw - cardW - 8);
-      if (left < 8) left = 8;
-      if (vh - bottom - cardH < 8) {
-        bottom = Math.max(8, Math.min(bottom, vh - cardH - 8));
-      }
+      if (left + cardW > bounds.maxX) left = Math.max(bounds.minX, bounds.maxX - cardW);
+      if (left < bounds.minX) left = bounds.minX;
+      const minBottom = Math.max(8, bounds.vh - bounds.maxY);
+      const maxBottom = Math.max(minBottom, bounds.vh - bounds.minY - cardH);
+      bottom = Math.max(minBottom, Math.min(maxBottom, bottom));
       card.style.left = `${left}px`;
       card.style.bottom = `${bottom}px`;
       card.style.top = 'auto';
@@ -4002,7 +4232,7 @@ ${sharedTierBadgeCss}
       hasFeedbackAction: Boolean(lastActionFeedbackAction),
       lang: t('sidebarAccount.quickSwitch'),
       uiLang: lastLang,
-      activeUsageUsd: activeUsage ? [Number(activeUsage.rolling7dApiCostUsd || 0).toFixed(2), Number(activeUsage.totalApiCostUsd || 0).toFixed(2)] : null,
+      activeUsageUsd: activeUsage ? [Number(activeUsage.rolling7dApiCostUsd || 0).toFixed(2), Number(activeUsage.totalApiCostUsd || 0).toFixed(2), Boolean(activeUsage.partialHistory), String(activeUsage.coldArchiveError || '')] : null,
       planBadge: [planInfo.text, planInfo.visualTier, planInfo.specKey, Boolean(planInfo.isPaid), matPrefs.platinumPreset, matPrefs.goldPreset],
       dualQuota: [
         dualQuota.hasAny,
@@ -4013,7 +4243,10 @@ ${sharedTierBadgeCss}
         dualQuota.isFallbackPool,
         dualQuota.reset5h,
         dualQuota.resetWeekly,
-        dualQuota.credits ? `${dualQuota.credits.remaining}:${dualQuota.credits.unit}` : ''
+        dualQuota.credits ? `${dualQuota.credits.remaining}:${dualQuota.credits.unit}` : '',
+        dualQuota.quotaSource || 'none',
+        Boolean(dualQuota.isStale),
+        Boolean(dualQuota.isMismatch)
       ],
       active: activeAcc ? [activeAcc.accountId || activeAcc.email, activeAcc.name, activeAcc.email, activeAcc.maskedEmail, activeAcc.planLabel || activeAcc.tierName, activeAcc.profilePictureUrl ? activeAcc.profilePictureUrl.slice(0, 48) : '', activeAcc.suspended, activeAcc.authInvalid] : null,
       list: accounts.map((a) => [a.accountId || a.email, a.isActive, Boolean(a.pendingRestartTarget), a.name, a.email, a.maskedEmail, a.planLabel || a.tierName, a.profilePictureUrl ? a.profilePictureUrl.slice(0, 48) : '', a.suspended, a.authInvalid, a.lastQuotaUpdatedAtMs, resolveCompactQuotaHint(a).text])
@@ -4222,6 +4455,15 @@ ${sharedTierBadgeCss}
     const actAdd = getPopEl('ag-sa-act-add');
     if (actAdd && actAdd.disabled !== busy) actAdd.disabled = busy;
     const popApiValEl = getPopEl('ag-sa-pop-api-val');
+    const popPartialWarnEl = getPopEl('ag-sa-pop-partial-warn');
+    const activePartialHistory = Boolean(activeAcc && activeUsage?.partialHistory);
+    const activeColdErr = activePartialHistory ? String(activeUsage?.coldArchiveError || '') : '';
+    const popPartialWarnText = activePartialHistory
+      ? t('accountsPage.partialHistoryWarning', { file: 'pricing_ledger_v1.cold-archive.sqlite' })
+      : '';
+    const popPartialWarnTip = (activePartialHistory && activeColdErr)
+      ? t('accountsPage.partialHistoryTooltip', { file: 'pricing_ledger_v1.cold-archive.sqlite', error: activeColdErr })
+      : popPartialWarnText;
     if (popApiValEl) {
       const d7 = Number(activeUsage?.rolling7dApiCostUsd || 0);
       const tot = Number(activeUsage?.totalApiCostUsd || 0);
@@ -4229,13 +4471,24 @@ ${sharedTierBadgeCss}
       const saveUsd = Number(activeUsage?.cacheSavingsUsd || 0);
       if (activeAcc && (d7 > 0 || tot > 0)) {
         const fmtUsd = (v) => (v >= 100 ? `$${Math.round(v)}` : `$${v.toFixed(1).replace(/\.0$/, '')}`);
-        popApiValEl.textContent = `7D ≈${fmtUsd(d7)} · ${fmtUsd(tot)}`;
-        popApiValEl.title = `Cycle ≈${fmtUsd(cyc)} · 7D ≈${fmtUsd(d7)} · Total ≈${fmtUsd(tot)}${saveUsd > 0.01 ? ` · Cache saved ≈${fmtUsd(saveUsd)}` : ''}`;
+        const partialBadgeTxt = activePartialHistory ? ` · ${t('accountsPage.partialHistoryBadge')}` : '';
+        popApiValEl.textContent = `7D ≈${fmtUsd(d7)} · ${fmtUsd(tot)}${partialBadgeTxt}`;
+        popApiValEl.title = `Cycle ≈${fmtUsd(cyc)} · 7D ≈${fmtUsd(d7)} · Total ≈${fmtUsd(tot)}${saveUsd > 0.01 ? ` · Cache saved ≈${fmtUsd(saveUsd)}` : ''}${popPartialWarnTip ? ` · ${popPartialWarnTip}` : ''}`;
+        popApiValEl.classList?.toggle?.('is-partial-history', activePartialHistory);
+        popApiValEl.setAttribute?.('data-partial-history', activePartialHistory ? 'true' : 'false');
         popApiValEl.hidden = false;
       } else {
         popApiValEl.title = '';
+        popApiValEl.classList?.toggle?.('is-partial-history', false);
+        popApiValEl.setAttribute?.('data-partial-history', 'false');
         popApiValEl.hidden = true;
       }
+    }
+    if (popPartialWarnEl) {
+      popPartialWarnEl.hidden = !activePartialHistory;
+      popPartialWarnEl.textContent = popPartialWarnText;
+      popPartialWarnEl.title = popPartialWarnTip;
+      popPartialWarnEl.setAttribute?.('data-partial-history', activePartialHistory ? 'true' : 'false');
     }
 
     const listEl = getPopEl('ag-sa-list');
@@ -4734,7 +4987,14 @@ ${sharedTierBadgeCss}
       }
     };
 
-    const isWheelDocHidden = () => Boolean(doc && (doc.hidden === true || doc.visibilityState === 'hidden'));
+    const isWheelDocHidden = () => {
+      try {
+        if (doc && (doc.hidden === true || doc.visibilityState === 'hidden')) return true;
+        const winRef = win || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
+        if (winRef && (Number(winRef.screenX) <= -30000 || Number(winRef.screenY) <= -30000)) return true;
+      } catch { }
+      return false;
+    };
 
     const cancelWheelFrames = () => {
       const cafFn = win?.cancelAnimationFrame || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
@@ -5091,6 +5351,7 @@ ${sharedTierBadgeCss}
       }
     });
 
+    const wheelWinRef = win || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
     const onWheelVisibilityChange = () => {
       if (destroyed) return;
       if (isWheelDocHidden()) {
@@ -5099,6 +5360,10 @@ ${sharedTierBadgeCss}
     };
     if (doc && typeof doc.addEventListener === 'function') {
       doc.addEventListener('visibilitychange', onWheelVisibilityChange);
+    }
+    if (wheelWinRef && typeof wheelWinRef.addEventListener === 'function') {
+      wheelWinRef.addEventListener('blur', onWheelVisibilityChange);
+      wheelWinRef.addEventListener('resize', onWheelVisibilityChange);
     }
 
     vpEl?.addEventListener('wheel', (e) => {
@@ -5184,6 +5449,10 @@ ${sharedTierBadgeCss}
         if (doc && typeof doc.removeEventListener === 'function') {
           try { doc.removeEventListener('visibilitychange', onWheelVisibilityChange); } catch { }
         }
+        if (wheelWinRef && typeof wheelWinRef.removeEventListener === 'function') {
+          try { wheelWinRef.removeEventListener('blur', onWheelVisibilityChange); } catch { }
+          try { wheelWinRef.removeEventListener('resize', onWheelVisibilityChange); } catch { }
+        }
         cancelWheelFrames();
       }
     };
@@ -5252,9 +5521,32 @@ ${sharedTierBadgeCss}
     if (!shadowRoot || shadowRoot.__agSaBound) return;
     shadowRoot.__agSaBound = true;
 
+    const isQuotaRingTarget = (ev) => {
+      const ringEl = shadowRoot?.getElementById?.('ag-sa-quota-ring');
+      if (!ringEl) return false;
+      const tNode = ev?.target;
+      if (!tNode) return false;
+      if (tNode === ringEl || ringEl.contains?.(tNode) || tNode.closest?.('#ag-sa-quota-ring')) return true;
+      const path = typeof ev?.composedPath === 'function' ? ev.composedPath() : [];
+      return path.includes(ringEl);
+    };
+
+    hostEl?.addEventListener?.('click', (ev) => {
+      if (quotaCardOpen && !isQuotaRingTarget(ev)) {
+        closeQuotaCard(false);
+      }
+    });
+
+    const anchorEl = shadowRoot.getElementById('ag-sa-anchor');
+    anchorEl?.addEventListener('click', (ev) => {
+      if (isQuotaRingTarget(ev)) return;
+      if (quotaCardOpen) closeQuotaCard(false);
+    });
+
     const avatarBtn = shadowRoot.getElementById('ag-sa-avatar-btn');
     avatarBtn?.addEventListener('click', (ev) => {
       ev?.stopPropagation?.();
+      if (quotaCardOpen) closeQuotaCard(false, true);
       updateCompactAttr();
       if (shouldAvatarOpenMenu()) {
         if (menuOpen) closeMenu(false);
@@ -5266,15 +5558,17 @@ ${sharedTierBadgeCss}
 
     const trig = shadowRoot.getElementById('ag-sa-trigger');
     trig?.addEventListener('click', (ev) => {
-      if (ev?.target?.closest?.('#ag-sa-quota-ring')) return;
+      if (isQuotaRingTarget(ev)) return;
       ev?.stopPropagation?.();
+      if (quotaCardOpen) closeQuotaCard(false, true);
       if (menuOpen) closeMenu(false);
       else openMenu(null, trig);
     });
     trig?.addEventListener('keydown', (ev) => {
-      if (ev?.target?.closest?.('#ag-sa-quota-ring')) return;
+      if (isQuotaRingTarget(ev)) return;
       if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowUp') {
         ev.preventDefault?.();
+        if (quotaCardOpen) closeQuotaCard(false, true);
         if (menuOpen && ev.key === ' ') closeMenu(false);
         else {
           openMenu();
@@ -5718,7 +6012,7 @@ ${sharedTierBadgeCss}
       );
       if (!fastPathHealthy || !existingTargetsConnected) {
         const nextToggle = findPrimaryLeftSidebarToggle(document) || null;
-        const nextSheet = document.querySelector?.('.agy-sheet') || null;
+        const nextSheet = hostEl.closest?.('.agy-sheet') || document.querySelector?.('.agy-sheet') || null;
         const nextPeek = hostEl.closest?.('[data-peek-surface]') || document.querySelector?.('[data-peek-surface]') || null;
         const targetsChanged = nextToggle !== observedSidebarToggleEl
           || nextSheet !== observedSidebarSheetEl
@@ -5783,6 +6077,9 @@ ${sharedTierBadgeCss}
       pendingCompactSync = true;
       return;
     }
+    if ((pendingVisibilitySync || pendingCompactSync) && typeof visibilityChangeHandler === 'function') {
+      visibilityChangeHandler();
+    }
     if (menuOpen) positionPopover();
     if (quotaCardOpen) positionQuotaCard();
     if (hoveredQuotaArc) positionQuotaTooltip();
@@ -5822,19 +6119,26 @@ ${sharedTierBadgeCss}
       };
       outsideClickHandler = (ev) => {
         if (disposed) return;
-        const hostAcctBtn = ev?.target?.closest?.('#host-account-pill, [data-testid="sidebar-account-button"]');
+        const path = typeof ev?.composedPath === 'function' ? ev.composedPath() : [];
+        if (quotaCardOpen) {
+          const ringBtn = shadowRoot?.getElementById?.('ag-sa-quota-ring');
+          const inRing = Boolean(ringBtn && (path.includes(ringBtn) || ev?.target === ringBtn || ringBtn.contains?.(ev?.target)));
+          const inCard = Boolean(quotaPortalHostEl && (path.includes(quotaPortalHostEl) || ev?.target === quotaPortalHostEl || quotaPortalHostEl.contains?.(ev?.target)));
+          if (!inRing && !inCard) closeQuotaCard(false);
+        }
+        const inOwnNodes = Boolean(
+          (hostEl && (path.includes(hostEl) || ev?.target === hostEl || hostEl.contains?.(ev?.target)))
+          || (popoverHostEl && (path.includes(popoverHostEl) || ev?.target === popoverHostEl || popoverHostEl.contains?.(ev?.target)))
+          || (quotaPortalHostEl && (path.includes(quotaPortalHostEl) || ev?.target === quotaPortalHostEl || quotaPortalHostEl.contains?.(ev?.target)))
+        );
+        const hostAcctBtn = !inOwnNodes
+          ? ev?.target?.closest?.('#host-account-pill, [data-testid="sidebar-account-button"]')
+          : null;
         if (hostAcctBtn) {
           ev.stopPropagation?.();
           if (menuOpen) closeMenu(false);
           else openMenu(hostAcctBtn);
           return;
-        }
-        const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
-        if (quotaCardOpen) {
-          const ringBtn = shadowRoot?.getElementById?.('ag-sa-quota-ring');
-          const inRing = Boolean(ringBtn && (path.includes(ringBtn) || ev.target === ringBtn || ringBtn.contains?.(ev.target)));
-          const inCard = Boolean(quotaPortalHostEl && (path.includes(quotaPortalHostEl) || ev.target === quotaPortalHostEl));
-          if (!inRing && !inCard) closeQuotaCard(false);
         }
         if (!menuOpen) return;
         if (pointerDownInsidePopover || Date.now() < suppressOutsideClickUntil || languageWheelCtrl?.isDragging?.()) return;
@@ -5864,6 +6168,9 @@ ${sharedTierBadgeCss}
         }
       };
       document.addEventListener('visibilitychange', visibilityChangeHandler);
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('focus', visibilityChangeHandler);
+      }
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !keydownHandler) {
       keydownHandler = (ev) => {
@@ -6129,8 +6436,13 @@ ${sharedTierBadgeCss}
       try { document.removeEventListener('click', outsideClickHandler, true); } catch { }
       outsideClickHandler = null;
     }
-    if (visibilityChangeHandler && typeof document !== 'undefined') {
-      try { document.removeEventListener('visibilitychange', visibilityChangeHandler); } catch { }
+    if (visibilityChangeHandler) {
+      if (typeof document !== 'undefined') {
+        try { document.removeEventListener('visibilitychange', visibilityChangeHandler); } catch { }
+      }
+      if (typeof window !== 'undefined') {
+        try { window.removeEventListener('focus', visibilityChangeHandler); } catch { }
+      }
       visibilityChangeHandler = null;
     }
     if (keydownHandler && typeof window !== 'undefined') {
@@ -6153,6 +6465,7 @@ ${sharedTierBadgeCss}
     quotaPortalHostEl = null;
     quotaPortalShadowRoot = null;
     origSettingsBtn = null;
+    menuAnchorOverride = null;
     mountedOk = false;
   }
 

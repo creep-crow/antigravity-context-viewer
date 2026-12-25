@@ -2692,31 +2692,6 @@
       return false;
     }
 
-    function onKeyDown(ev) {
-      if (!ev || ev.key !== 'Escape' || ev.isComposing || ev.keyCode === 229) return;
-      if (state.disposed) return;
-      if (!isHostConnected()) { destroy(); return; }
-      if (state.exportMenuOpen) {
-        ev.preventDefault?.();
-        ev.stopPropagation?.();
-        ev.stopImmediatePropagation?.();
-        setExportMenuOpen(false);
-        exportBtn.focus?.({ preventScroll: true });
-        return;
-      }
-      if (!state.expandedCallId) return;
-      const canHandleEscape = isHostActuallyVisible() && (
-        isFocusInsideComponent()
-        || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument())
-      );
-      if (!canHandleEscape) return;
-      ev.preventDefault?.();
-      ev.stopPropagation?.();
-      ev.stopImmediatePropagation?.();
-      toggleExpandedRowInPlace(null);
-    }
-    doc.addEventListener?.('keydown', onKeyDown, true);
-
     function isFocusInsideComponent() {
       const shadowActive = shadow?.activeElement || null;
       if (shadowActive && (shadowActive === rootEl || Boolean(rootEl.contains?.(shadowActive)))) return true;
@@ -2853,6 +2828,7 @@
       }
       try { resizeObserver?.disconnect?.(); } catch { }
       try { doc.removeEventListener?.('keydown', onKeyDown, true); } catch { }
+      try { doc.removeEventListener?.('pointerdown', onDocumentPointerDown, true); } catch { }
       try { scrollWrap.removeEventListener?.('scroll', onTableScroll); } catch { }
       try { sortCtrl?.destroy?.(); } catch { }
       try { rowNodeCache.clear(); } catch { }
@@ -2866,7 +2842,7 @@
         destroy();
         return;
       }
-      if (!state.expandedCallId) return;
+      if (!state.expandedCallId && !state.exportMenuOpen) return;
       const canHandleEscape = isHostActuallyVisible() && (
         isFocusInsideComponent()
         || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument())
@@ -2875,6 +2851,11 @@
       ev.preventDefault?.();
       ev.stopPropagation?.();
       ev.stopImmediatePropagation?.();
+      if (state.exportMenuOpen) {
+        setExportMenuOpen(false);
+        exportBtn.focus?.({ preventScroll: true });
+        return;
+      }
       toggleExpandedRowInPlace(null);
     }
     doc.addEventListener?.('keydown', onKeyDown, true);
@@ -2982,21 +2963,7 @@
         toast: toastState ? { ...toastState } : null,
         perfStats: { ...perfStats }
       }),
-      destroy() {
-        if (state.disposed) return;
-        state.disposed = true;
-        if (toastTimer) {
-          clearTimeout(toastTimer);
-          toastTimer = null;
-        }
-        try { resizeObserver?.disconnect?.(); } catch { }
-        try { doc.removeEventListener?.('keydown', onKeyDown, true); } catch { }
-        try { doc.removeEventListener?.('pointerdown', onDocumentPointerDown, true); } catch { }
-        try { scrollWrap.removeEventListener?.('scroll', onTableScroll); } catch { }
-        try { sortCtrl?.destroy?.(); } catch { }
-        try { rowNodeCache.clear(); } catch { }
-        try { hostEl.remove?.(); } catch { }
-      }
+      destroy
     };
   }
 

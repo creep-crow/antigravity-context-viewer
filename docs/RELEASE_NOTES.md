@@ -1,21 +1,21 @@
-# v1.1.56
+# v1.1.61
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.56_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.56_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.56_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.56.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.61_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.61_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.61_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.61.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **Antigravity 2.43.1 Helium 自动起跑徽章闭环与多池起跑防饿死**. 在核心自动起跑配额池枚举中纳入 `shared_gemini_helium` 以支持配额看板展示 Helium 自动起跑徽章, 在多池评估循环遇到首池超时时回退复用快照并完整透传 `clientModelConfigs` 以避免后续池误入冷却, 同时在按账号查询状态时保留对应账号的 `lastAttempt` 记录.
-- **上下文解锁外部配置自愈与存储回收站崩溃残留防护**. 在二进制已匹配目标状态的幂等解锁分支中同步执行外部 CLI 配置校验与修复并保留 128k 变体上限; 在存储回收站还原时拦截未完成提交的 `staging` 残留事务并为压缩块解压补齐 `maxOutputLength` 上限.
-- **项目记忆尾部自定义 Markdown 无损保留与编辑输入法保护**. 允许项目记忆文件尾部存在用户自定义 Markdown 段落并在增删改查后原样保留, 编辑笔记时同步重算内容哈希并校验敏感凭据, 同时为记忆弹窗补齐输入法组合态 `Escape` 防误退守卫.
-- **右键中枢、动态背景与调色盘 2.43.1 双栏及 120Hz 流式减负**. 将右键菜单预览观察器与调色盘观察器升级为多栏集合缓存, 修复工作区文件树开启单击新标签时普通文件的打开联动与 `openPath` 失败系统回退; 支持动态背景跟随 `2.43.1` 活跃焦点或思考分栏并在长会话中跳过消息列表内部样式计算; 修复社区流 `401` 匿名降级身份残留与图片上传默认分支透传, 继续优化整体流畅性与稳定性.
+- **CLI 多账号 Profile 隔离感知与 SQLite 会话数据库存储保护**. 在 CLI 监控器、启动器与存储体检中纳入 `JETSKI_APP_DATA_DIR` 及 `profiles` 子目录扫描, 采用确定性短哈希防止相似邮箱目录碰撞并补齐 Tail 缓存 Token 累加; 将 `.db` / `.db-wal` / `.db-shm` 纳入受保护会话文件计入体积并为异步 JSON 落盘增加瞬态重命名重试.
+- **Remote Control MCP 2.43.1 Helium 配额闭环与工作区只读边界加固**. 在 Remote Control MCP 账号摘要、瓶颈评估、切号建议与看板中纳入 `shared_gemini_helium` 配额池; 扩充 `meter-workspace-fs` 敏感凭据拦截清单以保护本地运行态会话令牌与 CLI 凭据文件, 并补齐写入重命名重试.
+- **双模共存宿主守卫热刷新与社区增量游标一致性**. 在 `host-guard` 启用、升级刷新与启动自愈入口识别双模共存态以支持守护热重启, 修复 Windows 路径尾部反斜杠参数转义; 在社区广场 `401` 匿名降级时归位缓存指纹并在增量分页出现失败时保留同步游标不漏帖.
+- **2.43.1 双栏导出/分叉隔离、120Hz 事件去重与写缓存账目对齐**. 禁止双栏非聚焦窗格导出借用隔壁窗格标题并保持含 `_new` 草稿槽的分叉双栏结构; 在支持 `PointerEvent` 的环境下移除冗余鼠标双绑事件并为悬浮球、粒子与反馈组件补齐 Windows 离屏最小化冻结及焦点唤醒; 在 Token 环形图、缓存命中率分母、趋势速览条与热力图明细中统一计入 `cacheWriteTokens`, 回填跨会话洞察单日归档会话数, 继续优化整体流畅性与稳定性.
 
 ### 致谢
 
@@ -23,28 +23,86 @@
 
 </details>
 
-<details id="v1156-en">
+<details id="v1161-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.56_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.56_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.56_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.56.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.61_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.61_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.61_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.61.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Antigravity 2.43.1 Helium Auto-Start Badges & Multi-Pool Anti-Starvation**. Included `shared_gemini_helium` in `QUOTA_AUTOSTART_POOLS` so Quota Board rows render Helium auto-start badges, preserved `clientModelConfigs` and unexpired snapshots across subsequent pools when an earlier pool times out, and filtered `audit` history per account scope to retain `lastAttempt`.
-- **Idempotent Context-Unlock Config Healing & Vault Staging Guards**. Synced external CLI context configs during idempotent unlock returns while preserving 128k host `origLimit` values, and blocked unfinalized `staging` transactions in `restoreReclaimedStorage` with bounded `gunzipAsync` `maxOutputLength` caps.
-- **Lossless Project-Memory Trailing Markdown & IME Escape Protection**. Preserved user-authored trailing Markdown sections across Project Memory reads and mutations without triggering false conflict locks, recomputed note IDs with credential checks on edits, and added IME `229` `Escape` guards in memory dialogs.
-- **2.43.1 Split-Pane & 120Hz Relief Across Context Menus, Dynamic Background & Color Picker**. Upgraded multi-pane conversation caches in `context-menu-hub` and `colors` with `blur` drag release, wired single-click aux-tab opening for regular workspace files with OS fallback on `openPath` errors, tracked focused/thinking `2.43.1` split panes in `dynamic-bg` while skipping message-list `getComputedStyle` walks, and cleared stale auth fields on HTTP 401 community fallbacks with explicit `defaultBranch` image uploads and continued performance and stability optimizations.
+- **Isolated CLI Profile Discovery & SQLite Session Storage Protection**. Included `JETSKI_APP_DATA_DIR` and `profiles` directories across CLI monitoring, launching, and storage scans, eliminated email-directory collisions via short hashes, included cache tokens in tail fallbacks, and marked `.db` / `.db-wal` / `.db-shm` files as protected transcript storage with async rename retries.
+- **Remote Control MCP 2.43.1 Helium Advisories & Workspace Read Hardening**. Integrated `shared_gemini_helium` bottleneck tracking and account ranking in Remote Control MCP, and blocked local runtime token files and CLI credential paths during `allowLocalReadOnly` reads in `meter-workspace-fs` with transient rename retries.
+- **Dual-Coexist Host Guard Hot-Refresh & Community Sync Cursor Safety**. Preserved daemon hot-restarts for dual-coexist installs across `host-guard` lifecycle hooks while fixing trailing-backslash quoting on Windows, and re-keyed HTTP 401 anonymous fallback snapshots while holding `lastFullSyncIso` cursors when incremental pages fail.
+- **2.43.1 Split-Pane Export/Branch Isolation, 120Hz Pointer Deduplication & `cacheWriteTokens` Accounting**. Prevented unfocused split-pane exports from borrowing sibling titles, preserved `_new` dual-pane topologies during turn branching, skipped duplicate mouse listeners when `PointerEvent` is available with Windows minimized sleep/focus wakeups, and included `cacheWriteTokens` across ring totals, hit-rate denominators, trend bars, and heatmap popovers while reconciling single-day archived session counts with continued performance and stability optimizations.
 
 ### Credits
 
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.61 - 2026-12-25
+
+### 简体中文
+- 支持 CLI 监控器、启动器与存储体检扫描 `JETSKI_APP_DATA_DIR` 及多账号 `profiles` 目录, 消除相似邮箱目录碰撞并保护 SQLite `.db` 会话文件.
+- 为 Remote Control MCP 补齐 Antigravity 2.43.1 `shared_gemini_helium` 瓶颈告警与推荐排序, 并在 `meter-workspace-fs` 中拦截本地运行态令牌与 CLI 凭据读取.
+- 支持双模共存状态下 `host-guard` 升级热重启并修复 Windows 尾反斜杠引号转义, 保持社区广场 401 降级缓存槽与增量游标一致.
+- 修复 `2.43.1` 双栏非聚焦窗格导出标题串台并保持 `_new` 分叉双栏拓扑, 消除 120Hz Pointer/Mouse 双绑与离屏最小化空跑, 统一环形图、趋势与热力图的 `cacheWriteTokens` 统计并继续优化.
+
+### English
+- Added `JETSKI_APP_DATA_DIR` and `profiles` scanning across CLI monitor/launcher and storage stats, prevented email directory collisions, and protected SQLite `.db` session files.
+- Added Antigravity 2.43.1 `shared_gemini_helium` advisories in Remote Control MCP and blocked runtime token/credential reads in `meter-workspace-fs`.
+- Enabled `host-guard` hot-restarts in dual-coexist mode, fixed Windows trailing-backslash quoting, and stabilized community 401 cache slots and incremental cursors.
+- Isolated `2.43.1` split-pane export titles and `_new` branch topologies, deduplicated 120Hz pointer/mouse listeners with minimized sleep/focus wakeups, and reconciled `cacheWriteTokens` across ring charts, trends, and heatmaps with continued optimizations.
+
+## v1.1.60 - 2026-12-25
+
+### 简体中文
+- 修复 `live-host` 带查询参数的 POST 路由匹配与热缓存失效, 支持 `[::1]` 回环探活接管及 Sidecar 自定义模型 `stateDir` 隔离.
+- 支持 Antigravity 2.43.1 `CORTEX_STEP_TYPE_*` 结构化消息全文检索与 WSL 只读发现, 统一批量管理与检索的默认标签状态目录.
+- 记录任务额度实际命中池 `effectivePoolKey` 防止回退主池并发重复记账, 使 `asar-engine` 显式 `stateDir` 优先于宿主自身路径并隔离异地备份 `.unpacked`.
+- 保持窗口离屏最小化时 `morph-indicator-toolbar` 动画暂停并收敛 `2.43.1` 双栏辅助标签样式作用域, 支持五额度池其余项聚合、套餐折叠浮层关闭与多语言地区名及 Swarm 看板增量缓存并继续优化.
+
+### English
+- Matched query-parameterized `live-host` POST routes via `routePath`, enabled IPv6 `[::1]` loopback health/shutdown probes, and isolated Sidecar custom-model `stateDir`.
+- Indexed Antigravity 2.43.1 `CORTEX_STEP_TYPE_*` structured messages with read-only WSL discovery and unified default tag `stateDir` across batch and search modules.
+- Tracked `effectivePoolKey` in `meter-task-quota` to prevent fallback-pool double billing and honored isolated `options.stateDir` targets in `asar-engine`.
+- Kept minimized `morph-indicator-toolbar` animations paused, scoped `2.43.1` aux-tab styles per `.agy-sheet`, aggregated 5+ quota pools with localized plan region wheels, and cached Swarm JSONL fingerprints with continued optimizations.
+
+## v1.1.59 - 2026-12-25
+
+### 简体中文
+- 支持请求明细账本与套餐用量按筛选条件跨热库与冷归档导出 CSV / JSON, 补齐额度新鲜度与部分归档历史提示、并发额度刷新池、每日/每月 USD 费用预算 Webhook 预警 (含 Slack) 及顶栏提示胶囊隐藏开关 (#549).
+- 为 `cli.js usage` 新增 `--daily`、`--monthly`、`--since`、`--until` 与 CSV 导出能力, 并升级 21 语抗断连 CLI 浏览器看板 (#548), 继续优化.
+
+### English
+- Added filtered CSV and JSON exports for Request Ledger and Usage Billing across hot and cold archives, quota freshness and partial-archive indicators, bounded concurrent account refreshes, daily/monthly USD spend-cap webhook alerts with Slack support, and a dismissible header star pill (#549).
+- Added `--daily`, `--monthly`, `--since`, `--until`, and CSV output to `cli.js usage` alongside a localized 21-language resilient CLI Dashboard (#548), with continued optimizations.
+
+## v1.1.58 - 2026-12-25
+
+### 简体中文
+- 修复单账号连续使用期间 30 分钟同号硬切段与 3 分钟静态心跳超窗导致的 `unattributed` 误判, 并支持窗口内与补齐权威时间记录的幂等自动恢复 (#558).
+- 加固本地 CloudCode 代理环回 Host 与非浏览器来源校验, 异步化会话批量预览并在部分回滚时隔离正常会话, 收敛公共路径、GitHub 请求与单飞缓存模块 (#547).
+- 支持 macOS 签名后生成校验原生产物 SHA-256 清单与发布构建证明 (#546), 修复 HTTP CONNECT 隧道访问 IP 目标的 TLS 证书身份保留并增强测试稳定性 (#550), 继续优化.
+
+### English
+- Prevented 30-minute same-account session splits and stale 3-minute heartbeat attribution drops during continuous single-account usage, with idempotent recovery for window-verified ledger records (#558).
+- Guarded local CloudCode proxy loopback/origin headers, made batch previews asynchronous with scoped partial-delete rescue manifests, and consolidated shared path, GitHub HTTP, and Sidecar single-flight modules (#547).
+- Verified post-signing native SHA-256 manifests with release provenance (#546) and preserved IP-literal TLS identity across HTTP CONNECT tunnels (#550), with continued optimizations.
+
+## v1.1.57 - 2026-12-25
+
+### 简体中文
+- 为 `--disk-only` 改盘注入模式补齐「配置备份与跨设备同步」全部 8 条路由的 Electron Preload 与主进程 IPC 桥接, 消除导出、导入、快照与同步操作报 `LIVE_BRIDGE_UNAVAILABLE` 的问题 (#557), 并继续优化.
+
+### English
+- Bridged all 8 Config Backup & Cross-Device Sync routes over Electron Preload and main-process IPC so export, import, snapshots, and cross-device sync work natively in `--disk-only` ASAR mode without `LIVE_BRIDGE_UNAVAILABLE` errors (#557), with continued optimizations.
 
 ## v1.1.56 - 2026-12-25
 
