@@ -711,6 +711,7 @@ test('2. 真实 Chromium 端到端验收：12 卡多视图切换、WizTree 下�
     if (proc) {
       try { proc.kill(); } catch { }
     }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

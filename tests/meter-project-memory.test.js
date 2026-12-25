@@ -348,7 +348,8 @@ test('plugin live-host /project-memory works with local CDP bridge, blocks remot
   });
   const server = require('node:http').createServer(handler);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(async () => { await new Promise(resolve => server.close(resolve)); });
+  t.after(async () => { try { server.closeAllConnections?.(); } catch { }
+ await new Promise(resolve => server.close(resolve)); });
   const port = server.address().port;
 
   const post = payload => new Promise((resolve, reject) => {
@@ -538,7 +539,8 @@ test('plugin live-host /scan captures local project memory over CDP bridge, skip
   });
   const server = require('node:http').createServer(handler);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(async () => { await new Promise(resolve => server.close(resolve)); });
+  t.after(async () => { try { server.closeAllConnections?.(); } catch { }
+ await new Promise(resolve => server.close(resolve)); });
   const port = server.address().port;
 
   const postScan = payload => new Promise((resolve, reject) => {

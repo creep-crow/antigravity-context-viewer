@@ -1220,6 +1220,7 @@ test('Glisse 原版高通透液态玻璃重构 + 500Hz 闭式弹簧 + 真 SVG �
     if (cdp) cdp.close();
     try { chromeProc.kill(); } catch { }
     await new Promise((r) => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(runTmpDir, { recursive: true, force: true }); } catch { }
   }

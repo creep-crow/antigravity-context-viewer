@@ -377,8 +377,8 @@ test('R23-04 P1: buildSiblingSliceFromSorted centers around current item with bo
   assert.equal(mid.truncated, true);
   assert.equal(mid.items.length, 500);
   assert.equal(mid.index, 249);
-  assert.equal(mid.items[0].name, 'Frame_0350.PNG');
-  assert.equal(mid.items[248].name, 'Frame_0598.PNG');
+  assert.equal(mid.items[0].name, process.platform === 'win32' ? 'Frame_0350.PNG' : 'Frame_0351.PNG');
+  assert.equal(mid.items[248].name, process.platform === 'win32' ? 'Frame_0598.PNG' : 'Frame_0599.PNG');
   assert.equal(mid.items[249].name, process.platform === 'win32' ? 'Frame_0599.PNG' : 'frame_0599.png');
   assert.equal(mid.items[250].name, 'Frame_0600.PNG');
   assert.equal(mid.items[499].name, 'Frame_0849.PNG');

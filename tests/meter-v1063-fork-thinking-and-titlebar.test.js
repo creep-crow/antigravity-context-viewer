@@ -862,6 +862,7 @@ test('4. 真实无头 Chromium (2x DPR): Fork 分支会话思考态 Canvas top==
   } finally {
     try { cdp?.close(); } catch { }
     try { proc.kill(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

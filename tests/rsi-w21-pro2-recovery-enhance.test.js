@@ -699,6 +699,10 @@ test('R21-04-3: 二进制探测缓存键仅在 win32/darwin 转小写，Linux �
   fs.mkdirSync(path.dirname(realBin), { recursive: true });
   fs.writeFileSync(realBin, buildMockEnhancePe64());
   const altCaseBin = path.join(root, 'casecheck', 'LANGUAGE_SERVER.EXE');
+  if (!fs.existsSync(altCaseBin)) {
+    fs.mkdirSync(path.dirname(altCaseBin), { recursive: true });
+    fs.linkSync(realBin, altCaseBin);
+  }
   const backupDir = path.join(root, 'bak');
   const stateDir = path.join(root, 'state');
 

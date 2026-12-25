@@ -388,6 +388,7 @@ async function launchBrowserSession(opts = {}) {
   const cleanup = async () => {
     try { proc.kill(); } catch { }
     await new Promise(r => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };

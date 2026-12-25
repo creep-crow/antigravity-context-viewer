@@ -111,8 +111,8 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
   };
 
   const t0 = 1_700_000_000_000;
-  const cold1 = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 });
-  const cold2 = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 100 });
+  const cold1 = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 });
+  const cold2 = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 + 100 });
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 1);
   assert.equal(cold1.detected, false);
@@ -122,14 +122,14 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
   await new Promise((r) => setImmediate(r));
 
   for (let i = 0; i < 10; i += 1) {
-    const negHit = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 1000 + i * 5000 });
+    const negHit = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 + 1000 + i * 5000 });
     assert.equal(negHit.detected, false);
   }
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 1);
 
-  const staleSnapshot = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 60001 });
-  const staleConcurrent = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 60002 });
+  const staleSnapshot = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 + 60001 });
+  const staleConcurrent = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 + 60002 });
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 2);
   assert.equal(staleSnapshot.detected, false);
@@ -137,16 +137,14 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
 
   const winOut = '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:7897\r\n';
   const macOut = '<dictionary> {\n  HTTPSEnable : 1\n  HTTPSProxy : 127.0.0.1\n  HTTPSPort : 7897\n}\n';
-  pendingCallbacks.shift()(null, process.platform === 'darwin' ? macOut : winOut);
+  pendingCallbacks.shift()(null, winOut);
   await new Promise((r) => setImmediate(r));
 
-  const fresh = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 61000 });
+  const fresh = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 + 61000 });
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 2);
-  if (process.platform === 'win32' || process.platform === 'darwin') {
-    assert.equal(fresh.detected, true);
-    assert.equal(fresh.proxyUrl, 'http://127.0.0.1:7897');
-  }
+  assert.equal(fresh.detected, true);
+  assert.equal(fresh.proxyUrl, 'http://127.0.0.1:7897');
 
   let macAsyncCalls = 0;
   let releaseMac = null;

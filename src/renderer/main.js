@@ -42154,7 +42154,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function setAttrIfChanged(el, name, value) {
-    if (!el) return;
+    if (!el || typeof el.setAttribute !== 'function') return;
     const next = String(value);
     if (el.getAttribute?.(name) !== next) {
       el.setAttribute(name, next);
@@ -42162,7 +42162,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function removeAttrIfPresent(el, name) {
-    if (!el) return;
+    if (!el || typeof el.removeAttribute !== 'function') return;
     const has = typeof el.hasAttribute === 'function'
       ? el.hasAttribute(name)
       : (el.getAttribute?.(name) !== null && el.getAttribute?.(name) !== undefined);

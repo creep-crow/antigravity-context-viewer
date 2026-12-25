@@ -891,6 +891,7 @@ test('P0 安全回归: live-host /code-snippet-open-editor 使用安全闸门且
       try { fs.unlinkSync(json.filePath); } catch { }
     }
   } finally {
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((resolve) => server.close(resolve));
   }
 
@@ -1594,6 +1595,7 @@ test('真实 Chromium E2E: 紧致列表零换行劈裂、原生头部图标水�
     if (cdpProc) {
       try { cdpProc.kill('SIGKILL'); } catch { }
     }
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((resolve) => server.close(resolve));
   }
 });

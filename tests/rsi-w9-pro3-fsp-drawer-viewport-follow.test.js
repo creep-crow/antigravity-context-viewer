@@ -656,6 +656,7 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
   } finally {
     if (cdp) cdp.close();
     try { child.kill('SIGKILL'); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((resolve) => server.close(resolve));
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

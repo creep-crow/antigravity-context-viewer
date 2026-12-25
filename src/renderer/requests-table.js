@@ -2853,6 +2853,7 @@
       }
       try { resizeObserver?.disconnect?.(); } catch { }
       try { doc.removeEventListener?.('keydown', onKeyDown, true); } catch { }
+      try { doc.removeEventListener?.('pointerdown', onDocumentPointerDown, true); } catch { }
       try { scrollWrap.removeEventListener?.('scroll', onTableScroll); } catch { }
       try { sortCtrl?.destroy?.(); } catch { }
       try { rowNodeCache.clear(); } catch { }
@@ -2983,19 +2984,7 @@
         perfStats: { ...perfStats }
       }),
       destroy() {
-        if (state.disposed) return;
-        state.disposed = true;
-        if (toastTimer) {
-          clearTimeout(toastTimer);
-          toastTimer = null;
-        }
-        try { resizeObserver?.disconnect?.(); } catch { }
-        try { doc.removeEventListener?.('keydown', onKeyDown, true); } catch { }
-        try { doc.removeEventListener?.('pointerdown', onDocumentPointerDown, true); } catch { }
-        try { scrollWrap.removeEventListener?.('scroll', onTableScroll); } catch { }
-        try { sortCtrl?.destroy?.(); } catch { }
-        try { rowNodeCache.clear(); } catch { }
-        try { hostEl.remove?.(); } catch { }
+        destroy();
       }
     };
   }

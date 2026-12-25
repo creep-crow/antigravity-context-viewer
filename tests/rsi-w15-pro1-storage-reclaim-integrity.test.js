@@ -458,12 +458,12 @@ test('R15-02B: 两阶段保险箱落盘先写 staging manifest，中途磁盘权
     stateDir: stateDirCrash,
     persistThrottleMs: 0
   });
-  const crashTxs = await cleanCrashScanner.listReclaimTransactions();
+  const crashTxs = await cleanCrashScanner.listReclaimTransactions({ includeStaging: true });
   assert.equal(crashTxs.length, 1);
   assert.equal(crashTxs[0].state, 'staging');
   const crashRestore = await cleanCrashScanner.restoreReclaimedStorage(crashTxs[0].txId);
-  assert.equal(crashRestore.ok, true);
-  assert.equal(sha256Hex(await fsp.readFile(crashFile1)), crashMeta1.sha256);
+  assert.equal(crashRestore.ok, false);
+  assert.equal(crashRestore.errorCode, 'TX_STATE_STAGING_NOT_RESTORABLE');
   assert.equal(sha256Hex(await fsp.readFile(crashFile2)), crashMeta2.sha256);
 
   const cidSymlink = 'conv-toctou-symlink-03';

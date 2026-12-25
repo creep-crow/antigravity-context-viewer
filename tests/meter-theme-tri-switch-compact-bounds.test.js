@@ -316,6 +316,7 @@ test('3. 模拟 256px 左侧栏与 search right=182px 顶栏挂载实测 left=18
     cdp.close();
   } finally {
     try { proc.kill(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     await new Promise((r) => setTimeout(r, 250));
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }

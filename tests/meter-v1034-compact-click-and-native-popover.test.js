@@ -1217,6 +1217,7 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
     if (browser1) await browser1.close();
     if (browser2) await browser2.close();
     if (server) {
+      try { server.closeAllConnections?.(); } catch { }
       await new Promise(resolve => server.close(() => resolve()));
     }
     try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
@@ -1767,6 +1768,7 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
   } finally {
     if (browser) await browser.close();
     if (server) {
+      try { server.closeAllConnections?.(); } catch { }
       await new Promise(resolve => server.close(() => resolve()));
     }
     try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
@@ -2340,6 +2342,7 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
   } finally {
     if (browser) await browser.close();
     if (server) {
+      try { server.closeAllConnections?.(); } catch { }
       await new Promise(resolve => server.close(() => resolve()));
     }
     try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }

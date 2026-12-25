@@ -370,7 +370,7 @@ test('R16-02B: quoteWin32Argv 与 spawnPersistentGuardDaemon 严格遵循 Comman
   const fakeNode = path.join(tmp, 'node.exe');
   fs.writeFileSync(fakeCli, 'process.exit(0);\n', 'utf8');
   fs.writeFileSync(fakeNode, 'fake-node-binary', 'utf8');
-  const rootTargetWithTrailingSlash = path.parse(tmp).root;
+  const rootTargetWithTrailingSlash = process.platform === 'win32' ? path.parse(tmp).root : path.join(tmp, 'winroot\\');
 
   let capturedCmdLine = null;
   const spawnRes = hostGuard.spawnPersistentGuardDaemon({

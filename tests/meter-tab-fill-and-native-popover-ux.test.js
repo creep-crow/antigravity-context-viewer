@@ -1520,7 +1520,8 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
     if (browser) {
       try { await browser.close(); } catch { }
     }
-    try { await new Promise(r => server.close(() => r())); } catch { }
+    try { try { server.closeAllConnections?.(); } catch { }
+ await new Promise(r => server.close(() => r())); } catch { }
     await removeDirWithRetry(tmpDir);
   }
 });

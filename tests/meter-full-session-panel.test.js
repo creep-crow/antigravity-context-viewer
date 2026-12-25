@@ -1160,6 +1160,7 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     if (proc) {
       try { proc.kill(); } catch { }
     }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
@@ -2129,6 +2130,7 @@ test('7. 全场景真实 Chromium: 五档面板宽度定制面板零越界、方
     if (proc) {
       try { proc.kill(); } catch { }
     }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

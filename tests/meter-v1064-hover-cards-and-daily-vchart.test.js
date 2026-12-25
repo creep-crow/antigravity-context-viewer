@@ -1326,6 +1326,7 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
     try { cdp?.close?.(); } catch { }
     try { chromeProc?.kill?.(); } catch { }
     await new Promise(r => setTimeout(r, 250));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

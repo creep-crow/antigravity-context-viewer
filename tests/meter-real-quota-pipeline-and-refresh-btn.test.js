@@ -596,6 +596,7 @@ test('测试 1C & 2B（真实 Chromium 端到端）：仅真实 SQLite 快照区
   } finally {
     try { if (cdp) cdp.close(); } catch { }
     try { chromeProc.kill(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     await new Promise(r => setTimeout(r, 250));
     try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch { }

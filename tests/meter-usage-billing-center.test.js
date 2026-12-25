@@ -575,6 +575,7 @@ test('billing center in host settings and profile, Chrome interactions and pixel
   } finally {
     try { if (cdp) cdp.close(); } catch { }
     try { chromeProc.kill(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     await new Promise(r => setTimeout(r, 300));
     try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch { }

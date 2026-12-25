@@ -320,6 +320,7 @@ async function launchSession(opts = {}) {
     try { cdp?.close(); } catch { }
     try { child.kill('SIGKILL'); } catch { }
     await new Promise(r => setTimeout(r, 120));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };

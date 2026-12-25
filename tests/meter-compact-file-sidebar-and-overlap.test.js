@@ -483,6 +483,7 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
 
   t.after(async () => {
     if (browser) await browser.close();
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise(resolve => server.close(() => resolve()));
     try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
   });

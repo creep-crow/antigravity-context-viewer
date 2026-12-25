@@ -821,9 +821,12 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
   const wrapA = stripEl.querySelector(`[data-ag-aux-tab-id="${openA.tabId}"]`);
   const activateBtnA = wrapA.querySelector('[data-ag-aux-file-tab="true"]');
   const closeBtnA = wrapA.querySelector(`[data-ag-aux-file-close="${openA.tabId}"]`);
+  const wrapB = stripEl.querySelector(`[data-ag-aux-tab-id="${openB.tabId}"]`);
+  const activateBtnB = wrapB.querySelector('[data-ag-aux-file-tab="true"]');
   assert.equal(activateBtnA.tagName, 'BUTTON');
   assert.equal(activateBtnA.type, 'button');
-  assert.equal(activateBtnA.tabIndex, 0);
+  assert.equal(activateBtnA.tabIndex, -1);
+  assert.equal(activateBtnB.tabIndex, 0);
   assert.equal(closeBtnA.tagName, 'BUTTON');
   assert.equal(closeBtnA.type, 'button');
   assert.equal(closeBtnA.tabIndex, 0);

@@ -1932,7 +1932,7 @@ export async function bootNativeSidecarRuntime(options = {}) {
     if (isForceRead) {
       return await loadStatus();
     }
-    const cacheKey = `read:/gemini-reset-status:${stableSerializeReadKey(body)}`;
+    const cacheKey = `read:/gemini-reset-status:${stableSerializeKey(body)}`;
     return await readCache.run(cacheKey, loadStatus, {
       ttlMs: readSingleFlightWindowMs,
       bypassCache: false,

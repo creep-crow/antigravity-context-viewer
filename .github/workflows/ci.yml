@@ -73,6 +73,8 @@ jobs:
         run: npm run build:vscode
 
       - name: Run JS test suite and cleanliness check
+        env:
+          AG_TEST_CONCURRENCY: ${{ runner.os == 'Windows' && '2' || '3' }}
         run: npm test
 
       - name: Run Python attachment scanner tests

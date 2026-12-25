@@ -1330,6 +1330,7 @@ test('真浏览器 E2E：强制 window 捕获级 Tab 填入 + Issue #313 三项�
     assert.deepEqual(cdp.exceptions, [], `测试全程不得出现未捕获页面异常，实测: ${cdp.exceptions.join('; ')}`);
   } finally {
     if (browser) await browser.close();
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((resolve) => server.close(resolve));
     await removeDirWithRetry(tmpDir);
   }

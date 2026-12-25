@@ -6317,13 +6317,18 @@ async function main() {
   } else if (cmd === 'modules') {
     const { loadModulesConfig, detectAndMigrateLegacyConfigs } = require(resolveLibModule('modules-config'));
     const cfg = loadModulesConfig(resolvedStateDir ? { stateDir: resolvedStateDir } : {});
-    const asarPath = findAsarPath(customPath);
+    let asarPath = null;
+    try {
+      asarPath = findAsarPath(customPath);
+    } catch {}
     let asarUtils = '';
     let asarPreload = '';
-    try {
-      asarUtils = asar.extractFile(asarPath, 'dist/utils.js').toString('utf8');
-      asarPreload = asar.extractFile(asarPath, 'dist/preload.js').toString('utf8');
-    } catch {}
+    if (asarPath) {
+      try {
+        asarUtils = asar.extractFile(asarPath, 'dist/utils.js').toString('utf8');
+        asarPreload = asar.extractFile(asarPath, 'dist/preload.js').toString('utf8');
+      } catch {}
+    }
 
     console.log('Antigravity 统一模块状态总览:');
     console.log('1. 上下文与 Token 监控 (Context Viewer):');

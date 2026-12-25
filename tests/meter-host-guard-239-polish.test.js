@@ -237,7 +237,7 @@ test('修复2-官方更新--updated窗口6条件全满足时仅用优雅关闭�
   assert.equal(relaunched.length, 1, '补丁写完后应自动重新打开客户端一次');
   assert.equal(inspectHostRecoveryState({ asarPath: activeAsar, stateDir }).state, 'healthy');
 
-  const targetKey = computeAsarTargetKey(activeAsar);
+  const targetKey = computeAsarTargetKey(activeAsar, 'win32');
   const persisted = hostGuard.readTargetGuardState(stateDir, targetKey);
   assert.ok(Array.isArray(persisted?.autoRestartedVersions) && persisted.autoRestartedVersions.includes('2.39.0'),
     'guard-state.json 必须持久化记录已自动重启过的版本号');

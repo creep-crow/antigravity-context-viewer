@@ -137,7 +137,27 @@ async function runInChromium(html, routes = {}, evalExpr = '') {
       ws.send(JSON.stringify({ id, method, params }));
     });
     await send('Runtime.enable');
-    await new Promise((r) => setTimeout(r, 350));
+    const expectedOrigin = `http://127.0.0.1:${port}`;
+    const readyDeadline = Date.now() + 15000;
+    let pageReady = false;
+    while (Date.now() < readyDeadline) {
+      const checkRes = await send('Runtime.evaluate', {
+        expression: `(() => {
+          try {
+            return document.readyState === 'complete'
+              && window.location.origin === ${JSON.stringify(expectedOrigin)}
+              && Boolean(window.AGDynamicBg && window.AGSidebarStatus && window.AGSidebarQuickPin);
+          } catch { return false; }
+        })()`,
+        returnByValue: true
+      });
+      if (checkRes?.result?.value === true) {
+        pageReady = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    assert.equal(pageReady, true, `Expected page at ${expectedOrigin} to finish loading scripts before evaluation`);
     const evalRes = await send('Runtime.evaluate', {
       expression: evalExpr,
       awaitPromise: true,
@@ -149,9 +169,27 @@ async function runInChromium(html, routes = {}, evalExpr = '') {
     return { skipped: false, value: evalRes?.result?.value };
   } finally {
     try { ws?.close(); } catch { }
-    try { cdpProc?.kill(); } catch { }
+    if (cdpProc && cdpProc.exitCode === null) {
+      try { cdpProc.kill(); } catch { }
+      if (process.platform === 'win32' && cdpProc.pid) {
+        try {
+          require('node:child_process').spawnSync('taskkill', ['/PID', String(cdpProc.pid), '/T', '/F'], {
+            stdio: 'ignore',
+            windowsHide: true,
+            timeout: 5000
+          });
+        } catch { }
+      }
+      await new Promise((resolve) => {
+        const done = () => resolve();
+        const t = setTimeout(done, 1500);
+        t.unref?.();
+        cdpProc.once('exit', () => { clearTimeout(t); done(); });
+      });
+    }
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((r) => server.close(r));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }); } catch { }
   }
 }
 

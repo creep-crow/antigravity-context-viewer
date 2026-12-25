@@ -32,6 +32,7 @@ async function startTcpServer(onSocket) {
     port: server.address().port,
     close: async () => {
       for (const s of sockets) { try { s.destroy(); } catch { } }
+      try { server.closeAllConnections?.(); } catch { }
       await new Promise((resolve) => server.close(resolve));
     }
   };

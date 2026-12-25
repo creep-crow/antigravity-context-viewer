@@ -523,7 +523,7 @@
     const parent = (root && root !== document && root.appendChild) ? root : document.body;
     let tip = (root && root.getElementById ? root.getElementById('fsp-pd-tip') : null)
       || (root && root.querySelector ? root.querySelector('#fsp-pd-tip') : null)
-      || document.getElementById('fsp-pd-tip');
+      || (typeof document.getElementById === 'function' ? document.getElementById('fsp-pd-tip') : null);
     if (!tip && parent) {
       tip = document.createElement('div');
       tip.id = 'fsp-pd-tip';

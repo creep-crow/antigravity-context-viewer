@@ -185,6 +185,7 @@ test('缺陷1 [P0]: live-host HTTP 桥接 7 条路由实测返回 HTTP 200 并�
 
   t.after(async () => {
     revealMod.revealLocalFileInManager = origRevealFn;
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((resolve) => server.close(resolve));
     if (prevAgDir === undefined) delete process.env.AG_DIR;
     else process.env.AG_DIR = prevAgDir;

@@ -422,6 +422,10 @@ const TEST_FILES = [
 ];
 
 const extraArgs = process.argv.slice(2);
+const requestedConcurrency = Number.parseInt(String(process.env.AG_TEST_CONCURRENCY || ''), 10);
+const testConcurrency = Number.isFinite(requestedConcurrency) && requestedConcurrency >= 1 && requestedConcurrency <= 8
+  ? requestedConcurrency
+  : 1;
 const baseTempRoot = path.resolve(os.tmpdir());
 const testTempRoot = fs.mkdtempSync(path.join(baseTempRoot, 'acv-test-run-'));
 
@@ -458,7 +462,7 @@ let result;
 try {
   result = spawnSync(
     process.execPath,
-    ['--test', '--test-concurrency=1', ...TEST_FILES, ...extraArgs],
+    ['--test', `--test-concurrency=${testConcurrency}`, ...TEST_FILES, ...extraArgs],
     {
       cwd: ROOT_DIR,
       stdio: 'inherit',

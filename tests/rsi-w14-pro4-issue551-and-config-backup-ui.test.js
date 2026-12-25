@@ -391,10 +391,11 @@ function createMiniDom(htmlText) {
   return { doc, root, win, dispatchedEvents, getFocused: () => focusedEl };
 }
 
-test('modules-config: 回退版本升级至 1.1.40 且 geminiResetAnnouncementEnabled 默认严格关闭并做布尔校验', () => {
+test('modules-config: 回退版本与 package.json 一致且 geminiResetAnnouncementEnabled 默认严格关闭并做布尔校验', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const src = fs.readFileSync(path.join(ROOT, 'lib', 'modules-config.js'), 'utf8');
-  assert.match(src, /const FALLBACK_PROJECT_VERSION = '1\.1\.40';/);
-  assert.match(src, /const FALLBACK_DISPLAY_VERSION = '1\.1\.40';/);
+  assert.ok(src.includes(`const FALLBACK_PROJECT_VERSION = '${pkg.version}';`), `expected FALLBACK_PROJECT_VERSION = '${pkg.version}'`);
+  assert.ok(src.includes(`const FALLBACK_DISPLAY_VERSION = '${pkg.displayVersion || pkg.version}';`), `expected FALLBACK_DISPLAY_VERSION = '${pkg.displayVersion || pkg.version}'`);
   assert.equal(modulesConfig.DEFAULT_CONFIG.modules.meter.geminiResetAnnouncementEnabled, false);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-w14-pro4-mc-'));

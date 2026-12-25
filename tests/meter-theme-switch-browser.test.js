@@ -406,6 +406,7 @@ async function withBrowser(fn, opts = {}) {
   const cleanup = async () => {
     try { proc.kill(); } catch { }
     await new Promise(r => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };
@@ -853,6 +854,7 @@ test('主题三态开关：6 种客户端×系统组合均与标题栏协调（�
   } finally {
     try { proc.kill(); } catch { }
     await new Promise(r => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
@@ -1004,6 +1006,7 @@ test('7. Issue #179 / v1.1.14+: 紧凑三态主题开关真实尺寸(约62x26px)
   } finally {
     try { proc.kill(); } catch { }
     await new Promise(r => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
@@ -1185,6 +1188,7 @@ test('8. PR #176: 真实鼠标按住第 4 槽子项 120ms 不跳回起点、单�
   } finally {
     try { proc.kill(); } catch { }
     await new Promise(r => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

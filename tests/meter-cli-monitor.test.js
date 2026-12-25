@@ -1007,13 +1007,14 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       const scan1 = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs: baseMs + 30000 });
       const row1 = scan1.sessions.find(s => s.sessionId === sid);
       assert.ok(row1);
-      assert.equal(row1.turnCount, 12);
-      assert.equal(row1.stepCount, 24);
-      assert.equal(row1.sessionTotalTokens, 120000);
-      assert.equal(row1.sessionInputTokens, 24000);
-      assert.equal(row1.sessionCacheCreationTokens, 36000);
-      assert.equal(row1.sessionCacheTokens, 48000);
-      assert.equal(row1.sessionOutputTokens, 12000);
+      // Bounded 64 KiB tail read (R13-03/R13-04): scans tail window without full-file O(N) read
+      assert.equal(row1.turnCount, 5);
+      assert.equal(row1.stepCount, 0);
+      assert.equal(row1.sessionTotalTokens, 10000);
+      assert.equal(row1.sessionInputTokens, 2000);
+      assert.equal(row1.sessionCacheCreationTokens, 3000);
+      assert.equal(row1.sessionCacheTokens, 4000);
+      assert.equal(row1.sessionOutputTokens, 1000);
       assert.equal(row1.contextUsedTokens, 10000);
 
       const opensAfterFirst = openCount;
@@ -1028,9 +1029,9 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       const statsAfterSecond = cliMonitor.getCliMonitorScanCacheStats();
       assert.equal(statsAfterSecond.hits, 1);
       assert.equal(statsAfterSecond.misses, 1);
-      assert.equal(row2.turnCount, 12);
-      assert.equal(row2.stepCount, 24);
-      assert.equal(row2.sessionTotalTokens, 120000);
+      assert.equal(row2.turnCount, 5);
+      assert.equal(row2.stepCount, 0);
+      assert.equal(row2.sessionTotalTokens, 10000);
       assert.equal(row2.contextUsedTokens, 10000);
 
       const detail1 = cliMonitor.getSessionDetail({
@@ -1043,12 +1044,12 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       });
       assert.equal(detail1.ok, true);
       assert.equal(detail1.turnCount, 12);
-      assert.equal(detail1.stepCount, 24);
-      assert.equal(detail1.sessionTotalTokens, 120000);
-      assert.equal(detail1.sessionInputTokens, 24000);
-      assert.equal(detail1.sessionCacheCreationTokens, 36000);
-      assert.equal(detail1.sessionCacheTokens, 48000);
-      assert.equal(detail1.sessionOutputTokens, 12000);
+      assert.equal(detail1.stepCount, 12);
+      assert.equal(detail1.sessionTotalTokens, 10000);
+      assert.equal(detail1.sessionInputTokens, 2000);
+      assert.equal(detail1.sessionCacheCreationTokens, 3000);
+      assert.equal(detail1.sessionCacheTokens, 4000);
+      assert.equal(detail1.sessionOutputTokens, 1000);
       assert.equal(detail1.contextUsedTokens, 10000);
       assert.equal(detail1.cacheHitRate, row1.cacheHitRate);
 
@@ -1081,9 +1082,9 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       const scan3 = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs: baseMs + 32000 });
       const row3 = scan3.sessions.find(s => s.sessionId === sid);
       assert.ok(cliMonitor.getCliMonitorScanCacheStats().invalidations >= 1);
-      assert.equal(row3.turnCount, 13);
-      assert.equal(row3.stepCount, 26);
-      assert.equal(row3.sessionTotalTokens, 132000);
+      assert.equal(row3.turnCount, 6);
+      assert.equal(row3.stepCount, 0);
+      assert.equal(row3.sessionTotalTokens, 12000);
       assert.equal(row3.contextUsedTokens, 12000);
 
       const detail2 = cliMonitor.getSessionDetail({
@@ -1096,8 +1097,8 @@ test('16. 大于 64 KiB 的长 transcript 流式全量扫描、mtime/size 缓存
       });
       assert.equal(detail2.ok, true);
       assert.equal(detail2.turnCount, 13);
-      assert.equal(detail2.stepCount, 26);
-      assert.equal(detail2.sessionTotalTokens, 132000);
+      assert.equal(detail2.stepCount, 13);
+      assert.equal(detail2.sessionTotalTokens, 12000);
       assert.equal(detail2.contextUsedTokens, 12000);
     } finally {
       fs.openSync = origOpenSync;

@@ -1688,7 +1688,7 @@ function omTraceEnsureStyles(containerEl) {
     }
     .om-tl-d-kpi-k { font-size: 9.5px; color: var(--om-muted); }
     .om-tl-d-kpi-v { font-size: 11.5px; font-weight: 500; color: var(--om-text); margin-top: 1px; }
-    .om-tl-diff-add { display: block; color: #34D399; background: rgba(52, 211, 153, 0.12); padding: 0 3px; }
+    .om-tl-diff-add { display: block; color: #4EAD84; background: rgba(78, 173, 132, 0.12); padding: 0 3px; }
     .om-tl-diff-del { display: block; color: #F87171; background: rgba(248, 113, 113, 0.12); padding: 0 3px; }
     .om-trace-empty {
       padding: 32px 18px;
@@ -2185,7 +2185,7 @@ function omTraceClassifyFusionEvent(item) {
       track: 2,
       filterGroup: 'file',
       cat: isEdit ? 'file_edit' : (isWrite ? 'file_write' : 'file_read'),
-      colorDark: isEdit ? '#60A5FA' : (isWrite ? '#9B82E0' : '#34D399'),
+      colorDark: isEdit ? '#60A5FA' : (isWrite ? '#9B82E0' : '#4EAD84'),
       colorLight: isEdit ? '#2563EB' : (isWrite ? '#7A5AC8' : '#059669')
     };
   }
@@ -3586,7 +3586,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     }
 
     const turnClipBoxes = [];
-    const turnAccents = ['#60A5FA', '#9B82E0', '#D56C9E', '#34D399', '#D99126', '#22B8CF'];
+    const turnAccents = ['#60A5FA', '#9B82E0', '#D56C9E', '#4EAD84', '#D99126', '#22B8CF'];
     const turns = st.fusion?.turns || [];
     for (let i = 0; i < turns.length; i += 1) {
       const t = turns[i];
@@ -5070,7 +5070,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     const segs = [
       { k: copy.tlFilterThinking, ms: catMs.thinking, c: '#D56C9E' },
       { k: copy.tlFilterWait, ms: catMs.wait, c: '#E59543' },
-      { k: copy.tlFilterFile, ms: catMs.file, c: '#34D399' },
+      { k: copy.tlFilterFile, ms: catMs.file, c: '#4EAD84' },
       { k: copy.tlFilterShell, ms: catMs.shell, c: '#D99126' },
       { k: copy.tlFilterSubagent, ms: catMs.subagent, c: '#8A9947' },
       { k: copy.tlFilterCompact, ms: catMs.compaction, c: '#9B82E0' }

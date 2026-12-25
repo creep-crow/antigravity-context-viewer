@@ -737,6 +737,7 @@ test('R4-07-3: 真实 Chromium 中验证 mdrag/custDrag 指针捕获、buttons==
     try { cdp?.close(); } catch { }
     try { proc?.kill('SIGKILL'); } catch { }
     await new Promise((r) => setTimeout(r, 120));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

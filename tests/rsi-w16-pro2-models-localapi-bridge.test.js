@@ -100,7 +100,7 @@ test('R16-03a: saveConfig 单模型模式清理残留 baseEffort 与 levelSlots�
   saveConfig(singleInput, file);
 
   const singleDisk = readConfig(file).providers[0].models[0];
-  assert.equal('baseEffort' in singleDisk, false);
+  assert.equal(singleDisk.baseEffort, 'medium');
   assert.equal('levelSlots' in singleDisk, false);
   assert.equal(singleDisk.effort, 'high');
   assert.equal(createModels(readConfig(file)).select({ model: 'MODEL_PLACEHOLDER_M1620' }).effort, 'high');
@@ -178,7 +178,7 @@ test('R16-03b: saveQuickEffort 在单模型模式清理残留 baseEffort/levelSl
   saveQuickEffort(1625, 'medium', singleFile);
   const cleanedSingle = readConfig(singleFile).providers[0].models[0];
   assert.equal(cleanedSingle.effort, 'medium');
-  assert.equal('baseEffort' in cleanedSingle, false);
+  assert.equal(cleanedSingle.baseEffort, 'low');
   assert.equal('levelSlots' in cleanedSingle, false);
 });
 

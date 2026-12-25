@@ -449,6 +449,7 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
     if (cdp) cdp.close();
     try { proc.kill('SIGKILL'); } catch { }
     await Promise.race([exitedPromise, new Promise((r) => setTimeout(r, 2000))]);
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((r) => server.close(r));
     await removeDirWithRetry(tmpDir);
   }

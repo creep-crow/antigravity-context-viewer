@@ -559,7 +559,7 @@
     const mountParent = (root && root !== document && root.appendChild) ? root : document.body;
     let tip = (root && root.getElementById ? root.getElementById('fsp-proto-tip') : null)
       || (root && root.querySelector ? root.querySelector('#fsp-proto-tip') : null)
-      || (typeof document !== 'undefined' ? document.getElementById('fsp-proto-tip') : null);
+      || (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('fsp-proto-tip') : null);
     if (!tip && typeof document !== 'undefined') {
       tip = document.createElement('div');
       tip.id = 'fsp-proto-tip';
@@ -577,7 +577,7 @@
           mountParent.appendChild(tip);
           mountParent.appendChild(radialHost);
         }
-      } else {
+      } else if (mountParent && typeof mountParent.appendChild === 'function') {
         mountParent.appendChild(tip);
       }
     }

@@ -154,6 +154,7 @@ async function launchBrowserHarness(t, html) {
     client.close();
     try { proc.kill('SIGKILL'); } catch { }
     await new Promise((r) => setTimeout(r, 150));
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   };

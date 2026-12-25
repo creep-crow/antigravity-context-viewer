@@ -1023,7 +1023,8 @@ test('R4-10-3: media-lightbox 触控板双指捏合平滑缩放、光标锚点�
     assert.ok(Number(clampedMatch[1]) <= 300.5);
     assert.ok(Number(clampedMatch[2]) <= 200.5);
 
-    stage.onpointerup();
+    if (typeof stage.onpointerup === 'function') stage.onpointerup();
+    else stage.dispatch('pointerup');
     assert.equal(img.style.cursor, 'grab');
     assert.equal(stage.style.cursor, '');
 

@@ -1109,6 +1109,7 @@ test('2. 真实 Chromium: reqpulse 抗离群像素高度、KPI 零雾气、12 �
     if (proc) {
       try { proc.kill(); } catch { }
     }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }

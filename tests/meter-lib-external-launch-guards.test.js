@@ -437,7 +437,7 @@ test('meter-cli-ui / meter-cli-launcher / ide-bridge / live-host / meter-main: H
     spawn: makeAsyncSpawnMock(uiMockCalls)
   }), true);
   assert.equal(uiMockCalls.length, 1);
-  assert.equal(uiMockCalls[0].cmd, 'cmd.exe');
+  assert.equal(uiMockCalls[0].cmd, 'rundll32.exe');
 
   const { launchCliSession } = require('../lib/meter-cli-launcher');
   const macBlocked = await launchCliSession({

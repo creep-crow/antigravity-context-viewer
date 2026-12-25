@@ -86,6 +86,7 @@ async function launchBrowserPage(html, { width = 1280, height = 840, deviceScale
       async close() {
         try { cdp?.close(); } catch { }
         try { chromeProc.kill(); } catch { }
+        try { server.closeAllConnections?.(); } catch { }
         try { server.close(); } catch { }
         await new Promise((r) => setTimeout(r, 150));
         try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
@@ -94,6 +95,7 @@ async function launchBrowserPage(html, { width = 1280, height = 840, deviceScale
   } catch (err) {
     try { cdp?.close(); } catch { }
     try { chromeProc.kill(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
     throw err;

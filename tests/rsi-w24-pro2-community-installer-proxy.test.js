@@ -352,6 +352,7 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
     pluginDir,
     homeDir,
     stateDir,
+    platform: 'win32',
     version: pkgVersion,
     configureLauncher: false,
     skipLegacyFolderMigration: true,

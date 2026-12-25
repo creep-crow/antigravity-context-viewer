@@ -632,6 +632,7 @@ test('2. 真实无头 Chromium (2x DPR): 常规深色非思考态精简模式零
       assert.equal(afterDispose.remainStyle, false, '卸载后必须移除工作区样式表');
     });
   } finally {
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
   }
 });
@@ -706,6 +707,7 @@ test('3. 真实无头 Chromium (2x DPR): 浅色常规态 / Nord 自定义主题 
       }
     });
   } finally {
+    try { server.closeAllConnections?.(); } catch { }
     try { server.close(); } catch { }
   }
 });

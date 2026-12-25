@@ -17299,7 +17299,7 @@
     const mountParent = (root && root !== document && root.appendChild) ? root : document.body;
     let tip = (root && root.getElementById ? root.getElementById('fsp-proto-tip') : null)
       || (root && root.querySelector ? root.querySelector('#fsp-proto-tip') : null)
-      || (typeof document !== 'undefined' ? document.getElementById('fsp-proto-tip') : null);
+      || (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('fsp-proto-tip') : null);
     if (!tip && typeof document !== 'undefined') {
       tip = document.createElement('div');
       tip.id = 'fsp-proto-tip';
@@ -17317,7 +17317,7 @@
           mountParent.appendChild(tip);
           mountParent.appendChild(radialHost);
         }
-      } else {
+      } else if (mountParent && typeof mountParent.appendChild === 'function') {
         mountParent.appendChild(tip);
       }
     }
@@ -30077,6 +30077,7 @@
     }
 
     function drawTicksCanvas(cv, t) {
+      if (!cv) return;
       const W = Math.round(cv.clientWidth || 600), H = Math.round(cv.clientHeight || 120);
       if (W <= 2 || H <= 2) return;
       const dpr = Math.max(1, window.devicePixelRatio || 1);
@@ -31654,7 +31655,7 @@
     const parent = (root && root !== document && root.appendChild) ? root : document.body;
     let tip = (root && root.getElementById ? root.getElementById('fsp-pd-tip') : null)
       || (root && root.querySelector ? root.querySelector('#fsp-pd-tip') : null)
-      || document.getElementById('fsp-pd-tip');
+      || (typeof document.getElementById === 'function' ? document.getElementById('fsp-pd-tip') : null);
     if (!tip && parent) {
       tip = document.createElement('div');
       tip.id = 'fsp-pd-tip';

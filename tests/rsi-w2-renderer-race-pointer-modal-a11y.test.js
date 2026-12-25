@@ -311,6 +311,7 @@ async function withChromiumHarness(fn) {
   } finally {
     try { cdp?.close(); } catch { }
     try { proc?.kill(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
     await new Promise((r) => server.close(r));
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
