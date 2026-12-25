@@ -36,7 +36,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 function makeTmpDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
   });
   return dir;
 }
@@ -58,7 +60,14 @@ function userStep(stepIndex, content, createdAt) {
 }
 
 function assistantStep(stepIndex, content, createdAt, extra = {}) {
-  return { type: 'PLANNER_RESPONSE', step_index: stepIndex, created_at: createdAt, content, model: 'test-model', ...extra };
+  return {
+    type: 'PLANNER_RESPONSE',
+    step_index: stepIndex,
+    created_at: createdAt,
+    content,
+    model: 'test-model',
+    ...extra
+  };
 }
 
 function createMemoryStorage() {
@@ -81,9 +90,11 @@ function createMemoryStorage() {
 
 function createFakeDom() {
   function parseAttrSelector(selector) {
-    const m = String(selector).match(/^\[([A-Za-z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]$/);
+    const m = String(selector).match(
+      /^\[([A-Za-z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]$/
+    );
     if (!m) return null;
-    return { name: m[1], value: m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]) };
+    return { name: m[1], value: m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] };
   }
 
   function matchesSimple(el, selector) {
@@ -91,7 +102,9 @@ function createFakeDom() {
     if (!sel) return false;
     if (sel.startsWith('#')) return el.id === sel.slice(1);
     if (sel.startsWith('.')) {
-      const classes = String(el.className || '').split(/\s+/).filter(Boolean);
+      const classes = String(el.className || '')
+        .split(/\s+/)
+        .filter(Boolean);
       return classes.includes(sel.slice(1));
     }
     if (sel.startsWith('[')) {
@@ -219,8 +232,14 @@ function createFakeDom() {
     dispatchEvent(event) {
       const evt = event || {};
       evt.target = evt.target || this;
-      if (typeof evt.preventDefault !== 'function') evt.preventDefault = () => { evt.defaultPrevented = true; };
-      if (typeof evt.stopPropagation !== 'function') evt.stopPropagation = () => { evt.propagationStopped = true; };
+      if (typeof evt.preventDefault !== 'function')
+        evt.preventDefault = () => {
+          evt.defaultPrevented = true;
+        };
+      if (typeof evt.stopPropagation !== 'function')
+        evt.stopPropagation = () => {
+          evt.propagationStopped = true;
+        };
       let cur = this;
       while (cur) {
         const fns = cur.listeners.get(evt.type) || [];
@@ -240,7 +259,10 @@ function createFakeDom() {
     }
 
     matches(selector) {
-      const parts = String(selector).split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((part) => matchesSimple(this, part));
     }
 
@@ -254,7 +276,10 @@ function createFakeDom() {
     }
 
     querySelectorAll(selector) {
-      const parts = String(selector).split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const out = [];
       const walk = (node) => {
         for (const ch of node.children) {
@@ -309,8 +334,14 @@ function createFakeDom() {
     },
     dispatchKeyDown(event) {
       const evt = { type: 'keydown', ...event };
-      if (typeof evt.preventDefault !== 'function') evt.preventDefault = () => { evt.defaultPrevented = true; };
-      if (typeof evt.stopPropagation !== 'function') evt.stopPropagation = () => { evt.propagationStopped = true; };
+      if (typeof evt.preventDefault !== 'function')
+        evt.preventDefault = () => {
+          evt.defaultPrevented = true;
+        };
+      if (typeof evt.stopPropagation !== 'function')
+        evt.stopPropagation = () => {
+          evt.propagationStopped = true;
+        };
       const fns = doc.listeners.get('keydown') || [];
       for (const fn of fns.slice()) fn(evt);
       return evt;
@@ -335,8 +366,12 @@ function makeKeyEvent(overrides = {}) {
     metaKey: false,
     defaultPrevented: false,
     propagationStopped: false,
-    preventDefault() { this.defaultPrevented = true; },
-    stopPropagation() { this.propagationStopped = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      this.propagationStopped = true;
+    },
     ...overrides
   };
 }
@@ -347,8 +382,16 @@ test('后端检索：中文句子与罕见词双引擎、英文词元增量索�
   const t2 = '2026-12-23T08:05:00.000Z';
 
   writeTranscript(rootDir, 'cn-session-1', [
-    userStep(0, '<USER_REQUEST>请帮我排查中文分词与罕见词麒麟芯片检索的延迟问题</USER_REQUEST>', t1),
-    assistantStep(1, '排查记录开始：这是一段足够长的上下文用于验证片段截断，已定位到中文二元 bigram 与 rareTokenXYZ 的倒排索引匹配路径，麒麟芯片 命中正常，后续继续观察内存与延迟曲线变化，并且将补充更多关于索引构建与查询性能的背景说明文字。', t2),
+    userStep(
+      0,
+      '<USER_REQUEST>请帮我排查中文分词与罕见词麒麟芯片检索的延迟问题</USER_REQUEST>',
+      t1
+    ),
+    assistantStep(
+      1,
+      '排查记录开始：这是一段足够长的上下文用于验证片段截断，已定位到中文二元 bigram 与 rareTokenXYZ 的倒排索引匹配路径，麒麟芯片 命中正常，后续继续观察内存与延迟曲线变化，并且将补充更多关于索引构建与查询性能的背景说明文字。',
+      t2
+    ),
     userStep(2, '再检查 rareTokenXYZ 与内存占用情况', t2),
     assistantStep(3, 'rareTokenXYZ 仅出现在索引词表末尾，未阻塞主线程。', t2)
   ]);
@@ -365,7 +408,10 @@ test('后端检索：中文句子与罕见词双引擎、英文词元增量索�
     assistantStep(1, '中间插入其他词后二元候选应被精确子串校验拒绝', t2)
   ]);
 
-  const index = createSessionSearchIndex({ appDataDirs: [rootDir], stateDir: path.join(rootDir, 'state') });
+  const index = createSessionSearchIndex({
+    appDataDirs: [rootDir],
+    stateDir: path.join(rootDir, 'state')
+  });
   const summary = await index.indexAll();
   assert.equal(summary.totalJobs, 4);
   assert.equal(summary.full, 4);
@@ -391,21 +437,41 @@ test('后端检索：中文句子与罕见词双引擎、英文词元增量索�
   assert.ok(cnSession.score > 0);
 
   const rareResult = index.searchSessions({ keyword: 'rareTokenXYZ' });
-  assert.deepEqual(rareResult.results.map((r) => r.cascadeId).sort(), ['cn-session-1', 'en-session-2']);
+  assert.deepEqual(rareResult.results.map((r) => r.cascadeId).sort(), [
+    'cn-session-1',
+    'en-session-2'
+  ]);
   const enSession = rareResult.results.find((r) => r.cascadeId === 'en-session-2');
-  const enUserHit = enSession.messageHits.find((item) => item.role === 'user' && item.stepIndex === 0);
+  const enUserHit = enSession.messageHits.find(
+    (item) => item.role === 'user' && item.stepIndex === 0
+  );
   assert.ok(enUserHit);
   assert.ok(enUserHit.snippet.text.includes('rareTokenXYZ'));
-  assert.equal(enUserHit.snippet.text.slice(enUserHit.snippet.highlights[0].start, enUserHit.snippet.highlights[0].end), 'rareTokenXYZ');
+  assert.equal(
+    enUserHit.snippet.text.slice(
+      enUserHit.snippet.highlights[0].start,
+      enUserHit.snippet.highlights[0].end
+    ),
+    'rareTokenXYZ'
+  );
 
   const multiWord = index.searchSessions({ keyword: 'rareTokenXYZ renderer' });
-  assert.deepEqual(multiWord.results.map((r) => r.cascadeId), ['en-session-2']);
+  assert.deepEqual(
+    multiWord.results.map((r) => r.cascadeId),
+    ['en-session-2']
+  );
 
   const phrase = index.searchSessions({ keyword: '"rareTokenXYZ tokenizer"' });
-  assert.deepEqual(phrase.results.map((r) => r.cascadeId), ['en-session-2']);
+  assert.deepEqual(
+    phrase.results.map((r) => r.cascadeId),
+    ['en-session-2']
+  );
 
   const chinesePhrase = index.searchSessions({ keyword: '"索引词表末尾"' });
-  assert.deepEqual(chinesePhrase.results.map((r) => r.cascadeId), ['cn-session-1']);
+  assert.deepEqual(
+    chinesePhrase.results.map((r) => r.cascadeId),
+    ['cn-session-1']
+  );
 
   const titleSearch = index.searchSessions({ keyword: 'tune' });
   assert.ok(titleSearch.results.some((r) => r.cascadeId === 'en-session-2' && r.titleSnippet));
@@ -422,19 +488,30 @@ test('后端纯函数：中文 bigram、英文词元、短语解析、片段合�
   assert.ok(extractWordTokens('RareTokenXYZ 中文 token_name-2').has('token_name'));
   assert.ok(!extractWordTokens('中文').has('中文'));
 
-  const parsed = parseKeywordQuery('alpha "exact phrase" #BugFix #发布 project:ContextViewer 项目：AlphaTool');
+  const parsed = parseKeywordQuery(
+    'alpha "exact phrase" #BugFix #发布 project:ContextViewer 项目：AlphaTool'
+  );
   assert.deepEqual(parsed.phrases, ['exact phrase']);
   assert.deepEqual(parsed.tags.sort(), ['bugfix', '发布'].sort());
   assert.deepEqual(parsed.words, ['alpha']);
   assert.deepEqual(parsed.projectFilters, ['contextviewer', 'alphatool']);
 
-  const normalized = normalizeQuerySpec({ keyword: 'foo #tag1', tags: ['#tag2', 'tag1'], project: 'Alpha', limit: 5, offset: 2, now: 1700000000000 });
+  const normalized = normalizeQuerySpec({
+    keyword: 'foo #tag1',
+    tags: ['#tag2', 'tag1'],
+    project: 'Alpha',
+    limit: 5,
+    offset: 2,
+    now: 1700000000000
+  });
   assert.deepEqual(normalized.tags.sort(), ['tag1', 'tag2'].sort());
   assert.equal(normalized.limit, 5);
   assert.equal(normalized.offset, 2);
   assert.ok(normalized.projectFilters.includes('alpha'));
 
-  const snippet = buildSnippet('前面文字 Alpha 混合 beta 后面文字', ['alpha', 'beta'], { contextRadius: 4 });
+  const snippet = buildSnippet('前面文字 Alpha 混合 beta 后面文字', ['alpha', 'beta'], {
+    contextRadius: 4
+  });
   assert.ok(snippet.text.includes('Alpha'));
   assert.ok(snippet.highlights.length >= 1);
   assert.ok(snippet.highlights.every((h) => h.end > h.start && h.end <= snippet.text.length));
@@ -530,10 +607,26 @@ test('四维组合过滤：#tag + 关键词 + 项目 + 时间范围（今日/近
     appDataDirs: [rootDir],
     stateDir,
     metadata: {
-      'alpha-1': { title: 'Alpha 发布计划', projectName: 'AlphaProject', projectPath: 'D:/work/AlphaProject' },
-      'alpha-2': { title: 'Alpha 复盘', projectName: 'AlphaProject', projectPath: 'D:/work/AlphaProject' },
-      'beta-1': { title: 'Beta 发布计划', projectName: 'BetaProject', projectPath: 'D:/work/BetaProject' },
-      'alpha-3': { title: 'Alpha 今日任务', projectName: 'AlphaProject', projectPath: 'D:/work/AlphaProject' }
+      'alpha-1': {
+        title: 'Alpha 发布计划',
+        projectName: 'AlphaProject',
+        projectPath: 'D:/work/AlphaProject'
+      },
+      'alpha-2': {
+        title: 'Alpha 复盘',
+        projectName: 'AlphaProject',
+        projectPath: 'D:/work/AlphaProject'
+      },
+      'beta-1': {
+        title: 'Beta 发布计划',
+        projectName: 'BetaProject',
+        projectPath: 'D:/work/BetaProject'
+      },
+      'alpha-3': {
+        title: 'Alpha 今日任务',
+        projectName: 'AlphaProject',
+        projectPath: 'D:/work/AlphaProject'
+      }
     }
   });
   await index.indexAll();
@@ -565,7 +658,10 @@ test('四维组合过滤：#tag + 关键词 + 项目 + 时间范围（今日/近
     timeRange: '7d',
     now
   });
-  assert.deepEqual(sevenDays.results.map((r) => r.cascadeId), ['alpha-1']);
+  assert.deepEqual(
+    sevenDays.results.map((r) => r.cascadeId),
+    ['alpha-1']
+  );
 
   const custom = index.searchSessions({
     keyword: 'hotfix',
@@ -573,10 +669,16 @@ test('四维组合过滤：#tag + 关键词 + 项目 + 时间范围（今日/近
     timeRange: { start: now - 15 * DAY_MS, end: now - 5 * DAY_MS },
     now
   });
-  assert.deepEqual(custom.results.map((r) => r.cascadeId), ['alpha-2']);
+  assert.deepEqual(
+    custom.results.map((r) => r.cascadeId),
+    ['alpha-2']
+  );
 
   const today = index.searchSessions({ keyword: 'hotfix', timeRange: 'today', now });
-  assert.deepEqual(today.results.map((r) => r.cascadeId), ['alpha-3']);
+  assert.deepEqual(
+    today.results.map((r) => r.cascadeId),
+    ['alpha-3']
+  );
 
   const beta = index.searchSessions({
     keyword: 'hotfix',
@@ -584,17 +686,30 @@ test('四维组合过滤：#tag + 关键词 + 项目 + 时间范围（今日/近
     project: 'D:/work/BetaProject',
     now
   });
-  assert.deepEqual(beta.results.map((r) => r.cascadeId), ['beta-1']);
+  assert.deepEqual(
+    beta.results.map((r) => r.cascadeId),
+    ['beta-1']
+  );
 
   const inlineProject = index.searchSessions({ keyword: 'project:BetaProject', now });
-  assert.deepEqual(inlineProject.results.map((r) => r.cascadeId), ['beta-1']);
+  assert.deepEqual(
+    inlineProject.results.map((r) => r.cascadeId),
+    ['beta-1']
+  );
 
   const tagOnly = index.searchSessions({ tags: ['release'], now });
-  assert.deepEqual(tagOnly.results.map((r) => r.cascadeId).sort(), ['alpha-1', 'alpha-2', 'beta-1']);
+  assert.deepEqual(tagOnly.results.map((r) => r.cascadeId).sort(), [
+    'alpha-1',
+    'alpha-2',
+    'beta-1'
+  ]);
   const topResult = tagOnly.results[0];
   assert.ok(topResult.tags.includes('release'));
   assert.ok(Array.isArray(topResult.messageHits));
-  assert.equal(tagOnly.results.every((r) => r.messageHits.length === 0), true);
+  assert.equal(
+    tagOnly.results.every((r) => r.messageHits.length === 0),
+    true
+  );
 
   assert.equal(resolveTimeRange('today', now).range.preset, 'today');
   assert.equal(resolveTimeRange({ start: now - 1000, end: now }, now).range.preset, 'custom');
@@ -608,7 +723,10 @@ test('增量 mtime / size 索引刷新：未变更复用缓存，追加写入仅
     userStep(0, '第一条消息 初始关键词 旧索引', '2026-12-20T01:00:00.000Z'),
     assistantStep(1, '第一条回复 初始关键词 已归档', '2026-12-20T01:01:00.000Z')
   ]);
-  const index = createSessionSearchIndex({ appDataDirs: [rootDir], stateDir: path.join(rootDir, 'state') });
+  const index = createSessionSearchIndex({
+    appDataDirs: [rootDir],
+    stateDir: path.join(rootDir, 'state')
+  });
 
   const first = await index.indexAll();
   assert.equal(first.full, 1);
@@ -623,7 +741,11 @@ test('增量 mtime / size 索引刷新：未变更复用缓存，追加写入仅
 
   const extra1 = userStep(2, '追加提问 新增增量词条 首次出现', '2026-12-21T02:00:00.000Z');
   const extra2 = assistantStep(3, '追加回复 新增增量词条 再次命中', '2026-12-21T02:01:00.000Z');
-  fs.appendFileSync(transcriptPath, JSON.stringify(extra1) + '\n' + JSON.stringify(extra2) + '\n', 'utf8');
+  fs.appendFileSync(
+    transcriptPath,
+    JSON.stringify(extra1) + '\n' + JSON.stringify(extra2) + '\n',
+    'utf8'
+  );
   const future = new Date(Date.now() + 5000);
   fs.utimesSync(transcriptPath, future, future);
 
@@ -647,7 +769,10 @@ test('增量 mtime / size 索引刷新：未变更复用缓存，追加写入仅
   const fourth = await index.indexAll();
   assert.equal(fourth.sessions[0].mode, 'append');
   assert.equal(fourth.sessions[0].messageCount, 4);
-  assert.equal(index.getSession('inc-1').fileSize, fs.statSync(transcriptPath).size - Buffer.byteLength(half, 'utf8'));
+  assert.equal(
+    index.getSession('inc-1').fileSize,
+    fs.statSync(transcriptPath).size - Buffer.byteLength(half, 'utf8')
+  );
 
   fs.appendFileSync(transcriptPath, partialJson.slice(half.length) + '\n', 'utf8');
   const fifth = await index.indexAll();
@@ -742,7 +867,10 @@ test('前端导出契约、命令过滤与 Ctrl+K 面板交互', (t) => {
   }
 
   assert.equal(rendererMod.filterCommands('mode')[0].id, 'mode.toggle');
-  assert.deepEqual(rendererMod.filterCommands('>export json').map((c) => c.id), ['session.export.json']);
+  assert.deepEqual(
+    rendererMod.filterCommands('>export json').map((c) => c.id),
+    ['session.export.json']
+  );
   assert.ok(rendererMod.filterCommands('快捷键').some((c) => c.id === 'shortcuts.customize'));
   const enTheme = rendererMod.filterCommands('theme', { lang: 'en' });
   assert.ok(enTheme.some((c) => c.id === 'theme.cycle' && c.title.includes('theme')));
@@ -759,13 +887,29 @@ test('前端导出契约、命令过滤与 Ctrl+K 面板交互', (t) => {
     storage,
     env: { AG_METER_TEST_MODE: '1' },
     now: () => Date.parse('2026-12-24T10:00:00.000Z'),
-    setTimeout: (fn) => { timerSeq += 1; scheduled.push(fn); return timerSeq; },
-    clearTimeout: () => { },
+    setTimeout: (fn) => {
+      timerSeq += 1;
+      scheduled.push(fn);
+      return timerSeq;
+    },
+    clearTimeout: () => {},
     actionHandlers: {
-      toggleMode: (args) => { calls.push({ handler: 'toggleMode', args }); return 'toggled'; },
-      exportSession: (args) => { calls.push({ handler: 'exportSession', args }); return 'exported'; },
-      openStorageCleanup: (args) => { calls.push({ handler: 'openStorageCleanup', args }); return 'storage'; },
-      setTheme: (args) => { calls.push({ handler: 'setTheme', args }); return 'theme'; }
+      toggleMode: (args) => {
+        calls.push({ handler: 'toggleMode', args });
+        return 'toggled';
+      },
+      exportSession: (args) => {
+        calls.push({ handler: 'exportSession', args });
+        return 'exported';
+      },
+      openStorageCleanup: (args) => {
+        calls.push({ handler: 'openStorageCleanup', args });
+        return 'storage';
+      },
+      setTheme: (args) => {
+        calls.push({ handler: 'setTheme', args });
+        return 'theme';
+      }
     }
   });
   controller.start();
@@ -783,7 +927,10 @@ test('前端导出契约、命令过滤与 Ctrl+K 面板交互', (t) => {
   controller.setPaletteInput('>mode');
   state = controller.getPaletteState();
   assert.equal(state.mode, 'command');
-  assert.deepEqual(state.commandItems.map((c) => c.id), ['mode.toggle']);
+  assert.deepEqual(
+    state.commandItems.map((c) => c.id),
+    ['mode.toggle']
+  );
 
   const enterEvt = makeKeyEvent({ key: 'Enter' });
   assert.equal(controller.handleKeyDown(enterEvt), true);
@@ -792,7 +939,10 @@ test('前端导出契约、命令过滤与 Ctrl+K 面板交互', (t) => {
 
   controller.openPalette();
   controller.setPaletteInput('>export json');
-  assert.deepEqual(controller.getPaletteState().commandItems.map((c) => c.id), ['session.export.json']);
+  assert.deepEqual(
+    controller.getPaletteState().commandItems.map((c) => c.id),
+    ['session.export.json']
+  );
   const execRes = controller.selectPaletteItem(0);
   assert.equal(execRes.ok, true);
   assert.deepEqual(calls[1], { handler: 'exportSession', args: { format: 'json' } });
@@ -831,7 +981,12 @@ test('前端导出契约、命令过滤与 Ctrl+K 面板交互', (t) => {
   assert.equal(controller.getPaletteState().open, false);
 
   assert.equal(controller.handleKeyDown(makeKeyEvent({ key: 'k' })), false);
-  assert.equal(controller.handleKeyDown(makeKeyEvent({ key: 'm', altKey: true, target: { tagName: 'INPUT' } })), true);
+  assert.equal(
+    controller.handleKeyDown(
+      makeKeyEvent({ key: 'm', altKey: true, target: { tagName: 'INPUT' } })
+    ),
+    true
+  );
 
   controller.dispose();
   assert.equal(doc.getElementById('ag-cmdk-nav-root'), null);
@@ -844,7 +999,11 @@ test('Ctrl+K 全文检索模式与 #tag / 项目 / 时间范围组合筛选及�
   const iso = (ms) => new Date(ms).toISOString();
   writeTranscript(rootDir, 'sess-a', [
     userStep(0, '排查中文检索卡顿与内存占用', iso(now - 2 * DAY_MS)),
-    assistantStep(1, '已定位到 <script>alert(1)</script> 文本注入测试 与 检索卡顿', iso(now - 2 * DAY_MS + 1000))
+    assistantStep(
+      1,
+      '已定位到 <script>alert(1)</script> 文本注入测试 与 检索卡顿',
+      iso(now - 2 * DAY_MS + 1000)
+    )
   ]);
   writeTranscript(rootDir, 'sess-b', [
     userStep(0, '另一个项目的中文检索记录', iso(now - 20 * DAY_MS))
@@ -875,9 +1034,15 @@ test('Ctrl+K 全文检索模式与 #tag / 项目 / 时间范围组合筛选及�
     env: { AG_METER_TEST_MODE: '1' },
     now: () => now,
     projects: ['AlphaProject', 'BetaProject'],
-    onJumpToMessage: (payload) => { jumped.push(payload); },
-    setTimeout: (fn) => { timerSeq += 1; scheduled.push(fn); return timerSeq; },
-    clearTimeout: () => { }
+    onJumpToMessage: (payload) => {
+      jumped.push(payload);
+    },
+    setTimeout: (fn) => {
+      timerSeq += 1;
+      scheduled.push(fn);
+      return timerSeq;
+    },
+    clearTimeout: () => {}
   });
   controller.start();
 
@@ -957,19 +1122,22 @@ test('消息书签增删、持久化、瞬移与上一条/下一条提问导航'
   ];
   let currentStep = 5;
   let currentStepRaw = 5;
-  const makeController = () => rendererMod.createCommandPaletteAndNavController({
-    document: doc,
-    lang: 'zh-CN',
-    storage,
-    env: { AG_METER_TEST_MODE: '1' },
-    now: () => 1700000000000,
-    getCurrentSession: () => ({ cascadeId: 'sess-bookmark', title: '书签测试会话' }),
-    getCurrentStepIndex: () => currentStepRaw,
-    getCurrentSessionMessages: () => messages,
-    onJumpToMessage: (payload) => { jumped.push(payload); },
-    setTimeout: (fn) => fn(),
-    clearTimeout: () => { }
-  });
+  const makeController = () =>
+    rendererMod.createCommandPaletteAndNavController({
+      document: doc,
+      lang: 'zh-CN',
+      storage,
+      env: { AG_METER_TEST_MODE: '1' },
+      now: () => 1700000000000,
+      getCurrentSession: () => ({ cascadeId: 'sess-bookmark', title: '书签测试会话' }),
+      getCurrentStepIndex: () => currentStepRaw,
+      getCurrentSessionMessages: () => messages,
+      onJumpToMessage: (payload) => {
+        jumped.push(payload);
+      },
+      setTimeout: (fn) => fn(),
+      clearTimeout: () => {}
+    });
   currentStepRaw = currentStep;
   const controller = makeController();
   controller.start();
@@ -999,7 +1167,10 @@ test('消息书签增删、持久化、瞬移与上一条/下一条提问导航'
   controller.dispose();
   controller2.start();
   const persisted = controller2.getBookmarks('sess-bookmark');
-  assert.deepEqual(persisted.map((b) => b.stepIndex), [0, 9]);
+  assert.deepEqual(
+    persisted.map((b) => b.stepIndex),
+    [0, 9]
+  );
   assert.equal(persisted[0].preview, '第一问重点');
 
   const jump = controller2.jumpToBookmark(persisted[1].id);
@@ -1018,7 +1189,10 @@ test('消息书签增删、持久化、瞬移与上一条/下一条提问导航'
   assert.equal(removeRes.removed, true);
   assert.equal(controller2.getBookmarks('sess-bookmark').length, 1);
 
-  assert.deepEqual(controller2.getUserTurns(messages).map((m) => m.stepIndex), [0, 4, 9]);
+  assert.deepEqual(
+    controller2.getUserTurns(messages).map((m) => m.stepIndex),
+    [0, 4, 9]
+  );
   currentStepRaw = 5;
   jumped.length = 0;
   const prevRes = controller2.jumpToQuestion('prev');
@@ -1071,7 +1245,10 @@ test('消息书签增删、持久化、瞬移与上一条/下一条提问导航'
   assert.ok(star.innerHTML.includes('<svg'));
   assert.ok(!/[\u{1F000}-\u{1FAFF}]/u.test(star.innerHTML));
   star.click();
-  assert.equal(controller2.getBookmarks('sess-bookmark').some((b) => b.stepIndex === 4), true);
+  assert.equal(
+    controller2.getBookmarks('sess-bookmark').some((b) => b.stepIndex === 4),
+    true
+  );
   assert.equal(controller2.enhanceMessageStars(root), 0, '已挂载星标的消息不重复挂载');
 
   controller.dispose();
@@ -1091,7 +1268,10 @@ test('快捷键规范化、冲突检测、录制改键与恢复默认持久化',
   assert.equal(rendererMod.eventToShortcut(makeKeyEvent({ key: ']', altKey: true })), 'Alt+]');
   assert.equal(rendererMod.eventToShortcut(makeKeyEvent({ key: 'b', altKey: true })), 'Alt+B');
   assert.equal(rendererMod.eventToShortcut(makeKeyEvent({ key: 'm', altKey: true })), 'Alt+M');
-  assert.equal(rendererMod.eventToShortcut(makeKeyEvent({ key: 'S', altKey: true, shiftKey: true })), 'Alt+Shift+S');
+  assert.equal(
+    rendererMod.eventToShortcut(makeKeyEvent({ key: 'S', altKey: true, shiftKey: true })),
+    'Alt+Shift+S'
+  );
   assert.equal(rendererMod.eventToShortcut(makeKeyEvent({ key: 'a' })), '');
   assert.equal(rendererMod.eventToShortcut(makeKeyEvent({ key: 'Control', ctrlKey: true })), '');
 
@@ -1162,7 +1342,10 @@ test('快捷键规范化、冲突检测、录制改键与恢复默认持久化',
   assert.equal(panelState.recordingAction, 'nav.prevQuestion');
   assert.equal(panelState.lastShortcutError.error, 'SHORTCUT_CONFLICT');
 
-  const goodRecord = controller.recordShortcut(null, makeKeyEvent({ key: 'p', ctrlKey: true, altKey: true }));
+  const goodRecord = controller.recordShortcut(
+    null,
+    makeKeyEvent({ key: 'p', ctrlKey: true, altKey: true })
+  );
   assert.equal(goodRecord.ok, true);
   assert.equal(controller.getShortcuts()['nav.prevQuestion'], 'Ctrl+Alt+P');
   assert.equal(controller.getShortcutPanelState().recordingAction, null);
@@ -1195,7 +1378,10 @@ test('代码块扩展名推断与文件名生成', () => {
   assert.equal(rendererMod.inferCodeExtension('markdown'), 'md');
   assert.equal(rendererMod.inferCodeExtension(''), 'txt');
   assert.equal(rendererMod.inferCodeExtension('weird<lang>'), 'weirdlang');
-  assert.equal(rendererMod.buildCodeBlockFileName('rust', { timestamp: 123456 }), 'code-snippet-123456.rs');
+  assert.equal(
+    rendererMod.buildCodeBlockFileName('rust', { timestamp: 123456 }),
+    'code-snippet-123456.rs'
+  );
 
   assert.equal(resolveCodeBlockExtension('PowerShell'), 'ps1');
   assert.equal(resolveCodeBlockExtension('unknown$$$'), 'unknown');
@@ -1224,7 +1410,11 @@ test('代码块动作栏与折叠条共存、另存为回调与测试态默认�
     { stateDir: tmpStateDir }
   );
   assert.deepEqual(blockedByProcessEnv, { ok: true, blockedInTestMode: true });
-  assert.equal(fs.existsSync(path.join(tmpStateDir, 'code-block-previews')), false, '测试态不得写入预览文件');
+  assert.equal(
+    fs.existsSync(path.join(tmpStateDir, 'code-block-previews')),
+    false,
+    '测试态不得写入预览文件'
+  );
   assert.equal(spawnCalls.length, 0, '测试态真实 spawn 调用次数必须为 0');
   assert.equal(spawnMock.mock.callCount(), 0);
 
@@ -1234,8 +1424,14 @@ test('代码块动作栏与折叠条共存、另存为回调与测试态默认�
     { code: 'const a = 1;', language: 'javascript' },
     {
       env: { AG_METER_TEST_MODE: '1', NODE_TEST_CONTEXT: '' },
-      openCodeBlock: () => { bridgeCalls += 1; return { ok: true }; },
-      fetch: () => { fetchCalls += 1; return Promise.resolve({ ok: true }); },
+      openCodeBlock: () => {
+        bridgeCalls += 1;
+        return { ok: true };
+      },
+      fetch: () => {
+        fetchCalls += 1;
+        return Promise.resolve({ ok: true });
+      },
       backendUrl: 'http://127.0.0.1:1/open-code'
     }
   );
@@ -1253,13 +1449,16 @@ test('代码块动作栏与折叠条共存、另存为回调与测试态默认�
       now: () => 1700000000000,
       spawn: (cmd, args, opts) => {
         fakeSpawnCalls.push({ cmd, args, opts });
-        return { unref() { } };
+        return { unref() {} };
       }
     }
   );
   assert.equal(prodResult.ok, true);
   assert.equal(prodResult.blockedInTestMode, false);
-  assert.equal(prodResult.filePath, path.join(tmpStateDir, 'code-block-previews', 'demo-1700000000000.rs'));
+  assert.equal(
+    prodResult.filePath,
+    path.join(tmpStateDir, 'code-block-previews', 'demo-1700000000000.rs')
+  );
   assert.equal(fs.readFileSync(prodResult.filePath, 'utf8'), 'fn main() { println!("ok"); }');
   assert.equal(fakeSpawnCalls.length, 1);
   assert.equal(fakeSpawnCalls[0].cmd, 'rundll32.exe');
@@ -1273,7 +1472,10 @@ test('代码块动作栏与折叠条共存、另存为回调与测试态默认�
     {
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
       now: () => 1700000000000,
-      openCodeBlock: (payload) => { prodBridgePayload = payload; return { ok: true, status: 'opened' }; }
+      openCodeBlock: (payload) => {
+        prodBridgePayload = payload;
+        return { ok: true, status: 'opened' };
+      }
     }
   );
   assert.equal(prodRenderer.ok, true);
@@ -1307,8 +1509,14 @@ test('代码块动作栏与折叠条共存、另存为回调与测试态默认�
     lang: 'zh-CN',
     testMode: () => true,
     now: () => 1700000000000,
-    onSaveCodeBlock: (payload) => { savedPayloads.push(payload); return { ok: true, saved: true, fileName: payload.fileName }; },
-    openCodeBlock: () => { enhancerBridgeCalls += 1; return { ok: true }; }
+    onSaveCodeBlock: (payload) => {
+      savedPayloads.push(payload);
+      return { ok: true, saved: true, fileName: payload.fileName };
+    },
+    openCodeBlock: () => {
+      enhancerBridgeCalls += 1;
+      return { ok: true };
+    }
   });
   const mounted = enhancer.enhanceAll(chat);
   assert.equal(mounted, 1);
@@ -1357,7 +1565,10 @@ test('测试态外部打开判定与路径解析纯函数', () => {
   assert.equal(isTestModeForExternalOpen({ AG_METER_TEST_MODE: '1' }), true);
   assert.equal(isTestModeForExternalOpen({ AG_METER_TEST_MODE: ' 1 ' }), true);
   assert.equal(isTestModeForExternalOpen({ NODE_TEST_CONTEXT: 'child-v8' }), true);
-  assert.equal(isTestModeForExternalOpen({ AG_METER_TEST_MODE: '0', NODE_TEST_CONTEXT: '' }), false);
+  assert.equal(
+    isTestModeForExternalOpen({ AG_METER_TEST_MODE: '0', NODE_TEST_CONTEXT: '' }),
+    false
+  );
   assert.equal(isTestModeForExternalOpen({}), false);
   assert.equal(rendererMod.isTestEnvironment({ AG_METER_TEST_MODE: '1' }), true);
   assert.equal(rendererMod.isTestEnvironment({ NODE_TEST_CONTEXT: 'child-v8' }), true);
@@ -1384,7 +1595,10 @@ test('命令面板样式使用毛玻璃自适应、动画仅 transform/opacity�
     const declarations = [...block[1].matchAll(/([a-z-]+)\s*:\s*([^;]+);/g)];
     assert.ok(declarations.length > 0);
     for (const decl of declarations) {
-      assert.ok(['opacity', 'transform'].includes(decl[1].trim()), `关键帧只允许 opacity/transform，发现 ${decl[1]}`);
+      assert.ok(
+        ['opacity', 'transform'].includes(decl[1].trim()),
+        `关键帧只允许 opacity/transform，发现 ${decl[1]}`
+      );
     }
   }
 
@@ -1392,10 +1606,18 @@ test('命令面板样式使用毛玻璃自适应、动画仅 transform/opacity�
     assert.doesNotMatch(line, /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i);
   }
 
-  const source = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
-  const forbidden = /[\u{1F000}-\u{1FAFF}\uFE0F🔄💬📈📊💾🧾⚡📋🌐🖥🔍🎨👤🧠✨📦🖊🟢⚪⏳🚀✅💰🌏❌🎉🩹🛡💡🧊📄📂🔒🔓🧲💎🌗🌓📡🔥⚠⚙✎☀🌙⭐✔✖]/gu;
+  const source = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'),
+    'utf8'
+  );
+  const forbidden =
+    /[\u{1F000}-\u{1FAFF}\uFE0F🔄💬📈📊💾🧾⚡📋🌐🖥🔍🎨👤🧠✨📦🖊🟢⚪⏳🚀✅💰🌏❌🎉🩹🛡💡🧊📄📂🔒🔓🧲💎🌗🌓📡🔥⚠⚙✎☀🌙⭐✔✖]/gu;
   const matches = source.match(forbidden);
-  assert.equal(matches, null, `前端源码不得出现彩色 Emoji 或符号: ${matches ? matches.join(' ') : ''}`);
+  assert.equal(
+    matches,
+    null,
+    `前端源码不得出现彩色 Emoji 或符号: ${matches ? matches.join(' ') : ''}`
+  );
 
   for (const [name, svg] of Object.entries(rendererMod.ICONS)) {
     assert.ok(svg.includes('<svg'), `图标 ${name} 必须为 SVG`);
@@ -1411,7 +1633,9 @@ test('Ultra 路由兼容：searchSessions / dispatchSessionSearch / dispatchSess
   const iso = (ms) => new Date(ms).toISOString();
   writeTranscript(rootDir, 'sess-route-1', [
     userStep(0, 'route alias probe keyword combination', iso(fixedNow - 60 * 1000)),
-    assistantStep(1, '路由兼容验证 与 route alias probe 结果', iso(fixedNow - 30 * 1000), { model: 'route-test-model' })
+    assistantStep(1, '路由兼容验证 与 route alias probe 结果', iso(fixedNow - 30 * 1000), {
+      model: 'route-test-model'
+    })
   ]);
 
   assert.equal(typeof searchLib.searchSessions, 'function');
@@ -1440,47 +1664,72 @@ test('Ultra 路由兼容：searchSessions / dispatchSessionSearch / dispatchSess
   assert.equal(dispatcher.dispatchSessionSearch, dispatcher.searchSessions);
   assert.equal(dispatcher.handleSessionTagsAction, dispatcher.dispatchSessionTagsAction);
 
-  const viaTopLevel = await searchLib.searchSessions({ keyword: '路由兼容验证' }, { index, now: () => fixedNow });
+  const viaTopLevel = await searchLib.searchSessions(
+    { keyword: '路由兼容验证' },
+    { index, now: () => fixedNow }
+  );
   assert.equal(viaTopLevel.ok, true);
   assert.equal(viaTopLevel.total, 1);
-  const viaTopLevelAlias = await searchLib.dispatchSessionSearch({ keyword: '不存在的关键词zzz' }, { index, now: () => fixedNow });
+  const viaTopLevelAlias = await searchLib.dispatchSessionSearch(
+    { keyword: '不存在的关键词zzz' },
+    { index, now: () => fixedNow }
+  );
   assert.equal(viaTopLevelAlias.total, 0);
 
-  const tagAdded = dispatcher.dispatchSessionTagsAction({ action: 'add', cascadeId: 'sess-route-1', tag: '#路由 标签' });
+  const tagAdded = await dispatcher.dispatchSessionTagsAction({
+    action: 'add',
+    cascadeId: 'sess-route-1',
+    tag: '#路由 标签'
+  });
   assert.equal(tagAdded.ok, true);
   assert.equal(tagAdded.changed, true);
   assert.deepEqual(tagAdded.tags, ['路由-标签']);
-  const tagListed = dispatcher.handleSessionTagsAction({ action: 'list', cascadeId: 'sess-route-1' });
+  const tagListed = await dispatcher.handleSessionTagsAction({
+    action: 'list',
+    cascadeId: 'sess-route-1'
+  });
   assert.equal(tagListed.ok, true);
   assert.deepEqual(tagListed.tags, ['路由-标签']);
   assert.equal(tagListed.tagCloud.distinctTags, 1);
-  const cloud = dispatcher.tagsAction({ action: 'cloud' });
+  const cloud = await dispatcher.tagsAction({ action: 'cloud' });
   assert.equal(cloud.ok, true);
   assert.equal(cloud.cloud[0].tag, '路由-标签');
-  const renamed = dispatcher.tagsAction({ action: 'rename', oldTag: '路由-标签', newTag: '已重命名' });
+  const renamed = await dispatcher.tagsAction({
+    action: 'rename',
+    oldTag: '路由-标签',
+    newTag: '已重命名'
+  });
   assert.equal(renamed.ok, true);
   assert.equal(renamed.affected, 1);
-  const tagSet = dispatcher.tagsAction({ action: 'set', cascadeId: 'sess-route-1', tags: ['alpha', 'beta'] });
+  const tagSet = await dispatcher.tagsAction({
+    action: 'set',
+    cascadeId: 'sess-route-1',
+    tags: ['alpha', 'beta']
+  });
   assert.deepEqual(tagSet.tags, ['alpha', 'beta']);
-  const tagRemoved = dispatcher.tagsAction({ action: 'remove', cascadeId: 'sess-route-1', tag: 'alpha' });
+  const tagRemoved = await dispatcher.tagsAction({
+    action: 'remove',
+    cascadeId: 'sess-route-1',
+    tag: 'alpha'
+  });
   assert.equal(tagRemoved.removed, true);
   assert.deepEqual(tagRemoved.tags, ['beta']);
-  const invalid = dispatcher.tagsAction({ action: 'add', cascadeId: '', tag: 'x' });
+  const invalid = await dispatcher.tagsAction({ action: 'add', cascadeId: '', tag: 'x' });
   assert.equal(invalid.ok, false);
   assert.equal(invalid.error, 'INVALID_CASCADE_ID');
-  const cleared = dispatcher.tagsAction({ action: 'clear', cascadeId: 'sess-route-1' });
+  const cleared = await dispatcher.tagsAction({ action: 'clear', cascadeId: 'sess-route-1' });
   assert.equal(cleared.ok, true);
-  const afterClear = dispatcher.tagsAction({ action: 'list', cascadeId: 'sess-route-1' });
+  const afterClear = await dispatcher.tagsAction({ action: 'list', cascadeId: 'sess-route-1' });
   assert.deepEqual(afterClear.tags, []);
 
   const stateDir = makeTmpDir(t, 'acv-ultra-tag-toplevel-');
-  const topAdd = searchLib.dispatchSessionTagsAction(
+  const topAdd = await searchLib.dispatchSessionTagsAction(
     { action: 'add', cascadeId: 'sess-top-1', tag: 'TopTag' },
     { stateDir, autoIndex: false }
   );
   assert.equal(topAdd.ok, true);
   assert.deepEqual(topAdd.tags, ['toptag']);
-  const topList = searchLib.handleSessionTagsAction(
+  const topList = await searchLib.handleSessionTagsAction(
     { action: 'list', cascadeId: 'sess-top-1' },
     { stateDir, autoIndex: false }
   );
@@ -1502,21 +1751,49 @@ test('Ultra 选项双向兼容：getLang / getTheme / getCurrentSessionId / disp
     storage,
     env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
     now: () => 1700000000000,
-    setTimeout: (fn) => { const id = 1; void fn; return id; },
-    clearTimeout: () => { },
+    setTimeout: (fn) => {
+      const id = 1;
+      void fn;
+      return id;
+    },
+    clearTimeout: () => {},
     getTheme: () => 'light',
     getLang: () => currentLang,
     getCurrentSessionId: () => 'sess-ultra-99',
     getDisplayMode: () => 'compact',
-    onToggleDisplayMode: () => { handlerCalls.push('toggleMode'); return 'ok'; },
-    onOpenStorageCleanup: () => { handlerCalls.push('storage'); return 'ok'; },
-    onToggleBatchMode: () => { handlerCalls.push('batch'); return 'ok'; },
-    onExportCurrentSession: () => { handlerCalls.push('export'); return 'ok'; },
-    onOpenCommunityLounge: () => { handlerCalls.push('community'); return 'ok'; },
-    onOpenContextInsights: () => { handlerCalls.push('context'); return 'ok'; },
+    onToggleDisplayMode: () => {
+      handlerCalls.push('toggleMode');
+      return 'ok';
+    },
+    onOpenStorageCleanup: () => {
+      handlerCalls.push('storage');
+      return 'ok';
+    },
+    onToggleBatchMode: () => {
+      handlerCalls.push('batch');
+      return 'ok';
+    },
+    onExportCurrentSession: () => {
+      handlerCalls.push('export');
+      return 'ok';
+    },
+    onOpenCommunityLounge: () => {
+      handlerCalls.push('community');
+      return 'ok';
+    },
+    onOpenContextInsights: () => {
+      handlerCalls.push('context');
+      return 'ok';
+    },
     searchBackend: async (spec) => {
       searchSpecs.push(spec);
-      return { ok: true, total: 1, results: [{ cascadeId: 'sess-backend-1', title: 'Backend hit', tags: ['热点'], messageHits: [] }] };
+      return {
+        ok: true,
+        total: 1,
+        results: [
+          { cascadeId: 'sess-backend-1', title: 'Backend hit', tags: ['热点'], messageHits: [] }
+        ]
+      };
     },
     tagsBackend: async (payload) => {
       tagRequests.push(payload);
@@ -1528,7 +1805,10 @@ test('Ultra 选项双向兼容：getLang / getTheme / getCurrentSessionId / disp
       snippetRequests.push(payload);
       return { ok: true, status: 'opened' };
     },
-    writeClipboard: (text) => { copied.push(text); return true; }
+    writeClipboard: (text) => {
+      copied.push(text);
+      return true;
+    }
   });
 
   assert.equal(typeof controller.mount, 'function');
@@ -1537,7 +1817,11 @@ test('Ultra 选项双向兼容：getLang / getTheme / getCurrentSessionId / disp
   assert.ok(root, 'mount 别名应挂载根节点');
   assert.equal(root.className.includes('light-theme'), true, 'getTheme=light 应切换浅色类');
   assert.equal(root.getAttribute('data-ag-cp-theme'), 'light');
-  assert.equal(controller.getCopy().paletteTitle, 'Global commands & search', 'getLang 返回值应即时决定界面语言');
+  assert.equal(
+    controller.getCopy().paletteTitle,
+    'Global commands & search',
+    'getLang 返回值应即时决定界面语言'
+  );
 
   controller.executeCommand('mode.toggle');
   controller.executeCommand('storage.cleanup');
@@ -1545,7 +1829,14 @@ test('Ultra 选项双向兼容：getLang / getTheme / getCurrentSessionId / disp
   controller.executeCommand('session.export.md');
   controller.executeCommand('community.open');
   controller.executeCommand('context.summary');
-  assert.deepEqual(handlerCalls, ['toggleMode', 'storage', 'batch', 'export', 'community', 'context']);
+  assert.deepEqual(handlerCalls, [
+    'toggleMode',
+    'storage',
+    'batch',
+    'export',
+    'community',
+    'context'
+  ]);
   assert.equal(controller.getPaletteState().displayMode, 'compact');
 
   const bm = controller.toggleBookmarkAt({ stepIndex: 2, preview: '后端兼容书签' });
@@ -1563,8 +1854,14 @@ test('Ultra 选项双向兼容：getLang / getTheme / getCurrentSessionId / disp
   assert.equal(controller.getPaletteState().searchTotal, 1);
 
   const cloud = await controller.refreshTagCloud();
-  assert.equal(cloud.some((item) => item.tag === '热点' && item.count === 3), true);
-  assert.equal(controller.getTagPills().some((item) => item.tag === '热点'), true);
+  assert.equal(
+    cloud.some((item) => item.tag === '热点' && item.count === 3),
+    true
+  );
+  assert.equal(
+    controller.getTagPills().some((item) => item.tag === '热点'),
+    true
+  );
   const added = await controller.addCurrentSessionTag('新标签');
   assert.equal(added.ok, true);
   const addReq = tagRequests.find((req) => req.action === 'add');
@@ -1572,10 +1869,16 @@ test('Ultra 选项双向兼容：getLang / getTheme / getCurrentSessionId / disp
   assert.equal(addReq.tag, '新标签');
   const removed = await controller.removeCurrentSessionTag('新标签');
   assert.equal(removed.ok, true);
-  assert.equal(tagRequests.some((req) => req.action === 'remove' && req.cascadeId === 'sess-ultra-99'), true);
+  assert.equal(
+    tagRequests.some((req) => req.action === 'remove' && req.cascadeId === 'sess-ultra-99'),
+    true
+  );
 
   currentLang = 'zh-CN';
-  const editorResult = await controller.openCodeBlockWithEditor({ code: 'const answer = 42;', language: 'javascript' });
+  const editorResult = await controller.openCodeBlockWithEditor({
+    code: 'const answer = 42;',
+    language: 'javascript'
+  });
   assert.equal(editorResult.ok, true);
   assert.equal(snippetRequests.length, 1);
   assert.equal(snippetRequests[0].content, 'const answer = 42;');
@@ -1646,16 +1949,21 @@ test('前端纯函数：代码块与 Markdown 表格解析、TSV 转义与空输
   assert.equal(rendererMod.escapeTsvCell(null), '');
   const tricky = rendererMod.tableToTsv({
     headers: ['col\t1', 'col"2'],
-    rows: [['x\ty', 'he said "hi"'], ['line1\nline2', 'plain']]
+    rows: [
+      ['x\ty', 'he said "hi"'],
+      ['line1\nline2', 'plain']
+    ]
   });
-  assert.equal(
-    tricky,
-    '"col\t1"\t"col""2"\n"x\ty"\t"he said ""hi"""\n"line1\nline2"\tplain'
-  );
+  assert.equal(tricky, '"col\t1"\t"col""2"\n"x\ty"\t"he said ""hi"""\n"line1\nline2"\tplain');
 
   const extracted = rendererMod.extractSessionArtifacts([
     { role: 'user', stepIndex: 0, text: '帮我看这段代码\n```ts\nconst n: number = 1;\n```' },
-    { role: 'assistant', stepIndex: 1, turnIndex: 1, content: [{ type: 'text', text: sampleText }] },
+    {
+      role: 'assistant',
+      stepIndex: 1,
+      turnIndex: 1,
+      content: [{ type: 'text', text: sampleText }]
+    },
     null,
     { role: 'assistant', stepIndex: 2 }
   ]);
@@ -1670,7 +1978,13 @@ test('前端纯函数：代码块与 Markdown 表格解析、TSV 转义与空输
   assert.equal(extracted.tables[0].stepIndex, 1);
   assert.equal(extracted.tables[0].id, 'table:0');
   const empty = rendererMod.extractSessionArtifacts([]);
-  assert.deepEqual(empty, { codeBlocks: [], tables: [], totalCodeBlocks: 0, totalTables: 0, total: 0 });
+  assert.deepEqual(empty, {
+    codeBlocks: [],
+    tables: [],
+    totalCodeBlocks: 0,
+    totalTables: 0,
+    total: 0
+  });
   assert.deepEqual(rendererMod.extractSessionArtifacts(null), empty);
 });
 
@@ -1700,17 +2014,34 @@ test('当前会话代码块与表格提取抽屉：Ctrl+K 命令打开、一键�
     env: { AG_METER_TEST_MODE: '1' },
     now: () => 1700000000000,
     getCurrentSessionMessages: () => messages,
-    onSaveCodeBlock: (payload) => { savedPayloads.push(payload); return { ok: true, saved: true, fileName: payload.fileName }; },
-    writeClipboard: (text) => { copied.push(text); return true; }
+    onSaveCodeBlock: (payload) => {
+      savedPayloads.push(payload);
+      return { ok: true, saved: true, fileName: payload.fileName };
+    },
+    writeClipboard: (text) => {
+      copied.push(text);
+      return true;
+    }
   });
   controller.start();
 
-  assert.ok(rendererMod.filterCommands('代码块', { lang: 'zh-CN' }).some((c) => c.id === 'session.extractArtifacts'));
-  assert.ok(rendererMod.filterCommands('tsv', { lang: 'en' }).some((c) => c.id === 'session.extractArtifacts'));
+  assert.ok(
+    rendererMod
+      .filterCommands('代码块', { lang: 'zh-CN' })
+      .some((c) => c.id === 'session.extractArtifacts')
+  );
+  assert.ok(
+    rendererMod
+      .filterCommands('tsv', { lang: 'en' })
+      .some((c) => c.id === 'session.extractArtifacts')
+  );
   controller.openPalette();
   controller.setPaletteInput('>提取');
   const items = controller.getPaletteState().commandItems;
-  assert.deepEqual(items.map((c) => c.id), ['session.extractArtifacts']);
+  assert.deepEqual(
+    items.map((c) => c.id),
+    ['session.extractArtifacts']
+  );
   const execRes = controller.selectPaletteItem(0);
   assert.equal(execRes.ok, true);
   assert.equal(execRes.result.ok, true);
@@ -1743,7 +2074,10 @@ test('当前会话代码块与表格提取抽屉：Ctrl+K 命令打开、一键�
   const tsvCopy = await controller.copyArtifact('table', 0, 'tsv');
   assert.equal(tsvCopy.ok, true);
   assert.equal(tsvCopy.format, 'tsv');
-  assert.equal(copied[copied.length - 1], '指标\t方案A\t方案B\n延迟\t12ms\t8ms\n备注\t"""稳定"""\t含 | 管道');
+  assert.equal(
+    copied[copied.length - 1],
+    '指标\t方案A\t方案B\n延迟\t12ms\t8ms\n备注\t"""稳定"""\t含 | 管道'
+  );
 
   const mdCopy = await controller.copyArtifact('table', 0, 'md');
   assert.equal(mdCopy.ok, true);
@@ -1800,13 +2134,22 @@ test('当前会话代码块与表格提取抽屉：Ctrl+K 命令打开、一键�
   });
   emptyController.start();
   const emptyOpen = emptyController.openArtifactsPanel();
-  assert.deepEqual({ ok: emptyOpen.ok, open: emptyOpen.open, codeBlocks: emptyOpen.codeBlocks, tables: emptyOpen.tables, total: emptyOpen.total }, {
-    ok: true,
-    open: true,
-    codeBlocks: 0,
-    tables: 0,
-    total: 0
-  });
+  assert.deepEqual(
+    {
+      ok: emptyOpen.ok,
+      open: emptyOpen.open,
+      codeBlocks: emptyOpen.codeBlocks,
+      tables: emptyOpen.tables,
+      total: emptyOpen.total
+    },
+    {
+      ok: true,
+      open: true,
+      codeBlocks: 0,
+      tables: 0,
+      total: 0
+    }
+  );
   const emptyState = emptyController.getArtifactsState();
   assert.deepEqual(emptyState.codeBlocks, []);
   assert.deepEqual(emptyState.tables, []);
@@ -1822,10 +2165,16 @@ test('当前会话代码块与表格提取抽屉：Ctrl+K 命令打开、一键�
     storage: createMemoryStorage(),
     env: { AG_METER_TEST_MODE: '1' },
     getCurrentSessionMessages: () => messages,
-    openSnippetInEditor: (payload) => { bridgeCalls.push(payload); return { ok: true, status: 'opened' }; }
+    openSnippetInEditor: (payload) => {
+      bridgeCalls.push(payload);
+      return { ok: true, status: 'opened' };
+    }
   });
   bridgedController.start();
-  const bridgeBlocked = await bridgedController.openCodeBlockWithEditor({ code: 'const y = 2;', language: 'javascript' });
+  const bridgeBlocked = await bridgedController.openCodeBlockWithEditor({
+    code: 'const y = 2;',
+    language: 'javascript'
+  });
   assert.equal(bridgeBlocked.blockedInTestMode, true);
   assert.equal(bridgeCalls.length, 0, '测试态下不得调用外部编辑器桥接');
   bridgedController.dispose();
