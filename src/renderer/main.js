@@ -10351,7 +10351,7 @@
       fspRoot.classList?.add?.('fsp-no-card-anim');
       const nextW = Number(knownPluginW) || 0;
       if (nextW > 0) lastDragFspLightSyncW = nextW;
-      try { getFullSessionPanelCtrl()?.scheduleLightLayout?.(knownPluginW, { source: 'panel', immediate: false }); } catch { }
+      try { getFullSessionPanelCtrl()?.scheduleLightLayout?.(knownPluginW, { source: 'panel', immediate: Boolean(wsActiveDragging) }); } catch { }
       return;
     }
     const grid = el('ctx-bento-grid');

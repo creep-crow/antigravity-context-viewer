@@ -1066,7 +1066,15 @@ export async function launchReworkBrowserSession(opts = {}) {
 
   try {
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
-    const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) || targets[0];
+    const pageTarget =
+      targets.find(
+        (t) =>
+          t.type === 'page' &&
+          String(t.url || '').includes(`127.0.0.1:${httpPort}`) &&
+          t.webSocketDebuggerUrl
+      ) ||
+      targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) ||
+      targets[0];
     assert.ok(pageTarget?.webSocketDebuggerUrl, '必须获取到隔离 Chromium 页面 CDP 地址');
 
     const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
@@ -1079,14 +1087,43 @@ export async function launchReworkBrowserSession(opts = {}) {
       mobile: false
     });
 
-    const navDeadline = Date.now() + 6000;
+    const expectedOrigin = `http://127.0.0.1:${httpPort}`;
+    const navDeadline = Date.now() + 15000;
+    let navState = null;
+    let navReady = false;
     while (Date.now() < navDeadline) {
-      const ready = await cdp
-        .evaluate(`Boolean(location.protocol === 'http:' && document.readyState !== 'loading')`)
-        .catch(() => false);
-      if (ready) break;
-      await new Promise((r) => setTimeout(r, 60));
+      navState = await cdp
+        .evaluate(`(() => {
+          let hasStorage = false;
+          try { hasStorage = typeof window.localStorage?.setItem === 'function'; } catch { hasStorage = false; }
+          return {
+            href: String(location?.href || ''),
+            origin: String(location?.origin || ''),
+            readyState: String(document?.readyState || ''),
+            hasHead: Boolean(document?.head),
+            hasBody: Boolean(document?.body),
+            hasStorage
+          };
+        })()`)
+        .catch((err) => ({ error: String(err?.message || err) }));
+      if (
+        navState &&
+        navState.origin === expectedOrigin &&
+        navState.readyState === 'complete' &&
+        navState.hasHead &&
+        navState.hasBody &&
+        navState.hasStorage
+      ) {
+        navReady = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 80));
     }
+    assert.equal(
+      navReady,
+      true,
+      `隔离 Chromium 页面未就绪 (expected origin=${expectedOrigin}, current url=${navState?.href || 'unknown'}, state=${JSON.stringify(navState)})`
+    );
 
     const preset = {
       dockPosition: opts.dockPosition ?? 'aux',

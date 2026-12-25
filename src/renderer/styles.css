@@ -17581,6 +17581,25 @@
     :host([data-pane-resizing="true"]) #pane-ctx-session .fsp-card,
     #panel[data-pane-resizing="true"] #pane-ctx-session .fsp-card {
       contain: layout style paint !important;
+      container-type: normal !important;
+    }
+
+    :host([data-pane-resizing="true"]) #pane-ctx-session .fsp-card,
+    :host([data-pane-resizing="true"]) #pane-ctx-session .fsp-card *,
+    #panel[data-pane-resizing="true"] #pane-ctx-session .fsp-card,
+    #panel[data-pane-resizing="true"] #pane-ctx-session .fsp-card * {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    :host([data-pane-resizing="true"]) #fsp-card-overview-kpi .cell,
+    #panel[data-pane-resizing="true"] #fsp-card-overview-kpi .cell,
+    :host([data-pane-resizing="true"]) #fsp-card-tech-drawer,
+    #panel[data-pane-resizing="true"] #fsp-card-tech-drawer,
+    :host([data-pane-resizing="true"]) #fsp-card-tech-drawer .t12-main,
+    #panel[data-pane-resizing="true"] #fsp-card-tech-drawer .t12-main {
+      container-type: normal !important;
+      contain: layout style paint !important;
     }
 
     :host([data-pane-resizing="true"]) #pane-ctx-session .fsp-root,

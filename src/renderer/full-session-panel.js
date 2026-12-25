@@ -2168,6 +2168,8 @@
       roHeightRafId: 0,
       needsRedrawOnVisible: false,
       resizeAnimClearTimer: null,
+      lightDrawTrailTimer: null,
+      lastScrollTop: 0,
       lastObservedStageW: 0,
       lastObservedStageH: 0,
       lastObservedIntW: 0,
@@ -10484,8 +10486,23 @@
       const isLight = Boolean(opts && opts.lightResize);
       if (isLight) {
         const now = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
-        if (st.lastLightDrawAt && (now - st.lastLightDrawAt) < 80) return;
+        const elapsed = st.lastLightDrawAt ? (now - st.lastLightDrawAt) : 9999;
+        if (elapsed < 140) {
+          if (!st.lightDrawTrailTimer && typeof setTimeout === 'function') {
+            st.lightDrawTrailTimer = setTimeout(() => {
+              st.lightDrawTrailTimer = null;
+              if (st.disposed || !st.mounted) return;
+              st.lastLightDrawAt = 0;
+              scheduleDraw();
+            }, Math.max(24, Math.ceil(140 - elapsed)));
+          }
+          return;
+        }
         st.lastLightDrawAt = now;
+      }
+      if (st.lightDrawTrailTimer) {
+        clearTimeout(st.lightDrawTrailTimer);
+        st.lightDrawTrailTimer = null;
       }
       if (typeof requestAnimationFrame === 'function') {
         st.rafId = requestAnimationFrame(() => {
@@ -12930,8 +12947,13 @@
       st.lastObservedStageW = stageW;
 
       const used = new Set();
-      const scrollTopNow = Number(panelEl?.scrollTop || 0);
-      const viewHNow = Math.max(availH, Number(panelEl?.clientHeight || 0) || 640);
+      const scrollTopNow = isLightResize
+        ? Number(st.lastScrollTop || 0)
+        : Number(panelEl?.scrollTop || 0);
+      if (!isLightResize) st.lastScrollTop = scrollTopNow;
+      const viewHNow = isLightResize
+        ? Math.max(availH, Number(st.lastPanelH || 0) || 640)
+        : Math.max(availH, Number(panelEl?.clientHeight || 0) || 640);
       const overheadNow = Math.max(0, Number(st.lastOverheadH || 0));
       const gridViewportH = Math.max(260, viewHNow - overheadNow);
       const lazyMarginPx = 80;
@@ -12964,9 +12986,8 @@
           elCard.style.top = `${box.y}px`;
           elCard.style.width = `${box.w}px`;
           elCard.style.height = `${box.h}px`;
-          elCard.style.containIntrinsicSize = `${Math.round(box.w)}px ${Math.round(box.h)}px`;
         }
-        const isOffscreenCard = Boolean(!st.fsId && !st.isLiveResizing && Number(box.y) > 640);
+        const isOffscreenCard = Boolean(!st.fsId && Number(box.y) > 640);
         if (isOffscreenCard) {
           if (elCard.getAttribute('data-fsp-offscreen') !== 'true') {
             elCard.setAttribute('data-fsp-offscreen', 'true');
@@ -16765,6 +16786,10 @@
       if (st.resizeAnimClearTimer) {
         clearTimeout(st.resizeAnimClearTimer);
         st.resizeAnimClearTimer = null;
+      }
+      if (st.lightDrawTrailTimer) {
+        clearTimeout(st.lightDrawTrailTimer);
+        st.lightDrawTrailTimer = null;
       }
       if (st.handoffFeedbackTimer) {
         clearTimeout(st.handoffFeedbackTimer);

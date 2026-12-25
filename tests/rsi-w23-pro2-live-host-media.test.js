@@ -429,11 +429,11 @@ test('R23-04 P1: oversized directory (>4000 files) streams a single-pass centere
   }
   const target = path.join(bigDir, 'shot_2099.png');
 
-  let spawnCount = 0;
-  const origSpawn = childProcess.spawn;
-  childProcess.spawn = function patchedSpawn(...args) {
-    spawnCount += 1;
-    return origSpawn.apply(this, args);
+  let opendirCount = 0;
+  const origOpendir = fs.promises.opendir;
+  fs.promises.opendir = function patchedOpendir(...args) {
+    opendirCount += 1;
+    return origOpendir.apply(this, args);
   };
   try {
     const res = await listSiblingMedia(target, { maxItems: 500 });
@@ -446,11 +446,9 @@ test('R23-04 P1: oversized directory (>4000 files) streams a single-pass centere
     assert.equal(res.items[249].name, 'shot_2099.png');
     assert.equal(res.items[250].name, 'shot_2100.png');
     assert.equal(res.items[499].name, 'shot_2349.png');
-    if (process.platform === 'win32') {
-      assert.equal(spawnCount, 1);
-    }
+    assert.equal(opendirCount, 1);
   } finally {
-    childProcess.spawn = origSpawn;
+    fs.promises.opendir = origOpendir;
   }
 });
 
@@ -513,6 +511,65 @@ test(
       ['pic_1.png', 'pic_4.png']
     );
     assert.equal(openNormal.index, 0);
+
+    // Separate fixture opened from a normal image first, verifying both cold scan and cache hit exclude hidden/system siblings.
+    const normalFirstDir = path.join(dir, 'normal-first');
+    fs.mkdirSync(normalFirstDir);
+    const nf1 = path.join(normalFirstDir, 'pic_1.png');
+    const nf2Hidden = path.join(normalFirstDir, 'pic_2.png');
+    const nf3System = path.join(normalFirstDir, 'pic_3.png');
+    const nf4 = path.join(normalFirstDir, 'pic_4.png');
+    for (const f of [nf1, nf2Hidden, nf3System, nf4]) {
+      fs.writeFileSync(f, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+    }
+    childProcess.execFileSync(attribExe, ['+H', nf2Hidden], { windowsHide: true });
+    childProcess.execFileSync(attribExe, ['+S', nf3System], { windowsHide: true });
+
+    let opendirScans = 0;
+    const origOpendir = fs.promises.opendir;
+    fs.promises.opendir = function patchedOpendir(...args) {
+      opendirScans += 1;
+      return origOpendir.apply(this, args);
+    };
+    try {
+      const coldNormal = await listSiblingMedia(nf1);
+      assert.equal(coldNormal.ok, true);
+      assert.deepEqual(
+        coldNormal.items.map((x) => x.name),
+        ['pic_1.png', 'pic_4.png']
+      );
+      assert.equal(coldNormal.index, 0);
+      assert.equal(opendirScans, 1);
+
+      const cachedNormal = await listSiblingMedia(nf4);
+      assert.equal(cachedNormal.ok, true);
+      assert.deepEqual(
+        cachedNormal.items.map((x) => x.name),
+        ['pic_1.png', 'pic_4.png']
+      );
+      assert.equal(cachedNormal.index, 1);
+      assert.equal(opendirScans, 1);
+
+      const cachedHidden = await listSiblingMedia(nf2Hidden);
+      assert.equal(cachedHidden.ok, true);
+      assert.deepEqual(
+        cachedHidden.items.map((x) => x.name),
+        ['pic_1.png', 'pic_2.png', 'pic_4.png']
+      );
+      assert.equal(cachedHidden.index, 1);
+      assert.equal(opendirScans, 1);
+
+      const cachedNormalAgain = await listSiblingMedia(nf1);
+      assert.equal(cachedNormalAgain.ok, true);
+      assert.deepEqual(
+        cachedNormalAgain.items.map((x) => x.name),
+        ['pic_1.png', 'pic_4.png']
+      );
+      assert.equal(cachedNormalAgain.index, 0);
+      assert.equal(opendirScans, 1);
+    } finally {
+      fs.promises.opendir = origOpendir;
+    }
   }
 );
 

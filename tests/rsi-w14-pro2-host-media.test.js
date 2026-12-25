@@ -716,11 +716,11 @@ test('R14-04 P1: Windows directory scan falls back to opendir when cmd.exe is un
   }
   const targetFile = path.join(bigDir, 'frame_4004.png');
 
-  let spawnCount = 0;
-  const originalSpawn = childProcess.spawn;
-  childProcess.spawn = function patchedSpawn(...args) {
-    spawnCount += 1;
-    return originalSpawn.apply(this, args);
+  let opendirCount = 0;
+  const originalOpendir = fs.promises.opendir;
+  fs.promises.opendir = function patchedOpendir(...args) {
+    opendirCount += 1;
+    return originalOpendir.apply(this, args);
   };
   try {
     const bigRes = await listSiblingMedia(targetFile, { maxItems: 500 });
@@ -728,10 +728,9 @@ test('R14-04 P1: Windows directory scan falls back to opendir when cmd.exe is un
     assert.equal(bigRes.truncated, true);
     assert.equal(bigRes.items.length, 500);
     assert.equal(bigRes.items[bigRes.index].name, 'frame_4004.png');
-    if (process.platform === 'win32') {
-      assert.equal(spawnCount, 1);
-    }
+    assert.equal(bigRes.items[0].name, 'frame_3505.png');
+    assert.equal(opendirCount, 1);
   } finally {
-    childProcess.spawn = originalSpawn;
+    fs.promises.opendir = originalOpendir;
   }
 });
