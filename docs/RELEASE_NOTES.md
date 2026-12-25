@@ -1,52 +1,100 @@
-# v1.1.65
+# v1.1.69
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.65_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.65_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.65_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.65.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.69_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.69_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.69_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.69.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **长对话回到顶部圆钮与悬浮面板深浅色对比度修复 (#562)**. 同步顶栏会话药丸与宿主的完整深浅色主题信号 (`data-panel-tone` / `color-scheme` / `body` 主题类及系统媒体查询反向锁定), 显式锁定回到顶部圆钮的浅色白底深色箭头与深色实底亮白箭头高对比配色, 并修复命令面板在系统浅色 + 宿主深色交叉场景下的反向锁定.
-- **本地 LS CSRF 轮换自愈、Sidecar 路径兼容与代理通配解析**. 为 `callQuotaAutoStart` 补齐本地 Language Server CSRF 轮换单次刷新重试并避免误触发 6 小时账号冷却, 支持 `localhost` `127.0.0.1 / ::1` CDP 双栈回退; 修复 Sidecar 源码布局模块解析与状态目录透传, 并支持 Windows 右通配符 `NO_PROXY` (如 `192.168.*`) 与 macOS 缩写 CIDR (如 `169.254/16`).
-- **原生插件还原守护协同与多账号 CLI / WSL2 批量会话发现**. 在还原旧版补丁 ASAR 前显式等待停止对应 `host-guard` 守护进程, 并为批量会话引擎补齐 `JETSKI_APP_DATA_DIR`、多账号隔离 `antigravity-cli/profiles/*` 及受控 WSL2 会话目录发现.
-- **文件树单击正常 HTML 放行、2.43.1 双栏隔离与动态背景读写分离**. 修复工作区文件树单击非风险 HTML 文件未重放原生打开的问题, 隔离 `Antigravity 2.43.1` 左右双栏 `+` 菜单实例与批量管理联合视口动作坞定位并支持 macOS `Cmd` 扫选; 将动态背景表面标记改造为读写分离两阶段管线并为预测幽灵字挂载 `ResizeObserver` 与最小化节流, 继续优化整体流畅性与稳定性.
+- **修复「账号与额度」页顶部隐藏横幅残留空心黄框问题**. 为 `.ag-ac-partial-history-banner` 及关联 `[hidden]` 状态徽章补齐显式隐藏规则, 消除未触发部分历史采样提示时在 `API 价值` 下方渲染空白边框条的问题.
+- **修复非会话引导页与「选择计划」页悬浮提问导航条穿透显示**. 收紧对话页悬浮提问与书签导航胶囊的挂载守卫, 在客户端登录、账号验证与套餐计划选择等非聊天页面自动隐藏导航浮条.
+- **统一规范化仓库地址至 `elvisc06/antigravity-context-viewer` 并继续优化性能与稳定性**. 对齐插件清单、社区讨论、扩展元数据与更新校验链接至规范仓库地址, 校准请求详情缓存命中统计口径, 拦截损坏翻译占位锚点写入持久化缓存, 补齐社区表情回应失败即时回滚, 并在思考期与 120Hz 流式输出期间降低导航胶囊毛玻璃、侧栏最近会话监听与长代码块扫描开销以继续优化.
 
 ### 致谢
 
-- 感谢 @jackgojo931-cyber 反馈长对话回到顶部圆钮在浅色主题下的箭头对比度问题 (#562).
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1165-en">
+<details id="v1169-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.65_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.65_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.65_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.65.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.69_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.69_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.69_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.69.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **High-Contrast Scroll-to-Top Button & Cross-Theme Guardrails (#562)**. Aligned scroll-to-top button theming with the full host/pill light-dark tone matrix and explicit high-contrast foreground/SVG colors, while adding dark-theme inverse guards to command-palette `prefers-color-scheme: light` rules.
-- **Local LS CSRF Rotation Recovery, Sidecar Module Resolution & NO_PROXY Wildcards**. Added CSRF refresh retry in `callQuotaAutoStart` without triggering 6-hour account blocks, added dual-stack `127.0.0.1 / ::1` CDP WebSocket fallback, unified Sidecar `resolvePluginModule` lookups and state-dir propagation, and supported Windows right-wildcard `NO_PROXY` rules plus macOS shorthand CIDRs.
-- **Coordinated Host-Guard Stop on ASAR Restore & Multi-Profile CLI / WSL2 Batch Discovery**. Stopped active target `host-guard` daemons before restoring legacy patched ASARs, and expanded batch session discovery across `JETSKI_APP_DATA_DIR`, `antigravity-cli/profiles/*`, and validated WSL2 directories.
-- **Safe HTML File-Tree Clicks, 2.43.1 Split-Pane Isolation & Two-Phase Dynamic-BG Pipeline**. Restored single-click opening for safe small HTML files, scoped `2.43.1` split-pane `+` menus and batch action docks with macOS `Cmd` sweep support, separated DOM reads/writes in `dynamic-bg`, and added `ResizeObserver` tracking and minimized guards to next-prompt ghost text with continued optimizations.
+- **Fixed Empty Amber Warning Box on Accounts & Quota**. Enforced explicit `[hidden]` suppression on `.ag-ac-partial-history-banner` and companion status badges so empty warning borders no longer appear below API Value when partial-history notices are inactive.
+- **Prevented Chat Navigation Capsule Leakage on Non-Chat Screens**. Tightened route and conversation-container guards for the floating prompt/bookmark navigation capsule so it stays hidden on login, account verification, onboarding, and plan-selection screens.
+- **Canonical Repository Alignment & Continued 120Hz Streaming Optimizations**. Aligned manifests, community lounge endpoints, extension metadata, and update links to `elvisc06/antigravity-context-viewer`, refined per-request cache-hit accounting, blocked corrupted translation placeholder tokens from poisoning persistent caches, added immediate rollback on failed community reactions, and reduced thinking-state glass, sidebar observer, and streaming code-block overhead with continued optimizations.
 
 ### Credits
 
-- Thanks to @jackgojo931-cyber for reporting Issue #562.
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.69 - 2026-12-25
+
+### 简体中文
+- 为 `.ag-ac-partial-history-banner` 及关联 `[hidden]` 元素补齐显式隐藏样式, 修复「账号与额度」页顶部残留空心黄色边框条的问题.
+- 强化对话页悬浮提问与书签导航胶囊的挂载守卫, 防止在登录、账号验证及「选择计划」等非会话拦截界面穿透显示.
+- 统一规范化官方仓库地址至 `elvisc06/antigravity-context-viewer`, 校准请求缓存命中统计口径, 拦截损坏翻译占位锚点写入缓存, 补齐社区表情回应失败回滚, 并降低思考期与 120Hz 流式输出期间的导航毛玻璃、侧栏监听与代码块扫描开销以继续优化.
+
+### English
+- Enforced explicit `[hidden]` suppression on `.ag-ac-partial-history-banner` and companion elements to eliminate the empty amber border box below API Value on Accounts & Quota.
+- Tightened conversation-view guards for the floating prompt/bookmark navigation capsule so it never leaks onto login, account-verification, or plan-selection screens.
+- Aligned canonical repository references to `elvisc06/antigravity-context-viewer`, refined request cache-hit accounting, blocked malformed translation anchors from persistent caches, added community reaction failure rollback, and reduced 120Hz streaming observer and thinking-state glass overhead with continued optimizations.
+
+## v1.1.68 - 2026-12-25
+
+### 简体中文
+- 适配 Antigravity 2.43.1 `thinking-collapsible-trigger` / `thinking-collapsible-content` 兄弟折叠结构与超长思考段落完整键值映射, 修复展开后的思考摘要正文未翻译问题并严格隔离 `planner-response-text` 正式回答 (#563).
+- 修复 `/compact` 压缩完成后发送新消息进入 `PreInvocation` 或出现完成横幅时上一轮末尾压缩旋转提示滞留不消失的问题, 并区分手动压缩与自动压缩状态文案.
+- 实现忙碌期打字预测 O(1) 零回流短路、实时翻译打字突发让路、顶栏与侧栏浮层思考期毛玻璃降耗及空闲合成层/隐藏画布回收、长会话尾部逆序扫描与折叠精简面板退避休眠以继续优化.
+
+### English
+- Added Antigravity 2.43.1 sibling `thinking-collapsible-trigger` / `thinking-collapsible-content` recognition and long-paragraph key preservation for expanded thinking summary translation while strictly isolating `planner-response-text` formal replies (#563).
+- Cleared the turn-footer compacting indicator immediately upon compaction completion or next-turn `PreInvocation` / user prompt advancement without waiting for streaming tokens, and differentiated manual vs. auto-compaction labels.
+- Delivered busy-host zero-reflow typing predictor short-circuits, typing-burst translation yields, thinking-state topbar/sidebar glass fallbacks with idle compositor and `0x0`/`1x1` canvas reclamation, O(1) reverse turn scanning, and folded right-pane backoff sleep with continued optimizations.
+
+## v1.1.67 - 2026-12-25
+
+### 简体中文
+- 为动态光学背景新增均衡省电 / 超低功耗 / 原生高刷三档渲染策略与思考极光硬件平滑缩放, 移除双缓冲保留与 `backdrop-filter` 过渡动画, 并优化输入框流光着色器早退与 `1.5x` DPR 收敛以大幅降低思考态 GPU 占用.
+- 在思考结束及输入框流光、打字预测光效空闲隐藏后立即将离屏 WebGL / Canvas 缓冲区归零或缩至 `1x1`, 消除思考后内存长期滞留.
+- 将打字光效光标几何读取合并为单帧单次测量、移除击键同步回流并在打字突发窗口期暂停根级极光变量写入与气泡毛玻璃重算, 根除思考时打字掉帧.
+- 集成完整面板多轮压缩标记聚合、存储清理失败原子回滚、分栏分割线导航避让 (#559) 及 2.43.1 启动底板层 CDP 跳过与单目标超时隔离以继续优化.
+
+### English
+- Added Balanced / Eco Power / Native High-Refresh rendering policies with hardware-upsampled thinking aurora, disabled WebGL `preserveDrawingBuffer` and `backdrop-filter` transitions, and added Composer Glow interior fragment early-exit with `1.5x` DPR capping to cut thinking-state GPU load.
+- Reclaimed detached and idle offscreen WebGL/Canvas buffers (`0x0` / `1x1`) immediately after thinking or focus loss to eliminate lingering memory overhead.
+- Coalesced typing-FX caret reads to one `rAF` pass per frame, eliminated synchronous keystroke reflows, and paused root aurora variable writes plus historical bubble blur resampling during typing bursts.
+- Integrated Full Panel multi-compaction marker aggregation, atomic storage-reclaim rollback, splitter-safe navigation guards (#559), and Antigravity 2.43.1 non-workbench CDP backdrop filtering with continued optimizations.
+
+## v1.1.66 - 2026-12-25
+
+### 简体中文
+- 同步新版 Antigravity 2.43.1 全部 30 种客户端语言并完整保留既有 21 种语言 (合计 32 种语言, 含纯矢量圆形国旗滚轮、守护通知、Sidecar 与 VS Code 扩展), 未手动指定时默认自动跟随客户端与系统语言并实时联动.
+- 为「最近会话」补齐行内归档与更多操作按钮及完整客户端原生会话右键菜单 (归档、删除、原地重命名、仅固定此对话、固定整个项目、标记为未读/已读、复制对话名称/对话 ID/项目名称、分支会话、分屏).
+- 将「批量管理」旁 `Ctrl 扫过即选` 微动提示改为进入批量模式后弹出显示、退出即收起, 并修复侧贴提问悬浮导航条向右收起越界残影问题.
+- 支持 2.43.1 大头部会话工作区扫描与双栏 `cascadeId` 解析、工作区音视频预览 `206 Range` 分片与 UTF-16 解码、`.ts` 纯文本安全打开以及状态栏焦点、最小化唤醒和单附件草稿恢复以继续优化.
+
+### English
+- Synced all 30 Antigravity 2.43.1 client locales while preserving existing 21 plugin locales (32 total languages across UI dictionaries, circular vector flag wheels, host-guard notifications, Sidecar, and VS Code), defaulting to automatic client/system language following when not manually overridden.
+- Completed inline hover actions and full native context-menu parity on Recent Sessions (Archive, Delete, inline Rename, Pin Conversation, Pin Entire Project, Mark Unread/Read, Copy Name/ID/Project, Fork, and Split).
+- Switched the Batch Management `Ctrl` sweep hint to display on batch-mode activation only, and added strict right-edge clipping and collapse choreography to the turn-navigation capsule.
+- Added 256 KB CLI transcript workspace scanning with `2.43.1` split-pane `cascadeId` support, HTTP `206 Range` media previews and UTF-16 decoding, safe text opening for `.ts` snippets, flat toolbar focus guards, Windows `-30000` wakeups, and single-file attachment restore with continued optimizations.
 
 ## v1.1.65 - 2026-12-25
 
@@ -957,7 +1005,7 @@
 
 ### Highlights
 
-- **Dual-Owner Official Asset Download Verification and External URL Whitelists After Repository Owner Rename (#509)**. Updated `isOfficialAssetDownloadUrl` in `lib/meter-collector.js`, `isValidExternalUrl` in `lib/meter-core.js`, and `isSafeHttpsUrl` in `src/renderer/quick-issue-pr-portal.js` to accept both `elvisc06/antigravity-context-viewer` and legacy `elviscjn-cjn/antigravity-context-viewer` while preserving strict third-party and path-traversal rejection. Users on `v1.1.16` or earlier whose local updater still enforces the legacy single-owner check should manually download `v1.1.17` or re-run the install script once; subsequent in-app updates work seamlessly.
+- **Dual-Owner Official Asset Download Verification and External URL Whitelists After Repository Owner Rename (#509)**. Updated `isOfficialAssetDownloadUrl` in `lib/meter-collector.js`, `isValidExternalUrl` in `lib/meter-core.js`, and `isSafeHttpsUrl` in `src/renderer/quick-issue-pr-portal.js` to accept both `elvisc06/antigravity-context-viewer` and legacy `elvisc06/antigravity-context-viewer` while preserving strict third-party and path-traversal rejection. Users on `v1.1.16` or earlier whose local updater still enforces the legacy single-owner check should manually download `v1.1.17` or re-run the install script once; subsequent in-app updates work seamlessly.
 - **4-Hop HTTP 301/302/307/308 Redirect Following, ETag 304 Conditional Caching, and Persistent Offline Fallback for Community Hub & Star Badge (#509)**. Added trusted GitHub redirect following with `/repositories/1079825753` canonical prefix caching in `lib/meter-community-submit.js` and `lib/meter-star-badge.js`, dual-owner recognition for `elvisc06`, `ETag / If-None-Match` 304 zero-quota hits, tri-state diagnostics (`rate_limited` countdown, `auth_expired` automatic anonymous downgrade, `network_offline`), exponential backoff, and persistent cached thread display instead of zeroing out counts.
 
 ### Credits
