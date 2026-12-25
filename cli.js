@@ -5451,7 +5451,10 @@ function parseCliArgs(args = []) {
           return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
         }
         const nextVal = String(args[i + 1] ?? '');
-        if (!nextVal.trim() || nextVal.startsWith('-')) {
+        if (!nextVal.trim()) {
+          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
+        }
+        if (nextVal.startsWith('-')) {
           return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_flag_value', unknownArg: a };
         }
         flagValues[a] = nextVal;

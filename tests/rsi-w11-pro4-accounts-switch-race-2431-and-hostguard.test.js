@@ -605,7 +605,7 @@ test('HostGuard 磁盘补丁落后于 live-runtime 时锁定时静默等待、�
   assert.equal(recoverCalls, 0, '文件锁定时不得强行改盘');
   assert.equal(notifications.length, 0, '等待解锁必须静默，不得弹通知打扰');
 
-  const targetKey = computeAsarTargetKey(asarPath);
+  const targetKey = computeAsarTargetKey(asarPath, 'win32');
   const lockedState = hostGuard.readTargetGuardState(stateDir, targetKey);
   assert.equal(lockedState.status, 'waiting_for_host_unlock');
   assert.equal(lockedState.lastError, null);

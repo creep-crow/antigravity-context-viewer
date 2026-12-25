@@ -6421,3 +6421,191 @@ test('被动轮询渲染层与采集器联合回归：宿主从 A 切到 B 后�
     collectorMod.resetQuotaHostCacheForTest();
   }
 });
+
+test('切号锁回归：宿主失败回退与直连刷新期间切号锁激活均不得触发或提交额度写入，且快照与账本保持不变', async () => {
+  const accountsMod = require('../lib/meter-accounts');
+  const ledgerMod = require('../lib/meter-quota-ledger');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-switch-lock-fallback-'));
+  const emailA = 'switchlock.active@example.com';
+  const scopeA = accountsMod.buildAccountScopeKey(emailA);
+  const t0 = 1776100000000;
+
+  const initialSnap = {
+    fetchedAtMs: t0,
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        title: 'Gemini',
+        buckets: [
+          { windowKey: '5h', windowShort: '5h', remainingFraction: 0.77, resetTimeIso: new Date(t0 + 5 * 3600000).toISOString() }
+        ]
+      }
+    ]
+  };
+
+  let fetchCalls = 0;
+  let acquireLockOnDirectFetch = false;
+  let switchLockPath = '';
+
+  const mgr = accountsMod.createAccountsManager({
+    stateDir: tmpDir,
+    directBackupAccountQuotaQueryEnabled: true,
+    fetch: async (url) => {
+      fetchCalls += 1;
+      const u = String(url || '');
+      if (acquireLockOnDirectFetch && switchLockPath && !fs.existsSync(switchLockPath)) {
+        fs.writeFileSync(switchLockPath, JSON.stringify({ pid: process.pid, acquiredAtMs: Date.now() }), 'utf8');
+      }
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ access_token: 'tok-fresh-direct', expires_in: 3600 })
+        };
+      }
+      if (u.includes('loadCodeAssist')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ cloudaicompanionProject: 'proj-lock', currentTier: { id: 'g1-pro-tier' } })
+        };
+      }
+      if (u.includes('fetchAvailableModels')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            models: {
+              'gemini-4-hydrogen': {
+                displayName: 'Gemini 4 Hydrogen',
+                quotaInfo: {
+                  remainingFraction: 0.12,
+                  resetTime: new Date(t0 + 4 * 3600000).toISOString()
+                }
+              }
+            }
+          })
+        };
+      }
+      if (u.includes('retrieveUserQuotaSummary')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            buckets: [
+              {
+                modelId: 'gemini-4-hydrogen',
+                remainingFraction: 0.12,
+                resetTime: new Date(t0 + 4 * 3600000).toISOString()
+              }
+            ]
+          })
+        };
+      }
+      throw new Error(`Unexpected mock fetch URL: ${u}`);
+    }
+  });
+
+  const readLedgerCount = () => {
+    const data = JSON.parse(ledgerMod.exportQuotaLedgerJson({ stateDir: tmpDir, accountScopeKey: scopeA }));
+    return Array.isArray(data?.snapshots) ? data.snapshots.length : 0;
+  };
+
+  try {
+    switchLockPath = mgr.getPaths().switchLockPath;
+    mgr.addAccountWithCredential({
+      email: emailA,
+      accessToken: 'tok-init',
+      refreshToken: 'ref-init',
+      expiresAt: new Date(Date.now() + 3600000).toISOString()
+    });
+    const stInit = mgr.loadStore();
+    stInit.activeAccountEmail = emailA;
+    mgr.saveStore(stInit);
+    const seedRes = await mgr.refreshAccountQuota(emailA, {
+      force: true,
+      manual: true,
+      nowMs: t0,
+      fetchActiveHostSnapshot: async () => ({
+        ok: true,
+        email: emailA,
+        accountScopeKey: scopeA,
+        identityVerified: true,
+        fetchedAtMs: t0,
+        snapshot: initialSnap
+      })
+    });
+    assert.equal(seedRes.ok, true);
+    const ledgerCountAfterSeed = readLedgerCount();
+    assert.equal(ledgerCountAfterSeed, 1);
+
+    const beforeAcc = mgr.loadStore().accounts[emailA];
+    assert.equal(beforeAcc.quotaSource, 'host_local_snapshot');
+    assert.equal(beforeAcc.lastQuotaUpdatedAtMs, t0);
+    assert.equal(beforeAcc.quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.77);
+
+    // 1) Switch starts during fetchActiveHostSnapshot, which returns an ordinary transient failure.
+    // Must block before falling through to direct refresh: 0 direct fetch calls, snapshot & ledger untouched.
+    fetchCalls = 0;
+    acquireLockOnDirectFetch = false;
+    try {
+      const hostFailLockedRes = await mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 60000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => {
+          fs.writeFileSync(switchLockPath, JSON.stringify({ pid: process.pid, acquiredAtMs: Date.now() }), 'utf8');
+          return { ok: false, error: 'transient' };
+        }
+      });
+      assert.equal(mgr.isSwitchInFlight(), true);
+      assert.equal(fetchCalls, 0, '切号锁在宿主请求期间激活后，严禁回退发起任何直连请求');
+      assert.equal(hostFailLockedRes.ok, false);
+      assert.equal(hostFailLockedRes.status, 'blocked');
+      assert.equal(hostFailLockedRes.reason, 'switch_lock_active');
+      assert.equal(hostFailLockedRes.switchLocked, true);
+      assert.equal(mgr.getAccountRefreshStatus(emailA).state, 'blocked');
+
+      const afterHostFailAcc = mgr.loadStore().accounts[emailA];
+      assert.equal(afterHostFailAcc.quotaSource, 'host_local_snapshot');
+      assert.equal(afterHostFailAcc.lastQuotaUpdatedAtMs, t0);
+      assert.equal(afterHostFailAcc.quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.77);
+      assert.equal(readLedgerCount(), ledgerCountAfterSeed, '宿主失败回退被拒绝时不得写入 SQLite 账本');
+    } finally {
+      try { fs.unlinkSync(switchLockPath); } catch {}
+    }
+
+    // 2) Host returns transient failure while unlocked, then switch lock is acquired during the direct request.
+    // Must reject before committing async direct result: snapshot & ledger remain untouched.
+    fetchCalls = 0;
+    acquireLockOnDirectFetch = true;
+    try {
+      const directLockedRes = await mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 120000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+      });
+      assert.equal(mgr.isSwitchInFlight(), true);
+      assert.ok(fetchCalls >= 1, '该用例应实际进入直连请求并在异步请求期间触发切号锁');
+      assert.equal(directLockedRes.ok, false);
+      assert.equal(directLockedRes.status, 'blocked');
+      assert.equal(directLockedRes.reason, 'switch_lock_active');
+      assert.equal(directLockedRes.switchLocked, true);
+      assert.equal(mgr.getAccountRefreshStatus(emailA).state, 'blocked');
+
+      const afterDirectAcc = mgr.loadStore().accounts[emailA];
+      assert.equal(afterDirectAcc.quotaSource, 'host_local_snapshot', '直连刷新提交被拒绝时不得覆盖 quotaSource');
+      assert.equal(afterDirectAcc.lastQuotaUpdatedAtMs, t0, '直连刷新提交被拒绝时不得覆盖 lastQuotaUpdatedAtMs');
+      assert.equal(afterDirectAcc.quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.77, '直连刷新提交被拒绝时不得覆盖 quotaSnapshot');
+      assert.equal(readLedgerCount(), ledgerCountAfterSeed, '直连刷新提交被拒绝时不得写入 SQLite 账本');
+    } finally {
+      try { fs.unlinkSync(switchLockPath); } catch {}
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

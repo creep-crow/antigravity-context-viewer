@@ -1514,8 +1514,11 @@ test('专项复核 7：改写目标后发生后续异常时的真实快照回滚
 
     const origWriteFile = fs.writeFileSync;
     fs.writeFileSync = (p, data, opt) => {
-      if (typeof p === 'string' && p.endsWith('installation.json')) {
-        throw new Error('Simulated disk full or permission error while saving installation.json');
+      if (typeof p === 'string') {
+        const base = path.basename(p);
+        if (base === 'installation.json' || (base.startsWith('installation.json.') && base.endsWith('.tmp'))) {
+          throw new Error('Simulated disk full or permission error while saving installation.json');
+        }
       }
       return origWriteFile(p, data, opt);
     };

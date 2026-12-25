@@ -462,18 +462,18 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
   assert.equal(parseCliArgs(['unknown-cmd']).exitCode, 1);
   assert.equal(parseCliArgs(['status', '--unknown']).showHelp, true);
   assert.equal(parseCliArgs(['install', '--port']).reason, 'missing_value');
-  for (const [argv, missingFlag] of [
-    [['install', '--lang', '--force'], '--lang'],
-    [['install', '--path', '--pure-meter-only'], '--path'],
-    [['install', '--port', '   '], '--port'],
-    [['uninstall', '--path', '--all'], '--path'],
-    [['uninstall', '--state-dir', '--force'], '--state-dir']
+  for (const [argv, missingFlag, expectedReason] of [
+    [['install', '--lang', '--force'], '--lang', 'missing_flag_value'],
+    [['install', '--path', '--pure-meter-only'], '--path', 'missing_flag_value'],
+    [['install', '--port', '   '], '--port', 'missing_value'],
+    [['uninstall', '--path', '--all'], '--path', 'missing_flag_value'],
+    [['uninstall', '--state-dir', '--force'], '--state-dir', 'missing_flag_value']
   ]) {
     assert.deepEqual(parseCliArgs(argv), {
       cmd: 'unknown',
       showHelp: true,
       exitCode: 1,
-      reason: 'missing_value',
+      reason: expectedReason,
       unknownArg: missingFlag
     }, `${JSON.stringify(argv)} must reject missing value without dispatching command`);
   }
