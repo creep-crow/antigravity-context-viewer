@@ -15,6 +15,7 @@ const {
   verifyDirectoryMatchesManifestSync,
   issueBatchConfirmToken,
   dispatchSessionBatchAction,
+  getSessionBatchState,
   verifyBackupIntegrityAsync,
   batchDeleteSessionsWithBackupAsync,
   undoBatchTransactionAsync
@@ -396,3 +397,223 @@ test('async fallback: custom sync-only options.fs without fs.promises falls back
     s1.initialManifest.files.find((f) => f.relPath === '.system_generated/logs/transcript.jsonl').sha256
   );
 });
+
+test('async undo atomicity: corrupting only second backup leaves all live directories and metadata untouched', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-2nd-corrupt-');
+  const s1 = seedSession(sandbox, 'e1000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'u1' });
+  const s2 = seedSession(sandbox, 'e1000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'u2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  // Seed metadata & tags before delete
+  const pinRes = await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts);
+  assert.equal(pinRes.ok, true);
+  const tagRes = await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['important'] }, sandbox.opts);
+  assert.equal(tagRes.ok, true);
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false);
+  assert.equal(fs.existsSync(s2.sessionDir), false);
+
+  // Corrupt ONLY the second session's backup
+  const backup2Transcript = path.join(delRes.backupDir, 'files', s2.sessionId, '.system_generated', 'logs', 'transcript.jsonl');
+  const fd = fs.openSync(backup2Transcript, 'r+');
+  try {
+    fs.writeSync(fd, Buffer.from([0xba, 0xad, 0xf0, 0x0d]), 0, 4, 8);
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  const undoRes = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, sandbox.opts);
+
+  assert.equal(undoRes.ok, false);
+  assert.equal(undoRes.code, 'SHA256_INTEGRITY_MISMATCH');
+  assert.equal(fs.existsSync(s1.sessionDir), false, 'first session dir must NOT be restored when second backup is corrupted');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 'second session dir must remain absent');
+
+  const leftoverEntries = fs.readdirSync(sandbox.brainDir);
+  assert.deepEqual(leftoverEntries, [], 'no leftover staging or swap directories may remain after aborted undo');
+
+  const state = getSessionBatchState(sandbox.opts);
+  assert.equal(state.sessions[s1.sessionId], undefined);
+  assert.equal(state.sessions[s2.sessionId], undefined);
+  assert.equal(state.userTags[s1.sessionId], undefined);
+  assert.equal(state.userTags[s2.sessionId], undefined);
+  const txRec = state.transactions.find((tx) => tx.txId === delRes.txId);
+  assert.ok(txRec);
+  assert.equal(txRec.undoneAt, null);
+
+  const manifest = JSON.parse(fs.readFileSync(delRes.manifestPath, 'utf8'));
+  assert.equal(manifest.undoneAt || null, null);
+});
+
+test('async undo commit failure: mid-swap rename error rolls back already-placed live directory and keeps metadata unchanged', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-swap-fail-');
+  const s1 = seedSession(sandbox, 'f1000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'sw1' });
+  const s2 = seedSession(sandbox, 'f1000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'sw2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+
+  // Inject EIO when renaming staged s2 into its live directory (after s1 has already been renamed!)
+  const failingFs = Object.create(fs);
+  const failingPromises = Object.create(fs.promises);
+  failingPromises.rename = async (src, dest) => {
+    if (path.resolve(dest) === path.resolve(s2.sessionDir)) {
+      const err = new Error('Simulated rename failure on second session during undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.promises.rename(src, dest);
+  };
+  Object.defineProperty(failingFs, 'promises', { value: failingPromises, enumerable: true, configurable: true });
+
+  const undoRes = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, { ...sandbox.opts, fs: failingFs });
+
+  assert.equal(undoRes.ok, false);
+  assert.equal(undoRes.code, 'EIO');
+  assert.equal(undoRes.rolledBack, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false, 'first session dir must be rolled back after second session rename fails');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 'second session dir must remain absent');
+  assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap directories may remain');
+
+  const state = getSessionBatchState(sandbox.opts);
+  const txRec = state.transactions.find((tx) => tx.txId === delRes.txId);
+  assert.ok(txRec);
+  assert.equal(txRec.undoneAt, null);
+
+  // A subsequent clean undo must still succeed completely
+  const retryUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, sandbox.opts);
+  assert.equal(retryUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+});
+
+test('async undo commit failure: manifest write error rolls back both live directories and metadata together (delete & migrate)', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-meta-fail-');
+  const s1 = seedSession(sandbox, 'f2000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'mf1' });
+  const s2 = seedSession(sandbox, 'f2000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'mf2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  // 1. Test delete -> undo where manifest.json write fails AFTER live dirs & batchMeta/tags were mutated
+  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
+  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['keep-me'] }, sandbox.opts)).ok, true);
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+
+  const manifestFailFs = Object.create(fs);
+  manifestFailFs.renameSync = (src, dest) => {
+    if (path.resolve(dest) === path.resolve(delRes.manifestPath)) {
+      const err = new Error('Simulated manifest write failure during undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.renameSync(src, dest);
+  };
+
+  const failedUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, { ...sandbox.opts, fs: manifestFailFs });
+
+  assert.equal(failedUndo.ok, false);
+  assert.equal(failedUndo.code, 'EIO');
+  assert.equal(failedUndo.rolledBack, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false, 's1 dir must be rolled back when commit fails');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 's2 dir must be rolled back when commit fails');
+  assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap dirs');
+
+  const stateAfterFail = getSessionBatchState(sandbox.opts);
+  assert.equal(stateAfterFail.sessions[s1.sessionId], undefined, 's1 metadata must be rolled back to deleted state');
+  assert.equal(stateAfterFail.sessions[s2.sessionId], undefined, 's2 metadata must be rolled back to deleted state');
+  assert.equal(stateAfterFail.userTags[s1.sessionId], undefined, 's1 tags must be rolled back to deleted state');
+  assert.equal(stateAfterFail.userTags[s2.sessionId], undefined, 's2 tags must be rolled back to deleted state');
+  assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
+
+  // Clean undo succeeds after rollback
+  const cleanUndo = await dispatchSessionBatchAction({ action: 'undo', txId: delRes.txId }, sandbox.opts);
+  assert.equal(cleanUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+
+  // 2. Test migrate (existing live dirs swapped to prevSwapDir) -> undo where manifest.json write fails
+  const migToken = issueBatchConfirmToken({
+    action: 'migrate_project',
+    sessionIds,
+    targetProject: sandbox.project2Dir
+  });
+  const migRes = await dispatchSessionBatchAction({
+    action: 'migrate',
+    sessionIds,
+    targetProject: sandbox.project2Dir,
+    targetProjectName: 'beta',
+    confirmed: true,
+    confirmToken: migToken
+  }, sandbox.opts);
+  assert.equal(migRes.ok, true);
+  const migratedS1Manifest = scanDirectoryManifestSync(s1.sessionDir, fs, { ignoreAtomicTmp: true });
+  const migratedS2Manifest = scanDirectoryManifestSync(s2.sessionDir, fs, { ignoreAtomicTmp: true });
+
+  const migManifestFailFs = Object.create(fs);
+  migManifestFailFs.renameSync = (src, dest) => {
+    if (path.resolve(dest) === path.resolve(migRes.manifestPath)) {
+      const err = new Error('Simulated manifest write failure during migrate undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.renameSync(src, dest);
+  };
+
+  const failedMigUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: migRes.txId
+  }, { ...sandbox.opts, fs: migManifestFailFs });
+
+  assert.equal(failedMigUndo.ok, false);
+  assert.equal(failedMigUndo.code, 'EIO');
+  assert.equal(failedMigUndo.rolledBack, true);
+
+  // Live dirs must be swapped back to their migrated project2Dir state
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, migratedS1Manifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, migratedS2Manifest, fs);
+  const migStateAfterFail = getSessionBatchState(sandbox.opts);
+  assert.equal(migStateAfterFail.workspaceMap[s1.sessionId]?.workspaceRoot, sandbox.project2Dir);
+  assert.equal(migStateAfterFail.workspaceMap[s2.sessionId]?.workspaceRoot, sandbox.project2Dir);
+  assert.equal(migStateAfterFail.transactions.find((tx) => tx.txId === migRes.txId)?.undoneAt, null);
+
+  // Clean undo of migrate now restores original project1Dir files and metadata
+  const cleanMigUndo = await dispatchSessionBatchAction({ action: 'undo', txId: migRes.txId }, sandbox.opts);
+  assert.equal(cleanMigUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+});
+
