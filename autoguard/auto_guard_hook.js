@@ -148,7 +148,9 @@ function extractToolTarget(toolCall) {
   return { kind: 'other', toolName: name, target: JSON.stringify(args).slice(0, 300) };
 }
 
-function normalizeForCompare(rawPath) {
+const MAX_SYMLINK_DEPTH = 40;
+
+function toAbsolutePath(rawPath) {
   let p = String(rawPath || '').trim();
   if (!p) return '';
   if (/^file:\/\//i.test(p)) {
@@ -158,25 +160,135 @@ function normalizeForCompare(rawPath) {
       p = p.replace(/^file:\/\/\/?/i, '');
     }
   }
-  const resolved = path.resolve(p).replace(/[\\/]+$/, '');
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  return path.resolve(p);
+}
+
+function formatForCompare(absPath) {
+  if (!absPath) return '';
+  const parsedRoot = path.parse(absPath).root;
+  const trimmed = absPath === parsedRoot ? absPath : absPath.replace(/[\\/]+$/, '');
+  return process.platform === 'win32' ? trimmed.toLowerCase() : trimmed;
+}
+
+function normalizeForCompare(rawPath) {
+  const abs = toAbsolutePath(rawPath);
+  if (!abs) return '';
+  return formatForCompare(abs);
+}
+
+function isPathWithinRoot(targetNorm, rootNorm) {
+  if (!targetNorm || !rootNorm) return false;
+  if (targetNorm === rootNorm) return true;
+  const prefix = rootNorm.endsWith(path.sep) ? rootNorm : `${rootNorm}${path.sep}`;
+  return targetNorm.startsWith(prefix);
+}
+
+function resolveCanonicalPath(rawPath, depth = 0) {
+  if (depth > MAX_SYMLINK_DEPTH) {
+    return { ok: false, path: '', errorCode: 'ELOOP' };
+  }
+  const abs = toAbsolutePath(rawPath);
+  if (!abs) {
+    return { ok: false, path: '', errorCode: 'EINVAL' };
+  }
+  try {
+    return { ok: true, path: fs.realpathSync(abs) };
+  } catch (err) {
+    if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) {
+      return { ok: false, path: '', errorCode: err?.code || 'ERR' };
+    }
+  }
+
+  let cur = abs;
+  const remaining = [];
+  while (true) {
+    let st = null;
+    try {
+      st = fs.lstatSync(cur);
+    } catch (lstatErr) {
+      if (!lstatErr || (lstatErr.code !== 'ENOENT' && lstatErr.code !== 'ENOTDIR')) {
+        return { ok: false, path: '', errorCode: lstatErr?.code || 'ERR' };
+      }
+      const parent = path.dirname(cur);
+      if (parent === cur) {
+        return { ok: true, path: abs, lexicalFallback: true };
+      }
+      remaining.push(path.basename(cur));
+      cur = parent;
+      continue;
+    }
+
+    if (st.isSymbolicLink()) {
+      let linkTarget = '';
+      let realParent = '';
+      try {
+        linkTarget = fs.readlinkSync(cur);
+        if (process.platform === 'win32' && linkTarget.startsWith('\\\\?\\')) {
+          linkTarget = linkTarget.startsWith('\\\\?\\UNC\\')
+            ? `\\\\${linkTarget.slice(8)}`
+            : linkTarget.slice(4);
+        }
+        realParent = fs.realpathSync(path.dirname(cur));
+      } catch (linkErr) {
+        return { ok: false, path: '', errorCode: linkErr?.code || 'ERR' };
+      }
+      const nextBase = path.resolve(realParent, linkTarget);
+      const nextPath = remaining.length > 0
+        ? path.join(nextBase, ...[...remaining].reverse())
+        : nextBase;
+      return resolveCanonicalPath(nextPath, depth + 1);
+    }
+
+    try {
+      const realCur = fs.realpathSync(cur);
+      const finalPath = remaining.length > 0
+        ? path.join(realCur, ...[...remaining].reverse())
+        : realCur;
+      return { ok: true, path: finalPath };
+    } catch (realErr) {
+      return { ok: false, path: '', errorCode: realErr?.code || 'ERR' };
+    }
+  }
 }
 
 function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()) {
   if (!filePath) return true;
   if (!Array.isArray(workspacePaths) || workspacePaths.length === 0) return true;
-  const targetNorm = normalizeForCompare(filePath);
-  if (!targetNorm) return true;
+  const targetLexical = normalizeForCompare(filePath);
+  if (!targetLexical) return true;
+
+  const targetCanonicalRes = resolveCanonicalPath(filePath);
+  if (!targetCanonicalRes.ok) return false;
+  const targetCanonical = formatForCompare(targetCanonicalRes.path);
+  if (!targetCanonical) return false;
 
   const safeRoots = [
     ...workspacePaths,
     path.join(homeDir, '.gemini', 'antigravity')
   ];
 
+  let lexicalMatched = false;
+  let canonicalMatched = false;
+
   for (const root of safeRoots) {
-    const rootNorm = normalizeForCompare(root);
-    if (!rootNorm) continue;
-    if (targetNorm === rootNorm || targetNorm.startsWith(`${rootNorm}${path.sep}`)) {
+    const rootLexical = normalizeForCompare(root);
+    if (!rootLexical) continue;
+
+    const rootCanonicalRes = resolveCanonicalPath(root);
+    if (!rootCanonicalRes.ok) continue;
+    const rootCanonical = formatForCompare(rootCanonicalRes.path);
+    if (!rootCanonical) continue;
+
+    if (
+      isPathWithinRoot(targetLexical, rootLexical) ||
+      isPathWithinRoot(targetLexical, rootCanonical)
+    ) {
+      lexicalMatched = true;
+    }
+    if (isPathWithinRoot(targetCanonical, rootCanonical)) {
+      canonicalMatched = true;
+    }
+    if (lexicalMatched && canonicalMatched) {
       return true;
     }
   }
@@ -219,7 +331,12 @@ function evaluateToolCallPure(input, config = {}) {
     };
   }
 
-  const denyMatch = matchFirstRule(cfg.denyRules, target);
+  const canonicalRes = kind === 'file' && target ? resolveCanonicalPath(target) : null;
+  const canonicalTarget = canonicalRes && canonicalRes.ok ? canonicalRes.path : '';
+
+  const denyMatch =
+    matchFirstRule(cfg.denyRules, target) ||
+    (canonicalTarget && canonicalTarget !== target ? matchFirstRule(cfg.denyRules, canonicalTarget) : null);
   if (denyMatch) {
     return {
       decision: 'deny',
@@ -232,13 +349,27 @@ function evaluateToolCallPure(input, config = {}) {
     };
   }
 
-  const askMatch = matchFirstRule(cfg.askRules, target);
+  const askMatch =
+    matchFirstRule(cfg.askRules, target) ||
+    (canonicalTarget && canonicalTarget !== target ? matchFirstRule(cfg.askRules, canonicalTarget) : null);
   if (askMatch) {
     return {
       decision: 'force_ask',
       reason: `[Auto Guard 风险确认] 命中高危规则「${askMatch.label || askMatch.id}」，请人工确认`,
       source: 'ask_rule',
       matchedRule: askMatch.label || askMatch.id,
+      kind,
+      toolName,
+      target
+    };
+  }
+
+  if (kind === 'file' && canonicalRes && !canonicalRes.ok) {
+    return {
+      decision: 'force_ask',
+      reason: `[Auto Guard 边界保护] 无法验证目标真实路径 (${target})，请人工确认`,
+      source: 'outside_workspace',
+      matchedRule: '工作区外文件修改保护',
       kind,
       toolName,
       target
@@ -416,6 +547,7 @@ module.exports = {
   resolveStateDir,
   loadEffectiveConfig,
   extractToolTarget,
+  resolveCanonicalPath,
   isPathInsideWorkspaces,
   evaluateToolCallPure,
   runCliHook
