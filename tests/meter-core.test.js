@@ -559,12 +559,8 @@ test('recordModelCalls calibrates from partial streaming usage to final usage an
 test('install script exposes recordCalls in preload and includes local-api in bundled additions', () => {
   const fs = require('fs');
   const path = require('path');
-  const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
-  const modularInstallerSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8');
-  assert.ok(
-    installSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)')
-      || modularInstallerSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)')
-  );
+  const installSrc = [fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8')].join('\n');
+  assert.ok(installSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)'));
   assert.ok(installSrc.includes("'local-api.js'"));
 });
 
