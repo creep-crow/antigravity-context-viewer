@@ -296,6 +296,668 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
   return false;
 }
 
+const COMMAND_WRAPPERS = new Set([
+  'sudo',
+  'env',
+  'command',
+  'builtin',
+  'exec',
+  'nohup',
+  'time'
+]);
+
+function isWindowsPathLike(rawToken) {
+  const s = String(rawToken || '');
+  return (
+    /^[a-zA-Z]:[\\/]/.test(s) ||
+    /^\.{1,2}\\./.test(s) ||
+    /^\.{1,2}\\$/.test(s) ||
+    /^\\\\[^\\\s]+\\/.test(s)
+  );
+}
+
+function peekUntilDelimiter(str, startIdx, delimiterRe) {
+  let end = startIdx;
+  while (end < str.length && !delimiterRe.test(str[end])) {
+    end += 1;
+  }
+  return str.slice(startIdx, end);
+}
+
+function tokenizeAndNormalizeSegment(rawSegment) {
+  const s = String(rawSegment || '');
+  const tokens = [];
+  let i = 0;
+  let unparseable = false;
+
+  while (i < s.length) {
+    while (i < s.length && (s[i] === ' ' || s[i] === '\t')) i += 1;
+    if (i >= s.length) break;
+
+    const start = i;
+    let value = '';
+    let hadQuotesOrEscapes = false;
+    let inSingle = false;
+    let inDouble = false;
+    let doubleQuoteContent = '';
+
+    // Peek raw unquoted span to check if this token looks like a Windows path (e.g. C:\, .\foo, \\server\share\)
+    const remaining = s.slice(start);
+    const firstWs = remaining.search(/[ \t]/);
+    const rawPreview = firstWs === -1 ? remaining : remaining.slice(0, firstWs);
+    const preserveBackslash = isWindowsPathLike(rawPreview);
+
+    while (i < s.length) {
+      const ch = s[i];
+
+      if (inSingle) {
+        if (ch === "'") {
+          inSingle = false;
+          i += 1;
+        } else {
+          value += ch;
+          i += 1;
+        }
+        continue;
+      }
+
+      if (inDouble) {
+        if (ch === '"') {
+          inDouble = false;
+          doubleQuoteContent = '';
+          i += 1;
+        } else if (ch === '\\') {
+          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(s, i, /["\r\n]/);
+          if (isWindowsPathLike(quotedPreview)) {
+            value += ch;
+            doubleQuoteContent += ch;
+            i += 1;
+          } else if (i + 1 < s.length && ('"\\$`\n'.includes(s[i + 1]))) {
+            hadQuotesOrEscapes = true;
+            value += s[i + 1];
+            doubleQuoteContent += ch + s[i + 1];
+            i += 2;
+          } else {
+            value += ch;
+            doubleQuoteContent += ch;
+            i += 1;
+          }
+        } else if (ch === '`' && i + 1 < s.length) {
+          hadQuotesOrEscapes = true;
+          value += s[i + 1];
+          doubleQuoteContent += ch + s[i + 1];
+          i += 2;
+        } else {
+          value += ch;
+          doubleQuoteContent += ch;
+          i += 1;
+        }
+        continue;
+      }
+
+      if (ch === ' ' || ch === '\t') {
+        break;
+      }
+
+      if (ch === "'") {
+        inSingle = true;
+        hadQuotesOrEscapes = true;
+        i += 1;
+        continue;
+      }
+
+      if (ch === '"') {
+        inDouble = true;
+        doubleQuoteContent = '';
+        hadQuotesOrEscapes = true;
+        i += 1;
+        continue;
+      }
+
+      if (ch === '\\') {
+        if (preserveBackslash) {
+          value += ch;
+          i += 1;
+        } else if (i + 1 < s.length) {
+          hadQuotesOrEscapes = true;
+          value += s[i + 1];
+          i += 2;
+        } else {
+          unparseable = true;
+          i += 1;
+        }
+        continue;
+      }
+
+      if (ch === '`') {
+        hadQuotesOrEscapes = true;
+        if (i + 1 < s.length) {
+          value += s[i + 1];
+          i += 2;
+        } else {
+          i += 1;
+        }
+        continue;
+      }
+
+      if (ch === '^' && i + 1 < s.length && s[i + 1] !== ' ' && s[i + 1] !== '\t') {
+        hadQuotesOrEscapes = true;
+        value += s[i + 1];
+        i += 2;
+        continue;
+      }
+
+      value += ch;
+      i += 1;
+    }
+
+    if (inSingle || inDouble) {
+      unparseable = true;
+    }
+
+    tokens.push({
+      raw: s.slice(start, i),
+      value,
+      hadQuotesOrEscapes
+    });
+  }
+
+  return { tokens, unparseable };
+}
+
+function getCommandBinaryIndex(tokens) {
+  let idx = 0;
+  while (idx < tokens.length) {
+    const val = tokens[idx].value;
+    // Skip leading POSIX env assignments like FOO=bar
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(val)) {
+      idx += 1;
+      continue;
+    }
+    const lower = path.basename(val).toLowerCase();
+    if (COMMAND_WRAPPERS.has(lower) && idx + 1 < tokens.length) {
+      idx += 1;
+      // Skip flags to wrappers (e.g. sudo -u root, env -i)
+      while (idx < tokens.length && tokens[idx].value.startsWith('-')) {
+        idx += 1;
+      }
+      continue;
+    }
+    break;
+  }
+  return idx < tokens.length ? idx : 0;
+}
+
+function normalizeRmFlags(tokens, cmdIdx) {
+  if (!tokens.length || cmdIdx >= tokens.length) return null;
+  const cmdBase = path.basename(tokens[cmdIdx].value).toLowerCase();
+  if (cmdBase !== 'rm') return null;
+
+  const shortFlagSet = new Set();
+  const longFlags = [];
+  const positionals = [];
+  let endOfFlags = false;
+
+  for (let i = cmdIdx + 1; i < tokens.length; i += 1) {
+    const val = tokens[i].value;
+    if (!endOfFlags && val === '--') {
+      endOfFlags = true;
+      continue;
+    }
+    if (!endOfFlags && val.startsWith('--')) {
+      const lower = val.toLowerCase();
+      if (lower === '--recursive') {
+        shortFlagSet.add('r');
+      } else if (lower === '--force') {
+        shortFlagSet.add('f');
+      } else {
+        longFlags.push(val);
+      }
+      continue;
+    }
+    if (!endOfFlags && /^-[a-zA-Z]+$/.test(val)) {
+      for (const ch of val.slice(1)) {
+        const lower = ch.toLowerCase();
+        shortFlagSet.add(lower === 'r' || lower === 'f' ? lower : ch);
+      }
+      continue;
+    }
+    positionals.push(val);
+  }
+
+  if (shortFlagSet.size === 0) return null;
+
+  const ordered = [];
+  if (shortFlagSet.has('r')) ordered.push('r');
+  if (shortFlagSet.has('f')) ordered.push('f');
+  for (const ch of shortFlagSet) {
+    if (ch !== 'r' && ch !== 'f') ordered.push(ch);
+  }
+
+  const parts = ['rm', `-${ordered.join('')}`, ...longFlags, ...positionals];
+  return parts.join(' ');
+}
+
+function buildNormalizedSegment(rawSegment) {
+  const trimmed = String(rawSegment || '').trim();
+  const { tokens, unparseable } = tokenizeAndNormalizeSegment(trimmed);
+  const normalized = tokens.map(t => t.value).join(' ').trim();
+  const cmdIdx = getCommandBinaryIndex(tokens);
+
+  let hasCommandObfuscation = false;
+  if (tokens.length > 0 && tokens[0].hadQuotesOrEscapes) {
+    hasCommandObfuscation = true;
+  }
+  if (tokens.length > cmdIdx && tokens[cmdIdx].hadQuotesOrEscapes) {
+    hasCommandObfuscation = true;
+  }
+
+  const flagNormalized = normalizeRmFlags(tokens, cmdIdx);
+
+  let binaryBasenameNormalized = null;
+  if (tokens.length > cmdIdx) {
+    const binVal = tokens[cmdIdx].value;
+    if (/[\\/]/.test(binVal)) {
+      const base = path.basename(binVal);
+      if (base && base !== binVal) {
+        const rest = tokens.slice(cmdIdx + 1).map(t => t.value);
+        binaryBasenameNormalized = [base, ...rest].join(' ').trim();
+      }
+    }
+  }
+
+  return {
+    raw: trimmed,
+    tokens,
+    normalized,
+    flagNormalized,
+    binaryBasenameNormalized,
+    hasCommandObfuscation,
+    unparseable
+  };
+}
+
+function parseShellCommand(rawCommand, depth = 0) {
+  const raw = String(rawCommand || '');
+  const rawSegments = [];
+  const operators = [];
+  const nestedBodies = [];
+
+  let current = '';
+  let unquotedToken = '';
+  let doubleQuoteContent = '';
+  let inSingle = false;
+  let inDouble = false;
+  let hasChaining = false;
+  let hasPipe = false;
+  let hasBackground = false;
+  let hasNewline = false;
+  let hasSubstitution = false;
+  let hasSubshell = false;
+  let hasRedirection = false;
+  let unparseable = false;
+
+  const pushSegment = (op) => {
+    rawSegments.push(current);
+    current = '';
+    unquotedToken = '';
+    if (op !== null) operators.push(op);
+  };
+
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    const next = i + 1 < raw.length ? raw[i + 1] : '';
+
+    if (inSingle) {
+      current += ch;
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+
+    if (inDouble) {
+      if (ch === '\\') {
+        const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, i, /["\r\n]/);
+        if (isWindowsPathLike(quotedPreview)) {
+          current += ch;
+          doubleQuoteContent += ch;
+          continue;
+        }
+        if (i + 1 < raw.length && ('"\\$`\n'.includes(next))) {
+          current += ch + next;
+          doubleQuoteContent += ch + next;
+          i += 1;
+          continue;
+        }
+      }
+      if (ch === '$' && next === '(') {
+        hasSubstitution = true;
+      } else if (ch === '`') {
+        hasSubstitution = true;
+      }
+      current += ch;
+      if (ch === '"') {
+        inDouble = false;
+        doubleQuoteContent = '';
+      } else {
+        doubleQuoteContent += ch;
+      }
+      continue;
+    }
+
+    // Outside quotes
+    if (ch === ' ' || ch === '\t') {
+      unquotedToken = '';
+      current += ch;
+      continue;
+    }
+
+    if (ch === "'") {
+      inSingle = true;
+      unquotedToken = '';
+      current += ch;
+      continue;
+    }
+
+    if (ch === '"') {
+      inDouble = true;
+      doubleQuoteContent = '';
+      unquotedToken = '';
+      current += ch;
+      continue;
+    }
+
+    if (ch === '\\') {
+      const tokenPreview = unquotedToken + peekUntilDelimiter(raw, i, /[\s"'|&;<>()\r\n]/);
+      if (isWindowsPathLike(tokenPreview)) {
+        current += ch;
+        unquotedToken += ch;
+      } else if (i + 1 < raw.length) {
+        current += ch + next;
+        unquotedToken += ch + next;
+        i += 1;
+      } else {
+        unparseable = true;
+        current += ch;
+        unquotedToken += ch;
+      }
+      continue;
+    }
+
+    if (ch === '^' && next && next !== ' ' && next !== '\t' && next !== '\r' && next !== '\n') {
+      current += ch + next;
+      unquotedToken += ch + next;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '`') {
+      hasSubstitution = true;
+      current += ch;
+      continue;
+    }
+
+    if ((ch === '$' || ch === '<' || ch === '>') && next === '(') {
+      hasSubstitution = true;
+      // Extract inner body up to matching ')' for nested deny/ask inspection
+      let depth = 1;
+      let j = i + 2;
+      let innerSingle = false;
+      let innerDouble = false;
+      while (j < raw.length && depth > 0) {
+        const c = raw[j];
+        if (innerSingle) {
+          if (c === "'") innerSingle = false;
+        } else if (innerDouble) {
+          if (c === '\\' && j + 1 < raw.length) {
+            j += 1;
+          } else if (c === '"') {
+            innerDouble = false;
+          }
+        } else if (c === "'") {
+          innerSingle = true;
+        } else if (c === '"') {
+          innerDouble = true;
+        } else if (c === '\\' && j + 1 < raw.length) {
+          j += 1;
+        } else if (c === '(') {
+          depth += 1;
+        } else if (c === ')') {
+          depth -= 1;
+        }
+        j += 1;
+      }
+      if (depth !== 0) {
+        unparseable = true;
+      } else {
+        const innerBody = raw.slice(i + 2, j - 1).trim();
+        if (innerBody) nestedBodies.push(innerBody);
+      }
+      current += raw.slice(i, j);
+      i = j - 1;
+      continue;
+    }
+
+    if (ch === '(' || ch === ')') {
+      hasSubshell = true;
+      if (ch === '(') {
+        // Also inspect inner subshell body
+        let depth = 1;
+        let j = i + 1;
+        let innerSingle = false;
+        let innerDouble = false;
+        while (j < raw.length && depth > 0) {
+          const c = raw[j];
+          if (innerSingle) {
+            if (c === "'") innerSingle = false;
+          } else if (innerDouble) {
+            if (c === '\\' && j + 1 < raw.length) {
+              j += 1;
+            } else if (c === '"') {
+              innerDouble = false;
+            }
+          } else if (c === "'") {
+            innerSingle = true;
+          } else if (c === '"') {
+            innerDouble = true;
+          } else if (c === '\\' && j + 1 < raw.length) {
+            j += 1;
+          } else if (c === '(') {
+            depth += 1;
+          } else if (c === ')') {
+            depth -= 1;
+          }
+          j += 1;
+        }
+        if (depth === 0) {
+          const innerBody = raw.slice(i + 1, j - 1).trim();
+          if (innerBody) nestedBodies.push(innerBody);
+        } else {
+          unparseable = true;
+        }
+      }
+      current += ch;
+      continue;
+    }
+
+    if (ch === '\r' || ch === '\n') {
+      hasNewline = true;
+      hasChaining = true;
+      if (ch === '\r' && next === '\n') i += 1;
+      pushSegment('\n');
+      continue;
+    }
+
+    if (ch === '&' && next === '&') {
+      hasChaining = true;
+      i += 1;
+      pushSegment('&&');
+      continue;
+    }
+
+    if (ch === '|' && next === '|') {
+      hasChaining = true;
+      i += 1;
+      pushSegment('||');
+      continue;
+    }
+
+    if (ch === '|' && next === '&') {
+      hasChaining = true;
+      hasPipe = true;
+      i += 1;
+      pushSegment('|&');
+      continue;
+    }
+
+    if (ch === ';') {
+      hasChaining = true;
+      pushSegment(';');
+      continue;
+    }
+
+    if (ch === '|') {
+      hasChaining = true;
+      hasPipe = true;
+      pushSegment('|');
+      continue;
+    }
+
+    // Handle redirections containing & (e.g. &>, >&, <& , 2>&1) without mis-splitting as background &
+    if (ch === '&' && next === '>') {
+      hasRedirection = true;
+      unquotedToken = '';
+      current += '&>';
+      i += 1;
+      continue;
+    }
+
+    if (ch === '>' || ch === '<') {
+      hasRedirection = true;
+      unquotedToken = '';
+      current += ch;
+      if (next === '&' || next === '>' || next === '<') {
+        current += next;
+        i += 1;
+        if (ch === '<' && next === '<' && raw[i + 1] === '<') {
+          current += '<';
+          i += 1;
+        }
+      }
+      continue;
+    }
+
+    if (ch === '&') {
+      hasChaining = true;
+      hasBackground = true;
+      pushSegment('&');
+      continue;
+    }
+
+    current += ch;
+    unquotedToken += ch;
+  }
+
+  if (inSingle || inDouble) {
+    unparseable = true;
+  }
+
+  rawSegments.push(current);
+
+  const segments = [];
+  const fullParts = [];
+  let hasCommandObfuscation = false;
+
+  for (let idx = 0; idx < rawSegments.length; idx += 1) {
+    const trimmed = rawSegments[idx].trim();
+    if (trimmed) {
+      const seg = buildNormalizedSegment(trimmed);
+      segments.push(seg);
+      if (seg.hasCommandObfuscation) hasCommandObfuscation = true;
+      if (seg.unparseable) unparseable = true;
+      fullParts.push(seg.normalized);
+    }
+    if (idx < operators.length) {
+      fullParts.push(operators[idx]);
+    }
+  }
+
+  // Also parse nested bodies (from $(...) / (...) / <(...) / >(...)) for rule matching
+  const nestedCandidates = [];
+  if (depth < 2) {
+    for (const body of nestedBodies) {
+      const inner = parseShellCommand(body, depth + 1);
+      if (inner.fullNormalized) nestedCandidates.push(inner.fullNormalized);
+      for (const seg of inner.segments) {
+        if (seg.normalized) nestedCandidates.push(seg.normalized);
+        if (seg.flagNormalized) nestedCandidates.push(seg.flagNormalized);
+        if (seg.binaryBasenameNormalized) nestedCandidates.push(seg.binaryBasenameNormalized);
+      }
+      for (const deeper of inner.nestedCandidates) {
+        nestedCandidates.push(deeper);
+      }
+    }
+  }
+
+  const fullNormalized = fullParts.join(' ').replace(/\s+/g, ' ').trim();
+  const hasUnsafeShellSyntax =
+    segments.length > 1 ||
+    hasChaining ||
+    hasPipe ||
+    hasBackground ||
+    hasNewline ||
+    hasSubstitution ||
+    hasSubshell ||
+    hasRedirection ||
+    unparseable;
+
+  return {
+    raw,
+    segments,
+    operators,
+    fullNormalized,
+    nestedCandidates,
+    hasChaining,
+    hasPipe,
+    hasBackground,
+    hasNewline,
+    hasSubstitution,
+    hasSubshell,
+    hasRedirection,
+    hasCommandObfuscation,
+    unparseable,
+    hasUnsafeShellSyntax
+  };
+}
+
+function buildRuleMatchCandidates(kind, target, parsedCmd, canonicalTarget = '') {
+  const candidates = [];
+  const seen = new Set();
+  const add = (text) => {
+    if (typeof text !== 'string') return;
+    const t = text.trim();
+    if (!t || seen.has(t)) return;
+    seen.add(t);
+    candidates.push(t);
+  };
+
+  add(target);
+  if (kind === 'file' && canonicalTarget) {
+    add(canonicalTarget);
+  }
+  if (kind === 'command' && parsedCmd) {
+    add(parsedCmd.fullNormalized);
+    for (const seg of parsedCmd.segments) {
+      add(seg.normalized);
+      add(seg.flagNormalized);
+      add(seg.binaryBasenameNormalized);
+    }
+    for (const nested of parsedCmd.nestedCandidates) {
+      add(nested);
+    }
+  }
+  return candidates;
+}
+
 function matchFirstRule(rules, targetText) {
   if (!targetText || !Array.isArray(rules)) return null;
   for (const rule of rules) {
@@ -303,6 +965,20 @@ function matchFirstRule(rules, targetText) {
     try {
       const re = new RegExp(rule.pattern, 'i');
       if (re.test(targetText)) return rule;
+    } catch {}
+  }
+  return null;
+}
+
+function matchFirstRuleAny(rules, candidates) {
+  if (!Array.isArray(rules) || !Array.isArray(candidates) || candidates.length === 0) return null;
+  for (const rule of rules) {
+    if (!rule || rule.enabled === false || typeof rule.pattern !== 'string' || !rule.pattern.trim()) continue;
+    try {
+      const re = new RegExp(rule.pattern, 'i');
+      for (const candidate of candidates) {
+        if (re.test(candidate)) return rule;
+      }
     } catch {}
   }
   return null;
@@ -332,12 +1008,12 @@ function evaluateToolCallPure(input, config = {}) {
     };
   }
 
+  const parsedCmd = kind === 'command' ? parseShellCommand(target) : null;
   const canonicalRes = kind === 'file' && target ? resolveCanonicalPath(target) : null;
   const canonicalTarget = canonicalRes && canonicalRes.ok ? canonicalRes.path : '';
+  const ruleCandidates = buildRuleMatchCandidates(kind, target, parsedCmd, canonicalTarget);
 
-  const denyMatch =
-    matchFirstRule(cfg.denyRules, target) ||
-    (canonicalTarget && canonicalTarget !== target ? matchFirstRule(cfg.denyRules, canonicalTarget) : null);
+  const denyMatch = matchFirstRuleAny(cfg.denyRules, ruleCandidates);
   if (denyMatch) {
     return {
       decision: 'deny',
@@ -350,9 +1026,7 @@ function evaluateToolCallPure(input, config = {}) {
     };
   }
 
-  const askMatch =
-    matchFirstRule(cfg.askRules, target) ||
-    (canonicalTarget && canonicalTarget !== target ? matchFirstRule(cfg.askRules, canonicalTarget) : null);
+  const askMatch = matchFirstRuleAny(cfg.askRules, ruleCandidates);
   if (askMatch) {
     return {
       decision: 'force_ask',
@@ -406,7 +1080,26 @@ function evaluateToolCallPure(input, config = {}) {
     };
   }
 
-  const allowMatch = matchFirstRule(cfg.allowRules, target);
+  if (kind === 'command' && parsedCmd && parsedCmd.unparseable) {
+    return {
+      decision: 'force_ask',
+      reason: '[Auto Guard 风险确认] 命令存在未闭合引号或无法安全解析的语法，请人工确认',
+      source: 'shell_parse_error',
+      matchedRule: '命令语法解析异常',
+      kind,
+      toolName,
+      target
+    };
+  }
+
+  const canMatchAllowRules =
+    kind !== 'command' ||
+    (parsedCmd &&
+      parsedCmd.segments.length === 1 &&
+      !parsedCmd.hasUnsafeShellSyntax &&
+      !parsedCmd.hasCommandObfuscation);
+
+  const allowMatch = canMatchAllowRules ? matchFirstRule(cfg.allowRules, target) : null;
   if (allowMatch) {
     return {
       decision: 'auto_approve',
@@ -437,6 +1130,22 @@ function evaluateToolCallPure(input, config = {}) {
       reason: '[Auto Guard 严格白名单] 命令未匹配安全白名单，请人工确认',
       source: 'strict_fallback',
       matchedRule: null,
+      kind,
+      toolName,
+      target
+    };
+  }
+
+  if (
+    kind === 'command' &&
+    parsedCmd &&
+    (parsedCmd.hasUnsafeShellSyntax || parsedCmd.hasCommandObfuscation)
+  ) {
+    return {
+      decision: 'force_ask',
+      reason: '[Auto Guard 风险确认] 命令包含 Shell 链接/替换/重定向或命令名混淆语法，请人工确认',
+      source: 'shell_metachar_guard',
+      matchedRule: 'Shell 元字符或命令混淆保护',
       kind,
       toolName,
       target
@@ -554,6 +1263,7 @@ module.exports = {
   extractToolTarget,
   resolveCanonicalPath,
   isPathInsideWorkspaces,
+  parseShellCommand,
   evaluateToolCallPure,
   runCliHook
 };
