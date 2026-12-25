@@ -154,7 +154,8 @@ test('交付验证 1: 发布包内容检查（确保包含解锁引擎与所有�
   const installSrc = fs.readFileSync(path.join(root, 'lib', 'install.js'), 'utf8');
   const modularInstallerSrc = fs.readFileSync(path.join(root, 'lib', 'modular-installer.js'), 'utf8');
   const combinedInstallerSrc = `${installSrc}\n${modularInstallerSrc}`;
-  assert.ok(installSrc.includes("'meter-context-unlock.js'"), 'install.js 的 additions 必须包含 meter-context-unlock.js');
+  const { INSTALL_ADDITIONS } = require(path.join(root, 'lib', 'runtime-manifest.js'));
+  assert.ok(INSTALL_ADDITIONS.includes('meter-context-unlock.js'), 'install.js 的 additions 必须包含 meter-context-unlock.js');
   assert.ok(combinedInstallerSrc.includes('getContextUnlockStatus'), '安装器 preload 必须暴露 getContextUnlockStatus');
   assert.ok(combinedInstallerSrc.includes('applyContextUnlock'), '安装器 preload 必须暴露 applyContextUnlock');
   assert.ok(combinedInstallerSrc.includes('restoreContextUnlock'), '安装器 preload 必须暴露 restoreContextUnlock');
