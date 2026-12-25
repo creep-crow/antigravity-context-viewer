@@ -1,0 +1,677 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const zlib = require('node:zlib');
+
+const otlp = require('../lib/meter-otlp-exporter');
+const collector = require('../lib/meter-collector');
+const ledgerExport = require('../lib/meter-ledger-export');
+const { calculateRequestApiCost } = require('../lib/meter-core');
+const runtimeManifest = require('../lib/runtime-manifest');
+
+function createTempDir(prefix = 'acv-otlp-test-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function cleanupTempDir(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  } catch {}
+}
+
+function startMockOtlpServer(handler) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        const rawBuf = Buffer.concat(chunks);
+        let decodedStr = '';
+        try {
+          if (String(req.headers['content-encoding'] || '').toLowerCase() === 'gzip') {
+            decodedStr = zlib.gunzipSync(rawBuf).toString('utf8');
+          } else {
+            decodedStr = rawBuf.toString('utf8');
+          }
+        } catch {
+          decodedStr = rawBuf.toString('utf8');
+        }
+        let body = null;
+        try {
+          body = decodedStr ? JSON.parse(decodedStr) : null;
+        } catch {
+          body = null;
+        }
+        handler(req, res, { rawBuf, body, decodedStr });
+      });
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({
+        server,
+        port: addr.port,
+        baseUrl: `http://127.0.0.1:${addr.port}`,
+        close: () => new Promise((r) => server.close(() => r()))
+      });
+    });
+  });
+}
+
+function getAttrMap(attrs = []) {
+  const map = {};
+  for (const a of attrs) {
+    if (!a || !a.key || !a.value) continue;
+    if ('stringValue' in a.value) map[a.key] = a.value.stringValue;
+    else if ('intValue' in a.value) map[a.key] = a.value.intValue;
+    else if ('doubleValue' in a.value) map[a.key] = a.value.doubleValue;
+    else if ('boolValue' in a.value) map[a.key] = a.value.boolValue;
+  }
+  return map;
+}
+
+test('runtime-manifest registers meter-otlp-exporter.js in CORE_SHARED_RUNTIME_FILES', () => {
+  assert.ok(runtimeManifest.CORE_SHARED_RUNTIME_FILES.includes('meter-otlp-exporter.js'));
+  assert.ok(runtimeManifest.INSTALL_ADDITIONS.includes('meter-otlp-exporter.js'));
+  assert.ok(runtimeManifest.VSCODE_RUNTIME_FILES.includes('meter-otlp-exporter.js'));
+});
+
+test('OTLP traces and metrics payloads match buildExportLedgerRow normalization and mask PII', () => {
+  const sampleRec = {
+    callId: 'call_parity_001',
+    sessionId: 'sess_abc123',
+    sessionTitle: 'SECRET PROMPT: fix database password=my_super_secret',
+    prompt: 'DO NOT EXPORT THIS PROMPT TEXT',
+    responseText: 'DO NOT EXPORT THIS RESPONSE BODY',
+    source: 'desktop',
+    accountEmail: 'alice.engineer@example.com',
+    model: 'gemini-2.5-pro',
+    status: 'final',
+    outcomeStatus: 'success',
+    timestampMs: 1735100000000,
+    inputTokens: 1200,
+    cacheReadTokens: 8000,
+    cacheCreationInputTokens: 500,
+    outputTokens: 350,
+    durationMs: 2400,
+    ttftMs: 420
+  };
+
+  const ledgerRow = ledgerExport.buildExportLedgerRow(sampleRec, 'call_parity_001', {
+    rawAccountScope: false,
+    calculateCost: calculateRequestApiCost
+  });
+  const normalized = otlp.normalizeCallForOtlp(sampleRec, 'call_parity_001');
+  assert.ok(normalized);
+
+  assert.equal(normalized.inputTokens, ledgerRow.inputTokens);
+  assert.equal(normalized.outputTokens, ledgerRow.outputTokens);
+  assert.equal(normalized.cacheReadTokens, ledgerRow.cacheReadTokens);
+  assert.equal(normalized.cacheWriteTokens, ledgerRow.cacheWriteTokens);
+  assert.equal(normalized.durationMs, ledgerRow.durationMs);
+  assert.equal(normalized.ttftMs, ledgerRow.ttftMs);
+  assert.equal(normalized.costUsd, ledgerRow.costUsd);
+
+  const tracesPayload = otlp.buildOtlpTracesPayload([normalized]);
+  const span = tracesPayload.resourceSpans[0].scopeSpans[0].spans[0];
+  assert.match(span.traceId, /^[0-9a-f]{32}$/);
+  assert.match(span.spanId, /^[0-9a-f]{16}$/);
+  assert.equal(span.kind, 3);
+  assert.equal(span.status.code, 1);
+  assert.equal(span.endTimeUnixNano, String(BigInt(1735100000000) * 1000000n));
+  assert.equal(span.startTimeUnixNano, String(BigInt(1735100000000 - 2400) * 1000000n));
+
+  const attrs = getAttrMap(span.attributes);
+  assert.equal(attrs['gen_ai.system'], 'google');
+  assert.equal(attrs['gen_ai.operation.name'], 'chat');
+  assert.equal(attrs['gen_ai.request.model'], 'gemini-2.5-pro');
+  assert.equal(attrs['gen_ai.usage.input_tokens'], String(ledgerRow.inputTokens));
+  assert.equal(attrs['gen_ai.usage.output_tokens'], String(ledgerRow.outputTokens));
+  assert.equal(attrs['gen_ai.usage.cache_read.input_tokens'], String(ledgerRow.cacheReadTokens));
+  assert.equal(
+    attrs['gen_ai.usage.cache_creation.input_tokens'],
+    String(ledgerRow.cacheWriteTokens)
+  );
+  assert.equal(attrs['antigravity.duration_ms'], '2400');
+  assert.equal(attrs['antigravity.ttft_ms'], '420');
+  assert.equal(attrs['gen_ai.usage.cost'], ledgerRow.costUsd);
+  assert.ok(attrs['enduser.id'], 'masked enduser.id should be present');
+  assert.ok(!attrs['enduser.id'].includes('@'), 'enduser.id must not contain raw email');
+
+  const serializedTraces = JSON.stringify(tracesPayload);
+  assert.ok(!serializedTraces.includes('alice.engineer@example.com'));
+  assert.ok(!serializedTraces.includes('DO NOT EXPORT THIS PROMPT TEXT'));
+  assert.ok(!serializedTraces.includes('DO NOT EXPORT THIS RESPONSE BODY'));
+  assert.ok(!serializedTraces.includes('my_super_secret'));
+
+  const metricsPayload = otlp.buildOtlpMetricsPayload([normalized]);
+  const metrics = metricsPayload.resourceMetrics[0].scopeMetrics[0].metrics;
+  const metricNames = new Set(metrics.map((m) => m.name));
+  assert.ok(metricNames.has('gen_ai.client.token.usage'));
+  assert.ok(metricNames.has('antigravity.client.requests'));
+  assert.ok(metricNames.has('antigravity.client.cost.usd'));
+  assert.ok(metricNames.has('gen_ai.client.operation.duration'));
+  assert.ok(metricNames.has('antigravity.client.ttft.duration'));
+  assert.ok(metricNames.has('antigravity.client.cache.hit_ratio'));
+
+  const serializedMetrics = JSON.stringify(metricsPayload);
+  assert.ok(!serializedMetrics.includes('alice.engineer@example.com'));
+  assert.ok(!serializedMetrics.includes('DO NOT EXPORT THIS PROMPT TEXT'));
+});
+
+test('OTEL environment variables override config and resolve traces/metrics endpoints cleanly', () => {
+  const langfuseCfg = otlp.resolveEffectiveOtlpConfig(null, {
+    OTEL_EXPORTER_OTLP_ENDPOINT: 'https://cloud.langfuse.com/api/public/otel/',
+    OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Basic%20cGs6c2s=,x-custom-tag=team-alpha'
+  });
+  assert.equal(langfuseCfg.enabled, true);
+  assert.equal(langfuseCfg.configuredViaEnv, true);
+  assert.equal(langfuseCfg.tracesEndpoint, 'https://cloud.langfuse.com/api/public/otel/v1/traces');
+  assert.equal(
+    langfuseCfg.metricsEndpoint,
+    'https://cloud.langfuse.com/api/public/otel/v1/metrics'
+  );
+  assert.equal(langfuseCfg.headers.Authorization, 'Basic cGs6c2s=');
+  assert.equal(langfuseCfg.headers['x-custom-tag'], 'team-alpha');
+
+  const explicitSignals = otlp.resolveEffectiveOtlpConfig(null, {
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'https://cloud.langfuse.com/api/public/otel/v1/traces'
+  });
+  assert.equal(explicitSignals.enabled, true);
+  assert.equal(
+    explicitSignals.tracesEndpoint,
+    'https://cloud.langfuse.com/api/public/otel/v1/traces'
+  );
+  assert.equal(explicitSignals.metricsEndpoint, '');
+  assert.equal(explicitSignals.exportTraces, true);
+  assert.equal(explicitSignals.exportMetrics, false);
+
+  const disabledCfg = otlp.resolveEffectiveOtlpConfig(
+    { enabled: true, endpoint: 'http://127.0.0.1:4318' },
+    { OTEL_SDK_DISABLED: 'true', OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318' }
+  );
+  assert.equal(disabledCfg.enabled, false);
+});
+
+test('Header masking and mergeOtlpConfigWithExisting preserve secrets without leaking raw tokens', () => {
+  const initial = otlp.mergeOtlpConfigWithExisting(
+    {
+      enabled: true,
+      endpoint: 'https://otel.example.com/ingest?api_key=supersecretqueryval',
+      headers: {
+        Authorization: 'Bearer sk-live-998877665544',
+        'x-api-key': 'dd-secret-key-12345'
+      }
+    },
+    null
+  );
+  assert.equal(initial.ok, true);
+
+  const pub = otlp.toPublicOtlpConfig(initial.config);
+  assert.ok(!pub.headers.Authorization.includes('998877665544'));
+  assert.ok(pub.headers.Authorization.includes(otlp.OTLP_MASK_MARKER));
+  assert.ok(!pub.headers['x-api-key'].includes('dd-secret-key-12345'));
+  assert.ok(!pub.endpoint.includes('supersecretqueryval'));
+
+  const updated = otlp.mergeOtlpConfigWithExisting(
+    {
+      enabled: true,
+      endpoint: pub.endpoint,
+      headers: {
+        Authorization: pub.headers.Authorization,
+        'x-api-key': pub.headers['x-api-key']
+      },
+      batchSize: 25
+    },
+    initial.config
+  );
+  assert.equal(updated.ok, true);
+  assert.equal(
+    updated.config.endpoint,
+    'https://otel.example.com/ingest?api_key=supersecretqueryval'
+  );
+  assert.equal(updated.config.headers.Authorization, 'Bearer sk-live-998877665544');
+  assert.equal(updated.config.headers['x-api-key'], 'dd-secret-key-12345');
+  assert.equal(updated.config.batchSize, 25);
+});
+
+test('SSRF guardrails allow loopback collectors and block metadata IPs, remote HTTP, credentials, and DNS rebinding', async () => {
+  assert.equal(otlp.validateOtlpEndpointUrl('http://127.0.0.1:4318/v1/traces').ok, true);
+  assert.equal(otlp.validateOtlpEndpointUrl('http://localhost:4318/v1/traces').ok, true);
+  assert.equal(otlp.validateOtlpEndpointUrl('http://[::1]:4318/v1/traces').ok, true);
+  assert.equal(otlp.validateOtlpEndpointUrl('https://otel.example.com/v1/traces').ok, true);
+
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('http://otel.example.com/v1/traces').code,
+    'https_required'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://user:pass@otel.example.com/v1/traces').code,
+    'credentials_forbidden'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://metadata.google.internal/v1/traces').code,
+    'ssrf_blocked_host'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://instance-data.ec2.internal/v1/traces').code,
+    'ssrf_blocked_host'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://169.254.169.254/latest/meta-data').code,
+    'ssrf_blocked_ip'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://100.100.100.200/latest/meta-data').code,
+    'ssrf_blocked_ip'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://[fd00:ec2::254]/v1/traces').code,
+    'ssrf_blocked_ip'
+  );
+  assert.equal(
+    otlp.validateOtlpEndpointUrl('https://2130706433/v1/traces').code,
+    'ip_obfuscation_forbidden'
+  );
+
+  const dnsRebindRes = await otlp.postOtlpJsonWithRetry(
+    'https://rebind.example.com/v1/traces',
+    {},
+    { resourceSpans: [] },
+    {
+      useProxy: false,
+      maxRetries: 0,
+      dnsLookup: (_host, _opts, cb) => cb(null, '169.254.169.254', 4)
+    }
+  );
+  assert.equal(dnsRebindRes.ok, false);
+  assert.equal(dnsRebindRes.code, 'ssrf_blocked_ip');
+  assert.equal(dnsRebindRes.retryable, false);
+});
+
+test('OTLP exporter posts traces & metrics over loopback HTTP and persists durable checkpoint across restarts', async () => {
+  const tmpDir = createTempDir();
+  const received = [];
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    received.push({
+      path: req.url,
+      contentType: req.headers['content-type'],
+      contentEncoding: req.headers['content-encoding'] || '',
+      auth: req.headers.authorization || '',
+      body
+    });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const rec1 = {
+      callId: 'call_ckpt_001',
+      cascadeId: 'sess_ckpt_1',
+      model: 'gemini-2.5-pro',
+      status: 'final',
+      outcomeStatus: 'success',
+      timestampMs: 1735200001000,
+      inputTokens: 500,
+      cacheReadTokens: 1000,
+      outputTokens: 200,
+      durationMs: 1200,
+      ttftMs: 250,
+      accountEmail: 'dev@example.com'
+    };
+    const rec2 = {
+      callId: 'call_ckpt_002',
+      cascadeId: 'sess_ckpt_1',
+      model: 'gemini-2.5-pro',
+      status: 'streaming',
+      outcomeStatus: 'streaming',
+      timestampMs: 1735200002000,
+      inputTokens: 100,
+      outputTokens: 10
+    };
+
+    const writeRes = await collector.recordModelCallsAsync([rec1, rec2], {
+      agDir: tmpDir,
+      disableOtlpExport: true
+    });
+    assert.equal(writeRes.ok, true);
+    assert.equal(writeRes.changed, true);
+
+    const env = {
+      OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl,
+      OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20tok_secret_123456',
+      OTEL_EXPORTER_OTLP_COMPRESSION: 'gzip'
+    };
+
+    const exporter1 = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const flush1 = await exporter1.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      baseRetryDelayMs: 5
+    });
+    assert.equal(flush1.ok, true);
+    assert.equal(
+      flush1.exportedCalls,
+      1,
+      'should export only finalized call and hold back streaming call'
+    );
+    assert.equal(received.length, 2, 'should send both /v1/traces and /v1/metrics');
+    assert.equal(received[0].path, '/v1/traces');
+    assert.equal(received[0].contentEncoding, 'gzip');
+    assert.equal(received[0].auth, 'Bearer tok_secret_123456');
+    assert.equal(received[0].body.resourceSpans[0].scopeSpans[0].spans.length, 1);
+    assert.equal(received[1].path, '/v1/metrics');
+
+    // Simulate host restart with a brand new OtlpBatchExporter instance
+    const exporter2 = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const flushAfterRestart = await exporter2.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      baseRetryDelayMs: 5
+    });
+    assert.equal(flushAfterRestart.ok, true);
+    assert.equal(
+      flushAfterRestart.exportedCalls,
+      0,
+      'must not re-send previously acknowledged calls'
+    );
+    assert.equal(received.length, 2);
+
+    // Finalize the previously streaming call and add a third finalized call
+    const finalizeRes = await collector.recordModelCallsAsync(
+      [
+        { ...rec2, status: 'final', outcomeStatus: 'success', outputTokens: 180, durationMs: 900 },
+        {
+          callId: 'call_ckpt_003',
+          cascadeId: 'sess_ckpt_2',
+          model: 'claude-3-7-sonnet-20250219',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: 1735200003000,
+          inputTokens: 900,
+          outputTokens: 300,
+          durationMs: 1500
+        }
+      ],
+      {
+        agDir: tmpDir,
+        disableOtlpExport: true
+      }
+    );
+    assert.equal(finalizeRes.ok, true);
+
+    const flush3 = await exporter2.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      baseRetryDelayMs: 5
+    });
+    assert.equal(flush3.ok, true);
+    assert.equal(
+      flush3.exportedCalls,
+      2,
+      'should export newly finalized calls without duplicating call 1'
+    );
+    assert.equal(received.length, 4);
+    const exportedCallIds = received[2].body.resourceSpans[0].scopeSpans[0].spans.map(
+      (s) => getAttrMap(s.attributes)['antigravity.call_id']
+    );
+    assert.deepEqual(exportedCallIds, ['call_ckpt_002', 'call_ckpt_003']);
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Collector HTTP 500 errors and timeouts trigger bounded retries without blocking recordModelCallsAsync', async () => {
+  const tmpDir = createTempDir();
+  let http500Hits = 0;
+  const errServer = await startMockOtlpServer((_req, res) => {
+    http500Hits += 1;
+    res.writeHead(500, { 'Content-Type': 'text/plain' });
+    res.end('Internal Collector Error Bearer secret_leak_token_999');
+  });
+
+  const stallSockets = new Set();
+  const stallServer = http.createServer((_req, _res) => {
+    // Intentionally never respond to trigger timeout
+  });
+  stallServer.on('connection', (sock) => {
+    stallSockets.add(sock);
+    sock.on('close', () => stallSockets.delete(sock));
+  });
+  await new Promise((r) => stallServer.listen(0, '127.0.0.1', r));
+  const stallBaseUrl = `http://127.0.0.1:${stallServer.address().port}`;
+
+  try {
+    otlp.resetOtlpExporterForTest();
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+
+    // recordModelCallsAsync must return immediately even when collector is stalling/failing
+    const t0 = Date.now();
+    const recRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_nonblock_001',
+          model: 'gemini-2.5-flash',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: 1735300001000,
+          inputTokens: 250,
+          outputTokens: 75,
+          durationMs: 600
+        }
+      ],
+      {
+        agDir: tmpDir,
+        env: { OTEL_EXPORTER_OTLP_ENDPOINT: stallBaseUrl },
+        otlpOptions: { timeoutMs: 500, maxRetries: 0, baseRetryDelayMs: 5 }
+      }
+    );
+    const recordElapsedMs = Date.now() - t0;
+    assert.equal(recRes.ok, true);
+    assert.equal(recRes.changed, true);
+    assert.ok(
+      recordElapsedMs < 500,
+      `recordModelCallsAsync must not block on collector timeout (took ${recordElapsedMs}ms)`
+    );
+    otlp.resetOtlpExporterForTest();
+
+    // Verify bounded retries on HTTP 500
+    const exporter = new otlp.OtlpBatchExporter({ maxPendingBatches: 2, debounceMs: 50 });
+    const failRes = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: { enabled: true, endpoint: errServer.baseUrl, maxRetries: 2, timeoutMs: 1000 },
+      env: {},
+      baseRetryDelayMs: 5,
+      maxRetryDelayMs: 10
+    });
+    assert.equal(failRes.ok, false);
+    assert.equal(failRes.code, 'http_status');
+    assert.equal(failRes.statusCode, 500);
+    assert.equal(http500Hits, 3, 'should attempt initial request + 2 retries');
+
+    const diag = exporter.getDiagnostics(
+      {
+        enabled: true,
+        endpoint: errServer.baseUrl,
+        headers: { Authorization: 'Bearer super_secret_header_value' }
+      },
+      {}
+    );
+    assert.equal(diag.lastErrorCode, 'http_status');
+    assert.equal(diag.lastHttpStatus, 500);
+    assert.equal(diag.failedBatchesCount, 1);
+    assert.equal(diag.droppedBatchCount, 1);
+    assert.ok(
+      !String(diag.lastErrorMessage || '').includes('secret_leak_token_999'),
+      'error text must scrub auth tokens'
+    );
+    assert.ok(
+      !JSON.stringify(diag).includes('super_secret_header_value'),
+      'diagnostics must mask header secrets'
+    );
+
+    // Verify bounded queue drops excess pending batches cleanly
+    const q1 = exporter.enqueueFlush({ agDir: tmpDir, ledgerJsonPath: ledgerPath });
+    const q2 = exporter.enqueueFlush({ agDir: tmpDir, ledgerJsonPath: ledgerPath });
+    const q3 = exporter.enqueueFlush({ agDir: tmpDir, ledgerJsonPath: ledgerPath });
+    assert.equal(q1.queued, true);
+    assert.equal(q2.queued, true);
+    assert.equal(q3.dropped, true);
+    assert.equal(exporter.getDiagnostics(null, {}).droppedBatchCount, 2);
+    exporter.resetForTest();
+
+    // Verify timeout handling with strict timeoutMs
+    const timeoutRes = await otlp.postOtlpJsonWithRetry(
+      `${stallBaseUrl}/v1/traces`,
+      {},
+      { resourceSpans: [] },
+      { timeoutMs: 500, maxRetries: 1, baseRetryDelayMs: 5 }
+    );
+    assert.equal(timeoutRes.ok, false);
+    assert.equal(timeoutRes.code, 'timeout');
+    assert.equal(timeoutRes.attempts, 2);
+  } finally {
+    otlp.resetOtlpExporterForTest();
+    for (const s of stallSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
+    await new Promise((r) => stallServer.close(() => r()));
+    await errServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Settings persistence under loadCustomPlanSettings/saveCustomPlanSettings and testOtlpConnection work with masked secrets', async () => {
+  const tmpDir = createTempDir();
+  const mockServer = await startMockOtlpServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end('{}');
+  });
+
+  try {
+    const settings = collector.loadCustomPlanSettings(tmpDir);
+    settings.uiPreferences = settings.uiPreferences || {};
+    settings.uiPreferences.otlpExporter = {
+      enabled: true,
+      endpoint: mockServer.baseUrl,
+      headers: { Authorization: 'Basic cGtfMTIzOnNrXzQ1Ng==' },
+      exportTraces: true,
+      exportMetrics: true
+    };
+    const saved = collector.saveCustomPlanSettings(settings, tmpDir);
+    assert.equal(saved, true);
+
+    const reloaded = collector.loadCustomPlanSettings(tmpDir);
+    assert.equal(reloaded.uiPreferences.otlpExporter.enabled, true);
+    assert.equal(reloaded.uiPreferences.otlpExporter.endpoint, mockServer.baseUrl);
+    assert.equal(
+      reloaded.uiPreferences.otlpExporter.headers.Authorization,
+      'Basic cGtfMTIzOnNrXzQ1Ng=='
+    );
+
+    const connRes = await collector.testOtlpExporterConnection(null, {
+      agDir: tmpDir,
+      env: {}
+    });
+    assert.equal(connRes.ok, true);
+    assert.equal(connRes.statusCode, 200);
+    assert.equal(connRes.tracesResult.ok, true);
+    assert.equal(connRes.metricsResult.ok, true);
+    assert.ok(
+      !JSON.stringify(connRes).includes('cGtfMTIzOnNrXzQ1Ng=='),
+      'testOtlpConnection must mask secrets'
+    );
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('recordModelCallsAsync automatically streams finalized calls to OTEL_EXPORTER_OTLP_ENDPOINT asynchronously', async () => {
+  const tmpDir = createTempDir();
+  const receivedPaths = [];
+  let resolveBoth;
+  const bothReceived = new Promise((r) => {
+    resolveBoth = r;
+  });
+
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    receivedPaths.push({ path: req.url, body });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end('{}');
+    if (receivedPaths.length >= 2) resolveBoth();
+  });
+
+  try {
+    otlp.resetOtlpExporterForTest();
+    const recRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_auto_hook_001',
+          cascadeId: 'sess_auto_hook',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: 1735400001000,
+          inputTokens: 600,
+          cacheReadTokens: 2000,
+          outputTokens: 150,
+          durationMs: 1100,
+          ttftMs: 210
+        }
+      ],
+      {
+        agDir: tmpDir,
+        env: { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl },
+        otlpOptions: { baseRetryDelayMs: 5 }
+      }
+    );
+    assert.equal(recRes.ok, true);
+    assert.equal(recRes.changed, true);
+
+    await Promise.race([
+      bothReceived,
+      new Promise((_r, rej) =>
+        setTimeout(() => rej(new Error('Timed out waiting for automatic OTLP delivery')), 4000)
+      )
+    ]);
+    await otlp.flushOtlpExportNow({
+      agDir: tmpDir,
+      env: { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl }
+    });
+
+    const paths = receivedPaths.map((x) => x.path).sort();
+    assert.deepEqual(paths, ['/v1/metrics', '/v1/traces']);
+    const traceReq = receivedPaths.find((x) => x.path === '/v1/traces');
+    const span = traceReq.body.resourceSpans[0].scopeSpans[0].spans[0];
+    const attrs = getAttrMap(span.attributes);
+    assert.equal(attrs['antigravity.call_id'], 'call_auto_hook_001');
+    assert.equal(attrs['gen_ai.request.model'], 'gemini-2.5-pro');
+
+    const status = collector.getOtlpExporterStatus({
+      agDir: tmpDir,
+      env: { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl }
+    });
+    assert.equal(status.enabled, true);
+    assert.ok(status.lastSuccessAt);
+    assert.equal(status.exportedCallsCount, 1);
+    assert.equal(status.lastErrorCode, null);
+  } finally {
+    otlp.resetOtlpExporterForTest();
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
