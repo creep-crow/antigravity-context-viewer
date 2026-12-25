@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 
 const rootPkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
 
-const { SUPPORTED_VSCODE_LOCALES, resolveVscodeLang, t } = require('../ide/vscode/i18n');
+const { SUPPORTED_VSCODE_LOCALES, resolveVscodeLang, normalizePanelLocaleCode, t } = require('../ide/vscode/i18n');
 const { formatCompactTokens, formatStatusBarState } = require('../ide/vscode/status-bar');
 const { buildWebviewHtml, serializeBootConfigJson } = require('../ide/vscode/webview-html');
 const {
@@ -25,32 +25,14 @@ const ideBridge = require('../lib/ide-bridge');
 const collector = require('../lib/meter-collector');
 const core = require('../lib/meter-core');
 
-const EXPECTED_20_LOCALES = [
-  'zh-CN',
-  'zh-TW',
-  'en',
-  'ja',
-  'ko',
-  'es',
-  'fr',
-  'de',
-  'pt-BR',
-  'it',
-  'ru',
-  'uk',
-  'ar',
-  'hi',
-  'id',
-  'vi',
-  'th',
-  'tr',
-  'nl',
-  'pl',
-  'nb-NO'
+const EXPECTED_32_LOCALES = [
+  'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
+  'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO',
+  'es-419', 'bn', 'cs', 'fi', 'fil', 'kk', 'ms', 'ro', 'si', 'sv', 'uz'
 ];
 
-test('vscode i18n 与 package.nls: 完整覆盖 20 种语言，版本号对齐项目版本且无旧名称残留', () => {
-  assert.deepEqual([...SUPPORTED_VSCODE_LOCALES].sort(), [...EXPECTED_20_LOCALES].sort());
+test('vscode i18n 与 package.nls: 完整覆盖 32 种语言，版本号对齐项目版本且无旧名称残留', () => {
+  assert.deepEqual([...SUPPORTED_VSCODE_LOCALES], EXPECTED_32_LOCALES);
   assert.equal(resolveVscodeLang('zh-cn'), 'zh-CN');
   assert.equal(resolveVscodeLang('zh-tw'), 'zh-TW');
   assert.equal(resolveVscodeLang('pt-br'), 'pt-BR');
@@ -60,7 +42,30 @@ test('vscode i18n 与 package.nls: 完整覆盖 20 种语言，版本号对齐�
   assert.equal(resolveVscodeLang('no'), 'nb-NO');
   assert.equal(resolveVscodeLang('nb-no'), 'nb-NO');
   assert.equal(resolveVscodeLang('no-NO'), 'nb-NO');
+  assert.equal(resolveVscodeLang('es-419'), 'es-419');
+  assert.equal(resolveVscodeLang('es-mx'), 'es-419');
+  assert.equal(resolveVscodeLang('es-AR'), 'es-419');
+  assert.equal(resolveVscodeLang('es-co'), 'es-419');
+  assert.equal(resolveVscodeLang('es-cl'), 'es-419');
+  assert.equal(resolveVscodeLang('es-ES'), 'es');
+  assert.equal(resolveVscodeLang('tl'), 'fil');
+  assert.equal(resolveVscodeLang('tl-PH'), 'fil');
+  assert.equal(resolveVscodeLang('fil-PH'), 'fil');
+  assert.equal(resolveVscodeLang('cz'), 'cs');
+  assert.equal(resolveVscodeLang('cs-CZ'), 'cs');
+  assert.equal(resolveVscodeLang('bn-BD'), 'bn');
+  assert.equal(resolveVscodeLang('fi-FI'), 'fi');
+  assert.equal(resolveVscodeLang('kk-KZ'), 'kk');
+  assert.equal(resolveVscodeLang('ms-MY'), 'ms');
+  assert.equal(resolveVscodeLang('ro-RO'), 'ro');
+  assert.equal(resolveVscodeLang('si-LK'), 'si');
+  assert.equal(resolveVscodeLang('sv-SE'), 'sv');
+  assert.equal(resolveVscodeLang('uz-UZ'), 'uz');
   assert.equal(resolveVscodeLang('unknown-xx'), 'en');
+  assert.equal(normalizePanelLocaleCode('es-419'), 'es-419');
+  assert.equal(normalizePanelLocaleCode('es-MX'), 'es-419');
+  assert.equal(normalizePanelLocaleCode('fil'), 'fil');
+  assert.equal(normalizePanelLocaleCode('tl-PH'), 'fil');
 
   const extPkgPath = path.join(__dirname, '..', 'ide', 'vscode', 'package.json');
   const extPkgRaw = fs.readFileSync(extPkgPath, 'utf8');
@@ -132,18 +137,29 @@ test('vscode i18n 与 package.nls: 完整覆盖 20 种语言，版本号对齐�
     fr: 'fr',
     de: 'de',
     'pt-BR': 'pt-br',
-    it: 'it',
-    ru: 'ru',
-    uk: 'uk',
-    ar: 'ar',
-    hi: 'hi',
-    id: 'id',
-    vi: 'vi',
-    th: 'th',
-    tr: 'tr',
-    nl: 'nl',
-    pl: 'pl',
-    'nb-NO': 'nb'
+    'it': 'it',
+    'ru': 'ru',
+    'uk': 'uk',
+    'ar': 'ar',
+    'hi': 'hi',
+    'id': 'id',
+    'vi': 'vi',
+    'th': 'th',
+    'tr': 'tr',
+    'nl': 'nl',
+    'pl': 'pl',
+    'nb-NO': 'nb',
+    'es-419': 'es-419',
+    'bn': 'bn',
+    'cs': 'cs',
+    'fi': 'fi',
+    'fil': 'fil',
+    'kk': 'kk',
+    'ms': 'ms',
+    'ro': 'ro',
+    'si': 'si',
+    'sv': 'sv',
+    'uz': 'uz'
   };
   for (const [code, fileSuffix] of Object.entries(vscodeLocaleMap)) {
     const nlsFile = path.join(__dirname, '..', 'ide', 'vscode', `package.nls.${fileSuffix}.json`);
@@ -179,7 +195,7 @@ test('vscode i18n 与 package.nls: 完整覆盖 20 种语言，版本号对齐�
     'package.nls.no.json 键集合必须与 package.nls.json 100% 一致'
   );
 
-  for (const code of EXPECTED_20_LOCALES) {
+  for (const code of EXPECTED_32_LOCALES) {
     assert.ok(t(code, 'status.disconnected').length > 0);
     assert.ok(t(code, 'account.switchConfirmBtn').length > 0);
     assert.ok(t(code, 'session.autoTrack').length > 0);
@@ -830,22 +846,10 @@ test('buildVsix 与发布共存: 版本号同步、脱离仓库独立解压可�
   assert.equal(parsed.embed, 'ide-panel');
 
   const fakeAssets = [
-    {
-      name: `antigravity-context-viewer_${rootPkg.version}.vsix`,
-      browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}.vsix`
-    },
-    {
-      name: `antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip`,
-      browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip`
-    },
-    {
-      name: `antigravity-context-viewer_${rootPkg.version}_plugin.zip`,
-      browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_plugin.zip`
-    },
-    {
-      name: 'checksums.txt',
-      browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v${rootPkg.version}/checksums.txt`
-    }
+    { name: `antigravity-context-viewer_${rootPkg.version}.vsix`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}.vsix` },
+    { name: `antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_windows_amd64.zip` },
+    { name: `antigravity-context-viewer_${rootPkg.version}_plugin.zip`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/antigravity-context-viewer_${rootPkg.version}_plugin.zip` },
+    { name: 'checksums.txt', browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${rootPkg.version}/checksums.txt` }
   ];
   const pickedWin = core.findReleaseAsset(fakeAssets, 'win32', 'x64');
   assert.equal(

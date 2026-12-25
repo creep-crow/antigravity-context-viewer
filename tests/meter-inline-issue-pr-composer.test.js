@@ -493,7 +493,7 @@ test('2. 后端 gh CLI 通道：状态缓存、参数数组防注入、脱敏环
           capturedIssueBody = fs.readFileSync(capturedIssueTmpPath, 'utf8');
           return {
             ok: true,
-            stdout: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/461\n',
+            stdout: 'https://github.com/elvisc06/antigravity-context-viewer/issues/461\n',
             stderr: '',
             code: 0
           };
@@ -504,18 +504,12 @@ test('2. 后端 gh CLI 通道：状态缓存、参数数组防注入、脱敏环
     assert.equal(issueRes.ok, true);
     assert.equal(issueRes.channel, 'gh-cli');
     assert.equal(issueRes.issueNumber, 461);
-    assert.equal(
-      issueRes.issueUrl,
-      'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/461'
-    );
+    assert.equal(issueRes.issueUrl, 'https://github.com/elvisc06/antigravity-context-viewer/issues/461');
     assert.equal(capturedIssueCalls.length, 1);
     assert.deepEqual(capturedIssueCalls[0].slice(0, 7), [
-      'issue',
-      'create',
-      '--repo',
-      'elviscjn-cjn/antigravity-context-viewer',
-      '--title',
-      '[Bug] Crash when typing $(whoami); rm -rf /',
+      'issue', 'create',
+      '--repo', 'elvisc06/antigravity-context-viewer',
+      '--title', '[Bug] Crash when typing $(whoami); rm -rf /',
       '--body-file'
     ]);
     assert.equal(fs.existsSync(capturedIssueTmpPath), false, '提交结束后临时正文文件必须立即清理');
@@ -590,7 +584,7 @@ test('2. 后端 gh CLI 通道：状态缓存、参数数组防注入、脱敏环
           capturedPrBody = fs.readFileSync(capturedPrTmpPath, 'utf8');
           return {
             ok: true,
-            stdout: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/462\n',
+            stdout: 'https://github.com/elvisc06/antigravity-context-viewer/pull/462\n',
             stderr: '',
             code: 0
           };
@@ -601,21 +595,13 @@ test('2. 后端 gh CLI 通道：状态缓存、参数数组防注入、脱敏环
     assert.equal(prRes.ok, true);
     assert.equal(prRes.channel, 'gh-cli');
     assert.equal(prRes.prNumber, 462);
-    assert.equal(
-      prRes.prUrl,
-      'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/462'
-    );
+    assert.equal(prRes.prUrl, 'https://github.com/elvisc06/antigravity-context-viewer/pull/462');
     assert.deepEqual(capturedPrCalls[0].slice(0, 11), [
-      'pr',
-      'create',
-      '--repo',
-      'elviscjn-cjn/antigravity-context-viewer',
-      '--base',
-      'main',
-      '--head',
-      'dev-alice:feat/inline-studio',
-      '--title',
-      'feat(community): inline submission studio',
+      'pr', 'create',
+      '--repo', 'elvisc06/antigravity-context-viewer',
+      '--base', 'main',
+      '--head', 'dev-alice:feat/inline-studio',
+      '--title', 'feat(community): inline submission studio',
       '--body-file'
     ]);
     assert.equal(fs.existsSync(capturedPrTmpPath), false, 'PR 提交后临时文件必须立即清理');
@@ -645,24 +631,20 @@ test('3. 后端可选本地 Token GitHub API 双通道与设置持久化脱敏�
         res.end(JSON.stringify({ message: 'Bad credentials for ghp_invalid_token_value_12345' }));
         return;
       }
-      if (req.url === '/repos/elviscjn-cjn/antigravity-context-viewer/issues') {
+      if (req.url === '/repos/elvisc06/antigravity-context-viewer/issues') {
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            number: 501,
-            html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/501'
-          })
-        );
+        res.end(JSON.stringify({
+          number: 501,
+          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/501'
+        }));
         return;
       }
-      if (req.url === '/repos/elviscjn-cjn/antigravity-context-viewer/pulls') {
+      if (req.url === '/repos/elvisc06/antigravity-context-viewer/pulls') {
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            number: 502,
-            html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/502'
-          })
-        );
+        res.end(JSON.stringify({
+          number: 502,
+          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/pull/502'
+        }));
         return;
       }
       res.writeHead(404);
@@ -759,21 +741,11 @@ test('4. 前端表单完整交互：直发成功原地回显 #编号、无 gh �
     }),
     submitIssue: async (p) => {
       submittedIssues.push(p);
-      return {
-        ok: true,
-        channel: 'gh-cli',
-        issueNumber: 888,
-        issueUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/888'
-      };
+      return { ok: true, channel: 'gh-cli', issueNumber: 888, issueUrl: 'https://github.com/elvisc06/antigravity-context-viewer/issues/888' };
     },
     submitPr: async (p) => {
       submittedPrs.push(p);
-      return {
-        ok: true,
-        channel: 'gh-cli',
-        prNumber: 889,
-        prUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/pull/889'
-      };
+      return { ok: true, channel: 'gh-cli', prNumber: 889, prUrl: 'https://github.com/elvisc06/antigravity-context-viewer/pull/889' };
     },
     openExternal: (u) => {
       openedA.push(u);
@@ -811,7 +783,7 @@ test('4. 前端表单完整交互：直发成功原地回显 #编号、无 gh �
     modalA.querySelector('[data-testid="acv-submit-success-text"]').textContent.includes('#888')
   );
   modalA.querySelector('[data-testid="acv-submit-success-open"]').click();
-  assert.equal(openedA[0], 'https://github.com/elviscjn-cjn/antigravity-context-viewer/issues/888');
+  assert.equal(openedA[0], 'https://github.com/elvisc06/antigravity-context-viewer/issues/888');
 
   modalA.querySelector('[data-testid="acv-submit-tab-pr"]').click();
   modalA
@@ -907,10 +879,7 @@ test('4. 前端表单完整交互：直发成功原地回显 #编号、无 gh �
 
   assert.equal(openedB.length, 2);
   const prWebUrl = new URL(openedB[1]);
-  assert.equal(
-    prWebUrl.pathname,
-    '/elvisc06/antigravity-context-viewer/compare/main...alice%3Afix%2Ftooltip-clamp'
-  );
+  assert.equal(prWebUrl.pathname, '/elvisc06/antigravity-context-viewer/compare/main...alice%3Afix%2Ftooltip-clamp');
   assert.equal(prWebUrl.searchParams.get('expand'), '1');
   assert.equal(
     prWebUrl.searchParams.get('title'),
@@ -922,11 +891,11 @@ test('4. 前端表单完整交互：直发成功原地回显 #编号、无 gh �
   ctrlB.dispose();
 });
 
-test('5. 21 国语言 100% 对齐新增内嵌工作台词条，且前后端双通道桥接与打包产物完整就位', () => {
+test('5. 32 国语言 100% 对齐新增内嵌工作台词条，且前后端双通道桥接与打包产物完整就位', () => {
   const i18n = loadI18nRuntime();
   const forbiddenRe = /全景驾驶舱|驾驶舱|武器库/;
 
-  assert.equal(PANEL_LANGUAGES.length, 21);
+  assert.equal(PANEL_LANGUAGES.length, 32);
   for (const spec of PANEL_LANGUAGES) {
     for (const key of REQUIRED_MODAL_I18N_KEYS) {
       const val = i18n.tForLang(spec.code, key, { login: 'octocat', num: 123 });

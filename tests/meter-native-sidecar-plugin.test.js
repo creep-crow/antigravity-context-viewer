@@ -2258,7 +2258,7 @@ test('cloudcode-proxy: failed re-save restores upstream, fallback restore retrie
       'sidecar.ctxProxyBootRetrying',
       'sidecar.ctxProxyRestoreFailed'
     ];
-    assert.equal(Object.keys(scI18n).length, 21);
+    assert.equal(Object.keys(scI18n).length, 32);
     for (const [lang, dict] of Object.entries(scI18n)) {
       for (const k of requiredKeys) {
         assert.ok(
@@ -3609,7 +3609,7 @@ test('sidecar panel i18n and UI: all 20 locales include next-step action in noDe
     fs.readFileSync(path.join(__dirname, '..', 'sidecars', 'panel', 'sidecar-i18n.json'), 'utf8')
   );
   const langs = Object.keys(dicts);
-  assert.equal(langs.length, 21);
+  assert.equal(langs.length, 32);
   for (const lang of langs) {
     const bundle = dicts[lang];
     const banner = String(bundle['sidecar.noDebugBanner'] || '');

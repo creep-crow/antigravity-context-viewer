@@ -5732,7 +5732,7 @@
             continue;
           }
           if (rec.addedNodes && rec.addedNodes.length) {
-            const targetInPreindexScope = Boolean(target.closest?.(syncPreindexScope));
+            const inComposer = Boolean(target.closest?.(syncPreindexScope));
             const totalAdded = rec.addedNodes.length;
             const isBulkBurst = totalAdded > 64;
             const startIdx = isBulkBurst ? Math.max(0, totalAdded - MAX_PENDING_MUTATION_NODES) : 0;
@@ -5740,12 +5740,13 @@
               const added = rec.addedNodes[j];
               if (!added || added.nodeType !== 1 || isPluginOwnPanelNode(added)) continue;
 
-              if (added.tagName === 'IMG') {
-                if (targetInPreindexScope || (!isBulkBurst && added.matches?.(syncPreindexScope))) {
-                  indexAttachmentThumbImg(added);
-                }
-              } else if (targetInPreindexScope || (!isBulkBurst && added.matches?.(syncPreindexScope))) {
-                indexAttachmentThumbsInSubtree(added);
+              const isAttachmentRoot = added.getAttribute?.('data-queued-msg-id') != null
+                || added.classList?.contains?.('surface-composer')
+                || added.classList?.contains?.('composer-attachment')
+                || (added.getAttribute?.('data-testid') && added.matches?.(syncPreindexScope));
+              if (inComposer || isAttachmentRoot) {
+                if (added.tagName === 'IMG') indexAttachmentThumbImg(added);
+                else indexAttachmentThumbsInSubtree(added);
               }
               if (pendingAddedNodes.size >= MAX_PENDING_MUTATION_NODES) {
                 const oldest = pendingAddedNodes.values().next().value;
