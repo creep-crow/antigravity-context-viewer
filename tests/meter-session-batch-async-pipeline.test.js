@@ -22,7 +22,10 @@ const {
   batchDeleteSessionsWithBackupAsync,
   undoBatchTransactionAsync
 } = require('../lib/meter-session-batch');
-const { dispatchSessionTagsAction } = require('../lib/meter-session-search-index');
+const {
+  createSessionSearchDispatcher,
+  dispatchSessionTagsAction
+} = require('../lib/meter-session-search-index');
 
 function createSandbox(t, prefix = 'acv-async-batch-') {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -1936,7 +1939,10 @@ test('batchUpdateTagsAsync rollback preserves independent edits to both unrelate
   assert.equal(fault.wasInjected(), true);
   assert.equal(failedRes.ok, false);
   assert.equal(failedRes.code, 'EIO');
-  assert.equal(failedRes.rolledBack, true);
+  assert.equal(failedRes.rolledBack, false);
+  assert.equal(failedRes.partialRollback, true);
+  assert.equal(failedRes.recoverable, true);
+  assert.equal(failedRes.partialTxRecorded, true);
   assert.deepEqual(failedRes.rolledBackSessionIds, [sA.sessionId]);
   assert.deepEqual(failedRes.skippedRollbackSessionIds, [sC.sessionId]);
 
@@ -1945,7 +1951,33 @@ test('batchUpdateTagsAsync rollback preserves independent edits to both unrelate
   assert.deepEqual(stateAfterFail.sessions[sA.sessionId]?.tags, ['original-a']);
   assert.deepEqual(stateAfterFail.userTags[sB.sessionId], ['original-b', 'independent-b']);
   assert.deepEqual(stateAfterFail.userTags[sC.sessionId], ['replacement', 'independent-c']);
-  assert.equal(stateAfterFail.transactions.length, 3);
+  assert.equal(stateAfterFail.transactions.length, 4);
+  const partialTx = stateAfterFail.transactions.find((tx) => tx.txId === failedRes.txId);
+  assert.ok(partialTx);
+  assert.equal(partialTx.txId, failedRes.txId);
+  assert.equal(partialTx.partial, true);
+  assert.deepEqual(partialTx.sessionIds, [sC.sessionId]);
+  assert.equal(partialTx.undoneAt, null);
+
+  // Recover the skipped session C via Undo without touching A or B and while preserving independent-c
+  const undoPartialRes = await dispatchSessionBatchAction(
+    { action: 'undo', txId: failedRes.txId },
+    sandbox.opts
+  );
+  assert.equal(undoPartialRes.ok, true);
+  assert.deepEqual(undoPartialRes.restoredIds, [sC.sessionId]);
+
+  const stateAfterRecovery = getSessionBatchState(sandbox.opts);
+  assert.deepEqual(stateAfterRecovery.userTags[sA.sessionId], ['original-a']);
+  assert.deepEqual(stateAfterRecovery.sessions[sA.sessionId]?.tags, ['original-a']);
+  assert.deepEqual(stateAfterRecovery.userTags[sB.sessionId], ['original-b', 'independent-b']);
+  assert.deepEqual(stateAfterRecovery.userTags[sC.sessionId], ['original-c', 'independent-c']);
+  assert.deepEqual(stateAfterRecovery.sessions[sC.sessionId]?.tags, [
+    'original-c',
+    'independent-c'
+  ]);
+  const recoveredTx = stateAfterRecovery.transactions.find((tx) => tx.txId === failedRes.txId);
+  assert.ok(recoveredTx && recoveredTx.undoneAt);
 });
 
 test('intentional clear via dispatchSessionTagsAction is preserved across subsequent batch update_tags', async (t) => {
@@ -2035,4 +2067,201 @@ test('intentional clear via dispatchSessionTagsAction is preserved across subseq
   assert.equal(addAfterRemove.ok, true);
   assert.deepEqual(addAfterRemove.tagsBySession[sA.sessionId], ['fourth']);
   assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['fourth']);
+});
+
+test('batch update_tags Undo preserves independent tag edit interleaved after unlocked pre-read', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-interleave-');
+  const sA = seedSession(sandbox, 'aa100001-1111-4111-8111-111111111111', {
+    payloadBytes: 8 * 1024,
+    label: 'interleaveA'
+  });
+
+  // Seed session with ["seed"]
+  const seedRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'replace',
+      tags: ['seed']
+    },
+    sandbox.opts
+  );
+  assert.equal(seedRes.ok, true);
+  assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['seed']);
+
+  // Intercept the first unlocked read of session_user_tags_v1.json and let the independent
+  // dispatcher add "independent" before batch update_tags takes the tag lock.
+  const tagsFilePath = path.resolve(path.join(sandbox.stateDir, USER_TAGS_FILENAME));
+  const tagsLockPath = `${tagsFilePath}.lock`;
+  let interleaved = false;
+  let independentRes = null;
+
+  const origReadFile = fs.promises.readFile.bind(fs.promises);
+  const wrappedFs = {
+    ...fs,
+    promises: {
+      ...fs.promises,
+      readFile: async (targetPath, ...rest) => {
+        const result = await origReadFile(targetPath, ...rest);
+        if (
+          !interleaved &&
+          typeof targetPath === 'string' &&
+          path.resolve(targetPath) === tagsFilePath &&
+          !fs.existsSync(tagsLockPath)
+        ) {
+          interleaved = true;
+          independentRes = await dispatchSessionTagsAction(
+            { action: 'add', sessionId: sA.sessionId, tag: 'independent' },
+            { stateDir: sandbox.stateDir, autoIndex: false }
+          );
+        }
+        return result;
+      }
+    }
+  };
+
+  const batchRes = await dispatchSessionBatchAction(
+    {
+      action: 'update_tags',
+      sessionIds: [sA.sessionId],
+      mode: 'add',
+      tags: ['batch']
+    },
+    { ...sandbox.opts, fs: wrappedFs }
+  );
+
+  assert.equal(interleaved, true);
+  assert.equal(independentRes?.ok, true);
+  assert.equal(batchRes.ok, true);
+  assert.deepEqual(batchRes.tagsBySession[sA.sessionId], ['seed', 'independent', 'batch']);
+
+  const stateBeforeUndo = getSessionBatchState(sandbox.opts);
+  assert.deepEqual(stateBeforeUndo.userTags[sA.sessionId], ['seed', 'independent', 'batch']);
+
+  // Undo only the batch transaction; "independent" must be preserved
+  const undoRes = await dispatchSessionBatchAction(
+    { action: 'undo', txId: batchRes.txId },
+    sandbox.opts
+  );
+  assert.equal(undoRes.ok, true);
+
+  const stateAfterUndo = getSessionBatchState(sandbox.opts);
+  assert.deepEqual(stateAfterUndo.userTags[sA.sessionId], ['seed', 'independent']);
+  assert.deepEqual(stateAfterUndo.sessions[sA.sessionId]?.tags, ['seed', 'independent']);
+
+  const listedAfterUndo = await dispatchSessionTagsAction(
+    { action: 'list', sessionId: sA.sessionId },
+    { stateDir: sandbox.stateDir, autoIndex: false }
+  );
+  assert.equal(listedAfterUndo.ok, true);
+  assert.deepEqual(listedAfterUndo.tags, ['seed', 'independent']);
+});
+
+test('tag store dispatcher does not publish stale cache when set or clear rename persistence fails', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-tag-cache-fail-');
+  const sA = seedSession(sandbox, 'bb100001-1111-4111-8111-111111111111', {
+    payloadBytes: 8 * 1024,
+    label: 'cacheFailA'
+  });
+
+  const tagsFilePath = path.resolve(path.join(sandbox.stateDir, USER_TAGS_FILENAME));
+  let failNextRename = false;
+  let renameFailCount = 0;
+
+  const origRename = fs.promises.rename.bind(fs.promises);
+  const faultFs = {
+    ...fs,
+    promises: {
+      ...fs.promises,
+      rename: async (src, dst) => {
+        if (failNextRename && typeof dst === 'string' && path.resolve(dst) === tagsFilePath) {
+          failNextRename = false;
+          renameFailCount += 1;
+          const err = new Error(`injected EIO rename failure on ${dst}`);
+          err.code = 'EIO';
+          throw err;
+        }
+        return origRename(src, dst);
+      }
+    }
+  };
+
+  const dispatcher = createSessionSearchDispatcher({
+    stateDir: sandbox.stateDir,
+    autoIndex: false,
+    fs: faultFs
+  });
+
+  const seedSet = await dispatcher.dispatchSessionTagsAction({
+    action: 'set',
+    sessionId: sA.sessionId,
+    tags: ['original']
+  });
+  assert.equal(seedSet.ok, true);
+  assert.deepEqual(seedSet.tags, ['original']);
+
+  // Failed rename during set must leave ["original"] on disk AND in the same dispatcher's cache
+  failNextRename = true;
+  await assert.rejects(
+    () =>
+      dispatcher.dispatchSessionTagsAction({
+        action: 'set',
+        sessionId: sA.sessionId,
+        tags: ['should-not-stick']
+      }),
+    (err) => err && err.code === 'SAVE_USER_TAGS_FAILED'
+  );
+  assert.equal(renameFailCount, 1);
+
+  assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['original']);
+  const listAfterFailedSet = await dispatcher.dispatchSessionTagsAction({
+    action: 'list',
+    sessionId: sA.sessionId
+  });
+  assert.equal(listAfterFailedSet.ok, true);
+  assert.deepEqual(listAfterFailedSet.tags, ['original']);
+  const cloudAfterFailedSet = await dispatcher.dispatchSessionTagsAction({ action: 'cloud' });
+  assert.equal(cloudAfterFailedSet.ok, true);
+  assert.equal(cloudAfterFailedSet.totalSessions, 1);
+  assert.deepEqual(cloudAfterFailedSet.cloud, [{ tag: 'original', count: 1 }]);
+
+  // Failed rename during clear must also leave ["original"] on disk AND in the same dispatcher's cache
+  failNextRename = true;
+  await assert.rejects(
+    () =>
+      dispatcher.dispatchSessionTagsAction({
+        action: 'clear',
+        sessionId: sA.sessionId
+      }),
+    (err) => err && err.code === 'SAVE_USER_TAGS_FAILED'
+  );
+  assert.equal(renameFailCount, 2);
+
+  assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['original']);
+  const listAfterFailedClear = await dispatcher.dispatchSessionTagsAction({
+    action: 'list',
+    sessionId: sA.sessionId
+  });
+  assert.equal(listAfterFailedClear.ok, true);
+  assert.deepEqual(listAfterFailedClear.tags, ['original']);
+  const cloudAfterFailedClear = await dispatcher.dispatchSessionTagsAction({ action: 'cloud' });
+  assert.equal(cloudAfterFailedClear.ok, true);
+  assert.equal(cloudAfterFailedClear.totalSessions, 1);
+  assert.deepEqual(cloudAfterFailedClear.cloud, [{ tag: 'original', count: 1 }]);
+
+  // Once persistence succeeds, clear updates both disk and cache cleanly
+  const clearOk = await dispatcher.dispatchSessionTagsAction({
+    action: 'clear',
+    sessionId: sA.sessionId
+  });
+  assert.equal(clearOk.ok, true);
+  assert.equal(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], undefined);
+  const listAfterClear = await dispatcher.dispatchSessionTagsAction({
+    action: 'list',
+    sessionId: sA.sessionId
+  });
+  assert.deepEqual(listAfterClear.tags, []);
+  const cloudAfterClear = await dispatcher.dispatchSessionTagsAction({ action: 'cloud' });
+  assert.equal(cloudAfterClear.totalSessions, 0);
+  assert.deepEqual(cloudAfterClear.cloud, []);
 });
