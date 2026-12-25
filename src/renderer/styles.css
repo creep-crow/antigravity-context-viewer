@@ -20712,9 +20712,9 @@
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
-      gap: 6px;
+      gap: 4px;
       min-height: 34px;
-      padding: 4px calc(8px + var(--ag-panel-sbw, 0px)) 4px 6px;
+      padding: 4px calc(6px + var(--ag-panel-sbw, 0px)) 4px 6px;
       background: var(--ag-custom-panel-bg, var(--ag-host-chat-bg, var(--ag-bg-panel)));
       box-sizing: border-box;
     }

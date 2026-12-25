@@ -5549,15 +5549,19 @@
             continue;
           }
           if (rec.addedNodes && rec.addedNodes.length) {
-            for (let j = 0; j < rec.addedNodes.length; j++) {
+            const targetInPreindexScope = Boolean(target.closest?.(syncPreindexScope));
+            const totalAdded = rec.addedNodes.length;
+            const isBulkBurst = totalAdded > 64;
+            const startIdx = isBulkBurst ? Math.max(0, totalAdded - MAX_PENDING_MUTATION_NODES) : 0;
+            for (let j = startIdx; j < totalAdded; j++) {
               const added = rec.addedNodes[j];
               if (!added || added.nodeType !== 1 || isPluginOwnPanelNode(added)) continue;
 
               if (added.tagName === 'IMG') {
-                if (added.closest?.(syncPreindexScope)) {
+                if (targetInPreindexScope || (!isBulkBurst && added.matches?.(syncPreindexScope))) {
                   indexAttachmentThumbImg(added);
                 }
-              } else if (added.matches?.(syncPreindexScope) || added.closest?.(syncPreindexScope)) {
+              } else if (targetInPreindexScope || (!isBulkBurst && added.matches?.(syncPreindexScope))) {
                 indexAttachmentThumbsInSubtree(added);
               }
               if (pendingAddedNodes.size >= MAX_PENDING_MUTATION_NODES) {

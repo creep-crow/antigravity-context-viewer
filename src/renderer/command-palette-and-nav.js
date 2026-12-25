@@ -2788,7 +2788,7 @@ html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-star-guide-popover {
   top: -16px;
   bottom: -16px;
   left: -18px;
-  right: -4px;
+  right: 0;
   pointer-events: auto;
 }
 #ag-cmdk-nav-root .ag-nav-capsule.is-collapsed:not(.is-hover-expanded):hover {
@@ -2805,8 +2805,8 @@ html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-star-guide-popover {
   position: absolute;
   top: -10px;
   bottom: -10px;
-  right: -16px;
-  width: 18px;
+  right: -12px;
+  width: 12px;
   pointer-events: auto;
 }
 #ag-cmdk-nav-root .ag-nav-capsule.is-collapsed:not(.is-hover-expanded) .ag-nav-capsule-controls {
@@ -7703,11 +7703,13 @@ html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-star-guide-popover {
       if (typeof doc.getElementById === 'function') {
         const meterEl = doc.getElementById('ag-context-meter');
         if (meterEl) observeOnce(meterEl, ['data-dock', 'hidden', 'style']);
+        if (doc.documentElement) observeOnce(doc.documentElement, ['data-pane-resizing']);
       }
     }
 
     function scheduleNavGeo(opts = {}) {
       if (doc && (doc.hidden === true || doc.visibilityState === 'hidden')) return;
+      if (doc?.documentElement?.getAttribute?.('data-pane-resizing') === 'true') return;
       if (!isNavCapsuleEnabledNow()) return;
       rebindNavResizeObserverConvTarget();
       bindNavLayoutAttrTargets();
@@ -7849,6 +7851,7 @@ html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-star-guide-popover {
         if (typeof doc.addEventListener === 'function') {
           if (!dom.navPointerMoveHandler) {
             dom.navPointerMoveHandler = (ev) => {
+              if (doc?.documentElement?.getAttribute?.('data-pane-resizing') === 'true') return;
               if (!isNavCapsuleEnabledNow() || !isNavCapsuleEffectivelyCollapsed() || !dom.navCapsule || dom.navCapsule.hidden) return;
               const anchor = dom.navDockAnchor;
               if (!anchor || !anchor.rightEdgeX) return;

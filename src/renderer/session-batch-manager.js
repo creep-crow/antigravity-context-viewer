@@ -1396,7 +1396,23 @@
       return { mode: 'before', parent: firstRow.parentElement, beforeNode: firstRow };
     }
 
-    const leftSidebar = doc.querySelector('[data-testid="left-sidebar"], aside');
+    const isAuxSidePanel = (el) => {
+      if (!el) return false;
+      if (el.getAttribute?.('data-side-panel-open') != null || el.getAttribute?.('data-ag-aux-panel') != null) return true;
+      if (el.id === 'host-side-panel' || el.id === 'native-aux-panel') return true;
+      if (typeof el.querySelector === 'function' && el.querySelector('[data-side-panel-focus-scope], [data-side-panel-strip], [data-side-panel-body]')) {
+        return true;
+      }
+      return false;
+    };
+    const explicitLeftSidebar = doc.querySelector('[data-testid="left-sidebar"]');
+    if (explicitLeftSidebar && !isAuxSidePanel(explicitLeftSidebar)) {
+      return { mode: 'prepend', parent: explicitLeftSidebar, beforeNode: explicitLeftSidebar.firstChild || null };
+    }
+    const asideCandidates = typeof doc.querySelectorAll === 'function'
+      ? Array.from(doc.querySelectorAll('aside') || [])
+      : [doc.querySelector('aside')].filter(Boolean);
+    const leftSidebar = asideCandidates.find((el) => el && !isAuxSidePanel(el)) || null;
     if (leftSidebar) {
       return { mode: 'prepend', parent: leftSidebar, beforeNode: leftSidebar.firstChild || null };
     }

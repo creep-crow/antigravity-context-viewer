@@ -2268,7 +2268,24 @@ test('10. Real Chromium E2E: native Pinned header button group (kebab + customiz
     });
     await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 760, deviceScaleFactor: 1, mobile: false });
-    await new Promise((r) => setTimeout(r, 200));
+    const readyDeadline = Date.now() + 8000;
+    let globalsReady = false;
+    while (Date.now() < readyDeadline) {
+      try {
+        const chk = await send('Runtime.evaluate', {
+          returnByValue: true,
+          expression: `Boolean(document.readyState === 'complete' && window.AGStatusPill && window.AGSidebarStatus && window.AGSidebarRecent && window.AGSessionBatchManager)`
+        });
+        if (chk?.result?.value === true) {
+          globalsReady = true;
+          break;
+        }
+      } catch {
+        // Page navigation may destroy the initial execution context; retry until loaded.
+      }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(globalsReady, true, 'Renderer scripts must finish loading before E2E assertions');
 
     const evalAtViewport = async () => {
       const res = await send('Runtime.evaluate', {
