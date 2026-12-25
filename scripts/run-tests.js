@@ -23,9 +23,11 @@ const TEST_FILES = [
   'tests/meter-subscription.test.js',
   'tests/meter-integration.test.js',
   'tests/meter-security-update.test.js',
+  'tests/meter-github-http.test.js',
   'tests/meter-context-unlock.test.js',
   'tests/meter-enhance.test.js',
   'tests/meter-update-delivery.test.js',
+  'tests/release-workflow-native-signing.test.js',
   'tests/meter-issue530-update-proxy.test.js',
   'tests/meter-cli-launcher.test.js',
   'tests/meter-cli-monitor.test.js',
@@ -120,6 +122,7 @@ const TEST_FILES = [
   'tests/meter-v102-mac-acceptance-fixes.test.js',
   'tests/meter-v105-fixes.test.js',
   'tests/meter-native-sidecar-plugin.test.js',
+  'tests/rsi-w7-pro3-sidecar-concurrency-and-shutdown.test.js',
   'tests/meter-i18n-and-overlay-guards.test.js',
   'tests/meter-brand-and-plugin-migration.test.js',
   'tests/meter-host-guard-239-recovery.test.js',
@@ -296,6 +299,8 @@ const TEST_FILES = [
   'tests/rsi-w4-pro6-vscode-ext-and-ide-bridge.test.js',
   'tests/meter-star-verify-resilience.test.js',
   'tests/meter-orb-ttft-slash-guard.test.js',
+  'tests/meter-v1029-storage-locks-window-and-collector-attribution-guards.test.js',
+  'tests/meter-issue558-single-account-attribution-recovery.test.js',
   'tests/meter-issue557-disk-only-config-backup-ipc.test.js',
   'tests/rsi-w28-pro6-colors-and-community-cache.test.js',
   'tests/rsi-w28-pro5-dynamic-bg-dualpane-120hz.test.js',
@@ -433,6 +438,13 @@ function buildTestChildEnv(baseEnv, tempRoot) {
     const lower = k.toLowerCase();
     if (lower === 'temp' || lower === 'tmp' || lower === 'tmpdir') continue;
     nextEnv[k] = v;
+  }
+
+  const browser = nextEnv.AG_CM_TEST_BROWSER || nextEnv.AG_TEST_BROWSER_PATH || nextEnv.CHROME_PATH;
+  if (browser) {
+    nextEnv.AG_CM_TEST_BROWSER ||= browser;
+    nextEnv.AG_TEST_BROWSER_PATH ||= browser;
+    nextEnv.CHROME_PATH ||= browser;
   }
   nextEnv.TEMP = tempRoot;
   nextEnv.TMP = tempRoot;
