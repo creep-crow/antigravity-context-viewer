@@ -407,9 +407,8 @@ test('Xiao11wa #4: check-release-manifest enforces custom-models.js + static dep
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       fs.copyFileSync(src, dst);
     };
-    const packSrc = fs.readFileSync(path.join(rootDir, 'scripts', 'package-release.js'), 'utf8');
-    const commonFiles = [...packSrc.match(/const COMMON_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-    for (const rel of new Set([...commonFiles, ...NATIVE_PLUGIN_FILES])) {
+    const { COMMON_FILES, VSCODE_RUNTIME_FILES } = require(path.join(rootDir, 'lib', 'runtime-manifest.js'));
+    for (const rel of new Set([...COMMON_FILES, ...NATIVE_PLUGIN_FILES, ...VSCODE_RUNTIME_FILES])) {
       const candidates = [
         path.join(rootDir, rel),
         path.join(rootDir, 'lib', rel),
@@ -426,9 +425,11 @@ test('Xiao11wa #4: check-release-manifest enforces custom-models.js + static dep
     copyRepoRel('scripts/package-release.js');
     copyRepoRel('ide/vscode/package.json');
 
-    const nativePath = path.join(manifestTmp, 'lib', 'native-plugin-installer.js');
-    const nativeWithoutCustomModels = fs.readFileSync(nativePath, 'utf8').replace(/^\s*'custom-models\.js',?\r?\n/m, '');
-    fs.writeFileSync(nativePath, nativeWithoutCustomModels, 'utf8');
+    const manifestPath = path.join(manifestTmp, 'lib', 'runtime-manifest.js');
+    const origManifestSrc = fs.readFileSync(manifestPath, 'utf8');
+    const manifestWithoutCustomModels = origManifestSrc.replace(/^\s*'custom-models\.js',?\r?\n/m, '');
+    assert.notEqual(manifestWithoutCustomModels, origManifestSrc, 'runtime-manifest.js must include custom-models.js');
+    fs.writeFileSync(manifestPath, manifestWithoutCustomModels, 'utf8');
     const missingCustomModelsRun = spawnSync(process.execPath, ['scripts/check-release-manifest.js'], {
       cwd: manifestTmp,
       encoding: 'utf8',
@@ -438,9 +439,8 @@ test('Xiao11wa #4: check-release-manifest enforces custom-models.js + static dep
     assert.equal(missingCustomModelsRun.status, 1);
     assert.match(missingCustomModelsRun.stderr, /custom-models\.js/);
 
-    fs.copyFileSync(path.join(rootDir, 'lib', 'native-plugin-installer.js'), nativePath);
-    const nativeWithoutCli = fs.readFileSync(nativePath, 'utf8').replace(/^\s*'cli\.js',?\r?\n/m, '');
-    fs.writeFileSync(nativePath, nativeWithoutCli, 'utf8');
+    const manifestWithoutCliInNative = `${origManifestSrc}\nmodule.exports = { ...module.exports, NATIVE_PLUGIN_FILES: Object.freeze(module.exports.NATIVE_PLUGIN_FILES.filter(f => f !== 'cli.js')) };\n`;
+    fs.writeFileSync(manifestPath, manifestWithoutCliInNative, 'utf8');
     const missingStaticDepRun = spawnSync(process.execPath, ['scripts/check-release-manifest.js'], {
       cwd: manifestTmp,
       encoding: 'utf8',
@@ -449,6 +449,17 @@ test('Xiao11wa #4: check-release-manifest enforces custom-models.js + static dep
     });
     assert.equal(missingStaticDepRun.status, 1);
     assert.match(missingStaticDepRun.stderr, /Missing static runtime dependency in NATIVE_PLUGIN_FILES: cli\.js/);
+
+    const manifestWithoutVscodeDep = `${origManifestSrc}\nmodule.exports = { ...module.exports, VSCODE_RUNTIME_FILES: Object.freeze(module.exports.VSCODE_RUNTIME_FILES.filter(f => f !== 'meter-github-http.js')) };\n`;
+    fs.writeFileSync(manifestPath, manifestWithoutVscodeDep, 'utf8');
+    const missingVscodeDepRun = spawnSync(process.execPath, ['scripts/check-release-manifest.js'], {
+      cwd: manifestTmp,
+      encoding: 'utf8',
+      timeout: 15000,
+      windowsHide: true
+    });
+    assert.equal(missingVscodeDepRun.status, 1);
+    assert.match(missingVscodeDepRun.stderr, /Missing static runtime dependency in VSCODE_RUNTIME_FILES: meter-github-http\.js/);
   } finally {
     fs.rmSync(manifestTmp, { recursive: true, force: true });
   }

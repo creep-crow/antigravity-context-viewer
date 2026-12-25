@@ -279,10 +279,49 @@
       return (snap && typeof snap === 'object' && snap.ok !== false) ? snap : null;
     } catch { return null; }
   };
+  function hasSavedManualStatusEntriesRaw(mapObj) {
+    if (!mapObj || typeof mapObj !== 'object' || Array.isArray(mapObj)) return false;
+    for (const rec of Object.values(mapObj)) {
+      if (!rec) continue;
+      const status = typeof rec === 'string'
+        ? rec.trim().toLowerCase()
+        : (typeof rec === 'object' && !Array.isArray(rec) ? String(rec.status || '').trim().toLowerCase() : '');
+      if (!status || status === 'none') continue;
+      const rawSource = (typeof rec === 'object' && !Array.isArray(rec) && typeof rec.source === 'string')
+        ? rec.source.trim().toLowerCase()
+        : '';
+      if (rawSource === 'auto') continue;
+      if (rawSource !== 'manual' && status === 'in_progress') continue;
+      return true;
+    }
+    return false;
+  }
+  function hasBootOrLocalManualSessionStatuses() {
+    try {
+      const boot = getBootSettingsSnapshot();
+      if (boot?.sessionStatusMap && hasSavedManualStatusEntriesRaw(boot.sessionStatusMap)) return true;
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STATUS_PILL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (hasSavedManualStatusEntriesRaw(parsed)) return true;
+        }
+      }
+    } catch { }
+    return false;
+  }
   let sessionStatusPillEnabled = (() => {
     try {
+      const boot = getBootSettingsSnapshot();
+      const bootExplicit = boot?.sessionStatusPillEnabledExplicit === true
+        || typeof boot?.uiPreferences?.sessionStatusPillEnabled === 'boolean';
+      if (bootExplicit && typeof boot?.sessionStatusPillEnabled === 'boolean') return boot.sessionStatusPillEnabled;
+      if (typeof boot?.uiPreferences?.sessionStatusPillEnabled === 'boolean') return boot.uiPreferences.sessionStatusPillEnabled;
+      if (boot?.sessionStatusPillEnabled === true) return true;
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_session_status_pill_enabled') : null;
-      return saved === 'true';
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+      return hasBootOrLocalManualSessionStatuses();
     } catch { return false; }
   })();
   function normalizeSessionStatusPillLang(raw) {
@@ -370,6 +409,7 @@
       ? presetMap[featureKey]
       : Boolean(DEFAULT_DISPLAY_MODE_PRESETS[modeNow]?.[featureKey]);
     if (modeNow === 'compact') {
+      if (featureKey === 'sessionStatusPill') return Boolean(sessionStatusPillEnabled || presetOn);
       return presetOn;
     }
     if (featureKey === 'topbarUsage') return Boolean(presetOn && topbarUsageStyle !== 'off');
@@ -534,8 +574,16 @@
   let compactUnlockAutoFetched = false;
   let sidebarStatusIconEnabled = (() => {
     try {
+      const boot = getBootSettingsSnapshot();
+      const bootExplicit = boot?.sidebarStatusIconEnabledExplicit === true
+        || typeof boot?.uiPreferences?.sidebarStatusIconEnabled === 'boolean';
+      if (bootExplicit && typeof boot?.sidebarStatusIconEnabled === 'boolean') return boot.sidebarStatusIconEnabled;
+      if (typeof boot?.uiPreferences?.sidebarStatusIconEnabled === 'boolean') return boot.uiPreferences.sidebarStatusIconEnabled;
+      if (boot?.sidebarStatusIconEnabled === true) return true;
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_status_icon_enabled') : null;
-      return saved === 'true';
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+      return hasBootOrLocalManualSessionStatuses();
     } catch { return false; }
   })();
   let sidebarStatusReserveSpace = (() => {
@@ -815,6 +863,20 @@
     if (rec.source === 'manual') return false;
     if (rec.source === 'auto') return true;
     return AUTO_DERIVED_SESSION_STATUSES.has(String(rec.status || '').trim());
+  }
+
+  function hasManualSessionStatusEntries(mapObj) {
+    if (!mapObj || typeof mapObj !== 'object' || Array.isArray(mapObj)) return false;
+    for (const rec of Object.values(mapObj)) {
+      if (!rec) continue;
+      const status = typeof rec === 'string'
+        ? rec.trim().toLowerCase()
+        : (typeof rec === 'object' && !Array.isArray(rec) ? String(rec.status || '').trim().toLowerCase() : '');
+      if (!status || status === 'none') continue;
+      if (isAutoManagedSessionStatusRecord(rec)) continue;
+      return true;
+    }
+    return false;
   }
 
   function normalizeSessionStatusMapEntries(mapObj) {
@@ -2412,6 +2474,47 @@
       }
     } catch { }
   }
+  function ensureSessionStatusUiEnabledOnManualSet() {
+    if (sidebarStatusIconEnabled && sessionStatusPillEnabled) return false;
+    sidebarStatusIconEnabled = true;
+    sessionStatusPillEnabled = true;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ag_sidebar_status_icon_enabled', 'true');
+        localStorage.setItem('ag_session_status_pill_enabled', 'true');
+      }
+    } catch { }
+    try {
+      if (typeof sidebarStatusCtrl !== 'undefined' && sidebarStatusCtrl) {
+        sidebarStatusCtrl.setConfig?.({ iconEnabled: true });
+      }
+    } catch { }
+    try {
+      if (typeof sidebarRecentCtrl !== 'undefined' && sidebarRecentCtrl) {
+        sidebarRecentCtrl.setConfig?.({ statusIconEnabled: true });
+      }
+    } catch { }
+    try { syncSessionStatusPillControlsUi?.(); } catch { }
+    try { syncHostSettingsUi?.(); } catch { }
+    try {
+      if (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge()) {
+        void saveSettingsPayloadBridge({
+          sidebarStatusIconEnabled: true,
+          sessionStatusPillEnabled: true,
+          uiPreferences: {
+            sidebarStatusIconEnabled: true,
+            sessionStatusPillEnabled: true
+          }
+        });
+      }
+    } catch { }
+    try {
+      lastStatusPillSyncSig = '';
+      syncSessionStatusPill?.({ force: true, skipAutoStatus: true });
+    } catch { }
+    return true;
+  }
+
   function writeSessionStatusForId(sessionId, status, opts = {}) {
     const sid = normalizeSessionStatusId(sessionId);
     if (!sid) return 'draft';
@@ -2430,6 +2533,9 @@
       ? { status: clean, updatedAt: Date.now(), source, reason }
       : { status: clean, updatedAt: Date.now(), source };
     writeSessionStatusMap(map, { autoWrite: source === 'auto' });
+    if (source === 'manual' && clean && clean !== 'none' && opts.fromSettingsLoad !== true) {
+      ensureSessionStatusUiEnabledOnManualSet();
+    }
     notifySessionStatusChanged(sid, clean);
     return clean;
   }
@@ -2470,6 +2576,7 @@
     );
     let activeTouched = false;
     let mutated = false;
+    let hasManualNonEmptyWrite = false;
     const updates = [];
 
     for (const [rawId, rawVal] of entries) {
@@ -2510,6 +2617,9 @@
           ? (entryReason ? { status: nextStatus, updatedAt: entryUpdatedAt, source: entrySource, reason: entryReason } : { status: nextStatus, updatedAt: entryUpdatedAt, source: entrySource })
           : { status: nextStatus, updatedAt: entryUpdatedAt };
         mutated = true;
+        if (!isUndo && entrySource === 'manual') {
+          hasManualNonEmptyWrite = true;
+        }
         if (isUndo && entrySource === 'auto') {
           const rt = getOrCreateAutoStatusRuntime(sid);
           if (rt) {
@@ -2542,6 +2652,9 @@
 
     if (mutated || updates.length > 0) {
       writeSessionStatusMap(map, { persist: opts.persist !== false });
+    }
+    if (!isUndo && hasManualNonEmptyWrite) {
+      ensureSessionStatusUiEnabledOnManualSet();
     }
     if (activeTouched) {
       lastStatusPillSyncSig = '';
@@ -2821,6 +2934,13 @@
     } catch { }
     return false;
   })();
+  let geminiResetAnnouncementEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_gemini_reset_announcement_enabled') : null;
+      if (saved === 'true') return true;
+    } catch { }
+    return false;
+  })();
   const rendererAutoQuotaGate = (() => {
     const coreObj = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : (globalThis.__AGContextMeterCore || null);
     if (coreObj && typeof coreObj.createAutoQuotaGate === 'function') {
@@ -2953,6 +3073,10 @@
       directBackupAccountQuotaQueryEnabled = Boolean(patch.directBackupAccountQuotaQueryEnabled);
       try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_direct_backup_quota_query_enabled', directBackupAccountQuotaQueryEnabled ? 'true' : 'false'); } catch { }
     }
+    if (patch.geminiResetAnnouncementEnabled !== undefined) {
+      geminiResetAnnouncementEnabled = patch.geminiResetAnnouncementEnabled === true;
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_gemini_reset_announcement_enabled', geminiResetAnnouncementEnabled ? 'true' : 'false'); } catch { }
+    }
     rendererAutoQuotaGate.updateSettings({
       autoQuotaRefreshEnabled,
       autoQuotaRefreshIntervalMin,
@@ -2981,11 +3105,13 @@
             autoQuotaRefreshIntervalMin,
             perTurnQuotaStatsEnabled,
             directBackupAccountQuotaQueryEnabled,
+            geminiResetAnnouncementEnabled,
             uiPreferences: {
               autoQuotaRefreshEnabled,
               autoQuotaRefreshIntervalMin,
               perTurnQuotaStatsEnabled,
-              directBackupAccountQuotaQueryEnabled
+              directBackupAccountQuotaQueryEnabled,
+              geminiResetAnnouncementEnabled
             }
           })
           : { ok: false, error: t('msg.noHostBridge') };
@@ -3014,7 +3140,8 @@
       autoQuotaRefreshEnabled,
       autoQuotaRefreshIntervalMin,
       perTurnQuotaStatsEnabled,
-      directBackupAccountQuotaQueryEnabled
+      directBackupAccountQuotaQueryEnabled,
+      geminiResetAnnouncementEnabled
     };
     Object.defineProperty(result, 'persistPromise', { value: persistPromise, enumerable: false });
     return result;
@@ -3342,6 +3469,62 @@
       return saved === 'true';
     } catch { return false; }
   })();
+  const TIMELINE_MAGNETIC_SNAP_STORAGE_KEY = 'ag_timeline_magnetic_snap_enabled';
+  const SECOND_CLICK_TOGGLE_DISMISS_STORAGE_KEY = 'ag_second_click_toggle_dismiss_enabled';
+  let timelineMagneticSnapEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(TIMELINE_MAGNETIC_SNAP_STORAGE_KEY) : null;
+      return saved !== 'false';
+    } catch { return true; }
+  })();
+  let secondClickToggleDismissEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(SECOND_CLICK_TOGGLE_DISMISS_STORAGE_KEY) : null;
+      return saved !== 'false';
+    } catch { return true; }
+  })();
+  function isSecondClickToggleDismissActive() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(SECOND_CLICK_TOGGLE_DISMISS_STORAGE_KEY);
+        if (saved === 'false') return false;
+        if (saved === 'true') return true;
+      }
+    } catch { }
+    return secondClickToggleDismissEnabled !== false;
+  }
+  function dispatchTimelinePrefsChange() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        const EvtCtor = typeof window.CustomEvent === 'function' ? window.CustomEvent : (typeof CustomEvent === 'function' ? CustomEvent : null);
+        const detail = {
+          timelineMagneticSnapEnabled: timelineMagneticSnapEnabled !== false,
+          secondClickToggleDismissEnabled: secondClickToggleDismissEnabled !== false
+        };
+        if (EvtCtor) {
+          window.dispatchEvent(new EvtCtor('ag-timeline-prefs-change', { detail }));
+        }
+      }
+    } catch { }
+  }
+  const onExternalTimelinePrefsChange = (ev) => {
+    const detail = ev?.detail;
+    if (!detail || typeof detail !== 'object') return;
+    if (typeof detail.timelineMagneticSnapEnabled === 'boolean') {
+      timelineMagneticSnapEnabled = detail.timelineMagneticSnapEnabled;
+    }
+    if (typeof detail.secondClickToggleDismissEnabled === 'boolean') {
+      secondClickToggleDismissEnabled = detail.secondClickToggleDismissEnabled;
+    }
+  };
+  try {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('ag-timeline-prefs-change', onExternalTimelinePrefsChange);
+      activeDisposers.add(() => {
+        try { window.removeEventListener('ag-timeline-prefs-change', onExternalTimelinePrefsChange); } catch { }
+      });
+    }
+  } catch { }
   let profileHomeEnabled = (() => {
     try {
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_profile_home_enabled') : null;
@@ -4500,7 +4683,84 @@
   let deferredLatestCallDomDirty = false;
   let lastDockPosFormSig = '';
   let hostLayoutDomDirty = true;
+  const MAX_CACHED_CONV_VIEW_ELS = 4;
+  let cachedConvViewEls = [];
   let cachedConvViewEl = null;
+
+  function pruneDisconnectedConvViewCache() {
+    let writeIdx = 0;
+    for (let i = 0; i < cachedConvViewEls.length; i++) {
+      const node = cachedConvViewEls[i];
+      if (node && node.isConnected) {
+        cachedConvViewEls[writeIdx++] = node;
+      }
+    }
+    if (writeIdx !== cachedConvViewEls.length) {
+      cachedConvViewEls.length = writeIdx;
+    }
+    cachedConvViewEl = cachedConvViewEls[0] || null;
+  }
+
+  function touchCachedConvViewEl(el) {
+    if (!el || !el.isConnected) {
+      pruneDisconnectedConvViewCache();
+      return;
+    }
+    const existingIdx = cachedConvViewEls.indexOf(el);
+    if (existingIdx === 0) {
+      cachedConvViewEl = el;
+      return;
+    }
+    if (existingIdx > 0) {
+      cachedConvViewEls.splice(existingIdx, 1);
+      cachedConvViewEls.unshift(el);
+      cachedConvViewEl = el;
+      return;
+    }
+    pruneDisconnectedConvViewCache();
+    cachedConvViewEls.unshift(el);
+    if (cachedConvViewEls.length > MAX_CACHED_CONV_VIEW_ELS) {
+      cachedConvViewEls.length = MAX_CACHED_CONV_VIEW_ELS;
+    }
+    cachedConvViewEl = cachedConvViewEls[0] || null;
+  }
+
+  function seedConvViewCacheIfEmpty() {
+    pruneDisconnectedConvViewCache();
+    if (cachedConvViewEls.length > 0) return;
+    if (typeof document?.querySelectorAll === 'function') {
+      const nodes = document.querySelectorAll('[data-testid="conversation-view"]');
+      for (let i = 0; i < nodes.length && cachedConvViewEls.length < MAX_CACHED_CONV_VIEW_ELS; i++) {
+        const node = nodes[i];
+        if (node && node.isConnected && !cachedConvViewEls.includes(node)) {
+          cachedConvViewEls.push(node);
+        }
+      }
+    } else if (typeof document?.querySelector === 'function') {
+      const node = document.querySelector('[data-testid="conversation-view"]');
+      if (node && node.isConnected) cachedConvViewEls.push(node);
+    }
+    cachedConvViewEl = cachedConvViewEls[0] || null;
+  }
+
+  function containsInCachedConvViewEls(node) {
+    if (!node) return false;
+    let hasDisconnected = false;
+    for (let i = 0; i < cachedConvViewEls.length; i++) {
+      const candidate = cachedConvViewEls[i];
+      if (!candidate || !candidate.isConnected) {
+        hasDisconnected = true;
+        continue;
+      }
+      if (typeof candidate.contains === 'function' && candidate.contains(node)) {
+        if (hasDisconnected) pruneDisconnectedConvViewCache();
+        touchCachedConvViewEl(candidate);
+        return true;
+      }
+    }
+    if (hasDisconnected) pruneDisconnectedConvViewCache();
+    return false;
+  }
   let lastOrbAvoidCache = { sig: '', at: 0, pos: null };
   let cachedMainCapsuleAnchor = null;
   const normalizedCallRecordBySigCache = new Map();
@@ -4634,13 +4894,15 @@
     const search = String(loc?.search || '');
     const segMatch = pathname.match(/^\/c\/([^/?#]+)(?:\/|$)/i) || search.match(/[?&]cascadeId=([^&#]*)/i);
     const rawTokens = segMatch ? safeDecode(segMatch[1]).split('+').map(s => s.trim()).filter(Boolean) : [];
-    const hasBlankSplitPane = rawTokens.includes('_new');
+    const hasBlankSplitPane = rawTokens.some(tok => tok.toLowerCase() === '_new');
     const panes = [];
     const paneSlots = [];
     const seenPane = new Set();
     for (const tok of rawTokens) {
       const lower = tok.toLowerCase();
-      if (UUID_STRICT_RE.test(tok)) {
+      if (lower === '_new') {
+        paneSlots.push('_new');
+      } else if (UUID_STRICT_RE.test(tok)) {
         paneSlots.push(tok);
         if (!seenPane.has(lower)) {
           seenPane.add(lower);
@@ -4649,7 +4911,7 @@
       }
     }
 
-    if (panes.length === 0 && typeof getHostTransportRouteOverride === 'function') {
+    if (panes.length === 0 && !hasBlankSplitPane && typeof getHostTransportRouteOverride === 'function') {
       const override = getHostTransportRouteOverride();
       if (override && Array.isArray(override.panes)) {
         for (const tok of override.panes) {
@@ -4657,6 +4919,7 @@
           if (UUID_STRICT_RE.test(tok) && !seenPane.has(lower)) {
             seenPane.add(lower);
             panes.push(tok);
+            paneSlots.push(tok);
           }
         }
       }
@@ -4664,14 +4927,18 @@
 
     const focusMatch = search.match(/[?&]focused=([^&#]*)/i);
     const rawFocused = focusMatch ? safeDecode(focusMatch[1]).trim() : null;
-    const focusedIsBlankPane = rawFocused === '_new';
+    const focusedIsBlankPane = Boolean(rawFocused && rawFocused.toLowerCase() === '_new');
     const transportActiveId = (!rawFocused && panes.length > 0 && typeof getHostTransportRouteOverride === 'function')
       ? getHostTransportRouteOverride()?.activeId || null
       : null;
-    const focusedPaneId = (rawFocused && panes.find(id => sameRouteId(id, rawFocused)))
-      || (transportActiveId && panes.find(id => sameRouteId(id, transportActiveId)))
-      || panes[0]
-      || null;
+    const focusedPaneId = focusedIsBlankPane
+      ? null
+      : (
+        (rawFocused && panes.find(id => sameRouteId(id, rawFocused)))
+        || (transportActiveId && panes.find(id => sameRouteId(id, transportActiveId)))
+        || panes[0]
+        || null
+      );
 
     const sideChats = [];
     const pushSideChat = (parsed, title = '', active = false) => {
@@ -4711,7 +4978,7 @@
     ];
     const sideKey = sideChats.map(s => `${s.kind}:${s.id}${s.isActiveTab ? '*' : ''}`).join(',');
     return {
-      panes, paneSlots, focusedPaneId, focusedIsBlankPane, hasBlankSplitPane,
+      panes, sessionIds: panes, paneSlots, focusedPaneId, focusedIsBlankPane, hasBlankSplitPane,
       sideChat, sideChats, activeSideChatId: sideChat?.id || null,
       targets, isMultiSession: targets.length > 1 || paneSlots.length > 1,
       layoutKey: `${paneSlots.join('+')}|${focusedPaneId || ''}|${focusedIsBlankPane ? 'blank' : ''}|${sideKey}`
@@ -4740,7 +5007,8 @@
       }
     }
     let pinned = state.pinnedViewRoute || null;
-    if (pinned && state.lastHostFocusedRoute && layout.focusedPaneId && !sameRouteId(state.lastHostFocusedRoute, layout.focusedPaneId)) {
+    const hostFocusedRoute = layout.focusedIsBlankPane ? '_new' : (layout.focusedPaneId || null);
+    if (pinned && hostFocusedRoute && (state.lastHostFocusedRoute ? !sameRouteId(state.lastHostFocusedRoute, hostFocusedRoute) : layout.focusedIsBlankPane)) {
       pinned = null;
     }
     if (
@@ -4759,11 +5027,11 @@
     if (commit) {
       state.lockedSessionId = locked;
       state.pinnedViewRoute = pinned;
-      state.lastHostFocusedRoute = layout.focusedPaneId || null;
+      state.lastHostFocusedRoute = hostFocusedRoute;
       state.lastActiveSideChatId = layout.activeSideChatId || null;
       state.layout = layout;
     }
-    return locked || pinned || layout.focusedPaneId || layout.sideChat?.id || null;
+    return locked || pinned || layout.focusedPaneId || layout.panes?.[0] || layout.sideChat?.id || null;
   }
 
   const route = () => resolveEffectiveRoute(parseConversationLayout(), true);
@@ -5687,6 +5955,8 @@
     }
     try { resizeObserver?.disconnect?.(); } catch { }
     try { hostDomObserver?.disconnect?.(); } catch { }
+    cachedConvViewEls = [];
+    cachedConvViewEl = null;
     try { hostTargetedAttrObserver?.disconnect?.(); } catch { }
     disconnectBrandObserver();
     detachCrossWorldSupersedeListener();
@@ -16733,89 +17003,20 @@
   }
 
   const COMPOSER_NON_HOST_CONTENT_SELECTOR = '[data-turn-index], [data-bubble-side], [data-testid="autoscroll-viewport"], #conv-messages, [data-testid="cascade-system-message-toolbar"], [data-testid="agent-response"], [data-testid="user-input-step"], [data-testid="assistant-message"], [data-testid="user-message"]';
-  const MAIN_TOOL_CARD_TESTID_RE = /(?:ask|question|elicitation|approval|permission|tool-call)/i;
-  const MAIN_TOOL_CARD_ACTION_BTN_RE = /^(?:跳过|继续|提交|取消|Skip|Continue|Submit|Dismiss|Cancel|Next|Back|Previous)(?:\s*[↵↩⏎→←])?$/i;
-  const MAIN_COMPOSER_TOOLBAR_CHROME_RE = /\b(?:Orchestrator|Gemini|Claude|GPT|Planning|Fast|Auto)\b/i;
+  function getComposerDomHeuristics() {
+    try {
+      if (typeof globalThis !== 'undefined' && globalThis.__AGComposerDomHeuristics) return globalThis.__AGComposerDomHeuristics;
+      if (typeof require === 'function') return require('./composer-dom-heuristics.js');
+    } catch { }
+    return null;
+  }
 
   function hasMainComposerToolbarChrome(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return false;
-    try {
-      const btns = Array.from(container.querySelectorAll('button') || []);
-      let modelHits = 0;
-      for (const b of btns) {
-        const tid = String(b.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        const aria = String(b.getAttribute?.('aria-label') || '').trim();
-        if (
-          tid === 'send-button'
-          || tid.includes('model')
-          || tid.includes('mode-selector')
-          || /send|发送|發送/i.test(aria)
-        ) {
-          return true;
-        }
-        const txt = String(b.textContent || '').trim();
-        if (txt && MAIN_COMPOSER_TOOLBAR_CHROME_RE.test(txt)) {
-          modelHits += 1;
-          if (modelHits >= 2) return true;
-        }
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.hasMainComposerToolbarChrome?.(container));
   }
 
   function isInlineConversationToolCardInput(node) {
-    if (!node || node.nodeType !== 1) return false;
-    try {
-      let scan = node;
-      let depth = 0;
-      while (scan && scan.nodeType === 1 && depth < 14) {
-        const tid = String(scan.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (tid === 'conversation-view' || scan === document.body || scan === document.documentElement) break;
-        if (
-          tid === 'agent-response'
-          || tid === 'assistant-message'
-          || tid === 'user-message'
-          || tid === 'user-input-step'
-          || (tid && MAIN_TOOL_CARD_TESTID_RE.test(tid))
-          || scan.getAttribute?.('data-turn-index') !== null
-          || scan.getAttribute?.('data-message-id') !== null
-          || scan.getAttribute?.('data-bubble-side') !== null
-          || scan.getAttribute?.('data-message-author-role') !== null
-        ) {
-          return true;
-        }
-        scan = scan.parentElement;
-        depth += 1;
-      }
-      let cur = node;
-      let hops = 0;
-      while (cur && cur.nodeType === 1 && hops < 8) {
-        if (cur === document.body || cur === document.documentElement) break;
-        const curTid = String(cur.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (curTid === 'conversation-view' || curTid === 'autoscroll-viewport') break;
-        if (!hasMainComposerToolbarChrome(cur) && typeof cur.querySelectorAll === 'function') {
-          const choiceInputs = cur.querySelectorAll('[role="radio"], [role="checkbox"], input[type="radio"], input[type="checkbox"]');
-          if (choiceInputs && choiceInputs.length >= 2) return true;
-          const btns = Array.from(cur.querySelectorAll('button') || []);
-          const hasQaActionBtn = btns.some(b => MAIN_TOOL_CARD_ACTION_BTN_RE.test(String(b.textContent || '').replace(/\s+/g, ' ').trim()));
-          if (hasQaActionBtn) {
-            if (choiceInputs && choiceInputs.length >= 1) return true;
-            if (cur.querySelector?.('[role="radiogroup"], [role="option"], [data-option-index]')) return true;
-            const badgeEls = Array.from(cur.querySelectorAll('span, div, button') || []);
-            const numberedBadges = new Set();
-            for (const el of badgeEls) {
-              if (el.children && el.children.length > 0) continue;
-              const txt = String(el.textContent || '').trim();
-              if (/^[1-9]$/.test(txt)) numberedBadges.add(txt);
-            }
-            if (numberedBadges.size >= 2) return true;
-          }
-        }
-        cur = cur.parentElement;
-        hops += 1;
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.isInlineConversationToolCardInput?.(node, { excludeSideQuestionTab: false }));
   }
 
   function discoverVisibleSessionPanes() {
@@ -16934,7 +17135,7 @@
 
       const rawPanes = orderedComposers.map((composerEl, idx) => {
         const paneEl = resolveExclusivePaneEl(composerEl);
-        const explicitId = String(
+        const rawExplicitId = String(
           paneEl?.getAttribute?.('data-cascade-id')
           || paneEl?.getAttribute?.('data-session-id')
           || paneEl?.getAttribute?.('data-conversation-id')
@@ -16943,7 +17144,14 @@
           || composerEl?.getAttribute?.('data-session-id')
           || ''
         ).trim();
-        const sessionId = explicitId || rawSlots[idx] || (orderedComposers.length === 1 ? (state.route || layout?.focusedPaneId || '') : '') || '';
+        const explicitId = rawExplicitId.toLowerCase() === '_new' ? '' : rawExplicitId;
+        const rawSlot = String(rawSlots[idx] || '').trim();
+        const isBlankSlot = rawSlot.toLowerCase() === '_new';
+        const slotSessionId = isBlankSlot ? '' : rawSlot;
+        const fallbackSingleId = (!isBlankSlot && orderedComposers.length === 1)
+          ? (layout?.focusedIsBlankPane ? '' : (state.route || layout?.focusedPaneId || ''))
+          : '';
+        const sessionId = explicitId || slotSessionId || fallbackSingleId || '';
         const nativePaneId = String(paneEl?.getAttribute?.('data-pane-id') || '').trim();
         const paneKey = nativePaneId ? `pane-id-${nativePaneId}` : `pane-${idx}-${sessionId || 'anon'}`;
         const domFocused = Boolean(
@@ -16962,6 +17170,7 @@
           paneKey,
           paneIndex: idx,
           sessionId,
+          isBlankSlot,
           paneEl,
           composerEl,
           toolbars,
@@ -16971,8 +17180,11 @@
       });
 
       let primaryIdx = rawPanes.findIndex(p => p.domFocused);
+      if (primaryIdx < 0 && layout?.focusedIsBlankPane) {
+        primaryIdx = rawPanes.findIndex(p => p.isBlankSlot || !p.sessionId);
+      }
       if (primaryIdx < 0) {
-        const focusedId = layout?.focusedPaneId || state.route || '';
+        const focusedId = layout?.focusedIsBlankPane ? '' : (layout?.focusedPaneId || state.route || '');
         if (focusedId) primaryIdx = rawPanes.findIndex(p => sameRouteId(p.sessionId, focusedId));
       }
       if (primaryIdx < 0 && lastActiveDomPaneKey) {
@@ -17083,7 +17295,7 @@
     const seenIds = new Set();
     const pushId = (raw) => {
       const clean = String(raw || '').trim();
-      if (!clean) return;
+      if (!clean || clean.toLowerCase() === '_new') return;
       const lower = clean.toLowerCase();
       if (seenIds.has(lower)) return;
       seenIds.add(lower);
@@ -17499,7 +17711,7 @@
             primaryPane.composerEl.after?.(csbBar);
           }
           setAttrIfChanged(csbBar, 'data-ag-csb-pane-key', primaryPane.paneKey);
-          setAttrIfChanged(csbBar, 'data-ag-csb-session-id', primaryPane.sessionId || state.route || '');
+          setAttrIfChanged(csbBar, 'data-ag-csb-session-id', primaryPane.isBlankSlot ? '' : (primaryPane.sessionId || state.route || ''));
           if (csbBar.hidden) csbBar.hidden = false;
           primaryPaneMounted = true;
         }
@@ -20165,17 +20377,17 @@
 
         if (Array.isArray(mutations) && mutations.length > 0) {
           const isIdleConv = !state.compacting && !state.lastDomCompactingActive && !isHostStreamingOrGeneratingActive() && state.lastDomCompactedBannerCount >= 0;
-          if (cachedConvViewEl && !cachedConvViewEl.isConnected) cachedConvViewEl = null;
-          if (!cachedConvViewEl && typeof document?.querySelector === 'function') {
-            cachedConvViewEl = document.querySelector('[data-testid="conversation-view"]');
-          }
+          seedConvViewCacheIfEmpty();
           const isInsideConvFast = (node) => {
             if (!node) return false;
             if (cachedConvViewEl && cachedConvViewEl.isConnected && typeof cachedConvViewEl.contains === 'function' && cachedConvViewEl.contains(node)) {
               return true;
             }
+            if (containsInCachedConvViewEls(node)) {
+              return true;
+            }
             const found = node.closest?.('[data-testid="conversation-view"]');
-            if (found && !cachedConvViewEl) cachedConvViewEl = found;
+            if (found) touchCachedConvViewEl(found);
             return Boolean(found);
           };
           const inspectMutation = (m) => {
@@ -20291,7 +20503,10 @@
           if (m.type === 'childList') {
             const tgt = m.target;
             const tgtEl = tgt && tgt.nodeType === 1 ? tgt : tgt?.parentElement;
-            if (tgtEl && cachedConvViewEl && cachedConvViewEl.isConnected && typeof cachedConvViewEl.contains === 'function' && cachedConvViewEl.contains(tgtEl)) {
+            if (tgtEl && (
+              (cachedConvViewEl && cachedConvViewEl.isConnected && typeof cachedConvViewEl.contains === 'function' && cachedConvViewEl.contains(tgtEl))
+              || containsInCachedConvViewEls(tgtEl)
+            )) {
               return false;
             }
             if (tgt && tgt.nodeType === 1 && (tgt.hasAttribute?.('data-side-panel-open') || tgt.hasAttribute?.('data-aux-pane-open'))) return true;
@@ -24248,6 +24463,22 @@
     const next = Boolean(enabled);
     const prev = sessionStatusPillEnabled;
     const chk = el('chk-session-status-pill');
+    const activeModeKey = displayMode === 'compact' ? 'compact' : 'full';
+    let clearedPresetForActiveMode = false;
+    if (!next && displayModePresets?.[activeModeKey]?.sessionStatusPill === true) {
+      displayModePresetsUserMutated = true;
+      displayModePresets = normalizeDisplayModePresets({
+        ...displayModePresets,
+        [activeModeKey]: {
+          ...(displayModePresets[activeModeKey] || DEFAULT_DISPLAY_MODE_PRESETS[activeModeKey]),
+          sessionStatusPill: false
+        }
+      });
+      clearedPresetForActiveMode = true;
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem('ag_display_mode_presets', JSON.stringify(displayModePresets));
+      } catch { }
+    }
     if (opts.persist === false) {
       sessionStatusPillEnabled = next;
       try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_session_status_pill_enabled', next ? 'true' : 'false'); } catch { }
@@ -24256,6 +24487,14 @@
       else syncSessionStatusPill();
       syncHostSettingsUi();
       return next;
+    }
+    if (clearedPresetForActiveMode && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      try {
+        void saveSettingsPayloadBridge({
+          displayModePresets,
+          uiPreferences: { displayModePresets }
+        });
+      } catch { }
     }
     return persistBooleanPreferenceToggle({
       payloadKey: 'sessionStatusPillEnabled',
@@ -32985,11 +33224,9 @@
       if (threshold) threshold.disabled = true;
       syncHostSettingsUi?.();
     }, 450);
-    let compactSaveOk = false;
     try {
       const result = await saveSettingsPayloadBridge({ uiPreferences: next });
       if (result?.ok) {
-        compactSaveOk = true;
         autoCompactEnabled = next.autoCompactEnabled;
         autoCompactThreshold = next.autoCompactThreshold;
         if (typeof window !== 'undefined' && window.__AGContextMeterSettings?.uiPreferences) {
@@ -33011,7 +33248,6 @@
       showNativeSettingsToast(errMsg);
       return { ok: false, error: err?.message || errMsg };
     } finally {
-      const hadSlowBusy = compactPrefsSlowBusy;
       if (compactPrefsSlowTimer) {
         clearTimeout(compactPrefsSlowTimer);
         compactPrefsSlowTimer = null;
@@ -33020,9 +33256,7 @@
       compactPrefsEditInFlight = false;
       if (check) check.disabled = false;
       if (threshold) threshold.disabled = false;
-      if (hadSlowBusy || !compactSaveOk) {
-        syncCompactPreferencesControls();
-      }
+      syncCompactPreferencesControls();
     }
   }
 
@@ -46352,17 +46586,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
           const savedPerTurnQuotaStats = p.perTurnQuotaStatsEnabled ?? settingsRes.perTurnQuotaStatsEnabled;
           const savedDirectBackupQuery = p.directBackupAccountQuotaQueryEnabled ?? settingsRes.directBackupAccountQuotaQueryEnabled;
+          const savedGeminiResetAnnouncement = p.geminiResetAnnouncementEnabled ?? settingsRes.geminiResetAnnouncementEnabled;
           if (
             typeof savedAutoQuotaEnabled === 'boolean'
             || savedAutoQuotaInterval !== undefined
             || typeof savedPerTurnQuotaStats === 'boolean'
             || typeof savedDirectBackupQuery === 'boolean'
+            || typeof savedGeminiResetAnnouncement === 'boolean'
           ) {
             setAutoQuotaSettingsUnified({
               ...(typeof savedAutoQuotaEnabled === 'boolean' ? { autoQuotaRefreshEnabled: savedAutoQuotaEnabled } : {}),
               ...(savedAutoQuotaInterval !== undefined ? { autoQuotaRefreshIntervalMin: savedAutoQuotaInterval } : {}),
               ...(typeof savedPerTurnQuotaStats === 'boolean' ? { perTurnQuotaStatsEnabled: savedPerTurnQuotaStats } : {}),
-              ...(typeof savedDirectBackupQuery === 'boolean' ? { directBackupAccountQuotaQueryEnabled: savedDirectBackupQuery } : {})
+              ...(typeof savedDirectBackupQuery === 'boolean' ? { directBackupAccountQuotaQueryEnabled: savedDirectBackupQuery } : {}),
+              ...(typeof savedGeminiResetAnnouncement === 'boolean' ? { geminiResetAnnouncementEnabled: savedGeminiResetAnnouncement === true } : {})
             }, { persist: false });
           }
           let barPrefsChanged = !lastAppliedBarTypographySig;
@@ -46507,6 +46744,21 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (savedSessionFourViews !== undefined) {
           sessionFourViewsEnabled = savedSessionFourViews === true;
           try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_session_four_views_enabled', sessionFourViewsEnabled ? 'true' : 'false'); } catch { }
+        }
+        const prevTimelineMagneticSnapEnabled = timelineMagneticSnapEnabled;
+        const prevSecondClickToggleDismissEnabled = secondClickToggleDismissEnabled;
+        const savedTimelineMagneticSnap = settingsRes.timelineMagneticSnapEnabled ?? settingsRes.uiPreferences?.timelineMagneticSnapEnabled;
+        if (savedTimelineMagneticSnap !== undefined) {
+          timelineMagneticSnapEnabled = savedTimelineMagneticSnap !== false;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem(TIMELINE_MAGNETIC_SNAP_STORAGE_KEY, timelineMagneticSnapEnabled ? 'true' : 'false'); } catch { }
+        }
+        const savedSecondClickToggleDismiss = settingsRes.secondClickToggleDismissEnabled ?? settingsRes.uiPreferences?.secondClickToggleDismissEnabled;
+        if (savedSecondClickToggleDismiss !== undefined) {
+          secondClickToggleDismissEnabled = savedSecondClickToggleDismiss !== false;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem(SECOND_CLICK_TOGGLE_DISMISS_STORAGE_KEY, secondClickToggleDismissEnabled ? 'true' : 'false'); } catch { }
+        }
+        if (timelineMagneticSnapEnabled !== prevTimelineMagneticSnapEnabled || secondClickToggleDismissEnabled !== prevSecondClickToggleDismissEnabled) {
+          dispatchTimelinePrefsChange();
         }
         const savedProfileHome = settingsRes.profileHomeEnabled ?? settingsRes.uiPreferences?.profileHomeEnabled;
         if (savedProfileHome !== undefined) {
@@ -46918,6 +47170,26 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
           if (needsDiskStatusMigration) {
             diskMigrationPatch.sessionStatusMap = normalizeSessionStatusMapEntries(readSessionStatusMap());
+          }
+        }
+        const currentStatusMap = readSessionStatusMap();
+        const hasManualEntries = hasManualSessionStatusEntries(currentStatusMap);
+        const sbIconExplicit = settingsRes.sidebarStatusIconEnabledExplicit === true
+          || typeof settingsRes.uiPreferences?.sidebarStatusIconEnabled === 'boolean';
+        const pillExplicit = settingsRes.sessionStatusPillEnabledExplicit === true
+          || typeof settingsRes.uiPreferences?.sessionStatusPillEnabled === 'boolean';
+        if (hasManualEntries) {
+          if (!sbIconExplicit && !sidebarStatusIconEnabled) {
+            sidebarStatusIconEnabled = true;
+            try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_status_icon_enabled', 'true'); } catch { }
+            diskMigrationPatch.sidebarStatusIconEnabled = true;
+          }
+          if (!pillExplicit && !sessionStatusPillEnabled) {
+            sessionStatusPillEnabled = true;
+            try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_session_status_pill_enabled', 'true'); } catch { }
+            diskMigrationPatch.sessionStatusPillEnabled = true;
+            syncSessionStatusPillControlsUi();
+            syncSessionStatusPill({ force: true });
           }
         }
         if (!sidebarStatusFilterUserMutated) {
@@ -50833,6 +51105,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         predictExternalModel: 'auto',
         predictCustomBaseUrl: '',
         predictCustomModel: '',
+        predictMaxTokens: 96,
+        predictInlineMaxTokens: 64,
+        predictReasoningEffort: '',
         predictCustomApiKey: '',
         predictStrictIsolation: true
       }
@@ -50931,7 +51206,23 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       && typeof nextRaw === 'object'
       && Object.prototype.hasOwnProperty.call(nextRaw, 'predictCustomApiKey')
     );
+    const previous = typingPredictionFxConfig;
     typingPredictionFxConfig = normalizeTypingPredictionFxLocal(merged);
+    if (['predictMaxTokens', 'predictInlineMaxTokens', 'predictReasoningEffort'].some(
+      key => previous?.[key] !== typingPredictionFxConfig[key]
+    )) {
+      typingPredictorCtrl?.resetPredictionCache?.();
+      if (typeof nextPromptLruCache !== 'undefined') nextPromptLruCache.clear();
+      if (typeof nextPromptState !== 'undefined') {
+        if (nextPromptState.lastDiagnostics?.reason === 'prediction_output_limit') {
+          nextPromptState.attemptedTurnKeys.delete(nextPromptState.lastDiagnostics.turnKey);
+          nextPromptState.lastDiagnostics = null;
+        }
+        nextPromptState.seq++;
+        nextPromptState.inFlight = false;
+        nextPromptInFlightBySig.clear();
+      }
+    }
     if (!opts.fromHostRestore && !opts.fromCrossView) {
       typingPredictionFxUserEditSeq += 1;
     }
@@ -50999,6 +51290,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       predictExternalModel: typingPredictionFxConfig?.predictExternalModel || defCfg.predictExternalModel,
       predictCustomBaseUrl: typingPredictionFxConfig?.predictCustomBaseUrl || '',
       predictCustomModel: typingPredictionFxConfig?.predictCustomModel || '',
+      predictMaxTokens: typingPredictionFxConfig.predictMaxTokens,
+      predictInlineMaxTokens: typingPredictionFxConfig.predictInlineMaxTokens,
+      predictReasoningEffort: typingPredictionFxConfig.predictReasoningEffort,
       predictCustomApiKey: typingPredictionFxConfig?.predictCustomApiKey || '',
       predictStrictIsolation: typeof typingPredictionFxConfig?.predictStrictIsolation === 'boolean'
         ? typingPredictionFxConfig.predictStrictIsolation
@@ -52814,6 +53108,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       autoQuotaRefreshIntervalMin: Number(autoQuotaRefreshIntervalMin) || 15,
       perTurnQuotaStatsEnabled: Boolean(perTurnQuotaStatsEnabled),
       directBackupAccountQuotaQueryEnabled: Boolean(directBackupAccountQuotaQueryEnabled),
+      geminiResetAnnouncementEnabled: geminiResetAnnouncementEnabled === true,
       accounts: enrichedAccts,
       activeAccount: enrichedActiveAcc,
       planStatus: ANTIGRAVITY_TOKEN_DATA?.planStatus || null,
@@ -54058,6 +54353,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             mainCapsuleEnabled: Boolean(mainCapsuleEnabled),
             topbarUsageStyle,
             sessionFourViewsEnabled: Boolean(sessionFourViewsEnabled),
+            timelineMagneticSnapEnabled: timelineMagneticSnapEnabled !== false,
+            secondClickToggleDismissEnabled: secondClickToggleDismissEnabled !== false,
             profileHomeEnabled: Boolean(profileHomeEnabled),
             sessionStatusPillEnabled: Boolean(sessionStatusPillEnabled),
             sessionStatusPillLang: normalizeSessionStatusPillLang(sessionStatusPillLang),
@@ -54134,6 +54431,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             quotaAutoStartPools: quotaAutoStart.enabledPools,
             perTurnQuotaStatsEnabled: Boolean(perTurnQuotaStatsEnabled),
             directBackupAccountQuotaQueryEnabled: Boolean(directBackupAccountQuotaQueryEnabled),
+            geminiResetAnnouncementEnabled: geminiResetAnnouncementEnabled === true,
             barFontScale,
             composerBarAlign,
             footerContrast,
@@ -54191,6 +54489,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             },
             quickPortalMeta: getQuickPortalRuntimeMeta(),
             quotaProbe: quotaProbeUi,
+            nextPromptReason: typeof nextPromptState !== 'undefined' ? nextPromptState.lastDiagnostics?.reason : '',
             typingPredictorDiagnostics: (typingPredictorCtrl && typeof typingPredictorCtrl.getDiagnostics === 'function')
               ? typingPredictorCtrl.getDiagnostics()
               : null,
@@ -54224,6 +54523,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
               hoverCardsEnabled: buildSwFb('hoverCardsEnabled', hoverCardsEnabled),
               showTurnFooter: buildSwFb('showTurnFooterStats', showTurnFooterStats),
               sessionStatusPillEnabled: buildSwFb('sessionStatusPillEnabled', sessionStatusPillEnabled),
+              timelineMagneticSnapEnabled: buildSwFb('timelineMagneticSnapEnabled', timelineMagneticSnapEnabled !== false),
+              secondClickToggleDismissEnabled: buildSwFb('secondClickToggleDismissEnabled', secondClickToggleDismissEnabled !== false),
               rightPaneNativePopoverEntry: buildSwFb('rightPaneNativePopoverEntry', rightPaneNativePopoverEntry),
               rightPaneShowRecentTurns: buildSwFb('rightPaneShowRecentTurns', rightPaneShowRecentTurns),
               compactAutoOpenOverviewOnNewSession: buildSwFb('compactAutoOpenOverviewOnNewSession', compactAutoOpenOverviewOnNewSession),
@@ -54394,7 +54695,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             nudgeBadgeClass: ndBadgeClass,
             nudgeFeedbackText: antiSilenceNudgeActionFeedback.text || '',
             nudgeFeedbackTone: antiSilenceNudgeActionFeedback.tone || 'idle',
-            autoCompactBusy: Boolean(compactPrefsEditInFlight || isRehydrateBusy),
+            autoCompactBusy: Boolean(compactPrefsSlowBusy || isRehydrateBusy),
             autoGuardBadgeText: agBadgeText,
             autoGuardBadgeClass: agBadgeClass,
             autoGuardBusy: Boolean(isAutoGuardBusy),
@@ -54562,6 +54863,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
           return;
         }
+        if (key === 'geminiResetAnnouncementEnabled') {
+          const res = setAutoQuotaSettingsUnified({ geminiResetAnnouncementEnabled: value === true }, { persist: true });
+          return res?.persistPromise;
+        }
         if (key === 'nextPromptEnableWithDirect') {
           if (Boolean(value)) {
             setAutoQuotaSettingsUnified({ directBackupAccountQuotaQueryEnabled: true }, { persist: true });
@@ -54640,10 +54945,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           return;
         }
         if (key === 'autoCompactThreshold') {
+          if (meta?.eventType === 'input') return;
           const parsedTh = Number(value);
           if (Number.isInteger(parsedTh) && parsedTh >= 50 && parsedTh <= 99) {
-            void saveCompactPreferencesOverride({ enabled: autoCompactEnabled, threshold: parsedTh }).then((ok) => {
-              if (meta?.eventType === 'commit' && ok !== false) {
+            if (parsedTh === autoCompactThreshold) return;
+            void saveCompactPreferencesOverride({ enabled: autoCompactEnabled, threshold: parsedTh }).then((res) => {
+              if (meta?.eventType === 'commit' && res?.ok === true) {
                 showNativeSettingsToast(t('ns.autoCompact.thresholdSaved', { pct: parsedTh }));
               }
             });
@@ -54674,6 +54981,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (key === 'topbarUsageStyle') { setTopbarUsageStyle(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'capsuleMetricFontSize') { setCapsuleMetricFontSize(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'sessionFourViewsEnabled') { setSessionFourViewsEnabled(Boolean(value), { persist: true }); syncHostSettingsUi(); return; }
+        if (key === 'timelineMagneticSnapEnabled') { setTimelineMagneticSnapEnabled(Boolean(value), { persist: true }); syncHostSettingsUi(); return; }
+        if (key === 'secondClickToggleDismissEnabled') { setSecondClickToggleDismissEnabled(Boolean(value), { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'profileHomeEnabled') { setProfileHomeEnabled(Boolean(value), { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'sessionStatusPillEnabled') { void setSessionStatusPillEnabled(Boolean(value), { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'sessionStatusPillLang') { setSessionStatusPillLang(value, { persist: true }); syncHostSettingsUi(); return; }
@@ -55589,6 +55898,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (actionName === 'quickPortalOpenGuestbook') {
           const url = QUICK_PORTAL_MOD?.buildGuestbookUrl?.() || payload?.url;
           if (url) openQuickPortalUrlSafe(url);
+          return;
+        }
+        if (actionName === 'openExternalUrl') {
+          const rawExtUrl = typeof payload === 'string' ? payload : String(payload?.url || '');
+          try {
+            const parsedExt = new URL(rawExtUrl.trim());
+            if (parsedExt.protocol === 'https:' && parsedExt.hostname) {
+              void openExternalViaHostPriority(parsedExt.href);
+            }
+          } catch { }
           return;
         }
         if (actionName === 'quickPortalCopyAiPrompt') {
@@ -58735,14 +59054,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     });
     const extraPersistPatch = {};
+    if ((m === 'full' || m === 'compact') && featureKey === 'sessionStatusPill') {
+      if (nextVal && !sessionStatusPillEnabled) {
+        try { void setSessionStatusPillEnabled?.(true, { persist: true }); } catch { }
+      } else if (!nextVal && sessionStatusPillEnabled) {
+        try { void setSessionStatusPillEnabled?.(false, { persist: true }); } catch { }
+      }
+    }
     if (m === 'full' && nextVal) {
       if (featureKey === 'topbarUsage' && topbarUsageStyle === 'off') {
         topbarUsageStyle = 'capsule';
         mainCapsuleEnabled = true;
         extraPersistPatch.topbarUsageStyle = 'capsule';
         try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_topbar_usage_style', 'capsule'); } catch { }
-      } else if (featureKey === 'sessionStatusPill' && !sessionStatusPillEnabled) {
-        try { void setSessionStatusPillEnabled?.(true, { persist: true }); } catch { }
       } else if (featureKey === 'radialOrb' && !radialOrbEnabled) {
         radialOrbEnabled = true;
         extraPersistPatch.radialOrbEnabled = true;
@@ -58757,9 +59081,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_show_composer_quota', 'true'); } catch { }
       }
     } else if (m === 'full' && !nextVal) {
-      if (featureKey === 'sessionStatusPill' && sessionStatusPillEnabled) {
-        try { void setSessionStatusPillEnabled?.(false, { persist: true }); } catch { }
-      } else if (featureKey === 'radialOrb' && radialOrbEnabled) {
+      if (featureKey === 'radialOrb' && radialOrbEnabled) {
         radialOrbEnabled = false;
         radialOrbHidden = true;
         extraPersistPatch.radialOrbEnabled = false;
@@ -64691,7 +65013,23 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       version: typeof METER_DISPLAY_VERSION === 'string' ? METER_DISPLAY_VERSION : 'v0.9.9'
     };
     const mergedData = sessionViewsMockDataOverrideForTest
-      ? { ...baseData, ...sessionViewsMockDataOverrideForTest }
+      ? {
+        ...baseData,
+        ...(sessionViewsMockDataOverrideForTest.executionTrace || sessionViewsMockDataOverrideForTest.sessionCalls
+          ? {
+            timeline: null,
+            tl: null,
+            turns: [],
+            fileActivity: [],
+            fileActivities: [],
+            commandExecutions: [],
+            commandActivities: [],
+            contextEvents: [],
+            contextChangeEvents: []
+          }
+          : {}),
+        ...sessionViewsMockDataOverrideForTest
+      }
       : baseData;
     const dataSig = JSON.stringify({
       route: mergedData.route,
@@ -65788,6 +66126,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       restoreConversationScrollPositions(anchor?.convView || sessionViewHiddenConvEl);
       return { tab: 'chat', mounted: false };
     }
+    if (prevTab === 'chat' && nextTab !== 'chat' && anchor?.convView) {
+      saveConversationScrollPositions(anchor.convView);
+    }
     if (nextTab === 'studio') {
       cancelNativeSwarmMountAttempts();
       try { restoreNativeSwarmView(); } catch { }
@@ -65860,6 +66201,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (sessionViewContainers[k]) sessionViewContainers[k].hidden = true;
       }
       clearSessionViewsChatOverlayState(anchor?.convView || sessionViewHiddenConvEl || pageDockHiddenConvEl);
+      restoreConversationScrollPositions(anchor?.convView || sessionViewHiddenConvEl || pageDockHiddenConvEl);
       sessionViewHiddenConvEl = null;
       pageDockHiddenConvEl = null;
       scheduleSessionViewsPosition();
@@ -66015,6 +66357,44 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       });
     }
     return sessionFourViewsEnabled;
+  }
+
+  function setTimelineMagneticSnapEnabled(enabled, opts = {}) {
+    const next = enabled !== false;
+    timelineMagneticSnapEnabled = next;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(TIMELINE_MAGNETIC_SNAP_STORAGE_KEY, next ? 'true' : 'false');
+    } catch { }
+    dispatchTimelinePrefsChange();
+    if (opts.syncUi !== false) {
+      try { hostSettingsCtrl?.sync?.(); } catch { }
+    }
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      void saveSettingsPayloadBridge({
+        timelineMagneticSnapEnabled: next,
+        uiPreferences: { timelineMagneticSnapEnabled: next }
+      });
+    }
+    return timelineMagneticSnapEnabled;
+  }
+
+  function setSecondClickToggleDismissEnabled(enabled, opts = {}) {
+    const next = enabled !== false;
+    secondClickToggleDismissEnabled = next;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(SECOND_CLICK_TOGGLE_DISMISS_STORAGE_KEY, next ? 'true' : 'false');
+    } catch { }
+    dispatchTimelinePrefsChange();
+    if (opts.syncUi !== false) {
+      try { hostSettingsCtrl?.sync?.(); } catch { }
+    }
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      void saveSettingsPayloadBridge({
+        secondClickToggleDismissEnabled: next,
+        uiPreferences: { secondClickToggleDismissEnabled: next }
+      });
+    }
+    return secondClickToggleDismissEnabled;
   }
 
   let sessionStatusPillCtrl = null;
@@ -66433,7 +66813,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         }
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation?.();
-          switchSessionViewTab(k);
+          const targetTab = (isSecondClickToggleDismissActive() && k !== 'chat' && activeSessionViewTab === k) ? 'chat' : k;
+          switchSessionViewTab(targetTab);
           if (tablist.getAttribute('data-om-overflow') !== 'true' && tablist.scrollLeft !== 0) {
             tablist.scrollLeft = 0;
           }
@@ -66538,7 +66919,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             const tabKey = capturedTabBtn.getAttribute?.('data-om-tab');
             if (tabKey) {
               ev.stopPropagation?.();
-              switchSessionViewTab(tabKey);
+              const targetTab = (isSecondClickToggleDismissActive() && tabKey !== 'chat' && activeSessionViewTab === tabKey) ? 'chat' : tabKey;
+              switchSessionViewTab(targetTab);
             }
             return;
           }
@@ -68960,7 +69342,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         chip.type = 'button';
         chip.className = `tl-filter-chip${state.timelineFileFilter === fKey ? ' active' : ''}`;
         chip.textContent = t(lblKey);
-        chip.addEventListener('click', () => { state.timelineFileFilter = fKey; renderSessionTimeline(); });
+        chip.addEventListener('click', () => {
+          state.timelineFileFilter = (isSecondClickToggleDismissActive() && fKey !== 'all' && state.timelineFileFilter === fKey) ? 'all' : fKey;
+          renderSessionTimeline();
+        });
         filterRow.appendChild(chip);
       }
       const qInput = document.createElement('input');
@@ -69052,7 +69437,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         chip.type = 'button';
         chip.className = `tl-filter-chip${state.timelineCmdFilter === cKey ? ' active' : ''}`;
         chip.textContent = t(lblKey);
-        chip.addEventListener('click', () => { state.timelineCmdFilter = cKey; renderSessionTimeline(); });
+        chip.addEventListener('click', () => {
+          state.timelineCmdFilter = (isSecondClickToggleDismissActive() && cKey !== 'all' && state.timelineCmdFilter === cKey) ? 'all' : cKey;
+          renderSessionTimeline();
+        });
         filterRow.appendChild(chip);
       }
       const qInput = document.createElement('input');
@@ -69460,6 +69848,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function focusCompositionTreeCategory(catKey) {
     if (!catKey) return;
     if (!state.expandedTreeCats) state.expandedTreeCats = new Set();
+    if (isSecondClickToggleDismissActive() && catKey !== 'all' && state.ctxFocusedTreeCat === catKey) {
+      state.ctxFocusedTreeCat = null;
+      state.expandedTreeCats.delete(catKey);
+      renderSessionBentoSections();
+      return;
+    }
     state.expandedTreeCats.add(catKey);
     state.ctxFocusedTreeCat = catKey;
     renderSessionBentoSections();
@@ -71212,8 +71606,21 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         row.appendChild(main);
         row.appendChild(stats);
         const inspectCall = () => {
-          state.pinnedCallRecord = call;
-          state.latestCallDetailOpen = true;
+          const isSamePinned = Boolean(
+            state.pinnedCallRecord
+            && state.latestCallDetailOpen
+            && (
+              (call.callId && state.pinnedCallRecord.callId === call.callId)
+              || (!call.callId && call.stepIndex != null && state.pinnedCallRecord.stepIndex === call.stepIndex)
+            )
+          );
+          if (isSecondClickToggleDismissActive() && isSamePinned) {
+            state.pinnedCallRecord = null;
+            state.latestCallDetailOpen = false;
+          } else {
+            state.pinnedCallRecord = call;
+            state.latestCallDetailOpen = true;
+          }
           renderLatestCallCard({ fromUserAction: true, skipAnim: false });
           renderSessionTimeline();
         };
@@ -73133,8 +73540,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   let quotaCommittedGeneration = 0;
   let quotaAccountEpoch = 0;
   const QUOTA_MIN_FETCH_SCAN_MS = 240;
-  const QUOTA_COMMIT_PREP_MS = 90;
-  const QUOTA_CELL_POWER_ON_MS = 180;
   const QUOTA_REFRESH_DONE_HOLD_MS = 900;
   const QUOTA_BAR_CHARGE_DURATION_MS = 720;
   let quotaRefreshPhase = 'idle';
@@ -73245,7 +73650,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const quotaActiveCompactFills = new Set();
   const quotaPrevCellsByBarKey = new Map();
   const quotaNumAnimState = new WeakMap();
-  const quotaNodeRefsMap = new WeakMap();
   let quotaCalibrationScope = null;
   let quotaCalibrationMap = {};
   let quotaLastEstComputeSig = '';
@@ -73441,138 +73845,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }, QUOTA_REFRESH_DONE_HOLD_MS);
   }
 
-  function triggerQuotaBarsChargeAnimation(targets, opts = {}) {
-    const showUpToDateOnFinish = Boolean(opts.showUpToDate);
-    if (quotaBarChargePlaying) return false;
-    const panelQuotaEl = el('panel-quota');
-    if (!panelQuotaEl || panelQuotaEl.hidden) {
-      scheduleQuotaDoneToIdle(showUpToDateOnFinish);
-      return false;
-    }
-    if (isQuotaReducedMotion()) {
-      clearQuotaBarChargeAnimations({ resetPhase: true, resetBtn: false });
-      scheduleQuotaDoneToIdle(true);
-      return false;
-    }
-
-    const validRefs = [];
-    for (const ref of (Array.isArray(targets) ? targets : [])) {
-      if (ref && ref.chargeEligible && ref.track && Number(ref.activeCells) > 0) {
-        validRefs.push(ref);
-      }
-    }
-    const compactFills = Array.isArray(opts.compactFills) ? opts.compactFills.filter(Boolean) : [];
-    if (!validRefs.length) {
-      clearQuotaBarChargeAnimations({ resetPhase: true, resetBtn: false });
-      scheduleQuotaDoneToIdle(showUpToDateOnFinish);
-      return false;
-    }
-
-    const details = [];
-    let maxBarDoneMs = QUOTA_COMMIT_PREP_MS + QUOTA_CELL_POWER_ON_MS;
-    for (const ref of validRefs) {
-      removeQuotaAttrIfPresent(ref.track, 'data-charging');
-      if (ref.chargeStage) setQuotaHiddenIfChanged(ref.chargeStage, true);
-      const activeCells = Number.isInteger(ref.activeCells) ? ref.activeCells : 0;
-      const segFills = Array.isArray(ref.segFills) ? ref.segFills : [];
-      const prevInfo = ref.barKey ? quotaPrevCellsByBarKey.get(ref.barKey) : null;
-      const prevActiveCells = prevInfo && Number.isInteger(prevInfo.activeCells) ? prevInfo.activeCells : null;
-      if (activeCells > 0 && segFills.length === 20) {
-        const stepMs = Math.max(20, Math.min(44, Math.round(380 / activeCells)));
-        ref.track.style?.setProperty?.('--charge-step', `${stepMs}ms`);
-        let pulseCount = 0;
-        let staticEmptyCount = 0;
-        let gainCount = 0;
-        let dropCount = 0;
-        for (let idx = 0; idx < 20; idx++) {
-          const sf = segFills[idx];
-          if (!sf) continue;
-          if (idx < activeCells) {
-            const targetOp = sf.style?.getPropertyValue?.('--seg-opacity') || sf.style?.opacity || '1';
-            setQuotaAttrIfChanged(sf, 'data-cell-pulse', 'true');
-            sf.style?.setProperty?.('--cell-idx', String(idx));
-            sf.style?.setProperty?.('--cell-target-opacity', String(targetOp));
-            sf.style?.setProperty?.('--quota-cell-delay', `${QUOTA_COMMIT_PREP_MS + idx * stepMs}ms`);
-            if (prevActiveCells !== null && idx >= prevActiveCells) {
-              setQuotaAttrIfChanged(sf, 'data-cell-diff', 'gain');
-              gainCount++;
-            } else {
-              removeQuotaAttrIfPresent(sf, 'data-cell-diff');
-            }
-            pulseCount++;
-          } else if (prevActiveCells !== null && idx < prevActiveCells) {
-            removeQuotaAttrIfPresent(sf, 'data-cell-pulse');
-            setQuotaAttrIfChanged(sf, 'data-cell-diff', 'drop');
-            sf.style?.removeProperty?.('--quota-cell-delay');
-            sf.style?.removeProperty?.('--cell-target-opacity');
-            dropCount++;
-          } else {
-            removeQuotaAttrIfPresent(sf, 'data-cell-pulse');
-            removeQuotaAttrIfPresent(sf, 'data-cell-diff');
-            sf.style?.removeProperty?.('--quota-cell-delay');
-            sf.style?.removeProperty?.('--cell-target-opacity');
-            staticEmptyCount++;
-          }
-        }
-        const firstCellMs = QUOTA_COMMIT_PREP_MS;
-        const lastCellStartMs = QUOTA_COMMIT_PREP_MS + (activeCells - 1) * stepMs;
-        const barDoneMs = lastCellStartMs + QUOTA_CELL_POWER_ON_MS;
-        if (barDoneMs > maxBarDoneMs) maxBarDoneMs = barDoneMs;
-        details.push({
-          barKey: ref.barKey || null,
-          activeCells,
-          prevActiveCells,
-          stepMs,
-          firstCellMs,
-          lastCellStartMs,
-          barDoneMs,
-          pulseCount,
-          gainCount,
-          dropCount,
-          staticEmptyCount
-        });
-      }
-      quotaActiveChargeRefs.add(ref);
-    }
-
-    for (const cf of compactFills) {
-      setQuotaAttrIfChanged(cf, 'data-compact-refill', 'true');
-      quotaActiveCompactFills.add(cf);
-    }
-
-    quotaLastChargeDetail = {
-      phase: 'committing',
-      prepMs: QUOTA_COMMIT_PREP_MS,
-      cellDurationMs: QUOTA_CELL_POWER_ON_MS,
-      totalCommitMs: maxBarDoneMs,
-      doneHoldMs: QUOTA_REFRESH_DONE_HOLD_MS,
-      targetCount: validRefs.length,
-      compactRefillCount: compactFills.length,
-      bars: details
-    };
-
-    setQuotaRefreshUiPhase('committing', 'loading');
-    if (typeof panelQuotaEl.offsetHeight === 'number') void panelQuotaEl.offsetHeight;
-    for (const ref of validRefs) {
-      setQuotaAttrIfChanged(ref.track, 'data-charging', 'true');
-    }
-    recordQuotaTimelineEvent('committing_start', { totalCommitMs: maxBarDoneMs, bars: details.length });
-
-    quotaBarChargePlaying = true;
-    quotaBarChargeTimer = setTimeout(() => {
-      quotaBarChargeTimer = null;
-      if (state.disposed) return;
-      clearQuotaBarChargeAnimations({ resetPhase: false, resetBtn: false, keepDoneTimer: true });
-      recordQuotaTimelineEvent('committing_complete');
-      scheduleQuotaDoneToIdle(showUpToDateOnFinish);
-    }, maxBarDoneMs);
-    return true;
-  }
-
-  function triggerQuotaRefreshIconSpin() {
-    return;
-  }
-
   function clearQuotaAnimations() {
     for (const rafId of quotaAnimRafs) {
       if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
@@ -73650,12 +73922,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function removeQuotaAttrIfPresent(node, name) {
     if (!node) return;
     if (getChildAttr(node, name) !== null) node.removeAttribute?.(name);
-  }
-
-  function setQuotaClassIfChanged(node, cls) {
-    if (!node) return;
-    const next = String(cls || '');
-    if (node.className !== next) node.className = next;
   }
 
   function hideQuotaRefreshFeedback() {
@@ -73947,101 +74213,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     const s = Math.max(1, Math.ceil(ms / 1000));
     return t('duration.sec', { s });
-  }
-
-  function formatQuotaDialExactDuration(remainingMs) {
-    const safeMs = Math.max(0, Number(remainingMs) || 0);
-    if (safeMs <= 0) return t('duration.min', { m: 0 });
-    if (safeMs < 60000) {
-      const sec = Math.max(1, Math.ceil(safeMs / 1000));
-      return t('duration.sec', { s: sec });
-    }
-    const totalMins = Math.floor(safeMs / 60000);
-    const totalHours = Math.floor(totalMins / 60);
-    const remMins = totalMins % 60;
-    const pad2 = v => String(Math.max(0, Math.floor(v))).padStart(2, '0');
-    if (totalHours >= 1) {
-      return t('duration.hrMin', { h: totalHours, m: pad2(remMins) });
-    }
-    return t('duration.min', { m: remMins });
-  }
-
-  function formatQuotaDialDisplay(remainingMs, windowKey) {
-    const safeMs = Math.max(0, Number(remainingMs) || 0);
-    const sec = Math.floor(safeMs / 1000);
-    const pad2 = v => String(Math.max(0, Math.floor(v))).padStart(2, '0');
-    if (windowKey === 'weekly' || sec >= 86400) {
-      if (safeMs <= 0) {
-        return {
-          mode: 'hours',
-          partA: '0',
-          colon: '',
-          partB: 'm',
-          unit: 'm',
-          text: '0m',
-          isWide: false,
-          isExpired: true
-        };
-      }
-      const totalHours = Math.floor(safeMs / 3600000);
-      if (totalHours >= 1) {
-        const left = String(totalHours);
-        return {
-          mode: 'hours',
-          partA: left,
-          colon: '',
-          partB: 'h',
-          unit: 'h',
-          text: `${left}h`,
-          isWide: left.length >= 3,
-          isExpired: false
-        };
-      }
-      const mins = safeMs >= 60000 ? Math.floor(safeMs / 60000) : 1;
-      const left = String(mins);
-      return {
-        mode: 'hours',
-        partA: left,
-        colon: '',
-        partB: 'm',
-        unit: 'm',
-        text: `${left}m`,
-        isWide: false,
-        isExpired: false
-      };
-    }
-    if (sec < 60) {
-      const pB = pad2(sec);
-      return {
-        mode: 'clock',
-        partA: '00',
-        colon: ':',
-        partB: pB,
-        unit: '',
-        text: `00:${pB}`,
-        isWide: false,
-        isExpired: safeMs <= 0
-      };
-    }
-    const hours = Math.floor(sec / 3600);
-    const mins = Math.floor((sec % 3600) / 60);
-    const pA = pad2(hours);
-    const pB = pad2(mins);
-    return {
-      mode: 'clock',
-      partA: pA,
-      colon: ':',
-      partB: pB,
-      unit: '',
-      text: `${pA}:${pB}`,
-      isWide: false,
-      isExpired: false
-    };
-  }
-
-  function formatQuotaDialParts(remainingSec, windowKey) {
-    const info = formatQuotaDialDisplay((Number(remainingSec) || 0) * 1000, windowKey);
-    return [info.partA, info.partB];
   }
 
   function formatQuotaWindowTitle(bucket) {
@@ -74693,753 +74864,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       x: Number((cx + radius * Math.cos(angle)).toFixed(2)),
       y: Number((cy + radius * Math.sin(angle)).toFixed(2))
     };
-  }
-
-  function renderQuotaBucketsContainer(container, buckets, statusOverride = null, opts = {}) {
-    if (!container) return;
-    const list = Array.isArray(buckets) ? buckets : [];
-    const animate = Boolean(opts.animate);
-    const nowMs = Number.isFinite(Number(opts.nowMs)) ? Number(opts.nowMs) : Date.now();
-    if (!list.length) {
-      reconcileQuotaChildOrder(container, []);
-      return;
-    }
-
-    const MINI_RING_C = 2 * Math.PI * 5.5;
-    const existingRows = new Map();
-    for (const child of Array.from(container.children || [])) {
-      const bKey = getChildAttr(child, 'data-bucket-key');
-      if (bKey) existingRows.set(bKey, child);
-    }
-
-    const desiredRows = [];
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i];
-      const bKey = String(b.bucketId || b.windowKey || `b-${i}`);
-
-      let row = existingRows.get(bKey);
-      let refs = row ? quotaNodeRefsMap.get(row) : null;
-
-      if (!row || !refs) {
-        row = document.createElement('div');
-        row.className = 'quota-bucket-row';
-        row.setAttribute('data-bucket-key', bKey);
-
-        const meta = document.createElement('div');
-        meta.className = 'quota-bucket-meta';
-
-        const leftBox = document.createElement('span');
-        leftBox.className = 'quota-bucket-left';
-
-        const miniSvg = createQuotaSvgEl('svg');
-        let miniFill = null;
-        let miniDot = null;
-        if (miniSvg) {
-          miniSvg.setAttribute('class', 'quota-mini-ring-svg');
-          miniSvg.setAttribute('width', '15');
-          miniSvg.setAttribute('height', '15');
-          miniSvg.setAttribute('viewBox', '0 0 16 16');
-          miniSvg.setAttribute('aria-hidden', 'true');
-          const miniTrack = createQuotaSvgEl('circle');
-          miniFill = createQuotaSvgEl('circle');
-          miniDot = createQuotaSvgEl('circle');
-          if (miniTrack) {
-            miniTrack.setAttribute('class', 'quota-mini-ring-track');
-            miniTrack.setAttribute('cx', '8');
-            miniTrack.setAttribute('cy', '8');
-            miniTrack.setAttribute('r', '5.5');
-            miniTrack.setAttribute('fill', 'none');
-            miniTrack.setAttribute('stroke-width', '2');
-            miniSvg.appendChild(miniTrack);
-          }
-          if (miniFill) {
-            miniFill.setAttribute('class', 'quota-mini-ring-fill');
-            miniFill.setAttribute('cx', '8');
-            miniFill.setAttribute('cy', '8');
-            miniFill.setAttribute('r', '5.5');
-            miniFill.setAttribute('fill', 'none');
-            miniFill.setAttribute('stroke-width', '2');
-            miniFill.setAttribute('stroke-linecap', 'round');
-            miniFill.setAttribute('transform', 'rotate(-90 8 8)');
-            miniFill.setAttribute('stroke-dasharray', `${MINI_RING_C.toFixed(2)} ${MINI_RING_C.toFixed(2)}`);
-            miniFill.setAttribute('stroke-dashoffset', MINI_RING_C.toFixed(2));
-            miniSvg.appendChild(miniFill);
-          }
-          if (miniDot) {
-            miniDot.setAttribute('class', 'quota-mini-pace-dot');
-            miniDot.setAttribute('cx', '8');
-            miniDot.setAttribute('cy', '2.5');
-            miniDot.setAttribute('r', '1.35');
-            miniDot.hidden = true;
-            miniSvg.appendChild(miniDot);
-          }
-          leftBox.appendChild(miniSvg);
-        }
-
-        const nameEl = document.createElement('span');
-        nameEl.className = 'quota-bucket-name';
-        leftBox.appendChild(nameEl);
-
-        const winBadges = document.createElement('span');
-        winBadges.className = 'quota-window-badges';
-        leftBox.appendChild(winBadges);
-
-        const valEl = document.createElement('span');
-        valEl.className = 'quota-bucket-val';
-        const pctEl = document.createElement('span');
-        pctEl.className = 'quota-pct-num';
-        const resetEl = document.createElement('span');
-        resetEl.className = 'quota-reset-span';
-        valEl.appendChild(pctEl);
-        valEl.appendChild(resetEl);
-
-        meta.appendChild(leftBox);
-        meta.appendChild(valEl);
-
-        const track = document.createElement('div');
-        track.className = 'quota-bar-track';
-        const fillEl = document.createElement('div');
-        fillEl.className = 'quota-bar-fill';
-        track.appendChild(fillEl);
-
-        const chargeStage = document.createElement('div');
-        chargeStage.className = 'quota-bar-charge-stage';
-        chargeStage.hidden = true;
-        const chargeFill = document.createElement('div');
-        chargeFill.className = 'quota-bar-charge-fill';
-        const chargeSheen = document.createElement('div');
-        chargeSheen.className = 'quota-bar-charge-sheen';
-        chargeStage.appendChild(chargeFill);
-        chargeStage.appendChild(chargeSheen);
-        track.appendChild(chargeStage);
-
-        const segsWrap = document.createElement('div');
-        segsWrap.className = 'quota-bar-segments';
-        const segFills = [];
-        for (let sIdx = 0; sIdx < 20; sIdx++) {
-          const seg = document.createElement('span');
-          seg.className = 'quota-seg';
-          const segFill = document.createElement('span');
-          segFill.className = 'quota-seg-fill';
-          seg.appendChild(segFill);
-          segsWrap.appendChild(seg);
-          segFills.push(segFill);
-        }
-        track.appendChild(segsWrap);
-
-        const paceWrap = document.createElement('div');
-        paceWrap.className = 'quota-pace-wrap';
-        paceWrap.hidden = true;
-
-        const paceTrack = document.createElement('div');
-        paceTrack.className = 'quota-pace-track';
-        const paceTimeFill = document.createElement('div');
-        paceTimeFill.className = 'quota-pace-time-fill';
-        const paceGap = document.createElement('div');
-        paceGap.className = 'quota-pace-gap';
-        paceGap.hidden = true;
-        const paceTick = document.createElement('div');
-        paceTick.className = 'quota-pace-tick';
-        paceTrack.appendChild(paceTimeFill);
-        paceTrack.appendChild(paceGap);
-        paceTrack.appendChild(paceTick);
-
-        const paceMeta = document.createElement('div');
-        paceMeta.className = 'quota-pace-meta';
-        const paceTimeText = document.createElement('span');
-        paceTimeText.className = 'quota-pace-time-text';
-        const paceTierPill = document.createElement('span');
-        paceTierPill.className = 'quota-pace-tier-pill';
-        paceMeta.appendChild(paceTimeText);
-        paceMeta.appendChild(paceTierPill);
-
-        paceWrap.appendChild(paceTrack);
-        paceWrap.appendChild(paceMeta);
-
-        const estEl = document.createElement('div');
-        estEl.className = 'quota-bucket-est';
-        estEl.hidden = true;
-
-        const dialWrap = document.createElement('div');
-        dialWrap.className = 'quota-reset-dial';
-        dialWrap.setAttribute('tabindex', '0');
-        const DIAL_R = 21;
-        const DIAL_C = 2 * Math.PI * DIAL_R;
-        const dialSvg = createQuotaSvgEl('svg');
-        let dialArc = null;
-        let dialTip = null;
-        if (dialSvg) {
-          dialSvg.setAttribute('class', 'quota-dial-svg');
-          dialSvg.setAttribute('viewBox', '0 0 56 56');
-          dialSvg.setAttribute('aria-hidden', 'true');
-          for (let ti = 0; ti < 24; ti++) {
-            const ang = (ti * 15 - 90) * (Math.PI / 180);
-            const isMajor = ti % 6 === 0;
-            const rIn = isMajor ? 24.4 : 25.1;
-            const rOut = 26.8;
-            const tick = createQuotaSvgEl('line');
-            if (tick) {
-              tick.setAttribute('class', isMajor ? 'quota-dial-tick quota-dial-tick--major' : 'quota-dial-tick');
-              tick.setAttribute('x1', (28 + rIn * Math.cos(ang)).toFixed(2));
-              tick.setAttribute('y1', (28 + rIn * Math.sin(ang)).toFixed(2));
-              tick.setAttribute('x2', (28 + rOut * Math.cos(ang)).toFixed(2));
-              tick.setAttribute('y2', (28 + rOut * Math.sin(ang)).toFixed(2));
-              dialSvg.appendChild(tick);
-            }
-          }
-          const dTrack = createQuotaSvgEl('circle');
-          if (dTrack) {
-            dTrack.setAttribute('class', 'quota-dial-track');
-            dTrack.setAttribute('cx', '28');
-            dTrack.setAttribute('cy', '28');
-            dTrack.setAttribute('r', String(DIAL_R));
-            dialSvg.appendChild(dTrack);
-          }
-          dialArc = createQuotaSvgEl('circle');
-          if (dialArc) {
-            dialArc.setAttribute('class', 'quota-dial-arc');
-            dialArc.setAttribute('cx', '28');
-            dialArc.setAttribute('cy', '28');
-            dialArc.setAttribute('r', String(DIAL_R));
-            dialArc.setAttribute('stroke-dasharray', DIAL_C.toFixed(2));
-            dialArc.setAttribute('stroke-dashoffset', DIAL_C.toFixed(2));
-            dialSvg.appendChild(dialArc);
-          }
-          dialTip = createQuotaSvgEl('circle');
-          if (dialTip) {
-            dialTip.setAttribute('class', 'quota-dial-tip');
-            dialTip.setAttribute('cx', '28');
-            dialTip.setAttribute('cy', String(28 - DIAL_R));
-            dialTip.setAttribute('r', '2');
-            dialSvg.appendChild(dialTip);
-          }
-          dialWrap.appendChild(dialSvg);
-        }
-        const dialCenter = document.createElement('div');
-        dialCenter.className = 'quota-dial-center';
-        const dialPartA = document.createElement('span');
-        dialPartA.className = 'quota-dial-part';
-        dialPartA.textContent = '--';
-        const dialColon = document.createElement('span');
-        dialColon.className = 'quota-dial-colon';
-        dialColon.textContent = ':';
-        const dialPartB = document.createElement('span');
-        dialPartB.className = 'quota-dial-part';
-        dialPartB.textContent = '--';
-        dialCenter.appendChild(dialPartA);
-        dialCenter.appendChild(dialColon);
-        dialCenter.appendChild(dialPartB);
-        dialWrap.appendChild(dialCenter);
-
-        row.appendChild(meta);
-        row.appendChild(track);
-        row.appendChild(paceWrap);
-        row.appendChild(estEl);
-        row.appendChild(dialWrap);
-        refs = {
-          nameEl,
-          winBadges,
-          miniSvg,
-          miniFill,
-          miniDot,
-          pctEl,
-          resetEl,
-          track,
-          fillEl,
-          chargeStage,
-          chargeFill,
-          chargeSheen,
-          chargeRef: { track, chargeStage, segFills, activeCells: 0, chargeEligible: false, barKey: `${opts.poolKey || ''}::${bKey}` },
-          segsWrap,
-          segFills,
-          paceWrap,
-          paceTimeFill,
-          paceGap,
-          paceTick,
-          paceTimeText,
-          paceTierPill,
-          estEl,
-          dialWrap,
-          dialArc,
-          dialTip,
-          dialPartA,
-          dialColon,
-          dialPartB,
-          dialCircumference: DIAL_C,
-          dialRadius: DIAL_R
-        };
-        quotaNodeRefsMap.set(row, refs);
-      }
-
-      const {
-        nameEl, winBadges, miniSvg, miniFill, miniDot, pctEl, resetEl, track, fillEl,
-        chargeStage, chargeRef, segsWrap, segFills,
-        paceWrap, paceTimeFill, paceGap, paceTick, paceTimeText, paceTierPill, estEl,
-        dialWrap, dialArc, dialTip, dialPartA, dialColon, dialPartB, dialCircumference, dialRadius
-      } = refs;
-      if (chargeRef) chargeRef.barKey = `${opts.poolKey || ''}::${bKey}`;
-      if (nameEl) setQuotaTextIfChanged(nameEl, formatQuotaWindowTitle(b));
-
-      if (winBadges) {
-        const wShortTag = b.windowShort || (b.windowKey === '5h' ? '5h' : (b.windowKey === 'weekly' ? '7d' : (b.windowKey === 'daily' ? '24h' : '')));
-        const badgeSig = `${wShortTag}`;
-        if (getChildAttr(winBadges, 'data-badge-sig') !== badgeSig) {
-          winBadges.setAttribute('data-badge-sig', badgeSig);
-          const bNodes = [];
-          if (wShortTag) {
-            const wEl = document.createElement('span');
-            wEl.className = 'quota-win-badge';
-            wEl.textContent = wShortTag;
-            bNodes.push(wEl);
-          }
-          reconcileQuotaChildOrder(winBadges, bNodes);
-        }
-      }
-
-      const pace = (statusOverride === 'no_permission' || opts.paceSuppressed)
-        ? null
-        : (b.pace && b.pace.available ? b.pace : null);
-
-      if (pace) {
-        setQuotaAttrIfChanged(row, 'data-pace-tier', String(pace.tier));
-      } else {
-        removeQuotaAttrIfPresent(row, 'data-pace-tier');
-      }
-
-      if (pctEl) {
-        if (statusOverride === 'no_permission') {
-          animateQuotaPercentNode(pctEl, null, false, t('quota.short.no_permission'));
-        } else if (b.remainingFraction == null && b.isEnterpriseShared) {
-          animateQuotaPercentNode(pctEl, null, false, b.quotaModel === 'payg_usage' ? 'PAYG' : t('quota.short.shared_pool'));
-        } else if (b.remainingFraction == null) {
-          animateQuotaPercentNode(pctEl, null, false, t('quota.time.unknown'));
-        } else {
-          animateQuotaPercentNode(pctEl, b.remainingFraction, animate, b.percentText);
-        }
-      }
-
-      if (resetEl) {
-        const resetSuffix = b.hasResetTime
-          ? ` · ${b.resetTimeText}${b.countdownText ? ` · ${b.isResetPassed ? b.countdownText : formatCountdownMsCompact((b.resetAtMs || 0) - nowMs)}` : ''}`
-          : ` · ${t('quota.time.reset')} ${t('quota.time.unknown')}`;
-        setQuotaTextIfChanged(resetEl, resetSuffix);
-      }
-
-      const bStatus = statusOverride || (b.remainingFraction == null
-        ? 'unknown'
-        : (b.isExhausted || b.remainingFraction === 0 ? 'exhausted' : (b.remainingFraction <= 0.2 ? 'low' : 'available')));
-      const hasValidFrac = b.remainingFraction != null && Number.isFinite(Number(b.remainingFraction)) && statusOverride !== 'no_permission';
-      const scaleVal = b.remainingFraction == null ? 0 : Math.max(0, Math.min(1, b.remainingFraction));
-      const scaleStr = scaleVal.toFixed(4);
-      const stageWidthStr = `${(scaleVal * 100).toFixed(2)}%`;
-
-      if (miniSvg && miniFill) {
-        if (!hasValidFrac) {
-          setQuotaAttrIfChanged(miniFill, 'stroke-dashoffset', MINI_RING_C.toFixed(2));
-          if (miniDot) setQuotaHiddenIfChanged(miniDot, true);
-        } else {
-          const offsetStr = (MINI_RING_C * (1 - scaleVal)).toFixed(2);
-          setQuotaAttrIfChanged(miniFill, 'stroke-dashoffset', offsetStr);
-          if (miniDot) {
-            if (pace) {
-              const pos = computePaceRingDotCoords(8, 8, 5.5, pace.timeRemaining);
-              setQuotaAttrIfChanged(miniDot, 'cx', String(pos.x));
-              setQuotaAttrIfChanged(miniDot, 'cy', String(pos.y));
-              setQuotaHiddenIfChanged(miniDot, false);
-            } else {
-              setQuotaHiddenIfChanged(miniDot, true);
-            }
-          }
-        }
-      }
-
-      if (dialWrap) {
-        const showDial = statusOverride !== 'no_permission';
-        setQuotaHiddenIfChanged(dialWrap, !showDial);
-        row.classList?.toggle?.('has-dial', showDial);
-        if (showDial) {
-          const coreRef = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : null;
-          const totalDurationMs = coreRef?.inferQuotaWindowDurationMs
-            ? coreRef.inferQuotaWindowDurationMs(b.windowKey, b.bucketId)
-            : (b.windowKey === '5h' ? 5 * 3600000 : (b.windowKey === 'weekly' ? 7 * 86400000 : null));
-          const hasValidReset = Boolean(b.hasResetTime && Number.isFinite(Number(b.resetAtMs)));
-          if (hasValidReset && totalDurationMs && totalDurationMs > 0) {
-            const remMs = Math.max(0, Number(b.resetAtMs) - nowMs);
-            const ratio = Math.max(0, Math.min(1, remMs / totalDurationMs));
-            const isSoon = ratio <= 0.25;
-            removeQuotaAttrIfPresent(dialWrap, 'data-dial-pending');
-            setQuotaAttrIfChanged(dialWrap, 'data-dial-soon', isSoon ? 'true' : 'false');
-            const dialInfo = formatQuotaDialDisplay(remMs, b.windowKey);
-            setQuotaAttrIfChanged(dialWrap, 'data-dial-format', dialInfo.mode);
-            if (dialInfo.isWide) setQuotaAttrIfChanged(dialWrap, 'data-dial-wide', 'true');
-            else removeQuotaAttrIfPresent(dialWrap, 'data-dial-wide');
-            if (dialInfo.isExpired) setQuotaAttrIfChanged(dialWrap, 'data-dial-expired', 'true');
-            else removeQuotaAttrIfPresent(dialWrap, 'data-dial-expired');
-            if (dialPartA) setQuotaTextIfChanged(dialPartA, dialInfo.partA);
-            if (dialColon) {
-              setQuotaHiddenIfChanged(dialColon, dialInfo.mode === 'hours');
-              setQuotaTextIfChanged(dialColon, dialInfo.colon);
-            }
-            if (dialPartB) {
-              setQuotaTextIfChanged(dialPartB, dialInfo.partB);
-              dialPartB.classList?.toggle?.('quota-dial-part--unit', dialInfo.mode === 'hours');
-            }
-            if (dialArc) {
-              const offset = (dialCircumference * (1 - ratio)).toFixed(2);
-              setQuotaAttrIfChanged(dialArc, 'stroke-dashoffset', offset);
-            }
-            if (dialTip) {
-              const ang = -Math.PI / 2 + ratio * Math.PI * 2;
-              setQuotaAttrIfChanged(dialTip, 'cx', (28 + dialRadius * Math.cos(ang)).toFixed(2));
-              setQuotaAttrIfChanged(dialTip, 'cy', (28 + dialRadius * Math.sin(ang)).toFixed(2));
-              if (dialTip.style) dialTip.style.opacity = ratio <= 0.005 ? '0' : '1';
-            }
-            const remainPct = Math.round(ratio * 100);
-            const elapsedPct = 100 - remainPct;
-            const tipStr = t('quota.dial.tooltip', {
-              elapsed: elapsedPct,
-              remain: remainPct,
-              exact: formatQuotaDialExactDuration(remMs),
-              reset: b.resetTimeText || t('quota.time.unknown')
-            });
-            if (dialWrap.title !== tipStr) dialWrap.title = tipStr;
-            setQuotaAttrIfChanged(dialWrap, 'aria-label', `${t('quota.dial.aria', { time: dialInfo.text })} · ${tipStr}`);
-          } else {
-            setQuotaAttrIfChanged(dialWrap, 'data-dial-pending', 'true');
-            setQuotaAttrIfChanged(dialWrap, 'data-dial-soon', 'false');
-            removeQuotaAttrIfPresent(dialWrap, 'data-dial-format');
-            removeQuotaAttrIfPresent(dialWrap, 'data-dial-wide');
-            removeQuotaAttrIfPresent(dialWrap, 'data-dial-expired');
-            if (dialPartA) setQuotaTextIfChanged(dialPartA, '--');
-            if (dialColon) {
-              setQuotaHiddenIfChanged(dialColon, false);
-              setQuotaTextIfChanged(dialColon, ':');
-            }
-            if (dialPartB) {
-              setQuotaTextIfChanged(dialPartB, '--');
-              dialPartB.classList?.toggle?.('quota-dial-part--unit', false);
-            }
-            if (dialArc) setQuotaAttrIfChanged(dialArc, 'stroke-dashoffset', dialCircumference.toFixed(2));
-            if (dialTip?.style) dialTip.style.opacity = '0';
-            const pendingTip = t('quota.dial.pending');
-            if (dialWrap.title !== pendingTip) dialWrap.title = pendingTip;
-            setQuotaAttrIfChanged(dialWrap, 'aria-label', pendingTip);
-          }
-        }
-      }
-
-      if (fillEl) {
-        setQuotaAttrIfChanged(fillEl, 'data-status', bStatus);
-        if (getChildAttr(fillEl, 'data-fraction') !== scaleStr) {
-          fillEl.setAttribute('data-fraction', scaleStr);
-          if (typeof fillEl.style?.setProperty === 'function') {
-            fillEl.style.setProperty('--quota-scale', scaleStr);
-          }
-          if (fillEl.style) {
-            fillEl.style.transform = `scaleX(${scaleStr})`;
-          }
-        }
-        let activeCells = 0;
-        if (segsWrap && Array.isArray(segFills) && segFills.length === 20) {
-          setQuotaAttrIfChanged(segsWrap, 'data-status', bStatus);
-          if (hasValidFrac) {
-            setQuotaHiddenIfChanged(segsWrap, false);
-            const EPS = 1e-9;
-            const fullBlocks = pace
-              ? pace.fullBlocks
-              : Math.min(20, Math.floor(scaleVal * 20 + EPS));
-            const partialRaw = pace
-              ? pace.partialBlockFrac
-              : (fullBlocks >= 20 ? 0 : Math.max(0, scaleVal * 20 - fullBlocks));
-            const partialFrac = partialRaw < EPS ? 0 : partialRaw;
-            const minVis = pace
-              ? pace.hasMinVisibleBlock
-              : (scaleVal > 0 && fullBlocks === 0 && partialFrac > 0);
-            const minOpacity = pace
-              ? pace.partialVisualOpacity
-              : (minVis && partialFrac < 0.25 ? 0.25 : partialFrac);
-            activeCells = scaleVal <= 0 ? 0 : Math.min(20, fullBlocks + (partialFrac > 0 ? 1 : 0));
-
-            for (let sIdx = 0; sIdx < 20; sIdx++) {
-              const sf = segFills[sIdx];
-              if (!sf?.style) continue;
-              if (sIdx < fullBlocks) {
-                if (sf.style.width !== '100%') sf.style.width = '100%';
-                if (sf.style.opacity !== '1') sf.style.opacity = '1';
-                sf.style.setProperty?.('--seg-opacity', '1');
-                sf.style.setProperty?.('--cell-idx', String(sIdx));
-                sf.style.setProperty?.('--cell-target-opacity', '1');
-                setQuotaAttrIfChanged(sf, 'data-cell-active', 'true');
-              } else if (sIdx === fullBlocks && partialFrac > 0) {
-                if (minVis && partialFrac < 0.25) {
-                  if (sf.style.width !== '100%') sf.style.width = '100%';
-                  const opStr = String(minOpacity);
-                  if (sf.style.opacity !== opStr) sf.style.opacity = opStr;
-                  sf.style.setProperty?.('--seg-opacity', opStr);
-                  sf.style.setProperty?.('--cell-idx', String(sIdx));
-                  sf.style.setProperty?.('--cell-target-opacity', opStr);
-                  setQuotaAttrIfChanged(sf, 'data-cell-active', 'true');
-                } else {
-                  const wStr = `${(partialFrac * 100).toFixed(1)}%`;
-                  if (sf.style.width !== wStr) sf.style.width = wStr;
-                  if (sf.style.opacity !== '0.85') sf.style.opacity = '0.85';
-                  sf.style.setProperty?.('--seg-opacity', '0.85');
-                  sf.style.setProperty?.('--cell-idx', String(sIdx));
-                  sf.style.setProperty?.('--cell-target-opacity', '0.85');
-                  setQuotaAttrIfChanged(sf, 'data-cell-active', 'true');
-                }
-              } else {
-                if (sf.style.width !== '0%') sf.style.width = '0%';
-                if (sf.style.opacity !== '0') sf.style.opacity = '0';
-                sf.style.setProperty?.('--seg-opacity', '0');
-                removeQuotaAttrIfPresent(sf, 'data-cell-active');
-                removeQuotaAttrIfPresent(sf, 'data-cell-pulse');
-                sf.style?.removeProperty?.('--quota-cell-delay');
-                sf.style?.removeProperty?.('--cell-target-opacity');
-              }
-            }
-          } else {
-            setQuotaHiddenIfChanged(segsWrap, true);
-          }
-        }
-
-        const chargeEligible = Boolean(
-          statusOverride !== 'no_permission' &&
-          bStatus !== 'no_permission' &&
-          bStatus !== 'unknown' &&
-          b.remainingFraction != null &&
-          Number.isFinite(Number(b.remainingFraction)) &&
-          scaleVal > 0 &&
-          activeCells > 0
-        );
-        if (chargeStage) {
-          setQuotaAttrIfChanged(chargeStage, 'data-status', bStatus);
-          if (getChildAttr(chargeStage, 'data-fraction') !== scaleStr) {
-            chargeStage.setAttribute('data-fraction', scaleStr);
-            if (chargeStage.style) {
-              chargeStage.style.width = stageWidthStr;
-            }
-          }
-          setQuotaHiddenIfChanged(chargeStage, true);
-        }
-        if (track) {
-          setQuotaAttrIfChanged(track, 'data-charge-eligible', chargeEligible ? 'true' : 'false');
-          setQuotaAttrIfChanged(track, 'data-segmented', hasValidFrac ? 'true' : 'false');
-          if (!chargeEligible) {
-            removeQuotaAttrIfPresent(track, 'data-charging');
-            if (chargeStage) setQuotaHiddenIfChanged(chargeStage, true);
-            if (chargeRef) quotaActiveChargeRefs.delete(chargeRef);
-          }
-        }
-        if (chargeRef) {
-          chargeRef.activeCells = activeCells;
-          chargeRef.chargeEligible = chargeEligible;
-          if (chargeEligible && Array.isArray(opts.chargeTargets)) {
-            opts.chargeTargets.push(chargeRef);
-          }
-        }
-      }
-
-      if (paceWrap) {
-        if (pace) {
-          setQuotaHiddenIfChanged(paceWrap, false);
-          setQuotaAttrIfChanged(paceWrap, 'data-pace-tier', String(pace.tier));
-          const timeLeftPctStr = `${(pace.timeRemaining * 100).toFixed(2)}%`;
-          if (paceTimeFill?.style && paceTimeFill.style.width !== timeLeftPctStr) {
-            paceTimeFill.style.width = timeLeftPctStr;
-          }
-          if (paceTick?.style && paceTick.style.left !== timeLeftPctStr) {
-            paceTick.style.left = timeLeftPctStr;
-          }
-          if (paceGap) {
-            if (pace.hasGap && pace.gapWidthPct > 0) {
-              setQuotaHiddenIfChanged(paceGap, false);
-              setQuotaAttrIfChanged(paceGap, 'data-pace-tier', String(pace.tier));
-              if (paceGap.style) {
-                const lStr = `${pace.gapLeftPct.toFixed(2)}%`;
-                const wStr = `${pace.gapWidthPct.toFixed(2)}%`;
-                if (paceGap.style.left !== lStr) paceGap.style.left = lStr;
-                if (paceGap.style.width !== wStr) paceGap.style.width = wStr;
-              }
-            } else {
-              setQuotaHiddenIfChanged(paceGap, true);
-            }
-          }
-          const countdownStr = formatCountdownMsCompact(pace.remainingTimeMs);
-          if (paceTimeText) {
-            setQuotaTextIfChanged(paceTimeText, t('quota.pace.resetIn', { countdown: countdownStr, pct: pace.timePct }));
-          }
-          const pillLabel = formatQuotaPaceDeltaText(pace);
-          if (paceTierPill) {
-            setQuotaAttrIfChanged(paceTierPill, 'data-pace-tier', String(pace.tier));
-            setQuotaTextIfChanged(paceTierPill, pillLabel);
-          }
-          const deltaSign = pace.deltaPct >= 0 ? '+' : '';
-          const tipLines = [
-            t('quota.pace.tooltip', {
-              quotaPct: pace.quotaPct,
-              timePct: pace.timePct,
-              countdown: countdownStr,
-              window: formatQuotaWindowTitle(b),
-              deltaStr: `${deltaSign}${pace.deltaPct}%`,
-              tierLabel: getQuotaPaceTierLabel(pace)
-            })
-          ];
-          if (pace.estRunoutMs) {
-            tipLines.push(t('quota.pace.estRunout', { eta: formatCountdownMsCompact(pace.estRunoutMs) }));
-          }
-          const tipText = tipLines.join('\n');
-          if (paceWrap.title !== tipText) paceWrap.title = tipText;
-        } else {
-          setQuotaHiddenIfChanged(paceWrap, true);
-          removeQuotaAttrIfPresent(paceWrap, 'data-pace-tier');
-          if (paceGap) setQuotaHiddenIfChanged(paceGap, true);
-        }
-      }
-
-      if (estEl) {
-        const estText = statusOverride === 'no_permission' ? '' : formatBucketTokenEstimateLine(b.tokenEstimate);
-        if (estText) {
-          setQuotaHiddenIfChanged(estEl, false);
-          setQuotaTextIfChanged(estEl, estText);
-        } else {
-          setQuotaHiddenIfChanged(estEl, true);
-          setQuotaTextIfChanged(estEl, '');
-        }
-      }
-      desiredRows.push(row);
-    }
-
-    reconcileQuotaChildOrder(container, desiredRows);
-  }
-
-  function renderPoolCompactList(compactBox, pool, paceSuppressed = false, compactFills = null) {
-    if (!compactBox) return;
-    const list = Array.isArray(pool?.buckets) ? pool.buckets : [];
-    if (pool?.noPermission || !list.length) {
-      setQuotaHiddenIfChanged(compactBox, true);
-      reconcileQuotaChildOrder(compactBox, []);
-      return;
-    }
-    setQuotaHiddenIfChanged(compactBox, false);
-
-    const existingRows = new Map();
-    for (const ch of Array.from(compactBox.children || [])) {
-      const bk = getChildAttr(ch, 'data-bucket-key');
-      if (bk) existingRows.set(bk, ch);
-    }
-
-    const desiredRows = [];
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i];
-      const bKey = String(b.bucketId || b.windowKey || `b-${i}`);
-      let cRow = existingRows.get(bKey);
-      let cRefs = cRow ? quotaNodeRefsMap.get(cRow) : null;
-
-      if (!cRow || !cRefs) {
-        cRow = document.createElement('div');
-        cRow.className = 'quota-pool-compact-row';
-        cRow.setAttribute('data-bucket-key', bKey);
-
-        const winEl = document.createElement('span');
-        winEl.className = 'quota-compact-win';
-
-        const barEl = document.createElement('div');
-        barEl.className = 'quota-compact-bar';
-        const cFill = document.createElement('div');
-        cFill.className = 'quota-compact-fill';
-        const cGap = document.createElement('div');
-        cGap.className = 'quota-compact-gap';
-        cGap.hidden = true;
-        const cTick = document.createElement('div');
-        cTick.className = 'quota-compact-tick';
-        cTick.hidden = true;
-        barEl.appendChild(cFill);
-        barEl.appendChild(cGap);
-        barEl.appendChild(cTick);
-
-        const cVal = document.createElement('span');
-        cVal.className = 'quota-compact-val';
-        const cTier = document.createElement('span');
-        cTier.className = 'quota-compact-tier';
-        cTier.hidden = true;
-
-        cRow.appendChild(winEl);
-        cRow.appendChild(barEl);
-        cRow.appendChild(cVal);
-        cRow.appendChild(cTier);
-
-        cRefs = { winEl, cFill, cGap, cTick, cVal, cTier };
-        quotaNodeRefsMap.set(cRow, cRefs);
-      }
-
-      const { winEl, cFill, cGap, cTick, cVal, cTier } = cRefs;
-      const wShort = b.windowShort || (b.windowKey === '5h' ? '5h' : (b.windowKey === 'weekly' ? '7d' : (b.windowKey === 'daily' ? '24h' : '—')));
-      setQuotaTextIfChanged(winEl, wShort);
-
-      const pace = !paceSuppressed && b.pace && b.pace.available ? b.pace : null;
-      const frac = b.remainingFraction == null ? null : Math.max(0, Math.min(1, Number(b.remainingFraction)));
-      const bStatus = frac == null
-        ? 'unknown'
-        : (b.isExhausted || frac === 0 ? 'exhausted' : (frac <= 0.2 ? 'low' : 'available'));
-
-      if (pace) {
-        setQuotaAttrIfChanged(cRow, 'data-pace-tier', String(pace.tier));
-      } else {
-        removeQuotaAttrIfPresent(cRow, 'data-pace-tier');
-      }
-
-      if (cFill) {
-        setQuotaAttrIfChanged(cFill, 'data-status', bStatus);
-        const isZeroFill = frac == null || frac === 0 || b.isExhausted === true;
-        if (isZeroFill) {
-          setQuotaAttrIfChanged(cFill, 'data-empty', 'true');
-          if (cFill.style && cFill.style.width !== '0%') cFill.style.width = '0%';
-        } else {
-          removeQuotaAttrIfPresent(cFill, 'data-empty');
-          const wPct = `${(frac * 100).toFixed(1)}%`;
-          if (cFill.style && cFill.style.width !== wPct) cFill.style.width = wPct;
-          if (Array.isArray(compactFills)) compactFills.push(cFill);
-        }
-      }
-      if (cGap) {
-        if (pace && pace.hasGap && pace.gapWidthPct > 0) {
-          setQuotaHiddenIfChanged(cGap, false);
-          setQuotaAttrIfChanged(cGap, 'data-pace-tier', String(pace.tier));
-          if (cGap.style) {
-            const lStr = `${pace.gapLeftPct.toFixed(2)}%`;
-            const wStr = `${pace.gapWidthPct.toFixed(2)}%`;
-            if (cGap.style.left !== lStr) cGap.style.left = lStr;
-            if (cGap.style.width !== wStr) cGap.style.width = wStr;
-          }
-        } else {
-          setQuotaHiddenIfChanged(cGap, true);
-        }
-      }
-      if (cTick) {
-        if (pace) {
-          setQuotaHiddenIfChanged(cTick, false);
-          const tStr = `${(pace.timeRemaining * 100).toFixed(2)}%`;
-          if (cTick.style && cTick.style.left !== tStr) cTick.style.left = tStr;
-        } else {
-          setQuotaHiddenIfChanged(cTick, true);
-        }
-      }
-      if (cVal) {
-        setQuotaTextIfChanged(cVal, frac == null ? t('quota.time.unknown') : (b.percentText || `${Math.round(frac * 100)}%`));
-      }
-      if (cTier) {
-        if (pace) {
-          setQuotaHiddenIfChanged(cTier, false);
-          setQuotaTextIfChanged(cTier, getQuotaPaceTierLabel(pace));
-        } else {
-          setQuotaHiddenIfChanged(cTier, true);
-          setQuotaTextIfChanged(cTier, '');
-        }
-      }
-      desiredRows.push(cRow);
-    }
-    reconcileQuotaChildOrder(compactBox, desiredRows);
   }
 
   let lastCsbWidthLayoutSig = '';
@@ -78252,37 +77676,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
   }
 
-  function syncQuotaAccountsSummaryCard(ovOverride = null) {
-    const ov = ovOverride || accountsUiState.overview || { accounts: [], autoSwitch: {}, autoSwitchStatus: { state: 'disabled' } };
-    const pillEl = el('quota-entry-autoswitch-pill');
-    const acctEl = el('quota-entry-active-account');
-    const ruleEl = el('quota-entry-rule-summary');
-    const refreshEntryBtn = el('btn-quota-entry-refresh-accts');
-    if (refreshEntryBtn) refreshEntryBtn.disabled = Boolean(accountsUiState.busy);
-    const accts = Array.isArray(ov.accounts) ? ov.accounts : [];
-    const activeAcc = accts.find(a => a?.isActive) || null;
-    const activeLabel = activeAcc?.email || ov.activeAccountEmail || '';
-    if (acctEl) {
-      acctEl.textContent = activeLabel
-        ? t('accounts.entryActiveLabel', { email: activeLabel, count: accts.length })
-        : t('accounts.entryNoActive', { count: accts.length });
-    }
-    const disp = resolveAutoSwitchDisplayState(ov);
-    if (pillEl) {
-      pillEl.textContent = disp.label;
-      pillEl.className = disp.pillClass;
-    }
-    if (ruleEl) {
-      const ruleCfg = disp.hasDraft
-        ? (accountsUiState.autoSwitchDraft?.values || ov.autoSwitch || {})
-        : (ov.autoSwitch || {});
-      const ruleSummary = buildAutoSwitchRuleSummary(ruleCfg, ov);
-      ruleEl.textContent = disp.hasDraft
-        ? t('accounts.entryRuleUnsaved')
-        : `${disp.label} · ${ruleSummary.shortText}`;
-    }
-  }
-
   function markAutoSwitchDraftEdited() {
     autoSwitchDraftDirty = true;
     accountsUiState.autoSwitchDraft.dirty = true;
@@ -80356,6 +79749,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       autoQuotaRefreshIntervalMin,
       perTurnQuotaStatsEnabled,
       directBackupAccountQuotaQueryEnabled,
+      geminiResetAnnouncementEnabled,
       fgIntervalMs: getAutoQuotaIntervalMs(false),
       bgIntervalMs: getAutoQuotaIntervalMs(true),
       gateState: rendererAutoQuotaGate.getState()
@@ -80696,6 +80090,12 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     openDetailedContextView: (opts = {}) => openDetailedContextView(opts),
     setSessionFourViewsEnabled: (enabled, opts = {}) => setSessionFourViewsEnabled(enabled, opts),
     getSessionFourViewsEnabled: () => sessionFourViewsEnabled,
+    setTimelineMagneticSnapEnabled: (enabled, opts = {}) => setTimelineMagneticSnapEnabled(enabled, opts),
+    getTimelineMagneticSnapEnabled: () => timelineMagneticSnapEnabled !== false,
+    setSecondClickToggleDismissEnabled: (enabled, opts = {}) => setSecondClickToggleDismissEnabled(enabled, opts),
+    getSecondClickToggleDismissEnabled: () => secondClickToggleDismissEnabled !== false,
+    setGeminiResetAnnouncementEnabled: (enabled, opts = {}) => setAutoQuotaSettingsUnified({ geminiResetAnnouncementEnabled: enabled === true }, opts),
+    getGeminiResetAnnouncementEnabled: () => geminiResetAnnouncementEnabled === true,
     switchSessionViewTab: (tab, opts = {}) => switchSessionViewTab(tab, opts),
     getSessionFourViewsState: () => getSessionFourViewsState(),
     getFullSessionPanelStateForTest: () => fullSessionPanelCtrl?.getState?.() || null,
@@ -81419,6 +80819,12 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     syncFocusedWorkspacePaneFromTargetForTest: (node) => syncFocusedWorkspacePaneFromTarget(node),
     syncMultiSessionWorkspacePanesForTest: (opts = { force: true }) => syncMultiSessionWorkspacePanes(opts),
     discoverVisibleSessionPanesForTest: () => discoverVisibleSessionPanes(),
+    getConvViewCacheStateForTest: () => ({
+      size: cachedConvViewEls.length,
+      max: MAX_CACHED_CONV_VIEW_ELS,
+      head: cachedConvViewEl,
+      items: cachedConvViewEls.slice()
+    }),
     isChatWorkspacePaneNotAuxForTest: (node) => isChatWorkspacePaneNotAux(node),
     tickForTest: () => tick(),
     setPlanStatusForTest: (planStatus) => {
@@ -81672,12 +81078,20 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     }),
     getSessionStatusPillStateForTest: () => ({
       enabled: Boolean(sessionStatusPillEnabled),
+      sidebarIconEnabled: Boolean(sidebarStatusIconEnabled),
+      displayMode,
+      displayModePresets: normalizeDisplayModePresets(displayModePresets),
+      modeFeatureEnabled: Boolean(isModeFeatureEnabled('sessionStatusPill')),
       langPref: normalizeSessionStatusPillLang(sessionStatusPillLang),
       mounted: Boolean(sessionStatusPillCtrl?.host?.isConnected),
       hostId: sessionStatusPillCtrl?.host?.id || null,
       state: sessionStatusPillCtrl?.getState?.() || null,
       storedMap: readSessionStatusMap()
     }),
+    setDisplayModeForTest: (mode, opts = {}) => setDisplayMode(mode, { persist: opts.persist === true, ...opts }),
+    setDisplayModePresetForTest: (targetMode, featureKey, enabled, opts = {}) => setDisplayModePreset(targetMode, featureKey, enabled, { persist: opts.persist === true, ...opts }),
+    applySessionStatusBatchForTest: (statusBySession, opts = {}) => applySessionStatusBatch(statusBySession, opts),
+    loadSettingsForTest: (opts = {}) => restoreSettingsFromHost(opts),
     setSessionStatusPillEnabledForTest: (enabled, opts = {}) => setSessionStatusPillEnabled(enabled, { persist: opts.persist === true }),
     setAutoSessionStatusEnabledForTest: (enabled, opts = {}) => setAutoSessionStatusEnabled(enabled, { persist: opts.persist === true }),
     setSessionStatusPillLangForTest: (lang, opts = {}) => setSessionStatusPillLang(lang, { persist: opts.persist === true }),

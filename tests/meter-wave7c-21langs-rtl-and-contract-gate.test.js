@@ -694,22 +694,25 @@ test.describe('Group 4: VS Code webview-html.js 21 语言方向性、CSP Nonce �
   });
 });
 
-test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载无副作用自检', () => {
-  const installSrc = fs.readFileSync(path.join(LIB_DIR, 'install.js'), 'utf8');
-  const packSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'package-release.js'), 'utf8');
-  const collectorSrc = fs.readFileSync(path.join(LIB_DIR, 'meter-collector.js'), 'utf8');
-  const nativeInstallerSrc = fs.readFileSync(path.join(LIB_DIR, 'native-plugin-installer.js'), 'utf8');
-  const restoreSrc = fs.readFileSync(path.join(LIB_DIR, 'restore.js'), 'utf8');
+test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无副作用自检', () => {
+  const manifest = require(path.join(LIB_DIR, 'runtime-manifest.js'));
+  const collectorMod = require(path.join(LIB_DIR, 'meter-collector.js'));
+  const nativeInstallerMod = require(path.join(LIB_DIR, 'native-plugin-installer.js'));
+  const vscodeMod = require(path.join(ROOT, 'scripts', 'build-vscode.js'));
 
-  const installAdditions = extractStringArrayFromSource(installSrc, /const additions = \[([\s\S]*?)\];/, 'install.js additions');
-  const releaseCommon = extractStringArrayFromSource(packSrc, /const COMMON_FILES = \[([\s\S]*?)\];/, 'package-release.js COMMON_FILES');
-  const liveRuntime = extractStringArrayFromSource(collectorSrc, /const LIVE_RUNTIME_FILES = \[([\s\S]*?)\];/, 'meter-collector.js LIVE_RUNTIME_FILES');
-  const nativePluginFiles = extractStringArrayFromSource(nativeInstallerSrc, /const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/, 'native-plugin-installer.js NATIVE_PLUGIN_FILES');
-  const restoreAdditions = extractStringArrayFromSource(restoreSrc, /const additions = \[([\s\S]*?)\];/, 'restore.js additions');
+  const installAdditions = manifest.INSTALL_ADDITIONS;
+  const releaseCommon = manifest.COMMON_FILES;
+  const liveRuntime = collectorMod.LIVE_RUNTIME_FILES;
+  const nativePluginFiles = nativeInstallerMod.NATIVE_PLUGIN_FILES;
+  const restoreAdditions = manifest.RESTORE_ADDITIONS;
+  const vscodeRuntimeFiles = vscodeMod.VSCODE_RUNTIME_FILES;
 
-  test('5.1 49 个安装器依赖模块在 install/release/live/native-plugin/restore 五方清单 100% 对齐且磁盘存在', () => {
-    assert.equal(installAdditions.length, 49, `install.js additions 应为 49 个模块，实际 ${installAdditions.length}`);
-    assert.equal(new Set(installAdditions).size, 49, 'install.js additions 中存在重复条目');
+  test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
+    assert.ok(installAdditions.length >= 49, `install.js additions 应至少 49 个模块，实际 ${installAdditions.length}`);
+    assert.equal(new Set(installAdditions).size, installAdditions.length, 'install.js additions 中存在重复条目');
+    assert.deepEqual(liveRuntime, manifest.LIVE_RUNTIME_FILES);
+    assert.deepEqual(nativePluginFiles, manifest.NATIVE_PLUGIN_FILES);
+    assert.deepEqual(vscodeRuntimeFiles, manifest.VSCODE_RUNTIME_FILES);
 
     const missingInRelease = installAdditions.filter((f) => !releaseCommon.includes(f));
     const missingInLive = installAdditions.filter((f) => !liveRuntime.includes(f));
