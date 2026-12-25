@@ -1,0 +1,613 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ledgerFilter = require('../lib/meter-ledger-filter');
+const storage = require('../lib/meter-storage');
+const ledgerExport = require('../lib/meter-ledger-export');
+const requestsTable = require('../src/renderer/requests-table');
+const reqSortDropdown = require('../src/renderer/req-sort-dropdown');
+
+function makeTempLedgerPath() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ledger-filter-test-'));
+  return {
+    dir,
+    ledgerPath: path.join(dir, 'token-ledger.json')
+  };
+}
+
+function makeMockElement(tagName, doc) {
+  const attrs = new Map();
+  const listeners = new Map();
+  const classSet = new Set();
+  const el = {
+    nodeType: 1,
+    tagName: String(tagName || 'div').toUpperCase(),
+    style: {},
+    children: [],
+    parentNode: null,
+    parentElement: null,
+    hidden: false,
+    disabled: false,
+    value: '',
+    placeholder: '',
+    title: '',
+    type: '',
+    tabIndex: 0,
+    scrollTop: 0,
+    clientHeight: 580,
+    _text: '',
+    get textContent() {
+      if (this.children.length === 0) return this._text;
+      return this.children.map((c) => c.textContent || '').join('');
+    },
+    set textContent(v) {
+      this._text = String(v == null ? '' : v);
+      this.children = [];
+    },
+    get className() {
+      return Array.from(classSet).join(' ');
+    },
+    set className(v) {
+      classSet.clear();
+      String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classSet.add(c));
+    },
+    classList: {
+      add: (...cls) => cls.forEach((c) => classSet.add(c)),
+      remove: (...cls) => cls.forEach((c) => classSet.delete(c)),
+      toggle: (c, force) => {
+        const has = classSet.has(c);
+        const next = force === undefined ? !has : Boolean(force);
+        if (next) classSet.add(c);
+        else classSet.delete(c);
+        return next;
+      },
+      contains: (c) => classSet.has(c)
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'class') this.className = String(v);
+    },
+    getAttribute(k) {
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    removeAttribute(k) {
+      attrs.delete(k);
+    },
+    appendChild(child) {
+      if (!child) return child;
+      child.parentNode = this;
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    },
+    replaceChildren(...nodes) {
+      this.children = [];
+      for (const n of nodes) this.appendChild(n);
+    },
+    remove() {
+      if (this.parentNode && Array.isArray(this.parentNode.children)) {
+        const idx = this.parentNode.children.indexOf(this);
+        if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      }
+      this.parentNode = null;
+      this.parentElement = null;
+    },
+    addEventListener(ev, fn) {
+      if (!listeners.has(ev)) listeners.set(ev, new Set());
+      listeners.get(ev).add(fn);
+    },
+    removeEventListener(ev, fn) {
+      listeners.get(ev)?.delete(fn);
+    },
+    dispatchEvent(evObj) {
+      const type = typeof evObj === 'string' ? evObj : evObj.type;
+      const evt =
+        typeof evObj === 'string'
+          ? {
+              type,
+              target: this,
+              currentTarget: this,
+              preventDefault() {},
+              stopPropagation() {},
+              stopImmediatePropagation() {}
+            }
+          : {
+              target: this,
+              currentTarget: this,
+              preventDefault() {},
+              stopPropagation() {},
+              stopImmediatePropagation() {},
+              ...evObj
+            };
+      const set = listeners.get(type);
+      if (set) {
+        for (const fn of Array.from(set)) fn(evt);
+      }
+      return true;
+    },
+    click() {
+      if (this.disabled) return;
+      this.dispatchEvent('click');
+    },
+    focus() {
+      doc.activeElement = this;
+    },
+    getBoundingClientRect() {
+      return { width: 1200, height: 600, top: 0, left: 0, right: 1200, bottom: 600 };
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode || cur.host || null;
+      }
+      return false;
+    },
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const matchSingle = (node, s) => {
+        const attrMatch = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+        if (attrMatch) {
+          const val = node.getAttribute(attrMatch[1]);
+          return attrMatch[2] === undefined ? val !== null : val === attrMatch[2];
+        }
+        if (s.startsWith('.')) return node.classList.contains(s.slice(1));
+        return node.tagName === s.toUpperCase();
+      };
+      const walk = (node) => {
+        for (const c of node.children || []) {
+          if (matchSingle(c, sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    }
+  };
+  el.attachShadow = () => {
+    const sh = makeMockElement('shadow-root', doc);
+    sh.host = el;
+    el.shadowRoot = sh;
+    return sh;
+  };
+  return el;
+}
+
+function makeMockDocument() {
+  const docListeners = new Map();
+  const doc = {
+    activeElement: null,
+    body: null,
+    createElement(tag) {
+      return makeMockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return makeMockElement(tag, doc);
+    },
+    createDocumentFragment() {
+      return makeMockElement('fragment', doc);
+    },
+    addEventListener(ev, fn) {
+      if (!docListeners.has(ev)) docListeners.set(ev, new Set());
+      docListeners.get(ev).add(fn);
+    },
+    removeEventListener(ev, fn) {
+      docListeners.get(ev)?.delete(fn);
+    }
+  };
+  doc.body = makeMockElement('body', doc);
+  return doc;
+}
+
+test('meter-ledger-filter: normalizes, allowlists, and evaluates all filter facets', () => {
+  const picked = ledgerFilter.pickLedgerQueryRequest({
+    query: '  timeout  ',
+    models: ['claude-sonnet-4', 'gpt-4o'],
+    startMs: 1700000000000,
+    endMs: 1700009999999,
+    minCostUsd: '0.05',
+    maxCostUsd: 2.5,
+    minDurationMs: 1500,
+    maxDurationMs: 30000,
+    minTokens: 500,
+    maxTokens: 100000,
+    maxCacheHitPct: 40,
+    status: 'error',
+    source: 'ide',
+    accountScopeKey: 'acct-1',
+    sortBy: 'cost_desc',
+    offset: 50,
+    limit: 25,
+    ledgerPath: '/etc/passwd',
+    outputPath: '/tmp/evil.csv'
+  });
+
+  assert.equal(picked.query, 'timeout');
+  assert.deepEqual(picked.models, ['claude-sonnet-4', 'gpt-4o']);
+  assert.equal(picked.minCostUsd, 0.05);
+  assert.equal(picked.minDurationMs, 1500);
+  assert.equal(picked.maxCacheHitPct, 40);
+  assert.equal(picked.status, 'error');
+  assert.equal(picked.source, 'ide');
+  assert.equal(picked.offset, 50);
+  assert.equal(picked.limit, 25);
+  assert.equal('ledgerPath' in picked, false);
+  assert.equal('outputPath' in picked, false);
+  assert.equal(ledgerFilter.hasActiveLedgerFacets(picked), true);
+
+  const matchingRec = {
+    callId: 'call-err-1',
+    cascadeId: 'cas-alpha',
+    sessionTitle: 'Fix payment retry',
+    modelExactId: 'claude-sonnet-4',
+    timestamp: 1700005000000,
+    inputTokens: 800,
+    cacheReadTokens: 200,
+    outputTokens: 300,
+    costUSD: 0.12,
+    durationSec: 3.2,
+    status: 'error',
+    error: 'Upstream timeout 504',
+    source: 'ide',
+    accountScopeKey: 'acct-1'
+  };
+  assert.equal(ledgerFilter.matchesLedgerFilter(matchingRec, picked), true);
+
+  // Fails cache hit ceiling (cache = 900 / 1000 = 90% > 40%)
+  const highCacheRec = { ...matchingRec, inputTokens: 100, cacheReadTokens: 900 };
+  assert.equal(ledgerFilter.matchesLedgerFilter(highCacheRec, picked), false);
+
+  // Fails cost floor
+  const cheapRec = { ...matchingRec, costUSD: 0.01 };
+  assert.equal(ledgerFilter.matchesLedgerFilter(cheapRec, picked), false);
+
+  // Fails query
+  const otherErrRec = { ...matchingRec, error: 'Rate limit 429' };
+  assert.equal(ledgerFilter.matchesLedgerFilter(otherErrRec, picked), false);
+});
+
+test('SQLite querySqliteLedgerPageSync: idx_calls_model, >300 rows, hot+cold dedup, pagination & full-match summary parity', async () => {
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 5, 1, 10, 0, 0);
+    const coldCalls = [];
+    for (let i = 0; i < 200; i++) {
+      const isClaude = i % 2 === 0;
+      coldCalls.push({
+        callId: `cold-${String(i).padStart(4, '0')}`,
+        cascadeId: `cas-${i % 10}`,
+        sessionTitle: isClaude ? `Refactor billing #${i}` : `Docs cleanup #${i}`,
+        modelExactId: isClaude ? 'claude-sonnet-4' : 'gemini-2.5-pro',
+        timestamp: baseTs + i * 1000,
+        inputTokens: 1000,
+        cacheReadTokens: isClaude ? 200 : 8000,
+        outputTokens: 200,
+        costUSD: isClaude ? 0.15 : 0.01,
+        durationSec: isClaude ? 4.5 : 0.8,
+        status: i % 10 === 0 ? 'error' : 'completed',
+        error: i % 10 === 0 ? 'timeout while streaming' : '',
+        source: 'desktop',
+        accountScopeKey: 'acct-main',
+        accountEmail: 'alice@example.com'
+      });
+    }
+    const hotCalls = [];
+    // Include 20 overlapping callIds from coldCalls to verify deduplication
+    for (let i = 180; i < 360; i++) {
+      const isClaude = i % 2 === 0;
+      const callId =
+        i < 200 ? `cold-${String(i).padStart(4, '0')}` : `hot-${String(i).padStart(4, '0')}`;
+      hotCalls.push({
+        callId,
+        cascadeId: `cas-${i % 10}`,
+        sessionTitle: isClaude ? `Refactor billing #${i}` : `Docs cleanup #${i}`,
+        modelExactId: isClaude ? 'claude-sonnet-4' : 'gemini-2.5-pro',
+        timestamp: baseTs + i * 1000,
+        inputTokens: 1000,
+        cacheReadTokens: isClaude ? 200 : 8000,
+        outputTokens: 200,
+        costUSD: isClaude ? 0.15 : 0.01,
+        durationSec: isClaude ? 4.5 : 0.8,
+        status: i % 10 === 0 ? 'error' : 'completed',
+        error: i % 10 === 0 ? 'timeout while streaming' : '',
+        source: 'desktop',
+        accountScopeKey: 'acct-main',
+        accountEmail: 'alice@example.com'
+      });
+    }
+
+    const coldSeedPath = path.join(dir, 'cold-seed.json');
+    const coldSeedRes = storage.upsertSqliteLedgerCallsSync(coldSeedPath, {
+      version: '1.0.0',
+      updatedAt: new Date().toISOString(),
+      upserts: coldCalls.map((c) => ({ key: c.callId, value: c }))
+    });
+    assert.equal(coldSeedRes.ok, true);
+    const coldDbPath = storage.getPricingLedgerColdArchivePath(ledgerPath);
+    fs.renameSync(storage.getPricingLedgerSqlitePath(coldSeedPath), coldDbPath);
+
+    const hotSeedRes = storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date().toISOString(),
+      upserts: hotCalls.map((c) => ({ key: c.callId, value: c }))
+    });
+    assert.equal(hotSeedRes.ok, true);
+    const hotDbPath = storage.getPricingLedgerSqlitePath(ledgerPath);
+
+    // Verify idx_calls_model index exists
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(hotDbPath, { readOnly: true });
+    try {
+      const idxRow = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_calls_model'")
+        .get();
+      assert.equal(idxRow?.name, 'idx_calls_model');
+    } finally {
+      db.close();
+    }
+
+    // Total unique rows = 360 (180 claude, 180 gemini)
+    const unfiltered = storage.querySqliteLedgerPageSync(ledgerPath, { offset: 0, limit: 10 });
+    assert.equal(unfiltered.ok, true);
+    assert.equal(unfiltered.totalCount, 360);
+    assert.ok(unfiltered.availableModels.includes('claude-sonnet-4'));
+    assert.ok(unfiltered.availableModels.includes('gemini-2.5-pro'));
+
+    const t0 = Date.now();
+    const page1 = storage.querySqliteLedgerPageSync(ledgerPath, {
+      models: ['claude-sonnet-4'],
+      minCostUsd: 0.1,
+      maxCacheHitPct: 30,
+      sortBy: 'time_desc',
+      offset: 0,
+      limit: 50
+    });
+    const elapsedMs = Date.now() - t0;
+
+    assert.equal(page1.ok, true);
+    assert.equal(page1.totalCount, 180);
+    assert.equal(page1.records.length, 50);
+    assert.equal(page1.hasMore, true);
+    assert.equal(page1.offset, 0);
+    assert.ok(elapsedMs < 250, `Expected SQLite query <250ms, got ${elapsedMs}ms`);
+    assert.ok(page1.availableModels.includes('claude-sonnet-4'));
+
+    const page2 = storage.querySqliteLedgerPageSync(ledgerPath, {
+      models: ['claude-sonnet-4'],
+      minCostUsd: 0.1,
+      maxCacheHitPct: 30,
+      sortBy: 'time_desc',
+      offset: 50,
+      limit: 50
+    });
+    assert.equal(page2.ok, true);
+    assert.equal(page2.totalCount, 180);
+    assert.equal(page2.records.length, 50);
+    assert.equal(page2.hasMore, true);
+    assert.notEqual(page1.records[0].callId, page2.records[0].callId);
+
+    // Full-match summary must be identical across pages and computed over all 180 matched rows
+    assert.equal(page1.summary.count, 180);
+    assert.equal(page2.summary.count, 180);
+    assert.equal(page1.summary.totalTokens, page2.summary.totalTokens);
+    assert.ok(Math.abs(page1.summary.totalCostUsd - 180 * 0.15) < 1e-6);
+
+    // Export parity: CSV & JSON export with the same filter must match exact row count + preserve security invariants
+    const formulaCall = {
+      callId: 'hot-formula-1',
+      cascadeId: 'cas-formula',
+      sessionTitle: '=SUM(A1:A5)',
+      modelExactId: 'claude-sonnet-4',
+      timestamp: baseTs + 999999,
+      inputTokens: 1000,
+      cacheReadTokens: 100,
+      outputTokens: 200,
+      costUSD: 0.25,
+      durationSec: 5.0,
+      status: 'error',
+      error: '+cmd|calc',
+      source: 'desktop',
+      accountScopeKey: 'acct-main',
+      accountEmail: 'alice@example.com'
+    };
+    const fRes = storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date().toISOString(),
+      upserts: [{ key: formulaCall.callId, value: formulaCall }]
+    });
+    assert.equal(fRes.ok, true);
+
+    const filterPayload = {
+      models: ['claude-sonnet-4'],
+      minCostUsd: 0.1,
+      maxCacheHitPct: 30,
+      status: 'error',
+      sortBy: 'time_desc'
+    };
+    const queriedErrs = storage.querySqliteLedgerPageSync(ledgerPath, {
+      ...filterPayload,
+      offset: 0,
+      limit: 200
+    });
+    const csvExport = await ledgerExport.exportLedgerContentAsync(
+      { ...filterPayload, format: 'csv' },
+      { ledgerJsonPath: ledgerPath }
+    );
+    const jsonExport = await ledgerExport.exportLedgerContentAsync(
+      { ...filterPayload, format: 'json' },
+      { ledgerJsonPath: ledgerPath }
+    );
+
+    assert.equal(csvExport.ok, true);
+    assert.equal(jsonExport.ok, true);
+    assert.equal(csvExport.count, queriedErrs.totalCount);
+    assert.equal(jsonExport.count, queriedErrs.totalCount);
+
+    // CSV formula neutralization & account masking
+    assert.match(csvExport.content, /'=SUM\(A1:A5\)/);
+    assert.match(csvExport.content, /acc\*\*\*ain/);
+    assert.doesNotMatch(csvExport.content, /alice@example\.com/);
+
+    // JSON active filter metadata & account masking
+    const parsedJson = JSON.parse(jsonExport.content);
+    assert.equal(parsedJson.count, queriedErrs.totalCount);
+    assert.deepEqual(parsedJson.filters.models, ['claude-sonnet-4']);
+    assert.equal(parsedJson.filters.minCostUsd, 0.1);
+    assert.equal(parsedJson.filters.maxCacheHitPct, 30);
+    assert.equal(parsedJson.filters.status, 'error');
+    assert.doesNotMatch(jsonExport.content, /alice@example\.com/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('requests-table UI: 200ms debounce, stale-request cancellation, chips, Clear All, SQLite pagination, export forwarding & fallback', async () => {
+  const doc = makeMockDocument();
+  const win = {
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id)
+  };
+  const hostBox = doc.createElement('div');
+  doc.body.appendChild(hostBox);
+
+  const resolvers = [];
+  const queryCalls = [];
+  const exportCalls = [];
+
+  const samplePage1 = [
+    {
+      callId: 'c-1',
+      cascadeId: 's-1',
+      modelExactId: 'claude-sonnet-4',
+      timestamp: Date.UTC(2026, 5, 2, 12, 0, 0),
+      inputTokens: 1000,
+      cacheReadTokens: 100,
+      outputTokens: 200,
+      costUSD: 0.2,
+      durationSec: 3.0,
+      status: 'completed',
+      source: 'desktop'
+    },
+    {
+      callId: 'c-2',
+      cascadeId: 's-2',
+      modelExactId: 'claude-sonnet-4',
+      timestamp: Date.UTC(2026, 5, 2, 11, 59, 0),
+      inputTokens: 1000,
+      cacheReadTokens: 100,
+      outputTokens: 200,
+      costUSD: 0.3,
+      durationSec: 4.0,
+      status: 'error',
+      error: 'timeout',
+      source: 'desktop'
+    }
+  ];
+
+  const tbl = requestsTable.createRequestsTable(hostBox, {
+    document: doc,
+    window: win,
+    lang: 'en',
+    sortDropdownMod: reqSortDropdown,
+    ledgerFilterMod: ledgerFilter,
+    initialWidth: 1200,
+    queryOnMount: false,
+    initialRecords: samplePage1,
+    onQueryLedger: (payload) => {
+      queryCalls.push(payload);
+      return new Promise((resolve) => {
+        resolvers.push(resolve);
+      });
+    },
+    onExport: async (opts) => {
+      exportCalls.push(opts);
+      return { ok: true, rowCount: 5 };
+    }
+  });
+
+  // Trigger two overlapping queries to verify stale-request cancellation
+  tbl.setFilters(
+    { query: 'first', models: ['claude-sonnet-4'], minCostUsd: 0.1 },
+    { immediate: true }
+  );
+  tbl.setFilters(
+    { query: 'second', models: ['claude-sonnet-4'], minCostUsd: 0.1 },
+    { immediate: true }
+  );
+  assert.equal(queryCalls.length, 2);
+
+  // Resolve the SECOND (latest) query first, then the FIRST (stale) query
+  resolvers[1]({
+    ok: true,
+    records: [samplePage1[1]],
+    totalCount: 5,
+    offset: 0,
+    limit: 2,
+    hasMore: true,
+    availableModels: ['claude-sonnet-4', 'gpt-4o'],
+    summary: {
+      count: 5,
+      totalTokens: 6500,
+      totalInputAll: 5500,
+      totalCacheReadAll: 500,
+      avgCacheHitPct: 9.1,
+      totalCostUsd: 1.5,
+      totalCacheSavedUsd: 0.05
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  resolvers[0]({
+    ok: true,
+    records: [samplePage1[0]],
+    totalCount: 99,
+    offset: 0,
+    limit: 2,
+    hasMore: true,
+    summary: { count: 99, totalTokens: 99999, totalCostUsd: 99 }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  // Stale response must be ignored: totalFilteredCount stays 5, not 99!
+  assert.equal(tbl.getState().totalFilteredCount, 5);
+  const pagerText = tbl.shadow.querySelector('[data-rt-pager="true"]').textContent;
+  assert.match(pagerText, /1–1 of 5/);
+
+  // Active filter chips should render and be removable
+  const chips = tbl.shadow.querySelectorAll('.rt-filter-chip');
+  assert.ok(chips.length >= 3);
+
+  // Export forwards all active filter fields
+  await tbl.triggerExport('json');
+  assert.equal(exportCalls.length, 1);
+  assert.equal(exportCalls[0].query, 'second');
+  assert.deepEqual(exportCalls[0].models, ['claude-sonnet-4']);
+  assert.equal(exportCalls[0].minCostUsd, 0.1);
+  assert.equal(exportCalls[0].format, 'json');
+
+  // Pagination Next advances offset
+  const nextBtn = tbl.shadow.querySelector('[data-rt-page="next"]');
+  nextBtn.click();
+  assert.equal(queryCalls.length, 3);
+  assert.equal(queryCalls[2].offset, 2);
+
+  // Clear All resets all facets
+  tbl.clearFilters();
+  assert.equal(tbl.getActiveFilters().query || '', '');
+  assert.deepEqual(tbl.getActiveFilters().models || [], []);
+  assert.equal(tbl.getActiveFilters().minCostUsd ?? null, null);
+
+  tbl.destroy();
+});

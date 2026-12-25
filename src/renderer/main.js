@@ -26259,6 +26259,271 @@
   let reqLogLastRenderedSig = '';
   let lastRequestsLiveSyncAt = 0;
 
+  const reqLogFilterState = {
+    query: '',
+    models: [],
+    datePreset: 'all',
+    minCostUsd: null,
+    minDurationMs: null,
+    maxCacheHitPct: null,
+    filtersExpanded: false,
+    pageOffset: 0,
+    pageSize: 50
+  };
+  const reqLogRemoteState = {
+    active: false,
+    loading: false,
+    records: [],
+    totalCount: 0,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: null,
+    availableModels: []
+  };
+  let reqLogQuerySeq = 0;
+  let reqLogDebounceTimer = null;
+  const reqLogKnownModels = new Set();
+
+  function getReqLogEffectiveFilter() {
+    const lf = typeof globalThis !== 'undefined' ? globalThis.__AGLedgerFilter : null;
+    const bounds = lf && typeof lf.resolveDatePresetBounds === 'function'
+      ? lf.resolveDatePresetBounds(reqLogFilterState.datePreset)
+      : { startMs: null, endMs: null };
+    return {
+      query: String(reqLogFilterState.query || '').trim(),
+      models: reqLogFilterState.models.slice(),
+      startMs: bounds.startMs,
+      endMs: bounds.endMs,
+      minCostUsd: reqLogFilterState.minCostUsd,
+      minDurationMs: reqLogFilterState.minDurationMs,
+      maxCacheHitPct: reqLogFilterState.maxCacheHitPct,
+      status: reqLogStatusFilter || 'all',
+      source: activeTokenSource || 'all',
+      accountScopeKey: activeTokenAccountFilter || 'all',
+      sortBy: reqLogSortBy || 'time_desc',
+      offset: reqLogFilterState.pageOffset,
+      limit: reqLogFilterState.pageSize
+    };
+  }
+
+  function countReqLogActiveFacets() {
+    let n = 0;
+    if (String(reqLogFilterState.query || '').trim()) n += 1;
+    if (reqLogFilterState.models.length > 0) n += 1;
+    if (reqLogFilterState.datePreset && reqLogFilterState.datePreset !== 'all') n += 1;
+    if (reqLogFilterState.minCostUsd != null) n += 1;
+    if (reqLogFilterState.minDurationMs != null) n += 1;
+    if (reqLogFilterState.maxCacheHitPct != null) n += 1;
+    return n;
+  }
+
+  function syncReqLogModelOptions(rawRecords = []) {
+    const lf = typeof globalThis !== 'undefined' ? globalThis.__AGLedgerFilter : null;
+    for (const m of reqLogRemoteState.availableModels || []) {
+      const s = String(m || '').trim();
+      if (s) reqLogKnownModels.add(s);
+    }
+    for (const rec of rawRecords || []) {
+      const id = lf?.resolvePrimaryModelId
+        ? lf.resolvePrimaryModelId(rec)
+        : String(rec?.modelKey || rec?.modelExactId || rec?.model || '').trim();
+      if (id) reqLogKnownModels.add(id);
+    }
+    for (const m of reqLogFilterState.models) {
+      if (m) reqLogKnownModels.add(m);
+    }
+    const sel = el('req-live-filter-model');
+    if (!sel) return;
+    const sorted = Array.from(reqLogKnownModels).sort((a, b) => a.localeCompare(b));
+    const desiredSig = sorted.join('\x1f');
+    if (sel.getAttribute?.('data-models-sig') !== desiredSig) {
+      sel.setAttribute?.('data-models-sig', desiredSig);
+      sel.replaceChildren();
+      const allOpt = document.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = t('reqTable.filterModelAll');
+      sel.appendChild(allOpt);
+      for (const m of sorted) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      }
+    }
+    sel.value = reqLogFilterState.models[0] || '';
+  }
+
+  function renderReqLogFilterChips() {
+    const chipsEl = el('req-live-filter-chips');
+    const clearBtn = el('btn-req-live-clear-filters');
+    const badgeEl = el('req-live-filter-badge');
+    const toggleBtn = el('btn-req-live-filters');
+    const filterBarEl = el('req-live-filter-bar');
+    const count = countReqLogActiveFacets();
+
+    if (badgeEl) {
+      badgeEl.textContent = String(count);
+      badgeEl.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+    if (toggleBtn) {
+      toggleBtn.classList?.toggle?.('is-active', reqLogFilterState.filtersExpanded || count > 0);
+      toggleBtn.setAttribute?.('aria-expanded', reqLogFilterState.filtersExpanded ? 'true' : 'false');
+    }
+    if (filterBarEl) {
+      filterBarEl.style.display = reqLogFilterState.filtersExpanded ? 'flex' : 'none';
+    }
+    if (clearBtn) {
+      clearBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+    if (!chipsEl) return;
+
+    const chips = [];
+    const q = String(reqLogFilterState.query || '').trim();
+    if (q) chips.push({ key: 'query', label: t('reqTable.chipQuery', { v: q }) });
+    if (reqLogFilterState.models.length > 0) chips.push({ key: 'models', label: t('reqTable.chipModel', { v: reqLogFilterState.models.join(', ') }) });
+    if (reqLogFilterState.datePreset && reqLogFilterState.datePreset !== 'all') {
+      const dateKey = reqLogFilterState.datePreset === 'today' ? 'reqTable.filterDateToday'
+        : (reqLogFilterState.datePreset === '7d' ? 'reqTable.filterDate7d' : 'reqTable.filterDate30d');
+      chips.push({ key: 'date', label: t('reqTable.chipDate', { v: t(dateKey) }) });
+    }
+    if (reqLogFilterState.minCostUsd != null) chips.push({ key: 'minCost', label: t('reqTable.chipCost', { v: reqLogFilterState.minCostUsd }) });
+    if (reqLogFilterState.minDurationMs != null) chips.push({ key: 'minDur', label: t('reqTable.chipDur', { v: Number((reqLogFilterState.minDurationMs / 1000).toFixed(2)) }) });
+    if (reqLogFilterState.maxCacheHitPct != null) chips.push({ key: 'maxCache', label: t('reqTable.chipCache', { v: reqLogFilterState.maxCacheHitPct }) });
+
+    chipsEl.replaceChildren();
+    if (!chips.length) {
+      chipsEl.style.display = 'none';
+      return;
+    }
+    chipsEl.style.display = 'flex';
+    for (const c of chips) {
+      const chip = document.createElement('span');
+      chip.className = 'req-live-chip';
+      chip.setAttribute('data-req-live-chip', c.key);
+      const lbl = document.createElement('span');
+      lbl.textContent = c.label;
+      const xBtn = document.createElement('button');
+      xBtn.type = 'button';
+      xBtn.className = 'req-live-chip-x';
+      xBtn.textContent = '×';
+      xBtn.setAttribute('aria-label', c.label);
+      xBtn.addEventListener('click', () => {
+        if (c.key === 'query') {
+          reqLogFilterState.query = '';
+          const inp = el('req-live-search');
+          if (inp) inp.value = '';
+        } else if (c.key === 'models') {
+          reqLogFilterState.models = [];
+          const sel = el('req-live-filter-model');
+          if (sel) sel.value = '';
+        } else if (c.key === 'date') {
+          reqLogFilterState.datePreset = 'all';
+          const sel = el('req-live-filter-date');
+          if (sel) sel.value = 'all';
+        } else if (c.key === 'minCost') {
+          reqLogFilterState.minCostUsd = null;
+          const inp = el('req-live-filter-min-cost');
+          if (inp) inp.value = '';
+        } else if (c.key === 'minDur') {
+          reqLogFilterState.minDurationMs = null;
+          const inp = el('req-live-filter-min-dur');
+          if (inp) inp.value = '';
+        } else if (c.key === 'maxCache') {
+          reqLogFilterState.maxCacheHitPct = null;
+          const inp = el('req-live-filter-max-cache');
+          if (inp) inp.value = '';
+        }
+        reqLogFilterState.pageOffset = 0;
+        reqLogPageLimit = 50;
+        applyReqLogFiltersNow();
+      });
+      chip.appendChild(lbl);
+      chip.appendChild(xBtn);
+      chipsEl.appendChild(chip);
+    }
+  }
+
+  function clearReqLogFilters() {
+    if (reqLogDebounceTimer) {
+      clearTimeout(reqLogDebounceTimer);
+      reqLogDebounceTimer = null;
+    }
+    reqLogFilterState.query = '';
+    reqLogFilterState.models = [];
+    reqLogFilterState.datePreset = 'all';
+    reqLogFilterState.minCostUsd = null;
+    reqLogFilterState.minDurationMs = null;
+    reqLogFilterState.maxCacheHitPct = null;
+    reqLogFilterState.pageOffset = 0;
+    reqLogPageLimit = 50;
+    const sInp = el('req-live-search'); if (sInp) sInp.value = '';
+    const mSel = el('req-live-filter-model'); if (mSel) mSel.value = '';
+    const dSel = el('req-live-filter-date'); if (dSel) dSel.value = 'all';
+    const cInp = el('req-live-filter-min-cost'); if (cInp) cInp.value = '';
+    const durInp = el('req-live-filter-min-dur'); if (durInp) durInp.value = '';
+    const cacheInp = el('req-live-filter-max-cache'); if (cacheInp) cacheInp.value = '';
+    applyReqLogFiltersNow();
+  }
+
+  async function runReqLogRemoteQuery() {
+    const mySeq = ++reqLogQuerySeq;
+    reqLogRemoteState.loading = true;
+    try {
+      const res = await invokeLedgerQueryBridge(getReqLogEffectiveFilter());
+      if (mySeq !== reqLogQuerySeq) return false;
+      reqLogRemoteState.loading = false;
+      if (res && res.ok && Array.isArray(res.records)) {
+        reqLogRemoteState.active = true;
+        reqLogRemoteState.records = res.records;
+        reqLogRemoteState.totalCount = Math.max(0, Number(res.totalCount) || 0);
+        reqLogRemoteState.offset = Math.max(0, Number(res.offset) || 0);
+        reqLogRemoteState.limit = Math.max(1, Number(res.limit) || reqLogFilterState.pageSize);
+        reqLogRemoteState.hasMore = Boolean(res.hasMore);
+        reqLogRemoteState.summary = res.summary || null;
+        reqLogRemoteState.availableModels = Array.isArray(res.availableModels) ? res.availableModels : [];
+        renderRequestsLiveView({ force: true });
+        return true;
+      }
+      reqLogRemoteState.active = false;
+      renderRequestsLiveView({ force: true });
+      return false;
+    } catch {
+      if (mySeq !== reqLogQuerySeq) return false;
+      reqLogRemoteState.loading = false;
+      reqLogRemoteState.active = false;
+      renderRequestsLiveView({ force: true });
+      return false;
+    }
+  }
+
+  function applyReqLogFiltersNow() {
+    if (reqLogDebounceTimer) {
+      clearTimeout(reqLogDebounceTimer);
+      reqLogDebounceTimer = null;
+    }
+    renderReqLogFilterChips();
+    const canRemote = typeof window?.contextMeterAPI?.queryLedger === 'function'
+      || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/query-ledger'));
+    if (canRemote) {
+      void runReqLogRemoteQuery();
+    } else {
+      reqLogRemoteState.active = false;
+      renderRequestsLiveView({ force: true });
+    }
+  }
+
+  function scheduleReqLogFilterApply() {
+    renderReqLogFilterChips();
+    if (reqLogDebounceTimer) clearTimeout(reqLogDebounceTimer);
+    reqLogDebounceTimer = setTimeout(() => {
+      reqLogDebounceTimer = null;
+      reqLogFilterState.pageOffset = 0;
+      reqLogPageLimit = 50;
+      applyReqLogFiltersNow();
+    }, 200);
+  }
+
   const AG_METER_AGENT_SVG_DATA_URI = '__AG_ANTIGRAVITY_COLOR_SVG_DATA_URI__';
 
   function createAntigravityAgentIcon() {
@@ -26844,15 +27109,25 @@
       return true;
     });
 
+    const lf = typeof globalThis !== 'undefined' ? globalThis.__AGLedgerFilter : null;
+    const effectiveFilter = getReqLogEffectiveFilter();
+    const normalizedFilter = lf?.normalizeLedgerFilter ? lf.normalizeLedgerFilter(effectiveFilter) : null;
+    const hasExtraFacets = countReqLogActiveFacets() > 0;
     const filtered = filteredByScope.filter((rec) => {
-      if (reqLogStatusFilter === 'all') return true;
-      const st = resolveReqStatusInfo(rec);
-      if (reqLogStatusFilter === 'success') return !st.isError;
-      if (reqLogStatusFilter === 'error') return st.isError;
+      if (reqLogStatusFilter !== 'all') {
+        const st = resolveReqStatusInfo(rec);
+        if (reqLogStatusFilter === 'success' && st.isError) return false;
+        if (reqLogStatusFilter === 'error' && !st.isError) return false;
+      }
+      if (hasExtraFacets && normalizedFilter && lf?.matchesLedgerFilter) {
+        return lf.matchesLedgerFilter(rec, normalizedFilter, {
+          resolveSessionTitle: (r) => resolveSessionTitleByCascadeId(r?.cascadeId)
+        });
+      }
       return true;
     });
 
-    return { totalInScope: filteredByScope.length, rows: filtered };
+    return { totalInScope: filteredByScope.length, rows: filtered, rawList };
   }
 
   function mountPlanEditorPortal(containerEl, opts = {}) {
@@ -26996,6 +27271,9 @@
         const res = await triggerSyncPricingCatalog({ force: true });
         return res || { ok: false, error: 'sync_failed' };
       },
+      onQueryLedger: async (queryOpts) => {
+        return await invokeLedgerQueryBridge(queryOpts || {});
+      },
       onExport: async (exportOpts) => {
         return await invokeLedgerExportBridge({
           mode: 'ledger',
@@ -27003,7 +27281,18 @@
           status: exportOpts?.status || 'all',
           source: exportOpts?.source || 'all',
           accountScopeKey: exportOpts?.accountScopeKey || 'all',
-          sortBy: exportOpts?.sortBy || 'time_desc'
+          sortBy: exportOpts?.sortBy || 'time_desc',
+          query: exportOpts?.query || '',
+          models: Array.isArray(exportOpts?.models) ? exportOpts.models : [],
+          startMs: exportOpts?.startMs ?? null,
+          endMs: exportOpts?.endMs ?? null,
+          minCostUsd: exportOpts?.minCostUsd ?? null,
+          maxCostUsd: exportOpts?.maxCostUsd ?? null,
+          minDurationMs: exportOpts?.minDurationMs ?? null,
+          maxDurationMs: exportOpts?.maxDurationMs ?? null,
+          minTokens: exportOpts?.minTokens ?? null,
+          maxTokens: exportOpts?.maxTokens ?? null,
+          maxCacheHitPct: exportOpts?.maxCacheHitPct ?? null
         });
       }
     });
@@ -27058,17 +27347,25 @@
     });
 
     const merged = collectMergedRequestLogs();
-    const totalInScope = merged.totalInScope;
-    const rows = Number.isFinite(Number(maxRows)) && Number(maxRows) > 0 ? merged.rows.slice(0, Number(maxRows)) : merged.rows;
+    if (!lookup) {
+      syncReqLogModelOptions(merged.rawList || []);
+      renderReqLogFilterChips();
+    }
+    const useRemote = !lookup && reqLogRemoteState.active;
+    const totalInScope = useRemote ? reqLogRemoteState.totalCount : merged.totalInScope;
+    const rows = useRemote
+      ? reqLogRemoteState.records
+      : (Number.isFinite(Number(maxRows)) && Number(maxRows) > 0 ? merged.rows.slice(0, Number(maxRows)) : merged.rows);
+    const totalMatchedCount = useRemote ? reqLogRemoteState.totalCount : rows.length;
     if (!lookup) {
       const oReqVal = el('overflow-requests-val');
-      if (oReqVal) oReqVal.textContent = rows.length > 0 ? String(rows.length) : '--';
+      if (oReqVal) oReqVal.textContent = totalMatchedCount > 0 ? String(totalMatchedCount) : '--';
     }
     const todayStr = formatReqLocalYmd(new Date());
     const todayCount = rows.reduce((acc, r) => acc + ((r.date === todayStr || formatReqTimeParts(r).dateKey === todayStr) ? 1 : 0), 0);
     const limit = Math.max(20, Number(reqLogPageLimit) || 50);
-    const visible = rows.slice(0, limit);
-    const remaining = Math.max(0, rows.length - visible.length);
+    const visible = useRemote ? rows : rows.slice(0, limit);
+    const remaining = useRemote ? 0 : Math.max(0, rows.length - visible.length);
 
     const pricingCat = typeof getDynamicPricingCatalog === 'function' ? getDynamicPricingCatalog() : null;
     const sig = [
@@ -27077,7 +27374,13 @@
       activeTokenAccountFilter,
       reqLogStatusFilter,
       reqLogSortBy,
-      limit,
+      reqLogFilterState.query,
+      reqLogFilterState.models.join(','),
+      reqLogFilterState.datePreset,
+      reqLogFilterState.minCostUsd ?? '',
+      reqLogFilterState.minDurationMs ?? '',
+      reqLogFilterState.maxCacheHitPct ?? '',
+      useRemote ? `r:${reqLogRemoteState.offset}:${reqLogRemoteState.totalCount}` : `l:${limit}`,
       totalInScope,
       rows.length,
       todayCount,
@@ -27096,9 +27399,27 @@
     }
 
     if (summaryEl) {
-      summaryEl.textContent = reqLogStatusFilter === 'all'
-        ? t('reqLog.summary', { total: rows.length, today: todayCount })
-        : t('reqLog.summaryFiltered', { shown: rows.length, total: totalInScope });
+      const hasFacets = countReqLogActiveFacets() > 0;
+      summaryEl.textContent = (reqLogStatusFilter === 'all' && !hasFacets)
+        ? t('reqLog.summary', { total: totalMatchedCount, today: todayCount })
+        : t('reqLog.summaryFiltered', { shown: totalMatchedCount, total: totalInScope });
+    }
+
+    const pagerWrap = $('req-live-pager');
+    const pagerInfo = $('req-live-pager-info');
+    const prevBtn = $('btn-req-live-prev');
+    const nextBtn = $('btn-req-live-next');
+    if (pagerWrap) {
+      if (useRemote && (reqLogRemoteState.totalCount > reqLogRemoteState.limit || reqLogRemoteState.offset > 0)) {
+        pagerWrap.style.display = 'flex';
+        const from = visible.length > 0 ? reqLogRemoteState.offset + 1 : 0;
+        const to = Math.min(reqLogRemoteState.totalCount, reqLogRemoteState.offset + visible.length);
+        if (pagerInfo) pagerInfo.textContent = t('reqTable.pagerSqliteRange', { from, to, total: reqLogRemoteState.totalCount });
+        if (prevBtn) prevBtn.disabled = reqLogRemoteState.loading || reqLogRemoteState.offset <= 0;
+        if (nextBtn) nextBtn.disabled = reqLogRemoteState.loading || !reqLogRemoteState.hasMore;
+      } else {
+        pagerWrap.style.display = 'none';
+      }
     }
 
     tbody.replaceChildren();
@@ -30833,19 +31154,83 @@
   el('tok-view-models')?.addEventListener('click', () => switchTokenView('models'));
   el('tok-view-cost')?.addEventListener('click', () => switchTokenView('cost'));
   el('tok-view-requests')?.addEventListener('click', () => switchTokenView('requests'));
-  el('req-filter-all')?.addEventListener('click', () => { reqLogStatusFilter = 'all'; reqLogPageLimit = 50; renderRequestsLiveView({ force: true }); });
-  el('req-filter-success')?.addEventListener('click', () => { reqLogStatusFilter = 'success'; reqLogPageLimit = 50; renderRequestsLiveView({ force: true }); });
-  el('req-filter-error')?.addEventListener('click', () => { reqLogStatusFilter = 'error'; reqLogPageLimit = 50; renderRequestsLiveView({ force: true }); });
+  el('req-filter-all')?.addEventListener('click', () => { reqLogStatusFilter = 'all'; reqLogPageLimit = 50; reqLogFilterState.pageOffset = 0; applyReqLogFiltersNow(); });
+  el('req-filter-success')?.addEventListener('click', () => { reqLogStatusFilter = 'success'; reqLogPageLimit = 50; reqLogFilterState.pageOffset = 0; applyReqLogFiltersNow(); });
+  el('req-filter-error')?.addEventListener('click', () => { reqLogStatusFilter = 'error'; reqLogPageLimit = 50; reqLogFilterState.pageOffset = 0; applyReqLogFiltersNow(); });
   el('req-sort-bar')?.addEventListener('click', (e) => {
     const btn = e?.target?.closest?.('[data-req-sort]') || (e?.target?.getAttribute?.('data-req-sort') ? e.target : null);
     const sortVal = btn?.getAttribute?.('data-req-sort');
     if (sortVal && ['time_desc', 'tokens_desc', 'cost_desc', 'duration_desc', 'speed_desc'].includes(sortVal)) {
       reqLogSortBy = sortVal;
       reqLogPageLimit = 50;
-      renderRequestsLiveView({ force: true });
+      reqLogFilterState.pageOffset = 0;
+      applyReqLogFiltersNow();
     }
   });
+  el('req-live-search')?.addEventListener('input', (e) => {
+    reqLogFilterState.query = String(e?.target?.value || '');
+    scheduleReqLogFilterApply();
+  });
+  el('btn-req-live-filters')?.addEventListener('click', () => {
+    reqLogFilterState.filtersExpanded = !reqLogFilterState.filtersExpanded;
+    renderReqLogFilterChips();
+  });
+  el('req-live-filter-model')?.addEventListener('change', (e) => {
+    const v = String(e?.target?.value || '').trim();
+    reqLogFilterState.models = v ? [v] : [];
+    reqLogFilterState.pageOffset = 0;
+    reqLogPageLimit = 50;
+    applyReqLogFiltersNow();
+  });
+  el('req-live-filter-date')?.addEventListener('change', (e) => {
+    reqLogFilterState.datePreset = String(e?.target?.value || 'all');
+    reqLogFilterState.pageOffset = 0;
+    reqLogPageLimit = 50;
+    applyReqLogFiltersNow();
+  });
+  el('req-live-filter-min-cost')?.addEventListener('input', (e) => {
+    const raw = String(e?.target?.value ?? '').trim();
+    const n = raw === '' ? null : Number(raw);
+    reqLogFilterState.minCostUsd = (n != null && Number.isFinite(n) && n >= 0) ? n : null;
+    scheduleReqLogFilterApply();
+  });
+  el('req-live-filter-min-dur')?.addEventListener('input', (e) => {
+    const raw = String(e?.target?.value ?? '').trim();
+    const n = raw === '' ? null : Number(raw);
+    reqLogFilterState.minDurationMs = (n != null && Number.isFinite(n) && n >= 0) ? Math.round(n * 1000) : null;
+    scheduleReqLogFilterApply();
+  });
+  el('req-live-filter-max-cache')?.addEventListener('input', (e) => {
+    const raw = String(e?.target?.value ?? '').trim();
+    const n = raw === '' ? null : Number(raw);
+    reqLogFilterState.maxCacheHitPct = (n != null && Number.isFinite(n) && n >= 0 && n <= 100) ? n : null;
+    scheduleReqLogFilterApply();
+  });
+  el('btn-req-live-clear-filters')?.addEventListener('click', () => clearReqLogFilters());
+  el('btn-req-live-prev')?.addEventListener('click', () => {
+    if (reqLogRemoteState.loading || reqLogFilterState.pageOffset <= 0) return;
+    reqLogFilterState.pageOffset = Math.max(0, reqLogFilterState.pageOffset - reqLogFilterState.pageSize);
+    void runReqLogRemoteQuery();
+  });
+  el('btn-req-live-next')?.addEventListener('click', () => {
+    if (reqLogRemoteState.loading || !reqLogRemoteState.hasMore) return;
+    reqLogFilterState.pageOffset += reqLogFilterState.pageSize;
+    void runReqLogRemoteQuery();
+  });
+  el('btn-req-live-export-csv')?.addEventListener('click', () => {
+    void invokeLedgerExportBridge({ mode: 'ledger', format: 'csv', ...getReqLogEffectiveFilter() });
+  });
+  el('btn-req-live-export-json')?.addEventListener('click', () => {
+    void invokeLedgerExportBridge({ mode: 'ledger', format: 'json', ...getReqLogEffectiveFilter() });
+  });
   el('btn-req-live-more')?.addEventListener('click', () => { reqLogPageLimit = (Number(reqLogPageLimit) || 50) + 50; renderRequestsLiveView({ force: true }); });
+  earlyDisposeHooks.push(() => {
+    reqLogQuerySeq += 1;
+    if (reqLogDebounceTimer) {
+      clearTimeout(reqLogDebounceTimer);
+      reqLogDebounceTimer = null;
+    }
+  });
   let pricingSyncBusy = false;
   let pricingSyncNoteState = null;
   let pricingSyncNoteTimer = null;
@@ -50780,6 +51165,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         return res;
       }
       return { ok: false, error: 'export_api_unavailable' };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  }
+  async function invokeLedgerQueryBridge(payload = {}) {
+    try {
+      const reqBody = payload && typeof payload === 'object' ? payload : {};
+      if (typeof window?.contextMeterAPI?.queryLedger === 'function') {
+        return await window.contextMeterAPI.queryLedger(reqBody);
+      }
+      if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/query-ledger')) {
+        return await postLiveHttpEndpoint('/query-ledger', reqBody);
+      }
+      return { ok: false, error: 'query_api_unavailable' };
     } catch (err) {
       return { ok: false, error: err?.message || String(err) };
     }
