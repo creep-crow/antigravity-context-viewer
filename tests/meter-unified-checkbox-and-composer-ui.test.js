@@ -504,7 +504,7 @@ test('3. 全项目清零浏览器裸原生复选框与单选框：所有样式�
   assert.match(hostSettingsSrc, /\.ag-ac-autoswitch-toggle\s*\{[\s\S]{0,120}?appearance:\s*none;/);
   assert.match(
     sessionExportSrc,
-    /\.ag-se-chk input\[type="checkbox"\],\s*\.ag-se-radio input\[type="radio"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/
+    /\.ag-se-chk input\[type="checkbox"\],\s*\.ag-se-privacy-chk input\[type="checkbox"\],\s*\.ag-se-radio input\[type="radio"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/
   );
   assert.match(
     composerDraftsSrc,

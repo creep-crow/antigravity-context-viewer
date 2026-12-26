@@ -29,7 +29,14 @@ const {
 } = require('../lib/meter-cli-companion');
 
 function makeTempDir(prefix = 'acm-adapter-test-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  try {
+    return typeof fs.realpathSync.native === 'function'
+      ? fs.realpathSync.native(rawDir)
+      : fs.realpathSync(rawDir);
+  } catch {
+    return rawDir;
+  }
 }
 
 test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复已有 statusLine', () => {
@@ -455,8 +462,14 @@ test('POSIX statusline launcher: generates executable acm-statusline.sh for spac
   try {
     const spacedAppDir = path.join(tmpDir, "Antigravity Context's $Viewer.app");
     const spacelessStateDir = path.join(tmpDir, 'state-clean');
+    const isolatedHomeDir = path.join(tmpDir, 'home-clean');
+    const isolatedSettingsDir = path.join(tmpDir, 'settings-clean');
+    const isolatedTmpDir = path.join(tmpDir, 'tmp-clean');
     fs.mkdirSync(spacedAppDir, { recursive: true });
     fs.mkdirSync(spacelessStateDir, { recursive: true });
+    fs.mkdirSync(isolatedHomeDir, { recursive: true });
+    fs.mkdirSync(isolatedSettingsDir, { recursive: true });
+    fs.mkdirSync(isolatedTmpDir, { recursive: true });
 
     const mockCliPath = path.join(spacedAppDir, 'cli.js');
     fs.writeFileSync(
@@ -473,10 +486,14 @@ test('POSIX statusline launcher: generates executable acm-statusline.sh for spac
 
       const cmd = buildCompatibleStatusLineCommand(mockCliPath, {
         platform,
-        stateDir: spacelessStateDir
+        stateDir: spacelessStateDir,
+        settingsPath: path.join(isolatedSettingsDir, 'settings.json'),
+        homeDir: isolatedHomeDir,
+        tmpDir: isolatedTmpDir
       });
       const expectedLauncher = path.join(spacelessStateDir, 'acm-statusline.sh');
       assert.equal(cmd, toPosixExpected(expectedLauncher));
+      assert.equal(fs.existsSync(path.join(isolatedSettingsDir, 'acm-statusline.sh')), false);
       assert.equal(cmd.startsWith('node "'), false);
       assert.equal(cmd.includes(' '), false);
       assert.equal(cmd.includes('.cmd'), false);
@@ -523,6 +540,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
     const spacedProxyDir = path.join(tmpDir, 'proxy bin spaced');
     const cleanTmpRoot = path.join(tmpDir, 'tmp-clean');
     const spacedTmpRoot = path.join(tmpDir, 'tmp spaced');
+    const isolatedHomeDir = path.join(tmpDir, 'home-clean');
 
     for (const d of [
       spacedAppDir,
@@ -532,7 +550,8 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       cleanProxyDir,
       spacedProxyDir,
       cleanTmpRoot,
-      spacedTmpRoot
+      spacedTmpRoot,
+      isolatedHomeDir
     ]) {
       fs.mkdirSync(d, { recursive: true });
     }
@@ -550,6 +569,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       stateDir: spacedStateDir,
       settingsPath: path.join(cleanSettingsDir, 'settings.json'),
       proxyScript: path.join(cleanProxyDir, 'agy'),
+      homeDir: isolatedHomeDir,
       tmpDir: cleanTmpRoot
     });
     assert.equal(
@@ -564,6 +584,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       stateDir: spacedStateDir,
       settingsPath: path.join(spacedSettingsDir, 'settings.json'),
       proxyScript: path.join(cleanProxyDir, 'agy'),
+      homeDir: isolatedHomeDir,
       tmpDir: cleanTmpRoot
     });
     assert.equal(fromProxyDir, toPosixExpected(path.join(cleanProxyDir, 'acm-statusline.sh')));
@@ -575,6 +596,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       stateDir: spacedStateDir,
       settingsPath: path.join(spacedSettingsDir, 'settings.json'),
       proxyScript: path.join(spacedProxyDir, 'agy'),
+      homeDir: isolatedHomeDir,
       tmpDir: cleanTmpRoot
     });
     assert.ok(fromTmpDir.startsWith(toPosixExpected(cleanTmpRoot)));
@@ -588,6 +610,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       stateDir: spacedStateDir,
       settingsPath: path.join(spacedSettingsDir, 'settings.json'),
       proxyScript: path.join(spacedProxyDir, 'agy'),
+      homeDir: isolatedHomeDir,
       tmpDir: spacedTmpRoot
     });
     assert.ok(shFallback.startsWith('sh -c '));
@@ -600,6 +623,54 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       const shOut = execFileSync('/bin/sh', ['-c', shFallback], { encoding: 'utf8' });
       assert.equal(shOut, 'OK:statusline');
     }
+
+    // 5. Unsafe POSIX shell metacharacter (~ such as Windows 8.3 RUNNER~1) is rejected per candidate:
+    // falls back to isolated clean settings dir when available, or sh -c when all candidates are unsafe
+    const unsafeRoot = path.join(tmpDir, 'RUNNER~1');
+    const unsafeStateDir = path.join(unsafeRoot, 'state-clean');
+    const unsafeSettingsDir = path.join(unsafeRoot, 'gemini-cli');
+    const unsafeProxyDir = path.join(unsafeRoot, 'proxy-bin');
+    const unsafeTmpRoot = path.join(unsafeRoot, 'tmp-clean');
+    const unsafeHomeDir = path.join(unsafeRoot, 'home-clean');
+    const isolatedCleanSettingsDir = path.join(tmpDir, 'settings-fallback-clean');
+    for (const d of [
+      unsafeStateDir,
+      unsafeSettingsDir,
+      unsafeProxyDir,
+      unsafeTmpRoot,
+      unsafeHomeDir,
+      isolatedCleanSettingsDir
+    ]) {
+      fs.mkdirSync(d, { recursive: true });
+    }
+
+    const fromCleanSettingsOnUnsafeState = buildCompatibleStatusLineCommand(mockCliPath, {
+      platform: 'darwin',
+      stateDir: unsafeStateDir,
+      settingsPath: path.join(isolatedCleanSettingsDir, 'settings.json'),
+      proxyScript: path.join(unsafeProxyDir, 'agy'),
+      homeDir: unsafeHomeDir,
+      tmpDir: unsafeTmpRoot
+    });
+    assert.equal(
+      fromCleanSettingsOnUnsafeState,
+      toPosixExpected(path.join(isolatedCleanSettingsDir, 'acm-statusline.sh'))
+    );
+    assert.equal(fs.existsSync(path.join(unsafeStateDir, 'acm-statusline.sh')), false);
+    assert.ok(fs.existsSync(fromCleanSettingsOnUnsafeState));
+
+    const shFallbackOnAllUnsafe = buildCompatibleStatusLineCommand(mockCliPath, {
+      platform: 'linux',
+      stateDir: unsafeStateDir,
+      settingsPath: path.join(unsafeSettingsDir, 'settings.json'),
+      proxyScript: path.join(unsafeProxyDir, 'agy'),
+      homeDir: unsafeHomeDir,
+      tmpDir: unsafeTmpRoot
+    });
+    assert.ok(shFallbackOnAllUnsafe.startsWith('sh -c '));
+    assert.equal(fs.existsSync(path.join(unsafeStateDir, 'acm-statusline.sh')), false);
+    assert.equal(fs.existsSync(path.join(unsafeSettingsDir, 'acm-statusline.sh')), false);
+    assert.equal(fs.existsSync(path.join(unsafeProxyDir, 'acm-statusline.sh')), false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -691,10 +762,14 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and scop
     );
     const settingsDir = path.join(tmpDir, 'gemini-cli');
     const proxyDir = path.join(tmpDir, 'proxy-bin');
+    const isolatedHomeDir = path.join(tmpDir, 'home-clean');
+    const isolatedTmpDir = path.join(tmpDir, 'tmp-clean');
     fs.mkdirSync(spacedAppDir, { recursive: true });
     fs.mkdirSync(spacedStateDir, { recursive: true });
     fs.mkdirSync(settingsDir, { recursive: true });
     fs.mkdirSync(proxyDir, { recursive: true });
+    fs.mkdirSync(isolatedHomeDir, { recursive: true });
+    fs.mkdirSync(isolatedTmpDir, { recursive: true });
 
     const mockCliPath = path.join(spacedAppDir, 'cli.js');
     const companionScript = path.join(tmpDir, 'meter-cli-companion.js');
@@ -734,6 +809,8 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and scop
       companionPath: companionScript,
       settingsPath,
       stateDir: spacedStateDir,
+      homeDir: isolatedHomeDir,
+      tmpDir: isolatedTmpDir,
       cliJsPath: mockCliPath
     };
 
@@ -787,6 +864,7 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and scop
       proxyScript,
       settingsPath,
       stateDir: spacedStateDir,
+      homeDir: isolatedHomeDir,
       _onBeforeSettingsWriteCheck: () => {
         throw new Error('simulated settings write failure');
       }
@@ -819,7 +897,8 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and scop
       platform: 'darwin',
       proxyScript,
       settingsPath,
-      stateDir: spacedStateDir
+      stateDir: spacedStateDir,
+      homeDir: isolatedHomeDir
     });
     assert.equal(restoreRes.ok, true);
     assert.equal(restoreRes.statusLineRestored, true);
@@ -859,7 +938,8 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and scop
       platform: 'darwin',
       proxyScript,
       settingsPath,
-      stateDir: spacedStateDir
+      stateDir: spacedStateDir,
+      homeDir: isolatedHomeDir
     });
     assert.equal(secondRestore.ok, true);
     assert.equal(
