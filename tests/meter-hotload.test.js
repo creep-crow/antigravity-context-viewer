@@ -1073,6 +1073,7 @@ test('热加载 7：PROJECT_VERSION 精确跟随本插件 package.json 但不误
     fs.mkdirSync(distDir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'antigravity-host', version: '2.32.1' }));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'modules-config.js'), path.join(distDir, 'modules-config.js'));
+    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'runtime-utils.js'), path.join(distDir, 'runtime-utils.js'));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'asar-engine.js'), path.join(distDir, 'asar-engine.js'));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-storage.js'), path.join(distDir, 'meter-storage.js'));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-proxy.js'), path.join(distDir, 'meter-proxy.js'));
@@ -1085,6 +1086,7 @@ test('热加载 7：PROJECT_VERSION 精确跟随本插件 package.json 但不误
     fs.mkdirSync(extDir, { recursive: true });
     fs.writeFileSync(path.join(extDir, 'package.json'), JSON.stringify({ name: 'antigravity-context-viewer', version: '0.8.9' }));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'modules-config.js'), path.join(extDir, 'modules-config.js'));
+    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'runtime-utils.js'), path.join(extDir, 'runtime-utils.js'));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'asar-engine.js'), path.join(extDir, 'asar-engine.js'));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-storage.js'), path.join(extDir, 'meter-storage.js'));
     fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-proxy.js'), path.join(extDir, 'meter-proxy.js'));
