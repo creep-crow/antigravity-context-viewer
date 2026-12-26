@@ -1738,3 +1738,167 @@ test('9. Execution Trace drawer and Request Ledger isolate explicit callId annot
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('10. Server-side pagination + RequestsTable remoteState + export parity when only annotated match is outside first unfiltered page', async () => {
+  const { querySqliteLedgerPageSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-remote-page-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 6, 12, 0, 0);
+    const records = [];
+    for (let i = 1; i <= 15; i++) {
+      records.push({
+        callId: `remote-call-${String(i).padStart(2, '0')}`,
+        cascadeId: `sess-remote-${i <= 8 ? 'a' : 'b'}`,
+        stepIndex: i - 1,
+        sessionTitle: `Remote Session ${i}`,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000 + i * 100,
+        outputTokens: 200 + i * 10,
+        totalTokens: 1200 + i * 110,
+        durationSec: 1.5,
+        outcomeStatus: 'final',
+        timestamp: now - i * 1000
+      });
+    }
+    seedSqliteLedger(ledgerJsonPath, records);
+
+    // Annotate ONLY remote-call-13 (13th newest -> outside the first unfiltered page of 10)
+    const saved = upsertRequestAnnotation(
+      {
+        callKey: 'remote-call-13',
+        cascadeId: 'sess-remote-b',
+        stepIndex: 12,
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'Only annotated match on a later unfiltered page'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saved.ok, true);
+
+    // 1) Direct SQLite server-side query check
+    const unfilteredPage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc'
+    });
+    assert.equal(unfilteredPage1.ok, true);
+    assert.equal(unfilteredPage1.totalCount, 15);
+    assert.equal(unfilteredPage1.records.length, 10);
+    assert.equal(unfilteredPage1.hasMore, true);
+    assert.ok(
+      !unfilteredPage1.records.some((r) => r.callId === 'remote-call-13'),
+      'remote-call-13 must be outside the first unfiltered page'
+    );
+
+    const filteredPage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      annotationFilter: 'annotated'
+    });
+    assert.equal(filteredPage1.ok, true);
+    assert.equal(filteredPage1.totalCount, 1);
+    assert.equal(filteredPage1.summary.count, 1);
+    assert.equal(filteredPage1.hasMore, false);
+    assert.equal(filteredPage1.filters.annotationFilter, 'annotated');
+    assert.deepEqual(
+      filteredPage1.records.map((r) => r.callId),
+      ['remote-call-13']
+    );
+
+    const positivePage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      annotationFilter: 'positive'
+    });
+    assert.equal(positivePage1.totalCount, 1);
+    assert.deepEqual(
+      positivePage1.records.map((r) => r.callId),
+      ['remote-call-13']
+    );
+
+    const negativePage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      annotationFilter: 'negative'
+    });
+    assert.equal(negativePage1.totalCount, 0);
+    assert.equal(negativePage1.records.length, 0);
+    assert.equal(negativePage1.summary.count, 0);
+
+    // 2) RequestsTable mounted in remote pagination mode (remoteState.records)
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    const queryCalls = [];
+    let lastExportOut = null;
+    const initialAnnotations = listRequestAnnotations({}, { ledgerJsonPath });
+
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      pageSize: 10,
+      debounceMs: 0,
+      getRecords: () => records.slice(0, 10),
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      initialAnnotations,
+      onQueryLedger: async (payload) => {
+        queryCalls.push(payload);
+        return querySqliteLedgerPageSync(ledgerJsonPath, payload);
+      },
+      onExport: async (payload) => {
+        lastExportOut = await exportLedgerContentAsync(payload, { ledgerJsonPath });
+        return lastExportOut;
+      }
+    });
+
+    await new Promise((r) => setTimeout(r, 20));
+    const initState = tableCtrl.getState();
+    assert.equal(initState.remotePagination?.totalCount, 15);
+    assert.equal(initState.renderedCount, 10);
+    assert.equal(initState.remotePagination?.hasMore, true);
+
+    // Click the "Annotated" filter button -> must re-query server with annotationFilter='annotated'
+    const annBtn = tableCtrl.shadow.querySelector('[data-rt-ann-filter="annotated"]');
+    assert.ok(annBtn, 'annotated filter button should exist');
+    annBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+
+    const lastQuery = queryCalls[queryCalls.length - 1];
+    assert.equal(lastQuery.annotationFilter, 'annotated');
+    assert.equal(lastQuery.offset, 0);
+
+    const filteredState = tableCtrl.getState();
+    assert.equal(filteredState.remotePagination?.totalCount, 1);
+    assert.equal(filteredState.totalFilteredCount, 1);
+    assert.equal(filteredState.renderedCount, 1);
+    assert.equal(filteredState.remotePagination?.hasMore, false);
+
+    const renderedCallIds = Array.from(tableCtrl.shadow.querySelectorAll('.rt-row')).map((row) =>
+      row.getAttribute('data-rt-row-key')
+    );
+    assert.deepEqual(renderedCallIds, ['remote-call-13']);
+
+    // 3) Export from the filtered table state -> call keys, count, and tokens must agree
+    await tableCtrl.triggerExport('json');
+    assert.ok(lastExportOut && lastExportOut.ok, 'export should succeed');
+    const exportedJson = JSON.parse(lastExportOut.content);
+    const exportedCallIds = exportedJson.records.map((r) => r.callId);
+
+    assert.deepEqual(exportedCallIds, ['remote-call-13']);
+    assert.equal(exportedJson.summary.count, filteredPage1.totalCount);
+    assert.equal(exportedJson.summary.totalTokens, filteredPage1.summary.totalTokens);
+    assert.deepEqual(exportedCallIds, renderedCallIds);
+
+    tableCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

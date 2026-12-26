@@ -2404,6 +2404,13 @@
           <span id="req-pricing-sync-note" class="req-pricing-sync-note" style="display:none"></span>
         </div>
         <div class="req-live-actions">
+          <input id="req-live-search" class="req-live-search" type="search" autocomplete="off" spellcheck="false"
+            placeholder="搜索会话 / ID / 模型 / 错误…" data-i18n-placeholder="reqTable.searchPlaceholder"
+            aria-label="搜索会话 / ID / 模型 / 错误…" data-i18n-aria="reqTable.searchPlaceholder" />
+          <button id="btn-req-live-filters" class="req-live-filter-toggle-btn" type="button" aria-expanded="false">
+            <span data-i18n="reqTable.filtersBtn">筛选</span>
+            <span id="req-live-filter-badge" class="req-live-filter-badge" style="display:none">0</span>
+          </button>
           <div class="source-switch-bar req-status-filter-bar">
             <button id="req-filter-all" class="switch-pill-btn active" type="button"
               data-i18n="reqLog.filterAll">全部</button>
@@ -2414,6 +2421,10 @@
           </div>
           <div id="req-sort-bar" class="source-switch-bar req-sort-bar" data-req-sort-dropdown-slot="true" role="group"
             aria-label="排序方式" data-i18n-aria="reqLog.sortAria"></div>
+          <button id="btn-req-live-export-csv" class="req-live-export-btn" type="button"
+            data-i18n="reqTable.exportCsv">导出 CSV</button>
+          <button id="btn-req-live-export-json" class="req-live-export-btn" type="button"
+            data-i18n="reqTable.exportJson">导出 JSON</button>
           <button id="btn-req-sync-pricing" class="req-sync-pricing-btn" type="button"
             title="从 models.dev 与 LiteLLM 同步最新模型定价" data-i18n-title="reqLog.syncPricingTitle"
             data-i18n="reqLog.syncPricing">同步价格</button>
@@ -2421,6 +2432,32 @@
             data-i18n-title="reqLog.refreshTitle" aria-label="刷新" data-i18n-aria="reqLog.refresh">↻</button>
         </div>
       </div>
+      <div id="req-live-filter-bar" class="req-live-filter-bar" style="display:none">
+        <select id="req-live-filter-model" class="req-live-select" aria-label="模型" data-i18n-aria="reqTable.colModel">
+          <option value="" data-i18n="reqTable.filterModelAll">全部模型</option>
+        </select>
+        <select id="req-live-filter-date" class="req-live-select" aria-label="时间" data-i18n-aria="reqTable.colTime">
+          <option value="all" data-i18n="reqTable.filterDateAll">全部时间</option>
+          <option value="today" data-i18n="reqTable.filterDateToday">今天</option>
+          <option value="7d" data-i18n="reqTable.filterDate7d">近 7 天</option>
+          <option value="30d" data-i18n="reqTable.filterDate30d">近 30 天</option>
+        </select>
+        <label class="req-live-num-wrap">
+          <span data-i18n="reqTable.filterCostMin">费用 ≥ $</span>
+          <input id="req-live-filter-min-cost" class="req-live-num-input" type="number" min="0" step="0.01" placeholder="0.00" />
+        </label>
+        <label class="req-live-num-wrap">
+          <span data-i18n="reqTable.filterDurMin">耗时 ≥ s</span>
+          <input id="req-live-filter-min-dur" class="req-live-num-input" type="number" min="0" step="0.5" placeholder="0" />
+        </label>
+        <label class="req-live-num-wrap">
+          <span data-i18n="reqTable.filterCacheMax">缓存 ≤ %</span>
+          <input id="req-live-filter-max-cache" class="req-live-num-input" type="number" min="0" max="100" step="5" placeholder="100" />
+        </label>
+        <button id="btn-req-live-clear-filters" class="req-live-clear-btn" type="button" style="display:none"
+          data-i18n="reqTable.clearAllFilters">清除全部</button>
+      </div>
+      <div id="req-live-filter-chips" class="req-live-filter-chips" style="display:none"></div>
       <div id="req-table-wrap" class="req-table-wrap">
         <table class="req-table">
           <thead>
@@ -2443,6 +2480,13 @@
           <tbody id="req-live-tbody"></tbody>
         </table>
         <div id="req-live-empty" class="req-live-empty" style="display:none" data-i18n="reqLog.empty">当前筛选条件下暂无请求记录
+        </div>
+      </div>
+      <div id="req-live-pager" class="req-live-pager" style="display:none">
+        <span id="req-live-pager-info" class="req-live-pager-info"></span>
+        <div class="req-live-pager-btns">
+          <button id="btn-req-live-prev" class="req-load-more-btn" type="button" data-i18n="reqTable.pagerPrev">上一页</button>
+          <button id="btn-req-live-next" class="req-load-more-btn" type="button" data-i18n="reqTable.pagerNext">下一页</button>
         </div>
       </div>
       <div id="req-live-more-wrap" class="req-live-more-wrap" style="display:none">

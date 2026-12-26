@@ -2,6 +2,8 @@
 (function (rootScope) {
   const MAX_RECORDS = 300;
   const PAGE_STEP = 100;
+  const SQLITE_PAGE_SIZE = 50;
+  const FILTER_DEBOUNCE_MS = 200;
   const TOAST_TTL_MS = 3000;
   const LARGE_LIST_ROW_THRESHOLD = 150;
   const VIRTUAL_ROW_HEIGHT = 42;
@@ -116,6 +118,29 @@
     'reqTable.pagerEmpty': { 'zh-CN': '显示 0 / 共 0 条', 'zh-TW': '顯示 0 / 共 0 條', en: 'Showing 0 of 0' },
     'reqTable.pagerRange': { 'zh-CN': '显示 1-{shown} / 共 {total} 条', 'zh-TW': '顯示 1-{shown} / 共 {total} 條', en: 'Showing 1-{shown} of {total}' },
     'reqTable.pagerRangeCapped': { 'zh-CN': '显示 1-{shown} / 共 {total} 条（最多加载前 {cap} 条）', 'zh-TW': '顯示 1-{shown} / 共 {total} 條（最多載入前 {cap} 條）', en: 'Showing 1-{shown} of {total} (top {cap} rows loaded)' },
+    'reqTable.pagerSqliteRange': { 'zh-CN': '显示 {from}–{to} / 共 {total} 条 SQLite 历史匹配记录', 'zh-TW': '顯示 {from}–{to} / 共 {total} 條 SQLite 歷史匹配記錄', en: 'Showing {from}–{to} of {total} matching records across SQLite history' },
+    'reqTable.pagerPrev': { 'zh-CN': '上一页', 'zh-TW': '上一頁', en: 'Previous' },
+    'reqTable.pagerNext': { 'zh-CN': '下一页', 'zh-TW': '下一頁', en: 'Next' },
+    'reqTable.searchPlaceholder': { 'zh-CN': '搜索会话、模型或错误…', 'zh-TW': '搜尋工作階段、模型或錯誤…', en: 'Search session, model, or error...' },
+    'reqTable.filtersBtn': { 'zh-CN': '筛选', 'zh-TW': '篩選', en: 'Filters' },
+    'reqTable.filterModelAll': { 'zh-CN': '全部模型', 'zh-TW': '全部模型', en: 'All models' },
+    'reqTable.filterDateAll': { 'zh-CN': '全部时间', 'zh-TW': '全部時間', en: 'All time' },
+    'reqTable.filterDate24h': { 'zh-CN': '最近 24 小时', 'zh-TW': '最近 24 小時', en: 'Last 24 hours' },
+    'reqTable.filterDate7d': { 'zh-CN': '最近 7 天', 'zh-TW': '最近 7 天', en: 'Last 7 days' },
+    'reqTable.filterDate30d': { 'zh-CN': '最近 30 天', 'zh-TW': '最近 30 天', en: 'Last 30 days' },
+    'reqTable.filterCostMin': { 'zh-CN': '费用 ≥', 'zh-TW': '費用 ≥', en: 'Cost ≥' },
+    'reqTable.filterDurMin': { 'zh-CN': '耗时 ≥', 'zh-TW': '耗時 ≥', en: 'Duration ≥' },
+    'reqTable.filterCacheMax': { 'zh-CN': '缓存 ≤', 'zh-TW': '快取 ≤', en: 'Cache ≤' },
+    'reqTable.clearAllFilters': { 'zh-CN': '清空全部', 'zh-TW': '清除全部', en: 'Clear all' },
+    'reqTable.chipSearch': { 'zh-CN': '搜索: {val}', 'zh-TW': '搜尋: {val}', en: 'Search: {val}' },
+    'reqTable.chipModel': { 'zh-CN': '模型: {val}', 'zh-TW': '模型: {val}', en: 'Model: {val}' },
+    'reqTable.chipCostMin': { 'zh-CN': '费用 ≥ ${val}', 'zh-TW': '費用 ≥ ${val}', en: 'Cost ≥ ${val}' },
+    'reqTable.chipCostMax': { 'zh-CN': '费用 ≤ ${val}', 'zh-TW': '費用 ≤ ${val}', en: 'Cost ≤ ${val}' },
+    'reqTable.chipDurMin': { 'zh-CN': '耗时 ≥ {val}s', 'zh-TW': '耗時 ≥ {val}s', en: 'Duration ≥ {val}s' },
+    'reqTable.chipDurMax': { 'zh-CN': '耗时 ≤ {val}s', 'zh-TW': '耗時 ≤ {val}s', en: 'Duration ≤ {val}s' },
+    'reqTable.chipCacheMax': { 'zh-CN': '缓存 ≤ {val}%', 'zh-TW': '快取 ≤ {val}%', en: 'Cache ≤ {val}%' },
+    'reqTable.chipTokensMin': { 'zh-CN': 'Token ≥ {val}', 'zh-TW': 'Token ≥ {val}', en: 'Tokens ≥ {val}' },
+    'reqTable.chipTokensMax': { 'zh-CN': 'Token ≤ {val}', 'zh-TW': 'Token ≤ {val}', en: 'Tokens ≤ {val}' },
     'reqTable.pricingFoot': { 'zh-CN': '价格更新于 {updated} · 来源 {sources}', 'zh-TW': '價格更新於 {updated} · 來源 {sources}', en: 'Prices updated {updated} · Source {sources}' },
     'reqTable.provisionalTimeTip': { 'zh-CN': '{time} · 未获取到原始请求时间，显示为本地记录时间', 'zh-TW': '{time} · 未取得原始請求時間，顯示為本機記錄時間', en: '{time} · Original timestamp unavailable; showing local record time' },
     'reqTable.shortDurTip': { 'zh-CN': '耗时过短，速度不可靠', 'zh-TW': '耗時過短，速度不可靠', en: 'Duration too short for reliable speed' },
@@ -808,6 +833,210 @@
     .rt-refresh-svg.is-spinning {
       animation: rtSpin 0.75s linear infinite;
     }
+    .rt-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      min-width: 190px;
+      max-width: 240px;
+      border-radius: 7px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      padding: 0 24px 0 24px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    .rt-search-wrap:focus-within {
+      border-color: var(--rt-pill-active-bg);
+    }
+    .rt-search-icon {
+      position: absolute;
+      left: 7px;
+      width: 13px;
+      height: 13px;
+      color: var(--rt-muted);
+      pointer-events: none;
+    }
+    .rt-search-input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      outline: none;
+    }
+    .rt-search-input::placeholder {
+      color: var(--rt-muted);
+      opacity: 0.78;
+    }
+    .rt-search-kbd {
+      position: absolute;
+      right: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      line-height: 14px;
+      padding: 0 4px;
+      border-radius: 4px;
+      border: 1px solid var(--rt-border);
+      color: var(--rt-muted);
+      pointer-events: none;
+    }
+    .rt-filter-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--rt-pill-active-bg);
+      color: var(--rt-pill-active-fg);
+      font-size: 10px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .rt-filter-badge[hidden] {
+      display: none !important;
+    }
+    .rt-filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--rt-border);
+      background: var(--rt-header-bg, var(--rt-btn-bg));
+    }
+    .rt-filter-bar[hidden] {
+      display: none !important;
+    }
+    .rt-filter-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rt-filter-facets {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .rt-filter-select {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      max-width: 190px;
+    }
+    .rt-filter-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--rt-border-strong);
+      margin: 0 2px;
+    }
+    .rt-threshold-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      font-size: 11px;
+      color: var(--rt-muted);
+    }
+    .rt-threshold-box:focus-within {
+      border-color: var(--rt-pill-active-bg);
+    }
+    .rt-threshold-input {
+      width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--rt-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      text-align: right;
+    }
+    .rt-threshold-input::placeholder {
+      color: var(--rt-muted);
+      opacity: 0.55;
+    }
+    .rt-clear-btn {
+      border: none;
+      background: transparent;
+      color: var(--rt-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      transition: color 120ms ease, background-color 120ms ease;
+    }
+    .rt-clear-btn:hover {
+      color: var(--rt-fg);
+      background: var(--rt-btn-hover);
+    }
+    .rt-filter-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--rt-border);
+      background: var(--rt-header-bg, transparent);
+    }
+    .rt-filter-chips[hidden] {
+      display: none !important;
+    }
+    .rt-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      color: var(--rt-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .rt-filter-chip:hover {
+      background: var(--rt-btn-hover);
+    }
+    .rt-filter-chip-x {
+      opacity: 0.65;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .rt-footer-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .rt-pager-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rt-pager-controls[hidden] {
+      display: none !important;
+    }
     @keyframes rtSpin {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
@@ -1432,6 +1661,10 @@
     const sortMod = options.sortDropdownMod
       || (typeof rootScope !== 'undefined' ? rootScope.AGReqSortDropdown : null)
       || (typeof window !== 'undefined' ? window.AGReqSortDropdown : null);
+    const ledgerFilterMod = options.ledgerFilterMod
+      || (typeof globalThis !== 'undefined' ? globalThis.__AGLedgerFilter : null)
+      || (typeof rootScope !== 'undefined' ? rootScope.__AGLedgerFilter : null)
+      || (typeof require === 'function' ? (() => { try { return require('../../lib/meter-ledger-filter'); } catch { return null; } })() : null);
 
     const state = {
       statusFilter: options.initialStatusFilter || 'all',
@@ -1439,6 +1672,23 @@
       sortBy: options.initialSortBy || 'time_desc',
       sourceFilter: normalizeSourceFilter(options.source),
       accountScope: options.accountScope || 'all',
+      query: typeof options.initialQuery === 'string' ? options.initialQuery : '',
+      models: Array.isArray(options.initialModels) ? options.initialModels.slice() : [],
+      datePreset: options.initialDatePreset || 'all',
+      startMs: Number.isFinite(Number(options.initialStartMs)) && Number(options.initialStartMs) > 0 ? Number(options.initialStartMs) : null,
+      endMs: Number.isFinite(Number(options.initialEndMs)) && Number(options.initialEndMs) > 0 ? Number(options.initialEndMs) : null,
+      minCostUsd: Number.isFinite(Number(options.initialMinCostUsd)) && Number(options.initialMinCostUsd) >= 0 ? Number(options.initialMinCostUsd) : null,
+      maxCostUsd: Number.isFinite(Number(options.initialMaxCostUsd)) && Number(options.initialMaxCostUsd) >= 0 ? Number(options.initialMaxCostUsd) : null,
+      minDurationMs: Number.isFinite(Number(options.initialMinDurationMs)) && Number(options.initialMinDurationMs) >= 0 ? Number(options.initialMinDurationMs) : null,
+      maxDurationMs: Number.isFinite(Number(options.initialMaxDurationMs)) && Number(options.initialMaxDurationMs) >= 0 ? Number(options.initialMaxDurationMs) : null,
+      minTokens: Number.isFinite(Number(options.initialMinTokens)) && Number(options.initialMinTokens) >= 0 ? Number(options.initialMinTokens) : null,
+      maxTokens: Number.isFinite(Number(options.initialMaxTokens)) && Number(options.initialMaxTokens) >= 0 ? Number(options.initialMaxTokens) : null,
+      maxCacheHitPct: Number.isFinite(Number(options.initialMaxCacheHitPct)) && Number(options.initialMaxCacheHitPct) >= 0 ? Number(options.initialMaxCacheHitPct) : null,
+      filtersExpanded: Boolean(options.initialFiltersExpanded),
+      pageOffset: 0,
+      pageSize: Math.max(10, Number(options.pageSize) || SQLITE_PAGE_SIZE),
+      remoteQueryActive: false,
+      remoteLoading: false,
       expandedCallId: null,
       loadedCount: PAGE_STEP,
       scrollTop: 0,
@@ -1460,6 +1710,23 @@
     const annotationByUnboundStepKey = new Map();
     let annotationVersion = 0;
     let rubricLabels = DEFAULT_RUBRIC_LABELS.slice();
+
+    const debounceMs = Number.isFinite(Number(options.debounceMs)) && Number(options.debounceMs) >= 0
+      ? Number(options.debounceMs)
+      : FILTER_DEBOUNCE_MS;
+    let filterDebounceTimer = null;
+    let querySeq = 0;
+    const knownModelsSet = new Set();
+    let remoteState = {
+      active: false,
+      records: [],
+      totalCount: 0,
+      offset: 0,
+      limit: state.pageSize,
+      hasMore: false,
+      summaryStats: null,
+      availableModels: []
+    };
 
     function isUnboundOnlyStepSummary(sum) {
       return Boolean(
@@ -1585,10 +1852,18 @@
       if (d && d.sourceId === hostEl) return;
       if (d && d.byCallKey) {
         applyAnnotationsPayload(d);
-        render({ force: true, preserveScroll: true });
+        if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+          void runRemoteQuery();
+        } else {
+          render({ force: true, preserveScroll: true });
+        }
       } else if (d && (d.callKey || d.cascadeId)) {
         setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null);
-        render({ force: true, preserveScroll: true });
+        if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+          void runRemoteQuery();
+        } else {
+          render({ force: true, preserveScroll: true });
+        }
       } else {
         void loadAnnotationsFromBackend();
       }
@@ -1686,8 +1961,9 @@
         if (state.statusFilter === nextFk) return;
         state.statusFilter = nextFk;
         state.loadedCount = PAGE_STEP;
+        state.pageOffset = 0;
         syncFilterButtons();
-        render({ reuseSortCache: true });
+        applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
       });
       filterBtns[fk] = btn;
       filterSeg.appendChild(btn);
@@ -1724,8 +2000,9 @@
         if (state.annotationFilter === nextAfk) return;
         state.annotationFilter = nextAfk;
         state.loadedCount = PAGE_STEP;
+        state.pageOffset = 0;
         syncFilterButtons();
-        render({ reuseSortCache: true });
+        applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
       });
       annFilterBtns[afk] = btn;
       annFilterSeg.appendChild(btn);
@@ -1746,7 +2023,8 @@
         onChange: (nextSort) => {
           if (state.sortBy === nextSort) return;
           state.sortBy = nextSort;
-          render({ reuseSortCache: true });
+          state.pageOffset = 0;
+          applyFiltersNow({ preserveScroll: true, reuseSortCache: true });
         }
       });
       sortCtrl.mount(sortSlot, shadow);
@@ -1819,6 +2097,52 @@
     const refreshSvg = createRefreshSvg(doc);
     refreshBtn.appendChild(refreshSvg);
 
+    const searchWrap = doc.createElement('div');
+    searchWrap.className = 'rt-search-wrap';
+    const searchIcon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    searchIcon.setAttribute('viewBox', '0 0 16 16');
+    searchIcon.setAttribute('fill', 'none');
+    searchIcon.setAttribute('stroke', 'currentColor');
+    searchIcon.setAttribute('stroke-width', '1.6');
+    searchIcon.setAttribute('class', 'rt-search-icon');
+    searchIcon.setAttribute('aria-hidden', 'true');
+    const searchCircle = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    searchCircle.setAttribute('cx', '7');
+    searchCircle.setAttribute('cy', '7');
+    searchCircle.setAttribute('r', '4.5');
+    const searchLine = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    searchLine.setAttribute('d', 'M10.5 10.5 14 14');
+    searchIcon.appendChild(searchCircle);
+    searchIcon.appendChild(searchLine);
+    const searchInput = doc.createElement('input');
+    searchInput.type = 'text';
+    searchInput.className = 'rt-search-input';
+    searchInput.setAttribute('data-rt-search', 'true');
+    searchInput.placeholder = rtT('reqTable.searchPlaceholder');
+    searchInput.value = state.query;
+    const searchKbd = doc.createElement('span');
+    searchKbd.className = 'rt-search-kbd';
+    searchKbd.textContent = '/';
+    searchWrap.appendChild(searchIcon);
+    searchWrap.appendChild(searchInput);
+    searchWrap.appendChild(searchKbd);
+
+    const filterToggleBtn = doc.createElement('button');
+    filterToggleBtn.type = 'button';
+    filterToggleBtn.className = 'rt-btn';
+    filterToggleBtn.setAttribute('data-rt-action', 'toggle-filters');
+    filterToggleBtn.setAttribute('aria-expanded', state.filtersExpanded ? 'true' : 'false');
+    const filterToggleLabel = doc.createElement('span');
+    filterToggleLabel.textContent = rtT('reqTable.filtersBtn');
+    const filterBadgeEl = doc.createElement('span');
+    filterBadgeEl.className = 'rt-filter-badge';
+    filterBadgeEl.setAttribute('data-rt-filter-badge', 'true');
+    filterBadgeEl.hidden = true;
+    filterToggleBtn.appendChild(filterToggleLabel);
+    filterToggleBtn.appendChild(filterBadgeEl);
+
+    actionsEl.appendChild(searchWrap);
+    actionsEl.appendChild(filterToggleBtn);
     actionsEl.appendChild(filterSeg);
     actionsEl.appendChild(annFilterSeg);
     actionsEl.appendChild(sortSlot);
@@ -1829,6 +2153,95 @@
     toolbarEl.appendChild(summaryEl);
     toolbarEl.appendChild(actionsEl);
     rootEl.appendChild(toolbarEl);
+
+    const filterBarEl = doc.createElement('div');
+    filterBarEl.className = 'rt-filter-bar';
+    filterBarEl.setAttribute('data-rt-filter-bar', 'true');
+    filterBarEl.hidden = !state.filtersExpanded;
+
+    const filterControlsRow = doc.createElement('div');
+    filterControlsRow.className = 'rt-filter-controls';
+
+    const filterFacetsWrap = doc.createElement('div');
+    filterFacetsWrap.className = 'rt-filter-facets';
+
+    const modelSelect = doc.createElement('select');
+    modelSelect.className = 'rt-filter-select';
+    modelSelect.setAttribute('data-rt-filter-model', 'true');
+    modelSelect.setAttribute('aria-label', rtT('reqTable.colModel'));
+
+    const dateSelect = doc.createElement('select');
+    dateSelect.className = 'rt-filter-select';
+    dateSelect.setAttribute('data-rt-filter-date', 'true');
+    const DATE_PRESET_OPTS = [
+      ['all', 'reqTable.filterDateAll'],
+      ['24h', 'reqTable.filterDate24h'],
+      ['7d', 'reqTable.filterDate7d'],
+      ['30d', 'reqTable.filterDate30d']
+    ];
+    for (const [val, i18nKey] of DATE_PRESET_OPTS) {
+      const opt = doc.createElement('option');
+      opt.value = val;
+      opt.textContent = rtT(i18nKey);
+      dateSelect.appendChild(opt);
+    }
+    dateSelect.value = state.datePreset;
+
+    const facetSep = doc.createElement('span');
+    facetSep.className = 'rt-filter-sep';
+
+    const makeThresholdBox = (labelKey, attrName, placeholder, unitSuffix = '') => {
+      const box = doc.createElement('label');
+      box.className = 'rt-threshold-box';
+      const lbl = doc.createElement('span');
+      lbl.textContent = rtT(labelKey);
+      const inp = doc.createElement('input');
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
+      inp.className = 'rt-threshold-input';
+      inp.setAttribute(attrName, 'true');
+      inp.placeholder = placeholder;
+      box.appendChild(lbl);
+      box.appendChild(inp);
+      if (unitSuffix) {
+        const u = doc.createElement('span');
+        u.textContent = unitSuffix;
+        box.appendChild(u);
+      }
+      return { box, lbl, inp };
+    };
+
+    const minCostCtrl = makeThresholdBox('reqTable.filterCostMin', 'data-rt-filter-min-cost', '0.05', '$');
+    const minDurCtrl = makeThresholdBox('reqTable.filterDurMin', 'data-rt-filter-min-dur', '3', 's');
+    const maxCacheCtrl = makeThresholdBox('reqTable.filterCacheMax', 'data-rt-filter-max-cache', '60', '%');
+
+    if (state.minCostUsd !== null) minCostCtrl.inp.value = String(state.minCostUsd);
+    if (state.minDurationMs !== null) minDurCtrl.inp.value = String(Number((state.minDurationMs / 1000).toFixed(2)));
+    if (state.maxCacheHitPct !== null) maxCacheCtrl.inp.value = String(state.maxCacheHitPct);
+
+    filterFacetsWrap.appendChild(modelSelect);
+    filterFacetsWrap.appendChild(dateSelect);
+    filterFacetsWrap.appendChild(facetSep);
+    filterFacetsWrap.appendChild(minCostCtrl.box);
+    filterFacetsWrap.appendChild(minDurCtrl.box);
+    filterFacetsWrap.appendChild(maxCacheCtrl.box);
+
+    const clearFiltersBtn = doc.createElement('button');
+    clearFiltersBtn.type = 'button';
+    clearFiltersBtn.className = 'rt-clear-btn';
+    clearFiltersBtn.setAttribute('data-rt-action', 'clear-filters');
+    clearFiltersBtn.textContent = rtT('reqTable.clearAllFilters');
+
+    filterControlsRow.appendChild(filterFacetsWrap);
+    filterControlsRow.appendChild(clearFiltersBtn);
+    filterBarEl.appendChild(filterControlsRow);
+    rootEl.appendChild(filterBarEl);
+
+    const chipsEl = doc.createElement('div');
+    chipsEl.className = 'rt-filter-chips';
+    chipsEl.setAttribute('data-rt-filter-chips', 'true');
+    chipsEl.hidden = true;
+    rootEl.appendChild(chipsEl);
 
     const toastEl = doc.createElement('div');
     toastEl.className = 'rt-toast-bar';
@@ -1902,6 +2315,21 @@
         if (colHeadEls[col.key]) colHeadEls[col.key].textContent = rtT(col.i18nKey);
       }
       emptyEl.textContent = rtT('reqTable.emptyFiltered');
+      searchInput.placeholder = rtT('reqTable.searchPlaceholder');
+      filterToggleLabel.textContent = rtT('reqTable.filtersBtn');
+      modelSelect.setAttribute('aria-label', rtT('reqTable.colModel'));
+      const dateOpts = dateSelect.options || dateSelect.children || [];
+      for (let i = 0; i < DATE_PRESET_OPTS.length; i++) {
+        if (dateOpts[i]) dateOpts[i].textContent = rtT(DATE_PRESET_OPTS[i][1]);
+      }
+      minCostCtrl.lbl.textContent = rtT('reqTable.filterCostMin');
+      minDurCtrl.lbl.textContent = rtT('reqTable.filterDurMin');
+      maxCacheCtrl.lbl.textContent = rtT('reqTable.filterCacheMax');
+      clearFiltersBtn.textContent = rtT('reqTable.clearAllFilters');
+      prevPageBtn.textContent = rtT('reqTable.pagerPrev');
+      nextPageBtn.textContent = rtT('reqTable.pagerNext');
+      syncModelSelectOptions();
+      renderActiveFilterChips();
       if (toastState && toastState.persistent) {
         renderToastEl(toastState);
       }
@@ -1915,10 +2343,30 @@
     footerEl.className = 'rt-footer';
     const pagerInfoEl = doc.createElement('span');
     pagerInfoEl.setAttribute('data-rt-pager', 'true');
+    const footerRightEl = doc.createElement('div');
+    footerRightEl.className = 'rt-footer-right';
+    const pagerControlsEl = doc.createElement('div');
+    pagerControlsEl.className = 'rt-pager-controls';
+    pagerControlsEl.setAttribute('data-rt-pager-controls', 'true');
+    pagerControlsEl.hidden = true;
+    const prevPageBtn = doc.createElement('button');
+    prevPageBtn.type = 'button';
+    prevPageBtn.className = 'rt-btn';
+    prevPageBtn.setAttribute('data-rt-page', 'prev');
+    prevPageBtn.textContent = rtT('reqTable.pagerPrev');
+    const nextPageBtn = doc.createElement('button');
+    nextPageBtn.type = 'button';
+    nextPageBtn.className = 'rt-btn';
+    nextPageBtn.setAttribute('data-rt-page', 'next');
+    nextPageBtn.textContent = rtT('reqTable.pagerNext');
+    pagerControlsEl.appendChild(prevPageBtn);
+    pagerControlsEl.appendChild(nextPageBtn);
     const pricingFootEl = doc.createElement('span');
     pricingFootEl.setAttribute('data-rt-pricing-footer', 'true');
+    footerRightEl.appendChild(pagerControlsEl);
+    footerRightEl.appendChild(pricingFootEl);
     footerEl.appendChild(pagerInfoEl);
-    footerEl.appendChild(pricingFootEl);
+    footerEl.appendChild(footerRightEl);
     rootEl.appendChild(footerEl);
 
     function createRefreshSvg(documentObj) {
@@ -2114,6 +2562,433 @@
       return parts.join('\x1e');
     }
 
+    function getEffectiveFilterPayload() {
+      let startMs = state.startMs;
+      let endMs = state.endMs;
+      if (state.datePreset && state.datePreset !== 'all' && startMs === null) {
+        const bounds = ledgerFilterMod?.resolveDatePresetBounds
+          ? ledgerFilterMod.resolveDatePresetBounds(state.datePreset)
+          : (() => {
+            const now = Date.now();
+            if (state.datePreset === '24h') return { startMs: now - 86400000, endMs: null };
+            if (state.datePreset === '7d') return { startMs: now - 7 * 86400000, endMs: null };
+            if (state.datePreset === '30d') return { startMs: now - 30 * 86400000, endMs: null };
+            return { startMs: null, endMs: null };
+          })();
+        startMs = bounds.startMs;
+        if (bounds.endMs !== null) endMs = bounds.endMs;
+      }
+      const payload = {
+        status: state.statusFilter || 'all',
+        annotationFilter: state.annotationFilter || 'all',
+        source: normalizeSourceFilter(state.sourceFilter),
+        accountScopeKey: state.accountScope || 'all',
+        sortBy: state.sortBy || 'time_desc'
+      };
+      const q = String(state.query || '').trim();
+      if (q) payload.query = q;
+      if (Array.isArray(state.models) && state.models.length > 0) payload.models = state.models.slice();
+      if (startMs !== null) payload.startMs = startMs;
+      if (endMs !== null) payload.endMs = endMs;
+      if (state.minCostUsd !== null) payload.minCostUsd = state.minCostUsd;
+      if (state.maxCostUsd !== null) payload.maxCostUsd = state.maxCostUsd;
+      if (state.minDurationMs !== null) payload.minDurationMs = state.minDurationMs;
+      if (state.maxDurationMs !== null) payload.maxDurationMs = state.maxDurationMs;
+      if (state.minTokens !== null) payload.minTokens = state.minTokens;
+      if (state.maxTokens !== null) payload.maxTokens = state.maxTokens;
+      if (state.maxCacheHitPct !== null) payload.maxCacheHitPct = state.maxCacheHitPct;
+      return payload;
+    }
+
+    function getFilterSignaturePart() {
+      const f = getEffectiveFilterPayload();
+      return JSON.stringify({
+        q: f.query || '',
+        m: f.models || [],
+        af: state.annotationFilter || 'all',
+        dp: state.datePreset || 'all',
+        s: state.startMs,
+        e: state.endMs,
+        cMin: state.minCostUsd,
+        cMax: state.maxCostUsd,
+        dMin: state.minDurationMs,
+        dMax: state.maxDurationMs,
+        tMin: state.minTokens,
+        tMax: state.maxTokens,
+        chMax: state.maxCacheHitPct
+      });
+    }
+
+    function collectKnownModels(records) {
+      let changed = false;
+      if (Array.isArray(remoteState.availableModels)) {
+        for (const m of remoteState.availableModels) {
+          if (m && !knownModelsSet.has(m)) { knownModelsSet.add(m); changed = true; }
+        }
+      }
+      if (Array.isArray(records)) {
+        for (const rec of records) {
+          const id = ledgerFilterMod?.resolvePrimaryModelId
+            ? ledgerFilterMod.resolvePrimaryModelId(rec)
+            : String(rec?.modelKey || rec?.modelExactId || rec?.model || '').trim();
+          if (id && !knownModelsSet.has(id)) { knownModelsSet.add(id); changed = true; }
+        }
+      }
+      for (const m of state.models) {
+        if (m && !knownModelsSet.has(m)) { knownModelsSet.add(m); changed = true; }
+      }
+      if (changed || (modelSelect.options || modelSelect.children || []).length === 0) {
+        syncModelSelectOptions();
+      }
+    }
+
+    function syncModelSelectOptions() {
+      const sortedModels = Array.from(knownModelsSet).sort((a, b) => a.localeCompare(b));
+      const curVal = state.models[0] || '';
+      modelSelect.replaceChildren();
+      const allOpt = doc.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = rtT('reqTable.filterModelAll');
+      modelSelect.appendChild(allOpt);
+      for (const m of sortedModels) {
+        const opt = doc.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        modelSelect.appendChild(opt);
+      }
+      modelSelect.value = curVal;
+    }
+
+    function syncFilterControlInputs() {
+      if (searchInput.value !== state.query) searchInput.value = state.query;
+      modelSelect.value = state.models[0] || '';
+      dateSelect.value = state.datePreset || 'all';
+      const costStr = state.minCostUsd !== null ? String(state.minCostUsd) : '';
+      if (minCostCtrl.inp.value !== costStr) minCostCtrl.inp.value = costStr;
+      const durStr = state.minDurationMs !== null ? String(Number((state.minDurationMs / 1000).toFixed(2))) : '';
+      if (minDurCtrl.inp.value !== durStr) minDurCtrl.inp.value = durStr;
+      const cacheStr = state.maxCacheHitPct !== null ? String(state.maxCacheHitPct) : '';
+      if (maxCacheCtrl.inp.value !== cacheStr) maxCacheCtrl.inp.value = cacheStr;
+      filterBarEl.hidden = !state.filtersExpanded;
+      filterToggleBtn.setAttribute('aria-expanded', state.filtersExpanded ? 'true' : 'false');
+    }
+
+    function buildActiveFilterChipsList() {
+      const chips = [];
+      const q = String(state.query || '').trim();
+      if (q) {
+        chips.push({
+          key: 'query',
+          label: rtT('reqTable.chipSearch', { val: q }),
+          remove: () => { state.query = ''; }
+        });
+      }
+      for (const m of state.models) {
+        chips.push({
+          key: `model:${m}`,
+          label: rtT('reqTable.chipModel', { val: m }),
+          remove: () => { state.models = state.models.filter((x) => x !== m); }
+        });
+      }
+      if (state.datePreset && state.datePreset !== 'all') {
+        const keyMap = {
+          '24h': 'reqTable.filterDate24h',
+          '7d': 'reqTable.filterDate7d',
+          '30d': 'reqTable.filterDate30d'
+        };
+        chips.push({
+          key: 'datePreset',
+          label: rtT(keyMap[state.datePreset] || 'reqTable.filterDate7d'),
+          remove: () => { state.datePreset = 'all'; state.startMs = null; state.endMs = null; }
+        });
+      } else if (state.startMs !== null || state.endMs !== null) {
+        chips.push({
+          key: 'dateRange',
+          label: `${state.startMs ? new Date(state.startMs).toISOString().slice(0, 10) : '…'} – ${state.endMs ? new Date(state.endMs).toISOString().slice(0, 10) : '…'}`,
+          remove: () => { state.startMs = null; state.endMs = null; }
+        });
+      }
+      if (state.minCostUsd !== null) {
+        chips.push({
+          key: 'minCostUsd',
+          label: rtT('reqTable.chipCostMin', { val: state.minCostUsd }),
+          remove: () => { state.minCostUsd = null; }
+        });
+      }
+      if (state.maxCostUsd !== null) {
+        chips.push({
+          key: 'maxCostUsd',
+          label: rtT('reqTable.chipCostMax', { val: state.maxCostUsd }),
+          remove: () => { state.maxCostUsd = null; }
+        });
+      }
+      if (state.minDurationMs !== null) {
+        const secVal = Number((state.minDurationMs / 1000).toFixed(2));
+        chips.push({
+          key: 'minDurationMs',
+          label: rtT('reqTable.chipDurMin', { val: secVal }),
+          remove: () => { state.minDurationMs = null; }
+        });
+      }
+      if (state.maxDurationMs !== null) {
+        const secVal = Number((state.maxDurationMs / 1000).toFixed(2));
+        chips.push({
+          key: 'maxDurationMs',
+          label: rtT('reqTable.chipDurMax', { val: secVal }),
+          remove: () => { state.maxDurationMs = null; }
+        });
+      }
+      if (state.minTokens !== null) {
+        chips.push({
+          key: 'minTokens',
+          label: rtT('reqTable.chipTokensMin', { val: formatCompactTokens(state.minTokens) }),
+          remove: () => { state.minTokens = null; }
+        });
+      }
+      if (state.maxTokens !== null) {
+        chips.push({
+          key: 'maxTokens',
+          label: rtT('reqTable.chipTokensMax', { val: formatCompactTokens(state.maxTokens) }),
+          remove: () => { state.maxTokens = null; }
+        });
+      }
+      if (state.maxCacheHitPct !== null) {
+        chips.push({
+          key: 'maxCacheHitPct',
+          label: rtT('reqTable.chipCacheMax', { val: state.maxCacheHitPct }),
+          remove: () => { state.maxCacheHitPct = null; }
+        });
+      }
+      return chips;
+    }
+
+    function renderActiveFilterChips() {
+      const chips = buildActiveFilterChipsList();
+      const facetCount = chips.length;
+      filterBadgeEl.textContent = String(facetCount);
+      filterBadgeEl.hidden = facetCount === 0;
+      chipsEl.replaceChildren();
+      if (facetCount === 0) {
+        chipsEl.hidden = true;
+        return;
+      }
+      chipsEl.hidden = false;
+      for (const chip of chips) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rt-filter-chip';
+        btn.setAttribute('data-rt-chip', chip.key);
+        const txt = doc.createElement('span');
+        txt.textContent = chip.label;
+        const x = doc.createElement('span');
+        x.className = 'rt-filter-chip-x';
+        x.setAttribute('aria-hidden', 'true');
+        x.textContent = '×';
+        btn.appendChild(txt);
+        btn.appendChild(x);
+        btn.addEventListener('click', () => {
+          chip.remove();
+          state.pageOffset = 0;
+          state.loadedCount = PAGE_STEP;
+          syncFilterControlInputs();
+          applyFiltersNow({ preserveScroll: false });
+        });
+        chipsEl.appendChild(btn);
+      }
+      if (!state.filtersExpanded) {
+        const quickClear = doc.createElement('button');
+        quickClear.type = 'button';
+        quickClear.className = 'rt-clear-btn';
+        quickClear.setAttribute('data-rt-action', 'clear-filters-inline');
+        quickClear.textContent = rtT('reqTable.clearAllFilters');
+        quickClear.addEventListener('click', () => { clearAllFilters(); });
+        chipsEl.appendChild(quickClear);
+      }
+    }
+
+    function clearAllFilters() {
+      if (filterDebounceTimer) {
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = null;
+      }
+      state.statusFilter = 'all';
+      state.annotationFilter = 'all';
+      state.query = '';
+      state.models = [];
+      state.datePreset = 'all';
+      state.startMs = null;
+      state.endMs = null;
+      state.minCostUsd = null;
+      state.maxCostUsd = null;
+      state.minDurationMs = null;
+      state.maxDurationMs = null;
+      state.minTokens = null;
+      state.maxTokens = null;
+      state.maxCacheHitPct = null;
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      syncFilterButtons();
+      syncFilterControlInputs();
+      renderActiveFilterChips();
+      applyFiltersNow({ preserveScroll: false });
+    }
+
+    async function runRemoteQuery() {
+      if (state.disposed || typeof options.onQueryLedger !== 'function') return false;
+      const mySeq = ++querySeq;
+      state.remoteLoading = true;
+      const payload = {
+        ...getEffectiveFilterPayload(),
+        offset: state.pageOffset,
+        limit: state.pageSize
+      };
+      try {
+        const res = await options.onQueryLedger(payload);
+        if (state.disposed || mySeq !== querySeq) return false;
+        state.remoteLoading = false;
+        if (!res || res.ok !== true || res.unavailable === true || !Array.isArray(res.records)) {
+          remoteState.active = false;
+          state.remoteQueryActive = false;
+          render({ force: true, preserveScroll: false });
+          return false;
+        }
+        remoteState = {
+          active: true,
+          records: res.records,
+          totalCount: Number(res.totalCount ?? res.summary?.count ?? res.records.length) || 0,
+          offset: Number(res.offset ?? state.pageOffset) || 0,
+          limit: Number(res.limit ?? state.pageSize) || state.pageSize,
+          hasMore: Boolean(res.hasMore),
+          summaryStats: res.summary ? {
+            count: Number(res.summary.count ?? res.totalCount ?? res.records.length) || 0,
+            totalTokens: Number(res.summary.totalTokens) || 0,
+            totalInputAll: Number(res.summary.totalInputAll) || 0,
+            totalCacheReadAll: Number(res.summary.totalCacheReadAll) || 0,
+            totalCost: Number(res.summary.totalCostUsd ?? res.summary.totalCost) || 0,
+            totalSaved: Number(res.summary.totalCacheSavedUsd ?? res.summary.totalSaved) || 0
+          } : null,
+          availableModels: Array.isArray(res.availableModels) ? res.availableModels : []
+        };
+        state.remoteQueryActive = true;
+        collectKnownModels(res.records);
+        render({ force: true, preserveScroll: false });
+        return true;
+      } catch {
+        if (state.disposed || mySeq !== querySeq) return false;
+        state.remoteLoading = false;
+        remoteState.active = false;
+        state.remoteQueryActive = false;
+        render({ force: true, preserveScroll: false });
+        return false;
+      }
+    }
+
+    function applyFiltersNow(renderOpts = {}) {
+      if (filterDebounceTimer) {
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = null;
+      }
+      renderActiveFilterChips();
+      if (typeof options.onQueryLedger === 'function') {
+        void runRemoteQuery();
+      } else {
+        render({ force: true, preserveScroll: false, ...renderOpts });
+      }
+    }
+
+    function scheduleFilterApply() {
+      renderActiveFilterChips();
+      if (filterDebounceTimer) clearTimeout(filterDebounceTimer);
+      if (debounceMs <= 0) {
+        applyFiltersNow({ preserveScroll: false });
+        return;
+      }
+      filterDebounceTimer = setTimeout(() => {
+        filterDebounceTimer = null;
+        if (!state.disposed) applyFiltersNow({ preserveScroll: false });
+      }, debounceMs);
+    }
+
+    function parseNullableThreshold(rawStr, opts = {}) {
+      const cleaned = String(rawStr || '').trim().replace(/^[$¥€\s]+/, '').replace(/[s%\s]+$/i, '');
+      if (!cleaned) return null;
+      const n = Number(cleaned);
+      if (!Number.isFinite(n) || n < 0) return null;
+      if (opts.max != null && n > opts.max) return opts.max;
+      return opts.scale ? Math.round(n * opts.scale) : n;
+    }
+
+    filterToggleBtn.addEventListener('click', () => {
+      state.filtersExpanded = !state.filtersExpanded;
+      filterBarEl.hidden = !state.filtersExpanded;
+      filterToggleBtn.setAttribute('aria-expanded', state.filtersExpanded ? 'true' : 'false');
+      renderActiveFilterChips();
+    });
+
+    searchInput.addEventListener('input', () => {
+      state.query = searchInput.value;
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    modelSelect.addEventListener('change', () => {
+      const v = String(modelSelect.value || '').trim();
+      state.models = v ? [v] : [];
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      applyFiltersNow({ preserveScroll: false });
+    });
+
+    dateSelect.addEventListener('change', () => {
+      const v = String(dateSelect.value || 'all').trim();
+      state.datePreset = v;
+      state.startMs = null;
+      state.endMs = null;
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      applyFiltersNow({ preserveScroll: false });
+    });
+
+    minCostCtrl.inp.addEventListener('input', () => {
+      state.minCostUsd = parseNullableThreshold(minCostCtrl.inp.value);
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    minDurCtrl.inp.addEventListener('input', () => {
+      state.minDurationMs = parseNullableThreshold(minDurCtrl.inp.value, { scale: 1000 });
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    maxCacheCtrl.inp.addEventListener('input', () => {
+      state.maxCacheHitPct = parseNullableThreshold(maxCacheCtrl.inp.value, { max: 100 });
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    clearFiltersBtn.addEventListener('click', () => {
+      clearAllFilters();
+    });
+
+    prevPageBtn.addEventListener('click', () => {
+      if (!remoteState.active || state.pageOffset <= 0) return;
+      const step = Math.max(1, Number(remoteState.limit) || state.pageSize);
+      state.pageOffset = Math.max(0, state.pageOffset - step);
+      void runRemoteQuery();
+    });
+
+    nextPageBtn.addEventListener('click', () => {
+      if (!remoteState.active || !remoteState.hasMore) return;
+      const step = Math.max(1, Number(remoteState.limit) || state.pageSize);
+      state.pageOffset = state.pageOffset + step;
+      void runRemoteQuery();
+    });
+
     function filterAndSort(records, cacheSig = '', allowCache = true) {
       if (allowCache && cacheSig && filterSortCache.sig === cacheSig && filterSortCache.result) {
         perfStats.sortCacheHits += 1;
@@ -2123,6 +2998,30 @@
       const srcFilter = normalizeSourceFilter(state.sourceFilter);
       const acctScope = state.accountScope || 'all';
       const stFilter = state.statusFilter || 'all';
+
+      const costCache = new Map();
+      const getCachedCost = (r) => {
+        if (!costCache.has(r)) costCache.set(r, computeRecordCostDetail(r, options));
+        return costCache.get(r);
+      };
+
+      const activePayload = getEffectiveFilterPayload();
+      const normalizedFilter = ledgerFilterMod?.normalizeLedgerFilter
+        ? { ...ledgerFilterMod.normalizeLedgerFilter(activePayload), __normalized: true }
+        : null;
+      const hasFacets = Boolean(
+        activePayload.query
+        || (activePayload.models && activePayload.models.length > 0)
+        || activePayload.startMs != null
+        || activePayload.endMs != null
+        || activePayload.minCostUsd != null
+        || activePayload.maxCostUsd != null
+        || activePayload.minDurationMs != null
+        || activePayload.maxDurationMs != null
+        || activePayload.minTokens != null
+        || activePayload.maxTokens != null
+        || activePayload.maxCacheHitPct != null
+      );
 
       const acctScopeNorm = String(acctScope || '').trim().toLowerCase();
       const scoped = records.filter((rec) => {
@@ -2152,14 +3051,18 @@
           if (af === 'positive' && sent !== 'positive') return false;
           if (af === 'negative' && sent !== 'negative') return false;
         }
+        if (hasFacets && normalizedFilter && ledgerFilterMod?.matchesLedgerFilter) {
+          return ledgerFilterMod.matchesLedgerFilter(rec, normalizedFilter, {
+            getSessionTitle: (cid) => getSessionTitle({ cascadeId: cid }),
+            resolveModelLabel: (r) => resolveModelDisplay(r, options).label,
+            resolveCost: (r) => {
+              const c = getCachedCost(r);
+              return { isPriced: c.isPriced, costUsd: c.costUSD, cacheSavedUsd: c.savedUSD };
+            }
+          });
+        }
         return true;
       });
-
-      const costCache = new Map();
-      const getCachedCost = (r) => {
-        if (!costCache.has(r)) costCache.set(r, computeRecordCostDetail(r, options));
-        return costCache.get(r);
-      };
 
       const sortOpts = {
         resolveTotalTokens: (r) => {
@@ -2659,7 +3562,11 @@
               summary
             });
             showToast('ok', rtT('reqTable.annSaved'));
-            render({ force: true, preserveScroll: true });
+            if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+              void runRemoteQuery();
+            } else {
+              render({ force: true, preserveScroll: true });
+            }
           } else {
             showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
           }
@@ -2729,7 +3636,11 @@
               summary: null
             });
             showToast('ok', rtT('reqTable.annDeleted'));
-            render({ force: true, preserveScroll: true });
+            if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+              void runRemoteQuery();
+            } else {
+              render({ force: true, preserveScroll: true });
+            }
           } else {
             showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
           }
@@ -3036,16 +3947,31 @@
 
     function updateFooter(shownCount, displayCapCount, pricingMeta, totalMatchCount = displayCapCount) {
       const effectiveTotal = Number.isFinite(Number(totalMatchCount)) ? Number(totalMatchCount) : Number(displayCapCount || 0);
-      if (effectiveTotal <= 0) {
-        pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
-      } else if (effectiveTotal > displayCapCount) {
-        pagerInfoEl.textContent = rtT('reqTable.pagerRangeCapped', {
-          shown: shownCount,
-          total: effectiveTotal,
-          cap: displayCapCount
-        });
+      if (remoteState.active) {
+        if (effectiveTotal <= 0 || shownCount <= 0) {
+          pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
+        } else {
+          const from = remoteState.offset + 1;
+          const to = Math.min(effectiveTotal, remoteState.offset + shownCount);
+          pagerInfoEl.textContent = rtT('reqTable.pagerSqliteRange', { from, to, total: effectiveTotal });
+        }
+        const showPager = effectiveTotal > remoteState.limit || remoteState.offset > 0;
+        pagerControlsEl.hidden = !showPager;
+        prevPageBtn.disabled = remoteState.loading || remoteState.offset <= 0;
+        nextPageBtn.disabled = remoteState.loading || !remoteState.hasMore;
       } else {
-        pagerInfoEl.textContent = rtT('reqTable.pagerRange', { shown: shownCount, total: effectiveTotal });
+        pagerControlsEl.hidden = true;
+        if (effectiveTotal <= 0) {
+          pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
+        } else if (effectiveTotal > displayCapCount) {
+          pagerInfoEl.textContent = rtT('reqTable.pagerRangeCapped', {
+            shown: shownCount,
+            total: effectiveTotal,
+            cap: displayCapCount
+          });
+        } else {
+          pagerInfoEl.textContent = rtT('reqTable.pagerRange', { shown: shownCount, total: effectiveTotal });
+        }
       }
       pricingFootEl.textContent = rtT('reqTable.pricingFoot', { updated: pricingMeta.updatedText, sources: pricingMeta.sources });
     }
@@ -3162,10 +4088,15 @@
       syncFilterButtons();
 
       const raw = getRawRecords();
+      collectKnownModels(raw);
       const pricingMeta = getPricingCatalogMeta();
-      const recordsSig = computeRecordsSignature(raw);
-      const filterSortSig = `${recordsSig}\x1f${state.sourceFilter}\x1f${state.accountScope}\x1f${state.statusFilter}\x1f${state.annotationFilter}\x1f${annotationVersion}\x1f${state.sortBy}\x1f${state.maxRows}\x1f${pricingMeta.sig}\x1f${state.lang}`;
-      const metaSig = `${state.lang}|${state.statusFilter}|${state.annotationFilter}|${annotationVersion}|${state.sortBy}|${state.sourceFilter}|${state.accountScope}|${state.expandedCallId || ''}|${state.hiddenCols.join(',')}`;
+      const filterSigPart = getFilterSignaturePart();
+      const remoteSigPart = remoteState.active
+        ? `remote:${remoteState.offset}:${remoteState.limit}:${remoteState.totalCount}:${computeRecordsSignature(remoteState.records)}`
+        : 'local';
+      const recordsSig = remoteState.active ? remoteSigPart : computeRecordsSignature(raw);
+      const filterSortSig = `${recordsSig}\x1f${state.sourceFilter}\x1f${state.accountScope}\x1f${state.statusFilter}\x1f${state.annotationFilter}\x1f${annotationVersion}\x1f${state.sortBy}\x1f${state.maxRows}\x1f${filterSigPart}\x1f${pricingMeta.sig}\x1f${state.lang}`;
+      const metaSig = `${state.lang}|${state.statusFilter}|${state.annotationFilter}|${annotationVersion}|${state.sortBy}|${state.sourceFilter}|${state.accountScope}|${filterSigPart}|${remoteState.active ? remoteState.offset : ''}|${state.expandedCallId || ''}|${state.hiddenCols.join(',')}`;
       const renderSig = `${filterSortSig}\x1f${state.loadedCount}\x1f${state.expandedCallId || ''}\x1f${state.hiddenCols.join(',')}`;
 
       if (!opts.force && !opts.virtualWindowRefresh && latestRenderSig && renderSig === latestRenderSig) {
@@ -3173,8 +4104,26 @@
         return;
       }
 
-      const allowSortCache = !opts.force || Boolean(opts.reuseSortCache);
-      const { rows, totalMatchCount, summaryStats, costCache } = filterAndSort(raw, filterSortSig, allowSortCache);
+      let rows;
+      let totalMatchCount;
+      let summaryStats;
+      let costCache;
+      if (remoteState.active) {
+        rows = remoteState.records.slice();
+        totalMatchCount = remoteState.totalCount;
+        costCache = new Map();
+        for (const rec of rows) {
+          costCache.set(rec, computeRecordCostDetail(rec, options));
+        }
+        summaryStats = remoteState.summaryStats;
+      } else {
+        const allowSortCache = !opts.force || Boolean(opts.reuseSortCache);
+        const computed = filterAndSort(raw, filterSortSig, allowSortCache);
+        rows = computed.rows;
+        totalMatchCount = computed.totalMatchCount;
+        summaryStats = computed.summaryStats;
+        costCache = computed.costCache;
+      }
       latestRenderedRows = rows;
       latestCostCache = costCache;
       latestPricingMeta = pricingMeta;
@@ -3185,7 +4134,9 @@
 
       renderSummary(rows, costCache, totalMatchCount, summaryStats);
 
-      const shownCount = Math.min(rows.length, Math.min(state.maxRows, state.loadedCount));
+      const shownCount = remoteState.active
+        ? rows.length
+        : Math.min(rows.length, Math.min(state.maxRows, state.loadedCount));
       const visible = rows.slice(0, shownCount);
       const visibleKeys = visible.map((r, i) => getRecordKey(r, i));
 
@@ -3449,7 +4400,11 @@
             if (!prevKeys.has(getRecordKey(nextRecs[i], i))) added++;
           }
           if (typeof res?.addedCount === 'number') added = res.addedCount;
-          render({ force: true, preserveScroll: true });
+          if (typeof options.onQueryLedger === 'function') {
+            await runRemoteQuery();
+          } else {
+            render({ force: true, preserveScroll: true });
+          }
           showToast('ok', added > 0 ? rtT('reqTable.refreshAdded', { n: added }) : rtT('reqTable.refreshUpToDate'));
         }
       } catch (err) {
@@ -3599,11 +4554,7 @@
         if (typeof options.onExport === 'function') {
           return await options.onExport({
             format: effectiveFmt,
-            status: state.statusFilter || 'all',
-            annotationFilter: state.annotationFilter || 'all',
-            source: normalizeSourceFilter(state.sourceFilter),
-            accountScopeKey: state.accountScope || 'all',
-            sortBy: state.sortBy || 'time_desc'
+            ...getEffectiveFilterPayload()
           });
         }
         return { ok: false, canceled: false, empty: false, errorCode: 'export_unavailable', retryable: false };
@@ -3772,6 +4723,11 @@
     function destroy() {
       if (state.disposed) return;
       state.disposed = true;
+      querySeq += 1;
+      if (filterDebounceTimer) {
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = null;
+      }
       exportCtrl?.dispose?.();
       if (toastTimer) {
         clearTimeout(toastTimer);
@@ -3796,8 +4752,20 @@
     }
 
     function onKeyDown(ev) {
-      if (!ev || ev.key !== 'Escape' || ev.isComposing || ev.keyCode === 229) return;
+      if (!ev || ev.isComposing || ev.keyCode === 229) return;
       if (state.disposed) return;
+      if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        const active = shadow?.activeElement || doc?.activeElement || null;
+        const tag = String(active?.tagName || '').toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !active?.isContentEditable) {
+          if (isHostActuallyVisible() && (isFocusInsideComponent() || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument()))) {
+            ev.preventDefault?.();
+            searchInput.focus?.({ preventScroll: true });
+            return;
+          }
+        }
+      }
+      if (ev.key !== 'Escape') return;
       if (!isHostConnected()) {
         destroy();
         return;
@@ -3827,6 +4795,9 @@
     render({ force: true, preserveScroll: false });
     if (options.annotationsApi && typeof options.annotationsApi.list === 'function') {
       void loadAnnotationsFromBackend();
+    }
+    if (typeof options.onQueryLedger === 'function' && options.queryOnMount !== false) {
+      void runRemoteQuery();
     }
 
     return {
@@ -3878,9 +4849,46 @@
         }
         if (changed) {
           state.loadedCount = PAGE_STEP;
-          render({ force: true, preserveScroll: false });
+          state.pageOffset = 0;
+          if (typeof options.onQueryLedger === 'function') {
+            void runRemoteQuery();
+          } else {
+            render({ force: true, preserveScroll: false });
+          }
         }
       },
+      setFilters(next = {}, { immediate = true } = {}) {
+        if (state.disposed || !next || typeof next !== 'object') return;
+        if (next.query !== undefined) state.query = String(next.query || '');
+        if (next.models !== undefined) {
+          state.models = Array.isArray(next.models)
+            ? next.models.map((m) => String(m || '').trim()).filter(Boolean)
+            : (typeof next.models === 'string' && next.models.trim() ? [next.models.trim()] : []);
+        }
+        if (next.datePreset !== undefined) state.datePreset = String(next.datePreset || 'all');
+        if (next.startMs !== undefined) state.startMs = Number.isFinite(Number(next.startMs)) && Number(next.startMs) > 0 ? Number(next.startMs) : null;
+        if (next.endMs !== undefined) state.endMs = Number.isFinite(Number(next.endMs)) && Number(next.endMs) > 0 ? Number(next.endMs) : null;
+        if (next.minCostUsd !== undefined) state.minCostUsd = next.minCostUsd === null || next.minCostUsd === '' ? null : (Number.isFinite(Number(next.minCostUsd)) ? Math.max(0, Number(next.minCostUsd)) : null);
+        if (next.maxCostUsd !== undefined) state.maxCostUsd = next.maxCostUsd === null || next.maxCostUsd === '' ? null : (Number.isFinite(Number(next.maxCostUsd)) ? Math.max(0, Number(next.maxCostUsd)) : null);
+        if (next.minDurationMs !== undefined) state.minDurationMs = next.minDurationMs === null || next.minDurationMs === '' ? null : (Number.isFinite(Number(next.minDurationMs)) ? Math.max(0, Number(next.minDurationMs)) : null);
+        if (next.maxDurationMs !== undefined) state.maxDurationMs = next.maxDurationMs === null || next.maxDurationMs === '' ? null : (Number.isFinite(Number(next.maxDurationMs)) ? Math.max(0, Number(next.maxDurationMs)) : null);
+        if (next.minTokens !== undefined) state.minTokens = next.minTokens === null || next.minTokens === '' ? null : (Number.isFinite(Number(next.minTokens)) ? Math.max(0, Math.round(Number(next.minTokens))) : null);
+        if (next.maxTokens !== undefined) state.maxTokens = next.maxTokens === null || next.maxTokens === '' ? null : (Number.isFinite(Number(next.maxTokens)) ? Math.max(0, Math.round(Number(next.maxTokens))) : null);
+        if (next.maxCacheHitPct !== undefined) state.maxCacheHitPct = next.maxCacheHitPct === null || next.maxCacheHitPct === '' ? null : (Number.isFinite(Number(next.maxCacheHitPct)) ? Math.min(100, Math.max(0, Number(next.maxCacheHitPct))) : null);
+        if (next.status !== undefined && ['all', 'success', 'error'].includes(next.status)) state.statusFilter = next.status;
+        if (next.annotationFilter !== undefined || next.annotationStatus !== undefined) {
+          state.annotationFilter = normalizeAnnotationFilter(next.annotationFilter ?? next.annotationStatus);
+        }
+        if (next.filtersExpanded !== undefined) state.filtersExpanded = Boolean(next.filtersExpanded);
+        state.pageOffset = 0;
+        state.loadedCount = PAGE_STEP;
+        syncFilterButtons();
+        syncFilterControlInputs();
+        if (immediate) applyFiltersNow({ preserveScroll: false });
+        else scheduleFilterApply();
+      },
+      clearFilters: clearAllFilters,
+      getActiveFilters: getEffectiveFilterPayload,
       setWidth(w) {
         return applyResponsiveWidth(w);
       },
@@ -3897,8 +4905,9 @@
           if (state.statusFilter === fk && latestRenderSig) return;
           state.statusFilter = fk;
           state.loadedCount = PAGE_STEP;
+          state.pageOffset = 0;
           syncFilterButtons();
-          render({ preserveScroll: false, reuseSortCache: true });
+          applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
         }
       },
       setAnnotationFilter(afk) {
@@ -3906,8 +4915,9 @@
         if (state.annotationFilter === next && latestRenderSig) return;
         state.annotationFilter = next;
         state.loadedCount = PAGE_STEP;
+        state.pageOffset = 0;
         syncFilterButtons();
-        render({ preserveScroll: false, reuseSortCache: true });
+        applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
       },
       setAnnotations(payload) {
         if (state.disposed) return;
@@ -3921,8 +4931,9 @@
           : (EXTENDED_SORT_OPTIONS.includes(sk) ? sk : 'time_desc');
         if (state.sortBy === next && latestRenderSig) return;
         state.sortBy = next;
+        state.pageOffset = 0;
         sortCtrl?.selectValue?.(next, { emit: false, closeAfter: true });
-        render({ preserveScroll: true, reuseSortCache: true });
+        applyFiltersNow({ preserveScroll: true, reuseSortCache: true });
       },
       triggerRefresh: handleRefreshClick,
       triggerSyncPricing: handleSyncPricingClick,
@@ -3936,9 +4947,17 @@
       refresh: () => render({ force: true, preserveScroll: true }),
       getState: () => ({
         ...state,
+        models: state.models.slice(),
+        activeFilters: getEffectiveFilterPayload(),
         hiddenCols: state.hiddenCols.slice(),
         renderedCount: latestVisibleKeys.length,
         totalFilteredCount: latestTotalMatchCount,
+        remotePagination: remoteState.active ? {
+          offset: remoteState.offset,
+          limit: remoteState.limit,
+          totalCount: remoteState.totalCount,
+          hasMore: remoteState.hasMore
+        } : null,
         sortDropdownState: sortCtrl?.getState?.() || null,
         toast: toastState ? { ...toastState } : null,
         perfStats: { ...perfStats }
