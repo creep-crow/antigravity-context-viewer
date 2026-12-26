@@ -1383,6 +1383,7 @@ test('W49-3 4/4: 真实无头 Chromium CDP E2E 验证 Card 09 同名消歧/画�
           lang: 'zh-CN',
           observeLayout: false,
           observeChatDom: false,
+          starGuideAutoDismissMs: 0,
           setTimeout: trackedSetTimeout,
           clearTimeout: trackedClearTimeout,
           getCurrentSession: () => ({ cascadeId: '11111111-2222-4333-8444-555555555555' })

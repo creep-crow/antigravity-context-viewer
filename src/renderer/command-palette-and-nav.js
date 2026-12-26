@@ -3391,9 +3391,9 @@ html[data-om-session-tabs-tone="light"]:not([data-panel-tone="dark"]):not([data-
 html[data-agy-theme*="light" i]:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .ag-msg-star,
 html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body.light-theme:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .ag-msg-star,
 html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body[data-theme="light"]:not([data-panel-tone="dark"]) .ag-msg-star,
-html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .light-theme:not([data-panel-tone="dark"]) .ag-msg-star,
-html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) [data-theme="light"]:not([data-panel-tone="dark"]) .ag-msg-star,
-html:not([data-ag-cp-theme="dark"]) [data-panel-tone="light"] .ag-msg-star {
+html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .light-theme:not(.dark):not(.dark-theme):not([data-panel-tone="dark"]) .ag-msg-star,
+html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) [data-theme="light"]:not(.dark):not(.dark-theme):not([data-panel-tone="dark"]) .ag-msg-star,
+html:not([data-ag-cp-theme="dark"]) [data-panel-tone="light"]:not(.dark):not(.dark-theme) .ag-msg-star {
   color: rgba(71, 85, 105, 0.72);
 }
 html[data-ag-cp-theme="light"] .ag-msg-star:hover,
@@ -3405,9 +3405,9 @@ html[data-om-session-tabs-tone="light"]:not([data-panel-tone="dark"]):not([data-
 html[data-agy-theme*="light" i]:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .ag-msg-star:hover,
 html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body.light-theme:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .ag-msg-star:hover,
 html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body[data-theme="light"]:not([data-panel-tone="dark"]) .ag-msg-star:hover,
-html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .light-theme:not([data-panel-tone="dark"]) .ag-msg-star:hover,
-html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) [data-theme="light"]:not([data-panel-tone="dark"]) .ag-msg-star:hover,
-html:not([data-ag-cp-theme="dark"]) [data-panel-tone="light"] .ag-msg-star:hover {
+html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .light-theme:not(.dark):not(.dark-theme):not([data-panel-tone="dark"]) .ag-msg-star:hover,
+html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) [data-theme="light"]:not(.dark):not(.dark-theme):not([data-panel-tone="dark"]) .ag-msg-star:hover,
+html:not([data-ag-cp-theme="dark"]) [data-panel-tone="light"]:not(.dark):not(.dark-theme) .ag-msg-star:hover {
   color: var(--ag-host-accent, #2563eb);
 }
 html[data-ag-cp-theme="light"] .ag-msg-star.is-active,
@@ -3419,9 +3419,9 @@ html[data-om-session-tabs-tone="light"]:not([data-panel-tone="dark"]):not([data-
 html[data-agy-theme*="light" i]:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .ag-msg-star.is-active,
 html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body.light-theme:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .ag-msg-star.is-active,
 html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body[data-theme="light"]:not([data-panel-tone="dark"]) .ag-msg-star.is-active,
-html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .light-theme:not([data-panel-tone="dark"]) .ag-msg-star.is-active,
-html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) [data-theme="light"]:not([data-panel-tone="dark"]) .ag-msg-star.is-active,
-html:not([data-ag-cp-theme="dark"]) [data-panel-tone="light"] .ag-msg-star.is-active {
+html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) .light-theme:not(.dark):not(.dark-theme):not([data-panel-tone="dark"]) .ag-msg-star.is-active,
+html:not([data-panel-tone="dark"]):not([data-ag-cp-theme="dark"]) body:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([data-om-session-tabs-tone="dark"]) [data-theme="light"]:not(.dark):not(.dark-theme):not([data-panel-tone="dark"]) .ag-msg-star.is-active,
+html:not([data-ag-cp-theme="dark"]) [data-panel-tone="light"]:not(.dark):not(.dark-theme) .ag-msg-star.is-active {
   color: #d97706;
 }
 #ag-cmdk-nav-root .ag-star-guide-popover {
@@ -3833,6 +3833,17 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
   background: var(--ag-cp-thinking-bg, rgba(24, 26, 31, 0.98)) !important;
   border-color: var(--ag-cp-thinking-border, rgba(255, 255, 255, 0.18));
   box-shadow: var(--ag-cp-shadow);
+}
+:root[${LITE_MODE_ATTR}="true"] .ag-msg-star,
+body[${LITE_MODE_ATTR}="true"] .ag-msg-star {
+  transition: none !important;
+  transition-duration: 0s !important;
+  animation: none !important;
+}
+:root[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
+body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
+#ag-cmdk-nav-root[${LITE_MODE_ATTR}="true"] .ag-star-guide-popover {
+  box-shadow: var(--ag-cp-popover-shadow, 0 4px 12px rgba(0, 0, 0, 0.24));
 }
 `;
   }
@@ -4288,6 +4299,7 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
       starGuideSessionId: '',
       starGuideShownAt: 0,
       starGuideHovered: false,
+      starGuideFocused: false,
       starGuideAutoDismissTimer: null,
       starGuideScrollHandler: null,
       starGuideScrollRaf: null,
@@ -4299,6 +4311,8 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
       starGuideFocusInHandler: null,
       starGuideMouseEnterHandler: null,
       starGuideMouseLeaveHandler: null,
+      starGuideFocusOnPopHandler: null,
+      starGuideBlurOnPopHandler: null,
       navPointerMoveHandler: null,
       navPointerDownHandler: null,
       navMouseEnterHandler: null,
@@ -7109,14 +7123,24 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
           return true;
         }
       }
+      let dismissedPassiveStarGuideOnEsc = false;
       if (
         (event.key === 'Escape' || event.key === 'Esc')
         && dom.starGuideEl
         && !dom.starGuideEl.hidden
       ) {
-        safePrevent(event);
+        const focusedInsideGuide = Boolean(
+          doc
+          && doc.activeElement
+          && typeof dom.starGuideEl.contains === 'function'
+          && dom.starGuideEl.contains(doc.activeElement)
+        );
         markBookmarkStarGuideSeen({ persistBackend: true });
-        return true;
+        if (focusedInsideGuide) {
+          safePrevent(event);
+          return true;
+        }
+        dismissedPassiveStarGuideOnEsc = true;
       }
       if (
         (event.key === 'Escape' || event.key === 'Esc')
@@ -7145,7 +7169,7 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
         }
       }
       const action = shortcutManager.match(event);
-      if (!action) return false;
+      if (!action) return dismissedPassiveStarGuideOnEsc;
       if (isEditableTarget(event.target) && !event.ctrlKey && !event.altKey && !event.metaKey) return false;
       if (action === 'palette.open') {
         safePrevent(event);
@@ -7765,9 +7789,17 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
         if (dom.starGuideMouseLeaveHandler) {
           try { dom.starGuideEl.removeEventListener('mouseleave', dom.starGuideMouseLeaveHandler); } catch { }
         }
+        if (dom.starGuideFocusOnPopHandler) {
+          try { dom.starGuideEl.removeEventListener('focusin', dom.starGuideFocusOnPopHandler); } catch { }
+        }
+        if (dom.starGuideBlurOnPopHandler) {
+          try { dom.starGuideEl.removeEventListener('focusout', dom.starGuideBlurOnPopHandler); } catch { }
+        }
       }
       dom.starGuideMouseEnterHandler = null;
       dom.starGuideMouseLeaveHandler = null;
+      dom.starGuideFocusOnPopHandler = null;
+      dom.starGuideBlurOnPopHandler = null;
     }
 
     function destroyBookmarkStarGuide() {
@@ -7781,7 +7813,13 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
       dom.starGuideSessionId = '';
       dom.starGuideShownAt = 0;
       dom.starGuideHovered = false;
+      dom.starGuideFocused = false;
       if (dom.starGuideEl) {
+        if (doc && doc.activeElement && typeof dom.starGuideEl.contains === 'function' && dom.starGuideEl.contains(doc.activeElement)) {
+          if (typeof doc.activeElement.blur === 'function') {
+            try { doc.activeElement.blur(); } catch { }
+          }
+        }
         try {
           if (dom.starGuideEl.parentNode && typeof dom.starGuideEl.parentNode.removeChild === 'function') {
             dom.starGuideEl.parentNode.removeChild(dom.starGuideEl);
@@ -7801,6 +7839,7 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
         || !dom.starGuideEl
         || dom.starGuideEl.hidden
         || dom.starGuideHovered
+        || dom.starGuideFocused
         || isNavWindowMinimizedOrHidden()
       ) {
         return;
@@ -7874,6 +7913,25 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
 
     function ensureStarGuideTransientListeners(pop, composerObserveTargets) {
       if (!doc || !pop || controllerDisposed) return;
+      const resumeStarGuideAutoDismissAfterInteraction = () => {
+        if (
+          controllerDisposed
+          || bookmarkStarGuideSeen
+          || !dom.starGuideEl
+          || dom.starGuideEl.hidden
+          || dom.starGuideHovered
+          || dom.starGuideFocused
+        ) {
+          return;
+        }
+        if (!(starGuideAutoDismissMs > 0)) return;
+        const elapsed = Math.max(0, nowFn() - (dom.starGuideShownAt || 0));
+        const remaining = Math.max(
+          Math.min(STAR_GUIDE_HOVER_GRACE_MS, starGuideAutoDismissMs),
+          starGuideAutoDismissMs - elapsed
+        );
+        scheduleStarGuideAutoDismiss(remaining);
+      };
       if (typeof pop.addEventListener === 'function' && !dom.starGuideMouseEnterHandler) {
         dom.starGuideMouseEnterHandler = () => {
           dom.starGuideHovered = true;
@@ -7881,17 +7939,26 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
         };
         dom.starGuideMouseLeaveHandler = () => {
           dom.starGuideHovered = false;
-          if (controllerDisposed || bookmarkStarGuideSeen || !dom.starGuideEl || dom.starGuideEl.hidden) return;
-          if (!(starGuideAutoDismissMs > 0)) return;
-          const elapsed = Math.max(0, nowFn() - (dom.starGuideShownAt || 0));
-          const remaining = Math.max(
-            Math.min(STAR_GUIDE_HOVER_GRACE_MS, starGuideAutoDismissMs),
-            starGuideAutoDismissMs - elapsed
-          );
-          scheduleStarGuideAutoDismiss(remaining);
+          resumeStarGuideAutoDismissAfterInteraction();
         };
         pop.addEventListener('mouseenter', dom.starGuideMouseEnterHandler);
         pop.addEventListener('mouseleave', dom.starGuideMouseLeaveHandler);
+      }
+      if (typeof pop.addEventListener === 'function' && !dom.starGuideFocusOnPopHandler) {
+        dom.starGuideFocusOnPopHandler = () => {
+          dom.starGuideFocused = true;
+          clearStarGuideAutoDismissTimer();
+        };
+        dom.starGuideBlurOnPopHandler = (ev) => {
+          const nextFocus = ev && ev.relatedTarget;
+          if (nextFocus && typeof pop.contains === 'function' && pop.contains(nextFocus)) {
+            return;
+          }
+          dom.starGuideFocused = false;
+          resumeStarGuideAutoDismissAfterInteraction();
+        };
+        pop.addEventListener('focusin', dom.starGuideFocusOnPopHandler);
+        pop.addEventListener('focusout', dom.starGuideBlurOnPopHandler);
       }
       if (typeof doc.addEventListener === 'function') {
         if (!dom.starGuideScrollHandler) {
@@ -8718,7 +8785,7 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
           'aria-live': 'polite'
         });
         if (!pop) return false;
-        const iconSpan = makeEl('span', 'ag-star-guide-icon');
+        const iconSpan = makeEl('span', 'ag-star-guide-icon', { 'aria-hidden': 'true' });
         if (iconSpan) {
           iconSpan.innerHTML = ICONS.starFilled;
           pop.appendChild(iconSpan);
@@ -8742,6 +8809,7 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
         dom.starGuideEl = pop;
         dom.starGuideShownAt = nowFn();
         dom.starGuideHovered = false;
+        dom.starGuideFocused = false;
         freshlyCreated = true;
       } else {
         const textSpan = typeof pop.querySelector === 'function' ? pop.querySelector('.ag-star-guide-text') : null;
@@ -9470,6 +9538,8 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
             || tid === 'assistant-message'
             || tid === 'user-input-step'
             || cur.getAttribute('data-message-author-role') != null
+            || cur.getAttribute('data-ag-message-role') != null
+            || cur.getAttribute('data-ag-step-index') != null
           ) {
             insideChatHistory = true;
           }
@@ -11273,7 +11343,11 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
         pendingWorkCount: incQueue.walkStack.length
           + Math.max(0, incQueue.preList.length - incQueue.preHead)
           + Math.max(0, incQueue.starList.length - incQueue.starHead),
-        hasActiveRaf: dom.enhanceRaf != null || dom.navGeoRaf != null,
+        hasActiveRaf: dom.enhanceRaf != null
+          || dom.navGeoRaf != null
+          || dom.navKeydownRaf != null
+          || dom.starGuideScrollRaf != null
+          || dom.starGuideComposerResizeRaf != null,
         liteModeActive: isLiteModeActive()
       };
     }
@@ -11701,13 +11775,30 @@ body[${LITE_MODE_ATTR}="true"] #ag-cmdk-nav-root .ag-star-guide-popover,
           if (!dom.navDocPointerdownHandler) {
             dom.navDocPointerdownHandler = (ev) => {
               const tgt = ev && ev.target;
-              if (tgt && isInsideComposerNode(tgt)) {
+              const inComposer = Boolean(tgt && isInsideComposerNode(tgt));
+              if (inComposer) {
                 lastComposerInteractionAt = nowFn();
-              }
-              if (dom.starGuideEl && !dom.starGuideEl.hidden) {
+                if (dom.starGuideEl && !dom.starGuideEl.hidden) {
+                  destroyBookmarkStarGuide();
+                }
+              } else if (dom.starGuideEl && !dom.starGuideEl.hidden) {
                 const inGuide = Boolean(tgt && typeof dom.starGuideEl.contains === 'function' && dom.starGuideEl.contains(tgt));
                 const inStar = Boolean(tgt && findAttrTarget(tgt, ['data-ag-star-action']));
-                if (!inGuide && !inStar) {
+                const targetClientW = Number((ev && ev.clientWidth) || (tgt && tgt.clientWidth) || 0);
+                const targetClientH = Number((ev && ev.clientHeight) || (tgt && tgt.clientHeight) || 0);
+                const offsetX = Number(ev && ev.offsetX);
+                const offsetY = Number(ev && ev.offsetY);
+                const isNativeScrollbarClick = Boolean(
+                  tgt
+                  && dom.starGuideAnchorStar
+                  && typeof tgt.contains === 'function'
+                  && tgt.contains(dom.starGuideAnchorStar)
+                  && (
+                    (targetClientW > 0 && Number.isFinite(offsetX) && offsetX >= Number(tgt.clientWidth))
+                    || (targetClientH > 0 && Number.isFinite(offsetY) && offsetY >= Number(tgt.clientHeight))
+                  )
+                );
+                if (!inGuide && !inStar && !isNativeScrollbarClick) {
                   markBookmarkStarGuideSeen({ persistBackend: true });
                 }
               }

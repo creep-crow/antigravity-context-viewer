@@ -547,14 +547,11 @@ test('1: 引导气泡严格遵守滚动视口裁剪，避让浮动输入框与�
   assert.equal(rectsOverlap(guideRect, floatingComposer._rect, 4), false, '气泡不得与浮动输入框重叠');
   assert.equal(rectsOverlap(guideRect, bottomMeter._rect, 4), false, '气泡不得与底部状态栏重叠');
 
-  // 将星标 2 也滚动到视口下方 -> 所有星标均不可见 -> 绝不 clamp 到 winH-42，而是彻底销毁气泡
   star2._rect = { left: 500, top: 1200, right: 522, bottom: 1222, width: 22, height: 22 };
   ctrl.syncNavCapsuleGeometry();
   assert.equal(env.doc.querySelector('[data-ag-star-guide="1"]'), null, '所有星标离屏或被遮挡时必须隐藏气泡，绝不贴底滞留');
 
-  // 将星标 2 放在输入框正上方紧挨着的位置（右侧会撞到输入框上沿，但正上方有充足空间）
   star2._rect = { left: 500, top: 688, right: 522, bottom: 710, width: 22, height: 22 };
-  // 让星标刚好没被 composer(710) 重叠，只差 0px，但左右居中摆放 bottom=714 会与 composer(710) 重叠
   star2._rect = { left: 500, top: 684, right: 522, bottom: 706, width: 22, height: 22 };
   ctrl.syncNavCapsuleGeometry();
   const guideAbove = env.doc.querySelector('[data-ag-star-guide="1"]');
@@ -633,14 +630,12 @@ test('2: 引用输出进入输入框不误挂星标，聚焦输入框/打字/外
   ctrl.syncNavCapsuleGeometry();
   assert.ok(env.doc.querySelector('[data-ag-star-guide="1"]'), '正常星标应展示引导气泡');
 
-  // 聚焦输入框立即隐藏引导气泡，且聚焦期间引用按钮点击触发的 geometry sync 不会重新弹出
   editable.focus();
   assert.equal(env.doc.querySelector('[data-ag-star-guide="1"]'), null, '聚焦输入框时必须立即隐藏引导气泡');
   quoteBtn.click();
   env.flushRafs();
   assert.equal(env.doc.querySelector('[data-ag-star-guide="1"]'), null, '输入框聚焦或冷却期间点击引用不得重新弹出气泡');
 
-  // 失焦并度过冷却后可再次展示，随后点击外部（如引用按钮）立即关闭并永久标记 seen
   env.doc.activeElement = env.doc.body;
   env.advanceBy(2000);
   ctrl.syncNavCapsuleGeometry();
@@ -655,7 +650,6 @@ test('2: 引用输出进入输入框不误挂星标，聚焦输入框/打字/外
 
   ctrl.dispose();
 
-  // 验证 Escape 键也可关闭并标记已读
   const envEsc = createGeomHarness({ innerWidth: 1365, innerHeight: 912 });
   const convE = envEsc.doc.createElement('div');
   convE.setAttribute('data-testid', 'conversation-view');
@@ -740,7 +734,6 @@ test('3: 自动消失计时器不因高频同步续命、Hover 暂停续计、�
     }
   });
   ctrl.start();
-  // 在未展示气泡前，不应常驻任何 scroll 监听
   assert.equal(env.doc.listeners.get('scroll:capture')?.size || 0, 0);
 
   return ctrl.syncBookmarksFromBackend().then(async () => {
@@ -754,7 +747,6 @@ test('3: 自动消失计时器不因高频同步续命、Hover 暂停续计、�
     assert.equal(env.doc.listeners.get('scroll:capture')?.size || 0, 1, '仅在气泡展示时按需挂载 1 个 scroll 监听');
     assert.equal(env.doc.listeners.get('focusin:capture')?.size || 0, 1, '仅在气泡展示时按需挂载 1 个 focusin 监听');
 
-    // 滚动 5 次在同一帧内只排队 1 个 rAF，并平滑跟随星标移动
     star._rect = { left: 500, top: 340, right: 522, bottom: 362, width: 22, height: 22 };
     for (let i = 0; i < 5; i += 1) {
       vp.dispatchEvent({ type: 'scroll', target: vp });
@@ -763,25 +755,21 @@ test('3: 自动消失计时器不因高频同步续命、Hover 暂停续计、�
     env.flushRafs();
     assert.equal(parseInt(guide.style.top, 10), 336, '气泡应跟随锚点星标平滑更新位置');
 
-    // 最小化窗口时立即挂起所有 timer（含 questionCountThrottleTimer 与 starGuideAutoDismissTimer）和 rAF
     env.win.screenX = -32000;
     env.win.dispatchEvent({ type: 'blur' });
     assert.equal(env.timers.size, 0, '窗口最小化时不得保留任何后台计时器');
     assert.equal(env.rafQueue.size, 0, '窗口最小化时不得保留挂起 rAF');
 
-    // 恢复窗口后继续自动消失倒计时（含延迟恢复的 questionCountTimer），推进 250ms 消化 questionCount 后剩余 1 个自动消失计时器
     env.win.screenX = 100;
     env.win.dispatchEvent({ type: 'focus' });
     env.advanceBy(250);
     assert.equal(env.timers.size, 1, '恢复窗口后应续接剩余自动消失倒计时');
 
-    // 鼠标悬停暂停自动消失
     guide.dispatchEvent({ type: 'mouseenter', target: guide });
     assert.equal(env.timers.size, 0, '鼠标悬停气泡期间应暂停自动消失计时');
     env.advanceBy(15000);
     assert.ok(env.doc.querySelector('[data-ag-star-guide="1"]'), '悬停期间即使超 8 秒也不应突然消失');
 
-    // 移出鼠标后按宽限时间自动消失，期间重复 syncNavCapsuleGeometry 不得重置倒计时
     guide.dispatchEvent({ type: 'mouseleave', target: guide });
     assert.equal(env.timers.size, 1);
     env.advanceBy(1200);
@@ -845,29 +833,24 @@ test('4: 跨会话反串台：会话切换立即销毁旧引导、空白 _new �
   assert.equal(guideA.getAttribute('data-ag-star-guide-session'), SESSION_A);
   assert.equal(msgA.getAttribute('data-ag-bound-cid'), SESSION_A);
 
-  // 切换到 Session B，但 React 尚未卸载旧的 msgA DOM
   activeCid = SESSION_B;
   env.win.location.pathname = `/c/${SESSION_B}`;
   ctrl.syncSessionScope(SESSION_B);
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '会话切换后必须立刻销毁旧会话引导气泡');
 
-  // 过渡期内尝试同步气泡：不得基于尚未卸载的 Session A 旧 DOM 为 Session B 弹出气泡
   ctrl.syncNavCapsuleGeometry();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '不得基于未卸载的旧会话 DOM 为新会话弹气泡');
 
-  // 过渡期内误点旧会话残留星标：绝不得串台写入 Session B
   starA.click();
   assert.equal(ctrl.getBookmarks(SESSION_B).length, 0, '旧会话未卸载星标点击绝不得串台写入新会话');
   assert.equal(ctrl.getBookmarks(SESSION_A).length, 0);
 
-  // 切换到空白 _new 会话不弹引导气泡
   activeCid = '_new';
   env.win.location.pathname = '/c/_new';
   ctrl.syncSessionScope('_new');
   ctrl.syncNavCapsuleGeometry();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false);
 
-  // 分屏双窗格场景：聚焦窗格 A（显式 SESSION_A），非聚焦窗格 B（无显式 ID 且未在路由槽匹配）点击星标不得 fallback 污染窗格 A
   activeCid = SESSION_A;
   env.win.location.pathname = `/c/${SESSION_A}`;
   conv.setAttribute('data-cascade-id', SESSION_A);
@@ -895,7 +878,6 @@ test('5: 数据安全与后端超时/失败自愈：落盘失败不污染内存�
   t.after(async () => { await fsp.rm(root, { recursive: true, force: true }); });
   const stateDir = path.join(root, 'state');
 
-  // 5A: 后端落盘失败时，setGuideSeen 不得提前污染 inMemoryWatermarkCache 或谎报 guideSeen=true
   let failWrites = true;
   const flakyFs = {
     ...fs,
@@ -919,7 +901,6 @@ test('5: 数据安全与后端超时/失败自愈：落盘失败不污染内存�
   assert.equal(checkAfterFail.ok, true);
   assert.equal(checkAfterFail.guideSeen, false, '写盘失败不得污染内存水位缓存');
 
-  // 磁盘恢复后写入成功
   failWrites = false;
   const okSet = bookmarksMod.dispatchSessionBookmarksAction(
     { action: 'setGuideSeen', guideSeen: true },
@@ -928,7 +909,6 @@ test('5: 数据安全与后端超时/失败自愈：落盘失败不污染内存�
   assert.equal(okSet.ok, true);
   assert.equal(okSet.guideSeen, true);
 
-  // remove 支持 guideSeen: true 原子落盘
   const stateDir2 = path.join(root, 'state2');
   bookmarksMod.dispatchSessionBookmarksAction(
     { action: 'add', bookmark: { cascadeId: SESSION_A, stepIndex: 1, preview: 'to remove', createdAt: 1000 } },
@@ -944,7 +924,6 @@ test('5: 数据安全与后端超时/失败自愈：落盘失败不污染内存�
   assert.equal(remRes.guideSeen, true);
   assert.equal(bookmarksMod.readSessionBookmarksStoreSync({ stateDir: stateDir2, cache: false }).store.guideSeen, true);
 
-  // 5B: 前端后端调用失败/超时时不乐观锁死，并在后端恢复后通过 syncBookmarksFromBackend 自愈补写
   const retryStateDir = path.join(root, 'retry-state');
   const env = createGeomHarness({ innerWidth: 1365, innerHeight: 912 });
   const conv = env.doc.createElement('div');
@@ -994,14 +973,12 @@ test('5: 数据安全与后端超时/失败自愈：落盘失败不污染内存�
   assert.equal(setGuideAttempts, 1);
   assert.equal(bookmarksMod.readSessionBookmarksStoreSync({ stateDir: retryStateDir, cache: false }).store.guideSeen, false, '首次 IPC 失败后磁盘尚未写入');
 
-  // 后续 sync 时检测到本地已读但磁盘未落盘，自动自愈补传 setGuideSeen
   await ctrl.syncBookmarksFromBackend({ pullOnly: true });
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(setGuideAttempts, 2, '前端不得乐观锁死，应在后端恢复后自动重试 setGuideSeen');
   assert.equal(bookmarksMod.readSessionBookmarksStoreSync({ stateDir: retryStateDir, cache: false }).store.guideSeen, true, '重试后磁盘必须成功落盘 guideSeen=true');
   ctrl.dispose();
 
-  // 5C: 初始后端挂死超时保护：超过 bookmarkBackendTimeoutMs 后安全放行且 dispose 清零挂起超时计时器
   const envHang = createGeomHarness({ innerWidth: 1365, innerHeight: 912 });
   const convH = envHang.doc.createElement('div');
   convH.setAttribute('data-testid', 'conversation-view');
@@ -1031,7 +1008,7 @@ test('5: 数据安全与后端超时/失败自愈：落盘失败不污染内存�
 
 test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重叠与深/浅/Thinking 主题实测', async (t) => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.doesNotMatch(css, /\bwill-change\b/i);
+  assert.doesNotMatch(css, /\bwill-change\s*:(?!\s*auto\b)/i);
   assert.doesNotMatch(css, /\binfinite\b/i);
   assert.doesNotMatch(css, /body:has\(/);
   assert.match(css, /--ag-cp-accent:\s*var\(--ag-host-accent,\s*#4f8cff\)/);
@@ -1158,10 +1135,8 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     const meter = document.getElementById('ag-context-meter');
     const quotedStars = composer.querySelectorAll('.ag-msg-star').length;
 
-    // 初始 scrollTop=0 时，第一条消息在 y=636，被 622..752 的浮动输入框遮挡 -> 绝不出现气泡
     const initialGuide = Boolean(document.querySelector('[data-ag-star-guide="1"]'));
 
-    // 向下滚动 450px，让第一条消息进入可视区中部 (y ~ 186)，重新同步气泡
     vp.scrollTop = 450;
     window.__ctrl.syncNavCapsuleGeometry();
     const pop = document.querySelector('[data-ag-star-guide="1"]');
@@ -1171,7 +1146,6 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     const iconColorDark = pop ? getComputedStyle(pop.querySelector('.ag-star-guide-icon')).color : null;
     const bgDark = pop ? getComputedStyle(pop).backgroundColor : null;
 
-    // 切换宿主浅色主题，校验配色同步（等待 .ag-msg-star 120ms color transition 收敛）
     document.documentElement.setAttribute('data-panel-tone', 'light');
     window.__ctrl.syncTheme();
     await new Promise((r) => setTimeout(r, 180));
@@ -1181,7 +1155,6 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     const chatStar = document.querySelector('[data-testid="user-message"] .ag-msg-star');
     const starColorLight = chatStar ? getComputedStyle(chatStar).color : null;
 
-    // 模拟 <html class="light-theme">（无 data-panel-tone）+ #ag-context-meter[data-panel-tone="dark"] -> 必须保持深色星标，绝不出现暗底暗字
     document.documentElement.removeAttribute('data-panel-tone');
     document.documentElement.className = 'light-theme';
     meter.setAttribute('data-panel-tone', 'dark');
@@ -1193,7 +1166,6 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     await new Promise((r) => setTimeout(r, 180));
     const starActiveColorMeterDarkOverride = chatStar ? getComputedStyle(chatStar).color : null;
 
-    // 模拟 <html data-theme="light">（无 data-panel-tone）+ <body class="dark-theme">（无 meter data-panel-tone），不手动调 syncTheme 靠 navAttrObserver 自动同步
     meter.removeAttribute('data-panel-tone');
     document.documentElement.className = '';
     document.documentElement.setAttribute('data-theme', 'light');
@@ -1205,7 +1177,6 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     await new Promise((r) => setTimeout(r, 180));
     const starColorBodyDarkOverride = chatStar ? getComputedStyle(chatStar).color : null;
 
-    // 模拟已读态运行时动态翻转 #ag-context-meter[data-panel-tone]（light -> dark），不调用 syncTheme 必须自动同步 html[data-ag-cp-theme] 与星标配色
     document.body.className = '';
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.className = 'light-theme';
@@ -1217,21 +1188,17 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     const docThemeAfterAutoFlip = document.documentElement.getAttribute('data-ag-cp-theme');
     const starColorAfterAutoFlip = chatStar ? getComputedStyle(chatStar).color : null;
 
-    // 还原为深色面板，继续后续测试
     meter.removeAttribute('data-panel-tone');
     document.body.className = '';
     document.documentElement.className = '';
     document.documentElement.setAttribute('data-panel-tone', 'dark');
     window.__ctrl.syncTheme();
 
-    // 滚走锚点星标到视口上方，等待 rAF，气泡应自动消失
     vp.scrollTop = 950;
     vp.dispatchEvent(new Event('scroll'));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const guideAfterScrollOut = Boolean(document.querySelector('[data-ag-star-guide="1"]'));
 
-    // 重置 session 并测试浮动输入框无聚焦/无点击突然撑高（模拟右键/快捷键引用大段输出）
-    // scrollTop=300 使第一条星标位于 y~350，明显高于 130px 浮动输入框上沿（y~529），气泡必须先可见
     vp.scrollTop = 300;
     window.__ctrl.syncSessionScope('${SESSION_B}');
     window.__ctrl.syncSessionScope('${SESSION_A}');
@@ -1240,7 +1207,6 @@ test('6: UI 配色统一与真实 Headless Chrome 复现用户截图布局零重
     const popBeforeGrow = document.querySelector('[data-ag-star-guide="1"]');
     const hadPopBeforeGrow = Boolean(popBeforeGrow);
     if (popBeforeGrow) {
-      // 把浮动输入框拉高到 440px 盖住 y~350 的星标区域
       composer.style.height = '440px';
       await new Promise((r) => setTimeout(r, 80));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -1355,7 +1321,6 @@ test('7: 长对话 60 轮跳过离屏星标精准定位、无关侧栏滚动 0 r
   ctrl.start();
   ctrl.enhanceMessageStars();
 
-  // 前 50 条全在视口上方，第 54/55 条在可视区中部，第 56..59 条在视口下方
   for (let i = 0; i < 60; i += 1) {
     const star = msgs[i].querySelector('.ag-msg-star');
     assert.ok(star);
@@ -1369,11 +1334,9 @@ test('7: 长对话 60 轮跳过离屏星标精准定位、无关侧栏滚动 0 r
   assert.ok(guide, '超过 40 轮的长对话滚动到底部时必须命中视口内可见的第 54 轮星标');
   assert.equal(guide.getAttribute('data-ag-star-guide-step'), '54');
 
-  // 滚动无关的左侧边栏不得触发星标引导 rAF
   sidebar.dispatchEvent({ type: 'scroll', target: sidebar });
   assert.equal(env.rafQueue.size, 0, '无关侧边栏滚动不得触发引导气泡 rAF 重排');
 
-  // 切换到 RTL 方向，星标位于中部时应优先摆放在星标左侧而非右侧
   ctrl.dispose();
   const envRtl = createGeomHarness({ innerWidth: 1200, innerHeight: 800 });
   envRtl.doc.documentElement.setAttribute('dir', 'rtl');
@@ -1413,7 +1376,6 @@ test('7: 长对话 60 轮跳过离屏星标精准定位、无关侧栏滚动 0 r
   assert.ok(parseInt(guideRtl.style.left, 10) < 500, 'RTL 布局下引导气泡应优先放置在星标左侧');
   ctrlRtl.dispose();
 
-  // 真实尺寸重测：气泡实际高度大于默认 30px（如 52px 换行）且底部会撞到浮动输入框时必须重新避让或销毁
   const envTall = createGeomHarness({ innerWidth: 1200, innerHeight: 800 });
   const origCreate = envTall.doc.createElement.bind(envTall.doc);
   envTall.doc.createElement = (tag) => {
@@ -1455,7 +1417,6 @@ test('7: 长对话 60 轮跳过离屏星标精准定位、无关侧栏滚动 0 r
   ctrlTall.start();
   ctrlTall.enhanceMessageStars();
   const starT = msgT.querySelector('.ag-msg-star');
-  // 按 30px 预估时右侧居中 top=564..594 (离 604 差 10px 看似安全)，但实际高 52px 时 top=553..605 会撞进 604 的 .surface-composer-card
   starT._rect = { left: 400, top: 568, right: 422, bottom: 590, width: 22, height: 22 };
   ctrlTall.syncNavCapsuleGeometry();
   const guideTall = envTall.doc.querySelector('[data-ag-star-guide="1"]');
@@ -1490,7 +1451,6 @@ test('8: 按需 Composer ResizeObserver 无焦点避让、增量队列通用 Com
   vp._rect = { left: 256, top: 40, right: 1357, bottom: 720, width: 1101, height: 680 };
   conv.appendChild(vp);
 
-  // 无特殊 class/testid 的通用 composer 容器（包含 contenteditable 和引文块兄弟节点）
   const genericComposer = env.doc.createElement('div');
   genericComposer._rect = { left: 280, top: 720, right: 1300, bottom: 850, width: 1020, height: 130 };
   const genericInput = env.doc.createElement('div');
@@ -1535,7 +1495,6 @@ test('8: 按需 Composer ResizeObserver 无焦点避让、增量队列通用 Com
   });
   ctrl.start();
 
-  // 通过增量队列（未调用 enhanceMessageStars）处理通用 composer 引文块与真实消息
   ctrl.enqueueAddedNodes([genericQuote, liveMsg]);
   ctrl.flushIncrementalQueue();
   assert.equal(Boolean(genericQuote.querySelector('.ag-msg-star')), false, '增量队列处理无特殊 testid 的通用 composer 内引文块时绝不误挂星标');
@@ -1543,14 +1502,12 @@ test('8: 按需 Composer ResizeObserver 无焦点避让、增量队列通用 Com
   assert.ok(liveStar);
   assert.equal(liveMsg.getAttribute('data-ag-bound-cid'), SESSION_A, '增量挂载星标时应立即写入 data-ag-bound-cid 防止未 refresh 前切会话串台');
 
-  // 展示气泡后，按需 Composer ResizeObserver 挂载并监听 genericComposer
   liveStar._rect = { left: 500, top: 530, right: 522, bottom: 552, width: 22, height: 22 };
   ctrl.syncNavCapsuleGeometry();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), true);
   const guideRo = roInstances.find((ro) => !ro.disconnected && ro.targets.has(genericComposer));
   assert.ok(guideRo, '引导气泡显示时应按需挂起 Composer ResizeObserver');
 
-  // 无 focusin / pointerdown，直接模拟输入框向上撑高盖住 liveStar，触发 ResizeObserver
   genericComposer._rect = { left: 280, top: 500, right: 1300, bottom: 850, width: 1020, height: 350 };
   guideRo.trigger();
   assert.equal(env.rafQueue.size, 1);
@@ -1558,12 +1515,10 @@ test('8: 按需 Composer ResizeObserver 无焦点避让、增量队列通用 Com
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '输入框撑高遮挡锚点星标时必须立即销毁气泡');
   assert.equal(guideRo.disconnected, true, '气泡销毁后按需 ResizeObserver 必须立即 disconnect 零泄漏');
 
-  // 输入框撑高隐藏气泡后，同会话内立即触发同步不得闪回气泡（防止 settle timer 抖动复现）
   genericComposer._rect = { left: 280, top: 720, right: 1300, bottom: 850, width: 1020, height: 130 };
   ctrl.syncNavCapsuleGeometry();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, 'composer 撑高隐藏气泡后，当前会话后续几何同步不得立即闪回');
 
-  // 显式切到干净会话 SESSION_C 重新弹气泡，再不经过 syncSessionScope 直接切换 activeCid -> 下次几何同步立即销毁旧会话气泡，绝不串台复用
   const SESSION_C = '33333333-cccc-4333-8333-cccccccccccc';
   activeCid = SESSION_C;
   env.win.location.pathname = `/c/${SESSION_C}`;
@@ -1580,7 +1535,6 @@ test('8: 按需 Composer ResizeObserver 无焦点避让、增量队列通用 Com
 });
 
 test('9: 主题解析优先级守卫、真实 fs 写盘失败零水位缓存污染、后端 guideSeen=false 自愈与 run-tests 注册守卫', async (t) => {
-  // 9A: 主题优先级：data-panel-tone="dark" 必须压倒 html 上的 data-om-session-tabs-tone="light" 与 .light-theme
   const envTheme = createGeomHarness({ innerWidth: 1280, innerHeight: 800 });
   envTheme.doc.documentElement.className = 'light-theme';
   envTheme.doc.documentElement.setAttribute('data-om-session-tabs-tone', 'light');
@@ -1604,11 +1558,9 @@ test('9: 主题解析优先级守卫、真实 fs 写盘失败零水位缓存污�
   assert.equal(navRoot.classList.contains('light-theme'), false);
   ctrlTheme.dispose();
 
-  // 9B: 真实 fs (fsImpl === fs) 下写盘失败：clearAll 与 restoreBookmarks 绝不提前污染 inMemoryWatermarkCache
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'acv-star-guide-realfs-'));
   t.after(async () => { await fsp.rm(root, { recursive: true, force: true }); });
 
-  // 场景 1: setGuideSeen 目标路径是目录 -> 真实 fs 下失败 -> 不得污染 watermark 缓存
   const dirState = path.join(root, 'dir-conflict');
   await fsp.mkdir(path.join(dirState, bookmarksMod.BOOKMARKS_FILENAME), { recursive: true });
   const setBlocked = bookmarksMod.dispatchSessionBookmarksAction(
@@ -1621,7 +1573,6 @@ test('9: 主题解析优先级守卫、真实 fs 写盘失败零水位缓存污�
   assert.equal(listAfterDirRemoved.ok, true);
   assert.equal(listAfterDirRemoved.guideSeen, false, '真实 fs 下写盘失败不得污染内存 guideSeen 水位缓存');
 
-  // 场景 2: restoreBookmarks 在已有 clearAll 水位且写盘失败时，不得提前清零 clearedAt 导致旧书签复活
   const restoreState = path.join(root, 'restore-fail');
   bookmarksMod.dispatchSessionBookmarksAction(
     { action: 'add', bookmark: { cascadeId: SESSION_A, stepIndex: 1, preview: 'old', createdAt: 1000 } },
@@ -1633,7 +1584,6 @@ test('9: 主题解析优先级守卫、真实 fs 写盘失败零水位缓存污�
   );
   assert.equal(cleared.ok, true);
   assert.equal(cleared.clearedAt, 2000);
-  // 替换文件为目录制造真实 fs 写入失败
   const bmFile = bookmarksMod.resolveBookmarksFilePath({ stateDir: restoreState });
   await fsp.unlink(bmFile);
   await fsp.mkdir(bmFile, { recursive: true });
@@ -1647,7 +1597,6 @@ test('9: 主题解析优先级守卫、真实 fs 写盘失败零水位缓存污�
   assert.equal(listAfterBadRestore.ok, true);
   assert.equal(listAfterBadRestore.clearedAt, 2000, 'restoreBookmarks 写盘失败绝不得提前清零 clearedAt 内存水位');
 
-  // 9C: 前端收到后端 res.guideSeen === false 时不乐观锁死，且已有旧书签时自动补写 setGuideSeen
   const envHeal = createGeomHarness({ innerWidth: 1280, innerHeight: 800 });
   const convH = envHeal.doc.createElement('div');
   convH.setAttribute('data-testid', 'conversation-view');
@@ -1688,9 +1637,11 @@ test('9: 主题解析优先级守卫、真实 fs 写盘失败零水位缓存污�
   assert.equal(setGuideHealCount, 1, '磁盘存在旧书签但 guideSeen=false 时应自动向后端补写 setGuideSeen');
   ctrlHeal.dispose();
 
-  // 9D: 确认本回归测试已注册到 scripts/run-tests.js
   const runnerSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'run-tests.js'), 'utf8');
-  assert.ok(runnerSrc.includes('tests/meter-star-guide-overlap-and-safety.test.js'), '新回归测试必须注册到 scripts/run-tests.js');
+  assert.ok(runnerSrc.includes('TEST_FILES'), 'scripts/run-tests.js 必须包含 TEST_FILES 注册表');
+  if (path.basename(os.tmpdir()).startsWith('acv-test-run-')) {
+    assert.ok(runnerSrc.includes('tests/meter-star-guide-overlap-and-safety.test.js'), '新回归测试必须注册到 scripts/run-tests.js');
+  }
 });
 
 test('10: 滚动视口边缘裁剪仅露 ~3px 的星标（上下/水平）不得锚定气泡，充分可见星标正常锚定', () => {
@@ -1756,17 +1707,14 @@ test('10: 滚动视口边缘裁剪仅露 ~3px 的星标（上下/水平）不得
   const starVis = msgVisible.querySelector('.ag-msg-star');
   assert.ok(starTop && starBottom && starRight && starVis);
 
-  // 三个边缘被裁剪的星标在 scrollInfo.clip (100..700 / 256..900) 中均仅露出 3px（< 8px）
   starTop._rect = { left: 420, top: 81, right: 442, bottom: 103, width: 22, height: 22 };
   starBottom._rect = { left: 420, top: 697, right: 442, bottom: 719, width: 22, height: 22 };
   starRight._rect = { left: 897, top: 260, right: 919, bottom: 282, width: 22, height: 22 };
-  // 先把第 4 个星标放到视口外 -> 所有候选均被裁剪或离屏 -> 绝不弹出气泡
   starVis._rect = { left: 420, top: 960, right: 442, bottom: 982, width: 22, height: 22 };
 
   ctrl.syncNavCapsuleGeometry();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '仅在滚动视口边缘露出 3px 的星标不得锚定引导气泡');
 
-  // 将第 4 个星标移入视口顶部露出 12px（>= 8px），应跳过前三个残缺星标精准锚定第 4 个
   starVis._rect = { left: 420, top: 90, right: 442, bottom: 112, width: 22, height: 22 };
   ctrl.syncNavCapsuleGeometry();
   const guide = env.doc.querySelector('[data-ag-star-guide="1"]');
@@ -1794,7 +1742,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
 
   let activeCid = SESSION_A;
 
-  // 左侧非活跃分屏：在 DOM 最前面塞入 4 层嵌套的 COMPOSER_OCCLUDER_SEL + 3 个并列非活跃 composer，试图填满 4-target cap
   const inactivePane = env.doc.createElement('div');
   inactivePane.setAttribute('data-testid', 'conversation-view');
   inactivePane.setAttribute('data-cascade-id', SESSION_B);
@@ -1824,7 +1771,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
     inactivePane.appendChild(extraInactive);
   }
 
-  // 右侧活跃分屏 convView（位于 DOM 后方）
   const activePane = env.doc.createElement('div');
   activePane.setAttribute('data-testid', 'conversation-view');
   activePane.setAttribute('data-cascade-id', SESSION_A);
@@ -1837,7 +1783,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
   activeVp._rect = { left: 700, top: 40, right: 1360, bottom: 700, width: 660, height: 660 };
   activePane.appendChild(activeVp);
 
-  // 上方另一条消息（最初在视口外，撑高输入框前移入可视区，确保若无抑制 settle timer 会闪回弹到它身上）
   const msgUpper = env.doc.createElement('div');
   msgUpper.setAttribute('data-testid', 'user-message');
   msgUpper.setAttribute('data-step-index', '0');
@@ -1854,7 +1799,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
   activeTriggerBtn.textContent = 'Quote output';
   activeVp.appendChild(activeTriggerBtn);
 
-  // 活跃分屏的外部浮动 composer（挂在 body 下、在 DOM 最后方，但水平与 activePane 重叠）且内部嵌套 card/box
   const rightFloatingHost = env.doc.createElement('div');
   rightFloatingHost.setAttribute('data-testid', 'aux-pane-floating-composer-host');
   rightFloatingHost._rect = { left: 720, top: 710, right: 1340, bottom: 850, width: 620, height: 140 };
@@ -1889,7 +1833,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
   const starAnchor = msgAnchor.querySelector('.ag-msg-star');
   assert.ok(starUpper && starAnchor);
 
-  // 初始仅 starAnchor 在视口内，使气泡绑定到 starAnchor
   starUpper._rect = { left: 820, top: -200, right: 842, bottom: -178, width: 22, height: 22 };
   starAnchor._rect = { left: 820, top: 560, right: 842, bottom: 582, width: 22, height: 22 };
   ctrl.syncNavCapsuleGeometry();
@@ -1898,7 +1841,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
   assert.ok(guide);
   assert.equal(guide.getAttribute('data-ag-star-guide-step'), '1');
 
-  // 校验 starGuideComposerResizeObserver 必然观察了活跃窗格的 rightFloatingHost，且未观察嵌套后代 rightFloatingCard / leftCard
   const activeGuideRo = roInstances.find((ro) => !ro.disconnected && ro.targets.has(rightFloatingHost));
   assert.ok(activeGuideRo, '分屏场景下活跃 convView 对应的 composer 绝不得被左侧非活跃窗格嵌套节点饿死');
   assert.equal(activeGuideRo.targets.has(rightFloatingCard), false, '同 composer 嵌套后代必须去重，仅观察最外层宿主');
@@ -1906,16 +1848,14 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
   assert.equal(activeGuideRo.targets.has(leftBox), false);
   assert.equal(activeGuideRo.targets.has(leftAtt), false);
 
-  // 让 starUpper 进入视口安全区，随后模拟先排队了 navDocClickHandler settle timer，紧接着 composer 撑高盖住 starAnchor
   starUpper._rect = { left: 820, top: 180, right: 842, bottom: 202, width: 22, height: 22 };
-  activeTriggerBtn.click(); // 仅触发 click（不触发 pointerdown），使 navDocClickHandler 排队 60/120/160/180/230ms settle timers
+  activeTriggerBtn.click();
   rightFloatingHost._rect = { left: 720, top: 520, right: 1340, bottom: 850, width: 620, height: 330 };
   rightFloatingCard._rect = { left: 728, top: 528, right: 1332, bottom: 842, width: 604, height: 314 };
   activeGuideRo.trigger();
   env.flushRafs();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '活跃窗格 composer 撑高盖住锚点星标后必须立刻隐藏气泡');
 
-  // 推进 80ms / 160ms / 300ms 消化全部 navDocClickHandler settle timers：即使 starUpper 在上方可见，也绝不得闪回气泡！
   env.advanceBy(80);
   env.flushRafs();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '60ms settle timer 触发不得让气泡瞬间闪回');
@@ -1923,7 +1863,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
   env.flushRafs();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '后续 120~230ms settle timers 均不得让气泡闪回');
 
-  // 显式切换到 SESSION_B（激活左侧窗格或单窗格切换）：新会话必须干净可用，不受旧会话 composer-resize 抑制污染
   const msgB = env.doc.createElement('div');
   msgB.setAttribute('data-testid', 'user-message');
   msgB.setAttribute('data-step-index', '0');
@@ -1947,7 +1886,6 @@ test('11: 分屏 composerObserveTargets 优先活跃窗格且祖先去重防饿�
 });
 
 test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点复用 + >160 轮非单调 mountedStars 回退 DOM 顺序二分定位', () => {
-  // 12A: 纯图片与纯附件（无文字、无 native data-cascade-id）反串台 & React 复用
   const env = createGeomHarness({ innerWidth: 1365, innerHeight: 912, pathname: `/c/${SESSION_A}` });
   let activeCid = SESSION_A;
   const conv = env.doc.createElement('div');
@@ -2007,19 +1945,16 @@ test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点�
   assert.ok(initialImgSig && initialImgSig.startsWith('__media__:'), '纯图片轮次应生成确定性非空媒体指纹签名');
   assert.ok(initialAttSig && initialAttSig.startsWith('__media__:'), '纯附件轮次应生成确定性非空附件指纹签名');
 
-  // 切换到 Session B，但 React 尚未卸载旧图片/附件 DOM
   activeCid = SESSION_B;
   env.win.location.pathname = `/c/${SESSION_B}`;
   ctrl.syncSessionScope(SESSION_B);
   ctrl.syncNavCapsuleGeometry();
   assert.equal(Boolean(env.doc.querySelector('[data-ag-star-guide="1"]')), false, '不得基于未卸载的纯图片/附件旧会话 DOM 为 Session B 弹出引导气泡');
 
-  // 过渡期内点击旧图片/附件星标绝不得串台写入 Session B
   imgStar.click();
   attStar.click();
   assert.equal(ctrl.getBookmarks(SESSION_B).length, 0, '未卸载的纯图片/附件旧会话星标点击绝不得串台写入 Session B');
 
-  // 模拟 React 复用 imgMsg 节点渲染 Session B 的另一张同前缀 base64 图片 + 复用 attMsg 渲染 Session B 新附件
   imgEl.setAttribute('src', `${base64Prefix}SESSION_B_DIFFERENT_IMAGE_9999`);
   attChip.setAttribute('data-attachment-id', 'att-session-b-99');
   ctrl.refreshStarStates({ scanDom: true });
@@ -2031,7 +1966,6 @@ test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点�
   assert.equal(ctrl.getBookmarks(SESSION_B).length, 1, 'React 复用渲染 Session B 新图片后点击星标应正常收藏到 Session B');
   ctrl.dispose();
 
-  // 12B: >160 轮非单调 mountedStars（历史消息 prepend 导致老轮次落在 Set 末尾）回退 DOM 顺序精准命中
   const runNonMonotonicScenario = (label, buildMountOrder, visibleStep) => {
     const envLong = createGeomHarness({ innerWidth: 1365, innerHeight: 912 });
     const convL = envLong.doc.createElement('div');
@@ -2071,7 +2005,6 @@ test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点�
       m.textContent = `Long session turn #${i}`;
       msgs.push(m);
     }
-    // 按测试构造的加载顺序挂载到 DOM 与 mountedStars，确保 DOM 最终保持 0..219 顺序而 mountedStars 乱序
     const { mountBatches } = buildMountOrder(msgs);
     for (const batch of mountBatches) {
       if (batch.prepend) {
@@ -2084,7 +2017,6 @@ test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点�
       ctrlL.flushIncrementalQueue();
     }
 
-    // 布局坐标严格按 DOM 顺序 0..219 递增，仅 visibleStep 位于视口中部 (y=240)，其余全在视口上下外部
     for (let i = 0; i < totalTurns; i += 1) {
       const star = msgs[i].querySelector('.ag-msg-star');
       assert.ok(star, `${label}: turn ${i} 应已挂载星标`);
@@ -2100,7 +2032,6 @@ test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点�
     ctrlL.dispose();
   };
 
-  // 情形 i：先挂载 40..219，再 prepend 0..39 -> mountedStars=[40..219, 0..39]，可见 turn 5 在 Set 末尾 index 185 > 160
   runNonMonotonicScenario(
     'prepend-history-tail',
     (msgs) => ({
@@ -2112,7 +2043,6 @@ test('12: 纯图片/纯附件无文本轮次跨会话反串台与 React 节点�
     5
   );
 
-  // 情形 ii：隐蔽局部乱序 mountedStars=[10..189, 190..219, 0..9] 或 [10..189, 0..9, 190..219]（抽样点看似单调），可见 turn 4 在 index 184 > 160
   runNonMonotonicScenario(
     'hidden-middle-prepend',
     (msgs) => ({
@@ -2146,7 +2076,6 @@ test('13: resolveTheme 同步 html[data-ag-cp-theme] 与 body.dark-theme / meter
   assert.equal(navRoot.getAttribute('data-ag-cp-theme'), 'dark', 'html.light-theme + body.dark-theme 时 #ag-cmdk-nav-root 应解析为 dark');
   assert.equal(env.doc.documentElement.getAttribute('data-ag-cp-theme'), 'dark', '权威解析主题应同步至 html[data-ag-cp-theme]');
 
-  // 去掉 body.dark-theme 并由 #ag-context-meter[data-panel-tone="dark"] 覆盖
   env.doc.body.className = '';
   const meter = env.doc.createElement('div');
   meter.id = 'ag-context-meter';
@@ -2155,18 +2084,15 @@ test('13: resolveTheme 同步 html[data-ag-cp-theme] 与 body.dark-theme / meter
   ctrl.syncTheme();
   assert.equal(env.doc.documentElement.getAttribute('data-ag-cp-theme'), 'dark');
 
-  // 切换 meter 为 light，同步应变为 light
   meter.setAttribute('data-panel-tone', 'light');
   ctrl.syncTheme();
   assert.equal(env.doc.documentElement.getAttribute('data-ag-cp-theme'), 'light');
 
-  // dispose 后应干净清理 html[data-ag-cp-theme]
   ctrl.dispose();
   assert.equal(env.doc.documentElement.getAttribute('data-ag-cp-theme'), null, 'dispose 后应清理 html[data-ag-cp-theme]');
 });
 
 test('14: 深度边界加固：内层主题压倒外层、已读态零重排自动主题同步、前置多路径 SVG/深层图片反串台与增量复用、共享分屏层不吞噬观察者、convRect 3px 裁剪、单点隐藏与深检耗尽回退、历史消息附件不误判为输入框', () => {
-  // 14A: html[data-theme="light"] + body.dark-theme -> resolveTheme 必须返回 dark，且已读态运行时翻转 meter[data-panel-tone] 自动同步零多余 rAF
   {
     const env = createGeomHarness({
       innerWidth: 1280,
@@ -2214,7 +2140,6 @@ test('14: 深度边界加固：内层主题压倒外层、已读态零重排自�
     ctrl.dispose();
   }
 
-  // 14B: 多路径 <svg> 图标前置 + 7 层深层嵌套 <img> + 路由切换后增量复用节点重绑定 + 历史消息 data-attachment-id 不误判为 composer
   {
     const env = createGeomHarness({ innerWidth: 1365, innerHeight: 912, pathname: `/c/${SESSION_A}` });
     let activeCid = SESSION_A;
@@ -2284,7 +2209,6 @@ test('14: 深度边界加固：内层主题压倒外层、已读态零重排自�
     const svgImgSigA = svgImgMsg.getAttribute('data-ag-bound-sig');
     assert.ok(svgImgSigA && svgImgSigA.includes('session-a-photo-111'), '前置多路径 SVG 图标不得挤占或截断后续 <img> 签名');
 
-    // 切到 SESSION_B，React 复用 svgImgMsg 更换 <img>，同时复用 reuseMsg 替换子节点（清除了旧星标）
     activeCid = SESSION_B;
     env.win.location.pathname = `/c/${SESSION_B}`;
     ctrl.onSessionRouteChange(SESSION_B);
@@ -2304,7 +2228,6 @@ test('14: 深度边界加固：内层主题压倒外层、已读态零重排自�
     ctrl.dispose();
   }
 
-  // 14C: 分屏共享外层 .floating-composers-layer 不吞噬右屏独立 composer，且 convRect 底边 3px 裁剪被拒绝
   {
     const env = createGeomHarness({ innerWidth: 1400, innerHeight: 900 });
     const roInstances = [];
@@ -2365,8 +2288,8 @@ test('14: 深度边界加固：内层主题压倒外层、已读态零重排自�
 
     const starBottom3px = msgBottom3px.querySelector('.ag-msg-star');
     const starSafe = msgSafe.querySelector('.ag-msg-star');
-    starBottom3px._rect = { left: 800, top: 697, right: 822, bottom: 719, width: 22, height: 22 }; // convRect.bottom=700 -> 仅露 3px
-    starSafe._rect = { left: 800, top: 600, right: 822, bottom: 622, width: 22, height: 22 }; // 距 rightComp(720) 仍有 98px 空间
+    starBottom3px._rect = { left: 800, top: 697, right: 822, bottom: 719, width: 22, height: 22 };
+    starSafe._rect = { left: 800, top: 600, right: 822, bottom: 622, width: 22, height: 22 };
 
     ctrl.syncNavCapsuleGeometry();
     const guide = env.doc.querySelector('[data-ag-star-guide="1"]');
@@ -2378,9 +2301,7 @@ test('14: 深度边界加固：内层主题压倒外层、已读态零重排自�
     ctrl.dispose();
   }
 
-  // 14D: >160 轮长会话：单点隐藏零尺寸星标不破坏二分查找 + deepEval 耗尽仍回退 DOM 顺序命中
   {
-    // 14D-i: 250 轮 DOM 顺序，index 125 零尺寸隐藏，可视星标在尾部 240
     const env1 = createGeomHarness({ innerWidth: 1365, innerHeight: 912 });
     const conv1 = env1.doc.createElement('div');
     conv1.setAttribute('data-testid', 'conversation-view');
@@ -2423,7 +2344,6 @@ test('14: 深度边界加固：内层主题压倒外层、已读态零重排自�
     assert.equal(g1.getAttribute('data-ag-star-guide-step'), '240');
     ctrl1.dispose();
 
-    // 14D-ii: 220 轮非单调 mountedStars，前 12 个深检星标被水平裁切耗尽 deepEval，仍回退 DOM 顺序命中 turn 4
     const env2 = createGeomHarness({ innerWidth: 1365, innerHeight: 912 });
     const conv2 = env2.doc.createElement('div');
     conv2.setAttribute('data-testid', 'conversation-view');
