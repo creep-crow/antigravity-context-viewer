@@ -570,13 +570,13 @@ test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, 
         return {
           ok: true,
           content: '# Redacted markdown',
-          redactionStats: { total: 4, categories: { oauthTokens: 2, apiKeys: 2 } }
+          redactionStats: { total: 1, categories: { emails: 1 } }
         };
       }
       return {
         ok: true,
         savedPath: '/tmp/exported.pdf',
-        redactionStats: { total: 4, categories: { oauthTokens: 2, apiKeys: 2 } }
+        redactionStats: { total: 4, categories: { oauthTokens: 2, apiKeys: 1, paths: 1 } }
       };
     }
   });
@@ -599,18 +599,26 @@ test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, 
   assert.equal(exportCalls[0].redactSecrets, true);
   assert.equal(exportCalls[0].redactPiiAndPaths, false);
   assert.ok(
-    statusEl.textContent.includes('4 secrets redacted'),
-    `Status should include redacted count, got: ${statusEl.textContent}`
+    statusEl.textContent.includes('4 sensitive items redacted'),
+    `Status should include accurate redacted count, got: ${statusEl.textContent}`
+  );
+  assert.equal(
+    statusEl.textContent.includes('secrets redacted'),
+    false,
+    'English summary should not mislabel masked paths/emails as secrets'
   );
 
-  // 2. Copy Markdown sends the same redaction settings and reports count
+  // 2. Copy Markdown sends the same redaction settings and reports singular count accurately
   chkPii.checked = true;
   await copyMdBtn.trigger('click');
   assert.equal(exportCalls[1].format, 'md');
   assert.equal(exportCalls[1].redactSecrets, true);
   assert.equal(exportCalls[1].redactPiiAndPaths, true);
   assert.equal(copiedTexts[0], '# Redacted markdown');
-  assert.ok(statusEl.textContent.includes('4 secrets redacted'));
+  assert.ok(
+    statusEl.textContent.includes('1 sensitive item redacted'),
+    `Status should include singular redacted count, got: ${statusEl.textContent}`
+  );
 
   // 3. Turning off secret redaction passes redactSecrets: false
   chkSecrets.checked = false;
@@ -743,4 +751,376 @@ test('6. runtime-manifest registers meter-redaction.js and an installed copy ass
     }
     fs.rmSync(installDir, { recursive: true, force: true });
   }
+});
+
+test('7. Batch dock export panel renders inline privacy toggles, forwards flags, disables during busy writes, refreshes locales in place, and formats redaction summaries', async () => {
+  const batchUi = require(
+    path.join(__dirname, '..', 'src', 'renderer', 'session-batch-manager.js')
+  );
+
+  function makeMockNode(tagName, doc) {
+    const attrs = new Map();
+    const listeners = new Map();
+    let _text = '';
+    const el = {
+      nodeType: 1,
+      tagName: String(tagName || 'DIV').toUpperCase(),
+      ownerDocument: doc,
+      parentElement: null,
+      children: [],
+      style: {},
+      hidden: false,
+      disabled: false,
+      checked: false,
+      value: '',
+      title: '',
+      type: '',
+      className: '',
+      id: '',
+      isConnected: false,
+      get textContent() {
+        return this.children.length > 0 ? this.children.map((c) => c.textContent).join('') : _text;
+      },
+      set textContent(v) {
+        _text = String(v ?? '');
+        this.children = [];
+      },
+      set innerHTML(v) {
+        _text = String(v || '').replace(/<[^>]+>/g, '');
+        this.children = [];
+      },
+      setAttribute(k, v) {
+        const sv = String(v);
+        attrs.set(k, sv);
+        if (k === 'id') this.id = sv;
+        if (k === 'class') this.className = sv;
+      },
+      getAttribute(k) {
+        if (k === 'id' && this.id) return this.id;
+        if (k === 'class' && this.className) return this.className;
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      appendChild(child) {
+        if (!child) return child;
+        if (child.parentElement) child.parentElement.removeChild(child);
+        child.parentElement = this;
+        this.children.push(child);
+        const setConn = (node, connected) => {
+          node.isConnected = connected;
+          for (const c of node.children || []) setConn(c, connected);
+        };
+        setConn(child, this.isConnected);
+        return child;
+      },
+      insertBefore(child, ref) {
+        if (!child) return child;
+        if (child.parentElement) child.parentElement.removeChild(child);
+        child.parentElement = this;
+        const idx = ref ? this.children.indexOf(ref) : -1;
+        if (idx >= 0) this.children.splice(idx, 0, child);
+        else this.children.push(child);
+        const setConn = (node, connected) => {
+          node.isConnected = connected;
+          for (const c of node.children || []) setConn(c, connected);
+        };
+        setConn(child, this.isConnected);
+        return child;
+      },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx >= 0) this.children.splice(idx, 1);
+        child.parentElement = null;
+        child.isConnected = false;
+        return child;
+      },
+      remove() {
+        if (this.parentElement) this.parentElement.removeChild(this);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
+      dispatchEvent(ev) {
+        const event = {
+          type: ev?.type || '',
+          target: this,
+          preventDefault() {},
+          stopPropagation() {},
+          ...ev
+        };
+        for (const fn of Array.from(listeners.get(event.type) || [])) fn(event);
+        return event;
+      },
+      click() {
+        if (this.disabled) return;
+        this.dispatchEvent({ type: 'click', target: this });
+      },
+      matches(sel) {
+        return String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .some((part) => {
+            if (part.startsWith('#')) return this.id === part.slice(1);
+            if (part.startsWith('.')) return this.className.split(/\s+/).includes(part.slice(1));
+            const attrMatch = part.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+            if (attrMatch) {
+              const val = this.getAttribute(attrMatch[1]);
+              return attrMatch[2] === undefined ? val !== null : val === attrMatch[2];
+            }
+            return this.tagName === part.toUpperCase();
+          });
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (node) => {
+          for (const ch of node.children || []) {
+            if (ch.matches(sel)) out.push(ch);
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
+      getBoundingClientRect() {
+        return { left: 0, top: 0, right: 320, bottom: 40, width: 320, height: 40 };
+      }
+    };
+    return el;
+  }
+
+  const doc = {
+    head: null,
+    body: null,
+    activeElement: null,
+    createElement(tag) {
+      return makeMockNode(tag, doc);
+    },
+    getElementById(id) {
+      return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  doc.head = makeMockNode('head', doc);
+  doc.body = makeMockNode('body', doc);
+  doc.head.isConnected = true;
+  doc.body.isConnected = true;
+
+  const list = doc.createElement('div');
+  list.setAttribute('data-testid', 'conversation-list-sidebar');
+  for (const sid of ['sess-a', 'sess-b']) {
+    const row = doc.createElement('div');
+    row.setAttribute('data-testid', 'conversation-row-sidebar');
+    row.setAttribute('data-cascade-id', sid);
+    row.textContent = `Session ${sid}`;
+    list.appendChild(row);
+  }
+  doc.body.appendChild(list);
+
+  const win = {
+    document: doc,
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout,
+    clearTimeout
+  };
+
+  const actionCalls = [];
+  const toasts = [];
+  let pendingExportResolve = null;
+  let nextExportResponse = {
+    ok: true,
+    exportedCount: 2,
+    bundlePath: '/tmp/batch-export.md',
+    redactionStats: { total: 3, categories: { apiKeys: 1, emails: 1, paths: 1 } }
+  };
+
+  const ctrl = batchUi.createSessionBatchController({
+    document: doc,
+    window: win,
+    lang: 'en',
+    theme: 'dark',
+    invokeBatchAction: async (payload) => {
+      actionCalls.push(payload);
+      if (payload.action === 'export') {
+        if (pendingExportResolve === 'defer') {
+          return await new Promise((resolve) => {
+            pendingExportResolve = () => resolve(nextExportResponse);
+          });
+        }
+        return nextExportResponse;
+      }
+      return { ok: true };
+    },
+    onFeedback: (payload) => {
+      toasts.push({
+        msg: typeof payload === 'string' ? payload : payload?.message,
+        level: payload?.tone,
+        res: payload?.detail
+      });
+    }
+  });
+
+  ctrl.start();
+  ctrl.enterSelectionMode();
+  ctrl.selectSession('sess-a');
+  ctrl.selectSession('sess-b');
+
+  const dockEl = doc.querySelector('[data-testid="ag-batch-action-dock"]');
+  const exportBtn = doc.querySelector('[data-testid="ag-batch-act-export"]');
+  const exportPanel = doc.querySelector('[data-testid="ag-batch-export-panel"]');
+  assert.ok(dockEl && exportBtn && exportPanel, 'Batch dock and export panel should exist');
+  assert.equal(exportPanel.hidden, true);
+
+  // Open export panel
+  exportBtn.click();
+  assert.equal(exportPanel.hidden, false);
+
+  const privacyRow = exportPanel.querySelector('[data-testid="ag-batch-export-privacy"]');
+  const chkSecrets = exportPanel.querySelector('[data-testid="ag-batch-export-redact-secrets"]');
+  const chkPii = exportPanel.querySelector('[data-testid="ag-batch-export-redact-pii"]');
+  const mdBtn = exportPanel.querySelector('[data-testid="ag-batch-export-md"]');
+  const htmlBtn = exportPanel.querySelector('[data-testid="ag-batch-export-html"]');
+  const jsonBtn = exportPanel.querySelector('[data-testid="ag-batch-export-json"]');
+
+  assert.ok(privacyRow && chkSecrets && chkPii && mdBtn && htmlBtn && jsonBtn);
+  assert.equal(
+    exportPanel.children[0],
+    privacyRow,
+    'Privacy toggles should render above format buttons'
+  );
+  assert.equal(chkSecrets.checked, true, 'Secret redaction must default to ON');
+  assert.equal(chkPii.checked, false, 'Email and path masking must default to OFF');
+
+  // 1. Default export sends redactSecrets: true, redactPiiAndPaths: false and appends accurate English summary
+  mdBtn.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(actionCalls[0].action, 'export');
+  assert.equal(actionCalls[0].format, 'md');
+  assert.equal(actionCalls[0].redactSecrets, true);
+  assert.equal(actionCalls[0].redactPiiAndPaths, false);
+  assert.equal(toasts[0].msg, 'Exported 2 conversations (MD) · 3 sensitive items redacted');
+  assert.equal(toasts[0].msg.includes('secrets redacted'), false);
+
+  // 2. Toggle PII ON + busy-state disabling during in-flight export + singular summary
+  exportBtn.click();
+  chkPii.checked = true;
+  chkPii.dispatchEvent({ type: 'change' });
+  nextExportResponse = {
+    ok: true,
+    exportedCount: 2,
+    bundlePath: '/tmp/batch-export.html',
+    redactionStats: { total: 1, categories: { paths: 1 } }
+  };
+  pendingExportResolve = 'defer';
+  htmlBtn.click();
+
+  assert.equal(
+    chkSecrets.disabled,
+    true,
+    'Secret toggle must be disabled while export is in flight'
+  );
+  assert.equal(chkPii.disabled, true, 'PII toggle must be disabled while export is in flight');
+  assert.equal(mdBtn.disabled, true, 'Format buttons must be disabled while export is in flight');
+  assert.equal(htmlBtn.disabled, true);
+  assert.equal(jsonBtn.disabled, true);
+  assert.equal(chkSecrets.parentElement.getAttribute('data-disabled'), 'true');
+  assert.equal(chkPii.parentElement.getAttribute('data-disabled'), 'true');
+
+  pendingExportResolve();
+  pendingExportResolve = null;
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(chkSecrets.disabled, false, 'Secret toggle must re-enable after export completes');
+  assert.equal(chkPii.disabled, false, 'PII toggle must re-enable after export completes');
+  assert.equal(mdBtn.disabled, false);
+  assert.equal(actionCalls[1].format, 'html');
+  assert.equal(actionCalls[1].redactSecrets, true);
+  assert.equal(actionCalls[1].redactPiiAndPaths, true);
+  assert.equal(toasts[1].msg, 'Exported 2 conversations (HTML) · 1 sensitive item redacted');
+
+  // 3. Opt out (redactSecrets: false, redactPiiAndPaths: false) with total: 0 omits redaction suffix
+  exportBtn.click();
+  chkSecrets.checked = false;
+  chkSecrets.dispatchEvent({ type: 'change' });
+  chkPii.checked = false;
+  chkPii.dispatchEvent({ type: 'change' });
+  nextExportResponse = {
+    ok: true,
+    exportedCount: 2,
+    bundlePath: '/tmp/batch-export.json',
+    redactionStats: { total: 0, categories: {} }
+  };
+  jsonBtn.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(actionCalls[2].format, 'json');
+  assert.equal(actionCalls[2].redactSecrets, false);
+  assert.equal(actionCalls[2].redactPiiAndPaths, false);
+  assert.equal(toasts[2].msg, 'Exported 2 conversations (JSON)');
+
+  // 4. Locale switching updates labels & tooltips in place without recreating dockEl
+  ctrl.setLang('zh-CN');
+  assert.equal(
+    doc.querySelector('[data-testid="ag-batch-action-dock"]'),
+    dockEl,
+    'Dock must not be recreated on locale change'
+  );
+  assert.equal(chkSecrets.parentElement.textContent, '脱敏密钥与凭据');
+  assert.equal(chkPii.parentElement.textContent, '遮罩邮箱与本地路径');
+  assert.ok(chkSecrets.parentElement.title.includes('API Key'));
+  assert.ok(chkPii.parentElement.title.includes('邮箱'));
+
+  nextExportResponse = {
+    ok: true,
+    exportedCount: 2,
+    bundlePath: '/tmp/batch-export-zh.md',
+    redactionStats: { total: 5, categories: { apiKeys: 3, emails: 2 } }
+  };
+  exportBtn.click();
+  mdBtn.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(toasts[3].msg, '已批量导出 2 个会话 (MD) · 已脱敏 5 处敏感信息');
+
+  ctrl.setLang('zh-TW');
+  assert.equal(
+    doc.querySelector('[data-testid="ag-batch-action-dock"]'),
+    dockEl,
+    'Dock must not be recreated on zh-TW switch'
+  );
+  assert.equal(chkSecrets.parentElement.textContent, '脫敏金鑰與憑證');
+  assert.equal(chkPii.parentElement.textContent, '遮罩電子郵件與本機路徑');
+
+  nextExportResponse = {
+    ok: true,
+    exportedCount: 2,
+    bundlePath: '/tmp/batch-export-tw.md',
+    redactionStats: { total: 1, categories: { paths: 1 } }
+  };
+  exportBtn.click();
+  mdBtn.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(toasts[4].msg, '已批次匯出 2 個工作階段 (MD) · 已脫敏 1 處敏感資訊');
+
+  ctrl.dispose();
 });
