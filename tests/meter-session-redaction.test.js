@@ -960,3 +960,205 @@ test('8. Windows home paths in tool arguments and pre-serialized JSON are masked
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('9. timing/percentage-like values remain redacted on CLI flags, query params, and non-telemetry credentials', () => {
+  const cliStats = createRedactionStats();
+  const cliRes = redactText('--password 12345ms --api-key 7890s --token 100%', {
+    redactSecrets: true,
+    stats: cliStats
+  });
+  assert.equal(
+    cliRes.text,
+    '--password [REDACTED_SECRET] --api-key [REDACTED_SECRET] --token [REDACTED_SECRET]'
+  );
+  assert.equal(cliStats.categories.cliFlags, 3);
+  assert.equal(cliStats.total, 3);
+
+  const queryStats = createRedactionStats();
+  const queryRes = redactText(
+    'https://example.test/api?api_key=7890s&password=12345ms&token=100%',
+    {
+      redactSecrets: true,
+      stats: queryStats
+    }
+  );
+  assert.equal(
+    queryRes.text,
+    'https://example.test/api?api_key=[REDACTED_SECRET]&password=[REDACTED_SECRET]&token=[REDACTED_SECRET]'
+  );
+  assert.equal(queryStats.categories.querySecrets, 3);
+  assert.equal(queryStats.total, 3);
+
+  const kvStats = createRedactionStats();
+  const kvRes = redactText(
+    '{"password":"12345ms","api_key":"7890s","token":"100%","token_latency":"140ms","token_duration":"0.85 s","token_time":"realSecretVal"}',
+    { redactSecrets: true, stats: kvStats }
+  );
+  assert.deepEqual(JSON.parse(kvRes.text), {
+    password: '[REDACTED_SECRET]',
+    api_key: '[REDACTED_SECRET]',
+    token: '[REDACTED_SECRET]',
+    token_latency: '140ms',
+    token_duration: '0.85 s',
+    token_time: '[REDACTED_SECRET]'
+  });
+  assert.equal(kvStats.categories.envSecrets, 4);
+  assert.equal(kvStats.total, 4);
+
+  const objStats = createRedactionStats();
+  const objRes = redactTranscriptValue(
+    {
+      password: '12345ms',
+      api_key: '7890s',
+      token: '100%',
+      token_latency: '140ms',
+      token_duration: '0.85 s',
+      token_time: 'realSecretVal'
+    },
+    { redactSecrets: true, stats: objStats }
+  );
+  assert.deepEqual(objRes, {
+    password: '[REDACTED_SECRET]',
+    api_key: '[REDACTED_SECRET]',
+    token: '[REDACTED_SECRET]',
+    token_latency: '140ms',
+    token_duration: '0.85 s',
+    token_time: '[REDACTED_SECRET]'
+  });
+  assert.equal(objStats.categories.envSecrets, 4);
+  assert.equal(objStats.total, 4);
+});
+
+test('10. structured tool arg object keys with emails, POSIX paths, and Windows paths are redacted across MD, HTML, and JSON exports', async () => {
+  const winKeyPath = ['C:', 'Users', 'alice', 'key-file.js'].join('\\');
+  const winValPath = ['C:', 'Users', 'alice', 'secret-project', 'config.json'].join('\\');
+  const nestedEscapedJson = JSON.stringify({ file: winValPath });
+
+  // Direct redactTranscriptValue redacts keys and disambiguates colliding redacted keys
+  const directStats = createRedactionStats();
+  const directRes = redactTranscriptValue(
+    {
+      'a@example.org': 'first',
+      'b@example.org': 'second',
+      '/home/example/file.js': 'posix-entry',
+      [winKeyPath]: 'win-entry',
+      nested: {
+        'nested@example.org': nestedEscapedJson
+      }
+    },
+    { redactSecrets: true, redactPiiAndPaths: true, stats: directStats }
+  );
+  assert.deepEqual(directRes, {
+    '[REDACTED_EMAIL]': 'first',
+    '[REDACTED_EMAIL]_2': 'second',
+    '[REDACTED_PATH]': 'posix-entry',
+    '[REDACTED_PATH]_2': 'win-entry',
+    nested: {
+      '[REDACTED_EMAIL]': '{"file":"[REDACTED_PATH]"}'
+    }
+  });
+  assert.equal(directStats.categories.emails, 3);
+  assert.equal(directStats.categories.paths, 3);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-redact-keys-'));
+  try {
+    const cid = 'redact-toolarg-keys-01';
+    const logsDir = path.join(tmpDir, 'brain', cid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+
+    const steps = [
+      {
+        step_index: 1,
+        type: 'USER_INPUT',
+        created_at: '2026-05-03T10:00:00.000Z',
+        content: '<USER_REQUEST>\nCheck file map\n</USER_REQUEST>'
+      },
+      {
+        step_index: 2,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-05-03T10:00:05.000Z',
+        model: 'gemini-2.5-pro',
+        tool_calls: [
+          {
+            name: 'apply_patch',
+            args: {
+              'a@example.org': 'owner',
+              '/home/example/file.js': 'modified',
+              [winKeyPath]: nestedEscapedJson
+            }
+          }
+        ],
+        content: 'Updated file map.'
+      }
+    ];
+
+    fs.writeFileSync(transcriptPath, `${steps.map((s) => JSON.stringify(s)).join('\n')}\n`, 'utf8');
+
+    const mdRes = await exportSessionTranscriptAsync(
+      {
+        conversationId: cid,
+        format: 'md',
+        includeTools: true,
+        redactSecrets: true,
+        redactPiiAndPaths: true,
+        returnContent: true
+      },
+      { appDataDir: tmpDir }
+    );
+    const htmlRes = await exportSessionTranscriptAsync(
+      {
+        conversationId: cid,
+        format: 'html',
+        includeTools: true,
+        redactSecrets: true,
+        redactPiiAndPaths: true,
+        returnContent: true
+      },
+      { appDataDir: tmpDir }
+    );
+    const stateDir = path.join(tmpDir, 'state');
+    fs.mkdirSync(stateDir, { recursive: true });
+    const jsonBatchRes = await batchExportSessions(
+      {
+        sessionIds: [cid],
+        format: 'json',
+        includeTools: true,
+        redactSecrets: true,
+        redactPiiAndPaths: true,
+        returnContent: true
+      },
+      { appDataDirs: [tmpDir], stateDir }
+    );
+
+    for (const [label, res] of [
+      ['md', mdRes],
+      ['html', htmlRes],
+      ['batch-json', jsonBatchRes]
+    ]) {
+      assert.equal(res.ok, true, `${label} export should succeed`);
+      assert.equal(res.content.includes('a@example.org'), false, `${label} must redact email key`);
+      assert.equal(
+        res.content.includes('/home/example/file.js'),
+        false,
+        `${label} must redact POSIX path key`
+      );
+      assert.equal(res.content.includes('alice'), false, `${label} must redact Windows paths`);
+      assert.equal(
+        res.content.includes('secret-project'),
+        false,
+        `${label} must redact escaped Windows path value`
+      );
+      assert.ok(
+        res.content.includes('[REDACTED_EMAIL]'),
+        `${label} should contain [REDACTED_EMAIL]`
+      );
+      assert.ok(res.content.includes('[REDACTED_PATH]'), `${label} should contain [REDACTED_PATH]`);
+      assert.equal(res.redactionStats.categories.emails, 1, `${label} email count`);
+      assert.equal(res.redactionStats.categories.paths, 3, `${label} path count`);
+      assert.equal(res.redactionStats.total, 4, `${label} total count`);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
