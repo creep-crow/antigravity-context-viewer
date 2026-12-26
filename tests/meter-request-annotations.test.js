@@ -1049,3 +1049,88 @@ test('5. Request Ledger UI: collapsed score badges, annotation filter updates ro
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('6. runtime-manifest registers meter-annotations.js and a staged runtime assembled from INSTALL_ADDITIONS / LIVE_RUNTIME_FILES loads and executes it', () => {
+  const runtimeManifest = require('../lib/runtime-manifest');
+  for (const listName of [
+    'CORE_SHARED_RUNTIME_FILES',
+    'INSTALL_ADDITIONS',
+    'RESTORE_ADDITIONS',
+    'LIVE_RUNTIME_FILES',
+    'NATIVE_PLUGIN_FILES',
+    'COMMON_FILES',
+    'VSCODE_RUNTIME_FILES'
+  ]) {
+    assert.equal(
+      runtimeManifest[listName].includes('meter-annotations.js'),
+      true,
+      `${listName} must include meter-annotations.js`
+    );
+  }
+
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-staged-annotations-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-staged-annotations-data-'));
+  const repoRoot = path.resolve(__dirname, '..');
+  const libDir = path.join(repoRoot, 'lib');
+  const resolveSource = (rel) => {
+    const candidates = [path.join(repoRoot, rel), path.join(libDir, rel)];
+    return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+  };
+
+  try {
+    // Stage a complete live runtime copy strictly from LIVE_RUNTIME_FILES (which is a superset of INSTALL_ADDITIONS)
+    for (const rel of runtimeManifest.LIVE_RUNTIME_FILES) {
+      const src = resolveSource(rel);
+      const dest = path.join(stageDir, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+    }
+
+    const stagedAnnotations = require(path.join(stageDir, 'meter-annotations.js'));
+    const stagedExport = require(path.join(stageDir, 'meter-ledger-export.js'));
+    const stagedLiveHost = require(path.join(stageDir, 'live-host.js'));
+
+    assert.equal(typeof stagedAnnotations.listAnnotationConfigs, 'function');
+    assert.equal(typeof stagedAnnotations.upsertRequestAnnotation, 'function');
+    assert.equal(typeof stagedAnnotations.listRequestAnnotations, 'function');
+    assert.equal(typeof stagedAnnotations.submitHttpRequestScores, 'function');
+    assert.equal(typeof stagedAnnotations.dispatchRequestAnnotationsAction, 'function');
+    assert.equal(typeof stagedExport.exportLedgerContentAsync, 'function');
+    assert.equal(typeof stagedLiveHost.createLiveRequestHandler, 'function');
+
+    // Verify staged meter-annotations.js can initialize SQLite schema and persist/read annotations
+    const ledgerJsonPath = path.join(dataDir, 'staged-ledger.json');
+    const cfgRes = stagedAnnotations.listAnnotationConfigs({ ledgerJsonPath });
+    assert.equal(cfgRes.ok, true);
+    assert.ok(cfgRes.configs.some((c) => c.configKey === DEFAULT_RUBRIC_KEY));
+
+    const saveRes = stagedAnnotations.upsertRequestAnnotation(
+      {
+        callKey: 'staged-call-1',
+        booleanValue: true,
+        numericValue: 5,
+        labels: ['accurate'],
+        note: 'Verified from staged runtime'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saveRes.ok, true);
+
+    const listRes = stagedAnnotations.listRequestAnnotations(
+      { callKey: 'staged-call-1' },
+      { ledgerJsonPath }
+    );
+    assert.equal(listRes.ok, true);
+    assert.equal(listRes.count, 1);
+    assert.equal(listRes.byCallKey['staged-call-1'].sentiment, 'positive');
+    assert.equal(listRes.byCallKey['staged-call-1'].note, 'Verified from staged runtime');
+  } finally {
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(stageDir)) {
+        delete require.cache[key];
+      }
+    }
+    fs.rmSync(stageDir, { recursive: true, force: true });
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
