@@ -1,17 +1,38 @@
 use blake2::digest::{Update, VariableOutput};
 use blake2::Blake2sVar;
+use regex::Regex;
 use serde_json::{Map, Value};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::OnceLock;
 use std::time::Instant;
 
-use crate::fsguard::{file_identity, open_rb_nofollow};
+use crate::fsguard::{file_identity, is_reg_nosym, open_rb_nofollow};
+use crate::hook::rehydrate::redact::{redact, strip_system_container_tags};
+use crate::hook::rehydrate::stream::extract_text;
 use crate::hook::Abort;
 use crate::py::json::{parse_json_py, py_truthy, strict_int};
+use crate::py::strs::{py_bytes_splitlines, py_strip, u8len};
 
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 pub const DEADLINE_CHECK_BYTES: usize = 64 * 1024;
+
+struct ScanRegexes {
+    native_subagents_re: Regex,
+    meta_re: Regex,
+    req_re: Regex,
+}
+
+static SCAN_RES: OnceLock<ScanRegexes> = OnceLock::new();
+
+fn scan_res() -> &'static ScanRegexes {
+    SCAN_RES.get_or_init(|| ScanRegexes {
+        native_subagents_re: Regex::new(r"(?m)^#\s+Subagents\b").unwrap(),
+        meta_re: Regex::new(r"(?s)<ADDITIONAL_METADATA>.*?</ADDITIONAL_METADATA>").unwrap(),
+        req_re: Regex::new(r"(?s)<USER_REQUEST>(.*?)</USER_REQUEST>").unwrap(),
+    })
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoundedLineRead {
@@ -240,11 +261,58 @@ pub fn parse_tok(tok: Option<&Value>) -> Result<Option<(i64, String)>, Abort> {
     Ok(None)
 }
 
+pub fn extract_cp_text(rec: &Map<String, Value>) -> String {
+    for key in ["content", "summary", "checkpointSummary", "checkpoint_summary"] {
+        let val = rec.get(key);
+        let txt = extract_text(val);
+        if !txt.is_empty() {
+            return txt;
+        }
+        if let Some(Value::Object(map)) = val {
+            for sk in ["summary", "message", "text"] {
+                if let Some(Value::String(sv)) = map.get(sk) {
+                    if !py_strip(sv).is_empty() {
+                        return sv.clone();
+                    }
+                }
+            }
+        }
+    }
+    String::new()
+}
+
+pub fn detect_native_summary(cp_text: &str) -> (bool, bool, usize) {
+    if cp_text.is_empty() {
+        return (false, false, 0);
+    }
+    let nbytes = u8len(cp_text);
+    let has_user_reqs = cp_text.contains("# User Requests")
+        && (cp_text.contains("<CONTEXT_SUMMARY>") || cp_text.contains("## "));
+    let has_subagents = scan_res().native_subagents_re.is_match(cp_text);
+    (has_user_reqs, has_subagents, nbytes)
+}
+
+pub fn best_state_cp_tok(state: &Map<String, Value>) -> Result<Option<(i64, String)>, Abort> {
+    let mut best: Option<(i64, String)> = None;
+    for key in ["latest_cp_token", "pending_cp_token", "done_cp_token"] {
+        if let Some(parsed) = parse_tok(state.get(key))? {
+            if best.as_ref().map(|b| parsed.0 > b.0).unwrap_or(true) {
+                best = Some(parsed);
+            }
+        }
+    }
+    Ok(best)
+}
+
 #[derive(Debug, Clone)]
 pub struct ScanResult {
     pub timed_out: bool,
     pub latest_cp: Option<i64>,
     pub latest_uid: String,
+    pub latest_cp_t_offset: u64,
+    pub native_has_reqs: bool,
+    pub native_has_subagents: bool,
+    pub native_summary_bytes: usize,
     pub max_step: i64,
     pub offset: u64,
     pub ino: u64,
@@ -264,7 +332,7 @@ fn first_truthy_state<'a>(state: &'a Map<String, Value>, keys: &[&str]) -> Optio
     None
 }
 
-fn value_eq_u64(v: Option<&Value>, target: u64) -> bool {
+pub fn value_eq_u64(v: Option<&Value>, target: u64) -> bool {
     match v {
         Some(Value::Number(n)) => n
             .as_u64()
@@ -290,9 +358,7 @@ pub fn scan_transcript(
         _ => None,
     };
 
-    let prev_tok_val =
-        first_truthy_state(state, &["latest_cp_token", "pending_cp_token", "done_cp_token"]);
-    let prev_tok = parse_tok(prev_tok_val)?;
+    let prev_tok = best_state_cp_tok(state)?;
 
     let state_max_step = strict_int(state.get("max_step"));
     let can_resume = c_off.map(|o| o > 0 && st.size >= o as u64).unwrap_or(false)
@@ -318,6 +384,32 @@ pub fn scan_transcript(
         }
     } else {
         (None, String::new())
+    };
+    let mut latest_cp_t_offset = if start > 0 {
+        strict_int(state.get("latest_cp_t_offset"))
+            .filter(|&v| v > 0)
+            .map(|v| v as u64)
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let mut native_has_reqs = start > 0
+        && state
+            .get("latest_cp_native_has_reqs")
+            .map(py_truthy)
+            .unwrap_or(false);
+    let mut native_has_subagents = start > 0
+        && state
+            .get("latest_cp_native_has_subagents")
+            .map(py_truthy)
+            .unwrap_or(false);
+    let mut native_summary_bytes = if start > 0 {
+        strict_int(state.get("latest_cp_native_summary_bytes"))
+            .filter(|&v| v > 0)
+            .map(|v| v as usize)
+            .unwrap_or(0)
+    } else {
+        0
     };
     let mut max_step = if start > 0 {
         state_max_step.unwrap_or(-1)
@@ -346,6 +438,10 @@ pub fn scan_transcript(
                     timed_out: true,
                     latest_cp,
                     latest_uid,
+                    latest_cp_t_offset,
+                    native_has_reqs,
+                    native_has_subagents,
+                    native_summary_bytes,
                     max_step,
                     offset: off,
                     ino: st.ino,
@@ -368,6 +464,10 @@ pub fn scan_transcript(
                     timed_out: true,
                     latest_cp,
                     latest_uid,
+                    latest_cp_t_offset,
+                    native_has_reqs,
+                    native_has_subagents,
+                    native_summary_bytes,
                     max_step,
                     offset: off,
                     ino: st.ino,
@@ -405,6 +505,11 @@ pub fn scan_transcript(
                     if matches!(rec.get("type"), Some(Value::String(t)) if t == "CHECKPOINT") {
                         latest_cp = Some(si);
                         latest_uid = cp_uid(si, rec.get("created_at"));
+                        latest_cp_t_offset = off;
+                        let (nhr, nhs, nsb) = detect_native_summary(&extract_cp_text(&rec));
+                        native_has_reqs = nhr;
+                        native_has_subagents = nhs;
+                        native_summary_bytes = nsb;
                     }
                 }
             }
@@ -421,6 +526,10 @@ pub fn scan_transcript(
         timed_out: false,
         latest_cp,
         latest_uid,
+        latest_cp_t_offset,
+        native_has_reqs,
+        native_has_subagents,
+        native_summary_bytes,
         max_step,
         offset: off,
         ino: st.ino,
@@ -428,4 +537,179 @@ pub fn scan_transcript(
         mtime_ns: st.mtime_ns,
         digest: dig,
     })
+}
+
+#[derive(Debug, Clone)]
+pub struct TailCheckpoint {
+    pub cp: Option<i64>,
+    pub uid: String,
+    pub cp_end_offset: u64,
+    pub max_step: i64,
+    pub ino: u64,
+    pub dev: u64,
+    pub mtime_ns: i64,
+    pub cp_end_digest: String,
+}
+
+impl TailCheckpoint {
+    pub fn empty() -> Self {
+        Self {
+            cp: None,
+            uid: String::new(),
+            cp_end_offset: 0,
+            max_step: -1,
+            ino: 0,
+            dev: 0,
+            mtime_ns: 0,
+            cp_end_digest: String::new(),
+        }
+    }
+}
+
+pub fn peek_tail_checkpoint(t_path: &Path) -> TailCheckpoint {
+    if !is_reg_nosym(t_path) {
+        return TailCheckpoint::empty();
+    }
+    let Ok(mut f) = open_rb_nofollow(t_path) else {
+        return TailCheckpoint::empty();
+    };
+    let Ok(st) = file_identity(&f) else {
+        return TailCheckpoint::empty();
+    };
+    let size = st.size;
+    let tail_sz = size.min(65_536);
+    if tail_sz == 0 {
+        return TailCheckpoint::empty();
+    }
+    let base_off = size - tail_sz;
+    if base_off > 0 && f.seek(SeekFrom::Start(base_off)).is_err() {
+        return TailCheckpoint::empty();
+    }
+    let mut raw = vec![0u8; tail_sz as usize];
+    let Ok(n) = read_up_to(&mut f, &mut raw) else {
+        return TailCheckpoint::empty();
+    };
+    raw.truncate(n);
+    let mut cur_off = base_off;
+    let mut slice: &[u8] = &raw;
+    if base_off > 0 {
+        let Some(nl) = slice.iter().position(|&b| b == b'\n') else {
+            return TailCheckpoint::empty();
+        };
+        cur_off += (nl as u64) + 1;
+        slice = &slice[nl + 1..];
+    }
+
+    let mut cp_si: Option<i64> = None;
+    let mut cp_uid_v = String::new();
+    let mut cp_end_off: u64 = 0;
+    let mut max_step: i64 = -1;
+
+    let mut pos = 0usize;
+    while pos < slice.len() {
+        let Some(rel_nl) = slice[pos..].iter().position(|&b| b == b'\n') else {
+            break;
+        };
+        let line = &slice[pos..pos + rel_nl + 1];
+        pos += rel_nl + 1;
+        cur_off += line.len() as u64;
+        if let Some(h) = find_step_index_hint(line) {
+            if h > max_step {
+                max_step = h;
+            }
+        }
+        if !bytes_contains(line, b"\"CHECKPOINT\"") {
+            continue;
+        }
+        let line_str = String::from_utf8_lossy(line);
+        if let Ok(Value::Object(rec)) = parse_json_py(&line_str) {
+            if matches!(rec.get("type"), Some(Value::String(t)) if t == "CHECKPOINT") {
+                if let Some(si) = strict_int(rec.get("step_index")) {
+                    if si > max_step {
+                        max_step = si;
+                    }
+                    cp_si = Some(si);
+                    cp_uid_v = cp_uid(si, rec.get("created_at"));
+                    cp_end_off = cur_off;
+                }
+            }
+        }
+    }
+
+    let cp_end_digest = if cp_end_off > 0 {
+        anchor_digest(&mut f, cp_end_off)
+    } else {
+        String::new()
+    };
+
+    TailCheckpoint {
+        cp: cp_si,
+        uid: cp_uid_v,
+        cp_end_offset: cp_end_off,
+        max_step,
+        ino: st.ino,
+        dev: st.dev,
+        mtime_ns: st.mtime_ns,
+        cp_end_digest,
+    }
+}
+
+pub fn read_tail_latest_user_prompt(t_path: &Path) -> String {
+    if !is_reg_nosym(t_path) {
+        return String::new();
+    }
+    let Ok(mut f) = open_rb_nofollow(t_path) else {
+        return String::new();
+    };
+    let Ok(st) = file_identity(&f) else {
+        return String::new();
+    };
+    let size = st.size;
+    let tail_sz = size.min(65_536);
+    if tail_sz == 0 {
+        return String::new();
+    }
+    if size > tail_sz && f.seek(SeekFrom::Start(size - tail_sz)).is_err() {
+        return String::new();
+    }
+    let mut raw = vec![0u8; tail_sz as usize];
+    let Ok(n) = read_up_to(&mut f, &mut raw) else {
+        return String::new();
+    };
+    raw.truncate(n);
+    let mut slice: &[u8] = &raw;
+    if size > tail_sz {
+        if let Some(nl) = slice.iter().position(|&b| b == b'\n') {
+            slice = &slice[nl + 1..];
+        } else {
+            return String::new();
+        }
+    }
+    let sres = scan_res();
+    for line in py_bytes_splitlines(slice).into_iter().rev() {
+        if !bytes_contains(line, b"\"USER_INPUT\"") {
+            continue;
+        }
+        let line_str = String::from_utf8_lossy(line);
+        let Ok(Value::Object(rec)) = parse_json_py(&line_str) else {
+            continue;
+        };
+        if matches!(rec.get("type"), Some(Value::String(t)) if t == "USER_INPUT") {
+            let raw_txt = extract_text(rec.get("content"));
+            let mut txt = sres.meta_re.replace_all(&raw_txt, "").into_owned();
+            if let Some(caps) = sres.req_re.captures(&txt) {
+                if let Some(m1) = caps.get(1) {
+                    txt = m1.as_str().to_string();
+                }
+            }
+            if let Ok(red) = redact(py_strip(&txt)) {
+                let cleaned = strip_system_container_tags(&red);
+                let trimmed = py_strip(&cleaned);
+                if !trimmed.is_empty() {
+                    return trimmed.to_string();
+                }
+            }
+        }
+    }
+    String::new()
 }

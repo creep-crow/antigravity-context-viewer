@@ -790,8 +790,11 @@ test('F-08 & F-04: 清单五方子目录校验、README 文档同步与全量 0 
     'lib/install.js',
     'lib/native-plugin-installer.js',
     'scripts/check-release-manifest.js',
+    'scripts/run-tests.js',
     'tests/meter-rehydrate.test.js',
-    'tests/meter-w50-pr581-audit-fixes.test.js'
+    'tests/meter-rehydrate-v2.test.js',
+    'tests/meter-w50-pr581-audit-fixes.test.js',
+    'tests/meter-w53-pr587-audit-fixes.test.js'
   ];
   for (const rel of jsFiles) {
     const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
@@ -799,15 +802,19 @@ test('F-08 & F-04: 清单五方子目录校验、README 文档同步与全量 0 
     assert.deepEqual(hits, [], `${rel} 必须保持 0 普通注释`);
   }
 
-  const rsFiles = [
-    'native/acv-native/src/version.rs',
-    'native/acv-native/src/unit_tests.rs',
-    'native/acv-native/src/hook/rehydrate/mod.rs',
-    'native/acv-native/src/hook/rehydrate/ancestors.rs',
-    'native/acv-native/src/hook/rehydrate/stream.rs',
-    'native/acv-native/src/hook/rehydrate/files.rs',
-    'native/acv-native/src/hook/rehydrate/render.rs'
-  ];
+  const rsFiles = [];
+  const walkRs = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkRs(full);
+      else if (ent.isFile() && ent.name.endsWith('.rs')) {
+        rsFiles.push(path.relative(ROOT_DIR, full).replace(/\\/g, '/'));
+      }
+    }
+  };
+  walkRs(path.join(ROOT_DIR, 'native', 'acv-native', 'src'));
+  rsFiles.sort();
+  assert.ok(rsFiles.length >= 15, 'must scan all Rust sources under native/acv-native/src');
   for (const rel of rsFiles) {
     const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
     const hits = scanRustOrdinaryComments(src);

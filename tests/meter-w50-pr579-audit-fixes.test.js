@@ -832,7 +832,9 @@ test('F-02: Lexical 0-ordinary-comment gate across all PR #579 touched source an
     'src/renderer/session-storage-ui.js',
     'src/renderer/session-batch-manager.js',
     'lib/meter-collector.js',
+    'lib/meter-sidebar-decorations.js',
     'tests/meter-sidebar-recent.test.js',
+    'tests/meter-sidebar-decorations-persistence-and-gc.test.js',
     'tests/meter-w35-req4-recent-sessions-native-menu.test.js',
     'tests/meter-issue265-pdf-viewer-perf.test.js',
     'tests/meter-w50-pr579-audit-fixes.test.js'

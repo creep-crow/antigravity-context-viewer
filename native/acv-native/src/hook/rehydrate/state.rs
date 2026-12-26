@@ -1,10 +1,12 @@
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use std::io::Read;
 use std::path::Path;
 
 use crate::emit::to_py_pretty_json;
 use crate::fsguard::{is_reg_nosym, open_rb_nofollow, save_state_atomic};
 use crate::py::json::parse_json_py;
+
+pub const SCHEMA_VERSION: u64 = 2;
 
 pub fn load_state(path: &Path) -> (Map<String, Value>, bool) {
     if !is_reg_nosym(path) {
@@ -26,6 +28,11 @@ pub fn load_state(path: &Path) -> (Map<String, Value>, bool) {
 }
 
 pub fn save_state(path: &Path, state: &Map<String, Value>) -> bool {
-    let raw = to_py_pretty_json(&Value::Object(state.clone()));
+    let mut out_state = Map::with_capacity(state.len() + 1);
+    out_state.insert("schema_version".to_string(), json!(SCHEMA_VERSION));
+    for (k, v) in state {
+        out_state.insert(k.clone(), v.clone());
+    }
+    let raw = to_py_pretty_json(&Value::Object(out_state));
     save_state_atomic(path, "rehydrate_state", raw.as_bytes())
 }

@@ -56,3 +56,36 @@ pub fn env_int(name: &str, default: i64, lo: i64, hi: i64) -> i64 {
         Err(_) => default,
     }
 }
+
+pub fn env_float(name: &str, default: f64, lo: f64, hi: f64) -> f64 {
+    match std::env::var(name) {
+        Ok(raw) => {
+            let s = py_strip(&raw);
+            if s.is_empty() {
+                return default;
+            }
+            match s.parse::<f64>() {
+                Ok(v) if v.is_finite() => v.max(lo).min(hi),
+                _ => default,
+            }
+        }
+        Err(_) => default,
+    }
+}
+
+pub fn env_flag(name: &str, default: bool) -> bool {
+    match std::env::var(name) {
+        Ok(raw) => {
+            let s = py_strip(&raw).to_lowercase();
+            if s.is_empty() {
+                return default;
+            }
+            match s.as_str() {
+                "0" | "off" | "false" | "no" => false,
+                "1" | "on" | "true" | "yes" => true,
+                _ => default,
+            }
+        }
+        Err(_) => default,
+    }
+}
