@@ -1,50 +1,58 @@
-# v1.1.93
+# v1.1.94
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.93_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.93_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.93_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.93.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.94_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.94_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.94_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.94.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **侧边栏「最近会话」多 PR `+N` 角标聚合、低频主动刷新与折叠/展开极速通道 (#591)**. 对齐宿主原生多 PR 与 `byParent` 子代理聚合规则并渲染主题令牌驱动的不透明高对比 `+N` 溢出角标; 新增基于 `r1_<16-hex>` 脱敏状态与 FQDN 端点白名单校验的前台低频主动刷新器 (自动更新已合并 PR 且后台隐藏静默); 新增折叠/展开极速通道、侧栏令牌实底防重影及宿主虚拟列表同帧位移预补偿与连点净位移归零.
-- **多原生插件 (如 `agy-dart`) 共存启动防失绑自愈、主窗口 0ms 快速归属挂载与 Sidecar 按需安全唤醒 (#161)**. 将 CloudCode 代理 `1s` 短回声屏蔽窗与 `15s` 防环冷却拆分以释放开机头 `1s~15s` 的 `loadCodeAssist` 自愈窗口, 新增启动稳定期 `8s` 单次无流量复核补绑并在检测到共存第三方原生插件时按 `45s` 基线自适应恢复外部 `agy usage` 旁路重置; 当桌面端右侧 Aux Pane 停留于第三方插件面板时支持同 `wsPort` `0ms` 即刻挂载主窗口 UI; 支持 MCP 入口在缺失存活租约时单飞唤醒独立后台守护并在正式实例接管时静默无损交接.
-- **社区讨论页全局观察器白名单收口、磁盘/localStorage 缓存去重瘦身、百楼评论增量切片与弹幕合成层释放 (#590)**. 为社区全页、悬浮卡、内置灯箱及十余类挂载于 `document.body` 的自有浮层统一收口 `isPluginOwnedExternalDomNode` 观察器隔离, 消除 `role="dialog"` 触发的紧急宿主重布局; 将 `community_hub_threads_cache_v1.json` 升级为顶层单份主表 + 认证槽引用去重与异步原子落盘 (双槽体积由 `5.46 MB` 降至 `0.85 MB`, `localStorage` 索引降至 `~170 KB`); 为百楼长帖评论引入首屏 `40` 楼同步窗口、`c.id` 行节点复用与 `requestAnimationFrame` `6ms` 帧预算切片, 并在暂停/隐藏/休眠/折叠态释放双轨弹幕 GPU 合成层, 并继续优化.
+- **AutoGuard 真实路径归属、子 Shell 线性分段解析与切换 Turbo 前的 Hook 激活核验 (#592)**. 对既有目标与新建多级文件的最近已存在父目录要求同一安全根内词法路径与物理真实路径同时归属 (覆盖软链接、NTFS Junction、循环链接、Windows `\\?\` 扩展前缀、空目标回退确认以及 `.gemini/config/hooks` 自保护); 采用有界前缀检测按命令段线性解析引号、转义、嵌套替换及子 Shell 启动参数 (`bash -c`、`powershell -Command`/`-EncodedCommand`、`cmd /c`) 并兼容常规 Windows 反斜杠路径; 在确认 Hook 已激活后再切换宿主 Turbo 状态, 防止并发连点与菜单卸载分裂并随宿主底栏亮度与轻量模式渲染可关闭主题提示条.
+- **侧边栏账号/最近会话、宿主设置 6 子页与输入框草稿恢复的跨极性对比度、轻量模式 3D 层卸载及轮询焦点/选区隔离**. 将透明宿主侧栏账号胶囊与双顶层实色浮层极性解耦并校准宿主设置 6 个子页状态胶囊、配额标签、主操作按钮、最近会话计数与草稿恢复弹窗在跨极性主题下的对比度 (`>= 4.5:1`); 为全部 6 个设置子页 ShadowHost 与草稿横幅补齐轻量省内存模式同步, 卸载嵌入式语言滚轮 `perspective` / `matrix3d` 与浮层 3D 合成层; 在后台轮询与语言切换前后保护设置输入框、子菜单条数框及草稿预览的节点焦点、`backward` 反向选区与滚动偏移, 并为隐藏设置页和打开态弹层背景补齐 `inert` 焦点隔离, 并继续优化.
 
 ### 致谢
 
-- 感谢社区贡献者 @Leon40818 (#591) 提交最近会话多 PR `+N` 对齐、主动刷新与折叠展开极速通道优化, 以及 @jasonslg (#590) 与 @2746785916-max (#161) 提供详实的性能与多插件共存复现反馈.
+- 感谢社区贡献者 @creep-crow (#592) 提交 AutoGuard 工作区路径校验、Shell 命令分段解析与切换 Turbo 前的 Hook 激活保护改进.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1193-en">
+<details id="v1194-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.93_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.93_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.93_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.93.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.94_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.94_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.94_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.94.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Sidebar Recent Multi-PR `+N` Parity, Safe Active PR Refresh & Fast-Path Collapse/Expand (#591)**. Aggregated primary and `byParent` subagent PRs with opaque high-contrast theme-token `+N` overflow badges; added foreground-only low-frequency active PR status refresh backed by `r1_<16-hex>` hashed states and strict FQDN endpoint validation; introduced a zero-rebuild collapse/expand fast path with solid sidebar surface tokens, Fiber `measureElement` notification, and net-delta sibling `style.translate` pre-compensation.
-- **Multi-Plugin (`agy-dart`) Coexistence Boot Rebind Self-Healing, 0ms Aux-Pane Mount & Safe MCP Sidecar Wake (#161)**. Decoupled the `1s` bind-echo window from the `15s` post-auth rebind cooldown so `loadCodeAssist` resets during the first `1s–15s` after launch self-heal immediately, added an `8s` single-shot boot-settle rebind plus `45s` adaptive coexistence recovery against external `agy usage` resets, enabled `0ms` desktop workbench ownership matching when another native plugin occupies the Aux Pane, and added lock-guarded MCP on-demand Sidecar wake with lossless `managedByHost` lease handover.
-- **Community Lounge `hostDomObserver` Isolation, 84% Disk/Storage Cache Deduplication, Progressive Comment Slicing & Marquee Layer Release (#590)**. Unified `isPluginOwnedExternalDomNode` across Community Lounge full-page/floating cards and all body-mounted plugin overlays to stop `role="dialog"` urgent host layout flushes; deduplicated `community_hub_threads_cache_v1.json` with single-table auth references and async atomic writes (`5.46 MB -> 0.85 MB`, `localStorage` index `~170 KB`); added a 40-comment synchronous first-paint window with `c.id` row reuse and `6ms` `rAF` slicing, and released `.ag-cl-marquee-track` GPU compositor layers whenever paused, hidden, idle, or collapsed, with continued optimizations.
+- **AutoGuard Canonical Workspace Boundaries, Linear Sub-Shell Command Parsing & Pre-Turbo Hook Verification (#592)**. Enforced same-root lexical and canonical `realpath` ownership across existing targets and nearest existing ancestors of new multi-level paths (covering symlinks, NTFS junctions, loops, Windows `\\?\` extended prefixes, fail-closed empty targets, and `.gemini/config/hooks` self-protection); parsed quotes, escapes, nested substitutions, and sub-shell launchers (`bash -c`, `powershell -Command`/`-EncodedCommand`, `cmd /c`) in linear time while preserving ordinary Windows backslash paths; verified active Hook registration before toggling host Turbo with connected-node revalidation, Lite Mode / host-observer isolation, and high-contrast dismissible status toasts.
+- **Cross-Polarity Contrast, Lite Mode 3D Layer Unloading & Poll-Safe Focus/Selection Isolation Across Sidebar, Host Settings & Composer Drafts**. Decoupled transparent sidebar account capsules from solid `--ag-panel-popover-bg` portals and raised cross-polarity contrast (`>= 4.5:1`) across all 6 Host Settings subpages, Sidebar Recent counts, and Composer Draft actions; synchronized `data-ag-lite-mode` across all 6 Settings ShadowHosts and draft banners while flattening embedded language-wheel `perspective`/`matrix3d` and popover 3D layers; preserved active input focus, 3-argument `backward` selection direction, and scroll offsets across background polls alongside `inert` background isolation, with continued optimizations.
 
 ### Credits
 
-- Community contribution by @Leon40818 (#591), and detailed diagnostics/reports by @jasonslg (#590) and @2746785916-max (#161).
+- Community contribution by @creep-crow (#592).
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.94 - 2026-12-27
+
+### 简体中文
+- 为 AutoGuard 补齐同一安全根词法与真实路径归属校验 (覆盖软链接、NTFS Junction、循环链接、`\\?\` 前缀、空目标回退确认与 `.gemini/config/hooks` 自保护)、有界线性耗时的命令分段/嵌套替换/子 Shell 启动器 (`bash -c`、`powershell -Command`/`-EncodedCommand`、`cmd /c`) 解析、以及切换 Turbo 前的 Hook 激活核验与高对比可关闭提示条 (`#592`, 感谢 @creep-crow).
+- 解耦透明宿主侧栏账号胶囊与双顶层实色浮层极性并提升宿主设置 6 子页、最近会话计数与草稿恢复弹窗的跨极性对比度 (`>= 4.5:1`), 为 6 个设置子页 ShadowHost 与草稿横幅同步轻量省内存模式并卸载语言滚轮/浮层 3D 合成层, 同时在轮询刷新期间保护聚焦输入框、`backward` 反向选区、`scrollLeft`/`scrollTop` 及隐藏页/弹层背景 `inert` 隔离, 并继续优化.
+
+### English
+- Hardened AutoGuard with same-root lexical and canonical `realpath` boundary checks (covering symlinks, NTFS junctions, loops, Windows `\\?\` prefixes, fail-closed empty targets, and `.gemini/config/hooks` self-protection), linear-time command segment, nested substitution, and sub-shell launcher (`bash -c`, `powershell -Command`/`-EncodedCommand`, `cmd /c`) parsing, and pre-Turbo Hook verification with high-contrast dismissible toasts (`#592`, thanks to @creep-crow).
+- Decoupled transparent sidebar account capsules from solid popover portals while raising cross-polarity contrast (`>= 4.5:1`) across all 6 Host Settings subpages, Sidebar Recent counts, and Composer Draft dialogs, synchronized Lite Mode across Settings ShadowHosts and draft banners to unload embedded wheel and popover 3D layers, and preserved input focus, `backward` selection direction, scroll offsets, and `inert` isolation across background polls, with continued optimizations.
 
 ## v1.1.93 - 2026-12-27
 

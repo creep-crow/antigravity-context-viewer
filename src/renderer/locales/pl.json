@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Automatycznie zatwierdzaj bezpieczne działania; pytaj w przypadku ryzykownych operacji lub operacji poza miejscem pracy",
   "autoguard.picker.desc.strict_auto": "Automatycznie zatwierdzaj tylko zmiany na liście dozwolonych i w obszarze roboczym; zapytaj innych",
   "autoguard.picker.desc.guard_only": "Przechwytuj tylko ryzykowne i poza miejscem pracy operacje",
+  "autoguard.picker.desc.disable": "Wstrzymaj Auto Smart Guard i wróć do ustawień uprawnień hosta",
   "autoguard.card.title": "Automatyczna inteligentna osłona zatwierdzająca",
   "ns.autoguard.desc": "Dodaje opcję Auto do menu Turbo kompozytora poprzez hak PreToolUse",
   "autoguard.mode.smart": "Inteligentny",

@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Veilige acties automatisch goedkeuren; vraag naar risicovolle operaties of operaties buiten de werkruimte",
   "autoguard.picker.desc.strict_auto": "Alleen bewerkingen op de toelatingslijst en werkruimte automatisch goedkeuren; vraag het aan anderen",
   "autoguard.picker.desc.guard_only": "Onderschep alleen risicovolle operaties en operaties buiten de werkruimte",
+  "autoguard.picker.desc.disable": "Pauzeer Auto Smart Guard en keer terug naar de machtigingsvoorinstellingen van de host",
   "autoguard.card.title": "Automatische slimme goedkeuringswacht",
   "ns.autoguard.desc": "Voegt een Auto-optie toe aan het Turbo-menu van de componist via de PreToolUse-hook",
   "autoguard.mode.smart": "Slim",

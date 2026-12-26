@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Awtomatikong aprubahan ang ligtas na aksyon; magtanong sa mapanganib o labas sa workspace na operasyon",
   "autoguard.picker.desc.strict_auto": "Awtomatikong aprubahan lamang ang nasa allowlist at mga pag-edit sa workspace; magtanong sa iba",
   "autoguard.picker.desc.guard_only": "Harangin lamang ang mapanganib at labas sa workspace na operasyon",
+  "autoguard.picker.desc.disable": "I-pause ang Awtomatikong Matalinong Bantay at bumalik sa mga preset ng pahintulot ng host",
   "autoguard.card.title": "Awtomatikong Matalinong Bantay sa Pag-apruba",
   "ns.autoguard.desc": "Nagdaragdag ng opsyong Auto sa menu na Turbo ng composer sa pamamagitan ng PreToolUse hook",
   "autoguard.mode.smart": "Matalino",

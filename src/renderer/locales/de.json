@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Sichere Aktionen automatisch genehmigen; bei riskanten oder Vorgängen außerhalb des Workspace nachfragen",
   "autoguard.picker.desc.strict_auto": "Nur zulässige Befehle & Workspace-Bearbeitungen automatisch genehmigen; bei allen anderen nachfragen",
   "autoguard.picker.desc.guard_only": "Nur riskante & Vorgänge außerhalb des Workspace abfangen",
+  "autoguard.picker.desc.disable": "Auto Smart Guard pausieren und zu den Host-Berechtigungsvorgaben zurückkehren",
   "autoguard.card.title": "Intelligenter Auto-Freigabeschutz",
   "ns.autoguard.desc": "Fügt dem Turbo-Menü des Composers über den PreToolUse-Hook eine Auto-Option hinzu",
   "autoguard.mode.smart": "Smart",

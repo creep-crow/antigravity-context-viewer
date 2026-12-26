@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Auto-luluskan tindakan selamat; tanya untuk operasi berisiko atau luar ruang kerja",
   "autoguard.picker.desc.strict_auto": "Auto-luluskan senarai dibenarkan & suntingan ruang kerja sahaja; tanya untuk yang lain",
   "autoguard.picker.desc.guard_only": "Pintas operasi berisiko & luar ruang kerja sahaja",
+  "autoguard.picker.desc.disable": "Jeda Pengawal Pintar Auto dan kembali ke pratetap kebenaran hos",
   "autoguard.card.title": "Pengawal Kelulusan Pintar Auto",
   "ns.autoguard.desc": "Menambah pilihan Auto pada menu Turbo penggubah melalui cangkuk PreToolUse",
   "autoguard.mode.smart": "Pintar",

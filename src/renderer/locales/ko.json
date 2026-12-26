@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "안전한 작업은 자동 승인하고, 위험하거나 워크스페이스 외부 작업은 확인 요청",
   "autoguard.picker.desc.strict_auto": "허용 목록 및 워크스페이스 내 편집만 자동 승인하고, 그 외 작업은 확인 요청",
   "autoguard.picker.desc.guard_only": "위험하거나 워크스페이스 외부 작업만 차단",
+  "autoguard.picker.desc.disable": "자동 스마트 가드를 일시 중지하고 호스트 권한 프리셋으로 되돌리기",
   "autoguard.card.title": "자동 스마트 승인 가드",
   "ns.autoguard.desc": "PreToolUse 훅을 통해 컴포저 Turbo 메뉴에 Auto 옵션을 추가합니다",
   "autoguard.mode.smart": "스마트",
