@@ -5940,7 +5940,7 @@ svg[hidden] {
 }
 :host([data-theme="light"]:not([data-panel-tone="dark"])) #ag-ac-root,
 :host([data-panel-tone="light"]) #ag-ac-root,
-#ag-ac-root[data-theme="light"],
+:host(:not([data-panel-tone="dark"])) #ag-ac-root[data-theme="light"]:not([data-panel-tone="dark"]),
 #ag-ac-root[data-panel-tone="light"] {
   --ag-ns-accent: #1d4ed8;
   --ag-ns-accent-fg: #ffffff;
@@ -7067,10 +7067,10 @@ svg[hidden] {
   border: 1px solid rgba(52, 211, 153, 0.34);
   white-space: nowrap;
 }
-:host([data-theme="light"]) .ag-ns-lite-badge,
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-ns-lite-badge,
 :host([data-panel-tone="light"]) .ag-ns-lite-badge,
-.ag-ns-page[data-theme="light"] .ag-ns-lite-badge {
-  color: #047857;
+:host(:not([data-panel-tone="dark"])) .ag-ns-page[data-theme="light"]:not([data-panel-tone="dark"]) .ag-ns-lite-badge {
+  color: #065f46;
   background: rgba(16, 185, 129, 0.12);
   border-color: rgba(5, 150, 105, 0.3);
 }
@@ -7087,9 +7087,9 @@ svg[hidden] {
 .ag-ns-lite-active-hint[hidden] {
   display: none !important;
 }
-:host([data-theme="light"]) .ag-ns-lite-active-hint,
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-ns-lite-active-hint,
 :host([data-panel-tone="light"]) .ag-ns-lite-active-hint,
-.ag-ns-page[data-theme="light"] .ag-ns-lite-active-hint {
+:host(:not([data-panel-tone="dark"])) .ag-ns-page[data-theme="light"]:not([data-panel-tone="dark"]) .ag-ns-lite-active-hint {
   color: #065f46;
   background: rgba(16, 185, 129, 0.1);
   border-color: rgba(5, 150, 105, 0.25);
@@ -7107,9 +7107,9 @@ svg[hidden] {
 .ag-ns-lite-paused-banner[hidden] {
   display: none !important;
 }
-:host([data-theme="light"]) .ag-ns-lite-paused-banner,
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-ns-lite-paused-banner,
 :host([data-panel-tone="light"]) .ag-ns-lite-paused-banner,
-.ag-ns-page[data-theme="light"] .ag-ns-lite-paused-banner {
+:host(:not([data-panel-tone="dark"])) .ag-ns-page[data-theme="light"]:not([data-panel-tone="dark"]) .ag-ns-lite-paused-banner {
   color: #065f46;
   background: rgba(16, 185, 129, 0.1);
   border-color: rgba(5, 150, 105, 0.26);
@@ -7163,7 +7163,8 @@ svg[hidden] {
 }
 :host([data-ag-lite-mode="true"]) *,
 :host-context(html[data-ag-lite-mode="true"]) *,
-#ag-ns-root[data-ag-lite-mode="true"] * {
+#ag-ns-root[data-ag-lite-mode="true"] *,
+.ag-ns-page[data-ag-lite-mode="true"] * {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
@@ -7175,9 +7176,73 @@ svg[hidden] {
 :host-context(html[data-ag-lite-mode="true"]) .ag-ns-toast,
 #ag-ns-root[data-ag-lite-mode="true"] .ag-ns-group,
 #ag-ns-root[data-ag-lite-mode="true"] .ag-ns-card,
-#ag-ns-root[data-ag-lite-mode="true"] .ag-ns-toast {
+#ag-ns-root[data-ag-lite-mode="true"] .ag-ns-toast,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ns-group,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ns-card,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ns-toast {
   animation: none !important;
   transition-duration: 60ms !important;
+}
+:host([data-ag-lite-mode="true"]) .ag-cg-preview-canvas,
+:host([data-ag-lite-mode="true"]) .ag-cg-preview-fallback,
+:host([data-ag-lite-mode="true"]) .ag-cg-preview-fallback *,
+:host-context(html[data-ag-lite-mode="true"]) .ag-cg-preview-canvas,
+:host-context(html[data-ag-lite-mode="true"]) .ag-cg-preview-fallback,
+:host-context(html[data-ag-lite-mode="true"]) .ag-cg-preview-fallback *,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-cg-preview-canvas,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-cg-preview-fallback,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-cg-preview-fallback * {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  animation: none !important;
+  will-change: auto !important;
+  display: none !important;
+}
+:host([data-ag-lite-mode="true"]) .ag-ns-btn.is-busy .ag-ns-icon,
+:host([data-ag-lite-mode="true"]) #ag-ns-btn-move-composer-drafts[aria-busy="true"]::before,
+:host([data-ag-lite-mode="true"]) .ag-ac-icon-btn.is-spinning svg,
+:host([data-ag-lite-mode="true"]) .ag-ns-btn.is-spinning svg,
+:host([data-ag-lite-mode="true"]) #ag-ac-btn-refresh.is-running svg,
+:host([data-ag-lite-mode="true"]) #ag-ac-btn-refresh.is-spinning svg,
+:host([data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-running svg,
+:host([data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-spinning svg,
+:host([data-ag-lite-mode="true"]) .ag-gemini-reset-card.is-refreshing,
+:host([data-ag-lite-mode="true"]) .ag-gemini-reset-card .ag-ns-refresh-btn.is-spinning svg,
+:host([data-ag-lite-mode="true"]) .ag-ac-pool-capsule.is-refreshing-shimmer::after,
+:host([data-ag-lite-mode="true"]) .ag-cp-bar-track[data-indeterminate="true"] .ag-cp-bar-fill,
+:host-context(html[data-ag-lite-mode="true"]) .ag-ns-btn.is-busy .ag-ns-icon,
+:host-context(html[data-ag-lite-mode="true"]) #ag-ns-btn-move-composer-drafts[aria-busy="true"]::before,
+:host-context(html[data-ag-lite-mode="true"]) .ag-ac-icon-btn.is-spinning svg,
+:host-context(html[data-ag-lite-mode="true"]) .ag-ns-btn.is-spinning svg,
+:host-context(html[data-ag-lite-mode="true"]) #ag-ac-btn-refresh.is-running svg,
+:host-context(html[data-ag-lite-mode="true"]) #ag-ac-btn-refresh.is-spinning svg,
+:host-context(html[data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-running svg,
+:host-context(html[data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-spinning svg,
+:host-context(html[data-ag-lite-mode="true"]) .ag-gemini-reset-card.is-refreshing,
+:host-context(html[data-ag-lite-mode="true"]) .ag-gemini-reset-card .ag-ns-refresh-btn.is-spinning svg,
+:host-context(html[data-ag-lite-mode="true"]) .ag-ac-pool-capsule.is-refreshing-shimmer::after,
+:host-context(html[data-ag-lite-mode="true"]) .ag-cp-bar-track[data-indeterminate="true"] .ag-cp-bar-fill,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ns-btn.is-busy .ag-ns-icon,
+.ag-ns-page[data-ag-lite-mode="true"] #ag-ns-btn-move-composer-drafts[aria-busy="true"]::before,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ac-icon-btn.is-spinning svg,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ns-btn.is-spinning svg,
+.ag-ns-page[data-ag-lite-mode="true"] #ag-ac-btn-refresh.is-running svg,
+.ag-ns-page[data-ag-lite-mode="true"] #ag-ac-btn-refresh.is-spinning svg,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ac-refresh-progress-btn.is-running svg,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ac-refresh-progress-btn.is-spinning svg,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-gemini-reset-card.is-refreshing,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-gemini-reset-card .ag-ns-refresh-btn.is-spinning svg,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-ac-pool-capsule.is-refreshing-shimmer::after,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-cp-bar-track[data-indeterminate="true"] .ag-cp-bar-fill {
+  animation: none !important;
+  will-change: auto !important;
+}
+:host([data-ag-lite-mode="true"]) .ag-cp-bar-track[data-indeterminate="true"] .ag-cp-bar-fill,
+:host-context(html[data-ag-lite-mode="true"]) .ag-cp-bar-track[data-indeterminate="true"] .ag-cp-bar-fill,
+.ag-ns-page[data-ag-lite-mode="true"] .ag-cp-bar-track[data-indeterminate="true"] .ag-cp-bar-fill {
+  transform: none !important;
+  width: 100% !important;
+  opacity: 0.55;
 }
 
 @container pool (max-width: 172px) {
@@ -7230,6 +7295,7 @@ svg[hidden] {
 }
 
 .ag-cg-preview-stage {
+  --ag-cg-stage-muted: var(--ag-ns-text-muted);
   position: relative;
   display: flex;
   align-items: center;
@@ -7246,9 +7312,11 @@ svg[hidden] {
   isolation: isolate;
 }
 .ag-cg-preview-stage[data-theme="dark"] {
+  --ag-cg-stage-muted: #a1a1aa;
   background: #141518;
 }
 .ag-cg-preview-stage[data-theme="light"] {
+  --ag-cg-stage-muted: #52525b;
   background: #f5f6f8;
 }
 .ag-cg-preview-badge {
@@ -7259,7 +7327,7 @@ svg[hidden] {
   pointer-events: none;
   font-size: 11px;
   font-weight: 400;
-  color: var(--ag-ns-text-muted);
+  color: var(--ag-cg-stage-muted, var(--ag-ns-text-muted));
   letter-spacing: 0.02em;
 }
 .ag-cg-preview-shell {
@@ -7289,7 +7357,7 @@ svg[hidden] {
 .ag-cg-preview-placeholder {
   font-size: 12.5px;
   line-height: 1.45;
-  color: var(--ag-ns-text-muted);
+  color: var(--ag-cg-stage-muted, var(--ag-ns-text-muted));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7302,8 +7370,7 @@ svg[hidden] {
 }
 .ag-cg-preview-meta {
   font-size: 11px;
-  color: var(--ag-ns-text-muted);
-  opacity: 0.82;
+  color: var(--ag-cg-stage-muted, var(--ag-ns-text-muted));
 }
 .ag-cg-preview-send {
   width: 24px;
@@ -10130,13 +10197,7 @@ svg[hidden] {
     }
 
     function detectSettingsThemeMode() {
-      var hostNode = container && container.getRootNode ? container.getRootNode().host : null;
-      var pageNode = container && container.closest ? container.closest('.ag-ns-page') : null;
-      var themeAttr = (hostNode && (hostNode.getAttribute?.('data-theme') || hostNode.getAttribute?.('data-panel-tone')))
-        || (pageNode && (pageNode.getAttribute?.('data-theme') || pageNode.getAttribute?.('data-panel-tone')))
-        || (doc?.documentElement?.getAttribute?.('data-theme'))
-        || '';
-      return String(themeAttr).toLowerCase() === 'light' ? 'light' : 'dark';
+      return detectSettingsThemeModeForNode(container, doc);
     }
 
     function focusTriggerNoScroll() {
@@ -22336,16 +22397,90 @@ svg[hidden] {
     var previewStage = byId(root, 'ag-cg-preview-stage');
     var previewShell = byId(root, 'ag-cg-preview-shell');
     var helper = resolveComposerGlowHelper();
+    var docRef = previewStage?.ownerDocument || container.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    var winRef = docRef?.defaultView || (typeof window !== 'undefined' ? window : null);
+    container.__agCgDesiredPreviewActive = false;
+    container.__agCgLastEnabled = true;
+    container.__agCgExplicitLite = false;
+    var isCgLiteModeActiveNow = function () {
+      var hostNode = container.getRootNode ? container.getRootNode().host : null;
+      return Boolean(
+        container.__agCgExplicitLite === true
+        || hostNode?.getAttribute?.('data-ag-lite-mode') === 'true'
+        || docRef?.documentElement?.getAttribute?.('data-ag-lite-mode') === 'true'
+        || docRef?.body?.getAttribute?.('data-ag-lite-mode') === 'true'
+      );
+    };
+    var rawPreviewCtrl = null;
     if (previewStage && previewShell && helper && typeof helper.createComposerGlowPreview === 'function') {
       try {
-        container.__agCgPreviewCtrl = helper.createComposerGlowPreview(previewStage, previewShell, {
-          document: previewStage.ownerDocument || (typeof document !== 'undefined' ? document : null),
-          window: (typeof window !== 'undefined' ? window : null)
+        rawPreviewCtrl = helper.createComposerGlowPreview(previewStage, previewShell, {
+          document: docRef,
+          window: winRef
         });
       } catch {
-        container.__agCgPreviewCtrl = null;
+        rawPreviewCtrl = null;
       }
     }
+    var detachCgLiteListeners = function () {
+      if (typeof container.__agCgDisposeLiteListeners === 'function') {
+        try { container.__agCgDisposeLiteListeners(); } catch { }
+        container.__agCgDisposeLiteListeners = null;
+      }
+    };
+    var syncCgLiteRuntime = function (explicitLite) {
+      if (typeof explicitLite === 'boolean') {
+        container.__agCgExplicitLite = explicitLite;
+      }
+      var pausedNow = isCgLiteModeActiveNow();
+      container.setAttribute?.('data-ag-lite-mode', pausedNow ? 'true' : 'false');
+      var bannerNode = byId(root, 'ag-cg-lite-pause-banner');
+      if (bannerNode) bannerNode.hidden = !pausedNow;
+      if (rawPreviewCtrl) {
+        var shouldRun = !pausedNow && Boolean(container.__agCgDesiredPreviewActive) && container.__agCgLastEnabled !== false;
+        try { rawPreviewCtrl.setActive(shouldRun); } catch { }
+      }
+      return pausedNow;
+    };
+    if (rawPreviewCtrl) {
+      var wrappedPreviewCtrl = Object.assign({}, rawPreviewCtrl, {
+        setActive: function (nextActive) {
+          container.__agCgDesiredPreviewActive = Boolean(nextActive);
+          var pausedNow = isCgLiteModeActiveNow();
+          rawPreviewCtrl.setActive(!pausedNow && Boolean(nextActive) && container.__agCgLastEnabled !== false);
+        },
+        dispose: function () {
+          detachCgLiteListeners();
+          return rawPreviewCtrl.dispose();
+        }
+      });
+      container.__agCgPreviewCtrl = wrappedPreviewCtrl;
+    } else {
+      container.__agCgPreviewCtrl = null;
+    }
+    var onCgLiteModeChange = function (ev) {
+      if (container.isConnected === false) {
+        detachCgLiteListeners();
+        return;
+      }
+      var detailEnabled = ev && ev.detail && typeof ev.detail.enabled === 'boolean' ? ev.detail.enabled : undefined;
+      syncCgLiteRuntime(detailEnabled);
+    };
+    detachCgLiteListeners();
+    if (docRef && typeof docRef.addEventListener === 'function') {
+      docRef.addEventListener('ag-lite-mode-change', onCgLiteModeChange, false);
+    }
+    if (winRef && winRef !== docRef && typeof winRef.addEventListener === 'function') {
+      winRef.addEventListener('ag-lite-mode-change', onCgLiteModeChange, false);
+    }
+    container.__agCgDisposeLiteListeners = function () {
+      if (docRef && typeof docRef.removeEventListener === 'function') {
+        try { docRef.removeEventListener('ag-lite-mode-change', onCgLiteModeChange, false); } catch { }
+      }
+      if (winRef && winRef !== docRef && typeof winRef.removeEventListener === 'function') {
+        try { winRef.removeEventListener('ag-lite-mode-change', onCgLiteModeChange, false); } catch { }
+      }
+    };
     var triggerPreviewSend = function () {
       try { container.__agCgPreviewCtrl?.triggerSendBurst?.(); } catch { }
     };
@@ -22525,11 +22660,21 @@ svg[hidden] {
       swEnabled.setAttribute('aria-checked', cfg.enabled ? 'true' : 'false');
       swEnabled.classList?.toggle?.('is-on', cfg.enabled);
     }
-    var cgLitePaused = Boolean(
+    var cgHostNode = container.getRootNode ? container.getRootNode().host : null;
+    var cgDocEl = container.ownerDocument?.documentElement || (typeof document !== 'undefined' ? document.documentElement : null);
+    var cgBodyEl = container.ownerDocument?.body || (typeof document !== 'undefined' ? document.body : null);
+    var cgExplicitLite = Boolean(
       data?.litePerformanceMode === true
       || data?.settings?.litePerformanceMode === true
-      || container.ownerDocument?.documentElement?.getAttribute?.('data-ag-lite-mode') === 'true'
     );
+    var cgLitePaused = Boolean(
+      cgExplicitLite
+      || cgHostNode?.getAttribute?.('data-ag-lite-mode') === 'true'
+      || cgDocEl?.getAttribute?.('data-ag-lite-mode') === 'true'
+      || cgBodyEl?.getAttribute?.('data-ag-lite-mode') === 'true'
+    );
+    container.__agCgExplicitLite = cgExplicitLite;
+    container.__agCgLastEnabled = Boolean(cfg.enabled);
     var cgLiteBanner = byId(root, 'ag-cg-lite-pause-banner');
     if (cgLiteBanner) {
       cgLiteBanner.hidden = !cgLitePaused;
@@ -22722,19 +22867,31 @@ svg[hidden] {
 
     var previewStage = byId(root, 'ag-cg-preview-stage');
     var previewSendBtn = byId(root, 'ag-cg-preview-send');
-    var isLightTheme = typeof data?.isLightTheme === 'boolean'
-      ? data.isLightTheme
-      : (previewStage?.getAttribute?.('data-theme') === 'light');
+    var stagePanelTone = String(
+      data?.panelTone
+      || cgHostNode?.getAttribute?.('data-panel-tone')
+      || container?.getAttribute?.('data-panel-tone')
+      || cgDocEl?.getAttribute?.('data-ag-popover-tone')
+      || ''
+    ).trim().toLowerCase();
+    var isLightTheme = (stagePanelTone === 'light' || stagePanelTone === 'dark')
+      ? stagePanelTone === 'light'
+      : (typeof data?.isLightTheme === 'boolean'
+        ? data.isLightTheme
+        : (previewStage?.getAttribute?.('data-theme') === 'light'));
     if (previewStage) {
       previewStage.setAttribute('data-theme', isLightTheme ? 'light' : 'dark');
     }
-    if (previewSendBtn) previewSendBtn.disabled = disabledAll;
+    if (previewSendBtn) previewSendBtn.disabled = disabledAll || cgLitePaused;
     var previewCtrl = container?.__agCgPreviewCtrl || null;
     if (previewCtrl) {
       previewCtrl.setIsLightTheme(isLightTheme);
       previewCtrl.setConfig(cfg);
       if (typeof data?.previewActive === 'boolean') {
-        previewCtrl.setActive(data.previewActive);
+        container.__agCgDesiredPreviewActive = data.previewActive;
+        previewCtrl.setActive(!cgLitePaused && data.previewActive && cfg.enabled);
+      } else if (cgLitePaused || !cfg.enabled) {
+        previewCtrl.setActive(false);
       }
     }
 
@@ -24780,7 +24937,27 @@ svg[hidden] {
     return scored.map(function (s) { return s.entry; });
   }
 
+  function detectSettingsThemeModeForNode(node, docOverride) {
+    var d = docOverride || node?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    var hostNode = node && node.getRootNode ? node.getRootNode().host : null;
+    var pageNode = node && node.closest ? node.closest('.ag-ns-page') : null;
+    var panelTone = (hostNode && hostNode.getAttribute?.('data-panel-tone'))
+      || (pageNode && pageNode.getAttribute?.('data-panel-tone'))
+      || (node && node.getAttribute?.('data-panel-tone'))
+      || (d?.documentElement?.getAttribute?.('data-ag-popover-tone'))
+      || '';
+    var normPanelTone = String(panelTone).trim().toLowerCase();
+    if (normPanelTone === 'light' || normPanelTone === 'dark') return normPanelTone;
+    var themeAttr = (hostNode && hostNode.getAttribute?.('data-theme'))
+      || (pageNode && pageNode.getAttribute?.('data-theme'))
+      || (node && node.getAttribute?.('data-theme'))
+      || (d?.documentElement?.getAttribute?.('data-theme'))
+      || '';
+    return String(themeAttr).trim().toLowerCase() === 'light' ? 'light' : 'dark';
+  }
+
   var exportedApi = {
+    detectSettingsThemeMode: detectSettingsThemeModeForNode,
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     doesPredictionTouchGoogleDirectApi,
@@ -24837,6 +25014,7 @@ svg[hidden] {
 })();
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    detectSettingsThemeMode: AGContextSettingsUI.detectSettingsThemeMode,
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     doesPredictionTouchGoogleDirectApi,

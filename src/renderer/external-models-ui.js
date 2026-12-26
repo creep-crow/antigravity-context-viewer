@@ -1667,13 +1667,19 @@ const {
       if (!selector && !attrName) return null;
       let selStart = null;
       let selEnd = null;
+      let selDir = 'none';
+      let scrollLeft = 0;
+      let scrollTop = 0;
       try {
         if (typeof active.selectionStart === 'number') {
           selStart = active.selectionStart;
           selEnd = active.selectionEnd;
+          selDir = active.selectionDirection || 'none';
         }
+        scrollLeft = Number(active.scrollLeft) || 0;
+        scrollTop = Number(active.scrollTop) || 0;
       } catch { }
-      return { selector, attrName, attrValue, selStart, selEnd };
+      return { selector, attrName, attrValue, selStart, selEnd, selDir, scrollLeft, scrollTop };
     }
 
     function restoreFocusSnapshot(container, snap) {
@@ -1685,7 +1691,13 @@ const {
         if (!nextEl || typeof nextEl.focus !== 'function') return;
         nextEl.focus({ preventScroll: true });
         if (snap.selStart !== null && typeof nextEl.setSelectionRange === 'function') {
-          try { nextEl.setSelectionRange(snap.selStart, snap.selEnd ?? snap.selStart); } catch { }
+          try { nextEl.setSelectionRange(snap.selStart, snap.selEnd ?? snap.selStart, snap.selDir || 'none'); } catch { }
+        }
+        if (snap.scrollLeft > 0) {
+          try { nextEl.scrollLeft = snap.scrollLeft; } catch { }
+        }
+        if (snap.scrollTop > 0) {
+          try { nextEl.scrollTop = snap.scrollTop; } catch { }
         }
       } catch { }
     }
@@ -2722,6 +2734,7 @@ const {
       container.appendChild(tabsHeader);
 
       const renderActiveProviderPanelInPlace = () => {
+        const panelFocusSnap = captureFocusSnapshot(container);
         cancelDetectSearchRaf();
         removeSelectEntriesByScope('provider');
         providerHost.replaceChildren();
@@ -2888,13 +2901,14 @@ const {
             : trExt('extModels.btn.detect', null, 'Detect Models');
         };
         syncDetectBtnState(Boolean(detectState.loading && detectState.providerKey === cur._key));
+        let patchDetectBoxInPlace = () => false;
         detectBtn.addEventListener('click', async () => {
           if (detectState.loading && detectState.providerKey === cur._key) {
             invalidatePendingDetect();
             cancelDetectSearchRaf();
             resetDetectFilterMemo();
             detectState = { providerKey: null, loading: false, query: '', entries: null, error: '' };
-            renderActiveProviderPanelInPlace();
+            if (!patchDetectBoxInPlace()) renderActiveProviderPanelInPlace();
             inPlacePatchCount += 1;
             lastRenderSignature = computeRenderSignature();
             return;
@@ -2960,7 +2974,7 @@ const {
             };
           }
           if (!disposed && activeProviderKey === targetProviderKey) {
-            renderActiveProviderPanelInPlace();
+            if (!patchDetectBoxInPlace()) renderActiveProviderPanelInPlace();
             lastRenderSignature = computeRenderSignature();
           }
         });
@@ -3524,7 +3538,10 @@ const {
           syncModelProviderBadgesInPlace();
         };
 
-        if (detectState.providerKey === cur._key && (detectState.error || Array.isArray(detectState.entries))) {
+        const buildDetectBoxEl = () => {
+          if (!(detectState.providerKey === cur._key && (detectState.error || Array.isArray(detectState.entries)))) {
+            return null;
+          }
           const dBox = doc.createElement('div');
           dBox.className = 'ctx-ext-detect-box';
           if (detectState.error) {
@@ -3679,7 +3696,7 @@ const {
               cancelDetectSearchRaf();
               resetDetectFilterMemo();
               detectState = { providerKey: null, loading: false, query: '', entries: null, error: '' };
-              renderActiveProviderPanelInPlace();
+              if (!patchDetectBoxInPlace()) renderActiveProviderPanelInPlace();
               inPlacePatchCount += 1;
               lastRenderSignature = computeRenderSignature();
             });
@@ -3689,12 +3706,42 @@ const {
             renderDetectGrid();
             dBox.appendChild(dGrid);
           }
-          panel.appendChild(dBox);
-        }
+          return dBox;
+        };
+
+        patchDetectBoxInPlace = () => {
+          if (disposed || panel.parentNode !== providerHost || activeProviderKey !== cur._key) return false;
+          const snap = captureFocusSnapshot(container);
+          syncDetectBtnState(Boolean(detectState.loading && detectState.providerKey === cur._key));
+          const oldBox = panel.querySelector?.('.ctx-ext-detect-box');
+          const focusedInsideOldBox = Boolean(
+            oldBox
+            && snap
+            && snap.selector === '.ctx-ext-detect-search'
+          );
+          if (oldBox) oldBox.remove();
+          const nextBox = buildDetectBoxEl();
+          if (nextBox) {
+            if (modelsList.parentNode === panel && typeof panel.insertBefore === 'function') {
+              panel.insertBefore(nextBox, modelsList);
+            } else {
+              panel.appendChild(nextBox);
+            }
+          }
+          if (focusedInsideOldBox && nextBox) {
+            restoreFocusSnapshot(container, snap);
+          }
+          inPlacePatchCount += 1;
+          return true;
+        };
+
+        const initialDetectBox = buildDetectBoxEl();
+        if (initialDetectBox) panel.appendChild(initialDetectBox);
 
         renderModelsListInPlace();
         panel.appendChild(modelsList);
         providerHost.appendChild(panel);
+        if (panelFocusSnap) restoreFocusSnapshot(container, panelFocusSnap);
       };
 
       renderActiveProviderPanelInPlace();

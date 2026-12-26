@@ -518,8 +518,32 @@
 
   function detectTheme(el, opts) {
     if (opts && (opts.theme === 'light' || opts.theme === 'dark')) return opts.theme;
-    if (el && el.closest && el.closest('.th-light, .fsp-light, [data-theme="light"]')) return 'light';
-    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('th-light')) return 'light';
+    if (el) {
+      const root = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
+      const hostPt = root && root.host && typeof root.host.getAttribute === 'function'
+        ? root.host.getAttribute('data-panel-tone')
+        : null;
+      if (hostPt === 'light' || hostPt === 'dark') return hostPt;
+      if (typeof el.closest === 'function') {
+        const ptNode = el.closest('[data-panel-tone="light"],[data-panel-tone="dark"]');
+        if (ptNode) {
+          const pt = ptNode.getAttribute('data-panel-tone');
+          if (pt === 'light' || pt === 'dark') return pt;
+        }
+        if (el.closest('.th-light, .fsp-light, [data-theme="light"]:not([data-panel-tone="dark"])')) return 'light';
+        if (el.closest('.th-dark, .fsp-dark, [data-theme="dark"]:not([data-panel-tone="light"])')) return 'dark';
+      }
+      if (root && root.host && typeof root.host.getAttribute === 'function') {
+        const hostDt = root.host.getAttribute('data-theme');
+        if (hostDt === 'light' || hostDt === 'dark') return hostDt;
+      }
+    }
+    if (typeof document !== 'undefined') {
+      const d = document.documentElement;
+      const popTone = d && typeof d.getAttribute === 'function' ? d.getAttribute('data-ag-popover-tone') : null;
+      if (popTone === 'light' || popTone === 'dark') return popTone;
+      if (document.body && document.body.classList.contains('th-light')) return 'light';
+    }
     return 'dark';
   }
 

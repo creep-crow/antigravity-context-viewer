@@ -23884,8 +23884,8 @@
 }
 #fsp-pbar .fsp-px,
 .fsp-pbar .fsp-px {
-  color: var(--fsp-t3);
-  opacity: 0.55;
+  color: var(--fsp-t2);
+  opacity: 1;
   width: 14px;
   height: 14px;
   display: inline-flex;
@@ -25076,7 +25076,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, .11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --ink: var(--t1);
   --ok: #2FBF71;
   --warn: #E0A028;
@@ -25223,7 +25223,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, .11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --track: color-mix(in srgb, var(--t1) 6.5%, transparent);
   --hover: color-mix(in srgb, var(--t1) 3.8%, transparent);
   --sel: color-mix(in srgb, var(--t1) 6.5%, transparent);
@@ -25550,7 +25550,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, .11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --track: color-mix(in srgb, var(--t1) 6.5%, transparent);
   --pill-bg: color-mix(in srgb, var(--t1) 3%, transparent);
   --hover: color-mix(in srgb, var(--t1) 4.2%, transparent);
@@ -25839,7 +25839,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, .11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --track: color-mix(in srgb, var(--t1) 6.5%, transparent);
   --hover: color-mix(in srgb, var(--t1) 3.8%, transparent);
   --sel: color-mix(in srgb, var(--t1) 6.5%, transparent);
@@ -26071,7 +26071,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, .11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --track: color-mix(in srgb, var(--t1) 6.5%, transparent);
   --hover: color-mix(in srgb, var(--t1) 3.8%, transparent);
   --sel: color-mix(in srgb, var(--t1) 6.5%, transparent);
@@ -26352,7 +26352,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, 0.11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --track: color-mix(in srgb, var(--t1) 6.5%, transparent);
   --hover: color-mix(in srgb, var(--t1) 3.8%, transparent);
   --sel: color-mix(in srgb, var(--t1) 6.5%, transparent);
@@ -26443,7 +26443,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(17, 19, 28, 0.13));
   --t1: var(--ag-host-fg, #1C1D22);
   --t2: var(--ag-host-fg-secondary, #555863);
-  --t3: var(--ag-host-fg-muted, #686C77);
+  --t3: var(--ag-host-fg-muted, #5C606B);
   --track: color-mix(in srgb, var(--t1) 6%, transparent);
   --hover: color-mix(in srgb, var(--t1) 3.5%, transparent);
   --sel: color-mix(in srgb, var(--t1) 6%, transparent);
@@ -27829,7 +27829,7 @@ body.agp-b-dragging * {
   --line-2: var(--ag-host-border, rgba(255, 255, 255, 0.11));
   --t1: var(--ag-host-fg, #ECECEF);
   --t2: var(--ag-host-fg-secondary, #A6A7AE);
-  --t3: var(--ag-host-fg-muted, #6F7079);
+  --t3: var(--ag-host-fg-muted, #9496A1);
   --track: color-mix(in srgb, var(--t1) 6.5%, transparent);
   --hover: color-mix(in srgb, var(--t1) 3.8%, transparent);
   --sel: color-mix(in srgb, var(--t1) 6.5%, transparent);
