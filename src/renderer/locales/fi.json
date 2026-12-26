@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Hyväksy turvalliset toiminnot automaattisesti; kysy riskialttiista tai työtilan ulkopuolisista toimista",
   "autoguard.picker.desc.strict_auto": "Hyväksy vain sallittujen luettelon ja työtilan muokkaukset automaattisesti; kysy muista",
   "autoguard.picker.desc.guard_only": "Sieppaa vain riskialttiit ja työtilan ulkopuoliset toiminnot",
+  "autoguard.picker.desc.disable": "Keskeytä Automaattinen älysuoja ja palaa isännän käyttöoikeusasetuksiin",
   "autoguard.card.title": "Automaattinen älykäs hyväksyntäsuoja",
   "ns.autoguard.desc": "Lisää Auto-vaihtoehdon kirjoituskentän Turbo-valikkoon PreToolUse-koukun kautta",
   "autoguard.mode.smart": "Älykäs",
