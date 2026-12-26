@@ -84,7 +84,7 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
     '[System.IO.File]::Open($target, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)'
   );
   const continueIdx = psBody.indexOf('continue', openProbeIdx);
-  const hashIdx = psBody.indexOf('Get-FileHash -LiteralPath $backup -Algorithm SHA256');
+  const hashIdx = psBody.indexOf('Get-AgFileSha256 $backup');
   const copyIdx = psBody.indexOf('Copy-Item -LiteralPath $backup -Destination $tmp -Force');
 
   assert.ok(whileIdx >= 0);
@@ -92,6 +92,8 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
   assert.ok(continueIdx > openProbeIdx);
   assert.ok(hashIdx > continueIdx);
   assert.ok(copyIdx > hashIdx);
+  assert.ok(psBody.includes('[System.Security.Cryptography.SHA256]::Create()'));
+  assert.equal(psBody.includes('Get-FileHash'), false);
   assert.ok(psBody.includes('$probeStream.Dispose()'));
 
   if (process.platform !== 'win32') return;
@@ -144,6 +146,15 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
     { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
   );
 
+  let workerStdout = '';
+  let workerStderr = '';
+  workerChild.stdout.on('data', (chunk) => {
+    workerStdout += chunk.toString('utf8');
+  });
+  workerChild.stderr.on('data', (chunk) => {
+    workerStderr += chunk.toString('utf8');
+  });
+
   let sawTempWhileLocked = false;
   const pollStopAt = Date.now() + 800;
   while (Date.now() < pollStopAt) {
@@ -161,7 +172,11 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
     new Promise((resolve) => workerChild.on('close', (code) => resolve(code)))
   ]);
   assert.equal(lockExit, 0);
-  assert.equal(workerExit, 0);
+  assert.equal(
+    workerExit,
+    0,
+    `worker exited with ${workerExit}; stderr=${workerStderr.trim() || '(empty)'}; stdout=${workerStdout.trim() || '(empty)'}`
+  );
 
   assert.equal(sha256Buffer(fs.readFileSync(targetAsar)), expectedSha);
   const manifestBytes = fs.readFileSync(manifestPath);

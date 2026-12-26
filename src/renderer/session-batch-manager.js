@@ -950,7 +950,7 @@
         white-space: nowrap;
         cursor: pointer;
         user-select: none;
-        transition: border-color 130ms ease, background 130ms ease, opacity 130ms ease;
+        transition: opacity 130ms ease;
       }
       .ag-sbm-dock[data-theme="light"] .ag-sbm-export-toggle {
         border-color: var(--border, rgba(15, 23, 42, 0.14));
