@@ -8182,5 +8182,15 @@
   "accountsPage.noteTagPrimary": "मुख्य",
   "accountsPage.noteTagBackup": "बैकअप",
   "accountsPage.noteTagTemp": "अस्थायी",
-  "accountsPage.noteTagWork": "कार्य"
+  "accountsPage.noteTagWork": "कार्य",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} फ़ाइलें)",
+  "sessionBatch.confirmPreviewLoading": "प्रभाव की गणना हो रही है...",
+  "sessionBatch.confirmPreviewError": "बैच प्रभाव पूर्वावलोकन सत्यापित नहीं हो सका। लोकल स्टोरेज एक्सेस जांचें और पुनः प्रयास करें।",
+  "sessionBatch.confirmRetryPreview": "पूर्वावलोकन पुनः प्रयास करें",
+  "sessionBatch.confirmActionFailed": "कार्रवाई विफल रही",
+  "sessionBatch.exportFailed": "निर्यात विफल रहा",
+  "sessionBatch.undoFailed": "पूर्ववत करना विफल रहा",
+  "sessionBatch.historyLoading": "बैकअप इतिहास लोड हो रहा है...",
+  "sessionBatch.historyLoadError": "बैकअप इतिहास लोड नहीं हो सका",
+  "sessionBatch.historyRetryBtn": "पुनः प्रयास करें"
 }

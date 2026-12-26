@@ -8182,5 +8182,15 @@
   "accountsPage.noteTagPrimary": "Pangunahin",
   "accountsPage.noteTagBackup": "Backup",
   "accountsPage.noteTagTemp": "Pansamantala",
-  "accountsPage.noteTagWork": "Trabaho"
+  "accountsPage.noteTagWork": "Trabaho",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} file)",
+  "sessionBatch.confirmPreviewLoading": "Kinakalkula ang epekto...",
+  "sessionBatch.confirmPreviewError": "Hindi ma-verify ang preview ng epekto ng batch. Suriin ang access sa lokal na storage at subukan muli.",
+  "sessionBatch.confirmRetryPreview": "Subukan muli ang preview",
+  "sessionBatch.confirmActionFailed": "Nabigo ang aksyon",
+  "sessionBatch.exportFailed": "Nabigo ang pag-export",
+  "sessionBatch.undoFailed": "Nabigo ang pag-undo",
+  "sessionBatch.historyLoading": "Nilo-load ang kasaysayan ng backup...",
+  "sessionBatch.historyLoadError": "Hindi ma-load ang kasaysayan ng backup",
+  "sessionBatch.historyRetryBtn": "Subukan muli"
 }
