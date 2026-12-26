@@ -434,10 +434,18 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
 
   writeChineseModuleConfig(tmpDir, { enabled: false, language: 'en', brandTitle: 'english', meterEnabled: true });
   await rt.runDualModePollCycle();
-  assert.equal(injectCalls.length, 7, '关闭中文且品牌为英文时不应注入');
+  assert.equal(injectCalls.length, 8, '活跃汉化切回纯英文时首次轮询必须主动热推一次停用同步');
+  assert.deepEqual(injectCalls[7].config, {
+    enabled: false,
+    language: 'en',
+    brandTitle: 'english',
+    shouldInject: false
+  });
+  await rt.runDualModePollCycle();
+  assert.equal(injectCalls.length, 8, '停用完成后稳态次轮不应重复触发停用注入');
   writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'english', meterEnabled: true });
   await rt.runDualModePollCycle();
-  assert.equal(injectCalls.length, 8, '重新开启中文后必须重新注入');
+  assert.equal(injectCalls.length, 9, '重新开启中文后必须重新注入');
 
   writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'translated', meterEnabled: true });
   nextInjectResult = {
@@ -447,9 +455,9 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
   };
   nextReinjectPlan = { reinjected: false, ownedByAnother: false, setRuntimeI18n: true, configSig: '1:zh-CN:english' };
   await rt.runDualModePollCycle();
-  assert.equal(injectCalls.length, 9);
+  assert.equal(injectCalls.length, 10);
   await rt.runDualModePollCycle();
-  assert.equal(injectCalls.length, 9, 'reloadRequired 同签名不应反复刷 CDP');
+  assert.equal(injectCalls.length, 10, 'reloadRequired 同签名不应反复刷 CDP');
 
   nextInjectResult = {
     ok: true,
@@ -462,7 +470,7 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
   };
   nextReinjectPlan = { reinjected: true, ownedByAnother: false, setRuntimeI18n: false };
   await rt.runDualModePollCycle();
-  assert.equal(injectCalls.length, 10, '窗口真实重载后必须解除 reloadRequired 并完成注入');
+  assert.equal(injectCalls.length, 11, '窗口真实重载后必须解除 reloadRequired 并完成注入');
 
   writeChineseModuleConfig(tmpDir, { enabled: true, language: 'zh-CN', brandTitle: 'translated', meterEnabled: false });
   nextReinjectPlan = { reinjected: false, ownedByAnother: false, setRuntimeI18n: undefined, skippedReason: 'meter_disabled' };
@@ -475,5 +483,5 @@ test('sidecar runDualModePollCycle: 同 page.id 重载、单汉化失活、冷�
   const probesBeforeMeterDisabled = probeCalls;
   await rt.runDualModePollCycle();
   assert.ok(probeCalls > probesBeforeMeterDisabled, 'meter_disabled 模式下应走只读探活检查汉化存活态');
-  assert.equal(injectCalls.length, 11, 'meter_disabled 模式下探活发现汉化失活后必须自动补注');
+  assert.equal(injectCalls.length, 12, 'meter_disabled 模式下探活发现汉化失活后必须自动补注');
 });

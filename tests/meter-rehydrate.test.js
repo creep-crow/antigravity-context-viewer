@@ -927,8 +927,7 @@ test('7. 安全边界 (P1 #1)：主进程 IPC 与选项白名单完全丢弃渲�
       assert.equal(afterDis['post-compact-rehydrate'].enabled, false);
 
       await handlers['context-meter:rehydrate-restore'](ev, { configDir: attackerDir });
-      const afterRes = JSON.parse(fs.readFileSync(path.join(env.configDir, 'hooks.json'), 'utf8'));
-      assert.equal(Object.prototype.hasOwnProperty.call(afterRes, 'post-compact-rehydrate'), false);
+      assert.equal(fs.existsSync(path.join(env.configDir, 'hooks.json')), false, '初始无 hooks.json 卸载后应删除空文件不留残壳');
     }
   } finally {
     delete require.cache[require.resolve('../lib/meter-main')];
