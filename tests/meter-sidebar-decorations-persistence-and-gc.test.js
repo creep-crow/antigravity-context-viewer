@@ -1977,13 +1977,13 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
   const mirrorUnavail = sec.querySelector(`[data-cascade-id="${cidUnavail}"] [data-testid="ag-sbr-decor-mirror"]`);
 
   assert.equal(mirrorOpen?.getAttribute('data-state'), 'open', 'Unmounted open PR row must render synthesized open badge');
-  assert.equal(mirrorOpen?.querySelector('svg')?.getAttribute('stroke'), '#22c55e');
+  assert.equal(mirrorOpen?.querySelector('svg')?.getAttribute('stroke'), 'var(--success, #22c55e)');
   assert.equal(mirrorDraft?.getAttribute('data-state'), 'draft', 'Unmounted draft PR row must render synthesized draft badge');
-  assert.equal(mirrorDraft?.querySelector('svg')?.getAttribute('stroke'), '#9ca3af');
+  assert.equal(mirrorDraft?.querySelector('svg')?.getAttribute('stroke'), 'var(--muted-foreground, #9ca3af)');
   assert.equal(mirrorMerged?.getAttribute('data-state'), 'merged', 'Unmounted merged PR row must render synthesized merged badge');
-  assert.equal(mirrorMerged?.querySelector('svg')?.getAttribute('stroke'), '#a855f7');
+  assert.equal(mirrorMerged?.querySelector('svg')?.getAttribute('stroke'), 'var(--color-violet-600, #a665b8)');
   assert.equal(mirrorClosed?.getAttribute('data-state'), 'closed', 'Unmounted closed PR row must render synthesized closed badge');
-  assert.equal(mirrorClosed?.querySelector('svg')?.getAttribute('stroke'), '#ef4444');
+  assert.equal(mirrorClosed?.querySelector('svg')?.getAttribute('stroke'), 'var(--error, #ef4444)');
   assert.equal(mirrorUnavail, null, 'PR entry with unavailableMessage and no valid reviewState must NOT synthesize a badge');
 
   const diskPath = path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME);
@@ -2498,7 +2498,7 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   await ctrl2.flushDecorationsPersistNow();
   const upgradedMirror = ctrl2.getSectionEl().querySelector(`[data-cascade-id="${cidMerge}"] [data-testid="ag-sbr-decor-mirror"]`);
   assert.equal(upgradedMirror?.getAttribute('data-state'), 'merged', 'Hydrated native open badge must upgrade to merged when Redux fulfills merged');
-  assert.equal(upgradedMirror?.querySelector('svg')?.getAttribute('stroke'), '#a855f7');
+  assert.equal(upgradedMirror?.querySelector('svg')?.getAttribute('stroke'), 'var(--color-violet-600, #a665b8)');
   ctrl2.dispose();
 
   const cidSkew = '22222222-2222-4222-8222-222222222202';
@@ -2610,4 +2610,370 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   );
   assert.ok(backendClear({ action: 'load', accountScopeKey: 'acct_clear_gh' }).entries[cidClear]);
   ctrlClr.dispose();
+});
+
+test('23. Multi-PR session aligns with native c2b/d2b (+N overflow), subagent aggregation, and terminal convergence', async (t) => {
+  const tmpDir = makeTmpDir(t, 'acv-decor-multipr-');
+
+  const stateDir = path.join(tmpDir, 'state');
+  fs.mkdirSync(stateDir, { recursive: true });
+  const backend = (payload) => decorMod.dispatchSidebarDecorationsAction(payload, {
+    stateDir,
+    profileKey: 'p_multipr',
+    backendAccountScopeKey: 'acct_multipr'
+  });
+
+  const cidMain = '23232323-2323-4232-8232-232323232301';
+  const cidSub = '23232323-2323-4232-8232-232323232302';
+  const pr1 = 'https://github.com/org/repo/pull/701';
+  const pr2 = 'https://github.com/org/repo/pull/702';
+  const pr3 = 'https://github.com/org/repo/pull/703';
+  const pr4 = 'https://github.com/org/repo/pull/704';
+
+  const remoteStates = new Map([
+    [701, 3],
+    [702, 2],
+    [703, 1],
+    [704, 4]
+  ]);
+  const fetchCalls = [];
+  const fetchGitHubPullRequests = async ({ pullRequests }) => {
+    fetchCalls.push(pullRequests.map((p) => p.number).sort((a, b) => a - b));
+    return {
+      statuses: pullRequests.map((p) => ({
+        ref: { host: p.host, owner: p.owner, repo: p.repo, number: p.number },
+        url: `https://${p.host}/${p.owner}/${p.repo}/pull/${p.number}`,
+        state: remoteStates.get(p.number) ?? 0
+      }))
+    };
+  };
+
+  const { doc, win } = createMiniDom();
+  const host = buildSidebarHostDom({
+    doc,
+    summaries: {
+      [cidMain]: {
+        summary: 'Multi-PR Session',
+        lastUserInputTime: Date.now(),
+        codeReviewIds: [pr1, pr2, pr3]
+      },
+      [cidSub]: {
+        summary: 'Subagent PR',
+        lastUserInputTime: Date.now() - 1000,
+        codeReviewIds: [pr4]
+      }
+    },
+    mountedRows: []
+  });
+  host.storeState.trajectorySummaries.indexes = { byParent: { [cidMain]: [cidSub] } };
+
+  const ctrl = AGSidebarRecent.createSidebarRecentController({
+    document: doc,
+    window: win,
+    enabled: true,
+    limit: 5,
+    decorationsBackend: backend,
+    accountScopeKey: 'acct_multipr',
+    decorPersistDebounceMs: 0,
+    fetchGitHubPullRequests,
+    activePrRefreshIntervalMs: 30,
+    activePrUnknownDebounceMs: 60000
+  });
+  ctrl.start();
+  ctrl.syncAll();
+
+  const r1 = await ctrl.flushActivePrRefreshNow({ force: true });
+  assert.equal(r1.ok, true);
+  assert.deepEqual(fetchCalls[0], [701, 702, 703, 704]);
+  await ctrl.flushDecorationsPersistNow();
+
+  const mirror1 = ctrl.getSectionEl().querySelector(`[data-cascade-id="${cidMain}"] [data-testid="ag-sbr-decor-mirror"]`);
+  assert.ok(mirror1, 'multi-PR badge should render');
+  assert.equal(mirror1.getAttribute('data-state'), 'draft', 'first incomplete PR (draft #702) must be primary icon');
+  assert.equal(mirror1.querySelector('.agy-status-overflow')?.textContent, '+1', 'two incomplete PRs (draft + open) must render +1 overflow badge');
+
+  remoteStates.set(702, 4);
+  await new Promise((r) => setTimeout(r, 40));
+  await ctrl.flushActivePrRefreshNow();
+  await ctrl.flushDecorationsPersistNow();
+  assert.deepEqual(fetchCalls[1], [702, 703], 'terminal PRs (#701 merged, #704 closed) must NOT be re-queried');
+
+  const mirror2 = ctrl.getSectionEl().querySelector(`[data-cascade-id="${cidMain}"] [data-testid="ag-sbr-decor-mirror"]`);
+  assert.equal(mirror2.getAttribute('data-state'), 'open', 'remaining open PR (#703) becomes primary');
+  assert.equal(mirror2.querySelector('.agy-status-overflow'), null, 'single incomplete PR must clear +N overflow badge');
+
+  remoteStates.set(703, 3);
+  await new Promise((r) => setTimeout(r, 40));
+  await ctrl.flushActivePrRefreshNow();
+  await ctrl.flushDecorationsPersistNow();
+  assert.deepEqual(fetchCalls[2], [703], 'only remaining open PR (#703) should be queried');
+
+  const mirror3 = ctrl.getSectionEl().querySelector(`[data-cascade-id="${cidMain}"] [data-testid="ag-sbr-decor-mirror"]`);
+  assert.equal(mirror3.getAttribute('data-state'), 'closed', 'when all PRs are terminal, last PR in order (#704 closed) matches native c2b at(-1)');
+  assert.equal(mirror3.querySelector('.agy-status-overflow'), null);
+
+  await new Promise((r) => setTimeout(r, 40));
+  const r4 = await ctrl.flushActivePrRefreshNow();
+  assert.equal(r4.skipped, true, 'all-terminal session must stop active polling completely');
+  assert.equal(fetchCalls.length, 3);
+  ctrl.dispose();
+});
+
+test('24. Old session with merged PR smoothly transitions without blanking when a new PR is opened, then auto-updates open -> merged without scrolling', async (t) => {
+  const tmpDir = makeTmpDir(t, 'acv-decor-reopen-pr-');
+
+  const stateDir = path.join(tmpDir, 'state');
+  fs.mkdirSync(stateDir, { recursive: true });
+  const backend = (payload) => decorMod.dispatchSidebarDecorationsAction(payload, {
+    stateDir,
+    profileKey: 'p_reopen_pr',
+    backendAccountScopeKey: 'acct_reopen'
+  });
+
+  const cid = '24242424-2424-4242-8242-242424242401';
+  const prOld = 'https://github.com/secret-org/private-repo/pull/987651';
+  const prNew = 'https://github.com/secret-org/private-repo/pull/987652';
+
+  const remoteStates = new Map([[987651, 3], [987652, 1]]);
+  const fetchCalls = [];
+  const fetchGitHubPullRequests = async ({ pullRequests }) => {
+    fetchCalls.push(pullRequests.map((p) => p.number).sort((a, b) => a - b));
+    return {
+      statuses: pullRequests.map((p) => ({
+        ref: { host: p.host, owner: p.owner, repo: p.repo, number: p.number },
+        url: `https://${p.host}/${p.owner}/${p.repo}/pull/${p.number}`,
+        state: remoteStates.get(p.number) ?? 0
+      }))
+    };
+  };
+
+  const dom1 = createMiniDom();
+  buildSidebarHostDom({
+    doc: dom1.doc,
+    summaries: { [cid]: { summary: 'Old Session', lastUserInputTime: Date.now(), codeReviewIds: [prOld] } },
+    mountedRows: []
+  });
+  const ctrl1 = AGSidebarRecent.createSidebarRecentController({
+    document: dom1.doc,
+    window: dom1.win,
+    enabled: true,
+    limit: 5,
+    decorationsBackend: backend,
+    accountScopeKey: 'acct_reopen',
+    decorPersistDebounceMs: 0,
+    fetchGitHubPullRequests,
+    activePrRefreshIntervalMs: 30,
+    activePrUnknownDebounceMs: 60000
+  });
+  ctrl1.start();
+  ctrl1.syncAll();
+  await ctrl1.flushActivePrRefreshNow({ force: true });
+  await ctrl1.flushDecorationsPersistNow();
+  assert.equal(
+    ctrl1.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`)?.getAttribute('data-state'),
+    'merged'
+  );
+  ctrl1.dispose();
+
+  const rawDiskText = fs.readFileSync(path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME), 'utf8');
+  assert.equal(rawDiskText.includes('secret-org'), false, 'persisted file must never leak owner');
+  assert.equal(rawDiskText.includes('private-repo'), false, 'persisted file must never leak repo');
+  assert.equal(rawDiskText.includes('987651'), false, 'persisted file must never leak PR number');
+
+  fetchCalls.length = 0;
+  const dom2 = createMiniDom();
+  const host2 = buildSidebarHostDom({
+    doc: dom2.doc,
+    summaries: { [cid]: { summary: 'Old Session', lastUserInputTime: Date.now(), codeReviewIds: [prOld, prNew] } },
+    mountedRows: []
+  });
+  const ctrl2 = AGSidebarRecent.createSidebarRecentController({
+    document: dom2.doc,
+    window: dom2.win,
+    enabled: true,
+    limit: 5,
+    decorationsBackend: backend,
+    accountScopeKey: 'acct_reopen',
+    decorPersistDebounceMs: 0,
+    fetchGitHubPullRequests,
+    activePrRefreshIntervalMs: 30,
+    activePrUnknownDebounceMs: 60000
+  });
+  ctrl2.start();
+  await ctrl2.hydrateDecorationsNow();
+  ctrl2.syncAll();
+
+  assert.equal(
+    ctrl2.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`)?.getAttribute('data-state'),
+    'merged',
+    'Before new PR #987652 resolves, hydrated merged PR #987651 must stay visible without flashing blank'
+  );
+
+  await ctrl2.flushActivePrRefreshNow();
+  await ctrl2.flushDecorationsPersistNow();
+  assert.deepEqual(fetchCalls[0], [987652], 'Must ONLY fetch newly added PR #987652 and skip already-merged PR #987651');
+  assert.equal(
+    ctrl2.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`)?.getAttribute('data-state'),
+    'open',
+    'Once new PR #987652 returns open, badge automatically upgrades from merged -> open without scrolling'
+  );
+
+  remoteStates.set(987652, 3);
+  await new Promise((r) => setTimeout(r, 40));
+  await ctrl2.flushActivePrRefreshNow();
+  await ctrl2.flushDecorationsPersistNow();
+  assert.deepEqual(fetchCalls[1], [987652], 'Active refresh checks only open PR #987652');
+  assert.equal(
+    ctrl2.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`)?.getAttribute('data-state'),
+    'merged',
+    'Once PR #802 merges remotely, badge automatically transitions open -> merged without scrolling'
+  );
+
+  await new Promise((r) => setTimeout(r, 40));
+  const finalCheck = await ctrl2.flushActivePrRefreshNow();
+  assert.equal(finalCheck.skipped, true, 'After both PRs are merged, active refresh stops completely');
+  assert.ok(host2);
+  ctrl2.dispose();
+});
+
+test('25. Active PR refresh enforces prStates schema privacy, hidden-page pause, rateLimit backoff, clearAll anti-resurrection, and account-switch epoch isolation', async (t) => {
+  const tmpDir = makeTmpDir(t, 'acv-decor-active-guards-');
+
+  const sanitizedMap = decorMod.normalizePrStatesMap({
+    'r1_0123456789abcdef': 'open',
+    'r1_fedcba9876543210': 'merged',
+    'https://github.com/org/repo/pull/1': 'open',
+    'org/repo#1': 'open',
+    '__proto__': 'open',
+    'toString': 'open',
+    'r1_aaaaaaaaaaaaaaaa': 'invalid_state'
+  });
+  assert.deepEqual(sanitizedMap, {
+    r1_0123456789abcdef: 'open',
+    r1_fedcba9876543210: 'merged'
+  });
+
+  const stateDir = path.join(tmpDir, 'state');
+  fs.mkdirSync(stateDir, { recursive: true });
+  let currentAcct = 'acct_guard_a';
+  const backend = (payload) => decorMod.dispatchSidebarDecorationsAction(payload, {
+    stateDir,
+    profileKey: 'p_active_guard',
+    backendAccountScopeKey: currentAcct
+  });
+
+  const cid = '25252525-2525-4252-8252-252525252501';
+  const prUrl = 'https://github.com/org/repo/pull/901';
+  const prUrl2 = 'https://github.com/org/repo/pull/902';
+
+  let mode = 'open';
+  let deferredResolve = null;
+  let fetchCount = 0;
+  const fetchGitHubPullRequests = async ({ pullRequests }) => {
+    fetchCount += 1;
+    if (mode === 'deferred') {
+      return await new Promise((resolve) => {
+        deferredResolve = () => resolve({
+          statuses: pullRequests.map((p) => ({
+            ref: { host: p.host, owner: p.owner, repo: p.repo, number: p.number },
+            state: 1
+          }))
+        });
+      });
+    }
+    if (mode === 'rateLimited') {
+      return {
+        statuses: pullRequests.map((p) => ({
+          ref: { host: p.host, owner: p.owner, repo: p.repo, number: p.number },
+          error: { code: 4, message: 'rate limit' }
+        }))
+      };
+    }
+    return {
+      statuses: pullRequests.map((p) => ({
+        ref: { host: p.host, owner: p.owner, repo: p.repo, number: p.number },
+        state: mode === 'merged' ? 3 : 1
+      }))
+    };
+  };
+
+  const { doc, win } = createMiniDom();
+  const host = buildSidebarHostDom({
+    doc,
+    summaries: { [cid]: { summary: 'Guard Session', lastUserInputTime: Date.now(), codeReviewIds: [prUrl] } },
+    mountedRows: []
+  });
+  const ctrl = AGSidebarRecent.createSidebarRecentController({
+    document: doc,
+    window: win,
+    enabled: true,
+    limit: 5,
+    decorationsBackend: backend,
+    accountScopeKey: currentAcct,
+    decorPersistDebounceMs: 0,
+    fetchGitHubPullRequests,
+    activePrRefreshIntervalMs: 25,
+    activePrUnknownDebounceMs: 60000,
+    activePrRateLimitBackoffMs: 60000
+  });
+  ctrl.start();
+
+  doc.hidden = true;
+  doc.visibilityState = 'hidden';
+  const hiddenRes = await ctrl.flushActivePrRefreshNow();
+  assert.equal(hiddenRes.skipped, true, 'Must NOT fetch while document.hidden === true');
+  assert.equal(fetchCount, 0);
+
+  doc.hidden = false;
+  doc.visibilityState = 'visible';
+  ctrl.syncAll();
+  await ctrl.flushActivePrRefreshNow({ force: true });
+  await ctrl.flushDecorationsPersistNow();
+  assert.equal(fetchCount, 1);
+  assert.equal(
+    ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`)?.getAttribute('data-state'),
+    'open'
+  );
+
+  mode = 'rateLimited';
+  await new Promise((r) => setTimeout(r, 35));
+  const rlRes = await ctrl.flushActivePrRefreshNow();
+  assert.equal(rlRes.rateLimited, true);
+  assert.equal(
+    ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`)?.getAttribute('data-state'),
+    'open',
+    'Rate limit must preserve previous valid badge without wiping'
+  );
+  const backedOffRes = await ctrl.flushActivePrRefreshNow();
+  assert.equal(backedOffRes.skipped, true, 'Subsequent refresh during rate-limit backoff must be skipped');
+
+  const clrRes = decorMod.dispatchSidebarDecorationsAction(
+    { action: 'clearAll', removeFileWhenEmpty: true },
+    { stateDir, profileKey: 'p_active_guard' }
+  );
+  win.dispatchEvent(new win.CustomEvent('ag:sidebar-decorations-changed', {
+    detail: { mode: 'all', clearedAll: true, clearedAt: clrRes.clearedAt }
+  }));
+  mode = 'open';
+  const beforeClearCount = fetchCount;
+  const afterClearRes = await ctrl.flushActivePrRefreshNow();
+  assert.equal(afterClearRes.skipped, true, 'Active refresh must NOT resurrect cleared session with unchanged PR fingerprint');
+  assert.equal(fetchCount, beforeClearCount);
+
+  host.storeState.trajectorySummaries.summaries[cid].codeReviewIds = [prUrl, prUrl2];
+  ctrl.syncAll();
+  await ctrl.flushActivePrRefreshNow();
+  assert.equal(fetchCount, beforeClearCount + 1, 'New PR fingerprint after clearAll may resume active refresh');
+
+  mode = 'deferred';
+  currentAcct = 'acct_guard_a';
+  const inFlightPromise = ctrl.flushActivePrRefreshNow({ force: true });
+  await new Promise((r) => setTimeout(r, 15));
+  currentAcct = 'acct_guard_b';
+  ctrl.setAccountScopeKey('acct_guard_b');
+  if (deferredResolve) deferredResolve();
+  const staleRes = await inFlightPromise;
+  assert.equal(staleRes.staleEpoch, true, 'In-flight PR refresh across account switch must be discarded cleanly');
+  assert.equal(ctrl.getState().decorationCacheSize, 0, 'Account B must receive zero badges from Account A in-flight PR fetch');
+  ctrl.dispose();
 });
