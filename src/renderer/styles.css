@@ -14183,7 +14183,7 @@
       background: var(--ag-host-accent, var(--primary, #3274f6));
       color: #fff;
       font-size: 9.5px;
-      font-weight: 600;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
     }
 

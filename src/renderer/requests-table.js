@@ -895,7 +895,7 @@
       background: var(--rt-pill-active-bg);
       color: var(--rt-pill-active-fg);
       font-size: 10px;
-      font-weight: 600;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
     }
     .rt-filter-badge[hidden] {

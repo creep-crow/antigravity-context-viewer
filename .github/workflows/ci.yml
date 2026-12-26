@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           echo "Runner OS: ${{ runner.os }}"
-          echo "Coverage: Full JS unit, renderer/browser, VSIX, and Python tests run across ubuntu-latest, macos-15, and windows-latest."
+          echo "Coverage: Registered JS test suites (scripts/run-tests.js), renderer/browser suites, VSIX build, and Python tests run across ubuntu-latest, macos-15, and windows-latest."
           echo "Platform-exclusive host API tests (Windows shortcuts/registry/reveal/host-guard) execute on windows-latest; macOS/Windows binary-unlock tests execute on macos-15 and windows-latest."
           if [ "${{ runner.os }}" != "Windows" ]; then
             command -v unzip >/dev/null 2>&1 || { echo "Missing required prerequisite: unzip"; exit 1; }
@@ -75,7 +75,7 @@ jobs:
       - name: Build VS Code extension VSIX
         run: npm run build:vscode
 
-      - name: Run JS test suite and cleanliness check
+      - name: Run registered JS test suites and cleanliness check
         env:
           AG_TEST_CONCURRENCY: "2"
         run: npm test
