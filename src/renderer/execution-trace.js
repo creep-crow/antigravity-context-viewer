@@ -252,6 +252,10 @@ function omTraceBuildExtendedCopy(rawLang) {
     : omTraceTrFallback;
   const x = (a, b, c) => trFn(l, a, b, c);
   const __AG_TR__ = x;
+  function reviewText(key, fallback) {
+    const value = globalThis.__AG_T_FOR_LANG__?.(l, key);
+    return value && value !== key ? value : fallback;
+  }
   const out = {
     tlZoomToSel: __AG_TR__('放大到框选', '放大到框選', 'Zoom to Selection'),
     tlZoomBack: __AG_TR__('退回上一级', '退回上一級', 'Back'),
@@ -331,6 +335,7 @@ function omTraceBuildExtendedCopy(rawLang) {
     tlCmdSection: __AG_TR__('终端输出与返回码', '終端輸出與返回碼', 'Command Output & Exit Code'),
     tlTopHitsSection: __AG_TR__('命中事件耗时排行', '命中事件耗時排行', 'Slowest Matched Events'),
     tlZoomEventBtn: __AG_TR__('平滑放大到此事件周边', '平滑放大到此事件周邊', 'Smooth Zoom to Event'),
+    tlReplayEventBtn: reviewText('reqTable.replay', __AG_TR__('重放请求', '重放請求', 'Replay')),
     tlTracksUnit: __AG_TR__('轨', '軌', 'lanes'),
     tlEventsUnit: __AG_TR__('事件', '事件', 'events'),
     tlStepUnit: __AG_TR__('步', '步', 'steps'),
@@ -346,7 +351,17 @@ function omTraceBuildExtendedCopy(rawLang) {
     tlCanvasAria: __AG_TR__('会话时间线多轨画布，支持自由 2D 框选与滚轮缩放', '工作階段時間線多軌畫布，支援自由 2D 框選與滾輪縮放', 'Session timeline multi-lane canvas supporting 2D marquee selection and wheel zoom'),
     tlWaterfallAria: __AG_TR__('因果调用树瀑布流时间条画布', '因果呼叫樹瀑布流時間條畫布', 'Causal call tree waterfall timeline canvas'),
     tlDrawerAria: __AG_TR__('时间线解剖详情抽屉', '時間線解剖詳情抽屜', 'Timeline event detail drawer'),
-    tlMilestonesTitle: __AG_TR__('关键拐点', '關鍵拐點', 'Key Flags')
+    tlMilestonesTitle: __AG_TR__('关键拐点', '關鍵拐點', 'Key Flags'),
+    tlAnnSection: reviewText('reqTable.secAnnotation', __AG_TR__('质量评估与标注', '品質評估與標註', 'Quality Review & Annotations')),
+    tlAnnThumbsUp: reviewText('reqTable.annThumbsUp', __AG_TR__('好评', '好評', 'Thumbs up')),
+    tlAnnThumbsDown: reviewText('reqTable.annThumbsDown', __AG_TR__('差评', '差評', 'Thumbs down')),
+    tlAnnAddLabelPlaceholder: reviewText('reqTable.annAddLabelPlaceholder', __AG_TR__('自定义标签…', '自訂標籤…', 'Custom label…')),
+    tlAnnAddLabel: reviewText('reqTable.annAddLabel', __AG_TR__('添加', '新增', 'Add')),
+    tlAnnNotePlaceholder: reviewText('reqTable.annNotePlaceholder', __AG_TR__('添加步骤评审备注（最多 4000 字）…', '新增步驟評審備註（最多 4000 字）…', 'Add step review note (up to 4000 chars)…')),
+    tlAnnSave: reviewText('reqTable.annSave', __AG_TR__('保存标注', '儲存標註', 'Save')),
+    tlAnnClear: reviewText('reqTable.annDelete', __AG_TR__('清除', '清除', 'Clear')),
+    tlAnnSaved: reviewText('reqTable.annSaved', __AG_TR__('已保存', '已儲存', 'Saved')),
+    tlAnnCleared: reviewText('reqTable.annDeleted', __AG_TR__('已清除', '已清除', 'Cleared'))
   };
   if (OM_TRACE_EXT_COPY_CACHE.size > 32) OM_TRACE_EXT_COPY_CACHE.clear();
   OM_TRACE_EXT_COPY_CACHE.set(l, out);
@@ -2079,6 +2094,32 @@ function omTraceEnsureStyles(containerEl) {
     .om-tl-d-kpi-v { font-size: 11.5px; font-weight: 500; color: var(--om-text); margin-top: 1px; }
     .om-tl-diff-add { display: block; color: var(--om-diff-add-fg, #67D3B9); background: var(--om-diff-add-bg, rgba(73, 180, 155, 0.14)); padding: 0 3px; }
     .om-tl-diff-del { display: block; color: var(--om-diff-del-fg, #FCA5A5); background: var(--om-diff-del-bg, rgba(248, 113, 113, 0.14)); padding: 0 3px; }
+    .om-tl-ann-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .om-tl-ann-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      padding: 2px 7px; border-radius: 5px; border: 1px solid var(--om-border);
+      background: rgba(148, 163, 184, 0.08); color: var(--om-text); font-size: 10.5px; cursor: pointer;
+    }
+    .om-tl-ann-btn:hover { background: rgba(148, 163, 184, 0.16); }
+    .om-tl-ann-btn.is-active { border-color: #60A5FA; background: rgba(96, 165, 250, 0.18); font-weight: 500; }
+    .om-tl-ann-btn.is-pos.is-active { border-color: #49B49B; background: rgba(73, 180, 155, 0.18); color: #49B49B; }
+    .om-tl-ann-btn.is-neg.is-active { border-color: #F87171; background: rgba(248, 113, 113, 0.18); color: #F87171; }
+    .om-tl-ann-chip {
+      padding: 2px 7px; border-radius: 999px; border: 1px solid var(--om-border);
+      background: rgba(148, 163, 184, 0.08); color: var(--om-muted); font-size: 10px; cursor: pointer;
+    }
+    .om-tl-ann-chip.is-active { border-color: #60A5FA; background: rgba(96, 165, 250, 0.18); color: var(--om-text); font-weight: 500; }
+    .om-tl-ann-input {
+      padding: 2px 6px; border-radius: 5px; border: 1px solid var(--om-border);
+      background: var(--om-bg); color: var(--om-text); font-size: 10.5px; width: 112px;
+    }
+    .om-tl-ann-note {
+      width: 100%; min-height: 48px; max-height: 120px; resize: vertical;
+      padding: 5px 7px; border-radius: 5px; border: 1px solid var(--om-border);
+      background: var(--om-bg); color: var(--om-text); font-family: inherit; font-size: 11px; line-height: 1.4;
+      box-sizing: border-box;
+    }
+    .om-tl-ann-status { font-size: 10px; color: var(--om-muted); margin-left: auto; }
     .om-trace-empty {
       padding: 32px 18px;
       text-align: center;
@@ -2483,6 +2524,8 @@ function omTraceExtractNormalized(data) {
         const startMs = Number(c.startedAtMs || 0) || (endMs && dur > 0 ? endMs - Math.round(dur * 1000) : endMs);
         derived.push({
           id: c.callId || `turn-c-${c.stepIndex ?? derived.length}`,
+          callId: c.callId || null,
+          cascadeId: c.cascadeId || src.cascadeId || src.conversationId || src.sessionId || null,
           stepIndex: c.stepIndex ?? null,
           turnIndex: turn.turnIndex ?? 1,
           category: c.agentRole === 'subagent' ? 'subagent' : 'assistant',
@@ -2525,6 +2568,8 @@ function omTraceExtractNormalized(data) {
         const startMs = Number(c.startedAtMs || 0) || (endMs && dur > 0 ? endMs - Math.round(dur * 1000) : endMs);
         derived.push({
           id: c.callId || c.id || `req-${i}`,
+          callId: c.callId || null,
+          cascadeId: c.cascadeId || src.cascadeId || src.conversationId || src.sessionId || null,
           stepIndex: c.stepIndex ?? (i + 1),
           turnIndex: c.turnIndex ?? 1,
           category: c.agentRole === 'subagent' ? 'subagent' : 'assistant',
@@ -2745,6 +2790,8 @@ function omTraceBuildFusionModel(data, norm, copy) {
 
     events.push({
       id,
+      callId: raw.callId || null,
+      cascadeId: raw.cascadeId || src.cascadeId || src.conversationId || src.sessionId || null,
       seqId: `E${String(events.length + 1).padStart(2, '0')}`,
       turn,
       stepIndex: raw.stepIndex ?? null,
@@ -3214,6 +3261,13 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     selectedId: null,
     active: opts.active !== false,
     disposed: false,
+    annotationsByCallKey: new Map(),
+    annotationsByStepKey: new Map(),
+    annotationsByUnboundStepKey: new Map(),
+    annFetchSeq: 0,
+    drawerAnnFetchSeq: 0,
+    hydratedAnnCallKeys: new Set(),
+    hydratedAnnStepKeys: new Set(),
     rafId: null,
     brushRafId: null,
     resizeRafId: null,
@@ -6868,6 +6922,389 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         frag.appendChild(s4);
       }
 
+      const traceCascadeId = String(
+        ev.cascadeId || st.data?.cascadeId || st.data?.conversationId || st.data?.sessionId || st.opts?.cascadeId || ''
+      ).trim();
+      const traceCallKey = String(ev.callId || '').trim();
+      const traceStepIdx = ev.stepIndex != null && Number.isFinite(Number(ev.stepIndex))
+        ? Math.floor(Number(ev.stepIndex))
+        : null;
+      const traceStepMapKey = (traceCascadeId && traceStepIdx !== null)
+        ? `${traceCascadeId.toLowerCase()}#${traceStepIdx}`
+        : '';
+      const existingAnn = (traceCallKey && st.annotationsByCallKey.get(traceCallKey))
+        || (traceStepMapKey && st.annotationsByUnboundStepKey.get(traceStepMapKey))
+        || (!traceCallKey && traceStepMapKey && st.annotationsByStepKey.get(traceStepMapKey))
+        || (typeof st.opts?.getAnnotation === 'function'
+          ? st.opts.getAnnotation({ callKey: traceCallKey, cascadeId: traceCascadeId, stepIndex: traceStepIdx })
+          : null);
+      let traceRecordHydrated = Boolean(existingAnn)
+        || (traceCallKey
+          ? st.hydratedAnnCallKeys.has(traceCallKey)
+          : Boolean(traceStepMapKey && st.hydratedAnnStepKeys.has(traceStepMapKey)));
+      const annDirty = {
+        booleanValue: false,
+        numericValue: false,
+        labels: false,
+        note: false
+      };
+      let traceCommitSeq = 0;
+      const annDraft = {
+        booleanValue: typeof existingAnn?.booleanValue === 'boolean' ? existingAnn.booleanValue : null,
+        numericValue: typeof existingAnn?.numericValue === 'number' && Number.isFinite(existingAnn.numericValue)
+          ? existingAnn.numericValue
+          : null,
+        labels: Array.isArray(existingAnn?.labels) ? existingAnn.labels.slice() : [],
+        note: String(existingAnn?.note || '')
+      };
+      const annSec = mkSec(copy.tlAnnSection, traceStepIdx !== null ? `S${traceStepIdx}` : (traceCallKey ? traceCallKey.slice(0, 10) : ''));
+      annSec.setAttribute('data-om-tl-ann-sec', 'true');
+      const annStatusEl = doc.createElement('span');
+      annStatusEl.className = 'om-tl-ann-status';
+      annStatusEl.setAttribute('data-om-tl-ann-status', 'true');
+
+      const annScoreRow = doc.createElement('div');
+      annScoreRow.className = 'om-tl-ann-row';
+      const annUpBtn = doc.createElement('button');
+      annUpBtn.type = 'button';
+      annUpBtn.className = `om-tl-ann-btn is-pos${annDraft.booleanValue === true ? ' is-active' : ''}`;
+      annUpBtn.setAttribute('data-om-tl-ann-bool', 'true');
+      annUpBtn.textContent = `👍 ${copy.tlAnnThumbsUp}`;
+      const annDownBtn = doc.createElement('button');
+      annDownBtn.type = 'button';
+      annDownBtn.className = `om-tl-ann-btn is-neg${annDraft.booleanValue === false ? ' is-active' : ''}`;
+      annDownBtn.setAttribute('data-om-tl-ann-bool', 'false');
+      annDownBtn.textContent = `👎 ${copy.tlAnnThumbsDown}`;
+      annScoreRow.appendChild(annUpBtn);
+      annScoreRow.appendChild(annDownBtn);
+
+      const annNumBtns = [];
+      for (let n = 1; n <= 5; n += 1) {
+        const nb = doc.createElement('button');
+        nb.type = 'button';
+        nb.className = `om-tl-ann-btn${annDraft.numericValue === n ? ' is-active' : ''}`;
+        nb.setAttribute('data-om-tl-ann-num', String(n));
+        nb.textContent = String(n);
+        annNumBtns.push({ n, btn: nb });
+        annScoreRow.appendChild(nb);
+      }
+      annSec.appendChild(annScoreRow);
+
+      const annLabelRow = doc.createElement('div');
+      annLabelRow.className = 'om-tl-ann-row';
+      const defaultLabels = ['hallucination', 'wrong_tool', 'slow', 'incomplete', 'helpful', 'accurate'];
+      const labelSet = new Set([...defaultLabels, ...annDraft.labels]);
+      const chipMap = new Map();
+      const annCustomIn = doc.createElement('input');
+      annCustomIn.type = 'text';
+      annCustomIn.className = 'om-tl-ann-input';
+      annCustomIn.maxLength = 64;
+      annCustomIn.setAttribute('data-om-tl-ann-custom-label', 'true');
+      annCustomIn.placeholder = copy.tlAnnAddLabelPlaceholder;
+      const annAddLblBtn = doc.createElement('button');
+      annAddLblBtn.type = 'button';
+      annAddLblBtn.className = 'om-tl-ann-btn';
+      annAddLblBtn.setAttribute('data-om-tl-ann-add-label', 'true');
+      annAddLblBtn.textContent = copy.tlAnnAddLabel;
+
+      const syncTraceChips = () => {
+        for (const [lbl, cbtn] of chipMap.entries()) {
+          const active = annDraft.labels.some((x) => x.toLowerCase() === lbl.toLowerCase());
+          cbtn.classList.toggle('is-active', active);
+          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+      };
+      const ensureTraceChip = (lbl) => {
+        if (chipMap.has(lbl)) return;
+        const cb = doc.createElement('button');
+        cb.type = 'button';
+        cb.className = 'om-tl-ann-chip';
+        cb.setAttribute('data-om-tl-ann-chip', lbl);
+        cb.textContent = lbl;
+        cb.addEventListener('click', () => {
+          const idx = annDraft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
+          if (idx >= 0) annDraft.labels.splice(idx, 1);
+          else annDraft.labels.push(lbl);
+          annDirty.labels = true;
+          syncTraceChips();
+          void commitTraceAnnotation({ mode: 'labels' });
+        });
+        chipMap.set(lbl, cb);
+        annLabelRow.insertBefore(cb, annCustomIn);
+      };
+      annLabelRow.appendChild(annCustomIn);
+      annLabelRow.appendChild(annAddLblBtn);
+      for (const lbl of labelSet) ensureTraceChip(lbl);
+      syncTraceChips();
+      annSec.appendChild(annLabelRow);
+
+      const annNoteEl = doc.createElement('textarea');
+      annNoteEl.className = 'om-tl-ann-note';
+      annNoteEl.maxLength = 4000;
+      annNoteEl.setAttribute('data-om-tl-ann-note', 'true');
+      annNoteEl.placeholder = copy.tlAnnNotePlaceholder;
+      annNoteEl.value = annDraft.note;
+      annNoteEl.addEventListener('input', () => {
+        annDirty.note = true;
+        annDraft.note = String(annNoteEl.value || '').slice(0, 4000);
+      });
+      annSec.appendChild(annNoteEl);
+
+      const annFootRow = doc.createElement('div');
+      annFootRow.className = 'om-tl-ann-row';
+      const annSaveBtn = doc.createElement('button');
+      annSaveBtn.type = 'button';
+      annSaveBtn.className = 'om-tl-ann-btn is-active';
+      annSaveBtn.setAttribute('data-om-tl-ann-save', 'true');
+      annSaveBtn.textContent = copy.tlAnnSave;
+      const annClearBtn = doc.createElement('button');
+      annClearBtn.type = 'button';
+      annClearBtn.className = 'om-tl-ann-btn is-neg';
+      annClearBtn.setAttribute('data-om-tl-ann-delete', 'true');
+      annClearBtn.textContent = copy.tlAnnClear;
+      annFootRow.appendChild(annSaveBtn);
+      annFootRow.appendChild(annClearBtn);
+      annFootRow.appendChild(annStatusEl);
+      annSec.appendChild(annFootRow);
+
+      const syncTraceAnnBtns = () => {
+        annUpBtn.classList.toggle('is-active', annDraft.booleanValue === true);
+        annDownBtn.classList.toggle('is-active', annDraft.booleanValue === false);
+        for (const item of annNumBtns) item.btn.classList.toggle('is-active', annDraft.numericValue === item.n);
+      };
+      const applyFetchedTraceSummary = (fetchedSummary) => {
+        if (!fetchedSummary || typeof fetchedSummary !== 'object') return;
+        if (!annDirty.booleanValue && typeof fetchedSummary.booleanValue === 'boolean') {
+          annDraft.booleanValue = fetchedSummary.booleanValue;
+        }
+        if (!annDirty.numericValue && typeof fetchedSummary.numericValue === 'number' && Number.isFinite(fetchedSummary.numericValue)) {
+          annDraft.numericValue = fetchedSummary.numericValue;
+        }
+        if (!annDirty.labels && Array.isArray(fetchedSummary.labels)) {
+          annDraft.labels = fetchedSummary.labels.slice();
+          for (const lbl of annDraft.labels) ensureTraceChip(lbl);
+          syncTraceChips();
+        }
+        if (!annDirty.note && typeof fetchedSummary.note === 'string') {
+          annDraft.note = fetchedSummary.note;
+          annNoteEl.value = fetchedSummary.note;
+        }
+        syncTraceAnnBtns();
+      };
+      const fetchExistingTraceRecordAnnotation = async () => {
+        const api = st.opts?.annotationsApi;
+        if (!api || typeof api.list !== 'function') return null;
+        if (!traceCallKey && !(traceCascadeId && traceStepIdx !== null)) return null;
+        const myDrawerSeq = ++st.drawerAnnFetchSeq;
+        const query = { limit: 50 };
+        if (traceCallKey) query.callKey = traceCallKey;
+        if (traceCascadeId && traceStepIdx !== null) {
+          query.cascadeId = traceCascadeId;
+          query.stepIndex = traceStepIdx;
+        }
+        try {
+          const res = await api.list(query);
+          if (st.disposed || myDrawerSeq !== st.drawerAnnFetchSeq || !st.drawerOpen || st.selectedEventId !== ev.id) {
+            return null;
+          }
+          if (!res || res.ok === false) return null;
+          const fetchedSummary = (traceCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, traceCallKey)
+            ? res.byCallKey[traceCallKey]
+            : null)
+            || (traceStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, traceStepMapKey)
+              ? res.byUnboundCascadeStep[traceStepMapKey]
+              : null)
+            || (!traceCallKey && traceStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, traceStepMapKey)
+              ? res.byCascadeStep[traceStepMapKey]
+              : null);
+          traceRecordHydrated = true;
+          if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
+          if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
+          if (fetchedSummary) {
+            if (traceCallKey) {
+              st.annotationsByCallKey.set(traceCallKey, fetchedSummary);
+            } else if (traceStepMapKey) {
+              st.annotationsByUnboundStepKey.set(traceStepMapKey, fetchedSummary);
+              st.annotationsByStepKey.set(traceStepMapKey, fetchedSummary);
+            }
+            applyFetchedTraceSummary(fetchedSummary);
+          }
+          return fetchedSummary || null;
+        } catch {
+          return null;
+        }
+      };
+      if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
+        void fetchExistingTraceRecordAnnotation();
+      }
+      const broadcastTraceAnn = (summary, resolvedCallKey = '') => {
+        const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
+        if (summary) {
+          if (effectiveCallKey) {
+            st.annotationsByCallKey.set(effectiveCallKey, summary);
+          } else if (traceStepMapKey) {
+            st.annotationsByUnboundStepKey.set(traceStepMapKey, summary);
+            st.annotationsByStepKey.set(traceStepMapKey, summary);
+          }
+        } else {
+          if (effectiveCallKey) {
+            st.annotationsByCallKey.delete(effectiveCallKey);
+          } else if (traceStepMapKey) {
+            st.annotationsByUnboundStepKey.delete(traceStepMapKey);
+            st.annotationsByStepKey.delete(traceStepMapKey);
+          }
+        }
+        try {
+          if (win && typeof win.dispatchEvent === 'function' && typeof win.CustomEvent === 'function') {
+            win.dispatchEvent(new win.CustomEvent('ag:annotations-updated', {
+              detail: {
+                sourceId: containerEl,
+                callKey: effectiveCallKey,
+                cascadeId: traceCascadeId,
+                stepIndex: traceStepIdx,
+                summary
+              }
+            }));
+          }
+        } catch { }
+      };
+      const commitTraceAnnotation = async (editOpts = {}) => {
+        const myCommitSeq = ++traceCommitSeq;
+        const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
+        if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
+          await fetchExistingTraceRecordAnnotation();
+          if (st.disposed || myCommitSeq !== traceCommitSeq) return;
+        }
+        const cleanNote = String(annNoteEl.value || '').slice(0, 4000).trim();
+        if (mode === 'full' || annDirty.note) {
+          annDraft.note = cleanNote;
+        }
+        const payload = {
+          action: 'upsert',
+          callKey: traceCallKey,
+          cascadeId: traceCascadeId,
+          stepIndex: traceStepIdx,
+          configKey: 'user_feedback',
+          scoreName: 'user_feedback',
+          source: 'trace'
+        };
+        if (mode === 'full') {
+          payload.booleanValue = annDraft.booleanValue;
+          payload.numericValue = annDraft.numericValue;
+          payload.labels = annDraft.labels.slice();
+          payload.note = cleanNote;
+        } else {
+          if (mode === 'boolean' || annDirty.booleanValue) payload.booleanValue = annDraft.booleanValue;
+          if (mode === 'numeric' || annDirty.numericValue) payload.numericValue = annDraft.numericValue;
+          if (mode === 'labels' || annDirty.labels) payload.labels = annDraft.labels.slice();
+          if (annDirty.note) payload.note = cleanNote;
+        }
+        let res = null;
+        try {
+          if (typeof st.opts?.onSaveAnnotation === 'function') {
+            res = await st.opts.onSaveAnnotation(payload);
+          } else if (typeof st.opts?.annotationsApi?.upsert === 'function') {
+            res = await st.opts.annotationsApi.upsert(payload);
+          } else {
+            res = {
+              ok: true,
+              summary: {
+                count: 1,
+                booleanValue: annDraft.booleanValue,
+                numericValue: annDraft.numericValue,
+                labels: annDraft.labels.slice(),
+                note: annDraft.note,
+                updatedAtMs: Date.now()
+              }
+            };
+          }
+        } catch (err) {
+          res = { ok: false, error: err?.message || 'save_failed' };
+        }
+        if (st.disposed || myCommitSeq !== traceCommitSeq) return;
+        if (res && res.ok !== false) {
+          traceRecordHydrated = true;
+          if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
+          if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
+          const summary = res.summary || {
+            count: 1,
+            booleanValue: annDraft.booleanValue,
+            numericValue: annDraft.numericValue,
+            labels: annDraft.labels.slice(),
+            note: annDraft.note,
+            updatedAtMs: Date.now()
+          };
+          broadcastTraceAnn(summary, res?.annotation?.callKey || '');
+          annStatusEl.textContent = copy.tlAnnSaved;
+        }
+      };
+      annUpBtn.addEventListener('click', () => {
+        annDraft.booleanValue = annDraft.booleanValue === true ? null : true;
+        annDirty.booleanValue = true;
+        syncTraceAnnBtns();
+        void commitTraceAnnotation({ mode: 'boolean' });
+      });
+      annDownBtn.addEventListener('click', () => {
+        annDraft.booleanValue = annDraft.booleanValue === false ? null : false;
+        annDirty.booleanValue = true;
+        syncTraceAnnBtns();
+        void commitTraceAnnotation({ mode: 'boolean' });
+      });
+      for (const item of annNumBtns) {
+        item.btn.addEventListener('click', () => {
+          annDraft.numericValue = annDraft.numericValue === item.n ? null : item.n;
+          annDirty.numericValue = true;
+          syncTraceAnnBtns();
+          void commitTraceAnnotation({ mode: 'numeric' });
+        });
+      }
+      const addCustomTraceLabel = () => {
+        const val = String(annCustomIn.value || '').trim().slice(0, 64);
+        if (!val) return;
+        if (!annDraft.labels.some((x) => x.toLowerCase() === val.toLowerCase())) {
+          annDraft.labels.push(val);
+        }
+        annDirty.labels = true;
+        ensureTraceChip(val);
+        annCustomIn.value = '';
+        syncTraceChips();
+        void commitTraceAnnotation({ mode: 'labels' });
+      };
+      annAddLblBtn.addEventListener('click', addCustomTraceLabel);
+      annCustomIn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addCustomTraceLabel();
+        }
+      });
+      annSaveBtn.addEventListener('click', () => { void commitTraceAnnotation({ mode: 'full' }); });
+      annClearBtn.addEventListener('click', async () => {
+        const delPayload = {
+          action: 'delete',
+          callKey: traceCallKey,
+          cascadeId: traceCascadeId,
+          stepIndex: traceStepIdx
+        };
+        try {
+          if (typeof st.opts?.onDeleteAnnotation === 'function') {
+            await st.opts.onDeleteAnnotation(delPayload);
+          } else if (typeof st.opts?.annotationsApi?.delete === 'function') {
+            await st.opts.annotationsApi.delete(delPayload);
+          }
+        } catch { }
+        if (st.disposed) return;
+        annDraft.booleanValue = null;
+        annDraft.numericValue = null;
+        annDraft.labels = [];
+        annDraft.note = '';
+        annNoteEl.value = '';
+        syncTraceAnnBtns();
+        syncTraceChips();
+        broadcastTraceAnn(null);
+        annStatusEl.textContent = copy.tlAnnCleared;
+      });
+      frag.appendChild(annSec);
+
       const actWrap = doc.createElement('div');
       actWrap.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
       const zBtn = doc.createElement('button');
@@ -6887,6 +7324,21 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         jBtn.textContent = `${copy.jumpInspector} · S${ev.stepIndex}`;
         jBtn.addEventListener('click', () => st.opts.onJumpStep({ stepIndex: ev.stepIndex, turnIndex: ev.turn }));
         actWrap.appendChild(jBtn);
+      }
+      if (typeof st.opts.onReplayEvent === 'function') {
+        const rBtn = doc.createElement('button');
+        rBtn.type = 'button';
+        rBtn.className = 'om-trace-pill';
+        rBtn.setAttribute('data-om-trace-replay', String(ev.stepIndex ?? ev.id ?? '1'));
+        rBtn.textContent = copy.tlReplayEventBtn;
+        rBtn.addEventListener('click', () => st.opts.onReplayEvent({
+          event: ev,
+          cascadeId: String(st.data?.route || st.data?.cascadeId || '').trim(),
+          stepIndex: ev.stepIndex ?? null,
+          turnIndex: ev.turn ?? null,
+          timeline: st.data?.timeline || st.data?.tl || null
+        }));
+        actWrap.appendChild(rBtn);
       }
       frag.appendChild(actWrap);
       drawerBody.replaceChildren(frag);
@@ -8243,6 +8695,179 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       }
     }
     renderAll();
+    if (st.opts?.annotationsApi && typeof st.opts.annotationsApi.list === 'function') {
+      void loadTraceAnnotationsFromBackend();
+    }
+  }
+
+  function isUnboundOnlyTraceSummary(sum) {
+    return Boolean(
+      sum &&
+      Array.isArray(sum.annotations) &&
+      sum.annotations.length > 0 &&
+      sum.annotations.every((a) => !String(a?.callKey || '').trim())
+    );
+  }
+
+  function applyTraceAnnotationsPayload(payload, opts = {}) {
+    if (!payload || typeof payload !== 'object') return;
+    const merge = opts && opts.merge === true;
+    const queriedCallKeys = Array.isArray(opts?.queriedCallKeys) ? opts.queriedCallKeys : null;
+    const queriedStepKeys = Array.isArray(opts?.queriedStepKeys) ? opts.queriedStepKeys : null;
+    if (payload.byCallKey && typeof payload.byCallKey === 'object') {
+      if (!merge) {
+        st.annotationsByCallKey.clear();
+      } else if (queriedCallKeys) {
+        for (const ck of queriedCallKeys) {
+          if (ck && !Object.hasOwn(payload.byCallKey, ck)) {
+            st.annotationsByCallKey.delete(ck);
+          }
+        }
+      }
+      for (const [k, v] of Object.entries(payload.byCallKey)) {
+        if (k && v) st.annotationsByCallKey.set(String(k), v);
+      }
+    }
+    if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+      if (!merge) {
+        st.annotationsByStepKey.clear();
+      } else if (queriedStepKeys) {
+        for (const sk of queriedStepKeys) {
+          const lowerSk = String(sk || '').toLowerCase();
+          if (lowerSk && !Object.hasOwn(payload.byCascadeStep, lowerSk)) {
+            st.annotationsByStepKey.delete(lowerSk);
+          }
+        }
+      }
+      for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+        if (k && v) st.annotationsByStepKey.set(String(k).toLowerCase(), v);
+      }
+    }
+    if (payload.byUnboundCascadeStep && typeof payload.byUnboundCascadeStep === 'object') {
+      if (!merge) {
+        st.annotationsByUnboundStepKey.clear();
+      } else if (queriedStepKeys) {
+        for (const sk of queriedStepKeys) {
+          const lowerSk = String(sk || '').toLowerCase();
+          if (lowerSk && !Object.hasOwn(payload.byUnboundCascadeStep, lowerSk)) {
+            st.annotationsByUnboundStepKey.delete(lowerSk);
+          }
+        }
+      }
+      for (const [k, v] of Object.entries(payload.byUnboundCascadeStep)) {
+        if (k && v) st.annotationsByUnboundStepKey.set(String(k).toLowerCase(), v);
+      }
+    } else if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+      if (!merge) {
+        st.annotationsByUnboundStepKey.clear();
+      } else if (queriedStepKeys) {
+        for (const sk of queriedStepKeys) {
+          const lowerSk = String(sk || '').toLowerCase();
+          if (lowerSk) st.annotationsByUnboundStepKey.delete(lowerSk);
+        }
+      }
+      for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+        if (k && v && isUnboundOnlyTraceSummary(v)) {
+          st.annotationsByUnboundStepKey.set(String(k).toLowerCase(), v);
+        }
+      }
+    }
+  }
+
+  function collectTraceAnnotationTargets() {
+    const callKeySet = new Set();
+    const stepKeySet = new Set();
+    const defaultCid = String(st.data?.cascadeId || st.data?.conversationId || st.data?.sessionId || st.opts?.cascadeId || '').trim().toLowerCase();
+    const evs = Array.isArray(st.fusion?.events)
+      ? st.fusion.events
+      : (Array.isArray(st.data?.executionTrace?.nodes) ? st.data.executionTrace.nodes : []);
+    for (const ev of evs) {
+      if (!ev || typeof ev !== 'object') continue;
+      const ck = String(ev.callId || '').trim();
+      if (ck && callKeySet.size < 500) callKeySet.add(ck);
+      const cid = String(ev.cascadeId || defaultCid || '').trim().toLowerCase();
+      if (cid && ev.stepIndex != null && Number.isFinite(Number(ev.stepIndex))) {
+        const sk = `${cid}#${Math.floor(Number(ev.stepIndex))}`;
+        if (stepKeySet.size < 200) stepKeySet.add(sk);
+      }
+    }
+    return {
+      callKeys: Array.from(callKeySet),
+      cascadeSteps: Array.from(stepKeySet)
+    };
+  }
+
+  async function loadTraceAnnotationsFromBackend() {
+    if (st.disposed) return;
+    const api = st.opts?.annotationsApi;
+    if (!api || typeof api.list !== 'function') return;
+    const mySeq = ++st.annFetchSeq;
+    const cid = String(st.data?.cascadeId || st.data?.conversationId || st.data?.sessionId || st.opts?.cascadeId || '').trim();
+    const { callKeys, cascadeSteps } = collectTraceAnnotationTargets();
+    const isTargeted = callKeys.length > 0 || cascadeSteps.length > 0;
+    const query = isTargeted
+      ? { callKeys, cascadeSteps, limit: 2000 }
+      : (cid ? { cascadeId: cid, limit: 1000 } : { limit: 1000 });
+    try {
+      const res = await api.list(query);
+      if (st.disposed || mySeq !== st.annFetchSeq) return;
+      if (res && res.ok) {
+        if (isTargeted) {
+          applyTraceAnnotationsPayload(res, {
+            merge: true,
+            queriedCallKeys: callKeys,
+            queriedStepKeys: cascadeSteps
+          });
+          for (const ck of callKeys) st.hydratedAnnCallKeys.add(ck);
+          for (const sk of cascadeSteps) st.hydratedAnnStepKeys.add(sk);
+        } else {
+          applyTraceAnnotationsPayload(res, { merge: false });
+        }
+        if (st.drawerOpen && st.drawerMode === 'event' && st.selectedEventId) {
+          renderDrawer();
+        }
+      }
+    } catch { }
+  }
+
+  if (opts.initialAnnotations) {
+    applyTraceAnnotationsPayload(opts.initialAnnotations);
+  }
+  const onTraceAnnotationsUpdated = (ev) => {
+    if (st.disposed) return;
+    const d = ev?.detail;
+    if (d && d.sourceId === containerEl) return;
+    if (d && d.byCallKey) {
+      applyTraceAnnotationsPayload(d);
+    } else if (d && (d.callKey || d.cascadeId)) {
+      const ck = String(d.callKey || '').trim();
+      const cid = String(d.cascadeId || '').trim().toLowerCase();
+      const sk = (cid && d.stepIndex != null && Number.isFinite(Number(d.stepIndex)))
+        ? `${cid}#${Math.floor(Number(d.stepIndex))}`
+        : '';
+      if (d.summary) {
+        if (ck) {
+          st.annotationsByCallKey.set(ck, d.summary);
+        } else if (sk) {
+          st.annotationsByUnboundStepKey.set(sk, d.summary);
+          st.annotationsByStepKey.set(sk, d.summary);
+        }
+      } else {
+        if (ck) {
+          st.annotationsByCallKey.delete(ck);
+        } else if (sk) {
+          st.annotationsByUnboundStepKey.delete(sk);
+          st.annotationsByStepKey.delete(sk);
+        }
+      }
+    }
+    if (st.drawerOpen && st.drawerMode === 'event' && st.selectedEventId) {
+      renderDrawer();
+    }
+  };
+  win?.addEventListener?.('ag:annotations-updated', onTraceAnnotationsUpdated);
+  if (opts.annotationsApi && typeof opts.annotationsApi.list === 'function') {
+    void loadTraceAnnotationsFromBackend();
   }
 
   function cleanup() {
@@ -8274,6 +8899,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     win?.removeEventListener?.('ag:lite-mode-changed', onLiteModeChange);
     try { doc.removeEventListener?.('ag-lite-mode-change', onLiteModeChange); } catch { }
     try { doc.removeEventListener?.('ag:lite-mode-changed', onLiteModeChange); } catch { }
+    win?.removeEventListener?.('ag:annotations-updated', onTraceAnnotationsUpdated);
     try { doc.removeEventListener?.('visibilitychange', onVisibilityChange); } catch { }
     scrollBox.removeEventListener('scroll', onScroll);
     wfScroll.removeEventListener('scroll', onWfScroll);
@@ -8318,6 +8944,21 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     setActive,
     setLang,
     setView,
+    setAnnotations(payload) {
+      if (st.disposed) return;
+      applyTraceAnnotationsPayload(payload);
+      if (st.drawerOpen && st.drawerMode === 'event' && st.selectedEventId) {
+        renderDrawer();
+      }
+    },
+    openEventDrawer(eventId) {
+      if (st.disposed || !eventId) return;
+      st.selectedEventId = eventId;
+      st.drawerMode = 'event';
+      st.drawerOpen = true;
+      drawerEl.classList.add('is-open');
+      renderDrawer();
+    },
     cleanup,
     destroy: cleanup,
     getState: () => ({

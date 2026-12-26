@@ -2,6 +2,8 @@
 (function (rootScope) {
   const MAX_RECORDS = 300;
   const PAGE_STEP = 100;
+  const SQLITE_PAGE_SIZE = 50;
+  const FILTER_DEBOUNCE_MS = 200;
   const TOAST_TTL_MS = 3000;
   const LARGE_LIST_ROW_THRESHOLD = 150;
   const VIRTUAL_ROW_HEIGHT = 42;
@@ -116,6 +118,29 @@
     'reqTable.pagerEmpty': { 'zh-CN': '显示 0 / 共 0 条', 'zh-TW': '顯示 0 / 共 0 條', en: 'Showing 0 of 0' },
     'reqTable.pagerRange': { 'zh-CN': '显示 1-{shown} / 共 {total} 条', 'zh-TW': '顯示 1-{shown} / 共 {total} 條', en: 'Showing 1-{shown} of {total}' },
     'reqTable.pagerRangeCapped': { 'zh-CN': '显示 1-{shown} / 共 {total} 条（最多加载前 {cap} 条）', 'zh-TW': '顯示 1-{shown} / 共 {total} 條（最多載入前 {cap} 條）', en: 'Showing 1-{shown} of {total} (top {cap} rows loaded)' },
+    'reqTable.pagerSqliteRange': { 'zh-CN': '显示 {from}–{to} / 共 {total} 条 SQLite 历史匹配记录', 'zh-TW': '顯示 {from}–{to} / 共 {total} 條 SQLite 歷史匹配記錄', en: 'Showing {from}–{to} of {total} matching records across SQLite history' },
+    'reqTable.pagerPrev': { 'zh-CN': '上一页', 'zh-TW': '上一頁', en: 'Previous' },
+    'reqTable.pagerNext': { 'zh-CN': '下一页', 'zh-TW': '下一頁', en: 'Next' },
+    'reqTable.searchPlaceholder': { 'zh-CN': '搜索会话、模型或错误…', 'zh-TW': '搜尋工作階段、模型或錯誤…', en: 'Search session, model, or error...' },
+    'reqTable.filtersBtn': { 'zh-CN': '筛选', 'zh-TW': '篩選', en: 'Filters' },
+    'reqTable.filterModelAll': { 'zh-CN': '全部模型', 'zh-TW': '全部模型', en: 'All models' },
+    'reqTable.filterDateAll': { 'zh-CN': '全部时间', 'zh-TW': '全部時間', en: 'All time' },
+    'reqTable.filterDate24h': { 'zh-CN': '最近 24 小时', 'zh-TW': '最近 24 小時', en: 'Last 24 hours' },
+    'reqTable.filterDate7d': { 'zh-CN': '最近 7 天', 'zh-TW': '最近 7 天', en: 'Last 7 days' },
+    'reqTable.filterDate30d': { 'zh-CN': '最近 30 天', 'zh-TW': '最近 30 天', en: 'Last 30 days' },
+    'reqTable.filterCostMin': { 'zh-CN': '费用 ≥', 'zh-TW': '費用 ≥', en: 'Cost ≥' },
+    'reqTable.filterDurMin': { 'zh-CN': '耗时 ≥', 'zh-TW': '耗時 ≥', en: 'Duration ≥' },
+    'reqTable.filterCacheMax': { 'zh-CN': '缓存 ≤', 'zh-TW': '快取 ≤', en: 'Cache ≤' },
+    'reqTable.clearAllFilters': { 'zh-CN': '清空全部', 'zh-TW': '清除全部', en: 'Clear all' },
+    'reqTable.chipSearch': { 'zh-CN': '搜索: {val}', 'zh-TW': '搜尋: {val}', en: 'Search: {val}' },
+    'reqTable.chipModel': { 'zh-CN': '模型: {val}', 'zh-TW': '模型: {val}', en: 'Model: {val}' },
+    'reqTable.chipCostMin': { 'zh-CN': '费用 ≥ ${val}', 'zh-TW': '費用 ≥ ${val}', en: 'Cost ≥ ${val}' },
+    'reqTable.chipCostMax': { 'zh-CN': '费用 ≤ ${val}', 'zh-TW': '費用 ≤ ${val}', en: 'Cost ≤ ${val}' },
+    'reqTable.chipDurMin': { 'zh-CN': '耗时 ≥ {val}s', 'zh-TW': '耗時 ≥ {val}s', en: 'Duration ≥ {val}s' },
+    'reqTable.chipDurMax': { 'zh-CN': '耗时 ≤ {val}s', 'zh-TW': '耗時 ≤ {val}s', en: 'Duration ≤ {val}s' },
+    'reqTable.chipCacheMax': { 'zh-CN': '缓存 ≤ {val}%', 'zh-TW': '快取 ≤ {val}%', en: 'Cache ≤ {val}%' },
+    'reqTable.chipTokensMin': { 'zh-CN': 'Token ≥ {val}', 'zh-TW': 'Token ≥ {val}', en: 'Tokens ≥ {val}' },
+    'reqTable.chipTokensMax': { 'zh-CN': 'Token ≤ {val}', 'zh-TW': 'Token ≤ {val}', en: 'Tokens ≤ {val}' },
     'reqTable.pricingFoot': { 'zh-CN': '价格更新于 {updated} · 来源 {sources}', 'zh-TW': '價格更新於 {updated} · 來源 {sources}', en: 'Prices updated {updated} · Source {sources}' },
     'reqTable.provisionalTimeTip': { 'zh-CN': '{time} · 未获取到原始请求时间，显示为本地记录时间', 'zh-TW': '{time} · 未取得原始請求時間，顯示為本機記錄時間', en: '{time} · Original timestamp unavailable; showing local record time' },
     'reqTable.shortDurTip': { 'zh-CN': '耗时过短，速度不可靠', 'zh-TW': '耗時過短，速度不可靠', en: 'Duration too short for reliable speed' },
@@ -132,6 +157,35 @@
     'reqTable.exportOk': { 'zh-CN': '已导出 {n} 条请求（{format}）', 'zh-TW': '已匯出 {n} 筆請求（{format}）', en: 'Exported {n} requests ({format})' },
     'reqTable.exportEmpty': { 'zh-CN': '当前筛选条件下没有可导出的记录', 'zh-TW': '目前篩選條件下沒有可匯出的記錄', en: 'No records match the active filter' },
     'reqTable.exportFail': { 'zh-CN': '导出失败：{err}', 'zh-TW': '匯出失敗：{err}', en: 'Export failed: {err}' },
+    'reqTable.replay': { 'zh-CN': '重放', 'zh-TW': '重放', en: 'Replay' },
+    'ledgerExport.retry': { 'zh-CN': '重试', 'zh-TW': '重試', en: 'Retry' },
+    'ledgerExport.dismiss': { 'zh-CN': '关闭', 'zh-TW': '關閉', en: 'Dismiss' },
+    'ledgerExport.errUnavailable': { 'zh-CN': '当前环境暂不支持导出功能', 'zh-TW': '目前環境暫不支援匯出功能', en: 'Export is unavailable in this environment' },
+    'ledgerExport.errSaveDialogUnavailable': { 'zh-CN': '无法打开系统保存对话框', 'zh-TW': '無法開啟系統儲存對話方塊', en: 'Unable to open the save dialog' },
+    'ledgerExport.errInvalidSavePath': { 'zh-CN': '所选保存路径无效，请重新选择', 'zh-TW': '所選儲存路徑無效，請重新選擇', en: 'The selected save path is invalid' },
+    'ledgerExport.errArchiveReadFailed': { 'zh-CN': '读取本地记录失败，请稍后重试', 'zh-TW': '讀取本機記錄失敗，請稍後重試', en: 'Could not read local usage records. Try again.' },
+    'ledgerExport.errStorageWriteFailed': { 'zh-CN': '写入导出文件失败，请检查磁盘空间或权限', 'zh-TW': '寫入匯出檔案失敗，請檢查磁碟空間或權限', en: 'Could not write the export file. Check disk space or permissions.' },
+    'ledgerExport.errBlobDownloadFailed': { 'zh-CN': '浏览器下载文件失败，请重试', 'zh-TW': '瀏覽器下載檔案失敗，請重試', en: 'Browser file download failed. Try again.' },
+    'ledgerExport.errUnknown': { 'zh-CN': '导出时发生意外错误，请重试', 'zh-TW': '匯出時發生意外錯誤，請重試', en: 'An unexpected error occurred during export. Try again.' },
+    'reqTable.annFilterAria': { 'zh-CN': '标注筛选', 'zh-TW': '標註篩選', en: 'Annotation filter' },
+    'reqTable.annFilterAll': { 'zh-CN': '全部标注', 'zh-TW': '全部標註', en: 'All reviews' },
+    'reqTable.annFilterAnnotated': { 'zh-CN': '已标注', 'zh-TW': '已標註', en: 'Annotated' },
+    'reqTable.annFilterPositive': { 'zh-CN': '好评', 'zh-TW': '好評', en: 'Positive' },
+    'reqTable.annFilterNegative': { 'zh-CN': '差评', 'zh-TW': '差評', en: 'Negative' },
+    'reqTable.secAnnotation': { 'zh-CN': '质量评估与标注', 'zh-TW': '品質評估與標註', en: 'Quality review & annotations' },
+    'reqTable.annThumbsUp': { 'zh-CN': '好评', 'zh-TW': '好評', en: 'Thumbs up' },
+    'reqTable.annThumbsDown': { 'zh-CN': '差评', 'zh-TW': '差評', en: 'Thumbs down' },
+    'reqTable.annRating': { 'zh-CN': '评分', 'zh-TW': '評分', en: 'Rating' },
+    'reqTable.annLabels': { 'zh-CN': '标签', 'zh-TW': '標籤', en: 'Labels' },
+    'reqTable.annAddLabelPlaceholder': { 'zh-CN': '自定义标签…', 'zh-TW': '自訂標籤…', en: 'Custom label…' },
+    'reqTable.annAddLabel': { 'zh-CN': '添加', 'zh-TW': '新增', en: 'Add' },
+    'reqTable.annNotePlaceholder': { 'zh-CN': '添加评审备注（最多 4000 字）…', 'zh-TW': '新增評審備註（最多 4000 字）…', en: 'Add review note (up to 4000 chars)…' },
+    'reqTable.annSave': { 'zh-CN': '保存标注', 'zh-TW': '儲存標註', en: 'Save' },
+    'reqTable.annDelete': { 'zh-CN': '清除标注', 'zh-TW': '清除標註', en: 'Clear' },
+    'reqTable.annSaved': { 'zh-CN': '标注已保存', 'zh-TW': '標註已儲存', en: 'Annotation saved' },
+    'reqTable.annDeleted': { 'zh-CN': '标注已清除', 'zh-TW': '標註已清除', en: 'Annotation cleared' },
+    'reqTable.annSaveFail': { 'zh-CN': '保存标注失败：{err}', 'zh-TW': '儲存標註失敗：{err}', en: 'Failed to save annotation: {err}' },
+    'reqTable.annBadgeNote': { 'zh-CN': '含备注', 'zh-TW': '含備註', en: 'Has note' },
     'turnHover.reqId': { 'zh-CN': '请求 ID', 'zh-TW': '請求 ID', en: 'Request ID' },
     'turnHover.cacheRead': { 'zh-CN': '缓存读取', 'zh-TW': '快取讀取', en: 'Cache read' },
     'common.unknownError': { 'zh-CN': '未知错误', 'zh-TW': '未知錯誤', en: 'Unknown error' },
@@ -833,6 +887,210 @@
     .rt-refresh-svg.is-spinning {
       animation: rtSpin 0.75s linear infinite;
     }
+    .rt-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      min-width: 190px;
+      max-width: 240px;
+      border-radius: 7px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      padding: 0 24px 0 24px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    .rt-search-wrap:focus-within {
+      border-color: var(--rt-pill-active-bg);
+    }
+    .rt-search-icon {
+      position: absolute;
+      left: 7px;
+      width: 13px;
+      height: 13px;
+      color: var(--rt-muted);
+      pointer-events: none;
+    }
+    .rt-search-input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      outline: none;
+    }
+    .rt-search-input::placeholder {
+      color: var(--rt-muted);
+      opacity: 0.78;
+    }
+    .rt-search-kbd {
+      position: absolute;
+      right: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      line-height: 14px;
+      padding: 0 4px;
+      border-radius: 4px;
+      border: 1px solid var(--rt-border);
+      color: var(--rt-muted);
+      pointer-events: none;
+    }
+    .rt-filter-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--rt-pill-active-bg);
+      color: var(--rt-pill-active-fg);
+      font-size: 10px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .rt-filter-badge[hidden] {
+      display: none !important;
+    }
+    .rt-filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--rt-border);
+      background: var(--rt-header-bg, var(--rt-btn-bg));
+    }
+    .rt-filter-bar[hidden] {
+      display: none !important;
+    }
+    .rt-filter-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rt-filter-facets {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .rt-filter-select {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      max-width: 190px;
+    }
+    .rt-filter-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--rt-border-strong);
+      margin: 0 2px;
+    }
+    .rt-threshold-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      font-size: 11px;
+      color: var(--rt-muted);
+    }
+    .rt-threshold-box:focus-within {
+      border-color: var(--rt-pill-active-bg);
+    }
+    .rt-threshold-input {
+      width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--rt-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      text-align: right;
+    }
+    .rt-threshold-input::placeholder {
+      color: var(--rt-muted);
+      opacity: 0.55;
+    }
+    .rt-clear-btn {
+      border: none;
+      background: transparent;
+      color: var(--rt-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      transition: color 120ms ease, background-color 120ms ease;
+    }
+    .rt-clear-btn:hover {
+      color: var(--rt-fg);
+      background: var(--rt-btn-hover);
+    }
+    .rt-filter-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--rt-border);
+      background: var(--rt-header-bg, transparent);
+    }
+    .rt-filter-chips[hidden] {
+      display: none !important;
+    }
+    .rt-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-btn-bg);
+      color: var(--rt-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .rt-filter-chip:hover {
+      background: var(--rt-btn-hover);
+    }
+    .rt-filter-chip-x {
+      opacity: 0.65;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .rt-footer-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .rt-pager-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rt-pager-controls[hidden] {
+      display: none !important;
+    }
     @keyframes rtSpin {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
@@ -840,7 +1098,9 @@
     .rt-toast-bar {
       display: none;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
       padding: 6px 10px;
       border-radius: 8px;
       border: 1px solid var(--rt-border-strong);
@@ -859,6 +1119,33 @@
     .rt-toast-bar.is-err {
       border-color: color-mix(in srgb, var(--ag-viz-status-error, #C53030) 40%, transparent);
       color: var(--rt-toast-err);
+    }
+    .rt-toast-msg {
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+    .rt-toast-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .rt-toast-btn {
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-surface);
+      color: var(--rt-fg);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .rt-toast-btn:hover {
+      background: var(--rt-hover);
+    }
+    .rt-toast-btn.rt-toast-retry {
+      border-color: color-mix(in srgb, var(--ag-viz-status-error, #C53030) 45%, var(--rt-border-strong));
     }
     .rt-table-scroll {
       position: relative;
@@ -1302,8 +1589,200 @@
     :host-context(body[data-ag-lite-mode="true"]) .rt-root .ag-req-sort-trigger[aria-expanded="true"] .ag-req-sort-caret,
     .rt-root[data-ag-lite-mode="true"] .ag-req-sort-trigger[aria-expanded="true"] .ag-req-sort-caret {
       transform: rotate(180deg) !important;
+      }
+    .rt-ann-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 1.4;
+      font-weight: 500;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-tag-bg);
+      color: var(--rt-tag-fg);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rt-ann-badge.is-pos {
+      color: var(--rt-green);
+      border-color: color-mix(in srgb, var(--rt-green) 35%, transparent);
+      background: color-mix(in srgb, var(--rt-green) 12%, transparent);
+    }
+    .rt-ann-badge.is-neg {
+      color: var(--rt-red);
+      border-color: color-mix(in srgb, var(--rt-red) 35%, transparent);
+      background: color-mix(in srgb, var(--rt-red) 12%, transparent);
+    }
+    .rt-ann-panel {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rt-ann-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rt-ann-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .rt-ann-lbl {
+      font-size: 11px;
+      color: var(--rt-sub);
+      min-width: 44px;
+    }
+    .rt-ann-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-btn-bg);
+      color: var(--rt-fg);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .rt-ann-btn:hover {
+      background: var(--rt-btn-hover);
+    }
+    .rt-ann-btn.is-active {
+      border-color: var(--rt-accent);
+      background: color-mix(in srgb, var(--rt-accent) 18%, transparent);
+      color: var(--rt-fg);
+      font-weight: 500;
+    }
+    .rt-ann-btn.is-pos.is-active {
+      border-color: var(--rt-green);
+      background: color-mix(in srgb, var(--rt-green) 16%, transparent);
+      color: var(--rt-green);
+    }
+    .rt-ann-btn.is-neg.is-active {
+      border-color: var(--rt-red);
+      background: color-mix(in srgb, var(--rt-red) 16%, transparent);
+      color: var(--rt-red);
+    }
+    .rt-ann-chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-tag-bg);
+      color: var(--rt-muted);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+    .rt-ann-chip:hover {
+      background: var(--rt-btn-hover);
+      color: var(--rt-fg);
+    }
+    .rt-ann-chip.is-active {
+      border-color: var(--rt-accent);
+      background: color-mix(in srgb, var(--rt-accent) 18%, transparent);
+      color: var(--rt-fg);
+      font-weight: 500;
+    }
+    .rt-ann-input {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      color: var(--rt-fg);
+      font-size: 11px;
+      min-width: 120px;
+      max-width: 180px;
+    }
+    .rt-ann-note {
+      width: 100%;
+      min-height: 52px;
+      max-height: 140px;
+      resize: vertical;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .rt-ann-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
     }
   `;
+
+  const DEFAULT_RUBRIC_LABELS = Object.freeze([
+    'hallucination',
+    'wrong_tool',
+    'slow',
+    'incomplete',
+    'helpful',
+    'accurate'
+  ]);
+  const MAX_ANN_NOTE_LEN = 4000;
+
+  function normalizeAnnotationFilter(raw) {
+    const s = String(raw || 'all').trim().toLowerCase();
+    return ['all', 'annotated', 'positive', 'negative'].includes(s) ? s : 'all';
+  }
+
+  function makeAnnStepKey(cascadeId, stepIndex) {
+    const c = String(cascadeId || '').trim().toLowerCase();
+    if (!c || stepIndex === null || stepIndex === undefined || stepIndex === '' || typeof stepIndex === 'boolean') return '';
+    const n = Number(stepIndex);
+    if (!Number.isFinite(n) || n < 0) return '';
+    return `${c}#${Math.floor(n)}`;
+  }
+
+  function classifyAnnSummarySentiment(sum) {
+    if (!sum || typeof sum !== 'object') return '';
+    if (sum.sentiment) return String(sum.sentiment);
+    if (sum.booleanValue === false) return 'negative';
+    if (sum.booleanValue === true) return 'positive';
+    if (typeof sum.numericValue === 'number' && Number.isFinite(sum.numericValue)) {
+      if (sum.numericValue <= 2) return 'negative';
+      if (sum.numericValue >= 4) return 'positive';
+    }
+    const hasAny = sum.count > 0 || (Array.isArray(sum.labels) && sum.labels.length > 0) || Boolean(sum.note);
+    return hasAny ? 'neutral' : '';
+  }
+
+  function buildAnnBadgeText(sum, rtT) {
+    if (!sum || !(sum.count > 0 || sum.booleanValue !== null || sum.numericValue !== null || (sum.labels && sum.labels.length) || sum.note)) {
+      return '';
+    }
+    const parts = [];
+    if (sum.booleanValue === true) parts.push('👍');
+    else if (sum.booleanValue === false) parts.push('👎');
+    if (typeof sum.numericValue === 'number' && Number.isFinite(sum.numericValue)) {
+      const is1to5 = sum.numericValue >= 1 && sum.numericValue <= 5 && Number.isInteger(sum.numericValue);
+      parts.push(is1to5 ? `★${sum.numericValue}/5` : `★${sum.numericValue}`);
+    }
+    if (Array.isArray(sum.labels) && sum.labels.length > 0) {
+      parts.push(sum.labels[0] + (sum.labels.length > 1 ? ` +${sum.labels.length - 1}` : ''));
+    }
+    if (sum.note && parts.length === 0) {
+      parts.push(rtT('reqTable.annBadgeNote'));
+    } else if (sum.note) {
+      parts.push('✎');
+    }
+    return parts.join(' ');
+  }
 
   function createRequestsTable(container, options = {}) {
     if (!container) return null;
@@ -1314,12 +1793,34 @@
     const sortMod = options.sortDropdownMod
       || (typeof rootScope !== 'undefined' ? rootScope.AGReqSortDropdown : null)
       || (typeof window !== 'undefined' ? window.AGReqSortDropdown : null);
+    const ledgerFilterMod = options.ledgerFilterMod
+      || (typeof globalThis !== 'undefined' ? globalThis.__AGLedgerFilter : null)
+      || (typeof rootScope !== 'undefined' ? rootScope.__AGLedgerFilter : null)
+      || (typeof require === 'function' ? (() => { try { return require('../../lib/meter-ledger-filter'); } catch { return null; } })() : null);
 
     const state = {
       statusFilter: options.initialStatusFilter || 'all',
+      annotationFilter: normalizeAnnotationFilter(options.initialAnnotationFilter),
       sortBy: options.initialSortBy || 'time_desc',
       sourceFilter: normalizeSourceFilter(options.source),
       accountScope: options.accountScope || 'all',
+      query: typeof options.initialQuery === 'string' ? options.initialQuery : '',
+      models: Array.isArray(options.initialModels) ? options.initialModels.slice() : [],
+      datePreset: options.initialDatePreset || 'all',
+      startMs: Number.isFinite(Number(options.initialStartMs)) && Number(options.initialStartMs) > 0 ? Number(options.initialStartMs) : null,
+      endMs: Number.isFinite(Number(options.initialEndMs)) && Number(options.initialEndMs) > 0 ? Number(options.initialEndMs) : null,
+      minCostUsd: Number.isFinite(Number(options.initialMinCostUsd)) && Number(options.initialMinCostUsd) >= 0 ? Number(options.initialMinCostUsd) : null,
+      maxCostUsd: Number.isFinite(Number(options.initialMaxCostUsd)) && Number(options.initialMaxCostUsd) >= 0 ? Number(options.initialMaxCostUsd) : null,
+      minDurationMs: Number.isFinite(Number(options.initialMinDurationMs)) && Number(options.initialMinDurationMs) >= 0 ? Number(options.initialMinDurationMs) : null,
+      maxDurationMs: Number.isFinite(Number(options.initialMaxDurationMs)) && Number(options.initialMaxDurationMs) >= 0 ? Number(options.initialMaxDurationMs) : null,
+      minTokens: Number.isFinite(Number(options.initialMinTokens)) && Number(options.initialMinTokens) >= 0 ? Number(options.initialMinTokens) : null,
+      maxTokens: Number.isFinite(Number(options.initialMaxTokens)) && Number(options.initialMaxTokens) >= 0 ? Number(options.initialMaxTokens) : null,
+      maxCacheHitPct: Number.isFinite(Number(options.initialMaxCacheHitPct)) && Number(options.initialMaxCacheHitPct) >= 0 ? Number(options.initialMaxCacheHitPct) : null,
+      filtersExpanded: Boolean(options.initialFiltersExpanded),
+      pageOffset: 0,
+      pageSize: Math.max(10, Number(options.pageSize) || SQLITE_PAGE_SIZE),
+      remoteQueryActive: false,
+      remoteLoading: false,
       expandedCallId: null,
       loadedCount: PAGE_STEP,
       scrollTop: 0,
@@ -1339,6 +1840,254 @@
       pendingRenderOnVisible: false,
       disposed: false
     };
+
+    const annotationByCallKey = new Map();
+    const annotationByStepKey = new Map();
+    const annotationByUnboundStepKey = new Map();
+    let annotationVersion = 0;
+    let rubricLabels = DEFAULT_RUBRIC_LABELS.slice();
+
+    const debounceMs = Number.isFinite(Number(options.debounceMs)) && Number(options.debounceMs) >= 0
+      ? Number(options.debounceMs)
+      : FILTER_DEBOUNCE_MS;
+    let filterDebounceTimer = null;
+    let querySeq = 0;
+    const knownModelsSet = new Set();
+    let remoteState = {
+      active: false,
+      records: [],
+      totalCount: 0,
+      offset: 0,
+      limit: state.pageSize,
+      hasMore: false,
+      summaryStats: null,
+      availableModels: []
+    };
+
+    function isUnboundOnlyStepSummary(sum) {
+      return Boolean(
+        sum &&
+        Array.isArray(sum.annotations) &&
+        sum.annotations.length > 0 &&
+        sum.annotations.every((a) => !String(a?.callKey || '').trim())
+      );
+    }
+
+    function applyAnnotationsPayload(payload, opts = {}) {
+      if (!payload || typeof payload !== 'object') return;
+      const merge = opts && opts.merge === true;
+      const queriedCallKeys = Array.isArray(opts?.queriedCallKeys) ? opts.queriedCallKeys : null;
+      const queriedStepKeys = Array.isArray(opts?.queriedStepKeys) ? opts.queriedStepKeys : null;
+      if (payload.byCallKey && typeof payload.byCallKey === 'object') {
+        if (!merge) {
+          annotationByCallKey.clear();
+        } else if (queriedCallKeys) {
+          for (const ck of queriedCallKeys) {
+            if (ck && !Object.hasOwn(payload.byCallKey, ck)) {
+              annotationByCallKey.delete(ck);
+            }
+          }
+        }
+        for (const [k, v] of Object.entries(payload.byCallKey)) {
+          if (k && v) annotationByCallKey.set(String(k), v);
+        }
+      }
+      if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+        if (!merge) {
+          annotationByStepKey.clear();
+        } else if (queriedStepKeys) {
+          for (const sk of queriedStepKeys) {
+            const lowerSk = String(sk || '').toLowerCase();
+            if (lowerSk && !Object.hasOwn(payload.byCascadeStep, lowerSk)) {
+              annotationByStepKey.delete(lowerSk);
+            }
+          }
+        }
+        for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+          if (k && v) annotationByStepKey.set(String(k).toLowerCase(), v);
+        }
+      }
+      if (payload.byUnboundCascadeStep && typeof payload.byUnboundCascadeStep === 'object') {
+        if (!merge) {
+          annotationByUnboundStepKey.clear();
+        } else if (queriedStepKeys) {
+          for (const sk of queriedStepKeys) {
+            const lowerSk = String(sk || '').toLowerCase();
+            if (lowerSk && !Object.hasOwn(payload.byUnboundCascadeStep, lowerSk)) {
+              annotationByUnboundStepKey.delete(lowerSk);
+            }
+          }
+        }
+        for (const [k, v] of Object.entries(payload.byUnboundCascadeStep)) {
+          if (k && v) annotationByUnboundStepKey.set(String(k).toLowerCase(), v);
+        }
+      } else if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+        if (!merge) {
+          annotationByUnboundStepKey.clear();
+        } else if (queriedStepKeys) {
+          for (const sk of queriedStepKeys) {
+            const lowerSk = String(sk || '').toLowerCase();
+            if (lowerSk) annotationByUnboundStepKey.delete(lowerSk);
+          }
+        }
+        for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+          if (k && v && isUnboundOnlyStepSummary(v)) {
+            annotationByUnboundStepKey.set(String(k).toLowerCase(), v);
+          }
+        }
+      }
+      annotationVersion += 1;
+    }
+
+    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary) {
+      const ck = String(callKey || '').trim();
+      const sk = makeAnnStepKey(cascadeId, stepIndex);
+      if (summary && (summary.count > 0 || summary.booleanValue !== null || summary.numericValue !== null || (summary.labels && summary.labels.length) || summary.note)) {
+        if (ck) {
+          annotationByCallKey.set(ck, summary);
+        } else if (sk) {
+          annotationByUnboundStepKey.set(sk, summary);
+          annotationByStepKey.set(sk, summary);
+        }
+      } else {
+        if (ck) {
+          annotationByCallKey.delete(ck);
+        } else if (sk) {
+          annotationByUnboundStepKey.delete(sk);
+          annotationByStepKey.delete(sk);
+        }
+      }
+      annotationVersion += 1;
+    }
+
+    function getRecordAnnotationSummary(rec) {
+      if (!rec || typeof rec !== 'object') return null;
+      const ck = String(rec.callId || '').trim();
+      const rk = getRecordKey(rec);
+      if (ck && annotationByCallKey.has(ck)) return annotationByCallKey.get(ck);
+      if (rk && annotationByCallKey.has(rk)) return annotationByCallKey.get(rk);
+      const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
+      if (sk) {
+        if (annotationByUnboundStepKey.has(sk)) {
+          return annotationByUnboundStepKey.get(sk);
+        }
+        if (!ck && annotationByStepKey.has(sk)) {
+          return annotationByStepKey.get(sk);
+        }
+      }
+      if (typeof options.getAnnotation === 'function') {
+        return options.getAnnotation(rec) || null;
+      }
+      return null;
+    }
+
+    function broadcastAnnotationsUpdated(detail) {
+      try {
+        if (win && typeof win.dispatchEvent === 'function' && typeof win.CustomEvent === 'function') {
+          win.dispatchEvent(new win.CustomEvent('ag:annotations-updated', { detail }));
+        }
+      } catch { }
+    }
+
+    let annFetchSeq = 0;
+    let annConfigsLoaded = false;
+    const hydratedAnnotationCallKeys = new Set();
+    const hydratedAnnotationStepKeys = new Set();
+
+    function collectAnnotationTargetsForRecords(recs) {
+      const callKeySet = new Set();
+      const stepKeySet = new Set();
+      if (Array.isArray(recs)) {
+        for (const rec of recs) {
+          if (!rec || typeof rec !== 'object') continue;
+          const ck = String(rec.callId || '').trim();
+          const rk = getRecordKey(rec);
+          if (ck && callKeySet.size < 500) callKeySet.add(ck);
+          if (rk && callKeySet.size < 500) callKeySet.add(rk);
+          const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
+          if (sk && stepKeySet.size < 200) stepKeySet.add(sk);
+        }
+      }
+      return {
+        callKeys: Array.from(callKeySet),
+        cascadeSteps: Array.from(stepKeySet)
+      };
+    }
+
+    async function loadAnnotationsFromBackend(targetRecords = null) {
+      if (state.disposed) return;
+      const api = options.annotationsApi;
+      if (!api || typeof api.list !== 'function') return;
+      const mySeq = ++annFetchSeq;
+      const recs = Array.isArray(targetRecords)
+        ? targetRecords
+        : (remoteState.active && Array.isArray(remoteState.records)
+          ? remoteState.records
+          : latestRecords);
+      const { callKeys, cascadeSteps } = collectAnnotationTargetsForRecords(recs);
+      const isTargeted = callKeys.length > 0 || cascadeSteps.length > 0;
+      const query = isTargeted ? { callKeys, cascadeSteps, limit: 2000 } : { limit: 2000 };
+      try {
+        const res = await api.list(query);
+        if (state.disposed || mySeq !== annFetchSeq) return;
+        if (res && res.ok) {
+          if (isTargeted) {
+            applyAnnotationsPayload(res, {
+              merge: true,
+              queriedCallKeys: callKeys,
+              queriedStepKeys: cascadeSteps
+            });
+            for (const ck of callKeys) hydratedAnnotationCallKeys.add(ck);
+            for (const sk of cascadeSteps) hydratedAnnotationStepKeys.add(sk);
+          } else {
+            applyAnnotationsPayload(res, { merge: false });
+          }
+          render({ force: true, preserveScroll: true });
+        }
+      } catch { }
+      if (!annConfigsLoaded && !state.disposed && typeof api.listConfigs === 'function') {
+        annConfigsLoaded = true;
+        try {
+          const cfgRes = await api.listConfigs();
+          if (state.disposed) return;
+          const uf = Array.isArray(cfgRes?.configs)
+            ? cfgRes.configs.find((c) => c && c.configKey === 'user_feedback')
+            : null;
+          const opts = uf?.spec?.categorical?.options;
+          if (Array.isArray(opts) && opts.length > 0) {
+            rubricLabels = opts.map((x) => String(x)).filter(Boolean);
+          }
+        } catch { }
+      }
+    }
+
+    if (options.initialAnnotations) {
+      applyAnnotationsPayload(options.initialAnnotations);
+    }
+
+    const onExternalAnnotationsUpdated = (ev) => {
+      if (state.disposed) return;
+      const d = ev?.detail;
+      if (d && d.sourceId === hostEl) return;
+      if (d && d.byCallKey) {
+        applyAnnotationsPayload(d);
+        if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+          void runRemoteQuery();
+        } else {
+          render({ force: true, preserveScroll: true });
+        }
+      } else if (d && (d.callKey || d.cascadeId)) {
+        setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null);
+        if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+          void runRemoteQuery();
+        } else {
+          render({ force: true, preserveScroll: true });
+        }
+      } else {
+        void loadAnnotationsFromBackend();
+      }
+    };
+    win?.addEventListener?.('ag:annotations-updated', onExternalAnnotationsUpdated);
 
     let toastTimer = null;
     const copyResetTimers = new Set();
@@ -1544,8 +2293,9 @@
         if (state.statusFilter === nextFk) return;
         state.statusFilter = nextFk;
         state.loadedCount = PAGE_STEP;
+        state.pageOffset = 0;
         syncFilterButtons();
-        render({ reuseSortCache: true });
+        applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
       });
       filterBtns[fk] = btn;
       filterSeg.appendChild(btn);
@@ -1555,6 +2305,41 @@
       || globalThis?.attachMagneticSegmentedGlider
       || null;
     if (attachRtGlider) attachRtGlider(filterSeg, '.rt-seg-btn');
+
+    const annFilterSeg = doc.createElement('div');
+    annFilterSeg.className = 'rt-seg';
+    annFilterSeg.setAttribute('role', 'group');
+    annFilterSeg.setAttribute('data-rt-ann-filter-seg', 'true');
+    annFilterSeg.setAttribute('aria-label', rtT('reqTable.annFilterAria'));
+    const ANN_FILTER_KEYS = [
+      ['all', 'reqTable.annFilterAll'],
+      ['annotated', 'reqTable.annFilterAnnotated'],
+      ['positive', 'reqTable.annFilterPositive'],
+      ['negative', 'reqTable.annFilterNegative']
+    ];
+    const annFilterBtns = {};
+    for (const [afk, i18nKey] of ANN_FILTER_KEYS) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rt-seg-btn';
+      btn.setAttribute('data-rt-ann-filter', afk);
+      btn.setAttribute('aria-pressed', state.annotationFilter === afk ? 'true' : 'false');
+      btn.textContent = rtT(i18nKey);
+      btn.addEventListener('click', () => {
+        const nextAfk = (afk !== 'all' && state.annotationFilter === afk && rtIsSecondClickToggleDismissEnabled())
+          ? 'all'
+          : afk;
+        if (state.annotationFilter === nextAfk) return;
+        state.annotationFilter = nextAfk;
+        state.loadedCount = PAGE_STEP;
+        state.pageOffset = 0;
+        syncFilterButtons();
+        applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
+      });
+      annFilterBtns[afk] = btn;
+      annFilterSeg.appendChild(btn);
+    }
+    if (attachRtGlider) attachRtGlider(annFilterSeg, '.rt-seg-btn');
 
     const sortSlot = doc.createElement('div');
     sortSlot.className = 'rt-sort-slot';
@@ -1570,7 +2355,8 @@
         onChange: (nextSort) => {
           if (state.sortBy === nextSort) return;
           state.sortBy = nextSort;
-          render({ reuseSortCache: true });
+          state.pageOffset = 0;
+          applyFiltersNow({ preserveScroll: true, reuseSortCache: true });
         }
       });
       sortCtrl.mount(sortSlot, shadow);
@@ -1644,7 +2430,54 @@
     const refreshSvg = createRefreshSvg(doc);
     refreshBtn.appendChild(refreshSvg);
 
+    const searchWrap = doc.createElement('div');
+    searchWrap.className = 'rt-search-wrap';
+    const searchIcon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    searchIcon.setAttribute('viewBox', '0 0 16 16');
+    searchIcon.setAttribute('fill', 'none');
+    searchIcon.setAttribute('stroke', 'currentColor');
+    searchIcon.setAttribute('stroke-width', '1.6');
+    searchIcon.setAttribute('class', 'rt-search-icon');
+    searchIcon.setAttribute('aria-hidden', 'true');
+    const searchCircle = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    searchCircle.setAttribute('cx', '7');
+    searchCircle.setAttribute('cy', '7');
+    searchCircle.setAttribute('r', '4.5');
+    const searchLine = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    searchLine.setAttribute('d', 'M10.5 10.5 14 14');
+    searchIcon.appendChild(searchCircle);
+    searchIcon.appendChild(searchLine);
+    const searchInput = doc.createElement('input');
+    searchInput.type = 'text';
+    searchInput.className = 'rt-search-input';
+    searchInput.setAttribute('data-rt-search', 'true');
+    searchInput.placeholder = rtT('reqTable.searchPlaceholder');
+    searchInput.value = state.query;
+    const searchKbd = doc.createElement('span');
+    searchKbd.className = 'rt-search-kbd';
+    searchKbd.textContent = '/';
+    searchWrap.appendChild(searchIcon);
+    searchWrap.appendChild(searchInput);
+    searchWrap.appendChild(searchKbd);
+
+    const filterToggleBtn = doc.createElement('button');
+    filterToggleBtn.type = 'button';
+    filterToggleBtn.className = 'rt-btn';
+    filterToggleBtn.setAttribute('data-rt-action', 'toggle-filters');
+    filterToggleBtn.setAttribute('aria-expanded', state.filtersExpanded ? 'true' : 'false');
+    const filterToggleLabel = doc.createElement('span');
+    filterToggleLabel.textContent = rtT('reqTable.filtersBtn');
+    const filterBadgeEl = doc.createElement('span');
+    filterBadgeEl.className = 'rt-filter-badge';
+    filterBadgeEl.setAttribute('data-rt-filter-badge', 'true');
+    filterBadgeEl.hidden = true;
+    filterToggleBtn.appendChild(filterToggleLabel);
+    filterToggleBtn.appendChild(filterBadgeEl);
+
+    actionsEl.appendChild(searchWrap);
+    actionsEl.appendChild(filterToggleBtn);
     actionsEl.appendChild(filterSeg);
+    actionsEl.appendChild(annFilterSeg);
     actionsEl.appendChild(sortSlot);
     actionsEl.appendChild(syncPriceBtn);
     actionsEl.appendChild(exportWrap);
@@ -1653,6 +2486,95 @@
     toolbarEl.appendChild(summaryEl);
     toolbarEl.appendChild(actionsEl);
     rootEl.appendChild(toolbarEl);
+
+    const filterBarEl = doc.createElement('div');
+    filterBarEl.className = 'rt-filter-bar';
+    filterBarEl.setAttribute('data-rt-filter-bar', 'true');
+    filterBarEl.hidden = !state.filtersExpanded;
+
+    const filterControlsRow = doc.createElement('div');
+    filterControlsRow.className = 'rt-filter-controls';
+
+    const filterFacetsWrap = doc.createElement('div');
+    filterFacetsWrap.className = 'rt-filter-facets';
+
+    const modelSelect = doc.createElement('select');
+    modelSelect.className = 'rt-filter-select';
+    modelSelect.setAttribute('data-rt-filter-model', 'true');
+    modelSelect.setAttribute('aria-label', rtT('reqTable.colModel'));
+
+    const dateSelect = doc.createElement('select');
+    dateSelect.className = 'rt-filter-select';
+    dateSelect.setAttribute('data-rt-filter-date', 'true');
+    const DATE_PRESET_OPTS = [
+      ['all', 'reqTable.filterDateAll'],
+      ['24h', 'reqTable.filterDate24h'],
+      ['7d', 'reqTable.filterDate7d'],
+      ['30d', 'reqTable.filterDate30d']
+    ];
+    for (const [val, i18nKey] of DATE_PRESET_OPTS) {
+      const opt = doc.createElement('option');
+      opt.value = val;
+      opt.textContent = rtT(i18nKey);
+      dateSelect.appendChild(opt);
+    }
+    dateSelect.value = state.datePreset;
+
+    const facetSep = doc.createElement('span');
+    facetSep.className = 'rt-filter-sep';
+
+    const makeThresholdBox = (labelKey, attrName, placeholder, unitSuffix = '') => {
+      const box = doc.createElement('label');
+      box.className = 'rt-threshold-box';
+      const lbl = doc.createElement('span');
+      lbl.textContent = rtT(labelKey);
+      const inp = doc.createElement('input');
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
+      inp.className = 'rt-threshold-input';
+      inp.setAttribute(attrName, 'true');
+      inp.placeholder = placeholder;
+      box.appendChild(lbl);
+      box.appendChild(inp);
+      if (unitSuffix) {
+        const u = doc.createElement('span');
+        u.textContent = unitSuffix;
+        box.appendChild(u);
+      }
+      return { box, lbl, inp };
+    };
+
+    const minCostCtrl = makeThresholdBox('reqTable.filterCostMin', 'data-rt-filter-min-cost', '0.05', '$');
+    const minDurCtrl = makeThresholdBox('reqTable.filterDurMin', 'data-rt-filter-min-dur', '3', 's');
+    const maxCacheCtrl = makeThresholdBox('reqTable.filterCacheMax', 'data-rt-filter-max-cache', '60', '%');
+
+    if (state.minCostUsd !== null) minCostCtrl.inp.value = String(state.minCostUsd);
+    if (state.minDurationMs !== null) minDurCtrl.inp.value = String(Number((state.minDurationMs / 1000).toFixed(2)));
+    if (state.maxCacheHitPct !== null) maxCacheCtrl.inp.value = String(state.maxCacheHitPct);
+
+    filterFacetsWrap.appendChild(modelSelect);
+    filterFacetsWrap.appendChild(dateSelect);
+    filterFacetsWrap.appendChild(facetSep);
+    filterFacetsWrap.appendChild(minCostCtrl.box);
+    filterFacetsWrap.appendChild(minDurCtrl.box);
+    filterFacetsWrap.appendChild(maxCacheCtrl.box);
+
+    const clearFiltersBtn = doc.createElement('button');
+    clearFiltersBtn.type = 'button';
+    clearFiltersBtn.className = 'rt-clear-btn';
+    clearFiltersBtn.setAttribute('data-rt-action', 'clear-filters');
+    clearFiltersBtn.textContent = rtT('reqTable.clearAllFilters');
+
+    filterControlsRow.appendChild(filterFacetsWrap);
+    filterControlsRow.appendChild(clearFiltersBtn);
+    filterBarEl.appendChild(filterControlsRow);
+    rootEl.appendChild(filterBarEl);
+
+    const chipsEl = doc.createElement('div');
+    chipsEl.className = 'rt-filter-chips';
+    chipsEl.setAttribute('data-rt-filter-chips', 'true');
+    chipsEl.hidden = true;
+    rootEl.appendChild(chipsEl);
 
     const toastEl = doc.createElement('div');
     toastEl.className = 'rt-toast-bar';
@@ -1711,6 +2633,10 @@
       for (const [fk, i18nKey] of FILTER_KEYS) {
         if (filterBtns[fk]) filterBtns[fk].textContent = rtT(i18nKey);
       }
+      annFilterSeg.setAttribute('aria-label', rtT('reqTable.annFilterAria'));
+      for (const [afk, i18nKey] of ANN_FILTER_KEYS) {
+        if (annFilterBtns[afk]) annFilterBtns[afk].textContent = rtT(i18nKey);
+      }
       if (!state.pricingSyncBusy) syncPriceBtn.textContent = rtT('reqTable.syncPrice');
       else syncPriceBtn.textContent = rtT('reqTable.syncing');
       exportBtnLabel.textContent = state.exportBusy ? rtT('reqTable.exporting') : rtT('reqTable.export');
@@ -1722,6 +2648,24 @@
         if (colHeadEls[col.key]) colHeadEls[col.key].textContent = rtT(col.i18nKey);
       }
       emptyEl.textContent = rtT('reqTable.emptyFiltered');
+      searchInput.placeholder = rtT('reqTable.searchPlaceholder');
+      filterToggleLabel.textContent = rtT('reqTable.filtersBtn');
+      modelSelect.setAttribute('aria-label', rtT('reqTable.colModel'));
+      const dateOpts = dateSelect.options || dateSelect.children || [];
+      for (let i = 0; i < DATE_PRESET_OPTS.length; i++) {
+        if (dateOpts[i]) dateOpts[i].textContent = rtT(DATE_PRESET_OPTS[i][1]);
+      }
+      minCostCtrl.lbl.textContent = rtT('reqTable.filterCostMin');
+      minDurCtrl.lbl.textContent = rtT('reqTable.filterDurMin');
+      maxCacheCtrl.lbl.textContent = rtT('reqTable.filterCacheMax');
+      clearFiltersBtn.textContent = rtT('reqTable.clearAllFilters');
+      prevPageBtn.textContent = rtT('reqTable.pagerPrev');
+      nextPageBtn.textContent = rtT('reqTable.pagerNext');
+      syncModelSelectOptions();
+      renderActiveFilterChips();
+      if (toastState && toastState.persistent) {
+        renderToastEl(toastState);
+      }
     }
 
     scrollWrap.appendChild(tableEl);
@@ -1732,10 +2676,30 @@
     footerEl.className = 'rt-footer';
     const pagerInfoEl = doc.createElement('span');
     pagerInfoEl.setAttribute('data-rt-pager', 'true');
+    const footerRightEl = doc.createElement('div');
+    footerRightEl.className = 'rt-footer-right';
+    const pagerControlsEl = doc.createElement('div');
+    pagerControlsEl.className = 'rt-pager-controls';
+    pagerControlsEl.setAttribute('data-rt-pager-controls', 'true');
+    pagerControlsEl.hidden = true;
+    const prevPageBtn = doc.createElement('button');
+    prevPageBtn.type = 'button';
+    prevPageBtn.className = 'rt-btn';
+    prevPageBtn.setAttribute('data-rt-page', 'prev');
+    prevPageBtn.textContent = rtT('reqTable.pagerPrev');
+    const nextPageBtn = doc.createElement('button');
+    nextPageBtn.type = 'button';
+    nextPageBtn.className = 'rt-btn';
+    nextPageBtn.setAttribute('data-rt-page', 'next');
+    nextPageBtn.textContent = rtT('reqTable.pagerNext');
+    pagerControlsEl.appendChild(prevPageBtn);
+    pagerControlsEl.appendChild(nextPageBtn);
     const pricingFootEl = doc.createElement('span');
     pricingFootEl.setAttribute('data-rt-pricing-footer', 'true');
+    footerRightEl.appendChild(pagerControlsEl);
+    footerRightEl.appendChild(pricingFootEl);
     footerEl.appendChild(pagerInfoEl);
-    footerEl.appendChild(pricingFootEl);
+    footerEl.appendChild(footerRightEl);
     rootEl.appendChild(footerEl);
 
     function createRefreshSvg(documentObj) {
@@ -1758,21 +2722,67 @@
       return svg;
     }
 
+    function renderToastEl(nextState) {
+      if (state.disposed) return;
+      if (!nextState || !nextState.text) {
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        toastEl.className = 'rt-toast-bar';
+        toastEl.textContent = '';
+        return;
+      }
+      const isErr = nextState.kind === 'err';
+      toastEl.setAttribute('role', isErr ? 'alert' : 'status');
+      toastEl.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
+      toastEl.className = `rt-toast-bar is-visible${nextState.kind === 'ok' ? ' is-ok' : (isErr ? ' is-err' : '')}`;
+      toastEl.textContent = '';
+      const msgEl = doc.createElement('span');
+      msgEl.className = 'rt-toast-msg';
+      msgEl.textContent = nextState.text;
+      toastEl.appendChild(msgEl);
+      if (isErr && nextState.persistent) {
+        const acts = doc.createElement('span');
+        acts.className = 'rt-toast-actions';
+        if (nextState.retryable) {
+          const retryBtn = doc.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'rt-toast-btn rt-toast-retry';
+          retryBtn.setAttribute('data-rt-toast-action', 'retry');
+          retryBtn.textContent = rtT('ledgerExport.retry');
+          retryBtn.addEventListener('click', () => { void exportCtrl?.retry?.(); });
+          acts.appendChild(retryBtn);
+        }
+        const dismissBtn = doc.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'rt-toast-btn rt-toast-dismiss';
+        dismissBtn.setAttribute('data-rt-toast-action', 'dismiss');
+        dismissBtn.textContent = rtT('ledgerExport.dismiss');
+        dismissBtn.addEventListener('click', () => {
+          exportCtrl?.dismiss?.();
+          if (toastState && toastState.persistent) {
+            toastState = null;
+            renderToastEl(null);
+          }
+        });
+        acts.appendChild(dismissBtn);
+        toastEl.appendChild(acts);
+      }
+    }
+
     function showToast(kind, text) {
       if (state.disposed) return;
+      exportCtrl?.dismiss?.();
       if (toastTimer) {
         clearTimeout(toastTimer);
         toastTimer = null;
       }
-      toastState = { kind, text: String(text || '') };
-      toastEl.textContent = toastState.text;
-      toastEl.className = `rt-toast-bar is-visible${kind === 'ok' ? ' is-ok' : (kind === 'err' ? ' is-err' : '')}`;
+      toastState = { kind, text: String(text || ''), persistent: false };
+      renderToastEl(toastState);
       toastTimer = setTimeout(() => {
         toastTimer = null;
         toastState = null;
         if (!state.disposed) {
-          toastEl.className = 'rt-toast-bar';
-          toastEl.textContent = '';
+          renderToastEl(null);
         }
       }, TOAST_TTL_MS);
     }
@@ -2031,6 +3041,436 @@
       return `${len}|${firstKey}|${lastKey}|${firstTs}|${lastTs}|${Math.round(tokSum)}|${h.toString(36)}`;
     }
 
+    function getEffectiveFilterPayload() {
+      let startMs = state.startMs;
+      let endMs = state.endMs;
+      if (state.datePreset && state.datePreset !== 'all' && startMs === null) {
+        const bounds = ledgerFilterMod?.resolveDatePresetBounds
+          ? ledgerFilterMod.resolveDatePresetBounds(state.datePreset)
+          : (() => {
+            const now = Date.now();
+            if (state.datePreset === '24h') return { startMs: now - 86400000, endMs: null };
+            if (state.datePreset === '7d') return { startMs: now - 7 * 86400000, endMs: null };
+            if (state.datePreset === '30d') return { startMs: now - 30 * 86400000, endMs: null };
+            return { startMs: null, endMs: null };
+          })();
+        startMs = bounds.startMs;
+        if (bounds.endMs !== null) endMs = bounds.endMs;
+      }
+      const payload = {
+        status: state.statusFilter || 'all',
+        annotationFilter: state.annotationFilter || 'all',
+        source: normalizeSourceFilter(state.sourceFilter),
+        accountScopeKey: state.accountScope || 'all',
+        sortBy: state.sortBy || 'time_desc'
+      };
+      const q = String(state.query || '').trim();
+      if (q) payload.query = q;
+      if (Array.isArray(state.models) && state.models.length > 0) payload.models = state.models.slice();
+      if (startMs !== null) payload.startMs = startMs;
+      if (endMs !== null) payload.endMs = endMs;
+      if (state.minCostUsd !== null) payload.minCostUsd = state.minCostUsd;
+      if (state.maxCostUsd !== null) payload.maxCostUsd = state.maxCostUsd;
+      if (state.minDurationMs !== null) payload.minDurationMs = state.minDurationMs;
+      if (state.maxDurationMs !== null) payload.maxDurationMs = state.maxDurationMs;
+      if (state.minTokens !== null) payload.minTokens = state.minTokens;
+      if (state.maxTokens !== null) payload.maxTokens = state.maxTokens;
+      if (state.maxCacheHitPct !== null) payload.maxCacheHitPct = state.maxCacheHitPct;
+      return payload;
+    }
+
+    function getFilterSignaturePart() {
+      const f = getEffectiveFilterPayload();
+      return JSON.stringify({
+        q: f.query || '',
+        m: f.models || [],
+        af: state.annotationFilter || 'all',
+        dp: state.datePreset || 'all',
+        s: state.startMs,
+        e: state.endMs,
+        cMin: state.minCostUsd,
+        cMax: state.maxCostUsd,
+        dMin: state.minDurationMs,
+        dMax: state.maxDurationMs,
+        tMin: state.minTokens,
+        tMax: state.maxTokens,
+        chMax: state.maxCacheHitPct
+      });
+    }
+
+    function collectKnownModels(records) {
+      let changed = false;
+      if (Array.isArray(remoteState.availableModels)) {
+        for (const m of remoteState.availableModels) {
+          if (m && !knownModelsSet.has(m)) { knownModelsSet.add(m); changed = true; }
+        }
+      }
+      if (Array.isArray(records)) {
+        for (const rec of records) {
+          const id = ledgerFilterMod?.resolvePrimaryModelId
+            ? ledgerFilterMod.resolvePrimaryModelId(rec)
+            : String(rec?.modelKey || rec?.modelExactId || rec?.model || '').trim();
+          if (id && !knownModelsSet.has(id)) { knownModelsSet.add(id); changed = true; }
+        }
+      }
+      for (const m of state.models) {
+        if (m && !knownModelsSet.has(m)) { knownModelsSet.add(m); changed = true; }
+      }
+      if (changed || (modelSelect.options || modelSelect.children || []).length === 0) {
+        syncModelSelectOptions();
+      }
+    }
+
+    function syncModelSelectOptions() {
+      const sortedModels = Array.from(knownModelsSet).sort((a, b) => a.localeCompare(b));
+      const curVal = state.models[0] || '';
+      modelSelect.replaceChildren();
+      const allOpt = doc.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = rtT('reqTable.filterModelAll');
+      modelSelect.appendChild(allOpt);
+      for (const m of sortedModels) {
+        const opt = doc.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        modelSelect.appendChild(opt);
+      }
+      modelSelect.value = curVal;
+    }
+
+    function syncFilterControlInputs() {
+      if (searchInput.value !== state.query) searchInput.value = state.query;
+      modelSelect.value = state.models[0] || '';
+      dateSelect.value = state.datePreset || 'all';
+      const costStr = state.minCostUsd !== null ? String(state.minCostUsd) : '';
+      if (minCostCtrl.inp.value !== costStr) minCostCtrl.inp.value = costStr;
+      const durStr = state.minDurationMs !== null ? String(Number((state.minDurationMs / 1000).toFixed(2))) : '';
+      if (minDurCtrl.inp.value !== durStr) minDurCtrl.inp.value = durStr;
+      const cacheStr = state.maxCacheHitPct !== null ? String(state.maxCacheHitPct) : '';
+      if (maxCacheCtrl.inp.value !== cacheStr) maxCacheCtrl.inp.value = cacheStr;
+      filterBarEl.hidden = !state.filtersExpanded;
+      filterToggleBtn.setAttribute('aria-expanded', state.filtersExpanded ? 'true' : 'false');
+    }
+
+    function buildActiveFilterChipsList() {
+      const chips = [];
+      const q = String(state.query || '').trim();
+      if (q) {
+        chips.push({
+          key: 'query',
+          label: rtT('reqTable.chipSearch', { val: q }),
+          remove: () => { state.query = ''; }
+        });
+      }
+      for (const m of state.models) {
+        chips.push({
+          key: `model:${m}`,
+          label: rtT('reqTable.chipModel', { val: m }),
+          remove: () => { state.models = state.models.filter((x) => x !== m); }
+        });
+      }
+      if (state.datePreset && state.datePreset !== 'all') {
+        const keyMap = {
+          '24h': 'reqTable.filterDate24h',
+          '7d': 'reqTable.filterDate7d',
+          '30d': 'reqTable.filterDate30d'
+        };
+        chips.push({
+          key: 'datePreset',
+          label: rtT(keyMap[state.datePreset] || 'reqTable.filterDate7d'),
+          remove: () => { state.datePreset = 'all'; state.startMs = null; state.endMs = null; }
+        });
+      } else if (state.startMs !== null || state.endMs !== null) {
+        chips.push({
+          key: 'dateRange',
+          label: `${state.startMs ? new Date(state.startMs).toISOString().slice(0, 10) : '…'} – ${state.endMs ? new Date(state.endMs).toISOString().slice(0, 10) : '…'}`,
+          remove: () => { state.startMs = null; state.endMs = null; }
+        });
+      }
+      if (state.minCostUsd !== null) {
+        chips.push({
+          key: 'minCostUsd',
+          label: rtT('reqTable.chipCostMin', { val: state.minCostUsd }),
+          remove: () => { state.minCostUsd = null; }
+        });
+      }
+      if (state.maxCostUsd !== null) {
+        chips.push({
+          key: 'maxCostUsd',
+          label: rtT('reqTable.chipCostMax', { val: state.maxCostUsd }),
+          remove: () => { state.maxCostUsd = null; }
+        });
+      }
+      if (state.minDurationMs !== null) {
+        const secVal = Number((state.minDurationMs / 1000).toFixed(2));
+        chips.push({
+          key: 'minDurationMs',
+          label: rtT('reqTable.chipDurMin', { val: secVal }),
+          remove: () => { state.minDurationMs = null; }
+        });
+      }
+      if (state.maxDurationMs !== null) {
+        const secVal = Number((state.maxDurationMs / 1000).toFixed(2));
+        chips.push({
+          key: 'maxDurationMs',
+          label: rtT('reqTable.chipDurMax', { val: secVal }),
+          remove: () => { state.maxDurationMs = null; }
+        });
+      }
+      if (state.minTokens !== null) {
+        chips.push({
+          key: 'minTokens',
+          label: rtT('reqTable.chipTokensMin', { val: formatCompactTokens(state.minTokens) }),
+          remove: () => { state.minTokens = null; }
+        });
+      }
+      if (state.maxTokens !== null) {
+        chips.push({
+          key: 'maxTokens',
+          label: rtT('reqTable.chipTokensMax', { val: formatCompactTokens(state.maxTokens) }),
+          remove: () => { state.maxTokens = null; }
+        });
+      }
+      if (state.maxCacheHitPct !== null) {
+        chips.push({
+          key: 'maxCacheHitPct',
+          label: rtT('reqTable.chipCacheMax', { val: state.maxCacheHitPct }),
+          remove: () => { state.maxCacheHitPct = null; }
+        });
+      }
+      return chips;
+    }
+
+    function renderActiveFilterChips() {
+      const chips = buildActiveFilterChipsList();
+      const facetCount = chips.length;
+      filterBadgeEl.textContent = String(facetCount);
+      filterBadgeEl.hidden = facetCount === 0;
+      chipsEl.replaceChildren();
+      if (facetCount === 0) {
+        chipsEl.hidden = true;
+        return;
+      }
+      chipsEl.hidden = false;
+      for (const chip of chips) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rt-filter-chip';
+        btn.setAttribute('data-rt-chip', chip.key);
+        const txt = doc.createElement('span');
+        txt.textContent = chip.label;
+        const x = doc.createElement('span');
+        x.className = 'rt-filter-chip-x';
+        x.setAttribute('aria-hidden', 'true');
+        x.textContent = '×';
+        btn.appendChild(txt);
+        btn.appendChild(x);
+        btn.addEventListener('click', () => {
+          chip.remove();
+          state.pageOffset = 0;
+          state.loadedCount = PAGE_STEP;
+          syncFilterControlInputs();
+          applyFiltersNow({ preserveScroll: false });
+        });
+        chipsEl.appendChild(btn);
+      }
+      if (!state.filtersExpanded) {
+        const quickClear = doc.createElement('button');
+        quickClear.type = 'button';
+        quickClear.className = 'rt-clear-btn';
+        quickClear.setAttribute('data-rt-action', 'clear-filters-inline');
+        quickClear.textContent = rtT('reqTable.clearAllFilters');
+        quickClear.addEventListener('click', () => { clearAllFilters(); });
+        chipsEl.appendChild(quickClear);
+      }
+    }
+
+    function clearAllFilters() {
+      if (filterDebounceTimer) {
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = null;
+      }
+      state.statusFilter = 'all';
+      state.annotationFilter = 'all';
+      state.query = '';
+      state.models = [];
+      state.datePreset = 'all';
+      state.startMs = null;
+      state.endMs = null;
+      state.minCostUsd = null;
+      state.maxCostUsd = null;
+      state.minDurationMs = null;
+      state.maxDurationMs = null;
+      state.minTokens = null;
+      state.maxTokens = null;
+      state.maxCacheHitPct = null;
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      syncFilterButtons();
+      syncFilterControlInputs();
+      renderActiveFilterChips();
+      applyFiltersNow({ preserveScroll: false });
+    }
+
+    async function runRemoteQuery() {
+      if (state.disposed || typeof options.onQueryLedger !== 'function') return false;
+      const mySeq = ++querySeq;
+      state.remoteLoading = true;
+      const payload = {
+        ...getEffectiveFilterPayload(),
+        offset: state.pageOffset,
+        limit: state.pageSize
+      };
+      try {
+        const res = await options.onQueryLedger(payload);
+        if (state.disposed || mySeq !== querySeq) return false;
+        state.remoteLoading = false;
+        if (!res || res.ok !== true || res.unavailable === true || !Array.isArray(res.records)) {
+          remoteState.active = false;
+          state.remoteQueryActive = false;
+          render({ force: true, preserveScroll: false });
+          return false;
+        }
+        remoteState = {
+          active: true,
+          records: res.records,
+          totalCount: Number(res.totalCount ?? res.summary?.count ?? res.records.length) || 0,
+          offset: Number(res.offset ?? state.pageOffset) || 0,
+          limit: Number(res.limit ?? state.pageSize) || state.pageSize,
+          hasMore: Boolean(res.hasMore),
+          summaryStats: res.summary ? {
+            count: Number(res.summary.count ?? res.totalCount ?? res.records.length) || 0,
+            totalTokens: Number(res.summary.totalTokens) || 0,
+            totalInputAll: Number(res.summary.totalInputAll) || 0,
+            totalCacheReadAll: Number(res.summary.totalCacheReadAll) || 0,
+            totalCost: Number(res.summary.totalCostUsd ?? res.summary.totalCost) || 0,
+            totalSaved: Number(res.summary.totalCacheSavedUsd ?? res.summary.totalSaved) || 0
+          } : null,
+          availableModels: Array.isArray(res.availableModels) ? res.availableModels : []
+        };
+        state.remoteQueryActive = true;
+        collectKnownModels(res.records);
+        render({ force: true, preserveScroll: false });
+        if (options.annotationsApi && typeof options.annotationsApi.list === 'function') {
+          void loadAnnotationsFromBackend(res.records);
+        }
+        return true;
+      } catch {
+        if (state.disposed || mySeq !== querySeq) return false;
+        state.remoteLoading = false;
+        remoteState.active = false;
+        state.remoteQueryActive = false;
+        render({ force: true, preserveScroll: false });
+        return false;
+      }
+    }
+
+    function applyFiltersNow(renderOpts = {}) {
+      if (filterDebounceTimer) {
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = null;
+      }
+      renderActiveFilterChips();
+      if (typeof options.onQueryLedger === 'function') {
+        void runRemoteQuery();
+      } else {
+        render({ force: true, preserveScroll: false, ...renderOpts });
+      }
+    }
+
+    function scheduleFilterApply() {
+      renderActiveFilterChips();
+      if (filterDebounceTimer) clearTimeout(filterDebounceTimer);
+      if (debounceMs <= 0) {
+        applyFiltersNow({ preserveScroll: false });
+        return;
+      }
+      filterDebounceTimer = setTimeout(() => {
+        filterDebounceTimer = null;
+        if (!state.disposed) applyFiltersNow({ preserveScroll: false });
+      }, debounceMs);
+    }
+
+    function parseNullableThreshold(rawStr, opts = {}) {
+      const cleaned = String(rawStr || '').trim().replace(/^[$¥€\s]+/, '').replace(/[s%\s]+$/i, '');
+      if (!cleaned) return null;
+      const n = Number(cleaned);
+      if (!Number.isFinite(n) || n < 0) return null;
+      if (opts.max != null && n > opts.max) return opts.max;
+      return opts.scale ? Math.round(n * opts.scale) : n;
+    }
+
+    filterToggleBtn.addEventListener('click', () => {
+      state.filtersExpanded = !state.filtersExpanded;
+      filterBarEl.hidden = !state.filtersExpanded;
+      filterToggleBtn.setAttribute('aria-expanded', state.filtersExpanded ? 'true' : 'false');
+      renderActiveFilterChips();
+    });
+
+    searchInput.addEventListener('input', () => {
+      state.query = searchInput.value;
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    modelSelect.addEventListener('change', () => {
+      const v = String(modelSelect.value || '').trim();
+      state.models = v ? [v] : [];
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      applyFiltersNow({ preserveScroll: false });
+    });
+
+    dateSelect.addEventListener('change', () => {
+      const v = String(dateSelect.value || 'all').trim();
+      state.datePreset = v;
+      state.startMs = null;
+      state.endMs = null;
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      applyFiltersNow({ preserveScroll: false });
+    });
+
+    minCostCtrl.inp.addEventListener('input', () => {
+      state.minCostUsd = parseNullableThreshold(minCostCtrl.inp.value);
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    minDurCtrl.inp.addEventListener('input', () => {
+      state.minDurationMs = parseNullableThreshold(minDurCtrl.inp.value, { scale: 1000 });
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    maxCacheCtrl.inp.addEventListener('input', () => {
+      state.maxCacheHitPct = parseNullableThreshold(maxCacheCtrl.inp.value, { max: 100 });
+      state.pageOffset = 0;
+      state.loadedCount = PAGE_STEP;
+      scheduleFilterApply();
+    });
+
+    clearFiltersBtn.addEventListener('click', () => {
+      clearAllFilters();
+    });
+
+    prevPageBtn.addEventListener('click', () => {
+      if (!remoteState.active || state.pageOffset <= 0) return;
+      const step = Math.max(1, Number(remoteState.limit) || state.pageSize);
+      state.pageOffset = Math.max(0, state.pageOffset - step);
+      void runRemoteQuery();
+    });
+
+    nextPageBtn.addEventListener('click', () => {
+      if (!remoteState.active || !remoteState.hasMore) return;
+      const step = Math.max(1, Number(remoteState.limit) || state.pageSize);
+      state.pageOffset = state.pageOffset + step;
+      void runRemoteQuery();
+    });
+
     function filterAndSort(records, cacheSig = '', allowCache = true) {
       if (allowCache && cacheSig && filterSortCache.sig === cacheSig && filterSortCache.result) {
         perfStats.sortCacheHits += 1;
@@ -2040,6 +3480,30 @@
       const srcFilter = normalizeSourceFilter(state.sourceFilter);
       const acctScope = state.accountScope || 'all';
       const stFilter = state.statusFilter || 'all';
+
+      const costCache = new Map();
+      const getCachedCost = (r) => {
+        if (!costCache.has(r)) costCache.set(r, computeRecordCostDetail(r, options));
+        return costCache.get(r);
+      };
+
+      const activePayload = getEffectiveFilterPayload();
+      const normalizedFilter = ledgerFilterMod?.normalizeLedgerFilter
+        ? { ...ledgerFilterMod.normalizeLedgerFilter(activePayload), __normalized: true }
+        : null;
+      const hasFacets = Boolean(
+        activePayload.query
+        || (activePayload.models && activePayload.models.length > 0)
+        || activePayload.startMs != null
+        || activePayload.endMs != null
+        || activePayload.minCostUsd != null
+        || activePayload.maxCostUsd != null
+        || activePayload.minDurationMs != null
+        || activePayload.maxDurationMs != null
+        || activePayload.minTokens != null
+        || activePayload.maxTokens != null
+        || activePayload.maxCacheHitPct != null
+      );
 
       const acctScopeNorm = String(acctScope || '').trim().toLowerCase();
       const scoped = records.filter((rec) => {
@@ -2056,18 +3520,31 @@
       });
 
       const statusFiltered = scoped.filter((rec) => {
-        if (stFilter === 'all') return true;
-        const st = resolveRecordStatus(rec, state.lang);
-        if (stFilter === 'success') return !st.isError;
-        if (stFilter === 'error') return st.isError;
+        if (stFilter !== 'all') {
+          const st = resolveRecordStatus(rec, state.lang);
+          if (stFilter === 'success' && st.isError) return false;
+          if (stFilter === 'error' && !st.isError) return false;
+        }
+        const af = state.annotationFilter || 'all';
+        if (af !== 'all') {
+          const ann = getRecordAnnotationSummary(rec);
+          const sent = classifyAnnSummarySentiment(ann);
+          if (af === 'annotated' && !sent) return false;
+          if (af === 'positive' && sent !== 'positive') return false;
+          if (af === 'negative' && sent !== 'negative') return false;
+        }
+        if (hasFacets && normalizedFilter && ledgerFilterMod?.matchesLedgerFilter) {
+          return ledgerFilterMod.matchesLedgerFilter(rec, normalizedFilter, {
+            getSessionTitle: (cid) => getSessionTitle({ cascadeId: cid }),
+            resolveModelLabel: (r) => resolveModelDisplay(r, options).label,
+            resolveCost: (r) => {
+              const c = getCachedCost(r);
+              return { isPriced: c.isPriced, costUsd: c.costUSD, cacheSavedUsd: c.savedUSD };
+            }
+          });
+        }
         return true;
       });
-
-      const costCache = new Map();
-      const getCachedCost = (r) => {
-        if (!costCache.has(r)) costCache.set(r, computeRecordCostDetail(r, options));
-        return costCache.get(r);
-      };
 
       const sortOpts = {
         resolveTotalTokens: (r) => {
@@ -2327,6 +3804,423 @@
 
       td.appendChild(grid);
 
+      const annPanel = doc.createElement('div');
+      annPanel.className = 'rt-ann-panel';
+      annPanel.setAttribute('data-rt-ann-panel', 'true');
+      annPanel.addEventListener('click', (ev) => ev.stopPropagation());
+
+      const targetCallKey = String(rec?.callId || getRecordKey(rec) || '').trim();
+      const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
+      const targetStepIndex = rec?.stepIndex ?? null;
+      const targetStepMapKey = makeAnnStepKey(targetCascadeId, targetStepIndex);
+      const currentSummary = getRecordAnnotationSummary(rec);
+      let recordHydrated = Boolean(currentSummary)
+        || (targetCallKey
+          ? hydratedAnnotationCallKeys.has(targetCallKey)
+          : Boolean(targetStepMapKey && hydratedAnnotationStepKeys.has(targetStepMapKey)));
+      const dirty = {
+        booleanValue: false,
+        numericValue: false,
+        labels: false,
+        note: false
+      };
+      let detailFetchSeq = 0;
+      let detailCommitSeq = 0;
+      const draft = {
+        booleanValue: typeof currentSummary?.booleanValue === 'boolean' ? currentSummary.booleanValue : null,
+        numericValue: typeof currentSummary?.numericValue === 'number' && Number.isFinite(currentSummary.numericValue)
+          ? currentSummary.numericValue
+          : null,
+        labels: Array.isArray(currentSummary?.labels) ? currentSummary.labels.slice() : [],
+        note: String(currentSummary?.note || '')
+      };
+
+      const annHead = doc.createElement('div');
+      annHead.className = 'rt-ann-head';
+      const annTitle = doc.createElement('div');
+      annTitle.className = 'rt-detail-title';
+      annTitle.textContent = rtT('reqTable.secAnnotation');
+      annHead.appendChild(annTitle);
+      annPanel.appendChild(annHead);
+
+      const scoreRow = doc.createElement('div');
+      scoreRow.className = 'rt-ann-row';
+      const ratingLbl = doc.createElement('span');
+      ratingLbl.className = 'rt-ann-lbl';
+      ratingLbl.textContent = rtT('reqTable.annRating');
+      scoreRow.appendChild(ratingLbl);
+
+      const upBtn = doc.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = `rt-ann-btn is-pos${draft.booleanValue === true ? ' is-active' : ''}`;
+      upBtn.setAttribute('data-rt-ann-bool', 'true');
+      upBtn.textContent = `👍 ${rtT('reqTable.annThumbsUp')}`;
+
+      const downBtn = doc.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = `rt-ann-btn is-neg${draft.booleanValue === false ? ' is-active' : ''}`;
+      downBtn.setAttribute('data-rt-ann-bool', 'false');
+      downBtn.textContent = `👎 ${rtT('reqTable.annThumbsDown')}`;
+
+      scoreRow.appendChild(upBtn);
+      scoreRow.appendChild(downBtn);
+
+      const numBtns = [];
+      for (let n = 1; n <= 5; n++) {
+        const nb = doc.createElement('button');
+        nb.type = 'button';
+        nb.className = `rt-ann-btn${draft.numericValue === n ? ' is-active' : ''}`;
+        nb.setAttribute('data-rt-ann-num', String(n));
+        nb.textContent = String(n);
+        numBtns.push({ n, btn: nb });
+        scoreRow.appendChild(nb);
+      }
+      annPanel.appendChild(scoreRow);
+
+      const labelRow = doc.createElement('div');
+      labelRow.className = 'rt-ann-row';
+      const labelsLbl = doc.createElement('span');
+      labelsLbl.className = 'rt-ann-lbl';
+      labelsLbl.textContent = rtT('reqTable.annLabels');
+      labelRow.appendChild(labelsLbl);
+
+      const allPresetSet = new Set(rubricLabels);
+      for (const lbl of draft.labels) allPresetSet.add(lbl);
+      const chipBtns = new Map();
+      const renderChips = () => {
+        for (const [lbl, cbtn] of chipBtns.entries()) {
+          const active = draft.labels.some((x) => x.toLowerCase() === lbl.toLowerCase());
+          cbtn.classList.toggle('is-active', active);
+          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+      };
+      const addChipEl = (lbl) => {
+        if (chipBtns.has(lbl)) return;
+        const cb = doc.createElement('button');
+        cb.type = 'button';
+        cb.className = 'rt-ann-chip';
+        cb.setAttribute('data-rt-ann-chip', lbl);
+        cb.textContent = lbl;
+        cb.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const idx = draft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
+          if (idx >= 0) draft.labels.splice(idx, 1);
+          else draft.labels.push(lbl);
+          dirty.labels = true;
+          renderChips();
+          void commitAnnotation({ mode: 'labels' });
+        });
+        chipBtns.set(lbl, cb);
+        labelRow.insertBefore(cb, customInput);
+      };
+
+      const customInput = doc.createElement('input');
+      customInput.type = 'text';
+      customInput.className = 'rt-ann-input';
+      customInput.maxLength = 64;
+      customInput.setAttribute('data-rt-ann-custom-label', 'true');
+      customInput.placeholder = rtT('reqTable.annAddLabelPlaceholder');
+      const addLblBtn = doc.createElement('button');
+      addLblBtn.type = 'button';
+      addLblBtn.className = 'rt-ann-btn';
+      addLblBtn.setAttribute('data-rt-ann-add-label', 'true');
+      addLblBtn.textContent = rtT('reqTable.annAddLabel');
+
+      labelRow.appendChild(customInput);
+      labelRow.appendChild(addLblBtn);
+      for (const lbl of allPresetSet) addChipEl(lbl);
+      renderChips();
+
+      const handleAddCustomLabel = () => {
+        const val = String(customInput.value || '').trim().slice(0, 64);
+        if (!val) return;
+        if (!draft.labels.some((x) => x.toLowerCase() === val.toLowerCase())) {
+          draft.labels.push(val);
+        }
+        dirty.labels = true;
+        addChipEl(val);
+        customInput.value = '';
+        renderChips();
+        void commitAnnotation({ mode: 'labels' });
+      };
+      addLblBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        handleAddCustomLabel();
+      });
+      customInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handleAddCustomLabel();
+        }
+      });
+      annPanel.appendChild(labelRow);
+
+      const noteArea = doc.createElement('textarea');
+      noteArea.className = 'rt-ann-note';
+      noteArea.maxLength = MAX_ANN_NOTE_LEN;
+      noteArea.setAttribute('data-rt-ann-note', 'true');
+      noteArea.placeholder = rtT('reqTable.annNotePlaceholder');
+      noteArea.value = draft.note;
+      noteArea.addEventListener('input', () => {
+        dirty.note = true;
+        draft.note = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN);
+      });
+      annPanel.appendChild(noteArea);
+
+      const annActions = doc.createElement('div');
+      annActions.className = 'rt-ann-actions';
+      const delBtn = doc.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'rt-ann-btn is-neg';
+      delBtn.setAttribute('data-rt-ann-delete', 'true');
+      delBtn.textContent = rtT('reqTable.annDelete');
+      const saveBtn = doc.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'rt-ann-btn is-active';
+      saveBtn.setAttribute('data-rt-ann-save', 'true');
+      saveBtn.textContent = rtT('reqTable.annSave');
+      annActions.appendChild(delBtn);
+      annActions.appendChild(saveBtn);
+      annPanel.appendChild(annActions);
+
+      const syncScoreButtons = () => {
+        upBtn.classList.toggle('is-active', draft.booleanValue === true);
+        downBtn.classList.toggle('is-active', draft.booleanValue === false);
+        for (const item of numBtns) {
+          item.btn.classList.toggle('is-active', draft.numericValue === item.n);
+        }
+      };
+
+      const applyFetchedSummaryToDraft = (fetchedSummary) => {
+        if (!fetchedSummary || typeof fetchedSummary !== 'object') return;
+        if (!dirty.booleanValue && typeof fetchedSummary.booleanValue === 'boolean') {
+          draft.booleanValue = fetchedSummary.booleanValue;
+        }
+        if (!dirty.numericValue && typeof fetchedSummary.numericValue === 'number' && Number.isFinite(fetchedSummary.numericValue)) {
+          draft.numericValue = fetchedSummary.numericValue;
+        }
+        if (!dirty.labels && Array.isArray(fetchedSummary.labels)) {
+          draft.labels = fetchedSummary.labels.slice();
+          for (const lbl of draft.labels) addChipEl(lbl);
+          renderChips();
+        }
+        if (!dirty.note && typeof fetchedSummary.note === 'string') {
+          draft.note = fetchedSummary.note;
+          noteArea.value = fetchedSummary.note;
+        }
+        syncScoreButtons();
+      };
+
+      async function fetchExistingRecordAnnotation() {
+        const api = options.annotationsApi;
+        if (!api || typeof api.list !== 'function') return null;
+        if (!targetCallKey && !(targetCascadeId && targetStepIndex !== null)) return null;
+        const myDetailSeq = ++detailFetchSeq;
+        const query = { limit: 50 };
+        if (targetCallKey) query.callKey = targetCallKey;
+        if (targetCascadeId && targetStepIndex !== null) {
+          query.cascadeId = targetCascadeId;
+          query.stepIndex = targetStepIndex;
+        }
+        try {
+          const res = await api.list(query);
+          if (state.disposed || myDetailSeq !== detailFetchSeq || state.expandedCallId !== recKey) {
+            return null;
+          }
+          if (!res || res.ok === false) return null;
+          const fetchedSummary = (targetCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, targetCallKey)
+            ? res.byCallKey[targetCallKey]
+            : null)
+            || (targetStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, targetStepMapKey)
+              ? res.byUnboundCascadeStep[targetStepMapKey]
+              : null)
+            || (!targetCallKey && targetStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, targetStepMapKey)
+              ? res.byCascadeStep[targetStepMapKey]
+              : null);
+          recordHydrated = true;
+          if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
+          if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
+          if (fetchedSummary) {
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, fetchedSummary);
+            applyFetchedSummaryToDraft(fetchedSummary);
+          }
+          return fetchedSummary || null;
+        } catch {
+          return null;
+        }
+      }
+
+      if (!recordHydrated && typeof options.annotationsApi?.list === 'function') {
+        void fetchExistingRecordAnnotation();
+      }
+
+      async function commitAnnotation(editOpts = {}) {
+        const myCommitSeq = ++detailCommitSeq;
+        const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
+        if (!recordHydrated && typeof options.annotationsApi?.list === 'function') {
+          await fetchExistingRecordAnnotation();
+          if (state.disposed || myCommitSeq !== detailCommitSeq) return;
+        }
+        const cleanNote = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN).trim();
+        if (mode === 'full' || dirty.note) {
+          draft.note = cleanNote;
+        }
+        const payload = {
+          action: 'upsert',
+          callKey: targetCallKey,
+          cascadeId: targetCascadeId,
+          stepIndex: targetStepIndex,
+          configKey: 'user_feedback',
+          scoreName: 'user_feedback',
+          source: 'ui'
+        };
+        if (mode === 'full') {
+          payload.booleanValue = draft.booleanValue;
+          payload.numericValue = draft.numericValue;
+          payload.labels = draft.labels.slice();
+          payload.note = cleanNote;
+        } else {
+          if (mode === 'boolean' || dirty.booleanValue) payload.booleanValue = draft.booleanValue;
+          if (mode === 'numeric' || dirty.numericValue) payload.numericValue = draft.numericValue;
+          if (mode === 'labels' || dirty.labels) payload.labels = draft.labels.slice();
+          if (dirty.note) payload.note = cleanNote;
+        }
+        try {
+          let res = null;
+          if (typeof options.onSaveAnnotation === 'function') {
+            res = await options.onSaveAnnotation(payload);
+          } else if (typeof options.annotationsApi?.upsert === 'function') {
+            res = await options.annotationsApi.upsert(payload);
+          } else {
+            const localSummary = {
+              count: 1,
+              booleanValue: draft.booleanValue,
+              numericValue: draft.numericValue,
+              labels: draft.labels.slice(),
+              note: draft.note,
+              updatedAtMs: Date.now()
+            };
+            localSummary.sentiment = classifyAnnSummarySentiment(localSummary);
+            res = { ok: true, summary: localSummary };
+          }
+          if (state.disposed || myCommitSeq !== detailCommitSeq) return;
+          if (res && res.ok !== false) {
+            recordHydrated = true;
+            if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
+            if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
+            const summary = res.summary || {
+              count: 1,
+              booleanValue: draft.booleanValue,
+              numericValue: draft.numericValue,
+              labels: draft.labels.slice(),
+              note: draft.note,
+              updatedAtMs: Date.now()
+            };
+            if (!summary.sentiment) summary.sentiment = classifyAnnSummarySentiment(summary);
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, summary);
+            broadcastAnnotationsUpdated({
+              sourceId: hostEl,
+              callKey: targetCallKey,
+              cascadeId: targetCascadeId,
+              stepIndex: targetStepIndex,
+              summary
+            });
+            showToast('ok', rtT('reqTable.annSaved'));
+            if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+              void runRemoteQuery();
+            } else {
+              render({ force: true, preserveScroll: true });
+            }
+          } else {
+            showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
+          }
+        } catch (err) {
+          if (!state.disposed && myCommitSeq === detailCommitSeq) {
+            showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
+          }
+        }
+      }
+
+      upBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        draft.booleanValue = draft.booleanValue === true ? null : true;
+        dirty.booleanValue = true;
+        syncScoreButtons();
+        void commitAnnotation({ mode: 'boolean' });
+      });
+      downBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        draft.booleanValue = draft.booleanValue === false ? null : false;
+        dirty.booleanValue = true;
+        syncScoreButtons();
+        void commitAnnotation({ mode: 'boolean' });
+      });
+      for (const item of numBtns) {
+        item.btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          draft.numericValue = draft.numericValue === item.n ? null : item.n;
+          dirty.numericValue = true;
+          syncScoreButtons();
+          void commitAnnotation({ mode: 'numeric' });
+        });
+      }
+      saveBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        void commitAnnotation({ mode: 'full' });
+      });
+      delBtn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const delPayload = {
+          action: 'delete',
+          callKey: targetCallKey,
+          cascadeId: targetCascadeId,
+          stepIndex: targetStepIndex
+        };
+        try {
+          let res = null;
+          if (typeof options.onDeleteAnnotation === 'function') {
+            res = await options.onDeleteAnnotation(delPayload);
+          } else if (typeof options.annotationsApi?.delete === 'function') {
+            res = await options.annotationsApi.delete(delPayload);
+          } else {
+            res = { ok: true, deleted: 1 };
+          }
+          if (state.disposed) return;
+          if (res && res.ok !== false) {
+            draft.booleanValue = null;
+            draft.numericValue = null;
+            draft.labels = [];
+            draft.note = '';
+            noteArea.value = '';
+            syncScoreButtons();
+            renderChips();
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null);
+            broadcastAnnotationsUpdated({
+              sourceId: hostEl,
+              callKey: targetCallKey,
+              cascadeId: targetCascadeId,
+              stepIndex: targetStepIndex,
+              summary: null
+            });
+            showToast('ok', rtT('reqTable.annDeleted'));
+            if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
+              void runRemoteQuery();
+            } else {
+              render({ force: true, preserveScroll: true });
+            }
+          } else {
+            showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
+          }
+        } catch (err) {
+          if (!state.disposed) {
+            showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
+          }
+        }
+      });
+
+      td.appendChild(annPanel);
+
       const statusInfo = resolveRecordStatus(rec, state.lang);
       if (rec?.error) {
         const errBox = doc.createElement('div');
@@ -2351,6 +4245,25 @@
         jumpBtn.setAttribute('data-rt-session-title', getSessionTitle(rec));
         jumpBtn.textContent = rtT('reqTable.jumpSession');
         detailFooter.appendChild(jumpBtn);
+      }
+
+      if (typeof options.onReplayRequest === 'function') {
+        const replayBtn = doc.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'rt-btn';
+        replayBtn.setAttribute('data-rt-replay-request', String(rec?.callId || rec?.cascadeId || '1'));
+        replayBtn.textContent = rtT('reqTable.replay');
+        replayBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          options.onReplayRequest({
+            record: rec,
+            costDetail,
+            speedPair,
+            timeInfo,
+            sessionTitle: getSessionTitle(rec)
+          });
+        });
+        detailFooter.appendChild(replayBtn);
       }
 
       td.appendChild(detailFooter);
@@ -2597,6 +4510,17 @@
         effTag.textContent = typeof formatEffortZh === 'function' ? formatEffortZh(modelInfo.effort) : modelInfo.effort;
         mMain.appendChild(effTag);
       }
+      const annSummary = getRecordAnnotationSummary(rec);
+      const annBadgeText = buildAnnBadgeText(annSummary, rtT);
+      if (annBadgeText) {
+        const annSentiment = classifyAnnSummarySentiment(annSummary);
+        const annBadge = doc.createElement('span');
+        annBadge.className = `rt-ann-badge${annSentiment === 'positive' ? ' is-pos' : (annSentiment === 'negative' ? ' is-neg' : '')}`;
+        annBadge.setAttribute('data-rt-ann-badge', 'true');
+        annBadge.textContent = annBadgeText;
+        if (annSummary?.note) annBadge.title = annSummary.note;
+        mMain.appendChild(annBadge);
+      }
       mStack.appendChild(mMain);
       if (modelInfo.requestedDiffText) {
         const mSub = doc.createElement('div');
@@ -2697,16 +4621,31 @@
 
     function updateFooter(shownCount, displayCapCount, pricingMeta, totalMatchCount = displayCapCount) {
       const effectiveTotal = Number.isFinite(Number(totalMatchCount)) ? Number(totalMatchCount) : Number(displayCapCount || 0);
-      if (effectiveTotal <= 0) {
-        pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
-      } else if (effectiveTotal > displayCapCount) {
-        pagerInfoEl.textContent = rtT('reqTable.pagerRangeCapped', {
-          shown: shownCount,
-          total: effectiveTotal,
-          cap: displayCapCount
-        });
+      if (remoteState.active) {
+        if (effectiveTotal <= 0 || shownCount <= 0) {
+          pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
+        } else {
+          const from = remoteState.offset + 1;
+          const to = Math.min(effectiveTotal, remoteState.offset + shownCount);
+          pagerInfoEl.textContent = rtT('reqTable.pagerSqliteRange', { from, to, total: effectiveTotal });
+        }
+        const showPager = effectiveTotal > remoteState.limit || remoteState.offset > 0;
+        pagerControlsEl.hidden = !showPager;
+        prevPageBtn.disabled = remoteState.loading || remoteState.offset <= 0;
+        nextPageBtn.disabled = remoteState.loading || !remoteState.hasMore;
       } else {
-        pagerInfoEl.textContent = rtT('reqTable.pagerRange', { shown: shownCount, total: effectiveTotal });
+        pagerControlsEl.hidden = true;
+        if (effectiveTotal <= 0) {
+          pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
+        } else if (effectiveTotal > displayCapCount) {
+          pagerInfoEl.textContent = rtT('reqTable.pagerRangeCapped', {
+            shown: shownCount,
+            total: effectiveTotal,
+            cap: displayCapCount
+          });
+        } else {
+          pagerInfoEl.textContent = rtT('reqTable.pagerRange', { shown: shownCount, total: effectiveTotal });
+        }
       }
       pricingFootEl.textContent = rtT('reqTable.pricingFoot', { updated: pricingMeta.updatedText, sources: pricingMeta.sources });
     }
@@ -2717,6 +4656,11 @@
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.classList?.toggle?.('is-active', active);
       }
+      for (const [afk, btn] of Object.entries(annFilterBtns)) {
+        const active = state.annotationFilter === afk;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList?.toggle?.('is-active', active);
+      }
     }
 
     function computeRowRenderSignature(rec, costDetail, pricingMeta, todayYmd) {
@@ -2724,6 +4668,10 @@
       const isProv = Boolean(rec?.dateIsProvisional === true || rec?.dateSource === 'provisional');
       const statusInfo = resolveRecordStatus(rec, state.lang);
       const acctInfo = getAccountInfo(rec);
+      const annSum = getRecordAnnotationSummary(rec);
+      const annSig = annSum
+        ? `${annSum.updatedAtMs || 0}:${annSum.booleanValue ?? ''}:${annSum.numericValue ?? ''}:${(annSum.labels || []).join(',')}:${annSum.note ? 1 : 0}`
+        : '';
       return [
         state.lang,
         state.theme,
@@ -2748,7 +4696,8 @@
         rec?.cacheReadPct ?? '',
         statusInfo.cls,
         rec?.error || '',
-        pricingMeta?.sig || ''
+        pricingMeta?.sig || '',
+        annSig
       ].join('|');
     }
 
@@ -2907,10 +4856,15 @@
       const preReadViewportH = state.virtualize ? (scrollWrap.clientHeight || 580) : 580;
 
       const raw = getRawRecords();
+      collectKnownModels(raw);
       const pricingMeta = getPricingCatalogMeta();
-      const recordsSig = computeRecordsSignature(raw);
-      const filterSortSig = `${recordsSig}\x1f${state.sourceFilter}\x1f${state.accountScope}\x1f${state.statusFilter}\x1f${state.sortBy}\x1f${state.maxRows}\x1f${pricingMeta.sig}\x1f${state.lang}`;
-      const metaSig = `${state.lang}|${state.theme}|${state.panelTone}|${state.statusFilter}|${state.sortBy}|${state.sourceFilter}|${state.accountScope}|${state.expandedCallId || ''}|${state.hiddenCols.join(',')}`;
+      const filterSigPart = getFilterSignaturePart();
+      const remoteSigPart = remoteState.active
+        ? `remote:${remoteState.offset}:${remoteState.limit}:${remoteState.totalCount}:${computeRecordsSignature(remoteState.records)}`
+        : 'local';
+      const recordsSig = remoteState.active ? remoteSigPart : computeRecordsSignature(raw);
+      const filterSortSig = `${recordsSig}\x1f${state.sourceFilter}\x1f${state.accountScope}\x1f${state.statusFilter}\x1f${state.annotationFilter}\x1f${annotationVersion}\x1f${state.sortBy}\x1f${state.maxRows}\x1f${filterSigPart}\x1f${pricingMeta.sig}\x1f${state.lang}`;
+      const metaSig = `${state.lang}|${state.theme}|${state.panelTone}|${state.statusFilter}|${state.annotationFilter}|${annotationVersion}|${state.sortBy}|${state.sourceFilter}|${state.accountScope}|${filterSigPart}|${remoteState.active ? remoteState.offset : ''}|${state.expandedCallId || ''}|${state.hiddenCols.join(',')}`;
       const renderSig = `${filterSortSig}\x1f${state.theme}\x1f${state.panelTone}\x1f${state.loadedCount}\x1f${state.expandedCallId || ''}\x1f${state.hiddenCols.join(',')}`;
 
       if (!opts.force && !opts.virtualWindowRefresh && latestRenderSig && renderSig === latestRenderSig) {
@@ -2921,8 +4875,26 @@
       const focusDesc = captureTbodyFocusDescriptor();
       syncFilterButtons();
 
-      const allowSortCache = !opts.force || Boolean(opts.reuseSortCache);
-      const { rows, totalMatchCount, summaryStats, costCache } = filterAndSort(raw, filterSortSig, allowSortCache);
+      let rows;
+      let totalMatchCount;
+      let summaryStats;
+      let costCache;
+      if (remoteState.active) {
+        rows = remoteState.records.slice();
+        totalMatchCount = remoteState.totalCount;
+        costCache = new Map();
+        for (const rec of rows) {
+          costCache.set(rec, computeRecordCostDetail(rec, options));
+        }
+        summaryStats = remoteState.summaryStats;
+      } else {
+        const allowSortCache = !opts.force || Boolean(opts.reuseSortCache);
+        const computed = filterAndSort(raw, filterSortSig, allowSortCache);
+        rows = computed.rows;
+        totalMatchCount = computed.totalMatchCount;
+        summaryStats = computed.summaryStats;
+        costCache = computed.costCache;
+      }
       latestRenderedRows = rows;
       latestCostCache = costCache;
       latestPricingMeta = pricingMeta;
@@ -2933,7 +4905,9 @@
 
       renderSummary(rows, costCache, totalMatchCount, summaryStats);
 
-      const shownCount = Math.min(rows.length, Math.min(state.maxRows, state.loadedCount));
+      const shownCount = remoteState.active
+        ? rows.length
+        : Math.min(rows.length, Math.min(state.maxRows, state.loadedCount));
       const visible = rows.slice(0, shownCount);
       const visibleKeys = visible.map((r, i) => getRecordKey(r, i));
 
@@ -3247,7 +5221,11 @@
           }
           if (typeof res?.addedCount === 'number') added = res.addedCount;
           state.refreshBusy = false;
-          render({ force: true, preserveScroll: true, incrementalRefresh: true });
+          if (typeof options.onQueryLedger === 'function') {
+            await runRemoteQuery();
+          } else {
+            render({ force: true, preserveScroll: true, incrementalRefresh: true });
+          }
           showToast('ok', added > 0 ? rtT('reqTable.refreshAdded', { n: added }) : rtT('reqTable.refreshUpToDate'));
           return res === undefined ? { ok: true } : res;
         } catch (err) {
@@ -3338,65 +5316,102 @@
     function syncExportButtonState() {
       const empty = latestRowCount <= 0;
       exportBtn.disabled = state.exportBusy || empty;
-      exportBtn.title = empty ? rtT('reqTable.exportEmpty') : rtT('reqTable.export');
-      if (empty && state.exportMenuOpen) setExportMenuOpen(false);
+      if (state.exportBusy) exportBtn.setAttribute('aria-busy', 'true');
+      else exportBtn.removeAttribute('aria-busy');
+      exportBtnLabel.textContent = state.exportBusy ? rtT('reqTable.exporting') : rtT('reqTable.export');
+      exportBtn.title = empty ? rtT('reqTable.exportEmpty') : (state.exportBusy ? rtT('reqTable.exporting') : rtT('reqTable.export'));
+      if ((empty || state.exportBusy) && state.exportMenuOpen) setExportMenuOpen(false);
     }
+
+    const exportCtrlMod = options.exportControllerMod
+      || (typeof globalThis !== 'undefined' && globalThis.AGLedgerExportController)
+      || (typeof window !== 'undefined' && window.AGLedgerExportController)
+      || (typeof require === 'function' ? (() => { try { return require('./ledger-export-controller'); } catch { return null; } })() : null);
+
+    let lastSyncedExportNotice = null;
+    const exportCtrl = exportCtrlMod?.createLedgerExportController({
+      successAutoDismissMs: TOAST_TTL_MS,
+      translate: (key) => rtT(key),
+      formatOkMessage: (res, req) => rtT('reqTable.exportOk', {
+        n: Number(res?.count || 0),
+        format: String(req?.format || 'csv').toUpperCase()
+      }),
+      formatFailMessage: (reason) => rtT('reqTable.exportFail', { err: reason }),
+      getEmptyMessage: () => rtT('reqTable.exportEmpty'),
+      onStateChange: (st) => {
+        if (state.disposed) return;
+        state.exportBusy = Boolean(st.busy);
+        syncExportButtonState();
+        const noticeSig = st.notice
+          ? `${st.notice.kind}|${st.notice.message}|${st.notice.errorCode || ''}|${st.notice.retryable ? 1 : 0}|${st.notice.persistent ? 1 : 0}`
+          : '';
+        if (noticeSig !== lastSyncedExportNotice) {
+          lastSyncedExportNotice = noticeSig;
+          if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = null;
+          }
+          if (st.notice) {
+            toastState = {
+              kind: st.notice.kind,
+              text: st.notice.message,
+              errorCode: st.notice.errorCode || null,
+              retryable: Boolean(st.notice.retryable),
+              persistent: Boolean(st.notice.persistent)
+            };
+            renderToastEl(toastState);
+          } else if (toastState && (toastState.persistent || toastState.fromExport)) {
+            toastState = null;
+            renderToastEl(null);
+          } else if (!st.notice && toastState && toastState.kind === 'ok') {
+            toastState = null;
+            renderToastEl(null);
+          }
+        }
+      }
+    }) || null;
 
     async function handleExportFormat(format) {
       const fmt = format === 'json' ? 'json' : 'csv';
       setExportMenuOpen(false);
       if (state.exportBusy || state.disposed) return;
       if (latestRowCount <= 0) {
-        showToast('err', rtT('reqTable.exportEmpty'));
+        if (exportCtrl) {
+          exportCtrl.showError(rtT('reqTable.exportEmpty'), { errorCode: null, retryable: false });
+        } else {
+          showToast('err', rtT('reqTable.exportEmpty'));
+        }
         return;
       }
-      state.exportBusy = true;
-      exportBtn.disabled = true;
-      exportBtn.setAttribute('aria-busy', 'true');
-      exportBtnLabel.textContent = rtT('reqTable.exporting');
-      try {
-        let res = null;
+      const runExport = async (req) => {
+        const effectiveFmt = req?.format === 'json' ? 'json' : 'csv';
+        if (latestRowCount <= 0) {
+          return { ok: true, empty: true, canceled: false, count: 0, format: effectiveFmt };
+        }
         if (typeof options.onExport === 'function') {
-          res = await options.onExport({
-            format: fmt,
-            status: state.statusFilter || 'all',
-            source: normalizeSourceFilter(state.sourceFilter),
-            accountScopeKey: state.accountScope || 'all',
-            sortBy: state.sortBy || 'time_desc'
+          return await options.onExport({
+            format: effectiveFmt,
+            ...getEffectiveFilterPayload()
           });
-        } else {
-          res = { ok: false, error: 'export_unavailable' };
         }
-        if (state.disposed) return;
-        if (res?.canceled) {
-          return;
-        }
-        if (res?.empty || (res?.ok !== false && Number(res?.count) === 0)) {
-          showToast('err', rtT('reqTable.exportEmpty'));
-        } else if (!res || res.ok === false) {
-          showToast('err', rtT('reqTable.exportFail', { err: res?.error || rtT('common.unknownError') }));
-        } else {
-          const n = Number(res.count || 0);
-          showToast('ok', rtT('reqTable.exportOk', { n, format: fmt.toUpperCase() }));
-        }
-      } catch (err) {
-        if (!state.disposed) {
-          showToast('err', rtT('reqTable.exportFail', { err: err?.message || String(err || rtT('common.unknownError')) }));
-        }
-      } finally {
-        state.exportBusy = false;
-        if (!state.disposed) {
-          exportBtn.removeAttribute('aria-busy');
-          exportBtnLabel.textContent = rtT('reqTable.export');
-          syncExportButtonState();
-        }
+        return { ok: false, canceled: false, empty: false, errorCode: 'export_unavailable', retryable: false };
+      };
+      if (exportCtrl) {
+        await exportCtrl.run({ format: fmt }, runExport);
+      } else {
+        await runExport({ format: fmt });
       }
     }
 
     exportBtn.addEventListener('click', (ev) => {
       ev.stopPropagation?.();
+      if (state.exportBusy) return;
       if (latestRowCount <= 0) {
-        showToast('err', rtT('reqTable.exportEmpty'));
+        if (exportCtrl) {
+          exportCtrl.showError(rtT('reqTable.exportEmpty'), { errorCode: null, retryable: false });
+        } else {
+          showToast('err', rtT('reqTable.exportEmpty'));
+        }
         return;
       }
       setExportMenuOpen(!state.exportMenuOpen);
@@ -3545,6 +5560,12 @@
     function destroy() {
       if (state.disposed) return;
       state.disposed = true;
+      querySeq += 1;
+      if (filterDebounceTimer) {
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = null;
+      }
+      exportCtrl?.dispose?.();
       if (toastTimer) {
         clearTimeout(toastTimer);
         toastTimer = null;
@@ -3567,6 +5588,7 @@
       try { win?.removeEventListener?.('ag:lite-mode-changed', onLiteModeChange); } catch { }
       try { doc.removeEventListener?.('ag-lite-mode-change', onLiteModeChange); } catch { }
       try { doc.removeEventListener?.('ag:lite-mode-changed', onLiteModeChange); } catch { }
+      try { win?.removeEventListener?.('ag:annotations-updated', onExternalAnnotationsUpdated); } catch { }
       try { scrollWrap.removeEventListener?.('scroll', onTableScroll); } catch { }
       try { tbodyEl.removeEventListener?.('click', onTbodyClick); } catch { }
       try { tbodyEl.removeEventListener?.('keydown', onTbodyKeyDown); } catch { }
@@ -3585,17 +5607,28 @@
     }
 
     function onKeyDown(ev) {
-      if (!ev || ev.key !== 'Escape' || ev.isComposing || ev.keyCode === 229) return;
+      if (!ev || ev.isComposing || ev.keyCode === 229) return;
       if (state.disposed) return;
+      if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        const active = shadow?.activeElement || doc?.activeElement || null;
+        const tag = String(active?.tagName || '').toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !active?.isContentEditable) {
+          if (isHostActuallyVisible() && (isFocusInsideComponent() || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument()))) {
+            ev.preventDefault?.();
+            searchInput.focus?.({ preventScroll: true });
+            return;
+          }
+        }
+      }
+      if (ev.key !== 'Escape') return;
       if (!isHostConnected()) {
         destroy();
         return;
       }
       if (!state.expandedCallId && !state.exportMenuOpen) return;
-      const canHandleEscape = isHostActuallyVisible() && (
-        isFocusInsideComponent()
-        || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument())
-      );
+      const canHandleEscape = isHostActuallyVisible()
+        && !hasOpenOverlayInDocument()
+        && (isFocusInsideComponent() || isNeutralPageFocus(ev));
       if (!canHandleEscape) return;
       ev.preventDefault?.();
       ev.stopPropagation?.();
@@ -3618,6 +5651,12 @@
       perfStats.hiddenSkipCount += 1;
     } else {
       render({ force: true, preserveScroll: false, skipHiddenCheck: true });
+    }
+    if (options.annotationsApi && typeof options.annotationsApi.list === 'function') {
+      void loadAnnotationsFromBackend();
+    }
+    if (typeof options.onQueryLedger === 'function' && options.queryOnMount !== false) {
+      void runRemoteQuery();
     }
 
     return {
@@ -3686,9 +5725,46 @@
         }
         if (changed) {
           state.loadedCount = PAGE_STEP;
-          render({ force: !isTableHiddenOrZeroSize(), preserveScroll: false });
+          state.pageOffset = 0;
+          if (typeof options.onQueryLedger === 'function') {
+            void runRemoteQuery();
+          } else {
+            render({ force: !isTableHiddenOrZeroSize(), preserveScroll: false });
+          }
         }
       },
+      setFilters(next = {}, { immediate = true } = {}) {
+        if (state.disposed || !next || typeof next !== 'object') return;
+        if (next.query !== undefined) state.query = String(next.query || '');
+        if (next.models !== undefined) {
+          state.models = Array.isArray(next.models)
+            ? next.models.map((m) => String(m || '').trim()).filter(Boolean)
+            : (typeof next.models === 'string' && next.models.trim() ? [next.models.trim()] : []);
+        }
+        if (next.datePreset !== undefined) state.datePreset = String(next.datePreset || 'all');
+        if (next.startMs !== undefined) state.startMs = Number.isFinite(Number(next.startMs)) && Number(next.startMs) > 0 ? Number(next.startMs) : null;
+        if (next.endMs !== undefined) state.endMs = Number.isFinite(Number(next.endMs)) && Number(next.endMs) > 0 ? Number(next.endMs) : null;
+        if (next.minCostUsd !== undefined) state.minCostUsd = next.minCostUsd === null || next.minCostUsd === '' ? null : (Number.isFinite(Number(next.minCostUsd)) ? Math.max(0, Number(next.minCostUsd)) : null);
+        if (next.maxCostUsd !== undefined) state.maxCostUsd = next.maxCostUsd === null || next.maxCostUsd === '' ? null : (Number.isFinite(Number(next.maxCostUsd)) ? Math.max(0, Number(next.maxCostUsd)) : null);
+        if (next.minDurationMs !== undefined) state.minDurationMs = next.minDurationMs === null || next.minDurationMs === '' ? null : (Number.isFinite(Number(next.minDurationMs)) ? Math.max(0, Number(next.minDurationMs)) : null);
+        if (next.maxDurationMs !== undefined) state.maxDurationMs = next.maxDurationMs === null || next.maxDurationMs === '' ? null : (Number.isFinite(Number(next.maxDurationMs)) ? Math.max(0, Number(next.maxDurationMs)) : null);
+        if (next.minTokens !== undefined) state.minTokens = next.minTokens === null || next.minTokens === '' ? null : (Number.isFinite(Number(next.minTokens)) ? Math.max(0, Math.round(Number(next.minTokens))) : null);
+        if (next.maxTokens !== undefined) state.maxTokens = next.maxTokens === null || next.maxTokens === '' ? null : (Number.isFinite(Number(next.maxTokens)) ? Math.max(0, Math.round(Number(next.maxTokens))) : null);
+        if (next.maxCacheHitPct !== undefined) state.maxCacheHitPct = next.maxCacheHitPct === null || next.maxCacheHitPct === '' ? null : (Number.isFinite(Number(next.maxCacheHitPct)) ? Math.min(100, Math.max(0, Number(next.maxCacheHitPct))) : null);
+        if (next.status !== undefined && ['all', 'success', 'error'].includes(next.status)) state.statusFilter = next.status;
+        if (next.annotationFilter !== undefined || next.annotationStatus !== undefined) {
+          state.annotationFilter = normalizeAnnotationFilter(next.annotationFilter ?? next.annotationStatus);
+        }
+        if (next.filtersExpanded !== undefined) state.filtersExpanded = Boolean(next.filtersExpanded);
+        state.pageOffset = 0;
+        state.loadedCount = PAGE_STEP;
+        syncFilterButtons();
+        syncFilterControlInputs();
+        if (immediate) applyFiltersNow({ preserveScroll: false });
+        else scheduleFilterApply();
+      },
+      clearFilters: clearAllFilters,
+      getActiveFilters: getEffectiveFilterPayload,
       setWidth(w) {
         const res = applyResponsiveWidth(w);
         if (Number(w) > 0 && state.pendingRenderOnVisible) {
@@ -3709,18 +5785,35 @@
           if (state.statusFilter === fk && latestRenderSig) return;
           state.statusFilter = fk;
           state.loadedCount = PAGE_STEP;
+          state.pageOffset = 0;
           syncFilterButtons();
-          render({ preserveScroll: false, reuseSortCache: true });
+          applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
         }
       },
+      setAnnotationFilter(afk) {
+        const next = normalizeAnnotationFilter(afk);
+        if (state.annotationFilter === next && latestRenderSig) return;
+        state.annotationFilter = next;
+        state.loadedCount = PAGE_STEP;
+        state.pageOffset = 0;
+        syncFilterButtons();
+        applyFiltersNow({ preserveScroll: false, reuseSortCache: true });
+      },
+      setAnnotations(payload) {
+        if (state.disposed) return;
+        applyAnnotationsPayload(payload);
+        render({ force: true, preserveScroll: true });
+      },
+      reloadAnnotations: loadAnnotationsFromBackend,
       setSortBy(sk) {
         const next = sortMod?.normalizeReqSortKey
           ? sortMod.normalizeReqSortKey(sk, EXTENDED_SORT_OPTIONS)
           : (EXTENDED_SORT_OPTIONS.includes(sk) ? sk : 'time_desc');
         if (state.sortBy === next && latestRenderSig) return;
         state.sortBy = next;
+        state.pageOffset = 0;
         sortCtrl?.selectValue?.(next, { emit: false, closeAfter: true });
-        render({ preserveScroll: true, reuseSortCache: true });
+        applyFiltersNow({ preserveScroll: true, reuseSortCache: true });
       },
       triggerRefresh: handleRefreshClick,
       triggerSyncPricing: handleSyncPricingClick,
@@ -3734,9 +5827,17 @@
       refresh: () => render({ force: true, preserveScroll: true }),
       getState: () => ({
         ...state,
+        models: state.models.slice(),
+        activeFilters: getEffectiveFilterPayload(),
         hiddenCols: state.hiddenCols.slice(),
         renderedCount: latestVisibleKeys.length,
         totalFilteredCount: latestTotalMatchCount,
+        remotePagination: remoteState.active ? {
+          offset: remoteState.offset,
+          limit: remoteState.limit,
+          totalCount: remoteState.totalCount,
+          hasMore: remoteState.hasMore
+        } : null,
         sortDropdownState: sortCtrl?.getState?.() || null,
         toast: toastState ? { ...toastState } : null,
         perfStats: { ...perfStats }

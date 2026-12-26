@@ -956,12 +956,43 @@ test('6. browser request-ledger export returns blob_download_failed when URL.cre
     await failDone;
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepEqual({ ...lastExportResult }, { ok: false, error: 'blob_download_failed' });
-    assert.equal(createdAnchors.length, 0, 'no download anchor should be created when createObjectURL throws');
+    assert.deepEqual(
+      { ...lastExportResult },
+      {
+        ok: false,
+        canceled: false,
+        empty: false,
+        errorCode: 'blob_download_failed',
+        retryable: true
+      }
+    );
+    assert.equal(
+      createdAnchors.length,
+      0,
+      'no download anchor should be created when createObjectURL throws'
+    );
     assert.equal(toastEl.classList.contains('is-visible'), true, 'toast must be visible');
     assert.equal(toastEl.classList.contains('is-err'), true, 'failure must show error toast');
     assert.equal(toastEl.classList.contains('is-ok'), false, 'failure must NOT show success toast');
-    assert.ok(toastEl.textContent.includes('blob_download_failed'), `error toast should include blob_download_failed, got: ${toastEl.textContent}`);
+    assert.equal(toastEl.getAttribute('role'), 'alert', 'error banner must use role="alert"');
+    assert.equal(
+      toastEl.getAttribute('aria-live'),
+      'assertive',
+      'error banner must use aria-live="assertive"'
+    );
+    assert.equal(
+      toastEl.textContent.includes('blob_download_failed'),
+      false,
+      `error toast must not leak raw blob_download_failed identifier, got: ${toastEl.textContent}`
+    );
+    assert.ok(
+      toastEl.querySelector('[data-rt-toast-action="retry"]'),
+      'retryable error banner must render Retry button'
+    );
+    assert.ok(
+      toastEl.querySelector('[data-rt-toast-action="dismiss"]'),
+      'error banner must render Dismiss button'
+    );
 
     shouldThrowBlobUrl = false;
     const okDone = new Promise((resolve) => { exportSettled = resolve; });

@@ -173,6 +173,7 @@ function buildSourceCatalog() {
     ['next-prompt-alignment.js', 'NEXT_PROMPT_ALIGN_I18N', 'nextPromptAlign'],
     ['sidebar-account.js', 'SIDEBAR_QUOTA_I18N', 'sidebarQuota'],
     ['right-pane-session.js', 'RIGHT_PANE_SESSION_I18N', 'rightPaneSession'],
+    ['request-replay-drawer.js', 'REPLAY_DRAWER_I18N', 'requestReplay'],
     ['session-export.js', 'SESSION_EXPORT_I18N', 'sessionExport'],
     ['context-menu-hub.js', 'CONTEXT_MENU_I18N', 'contextMenuHub'],
     ['aux-file-tabs.js', 'AUX_FILE_TABS_I18N', 'auxFileTabs'],
