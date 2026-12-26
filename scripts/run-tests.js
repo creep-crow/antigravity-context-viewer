@@ -346,6 +346,7 @@ const TEST_FILES = [
   'tests/rsi-w32-pro3-config-sync-hardening.test.js',
   'tests/rsi-w32-pro2-ide-bridge-media-preview.test.js',
   'tests/rsi-w32-pro1-ledger-export-requests-table.test.js',
+  'tests/meter-ledger-filter-and-query.test.js',
   'tests/rsi-w31-pro6-speed-community-lifecycle.test.js',
   'tests/rsi-w31-pro5-split-router-sidebar-perf.test.js',
   'tests/rsi-w31-pro4-usage-billing-accuracy.test.js',
