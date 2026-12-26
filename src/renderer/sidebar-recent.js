@@ -150,7 +150,21 @@
   const ORDER_FREEZE_BLUR_GRACE_MS = 350;
   const ORDER_FREEZE_CLICK_COOLDOWN_MS = 1500;
   const ORDER_FREEZE_FOCUS_IDLE_MS = 4000;
-  const FORBIDDEN_SESSION_ID_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof']);
+  const FORBIDDEN_SESSION_ID_KEYS = new Set([
+    '__proto__',
+    'constructor',
+    'prototype',
+    'tostring',
+    'valueof',
+    'hasownproperty',
+    'isprototypeof',
+    'propertyisenumerable',
+    'tolocalestring',
+    '__definegetter__',
+    '__definesetter__',
+    '__lookupgetter__',
+    '__lookupsetter__'
+  ]);
   const UNSAFE_CHECKED_SVG_ATTRS = new Set(['fill', 'stroke', 'transform', 'filter', 'clip-path', 'mask']);
   const STATUS_PRIORITY_WEIGHT = Object.freeze({
     blocked: 3,
@@ -2520,7 +2534,10 @@
     'fill-rule', 'clip-rule', 'class', 'aria-hidden'
   ]);
   const ALLOWED_DECOR_STYLE_PROPS = new Set(['color', 'fill', 'stroke', 'opacity', 'width', 'height']);
-  const UNSAFE_CSS_VALUE_RE = /url\s*\(|expression\s*\(|javascript:|data:|@import|behavior\s*:/i;
+  const UNSAFE_CSS_VALUE_RE = /[\\]|\/\*|url\s*\(|expression\s*\(|javascript:|data:|@import|behavior\s*:/i;
+  const SAFE_DECOR_PAINT_VALUE_RE = /^(?:none|currentColor|inherit|transparent|#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[-+0-9.,%\s/]+\)|var\(\s*--[a-zA-Z0-9_-]+(?:\s*,\s*(?:#[0-9a-fA-F]{3,8}|currentColor|none|transparent|(?:rgb|rgba|hsl|hsla)\(\s*[-+0-9.,%\s/]+\)))?\s*\))$/i;
+  const SAFE_DECOR_DIM_VALUE_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:px|%|em|rem)?$/i;
+  const SAFE_DECOR_OPACITY_VALUE_RE = /^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+|\d{1,3}%)$/;
   const SAFE_DECOR_TRANSFORM_RE = /^(?:(?:translate|scale|rotate|skewX|skewY|matrix)\s*\(\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:[\s,]+[-+]?(?:\d+\.?\d*|\.\d+)){0,5}\s*\)\s*)+$/;
   const SENSITIVE_DECOR_TEXT_RE = /(?:gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,}|AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{16,}|https?:\/\/[^\s]+|(?:www\.)?github\.com\/[^/\s?#]+\/[^/\s?#]+|\b[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+\b|file:\/\/|[A-Za-z]:[\\/][^\s]+|\/(?:Users|home|root|var|tmp|etc)\/[^\s]+)/i;
   const SIDEBAR_DECORATIONS_CHANGED_EVENT = 'ag:sidebar-decorations-changed';
@@ -2928,8 +2945,27 @@
     };
   }
 
+  function isSafeDecorStylePropValue(prop, val) {
+    if (!val || val.length > 96 || UNSAFE_CSS_VALUE_RE.test(val) || /[{}<>;"'`]/.test(val)) return false;
+    if (prop === 'color' || prop === 'fill' || prop === 'stroke') return SAFE_DECOR_PAINT_VALUE_RE.test(val);
+    if (prop === 'width' || prop === 'height') return SAFE_DECOR_DIM_VALUE_RE.test(val);
+    if (prop === 'opacity') return SAFE_DECOR_OPACITY_VALUE_RE.test(val);
+    return false;
+  }
+
+  function isSafeDecorSvgAttrValue(lowerName, val) {
+    if (!val || UNSAFE_CSS_VALUE_RE.test(val) || /[<>]/.test(val)) return false;
+    if (lowerName === 'fill' || lowerName === 'stroke') return SAFE_DECOR_PAINT_VALUE_RE.test(val);
+    if (lowerName === 'width' || lowerName === 'height') return SAFE_DECOR_DIM_VALUE_RE.test(val);
+    if (lowerName === 'opacity' || lowerName === 'fill-opacity' || lowerName === 'stroke-opacity') {
+      return SAFE_DECOR_OPACITY_VALUE_RE.test(val);
+    }
+    if (lowerName === 'transform') return SAFE_DECOR_TRANSFORM_RE.test(val);
+    return true;
+  }
+
   function sanitizeDecorInlineStyle(rawStyle) {
-    const s = String(rawStyle || '').trim();
+    const s = String(rawStyle || '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
     if (!s || s.length > 512) return '';
     const out = [];
     const parts = s.split(';');
@@ -2941,7 +2977,7 @@
       const prop = seg.slice(0, colonIdx).trim().toLowerCase();
       const val = seg.slice(colonIdx + 1).trim();
       if (!ALLOWED_DECOR_STYLE_PROPS.has(prop)) continue;
-      if (!val || val.length > 64 || UNSAFE_CSS_VALUE_RE.test(val) || /[{}<>]/.test(val)) continue;
+      if (!isSafeDecorStylePropValue(prop, val)) continue;
       out.push(`${prop}: ${val}`);
     }
     return out.join('; ');
@@ -2963,7 +2999,8 @@
           if (!item || !item.name) continue;
           const rawName = String(item.name);
           const lowerName = rawName.toLowerCase();
-          if (lowerName.startsWith('on') || lowerName === 'id' || lowerName === 'href' || lowerName === 'xlink:href' || lowerName === 'src') {
+          if (FORBIDDEN_SESSION_ID_KEYS.has(lowerName)) continue;
+          if (lowerName.startsWith('on') || lowerName === 'id' || lowerName === 'href' || lowerName === 'xlink:href' || lowerName === 'src' || lowerName === 'srcdoc') {
             continue;
           }
           if (lowerName === 'style') {
@@ -2981,11 +3018,11 @@
             if (canonicalName === 'title' || canonicalName === 'aria-label') {
               if (SENSITIVE_DECOR_TEXT_RE.test(val)) continue;
               val = val.slice(0, 160);
-            } else if (canonicalName === 'transform') {
-              if (!SAFE_DECOR_TRANSFORM_RE.test(val)) continue;
             } else if (canonicalName === 'class') {
-              if (/[<>'"`{};]/.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
+              if (/[<>'"`{};\\]|\/\*/.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
               val = val.slice(0, 256);
+            } else if (isSvg) {
+              if (!isSafeDecorSvgAttrValue(lowerName, val)) continue;
             } else if (UNSAFE_CSS_VALUE_RE.test(val) || /[<>]/.test(val)) {
               continue;
             }
@@ -2996,7 +3033,8 @@
         const attrMap = (el._attrs && typeof el._attrs.entries === 'function') ? el._attrs : el.attrs;
         for (const [rawName, rawVal] of attrMap.entries()) {
           const lowerName = String(rawName || '').toLowerCase();
-          if (lowerName.startsWith('on') || lowerName === 'id' || lowerName === 'href' || lowerName === 'xlink:href' || lowerName === 'src') {
+          if (FORBIDDEN_SESSION_ID_KEYS.has(lowerName)) continue;
+          if (lowerName.startsWith('on') || lowerName === 'id' || lowerName === 'href' || lowerName === 'xlink:href' || lowerName === 'src' || lowerName === 'srcdoc') {
             continue;
           }
           if (lowerName === 'style') {
@@ -3014,11 +3052,11 @@
             if (canonicalName === 'title' || canonicalName === 'aria-label') {
               if (SENSITIVE_DECOR_TEXT_RE.test(val)) continue;
               val = val.slice(0, 160);
-            } else if (canonicalName === 'transform') {
-              if (!SAFE_DECOR_TRANSFORM_RE.test(val)) continue;
             } else if (canonicalName === 'class') {
-              if (/[<>'"`{};]/.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
+              if (/[<>'"`{};\\]|\/\*/.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
               val = val.slice(0, 256);
+            } else if (isSvg) {
+              if (!isSafeDecorSvgAttrValue(lowerName, val)) continue;
             } else if (UNSAFE_CSS_VALUE_RE.test(val) || /[<>]/.test(val)) {
               continue;
             }
@@ -3031,7 +3069,7 @@
           ? el.className
           : (typeof el.className?.baseVal === 'string' ? el.className.baseVal : '');
         const cleanCls = rawCls.replace(/[\u0000-\u001f\u007f]/g, '').trim();
-        if (cleanCls && !/[<>'"`{};]/.test(cleanCls) && !UNSAFE_CSS_VALUE_RE.test(cleanCls)) {
+        if (cleanCls && !/[<>'"`{};\\]|\/\*/.test(cleanCls) && !UNSAFE_CSS_VALUE_RE.test(cleanCls)) {
           attrs.class = cleanCls.slice(0, 256);
         }
       }
@@ -3039,8 +3077,11 @@
         const styleParts = [];
         for (const prop of ALLOWED_DECOR_STYLE_PROPS) {
           const v = el.style[prop];
-          if (typeof v === 'string' && v.trim() && v.length <= 64 && !UNSAFE_CSS_VALUE_RE.test(v)) {
-            styleParts.push(`${prop}: ${v.trim()}`);
+          if (typeof v === 'string') {
+            const trimmed = v.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+            if (isSafeDecorStylePropValue(prop, trimmed)) {
+              styleParts.push(`${prop}: ${trimmed}`);
+            }
           }
         }
         if (styleParts.length > 0) attrs.style = styleParts.join('; ');
@@ -3135,11 +3176,11 @@
         if (canonicalName === 'title' || canonicalName === 'aria-label') {
           if (SENSITIVE_DECOR_TEXT_RE.test(val)) continue;
           val = val.slice(0, 160);
-        } else if (canonicalName === 'transform') {
-          if (!SAFE_DECOR_TRANSFORM_RE.test(val)) continue;
         } else if (canonicalName === 'class') {
-          if (/[<>'"`{};]/.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
+          if (/[<>'"`{};\\]|\/\*/.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
           val = val.slice(0, 256);
+        } else if (isSvg) {
+          if (!isSafeDecorSvgAttrValue(lowerName, val)) continue;
         } else if (UNSAFE_CSS_VALUE_RE.test(val) || /[<>]/.test(val)) {
           continue;
         }
@@ -5092,6 +5133,27 @@
     let nativeDecorationsEnabled = true;
     const decorationCacheById = new Map();
     const MAX_DECORATION_CACHE = 400;
+    const MAX_TRACKED_DECOR_SESSIONS = Math.max(
+      15,
+      Math.min(
+        150,
+        Number.isFinite(Number(options.maxTrackedDecorSessions))
+          ? Math.trunc(Number(options.maxTrackedDecorSessions))
+          : 120
+      )
+    );
+    const MAX_DECOR_PERSIST_BATCH_ITEMS = 150;
+    const EMPTY_GH_QUERIES_SNAPSHOT = Object.freeze({
+      prQueryPending: false,
+      prStatusByKey: new Map(),
+      ghQueriesSig: ''
+    });
+    let memoGhQueriesRef = null;
+    let memoGhQueriesSnapshot = EMPTY_GH_QUERIES_SNAPSHOT;
+    let memoSummariesRef = null;
+    let memoSummariesByNorm = null;
+    let memoSummariesKeyCount = -1;
+    let lastEligibleDecorIds = new Set();
     const decorationsBackend = typeof options.decorationsBackend === 'function' ? options.decorationsBackend : null;
     const decorPersistDebounceMs = Number.isFinite(Number(options.decorPersistDebounceMs))
       ? Math.max(0, Number(options.decorPersistDebounceMs))
@@ -5414,6 +5476,53 @@
       return out;
     }
 
+    function resetReduxMemoCaches() {
+      memoGhQueriesRef = null;
+      memoGhQueriesSnapshot = EMPTY_GH_QUERIES_SNAPSHOT;
+      memoSummariesRef = null;
+      memoSummariesByNorm = null;
+      memoSummariesKeyCount = -1;
+    }
+
+    function getMemoizedGithubQueriesSnapshot(ghQueries) {
+      if (!ghQueries || typeof ghQueries !== 'object') {
+        return EMPTY_GH_QUERIES_SNAPSHOT;
+      }
+      if (ghQueries === memoGhQueriesRef) {
+        return memoGhQueriesSnapshot;
+      }
+      const ghInfo = extractFulfilledGithubPrStatuses(ghQueries);
+      const ghQueriesSig = buildGhQueriesSig(ghInfo);
+      memoGhQueriesRef = ghQueries;
+      memoGhQueriesSnapshot = {
+        prQueryPending: ghInfo.prQueryPending,
+        prStatusByKey: ghInfo.prStatusByKey,
+        ghQueriesSig
+      };
+      return memoGhQueriesSnapshot;
+    }
+
+    function getMemoizedSummariesByNorm(summaries) {
+      if (!summaries || typeof summaries !== 'object') {
+        return new Map();
+      }
+      const keys = Object.keys(summaries);
+      if (summaries === memoSummariesRef && memoSummariesByNorm && keys.length === memoSummariesKeyCount) {
+        return memoSummariesByNorm;
+      }
+      const map = new Map();
+      for (let i = 0; i < keys.length; i += 1) {
+        const rawId = keys[i];
+        const rec = summaries[rawId];
+        const norm = normalizeSessionIdKey(rawId);
+        if (norm && rec && typeof rec === 'object') map.set(norm, rec);
+      }
+      memoSummariesRef = summaries;
+      memoSummariesByNorm = map;
+      memoSummariesKeyCount = keys.length;
+      return map;
+    }
+
     function readReduxTrackSnapshot(store, opts = {}) {
       if (!store || typeof store.getState !== 'function') return null;
       try {
@@ -5438,9 +5547,7 @@
         const includeDigest = opts.includeDigest !== false;
         const inPlaceDigest = includeDigest ? computeSummariesInPlaceDigest(summaries) : null;
         const ghQueries = st.githubApi?.queries || null;
-        const ghQueriesSig = (ghQueries && typeof ghQueries === 'object')
-          ? buildGhQueriesSig(extractFulfilledGithubPrStatuses(ghQueries))
-          : '';
+        const ghQueriesSig = getMemoizedGithubQueriesSnapshot(ghQueries).ghQueriesSig;
         const authInfo = resolveHostAuthIdentityFromState(st);
         const authSig = `${authInfo.hostUserToken}|${authInfo.hostAuthExplicitEmpty ? 1 : 0}`;
         return { ts, summaries, ws, wss, activeWs, activeWsKey, routePath, activeCid, trackedSig, inPlaceDigest, ghQueries, ghQueriesSig, authSig };
@@ -5458,6 +5565,7 @@
       boundReduxStore = null;
       lastReduxSnap = null;
       lastInPlaceProbeAt = 0;
+      resetReduxMemoCaches();
     }
 
     function scheduleReduxSync() {
@@ -7948,7 +8056,7 @@
     }
 
     function buildReduxSummaryLookup(hostCtx) {
-      const map = new Map();
+      let map = new Map();
       let prQueryPending = false;
       let prStatusByKey = new Map();
       let ghQueriesSig = '';
@@ -7959,23 +8067,179 @@
         if (st && typeof st === 'object') {
           const summaries = st.trajectorySummaries?.summaries;
           if (summaries && typeof summaries === 'object') {
-            for (const [rawId, rec] of Object.entries(summaries)) {
-              const norm = normalizeSessionIdKey(rawId);
-              if (norm && rec && typeof rec === 'object') map.set(norm, rec);
-            }
+            map = getMemoizedSummariesByNorm(summaries);
           }
-          const ghInfo = extractFulfilledGithubPrStatuses(st.githubApi?.queries);
-          prQueryPending = ghInfo.prQueryPending;
-          prStatusByKey = ghInfo.prStatusByKey;
-          ghQueriesSig = (st.githubApi?.queries && typeof st.githubApi.queries === 'object')
-            ? buildGhQueriesSig(ghInfo)
-            : '';
+          const ghSnap = getMemoizedGithubQueriesSnapshot(st.githubApi?.queries);
+          prQueryPending = ghSnap.prQueryPending;
+          prStatusByKey = ghSnap.prStatusByKey;
+          ghQueriesSig = ghSnap.ghQueriesSig;
           const authInfo = resolveHostAuthIdentityFromState(st);
           hostUserToken = authInfo.hostUserToken;
           hostAuthExplicitEmpty = authInfo.hostAuthExplicitEmpty;
         }
       } catch { }
       return { byNorm: map, prQueryPending, prStatusByKey, ghQueriesSig, hostUserToken, hostAuthExplicitEmpty };
+    }
+
+    function setDecorationCacheEntry(norm, entry, protectedIds = null) {
+      if (!norm || !entry) return;
+      if (decorationCacheById.has(norm)) {
+        decorationCacheById.delete(norm);
+        decorationCacheById.set(norm, entry);
+        return;
+      }
+      if (decorationCacheById.size >= MAX_DECORATION_CACHE) {
+        const renderedSet = new Set();
+        for (let i = 0; i < lastRenderedIds.length; i += 1) {
+          const rn = normalizeSessionIdKey(lastRenderedIds[i]);
+          if (rn) renderedSet.add(rn);
+        }
+        let evictKey = undefined;
+        for (const k of decorationCacheById.keys()) {
+          if (renderedSet.has(k)) continue;
+          if (protectedIds && protectedIds.has(k)) continue;
+          evictKey = k;
+          break;
+        }
+        if (evictKey === undefined) {
+          for (const k of decorationCacheById.keys()) {
+            if (!renderedSet.has(k)) {
+              evictKey = k;
+              break;
+            }
+          }
+        }
+        if (evictKey === undefined) {
+          evictKey = decorationCacheById.keys().next().value;
+        }
+        if (evictKey !== undefined) decorationCacheById.delete(evictKey);
+      }
+      decorationCacheById.set(norm, entry);
+    }
+
+    function computeSummaryActivityScoreMs(norm, summaryRec, hostCtx) {
+      const meta = hostCtx?.metaById?.get?.(norm) || null;
+      const lu = parseTimestampMsSafe(
+        summaryRec?.lastUserInputTime
+        ?? summaryRec?.last_user_input_time
+        ?? summaryRec?.lastUserPromptTime
+        ?? summaryRec?.lastUserPromptAt
+        ?? summaryRec?.annotations?.lastUserInputTime
+        ?? summaryRec?.annotations?.last_user_input_time
+        ?? meta?.lastUserPromptMs
+        ?? meta?.lastUserInputTime
+      );
+      const lm = parseTimestampMsSafe(
+        summaryRec?.lastModifiedTime
+        ?? summaryRec?.lastActivityTime
+        ?? summaryRec?.updatedAt
+        ?? summaryRec?.lastActiveAt
+        ?? summaryRec?.annotations?.lastModifiedTime
+        ?? summaryRec?.annotations?.updatedAt
+        ?? meta?.lastActiveMs
+        ?? meta?.lastModifiedTime
+      );
+      const cr = parseTimestampMsSafe(
+        summaryRec?.createdTime
+        ?? summaryRec?.creationTime
+        ?? summaryRec?.createdAt
+        ?? summaryRec?.startTime
+        ?? summaryRec?.annotations?.createdTime
+        ?? summaryRec?.annotations?.createdAt
+        ?? meta?.createdAtMs
+        ?? meta?.createdTime
+      );
+      return Math.max(lu, lm, cr, 0);
+    }
+
+    function buildEligibleDecorWorkset(hostCtx, summaryLookup) {
+      const eligibleIds = new Set();
+      const eligibleOrder = [];
+      const docOptState = getDocOptimisticState(doc);
+      const archivedNorms = new Set();
+      for (const id of docOptState.archived) {
+        const n = normalizeSessionIdKey(id);
+        if (n) archivedNorms.add(n);
+      }
+      for (const id of locallyRemovedIds) {
+        const n = normalizeSessionIdKey(id);
+        if (n) archivedNorms.add(n);
+      }
+      if (Array.isArray(hostCtx?.archivedIds)) {
+        for (const id of hostCtx.archivedIds) {
+          const n = normalizeSessionIdKey(id);
+          if (n) archivedNorms.add(n);
+        }
+      }
+
+      const pushId = (rawId) => {
+        const norm = normalizeSessionIdKey(rawId);
+        if (!norm || archivedNorms.has(norm) || eligibleIds.has(norm)) return false;
+        eligibleIds.add(norm);
+        eligibleOrder.push(norm);
+        return true;
+      };
+
+      for (let i = 0; i < lastRenderedIds.length; i += 1) {
+        pushId(lastRenderedIds[i]);
+      }
+      for (let i = 0; i < frozenOrderIds.length; i += 1) {
+        pushId(frozenOrderIds[i]);
+      }
+
+      const scored = [];
+      if (summaryLookup?.byNorm instanceof Map && summaryLookup.byNorm.size > 0) {
+        for (const [norm, summaryRec] of summaryLookup.byNorm.entries()) {
+          if (!norm || archivedNorms.has(norm) || !summaryRec || typeof summaryRec !== 'object') continue;
+          if (summaryRec.annotations?.archived === true || summaryRec.archived === true || summaryRec.isArchived === true) {
+            continue;
+          }
+          scored.push({
+            norm,
+            score: computeSummaryActivityScoreMs(norm, summaryRec, hostCtx)
+          });
+        }
+      }
+
+      if (scored.length > 1) {
+        scored.sort((a, b) => (b.score - a.score) || a.norm.localeCompare(b.norm));
+      }
+
+      const activeWsKey = normalizeWorkspaceKey(
+        hostCtx?.activeWorkspaceUri
+        || hostCtx?.activeWorkspacePath
+        || hostCtx?.reduxStore?.getState?.()?.workspace?.activeWorkspaceUri
+        || hostCtx?.reduxStore?.getState?.()?.activeWorkspace?.uri
+        || ''
+      );
+      if (activeWsKey && scope === 'current_project') {
+        let projectAdded = 0;
+        const projectCap = Math.min(Math.max(limit * 2, 20), Math.floor(MAX_TRACKED_DECOR_SESSIONS / 2));
+        for (let i = 0; i < scored.length && projectAdded < projectCap && eligibleOrder.length < MAX_TRACKED_DECOR_SESSIONS; i += 1) {
+          const norm = scored[i].norm;
+          if (eligibleIds.has(norm)) continue;
+          const rec = summaryLookup.byNorm.get(norm);
+          const wsList = extractWorkspaceUrisListSafe([
+            rec?.workspaces,
+            rec?.workspaceUris,
+            rec?.workspace_uris,
+            rec?.workspaceUri,
+            rec?.workspacePath,
+            hostCtx?.metaById?.get?.(norm)?.workspaceUri,
+            hostCtx?.metaById?.get?.(norm)?.workspaceUris
+          ]);
+          const matchesWs = wsList.some((u) => normalizeWorkspaceKey(u) === activeWsKey);
+          if (matchesWs && pushId(norm)) {
+            projectAdded += 1;
+          }
+        }
+      }
+
+      for (let i = 0; i < scored.length && eligibleOrder.length < MAX_TRACKED_DECOR_SESSIONS; i += 1) {
+        pushId(scored[i].norm);
+      }
+
+      return { eligibleOrder, eligibleIds };
     }
 
     function extractSessionPrStateFromSummary(summaryRec) {
@@ -8095,10 +8359,18 @@
         return { ok: true, skipped: true };
       }
       const mutationEpochAtSend = decorMutationEpoch;
-      const upserts = Array.from(pendingDecorUpserts.values());
-      const removals = Array.from(pendingDecorRemovals.values());
-      pendingDecorUpserts.clear();
-      pendingDecorRemovals.clear();
+      const upserts = [];
+      for (const [cid, payload] of pendingDecorUpserts.entries()) {
+        if (upserts.length >= MAX_DECOR_PERSIST_BATCH_ITEMS) break;
+        upserts.push(payload);
+        pendingDecorUpserts.delete(cid);
+      }
+      const removals = [];
+      for (const cid of pendingDecorRemovals.values()) {
+        if (removals.length >= MAX_DECOR_PERSIST_BATCH_ITEMS) break;
+        removals.push(cid);
+        pendingDecorRemovals.delete(cid);
+      }
       const acctKey = resolveCurrentAccountScopeKeyValue();
       const hostTok = lastKnownHostUserScopeToken;
       const requeuePendingOnTransientFailure = () => {
@@ -8133,20 +8405,49 @@
           decorPersistRetryCount = 0;
           if (res.scopeKey) activeDecorBackendScopeKey = String(res.scopeKey);
           const skippedSet = new Set(Array.isArray(res.skippedStaleIds) ? res.skippedStaleIds : []);
-          const allUpsertsSkippedStale = skippedSet.size === 0
+          const hasExplicitAcceptedIds = Array.isArray(res.acceptedIds);
+          const acceptedIdSet = hasExplicitAcceptedIds ? new Set(res.acceptedIds) : null;
+          const hasExplicitAcceptedCount = !hasExplicitAcceptedIds && Number.isFinite(Number(res.acceptedCount));
+          let remainingAcceptedQuota = hasExplicitAcceptedCount
+            ? Math.max(0, Math.trunc(Number(res.acceptedCount)))
+            : Infinity;
+          const allUpsertsSkippedStale = !hasExplicitAcceptedIds
+            && !hasExplicitAcceptedCount
+            && skippedSet.size === 0
             && Number(res.skippedStaleCount) > 0
             && Number(res.upsertedCount || 0) === 0
             && res.written !== true;
+          const truncatedRetryList = [];
           for (let i = 0; i < upserts.length; i += 1) {
             const u = upserts[i];
             if (skippedSet.has(u.cascadeId) || allUpsertsSkippedStale) continue;
+            if (acceptedIdSet) {
+              if (!acceptedIdSet.has(u.cascadeId)) {
+                if (Number(res.truncatedCount) > 0) truncatedRetryList.push(u);
+                continue;
+              }
+            } else if (remainingAcceptedQuota <= 0) {
+              if (Number(res.truncatedCount) > 0) truncatedRetryList.push(u);
+              continue;
+            } else if (hasExplicitAcceptedCount) {
+              remainingAcceptedQuota -= 1;
+            }
             const liveEntry = decorationCacheById.get(u.cascadeId);
             if (liveEntry && !liveEntry.hydrated) {
               persistedDecorSigById.set(u.cascadeId, `${liveEntry.sig}|${u.workspaceHash || ''}|${u.prFingerprint || ''}|${u.reviewState || ''}`);
             }
           }
+          for (let i = 0; i < truncatedRetryList.length; i += 1) {
+            const u = truncatedRetryList[i];
+            if (u && u.cascadeId && !pendingDecorUpserts.has(u.cascadeId) && !pendingDecorRemovals.has(u.cascadeId)) {
+              pendingDecorUpserts.set(u.cascadeId, u);
+            }
+          }
           for (let i = 0; i < removals.length; i += 1) {
             persistedDecorSigById.delete(removals[i]);
+          }
+          if (started && (pendingDecorUpserts.size > 0 || pendingDecorRemovals.size > 0)) {
+            scheduleDecorationPersist();
           }
         } else if (!res || (res.ok === false && res.code !== 'ACCOUNT_SCOPE_MISMATCH' && res.error !== 'ACCOUNT_SCOPE_MISMATCH')) {
           requeuePendingOnTransientFailure();
@@ -8233,11 +8534,7 @@
           if (existing && existing.hydrated !== true) {
             continue;
           }
-          if (decorationCacheById.size >= MAX_DECORATION_CACHE && !decorationCacheById.has(norm)) {
-            const oldestKey = decorationCacheById.keys().next().value;
-            if (oldestKey !== undefined) decorationCacheById.delete(oldestKey);
-          }
-          decorationCacheById.set(norm, {
+          setDecorationCacheEntry(norm, {
             spec: sanitized.spec,
             sig: sanitized.sig,
             hydrated: true,
@@ -8247,7 +8544,7 @@
             workspaceHash: wsHash,
             prFingerprint: prFp,
             firstMissingNativeAt: 0
-          });
+          }, lastEligibleDecorIds);
           hydratedCount += 1;
           cacheMutated = true;
         }
@@ -8255,6 +8552,7 @@
           let queuedLive = false;
           for (const [cid, entry] of decorationCacheById.entries()) {
             if (!entry || entry.hydrated === true || locallyRemovedIds.has(cid)) continue;
+            if (lastEligibleDecorIds.size > 0 && !lastEligibleDecorIds.has(cid)) continue;
             if (decorClearedAt > 0 && Number(entry.observedAt || 0) <= decorClearedAt) continue;
             const fullSig = `${entry.sig}|${entry.workspaceHash || ''}|${entry.prFingerprint || ''}|${entry.reviewState || ''}`;
             if (persistedDecorSigById.get(cid) === fullSig) continue;
@@ -8353,7 +8651,7 @@
               ? AGSidebarStatus.extractHostSidebarContext(doc)?.reduxStore?.getState?.()
               : null);
           clearedGhQueriesSig = (stNow?.githubApi?.queries && typeof stNow.githubApi.queries === 'object')
-            ? buildGhQueriesSig(extractFulfilledGithubPrStatuses(stNow.githubApi.queries))
+            ? getMemoizedGithubQueriesSnapshot(stNow.githubApi.queries).ghQueriesSig
             : (lastReduxSnap?.ghQueriesSig || '');
         } catch {
           clearedGhQueriesSig = lastReduxSnap?.ghQueriesSig || '';
@@ -8443,6 +8741,9 @@
       }
 
       const nowMs = Date.now();
+      let needSchedulePersist = false;
+      const { eligibleOrder, eligibleIds } = buildEligibleDecorWorkset(hostCtx, summaryLookup);
+      lastEligibleDecorIds = eligibleIds;
       const nativeRows = Array.from(doc.querySelectorAll(NATIVE_ROW_SELECTOR) || []);
       const seenNativeIds = new Set();
       const seenWithDecor = new Set();
@@ -8456,6 +8757,15 @@
         const norm = normalizeSessionIdKey(cid);
         if (!norm) continue;
         seenNativeIds.add(norm);
+        if (
+          eligibleIds.size < MAX_TRACKED_DECOR_SESSIONS
+          && !eligibleIds.has(norm)
+          && !locallyRemovedIds.has(norm)
+          && !summaryLookup.byNorm.has(norm)
+        ) {
+          eligibleIds.add(norm);
+          eligibleOrder.push(norm);
+        }
         const stackEl = row.querySelector?.(STATUS_ICON_STACK_SELECTOR) || null;
         if (stackEl) {
           const sanitized = sanitizeDecorationStack(stackEl);
@@ -8466,11 +8776,7 @@
             const livePrHit = resolveFulfilledPrReviewStateForSession(prState, summaryLookup.prStatusByKey);
             const liveReviewState = livePrHit.reviewState
               || normalizePrReviewState(sanitized.spec.attrs?.['data-state'] || sanitized.spec.attrs?.['data-status'] || '', null);
-            if (decorationCacheById.size >= MAX_DECORATION_CACHE && !decorationCacheById.has(norm)) {
-              const oldestKey = decorationCacheById.keys().next().value;
-              if (oldestKey !== undefined) decorationCacheById.delete(oldestKey);
-            }
-            decorationCacheById.set(norm, {
+            setDecorationCacheEntry(norm, {
               spec: sanitized.spec,
               sig: sanitized.sig,
               hydrated: false,
@@ -8480,10 +8786,10 @@
               workspaceHash: wsHash,
               prFingerprint: prState.fingerprint,
               firstMissingNativeAt: 0
-            });
+            }, eligibleIds);
             seenWithDecor.add(norm);
             const fullPersistSig = `${sanitized.sig}|${wsHash}|${prState.fingerprint}|${liveReviewState}`;
-            if (decorationsBackend && persistedDecorSigById.get(norm) !== fullPersistSig) {
+            if (decorationsBackend && eligibleIds.has(norm) && persistedDecorSigById.get(norm) !== fullPersistSig) {
               pendingDecorRemovals.delete(norm);
               pendingDecorUpserts.set(norm, {
                 cascadeId: norm,
@@ -8493,7 +8799,7 @@
                 ...(liveReviewState ? { reviewState: liveReviewState } : {}),
                 observedAt: nowMs
               });
-              scheduleDecorationPersist();
+              needSchedulePersist = true;
             }
           }
         }
@@ -8512,13 +8818,16 @@
           const existing = decorationCacheById.get(norm);
           const summaryRec = summaryLookup.byNorm.get(norm) || null;
           const prState = extractSessionPrStateFromSummary(summaryRec);
-          if (existing && existing.hydrated === true) {
+          const hasActivePrLink = !(prState.known && prState.empty)
+            && Boolean(existing && (existing.prFingerprint || (prState.known && !prState.empty)));
+          const useGraceWindow = Boolean(existing && (existing.hydrated === true || hasActivePrLink));
+          if (useGraceWindow) {
             if (prState.known && prState.empty) {
               decorationCacheById.delete(norm);
               if (decorationsBackend) {
                 pendingDecorUpserts.delete(norm);
                 pendingDecorRemovals.add(norm);
-                scheduleDecorationPersist();
+                needSchedulePersist = true;
               }
               continue;
             }
@@ -8542,17 +8851,8 @@
             if (decorationsBackend) {
               pendingDecorUpserts.delete(norm);
               pendingDecorRemovals.add(norm);
-              scheduleDecorationPersist();
+              needSchedulePersist = true;
             }
-            continue;
-          }
-          if (
-            existing
-            && existing.prFingerprint
-            && summaryLookup.prQueryPending
-            && !(prState.known && prState.empty)
-          ) {
-            scheduleHydratedReconcileTimer(hydratedDecorGraceMs);
             continue;
           }
           decorationCacheById.delete(norm);
@@ -8567,7 +8867,7 @@
             pendingDecorUpserts.delete(removedLiveIds[i]);
             pendingDecorRemovals.add(removedLiveIds[i]);
           }
-          scheduleDecorationPersist();
+          needSchedulePersist = true;
         }
         if (
           !triggeredGlobalHide
@@ -8575,8 +8875,11 @@
           && summaryLookup.prStatusByKey
           && summaryLookup.prStatusByKey.size > 0
         ) {
-          for (const [norm, summaryRec] of summaryLookup.byNorm.entries()) {
+          for (let i = 0; i < eligibleOrder.length; i += 1) {
+            const norm = eligibleOrder[i];
             if (!norm || seenNativeIds.has(norm) || locallyRemovedIds.has(norm)) continue;
+            const summaryRec = summaryLookup.byNorm.get(norm);
+            if (!summaryRec) continue;
             const prState = extractSessionPrStateFromSummary(summaryRec);
             if (!prState.known || prState.empty) continue;
             const prHit = resolveFulfilledPrReviewStateForSession(prState, summaryLookup.prStatusByKey);
@@ -8601,11 +8904,7 @@
                 continue;
               }
             }
-            if (decorationCacheById.size >= MAX_DECORATION_CACHE && !decorationCacheById.has(norm)) {
-              const oldestKey = decorationCacheById.keys().next().value;
-              if (oldestKey !== undefined) decorationCacheById.delete(oldestKey);
-            }
-            decorationCacheById.set(norm, {
+            setDecorationCacheEntry(norm, {
               spec: synth.spec,
               sig: synth.sig,
               hydrated: false,
@@ -8615,9 +8914,9 @@
               workspaceHash: wsHash,
               prFingerprint: prState.fingerprint,
               firstMissingNativeAt: 0
-            });
+            }, eligibleIds);
             const fullPersistSig = `${synth.sig}|${wsHash}|${prState.fingerprint}|${reviewState}`;
-            if (decorationsBackend && persistedDecorSigById.get(norm) !== fullPersistSig) {
+            if (decorationsBackend && eligibleIds.has(norm) && persistedDecorSigById.get(norm) !== fullPersistSig) {
               pendingDecorRemovals.delete(norm);
               pendingDecorUpserts.set(norm, {
                 cascadeId: norm,
@@ -8627,10 +8926,13 @@
                 reviewState,
                 observedAt: nowMs
               });
-              scheduleDecorationPersist();
+              needSchedulePersist = true;
             }
           }
         }
+      }
+      if (needSchedulePersist) {
+        scheduleDecorationPersist();
       }
     }
 
@@ -11007,6 +11309,8 @@
       pendingDecorRemovals.clear();
       persistedDecorSigById.clear();
       decorationCacheById.clear();
+      lastEligibleDecorIds = new Set();
+      resetReduxMemoCaches();
       disconnectAllDecorSubmenuObservers();
       pendingHiddenSync = false;
       observerSuspended = false;
@@ -11163,6 +11467,7 @@
     RECENT_ROW_ATTR,
     LIMIT_PRESETS,
     STATUS_PRIORITY_WEIGHT,
+    FORBIDDEN_SESSION_ID_KEYS,
     clampRecentLimit,
     normalizeRecentSortBy,
     normalizeRecentScope,

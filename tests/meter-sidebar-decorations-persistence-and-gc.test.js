@@ -120,7 +120,6 @@ function createMiniDom() {
     set innerHTML(v) {
       this.children = [];
       this._innerHTML = String(v ?? '');
-      // Minimal span child support for button labels built via innerHTML = `${svg}<span></span>`
       if (this._innerHTML.includes('<span></span>')) {
         const sp = this.ownerDocument.createElement('span');
         this.appendChild(sp);
@@ -409,7 +408,6 @@ function buildSidebarHostDom({ doc, summaries, mountedRows = [], githubQueries =
   };
 
   const virtualInner = doc.createElement('div');
-  // Pinned header wrapped inside data-index="0"
   const pinnedWrap = doc.createElement('div');
   pinnedWrap.setAttribute('data-index', '0');
   pinnedWrap._rect = pinnedRect?.wrap || { top: 40, left: 0, width: 260, height: 36, bottom: 76, right: 260 };
@@ -503,7 +501,6 @@ test('1. Core fix: PR badges persist to disk and render immediately after simula
     backendAccountScopeKey: 'acct_alice'
   });
 
-  // Session 1: native rows are mounted with PR icons -> captured & persisted to disk
   const dom1 = createMiniDom();
   buildSidebarHostDom({
     doc: dom1.doc,
@@ -528,12 +525,10 @@ test('1. Core fix: PR badges persist to disk and render immediately after simula
   const diskPath = path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME);
   assert.equal(fs.existsSync(diskPath), true, 'sidebar_decorations_v1.json must be written to disk');
   const rawDiskText = fs.readFileSync(diskPath, 'utf8');
-  // Security check: no raw workspace path, no raw PR URL, no raw email/account string leaked in clear text
   assert.equal(rawDiskText.includes('antigravity-context-viewer'), false, 'Disk file must not leak raw workspace paths or PR repo URLs');
   assert.equal(rawDiskText.includes('acct_alice'), false, 'Disk file must hash scopeKey rather than store raw account token');
   ctrl1.dispose();
 
-  // Session 2: simulated Antigravity restart — native rows for cidA & cidB are virtualized off-screen (mountedRows = [])
   const dom2 = createMiniDom();
   buildSidebarHostDom({
     doc: dom2.doc,
@@ -576,7 +571,6 @@ test('2. Cold-start grace period: newly mounted native rows awaiting githubApi n
     backendAccountScopeKey: 'acct_grace'
   });
 
-  // Pre-seed persisted PR badges for 3 sessions
   backend({
     action: 'upsertBatch',
     accountScopeKey: 'acct_grace',
@@ -593,7 +587,6 @@ test('2. Cold-start grace period: newly mounted native rows awaiting githubApi n
     [cidOffscreen]: { summary: 'Off', lastUserInputTime: now - 3000, codeReviewIds: ['https://github.com/org/repo/pull/3'] }
   };
 
-  // On restart, cidA & cidB native rows mount immediately WITHOUT status-icon-stack yet (githubApi still loading); cidOffscreen is NOT mounted
   const dom = createMiniDom();
   const host = buildSidebarHostDom({
     doc: dom.doc,
@@ -619,15 +612,13 @@ test('2. Cold-start grace period: newly mounted native rows awaiting githubApi n
   await ctrl.hydrateDecorationsNow();
   ctrl.syncAll();
 
-  // Even after sync with 2 mounted native rows lacking stackEl while githubApi is pending, ALL 3 hydrated PR badges stay intact!
   const sec = ctrl.getSectionEl();
   assert.ok(sec.querySelector(`[data-cascade-id="${cidA}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'cidA must survive while githubApi pending');
   assert.ok(sec.querySelector(`[data-cascade-id="${cidB}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'cidB must survive while githubApi pending');
   assert.ok(sec.querySelector(`[data-cascade-id="${cidOffscreen}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'offscreen cid must NEVER be wiped');
 
-  // Once githubApi settles (no longer pending) and grace period elapses without icon on cidA/cidB, ONLY mounted empty rows reconcile away; cidOffscreen MUST stay!
   host.storeState.githubApi.queries = { 'getGitHubPrStatuses(1)': { status: 'fulfilled' } };
-  ctrl.syncAll(); // starts grace clock
+  ctrl.syncAll();
   assert.ok(sec.querySelector(`[data-cascade-id="${cidA}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'cidA stays during grace window');
 
   await new Promise((r) => setTimeout(r, 65));
@@ -645,7 +636,6 @@ test('3. Data Security: XSS/prototype/CSS/transform sanitization, sensitive text
   const stateDir = path.join(tmpDir, 'state');
   fs.mkdirSync(stateDir, { recursive: true });
 
-  // 3a. Adversarial XSS & prototype pollution payload
   const maliciousSpec = {
     attrs: {
       title: 'ghp_1234567890abcdef1234567890abcdef',
@@ -690,25 +680,21 @@ test('3. Data Security: XSS/prototype/CSS/transform sanitization, sensitive text
   assert.equal(cleanBack.spec.children[0].children[0].attrs.transform, 'translate(1, 2) rotate(45)', 'Safe SVG transform preserved');
   assert.equal(cleanBack.spec.children[0].children[0].attrs.style, 'stroke: #22c55e');
 
-  // Frontend second-layer zero-trust sanitizer check
   const cleanFront = AGSidebarRecent.sanitizeHydratedDecorationSpec(maliciousSpec);
   assert.ok(cleanFront);
   assert.equal(cleanFront.spec.children.length, 1);
   assert.equal(cleanFront.spec.attrs.title, undefined);
 
-  // 3b. Pseudo IDs and path traversal IDs rejected
   for (const badId of ['default', '_new', 'new', 'home', 'pane-1', 'main_pane', '../etc/passwd', 'a+b', '__proto__', 'a/b']) {
     assert.equal(decorMod.normalizeDecorationCascadeId(badId), '', `Invalid cascadeId must be rejected: ${badId}`);
   }
 
-  // 3c. Oversized file DoS rejection (>2 MiB)
   const bigFile = path.join(tmpDir, 'oversized.json');
   fs.writeFileSync(bigFile, ' '.repeat(decorMod.MAX_DECORATIONS_FILE_BYTES + 128), 'utf8');
   const bigRead = decorMod.readSidebarDecorationsStoreSync({ filePath: bigFile });
   assert.equal(bigRead.readOk, false);
   assert.equal(bigRead.readCode, 'FILE_TOO_LARGE');
 
-  // 3d. Corrupt JSON protection (never silently overwrite unquarantined corrupt store)
   const corruptFile = path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME);
   fs.writeFileSync(corruptFile, '{not valid json', 'utf8');
   const corruptRead = decorMod.readSidebarDecorationsStoreSync({ filePath: corruptFile, cache: false });
@@ -721,7 +707,6 @@ test('3. Data Security: XSS/prototype/CSS/transform sanitization, sensitive text
   assert.equal(writeProtected.ok, false);
   assert.equal(writeProtected.error, 'DECORATIONS_STORE_CORRUPTED_UNQUARANTINED');
 
-  // 3e. Symlink guard via mock fs
   const fakeFs = {
     lstatSync: (p) => {
       if (String(p).endsWith(decorMod.SIDEBAR_DECORATIONS_FILENAME)) {
@@ -734,7 +719,6 @@ test('3. Data Security: XSS/prototype/CSS/transform sanitization, sensitive text
   assert.equal(symRes.symlinkBlocked, true);
   assert.equal(symRes.readCode, 'SYMLINK_PATH_BLOCKED');
 
-  // 3f. Untrusted request keys stripped & client response path redaction
   const stripped = decorMod.stripUntrustedDecorationRequestFields({
     action: 'load',
     accountScopeKey: 'acct_a',
@@ -768,7 +752,6 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
   const cid = '66666666-6666-4666-8666-666666666666';
   const now = Date.now();
 
-  // 4a. Account A vs Account B & Profile 1 vs Profile 2 strict bucket isolation
   const resUpA = decorMod.dispatchSidebarDecorationsAction(
     { action: 'upsertBatch', accountScopeKey: 'acct_a', entries: [{ cascadeId: cid, spec: makeSamplePrSpec('Alice PR'), observedAt: now }] },
     { stateDir, profileKey: 'profile_1', backendAccountScopeKey: 'acct_a' }
@@ -790,7 +773,6 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
   assert.equal(loadProfile2.ok, true);
   assert.equal(loadProfile2.count, 0, 'Profile 2 must NEVER see Profile 1 PR badges');
 
-  // 4b. Mismatched frontend vs backend account rejected; switchInProgress skips writes
   const mismatch = decorMod.dispatchSidebarDecorationsAction(
     { action: 'upsertBatch', accountScopeKey: 'acct_a', entries: [{ cascadeId: cid, spec: makeSamplePrSpec('Spoof'), observedAt: now + 10 }] },
     { stateDir, profileKey: 'profile_1', backendAccountScopeKey: 'acct_b' }
@@ -806,7 +788,6 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
   assert.equal(switching.written, false);
   assert.equal(switching.skippedSwitchInProgress, true);
 
-  // 4c. ClearAll watermark blocks stale pre-clear resurrection
   const clearTs = now + 500;
   const cleared = decorMod.dispatchSidebarDecorationsAction(
     { action: 'clearAll', removeFileWhenEmpty: true },
@@ -828,7 +809,6 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
   assert.equal(freshAfterClear.ok, true);
   assert.equal(freshAfterClear.written, true);
 
-  // 4d. Frontend anti-cross-contamination: workspaceHash mismatch, codeReviewIds empty, prFingerprint changed, and account switch clearing + stale async epoch drop
   const wsAHash = AGSidebarRecent.computeStableFingerprintHex('d:/repo-a', 'w1_');
   const pr1Fp = AGSidebarRecent.computeStableFingerprintHex('https://github.com/org/repo/pull/1', 'p1_');
 
@@ -845,7 +825,6 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
     });
   };
 
-  // Seed cid with wsAHash & pr1Fp under acct_a
   decorMod.dispatchSidebarDecorationsAction(
     {
       action: 'upsertBatch',
@@ -862,7 +841,7 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
       [cid]: {
         summary: 'Session 6',
         lastUserInputTime: now,
-        workspaceUri: 'file:///d:/repo-b', // Mismatched workspace!
+        workspaceUri: 'file:///d:/repo-b',
         codeReviewIds: ['https://github.com/org/repo/pull/1']
       }
     },
@@ -881,25 +860,20 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
   await ctrl.hydrateDecorationsNow();
   ctrl.syncAll();
 
-  // Workspace mismatch blocks rendering
   assert.equal(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Mismatched workspaceHash must block hydrated PR badge');
 
-  // Matching workspace + matching codeReviewIds renders badge
   host.storeState.trajectorySummaries.summaries[cid].workspaceUri = 'file:///d:/repo-a';
   ctrl.refresh();
   assert.ok(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'Matching workspace + PR fingerprint renders badge');
 
-  // PR list changed (different PR URL) blocks stale hydrated badge
   host.storeState.trajectorySummaries.summaries[cid].codeReviewIds = ['https://github.com/org/repo/pull/999'];
   ctrl.refresh();
   assert.equal(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Changed codeReviewIds must block stale PR badge');
 
-  // Empty codeReviewIds [] blocks stale hydrated badge
   host.storeState.trajectorySummaries.summaries[cid].codeReviewIds = [];
   ctrl.refresh();
   assert.equal(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Empty codeReviewIds must block stale PR badge');
 
-  // Restore matching PR, switch account -> immediately clears badges, and stale slow load response from previous account is dropped by epoch!
   host.storeState.trajectorySummaries.summaries[cid].codeReviewIds = ['https://github.com/org/repo/pull/1'];
   ctrl.refresh();
   assert.ok(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"] svg`));
@@ -912,7 +886,6 @@ test('4. Anti-Cross-Contamination: account isolation, profile isolation, workspa
   ctrl.syncAll();
   assert.equal(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Switching to Account B must immediately clear Account A PR badge');
 
-  // Resolve slow load from acct_slow_a AFTER switching to acct_b -> must be discarded!
   if (resolveSlowLoadA) {
     resolveSlowLoadA({
       ok: true,
@@ -953,7 +926,6 @@ test('5. Storage Analysis & Reclamation Management + Vault Undo + Batch Delete I
 
   const scanner = storageStatsMod.createSessionStorageScanner({ appDataDir, stateDir });
 
-  // 5a. scanAllSessionsStorage & scanSessionStorage report sidebarDecorations metrics + orphan counts + sanitized client output
   const allRes = await scanner.scanAllSessionsStorage({ includeVault: true });
   assert.equal(allRes.ok, true);
   assert.ok(allRes.pluginStorage.sidebarDecorations, 'pluginStorage.sidebarDecorations must be populated');
@@ -975,12 +947,10 @@ test('5. Storage Analysis & Reclamation Management + Vault Undo + Batch Delete I
   const safeClient = storageStatsMod.sanitizeStorageResponseForClient(allRes);
   assert.equal(safeClient.pluginStorage.sidebarDecorations.filePath, undefined, 'Client response must strip decorations filePath');
 
-  // 5b. Unconfirmed reclaim rejected
   const unconfirmed = await scanner.dispatchStorageCleanupAction({ action: 'reclaimSidebarDecorations', mode: 'orphans' });
   assert.equal(unconfirmed.ok, false);
   assert.equal(unconfirmed.errorCode, 'CONFIRMATION_REQUIRED');
 
-  // 5c. Orphan reclaim with vault backup + listTransactions + SHA-256 verified restore
   const pruneRes = await scanner.dispatchStorageCleanupAction({
     action: 'reclaimSidebarDecorations',
     mode: 'orphans',
@@ -997,14 +967,12 @@ test('5. Storage Analysis & Reclamation Management + Vault Undo + Batch Delete I
   const txs = await scanner.listReclaimTransactions();
   assert.ok(txs.some((tx) => tx.txId === pruneRes.txId && tx.hasDecorationBackup === true && tx.decorationMode === 'orphans'));
 
-  // Undo restores orphan entry cleanly
   const restorePrune = await scanner.restoreReclaimedStorage(pruneRes.txId);
   assert.equal(restorePrune.ok, true);
   assert.equal(restorePrune.sidebarDecorationsChanged, true);
   assert.equal(restorePrune.restoredDecorationCount, 2);
   assert.equal(restorePrune.pluginStorage.sidebarDecorations.totalCount, 2);
 
-  // 5d. Clear all mode removes disk file completely & undo restores it
   const clearAllRes = await scanner.dispatchStorageCleanupAction({
     action: 'reclaimSidebarDecorations',
     mode: 'all',
@@ -1020,7 +988,6 @@ test('5. Storage Analysis & Reclamation Management + Vault Undo + Batch Delete I
   assert.equal(restoreAll.restoredDecorationCount, 2);
   assert.equal(fs.existsSync(path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME)), true);
 
-  // 5e. Unreliable active session discovery blocks orphan cleanup (zero-active circuit breaker)
   const brokenAppDir = path.join(tmpDir, 'empty-app');
   fs.mkdirSync(path.join(brokenAppDir, 'brain'), { recursive: true });
   const brokenScanner = storageStatsMod.createSessionStorageScanner({ appDataDir: brokenAppDir, stateDir });
@@ -1028,7 +995,6 @@ test('5. Storage Analysis & Reclamation Management + Vault Undo + Batch Delete I
   assert.equal(blockedOrphan.ok, false);
   assert.equal(blockedOrphan.errorCode, 'ACTIVE_SESSIONS_DISCOVERY_FAILED');
 
-  // 5f. Batch session delete removes session's decorations and undo restores them
   const confirmToken = batchMod.issueBatchConfirmToken({ action: 'delete', sessionIds: [activeCid] });
   const batchDel = batchMod.batchDeleteSessionsWithBackup(
     { sessionIds: [activeCid], confirmed: true, confirmToken },
@@ -1118,7 +1084,6 @@ test('6. Storage Cleanup Center UI bar & live event sync with sidebar-recent con
   assert.ok(decorSummary.textContent.includes('1 orphans'), `Expected orphan count in summary, got: ${decorSummary.textContent}`);
   assert.equal(pruneBtn.disabled, false);
 
-  // Two-step danger confirmation for Clear All
   clearAllBtn.click();
   assert.equal(clearAllBtn.getAttribute('data-armed'), 'true', 'First click must arm confirmation');
   clearAllBtn.click();
@@ -1127,7 +1092,6 @@ test('6. Storage Cleanup Center UI bar & live event sync with sidebar-recent con
 
   assert.equal(recentCtrl.getSectionEl().querySelector(`[data-cascade-id="${activeCid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Clear All from Storage Cleanup Center must immediately clear sidebar-recent badges via event');
 
-  // Click Undo Restore button -> restores cache and re-hydrates sidebar-recent PR badge!
   const undoBtn = dom.doc.getElementById('ag-scc-undo-restore-btn');
   assert.ok(undoBtn, 'Undo button must appear after vault-backed clear');
   undoBtn.click();
@@ -1148,7 +1112,6 @@ test('7. Sticky pinned header clipping fix: scrollBackToRecent reserves full sti
     doc: dom.doc,
     summaries: { [cid]: { summary: 'Clip Check', lastUserInputTime: now } },
     mountedRows: [],
-    // Pinned header sits 10px below scrollRect.top (top=50 vs scrollRect.top=40), wrapped in 38px sticky box (bottom=80)
     pinnedRect: {
       wrap: { top: 42, left: 0, width: 260, height: 38, bottom: 80, right: 260 },
       header: { top: 50, left: 0, width: 260, height: 28, bottom: 78, right: 260 }
@@ -1167,8 +1130,6 @@ test('7. Sticky pinned header clipping fix: scrollBackToRecent reserves full sti
   sec._rect = { top: 10, left: 0, width: 260, height: 120, bottom: 130, right: 260 };
 
   ctrl.scrollBackToRecent();
-  // Expected: scrollTop(200) + (secRect.top(10) - scrollRect.top(40)) - pinnedOff(40) - 4 = 126
-  // Previously pinnedOff returned 0 because 50 > 40 + 6, leaving scrollTop at 166 and clipping the 32px header underneath 已固定!
   assert.ok(sidebarList.scrollTop <= 130, `scrollBackToRecent must subtract full sticky pinned header offset (got scrollTop=${sidebarList.scrollTop})`);
   ctrl.dispose();
 });
@@ -1178,7 +1139,6 @@ test('8. Full-stack route & manifest wiring: live-host HTTP /sidebar-decorations
   const stateDir = path.join(tmpDir, 'live-state');
   fs.mkdirSync(stateDir, { recursive: true });
 
-  // Static contract checks
   const mainSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
   const preloadSrc = fs.readFileSync(path.join(ROOT, 'lib', 'modular-installer.js'), 'utf8');
   const liveSrc = fs.readFileSync(path.join(ROOT, 'lib', 'live-host.js'), 'utf8');
@@ -1186,13 +1146,11 @@ test('8. Full-stack route & manifest wiring: live-host HTTP /sidebar-decorations
   assert.ok(preloadSrc.includes('sidebarDecorationsAction'));
   assert.ok(liveSrc.includes("'/sidebar-decorations-action'"));
 
-  // Sidecar allowlist check (must be allowed and NOT cached as read-only)
   const sidecarUrl = pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href;
   const sidecarMod = await import(sidecarUrl);
   assert.equal(sidecarMod.ALLOWED_SIDECAR_INVOKE_ROUTES.has('/sidebar-decorations-action'), true);
   assert.equal(sidecarMod.SIDECAR_READ_ONLY_INVOKE_ROUTES.has('/sidebar-decorations-action'), false);
 
-  // Live-host HTTP end-to-end roundtrip in AG_METER_TEST_MODE
   const prevTestMode = process.env.AG_METER_TEST_MODE;
   process.env.AG_METER_TEST_MODE = '1';
   t.after(() => {
@@ -1256,7 +1214,6 @@ test('9. Bounds & lifecycle: per-scope LRU eviction (300), TTL expiration (30d),
   fs.mkdirSync(stateDir, { recursive: true });
   const now = 1_770_000_000_000;
 
-  // Batch 1 (180) + Batch 2 (130) = 310 entries in one scope -> must evict 10 oldest
   const batch1 = [];
   for (let i = 0; i < 180; i += 1) {
     batch1.push({ cascadeId: `sess-lru-${String(i).padStart(4, '0')}`, spec: makeSamplePrSpec(`PR ${i}`), observedAt: now + i, updatedAt: now + i });
@@ -1286,7 +1243,6 @@ test('9. Bounds & lifecycle: per-scope LRU eviction (300), TTL expiration (30d),
   assert.equal(loaded.entries['sess-lru-0000'], undefined, 'Oldest entry must be evicted');
   assert.ok(loaded.entries['sess-lru-0309'], 'Newest entry must be retained');
 
-  // Identical re-upsert is a zero-write no-op
   const noop = decorMod.dispatchSidebarDecorationsAction(
     { action: 'upsertBatch', accountScopeKey: 'acct_lru', entries: [{ cascadeId: 'sess-lru-0309', spec: makeSamplePrSpec('PR 309'), observedAt: now + 800 }] },
     { stateDir, profileKey: 'p_lru', backendAccountScopeKey: 'acct_lru', nowMs: now + 800 }
@@ -1294,7 +1250,6 @@ test('9. Bounds & lifecycle: per-scope LRU eviction (300), TTL expiration (30d),
   assert.equal(noop.ok, true);
   assert.equal(noop.written, false, 'Identical spec/fingerprints must skip redundant disk writes');
 
-  // Entries older than DECORATION_TTL_MS expire automatically on load
   const afterTtl = decorMod.dispatchSidebarDecorationsAction(
     { action: 'load', accountScopeKey: 'acct_lru' },
     { stateDir, profileKey: 'p_lru', backendAccountScopeKey: 'acct_lru', nowMs: now + decorMod.DECORATION_TTL_MS + 10000 }
@@ -1324,7 +1279,6 @@ test('10. Vault restore path-mismatch guard blocks restoring backup outside acti
   assert.equal(cleared.ok, true);
   assert.ok(cleared.txId);
 
-  // Attempting to restore stateDirA's backup through scannerB pointing at stateDirB must be blocked
   const scannerB = storageStatsMod.createSessionStorageScanner({ appDataDir: appDir, stateDir: stateDirB, vaultDir });
   const blocked = await scannerB.restoreReclaimedStorage(cleared.txId);
   assert.equal(blocked.ok, false);
@@ -1375,7 +1329,6 @@ test('11. Native Decorations toggle OFF hides hydrated PR badges WITHOUT erasing
   ctrl.refresh();
   assert.equal(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Toggle OFF hides badges');
 
-  // Persisted file MUST still have the entry intact
   const diskCheck = decorMod.inspectSidebarDecorationsStorage({ stateDir });
   assert.equal(diskCheck.totalCount, 1, 'Toggling native Decorations OFF must not wipe persisted disk cache');
 
@@ -1465,13 +1418,11 @@ test('13. Batch delete/undo DOM event (ag-sidebar-batch-mutated) purges memory d
   ctrl.syncAll();
   assert.ok(ctrl.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"] svg`));
 
-  // Simulate batch delete event -> session row & in-memory cache purged
   dom.win.dispatchEvent(new dom.win.CustomEvent('ag-sidebar-batch-mutated', {
     detail: { action: 'delete', sessionIds: [cid] }
   }));
   assert.equal(ctrl.getState().decorationCacheSize, 0, 'Batch delete event must clear deleted session from memory decoration cache');
 
-  // Simulate batch undo event -> re-hydrates restored session PR badge from backend!
   dom.win.dispatchEvent(new dom.win.CustomEvent('ag-sidebar-batch-mutated', {
     detail: { action: 'undo', restoredIds: [cid] }
   }));
@@ -1488,14 +1439,12 @@ test('14. Security: client transport blocks cross-scope admin/restore actions an
   const victimCid = '14141414-1414-4141-8141-141414141414';
   const victimScopeKey = decorMod.deriveDecorationScopeKey({ profileKey: 'gate-profile', accountScopeKey: 'acct_victim' });
 
-  // Seed victim account decoration via internal backend call
   const seeded = decorMod.dispatchSidebarDecorationsAction(
     { action: 'upsertBatch', accountScopeKey: 'acct_victim', entries: [{ cascadeId: victimCid, spec: makeSamplePrSpec('Victim PR'), observedAt: Date.now() }] },
     { stateDir, profileKey: 'gate-profile', backendAccountScopeKey: 'acct_victim' }
   );
   assert.equal(seeded.ok, true);
 
-  // Client requests via live-host HTTP MUST reject cross-scope admin/restore actions even if attacker sends clientRequest: false
   const prevTestMode = process.env.AG_METER_TEST_MODE;
   process.env.AG_METER_TEST_MODE = '1';
   t.after(() => {
@@ -1541,7 +1490,6 @@ test('14. Security: client transport blocks cross-scope admin/restore actions an
     assert.equal(blocked.code, 'ACTION_NOT_ALLOWED_FROM_CLIENT');
   }
 
-  // Victim's persisted badge must remain completely untouched
   const victimRead = decorMod.dispatchSidebarDecorationsAction(
     { action: 'load', accountScopeKey: 'acct_victim' },
     { stateDir, profileKey: 'gate-profile', backendAccountScopeKey: 'acct_victim' }
@@ -1561,7 +1509,6 @@ test('15. Tailwind arbitrary CSS-var/color classes survive live->persist->hydrat
   stack.setAttribute('data-testid', 'status-icon-stack');
   stack.setAttribute('title', 'Open PR #579');
   const svg = dom.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  // Intentionally set attributes out of alphabetical order + Tailwind arbitrary var()/rgb() classes
   svg.setAttribute('width', '14');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('class', 'lucide lucide-git-pull-request text-[var(--vscode-charts-green)] fill-[rgb(34,197,94)] w-[14px]');
@@ -1571,7 +1518,6 @@ test('15. Tailwind arbitrary CSS-var/color classes survive live->persist->hydrat
   pathEl.setAttribute('stroke', 'currentColor');
   svg.appendChild(pathEl);
 
-  // Also inject a malicious sibling SVG with url() in class and fill
   const badSvg = dom.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   badSvg.setAttribute('viewBox', '0 0 16 16');
   badSvg.setAttribute('class', 'bg-[url(https://evil.example/x.svg)]');
@@ -1623,7 +1569,6 @@ test('16. restoreEntries preserves global clearedAt anti-resurrection watermark 
   const tRestore = tClear + 5_000;
   const scopeKey = decorMod.deriveDecorationScopeKey({ profileKey: 'p_wm', accountScopeKey: 'acct_wm' });
 
-  // Seed both sessions at t0
   decorMod.dispatchSidebarDecorationsAction(
     {
       action: 'upsertBatch',
@@ -1636,7 +1581,6 @@ test('16. restoreEntries preserves global clearedAt anti-resurrection watermark 
     { stateDir, profileKey: 'p_wm', backendAccountScopeKey: 'acct_wm', nowMs: t0 }
   );
 
-  // Clear All at tClear
   const cleared = decorMod.dispatchSidebarDecorationsAction(
     { action: 'clearAll', keepClearedWatermark: true },
     { stateDir, profileKey: 'p_wm', nowMs: tClear }
@@ -1644,7 +1588,6 @@ test('16. restoreEntries preserves global clearedAt anti-resurrection watermark 
   assert.equal(cleared.ok, true);
   assert.equal(cleared.clearedAt, tClear);
 
-  // Undo batch delete restores ONLY cidRestored (with old observedAt = t0) at tRestore
   const restored = decorMod.dispatchSidebarDecorationsAction(
     {
       action: 'restoreEntries',
@@ -1655,7 +1598,6 @@ test('16. restoreEntries preserves global clearedAt anti-resurrection watermark 
   assert.equal(restored.ok, true);
   assert.equal(restored.restoredCount, 1);
 
-  // Stale in-flight upsert for cidClearedOther from BEFORE tClear MUST still be rejected!
   const staleRes = decorMod.dispatchSidebarDecorationsAction(
     {
       action: 'upsertBatch',
@@ -1668,7 +1610,6 @@ test('16. restoreEntries preserves global clearedAt anti-resurrection watermark 
   assert.equal(staleRes.upsertedCount, 0);
   assert.equal(staleRes.skippedStaleCount, 1, 'Global clearedAt watermark must remain intact after restoreEntries');
 
-  // Restored cidRestored must have observedAt > tClear and hydrate cleanly even when client has decorClearedAt = tClear
   const loaded = decorMod.dispatchSidebarDecorationsAction(
     { action: 'load', accountScopeKey: 'acct_wm' },
     { stateDir, profileKey: 'p_wm', backendAccountScopeKey: 'acct_wm', nowMs: tRestore + 200 }
@@ -1677,7 +1618,6 @@ test('16. restoreEntries preserves global clearedAt anti-resurrection watermark 
   assert.ok(loaded.entries[cidRestored].observedAt > tClear, 'Restored entry observedAt must advance past clearedAt');
   assert.equal(loaded.entries[cidClearedOther], undefined, 'Cleared unrelated session must not resurrect');
 
-  // Restoring an already-present entry must report restoredCount === 0 (not falsy fallback)
   const dupRestore = decorMod.dispatchSidebarDecorationsAction(
     {
       action: 'restoreEntries',
@@ -1697,17 +1637,14 @@ test('17. Composite profileKey normalization, Object.prototype ID rejection, col
   fs.mkdirSync(path.join(appDir, 'brain', '17171717-1717-4171-8171-171717171717'), { recursive: true });
   fs.writeFileSync(path.join(appDir, 'brain', '17171717-1717-4171-8171-171717171717', 'transcript.jsonl'), '{}\n', 'utf8');
 
-  // 1) Composite stateDir|appDataDir profileKey normalizes trailing slashes & relative segments per component
   const k1 = decorMod.deriveDecorationScopeKey({ profileKey: `${stateDir}|${appDir}`, accountScopeKey: 'acct_p' });
   const k2 = decorMod.deriveDecorationScopeKey({ profileKey: `${stateDir}${path.sep}|${appDir}${path.sep}.${path.sep}`, accountScopeKey: 'acct_p' });
   assert.equal(k1, k2, 'Composite profileKey segments must normalize independently');
 
-  // 2) Object.prototype property names must be rejected by normalizeDecorationCascadeId
   for (const protoId of ['toString', 'valueOf', 'hasOwnProperty', 'constructor', '__proto__', 'prototype']) {
     assert.equal(decorMod.normalizeDecorationCascadeId(protoId), '', `Prototype key "${protoId}" must be rejected`);
   }
 
-  // 3) meter-collector.invalidateConfigCaches actually invalidates decorations store cache
   const collectorMod = require(path.join(ROOT, 'lib', 'meter-collector.js'));
   const decPath = path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME);
   const cid = '17171717-1717-4171-8171-171717171717';
@@ -1717,7 +1654,6 @@ test('17. Composite profileKey normalization, Object.prototype ID rejection, col
   );
   const r1 = decorMod.readSidebarDecorationsStoreSync({ filePath: decPath });
   assert.equal(r1.readOk, true);
-  // Overwrite disk file with same byte length & mtime (simulated external swap)
   const stBefore = fs.statSync(decPath);
   const rawReplaced = fs.readFileSync(decPath, 'utf8').replaceAll('Cache A', 'Cache B');
   assert.equal(Buffer.byteLength(rawReplaced, 'utf8'), stBefore.size);
@@ -1728,7 +1664,6 @@ test('17. Composite profileKey normalization, Object.prototype ID rejection, col
   const firstScope = Object.values(r2.store.scopes)[0];
   assert.equal(firstScope.entries[cid].spec.attrs.title, 'Cache B', 'invalidateConfigCaches must evict decorations normalizedStoreCache');
 
-  // 4) Corrupted store in reclaimSidebarDecorations: mode='orphans' must report DECORATIONS_STORE_CORRUPTED_UNQUARANTINED while mode='all' succeeds
   fs.writeFileSync(decPath, '{corrupted_json', 'utf8');
   decorMod.invalidateSidebarDecorationsCache(decPath);
   const scanner = storageStatsMod.createSessionStorageScanner({ appDataDir: appDir, stateDir });
@@ -1752,7 +1687,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
     profileKey: 'p_life'
   });
 
-  // A) Cold-start anon -> concrete accountScopeKey migrates live-observed badge even after native row scrolls away
   const dom1 = createMiniDom();
   const host1 = buildSidebarHostDom({
     doc: dom1.doc,
@@ -1781,14 +1715,12 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   ctrl1.syncAll();
   await ctrl1.flushDecorationsPersistNow();
 
-  // Scroll native row away BEFORE accountScopeKey resolves
   const nativeRow1 = host1.virtualInner
     .querySelectorAll('[data-testid="conversation-row-sidebar"]')
     .find((el) => el.getAttribute('data-ag-sbr-row') !== 'true' && el.getAttribute('data-cascade-id') === cid);
   assert.ok(nativeRow1, 'Native row must exist before scroll-away');
   nativeRow1.parentElement.remove();
 
-  // Now quota/overview resolves concrete accountScopeKey!
   dynAcct = 'acct_resolved_late';
   ctrl1.setAccountScopeKey('acct_resolved_late');
   await new Promise((r) => setTimeout(r, 30));
@@ -1798,7 +1730,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   assert.ok(resolvedDisk.entries[cid], 'Live badge observed during cold-start before accountScopeKey resolved must persist into resolved account scope');
   assert.ok(resolvedDisk.entries[cid].prFingerprint.startsWith('p1_'), 'Object-shaped codeReviewIds must compute valid p1_ fingerprint');
 
-  // B) Live-observed row remounting while githubApi is pending (keepUnusedDataFor: 60s) must NOT lose badge or wipe disk
   host1.storeState.githubApi.queries = { q1: { status: 'pending' } };
   const remountWrap = dom1.doc.createElement('div');
   remountWrap.setAttribute('data-index', '3');
@@ -1812,7 +1743,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   assert.ok(ctrl1.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'Live PR badge must survive remount while githubApi query is pending');
   assert.ok(backend({ action: 'load', accountScopeKey: 'acct_resolved_late' }).entries[cid], 'Disk cache must not be wiped while githubApi query is pending');
 
-  // C) markSessionArchivedOrDeleted + restoreRemovedSessions re-hydrates PR badge
   remountWrap.remove();
   ctrl1.markSessionArchivedOrDeleted(cid);
   assert.equal(ctrl1.getState().decorationCacheSize, 0);
@@ -1822,7 +1752,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   assert.ok(ctrl1.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'restoreRemovedSessions must re-hydrate PR badge from backend');
   ctrl1.dispose();
 
-  // D) Hydrated row remount after unmount resets firstMissingNativeAt for a fresh grace window
   const dom2 = createMiniDom();
   const host2 = buildSidebarHostDom({
     doc: dom2.doc,
@@ -1847,7 +1776,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   });
   ctrl2.start();
   await ctrl2.hydrateDecorationsNow();
-  // Mount briefly (starts grace timer), then scroll away before grace expires
   ctrl2.syncAll();
   assert.ok(ctrl2.getSectionEl().querySelector(`[data-cascade-id="${cid}"] [data-testid="ag-sbr-decor-mirror"] svg`));
   const rowWrap2 = host2.virtualInner
@@ -1856,9 +1784,8 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
     ?.parentElement;
   assert.ok(rowWrap2, 'Native row wrapper must exist in host2');
   rowWrap2.remove();
-  ctrl2.syncAll(); // unmounted -> resets firstMissingNativeAt = 0
+  ctrl2.syncAll();
 
-  // Wait LONGER than hydratedDecorGraceMs while unmounted, then remount without icon yet
   await new Promise((r) => setTimeout(r, 120));
   host2.virtualInner.appendChild(rowWrap2);
   ctrl2.syncAll();
@@ -1868,8 +1795,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   );
   ctrl2.dispose();
 
-  // E) Global lostLiveDecorCount >= 2 (e.g. native Decorations switch turned off without Redux flag)
-  // clears BOTH live & hydrated in-memory badges so off-screen badges don't linger, WITHOUT wiping disk cache
   const cidOff = '18181818-1818-4181-8181-181818181819';
   const cidLive1 = '18181818-1818-4181-8181-181818181820';
   const cidLive2 = '18181818-1818-4181-8181-181818181821';
@@ -1906,7 +1831,6 @@ test('18. Real-world sidebar lifecycle: remount grace reset, live keepUnusedData
   await ctrl3.flushDecorationsPersistNow();
   assert.equal(ctrl3.getSectionEl().querySelectorAll('[data-testid="ag-sbr-decor-mirror"]').length, 3);
 
-  // Remove status-icon-stack from both live mounted rows simultaneously
   for (const stEl of host3.virtualInner.querySelectorAll('[data-testid="status-icon-stack"]')) {
     stEl.remove();
   }
@@ -2037,6 +1961,7 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
     limit: 10,
     decorationsBackend: backend,
     accountScopeKey: 'acct_gh',
+    hydratedDecorGraceMs: 40,
     decorPersistDebounceMs: 0
   });
   ctrl.start();
@@ -2061,7 +1986,6 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
   assert.equal(mirrorClosed?.querySelector('svg')?.getAttribute('stroke'), '#ef4444');
   assert.equal(mirrorUnavail, null, 'PR entry with unavailableMessage and no valid reviewState must NOT synthesize a badge');
 
-  // Verify zero private PR text leaked to disk
   const diskPath = path.join(stateDir, decorMod.SIDEBAR_DECORATIONS_FILENAME);
   assert.equal(fs.existsSync(diskPath), true, 'Synthesized PR badges must persist to scope-isolated disk store');
   const rawDisk = fs.readFileSync(diskPath, 'utf8');
@@ -2069,7 +1993,6 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
     assert.equal(rawDisk.includes(forbidden), false, `Persisted disk file must NOT contain private PR metadata: ${forbidden}`);
   }
 
-  // Redux state transition (open -> merged) auto-syncs via Redux subscriber even when trajectorySummaries is unchanged
   host.storeState.githubApi.queries = {
     ...host.storeState.githubApi.queries,
     'getGitHubPrStatuses(batch)': {
@@ -2088,7 +2011,6 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
   const mirrorOpenAfterMerge = sec.querySelector(`[data-cascade-id="${cidOpen}"] [data-testid="ag-sbr-decor-mirror"]`);
   assert.equal(mirrorOpenAfterMerge?.getAttribute('data-state'), 'merged', 'Redux reviewState transition must update synthesized badge automatically');
 
-  // Native DOM remains authoritative when mounted WITH status-icon-stack
   const nativeWrap = dom.doc.createElement('div');
   nativeWrap.setAttribute('data-index', '3');
   const nativeRow = dom.doc.createElement('div');
@@ -2116,13 +2038,11 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
   assert.equal(mirrorAuthoritative?.getAttribute('title'), 'Native PR Badge', 'Mounted native status-icon-stack must override synthesized badge');
   assert.equal(mirrorAuthoritative?.querySelector('path')?.getAttribute('stroke'), '#38bdf8');
 
-  // Even after native row scrolls away again, Redux fallback must NOT downgrade live native DOM badge back to synthesized
   nativeWrap.remove();
   ctrl.syncAll();
   const mirrorKeptNative = sec.querySelector(`[data-cascade-id="${cidOpen}"] [data-testid="ag-sbr-decor-mirror"]`);
   assert.equal(mirrorKeptNative?.getAttribute('title'), 'Native PR Badge', 'Live native DOM badge must not be downgraded by Redux fallback after scroll-away');
 
-  // Mounted native row WITHOUT status-icon-stack (and no pending query) reconciles away synthesized badge instead of re-synthesizing it
   const emptyNativeWrap = dom.doc.createElement('div');
   emptyNativeWrap.setAttribute('data-index', '4');
   const emptyNativeRow = dom.doc.createElement('div');
@@ -2132,15 +2052,21 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
   host.virtualInner.appendChild(emptyNativeWrap);
 
   ctrl.syncAll();
+  assert.equal(
+    Boolean(sec.querySelector(`[data-cascade-id="${cidClosed}"] [data-testid="ag-sbr-decor-mirror"]`)),
+    true,
+    'Synthesized PR badge with active codeReviewIds must stay protected during remount grace window'
+  );
+  await new Promise((r) => setTimeout(r, 65));
+  ctrl.syncAll();
   await ctrl.flushDecorationsPersistNow();
   assert.equal(
     sec.querySelector(`[data-cascade-id="${cidClosed}"] [data-testid="ag-sbr-decor-mirror"]`),
     null,
-    'Mounted native row without status-icon-stack must remain authoritative and clear synthesized badge'
+    'Mounted native row without status-icon-stack must remain authoritative and clear synthesized badge after grace expires'
   );
   ctrl.dispose();
 
-  // Simulated restart with empty githubApi.queries and no mounted rows -> hydrated synthesized badges still render immediately!
   const domRestart = createMiniDom();
   buildSidebarHostDom({
     doc: domRestart.doc,
@@ -2155,6 +2081,7 @@ test('19. Redux githubApi.queries fulfilled fallback synthesizes generic SVG bad
     limit: 10,
     decorationsBackend: backend,
     accountScopeKey: 'acct_gh',
+    hydratedDecorGraceMs: 40,
     decorPersistDebounceMs: 0
   });
   ctrlRestart.start();
@@ -2186,7 +2113,6 @@ test('20. Host auth slice sign-out clears hostScopeToken & in-memory decorations
     profileKey: 'p_host_logout'
   });
 
-  // Pre-seed an old anonymous-bucket entry to ensure explicit sign-out does NOT backfill stale anon badges
   backend({
     action: 'upsertBatch',
     entries: [{ cascadeId: cidAnon, spec: makeSamplePrSpec('Old Anon PR'), observedAt: now - 10000 }]
@@ -2204,7 +2130,6 @@ test('20. Host auth slice sign-out clears hostScopeToken & in-memory decorations
     }
   };
 
-  // Pure unit checks for resolveHostAuthIdentityFromState
   assert.deepEqual(
     AGSidebarRecent.resolveHostAuthIdentityFromState({ trajectorySummaries: { summaries } }),
     { hostUserToken: '', hostAuthExplicitEmpty: false },
@@ -2250,7 +2175,6 @@ test('20. Host auth slice sign-out clears hostScopeToken & in-memory decorations
     for (const fn of Array.from(subscribers)) fn();
   };
 
-  // Note: NO accountScopeKey provided — isolation relies on hostScopeToken from Redux auth slice
   const ctrl = AGSidebarRecent.createSidebarRecentController({
     document: dom.doc,
     window: dom.win,
@@ -2270,7 +2194,6 @@ test('20. Host auth slice sign-out clears hostScopeToken & in-memory decorations
   const aliceDiskBefore = backend({ action: 'load', hostScopeToken: aliceHostToken });
   assert.ok(aliceDiskBefore.entries[cidAlice], 'Alice PR badge persisted in Alice hostScopeToken bucket');
 
-  // Remove native row (scroll away), then simulate ABSENT auth slice (delete st.auth) -> must keep sticky hostScopeToken and badge!
   const aliceNativeRow = host.virtualInner
     .querySelectorAll('[data-testid="conversation-row-sidebar"]')
     .find((el) => el.getAttribute('data-ag-sbr-row') !== 'true' && el.getAttribute('data-cascade-id') === cidAlice);
@@ -2282,7 +2205,6 @@ test('20. Host auth slice sign-out clears hostScopeToken & in-memory decorations
     'Absent auth slice must NOT mistakenly trigger sign-out clear'
   );
 
-  // Now simulate EXPLICIT SIGN-OUT: st.auth = { user: null } (even while stale githubApi.queries still holds Alice PR!)
   host.storeState.auth = { user: null };
   notifyStore();
   await new Promise((r) => setTimeout(r, 40));
@@ -2300,11 +2222,9 @@ test('20. Host auth slice sign-out clears hostScopeToken & in-memory decorations
     null,
     'Explicit sign-out must not backfill unrelated anonymous-bucket entries'
   );
-  // Anonymous disk bucket must NOT have received Alice's PR badge
   const anonDiskAfterLogout = backend({ action: 'load' });
   assert.equal(anonDiskAfterLogout.entries[cidAlice], undefined, 'Alice PR badge must never leak into anonymous bucket on sign-out');
 
-  // Now Bob signs in (st.auth = { user: { email: 'bob@example.com' } }) with clean githubApi -> Bob sees zero Alice badges
   host.storeState.githubApi.queries = {};
   host.storeState.auth = { user: { email: 'bob@example.com' } };
   notifyStore();
@@ -2331,13 +2251,11 @@ test('21. Security & anti-cross-contamination hardening: mounted-row sign-out ne
     profileKey: 'p_sec_hardening'
   });
 
-  // Pre-seed anon bucket entry
   backend({
     action: 'upsertBatch',
     entries: [{ cascadeId: cidAnon, spec: makeSamplePrSpec('Anon Cached PR'), observedAt: now - 5000 }]
   });
 
-  // (a) Alice signs out while her native DOM row is STILL mounted -> must NOT re-scrape or leak into anon disk bucket
   const dom1 = createMiniDom();
   const host1 = buildSidebarHostDom({
     doc: dom1.doc,
@@ -2362,7 +2280,6 @@ test('21. Security & anti-cross-contamination hardening: mounted-row sign-out ne
   await ctrl1.flushDecorationsPersistNow();
   assert.ok(ctrl1.getSectionEl().querySelector(`[data-cascade-id="${cidAlice}"] [data-testid="ag-sbr-decor-mirror"] svg`));
 
-  // Sign out WITHOUT removing Alice's mounted native DOM row first
   host1.storeState.auth = { user: null };
   ctrl1.syncAll();
   await ctrl1.flushDecorationsPersistNow();
@@ -2375,13 +2292,11 @@ test('21. Security & anti-cross-contamination hardening: mounted-row sign-out ne
   );
   const anonAfterSignOut = backend({ action: 'load' });
   assert.equal(anonAfterSignOut.entries[cidAlice], undefined, 'Mounted native row during sign-out must NEVER leak into anon disk bucket');
-  // Manual hydrate while explicitly signed out must also skip anon backfill
   const hydWhileLoggedOut = await ctrl1.hydrateDecorationsNow();
   assert.equal(hydWhileLoggedOut.skippedUnauthenticated, true);
   assert.equal(ctrl1.getState().decorationCacheSize, 0);
   ctrl1.dispose();
 
-  // Cold-start already in explicit unauthenticated state (st.auth = { user: null }) skips hydrating anon bucket
   const domCold = createMiniDom();
   const hostCold = buildSidebarHostDom({
     doc: domCold.doc,
@@ -2403,7 +2318,6 @@ test('21. Security & anti-cross-contamination hardening: mounted-row sign-out ne
   assert.equal(ctrlCold.getState().decorationCacheSize, 0, 'Cold-start with explicit unauthenticated auth slice must not hydrate anon bucket');
   ctrlCold.dispose();
 
-  // (b) setAccountScopeKey('') clearing an authenticated accountScopeKey must NOT backfill anon bucket
   const dom2 = createMiniDom();
   buildSidebarHostDom({
     doc: dom2.doc,
@@ -2427,7 +2341,6 @@ test('21. Security & anti-cross-contamination hardening: mounted-row sign-out ne
   assert.equal(ctrl2.getState().decorationCacheSize, 0, 'Clearing accountScopeKey from authenticated account to empty must not backfill anon bucket');
   ctrl2.dispose();
 
-  // (c) Private repo URLs and owner/repo#123 shorthands in title/aria-label are stripped by both backend and frontend sanitizers
   const leakySpec = {
     attrs: {
       title: 'github.com/secret-org/private-monorepo/pull/401',
@@ -2458,7 +2371,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   fs.mkdirSync(stateDir, { recursive: true });
   const now = Date.now();
 
-  // (a) Parsing completeness: nested data.data preserves originalArgs, REST snake_case html_url+is_draft, >200 queries, newer unavailableMessage supersedes stale open
   const nestedRes = AGSidebarRecent.extractFulfilledGithubPrStatuses({
     qNested: {
       status: 'fulfilled',
@@ -2506,7 +2418,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
     'Queries beyond index 200 must not be dropped oldest-first'
   );
 
-  // (b) Native DOM captured while PR was 'open' upgrades to 'merged' across scroll-away AND across restart once Redux fulfills 'merged'
   const cidMerge = '22222222-2222-4222-8222-222222222201';
   const backendMerge = (payload) => decorMod.dispatchSidebarDecorationsAction(payload, {
     stateDir,
@@ -2544,7 +2455,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   const savedOpen = backendMerge({ action: 'load', accountScopeKey: 'acct_merge' });
   assert.equal(savedOpen.entries[cidMerge]?.reviewState, 'open', 'Native capture must persist safe reviewState enum');
 
-  // Unmount native row -> Redux still says open -> native DOM badge stays preserved (not downgraded)
   const nativeRowWrap = host1.virtualInner
     .querySelectorAll('[data-testid="conversation-row-sidebar"]')
     .find((el) => el.getAttribute('data-ag-sbr-row') !== 'true' && el.getAttribute('data-cascade-id') === cidMerge)
@@ -2558,7 +2468,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   );
   ctrl1.dispose();
 
-  // Simulated restart where disk holds native 'open' badge, native row is unmounted, and Redux fulfills 'merged' -> must upgrade to merged!
   const dom2 = createMiniDom();
   buildSidebarHostDom({
     doc: dom2.doc,
@@ -2592,7 +2501,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   assert.equal(upgradedMirror?.querySelector('svg')?.getAttribute('stroke'), '#a855f7');
   ctrl2.dispose();
 
-  // (c) Backend skippedStaleIds must NOT poison persistedDecorSigById so post-watermark observations persist
   const cidSkew = '22222222-2222-4222-8222-222222222202';
   const skewDir = path.join(tmpDir, 'skew-state');
   fs.mkdirSync(skewDir, { recursive: true });
@@ -2637,7 +2545,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   assert.ok(backendSkew({ action: 'load' }).entries[cidSkew], 'After watermark passes, previously stale-skipped entry must persist cleanly');
   ctrlSkew.dispose();
 
-  // (d) Clear All Cache event blocks stale pre-clear githubApi.queries from resurrecting onto disk, while newer post-clear queries work
   const cidClear = '22222222-2222-4222-8222-222222222203';
   const clearDir = path.join(tmpDir, 'clear-resurrect-state');
   fs.mkdirSync(clearDir, { recursive: true });
@@ -2687,7 +2594,6 @@ test('22. Redux fallback completeness, native->merged transition, skippedStaleId
   assert.equal(ctrlClr.getState().decorationCacheSize, 0, 'Pre-clear fulfilled githubApi query must NOT resurrect in-memory badge after Clear All');
   assert.equal(backendClear({ action: 'load', accountScopeKey: 'acct_clear_gh' }).entries[cidClear], undefined, 'Pre-clear fulfilled githubApi query must NOT re-write cleared disk file');
 
-  // A genuinely fresh post-clear query (fulfilledTimeStamp > clearedAt) works again normally
   hostClr.storeState.githubApi.queries = {
     qPost: {
       status: 'fulfilled',
