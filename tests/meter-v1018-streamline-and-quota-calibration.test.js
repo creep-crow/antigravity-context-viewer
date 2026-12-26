@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const { spawn } = require('node:child_process');
+const { findBrowserExecutable } = require('./host-settings-browser-fixture');
+const { launchHeadlessBrowser } = require('./composer-browser');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const collector = require(path.join(ROOT_DIR, 'lib', 'meter-collector'));
@@ -16,78 +17,8 @@ const asarEngine = require(path.join(ROOT_DIR, 'lib', 'asar-engine'));
 const contextSettingsUi = require(path.join(ROOT_DIR, 'src/renderer/context-settings-ui'));
 const planRedesign = require(path.join(ROOT_DIR, 'src/renderer/plan-page-redesign'));
 
-function findBrowserExecutable() {
-  const candidates = [
-    process.env.AG_CM_TEST_BROWSER,
-    process.env.AG_TEST_BROWSER_PATH,
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser'
-  ].filter(Boolean);
-  for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch {}
-  }
-  return null;
-}
-
-class CdpClient {
-  constructor(wsUrl) {
-    this.ws = new WebSocket(wsUrl);
-    this.seq = 0;
-    this.pending = new Map();
-    this.readyPromise = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
-    });
-    this.ws.addEventListener('message', (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data || ''));
-        if (msg.id && this.pending.has(msg.id)) {
-          const { resolve, reject } = this.pending.get(msg.id);
-          this.pending.delete(msg.id);
-          if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
-          else resolve(msg.result);
-        }
-      } catch {}
-    });
-  }
-  async send(method, params = {}) {
-    await this.readyPromise;
-    const id = ++this.seq;
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-  async evalJson(expression) {
-    const res = await this.send('Runtime.evaluate', {
-      expression: `(async () => { ${expression} })()`,
-      awaitPromise: true,
-      returnByValue: true
-    });
-    if (res?.exceptionDetails) {
-      throw new Error(
-        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Runtime error'
-      );
-    }
-    return res?.result?.value;
-  }
-  close() {
-    try {
-      this.ws.close();
-    } catch {}
-  }
-}
-
 async function launchBrowserHarness(t, html) {
-  const exe = findBrowserExecutable();
+  const exe = findBrowserExecutable().path;
   if (!exe) {
     t.skip('No local Chromium/Edge executable found');
     return null;
@@ -111,76 +42,30 @@ async function launchBrowserHarness(t, html) {
   const port = server.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1018-cdp-'));
-  const proc = spawn(
-    exe,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1440,900',
-      `http://127.0.0.1:${port}/`
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
-  );
-
-  const wsUrl = await new Promise((resolve, reject) => {
-    let stderrBuf = '';
-    const timer = setTimeout(() => reject(new Error(`Browser CDP timeout: ${stderrBuf}`)), 15000);
-    proc.stderr.on('data', (chunk) => {
-      stderrBuf += chunk.toString('utf8');
-      const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
-    });
-    proc.on('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Browser exited early (${code}): ${stderrBuf}`));
-    });
-  });
-
-  const cdpUrl = new URL(wsUrl);
-  const targets = await new Promise((resolve, reject) => {
-    http
-      .get(`http://127.0.0.1:${cdpUrl.port}/json/list`, (res) => {
-        let body = '';
-        res.on('data', (d) => (body += d));
-        res.on('end', () => {
-          try {
-            resolve(JSON.parse(body));
-          } catch (e) {
-            reject(e);
-          }
-        });
-      })
-      .on('error', reject);
-  });
-  const pageTarget = targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl);
-  assert.ok(pageTarget, 'Expected an active Chromium page target');
-  const client = new CdpClient(pageTarget.webSocketDebuggerUrl);
-  await client.send('Page.enable');
-  await client.send('Runtime.enable');
-
+  let session;
   const cleanup = async () => {
-    client.close();
     try {
-      proc.kill('SIGKILL');
-    } catch {}
-    await new Promise((r) => setTimeout(r, 150));
-    try {
-      server.closeAllConnections?.();
-    } catch {}
-    try {
+      await session?.close();
+    } finally {
+      server.closeAllConnections();
       server.close();
-    } catch {}
-    try {
-      fs.rmSync(userDataDir, { recursive: true, force: true });
-    } catch {}
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 120 });
+    }
   };
-  return { client, cleanup };
+  try {
+    session = await launchHeadlessBrowser(`http://127.0.0.1:${port}/`, userDataDir, {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1
+    });
+    const client = {
+      evalJson: (expression) => session.cdp.evaluate(`(async () => { ${expression} })()`)
+    };
+    return { client, cleanup };
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
 }
 
 test('断言 1: conversation-details.js 已移除且点击顶栏三点完全保留宿主原生行为', async (t) => {
@@ -211,7 +96,6 @@ test('断言 1: conversation-details.js 已移除且点击顶栏三点完全保�
   const harness = await launchBrowserHarness(t, html);
   if (!harness) return;
   try {
-    await new Promise((r) => setTimeout(r, 500));
     const res = await harness.client.evalJson(`
       const btn = document.querySelector('[data-testid="titlebar-more-actions"]');
       btn.click();
