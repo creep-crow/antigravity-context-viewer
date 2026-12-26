@@ -140,6 +140,33 @@ test('Issue #510 场景 2: 真损坏/半覆盖目录（如 renderer 版本滞后
   }
 });
 
+function extractZipForTest(zipPath, extractDir, options = {}) {
+  const platform = options.platform || process.platform;
+  const execFileSyncFn = options.execFileSyncFn || execFileSync;
+  if (platform === 'win32') {
+    const psScript =
+      "$ErrorActionPreference = 'Stop'; " +
+      'try { ' +
+      'Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop; ' +
+      '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AG_TEST_ZIP_PATH, $env:AG_TEST_EXTRACT_DIR) ' +
+      '} catch { ' +
+      '[Console]::Error.WriteLine($_.Exception.ToString()); ' +
+      'exit 1 ' +
+      '}';
+    execFileSyncFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: {
+        ...process.env,
+        AG_TEST_ZIP_PATH: zipPath,
+        AG_TEST_EXTRACT_DIR: extractDir
+      }
+    });
+    return;
+  }
+  execFileSyncFn('unzip', ['-q', '-o', zipPath, '-d', extractDir]);
+}
+
 test('Issue #510 场景 3: 官方打包产出的 _plugin.zip 与 _native-plugin.zip 源头预置权威 .context-meter-native-plugin.json，手动解压即 100% 健康', () => {
   const tmpBase = makeTmpDir('ag-issue510-s3-');
   const distDir = path.join(tmpBase, 'dist');
@@ -148,15 +175,7 @@ test('Issue #510 场景 3: 官方打包产出的 _plugin.zip 与 _native-plugin.
 
   try {
     const pluginBundle = packMod.packagePluginBundle(pkg.version, { distDir });
-    if (process.platform === 'win32') {
-      execFileSync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        `Expand-Archive -LiteralPath '${pluginBundle.path.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`
-      ]);
-    } else {
-      execFileSync('unzip', ['-q', '-o', pluginBundle.path, '-d', extractDir]);
-    }
+    extractZipForTest(pluginBundle.path, extractDir);
 
     const unpackedPluginDir = path.join(extractDir, 'context-viewer');
     const unpackedMarkerPath = path.join(unpackedPluginDir, NATIVE_PLUGIN_MARKER_FILE);
@@ -170,4 +189,39 @@ test('Issue #510 场景 3: 官方打包产出的 _plugin.zip 与 _native-plugin.
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+});
+
+test('Issue #510 场景 3b: Windows 解压器使用双参数 ZipFile.ExtractToDirectory 并以终止性错误抛出失败', () => {
+  const calls = [];
+  extractZipForTest('C:\\tmp\\bundle.zip', 'C:\\tmp\\extracted', {
+    platform: 'win32',
+    execFileSyncFn(cmd, args, opts) {
+      calls.push({ cmd, args, opts });
+    }
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'powershell.exe');
+  assert.deepEqual(calls[0].args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command']);
+  const script = calls[0].args[3];
+  assert.equal(script.includes('Expand-Archive'), false);
+  assert.ok(script.includes("$ErrorActionPreference = 'Stop'"));
+  assert.ok(script.includes('Add-Type -AssemblyName System.IO.Compression.FileSystem'));
+  assert.ok(
+    script.includes('[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AG_TEST_ZIP_PATH, $env:AG_TEST_EXTRACT_DIR)')
+  );
+  assert.ok(script.includes('exit 1'));
+  assert.equal(calls[0].opts.windowsHide, true);
+  assert.equal(calls[0].opts.env.AG_TEST_ZIP_PATH, 'C:\\tmp\\bundle.zip');
+  assert.equal(calls[0].opts.env.AG_TEST_EXTRACT_DIR, 'C:\\tmp\\extracted');
+
+  assert.throws(
+    () =>
+      extractZipForTest('C:\\tmp\\corrupt.zip', 'C:\\tmp\\extracted', {
+        platform: 'win32',
+        execFileSyncFn() {
+          throw new Error('extract_failed_exit_1');
+        }
+      }),
+    /extract_failed_exit_1/
+  );
 });
