@@ -8,6 +8,11 @@ const { spawnSync } = require('node:child_process');
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 const TEST_FILES = [
+  'tests/check-changed-format.test.js',
+  'tests/lint-workflow.test.js',
+  'tests/check-dead-functions.test.js',
+  'tests/runtime-utils.test.js',
+  'tests/meter-composer-dom-heuristics.test.js',
   'tests/meter-profile-7tabs-instant-switch.test.js',
   'tests/meter-project-memory.test.js',
   'tests/meter-proxy-launch-fallback.test.js',

@@ -1132,7 +1132,7 @@
   }
 
   function qbReadAutoStartSummary(accountScopeKey, nowMs, opts = {}) {
-    if (opts && Object.prototype.hasOwnProperty.call(opts, 'quotaAutoStartSummary')) {
+    if (opts && Object.hasOwn(opts, 'quotaAutoStartSummary')) {
       const explicit = opts.quotaAutoStartSummary;
       return (explicit && typeof explicit === 'object') ? explicit : null;
     }
@@ -2964,7 +2964,7 @@
       colorDot.title = typeof t === 'function' ? t('quota.board.customColorTitle') : 'Customize bar color';
       colorDot.setAttribute('aria-label', typeof t === 'function' ? t('quota.board.customColorAria') : 'Customize this bar color');
       const openPick = () => {
-        const slotKey = Object.prototype.hasOwnProperty.call(POOL_SLOT_BY_PALETTE, item.paletteId)
+        const slotKey = Object.hasOwn(POOL_SLOT_BY_PALETTE, item.paletteId)
           ? POOL_SLOT_BY_PALETTE[item.paletteId]
           : null;
         if (slotKey && typeof openColorPicker === 'function') {

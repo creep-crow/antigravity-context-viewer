@@ -558,7 +558,7 @@ test('Issue #363-5: 前端 external-models-ui.js Chromium 实测 allowLanHttp �
     '#app { max-width:780px; margin:0 auto; }',
     '</style></head><body><div id="app"></div><script>',
     'const __DICT = ' + JSON.stringify(zhDict) + ';',
-    'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
+    'function t(k) { return Object.hasOwn(__DICT, k) ? __DICT[k] : k; }',
     inlinedExtUi,
     `const styleEl = document.createElement('style');
     styleEl.textContent = buildExternalModelsCenterCss();

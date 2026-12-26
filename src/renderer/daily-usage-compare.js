@@ -87,7 +87,7 @@
     const trimmed = String(accountKey).trim();
     if (!trimmed) return '';
     if (!state?.accounts) return trimmed;
-    if (Object.prototype.hasOwnProperty.call(state.accounts, trimmed)) return trimmed;
+    if (Object.hasOwn(state.accounts, trimmed)) return trimmed;
     const targetLower = trimmed.toLowerCase();
     for (const k of Object.keys(state.accounts)) {
       if (k.trim().toLowerCase() === targetLower) return k;

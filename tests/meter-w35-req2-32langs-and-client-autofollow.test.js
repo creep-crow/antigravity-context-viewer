@@ -75,7 +75,7 @@ function evaluateI18nInSandbox(envOverrides = {}) {
   for (const [k, v] of Object.entries(envOverrides)) {
     ctx[k] = v;
   }
-  if (!Object.prototype.hasOwnProperty.call(envOverrides, 'globalThis')) {
+  if (!Object.hasOwn(envOverrides, 'globalThis')) {
     ctx.globalThis = ctx;
   }
   vm.createContext(ctx);

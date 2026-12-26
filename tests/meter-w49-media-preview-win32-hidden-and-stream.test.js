@@ -325,7 +325,7 @@ test('W49-1 (1): Windows without node:ffi filters +H/+S siblings, preserves open
     assert.equal(spawnRecords[0].opts.windowsHide, true);
     assert.equal(spawnRecords[0].opts.cwd, metaDir);
     assert.deepEqual(spawnRecords[0].args, ['/d', '/u', '/c', 'dir', '/b', '/a:-d-h-s-l']);
-    assert.equal(Object.prototype.hasOwnProperty.call(spawnRecords[0].opts.env, 'DIRCMD'), false);
+    assert.equal(Object.hasOwn(spawnRecords[0].opts.env, 'DIRCMD'), false);
   } finally {
     childProcess.spawn = origSpawn;
   }

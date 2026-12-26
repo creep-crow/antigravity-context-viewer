@@ -10,6 +10,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/composer-dom-heuristics.js'), 'utf8');
 const TFX_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/typing-prediction-fx.js'), 'utf8');
 const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/next-prompt-alignment.js'), 'utf8');
 const DYNBG_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/dynamic-bg.js'), 'utf8');
@@ -54,7 +55,7 @@ async function waitForJson(url, timeoutMs = 12000) {
   let lastErr = null;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
       if (res.ok) return await res.json();
     } catch (e) {
       lastErr = e;
@@ -70,14 +71,16 @@ class SimpleCdp {
     this.seq = 0;
     this.pending = new Map();
     this.ready = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
+      const timer = setTimeout(() => reject(new Error('Timed out connecting to test browser')), 15000);
+      this.ws.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
+      this.ws.addEventListener('error', (err) => { clearTimeout(timer); reject(err); }, { once: true });
     });
     this.ws.addEventListener('message', (ev) => {
       try {
         const msg = JSON.parse(String(ev.data || ''));
         if (msg.id && this.pending.has(msg.id)) {
-          const { resolve, reject } = this.pending.get(msg.id);
+          const { resolve, reject, timer } = this.pending.get(msg.id);
+          clearTimeout(timer);
           this.pending.delete(msg.id);
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
@@ -89,7 +92,11 @@ class SimpleCdp {
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Timed out waiting for test browser response to ${method}`));
+      }, 30000);
+      this.pending.set(id, { resolve, reject, timer });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -209,6 +216,9 @@ test('2. 真实 Chromium: 回复预测/下一句预测折行自动撑高防截�
   </main>
 </div>
 <script>
+${COMPOSER_DOM_HEURISTICS_SRC}
+</script>
+<script>
 ${TFX_SRC}
 </script>
 <script>
@@ -237,7 +247,7 @@ ${DYNBG_SRC}
     `--user-data-dir=${userDataDir}`,
     '--window-size=1280,800',
     `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  ], { stdio: 'ignore', windowsHide: true, timeout: 90000 });
 
   let cdp = null;
   try {
@@ -458,6 +468,7 @@ ${DYNBG_SRC}
     if (cdp) cdp.close();
     try { proc.kill('SIGKILL'); } catch { }
     server.close();
+    server.closeAllConnections();
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
   }
 });

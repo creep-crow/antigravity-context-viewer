@@ -520,14 +520,14 @@ function packRendererLocaleBundles(localeBundlesObj) {
     const values = new Array(sharedKeys.length);
     for (let j = 0; j < sharedKeys.length; j++) {
       const k = sharedKeys[j];
-      values[j] = (Object.prototype.hasOwnProperty.call(pack, k) && pack[k] !== undefined && pack[k] !== null)
+      values[j] = (Object.hasOwn(pack, k) && pack[k] !== undefined && pack[k] !== null)
         ? String(pack[k])
         : null;
     }
     const phrases = (pack.__phrases__ && typeof pack.__phrases__ === 'object' && !Array.isArray(pack.__phrases__))
       ? pack.__phrases__
       : null;
-    const ver = (Object.prototype.hasOwnProperty.call(pack, '__version__') && pack.__version__ !== undefined)
+    const ver = (Object.hasOwn(pack, '__version__') && pack.__version__ !== undefined)
       ? pack.__version__
       : null;
     payloads[langCode] = escapeSparseNonLatin1Json(JSON.stringify([values, phrases, ver]));
@@ -683,6 +683,7 @@ function buildRenderer(options = {}) {
   const metricsSpecMod = readOptionalRendererModule('meter-metrics-spec.js', effRootDir);
   const taskQuotaMod = readOptionalRendererModule('meter-task-quota.js', effRootDir);
   const domUtils = readOptionalRendererModule('dom.js');
+  const composerDomHeuristics = readOptionalRendererModule('composer-dom-heuristics.js');
   const quotaScrollGuard = readOptionalRendererModule('quota-scroll-guard.js');
   const auxQuickSwitch = readOptionalRendererModule('aux-quick-switch.js');
   const auxFileTabs = readOptionalRendererModule('aux-file-tabs.js');
@@ -794,7 +795,7 @@ function buildRenderer(options = {}) {
     .replace('  /* @INSERT_HSTRIP_NAV_MODULE */', () => hstripNav)
     .replace('  /* @INSERT_PLUGIN_GATE_MODULE */', () => pluginGate)
     .replace('  /* @INSERT_HOST_TRANSPORT_MODULE */', () => hostTransport)
-    .replace('  /* @INSERT_I18N_MODULE */', () => [domUtils, i18n].filter(Boolean).join('\n\n'))
+    .replace('  /* @INSERT_I18N_MODULE */', () => [domUtils, composerDomHeuristics, i18n].filter(Boolean).join('\n\n'))
     .replace('  /* @INSERT_BUDGET_ENGINE_MODULE */', () => [metricsSpecMod, budgetEngine].filter(Boolean).join('\n\n'))
     .replace('  /* @INSERT_COLORS_MODULE */', () => colors)
     .replace('  /* @INSERT_CHART_PALETTE_MODULE */', () => chartPalette)

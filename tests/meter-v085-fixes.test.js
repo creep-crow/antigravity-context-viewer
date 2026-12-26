@@ -830,7 +830,7 @@ test('5. 汉化切回一致状态不误报重启、live-host 缺 meter 错误正
         nextSibling: null,
         getAttribute(k) { return this.attributes[k] || null; },
         setAttribute(k, v) { this.attributes[k] = String(v); },
-        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k); },
+        hasAttribute(k) { return Object.hasOwn(this.attributes, k); },
         closest(sel) { return sel.includes('title-menu-bar-item') ? this : null; },
         matches() { return false; }
       };

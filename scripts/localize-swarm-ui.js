@@ -75,7 +75,7 @@ const runtime = [
   '    if (!raw) return raw;',
   '    var key = raw.trim();',
   '    if (!key) return raw;',
-  '    if (Object.prototype.hasOwnProperty.call(DICT, key)) return DICT[key];',
+  '    if (Object.hasOwn(DICT, key)) return DICT[key];',
   '    var out = raw;',
   '    for (var i = 0; i < RULES.length; i++) out = out.replace(RULES[i][0], RULES[i][1]);',
   '    return out;',

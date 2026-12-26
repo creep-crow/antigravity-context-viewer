@@ -450,7 +450,7 @@
     const norm = (g && typeof g.__AG_NORMALIZE_PANEL_LANG__ === 'function')
       ? g.__AG_NORMALIZE_PANEL_LANG__(lang)
       : String(lang || 'zh-CN');
-    if (Object.prototype.hasOwnProperty.call(LITE_MODE_PAUSED_FALLBACK, norm)) {
+    if (Object.hasOwn(LITE_MODE_PAUSED_FALLBACK, norm)) {
       return LITE_MODE_PAUSED_FALLBACK[norm];
     }
     if (g && typeof g.__AG_TR__ === 'function') {

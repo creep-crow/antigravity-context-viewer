@@ -285,10 +285,10 @@ function createMenuMockDom() {
         if (k === 'class') this.className = String(v);
       },
       getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, String(k)) ? attrs[String(k)] : null;
+        return Object.hasOwn(attrs, String(k)) ? attrs[String(k)] : null;
       },
       hasAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, String(k));
+        return Object.hasOwn(attrs, String(k));
       },
       removeAttribute(k) {
         delete attrs[String(k)];

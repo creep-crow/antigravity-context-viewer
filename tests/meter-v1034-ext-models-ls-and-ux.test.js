@@ -226,7 +226,7 @@ test('v1.0.34 任务1(b)+2+3+4 Chromium 真实几何与状态机验证：自定�
     '</style></head><body><div id="app"></div><script>',
     'window.__savedPayloads = [];',
     'const __DICT = ' + JSON.stringify(zhDict) + ';',
-    'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
+    'function t(k) { return Object.hasOwn(__DICT, k) ? __DICT[k] : k; }',
     inlinedExtUi,
     `const styleEl = document.createElement('style');
     styleEl.textContent = buildExternalModelsCenterCss();

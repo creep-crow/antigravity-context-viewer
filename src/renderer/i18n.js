@@ -417,13 +417,13 @@ if (_IS_PACKED_LOCALE_MODE) {
 const _BUILTIN_PANEL_LOCALE_BUNDLES = _IS_PACKED_LOCALE_MODE
   ? new Proxy(_builtinLocaleShell, {
       get(target, prop, receiver) {
-        if (typeof prop === 'string' && _PACKED_LOCALE_CODE_SET.has(prop) && Object.prototype.hasOwnProperty.call(target, prop)) {
+        if (typeof prop === 'string' && _PACKED_LOCALE_CODE_SET.has(prop) && Object.hasOwn(target, prop)) {
           return _hydratePackedBuiltinLocale(prop);
         }
         return Reflect.get(target, prop, receiver);
       },
       getOwnPropertyDescriptor(target, prop) {
-        if (typeof prop === 'string' && Object.prototype.hasOwnProperty.call(target, prop)) {
+        if (typeof prop === 'string' && Object.hasOwn(target, prop)) {
           const val = _hydratedBuiltinLocales.has(prop) ? _hydratedBuiltinLocales.get(prop) : undefined;
           return { value: val, writable: true, enumerable: true, configurable: true };
         }
@@ -446,7 +446,7 @@ function _hasExplicitLocaleOverride(code) {
   if (_IS_PACKED_LOCALE_MODE) {
     return _panelLocaleCustomOverrides.has(code);
   }
-  return Object.prototype.hasOwnProperty.call(_panelLocaleShell, code);
+  return Object.hasOwn(_panelLocaleShell, code);
 }
 
 function _restoreBuiltinPanelLocaleSlot(code) {
@@ -459,7 +459,7 @@ function _restoreBuiltinPanelLocaleSlot(code) {
     } else {
       delete _panelLocaleShell[code];
     }
-  } else if (Object.prototype.hasOwnProperty.call(_BUILTIN_PANEL_LOCALE_BUNDLES, code)) {
+  } else if (Object.hasOwn(_BUILTIN_PANEL_LOCALE_BUNDLES, code)) {
     _panelLocaleShell[code] = _BUILTIN_PANEL_LOCALE_BUNDLES[code];
   } else {
     delete _panelLocaleShell[code];
@@ -477,7 +477,7 @@ const PANEL_LOCALE_BUNDLES = _IS_PACKED_LOCALE_MODE
           if (_deletedPanelLocaleCodes.has(prop)) {
             return undefined;
           }
-          if (_PACKED_LOCALE_CODE_SET.has(prop) && Object.prototype.hasOwnProperty.call(target, prop)) {
+          if (_PACKED_LOCALE_CODE_SET.has(prop) && Object.hasOwn(target, prop)) {
             return _hydratePackedBuiltinLocale(prop);
           }
         }
@@ -509,7 +509,7 @@ const PANEL_LOCALE_BUNDLES = _IS_PACKED_LOCALE_MODE
         return Reflect.deleteProperty(target, prop);
       },
       getOwnPropertyDescriptor(target, prop) {
-        if (typeof prop === 'string' && Object.prototype.hasOwnProperty.call(target, prop)) {
+        if (typeof prop === 'string' && Object.hasOwn(target, prop)) {
           const val = _panelLocaleCustomOverrides.has(prop)
             ? _panelLocaleCustomOverrides.get(prop)
             : (_hydratedBuiltinLocales.has(prop) ? _hydratedBuiltinLocales.get(prop) : undefined);
@@ -583,7 +583,7 @@ function _syncGlobalLocaleBundles(forceReset = false) {
         continue;
       }
       if (!pack || typeof pack !== 'object' || Array.isArray(pack)) continue;
-      const basePack = Object.prototype.hasOwnProperty.call(_BUILTIN_PANEL_LOCALE_BUNDLES, code)
+      const basePack = Object.hasOwn(_BUILTIN_PANEL_LOCALE_BUNDLES, code)
         ? _BUILTIN_PANEL_LOCALE_BUNDLES[code]
         : null;
       if (basePack && typeof basePack === 'object') {
@@ -700,7 +700,7 @@ function _isolateRtlCached(text, normLang) {
 function lookupLocaleBundleValue(lang, key, enFallback = null) {
   const norm = VALID_PANEL_LANGUAGES.has(lang) ? lang : normalizePanelLanguage(lang);
   const globalReg = _readGlobalLocaleRegistry();
-  const hasGlobalEntry = Boolean(globalReg && Object.prototype.hasOwnProperty.call(globalReg, norm));
+  const hasGlobalEntry = Boolean(globalReg && Object.hasOwn(globalReg, norm));
   if (_BASE_TRI_PANEL_LANGUAGES.has(norm) && !hasGlobalEntry && !_hasExplicitLocaleOverride(norm)) {
     return null;
   }
@@ -713,12 +713,12 @@ function lookupLocaleBundleValue(lang, key, enFallback = null) {
     if (gPack && typeof gPack === 'object' && !Array.isArray(gPack)) {
       if (!curPack) {
         needsForceSync = true;
-      } else if (key && Object.prototype.hasOwnProperty.call(gPack, key) && curPack[key] !== gPack[key]) {
+      } else if (key && Object.hasOwn(gPack, key) && curPack[key] !== gPack[key]) {
         needsForceSync = true;
       } else if (
         enFallback
         && gPack.__phrases__
-        && Object.prototype.hasOwnProperty.call(gPack.__phrases__, enFallback)
+        && Object.hasOwn(gPack.__phrases__, enFallback)
         && (!curPack.__phrases__ || curPack.__phrases__[enFallback] !== gPack.__phrases__[enFallback])
       ) {
         needsForceSync = true;
@@ -728,10 +728,10 @@ function lookupLocaleBundleValue(lang, key, enFallback = null) {
   _syncGlobalLocaleBundles(needsForceSync);
   const bundle = PANEL_LOCALE_BUNDLES && PANEL_LOCALE_BUNDLES[norm];
   if (!bundle || typeof bundle !== 'object') return null;
-  if (key && Object.prototype.hasOwnProperty.call(bundle, key)) {
+  if (key && Object.hasOwn(bundle, key)) {
     return bundle[key];
   }
-  if (enFallback && bundle.__phrases__ && Object.prototype.hasOwnProperty.call(bundle.__phrases__, enFallback)) {
+  if (enFallback && bundle.__phrases__ && Object.hasOwn(bundle.__phrases__, enFallback)) {
     return bundle.__phrases__[enFallback];
   }
   return null;
@@ -747,9 +747,9 @@ function localizeDictObjectRecursive(lang, baseObj, nsPrefix, bundle) {
   for (const [k, v] of Object.entries(baseObj)) {
     const fullKey = nsPrefix ? `${nsPrefix}.${k}` : k;
     if (typeof v === 'string') {
-      if (bundle && Object.prototype.hasOwnProperty.call(bundle, fullKey)) {
+      if (bundle && Object.hasOwn(bundle, fullKey)) {
         out[k] = bundle[fullKey];
-      } else if (phrases && Object.prototype.hasOwnProperty.call(phrases, v)) {
+      } else if (phrases && Object.hasOwn(phrases, v)) {
         out[k] = phrases[v];
       } else {
         out[k] = v;
@@ -768,7 +768,7 @@ function localizeDictForLang(lang, triDict, namespace = '') {
   const norm = VALID_PANEL_LANGUAGES.has(lang) ? lang : normalizePanelLanguage(lang);
   const globalReg = _readGlobalLocaleRegistry();
   if (_BASE_TRI_PANEL_LANGUAGES.has(norm)) {
-    const hasGlobalEntry = Boolean(globalReg && Object.prototype.hasOwnProperty.call(globalReg, norm));
+    const hasGlobalEntry = Boolean(globalReg && Object.hasOwn(globalReg, norm));
     if (!hasGlobalEntry && !_hasExplicitLocaleOverride(norm)) {
       return triDict[norm] || triDict.en || triDict['zh-CN'] || {};
     }
@@ -7627,7 +7627,7 @@ function tForLang(lang, key, vars = null) {
     if (_BASE_TRI_PANEL_LANGUAGES.has(norm)) {
       const globalReg = _readGlobalLocaleRegistry();
       const hasTriOverride = _hasExplicitLocaleOverride(norm)
-        || Boolean(globalReg && Object.prototype.hasOwnProperty.call(globalReg, norm));
+        || Boolean(globalReg && Object.hasOwn(globalReg, norm));
       const overrideVal = hasTriOverride ? lookupLocaleBundleValue(norm, key, null) : null;
       text = overrideVal !== null && overrideVal !== undefined
         ? overrideVal
@@ -8072,21 +8072,6 @@ function localizeAcquisitionSource(val) {
   if (s.includes('促销') || s.includes('试用') || s.includes('Promo') || s.includes('Trial')) return t('plan.acqOpt.official_promo');
   if (s.includes('正常') || s.includes('付费') || s.includes('Standard') || s.includes('Paid')) return t('plan.acq.normal');
   if (s.includes('自定义') || s.includes('Custom')) return t('plan.acqOpt.custom_source');
-  return s;
-}
-
-function localizeCnyFormatted(str) {
-  if (!str) return '';
-  const s = String(str).trim();
-  const cleanVal = s.replace(/^[折合約\s≈()（）]+/, '').replace(/[()（）]/g, '').trim();
-  if (!cleanVal) return '';
-  return t('plan.cny.approx', { val: cleanVal });
-}
-
-function localizeUnknownLabel(val) {
-  if (val === null || val === undefined || val === '') return t('speed.unknown');
-  const s = String(val).trim();
-  if (s === '未知' || s === 'Unknown' || s.includes('未在当前会话中获取')) return t('speed.unknown');
   return s;
 }
 

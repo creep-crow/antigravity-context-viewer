@@ -1,0 +1,302 @@
+name: Lint & Format
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  js-and-hygiene:
+    name: JavaScript Format (New), Syntax & Repo Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22"
+
+      - name: Resolve base commit
+        id: diff-base
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base_sha=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
+          elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base_sha="$PUSH_BEFORE_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            base_sha="$(git rev-parse HEAD~1)"
+          fi
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+
+          locales_changed="false"
+          if [[ -n "$base_sha" ]]; then
+            if ! git diff --quiet --diff-filter=ACMRD "${base_sha}...HEAD" -- \
+              'src/renderer/locales/' 'src/renderer/i18n*' 'src/renderer/template.html' 'i18n/' 'scripts/check-locales.js'; then
+              locales_changed="true"
+            fi
+          fi
+          echo "locales_changed=$locales_changed" >> "$GITHUB_OUTPUT"
+
+      - name: Run lint helper and workflow scope tests
+        run: node --test tests/check-changed-format.test.js tests/lint-workflow.test.js tests/check-dead-functions.test.js
+
+      - name: Check formatting on new JS/JSON/Markdown files (Prettier)
+        if: steps.diff-base.outputs.base_sha != ''
+        run: node scripts/check-changed-format.js --check --added-only --base "${{ steps.diff-base.outputs.base_sha }}"
+
+      - name: Check JavaScript syntax (node --check)
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(git ls-files -z '*.js' ':!lib/meter-renderer.js')
+
+      - name: Check i18n locales (when locale/i18n files change)
+        if: steps.diff-base.outputs.locales_changed == 'true'
+        run: npm run check:locales
+
+      - name: Run strict i18n audit
+        run: npm run check:i18n-strict
+
+      - name: Check for unreferenced private functions
+        run: npm run check:dead-functions
+
+      - name: Check repository cleanliness
+        run: npm run check:clean -- --no-release
+
+  windows-format-check:
+    name: Windows Format Check (New Files)
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22"
+
+      - name: Resolve base commit
+        id: diff-base
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base_sha=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
+          elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base_sha="$PUSH_BEFORE_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            base_sha="$(git rev-parse HEAD~1)"
+          fi
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Run changed-format helper tests on Windows
+        run: node --test tests/check-changed-format.test.js
+
+      - name: Check formatting on new files via npm on Windows
+        if: steps.diff-base.outputs.base_sha != ''
+        run: npm run format:check:changed -- --added-only --base "${{ steps.diff-base.outputs.base_sha }}"
+
+      - name: Check formatting on new files via node on Windows
+        if: steps.diff-base.outputs.base_sha != ''
+        run: node scripts/check-changed-format.js --check --added-only --base "${{ steps.diff-base.outputs.base_sha }}"
+
+  python-lint:
+    name: Python Lint & Format (Ruff, Changed Files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Find changed Python files
+        id: py-files
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base_sha=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
+          elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base_sha="$PUSH_BEFORE_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            base_sha="$(git rev-parse HEAD~1)"
+          fi
+
+          py_list="${RUNNER_TEMP:-/tmp}/changed-py.zlist"
+          if [[ -n "$base_sha" ]]; then
+            git diff --name-only --diff-filter=ACMR -z "${base_sha}...HEAD" -- '*.py' > "$py_list" || true
+          else
+            : > "$py_list"
+          fi
+
+          if [[ -s "$py_list" ]]; then
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
+            echo "No changed Python files to lint."
+          fi
+
+      - name: Set up Python 3.12
+        if: steps.py-files.outputs.has_files == 'true'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Ruff
+        if: steps.py-files.outputs.has_files == 'true'
+        run: python3 -m pip install --no-cache-dir ruff==0.17.6
+
+      - name: Run Ruff lint check on changed files
+        if: steps.py-files.outputs.has_files == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          xargs -0 ruff check -- < "${RUNNER_TEMP:-/tmp}/changed-py.zlist"
+
+      - name: Run Ruff format check on changed files
+        if: steps.py-files.outputs.has_files == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          xargs -0 ruff format --check -- < "${RUNNER_TEMP:-/tmp}/changed-py.zlist"
+
+  rust-lint:
+    name: Rust Format & Clippy (Changed Crate Files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Find changed Rust files
+        id: rs-files
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base_sha=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
+          elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base_sha="$PUSH_BEFORE_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            base_sha="$(git rev-parse HEAD~1)"
+          fi
+
+          rs_list="${RUNNER_TEMP:-/tmp}/changed-rs.zlist"
+          if [[ -n "$base_sha" ]]; then
+            git diff --name-only --diff-filter=ACMR -z "${base_sha}...HEAD" -- 'native/acv-native/*.rs' 'native/acv-native/**/*.rs' > "$rs_list" || true
+            if ! git diff --quiet --diff-filter=ACMRD "${base_sha}...HEAD" -- \
+              'native/acv-native/src/' 'native/acv-native/build.rs' 'native/acv-native/Cargo.toml' 'native/acv-native/Cargo.lock'; then
+              echo "has_crate_changes=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "has_crate_changes=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            : > "$rs_list"
+            echo "has_crate_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [[ -s "$rs_list" ]]; then
+            echo "has_rs_files=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_rs_files=false" >> "$GITHUB_OUTPUT"
+            echo "No changed Rust source files to format-check."
+          fi
+
+      - name: Set up Rust toolchain
+        if: steps.rs-files.outputs.has_rs_files == 'true' || steps.rs-files.outputs.has_crate_changes == 'true'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Check Rust formatting on changed files (rustfmt)
+        if: steps.rs-files.outputs.has_rs_files == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          xargs -0 rustfmt --edition 2021 --check -- < "${RUNNER_TEMP:-/tmp}/changed-rs.zlist"
+
+      - name: Run Rust Clippy (strict)
+        if: steps.rs-files.outputs.has_crate_changes == 'true'
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/acv-native-target
+        run: cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings

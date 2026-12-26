@@ -123,7 +123,8 @@ test('上游词典合并一致性、版权署名及 2.34.0 核心界面翻译与
   assert.ok(readmeZh.includes('<b>简体中文</b>') && readmeZh.includes('aabbWei') && readmeZh.includes('antigravity-cn-community'));
   assert.ok(readmeEn.includes('aabbWei') && readmeEn.includes('antigravity-cn-community'));
   assert.ok(/Antigravity 界面汉化基于 Antigravity-Chinese-Localization[，。,.]\s*感谢 aabbWei 与 antigravity-cn-community 贡献者/.test(relNotes));
-  assert.ok(pkgScript.includes("'THIRD_PARTY_NOTICES.md'"));
+  const { COMMON_FILES } = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
+  assert.ok(COMMON_FILES.includes('THIRD_PARTY_NOTICES.md'));
 
   const engine = createI18nEngine(dict);
 
@@ -757,8 +758,8 @@ test('Issue #203 回归：文档路径与拆分路径 DOM 节点绝不被误汉�
       nextSibling: null,
       previousSibling: null,
       isConnected: true,
-      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+      getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; },
       setAttribute(k, v) { this.attrs[k] = String(v); },
       closest() { return null; },
       get textContent() {

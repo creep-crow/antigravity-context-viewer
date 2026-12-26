@@ -108,7 +108,7 @@
   }
 
   function st(key, vars = null, fallback = '') {
-    let text = Object.prototype.hasOwnProperty.call(activeI18n, key) ? activeI18n[key] : (fallback || key);
+    let text = Object.hasOwn(activeI18n, key) ? activeI18n[key] : (fallback || key);
     if (vars && typeof vars === 'object') {
       text = String(text).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''));
     }
@@ -119,22 +119,22 @@
     if (!rootNode || typeof rootNode.querySelectorAll !== 'function') return;
     for (const node of rootNode.querySelectorAll('[data-i18n]')) {
       const k = node.getAttribute('data-i18n');
-      if (k && Object.prototype.hasOwnProperty.call(activeI18n, k)) {
+      if (k && Object.hasOwn(activeI18n, k)) {
         const prefix = node.getAttribute('data-i18n-prefix') || '';
         setTextIfChanged(node, prefix + st(k));
       }
     }
     for (const node of rootNode.querySelectorAll('[data-i18n-title]')) {
       const k = node.getAttribute('data-i18n-title');
-      if (k && Object.prototype.hasOwnProperty.call(activeI18n, k)) setAttrIfChanged(node, 'title', st(k));
+      if (k && Object.hasOwn(activeI18n, k)) setAttrIfChanged(node, 'title', st(k));
     }
     for (const node of rootNode.querySelectorAll('[data-i18n-placeholder]')) {
       const k = node.getAttribute('data-i18n-placeholder');
-      if (k && Object.prototype.hasOwnProperty.call(activeI18n, k)) setAttrIfChanged(node, 'placeholder', st(k));
+      if (k && Object.hasOwn(activeI18n, k)) setAttrIfChanged(node, 'placeholder', st(k));
     }
     for (const node of rootNode.querySelectorAll('[data-i18n-aria]')) {
       const k = node.getAttribute('data-i18n-aria');
-      if (k && Object.prototype.hasOwnProperty.call(activeI18n, k)) setAttrIfChanged(node, 'aria-label', st(k));
+      if (k && Object.hasOwn(activeI18n, k)) setAttrIfChanged(node, 'aria-label', st(k));
     }
   }
 

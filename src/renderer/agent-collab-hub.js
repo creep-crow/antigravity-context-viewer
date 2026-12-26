@@ -956,47 +956,7 @@ function omCollabCountActiveAgents(mainAgent, subNodes, delegatedTasks) {
   return activeKeys.size;
 }
 
-function omCollabDigestText(input) {
-  const str = String(input || '');
-  let h1 = 0x811c9dc5;
-  let h2 = 0x01000193;
-  for (let i = 0; i < str.length; i += 1) {
-    const ch = str.charCodeAt(i);
-    h1 ^= ch;
-    h1 = Math.imul(h1, 0x01000193) >>> 0;
-    h2 ^= (ch + ((i + 1) & 0xff));
-    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
-  }
-  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
-}
-
 const OM_COLLAB_MAX_SNAP_CACHE_ENTRIES = 8;
-
-function omCollabFnv1aMixNum(hash, num) {
-  let h = hash >>> 0;
-  if (typeof num !== 'number') {
-    if (num === null || num === undefined || num === '') {
-      return Math.imul(h ^ 0x5bd1e995, 16777619) >>> 0;
-    }
-    const parsed = +num;
-    if (parsed !== parsed) return Math.imul(h ^ 0x7fffffff, 16777619) >>> 0;
-    const loP = parsed | 0;
-    const subP = ((parsed - loP) * 1000) | 0;
-    h = Math.imul(h ^ loP ^ (subP << 16), 16777619) >>> 0;
-    if (parsed >= 4294967296 || parsed <= -4294967296) {
-      h = Math.imul(h ^ ((parsed / 4294967296) | 0), 16777619) >>> 0;
-    }
-    return h;
-  }
-  if (num !== num) return Math.imul(h ^ 0x7fffffff, 16777619) >>> 0;
-  const lo = num | 0;
-  const sub = ((num - lo) * 1000) | 0;
-  h = Math.imul(h ^ lo ^ (sub << 16), 16777619) >>> 0;
-  if (num >= 4294967296 || num <= -4294967296) {
-    h = Math.imul(h ^ ((num / 4294967296) | 0), 16777619) >>> 0;
-  }
-  return h;
-}
 
 function omCollabFnv1aMixStr(hash, val) {
   let h = hash | 0;

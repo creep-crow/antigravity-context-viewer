@@ -1871,8 +1871,8 @@ test('18. [Path & Prototype Hardening] collector 入口自清洗、嵌套原型�
     const nestedMalicious = JSON.parse('{"settingsPath":"/evil","uiPreferences":{"__proto__":{"polluted":1},"constructor":{"x":1},"themeMode":"dark"}}');
     const stripped = collector.stripClientSettingsPathOverrides(nestedMalicious);
     assert.equal(stripped.settingsPath, undefined);
-    assert.equal(Object.prototype.hasOwnProperty.call(stripped.uiPreferences, '__proto__'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(stripped.uiPreferences, 'constructor'), false);
+    assert.equal(Object.hasOwn(stripped.uiPreferences, '__proto__'), false);
+    assert.equal(Object.hasOwn(stripped.uiPreferences, 'constructor'), false);
     assert.equal(stripped.uiPreferences.themeMode, 'dark');
 
     process.env.AG_DIR = trustedDir;

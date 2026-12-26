@@ -8,6 +8,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
 const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'), 'utf8');
 const NP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt.js'), 'utf8');
 const TFX_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
@@ -739,6 +740,11 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
 
   const server = http.createServer((req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
+    if (urlPath === '/composer-dom-heuristics.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(COMPOSER_DOM_HEURISTICS_SRC);
+      return;
+    }
     if (urlPath === '/next-prompt-alignment.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(NP_ALIGN_SRC);
@@ -803,6 +809,7 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
           document.head.appendChild(s);
         });
 
+        await load('/composer-dom-heuristics.js');
         await load('/next-prompt-alignment.js');
         await load('/next-prompt-runtime.js');
         await load('/typing-prediction-fx.js');

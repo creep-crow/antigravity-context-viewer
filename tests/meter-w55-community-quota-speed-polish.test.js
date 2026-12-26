@@ -508,7 +508,7 @@ async function withHeadlessChromium(routes, runFn, opts = {}) {
   const dpr = opts.dpr || 2;
   const server = http.createServer((req, res) => {
     const reqUrl = String(req.url || '/').split('?')[0];
-    if (Object.prototype.hasOwnProperty.call(routes, reqUrl)) {
+    if (Object.hasOwn(routes, reqUrl)) {
       const route = routes[reqUrl];
       res.writeHead(200, { 'Content-Type': route.contentType || 'text/plain; charset=utf-8' });
       res.end(route.body);

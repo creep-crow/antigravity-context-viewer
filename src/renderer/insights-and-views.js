@@ -5440,7 +5440,7 @@
       || null;
     const resolveScopedAccountEntry = (mapObj) => {
       if (!mapObj || typeof mapObj !== 'object' || accountScope === 'all') return null;
-      if (Object.prototype.hasOwnProperty.call(mapObj, accountScope)) return mapObj[accountScope];
+      if (Object.hasOwn(mapObj, accountScope)) return mapObj[accountScope];
       const normScope = accountScope.trim().toLowerCase();
       const matchedLowKeys = new Set([normScope]);
       for (const ac of (Array.isArray(accountInfo.accounts) ? accountInfo.accounts : [])) {
@@ -5448,8 +5448,8 @@
         const emailLow = String(ac.email || '').trim().toLowerCase();
         const sk = String(ac.accountScopeKey || ac.accountId || '').trim();
         if ((emailLow && emailLow === normScope) || (sk && sk.toLowerCase() === normScope)) {
-          if (sk && Object.prototype.hasOwnProperty.call(mapObj, sk)) return mapObj[sk];
-          if (emailLow && Object.prototype.hasOwnProperty.call(mapObj, emailLow)) return mapObj[emailLow];
+          if (sk && Object.hasOwn(mapObj, sk)) return mapObj[sk];
+          if (emailLow && Object.hasOwn(mapObj, emailLow)) return mapObj[emailLow];
           if (sk) matchedLowKeys.add(sk.toLowerCase());
           if (emailLow) matchedLowKeys.add(emailLow);
         }

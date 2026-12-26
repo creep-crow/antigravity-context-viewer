@@ -703,7 +703,7 @@ async function runBrowserAssertion(htmlContent, extraRoutes = {}) {
       });
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(extraRoutes, reqUrl)) {
+    if (Object.hasOwn(extraRoutes, reqUrl)) {
       const route = extraRoutes[reqUrl];
       res.writeHead(200, { 'Content-Type': route.contentType || 'application/javascript; charset=utf-8' });
       res.end(route.body);

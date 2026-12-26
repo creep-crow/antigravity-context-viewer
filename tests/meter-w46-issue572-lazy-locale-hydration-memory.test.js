@@ -479,7 +479,7 @@ test('W46-1.1 轻量省内存模式 8 个预注册词条在全部 32 语种下�
 
       if (code !== 'zh-CN' && code !== 'zh-TW' && code !== 'en') {
         assert.ok(
-          Object.prototype.hasOwnProperty.call(bundles[code], key),
+          Object.hasOwn(bundles[code], key),
           `locales/${code}.json 必须持久化包含键 ${key}`
         );
         const rawInBundle = bundles[code][key];
@@ -540,12 +540,12 @@ test('W46-1.2 Packed Lazy Hydration 模式下默认三语 (zh-CN / zh-TW / en) �
   assert.deepEqual(proxyKeys, expectedExtraCodes, 'Object.keys(PANEL_LOCALE_BUNDLES) 必须完整返回 29 个扩展语种代码');
   assert.deepEqual(Reflect.ownKeys(api.PANEL_LOCALE_BUNDLES).sort(), expectedExtraCodes);
   for (const code of expectedExtraCodes) {
-    assert.equal(Object.prototype.hasOwnProperty.call(api.PANEL_LOCALE_BUNDLES, code), true);
+    assert.equal(Object.hasOwn(api.PANEL_LOCALE_BUNDLES, code), true);
     assert.equal(code in api.PANEL_LOCALE_BUNDLES, true);
     const desc = Object.getOwnPropertyDescriptor(api.PANEL_LOCALE_BUNDLES, code);
     assert.ok(desc && desc.enumerable === true && desc.configurable === true);
   }
-  assert.equal(Object.prototype.hasOwnProperty.call(api.PANEL_LOCALE_BUNDLES, 'zh-CN'), false);
+  assert.equal(Object.hasOwn(api.PANEL_LOCALE_BUNDLES, 'zh-CN'), false);
 
   const afterTriStats = ctx.__AG_GET_LOCALE_HYDRATION_STATS__();
   assert.equal(afterTriStats.hydratedCount, 0, '默认三语与键枚举操作后 hydratedCount 必须严格 === 0');
@@ -560,7 +560,7 @@ test('W46-1.3 按需单语种懒解压、__phrases__ 短语命中、ar RTL 数�
 
   const jaLiteTitle = api.PANEL_LOCALE_BUNDLES.ja['ns.liteMode.title'];
   assert.equal(jaLiteTitle, bundles.ja['ns.liteMode.title']);
-  assert.equal(Object.prototype.hasOwnProperty.call(api.PANEL_LOCALE_BUNDLES.ja, 'quota.board.geminiSub'), true);
+  assert.equal(Object.hasOwn(api.PANEL_LOCALE_BUNDLES.ja, 'quota.board.geminiSub'), true);
   assert.equal(api.PANEL_LOCALE_BUNDLES.ja['quota.board.geminiSub'], '');
 
   let stats = normalizeCrossRealm(api.getLocaleHydrationStats());

@@ -32,7 +32,6 @@ const { discoverAntigravityCdp, createCdpClient, parseExplicitPort, normalizeLoo
 const {
   install,
   findAsarPath,
-  tryHotInject,
   tryHotInjectDetailed,
   probeLiveHostRuntimeInfo,
   shutdownLiveHostGracefully,
@@ -47,7 +46,7 @@ const { compareVersions } = require(resolveLibModule('meter-core'));
 const { renameFileWithTransientRetrySync, unlinkTempWithDeferredRetry } = require(resolveLibModule('meter-storage'));
 const { PROJECT_VERSION } = require(resolveLibModule('modules-config'));
 const { redactProxyUrl } = require(resolveLibModule('meter-proxy'));
-const { analyzeBinary, analyzeBinaryAsync, applyUnlock, restoreUnlock, detectCliBinary, AUTHOR_INFO } = require(resolveLibModule('meter-context-unlock'));
+const { analyzeBinaryAsync, applyUnlock, restoreUnlock, detectCliBinary, AUTHOR_INFO } = require(resolveLibModule('meter-context-unlock'));
 const {
   isAllowedPluginIframeUrl,
   buildEmptyRuntimeI18nProbe,
@@ -5807,7 +5806,7 @@ function getParsedFlagValue(parsedArgs, ...flagNames) {
   const vals = parsedArgs.flagValues;
   if (vals) {
     for (let i = flagNames.length - 1; i >= 0; i--) {
-      if (Object.prototype.hasOwnProperty.call(vals, flagNames[i])) {
+      if (Object.hasOwn(vals, flagNames[i])) {
         return vals[flagNames[i]];
       }
     }
@@ -6599,7 +6598,7 @@ async function main() {
     if (!res.ok) throw new Error(res.error);
     console.log('已卸载移除 Auto 智能审批护栏。');
   } else if (cmd === 'modules') {
-    const { loadModulesConfig, detectAndMigrateLegacyConfigs } = require(resolveLibModule('modules-config'));
+    const { loadModulesConfig } = require(resolveLibModule('modules-config'));
     const cfg = loadModulesConfig(resolvedStateDir ? { stateDir: resolvedStateDir } : {});
     const asarPath = findAsarPath(customPath);
     let asarUtils = '';

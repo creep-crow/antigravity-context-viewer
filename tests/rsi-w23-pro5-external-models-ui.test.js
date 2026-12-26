@@ -633,7 +633,7 @@ test('R23-09.2: 多张未保存新建模型卡使用稳定 _uiKey，删前卡后
   const savedProv = savedPayload.providers.find((p) => p.id === 'custom_cards');
   assert.equal(savedProv.models.length, 2);
   for (const m of savedProv.models) {
-    assert.equal(Object.prototype.hasOwnProperty.call(m, '_uiKey'), false);
+    assert.equal(Object.hasOwn(m, '_uiKey'), false);
     assert.equal(JSON.stringify(m).includes('_uiKey'), false);
   }
 

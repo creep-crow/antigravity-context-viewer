@@ -317,7 +317,7 @@ function createMiniDomHarness() {
       if (key === 'alt') this.alt = val;
     }
     getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+      return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
     }
     removeAttribute(k) {
       delete this.attrs[k];

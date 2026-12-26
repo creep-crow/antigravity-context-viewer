@@ -8,6 +8,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
 const TP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'), 'utf8');
 const TFX_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
 const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'), 'utf8');
@@ -177,6 +178,11 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
 
   const server = http.createServer((req, res) => {
     const u = (req.url || '/').split('?')[0];
+    if (u === '/composer-dom-heuristics.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(COMPOSER_DOM_HEURISTICS_SRC);
+      return;
+    }
     if (u === '/typing-prediction-fx.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(TFX_SRC);
@@ -260,6 +266,7 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
           s.onerror = () => rej(new Error('Script load error: ' + src));
           document.head.appendChild(s);
         });
+        await load('/composer-dom-heuristics.js');
         await load('/typing-prediction-fx.js');
         await load('/typing-predictor.js');
         await load('/next-prompt-alignment.js');

@@ -772,8 +772,8 @@ test('R25-10: code-block-collapse mounts lightweight childList-only split-slot o
   assert.equal(splitObs.calls.length, 1);
   assert.equal(splitObs.calls[0].target, splitRoot);
   assert.deepEqual(splitObs.calls[0].opts, { childList: true, subtree: true });
-  assert.equal(Object.prototype.hasOwnProperty.call(splitObs.calls[0].opts, 'characterData'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(splitObs.calls[0].opts, 'attributes'), false);
+  assert.equal(Object.hasOwn(splitObs.calls[0].opts, 'characterData'), false);
+  assert.equal(Object.hasOwn(splitObs.calls[0].opts, 'attributes'), false);
   assert.equal(mainObs.calls[0].target, leftConv);
   assert.equal(mainObs.calls[0].opts.characterData, true);
 

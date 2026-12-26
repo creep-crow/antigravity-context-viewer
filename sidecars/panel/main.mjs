@@ -605,7 +605,7 @@ export function resolveSidecarLanguageBundle(settingsObj) {
     'zh-CN'
   ).trim() || 'zh-CN';
   const dicts = loadSidecarI18nDicts();
-  const code = Object.prototype.hasOwnProperty.call(dicts, raw)
+  const code = Object.hasOwn(dicts, raw)
     ? raw
     : normalizeSidecarLocaleCode(raw);
   const baseEn = dicts.en || {};

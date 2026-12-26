@@ -397,7 +397,7 @@ function loadExtModelsInVm(dict = null) {
         this.detail = init?.detail;
       }
     },
-    t: (key) => (dict && Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key),
+    t: (key) => (dict && Object.hasOwn(dict, key) ? dict[key] : key),
     URL,
     Date,
     Math,

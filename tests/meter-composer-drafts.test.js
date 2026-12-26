@@ -35,7 +35,7 @@ function createMiniDom() {
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
       removeAttribute(k) { delete attrs[k]; },
       appendChild(c) {
         c.parentElement = this;
@@ -503,6 +503,7 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
   }
 
   const rootDir = path.resolve(__dirname, '..');
+  const heuristicsJs = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
   const draftsJs = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'composer-drafts.js'), 'utf8');
 
   const html = `<!DOCTYPE html>
@@ -520,6 +521,7 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
 <div class="surface-composer">
   <div id="lex-editor" data-lexical-editor="true" contenteditable="true" role="textbox"></div>
 </div>
+<script src="/composer-dom-heuristics.js"></script>
 <script src="/composer-drafts.js"></script>
 <script>
   const editor = document.getElementById('lex-editor');
@@ -555,6 +557,11 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
 </html>`;
 
   const server = http.createServer((req, res) => {
+    if (req.url === '/composer-dom-heuristics.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(heuristicsJs);
+      return;
+    }
     if (req.url === '/composer-drafts.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(draftsJs);
@@ -971,11 +978,16 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
     });
     const spyRes = await spyBridge.dispatch('/composer-drafts', injectedPayload);
     assert.equal(spyRes.ok, true);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'overridePathOrDir'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'agDir'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'settingsPath'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'options'), false);
-    assert.deepEqual(capturedBridgeOpts, {});
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'overridePathOrDir'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'agDir'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'settingsPath'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'options'), false);
+    assert.deepEqual(capturedBridgeOpts, {
+      homeDir: bridgeProfile.homeDir,
+      agDir: path.join(bridgeProfile.homeDir, '.gemini', 'antigravity'),
+      agCliDir: path.join(bridgeProfile.homeDir, '.gemini', 'antigravity-cli'),
+      daemonDir: bridgeProfile.homeDir
+    });
 
     const prevAgDir = process.env.AG_DIR;
     const prevStateDir = process.env.AG_METER_STATE_DIR;
@@ -1347,7 +1359,7 @@ test('9. 真实 Chromium 联动：composer-drafts + typing-predictor + next-prom
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-compat-'));
   try {
     const file = path.join(tmp, 'compat.html');
-    const scripts = ['next-prompt', 'typing-prediction-fx', 'typing-predictor', 'composer-drafts']
+    const scripts = ['composer-dom-heuristics', 'next-prompt', 'typing-prediction-fx', 'typing-predictor', 'composer-drafts']
       .map((name) => pathToFileURL(path.resolve(__dirname, '../src/renderer', name + '.js')).href)
       .map((url) => `<script src="${url}"></script>`)
       .join('\n');
@@ -1494,6 +1506,7 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-edge-'));
   try {
     const file = path.join(tmp, 'edge.html');
+    const cdhUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')).href;
     const tpUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/typing-predictor.js')).href;
     const cdUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-drafts.js')).href;
     fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
@@ -1511,6 +1524,7 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
         <div id="ed2" contenteditable="true" data-lexical-editor="true" role="combobox" style="height:40px"></div>
         <button id="mic2" aria-label="Dictate">mic2</button>
       </div>
+      <script src="${cdhUrl}"></script>
       <script src="${tpUrl}"></script>
       <script src="${cdUrl}"></script>
       <script>
@@ -1671,7 +1685,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
     })
   };
   const storage = {
-    getItem: (k) => (Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null),
+    getItem: (k) => (Object.hasOwn(memStore, k) ? memStore[k] : null),
     setItem: (k, v) => { memStore[k] = String(v); },
     removeItem: (k) => { delete memStore[k]; }
   };
@@ -1685,6 +1699,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
   ].find((file) => file && fs.existsSync(file));
   assert.ok(browser, '需要系统 Chromium/Edge 执行真实浏览器验证');
 
+  const cdhUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')).href;
   const draftsUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-drafts.js')).href;
   const htmlFile = path.join(tmpDir, 'r4-pr2.html');
   fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8"><style>
@@ -1704,6 +1719,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
     </div>
     <div id="composer-status-bar">status</div>
   </div>
+  <script src="${cdhUrl}"></script>
   <script src="${draftsUrl}"></script>
   <script>
     (async () => {
@@ -1748,7 +1764,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
         })
       };
       const memStorage = {
-        getItem: (k) => (Object.prototype.hasOwnProperty.call(ls, k) ? ls[k] : null),
+        getItem: (k) => (Object.hasOwn(ls, k) ? ls[k] : null),
         setItem: (k, v) => { ls[k] = String(v); },
         removeItem: (k) => { delete ls[k]; }
       };
@@ -3668,7 +3684,11 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   const chip1 = makeEl('div', { 'data-testid': 'chat-composer-attachment' });
   chip1.textContent = 'shot1.png';
   home1.composer.appendChild(chip1);
-  await new Promise(r => setTimeout(r, 40));
+  // Attachment acceptance can span multiple timer turns on a busy Windows host.
+  const attachmentDeadline = Date.now() + 1000;
+  while (!disk.get('draft:new:proj-alpha')?.files?.length && Date.now() < attachmentDeadline) {
+    await new Promise(r => setTimeout(r, 10));
+  }
   assert.equal(disk.get('draft:new:proj-alpha')?.files?.length, 1);
 
   const enterEv = { key: 'Enter', target: home1.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
@@ -5688,7 +5708,7 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   await new Promise(r => setTimeout(r, 120));
 
   const subCache = JSON.parse(sStorage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}');
-  assert.equal(Object.prototype.hasOwnProperty.call(subCache, 'draft:new:proj-sub-dst'), false,
+  assert.equal(Object.hasOwn(subCache, 'draft:new:proj-sub-dst'), false,
     'aborted post-submit migration must NEVER write stale draft back to cache[safeNext]');
   assert.equal(collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-sub-dst' }, storeOpts).draft, null,
     'aborted post-submit migration must leave disk draft:new:proj-sub-dst empty');

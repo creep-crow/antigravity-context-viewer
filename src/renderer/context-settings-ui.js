@@ -3103,11 +3103,11 @@ const {
     } else {
       norm = String(lang || '').trim();
     }
-    if (norm && Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_I18N, norm)) {
+    if (norm && Object.hasOwn(SETTING_VERSION_TAG_I18N, norm)) {
       return SETTING_VERSION_TAG_I18N[norm];
     }
     var low = String(norm || lang || '').trim().toLowerCase().replace(/_/g, '-');
-    if (low && Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_LANG_ALIASES, low)) {
+    if (low && Object.hasOwn(SETTING_VERSION_TAG_LANG_ALIASES, low)) {
       return SETTING_VERSION_TAG_I18N[SETTING_VERSION_TAG_LANG_ALIASES[low]];
     }
     if (low) {
@@ -3119,7 +3119,7 @@ const {
         if (keys[i].toLowerCase() === low) return SETTING_VERSION_TAG_I18N[keys[i]];
       }
       var prefix = low.split('-')[0];
-      if (Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_LANG_ALIASES, prefix)) {
+      if (Object.hasOwn(SETTING_VERSION_TAG_LANG_ALIASES, prefix)) {
         return SETTING_VERSION_TAG_I18N[SETTING_VERSION_TAG_LANG_ALIASES[prefix]];
       }
       for (var j = 0; j < keys.length; j++) {
@@ -3457,10 +3457,10 @@ const {
   function resolveSettingSinceVersionFromKey(rawKey) {
     var key = String(rawKey || '').trim();
     if (!key) return '';
-    if (Object.prototype.hasOwnProperty.call(SETTING_SINCE_VERSIONS, key)) {
+    if (Object.hasOwn(SETTING_SINCE_VERSIONS, key)) {
       return SETTING_SINCE_VERSIONS[key];
     }
-    if (Object.prototype.hasOwnProperty.call(SETTING_SWITCH_SINCE_VERSIONS, key)) {
+    if (Object.hasOwn(SETTING_SWITCH_SINCE_VERSIONS, key)) {
       return SETTING_SWITCH_SINCE_VERSIONS[key];
     }
     if (key.indexOf('ag-tfx-row-') === 0) return '1.0.2';
@@ -3503,7 +3503,7 @@ const {
       for (var ii = 0; ii < idNodes.length; ii++) {
         var cid = idNodes[ii].id || (idNodes[ii].getAttribute ? idNodes[ii].getAttribute('id') : '') || '';
         if (!cid) continue;
-        if (Object.prototype.hasOwnProperty.call(SETTING_SINCE_VERSIONS, cid)) {
+        if (Object.hasOwn(SETTING_SINCE_VERSIONS, cid)) {
           return normalizeSettingVersion(SETTING_SINCE_VERSIONS[cid]);
         }
       }
@@ -3776,7 +3776,7 @@ const {
 
   function resolveLiteModeFallbackDict(lang) {
     var raw = String(lang || 'zh-CN').trim();
-    if (Object.prototype.hasOwnProperty.call(LITE_MODE_FALLBACK_I18N, raw)) {
+    if (Object.hasOwn(LITE_MODE_FALLBACK_I18N, raw)) {
       return LITE_MODE_FALLBACK_I18N[raw];
     }
     if (/^zh[-_](tw|hk|mo|hant)/i.test(raw)) return LITE_MODE_FALLBACK_I18N['zh-TW'];
@@ -16015,10 +16015,10 @@ svg[hidden] {
     var starMeta = status.starBadgeUi || data.starBadgeUi || {};
     var starVerifyInfo = classifyStarBadgeVerifyState(starMeta, data, resolvedT, starHelper);
     var hasExplicitStarProp = Boolean(
-      (data.settings && Object.prototype.hasOwnProperty.call(data.settings, 'starBadge'))
-      || Object.prototype.hasOwnProperty.call(data, 'starBadge')
+      (data.settings && Object.hasOwn(data.settings, 'starBadge'))
+      || Object.hasOwn(data, 'starBadge')
     );
-    var incomingStarRaw = (data.settings && Object.prototype.hasOwnProperty.call(data.settings, 'starBadge'))
+    var incomingStarRaw = (data.settings && Object.hasOwn(data.settings, 'starBadge'))
       ? data.settings.starBadge
       : data.starBadge;
     var stickyStar = resolveStickyStarBadgeState(container, incomingStarRaw, hasExplicitStarProp, starVerifyInfo, starHelper);
@@ -22719,10 +22719,10 @@ svg[hidden] {
     var cgResolvedT = typeof data?.t === 'function' ? data.t : (typeof t === 'function' ? t : undefined);
     var cgVerifyInfo = classifyStarBadgeVerifyState(cgStarMeta, data, cgResolvedT, cgStarHelper);
     var cgHasExplicitStar = Boolean(
-      (data && Object.prototype.hasOwnProperty.call(data, 'starBadge'))
-      || (data?.settings && Object.prototype.hasOwnProperty.call(data.settings, 'starBadge'))
+      (data && Object.hasOwn(data, 'starBadge'))
+      || (data?.settings && Object.hasOwn(data.settings, 'starBadge'))
     );
-    var cgIncomingStar = (data && Object.prototype.hasOwnProperty.call(data, 'starBadge'))
+    var cgIncomingStar = (data && Object.hasOwn(data, 'starBadge'))
       ? data.starBadge
       : data?.settings?.starBadge;
     var cgStickyStar = resolveStickyStarBadgeState(container, cgIncomingStar, cgHasExplicitStar, cgVerifyInfo, cgStarHelper);

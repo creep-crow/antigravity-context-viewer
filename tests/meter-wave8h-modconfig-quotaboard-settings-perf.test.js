@@ -37,7 +37,7 @@ function loadI18nHelper() {
       }
       ext = localeCache.get(lang);
     }
-    const raw = (ext && Object.prototype.hasOwnProperty.call(ext, key))
+    const raw = (ext && Object.hasOwn(ext, key))
       ? ext[key]
       : (baseDict[key]?.[lang] ?? baseDict[key]?.en ?? baseDict[key]?.['zh-CN'] ?? key);
     return String(raw).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));

@@ -1047,7 +1047,7 @@ test('PR #11/#12 禁用汉化但开启品牌翻译时，translateElement 不翻�
       nodeType: 1,
       tagName: 'DIV',
       getAttribute: (k) => attrs[k] || null,
-      hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+      hasAttribute: (k) => Object.hasOwn(attrs, k),
       setAttribute: (k, v) => { attrs[k] = v; },
       firstChild: textChild,
       closest: () => null

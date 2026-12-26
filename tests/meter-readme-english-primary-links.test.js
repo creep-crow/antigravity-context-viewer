@@ -196,9 +196,8 @@ test('全部 22 份 README 中的所有本地 href / src / srcset / Markdown 相
 });
 
 test('发布包与原生插件清单均包含英文主 README.md 与简体中文 README.zh-CN.md', () => {
-  const packSrc = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'package-release.js'), 'utf8');
-  const nativeSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'native-plugin-installer.js'), 'utf8');
+  const { COMMON_FILES, NATIVE_PLUGIN_FILES } = require(path.join(ROOT_DIR, 'lib', 'runtime-manifest.js'));
 
-  assert.ok(packSrc.includes("'README.md'") && packSrc.includes("'README.zh-CN.md'") && packSrc.includes("'README.en.md'"));
-  assert.ok(nativeSrc.includes("'README.md'") && nativeSrc.includes("'README.zh-CN.md'") && nativeSrc.includes("'README.en.md'"));
+  assert.ok(COMMON_FILES.includes('README.md') && COMMON_FILES.includes('README.zh-CN.md') && COMMON_FILES.includes('README.en.md'));
+  assert.ok(NATIVE_PLUGIN_FILES.includes('README.md') && NATIVE_PLUGIN_FILES.includes('README.zh-CN.md') && NATIVE_PLUGIN_FILES.includes('README.en.md'));
 });

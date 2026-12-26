@@ -27,7 +27,7 @@ function requirePython(t) {
 
 function runPyScript(py, scriptPath, payloadObj, envExtra = {}) {
   const cleanEnv = { ...process.env };
-  if (Object.prototype.hasOwnProperty.call(envExtra, 'PATH')) {
+  if (Object.hasOwn(envExtra, 'PATH')) {
     for (const k of Object.keys(cleanEnv)) {
       if (k.toLowerCase() === 'path') delete cleanEnv[k];
     }

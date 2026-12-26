@@ -173,7 +173,7 @@ test('W56-2 修复3B: 启用后同数组追加自定义项时自动升级成功�
         const hooksAfterRestore = JSON.parse(fs.readFileSync(env.hooksJsonPath, 'utf8'));
         const entryAfter = hooksAfterRestore['post-compact-rehydrate'];
         assert.ok(entryAfter, `round ${round} entry must stay for custom stop item`);
-        assert.equal(Object.prototype.hasOwnProperty.call(entryAfter, 'PreInvocation'), false, '空 PreInvocation 数组键必须删除不留 []');
+        assert.equal(Object.hasOwn(entryAfter, 'PreInvocation'), false, '空 PreInvocation 数组键必须删除不留 []');
         assert.deepEqual(entryAfter.Stop, [userTelemetryStop]);
 
         const finalStatus = rehydrate.getRehydrateStatus(opts);
@@ -372,7 +372,7 @@ test('W56-2 修复3E: 原生二进制 acv-rehydrate-* / acv-nudge-* 与用户自
 
         const hooksAfterClean = JSON.parse(fs.readFileSync(env.hooksJsonPath, 'utf8'));
         assert.deepEqual(hooksAfterClean['post-compact-rehydrate'].PreInvocation, [userPre]);
-        assert.equal(Object.prototype.hasOwnProperty.call(hooksAfterClean['post-compact-rehydrate'], 'Stop'), false);
+        assert.equal(Object.hasOwn(hooksAfterClean['post-compact-rehydrate'], 'Stop'), false);
         assert.deepEqual(hooksAfterClean['silent-turn-nudge'].PreInvocation, [userNudgePre]);
         assert.equal(rehydrate.getRehydrateStatus(opts).status, 'not_installed');
         assert.equal(rehydrate.getAntiSilenceNudgeStatus(opts).status, 'not_installed');

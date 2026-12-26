@@ -815,7 +815,7 @@ test('4. 跨隔离世界双实例并发挂载零乒乓互删验证：兼容未�
         const proxy = new Proxy(window, {
           get(target, prop, receiver) {
             if (prop === 'window' || prop === 'self' || prop === 'globalThis') return proxy;
-            if (isolatedKeys.has(prop) || Object.prototype.hasOwnProperty.call(ownStore, prop)) {
+            if (isolatedKeys.has(prop) || Object.hasOwn(ownStore, prop)) {
               return ownStore[prop];
             }
             const v = Reflect.get(target, prop, target);
@@ -830,13 +830,13 @@ test('4. 跨隔离世界双实例并发挂载零乒乓互删验证：兼容未�
             return true;
           },
           has(target, prop) {
-            if (isolatedKeys.has(prop) || Object.prototype.hasOwnProperty.call(ownStore, prop)) {
+            if (isolatedKeys.has(prop) || Object.hasOwn(ownStore, prop)) {
               return prop in ownStore;
             }
             return prop in target;
           },
           deleteProperty(target, prop) {
-            if (isolatedKeys.has(prop) || Object.prototype.hasOwnProperty.call(ownStore, prop)) {
+            if (isolatedKeys.has(prop) || Object.hasOwn(ownStore, prop)) {
               delete ownStore[prop];
               return true;
             }

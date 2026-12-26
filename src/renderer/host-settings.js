@@ -977,7 +977,7 @@ function createHostSettingsController(deps = {}) {
       : 4;
     const workerLimit = usesSerializedMainActionFallback ? 1 : configuredWorkerLimit;
     const workerCount = Math.min(ordered.length, Math.max(1, workerLimit));
-    const hasExplicitThrottleOpt = Object.prototype.hasOwnProperty.call(deps || {}, 'refreshAllThrottleMs')
+    const hasExplicitThrottleOpt = Object.hasOwn(deps || {}, 'refreshAllThrottleMs')
       && deps.refreshAllThrottleMs !== undefined
       && deps.refreshAllThrottleMs !== null;
     const rawThrottleMs = hasExplicitThrottleOpt ? Number(refreshAllThrottleMs) : NaN;

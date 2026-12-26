@@ -384,7 +384,7 @@ function clampFreestyleRectForGrid(rect, containerWidth, opts = {}) {
 }
 
 function buildDefaultCockpitLayout(presetId = 'cockpit') {
-  const safeId = Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit';
+  const safeId = Object.hasOwn(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit';
   const base = COCKPIT_PRESET_LAYOUTS[safeId];
   return {
     version: 1,
@@ -424,7 +424,7 @@ function normalizeCockpitLayout(raw, includePresets = true) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return buildDefaultCockpitLayout('cockpit');
   }
-  const presetId = Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, raw.presetId)
+  const presetId = Object.hasOwn(COCKPIT_PRESET_LAYOUTS, raw.presetId)
     ? raw.presetId
     : 'cockpit';
   const base = buildDefaultCockpitLayout(presetId);
@@ -1050,35 +1050,6 @@ function snapCockpitSpan(rawSpan, tier = resolveCockpitWidthTier()) {
   return best;
 }
 
-function applyCockpitCardWidth(card, widget, metrics) {
-  const container = metrics.width || 0;
-  const ratio = Number(widget.widthRatio);
-  const hasRatio = Number.isFinite(ratio) && ratio > 0;
-  if (hasRatio && container > 0) {
-    const px = Math.max(Math.min(COCKPIT_MIN_WIDTH, container), Math.min(container, Math.round(ratio * container)));
-    const span = Math.max(1, Math.min(12, Math.ceil((px / container) * 12)));
-    const column = `span ${span}`;
-    if (card.style.gridColumn !== column) card.style.gridColumn = column;
-    const widthCss = `${px}px`;
-    if (card.style.width !== widthCss) card.style.width = widthCss;
-    if (card.style.justifySelf !== 'start') card.style.justifySelf = 'start';
-  } else {
-    if (card.style.width) card.style.width = '';
-    if (card.style.justifySelf) card.style.justifySelf = '';
-    const column = widget.customWidth ? `span ${snapCockpitSpan(widget.span, resolveCockpitWidthTier())}` : '';
-    if (card.style.gridColumn !== column) card.style.gridColumn = column;
-  }
-  const spanBtn = card.querySelector?.('[data-widget-action="cycle-span"]');
-  if (spanBtn) {
-    const effectiveSpan = hasRatio
-      ? Math.max(1, Math.min(12, Math.round(ratio * 12)))
-      : snapCockpitSpan(widget.span, resolveCockpitWidthTier());
-    const label = t('session.widget.spanLabel', { n: effectiveSpan });
-    if (spanBtn.textContent !== label) spanBtn.textContent = label;
-    spanBtn.title = t('session.widget.spanTitle');
-  }
-}
-
 function isSkylineSingleColumn(containerWidth, prevSingle = null) {
   const w = Number(containerWidth) || 0;
   if (prevSingle === true) {
@@ -1276,13 +1247,6 @@ function resolveCockpitAttachedChain(startRect, siblings, gap = COCKPIT_SKYLINE_
     }
   }
   return chain;
-}
-
-function aabbOverlaps(a, b, gap = 0) {
-  return a.x < b.x + b.w + gap - 0.01
-    && a.x + a.w + gap - 0.01 > b.x
-    && a.y < b.y + b.h + gap - 0.01
-    && a.y + a.h + gap - 0.01 > b.y;
 }
 
 function resolveCockpitRectCollisions(rects, { pinnedIds = [], gap = COCKPIT_SKYLINE_GAP } = {}) {
@@ -2401,7 +2365,7 @@ function flushCockpitLayoutAfterPaneResize() {
 
 function applyCockpitPreset(presetId, { persist = true, customPresets = getCockpitLayout().customPresets, presetOrder = getCockpitLayout().presetOrder, deletedPresetIds = getCockpitLayout().deletedPresetIds } = {}) {
   const custom = customPresets?.find(item => item.id === presetId);
-  const safeId = custom?.presetId || (Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit');
+  const safeId = custom?.presetId || (Object.hasOwn(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit');
   const nextOrder = normalizeCockpitPresetOrder(presetOrder, customPresets, deletedPresetIds);
   const next = custom
     ? {
@@ -2550,7 +2514,7 @@ function toggleCockpitWidgetVisibility(widgetId, forceVisible = null, { deferMan
 
 function restoreDefaultCockpitModules({ persist = true } = {}) {
   const cur = getCockpitLayout();
-  const targetPreset = (cur.presetId && Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, cur.presetId))
+  const targetPreset = (cur.presetId && Object.hasOwn(COCKPIT_PRESET_LAYOUTS, cur.presetId))
     ? cur.presetId
     : 'cockpit';
   const nextDeleted = cur.emptyPresetCatalog ? [] : (Array.isArray(cur.deletedPresetIds) ? cur.deletedPresetIds : []);

@@ -1923,7 +1923,7 @@ test('W55-05: 主题调色板监听器在弹层关闭、替换与销毁时 100% 
   assert.equal(typeof nativeActionHandler, 'function');
   nativeActionHandler({ actionId: '__ag_cm_export__', sessionId: 's-native', sessionTitle: 'Native' });
   assert.equal(nativePayloads.length, 1);
-  assert.equal(Object.prototype.hasOwnProperty.call(nativePayloads[0], 'triggerElement'), false);
+  assert.equal(Object.hasOwn(nativePayloads[0], 'triggerElement'), false);
   hub.dispose();
   assert.equal(win.getCount('ag-host-theme-palette-change'), 0);
 });

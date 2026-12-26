@@ -482,8 +482,8 @@ test('R19-06C: non-http(s) targets never send illegal Origin: "null" header in H
   assert.equal(report.ok, true);
   assert.equal(report.injectedCount, 3);
   assert.equal(cdpCalls.length, 3);
-  assert.equal(Object.prototype.hasOwnProperty.call(cdpCalls[0].opts, 'origin'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(cdpCalls[1].opts, 'origin'), false);
+  assert.equal(Object.hasOwn(cdpCalls[0].opts, 'origin'), false);
+  assert.equal(Object.hasOwn(cdpCalls[1].opts, 'origin'), false);
   assert.equal(cdpCalls[2].opts.origin, 'http://127.0.0.1:41001');
 
   assert.equal(recordedRequests.some((r) => r.originHeader === 'null'), false);

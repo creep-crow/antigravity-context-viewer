@@ -1578,7 +1578,7 @@ test('#480: read-only Conda runtime permission_denied triggers automatic managed
   }, 'D:\\Conda\\envs\\viz\\python.exe', { isConda: true, inVenv: false, prefix: 'D:\\Conda\\envs\\viz' }, 'win32');
 
   for (const stripped of ['PIP_REQUIRE_VIRTUALENV', 'pip_user', 'PIP_TARGET', 'PIP_BREAK_SYSTEM_PACKAGES', 'PYTHONPATH', 'PYTHONHOME', 'UV_SYSTEM_PYTHON']) {
-    assert.equal(Object.prototype.hasOwnProperty.call(sanitized, stripped), false, `must strip ${stripped}`);
+    assert.equal(Object.hasOwn(sanitized, stripped), false, `must strip ${stripped}`);
   }
   assert.equal(sanitized.HTTPS_PROXY, 'http://127.0.0.1:7897');
   assert.equal(sanitized.PIP_INDEX_URL, 'https://pypi.tuna.tsinghua.edu.cn/simple');

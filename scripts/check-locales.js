@@ -347,7 +347,7 @@ function validateAllLocales() {
     for (const k of requiredKeys) {
       const src = catalog.keyMap[k];
       const expectsNonEmpty = Boolean(src.en || src.zh);
-      if (!Object.prototype.hasOwnProperty.call(bundle, k)) {
+      if (!Object.hasOwn(bundle, k)) {
         missingKeys.push(k);
         continue;
       }
@@ -374,7 +374,7 @@ function validateAllLocales() {
 
     const phrasesObj = bundle.__phrases__ && typeof bundle.__phrases__ === 'object' ? bundle.__phrases__ : {};
     for (const enPhrase of requiredPhrases) {
-      if (!Object.prototype.hasOwnProperty.call(phrasesObj, enPhrase) || !String(phrasesObj[enPhrase] || '').trim()) {
+      if (!Object.hasOwn(phrasesObj, enPhrase) || !String(phrasesObj[enPhrase] || '').trim()) {
         missingPhrases.push(enPhrase);
       } else {
         const expectedPh = extractPlaceholders(enPhrase);
@@ -433,12 +433,12 @@ function assembleLocalesFromWorkDir(workDir) {
       if (id === null) {
         out[k] = '';
       } else {
-        out[k] = Object.prototype.hasOwnProperty.call(transById, id) ? transById[id] : catalog.keyMap[k].en;
+        out[k] = Object.hasOwn(transById, id) ? transById[id] : catalog.keyMap[k].en;
       }
     }
     out.__phrases__ = {};
     for (const [enPhrase, id] of Object.entries(catalog.phraseToId)) {
-      out.__phrases__[enPhrase] = Object.prototype.hasOwnProperty.call(transById, id) ? transById[id] : enPhrase;
+      out.__phrases__[enPhrase] = Object.hasOwn(transById, id) ? transById[id] : enPhrase;
     }
     const outPath = path.join(LOCALES_DIR, `${code}.json`);
     fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n', 'utf8');

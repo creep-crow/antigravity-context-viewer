@@ -486,7 +486,7 @@
   function normalizeCollapseLang(lang) {
     const trimmed = String(lang || '').trim();
     if (!trimmed) return 'zh-CN';
-    if (Object.prototype.hasOwnProperty.call(CODE_COLLAPSE_I18N, trimmed)) return trimmed;
+    if (Object.hasOwn(CODE_COLLAPSE_I18N, trimmed)) return trimmed;
     const lower = trimmed.toLowerCase().replace(/_/g, '-');
     if (/^zh-(?:tw|hk|mo|hant)(?:-|$)/.test(lower)) return 'zh-TW';
     if (/^es-(?:419|ar|bo|br|bz|cl|co|cr|cu|do|ec|gt|hn|jp|mx|ni|pa|pe|pr|py|sv|us|uy|ve)(?:-|$)/.test(lower)) return 'es-419';
@@ -2305,7 +2305,7 @@
         pillEl.appendChild(labelEl);
 
         const ownTextDesc = Object.getOwnPropertyDescriptor(copyBtn, 'textContent');
-        const isPlainValueTextMock = Boolean(ownTextDesc && Object.prototype.hasOwnProperty.call(ownTextDesc, 'value'));
+        const isPlainValueTextMock = Boolean(ownTextDesc && Object.hasOwn(ownTextDesc, 'value'));
 
         parts = { pillEl, iconWrapEl, copySvg, checkSvg, labelEl, isPlainValueTextMock };
         copyBtnPartsMap.set(copyBtn, parts);
@@ -2396,7 +2396,7 @@
         srLabelEl.className = 'ag-cc-sr-only';
 
         const ownTextDesc = Object.getOwnPropertyDescriptor(toggleBtn, 'textContent');
-        const isPlainValueTextMock = Boolean(ownTextDesc && Object.prototype.hasOwnProperty.call(ownTextDesc, 'value'));
+        const isPlainValueTextMock = Boolean(ownTextDesc && Object.hasOwn(ownTextDesc, 'value'));
 
         parts = { iconWrapEl, chevronSvg, srLabelEl, isPlainValueTextMock };
         toggleBtnPartsMap.set(toggleBtn, parts);

@@ -140,7 +140,7 @@ function loadTranslator(lang = 'en') {
     extLocale = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, `${lang}.json`), 'utf8'));
   }
   return function t(key, vars = {}) {
-    let raw = extLocale && Object.prototype.hasOwnProperty.call(extLocale, key)
+    let raw = extLocale && Object.hasOwn(extLocale, key)
       ? extLocale[key]
       : (dict[key]?.[lang] ?? dict[key]?.en ?? key);
     return String(raw).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));

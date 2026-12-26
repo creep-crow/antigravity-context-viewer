@@ -224,7 +224,7 @@ test('任务1+2+3 Chromium 实测：开关原地零重建切换、一键移除�
     '#app { max-width:820px; margin:0 auto; }',
     '</style></head><body><div id="app"></div><script>',
     'const __DICT = ' + JSON.stringify(zhDict) + ';',
-    'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
+    'function t(k) { return Object.hasOwn(__DICT, k) ? __DICT[k] : k; }',
     uiFbSrc,
     inlinedExtUi,
     `ensureUiFeedbackStyles(document);

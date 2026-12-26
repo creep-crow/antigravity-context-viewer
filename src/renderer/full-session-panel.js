@@ -5716,7 +5716,7 @@
         applyAction(`req:${payload.sel}`, { openDrawer: true });
         return;
       }
-      if (Object.prototype.hasOwnProperty.call(payload, 'sel') && payload.sel === null) {
+      if (Object.hasOwn(payload, 'sel') && payload.sel === null) {
         const prevLen = st.chain.length;
         const dropStep = cardId === 'execution-trace';
         st.chain = st.chain.filter((x) => x.k !== 'req' && !(dropStep && x.k === 'step'));
@@ -16532,7 +16532,7 @@
         isLight: light,
         vars: packCVars,
         get(k) {
-          return Object.prototype.hasOwnProperty.call(packCVars, k) ? packCVars[k] : '';
+          return Object.hasOwn(packCVars, k) ? packCVars[k] : '';
         }
       };
       return {
@@ -16540,7 +16540,7 @@
         vars,
         packC,
         get(k) {
-          return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : '';
+          return Object.hasOwn(vars, k) ? vars[k] : '';
         }
       };
     }
@@ -17503,7 +17503,7 @@
         }
         return target[prop];
       },
-      has(target, prop) { return Object.prototype.hasOwnProperty.call(target, prop); },
+      has(target, prop) { return Object.hasOwn(target, prop); },
       ownKeys(target) { return Object.keys(target); },
       getOwnPropertyDescriptor(target, prop) { return Object.getOwnPropertyDescriptor(target, prop); }
     });
@@ -22282,7 +22282,7 @@
         }
         return target[prop];
       },
-      has(target, prop) { return Object.prototype.hasOwnProperty.call(target, prop); },
+      has(target, prop) { return Object.hasOwn(target, prop); },
       ownKeys(target) { return Object.keys(target); },
       getOwnPropertyDescriptor(target, prop) { return Object.getOwnPropertyDescriptor(target, prop); }
     });
@@ -27978,7 +27978,7 @@
         }
         return target[prop];
       },
-      has(target, prop) { return Object.prototype.hasOwnProperty.call(target, prop); },
+      has(target, prop) { return Object.hasOwn(target, prop); },
       ownKeys(target) { return Object.keys(target); },
       getOwnPropertyDescriptor(target, prop) { return Object.getOwnPropertyDescriptor(target, prop); }
     });
@@ -32909,7 +32909,7 @@
         }
         return target[prop];
       },
-      has(target, prop) { return Object.prototype.hasOwnProperty.call(target, prop); },
+      has(target, prop) { return Object.hasOwn(target, prop); },
       ownKeys(target) { return Object.keys(target); },
       getOwnPropertyDescriptor(target, prop) { return Object.getOwnPropertyDescriptor(target, prop); }
     });

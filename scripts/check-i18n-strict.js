@@ -457,7 +457,7 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
         if (!key.includes('.')) continue;
         if (isSidecar) {
           for (const lang of sidecarLangs) {
-            if (!dicts.sidecarDicts[lang] || !Object.prototype.hasOwnProperty.call(dicts.sidecarDicts[lang], key)) {
+            if (!dicts.sidecarDicts[lang] || !Object.hasOwn(dicts.sidecarDicts[lang], key)) {
               violations.push({ file: rel, line: idx + 1, key, detail: `sidecar-i18n.json[${lang}] 缺少键 ${key}` });
               break;
             }
@@ -467,7 +467,7 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
             violations.push({ file: rel, line: idx + 1, key, detail: `PANEL_I18N 中不存在键 ${key}` });
           } else {
             for (const lang of localeNames) {
-              if (!Object.prototype.hasOwnProperty.call(dicts.bundles[lang], key)) {
+              if (!Object.hasOwn(dicts.bundles[lang], key)) {
                 violations.push({ file: rel, line: idx + 1, key, detail: `${lang}.json 中缺少键 ${key}` });
                 break;
               }
@@ -489,7 +489,7 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
         const key = m[1];
         if (ht.isSidecar) {
           for (const lang of sidecarLangs) {
-            if (!dicts.sidecarDicts[lang] || !Object.prototype.hasOwnProperty.call(dicts.sidecarDicts[lang], key)) {
+            if (!dicts.sidecarDicts[lang] || !Object.hasOwn(dicts.sidecarDicts[lang], key)) {
               violations.push({ file: ht.rel, line: idx + 1, key, detail: `sidecar-i18n.json[${lang}] 缺少模板键 ${key}` });
               break;
             }

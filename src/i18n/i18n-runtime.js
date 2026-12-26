@@ -113,12 +113,11 @@
       };
     });
 
-    var hasOwn = Object.prototype.hasOwnProperty;
     var translatedValues = {};
     var lowerDictionary = typeof Map !== 'undefined' ? new Map() : null;
 
     for (var k in exactDict) {
-      if (hasOwn.call(exactDict, k)) {
+      if (Object.hasOwn(exactDict, k)) {
         translatedValues[exactDict[k]] = true;
         if (lowerDictionary) {
           var lk = k.toLowerCase();
@@ -156,7 +155,7 @@
 
     function lookupLower(keyStr) {
       if (!keyStr) return undefined;
-      if (hasOwn.call(exactDict, keyStr)) return exactDict[keyStr];
+      if (Object.hasOwn(exactDict, keyStr)) return exactDict[keyStr];
       if (!lowerDictionary) return undefined;
       return lowerDictionary.get(String(keyStr).toLowerCase());
     }
@@ -585,7 +584,7 @@
         else trailPunc = matchPunc;
       }
       if (!core) return null;
-      if (core === core.toLowerCase() && hasOwn.call(LOWERCASE_PATH_SEGMENT_BLOCKLIST, core)) {
+      if (core === core.toLowerCase() && Object.hasOwn(LOWERCASE_PATH_SEGMENT_BLOCKLIST, core)) {
         return null;
       }
       var directCore = lookupLower(core);
@@ -603,9 +602,9 @@
         }
         if (!/^[a-zA-Z]+$/.test(tok)) return null;
         var lw = tok.toLowerCase();
-        var wCn = hasOwn.call(coreWords, lw)
+        var wCn = Object.hasOwn(coreWords, lw)
           ? coreWords[lw]
-          : (hasOwn.call(exactDict, tok) ? exactDict[tok] : (lowerDictionary ? lowerDictionary.get(lw) : undefined));
+          : (Object.hasOwn(exactDict, tok) ? exactDict[tok] : (lowerDictionary ? lowerDictionary.get(lw) : undefined));
         if (wCn === undefined) return null;
         if (wCn !== tok) replacedAny = true;
         out.push(wCn);
@@ -639,7 +638,7 @@
         return cacheAndReturn(normalized, null);
       }
 
-      if (hasOwn.call(exactDict, normalized)) {
+      if (Object.hasOwn(exactDict, normalized)) {
         return cacheAndReturn(normalized, exactDict[normalized]);
       }
 
@@ -647,7 +646,7 @@
         return cacheAndReturn(normalized, '新');
       }
 
-      if (hasOwn.call(selfHealMap, normalized)) {
+      if (Object.hasOwn(selfHealMap, normalized)) {
         return cacheAndReturn(normalized, selfHealMap[normalized]);
       }
 
@@ -655,7 +654,7 @@
         return cacheAndReturn(normalized, null);
       }
 
-      if (hasOwn.call(translatedValues, normalized)) {
+      if (Object.hasOwn(translatedValues, normalized)) {
         return cacheAndReturn(normalized, null);
       }
 
@@ -686,7 +685,7 @@
       if (punctuationMatch) {
         var base = punctuationMatch[1].trim();
         var punc = punctuationMatch[2];
-        if (hasOwn.call(exactDict, base)) {
+        if (Object.hasOwn(exactDict, base)) {
           return cacheAndReturn(normalized, exactDict[base] + (punc === ':' ? '：' : punc));
         }
       }
@@ -695,7 +694,7 @@
       if (hotkeyMatch) {
         var cmdBase = hotkeyMatch[1].trim();
         var hotkey = hotkeyMatch[2].trim();
-        if (hasOwn.call(exactDict, cmdBase)) {
+        if (Object.hasOwn(exactDict, cmdBase)) {
           return cacheAndReturn(normalized, exactDict[cmdBase] + ' ' + hotkey);
         }
       }
@@ -712,8 +711,8 @@
             translatedParts.push(part.replace(/\.\s*/g, '。 '));
             continue;
           }
-          var transPart = (hasOwn.call(exactDict, trimmedPart) ? exactDict[trimmedPart] : null) ||
-            (hasOwn.call(exactDict, trimmedPart + '.') ? exactDict[trimmedPart + '.'] : null) ||
+          var transPart = (Object.hasOwn(exactDict, trimmedPart) ? exactDict[trimmedPart] : null) ||
+            (Object.hasOwn(exactDict, trimmedPart + '.') ? exactDict[trimmedPart + '.'] : null) ||
             applyUpstreamDynamicRules(trimmedPart);
           if (!transPart) {
             for (var pIdx = 0; pIdx < patterns.length; pIdx++) {
@@ -730,7 +729,7 @@
           }
           if (!transPart) {
             var pMatch2 = trimmedPart.match(/^([\w\s\-\/]+)([:：…\.？\?!！]+)$/);
-            if (pMatch2 && hasOwn.call(exactDict, pMatch2[1].trim())) {
+            if (pMatch2 && Object.hasOwn(exactDict, pMatch2[1].trim())) {
               transPart = exactDict[pMatch2[1].trim()] + (pMatch2[2] === ':' ? '：' : pMatch2[2]);
             }
           }
@@ -750,7 +749,7 @@
       if (lowerDictionary) {
         var lowerKey = normalized.toLowerCase();
 
-        if (!(normalized === lowerKey && hasOwn.call(LOWERCASE_PATH_SEGMENT_BLOCKLIST, lowerKey))) {
+        if (!(normalized === lowerKey && Object.hasOwn(LOWERCASE_PATH_SEGMENT_BLOCKLIST, lowerKey))) {
           var ciHit = lowerDictionary.get(lowerKey);
           if (ciHit !== undefined) {
             return cacheAndReturn(normalized, ciHit);
@@ -1068,7 +1067,7 @@
     var txt = (el.textContent || '').trim();
     if (!txt || txt.length > 48) return false;
     if (TOOL_STEP_PATH_OR_CODE_RE.test(txt)) return false;
-    if (!Object.prototype.hasOwnProperty.call(TOOL_STEP_ACTION_EXACT, txt) && !TOOL_STEP_ACTION_RE.test(txt)) {
+    if (!Object.hasOwn(TOOL_STEP_ACTION_EXACT, txt) && !TOOL_STEP_ACTION_RE.test(txt)) {
       return false;
     }
     var cur = el;
@@ -1187,7 +1186,7 @@
   function translateModelSelectorEffortText(trimmed) {
     if (!trimmed) return null;
     var lower = trimmed.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(MODEL_EFFORT_ZH_MAP, lower)) {
+    if (Object.hasOwn(MODEL_EFFORT_ZH_MAP, lower)) {
       return MODEL_EFFORT_ZH_MAP[lower];
     }
     var mParen = trimmed.match(/^(.*?\()(\s*)(Extra High|XHigh|Low|Medium|High|Minimal|Max)(\s*\))$/i);
@@ -1450,7 +1449,7 @@
     }
     if (menuOpt) {
       var optTxt = (menuOpt.innerText || menuOpt.textContent || '').trim();
-      if (!Object.prototype.hasOwnProperty.call(MENTION_CATEGORIES, optTxt)) return 1;
+      if (!Object.hasOwn(MENTION_CATEGORIES, optTxt)) return 1;
       return inSafeBar ? 2 : 0;
     }
     if (inSafeBar) return 2;
@@ -1467,7 +1466,7 @@
     if (isSafeToolStepActionLabel(el)) return 2;
     if (el.getAttribute && el.getAttribute('data-testid') === 'menu-option-label') {
       var optTxt = (el.innerText || el.textContent || '').trim();
-      if (!Object.prototype.hasOwnProperty.call(MENTION_CATEGORIES, optTxt)) return 1;
+      if (!Object.hasOwn(MENTION_CATEGORIES, optTxt)) return 1;
       return (ancestorSafeBar || isSafeActionBarNode(el)) ? 2 : 0;
     }
     var safeNow = ancestorSafeBar || isSafeActionBarNode(el);
@@ -2216,7 +2215,7 @@
           var origAttrs = node._agyRawOrigAttrs;
           var lastAttrs = node._agyLastTranslatedAttrs || {};
           for (var attrName in origAttrs) {
-            if (Object.prototype.hasOwnProperty.call(origAttrs, attrName)) {
+            if (Object.hasOwn(origAttrs, attrName)) {
               var curVal = node.getAttribute ? node.getAttribute(attrName) : null;
               if (curVal === lastAttrs[attrName] && node.setAttribute) {
                 node.setAttribute(attrName, origAttrs[attrName]);

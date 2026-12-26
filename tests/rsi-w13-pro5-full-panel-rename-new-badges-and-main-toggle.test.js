@@ -379,7 +379,7 @@ test('1. 32 国语言全仓改名「完整面板」与零缺失/零违规校验'
     if (code !== 'ja') {
       assert.ok(!/[\u4e00-\u9fff]/.test(studioVal), `${code}.json deck.studio 不得混入汉字: ${studioVal}`);
     }
-    if (Object.prototype.hasOwnProperty.call(expectedDeckStudio, code)) {
+    if (Object.hasOwn(expectedDeckStudio, code)) {
       assert.equal(studioVal, expectedDeckStudio[code], `${code}.json deck.studio 必须精确为 ${expectedDeckStudio[code]}`);
     }
     for (const k of [

@@ -770,7 +770,7 @@ async function runBrowserHarness(html, extraRoutes = {}) {
       });
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(extraRoutes, reqUrl)) {
+    if (Object.hasOwn(extraRoutes, reqUrl)) {
       const item = extraRoutes[reqUrl];
       res.writeHead(200, { 'Content-Type': item.contentType || 'application/javascript; charset=utf-8', Connection: 'close' });
       res.end(item.body);

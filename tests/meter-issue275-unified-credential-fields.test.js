@@ -135,7 +135,7 @@ test('Issue #275: Windows 超长 id_token (>2500B) 触发裁剪回退分支时�
     assert.equal(res.ok, true);
     const written = winSlots.get('antigravity-unified');
     assert.ok(written, '应写入 antigravity-unified 槽位');
-    assert.equal(Object.prototype.hasOwnProperty.call(written, 'id_token'), false, '超过 2500 字节时应裁剪冗余 id_token');
+    assert.equal(Object.hasOwn(written, 'id_token'), false, '超过 2500 字节时应裁剪冗余 id_token');
     assert.equal(written.unified, true, '裁剪 id_token 回退分支必须保留 unified: true');
     assert.equal(written.id_token_email, 'unified-long-jwt@example.com', '裁剪回退分支必须保留 id_token_email');
     assert.equal(written.auth_method, 'consumer', '裁剪回退分支必须保留 auth_method');
@@ -221,8 +221,8 @@ test('Issue #275: 抓取已有 unified 系统凭据并经历 classic 往返切�
     assert.equal(winSlots.has('antigravity-unified'), false);
     const writtenC1 = winSlots.get('antigravity');
     assert.equal(writtenC1?.id_token_email, 'c1@example.com');
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenC1, 'unified'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenC1, 'writer_id'), false);
+    assert.equal(Object.hasOwn(writtenC1, 'unified'), false);
+    assert.equal(Object.hasOwn(writtenC1, 'writer_id'), false);
 
     hostPid = 52002;
     activeEmail = 'c1@example.com';
@@ -315,8 +315,8 @@ test('Issue #275: classic 槽位账号切换（含超长 id_token 回退）绝�
     assert.ok(writtenNormal);
     assert.equal(writtenNormal.id_token_email, 'classic-normal@example.com');
     assert.equal(writtenNormal.auth_method, 'consumer');
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenNormal, 'unified'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenNormal, 'writer_id'), false);
+    assert.equal(Object.hasOwn(writtenNormal, 'unified'), false);
+    assert.equal(Object.hasOwn(writtenNormal, 'writer_id'), false);
 
     const resTrimmed = credStore.applyCredential({
       email: 'classic-trimmed@example.com',
@@ -333,9 +333,9 @@ test('Issue #275: classic 槽位账号切换（含超长 id_token 回退）绝�
     const writtenTrimmed = winSlots.get('antigravity');
     assert.ok(writtenTrimmed);
     assert.equal(writtenTrimmed.id_token_email, 'classic-trimmed@example.com');
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenTrimmed, 'id_token'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenTrimmed, 'unified'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(writtenTrimmed, 'writer_id'), false);
+    assert.equal(Object.hasOwn(writtenTrimmed, 'id_token'), false);
+    assert.equal(Object.hasOwn(writtenTrimmed, 'unified'), false);
+    assert.equal(Object.hasOwn(writtenTrimmed, 'writer_id'), false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

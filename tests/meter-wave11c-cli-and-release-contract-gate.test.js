@@ -379,21 +379,27 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
 });
 
 test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建产物静态契约', () => {
-  test('4.1 scripts/package-release.js 四清单对齐、6 平台矩阵与 10 项发版资产源存在性', () => {
+  test('4.1 scripts/package-release.js 清单对齐、6 平台矩阵与 10 项发版资产源存在性', () => {
     const packSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'package-release.js'), 'utf8');
-    const installSrc = fs.readFileSync(resolveRepoSource('install.js'), 'utf8');
-    const collectorSrc = fs.readFileSync(resolveRepoSource('meter-collector.js'), 'utf8');
-    const nativeInstallerSrc = fs.readFileSync(resolveRepoSource('native-plugin-installer.js'), 'utf8');
-    const restoreSrc = fs.readFileSync(resolveRepoSource('restore.js'), 'utf8');
+    const manifest = require(path.join(ROOT, 'lib', 'runtime-manifest.js'));
+    const collectorMod = require(path.join(ROOT, 'lib', 'meter-collector.js'));
+    const nativeInstallerMod = require(path.join(ROOT, 'lib', 'native-plugin-installer.js'));
+    const vscodeMod = require(path.join(ROOT, 'scripts', 'build-vscode.js'));
 
-    const commonFiles = extractStringArray(packSrc, /const COMMON_FILES = \[([\s\S]*?)\];/, 'COMMON_FILES');
-    const installAdditions = extractStringArray(installSrc, /const additions = \[([\s\S]*?)\];/, 'install.js additions');
-    const liveRuntimeFiles = extractStringArray(collectorSrc, /const LIVE_RUNTIME_FILES = \[([\s\S]*?)\];/, 'LIVE_RUNTIME_FILES');
-    const nativePluginFiles = extractStringArray(nativeInstallerSrc, /const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/, 'NATIVE_PLUGIN_FILES');
-    const restoreAdditions = extractStringArray(restoreSrc, /const additions = \[([\s\S]*?)\];/, 'restore.js additions');
+    const commonFiles = manifest.COMMON_FILES;
+    const installAdditions = manifest.INSTALL_ADDITIONS;
+    const liveRuntimeFiles = collectorMod.LIVE_RUNTIME_FILES;
+    const nativePluginFiles = nativeInstallerMod.NATIVE_PLUGIN_FILES;
+    const restoreAdditions = manifest.RESTORE_ADDITIONS;
+    const vscodeRuntimeFiles = vscodeMod.VSCODE_RUNTIME_FILES;
+
+    assert.deepEqual(liveRuntimeFiles, manifest.LIVE_RUNTIME_FILES);
+    assert.deepEqual(nativePluginFiles, manifest.NATIVE_PLUGIN_FILES);
+    assert.deepEqual(vscodeRuntimeFiles, manifest.VSCODE_RUNTIME_FILES);
 
     assert.equal(new Set(commonFiles).size, commonFiles.length, 'COMMON_FILES 不得存在重复项');
     assert.equal(new Set(nativePluginFiles).size, nativePluginFiles.length, 'NATIVE_PLUGIN_FILES 不得存在重复项');
+    assert.equal(new Set(vscodeRuntimeFiles).size, vscodeRuntimeFiles.length, 'VSCODE_RUNTIME_FILES 不得存在重复项');
 
     for (const dep of installAdditions) {
       assert.ok(commonFiles.includes(dep), `COMMON_FILES 缺少安装器依赖: ${dep}`);
@@ -402,7 +408,7 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
       assert.ok(restoreAdditions.includes(dep), `restore.js additions 缺少安装器依赖: ${dep}`);
     }
 
-    for (const rel of [...commonFiles, ...nativePluginFiles]) {
+    for (const rel of [...commonFiles, ...nativePluginFiles, ...vscodeRuntimeFiles]) {
       assert.ok(fs.existsSync(resolveRepoSource(rel)), `发布清单引用的文件不存在: ${rel}`);
     }
 
@@ -494,7 +500,7 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
       const content = fs.readFileSync(outPath, 'utf8');
       const leaked = content.match(UNREPLACED_BUILD_PLACEHOLDER_RE) || [];
       assert.deepEqual(leaked, [], `IDE 构建产物存在未替换占位符泄漏: ${leaked.join(', ')}`);
-      assert.ok(content.includes(`const METER_VERSION = '${version}';`), 'IDE 构建产物缺少同步的 METER_VERSION');
+      assert.equal(content.match(/const METER_VERSION\s*=\s*'([^']+)';/)?.[1], version, 'IDE 构建产物缺少同步的 METER_VERSION');
       assert.doesNotThrow(() => new vm.Script(content, { filename: 'meter-renderer-ide.js' }), 'IDE 构建产物存在 JS 语法错误');
 
       assert.doesNotThrow(() => buildRendererMod.assertNoTruncationMarker('clean.js', 'const ok = 1;\n'));
@@ -567,6 +573,108 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
     const ruleIds = new Set(dirtyRes.blocking.map((h) => h.rule));
     assert.ok(ruleIds.has('internal-ticket-id'), 'check-clean 必须拦截内部工单号');
     assert.ok(ruleIds.has('local-absolute-path'), 'check-clean 必须拦截本机个人绝对路径');
+
+    const legacyObjProto = 'Object.prototype';
+    const legacyMemberCall = 'hasOwnProperty.call(obj, key)';
+    const legacyCallExpr = `${legacyObjProto}.${legacyMemberCall}`;
+    for (const ext of ['.js', '.mjs', '.cjs']) {
+      const legacyCodeRes = checkCleanMod.scanTextContent(
+        `lib/sample-legacy${ext}`,
+        `'use strict';\nconst has = ${legacyCallExpr};\n`,
+        wlObj
+      );
+      assert.equal(
+        legacyCodeRes.blocking.length,
+        1,
+        `${ext} 中的遗留 hasOwnProperty.call 必须被拦截`
+      );
+      assert.equal(legacyCodeRes.blocking[0].rule, 'legacy-hasownproperty-call');
+      assert.equal(legacyCodeRes.blocking[0].line, 2);
+
+      const multilineSplitRes = checkCleanMod.scanTextContent(
+        `lib/sample-legacy-multiline${ext}`,
+        `'use strict';\nconst has = ${legacyObjProto}\n  .${legacyMemberCall};\n`,
+        wlObj
+      );
+      assert.equal(
+        multilineSplitRes.blocking.length,
+        1,
+        `${ext} 中跨行拆分的遗留 hasOwnProperty.call 必须被拦截`
+      );
+      assert.equal(multilineSplitRes.blocking[0].rule, 'legacy-hasownproperty-call');
+      assert.equal(multilineSplitRes.blocking[0].line, 2);
+    }
+
+    const commentedMultilineSample = [
+      "'use strict';",
+      'const has = Object /* inline */',
+      '  .prototype // trailing comment',
+      '  /* block',
+      '     comment */',
+      `  .${'hasOwnProperty'}`,
+      '  .call(obj, key);'
+    ].join('\n');
+    const commentedMultilineRes = checkCleanMod.scanTextContent(
+      'lib/sample-legacy-commented-multiline.js',
+      commentedMultilineSample,
+      wlObj
+    );
+    assert.equal(
+      commentedMultilineRes.blocking.length,
+      1,
+      '成员访问间穿插注释的跨行遗留 hasOwnProperty.call 必须被拦截'
+    );
+    assert.equal(commentedMultilineRes.blocking[0].rule, 'legacy-hasownproperty-call');
+    assert.equal(commentedMultilineRes.blocking[0].line, 2);
+
+    const templateExprMultilineSample = [
+      "'use strict';",
+      `const msg = \`flag=\${${legacyObjProto}`,
+      `  .${legacyMemberCall}}\`;`
+    ].join('\n');
+    const templateExprMultilineRes = checkCleanMod.scanTextContent(
+      'lib/sample-legacy-template-expr.js',
+      templateExprMultilineSample,
+      wlObj
+    );
+    assert.equal(
+      templateExprMultilineRes.blocking.length,
+      1,
+      '模板字符串插值表达式中的跨行遗留 hasOwnProperty.call 必须被拦截'
+    );
+    assert.equal(templateExprMultilineRes.blocking[0].rule, 'legacy-hasownproperty-call');
+    assert.equal(templateExprMultilineRes.blocking[0].line, 2);
+
+    const allowedSample = [
+      "'use strict';",
+      `// ${legacyCallExpr}`,
+      `/* ${legacyCallExpr} */`,
+      '/*',
+      ` * ${legacyObjProto}`,
+      ` *   .${legacyMemberCall}`,
+      ' */',
+      "const protoKey = 'hasOwnProperty';",
+      `const literalSingle = '${legacyCallExpr}';`,
+      `const literalDouble = "${legacyCallExpr}";`,
+      `const literalTemplate = \`${legacyCallExpr}\`;`,
+      `const multilineTemplate = \`\n  ${legacyObjProto}\n  .${legacyMemberCall}\n\`;`,
+      `const escapedMultilineStr = '${legacyObjProto}\\\n  .${legacyMemberCall}';`,
+      `const regexPattern = /${legacyObjProto}\\.${'hasOwnProperty'}\\.call/;`,
+      'const modern = Object.hasOwn(obj, protoKey);'
+    ].join('\n');
+    const allowedRes = checkCleanMod.scanTextContent(
+      'lib/sample-hasown-clean.js',
+      allowedSample,
+      wlObj
+    );
+    assert.equal(
+      allowedRes.blocking.length,
+      0,
+      '注释、字符串字面量及 Object.hasOwn 不应触发 legacy-hasownproperty-call'
+    );
+
+    const mdRes = checkCleanMod.scanTextContent('README.md', `${legacyCallExpr}\n`, wlObj);
+    assert.equal(mdRes.blocking.length, 0, '非 JS 文件不应触发 legacy-hasownproperty-call');
   });
 
   test('5.2 全仓 tests/meter-wave*.test.js 零语法错误校验', () => {

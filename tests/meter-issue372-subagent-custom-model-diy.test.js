@@ -369,7 +369,7 @@ test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、�
         contains(c) { return this._set.has(c); }
       },
       setAttribute(k, v) { this.attrs[k] = String(v); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; },
       removeAttribute(k) { delete this.attrs[k]; },
       appendChild(child) { this.children.push(child); child.parentNode = this; return child; },
       replaceChildren(...nodes) { this.children = []; for (const n of nodes) this.appendChild(n); },

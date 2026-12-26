@@ -818,14 +818,11 @@ test('Cleanup Center UI: plugin storage bar, orphan prune, 2-step clear all, und
 
 test('packaging manifests and IPC/HTTP bridges wire meter-session-bookmarks consistently', () => {
   const repoRoot = path.resolve(__dirname, '..');
-  for (const rel of [
-    'lib/install.js',
-    'lib/meter-collector.js',
-    'lib/native-plugin-installer.js',
-    'lib/restore.js'
-  ]) {
-    const src = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
-    assert.ok(src.includes('meter-session-bookmarks.js'), `${rel} must include meter-session-bookmarks.js in module whitelist`);
+  const manifest = require('../lib/runtime-manifest');
+  for (const key of ['INSTALL_ADDITIONS', 'LIVE_RUNTIME_FILES', 'NATIVE_PLUGIN_FILES', 'RESTORE_ADDITIONS', 'COMMON_FILES']) {
+    for (const file of ['meter-session-bookmarks.js', 'meter-sidebar-decorations.js']) {
+      assert.ok(manifest[key].includes(file), key + ' must include ' + file);
+    }
   }
   const mainSrc = fs.readFileSync(path.join(repoRoot, 'lib/meter-main.js'), 'utf8');
   assert.ok(mainSrc.includes("'context-meter:session-bookmarks-action'"));

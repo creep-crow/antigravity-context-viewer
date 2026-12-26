@@ -501,7 +501,7 @@ function buildEmbeddedPackJs(packName, rawJs) {
       `        }\n` +
       `        return target[prop];\n` +
       `      },\n` +
-      `      has(target, prop) { return Object.prototype.hasOwnProperty.call(target, prop); },\n` +
+      `      has(target, prop) { return Object.hasOwn(target, prop); },\n` +
       `      ownKeys(target) { return Object.keys(target); },\n` +
       `      getOwnPropertyDescriptor(target, prop) { return Object.getOwnPropertyDescriptor(target, prop); }\n` +
       `    });\n` +

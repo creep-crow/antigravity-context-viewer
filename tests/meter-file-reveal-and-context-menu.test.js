@@ -176,7 +176,7 @@ test('3. context-menu-hub 精准识别对话区文件链接且不干扰网页链
       tagName: tag.toUpperCase(),
       parentElement: parent,
       textContent: text,
-      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      getAttribute: (k) => (Object.hasOwn(attrs, k) ? attrs[k] : null),
       closest(sel) {
         let cur = this;
         const parts = sel.split(',').map((s) => s.trim());
@@ -296,7 +296,7 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
           return this._innerHTML || '';
         },
         setAttribute(k, v) { attrs[k] = String(v); },
-        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+        getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
         appendChild(child) {
           child.parentElement = this;
           children.push(child);
@@ -636,7 +636,7 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
       textContent: '',
       innerHTML: '',
       isConnected: true,
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; },
+      getAttribute(k) { return Object.hasOwn(this.attributes, k) ? this.attributes[k] : null; },
       setAttribute(k, v) { this.attributes[k] = String(v); },
       appendChild(child) { child.parentElement = this; this.children.push(child); return child; },
       remove() { this.isConnected = false; },
@@ -979,7 +979,7 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
       },
       get innerHTML() { return this._innerHTML || ''; },
       setAttribute(k, v) { attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k === 'class') this.className = String(v); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
       appendChild(c) { c.parentElement = this; children.push(c); return c; },
       remove() {
         if (this.parentElement) {
@@ -1194,7 +1194,7 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
       parentElement: null,
       style: {},
       textContent: '',
-      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
+      getAttribute: (k) => (Object.hasOwn(a, k) ? a[k] : null),
       setAttribute: (k, v) => { a[k] = String(v); },
       appendChild(c) { c.parentElement = this; ch.push(c); return c; },
       remove() { if (this.parentElement) { const i = this.parentElement.children.indexOf(this); if (i >= 0) this.parentElement.children.splice(i, 1); } },
@@ -1319,7 +1319,7 @@ test('11. 安全加固与 Live HTTP 回环实测：UNC 变形/软链前置拦截
         style: {},
         textContent: '',
         isConnected: true,
-        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
+        getAttribute: (k) => (Object.hasOwn(a, k) ? a[k] : null),
         setAttribute: (k, v) => { a[k] = String(v); },
         appendChild(c) { c.parentElement = this; ch.push(c); return c; },
         remove() { if (this.parentElement) { const i = this.parentElement.children.indexOf(this); if (i >= 0) this.parentElement.children.splice(i, 1); } this.isConnected = false; },
@@ -1627,7 +1627,7 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
       children: ch,
       parentElement: null,
       isConnected: true,
-      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      getAttribute: (k) => (Object.hasOwn(attrs, k) ? attrs[k] : null),
       setAttribute: (k, v) => { attrs[k] = String(v); },
       appendChild(c) { c.parentElement = this; ch.push(c); return c; },
       remove() {
@@ -1756,7 +1756,7 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
         }
       },
       get innerHTML() { return this._innerHTML || ''; },
-      getAttribute: (k) => (k === 'id' ? (el.id || null) : (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null)),
+      getAttribute: (k) => (k === 'id' ? (el.id || null) : (Object.hasOwn(attrs, k) ? attrs[k] : null)),
       setAttribute: (k, v) => { attrs[k] = String(v); if (k === 'id') el.id = String(v); if (k === 'class') el.className = String(v); },
       removeAttribute: (k) => { delete attrs[k]; if (k === 'id') el.id = ''; },
       appendChild(c) { c.parentElement = el; c.isConnected = true; ch.push(c); return c; },

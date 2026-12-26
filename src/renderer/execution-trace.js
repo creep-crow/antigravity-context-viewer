@@ -52,16 +52,6 @@ function omTraceFindByAttr(parent, attrName, value) {
   return null;
 }
 
-function omTraceFnv1aMix(hash, str) {
-  let h = hash >>> 0;
-  const s = String(str ?? '');
-  for (let i = 0; i < s.length; i += 1) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h;
-}
-
 function omTraceFnv1aNum(hash, num) {
   let h = hash >>> 0;
   const n = Number(num);
@@ -2659,17 +2649,6 @@ function omTraceEstimateCostUsdDirect(directCost, inTok, cacheTok, outTok, think
     return (inTok * 1.25 + cacheTok * 0.125 + effOut * 5.0) / 1e6;
   }
   return totalTok > 0 ? (totalTok * 0.85) / 1e6 : 0;
-}
-
-function omTraceEstimateCostUsd(raw) {
-  return omTraceEstimateCostUsdDirect(
-    raw?.costUsd ?? raw?.cost,
-    Math.max(0, Number(raw?.inputTokens || 0)),
-    Math.max(0, Number(raw?.cacheReadTokens || 0)),
-    Math.max(0, Number(raw?.outputTokens || 0)),
-    Math.max(0, Number(raw?.thinkingTokens || 0)),
-    Math.max(0, Number(raw?.tokens || raw?.totalTokens || 0))
-  );
 }
 
 function omTraceExtractFilePath(raw) {
@@ -6110,7 +6089,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
 
     const catMs = { thinking: 0, wait: 0, file: 0, shell: 0, subagent: 0, compaction: 0 };
     for (const ev of evs) {
-      if (Object.prototype.hasOwnProperty.call(catMs, ev.filterGroup)) {
+      if (Object.hasOwn(catMs, ev.filterGroup)) {
         catMs[ev.filterGroup] += ev.durationMs;
       } else {
         catMs.thinking += ev.durationMs;

@@ -543,7 +543,7 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
   );
   const cleanProto = readConfig(protoFile);
   assert.equal(({}).pollutedFlag, undefined);
-  assert.equal(Object.prototype.hasOwnProperty.call(cleanProto, '__proto__'), false);
+  assert.equal(Object.hasOwn(cleanProto, '__proto__'), false);
 
   const arrayRootFile = path.join(dirA, 'bad-root.json');
   fs.writeFileSync(arrayRootFile, '[1,2,3]\n', { mode: 0o600 });

@@ -299,7 +299,7 @@ function createLightweightDom() {
         visibility: ov.visibility || 'visible',
         opacity: ov.opacity || '1',
         getPropertyValue(prop) {
-          if (ov.vars && Object.prototype.hasOwnProperty.call(ov.vars, prop)) return ov.vars[prop];
+          if (ov.vars && Object.hasOwn(ov.vars, prop)) return ov.vars[prop];
           return node?.style?.getPropertyValue?.(prop) || '';
         }
       };

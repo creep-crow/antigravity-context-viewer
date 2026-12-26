@@ -101,7 +101,7 @@ test('32 语言词典完整性、无中文残留及客户端汉化跳过插件�
     const missing = [];
     const cjkLeaks = [];
     for (const k of panelKeys) {
-      if (!Object.prototype.hasOwnProperty.call(dict, k)) {
+      if (!Object.hasOwn(dict, k)) {
         missing.push(k);
         continue;
       }

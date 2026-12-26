@@ -635,9 +635,9 @@
         storeState = svc.reduxStore.getState();
         const summaries = storeState?.trajectorySummaries?.summaries;
         if (summaries && typeof summaries === 'object') {
-          if (cleanId && Object.prototype.hasOwnProperty.call(summaries, cleanId)) {
+          if (cleanId && Object.hasOwn(summaries, cleanId)) {
             summaryRec = summaries[cleanId];
-          } else if (normId && Object.prototype.hasOwnProperty.call(summaries, normId)) {
+          } else if (normId && Object.hasOwn(summaries, normId)) {
             summaryRec = summaries[normId];
           }
           if (!summaryRec && normId) {
@@ -771,7 +771,7 @@
         const st = reduxStore.getState();
         const summaries = st?.trajectorySummaries?.summaries;
         if (summaries && typeof summaries === 'object') {
-          let targetKey = Object.prototype.hasOwnProperty.call(summaries, cascadeId) ? cascadeId : '';
+          let targetKey = Object.hasOwn(summaries, cascadeId) ? cascadeId : '';
           if (!targetKey) {
             for (const k of Object.keys(summaries)) {
               if (normalizeSessionIdKey(k) === normId) {
@@ -1967,8 +1967,8 @@
     if (!statusMap || typeof statusMap !== 'object') return null;
     const norm = normalizeSessionIdKey(sid);
     const rawKey = typeof sid === 'string' ? sid : String(sid || '');
-    const rec = (norm && Object.prototype.hasOwnProperty.call(statusMap, norm) ? statusMap[norm] : null)
-      || (norm && rawKey && Object.prototype.hasOwnProperty.call(statusMap, rawKey) ? statusMap[rawKey] : null)
+    const rec = (norm && Object.hasOwn(statusMap, norm) ? statusMap[norm] : null)
+      || (norm && rawKey && Object.hasOwn(statusMap, rawKey) ? statusMap[rawKey] : null)
       || null;
     if (!rec) return null;
     return typeof rec === 'string' ? rec : (rec.status || null);
@@ -2882,7 +2882,7 @@
       }
     };
     const recordStatus = (refList, reviewState, ts) => {
-      if (!reviewState || !Object.prototype.hasOwnProperty.call(PR_REVIEW_STATE_PRIORITY, reviewState)) return;
+      if (!reviewState || !Object.hasOwn(PR_REVIEW_STATE_PRIORITY, reviewState)) return;
       recordEntry(refList, { reviewState, unavailable: false, ts }, ts);
     };
     const recordUnavailable = (refList, ts) => {
@@ -2950,7 +2950,7 @@
       let visitedContainer = false;
       for (let i = 0; i < containerKeys.length; i += 1) {
         const ck = containerKeys[i];
-        if (!Object.prototype.hasOwnProperty.call(node, ck)) continue;
+        if (!Object.hasOwn(node, ck)) continue;
         const child = node[ck];
         if (child && typeof child === 'object') {
           visitedContainer = true;
@@ -3003,10 +3003,10 @@
     if (!st || typeof st !== 'object') {
       return { hostUserToken: '', hostAuthExplicitEmpty: false };
     }
-    const hasAuth = Object.prototype.hasOwnProperty.call(st, 'auth');
-    const hasUser = Object.prototype.hasOwnProperty.call(st, 'user');
-    const hasAccount = Object.prototype.hasOwnProperty.call(st, 'account');
-    const hasProfile = Object.prototype.hasOwnProperty.call(st, 'profile');
+    const hasAuth = Object.hasOwn(st, 'auth');
+    const hasUser = Object.hasOwn(st, 'user');
+    const hasAccount = Object.hasOwn(st, 'account');
+    const hasProfile = Object.hasOwn(st, 'profile');
     if (!hasAuth && !hasUser && !hasAccount && !hasProfile) {
       return { hostUserToken: '', hostAuthExplicitEmpty: false };
     }
@@ -5547,7 +5547,7 @@
               const cur = { ...getStatusMap() };
               const norm = normalizeSessionIdKey(sid);
               if (norm) delete cur[norm];
-              if (sid && normalizeSessionIdKey(sid) && Object.prototype.hasOwnProperty.call(cur, sid)) delete cur[sid];
+              if (sid && normalizeSessionIdKey(sid) && Object.hasOwn(cur, sid)) delete cur[sid];
               AGSidebarStatus.writeStatusMapToStorage(cur, storage);
             }
             lastRenderSig = '';
@@ -5659,7 +5659,7 @@
       let flags = 0;
       let titleAcc = 0;
       for (const k in summaries) {
-        if (!Object.prototype.hasOwnProperty.call(summaries, k)) continue;
+        if (!Object.hasOwn(summaries, k)) continue;
         count += 1;
         if (count > REDUX_INPLACE_LARGE_LIMIT) {
           return `large:${count}`;
@@ -5695,7 +5695,7 @@
       let out = '';
       for (let i = 0; i < ids.length; i += 1) {
         const id = ids[i];
-        const v = (id && Object.prototype.hasOwnProperty.call(summaries, id)) ? summaries[id] : null;
+        const v = (id && Object.hasOwn(summaries, id)) ? summaries[id] : null;
         if (!v || typeof v !== 'object') {
           out += `|${id}:-`;
           continue;
@@ -7289,7 +7289,7 @@
       }
       if (changed) {
         breakOrderFreeze();
-        const onlyCollapsedChanged = Object.keys(emitted).length === 1 && Object.prototype.hasOwnProperty.call(emitted, 'sidebarRecentCollapsed');
+        const onlyCollapsedChanged = Object.keys(emitted).length === 1 && Object.hasOwn(emitted, 'sidebarRecentCollapsed');
         emitConfigChange(emitted);
         updateInjectedMenuEntrySummaries();
         if (submenuEl && submenuEl.isConnected !== false) {
@@ -8897,7 +8897,7 @@
       const queue = [rootNormId];
       while (queue.length > 0 && records.length < 32) {
         const cur = queue.shift();
-        const childList = Object.prototype.hasOwnProperty.call(byParent, cur) ? byParent[cur] : null;
+        const childList = Object.hasOwn(byParent, cur) ? byParent[cur] : null;
         if (!Array.isArray(childList)) continue;
         for (let i = 0; i < childList.length && records.length < 32; i += 1) {
           const childNorm = normalizeSessionIdKey(childList[i]);
@@ -9032,7 +9032,7 @@
             if (liveRec.ts > latestLiveTs) latestLiveTs = liveRec.ts;
           }
         }
-        if (!effState && !isExplicitUnavailable && normCached && refItem.prHash && Object.prototype.hasOwnProperty.call(normCached, refItem.prHash)) {
+        if (!effState && !isExplicitUnavailable && normCached && refItem.prHash && Object.hasOwn(normCached, refItem.prHash)) {
           effState = normCached[refItem.prHash];
         }
         if (effState) {
@@ -9547,7 +9547,7 @@
           if (cachedMap && Array.isArray(prState.orderedRefs)) {
             for (let i = 0; i < prState.orderedRefs.length; i += 1) {
               const h = prState.orderedRefs[i]?.prHash;
-              if (h && Object.prototype.hasOwnProperty.call(cachedMap, h)) {
+              if (h && Object.hasOwn(cachedMap, h)) {
                 hasOverlapRef = true;
                 break;
               }

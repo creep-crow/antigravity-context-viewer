@@ -3924,16 +3924,6 @@ function omHmShortTok(n) {
   return String(Math.round(v));
 }
 
-function omHmCompactTick(n) {
-  const v = Number(n || 0);
-  if (!Number.isFinite(v) || v <= 0) return '0';
-  if (v >= 1e12) return `${parseFloat((v / 1e12).toFixed(2))}T`;
-  if (v >= 1e9) return `${parseFloat((v / 1e9).toFixed(2))}B`;
-  if (v >= 1e6) return `${parseFloat((v / 1e6).toFixed(1))}M`;
-  if (v >= 1e3) return `${parseFloat((v / 1e3).toFixed(0))}K`;
-  return String(Math.round(v));
-}
-
 function omHmIsolateRtl(text, lang) {
   if (typeof text !== 'string' || !text) return text;
   const g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : null);
@@ -3960,87 +3950,6 @@ function omHmResolveLvl(tokens) {
   if (v < 15e6) return 2;
   if (v < 60e6) return 3;
   return 4;
-}
-
-function omHmResolveWeeklyLvl(tokens, maxVal) {
-  const v = Number(tokens || 0);
-  if (!(v > 0)) return 0;
-  if (v < 10e6) return 1;
-  if (v < 60e6) return 2;
-  if (v < 250e6) return 3;
-  return maxVal > 0 && v < maxVal * 0.2 ? 2 : 4;
-}
-
-function omHmFallbackResolveScaleEnvelope(windowMax, mode = 'yearly') {
-  const maxVal = Math.max(0, Number(windowMax) || 0);
-  if (mode === 'weekly') {
-    if (maxVal <= 400e3) return { mode: 'weekly', tier: '400K', label: '400K', anchor: 400e3, hCap: 0.38, overflow: false, overflowThreshold: 2e9, refTicks: [40e3, 400e3] };
-    if (maxVal <= 4e6) return { mode: 'weekly', tier: '4M', label: '4M', anchor: 4e6, hCap: 0.52, overflow: false, overflowThreshold: 2e9, refTicks: [400e3, 4e6] };
-    if (maxVal <= 40e6) return { mode: 'weekly', tier: '40M', label: '40M', anchor: 40e6, hCap: 0.68, overflow: false, overflowThreshold: 2e9, refTicks: [4e6, 40e6] };
-    if (maxVal <= 400e6) return { mode: 'weekly', tier: '400M', label: '400M', anchor: 400e6, hCap: 0.84, overflow: false, overflowThreshold: 2e9, refTicks: [4e6, 40e6, 400e6] };
-    if (maxVal <= 2e9) return { mode: 'weekly', tier: '2B', label: '2B', anchor: 2e9, hCap: 1.0, overflow: false, overflowThreshold: 2e9, refTicks: [4e6, 40e6, 400e6, 2e9] };
-    return { mode: 'weekly', tier: '2B+', label: '2B+', anchor: 2e9, hCap: 1.0, overflow: true, overflowThreshold: 2e9, refTicks: [4e6, 40e6, 400e6, 2e9] };
-  }
-  if (maxVal <= 100e3) return { mode: 'yearly', tier: '100K', label: '100K', anchor: 100e3, dCap: 24, hCap: 0.38, overflow: false, overflowThreshold: 1e9, refRings: [100e3] };
-  if (maxVal <= 1e6) return { mode: 'yearly', tier: '1M', label: '1M', anchor: 1e6, dCap: 32, hCap: 0.52, overflow: false, overflowThreshold: 1e9, refRings: [100e3, 1e6] };
-  if (maxVal <= 10e6) return { mode: 'yearly', tier: '10M', label: '10M', anchor: 10e6, dCap: 40, hCap: 0.68, overflow: false, overflowThreshold: 1e9, refRings: [1e6, 10e6] };
-  if (maxVal <= 100e6) return { mode: 'yearly', tier: '100M', label: '100M', anchor: 100e6, dCap: 49, hCap: 0.84, overflow: false, overflowThreshold: 1e9, refRings: [1e6, 10e6, 100e6] };
-  if (maxVal <= 1e9) return { mode: 'yearly', tier: '1B', label: '1B', anchor: 1e9, dCap: 58, hCap: 1.0, overflow: false, overflowThreshold: 1e9, refRings: [1e6, 10e6, 100e6, 1e9] };
-  return { mode: 'yearly', tier: '1B+', label: '1B+', anchor: 1e9, dCap: 58, hCap: 1.0, overflow: true, overflowThreshold: 1e9, refRings: [1e6, 10e6, 100e6, 1e9] };
-}
-
-function omHmFallbackPiecewiseScale(value, anchors, minSize, zeroSize) {
-  const v = Number(value) || 0;
-  if (v <= 0) return { size: zeroSize, response: 0, overflow: false };
-  const first = anchors[0];
-  const last = anchors[anchors.length - 1];
-  if (v <= first.anchor) {
-    const t = Math.pow(Math.max(0, v / first.anchor), 0.5);
-    const size = minSize + (first.size - minSize) * t;
-    return { size, response: size / last.size, overflow: false };
-  }
-  if (v >= last.anchor) {
-    return { size: last.size, response: 1, overflow: v > last.anchor };
-  }
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const a = anchors[i];
-    const b = anchors[i + 1];
-    if (v <= b.anchor) {
-      const logT = (Math.log10(v) - Math.log10(a.anchor)) / (Math.log10(b.anchor) - Math.log10(a.anchor));
-      const size = a.size + (b.size - a.size) * Math.max(0, Math.min(1, logT));
-      return { size, response: size / last.size, overflow: false };
-    }
-  }
-  return { size: last.size, response: 1, overflow: false };
-}
-
-function omHmFallbackMapBarHeightPx(value, env, chartHeightPx = 96, opts = {}) {
-  const v = Number(value) || 0;
-  const minPx = Number.isFinite(Number(opts.minPx)) ? Number(opts.minPx) : 3.0;
-  if (v <= 0) return { height: 0, response: 0, overflow: false };
-  const anchors = [
-    { anchor: 400e3, size: Math.max(minPx, 0.38 * chartHeightPx) },
-    { anchor: 4e6, size: Math.max(minPx, 0.52 * chartHeightPx) },
-    { anchor: 40e6, size: Math.max(minPx, 0.68 * chartHeightPx) },
-    { anchor: 400e6, size: Math.max(minPx, 0.84 * chartHeightPx) },
-    { anchor: 2e9, size: Math.max(minPx, 1.0 * chartHeightPx) }
-  ];
-  const r = omHmFallbackPiecewiseScale(v, anchors, minPx, 0);
-  return { height: r.size, response: r.response, overflow: r.overflow };
-}
-
-function omHmFallbackMapBubbleDiameter(value) {
-  const v = Number(value) || 0;
-  if (v <= 0) return { diameter: 5.0, radius: 2.5, response: 0, overflow: false };
-  const anchors = [
-    { anchor: 100e3, size: 24 },
-    { anchor: 1e6, size: 32 },
-    { anchor: 10e6, size: 40 },
-    { anchor: 100e6, size: 49 },
-    { anchor: 1e9, size: 58 }
-  ];
-  const r = omHmFallbackPiecewiseScale(v, anchors, 8.0, 5.0);
-  return { diameter: r.size, radius: r.size / 2, response: r.response, overflow: r.overflow };
 }
 
 function omHmFallbackLogRuler(totalTokens) {
@@ -7558,7 +7467,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
 
   function getSlotCustomValue(slotKey) {
     if (slotKey === 'monthAccent') {
-      if (hasHostColorEngine() && Object.prototype.hasOwnProperty.call(customColors, 'monthAccent')) {
+      if (hasHostColorEngine() && Object.hasOwn(customColors, 'monthAccent')) {
         return omHmNormalizeColorToHex(customColors.monthAccent) || '';
       }
       return omHmNormalizeColorToHex(st.monthAccentColor) || '';
@@ -7677,7 +7586,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
       const normHex = raw ? (omHmNormalizeColorToHex(raw) || '') : '';
       st.monthAccentColor = normHex;
       persistMonthPrefs();
-      if (hasHostColorEngine() && Object.prototype.hasOwnProperty.call(customColors, 'monthAccent')) {
+      if (hasHostColorEngine() && Object.hasOwn(customColors, 'monthAccent')) {
         setCustomColor('monthAccent', normHex);
         return;
       }
@@ -15182,11 +15091,11 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
       const prevRange = st.range;
       st.opts = { ...st.opts, ...nextOpts };
       if (nextOpts.lang) st.lang = omHmResolveLang(nextOpts.lang);
-      if (Object.prototype.hasOwnProperty.call(nextOpts, 'calendarYear')) {
+      if (Object.hasOwn(nextOpts, 'calendarYear')) {
         const y = Number(nextOpts.calendarYear);
         st.calendarYear = (Number.isInteger(y) && y >= 1970 && y <= 9999) ? y : null;
       }
-      if (Object.prototype.hasOwnProperty.call(nextOpts, 'rollingWeeks')) {
+      if (Object.hasOwn(nextOpts, 'rollingWeeks')) {
         st.rollingWeeks = Number(nextOpts.rollingWeeks) === 53 ? 53 : 52;
       }
       if (validRanges.includes(nextOpts.range) && nextOpts.range !== prevRange) {
@@ -15239,7 +15148,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
 
   function setHeatThresholdConfig(nextCfg) {
     if (st.disposed) return null;
-    const config = nextCfg && !Object.prototype.hasOwnProperty.call(nextCfg, 'thresholdsM')
+    const config = nextCfg && !Object.hasOwn(nextCfg, 'thresholdsM')
       ? { mode: nextCfg.mode, thresholdsM: st.heatThresholdConfig.thresholdsM } : nextCfg;
     if (acceptThresholdConfig(config, true)) renderAll();
     return getHeatThresholdConfig();

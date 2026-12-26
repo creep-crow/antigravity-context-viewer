@@ -813,7 +813,7 @@
     const rawCode = (resOrErr && typeof resOrErr === 'object' && typeof resOrErr.errorCode === 'string')
       ? resOrErr.errorCode.trim().toUpperCase()
       : '';
-    if (rawCode && Object.prototype.hasOwnProperty.call(STORAGE_ERROR_CODE_COPY_MAP, rawCode)) {
+    if (rawCode && Object.hasOwn(STORAGE_ERROR_CODE_COPY_MAP, rawCode)) {
       const copyKey = STORAGE_ERROR_CODE_COPY_MAP[rawCode];
       if (activeCopy[copyKey]) return activeCopy[copyKey];
     }
@@ -824,12 +824,12 @@
       return activeCopy.errOperationFailed || 'unknown';
     }
     const lowerToken = rawText.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(RAW_BACKEND_TOKEN_COPY_MAP, lowerToken)) {
+    if (Object.hasOwn(RAW_BACKEND_TOKEN_COPY_MAP, lowerToken)) {
       const tokenCopyKey = RAW_BACKEND_TOKEN_COPY_MAP[lowerToken];
       if (activeCopy[tokenCopyKey]) return activeCopy[tokenCopyKey];
     }
     const upperToken = rawText.toUpperCase();
-    if (Object.prototype.hasOwnProperty.call(STORAGE_ERROR_CODE_COPY_MAP, upperToken)) {
+    if (Object.hasOwn(STORAGE_ERROR_CODE_COPY_MAP, upperToken)) {
       const codeKey = STORAGE_ERROR_CODE_COPY_MAP[upperToken];
       if (activeCopy[codeKey]) return activeCopy[codeKey];
     }
@@ -3154,7 +3154,7 @@
     function findSessionStatsById(cid) {
       const clean = String(cid || '').trim();
       if (!clean) return null;
-      if (Object.prototype.hasOwnProperty.call(storageSnapshot.sessionById, clean)) {
+      if (Object.hasOwn(storageSnapshot.sessionById, clean)) {
         return storageSnapshot.sessionById[clean];
       }
       const lower = clean.toLowerCase();

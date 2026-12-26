@@ -1607,7 +1607,7 @@ test('backend safety invariants: sqlite-only session orphan guard, fingerprint g
   };
   const cleanedReq = storageStats.sanitizeStorageRequestPayload(dirtyReq, { allowTestOverrides: false, clampVaultBackupMax: true });
   for (const forbidden of ['fs', 'fsp', 'customFs', 'platform', 'cliProfilesDir', 'disableLock', 'draftsBackend', 'extraDirs']) {
-    assert.equal(Object.prototype.hasOwnProperty.call(cleanedReq, forbidden), false, `Must strip ${forbidden}`);
+    assert.equal(Object.hasOwn(cleanedReq, forbidden), false, `Must strip ${forbidden}`);
   }
   assert.equal(cleanedReq.vaultBackupMaxBytes, storageStats.DEFAULT_DRAFT_VAULT_BACKUP_MAX_BYTES);
 });
@@ -2057,7 +2057,7 @@ test('client boundary redaction: IPC & Live HTTP strip all host absolute paths a
   assertNoHostPathLeak(httpCatchErr, 'Live HTTP catch error response');
 
   const nonTestReq = storageStats.sanitizeStorageRequestPayload({ action: 'reclaimComposerDrafts', nowMs: 12345 }, { allowTestOverrides: false });
-  assert.equal(Object.prototype.hasOwnProperty.call(nonTestReq, 'nowMs'), false);
+  assert.equal(Object.hasOwn(nonTestReq, 'nowMs'), false);
 });
 
 test('late-write suppression: backend reclaim watermark rejects late >1200ms save/attach/beginAttachment/finishAttachment, allows post-reclaim edits, and unblocks after undo restore', async (t) => {

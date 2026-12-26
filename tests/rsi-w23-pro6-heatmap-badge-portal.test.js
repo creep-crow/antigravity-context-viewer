@@ -75,7 +75,7 @@ function createCompactHeatmapScrollHarness(options = {}) {
       return false;
     }
     setAttribute(k, v) { this.attrs[String(k)] = String(v); }
-    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, String(k)) ? this.attrs[String(k)] : null; }
+    getAttribute(k) { return Object.hasOwn(this.attrs, String(k)) ? this.attrs[String(k)] : null; }
     removeAttribute(k) { delete this.attrs[String(k)]; }
     appendChild(c) {
       if (!c) return c;

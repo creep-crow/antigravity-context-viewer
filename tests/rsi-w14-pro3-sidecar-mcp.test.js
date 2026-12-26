@@ -188,7 +188,7 @@ function createMockSidecarDom(fetchHandler) {
       if (k === 'class') return this.classList._toString();
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-        if (Object.prototype.hasOwnProperty.call(this.dataset, camel)) {
+        if (Object.hasOwn(this.dataset, camel)) {
           return String(this.dataset[camel]);
         }
       }
@@ -1178,7 +1178,7 @@ test('R14-06.3: sidecar-ui 飞行写防护、草稿删除清理 removed、恢复
     assert.ok(savedOpenai);
     const savedModel = savedOpenai.models[0];
     assert.equal(savedModel.id, 'gpt-5.4');
-    assert.equal(Object.prototype.hasOwnProperty.call(savedModel, 'upstreamId'), false);
+    assert.equal(Object.hasOwn(savedModel, 'upstreamId'), false);
   } finally {
     dom.cleanup();
   }

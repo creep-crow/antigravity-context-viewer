@@ -906,7 +906,7 @@ test('5. Real Chromium E2E: 256px narrow sidebar no-wrap, light/dark themes, Iss
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, p)) {
+    if (Object.hasOwn(routes, p)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[p]);
       return;
@@ -2187,7 +2187,7 @@ test('10. Real Chromium E2E: native Pinned header button group (kebab + customiz
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[reqPath]);
       return;
@@ -2999,7 +2999,7 @@ test('14. Real Chromium E2E Hardening: shifted spacer data-index (K->K+1) across
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[reqPath]);
       return;
@@ -3423,7 +3423,7 @@ test('12. Real Chromium E2E: Recent Sessions 2.0 native typography, TanStack-Vir
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[reqPath]);
       return;
@@ -4687,7 +4687,7 @@ test('16. Real Chromium E2E (Issues A, B, C, D): faithful scrollMargin=0 0-pinne
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[reqPath]);
       return;
