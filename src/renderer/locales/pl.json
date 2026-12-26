@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Główne",
   "accountsPage.noteTagBackup": "Zapasowe",
   "accountsPage.noteTagTemp": "Tymczasowe",
-  "accountsPage.noteTagWork": "Praca"
+  "accountsPage.noteTagWork": "Praca",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} plików)",
+  "sessionBatch.confirmPreviewLoading": "Obliczanie wpływu...",
+  "sessionBatch.confirmPreviewError": "Nie udało się zweryfikować podglądu zmian. Sprawdź dostęp do pamięci lokalnej i spróbuj ponownie.",
+  "sessionBatch.confirmRetryPreview": "Ponów podgląd",
+  "sessionBatch.confirmActionFailed": "Operacja nie powiodła się",
+  "sessionBatch.exportFailed": "Eksport nie powiódł się",
+  "sessionBatch.undoFailed": "Cofanie nie powiodło się",
+  "sessionBatch.historyLoading": "Ładowanie historii kopii zapasowych...",
+  "sessionBatch.historyLoadError": "Nie udało się załadować historii kopii zapasowych",
+  "sessionBatch.historyRetryBtn": "Ponów"
 }

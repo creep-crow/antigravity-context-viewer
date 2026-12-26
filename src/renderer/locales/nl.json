@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Primair",
   "accountsPage.noteTagBackup": "Back-up",
   "accountsPage.noteTagTemp": "Tijdelijk",
-  "accountsPage.noteTagWork": "Werk"
+  "accountsPage.noteTagWork": "Werk",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} bestanden)",
+  "sessionBatch.confirmPreviewLoading": "Impact berekenen...",
+  "sessionBatch.confirmPreviewError": "Kan het batch-impactvoorbeeld niet verifiëren. Controleer toegang tot lokale opslag en probeer opnieuw.",
+  "sessionBatch.confirmRetryPreview": "Voorbeeld opnieuw proberen",
+  "sessionBatch.confirmActionFailed": "Actie mislukt",
+  "sessionBatch.exportFailed": "Exporteren mislukt",
+  "sessionBatch.undoFailed": "Ongedaan maken mislukt",
+  "sessionBatch.historyLoading": "Back-upgeschiedenis laden...",
+  "sessionBatch.historyLoadError": "Kan back-upgeschiedenis niet laden",
+  "sessionBatch.historyRetryBtn": "Opnieuw proberen"
 }

@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Principal",
   "accountsPage.noteTagBackup": "Rezervă",
   "accountsPage.noteTagTemp": "Temporar",
-  "accountsPage.noteTagWork": "Serviciu"
+  "accountsPage.noteTagWork": "Serviciu",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} fișiere)",
+  "sessionBatch.confirmPreviewLoading": "Se calculează impactul...",
+  "sessionBatch.confirmPreviewError": "Nu s-a putut verifica previzualizarea impactului lotului. Verificați accesul la stocarea locală și încercați din nou.",
+  "sessionBatch.confirmRetryPreview": "Reîncearcă previzualizarea",
+  "sessionBatch.confirmActionFailed": "Acțiunea a eșuat",
+  "sessionBatch.exportFailed": "Exportul a eșuat",
+  "sessionBatch.undoFailed": "Anularea a eșuat",
+  "sessionBatch.historyLoading": "Se încarcă istoricul copiilor de rezervă...",
+  "sessionBatch.historyLoadError": "Nu s-a putut încărca istoricul copiilor de rezervă",
+  "sessionBatch.historyRetryBtn": "Reîncearcă"
 }

@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Chính",
   "accountsPage.noteTagBackup": "Dự phòng",
   "accountsPage.noteTagTemp": "Tạm thời",
-  "accountsPage.noteTagWork": "Công việc"
+  "accountsPage.noteTagWork": "Công việc",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} tệp)",
+  "sessionBatch.confirmPreviewLoading": "Đang tính phạm vi ảnh hưởng...",
+  "sessionBatch.confirmPreviewError": "Không thể xác minh bản xem trước tác động. Kiểm tra quyền truy cập bộ nhớ cục bộ và thử lại.",
+  "sessionBatch.confirmRetryPreview": "Thử lại xem trước",
+  "sessionBatch.confirmActionFailed": "Thao tác thất bại",
+  "sessionBatch.exportFailed": "Xuất thất bại",
+  "sessionBatch.undoFailed": "Hoàn tác thất bại",
+  "sessionBatch.historyLoading": "Đang tải lịch sử sao lưu...",
+  "sessionBatch.historyLoadError": "Không thể tải lịch sử sao lưu",
+  "sessionBatch.historyRetryBtn": "Thử lại"
 }

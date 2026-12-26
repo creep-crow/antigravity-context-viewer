@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Principal",
   "accountsPage.noteTagBackup": "Respaldo",
   "accountsPage.noteTagTemp": "Temporal",
-  "accountsPage.noteTagWork": "Trabajo"
+  "accountsPage.noteTagWork": "Trabajo",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} archivos)",
+  "sessionBatch.confirmPreviewLoading": "Calculando impacto...",
+  "sessionBatch.confirmPreviewError": "No se pudo verificar la vista previa del impacto. Comprueba el acceso al almacenamiento local e inténtalo de nuevo.",
+  "sessionBatch.confirmRetryPreview": "Reintentar vista previa",
+  "sessionBatch.confirmActionFailed": "Error en la acción",
+  "sessionBatch.exportFailed": "Error al exportar",
+  "sessionBatch.undoFailed": "Error al deshacer",
+  "sessionBatch.historyLoading": "Cargando historial de copias...",
+  "sessionBatch.historyLoadError": "No se pudo cargar el historial de copias",
+  "sessionBatch.historyRetryBtn": "Reintentar"
 }

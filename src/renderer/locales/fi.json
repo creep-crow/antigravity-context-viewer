@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Ensisijainen",
   "accountsPage.noteTagBackup": "Vara",
   "accountsPage.noteTagTemp": "Tilapäinen",
-  "accountsPage.noteTagWork": "Työ"
+  "accountsPage.noteTagWork": "Työ",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} tiedostoa)",
+  "sessionBatch.confirmPreviewLoading": "Lasketaan vaikutusta...",
+  "sessionBatch.confirmPreviewError": "Erän vaikutuksen esikatselua ei voitu vahvistaa. Tarkista paikallisen tallennustilan käyttöoikeus ja yritä uudelleen.",
+  "sessionBatch.confirmRetryPreview": "Yritä esikatselua uudelleen",
+  "sessionBatch.confirmActionFailed": "Toiminto epäonnistui",
+  "sessionBatch.exportFailed": "Vienti epäonnistui",
+  "sessionBatch.undoFailed": "Kumoaminen epäonnistui",
+  "sessionBatch.historyLoading": "Ladataan varmuuskopiohistoriaa...",
+  "sessionBatch.historyLoadError": "Varmuuskopiohistoriaa ei voitu ladata",
+  "sessionBatch.historyRetryBtn": "Yritä uudelleen"
 }

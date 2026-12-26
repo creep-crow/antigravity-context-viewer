@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Primär",
   "accountsPage.noteTagBackup": "Reserve",
   "accountsPage.noteTagTemp": "Temporär",
-  "accountsPage.noteTagWork": "Arbeit"
+  "accountsPage.noteTagWork": "Arbeit",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} Dateien)",
+  "sessionBatch.confirmPreviewLoading": "Auswirkungen werden berechnet...",
+  "sessionBatch.confirmPreviewError": "Vorschau der Stapelauswirkungen konnte nicht geprüft werden. Lokalen Speicherzugriff prüfen und erneut versuchen.",
+  "sessionBatch.confirmRetryPreview": "Vorschau wiederholen",
+  "sessionBatch.confirmActionFailed": "Aktion fehlgeschlagen",
+  "sessionBatch.exportFailed": "Export fehlgeschlagen",
+  "sessionBatch.undoFailed": "Rückgängigmachen fehlgeschlagen",
+  "sessionBatch.historyLoading": "Sicherungsverlauf wird geladen...",
+  "sessionBatch.historyLoadError": "Sicherungsverlauf konnte nicht geladen werden",
+  "sessionBatch.historyRetryBtn": "Erneut versuchen"
 }

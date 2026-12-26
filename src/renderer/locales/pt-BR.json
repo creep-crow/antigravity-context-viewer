@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Principal",
   "accountsPage.noteTagBackup": "Reserva",
   "accountsPage.noteTagTemp": "Temporária",
-  "accountsPage.noteTagWork": "Trabalho"
+  "accountsPage.noteTagWork": "Trabalho",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} arquivos)",
+  "sessionBatch.confirmPreviewLoading": "Calculando impacto...",
+  "sessionBatch.confirmPreviewError": "Não foi possível verificar a prévia do impacto. Verifique o acesso ao armazenamento local e tente novamente.",
+  "sessionBatch.confirmRetryPreview": "Tentar prévia novamente",
+  "sessionBatch.confirmActionFailed": "Falha na ação",
+  "sessionBatch.exportFailed": "Falha ao exportar",
+  "sessionBatch.undoFailed": "Falha ao desfazer",
+  "sessionBatch.historyLoading": "Carregando histórico de backups...",
+  "sessionBatch.historyLoadError": "Não foi possível carregar o histórico de backups",
+  "sessionBatch.historyRetryBtn": "Tentar novamente"
 }

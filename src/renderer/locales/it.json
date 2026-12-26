@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Principale",
   "accountsPage.noteTagBackup": "Riserva",
   "accountsPage.noteTagTemp": "Temporaneo",
-  "accountsPage.noteTagWork": "Lavoro"
+  "accountsPage.noteTagWork": "Lavoro",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} file)",
+  "sessionBatch.confirmPreviewLoading": "Calcolo dell'impatto...",
+  "sessionBatch.confirmPreviewError": "Impossibile verificare l'anteprima dell'impatto. Controlla l'accesso allo spazio locale e riprova.",
+  "sessionBatch.confirmRetryPreview": "Riprova anteprima",
+  "sessionBatch.confirmActionFailed": "Azione non riuscita",
+  "sessionBatch.exportFailed": "Esportazione non riuscita",
+  "sessionBatch.undoFailed": "Annullamento non riuscito",
+  "sessionBatch.historyLoading": "Caricamento cronologia backup...",
+  "sessionBatch.historyLoadError": "Impossibile caricare la cronologia dei backup",
+  "sessionBatch.historyRetryBtn": "Riprova"
 }

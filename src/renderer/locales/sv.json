@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Primärt",
   "accountsPage.noteTagBackup": "Reserv",
   "accountsPage.noteTagTemp": "Tillfälligt",
-  "accountsPage.noteTagWork": "Arbete"
+  "accountsPage.noteTagWork": "Arbete",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} filer)",
+  "sessionBatch.confirmPreviewLoading": "Beräknar påverkan...",
+  "sessionBatch.confirmPreviewError": "Kunde inte verifiera förhandsgranskningen av batchpåverkan. Kontrollera åtkomsten till lokal lagring och försök igen.",
+  "sessionBatch.confirmRetryPreview": "Försök förhandsgranska igen",
+  "sessionBatch.confirmActionFailed": "Åtgärden misslyckades",
+  "sessionBatch.exportFailed": "Exporten misslyckades",
+  "sessionBatch.undoFailed": "Ångra misslyckades",
+  "sessionBatch.historyLoading": "Läser in säkerhetskopieringshistorik...",
+  "sessionBatch.historyLoadError": "Kunde inte läsa in säkerhetskopieringshistorik",
+  "sessionBatch.historyRetryBtn": "Försök igen"
 }

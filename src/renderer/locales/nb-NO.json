@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Primær",
   "accountsPage.noteTagBackup": "Reserve",
   "accountsPage.noteTagTemp": "Midlertidig",
-  "accountsPage.noteTagWork": "Arbeid"
+  "accountsPage.noteTagWork": "Arbeid",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} filer)",
+  "sessionBatch.confirmPreviewLoading": "Beregner påvirkning...",
+  "sessionBatch.confirmPreviewError": "Kunne ikke bekrefte forhåndsvisning av påvirkning. Kontroller tilgang til lokal lagring og prøv igjen.",
+  "sessionBatch.confirmRetryPreview": "Prøv forhåndsvisning på nytt",
+  "sessionBatch.confirmActionFailed": "Handlingen mislyktes",
+  "sessionBatch.exportFailed": "Eksport mislyktes",
+  "sessionBatch.undoFailed": "Angring mislyktes",
+  "sessionBatch.historyLoading": "Laster sikkerhetskopihistorikk...",
+  "sessionBatch.historyLoadError": "Kunne ikke laste sikkerhetskopihistorikk",
+  "sessionBatch.historyRetryBtn": "Prøv igjen"
 }

@@ -8183,5 +8183,15 @@
   "accountsPage.noteTagPrimary": "Asosiy",
   "accountsPage.noteTagBackup": "Zaxira",
   "accountsPage.noteTagTemp": "Vaqtincha",
-  "accountsPage.noteTagWork": "Ish"
+  "accountsPage.noteTagWork": "Ish",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} ta fayl)",
+  "sessionBatch.confirmPreviewLoading": "Ta’sir hisoblanmoqda...",
+  "sessionBatch.confirmPreviewError": "To‘plam ta’sirini oldindan ko‘rishni tekshirib bo‘lmadi. Mahalliy xotira ruxsatini tekshiring va qayta urinib ko‘ring.",
+  "sessionBatch.confirmRetryPreview": "Oldindan ko‘rishni qayta urinish",
+  "sessionBatch.confirmActionFailed": "Amal bajarilmadi",
+  "sessionBatch.exportFailed": "Eksport qilib bo‘lmadi",
+  "sessionBatch.undoFailed": "Bekor qilib bo‘lmadi",
+  "sessionBatch.historyLoading": "Zaxira nusxalar tarixi yuklanmoqda...",
+  "sessionBatch.historyLoadError": "Zaxira nusxalar tarixini yuklab bo‘lmadi",
+  "sessionBatch.historyRetryBtn": "Qayta urinish"
 }
