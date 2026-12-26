@@ -1,48 +1,64 @@
-# v1.1.88
+# v1.1.89
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.88_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.88_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.88_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.88.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.89_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.89_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.89_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.89.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **主窗口四大常驻壳层与三大全屏浮层全面接入「轻量省内存模式」(`#572` 深化)**. 为左上角三态主题开关、顶栏状态胶囊、顶栏形态指示器、侧边栏账号配额浮卡及命令导航面板、存储清理中心、媒体预览灯箱共 7 大模块统一接入 `data-ag-lite-mode="true"` 双通道联动与对称解绑, 开启轻量模式时即时卸载全部 69 处 `backdrop-filter` 毛玻璃合成层与微过渡动画并切换为深浅双主题高对比度实色面板, 关闭轻量模式无损恢复; 同时对齐 32 语国旗 3D 滚轮无障碍焦点环与桌面指针失焦拖拽保护.
-- **存储清理中心搜索框焦点保护与媒体灯箱缩放拖拽交互加固**. 加固存储清理中心在后台扫描与回收回包期间对搜索框同一 DOM 实例、光标选区、IME 组词及分类图例按钮焦点的原地保留, 并补齐容器焦点正向 Tab 闭环; 修复媒体灯箱双指捏合光标锚点缩放与拖拽松手多路径 `grabbing` 光标恢复.
-- **热力图写缓存口径闭合、双分屏流式打字特效隔离与批量翻译锚点防串污染**. 将活跃热力图 `dailyMap` 签名升级为零分配 64 位键序无关对称累加器并完整闭合 `cacheWrite` 悬停明细与顶部总 Token; 恢复双分屏 60 层深层流式子树缓存动态刷新以确保右分栏流式生成期不干扰左栏输入; 加固实时步骤翻译 Single-Flight 占位锚点丢失时的 `originCacheKey` 隔离与 64 层 `WeakMap` 禁用容器缓存, 并继续优化.
+- **V2 锚定增量压缩回水引擎、`/boost` 与 `/swarm` 委派回合一等公民对齐及双引擎同步 (`#586`, `#587`)**. 升级压缩后水合至 V2 锚定 `O(delta)` 增量引擎并 1:1 同步原生 `acv-native` Rust 引擎, 新增近期失败轨迹、无锁安全 Git 状态摘要、行号/页码读取轨迹、重读活锁提醒与多模态 `Stop` 空输出守护; 支持 `/boost` 子代理与 `/swarm` 协同工位的委派任务时间线及跨检查点主从身份隔离, 感谢 @Leon40818 贡献.
+- **侧边栏「最近会话」PR 徽标跨重启按工作区隔离持久化与存储清理中心联动 (`#585`)**. 新增按工作区作用域隔离的侧边栏 PR 徽标磁盘持久化、严格白名单属性与样式净化器、三层一致容量上限 (`400`)、Redux 引用级缓存防阻塞及存储清理中心分类统计与 GC 回收联动, 感谢 @Leon40818 贡献.
+- **侧边栏二级菜单与五行 Token 浮层接入配色引擎令牌及 UI 主题静态门禁 (`#588`)**. 将「最近会话」二级子菜单与状态栏五行 Token 浮层完整接入 `colors.js` 配色引擎令牌链、半透明采样实色合成、跨极性 `data-ag-popover-tone` 对齐及轻量省内存模式毛玻璃卸载, 并新增 `npm run check:ui-theme` 静态与增量校验门禁, 感谢 @Leon40818 贡献.
+- **对话节点收藏引导气泡防输入框重叠、自动消失与跨会话持久化加固 (`#583`, `#584`)**. 为引用历史输出时的星标收藏引导气泡补齐输入框与底栏碰撞退让、8 秒自动消失 (键盘聚焦自动悬停保留)、非焦点态 `Escape` 零误拦、轻量模式融合及清空/还原书签时的引导已读水位保留, 感谢 @Leon40818 贡献, 并继续优化.
 
 ### 致谢
 
+- 感谢社区贡献者 @Leon40818 提交 PR #584 (`#583`)、PR #585、PR #587 (`#586`) 与 PR #588.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1188-en">
+<details id="v1189-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.88_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.88_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.88_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.88.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.89_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.89_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.89_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.89.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Full-Window Lite Low-Memory Mode Compositor Unload Across 4 Persistent Shell Widgets & 3 Overlays (`#572` Follow-Up)**. Extended `data-ag-lite-mode="true"` dual-channel synchronization and symmetric teardown across the tri-state theme switch, topbar status pill, morph indicator toolbar, sidebar account/quota popovers, command palette & nav, session storage modal, and media lightbox—unloading all 69 remaining `backdrop-filter` blur passes into high-contrast opaque surfaces in dark/light themes while aligning 32-locale flag-wheel accessibility and lost-focus pointer drag cancellation.
-- **Storage Center Search Focus/IME Preservation & Media Lightbox Pinch-Zoom Polish**. Preserved search input DOM identity, selection ranges, IME composition, and category-legend button focus across background storage scans with a complete forward/reverse Tab focus trap; restored multi-path pointer-release cursor recovery and cursor-anchored pinch-zoom clamping in the media lightbox.
-- **Order-Independent Heatmap `cacheWrite` Closure, Split-Pane Streaming FX Isolation & Single-Flight Translation Anchor Guard**. Upgraded heatmap `dailyMap` fingerprinting to a zero-allocation 64-bit order-independent accumulator with strict `cacheWrite` tooltip-to-header token closure; restored dynamic 60-layer split-pane streaming subtree cache refreshes in typing FX; hardened `meter-step-translator` Single-Flight `originCacheKey` isolation on corrupted mask anchors and expanded `WeakMap` forbidden-ancestor caching to 64 levels, with continued optimizations.
+- **V2 Anchored Delta Rehydration, First-Class `/boost` & `/swarm` Delegated Turn Parity & Python/Rust Sync (`#586`, `#587`)**. Upgraded post-compaction rehydration to a V2 anchored `O(delta)` engine with 1:1 native `acv-native` Rust parity, adding failure/lock-free Git/line-range trails, reread livelock guards, multimodal `Stop` empty-response protection, and cross-checkpoint identity isolation for `/boost` subagent and `/swarm` worker delegated tasks. Thanks to @Leon40818.
+- **Scope-Isolated Sidebar PR Badge Persistence Across Restarts & Storage GC Integration (`#585`)**. Added workspace-scoped disk persistence for Sidebar Recent PR decorations with strict allowlist CSS/SVG sanitization, aligned `400`-entry tier caps, reference-memoized Redux selectors, and Storage Cleanup Center category inspection and GC reclaim. Thanks to @Leon40818.
+- **Sidebar Submenu & Five-Line Token Card Theme Engine Wiring + `check:ui-theme` Precondition Gate (`#588`)**. Wired Sidebar Recent submenus and the five-line token card into `colors.js` theme tokens with premultiplied opaque surface sampling, cross-polarity `data-ag-popover-tone` synchronization, Lite Low-Memory Mode blur unloading, and an option-injection-hardened `npm run check:ui-theme` static/diff gate. Thanks to @Leon40818.
+- **Star Guide Popover Collision Avoidance, Auto-Dismiss & Persistence Safety (`#583`, `#584`)**. Prevented star-bookmark onboarding popover overlap against the composer and bottom bars, added focus-aware 8s auto-dismiss, non-intrusive `Escape` handling, Lite Mode integration, and `guideSeen` watermark preservation across bookmark clears and restores. Thanks to @Leon40818, with continued optimizations.
 
 ### Credits
 
+- Thanks to community contributor @Leon40818 for PR #584 (`#583`), PR #585, PR #587 (`#586`), and PR #588.
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.89 - 2026-12-26
+
+### 简体中文
+- 升级压缩后水合至 V2 锚定 `O(delta)` 增量引擎并 1:1 同步原生 `acv-native` Rust 引擎 (`#586`, `#587`), 新增失败/安全只读 Git/范围轨迹、重读活锁提醒、多模态 `Stop` 空输出守护及 `/boost` 与 `/swarm` 委派任务跨检查点身份隔离 (感谢 @Leon40818).
+- 新增侧边栏「最近会话」PR 徽标按工作区隔离持久化、白名单净化、Redux 引用级缓存与存储清理中心 GC 联动 (`#585`), 并将二级子菜单与五行 Token 浮层接入配色引擎令牌、轻量模式卸载及 `check:ui-theme` 静态门禁 (`#588`, 感谢 @Leon40818).
+- 修复对话节点星标收藏引导气泡与输入框/底栏重叠并补齐 8 秒自动消失、非焦点态按键零误拦与引导已读水位保留 (`#583`, `#584`, 感谢 @Leon40818), 并继续优化.
+
+### English
+- Upgraded post-compaction rehydration to a V2 anchored `O(delta)` engine with 1:1 native `acv-native` Rust parity (`#586`, `#587`), adding failure/safe-Git/line-range trails, reread livelock alerts, multimodal `Stop` empty-response protection, and `/boost` & `/swarm` delegated turn isolation across checkpoints (thanks to @Leon40818).
+- Added workspace-scoped Sidebar Recent PR badge persistence with allowlist sanitization, reference-memoized Redux selectors, and Storage GC integration (`#585`), while wiring sidebar submenus and the five-line token card into `colors.js` theme tokens, Lite Mode blur unloading, and the `check:ui-theme` precondition gate (`#588`, thanks to @Leon40818).
+- Prevented star-bookmark guide popover overlap against the composer and bottom bars with focus-aware 8s auto-dismiss, non-intrusive `Escape` handling, and `guideSeen` watermark preservation (`#583`, `#584`, thanks to @Leon40818), with continued optimizations.
 
 ## v1.1.88 - 2026-12-26
 
