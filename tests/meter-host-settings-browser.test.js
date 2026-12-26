@@ -472,19 +472,23 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
     });
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').focus();`);
     const dispatchKey = async (key, code, windowsVirtualKeyCode) => {
+      const nativeVirtualKeyCode =
+        process.platform === 'darwin'
+          ? { Home: 115, End: 119, PageDown: 121 }[code]
+          : windowsVirtualKeyCode;
       await cdp.send('Input.dispatchKeyEvent', {
         type: 'rawKeyDown',
         key,
         code,
         windowsVirtualKeyCode,
-        nativeVirtualKeyCode: windowsVirtualKeyCode
+        nativeVirtualKeyCode
       });
       await cdp.send('Input.dispatchKeyEvent', {
         type: 'keyUp',
         key,
         code,
         windowsVirtualKeyCode,
-        nativeVirtualKeyCode: windowsVirtualKeyCode
+        nativeVirtualKeyCode
       });
       await new Promise((r) => setTimeout(r, 320));
     };
@@ -524,6 +528,11 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
 
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-page').focus();`);
     await dispatchKey('Home', 'Home', 36);
+    await waitForPageReady(
+      cdp,
+      "document.getElementById('ag-cm-host-settings-page').scrollTop === 0",
+      3000
+    );
     const afterHomeScroll = await cdp.evaluate(
       `document.getElementById('ag-cm-host-settings-page').scrollTop`
     );

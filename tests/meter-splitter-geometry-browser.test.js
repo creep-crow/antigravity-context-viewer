@@ -1398,7 +1398,12 @@ test('真实 Chromium 回归 3: 关闭辅助面板零空白（兼容 react-resiz
       })()`);
       await new Promise((r) => setTimeout(r, 220));
 
-      const closedRects = await cdp.evaluate(`(() => {
+      const closedRects = await cdp.evaluate(`(async () => {
+        const deadline = performance.now() + 2000;
+        while (performance.now() < deadline &&
+          Math.round(document.getElementById('left-session-slot').getBoundingClientRect().width) !== 1440) {
+          await new Promise(requestAnimationFrame);
+        }
         const lr = document.getElementById('left-session-slot').getBoundingClientRect();
         const cv = document.getElementById('conv-1').getBoundingClientRect();
         return { leftW: Math.round(lr.width), convW: Math.round(cv.width) };

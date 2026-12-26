@@ -597,6 +597,10 @@ test('主题三态开关：连续快速切换（深 → 浅 → 深 → 跟随�
       fx.startSampling();
       await fx.runClicks(['light', 'dark', 'light', 'auto'], 90);
       await new Promise(r => setTimeout(r, 1400));
+      const deadline = performance.now() + 2000;
+      while (document.querySelector('[data-ag-theme-wash]') && performance.now() < deadline) {
+        await new Promise(requestAnimationFrame);
+      }
       const frames = fx.frames;
       const facts = fx.readSurfaceFacts();
       return { frames, facts, travelPx: window.AGThemeTriSwitch?.TRAVEL_PX || 176, hostBounds: ctrl.host.getBoundingClientRect().toJSON ? ctrl.host.getBoundingClientRect().toJSON() : null };
