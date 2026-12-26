@@ -1290,8 +1290,251 @@ test('Retryable HTTP 500 schedules automatic retry timer and recovers without ne
     assert.equal(badReqDiag.droppedBatchCount, 1);
     assert.equal(badReqDiag.nextRetryAt, null);
     assert.equal(exporter._flushTimer, null);
+
+    // Verify terminal 'dropped' disposition is persisted in SQLite
+    const droppedRow = storage.withPricingDatabaseSync(
+      ledgerPath,
+      true,
+      (db) =>
+        db
+          .prepare('SELECT status, rejected_count FROM otlp_export_state WHERE call_key = ?')
+          .get('call_nonretryable_400'),
+      { agDir: tmpDir }
+    );
+    assert.equal(droppedRow?.status, 'dropped');
+    assert.equal(Number(droppedRow?.rejected_count || 0), 1);
+
+    // Switch mock back to 200 and flush with no new rows: dropped call must NOT be re-sent
+    mode = '200';
+    const postDropFlush = await exporter.flushPendingCalls(flushOpts);
+    assert.equal(postDropFlush.ok, true);
+    assert.equal(postDropFlush.exportedCalls, 0);
+    assert.deepEqual(exportedCallIds, ['call_retry_recover_001']);
   } finally {
     exporter.resetForTest();
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Orphaned streaming row with batchSize=1 and maxBatchesPerFlush=1 makes bounded progress across flushes and exports A once finalized', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1735750000000;
+    const streamingA = {
+      callId: 'call_bounded_A_streaming',
+      cascadeId: 'sess_bounded_A',
+      accountEmail: 'alice@example.com',
+      model: 'gemini-2.5-pro',
+      status: 'streaming',
+      outcomeStatus: 'streaming',
+      timestampMs: baseTs,
+      inputTokens: 150,
+      outputTokens: 20
+    };
+    const finalizedB = {
+      callId: 'call_bounded_B_final',
+      cascadeId: 'sess_bounded_B',
+      accountEmail: 'bob@example.com',
+      model: 'gemini-2.5-flash',
+      status: 'final',
+      outcomeStatus: 'success',
+      timestampMs: baseTs + 5000,
+      inputTokens: 320,
+      outputTokens: 80,
+      durationMs: 650
+    };
+
+    const writeRes = await collector.recordModelCallsAsync([streamingA, finalizedB], {
+      agDir: tmpDir,
+      disableOtlpExport: true
+    });
+    assert.equal(writeRes.ok, true);
+
+    const exporter = new otlp.OtlpBatchExporter({
+      debounceMs: 5,
+      maxBatchesPerFlush: 1,
+      staleStreamingThresholdMs: 60000
+    });
+    const storedConfig = {
+      enabled: true,
+      endpoint: mockServer.baseUrl,
+      batchSize: 1,
+      maxRetries: 0,
+      timeoutMs: 2000
+    };
+
+    // Flush 1 spends its 1-row budget on streaming A and saves scan cursor past A
+    const flush1 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {},
+      nowMs: baseTs + 10000
+    });
+    assert.equal(flush1.ok, true);
+    assert.equal(flush1.exportedCalls, 0);
+    assert.equal(flush1.skippedStreamingCount, 1);
+    assert.deepEqual(exportedCallIds, []);
+
+    // Flush 2 resumes after A and exports finalized B
+    const flush2 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {},
+      nowMs: baseTs + 20000
+    });
+    assert.equal(flush2.ok, true);
+    assert.equal(flush2.exportedCalls, 1);
+    assert.equal(flush2.exportedBatches, 1);
+    assert.deepEqual(exportedCallIds, ['call_bounded_B_final']);
+
+    // Flush 3 wraps back to A while still streaming and surfaces stale warning
+    const flush3 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {},
+      nowMs: baseTs + 120000
+    });
+    assert.equal(flush3.ok, true);
+    assert.equal(flush3.exportedCalls, 0);
+    assert.equal(flush3.skippedStreamingCount, 1);
+    assert.equal(flush3.staleStreamingCount, 1);
+    assert.ok(flush3.warning && flush3.warning.includes('stale'));
+
+    // Finalize A: Flush 4 must export A cleanly without resending B
+    const finalizeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          ...streamingA,
+          status: 'final',
+          outcomeStatus: 'success',
+          outputTokens: 210,
+          durationMs: 1200
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(finalizeRes.ok, true);
+
+    const flush4 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {},
+      nowMs: baseTs + 130000
+    });
+    assert.equal(flush4.ok, true);
+    assert.equal(flush4.exportedCalls, 1);
+    assert.equal(flush4.skippedStreamingCount, 0);
+    assert.equal(flush4.staleStreamingCount, 0);
+    assert.deepEqual(exportedCallIds, ['call_bounded_B_final', 'call_bounded_A_streaming']);
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Failure to persist otlp_export_state returns sqlite_write_failed instead of reporting export success', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const writeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_mark_fail_001',
+          cascadeId: 'sess_mark_fail',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: 1735850001000,
+          inputTokens: 250,
+          outputTokens: 75,
+          durationMs: 500
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeRes.ok, true);
+
+    const exporter = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const storedConfig = {
+      enabled: true,
+      endpoint: mockServer.baseUrl,
+      maxRetries: 0,
+      timeoutMs: 2000
+    };
+
+    const failedMarkFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {},
+      markOtlpCallsExportedSync: () => ({
+        ok: false,
+        reason: 'SQLITE_READONLY',
+        markedCount: 0
+      })
+    });
+    assert.equal(failedMarkFlush.ok, false);
+    assert.equal(failedMarkFlush.code, 'sqlite_write_failed');
+    assert.equal(failedMarkFlush.exportedCalls, 0);
+    assert.equal(failedMarkFlush.exportedBatches, 0);
+
+    const failDiag = exporter.getDiagnostics(storedConfig, {});
+    assert.equal(failDiag.lastErrorCode, 'sqlite_write_failed');
+    assert.equal(failDiag.exportedCallsCount, 0);
+    assert.equal(failDiag.exportedBatchesCount, 0);
+    assert.equal(failDiag.lastSuccessAt, null);
+    assert.equal(failDiag.failedBatchesCount, 1);
+
+    // Once SQLite writes succeed again, the call is marked and subsequent flushes do not duplicate it
+    const recoveredFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {}
+    });
+    assert.equal(recoveredFlush.ok, true);
+    assert.equal(recoveredFlush.exportedCalls, 1);
+    assert.equal(recoveredFlush.exportedBatches, 1);
+
+    const noOpFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig,
+      env: {}
+    });
+    assert.equal(noOpFlush.ok, true);
+    assert.equal(noOpFlush.exportedCalls, 0);
+  } finally {
     await mockServer.close();
     cleanupTempDir(tmpDir);
   }
