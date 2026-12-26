@@ -17,7 +17,7 @@ python3 -m unittest tests/attachment_scan_test.py
 cargo test --locked --manifest-path native/acv-native/Cargo.toml
 ```
 
-- CI uses Node 22, Python 3, stable Rust, Git (including `sh` on Windows), `unzip` on POSIX or `tar.exe` on Windows, and Chrome. Ubuntu uses system Chrome with its sandbox profile. Windows and macOS use a SHA-256 verified Chrome Headless Shell. Use `python` if `python3` is unavailable. Set `AG_TEST_BROWSER_PATH` to a local Chromium executable to reproduce browser tests. The legacy updater test also checks the historical runtime when tag `v1.0.13` is present.
+- CI uses Node 22, Python 3, stable Rust, Git (including `sh` on Windows), `unzip` on POSIX or `tar.exe` on Windows, and Chrome. Ubuntu uses system Chrome with its sandbox profile. Windows and Intel macOS use a SHA-256 verified Chrome Headless Shell. The separate macOS compatibility workflow covers Apple Silicon and Intel. Use `python` if `python3` is unavailable. Set `AG_TEST_BROWSER_PATH` to a local Chromium executable to reproduce browser tests. The legacy updater test also checks the historical runtime when tag `v1.0.13` is present.
 - Register test files in `scripts/run-tests.js`. Each OS runs three disjoint shards of the registered files. To reproduce a single shard, set `AG_TEST_SHARD=1/3` (or `2/3`, `3/3`) and `AG_TEST_CONCURRENCY=2` before `npm test`. Timing-sensitive suites run serially. Unset `AG_TEST_SHARD` to run all registered tests.
 - Windows host APIs run on Windows. Binary unlock tests run on macOS and Windows. On Windows with Node 26, also run the following with `ACV_REQUIRE_WINDOWS_FFI=1` set only for the first command.
 

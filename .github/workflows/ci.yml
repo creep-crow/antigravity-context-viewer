@@ -26,7 +26,8 @@ jobs:
         shard: [1, 2, 3]
         os:
           - ubuntu-latest
-          - macos-latest
+          # The separate macOS compatibility workflow also covers Apple Silicon.
+          - macos-26-intel
           - windows-latest
 
     steps:
@@ -79,7 +80,7 @@ jobs:
           import hashlib, os, pathlib, subprocess
           version = "159.0.8154.112"
           platforms = {
-              ("macOS", "ARM64"): ("mac-arm64", "8f64b835cbc04ab0a6f6cf014fcf5b1acd97bc386045e96d5e3d8fddc9714a54"),
+              ("macOS", "X64"): ("mac-x64", "07deeee4d25bd2e561f7c5c215dd777e0d691f2088956f73d473323a8d3075a8"),
               ("Windows", "X64"): ("win64", "7ad3b156ffc0c19e6cb6ecb2767c00b4d97496425d1792688e1a98bed58e8ccd"),
           }
           system = os.environ["RUNNER_OS"]
@@ -150,7 +151,7 @@ jobs:
           toolchain: stable
 
       - name: Cache Cargo registry and build outputs
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index/
