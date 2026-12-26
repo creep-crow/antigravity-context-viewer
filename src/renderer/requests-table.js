@@ -1497,7 +1497,17 @@
       if (ck && annotationByCallKey.has(ck)) return annotationByCallKey.get(ck);
       if (rk && annotationByCallKey.has(rk)) return annotationByCallKey.get(rk);
       const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
-      if (sk && annotationByStepKey.has(sk)) return annotationByStepKey.get(sk);
+      if (sk && annotationByStepKey.has(sk)) {
+        const stepSum = annotationByStepKey.get(sk);
+        if (
+          !ck ||
+          !Array.isArray(stepSum?.annotations) ||
+          stepSum.annotations.length === 0 ||
+          stepSum.annotations.some((a) => !a?.callKey || a.callKey === ck || a.callKey === rk)
+        ) {
+          return stepSum;
+        }
+      }
       if (typeof options.getAnnotation === 'function') {
         return options.getAnnotation(rec) || null;
       }

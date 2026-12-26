@@ -21,6 +21,7 @@ const {
   upsertRequestAnnotation,
   deleteRequestAnnotation,
   listRequestAnnotations,
+  loadAnnotationsIndexSync,
   submitHttpRequestScores
 } = require('../lib/meter-annotations');
 const { LEDGER_CSV_COLUMNS, exportLedgerContentAsync } = require('../lib/meter-ledger-export');
@@ -1132,5 +1133,307 @@ test('6. runtime-manifest registers meter-annotations.js and a staged runtime as
     }
     fs.rmSync(stageDir, { recursive: true, force: true });
     fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('7. Shared (cascadeId, stepIndex) across distinct call keys prioritizes exact call_key for saves, deletes, queries, and export', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-shared-step-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const sharedCascade = 'Sess-Shared-Step';
+    const sharedStep = 5;
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'reqA',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 1000,
+        outputTokens: 200,
+        timestamp: Date.UTC(2026, 9, 6, 10, 0, 0)
+      },
+      {
+        callId: 'reqB',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 1100,
+        outputTokens: 250,
+        timestamp: Date.UTC(2026, 9, 6, 10, 1, 0)
+      },
+      {
+        callId: 'reqC-unbound-step',
+        cascadeId: 'Sess-Unbound-Only',
+        stepIndex: 9,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 500,
+        outputTokens: 100,
+        timestamp: Date.UTC(2026, 9, 6, 10, 2, 0)
+      }
+    ]);
+
+    // Save note "first" for reqA, then "second" for reqB
+    const saveA = upsertRequestAnnotation(
+      {
+        callKey: 'reqA',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'first'
+      },
+      { ledgerJsonPath }
+    );
+    const saveB = upsertRequestAnnotation(
+      {
+        callKey: 'reqB',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        scoreBoolean: false,
+        scoreNumeric: 2,
+        labels: ['wrong_tool'],
+        note: 'second'
+      },
+      { ledgerJsonPath }
+    );
+
+    assert.equal(saveA.ok, true);
+    assert.equal(saveB.ok, true);
+    assert.notEqual(
+      saveA.annotation.annotationId,
+      saveB.annotation.annotationId,
+      'reqA and reqB must not reuse the same annotation ID'
+    );
+    assert.equal(saveA.annotation.callKey, 'reqA');
+    assert.equal(saveB.annotation.callKey, 'reqB');
+    assert.equal(saveA.summary.note, 'first');
+    assert.equal(saveB.summary.note, 'second');
+
+    // Direct and combined queries must isolate reqA and reqB
+    const listA = listRequestAnnotations(
+      { callKey: 'reqA', cascadeId: sharedCascade, stepIndex: sharedStep },
+      { ledgerJsonPath }
+    );
+    const listB = listRequestAnnotations(
+      { callKey: 'reqB', cascadeId: sharedCascade, stepIndex: sharedStep },
+      { ledgerJsonPath }
+    );
+    assert.equal(listA.count, 1);
+    assert.equal(listA.byCallKey.reqA.note, 'first');
+    assert.equal(listB.count, 1);
+    assert.equal(listB.byCallKey.reqB.note, 'second');
+
+    // Export must show "first" for reqA and "second" for reqB
+    const expBoth = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expBoth.ok, true);
+    assert.equal(expBoth.count, 2);
+    const bothRecords = JSON.parse(expBoth.content).records;
+    const recA = bothRecords.find((r) => r.callId === 'reqA');
+    const recB = bothRecords.find((r) => r.callId === 'reqB');
+    assert.ok(recA && recB);
+    assert.equal(recA.annotationNote, 'first');
+    assert.equal(recA.annotationSentiment, 'positive');
+    assert.equal(recB.annotationNote, 'second');
+    assert.equal(recB.annotationSentiment, 'negative');
+
+    // Delete by reqA must delete ONLY reqA and leave reqB untouched
+    const delA = deleteRequestAnnotation({ callKey: 'reqA' }, { ledgerJsonPath });
+    assert.equal(delA.ok, true);
+    assert.equal(delA.deleted, 1);
+
+    // Deleting reqA again must not fall back to deleting reqB
+    const delA2 = deleteRequestAnnotation({ callKey: 'reqA' }, { ledgerJsonPath });
+    assert.equal(delA2.ok, true);
+    assert.equal(delA2.deleted, 0);
+
+    const afterDelA = listRequestAnnotations({ callKey: 'reqA' }, { ledgerJsonPath });
+    const afterDelB = listRequestAnnotations({ callKey: 'reqB' }, { ledgerJsonPath });
+    assert.equal(afterDelA.count, 0);
+    assert.equal(afterDelB.count, 1);
+    assert.equal(afterDelB.byCallKey.reqB.note, 'second');
+
+    // Export after deleting reqA must NOT fall back to reqB's annotation for reqA
+    const expAllAfterDel = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'all' },
+      { ledgerJsonPath }
+    );
+    const allAfterDelRecords = JSON.parse(expAllAfterDel.content).records;
+    const recAAfterDel = allAfterDelRecords.find((r) => r.callId === 'reqA');
+    const recBAfterDel = allAfterDelRecords.find((r) => r.callId === 'reqB');
+    assert.equal(
+      recAAfterDel.annotationNote,
+      '',
+      'reqA must not inherit reqB note via step fallback'
+    );
+    assert.equal(recAAfterDel.annotationSentiment, '');
+    assert.equal(recBAfterDel.annotationNote, 'second');
+    assert.equal(recBAfterDel.annotationSentiment, 'negative');
+
+    const expAnnotatedAfterDel = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expAnnotatedAfterDel.count, 1);
+    assert.equal(JSON.parse(expAnnotatedAfterDel.content).records[0].callId, 'reqB');
+
+    // Verify an unbound step-only annotation (call_key = '') still falls back cleanly for its step
+    withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      const nowMs = Date.now();
+      db.prepare(
+        `INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, '', ?, ?, ?, ?, 'note', 1, 4, NULL, '[]', ?, 'ui', ?, ?)`
+      ).run(
+        'ann_unbound_step_9',
+        'sess-unbound-only',
+        9,
+        DEFAULT_RUBRIC_KEY,
+        DEFAULT_RUBRIC_KEY,
+        'unbound step note',
+        nowMs,
+        nowMs
+      );
+    });
+
+    const expWithUnbound = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    const unboundRecords = JSON.parse(expWithUnbound.content).records;
+    const recC = unboundRecords.find((r) => r.callId === 'reqC-unbound-step');
+    assert.ok(recC, 'unbound step-only annotation must still attach via step fallback');
+    assert.equal(recC.annotationNote, 'unbound step note');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('8. Annotated export and loadAnnotationsIndexSync do not truncate older annotated calls beyond 5,000 newer annotations', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-cutoff-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const oldTs = Date.UTC(2026, 8, 1, 10, 0, 0);
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'older-annotated-call',
+        cascadeId: 'sess-older',
+        stepIndex: 1,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 900,
+        outputTokens: 180,
+        timestamp: oldTs
+      },
+      {
+        callId: 'unannotated-call',
+        cascadeId: 'sess-older',
+        stepIndex: 2,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 400,
+        outputTokens: 80,
+        timestamp: oldTs + 60_000
+      }
+    ]);
+
+    // Save an annotation for the older call with an older updated_at_ms
+    const oldSave = upsertRequestAnnotation(
+      {
+        callKey: 'older-annotated-call',
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['accurate'],
+        note: 'older preserved note'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(oldSave.ok, true);
+
+    // Insert 5,050 newer annotations in a single SQLite transaction so older-annotated-call falls past the 5,000 newest
+    const newerCount = 5050;
+    withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      db.prepare(
+        'UPDATE request_annotations SET created_at_ms = ?, updated_at_ms = ? WHERE annotation_id = ?'
+      ).run(oldTs, oldTs, oldSave.annotation.annotationId);
+      const insertStmt = db.prepare(
+        `INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, 'note', 1, 4, NULL, '[]', ?, 'api', ?, ?)`
+      );
+      const baseNewMs = oldTs + 100_000;
+      for (let i = 0; i < newerCount; i++) {
+        const ts = baseNewMs + i;
+        insertStmt.run(
+          `ann_bulk_${i}`,
+          `bulk-call-${i}`,
+          `sess-bulk-${i % 20}`,
+          i,
+          DEFAULT_RUBRIC_KEY,
+          DEFAULT_RUBRIC_KEY,
+          `bulk note ${i}`,
+          ts,
+          ts
+        );
+      }
+    });
+
+    // Direct query finds the older annotated call
+    const directRes = listRequestAnnotations(
+      { callKey: 'older-annotated-call' },
+      { ledgerJsonPath }
+    );
+    assert.equal(directRes.ok, true);
+    assert.equal(directRes.count, 1);
+
+    // Full paged loadAnnotationsIndexSync must include the older call beyond 5,000 newer rows
+    const fullIndex = loadAnnotationsIndexSync(ledgerJsonPath);
+    assert.ok(
+      fullIndex.byCallKey['older-annotated-call'],
+      'paged loadAnnotationsIndexSync must not truncate older annotations beyond 5,000 rows'
+    );
+    assert.equal(fullIndex.byCallKey['older-annotated-call'].note, 'older preserved note');
+
+    // Annotated JSON export must still include the older annotated call
+    const jsonExport = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(jsonExport.ok, true);
+    assert.equal(jsonExport.count, 1, 'annotated export must return the older annotated call');
+    const exported = JSON.parse(jsonExport.content);
+    assert.equal(exported.records[0].callId, 'older-annotated-call');
+    assert.equal(exported.records[0].annotationNote, 'older preserved note');
+    assert.equal(exported.records[0].annotationSentiment, 'positive');
+
+    // Annotated CSV export must also include the older annotated call
+    const csvExport = await exportLedgerContentAsync(
+      { format: 'csv', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(csvExport.ok, true);
+    assert.equal(csvExport.count, 1);
+    const csvRows = parseCsvRows(csvExport.content);
+    assert.equal(csvRows.length, 2);
+    const idxCallId = csvRows[0].indexOf('callId');
+    const idxNote = csvRows[0].indexOf('annotationNote');
+    assert.equal(csvRows[1][idxCallId], 'older-annotated-call');
+    assert.equal(csvRows[1][idxNote], 'older preserved note');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
