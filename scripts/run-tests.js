@@ -116,6 +116,7 @@ const TEST_FILES = [
   'tests/meter-typing-predictor.test.js',
   'tests/meter-session-export.test.js',
   'tests/meter-ledger-export.test.js',
+  'tests/meter-ledger-export-ux.test.js',
   'tests/meter-file-reveal-and-context-menu.test.js',
   'tests/meter-sidebar-status.test.js',
   'tests/meter-v1029-speed-compare-scope-case-and-sidebar-quota-bounds.test.js',
@@ -500,6 +501,7 @@ const TEST_FILES = [
   'tests/meter-session-search-async-pool.test.js',
   'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
   'tests/meter-otlp-exporter.test.js',
+  'tests/runtime-utils.test.js',
   'tests/meter-request-annotations.test.js'
 ];
 
