@@ -17695,7 +17695,7 @@
 
     let cmpSeen = 0;
     for (const c of calls) {
-      if (c.comp) cmpSeen = 1;
+      if (c.comp) cmpSeen += 1;
       c.cmp = cmpSeen;
     }
 
@@ -18347,8 +18347,8 @@
         tone: (m) => (m.hit >= 0.9 ? '--ok' : m.hit >= 0.75 ? '--warn' : '--bad'),
         v: (m) => pctF(m.hit) + '%',
         sub: (m) => `${m.brk}${__AG_TR__(null," 次断缓"," 次断缓"," cache breaks")}`,
-        d3: (m) => `${__AG_TR__(null,"读 ","读 ","Read ")}${fT(m.read)}${__AG_TR__(null," / 新 "," / 新 "," / Fresh ")}${fT(m.neu)}`,
-        s: (q) => (q.cache + q.fresh > 0 ? (q.cache / (q.cache + q.fresh)) * 100 : 100), pt: (x) => x.toFixed(1) + '%' },
+        d3: (m) => `${__AG_TR__(null,"读 ","读 ","Read ")}${fT(m.read)}${m.unc > 0 ? `${__AG_TR__(null," / 写 "," / 寫 "," / Write ")}${fT(m.unc)}` : ''}${__AG_TR__(null," / 新 "," / 新 "," / Fresh ")}${fT(m.neu)}`,
+        s: (q) => { const totalIn = (q.cache || 0) + (q.fresh || 0) + (q.wr || 0); return totalIn > 0 ? ((q.cache || 0) / totalIn) * 100 : 0; }, pt: (x) => x.toFixed(1) + '%' },
       { k: 'spd', th: [258, 228, 192], inv: 1, l: t('fsp.c01.mSpd'),
         tone: () => (isLive() ? '--live' : '--t3'),
         v: (m) => Math.round(m.spdLast) + ' tok/s',
