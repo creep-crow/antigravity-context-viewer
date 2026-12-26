@@ -1014,6 +1014,14 @@ test('5. Storage Analysis & Reclamation Management + Vault Undo + Batch Delete I
 });
 
 test('6. Storage Cleanup Center UI bar & live event sync with sidebar-recent controller', async (t) => {
+  async function waitForStorage(predicate, label) {
+    const deadline = performance.now() + 5000;
+    while (!predicate()) {
+      if (performance.now() >= deadline) assert.fail(`Timed out waiting for ${label}`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
   const tmpDir = makeTmpDir(t);
   const appDataDir = path.join(tmpDir, 'appdata');
   const stateDir = path.join(tmpDir, 'state');
@@ -1074,7 +1082,10 @@ test('6. Storage Cleanup Center UI bar & live event sync with sidebar-recent con
   });
   storageUi.start();
   storageUi.openCleanupCenter();
-  await new Promise((r) => setTimeout(r, 30));
+  await waitForStorage(
+    () => dom.doc.getElementById('ag-scc-plugin-decorations-summary')?.textContent.includes('1 orphans'),
+    'initial storage scan'
+  );
 
   const decorBar = dom.doc.getElementById('ag-scc-plugin-decorations-bar');
   const decorSummary = dom.doc.getElementById('ag-scc-plugin-decorations-summary');
@@ -1087,15 +1098,16 @@ test('6. Storage Cleanup Center UI bar & live event sync with sidebar-recent con
   clearAllBtn.click();
   assert.equal(clearAllBtn.getAttribute('data-armed'), 'true', 'First click must arm confirmation');
   clearAllBtn.click();
-  await new Promise((r) => setTimeout(r, 40));
+  await waitForStorage(() => dom.doc.getElementById('ag-scc-undo-restore-btn'), 'vault-backed clear');
   recentCtrl.syncAll();
 
-  assert.equal(recentCtrl.getSectionEl().querySelector(`[data-cascade-id="${activeCid}"] [data-testid="ag-sbr-decor-mirror"]`), null, 'Clear All from Storage Cleanup Center must immediately clear sidebar-recent badges via event');
+  const mirror = `[data-cascade-id="${activeCid}"] [data-testid="ag-sbr-decor-mirror"]`;
+  assert.ok(!recentCtrl.getSectionEl().querySelector(mirror), 'Clear All from Storage Cleanup Center must immediately clear sidebar-recent badges via event');
 
   const undoBtn = dom.doc.getElementById('ag-scc-undo-restore-btn');
   assert.ok(undoBtn, 'Undo button must appear after vault-backed clear');
   undoBtn.click();
-  await new Promise((r) => setTimeout(r, 60));
+  await waitForStorage(() => recentCtrl.getSectionEl().querySelector(mirror + ' svg'), 'badge rehydration');
   recentCtrl.syncAll();
 
   assert.ok(recentCtrl.getSectionEl().querySelector(`[data-cascade-id="${activeCid}"] [data-testid="ag-sbr-decor-mirror"] svg`), 'Undo restore from Storage Cleanup Center must re-hydrate PR badge in sidebar-recent');

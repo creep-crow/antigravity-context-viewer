@@ -526,11 +526,11 @@ test('R29-03.2: 统一 meter-session-batch 与 meter-session-search-index 默认
   });
   assert.deepEqual(filteredByInlineChineseTag.results.map((r) => r.cascadeId), [sid1]);
 
-  const tagCloudFromSearch = searchDispatcher.dispatchSessionTagsAction({ action: 'cloud' });
+  const tagCloudFromSearch = await searchDispatcher.dispatchSessionTagsAction({ action: 'cloud' });
   assert.equal(tagCloudFromSearch.ok, true);
   assert.equal(tagCloudFromSearch.distinctTags, 2);
 
-  const addedFromSearch = searchDispatcher.dispatchSessionTagsAction({
+  const addedFromSearch = await searchDispatcher.dispatchSessionTagsAction({
     action: 'add',
     cascadeId: sid2,
     tag: '#FromSearchPanel'
