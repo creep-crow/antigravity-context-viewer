@@ -11,8 +11,14 @@ const { spawn } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const DYNAMIC_BG_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/dynamic-bg.js'), 'utf8');
 const STATUS_PILL_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/status-pill.js'), 'utf8');
-const SIDEBAR_STATUS_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/sidebar-status.js'), 'utf8');
-const SIDEBAR_QUICK_PIN_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/sidebar-quick-pin.js'), 'utf8');
+const SIDEBAR_STATUS_SRC = fs.readFileSync(
+  path.join(ROOT, 'src/renderer/sidebar-status.js'),
+  'utf8'
+);
+const SIDEBAR_QUICK_PIN_SRC = fs.readFileSync(
+  path.join(ROOT, 'src/renderer/sidebar-quick-pin.js'),
+  'utf8'
+);
 
 function findBrowser() {
   const candidates = [
@@ -26,7 +32,15 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 async function runInChromium(html, routes = {}, evalExpr = '') {
@@ -40,9 +54,11 @@ async function runInChromium(html, routes = {}, evalExpr = '') {
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       const entry = routes[reqPath];
-      res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': entry.contentType || 'application/javascript; charset=utf-8'
+      });
       res.end(entry.body);
       return;
     }
@@ -103,13 +119,25 @@ async function runInChromium(html, routes = {}, evalExpr = '') {
     let pageTarget = null;
     for (let i = 0; i < 40; i++) {
       const list = await new Promise((resolve, reject) => {
-        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-          let buf = '';
-          r.on('data', (d) => { buf += d.toString('utf8'); });
-          r.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(e); } });
-        }).on('error', reject);
+        http
+          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+            let buf = '';
+            r.on('data', (d) => {
+              buf += d.toString('utf8');
+            });
+            r.on('end', () => {
+              try {
+                resolve(JSON.parse(buf));
+              } catch (e) {
+                reject(e);
+              }
+            });
+          })
+          .on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
+      pageTarget = (Array.isArray(list) ? list : []).find(
+        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
+      );
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -131,11 +159,12 @@ async function runInChromium(html, routes = {}, evalExpr = '') {
         else resolve(msg.result);
       }
     });
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++rpcId;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
+    const send = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++rpcId;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
     await send('Runtime.enable');
     await new Promise((r) => setTimeout(r, 350));
     const evalRes = await send('Runtime.evaluate', {
@@ -144,14 +173,24 @@ async function runInChromium(html, routes = {}, evalExpr = '') {
       returnByValue: true
     });
     if (evalRes.exceptionDetails) {
-      throw new Error(evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text || 'Eval failed');
+      throw new Error(
+        evalRes.exceptionDetails.exception?.description ||
+          evalRes.exceptionDetails.text ||
+          'Eval failed'
+      );
     }
     return { skipped: false, value: evalRes?.result?.value };
   } finally {
-    try { ws?.close(); } catch { }
-    try { cdpProc?.kill(); } catch { }
+    try {
+      ws?.close();
+    } catch {}
+    try {
+      cdpProc?.kill();
+    } catch {}
     await new Promise((r) => server.close(r));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
@@ -423,16 +462,34 @@ test('2. 真 Chromium E2E（Issue #500 全条件复现）：浅色全窗口动�
   const v = res.value;
   assert.equal(v.isLightFullImmersive, true, '应进入浅色全窗口动态背景沉浸态');
   assert.equal(v.sidebarChrome, 'sidebar');
-  assert.equal(v.sidebarStaticAttr, 'true', '原生 position:static 的左侧栏必须补齐 data-ag-dynbg-sidebar-static 锚定 ::before');
+  assert.equal(
+    v.sidebarStaticAttr,
+    'true',
+    '原生 position:static 的左侧栏必须补齐 data-ag-dynbg-sidebar-static 锚定 ::before'
+  );
   assert.equal(v.sidebarPosition, 'relative');
-  assert.equal(v.sidebarBackdropFilter, 'none', '左侧栏容器自身必须 backdrop-filter:none，绝不可把虚拟滚动列表包裹在父级 backdrop-filter RenderPass 内');
-  assert.match(String(v.sidebarBeforeBackdropFilter || ''), /blur\(14px\)/, '左侧栏 ::before 独立背板应保留 blur(14px) 毛玻璃效果');
+  assert.equal(
+    v.sidebarBackdropFilter,
+    'none',
+    '左侧栏容器自身必须 backdrop-filter:none，绝不可把虚拟滚动列表包裹在父级 backdrop-filter RenderPass 内'
+  );
+  assert.match(
+    String(v.sidebarBeforeBackdropFilter || ''),
+    /blur\(14px\)/,
+    '左侧栏 ::before 独立背板应保留 blur(14px) 毛玻璃效果'
+  );
   assert.equal(v.sidebarBeforeOpacity, 1);
   assert.equal(v.sidebarBeforeZIndex, '-1');
   assert.equal(v.listMaskImage, 'none', '全窗口沉浸期滚动列表须屏蔽额外 mask-image 合成遮罩通道');
-  assert.ok(v.stickyBgAlpha >= 0.9, `已置顶吸顶分组头须保持高不透明度遮挡滚动条目，实测=${v.stickyBg} (alpha=${v.stickyBgAlpha})`);
+  assert.ok(
+    v.stickyBgAlpha >= 0.9,
+    `已置顶吸顶分组头须保持高不透明度遮挡滚动条目，实测=${v.stickyBg} (alpha=${v.stickyBgAlpha})`
+  );
   assert.equal(v.stickyChromeAttr, null, '虚拟列表吸顶分组头绝不可被误标 sidebar-inner');
-  assert.ok(v.bottomBgAlpha >= 0.9, `底部吸顶架须保持高不透明度遮挡底色，实测 alpha=${v.bottomBgAlpha}`);
+  assert.ok(
+    v.bottomBgAlpha >= 0.9,
+    `底部吸顶架须保持高不透明度遮挡底色，实测 alpha=${v.bottomBgAlpha}`
+  );
   assert.equal(v.bottomChromeAttr, null, '底部吸顶架绝不可被误标 sidebar-inner');
   assert.equal(v.iconTransform, 'none', '全窗口沉浸期状态图标不得再叠 translateZ(0) GPU 层');
   assert.equal(v.pinBtnTransform, 'none', '快捷图钉静止态不得常驻 translate3d GPU 层');
@@ -444,10 +501,18 @@ test('2. 真 Chromium E2E（Issue #500 全条件复现）：浅色全窗口动�
       assert.equal(ck.hitSticky, true, `scrollTop=${ck.pos} 时已置顶分组头须位于滚动会话行之上`);
     }
     assert.equal(ck.pinnedTitleCount, 1, `scrollTop=${ck.pos} 时已置顶会话标题节点必须唯一`);
-    assert.equal(ck.pinnedStatusNodeCount, 1, `scrollTop=${ck.pos} 时已置顶会话预留占位节点必须唯一`);
+    assert.equal(
+      ck.pinnedStatusNodeCount,
+      1,
+      `scrollTop=${ck.pos} 时已置顶会话预留占位节点必须唯一`
+    );
     assert.equal(ck.pinnedTimeNodeCount, 1, `scrollTop=${ck.pos} 时已置顶会话时间节点必须唯一`);
   }
-  assert.equal(v.afterDedupCount, 1, '虚拟行复用残留重复状态占位节点时 syncAll 必须自动去重至唯一 1 个');
+  assert.equal(
+    v.afterDedupCount,
+    1,
+    '虚拟行复用残留重复状态占位节点时 syncAll 必须自动去重至唯一 1 个'
+  );
   assert.equal(v.afterDisposeSidebarStatic, false, '退场清理必须移除 data-ag-dynbg-sidebar-static');
   assert.equal(v.afterDisposeSidebarChrome, false, '退场清理必须移除 data-ag-dynbg-chrome');
 });

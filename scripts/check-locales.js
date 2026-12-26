@@ -30,14 +30,29 @@ const PANEL_LANGUAGES = [
   { code: 'pl', label: 'Polski', rtl: false, nonLatinRe: null },
   { code: 'nb-NO', label: 'Norsk bokmål', rtl: false, nonLatinRe: null },
   { code: 'es-419', label: 'Espa\u00f1ol latinoamericano', rtl: false, nonLatinRe: null },
-  { code: 'bn', label: '\u09ac\u09be\u0982\u09b2\u09be', rtl: false, nonLatinRe: /[\u0980-\u09ff]/ },
+  {
+    code: 'bn',
+    label: '\u09ac\u09be\u0982\u09b2\u09be',
+    rtl: false,
+    nonLatinRe: /[\u0980-\u09ff]/
+  },
   { code: 'cs', label: '\u010ce\u0161tina', rtl: false, nonLatinRe: null },
   { code: 'fi', label: 'Suomi', rtl: false, nonLatinRe: null },
   { code: 'fil', label: 'Filipino', rtl: false, nonLatinRe: null },
-  { code: 'kk', label: '\u049a\u0430\u0437\u0430\u049b \u0442\u0456\u043b\u0456', rtl: false, nonLatinRe: /[\u0400-\u04ff]/ },
+  {
+    code: 'kk',
+    label: '\u049a\u0430\u0437\u0430\u049b \u0442\u0456\u043b\u0456',
+    rtl: false,
+    nonLatinRe: /[\u0400-\u04ff]/
+  },
   { code: 'ms', label: 'Melayu', rtl: false, nonLatinRe: null },
   { code: 'ro', label: 'Rom\u00e2n\u0103', rtl: false, nonLatinRe: null },
-  { code: 'si', label: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd', rtl: false, nonLatinRe: /[\u0d80-\u0dff]/ },
+  {
+    code: 'si',
+    label: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd',
+    rtl: false,
+    nonLatinRe: /[\u0d80-\u0dff]/
+  },
   { code: 'sv', label: 'Svenska', rtl: false, nonLatinRe: null },
   { code: 'uz', label: 'O\u2018zbek', rtl: false, nonLatinRe: null }
 ];
@@ -208,21 +223,39 @@ function buildSourceCatalog() {
     ['Chat messages', '对话消息'],
     ['Other', '其它'],
     [' · Reset {reset}', ' · 重置 {reset}'],
-    ['Left {h}h {m}m {s}s · {d}d {rh}h · Elapsed {elapsed}% · Left {rem}%{tail}', '剩余 {h}小时{m}分{s}秒 · {d}天{rh}小时 · 已过 {elapsed}% · 剩余 {rem}%{tail}'],
-    ['Left {h}h {m}m {s}s · Elapsed {elapsed}% · Left {rem}%{tail}', '剩余 {h}小时{m}分{s}秒 · 已过 {elapsed}% · 剩余 {rem}%{tail}'],
+    [
+      'Left {h}h {m}m {s}s · {d}d {rh}h · Elapsed {elapsed}% · Left {rem}%{tail}',
+      '剩余 {h}小时{m}分{s}秒 · {d}天{rh}小时 · 已过 {elapsed}% · 剩余 {rem}%{tail}'
+    ],
+    [
+      'Left {h}h {m}m {s}s · Elapsed {elapsed}% · Left {rem}%{tail}',
+      '剩余 {h}小时{m}分{s}秒 · 已过 {elapsed}% · 剩余 {rem}%{tail}'
+    ],
     ['Cache', '缓存'],
     ['calls', '次调用'],
     ['Est. 0 left', '约剩 0 Token'],
     ['Exhausted', '已耗尽'],
     ['Quota exhausted (0%)', '额度已耗尽 (0%)'],
     ['~{rem} left', '约剩 {rem}'],
-    ['Estimated remaining ~{rem} tokens (est. pool {tot})', '预估剩余约 {rem} Token · 倒推满额约 {tot}'],
+    [
+      'Estimated remaining ~{rem} tokens (est. pool {tot})',
+      '预估剩余约 {rem} Token · 倒推满额约 {tot}'
+    ],
     ['Estimated remaining ~{rem} tokens', '预估剩余约 {rem} Token'],
-    ['Estimated from local history ({n} samples): ~{rem} left / ~{tot} pool', '基于本号历史消耗倒推（{n} 组样本）：约剩 {rem} Token · 满额约 {tot}'],
+    [
+      'Estimated from local history ({n} samples): ~{rem} left / ~{tot} pool',
+      '基于本号历史消耗倒推（{n} 组样本）：约剩 {rem} Token · 满额约 {tot}'
+    ],
     ['{tier} ref', '{tier} 参考'],
-    ['Estimated from {tier} peer history ({n} acct): ~{rem} left / ~{tot} pool', '基于同级 {tier} 账号历史消耗倒推：约剩 {rem} Token · 满额约 {tot}'],
+    [
+      'Estimated from {tier} peer history ({n} acct): ~{rem} left / ~{tot} pool',
+      '基于同级 {tier} 账号历史消耗倒推：约剩 {rem} Token · 满额约 {tot}'
+    ],
     ['Est. awaiting history', '待历史样本倒推'],
-    ['Will extrapolate remaining tokens once local usage drops quota by >=2%', '本机产生有效额度消耗样本后自动倒推剩余 Token'],
+    [
+      'Will extrapolate remaining tokens once local usage drops quota by >=2%',
+      '本机产生有效额度消耗样本后自动倒推剩余 Token'
+    ],
     ['Weekly baseline refresh', '每周基础刷新'],
     ['Flow 50/day', 'Flow 50/天'],
     ['Enhanced tier window', '基础提升窗口'],
@@ -273,7 +306,11 @@ function isInvariantTechnicalToken(str) {
   const s = String(str || '').trim();
   if (!s) return true;
   if (/^[\d\s.,:%+\-–—/·•|<>()[\]{}$¥€£₩₹₺₽₫฿×⚡✨🌐🌏💎◔◎←→▲▼✎]+$/.test(s)) return true;
-  if (/^(Antigravity|Context Viewer|Context Meter|Google AI (Plus|Pro|Ultra( 5x| 20x)?)|Gemini|Claude|GPT|OpenAI|GitHub|MCP|CLI|CDP|JSON|ASAR|CSS|WebGL|DOM|HTTP|SOCKS5|TUN|UTC|ISO|TTFT|tok\/s|Token|Tokens|5H|7D|USD|CNY|HKD|TWD|JPY|EUR|GBP|KRW|SGD|AUD|CAD|INR|TRY|BRL|Tab|Esc|Enter|Ctrl|Alt|Shift|Pro|Plus|Ultra|Beta|Stable|OK|AI|PID|URL|API|ID|MB|KB|GB|ms|s|m|h|d|w|y|\{\w+\})([\s·•/:+\-–—()]*(\{\w+\}|[\d.%x]+|Antigravity|Context Viewer|Token|Tokens|CLI|CDP|5H|7D|Pro|Ultra|Plus|Gemini|Claude|GPT|JSON|MCP|USD|CNY|tok\/s|TTFT|Auto))*$/i.test(s)) {
+  if (
+    /^(Antigravity|Context Viewer|Context Meter|Google AI (Plus|Pro|Ultra( 5x| 20x)?)|Gemini|Claude|GPT|OpenAI|GitHub|MCP|CLI|CDP|JSON|ASAR|CSS|WebGL|DOM|HTTP|SOCKS5|TUN|UTC|ISO|TTFT|tok\/s|Token|Tokens|5H|7D|USD|CNY|HKD|TWD|JPY|EUR|GBP|KRW|SGD|AUD|CAD|INR|TRY|BRL|Tab|Esc|Enter|Ctrl|Alt|Shift|Pro|Plus|Ultra|Beta|Stable|OK|AI|PID|URL|API|ID|MB|KB|GB|ms|s|m|h|d|w|y|\{\w+\})([\s·•/:+\-–—()]*(\{\w+\}|[\d.%x]+|Antigravity|Context Viewer|Token|Tokens|CLI|CDP|5H|7D|Pro|Ultra|Plus|Gemini|Claude|GPT|JSON|MCP|USD|CNY|tok\/s|TTFT|Auto))*$/i.test(
+      s
+    )
+  ) {
     return true;
   }
   return false;
@@ -296,14 +333,15 @@ function validateAllLocales() {
     let phMismatch = 0;
     for (const k of requiredKeys) {
       const src = catalog.keyMap[k];
-      const field = baseLang === 'en' ? 'en' : (baseLang === 'zh-TW' ? 'tw' : 'zh');
+      const field = baseLang === 'en' ? 'en' : baseLang === 'zh-TW' ? 'tw' : 'zh';
       const val = src[field];
       const expectsNonEmpty = Boolean(src.en || src.zh);
       if (expectsNonEmpty && !String(val || '').trim()) emptyCount++;
       const expectedPh = extractPlaceholders(src.en || src.zh);
       const actualPh = extractPlaceholders(val);
-      const isValidMonthTitleVariant = k === 'datePicker.monthTitle'
-        && (actualPh.join(',') === '{m},{y}' || actualPh.join(',') === '{monthEn},{y}');
+      const isValidMonthTitleVariant =
+        k === 'datePicker.monthTitle' &&
+        (actualPh.join(',') === '{m},{y}' || actualPh.join(',') === '{monthEn},{y}');
       if (!isValidMonthTitleVariant && expectedPh.join(',') !== actualPh.join(',')) phMismatch++;
     }
     report.languages[baseLang] = {
@@ -332,7 +370,12 @@ function validateAllLocales() {
     try {
       bundle = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     } catch (err) {
-      report.languages[code] = { code, label: langSpec.label, ok: false, error: `INVALID_JSON: ${err.message}` };
+      report.languages[code] = {
+        code,
+        label: langSpec.label,
+        ok: false,
+        error: `INVALID_JSON: ${err.message}`
+      };
       report.ok = false;
       continue;
     }
@@ -347,7 +390,7 @@ function validateAllLocales() {
     for (const k of requiredKeys) {
       const src = catalog.keyMap[k];
       const expectsNonEmpty = Boolean(src.en || src.zh);
-      if (!Object.prototype.hasOwnProperty.call(bundle, k)) {
+      if (!Object.hasOwn(bundle, k)) {
         missingKeys.push(k);
         continue;
       }
@@ -359,7 +402,13 @@ function validateAllLocales() {
       const expectedPh = extractPlaceholders(src.en || src.zh);
       const actualPh = extractPlaceholders(val);
       if (expectedPh.join(',') !== actualPh.join(',')) {
-        placeholderMismatches.push({ key: k, expected: expectedPh, actual: actualPh, en: src.en, val });
+        placeholderMismatches.push({
+          key: k,
+          expected: expectedPh,
+          actual: actualPh,
+          en: src.en,
+          val
+        });
       }
       if (expectsNonEmpty && !isInvariantTechnicalToken(src.en)) {
         translatableCount++;
@@ -372,29 +421,40 @@ function validateAllLocales() {
       }
     }
 
-    const phrasesObj = bundle.__phrases__ && typeof bundle.__phrases__ === 'object' ? bundle.__phrases__ : {};
+    const phrasesObj =
+      bundle.__phrases__ && typeof bundle.__phrases__ === 'object' ? bundle.__phrases__ : {};
     for (const enPhrase of requiredPhrases) {
-      if (!Object.prototype.hasOwnProperty.call(phrasesObj, enPhrase) || !String(phrasesObj[enPhrase] || '').trim()) {
+      if (!Object.hasOwn(phrasesObj, enPhrase) || !String(phrasesObj[enPhrase] || '').trim()) {
         missingPhrases.push(enPhrase);
       } else {
         const expectedPh = extractPlaceholders(enPhrase);
         const actualPh = extractPlaceholders(phrasesObj[enPhrase]);
         if (expectedPh.join(',') !== actualPh.join(',')) {
-          placeholderMismatches.push({ key: `__phrases__.${enPhrase}`, expected: expectedPh, actual: actualPh, val: phrasesObj[enPhrase] });
+          placeholderMismatches.push({
+            key: `__phrases__.${enPhrase}`,
+            expected: expectedPh,
+            actual: actualPh,
+            val: phrasesObj[enPhrase]
+          });
         }
       }
     }
 
-    const translatedRatio = translatableCount > 0 ? Number((translatedCount / translatableCount).toFixed(4)) : 1;
-    const nonLatinRatio = (langSpec.nonLatinRe && translatableCount > 0) ? Number((nonLatinHit / translatableCount).toFixed(4)) : null;
+    const translatedRatio =
+      translatableCount > 0 ? Number((translatedCount / translatableCount).toFixed(4)) : 1;
+    const nonLatinRatio =
+      langSpec.nonLatinRe && translatableCount > 0
+        ? Number((nonLatinHit / translatableCount).toFixed(4))
+        : null;
     const minTransRatio = 0.85;
-    const minNonLatin = langSpec.nonLatinRe ? 0.80 : 0;
-    const ok = missingKeys.length === 0
-      && emptyKeys.length === 0
-      && placeholderMismatches.length === 0
-      && missingPhrases.length === 0
-      && translatedRatio >= minTransRatio
-      && (nonLatinRatio === null || nonLatinRatio >= minNonLatin);
+    const minNonLatin = langSpec.nonLatinRe ? 0.8 : 0;
+    const ok =
+      missingKeys.length === 0 &&
+      emptyKeys.length === 0 &&
+      placeholderMismatches.length === 0 &&
+      missingPhrases.length === 0 &&
+      translatedRatio >= minTransRatio &&
+      (nonLatinRatio === null || nonLatinRatio >= minNonLatin);
 
     report.languages[code] = {
       code,
@@ -433,16 +493,21 @@ function assembleLocalesFromWorkDir(workDir) {
       if (id === null) {
         out[k] = '';
       } else {
-        out[k] = Object.prototype.hasOwnProperty.call(transById, id) ? transById[id] : catalog.keyMap[k].en;
+        out[k] = Object.hasOwn(transById, id) ? transById[id] : catalog.keyMap[k].en;
       }
     }
     out.__phrases__ = {};
     for (const [enPhrase, id] of Object.entries(catalog.phraseToId)) {
-      out.__phrases__[enPhrase] = Object.prototype.hasOwnProperty.call(transById, id) ? transById[id] : enPhrase;
+      out.__phrases__[enPhrase] = Object.hasOwn(transById, id) ? transById[id] : enPhrase;
     }
     const outPath = path.join(LOCALES_DIR, `${code}.json`);
     fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n', 'utf8');
-    results.push({ code, status: 'written', keys: Object.keys(out).length - 1, phrases: Object.keys(out.__phrases__).length });
+    results.push({
+      code,
+      status: 'written',
+      keys: Object.keys(out).length - 1,
+      phrases: Object.keys(out.__phrases__).length
+    });
   }
   return results;
 }
@@ -465,15 +530,25 @@ if (require.main === module) {
       for (const item of slice) {
         compact[item.id] = item.en;
       }
-      fs.writeFileSync(path.join(chunksDir, `chunk-${String(chunkIdx).padStart(2, '0')}.json`), JSON.stringify(compact, null, 2), 'utf8');
+      fs.writeFileSync(
+        path.join(chunksDir, `chunk-${String(chunkIdx).padStart(2, '0')}.json`),
+        JSON.stringify(compact, null, 2),
+        'utf8'
+      );
     }
-    console.log(JSON.stringify({
-      totalKeys: Object.keys(catalog.keyMap).length,
-      totalPhrases: Object.keys(catalog.phraseToId).length,
-      uniqueEntries: catalog.uniqueList.length,
-      chunkCount: chunkIdx,
-      outDir
-    }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          totalKeys: Object.keys(catalog.keyMap).length,
+          totalPhrases: Object.keys(catalog.phraseToId).length,
+          uniqueEntries: catalog.uniqueList.length,
+          chunkCount: chunkIdx,
+          outDir
+        },
+        null,
+        2
+      )
+    );
   } else if (args[0] === '--assemble') {
     const workDir = path.resolve(args[1]);
     const res = assembleLocalesFromWorkDir(workDir);

@@ -806,7 +806,7 @@
         if (stripped && stripped !== s) candidates.push(stripped);
       }
       for (const c of candidates) {
-        if (Object.prototype.hasOwnProperty.call(cleanRules, c)) {
+        if (Object.hasOwn(cleanRules, c)) {
           return { spec: cleanRules[c], matchedKey: c, isWildcard: c === '*' };
         }
         const lower = c.toLowerCase();
@@ -820,7 +820,7 @@
       }
     }
 
-    if (Object.prototype.hasOwnProperty.call(cleanRules, '*')) {
+    if (Object.hasOwn(cleanRules, '*')) {
       return { spec: cleanRules['*'], matchedKey: '*', isWildcard: true };
     }
     return null;

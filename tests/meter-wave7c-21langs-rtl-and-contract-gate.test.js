@@ -237,9 +237,7 @@ test.describe('Group 1: 32 国语言全量 7,049+ 键结构同构性与占位符
         !phrasesObj || typeof phrasesObj !== 'object'
           ? basePhrases
           : basePhrases.filter(
-              (p) =>
-                !Object.prototype.hasOwnProperty.call(phrasesObj, p) ||
-                !String(phrasesObj[p] || '').trim()
+              (p) => !Object.hasOwn(phrasesObj, p) || !String(phrasesObj[p] || '').trim()
             );
 
       if (missing.length || extra.length || missingPhrases.length) {
