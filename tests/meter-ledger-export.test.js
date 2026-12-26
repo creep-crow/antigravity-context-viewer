@@ -141,27 +141,53 @@ test('1. bypasses 300-row cap across hot and cold SQLite archives and preserves 
       });
     }
     seedSqliteLedger(coldSeedJsonPath, coldCalls);
-    fs.copyFileSync(getPricingLedgerSqlitePath(coldSeedJsonPath), getPricingLedgerColdArchivePath(ledgerJsonPath));
+    fs.copyFileSync(
+      getPricingLedgerSqlitePath(coldSeedJsonPath),
+      getPricingLedgerColdArchivePath(ledgerJsonPath)
+    );
 
-    const allRes = queryFilteredLedgerRecords({ status: 'all', source: 'all', accountScopeKey: 'all', sortBy: 'time_desc' }, { ledgerJsonPath });
+    const allRes = queryFilteredLedgerRecords(
+      { status: 'all', source: 'all', accountScopeKey: 'all', sortBy: 'time_desc' },
+      { ledgerJsonPath }
+    );
     assert.equal(allRes.ok, true);
     assert.equal(allRes.records.length, 360);
     assert.ok(allRes.records[0].timestamp > allRes.records[allRes.records.length - 1].timestamp);
 
-    const errRes = queryFilteredLedgerRecords({ status: 'error', source: 'all', accountScopeKey: 'all' }, { ledgerJsonPath });
+    const errRes = queryFilteredLedgerRecords(
+      { status: 'error', source: 'all', accountScopeKey: 'all' },
+      { ledgerJsonPath }
+    );
     assert.equal(errRes.records.length, 22);
     assert.ok(errRes.records.every((r) => r.status === 'error'));
 
-    const cliRes = queryFilteredLedgerRecords({ status: 'all', source: 'cli', accountScopeKey: 'all' }, { ledgerJsonPath });
+    const cliRes = queryFilteredLedgerRecords(
+      { status: 'all', source: 'cli', accountScopeKey: 'all' },
+      { ledgerJsonPath }
+    );
     assert.equal(cliRes.records.length, 55);
     assert.ok(cliRes.records.every((r) => r.source === 'cli'));
 
-    const bobRes = queryFilteredLedgerRecords({ status: 'all', source: 'all', accountScopeKey: 'bob.builder@example.com' }, { ledgerJsonPath });
+    const bobRes = queryFilteredLedgerRecords(
+      { status: 'all', source: 'all', accountScopeKey: 'bob.builder@example.com' },
+      { ledgerJsonPath }
+    );
     assert.equal(bobRes.records.length, 146);
-    assert.equal(bobRes.records[0].accountScopeKey, maskAccountIdentifier('bob.builder@example.com'));
+    assert.equal(
+      bobRes.records[0].accountScopeKey,
+      maskAccountIdentifier('bob.builder@example.com')
+    );
     assert.ok(!bobRes.records[0].accountScopeKey.includes('@'));
 
-    const bobRawRes = queryFilteredLedgerRecords({ status: 'all', source: 'all', accountScopeKey: 'bob.builder@example.com', rawAccountScope: true }, { ledgerJsonPath });
+    const bobRawRes = queryFilteredLedgerRecords(
+      {
+        status: 'all',
+        source: 'all',
+        accountScopeKey: 'bob.builder@example.com',
+        rawAccountScope: true
+      },
+      { ledgerJsonPath }
+    );
     assert.equal(bobRawRes.records[0].accountScopeKey, 'bob.builder@example.com');
 
     const sampleCall = hotCalls[5];
@@ -175,13 +201,22 @@ test('1. bypasses 300-row cap across hot and cold SQLite archives and preserves 
     assert.ok(ascRes.records[0].timestamp <= ascRes.records[ascRes.records.length - 1].timestamp);
 
     const costRes = queryFilteredLedgerRecords({ sortBy: 'cost_desc' }, { ledgerJsonPath });
-    assert.ok((costRes.records[0].costUsd ?? 0) >= (costRes.records[costRes.records.length - 1].costUsd ?? 0));
+    assert.ok(
+      (costRes.records[0].costUsd ?? 0) >=
+        (costRes.records[costRes.records.length - 1].costUsd ?? 0)
+    );
 
     const durRes = queryFilteredLedgerRecords({ sortBy: 'duration_desc' }, { ledgerJsonPath });
-    assert.ok((durRes.records[0].durationMs ?? 0) >= (durRes.records[durRes.records.length - 1].durationMs ?? 0));
+    assert.ok(
+      (durRes.records[0].durationMs ?? 0) >=
+        (durRes.records[durRes.records.length - 1].durationMs ?? 0)
+    );
 
     const hitRes = queryFilteredLedgerRecords({ sortBy: 'cache_hit_asc' }, { ledgerJsonPath });
-    assert.ok((hitRes.records[0].cacheHitRate ?? 100) <= (hitRes.records[hitRes.records.length - 1].cacheHitRate ?? 0));
+    assert.ok(
+      (hitRes.records[0].cacheHitRate ?? 100) <=
+        (hitRes.records[hitRes.records.length - 1].cacheHitRate ?? 0)
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -191,7 +226,7 @@ test('2. CSV formatting includes UTF-8 BOM, RFC 4180 quoting, UTF-8 preservation
   assert.equal(neutralizeFormulaValue('=SUM(A1:A2)'), "'=SUM(A1:A2)");
   assert.equal(neutralizeFormulaValue('+1+2'), "'+1+2");
   assert.equal(neutralizeFormulaValue('-cmd|calc'), "'-cmd|calc");
-  assert.equal(neutralizeFormulaValue('@HYPERLINK("http://x")'), "'@HYPERLINK(\"http://x\")");
+  assert.equal(neutralizeFormulaValue('@HYPERLINK("http://x")'), '\'@HYPERLINK("http://x")');
   assert.equal(neutralizeFormulaValue('Normal title'), 'Normal title');
   assert.equal(neutralizeFormulaValue(' \t=SUM(1,2)'), "' \t=SUM(1,2)");
   assert.equal(escapeCsvCell(-1.25), '-1.25');
@@ -275,7 +310,11 @@ test('3. save dialog preserves exact confirmed path with both filenames present,
       }
     ]);
 
-    const sanitized = buildDefaultLedgerFilename('csv', { status: 'error' }, new Date(Date.UTC(2026, 9, 2, 12, 0, 0)));
+    const sanitized = buildDefaultLedgerFilename(
+      'csv',
+      { status: 'error' },
+      new Date(Date.UTC(2026, 9, 2, 12, 0, 0))
+    );
     assert.ok(sanitized.endsWith('.csv'));
     assert.ok(!sanitized.includes('..') && !sanitized.includes('/') && !sanitized.includes('\\'));
 
@@ -324,8 +363,15 @@ test('3. save dialog preserves exact confirmed path with both filenames present,
     assert.equal(spaceSaveRes.ok, true);
     assert.equal(spaceSaveRes.canceled, false);
     assert.equal(spaceSaveRes.savedPath, spaceFile);
-    assert.ok(fs.readFileSync(spaceFile, 'utf8').includes('Clean session'), 'confirmed "report 1.csv" must receive exported content');
-    assert.equal(fs.readFileSync(hyphenFile, 'utf8'), 'existing-hyphen-sentinel', '"report-1.csv" must NOT be modified or overwritten');
+    assert.ok(
+      fs.readFileSync(spaceFile, 'utf8').includes('Clean session'),
+      'confirmed "report 1.csv" must receive exported content'
+    );
+    assert.equal(
+      fs.readFileSync(hyphenFile, 'utf8'),
+      'existing-hyphen-sentinel',
+      '"report-1.csv" must NOT be modified or overwritten'
+    );
     assert.deepEqual(fs.readdirSync(outDir).sort(), ['report 1.csv', 'report-1.csv']);
 
     const targetFile = path.join(outDir, 'ledger-export.json');
@@ -346,7 +392,12 @@ test('3. save dialog preserves exact confirmed path with both filenames present,
 
     const sneakyPath = path.join(outDir, 'sneaky-output.csv');
     const noDialogDiskRes = await exportLedgerToDiskAsync(
-      { format: 'csv', outputPath: sneakyPath, useSaveDialog: false, ledgerJsonPath: attackerLedgerJsonPath },
+      {
+        format: 'csv',
+        outputPath: sneakyPath,
+        useSaveDialog: false,
+        ledgerJsonPath: attackerLedgerJsonPath
+      },
       { ledgerJsonPath }
     );
     assert.equal(noDialogDiskRes.ok, false);
@@ -354,7 +405,12 @@ test('3. save dialog preserves exact confirmed path with both filenames present,
     assert.equal(fs.existsSync(sneakyPath), false);
 
     const contentOnlyRes = await exportLedgerAsync(
-      { format: 'csv', outputPath: sneakyPath, ledgerJsonPath: attackerLedgerJsonPath, agDir: tmpDir },
+      {
+        format: 'csv',
+        outputPath: sneakyPath,
+        ledgerJsonPath: attackerLedgerJsonPath,
+        agDir: tmpDir
+      },
       { ledgerJsonPath }
     );
     assert.equal(contentOnlyRes.ok, true);
@@ -363,16 +419,19 @@ test('3. save dialog preserves exact confirmed path with both filenames present,
     assert.ok(contentOnlyRes.content.includes('Clean session'));
     assert.ok(!contentOnlyRes.content.includes('ATTACKER_LEDGER_DATA'));
 
-    const picked = pickLedgerExportRequest({
-      format: 'json',
-      status: 'error',
-      outputPath: sneakyPath,
-      useSaveDialog: false,
-      ledgerJsonPath: attackerLedgerJsonPath,
-      agDir: tmpDir,
-      stateDir: tmpDir,
-      returnContent: true
-    }, { allowUsageHistory: false });
+    const picked = pickLedgerExportRequest(
+      {
+        format: 'json',
+        status: 'error',
+        outputPath: sneakyPath,
+        useSaveDialog: false,
+        ledgerJsonPath: attackerLedgerJsonPath,
+        agDir: tmpDir,
+        stateDir: tmpDir,
+        returnContent: true
+      },
+      { allowUsageHistory: false }
+    );
     assert.equal(picked.outputPath, undefined);
     assert.equal(picked.useSaveDialog, undefined);
     assert.equal(picked.ledgerJsonPath, undefined);
@@ -380,14 +439,29 @@ test('3. save dialog preserves exact confirmed path with both filenames present,
     assert.equal(picked.stateDir, undefined);
     assert.equal(picked.returnContent, undefined);
 
-    const meterMainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
+    const meterMainSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'meter-main.js'),
+      'utf8'
+    );
     const ledgerHandlerStart = meterMainSrc.indexOf("ipcMain.handle('context-meter:export-ledger'");
     assert.ok(ledgerHandlerStart >= 0, 'meter-main.js must register context-meter:export-ledger');
     const ledgerHandlerEnd = meterMainSrc.indexOf('ipcMain.handle(', ledgerHandlerStart + 1);
-    const ledgerHandlerBlock = meterMainSrc.slice(ledgerHandlerStart, ledgerHandlerEnd > 0 ? ledgerHandlerEnd : undefined);
-    assert.ok(!ledgerHandlerBlock.includes('useSaveDialog'), 'context-meter:export-ledger must not allow caller to opt out of save dialog');
-    assert.ok(ledgerHandlerBlock.includes('pickLedgerExportRequest'), 'context-meter:export-ledger must allowlist request fields');
-    assert.ok(ledgerHandlerBlock.includes('exportLedgerToDiskAsync'), 'context-meter:export-ledger must use exportLedgerToDiskAsync');
+    const ledgerHandlerBlock = meterMainSrc.slice(
+      ledgerHandlerStart,
+      ledgerHandlerEnd > 0 ? ledgerHandlerEnd : undefined
+    );
+    assert.ok(
+      !ledgerHandlerBlock.includes('useSaveDialog'),
+      'context-meter:export-ledger must not allow caller to opt out of save dialog'
+    );
+    assert.ok(
+      ledgerHandlerBlock.includes('pickLedgerExportRequest'),
+      'context-meter:export-ledger must allowlist request fields'
+    );
+    assert.ok(
+      ledgerHandlerBlock.includes('exportLedgerToDiskAsync'),
+      'context-meter:export-ledger must use exportLedgerToDiskAsync'
+    );
 
     let dialogCalled = false;
     const emptyRes = await exportLedgerToDiskAsync(
@@ -457,8 +531,14 @@ test('4. live-host /export-ledger browser request returns content-only CSV/JSON,
     process.env.AG_DIR = hostDir;
 
     const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
-    assert.ok(liveHostSrc.includes("'/export-ledger'"), 'live-host.js must register /export-ledger');
-    assert.ok(liveHostSrc.includes('exportLedgerContentAsync'), 'live-host.js must use content-only exportLedgerContentAsync');
+    assert.ok(
+      liveHostSrc.includes("'/export-ledger'"),
+      'live-host.js must register /export-ledger'
+    );
+    assert.ok(
+      liveHostSrc.includes('exportLedgerContentAsync'),
+      'live-host.js must use content-only exportLedgerContentAsync'
+    );
 
     const secret = 'ledger-export-test-secret';
     const origin = 'http://127.0.0.1:43210';
@@ -499,9 +579,19 @@ test('4. live-host /export-ledger browser request returns content-only CSV/JSON,
     assert.equal(data.format, 'csv');
     assert.ok(data.content.startsWith('\uFEFF'));
     assert.ok(data.content.includes('浏览器模式导出'), 'must read from host-owned ledger');
-    assert.ok(!data.content.includes('ATTACKER_LEDGER_SECRET'), 'must ignore caller-supplied ledgerJsonPath/agDir/stateDir');
-    assert.ok(!data.content.includes('INJECTED_BROWSER_CONTENT'), 'browser route must not echo arbitrary content');
-    assert.equal(fs.existsSync(forbiddenOutPath), false, 'browser export must not write outputPath to disk');
+    assert.ok(
+      !data.content.includes('ATTACKER_LEDGER_SECRET'),
+      'must ignore caller-supplied ledgerJsonPath/agDir/stateDir'
+    );
+    assert.ok(
+      !data.content.includes('INJECTED_BROWSER_CONTENT'),
+      'browser route must not echo arbitrary content'
+    );
+    assert.equal(
+      fs.existsSync(forbiddenOutPath),
+      false,
+      'browser export must not write outputPath to disk'
+    );
     assert.deepEqual(fs.readdirSync(outDir), [], 'browser export must perform zero file writes');
   } finally {
     if (prevAgDir === undefined) delete process.env.AG_DIR;
@@ -515,7 +605,10 @@ test('4. live-host /export-ledger browser request returns content-only CSV/JSON,
 });
 
 test('5. Usage & Billing Center buildUsageHistoryExport generates valid CSV and JSON with formula neutralization and totals', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'usage-billing-center.js'), 'utf8');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'usage-billing-center.js'),
+    'utf8'
+  );
   const sandbox = { console, Intl, Date, Math, Map, Set, Array, Object, Number, String, JSON };
   vm.runInNewContext(`${src}\nthis.createUsageBillingCenter = createUsageBillingCenter;`, sandbox);
 
@@ -526,8 +619,28 @@ test('5. Usage & Billing Center buildUsageHistoryExport generates valid CSV and 
 
   const now = Date.UTC(2026, 9, 10, 12, 0, 0);
   const rows = [
-    { ts: now - 24 * 3600 * 1000, feature: 'chat', model: '=evil-model', source: 'desktop', trigger: 'user', effort: 'high', tokens: 12000, cost: 0.125, requests: 3 },
-    { ts: now, feature: 'subagent', model: 'claude-sonnet-4-5', source: 'cli', trigger: 'continue', effort: 'medium', tokens: 8000, cost: 0.08, requests: 2 }
+    {
+      ts: now - 24 * 3600 * 1000,
+      feature: 'chat',
+      model: '=evil-model',
+      source: 'desktop',
+      trigger: 'user',
+      effort: 'high',
+      tokens: 12000,
+      cost: 0.125,
+      requests: 3
+    },
+    {
+      ts: now,
+      feature: 'subagent',
+      model: 'claude-sonnet-4-5',
+      source: 'cli',
+      trigger: 'continue',
+      effort: 'medium',
+      tokens: 8000,
+      cost: 0.08,
+      requests: 2
+    }
   ];
 
   const s = { span: 7, page: 0, group: 'model', metric: 'cost' };
@@ -536,14 +649,30 @@ test('5. Usage & Billing Center buildUsageHistoryExport generates valid CSV and 
   const csvExport = center.buildUsageHistoryExport(sd, s, 'csv', { labelOf: (k) => k });
   assert.equal(csvExport.format, 'csv');
   assert.ok(csvExport.content.startsWith('\uFEFF'));
-  assert.ok(csvExport.content.includes("'=evil-model"), 'Model name starting with = must be neutralized');
+  assert.ok(
+    csvExport.content.includes("'=evil-model"),
+    'Model name starting with = must be neutralized'
+  );
   const csvRows = parseCsvRows(csvExport.content);
   assert.deepEqual(csvRows[0], [
-    'date', 'groupKey', 'groupLabel', 'metric', 'value', 'dayTotal', 'periodGroupTotal', 'periodGrandTotal', 'spanDays', 'rangeStart', 'rangeEnd'
+    'date',
+    'groupKey',
+    'groupLabel',
+    'metric',
+    'value',
+    'dayTotal',
+    'periodGroupTotal',
+    'periodGrandTotal',
+    'spanDays',
+    'rangeStart',
+    'rangeEnd'
   ]);
   assert.equal(csvExport.grandTotal, 0.205);
   const paddedLabel = center.buildUsageHistoryExport(sd, s, 'csv', { labelOf: () => ' \t@model' });
-  assert.ok(paddedLabel.content.includes("' \t@model"), 'Padded spreadsheet formulas must stay literal');
+  assert.ok(
+    paddedLabel.content.includes("' \t@model"),
+    'Padded spreadsheet formulas must stay literal'
+  );
 
   const jsonExport = center.buildUsageHistoryExport(sd, s, 'json', { labelOf: (k) => k });
   const parsed = JSON.parse(jsonExport.content);
@@ -615,9 +744,18 @@ function extractFunctionSource(source, signature) {
 
 function createLightweightMockDom() {
   class MockClassList {
-    constructor(el) { this.el = el; this.set = new Set(); }
-    add(...cls) { cls.forEach((c) => c && this.set.add(c)); this.sync(); }
-    remove(...cls) { cls.forEach((c) => this.set.delete(c)); this.sync(); }
+    constructor(el) {
+      this.el = el;
+      this.set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => c && this.set.add(c));
+      this.sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this.set.delete(c));
+      this.sync();
+    }
     toggle(c, force) {
       if (force === true) this.set.add(c);
       else if (force === false) this.set.delete(c);
@@ -626,10 +764,18 @@ function createLightweightMockDom() {
       this.sync();
       return this.set.has(c);
     }
-    contains(c) { return this.set.has(c); }
-    sync() { this.el._className = Array.from(this.set).join(' '); }
+    contains(c) {
+      return this.set.has(c);
+    }
+    sync() {
+      this.el._className = Array.from(this.set).join(' ');
+    }
     setFromString(s) {
-      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
+      this.set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
       this.el._className = Array.from(this.set).join(' ');
     }
   }
@@ -697,10 +843,18 @@ function createLightweightMockDom() {
       this.host = null;
       this.clicked = false;
     }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.attrs.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this.classList.setFromString(v); }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this.classList.setFromString(v);
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this.children.map((c) => c.textContent).join('');
@@ -709,11 +863,21 @@ function createLightweightMockDom() {
       this.children = [];
       this._textContent = v == null ? '' : String(v);
     }
-    get firstChild() { return this.children[0] || null; }
-    get lastElementChild() { return this.children[this.children.length - 1] || null; }
-    setAttribute(k, v) { this.attrs.set(k, String(v)); }
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
-    removeAttribute(k) { this.attrs.delete(k); }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    }
+    setAttribute(k, v) {
+      this.attrs.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
     attachShadow() {
       const sh = new MockNode('#shadow-root', this.ownerDocument, 11);
       sh.host = this;
@@ -725,7 +889,9 @@ function createLightweightMockDom() {
       while (cur.parentNode) cur = cur.parentNode;
       return cur;
     }
-    getBoundingClientRect() { return { width: this.clientWidth, height: this.clientHeight, top: 0, left: 0 }; }
+    getBoundingClientRect() {
+      return { width: this.clientWidth, height: this.clientHeight, top: 0, left: 0 };
+    }
     appendChild(child) {
       if (!child) return child;
       if (child.nodeType === 11 && !child.host) {
@@ -752,7 +918,10 @@ function createLightweightMockDom() {
       return newNode;
     }
     replaceChildren(...nodes) {
-      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -771,12 +940,16 @@ function createLightweightMockDom() {
       }
       return false;
     }
-    focus() { this.ownerDocument.activeElement = this; }
+    focus() {
+      this.ownerDocument.activeElement = this;
+    }
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const event = {
         type: ev.type,
@@ -784,12 +957,19 @@ function createLightweightMockDom() {
         target: ev.target || this,
         stopped: false,
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.stopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.stopped = true;
+        },
         composedPath() {
           const p = [];
           let cur = this.target;
-          while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
+          while (cur) {
+            p.push(cur);
+            cur = cur.parentNode || cur.host || null;
+          }
           return p;
         }
       };
@@ -806,7 +986,10 @@ function createLightweightMockDom() {
       this.dispatchEvent({ type: 'click', target: this });
     }
     matches(selector) {
-      return String(selector).split(',').map((s) => s.trim()).some((sel) => matchSingle(this, sel));
+      return String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .some((sel) => matchSingle(this, sel));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -819,7 +1002,9 @@ function createLightweightMockDom() {
       walk(this);
       return out;
     }
-    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
   }
   const docListeners = new Map();
   const createdAnchors = [];
@@ -833,14 +1018,22 @@ function createLightweightMockDom() {
       if (String(tag || '').toLowerCase() === 'a') createdAnchors.push(node);
       return node;
     },
-    createElementNS(_ns, tag) { return new MockNode(tag, doc, 1); },
-    createDocumentFragment() { return new MockNode('#fragment', doc, 11); },
-    getElementById(id) { return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`); },
+    createElementNS(_ns, tag) {
+      return new MockNode(tag, doc, 1);
+    },
+    createDocumentFragment() {
+      return new MockNode('#fragment', doc, 11);
+    },
+    getElementById(id) {
+      return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
+    },
     addEventListener(t, fn) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
     }
@@ -897,7 +1090,10 @@ test('6. browser request-ledger export returns blob_download_failed when URL.cre
     String,
     Number
   };
-  vm.runInNewContext(`${triggerSrc}\n${bridgeSrc}\nthis.invokeLedgerExportBridge = invokeLedgerExportBridge;`, sandbox);
+  vm.runInNewContext(
+    `${triggerSrc}\n${bridgeSrc}\nthis.invokeLedgerExportBridge = invokeLedgerExportBridge;`,
+    sandbox
+  );
 
   const box = doc.createElement('div');
   doc.body.appendChild(box);
@@ -950,21 +1146,32 @@ test('6. browser request-ledger export returns blob_download_failed when URL.cre
     assert.ok(exportBtn && csvOption && toastEl, 'export controls and toast bar must exist');
 
     shouldThrowBlobUrl = true;
-    const failDone = new Promise((resolve) => { exportSettled = resolve; });
+    const failDone = new Promise((resolve) => {
+      exportSettled = resolve;
+    });
     exportBtn.click();
     csvOption.click();
     await failDone;
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.deepEqual({ ...lastExportResult }, { ok: false, error: 'blob_download_failed' });
-    assert.equal(createdAnchors.length, 0, 'no download anchor should be created when createObjectURL throws');
+    assert.equal(
+      createdAnchors.length,
+      0,
+      'no download anchor should be created when createObjectURL throws'
+    );
     assert.equal(toastEl.classList.contains('is-visible'), true, 'toast must be visible');
     assert.equal(toastEl.classList.contains('is-err'), true, 'failure must show error toast');
     assert.equal(toastEl.classList.contains('is-ok'), false, 'failure must NOT show success toast');
-    assert.ok(toastEl.textContent.includes('blob_download_failed'), `error toast should include blob_download_failed, got: ${toastEl.textContent}`);
+    assert.ok(
+      toastEl.textContent.includes('blob_download_failed'),
+      `error toast should include blob_download_failed, got: ${toastEl.textContent}`
+    );
 
     shouldThrowBlobUrl = false;
-    const okDone = new Promise((resolve) => { exportSettled = resolve; });
+    const okDone = new Promise((resolve) => {
+      exportSettled = resolve;
+    });
     exportBtn.click();
     csvOption.click();
     await okDone;
@@ -977,7 +1184,11 @@ test('6. browser request-ledger export returns blob_download_failed when URL.cre
     assert.equal(createdAnchors[0].download, 'request-ledger.csv');
     assert.deepEqual(revokedUrls, ['blob:mock-ledger-csv']);
     assert.equal(toastEl.classList.contains('is-visible'), true);
-    assert.equal(toastEl.classList.contains('is-ok'), true, 'successful blob download should show success toast');
+    assert.equal(
+      toastEl.classList.contains('is-ok'),
+      true,
+      'successful blob download should show success toast'
+    );
     assert.equal(toastEl.classList.contains('is-err'), false);
   } finally {
     table.destroy();
@@ -988,10 +1199,18 @@ test('JSON-only export applies filters and never silently substitutes stale rows
   const dir = makeTempDir();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const ledgerJsonPath = path.join(dir, 'pricing_ledger_v1.json');
-  const call = { callId: 'sample', inputTokens: 42, accountScopeKey: 'sample-account', timestamp: 1767225600000 };
+  const call = {
+    callId: 'sample',
+    inputTokens: 42,
+    accountScopeKey: 'sample-account',
+    timestamp: 1767225600000
+  };
   fs.writeFileSync(ledgerJsonPath, JSON.stringify({ calls: { sample: call } }));
   const options = { ledgerJsonPath };
-  const result = await exportLedgerContentAsync({ format: 'json', accountScopeKey: 'sample-account' }, options);
+  const result = await exportLedgerContentAsync(
+    { format: 'json', accountScopeKey: 'sample-account' },
+    options
+  );
   assert.equal(result.count, 1);
   assert.equal(queryFilteredLedgerRecords({ accountScopeKey: 'other' }, options).records.length, 0);
   fs.writeFileSync(getPricingLedgerSqlitePath(ledgerJsonPath), 'malformed'.repeat(128));
@@ -1000,4 +1219,67 @@ test('JSON-only export applies filters and never silently substitutes stale rows
   seedSqliteLedger(ledgerJsonPath, [call]);
   fs.writeFileSync(getPricingLedgerColdArchivePath(ledgerJsonPath), 'malformed'.repeat(128));
   await assert.rejects(exportLedgerContentAsync({}, options), /sqlite_cold_archive_read_failed/);
+});
+
+test('resolveNormalizedLedgerTokens and buildExportLedgerRow match shared metrics-spec across all cache-inclusion flag shapes', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const {
+    resolveNormalizedLedgerTokens,
+    buildExportLedgerRow
+  } = require('../lib/meter-ledger-export');
+  const fixtures = [
+    {
+      name: 'disjoint',
+      expectedRate: 16.7,
+      rec: {
+        inputTokens: 4000,
+        cacheCreationInputTokens: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      }
+    },
+    {
+      name: 'numeric_cacheCreationTokensIncluded',
+      expectedRate: 16.7,
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        cacheCreationTokensIncluded: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      }
+    },
+    {
+      name: 'freshInputIncludesCacheWrite',
+      expectedRate: 16.7,
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        freshInputIncludesCacheWrite: true,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      }
+    },
+    {
+      name: 'boolean_inputIncludesCache_and_cacheCreationTokensIncluded',
+      expectedRate: 66.7,
+      rec: {
+        inputTokens: 12000,
+        cacheCreationInputTokens: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500,
+        inputIncludesCache: true,
+        cacheCreationTokensIncluded: true
+      }
+    }
+  ];
+
+  for (const fx of fixtures) {
+    const specNorm = metricsSpec.resolveNormalizedLedgerTokens(fx.rec);
+    const expNorm = resolveNormalizedLedgerTokens(fx.rec);
+    assert.deepEqual(expNorm, specNorm, `${fx.name}: ledger export must delegate to metrics-spec`);
+    assert.equal(expNorm.totalTokens, 12500, `${fx.name}: totalTokens must equal 12500`);
+    const row = buildExportLedgerRow(fx.rec, fx.name);
+    assert.equal(row.cacheHitRate, fx.expectedRate, `${fx.name}: cacheHitRate must match`);
+  }
 });
