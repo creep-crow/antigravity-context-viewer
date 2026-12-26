@@ -849,14 +849,17 @@ test('6. 安装器、卸载器与发布打包清单完整包含 rehydrate 模块
   const preloadSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8');
   const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
 
-  assert.equal(installSrc.includes("'meter-rehydrate.js'"), true);
+  const { INSTALL_ADDITIONS, RESTORE_ADDITIONS, COMMON_FILES } = require(path.join(__dirname, '..', 'lib', 'runtime-manifest.js'));
+
+  assert.equal(INSTALL_ADDITIONS.includes('meter-rehydrate.js'), true);
   assert.equal(installSrc.includes("'dist/rehydrate/rehydrate_after_compact.py'"), true);
-  assert.equal(restoreSrc.includes("'meter-rehydrate.js'"), true);
+  assert.equal(RESTORE_ADDITIONS.includes('meter-rehydrate.js'), true);
   assert.equal(restoreSrc.includes("'rehydrate'"), true);
-  assert.equal(pkgRelSrc.includes("'meter-rehydrate.js'"), true);
-  assert.equal(pkgRelSrc.includes("'rehydrate/rehydrate_after_compact.py'"), true);
+  assert.equal(COMMON_FILES.includes('meter-rehydrate.js'), true);
+  assert.equal(COMMON_FILES.includes('rehydrate/rehydrate_after_compact.py'), true);
   assert.equal(pkgRelSrc.includes('AGY-rehydrate-slim-lts-release-v2.md'), false);
-  assert.equal(pkgRelSrc.includes("'rehydrate/README.md'"), true);
+  assert.equal(COMMON_FILES.some(f => f.includes('AGY-rehydrate-slim-lts-release-v2.md')), false);
+  assert.equal(COMMON_FILES.includes('rehydrate/README.md'), true);
   assert.equal(preloadSrc.includes('getRehydrateStatus: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-status")'), true);
   assert.equal(preloadSrc.includes('applyRehydrate: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-apply")'), true);
   assert.equal(preloadSrc.includes('disableRehydrate: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-disable")'), true);
@@ -2102,18 +2105,13 @@ test('12. Issue #286: 外部同源 Hook 冲突平滑备份接管 (.external.bak)
   const prevStateDir = process.env.AG_METER_STATE_DIR;
   process.env.AG_METER_STATE_DIR = env.stateDir;
   try {
-    for (const [rel, needle] of [
-      ['lib/install.js', 'silent_turn_nudge.py'],
-      ['lib/install.js', 'empty_response_guard.py'],
-      ['lib/native-plugin-installer.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['lib/native-plugin-installer.js', "'rehydrate/empty_response_guard.py'"],
-      ['lib/meter-collector.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['lib/meter-collector.js', "'rehydrate/empty_response_guard.py'"],
-      ['scripts/package-release.js', "'rehydrate/silent_turn_nudge.py'"],
-      ['scripts/package-release.js', "'rehydrate/empty_response_guard.py'"]
-    ]) {
-      const content = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-      assert.equal(content.includes(needle), true, `${rel} 必须包含 ${needle}`);
+    const manifest = require('../lib/runtime-manifest');
+    const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
+    for (const file of ['silent_turn_nudge.py', 'empty_response_guard.py']) {
+      assert.ok(installSrc.includes(file));
+      for (const key of ['NATIVE_PLUGIN_FILES', 'LIVE_RUNTIME_FILES', 'COMMON_FILES']) {
+        assert.ok(manifest[key].includes('rehydrate/' + file), key);
+      }
     }
 
     const hooksDir = path.join(env.configDir, 'hooks');

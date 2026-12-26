@@ -18,48 +18,7 @@ const VSCODE_EXTENSION_FILES = [
   'media/icon-light.png'
 ];
 
-const VSCODE_RUNTIME_FILES = [
-  'ide-bridge.js',
-  'local-api.js',
-  'meter-collector.js',
-  'meter-core.js',
-  'meter-metrics-spec.js',
-  'meter-github-http.js',
-  'meter-star-badge.js',
-  'meter-community-submit.js',
-  'meter-accounts.js',
-  'meter-quota-autostart.js',
-  'meter-webhook.js',
-  'meter-mcp.js',
-  'meter-storage.js',
-  'meter-proxy.js',
-  'meter-task-quota.js',
-  'meter-quota-ledger.js',
-  'meter-file-reveal.js',
-  'meter-workspace-fs.js',
-  'meter-media-preview.js',
-  'meter-session-export.js',
-  'meter-redaction.js',
-  'meter-ledger-export.js',
-  'meter-cli-launcher.js',
-  'meter-cli-monitor.js',
-  'meter-cli-ui.js',
-  'meter-context-unlock.js',
-  'cloudcode-proxy.js',
-  'custom-generation.js',
-  'model-pricing.js',
-  'provider-catalog.js',
-  'custom-models.js',
-  'model-icons.js',
-  'role-picker.js',
-  'swarm-native-bridge.js',
-  'asar-engine.js',
-  'modules-config.js',
-  'macos-binary-utils.js',
-  'wsl-bridge-utils.js',
-  'attachment_scan.py',
-  'package.json'
-];
+const { VSCODE_RUNTIME_FILES } = require('../lib/runtime-manifest');
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);

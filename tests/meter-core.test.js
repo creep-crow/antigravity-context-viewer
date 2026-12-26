@@ -562,8 +562,8 @@ test('install script exposes recordCalls in preload and includes local-api in bu
   const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
   const { generateMeterPreloadCode } = require('../lib/modular-installer');
   assert.match(installSrc, /finalPreload\s*\+=\s*generateMeterPreloadCode\(\)/);
-  const additions = installSrc.match(/const additions = \[([\s\S]*?)\];/);
-  assert.ok(additions && additions[1].includes("'local-api.js'"));
+  const { INSTALL_ADDITIONS } = require(path.join(__dirname, '..', 'lib', 'runtime-manifest.js'));
+  assert.ok(INSTALL_ADDITIONS.includes('local-api.js'));
 
   let api;
   const calls = [{ callId: 'preload-test' }];

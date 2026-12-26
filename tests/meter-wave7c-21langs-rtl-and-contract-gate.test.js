@@ -193,7 +193,7 @@ test.describe('Group 1: 32 国语言全量 7,049+ 键结构同构性与占位符
       const phrasesObj = bundle.__phrases__;
       const missingPhrases = (!phrasesObj || typeof phrasesObj !== 'object')
         ? basePhrases
-        : basePhrases.filter((p) => !Object.prototype.hasOwnProperty.call(phrasesObj, p) || !String(phrasesObj[p] || '').trim());
+        : basePhrases.filter((p) => !Object.hasOwn(phrasesObj, p) || !String(phrasesObj[p] || '').trim());
 
       if (missing.length || extra.length || missingPhrases.length) {
         structuralDiffs.push({
@@ -702,21 +702,91 @@ test.describe('Group 4: VS Code webview-html.js 32 语言方向性、CSP Nonce �
 });
 
 test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无副作用自检', () => {
-  const installSrc = fs.readFileSync(path.join(LIB_DIR, 'install.js'), 'utf8');
-  const packSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'package-release.js'), 'utf8');
-  const collectorSrc = fs.readFileSync(path.join(LIB_DIR, 'meter-collector.js'), 'utf8');
-  const nativeInstallerSrc = fs.readFileSync(path.join(LIB_DIR, 'native-plugin-installer.js'), 'utf8');
-  const restoreSrc = fs.readFileSync(path.join(LIB_DIR, 'restore.js'), 'utf8');
+  const manifest = require(path.join(LIB_DIR, 'runtime-manifest.js'));
+  const collectorMod = require(path.join(LIB_DIR, 'meter-collector.js'));
+  const nativeInstallerMod = require(path.join(LIB_DIR, 'native-plugin-installer.js'));
+  const vscodeMod = require(path.join(ROOT, 'scripts', 'build-vscode.js'));
 
-  const installAdditions = extractStringArrayFromSource(installSrc, /const additions = \[([\s\S]*?)\];/, 'install.js additions');
-  const releaseCommon = extractStringArrayFromSource(packSrc, /const COMMON_FILES = \[([\s\S]*?)\];/, 'package-release.js COMMON_FILES');
-  const liveRuntime = extractStringArrayFromSource(collectorSrc, /const LIVE_RUNTIME_FILES = \[([\s\S]*?)\];/, 'meter-collector.js LIVE_RUNTIME_FILES');
-  const nativePluginFiles = extractStringArrayFromSource(nativeInstallerSrc, /const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/, 'native-plugin-installer.js NATIVE_PLUGIN_FILES');
-  const restoreAdditions = extractStringArrayFromSource(restoreSrc, /const additions = \[([\s\S]*?)\];/, 'restore.js additions');
+  const installAdditions = manifest.INSTALL_ADDITIONS;
+  const releaseCommon = manifest.COMMON_FILES;
+  const liveRuntime = collectorMod.LIVE_RUNTIME_FILES;
+  const nativePluginFiles = nativeInstallerMod.NATIVE_PLUGIN_FILES;
+  const restoreAdditions = manifest.RESTORE_ADDITIONS;
+  const vscodeRuntimeFiles = vscodeMod.VSCODE_RUNTIME_FILES;
 
-  test('5.1 62 个安装器依赖模块在 install/release/live/native-plugin/restore 五方清单 100% 对齐且磁盘存在', () => {
-    assert.equal(installAdditions.length, 62, `install.js additions 应为 62 个模块，实际 ${installAdditions.length}`);
-    assert.equal(new Set(installAdditions).size, 62, 'install.js additions 中存在重复条目');
+  const publicApiContract = {
+    'runtime-manifest.js': ['composeManifest'],
+    'asar-engine.js': ['loadAsarEngine', 'readAsarHeader', 'findAsarPath', 'getStateDir', 'isIsolatedTestPath'],
+    'modules-config.js': ['loadModulesConfig', 'saveModulesConfig', 'normalizeBrandTitle', 'parseAndValidateProxyUrl'],
+    'launch-proxy-probe.js': ['parseArg', 'runLaunchProxyProbe'],
+    'modular-installer.js': ['validateSyntax', 'generateMeterPreloadCode', 'generateMeterUtilsCode', 'verifyCleanStructure'],
+    'host-recovery.js': ['sha256File', 'cleanupStaleRecoveryTempFiles'],
+    'host-guard.js': ['resolveSelfPluginName', 'isNativePluginModeActive', 'checkHostInstallerRunning'],
+    'autostart.js': ['resolveAutostartTarget', 'isElectronExecutable', 'parseNodeVersion'],
+    'install.js': ['install', 'registerAntigravityPlugin', 'findAsarPath', 'tryHotInject'],
+    'restore.js': ['restore', 'tryHotDispose', 'unregisterAntigravityPlugin', 'atomicReplaceAsarFromVerifiedBackup'],
+    'live-i18n.js': ['isAllowedPluginIframeUrl', 'sanitizeTargetUrl', 'resolveRuntimeChineseConfig'],
+    'meter-main.js': ['ensureProxyEnvironment', 'ensureMeterInjected', 'installContextMeter'],
+    'meter-core.js': ['parseSemver', 'getNextReleaseVersion', 'compareVersions', 'parseQuotaFraction', 'getModelPoolKey', 'getSharedQuotaGroupKey'],
+    'meter-collector.js': ['getInstalledMeterVersion', 'getTokenHistoryResponse', 'getQuotaLedger'],
+    'meter-storage.js': ['safeWriteJsonSync', 'manageProjectMemory', 'personalInstructions'],
+    'meter-proxy.js': ['redactProxyUrl', 'normalizeProxyUrl', 'formatChromiumBypassList'],
+    'cloudcode-proxy.js': ['classifyCloudCodeUpstreamError', 'isValidUpstreamCloudCodeUrl', 'parseContextOverrideSpec'],
+    'custom-generation.js': ['generate', 'payload', 'usageOf', 'events'],
+    'model-pricing.js': ['validate', 'quote', 'index', 'lookupBuiltInRate'],
+    'provider-catalog.js': ['detect', 'derive', 'formatExternalModelDisplayLabel'],
+    'custom-models.js': ['createModels', 'readConfig', 'resolveCustomModelsConfigPath', 'panelConfig'],
+    'model-icons.js': ['stripThinkingEffortSuffix', 'resolveModelBrand', 'getBrandSvgMarkup'],
+    'role-picker.js': ['installRolePicker'],
+    'swarm-native-bridge.js': ['sanitizeConversationId', 'resolveSwarmAppDataDirs', 'inspectConversationSwarmDiskState'],
+    'meter-cli-launcher.js': ['sanitizeCliModelName', 'resolveCliExecutable'],
+    'meter-cli-monitor.js': ['queryCliUsage', 'scanCliSessions', 'maskSessionId'],
+    'meter-cli-adapter.js': ['readFileTailChunkSync', 'resolveAgyLaunchChain'],
+    'meter-cli-companion.js': ['isPidAlive', 'parseCompanionArgs'],
+    'meter-cli-ui.js': ['getCliUiLockFilePath', 'readRunningUiServer'],
+    'meter-context-unlock.js': ['validateContextLimit', 'detectTargetBinary'],
+    'meter-enhance.js': ['normalizePromptTier', 'normalizeChineseTitleMode'],
+    'meter-rehydrate.js': ['sanitizeRehydrateRendererOptions', 'resolveGeminiConfigDir'],
+    'native-bin.js': ['getNativePlatformKey', 'getNativeExeName', 'resolvePackagedNativeBinary'],
+    'meter-autoguard.js': ['normalizeAutoGuardMode', 'sanitizeAutoGuardRendererOptions'],
+    'meter-accounts.js': ['deriveVerifiedAccountModels', 'sanitizeAccountCapabilities', 'detectAccountSuspendedSignal', 'createAccountsManager', 'fetchAccountQuotaViaCloudCode'],
+    'meter-webhook.js': ['maskEmailStrict', 'validateWebhookTargetUrl', 'isBlockedTargetIpAddress'],
+    'meter-mcp.js': ['safeMaskEmail', 'deepStripSensitiveFields', 'validateMcpPayloadBounds'],
+    'meter-task-quota.js': ['buildQuotaCalibrationKey', 'getEffectiveTokensPerPp'],
+    'meter-quota-ledger.js': ['claimBoundary', 'exportQuotaLedgerJson', 'isSubagentCall'],
+    'meter-next-prompt.js': ['computeNextPromptContextHash', 'buildNextPromptCacheKey'],
+    'meter-quota-autostart.js': ['isQuotaAutoStartProbeConversation', 'summarizeQuotaAutoStartStatus'],
+    'meter-step-translator.js': ['redactSensitiveSecrets', 'maskTechnicalTokens', 'unmaskTechnicalTokens'],
+    'meter-redaction.js': ['createRedactionStats', 'redactText', 'redactTranscriptValue'],
+    'meter-session-export.js': ['isValidConversationId', 'normalizeExportFormat', 'normalizeExportAccentColor'],
+    'meter-file-reveal.js': ['parseLocalFileTarget', 'inspectRevealTarget'],
+    'meter-workspace-fs.js': ['handleWorkspaceFsAction', 'readWorkspaceFile', 'writeWorkspaceFile', 'createHtmlPreviewTicket', 'releaseHtmlPreviewTicket'],
+    'meter-media-preview.js': ['readLocalMediaSlice', 'listSiblingMedia', 'releaseMediaTicket'],
+    'meter-config-sync.js': ['resolveConfigPaths', 'readJsonFileSafe', 'maskSecretToken'],
+    'meter-github-http.js': ['isLoopbackHostName', 'readRespHeaderCaseInsensitive', 'parseGithubRateLimitHeaders'],
+    'meter-star-badge.js': ['formatBadgeNumber', 'normalizeGithubUsernameInput', 'isValidGithubUsername'],
+    'meter-community-submit.js': ['clearCommunitySubmitCapabilityCache', 'clearCommunityLoungeFeedCache', 'invalidateLoungeCachesAfterWrite'],
+    'meter-metrics-spec.js': ['normalizeLang', 'toFiniteNonNeg', 'toPositive'],
+    'meter-session-batch.js': ['isTestOrSandboxMode', 'assertSafeBatchDirectory', 'resolveBatchStateDir'],
+    'meter-session-storage-stats.js': ['isValidConversationId', 'isValidTxId', 'normalizeReclaimPolicy'],
+    'meter-session-bookmarks.js': ['readSessionBookmarksStoreSync', 'writeSessionBookmarksStoreSync', 'dispatchSessionBookmarksAction', 'sanitizeBookmarksResponseForClient'],
+    'meter-sidebar-decorations.js': ['readSidebarDecorationsStoreSync', 'writeSidebarDecorationsStoreSync', 'dispatchSidebarDecorationsAction', 'sanitizeDecorationsResponseForClient', 'deriveDecorationScopeKey', 'sanitizeDecorationSpec'],
+    'meter-session-search-index.js': ['normalizeTag', 'normalizeTagList', 'normalizeCascadeId'],
+    'meter-ledger-export.js': ['normalizeLedgerExportFormat', 'normalizeStatusFilter', 'normalizeSourceFilter'],
+    'macos-binary-utils.js': ['isMachO64Buffer', 'parseMachO64'],
+    'wsl-bridge-utils.js': ['detectWslRuntime', 'windowsPathToWslPath', 'wslPathToWindowsUncPath'],
+    'local-api.js': ['connect', 'connectOrigin', 'createReadHotPathCache']
+  };
+
+  test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
+    const expectedFiles = [...Object.keys(publicApiContract), 'attachment_scan.py', 'meter-renderer.js'];
+    assert.deepEqual([...installAdditions].sort(), expectedFiles.sort());
+    assert.equal(new Set(installAdditions).size, installAdditions.length, 'install.js additions 中存在重复条目');
+    assert.deepEqual(liveRuntime, manifest.LIVE_RUNTIME_FILES);
+    assert.deepEqual(nativePluginFiles, manifest.NATIVE_PLUGIN_FILES);
+    assert.deepEqual(vscodeRuntimeFiles, manifest.VSCODE_RUNTIME_FILES);
+    assert.ok(manifest.CORE_SHARED_RUNTIME_FILES.includes('meter-metrics-spec.js'));
+    assert.equal(manifest.CORE_DESKTOP_INSTALL_FILES.includes('meter-metrics-spec.js'), false);
 
     const missingInRelease = installAdditions.filter((f) => !releaseCommon.includes(f));
     const missingInLive = installAdditions.filter((f) => !liveRuntime.includes(f));
@@ -734,73 +804,10 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
     }
   });
 
-  test('5.2 逐一 require 全部 60 个 Node 核心模块 + 校验 renderer bundle 与 python 扫描器关键公开 API 契约', () => {
+  test('5.2 逐一 require 全部 Node 核心模块 + 校验 renderer bundle 与 python 扫描器关键公开 API 契约', () => {
     const nodeModules = installAdditions.filter((f) => f.endsWith('.js') && f !== 'meter-renderer.js');
-    assert.equal(nodeModules.length, 60, '应包含 60 个 Node.js 核心模块');
 
-    const publicApiContract = {
-      'asar-engine.js': ['loadAsarEngine', 'readAsarHeader', 'findAsarPath', 'getStateDir', 'isIsolatedTestPath'],
-      'modules-config.js': ['loadModulesConfig', 'saveModulesConfig', 'normalizeBrandTitle', 'parseAndValidateProxyUrl'],
-      'launch-proxy-probe.js': ['parseArg', 'runLaunchProxyProbe'],
-      'modular-installer.js': ['validateSyntax', 'generateMeterPreloadCode', 'generateMeterUtilsCode', 'verifyCleanStructure'],
-      'host-recovery.js': ['sha256File', 'cleanupStaleRecoveryTempFiles'],
-      'host-guard.js': ['resolveSelfPluginName', 'isNativePluginModeActive', 'checkHostInstallerRunning'],
-      'autostart.js': ['resolveAutostartTarget', 'isElectronExecutable', 'parseNodeVersion'],
-      'install.js': ['install', 'registerAntigravityPlugin', 'findAsarPath', 'tryHotInject'],
-      'restore.js': ['restore', 'tryHotDispose', 'unregisterAntigravityPlugin', 'atomicReplaceAsarFromVerifiedBackup'],
-      'live-i18n.js': ['isAllowedPluginIframeUrl', 'sanitizeTargetUrl', 'resolveRuntimeChineseConfig'],
-      'meter-main.js': ['ensureProxyEnvironment', 'ensureMeterInjected', 'installContextMeter'],
-      'meter-core.js': ['parseSemver', 'getNextReleaseVersion', 'compareVersions', 'parseQuotaFraction', 'getModelPoolKey', 'getSharedQuotaGroupKey'],
-      'meter-collector.js': ['getInstalledMeterVersion', 'getTokenHistoryResponse', 'getQuotaLedger'],
-      'meter-storage.js': ['safeWriteJsonSync', 'manageProjectMemory', 'personalInstructions'],
-      'meter-proxy.js': ['redactProxyUrl', 'normalizeProxyUrl', 'formatChromiumBypassList'],
-      'cloudcode-proxy.js': ['classifyCloudCodeUpstreamError', 'isValidUpstreamCloudCodeUrl', 'parseContextOverrideSpec'],
-      'custom-generation.js': ['generate', 'payload', 'usageOf', 'events'],
-      'model-pricing.js': ['validate', 'quote', 'index', 'lookupBuiltInRate'],
-      'provider-catalog.js': ['detect', 'derive', 'formatExternalModelDisplayLabel'],
-      'custom-models.js': ['createModels', 'readConfig', 'resolveCustomModelsConfigPath', 'panelConfig'],
-      'model-icons.js': ['stripThinkingEffortSuffix', 'resolveModelBrand', 'getBrandSvgMarkup'],
-      'role-picker.js': ['installRolePicker'],
-      'swarm-native-bridge.js': ['sanitizeConversationId', 'resolveSwarmAppDataDirs', 'inspectConversationSwarmDiskState'],
-      'meter-cli-launcher.js': ['sanitizeCliModelName', 'resolveCliExecutable'],
-      'meter-cli-monitor.js': ['queryCliUsage', 'scanCliSessions', 'maskSessionId'],
-      'meter-cli-adapter.js': ['readFileTailChunkSync', 'resolveAgyLaunchChain'],
-      'meter-cli-companion.js': ['isPidAlive', 'parseCompanionArgs'],
-      'meter-cli-ui.js': ['getCliUiLockFilePath', 'readRunningUiServer'],
-      'meter-context-unlock.js': ['validateContextLimit', 'detectTargetBinary'],
-      'meter-enhance.js': ['normalizePromptTier', 'normalizeChineseTitleMode'],
-      'meter-rehydrate.js': ['sanitizeRehydrateRendererOptions', 'resolveGeminiConfigDir'],
-      'native-bin.js': ['getNativePlatformKey', 'getNativeExeName', 'resolvePackagedNativeBinary'],
-      'meter-autoguard.js': ['normalizeAutoGuardMode', 'sanitizeAutoGuardRendererOptions'],
-      'meter-accounts.js': ['deriveVerifiedAccountModels', 'sanitizeAccountCapabilities', 'detectAccountSuspendedSignal', 'createAccountsManager', 'fetchAccountQuotaViaCloudCode'],
-      'meter-webhook.js': ['maskEmailStrict', 'validateWebhookTargetUrl', 'isBlockedTargetIpAddress'],
-      'meter-mcp.js': ['safeMaskEmail', 'deepStripSensitiveFields', 'validateMcpPayloadBounds'],
-      'meter-task-quota.js': ['buildQuotaCalibrationKey', 'getEffectiveTokensPerPp'],
-      'meter-quota-ledger.js': ['claimBoundary', 'exportQuotaLedgerJson', 'isSubagentCall'],
-      'meter-next-prompt.js': ['computeNextPromptContextHash', 'buildNextPromptCacheKey'],
-      'meter-quota-autostart.js': ['isQuotaAutoStartProbeConversation', 'summarizeQuotaAutoStartStatus'],
-      'meter-step-translator.js': ['redactSensitiveSecrets', 'maskTechnicalTokens', 'unmaskTechnicalTokens'],
-      'meter-redaction.js': ['createRedactionStats', 'redactText', 'redactTranscriptValue'],
-      'meter-session-export.js': ['isValidConversationId', 'normalizeExportFormat', 'normalizeExportAccentColor'],
-      'meter-file-reveal.js': ['parseLocalFileTarget', 'inspectRevealTarget'],
-      'meter-workspace-fs.js': ['handleWorkspaceFsAction', 'readWorkspaceFile', 'writeWorkspaceFile', 'createHtmlPreviewTicket', 'releaseHtmlPreviewTicket'],
-      'meter-media-preview.js': ['readLocalMediaSlice', 'listSiblingMedia', 'releaseMediaTicket'],
-      'meter-config-sync.js': ['resolveConfigPaths', 'readJsonFileSafe', 'maskSecretToken'],
-      'meter-github-http.js': ['isLoopbackHostName', 'readRespHeaderCaseInsensitive', 'parseGithubRateLimitHeaders'],
-      'meter-star-badge.js': ['formatBadgeNumber', 'normalizeGithubUsernameInput', 'isValidGithubUsername'],
-      'meter-community-submit.js': ['clearCommunitySubmitCapabilityCache', 'clearCommunityLoungeFeedCache', 'invalidateLoungeCachesAfterWrite'],
-      'meter-metrics-spec.js': ['normalizeLang', 'toFiniteNonNeg', 'toPositive'],
-      'meter-session-batch.js': ['isTestOrSandboxMode', 'assertSafeBatchDirectory', 'resolveBatchStateDir'],
-      'meter-session-storage-stats.js': ['isValidConversationId', 'isValidTxId', 'normalizeReclaimPolicy'],
-      'meter-session-bookmarks.js': ['readSessionBookmarksStoreSync', 'writeSessionBookmarksStoreSync', 'dispatchSessionBookmarksAction', 'sanitizeBookmarksResponseForClient'],
-      'meter-sidebar-decorations.js': ['readSidebarDecorationsStoreSync', 'writeSidebarDecorationsStoreSync', 'dispatchSidebarDecorationsAction', 'sanitizeDecorationsResponseForClient', 'deriveDecorationScopeKey', 'sanitizeDecorationSpec'],
-      'meter-session-search-index.js': ['normalizeTag', 'normalizeTagList', 'normalizeCascadeId'],
-      'meter-ledger-export.js': ['normalizeLedgerExportFormat', 'normalizeStatusFilter', 'normalizeSourceFilter'],
-      'macos-binary-utils.js': ['isMachO64Buffer', 'parseMachO64'],
-      'wsl-bridge-utils.js': ['detectWslRuntime', 'windowsPathToWslPath', 'wslPathToWindowsUncPath'],
-      'local-api.js': ['connect', 'connectOrigin', 'createReadHotPathCache']
-    };
-
+    assert.deepEqual([...nodeModules].sort(), Object.keys(publicApiContract).sort());
     for (const modName of nodeModules) {
       const mod = require(path.join(LIB_DIR, modName));
       assert.ok(mod && (typeof mod === 'object' || typeof mod === 'function'), `lib/${modName} 导出无效`);
@@ -820,7 +827,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
     assert.ok(pySrc.includes('def ') && pySrc.includes('__main__'), 'lib/attachment_scan.py 缺少标准 Python 入口');
   });
 
-  test('5.3 独立隔离沙盒进程批量 require 全部 59 个 Node 核心模块：纯库零落盘且主入口仅写隔离路径', () => {
+  test('5.3 独立隔离沙盒进程批量 require 全部 Node 核心模块：纯库零落盘且主入口仅写隔离路径', () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-w7c-sideeffect-'));
     try {
       const fakeLocalAppData = path.join(tmpRoot, 'localappdata');
@@ -834,7 +841,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
 
       const allNodeModules = installAdditions.filter((f) => f.endsWith('.js') && f !== 'meter-renderer.js');
       const pureLibModules = allNodeModules.filter((f) => f !== 'meter-main.js');
-      assert.equal(pureLibModules.length, 59, '除主进程入口 meter-main.js 外应有 59 个纯库模块');
+      assert.equal(pureLibModules.length, Object.keys(publicApiContract).length - 1);
 
       const probeScript = [
         'const path = require("path");',
@@ -865,7 +872,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
 
       const parsedPure = JSON.parse(rawOutPure.trim());
       assert.equal(parsedPure.ok, true);
-      assert.equal(parsedPure.loaded, 59);
+      assert.equal(parsedPure.loaded, pureLibModules.length);
 
       for (const [label, dir] of [
         ['LOCALAPPDATA', fakeLocalAppData],
@@ -875,7 +882,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         ['CWD', fakeCwd]
       ]) {
         const entries = fs.readdirSync(dir);
-        assert.deepEqual(entries, [], `59 个纯库模块加载阶段不应向 ${label} 写入任何文件: ${entries.join(', ')}`);
+        assert.deepEqual(entries, [], `纯库模块加载阶段不应向 ${label} 写入任何文件: ${entries.join(', ')}`);
       }
 
       const rawOutMain = execFileSync(process.execPath, ['-e', probeScript], {
