@@ -774,13 +774,46 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and scop
       'Reinstall must not back up managed acm-statusline.sh as a user custom command'
     );
 
-    // Put back user backup and restore: only the adapter-owned tracked launcher should be removed
+    // Put back user backup and verify failed settings restore leaves managed launcher & tracking intact
     fs.writeFileSync(
       originalStatusLineFile,
       JSON.stringify(userOriginalStatusLine, null, 2),
       'utf8'
     );
 
+    const failedRestoreRes = restoreCliAdapter({
+      platform: 'darwin',
+      proxyScript,
+      settingsPath,
+      stateDir: spacedStateDir,
+      _onBeforeSettingsWriteCheck: () => {
+        throw new Error('simulated settings write failure');
+      }
+    });
+    assert.equal(failedRestoreRes.ok, true);
+    assert.equal(failedRestoreRes.statusLineRestored, false);
+    assert.equal(
+      JSON.parse(fs.readFileSync(settingsPath, 'utf8')).statusLine.command,
+      expectedLauncherPosix,
+      'settings.json must still point at the managed launcher when restore write fails'
+    );
+    assert.equal(
+      fs.existsSync(expectedLauncher),
+      true,
+      'Managed launcher script must remain intact when settings.json restore fails'
+    );
+    assert.equal(
+      fs.existsSync(managedLauncherMetaFile),
+      true,
+      '.managed_statusline_launcher.json must remain intact when settings.json restore fails'
+    );
+    assert.equal(
+      fs.existsSync(originalStatusLineFile),
+      true,
+      '.original_statusline.json must remain intact when settings.json restore fails'
+    );
+
+    // Retry restore without write failure: settings restore succeeds and cleans up only the owned launcher
     const restoreRes = restoreCliAdapter({
       platform: 'darwin',
       proxyScript,
