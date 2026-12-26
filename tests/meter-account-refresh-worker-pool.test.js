@@ -1093,6 +1093,164 @@ test('evaluateAutoSwitch cancels queued candidate refreshes immediately when swi
   }
 });
 
+test('evaluateAutoSwitch stops dispatching queued candidate refreshes when autoSwitch is disabled via loadStore/saveStore while first batch is pending', async () => {
+  const nowMs = Date.now();
+  const gatesByEmail = new Map();
+  const startedEmails = [];
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      startedEmails.push(email);
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      await gatesByEmail.get(email).promise;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return makeQuotaSummaryResponse(nowMs, 0.85);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 8,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const evalPromise = fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    await waitForCondition(() => startedEmails.length === 4, 'initial 4 candidates in flight');
+
+    // Disable persisted autoSwitch.enabled while the first 4 requests are held.
+    const persisted = fixture.mgr.loadStore();
+    persisted.autoSwitch.enabled = false;
+    fixture.mgr.saveStore(persisted);
+
+    // Release the 4 in-flight requests; remaining 4 queued candidates must not start.
+    for (const email of [...startedEmails]) {
+      gatesByEmail.get(email).resolve();
+    }
+
+    const evalRes = await evalPromise;
+    assert.equal(evalRes.ok, true);
+    assert.equal(evalRes.action, 'noop');
+    assert.equal(evalRes.state, 'disabled');
+    assert.equal(evalRes.reason, 'auto_switch_disabled');
+    assert.equal(
+      startedEmails.length,
+      4,
+      'remaining 4 queued candidate refreshes must not start after autoSwitch.enabled is disabled'
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('evaluateAutoSwitch stops dispatching queued candidate refreshes on external persisted activeAccountEmail change while first batch is pending', async () => {
+  const nowMs = Date.now();
+  const gatesByEmail = new Map();
+  const startedEmails = [];
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      startedEmails.push(email);
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      await gatesByEmail.get(email).promise;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return makeQuotaSummaryResponse(nowMs, 0.85);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 8,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const evalPromise = fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    await waitForCondition(() => startedEmails.length === 4, 'initial 4 candidates in flight');
+    const epochBefore = fixture.mgr.getSwitchCommitEpoch();
+
+    // Simulate an external account change persisted directly to store without bumping switchCommitEpoch.
+    const persisted = fixture.mgr.loadStore();
+    persisted.activeAccountEmail = 'cand07@example.com';
+    fixture.mgr.saveStore(persisted);
+    assert.equal(
+      fixture.mgr.getSwitchCommitEpoch(),
+      epochBefore,
+      'external persisted account change must not advance switchCommitEpoch'
+    );
+
+    // Release the 4 in-flight requests; remaining 4 queued candidates must not start.
+    for (const email of [...startedEmails]) {
+      gatesByEmail.get(email).resolve();
+    }
+
+    const evalRes = await evalPromise;
+    assert.equal(evalRes.ok, true);
+    assert.equal(evalRes.action, 'aborted_active_changed');
+    assert.equal(evalRes.reason, 'active_account_changed_during_eval');
+    assert.equal(evalRes.activeAccountEmail, 'cand07@example.com');
+    assert.equal(
+      startedEmails.length,
+      4,
+      'remaining 4 queued candidate refreshes must not start after an external activeAccountEmail change'
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
 test('evaluateAutoSwitch isolates single-candidate refresh errors without aborting failover', async () => {
   const nowMs = Date.now();
   const attemptedEmails = new Set();
