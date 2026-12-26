@@ -507,7 +507,8 @@ const TEST_FILES = [
   'tests/meter-otlp-exporter.test.js',
   'tests/runtime-utils.test.js',
   'tests/check-dead-functions.test.js',
-  'tests/meter-reconciler-boundary-guards.test.js'
+  'tests/meter-reconciler-boundary-guards.test.js',
+  'tests/meter-request-replay.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
