@@ -21447,6 +21447,7 @@
     'acv-quick-submit-modal',
     'ag-turn-footer-hover-card',
     'ag-autoguard-fallback-menu',
+    'ag-autoguard-composer-toast',
     'ag-account-switch-overlay-host',
     'ag-compact-full-overlay-bar',
     'ag-cm-autoswitch-toast',
@@ -44109,14 +44110,25 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   let isAutoGuardBusy = false;
   let autoGuardStatusReqSeq = 0;
   let agAutoGuardProgrammaticPresetSwitch = false;
-  let agAutoGuardSwitchTimer = null;
   let agAutoGuardSyncScheduled = false;
   let agAutoGuardNativeClickBound = false;
+  let agAutoGuardToastTimer = null;
 
   const AG_AUTOGUARD_STYLE_ID = 'ag-autoguard-host-styles';
   const AG_AUTOGUARD_OPTION_TESTID = 'permissions-preset-option-ag_auto_guard';
   const AG_AUTOGUARD_FALLBACK_TESTID = 'ag-autoguard-fallback-trigger';
   const AG_AUTOGUARD_FALLBACK_MENU_ID = 'ag-autoguard-fallback-menu';
+  const AG_AUTOGUARD_TOAST_ID = 'ag-autoguard-composer-toast';
+  const AG_AUTOGUARD_TOAST_TESTID = 'ag-autoguard-composer-toast';
+  const AG_AUTOGUARD_TOAST_ERROR_DURATION_MS = 4500;
+
+  function normalizeAutoGuardModeKey(mode) {
+    return (mode === 'strict_auto' || mode === 'guard_only' || mode === 'smart') ? mode : 'smart';
+  }
+
+  function formatAutoGuardModeLabel(mode) {
+    return t(`autoguard.mode.${normalizeAutoGuardModeKey(mode)}`);
+  }
 
   function ensureAutoGuardHostStyles() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -44132,32 +44144,176 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       '[data-testid="permissions-project-options"][data-ag-autoguard-ordered="1"] > [data-testid="permissions-preset-option-request_review"] { order: 10; }',
       '[data-testid="permissions-project-options"][data-ag-autoguard-ordered="1"] > [data-testid="permissions-preset-option-auto"] { order: 15; }',
       `[data-testid="permissions-project-options"][data-ag-autoguard-ordered="1"] > [data-testid="${AG_AUTOGUARD_OPTION_TESTID}"] { order: 20; }`,
+      `[data-testid="${AG_AUTOGUARD_OPTION_TESTID}"][data-ag-busy="1"] { opacity: 0.65; cursor: wait; pointer-events: none; }`,
       '[data-testid="permissions-project-options"][data-ag-autoguard-ordered="1"] > [data-testid="permissions-preset-option-turbo"] { order: 30; }',
       '[data-testid="permissions-project-options"][data-ag-autoguard-ordered="1"] > [data-testid="permissions-preset-option-turbo"] > :nth-child(3) { visibility: visible; }',
       '[data-testid="permissions-project-options"][data-ag-autoguard-active="1"] > [data-testid="permissions-preset-option-turbo"] > :nth-child(3) { visibility: hidden !important; }',
+      'button[data-testid="permissions-selector-trigger"][data-ag-busy="1"] { opacity: 0.72; cursor: wait; }',
       'button[data-testid="permissions-selector-trigger"][data-ag-auto-guard="active"] > :first-child { display: none !important; }',
       `button[data-testid="permissions-selector-trigger"][data-ag-auto-guard="active"]::before { content: ""; order: 0; display: inline-block; width: 16px; height: 16px; flex-shrink: 0; background-color: currentColor; -webkit-mask-image: ${shieldMaskUrl}; mask-image: ${shieldMaskUrl}; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }`,
       'button[data-testid="permissions-selector-trigger"][data-ag-auto-guard="active"] > span:not(.google-symbols):not([data-icon]) { display: none !important; }',
       'button[data-testid="permissions-selector-trigger"][data-ag-auto-guard="active"]::after { content: attr(data-ag-auto-label); order: 1; font: inherit; color: inherit; letter-spacing: inherit; line-height: inherit; }',
       'button[data-testid="permissions-selector-trigger"][data-ag-auto-guard="active"] > :last-child { order: 2; }',
       '@container input-footer (max-width: 400px) { button[data-testid="permissions-selector-trigger"][data-ag-auto-guard="active"]::after { display: none !important; } }',
-      'button[data-ag-autoguard-fallback="1"] { order: -1; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px; border-radius: 9999px; border: none; background: transparent; cursor: pointer; font-family: inherit; font-size: 0.875rem; font-weight: inherit; line-height: 1.25rem; white-space: nowrap; flex-shrink: 0; color: var(--secondary-foreground, inherit); opacity: 0.78; transition: background-color .15s ease, color .15s ease, opacity .15s ease; }',
-      'button[data-ag-autoguard-fallback="1"]:hover { background: var(--secondary, rgba(148,163,184,0.14)); opacity: 1; }',
-      'button[data-ag-autoguard-fallback="1"][data-ag-theme="light"] { color: #3f3f46; }',
-      'button[data-ag-autoguard-fallback="1"][data-ag-theme="light"]:hover { background: rgba(15,23,42,0.08); color: #18181b; }',
-      'button[data-ag-autoguard-fallback="1"][data-ag-theme="light"][data-ag-auto-guard="active"] { color: #18181b; opacity: 1; }',
-      'button[data-ag-autoguard-fallback="1"][data-ag-theme="dark"] { color: #d4d4d8; }',
-      'button[data-ag-autoguard-fallback="1"][data-ag-theme="dark"]:hover { background: rgba(255,255,255,0.1); color: #fafafa; }',
-      'button[data-ag-autoguard-fallback="1"][data-ag-auto-guard="active"] { color: var(--secondary-foreground, var(--foreground, #fafafa)); opacity: 1; }',
-      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} { position: fixed; z-index: 2147483640; min-width: 224px; padding: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: #1e1e22; color: #f4f4f5; box-shadow: 0 12px 32px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 2px; font-family: inherit; }`,
-      `#${AG_AUTOGUARD_FALLBACK_MENU_ID}[data-ag-theme="light"] { border-color: rgba(15,23,42,0.12); background: #ffffff; color: #18181b; box-shadow: 0 12px 32px rgba(15,23,42,0.14), 0 2px 6px rgba(15,23,42,0.06); }`,
+      'button[data-ag-autoguard-fallback="1"] { order: -1; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px; border-radius: 9999px; border: none; background: transparent; cursor: pointer; font-family: inherit; font-size: 0.875rem; font-weight: inherit; line-height: 1.25rem; white-space: nowrap; flex-shrink: 0; color: #e4e4e7; opacity: 1; transition: background-color .15s ease, color .15s ease, opacity .15s ease; }',
+      'button[data-ag-autoguard-fallback="1"][data-ag-host-tone="light"] { color: #27272a; }',
+      'button[data-ag-autoguard-fallback="1"][data-ag-host-tone="dark"] { color: #e4e4e7; }',
+      'button[data-ag-autoguard-fallback="1"]:hover { background: color-mix(in srgb, currentColor 10%, transparent); opacity: 1; }',
+      'button[data-ag-autoguard-fallback="1"][data-ag-busy="1"] { opacity: 0.55; cursor: wait; pointer-events: none; }',
+      'button[data-ag-autoguard-fallback="1"][data-ag-auto-guard="active"] { color: #ffffff; opacity: 1; }',
+      'button[data-ag-autoguard-fallback="1"][data-ag-host-tone="light"][data-ag-auto-guard="active"] { color: #09090b; }',
+      'button[data-ag-autoguard-fallback="1"][data-ag-host-tone="dark"][data-ag-auto-guard="active"] { color: #ffffff; }',
+      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} { position: fixed; z-index: 2147483640; min-width: 224px; padding: 6px; border-radius: 10px; border: 1px solid var(--ag-host-control-border, var(--ag-host-border)); background: var(--ag-panel-popover-bg, var(--ag-host-surface-elevated, Canvas)); color: var(--ag-panel-popover-fg, var(--ag-host-fg, CanvasText)); box-shadow: 0 8px 24px color-mix(in srgb, var(--ag-host-fg, CanvasText) 16%, transparent); display: flex; flex-direction: column; gap: 2px; font-family: inherit; }`,
       `#${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border: none; background: transparent; color: inherit; padding: 7px 10px; border-radius: 7px; cursor: pointer; text-align: left; font-family: inherit; font-size: 0.875rem; line-height: 1.25rem; }`,
-      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item:hover { background: rgba(255,255,255,0.09); color: #ffffff; }`,
-      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item[data-selected="true"] { font-weight: 400; background: rgba(255,255,255,0.13); color: #ffffff; }`,
-      `#${AG_AUTOGUARD_FALLBACK_MENU_ID}[data-ag-theme="light"] .ag-ag-fb-item:hover { background: rgba(15,23,42,0.06); color: #09090b; }`,
-      `#${AG_AUTOGUARD_FALLBACK_MENU_ID}[data-ag-theme="light"] .ag-ag-fb-item[data-selected="true"] { font-weight: 400; background: rgba(15,23,42,0.09); color: #09090b; }`
+      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item[disabled] { opacity: 0.55; cursor: wait; pointer-events: none; }`,
+      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item:hover { background: color-mix(in srgb, currentColor 10%, transparent); }`,
+      `#${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item[data-selected="true"] { background: color-mix(in srgb, currentColor 14%, transparent); outline: 1px solid var(--ag-host-control-border); }`,
+      `#${AG_AUTOGUARD_TOAST_ID} { position: fixed; z-index: 2147483641; display: flex; align-items: center; gap: 10px; max-width: min(480px, calc(100vw - 32px)); padding: 9px 12px; border-radius: 12px; border: 1px solid var(--ag-host-control-border, var(--ag-host-border)); background: var(--ag-panel-popover-bg, var(--ag-host-surface-elevated, Canvas)); color: var(--ag-panel-popover-fg, var(--ag-host-fg, CanvasText)); box-shadow: 0 8px 24px color-mix(in srgb, var(--ag-host-fg, CanvasText) 16%, transparent); font-family: inherit; font-size: 12.5px; line-height: 1.4; cursor: pointer; pointer-events: auto; box-sizing: border-box; }`,
+      `#${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: inherit; }`,
+      `#${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-msg { margin: 0; flex: 1 1 auto; min-width: 0; word-break: break-word; }`,
+      `#${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-close { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; transition: background-color .15s ease, color .15s ease; }`,
+      `#${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-close:hover { background: color-mix(in srgb, currentColor 10%, transparent); }`,
+      `button[data-ag-autoguard-fallback="1"]:focus-visible, #${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-close:focus-visible, #${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item:focus-visible { outline: 2px solid var(--ag-host-accent-border, currentColor); outline-offset: 2px; }`,
+      `html[data-ag-lite-mode="true"] button[data-ag-autoguard-fallback="1"], body[data-ag-lite-mode="true"] button[data-ag-autoguard-fallback="1"], html[data-ag-lite-mode="true"] #${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-close, body[data-ag-lite-mode="true"] #${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-close, html[data-ag-lite-mode="true"] #${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item, body[data-ag-lite-mode="true"] #${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item { transition: none !important; animation: none !important; box-shadow: none !important; }`,
+      `html[data-ag-lite-mode="true"] #${AG_AUTOGUARD_TOAST_ID}, body[data-ag-lite-mode="true"] #${AG_AUTOGUARD_TOAST_ID}, html[data-ag-lite-mode="true"] #${AG_AUTOGUARD_FALLBACK_MENU_ID}, body[data-ag-lite-mode="true"] #${AG_AUTOGUARD_FALLBACK_MENU_ID} { transition: none !important; animation: none !important; box-shadow: none !important; backdrop-filter: none !important; will-change: auto !important; }`,
+      `@media (prefers-reduced-motion: reduce) { button[data-ag-autoguard-fallback="1"], #${AG_AUTOGUARD_TOAST_ID}, #${AG_AUTOGUARD_TOAST_ID} .ag-ag-toast-close, #${AG_AUTOGUARD_FALLBACK_MENU_ID}, #${AG_AUTOGUARD_FALLBACK_MENU_ID} .ag-ag-fb-item { transition: none !important; animation: none !important; box-shadow: none !important; } }`
     ].join('\n');
     document.head.appendChild(style);
+  }
+
+  function createSvgShieldAlertNode(size = 16) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const hasNs = typeof document.createElementNS === 'function';
+    if (!hasNs) {
+      const fb = document.createElement('span');
+      fb.className = 'shrink-0';
+      fb.setAttribute('data-ag-svg-fallback', 'shield-alert');
+      fb.textContent = '!';
+      return fb;
+    }
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.9');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'shrink-0');
+    const shieldPath = document.createElementNS(svgNS, 'path');
+    shieldPath.setAttribute('d', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
+    const linePath = document.createElementNS(svgNS, 'path');
+    linePath.setAttribute('d', 'M12 8v4');
+    const dotPath = document.createElementNS(svgNS, 'path');
+    dotPath.setAttribute('d', 'M12 16h.01');
+    svg.appendChild(shieldPath);
+    svg.appendChild(linePath);
+    svg.appendChild(dotPath);
+    return svg;
+  }
+
+  function dismissAutoGuardComposerToast() {
+    if (agAutoGuardToastTimer) {
+      clearTimeout(agAutoGuardToastTimer);
+      agAutoGuardToastTimer = null;
+    }
+    if (typeof document === 'undefined') return;
+    try { document.getElementById(AG_AUTOGUARD_TOAST_ID)?.remove?.(); } catch {}
+  }
+
+  function resolveAutoGuardToastAnchorRect() {
+    if (typeof document === 'undefined') return null;
+    const footer = document.querySelector?.('.agy-composer-footer');
+    const anchor = footer?.closest?.('.surface-composer') || footer || document.querySelector?.('button[data-testid="permissions-selector-trigger"]');
+    if (!anchor || typeof anchor.getBoundingClientRect !== 'function') return null;
+    const rect = anchor.getBoundingClientRect();
+    if (!rect || !Number.isFinite(rect.top) || !Number.isFinite(rect.right)) return null;
+    if ((rect.width || 0) <= 0 && (rect.height || 0) <= 0) return null;
+    return rect;
+  }
+
+  function showAutoGuardComposerToast(message, opts = {}) {
+    const text = String(message || '').trim();
+    if (!text || state.disposed || typeof document === 'undefined' || !document.body) return null;
+    ensureAutoGuardHostStyles();
+    if (agAutoGuardToastTimer) {
+      clearTimeout(agAutoGuardToastTimer);
+      agAutoGuardToastTimer = null;
+    }
+
+    const theme = resolveAutoGuardEffectiveTheme();
+    const tone = opts.tone || 'error';
+    const durationMs = Number.isFinite(opts.durationMs) ? opts.durationMs : AG_AUTOGUARD_TOAST_ERROR_DURATION_MS;
+
+    let toast = document.getElementById(AG_AUTOGUARD_TOAST_ID);
+    if (!toast) {
+      toast = document.createElement('div');
+      if (typeof markPluginOwnedNode === 'function') markPluginOwnedNode(toast);
+      toast.id = AG_AUTOGUARD_TOAST_ID;
+      toast.setAttribute('data-ag-ws-owned', 'true');
+      toast.setAttribute('data-ag-meter-ui', 'true');
+      toast.setAttribute('data-testid', AG_AUTOGUARD_TOAST_TESTID);
+      toast.setAttribute('role', 'alert');
+      toast.setAttribute('aria-live', 'assertive');
+
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'ag-ag-toast-icon';
+      iconWrap.appendChild(createSvgShieldAlertNode(17));
+
+      const msgEl = document.createElement('span');
+      msgEl.className = 'ag-ag-toast-msg';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'ag-ag-toast-close';
+      closeBtn.setAttribute('data-testid', 'ag-autoguard-composer-toast-close');
+      closeBtn.setAttribute('aria-label', t('common.close'));
+      closeBtn.textContent = '×';
+      closeBtn.addEventListener('click', (ev) => {
+        ev.preventDefault?.();
+        ev.stopPropagation?.();
+        dismissAutoGuardComposerToast();
+      });
+
+      toast.addEventListener('click', () => {
+        dismissAutoGuardComposerToast();
+      });
+
+      toast.appendChild(iconWrap);
+      toast.appendChild(msgEl);
+      toast.appendChild(closeBtn);
+      document.body.appendChild(toast);
+    }
+
+    setAttrIfChanged(toast, 'data-ag-theme', theme);
+    setAttrIfChanged(toast, 'data-ag-tone', tone);
+    const msgNode = toast.querySelector?.('.ag-ag-toast-msg');
+    setTextIfChanged(msgNode, text);
+    const closeNode = toast.querySelector?.('.ag-ag-toast-close');
+    if (closeNode) {
+      setAttrIfChanged(closeNode, 'aria-label', t('common.close'));
+      setAttrIfChanged(closeNode, 'title', t('common.close'));
+    }
+
+    const rect = resolveAutoGuardToastAnchorRect();
+    const vh = typeof window !== 'undefined' ? (window.innerHeight || 800) : 800;
+    const vw = typeof window !== 'undefined' ? (window.innerWidth || 1200) : 1200;
+    if (rect) {
+      toast.style.bottom = `${Math.max(16, Math.round(vh - rect.top + 10))}px`;
+      toast.style.right = `${Math.max(16, Math.round(vw - rect.right))}px`;
+    } else {
+      toast.style.bottom = '76px';
+      toast.style.right = '20px';
+    }
+
+    if (durationMs > 0) {
+      agAutoGuardToastTimer = setTimeout(() => {
+        dismissAutoGuardComposerToast();
+      }, durationMs);
+    }
+    return toast;
   }
 
   function isElementCurrentlySelectedPreset(optEl) {
@@ -44264,18 +44420,47 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return wrap;
   }
 
+  function isAutoGuardStatusVerifiedEnabled(status) {
+    if (!status || typeof status !== 'object') return false;
+    if (status.status !== undefined && status.status !== null && status.status !== 'enabled') {
+      return false;
+    }
+    if (status.enabled !== undefined && status.enabled !== null && status.enabled !== true) {
+      return false;
+    }
+    return status.status === 'enabled' || status.enabled === true;
+  }
+
   async function runAutoGuardPresetEnable(modeOverride = null) {
     const mode = modeOverride || currentAutoGuardStatus?.mode || 'smart';
     isAutoGuardBusy = true;
+    syncComposerAutoGuardPicker();
     if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
     try {
       const res = await invokeAutoGuardApi('apply', { mode });
-      if (res && res.ok && res.status) {
-        currentAutoGuardStatus = res.status;
-      } else {
+      if (!res || !res.ok) {
         await refreshAutoGuardStatus();
+        return res || { ok: false, error: t('msg.saveFail') };
       }
-      return res;
+      let finalStatus = res.status && typeof res.status === 'object' ? res.status : null;
+      if (finalStatus) {
+        currentAutoGuardStatus = finalStatus;
+      } else {
+        const refreshed = await refreshAutoGuardStatus({ returnFreshOnly: true });
+        finalStatus = refreshed && typeof refreshed === 'object' ? refreshed : null;
+      }
+      if (!isAutoGuardStatusVerifiedEnabled(finalStatus)) {
+        return {
+          ...res,
+          ok: false,
+          status: finalStatus,
+          error: finalStatus?.error || res.error || t('msg.saveFail')
+        };
+      }
+      return { ...res, ok: true, status: finalStatus };
+    } catch (err) {
+      await refreshAutoGuardStatus();
+      return { ok: false, error: err?.message || t('msg.saveFail') };
     } finally {
       isAutoGuardBusy = false;
       syncComposerAutoGuardPicker();
@@ -44285,6 +44470,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   async function runAutoGuardPresetDisable() {
     isAutoGuardBusy = true;
+    syncComposerAutoGuardPicker();
     if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
     try {
       const res = await invokeAutoGuardApi('disable', {});
@@ -44294,6 +44480,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         await refreshAutoGuardStatus();
       }
       return res;
+    } catch (err) {
+      await refreshAutoGuardStatus();
+      return { ok: false, error: err?.message || t('msg.saveFail') };
     } finally {
       isAutoGuardBusy = false;
       syncComposerAutoGuardPicker();
@@ -44303,6 +44492,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   async function runAutoGuardPresetRemove() {
     isAutoGuardBusy = true;
+    syncComposerAutoGuardPicker();
     if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
     try {
       const res = await invokeAutoGuardApi('restore', { force: true });
@@ -44312,6 +44502,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         await refreshAutoGuardStatus();
       }
       return res;
+    } catch (err) {
+      await refreshAutoGuardStatus();
+      return { ok: false, error: err?.message || t('msg.saveFail') };
     } finally {
       isAutoGuardBusy = false;
       syncComposerAutoGuardPicker();
@@ -44361,21 +44554,94 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return 'dark';
   }
 
+  function parseAutoGuardColorRgb(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === 'transparent' || s === 'none') return null;
+    const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      const h = hex[1];
+      if (h.length === 3) {
+        return {
+          r: parseInt(h[0] + h[0], 16),
+          g: parseInt(h[1] + h[1], 16),
+          b: parseInt(h[2] + h[2], 16)
+        };
+      }
+      return {
+        r: parseInt(h.slice(0, 2), 16),
+        g: parseInt(h.slice(2, 4), 16),
+        b: parseInt(h.slice(4, 6), 16)
+      };
+    }
+    const rgb = s.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*(\d*(?:\.\d+)?%?))?\s*\)$/i);
+    if (rgb) {
+      if (rgb[4] !== undefined) {
+        const alphaVal = rgb[4].endsWith('%') ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
+        if (Number.isFinite(alphaVal) && alphaVal <= 0.1) return null;
+      }
+      return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]) };
+    }
+    return null;
+  }
+
+  function resolveAutoGuardHostSurfaceTone() {
+    try {
+      if (typeof document !== 'undefined') {
+        const docEl = document.documentElement;
+        const bodyEl = document.body;
+        const candidates = [];
+        const inlineDocBg = docEl?.style?.getPropertyValue?.('--ag-host-bg');
+        if (inlineDocBg) candidates.push(inlineDocBg);
+        const inlineHostBg = host?.style?.getPropertyValue?.('--ag-host-bg');
+        if (inlineHostBg) candidates.push(inlineHostBg);
+        if (typeof getComputedStyle === 'function') {
+          if (docEl) {
+            const varBg = getComputedStyle(docEl)?.getPropertyValue?.('--ag-host-bg');
+            if (varBg) candidates.push(varBg);
+          }
+          const footerEl = document.querySelector?.('.agy-composer-footer');
+          const composerEl = footerEl?.closest?.('.surface-composer');
+          for (const surfaceEl of [footerEl, composerEl, bodyEl, docEl]) {
+            if (!surfaceEl) continue;
+            const bg = getComputedStyle(surfaceEl)?.backgroundColor;
+            if (bg) candidates.push(bg);
+          }
+        }
+        for (const rawColor of candidates) {
+          const rgb = parseAutoGuardColorRgb(rawColor);
+          if (!rgb) continue;
+          const toLinear = (v) => {
+            const c = Math.max(0, Math.min(255, v)) / 255;
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+          };
+          const relLum = 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+          return relLum > 0.179 ? 'light' : 'dark';
+        }
+      }
+    } catch { }
+    return resolveAutoGuardEffectiveTheme();
+  }
+
   function syncAutoGuardFallbackTheme() {
     if (typeof document === 'undefined') return;
     const theme = resolveAutoGuardEffectiveTheme();
+    const hostTone = resolveAutoGuardHostSurfaceTone();
     try {
       const menu = document.getElementById(AG_AUTOGUARD_FALLBACK_MENU_ID);
       if (menu) setAttrIfChanged(menu, 'data-ag-theme', theme);
+      const toast = document.getElementById(AG_AUTOGUARD_TOAST_ID);
+      if (toast) setAttrIfChanged(toast, 'data-ag-theme', theme);
       const pills = document.querySelectorAll?.('button[data-ag-autoguard-fallback="1"]') || [];
       for (const pill of pills) {
         setAttrIfChanged(pill, 'data-ag-theme', theme);
+        setAttrIfChanged(pill, 'data-ag-host-tone', hostTone);
       }
     } catch { }
   }
 
   function openAutoGuardFallbackMenu(anchorBtn) {
     if (typeof document === 'undefined' || !document.body) return;
+    if (isAutoGuardBusy) return;
     const existing = document.getElementById(AG_AUTOGUARD_FALLBACK_MENU_ID);
     if (existing) {
       closeAutoGuardFallbackMenu();
@@ -44383,6 +44649,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
 
     const menu = document.createElement('div');
+    if (typeof markPluginOwnedNode === 'function') markPluginOwnedNode(menu);
     menu.id = AG_AUTOGUARD_FALLBACK_MENU_ID;
     menu.setAttribute('data-ag-ws-owned', 'true');
     menu.setAttribute('role', 'menu');
@@ -44395,14 +44662,14 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       menu.style.left = `${Math.max(8, Math.min(rect.left, vw - 240))}px`;
     }
 
-    const isAutoGuardActive = Boolean(currentAutoGuardStatus?.status === 'enabled' || currentAutoGuardStatus?.enabled === true);
-    const activeMode = currentAutoGuardStatus?.mode || 'smart';
+    const isAutoGuardActive = isAutoGuardStatusVerifiedEnabled(currentAutoGuardStatus);
+    const activeMode = normalizeAutoGuardModeKey(currentAutoGuardStatus?.mode);
 
     const items = [
       { key: 'smart', label: `${t('autoguard.picker.triggerLabel')} · ${t('autoguard.mode.smart')}`, desc: t('autoguard.picker.desc.smart'), selected: isAutoGuardActive && activeMode === 'smart' },
       { key: 'strict_auto', label: `${t('autoguard.picker.triggerLabel')} · ${t('autoguard.mode.strict_auto')}`, desc: t('autoguard.picker.desc.strict_auto'), selected: isAutoGuardActive && activeMode === 'strict_auto' },
       { key: 'guard_only', label: `${t('autoguard.picker.triggerLabel')} · ${t('autoguard.mode.guard_only')}`, desc: t('autoguard.picker.desc.guard_only'), selected: isAutoGuardActive && activeMode === 'guard_only' },
-      { key: 'disable', label: `${t('autoguard.btn.disable')} ${t('autoguard.picker.triggerLabel')}`, desc: t('autoguard.result.disabled'), selected: !isAutoGuardActive }
+      { key: 'disable', label: `${t('autoguard.btn.disable')} ${t('autoguard.picker.triggerLabel')}`, desc: t('autoguard.picker.desc.disable'), selected: !isAutoGuardActive }
     ];
 
     for (const item of items) {
@@ -44422,18 +44689,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         btn.appendChild(createSvgCheckNode(15));
       }
 
-      btn.addEventListener('click', (ev) => {
+      btn.addEventListener('click', async (ev) => {
         ev.preventDefault?.();
         ev.stopPropagation?.();
+        if (isAutoGuardBusy) return;
         closeAutoGuardFallbackMenu();
-        if (item.key === 'disable') {
-          currentAutoGuardStatus = { ...(currentAutoGuardStatus || {}), status: 'disabled', enabled: false };
-          syncComposerAutoGuardPicker();
-          void runAutoGuardPresetDisable();
-        } else {
-          currentAutoGuardStatus = { ...(currentAutoGuardStatus || {}), status: 'enabled', enabled: true, mode: item.key };
-          syncComposerAutoGuardPicker();
-          void runAutoGuardPresetEnable(item.key);
+        const res = item.key === 'disable'
+          ? await runAutoGuardPresetDisable()
+          : await runAutoGuardPresetEnable(item.key);
+        if (state.disposed) return;
+        if (!res?.ok) {
+          showAutoGuardComposerToast(res?.error || t('msg.saveFail'), { tone: 'error' });
         }
       });
 
@@ -44445,9 +44711,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function buildFallbackAutoGuardPill(isActive, activeMode) {
     const btn = document.createElement('button');
+    if (typeof markPluginOwnedNode === 'function') markPluginOwnedNode(btn);
     btn.type = 'button';
+    btn.setAttribute('data-ag-ws-owned', 'true');
     btn.setAttribute('data-testid', AG_AUTOGUARD_FALLBACK_TESTID);
     btn.setAttribute('data-ag-autoguard-fallback', '1');
+    btn.setAttribute('data-ag-host-tone', resolveAutoGuardHostSurfaceTone());
     btn.setAttribute('aria-haspopup', 'menu');
     btn.appendChild(createSvgShieldNode(14));
 
@@ -44459,11 +44728,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     btn.appendChild(createSvgChevronDownNode(14));
 
     if (isActive) btn.setAttribute('data-ag-auto-guard', 'active');
-    btn.setAttribute('title', isActive ? `${t('autoguard.picker.title')} (${activeMode})` : t('autoguard.card.title'));
+    btn.setAttribute('title', isActive ? `${t('autoguard.picker.title')} (${formatAutoGuardModeLabel(activeMode)})` : t('autoguard.card.title'));
 
     btn.addEventListener('click', (ev) => {
       ev.preventDefault?.();
       ev.stopPropagation?.();
+      if (isAutoGuardBusy) return;
       openAutoGuardFallbackMenu(btn);
     });
     return btn;
@@ -44497,6 +44767,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function syncFallbackAutoGuardPills(isAutoGuardActive, activeMode, nativeAutoOpt) {
     const footers = Array.from(document.querySelectorAll?.('.agy-composer-footer') || []);
+    const modeLabel = formatAutoGuardModeLabel(activeMode);
     for (const footer of footers) {
       if (!footer || footer.closest?.('#ag-context-meter, [role="dialog"]')) continue;
       const hasNativeTrigger = Boolean(footer.querySelector?.('button[data-testid="permissions-selector-trigger"]'));
@@ -44513,14 +44784,30 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (!existingFb) {
         const fbPill = buildFallbackAutoGuardPill(isAutoGuardActive, activeMode);
         setAttrIfChanged(fbPill, 'data-ag-theme', resolveAutoGuardEffectiveTheme());
+        setAttrIfChanged(fbPill, 'data-ag-host-tone', resolveAutoGuardHostSurfaceTone());
+        if (isAutoGuardBusy) {
+          setAttrIfChanged(fbPill, 'aria-busy', 'true');
+          setAttrIfChanged(fbPill, 'data-ag-busy', '1');
+          fbPill.disabled = true;
+        }
         rightCluster.appendChild(fbPill);
       } else {
         setAttrIfChanged(existingFb, 'data-ag-theme', resolveAutoGuardEffectiveTheme());
+        setAttrIfChanged(existingFb, 'data-ag-host-tone', resolveAutoGuardHostSurfaceTone());
         if (isAutoGuardActive) setAttrIfChanged(existingFb, 'data-ag-auto-guard', 'active');
         else removeAttrIfPresent(existingFb, 'data-ag-auto-guard');
+        if (isAutoGuardBusy) {
+          setAttrIfChanged(existingFb, 'aria-busy', 'true');
+          setAttrIfChanged(existingFb, 'data-ag-busy', '1');
+          existingFb.disabled = true;
+        } else {
+          removeAttrIfPresent(existingFb, 'aria-busy');
+          removeAttrIfPresent(existingFb, 'data-ag-busy');
+          existingFb.disabled = false;
+        }
         const lbl = existingFb.querySelector?.('.ag-ag-fb-label');
         setTextIfChanged(lbl, t('autoguard.picker.triggerLabel'));
-        setAttrIfChanged(existingFb, 'title', isAutoGuardActive ? `${t('autoguard.picker.title')} (${activeMode})` : t('autoguard.card.title'));
+        setAttrIfChanged(existingFb, 'title', isAutoGuardActive ? `${t('autoguard.picker.title')} (${modeLabel})` : t('autoguard.card.title'));
       }
     }
   }
@@ -44529,8 +44816,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (state.disposed || typeof document === 'undefined') return;
     ensureAutoGuardHostStyles();
 
-    const isAutoGuardActive = Boolean(currentAutoGuardStatus?.status === 'enabled' || currentAutoGuardStatus?.enabled === true);
-    const activeMode = currentAutoGuardStatus?.mode || 'smart';
+    const isAutoGuardActive = isAutoGuardStatusVerifiedEnabled(currentAutoGuardStatus);
+    const activeMode = normalizeAutoGuardModeKey(currentAutoGuardStatus?.mode);
     const nativeAutoOpt = document.querySelector?.('[data-testid="permissions-preset-option-auto"]');
     const nativeAutoSelected = Boolean(nativeAutoOpt && isElementCurrentlySelectedPreset(nativeAutoOpt));
 
@@ -44542,6 +44829,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       } else {
         removeAttrIfPresent(trig, 'data-ag-auto-guard');
         removeAttrIfPresent(trig, 'data-ag-auto-label');
+      }
+      if (isAutoGuardBusy) {
+        setAttrIfChanged(trig, 'aria-busy', 'true');
+        setAttrIfChanged(trig, 'data-ag-busy', '1');
+      } else {
+        removeAttrIfPresent(trig, 'aria-busy');
+        removeAttrIfPresent(trig, 'data-ag-busy');
       }
     }
 
@@ -44570,7 +44864,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     let customBtn = existingOpt;
     if (!customBtn) {
       customBtn = document.createElement('button');
+      if (typeof markPluginOwnedNode === 'function') markPluginOwnedNode(customBtn);
       customBtn.type = 'button';
+      customBtn.setAttribute('data-ag-ws-owned', 'true');
       customBtn.setAttribute('role', 'menuitem');
       customBtn.setAttribute('data-testid', AG_AUTOGUARD_OPTION_TESTID);
       if (templateBtn && templateBtn.className) {
@@ -44598,33 +44894,80 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       customBtn.appendChild(iconWrap);
       customBtn.appendChild(textCol);
 
-      customBtn.addEventListener('click', (ev) => {
+      customBtn.addEventListener('click', async (ev) => {
         ev.preventDefault?.();
         ev.stopPropagation?.();
+        if (isAutoGuardBusy) return;
         const curOptionsBox = customBtn.closest?.('[data-testid="permissions-project-options"]');
         const curMenu = customBtn.closest?.('[data-testid="permissions-menu"]') || document.querySelector?.('[data-testid="permissions-menu"]');
         const siblingTurbo = curOptionsBox?.querySelector?.('[data-testid="permissions-preset-option-turbo"]');
         const turboAlreadySelected = Boolean(siblingTurbo && isElementCurrentlySelectedPreset(siblingTurbo));
+        const targetMode = normalizeAutoGuardModeKey(currentAutoGuardStatus?.mode);
 
-        currentAutoGuardStatus = {
-          ...(currentAutoGuardStatus || {}),
-          status: 'enabled',
-          enabled: true,
-          mode: currentAutoGuardStatus?.mode || 'smart'
-        };
-        syncComposerAutoGuardPicker();
-        void runAutoGuardPresetEnable(currentAutoGuardStatus.mode);
-
-        if (siblingTurbo && !turboAlreadySelected) {
-          agAutoGuardProgrammaticPresetSwitch = true;
-          try {
-            siblingTurbo.click();
-          } catch {} finally {
-            Promise.resolve().then(() => { agAutoGuardProgrammaticPresetSwitch = false; });
-          }
-        } else {
-          closePermissionsPopoverCleanly(curMenu);
+        const res = await runAutoGuardPresetEnable(targetMode);
+        if (state.disposed) return;
+        const verifiedStatus = res?.status && typeof res.status === 'object' ? res.status : null;
+        if (!res?.ok || !isAutoGuardStatusVerifiedEnabled(verifiedStatus)) {
+          showAutoGuardComposerToast(verifiedStatus?.error || res?.error || t('msg.saveFail'), { tone: 'error' });
+          return;
         }
+
+        const liveMenu = (curMenu && curMenu.isConnected)
+          ? curMenu
+          : document.querySelector?.('[data-testid="permissions-menu"]');
+        const liveOptionsBox = (curOptionsBox && curOptionsBox.isConnected)
+          ? curOptionsBox
+          : (liveMenu?.querySelector?.('[data-testid="permissions-project-options"]')
+            || document.querySelector?.('[data-testid="permissions-project-options"]'));
+        const liveTurbo = (siblingTurbo && siblingTurbo.isConnected)
+          ? siblingTurbo
+          : (liveOptionsBox?.querySelector?.('[data-testid="permissions-preset-option-turbo"]')
+            || document.querySelector?.('[data-testid="permissions-menu"] [data-testid="permissions-preset-option-turbo"]')
+            || document.querySelector?.('[data-testid="permissions-project-options"] [data-testid="permissions-preset-option-turbo"]'));
+        const liveTurboConnected = Boolean(liveTurbo && liveTurbo.isConnected !== false);
+
+        if (liveTurboConnected) {
+          const liveTurboSelected = isElementCurrentlySelectedPreset(liveTurbo);
+          if (!liveTurboSelected) {
+            let clickFailed = false;
+            agAutoGuardProgrammaticPresetSwitch = true;
+            try {
+              liveTurbo.click();
+            } catch {
+              clickFailed = true;
+            } finally {
+              Promise.resolve().then(() => { agAutoGuardProgrammaticPresetSwitch = false; });
+            }
+            if (clickFailed) {
+              await runAutoGuardPresetDisable();
+              if (state.disposed) return;
+              showAutoGuardComposerToast(`${t('msg.saveFail')} (${t('quota.retry')})`, { tone: 'error' });
+            }
+          } else {
+            closePermissionsPopoverCleanly(liveMenu);
+          }
+          return;
+        }
+
+        const liveTrigger = document.querySelector?.('button[data-testid="permissions-selector-trigger"]');
+        const triggerStillConnected = Boolean(liveTrigger && liveTrigger.isConnected !== false);
+        if (turboAlreadySelected && triggerStillConnected) {
+          closePermissionsPopoverCleanly(liveMenu);
+          return;
+        }
+
+        const rollbackRes = await runAutoGuardPresetDisable();
+        if (state.disposed) return;
+        if (!rollbackRes?.ok) {
+          currentAutoGuardStatus = {
+            ...(currentAutoGuardStatus && typeof currentAutoGuardStatus === 'object' ? currentAutoGuardStatus : {}),
+            status: 'disabled',
+            enabled: false
+          };
+          syncComposerAutoGuardPicker();
+          if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+        }
+        showAutoGuardComposerToast(`${t('msg.saveFail')} (${t('quota.retry')})`, { tone: 'error' });
       });
 
       optionsBox.appendChild(customBtn);
@@ -44635,6 +44978,15 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     setTextIfChanged(titleEl, t('autoguard.picker.title'));
     setTextIfChanged(descEl, t(`autoguard.picker.desc.${activeMode}`));
     setAttrIfChanged(customBtn, 'aria-checked', String(isAutoGuardActive));
+    if (isAutoGuardBusy) {
+      setAttrIfChanged(customBtn, 'aria-busy', 'true');
+      setAttrIfChanged(customBtn, 'data-ag-busy', '1');
+      customBtn.disabled = true;
+    } else {
+      removeAttrIfPresent(customBtn, 'aria-busy');
+      removeAttrIfPresent(customBtn, 'data-ag-busy');
+      customBtn.disabled = false;
+    }
 
     const existingCheck = customBtn.children && customBtn.children.length >= 3 ? customBtn.children[2] : null;
     if (isAutoGuardActive && !existingCheck) {
@@ -44671,10 +45023,15 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (!targetBtn) return;
     const tid = targetBtn.getAttribute?.('data-testid') || '';
     if (!tid || tid === AG_AUTOGUARD_OPTION_TESTID) return;
-    if (currentAutoGuardStatus?.status === 'enabled' || currentAutoGuardStatus?.enabled === true) {
-      currentAutoGuardStatus = { ...(currentAutoGuardStatus || {}), status: 'disabled', enabled: false };
-      syncComposerAutoGuardPicker();
-      void runAutoGuardPresetDisable();
+    if (isAutoGuardStatusVerifiedEnabled(currentAutoGuardStatus)) {
+      if (isAutoGuardBusy) return;
+      void (async () => {
+        const res = await runAutoGuardPresetDisable();
+        if (state.disposed) return;
+        if (!res?.ok) {
+          showAutoGuardComposerToast(res?.error || t('msg.saveFail'), { tone: 'error' });
+        }
+      })();
     }
   }
 
@@ -44696,12 +45053,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function disposeComposerAutoGuardIntegration() {
-    if (agAutoGuardSwitchTimer) {
-      clearTimeout(agAutoGuardSwitchTimer);
-      agAutoGuardSwitchTimer = null;
-    }
+    window.removeEventListener?.('ag-host-theme-palette-change', syncAutoGuardFallbackTheme);
     agAutoGuardProgrammaticPresetSwitch = false;
     closeAutoGuardFallbackMenu();
+    dismissAutoGuardComposerToast();
     if (agAutoGuardNativeClickBound && typeof document !== 'undefined') {
       try { document.removeEventListener('click', onDocumentNativePresetClick, true); } catch {}
       agAutoGuardNativeClickBound = false;
@@ -44719,6 +45074,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         for (const trig of document.querySelectorAll?.('button[data-testid="permissions-selector-trigger"]') || []) {
           trig.removeAttribute('data-ag-auto-guard');
           trig.removeAttribute('data-ag-auto-label');
+          trig.removeAttribute('aria-busy');
+          trig.removeAttribute('data-ag-busy');
         }
         for (const box of document.querySelectorAll?.('[data-testid="permissions-project-options"]') || []) {
           box.removeAttribute('data-ag-autoguard-ordered');
@@ -44728,24 +45085,29 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
   }
 
+  window.addEventListener?.('ag-host-theme-palette-change', syncAutoGuardFallbackTheme);
   earlyDisposeHooks.push(disposeComposerAutoGuardIntegration);
   activeDisposers.add(disposeComposerAutoGuardIntegration);
 
-  async function refreshAutoGuardStatus() {
+  async function refreshAutoGuardStatus(opts = {}) {
     const seq = ++autoGuardStatusReqSeq;
+    const returnFreshOnly = Boolean(opts && opts.returnFreshOnly);
     try {
       const res = await invokeAutoGuardApi('status', {});
-      if (seq !== autoGuardStatusReqSeq) return currentAutoGuardStatus;
+      if (seq !== autoGuardStatusReqSeq) return returnFreshOnly ? null : currentAutoGuardStatus;
       if (res && res.ok && res.data) {
         currentAutoGuardStatus = res.data;
+        syncComposerAutoGuardPicker();
+        if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+        return currentAutoGuardStatus;
       } else if (res && res.unavailable) {
         currentAutoGuardStatus = { supported: false };
       }
       syncComposerAutoGuardPicker();
       if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
-      return currentAutoGuardStatus;
+      return returnFreshOnly ? null : currentAutoGuardStatus;
     } catch {
-      return currentAutoGuardStatus;
+      return returnFreshOnly ? null : currentAutoGuardStatus;
     }
   }
 

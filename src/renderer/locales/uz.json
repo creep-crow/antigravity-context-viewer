@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Xavfsiz amallarni avtomatik tasdiqlash; xavfli yoki ish maydonidan tashqari amallarda so‘rash",
   "autoguard.picker.desc.strict_auto": "Faqat ruxsat etilganlar ro‘yxati va ish maydoni tahrirlarini avto-tasdiqlash; qolganlarida so‘rash",
   "autoguard.picker.desc.guard_only": "Faqat xavfli va ish maydonidan tashqari amallarni tutib qolish",
+  "autoguard.picker.desc.disable": "Avto aqlli himoyani toʻxtatib turish va xost ruxsat sozlamalariga qaytish",
   "autoguard.card.title": "Avto aqlli tasdiqlash himoyasi",
   "ns.autoguard.desc": "PreToolUse hook orqali kiritish maydoni Turbo menyusiga Avto bandini qo‘shadi",
   "autoguard.mode.smart": "Aqlli",

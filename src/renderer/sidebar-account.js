@@ -238,6 +238,7 @@ function createSidebarAccountController(deps = {}) {
   let suppressOutsideClickUntil = 0;
   let keydownHandler = null;
   let planMaterialChangeHandler = null;
+  let themePaletteChangeHandler = null;
   let visibilityChangeHandler = null;
   let pendingVisibilitySync = false;
   let pendingCompactSync = false;
@@ -1468,7 +1469,7 @@ function createSidebarAccountController(deps = {}) {
   --t-badge-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   --t-inset: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
-:host([data-theme="light"]) .ag-plan-tier-badge[data-tier="free"],
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-plan-tier-badge[data-tier="free"],
 :host([data-panel-tone="light"]) .ag-plan-tier-badge[data-tier="free"] {
   --t-glow: rgba(100, 107, 122, 0.10);
   --t-badge-bg: linear-gradient(135deg, #e5e9f2 0%, #cbd3e2 100%);
@@ -1485,7 +1486,7 @@ function createSidebarAccountController(deps = {}) {
   --t-badge-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   --t-inset: inset 0 1px 0 rgba(196, 181, 253, 0.42);
 }
-:host([data-theme="light"]) .ag-plan-tier-badge[data-tier="pro"],
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-plan-tier-badge[data-tier="pro"],
 :host([data-panel-tone="light"]) .ag-plan-tier-badge[data-tier="pro"] {
   --t-glow: rgba(79, 70, 229, 0.16);
   --t-badge-bg: linear-gradient(135deg, #dbeafe 0%, #c7d2fe 48%, #ddd6fe 100%);
@@ -1503,7 +1504,7 @@ function createSidebarAccountController(deps = {}) {
   --t-badge-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
   --t-inset: inset 0 1px 0 rgba(255, 252, 244, 0.42), inset 0 -1px 0 rgba(30, 25, 18, 0.36);
 }
-:host([data-theme="light"]) .ag-plan-tier-badge[data-tier="ultra5"],
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-plan-tier-badge[data-tier="ultra5"],
 :host([data-panel-tone="light"]) .ag-plan-tier-badge[data-tier="ultra5"] {
   --t-glow: rgba(182, 168, 146, 0.22);
   --t-badge-bg: linear-gradient(125deg, #ede4d3 0%, #fffdf7 34%, #cfc2ab 68%, #f3ede2 100%);
@@ -1521,7 +1522,7 @@ function createSidebarAccountController(deps = {}) {
   --t-badge-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
   --t-inset: inset 0 1px 0 rgba(255, 255, 255, 0.40);
 }
-:host([data-theme="light"]) .ag-plan-tier-badge[data-tier="ultra20"],
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-plan-tier-badge[data-tier="ultra20"],
 :host([data-panel-tone="light"]) .ag-plan-tier-badge[data-tier="ultra20"] {
   --t-glow: rgba(190, 62, 108, 0.16);
   --t-badge-bg: linear-gradient(125deg, #f9a8d4 0%, #fde68a 30%, #c4b5fd 68%, #99f6e4 100%);
@@ -1563,7 +1564,7 @@ function createSidebarAccountController(deps = {}) {
     const sharedTierBadgeCss = redesign && typeof redesign.buildMetallicTierBadgeCss === 'function'
       ? redesign.buildMetallicTierBadgeCss({
         scope: '',
-        lightScope: ':host([data-theme="light"]), :host([data-panel-tone="light"])'
+        lightScope: ':host([data-theme="light"]:not([data-panel-tone="dark"])), :host([data-panel-tone="light"])'
       })
       : buildFallbackTierBadgeCss();
     return `
@@ -1576,19 +1577,19 @@ function createSidebarAccountController(deps = {}) {
   --sa-bg: transparent;
   --sa-hover: rgba(255, 255, 255, 0.08);
   --sa-active: rgba(255, 255, 255, 0.12);
-  --sa-pop-glass: rgba(24, 24, 27, 0.78);
-  --sa-pop-ring: rgba(255, 255, 255, 0.13);
+  --sa-pop-glass: var(--ag-panel-popover-bg, rgba(24, 24, 27, 0.92));
+  --sa-pop-ring: var(--ag-host-control-border, rgba(255, 255, 255, 0.14));
   --sa-pop-inner-ring: rgba(255, 255, 255, 0.09);
   --sa-pop-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.44), 0 4px 12px -2px rgba(0, 0, 0, 0.24);
   --sa-pill-bg: rgba(255, 255, 255, 0.10);
-  --sa-border: rgba(255, 255, 255, 0.10);
+  --sa-border: rgba(255, 255, 255, 0.12);
   --sa-text: #f4f4f6;
-  --sa-text-sec: #b4b6be;
-  --sa-text-muted: #848794;
+  --sa-text-sec: #c8cad2;
+  --sa-text-muted: #b8bcc6;
   --sa-surface: rgba(255, 255, 255, 0.05);
   --sa-track: rgba(255, 255, 255, 0.12);
   --sa-badge-bg: rgba(255, 255, 255, 0.10);
-  --sa-badge-text: #d4d4d8;
+  --sa-badge-text: #e4e4e7;
   --sa-ultra-bg: #f4f4f6;
   --sa-ultra-text: #141416;
   --sa-accent: var(--ag-host-accent, var(--primary, #3274f6));
@@ -1596,9 +1597,13 @@ function createSidebarAccountController(deps = {}) {
   --sa-accent-border: var(--ag-host-accent-border, var(--sa-accent));
   --sa-accent-text: var(--ag-host-accent-text, var(--sa-accent));
   --sa-ring-alpha: color-mix(in srgb, var(--sa-accent-border) 24%, transparent);
-  --sa-ok: #22c55e;
-  --sa-warn: #f59e0b;
-  --sa-danger: #ef4444;
+  --sa-ok: #4ade80;
+  --sa-warn: #fcd34d;
+  --sa-danger: #fca5a5;
+  --sa-auth-tag-fg: #fcd34d;
+  --sa-reauth-fg: color-mix(in srgb, var(--ag-host-accent-text, #93c5fd) 36%, #ffffff);
+  --sa-check-fg: color-mix(in srgb, var(--ag-host-accent-text, #93c5fd) 42%, #ffffff);
+  --sa-error-fg: #fca5a5;
   --sa-quota-remain: #e4e4e7;
   --sa-quota-remain-active: #ffffff;
   --sa-quota-used: rgba(255, 255, 255, 0.22);
@@ -1606,15 +1611,15 @@ function createSidebarAccountController(deps = {}) {
   --sa-quota-diamond-active: rgba(255, 255, 255, 0.68);
   --sa-quota-ring-hover-bg: rgba(255, 255, 255, 0.10);
   --sa-quota-ring-open-bg: rgba(255, 255, 255, 0.14);
-  --sa-quota-card-bg: rgba(28, 28, 31, 0.96);
-  --sa-quota-card-border: rgba(255, 255, 255, 0.12);
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, rgba(28, 28, 31, 0.96));
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(255, 255, 255, 0.14));
   --sa-quota-card-hover: rgba(255, 255, 255, 0.085);
-  --sa-quota-tip-bg: rgba(34, 34, 38, 0.96);
-  --sa-lw-bg: #16181e;
-  --sa-lw-fade: #16181e;
-  --sa-lw-pill-bg: #1e212b;
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, rgba(34, 34, 38, 0.96));
+  --sa-lw-bg: var(--ag-panel-popover-bg, #16181e);
+  --sa-lw-fade: var(--ag-panel-popover-bg, #16181e);
+  --sa-lw-pill-bg: var(--ag-panel-row-bg, #1e212b);
   --sa-lw-focus-band: rgba(255, 255, 255, 0.065);
-  --sa-lw-input-bg: #1e212b;
+  --sa-lw-input-bg: var(--ag-panel-row-bg, #1e212b);
   --ag-flag-rim: rgba(255, 255, 255, 0.22);
   --sa-ring-border: #18181b;
   --sa-motion-open: 280ms;
@@ -1625,28 +1630,38 @@ function createSidebarAccountController(deps = {}) {
   --sa-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
   --sa-ease-close: cubic-bezier(0.32, 0.72, 0, 1);
 }
+:host([data-ag-sidebar-account-popover="true"]),
+:host([data-ag-sidebar-quota-portal="true"]) {
+  --sa-text: var(--ag-panel-popover-fg, #f4f4f6);
+  --sa-text-sec: var(--ag-panel-popover-fg-secondary, #c8cad2);
+  --sa-text-muted: color-mix(in srgb, var(--ag-panel-popover-fg-muted, #b8bcc6) 70%, #ffffff);
+}
 :host([data-theme="light"]),
 :host([data-panel-tone="light"]) {
   --sa-hover: rgba(0, 0, 0, 0.05);
   --sa-active: rgba(0, 0, 0, 0.08);
-  --sa-pop-glass: rgba(255, 255, 255, 0.78);
-  --sa-pop-ring: rgba(9, 9, 11, 0.11);
+  --sa-pop-glass: var(--ag-panel-popover-bg, rgba(255, 255, 255, 0.94));
+  --sa-pop-ring: var(--ag-host-control-border, rgba(9, 9, 11, 0.14));
   --sa-pop-inner-ring: rgba(255, 255, 255, 0.62);
   --sa-pop-shadow: 0 14px 36px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
   --sa-pill-bg: rgba(9, 9, 11, 0.075);
-  --sa-border: rgba(0, 0, 0, 0.09);
+  --sa-border: rgba(0, 0, 0, 0.11);
   --sa-text: #18181b;
-  --sa-text-sec: #52525b;
-  --sa-text-muted: #71717a;
+  --sa-text-sec: #3f3f46;
+  --sa-text-muted: #52525b;
   --sa-surface: rgba(0, 0, 0, 0.035);
   --sa-track: rgba(0, 0, 0, 0.10);
   --sa-badge-bg: rgba(0, 0, 0, 0.07);
-  --sa-badge-text: #3f3f46;
+  --sa-badge-text: #27272a;
   --sa-ultra-bg: #18181b;
   --sa-ultra-text: #ffffff;
-  --sa-ok: #16a34a;
-  --sa-warn: #d97706;
-  --sa-danger: #dc2626;
+  --sa-ok: #15803d;
+  --sa-warn: #9a3412;
+  --sa-danger: #b91c1c;
+  --sa-auth-tag-fg: #9a3412;
+  --sa-reauth-fg: color-mix(in srgb, var(--ag-host-accent-text, #1d4ed8) 58%, #000000);
+  --sa-check-fg: color-mix(in srgb, var(--ag-host-accent-text, #1d4ed8) 62%, #000000);
+  --sa-error-fg: #b91c1c;
   --sa-quota-remain: #27272a;
   --sa-quota-remain-active: #09090b;
   --sa-quota-used: rgba(24, 24, 27, 0.16);
@@ -1654,34 +1669,95 @@ function createSidebarAccountController(deps = {}) {
   --sa-quota-diamond-active: rgba(24, 24, 27, 0.58);
   --sa-quota-ring-hover-bg: rgba(0, 0, 0, 0.065);
   --sa-quota-ring-open-bg: rgba(0, 0, 0, 0.10);
-  --sa-quota-card-bg: rgba(255, 255, 255, 0.97);
-  --sa-quota-card-border: rgba(9, 9, 11, 0.11);
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, rgba(255, 255, 255, 0.97));
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(9, 9, 11, 0.14));
   --sa-quota-card-hover: rgba(9, 9, 11, 0.06);
-  --sa-quota-tip-bg: rgba(255, 255, 255, 0.98);
-  --sa-lw-bg: #ffffff;
-  --sa-lw-fade: #ffffff;
-  --sa-lw-pill-bg: #f8fafc;
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, rgba(255, 255, 255, 0.98));
+  --sa-lw-bg: var(--ag-panel-popover-bg, #ffffff);
+  --sa-lw-fade: var(--ag-panel-popover-bg, #ffffff);
+  --sa-lw-pill-bg: var(--ag-panel-row-bg, #f4f5f8);
   --sa-lw-focus-band: rgba(15, 23, 42, 0.055);
-  --sa-lw-input-bg: #f1f5f9;
+  --sa-lw-input-bg: var(--ag-panel-row-bg, #f1f5f9);
   --ag-flag-rim: rgba(15, 23, 42, 0.22);
   --sa-ring-border: #ffffff;
 }
+:host([data-ag-sidebar-account-popover="true"][data-theme="light"]:not([data-panel-tone="dark"])),
+:host([data-ag-sidebar-account-popover="true"][data-panel-tone="light"]),
+:host([data-ag-sidebar-quota-portal="true"][data-theme="light"]:not([data-panel-tone="dark"])),
+:host([data-ag-sidebar-quota-portal="true"][data-panel-tone="light"]) {
+  --sa-text: var(--ag-panel-popover-fg, #18181b);
+  --sa-text-sec: var(--ag-panel-popover-fg-secondary, #3f3f46);
+  --sa-text-muted: color-mix(in srgb, var(--ag-panel-popover-fg-muted, #52525b) 82%, #000000);
+}
+:host([data-panel-tone="dark"]),
+:host([data-theme="light"][data-panel-tone="dark"]) {
+  --sa-hover: rgba(255, 255, 255, 0.08);
+  --sa-active: rgba(255, 255, 255, 0.12);
+  --sa-pop-glass: var(--ag-panel-popover-bg, rgba(24, 24, 27, 0.94));
+  --sa-pop-ring: var(--ag-host-control-border, rgba(255, 255, 255, 0.14));
+  --sa-pop-inner-ring: rgba(255, 255, 255, 0.09);
+  --sa-pop-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.44), 0 4px 12px -2px rgba(0, 0, 0, 0.24);
+  --sa-pill-bg: rgba(255, 255, 255, 0.10);
+  --sa-border: rgba(255, 255, 255, 0.12);
+  --sa-text: var(--ag-panel-popover-fg, #f4f4f6);
+  --sa-text-sec: var(--ag-panel-popover-fg-secondary, #c8cad2);
+  --sa-text-muted: color-mix(in srgb, var(--ag-panel-popover-fg-muted, #b8bcc6) 70%, #ffffff);
+  --sa-surface: rgba(255, 255, 255, 0.05);
+  --sa-track: rgba(255, 255, 255, 0.12);
+  --sa-badge-bg: rgba(255, 255, 255, 0.10);
+  --sa-badge-text: #e4e4e7;
+  --sa-ultra-bg: #f4f4f6;
+  --sa-ultra-text: #141416;
+  --sa-ok: #4ade80;
+  --sa-warn: #fcd34d;
+  --sa-danger: #fca5a5;
+  --sa-auth-tag-fg: #fcd34d;
+  --sa-reauth-fg: color-mix(in srgb, var(--ag-host-accent-text, #93c5fd) 36%, #ffffff);
+  --sa-check-fg: color-mix(in srgb, var(--ag-host-accent-text, #93c5fd) 42%, #ffffff);
+  --sa-error-fg: #fca5a5;
+  --sa-quota-remain: #e4e4e7;
+  --sa-quota-remain-active: #ffffff;
+  --sa-quota-used: rgba(255, 255, 255, 0.22);
+  --sa-quota-diamond: rgba(255, 255, 255, 0.36);
+  --sa-quota-diamond-active: rgba(255, 255, 255, 0.68);
+  --sa-quota-ring-hover-bg: rgba(255, 255, 255, 0.10);
+  --sa-quota-ring-open-bg: rgba(255, 255, 255, 0.14);
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, rgba(28, 28, 31, 0.96));
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(255, 255, 255, 0.14));
+  --sa-quota-card-hover: rgba(255, 255, 255, 0.085);
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, rgba(34, 34, 38, 0.96));
+  --sa-lw-bg: var(--ag-panel-popover-bg, #16181e);
+  --sa-lw-fade: var(--ag-panel-popover-bg, #16181e);
+  --sa-lw-pill-bg: var(--ag-panel-row-bg, #1e212b);
+  --sa-lw-focus-band: rgba(255, 255, 255, 0.065);
+  --sa-lw-input-bg: var(--ag-panel-row-bg, #1e212b);
+  --ag-flag-rim: rgba(255, 255, 255, 0.22);
+  --sa-ring-border: #18181b;
+}
 :host([data-thinking-active="true"]) {
-  --sa-pop-glass: rgba(24, 24, 28, 0.94);
-  --sa-pop-ring: rgba(255, 255, 255, 0.17);
+  --sa-pop-glass: var(--ag-panel-popover-bg, rgba(24, 24, 28, 0.98));
+  --sa-pop-ring: var(--ag-host-control-border, rgba(255, 255, 255, 0.17));
   --sa-pop-inner-ring: rgba(255, 255, 255, 0.11);
-  --sa-quota-card-bg: rgba(26, 26, 30, 0.98);
-  --sa-quota-card-border: rgba(255, 255, 255, 0.16);
-  --sa-quota-tip-bg: rgba(30, 30, 35, 0.98);
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, rgba(26, 26, 30, 0.99));
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(255, 255, 255, 0.16));
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, rgba(30, 30, 35, 0.99));
 }
 :host([data-thinking-active="true"][data-theme="light"]),
 :host([data-thinking-active="true"][data-panel-tone="light"]) {
-  --sa-pop-glass: rgba(255, 255, 255, 0.95);
-  --sa-pop-ring: rgba(9, 9, 11, 0.15);
+  --sa-pop-glass: var(--ag-panel-popover-bg, rgba(255, 255, 255, 0.99));
+  --sa-pop-ring: var(--ag-host-control-border, rgba(9, 9, 11, 0.15));
   --sa-pop-inner-ring: rgba(255, 255, 255, 0.78);
-  --sa-quota-card-bg: rgba(255, 255, 255, 0.99);
-  --sa-quota-card-border: rgba(9, 9, 11, 0.15);
-  --sa-quota-tip-bg: rgba(255, 255, 255, 0.99);
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, rgba(255, 255, 255, 0.99));
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(9, 9, 11, 0.15));
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, rgba(255, 255, 255, 0.99));
+}
+:host([data-thinking-active="true"][data-panel-tone="dark"]) {
+  --sa-pop-glass: var(--ag-panel-popover-bg, rgba(24, 24, 28, 0.98));
+  --sa-pop-ring: var(--ag-host-control-border, rgba(255, 255, 255, 0.17));
+  --sa-pop-inner-ring: rgba(255, 255, 255, 0.11);
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, rgba(26, 26, 30, 0.99));
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(255, 255, 255, 0.16));
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, rgba(30, 30, 35, 0.99));
 }
 *, *::before, *::after { box-sizing: border-box; }
 :host([hidden]) { display: none !important; }
@@ -1830,7 +1906,7 @@ function createSidebarAccountController(deps = {}) {
   );
   box-shadow: none;
 }
-:host([data-theme="light"]) .sa-avatar-ring.is-paid-ring,
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .sa-avatar-ring.is-paid-ring,
 :host([data-panel-tone="light"]) .sa-avatar-ring.is-paid-ring {
   background: conic-gradient(
     from 0deg,
@@ -1885,7 +1961,7 @@ function createSidebarAccountController(deps = {}) {
   transform: scale(1.04);
   box-shadow: none;
 }
-:host([data-theme="light"]) .sa-avatar-btn:hover .sa-avatar-ring.is-paid-ring,
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .sa-avatar-btn:hover .sa-avatar-ring.is-paid-ring,
 :host([data-panel-tone="light"]) .sa-avatar-btn:hover .sa-avatar-ring.is-paid-ring {
   box-shadow: none;
 }
@@ -1939,7 +2015,7 @@ function createSidebarAccountController(deps = {}) {
   display: block;
   filter: drop-shadow(0 0.8px 1.2px rgba(0, 0, 0, 0.28));
 }
-:host([data-theme="light"]) .sa-xmas-hat,
+:host([data-theme="light"]:not([data-panel-tone="dark"])) .sa-xmas-hat,
 :host([data-panel-tone="light"]) .sa-xmas-hat {
   filter: drop-shadow(0 0.8px 1.1px rgba(15, 23, 42, 0.16));
 }
@@ -2248,7 +2324,6 @@ ${sharedTierBadgeCss}
 .sa-quota-card-sub {
   font-size: 10.5px;
   color: var(--sa-text-muted);
-  opacity: 0.88;
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2647,7 +2722,7 @@ ${sharedTierBadgeCss}
   font-weight: 450;
   line-height: 1.3;
   letter-spacing: 0.01em;
-  color: var(--sa-warn);
+  color: var(--sa-auth-tag-fg, var(--sa-warn));
   background: color-mix(in srgb, var(--sa-warn) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--sa-warn) 34%, transparent);
   white-space: nowrap;
@@ -2660,9 +2735,9 @@ ${sharedTierBadgeCss}
   margin: 0 6px 0 2px;
   padding: 3px 7px;
   border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--sa-accent-text) 38%, transparent);
-  background: color-mix(in srgb, var(--sa-accent-text) 12%, transparent);
-  color: var(--sa-accent-text);
+  border: 1px solid color-mix(in srgb, var(--sa-reauth-fg, var(--sa-accent-text)) 38%, transparent);
+  background: color-mix(in srgb, var(--sa-reauth-fg, var(--sa-accent-text)) 12%, transparent);
+  color: var(--sa-reauth-fg, var(--sa-accent-text));
   font: inherit;
   font-size: 10px;
   font-weight: 450;
@@ -2674,8 +2749,8 @@ ${sharedTierBadgeCss}
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 .sa-opt-reauth-inline:hover {
-  background: color-mix(in srgb, var(--sa-accent-text) 22%, transparent);
-  border-color: color-mix(in srgb, var(--sa-accent-text) 56%, transparent);
+  background: color-mix(in srgb, var(--sa-reauth-fg, var(--sa-accent-text)) 22%, transparent);
+  border-color: color-mix(in srgb, var(--sa-reauth-fg, var(--sa-accent-text)) 56%, transparent);
 }
 .sa-opt-reauth-inline:active {
   transform: scale(0.96);
@@ -2697,7 +2772,7 @@ ${sharedTierBadgeCss}
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--sa-accent-text);
+  color: var(--sa-check-fg, var(--sa-accent-text));
   opacity: 0;
 }
 .sa-opt.is-active .sa-opt-check { opacity: 1; }
@@ -2728,9 +2803,10 @@ ${sharedTierBadgeCss}
   gap: 6px;
 }
 .sa-feedback[hidden] { display: none !important; }
-.sa-feedback[data-tone="error"] {
-  color: var(--sa-danger);
-  border-color: color-mix(in srgb, var(--sa-danger) 42%, transparent);
+.sa-feedback[data-tone="error"],
+.sa-feedback.is-error {
+  color: var(--sa-error-fg, var(--sa-danger));
+  border-color: color-mix(in srgb, var(--sa-error-fg, var(--sa-danger)) 42%, transparent);
 }
 .sa-feedback[data-tone="ok"] {
   color: var(--sa-ok);
@@ -3348,56 +3424,92 @@ ${sharedTierBadgeCss}
 :host([data-ag-lite-mode="true"]),
 :host-context(html[data-ag-lite-mode="true"]),
 :host-context(body[data-ag-lite-mode="true"]) {
-  --sa-pop-glass: #1b1c22;
-  --sa-pop-ring: rgba(255, 255, 255, 0.22);
+  --sa-pop-glass: var(--ag-panel-popover-bg, #1b1c22);
+  --sa-pop-ring: var(--ag-host-control-border, rgba(255, 255, 255, 0.22));
   --sa-pop-inner-ring: transparent;
   --sa-pop-shadow: none;
-  --sa-quota-card-bg: #1b1c22;
-  --sa-quota-card-border: rgba(255, 255, 255, 0.22);
-  --sa-quota-tip-bg: #20222a;
-  --sa-lw-bg: #1b1c22;
-  --sa-lw-fade: #1b1c22;
-  --sa-lw-pill-bg: #252833;
-  --sa-lw-input-bg: #252833;
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, #1b1c22);
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(255, 255, 255, 0.22));
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, #20222a);
+  --sa-lw-bg: var(--ag-panel-popover-bg, #1b1c22);
+  --sa-lw-fade: var(--ag-panel-popover-bg, #1b1c22);
+  --sa-lw-pill-bg: var(--ag-panel-row-bg, #252833);
+  --sa-lw-input-bg: var(--ag-panel-row-bg, #252833);
   --sa-text: #f4f4f7;
   --sa-text-sec: #c8cbd4;
-  --sa-text-muted: #9a9fab;
+  --sa-text-muted: #b8bcc6;
   --sa-border: rgba(255, 255, 255, 0.16);
 }
-:host([data-ag-lite-mode="true"][data-theme="light"]),
+:host([data-ag-lite-mode="true"][data-theme="light"]:not([data-panel-tone="dark"])),
 :host([data-ag-lite-mode="true"][data-panel-tone="light"]),
-:host([data-theme="light"]):host-context(html[data-ag-lite-mode="true"]),
+:host([data-theme="light"]:not([data-panel-tone="dark"])):host-context(html[data-ag-lite-mode="true"]),
 :host([data-panel-tone="light"]):host-context(html[data-ag-lite-mode="true"]),
-:host([data-theme="light"]):host-context(body[data-ag-lite-mode="true"]),
+:host([data-theme="light"]:not([data-panel-tone="dark"])):host-context(body[data-ag-lite-mode="true"]),
 :host([data-panel-tone="light"]):host-context(body[data-ag-lite-mode="true"]) {
-  --sa-pop-glass: #ffffff;
-  --sa-pop-ring: rgba(15, 23, 42, 0.22);
+  --sa-pop-glass: var(--ag-panel-popover-bg, #ffffff);
+  --sa-pop-ring: var(--ag-host-control-border, rgba(15, 23, 42, 0.22));
   --sa-pop-inner-ring: transparent;
   --sa-pop-shadow: none;
-  --sa-quota-card-bg: #ffffff;
-  --sa-quota-card-border: rgba(15, 23, 42, 0.22);
-  --sa-quota-tip-bg: #ffffff;
-  --sa-lw-bg: #ffffff;
-  --sa-lw-fade: #ffffff;
-  --sa-lw-pill-bg: #f1f5f9;
-  --sa-lw-input-bg: #f1f5f9;
+  --sa-quota-card-bg: var(--ag-panel-popover-bg, #ffffff);
+  --sa-quota-card-border: var(--ag-host-control-border, rgba(15, 23, 42, 0.22));
+  --sa-quota-tip-bg: var(--ag-panel-popover-bg, #ffffff);
+  --sa-lw-bg: var(--ag-panel-popover-bg, #ffffff);
+  --sa-lw-fade: var(--ag-panel-popover-bg, #ffffff);
+  --sa-lw-pill-bg: var(--ag-panel-row-bg, #f1f5f9);
+  --sa-lw-input-bg: var(--ag-panel-row-bg, #f1f5f9);
   --sa-text: #111827;
   --sa-text-sec: #374151;
-  --sa-text-muted: #4b5563;
+  --sa-text-muted: #52525b;
   --sa-border: rgba(15, 23, 42, 0.16);
 }
 :host([data-ag-lite-mode="true"]) .sa-popover,
+:host([data-ag-lite-mode="true"]) .sa-popover.is-open,
+:host([data-ag-lite-mode="true"]) .sa-popover.is-closing,
 :host([data-ag-lite-mode="true"]) .sa-quota-card,
+:host([data-ag-lite-mode="true"]) .sa-quota-card.is-open,
+:host([data-ag-lite-mode="true"]) .sa-quota-card.is-closing,
 :host([data-ag-lite-mode="true"]) .sa-quota-tip,
+:host([data-ag-lite-mode="true"]) .sa-language-wheel,
+:host([data-ag-lite-mode="true"]) .sa-language-wheel.is-visible,
+:host([data-ag-lite-mode="true"]) .sa-language-wheel.is-leaving,
 :host-context(html[data-ag-lite-mode="true"]) .sa-popover,
+:host-context(html[data-ag-lite-mode="true"]) .sa-popover.is-open,
+:host-context(html[data-ag-lite-mode="true"]) .sa-popover.is-closing,
 :host-context(html[data-ag-lite-mode="true"]) .sa-quota-card,
+:host-context(html[data-ag-lite-mode="true"]) .sa-quota-card.is-open,
+:host-context(html[data-ag-lite-mode="true"]) .sa-quota-card.is-closing,
 :host-context(html[data-ag-lite-mode="true"]) .sa-quota-tip,
+:host-context(html[data-ag-lite-mode="true"]) .sa-language-wheel,
+:host-context(html[data-ag-lite-mode="true"]) .sa-language-wheel.is-visible,
+:host-context(html[data-ag-lite-mode="true"]) .sa-language-wheel.is-leaving,
 :host-context(body[data-ag-lite-mode="true"]) .sa-popover,
+:host-context(body[data-ag-lite-mode="true"]) .sa-popover.is-open,
+:host-context(body[data-ag-lite-mode="true"]) .sa-popover.is-closing,
 :host-context(body[data-ag-lite-mode="true"]) .sa-quota-card,
-:host-context(body[data-ag-lite-mode="true"]) .sa-quota-tip {
+:host-context(body[data-ag-lite-mode="true"]) .sa-quota-card.is-open,
+:host-context(body[data-ag-lite-mode="true"]) .sa-quota-card.is-closing,
+:host-context(body[data-ag-lite-mode="true"]) .sa-quota-tip,
+:host-context(body[data-ag-lite-mode="true"]) .sa-language-wheel,
+:host-context(body[data-ag-lite-mode="true"]) .sa-language-wheel.is-visible,
+:host-context(body[data-ag-lite-mode="true"]) .sa-language-wheel.is-leaving {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow: 0 0 0 1px var(--sa-pop-ring) !important;
+  transform: none !important;
+}
+:host([data-ag-lite-mode="true"]) .sa-lw-viewport,
+:host-context(html[data-ag-lite-mode="true"]) .sa-lw-viewport,
+:host-context(body[data-ag-lite-mode="true"]) .sa-lw-viewport {
+  perspective: none !important;
+}
+:host([data-ag-lite-mode="true"]) .sa-hover-pill,
+:host([data-ag-lite-mode="true"]) .sa-lw-touch-dot,
+:host-context(html[data-ag-lite-mode="true"]) .sa-hover-pill,
+:host-context(html[data-ag-lite-mode="true"]) .sa-lw-touch-dot,
+:host-context(body[data-ag-lite-mode="true"]) .sa-hover-pill,
+:host-context(body[data-ag-lite-mode="true"]) .sa-lw-touch-dot {
+  display: none !important;
+  transform: none !important;
 }
 :host([data-ag-lite-mode="true"]) *,
 :host([data-ag-lite-mode="true"]) *::before,
@@ -3641,6 +3753,12 @@ ${sharedTierBadgeCss}
     const listEl = getPopEl('ag-sa-list');
     const pill = getPopEl('ag-sa-hover-pill');
     if (!listEl || !pill) return;
+    if (isLiteModeActive()) {
+      pill.style.opacity = '0';
+      pill.style.transform = 'none';
+      activeHoverEl = null;
+      return;
+    }
     const pillTarget = targetEl?.closest?.('.sa-opt-row') || targetEl;
     const isValidTarget = Boolean(
       pillTarget
@@ -3966,6 +4084,8 @@ ${sharedTierBadgeCss}
     render(true, { animateOpen: true });
 
     if (pop) {
+      pop.inert = false;
+      pop.removeAttribute?.('inert');
       pop.classList.remove('is-closing');
       pop.hidden = false;
       positionPopover(menuAnchorOverride);
@@ -4008,6 +4128,7 @@ ${sharedTierBadgeCss}
       else avatarBtn.removeAttribute?.('aria-expanded');
     }
     if (pill) pill.style.opacity = '0';
+    if (pop) pop.inert = true;
 
     const finishHide = () => {
       clearCloseTransitionListener();
@@ -4021,6 +4142,7 @@ ${sharedTierBadgeCss}
       }
       if (!menuOpen && pop) {
         pop.classList.remove('is-open', 'is-closing', 'is-language-mode');
+        pop.inert = true;
         pop.hidden = true;
       }
       if (!menuOpen && popoverHostEl) {
@@ -4188,7 +4310,22 @@ ${sharedTierBadgeCss}
       if (quotaPortalHostEl) {
         try { syncThemeTarget(quotaPortalHostEl); } catch { }
       }
+    } else if (typeof document !== 'undefined' && document.documentElement) {
+      const rootEl = document.documentElement;
+      const docTheme = String(rootEl.getAttribute?.('data-theme') || '').trim().toLowerCase();
+      const popTone = String(rootEl.getAttribute?.('data-ag-popover-tone') || '').trim().toLowerCase();
+      if (docTheme === 'light' || docTheme === 'dark') {
+        setAttrIfChanged(hostEl, 'data-theme', docTheme);
+        if (popoverHostEl) setAttrIfChanged(popoverHostEl, 'data-theme', docTheme);
+        if (quotaPortalHostEl) setAttrIfChanged(quotaPortalHostEl, 'data-theme', docTheme);
+      }
+      for (const overlayHost of [popoverHostEl, quotaPortalHostEl]) {
+        if (!overlayHost) continue;
+        if (popTone === 'light' || popTone === 'dark') setAttrIfChanged(overlayHost, 'data-panel-tone', popTone);
+        else removeAttrIfPresent(overlayHost, 'data-panel-tone');
+      }
     }
+    removeAttrIfPresent(hostEl, 'data-panel-tone');
     syncThinkingActive();
     syncLiteModeActive();
   }
@@ -4561,6 +4698,8 @@ ${sharedTierBadgeCss}
     }
     syncTheme();
     syncQuotaCardContent();
+    card.inert = false;
+    card.removeAttribute?.('inert');
     card.setAttribute?.('tabindex', '-1');
     card.classList.remove('is-closing');
     card.hidden = false;
@@ -4593,6 +4732,7 @@ ${sharedTierBadgeCss}
       try { focusTarget.focus({ preventScroll: true }); } catch { try { focusTarget.focus(); } catch { } }
     }
     const card = getQuotaEl('ag-sa-quota-card');
+    if (card) card.inert = true;
     const finishQuotaHide = () => {
       clearQuotaCloseTransitionListener();
       if (quotaCardCloseTimer) {
@@ -4601,6 +4741,7 @@ ${sharedTierBadgeCss}
       }
       if (!quotaCardOpen && card) {
         card.classList.remove('is-open', 'is-closing');
+        card.inert = true;
         card.hidden = true;
       }
       if (!quotaCardOpen && !hoveredQuotaArc && quotaPortalHostEl) {
@@ -5584,6 +5725,7 @@ ${sharedTierBadgeCss}
     const actLang = getPopEl('ag-sa-act-language');
     if (langView) {
       langView.classList.remove('is-visible', 'is-leaving');
+      langView.inert = true;
       langView.hidden = true;
       langView.innerHTML = '';
     }
@@ -5626,6 +5768,7 @@ ${sharedTierBadgeCss}
     if (immediate || !langView || langView.hidden) {
       if (langView) {
         langView.classList.remove('is-visible', 'is-leaving');
+        langView.inert = true;
         langView.hidden = true;
       }
       if (restoreFocus && menuOpen) {
@@ -5636,10 +5779,12 @@ ${sharedTierBadgeCss}
 
     langView.classList.remove('is-visible');
     langView.classList.add('is-leaving');
+    langView.inert = true;
     languageCloseTimer = setTimeout(() => {
       languageCloseTimer = null;
       if (!languageViewOpen && langView) {
         langView.classList.remove('is-visible', 'is-leaving');
+        langView.inert = true;
         langView.hidden = true;
       }
     }, 165);
@@ -5811,9 +5956,12 @@ ${sharedTierBadgeCss}
         const rawBlur = absD < 0.14 ? 0 : Math.min(4.6, Math.pow(absD, 1.15) * blurFactor);
         const blurTier = rawBlur < 0.45 ? 0 : (rawBlur < 1.35 ? 1 : (rawBlur < 2.45 ? 2 : 3));
         const rotX = clamp(-dist * 10, -34, 34);
-        const nextTransform = `translate3d(0, calc(-50% + ${y.toFixed(1)}px), 0) rotateX(${rotX.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+        const liteNow = isLiteModeActive();
+        const nextTransform = liteNow
+          ? `translateY(calc(-50% + ${y.toFixed(1)}px))`
+          : `translate3d(0, calc(-50% + ${y.toFixed(1)}px), 0) rotateX(${rotX.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
         const nextOpacity = op.toFixed(3);
-        const nextFilter = (!isLiteModeActive() && blurTier > 0) ? `blur(${blurTier}px)` : 'none';
+        const nextFilter = (!liteNow && blurTier > 0) ? `blur(${blurTier}px)` : 'none';
         if (st.transform !== nextTransform) { st.transform = nextTransform; n.style.transform = nextTransform; }
         if (st.opacity !== nextOpacity) { st.opacity = nextOpacity; n.style.opacity = nextOpacity; }
         if (st.filter !== nextFilter) { st.filter = nextFilter; n.style.filter = nextFilter; }
@@ -5970,6 +6118,10 @@ ${sharedTierBadgeCss}
 
     const moveDot = (cx, cy, show) => {
       if (!dotEl || !vpEl) return;
+      if (isLiteModeActive()) {
+        dotEl.classList.remove('is-visible');
+        return;
+      }
       let r = vpRect;
       if (!r && vpEl.getBoundingClientRect) { r = vpEl.getBoundingClientRect(); vpRect = r; }
       if (!r) return;
@@ -6319,6 +6471,8 @@ ${sharedTierBadgeCss}
       accView.inert = true;
     }
     langView.classList.remove('is-leaving', 'is-visible');
+    langView.inert = false;
+    langView.removeAttribute?.('inert');
     langView.hidden = false;
     popEl.classList.add('is-language-mode');
     if (actLang) actLang.setAttribute('aria-expanded', 'true');
@@ -6335,13 +6489,13 @@ ${sharedTierBadgeCss}
         }
       },
       onBack: () => {
-        closeLanguageWheelView({ restoreFocus: false });
+        closeLanguageWheelView({ restoreFocus: true });
       },
       onClose: () => {
         closeLanguageWheelView({ restoreFocus: true });
       },
       onSelect: (code) => {
-        closeLanguageWheelView({ restoreFocus: false, immediate: false });
+        closeLanguageWheelView({ restoreFocus: true, immediate: false });
         onSelectLanguage(code);
       }
     });
@@ -6755,6 +6909,12 @@ ${sharedTierBadgeCss}
 
     hostEl = node;
     shadowRoot = sr;
+    const initPopEl = getPopEl('ag-sa-popover');
+    if (initPopEl) initPopEl.inert = true;
+    const initLangViewEl = getPopEl('ag-sa-language-view');
+    if (initLangViewEl) initLangViewEl.inert = true;
+    const initQuotaCardEl = getQuotaEl('ag-sa-quota-card');
+    if (initQuotaCardEl) initQuotaCardEl.inert = true;
     syncThinkingActive();
     syncLiteModeActive();
     bindShadowEvents();
@@ -7049,6 +7209,18 @@ ${sharedTierBadgeCss}
           if (!disposed) render(true);
         };
         window.addEventListener('ag-plan-material-change', planMaterialChangeHandler);
+      }
+    }
+    if (!themePaletteChangeHandler) {
+      themePaletteChangeHandler = () => {
+        if (!disposed) syncTheme();
+      };
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('ag-host-theme-palette-change', themePaletteChangeHandler);
+        window.addEventListener('ag-host-theme-config-updated', themePaletteChangeHandler);
+      }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('ag-host-theme-palette-change', themePaletteChangeHandler);
       }
     }
     if (!liteModeHandler) {
@@ -7354,6 +7526,16 @@ ${sharedTierBadgeCss}
     if (planMaterialChangeHandler && typeof window !== 'undefined') {
       try { window.removeEventListener('ag-plan-material-change', planMaterialChangeHandler); } catch { }
       planMaterialChangeHandler = null;
+    }
+    if (themePaletteChangeHandler) {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        try { window.removeEventListener('ag-host-theme-palette-change', themePaletteChangeHandler); } catch { }
+        try { window.removeEventListener('ag-host-theme-config-updated', themePaletteChangeHandler); } catch { }
+      }
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        try { document.removeEventListener('ag-host-theme-palette-change', themePaletteChangeHandler); } catch { }
+      }
+      themePaletteChangeHandler = null;
     }
     if (liteModeHandler) {
       for (let i = 0; i < LITE_MODE_EVENT_NAMES.length; i += 1) {
