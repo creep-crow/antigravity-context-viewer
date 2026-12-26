@@ -29,11 +29,12 @@ async function createIsolatedTempRoot(t, prefix = 'acv-storage-stats-test-') {
 
 async function writeAgedFile(absPath, sizeOrContent, mtimeMs) {
   await fsp.mkdir(path.dirname(absPath), { recursive: true });
-  const buf = typeof sizeOrContent === 'number'
-    ? crypto.randomBytes(sizeOrContent)
-    : Buffer.isBuffer(sizeOrContent)
-      ? sizeOrContent
-      : Buffer.from(String(sizeOrContent), 'utf8');
+  const buf =
+    typeof sizeOrContent === 'number'
+      ? crypto.randomBytes(sizeOrContent)
+      : Buffer.isBuffer(sizeOrContent)
+        ? sizeOrContent
+        : Buffer.from(String(sizeOrContent), 'utf8');
   await fsp.writeFile(absPath, buf);
   if (Number.isFinite(mtimeMs)) {
     const dt = new Date(mtimeMs);
@@ -48,7 +49,9 @@ function createMiniDom() {
       this._owner = owner;
     }
     _tokens() {
-      return String(this._owner.className || '').split(/\s+/).filter(Boolean);
+      return String(this._owner.className || '')
+        .split(/\s+/)
+        .filter(Boolean);
     }
     contains(cls) {
       return this._tokens().includes(cls);
@@ -117,13 +120,13 @@ function createMiniDom() {
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
 
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx > 0 ? (this.parentElement.children[idx - 1] || null) : null;
+      return idx > 0 ? this.parentElement.children[idx - 1] || null : null;
     }
 
     get id() {
@@ -273,8 +276,12 @@ function createMiniDom() {
       const ev = event || { type: '' };
       if (!ev.target) ev.target = this;
       let stopped = false;
-      ev.stopPropagation = () => { stopped = true; };
-      ev.preventDefault = () => { ev.defaultPrevented = true; };
+      ev.stopPropagation = () => {
+        stopped = true;
+      };
+      ev.preventDefault = () => {
+        ev.defaultPrevented = true;
+      };
 
       let cur = this;
       while (cur) {
@@ -476,15 +483,47 @@ test('1. 多会话四分类磁盘占用精确统计与字节加总恒等校验',
 
   const sessA = 'conv-alpha-001';
   const brainA = path.join(appDataDir, 'brain', sessA);
-  const aPb = await writeAgedFile(path.join(appDataDir, 'conversations', `${sessA}.pb`), 4096, oldMtime);
-  const aTr1 = await writeAgedFile(path.join(brainA, '.system_generated', 'logs', 'transcript.jsonl'), 12000, oldMtime);
-  const aTr2 = await writeAgedFile(path.join(brainA, '.system_generated', 'logs', 'transcript_full.jsonl'), 28000, oldMtime);
-  const aMed1 = await writeAgedFile(path.join(brainA, '.user_uploaded', 'mockup.png'), 64000, oldMtime);
+  const aPb = await writeAgedFile(
+    path.join(appDataDir, 'conversations', `${sessA}.pb`),
+    4096,
+    oldMtime
+  );
+  const aTr1 = await writeAgedFile(
+    path.join(brainA, '.system_generated', 'logs', 'transcript.jsonl'),
+    12000,
+    oldMtime
+  );
+  const aTr2 = await writeAgedFile(
+    path.join(brainA, '.system_generated', 'logs', 'transcript_full.jsonl'),
+    28000,
+    oldMtime
+  );
+  const aMed1 = await writeAgedFile(
+    path.join(brainA, '.user_uploaded', 'mockup.png'),
+    64000,
+    oldMtime
+  );
   const aMed2 = await writeAgedFile(path.join(brainA, 'demo-recording.mp4'), 120000, recentMtime);
-  const aTmpOldStep = await writeAgedFile(path.join(brainA, '.system_generated', 'steps', '14', 'output.txt'), 40000, oldMtime);
-  const aTmpRecentStep = await writeAgedFile(path.join(brainA, '.system_generated', 'steps', '15', 'output.txt'), 36000, recentMtime);
-  const aTmpOldTask = await writeAgedFile(path.join(brainA, '.system_generated', 'tasks', 'worker.log'), 24000, oldMtime);
-  const aTmpOldScratch = await writeAgedFile(path.join(brainA, 'scratch', 'draft-data.json'), 5000, oldMtime);
+  const aTmpOldStep = await writeAgedFile(
+    path.join(brainA, '.system_generated', 'steps', '14', 'output.txt'),
+    40000,
+    oldMtime
+  );
+  const aTmpRecentStep = await writeAgedFile(
+    path.join(brainA, '.system_generated', 'steps', '15', 'output.txt'),
+    36000,
+    recentMtime
+  );
+  const aTmpOldTask = await writeAgedFile(
+    path.join(brainA, '.system_generated', 'tasks', 'worker.log'),
+    24000,
+    oldMtime
+  );
+  const aTmpOldScratch = await writeAgedFile(
+    path.join(brainA, 'scratch', 'draft-data.json'),
+    5000,
+    oldMtime
+  );
   const aArt1 = await writeAgedFile(path.join(brainA, 'implementation_plan.md'), 7200, recentMtime);
   const aArt2 = await writeAgedFile(path.join(brainA, 'walkthrough.md'), 3800, recentMtime);
 
@@ -496,7 +535,11 @@ test('1. 多会话四分类磁盘占用精确统计与字节加总恒等校验',
   const bArt = await writeAgedFile(path.join(brainB, 'notes.md'), 1800, recentMtime);
 
   const sessC = 'conv-pb-only-003';
-  const cPb = await writeAgedFile(path.join(appDataDir, 'conversations', `${sessC}.pb`), 6144, recentMtime);
+  const cPb = await writeAgedFile(
+    path.join(appDataDir, 'conversations', `${sessC}.pb`),
+    6144,
+    recentMtime
+  );
 
   const scanner = storageStats.createSessionStorageScanner({
     appDataDir,
@@ -512,7 +555,8 @@ test('1. 多会话四分类磁盘占用精确统计与字节加总恒等校验',
   assert.ok(statA, '应包含会话 A 统计');
   const expectedATranscript = aPb.size + aTr1.size + aTr2.size;
   const expectedAMedia = aMed1.size + aMed2.size;
-  const expectedATemp = aTmpOldStep.size + aTmpRecentStep.size + aTmpOldTask.size + aTmpOldScratch.size;
+  const expectedATemp =
+    aTmpOldStep.size + aTmpRecentStep.size + aTmpOldTask.size + aTmpOldScratch.size;
   const expectedAArtifact = aArt1.size + aArt2.size;
   const expectedAReclaim = aTmpOldStep.size + aTmpOldTask.size + aTmpOldScratch.size;
 
@@ -526,7 +570,11 @@ test('1. 多会话四分类磁盘占用精确统计与字节加总恒等校验',
     '会话 A 四分类字节之和必须精确等于 totalBytes'
   );
   assert.equal(statA.protectedBytes, expectedATranscript);
-  assert.equal(statA.reclaimableBytes, expectedAReclaim, '仅过期临时日志与 scratch 计入可安全回收空间，新近步骤输出不计入');
+  assert.equal(
+    statA.reclaimableBytes,
+    expectedAReclaim,
+    '仅过期临时日志与 scratch 计入可安全回收空间，新近步骤输出不计入'
+  );
 
   const statB = res.sessionById[sessB];
   assert.equal(statB.transcriptBytes, bTr.size);
@@ -543,7 +591,10 @@ test('1. 多会话四分类磁盘占用精确统计与字节加总恒等校验',
 
   assert.equal(
     res.totals.totalBytes,
-    res.totals.transcriptBytes + res.totals.mediaBytes + res.totals.tempSystemBytes + res.totals.artifactOtherBytes
+    res.totals.transcriptBytes +
+      res.totals.mediaBytes +
+      res.totals.tempSystemBytes +
+      res.totals.artifactOtherBytes
   );
   assert.equal(res.totals.totalBytes, statA.totalBytes + statB.totalBytes + statC.totalBytes);
   assert.equal(res.totals.reclaimableBytes, expectedAReclaim + bScratch.size);
@@ -558,10 +609,22 @@ test('2. 子目录 mtimeMs 增量缓存命中零重扫、磁盘持久化恢复�
 
   const s1 = 'sess-cache-1';
   const s2 = 'sess-cache-2';
-  await writeAgedFile(path.join(appDataDir, 'brain', s1, '.system_generated', 'logs', 'transcript.jsonl'), 8000, oldMtime);
-  await writeAgedFile(path.join(appDataDir, 'brain', s1, '.user_uploaded', 'pic.webp'), 25000, oldMtime);
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', s1, '.system_generated', 'logs', 'transcript.jsonl'),
+    8000,
+    oldMtime
+  );
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', s1, '.user_uploaded', 'pic.webp'),
+    25000,
+    oldMtime
+  );
   await writeAgedFile(path.join(appDataDir, 'brain', s1, 'scratch', 'a.tmp'), 3000, oldMtime);
-  await writeAgedFile(path.join(appDataDir, 'brain', s2, '.system_generated', 'logs', 'transcript.jsonl'), 11000, oldMtime);
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', s2, '.system_generated', 'logs', 'transcript.jsonl'),
+    11000,
+    oldMtime
+  );
   await writeAgedFile(path.join(appDataDir, 'brain', s2, 'doc.md'), 4500, oldMtime);
 
   const scanner1 = storageStats.createSessionStorageScanner({
@@ -598,7 +661,11 @@ test('2. 子目录 mtimeMs 增量缓存命中零重扫、磁盘持久化恢复�
 
   const partial = await scanner2.scanAllSessionsStorage({ nowMs });
   assert.equal(partial.sessionById[s2].fromCache, true, '未改动历史会话 s2 保持完整缓存命中');
-  assert.equal(partial.sessionById[s1].partialCacheHit, true, '仅 scratch 子目录变动的会话 s1 应触发局部增量重扫');
+  assert.equal(
+    partial.sessionById[s1].partialCacheHit,
+    true,
+    '仅 scratch 子目录变动的会话 s1 应触发局部增量重扫'
+  );
   assert.equal(partial.metrics.readdirCount, 1, '仅对变动的 scratch 子目录执行 1 次 readdir');
   assert.equal(partial.totals.totalBytes, first.totals.totalBytes + 5000);
 
@@ -609,7 +676,11 @@ test('2. 子目录 mtimeMs 增量缓存命中零重扫、磁盘持久化恢复�
   await fsp.utimes(logsDir, logsBeforeStat.atime, logsBeforeStat.mtime);
 
   const hotUpdated = await scanner2.scanAllSessionsStorage({ nowMs });
-  assert.equal(hotUpdated.sessionById[s2].transcriptBytes, 11000 + 1024, '核心 transcript 原地追加后字节数应实时更新');
+  assert.equal(
+    hotUpdated.sessionById[s2].transcriptBytes,
+    11000 + 1024,
+    '核心 transcript 原地追加后字节数应实时更新'
+  );
 });
 
 test('3. 安全瘦身清理接口：confirmed 门禁、transcript 核心账本硬件锁死保护与保险箱 SHA-256 备份还原', async (t) => {
@@ -729,7 +800,8 @@ test('4. 前端存储展示模块：全局契约、紧凑字节格式化、左�
   assert.equal(typeof globalThis.__AGSessionStorageUi.buildSessionStorageCss, 'function');
   assert.equal(typeof globalThis.__AGSessionStorageUi.formatCompactBytes, 'function');
 
-  const { formatCompactBytes, buildSessionStorageCss, createSessionStorageUiController } = storageUi;
+  const { formatCompactBytes, buildSessionStorageCss, createSessionStorageUiController } =
+    storageUi;
   assert.equal(formatCompactBytes(0), '0B');
   assert.equal(formatCompactBytes(512), '512B');
   assert.equal(formatCompactBytes(420 * 1024), '420K');
@@ -871,15 +943,27 @@ test('4. 前端存储展示模块：全局契约、紧凑字节格式化、左�
   assert.equal(badgeSmall.getAttribute('data-storage-warn'), null);
   assert.equal(badgeActive.textContent, '12.4M');
   assert.equal(badgeHuge.textContent, '128M');
-  assert.equal(badgeHuge.getAttribute('data-storage-warn'), 'amber', '超过 50MB 的会话微标应带柔和琥珀色提醒属性');
+  assert.equal(
+    badgeHuge.getAttribute('data-storage-warn'),
+    'amber',
+    '超过 50MB 的会话微标应带柔和琥珀色提醒属性'
+  );
 
   const topPill = doc.getElementById('ag-topbar-storage-pill');
   const topPopover = doc.getElementById('ag-topbar-storage-popover');
   assert.ok(topPill, '顶栏应挂载磁盘占用胶囊');
   assert.ok(topPill.innerHTML.includes('<svg'), '顶栏胶囊应包含单色线性硬盘 SVG');
   assert.ok(topPill.textContent.includes('12.4 MB'));
-  assert.equal(topPopover.querySelectorAll('.ag-st-cat-row').length, 4, '明细悬浮卡应完整展示 4 大分类');
-  assert.equal(COLOR_EMOJI_RE.test(doc.body.outerHTML), false, '挂载后的界面 DOM 不得包含任何彩色 Emoji');
+  assert.equal(
+    topPopover.querySelectorAll('.ag-st-cat-row').length,
+    4,
+    '明细悬浮卡应完整展示 4 大分类'
+  );
+  assert.equal(
+    COLOR_EMOJI_RE.test(doc.body.outerHTML),
+    false,
+    '挂载后的界面 DOM 不得包含任何彩色 Emoji'
+  );
 
   const openCenterBtn = doc.getElementById('ag-topbar-open-cleanup-btn');
   assert.ok(openCenterBtn);
@@ -888,27 +972,36 @@ test('4. 前端存储展示模块：全局契约、紧凑字节格式化、左�
 
   const modal = doc.getElementById('ag-storage-cleanup-modal');
   assert.ok(modal);
-  assert.equal(COLOR_EMOJI_RE.test(modal.outerHTML), false, '存储清理中心抽屉不得包含任何彩色 Emoji');
+  assert.equal(
+    COLOR_EMOJI_RE.test(modal.outerHTML),
+    false,
+    '存储清理中心抽屉不得包含任何彩色 Emoji'
+  );
 
-  const getRenderedOrder = () => modal
-    .querySelectorAll('.ag-scc-row')
-    .map((r) => r.getAttribute('data-session-row-id'));
+  const getRenderedOrder = () =>
+    modal.querySelectorAll('.ag-scc-row').map((r) => r.getAttribute('data-session-row-id'));
   assert.deepEqual(getRenderedOrder(), ['sess-huge', 'sess-active', 'sess-small']);
 
   const sortMediaBtn = modal.querySelector('button[data-ag-scc-sort="media"]');
   sortMediaBtn.click();
-  assert.deepEqual(doc.getElementById('ag-storage-cleanup-modal').querySelectorAll('.ag-scc-row').map((r) => r.getAttribute('data-session-row-id')), [
-    'sess-huge',
-    'sess-active',
-    'sess-small'
-  ]);
+  assert.deepEqual(
+    doc
+      .getElementById('ag-storage-cleanup-modal')
+      .querySelectorAll('.ag-scc-row')
+      .map((r) => r.getAttribute('data-session-row-id')),
+    ['sess-huge', 'sess-active', 'sess-small']
+  );
 
   const searchInput = doc.getElementById('ag-scc-search-input');
   searchInput.value = '主架构';
   searchInput.dispatchEvent({ type: 'input' });
-  assert.deepEqual(doc.getElementById('ag-storage-cleanup-modal').querySelectorAll('.ag-scc-row').map((r) => r.getAttribute('data-session-row-id')), [
-    'sess-active'
-  ]);
+  assert.deepEqual(
+    doc
+      .getElementById('ag-storage-cleanup-modal')
+      .querySelectorAll('.ag-scc-row')
+      .map((r) => r.getAttribute('data-session-row-id')),
+    ['sess-active']
+  );
   searchInput.value = '';
   searchInput.dispatchEvent({ type: 'input' });
 
@@ -922,7 +1015,10 @@ test('4. 前端存储展示模块：全局契约、紧凑字节格式化、左�
   assert.equal(reclaimCalls[0].confirmed, true);
   assert.deepEqual(reclaimCalls[0].conversationIds.sort(), ['sess-active', 'sess-huge']);
 
-  assert.equal(rowActive.querySelector('span[data-ag-session-storage-badge="true"]').textContent, '7.4M');
+  assert.equal(
+    rowActive.querySelector('span[data-ag-session-storage-badge="true"]').textContent,
+    '7.4M'
+  );
   const undoBtn = doc.getElementById('ag-scc-undo-restore-btn');
   assert.ok(undoBtn, '回收完成后应展示一键撤销并还原按钮');
   undoBtn.click();
@@ -951,7 +1047,10 @@ test('5. 路径穿越拦截、TOCTOU 活跃写入保护与保险箱篡改校验�
   assert.equal(storageStats.isValidConversationId('../escape'), false);
   assert.equal(storageStats.isValidConversationId('a/b'), false);
   assert.equal(storageStats.isAllowedReclaimRelPath('../secret.txt'), false);
-  assert.equal(storageStats.isAllowedReclaimRelPath('.system_generated/logs/transcript.jsonl'), false);
+  assert.equal(
+    storageStats.isAllowedReclaimRelPath('.system_generated/logs/transcript.jsonl'),
+    false
+  );
   assert.equal(storageStats.isAllowedReclaimRelPath('conversations/abc.pb'), false);
   assert.equal(storageStats.isAllowedReclaimRelPath('.user_uploaded/photo.png'), false);
 
@@ -988,3 +1087,219 @@ test('5. 路径穿越拦截、TOCTOU 活跃写入保护与保险箱篡改校验�
   assert.equal(fs.existsSync(scratchFile), false, '清单完整性未通过时不得向会话目录写入未知文件');
 });
 
+test('6. 有界并发池扫描：多目录合并与排序确定性、并发上限约束与零同步 existsSync 校验', async (t) => {
+  const tmpRoot = await createIsolatedTempRoot(t, 'acv-storage-concurrency-test-');
+  const appDirPrimary = path.join(tmpRoot, 'appdata-primary');
+  const appDirSecondary = path.join(tmpRoot, 'appdata-secondary');
+  const stateDirSerial = path.join(tmpRoot, 'state-serial');
+  const stateDirParallel = path.join(tmpRoot, 'state-parallel');
+  const stateDirBounded = path.join(tmpRoot, 'state-bounded');
+  const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+  const oldMtime = nowMs - 7 * 24 * 60 * 60 * 1000;
+  const midMtime = nowMs - 4 * 24 * 60 * 60 * 1000;
+  const recentMtime = nowMs - 2 * 60 * 60 * 1000;
+
+  // Multi-session fixture spanning two appDataDirs, including duplicate conversationId merge and sort ties.
+  for (let i = 0; i < 12; i += 1) {
+    const cid = `conv-pool-${String(i).padStart(2, '0')}`;
+    const brainDir = path.join(appDirPrimary, 'brain', cid);
+    await writeAgedFile(
+      path.join(appDirPrimary, 'conversations', `${cid}.pb`),
+      2048 + (i % 3) * 1024,
+      oldMtime
+    );
+    await writeAgedFile(
+      path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl'),
+      `{"title":"Transcript Title ${i}"}\n`,
+      oldMtime
+    );
+    if (i % 2 === 0) {
+      await writeAgedFile(
+        path.join(brainDir, 'metadata.json'),
+        JSON.stringify({ title: `Meta Title ${i}` }),
+        oldMtime
+      );
+    }
+    await writeAgedFile(
+      path.join(brainDir, '.user_uploaded', 'img.png'),
+      4096 + (i % 4) * 512,
+      midMtime
+    );
+    await writeAgedFile(
+      path.join(brainDir, '.system_generated', 'steps', '1', 'output.txt'),
+      20000 + i * 256,
+      i % 3 === 0 ? recentMtime : oldMtime
+    );
+    await writeAgedFile(path.join(brainDir, 'scratch', 'draft.tmp'), 1024 + i * 64, oldMtime);
+    await writeAgedFile(path.join(brainDir, 'notes.md'), `# Notes ${i}\n`, midMtime);
+  }
+
+  // Duplicate conversationId in secondary appDataDir to verify deterministic discovery-order merge.
+  const dupCid = 'conv-pool-01';
+  const dupBrainSec = path.join(appDirSecondary, 'brain', dupCid);
+  await writeAgedFile(path.join(appDirSecondary, 'conversations', `${dupCid}.db`), 3072, oldMtime);
+  await writeAgedFile(path.join(dupBrainSec, 'scratch', 'extra.tmp'), 2048, oldMtime);
+  await writeAgedFile(
+    path.join(dupBrainSec, 'extra-artifact.md'),
+    'secondary-artifact',
+    recentMtime
+  );
+
+  // Secondary-only session to verify multi-dir discovery.
+  const secOnlyCid = 'conv-sec-only';
+  await writeAgedFile(
+    path.join(appDirSecondary, 'conversations', `${secOnlyCid}.pb`),
+    4096,
+    oldMtime
+  );
+
+  const normalizeForCompare = (res) => ({
+    totals: res.totals,
+    metrics: {
+      totalSessions: res.metrics.totalSessions,
+      cacheHitSessions: res.metrics.cacheHitSessions,
+      partialCacheSessions: res.metrics.partialCacheSessions,
+      scannedSessions: res.metrics.scannedSessions,
+      readdirCount: res.metrics.readdirCount,
+      statCount: res.metrics.statCount
+    },
+    sessions: res.sessions.map((s) => ({
+      conversationId: s.conversationId,
+      title: s.title,
+      totalBytes: s.totalBytes,
+      transcriptBytes: s.transcriptBytes,
+      mediaBytes: s.mediaBytes,
+      tempSystemBytes: s.tempSystemBytes,
+      artifactOtherBytes: s.artifactOtherBytes,
+      reclaimableBytes: s.reclaimableBytes,
+      reclaimableFileCount: s.reclaimableFileCount,
+      fileCount: s.fileCount,
+      protectedBytes: s.protectedBytes,
+      updatedAtMs: s.updatedAtMs,
+      fromCache: s.fromCache,
+      partialCacheHit: s.partialCacheHit,
+      reclaimCandidates: s.reclaimCandidates.map((c) => ({
+        appDataDir: c.appDataDir,
+        sessionDir: c.sessionDir,
+        relPath: c.relPath,
+        size: c.size,
+        mtimeMs: c.mtimeMs,
+        tempKind: c.tempKind
+      }))
+    }))
+  });
+
+  const serialScanner = storageStats.createSessionStorageScanner({
+    appDataDirs: [appDirPrimary, appDirSecondary],
+    stateDir: stateDirSerial,
+    persistThrottleMs: 0,
+    scanConcurrency: 1,
+    statConcurrency: 1
+  });
+  const parallelScanner = storageStats.createSessionStorageScanner({
+    appDataDirs: [appDirPrimary, appDirSecondary],
+    stateDir: stateDirParallel,
+    persistThrottleMs: 0,
+    scanConcurrency: 4,
+    statConcurrency: 4
+  });
+
+  const serialCold = await serialScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    persistNow: true
+  });
+  const parallelCold = await parallelScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    persistNow: true
+  });
+  assert.deepEqual(
+    normalizeForCompare(parallelCold),
+    normalizeForCompare(serialCold),
+    '并发冷扫描结果必须与串行扫描完全一致（含多目录合并、四分类字节、回收候选、标题与排序）'
+  );
+  assert.equal(parallelCold.sessionById['conv-pool-00'].title, 'Meta Title 0');
+  assert.equal(parallelCold.sessionById['conv-pool-01'].title, 'Transcript Title 1');
+
+  const serialWarm = await serialScanner.scanAllSessionsStorage({ nowMs, minAgeDays: 3 });
+  const parallelWarm = await parallelScanner.scanAllSessionsStorage({ nowMs, minAgeDays: 3 });
+  assert.deepEqual(
+    normalizeForCompare(parallelWarm),
+    normalizeForCompare(serialWarm),
+    '并发温扫描缓存命中结果与指标计数必须与串行扫描完全一致'
+  );
+  assert.equal(parallelWarm.metrics.readdirCount, 0);
+
+  // Instrumented fs wrapper to assert bounded concurrency and zero sync existsSync calls.
+  let activeLstats = 0;
+  let peakLstats = 0;
+  let syncExistsCalls = 0;
+  const instrumentedFs = {
+    ...fs,
+    existsSync: (...args) => {
+      syncExistsCalls += 1;
+      return fs.existsSync(...args);
+    },
+    promises: {
+      ...fsp,
+      lstat: async (...args) => {
+        activeLstats += 1;
+        if (activeLstats > peakLstats) peakLstats = activeLstats;
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        try {
+          return await fsp.lstat(...args);
+        } finally {
+          activeLstats -= 1;
+        }
+      }
+    }
+  };
+
+  const boundedScanner = storageStats.createSessionStorageScanner({
+    appDataDirs: [appDirPrimary, appDirSecondary],
+    stateDir: stateDirBounded,
+    persistThrottleMs: 0,
+    fs: instrumentedFs
+  });
+
+  // 1) Multi-session bounded parallelism: scanConcurrency=3, statConcurrency=1 => peak lstats <= 3 and >= 2
+  activeLstats = 0;
+  peakLstats = 0;
+  syncExistsCalls = 0;
+  const boundedRes = await boundedScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    scanConcurrency: 3,
+    statConcurrency: 1
+  });
+  assert.equal(syncExistsCalls, 0, 'scanAllSessionsStorage 及标题提取不得调用同步 existsSync');
+  assert.ok(peakLstats >= 2, `期望并发度 >= 2，实际 peakLstats=${peakLstats}`);
+  assert.ok(peakLstats <= 3, `期望并发度不超过上限 3，实际 peakLstats=${peakLstats}`);
+  assert.deepEqual(normalizeForCompare(boundedRes), normalizeForCompare(serialCold));
+
+  // 2) Single-session per-probe bounded parallelism: statConcurrency=3 => peak lstats <= 3 and >= 2
+  activeLstats = 0;
+  peakLstats = 0;
+  syncExistsCalls = 0;
+  const singleRes = await boundedScanner.scanSessionStorage('conv-pool-02', {
+    nowMs,
+    minAgeDays: 3,
+    forceRefresh: true,
+    statConcurrency: 3
+  });
+  assert.equal(singleRes.ok, true);
+  assert.equal(syncExistsCalls, 0, 'scanSessionStorage 不得调用同步 existsSync');
+  assert.ok(peakLstats >= 2, `单会话并发探测期望 peakLstats >= 2，实际 ${peakLstats}`);
+  assert.ok(peakLstats <= 3, `单会话并发探测期望 peakLstats <= 3，实际 ${peakLstats}`);
+
+  // 3) Invalid concurrency values clamp safely to >= 1.
+  const clampedRes = await parallelScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    scanConcurrency: 0,
+    statConcurrency: -5
+  });
+  assert.equal(clampedRes.ok, true);
+  assert.equal(clampedRes.sessions.length, serialCold.sessions.length);
+});
