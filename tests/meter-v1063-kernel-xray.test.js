@@ -13,11 +13,27 @@ function loadI18nRuntime(targetGlobal = globalThis) {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src/renderer/locales');
   const bundles = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
   const ctx = vm.createContext({
-    console, Intl, URL, Date, Math, JSON, Object, Array, Map, Set, RegExp, String, Number, Boolean
+    console,
+    Intl,
+    URL,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Map,
+    Set,
+    RegExp,
+    String,
+    Number,
+    Boolean
   });
   ctx.globalThis = ctx;
   ctx.window = ctx;
@@ -37,18 +53,38 @@ function loadI18nRuntime(targetGlobal = globalThis) {
 
 function createLightweightDom() {
   class MockClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    add(...cls) { cls.forEach((c) => this._set.add(c)); this._sync(); }
-    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._sync(); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => this._set.add(c));
+      this._sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._sync();
+    }
     toggle(c, force) {
       const on = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (on) this._set.add(c); else this._set.delete(c);
+      if (on) this._set.add(c);
+      else this._set.delete(c);
       this._sync();
       return on;
     }
-    contains(c) { return this._set.has(c); }
-    _sync() { this._el._className = [...this._set].join(' '); }
-    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    contains(c) {
+      return this._set.has(c);
+    }
+    _sync() {
+      this._el._className = [...this._set].join(' ');
+    }
+    _fromStr(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
   }
 
   class MockNode {
@@ -60,7 +96,13 @@ function createLightweightDom() {
       this.parentNode = null;
       this.children = [];
       this.attributes = new Map();
-      this.style = { setProperty() {}, removeProperty() {}, getPropertyValue() { return ''; } };
+      this.style = {
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue() {
+          return '';
+        }
+      };
       this.hidden = false;
       this.disabled = false;
       this.tabIndex = -1;
@@ -70,9 +112,15 @@ function createLightweightDom() {
       this.title = '';
       this._listeners = new Map();
     }
-    get childNodes() { return this.children; }
-    get childElementCount() { return this.children.filter((c) => c instanceof MockNode).length; }
-    get firstChild() { return this.children[0] || null; }
+    get childNodes() {
+      return this.children;
+    }
+    get childElementCount() {
+      return this.children.filter((c) => c instanceof MockNode).length;
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get lastElementChild() {
       const els = this.children.filter((c) => c instanceof MockNode);
       return els.length ? els[els.length - 1] : null;
@@ -83,10 +131,19 @@ function createLightweightDom() {
       const idx = p.children.indexOf(this);
       return idx >= 0 && idx + 1 < p.children.length ? p.children[idx + 1] : null;
     }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.attributes.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.attributes.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._fromStr(v);
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -103,15 +160,29 @@ function createLightweightDom() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    setAttribute(k, v) { this.attributes.set(k, String(v)); }
-    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
-    hasAttribute(k) { return this.attributes.has(k); }
-    removeAttribute(k) { this.attributes.delete(k); }
-    getRootNode() { return this.ownerDocument; }
-    getBoundingClientRect() {
-      return this.hidden ? { left: 0, top: 0, width: 0, height: 0 } : { left: 0, top: 0, width: 340, height: 500 };
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
     }
-    getClientRects() { return this.hidden ? [] : [{ width: 340, height: 500 }]; }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(k);
+    }
+    removeAttribute(k) {
+      this.attributes.delete(k);
+    }
+    getRootNode() {
+      return this.ownerDocument;
+    }
+    getBoundingClientRect() {
+      return this.hidden
+        ? { left: 0, top: 0, width: 0, height: 0 }
+        : { left: 0, top: 0, width: 340, height: 500 };
+    }
+    getClientRects() {
+      return this.hidden ? [] : [{ width: 340, height: 500 }];
+    }
     appendChild(child) {
       if (!child) return child;
       if (child._isFrag || child.nodeType === 11) {
@@ -142,7 +213,10 @@ function createLightweightDom() {
       return child;
     }
     replaceChildren(...nodes) {
-      for (const c of this.children) { c.parentElement = null; c.parentNode = null; }
+      for (const c of this.children) {
+        c.parentElement = null;
+        c.parentNode = null;
+      }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -163,7 +237,10 @@ function createLightweightDom() {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return this.classList.contains(p.slice(1));
@@ -197,7 +274,9 @@ function createLightweightDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       const list = this._listeners.get(type) || [];
       list.push(fn);
@@ -213,7 +292,9 @@ function createLightweightDom() {
       const evt = { type, target: this, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const fn of list) fn(evt);
     }
-    click() { this.dispatchEvent('click'); }
+    click() {
+      this.dispatchEvent('click');
+    }
   }
 
   const doc = {
@@ -221,20 +302,41 @@ function createLightweightDom() {
     head: null,
     body: null,
     defaultView: null,
-    createElement(tag) { return new MockNode(tag, doc); },
-    createElementNS(_ns, tag) { return new MockNode(tag, doc); },
-    createTextNode(txt) { return { nodeType: 3, nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null, parentNode: null }; },
+    createElement(tag) {
+      return new MockNode(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockNode(tag, doc);
+    },
+    createTextNode(txt) {
+      return {
+        nodeType: 3,
+        nodeValue: String(txt ?? ''),
+        textContent: String(txt ?? ''),
+        parentElement: null,
+        parentNode: null
+      };
+    },
     createDocumentFragment() {
       return {
         nodeType: 11,
         _isFrag: true,
         children: [],
-        appendChild(c) { this.children.push(c); return c; }
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
       };
     },
-    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null; },
-    querySelector(sel) { return doc.body.querySelector(sel); },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -284,9 +386,7 @@ function buildRichTurnSessionData() {
           key: 'mcpInstructions',
           label: 'MCP & Ephemeral Prompt',
           tokens: 1850,
-          entries: [
-            { label: 'SessionStart snapshot', category: 'ephemeral', tokens: 1850 }
-          ]
+          entries: [{ label: 'SessionStart snapshot', category: 'ephemeral', tokens: 1850 }]
         }
       ]
     },
@@ -375,16 +475,62 @@ function buildRichTurnSessionData() {
     ],
     agentCollabHub: {
       subagents: [
-        { id: 'sub-1', role: 'i18n Verifier', model: 'Gemini Carbon', status: 'done', elapsedMs: 640 },
-        { id: 'sub-2', role: 'Visual QA Probe', model: 'Gemini Neon', status: 'running', elapsedMs: 410 }
+        {
+          id: 'sub-1',
+          role: 'i18n Verifier',
+          model: 'Gemini Carbon',
+          status: 'done',
+          elapsedMs: 640
+        },
+        {
+          id: 'sub-2',
+          role: 'Visual QA Probe',
+          model: 'Gemini Neon',
+          status: 'running',
+          elapsedMs: 410
+        }
       ]
     },
     executionTrace: {
       totalSpanSec: 10.6,
       nodes: [
-        { id: 'n1', category: 'user', label: 'user', turnIndex: 4, stepIndex: 12, startMs: baseMs, endMs: baseMs + 100, durationSec: 0.1, tokens: 1200, status: 'ok' },
-        { id: 'n2', category: 'assistant', label: 'Gemini Neon (XHigh)', turnIndex: 4, stepIndex: 12, startMs: baseMs + 100, endMs: baseMs + 3620, durationSec: 3.52, inputTokens: 16000, cacheReadTokens: 222000, outputTokens: 480, status: 'ok' },
-        { id: 'n3', category: 'tool', label: 'run_command', turnIndex: 4, stepIndex: 16, startMs: baseMs + 9920, endMs: baseMs + 10540, durationSec: 0.62, status: 'ok' }
+        {
+          id: 'n1',
+          category: 'user',
+          label: 'user',
+          turnIndex: 4,
+          stepIndex: 12,
+          startMs: baseMs,
+          endMs: baseMs + 100,
+          durationSec: 0.1,
+          tokens: 1200,
+          status: 'ok'
+        },
+        {
+          id: 'n2',
+          category: 'assistant',
+          label: 'Gemini Neon (XHigh)',
+          turnIndex: 4,
+          stepIndex: 12,
+          startMs: baseMs + 100,
+          endMs: baseMs + 3620,
+          durationSec: 3.52,
+          inputTokens: 16000,
+          cacheReadTokens: 222000,
+          outputTokens: 480,
+          status: 'ok'
+        },
+        {
+          id: 'n3',
+          category: 'tool',
+          label: 'run_command',
+          turnIndex: 4,
+          stepIndex: 16,
+          startMs: baseMs + 9920,
+          endMs: baseMs + 10540,
+          durationSec: 0.62,
+          status: 'ok'
+        }
       ]
     }
   };
@@ -406,7 +552,10 @@ test('1. buildKernelXraySnapshot: 完整推演 L1-L7 七层底层内核状态机
   assert.equal(snap.activeLayerId, 'l5_safety');
   assert.equal(snap.activeLayerCode, 'L5');
   assert.equal(snap.layers.length, 7);
-  assert.deepEqual(snap.layers.map((l) => l.code), ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']);
+  assert.deepEqual(
+    snap.layers.map((l) => l.code),
+    ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']
+  );
 
   assert.equal(snap.injections.breakdownByKind.rules, 11200);
   assert.equal(snap.injections.breakdownByKind.memory, 8300);
@@ -450,29 +599,34 @@ test('1. buildKernelXraySnapshot: 完整推演 L1-L7 七层底层内核状态机
 
 test('2. L3 限流退避 (429) 与 L2 压缩触发分支精确区分', () => {
   loadI18nRuntime(globalThis);
-  const snap = kernelXray.buildKernelXraySnapshot({
-    lang: 'zh-CN',
-    contextUsed: 118000,
-    contextBudget: 512000,
-    contextChangeEvents: [
-      { type: 'compact', stepIndex: 5, beforeTokens: 430000, afterTokens: 118000 }
-    ],
-    sessionCalls: [{
-      stepIndex: 5,
-      inputTokens: 96000,
-      cacheReadTokens: 12000,
-      cacheWriteTokens: 10000,
-      httpStatus: 429,
+  const snap = kernelXray.buildKernelXraySnapshot(
+    {
+      lang: 'zh-CN',
+      contextUsed: 118000,
+      contextBudget: 512000,
+      contextChangeEvents: [
+        { type: 'compact', stepIndex: 5, beforeTokens: 430000, afterTokens: 118000 }
+      ],
+      sessionCalls: [
+        {
+          stepIndex: 5,
+          inputTokens: 96000,
+          cacheReadTokens: 12000,
+          cacheWriteTokens: 10000,
+          httpStatus: 429,
+          rateLimitBackoffMs: 3200,
+          retryCount: 2,
+          ttftMs: 450
+        }
+      ]
+    },
+    {
+      isRunning: true,
+      phase: 'rate_limit',
       rateLimitBackoffMs: 3200,
-      retryCount: 2,
-      ttftMs: 450
-    }]
-  }, {
-    isRunning: true,
-    phase: 'rate_limit',
-    rateLimitBackoffMs: 3200,
-    rateLimitRetryCount: 2
-  });
+      rateLimitRetryCount: 2
+    }
+  );
 
   assert.equal(snap.activeLayerCode, 'L3');
   assert.equal(snap.contextCache.compactionTriggered, true);
@@ -493,7 +647,12 @@ test('3. 主聊天区原生「正在运行 / Running」微状态副标挂载器�
   chatRow.appendChild(spinner);
   chatRow.appendChild(nativeRunSpan);
   Object.defineProperty(chatRow, 'childNodes', {
-    get() { return { length: this.children.length, [Symbol.iterator]: () => this.children[Symbol.iterator]() }; }
+    get() {
+      return {
+        length: this.children.length,
+        [Symbol.iterator]: () => this.children[Symbol.iterator]()
+      };
+    }
   });
   doc.body.appendChild(chatRow);
 
@@ -526,7 +685,9 @@ test('3. 主聊天区原生「正在运行 / Running」微状态副标挂载器�
   assert.equal(badges2.length, 1);
   assert.match(badges2[0].textContent, /L5 安全审查 1\.2s/);
 
-  const idleSnap = kernelXray.buildKernelXraySnapshot(buildRichTurnSessionData(), { isRunning: false });
+  const idleSnap = kernelXray.buildKernelXraySnapshot(buildRichTurnSessionData(), {
+    isRunning: false
+  });
   const res3 = kernelXray.syncChatRunningBadge(doc, idleSnap);
   assert.equal(res3.mounted, 0);
   assert.equal(res3.cleared, 1);
@@ -555,9 +716,19 @@ test('4. 形态一 · 精简面板实时内核透视脉冲条：胶囊展示、�
     calls: richData.sessionCalls,
     breakdown: richData.breakdown,
     isStreaming: true,
-    liveSignal: { isRunning: true, phase: 'safety_review', activeToolName: 'run_command', safetyReviewMs: 1240, elapsedMs: 6420 }
+    liveSignal: {
+      isRunning: true,
+      phase: 'safety_review',
+      activeToolName: 'run_command',
+      safetyReviewMs: 1240,
+      elapsedMs: 6420
+    }
   });
-  const qModel = compactMod.buildCompactQuotaModel({ lang: 'zh-CN', theme: 'dark', quotaView: null });
+  const qModel = compactMod.buildCompactQuotaModel({
+    lang: 'zh-CN',
+    theme: 'dark',
+    quotaView: null
+  });
 
   const renderRes = ctrl.render(ctxModel, qModel, { force: true });
   assert.equal(renderRes.mounted, true);
@@ -567,12 +738,19 @@ test('4. 形态一 · 精简面板实时内核透视脉冲条：胶囊展示、�
   assert.equal(kxWrap.getAttribute('data-kx-running'), 'true');
   assert.equal(kxWrap.getAttribute('data-kx-expanded'), 'false');
   assert.ok(doc.querySelector('[data-testid="ag-compact-kernel-xray-timer"]'), '运行态显示读秒');
-  assert.equal(doc.querySelector('[data-testid="ag-compact-kernel-xray-drawer"]'), null, '默认收起抽屉');
+  assert.equal(
+    doc.querySelector('[data-testid="ag-compact-kernel-xray-drawer"]'),
+    null,
+    '默认收起抽屉'
+  );
 
   const toggleBtn = doc.querySelector('[data-testid="ag-compact-kernel-xray-toggle"]');
   toggleBtn.click();
   assert.equal(kxWrap.getAttribute('data-kx-expanded'), 'true');
-  assert.ok(doc.querySelector('[data-testid="ag-compact-kernel-xray-bars"]'), '展开后显示 7 层比例横条');
+  assert.ok(
+    doc.querySelector('[data-testid="ag-compact-kernel-xray-bars"]'),
+    '展开后显示 7 层比例横条'
+  );
   const stepsBox = doc.querySelector('[data-testid="ag-compact-kernel-xray-steps"]');
   assert.ok(stepsBox, '展开后显示原子微动作流水单');
   assert.ok(stepsBox.children.length >= 2);
@@ -592,7 +770,14 @@ test('4. 形态一 · 精简面板实时内核透视脉冲条：胶囊展示、�
 
 test('5. 形态二 · 完整面板「时间泳道 | 内核透视」双视图切换、Sliding Pill、禁用词红线与层级筛选', () => {
   const doc = createLightweightDom();
-  const sandbox = { console, setTimeout, clearTimeout, document: doc, require, __dirname: path.join(ROOT, 'src/renderer') };
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    document: doc,
+    require,
+    __dirname: path.join(ROOT, 'src/renderer')
+  };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   loadI18nRuntime(sandbox);
@@ -631,26 +816,49 @@ test('5. 形态二 · 完整面板「时间泳道 | 内核透视」双视图切�
 
   const nodes = container.querySelectorAll('[data-om-kx-node]');
   assert.equal(nodes.length, 7);
-  assert.deepEqual(nodes.map((n) => n.getAttribute('data-om-kx-node')), ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']);
+  assert.deepEqual(
+    nodes.map((n) => n.getAttribute('data-om-kx-node')),
+    ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']
+  );
 
   assert.ok(container.querySelector('[data-om-kx-ratio-bar="true"]'));
-  assert.ok(container.querySelector('[data-om-kx-injections="true"]').textContent.includes('AGENTS.md'));
-  assert.ok(container.querySelector('[data-om-kx-safety-local="true"]').textContent.includes('1 次'));
-  assert.ok(container.querySelector('[data-om-kx-safety-cloud="true"]').textContent.includes('2 次'));
+  assert.ok(
+    container.querySelector('[data-om-kx-injections="true"]').textContent.includes('AGENTS.md')
+  );
+  assert.ok(
+    container.querySelector('[data-om-kx-safety-local="true"]').textContent.includes('1 次')
+  );
+  assert.ok(
+    container.querySelector('[data-om-kx-safety-cloud="true"]').textContent.includes('2 次')
+  );
   const allStepRows = container.querySelectorAll('[data-om-kx-step-row]');
   assert.equal(allStepRows.length, 3);
-  assert.ok(container.querySelector('[data-om-kx-loop="true"]').textContent.includes('i18n Verifier'));
+  assert.ok(
+    container.querySelector('[data-om-kx-loop="true"]').textContent.includes('i18n Verifier')
+  );
 
   const l5Node = container.querySelector('[data-om-kx-node="L5"]');
   l5Node.click();
-  assert.equal(container.querySelectorAll('[data-om-kx-step-row]').length, 2, '选中 L5 仅展示云端审查步骤');
+  assert.equal(
+    container.querySelectorAll('[data-om-kx-step-row]').length,
+    2,
+    '选中 L5 仅展示云端审查步骤'
+  );
   const resetBtn = container.querySelector('[data-om-kx-reset-filter="true"]');
   assert.ok(resetBtn);
   resetBtn.click();
-  assert.equal(container.querySelectorAll('[data-om-kx-step-row]').length, 3, '点击全部层级恢复全部步骤');
+  assert.equal(
+    container.querySelectorAll('[data-om-kx-step-row]').length,
+    3,
+    '点击全部层级恢复全部步骤'
+  );
 
   const traceStyleEl = doc.getElementById('ag-om-execution-trace-view-style');
-  assert.ok(traceStyleEl && traceStyleEl.textContent.includes('.om-trace-modes[hidden]') && traceStyleEl.textContent.includes('display: none !important'));
+  assert.ok(
+    traceStyleEl &&
+      traceStyleEl.textContent.includes('.om-trace-modes[hidden]') &&
+      traceStyleEl.textContent.includes('display: none !important')
+  );
 
   handle.cleanup();
 });
@@ -666,4 +874,366 @@ test('6. 21 国语言词条完整性与打包产物 lib/meter-renderer.js 校验
   assert.ok(bundleCode.includes('__AGKernelXray'), '构建产物已包含 __AGKernelXray');
   assert.ok(bundleCode.includes('ag-compact-kernel-xray'), '构建产物已包含精简面板脉冲条');
   assert.ok(bundleCode.includes('om-trace-view-slider'), '构建产物已包含完整面板滑动药丸切换器');
+});
+
+test('7. timing fallback chains resolve timingSummary, turns, traceNodes, and activeCall.streamingSec', () => {
+  loadI18nRuntime(globalThis);
+  const snapFromSummaryAndStream = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 48000,
+    contextBudget: 200000,
+    timingSummary: { avgTtftSec: 1.45 },
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        thinkingTokens: 320,
+        outputTokens: 180,
+        streamingSec: 2.35
+      }
+    ],
+    turns: [{ turnIndex: 1, ttftSec: 0.85, durationSec: 5.5 }],
+    executionTrace: {
+      nodes: [
+        { id: 'th-1', category: 'thinking', turnIndex: 1, durationSec: 1.2 },
+        { id: 'th-2', category: 'thinking', turnIndex: 1, durationSec: 0.45 }
+      ]
+    }
+  });
+
+  assert.equal(snapFromSummaryAndStream.waitRateLimit.ttftMs, 1450);
+  assert.equal(snapFromSummaryAndStream.streamSplit.thinkingMs, 1650);
+  assert.equal(snapFromSummaryAndStream.streamSplit.outputMs, 2350);
+  assert.equal(snapFromSummaryAndStream.layers[2].durationMs, 1450);
+  assert.equal(snapFromSummaryAndStream.layers[2].durationSource, 'measured');
+  assert.equal(snapFromSummaryAndStream.layers[3].durationMs, 4000);
+  assert.equal(snapFromSummaryAndStream.layers[3].durationSource, 'measured');
+  assert.equal(snapFromSummaryAndStream.bottleneckLayerCode, 'L4');
+
+  const snapFromTurnFallback = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 32000,
+    contextBudget: 200000,
+    sessionCalls: [
+      {
+        turnIndex: 2,
+        stepIndex: 2,
+        thinkingTokens: 0,
+        outputTokens: 250
+      }
+    ],
+    turns: [{ turnIndex: 2, ttftSec: 0.9, durationSec: 3.4 }]
+  });
+
+  assert.equal(snapFromTurnFallback.waitRateLimit.ttftMs, 900);
+  assert.equal(snapFromTurnFallback.streamSplit.thinkingMs, 0);
+  assert.equal(snapFromTurnFallback.streamSplit.outputMs, 2500);
+  assert.equal(snapFromTurnFallback.layers[2].durationMs, 900);
+  assert.equal(snapFromTurnFallback.layers[3].durationMs, 2500);
+});
+
+test('8. missing cache telemetry stays null/unknown while real 0% telemetry reports cache_miss_rebuild', () => {
+  loadI18nRuntime(globalThis);
+  const missingCacheSnap = kernelXray.buildKernelXraySnapshot(
+    {
+      lang: 'en',
+      contextUsed: 96000,
+      contextBudget: 200000,
+      sessionCalls: [
+        {
+          turnIndex: 1,
+          stepIndex: 1,
+          inputTokens: 96000,
+          ttftMs: 500
+        }
+      ]
+    },
+    {
+      isRunning: true,
+      phase: 'context'
+    }
+  );
+
+  assert.equal(missingCacheSnap.contextCache.cacheHitPct, null);
+  assert.equal(missingCacheSnap.contextCache.cacheRebuildTokens, 0);
+  assert.equal(missingCacheSnap.contextCache.status, 'unknown');
+  assert.equal(missingCacheSnap.layers[1].headline.includes('%'), false);
+  assert.equal(missingCacheSnap.layers[1].headline.includes('null'), false);
+  assert.equal(missingCacheSnap.readySummaryText.includes('null'), false);
+  assert.equal(missingCacheSnap.readySummaryText.includes('—%'), false);
+  assert.equal(missingCacheSnap.chatMicroBadgeText.includes('null'), false);
+  assert.equal(missingCacheSnap.chatMicroBadgeText.includes('—%'), false);
+
+  const realZeroFromWriteSnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 96000,
+    contextBudget: 200000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        inputTokens: 92000,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 4000,
+        ttftMs: 500
+      }
+    ]
+  });
+  assert.equal(realZeroFromWriteSnap.contextCache.cacheHitPct, 0);
+  assert.equal(realZeroFromWriteSnap.contextCache.cacheRebuildTokens, 4000);
+  assert.equal(realZeroFromWriteSnap.contextCache.status, 'cache_miss_rebuild');
+
+  const realZeroFromSummarySnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 96000,
+    contextBudget: 200000,
+    cacheSummary: { hitRatePct: 0 },
+    sessionCalls: [{ turnIndex: 1, stepIndex: 1, ttftMs: 500 }]
+  });
+  assert.equal(realZeroFromSummarySnap.contextCache.cacheHitPct, 0);
+  assert.equal(realZeroFromSummarySnap.contextCache.status, 'cache_miss_rebuild');
+
+  const idleMissingSnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 96000,
+    contextBudget: 200000,
+    sessionCalls: [{ turnIndex: 1, stepIndex: 1, ttftMs: 500 }]
+  });
+  assert.notEqual(
+    kernelXray.computeKernelXraySignature(idleMissingSnap),
+    kernelXray.computeKernelXraySignature(realZeroFromSummarySnap),
+    'signature must distinguish unknown null cacheHitPct from real 0%'
+  );
+
+  // Verify execution-trace.js renders null cacheHitPct safely without "null" or empty "%"
+  const doc = createLightweightDom();
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    document: doc,
+    require,
+    __dirname: path.join(ROOT, 'src/renderer')
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  loadI18nRuntime(sandbox);
+  sandbox.__AGKernelXray = kernelXray;
+  vm.createContext(sandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'src/renderer/execution-trace.js'), 'utf8'),
+    sandbox
+  );
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const handle = sandbox.renderExecutionTraceInto(
+    container,
+    {
+      lang: 'en',
+      modelLabel: 'Gemini Pro',
+      contextUsed: 96000,
+      contextBudget: 200000,
+      sessionCalls: [{ turnIndex: 1, stepIndex: 1, inputTokens: 96000, ttftMs: 500 }]
+    },
+    { lang: 'en', active: true }
+  );
+  container.querySelector('[data-om-trace-view="xray"]').click();
+  const xrayStage = container.querySelector('[data-om-trace-xray-view="true"]');
+  assert.equal(xrayStage.textContent.includes('null'), false);
+  assert.equal(/Cache hit\s*%/.test(xrayStage.textContent), false);
+  handle.cleanup();
+});
+
+test('9. unmeasured L1/L2/L7 stay 0ms and attributed-only L5 is excluded from totalLayerMs, sharePct, and bottleneckLayerCode', () => {
+  loadI18nRuntime(globalThis);
+  const unmeasuredOnlySnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    contextChangeEvents: [
+      { type: 'compact', stepIndex: 1, beforeTokens: 300000, afterTokens: 180000 }
+    ],
+    breakdown: {
+      items: [
+        {
+          key: 'rules',
+          label: 'System Rules',
+          tokens: 6000,
+          entries: [{ label: 'AGENTS.md', category: 'rules', tokens: 6000 }]
+        }
+      ]
+    },
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        toolCalls: [{ id: 'tc-unmeasured', name: 'edit_file', path: 'src/app.js' }]
+      }
+    ]
+  });
+
+  const byCode = Object.fromEntries(unmeasuredOnlySnap.layers.map((l) => [l.code, l]));
+  assert.equal(byCode.L1.durationMs, 0);
+  assert.equal(byCode.L1.durationSource, 'none');
+  assert.equal(byCode.L1.estimated, false);
+  assert.equal(byCode.L2.durationMs, 0);
+  assert.equal(byCode.L2.durationSource, 'none');
+  assert.equal(byCode.L2.estimated, false);
+  assert.equal(byCode.L7.durationMs, 0);
+  assert.equal(byCode.L7.durationSource, 'none');
+  assert.equal(byCode.L7.estimated, false);
+
+  assert.equal(byCode.L5.durationMs, 1250);
+  assert.equal(byCode.L5.durationSource, 'attributed');
+  assert.equal(byCode.L5.estimated, true);
+  assert.equal(byCode.L5.sharePct, 0);
+
+  assert.equal(unmeasuredOnlySnap.totalLayerMs, 0);
+  assert.equal(unmeasuredOnlySnap.bottleneckLayerCode, null);
+  assert.equal(unmeasuredOnlySnap.safetyAudit.ratioPct, 0);
+  assert.ok(unmeasuredOnlySnap.layers.every((l) => l.sharePct === 0));
+
+  const mixedMeasuredAndAttributedSnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        ttftSec: 0.9,
+        toolCalls: [{ id: 'tc-attr', name: 'edit_file', path: 'src/app.js' }]
+      }
+    ]
+  });
+
+  const mixedByCode = Object.fromEntries(
+    mixedMeasuredAndAttributedSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(mixedByCode.L3.durationMs, 900);
+  assert.equal(mixedByCode.L3.durationSource, 'measured');
+  assert.equal(mixedByCode.L3.estimated, false);
+  assert.equal(mixedByCode.L3.sharePct, 100);
+  assert.equal(mixedByCode.L5.durationMs, 1250);
+  assert.equal(mixedByCode.L5.durationSource, 'attributed');
+  assert.equal(mixedByCode.L5.estimated, true);
+  assert.equal(mixedByCode.L5.sharePct, 0);
+  assert.equal(mixedMeasuredAndAttributedSnap.totalLayerMs, 900);
+  assert.equal(mixedMeasuredAndAttributedSnap.bottleneckLayerCode, 'L3');
+});
+
+test('10. mixed-provenance L5 and httpStatus 429 fallback keep measured and estimated durations separate', () => {
+  loadI18nRuntime(globalThis);
+  const mixedL5Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        ttftSec: 0.9,
+        toolCalls: [
+          { id: 'tc-measured', name: 'edit_file', path: 'src/a.js', safetyReviewMs: 10 },
+          { id: 'tc-unmeasured', name: 'edit_file', path: 'src/b.js' }
+        ]
+      }
+    ]
+  });
+
+  const mixedL5ByCode = Object.fromEntries(mixedL5Snap.layers.map((l) => [l.code, l]));
+  assert.equal(mixedL5Snap.totalLayerMs, 910);
+  assert.equal(mixedL5Snap.bottleneckLayerCode, 'L3');
+  assert.equal(mixedL5ByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixedL5ByCode.L3.estimatedDurationMs, 0);
+  assert.equal(mixedL5ByCode.L3.durationSource, 'measured');
+  assert.equal(mixedL5ByCode.L3.estimated, false);
+  assert.equal(mixedL5ByCode.L3.sharePct, 98.9);
+
+  assert.equal(mixedL5ByCode.L5.durationMs, 1260);
+  assert.equal(mixedL5ByCode.L5.measuredDurationMs, 10);
+  assert.equal(mixedL5ByCode.L5.estimatedDurationMs, 1250);
+  assert.equal(mixedL5ByCode.L5.durationSource, 'mixed');
+  assert.equal(mixedL5ByCode.L5.estimated, true);
+  assert.equal(mixedL5ByCode.L5.sharePct, 1.1);
+  assert.equal(mixedL5Snap.safetyAudit.totalSafetyMs, 1260);
+  assert.equal(mixedL5Snap.safetyAudit.measuredSafetyMs, 10);
+  assert.equal(mixedL5Snap.safetyAudit.estimatedSafetyMs, 1250);
+  assert.equal(mixedL5Snap.safetyAudit.ratioPct, 1.1);
+
+  const fallback429Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    activeCall: { httpStatus: 429 }
+  });
+
+  const fallback429ByCode = Object.fromEntries(fallback429Snap.layers.map((l) => [l.code, l]));
+  assert.equal(fallback429Snap.hasAnyData, true);
+  assert.equal(fallback429Snap.waitRateLimit.statusCode, 429);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitActive, true);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitBackoffMs, 2400);
+  assert.equal(fallback429Snap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(fallback429Snap.waitRateLimit.estimatedRateLimitBackoffMs, 2400);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitBackoffSource, 'attributed');
+  assert.equal(fallback429ByCode.L3.durationMs, 2400);
+  assert.equal(fallback429ByCode.L3.measuredDurationMs, 0);
+  assert.equal(fallback429ByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(fallback429ByCode.L3.durationSource, 'attributed');
+  assert.equal(fallback429ByCode.L3.estimated, true);
+  assert.equal(fallback429ByCode.L3.sharePct, 0);
+  assert.equal(fallback429Snap.totalLayerMs, 0);
+  assert.equal(fallback429Snap.bottleneckLayerCode, null);
+
+  const mixedL3Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    activeCall: { httpStatus: 429, ttftSec: 0.9 }
+  });
+  const mixedL3ByCode = Object.fromEntries(mixedL3Snap.layers.map((l) => [l.code, l]));
+  assert.equal(mixedL3ByCode.L3.durationMs, 3300);
+  assert.equal(mixedL3ByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixedL3ByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(mixedL3ByCode.L3.durationSource, 'mixed');
+  assert.equal(mixedL3ByCode.L3.estimated, true);
+  assert.equal(mixedL3ByCode.L3.sharePct, 100);
+  assert.equal(mixedL3Snap.totalLayerMs, 900);
+  assert.equal(mixedL3Snap.bottleneckLayerCode, 'L3');
+
+  const mixed429TtftElapsedSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'en' },
+    { httpStatus: 429, ttftElapsedMs: 900 }
+  );
+  const mixed429TtftElapsedByCode = Object.fromEntries(
+    mixed429TtftElapsedSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.ttftMs, 900);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.estimatedRateLimitBackoffMs, 2400);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.rateLimitBackoffMs, 2400);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.rateLimitBackoffSource, 'attributed');
+  assert.equal(mixed429TtftElapsedByCode.L3.durationMs, 3300);
+  assert.equal(mixed429TtftElapsedByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixed429TtftElapsedByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(mixed429TtftElapsedByCode.L3.durationSource, 'mixed');
+  assert.equal(mixed429TtftElapsedByCode.L3.estimated, true);
+  assert.equal(mixed429TtftElapsedByCode.L3.sharePct, 100);
+  assert.equal(mixed429TtftElapsedSnap.totalLayerMs, 900);
+  assert.equal(mixed429TtftElapsedSnap.bottleneckLayerCode, 'L3');
+
+  const explicitZeroBackoffSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'en' },
+    { httpStatus: 429, ttftElapsedMs: 900, rateLimitBackoffMs: 0 }
+  );
+  const explicitZeroBackoffByCode = Object.fromEntries(
+    explicitZeroBackoffSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.ttftMs, 900);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.estimatedRateLimitBackoffMs, 0);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.rateLimitBackoffSource, 'none');
+  assert.equal(explicitZeroBackoffByCode.L3.durationMs, 900);
+  assert.equal(explicitZeroBackoffByCode.L3.measuredDurationMs, 900);
+  assert.equal(explicitZeroBackoffByCode.L3.estimatedDurationMs, 0);
+  assert.equal(explicitZeroBackoffByCode.L3.durationSource, 'measured');
+  assert.equal(explicitZeroBackoffByCode.L3.estimated, false);
+  assert.equal(explicitZeroBackoffSnap.totalLayerMs, 900);
 });
