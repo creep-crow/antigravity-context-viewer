@@ -234,7 +234,8 @@ function createExtensionController(vscodeApi, options = {}) {
     sessions: [],
     activeSessionId: null,
     workspaceUnmatched: false,
-    noWorkspaceFolder: false
+    noWorkspaceFolder: false,
+    error: null
   };
   let sidebarView = null;
   let editorPanel = null;
@@ -364,7 +365,8 @@ function createExtensionController(vscodeApi, options = {}) {
       activeSessionId: getEffectiveSessionId(),
       pinnedSessionId,
       workspaceUnmatched: Boolean(lastSessionsPayload.workspaceUnmatched),
-      noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder)
+      noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder),
+      error: lastSessionsPayload.error || null
     };
   }
 
@@ -504,7 +506,8 @@ function createExtensionController(vscodeApi, options = {}) {
         activeSessionId: getEffectiveSessionId(),
         pinnedSessionId,
         workspaceUnmatched: Boolean(lastSessionsPayload.workspaceUnmatched),
-        noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder)
+        noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder),
+        error: lastSessionsPayload.error || null
       }
     });
   }
@@ -594,6 +597,12 @@ function createExtensionController(vscodeApi, options = {}) {
         void refreshAll({ force: true });
         return;
       }
+      if (msg.type === 'open-diagnostics') {
+        try {
+          outputChannel?.show?.(true);
+        } catch {}
+        return;
+      }
       if (msg.type === 'open-in-tab') {
         openDashboardPanel(lastPanel || readConfiguration(vscodeApi).defaultPanel);
         return;
@@ -645,13 +654,41 @@ function createExtensionController(vscodeApi, options = {}) {
             sessions: sessionsRes.sessions,
             activeSessionId: sessionsRes.activeSessionId || null,
             workspaceUnmatched: Boolean(sessionsRes.workspaceUnmatched),
-            noWorkspaceFolder: Boolean(sessionsRes.noWorkspaceFolder)
+            noWorkspaceFolder: Boolean(sessionsRes.noWorkspaceFolder),
+            error: null
+          };
+          postSessionsToWebviews();
+        } else if (sessionsRes && sessionsRes.ok === false) {
+          const errSummary = String(sessionsRes.error || 'Failed to load sessions')
+            .split(/\r?\n/)[0]
+            .trim()
+            .slice(0, 200);
+          lastSessionsPayload = {
+            connected: false,
+            sessions: [],
+            activeSessionId: null,
+            workspaceUnmatched: false,
+            noWorkspaceFolder: !wsPath,
+            error: errSummary
           };
           postSessionsToWebviews();
         }
       } catch (err) {
-        logDiag(`refreshAll /ide-sessions failed: ${err?.message || err}`);
+        const errSummary = String(err?.message || err || 'Connection failed')
+          .split(/\r?\n/)[0]
+          .trim()
+          .slice(0, 200);
+        logDiag(`refreshAll /ide-sessions failed: ${errSummary}`);
         if (disposed || runEpoch !== refreshMutationEpoch) return null;
+        lastSessionsPayload = {
+          connected: false,
+          sessions: [],
+          activeSessionId: null,
+          workspaceUnmatched: false,
+          noWorkspaceFolder: !wsPath,
+          error: errSummary
+        };
+        postSessionsToWebviews();
       }
 
       try {
@@ -1165,6 +1202,8 @@ function createExtensionController(vscodeApi, options = {}) {
       lastPanel,
       activeSessionId: getEffectiveSessionId(),
       isSessionPinned: Boolean(pinnedSessionId),
+      connected: Boolean(lastSessionsPayload.connected),
+      lastSessionsError: lastSessionsPayload.error || null,
       sessionsCount: lastSessionsPayload.sessions?.length || 0,
       workspaceUnmatched: Boolean(lastSessionsPayload.workspaceUnmatched),
       noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder),

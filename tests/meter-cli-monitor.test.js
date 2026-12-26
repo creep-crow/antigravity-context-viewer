@@ -1210,3 +1210,269 @@ test('17. getSessionDetail latestCw 来源判定：账本会话不重复计入 c
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDetail、core、ledger-export 与浏览器内联 computeCacheHitRate 全口径对齐', () => {
+  const vm = require('node:vm');
+  const ledgerExport = require('../lib/meter-ledger-export');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-unify-norm-'));
+  cliMonitor.clearCliMonitorScanCacheForTest();
+  try {
+    const cliDir = path.join(tmpDir, 'cli');
+    const agDir = path.join(tmpDir, 'ag');
+    const stateDir = path.join(tmpDir, 'state');
+    fs.mkdirSync(cliDir, { recursive: true });
+    fs.mkdirSync(agDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+
+    const nowMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+    const fixtures = [
+      {
+        name: 'disjoint',
+        sid: '11111111-1111-4111-8111-111111111111',
+        expectedHitRate: 16.7,
+        call: {
+          callId: 'norm-call-disjoint',
+          cascadeId: '11111111-1111-4111-8111-111111111111',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          inputTokens: 4000,
+          cacheCreationInputTokens: 6000,
+          cacheReadTokens: 2000,
+          outputTokens: 500,
+          timestamp: nowMs - 4000,
+          created_at: new Date(nowMs - 4000).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      },
+      {
+        name: 'numeric_cacheCreationTokensIncluded',
+        sid: '22222222-2222-4222-8222-222222222222',
+        expectedHitRate: 16.7,
+        call: {
+          callId: 'norm-call-num-cw',
+          cascadeId: '22222222-2222-4222-8222-222222222222',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          inputTokens: 10000,
+          cacheCreationInputTokens: 6000,
+          cacheCreationTokensIncluded: 6000,
+          cacheReadTokens: 2000,
+          outputTokens: 500,
+          timestamp: nowMs - 3000,
+          created_at: new Date(nowMs - 3000).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      },
+      {
+        name: 'freshInputIncludesCacheWrite',
+        sid: '33333333-3333-4333-8333-333333333333',
+        expectedHitRate: 16.7,
+        call: {
+          callId: 'norm-call-fresh-cw',
+          cascadeId: '33333333-3333-4333-8333-333333333333',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          inputTokens: 10000,
+          cacheCreationInputTokens: 6000,
+          freshInputIncludesCacheWrite: true,
+          cacheReadTokens: 2000,
+          outputTokens: 500,
+          timestamp: nowMs - 2000,
+          created_at: new Date(nowMs - 2000).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      },
+      {
+        name: 'boolean_inputIncludesCache_and_cacheCreationTokensIncluded',
+        sid: '44444444-4444-4444-8444-444444444444',
+        expectedHitRate: 66.7,
+        call: {
+          callId: 'norm-call-full-incl',
+          cascadeId: '44444444-4444-4444-8444-444444444444',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          inputTokens: 12000,
+          cacheCreationInputTokens: 2000,
+          cacheReadTokens: 8000,
+          outputTokens: 500,
+          inputIncludesCache: true,
+          cacheCreationTokensIncluded: true,
+          timestamp: nowMs - 1000,
+          created_at: new Date(nowMs - 1000).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      },
+      {
+        name: 'snake_case_cache_read_input_tokens_alias',
+        sid: '55555555-5555-4555-8555-555555555555',
+        expectedHitRate: 66.7,
+        call: {
+          callId: 'norm-call-snake-alias',
+          cascadeId: '55555555-5555-4555-8555-555555555555',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          input_tokens: 2000,
+          cache_creation_input_tokens: 2000,
+          cache_read_input_tokens: 8000,
+          output_tokens: 500,
+          timestamp: nowMs - 500,
+          created_at: new Date(nowMs - 500).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      },
+      {
+        name: 'uncachedInputTokens_with_numeric_cacheCreationTokensIncluded',
+        sid: '66666666-6666-4666-8666-666666666666',
+        expectedHitRate: 66.7,
+        call: {
+          callId: 'norm-call-uncached-num-cw',
+          cascadeId: '66666666-6666-4666-8666-666666666666',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          uncachedInputTokens: 2000,
+          cacheCreationTokensIncluded: 2000,
+          cacheReadTokens: 8000,
+          outputTokens: 500,
+          timestamp: nowMs - 250,
+          created_at: new Date(nowMs - 250).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      }
+    ];
+
+    const callsMap = {};
+    for (const fx of fixtures) {
+      callsMap[fx.call.callId] = fx.call;
+      const logDir = path.join(cliDir, 'brain', fx.sid, '.system_generated', 'logs');
+      fs.mkdirSync(logDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(logDir, 'transcript.jsonl'),
+        JSON.stringify({
+          step_index: 0,
+          type: 'USER_INPUT',
+          created_at: new Date(nowMs - 5000).toISOString(),
+          content: fx.name
+        }) + '\n',
+        'utf8'
+      );
+    }
+    fs.writeFileSync(
+      path.join(agDir, 'pricing_ledger_v1.json'),
+      JSON.stringify({ version: 1, calls: callsMap }),
+      'utf8'
+    );
+
+    const scan = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs });
+
+    // Verify computeCacheHitRate.toString() executes cleanly in a standalone browser-like VM context
+    const browserFn = vm.runInNewContext(
+      `(${cliMonitor.computeCacheHitRate.toString()})`,
+      Object.create(null)
+    );
+
+    for (const fx of fixtures) {
+      const ledgerNorm = ledgerExport.resolveNormalizedLedgerTokens(fx.call);
+      const exportRow = ledgerExport.buildExportLedgerRow(fx.call, fx.call.callId);
+      const grouped = core.groupSessionCallsByTurns([], [fx.call], {
+        cascadeId: fx.sid,
+        sessionSource: 'cli'
+      });
+      const scanned = scan.sessions.find((s) => s.sessionId === fx.sid);
+      const detail = cliMonitor.getSessionDetail({
+        sessionId: fx.sid,
+        source: 'cli',
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs
+      });
+
+      assert.ok(scanned, `${fx.name}: scanCliSessions should find session`);
+      assert.equal(detail.ok, true, `${fx.name}: getSessionDetail should succeed`);
+
+      // Total tokens = 12500 across all four surfaces
+      assert.equal(
+        ledgerNorm.totalTokens,
+        12500,
+        `${fx.name}: resolveNormalizedLedgerTokens totalTokens`
+      );
+      assert.equal(
+        grouped.sessionTokenTotals.totalTokens,
+        12500,
+        `${fx.name}: core.groupSessionCallsByTurns totalTokens`
+      );
+      assert.equal(
+        grouped.sessionTokenTotals.isConsistent,
+        true,
+        `${fx.name}: sessionTokenTotals.isConsistent`
+      );
+      assert.equal(
+        scanned.sessionTotalTokens,
+        12500,
+        `${fx.name}: scanCliSessions sessionTotalTokens`
+      );
+      assert.equal(
+        scanned.contextUsedTokens,
+        12500,
+        `${fx.name}: scanCliSessions contextUsedTokens`
+      );
+      assert.equal(
+        detail.sessionTotalTokens,
+        12500,
+        `${fx.name}: getSessionDetail sessionTotalTokens`
+      );
+      assert.equal(
+        detail.contextUsedTokens,
+        12500,
+        `${fx.name}: getSessionDetail contextUsedTokens`
+      );
+
+      // Cache hit rate parity across all surfaces + standalone browser computeCacheHitRate
+      assert.equal(
+        exportRow.cacheHitRate,
+        fx.expectedHitRate,
+        `${fx.name}: buildExportLedgerRow cacheHitRate`
+      );
+      assert.equal(
+        grouped.cacheSummary.cacheReadPct,
+        fx.expectedHitRate,
+        `${fx.name}: core cacheSummary`
+      );
+      assert.equal(
+        scanned.cacheHitRate,
+        fx.expectedHitRate,
+        `${fx.name}: scanCliSessions cacheHitRate`
+      );
+      assert.equal(
+        detail.cacheHitRate,
+        fx.expectedHitRate,
+        `${fx.name}: getSessionDetail cacheHitRate`
+      );
+      assert.equal(
+        cliMonitor.computeCacheHitRate(fx.call),
+        fx.expectedHitRate,
+        `${fx.name}: computeCacheHitRate`
+      );
+      assert.equal(
+        browserFn(fx.call),
+        fx.expectedHitRate,
+        `${fx.name}: browser computeCacheHitRate.toString()`
+      );
+    }
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

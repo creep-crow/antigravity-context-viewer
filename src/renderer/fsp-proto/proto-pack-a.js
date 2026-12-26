@@ -81,6 +81,7 @@
       'fsp.c01.mGap': '距压缩阈值',
       'fsp.c01.mCost': '估算费用',
       'fsp.c01.mHit': '缓存命中率',
+      'session.radar.filterWrite': '写',
       'fsp.c01.mSpd': '生成速度',
       'fsp.c01.mErr': '异常与重试',
       'fsp.c01.mTok': '累计 Token',
@@ -231,6 +232,7 @@
       'fsp.c01.mGap': 'To Compaction',
       'fsp.c01.mCost': 'Est. Cost',
       'fsp.c01.mHit': 'Cache Hit',
+      'session.radar.filterWrite': 'Write',
       'fsp.c01.mSpd': 'Gen Speed',
       'fsp.c01.mErr': 'Errors & Retries',
       'fsp.c01.mTok': 'Total Tokens',
@@ -381,6 +383,7 @@
       'fsp.c01.mGap': '距壓縮閾值',
       'fsp.c01.mCost': '估算費用',
       'fsp.c01.mHit': '快取命中率',
+      'session.radar.filterWrite': '寫',
       'fsp.c01.mSpd': '生成速度',
       'fsp.c01.mErr': '異常與重試',
       'fsp.c01.mTok': '累計 Token',
@@ -796,7 +799,7 @@
 
     let cmpSeen = 0;
     for (const c of calls) {
-      if (c.comp) cmpSeen = 1;
+      if (c.comp) cmpSeen += 1;
       c.cmp = cmpSeen;
     }
 
@@ -1448,8 +1451,11 @@
         tone: (m) => (m.hit >= 0.9 ? '--ok' : m.hit >= 0.75 ? '--warn' : '--bad'),
         v: (m) => pctF(m.hit) + '%',
         sub: (m) => `${m.brk} 次断缓`,
-        d3: (m) => `读 ${fT(m.read)} / 新 ${fT(m.neu)}`,
-        s: (q) => (q.cache + q.fresh > 0 ? (q.cache / (q.cache + q.fresh)) * 100 : 100), pt: (x) => x.toFixed(1) + '%' },
+        d3: (m) => `读 ${fT(m.read)}${m.unc > 0 ? ` / ${t('session.radar.filterWrite')} ${fT(m.unc)}` : ''} / 新 ${fT(m.neu)}`,
+        s: (q) => {
+          const totalIn = (q.cache || 0) + (q.fresh || 0) + (q.wr || 0);
+          return totalIn > 0 ? ((q.cache || 0) / totalIn) * 100 : 0;
+        }, pt: (x) => x.toFixed(1) + '%' },
       { k: 'spd', th: [258, 228, 192], inv: 1, l: t('fsp.c01.mSpd'),
         tone: () => (isLive() ? '--live' : '--t3'),
         v: (m) => Math.round(m.spdLast) + ' tok/s',

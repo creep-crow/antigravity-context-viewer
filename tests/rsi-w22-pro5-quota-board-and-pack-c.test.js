@@ -9,6 +9,10 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 const QUOTA_BOARD_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-board.js'), 'utf8');
 const PACK_C_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-c.js'), 'utf8');
+const FSP_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+  'utf8'
+);
 const core = require(path.join(ROOT, 'lib', 'meter-core.js'));
 
 function createMockCanvasCtx() {
@@ -16,6 +20,8 @@ function createMockCanvasCtx() {
     save() {},
     restore() {},
     setTransform() {},
+    translate() {},
+    rotate() {},
     scale() {},
     clearRect() {},
     fillRect() {},
@@ -24,7 +30,10 @@ function createMockCanvasCtx() {
     closePath() {},
     moveTo() {},
     lineTo() {},
+    quadraticCurveTo() {},
+    bezierCurveTo() {},
     arc() {},
+    ellipse() {},
     rect() {},
     roundRect() {},
     fill() {},
@@ -32,6 +41,7 @@ function createMockCanvasCtx() {
     clip() {},
     drawImage() {},
     fillText() {},
+    strokeText() {},
     setLineDash() {},
     measureText(txt) { return { width: String(txt || '').length * 6 }; },
     createLinearGradient() { return { addColorStop() {} }; }
@@ -1011,8 +1021,8 @@ test('R22-09: Card 12 延迟画布框选在 pointercancel / lostpointercapture /
   const now = Date.now();
   const samples = [];
   for (let i = 0; i < 30; i += 1) {
-    samples.push({ seq: i + 1, lane: 0, tsMs: now - (30 - i) * 2000, latencyMs: 8 + (i % 5) * 3 });
-    samples.push({ seq: i + 1, lane: 1, tsMs: now - (30 - i) * 2000, latencyMs: 5 + (i % 4) * 2 });
+    samples.push({ seq: i + 1, lane: 0, tsMs: now - (30 - i) * 3000, latencyMs: 8 + (i % 5) * 3 });
+    samples.push({ seq: i + 1, lane: 1, tsMs: now - (30 - i) * 3000, latencyMs: 5 + (i % 4) * 2 });
   }
   const ctrl = packC.mountCard12(host, { samples, requests: [{ n: 1 }, { n: 2 }], attachments: [] }, {
     width: 1080,
@@ -1162,4 +1172,503 @@ test('R22-09: C07 / C09 / C10 画布 mousemove 悬停单帧 rAF 合帧并复用�
   h09.destroy();
   h10.destroy();
   assert.equal(pendingRafCount(), 0);
+});
+
+test('Card 12 normalizeLiveData12: maps real ipcSamples without fabricating fallback diagnostics', () => {
+  const { packC } = createPackCDomEnv();
+  const now = Date.now();
+  const norm = packC.helpers.normalizeLiveData12({
+    refreshSeq: 7,
+    ipcSamples: [
+      { t: -30, ipc: 1.5, frame: 2.4, tsMs: now - 30000, seq: 5 },
+      { t: -15, ipc: 4.2, frame: 3.1, tsMs: now - 15000, seq: 6 },
+      { t: 0, ipc: 2.8, frame: 5.6, tsMs: now, seq: 7 }
+    ],
+    attachments: [],
+    requests: [{ n: 1, contextTokens: 1200 }]
+  });
+
+  assert.equal(norm.refreshSeq, 7);
+  assert.equal(norm.samples.length, 6);
+  assert.deepEqual(
+    Array.from(norm.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+    [1.5, 4.2, 2.8]
+  );
+  assert.deepEqual(
+    Array.from(norm.samples.filter((s) => s.lane === 1).map((s) => s.latencyMs)),
+    [2.4, 3.1, 5.6]
+  );
+  assert.equal(norm.latency, 2.8);
+  assert.equal(norm.frameMs, 5.6);
+  assert.equal(norm.fieldCoverage.length, 0);
+  assert.equal(norm.attachments.length, 0);
+  assert.equal(norm.requests.length, 1);
+  assert.equal(norm.requests[0].ttftSec, null);
+  assert.equal(norm.requests[0].tps, null);
+  assert.equal(norm.requests[0].costUSD, null);
+  assert.equal(norm.requests[0].totalDurationSec, null);
+  assert.equal(norm.requests[0].stepIndex, null);
+  assert.equal(norm.requests[0].stepCount, null);
+});
+
+test('Card 12 normalizeLiveData12: empty session returns empty arrays and honest zero/null counters', () => {
+  const { packC } = createPackCDomEnv();
+  const norm = packC.helpers.normalizeLiveData12({});
+
+  assert.equal(norm.refreshSeq, 0);
+  assert.equal(norm.stepsCount, 0);
+  assert.equal(norm.contextUsed, 0);
+  assert.equal(norm.latency, null);
+  assert.equal(norm.frameMs, null);
+  assert.equal(norm.requests.length, 0);
+  assert.equal(norm.samples.length, 0);
+  assert.equal(norm.fieldCoverage.length, 0);
+  assert.equal(norm.attachments.length, 0);
+});
+
+test('Card 12 normalizeLiveData12: preserves genuine 0 metrics and nullifies missing values', () => {
+  const { packC } = createPackCDomEnv();
+  const now = Date.now();
+  const norm = packC.helpers.normalizeLiveData12({
+    refreshSeq: 0,
+    stepsCount: 0,
+    contextUsed: 0,
+    ipcSamples: [{ t: 0, ipc: 0, frame: 0, tsMs: now, seq: 1 }],
+    requests: [
+      {
+        n: 1,
+        ttftSec: 0,
+        tps: 0,
+        costUSD: 0,
+        totalDurationSec: 0,
+        stepIndex: 0,
+        stepCount: 0
+      },
+      {
+        n: 2
+      }
+    ]
+  });
+
+  assert.equal(norm.latency, 0);
+  assert.equal(norm.frameMs, 0);
+  assert.equal(norm.requests[0].ttftSec, 0);
+  assert.equal(norm.requests[0].tps, 0);
+  assert.equal(norm.requests[0].costUSD, 0);
+  assert.equal(norm.requests[0].totalDurationSec, 0);
+  assert.equal(norm.requests[0].stepIndex, 0);
+  assert.equal(norm.requests[0].stepCount, 0);
+  assert.equal(norm.requests[1].ttftSec, null);
+  assert.equal(norm.requests[1].tps, null);
+  assert.equal(norm.requests[1].costUSD, null);
+  assert.equal(norm.requests[1].totalDurationSec, null);
+  assert.equal(norm.requests[1].stepIndex, null);
+  assert.equal(norm.requests[1].stepCount, null);
+});
+
+test('Card 12 mountCard12: renders empty states across all views and guards req drawer on empty session', () => {
+  const { packC, doc } = createPackCDomEnv();
+  const host = doc.createElement('div');
+  doc.body.appendChild(host);
+
+  const ctrl = packC.mountCard12(
+    host,
+    {},
+    {
+      width: 1080,
+      height: 520,
+      tier: 'FS',
+      lang: 'en',
+      disableResizeObserver: true
+    }
+  );
+
+  const htmlClassic = host.innerHTML;
+  assert.ok(htmlClassic.includes('—'), 'classic view should display — for missing latency/frameMs');
+  assert.ok(
+    !htmlClassic.includes('req:38'),
+    'classic view must not contain hardcoded req:38 fallback'
+  );
+  assert.ok(
+    !htmlClassic.includes('layout.png'),
+    'classic view must not contain fabricated demo attachments'
+  );
+  assert.ok(
+    !htmlClassic.includes('trace.mp4'),
+    'classic view must not contain fabricated demo attachments'
+  );
+  assert.ok(
+    !htmlClassic.includes('#1268'),
+    'classic view must not contain fabricated refreshSeq #1268'
+  );
+
+  for (const view of ['digest', 'hybrid', 'pipeline', 'triage']) {
+    ctrl.setView(view);
+    const html = host.innerHTML;
+    assert.ok(!html.includes('req:38'), `${view} view must not contain hardcoded req:38 fallback`);
+    assert.ok(
+      !html.includes('85 tok/s'),
+      `${view} view must not contain hardcoded 85 tok/s fallback`
+    );
+  }
+
+  assert.doesNotThrow(() => {
+    ctrl.openNode('req:1');
+  }, 'opening req drawer on empty session must not throw');
+  assert.ok(host.innerHTML.includes('No requests recorded in this session'));
+
+  ctrl.update({
+    requests: [{ n: 1, contextTokens: 1000 }]
+  });
+  assert.doesNotThrow(() => {
+    ctrl.openNode('req:1');
+  }, 'opening req drawer with null numeric metrics must not throw');
+  assert.ok(host.innerHTML.includes('—'));
+
+  ctrl.destroy();
+});
+
+function createFspCard12PipelineEnv() {
+  const { doc, win } = createPackCDomEnv();
+  const hostEl = doc.createElement('div');
+  const panelEl = doc.createElement('div');
+  panelEl.clientWidth = 1280;
+  panelEl.clientHeight = 820;
+  panelEl.offsetWidth = 1280;
+  panelEl.offsetHeight = 820;
+  panelEl.innerHTML = `
+    <div id="pane-ctx-session" class="ctx-tab-pane active">
+      <div id="fsp-root" class="fsp-root" data-fsp-tier="M" data-fsp-active-preset="panorama">
+        <div id="fsp-topchrome" class="fsp-topchrome">
+          <div id="fsp-pbar" class="fsp-pbar"></div>
+          <div id="fsp-guide" class="fsp-guide"></div>
+          <div id="fsp-fb" class="fsp-fb">
+            <div id="fsp-qbox" class="fsp-qbox">
+              <input id="fsp-q" class="fsp-q" type="search" />
+              <button id="fsp-qclear" class="fsp-qclear" type="button">×</button>
+            </div>
+            <div class="fsp-scopes"></div>
+            <span class="fsp-cnt"></span>
+          </div>
+          <div id="fsp-fsbar" class="fsp-fsbar"></div>
+        </div>
+        <div id="fsp-stage" class="fsp-stage">
+          <div id="fsp-grid" class="fsp-grid"></div>
+          <div id="fsp-drawer-backdrop" class="fsp-drawer-backdrop"></div>
+          <aside id="fsp-drawer" class="fsp-drawer">
+            <div class="fsp-dh"></div>
+            <div class="fsp-dtree">
+              <div class="fsp-dtr-lbl"><span class="fsp-dmode"></span></div>
+              <div class="fsp-dcrumb"></div>
+            </div>
+            <div class="fsp-db"></div>
+          </aside>
+        </div>
+        <div id="fsp-qpop" class="fsp-qpop" hidden></div>
+        <div id="fsp-cust" class="fsp-cust" hidden></div>
+        <div id="fsp-toast" class="fsp-toast"></div>
+      </div>
+    </div>
+  `;
+  hostEl.appendChild(panelEl);
+  doc.body.appendChild(hostEl);
+
+  const shadowRoot = {
+    querySelector: (sel) => panelEl.querySelector(sel),
+    querySelectorAll: (sel) => panelEl.querySelectorAll(sel),
+    getElementById: (id) => panelEl.querySelector(`#${id}`),
+    addEventListener() {},
+    removeEventListener() {}
+  };
+
+  let rafSeq = 0;
+  const sandbox = {
+    window: win,
+    document: doc,
+    ShadowRoot: function ShadowRoot() {},
+    getComputedStyle: win.getComputedStyle,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    requestAnimationFrame: () => ++rafSeq,
+    cancelAnimationFrame() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    performance: { now: () => 1000 },
+    __AGContextMeterCore: core,
+    console,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Date,
+    RegExp,
+    JSON,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  win.__AGContextMeterCore = core;
+  vm.createContext(sandbox);
+  vm.runInContext(FSP_SRC, sandbox, { filename: 'full-session-panel.js' });
+
+  const capturedLiveData = [];
+  let card12Host = null;
+  const packC = sandbox.__AGProtoPackC || win.__AGProtoPackC;
+  assert.ok(
+    packC && typeof packC.mountCard12 === 'function',
+    'FSP bundle must expose __AGProtoPackC.mountCard12'
+  );
+  const origMountCard12 = packC.mountCard12;
+  packC.mountCard12 = function wrappedMountCard12(host, liveData, opts) {
+    card12Host = host;
+    capturedLiveData.push(liveData);
+    const handle = origMountCard12.call(this, host, liveData, opts);
+    if (handle && typeof handle.update === 'function') {
+      const origUpdate = handle.update;
+      handle.update = function wrappedUpdate(nextLiveData, nextOpts) {
+        capturedLiveData.push(nextLiveData);
+        return origUpdate.call(this, nextLiveData, nextOpts);
+      };
+    }
+    return handle;
+  };
+
+  const ctrl = sandbox.__AGFullSessionPanel.createFullSessionPanelController({
+    getShadowRoot: () => shadowRoot,
+    getHostEl: () => hostEl,
+    getPanelEl: () => panelEl,
+    getCore: () => core,
+    t: (k) => k,
+    getLang: () => 'en',
+    isLightTheme: () => false
+  });
+  ctrl.mount();
+  ctrl.layout(true);
+  ctrl.setFullscreen('tech-drawer');
+
+  const makePayload = (extra = {}) => ({
+    conversationId: 'sess-card12-ipc-pipeline',
+    timeline: {
+      cascadeId: 'sess-card12-ipc-pipeline',
+      sessionTitle: 'Card 12 IPC Pipeline Test',
+      turns: [],
+      contextFromDb: { source: 'host_db', usedTokens: 1200, maxTokens: 200000, groups: [] },
+      contextChangeEvents: [],
+      fileActivities: [],
+      commandExecutions: [],
+      taskEvents: [],
+      attachmentsDetail: []
+    },
+    contextFromDb: { source: 'host_db', usedTokens: 1200, maxTokens: 200000, groups: [] },
+    contextInventory: {
+      totalTokens: 1200,
+      usedTokens: 1200,
+      rules: [],
+      skills: [],
+      mcpServers: []
+    },
+    taskList: [],
+    latest: {
+      cascadeId: 'sess-card12-ipc-pipeline',
+      tokens: 1200,
+      maxTokens: 200000,
+      model: 'claude-sonnet-4-6',
+      isStreaming: false
+    },
+    ...extra
+  });
+
+  const syncCard12 = () => {
+    ctrl.layout(true);
+    ctrl.ensureCardMounted('tech-drawer');
+    const latestLiveData = capturedLiveData[capturedLiveData.length - 1];
+    assert.ok(latestLiveData, 'Card 12 should receive liveData from buildProtoLiveData');
+    return {
+      liveData: latestLiveData,
+      normalized: packC.helpers.normalizeLiveData12(latestLiveData),
+      html: card12Host ? card12Host.innerHTML : ''
+    };
+  };
+
+  const getDrawerHtml = () => {
+    const db = panelEl.querySelector('#fsp-drawer .fsp-db');
+    return db ? db.innerHTML : '';
+  };
+
+  return { ctrl, makePayload, syncCard12, getDrawerHtml };
+}
+
+test('FSP updateData -> buildProtoLiveData -> Card 12: omits missing IPC samples without inventing fallbacks', () => {
+  const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
+  try {
+    // Initial updateData with no IPC latency
+    ctrl.updateData(makePayload());
+    // Second identical updateData hitting the fast-poll equivalent-skip branch with no IPC latency
+    ctrl.updateData(makePayload());
+    const { liveData, normalized, html } = syncCard12();
+
+    assert.equal(liveData.ipcLatencyMs, null);
+    assert.deepEqual(Array.from(liveData.ipcSamples.filter((s) => s.ipc != null)), []);
+    assert.deepEqual(Array.from(liveData.ipcLatencySamples), []);
+    assert.equal(normalized.latency, null);
+    assert.deepEqual(Array.from(normalized.samples.filter((s) => s.lane === 0)), []);
+    assert.ok(html.includes('—'), 'Card 12 should render — for missing IPC latency');
+    assert.ok(!html.includes('0.4ms'), 'Card 12 must not display synthetic 0.4ms fallback');
+    assert.ok(!html.includes('1.2ms'), 'Card 12 must not display synthetic 1.2ms fallback');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP updateData -> buildProtoLiveData -> Card 12: preserves single and repeated 0ms IPC samples without duplicating', () => {
+  const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
+  try {
+    // Single 0ms IPC sample must produce exactly [0], not [1.2, 1.2]
+    ctrl.updateData(makePayload({ ipcLatencyMs: 0 }));
+    const first = syncCard12();
+    assert.equal(first.liveData.ipcLatencyMs, 0);
+    assert.deepEqual(
+      Array.from(first.liveData.ipcSamples.filter((s) => s.ipc != null).map((s) => s.ipc)),
+      [0]
+    );
+    assert.deepEqual(Array.from(first.liveData.ipcLatencySamples.map((s) => s.latencyMs)), [0]);
+    assert.equal(first.normalized.latency, 0);
+    assert.deepEqual(
+      Array.from(first.normalized.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+      [0]
+    );
+    assert.ok(first.html.includes('0.0ms'), 'Card 12 should render genuine 0.0ms IPC latency');
+
+    // Two 0ms IPC samples (second hitting fast-poll skip path) must produce exactly [0, 0], not [1, 1, 1]
+    ctrl.updateData(makePayload({ ipcLatencyMs: 0 }));
+    const second = syncCard12();
+    assert.equal(second.liveData.ipcLatencyMs, 0);
+    assert.deepEqual(
+      Array.from(second.liveData.ipcSamples.filter((s) => s.ipc != null).map((s) => s.ipc)),
+      [0, 0]
+    );
+    assert.deepEqual(Array.from(second.liveData.ipcLatencySamples.map((s) => s.latencyMs)), [0, 0]);
+    assert.equal(second.normalized.latency, 0);
+    assert.deepEqual(
+      Array.from(second.normalized.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+      [0, 0]
+    );
+    assert.ok(second.html.includes('0.0ms'), 'Card 12 should keep genuine 0.0ms IPC latency');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP updateData -> buildProtoLiveData -> Card 12: preserves exact nonzero IPC samples without duplicating or appending missing updates', () => {
+  const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencyMs: 2.4 }));
+    ctrl.updateData(makePayload({ ipcLatencyMs: 5.7 }), { force: true });
+    // Subsequent update without IPC latency must not append a synthetic reading
+    ctrl.updateData(makePayload());
+    const { liveData, normalized, html } = syncCard12();
+
+    assert.equal(liveData.ipcLatencyMs, 5.7);
+    assert.deepEqual(
+      Array.from(liveData.ipcSamples.filter((s) => s.ipc != null).map((s) => s.ipc)),
+      [2.4, 5.7]
+    );
+    assert.deepEqual(Array.from(liveData.ipcLatencySamples.map((s) => s.latencyMs)), [2.4, 5.7]);
+    assert.equal(normalized.latency, 5.7);
+    assert.deepEqual(
+      Array.from(normalized.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+      [2.4, 5.7]
+    );
+    assert.ok(html.includes('5.7ms'), 'Card 12 should render latest nonzero IPC latency 5.7ms');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: formats IPC-only spike with missing render channel as dash', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencySamples: [{ latencyMs: 21 }] }));
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer for IPC-only spike must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.ok(
+      drawerHtml.includes('<span class="fsp-bad">21.0ms</span>'),
+      'IPC-only spike should highlight 21.0ms in spikes table'
+    );
+    assert.ok(drawerHtml.includes('—'), 'missing render channel should display as a dash');
+    assert.ok(!drawerHtml.includes('0.0ms'), 'missing render channel must not display as 0.0ms');
+    assert.match(
+      drawerHtml,
+      /<td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td><td[^>]*>—<\/td>/,
+      'spike row should show 21.0ms in IPC column and — in render column'
+    );
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: formats render-only spike with missing IPC channel as dash', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencySamples: [{ renderMs: 21 }] }));
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer for render-only spike must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.ok(
+      drawerHtml.includes('<span class="fsp-bad">21.0ms</span>'),
+      'render-only spike should highlight 21.0ms in spikes table'
+    );
+    assert.ok(drawerHtml.includes('—'), 'missing IPC channel should display as a dash');
+    assert.ok(!drawerHtml.includes('0.0ms'), 'missing IPC channel must not display as 0.0ms');
+    assert.match(
+      drawerHtml,
+      /<td[^>]*>—<\/td><td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td>/,
+      'spike row should show — in IPC column and 21.0ms in render column'
+    );
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: preserves real 0.0ms when one channel spikes and the other is 0', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(
+      makePayload({
+        ipcLatencySamples: [
+          { tsMs: Date.now() - 2000, latencyMs: 21, renderMs: 0, seq: 1 },
+          { tsMs: Date.now() - 1000, latencyMs: 0, renderMs: 22.5, seq: 2 }
+        ]
+      })
+    );
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer with spike + real 0 channel must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.match(
+      drawerHtml,
+      /<td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td><td[^>]*>0\.0ms<\/td>/,
+      'IPC spike with real 0 renderMs should show 21.0ms and 0.0ms'
+    );
+    assert.match(
+      drawerHtml,
+      /<td[^>]*>0\.0ms<\/td><td[^>]*><span class="fsp-bad">22\.5ms<\/span><\/td>/,
+      'render spike with real 0 latencyMs should show 0.0ms and 22.5ms'
+    );
+  } finally {
+    ctrl.dispose();
+  }
 });

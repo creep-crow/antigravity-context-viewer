@@ -342,6 +342,24 @@ test('R25-06 (b): 异步刷新候选期间用户手动切换账号后立即安�
   mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
   mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
   mgr.addAccountWithCredential({ email: 'c@example.com', accessToken: 'tc', refreshToken: 'rc', expiresAt: futureExp });
+  mgr.addAccountWithCredential({
+    email: 'e@example.com',
+    accessToken: 'te',
+    refreshToken: 're',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'f@example.com',
+    accessToken: 'tf',
+    refreshToken: 'rf',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'g@example.com',
+    accessToken: 'tg',
+    refreshToken: 'rg',
+    expiresAt: futureExp
+  });
   mgr.addAccountWithCredential({ email: 'd@example.com', accessToken: 'td', refreshToken: 'rd', expiresAt: futureExp });
 
   const s0 = mgr.loadStore();
@@ -358,7 +376,13 @@ test('R25-06 (b): 异步刷新候选期间用户手动切换账号后立即安�
     thresholdPct: 10,
     debounceSec: 0,
     cooldownSec: 10,
-    candidates: ['b@example.com', 'd@example.com']
+    candidates: [
+      'b@example.com',
+      'e@example.com',
+      'f@example.com',
+      'g@example.com',
+      'd@example.com'
+    ]
   });
 
   const evalRes = await mgr.evaluateAutoSwitch({
