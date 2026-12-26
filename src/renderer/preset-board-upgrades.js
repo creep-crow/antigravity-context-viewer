@@ -104,7 +104,7 @@
     let out = String(dict[key] || '');
     if (vars && typeof vars === 'object') {
       out = out.replace(/\{([^{}]+)\}/g, (match, tokenKey) => (
-        Object.prototype.hasOwnProperty.call(vars, tokenKey) ? String(vars[tokenKey] ?? '') : match
+        Object.hasOwn(vars, tokenKey) ? String(vars[tokenKey] ?? '') : match
       ));
     }
     return out;

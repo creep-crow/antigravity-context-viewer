@@ -8,7 +8,9 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const heuristics = require(path.join(ROOT, 'src', 'renderer', 'composer-dom-heuristics.js'));
-const { buildRenderer, IDE_EXCLUDED_RENDERER_MODULES } = require(path.join(ROOT, 'scripts', 'build-renderer.js'));
+const { buildRenderer, IDE_EXCLUDED_RENDERER_MODULES } = require(
+  path.join(ROOT, 'scripts', 'build-renderer.js')
+);
 
 const COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS = Object.freeze({
   buttonSelector: 'button, [role="button"]',
@@ -18,7 +20,8 @@ const COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS = Object.freeze({
 
 const COMPOSER_DRAFTS_TOOL_CARD_OPTIONS = Object.freeze({
   excludeSideQuestionTab: true,
-  toolCardTestIdRe: /(?:ask[-_]?question|question[-_]?card|multi[-_]?choice|choice[-_]?card|poll|quiz|approval|permission|tool[-_]?card|tool[-_]?call|tool[-_]?use|mcp[-_]?tool)/i,
+  toolCardTestIdRe:
+    /(?:ask[-_]?question|question[-_]?card|multi[-_]?choice|choice[-_]?card|poll|quiz|approval|permission|tool[-_]?card|tool[-_]?call|tool[-_]?use|mcp[-_]?tool)/i,
   extraStopTestIds: Object.freeze(['agent-input-box']),
   extraStopClasses: Object.freeze(['surface-composer']),
   requireParentElement: true,
@@ -44,11 +47,14 @@ function createMockNode({
     parentElement,
     ownerDocument,
     getAttribute(name) {
-      return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null;
+      return Object.hasOwn(attrs, name) ? attrs[name] : null;
     },
     querySelectorAll(selector) {
       const results = [];
-      const parts = selector.split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = selector
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const visit = (el) => {
         for (const child of el.children) {
           if (parts.some((p) => matchesSimpleSelector(child, p))) {
@@ -90,7 +96,10 @@ function matchesSimpleSelector(el, selector) {
   }
   const inputTypeMatch = /^input\[type="([^"]+)"\]$/i.exec(selector);
   if (inputTypeMatch) {
-    return tag === 'input' && String(el.getAttribute('type') || '').toLowerCase() === inputTypeMatch[1].toLowerCase();
+    return (
+      tag === 'input' &&
+      String(el.getAttribute('type') || '').toLowerCase() === inputTypeMatch[1].toLowerCase()
+    );
   }
   const attrValMatch = /^\[([^=\]]+)="([^"]+)"\]$/.exec(selector);
   if (attrValMatch) {
@@ -106,7 +115,12 @@ function matchesSimpleSelector(el, selector) {
 function createMockDoc(rootChildren = []) {
   const doc = { body: null, documentElement: null };
   const html = createMockNode({ tagName: 'HTML', ownerDocument: doc });
-  const body = createMockNode({ tagName: 'BODY', parentElement: html, ownerDocument: doc, children: rootChildren });
+  const body = createMockNode({
+    tagName: 'BODY',
+    parentElement: html,
+    ownerDocument: doc,
+    children: rootChildren
+  });
   html.children.push(body);
   doc.documentElement = html;
   doc.body = body;
@@ -127,9 +141,14 @@ test('1. composer-dom-heuristics.js exposes frozen UMD/CJS API on globalThis.__A
 test('2. hasMainComposerToolbarChrome default mode detects send/model/mode buttons and swallows errors', () => {
   assert.equal(heuristics.hasMainComposerToolbarChrome(null), false);
   assert.equal(heuristics.hasMainComposerToolbarChrome({}), false);
-  assert.equal(heuristics.hasMainComposerToolbarChrome({
-    querySelectorAll() { throw new Error('boom'); }
-  }), false);
+  assert.equal(
+    heuristics.hasMainComposerToolbarChrome({
+      querySelectorAll() {
+        throw new Error('boom');
+      }
+    }),
+    false
+  );
 
   const withSendTestId = createMockNode({
     children: [createMockNode({ tagName: 'BUTTON', attrs: { 'data-testid': 'send-button' } })]
@@ -137,7 +156,9 @@ test('2. hasMainComposerToolbarChrome default mode detects send/model/mode butto
   assert.equal(heuristics.hasMainComposerToolbarChrome(withSendTestId), true);
 
   const withModelTestId = createMockNode({
-    children: [createMockNode({ tagName: 'BUTTON', attrs: { 'data-testid': 'composer-model-picker' } })]
+    children: [
+      createMockNode({ tagName: 'BUTTON', attrs: { 'data-testid': 'composer-model-picker' } })
+    ]
   });
   assert.equal(heuristics.hasMainComposerToolbarChrome(withModelTestId), true);
 
@@ -177,9 +198,18 @@ test('2. hasMainComposerToolbarChrome default mode detects send/model/mode butto
 
 test('3. hasMainComposerToolbarChrome composer-drafts mode honors [role="button"], checkTestIdAndAria: false, and custom regex', () => {
   const sendOnly = createMockNode({
-    children: [createMockNode({ tagName: 'BUTTON', attrs: { 'data-testid': 'send-button', 'aria-label': 'Send' }, textContent: 'Go' })]
+    children: [
+      createMockNode({
+        tagName: 'BUTTON',
+        attrs: { 'data-testid': 'send-button', 'aria-label': 'Send' },
+        textContent: 'Go'
+      })
+    ]
   });
-  assert.equal(heuristics.hasMainComposerToolbarChrome(sendOnly, COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS), false);
+  assert.equal(
+    heuristics.hasMainComposerToolbarChrome(sendOnly, COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS),
+    false
+  );
 
   const roleButtons = createMockNode({
     children: [
@@ -187,7 +217,10 @@ test('3. hasMainComposerToolbarChrome composer-drafts mode honors [role="button"
       createMockNode({ tagName: 'DIV', attrs: { role: 'button' }, textContent: 'Flash' })
     ]
   });
-  assert.equal(heuristics.hasMainComposerToolbarChrome(roleButtons, COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS), true);
+  assert.equal(
+    heuristics.hasMainComposerToolbarChrome(roleButtons, COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS),
+    true
+  );
 
   const orchestratorAndSonnet = createMockNode({
     children: [
@@ -195,7 +228,13 @@ test('3. hasMainComposerToolbarChrome composer-drafts mode honors [role="button"
       createMockNode({ tagName: 'BUTTON', textContent: 'Sonnet' })
     ]
   });
-  assert.equal(heuristics.hasMainComposerToolbarChrome(orchestratorAndSonnet, COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS), false);
+  assert.equal(
+    heuristics.hasMainComposerToolbarChrome(
+      orchestratorAndSonnet,
+      COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS
+    ),
+    false
+  );
 });
 
 test('4. isInlineConversationToolCardInput preserves side-question-tab-conversation drift via excludeSideQuestionTab', () => {
@@ -212,12 +251,16 @@ test('4. isInlineConversationToolCardInput preserves side-question-tab-conversat
 
   // composer-glow.js & main.js pass excludeSideQuestionTab: false
   assert.equal(
-    heuristics.isInlineConversationToolCardInput(inputInSideQuestion, { excludeSideQuestionTab: false }),
+    heuristics.isInlineConversationToolCardInput(inputInSideQuestion, {
+      excludeSideQuestionTab: false
+    }),
     true
   );
   // next-prompt.js, typing-prediction-fx.js, typing-predictor.js, composer-drafts.js pass excludeSideQuestionTab: true
   assert.equal(
-    heuristics.isInlineConversationToolCardInput(inputInSideQuestion, { excludeSideQuestionTab: true }),
+    heuristics.isInlineConversationToolCardInput(inputInSideQuestion, {
+      excludeSideQuestionTab: true
+    }),
     false
   );
   // Default is excludeSideQuestionTab: true
@@ -230,7 +273,9 @@ test('5. isInlineConversationToolCardInput Pass 1 & Pass 2 heuristics (choices, 
 
   // Pass 1: message/turn ancestor attributes & testids
   const inAssistantMsg = createMockNode({ tagName: 'DIV' });
-  createMockDoc([createMockNode({ attrs: { 'data-testid': 'assistant-message' }, children: [inAssistantMsg] })]);
+  createMockDoc([
+    createMockNode({ attrs: { 'data-testid': 'assistant-message' }, children: [inAssistantMsg] })
+  ]);
   assert.equal(heuristics.isInlineConversationToolCardInput(inAssistantMsg), true);
 
   const inTurn = createMockNode({ tagName: 'DIV' });
@@ -248,9 +293,15 @@ test('5. isInlineConversationToolCardInput Pass 1 & Pass 2 heuristics (choices, 
     ]
   });
   createMockDoc([badgeCard]);
-  assert.equal(heuristics.isInlineConversationToolCardInput(badgeInput, { excludeSideQuestionTab: true }), true);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(badgeInput, { excludeSideQuestionTab: true }),
+    true
+  );
   // composer-drafts.js disables checkActionButtons -> false for badge + action button card without >= 2 choices
-  assert.equal(heuristics.isInlineConversationToolCardInput(badgeInput, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS), false);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(badgeInput, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS),
+    false
+  );
 
   // Pass 2 suppressed by main composer toolbar chrome
   const composerInput = createMockNode({ tagName: 'TEXTAREA' });
@@ -263,7 +314,10 @@ test('5. isInlineConversationToolCardInput Pass 1 & Pass 2 heuristics (choices, 
     ]
   });
   createMockDoc([composerBox]);
-  assert.equal(heuristics.isInlineConversationToolCardInput(composerInput, { excludeSideQuestionTab: true }), false);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(composerInput, { excludeSideQuestionTab: true }),
+    false
+  );
 });
 
 test('6. isInlineConversationToolCardInput composer-drafts mode honors stop rules, requireParentElement, and custom testid regex', () => {
@@ -278,8 +332,19 @@ test('6. isInlineConversationToolCardInput composer-drafts mode honors stop rule
     ]
   });
   createMockDoc([agentInputBox]);
-  assert.equal(heuristics.isInlineConversationToolCardInput(editorInAgentInput, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS), false);
-  assert.equal(heuristics.isInlineConversationToolCardInput(editorInAgentInput, { excludeSideQuestionTab: true }), true);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(
+      editorInAgentInput,
+      COMPOSER_DRAFTS_TOOL_CARD_OPTIONS
+    ),
+    false
+  );
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(editorInAgentInput, {
+      excludeSideQuestionTab: true
+    }),
+    true
+  );
 
   // extraStopClasses: surface-composer
   const editorInSurface = createMockNode({ tagName: 'DIV' });
@@ -292,8 +357,17 @@ test('6. isInlineConversationToolCardInput composer-drafts mode honors stop rule
     ]
   });
   createMockDoc([surfaceBox]);
-  assert.equal(heuristics.isInlineConversationToolCardInput(editorInSurface, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS), false);
-  assert.equal(heuristics.isInlineConversationToolCardInput(editorInSurface, { excludeSideQuestionTab: true }), true);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(
+      editorInSurface,
+      COMPOSER_DRAFTS_TOOL_CARD_OPTIONS
+    ),
+    false
+  );
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(editorInSurface, { excludeSideQuestionTab: true }),
+    true
+  );
 
   // requireParentElement: detached node with 2 choices
   const detachedCard = createMockNode({
@@ -304,19 +378,44 @@ test('6. isInlineConversationToolCardInput composer-drafts mode honors stop rule
       createMockNode({ tagName: 'INPUT', attrs: { type: 'radio' } })
     ]
   });
-  assert.equal(heuristics.isInlineConversationToolCardInput(detachedCard, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS), false);
-  assert.equal(heuristics.isInlineConversationToolCardInput(detachedCard, { excludeSideQuestionTab: true }), true);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(detachedCard, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS),
+    false
+  );
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(detachedCard, { excludeSideQuestionTab: true }),
+    true
+  );
 
   // Custom toolCardTestIdRe: multi-choice matches composer-drafts, not default; bare ask-box matches default, not composer-drafts
   const multiChoiceInput = createMockNode({ tagName: 'TEXTAREA' });
-  createMockDoc([createMockNode({ attrs: { 'data-testid': 'multi-choice-panel' }, children: [multiChoiceInput] })]);
-  assert.equal(heuristics.isInlineConversationToolCardInput(multiChoiceInput, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS), true);
-  assert.equal(heuristics.isInlineConversationToolCardInput(multiChoiceInput, { excludeSideQuestionTab: true }), false);
+  createMockDoc([
+    createMockNode({ attrs: { 'data-testid': 'multi-choice-panel' }, children: [multiChoiceInput] })
+  ]);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(
+      multiChoiceInput,
+      COMPOSER_DRAFTS_TOOL_CARD_OPTIONS
+    ),
+    true
+  );
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(multiChoiceInput, {
+      excludeSideQuestionTab: true
+    }),
+    false
+  );
 
   const askBoxInput = createMockNode({ tagName: 'TEXTAREA' });
   createMockDoc([createMockNode({ attrs: { 'data-testid': 'ask-box' }, children: [askBoxInput] })]);
-  assert.equal(heuristics.isInlineConversationToolCardInput(askBoxInput, { excludeSideQuestionTab: true }), true);
-  assert.equal(heuristics.isInlineConversationToolCardInput(askBoxInput, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS), false);
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(askBoxInput, { excludeSideQuestionTab: true }),
+    true
+  );
+  assert.equal(
+    heuristics.isInlineConversationToolCardInput(askBoxInput, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS),
+    false
+  );
 });
 
 test('7. All six renderer modules delegate to __AGComposerDomHeuristics and desktop/IDE builds bundle it before consumers', () => {
@@ -340,9 +439,16 @@ test('7. All six renderer modules delegate to __AGComposerDomHeuristics and desk
 
   for (const rel of consumers) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.ok(src.includes('__AGComposerDomHeuristics'), `${rel} must delegate to __AGComposerDomHeuristics`);
+    assert.ok(
+      src.includes('__AGComposerDomHeuristics'),
+      `${rel} must delegate to __AGComposerDomHeuristics`
+    );
     for (const sym of legacySymbols) {
-      assert.equal(src.includes(sym), false, `${rel} must not retain duplicated heuristic symbol ${sym}`);
+      assert.equal(
+        src.includes(sym),
+        false,
+        `${rel} must not retain duplicated heuristic symbol ${sym}`
+      );
     }
   }
 
@@ -355,12 +461,18 @@ test('7. All six renderer modules delegate to __AGComposerDomHeuristics and desk
     buildRenderer({ target: 'desktop', targetFile: desktopOut });
     buildRenderer({ target: 'ide', targetFile: ideOut });
 
-    for (const [label, filePath] of [['desktop', desktopOut], ['ide', ideOut]]) {
+    for (const [label, filePath] of [
+      ['desktop', desktopOut],
+      ['ide', ideOut]
+    ]) {
       const built = fs.readFileSync(filePath, 'utf8');
       const defIdx = built.indexOf('rootScope.__AGComposerDomHeuristics = api;');
       const useIdx = built.indexOf('getComposerDomHeuristics()?.isInlineConversationToolCardInput');
       assert.ok(defIdx > 0, `${label} build must include __AGComposerDomHeuristics definition`);
-      assert.ok(useIdx > defIdx, `${label} build must define __AGComposerDomHeuristics before consumers`);
+      assert.ok(
+        useIdx > defIdx,
+        `${label} build must define __AGComposerDomHeuristics before consumers`
+      );
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

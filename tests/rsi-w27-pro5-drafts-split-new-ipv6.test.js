@@ -124,8 +124,14 @@ function createMiniElement(tagName, attrs = {}, doc = null) {
     dispatchEvent(ev) {
       const evt = ev && typeof ev === 'object' ? ev : { type: String(ev || '') };
       if (!evt.target) evt.target = el;
-      if (typeof evt.stopPropagation !== 'function') evt.stopPropagation = () => { evt._stopped = true; };
-      if (typeof evt.preventDefault !== 'function') evt.preventDefault = () => { evt.defaultPrevented = true; };
+      if (typeof evt.stopPropagation !== 'function')
+        evt.stopPropagation = () => {
+          evt._stopped = true;
+        };
+      if (typeof evt.preventDefault !== 'function')
+        evt.preventDefault = () => {
+          evt.defaultPrevented = true;
+        };
       const set = listeners.get(evt.type);
       if (set) {
         for (const fn of Array.from(set)) fn(evt);
@@ -207,7 +213,11 @@ function matchesSingleSelector(el, rawSel) {
     if (el.id !== idTok.slice(1)) return false;
   }
   const clsMatches = withoutAttrs.match(/\.[a-zA-Z0-9_-]+/g) || [];
-  const clsSet = new Set(String(el.className || '').split(/\s+/).filter(Boolean));
+  const clsSet = new Set(
+    String(el.className || '')
+      .split(/\s+/)
+      .filter(Boolean)
+  );
   for (const clsTok of clsMatches) {
     if (!clsSet.has(clsTok.slice(1))) return false;
   }
@@ -215,7 +225,10 @@ function matchesSingleSelector(el, rawSel) {
 }
 
 function matchesSimpleSelector(el, selector) {
-  const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const groups = String(selector || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   for (const g of groups) {
     if (matchesSingleSelector(el, g)) return true;
   }
@@ -284,8 +297,8 @@ function buildDualNewSplitDom(opts = {}) {
     innerHeight: 900,
     screenX: 0,
     screenY: 0,
-    addEventListener() { },
-    removeEventListener() { },
+    addEventListener() {},
+    removeEventListener() {},
     getComputedStyle(el) {
       return {
         display: el?.style?.display || 'block',
@@ -299,38 +312,79 @@ function buildDualNewSplitDom(opts = {}) {
 
   const makePane = (slotKey, projectId, rectX) => {
     const wrapper = createMiniElement('div', { id: `wrap-${slotKey}` }, doc);
-    const pane = createMiniElement('div', {
-      id: `pane-${slotKey}`,
-      class: 'agy-home',
-      'data-pane-id': slotKey
-    }, doc);
+    const pane = createMiniElement(
+      'div',
+      {
+        id: `pane-${slotKey}`,
+        class: 'agy-home',
+        'data-pane-id': slotKey
+      },
+      doc
+    );
     pane._rect = { left: rectX, top: 0, right: rectX + 680, bottom: 900, width: 680, height: 900 };
 
-    const trigger = createMiniElement('button', {
-      id: `proj-trigger-${slotKey}`,
-      'data-testid': 'project-selector-trigger',
-      'data-project-selection': 'project',
-      'data-project-id': projectId
-    }, doc);
+    const trigger = createMiniElement(
+      'button',
+      {
+        id: `proj-trigger-${slotKey}`,
+        'data-testid': 'project-selector-trigger',
+        'data-project-selection': 'project',
+        'data-project-id': projectId
+      },
+      doc
+    );
     trigger.textContent = projectId;
-    trigger._rect = { left: rectX + 24, top: 24, right: rectX + 180, bottom: 56, width: 156, height: 32 };
+    trigger._rect = {
+      left: rectX + 24,
+      top: 24,
+      right: rectX + 180,
+      bottom: 56,
+      width: 156,
+      height: 32
+    };
 
-    const composer = createMiniElement('div', {
-      id: `composer-${slotKey}`,
-      class: 'surface-composer'
-    }, doc);
-    composer._rect = { left: rectX + 24, top: 740, right: rectX + 640, bottom: 840, width: 616, height: 100 };
+    const composer = createMiniElement(
+      'div',
+      {
+        id: `composer-${slotKey}`,
+        class: 'surface-composer'
+      },
+      doc
+    );
+    composer._rect = {
+      left: rectX + 24,
+      top: 740,
+      right: rectX + 640,
+      bottom: 840,
+      width: 616,
+      height: 100
+    };
 
-    const editor = createMiniElement('div', {
-      id: `editor-${slotKey}`,
-      'data-lexical-editor': 'true',
-      contenteditable: 'true'
-    }, doc);
-    editor._rect = { left: rectX + 36, top: 752, right: rectX + 628, bottom: 828, width: 592, height: 76 };
+    const editor = createMiniElement(
+      'div',
+      {
+        id: `editor-${slotKey}`,
+        'data-lexical-editor': 'true',
+        contenteditable: 'true'
+      },
+      doc
+    );
+    editor._rect = {
+      left: rectX + 36,
+      top: 752,
+      right: rectX + 628,
+      bottom: 828,
+      width: 592,
+      height: 76
+    };
 
-    const extraBtn = createMiniElement('button', {
-      id: `btn-${slotKey}`
-    }, doc);
+    const extraBtn = createMiniElement(
+      'button',
+      {
+        id: `btn-${slotKey}`
+      },
+      doc
+    );
 
     composer.appendChild(editor);
     pane.appendChild(trigger);
@@ -388,10 +442,7 @@ test('R27-07 findMainComposerEditor: /c/_new+_new?focused=_new 按触发控件�
 
   right.pane.setAttribute('data-focused', 'true');
   doc.activeElement = doc.body;
-  assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win }),
-    right.editor
-  );
+  assert.equal(AGComposerDrafts.findMainComposerEditor(doc, { window: win }), right.editor);
   assert.equal(
     AGComposerDrafts.findMainComposerEditor(doc, { window: win, targetScope: '_new' }),
     right.editor
@@ -399,18 +450,12 @@ test('R27-07 findMainComposerEditor: /c/_new+_new?focused=_new 按触发控件�
 
   right.pane.removeAttribute('data-focused');
   right.wrapper.setAttribute('data-focused', 'true');
-  assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win }),
-    right.editor
-  );
+  assert.equal(AGComposerDrafts.findMainComposerEditor(doc, { window: win }), right.editor);
   right.wrapper.removeAttribute('data-focused');
 
   left.pane.setAttribute('data-focused', 'true');
   doc.activeElement = right.trigger;
-  assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win }),
-    right.editor
-  );
+  assert.equal(AGComposerDrafts.findMainComposerEditor(doc, { window: win }), right.editor);
   assert.equal(
     AGComposerDrafts.findMainComposerEditor(doc, { window: win, targetScope: '_new' }),
     right.editor
@@ -418,7 +463,11 @@ test('R27-07 findMainComposerEditor: /c/_new+_new?focused=_new 按触发控件�
 
   doc.activeElement = doc.body;
   assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win, triggerEl: right.extraBtn, targetScope: '_new' }),
+    AGComposerDrafts.findMainComposerEditor(doc, {
+      window: win,
+      triggerEl: right.extraBtn,
+      targetScope: '_new'
+    }),
     right.editor
   );
 
@@ -432,23 +481,30 @@ test('R27-07 findMainComposerEditor: /c/_new+_new?focused=_new 按触发控件�
   doc.body.appendChild(mockBannerHost);
 
   assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win, triggerEl: mockRestoreBtn, targetScope: '_new' }),
+    AGComposerDrafts.findMainComposerEditor(doc, {
+      window: win,
+      triggerEl: mockRestoreBtn,
+      targetScope: '_new'
+    }),
     right.editor
   );
   doc.activeElement = mockBannerHost;
-  assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win }),
-    right.editor
-  );
+  assert.equal(AGComposerDrafts.findMainComposerEditor(doc, { window: win }), right.editor);
   doc.activeElement = doc.body;
   mockBannerHost.remove();
 
   assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win, targetScope: 'draft:new:proj-right' }),
+    AGComposerDrafts.findMainComposerEditor(doc, {
+      window: win,
+      targetScope: 'draft:new:proj-right'
+    }),
     right.editor
   );
   assert.equal(
-    AGComposerDrafts.findMainComposerEditor(doc, { window: win, targetScope: 'draft:new:proj-left' }),
+    AGComposerDrafts.findMainComposerEditor(doc, {
+      window: win,
+      targetScope: 'draft:new:proj-left'
+    }),
     left.editor
   );
 });
@@ -471,9 +527,13 @@ test('R27-07 端到端控制器: /c/_new+_new 右栏点击恢复胶囊与切换�
     })
   };
   const storage = {
-    getItem: (k) => (Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null),
-    setItem: (k, v) => { memStore[k] = String(v); },
-    removeItem: (k) => { delete memStore[k]; }
+    getItem: (k) => (Object.hasOwn(memStore, k) ? memStore[k] : null),
+    setItem: (k, v) => {
+      memStore[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete memStore[k];
+    }
   };
 
   left.pane.setAttribute('data-focused', 'true');
@@ -526,7 +586,7 @@ test('R27-07 900ms routePollTimer 后台休眠: 文档隐藏、Windows 最小化
   const origClearInterval = globalThis.clearInterval;
 
   globalThis.setInterval = (fn, ms) => {
-    const handle = { fn, ms, cleared: false, unref() { } };
+    const handle = { fn, ms, cleared: false, unref() {} };
     capturedIntervals.push(handle);
     return handle;
   };
@@ -616,13 +676,31 @@ test('R27-08 resolveHttpBase: 优先校验复用合法本地回环 origin/httpBa
   assert.equal(AGConfigBackupSyncUI.formatLoopbackHostForUrl('evil.example.com'), '');
   assert.equal(AGConfigBackupSyncUI.formatLoopbackHostForUrl('192.168.1.5'), '');
 
-  assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://[::1]:45123/'), 'http://[::1]:45123');
-  assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://::1:45124'), 'http://[::1]:45124');
-  assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://localhost:45125/'), 'http://localhost:45125');
-  assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://127.0.0.1:45126/api'), 'http://127.0.0.1:45126');
-  assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://[::1]', 45127), 'http://[::1]:45127');
+  assert.equal(
+    AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://[::1]:45123/'),
+    'http://[::1]:45123'
+  );
+  assert.equal(
+    AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://::1:45124'),
+    'http://[::1]:45124'
+  );
+  assert.equal(
+    AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://localhost:45125/'),
+    'http://localhost:45125'
+  );
+  assert.equal(
+    AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://127.0.0.1:45126/api'),
+    'http://127.0.0.1:45126'
+  );
+  assert.equal(
+    AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://[::1]', 45127),
+    'http://[::1]:45127'
+  );
   assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('https://evil.example.com:8443'), '');
-  assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://user:pass@127.0.0.1:45128'), '');
+  assert.equal(
+    AGConfigBackupSyncUI.normalizeLoopbackHttpBase('http://user:pass@127.0.0.1:45128'),
+    ''
+  );
   assert.equal(AGConfigBackupSyncUI.normalizeLoopbackHttpBase('file:///etc/passwd', 45129), '');
 
   const runLiveCase = async (liveObj, route, payload) => {
@@ -680,11 +758,7 @@ test('R27-08 resolveHttpBase: 优先校验复用合法本地回环 origin/httpBa
   );
   assert.equal(c5.url, 'http://[::1]:46105/config-backup-preview');
 
-  const c6 = await runLiveCase(
-    { port: 46106, token: 'tok-v4-default' },
-    '/config-sync-status',
-    {}
-  );
+  const c6 = await runLiveCase({ port: 46106, token: 'tok-v4-default' }, '/config-sync-status', {});
   assert.equal(c6.url, 'http://127.0.0.1:46106/config-sync-status');
 
   const rejectCalls = [];

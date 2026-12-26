@@ -550,10 +550,7 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
         if (!key.includes('.')) continue;
         if (isSidecar) {
           for (const lang of sidecarLangs) {
-            if (
-              !dicts.sidecarDicts[lang] ||
-              !Object.prototype.hasOwnProperty.call(dicts.sidecarDicts[lang], key)
-            ) {
+            if (!dicts.sidecarDicts[lang] || !Object.hasOwn(dicts.sidecarDicts[lang], key)) {
               violations.push({
                 file: rel,
                 line: idx + 1,
@@ -573,7 +570,7 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
             });
           } else {
             for (const lang of localeNames) {
-              if (!Object.prototype.hasOwnProperty.call(dicts.bundles[lang], key)) {
+              if (!Object.hasOwn(dicts.bundles[lang], key)) {
                 violations.push({
                   file: rel,
                   line: idx + 1,
@@ -600,10 +597,7 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
         const key = m[1];
         if (ht.isSidecar) {
           for (const lang of sidecarLangs) {
-            if (
-              !dicts.sidecarDicts[lang] ||
-              !Object.prototype.hasOwnProperty.call(dicts.sidecarDicts[lang], key)
-            ) {
+            if (!dicts.sidecarDicts[lang] || !Object.hasOwn(dicts.sidecarDicts[lang], key)) {
               violations.push({
                 file: ht.rel,
                 line: idx + 1,

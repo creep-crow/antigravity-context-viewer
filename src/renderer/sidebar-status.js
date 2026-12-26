@@ -66,7 +66,7 @@
   function readNodeData(el, dataKey, attrName) {
     if (!el) return '';
     try {
-      if (el.dataset && typeof el.dataset === 'object' && Object.prototype.hasOwnProperty.call(el.dataset, dataKey)) {
+      if (el.dataset && typeof el.dataset === 'object' && Object.hasOwn(el.dataset, dataKey)) {
         return String(el.dataset[dataKey] || '');
       }
     } catch { }
@@ -787,9 +787,9 @@
     const rawSid = String(sessionId || '').trim();
     const normSid = normalizeSessionIdKey(rawSid);
     if (!normSid || !statusMap || typeof statusMap !== 'object') return null;
-    let rec = Object.prototype.hasOwnProperty.call(statusMap, normSid)
+    let rec = Object.hasOwn(statusMap, normSid)
       ? statusMap[normSid]
-      : (Object.prototype.hasOwnProperty.call(statusMap, rawSid) ? statusMap[rawSid] : null);
+      : (Object.hasOwn(statusMap, rawSid) ? statusMap[rawSid] : null);
     if (!rec) {
       let bestTs = -1;
       for (const [k, v] of Object.entries(statusMap)) {
@@ -839,7 +839,7 @@
       if (!cleanSid || seen.has(lowerSid) || archivedSet.has(lowerSid)) return;
       seen.add(lowerSid);
       const st = getExplicitStatusFromMap(statusMap, cleanSid);
-      if (st && Object.prototype.hasOwnProperty.call(counts, st)) {
+      if (st && Object.hasOwn(counts, st)) {
         counts[st] += 1;
         totalTagged += 1;
       }

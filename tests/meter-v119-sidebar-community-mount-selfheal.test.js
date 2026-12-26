@@ -43,21 +43,40 @@ function buildI18nBundleScript() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  return i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
-    + '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n';
+  return (
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
+    '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n'
+  );
 }
 
 test('1. 静态契约：main.js、community-lounge.js 与 insights-and-views.js 均具备 O(1) 侧栏自愈与冷启动/整栏替换引导观察器', () => {
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
-  const communitySrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'community-lounge.js'), 'utf8');
-  const insightsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'insights-and-views.js'), 'utf8');
+  const communitySrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'community-lounge.js'),
+    'utf8'
+  );
+  const insightsSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'insights-and-views.js'),
+    'utf8'
+  );
   const bundleSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
 
-  assert.match(mainSrc, /function ensureSidebarCustomNavEntriesMounted\s*\(/, 'main.js 必须定义 ensureSidebarCustomNavEntriesMounted');
-  assert.match(bundleSrc, /function ensureSidebarCustomNavEntriesMounted\s*\(/, 'lib/meter-renderer.js 必须已重新构建并包含 ensureSidebarCustomNavEntriesMounted');
+  assert.match(
+    mainSrc,
+    /function ensureSidebarCustomNavEntriesMounted\s*\(/,
+    'main.js 必须定义 ensureSidebarCustomNavEntriesMounted'
+  );
+  assert.match(
+    bundleSrc,
+    /function ensureSidebarCustomNavEntriesMounted\s*\(/,
+    'lib/meter-renderer.js 必须已重新构建并包含 ensureSidebarCustomNavEntriesMounted'
+  );
 
   const flushIdx = mainSrc.indexOf('function flushHostDomMutationCheck()');
   const flushEndIdx = mainSrc.indexOf('function scheduleHostDomMutationFlush(', flushIdx);
@@ -67,27 +86,87 @@ test('1. 静态契约：main.js、community-lounge.js 与 insights-and-views.js 
   assert.ok(fastBranchEnd > 0, '应能定位 !layoutSigChanged 快速分支');
   const fastBranch = flushBody.slice(0, fastBranchEnd);
   const regularBranch = flushBody.slice(fastBranchEnd);
-  assert.match(fastBranch, /ensureSidebarCustomNavEntriesMounted\s*\(/, '!layoutSigChanged 快速分支必须调用 ensureSidebarCustomNavEntriesMounted()');
-  assert.match(regularBranch, /ensureSidebarCustomNavEntriesMounted\s*\(/, '常规主分支（含 compact 模式）必须调用 ensureSidebarCustomNavEntriesMounted()');
+  assert.match(
+    fastBranch,
+    /ensureSidebarCustomNavEntriesMounted\s*\(/,
+    '!layoutSigChanged 快速分支必须调用 ensureSidebarCustomNavEntriesMounted()'
+  );
+  assert.match(
+    regularBranch,
+    /ensureSidebarCustomNavEntriesMounted\s*\(/,
+    '常规主分支（含 compact 模式）必须调用 ensureSidebarCustomNavEntriesMounted()'
+  );
 
   const presetIdx = mainSrc.indexOf('function applyActiveModePresets(');
   const presetEndIdx = mainSrc.indexOf('function setDisplayModePreset(', presetIdx);
   const presetBody = mainSrc.slice(presetIdx, presetEndIdx);
-  assert.match(presetBody, /syncCommunityLounge\s*\(\s*currentPanelLanguage\s*\)/, 'applyActiveModePresets 必须调用 syncCommunityLounge(currentPanelLanguage)');
-  assert.match(presetBody, /syncInsightsAndOrchestratorViews\s*\(/, 'applyActiveModePresets 在 insightsHostCtrl 未创建时必须通过 syncInsightsAndOrchestratorViews 兜底');
+  assert.match(
+    presetBody,
+    /syncCommunityLounge\s*\(\s*currentPanelLanguage\s*\)/,
+    'applyActiveModePresets 必须调用 syncCommunityLounge(currentPanelLanguage)'
+  );
+  assert.match(
+    presetBody,
+    /syncInsightsAndOrchestratorViews\s*\(/,
+    'applyActiveModePresets 在 insightsHostCtrl 未创建时必须通过 syncInsightsAndOrchestratorViews 兜底'
+  );
 
-  assert.match(communitySrc, /bodyAnchorObserver/, 'community-lounge.js 必须维护冷启动/整栏替换引导观察器 bodyAnchorObserver');
-  assert.match(communitySrc, /if\s*\(\s*!anchor\s*\|\|\s*!anchor\.parent\s*\)\s*\{\s*ensureObservers\s*\(\s*\)/, 'community-lounge.js 在 anchor == null 返回前必须调用 ensureObservers()');
-  assert.match(communitySrc, /bodyAnchorObserver\?\.disconnect\?\.\(\)/, 'community-lounge.js destroy() 必须断开 bodyAnchorObserver');
-  assert.match(communitySrc, /tid\s*===\s*'left-sidebar'[\s\S]{0,60}\\bbg-sidebar\\b/, 'community-lounge.js resolveSidebarContainer 必须优先识别外层 .bg-sidebar / left-sidebar');
+  assert.match(
+    communitySrc,
+    /bodyAnchorObserver/,
+    'community-lounge.js 必须维护冷启动/整栏替换引导观察器 bodyAnchorObserver'
+  );
+  assert.match(
+    communitySrc,
+    /if\s*\(\s*!anchor\s*\|\|\s*!anchor\.parent\s*\)\s*\{\s*ensureObservers\s*\(\s*\)/,
+    'community-lounge.js 在 anchor == null 返回前必须调用 ensureObservers()'
+  );
+  assert.match(
+    communitySrc,
+    /bodyAnchorObserver\?\.disconnect\?\.\(\)/,
+    'community-lounge.js destroy() 必须断开 bodyAnchorObserver'
+  );
+  assert.match(
+    communitySrc,
+    /tid\s*===\s*'left-sidebar'[\s\S]{0,60}\\bbg-sidebar\\b/,
+    'community-lounge.js resolveSidebarContainer 必须优先识别外层 .bg-sidebar / left-sidebar'
+  );
 
-  assert.match(insightsSrc, /sidebarBootOrDetachObserver/, 'insights-and-views.js 必须维护冷启动/整栏替换引导观察器 sidebarBootOrDetachObserver');
-  assert.match(insightsSrc, /sidebarHostMutationObserver\.observe\s*\(\s*target\s*,\s*\{\s*childList:\s*true\s*,\s*subtree:\s*true/, 'insights-and-views.js sidebarHostMutationObserver 必须开启 subtree: true');
-  assert.match(insightsSrc, /disconnectSidebarBootOrDetachObserver\s*\(\s*\)/, 'insights-and-views.js destroy() 必须断开 sidebarBootOrDetachObserver');
-  assert.match(mainSrc, /let rendererSidebarModulesReady = false;/, 'main.js 必须在顶层初始化 rendererSidebarModulesReady 防止热重载早于模块加载误建旧控制器');
-  assert.doesNotMatch(mainSrc, /^\s*var\s+(insightsHostCtrl|communityLoungeCtrl)\s*=\s*null;/m, 'main.js 不得在后段使用 var = null 覆写已创建的侧栏控制器导致孤儿泄漏');
-  assert.match(communitySrc, /__agCommunityLoungeActiveCtrl/, 'community-lounge.js 必须内置文档级单例代际锁防止双实例互殴');
-  assert.match(insightsSrc, /__agSidebarInsightsActiveCtrl/, 'insights-and-views.js 必须内置文档级单例代际锁防止双实例互殴');
+  assert.match(
+    insightsSrc,
+    /sidebarBootOrDetachObserver/,
+    'insights-and-views.js 必须维护冷启动/整栏替换引导观察器 sidebarBootOrDetachObserver'
+  );
+  assert.match(
+    insightsSrc,
+    /sidebarHostMutationObserver\.observe\s*\(\s*target\s*,\s*\{\s*childList:\s*true\s*,\s*subtree:\s*true/,
+    'insights-and-views.js sidebarHostMutationObserver 必须开启 subtree: true'
+  );
+  assert.match(
+    insightsSrc,
+    /disconnectSidebarBootOrDetachObserver\s*\(\s*\)/,
+    'insights-and-views.js destroy() 必须断开 sidebarBootOrDetachObserver'
+  );
+  assert.match(
+    mainSrc,
+    /let rendererSidebarModulesReady = false;/,
+    'main.js 必须在顶层初始化 rendererSidebarModulesReady 防止热重载早于模块加载误建旧控制器'
+  );
+  assert.doesNotMatch(
+    mainSrc,
+    /^\s*var\s+(insightsHostCtrl|communityLoungeCtrl)\s*=\s*null;/m,
+    'main.js 不得在后段使用 var = null 覆写已创建的侧栏控制器导致孤儿泄漏'
+  );
+  assert.match(
+    communitySrc,
+    /__agCommunityLoungeActiveCtrl/,
+    'community-lounge.js 必须内置文档级单例代际锁防止双实例互殴'
+  );
+  assert.match(
+    insightsSrc,
+    /__agSidebarInsightsActiveCtrl/,
+    'insights-and-views.js 必须内置文档级单例代际锁防止双实例互殴'
+  );
 });
 
 test('2. 真浏览器四场景自愈 E2E：Ctrl+R 延迟水合、plugin-nav-items 二次 reconcile、整棵 .bg-sidebar 替换与高频对话流零风暴', async (t) => {
@@ -105,7 +184,9 @@ test('2. 真浏览器四场景自愈 E2E：Ctrl+R 延迟水合、plugin-nav-item
     const insightsPath = path.join(ROOT, 'src', 'renderer', 'insights-and-views.js');
     const communityPath = path.join(ROOT, 'src', 'renderer', 'community-lounge.js');
 
-    fs.writeFileSync(htmlFile, `<!doctype html>
+    fs.writeFileSync(
+      htmlFile,
+      `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
@@ -338,19 +419,25 @@ test('2. 真浏览器四场景自愈 E2E：Ctrl+R 延迟水合、plugin-nav-item
     });
   </script>
 </body>
-</html>`, 'utf8');
+</html>`,
+      'utf8'
+    );
 
-    const dom = await execFileAsync(browser, [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=15000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    const dom = await execFileAsync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--window-size=1280,820',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=15000',
+        '--dump-dom',
+        pathToFileURL(htmlFile).href
+      ],
+      { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+    );
 
     const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
@@ -540,17 +627,21 @@ test('3. 真浏览器集成验证：完整 lib/meter-renderer.js 在精简模式
   const port = server.address().port;
 
   try {
-    const dom = await execFileAsync(browser, [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=20000',
-      '--dump-dom',
-      `http://127.0.0.1:${port}/`
-    ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    const dom = await execFileAsync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--window-size=1280,820',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=20000',
+        '--dump-dom',
+        `http://127.0.0.1:${port}/`
+      ],
+      { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+    );
 
     const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
@@ -815,7 +906,7 @@ test('4. 跨隔离世界双实例并发挂载零乒乓互删验证：兼容未�
         const proxy = new Proxy(window, {
           get(target, prop, receiver) {
             if (prop === 'window' || prop === 'self' || prop === 'globalThis') return proxy;
-            if (isolatedKeys.has(prop) || Object.prototype.hasOwnProperty.call(ownStore, prop)) {
+            if (isolatedKeys.has(prop) || Object.hasOwn(ownStore, prop)) {
               return ownStore[prop];
             }
             const v = Reflect.get(target, prop, target);
@@ -830,13 +921,13 @@ test('4. 跨隔离世界双实例并发挂载零乒乓互删验证：兼容未�
             return true;
           },
           has(target, prop) {
-            if (isolatedKeys.has(prop) || Object.prototype.hasOwnProperty.call(ownStore, prop)) {
+            if (isolatedKeys.has(prop) || Object.hasOwn(ownStore, prop)) {
               return prop in ownStore;
             }
             return prop in target;
           },
           deleteProperty(target, prop) {
-            if (isolatedKeys.has(prop) || Object.prototype.hasOwnProperty.call(ownStore, prop)) {
+            if (isolatedKeys.has(prop) || Object.hasOwn(ownStore, prop)) {
               delete ownStore[prop];
               return true;
             }
@@ -912,17 +1003,21 @@ test('4. 跨隔离世界双实例并发挂载零乒乓互删验证：兼容未�
   const port = server.address().port;
 
   try {
-    const dom = await execFileAsync(browser, [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=25000',
-      '--dump-dom',
-      `http://127.0.0.1:${port}/`
-    ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    const dom = await execFileAsync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--window-size=1280,820',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=25000',
+        '--dump-dom',
+        `http://127.0.0.1:${port}/`
+      ],
+      { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+    );
 
     const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
@@ -957,13 +1052,15 @@ test('5. live-host 跨世界版本识别：inspectPageInjectionState 与 evaluat
       close() {}
     });
     return {
-      runInspect: async () => inspectPageInjectionState(await cdpClientFactory(), expectedVer, expectedPort),
-      runEvaluate: async () => evaluatePageNeedsReinject(page, {
-        expectedVer,
-        expectedPort,
-        cdpClientFactory,
-        probeOwnerHealthFn: async () => false
-      }),
+      runInspect: async () =>
+        inspectPageInjectionState(await cdpClientFactory(), expectedVer, expectedPort),
+      runEvaluate: async () =>
+        evaluatePageNeedsReinject(page, {
+          expectedVer,
+          expectedPort,
+          cdpClientFactory,
+          probeOwnerHealthFn: async () => false
+        }),
       getCapturedExpr: () => capturedExpr
     };
   };
@@ -987,7 +1084,11 @@ test('5. live-host 跨世界版本识别：inspectPageInjectionState 与 evaluat
     }
   });
 
-  const sameVer = runProbeWithDom({ window: {}, document: makeMockDoc({ hostVer: '1.1.10' }) }, '1.1.10', 48888);
+  const sameVer = runProbeWithDom(
+    { window: {}, document: makeMockDoc({ hostVer: '1.1.10' }) },
+    '1.1.10',
+    48888
+  );
   const stSame = await sameVer.runInspect();
   assert.equal(stSame.mounted, true);
   assert.equal(stSame.ownerKind, 'preload');
@@ -997,22 +1098,38 @@ test('5. live-host 跨世界版本识别：inspectPageInjectionState 与 evaluat
   assert.equal(verdictSame.needsInject, false);
   assert.equal(verdictSame.ownedByAnother, true);
 
-  const suspSame = runProbeWithDom({ window: {}, document: makeMockDoc({ hasHost: false, docVer: '1.1.10', docSuspended: true }) }, '1.1.10', 48888);
+  const suspSame = runProbeWithDom(
+    { window: {}, document: makeMockDoc({ hasHost: false, docVer: '1.1.10', docSuspended: true }) },
+    '1.1.10',
+    48888
+  );
   const verdictSusp = await suspSame.runEvaluate();
   assert.equal(verdictSusp.status, 'owned_by_preload');
   assert.equal(verdictSusp.needsInject, false);
 
-  const olderPreload = runProbeWithDom({ window: {}, document: makeMockDoc({ hostVer: '1.1.9' }) }, '1.1.10', 48888);
+  const olderPreload = runProbeWithDom(
+    { window: {}, document: makeMockDoc({ hostVer: '1.1.9' }) },
+    '1.1.10',
+    48888
+  );
   const verdictUpgrade = await olderPreload.runEvaluate();
   assert.equal(verdictUpgrade.status, 'upgrade_older_owner');
   assert.equal(verdictUpgrade.needsInject, true);
 
-  const newerPreload = runProbeWithDom({ window: {}, document: makeMockDoc({ hostVer: '1.1.11' }) }, '1.1.10', 48888);
+  const newerPreload = runProbeWithDom(
+    { window: {}, document: makeMockDoc({ hostVer: '1.1.11' }) },
+    '1.1.10',
+    48888
+  );
   const verdictNewer = await newerPreload.runEvaluate();
   assert.equal(verdictNewer.status, 'owned_by_newer');
   assert.equal(verdictNewer.needsInject, false);
 
-  const legacyNoVer = runProbeWithDom({ window: {}, document: makeMockDoc({ hostVer: '', docVer: '' }) }, '1.1.10', 48888);
+  const legacyNoVer = runProbeWithDom(
+    { window: {}, document: makeMockDoc({ hostVer: '', docVer: '' }) },
+    '1.1.10',
+    48888
+  );
   const verdictLegacy = await legacyNoVer.runEvaluate();
   assert.equal(verdictLegacy.status, 'missing');
   assert.equal(verdictLegacy.needsInject, true);
@@ -1145,17 +1262,21 @@ test('6. 真浏览器热重载回归：连续三次注入完整 lib/meter-render
   const port = server.address().port;
 
   try {
-    const dom = await execFileAsync(browser, [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=20000',
-      '--dump-dom',
-      `http://127.0.0.1:${port}/`
-    ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    const dom = await execFileAsync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--window-size=1280,820',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=20000',
+        '--dump-dom',
+        `http://127.0.0.1:${port}/`
+      ],
+      { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+    );
 
     const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
@@ -1180,7 +1301,9 @@ test('7. 真浏览器向后兼容回归：旧版 app.asar(v1.1.7) 健康主节�
     fs.writeFileSync(i18nFile, buildI18nBundleScript(), 'utf8');
     const communityPath = path.join(ROOT, 'src', 'renderer', 'community-lounge.js');
 
-    fs.writeFileSync(htmlFile, `<!doctype html>
+    fs.writeFileSync(
+      htmlFile,
+      `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
@@ -1268,19 +1391,25 @@ test('7. 真浏览器向后兼容回归：旧版 app.asar(v1.1.7) 健康主节�
     });
   </script>
 </body>
-</html>`, 'utf8');
+</html>`,
+      'utf8'
+    );
 
-    const dom = await execFileAsync(browser, [
-      '--headless=new',
-      '--no-first-run',
-      '--disable-gpu',
-      '--no-proxy-server',
-      '--window-size=1280,820',
-      '--user-data-dir=' + path.join(tmp, 'prof'),
-      '--virtual-time-budget=15000',
-      '--dump-dom',
-      pathToFileURL(htmlFile).href
-    ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    const dom = await execFileAsync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--window-size=1280,820',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=15000',
+        '--dump-dom',
+        pathToFileURL(htmlFile).href
+      ],
+      { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+    );
 
     const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);

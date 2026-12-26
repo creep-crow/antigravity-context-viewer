@@ -200,7 +200,7 @@
     const cleaned = String(rawTitle || '').replace(/[\r\n\0]+/g, ' ').trim();
     if (!cleaned) return '';
     if (/^\[[^\]\r\n]{1,24}\]\s*/.test(cleaned)) return cleaned.slice(0, TITLE_MAX_LEN);
-    const catKey = Object.prototype.hasOwnProperty.call(ISSUE_CATEGORY_PREFIX, String(category || '').toLowerCase())
+    const catKey = Object.hasOwn(ISSUE_CATEGORY_PREFIX, String(category || '').toLowerCase())
       ? String(category).toLowerCase()
       : 'feedback';
     return `${ISSUE_CATEGORY_PREFIX[catKey]} ${cleaned}`.slice(0, TITLE_MAX_LEN);
@@ -3659,7 +3659,7 @@
       state.activeTab = tab === 'pr' ? 'pr' : 'issue';
 
       if (prefill && typeof prefill === 'object') {
-        if (typeof prefill.category === 'string' && Object.prototype.hasOwnProperty.call(ISSUE_CATEGORY_PREFIX, prefill.category)) {
+        if (typeof prefill.category === 'string' && Object.hasOwn(ISSUE_CATEGORY_PREFIX, prefill.category)) {
           state.issueCategory = prefill.category;
         }
         if (typeof prefill.title === 'string') {

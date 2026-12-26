@@ -240,7 +240,7 @@
     if (typeof __AG_LOCALIZE_DICT__ === 'function') {
       return __AG_LOCALIZE_DICT__(norm, COMPOSER_DRAFTS_I18N, 'composerDrafts');
     }
-    return Object.prototype.hasOwnProperty.call(COMPOSER_DRAFTS_I18N, norm)
+    return Object.hasOwn(COMPOSER_DRAFTS_I18N, norm)
       ? COMPOSER_DRAFTS_I18N[norm]
       : COMPOSER_DRAFTS_I18N.en;
   }
@@ -312,7 +312,7 @@
 
   function getOwnCacheEntry(map, key) {
     if (!map || typeof map !== 'object' || isForbiddenScopeKey(key)) return null;
-    return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null;
+    return Object.hasOwn(map, key) ? map[key] : null;
   }
 
   function normalizeStrictScopeKey(rawKey) {
@@ -3199,7 +3199,7 @@
         cancelDebounceTimer();
       }
       const cache = readLocalCache();
-      const hadLocal = Object.prototype.hasOwnProperty.call(cache, key);
+      const hadLocal = Object.hasOwn(cache, key);
       if (hadLocal) {
         delete cache[key];
         writeLocalCache(cache);
@@ -3301,8 +3301,8 @@
       const payload = pendingDraftPayload;
       pendingDraftPayload = null;
 
-      const liveEditor = Object.prototype.hasOwnProperty.call(opts, 'editorEl') ? opts.editorEl : activeEditor;
-      const liveScope = Object.prototype.hasOwnProperty.call(opts, 'scopeKey') ? opts.scopeKey : activeScopeKey;
+      const liveEditor = Object.hasOwn(opts, 'editorEl') ? opts.editorEl : activeEditor;
+      const liveScope = Object.hasOwn(opts, 'scopeKey') ? opts.scopeKey : activeScopeKey;
       if (
         opts.skipLiveCheck !== true
         && payload.scopeKey === liveScope
@@ -4392,7 +4392,7 @@
             syncCachedScopeFiles(scopeKey, []);
             if (editor && editor.isConnected !== false && resolveCurrentScopeKey(editor) === scopeKey && !readEditorText(editor).trim()) {
               const cache = readLocalCache();
-              if (Object.prototype.hasOwnProperty.call(cache, scopeKey)) {
+              if (Object.hasOwn(cache, scopeKey)) {
                 delete cache[scopeKey];
                 writeLocalCache(cache);
               }
@@ -4537,7 +4537,7 @@
                         knownScopeFiles.delete(key);
                         if (!readEditorText(editor).trim()) {
                           const cache = readLocalCache();
-                          if (Object.prototype.hasOwnProperty.call(cache, key)) {
+                          if (Object.hasOwn(cache, key)) {
                             delete cache[key];
                             writeLocalCache(cache);
                           }

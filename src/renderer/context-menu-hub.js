@@ -865,7 +865,7 @@
     if (typeof __AG_LOCALIZE_DICT__ === 'function') {
       return __AG_LOCALIZE_DICT__(norm, CONTEXT_MENU_I18N, 'contextMenuHub');
     }
-    return Object.prototype.hasOwnProperty.call(CONTEXT_MENU_I18N, norm)
+    return Object.hasOwn(CONTEXT_MENU_I18N, norm)
       ? CONTEXT_MENU_I18N[norm]
       : CONTEXT_MENU_I18N.en;
   }

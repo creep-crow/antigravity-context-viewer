@@ -27,12 +27,15 @@ test('切片7-1: queryCliUsage 修复 pricedRequestsCount 后全账号/单账号
 
     const scopeAlice = collector.buildAccountScopeKey('alice@example.com');
     const scopeAliceUpper = scopeAlice.toUpperCase();
-    fs.writeFileSync(path.join(stateDir, 'accounts_v1.json'), JSON.stringify({
-      version: 1,
-      accounts: {
-        [scopeAliceUpper]: { accountScopeKey: scopeAliceUpper, email: 'alice@example.com' }
-      }
-    }));
+    fs.writeFileSync(
+      path.join(stateDir, 'accounts_v1.json'),
+      JSON.stringify({
+        version: 1,
+        accounts: {
+          [scopeAliceUpper]: { accountScopeKey: scopeAliceUpper, email: 'alice@example.com' }
+        }
+      })
+    );
 
     const calls = {
       c_alice_month: {
@@ -118,14 +121,20 @@ test('切片7-1: queryCliUsage 修复 pricedRequestsCount 后全账号/单账号
       now
     });
     assert.equal(allRes.ok, true);
-    assert.equal(typeof allRes.referenceCostUSD, 'number', '全账号累计必须返回有效 referenceCostUSD（不能因 pricedRequests 字段名失配变成 null）');
+    assert.equal(
+      typeof allRes.referenceCostUSD,
+      'number',
+      '全账号累计必须返回有效 referenceCostUSD（不能因 pricedRequests 字段名失配变成 null）'
+    );
     assert.ok(allRes.referenceCostUSD > 0);
     assert.equal(typeof allRes.cacheSavingsUSD, 'number');
     assert.ok(allRes.cacheSavingsUSD > 0);
     assert.match(String(allRes.referenceCostNote || ''), /已计价 4 次调用/);
     assert.equal(allRes.totals.cacheCreationTokens, 30000);
 
-    const aliceSummary = allRes.accounts.find((a) => a.accountScopeKey.toLowerCase() === scopeAlice.toLowerCase());
+    const aliceSummary = allRes.accounts.find(
+      (a) => a.accountScopeKey.toLowerCase() === scopeAlice.toLowerCase()
+    );
     assert.ok(aliceSummary, 'accountsSummary 中必须存在 alice 账号');
     assert.equal(aliceSummary.email, 'alice@example.com');
 
@@ -153,7 +162,9 @@ test('切片7-1: queryCliUsage 修复 pricedRequestsCount 后全账号/单账号
     });
     assert.equal(aliceAllRes.ok, true);
     assert.equal(typeof aliceAllRes.referenceCostUSD, 'number');
-    assert.ok(aliceAllRes.referenceCostUSD > 0 && aliceAllRes.referenceCostUSD < allRes.referenceCostUSD);
+    assert.ok(
+      aliceAllRes.referenceCostUSD > 0 && aliceAllRes.referenceCostUSD < allRes.referenceCostUSD
+    );
     assert.match(String(aliceAllRes.referenceCostNote || ''), /已计价 2 次调用/);
 
     const unattrRes = await cliMonitor.queryCliUsage({
@@ -171,7 +182,9 @@ test('切片7-1: queryCliUsage 修复 pricedRequestsCount 后全账号/单账号
     assert.match(String(unattrRes.referenceCostNote || ''), /已计价 2 次调用/);
 
     assert.ok(
-      Math.abs((aliceAllRes.referenceCostUSD + unattrRes.referenceCostUSD) - allRes.referenceCostUSD) < 1e-4,
+      Math.abs(
+        aliceAllRes.referenceCostUSD + unattrRes.referenceCostUSD - allRes.referenceCostUSD
+      ) < 1e-4,
       `单账号与未归属费用之和 (${aliceAllRes.referenceCostUSD + unattrRes.referenceCostUSD}) 必须等于总费用 (${allRes.referenceCostUSD})`
     );
 
@@ -241,13 +254,37 @@ test('切片7-2: collectTokenHistoryAsync 彻底清理 unattributed._cacheAcc/_m
 
     const unattr = history.unattributedUsage;
     assert.ok(unattr, '必须产出 unattributedUsage');
-    assert.equal(Object.prototype.hasOwnProperty.call(unattr, '_cacheAcc'), false, '严禁向外部载荷泄漏 _cacheAcc 内部累加器');
-    assert.equal(Object.prototype.hasOwnProperty.call(unattr, '_monthCacheAcc'), false, '严禁向外部载荷泄漏 _monthCacheAcc 内部累加器');
-    assert.equal(Object.prototype.hasOwnProperty.call(unattr, '_calls'), false, '严禁向外部载荷泄漏 _calls 内部数组');
-    assert.equal(unattr.unattributedReasonCounts.unverified_source_ide, 1, '大写 IDE 未归属调用应归类为 unverified_source_ide');
-    assert.equal(unattr.unattributedReasonCounts.before_account_tracking, 1, '大写 CLI 未归属调用应归类为 before_account_tracking');
-    assert.equal(unattr.costEstimateBySource?.desktop?.pricedRequestsCount, 1, '大写 IDE 未归属调用应计入 desktop 分源成本');
-    assert.equal(unattr.costEstimateBySource?.cli?.pricedRequestsCount, 1, '大写 CLI 未归属调用应计入 cli 分源成本');
+    assert.equal(
+      Object.hasOwn(unattr, '_cacheAcc'),
+      false,
+      '严禁向外部载荷泄漏 _cacheAcc 内部累加器'
+    );
+    assert.equal(
+      Object.hasOwn(unattr, '_monthCacheAcc'),
+      false,
+      '严禁向外部载荷泄漏 _monthCacheAcc 内部累加器'
+    );
+    assert.equal(Object.hasOwn(unattr, '_calls'), false, '严禁向外部载荷泄漏 _calls 内部数组');
+    assert.equal(
+      unattr.unattributedReasonCounts.unverified_source_ide,
+      1,
+      '大写 IDE 未归属调用应归类为 unverified_source_ide'
+    );
+    assert.equal(
+      unattr.unattributedReasonCounts.before_account_tracking,
+      1,
+      '大写 CLI 未归属调用应归类为 before_account_tracking'
+    );
+    assert.equal(
+      unattr.costEstimateBySource?.desktop?.pricedRequestsCount,
+      1,
+      '大写 IDE 未归属调用应计入 desktop 分源成本'
+    );
+    assert.equal(
+      unattr.costEstimateBySource?.cli?.pricedRequestsCount,
+      1,
+      '大写 CLI 未归属调用应计入 cli 分源成本'
+    );
     assert.equal(unattr.costEstimate?.pricedRequestsCount, 2, '未归属总计价调用数应为 2');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

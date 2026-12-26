@@ -5084,7 +5084,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
 
     const catMs = { thinking: 0, wait: 0, file: 0, shell: 0, subagent: 0, compaction: 0 };
     for (const ev of evs) {
-      if (Object.prototype.hasOwnProperty.call(catMs, ev.filterGroup)) {
+      if (Object.hasOwn(catMs, ev.filterGroup)) {
         catMs[ev.filterGroup] += ev.durationMs;
       } else {
         catMs.thinking += ev.durationMs;

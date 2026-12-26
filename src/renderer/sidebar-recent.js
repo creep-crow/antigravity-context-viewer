@@ -715,7 +715,7 @@
         const st = reduxStore.getState();
         const summaries = st?.trajectorySummaries?.summaries;
         if (summaries && typeof summaries === 'object') {
-          let targetKey = Object.prototype.hasOwnProperty.call(summaries, cascadeId) ? cascadeId : '';
+          let targetKey = Object.hasOwn(summaries, cascadeId) ? cascadeId : '';
           if (!targetKey) {
             for (const k of Object.keys(summaries)) {
               if (normalizeSessionIdKey(k) === normId) {
@@ -3512,7 +3512,7 @@
       let flags = 0;
       let titleAcc = 0;
       for (const k in summaries) {
-        if (!Object.prototype.hasOwnProperty.call(summaries, k)) continue;
+        if (!Object.hasOwn(summaries, k)) continue;
         count += 1;
         if (count > REDUX_INPLACE_LARGE_LIMIT) {
           return `large:${count}`;

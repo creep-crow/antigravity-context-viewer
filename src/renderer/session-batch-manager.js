@@ -349,7 +349,7 @@
     const hasOwnWinNav = Boolean(
       winRef
       && typeof winRef === 'object'
-      && Object.prototype.hasOwnProperty.call(winRef, 'navigator')
+      && Object.hasOwn(winRef, 'navigator')
     );
     if (!nav && winRef && typeof winRef === 'object') {
       nav = hasOwnWinNav ? (winRef.navigator || null) : (winRef.navigator || null);
