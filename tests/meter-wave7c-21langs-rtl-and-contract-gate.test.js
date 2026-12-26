@@ -880,8 +880,8 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      61,
-      '上游 59 个依赖及下游 runtime-manifest.js、meter-redaction.js 应全部纳入安装清单'
+      62,
+      '上游 59 个依赖及下游 runtime-manifest.js、meter-redaction.js、meter-otlp-exporter.js 应全部纳入安装清单'
     );
     assert.equal(
       new Set(installAdditions).size,
@@ -927,6 +927,15 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
       'meter-star-badge.js': ['getStarBadgeStatusAsync', 'verifyStarBadgeAsync'],
       'meter-community-submit.js': ['encodeGithubBranchPath', 'uploadCommunityImage'],
       'meter-ledger-export.js': ['exportLedgerContentAsync', 'exportLedgerToDiskAsync'],
+      'meter-otlp-exporter.js': [
+        'resolveEffectiveOtlpConfig',
+        'buildOtlpTracesPayload',
+        'buildOtlpMetricsPayload',
+        'validateOtlpEndpointUrl',
+        'postOtlpJsonWithRetry',
+        'OtlpBatchExporter',
+        'testOtlpConnection'
+      ],
       'meter-config-sync.js': ['saveSyncSettings', 'runConfigSync'],
       'meter-metrics-spec.js': ['computeGenerationSpeed', 'computeEstimatedCostUsd'],
       'meter-session-batch.js': ['resolveBatchStateDir', 'dispatchSessionBatchAction'],
@@ -1468,32 +1477,147 @@ test.describe('Group 6: 原生模型白名单、agentModelSorts 严格隔离与�
     );
   });
 
-  test('6.3 CloudCode 远端核实逻辑静态契约：严格遵循 agentModelSorts、支持 Orchestrator 合成与 3P 隔离', () => {
+  test('6.3 CloudCode 远端核实逻辑静态契约：严格遵循 agentModelSorts、支持 Orchestrator 合成与 3P 隔离', async () => {
     const accountsSrc = fs.readFileSync(path.join(LIB_DIR, 'meter-accounts.js'), 'utf8');
+    const normalizedAccountsSrc = accountsSrc.replace(/\s+/g, ' ');
     assert.ok(
-      accountsSrc.includes('availRes.json?.agentModelSorts ?? availRes.json?.agent_model_sorts'),
+      normalizedAccountsSrc.includes(
+        'availRes.json?.agentModelSorts ?? availRes.json?.agent_model_sorts'
+      ),
       'fetchAccountQuotaViaCloudCode 必须严格读取 agentModelSorts'
     );
     assert.ok(
-      accountsSrc.includes(
-        'officialSupportedIds.size > 0 && !isOrchEntry && !officialSupportedIds.has(mKey)'
+      /officialSupportedIds\.size\s*>\s*0\s*&&\s*!isOrchEntry\s*&&\s*!officialSupportedIds\.has\(\s*mKey\s*\)/.test(
+        accountsSrc
       ),
       '当服务端下发 agentModelSorts 时必须按白名单过滤非上架模型'
     );
     assert.ok(
-      accountsSrc.includes("modelId: 'gemini-pro-orchestrator-neon'") &&
-        accountsSrc.includes("label: 'Orchestrator (Neon)'"),
+      normalizedAccountsSrc.includes("modelId: 'gemini-pro-orchestrator-neon'") &&
+        normalizedAccountsSrc.includes("label: 'Orchestrator (Neon)'"),
       '应保留 Neon 权限账号自动合成 Orchestrator (Neon) 契约'
     );
     assert.ok(
-      accountsSrc.includes("modelId: 'gemini-pro-orchestrator'") &&
-        accountsSrc.includes("label: 'Orchestrator (Carbon)'"),
+      normalizedAccountsSrc.includes("modelId: 'gemini-pro-orchestrator'") &&
+        normalizedAccountsSrc.includes("label: 'Orchestrator (Carbon)'"),
       '应保留 Carbon 权限账号自动合成 Orchestrator (Carbon) 契约'
     );
     assert.ok(
-      accountsSrc.includes('!hasAnyClaudeOrGptModel') &&
-        accountsSrc.includes("!gName.includes('claude')"),
+      normalizedAccountsSrc.includes('!hasAnyClaudeOrGptModel') &&
+        normalizedAccountsSrc.includes("!gName.includes('claude')"),
       '当账号模型列表完全无 Claude/GPT 时必须隔离上游虚假 3P 分组'
+    );
+
+    const makeResp = (status, bodyObj) => ({
+      status,
+      ok: status >= 200 && status < 300,
+      text: async () => JSON.stringify(bodyObj),
+      json: async () => bodyObj
+    });
+    const ccRes = await meterAccounts.fetchAccountQuotaViaCloudCode('test-w7c-token', {
+      email: 'contract@example.com',
+      fetch: async (url) => {
+        const u = String(url);
+        if (u.includes('loadCodeAssist')) {
+          return makeResp(200, {
+            cloudaicompanionProject: 'proj-w7c',
+            paidTier: { id: 'g1-pro-tier' }
+          });
+        }
+        if (u.includes('fetchAvailableModels')) {
+          return makeResp(200, {
+            agentModelSorts: [
+              { groups: [{ modelIds: ['gemini-4-neon-high', 'gemini-4-carbon-high'] }] }
+            ],
+            models: {
+              'gemini-4-neon-high': {
+                displayName: 'Gemini 4 Neon (High)',
+                model: 'MODEL_PLACEHOLDER_M532',
+                quotaInfo: { remainingFraction: 0.8, resetTime: '2026-12-27T06:00:00Z' }
+              },
+              'gemini-4-carbon-high': {
+                displayName: 'Gemini 4 Carbon (High)',
+                model: 'MODEL_PLACEHOLDER_M427',
+                quotaInfo: { remainingFraction: 0.7, resetTime: '2026-12-27T06:00:00Z' }
+              },
+              'gemini-pro-orchestrator-neon': {
+                displayName: 'Orchestrator (Neon)',
+                model: 'MODEL_PLACEHOLDER_M537',
+                quotaInfo: { remainingFraction: 0.42, resetTime: '2026-12-27T06:00:00Z' }
+              },
+              'gemini-4-hydrogen-unlisted': {
+                displayName: 'Gemini 4 Hydrogen (Unlisted)',
+                model: 'MODEL_PLACEHOLDER_UNLISTED_H',
+                quotaInfo: { remainingFraction: 0.9, resetTime: '2026-12-27T06:00:00Z' }
+              },
+              'claude-opus-5-5-unlisted': {
+                displayName: 'Claude Opus 5.5 (Unlisted)',
+                model: 'MODEL_PLACEHOLDER_UNLISTED_C',
+                quotaInfo: { remainingFraction: 0.9, resetTime: '2026-12-27T06:00:00Z' }
+              }
+            }
+          });
+        }
+        if (u.includes('retrieveUserQuotaSummary')) {
+          return makeResp(200, {
+            groups: [
+              {
+                displayName: 'Gemini',
+                buckets: [
+                  {
+                    bucketId: 'gemini_5h',
+                    remainingFraction: 0.8,
+                    resetTime: '2026-12-27T06:00:00Z',
+                    windowDurationSeconds: 18000
+                  }
+                ]
+              },
+              {
+                displayName: 'Claude / GPT',
+                buckets: [
+                  {
+                    bucketId: 'claude_5h',
+                    remainingFraction: 1.0,
+                    resetTime: '2026-12-27T06:00:00Z',
+                    windowDurationSeconds: 18000
+                  }
+                ]
+              }
+            ]
+          });
+        }
+        return makeResp(404, {});
+      }
+    });
+
+    assert.ok(ccRes && ccRes.snapshot, 'fetchAccountQuotaViaCloudCode 应返回有效 snapshot');
+    const availableLabels = ccRes.snapshot.availableModels || [];
+    assert.ok(
+      availableLabels.some((m) => /^Gemini 4 Neon\b/.test(m)) &&
+        availableLabels.some((m) => /^Gemini 4 Carbon\b/.test(m)),
+      `白名单内原生模型应保留，实际: ${availableLabels.join(', ')}`
+    );
+    assert.ok(
+      !availableLabels.some((m) => /hydrogen|claude/i.test(m)),
+      `非 agentModelSorts 白名单模型必须被过滤，实际: ${availableLabels.join(', ')}`
+    );
+    assert.ok(
+      availableLabels.includes('Orchestrator (Neon)') &&
+        availableLabels.includes('Orchestrator (Carbon)'),
+      `应同时支持 Orchestrator 白名单豁免与 Carbon 自动合成，实际: ${availableLabels.join(', ')}`
+    );
+    const orchPresets = ccRes.snapshot.groupedModels?.orchestrator?.presets || [];
+    const neonOrchPreset = orchPresets.find((p) =>
+      /neon/i.test(String(p.label || p.modelId || ''))
+    );
+    assert.ok(
+      neonOrchPreset && Math.abs(Number(neonOrchPreset.remainingFraction) - 0.42) < 1e-6,
+      `未列入 agentModelSorts 的 Orchestrator (Neon) 应经 !isOrchEntry 豁免并保留自身配额 0.42，实际: ${JSON.stringify(orchPresets)}`
+    );
+    assert.equal(
+      (ccRes.snapshot.pools || []).some((p) => p.poolKey === 'shared_3p_pool'),
+      false,
+      '白名单过滤后无 Claude/GPT 模型时必须隔离上游虚假 3P 分组'
     );
   });
 });

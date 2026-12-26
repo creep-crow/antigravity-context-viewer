@@ -8182,5 +8182,15 @@
   "accountsPage.noteTagPrimary": "Hlavní",
   "accountsPage.noteTagBackup": "Záložní",
   "accountsPage.noteTagTemp": "Dočasný",
-  "accountsPage.noteTagWork": "Práce"
+  "accountsPage.noteTagWork": "Práce",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} souborů)",
+  "sessionBatch.confirmPreviewLoading": "Výpočet dopadu...",
+  "sessionBatch.confirmPreviewError": "Nepodařilo se ověřit náhled dopadu dávky. Zkontrolujte přístup k místnímu úložišti a zkuste to znovu.",
+  "sessionBatch.confirmRetryPreview": "Zkusit náhled znovu",
+  "sessionBatch.confirmActionFailed": "Akce se nezdařila",
+  "sessionBatch.exportFailed": "Export se nezdařil",
+  "sessionBatch.undoFailed": "Vrácení zpět se nezdařilo",
+  "sessionBatch.historyLoading": "Načítání historie záloh...",
+  "sessionBatch.historyLoadError": "Nepodařilo se načíst historii záloh",
+  "sessionBatch.historyRetryBtn": "Zkusit znovu"
 }
