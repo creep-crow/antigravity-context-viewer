@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "पूर्ववत करना विफल रहा",
   "sessionBatch.historyLoading": "बैकअप इतिहास लोड हो रहा है...",
   "sessionBatch.historyLoadError": "बैकअप इतिहास लोड नहीं हो सका",
-  "sessionBatch.historyRetryBtn": "पुनः प्रयास करें"
+  "sessionBatch.historyRetryBtn": "पुनः प्रयास करें",
+  "usageBilling.exporting": "निर्यात हो रहा है…",
+  "ledgerExport.retry": "पुनः प्रयास करें",
+  "ledgerExport.dismiss": "बंद करें",
+  "ledgerExport.errUnavailable": "इस परिवेश में निर्यात उपलब्ध नहीं है",
+  "ledgerExport.errSaveDialogUnavailable": "सहेजने का संवाद नहीं खोला जा सका",
+  "ledgerExport.errInvalidSavePath": "चयनित सहेजने का पथ अमान्य है",
+  "ledgerExport.errArchiveReadFailed": "स्थानीय उपयोग रिकॉर्ड नहीं पढ़े जा सके। पुनः प्रयास करें।",
+  "ledgerExport.errStorageWriteFailed": "निर्यात फ़ाइल नहीं लिखी जा सकी। डिस्क स्थान या अनुमतियाँ जांचें।",
+  "ledgerExport.errBlobDownloadFailed": "ब्राउज़र में फ़ाइल डाउनलोड विफल रहा। पुनः प्रयास करें।",
+  "ledgerExport.errUnknown": "निर्यात के दौरान एक अप्रत्याशित त्रुटि हुई। पुनः प्रयास करें।"
 }

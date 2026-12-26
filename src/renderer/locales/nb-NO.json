@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "Angring mislyktes",
   "sessionBatch.historyLoading": "Laster sikkerhetskopihistorikk...",
   "sessionBatch.historyLoadError": "Kunne ikke laste sikkerhetskopihistorikk",
-  "sessionBatch.historyRetryBtn": "Prøv igjen"
+  "sessionBatch.historyRetryBtn": "Prøv igjen",
+  "usageBilling.exporting": "Eksporterer…",
+  "ledgerExport.retry": "Prøv på nytt",
+  "ledgerExport.dismiss": "Lukk",
+  "ledgerExport.errUnavailable": "Eksport er ikke tilgjengelig i dette miljøet",
+  "ledgerExport.errSaveDialogUnavailable": "Kunne ikke åpne lagringsdialogen",
+  "ledgerExport.errInvalidSavePath": "Valgt lagringsbane er ugyldig",
+  "ledgerExport.errArchiveReadFailed": "Kunne ikke lese lokale bruksdata. Prøv på nytt.",
+  "ledgerExport.errStorageWriteFailed": "Kunne ikke skrive eksportfilen. Kontroller diskplass eller tillatelser.",
+  "ledgerExport.errBlobDownloadFailed": "Filnedlasting i nettleseren mislyktes. Prøv på nytt.",
+  "ledgerExport.errUnknown": "Det oppstod en uventet feil under eksport. Prøv på nytt."
 }

@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "පෙර තත්ත්වයට ගැනීම අසාර්ථක විය",
   "sessionBatch.historyLoading": "උපස්ථ ඉතිහාසය පූරණය වෙමින්...",
   "sessionBatch.historyLoadError": "උපස්ථ ඉතිහාසය පූරණය කළ නොහැකි විය",
-  "sessionBatch.historyRetryBtn": "නැවත උත්සාහ කරන්න"
+  "sessionBatch.historyRetryBtn": "නැවත උත්සාහ කරන්න",
+  "usageBilling.exporting": "නිර්යාත වෙමින්…",
+  "ledgerExport.retry": "නැවත උත්සාහ කරන්න",
+  "ledgerExport.dismiss": "වසන්න",
+  "ledgerExport.errUnavailable": "මෙම පරිසරයේ නිර්යාත කිරීම ලබා ගත නොහැක",
+  "ledgerExport.errSaveDialogUnavailable": "සුරැකීමේ සංවාදය විවෘත කළ නොහැක",
+  "ledgerExport.errInvalidSavePath": "තෝරාගත් සුරැකීමේ මාර්ගය වලංගු නොවේ",
+  "ledgerExport.errArchiveReadFailed": "දේශීය භාවිත වාර්තා කියවීමට නොහැකි විය. නැවත උත්සාහ කරන්න.",
+  "ledgerExport.errStorageWriteFailed": "නිර්යාත ගොනුව ලිවීමට නොහැකි විය. තැටි ඉඩ හෝ අවසර පරීක්ෂා කරන්න.",
+  "ledgerExport.errBlobDownloadFailed": "බ්‍රවුසරයේ ගොනු බාගැනීම අසාර්ථක විය. නැවත උත්සාහ කරන්න.",
+  "ledgerExport.errUnknown": "නිර්යාත කිරීමේදී අනපේක්ෂිත දෝෂයක් ඇති විය. නැවත උත්සාහ කරන්න."
 }

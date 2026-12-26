@@ -115,6 +115,7 @@ const TEST_FILES = [
   'tests/meter-typing-predictor.test.js',
   'tests/meter-session-export.test.js',
   'tests/meter-ledger-export.test.js',
+  'tests/meter-ledger-export-ux.test.js',
   'tests/meter-file-reveal-and-context-menu.test.js',
   'tests/meter-sidebar-status.test.js',
   'tests/meter-v1029-speed-compare-scope-case-and-sidebar-quota-bounds.test.js',

@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "元に戻す操作に失敗しました",
   "sessionBatch.historyLoading": "バックアップ履歴を読み込み中...",
   "sessionBatch.historyLoadError": "バックアップ履歴を読み込めませんでした",
-  "sessionBatch.historyRetryBtn": "再試行"
+  "sessionBatch.historyRetryBtn": "再試行",
+  "usageBilling.exporting": "エクスポート中…",
+  "ledgerExport.retry": "再試行",
+  "ledgerExport.dismiss": "閉じる",
+  "ledgerExport.errUnavailable": "この環境ではエクスポート機能を利用できません",
+  "ledgerExport.errSaveDialogUnavailable": "保存ダイアログを開けませんでした",
+  "ledgerExport.errInvalidSavePath": "選択された保存先パスが無効です",
+  "ledgerExport.errArchiveReadFailed": "ローカルの使用履歴を読み込めませんでした。もう一度お試しください。",
+  "ledgerExport.errStorageWriteFailed": "エクスポートファイルを書き込めませんでした。ディスク容量または権限を確認してください。",
+  "ledgerExport.errBlobDownloadFailed": "ブラウザーでのファイルダウンロードに失敗しました。もう一度お試しください。",
+  "ledgerExport.errUnknown": "エクスポート中に予期しないエラーが発生しました。もう一度お試しください。"
 }

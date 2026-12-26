@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "Cofanie nie powiodło się",
   "sessionBatch.historyLoading": "Ładowanie historii kopii zapasowych...",
   "sessionBatch.historyLoadError": "Nie udało się załadować historii kopii zapasowych",
-  "sessionBatch.historyRetryBtn": "Ponów"
+  "sessionBatch.historyRetryBtn": "Ponów",
+  "usageBilling.exporting": "Eksportowanie…",
+  "ledgerExport.retry": "Ponów",
+  "ledgerExport.dismiss": "Zamknij",
+  "ledgerExport.errUnavailable": "Eksport nie jest dostępny w tym środowisku",
+  "ledgerExport.errSaveDialogUnavailable": "Nie można otworzyć okna zapisu",
+  "ledgerExport.errInvalidSavePath": "Wybrana ścieżka zapisu jest nieprawidłowa",
+  "ledgerExport.errArchiveReadFailed": "Nie udało się odczytać lokalnych rejestrów użycia. Spróbuj ponownie.",
+  "ledgerExport.errStorageWriteFailed": "Nie udało się zapisać pliku eksportu. Sprawdź miejsce na dysku lub uprawnienia.",
+  "ledgerExport.errBlobDownloadFailed": "Pobieranie pliku w przeglądarce nie powiodło się. Spróbuj ponownie.",
+  "ledgerExport.errUnknown": "Wystąpił nieoczekiwany błąd podczas eksportu. Spróbuj ponownie."
 }

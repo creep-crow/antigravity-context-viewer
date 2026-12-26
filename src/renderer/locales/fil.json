@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "Nabigo ang pag-undo",
   "sessionBatch.historyLoading": "Nilo-load ang kasaysayan ng backup...",
   "sessionBatch.historyLoadError": "Hindi ma-load ang kasaysayan ng backup",
-  "sessionBatch.historyRetryBtn": "Subukan muli"
+  "sessionBatch.historyRetryBtn": "Subukan muli",
+  "usageBilling.exporting": "Ine-export…",
+  "ledgerExport.retry": "Subukan muli",
+  "ledgerExport.dismiss": "Isara",
+  "ledgerExport.errUnavailable": "Hindi available ang pag-export sa kapaligirang ito",
+  "ledgerExport.errSaveDialogUnavailable": "Hindi mabuksan ang dialog sa pag-save",
+  "ledgerExport.errInvalidSavePath": "Hindi wasto ang napiling path sa pag-save",
+  "ledgerExport.errArchiveReadFailed": "Hindi mabasa ang mga lokal na tala ng paggamit. Subukan muli.",
+  "ledgerExport.errStorageWriteFailed": "Hindi maisulat ang na-export na file. Suriin ang espasyo sa disk o mga pahintulot.",
+  "ledgerExport.errBlobDownloadFailed": "Nabigo ang pag-download ng file sa browser. Subukan muli.",
+  "ledgerExport.errUnknown": "May hindi inaasahang error habang nag-e-export. Subukan muli."
 }

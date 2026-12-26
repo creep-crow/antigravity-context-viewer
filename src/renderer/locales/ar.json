@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "فشل التراجع",
   "sessionBatch.historyLoading": "جارٍ تحميل سجل النسخ الاحتياطي...",
   "sessionBatch.historyLoadError": "تعذر تحميل سجل النسخ الاحتياطي",
-  "sessionBatch.historyRetryBtn": "إعادة المحاولة"
+  "sessionBatch.historyRetryBtn": "إعادة المحاولة",
+  "usageBilling.exporting": "جارٍ التصدير…",
+  "ledgerExport.retry": "إعادة المحاولة",
+  "ledgerExport.dismiss": "إغلاق",
+  "ledgerExport.errUnavailable": "التصدير غير متاح في هذه البيئة",
+  "ledgerExport.errSaveDialogUnavailable": "تعذر فتح مربع حوار الحفظ",
+  "ledgerExport.errInvalidSavePath": "مسار الحفظ المحدد غير صالح",
+  "ledgerExport.errArchiveReadFailed": "تعذر قراءة سجلات الاستخدام المحلية. حاول مرة أخرى.",
+  "ledgerExport.errStorageWriteFailed": "تعذر كتابة ملف التصدير. تحقق من مساحة القرص أو الأذونات.",
+  "ledgerExport.errBlobDownloadFailed": "فشل تنزيل الملف في المتصفح. حاول مرة أخرى.",
+  "ledgerExport.errUnknown": "حدث خطأ غير متوقع أثناء التصدير. حاول مرة أخرى."
 }

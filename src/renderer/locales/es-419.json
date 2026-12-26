@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "Error al deshacer",
   "sessionBatch.historyLoading": "Cargando historial de copias de seguridad...",
   "sessionBatch.historyLoadError": "No se pudo cargar el historial de copias de seguridad",
-  "sessionBatch.historyRetryBtn": "Reintentar"
+  "sessionBatch.historyRetryBtn": "Reintentar",
+  "usageBilling.exporting": "Exportando…",
+  "ledgerExport.retry": "Reintentar",
+  "ledgerExport.dismiss": "Cerrar",
+  "ledgerExport.errUnavailable": "La exportación no está disponible en este entorno",
+  "ledgerExport.errSaveDialogUnavailable": "No se pudo abrir el diálogo para guardar",
+  "ledgerExport.errInvalidSavePath": "La ruta de guardado seleccionada no es válida",
+  "ledgerExport.errArchiveReadFailed": "No se pudieron leer los registros de uso locales. Inténtalo de nuevo.",
+  "ledgerExport.errStorageWriteFailed": "No se pudo escribir el archivo de exportación. Verifica el espacio en disco o los permisos.",
+  "ledgerExport.errBlobDownloadFailed": "Falló la descarga del archivo en el navegador. Inténtalo de nuevo.",
+  "ledgerExport.errUnknown": "Ocurrió un error inesperado durante la exportación. Inténtalo de nuevo."
 }

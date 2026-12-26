@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "เลิกทำไม่สำเร็จ",
   "sessionBatch.historyLoading": "กำลังโหลดประวัติการสำรองข้อมูล...",
   "sessionBatch.historyLoadError": "ไม่สามารถโหลดประวัติการสำรองข้อมูลได้",
-  "sessionBatch.historyRetryBtn": "ลองอีกครั้ง"
+  "sessionBatch.historyRetryBtn": "ลองอีกครั้ง",
+  "usageBilling.exporting": "กำลังส่งออก…",
+  "ledgerExport.retry": "ลองอีกครั้ง",
+  "ledgerExport.dismiss": "ปิด",
+  "ledgerExport.errUnavailable": "ไม่รองรับการส่งออกในสภาพแวดล้อมนี้",
+  "ledgerExport.errSaveDialogUnavailable": "ไม่สามารถเปิดหน้าต่างบันทึกไฟล์ได้",
+  "ledgerExport.errInvalidSavePath": "เส้นทางบันทึกไฟล์ที่เลือกไม่ถูกต้อง",
+  "ledgerExport.errArchiveReadFailed": "ไม่สามารถอ่านบันทึกการใช้งานในเครื่องได้ โปรดลองอีกครั้ง",
+  "ledgerExport.errStorageWriteFailed": "ไม่สามารถเขียนไฟล์ส่งออกได้ โปรดตรวจสอบพื้นที่ดิสก์หรือสิทธิ์การเข้าถึง",
+  "ledgerExport.errBlobDownloadFailed": "การดาวน์โหลดไฟล์ในเบราว์เซอร์ล้มเหลว โปรดลองอีกครั้ง",
+  "ledgerExport.errUnknown": "เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างการส่งออก โปรดลองอีกครั้ง"
 }

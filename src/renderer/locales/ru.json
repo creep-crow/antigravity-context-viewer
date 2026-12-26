@@ -8192,5 +8192,15 @@
   "sessionBatch.undoFailed": "Сбой отмены",
   "sessionBatch.historyLoading": "Загрузка истории резервных копий...",
   "sessionBatch.historyLoadError": "Не удалось загрузить историю резервных копий",
-  "sessionBatch.historyRetryBtn": "Повторить"
+  "sessionBatch.historyRetryBtn": "Повторить",
+  "usageBilling.exporting": "Экспорт…",
+  "ledgerExport.retry": "Повторить",
+  "ledgerExport.dismiss": "Закрыть",
+  "ledgerExport.errUnavailable": "Экспорт недоступен в этой среде",
+  "ledgerExport.errSaveDialogUnavailable": "Не удалось открыть диалог сохранения",
+  "ledgerExport.errInvalidSavePath": "Выбранный путь сохранения недействителен",
+  "ledgerExport.errArchiveReadFailed": "Не удалось прочитать локальные записи использования. Повторите попытку.",
+  "ledgerExport.errStorageWriteFailed": "Не удалось записать файл экспорта. Проверьте место на диске или права доступа.",
+  "ledgerExport.errBlobDownloadFailed": "Не удалось загрузить файл через браузер. Повторите попытку.",
+  "ledgerExport.errUnknown": "При экспорте произошла непредвиденная ошибка. Повторите попытку."
 }
