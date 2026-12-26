@@ -8199,5 +8199,15 @@
   "sessionBatch.undoFailed": "Ångra misslyckades",
   "sessionBatch.historyLoading": "Läser in säkerhetskopieringshistorik...",
   "sessionBatch.historyLoadError": "Kunde inte läsa in säkerhetskopieringshistorik",
-  "sessionBatch.historyRetryBtn": "Försök igen"
+  "sessionBatch.historyRetryBtn": "Försök igen",
+  "usageBilling.exporting": "Exporterar…",
+  "ledgerExport.retry": "Försök igen",
+  "ledgerExport.dismiss": "Stäng",
+  "ledgerExport.errUnavailable": "Export är inte tillgängligt i den här miljön",
+  "ledgerExport.errSaveDialogUnavailable": "Det gick inte att öppna spardialogen",
+  "ledgerExport.errInvalidSavePath": "Den valda sparsökvägen är ogiltig",
+  "ledgerExport.errArchiveReadFailed": "Det gick inte att läsa lokala användningsposter. Försök igen.",
+  "ledgerExport.errStorageWriteFailed": "Det gick inte att skriva exportfilen. Kontrollera diskutrymme eller behörigheter.",
+  "ledgerExport.errBlobDownloadFailed": "Filhämtningen i webbläsaren misslyckades. Försök igen.",
+  "ledgerExport.errUnknown": "Ett oväntat fel uppstod vid exporten. Försök igen."
 }

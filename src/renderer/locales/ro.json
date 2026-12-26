@@ -8199,5 +8199,15 @@
   "sessionBatch.undoFailed": "Anularea a eșuat",
   "sessionBatch.historyLoading": "Se încarcă istoricul copiilor de rezervă...",
   "sessionBatch.historyLoadError": "Nu s-a putut încărca istoricul copiilor de rezervă",
-  "sessionBatch.historyRetryBtn": "Reîncearcă"
+  "sessionBatch.historyRetryBtn": "Reîncearcă",
+  "usageBilling.exporting": "Se exportă…",
+  "ledgerExport.retry": "Reîncearcă",
+  "ledgerExport.dismiss": "Închide",
+  "ledgerExport.errUnavailable": "Exportul nu este disponibil în acest mediu",
+  "ledgerExport.errSaveDialogUnavailable": "Nu s-a putut deschide dialogul de salvare",
+  "ledgerExport.errInvalidSavePath": "Calea de salvare selectată nu este validă",
+  "ledgerExport.errArchiveReadFailed": "Nu s-au putut citi înregistrările locale de utilizare. Încearcă din nou.",
+  "ledgerExport.errStorageWriteFailed": "Nu s-a putut scrie fișierul de export. Verifică spațiul pe disc sau permisiunile.",
+  "ledgerExport.errBlobDownloadFailed": "Descărcarea fișierului în browser a eșuat. Încearcă din nou.",
+  "ledgerExport.errUnknown": "A apărut o eroare neașteptată în timpul exportului. Încearcă din nou."
 }

@@ -3941,6 +3941,7 @@
   /* @INSERT_STYLES_AND_TEMPLATE */
 
   /* @INSERT_UI_FEEDBACK_MODULE */
+  /* @INSERT_LEDGER_EXPORT_CONTROLLER_MODULE */
 
   /* @INSERT_PLUGIN_GATE_MODULE */
 
@@ -51238,31 +51239,87 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
   }
   async function invokeLedgerExportBridge(payload = {}) {
+    const classifyErr = (errOrRes) => {
+      const shared = (typeof globalThis !== 'undefined' && globalThis.AGLedgerExportController)
+        || (typeof window !== 'undefined' && window.AGLedgerExportController)
+        || null;
+      if (shared && typeof shared.classifyLedgerExportError === 'function') {
+        return shared.classifyLedgerExportError(errOrRes);
+      }
+      const retryableByCode = {
+        export_unavailable: false,
+        save_dialog_unavailable: false,
+        invalid_save_path: false,
+        archive_read_failed: true,
+        storage_write_failed: true,
+        blob_download_failed: true,
+        unknown: true
+      };
+      const explicit = typeof errOrRes?.errorCode === 'string' ? errOrRes.errorCode.trim() : '';
+      if (Object.prototype.hasOwnProperty.call(retryableByCode, explicit)) {
+        return {
+          errorCode: explicit,
+          retryable: typeof errOrRes.retryable === 'boolean' ? errOrRes.retryable : retryableByCode[explicit]
+        };
+      }
+      const sysCode = typeof errOrRes?.code === 'string' ? errOrRes.code.trim().toUpperCase() : '';
+      if (/^(EACCES|EPERM|ENOSPC|EROFS|ENOENT|EISDIR|ENOTDIR|EBUSY|EMFILE|ENFILE|EIO|EXDEV|ENAMETOOLONG|EDQUOT|EFBIG|EEXIST)$/.test(sysCode)) {
+        return { errorCode: 'storage_write_failed', retryable: true };
+      }
+      if (sysCode.startsWith('SQLITE_')) {
+        return { errorCode: 'archive_read_failed', retryable: true };
+      }
+      const raw = typeof errOrRes === 'string' ? errOrRes.trim() : String(errOrRes?.error || errOrRes?.message || '').trim();
+      const lower = raw.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(retryableByCode, lower)) {
+        return { errorCode: lower, retryable: retryableByCode[lower] };
+      }
+      if (lower === 'export_api_unavailable') return { errorCode: 'export_unavailable', retryable: false };
+      if (lower === 'save_dialog_required' || lower === 'save_dialog_unavailable') return { errorCode: 'save_dialog_unavailable', retryable: false };
+      if (lower === 'invalid_save_path') return { errorCode: 'invalid_save_path', retryable: false };
+      if (lower === 'blob_download_failed') return { errorCode: 'blob_download_failed', retryable: true };
+      if (lower === 'sqlite_cold_archive_read_failed' || lower === 'sqlite_hot_stream_failed' || lower.includes('sqlite')) {
+        return { errorCode: 'archive_read_failed', retryable: true };
+      }
+      return { errorCode: 'unknown', retryable: true };
+    };
+    const makeErr = (errOrRes) => {
+      const { errorCode, retryable } = classifyErr(errOrRes);
+      return { ok: false, canceled: false, empty: false, errorCode, retryable };
+    };
     try {
       if (typeof window?.contextMeterAPI?.exportLedger === 'function') {
-        return await window.contextMeterAPI.exportLedger(payload);
+        const res = await window.contextMeterAPI.exportLedger(payload);
+        if (!res || res.ok === false) return makeErr(res);
+        return res;
       }
       if (payload?.mode === 'usage-history' && typeof payload?.content === 'string') {
         const ok = triggerExportBlobDownload(payload.content, payload.suggestedFilename, payload.mimeType);
         return ok
-          ? { ok: true, canceled: false, count: Number(payload.count || 0), format: payload.format || 'csv' }
-          : { ok: false, error: 'blob_download_failed' };
+          ? { ok: true, canceled: false, empty: false, count: Number(payload.count || 0), format: payload.format || 'csv' }
+          : makeErr('blob_download_failed');
       }
       if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/export-ledger')) {
         const res = await postLiveHttpEndpoint('/export-ledger', payload);
-        if (res?.ok && !res.canceled && !res.empty && typeof res.content === 'string') {
+        if (!res || res.ok === false) {
+          return makeErr(res);
+        }
+        if (!res.canceled && !res.empty && typeof res.content === 'string') {
           const fallbackName = res.format === 'json' ? 'request-ledger.json' : 'request-ledger.csv';
           const mimeType = res.mimeType || (res.format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8');
           const ok = triggerExportBlobDownload(res.content, res.suggestedFilename || fallbackName, mimeType);
           if (!ok) {
-            return { ok: false, error: 'blob_download_failed' };
+            return makeErr('blob_download_failed');
           }
         }
         return res;
       }
-      return { ok: false, error: 'export_api_unavailable' };
+      return makeErr('export_unavailable');
     } catch (err) {
-      return { ok: false, error: err?.message || String(err) };
+      try {
+        console.error?.('[ledger-export] bridge error:', err?.code || err?.message || String(err));
+      } catch {}
+      return makeErr(err);
     }
   }
   async function invokeRevealLocalFileBridge(rawUri) {

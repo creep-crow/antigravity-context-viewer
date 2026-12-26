@@ -8199,5 +8199,15 @@
   "sessionBatch.undoFailed": "Болдырмау сәтсіз аяқталды",
   "sessionBatch.historyLoading": "Сақтық көшірме тарихы жүктелуде...",
   "sessionBatch.historyLoadError": "Сақтық көшірме тарихын жүктеу мүмкін болмады",
-  "sessionBatch.historyRetryBtn": "Қайталау"
+  "sessionBatch.historyRetryBtn": "Қайталау",
+  "usageBilling.exporting": "Экспортталуда…",
+  "ledgerExport.retry": "Қайталау",
+  "ledgerExport.dismiss": "Жабу",
+  "ledgerExport.errUnavailable": "Бұл ортада экспорттау қолжетімді емес",
+  "ledgerExport.errSaveDialogUnavailable": "Сақтау терезесін ашу мүмкін болмады",
+  "ledgerExport.errInvalidSavePath": "Таңдалған сақтау жолы жарамсыз",
+  "ledgerExport.errArchiveReadFailed": "Жергілікті пайдалану жазбаларын оқу мүмкін болмады. Қайта көріңіз.",
+  "ledgerExport.errStorageWriteFailed": "Экспорт файлын жазу мүмкін болмады. Дискідегі орынды немесе рұқсаттарды тексеріңіз.",
+  "ledgerExport.errBlobDownloadFailed": "Браузерде файлды жүктеп алу сәтсіз аяқталды. Қайта көріңіз.",
+  "ledgerExport.errUnknown": "Экспорттау кезінде күтпеген қате орын алды. Қайта көріңіз."
 }

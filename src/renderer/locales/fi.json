@@ -8199,5 +8199,15 @@
   "sessionBatch.undoFailed": "Kumoaminen epäonnistui",
   "sessionBatch.historyLoading": "Ladataan varmuuskopiohistoriaa...",
   "sessionBatch.historyLoadError": "Varmuuskopiohistoriaa ei voitu ladata",
-  "sessionBatch.historyRetryBtn": "Yritä uudelleen"
+  "sessionBatch.historyRetryBtn": "Yritä uudelleen",
+  "usageBilling.exporting": "Viedään…",
+  "ledgerExport.retry": "Yritä uudelleen",
+  "ledgerExport.dismiss": "Sulje",
+  "ledgerExport.errUnavailable": "Vienti ei ole käytettävissä tässä ympäristössä",
+  "ledgerExport.errSaveDialogUnavailable": "Tallennusikkunaa ei voitu avata",
+  "ledgerExport.errInvalidSavePath": "Valittu tallennuspolku ei kelpaa",
+  "ledgerExport.errArchiveReadFailed": "Paikallisia käyttötietoja ei voitu lukea. Yritä uudelleen.",
+  "ledgerExport.errStorageWriteFailed": "Vientitiedostoa ei voitu kirjoittaa. Tarkista levytila tai käyttöoikeudet.",
+  "ledgerExport.errBlobDownloadFailed": "Tiedoston lataus selaimessa epäonnistui. Yritä uudelleen.",
+  "ledgerExport.errUnknown": "Viennin aikana tapahtui odottamaton virhe. Yritä uudelleen."
 }

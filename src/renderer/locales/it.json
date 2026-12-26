@@ -8199,5 +8199,15 @@
   "sessionBatch.undoFailed": "Annullamento non riuscito",
   "sessionBatch.historyLoading": "Caricamento cronologia backup...",
   "sessionBatch.historyLoadError": "Impossibile caricare la cronologia dei backup",
-  "sessionBatch.historyRetryBtn": "Riprova"
+  "sessionBatch.historyRetryBtn": "Riprova",
+  "usageBilling.exporting": "Esportazione…",
+  "ledgerExport.retry": "Riprova",
+  "ledgerExport.dismiss": "Chiudi",
+  "ledgerExport.errUnavailable": "L’esportazione non è disponibile in questo ambiente",
+  "ledgerExport.errSaveDialogUnavailable": "Impossibile aprire la finestra di salvataggio",
+  "ledgerExport.errInvalidSavePath": "Il percorso di salvataggio selezionato non è valido",
+  "ledgerExport.errArchiveReadFailed": "Impossibile leggere i registri di utilizzo locali. Riprova.",
+  "ledgerExport.errStorageWriteFailed": "Impossibile scrivere il file di esportazione. Controlla spazio su disco o autorizzazioni.",
+  "ledgerExport.errBlobDownloadFailed": "Download del file nel browser non riuscito. Riprova.",
+  "ledgerExport.errUnknown": "Si è verificato un errore imprevisto durante l’esportazione. Riprova."
 }
