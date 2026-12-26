@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { waitForBrowserPage } from './test-browser-page.js';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -919,21 +920,6 @@ export function createAntigravityHostFixtureHtml(opts = {}) {
 </html>`;
 }
 
-async function waitForJson(url, timeoutMs = 12000) {
-  const deadline = Date.now() + timeoutMs;
-  let lastErr = null;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return await res.json();
-    } catch (e) {
-      lastErr = e;
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw lastErr || new Error(`Timed out waiting for ${url}`);
-}
-
 export async function launchReworkBrowserSession(opts = {}) {
   const browserPath = findBrowserExecutable();
   assert.ok(browserPath, '本机必须存在 Chrome 或 Edge 用于隔离真 Chromium 验收');
@@ -972,7 +958,7 @@ export async function launchReworkBrowserSession(opts = {}) {
   const httpPort = server.address().port;
   const safeTmpRoot = resolveSafeTempRoot();
   const userDataDir = fs.mkdtempSync(path.join(safeTmpRoot, 'agcm-rework-v3-'));
-  const debugPort = 30000 + Math.floor(Math.random() * 12000);
+  const fixtureUrl = `http://127.0.0.1:${httpPort}/c/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
 
   const vpWidth = Number(opts.width) > 320 ? Math.round(Number(opts.width)) : 1440;
   const vpHeight = Number(opts.height) > 320 ? Math.round(Number(opts.height)) : 900;
@@ -985,15 +971,14 @@ export async function launchReworkBrowserSession(opts = {}) {
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-extensions',
-      `--remote-debugging-port=${debugPort}`,
+      '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
       `--window-size=${vpWidth},${vpHeight}`,
-      `http://127.0.0.1:${httpPort}/c/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`
+      fixtureUrl
     ],
     {
-      stdio: 'ignore',
-      windowsHide: true,
-      env: { ...process.env, TEMP: userDataDir, TMP: userDataDir }
+      stdio: ['ignore', 'ignore', 'pipe'],
+      windowsHide: true
     }
   );
 
@@ -1065,19 +1050,8 @@ export async function launchReworkBrowserSession(opts = {}) {
   };
 
   try {
-    const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
-    const pageTarget =
-      targets.find(
-        (t) =>
-          t.type === 'page' &&
-          String(t.url || '').includes(`127.0.0.1:${httpPort}`) &&
-          t.webSocketDebuggerUrl
-      ) ||
-      targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) ||
-      targets[0];
-    assert.ok(pageTarget?.webSocketDebuggerUrl, '必须获取到隔离 Chromium 页面 CDP 地址');
-
-    const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+    const wsUrl = await waitForBrowserPage(proc, userDataDir, fixtureUrl, Date.now() + 15000);
+    const cdp = new CdpClient(wsUrl);
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', {

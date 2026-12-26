@@ -1,4 +1,6 @@
 'use strict';
+
+const { frameTestFlags } = require('../scripts/test-browser-page');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -413,6 +415,7 @@ async function withBrowser(fn, opts = {}) {
   const debugPort = 30000 + Math.floor(Math.random() * 9000);
   const args = [
     '--headless=new',
+    ...frameTestFlags,
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-extensions',

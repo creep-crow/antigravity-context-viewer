@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameTestFlags } = require('../scripts/test-browser-page');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -314,6 +316,7 @@ async function launchSession(opts = {}) {
     browserPath,
     [
       '--headless=new',
+      ...frameTestFlags,
       '--disable-gpu',
       '--no-sandbox',
       '--disable-extensions',
@@ -456,7 +459,12 @@ test('完整上下文面板拖拽中途未松手逐帧实时重排零虚空与�
         button: 'left',
         buttons: 1
       });
-      await new Promise((r) => setTimeout(r, 110));
+      // Keep the pointer down through ResizeObserver delivery and the scheduled canvas redraw.
+      await Promise.all([
+        new Promise((r) => setTimeout(r, 110)),
+        cdp.evaluate(`new Promise(resolve => requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))`)
+      ]);
 
       const snap = await cdp.evaluate(`(() => {
         const host = document.getElementById('ag-context-meter');

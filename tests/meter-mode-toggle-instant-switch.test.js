@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameTestFlags } = require('../scripts/test-browser-page');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -563,6 +565,7 @@ async function openInstantSwitchBrowser(t, rendererCode) {
     browser,
     [
       '--headless=new',
+      ...frameTestFlags,
       '--disable-gpu',
       '--no-first-run',
       '--no-default-browser-check',

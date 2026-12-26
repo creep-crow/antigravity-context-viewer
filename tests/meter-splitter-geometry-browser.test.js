@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameTestFlags } = require('../scripts/test-browser-page');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -385,6 +387,7 @@ async function launchBrowserSession(opts = {}) {
     browserPath,
     [
       '--headless=new',
+      ...frameTestFlags,
       '--disable-gpu',
       '--no-first-run',
       '--no-default-browser-check',
@@ -2414,15 +2417,19 @@ test('真实 Chromium 回归 7: 跨会话侧边栏常驻不随切会话消失、
     });
     for (let i = 1; i <= 40; i++) {
       const dx = Math.round(Math.sin(i / 6) * 200);
-      for (let sub = 0; sub < 3; sub++) {
-        await cdp.send('Input.dispatchMouseEvent', {
-          type: 'mouseMoved',
-          x: perfStartInfo.x + dx + sub,
-          y: perfStartInfo.y,
-          button: 'left',
-          buttons: 1
-        });
-      }
+      // Dispatch a burst per position. Waiting for each CDP reply turns 120 high-frequency
+      // input events into 120 separate layout cycles on a slow compositor.
+      await Promise.all(
+        [0, 1, 2].map((sub) =>
+          cdp.send('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            x: perfStartInfo.x + dx + sub,
+            y: perfStartInfo.y,
+            button: 'left',
+            buttons: 1
+          })
+        )
+      );
     }
     await cdp.send('Input.dispatchMouseEvent', {
       type: 'mouseReleased',

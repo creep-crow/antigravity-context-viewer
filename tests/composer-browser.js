@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
+const { waitForBrowserPage } = require('../scripts/test-browser-page');
 const { findBrowserExecutable } = require('./host-settings-browser-fixture');
 
 function createIsolatedTmpDir(prefix) {
@@ -145,15 +146,6 @@ async function launchHeadlessBrowser(url, userDataDir, viewport) {
     { stdio: ['ignore', 'ignore', 'pipe'], env, windowsHide: true }
   );
 
-  let stderr = '';
-  let launchError;
-  proc.stderr.setEncoding('utf8');
-  proc.stderr.on('data', (chunk) => {
-    stderr = (stderr + chunk).slice(-4096);
-  });
-  proc.once('error', (err) => {
-    launchError = err;
-  });
   const closed = new Promise((resolve) => proc.once('close', resolve));
   let cdp;
   async function close() {
@@ -168,52 +160,26 @@ async function launchHeadlessBrowser(url, userDataDir, viewport) {
   }
   try {
     const deadline = Date.now() + 18000;
-    const portFile = path.join(userDataDir, 'DevToolsActivePort');
-    while (Date.now() < deadline) {
-      if (launchError) throw launchError;
-      if (proc.exitCode !== null || proc.signalCode !== null) {
-        await Promise.race([closed, delay(100)]);
-        throw new Error(
-          'Chromium exited before CDP was ready: ' + (proc.signalCode ?? proc.exitCode)
-        );
-      }
-      let page;
-      try {
-        const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
-        if (port > 0) {
-          const response = await fetch('http://127.0.0.1:' + port + '/json/list', {
-            signal: AbortSignal.timeout(1000)
-          });
-          const pages = await response.json();
-          page = pages.find((p) => p.type === 'page' && p.url === url && p.webSocketDebuggerUrl);
-        }
-      } catch {
-        /* Chrome may still be writing the port file or starting CDP. */
-      }
-      if (page) {
-        cdp = new CdpClient(page.webSocketDebuggerUrl);
-        await cdp.connect();
-        await cdp.send('Runtime.enable');
-        await cdp.send('Page.enable');
-        await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, mobile: false });
-        // /json/list can advertise the target URL while the initial blank page is still alive.
-        const loaded =
-          'location.href === ' + JSON.stringify(url) + ' && document.readyState === "complete"';
-        while (!(await cdp.evaluate(loaded).catch(() => false))) {
-          if (Date.now() >= deadline) throw new Error('Fixture did not finish loading');
-          await delay(50);
-        }
-        await cdp.evaluate(
-          'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))'
-        );
-        return { cdp, close };
-      }
-      await delay(100);
+    const wsUrl = await waitForBrowserPage(proc, userDataDir, url, deadline);
+    cdp = new CdpClient(wsUrl);
+    await cdp.connect();
+    await cdp.send('Runtime.enable');
+    await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, mobile: false });
+    // /json/list can advertise the target URL while the initial blank page is still alive.
+    const loaded =
+      'location.href === ' + JSON.stringify(url) + ' && document.readyState === "complete"';
+    while (!(await cdp.evaluate(loaded).catch(() => false))) {
+      if (Date.now() >= deadline) throw new Error('Fixture did not finish loading');
+      await delay(50);
     }
-    throw new Error('Timed out waiting for Chromium CDP');
+    await cdp.evaluate(
+      'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))'
+    );
+    return { cdp, close };
   } catch (err) {
     await close();
-    throw new Error(err.message + '\nChromium stderr: ' + stderr, { cause: err });
+    throw err;
   }
 }
 

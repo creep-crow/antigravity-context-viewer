@@ -597,7 +597,11 @@ test(
       await cdp.connect();
       // These assertions measure the animated lens. The host may default to reduced motion.
       await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+        features: [
+          { name: 'prefers-reduced-motion', value: 'no-preference' },
+          { name: 'prefers-reduced-transparency', value: 'no-preference' },
+          { name: 'prefers-contrast', value: 'no-preference' }
+        ]
       });
       await cdp.send('Runtime.enable');
       await cdp.send('Emulation.setDeviceMetricsOverride', {

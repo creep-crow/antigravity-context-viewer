@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameTestFlags } = require('../scripts/test-browser-page');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -623,6 +625,7 @@ ${FSP_SRC}
     browserBin,
     [
       '--headless=new',
+      ...frameTestFlags,
       '--disable-gpu',
       '--no-sandbox',
       `--remote-debugging-port=${debugPort}`,
