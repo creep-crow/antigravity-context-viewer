@@ -1122,3 +1122,79 @@ test('9. unmeasured L1/L2/L7 stay 0ms and attributed-only L5 is excluded from to
   assert.equal(mixedMeasuredAndAttributedSnap.totalLayerMs, 900);
   assert.equal(mixedMeasuredAndAttributedSnap.bottleneckLayerCode, 'L3');
 });
+
+test('10. mixed-provenance L5 and httpStatus 429 fallback keep measured and estimated durations separate', () => {
+  loadI18nRuntime(globalThis);
+  const mixedL5Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        ttftSec: 0.9,
+        toolCalls: [
+          { id: 'tc-measured', name: 'edit_file', path: 'src/a.js', safetyReviewMs: 10 },
+          { id: 'tc-unmeasured', name: 'edit_file', path: 'src/b.js' }
+        ]
+      }
+    ]
+  });
+
+  const mixedL5ByCode = Object.fromEntries(mixedL5Snap.layers.map((l) => [l.code, l]));
+  assert.equal(mixedL5Snap.totalLayerMs, 910);
+  assert.equal(mixedL5Snap.bottleneckLayerCode, 'L3');
+  assert.equal(mixedL5ByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixedL5ByCode.L3.estimatedDurationMs, 0);
+  assert.equal(mixedL5ByCode.L3.durationSource, 'measured');
+  assert.equal(mixedL5ByCode.L3.estimated, false);
+  assert.equal(mixedL5ByCode.L3.sharePct, 98.9);
+
+  assert.equal(mixedL5ByCode.L5.durationMs, 1260);
+  assert.equal(mixedL5ByCode.L5.measuredDurationMs, 10);
+  assert.equal(mixedL5ByCode.L5.estimatedDurationMs, 1250);
+  assert.equal(mixedL5ByCode.L5.durationSource, 'mixed');
+  assert.equal(mixedL5ByCode.L5.estimated, true);
+  assert.equal(mixedL5ByCode.L5.sharePct, 1.1);
+  assert.equal(mixedL5Snap.safetyAudit.totalSafetyMs, 1260);
+  assert.equal(mixedL5Snap.safetyAudit.measuredSafetyMs, 10);
+  assert.equal(mixedL5Snap.safetyAudit.estimatedSafetyMs, 1250);
+  assert.equal(mixedL5Snap.safetyAudit.ratioPct, 1.1);
+
+  const fallback429Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    activeCall: { httpStatus: 429 }
+  });
+
+  const fallback429ByCode = Object.fromEntries(fallback429Snap.layers.map((l) => [l.code, l]));
+  assert.equal(fallback429Snap.hasAnyData, true);
+  assert.equal(fallback429Snap.waitRateLimit.statusCode, 429);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitActive, true);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitBackoffMs, 2400);
+  assert.equal(fallback429Snap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(fallback429Snap.waitRateLimit.estimatedRateLimitBackoffMs, 2400);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitBackoffSource, 'attributed');
+  assert.equal(fallback429ByCode.L3.durationMs, 2400);
+  assert.equal(fallback429ByCode.L3.measuredDurationMs, 0);
+  assert.equal(fallback429ByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(fallback429ByCode.L3.durationSource, 'attributed');
+  assert.equal(fallback429ByCode.L3.estimated, true);
+  assert.equal(fallback429ByCode.L3.sharePct, 0);
+  assert.equal(fallback429Snap.totalLayerMs, 0);
+  assert.equal(fallback429Snap.bottleneckLayerCode, null);
+
+  const mixedL3Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    activeCall: { httpStatus: 429, ttftSec: 0.9 }
+  });
+  const mixedL3ByCode = Object.fromEntries(mixedL3Snap.layers.map((l) => [l.code, l]));
+  assert.equal(mixedL3ByCode.L3.durationMs, 3300);
+  assert.equal(mixedL3ByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixedL3ByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(mixedL3ByCode.L3.durationSource, 'mixed');
+  assert.equal(mixedL3ByCode.L3.estimated, true);
+  assert.equal(mixedL3ByCode.L3.sharePct, 100);
+  assert.equal(mixedL3Snap.totalLayerMs, 900);
+  assert.equal(mixedL3Snap.bottleneckLayerCode, 'L3');
+});
