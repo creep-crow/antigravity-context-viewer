@@ -502,6 +502,7 @@ const TEST_FILES = [
   'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
   'tests/meter-otlp-exporter.test.js',
   'tests/runtime-utils.test.js',
+  'tests/check-dead-functions.test.js',
   'tests/meter-request-replay.test.js'
 ];
 

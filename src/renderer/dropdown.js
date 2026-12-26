@@ -942,13 +942,6 @@ function refreshDirectCurrencyDisplay(currentCurrencyVal) {
   label.textContent = matched ? formatOptionLabelByLang(matched) : val;
 }
 
-function renderDirectRegionMenu(filterText = '') {
-  const directWrap = el('direct-region-wrap');
-  if (directWrap?._controller) {
-    directWrap._controller.open();
-  }
-}
-
 let planDetailExpanded = false;
 const savedCustomPlanByEmail = new Map();
 let lastSavedCustomPlan = null;
