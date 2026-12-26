@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.94 (2026-12-27)</b> · AutoGuard 同安全根词法与真实路径校验、有界线性耗时子 Shell 命令分段解析与切换 Turbo 前的 Hook 激活核验 (#592)；侧边栏账号/最近会话、宿主设置 6 子页与草稿恢复跨极性高对比度、轻量模式语言滚轮与浮层 3D 层卸载及轮询输入焦点、反向选区与 inert 隔离 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.95 (2026-12-27)</b> · 配额快照实时对账、候选账号刷新前禁查复核与单调时间戳保护 (#593)；跨客户端 Token 与缓存命中率口径统一、跨午夜估算合并、全屏卡片 01/12 与内核透视计时对齐、VS Code Webview 双极性高对比状态反馈及 POSIX CLI 状态栏归属保护 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">下载发行包</a></b></p>

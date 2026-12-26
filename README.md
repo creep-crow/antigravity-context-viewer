@@ -29,7 +29,7 @@
 <p align="center">Inspect individual requests in Antigravity. Track token usage, quota and model speed in a local ledger.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>Latest v1.1.94 (2026-12-27)</b> · AutoGuard same-root canonical realpath boundaries, linear-time sub-shell command parsing &amp; pre-Turbo Hook verification (#592); cross-polarity contrast (&gt;= 4.5:1), Lite Mode 3D layer unloading &amp; poll-safe input focus, backward selection, scroll offset and inert isolation across Sidebar, 6 Host Settings subpages &amp; Composer Drafts · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
+<p align="center"><b>Latest v1.1.95 (2026-12-27)</b> · Live quota snapshot reconciliation, pre-dispatch candidate revalidation &amp; monotonic timestamps (#593); unified cross-client token &amp; cache hit-rate formulas, midnight estimate merging, Card 01/12 &amp; Kernel X-Ray timing alignment, dual-polarity VS Code Webview contrast calibration (&gt;= 4.5:1) &amp; POSIX CLI statusline ownership safeguards · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">Install</a> &nbsp; · &nbsp; <a href="#tour">Explore</a> &nbsp; · &nbsp; <a href="#configure">Configure</a> &nbsp; · &nbsp; <a href="#agents">Agent setup</a> &nbsp; · &nbsp; <a href="#contributing">Contributing</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">Releases</a></b></p>
