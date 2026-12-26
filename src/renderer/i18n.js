@@ -19,7 +19,18 @@ const PANEL_LANGUAGES = Object.freeze([
   Object.freeze({ code: 'tr', label: 'Türkçe', dateLocale: 'tr-TR', rtl: false }),
   Object.freeze({ code: 'nl', label: 'Nederlands', dateLocale: 'nl-NL', rtl: false }),
   Object.freeze({ code: 'pl', label: 'Polski', dateLocale: 'pl-PL', rtl: false }),
-  Object.freeze({ code: 'nb-NO', label: 'Norsk bokmål', dateLocale: 'nb-NO', rtl: false })
+  Object.freeze({ code: 'nb-NO', label: 'Norsk bokmål', dateLocale: 'nb-NO', rtl: false }),
+  Object.freeze({ code: 'es-419', label: 'Espa\u00f1ol latinoamericano', dateLocale: 'es-419', rtl: false }),
+  Object.freeze({ code: 'bn', label: '\u09ac\u09be\u0982\u09b2\u09be', dateLocale: 'bn-BD', rtl: false }),
+  Object.freeze({ code: 'cs', label: '\u010ce\u0161tina', dateLocale: 'cs-CZ', rtl: false }),
+  Object.freeze({ code: 'fi', label: 'Suomi', dateLocale: 'fi-FI', rtl: false }),
+  Object.freeze({ code: 'fil', label: 'Filipino', dateLocale: 'fil-PH', rtl: false }),
+  Object.freeze({ code: 'kk', label: '\u049a\u0430\u0437\u0430\u049b \u0442\u0456\u043b\u0456', dateLocale: 'kk-KZ', rtl: false }),
+  Object.freeze({ code: 'ms', label: 'Melayu', dateLocale: 'ms-MY', rtl: false }),
+  Object.freeze({ code: 'ro', label: 'Rom\u00e2n\u0103', dateLocale: 'ro-RO', rtl: false }),
+  Object.freeze({ code: 'si', label: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd', dateLocale: 'si-LK', rtl: false }),
+  Object.freeze({ code: 'sv', label: 'Svenska', dateLocale: 'sv-SE', rtl: false }),
+  Object.freeze({ code: 'uz', label: 'O\u2018zbek', dateLocale: 'uz-UZ', rtl: false })
 ]);
 const VALID_PANEL_LANGUAGES = new Set(PANEL_LANGUAGES.map((l) => l.code));
 const RTL_PANEL_LANGUAGES = new Set(PANEL_LANGUAGES.filter((l) => l.rtl).map((l) => l.code));
@@ -87,6 +98,7 @@ function normalizePanelLanguageExact(lang) {
   if (lower === 'en' || lower.startsWith('en-')) return 'en';
   if (lower === 'ja' || lower.startsWith('ja-')) return 'ja';
   if (lower === 'ko' || lower.startsWith('ko-')) return 'ko';
+  if (lower === 'es-419' || /^es-(?:419|ar|bo|br|bz|cl|co|cr|cu|do|ec|gt|hn|jp|mx|ni|pa|pe|pr|py|sv|us|uy|ve)(?:-|$)/.test(lower)) return 'es-419';
   if (lower === 'es' || lower.startsWith('es-')) return 'es';
   if (lower === 'fr' || lower.startsWith('fr-')) return 'fr';
   if (lower === 'de' || lower.startsWith('de-')) return 'de';
@@ -96,31 +108,53 @@ function normalizePanelLanguageExact(lang) {
   if (lower === 'uk' || lower.startsWith('uk-')) return 'uk';
   if (lower === 'ar' || lower.startsWith('ar-')) return 'ar';
   if (lower === 'hi' || lower.startsWith('hi-')) return 'hi';
-  if (lower === 'id' || lower === 'in' || lower.startsWith('id-')) return 'id';
+  if (lower === 'id' || lower === 'in' || lower.startsWith('id-') || lower.startsWith('in-')) return 'id';
   if (lower === 'vi' || lower.startsWith('vi-')) return 'vi';
   if (lower === 'th' || lower.startsWith('th-')) return 'th';
   if (lower === 'tr' || lower.startsWith('tr-')) return 'tr';
   if (lower === 'nl' || lower.startsWith('nl-')) return 'nl';
   if (lower === 'pl' || lower.startsWith('pl-')) return 'pl';
   if (lower === 'nb' || lower === 'nb-no' || lower.startsWith('nb-') || lower === 'no' || lower.startsWith('no-')) return 'nb-NO';
+  if (lower === 'bn' || lower.startsWith('bn-')) return 'bn';
+  if (lower === 'cs' || lower.startsWith('cs-') || lower === 'cz' || lower.startsWith('cz-')) return 'cs';
+  if (lower === 'fi' || lower.startsWith('fi-')) return 'fi';
+  if (lower === 'fil' || lower.startsWith('fil-') || lower === 'tl' || lower.startsWith('tl-')) return 'fil';
+  if (lower === 'kk' || lower.startsWith('kk-')) return 'kk';
+  if (lower === 'ms' || lower.startsWith('ms-')) return 'ms';
+  if (lower === 'ro' || lower.startsWith('ro-')) return 'ro';
+  if (lower === 'si' || lower.startsWith('si-')) return 'si';
+  if (lower === 'sv' || lower.startsWith('sv-')) return 'sv';
+  if (lower === 'uz' || lower.startsWith('uz-')) return 'uz';
   return null;
 }
 
 function resolveExplicitPanelLanguagePref() {
+  let hostExplicitlyFalse = false;
   try {
     const hostSettings = (typeof window !== 'undefined' && window.__AGContextMeterSettings)
       || (typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSettings);
     if (hostSettings && typeof hostSettings === 'object') {
-      const uiLang = normalizePanelLanguageExact(hostSettings.uiPreferences?.panelLanguage);
-      if (uiLang) return uiLang;
+      if (hostSettings.panelLanguageExplicit !== false) {
+        const uiLang = normalizePanelLanguageExact(hostSettings.uiPreferences?.panelLanguage);
+        if (uiLang) return uiLang;
+      }
       if (hostSettings.panelLanguageExplicit === true) {
         const topLang = normalizePanelLanguageExact(hostSettings.panelLanguage);
         if (topLang) return topLang;
+      }
+      if (hostSettings.panelLanguageExplicit === false) {
+        hostExplicitlyFalse = true;
       }
     }
   } catch { }
   try {
     if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+      const explicitFlag = localStorage.getItem('ag_panel_language_explicit');
+      if (hostExplicitlyFalse) {
+        if (explicitFlag !== '1') return null;
+      } else if (explicitFlag === '0') {
+        return null;
+      }
       const localLang = normalizePanelLanguageExact(localStorage.getItem('ag_panel_language'));
       if (localLang) return localLang;
     }
@@ -129,33 +163,85 @@ function resolveExplicitPanelLanguagePref() {
 }
 
 function resolveHostClientLanguageSignal() {
+  const winRef = typeof window !== 'undefined' ? window : null;
+  const gRef = typeof globalThis !== 'undefined' ? globalThis : null;
   try {
-    const i18nCfg = (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__)
-      || (typeof globalThis !== 'undefined' && globalThis.__AGY_I18N_CONFIG__);
-    if (i18nCfg && typeof i18nCfg === 'object' && (typeof i18nCfg.enabled === 'boolean' || typeof i18nCfg.language === 'string')) {
-      return (i18nCfg.enabled === true && String(i18nCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
+    const i18nApi = winRef?.chrome?.i18n || gRef?.chrome?.i18n;
+    if (i18nApi && typeof i18nApi.getUILanguage === 'function') {
+      const rawUiLang = String(i18nApi.getUILanguage() || '').trim();
+      if (rawUiLang) {
+        const exactUi = normalizePanelLanguageExact(rawUiLang);
+        if (exactUi) return exactUi;
+      }
     }
   } catch { }
   try {
-    const chCfg = (typeof window !== 'undefined' && window.__AGY_CHINESE_CONFIG__)
-      || (typeof globalThis !== 'undefined' && globalThis.__AGY_CHINESE_CONFIG__);
-    if (chCfg && typeof chCfg === 'object' && (typeof chCfg.enabled === 'boolean' || typeof chCfg.language === 'string')) {
-      return (chCfg.enabled === true && String(chCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
-    }
-  } catch { }
-  try {
-    const doc = typeof document !== 'undefined' ? document : null;
+    const doc = typeof document !== 'undefined' ? document : (winRef?.document || null);
     const docEl = doc?.documentElement;
     const rawDocLang = String(
       (typeof docEl?.getAttribute === 'function' ? docEl.getAttribute('lang') : '') || docEl?.lang || ''
     ).trim();
     if (rawDocLang) {
-      const exact = normalizePanelLanguageExact(rawDocLang);
-      if (exact) return exact;
+      const exactDoc = normalizePanelLanguageExact(rawDocLang);
+      if (exactDoc) return exactDoc;
+    }
+  } catch { }
+  try {
+    const locObj = (typeof location !== 'undefined' && location) || winRef?.location || gRef?.location || null;
+    const rawSearch = typeof locObj?.search === 'string'
+      ? locObj.search
+      : (typeof locObj?.href === 'string' && locObj.href.includes('?') ? locObj.href.slice(locObj.href.indexOf('?')) : '');
+    if (rawSearch) {
+      const qVal = String(new URLSearchParams(rawSearch).get('locale') || '').trim();
+      const qLow = qVal.toLowerCase();
+      if (qVal && qLow !== 'auto' && qLow !== 'default') {
+        const exactQuery = normalizePanelLanguageExact(qVal);
+        if (exactQuery) return exactQuery;
+      }
+    }
+  } catch { }
+  try {
+    const store = (typeof localStorage !== 'undefined' && localStorage) || winRef?.localStorage || null;
+    if (store && typeof store.getItem === 'function') {
+      const agyLoc = String(store.getItem('agy.locale') || '').trim();
+      const agyLow = agyLoc.toLowerCase();
+      if (agyLoc && agyLow !== 'auto' && agyLow !== 'default') {
+        const exactAgy = normalizePanelLanguageExact(agyLoc);
+        if (exactAgy) return exactAgy;
+      }
+    }
+  } catch { }
+  try {
+    const i18nCfg = (winRef && winRef.__AGY_I18N_CONFIG__) || (gRef && gRef.__AGY_I18N_CONFIG__);
+    if (i18nCfg && typeof i18nCfg === 'object' && i18nCfg.enabled === true) {
+      return normalizePanelLanguageExact(i18nCfg.language) || 'zh-CN';
+    }
+  } catch { }
+  try {
+    const chCfg = (winRef && winRef.__AGY_CHINESE_CONFIG__) || (gRef && gRef.__AGY_CHINESE_CONFIG__);
+    if (chCfg && typeof chCfg === 'object' && chCfg.enabled === true) {
+      return normalizePanelLanguageExact(chCfg.language) || 'zh-CN';
+    }
+  } catch { }
+  try {
+    const nav = (typeof navigator !== 'undefined' && navigator) || winRef?.navigator || gRef?.navigator || null;
+    if (nav && typeof nav === 'object') {
+      const candidates = [];
+      if (Array.isArray(nav.languages)) {
+        for (let i = 0; i < nav.languages.length; i++) {
+          const item = typeof nav.languages[i] === 'string' ? nav.languages[i].trim() : '';
+          if (item) candidates.push(item);
+        }
+      }
+      const primary = typeof nav.language === 'string' ? nav.language.trim() : '';
+      if (primary) candidates.push(primary);
+      if (candidates.length > 0) {
+        for (let i = 0; i < candidates.length; i++) {
+          const exactNav = normalizePanelLanguageExact(candidates[i]);
+          if (exactNav) return exactNav;
+        }
+        return 'en';
+      }
     }
   } catch { }
   return null;
@@ -452,6 +538,8 @@ try {
   if (g) {
     g.__AG_PANEL_LANGUAGES__ = PANEL_LANGUAGES;
     g.__AG_NORMALIZE_PANEL_LANG__ = normalizePanelLanguage;
+    g.__AG_NORMALIZE_PANEL_LANG_EXACT__ = normalizePanelLanguageExact;
+    g.__AG_RESOLVE_HOST_CLIENT_LANG__ = resolveHostClientLanguageSignal;
     g.__AG_IS_RTL_PANEL_LANG__ = isRtlPanelLanguage;
     g.__AG_GET_PANEL_DATE_LOCALE__ = getPanelDateLocale;
     g.__AG_LOCALIZE_DICT__ = localizeDictForLang;
@@ -4419,6 +4507,32 @@ const PANEL_I18N = {
   'accountsPage.sortHighQuota': { 'zh-CN': '高余量优先', 'zh-TW': '高餘量優先', en: 'High Quota First' },
   'accountsPage.sortHighQuotaOn': { 'zh-CN': '已按最高剩余额度优先排序', 'zh-TW': '已依最高剩餘額度優先排序', en: 'Sorted by highest remaining quota' },
   'accountsPage.sortHighQuotaOff': { 'zh-CN': '已恢复默认排序', 'zh-TW': '已恢復預設排序', en: 'Restored default order' },
+  'ns.geminiReset.sectionTitle': { 'zh-CN': "社交媒体重置", 'zh-TW': "社群媒體重設", en: "Social Media Resets" },
+  'ns.geminiReset.justNow': { 'zh-CN': "刚刚", 'zh-TW': "剛剛", en: "Just now" },
+  'ns.geminiReset.minutesAgo': { 'zh-CN': "{mins} 分钟前", 'zh-TW': "{mins} 分鐘前", en: "{mins}m ago" },
+  'ns.geminiReset.hoursAgo': { 'zh-CN': "{hours} 小时前", 'zh-TW': "{hours} 小時前", en: "{hours}h ago" },
+  'ns.geminiReset.expandSection': { 'zh-CN': "展开社交媒体重置公告", 'zh-TW': "展開社群媒體重設公告", en: "Expand Social Media Resets" },
+  'ns.geminiReset.collapseSection': { 'zh-CN': "收起社交媒体重置公告", 'zh-TW': "收起社群媒體重設公告", en: "Collapse Social Media Resets" },
+  'ns.geminiReset.disabledCollapsedHint': { 'zh-CN': "未开启 · 默认不发起外部请求", 'zh-TW': "未開啟 · 預設不發起外部請求", en: "Off · No external requests by default" },
+  'accountsPage.sortDefault': { 'zh-CN': "默认顺序", 'zh-TW': "預設順序", en: "Default" },
+  'accountsPage.sortFastestReset': { 'zh-CN': "最快重置优先", 'zh-TW': "最快重設優先", en: "Fastest Reset" },
+  'accountsPage.sortFastestResetOn': { 'zh-CN': "已按 Gemini 额度池最快重置且有余量优先排序", 'zh-TW': "已依 Gemini 額度池最快重設且有餘量優先排序", en: "Sorted by soonest Gemini quota reset with remaining quota" },
+  'accountsPage.sortLowQuota': { 'zh-CN': "低余量优先", 'zh-TW': "低餘量優先", en: "Low Quota First" },
+  'accountsPage.sortLowQuotaOn': { 'zh-CN': "已按最低剩余额度优先排序", 'zh-TW': "已依最低剩餘額度優先排序", en: "Sorted by lowest remaining quota" },
+  'accountsPage.sortGroupAria': { 'zh-CN': "账号排序方式", 'zh-TW': "帳號排序方式", en: "Account sort order" },
+  'accountsPage.editNoteBtn': { 'zh-CN': "备注", 'zh-TW': "備註", en: "Note" },
+  'accountsPage.editNoteTitle': { 'zh-CN': "编辑账号备注与标签", 'zh-TW': "編輯帳號備註與標籤", en: "Edit Account Note & Tag" },
+  'accountsPage.notePlaceholder': { 'zh-CN': "输入短备注（如主力开发、夜间测试）", 'zh-TW': "輸入短備註（如主力開發、夜間測試）", en: "Short note (e.g. daily dev, test runner)" },
+  'accountsPage.noteSaveBtn': { 'zh-CN': "保存", 'zh-TW': "儲存", en: "Save" },
+  'accountsPage.noteClearBtn': { 'zh-CN': "清除", 'zh-TW': "清除", en: "Clear" },
+  'accountsPage.noteSavedToast': { 'zh-CN': "已保存账号备注", 'zh-TW': "已儲存帳號備註", en: "Account note saved" },
+  'accountsPage.noteClearedToast': { 'zh-CN': "已清除账号备注", 'zh-TW': "已清除帳號備註", en: "Account note cleared" },
+  'accountsPage.noteMaskedLabel': { 'zh-CN': "备注已隐藏", 'zh-TW': "備註已隱藏", en: "Note masked" },
+  'accountsPage.noteTagNone': { 'zh-CN': "无标签", 'zh-TW': "無標籤", en: "No Tag" },
+  'accountsPage.noteTagPrimary': { 'zh-CN': "主力", 'zh-TW': "主力", en: "Primary" },
+  'accountsPage.noteTagBackup': { 'zh-CN': "备用", 'zh-TW': "備用", en: "Backup" },
+  'accountsPage.noteTagTemp': { 'zh-CN': "临时", 'zh-TW': "臨時", en: "Temp" },
+  'accountsPage.noteTagWork': { 'zh-CN': "工作", 'zh-TW': "工作", en: "Work" },
   'accountsPage.noRefreshCredHint': { 'zh-CN': '缺少可刷新凭据，请先重新授权或导入', 'zh-TW': '缺少可重新整理憑證，請先重新授權或匯入', en: 'Missing refresh credential; reauthorize or import first' },
   'accountsPage.switchOverlayTitle': { 'zh-CN': '切换账号', 'zh-TW': '切換帳號', en: 'Switch Account' },
   'accountsPage.switchOverlayRestarting': { 'zh-CN': '正在切换账号并重启窗口…', 'zh-TW': '正在切換帳號並重啟視窗…', en: 'Switching account and restarting window…' },

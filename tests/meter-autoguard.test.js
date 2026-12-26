@@ -2078,6 +2078,7 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
   };
 
   let apiState = { supported: true, status: 'disabled', enabled: false, mode: 'smart' };
+  let statusHandler = async () => ({ ok: true, data: { ...apiState } });
   let applyHandler = async () => ({ ok: false, error: 'Bridge unavailable' });
   let disableHandler = async () => ({ ok: false, error: 'Disable failed' });
   const calls = [];
@@ -2104,7 +2105,7 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
         getSettings: async () => ({ ok: true, settings: { language: 'en' } }),
         getQuota: async () => ({ ok: false }),
         getTokenHistory: async () => ({ ok: false }),
-        getAutoGuardStatus: async () => ({ ok: true, data: { ...apiState } }),
+        getAutoGuardStatus: async () => statusHandler(),
         applyAutoGuard: async (opts) => {
           calls.push(['apply', opts]);
           return applyHandler(opts);
@@ -2213,6 +2214,71 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       null,
       'toast close button should dismiss toast'
     );
+
+    // 1b. Backend-shaped { ok: true, status: { status: 'broken', enabled: false } } must NOT click Turbo
+    applyHandler = async () => ({ ok: true, status: { status: 'broken', enabled: false } });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when applyAutoGuard acknowledges ok:true with broken status'
+    );
+    assert.equal(
+      triggerBtn.hasAttribute('data-ag-auto-guard'),
+      false,
+      'Trigger must remain inactive when final status is broken'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when final status is broken');
+    toast.querySelector('.ag-ag-toast-close').click();
+
+    // 1c. Backend-shaped { ok: true, status: { status: 'disabled', enabled: false } } must NOT click Turbo
+    applyHandler = async () => ({ ok: true, status: { status: 'disabled', enabled: false } });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when applyAutoGuard returns disabled status'
+    );
+    assert.equal(triggerBtn.hasAttribute('data-ag-auto-guard'), false);
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when final status is disabled');
+    toast.querySelector('.ag-ag-toast-close').click();
+
+    // 1d. Missing status on { ok: true } refreshes backend status and blocks Turbo when refreshed status is broken
+    applyHandler = async () => ({ ok: true });
+    statusHandler = async () => ({
+      ok: true,
+      data: { supported: true, status: 'broken', enabled: false, error: 'Missing hook script' }
+    });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when missing status refreshes to broken'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when missing status refreshes to broken');
+    assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Missing hook script');
+    toast.querySelector('.ag-ag-toast-close').click();
+
+    // 1e. Missing status on { ok: true } when refresh also fails must NOT click Turbo
+    applyHandler = async () => ({ ok: true });
+    statusHandler = async () => ({ ok: false });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when status is missing and refresh fails'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when status is missing and refresh fails');
+    toast.querySelector('.ag-ag-toast-close').click();
+    statusHandler = async () => ({ ok: true, data: { ...apiState } });
 
     // 2. Concurrent click prevention while apply is in flight + Turbo click only after confirmed ok
     let resolveApply;

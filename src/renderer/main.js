@@ -19693,6 +19693,81 @@
   let lastCompactionDomCheckAt = 0;
   let lastCompactionCheckedRoute = null;
   const HOST_COMPACTION_FAST_HINT_RE = /compact|压缩|壓縮/i;
+  const HOST_COMPACTED_DONE_TEXT_RE = /(?:the\s+)?conversation\s+was\s+compacted|context\s+(?:was\s+)?compacted|会话已被压缩|会话上下文已执行压缩|上下文已(?:自动)?压缩|工作階段已被壓縮|CONTEXT_SUMMARY/i;
+  const POST_COMPACT_HOOK_OR_STEP_RE = /\bPreInvocation\b|Hook\s+Json\s+PreInvocation/i;
+
+  function isDomNodeStrictlyAfterToolbar(tb, candidate, rootScope) {
+    if (!tb || !candidate || tb === candidate) return false;
+    if (typeof tb.contains === 'function' && tb.contains(candidate)) return false;
+    if (typeof candidate.contains === 'function' && candidate.contains(tb)) return false;
+    if (typeof tb.compareDocumentPosition === 'function') {
+      try {
+        const pos = tb.compareDocumentPosition(candidate);
+        return (pos & 4) !== 0 && (pos & 16) === 0;
+      } catch { }
+    }
+    const scope = rootScope || (typeof document !== 'undefined' ? (document.querySelector?.('[data-testid="conversation-view"]') || document.body || document) : null);
+    if (!scope || typeof scope.querySelectorAll !== 'function') return false;
+    const all = Array.from(scope.querySelectorAll('*') || []);
+    const tbIdx = all.indexOf(tb);
+    const candIdx = all.indexOf(candidate);
+    return tbIdx >= 0 && candIdx > tbIdx;
+  }
+
+  function isCompactCommandOnlyUserNode(userEl) {
+    if (!userEl) return false;
+    if (typeof userEl.querySelector === 'function') {
+      const dec = userEl.querySelector('[data-slash-command], [data-command]');
+      if (dec) {
+        const cmd = String(dec.getAttribute?.('data-slash-command') || dec.getAttribute?.('data-command') || '').trim().toLowerCase();
+        const extra = String(userEl.textContent || '').replace(/\/?compact/ig, '').trim();
+        if ((cmd === 'compact' || cmd === '/compact') && !extra) return true;
+      }
+    }
+    const txt = String(userEl.textContent || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+    if (!txt) return false;
+    return /^\/compact$/i.test(txt) || isSlashCompactTextString(txt);
+  }
+
+  function hasDomPostCompactAdvanceAfterToolbar(tb, scopeOverride = null) {
+    if (!tb || typeof document === 'undefined') return false;
+    const scope = scopeOverride
+      || tb.closest?.('[data-testid="conversation-view"]')
+      || document.querySelector?.('[data-testid="conversation-view"]')
+      || document.body
+      || document;
+    if (!scope || typeof scope.querySelectorAll !== 'function') return false;
+
+    const userNodes = Array.from(scope.querySelectorAll('[data-testid="user-message"], [data-testid="user-message-bubble"]') || []);
+    for (let i = userNodes.length - 1; i >= 0; i--) {
+      const u = userNodes[i];
+      if (!u || !isDomNodeStrictlyAfterToolbar(tb, u, scope)) continue;
+      if (!isCompactCommandOnlyUserNode(u)) return true;
+    }
+
+    const stepTriggers = Array.from(scope.querySelectorAll('[data-testid="thinking-collapsible-trigger"], [data-testid="thought-collapsible-trigger"], [data-testid="tool-call"]') || []);
+    for (let i = stepTriggers.length - 1; i >= 0; i--) {
+      if (isDomNodeStrictlyAfterToolbar(tb, stepTriggers[i], scope)) return true;
+    }
+
+    const textHolders = Array.from(scope.querySelectorAll('span, div, p') || []);
+    const startIdx = Math.max(0, textHolders.length - 240);
+    for (let i = textHolders.length - 1; i >= startIdx; i--) {
+      const n = textHolders[i];
+      if (!n || n === host || (typeof host?.contains === 'function' && host.contains(n))) continue;
+      if (n.className === 'ag-cm-turn-compacting-row' || n.getAttribute?.('data-testid') === 'ag-turn-compacting-indicator') continue;
+      if (!isDomNodeStrictlyAfterToolbar(tb, n, scope)) continue;
+      const childCount = n.childElementCount !== undefined ? n.childElementCount : (n.children ? n.children.length : 0);
+      if (childCount > 12) continue;
+      const raw = String(n.textContent || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+      if (!raw || raw.length < 4 || raw.length > 180) continue;
+      if (HOST_COMPACTING_TEXT_RE.test(raw)) continue;
+      if (HOST_COMPACTED_DONE_TEXT_RE.test(raw) || POST_COMPACT_HOOK_OR_STEP_RE.test(raw)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   function checkHostDomCompactionSignals(opts = {}) {
     if (state.disposed || !state.route || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
@@ -19744,12 +19819,7 @@
         if (HOST_COMPACTING_TEXT_RE.test(txt)) {
           sawCompacting = true;
         } else if (
-          childCount <= 3 && (
-            txt.includes('The conversation was compacted') ||
-            txt.includes('会话已被压缩以适应上下文窗口') ||
-            txt.includes('会话上下文已执行压缩') ||
-            txt.includes('工作階段已被壓縮以適應上下文視窗')
-          )
+          childCount <= 5 && HOST_COMPACTED_DONE_TEXT_RE.test(txt)
         ) {
           compactedBannerCount++;
         }
@@ -30005,11 +30075,42 @@
         const isMultiCall = !forceFallbackScope && turnCalls.length > 1;
         const requestedScope = isMultiCall ? (turnFooterScopeState.get(scopedTurnKey) || turnFooterScopeState.get(turnKey) || 'turn') : 'request';
         const tbWidthForSig = toolbarWidths.get(tb) ?? Number(row.clientWidth || tb.clientWidth || 0);
-        const turnFooterSig = `${sidKey}|${turnKey}|${turnCalls.length}|${String(lastCall.callId || '')}|${String(lastCall.status || '')}|${Number(lastCall.totalTokens || 0)}|${Number(lastCall.outputTokens || 0)}|${Number(lastCall.cacheReadTokens ?? lastCall.cacheTokens ?? 0)}|${String(lastCall.model || lastCall.modelLabel || '')}|${requestedScope}|${currentPanelLanguage}|${speedDisplayMode}|${tbWidthForSig}|${footerOpts?.isLatestTurn ? 1 : 0}|${String(footerOpts?.prevTurnObj?.turnKey || '')}|${perTurnQuotaStatsEnabled ? 1 : 0}|${Number(state.quotaRefreshSeq || 0)}|${footerOpts?.fromClick ? 1 : 0}`;
+        const targetCompactRouteForSig = sidKey || state.route || '';
+        if (
+          footerOpts?.isLatestTurn
+          && state.compacting
+          && (!sidKey || state.compacting.cascadeId === sidKey)
+        ) {
+          const activeInProgCpNow = Number.isInteger(state.scan?.session?.inProgressCheckpointIndex)
+            ? state.scan.session.inProgressCheckpointIndex
+            : -1;
+          const activelyRunningCompactNow = Boolean(
+            activeInProgCpNow >= 0
+            || state.lastDomCompactingActive
+            || compactReplayOverride?.compactingInProgress === true
+          );
+          if (!activelyRunningCompactNow && hasDomPostCompactAdvanceAfterToolbar(tb)) {
+            reconcileCompactionCompletion(targetCompactRouteForSig, {
+              postTurnAdvanced: true,
+              skipRender: true
+            });
+          }
+        }
+        const wantCompactingSpinForSig = Boolean(
+          footerOpts?.isLatestTurn
+          && globalThis.__AGCompactRightPane
+          && (
+            (state.compacting && (!sidKey || state.compacting.cascadeId === sidKey))
+            || compactReplayOverride?.compactingInProgress === true
+          )
+        );
+        const hasMountedCompactingSpin = Boolean(tb.querySelector?.('.ag-cm-turn-compacting-row'));
+        const turnFooterSig = `${sidKey}|${turnKey}|${turnCalls.length}|${String(lastCall.callId || '')}|${String(lastCall.status || '')}|${Number(lastCall.totalTokens || 0)}|${Number(lastCall.outputTokens || 0)}|${Number(lastCall.cacheReadTokens ?? lastCall.cacheTokens ?? 0)}|${String(lastCall.model || lastCall.modelLabel || '')}|${requestedScope}|${currentPanelLanguage}|${speedDisplayMode}|${tbWidthForSig}|${footerOpts?.isLatestTurn ? 1 : 0}|${String(footerOpts?.prevTurnObj?.turnKey || '')}|${perTurnQuotaStatsEnabled ? 1 : 0}|${Number(state.quotaRefreshSeq || 0)}|${footerOpts?.fromClick ? 1 : 0}|${wantCompactingSpinForSig ? 1 : 0}`;
         if (
           existingBadgeForNorm
           && existingBadgeForNorm.__agInstanceId === turnFooterInstanceId
           && existingBadgeForNorm.__agRenderSig === turnFooterSig
+          && hasMountedCompactingSpin === wantCompactingSpinForSig
           && !footerOpts?.fromClick
           && turnFooterHoverActiveBadge !== existingBadgeForNorm
           && lastCall.status !== 'streaming'
@@ -30443,11 +30544,40 @@
               stalePill.remove?.();
             }
 
+            const targetCompactRoute = sidKey || state.route || '';
+            const activeInProgCp = Number.isInteger(state.scan?.session?.inProgressCheckpointIndex)
+              ? state.scan.session.inProgressCheckpointIndex
+              : -1;
+            const activelyRunningCompactNow = Boolean(
+              activeInProgCp >= 0
+              || state.lastDomCompactingActive
+              || compactReplayOverride?.compactingInProgress === true
+            );
+            if (
+              state.compacting
+              && (!sidKey || state.compacting.cascadeId === sidKey)
+              && !activelyRunningCompactNow
+              && hasDomPostCompactAdvanceAfterToolbar(tb)
+            ) {
+              reconcileCompactionCompletion(targetCompactRoute, {
+                postTurnAdvanced: true,
+                skipRender: true
+              });
+            }
+
             const isCompactingTurn = Boolean(
               (state.compacting && (!sidKey || state.compacting.cascadeId === sidKey))
               || compactReplayOverride?.compactingInProgress === true
             );
             if (isCompactingTurn) {
+              const activeRec = typeof getCompactionProgressRecord === 'function'
+                ? getCompactionProgressRecord(targetCompactRoute)
+                : null;
+              const isAutoCompactSource = activeRec?.source === 'plugin_auto';
+              const manualStageBase = String(t('compactProgress.stage.compacting') || '').trim();
+              const resolvedCompactingLabel = isAutoCompactSource || !manualStageBase || manualStageBase === 'compactProgress.stage.compacting'
+                ? cpCopy.turnCompactingText
+                : (/(?:\.{2,}|…)$/.test(manualStageBase) ? manualStageBase : `${manualStageBase}…`);
               let spinRow = staleSpin;
               if (!spinRow) {
                 spinRow = document.createElement('div');
@@ -30456,10 +30586,15 @@
                 const sp = document.createElement('span');
                 sp.className = 'ag-cm-turn-compacting-spin';
                 const txt = document.createElement('span');
-                txt.textContent = cpCopy.turnCompactingText;
+                txt.textContent = resolvedCompactingLabel;
                 spinRow.appendChild(sp);
                 spinRow.appendChild(txt);
                 tb.appendChild?.(spinRow);
+              } else {
+                const txtEl = spinRow.lastElementChild;
+                if (txtEl && txtEl.textContent !== resolvedCompactingLabel) {
+                  txtEl.textContent = resolvedCompactingLabel;
+                }
               }
             } else if (staleSpin) {
               staleSpin.remove?.();
@@ -33214,18 +33349,36 @@
     const newestCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length
       ? state.sessionCalls[state.sessionCalls.length - 1]
       : null;
+    const compactStartRefMs = Number(rec?.startedAtMs || state.compacting?.startedAtMs || 0);
+    const hasPostCompactCallStarted = Boolean(
+      newestCall
+      && compactStartRefMs > 0
+      && Number(newestCall.timestamp || 0) > compactStartRefMs + 500
+      && (newestCall.status === 'streaming' || (inProgressCp < 0 && !state.lastDomCompactingActive))
+    );
     const hasPostCheckpointActivity = Boolean(
       (cpAfter >= 0 && lastModelStep > cpAfter)
-      || (newestCall && rec?.startedAtMs && Number(newestCall.timestamp || 0) > rec.startedAtMs + 2000 && newestCall.status === 'streaming')
+      || hasPostCompactCallStarted
       || Boolean(opts.hasNewTurnActivity)
+      || Boolean(opts.postTurnAdvanced)
     );
     const hostLeftCompacting = Boolean(
       inProgressCp < 0
-      && (!state.lastDomCompactingActive || hasPostCheckpointActivity || Boolean(opts.hostCompleted))
+      && (!state.lastDomCompactingActive || hasPostCheckpointActivity || Boolean(opts.hostCompleted) || Boolean(opts.bannerIncreased))
+    );
+    const hostCompletedWithDomOrTurnAdvance = Boolean(
+      inProgressCp < 0
+      && !state.lastDomCompactingActive
+      && (
+        opts.bannerIncreased === true
+        || opts.postTurnAdvanced === true
+        || (state.compacting?.domEndedAtMs > 0 && (contextDropped || latestIsCompacted || hasPostCheckpointActivity || Boolean(state.livePendingRequest)))
+      )
     );
 
     const shouldComplete = Boolean(
       opts.hostCompleted === true
+      || hostCompletedWithDomOrTurnAdvance
       || (hasNewTrustedCheckpoint && inProgressCp < 0 && (contextDropped || latestIsCompacted || hasPostCheckpointActivity) && hostLeftCompacting)
     );
     if (!shouldComplete) return false;
@@ -41174,7 +41327,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function syncPersistedPanelLanguageSnapshot(nextLang) {
-    try { localStorage?.setItem('ag_panel_language', nextLang); } catch { }
+    try {
+      localStorage?.setItem('ag_panel_language', nextLang);
+      localStorage?.setItem('ag_panel_language_explicit', '1');
+    } catch { }
     try {
       if (typeof window !== 'undefined' && window.__AGContextMeterSettings && typeof window.__AGContextMeterSettings === 'object') {
         window.__AGContextMeterSettings = {
@@ -41185,6 +41341,25 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             ...(window.__AGContextMeterSettings.uiPreferences || {}),
             panelLanguage: nextLang
           }
+        };
+      }
+    } catch { }
+  }
+
+  function clearPersistedPanelLanguageSnapshot(autoResolvedLang) {
+    try {
+      localStorage?.removeItem?.('ag_panel_language');
+      localStorage?.removeItem?.('ag_panel_language_explicit');
+    } catch { }
+    try {
+      if (typeof window !== 'undefined' && window.__AGContextMeterSettings && typeof window.__AGContextMeterSettings === 'object') {
+        const nextUiPrefs = { ...(window.__AGContextMeterSettings.uiPreferences || {}) };
+        delete nextUiPrefs.panelLanguage;
+        window.__AGContextMeterSettings = {
+          ...window.__AGContextMeterSettings,
+          panelLanguage: autoResolvedLang || window.__AGContextMeterSettings.panelLanguage || 'zh-CN',
+          panelLanguageExplicit: false,
+          uiPreferences: nextUiPrefs
         };
       }
     } catch { }
@@ -41417,10 +41592,23 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   async function applyPanelLanguage(lang, opts = {}) {
     const applySeq = ++panelLanguageApplySeq;
     cancelPendingLanguageSlices();
-    const nextLang = normalizePanelLanguage(lang);
+    const isResetAuto = typeof lang === 'string' && lang.trim().toLowerCase() === 'auto';
+    const nextLang = isResetAuto
+      ? normalizePanelLanguage(resolveHostClientLanguageSignal() || 'en')
+      : normalizePanelLanguage(lang);
     const persist = opts.persist !== false;
     let persistPromise = null;
-    if (persist) {
+    if (isResetAuto) {
+      hasExplicitPanelLanguage = false;
+      clearPersistedPanelLanguageSnapshot(nextLang);
+      if (persist) {
+        userActionSeq++;
+        persistPromise = saveSettingsPayloadBridge({
+          panelLanguage: 'auto',
+          uiPreferences: { panelLanguage: null }
+        });
+      }
+    } else if (persist) {
       hasExplicitPanelLanguage = true;
       userActionSeq++;
       syncPersistedPanelLanguageSnapshot(nextLang);
@@ -41428,23 +41616,23 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         panelLanguage: nextLang,
         uiPreferences: { panelLanguage: nextLang }
       });
-      if (persistPromise && typeof persistPromise.then === 'function') {
-        persistPromise.then((res) => {
-          if (state.disposed || applySeq !== panelLanguageApplySeq) return;
-          if (panelLangSaveBadge) {
-            panelLangSaveBadge.textContent = res?.ok ? t('settings.panelLang.saved') : t('settings.panelLang.saveLocal');
-            panelLangSaveBadge.className = `key-pill ${res?.ok ? 'pill-ok' : 'pill-warn'}`;
-            panelLangSaveBadge.hidden = false;
-          }
-        }).catch(() => {
-          if (state.disposed || applySeq !== panelLanguageApplySeq) return;
-          if (panelLangSaveBadge) {
-            panelLangSaveBadge.textContent = t('settings.panelLang.saveLocal');
-            panelLangSaveBadge.className = 'key-pill pill-warn';
-            panelLangSaveBadge.hidden = false;
-          }
-        });
-      }
+    }
+    if (persist && persistPromise && typeof persistPromise.then === 'function') {
+      persistPromise.then((res) => {
+        if (state.disposed || applySeq !== panelLanguageApplySeq) return;
+        if (panelLangSaveBadge) {
+          panelLangSaveBadge.textContent = res?.ok ? t('settings.panelLang.saved') : t('settings.panelLang.saveLocal');
+          panelLangSaveBadge.className = `key-pill ${res?.ok ? 'pill-ok' : 'pill-warn'}`;
+          panelLangSaveBadge.hidden = false;
+        }
+      }).catch(() => {
+        if (state.disposed || applySeq !== panelLanguageApplySeq) return;
+        if (panelLangSaveBadge) {
+          panelLangSaveBadge.textContent = t('settings.panelLang.saveLocal');
+          panelLangSaveBadge.className = 'key-pill pill-warn';
+          panelLangSaveBadge.hidden = false;
+        }
+      });
     }
     if (
       typeof isEmbeddedIdeHost === 'function' &&
@@ -41475,7 +41663,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     ) {
       return currentPanelLanguage;
     }
-    if (!persist && opts.syncLocal === true) {
+    if (!isResetAuto && !persist && opts.syncLocal === true) {
       syncPersistedPanelLanguageSnapshot(nextLang);
     }
 
@@ -42588,6 +42776,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return wrap;
   }
 
+  function isAutoGuardStatusVerifiedEnabled(status) {
+    if (!status || typeof status !== 'object') return false;
+    if (status.status !== undefined && status.status !== null && status.status !== 'enabled') {
+      return false;
+    }
+    if (status.enabled !== undefined && status.enabled !== null && status.enabled !== true) {
+      return false;
+    }
+    return status.status === 'enabled' || status.enabled === true;
+  }
+
   async function runAutoGuardPresetEnable(modeOverride = null) {
     const mode = modeOverride || currentAutoGuardStatus?.mode || 'smart';
     isAutoGuardBusy = true;
@@ -42595,12 +42794,26 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
     try {
       const res = await invokeAutoGuardApi('apply', { mode });
-      if (res && res.ok && res.status) {
-        currentAutoGuardStatus = res.status;
-      } else {
+      if (!res || !res.ok) {
         await refreshAutoGuardStatus();
+        return res || { ok: false, error: t('msg.saveFail') };
       }
-      return res;
+      let finalStatus = res.status && typeof res.status === 'object' ? res.status : null;
+      if (finalStatus) {
+        currentAutoGuardStatus = finalStatus;
+      } else {
+        const refreshed = await refreshAutoGuardStatus({ returnFreshOnly: true });
+        finalStatus = refreshed && typeof refreshed === 'object' ? refreshed : null;
+      }
+      if (!isAutoGuardStatusVerifiedEnabled(finalStatus)) {
+        return {
+          ...res,
+          ok: false,
+          status: finalStatus,
+          error: finalStatus?.error || res.error || t('msg.saveFail')
+        };
+      }
+      return { ...res, ok: true, status: finalStatus };
     } catch (err) {
       await refreshAutoGuardStatus();
       return { ok: false, error: err?.message || t('msg.saveFail') };
@@ -42733,7 +42946,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       menu.style.left = `${Math.max(8, Math.min(rect.left, vw - 240))}px`;
     }
 
-    const isAutoGuardActive = Boolean(currentAutoGuardStatus?.status === 'enabled' || currentAutoGuardStatus?.enabled === true);
+    const isAutoGuardActive = isAutoGuardStatusVerifiedEnabled(currentAutoGuardStatus);
     const activeMode = normalizeAutoGuardModeKey(currentAutoGuardStatus?.mode);
 
     const items = [
@@ -42882,7 +43095,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (state.disposed || typeof document === 'undefined') return;
     ensureAutoGuardHostStyles();
 
-    const isAutoGuardActive = Boolean(currentAutoGuardStatus?.status === 'enabled' || currentAutoGuardStatus?.enabled === true);
+    const isAutoGuardActive = isAutoGuardStatusVerifiedEnabled(currentAutoGuardStatus);
     const activeMode = normalizeAutoGuardModeKey(currentAutoGuardStatus?.mode);
     const nativeAutoOpt = document.querySelector?.('[data-testid="permissions-preset-option-auto"]');
     const nativeAutoSelected = Boolean(nativeAutoOpt && isElementCurrentlySelectedPreset(nativeAutoOpt));
@@ -42970,8 +43183,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
         const res = await runAutoGuardPresetEnable(targetMode);
         if (state.disposed) return;
-        if (!res?.ok) {
-          showAutoGuardComposerToast(res?.error || t('msg.saveFail'), { tone: 'error' });
+        const verifiedStatus = res?.status && typeof res.status === 'object' ? res.status : null;
+        if (!res?.ok || !isAutoGuardStatusVerifiedEnabled(verifiedStatus)) {
+          showAutoGuardComposerToast(verifiedStatus?.error || res?.error || t('msg.saveFail'), { tone: 'error' });
           return;
         }
 
@@ -43040,7 +43254,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (!targetBtn) return;
     const tid = targetBtn.getAttribute?.('data-testid') || '';
     if (!tid || tid === AG_AUTOGUARD_OPTION_TESTID) return;
-    if (currentAutoGuardStatus?.status === 'enabled' || currentAutoGuardStatus?.enabled === true) {
+    if (isAutoGuardStatusVerifiedEnabled(currentAutoGuardStatus)) {
       if (isAutoGuardBusy) return;
       void (async () => {
         const res = await runAutoGuardPresetDisable();
@@ -43108,21 +43322,25 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   earlyDisposeHooks.push(disposeComposerAutoGuardIntegration);
   activeDisposers.add(disposeComposerAutoGuardIntegration);
 
-  async function refreshAutoGuardStatus() {
+  async function refreshAutoGuardStatus(opts = {}) {
     const seq = ++autoGuardStatusReqSeq;
+    const returnFreshOnly = Boolean(opts && opts.returnFreshOnly);
     try {
       const res = await invokeAutoGuardApi('status', {});
-      if (seq !== autoGuardStatusReqSeq) return currentAutoGuardStatus;
+      if (seq !== autoGuardStatusReqSeq) return returnFreshOnly ? null : currentAutoGuardStatus;
       if (res && res.ok && res.data) {
         currentAutoGuardStatus = res.data;
+        syncComposerAutoGuardPicker();
+        if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+        return currentAutoGuardStatus;
       } else if (res && res.unavailable) {
         currentAutoGuardStatus = { supported: false };
       }
       syncComposerAutoGuardPicker();
       if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
-      return currentAutoGuardStatus;
+      return returnFreshOnly ? null : currentAutoGuardStatus;
     } catch {
-      return currentAutoGuardStatus;
+      return returnFreshOnly ? null : currentAutoGuardStatus;
     }
   }
 
@@ -44902,16 +45120,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         return false;
       })();
       if (!hasExplicitPanelLanguage && !resolveExplicitPanelLanguagePref()) {
+        const hostClientLang = resolveHostClientLanguageSignal();
         const hasExplicitRuntimeSignal = Boolean(
-          (typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__)
+          hostClientLang
+          || (typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__)
           || (typeof window.__AGY_CHINESE_CONFIG__ === 'object' && window.__AGY_CHINESE_CONFIG__)
           || (runtimeMeta && typeof runtimeMeta.chineseActive === 'boolean')
-          || resolveHostClientLanguageSignal()
         );
         if (hasExplicitRuntimeSignal) {
-          const followLang = isDomTranslated ? 'zh-CN' : 'en';
+          const followLang = isDomTranslated ? 'zh-CN' : (hostClientLang || 'en');
           if (followLang !== currentPanelLanguage) {
-            void applyPanelLanguage(followLang, { persist: false });
+            void applyPanelLanguage(followLang, { persist: false, syncLocal: false });
           }
         }
       }
@@ -47663,8 +47882,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } catch { }
         syncQuickMenuStyleUi();
         syncRadialOrbVisibility();
-        const savedLang = settingsRes.uiPreferences?.panelLanguage
-          || (settingsRes.panelLanguageExplicit !== false ? settingsRes.panelLanguage : null);
+        const hasServerExplicit = Boolean(settingsRes.uiPreferences?.panelLanguage) || settingsRes.panelLanguageExplicit === true;
+        const savedLang = hasServerExplicit
+          ? (settingsRes.uiPreferences?.panelLanguage || settingsRes.panelLanguage)
+          : null;
         const normSavedLang = typeof normalizePanelLanguageExact === 'function'
           ? normalizePanelLanguageExact(savedLang)
           : (savedLang ? normalizePanelLanguage(savedLang) : null);
@@ -47679,23 +47900,58 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             syncPersistedPanelLanguageSnapshot(normSavedLang);
           }
         } else {
-          let normLocalLang = null;
+          let localExplicitFlag = null;
           try {
-            const localLang = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_panel_language') : null;
-            normLocalLang = typeof normalizePanelLanguageExact === 'function'
-              ? normalizePanelLanguageExact(localLang)
-              : (localLang ? normalizePanelLanguage(localLang) : null);
+            localExplicitFlag = typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'
+              ? localStorage.getItem('ag_panel_language_explicit')
+              : null;
           } catch { }
-          if (normLocalLang) {
-            if (normLocalLang !== currentPanelLanguage) {
-              try {
-                await applyPanelLanguage(normLocalLang, { persist: false, shouldAbort: isRestoreStaleOrDisposed });
-              } catch { }
-              const staleAfterLocalLang = abortIfStaleAfterAwait();
-              if (staleAfterLocalLang) return staleAfterLocalLang;
-              hasExplicitPanelLanguage = true;
+          if (settingsRes.panelLanguageExplicit === false && !settingsRes.uiPreferences?.panelLanguage && localExplicitFlag !== '1') {
+            hasExplicitPanelLanguage = false;
+            try { localStorage?.removeItem?.('ag_panel_language'); } catch { }
+            try {
+              if (typeof window !== 'undefined' && window.__AGContextMeterSettings && typeof window.__AGContextMeterSettings === 'object') {
+                const nextUiPrefs = { ...(window.__AGContextMeterSettings.uiPreferences || {}) };
+                delete nextUiPrefs.panelLanguage;
+                window.__AGContextMeterSettings = {
+                  ...window.__AGContextMeterSettings,
+                  panelLanguageExplicit: false,
+                  uiPreferences: nextUiPrefs
+                };
+              }
+            } catch { }
+            const clientLang = resolveHostClientLanguageSignal();
+            if (clientLang && clientLang !== currentPanelLanguage) {
+              await applyPanelLanguage(clientLang, { persist: false, syncLocal: false, shouldAbort: isRestoreStaleOrDisposed });
+              const staleAfterClientLang = abortIfStaleAfterAwait();
+              if (staleAfterClientLang) return staleAfterClientLang;
+            }
+          } else if (localExplicitFlag !== '0') {
+            let normLocalLang = null;
+            try {
+              const localLang = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_panel_language') : null;
+              normLocalLang = typeof normalizePanelLanguageExact === 'function'
+                ? normalizePanelLanguageExact(localLang)
+                : (localLang ? normalizePanelLanguage(localLang) : null);
+            } catch { }
+            if (normLocalLang) {
+              if (normLocalLang !== currentPanelLanguage) {
+                try {
+                  await applyPanelLanguage(normLocalLang, { persist: false, syncLocal: false, shouldAbort: isRestoreStaleOrDisposed });
+                } catch { }
+                const staleAfterLocalLang = abortIfStaleAfterAwait();
+                if (staleAfterLocalLang) return staleAfterLocalLang;
+                hasExplicitPanelLanguage = true;
+              } else {
+                hasExplicitPanelLanguage = true;
+              }
             } else {
-              hasExplicitPanelLanguage = true;
+              const clientLang = resolveHostClientLanguageSignal();
+              if (clientLang && clientLang !== currentPanelLanguage) {
+                await applyPanelLanguage(clientLang, { persist: false, syncLocal: false, shouldAbort: isRestoreStaleOrDisposed });
+                const staleAfterClientFallback = abortIfStaleAfterAwait();
+                if (staleAfterClientFallback) return staleAfterClientFallback;
+              }
             }
           }
         }
@@ -48195,17 +48451,34 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       } else {
         let normLocalLang = null;
         try {
-          const localLang = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_panel_language') : null;
+          const explicitFlag = typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'
+            ? localStorage.getItem('ag_panel_language_explicit')
+            : null;
+          const localLang = explicitFlag !== '0' && typeof localStorage !== 'undefined'
+            ? localStorage.getItem('ag_panel_language')
+            : null;
           normLocalLang = typeof normalizePanelLanguageExact === 'function'
             ? normalizePanelLanguageExact(localLang)
             : (localLang ? normalizePanelLanguage(localLang) : null);
         } catch { }
-        if (normLocalLang && normLocalLang !== currentPanelLanguage) {
-          try {
-            await applyPanelLanguage(normLocalLang, { persist: false, shouldAbort: isRestoreStaleOrDisposed });
-          } catch { }
-          const staleAfterFallbackLang = abortIfStaleAfterAwait();
-          if (staleAfterFallbackLang) return staleAfterFallbackLang;
+        if (normLocalLang) {
+          hasExplicitPanelLanguage = true;
+          if (normLocalLang !== currentPanelLanguage) {
+            try {
+              await applyPanelLanguage(normLocalLang, { persist: false, syncLocal: false, shouldAbort: isRestoreStaleOrDisposed });
+            } catch { }
+            const staleAfterFallbackLang = abortIfStaleAfterAwait();
+            if (staleAfterFallbackLang) return staleAfterFallbackLang;
+          }
+        } else {
+          const clientLang = resolveHostClientLanguageSignal();
+          if (clientLang && clientLang !== currentPanelLanguage) {
+            try {
+              await applyPanelLanguage(clientLang, { persist: false, syncLocal: false, shouldAbort: isRestoreStaleOrDisposed });
+            } catch { }
+            const staleAfterFallbackClient = abortIfStaleAfterAwait();
+            if (staleAfterFallbackClient) return staleAfterFallbackClient;
+          }
         }
       }
 
@@ -48383,7 +48656,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function openGithubRepo(pathSuffix = '') {
-    const url = 'https://github.com/elviscjn-cjn/antigravity-context-viewer' + pathSuffix;
+    const url = 'https://github.com/elvisc06/antigravity-context-viewer' + pathSuffix;
     if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.openExternal === 'function') {
       window.contextMeterAPI.openExternal(url);
     } else if (hasLiveHttpBridge()) {
@@ -55567,6 +55840,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           return;
         }
         if (key === 'panelLanguage') {
+          if (typeof value === 'string' && value.trim().toLowerCase() === 'auto') {
+            void applyPanelLanguage('auto', { persist: true });
+            return;
+          }
           const normNext = typeof normalizePanelLanguageExact === 'function'
             ? normalizePanelLanguageExact(value)
             : (value ? normalizePanelLanguage(value) : null);
@@ -81859,6 +82136,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     applyOrbPositionToDomForTest: () => applyOrbPositionToDom(),
     positionFloatingPanelsForTest: () => positionFloatingPanels(),
     renderTurnFooterStatsForTest: () => renderTurnFooterStats(),
+    checkHostDomCompactionSignalsForTest: (opts = {}) => checkHostDomCompactionSignals(opts),
     syncTurnBranchMenusForTest: () => (turnBranchCtrl?.syncToolbars?.() ?? 0),
     getTurnBranchStateForTest: () => (turnBranchCtrl?.getState?.() ?? null),
     branchFromToolbarForTest: (tb) => (turnBranchCtrl?.executeBranchForToolbar?.(tb) ?? Promise.resolve({ ok: false })),
@@ -82185,6 +82463,27 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     if (typeof document?.addEventListener === 'function') {
       document.addEventListener('visibilitychange', onDocVisibilitySettingsRestore);
       activeDisposers.add(() => document?.removeEventListener?.('visibilitychange', onDocVisibilitySettingsRestore));
+    }
+    if (typeof MutationObserver === 'function' && document?.documentElement) {
+      try {
+        const docRootEl = document.documentElement;
+        const hostLangObserver = new MutationObserver(() => {
+          if (state.disposed || hasExplicitPanelLanguage || resolveExplicitPanelLanguagePref()) return;
+          const rawAttrLang = String(
+            (typeof docRootEl.getAttribute === 'function' ? docRootEl.getAttribute('lang') : '') || docRootEl.lang || ''
+          ).trim();
+          const nextHostLang = normalizePanelLanguageExact(rawAttrLang)
+            || resolveHostClientLanguageSignal()
+            || (rawAttrLang ? 'en' : null);
+          if (nextHostLang && nextHostLang !== currentPanelLanguage) {
+            void applyPanelLanguage(nextHostLang, { persist: false, syncLocal: false });
+          }
+        });
+        hostLangObserver.observe(docRootEl, { attributes: true, attributeFilter: ['lang'] });
+        activeDisposers.add(() => {
+          try { hostLangObserver.disconnect(); } catch { }
+        });
+      } catch { }
     }
     activeDisposers.add(() => clearStartupSettingsRestoreRetryTimer());
   } catch { }
