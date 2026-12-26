@@ -720,6 +720,236 @@ test('localized copy renders in zh-CN, zh-TW, and en with zero hardcoded English
   }
 });
 
+test('migration confirm Enter key returns after preview refresh and requires explicit confirmation for loading, error, and changed-target paths', async () => {
+  // 1. Loading preview keyboard path
+  {
+    const env = createMockDomEnv();
+    const initialPreview = createDeferred();
+    const refreshedPreview = createDeferred();
+    let previewCalls = 0;
+    const migrateCalls = [];
+
+    const ctrl = batchUi.createSessionBatchController({
+      document: env.doc,
+      window: env.win,
+      lang: 'en',
+      invokeBatchAction: async (payload) => {
+        if (payload.action === 'preview') {
+          previewCalls += 1;
+          if (previewCalls === 1) return initialPreview.promise;
+          return refreshedPreview.promise;
+        }
+        if (payload.action === 'migrate_project') {
+          migrateCalls.push(payload);
+          return {
+            ok: true,
+            count: 1,
+            txId: 'tx-mig-loading',
+            backupDir: '/bak/loading',
+            targetProject: { projectName: 'Alpha' }
+          };
+        }
+        return { ok: true };
+      }
+    });
+
+    ctrl.start();
+    ctrl.enterSelectionMode();
+    ctrl.selectSession('sess-1');
+
+    const openPromise = ctrl.openConfirmDialog('migrate', 'D:/Projects/Alpha');
+    const modal = env.doc.querySelector('[data-testid="ag-batch-confirm-dialog"]');
+    const targetInput = env.doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
+    const submitBtn = env.doc.querySelector('[data-testid="ag-batch-confirm-submit"]');
+
+    assert.equal(modal.getAttribute('data-preview-state'), 'loading');
+    assert.equal(submitBtn.disabled, true);
+
+    // Press Enter while first preview is still loading
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    refreshedPreview.resolve({
+      ok: true,
+      sessionCount: 1,
+      totalFiles: 3,
+      humanSize: '256 KB',
+      confirmToken: 'tok-loading-refreshed',
+      backupPathPromise: '/bak/alpha-refreshed'
+    });
+    initialPreview.resolve({
+      ok: true,
+      sessionCount: 1,
+      totalFiles: 1,
+      humanSize: '64 KB',
+      confirmToken: 'tok-loading-stale',
+      backupPathPromise: '/bak/alpha-stale'
+    });
+    await openPromise;
+    await flushAsync();
+
+    // Preview became ready, but migrate_project must NOT have executed in the same Enter invocation
+    assert.equal(modal.getAttribute('data-preview-state'), 'ready');
+    assert.equal(submitBtn.disabled, false);
+    assert.equal(migrateCalls.length, 0);
+
+    // Subsequent explicit Enter executes migrate_project with the refreshed token
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    await flushAsync();
+    assert.equal(migrateCalls.length, 1);
+    assert.equal(migrateCalls[0].confirmToken, 'tok-loading-refreshed');
+    assert.equal(migrateCalls[0].targetProject, 'D:/Projects/Alpha');
+
+    ctrl.dispose();
+  }
+
+  // 2. Error preview keyboard path
+  {
+    const env = createMockDomEnv();
+    let previewMode = 'error';
+    const migrateCalls = [];
+
+    const ctrl = batchUi.createSessionBatchController({
+      document: env.doc,
+      window: env.win,
+      lang: 'en',
+      invokeBatchAction: async (payload) => {
+        if (payload.action === 'preview') {
+          if (previewMode === 'error') {
+            return { ok: false, error: 'Temporary storage lock' };
+          }
+          return {
+            ok: true,
+            sessionCount: 1,
+            totalFiles: 2,
+            humanSize: '512 KB',
+            confirmToken: 'tok-error-recovered',
+            backupPathPromise: '/bak/recovered'
+          };
+        }
+        if (payload.action === 'migrate_project') {
+          migrateCalls.push(payload);
+          return {
+            ok: true,
+            count: 1,
+            txId: 'tx-mig-err',
+            backupDir: '/bak/recovered',
+            targetProject: { projectName: 'Alpha' }
+          };
+        }
+        return { ok: true };
+      }
+    });
+
+    ctrl.start();
+    ctrl.enterSelectionMode();
+    ctrl.selectSession('sess-1');
+
+    const openRes = await ctrl.openConfirmDialog('migrate', 'D:/Projects/Alpha');
+    assert.equal(openRes.ok, false);
+    assert.equal(openRes.previewState, 'error');
+
+    const modal = env.doc.querySelector('[data-testid="ag-batch-confirm-dialog"]');
+    const targetInput = env.doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
+    const submitBtn = env.doc.querySelector('[data-testid="ag-batch-confirm-submit"]');
+
+    // Pressing Enter while preview still fails keeps modal in error and never migrates
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    await flushAsync();
+    assert.equal(modal.getAttribute('data-preview-state'), 'error');
+    assert.equal(submitBtn.disabled, true);
+    assert.equal(migrateCalls.length, 0);
+
+    // Pressing Enter when preview recovers transitions to ready WITHOUT migrating in the same invocation
+    previewMode = 'ok';
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    await flushAsync();
+    assert.equal(modal.getAttribute('data-preview-state'), 'ready');
+    assert.equal(submitBtn.disabled, false);
+    assert.equal(migrateCalls.length, 0);
+
+    // Subsequent explicit Enter executes migrate_project
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    await flushAsync();
+    assert.equal(migrateCalls.length, 1);
+    assert.equal(migrateCalls[0].confirmToken, 'tok-error-recovered');
+    assert.equal(migrateCalls[0].targetProject, 'D:/Projects/Alpha');
+
+    ctrl.dispose();
+  }
+
+  // 3. Changed-target keyboard path
+  {
+    const env = createMockDomEnv();
+    const previewTargets = [];
+    const migrateCalls = [];
+
+    const ctrl = batchUi.createSessionBatchController({
+      document: env.doc,
+      window: env.win,
+      lang: 'en',
+      invokeBatchAction: async (payload) => {
+        if (payload.action === 'preview') {
+          previewTargets.push(payload.targetProject);
+          const suffix = payload.targetProject.includes('Beta') ? 'beta' : 'alpha';
+          return {
+            ok: true,
+            sessionCount: 1,
+            totalFiles: suffix === 'beta' ? 6 : 2,
+            humanSize: suffix === 'beta' ? '1.2 MB' : '512 KB',
+            confirmToken: `tok-${suffix}`,
+            backupPathPromise: `/bak/${suffix}`
+          };
+        }
+        if (payload.action === 'migrate_project') {
+          migrateCalls.push(payload);
+          return {
+            ok: true,
+            count: 1,
+            txId: 'tx-mig-changed',
+            backupDir: '/bak/beta',
+            targetProject: { projectName: 'Beta' }
+          };
+        }
+        return { ok: true };
+      }
+    });
+
+    ctrl.start();
+    ctrl.enterSelectionMode();
+    ctrl.selectSession('sess-1');
+
+    const openRes = await ctrl.openConfirmDialog('migrate', 'D:/Projects/Alpha');
+    assert.equal(openRes.ok, true);
+
+    const modal = env.doc.querySelector('[data-testid="ag-batch-confirm-dialog"]');
+    const targetInput = env.doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
+    const submitBtn = env.doc.querySelector('[data-testid="ag-batch-confirm-submit"]');
+    const backupEl = env.doc.querySelector('[data-testid="ag-batch-impact-backup"]');
+
+    assert.equal(backupEl.textContent, '/bak/alpha');
+
+    // User edits target input and presses Enter without firing change first
+    targetInput.value = 'D:/Projects/Beta';
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    await flushAsync();
+
+    // First Enter refreshes preview for Beta and returns without executing migrate_project
+    assert.deepEqual(previewTargets, ['D:/Projects/Alpha', 'D:/Projects/Beta']);
+    assert.equal(modal.getAttribute('data-preview-state'), 'ready');
+    assert.equal(submitBtn.disabled, false);
+    assert.equal(backupEl.textContent, '/bak/beta');
+    assert.equal(migrateCalls.length, 0);
+
+    // Second explicit Enter executes migrate_project with Beta's refreshed token
+    targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    await flushAsync();
+    assert.equal(migrateCalls.length, 1);
+    assert.equal(migrateCalls[0].targetProject, 'D:/Projects/Beta');
+    assert.equal(migrateCalls[0].confirmToken, 'tok-beta');
+
+    ctrl.dispose();
+  }
+});
+
 test('CSS reserves explicit impact line-heights and disables loading animation under prefers-reduced-motion', () => {
   const css = batchUi.buildSessionBatchCss();
   assert.match(css, /\.ag-sbm-impact-row[\s\S]*?min-height:\s*20px;[\s\S]*?line-height:\s*20px;/);

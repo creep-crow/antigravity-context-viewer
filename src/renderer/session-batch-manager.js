@@ -548,14 +548,22 @@
         flex-shrink: 0;
         user-select: none;
         pointer-events: none;
-        opacity: 0.78;
-        transition: opacity 140ms ease;
+        opacity: 0;
+        transform: translate3d(-4px, 0, 0) scale(0.98);
+        transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+      }
+      .ag-sbm-ctrl-hint[data-open="true"] {
+        opacity: 0.84;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      .ag-sbm-ctrl-hint[hidden] {
+        display: none !important;
       }
       .ag-sbm-header-bar[data-theme="light"] .ag-sbm-ctrl-hint {
         color: var(--muted-foreground, #64748b);
       }
-      .ag-sbm-header-bar:hover .ag-sbm-ctrl-hint,
-      .ag-sbm-header-bar[data-ctrl-pressed="true"] .ag-sbm-ctrl-hint {
+      .ag-sbm-header-bar:hover .ag-sbm-ctrl-hint[data-open="true"],
+      .ag-sbm-header-bar[data-ctrl-pressed="true"] .ag-sbm-ctrl-hint[data-open="true"] {
         opacity: 0.96;
       }
       .ag-sbm-ctrl-keycap {
@@ -578,10 +586,12 @@
         letter-spacing: 0.01em;
         box-sizing: border-box;
         transform: translate3d(0, 0, 0);
+      }
+      .ag-sbm-ctrl-hint[data-open="true"] .ag-sbm-ctrl-keycap {
         animation-name: agSbmCtrlKeycapPress;
         animation-duration: 1.35s;
         animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-        animation-delay: 0.25s;
+        animation-delay: 0.16s;
         animation-iteration-count: 2;
         animation-fill-mode: both;
       }
@@ -591,15 +601,8 @@
         box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92);
         color: #27272a;
       }
-      .ag-sbm-header-bar:hover .ag-sbm-ctrl-keycap {
-        animation-name: agSbmCtrlKeycapHoverPress;
-        animation-duration: 0.85s;
-        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-        animation-delay: 0s;
-        animation-iteration-count: 1;
-        animation-fill-mode: both;
-      }
-      .ag-sbm-header-bar[data-ctrl-pressed="true"] .ag-sbm-ctrl-keycap {
+      .ag-sbm-header-bar[data-ctrl-pressed="true"] .ag-sbm-ctrl-keycap,
+      .ag-sbm-header-bar[data-ctrl-pressed="true"] .ag-sbm-ctrl-hint[data-open="true"] .ag-sbm-ctrl-keycap {
         animation: none;
         transform: translate3d(0, 1.5px, 0);
         border-bottom-width: 1px;
@@ -617,14 +620,6 @@
           transform: translate3d(0, 0, 0);
         }
         42%, 58% {
-          transform: translate3d(0, 1.5px, 0);
-        }
-      }
-      @keyframes agSbmCtrlKeycapHoverPress {
-        0%, 100% {
-          transform: translate3d(0, 0, 0);
-        }
-        45%, 60% {
           transform: translate3d(0, 1.5px, 0);
         }
       }
@@ -1460,8 +1455,12 @@
         .ag-sbm-undo-banner {
           transition: none !important;
         }
+        .ag-sbm-ctrl-hint,
+        .ag-sbm-ctrl-hint[data-open="true"] {
+          transform: none !important;
+        }
         .ag-sbm-ctrl-keycap,
-        .ag-sbm-header-bar:hover .ag-sbm-ctrl-keycap,
+        .ag-sbm-ctrl-hint[data-open="true"] .ag-sbm-ctrl-keycap,
         .ag-sbm-impact-val.is-loading,
         .ag-sbm-history-item.is-loading {
           animation: none !important;
@@ -2153,6 +2152,9 @@
       if (ctrlHintEl) {
         ctrlHintEl.setAttribute('title', sweepCopy.sweepTitle);
         ctrlHintEl.setAttribute('aria-label', sweepCopy.sweepTitle);
+        ctrlHintEl.hidden = !selectionMode;
+        ctrlHintEl.setAttribute('data-open', selectionMode ? 'true' : 'false');
+        ctrlHintEl.setAttribute('aria-hidden', selectionMode ? 'false' : 'true');
       }
       if (ctrlKeycapEl && ctrlKeycapEl.textContent !== sweepCopy.ctrlKey) {
         ctrlKeycapEl.textContent = sweepCopy.ctrlKey;
@@ -3517,6 +3519,7 @@
       const specRef = activeConfirmSpec;
       const isMigrate = specRef.action === 'migrate';
       const ids = Array.from(selectedIds);
+      let refreshedPreview = false;
 
       if (isMigrate) {
         const targetVal = String(modalTargetInputEl ? modalTargetInputEl.value : specRef.targetProject).trim();
@@ -3525,10 +3528,12 @@
           return { ok: false, code: 'INVALID_TARGET_PROJECT', error: copy.confirmTargetRequired };
         }
         if (targetVal !== specRef.targetProject || !specRef.confirmToken || specRef.previewState !== 'ready') {
+          refreshedPreview = true;
           await refreshConfirmPreview(targetVal);
           if (disposed || activeConfirmSpec !== specRef) return null;
         }
       } else if (!specRef.confirmToken || specRef.previewState !== 'ready') {
+        refreshedPreview = true;
         await refreshConfirmPreview('');
         if (disposed || activeConfirmSpec !== specRef) return null;
       }
@@ -3538,6 +3543,16 @@
         showConfirmError(errMsg, { retryPreview: true });
         if (modalSubmitBtnEl) modalSubmitBtnEl.disabled = true;
         return { ok: false, code: 'CONFIRM_TOKEN_REQUIRED', error: errMsg };
+      }
+
+      if (refreshedPreview) {
+        return {
+          ok: false,
+          code: 'PREVIEW_REFRESHED',
+          previewState: specRef.previewState,
+          confirmToken: specRef.confirmToken,
+          preview: specRef.preview
+        };
       }
 
       confirmSubmitting = true;

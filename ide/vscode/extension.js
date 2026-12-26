@@ -4,7 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { resolveVscodeLang, t, loadPanelLocaleBundle } = require('./i18n');
-const { formatStatusBarState, applyStatusBarState, resetStatusBarCommitCache } = require('./status-bar');
+const {
+  formatStatusBarState,
+  applyStatusBarState,
+  resetStatusBarCommitCache
+} = require('./status-bar');
 const { buildWebviewHtml } = require('./webview-html');
 
 const VIEW_TYPE_SIDEBAR = 'antigravityContextViewer.sidebarView';
@@ -38,13 +42,17 @@ function getVscodeLanguage(vscodeApi) {
 
 function readConfiguration(vscodeApi) {
   const cfg = vscodeApi?.workspace?.getConfiguration?.('antigravityContextViewer');
-  const get = (key, fallback) => (cfg && typeof cfg.get === 'function' ? cfg.get(key, fallback) : fallback);
+  const get = (key, fallback) =>
+    cfg && typeof cfg.get === 'function' ? cfg.get(key, fallback) : fallback;
   const refreshIntervalMs = Math.max(2000, Number(get('refreshIntervalMs', 5000)) || 5000);
   const showStatusBar = get('showStatusBar', true) !== false;
   const defaultPanel = ['context', 'quota', 'tokens'].includes(get('defaultPanel', 'context'))
     ? get('defaultPanel', 'context')
     : 'context';
-  const lowQuotaThresholdPct = Math.min(90, Math.max(1, Number(get('lowQuotaThresholdPct', 20)) || 20));
+  const lowQuotaThresholdPct = Math.min(
+    90,
+    Math.max(1, Number(get('lowQuotaThresholdPct', 20)) || 20)
+  );
   return { refreshIntervalMs, showStatusBar, defaultPanel, lowQuotaThresholdPct };
 }
 
@@ -52,8 +60,9 @@ function isAllowedExternalUrl(rawUrl) {
   try {
     const u = new URL(String(rawUrl || '').trim());
     if (u.protocol === 'https:') return true;
-    if (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost')) return true;
-  } catch { }
+    if (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost'))
+      return true;
+  } catch {}
   return false;
 }
 
@@ -62,14 +71,17 @@ function writeFileAtomicUtf8(targetPath, content) {
   const dir = path.dirname(resolvedPath);
   const base = path.basename(resolvedPath);
   fs.mkdirSync(dir, { recursive: true });
-  const tmpPath = path.join(dir, `.${base}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  const tmpPath = path.join(
+    dir,
+    `.${base}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`
+  );
   try {
     fs.writeFileSync(tmpPath, content, 'utf8');
     fs.renameSync(tmpPath, resolvedPath);
   } catch (err) {
     try {
       if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-    } catch { }
+    } catch {}
     throw err;
   }
 }
@@ -80,12 +92,12 @@ function formatAccountQuotaDetail(acc) {
     shared_3p_pool: 'Claude/3P'
   };
   const parts = [];
-  for (const p of (acc?.quotaSnapshot?.pools || [])) {
+  for (const p of acc?.quotaSnapshot?.pools || []) {
     if (!p || p.noPermission || !names[p.poolKey]) continue;
     const buckets = Array.isArray(p.buckets) ? p.buckets.filter(Boolean) : [];
-    const b5h = buckets.find(b => b.windowKey === '5h' || b.windowShort === '5h');
-    const b7d = buckets.find(b => b.windowKey === 'weekly' || b.windowShort === '7d');
-    const fmt = b => {
+    const b5h = buckets.find((b) => b.windowKey === '5h' || b.windowShort === '5h');
+    const b7d = buckets.find((b) => b.windowKey === 'weekly' || b.windowShort === '7d');
+    const fmt = (b) => {
       if (!b) return '';
       if (b.percentText && b.percentText !== '未知') return b.percentText;
       if (b.remainingFraction != null && Number.isFinite(Number(b.remainingFraction))) {
@@ -97,7 +109,8 @@ function formatAccountQuotaDetail(acc) {
     const s7 = fmt(b7d);
     if (s5 && s7) parts.push(`${names[p.poolKey]}: 5h ${s5} / 7d ${s7}`);
     else if (s5 || s7) parts.push(`${names[p.poolKey]}: ${s5 || s7}`);
-    else if (p.percentText && p.percentText !== '未知') parts.push(`${names[p.poolKey]}: ${p.percentText}`);
+    else if (p.percentText && p.percentText !== '未知')
+      parts.push(`${names[p.poolKey]}: ${p.percentText}`);
   }
   return parts.join(' | ');
 }
@@ -122,7 +135,9 @@ function createExtensionController(vscodeApi, options = {}) {
   };
   const pkgVersion = (() => {
     try {
-      return String(JSON.parse(fs.readFileSync(path.join(extensionDir, 'package.json'), 'utf8')).version || '').trim();
+      return String(
+        JSON.parse(fs.readFileSync(path.join(extensionDir, 'package.json'), 'utf8')).version || ''
+      ).trim();
     } catch {
       return '';
     }
@@ -150,7 +165,9 @@ function createExtensionController(vscodeApi, options = {}) {
 
   function clearAllTimeouts() {
     for (const id of Array.from(pendingTimeouts)) {
-      try { timers.clearTimeout(id); } catch { }
+      try {
+        timers.clearTimeout(id);
+      } catch {}
     }
     pendingTimeouts.clear();
   }
@@ -176,7 +193,9 @@ function createExtensionController(vscodeApi, options = {}) {
       }
       return true;
     } catch (err) {
-      vscodeApi.window?.showErrorMessage?.(t(lang(), 'file.openFailed', { err: err?.message || String(err || '') }));
+      vscodeApi.window?.showErrorMessage?.(
+        t(lang(), 'file.openFailed', { err: err?.message || String(err || '') })
+      );
       return false;
     }
   };
@@ -200,7 +219,7 @@ function createExtensionController(vscodeApi, options = {}) {
       return { ok: false, supported: false, error: t(curLang, 'account.reloadUnavailable') };
     }
     if (reloadDelayMs > 0) {
-      await new Promise(resolve => {
+      await new Promise((resolve) => {
         scheduleTimeout(resolve, reloadDelayMs);
       });
     }
@@ -216,15 +235,17 @@ function createExtensionController(vscodeApi, options = {}) {
     }
   };
 
-  const bridge = options.bridge || createIdeBridge({
-    workspacePath: getWorkspacePath(vscodeApi),
-    preferredHostKind: 'vscode',
-    strictWorkspaceIsolation: true,
-    openExternal: openExternalUrl,
-    openContextItem: openContextItemInEditor,
-    confirmAccountSwitch,
-    restartHost
-  });
+  const bridge =
+    options.bridge ||
+    createIdeBridge({
+      workspacePath: getWorkspacePath(vscodeApi),
+      preferredHostKind: 'vscode',
+      strictWorkspaceIsolation: true,
+      openExternal: openExternalUrl,
+      openContextItem: openContextItemInEditor,
+      confirmAccountSwitch,
+      restartHost
+    });
 
   let workspaceState = null;
   let pinnedSessionId = null;
@@ -234,7 +255,8 @@ function createExtensionController(vscodeApi, options = {}) {
     sessions: [],
     activeSessionId: null,
     workspaceUnmatched: false,
-    noWorkspaceFolder: false
+    noWorkspaceFolder: false,
+    error: null
   };
   let sidebarView = null;
   let editorPanel = null;
@@ -265,7 +287,7 @@ function createExtensionController(vscodeApi, options = {}) {
 
   function ensurePendingRefreshWaiter() {
     if (!pendingRefreshWaiter) {
-      pendingRefreshWaiter = new Promise(resolve => {
+      pendingRefreshWaiter = new Promise((resolve) => {
         resolvePendingRefreshWaiter = resolve;
       });
     }
@@ -283,12 +305,15 @@ function createExtensionController(vscodeApi, options = {}) {
     ? Math.max(1, Number(options.hiddenRefreshMultiplier))
     : 3;
 
-  const outputChannel = typeof vscodeApi.window?.createOutputChannel === 'function'
-    ? vscodeApi.window.createOutputChannel('Antigravity Context Viewer')
-    : null;
+  const outputChannel =
+    typeof vscodeApi.window?.createOutputChannel === 'function'
+      ? vscodeApi.window.createOutputChannel('Antigravity Context Viewer')
+      : null;
 
   function logDiag(msg) {
-    try { outputChannel?.appendLine?.(`[${new Date().toISOString()}] ${String(msg)}`); } catch { }
+    try {
+      outputChannel?.appendLine?.(`[${new Date().toISOString()}] ${String(msg)}`);
+    } catch {}
   }
 
   const statusBarItem = vscodeApi.window.createStatusBarItem(
@@ -306,7 +331,9 @@ function createExtensionController(vscodeApi, options = {}) {
   function disposeList(list) {
     while (list.length > 0) {
       const d = list.pop();
-      try { d?.dispose?.(); } catch { }
+      try {
+        d?.dispose?.();
+      } catch {}
     }
   }
 
@@ -349,7 +376,7 @@ function createExtensionController(vscodeApi, options = {}) {
       if (lastPanel) {
         void workspaceState.update(STATE_KEY_LAST_PANEL, lastPanel);
       }
-    } catch { }
+    } catch {}
   }
 
   function getEffectiveSessionId() {
@@ -364,7 +391,8 @@ function createExtensionController(vscodeApi, options = {}) {
       activeSessionId: getEffectiveSessionId(),
       pinnedSessionId,
       workspaceUnmatched: Boolean(lastSessionsPayload.workspaceUnmatched),
-      noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder)
+      noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder),
+      error: lastSessionsPayload.error || null
     };
   }
 
@@ -385,11 +413,15 @@ function createExtensionController(vscodeApi, options = {}) {
     const msg = buildSessionsMessage();
     if (canPostSidebar) {
       sidebarPendingSessionsDirty = false;
-      try { sidebarView.webview.postMessage(msg); } catch { }
+      try {
+        sidebarView.webview.postMessage(msg);
+      } catch {}
     }
     if (canPostPanel) {
       editorPanelPendingSessionsDirty = false;
-      try { editorPanel.webview.postMessage(msg); } catch { }
+      try {
+        editorPanel.webview.postMessage(msg);
+      } catch {}
     }
   }
 
@@ -397,7 +429,9 @@ function createExtensionController(vscodeApi, options = {}) {
     if (sidebarView?.webview) {
       if (isSidebarVisible()) {
         sidebarPendingRefresh = false;
-        try { sidebarView.webview.postMessage({ type: 'refresh' }); } catch { }
+        try {
+          sidebarView.webview.postMessage({ type: 'refresh' });
+        } catch {}
       } else {
         sidebarPendingRefresh = true;
         skippedHiddenPosts += 1;
@@ -406,7 +440,9 @@ function createExtensionController(vscodeApi, options = {}) {
     if (editorPanel?.webview) {
       if (isEditorPanelVisible()) {
         editorPanelPendingRefresh = false;
-        try { editorPanel.webview.postMessage({ type: 'refresh' }); } catch { }
+        try {
+          editorPanel.webview.postMessage({ type: 'refresh' });
+        } catch {}
       } else {
         editorPanelPendingRefresh = true;
         skippedHiddenPosts += 1;
@@ -419,9 +455,12 @@ function createExtensionController(vscodeApi, options = {}) {
     if (sidebarPendingSessionsDirty) {
       sidebarPendingSessionsDirty = false;
       flushedVisiblePosts += 1;
-      try { webviewView.webview.postMessage(buildSessionsMessage()); } catch { }
+      try {
+        webviewView.webview.postMessage(buildSessionsMessage());
+      } catch {}
     }
-    const targetPanel = sidebarPendingPanel || lastPanel || readConfiguration(vscodeApi).defaultPanel;
+    const targetPanel =
+      sidebarPendingPanel || lastPanel || readConfiguration(vscodeApi).defaultPanel;
     const msgType = sidebarPendingPanel ? 'show-panel' : 'ensure-panel';
     sidebarPendingPanel = null;
     try {
@@ -429,11 +468,13 @@ function createExtensionController(vscodeApi, options = {}) {
         type: msgType,
         panel: targetPanel
       });
-    } catch { }
+    } catch {}
     if (sidebarPendingRefresh) {
       sidebarPendingRefresh = false;
       flushedVisiblePosts += 1;
-      try { webviewView.webview.postMessage({ type: 'refresh' }); } catch { }
+      try {
+        webviewView.webview.postMessage({ type: 'refresh' });
+      } catch {}
     }
   }
 
@@ -442,18 +483,24 @@ function createExtensionController(vscodeApi, options = {}) {
     if (editorPanelPendingSessionsDirty) {
       editorPanelPendingSessionsDirty = false;
       flushedVisiblePosts += 1;
-      try { panel.webview.postMessage(buildSessionsMessage()); } catch { }
+      try {
+        panel.webview.postMessage(buildSessionsMessage());
+      } catch {}
     }
     if (editorPanelPendingPanel) {
       const targetPanel = editorPanelPendingPanel;
       editorPanelPendingPanel = null;
       flushedVisiblePosts += 1;
-      try { panel.webview.postMessage({ type: 'show-panel', panel: targetPanel }); } catch { }
+      try {
+        panel.webview.postMessage({ type: 'show-panel', panel: targetPanel });
+      } catch {}
     }
     if (editorPanelPendingRefresh) {
       editorPanelPendingRefresh = false;
       flushedVisiblePosts += 1;
-      try { panel.webview.postMessage({ type: 'refresh' }); } catch { }
+      try {
+        panel.webview.postMessage({ type: 'refresh' });
+      } catch {}
     }
   }
 
@@ -464,7 +511,7 @@ function createExtensionController(vscodeApi, options = {}) {
   function renderWebviewContent(webview, viewMode = 'sidebar') {
     readyWebviews.delete(webview);
     const nonce = crypto.randomBytes(16).toString('hex');
-    const fileUri = filePath => webview.asWebviewUri(vscodeApi.Uri.file(filePath)).toString();
+    const fileUri = (filePath) => webview.asWebviewUri(vscodeApi.Uri.file(filePath)).toString();
     const coreUri = fileUri(path.join(runtimeDir, 'meter-core.js'));
     const ideRendererPath = path.join(runtimeDir, 'meter-renderer-ide.js');
     const rendererPath = fs.existsSync(ideRendererPath)
@@ -479,10 +526,7 @@ function createExtensionController(vscodeApi, options = {}) {
 
     webview.options = {
       enableScripts: true,
-      localResourceRoots: [
-        vscodeApi.Uri.file(extensionDir),
-        vscodeApi.Uri.file(runtimeDir)
-      ]
+      localResourceRoots: [vscodeApi.Uri.file(extensionDir), vscodeApi.Uri.file(runtimeDir)]
     };
 
     webview.html = buildWebviewHtml({
@@ -504,7 +548,8 @@ function createExtensionController(vscodeApi, options = {}) {
         activeSessionId: getEffectiveSessionId(),
         pinnedSessionId,
         workspaceUnmatched: Boolean(lastSessionsPayload.workspaceUnmatched),
-        noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder)
+        noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder),
+        error: lastSessionsPayload.error || null
       }
     });
   }
@@ -517,7 +562,7 @@ function createExtensionController(vscodeApi, options = {}) {
       }
     });
     const isWebviewAlive = () => !disposed && !panelDisposed;
-    const safePostMessage = async payload => {
+    const safePostMessage = async (payload) => {
       if (!isWebviewAlive()) return false;
       try {
         return await webview.postMessage(payload);
@@ -525,7 +570,7 @@ function createExtensionController(vscodeApi, options = {}) {
         return false;
       }
     };
-    const disp = webview.onDidReceiveMessage(async msg => {
+    const disp = webview.onDidReceiveMessage(async (msg) => {
       if (!isWebviewAlive() || !msg || typeof msg !== 'object') return;
       if (msg.type === 'bridge-invoke' && msg.reqId) {
         try {
@@ -583,7 +628,8 @@ function createExtensionController(vscodeApi, options = {}) {
         return;
       }
       if (msg.type === 'select-session') {
-        pinnedSessionId = typeof msg.sessionId === 'string' && msg.sessionId.trim() ? msg.sessionId.trim() : null;
+        pinnedSessionId =
+          typeof msg.sessionId === 'string' && msg.sessionId.trim() ? msg.sessionId.trim() : null;
         bumpRefreshMutationEpoch();
         persistWorkspaceState();
         postSessionsToWebviews();
@@ -592,6 +638,12 @@ function createExtensionController(vscodeApi, options = {}) {
       }
       if (msg.type === 'refresh-all') {
         void refreshAll({ force: true });
+        return;
+      }
+      if (msg.type === 'open-diagnostics') {
+        try {
+          outputChannel?.show?.(true);
+        } catch {}
         return;
       }
       if (msg.type === 'open-in-tab') {
@@ -603,7 +655,9 @@ function createExtensionController(vscodeApi, options = {}) {
         return;
       }
       if (msg.type === 'open-external' && isAllowedExternalUrl(msg.url)) {
-        try { await vscodeApi.env?.openExternal?.(vscodeApi.Uri.parse(msg.url)); } catch { }
+        try {
+          await vscodeApi.env?.openExternal?.(vscodeApi.Uri.parse(msg.url));
+        } catch {}
       }
     });
     if (disp) disposablesTarget.push(disp);
@@ -645,13 +699,41 @@ function createExtensionController(vscodeApi, options = {}) {
             sessions: sessionsRes.sessions,
             activeSessionId: sessionsRes.activeSessionId || null,
             workspaceUnmatched: Boolean(sessionsRes.workspaceUnmatched),
-            noWorkspaceFolder: Boolean(sessionsRes.noWorkspaceFolder)
+            noWorkspaceFolder: Boolean(sessionsRes.noWorkspaceFolder),
+            error: null
+          };
+          postSessionsToWebviews();
+        } else if (sessionsRes && sessionsRes.ok === false) {
+          const errSummary = String(sessionsRes.error || 'Failed to load sessions')
+            .split(/\r?\n/)[0]
+            .trim()
+            .slice(0, 200);
+          lastSessionsPayload = {
+            connected: false,
+            sessions: [],
+            activeSessionId: null,
+            workspaceUnmatched: false,
+            noWorkspaceFolder: !wsPath,
+            error: errSummary
           };
           postSessionsToWebviews();
         }
       } catch (err) {
-        logDiag(`refreshAll /ide-sessions failed: ${err?.message || err}`);
+        const errSummary = String(err?.message || err || 'Connection failed')
+          .split(/\r?\n/)[0]
+          .trim()
+          .slice(0, 200);
+        logDiag(`refreshAll /ide-sessions failed: ${errSummary}`);
         if (disposed || runEpoch !== refreshMutationEpoch) return null;
+        lastSessionsPayload = {
+          connected: false,
+          sessions: [],
+          activeSessionId: null,
+          workspaceUnmatched: false,
+          noWorkspaceFolder: !wsPath,
+          error: errSummary
+        };
+        postSessionsToWebviews();
       }
 
       try {
@@ -687,7 +769,9 @@ function createExtensionController(vscodeApi, options = {}) {
         refreshInFlight = null;
         inFlightRefreshEpoch = -1;
       }
-      const shouldFollowUp = !disposed && (pendingRefreshRequested || pendingRefreshForce || runEpoch !== refreshMutationEpoch);
+      const shouldFollowUp =
+        !disposed &&
+        (pendingRefreshRequested || pendingRefreshForce || runEpoch !== refreshMutationEpoch);
       const resolveWaiter = resolvePendingRefreshWaiter;
       pendingRefreshWaiter = null;
       resolvePendingRefreshWaiter = null;
@@ -714,7 +798,9 @@ function createExtensionController(vscodeApi, options = {}) {
     if (editorPanel) {
       editorPanel.reveal(vscodeApi.ViewColumn?.Beside ?? 2);
       if (panelName) {
-        try { editorPanel.webview.postMessage({ type: 'show-panel', panel: panelName }); } catch { }
+        try {
+          editorPanel.webview.postMessage({ type: 'show-panel', panel: panelName });
+        } catch {}
       }
       return editorPanel;
     }
@@ -771,7 +857,9 @@ function createExtensionController(vscodeApi, options = {}) {
           editorPanelPendingPanel = latestPanelName;
           return;
         }
-        try { editorPanel?.webview?.postMessage({ type: 'show-panel', panel: latestPanelName }); } catch { }
+        try {
+          editorPanel?.webview?.postMessage({ type: 'show-panel', panel: latestPanelName });
+        } catch {}
       }, 300);
     }
     return editorPanel;
@@ -785,7 +873,7 @@ function createExtensionController(vscodeApi, options = {}) {
         sidebarView.show?.(true);
         sidebarView.webview.postMessage({ type: 'show-panel', panel: targetPanel });
         return;
-      } catch { }
+      } catch {}
     }
     openDashboardPanel(targetPanel);
   }
@@ -796,9 +884,11 @@ function createExtensionController(vscodeApi, options = {}) {
     if (sessions.length === 0) {
       await refreshAll({ force: true });
     }
-    const items = (lastSessionsPayload.sessions || []).map(s => ({
+    const items = (lastSessionsPayload.sessions || []).map((s) => ({
       label: s.title || s.id,
-      description: s.workspaceMatched ? t(curLang, 'session.currentWorkspace') : (s.workspacePath || ''),
+      description: s.workspaceMatched
+        ? t(curLang, 'session.currentWorkspace')
+        : s.workspacePath || '',
       detail: `ID: ${s.id} · Steps: ${s.stepCount || 0}`,
       sessionId: s.id
     }));
@@ -808,7 +898,9 @@ function createExtensionController(vscodeApi, options = {}) {
     }
     items.push({
       label: `$(sync) ${t(curLang, 'session.autoTrack')}`,
-      description: pinnedSessionId ? t(curLang, 'session.unpinDesc') : t(curLang, 'session.enabledDesc'),
+      description: pinnedSessionId
+        ? t(curLang, 'session.unpinDesc')
+        : t(curLang, 'session.enabledDesc'),
       detail: t(curLang, 'session.autoTrackDetail'),
       sessionId: null,
       isAutoTrack: true
@@ -842,7 +934,7 @@ function createExtensionController(vscodeApi, options = {}) {
       vscodeApi.window?.showInformationMessage?.(t(curLang, 'account.noneFound'));
       return null;
     }
-    const items = accounts.map(acc => {
+    const items = accounts.map((acc) => {
       const descParts = [];
       if (acc.isActive) descParts.push(t(curLang, 'account.currentTag'));
       descParts.push(formatAccountLoginMode(acc, curLang));
@@ -938,9 +1030,12 @@ function createExtensionController(vscodeApi, options = {}) {
     }
 
     if (typeof vscodeApi.window?.showSaveDialog === 'function') {
-      const defaultUri = vscodeApi.Uri?.file && getWorkspacePath(vscodeApi)
-        ? vscodeApi.Uri.file(path.join(getWorkspacePath(vscodeApi), res.suggestedFilename || 'session.html'))
-        : undefined;
+      const defaultUri =
+        vscodeApi.Uri?.file && getWorkspacePath(vscodeApi)
+          ? vscodeApi.Uri.file(
+              path.join(getWorkspacePath(vscodeApi), res.suggestedFilename || 'session.html')
+            )
+          : undefined;
       const saveUri = await vscodeApi.window.showSaveDialog({
         ...(defaultUri ? { defaultUri } : {}),
         filters: { HTML: ['html'] }
@@ -951,10 +1046,14 @@ function createExtensionController(vscodeApi, options = {}) {
       try {
         writeFileAtomicUtf8(saveUri.fsPath, res.content);
       } catch (err) {
-        vscodeApi.window?.showErrorMessage?.(t(curLang, 'export.failed', { err: err?.message || String(err || '') }));
+        vscodeApi.window?.showErrorMessage?.(
+          t(curLang, 'export.failed', { err: err?.message || String(err || '') })
+        );
         return { ok: false, format: 'html', error: err?.message || String(err || '') };
       }
-      vscodeApi.window?.showInformationMessage?.(t(curLang, 'export.saved', { path: saveUri.fsPath }));
+      vscodeApi.window?.showInformationMessage?.(
+        t(curLang, 'export.saved', { path: saveUri.fsPath })
+      );
       return { ok: true, format: 'html', savedPath: saveUri.fsPath };
     }
 
@@ -1057,7 +1156,8 @@ function createExtensionController(vscodeApi, options = {}) {
         if (disposeDisp) viewDisposables.push(disposeDisp);
         syncPollingCadence();
         scheduleTimeout(() => {
-          if (disposed || sidebarView !== webviewView || readyWebviews.has(webviewView.webview)) return;
+          if (disposed || sidebarView !== webviewView || readyWebviews.has(webviewView.webview))
+            return;
           const targetPanel = lastPanel || readConfiguration(vscodeApi).defaultPanel;
           if (webviewView.visible === false) {
             sidebarPendingPanel = targetPanel;
@@ -1068,16 +1168,19 @@ function createExtensionController(vscodeApi, options = {}) {
               type: 'show-panel',
               panel: targetPanel
             });
-          } catch { }
+          } catch {}
         }, 300);
         void refreshAll({ force: false });
       }
     };
 
     if (vscodeApi.window.registerWebviewViewProvider) {
-      trackDisposable(vscodeApi.window.registerWebviewViewProvider(VIEW_TYPE_SIDEBAR, provider, {
-        webviewOptions: { retainContextWhenHidden: true }
-      }), subs);
+      trackDisposable(
+        vscodeApi.window.registerWebviewViewProvider(VIEW_TYPE_SIDEBAR, provider, {
+          webviewOptions: { retainContextWhenHidden: true }
+        }),
+        subs
+      );
     }
 
     const regCmd = (id, fn) => {
@@ -1085,7 +1188,9 @@ function createExtensionController(vscodeApi, options = {}) {
         trackDisposable(vscodeApi.commands.registerCommand(id, fn), subs);
       }
     };
-    regCmd('antigravityContextViewer.openDashboard', () => openDashboardPanel(lastPanel || readConfiguration(vscodeApi).defaultPanel));
+    regCmd('antigravityContextViewer.openDashboard', () =>
+      openDashboardPanel(lastPanel || readConfiguration(vscodeApi).defaultPanel)
+    );
     regCmd('antigravityContextViewer.openQuota', () => focusOrOpenPanel('quota'));
     regCmd('antigravityContextViewer.openTokens', () => focusOrOpenPanel('tokens'));
     regCmd('antigravityContextViewer.refresh', async () => {
@@ -1097,13 +1202,16 @@ function createExtensionController(vscodeApi, options = {}) {
     regCmd('antigravityContextViewer.exportSession', () => exportCurrentSession());
 
     if (vscodeApi.workspace?.onDidChangeConfiguration) {
-      trackDisposable(vscodeApi.workspace.onDidChangeConfiguration(ev => {
-        if (ev?.affectsConfiguration?.('antigravityContextViewer')) {
-          bumpRefreshMutationEpoch();
-          resetPollingTimer();
-          void refreshAll({ force: false });
-        }
-      }), subs);
+      trackDisposable(
+        vscodeApi.workspace.onDidChangeConfiguration((ev) => {
+          if (ev?.affectsConfiguration?.('antigravityContextViewer')) {
+            bumpRefreshMutationEpoch();
+            resetPollingTimer();
+            void refreshAll({ force: false });
+          }
+        }),
+        subs
+      );
     }
 
     resetPollingTimer();
@@ -1130,7 +1238,9 @@ function createExtensionController(vscodeApi, options = {}) {
     disposeList(sidebarDisposables);
     disposeList(editorPanelDisposables);
     for (const d of Array.from(registeredDisposables)) {
-      try { d?.dispose?.(); } catch { }
+      try {
+        d?.dispose?.();
+      } catch {}
     }
     registeredDisposables.clear();
     sidebarView = null;
@@ -1141,11 +1251,19 @@ function createExtensionController(vscodeApi, options = {}) {
     editorPanelPendingPanel = null;
     editorPanelPendingRefresh = false;
     resetStatusBarCommitCache(statusBarItem);
-    try { statusBarItem.dispose?.(); } catch { }
-    try { editorPanel?.dispose?.(); } catch { }
+    try {
+      statusBarItem.dispose?.();
+    } catch {}
+    try {
+      editorPanel?.dispose?.();
+    } catch {}
     editorPanel = null;
-    try { bridge.dispose?.(); } catch { }
-    try { outputChannel?.dispose?.(); } catch { }
+    try {
+      bridge.dispose?.();
+    } catch {}
+    try {
+      outputChannel?.dispose?.();
+    } catch {}
   }
 
   return {
@@ -1165,6 +1283,8 @@ function createExtensionController(vscodeApi, options = {}) {
       lastPanel,
       activeSessionId: getEffectiveSessionId(),
       isSessionPinned: Boolean(pinnedSessionId),
+      connected: Boolean(lastSessionsPayload.connected),
+      lastSessionsError: lastSessionsPayload.error || null,
       sessionsCount: lastSessionsPayload.sessions?.length || 0,
       workspaceUnmatched: Boolean(lastSessionsPayload.workspaceUnmatched),
       noWorkspaceFolder: Boolean(lastSessionsPayload.noWorkspaceFolder),
@@ -1201,7 +1321,7 @@ function activate(context) {
     try {
       const ch = vscode?.window?.createOutputChannel?.('Antigravity Context Viewer');
       ch?.appendLine?.(`Activation failed: ${err?.stack || err?.message || err}`);
-    } catch { }
+    } catch {}
     return null;
   }
 }
