@@ -2436,12 +2436,7 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
       get innerHTML() {
         return this._innerHTML || '';
       },
-      getAttribute: (k) =>
-        k === 'id'
-          ? el.id || null
-          : Object.hasOwn(attrs, k)
-            ? attrs[k]
-            : null,
+      getAttribute: (k) => (k === 'id' ? el.id || null : Object.hasOwn(attrs, k) ? attrs[k] : null),
       setAttribute: (k, v) => {
         attrs[k] = String(v);
         if (k === 'id') el.id = String(v);

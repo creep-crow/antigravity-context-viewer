@@ -522,10 +522,7 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
   const usedKeys = new Set([...src.matchAll(/\bt\(\s*'(msc\.[a-zA-Z0-9_.-]+)'/g)].map((m) => m[1]));
   assert.ok(usedKeys.size >= 15, `应提取到新增 msc.* 键，实得 ${usedKeys.size}`);
   for (const k of usedKeys) {
-    assert.ok(
-      Object.hasOwn(dict, k),
-      `scripts/i18n-extra-module-d.json 缺少键 ${k}`
-    );
+    assert.ok(Object.hasOwn(dict, k), `scripts/i18n-extra-module-d.json 缺少键 ${k}`);
   }
 
   const allLangCodes = PANEL_LANGUAGES.map((l) => l.code);
@@ -543,9 +540,7 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
     assert.ok(entry && typeof entry === 'object', `${key} 必须是语言对象`);
     const refPh = extractPlaceholders(entry.en).join(',');
     for (const code of allLangCodes) {
-      const val = Object.hasOwn(entry, code)
-        ? entry[code]
-        : localeBundles[code]?.[key];
+      const val = Object.hasOwn(entry, code) ? entry[code] : localeBundles[code]?.[key];
       assert.equal(typeof val, 'string', `${key}[${code}] 必须是字符串`);
       assert.ok(val.trim().length > 0, `${key}[${code}] 不得为空`);
       assert.doesNotMatch(val, /[()（）]/, `${key}[${code}] 禁止包含中英文括号: ${val}`);
