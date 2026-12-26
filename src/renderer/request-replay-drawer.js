@@ -1210,11 +1210,13 @@
           await options.abortReplay({ replayId: targetId });
         }
       } catch {}
-      state.running = false;
-      state.cancelling = false;
-      state.activeReplayId = '';
-      state.statusText = resolveReplayCopy(state.lang).statusCancelled;
-      render();
+      if (!targetId || state.activeReplayId === targetId) {
+        state.running = false;
+        state.cancelling = false;
+        state.activeReplayId = '';
+        state.statusText = resolveReplayCopy(state.lang).statusCancelled;
+        render();
+      }
     }
 
     async function runReplay() {
@@ -1264,7 +1266,7 @@
           temperature: Number.isFinite(tempVal) ? tempVal : undefined,
           redactSecrets: state.redactSecrets
         });
-        if (state.activeReplayId === replayId || state.running) {
+        if (state.activeReplayId === replayId) {
           state.running = false;
           state.cancelling = false;
           state.activeReplayId = '';
@@ -1283,11 +1285,13 @@
           render();
         }
       } catch (err) {
-        state.running = false;
-        state.cancelling = false;
-        state.activeReplayId = '';
-        state.errorText = String(err?.message || 'Replay failed');
-        render();
+        if (state.activeReplayId === replayId) {
+          state.running = false;
+          state.cancelling = false;
+          state.activeReplayId = '';
+          state.errorText = String(err?.message || 'Replay failed');
+          render();
+        }
       }
     }
 

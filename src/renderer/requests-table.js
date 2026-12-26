@@ -2962,10 +2962,9 @@
         return;
       }
       if (!state.expandedCallId && !state.exportMenuOpen) return;
-      const canHandleEscape = isHostActuallyVisible() && (
-        isFocusInsideComponent()
-        || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument())
-      );
+      const canHandleEscape = isHostActuallyVisible()
+        && !hasOpenOverlayInDocument()
+        && (isFocusInsideComponent() || isNeutralPageFocus(ev));
       if (!canHandleEscape) return;
       ev.preventDefault?.();
       ev.stopPropagation?.();

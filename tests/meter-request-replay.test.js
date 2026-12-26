@@ -4,11 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
 const replayMod = require('../lib/request-replay');
 const customGenMod = require('../lib/custom-generation');
+const runtimeManifest = require('../lib/runtime-manifest');
 
 function buildMockProviderConfig(baseUrl, apiKey = 'sk-replay-secret-token-987654321') {
   return {
@@ -149,28 +151,89 @@ test('listReplayModels returns configured active models without exposing raw API
   }
 });
 
-test('buildReplayGenerationBody redacts secrets when redactSecrets is enabled', () => {
-  const secretMsg =
-    'Use Bearer eyJhbGciOiJIUzI1NiJ9.abcdef123456.sig123 and sk-proj-abc12345678901234567890';
+test('buildReplayGenerationBody redacts secrets across prompts and full outgoing tool schemas when redactSecrets is enabled', () => {
+  const bearerFixture = 'fixture-bearer-secret-99887766';
+  const apiKeyFixture = 'sk-proj-abc12345678901234567890';
+  const anthropicKeyFixture = 'sk-ant-api03-1234567890abcdef1234567890';
+  const jwtFixture = 'eyJhbGciOiJIUzI1NiJ9.abcdef123456.sig123';
+  const defaultObjSecret = 'raw-nested-api-key-fixture-5544';
+
+  const secretMsg = `Use Bearer ${bearerFixture}, Bearer ${jwtFixture}, and ${apiKeyFixture}`;
+  const inputTools = [
+    {
+      name: 'call_service',
+      description: `Calls backend with Bearer ${bearerFixture}`,
+      parameters: {
+        type: 'object',
+        properties: {
+          x: {
+            type: 'string',
+            description: `Pass header Bearer ${bearerFixture}`,
+            default: `Bearer ${bearerFixture}`,
+            examples: [`Bearer ${bearerFixture}`, apiKeyFixture, 'safe-example']
+          },
+          nested: {
+            type: 'object',
+            properties: {
+              y: {
+                type: 'string',
+                description: `Nested JWT ${jwtFixture}`,
+                default: {
+                  apiKey: defaultObjSecret,
+                  header: `Bearer ${bearerFixture}`
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ];
+
   const redacted = replayMod.buildReplayGenerationBody({
-    systemInstruction: 'API key sk-ant-api03-1234567890abcdef1234567890',
+    systemInstruction: `API key ${anthropicKeyFixture}`,
     messages: [{ role: 'user', text: secretMsg }],
+    tools: inputTools,
     temperature: 0.3,
     redactSecrets: true
   });
 
-  const sysText = redacted.body.systemInstruction.parts[0].text;
-  const userText = redacted.body.contents[0].parts[0].text;
-  assert.equal(sysText.includes('sk-ant-api03-1234567890'), false);
-  assert.equal(userText.includes('sk-proj-abc1234567890'), false);
-  assert.ok(redacted.redactionStats.total >= 2);
+  const serialized = JSON.stringify(redacted.body);
+  for (const fixture of [
+    bearerFixture,
+    apiKeyFixture,
+    anthropicKeyFixture,
+    jwtFixture,
+    defaultObjSecret
+  ]) {
+    assert.equal(
+      serialized.includes(fixture),
+      false,
+      `serialized replay payload must not contain fixture secret: ${fixture}`
+    );
+  }
+  assert.ok(redacted.redactionStats.total >= 6);
   assert.equal(redacted.body.generationConfig.temperature, 0.3);
+  assert.equal(
+    redacted.body.tools[0].functionDeclarations[0].parameters.properties.x.examples[2],
+    'safe-example'
+  );
+  // Input tool schema object must not be mutated in place
+  assert.equal(
+    inputTools[0].parameters.properties.x.description,
+    `Pass header Bearer ${bearerFixture}`
+  );
 
   const unredacted = replayMod.buildReplayGenerationBody({
     messages: [{ role: 'user', text: secretMsg }],
+    tools: inputTools,
     redactSecrets: false
   });
   assert.equal(unredacted.body.contents[0].parts[0].text, secretMsg);
+  assert.equal(
+    unredacted.body.tools[0].functionDeclarations[0].parameters.properties.x.description,
+    `Pass header Bearer ${bearerFixture}`
+  );
   assert.equal(unredacted.redactionStats.total, 0);
 });
 
@@ -610,4 +673,225 @@ test('requests-table and execution-trace expose Replay entry buttons wired to ca
   );
   assert.match(traceSrc, /data-om-trace-replay/);
   assert.match(traceSrc, /st\.opts\.onReplayEvent/);
+});
+
+test('runtime-manifest includes request-replay.js and a clean staged INSTALL_ADDITIONS installation runs meter-main IPC setup', () => {
+  assert.equal(runtimeManifest.CORE_DESKTOP_INSTALL_FILES.includes('request-replay.js'), true);
+  assert.equal(runtimeManifest.INSTALL_ADDITIONS.includes('request-replay.js'), true);
+  assert.equal(runtimeManifest.RESTORE_ADDITIONS.includes('request-replay.js'), true);
+  assert.equal(runtimeManifest.LIVE_RUNTIME_FILES.includes('request-replay.js'), true);
+  assert.equal(runtimeManifest.NATIVE_PLUGIN_FILES.includes('request-replay.js'), true);
+  assert.equal(runtimeManifest.COMMON_FILES.includes('request-replay.js'), true);
+
+  const installDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-replay-manifest-'));
+  const libDir = path.join(__dirname, '..', 'lib');
+  try {
+    for (const fileName of runtimeManifest.INSTALL_ADDITIONS) {
+      fs.copyFileSync(path.join(libDir, fileName), path.join(installDir, fileName));
+    }
+
+    const installedMain = require(path.join(installDir, 'meter-main.js'));
+    assert.equal(typeof installedMain.registerMeterIpcHandlers, 'function');
+
+    const handlers = new Map();
+    installedMain.registerMeterIpcHandlers({
+      handle(channel, handler) {
+        handlers.set(channel, handler);
+      }
+    });
+
+    assert.equal(typeof handlers.get('context-meter:replay-request'), 'function');
+    assert.equal(typeof handlers.get('context-meter:replay-abort'), 'function');
+  } finally {
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(installDir)) {
+        delete require.cache[key];
+      }
+    }
+    fs.rmSync(installDir, { recursive: true, force: true });
+  }
+});
+
+test('renderer replay drawer guards async resolve and reject completions by request ID (cancel A -> start B -> settle A)', async () => {
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const mod = sandbox.AGRequestReplayDrawer;
+
+  function makeEl(tag) {
+    const listeners = new Map();
+    const attrs = new Map();
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      className: '',
+      textContent: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      hidden: false,
+      children: [],
+      style: {},
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      appendChild(child) {
+        if (child && child._isFragment) {
+          for (const c of child.children) {
+            c.parentNode = el;
+            el.children.push(c);
+          }
+          child.children = [];
+          return child;
+        }
+        child.parentNode = el;
+        el.children.push(child);
+        return child;
+      },
+      replaceChildren(...nodes) {
+        el.children = [];
+        for (const n of nodes) el.appendChild(n);
+      },
+      replaceWith(next) {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) {
+          next.parentNode = el.parentNode;
+          el.parentNode.children[idx] = next;
+        }
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = listeners.get(type);
+        if (!list) return;
+        const i = list.indexOf(fn);
+        if (i >= 0) list.splice(i, 1);
+      },
+      querySelector() {
+        return null;
+      }
+    };
+    return el;
+  }
+
+  const fakeDoc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    createDocumentFragment: () => ({
+      _isFragment: true,
+      children: [],
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      }
+    })
+  };
+
+  let eventHandler = null;
+  const pendingCalls = [];
+  const drawer = mod.createRequestReplayDrawer({
+    document: fakeDoc,
+    window: { addEventListener() {}, removeEventListener() {} },
+    mountRoot: fakeDoc.body,
+    lang: 'en',
+    theme: 'dark',
+    listModels: async () => ({
+      ok: true,
+      models: [
+        {
+          slug: 'cv-gpt4o',
+          id: 'gpt-4o',
+          upstreamId: 'gpt-4o',
+          label: 'GPT-4o',
+          providerName: 'OpenAI'
+        }
+      ]
+    }),
+    executeReplay: (payload) =>
+      new Promise((resolve, reject) => {
+        pendingCalls.push({ payload, resolve, reject });
+      }),
+    abortReplay: async () => ({ ok: true, aborted: true }),
+    onReplayEvent: (cb) => {
+      eventHandler = cb;
+      return () => {
+        eventHandler = null;
+      };
+    }
+  });
+
+  await drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'Be concise.',
+      messages: [{ role: 'user', text: 'Test race' }],
+      tools: [],
+      metadataOnly: false,
+      baseline: {}
+    }
+  });
+
+  // Case 1: Cancel A, start B, then let A's promise resolve
+  const runA = drawer.runReplay();
+  const idA = drawer.getState().activeReplayId;
+  assert.equal(pendingCalls.length, 1);
+  await drawer.abortActiveReplay();
+  assert.equal(drawer.getState().running, false);
+  assert.equal(drawer.getState().activeReplayId, '');
+
+  const runB = drawer.runReplay();
+  const idB = drawer.getState().activeReplayId;
+  assert.notEqual(idB, idA);
+  assert.equal(drawer.getState().running, true);
+  assert.equal(pendingCalls.length, 2);
+
+  // Settle A (resolved) while B is running — must NOT clobber B
+  pendingCalls[0].resolve({ ok: false, cancelled: true });
+  await runA;
+  assert.equal(drawer.getState().running, true);
+  assert.equal(drawer.getState().activeReplayId, idB);
+
+  // Subsequent events for B must still be accepted
+  eventHandler({ replayId: idB, type: 'delta', text: 'Stream B chunk', ttftMs: 42 });
+  assert.equal(drawer.getState().streamText, 'Stream B chunk');
+
+  // Case 2: Cancel B, start C, then let B's promise reject — must NOT clobber C
+  await drawer.abortActiveReplay();
+  const runC = drawer.runReplay();
+  const idC = drawer.getState().activeReplayId;
+  assert.notEqual(idC, idB);
+  assert.equal(drawer.getState().running, true);
+
+  pendingCalls[1].reject(new Error('Stale B network failure'));
+  await runB;
+  assert.equal(drawer.getState().running, true);
+  assert.equal(drawer.getState().activeReplayId, idC);
+  assert.equal(drawer.getState().errorText, '');
+
+  eventHandler({ replayId: idC, type: 'delta', text: 'Stream C chunk', ttftMs: 35 });
+  assert.equal(drawer.getState().streamText, 'Stream C chunk');
+
+  pendingCalls[2].resolve({ ok: true, text: 'Stream C chunk', metrics: { ttftMs: 35 } });
+  await runC;
+  assert.equal(drawer.getState().running, false);
+  assert.equal(drawer.getState().activeReplayId, '');
+  assert.equal(drawer.getState().streamText, 'Stream C chunk');
+
+  drawer.dispose();
 });
