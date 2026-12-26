@@ -833,3 +833,141 @@ test('regression: ledger export filters cost at full precision before formatting
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('regression: shared token normalization (#63) yields identical totals for filtered and exported rows', async () => {
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 4, 15, 14, 0, 0);
+    const calls = {
+      // OpenAI nested cached_tokens + inputIncludesCache=true
+      'call-openai-nested': {
+        callId: 'call-openai-nested',
+        cascadeId: 'cas-norm-1',
+        sessionTitle: 'OpenAI nested cached tokens',
+        modelKey: 'gpt-4o',
+        modelExactId: 'gpt-4o-2024-11-20',
+        timestamp: baseTs,
+        inputTokens: 1000,
+        inputIncludesCache: true,
+        prompt_tokens_details: { cached_tokens: 400 },
+        outputTokens: 200,
+        isPriced: true,
+        costUSD: 0.0123456,
+        cacheSavingsUSD: 0.0023454,
+        durationSec: 1.8,
+        status: 'success',
+        source: 'desktop'
+      },
+      // Anthropic cache_creation object sum + numeric cacheCreationTokensIncluded
+      'call-anthropic-obj': {
+        callId: 'call-anthropic-obj',
+        cascadeId: 'cas-norm-2',
+        sessionTitle: 'Anthropic tiered cache creation',
+        modelKey: 'claude-sonnet-4',
+        modelExactId: 'claude-sonnet-4-20250514',
+        timestamp: baseTs + 1000,
+        inputTokens: 900,
+        cache_creation: {
+          ephemeral_5m_input_tokens: 200,
+          ephemeral_1h_input_tokens: 100
+        },
+        cacheCreationTokensIncluded: 200,
+        cache_read_input_tokens: 300,
+        outputTokens: 250,
+        isPriced: true,
+        costUSD: 0.0234567,
+        cacheSavingsUSD: 0.0034562,
+        durationSec: 2.2,
+        status: 'success',
+        source: 'desktop'
+      },
+      // Gemini cachedContentTokenCount (high cache hit -> excluded by maxCacheHitPct=50)
+      'call-gemini-high-cache': {
+        callId: 'call-gemini-high-cache',
+        cascadeId: 'cas-norm-3',
+        sessionTitle: 'Gemini high cache hit',
+        modelKey: 'gemini-2.5-pro',
+        modelExactId: 'gemini-2.5-pro-preview-05-06',
+        timestamp: baseTs + 2000,
+        inputTokens: 200,
+        cachedContentTokenCount: 800,
+        outputTokens: 100,
+        isPriced: true,
+        costUSD: 0.005,
+        cacheSavingsUSD: 0.004,
+        durationSec: 1.0,
+        status: 'success',
+        source: 'desktop'
+      }
+    };
+
+    // Direct token normalization parity between ledger-filter and ledger-export
+    for (const rec of Object.values(calls)) {
+      assert.deepEqual(
+        ledgerFilter.resolveNormalizedTokens(rec),
+        ledgerExport.resolveNormalizedLedgerTokens(rec)
+      );
+    }
+
+    const writeRes = storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date(baseTs).toISOString(),
+      upserts: Object.entries(calls).map(([key, value]) => ({ key, value }))
+    });
+    assert.equal(writeRes.ok, true);
+
+    const noAutoCalc = () => ({ isPriced: false });
+    const filter = {
+      minTokens: 1100,
+      maxCacheHitPct: 50,
+      sortBy: 'tokens_desc'
+    };
+
+    const queried = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { ...filter, limit: 50 },
+      { calculateCost: noAutoCalc }
+    );
+    const exported = ledgerExport.queryFilteredLedgerRecords(filter, {
+      ledgerJsonPath: ledgerPath,
+      calculateCost: noAutoCalc
+    });
+    const exportedJson = await ledgerExport.exportLedgerContentAsync(
+      { ...filter, format: 'json' },
+      { ledgerJsonPath: ledgerPath, calculateCost: noAutoCalc }
+    );
+    const parsedJson = JSON.parse(exportedJson.content);
+
+    // call-anthropic-obj: netUncached=700, cacheWrite=300, cacheRead=300, out=250 => totalInput=1300, total=1550, hit=23.1%
+    // call-openai-nested: netUncached=600, cacheWrite=0, cacheRead=400, out=200 => totalInput=1000, total=1200, hit=40.0%
+    // call-gemini-high-cache: hit=80.0% => excluded by maxCacheHitPct=50
+    assert.deepEqual(
+      queried.records.map((r) => r.callId),
+      ['call-anthropic-obj', 'call-openai-nested']
+    );
+    assert.deepEqual(
+      exported.records.map((r) => r.callId),
+      ['call-anthropic-obj', 'call-openai-nested']
+    );
+
+    // Identical summary totals across filtered query, export query, and serialized JSON export
+    assert.equal(queried.summary.count, 2);
+    assert.equal(exported.summary.count, queried.summary.count);
+    assert.equal(parsedJson.summary.count, queried.summary.count);
+
+    assert.equal(queried.summary.totalTokens, 1550 + 1200);
+    assert.equal(exported.summary.totalTokens, queried.summary.totalTokens);
+    assert.equal(parsedJson.summary.totalTokens, queried.summary.totalTokens);
+
+    assert.equal(exported.summary.avgCacheHitPct, queried.summary.avgCacheHitPct);
+    assert.equal(parsedJson.summary.avgCacheHitPct, queried.summary.avgCacheHitPct);
+
+    assert.equal(exported.summary.totalCostUsd, queried.summary.totalCostUsd);
+    assert.equal(parsedJson.summary.totalCostUsd, queried.summary.totalCostUsd);
+
+    assert.equal(exported.summary.totalCacheSavedUsd, queried.summary.totalCacheSavedUsd);
+    assert.equal(parsedJson.summary.totalCacheSavedUsd, queried.summary.totalCacheSavedUsd);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
