@@ -709,7 +709,9 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
     assert.ok(ruleIds.has('internal-ticket-id'), 'check-clean 必须拦截内部工单号');
     assert.ok(ruleIds.has('local-absolute-path'), 'check-clean 必须拦截本机个人绝对路径');
 
-    const legacyCallExpr = 'Object.prototype.' + 'hasOwnProperty.call(obj, key)';
+    const legacyObjProto = 'Object.prototype';
+    const legacyMemberCall = 'hasOwnProperty.call(obj, key)';
+    const legacyCallExpr = `${legacyObjProto}.${legacyMemberCall}`;
     for (const ext of ['.js', '.mjs', '.cjs']) {
       const legacyCodeRes = checkCleanMod.scanTextContent(
         `lib/sample-legacy${ext}`,
@@ -723,19 +725,76 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
       );
       assert.equal(legacyCodeRes.blocking[0].rule, 'legacy-hasownproperty-call');
       assert.equal(legacyCodeRes.blocking[0].line, 2);
+
+      const multilineSplitRes = checkCleanMod.scanTextContent(
+        `lib/sample-legacy-multiline${ext}`,
+        `'use strict';\nconst has = ${legacyObjProto}\n  .${legacyMemberCall};\n`,
+        wlObj
+      );
+      assert.equal(
+        multilineSplitRes.blocking.length,
+        1,
+        `${ext} 中跨行拆分的遗留 hasOwnProperty.call 必须被拦截`
+      );
+      assert.equal(multilineSplitRes.blocking[0].rule, 'legacy-hasownproperty-call');
+      assert.equal(multilineSplitRes.blocking[0].line, 2);
     }
+
+    const commentedMultilineSample = [
+      "'use strict';",
+      'const has = Object /* inline */',
+      '  .prototype // trailing comment',
+      '  /* block',
+      '     comment */',
+      `  .${'hasOwnProperty'}`,
+      '  .call(obj, key);'
+    ].join('\n');
+    const commentedMultilineRes = checkCleanMod.scanTextContent(
+      'lib/sample-legacy-commented-multiline.js',
+      commentedMultilineSample,
+      wlObj
+    );
+    assert.equal(
+      commentedMultilineRes.blocking.length,
+      1,
+      '成员访问间穿插注释的跨行遗留 hasOwnProperty.call 必须被拦截'
+    );
+    assert.equal(commentedMultilineRes.blocking[0].rule, 'legacy-hasownproperty-call');
+    assert.equal(commentedMultilineRes.blocking[0].line, 2);
+
+    const templateExprMultilineSample = [
+      "'use strict';",
+      `const msg = \`flag=\${${legacyObjProto}`,
+      `  .${legacyMemberCall}}\`;`
+    ].join('\n');
+    const templateExprMultilineRes = checkCleanMod.scanTextContent(
+      'lib/sample-legacy-template-expr.js',
+      templateExprMultilineSample,
+      wlObj
+    );
+    assert.equal(
+      templateExprMultilineRes.blocking.length,
+      1,
+      '模板字符串插值表达式中的跨行遗留 hasOwnProperty.call 必须被拦截'
+    );
+    assert.equal(templateExprMultilineRes.blocking[0].rule, 'legacy-hasownproperty-call');
+    assert.equal(templateExprMultilineRes.blocking[0].line, 2);
 
     const allowedSample = [
       "'use strict';",
       `// ${legacyCallExpr}`,
       `/* ${legacyCallExpr} */`,
       '/*',
-      ` * ${legacyCallExpr}`,
+      ` * ${legacyObjProto}`,
+      ` *   .${legacyMemberCall}`,
       ' */',
       "const protoKey = 'hasOwnProperty';",
       `const literalSingle = '${legacyCallExpr}';`,
       `const literalDouble = "${legacyCallExpr}";`,
       `const literalTemplate = \`${legacyCallExpr}\`;`,
+      `const multilineTemplate = \`\n  ${legacyObjProto}\n  .${legacyMemberCall}\n\`;`,
+      `const escapedMultilineStr = '${legacyObjProto}\\\n  .${legacyMemberCall}';`,
+      `const regexPattern = /${legacyObjProto}\\.${'hasOwnProperty'}\\.call/;`,
       'const modern = Object.hasOwn(obj, protoKey);'
     ].join('\n');
     const allowedRes = checkCleanMod.scanTextContent(

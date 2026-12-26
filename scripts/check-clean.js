@@ -241,100 +241,335 @@ function extractJsStringLiteralsOnLine(codeOnly) {
   return out;
 }
 
-function stripJsCommentsAndStrings(line, state) {
-  let out = '';
-  const len = line.length;
+const REGEX_PRECEDING_KEYWORDS = new Set([
+  'return',
+  'case',
+  'throw',
+  'in',
+  'instanceof',
+  'typeof',
+  'void',
+  'delete',
+  'new',
+  'else',
+  'do',
+  'of',
+  'await',
+  'yield'
+]);
+
+function isJsIdentStart(code) {
+  return (
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    code === 95 ||
+    code === 36 ||
+    code >= 128
+  );
+}
+
+function isJsIdentPart(code) {
+  return isJsIdentStart(code) || (code >= 48 && code <= 57);
+}
+
+function isDigit(code) {
+  return code >= 48 && code <= 57;
+}
+
+function canStartRegexLiteral(prevToken) {
+  if (!prevToken) return true;
+  if (prevToken.type === 'literal' || prevToken.type === 'number') return false;
+  if (prevToken.type === 'ident') {
+    return !prevToken.afterDot && REGEX_PRECEDING_KEYWORDS.has(prevToken.value);
+  }
+  if (prevToken.type === 'punct') {
+    return (
+      prevToken.value !== ')' &&
+      prevToken.value !== ']' &&
+      prevToken.value !== '++' &&
+      prevToken.value !== '--'
+    );
+  }
+  return true;
+}
+
+function scanJsTokens(source, onToken) {
+  const len = source.length;
   let i = 0;
+  let line = 1;
+  let prevToken = null;
+  let inTemplateText = false;
+  const templateBraceDepthStack = [];
+
+  const emit = (type, value, tokLine) => {
+    const afterDot =
+      prevToken !== null &&
+      prevToken.type === 'punct' &&
+      (prevToken.value === '.' || prevToken.value === '?.');
+    const tok = { type, value, line: tokLine, afterDot };
+    prevToken = tok;
+    onToken(tok);
+  };
+
+  if (len >= 2 && source[0] === '#' && source[1] === '!') {
+    i = 2;
+    while (i < len && source[i] !== '\n') i += 1;
+  }
 
   while (i < len) {
-    if (state.inBlockComment) {
-      const endIdx = line.indexOf('*/', i);
-      if (endIdx === -1) {
-        return out;
-      }
-      state.inBlockComment = false;
-      out += ' ';
-      i = endIdx + 2;
-      continue;
-    }
-
-    if (state.inTemplate) {
-      const ch = line[i];
+    if (inTemplateText) {
+      const ch = source[i];
       if (ch === '\\') {
-        i += 2;
+        if (source[i + 1] === '\r' && source[i + 2] === '\n') {
+          line += 1;
+          i += 3;
+        } else {
+          if (source[i + 1] === '\n') line += 1;
+          i += 2;
+        }
         continue;
       }
-      if (ch === '$' && line[i + 1] === '{') {
-        state.inTemplate = false;
-        state.templateExprStack.push(0);
-        out += '${';
+      if (ch === '$' && source[i + 1] === '{') {
+        inTemplateText = false;
+        templateBraceDepthStack.push(0);
+        emit('punct', '${', line);
         i += 2;
         continue;
       }
       if (ch === '`') {
-        state.inTemplate = false;
-        out += ' ';
+        inTemplateText = false;
+        emit('literal', 'template', line);
         i += 1;
         continue;
       }
+      if (ch === '\n') line += 1;
       i += 1;
       continue;
     }
 
-    const ch = line[i];
-    if (ch === '/' && line[i + 1] === '/') {
-      break;
-    }
-    if (ch === '/' && line[i + 1] === '*') {
-      state.inBlockComment = true;
-      out += ' ';
-      i += 2;
+    const ch = source[i];
+    const code = source.charCodeAt(i);
+
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\f' || ch === '\v') {
+      i += 1;
       continue;
     }
+    if (ch === '\n') {
+      line += 1;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '/' && source[i + 1] === '/') {
+      i += 2;
+      while (i < len && source[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '*') {
+      i += 2;
+      while (i < len) {
+        if (source[i] === '*' && source[i + 1] === '/') {
+          i += 2;
+          break;
+        }
+        if (source[i] === '\n') line += 1;
+        i += 1;
+      }
+      continue;
+    }
+
     if (ch === "'" || ch === '"') {
       const quote = ch;
-      out += ' ';
+      const startLine = line;
       i += 1;
       while (i < len) {
-        const c2 = line[i];
+        const c2 = source[i];
         if (c2 === '\\') {
-          i += 2;
+          if (source[i + 1] === '\r' && source[i + 2] === '\n') {
+            line += 1;
+            i += 3;
+          } else {
+            if (source[i + 1] === '\n') line += 1;
+            i += 2;
+          }
           continue;
         }
         if (c2 === quote) {
           i += 1;
           break;
         }
+        if (c2 === '\n') {
+          break;
+        }
         i += 1;
       }
+      emit('literal', 'string', startLine);
       continue;
     }
+
     if (ch === '`') {
-      state.inTemplate = true;
-      out += ' ';
+      inTemplateText = true;
       i += 1;
       continue;
     }
-    if (ch === '{' && state.templateExprStack.length > 0) {
-      state.templateExprStack[state.templateExprStack.length - 1] += 1;
-    } else if (ch === '}' && state.templateExprStack.length > 0) {
-      const topIdx = state.templateExprStack.length - 1;
-      if (state.templateExprStack[topIdx] > 0) {
-        state.templateExprStack[topIdx] -= 1;
-      } else {
-        state.templateExprStack.pop();
-        state.inTemplate = true;
-        out += '}';
-        i += 1;
+
+    if (ch === '/' && canStartRegexLiteral(prevToken)) {
+      const startLine = line;
+      let j = i + 1;
+      let inCharClass = false;
+      let closed = false;
+      while (j < len) {
+        const c2 = source[j];
+        if (c2 === '\n' || c2 === '\r') break;
+        if (c2 === '\\') {
+          j += 2;
+          continue;
+        }
+        if (c2 === '[') {
+          inCharClass = true;
+          j += 1;
+          continue;
+        }
+        if (c2 === ']' && inCharClass) {
+          inCharClass = false;
+          j += 1;
+          continue;
+        }
+        if (c2 === '/' && !inCharClass) {
+          j += 1;
+          while (j < len && isJsIdentStart(source.charCodeAt(j))) j += 1;
+          closed = true;
+          break;
+        }
+        j += 1;
+      }
+      if (closed) {
+        i = j;
+        emit('literal', 'regex', startLine);
         continue;
       }
     }
 
-    out += ch;
+    if (isJsIdentStart(code)) {
+      const start = i;
+      const startLine = line;
+      i += 1;
+      while (i < len && isJsIdentPart(source.charCodeAt(i))) i += 1;
+      emit('ident', source.slice(start, i), startLine);
+      continue;
+    }
+
+    if (isDigit(code) || (ch === '.' && i + 1 < len && isDigit(source.charCodeAt(i + 1)))) {
+      const startLine = line;
+      i += 1;
+      while (i < len) {
+        const c2 = source.charCodeAt(i);
+        if (isJsIdentPart(c2) || source[i] === '.') {
+          i += 1;
+        } else if (
+          (source[i] === '+' || source[i] === '-') &&
+          (source[i - 1] === 'e' || source[i - 1] === 'E')
+        ) {
+          i += 1;
+        } else {
+          break;
+        }
+      }
+      emit('number', '0', startLine);
+      continue;
+    }
+
+    if (ch === '?' && source[i + 1] === '.' && !isDigit(source.charCodeAt(i + 2))) {
+      emit('punct', '?.', line);
+      i += 2;
+      continue;
+    }
+    if ((ch === '+' && source[i + 1] === '+') || (ch === '-' && source[i + 1] === '-')) {
+      emit('punct', ch + ch, line);
+      i += 2;
+      continue;
+    }
+    if (ch === '=' && source[i + 1] === '>') {
+      emit('punct', '=>', line);
+      i += 2;
+      continue;
+    }
+
+    if (ch === '{' && templateBraceDepthStack.length > 0) {
+      templateBraceDepthStack[templateBraceDepthStack.length - 1] += 1;
+      emit('punct', '{', line);
+      i += 1;
+      continue;
+    }
+    if (ch === '}' && templateBraceDepthStack.length > 0) {
+      const topIdx = templateBraceDepthStack.length - 1;
+      if (templateBraceDepthStack[topIdx] > 0) {
+        templateBraceDepthStack[topIdx] -= 1;
+        emit('punct', '}', line);
+      } else {
+        templateBraceDepthStack.pop();
+        inTemplateText = true;
+        emit('punct', '}', line);
+      }
+      i += 1;
+      continue;
+    }
+
+    emit('punct', ch, line);
     i += 1;
   }
+}
 
-  return out;
+function findLegacyHasOwnPropertyCalls(content) {
+  if (!content.includes('hasOwnProperty')) return [];
+  const hits = [];
+  let state = 0;
+  let startLine = 1;
+
+  scanJsTokens(content, (tok) => {
+    const isMemberDot = tok.type === 'punct' && (tok.value === '.' || tok.value === '?.');
+    if (state === 0) {
+      if (tok.type === 'ident' && tok.value === 'Object') {
+        startLine = tok.line;
+        state = 1;
+      }
+      return;
+    }
+    if (state === 1 && isMemberDot) {
+      state = 2;
+      return;
+    }
+    if (state === 2 && tok.type === 'ident' && tok.value === 'prototype') {
+      state = 3;
+      return;
+    }
+    if (state === 3 && isMemberDot) {
+      state = 4;
+      return;
+    }
+    if (state === 4 && tok.type === 'ident' && tok.value === 'hasOwnProperty') {
+      state = 5;
+      return;
+    }
+    if (state === 5 && isMemberDot) {
+      state = 6;
+      return;
+    }
+    if (state === 6 && tok.type === 'ident' && tok.value === 'call') {
+      hits.push({ line: startLine, match: 'Object.prototype.hasOwnProperty.call' });
+      state = 0;
+      return;
+    }
+
+    if (tok.type === 'ident' && tok.value === 'Object') {
+      startLine = tok.line;
+      state = 1;
+    } else {
+      state = 0;
+    }
+  });
+
+  return hits;
 }
 
 function scanTextContent(relPath, content, whitelist) {
@@ -361,7 +596,6 @@ function scanTextContent(relPath, content, whitelist) {
   for (const r of ADVISORY_RULES) advisory[r.id] = 0;
 
   let inBlockComment = false;
-  const jsStripState = { inBlockComment: false, inTemplate: false, templateExprStack: [] };
 
   for (let idx = 0; idx < lines.length; idx++) {
     const rawLine = lines[idx];
@@ -380,12 +614,11 @@ function scanTextContent(relPath, content, whitelist) {
     }
 
     const codeOnly = isJsLike ? stripInlineJsComment(maskedLine) : maskedLine;
-    const jsCodeNoStrings = isJsFile ? stripJsCommentsAndStrings(maskedLine, jsStripState) : '';
 
     for (const rule of BLOCKING_RULES) {
       if (rule.scope === 'cli' && !isCli) continue;
       if (rule.scope === 'release_notes' && !isReleaseNotes) continue;
-      if (rule.scope === 'js_code' && !isJsFile) continue;
+      if (rule.scope === 'js_code') continue;
       if (rule.scope === 'visible') {
         if (lineIsComment) continue;
         if (isJsLike) {
@@ -410,8 +643,7 @@ function scanTextContent(relPath, content, whitelist) {
         if (!isDocOrScript) continue;
       }
 
-      const targetText =
-        rule.scope === 'js_code' ? jsCodeNoStrings : rule.scope === 'cli' ? codeOnly : maskedLine;
+      const targetText = rule.scope === 'cli' ? codeOnly : maskedLine;
       rule.regex.lastIndex = 0;
       const m = targetText.match(rule.regex);
       if (m && m.length) {
@@ -431,6 +663,23 @@ function scanTextContent(relPath, content, whitelist) {
         rule.regex.lastIndex = 0;
         const m = maskedLine.match(rule.regex);
         if (m && m.length) advisory[rule.id] += m.length;
+      }
+    }
+  }
+
+  if (isJsFile) {
+    const legacyRule = BLOCKING_RULES.find((r) => r.id === 'legacy-hasownproperty-call');
+    if (legacyRule) {
+      for (const hit of findLegacyHasOwnPropertyCalls(content)) {
+        const previewLine = String(lines[hit.line - 1] || '').trim();
+        blocking.push({
+          file: normRel,
+          line: hit.line,
+          rule: legacyRule.id,
+          label: legacyRule.label,
+          match: hit.match,
+          preview: previewLine.slice(0, 140)
+        });
       }
     }
   }
