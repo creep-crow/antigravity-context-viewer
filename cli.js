@@ -40,7 +40,6 @@ const {
 const {
   install,
   findAsarPath,
-  tryHotInject,
   tryHotInjectDetailed,
   probeLiveHostRuntimeInfo,
   shutdownLiveHostGracefully,
@@ -59,14 +58,9 @@ const { renameFileWithTransientRetrySync, unlinkTempWithDeferredRetry } = requir
 );
 const { PROJECT_VERSION } = require(resolveLibModule('modules-config'));
 const { redactProxyUrl } = require(resolveLibModule('meter-proxy'));
-const {
-  analyzeBinary,
-  analyzeBinaryAsync,
-  applyUnlock,
-  restoreUnlock,
-  detectCliBinary,
-  AUTHOR_INFO
-} = require(resolveLibModule('meter-context-unlock'));
+const { analyzeBinaryAsync, applyUnlock, restoreUnlock, detectCliBinary, AUTHOR_INFO } = require(
+  resolveLibModule('meter-context-unlock')
+);
 const {
   isAllowedPluginIframeUrl,
   buildEmptyRuntimeI18nProbe,
@@ -7475,9 +7469,7 @@ async function main() {
     if (!res.ok) throw new Error(res.error);
     console.log('已卸载移除 Auto 智能审批护栏。');
   } else if (cmd === 'modules') {
-    const { loadModulesConfig, detectAndMigrateLegacyConfigs } = require(
-      resolveLibModule('modules-config')
-    );
+    const { loadModulesConfig } = require(resolveLibModule('modules-config'));
     const cfg = loadModulesConfig(resolvedStateDir ? { stateDir: resolvedStateDir } : {});
     let asarPath = null;
     try {
