@@ -1,20 +1,20 @@
-# v1.1.90
+# v1.1.91
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.90_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.90_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.90_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.90.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.91_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.91_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.91_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.91.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **侧边栏批量管理重挂防穿透、关闭态焦点隔离、轻量模式卸载与右栏跨极性对比度修复**. 统一批量管理模式下会话行离树与重挂清理逻辑并为 `>1,500` 行补充文档捕获兜底, 消除 DOM 复用后的点击穿透; 为关闭态批量操作条启用原生 `inert` 子树隔离、智能回焦及 `data-ag-lite-mode="true"` `14px` 毛玻璃卸载; 修复浅色宿主搭配深色自定义面板下右栏快捷切换胶囊的低对比度问题 (悬停对比度提升至 `10.84:1`).
-- **外部模型代理停机防复活、Claude `message_stop` 即时收敛与同账号配额单调护栏**. 为本地 CloudCode 代理引入独立停止周期代次, 防止 `stop()` 后在途异步巡检重新拉起监听或重绑 Language Server; 修复 Claude 流式协议收到 `message_stop` 后仍等待上游连接关闭的问题, 立即输出终帧与完整用量并安全释放未完结流; 新增同账号宿主配额样本时间戳单调校验, 防止跨重置期的慢响应旧快照回退新余量与最快重置排序.
-- **历史增量短读循环补读、Sidecar 响应断流终结与 SQLite 先热后冷分批归档**. 为历史 JSONL 增量探测与读取补齐精确循环补读、纯源输入签名与会话库 `-wal` 感知待补全签名; 加固本地回环 HTTP 响应中途断流的幂等终结与总期限管控, 隔离 Worker 单任务超时不连带终止同进程正常任务并禁止写命令盲重放; 将 SQLite 冷归档升级为 256 行游标分批、先热库 `BEGIN IMMEDIATE` 后冷库提交的持锁顺序以保护并发热更新记录, 并继续优化.
+- **独立 Portal 滚轮、会话导出与右键确认框回焦闭环、轻量模式遮罩卸载及跨极性对比度提升**. 修复从侧边栏会话菜单进入导出对话框后关闭时焦点丢失至 `BODY` 的问题, 精准回焦原触发按钮; 为语言/币种 3D 滚轮独立 Portal、会话导出弹层、右键确认框及按钮加载态伪元素补齐 `data-ag-lite-mode="true"` 毛玻璃与循环旋转合成层卸载; 提升跨极性自定义面板下滚轮标签、导出推荐徽章/字号与危险确认按钮对比度至 WCAG AA (`>= 4.5:1`).
+- **原生插件跨卷迁移防丢、必需模块完整性预检与 Star 查询共享总时限**. 重构旧插件目录跨卷迁移为同卷暂存改名 + 逐文件 SHA-256 摘要校验发布, 防止遇到文件锁时误删原件与唯一完整备份并诚实汇报回滚状态; 在安装与应用内热更新写入前强制预检全部 82 项静态导入必需模块并在写标前二次复核摘要; 将单次 GitHub Star 查询的系统代理预热、隧道握手、跳转、401 降级与旧地址回退统一收敛至共享唯一总截止时间.
+- **社区休息室跨极性可读性、304 静默刷新反向选区/双轴滚动保护及弹幕/测速轻量卸载**. 修复跨极性自定义面板下社区全页与浮窗主操作按钮 (`New Topic` / `Send Reply` 对比度提升至 `15.0:1+`)、未读计数胶囊及配额看板进度胶囊的低对比度问题; 对无变更 `304` 静默轮询改为局部状态同步, 在编辑态原地复用输入节点并完整保留 `backward` 反向选区方向与 `scrollTop`/`scrollLeft` 双轴滚动; 为社区弹幕轨道与测速竞技场隐藏等待圆点补齐轻量模式合成层卸载, 并继续优化.
 
 ### 致谢
 
@@ -22,27 +22,39 @@
 
 </details>
 
-<details id="v1190-en">
+<details id="v1191-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.90_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.90_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.90_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.90.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.91_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.91_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.91_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.91.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Batch Row Re-Attachment Guard, Closed-Dock `inert` Isolation, Lite Blur Unload & Cross-Polarity Contrast**. Unified sidebar batch-row detach/re-attach lifecycle with `1,500+` row capture fallback to stop host click bleed, added native `inert` focus isolation and `14px` `data-ag-lite-mode` blur unloading on the batch action dock, and aligned Aux Quick-Switch selectors with `data-panel-tone` (`10.84:1` WCAG hover contrast on light host + dark custom panel).
-- **Proxy Stop-Epoch Guard, Immediate Claude `message_stop` Finalization & Monotonic Host Quota Timestamps**. Added a dedicated proxy `lifecycleEpoch` so in-flight rebind probes never revive a stopped listener or re-assert `SetCloudCodeURL`; finalized Claude SSE streams immediately on `message_stop` without waiting for upstream HTTP EOF; enforced same-account sample timestamp monotonicity so delayed pre-reset quota responses cannot roll back post-reset `99%` pools or `fastest_reset` ordering.
-- **Exact Incremental Transcript Reads, Loopback Abort Settlement & Hot-First SQLite Cold Archiving**. Looped partial `FileHandle` delta reads to completion with `v2wal` pending-DB signatures, settled truncated loopback HTTP streams cleanly while isolating per-task Worker timeouts without blind write replays, and upgraded SQLite cold archiving to 256-row hot-first `BEGIN IMMEDIATE` batches so concurrent hot upserts are never deleted by stale key sets, with continued optimizations.
+- **Portal Wheel, Export Modal & Context-Menu Focus Return, Lite Blur Unload & Cross-Polarity Contrast**. Restored deep keyboard focus back to the originating session kebab trigger when closing Export opened from a context menu; unloaded `backdrop-filter` blurs, wheel item filters, and `::before` `agFbSpin` compositor layers across standalone ShadowRoot portals and feedback buttons under Lite Low-Memory Mode; raised cross-polarity WCAG contrast (`>= 4.5:1`) across wheel chips, export badges/font-size readouts, and danger confirmation buttons.
+- **Cross-Volume Plugin Migration Safety, Required-Module Preflight & Shared Star Deadline**. Hardened cross-volume legacy plugin folder migration with same-volume staging renames, SHA-256 tree manifest verification, and honest `rollbackComplete` diagnostics so locked files never destroy both source and backup; enforced preflight and post-commit digest verification across all 82 `REQUIRED_NATIVE_PLUGIN_FILES` during installs and in-app updates; unified GitHub Star proxy warmup, tunnel handshake, redirects, 401 fallback, and legacy-repo retries under a single non-resetting deadline.
+- **Community Lounge Cross-Polarity Contrast, 304 Selection-Direction/Scroll Preservation & Marquee/Speed Lite Unload**. Fixed cross-polarity custom-panel contrast across Community Lounge primary actions (`New Topic` / `Send Reply`, raised to `15.0:1+`), floating unread pills, and Quota Board `.pace-pill` badges; kept active composer DOM nodes, `backward` selection direction, and dual-axis scroll offsets intact across `304` silent polls and incremental replies; unloaded marquee and hidden Speed Arena waiting-dot animations under Lite Mode, with continued optimizations.
 
 ### Credits
 
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.91 - 2026-12-26
+
+### 简体中文
+- 修复从会话菜单打开导出对话框后关闭回焦原触发按钮的焦点链, 为独立 Portal 语言/币种滚轮、会话导出弹层、右键确认框及按钮加载态伪元素补齐轻量模式模糊与动画层卸载, 并提升跨极性自定义面板下多处徽章与危险按钮对比度至 `>= 4.5:1`.
+- 重构原生插件跨卷迁移为同卷暂存改名 + SHA-256 目录树摘要校验发布以防遇文件锁时误删原件与备份, 强制预检与写标复核全部 82 项静态导入必需模块, 并将单次 GitHub Star 查询全阶段收敛至共享唯一总截止时间.
+- 修复跨极性自定义面板下社区休息室主操作按钮 (`15.0:1+`)、未读胶囊及配额看板进度胶囊可读性, 保护编辑态输入框在 `304` 静默轮询与同帖增量刷新下的同一节点、`backward` 反向选区方向与双轴滚动, 并卸载轻量模式下社区弹幕与测速隐藏等待动画层, 并继续优化.
+
+### English
+- Restored deep focus return to session kebab triggers after closing menu-launched Export modals, unloaded Lite Mode backdrop blurs and `::before` spinner layers across standalone ShadowRoot wheel portals, modals, and feedback buttons, and raised cross-polarity contrast (`>= 4.5:1`) on wheel chips, export badges, and danger confirmations.
+- Hardened cross-volume legacy plugin migration with same-volume staging and SHA-256 manifest verification so locked files never destroy source and backup, enforced 82-file required-module preflight/commit verification, and unified GitHub Star queries under a shared non-resetting deadline.
+- Raised cross-polarity Community Lounge primary action (`15.0:1+`), unread pill, and Quota Board `.pace-pill` contrast, preserved active composer DOM identity, `backward` selection direction, and dual-axis scroll across `304` silent polls, and unloaded marquee and hidden Speed Arena waiting-dot compositor layers in Lite Mode, with continued optimizations.
 
 ## v1.1.90 - 2026-12-26
 

@@ -552,7 +552,11 @@ const TEST_FILES = [
   'tests/meter-w54-proxy-claude-eof-and-quota-monotonic.test.js',
   'tests/meter-w54-history-input-consistency.test.js',
   'tests/meter-w54-history-request-lifetime.test.js',
-  'tests/meter-w54-ledger-archive-concurrency.test.js'
+  'tests/meter-w54-ledger-archive-concurrency.test.js',
+  'tests/meter-w55-portals-modals-lite-polarity.test.js',
+  'tests/meter-w55-native-plugin-transaction.test.js',
+  'tests/meter-w55-star-request-deadline.test.js',
+  'tests/meter-w55-community-quota-speed-polish.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);

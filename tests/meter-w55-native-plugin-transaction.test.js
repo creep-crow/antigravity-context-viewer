@@ -525,12 +525,23 @@ test('W55-T1: 同卷成功、同卷锁定、跨卷成功、跨卷遇锁 10 轮�
     assert.equal(cfg.plugins['context-viewer'].enabled, false);
   }
 
-  const canUseRealDriveD = process.platform === 'win32' && fs.existsSync('D:\\');
+  const tmpDriveRoot = path.parse(path.resolve(tmpRoot)).root.toUpperCase();
+  const altVolumeCandidates = process.platform === 'win32'
+    ? [
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Temp') : '',
+        process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'AppData', 'Local', 'Temp') : '',
+        fs.existsSync('D:\\ACV-TestTemp') ? 'D:\\ACV-TestTemp' : '',
+        fs.existsSync('D:\\') ? 'D:\\' : ''
+      ].filter(Boolean)
+    : [];
   let realDriveDRoot = null;
-  if (canUseRealDriveD) {
+  for (const cand of altVolumeCandidates) {
     try {
-      realDriveDRoot = fs.mkdtempSync(path.join('D:\\', 'acv-w55-xvol-state-'));
+      const candRoot = path.parse(path.resolve(cand)).root.toUpperCase();
+      if (!candRoot || candRoot === tmpDriveRoot || !fs.existsSync(cand)) continue;
+      realDriveDRoot = fs.mkdtempSync(path.join(cand, 'acv-w55-xvol-state-'));
       t.after(() => fs.rmSync(realDriveDRoot, { recursive: true, force: true }));
+      break;
     } catch {
       realDriveDRoot = null;
     }
