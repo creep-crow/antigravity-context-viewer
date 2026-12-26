@@ -132,6 +132,25 @@
     'reqTable.exportOk': { 'zh-CN': '已导出 {n} 条请求（{format}）', 'zh-TW': '已匯出 {n} 筆請求（{format}）', en: 'Exported {n} requests ({format})' },
     'reqTable.exportEmpty': { 'zh-CN': '当前筛选条件下没有可导出的记录', 'zh-TW': '目前篩選條件下沒有可匯出的記錄', en: 'No records match the active filter' },
     'reqTable.exportFail': { 'zh-CN': '导出失败：{err}', 'zh-TW': '匯出失敗：{err}', en: 'Export failed: {err}' },
+    'reqTable.annFilterAria': { 'zh-CN': '标注筛选', 'zh-TW': '標註篩選', en: 'Annotation filter' },
+    'reqTable.annFilterAll': { 'zh-CN': '全部标注', 'zh-TW': '全部標註', en: 'All reviews' },
+    'reqTable.annFilterAnnotated': { 'zh-CN': '已标注', 'zh-TW': '已標註', en: 'Annotated' },
+    'reqTable.annFilterPositive': { 'zh-CN': '好评', 'zh-TW': '好評', en: 'Positive' },
+    'reqTable.annFilterNegative': { 'zh-CN': '差评', 'zh-TW': '差評', en: 'Negative' },
+    'reqTable.secAnnotation': { 'zh-CN': '质量评估与标注', 'zh-TW': '品質評估與標註', en: 'Quality review & annotations' },
+    'reqTable.annThumbsUp': { 'zh-CN': '好评', 'zh-TW': '好評', en: 'Thumbs up' },
+    'reqTable.annThumbsDown': { 'zh-CN': '差评', 'zh-TW': '差評', en: 'Thumbs down' },
+    'reqTable.annRating': { 'zh-CN': '评分', 'zh-TW': '評分', en: 'Rating' },
+    'reqTable.annLabels': { 'zh-CN': '标签', 'zh-TW': '標籤', en: 'Labels' },
+    'reqTable.annAddLabelPlaceholder': { 'zh-CN': '自定义标签…', 'zh-TW': '自訂標籤…', en: 'Custom label…' },
+    'reqTable.annAddLabel': { 'zh-CN': '添加', 'zh-TW': '新增', en: 'Add' },
+    'reqTable.annNotePlaceholder': { 'zh-CN': '添加评审备注（最多 4000 字）…', 'zh-TW': '新增評審備註（最多 4000 字）…', en: 'Add review note (up to 4000 chars)…' },
+    'reqTable.annSave': { 'zh-CN': '保存标注', 'zh-TW': '儲存標註', en: 'Save' },
+    'reqTable.annDelete': { 'zh-CN': '清除标注', 'zh-TW': '清除標註', en: 'Clear' },
+    'reqTable.annSaved': { 'zh-CN': '标注已保存', 'zh-TW': '標註已儲存', en: 'Annotation saved' },
+    'reqTable.annDeleted': { 'zh-CN': '标注已清除', 'zh-TW': '標註已清除', en: 'Annotation cleared' },
+    'reqTable.annSaveFail': { 'zh-CN': '保存标注失败：{err}', 'zh-TW': '儲存標註失敗：{err}', en: 'Failed to save annotation: {err}' },
+    'reqTable.annBadgeNote': { 'zh-CN': '含备注', 'zh-TW': '含備註', en: 'Has note' },
     'turnHover.reqId': { 'zh-CN': '请求 ID', 'zh-TW': '請求 ID', en: 'Request ID' },
     'turnHover.cacheRead': { 'zh-CN': '缓存读取', 'zh-TW': '快取讀取', en: 'Cache read' },
     'common.unknownError': { 'zh-CN': '未知错误', 'zh-TW': '未知錯誤', en: 'Unknown error' },
@@ -1172,7 +1191,199 @@
       font-variant-numeric: tabular-nums;
       padding: 0 2px;
     }
+    .rt-ann-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 1.4;
+      font-weight: 500;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-tag-bg);
+      color: var(--rt-tag-fg);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rt-ann-badge.is-pos {
+      color: var(--rt-green);
+      border-color: color-mix(in srgb, var(--rt-green) 35%, transparent);
+      background: color-mix(in srgb, var(--rt-green) 12%, transparent);
+    }
+    .rt-ann-badge.is-neg {
+      color: var(--rt-red);
+      border-color: color-mix(in srgb, var(--rt-red) 35%, transparent);
+      background: color-mix(in srgb, var(--rt-red) 12%, transparent);
+    }
+    .rt-ann-panel {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rt-ann-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rt-ann-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .rt-ann-lbl {
+      font-size: 11px;
+      color: var(--rt-sub);
+      min-width: 44px;
+    }
+    .rt-ann-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-btn-bg);
+      color: var(--rt-fg);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .rt-ann-btn:hover {
+      background: var(--rt-btn-hover);
+    }
+    .rt-ann-btn.is-active {
+      border-color: var(--rt-accent);
+      background: color-mix(in srgb, var(--rt-accent) 18%, transparent);
+      color: var(--rt-fg);
+      font-weight: 500;
+    }
+    .rt-ann-btn.is-pos.is-active {
+      border-color: var(--rt-green);
+      background: color-mix(in srgb, var(--rt-green) 16%, transparent);
+      color: var(--rt-green);
+    }
+    .rt-ann-btn.is-neg.is-active {
+      border-color: var(--rt-red);
+      background: color-mix(in srgb, var(--rt-red) 16%, transparent);
+      color: var(--rt-red);
+    }
+    .rt-ann-chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-tag-bg);
+      color: var(--rt-muted);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+    .rt-ann-chip:hover {
+      background: var(--rt-btn-hover);
+      color: var(--rt-fg);
+    }
+    .rt-ann-chip.is-active {
+      border-color: var(--rt-accent);
+      background: color-mix(in srgb, var(--rt-accent) 18%, transparent);
+      color: var(--rt-fg);
+      font-weight: 500;
+    }
+    .rt-ann-input {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      color: var(--rt-fg);
+      font-size: 11px;
+      min-width: 120px;
+      max-width: 180px;
+    }
+    .rt-ann-note {
+      width: 100%;
+      min-height: 52px;
+      max-height: 140px;
+      resize: vertical;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .rt-ann-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
   `;
+
+  const DEFAULT_RUBRIC_LABELS = Object.freeze([
+    'hallucination',
+    'wrong_tool',
+    'slow',
+    'incomplete',
+    'helpful',
+    'accurate'
+  ]);
+  const MAX_ANN_NOTE_LEN = 4000;
+
+  function normalizeAnnotationFilter(raw) {
+    const s = String(raw || 'all').trim().toLowerCase();
+    return ['all', 'annotated', 'positive', 'negative'].includes(s) ? s : 'all';
+  }
+
+  function makeAnnStepKey(cascadeId, stepIndex) {
+    const c = String(cascadeId || '').trim().toLowerCase();
+    if (!c || stepIndex === null || stepIndex === undefined || stepIndex === '' || typeof stepIndex === 'boolean') return '';
+    const n = Number(stepIndex);
+    if (!Number.isFinite(n) || n < 0) return '';
+    return `${c}#${Math.floor(n)}`;
+  }
+
+  function classifyAnnSummarySentiment(sum) {
+    if (!sum || typeof sum !== 'object') return '';
+    if (sum.sentiment) return String(sum.sentiment);
+    if (sum.booleanValue === false) return 'negative';
+    if (sum.booleanValue === true) return 'positive';
+    if (typeof sum.numericValue === 'number' && Number.isFinite(sum.numericValue)) {
+      if (sum.numericValue <= 2) return 'negative';
+      if (sum.numericValue >= 4) return 'positive';
+    }
+    const hasAny = sum.count > 0 || (Array.isArray(sum.labels) && sum.labels.length > 0) || Boolean(sum.note);
+    return hasAny ? 'neutral' : '';
+  }
+
+  function buildAnnBadgeText(sum, rtT) {
+    if (!sum || !(sum.count > 0 || sum.booleanValue !== null || sum.numericValue !== null || (sum.labels && sum.labels.length) || sum.note)) {
+      return '';
+    }
+    const parts = [];
+    if (sum.booleanValue === true) parts.push('👍');
+    else if (sum.booleanValue === false) parts.push('👎');
+    if (typeof sum.numericValue === 'number' && Number.isFinite(sum.numericValue)) {
+      const is1to5 = sum.numericValue >= 1 && sum.numericValue <= 5 && Number.isInteger(sum.numericValue);
+      parts.push(is1to5 ? `★${sum.numericValue}/5` : `★${sum.numericValue}`);
+    }
+    if (Array.isArray(sum.labels) && sum.labels.length > 0) {
+      parts.push(sum.labels[0] + (sum.labels.length > 1 ? ` +${sum.labels.length - 1}` : ''));
+    }
+    if (sum.note && parts.length === 0) {
+      parts.push(rtT('reqTable.annBadgeNote'));
+    } else if (sum.note) {
+      parts.push('✎');
+    }
+    return parts.join(' ');
+  }
 
   function createRequestsTable(container, options = {}) {
     if (!container) return null;
@@ -1186,6 +1397,7 @@
 
     const state = {
       statusFilter: options.initialStatusFilter || 'all',
+      annotationFilter: normalizeAnnotationFilter(options.initialAnnotationFilter),
       sortBy: options.initialSortBy || 'time_desc',
       sourceFilter: normalizeSourceFilter(options.source),
       accountScope: options.accountScope || 'all',
@@ -1204,6 +1416,108 @@
       virtualize: options.virtualize === true,
       disposed: false
     };
+
+    const annotationByCallKey = new Map();
+    const annotationByStepKey = new Map();
+    let annotationVersion = 0;
+    let rubricLabels = DEFAULT_RUBRIC_LABELS.slice();
+
+    function applyAnnotationsPayload(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.byCallKey && typeof payload.byCallKey === 'object') {
+        annotationByCallKey.clear();
+        for (const [k, v] of Object.entries(payload.byCallKey)) {
+          if (k && v) annotationByCallKey.set(String(k), v);
+        }
+      }
+      if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+        annotationByStepKey.clear();
+        for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+          if (k && v) annotationByStepKey.set(String(k).toLowerCase(), v);
+        }
+      }
+      annotationVersion += 1;
+    }
+
+    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary) {
+      const ck = String(callKey || '').trim();
+      const sk = makeAnnStepKey(cascadeId, stepIndex);
+      if (summary && (summary.count > 0 || summary.booleanValue !== null || summary.numericValue !== null || (summary.labels && summary.labels.length) || summary.note)) {
+        if (ck) annotationByCallKey.set(ck, summary);
+        if (sk) annotationByStepKey.set(sk, summary);
+      } else {
+        if (ck) annotationByCallKey.delete(ck);
+        if (sk) annotationByStepKey.delete(sk);
+      }
+      annotationVersion += 1;
+    }
+
+    function getRecordAnnotationSummary(rec) {
+      if (!rec || typeof rec !== 'object') return null;
+      const ck = String(rec.callId || '').trim();
+      const rk = getRecordKey(rec);
+      if (ck && annotationByCallKey.has(ck)) return annotationByCallKey.get(ck);
+      if (rk && annotationByCallKey.has(rk)) return annotationByCallKey.get(rk);
+      const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
+      if (sk && annotationByStepKey.has(sk)) return annotationByStepKey.get(sk);
+      if (typeof options.getAnnotation === 'function') {
+        return options.getAnnotation(rec) || null;
+      }
+      return null;
+    }
+
+    function broadcastAnnotationsUpdated(detail) {
+      try {
+        if (win && typeof win.dispatchEvent === 'function' && typeof win.CustomEvent === 'function') {
+          win.dispatchEvent(new win.CustomEvent('ag:annotations-updated', { detail }));
+        }
+      } catch { }
+    }
+
+    async function loadAnnotationsFromBackend() {
+      if (state.disposed) return;
+      const api = options.annotationsApi;
+      if (!api || typeof api.list !== 'function') return;
+      try {
+        const res = await api.list({ limit: 2000 });
+        if (!state.disposed && res && res.ok) {
+          applyAnnotationsPayload(res);
+          render({ force: true, preserveScroll: true });
+        }
+      } catch { }
+      if (typeof api.listConfigs === 'function') {
+        try {
+          const cfgRes = await api.listConfigs();
+          const uf = Array.isArray(cfgRes?.configs)
+            ? cfgRes.configs.find((c) => c && c.configKey === 'user_feedback')
+            : null;
+          const opts = uf?.spec?.categorical?.options;
+          if (Array.isArray(opts) && opts.length > 0) {
+            rubricLabels = opts.map((x) => String(x)).filter(Boolean);
+          }
+        } catch { }
+      }
+    }
+
+    if (options.initialAnnotations) {
+      applyAnnotationsPayload(options.initialAnnotations);
+    }
+
+    const onExternalAnnotationsUpdated = (ev) => {
+      if (state.disposed) return;
+      const d = ev?.detail;
+      if (d && d.sourceId === hostEl) return;
+      if (d && d.byCallKey) {
+        applyAnnotationsPayload(d);
+        render({ force: true, preserveScroll: true });
+      } else if (d && (d.callKey || d.cascadeId)) {
+        setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null);
+        render({ force: true, preserveScroll: true });
+      } else {
+        void loadAnnotationsFromBackend();
+      }
+    };
+    win?.addEventListener?.('ag:annotations-updated', onExternalAnnotationsUpdated);
 
     let toastTimer = null;
     const copyResetTimers = new Set();
@@ -1308,6 +1622,40 @@
       || null;
     if (attachRtGlider) attachRtGlider(filterSeg, '.rt-seg-btn');
 
+    const annFilterSeg = doc.createElement('div');
+    annFilterSeg.className = 'rt-seg';
+    annFilterSeg.setAttribute('role', 'group');
+    annFilterSeg.setAttribute('data-rt-ann-filter-seg', 'true');
+    annFilterSeg.setAttribute('aria-label', rtT('reqTable.annFilterAria'));
+    const ANN_FILTER_KEYS = [
+      ['all', 'reqTable.annFilterAll'],
+      ['annotated', 'reqTable.annFilterAnnotated'],
+      ['positive', 'reqTable.annFilterPositive'],
+      ['negative', 'reqTable.annFilterNegative']
+    ];
+    const annFilterBtns = {};
+    for (const [afk, i18nKey] of ANN_FILTER_KEYS) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rt-seg-btn';
+      btn.setAttribute('data-rt-ann-filter', afk);
+      btn.setAttribute('aria-pressed', state.annotationFilter === afk ? 'true' : 'false');
+      btn.textContent = rtT(i18nKey);
+      btn.addEventListener('click', () => {
+        const nextAfk = (afk !== 'all' && state.annotationFilter === afk && rtIsSecondClickToggleDismissEnabled())
+          ? 'all'
+          : afk;
+        if (state.annotationFilter === nextAfk) return;
+        state.annotationFilter = nextAfk;
+        state.loadedCount = PAGE_STEP;
+        syncFilterButtons();
+        render({ reuseSortCache: true });
+      });
+      annFilterBtns[afk] = btn;
+      annFilterSeg.appendChild(btn);
+    }
+    if (attachRtGlider) attachRtGlider(annFilterSeg, '.rt-seg-btn');
+
     const sortSlot = doc.createElement('div');
     sortSlot.className = 'rt-sort-slot';
     sortSlot.setAttribute('data-rt-sort-slot', 'true');
@@ -1396,6 +1744,7 @@
     refreshBtn.appendChild(refreshSvg);
 
     actionsEl.appendChild(filterSeg);
+    actionsEl.appendChild(annFilterSeg);
     actionsEl.appendChild(sortSlot);
     actionsEl.appendChild(syncPriceBtn);
     actionsEl.appendChild(exportWrap);
@@ -1461,6 +1810,10 @@
       filterSeg.setAttribute('aria-label', rtT('reqTable.filterAria'));
       for (const [fk, i18nKey] of FILTER_KEYS) {
         if (filterBtns[fk]) filterBtns[fk].textContent = rtT(i18nKey);
+      }
+      annFilterSeg.setAttribute('aria-label', rtT('reqTable.annFilterAria'));
+      for (const [afk, i18nKey] of ANN_FILTER_KEYS) {
+        if (annFilterBtns[afk]) annFilterBtns[afk].textContent = rtT(i18nKey);
       }
       if (!state.pricingSyncBusy) syncPriceBtn.textContent = rtT('reqTable.syncPrice');
       else syncPriceBtn.textContent = rtT('reqTable.syncing');
@@ -1661,10 +2014,19 @@
       });
 
       const statusFiltered = scoped.filter((rec) => {
-        if (stFilter === 'all') return true;
-        const st = resolveRecordStatus(rec, state.lang);
-        if (stFilter === 'success') return !st.isError;
-        if (stFilter === 'error') return st.isError;
+        if (stFilter !== 'all') {
+          const st = resolveRecordStatus(rec, state.lang);
+          if (stFilter === 'success' && st.isError) return false;
+          if (stFilter === 'error' && !st.isError) return false;
+        }
+        const af = state.annotationFilter || 'all';
+        if (af !== 'all') {
+          const ann = getRecordAnnotationSummary(rec);
+          const sent = classifyAnnSummarySentiment(ann);
+          if (af === 'annotated' && !sent) return false;
+          if (af === 'positive' && sent !== 'positive') return false;
+          if (af === 'negative' && sent !== 'negative') return false;
+        }
         return true;
       });
 
@@ -1945,6 +2307,316 @@
 
       td.appendChild(grid);
 
+      const annPanel = doc.createElement('div');
+      annPanel.className = 'rt-ann-panel';
+      annPanel.setAttribute('data-rt-ann-panel', 'true');
+      annPanel.addEventListener('click', (ev) => ev.stopPropagation());
+
+      const currentSummary = getRecordAnnotationSummary(rec);
+      const draft = {
+        booleanValue: typeof currentSummary?.booleanValue === 'boolean' ? currentSummary.booleanValue : null,
+        numericValue: typeof currentSummary?.numericValue === 'number' && Number.isFinite(currentSummary.numericValue)
+          ? currentSummary.numericValue
+          : null,
+        labels: Array.isArray(currentSummary?.labels) ? currentSummary.labels.slice() : [],
+        note: String(currentSummary?.note || '')
+      };
+
+      const annHead = doc.createElement('div');
+      annHead.className = 'rt-ann-head';
+      const annTitle = doc.createElement('div');
+      annTitle.className = 'rt-detail-title';
+      annTitle.textContent = rtT('reqTable.secAnnotation');
+      annHead.appendChild(annTitle);
+      annPanel.appendChild(annHead);
+
+      const scoreRow = doc.createElement('div');
+      scoreRow.className = 'rt-ann-row';
+      const ratingLbl = doc.createElement('span');
+      ratingLbl.className = 'rt-ann-lbl';
+      ratingLbl.textContent = rtT('reqTable.annRating');
+      scoreRow.appendChild(ratingLbl);
+
+      const upBtn = doc.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = `rt-ann-btn is-pos${draft.booleanValue === true ? ' is-active' : ''}`;
+      upBtn.setAttribute('data-rt-ann-bool', 'true');
+      upBtn.textContent = `👍 ${rtT('reqTable.annThumbsUp')}`;
+
+      const downBtn = doc.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = `rt-ann-btn is-neg${draft.booleanValue === false ? ' is-active' : ''}`;
+      downBtn.setAttribute('data-rt-ann-bool', 'false');
+      downBtn.textContent = `👎 ${rtT('reqTable.annThumbsDown')}`;
+
+      scoreRow.appendChild(upBtn);
+      scoreRow.appendChild(downBtn);
+
+      const numBtns = [];
+      for (let n = 1; n <= 5; n++) {
+        const nb = doc.createElement('button');
+        nb.type = 'button';
+        nb.className = `rt-ann-btn${draft.numericValue === n ? ' is-active' : ''}`;
+        nb.setAttribute('data-rt-ann-num', String(n));
+        nb.textContent = String(n);
+        numBtns.push({ n, btn: nb });
+        scoreRow.appendChild(nb);
+      }
+      annPanel.appendChild(scoreRow);
+
+      const labelRow = doc.createElement('div');
+      labelRow.className = 'rt-ann-row';
+      const labelsLbl = doc.createElement('span');
+      labelsLbl.className = 'rt-ann-lbl';
+      labelsLbl.textContent = rtT('reqTable.annLabels');
+      labelRow.appendChild(labelsLbl);
+
+      const allPresetSet = new Set(rubricLabels);
+      for (const lbl of draft.labels) allPresetSet.add(lbl);
+      const chipBtns = new Map();
+      const renderChips = () => {
+        for (const [lbl, cbtn] of chipBtns.entries()) {
+          const active = draft.labels.some((x) => x.toLowerCase() === lbl.toLowerCase());
+          cbtn.classList.toggle('is-active', active);
+          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+      };
+      const addChipEl = (lbl) => {
+        if (chipBtns.has(lbl)) return;
+        const cb = doc.createElement('button');
+        cb.type = 'button';
+        cb.className = 'rt-ann-chip';
+        cb.setAttribute('data-rt-ann-chip', lbl);
+        cb.textContent = lbl;
+        cb.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const idx = draft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
+          if (idx >= 0) draft.labels.splice(idx, 1);
+          else draft.labels.push(lbl);
+          renderChips();
+          void commitAnnotation();
+        });
+        chipBtns.set(lbl, cb);
+        labelRow.insertBefore(cb, customInput);
+      };
+
+      const customInput = doc.createElement('input');
+      customInput.type = 'text';
+      customInput.className = 'rt-ann-input';
+      customInput.maxLength = 64;
+      customInput.setAttribute('data-rt-ann-custom-label', 'true');
+      customInput.placeholder = rtT('reqTable.annAddLabelPlaceholder');
+      const addLblBtn = doc.createElement('button');
+      addLblBtn.type = 'button';
+      addLblBtn.className = 'rt-ann-btn';
+      addLblBtn.setAttribute('data-rt-ann-add-label', 'true');
+      addLblBtn.textContent = rtT('reqTable.annAddLabel');
+
+      labelRow.appendChild(customInput);
+      labelRow.appendChild(addLblBtn);
+      for (const lbl of allPresetSet) addChipEl(lbl);
+      renderChips();
+
+      const handleAddCustomLabel = () => {
+        const val = String(customInput.value || '').trim().slice(0, 64);
+        if (!val) return;
+        if (!draft.labels.some((x) => x.toLowerCase() === val.toLowerCase())) {
+          draft.labels.push(val);
+        }
+        addChipEl(val);
+        customInput.value = '';
+        renderChips();
+        void commitAnnotation();
+      };
+      addLblBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        handleAddCustomLabel();
+      });
+      customInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handleAddCustomLabel();
+        }
+      });
+      annPanel.appendChild(labelRow);
+
+      const noteArea = doc.createElement('textarea');
+      noteArea.className = 'rt-ann-note';
+      noteArea.maxLength = MAX_ANN_NOTE_LEN;
+      noteArea.setAttribute('data-rt-ann-note', 'true');
+      noteArea.placeholder = rtT('reqTable.annNotePlaceholder');
+      noteArea.value = draft.note;
+      noteArea.addEventListener('input', () => {
+        draft.note = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN);
+      });
+      annPanel.appendChild(noteArea);
+
+      const annActions = doc.createElement('div');
+      annActions.className = 'rt-ann-actions';
+      const delBtn = doc.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'rt-ann-btn is-neg';
+      delBtn.setAttribute('data-rt-ann-delete', 'true');
+      delBtn.textContent = rtT('reqTable.annDelete');
+      const saveBtn = doc.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'rt-ann-btn is-active';
+      saveBtn.setAttribute('data-rt-ann-save', 'true');
+      saveBtn.textContent = rtT('reqTable.annSave');
+      annActions.appendChild(delBtn);
+      annActions.appendChild(saveBtn);
+      annPanel.appendChild(annActions);
+
+      const syncScoreButtons = () => {
+        upBtn.classList.toggle('is-active', draft.booleanValue === true);
+        downBtn.classList.toggle('is-active', draft.booleanValue === false);
+        for (const item of numBtns) {
+          item.btn.classList.toggle('is-active', draft.numericValue === item.n);
+        }
+      };
+
+      const targetCallKey = String(rec?.callId || getRecordKey(rec) || '').trim();
+      const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
+      const targetStepIndex = rec?.stepIndex ?? null;
+
+      async function commitAnnotation() {
+        const cleanNote = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN).trim();
+        draft.note = cleanNote;
+        const payload = {
+          action: 'upsert',
+          callKey: targetCallKey,
+          cascadeId: targetCascadeId,
+          stepIndex: targetStepIndex,
+          configKey: 'user_feedback',
+          scoreName: 'user_feedback',
+          booleanValue: draft.booleanValue,
+          numericValue: draft.numericValue,
+          labels: draft.labels.slice(),
+          note: cleanNote,
+          source: 'ui'
+        };
+        try {
+          let res = null;
+          if (typeof options.onSaveAnnotation === 'function') {
+            res = await options.onSaveAnnotation(payload);
+          } else if (typeof options.annotationsApi?.upsert === 'function') {
+            res = await options.annotationsApi.upsert(payload);
+          } else {
+            const localSummary = {
+              count: 1,
+              booleanValue: draft.booleanValue,
+              numericValue: draft.numericValue,
+              labels: draft.labels.slice(),
+              note: cleanNote,
+              updatedAtMs: Date.now()
+            };
+            localSummary.sentiment = classifyAnnSummarySentiment(localSummary);
+            res = { ok: true, summary: localSummary };
+          }
+          if (state.disposed) return;
+          if (res && res.ok !== false) {
+            const summary = res.summary || {
+              count: 1,
+              booleanValue: draft.booleanValue,
+              numericValue: draft.numericValue,
+              labels: draft.labels.slice(),
+              note: cleanNote,
+              updatedAtMs: Date.now()
+            };
+            if (!summary.sentiment) summary.sentiment = classifyAnnSummarySentiment(summary);
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, summary);
+            broadcastAnnotationsUpdated({
+              sourceId: hostEl,
+              callKey: targetCallKey,
+              cascadeId: targetCascadeId,
+              stepIndex: targetStepIndex,
+              summary
+            });
+            showToast('ok', rtT('reqTable.annSaved'));
+            render({ force: true, preserveScroll: true });
+          } else {
+            showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
+          }
+        } catch (err) {
+          if (!state.disposed) {
+            showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
+          }
+        }
+      }
+
+      upBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        draft.booleanValue = draft.booleanValue === true ? null : true;
+        syncScoreButtons();
+        void commitAnnotation();
+      });
+      downBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        draft.booleanValue = draft.booleanValue === false ? null : false;
+        syncScoreButtons();
+        void commitAnnotation();
+      });
+      for (const item of numBtns) {
+        item.btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          draft.numericValue = draft.numericValue === item.n ? null : item.n;
+          syncScoreButtons();
+          void commitAnnotation();
+        });
+      }
+      saveBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        void commitAnnotation();
+      });
+      delBtn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const delPayload = {
+          action: 'delete',
+          callKey: targetCallKey,
+          cascadeId: targetCascadeId,
+          stepIndex: targetStepIndex
+        };
+        try {
+          let res = null;
+          if (typeof options.onDeleteAnnotation === 'function') {
+            res = await options.onDeleteAnnotation(delPayload);
+          } else if (typeof options.annotationsApi?.delete === 'function') {
+            res = await options.annotationsApi.delete(delPayload);
+          } else {
+            res = { ok: true, deleted: 1 };
+          }
+          if (state.disposed) return;
+          if (res && res.ok !== false) {
+            draft.booleanValue = null;
+            draft.numericValue = null;
+            draft.labels = [];
+            draft.note = '';
+            noteArea.value = '';
+            syncScoreButtons();
+            renderChips();
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null);
+            broadcastAnnotationsUpdated({
+              sourceId: hostEl,
+              callKey: targetCallKey,
+              cascadeId: targetCascadeId,
+              stepIndex: targetStepIndex,
+              summary: null
+            });
+            showToast('ok', rtT('reqTable.annDeleted'));
+            render({ force: true, preserveScroll: true });
+          } else {
+            showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
+          }
+        } catch (err) {
+          if (!state.disposed) {
+            showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
+          }
+        }
+      });
+
+      td.appendChild(annPanel);
+
       const statusInfo = resolveRecordStatus(rec, state.lang);
       if (rec?.error) {
         const errBox = doc.createElement('div');
@@ -2114,6 +2786,17 @@
         effTag.textContent = typeof formatEffortZh === 'function' ? formatEffortZh(modelInfo.effort) : modelInfo.effort;
         mMain.appendChild(effTag);
       }
+      const annSummary = getRecordAnnotationSummary(rec);
+      const annBadgeText = buildAnnBadgeText(annSummary, rtT);
+      if (annBadgeText) {
+        const annSentiment = classifyAnnSummarySentiment(annSummary);
+        const annBadge = doc.createElement('span');
+        annBadge.className = `rt-ann-badge${annSentiment === 'positive' ? ' is-pos' : (annSentiment === 'negative' ? ' is-neg' : '')}`;
+        annBadge.setAttribute('data-rt-ann-badge', 'true');
+        annBadge.textContent = annBadgeText;
+        if (annSummary?.note) annBadge.title = annSummary.note;
+        mMain.appendChild(annBadge);
+      }
       mStack.appendChild(mMain);
       if (modelInfo.requestedDiffText) {
         const mSub = doc.createElement('div');
@@ -2248,6 +2931,11 @@
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.classList?.toggle?.('is-active', active);
       }
+      for (const [afk, btn] of Object.entries(annFilterBtns)) {
+        const active = state.annotationFilter === afk;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList?.toggle?.('is-active', active);
+      }
     }
 
     function computeRowRenderSignature(rec, costDetail, pricingMeta, todayYmd) {
@@ -2255,6 +2943,10 @@
       const isProv = Boolean(rec?.dateIsProvisional === true || rec?.dateSource === 'provisional');
       const statusInfo = resolveRecordStatus(rec, state.lang);
       const acctInfo = getAccountInfo(rec);
+      const annSum = getRecordAnnotationSummary(rec);
+      const annSig = annSum
+        ? `${annSum.updatedAtMs || 0}:${annSum.booleanValue ?? ''}:${annSum.numericValue ?? ''}:${(annSum.labels || []).join(',')}:${annSum.note ? 1 : 0}`
+        : '';
       return [
         state.lang,
         todayYmd,
@@ -2278,7 +2970,8 @@
         rec?.cacheReadPct ?? '',
         statusInfo.cls,
         rec?.error || '',
-        pricingMeta?.sig || ''
+        pricingMeta?.sig || '',
+        annSig
       ].join('|');
     }
 
@@ -2346,8 +3039,8 @@
       const raw = getRawRecords();
       const pricingMeta = getPricingCatalogMeta();
       const recordsSig = computeRecordsSignature(raw);
-      const filterSortSig = `${recordsSig}\x1f${state.sourceFilter}\x1f${state.accountScope}\x1f${state.statusFilter}\x1f${state.sortBy}\x1f${state.maxRows}\x1f${pricingMeta.sig}\x1f${state.lang}`;
-      const metaSig = `${state.lang}|${state.statusFilter}|${state.sortBy}|${state.sourceFilter}|${state.accountScope}|${state.expandedCallId || ''}|${state.hiddenCols.join(',')}`;
+      const filterSortSig = `${recordsSig}\x1f${state.sourceFilter}\x1f${state.accountScope}\x1f${state.statusFilter}\x1f${state.annotationFilter}\x1f${annotationVersion}\x1f${state.sortBy}\x1f${state.maxRows}\x1f${pricingMeta.sig}\x1f${state.lang}`;
+      const metaSig = `${state.lang}|${state.statusFilter}|${state.annotationFilter}|${annotationVersion}|${state.sortBy}|${state.sourceFilter}|${state.accountScope}|${state.expandedCallId || ''}|${state.hiddenCols.join(',')}`;
       const renderSig = `${filterSortSig}\x1f${state.loadedCount}\x1f${state.expandedCallId || ''}\x1f${state.hiddenCols.join(',')}`;
 
       if (!opts.force && !opts.virtualWindowRefresh && latestRenderSig && renderSig === latestRenderSig) {
@@ -2728,6 +3421,7 @@
           res = await options.onExport({
             format: fmt,
             status: state.statusFilter || 'all',
+            annotationFilter: state.annotationFilter || 'all',
             source: normalizeSourceFilter(state.sourceFilter),
             accountScopeKey: state.accountScope || 'all',
             sortBy: state.sortBy || 'time_desc'
@@ -2928,6 +3622,7 @@
       try { resizeObserver?.disconnect?.(); } catch { }
       try { doc.removeEventListener?.('keydown', onKeyDown, true); } catch { }
       try { doc.removeEventListener?.('pointerdown', onDocumentPointerDown, true); } catch { }
+      try { win?.removeEventListener?.('ag:annotations-updated', onExternalAnnotationsUpdated); } catch { }
       try { scrollWrap.removeEventListener?.('scroll', onTableScroll); } catch { }
       try { sortCtrl?.destroy?.(); } catch { }
       try { rowNodeCache.clear(); } catch { }
@@ -2964,6 +3659,9 @@
     }
     applyStaticLang();
     render({ force: true, preserveScroll: false });
+    if (options.annotationsApi && typeof options.annotationsApi.list === 'function') {
+      void loadAnnotationsFromBackend();
+    }
 
     return {
       host: hostEl,
@@ -3037,6 +3735,20 @@
           render({ preserveScroll: false, reuseSortCache: true });
         }
       },
+      setAnnotationFilter(afk) {
+        const next = normalizeAnnotationFilter(afk);
+        if (state.annotationFilter === next && latestRenderSig) return;
+        state.annotationFilter = next;
+        state.loadedCount = PAGE_STEP;
+        syncFilterButtons();
+        render({ preserveScroll: false, reuseSortCache: true });
+      },
+      setAnnotations(payload) {
+        if (state.disposed) return;
+        applyAnnotationsPayload(payload);
+        render({ force: true, preserveScroll: true });
+      },
+      reloadAnnotations: loadAnnotationsFromBackend,
       setSortBy(sk) {
         const next = sortMod?.normalizeReqSortKey
           ? sortMod.normalizeReqSortKey(sk, EXTENDED_SORT_OPTIONS)

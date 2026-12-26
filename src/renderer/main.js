@@ -27071,11 +27071,13 @@
           mode: 'ledger',
           format: exportOpts?.format === 'json' ? 'json' : 'csv',
           status: exportOpts?.status || 'all',
+          annotationFilter: exportOpts?.annotationFilter || 'all',
           source: exportOpts?.source || 'all',
           accountScopeKey: exportOpts?.accountScopeKey || 'all',
           sortBy: exportOpts?.sortBy || 'time_desc'
         });
-      }
+      },
+      annotationsApi: typeof getSharedRequestAnnotationsApi === 'function' ? getSharedRequestAnnotationsApi() : null
     });
     if (!inst) return null;
     const holder = {
@@ -50999,6 +51001,28 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       return false;
     }
   }
+  async function invokeRequestAnnotationsBridge(payload = {}) {
+    try {
+      const reqBody = payload && typeof payload === 'object' ? payload : {};
+      if (typeof window?.contextMeterAPI?.requestAnnotations === 'function') {
+        return await window.contextMeterAPI.requestAnnotations(reqBody);
+      }
+      if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/request-annotations')) {
+        return await postLiveHttpEndpoint('/request-annotations', reqBody);
+      }
+      return { ok: false, error: 'annotations_api_unavailable' };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  }
+  function getSharedRequestAnnotationsApi() {
+    return {
+      list: (query = {}) => invokeRequestAnnotationsBridge({ action: 'list', ...(query && typeof query === 'object' ? query : {}) }),
+      listConfigs: () => invokeRequestAnnotationsBridge({ action: 'list_configs' }),
+      upsert: (annotation = {}) => invokeRequestAnnotationsBridge({ action: 'upsert', ...(annotation && typeof annotation === 'object' ? annotation : {}) }),
+      delete: (target = {}) => invokeRequestAnnotationsBridge({ action: 'delete', ...(target && typeof target === 'object' ? target : {}) })
+    };
+  }
   async function invokeLedgerExportBridge(payload = {}) {
     try {
       if (typeof window?.contextMeterAPI?.exportLedger === 'function') {
@@ -65874,7 +65898,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onOpenSettings: () => { try { hostSettingsCtrl?.openHostSettingsPage?.({ page: 'settings' }); } catch { } },
       onOpenBudget: () => { try { hostSettingsCtrl?.openHostSettingsPage?.({ page: 'settings', section: 'budget', highlightTarget: true }); } catch { } },
       onOpenContextDetails: () => { try { openDetailedContextView?.({ trigger: 'session-tab' }); } catch { } },
-      onRefresh: () => { try { render(); } catch { } }
+      onRefresh: () => { try { render(); } catch { } },
+      annotationsApi: typeof getSharedRequestAnnotationsApi === 'function' ? getSharedRequestAnnotationsApi() : null
     };
     return { data: mergedData, opts, dataSig };
   }
@@ -82899,6 +82924,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       '/session-storage-reclaim': 'reclaimSessionStorage',
       '/session-search-query': 'querySessionSearch',
       '/session-tags-action': 'sessionTagsAction',
+      '/request-annotations': 'requestAnnotations',
       '/code-snippet-open-editor': 'openCodeSnippetInEditor'
     });
     const invokePluginBackendRoute = async (route, body = {}) => {
