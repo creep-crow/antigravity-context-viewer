@@ -17,6 +17,7 @@ const TEST_FILES = [
   'tests/meter-quota-6h-ledger-and-charts.test.js',
   'tests/meter-renderer.test.js',
   'tests/meter-quota.test.js',
+  'tests/meter-non-live-cache-guard.test.js',
   'tests/meter-settings-locator.test.js',
   'tests/meter-storage-proxy.test.js',
   'tests/meter-issue225-proxy-recovery.test.js',
