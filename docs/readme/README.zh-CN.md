@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.93 (2026-12-27)</b> · 侧边栏「最近会话」多 PR +N 角标聚合、FQDN 白名单前台主动刷新与折叠展开极速通道 (#591)；多原生插件 (如 agy-dart) 共存启动防失绑自愈、右侧栏停留第三方面板时主窗口 0ms 快速挂载及 MCP 入口单飞唤醒与无损交接 (#161)；社区讨论页与自有浮层 hostDomObserver 隔离收口、磁盘帖子缓存去重瘦身 84%、百楼评论 40 楼首屏切片及非活跃弹幕合成层释放 (#590) · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.94 (2026-12-27)</b> · AutoGuard 同安全根词法与真实路径校验、有界线性耗时子 Shell 命令分段解析与切换 Turbo 前的 Hook 激活核验 (#592)；侧边栏账号/最近会话、宿主设置 6 子页与草稿恢复跨极性高对比度、轻量模式语言滚轮与浮层 3D 层卸载及轮询输入焦点、反向选区与 inert 隔离 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">下载发行包</a></b></p>

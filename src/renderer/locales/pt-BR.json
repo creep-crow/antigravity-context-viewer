@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Aprovar automaticamente ações seguras; pergunte sobre operações arriscadas ou fora do espaço de trabalho",
   "autoguard.picker.desc.strict_auto": "Aprovar automaticamente apenas edições na lista de permissões e no espaço de trabalho; pergunte aos outros",
   "autoguard.picker.desc.guard_only": "Interceptar apenas operações arriscadas e fora do espaço de trabalho",
+  "autoguard.picker.desc.disable": "Pausar o Auto Smart Guard e voltar às predefinições de permissão do host",
   "autoguard.card.title": "Guarda de aprovação automática inteligente",
   "ns.autoguard.desc": "Adiciona uma opção Auto ao menu Turbo do compositor através do gancho PreToolUse",
   "autoguard.mode.smart": "Inteligente",

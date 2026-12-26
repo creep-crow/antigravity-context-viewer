@@ -863,7 +863,9 @@ function buildRenderer(options = {}) {
     .replace('__AG_ANTIGRAVITY_COLOR_SVG_DATA_URI__', () => antigravitySvgDataUri);
 
   if (isIdeTarget) {
-    output = slimIdeJsSource(output).replace('/* @INSERT_STYLES_AND_TEMPLATE */', () => domString.trimStart());
+    output = slimIdeJsSource(output)
+      .replace(`const METER_VERSION='${meterVersion}';`, `const METER_VERSION = '${meterVersion}';`)
+      .replace('/* @INSERT_STYLES_AND_TEMPLATE */', () => domString.trimStart());
   }
 
   if (!isIdeTarget && (!output.includes('buildNativeSettingsPageHtml') || !output.includes('createHostSettingsController'))) {

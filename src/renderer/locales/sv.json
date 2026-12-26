@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Godkänn säkra åtgärder automatiskt; fråga vid riskfyllda åtgärder eller åtgärder utanför arbetsytan",
   "autoguard.picker.desc.strict_auto": "Godkänn endast tillåtna listan & arbetsyteredigeringar automatiskt; fråga om övrigt",
   "autoguard.picker.desc.guard_only": "Fånga endast upp riskfyllda åtgärder & åtgärder utanför arbetsytan",
+  "autoguard.picker.desc.disable": "Pausa Smart autovakt och återgå till värdens behörighetsförval",
   "autoguard.card.title": "Smart autogodkännandevakt",
   "ns.autoguard.desc": "Lägger till ett Auto-alternativ i skrivfältets Turbo-meny via PreToolUse-hook",
   "autoguard.mode.smart": "Smart",
