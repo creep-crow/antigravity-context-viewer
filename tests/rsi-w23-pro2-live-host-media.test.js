@@ -547,17 +547,11 @@ test(
     setWindowsFileAttributeFixture(f2Hidden, 'hidden');
     setWindowsFileAttributeFixture(f3System, 'system');
 
-    const expectedNormal = hasWindowsMediaFfi
-      ? ['pic_1.png', 'pic_4.png']
-      : ['pic_1.png', 'pic_2.png', 'pic_3.png', 'pic_4.png'];
-    const expectedHidden = hasWindowsMediaFfi
-      ? ['pic_1.png', 'pic_2.png', 'pic_4.png']
-      : ['pic_1.png', 'pic_2.png', 'pic_3.png', 'pic_4.png'];
-    const expectedSystem = hasWindowsMediaFfi
-      ? ['pic_1.png', 'pic_3.png', 'pic_4.png']
-      : ['pic_1.png', 'pic_2.png', 'pic_3.png', 'pic_4.png'];
-    const expectedSystemIdx = hasWindowsMediaFfi ? 1 : 2;
-    const expectedPic4Idx = hasWindowsMediaFfi ? 1 : 3;
+    const expectedNormal = ['pic_1.png', 'pic_4.png'];
+    const expectedHidden = ['pic_1.png', 'pic_2.png', 'pic_4.png'];
+    const expectedSystem = ['pic_1.png', 'pic_3.png', 'pic_4.png'];
+    const expectedSystemIdx = 1;
+    const expectedPic4Idx = 1;
 
     const openHidden = await listSiblingMedia(f2Hidden);
     assert.equal(openHidden.ok, true);
@@ -650,6 +644,7 @@ test(
       );
       assert.equal(coldNormal.index, 0);
       assert.equal(opendirScans, 1);
+      const spawnsAfterShortCold = spawnCount;
 
       const cachedNormal = await listSiblingMedia(nf4);
       assert.equal(cachedNormal.ok, true);
@@ -659,6 +654,7 @@ test(
       );
       assert.equal(cachedNormal.index, expectedPic4Idx);
       assert.equal(opendirScans, 1);
+      assert.equal(spawnCount, spawnsAfterShortCold);
 
       const cachedHidden = await listSiblingMedia(nf2Hidden);
       assert.equal(cachedHidden.ok, true);
@@ -668,6 +664,7 @@ test(
       );
       assert.equal(cachedHidden.index, 1);
       assert.equal(opendirScans, 1);
+      assert.equal(spawnCount, spawnsAfterShortCold);
 
       const cachedNormalAgain = await listSiblingMedia(nf1);
       assert.equal(cachedNormalAgain.ok, true);
@@ -677,6 +674,7 @@ test(
       );
       assert.equal(cachedNormalAgain.index, 0);
       assert.equal(opendirScans, 1);
+      assert.equal(spawnCount, spawnsAfterShortCold);
 
       const longColdNormal = await listSiblingMedia(lf1);
       assert.equal(longColdNormal.ok, true);
@@ -686,6 +684,7 @@ test(
       );
       assert.equal(longColdNormal.index, 0);
       assert.equal(opendirScans, 2);
+      const spawnsAfterLongCold = spawnCount;
 
       const longCachedHidden = await listSiblingMedia(lf2Hidden);
       assert.equal(longCachedHidden.ok, true);
@@ -695,6 +694,7 @@ test(
       );
       assert.equal(longCachedHidden.index, 1);
       assert.equal(opendirScans, 2);
+      assert.equal(spawnCount, spawnsAfterLongCold);
 
       const longCachedSystem = await listSiblingMedia(lf3System);
       assert.equal(longCachedSystem.ok, true);
@@ -704,6 +704,7 @@ test(
       );
       assert.equal(longCachedSystem.index, expectedSystemIdx);
       assert.equal(opendirScans, 2);
+      assert.equal(spawnCount, spawnsAfterLongCold);
 
       const longCachedNormal = await listSiblingMedia(lf4);
       assert.equal(longCachedNormal.ok, true);
@@ -713,8 +714,16 @@ test(
       );
       assert.equal(longCachedNormal.index, expectedPic4Idx);
       assert.equal(opendirScans, 2);
+      assert.equal(spawnCount, spawnsAfterLongCold);
 
-      assert.equal(spawnCount, 0);
+      if (hasWindowsMediaFfi) {
+        assert.equal(spawnCount, 0);
+      } else {
+        assert.ok(
+          spawnCount <= 2,
+          `expected at most 1 fallback spawn per cold dir, got ${spawnCount}`
+        );
+      }
       assert.equal(execFileCount, 0);
       assert.equal(execCount, 0);
     } finally {

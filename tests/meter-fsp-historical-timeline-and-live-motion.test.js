@@ -1572,5 +1572,67 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   assert.equal(stAfterVisible.motionMode, 'stopped');
   assert.equal(stAfterVisible.motionFrameCount, 0);
 
+  // 6) Hide-before-release across 1px tier boundary with 20px inset (panel 635->636, grid 615->616: S -> M)
+  const getLayoutWidth = () => {
+    const boxes = Object.values(ctrl.getState().boxes || {});
+    return boxes.length ? Math.round(Math.max(...boxes.map((b) => (b.x || 0) + (b.w || 0)))) : 0;
+  };
+  advanceTime(200);
+  simulatedPanelWidth = 635;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(ctrl.getState().tier, 'S', '635px panel (615px grid) should start at tier S');
+  assert.equal(getLayoutWidth(), 615);
+
+  simulatedPanelWidth = 635;
+  ctrl.scheduleLightLayout(635, { source: 'panel', immediate: false });
+  flushFrames(2, 16);
+  simulatedPanelWidth = 636;
+  ctrl.scheduleLightLayout(636, { source: 'panel', immediate: false });
+  flushFrames(2, 16);
+  panelEl.hidden = true;
+  ctrl.setVisible(false);
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.setVisible(true);
+  flushFrames(50, 16);
+  assert.equal(
+    ctrl.getState().tier,
+    'M',
+    'hiding before release after 635->636 drag must reconcile to tier M on resume'
+  );
+  assert.equal(
+    getLayoutWidth(),
+    616,
+    `expected reconciled grid width 616 after 635->636 resume, got ${getLayoutWidth()}`
+  );
+  assert.equal(timingCanvas.width, 436);
+  assert.equal(ctrl.getState().motionMode, 'stopped');
+  assert.equal(ctrl.getState().motionFrameCount, 0);
+
+  // 7) Pure resume reconciliation when 1px tier crossing (615 -> 616) happens while hidden
+  advanceTime(200);
+  simulatedPanelWidth = 500;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  simulatedPanelWidth = 635;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(ctrl.getState().tier, 'S');
+  assert.equal(getLayoutWidth(), 615);
+  panelEl.hidden = true;
+  simulatedPanelWidth = 636;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(
+    ctrl.getState().tier,
+    'M',
+    'resumeVisible must reconcile 1px tier crossing (615->616) from S to M'
+  );
+  assert.equal(getLayoutWidth(), 616);
+  assert.equal(timingCanvas.width, 436);
+
   ctrl.dispose();
 });

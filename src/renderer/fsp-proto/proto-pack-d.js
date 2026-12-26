@@ -16,7 +16,16 @@
       if (!e) return;
       const w = Math.round(e.contentRect.width),
         h = Math.round(e.contentRect.height);
-      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
       if (raf) cancelAnimationFrame(raf);
@@ -3251,7 +3260,7 @@
     if (!st.opts.disableResizeObserver) {
       ro = attachResizeObserver(cardEl, (nw, nh) => {
         if (st.opts.width || st.opts.w) return;
-        if (nw >= 200 && nh >= 40 && (Math.abs(nw - st.w) >= 2 || Math.abs(nh - st.h) >= 2)) {
+        if (nw >= 200 && nh >= 40 && (nw !== st.w || nh !== st.h)) {
           render();
         }
       });

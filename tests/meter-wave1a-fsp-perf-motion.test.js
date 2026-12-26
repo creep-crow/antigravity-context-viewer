@@ -350,6 +350,191 @@ test('1. 静态架构门禁：零同步 ResizeObserver(() => render())、GPU 合
   }
 });
 
+test('1b. 隔离 ResizeObserver 回归：1px 断点切换 (459->460) 不丢失且 0x0 取消待决帧并重置记忆尺寸 (380->280->0x0->280)', () => {
+  const vm = require('node:vm');
+  const PACK_A_SRC = fs.readFileSync(
+    path.join(ROOT, 'src/renderer/fsp-proto/proto-pack-a.js'),
+    'utf8'
+  );
+
+  function runCard01Case(label, scriptSrc) {
+    let curW = 380;
+    let curH = 256;
+    let nextRafId = 1;
+    const rafQueue = new Map();
+    const roList = [];
+
+    function makeMockEl(tag) {
+      let html = '';
+      const cls = new Set();
+      const attrs = new Map();
+      const children = [];
+      const el = {
+        tagName: String(tag || 'div').toUpperCase(),
+        style: {},
+        dataset: {},
+        children,
+        classList: {
+          add: (...xs) => xs.forEach((x) => cls.add(x)),
+          remove: (...xs) => xs.forEach((x) => cls.delete(x)),
+          contains: (x) => cls.has(x),
+          toggle: (x, force) => {
+            if (force === undefined) {
+              if (cls.has(x)) cls.delete(x);
+              else cls.add(x);
+            } else if (force) cls.add(x);
+            else cls.delete(x);
+          }
+        },
+        get clientWidth() {
+          return curW;
+        },
+        get clientHeight() {
+          return curH;
+        },
+        get innerHTML() {
+          return html;
+        },
+        set innerHTML(v) {
+          html = String(v || '');
+        },
+        getBoundingClientRect: () => ({ width: curW, height: curH, top: 0, left: 0 }),
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        removeAttribute: (k) => attrs.delete(k),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        appendChild: (c) => {
+          children.push(c);
+          return c;
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        remove: () => {}
+      };
+      return el;
+    }
+
+    class MockRO {
+      constructor(cb) {
+        this.cb = cb;
+        this.targets = new Set();
+        roList.push(this);
+      }
+      observe(t) {
+        this.targets.add(t);
+      }
+      disconnect() {
+        this.targets.clear();
+      }
+      deliver(w, h) {
+        curW = w;
+        curH = h;
+        const target = Array.from(this.targets)[0];
+        if (!target) return;
+        this.cb([{ target, contentRect: { width: w, height: h } }]);
+      }
+    }
+
+    const flush = () => {
+      const pending = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      for (const [, fn] of pending) fn(16);
+    };
+
+    const sandbox = {
+      console,
+      Math,
+      Date,
+      Number,
+      String,
+      Boolean,
+      Array,
+      Object,
+      Set,
+      Map,
+      WeakMap,
+      RegExp,
+      JSON,
+      Error,
+      ResizeObserver: MockRO,
+      requestAnimationFrame: (fn) => {
+        const id = nextRafId++;
+        rafQueue.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame: (id) => {
+        rafQueue.delete(id);
+      },
+      devicePixelRatio: 1,
+      innerWidth: 1280,
+      innerHeight: 800,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      document: {
+        documentElement: makeMockEl('html'),
+        createElement: (tag) => makeMockEl(tag),
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      }
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    sandbox.self = sandbox;
+
+    vm.runInNewContext(scriptSrc, sandbox);
+    const packA = sandbox.__AGProtoPackA;
+    assert.ok(packA && typeof packA.mountCard01 === 'function', `${label}: mountCard01 must exist`);
+
+    const container = makeMockEl('div');
+    const handle = packA.mountCard01(container, { ledger: {} }, {});
+    const cardEl = container.children[0];
+    const ro = roList[roList.length - 1];
+    assert.ok(cardEl && ro, `${label}: card element and ResizeObserver must be created`);
+
+    const getCols = () => {
+      const m = /data-kpi-cols="(\d+)"/.exec(cardEl.innerHTML);
+      return m ? Number(m[1]) : null;
+    };
+
+    // Case 1: 459x256 -> 460x256 crosses the 460px 2->3 column breakpoint
+    ro.deliver(459, 256);
+    flush();
+    assert.equal(getCols(), 2, `${label}: expected 2 columns at 459x256`);
+
+    ro.deliver(460, 256);
+    flush();
+    assert.equal(getCols(), 3, `${label}: expected 3 columns at 460x256`);
+
+    // Case 2: 380x256 -> 280x256 -> 0x0 before frame -> flush -> restore 280x256 -> flush
+    ro.deliver(380, 256);
+    flush();
+    assert.equal(getCols(), 2, `${label}: expected 2 columns at 380x256`);
+
+    ro.deliver(280, 256);
+    assert.equal(rafQueue.size, 1, `${label}: 280x256 should queue a frame`);
+    ro.deliver(0, 0);
+    assert.equal(rafQueue.size, 0, `${label}: 0x0 must cancel pending queued frame`);
+    flush();
+    assert.equal(getCols(), 2, `${label}: 0x0 flush must not render hidden 6-column layout`);
+
+    ro.deliver(280, 256);
+    assert.equal(rafQueue.size, 1, `${label}: restoring 280x256 after 0x0 must schedule a frame`);
+    flush();
+    assert.equal(getCols(), 1, `${label}: expected 1 column after restoring 280x256`);
+
+    handle.destroy();
+  }
+
+  runCard01Case('standalone proto-pack-a', PACK_A_SRC);
+  runCard01Case('embedded full-session-panel', FSP_SRC);
+});
+
 test('2. 真实 Chromium 实测：ResizeObserver 整数尺寸短路/帧合并、隐藏态休眠唤醒、销毁零句柄泄漏、极端数据零 NaN/Infinity 与悬浮提示视口夹紧', async (t) => {
   const browserPath = findBrowserExecutable();
   if (!browserPath) {

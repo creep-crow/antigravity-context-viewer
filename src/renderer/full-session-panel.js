@@ -16892,12 +16892,14 @@
         || (panelEl && panelEl.clientWidth)
         || 0
       );
+      const nextTierOnResume = measuredW > 0 ? pickPanoramaTier(measuredW, st.curTier) : st.curTier;
+      const tierDrifted = Boolean(measuredW > 0 && st.curTier && nextTierOnResume !== st.curTier);
       const widthDrifted = measuredW > 0 && st.lastLayoutWidth != null && Math.abs(measuredW - st.lastLayoutWidth) > 2;
       const hasDeferredCards = Boolean(
         st.hasPendingDeferredMounts
         || Object.values(st.cardEls).some((elCard) => elCard && elCard.style.display !== 'none' && elCard._fspDeferredPaint)
       );
-      if (widthDrifted || hasDeferredCards) {
+      if (widthDrifted || tierDrifted || hasDeferredCards) {
         st.hasPendingDeferredMounts = false;
         layout(false, false, opts && opts.deferOffscreen ? { deferOffscreen: true } : null);
         didWork = true;
@@ -17097,20 +17099,39 @@
 
   function attachResizeObserver(el, onResize) {
     if (typeof ResizeObserver === 'undefined' || !el) return null;
-    let lastW = 0, lastH = 0, raf = 0;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
     const ro = new ResizeObserver((entries) => {
       const e = entries && entries[0];
       if (!e) return;
-      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
-      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
-      lastW = w; lastH = h;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
       if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
     });
     ro.observe(el);
     return {
       disconnect() {
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
         ro.disconnect();
       }
     };
@@ -27573,20 +27594,39 @@
 
   function attachResizeObserver(el, onResize) {
     if (typeof ResizeObserver === 'undefined' || !el) return null;
-    let lastW = 0, lastH = 0, raf = 0;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
     const ro = new ResizeObserver((entries) => {
       const e = entries && entries[0];
       if (!e) return;
-      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
-      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
-      lastW = w; lastH = h;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
       if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
     });
     ro.observe(el);
     return {
       disconnect() {
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
         ro.disconnect();
       }
     };
@@ -32494,20 +32534,39 @@
 
   function attachResizeObserver(el, onResize) {
     if (typeof ResizeObserver === 'undefined' || !el) return null;
-    let lastW = 0, lastH = 0, raf = 0;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
     const ro = new ResizeObserver((entries) => {
       const e = entries && entries[0];
       if (!e) return;
-      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
-      if (!w || !h || (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1)) return;
-      lastW = w; lastH = h;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
       if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { raf = 0; onResize(w, h); });
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
     });
     ro.observe(el);
     return {
       disconnect() {
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
         ro.disconnect();
       }
     };
@@ -35235,7 +35294,7 @@
     if (!st.opts.disableResizeObserver) {
       ro = attachResizeObserver(cardEl, (nw, nh) => {
         if (st.opts.width || st.opts.w) return;
-        if (nw >= 200 && nh >= 40 && (Math.abs(nw - st.w) >= 2 || Math.abs(nh - st.h) >= 2)) {
+        if (nw >= 200 && nh >= 40 && (nw !== st.w || nh !== st.h)) {
           render();
         }
       });
