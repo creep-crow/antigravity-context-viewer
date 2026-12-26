@@ -9,6 +9,7 @@ const { execFileSync } = require('child_process');
 const {
   getShortPath,
   isManagedStatusLineCommand,
+  isOwnedStatusLineLauncherFile,
   buildCompatibleStatusLineCommand,
   resolveAgyLaunchChain,
   isScriptAdapted,
@@ -449,6 +450,7 @@ test('Issue #144 回归（临时夹具）: macOS 原生 Mach-O agy 二进制字�
 
 test('POSIX statusline launcher: generates executable acm-statusline.sh for spaced and metacharacter paths on darwin/linux', () => {
   const tmpDir = makeTempDir('acm-posix-statusline-');
+  const toPosixExpected = (p) => (process.platform === 'win32' ? p.replace(/\\/g, '/') : p);
   try {
     const spacedAppDir = path.join(tmpDir, "Antigravity Context's $Viewer.app");
     const spacelessStateDir = path.join(tmpDir, 'state-clean');
@@ -473,7 +475,7 @@ test('POSIX statusline launcher: generates executable acm-statusline.sh for spac
         stateDir: spacelessStateDir
       });
       const expectedLauncher = path.join(spacelessStateDir, 'acm-statusline.sh');
-      assert.equal(cmd, expectedLauncher);
+      assert.equal(cmd, toPosixExpected(expectedLauncher));
       assert.equal(cmd.startsWith('node "'), false);
       assert.equal(cmd.includes(' '), false);
       assert.equal(cmd.includes('.cmd'), false);
@@ -481,9 +483,11 @@ test('POSIX statusline launcher: generates executable acm-statusline.sh for spac
 
       const content = fs.readFileSync(expectedLauncher, 'utf8');
       assert.ok(content.startsWith('#!/bin/sh\n'));
+      assert.ok(content.includes('# Antigravity Context Viewer - POSIX Statusline Launcher'));
       assert.equal(content.includes('@echo off'), false);
       assert.ok(content.includes('exec node '));
       assert.ok(content.includes(' statusline "$@"'));
+      assert.equal(isOwnedStatusLineLauncherFile(expectedLauncher), true);
 
       if (process.platform !== 'win32') {
         const mode = fs.statSync(expectedLauncher).mode & 0o777;
@@ -503,6 +507,7 @@ test('POSIX statusline launcher: generates executable acm-statusline.sh for spac
 
 test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c fallback when all candidates have spaces', () => {
   const tmpDir = makeTempDir('acm-posix-fallback-');
+  const toPosixExpected = (p) => (process.platform === 'win32' ? p.replace(/\\/g, '/') : p);
   try {
     const spacedAppDir = path.join(tmpDir, 'My Apps', 'Antigravity Context Viewer.app');
     const spacedStateDir = path.join(
@@ -546,7 +551,10 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       proxyScript: path.join(cleanProxyDir, 'agy'),
       tmpDir: cleanTmpRoot
     });
-    assert.equal(fromSettingsDir, path.join(cleanSettingsDir, 'acm-statusline.sh'));
+    assert.equal(
+      fromSettingsDir,
+      toPosixExpected(path.join(cleanSettingsDir, 'acm-statusline.sh'))
+    );
     assert.ok(fs.existsSync(fromSettingsDir));
 
     // 2. Spaced stateDir + spaced settings dir -> falls back to spaceless proxyScript dir
@@ -557,7 +565,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       proxyScript: path.join(cleanProxyDir, 'agy'),
       tmpDir: cleanTmpRoot
     });
-    assert.equal(fromProxyDir, path.join(cleanProxyDir, 'acm-statusline.sh'));
+    assert.equal(fromProxyDir, toPosixExpected(path.join(cleanProxyDir, 'acm-statusline.sh')));
     assert.ok(fs.existsSync(fromProxyDir));
 
     // 3. Spaced stateDir + spaced settings dir + spaced proxy dir -> falls back to user-scoped tmpDir
@@ -568,7 +576,7 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
       proxyScript: path.join(spacedProxyDir, 'agy'),
       tmpDir: cleanTmpRoot
     });
-    assert.ok(fromTmpDir.startsWith(cleanTmpRoot));
+    assert.ok(fromTmpDir.startsWith(toPosixExpected(cleanTmpRoot)));
     assert.equal(path.basename(fromTmpDir), 'acm-statusline.sh');
     assert.equal(fromTmpDir.includes(' '), false);
     assert.ok(fs.existsSync(fromTmpDir));
@@ -596,8 +604,11 @@ test('POSIX statusline launcher: ordered spaceless directory fallback and sh -c 
   }
 });
 
-test('Windows statusline launcher: preserves win32 acm-statusline.cmd and cmd.exe /c fallback behavior', () => {
+test('Windows statusline launcher: preserves win32 8.3 short-path, acm-statusline.cmd, and cmd.exe /c fallback behavior', () => {
   const tmpDir = makeTempDir('acm-win32-statusline-');
+  const noShortPath = () => {
+    throw new Error('no 8.3 short path');
+  };
   try {
     const cleanStateDir = path.join(tmpDir, 'win-state');
     const spacedStateDir = path.join(tmpDir, 'win state spaced');
@@ -616,24 +627,37 @@ test('Windows statusline launcher: preserves win32 acm-statusline.cmd and cmd.ex
     });
     assert.equal(noSpaces, 'node C:/Tools/acv/cli.js statusline');
 
+    // When an 8.3 short filename is available, prefer direct node <shortPath> statusline without creating a launcher
+    const shortAliasCli = path.join(cleanStateDir, 'CLI~1.JS');
+    fs.writeFileSync(shortAliasCli, '// short alias mock cli\n', 'utf8');
+    const withShortPath = buildCompatibleStatusLineCommand(spacedCli, {
+      platform: 'win32',
+      stateDir: cleanStateDir,
+      _execFileSync: () => `${shortAliasCli}\r\n`
+    });
+    assert.equal(withShortPath, `node ${shortAliasCli.replace(/\\/g, '/')} statusline`);
+    assert.equal(fs.existsSync(path.join(cleanStateDir, 'acm-statusline.cmd')), false);
+
+    // When no 8.3 short filename is available, write acm-statusline.cmd in cleanStateDir
     const cmdLauncher = buildCompatibleStatusLineCommand(spacedCli, {
       platform: 'win32',
-      stateDir: cleanStateDir
+      stateDir: cleanStateDir,
+      _execFileSync: noShortPath
     });
     const expectedCmdPath = path.join(cleanStateDir, 'acm-statusline.cmd');
     assert.equal(cmdLauncher, expectedCmdPath.replace(/\\/g, '/'));
     assert.ok(fs.existsSync(expectedCmdPath));
     const cmdContent = fs.readFileSync(expectedCmdPath, 'utf8');
     assert.ok(cmdContent.startsWith('@echo off\r\n'));
+    assert.ok(cmdContent.includes(':: Antigravity Context Viewer - Windows Statusline Launcher'));
     assert.ok(cmdContent.includes('statusline %*'));
+    assert.equal(isOwnedStatusLineLauncherFile(expectedCmdPath), true);
 
     const cmdFallback = buildCompatibleStatusLineCommand(spacedCli, {
       platform: 'win32',
       stateDir: spacedStateDir,
       proxyScript: path.join(spacedProxyDir, 'agy.cmd'),
-      _execFileSync: () => {
-        throw new Error('no 8.3 short path');
-      }
+      _execFileSync: noShortPath
     });
     assert.ok(cmdFallback.startsWith('cmd.exe /c node "'));
     assert.ok(cmdFallback.endsWith('" statusline'));
@@ -642,7 +666,7 @@ test('Windows statusline launcher: preserves win32 acm-statusline.cmd and cmd.ex
   }
 });
 
-test('Managed statusline detector, POSIX reinstall backup preservation, and restore launcher cleanup', () => {
+test('Managed statusline detector, POSIX reinstall backup preservation, and scoped restore launcher cleanup', () => {
   assert.equal(isManagedStatusLineCommand('node /opt/app/cli.js statusline'), true);
   assert.equal(isManagedStatusLineCommand('/Users/alice/AntigravityContextMeter/bar'), true);
   assert.equal(
@@ -655,6 +679,7 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and rest
   assert.equal(isManagedStatusLineCommand(''), false);
 
   const tmpDir = makeTempDir('acm-posix-reinstall-restore-');
+  const toPosixExpected = (p) => (process.platform === 'win32' ? p.replace(/\\/g, '/') : p);
   try {
     const spacedAppDir = path.join(tmpDir, 'Antigravity Context Viewer.app');
     const spacedStateDir = path.join(
@@ -675,6 +700,7 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and rest
     const proxyScript = path.join(proxyDir, 'agy');
     const settingsPath = path.join(settingsDir, 'settings.json');
     const originalStatusLineFile = path.join(settingsDir, '.original_statusline.json');
+    const managedLauncherMetaFile = path.join(settingsDir, '.managed_statusline_launcher.json');
     const userOriginalStatusLine = {
       command: 'my-custom-posix-statusline',
       stack_with_default: false
@@ -688,6 +714,18 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and rest
       JSON.stringify({ statusLine: userOriginalStatusLine }, null, 2),
       'utf8'
     );
+
+    // Plant unrelated same-named files in another candidate dir and in settingsDir that must survive restore
+    const unrelatedProxyLauncher = path.join(proxyDir, 'acm-statusline.sh');
+    const unrelatedProxyContent = '#!/bin/sh\necho unrelated-proxy-launcher\n';
+    fs.writeFileSync(unrelatedProxyLauncher, unrelatedProxyContent, 'utf8');
+
+    const unrelatedSettingsCmd = path.join(settingsDir, 'acm-statusline.cmd');
+    const unrelatedCmdContent = '@echo off\r\necho unrelated-cmd-launcher\r\n';
+    fs.writeFileSync(unrelatedSettingsCmd, unrelatedCmdContent, 'utf8');
+
+    assert.equal(isOwnedStatusLineLauncherFile(unrelatedProxyLauncher), false);
+    assert.equal(isOwnedStatusLineLauncherFile(unrelatedSettingsCmd), false);
 
     const installOpts = {
       platform: 'darwin',
@@ -703,9 +741,15 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and rest
     assert.equal(firstInstall.statusLineConfigured, true);
 
     const expectedLauncher = path.join(settingsDir, 'acm-statusline.sh');
+    const expectedLauncherPosix = toPosixExpected(expectedLauncher);
     const afterFirst = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    assert.equal(afterFirst.statusLine.command, expectedLauncher);
+    assert.equal(afterFirst.statusLine.command, expectedLauncherPosix);
     assert.ok(fs.existsSync(expectedLauncher));
+    assert.equal(isOwnedStatusLineLauncherFile(expectedLauncher), true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(managedLauncherMetaFile, 'utf8')), {
+      path: expectedLauncherPosix,
+      platform: 'darwin'
+    });
     assert.deepEqual(
       JSON.parse(fs.readFileSync(originalStatusLineFile, 'utf8')),
       userOriginalStatusLine
@@ -730,14 +774,12 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and rest
       'Reinstall must not back up managed acm-statusline.sh as a user custom command'
     );
 
-    // Put back user backup and also plant a stale acm-statusline.cmd to confirm restore cleans both
+    // Put back user backup and restore: only the adapter-owned tracked launcher should be removed
     fs.writeFileSync(
       originalStatusLineFile,
       JSON.stringify(userOriginalStatusLine, null, 2),
       'utf8'
     );
-    const staleCmdLauncher = path.join(settingsDir, 'acm-statusline.cmd');
-    fs.writeFileSync(staleCmdLauncher, '@echo off\r\n', 'utf8');
 
     const restoreRes = restoreCliAdapter({
       platform: 'darwin',
@@ -754,13 +796,44 @@ test('Managed statusline detector, POSIX reinstall backup preservation, and rest
     assert.equal(
       fs.existsSync(expectedLauncher),
       false,
-      'restoreCliAdapter must remove acm-statusline.sh'
+      'restoreCliAdapter must remove tracked adapter-owned acm-statusline.sh'
     );
     assert.equal(
-      fs.existsSync(staleCmdLauncher),
+      fs.existsSync(managedLauncherMetaFile),
       false,
-      'restoreCliAdapter must remove acm-statusline.cmd'
+      'restoreCliAdapter must remove .managed_statusline_launcher.json'
     );
+    assert.equal(
+      fs.existsSync(unrelatedProxyLauncher),
+      true,
+      'Unrelated same-named acm-statusline.sh in another candidate directory must survive restore'
+    );
+    assert.equal(fs.readFileSync(unrelatedProxyLauncher, 'utf8'), unrelatedProxyContent);
+    assert.equal(
+      fs.existsSync(unrelatedSettingsCmd),
+      true,
+      'Unrelated same-named acm-statusline.cmd must survive restore'
+    );
+    assert.equal(fs.readFileSync(unrelatedSettingsCmd, 'utf8'), unrelatedCmdContent);
+
+    // Verify ownership check protects even the tracked path if replaced by an unrelated user script
+    const fourthInstall = installCliAdapter(installOpts);
+    assert.equal(fourthInstall.ok, true);
+    const customUserLauncher = '#!/bin/sh\necho user-replaced-launcher\n';
+    fs.writeFileSync(expectedLauncher, customUserLauncher, 'utf8');
+    const secondRestore = restoreCliAdapter({
+      platform: 'darwin',
+      proxyScript,
+      settingsPath,
+      stateDir: spacedStateDir
+    });
+    assert.equal(secondRestore.ok, true);
+    assert.equal(
+      fs.existsSync(expectedLauncher),
+      true,
+      'restoreCliAdapter must not unlink a launcher file that fails ownership verification'
+    );
+    assert.equal(fs.readFileSync(expectedLauncher, 'utf8'), customUserLauncher);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
