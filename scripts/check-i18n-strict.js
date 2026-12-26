@@ -63,7 +63,8 @@ const REGISTERED_DICT_CONSTANTS = {
     'WORK_STEPS_ZH_DICT'
   ],
   'src/renderer/session-batch-manager.js': ['SESSION_BATCH_I18N'],
-  'src/renderer/command-palette-and-nav.js': ['CMD_PALETTE_I18N']
+  'src/renderer/command-palette-and-nav.js': ['CMD_PALETTE_I18N'],
+  'src/renderer/request-replay-drawer.js': ['REPLAY_DRAWER_I18N']
 };
 
 const THREE_LANG_ALLOWLIST = [

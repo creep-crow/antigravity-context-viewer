@@ -275,6 +275,7 @@ function omTraceBuildExtendedCopy(rawLang) {
     tlCmdSection: __AG_TR__('终端输出与返回码', '終端輸出與返回碼', 'Command Output & Exit Code'),
     tlTopHitsSection: __AG_TR__('命中事件耗时排行', '命中事件耗時排行', 'Slowest Matched Events'),
     tlZoomEventBtn: __AG_TR__('平滑放大到此事件周边', '平滑放大到此事件周邊', 'Smooth Zoom to Event'),
+    tlReplayEventBtn: __AG_TR__('重放请求', '重放請求', 'Replay'),
     tlTracksUnit: __AG_TR__('轨', '軌', 'lanes'),
     tlEventsUnit: __AG_TR__('事件', '事件', 'events'),
     tlStepUnit: __AG_TR__('步', '步', 'steps'),
@@ -5713,6 +5714,21 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         jBtn.textContent = `${copy.jumpInspector} · S${ev.stepIndex}`;
         jBtn.addEventListener('click', () => st.opts.onJumpStep({ stepIndex: ev.stepIndex, turnIndex: ev.turn }));
         actWrap.appendChild(jBtn);
+      }
+      if (typeof st.opts.onReplayEvent === 'function') {
+        const rBtn = doc.createElement('button');
+        rBtn.type = 'button';
+        rBtn.className = 'om-trace-pill';
+        rBtn.setAttribute('data-om-trace-replay', String(ev.stepIndex ?? ev.id ?? '1'));
+        rBtn.textContent = copy.tlReplayEventBtn;
+        rBtn.addEventListener('click', () => st.opts.onReplayEvent({
+          event: ev,
+          cascadeId: String(st.data?.route || st.data?.cascadeId || '').trim(),
+          stepIndex: ev.stepIndex ?? null,
+          turnIndex: ev.turn ?? null,
+          timeline: st.data?.timeline || st.data?.tl || null
+        }));
+        actWrap.appendChild(rBtn);
       }
       frag.appendChild(actWrap);
       drawerBody.replaceChildren(frag);
