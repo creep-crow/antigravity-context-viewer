@@ -1303,3 +1303,198 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
   assert.equal(clampedRes.ok, true);
   assert.equal(clampedRes.sessions.length, serialCold.sessions.length);
 });
+
+test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟任务，拒绝后不再触发回调或缓存变更', async (t) => {
+  const tmpRoot = await createIsolatedTempRoot(t, 'acv-storage-pool-drain-test-');
+  const appDataDir = path.join(tmpRoot, 'appdata');
+  const stateDir = path.join(tmpRoot, 'state');
+  const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+  const oldMtime = nowMs - 7 * 24 * 60 * 60 * 1000;
+
+  const failCid = 'conv-a-fail';
+  const delayedCid = 'conv-b-delayed';
+  const queuedCid = 'conv-c-queued';
+
+  for (const cid of [failCid, delayedCid, queuedCid]) {
+    await writeAgedFile(path.join(appDataDir, 'conversations', `${cid}.pb`), 2048, oldMtime);
+    await writeAgedFile(
+      path.join(appDataDir, 'brain', cid, 'notes.md'),
+      `# Notes for ${cid}\n`,
+      oldMtime
+    );
+  }
+
+  let releaseDelayedSibling;
+  const delayedSiblingGate = new Promise((resolve) => {
+    releaseDelayedSibling = resolve;
+  });
+  let delayedSiblingEnteredResolve;
+  const delayedSiblingEntered = new Promise((resolve) => {
+    delayedSiblingEnteredResolve = resolve;
+  });
+  let failTriggeredResolve;
+  const failTriggered = new Promise((resolve) => {
+    failTriggeredResolve = resolve;
+  });
+
+  let releaseInnerSibling;
+  const innerSiblingGate = new Promise((resolve) => {
+    releaseInnerSibling = resolve;
+  });
+  let innerSiblingEnteredResolve;
+  const innerSiblingEntered = new Promise((resolve) => {
+    innerSiblingEnteredResolve = resolve;
+  });
+
+  let rejectedObserved = false;
+  let delayedSiblingHeldOnce = false;
+  let innerSiblingHeldOnce = false;
+  let delayedSiblingLstatFinishedBeforeReject = false;
+  let innerSiblingLstatFinishedBeforeReject = false;
+  let queuedSessionTouched = false;
+  const callbacksAfterReject = [];
+
+  const recordIfAfterReject = (op, targetPath) => {
+    if (rejectedObserved) {
+      callbacksAfterReject.push(`${op}:${targetPath}`);
+    }
+  };
+
+  const faultFs = {
+    ...fs,
+    promises: {
+      ...fsp,
+      lstat: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('lstat:start', p);
+        if (p.includes(queuedCid)) {
+          queuedSessionTouched = true;
+        }
+        if (p.endsWith(`${failCid}.pb`)) {
+          // Ensure both the outer delayed sibling and inner sibling probe are in-flight before rejecting.
+          await Promise.all([delayedSiblingEntered, innerSiblingEntered]);
+          const err = Object.assign(new Error('Injected EIO on failCid.pb'), { code: 'EIO' });
+          failTriggeredResolve();
+          throw err;
+        }
+        if (!innerSiblingHeldOnce && p.endsWith(path.join('brain', failCid))) {
+          innerSiblingHeldOnce = true;
+          innerSiblingEnteredResolve();
+          await innerSiblingGate;
+          if (!rejectedObserved) {
+            innerSiblingLstatFinishedBeforeReject = true;
+          }
+          const stat = await fsp.lstat(targetPath, ...rest);
+          recordIfAfterReject('lstat:end', p);
+          return stat;
+        }
+        if (!delayedSiblingHeldOnce && p.endsWith(`${delayedCid}.pb`)) {
+          delayedSiblingHeldOnce = true;
+          delayedSiblingEnteredResolve();
+          await delayedSiblingGate;
+          if (!rejectedObserved) {
+            delayedSiblingLstatFinishedBeforeReject = true;
+          }
+          const stat = await fsp.lstat(targetPath, ...rest);
+          recordIfAfterReject('lstat:end', p);
+          return stat;
+        }
+        const stat = await fsp.lstat(targetPath, ...rest);
+        recordIfAfterReject('lstat:end', p);
+        return stat;
+      },
+      readdir: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('readdir:start', p);
+        if (p.includes(queuedCid)) {
+          queuedSessionTouched = true;
+        }
+        const res = await fsp.readdir(targetPath, ...rest);
+        recordIfAfterReject('readdir:end', p);
+        return res;
+      },
+      readFile: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('readFile:start', p);
+        const res = await fsp.readFile(targetPath, ...rest);
+        recordIfAfterReject('readFile:end', p);
+        return res;
+      },
+      open: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('open:start', p);
+        const res = await fsp.open(targetPath, ...rest);
+        recordIfAfterReject('open:end', p);
+        return res;
+      }
+    }
+  };
+
+  const scanner = storageStats.createSessionStorageScanner({
+    appDataDir,
+    stateDir,
+    persistThrottleMs: 0,
+    fs: faultFs
+  });
+
+  let settledState = null;
+  let caughtErr = null;
+  const scanPromise = scanner
+    .scanAllSessionsStorage({
+      nowMs,
+      minAgeDays: 3,
+      conversationIds: [failCid, delayedCid, queuedCid],
+      scanConcurrency: 2,
+      statConcurrency: 8
+    })
+    .then(
+      () => {
+        settledState = 'resolved';
+      },
+      (err) => {
+        settledState = 'rejected';
+        caughtErr = err;
+        rejectedObserved = true;
+      }
+    );
+
+  // Wait until failCid has actually rejected while both inner and outer siblings remain held.
+  await failTriggered;
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(
+    settledState,
+    null,
+    '在途兄弟工作协程未排空前，scanAllSessionsStorage 不得提前向调用方抛出拒绝'
+  );
+
+  // Release inner sibling probe first; outer delayed sibling is still in-flight so pool must still wait.
+  releaseInnerSibling();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(
+    settledState,
+    null,
+    '外部延迟兄弟会话未排空前，scanAllSessionsStorage 仍不得提前拒绝'
+  );
+
+  // Release the delayed sibling so all in-flight workers drain cleanly before propagating the first error.
+  releaseDelayedSibling();
+  await scanPromise;
+
+  assert.equal(settledState, 'rejected');
+  assert.ok(caughtErr && caughtErr.code === 'EIO', `期望透传首个 EIO 错误，实际: ${caughtErr}`);
+  assert.equal(innerSiblingLstatFinishedBeforeReject, true, '嵌套并发池兄弟探测应在拒绝前排空');
+  assert.equal(delayedSiblingLstatFinishedBeforeReject, true, '外层延迟兄弟会话应在拒绝前排空');
+
+  const cacheSizeAtReject = scanner.getCacheSize();
+  // Wait to ensure no lingering callbacks or cache mutations occur after the caller observed rejection.
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(
+    callbacksAfterReject,
+    [],
+    `拒绝后不得再触发任何文件系统回调，实际触发: ${callbacksAfterReject.join(', ')}`
+  );
+  assert.equal(scanner.getCacheSize(), cacheSizeAtReject, '拒绝后 sessionCacheMap 不得再发生变更');
+  assert.equal(queuedSessionTouched, false, '首个错误发生后兄弟协程不得继续拉取队列中的新会话');
+});
