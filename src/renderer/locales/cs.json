@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Automaticky schvalovat bezpečné akce; ptát se u rizikových operací nebo mimo pracovní prostor",
   "autoguard.picker.desc.strict_auto": "Automaticky schvalovat pouze povolené položky a úpravy v pracovním prostoru; u ostatních se ptát",
   "autoguard.picker.desc.guard_only": "Zachytávat pouze rizikové operace a operace mimo pracovní prostor",
+  "autoguard.picker.desc.disable": "Pozastavit Automatickou chytrou ochranu a vrátit se k předvolbám oprávnění hostitele",
   "autoguard.card.title": "Automatická chytrá ochrana schvalování",
   "ns.autoguard.desc": "Přidá možnost Auto do nabídky Turbo v poli zprávy pomocí háčku PreToolUse",
   "autoguard.mode.smart": "Chytrá",

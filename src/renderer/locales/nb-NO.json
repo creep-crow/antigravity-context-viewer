@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Godkjenn trygge handlinger automatisk; spør ved risikable operasjoner eller utenfor arbeidsområdet",
   "autoguard.picker.desc.strict_auto": "Godkjenn kun hvitelistede endringer og endringer i arbeidsområdet automatisk; spør ved andre",
   "autoguard.picker.desc.guard_only": "Fang kun opp risikable operasjoner og operasjoner utenfor arbeidsområdet",
+  "autoguard.picker.desc.disable": "Sett Auto Smart Guard på pause og gå tilbake til vertens tillatelsesforhåndsinnstillinger",
   "autoguard.card.title": "Automatisk smart godkjenningsvakt",
   "ns.autoguard.desc": "Legger til et Auto-valg i skrivefeltets Turbo-meny via PreToolUse-hook",
   "autoguard.mode.smart": "Smart",
