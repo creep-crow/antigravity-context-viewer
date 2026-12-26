@@ -968,13 +968,32 @@ function omTraceEnsureStyles(containerEl) {
       --om-border-strong: color-mix(in srgb, var(--om-border) 150%, transparent);
       --om-text: var(--ag-host-fg, var(--foreground, #eceef4));
       --om-muted: var(--ag-host-fg-muted, var(--muted-foreground, #94a3b8));
-      --om-lane-input: var(--ag-viz-user-mid, #59A167);
-      --om-lane-model: var(--ag-viz-output-mid, #9B82E0);
-      --om-lane-tool: var(--ag-viz-tool-mid, #BF8128);
-      --om-lane-think: var(--ag-viz-thinking-mid, #D56C9E);
-      --om-lane-sub: var(--ag-viz-injection-mid, #8A9947);
-      --om-lane-err: var(--ag-viz-status-error, #C53030);
-      --om-amber: #D99126;
+      --om-lane-input: #68C07A;
+      --om-lane-model: #B79FF5;
+      --om-lane-tool: #E6A94D;
+      --om-lane-think: #F090BE;
+      --om-lane-sub: #A8BA5C;
+      --om-lane-err: #F98080;
+      --om-anom-fg: #F090BE;
+      --om-anom-border: rgba(240, 144, 190, 0.42);
+      --om-anom-bg: rgba(240, 144, 190, 0.16);
+      --om-file-focus-bg: rgba(104, 192, 122, 0.14);
+      --om-tag-mini-bg: rgba(240, 182, 94, 0.16);
+      --om-role-ctx-bg: rgba(127, 209, 147, 0.14);
+      --om-role-ctx-fg: #7FD193;
+      --om-role-ast-bg: rgba(192, 174, 247, 0.15);
+      --om-role-ast-fg: #C0AEF7;
+      --om-role-tool-bg: rgba(240, 182, 94, 0.15);
+      --om-role-tool-fg: #F0B65E;
+      --om-diff-add-fg: #67D3B9;
+      --om-diff-add-bg: rgba(73, 180, 155, 0.14);
+      --om-diff-del-fg: #FCA5A5;
+      --om-diff-del-bg: rgba(248, 113, 113, 0.14);
+      --om-primary-bg: #1D4ED8;
+      --om-bottleneck-fg: #F0B65E;
+      --om-bottleneck-border: rgba(240, 182, 94, 0.42);
+      --om-bottleneck-bg: rgba(240, 182, 94, 0.14);
+      --om-amber: #F0B65E;
       --om-cyan: #22B8CF;
       --om-drawer-bg: color-mix(in srgb, var(--om-bg) 96%, var(--om-text) 4%);
       display: flex;
@@ -1004,6 +1023,32 @@ function omTraceEnsureStyles(containerEl) {
       --om-border: var(--ag-host-border, rgba(24, 24, 27, 0.12));
       --om-text: var(--ag-host-fg, #18181b);
       --om-muted: var(--ag-host-fg-muted, #52525b);
+      --om-lane-input: #175B2B;
+      --om-lane-model: #5B3FA8;
+      --om-lane-tool: #8A4F08;
+      --om-lane-think: #9D2B63;
+      --om-lane-sub: #4D5B1C;
+      --om-lane-err: #B91C1C;
+      --om-anom-fg: #9D2B63;
+      --om-anom-border: rgba(157, 43, 99, 0.42);
+      --om-anom-bg: rgba(157, 43, 99, 0.11);
+      --om-file-focus-bg: rgba(23, 91, 43, 0.11);
+      --om-tag-mini-bg: rgba(138, 79, 8, 0.12);
+      --om-role-ctx-bg: rgba(27, 96, 47, 0.11);
+      --om-role-ctx-fg: #1B602F;
+      --om-role-ast-bg: rgba(91, 59, 158, 0.11);
+      --om-role-ast-fg: #5B3B9E;
+      --om-role-tool-bg: rgba(128, 72, 6, 0.11);
+      --om-role-tool-fg: #804806;
+      --om-diff-add-fg: #0B5C4A;
+      --om-diff-add-bg: rgba(11, 92, 74, 0.11);
+      --om-diff-del-fg: #9F1212;
+      --om-diff-del-bg: rgba(159, 18, 18, 0.10);
+      --om-primary-bg: #1D4ED8;
+      --om-bottleneck-fg: #7C4408;
+      --om-bottleneck-border: rgba(124, 68, 8, 0.36);
+      --om-bottleneck-bg: rgba(124, 68, 8, 0.11);
+      --om-amber: #8A4F08;
       --om-drawer-bg: color-mix(in srgb, var(--om-card) 98%, var(--om-bg) 2%);
     }
     .om-trace-toolbar {
@@ -1084,17 +1129,17 @@ function omTraceEnsureStyles(containerEl) {
     }
     .om-trace-pill.is-primary {
       color: #ffffff;
-      background: var(--om-accent);
-      border-color: var(--om-accent);
+      background: var(--om-primary-bg, #1D4ED8);
+      border-color: var(--om-primary-bg, #1D4ED8);
     }
     .om-trace-pill.is-anom {
-      border-color: rgba(213, 108, 158, 0.36);
-      color: var(--om-lane-think);
+      border-color: var(--om-anom-border, rgba(240, 144, 190, 0.42));
+      color: var(--om-anom-fg, var(--om-lane-think));
     }
     .om-trace-pill.is-anom.is-active {
-      background: rgba(213, 108, 158, 0.16);
-      border-color: var(--om-lane-think);
-      color: var(--om-lane-think);
+      background: var(--om-anom-bg, rgba(240, 144, 190, 0.16));
+      border-color: var(--om-anom-fg, var(--om-lane-think));
+      color: var(--om-anom-fg, var(--om-lane-think));
     }
     .om-tl-zoom-badge {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -1421,7 +1466,7 @@ function omTraceEnsureStyles(containerEl) {
     .om-tl-file-focus-btn {
       appearance: none;
       border: 1px solid color-mix(in srgb, var(--om-lane-input) 50%, transparent);
-      background: rgba(89, 161, 103, 0.14);
+      background: var(--om-file-focus-bg, rgba(104, 192, 122, 0.14));
       color: var(--om-lane-input);
       border-radius: 999px;
       padding: 2px 8px;
@@ -1735,7 +1780,7 @@ function omTraceEnsureStyles(containerEl) {
       font-size: 9px;
       padding: 0 4px;
       border-radius: 3px;
-      background: rgba(217, 145, 38, 0.16);
+      background: var(--om-tag-mini-bg, rgba(240, 182, 94, 0.16));
       color: var(--om-amber);
       flex-shrink: 0;
     }
@@ -1844,16 +1889,16 @@ function omTraceEnsureStyles(containerEl) {
       white-space: nowrap;
     }
     .om-trace-role[data-role="context"] {
-      background: var(--ag-viz-user-tint, rgba(89, 161, 103, 0.12));
-      color: var(--ag-viz-user-strong, #2F7A40);
+      background: var(--om-role-ctx-bg, rgba(127, 209, 147, 0.14));
+      color: var(--om-role-ctx-fg, #7FD193);
     }
     .om-trace-role[data-role="assistant"] {
-      background: var(--ag-viz-output-tint, rgba(155, 130, 224, 0.12));
-      color: var(--ag-viz-output-strong, #7A5AC8);
+      background: var(--om-role-ast-bg, rgba(192, 174, 247, 0.15));
+      color: var(--om-role-ast-fg, #C0AEF7);
     }
     .om-trace-role[data-role="tool"] {
-      background: var(--ag-viz-tool-tint, rgba(191, 129, 40, 0.12));
-      color: var(--ag-viz-tool-strong, #946014);
+      background: var(--om-role-tool-bg, rgba(240, 182, 94, 0.15));
+      color: var(--om-role-tool-fg, #F0B65E);
     }
     .om-trace-label {
       flex: 0 0 auto;
@@ -1882,7 +1927,7 @@ function omTraceEnsureStyles(containerEl) {
       white-space: nowrap;
     }
     .om-trace-err-badge {
-      color: var(--ag-viz-status-error, #C53030);
+      color: var(--om-lane-err, #F98080);
       font-weight: 500;
     }
     .om-trace-detail {
@@ -1920,7 +1965,8 @@ function omTraceEnsureStyles(containerEl) {
       max-height: 220px;
       overflow-y: auto;
     }
-    .om-trace-root[data-theme="light"] .om-trace-pre {
+    .om-trace-root[data-theme="light"]:not([data-panel-tone="dark"]) .om-trace-pre,
+    .om-trace-root[data-panel-tone="light"] .om-trace-pre {
       background: rgba(15, 23, 42, 0.045);
     }
     .om-trace-jump-btn {
@@ -1954,12 +2000,18 @@ function omTraceEnsureStyles(containerEl) {
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      transform: translate3d(104%, 0, 0);
       opacity: 0;
       pointer-events: none;
       transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
     }
+    .om-tl-drawer:not(.is-open) {
+      display: none;
+      visibility: hidden;
+      transform: none;
+    }
     .om-tl-drawer.is-open {
+      display: flex;
+      visibility: visible;
       transform: translate3d(0, 0, 0);
       opacity: 1;
       pointer-events: auto;
@@ -2025,8 +2077,8 @@ function omTraceEnsureStyles(containerEl) {
     }
     .om-tl-d-kpi-k { font-size: 9.5px; color: var(--om-muted); }
     .om-tl-d-kpi-v { font-size: 11.5px; font-weight: 500; color: var(--om-text); margin-top: 1px; }
-    .om-tl-diff-add { display: block; color: #49B49B; background: rgba(73, 180, 155, 0.12); padding: 0 3px; }
-    .om-tl-diff-del { display: block; color: #F87171; background: rgba(248, 113, 113, 0.12); padding: 0 3px; }
+    .om-tl-diff-add { display: block; color: var(--om-diff-add-fg, #67D3B9); background: var(--om-diff-add-bg, rgba(73, 180, 155, 0.14)); padding: 0 3px; }
+    .om-tl-diff-del { display: block; color: var(--om-diff-del-fg, #FCA5A5); background: var(--om-diff-del-bg, rgba(248, 113, 113, 0.14)); padding: 0 3px; }
     .om-trace-empty {
       padding: 32px 18px;
       text-align: center;
@@ -2169,13 +2221,15 @@ function omTraceEnsureStyles(containerEl) {
       font-weight: 450;
       padding: 2px 8px;
       border-radius: 999px;
-      border: 1px solid rgba(217, 145, 38, 0.36);
-      background: rgba(217, 145, 38, 0.12);
-      color: #D99126;
+      border: 1px solid var(--om-bottleneck-border, rgba(240, 182, 94, 0.42));
+      background: var(--om-bottleneck-bg, rgba(240, 182, 94, 0.14));
+      color: var(--om-bottleneck-fg, #F0B65E);
     }
-    .om-trace-root[data-theme="light"] .om-kx-bottleneck-pill {
-      color: #A16207;
-      border-color: rgba(161, 98, 7, 0.32);
+    .om-trace-root[data-theme="light"]:not([data-panel-tone="dark"]) .om-kx-bottleneck-pill,
+    .om-trace-root[data-panel-tone="light"] .om-kx-bottleneck-pill {
+      color: var(--om-bottleneck-fg, #7C4408);
+      border-color: var(--om-bottleneck-border, rgba(124, 68, 8, 0.36));
+      background: var(--om-bottleneck-bg, rgba(124, 68, 8, 0.11));
     }
     .om-kx-pipeline {
       display: flex;
@@ -2207,7 +2261,8 @@ function omTraceEnsureStyles(containerEl) {
     .om-kx-pipeline[data-native-scrollbar="true"]::-webkit-scrollbar-thumb:hover {
       background: var(--ag-scrollbar-hover, rgba(255, 255, 255, 0.50)) !important;
     }
-    .om-trace-root[data-theme="light"] .om-kx-pipeline[data-native-scrollbar="true"]::-webkit-scrollbar-thumb {
+    .om-trace-root[data-theme="light"]:not([data-panel-tone="dark"]) .om-kx-pipeline[data-native-scrollbar="true"]::-webkit-scrollbar-thumb,
+    .om-trace-root[data-panel-tone="light"] .om-kx-pipeline[data-native-scrollbar="true"]::-webkit-scrollbar-thumb {
       background: rgba(15, 23, 42, 0.28) !important;
     }
     .om-kx-node {
@@ -2284,7 +2339,8 @@ function omTraceEnsureStyles(containerEl) {
     .om-kx-table tr:last-child td { border-bottom: none; }
     .om-kx-gate-pill { display: inline-flex; align-items: center; padding: 1.5px 6px; border-radius: 4px; font-size: 10px; font-weight: 450; white-space: nowrap; background: rgba(22, 163, 127, 0.14); color: #16A37F; }
     .om-kx-gate-pill.is-cloud { background: rgba(201, 106, 43, 0.16); color: #D97736; }
-    .om-trace-root[data-theme="light"] .om-kx-gate-pill.is-cloud { color: #B45309; }
+    .om-trace-root[data-theme="light"]:not([data-panel-tone="dark"]) .om-kx-gate-pill.is-cloud,
+    .om-trace-root[data-panel-tone="light"] .om-kx-gate-pill.is-cloud { color: #9A4D08; }
     .om-kx-step-tool-name { font-weight: 500; margin-right: 6px; }
     .om-kx-step-target-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10.5px; color: var(--om-muted); overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
     .om-kx-state-pill { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 450; background: rgba(22, 163, 127, 0.14); color: #16A37F; }
@@ -2329,6 +2385,59 @@ function omTraceEnsureStyles(containerEl) {
     .om-trace-root[data-om-motion-paused="true"] *::after {
       animation-play-state: paused !important;
       transition: none !important;
+    }
+    html[data-ag-lite-mode="true"] .om-trace-root *,
+    html[data-ag-lite-mode="true"] .om-trace-root *::before,
+    html[data-ag-lite-mode="true"] .om-trace-root *::after,
+    body[data-ag-lite-mode="true"] .om-trace-root *,
+    body[data-ag-lite-mode="true"] .om-trace-root *::before,
+    body[data-ag-lite-mode="true"] .om-trace-root *::after,
+    :host([data-ag-lite-mode="true"]) .om-trace-root *,
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root *,
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root * {
+      animation: none !important;
+      transition: none !important;
+      will-change: auto !important;
+    }
+    html[data-ag-lite-mode="true"] .om-trace-root .om-tl-drawer:not(.is-open),
+    body[data-ag-lite-mode="true"] .om-trace-root .om-tl-drawer:not(.is-open),
+    :host([data-ag-lite-mode="true"]) .om-trace-root .om-tl-drawer:not(.is-open),
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root .om-tl-drawer:not(.is-open),
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root .om-tl-drawer:not(.is-open) {
+      display: none !important;
+      visibility: hidden !important;
+      transform: none !important;
+    }
+    html[data-ag-lite-mode="true"] .om-trace-root .om-tl-drawer.is-open,
+    body[data-ag-lite-mode="true"] .om-trace-root .om-tl-drawer.is-open,
+    :host([data-ag-lite-mode="true"]) .om-trace-root .om-tl-drawer.is-open,
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root .om-tl-drawer.is-open,
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root .om-tl-drawer.is-open {
+      transform: none !important;
+      will-change: auto !important;
+    }
+    html[data-ag-lite-mode="true"] .om-trace-root .om-trace-view-slider,
+    html[data-ag-lite-mode="true"] .om-trace-root .om-tl-float-bar,
+    html[data-ag-lite-mode="true"] .om-trace-root .om-tl-wf-tooltip,
+    html[data-ag-lite-mode="true"] .om-trace-root .om-tl-hover-tip,
+    body[data-ag-lite-mode="true"] .om-trace-root .om-trace-view-slider,
+    body[data-ag-lite-mode="true"] .om-trace-root .om-tl-float-bar,
+    body[data-ag-lite-mode="true"] .om-trace-root .om-tl-wf-tooltip,
+    body[data-ag-lite-mode="true"] .om-trace-root .om-tl-hover-tip,
+    :host([data-ag-lite-mode="true"]) .om-trace-root .om-trace-view-slider,
+    :host([data-ag-lite-mode="true"]) .om-trace-root .om-tl-float-bar,
+    :host([data-ag-lite-mode="true"]) .om-trace-root .om-tl-wf-tooltip,
+    :host([data-ag-lite-mode="true"]) .om-trace-root .om-tl-hover-tip,
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root .om-trace-view-slider,
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root .om-tl-float-bar,
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root .om-tl-wf-tooltip,
+    :host-context(html[data-ag-lite-mode="true"]) .om-trace-root .om-tl-hover-tip,
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root .om-trace-view-slider,
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root .om-tl-float-bar,
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root .om-tl-wf-tooltip,
+    :host-context(body[data-ag-lite-mode="true"]) .om-trace-root .om-tl-hover-tip {
+      transform: none;
+      will-change: auto !important;
     }
     @media (prefers-reduced-motion: reduce) {
       .om-trace-root *, .om-trace-root *::before, .om-trace-root *::after {
@@ -2503,16 +2612,23 @@ function omTraceClassifyFusionEvent(item) {
   const hasFile = Boolean(item?.filePath || item?.path || item?.targetFile);
 
   if (cat.includes('compact') || label.includes('compact')) {
-    return { track: 4, filterGroup: 'compaction', cat: 'compaction', colorDark: '#D56C9E', colorLight: '#B84B7F' };
+    return { track: 4, filterGroup: 'compaction', cat: 'compaction', colorDark: '#F090BE', colorLight: '#9D2B63' };
   }
   if (cat === 'subagent' || item?.isSubcall || item?.agentRole === 'subagent' || label.includes('subagent') || label.includes('workflow') || label.includes('swarm')) {
-    return { track: 4, filterGroup: 'subagent', cat: 'subagent', colorDark: '#8A9947', colorLight: '#65752B' };
+    return { track: 4, filterGroup: 'subagent', cat: 'subagent', colorDark: '#A8BA5C', colorLight: '#4D5B1C' };
   }
   if (cat === 'ttft' || cat === 'wait' || cat === 'rate_limit' || cat === 'backoff' || label.includes('ttft') || label.includes('backoff') || label.includes('rate_limit')) {
-    return { track: 1, filterGroup: 'wait', cat: cat === 'rate_limit' ? 'rate_limit' : 'ttft', colorDark: '#E59543', colorLight: '#C06E1F' };
+    const isRl = cat === 'rate_limit' || label.includes('rate_limit');
+    return {
+      track: 1,
+      filterGroup: 'wait',
+      cat: isRl ? 'rate_limit' : 'ttft',
+      colorDark: isRl ? '#FF8080' : '#F0A050',
+      colorLight: isRl ? '#B91C1C' : '#9A4D08'
+    };
   }
   if (cat === 'user' || cat === 'injection' || cat === 'system' || cat === 'context') {
-    return { track: 1, filterGroup: 'wait', cat: 'user', colorDark: '#59A167', colorLight: '#2F7A40' };
+    return { track: 1, filterGroup: 'wait', cat: 'user', colorDark: '#74C284', colorLight: '#1E6B34' };
   }
   if (cat === 'file_read' || cat === 'file_edit' || cat === 'file_write' || cat === 'file' || hasFile
     || label.includes('read_file') || label.includes('view_file') || label.includes('edit_file') || label.includes('write_file') || label.includes('apply_edits') || label.includes('replace_file')) {
@@ -2522,17 +2638,17 @@ function omTraceClassifyFusionEvent(item) {
       track: 2,
       filterGroup: 'file',
       cat: isEdit ? 'file_edit' : (isWrite ? 'file_write' : 'file_read'),
-      colorDark: isEdit ? '#60A5FA' : (isWrite ? '#9B82E0' : '#49B49B'),
-      colorLight: isEdit ? '#2563EB' : (isWrite ? '#7A5AC8' : '#059669')
+      colorDark: isEdit ? '#60A5FA' : (isWrite ? '#B19BF0' : '#49B49B'),
+      colorLight: isEdit ? '#1D4ED8' : (isWrite ? '#5B3B9E' : '#047857')
     };
   }
   if (cat === 'shell' || cat === 'command' || cat === 'tool' || label.includes('command') || label.includes('check') || label.includes('shell') || label.includes('grep') || label.includes('search')) {
-    return { track: 3, filterGroup: 'shell', cat: 'shell', colorDark: '#D99126', colorLight: '#A86812' };
+    return { track: 3, filterGroup: 'shell', cat: 'shell', colorDark: '#F0B65E', colorLight: '#8A4F08' };
   }
   if (cat === 'thinking' || label.includes('think')) {
-    return { track: 0, filterGroup: 'thinking', cat: 'thinking', colorDark: '#D56C9E', colorLight: '#B84B7F' };
+    return { track: 0, filterGroup: 'thinking', cat: 'thinking', colorDark: '#F090BE', colorLight: '#9D2B63' };
   }
-  return { track: 0, filterGroup: 'thinking', cat: 'assistant', colorDark: '#9B82E0', colorLight: '#7A5AC8' };
+  return { track: 0, filterGroup: 'thinking', cat: 'assistant', colorDark: '#B19BF0', colorLight: '#5B3B9E' };
 }
 
 function omTraceEstimateCostUsdDirect(directCost, inTok, cacheTok, outTok, thinkingTok, totalTok) {
@@ -2636,8 +2752,8 @@ function omTraceBuildFusionModel(data, norm, copy) {
       subLane: 0,
       cat: cls.cat,
       filterGroup: cls.filterGroup,
-      colorDark: status === 'error' ? '#E05252' : cls.colorDark,
-      colorLight: status === 'error' ? '#C53030' : cls.colorLight,
+      colorDark: status === 'error' ? '#FF8080' : cls.colorDark,
+      colorLight: status === 'error' ? '#B91C1C' : cls.colorLight,
       label: locLabel,
       summary: locSummary,
       target: omTraceSanitizeText(rawTargetStr, 240),
@@ -3295,6 +3411,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     st.hoverZone = null;
     st.wfHoverRowIdx = -1;
     st.drawerOpen = false;
+    st.lastDrawerTriggerEl = null;
     st.lastXraySnapshot = null;
     st.lastXrayRenderSig = '';
     st.lastWfTreeSig = '';
@@ -3306,10 +3423,83 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     st.logNodeMap.clear();
   }
 
+  let cachedMeterHost = undefined;
+
+  function getCachedMeterHost() {
+    if (typeof doc.getElementById !== 'function') return null;
+    if (cachedMeterHost !== undefined) {
+      if (cachedMeterHost === null) {
+        if (!normalizeTraceTone(doc.documentElement?.getAttribute?.('data-ag-popover-tone'))
+          && doc.documentElement?.getAttribute?.('data-ag-lite-mode') !== 'true') {
+          return null;
+        }
+      } else if (cachedMeterHost.isConnected !== false) {
+        return cachedMeterHost;
+      }
+    }
+    cachedMeterHost = doc.getElementById('ag-context-meter') || null;
+    return cachedMeterHost;
+  }
+
+  function normalizeTraceTone(raw) {
+    if (!raw) return '';
+    if (raw === 'light' || raw === 'dark') return raw;
+    const s = String(raw).trim().toLowerCase();
+    return (s === 'light' || s === 'dark') ? s : '';
+  }
+
+  function resolveEffectiveTracePanelTone() {
+    const explicit = normalizeTraceTone(st.opts?.panelTone);
+    if (explicit) return explicit;
+    let cur = containerEl;
+    let guard = 0;
+    while (cur && guard < 24) {
+      if (cur.nodeType === 1 && typeof cur.getAttribute === 'function') {
+        const pt = normalizeTraceTone(cur.getAttribute('data-panel-tone'));
+        if (pt) return pt;
+      }
+      cur = cur.parentElement || cur.parentNode || cur.host || null;
+      guard += 1;
+    }
+    const meterHost = getCachedMeterHost();
+    const meterTone = normalizeTraceTone(meterHost?.getAttribute?.('data-panel-tone'));
+    if (meterTone) return meterTone;
+    const popTone = normalizeTraceTone(doc.documentElement?.getAttribute?.('data-ag-popover-tone'));
+    if (popTone) return popTone;
+    return st.opts?.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function isEffectiveDarkTheme() {
+    return resolveEffectiveTracePanelTone() !== 'light';
+  }
+
+  function isTraceLiteMode() {
+    if (doc.documentElement?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+    if (doc.body?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+    const meterHost = getCachedMeterHost();
+    if (meterHost?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+    let cur = containerEl;
+    let guard = 0;
+    while (cur && guard < 24) {
+      if (cur.nodeType === 1 && cur.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+      cur = cur.parentElement || cur.parentNode || cur.host || null;
+      guard += 1;
+    }
+    return false;
+  }
+
+  function syncTraceThemeAttrs() {
+    const effectiveTone = resolveEffectiveTracePanelTone();
+    if (st.opts?.theme === 'light') root.setAttribute('data-theme', 'light');
+    else root.removeAttribute('data-theme');
+    root.setAttribute('data-panel-tone', effectiveTone);
+    return effectiveTone;
+  }
+
   const root = doc.createElement('div');
   root.className = 'om-trace-root';
   root.setAttribute('data-om-session-view-body', 'trace');
-  if (opts.theme === 'light') root.setAttribute('data-theme', 'light');
+  syncTraceThemeAttrs();
   if (doc.visibilityState === 'hidden') root.setAttribute('data-om-motion-paused', 'true');
 
   const toolbar = doc.createElement('div');
@@ -3334,12 +3524,18 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     const activeBtn = viewButtons.get(st.view);
     const w = Number(activeBtn?.offsetWidth || 0);
     const l = Number(activeBtn?.offsetLeft || 0);
+    const lite = isTraceLiteMode();
     if (w > 0) {
       viewSlider.style.width = `${w}px`;
-      viewSlider.style.transform = `translate3d(${Math.max(0, l - 2)}px, 0, 0)`;
+      const xPx = Math.max(0, l - 2);
+      viewSlider.style.transform = lite
+        ? (xPx > 0 ? `translate(${xPx}px, 0px)` : 'none')
+        : `translate3d(${xPx}px, 0, 0)`;
     } else {
       viewSlider.style.width = 'calc(50% - 2px)';
-      viewSlider.style.transform = idx === 1 ? 'translate3d(100%, 0, 0)' : 'translate3d(0, 0, 0)';
+      viewSlider.style.transform = lite
+        ? (idx === 1 ? 'translate(100%, 0)' : 'none')
+        : (idx === 1 ? 'translate3d(100%, 0, 0)' : 'translate3d(0, 0, 0)');
     }
   };
   for (const vk of viewKeys) {
@@ -3705,6 +3901,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   const drawerEl = doc.createElement('aside');
   drawerEl.className = 'om-tl-drawer';
   drawerEl.setAttribute('data-om-tl-drawer', 'true');
+  drawerEl.inert = true;
+  drawerEl.setAttribute('aria-hidden', 'true');
   const drawerHd = doc.createElement('div');
   drawerHd.className = 'om-tl-drawer-hd';
   const drawerTitle = doc.createElement('div');
@@ -3958,6 +4156,39 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     animateZoomTo(t.startMs - pad, t.endMs + pad, ZOOM_MS, true);
   }
 
+  function getCurrentFocusedNode() {
+    const rootNode = typeof root.getRootNode === 'function' ? root.getRootNode() : doc;
+    return (rootNode && rootNode.activeElement) || doc.activeElement || null;
+  }
+
+  function isDrawerFocusableCandidate(el) {
+    if (!el || el.nodeType !== 1 || el === drawerEl) return false;
+    if (typeof drawerEl.contains === 'function' && drawerEl.contains(el)) return false;
+    if (el.isConnected === false || el.hidden === true || el.disabled === true) return false;
+    if (el.getAttribute?.('aria-hidden') === 'true') return false;
+    if (typeof win?.getComputedStyle === 'function') {
+      try {
+        const cs = win.getComputedStyle(el);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+      } catch { }
+    }
+    return typeof el.focus === 'function';
+  }
+
+  function captureDrawerTrigger(explicitEl = null) {
+    if (st.drawerOpen) return;
+    if (isDrawerFocusableCandidate(explicitEl)) {
+      st.lastDrawerTriggerEl = explicitEl;
+      return;
+    }
+    const activeEl = getCurrentFocusedNode();
+    if (activeEl && typeof root.contains === 'function' && root.contains(activeEl) && isDrawerFocusableCandidate(activeEl)) {
+      st.lastDrawerTriggerEl = activeEl;
+    } else if (isDrawerFocusableCandidate(btnDrawerToggle)) {
+      st.lastDrawerTriggerEl = btnDrawerToggle;
+    }
+  }
+
   function toggleMilestoneFocus(msId) {
     if (st.secondClickDismiss && st.activeMilestoneId === msId) {
       st.activeMilestoneId = null;
@@ -3970,6 +4201,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     }
     const ev = st.fusion?.eventMap?.get(msId);
     if (!ev) return;
+    captureDrawerTrigger();
     st.activeMilestoneId = msId;
     st.activeTurnJump = null;
     st.selectedEventId = ev.id;
@@ -3996,6 +4228,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     }
     const ev = st.fusion?.eventMap?.get(id);
     if (!ev) return;
+    captureDrawerTrigger();
     st.selectedEventId = id;
     st.selectedId = id;
     st.drawerMode = 'event';
@@ -4071,7 +4304,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       bgCanvas.height = PH;
     }
 
-    const isDark = st.opts?.theme !== 'light';
+    const isDark = isEffectiveDarkTheme();
     const T0 = st.viewStartMs;
     const T1 = st.viewEndMs;
     const span = Math.max(1e-3, T1 - T0);
@@ -4551,7 +4784,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       fy = drawBox.y + drawBox.h + 5;
       if (fy + barH > CANVAS_H - 4) fy = omTraceClamp(drawBox.y + 4, 4, CANVAS_H - barH - 4);
     }
-    floatSelBar.style.transform = `translate3d(${Math.round(fx)}px, ${Math.round(fy)}px, 0)`;
+    floatSelBar.style.transform = isTraceLiteMode()
+      ? `translate(${Math.round(fx)}px, ${Math.round(fy)}px)`
+      : `translate3d(${Math.round(fx)}px, ${Math.round(fy)}px, 0)`;
   }
 
   function paintMainCanvas(now = nowTime()) {
@@ -4580,7 +4815,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     }
 
     const G = st.G;
-    const isDark = st.opts?.theme !== 'light';
+    const isDark = isEffectiveDarkTheme();
     const B = st.tlBrush && st.tlBrush.moved ? st.tlBrush : null;
     let rub = null;
     let liveHit = null;
@@ -4877,11 +5112,12 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       tipNode.hidden = true;
       return;
     }
-    const contentKey = `${ev.id}|${st.lang}|${st.opts?.theme || 'dark'}`;
+    const effectiveTone = resolveEffectiveTracePanelTone();
+    const contentKey = `${ev.id}|${st.lang}|${effectiveTone}`;
     if (tipNode.__omTipKey !== contentKey) {
       tipNode.__omTipKey = contentKey;
       const copy = getCopy();
-      const isDark = st.opts?.theme !== 'light';
+      const isDark = effectiveTone !== 'light';
       const col = isDark ? ev.colorDark : ev.colorLight;
       const line1 = doc.createElement('div');
       line1.className = 'om-tl-tip-line1';
@@ -4938,7 +5174,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     const th = lc[thKey] > 0 ? lc[thKey] : 44;
     const tx = omTraceClamp(localX + 12, 6, Math.max(6, maxW - tw - 6));
     const ty = localY - th - 10 >= 4 ? (localY - th - 10) : omTraceClamp(localY + 14, 4, Math.max(4, maxH - th - 4));
-    tipNode.style.transform = `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
+    tipNode.style.transform = isTraceLiteMode()
+      ? `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`
+      : `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
   }
 
   function buildTurnClipHoverPayload(clipHit) {
@@ -5199,6 +5437,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   btnZoomSel.addEventListener('click', zoomToSelection);
   btnFloatZoom.addEventListener('click', zoomToSelection);
   btnFloatInspect.addEventListener('click', () => {
+    captureDrawerTrigger(btnFloatInspect);
     st.drawerMode = 'range';
     st.drawerOpen = true;
     renderDrawer();
@@ -5231,6 +5470,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     drawWaterfallCanvas();
   });
   btnDrawerToggle.addEventListener('click', () => {
+    if (!st.drawerOpen) captureDrawerTrigger(btnDrawerToggle);
     st.drawerOpen = !st.drawerOpen;
     renderDrawer();
   });
@@ -5417,8 +5657,36 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   swimSvg.addEventListener('pointercancel', cancelBrush);
   swimSvg.addEventListener('lostpointercapture', cancelBrush);
 
+  const onThemePaletteChange = () => {
+    if (st.disposed) return;
+    cachedMeterHost = undefined;
+    syncTraceThemeAttrs();
+    st.bgDirty = true;
+    lastRulerOverlaySig = '';
+    if (!st.active || isTraceContainerHidden()) {
+      st.pendingRenderOnVisible = true;
+      return;
+    }
+    renderAll();
+  };
+
+  const onLiteModeChange = () => {
+    if (st.disposed) return;
+    cachedMeterHost = undefined;
+    syncViewSlider();
+    if (st.view === 'timeline') {
+      drawWaterfallCanvas();
+    }
+  };
+
   win?.addEventListener?.('keydown', onWinKeyDown);
   win?.addEventListener?.('ag-timeline-prefs-change', onTimelinePrefsChange);
+  win?.addEventListener?.('ag-host-theme-palette-change', onThemePaletteChange);
+  doc.addEventListener?.('ag-host-theme-palette-change', onThemePaletteChange);
+  win?.addEventListener?.('ag-lite-mode-change', onLiteModeChange);
+  win?.addEventListener?.('ag:lite-mode-changed', onLiteModeChange);
+  doc.addEventListener?.('ag-lite-mode-change', onLiteModeChange);
+  doc.addEventListener?.('ag:lite-mode-changed', onLiteModeChange);
 
   const scheduleResizeSync = () => {
     if (st.disposed || st.resizeRafId != null || doc.visibilityState === 'hidden') return;
@@ -5636,7 +5904,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         mb.setAttribute('aria-pressed', isAct ? 'true' : 'false');
         const dot = doc.createElement('span');
         dot.className = 'om-tl-dot';
-        dot.style.backgroundColor = st.opts?.theme === 'light' ? m.colorLight : m.colorDark;
+        dot.style.backgroundColor = isEffectiveDarkTheme() ? m.colorDark : m.colorLight;
         const lbl = doc.createElement('span');
         lbl.textContent = `${m.label} · T${m.turn}`;
         omTraceAppend(mb, dot, lbl);
@@ -5696,7 +5964,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   function renderAnalyticsCards() {
     const copy = getCopy();
     const evs = getActiveScopeEvents();
-    const isDark = st.opts?.theme !== 'light';
+    const isDark = isEffectiveDarkTheme();
     const frag = doc.createDocumentFragment();
 
     const makeCard = (title, subText) => {
@@ -5944,7 +6212,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       st.wfRafId = null;
     }
     const rows = st.wfRows;
-    const isDark = st.opts?.theme !== 'light';
+    const isDark = isEffectiveDarkTheme();
     const lc = readCachedWfMetrics(false);
     const W = Math.max(140, lc.wfGanttW || 320);
     const totalH = Math.max(WF_ROW_H, rows.length * WF_ROW_H);
@@ -5978,7 +6246,10 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
 
     wfGanttCol.style.height = `${totalH}px`;
     wfCanvas.style.height = `${winLogicalH}px`;
-    wfCanvas.style.transform = winTopPx > 0 ? `translate3d(0, ${winTopPx}px, 0)` : 'translate3d(0, 0, 0)';
+    const wfLite = isTraceLiteMode();
+    wfCanvas.style.transform = winTopPx > 0
+      ? (wfLite ? `translate(0px, ${winTopPx}px)` : `translate3d(0, ${winTopPx}px, 0)`)
+      : (wfLite ? 'none' : 'translate3d(0, 0, 0)');
 
     const PW = Math.min(WF_MAX_CANVAS_PX, Math.max(1, Math.round(W * dpr)));
     const PH = Math.min(WF_MAX_CANVAS_PX, Math.max(1, Math.round(winLogicalH * dpr)));
@@ -6242,7 +6513,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   function computeWfRowsStructureSignature(rows, hasSel) {
     let h = 2166136261;
     h = omTraceFnv1aBoundStr(h, st.lang);
-    h = omTraceFnv1aBoundStr(h, st.opts?.theme || 'dark');
+    h = omTraceFnv1aBoundStr(h, resolveEffectiveTracePanelTone());
     h = omTraceFnv1aNum(h, rows.length);
     h = omTraceFnv1aNum(h, hasSel ? (st.sel2D?.ids?.size || 0) : 0);
     h = omTraceFnv1aNum(h, st.syncFilterOnSel ? 1 : 0);
@@ -6265,7 +6536,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
 
   function renderWaterfallTreeAndCanvas() {
     const copy = getCopy();
-    const isDark = st.opts?.theme !== 'light';
+    const isDark = isEffectiveDarkTheme();
     const hasSel = Boolean(st.sel2D && st.sel2D.ids.size > 0);
     st.wfRows = buildWaterfallRows();
     treePaneTitle.textContent = `${copy.tlTreePaneTitle} · ${copy.tlWaterfallColTitle}`;
@@ -6484,13 +6755,30 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   function renderDrawer() {
     const copy = getCopy();
     drawerEl.setAttribute('aria-label', copy.tlDrawerAria);
+    if (!st.drawerOpen) {
+      const activeEl = getCurrentFocusedNode();
+      const focusInsideDrawer = Boolean(activeEl && typeof drawerEl.contains === 'function' && drawerEl.contains(activeEl));
+      if (focusInsideDrawer) {
+        const restoreTarget = isDrawerFocusableCandidate(st.lastDrawerTriggerEl)
+          ? st.lastDrawerTriggerEl
+          : (isDrawerFocusableCandidate(btnDrawerToggle) ? btnDrawerToggle : null);
+        if (restoreTarget) {
+          try { restoreTarget.focus({ preventScroll: true }); } catch { }
+        } else {
+          try { activeEl.blur?.(); } catch { }
+        }
+      }
+    }
+    drawerEl.inert = !st.drawerOpen;
+    drawerEl.setAttribute('aria-hidden', st.drawerOpen ? 'false' : 'true');
     drawerEl.classList.toggle('is-open', st.drawerOpen);
     btnDrawerToggle.classList.toggle('is-active', st.drawerOpen);
+    btnDrawerToggle.setAttribute('aria-expanded', st.drawerOpen ? 'true' : 'false');
     btnDrawerClose.textContent = copy.tlDrawerClose;
     btnDrawerBack.textContent = copy.tlDrawerBackRange;
     if (!st.drawerOpen) return;
 
-    const isDark = st.opts?.theme !== 'light';
+    const isDark = isEffectiveDarkTheme();
     const mkSec = (hdLeft, hdRight) => {
       const sec = doc.createElement('div');
       sec.className = 'om-tl-d-sec';
@@ -7637,12 +7925,12 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     xrayStage.replaceChildren(frag);
   }
 
-  function buildRawTraceDataSignature(rawData, lang) {
+  function buildRawTraceDataSignature(rawData, lang, resolvedTheme) {
     const src = rawData && typeof rawData === 'object' ? rawData : {};
     const tl = src.timeline || src.tl || src;
     const trace = src.executionTrace || tl?.executionTrace || null;
     const rawNodes = Array.isArray(trace?.nodes) ? trace.nodes : null;
-    let h = 2166136261;
+    let h = -2128831035;
     let itemCount = 0;
     let firstId = '';
     let lastId = '';
@@ -7671,15 +7959,15 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           ^ (sum ? (sum.length ^ (sum.charCodeAt(0) << 11)) : 0)
           ^ (args ? (args.length << 4) : 0)
           ^ (outs ? (outs.length << 8) : 0);
-        h = Math.imul(h ^ m1, 16777619) >>> 0;
-        h = Math.imul(h ^ m2, 16777619) >>> 0;
+        h = Math.imul(h ^ m1, 16777619);
+        h = Math.imul(h ^ m2, 16777619);
       }
     } else if (Array.isArray(tl?.turns) && tl.turns.length > 0) {
       const turns = tl.turns;
       for (let t = 0; t < turns.length; t += 1) {
         const tr = turns[t];
         if (!tr) continue;
-        h = Math.imul(h ^ (tr.turnIndex | 0), 16777619) >>> 0;
+        h = Math.imul(h ^ (tr.turnIndex | 0), 16777619);
         const calls = Array.isArray(tr.calls) ? tr.calls : [];
         itemCount += calls.length;
         for (let c = 0; c < calls.length; c += 1) {
@@ -7688,8 +7976,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           const cid = call.callId || call.stepIndex || c;
           if (!firstId) firstId = String(cid);
           lastId = String(cid);
-          h = Math.imul(h ^ ((call.totalTokens | 0) ^ (call.inputTokens | 0) ^ ((call.outputTokens | 0) << 1)), 16777619) >>> 0;
-          h = Math.imul(h ^ (Math.round((call.durationSec || call.durationMs || 0) * 1000) | 0) ^ ((call.endedAtMs || call.timestamp || 0) | 0), 16777619) >>> 0;
+          h = Math.imul(h ^ ((call.totalTokens | 0) ^ (call.inputTokens | 0) ^ ((call.outputTokens | 0) << 1)), 16777619);
+          h = Math.imul(h ^ (Math.round((call.durationSec || call.durationMs || 0) * 1000) | 0) ^ ((call.endedAtMs || call.timestamp || 0) | 0), 16777619);
         }
       }
     } else {
@@ -7704,8 +7992,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         const cid = c.callId || c.id || i;
         if (i === 0) firstId = String(cid);
         if (i === itemCount - 1) lastId = String(cid);
-        h = Math.imul(h ^ ((c.totalTokens | 0) ^ (c.inputTokens | 0) ^ ((c.outputTokens | 0) << 1)), 16777619) >>> 0;
-        h = Math.imul(h ^ (Math.round((c.durationSec || c.durationMs || 0) * 1000) | 0) ^ ((c.endedAtMs || c.timestamp || 0) | 0), 16777619) >>> 0;
+        h = Math.imul(h ^ ((c.totalTokens | 0) ^ (c.inputTokens | 0) ^ ((c.outputTokens | 0) << 1)), 16777619);
+        h = Math.imul(h ^ (Math.round((c.durationSec || c.durationMs || 0) * 1000) | 0) ^ ((c.endedAtMs || c.timestamp || 0) | 0), 16777619);
       }
     }
 
@@ -7716,15 +8004,15 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       const ev = rawChangeEvents[i];
       if (!ev) continue;
       const tp = ev.type || ev.kind || '';
-      if (tp) h = Math.imul(h ^ tp.charCodeAt(0) ^ (tp.length << 8), 16777619) >>> 0;
-      h = Math.imul(h ^ ((ev.timestamp || ev.at || 0) | 0) ^ ((ev.freedTokens || 0) | 0), 16777619) >>> 0;
+      if (tp) h = Math.imul(h ^ tp.charCodeAt(0) ^ (tp.length << 8), 16777619);
+      h = Math.imul(h ^ ((ev.timestamp || ev.at || 0) | 0) ^ ((ev.freedTokens || 0) | 0), 16777619);
     }
     const extraFiles = Array.isArray(src.fileActivities) ? src.fileActivities : (Array.isArray(tl?.fileActivities) ? tl.fileActivities : []);
     const extraCmds = Array.isArray(src.commandActivities) ? src.commandActivities : (Array.isArray(tl?.commandActivities) ? tl.commandActivities : []);
-    const theme = st.opts?.theme || 'dark';
+    const theme = resolvedTheme || resolveEffectiveTracePanelTone();
     const sessKey = resolveTraceSessionKey(src);
     const totalSpan = Math.round((Number(trace?.totalSpanSec) || 0) * 100);
-    const baseSig = `${lang}|${theme}|${st.view}|${st.mode}|${sessKey}|${itemCount}|${firstId}|${lastId}|${totalSpan}|${rawChangeEvents.length}|${extraFiles.length}|${extraCmds.length}|h:${h.toString(36)}`;
+    const baseSig = `${lang}|${theme}|${st.view}|${st.mode}|${sessKey}|${itemCount}|${firstId}|${lastId}|${totalSpan}|${rawChangeEvents.length}|${extraFiles.length}|${extraCmds.length}|h:${(h >>> 0).toString(36)}`;
     if (st.view === 'xray') {
       const kxApi = omTraceResolveKernelXray();
       if (kxApi && typeof kxApi.buildKernelXraySnapshot === 'function' && typeof kxApi.computeKernelXraySignature === 'function') {
@@ -7747,8 +8035,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     st.layoutCache.tlWrapW = 0;
     st.layoutCache.fgRect = null;
     const copy = getCopy();
-    if (st.opts?.theme === 'light') root.setAttribute('data-theme', 'light');
-    else root.removeAttribute('data-theme');
+    const effectiveTone = syncTraceThemeAttrs();
 
     viewSwitch.setAttribute('aria-label', omTraceKxT(st.lang, 'kernelXray.viewSwitchAria'));
     const viewLabels = {
@@ -7783,7 +8070,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     xrayStage.hidden = !isXray;
 
     if (isXray) {
-      st.lastDataSig = buildRawTraceDataSignature(st.data, st.lang);
+      st.lastDataSig = buildRawTraceDataSignature(st.data, st.lang, effectiveTone);
       renderXrayView();
       return;
     }
@@ -7807,7 +8094,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     const prevTotalMs = st.fusion?.totalMs || 0;
     const norm = omTraceExtractNormalized(st.data);
     st.totalSpanSec = norm.totalSpanSec;
-    st.lastDataSig = buildRawTraceDataSignature(st.data, st.lang);
+    st.lastDataSig = buildRawTraceDataSignature(st.data, st.lang, effectiveTone);
     st.fusion = omTraceBuildFusionModel(st.data, norm, copy);
     if (!prevTotalMs || st.viewEndMs <= st.viewStartMs || (st.viewStartMs === 0 && Math.abs(st.viewEndMs - prevTotalMs) < 2)) {
       st.viewStartMs = 0;
@@ -7925,7 +8212,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
   function update(nextData, nextOpts = {}) {
     if (st.disposed) return;
     const prevLang = st.lang;
-    const prevTheme = st.opts?.theme || 'dark';
+    const prevTheme = root.getAttribute('data-panel-tone') || resolveEffectiveTracePanelTone();
     const nextSessionKey = resolveTraceSessionKey(nextData);
     if (nextSessionKey && st.sessionKey && nextSessionKey !== st.sessionKey) {
       resetSessionTransientState();
@@ -7947,9 +8234,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     }
     const needFlushPending = st.pendingRenderOnVisible;
     st.pendingRenderOnVisible = false;
-    const nextTheme = st.opts?.theme || 'dark';
+    const nextTheme = resolveEffectiveTracePanelTone();
     if (nextOpts?.force !== true && !needFlushPending && st.lang === prevLang && nextTheme === prevTheme && st.lastDataSig) {
-      const nextSig = buildRawTraceDataSignature(st.data, st.lang);
+      const nextSig = buildRawTraceDataSignature(st.data, st.lang, nextTheme);
       if (nextSig === st.lastDataSig) {
         st.skipCount += 1;
         return;
@@ -7981,6 +8268,12 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     syncWinDragListeners();
     win?.removeEventListener?.('keydown', onWinKeyDown);
     win?.removeEventListener?.('ag-timeline-prefs-change', onTimelinePrefsChange);
+    win?.removeEventListener?.('ag-host-theme-palette-change', onThemePaletteChange);
+    try { doc.removeEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
+    win?.removeEventListener?.('ag-lite-mode-change', onLiteModeChange);
+    win?.removeEventListener?.('ag:lite-mode-changed', onLiteModeChange);
+    try { doc.removeEventListener?.('ag-lite-mode-change', onLiteModeChange); } catch { }
+    try { doc.removeEventListener?.('ag:lite-mode-changed', onLiteModeChange); } catch { }
     try { doc.removeEventListener?.('visibilitychange', onVisibilityChange); } catch { }
     scrollBox.removeEventListener('scroll', onScroll);
     wfScroll.removeEventListener('scroll', onWfScroll);
