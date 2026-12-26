@@ -102,7 +102,7 @@ test('V2-1 (Module A): schema_version=2, ~16MB incremental O(delta) scan <100ms,
     fs.writeFileSync(oldFile, 'module.exports = { phase: 1 };\n', 'utf8');
     fs.writeFileSync(curFile, 'module.exports = { phase: 2 };\n', 'utf8');
 
-    const padThought = 'historical phase1 analysis payload '.repeat(380); // ~13.3KB
+    const padThought = 'historical phase1 analysis payload '.repeat(380);
     const p1 = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T01:00:00Z', content: 'Initial project goal DELTA-ROOT-GOAL-101' },
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-25T01:00:05Z', content: 'Edited old_phase1.js.', tool_calls: [{ id: 'p1e', name: 'edit_file', args: { Path: oldFile } }] },
@@ -140,7 +140,6 @@ test('V2-1 (Module A): schema_version=2, ~16MB incremental O(delta) scan <100ms,
     assert.equal(st1.phase_anchors.length, 1);
     assert.ok(Buffer.byteLength(JSON.stringify(st1.phase_anchors[0]), 'utf8') <= 300);
 
-    // Append Phase 2 delta (~600B) and verify O(delta) scan speed & phase scoping
     const p2 = [
       { step_index: step++, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T01:20:00Z', content: 'Phase 2 active directive DELTA-PHASE2-202' },
       { step_index: step++, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-25T01:20:05Z', content: 'Updated cur_phase2.js.', tool_calls: [{ id: 'p2e', name: 'edit_file', args: { Path: curFile } }] },
@@ -164,7 +163,6 @@ test('V2-1 (Module A): schema_version=2, ~16MB incremental O(delta) scan <100ms,
     assert.ok(sec4.includes('cur_phase2.js'), 'Phase 2 edited file must appear');
     assert.equal(sec4.includes('old_phase1.js'), false, 'Phase 1 file must not pollute Phase 2 active file list');
 
-    // Simulate file rotation/truncation: rewrite transcript_full.jsonl completely so anchor digest mismatches -> safe fallback to full
     const rotated = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T02:00:00Z', content: 'Rotated session ROTATE-303' },
       { step_index: step + 5, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-25T02:05:00Z', content: 'Rotated CP' },
@@ -196,7 +194,6 @@ test('V2-2 (Module A): dual deadline degraded minimal anchor (diag=partial_timeo
     gitRun(s.wsDir, ['commit', '-q', '-m', 'init']);
     fs.writeFileSync(path.join(s.wsDir, 'tracked.js'), 'const a = 2;\n', 'utf8');
 
-    // Create large enough transcript so 0.001s scan_deadline is guaranteed to expire
     const bigPad = 'z'.repeat(12000);
     const recsNoCp = [];
     for (let i = 1; i <= 500; i++) {
@@ -204,17 +201,15 @@ test('V2-2 (Module A): dual deadline degraded minimal anchor (diag=partial_timeo
     }
     recsNoCp.push({ step_index: 501, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T03:00:00Z', content: 'Active turn TIMEOUT-ANCHOR-777' });
 
-    // 1. Negative case: NO checkpoint -> timeout must NOT falsely inject degraded anchor
     writeJsonl(s.tPath, recsNoCp);
     writeJsonl(s.fullPath, recsNoCp);
     const payload = { transcriptPath: s.tPath, workspacePaths: [s.wsDir], conversationId: 'v2-timeout-001' };
     const outNoCp = runPyScript(py, REHYDRATE_PY, payload, {
-      AGY_REHYDRATE_SCAN_BUDGET_SEC: '0.001',
+      AGY_REHYDRATE_SCAN_BUDGET_SEC: '0',
       AGY_REHYDRATE_HARD_BUDGET_SEC: '3.0',
     });
     assert.deepEqual(outNoCp, {}, 'timeout on non-checkpoint normal turn must yield {}');
 
-    // 2. Positive case: with new CHECKPOINT at tail -> timeout emits <=3KB degraded minimal anchor
     const s2 = makeSessionDirs(tmpRoot, 'v2-timeout-002');
     fs.rmSync(s2.wsDir, { recursive: true, force: true });
     fs.cpSync(s.wsDir, s2.wsDir, { recursive: true });
@@ -226,7 +221,7 @@ test('V2-2 (Module A): dual deadline degraded minimal anchor (diag=partial_timeo
     writeJsonl(s2.fullPath, recsWithCp);
     const payload2 = { transcriptPath: s2.tPath, workspacePaths: [s2.wsDir], conversationId: 'v2-timeout-002' };
     const outTimeout = runPyScript(py, REHYDRATE_PY, payload2, {
-      AGY_REHYDRATE_SCAN_BUDGET_SEC: '0.001',
+      AGY_REHYDRATE_SCAN_BUDGET_SEC: '0',
       AGY_REHYDRATE_HARD_BUDGET_SEC: '3.0',
     });
     const degMsg = outTimeout.injectSteps[0]?.systemMessage?.systemMessage || '';
@@ -240,7 +235,6 @@ test('V2-2 (Module A): dual deadline degraded minimal anchor (diag=partial_timeo
     assert.equal(degMsg.includes('.env'), false, 'degraded anchor must filter sensitive .env');
     assert.equal(degMsg.includes('NEVER_LEAK_TIMEOUT'), false);
 
-    // Subsequent turn must be deduplicated cleanly
     assert.deepEqual(runPyScript(py, REHYDRATE_PY, payload2), {});
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
@@ -258,10 +252,8 @@ test('V2-3 (Module B): failures, auto-resolve, verification staleness, secret re
 
     const recs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T04:00:00Z', content: 'Fix failing tests' },
-      // Command fails first, then passes -> must auto-resolve!
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ id: 't1', name: 'run_command', args: { CommandLine: 'npm test' } }] },
       { step_index: 3, type: 'GENERIC', status: 'DONE', tool_call_id: 't1', content: 'Command exited with code 1.\nAssertionError: RESOLVED_BUG_999\n' },
-      // Failed edit_file then fixed edit_file -> must auto-resolve!
       { step_index: 4, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ id: 'e1', name: 'edit_file', args: { Path: target } }] },
       { step_index: 5, type: 'GENERIC', status: 'DONE', tool_call_id: 'e1', content: 'Error: target block not found RESOLVED_EDIT_ERR\n' },
       { step_index: 6, type: 'PLANNER_RESPONSE', status: 'DONE', content: 'Applied fix.', tool_calls: [
@@ -270,14 +262,12 @@ test('V2-3 (Module B): failures, auto-resolve, verification staleness, secret re
       ] },
       { step_index: 7, type: 'GENERIC', status: 'DONE', tool_call_id: 'e2', content: 'Made 1 replacement\n' },
       { step_index: 8, type: 'GENERIC', status: 'DONE', tool_call_id: 't2', content: 'Command exited with code 0.\n# pass 10\n' },
-      // Unresolved failure with secret token in stderr + another edit making npm test pass stale
       { step_index: 9, type: 'PLANNER_RESPONSE', status: 'DONE', content: 'Running lint & tweaking worker.js.', tool_calls: [
         { id: 'l1', name: 'run_command', args: { CommandLine: 'npm run lint' } },
         { id: 'e3', name: 'edit_file', args: { Path: target } },
       ] },
       { step_index: 10, type: 'GENERIC', status: 'DONE', tool_call_id: 'l1', content: 'Command exited with code 2.\nTypeError: bad token sk-proj-SECRETTOKENVALUE9999999999\n' },
       { step_index: 11, type: 'GENERIC', status: 'DONE', tool_call_id: 'e3', content: 'Made 1 replacement\n' },
-      // Interrupted planner error right before compaction
       { step_index: 12, type: 'PLANNER_RESPONSE', status: 'ERROR', error: '503 upstream overloaded', content: '', tool_calls: [] },
       { step_index: 13, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-25T04:05:00Z', content: 'Compacted' },
     ];
@@ -297,14 +287,12 @@ test('V2-3 (Module B): failures, auto-resolve, verification staleness, secret re
     assert.ok(msg.includes('[interrupted | step 12] Planner ERROR: 503 upstream overloaded'));
     assert.ok(msg.includes('[latest-pass | step 8] `npm test` (passed; code modified later at step 11)'));
 
-    // Opt-out flag AGY_REHYDRATE_INCLUDE_FAILURES=0 suppresses section
     const sOff = makeSessionDirs(tmpRoot, 'v2-fail-off');
     writeJsonl(sOff.tPath, recs);
     writeJsonl(sOff.fullPath, recs);
     const msgOff = runPyScript(py, REHYDRATE_PY, { transcriptPath: sOff.tPath, workspacePaths: [s.wsDir], conversationId: 'v2-fail-off' }, { AGY_REHYDRATE_INCLUDE_FAILURES: '0' }).injectSteps[0].systemMessage.systemMessage;
     assert.equal(msgOff.includes('## Recent Failures'), false);
 
-    // Clean session with zero failures/verifies -> 0 bytes overhead
     const sClean = makeSessionDirs(tmpRoot, 'v2-fail-clean');
     const cleanRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Explain architecture' },
@@ -348,7 +336,6 @@ test('V2-4 (Module C): extended READ_TOOLS line-range merging, Live Git cross-re
     gitRun(s.wsDir, ['add', 'src/old_committed.js', 'src/cur_committed.js', 'src/cur_dirty.js', 'src/big_reader.js', 'src/outline_only.js']);
     gitRun(s.wsDir, ['commit', '-q', '-m', 'Phase 1 commit']);
 
-    // Phase 2: commit cur_committed.js, dirty-modify cur_dirty.js, add untracked brand_new.js + sensitive dirty files
     fs.writeFileSync(curCommitted, 'exports.v = 2;\n', 'utf8');
     gitRun(s.wsDir, ['add', 'src/cur_committed.js']);
     gitRun(s.wsDir, ['commit', '-q', '-m', 'Phase 2 committed edit']);
@@ -359,12 +346,10 @@ test('V2-4 (Module C): extended READ_TOOLS line-range merging, Live Git cross-re
     fs.writeFileSync(path.join(s.wsDir, 'tmp', 'scratch.txt'), 'temp scratch\n', 'utf8');
 
     const recs = [
-      // Phase 1 edit before CP1
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Phase 1' },
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'DONE', content: 'Done p1', tool_calls: [{ id: 'o1', name: 'edit_file', args: { Path: oldCommitted } }] },
       { step_index: 3, type: 'GENERIC', status: 'DONE', tool_call_id: 'o1', content: 'ok\n' },
       { step_index: 4, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-25T05:00:00Z', content: 'CP1' },
-      // Phase 2 reads + edits
       { step_index: 5, type: 'USER_INPUT', status: 'DONE', content: 'Phase 2 work' },
       {
         step_index: 6,
@@ -404,7 +389,6 @@ test('V2-4 (Module C): extended READ_TOOLS line-range merging, Live Git cross-re
       assert.equal(msg.includes(forbidden), false, `sensitive/blocked git entry must never leak: ${forbidden}`);
     }
 
-    // Negative case 1: AGY_REHYDRATE_GIT_CONTEXT=0 disables Git context
     const sNoGitEnv = makeSessionDirs(tmpRoot, 'v2-git-off');
     writeJsonl(sNoGitEnv.tPath, recs);
     writeJsonl(sNoGitEnv.fullPath, recs);
@@ -413,7 +397,6 @@ test('V2-4 (Module C): extended READ_TOOLS line-range merging, Live Git cross-re
     assert.equal(msgNoGit.includes('Git: `'), false);
     assert.ok(msgNoGit.includes('- [modified] `src/cur_dirty.js`'));
 
-    // Negative case 2: missing git binary in PATH degrades gracefully without crashing
     const sBadPath = makeSessionDirs(tmpRoot, 'v2-git-missing');
     writeJsonl(sBadPath.tPath, recs);
     writeJsonl(sBadPath.fullPath, recs);
@@ -431,7 +414,6 @@ test('V2-5 (Module D): micro-backoff cp+1 lag elimination, native <CONTEXT_SUMMA
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-modd-'));
   try {
-    // 1. Micro-backoff test: transcript_full.jsonl flushes CHECKPOINT 60ms after PreInvocation starts -> succeeds in same turn!
     const sMb = makeSessionDirs(tmpRoot, 'v2-mb-001');
     const baseRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T06:00:00Z', content: 'Verify micro-backoff MB-ANCHOR-11' },
@@ -439,7 +421,7 @@ test('V2-5 (Module D): micro-backoff cp+1 lag elimination, native <CONTEXT_SUMMA
     ];
     const cpRec = { step_index: 3, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-25T06:01:00Z', content: 'Compacted' };
     writeJsonl(sMb.tPath, [...baseRecs, cpRec]);
-    writeJsonl(sMb.fullPath, baseRecs); // CHECKPOINT NOT YET FLUSHED to transcript_full.jsonl!
+    writeJsonl(sMb.fullPath, baseRecs);
 
     const mbOut = await new Promise((resolve, reject) => {
       const child = spawn(py.executable, ['-X', 'utf8', REHYDRATE_PY], {
@@ -463,7 +445,6 @@ test('V2-5 (Module D): micro-backoff cp+1 lag elimination, native <CONTEXT_SUMMA
     assert.equal(Array.isArray(mbOut.injectSteps), true, 'micro-backoff must catch delayed transcript_full.jsonl flush in the same turn');
     assert.ok(mbOut.injectSteps[0].systemMessage.systemMessage.includes('MB-ANCHOR-11'));
 
-    // 2. Native <CONTEXT_SUMMARY> dedup, dynamic budget (10500 for >=8KB native summary, explicit MAX_BYTES override), PLAN fallback & subagents
     const sD = makeSessionDirs(tmpRoot, 'v2-dedup-001');
     fs.writeFileSync(
       path.join(sD.wsDir, 'PLAN.md'),
@@ -515,7 +496,6 @@ test('V2-5 (Module D): micro-backoff cp+1 lag elimination, native <CONTEXT_SUMMA
     assert.ok(msgD.includes('`auditor` (cid: `11111111-2222-4333-8444-555555555555`)'));
     assert.ok(msgD.includes('`perf-bench` (cid: `66666666-7777-4888-8999-aaaaaaaaaaaa`)'));
 
-    // Explicit AGY_REHYDRATE_MAX_BYTES always takes precedence over auto budget mode
     const sExp = makeSessionDirs(tmpRoot, 'v2-explicit-budget');
     writeJsonl(sExp.tPath, recsD);
     writeJsonl(sExp.fullPath, recsD);
@@ -523,7 +503,6 @@ test('V2-5 (Module D): micro-backoff cp+1 lag elimination, native <CONTEXT_SUMMA
     const stateExp = JSON.parse(fs.readFileSync(sExp.statePath, 'utf8'));
     assert.equal(stateExp.last_telemetry.budget_bytes, 18500);
 
-    // Fallback PLAN.md without checkboxes extracts ## Next Steps / ## Blockers items
     const sFb = makeSessionDirs(tmpRoot, 'v2-plan-fb');
     fs.writeFileSync(path.join(sFb.wsDir, 'PLAN.md'), '# Release Checklist\n## Next Steps\n- Cut v1.1.85 tag\n- Verify checksums\n## Blockers\n- Awaiting CI green\n', 'utf8');
     const fbRecs = [
@@ -557,18 +536,15 @@ test('V2-6 (Module E): Post-Compact Reread Livelock Guard 1-shot trigger & edit/
     writeJsonl(s.fullPath, initRecs);
     const payload = { transcriptPath: s.tPath, workspacePaths: [s.wsDir], conversationId: 'v2-ll-001' };
 
-    // Initial compaction rehydration
     assert.equal(Array.isArray(runPyScript(py, REHYDRATE_PY, payload).injectSteps), true);
 
     const append = (rec) => fs.appendFileSync(s.tPath, JSON.stringify(rec) + '\n', 'utf8');
 
-    // Negative 1: Reading 3 DIFFERENT line-range buckets never triggers livelock
     append({ step_index: 3, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 1, EndLine: 45 } }] });
     append({ step_index: 4, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 101, EndLine: 145 } }] });
     append({ step_index: 5, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 201, EndLine: 245 } }] });
     assert.deepEqual(runPyScript(py, REHYDRATE_PY, payload), {}, 'reading different line buckets must not trigger livelock');
 
-    // Negative 2: Normal edit-then-re-read workflow resets count every edit and NEVER triggers
     let st = 6;
     for (let i = 0; i < 4; i++) {
       append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 10, EndLine: 40 } }] });
@@ -576,7 +552,6 @@ test('V2-6 (Module E): Post-Compact Reread Livelock Guard 1-shot trigger & edit/
       assert.deepEqual(runPyScript(py, REHYDRATE_PY, payload), {}, 'edit-then-re-read cycle must never false-positive');
     }
 
-    // Positive: 3 consecutive unmodified reads in the SAME bucket (L1-50) triggers 1-shot guard (<=380B)
     append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 5, EndLine: 35 } }] });
     assert.deepEqual(runPyScript(py, REHYDRATE_PY, payload), {});
     append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 12, EndLine: 42 } }] });
@@ -588,11 +563,9 @@ test('V2-6 (Module E): Post-Compact Reread Livelock Guard 1-shot trigger & edit/
     assert.ok(warnMsg.includes('engine.js'));
     assert.ok(Buffer.byteLength(warnMsg, 'utf8') <= 380);
 
-    // 4th unmodified read of same (cp_token, key) must be deduped (1-shot)
     append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 1, EndLine: 40 } }] });
     assert.deepEqual(runPyScript(py, REHYDRATE_PY, payload), {}, 'same (cp_token, key) must only warn once');
 
-    // Negative 3: AGY_REHYDRATE_LIVELOCK_GUARD=0 disables guard; >40 steps past checkpoint also suppresses guard
     append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 251, EndLine: 290 } }] });
     append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 251, EndLine: 290 } }] });
     append({ step_index: st++, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'read_file', args: { Path: fA, StartLine: 251, EndLine: 290 } }] });
@@ -618,7 +591,6 @@ test('V2-7 (Module E): Multimodal Stop Guard transient ERROR 1-shot recovery vs 
       return tp;
     };
 
-    // Positive transient error triggers (1-shot, then anti-loop on same turn even if DONE empty follows)
     const transientCases = [
       ['503', 'NO_TOOL_CALL', 'upstream 503 service unavailable', ''],
       ['econnreset', 'ERROR', 'ECONNRESET: socket hang up', ''],
@@ -635,12 +607,10 @@ test('V2-7 (Module E): Multimodal Stop Guard transient ERROR 1-shot recovery vs 
       assert.equal(r1.decision, 'continue', `transient error (${id}) must recover 1-shot`);
       assert.match(r1.reason, /TRANSIENT ERROR/);
 
-      // Shared per-turn retry cap: a subsequent DONE empty response in the SAME user turn must yield {}
       fs.appendFileSync(tp, JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [] }) + '\n', 'utf8');
       assert.deepEqual(runPyScript(py, EMPTY_GUARD_PY, { terminationReason: 'NO_TOOL_CALL', transcriptPath: tp }), {}, 'transient error & empty DONE must share per-turn retry cap');
     }
 
-    // Opt-out AGY_EMPTY_GUARD_RECOVER_ERROR=0 disables transient error recovery while keeping DONE recovery
     const tpOptOut = makeT('optout-err', [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Continue' },
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'ERROR', error: '503 service unavailable', content: '', tool_calls: [] },
@@ -650,7 +620,6 @@ test('V2-7 (Module E): Multimodal Stop Guard transient ERROR 1-shot recovery vs 
       {}
     );
 
-    // send_message exemption still holds on transient error
     const tpSub = makeT('subagent-err', [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Audit' },
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ name: 'send_message', args: { Recipient: 'parent', Message: 'done' } }] },
@@ -659,7 +628,6 @@ test('V2-7 (Module E): Multimodal Stop Guard transient ERROR 1-shot recovery vs 
     ]);
     assert.deepEqual(runPyScript(py, EMPTY_GUARD_PY, { terminationReason: 'ERROR', transcriptPath: tpSub }), {});
 
-    // Strict non-retryable blacklist: NEVER retry any of these!
     const blacklisted = [
       'quota exceeded for workspace',
       'rate limit reached, slow down',
@@ -755,7 +723,6 @@ test('V2-8 (Module F): Lossless managed upgrade from PR #581 V1 (LF & Windows CR
       const mainPath = path.join(configDir, 'hooks', rehydrate.SCRIPT_FILENAME);
       const guardPath = path.join(configDir, 'hooks', rehydrate.EMPTY_GUARD_SCRIPT_FILENAME);
 
-      // Downgrade installed files to authentic V1 copies & strip deployed SHAs to test built-in whitelist
       fs.writeFileSync(mainPath, variant.mainBuf);
       fs.writeFileSync(guardPath, variant.guardBuf);
       const cfg = modulesCfg.loadModulesConfig({ stateDir });
@@ -763,14 +730,12 @@ test('V2-8 (Module F): Lossless managed upgrade from PR #581 V1 (LF & Windows CR
       delete cfg.modules.rehydrate.deployedEmptyGuardSha256;
       modulesCfg.saveModulesConfig(cfg, { stateDir });
 
-      // User custom edit to empty_response_guard.py must block silent overwrite
       fs.writeFileSync(guardPath, '# user customized stop guard\n', 'utf8');
       const skipRes = rehydrate.syncManagedRehydrateUpgrade(opts);
       assert.equal(skipRes.ok, true);
       assert.equal(skipRes.upgraded, false);
       assert.equal(fs.readFileSync(guardPath, 'utf8'), '# user customized stop guard\n');
 
-      // Authentic V1 main + V1 guard upgrade cleanly to V2 without .external.bak or redundant .bak
       fs.writeFileSync(guardPath, variant.guardBuf);
       const upgRes = rehydrate.syncManagedRehydrateUpgrade(opts);
       assert.equal(upgRes.ok, true, `V1->V2 upgrade failed (${variant.name}): ${upgRes.error || ''}`);
@@ -867,7 +832,6 @@ test('V2-10 (Hardening A/B): Multi-timeout monotonicity, cold-start timeout guar
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-hard-ab-'));
   try {
-    // 1. Multi-timeout monotonicity: cp1 done, cp2 at tail -> Turn B degraded timeout -> Turn C timeout must NEVER regress to cp1
     const s1 = makeSessionDirs(tmpRoot, 'v2-mto-001');
     const p1 = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-25T00:00:00Z', content: 'Phase 1 goal' },
@@ -887,7 +851,7 @@ test('V2-10 (Hardening A/B): Multi-timeout monotonicity, cold-start timeout guar
     fs.appendFileSync(s1.tPath, extraText, 'utf8');
     fs.appendFileSync(s1.fullPath, extraText, 'utf8');
 
-    const toEnv = { AGY_REHYDRATE_SCAN_BUDGET_SEC: '0.001', AGY_REHYDRATE_HARD_BUDGET_SEC: '3.0' };
+    const toEnv = { AGY_REHYDRATE_SCAN_BUDGET_SEC: '0', AGY_REHYDRATE_HARD_BUDGET_SEC: '3.0' };
     const outB = runPyScript(py, REHYDRATE_PY, payload1, toEnv);
     assert.ok((outB.injectSteps?.[0]?.systemMessage?.systemMessage || '').includes('checkpoint=804'));
     const stB = JSON.parse(fs.readFileSync(s1.statePath, 'utf8'));
@@ -898,7 +862,6 @@ test('V2-10 (Hardening A/B): Multi-timeout monotonicity, cold-start timeout guar
     const stC = JSON.parse(fs.readFileSync(s1.statePath, 'utf8'));
     assert.equal(stC.done_cp_token, stB.done_cp_token, 'done_cp_token must stay monotonically at checkpoint 804');
 
-    // 2. Cold-start timeout protection: historical checkpoint >16 steps before tail must NOT inject degraded anchor
     const sCold = makeSessionDirs(tmpRoot, 'v2-cold-to');
     const coldRecs = [];
     for (let i = 1; i <= 500; i++) coldRecs.push({ step_index: i, type: 'GENERIC', status: 'DONE', content: bigPad });
@@ -912,9 +875,6 @@ test('V2-10 (Hardening A/B): Multi-timeout monotonicity, cold-start timeout guar
       'cold-start timeout must skip historical checkpoint >16 steps old'
     );
 
-    // 3. Failure state precision: read_file must NOT clear failed edit_file; negative exit caught;
-    //    pass-then-fail clears stale latest-pass; sensitive paths in error snippets redacted;
-    //    tool_use blocks + StartLine-only upgraded via Showing lines; JSON subagent cid extracted
     const s2 = makeSessionDirs(tmpRoot, 'v2-fail-prec');
     const fW = path.join(s2.wsDir, 'worker.js');
     fs.writeFileSync(fW, 'const line = 1;\n'.repeat(120), 'utf8');
@@ -922,10 +882,8 @@ test('V2-10 (Hardening A/B): Multi-timeout monotonicity, cold-start timeout guar
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Debug worker' },
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ id: 'e1', name: 'edit_file', args: { Path: fW } }] },
       { step_index: 3, type: 'GENERIC', status: 'DONE', tool_call_id: 'e1', content: 'Error: Target block missing KEEP_UNRESOLVED_EDIT\n' },
-      // Reading worker.js using Anthropic tool_use block with StartLine only (no EndLine) must NOT erase edit failure!
       { step_index: 4, type: 'PLANNER_RESPONSE', status: 'DONE', content: [{ type: 'tool_use', id: 'r1', name: 'read_file', input: { Path: fW, StartLine: 50 } }] },
       { step_index: 5, type: 'GENERIC', status: 'DONE', tool_call_id: 'r1', content: 'Showing lines 50-110 of 120\n' },
-      // Pass then fail exact same command -> stale pass cleared, negative exit code -1 caught
       { step_index: 6, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ id: 'c1', name: 'run_command', args: { CommandLine: 'npm test' } }] },
       { step_index: 7, type: 'GENERIC', status: 'DONE', tool_call_id: 'c1', content: 'Command exited with code 0.\nok\n' },
       { step_index: 8, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [
@@ -958,7 +916,6 @@ test('V2-11 (Hardening C/D): Git UTF-8/rename/worktree/deleted/nested-untracked/
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-hard-cd-'));
   try {
-    // 1. Git worktree + UTF-8 filename + true rename + deleted file + nested untracked dir + symlink to .env + artifact SPEC.md
     const mainRepo = path.join(tmpRoot, 'main-repo');
     fs.mkdirSync(path.join(mainRepo, 'src'), { recursive: true });
     const tenLines = Array.from({ length: 10 }, (_, i) => `const line${i} = ${i};`).join('\n') + '\n';
@@ -1025,7 +982,6 @@ test('V2-11 (Hardening C/D): Git UTF-8/rename/worktree/deleted/nested-untracked/
       assert.equal(mWt.includes('sneaky_link.txt'), false, 'untracked symlink to .env must be blocked in Git context');
     }
 
-    // 2. /fork parent files must NOT leak across child's prior checkpoint
     const brainF = path.join(tmpRoot, 'brain-fork');
     const wsF = path.join(tmpRoot, 'ws-fork');
     fs.mkdirSync(wsF, { recursive: true });
@@ -1061,7 +1017,6 @@ test('V2-11 (Hardening C/D): Git UTF-8/rename/worktree/deleted/nested-untracked/
     assert.ok(sec4Fork.includes('child_cur.js'));
     assert.equal(sec4Fork.includes('parent_old.js'), false, 'ancestor files prior to child CP1 must not leak into Section 4');
 
-    // 3. Delta scan + compact_timeline must NOT double-tag [Initial Goal] [Original Session Goal]
     const sD = makeSessionDirs(tmpRoot, 'v2-delta-compact');
     const r1 = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Original clean goal DC-1' },
@@ -1092,7 +1047,6 @@ test('V2-12 (Hardening E): Livelock tool_use schema & Stop Guard gRPC blacklist,
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-hard-e-'));
   try {
-    // 1. Livelock guard catches tool_use content blocks (Anthropic schema)
     const s = makeSessionDirs(tmpRoot, 'v2-ll-tooluse');
     const f = path.join(s.wsDir, 'mod.rs');
     fs.writeFileSync(f, 'fn main() {}\n'.repeat(40), 'utf8');
@@ -1119,7 +1073,6 @@ test('V2-12 (Hardening E): Livelock tool_use schema & Stop Guard gRPC blacklist,
     const llOut = runPyScript(py, REHYDRATE_PY, payload);
     assert.ok((llOut.injectSteps?.[0]?.systemMessage?.systemMessage || '').includes('[POST-COMPACT REREAD GUARD]'));
 
-    // 2. Stop Guard gRPC/nested/unit/midstream matrix
     const cases = [
       ['grpc-resource-exhausted', 'upstream RESOURCE_EXHAUSTED: too many requests', '', undefined],
       ['grpc-permission-denied', 'upstream PERMISSION_DENIED', '', undefined],
@@ -1150,7 +1103,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-prod-14-'));
   try {
-    // 1. Background RUNNING/PENDING/IN_PROGRESS/QUEUED tasks + Task Description raise RuntimeError must NEVER trigger [cmd-fail]
     const sBg = makeSessionDirs(tmpRoot, 'v2-prod-bg');
     const bgRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Run long background scripts' },
@@ -1191,7 +1143,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
     assert.equal(msgBg.includes('## Recent Failures'), false, 'RUNNING/QUEUED/IN_PROGRESS background tasks must never emit Recent Failures');
     assert.equal(msgBg.includes('RuntimeError'), false, 'Task Description source code must never leak as error snippet');
 
-    // 2. Completed prior user turn clears stale failures & verification; unfinished/errored prior turn preserves them
     const sTurn = makeSessionDirs(tmpRoot, 'v2-prod-turn-clear');
     const turnDoneRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Turn 1: generate PR evidence' },
@@ -1201,9 +1152,7 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
       ] },
       { step_index: 3, type: 'GENERIC', status: 'DONE', tool_call_id: 'f1', content: 'Command exited with code 1.\nReferenceError: OLD_TURN_STALE_ERR\n' },
       { step_index: 4, type: 'GENERIC', status: 'DONE', tool_call_id: 'v1', content: 'Command exited with code 0.\n# pass 5\n' },
-      // Non-empty DONE reply with zero tool_calls cleanly completes Turn 1
       { step_index: 5, type: 'PLANNER_RESPONSE', status: 'DONE', content: 'PR evidence generated and published cleanly.', tool_calls: [] },
-      // Brand new Turn 2 inquiry -> Turn 1 transient errors & old verify must NOT pollute Turn 2!
       { step_index: 6, type: 'USER_INPUT', status: 'DONE', content: 'Turn 2: research modern harness papers' },
       { step_index: 7, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-26T15:35:00Z', content: 'Compacted' },
     ];
@@ -1218,7 +1167,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Turn 1: run migration' },
       { step_index: 2, type: 'PLANNER_RESPONSE', status: 'DONE', content: '', tool_calls: [{ id: 'f2', name: 'run_command', args: { CommandLine: 'npm run migrate' } }] },
       { step_index: 3, type: 'GENERIC', status: 'DONE', tool_call_id: 'f2', content: 'Command exited with code 1.\nError: ACTIVE_UNRECOVERED_MIGRATION_ERR\n' },
-      // Turn 1 interrupted before finishing -> user replies immediately to fix it
       { step_index: 4, type: 'PLANNER_RESPONSE', status: 'ERROR', error: '503 upstream', content: '', tool_calls: [] },
       { step_index: 5, type: 'USER_INPUT', status: 'DONE', content: 'Fix that migration failure now' },
       { step_index: 6, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-26T15:40:00Z', content: 'Compacted' },
@@ -1228,7 +1176,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
     const msgTurnKeep = runPyScript(py, REHYDRATE_PY, { transcriptPath: sTurnKeep.tPath, workspacePaths: [sTurnKeep.wsDir], conversationId: 'v2-prod-turn-keep' }).injectSteps[0].systemMessage.systemMessage;
     assert.ok(msgTurnKeep.includes('ACTIVE_UNRECOVERED_MIGRATION_ERR'), 'unfinished/errored prior turn failure must be preserved when user follows up');
 
-    // 3. Pre-tool hook prefix, Task Description block, CRLF & zero-fail summary stripping
     const sHook = makeSessionDirs(tmpRoot, 'v2-prod-hook-strip');
     const missingF = path.join(sHook.wsDir, 'nope.js');
     const hookRecs = [
@@ -1277,9 +1224,8 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
     assert.equal(msgHook.includes('DESC_ONLY_NOISE'), false, 'Task Description body must be stripped before snippet extraction');
     assert.ok(msgHook.includes('ENOENT nope.js missing'), 'hook-prefixed read_file failure must still be detected as tool-fail');
 
-    // 4. Subagent lifecycle: 64B CJK role preservation, sender=<cid> completion, manage_subagents kill/kill_all, native # Subagents dedup & completed-turn cleanup
     const sSub = makeSessionDirs(tmpRoot, 'v2-prod-sub-life');
-    const cjkRole = '插件核心与侧栏排序开发工程师'; // 42 UTF-8 bytes (>40B old cap, <=64B new cap)
+    const cjkRole = '插件核心与侧栏排序开发工程师';
     const subBaseRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Delegate parallel work' },
       {
@@ -1298,10 +1244,8 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
       { step_index: 4, type: 'GENERIC', status: 'DONE', tool_call_id: 's2', content: '{"conversationId": "bbbbbbbb-2222-4222-8222-222222222222"}' },
       { step_index: 5, type: 'GENERIC', status: 'DONE', tool_call_id: 's3', content: '{"conversationId": "cccccccc-3333-4333-8333-333333333333"}' },
       { step_index: 6, type: 'GENERIC', status: 'DONE', tool_call_id: 's4', content: '{"conversationId": "dddddddd-4444-4444-8444-444444444444"}' },
-      // s2 and s4 finish via SYSTEM_MESSAGE sender=<cid>
       { step_index: 7, type: 'SYSTEM_MESSAGE', status: 'DONE', content: '[Message] timestamp=2026-12-26T01:00:00Z sender=bbbbbbbb-2222-4222-8222-222222222222 priority=HIGH content=done' },
       { step_index: 8, type: 'SYSTEM_MESSAGE', status: 'DONE', content: '[Message] timestamp=2026-12-26T01:01:00Z sender=dddddddd-4444-4444-8444-444444444444 priority=HIGH content=round1' },
-      // s3 explicitly killed via manage_subagents; s4 re-dispatched via send_message then completed again
       {
         step_index: 9,
         type: 'PLANNER_RESPONSE',
@@ -1317,7 +1261,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
       { step_index: 12, type: 'SYSTEM_MESSAGE', status: 'DONE', content: '[Message] timestamp=2026-12-26T01:02:00Z sender=dddddddd-4444-4444-8444-444444444444 priority=HIGH content=round2-done' },
     ];
 
-    // 4a. Without # Subagents in native summary: ONLY s1 (still in-flight) remains, with full 42B CJK role intact
     const recsSubActive = [...subBaseRecs, { step_index: 13, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-26T01:03:00Z', content: 'Compacted without subagents list' }];
     writeJsonl(sSub.tPath, recsSubActive);
     writeJsonl(sSub.fullPath, recsSubActive);
@@ -1328,7 +1271,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
     assert.equal(msgSubActive.includes('killed-single'), false, 'subagent killed via manage_subagents must be removed');
     assert.equal(msgSubActive.includes('reactivated-then-done'), false, 're-dispatched subagent finished on round 2 must be removed');
 
-    // 4b. With # Subagents in native <CONTEXT_SUMMARY>: ## Active Subagents completely suppressed (zero duplication!)
     const sSubDedup = makeSessionDirs(tmpRoot, 'v2-prod-sub-dedup');
     const recsSubDedup = [
       ...subBaseRecs,
@@ -1345,7 +1287,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
     const msgSubDedup = runPyScript(py, REHYDRATE_PY, { transcriptPath: sSubDedup.tPath, workspacePaths: [sSubDedup.wsDir], conversationId: 'v2-prod-sub-dedup' }).injectSteps[0].systemMessage.systemMessage;
     assert.equal(msgSubDedup.includes('## Active Subagents'), false, 'native # Subagents must completely suppress duplicate Active Subagents section');
 
-    // 4c. manage_subagents kill_all clears remaining active subagents
     const sSubKillAll = makeSessionDirs(tmpRoot, 'v2-prod-sub-killall');
     const recsSubKillAll = [
       ...subBaseRecs,
@@ -1358,7 +1299,6 @@ test('V2-13 (Production Hardening — Issues 1 & 4): background RUNNING tasks, c
     const msgSubKillAll = runPyScript(py, REHYDRATE_PY, { transcriptPath: sSubKillAll.tPath, workspacePaths: [sSubKillAll.wsDir], conversationId: 'v2-prod-sub-killall' }).injectSteps[0].systemMessage.systemMessage;
     assert.equal(msgSubKillAll.includes('## Active Subagents'), false, 'kill_all must clear all active subagents');
 
-    // 4d. Completed prior user turn clears old subagents when a new USER_INPUT arrives
     const sSubPrior = makeSessionDirs(tmpRoot, 'v2-prod-sub-prior');
     const recsSubPrior = [
       ...subBaseRecs,
@@ -1380,7 +1320,6 @@ test('V2-14 (Production Hardening — Issues 2 & 3): porcelain=v2 (unborn, detac
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-prod-23-'));
   try {
-    // 1. Unborn repo (git init, no commits yet) -> head=unborn, staged dirty-mod + untracked
     const sUnborn = makeSessionDirs(tmpRoot, 'v2-git-unborn');
     gitRun(sUnborn.wsDir, ['init', '-q']);
     gitRun(sUnborn.wsDir, ['checkout', '-q', '-b', 'init-branch']);
@@ -1400,7 +1339,6 @@ test('V2-14 (Production Hardening — Issues 2 & 3): porcelain=v2 (unborn, detac
     assert.ok(msgUnborn.includes('- [dirty-mod] `staged.js` (+2/-0)'));
     assert.ok(msgUnborn.includes('- [untracked] `fresh.js`'));
 
-    // 2. Clean Git repo with ZERO touched files -> ZERO Section 4 and ZERO Git boilerplate!
     gitRun(sUnborn.wsDir, ['add', '.']);
     gitRun(sUnborn.wsDir, ['commit', '-q', '-m', 'first commit']);
     const sCleanZero = makeSessionDirs(tmpRoot, 'v2-git-clean-zero');
@@ -1410,7 +1348,6 @@ test('V2-14 (Production Hardening — Issues 2 & 3): porcelain=v2 (unborn, detac
     assert.equal(msgCleanZero.includes('## 4. Active Workspace File Pointers'), false, 'clean repo with 0 touched files must emit ZERO Section 4');
     assert.equal(msgCleanZero.includes('Git: `'), false, 'clean repo with 0 touched files must emit ZERO Git boilerplate');
 
-    // 3. Clean Git repo WITH a read_file -> Section 4 renders with (clean) 1-line Git header
     const sCleanRead = makeSessionDirs(tmpRoot, 'v2-git-clean-read');
     const readRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Inspect staged.js' },
@@ -1424,14 +1361,12 @@ test('V2-14 (Production Hardening — Issues 2 & 3): porcelain=v2 (unborn, detac
     assert.match(msgCleanRead, /Git: `init-branch` @ `[0-9a-f]{8}` \(clean\)/, `expected (clean) 1-line Git header in:\n${msgCleanRead}`);
     assert.ok(msgCleanRead.includes('- [read] `staged.js` (L1-2)'));
 
-    // 4. Detached HEAD + >8 dirty files showing active subset + subdirectory workspace isolation + latency bound
     gitRun(sUnborn.wsDir, ['checkout', '-q', '--detach', 'HEAD']);
     const pkgSub = path.join(sUnborn.wsDir, 'packages', 'sub');
     fs.mkdirSync(pkgSub, { recursive: true });
     for (let i = 1; i <= 10; i++) {
       fs.writeFileSync(path.join(pkgSub, `mod_${String(i).padStart(2, '0')}.js`), `exports.n = ${i};\n`, 'utf8');
     }
-    // Also modify a file outside packages/sub -> must be filtered out when workspacePaths=[pkgSub]
     fs.writeFileSync(path.join(sUnborn.wsDir, 'staged.js'), 'const x = 999;\n', 'utf8');
 
     const sSubWs = makeSessionDirs(tmpRoot, 'v2-git-detached-sub');
@@ -1453,7 +1388,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
   if (!py) return;
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rh-v2-review-15-'));
   try {
-    // 1. Active-file prioritization in >8 dirty-file repo + literal-pathspecs (-dash.js, src/[a].js)
     const sRank = makeSessionDirs(tmpRoot, 'v2-git-active-rank');
     fs.mkdirSync(path.join(sRank.wsDir, 'src'), { recursive: true });
     for (let i = 1; i <= 10; i++) {
@@ -1474,7 +1408,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
     gitRun(sRank.wsDir, ['add', '.']);
     gitRun(sRank.wsDir, ['commit', '-q', '-m', 'init']);
 
-    // Dirty all 10 alphabetical files plus z_active_mod, z_active_read, -dash.js, src/[a].js, src/a.js
     for (let i = 1; i <= 10; i++) {
       fs.writeFileSync(path.join(sRank.wsDir, `a_${String(i).padStart(2, '0')}.js`), `exports.v = ${i * 10};\nexports.extra = true;\n`, 'utf8');
     }
@@ -1513,7 +1446,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
     assert.ok(sec4Rank.includes('- [dirty-mod] `src/[a].js` (+1/-1)'), `bracket filename must retain exact numstat via --literal-pathspecs:\n${sec4Rank}`);
     assert.ok(sec4Rank.includes('- [dirty-mod] `z_active_read.js` (+3/-1)'), `active read dirty file must beat unrelated alphabetical dirty files:\n${sec4Rank}`);
 
-    // 2. Real Git merge conflict (porcelain=v2 `u ` entry)
     const sConf = makeSessionDirs(tmpRoot, 'v2-git-conflict');
     const cFile = path.join(sConf.wsDir, 'conflict.js');
     fs.writeFileSync(cFile, 'const x = 0;\n', 'utf8');
@@ -1538,7 +1470,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
     assert.match(msgConf, /Git: `main` @ `[0-9a-f]{8}` \| 1 dirty file\b/, `singular 1 dirty file header expected:\n${msgConf}`);
     assert.ok(msgConf.includes('- [dirty-mod] `conflict.js`'), `unmerged u entry must surface as [dirty-mod]:\n${msgConf}`);
 
-    // 3. Binary-only single dirty file + full-mode single dirty file -> singular grammar, no false "(showing active subset)"
     const sBin = makeSessionDirs(tmpRoot, 'v2-git-bin-only');
     const logo = path.join(sBin.wsDir, 'logo.png');
     fs.writeFileSync(logo, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]));
@@ -1577,7 +1508,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
     ).injectSteps[0].systemMessage.systemMessage;
     assert.match(msgFull, /Git: `main` @ `[0-9a-f]{8}` \| 1 dirty file\n/, `full mode with all dirty files restored must not falsely say showing active subset:\n${msgFull}`);
 
-    // 4. Exit-0 command whose stdout prints "Command exited with code 1.", snippet edge cases, short-CID kill & planner error-without-ERROR-status
     const sEdge = makeSessionDirs(tmpRoot, 'v2-prod-edge-cases');
     const edgeRecs = [
       { step_index: 1, type: 'USER_INPUT', status: 'DONE', content: 'Run tricky commands and spawn subagent' },
@@ -1629,7 +1559,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
         tool_call_id: 'sa_short',
         content: '{"conversationId": "deadbeef-1234-4123-8123-1234567890ab"}',
       },
-      // Kill full-UUID subagent using 8-char prefix
       {
         step_index: 8,
         type: 'PLANNER_RESPONSE',
@@ -1638,7 +1567,6 @@ test('V2-15 (Review Hardening): active-dirty prioritization, --literal-pathspecs
         tool_calls: [{ id: 'ks', name: 'manage_subagents', args: { Action: 'kill', ConversationId: 'deadbeef' } }],
       },
       { step_index: 9, type: 'GENERIC', status: 'DONE', tool_call_id: 'ks', content: 'Killed\n' },
-      // Planner response with empty status + partial text + non-empty error must NOT set turn_completed=True
       { step_index: 10, type: 'PLANNER_RESPONSE', status: '', error: '503 upstream', content: 'Partial streamed text...', tool_calls: [] },
       { step_index: 11, type: 'USER_INPUT', status: 'DONE', content: 'Retry after 503' },
       { step_index: 12, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-26T03:15:00Z', content: 'CP' },
@@ -1673,8 +1601,9 @@ test('V2-16 (v1.1.87 Baseline Upgrade & acv-native Fallback): lossless upgrade f
   const pinMatch = versionRs.match(/PINNED_REHYDRATE:\s*&str\s*=\s*"([0-9a-f]{64})"/);
   assert.ok(pinMatch, 'native/acv-native/src/version.rs must declare PINNED_REHYDRATE');
   const nativePinnedSha = pinMatch[1];
-  assert.equal(nativePinnedSha, V1187_MAIN_LF, 'acv-native PINNED_REHYDRATE must match v1.1.87 LF SHA256');
-  assert.ok(rehydrate.LEGACY_BUNDLED_REHYDRATE_SHA256S.includes(nativePinnedSha), 'LEGACY_BUNDLED_REHYDRATE_SHA256S must include acv-native PINNED_REHYDRATE');
+  const currentRehydrateLfSha = nativeBin.normalizedPySha256(fs.readFileSync(REHYDRATE_PY));
+  assert.equal(nativePinnedSha, currentRehydrateLfSha, 'acv-native PINNED_REHYDRATE must match current hardened V2 LF SHA256');
+  assert.ok(rehydrate.LEGACY_BUNDLED_REHYDRATE_SHA256S.includes(V1187_MAIN_LF), 'LEGACY_BUNDLED_REHYDRATE_SHA256S must retain v1.1.87 LF SHA256');
 
   const bundled = rehydrate.resolveBundledRehydrateScript();
   const v1187NativeProbe = () => ({
@@ -1685,7 +1614,7 @@ test('V2-16 (v1.1.87 Baseline Upgrade & acv-native Fallback): lossless upgrade f
       name: 'acv-native',
       protocol: 1,
       capabilities: [nativeBin.CAP_REHYDRATE],
-      parityPins: { [rehydrate.SCRIPT_FILENAME]: nativePinnedSha }
+      parityPins: { [rehydrate.SCRIPT_FILENAME]: V1187_MAIN_LF }
     }
   });
   const rtNoPy = rehydrate.resolveHookRuntime(

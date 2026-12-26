@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use crate::fsguard::{is_link, is_reg_nosym, open_rb_nofollow, paths_equal, realpath, safe_cid};
-use crate::hook::rehydrate::stream::{stream_full, Segment};
+use crate::hook::rehydrate::stream::{stream_full, DeltaResumeOpts, Segment};
 use crate::hook::Abort;
 use crate::py::int::env_int;
 use crate::py::json::{parse_json_py, strict_int};
@@ -43,6 +43,9 @@ pub fn walk_ancestors(
     let Some(brain) = brain_dir else {
         return Ok((vec![child_seg], "", false));
     };
+    if child_seg.scan_mode == "delta" {
+        return Ok((vec![child_seg], "", false));
+    }
     let Some(child_first) = child_seg.first_step else {
         return Ok((vec![child_seg], "", false));
     };
@@ -153,7 +156,16 @@ pub fn walk_ancestors(
             break;
         }
 
-        let mut p_seg = stream_full(&p_full, None, "", need, false, deadline, fallback_cwd)?;
+        let mut p_seg = stream_full(
+            &p_full,
+            None,
+            "",
+            need,
+            false,
+            deadline,
+            fallback_cwd,
+            DeltaResumeOpts::default(),
+        )?;
         if p_seg.timed_out {
             segs.reverse();
             return Ok((segs, "timed_out", false));

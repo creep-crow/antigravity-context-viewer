@@ -56,6 +56,8 @@
 | `AGY_REHYDRATE_GIT_CONTEXT` | `1` | 设为 `0` 时关闭只读实时 Git 分支、脏文件与 diff 统计采集 |
 | `AGY_REHYDRATE_LIVELOCK_GUARD` | `1` | 设为 `0` 时关闭压缩后 40 步内的重复读盘 1-shot 守护 |
 | `AGY_REHYDRATE_MICRO_BACKOFF_MS` | `80,150,250` | `transcript_full.jsonl` 尚未落盘目标检查点时的微退避毫秒序列，设 `0` 可关闭 |
+| `AGY_REHYDRATE_SCAN_BUDGET_SEC` | `5.8` | 转录日志扫描预算秒数（范围 `0`–`hard - 0.04`）；超时后降级输出 `<= 3KB` 最小锚点，设 `0` 可立即触发降级路径 |
+| `AGY_REHYDRATE_HARD_BUDGET_SEC` | `7.0` | 单次 `PreInvocation` 回水 Hook 的总硬截止秒数（钳制范围 `0.05`–`12.0`） |
 | `AGY_REHYDRATE_FORK_MODE` | `explicit` | 可选 `/fork` 衔接模式：`explicit` 仅在用户手动维护 `<brain>/fork_lineage.json`（或首条记录含显式父 ID）时生效；`off` 关闭 |
 | `AGY_REHYDRATE_MAX_PARENT_WAITS` | `2` | `/fork` 父会话日志尚未落盘 `K - 1` 步时的最大等待轮次 |
 | `AGY_REHYDRATE_ALLOW_DIRS` | 空 | 额外允许恢复文件的工作区目录列表（以系统路径分隔符分隔） |

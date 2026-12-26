@@ -9,9 +9,11 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 
 HOSTS = ("antigravity-cli", "antigravity", "antigravity-ide")
@@ -162,7 +164,17 @@ INJECTION_TAG_RE = re.compile(
     r"(?i)</?(?:system(?:message)?|user_request|additional_metadata|context_summary)\b[^>]*>|"
     r"\[(?:LATEST ACTIVE USER TURN|POST-COMPACT REHYDRATION|POST-COMPACT REREAD GUARD|EMPTY-RESPONSE RECOVERY GUARD)[^\]]*\]"
 )
+SYSTEM_CONTAINER_TAG_RE = re.compile(r"(?i)</?system(?:message)?\b[^>]*>")
 CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+MULTI_SPACE_RE = re.compile(r" {2,}")
+GIT_SAFE_PREFIX = (
+    "--no-optional-locks",
+    "--literal-pathspecs",
+    "-c", "core.fsmonitor=false",
+    "-c", "core.untrackedCache=false",
+    "-c", "diff.external=",
+    "-c", "core.hooksPath=",
+)
 
 
 def _strict_int(v: object) -> bool:
@@ -335,6 +347,7 @@ def _is_sensitive_rel_parts(rel_parts: tuple[str, ...], name: str, stem: str, su
     if (
         nm in BLOCKED_NAMES
         or nm.startswith(".env.")
+        or ".env." in nm
         or ".tfstate" in nm
         or any(nm.startswith(f"{k}.") for k in ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "id_ecdsa_sk", "id_ed25519_sk"))
         or any(s in st for s in ("secret", "credential", "service-account", "service_account", "firebase-adminsdk"))
@@ -712,12 +725,53 @@ def _extract_read_targets(tn: str, args: dict, fallback_cwd: str) -> list[tuple[
         fp = _resolve_tool_path(raw_fp, base)
         if not fp:
             return []
+        media_tag = ""
+        doc_opts = args.get("DocumentOptions")
+        if isinstance(doc_opts, dict):
+            sp = doc_opts.get("StartPage")
+            ep = doc_opts.get("EndPage")
+            if _strict_int(sp) and sp >= 1:
+                if _strict_int(ep) and ep >= 1:
+                    media_tag = f"page:{min(sp, ep)}-{max(sp, ep)}"
+                else:
+                    media_tag = f"page:{sp}+"
+            elif _strict_int(ep) and ep >= 1:
+                media_tag = f"page:1-{ep}"
+        if not media_tag and isinstance(args.get("SpreadsheetOptions"), dict):
+            ss_opts = args["SpreadsheetOptions"]
+            si_v = ss_opts.get("SheetIndex")
+            vc_v = ss_opts.get("VisibleCells")
+            si_s = str(si_v) if (_strict_int(si_v) and si_v >= 1) else ""
+            vc_s = _clean_inline(_redact(vc_v.strip()), 32) if isinstance(vc_v, str) and vc_v.strip() else ""
+            if si_s or vc_s:
+                media_tag = f"sheet:{si_s or '1'}:{vc_s}" if vc_s else f"sheet:{si_s}"
+        if not media_tag and isinstance(args.get("AudioOptions"), dict):
+            ao = args["AudioOptions"]
+            st_v, et_v = ao.get("StartTime"), ao.get("EndTime")
+            if (_strict_int(st_v) and st_v >= 0) or (_strict_int(et_v) and et_v >= 0):
+                st_s = str(st_v) if (_strict_int(st_v) and st_v >= 0) else "0"
+                et_s = str(et_v) if (_strict_int(et_v) and et_v >= 0) else "+"
+                media_tag = f"audio:{st_s}-{et_s}"
+        if not media_tag and isinstance(args.get("VideoOptions"), dict):
+            vo = args["VideoOptions"]
+            st_v, et_v = vo.get("StartTime"), vo.get("EndTime")
+            if (_strict_int(st_v) and st_v >= 0) or (_strict_int(et_v) and et_v >= 0):
+                st_s = str(st_v) if (_strict_int(st_v) and st_v >= 0) else "0"
+                et_s = str(et_v) if (_strict_int(et_v) and et_v >= 0) else "+"
+                media_tag = f"video:{st_s}-{et_s}"
+        if media_tag:
+            targets.append((fp, None, media_tag))
+            return targets
         s_raw = args.get("StartLine")
         if s_raw is None:
             s_raw = args.get("start_line") if args.get("start_line") is not None else args.get("startLine")
         e_raw = args.get("EndLine")
         if e_raw is None:
             e_raw = args.get("end_line") if args.get("end_line") is not None else args.get("endLine")
+        bo_raw = args.get("ByteOffset")
+        if bo_raw is None:
+            bo_raw = args.get("byte_offset") if args.get("byte_offset") is not None else args.get("byteOffset")
+        byte_off = bo_raw if (_strict_int(bo_raw) and bo_raw > 0) else 0
         rng: tuple[int, int] | None = None
         tag = ""
         if _strict_int(s_raw) and s_raw >= 1:
@@ -727,6 +781,8 @@ def _extract_read_targets(tn: str, args: dict, fallback_cwd: str) -> list[tuple[
                 tag = f"L{s_raw}+"
         elif _strict_int(e_raw) and e_raw >= 1:
             rng = (1, e_raw)
+        if byte_off > 0:
+            tag = f"{tag}@b{byte_off}" if tag else f"b{byte_off}"
         targets.append((fp, rng, tag))
         return targets
 
@@ -857,21 +913,30 @@ def _display_path_or_redacted(raw_path: str, roots: list[Path] | None = None) ->
 
 
 def _redact_sensitive_paths_in_text(text: str, roots: list[Path] | None = None) -> str:
-    def _repl(m: re.Match[str]) -> str:
-        tok = m.group(0)
-        if tok.startswith("[REDACTED"):
-            return tok
-        core = re.sub(r":\d+(?::\d+)?$", "", tok).rstrip(".:;")
+    def _is_sensitive_tok(candidate: str) -> bool:
+        core = re.sub(r":\d+(?::\d+)?$", "", candidate).rstrip(".:;")
         if not core:
-            return tok
+            return False
+        low = core.lower()
         looks_like_path = (
             "/" in core
             or "\\" in core
             or (core.startswith(".") and len(core) >= 4)
-            or core.lower() in BLOCKED_NAMES
+            or low in BLOCKED_NAMES
+            or ".env." in low
             or ("." in core and Path(core).suffix.lower() in SENSITIVE_CHECK_EXTS)
         )
-        if looks_like_path and _is_sensitive_path_str(core, roots):
+        return looks_like_path and _is_sensitive_path_str(core, roots)
+
+    def _repl(m: re.Match[str]) -> str:
+        tok = m.group(0)
+        if tok.startswith("[REDACTED"):
+            return tok
+        if "=" in tok:
+            left, right = tok.split("=", 1)
+            if left and "/" not in left and "\\" not in left and right and not right.startswith("[REDACTED") and _is_sensitive_tok(right):
+                return f"{left}=[redacted-sensitive-path]"
+        if _is_sensitive_tok(tok):
             return "[redacted-sensitive-path]"
         return tok
 
@@ -937,8 +1002,8 @@ def _summarize_tools_compact(tcs: list, include_cmd: bool) -> str:
         counts[name] = counts.get(name, 0) + 1
         if include_cmd and name in SHELL_TOOLS:
             args = _tool_args(tc)
-            s = _redact(str(args.get("toolSummary") or args.get("Description") or name).strip())
-            cmd = _redact(args["CommandLine"]) if isinstance(args.get("CommandLine"), str) else ""
+            s = _strip_protocol_tags(_redact(str(args.get("toolSummary") or args.get("Description") or name).strip()))
+            cmd = _strip_protocol_tags(_redact(args["CommandLine"])) if isinstance(args.get("CommandLine"), str) else ""
             if cmd:
                 cmds.append(f"{s} | cmd: {cmd}")
     if not counts:
@@ -1123,11 +1188,13 @@ def _stream_full(
                 raw_targets = meta.get("read_targets", [])
                 resolved_targets: list[tuple[str, tuple[int, int] | None, str]] = []
                 for fp, rng, tag in raw_targets:
-                    if rng is None and tag.startswith("L") and tag.endswith("+"):
+                    base_tag, sep, b_suffix = tag.partition("@b")
+                    if rng is None and base_tag.startswith("L") and base_tag.endswith("+"):
                         if m_show := SHOWING_LINES_RE.search(txt[:240]):
                             s_v, e_v = int(m_show.group(1)), int(m_show.group(2))
                             if s_v >= 1 and e_v >= 1:
-                                rng, tag = (min(s_v, e_v), max(s_v, e_v)), ""
+                                rng = (min(s_v, e_v), max(s_v, e_v))
+                                tag = f"b{b_suffix}" if sep else ""
                     resolved_targets.append((fp, rng, tag))
                 record_read_meta(resolved_targets)
                 if inc_failures:
@@ -1333,7 +1400,7 @@ def _stream_full(
                 txt = META_RE.sub("", raw_u_txt)
                 if um := REQ_RE.search(txt):
                     txt = um.group(1)
-                if prompt := _redact(txt.strip()):
+                if prompt := _strip_system_container_tags(_redact(txt.strip())).strip():
                     res["prompts"].append(prompt)
                     res["entries"].append(f"[User | step {si}]\n{prompt}")
             elif rtype == "PLANNER_RESPONSE":
@@ -1354,7 +1421,7 @@ def _stream_full(
                             "summary": f"- [interrupted | step {si}] Planner {err_label}" + (f": {snippet}" if snippet and snippet != err_label else ""),
                         }
                     continue
-                body = _redact(_extract_text(rec.get("content")).strip())
+                body = _strip_system_container_tags(_redact(_extract_text(rec.get("content")).strip())).strip()
                 tcs = _extract_tool_calls(rec)
                 turn_completed = (p_status in ("", "DONE")) and bool(body) and not bool(tcs)
                 if inc_failures and (body or tcs):
@@ -1456,8 +1523,8 @@ def _stream_full(
                         streak["counts"][tn] = streak["counts"].get(tn, 0) + 1
                         if inc_cmd and tn in SHELL_TOOLS:
                             args = _tool_args(tc)
-                            s = _redact(str(args.get("toolSummary") or args.get("Description") or tn).strip())
-                            cmd = _redact(args["CommandLine"]) if isinstance(args.get("CommandLine"), str) else ""
+                            s = _strip_protocol_tags(_redact(str(args.get("toolSummary") or args.get("Description") or tn).strip()))
+                            cmd = _strip_protocol_tags(_redact(args["CommandLine"])) if isinstance(args.get("CommandLine"), str) else ""
                             if cmd:
                                 streak["cmds"].append(f"{s} | cmd: {cmd}")
             elif rtype not in ("CHECKPOINT", "SYSTEM_MESSAGE"):
@@ -1536,9 +1603,34 @@ def _walk_ancestors(child_seg: dict, brain_dir: Path | None, child_cid: str, lat
     return segs, "", False
 
 
+def _strip_protocol_tags(s: str) -> str:
+    out = _sanitize(s)
+    for _ in range(8):
+        nxt = INJECTION_TAG_RE.sub(" ", out)
+        if nxt == out:
+            return out
+        out = nxt
+    if INJECTION_TAG_RE.search(out):
+        out = re.sub(r"[<>\[\]]", " ", out)
+    return out
+
+
+def _strip_system_container_tags(s: str) -> str:
+    out = _sanitize(s)
+    for _ in range(8):
+        nxt = SYSTEM_CONTAINER_TAG_RE.sub(" ", out)
+        if nxt == out:
+            return out
+        out = nxt
+    if SYSTEM_CONTAINER_TAG_RE.search(out):
+        out = re.sub(r"[<>]", " ", out)
+    return out
+
+
 def _clean_inline(s: str, limit: int) -> str:
-    cleaned = INJECTION_TAG_RE.sub("", _sanitize(s))
-    cleaned = CTRL_CHAR_RE.sub(" ", cleaned).replace("`", "'").strip()
+    cleaned = _strip_protocol_tags(s)
+    cleaned = CTRL_CHAR_RE.sub(" ", cleaned).replace("`", "'")
+    cleaned = MULTI_SPACE_RE.sub(" ", cleaned).strip()
     return _u8slice(cleaned, limit)
 
 
@@ -1653,6 +1745,20 @@ def _find_git_top(root: Path) -> Path | None:
         marker = cur / ".git"
         try:
             if marker.exists() and not _is_link(marker):
+                if marker.is_file():
+                    if not _is_reg_nosym(marker):
+                        return None
+                    with _open_rb(marker) as mf:
+                        raw = mf.read(4096)
+                    if b"\x00" in raw:
+                        return None
+                    first_line = raw.decode("utf-8", errors="replace").splitlines()[0].strip() if raw else ""
+                    if first_line.lower().startswith("gitdir:"):
+                        target = first_line[7:].strip().strip('"').strip("'")
+                        if not target or "\x00" in target or target.startswith(("\\\\", "//")):
+                            return None
+                    else:
+                        return None
                 return Path(os.path.realpath(cur))
         except OSError:
             return None
@@ -1764,22 +1870,77 @@ def _parse_numstat_z(raw_bytes: bytes, top_path: Path, ws_root: Path, diff_stats
             diff_stats[rel_posix] = "bin"
 
 
-def _run_git_cmd(args: list[str], timeout: float) -> tuple[bool, bytes]:
-    if timeout <= 0.02:
+def _resolve_safe_git_exe(blocked_roots: list[Path]) -> str | None:
+    raw_path = os.environ.get("PATH", "")
+    if not raw_path.strip():
+        return None
+    clean_dirs: list[str] = []
+    for entry in raw_path.split(os.pathsep):
+        e = entry.strip().strip('"')
+        if not e or e in (".", "./", ".\\") or e.startswith(("\\\\", "//")):
+            continue
+        clean_dirs.append(e)
+    if not clean_dirs:
+        return None
+    exe = shutil.which("git", path=os.pathsep.join(clean_dirs))
+    if not exe or exe.startswith(("\\\\", "//")):
+        return None
+    try:
+        p_raw = Path(exe)
+        p_real = Path(os.path.realpath(exe))
+        for r in blocked_roots:
+            try:
+                r_real = Path(os.path.realpath(r))
+                if p_real == r_real or p_real.is_relative_to(r_real):
+                    return None
+                if p_raw == r_real or p_raw.is_relative_to(r_real):
+                    return None
+            except Exception:
+                continue
+    except Exception:
+        return None
+    return exe
+
+
+def _safe_git_cwd(safe_cwd: Path | None, blocked_roots: list[Path]) -> Path | None:
+    candidates: list[Path] = []
+    if safe_cwd is not None:
+        candidates.append(safe_cwd)
+    try:
+        candidates.append(Path(tempfile.gettempdir()))
+    except Exception:
+        pass
+    for cand in candidates:
+        try:
+            if not cand.is_dir() or _is_link(cand):
+                continue
+            c_real = Path(os.path.realpath(cand))
+            if any(c_real == r or c_real.is_relative_to(r) for r in blocked_roots):
+                continue
+            return c_real
+        except Exception:
+            continue
+    return None
+
+
+def _run_git_cmd(args: list[str], timeout: float, git_exe: str, safe_cwd: Path) -> tuple[bool, bytes]:
+    if timeout <= 0.02 or not git_exe:
         return False, b""
     git_env = dict(os.environ)
     git_env["GIT_OPTIONAL_LOCKS"] = "0"
+    git_env["GIT_TERMINAL_PROMPT"] = "0"
     kwargs: dict = {
         "capture_output": True,
         "shell": False,
         "timeout": timeout,
         "check": False,
         "env": git_env,
+        "cwd": str(safe_cwd),
     }
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
-        proc = subprocess.run(["git", "--literal-pathspecs", *args], **kwargs)
+        proc = subprocess.run([git_exe, *GIT_SAFE_PREFIX, *args], **kwargs)
         return proc.returncode == 0, proc.stdout or b""
     except Exception:
         return False, b""
@@ -1818,6 +1979,7 @@ def _collect_git_context(
     deadline: float,
     active_mods: list[str] | None = None,
     active_reads: list[str] | None = None,
+    safe_cwd: Path | None = None,
 ) -> tuple[dict | None, int]:
     t0 = time.monotonic()
     if not _env_flag("AGY_REHYDRATE_GIT_CONTEXT", True) or not roots:
@@ -1826,6 +1988,11 @@ def _collect_git_context(
     top_path = _find_git_top(ws_root)
     if top_path is None:
         return None, 0
+    blocked_roots = [*roots, top_path]
+    git_exe = _resolve_safe_git_exe(blocked_roots)
+    cwd_path = _safe_git_cwd(safe_cwd, blocked_roots)
+    if not git_exe or cwd_path is None:
+        return None, int((time.monotonic() - t0) * 1000)
     git_deadline = min(deadline, t0 + 0.50)
 
     st_timeout = min(0.45, max(0.0, git_deadline - time.monotonic()))
@@ -1837,7 +2004,7 @@ def _collect_git_context(
                 status_cmd.extend(["--", sub_rel])
         except ValueError:
             pass
-    ok_st, out_st = _run_git_cmd(status_cmd, st_timeout)
+    ok_st, out_st = _run_git_cmd(status_cmd, st_timeout, git_exe, cwd_path)
     if not ok_st:
         return None, int((time.monotonic() - t0) * 1000)
 
@@ -2001,6 +2168,8 @@ def _collect_git_context(
             ok_diff, out_diff = _run_git_cmd(
                 ["-C", str(top_path), "diff", "HEAD", "--numstat", "-z", "--no-color", "--", *diff_paths],
                 diff_timeout,
+                git_exe,
+                cwd_path,
             )
             if ok_diff:
                 _parse_numstat_z(out_diff, top_path, ws_root, diff_stats)
@@ -2008,6 +2177,8 @@ def _collect_git_context(
             ok_c, out_c = _run_git_cmd(
                 ["-C", str(top_path), "diff", "--cached", "--numstat", "-z", "--no-color", "--", *diff_paths],
                 diff_timeout,
+                git_exe,
+                cwd_path,
             )
             if ok_c:
                 _parse_numstat_z(out_c, top_path, ws_root, diff_stats)
@@ -2016,6 +2187,8 @@ def _collect_git_context(
                 ok_w, out_w = _run_git_cmd(
                     ["-C", str(top_path), "diff", "--numstat", "-z", "--no-color", "--", *diff_paths],
                     min(0.25, rem2),
+                    git_exe,
+                    cwd_path,
                 )
                 if ok_w:
                     _parse_numstat_z(out_w, top_path, ws_root, diff_stats)
@@ -2125,7 +2298,7 @@ def _eligible_files(
                 codecs.getincrementaldecoder("utf-8")("strict").decode(buf[:read_cap], final=len(buf) <= read_cap)
                 if mode == "pointers" else buf[:read_cap].decode("utf-8", errors="strict")
             )
-            clean_txt = _redact(txt) if redact else txt
+            clean_txt = _strip_system_container_tags(_redact(txt) if redact else txt)
             seen.add(rp)
             if mode == "pointers":
                 h1 = _first_heading(clean_txt)
@@ -2435,6 +2608,8 @@ def _build_message(
     git_ctx: dict | None = None,
     phase_anchors: list[dict] | None = None,
     suppress_subagents: bool = False,
+    saved_first_prompt: str = "",
+    saved_latest_prompt: str = "",
 ) -> str:
     diag_s = f" | fork_diag={diag}" if diag else ""
     hdr = (
@@ -2446,15 +2621,22 @@ def _build_message(
     prompts: list[tuple[bool, str]] = []
     entries: list[tuple[bool, str]] = []
 
-    if segments[-1].get("scan_mode") == "delta" and phase_anchors:
-        first_intent = str(phase_anchors[0].get("first_intent") or "").strip()
+    if segments[-1].get("scan_mode") == "delta" and (phase_anchors or saved_first_prompt or saved_latest_prompt):
+        anchor_first = str(phase_anchors[0].get("first_intent") or "").strip() if phase_anchors else ""
+        anchor_last = str(phase_anchors[-1].get("last_user") or "").strip() if phase_anchors else ""
+        first_intent = saved_first_prompt.strip() or anchor_first
         cur_first = segments[0]["prompts"][0] if segments[0]["prompts"] else ""
-        if first_intent and first_intent not in cur_first:
-            prompts.append((True, f"[Original Session Goal] {first_intent}"))
-        if not any(s["prompts"] for s in segments):
-            last_u = str(phase_anchors[-1].get("last_user") or "").strip()
-            if last_u and last_u != first_intent:
+        has_cur_prompts = any(s["prompts"] for s in segments)
+        if not has_cur_prompts:
+            last_u = saved_latest_prompt.strip() or anchor_last
+            if first_intent and last_u and not last_u.startswith(first_intent) and first_intent != last_u:
+                prompts.append((True, f"[Original Session Goal] {first_intent}"))
+            if last_u:
                 prompts.append((True, last_u))
+            elif first_intent:
+                prompts.append((True, f"[Original Session Goal] {first_intent}"))
+        elif first_intent and first_intent not in cur_first:
+            prompts.append((True, f"[Original Session Goal] {first_intent}"))
 
     for idx, seg in enumerate(segments):
         if idx > 0 and (prompts or entries):
@@ -2563,7 +2745,7 @@ def _build_message(
         fp_s = r_files(rem_main - _u8len(cp_s) - (2 if cp_s else 0))
 
     body_parts = [x for x in (cp_s, aux_block, fp_s) if x]
-    return _close_fences(hdr + "\n\n".join(body_parts), max_bytes)
+    return _close_fences(_strip_system_container_tags(hdr + "\n\n".join(body_parts)), max_bytes)
 
 
 def _peek_tail_checkpoint(t_path: Path) -> dict:
@@ -2643,7 +2825,7 @@ def _read_tail_latest_user_prompt(t_path: Path) -> str:
                 txt = META_RE.sub("", _extract_text(rec.get("content")))
                 if um := REQ_RE.search(txt):
                     txt = um.group(1)
-                prompt = _redact(txt.strip())
+                prompt = _strip_system_container_tags(_redact(txt.strip())).strip()
                 if prompt:
                     return prompt
     except Exception:
@@ -2670,15 +2852,23 @@ def _build_degraded_anchor(
 
     latest_u = partial_prompts[-1] if partial_prompts else _read_tail_latest_user_prompt(t_path)
     if not latest_u:
+        latest_u = str(state.get("latest_user_prompt") or "").strip()
+    if not latest_u:
         anchors = state.get("phase_anchors")
         if isinstance(anchors, list) and anchors and isinstance(anchors[-1], dict):
             latest_u = str(anchors[-1].get("last_user") or "").strip()
     if latest_u:
-        sections.append(f"## 1. Latest Active User Turn\n- [LATEST ACTIVE USER TURN] {_u8slice(latest_u, 900)}")
+        safe_latest_u = MULTI_SPACE_RE.sub(" ", _strip_protocol_tags(latest_u)).strip()
+        if safe_latest_u:
+            sections.append(f"## 1. Latest Active User Turn\n- [LATEST ACTIVE USER TURN] {_u8slice(safe_latest_u, 900)}")
 
     roots, art_roots = _resolve_workspace_roots(payload, hard_deadline)
     if time.monotonic() + 0.08 < hard_deadline:
-        git_ctx, _ = _collect_git_context(roots, min(hard_deadline - 0.04, time.monotonic() + 0.35))
+        git_ctx, _ = _collect_git_context(
+            roots,
+            min(hard_deadline - 0.04, time.monotonic() + 0.35),
+            safe_cwd=t_path.parent,
+        )
         if git_ctx:
             g_sec = _render_git_sec(git_ctx, 900)
             if g_sec:
@@ -2712,7 +2902,7 @@ def _build_degraded_anchor(
 
     if not sections:
         return ""
-    return _close_fences(hdr + "\n\n".join(sections), DEGRADED_MAX_BYTES)
+    return _close_fences(_strip_system_container_tags(hdr + "\n\n".join(sections)), DEGRADED_MAX_BYTES)
 
 
 def _update_phase_anchors(prev_anchors: object, cp: int, uid: str, segments: list[dict], git_ctx: dict | None) -> list[dict]:
@@ -2743,30 +2933,38 @@ def _update_phase_anchors(prev_anchors: object, cp: int, uid: str, segments: lis
     }
     while len(json.dumps(entry, ensure_ascii=False).encode("utf-8")) > 300 and entry["key_files"]:
         entry["key_files"].pop()
-    while len(json.dumps(entry, ensure_ascii=False).encode("utf-8")) > 300 and len(entry["last_user"]) > 32:
-        entry["last_user"] = _u8slice(entry["last_user"], len(entry["last_user"]) - 16)
-    while len(json.dumps(entry, ensure_ascii=False).encode("utf-8")) > 300 and len(entry["first_intent"]) > 32:
-        entry["first_intent"] = _u8slice(entry["first_intent"], len(entry["first_intent"]) - 16)
+    while len(json.dumps(entry, ensure_ascii=False).encode("utf-8")) > 300 and _u8len(entry["last_user"]) > 32:
+        entry["last_user"] = _u8slice(entry["last_user"], _u8len(entry["last_user"]) - 16)
+    while len(json.dumps(entry, ensure_ascii=False).encode("utf-8")) > 300 and _u8len(entry["first_intent"]) > 32:
+        entry["first_intent"] = _u8slice(entry["first_intent"], _u8len(entry["first_intent"]) - 16)
     anchors = [a for a in anchors if a.get("cp") != cp]
     anchors.append(entry)
     return anchors[-4:]
 
 
 def _reread_bucket(rng: tuple[int, int] | None, tag: str) -> str:
-    if tag in ("outline", "skeleton"):
+    if tag in ("outline", "skeleton") or tag.startswith(("sym:", "page:", "sheet:", "audio:", "video:")):
         return tag
-    if tag.startswith("sym:"):
-        return tag
-    if tag.startswith("L") and tag.endswith("+") and tag[1:-1].isdigit():
-        s = int(tag[1:-1])
+    byte_suffix = ""
+    base_tag = tag
+    if "@b" in tag:
+        lhs, rhs = tag.split("@b", 1)
+        if rhs.isdigit():
+            base_tag = lhs
+            byte_suffix = f"@b{rhs}"
+    elif tag.startswith("b") and tag[1:].isdigit():
+        base_tag = ""
+        byte_suffix = f"@{tag}"
+    if base_tag.startswith("L") and base_tag.endswith("+") and base_tag[1:-1].isdigit():
+        s = int(base_tag[1:-1])
         bs = ((max(1, s) - 1) // 50) * 50 + 1
-        return f"L{bs}+"
+        return f"L{bs}+{byte_suffix}"
     if rng is None:
-        return "full"
+        return f"full{byte_suffix}"
     s, e = rng
     bs = ((s - 1) // 50) * 50 + 1
     be = (((e - 1) // 50) + 1) * 50
-    return f"L{bs}-{be}"
+    return f"L{bs}-{be}{byte_suffix}"
 
 
 def _check_reread_livelock(
@@ -3001,8 +3199,8 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
                 "injected_bytes": _u8len(degraded_msg),
                 "elapsed_ms": int((time.monotonic() - start_ts) * 1000),
             }
-            _save_state(state_path, state)
-            if degraded_msg:
+            saved_deg = _save_state(state_path, state)
+            if degraded_msg and saved_deg:
                 return emit({"injectSteps": [{"systemMessage": {"systemMessage": degraded_msg}}]})
             return emit({})
         if scan.get("offset", 0) > 0:
@@ -3051,8 +3249,8 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
             except Exception:
                 pass
         clear_waits()
-        _save_state(state_path, sb)
-        if msg:
+        saved = _save_state(state_path, sb)
+        if msg and saved:
             emit({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]})
         else:
             emit({})
@@ -3062,8 +3260,9 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         if 0 < (scan["max_step"] - cp) <= LIVELOCK_WINDOW_STEPS:
             nudge_msg = _check_reread_livelock(t_path, cp, tok, sb, payload, fallback_cwd, hard_deadline)
         if nudge_msg:
-            _save_state(state_path, sb)
-            return emit({"injectSteps": [{"systemMessage": {"systemMessage": nudge_msg}}]})
+            if _save_state(state_path, sb):
+                return emit({"injectSteps": [{"systemMessage": {"systemMessage": nudge_msg}}]})
+            return emit({})
         if scan["offset"] != state.get("checked_offset") or not existed or sb.get("livelock_tracker") != state.get("livelock_tracker"):
             _save_state(state_path, sb)
         return emit({})
@@ -3094,7 +3293,17 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
     if _is_link(full_path) or _is_link(full_path.parent):
         return emit({})
 
-    if _is_reg_nosym(full_path):
+    def _full_file_sig() -> tuple[int, int, int] | None:
+        if not _is_reg_nosym(full_path):
+            return None
+        try:
+            st_f = full_path.lstat()
+            return (st_f.st_ino, st_f.st_size, st_f.st_mtime_ns)
+        except OSError:
+            return None
+
+    last_full_sig = _full_file_sig()
+    if last_full_sig is not None:
         _save_state(state_path, {**sb, "in_progress_cp_token": tok})
         seg = try_stream_full(scan_deadline)
     else:
@@ -3107,11 +3316,16 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
             time.sleep(delay)
             if _is_link(full_path) or _is_link(full_path.parent):
                 return emit({})
-            if _is_reg_nosym(full_path):
-                _save_state(state_path, {**sb, "in_progress_cp_token": tok})
-                seg = try_stream_full(scan_deadline)
-                if seg["found_target"] or seg["timed_out"] or seg["already_done"]:
-                    break
+            cur_sig = _full_file_sig()
+            if cur_sig is None:
+                continue
+            if last_full_sig is not None and cur_sig[0] == last_full_sig[0] and cur_sig[1] <= last_full_sig[1]:
+                continue
+            last_full_sig = cur_sig
+            _save_state(state_path, {**sb, "in_progress_cp_token": tok})
+            seg = try_stream_full(scan_deadline)
+            if seg["found_target"] or seg["timed_out"] or seg["already_done"]:
+                break
 
     if seg["already_done"]:
         return finish_done()
@@ -3164,6 +3378,7 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         min(hard_deadline - 0.1, time.monotonic() + 0.50),
         active_mods=active_mods,
         active_reads=active_reads,
+        safe_cwd=logs_dir,
     )
 
     native_has_reqs = bool(seg.get("native_has_reqs") or scan.get("native_has_reqs"))
@@ -3191,6 +3406,8 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         git_ctx=git_ctx,
         phase_anchors=state.get("phase_anchors") if isinstance(state.get("phase_anchors"), list) else None,
         suppress_subagents=native_has_subagents,
+        saved_first_prompt=str(state.get("first_user_prompt") or ""),
+        saved_latest_prompt=str(state.get("latest_user_prompt") or ""),
     )
     if not msg and time.monotonic() > hard_deadline:
         return finish_done()
@@ -3201,6 +3418,18 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         sb["full_scan_dev"] = seg["full_dev"]
         sb["full_scan_digest"] = seg["target_end_digest"]
     sb["last_cp_step"] = cp
+    all_seg_prompts = [p for s in segs for p in s["prompts"]]
+    saved_first = str(state.get("first_user_prompt") or "").strip()
+    if not saved_first and all_seg_prompts:
+        saved_first = _u8slice(all_seg_prompts[0], 1200)
+    elif saved_first:
+        saved_first = _u8slice(saved_first, 1200)
+    if saved_first:
+        sb["first_user_prompt"] = saved_first
+    if all_seg_prompts:
+        sb["latest_user_prompt"] = _u8slice(all_seg_prompts[-1], 4000)
+    elif isinstance(state.get("latest_user_prompt"), str) and state["latest_user_prompt"].strip():
+        sb["latest_user_prompt"] = _u8slice(state["latest_user_prompt"].strip(), 4000)
     sb["phase_anchors"] = _update_phase_anchors(state.get("phase_anchors"), cp, uid, segs, git_ctx)
     sb["last_telemetry"] = {
         "cp": cp,
@@ -3218,8 +3447,8 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
 def main() -> None:
     start_ts = time.monotonic()
     hard_sec = _env_float("AGY_REHYDRATE_HARD_BUDGET_SEC", 7.0, 0.05, 12.0)
-    scan_sec = _env_float("AGY_REHYDRATE_SCAN_BUDGET_SEC", 5.8, 0.001, max(0.001, hard_sec - 0.04))
-    scan_deadline = start_ts + scan_sec
+    scan_sec = _env_float("AGY_REHYDRATE_SCAN_BUDGET_SEC", 5.8, 0.0, max(0.0, hard_sec - 0.04))
+    scan_deadline = (start_ts - 0.01) if scan_sec <= 0.0 else (start_ts + scan_sec)
     hard_deadline = start_ts + hard_sec
 
     if hasattr(sys.stdin, "reconfigure"):

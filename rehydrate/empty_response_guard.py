@@ -46,35 +46,47 @@ BG_TASK_RESULT_PATTERNS = (
     "running in the background",
 )
 ERROR_TERM_REASONS = frozenset({
-    "NO_TOOL_CALL", "ERROR", "MODEL_ERROR", "STREAM_ERROR", "INTERRUPTED",
+    "NO_TOOL_CALL", "ERROR", "MODEL_ERROR", "STREAM_ERROR",
     "INTERNAL_ERROR", "NETWORK_ERROR", "TIMEOUT", "UNAVAILABLE",
 })
 _B = r"(?<![A-Za-z0-9])"
 _E = r"(?![A-Za-z0-9])"
+_HTTP_B = r"(?<![A-Za-z0-9./-])"
+_HTTP_E = r"(?![A-Za-z0-9/-])(?!\.\d)"
 _NON_UNIT_NUM_LOOKAHEAD = r"(?!\s*(?:ms|s|sec|secs|seconds|milliseconds|min|mins|minutes|b|kb|mb|gb|bytes|tokens|chars|lines)(?![A-Za-z0-9]))"
 NON_RETRYABLE_ERROR_RE = re.compile(
     rf"(?i)(?:{_B}quotas?{_E}|insufficient[\s_-]?quota|resource[\s_-]?exhausted|rate[\s_-]?limit|too[\s_-]?many[\s_-]?requests"
-    rf"|{_B}(?:400|401|402|403|404|413|415|422|429){_E}{_NON_UNIT_NUM_LOOKAHEAD}"
-    rf"|{_B}(?:unauthorized|unauthenticated|forbidden|billing|payment){_E}|permission[\s_-]?denied"
+    rf"|{_HTTP_B}(?:400|401|402|403|404|413|415|422|429){_HTTP_E}{_NON_UNIT_NUM_LOOKAHEAD}"
+    rf"|{_B}(?:unauthorized|unauthenticated|forbidden|billing|payment|deprecated|unsupported|schema|validation){_E}|permission[\s_-]?denied"
     r"|account[\s_-]?suspended|spending[\s_-]?limit"
     rf"|{_B}(?:safety|blocked|policy|recitation|blocklist|spii){_E}|content[\s_-]?filter"
     r"|prohibited[\s_-]?content|malformed[\s_-]?function[\s_-]?call|image[\s_-]?safety"
-    rf"|{_B}cancell?ed{_E}|user[\s_-]?(?:abort|interrupt|stop)|(?:abort(?:ed)?|interrupt(?:ed)?|stop(?:ped)?)[\s_-]+by[\s_-]+user"
+    rf"|{_B}cancell?ed{_E}|{_B}(?<!connection )(?<!connection_)(?<!connection-)aborted{_E}"
+    r"|user[\s_-]?(?:abort|interrupt|stop)|(?:abort(?:ed)?|interrupt(?:ed)?|stop(?:ped)?)[\s_-]+by[\s_-]+user"
     r"|context[\s_-]?length|max[\s_-]?tokens|token[\s_-]?limit|(?:prompt|input|request|payload)[\s_-]?too[\s_-]?(?:long|large)"
     r"|request[\s_-]?entity[\s_-]?too[\s_-]?large|unsupported[\s_-]?(?:media|mime)"
     r"|invalid[\s_-]?(?:api[\s_-]?key|request|argument|image|media|mime)|failed[\s_-]?precondition|bad[\s_-]?request"
     rf"|model[\s_-]?not[\s_-]?found|{_B}(?:not[\s_-]?found|already[\s_-]?exists|out[\s_-]?of[\s_-]?range|unimplemented|data[\s_-]?loss){_E})"
 )
 TRANSIENT_ERROR_RE = re.compile(
-    rf"(?i)(?:{_B}(?:timeout|deadline|stream|eof|econnreset|econnrefused|etimedout|ehostunreach|epipe|socket|network"
-    rf"|overloaded|upstream|interrupted|incomplete|truncated|retryable|transient|unavailable){_E}"
-    r"|timed[\s_-]?out|unexpected[\s_-]?eof"
+    rf"(?i)(?:{_B}(?:timeout|econnreset|econnrefused|econnaborted|etimedout|ehostunreach|epipe"
+    rf"|overloaded|retryable|transient|unavailable){_E}"
+    r"|timed[\s_-]?out|deadline[\s_-]?exceeded|unexpected[\s_-]?eof"
+    r"|stream[\s_-]?(?:error|closed|reset|eof|timeout|disconnect(?:ed)?|broken|ended[\s_-]?prematurely|terminated)"
+    r"|stream_interrupted"
+    r"|socket[\s_-]?(?:hang[\s_-]?up|timeout|closed|error|reset)"
+    r"|network[\s_-]?(?:error|timeout|unreachable|changed|lost|reset)"
+    r"|upstream[\s_-]?(?:timeout|unavailable|overloaded|reset|closed|disconnect(?:ed)?)"
     r"|connection[\s_-]?(?:reset|closed|aborted|dropped|lost)|broken[\s_-]?pipe|reset[\s_-]?by[\s_-]?peer"
-    rf"|{_B}(?:500|502|503|504){_E}{_NON_UNIT_NUM_LOOKAHEAD}"
+    rf"|{_HTTP_B}(?:500|502|503|504){_HTTP_E}{_NON_UNIT_NUM_LOOKAHEAD}"
     r"|bad[\s_-]?gateway|service[\s_-]?unavailable|gateway[\s_-]?timeout|temporarily[\s_-]?unavailable|internal[\s_-]?error)"
 )
 MIDSTREAM_DISCONNECT_RE = re.compile(
-    rf"(?i)(?:{_B}(?:stream|eof|interrupted|incomplete|truncated|econnreset|epipe|socket){_E}"
+    rf"(?i)(?:{_B}(?:econnreset|econnaborted|epipe){_E}"
+    r"|unexpected[\s_-]?eof"
+    r"|stream[\s_-]?(?:error|closed|reset|eof|timeout|disconnect(?:ed)?|broken|ended[\s_-]?prematurely)"
+    r"|stream_interrupted"
+    r"|socket[\s_-]?(?:hang[\s_-]?up|timeout|closed|error|reset)"
     r"|connection[\s_-]?(?:reset|closed|aborted|dropped|lost)|broken[\s_-]?pipe|reset[\s_-]?by[\s_-]?peer)"
 )
 RECOVERY_REASON = (

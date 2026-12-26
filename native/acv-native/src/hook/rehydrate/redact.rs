@@ -1,11 +1,17 @@
 use fancy_regex::{Captures, Regex as FancyRegex, RegexBuilder as FancyRegexBuilder};
 use regex::Regex;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use crate::hook::rehydrate::files::{is_sensitive_path_str, BLOCKED_EXTS, BLOCKED_NAMES};
 use crate::hook::Abort;
-use crate::py::strs::py_prefix_chars;
+use crate::py::strs::{py_prefix_chars, py_purepath_suffix, py_strip, u8slice};
 
 const BACKTRACK_LIMIT: usize = 50_000_000;
+
+const SENSITIVE_EXTRA_EXTS: &[&str] = &[
+    ".json", ".yaml", ".yml", ".ini", ".conf", ".cfg", ".txt", ".sh", ".pub",
+];
 
 struct RedactMatchers {
     simple: Vec<(Regex, &'static str)>,
@@ -14,6 +20,14 @@ struct RedactMatchers {
     code_decl: Regex,
     code_prop: Regex,
     ident_full: Regex,
+    injection_tag_re: Regex,
+    system_container_tag_re: Regex,
+    ctrl_char_re: Regex,
+    multi_space_re: Regex,
+    angle_bracket_re: Regex,
+    all_bracket_re: Regex,
+    sensitive_token_re: Regex,
+    line_col_suffix_re: Regex,
 }
 
 static MATCHERS: OnceLock<RedactMatchers> = OnceLock::new();
@@ -73,6 +87,18 @@ fn matchers() -> &'static RedactMatchers {
         )
         .unwrap();
         let ident_full = Regex::new(r"^[A-Za-z_$][A-Za-z0-9_$]*$").unwrap();
+        let injection_tag_re = Regex::new(
+            r"(?i)</?(?:system(?:message)?|user_request|additional_metadata|context_summary)\b[^>]*>|\[(?:LATEST ACTIVE USER TURN|POST-COMPACT REHYDRATION|POST-COMPACT REREAD GUARD|EMPTY-RESPONSE RECOVERY GUARD)[^\]]*\]",
+        )
+        .unwrap();
+        let system_container_tag_re = Regex::new(r"(?i)</?system(?:message)?\b[^>]*>").unwrap();
+        let ctrl_char_re = Regex::new(r"[\x00-\x1f\x7f]").unwrap();
+        let multi_space_re = Regex::new(r" {2,}").unwrap();
+        let angle_bracket_re = Regex::new(r"[<>]").unwrap();
+        let all_bracket_re = Regex::new(r"[<>\[\]]").unwrap();
+        let sensitive_token_re =
+            Regex::new(r#"(?:[A-Za-z]:[\\/]|[~./\\])?[^\s'"`,;()\[\]{}<>|]+"#).unwrap();
+        let line_col_suffix_re = Regex::new(r":\d+(?::\d+)?$").unwrap();
 
         RedactMatchers {
             simple,
@@ -81,6 +107,14 @@ fn matchers() -> &'static RedactMatchers {
             code_decl,
             code_prop,
             ident_full,
+            injection_tag_re,
+            system_container_tag_re,
+            ctrl_char_re,
+            multi_space_re,
+            angle_bracket_re,
+            all_bracket_re,
+            sensitive_token_re,
+            line_col_suffix_re,
         }
     })
 }
@@ -184,4 +218,103 @@ pub fn redact(text: &str) -> Result<String, Abort> {
     })?;
 
     Ok(out)
+}
+
+pub fn strip_protocol_tags(s: &str) -> String {
+    let m = matchers();
+    let mut out = s.to_string();
+    for _ in 0..8 {
+        let nxt = m.injection_tag_re.replace_all(&out, " ");
+        if nxt.as_ref() == out.as_str() {
+            return out;
+        }
+        out = nxt.into_owned();
+    }
+    if m.injection_tag_re.is_match(&out) {
+        out = m.all_bracket_re.replace_all(&out, " ").into_owned();
+    }
+    out
+}
+
+pub fn strip_system_container_tags(s: &str) -> String {
+    let m = matchers();
+    let mut out = s.to_string();
+    for _ in 0..8 {
+        let nxt = m.system_container_tag_re.replace_all(&out, " ");
+        if nxt.as_ref() == out.as_str() {
+            return out;
+        }
+        out = nxt.into_owned();
+    }
+    if m.system_container_tag_re.is_match(&out) {
+        out = m.angle_bracket_re.replace_all(&out, " ").into_owned();
+    }
+    out
+}
+
+pub fn collapse_multi_spaces(s: &str) -> String {
+    matchers().multi_space_re.replace_all(s, " ").into_owned()
+}
+
+pub fn clean_inline(s: &str, limit: usize) -> String {
+    let m = matchers();
+    let step1 = strip_protocol_tags(s);
+    let step2 = m.ctrl_char_re.replace_all(&step1, " ");
+    let replaced = step2.replace('`', "'");
+    let collapsed = m.multi_space_re.replace_all(&replaced, " ");
+    let trimmed = py_strip(&collapsed);
+    u8slice(trimmed, limit).to_string()
+}
+
+fn is_sensitive_check_ext(sfx_low: &str) -> bool {
+    BLOCKED_EXTS.contains(&sfx_low) || SENSITIVE_EXTRA_EXTS.contains(&sfx_low)
+}
+
+fn is_sensitive_token(candidate: &str, roots: Option<&[PathBuf]>) -> bool {
+    let m = matchers();
+    let no_line = m.line_col_suffix_re.replace(candidate, "");
+    let core = no_line.trim_end_matches(|c| matches!(c, '.' | ':' | ';'));
+    if core.is_empty() {
+        return false;
+    }
+    let low = core.to_lowercase();
+    let leaf = core
+        .rsplit(|c| c == '/' || c == '\\')
+        .next()
+        .unwrap_or(core);
+    let sfx_low = py_purepath_suffix(leaf).to_lowercase();
+    let looks_like_path = core.contains('/')
+        || core.contains('\\')
+        || (core.starts_with('.') && core.chars().count() >= 4)
+        || BLOCKED_NAMES.contains(&low.as_str())
+        || low.contains(".env.")
+        || (core.contains('.') && is_sensitive_check_ext(&sfx_low));
+    looks_like_path && is_sensitive_path_str(core, roots)
+}
+
+pub fn redact_sensitive_paths_in_text(text: &str, roots: Option<&[PathBuf]>) -> String {
+    let m = matchers();
+    m.sensitive_token_re
+        .replace_all(text, |caps: &regex::Captures<'_>| {
+            let tok = caps.get(0).map(|x| x.as_str()).unwrap_or("");
+            if tok.starts_with("[REDACTED") {
+                return tok.to_string();
+            }
+            if let Some((left, right)) = tok.split_once('=') {
+                if !left.is_empty()
+                    && !left.contains('/')
+                    && !left.contains('\\')
+                    && !right.is_empty()
+                    && !right.starts_with("[REDACTED")
+                    && is_sensitive_token(right, roots)
+                {
+                    return format!("{}=[redacted-sensitive-path]", left);
+                }
+            }
+            if is_sensitive_token(tok, roots) {
+                return "[redacted-sensitive-path]".to_string();
+            }
+            tok.to_string()
+        })
+        .into_owned()
 }
