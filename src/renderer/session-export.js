@@ -210,8 +210,8 @@
       redactSecretsTitle: 'Redact secrets and credentials',
       redactSecretsDesc: 'Masks API keys, OAuth tokens, JWTs, and auth headers automatically',
       redactPiiLabel: 'Also mask emails and local file paths',
-      redactedSummary: '{count} secrets redacted',
-      redactedSummaryOne: '1 secret redacted',
+      redactedSummary: '{count} sensitive items redacted',
+      redactedSummaryOne: '1 sensitive item redacted',
       attachmentsHint: 'Images and attachments are exported as file names and source paths only',
       copyMdBtn: 'Copy Markdown',
       copyMdSuccess: 'Copied Markdown to clipboard',
@@ -2811,7 +2811,7 @@
         if (!Number.isFinite(count) || count <= 0) return baseMessage;
         const suffix = count === 1 && copy.redactedSummaryOne
           ? copy.redactedSummaryOne
-          : formatStr(copy.redactedSummary || '{count} secrets redacted', { count });
+          : formatStr(copy.redactedSummary || '{count} sensitive items redacted', { count });
         return `${baseMessage} · ${suffix}`;
       };
 
