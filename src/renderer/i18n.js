@@ -2692,6 +2692,7 @@ const PANEL_I18N = {
   'autoguard.picker.desc.smart': { 'zh-CN': '自动放行常规操作，高危命令与跨工作区修改弹窗确认', 'zh-TW': '自動放行常規操作，高危指令與跨工作區修改彈窗確認', en: 'Auto-approve safe actions; ask on risky or out-of-workspace ops' },
   'autoguard.picker.desc.strict_auto': { 'zh-CN': '仅自动放行安全白名单与工作区内编辑，其余操作弹窗确认', 'zh-TW': '僅自動放行安全白名單與工作區內編輯，其餘操作彈窗確認', en: 'Auto-approve allowlisted & workspace edits only; ask on others' },
   'autoguard.picker.desc.guard_only': { 'zh-CN': '仅拦截高危命令与越界修改，其余按宿主预设处理', 'zh-TW': '僅攔截高危指令與越界修改，其餘按宿主預設處理', en: 'Intercept risky & out-of-workspace ops only' },
+  'autoguard.picker.desc.disable': { 'zh-CN': '停用 Auto 智能审批护栏，恢复宿主默认权限预设', 'zh-TW': '停用 Auto 智慧審批護欄，恢復宿主預設權限設定', en: 'Pause Auto Smart Guard and return to host permission presets' },
   'autoguard.card.title': { 'zh-CN': 'Auto 智能审批护栏 · Win10 可用', 'zh-TW': 'Auto 智慧審批護欄 · Win10 可用', en: 'Auto Smart Approval Guard' },
   'ns.autoguard.desc': { 'zh-CN': '在输入框 Turbo 菜单补充 Auto 档位：常规操作免点确认，高危命令与跨工作区修改强制弹窗拦截', 'zh-TW': '在輸入框 Turbo 選單補充 Auto 檔位：常規操作免點確認，高危指令與跨工作區修改強制彈窗攔截', en: 'Adds an Auto option to the composer Turbo menu via PreToolUse hook' },
   'autoguard.mode.smart': { 'zh-CN': '智能平衡', 'zh-TW': '智慧平衡', en: 'Smart' },
@@ -7500,21 +7501,6 @@ function localizeAcquisitionSource(val) {
   if (s.includes('促销') || s.includes('试用') || s.includes('Promo') || s.includes('Trial')) return t('plan.acqOpt.official_promo');
   if (s.includes('正常') || s.includes('付费') || s.includes('Standard') || s.includes('Paid')) return t('plan.acq.normal');
   if (s.includes('自定义') || s.includes('Custom')) return t('plan.acqOpt.custom_source');
-  return s;
-}
-
-function localizeCnyFormatted(str) {
-  if (!str) return '';
-  const s = String(str).trim();
-  const cleanVal = s.replace(/^[折合約\s≈()（）]+/, '').replace(/[()（）]/g, '').trim();
-  if (!cleanVal) return '';
-  return t('plan.cny.approx', { val: cleanVal });
-}
-
-function localizeUnknownLabel(val) {
-  if (val === null || val === undefined || val === '') return t('speed.unknown');
-  const s = String(val).trim();
-  if (s === '未知' || s === 'Unknown' || s.includes('未在当前会话中获取')) return t('speed.unknown');
   return s;
 }
 
