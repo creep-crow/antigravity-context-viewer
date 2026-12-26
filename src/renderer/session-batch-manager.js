@@ -76,6 +76,12 @@
       exportMd: 'Markdown (.md)',
       exportHtml: '单文件网页 (.html)',
       exportJson: '结构化数据 (.json)',
+      exportRedactSecrets: '脱敏密钥与凭据',
+      exportRedactSecretsTitle: '自动遮罩 API Key、OAuth 令牌、JWT 及认证请求头',
+      exportRedactPii: '遮罩邮箱与本地路径',
+      exportRedactPiiTitle: '同时遮罩邮箱地址与本地文件路径',
+      exportRedactedSummary: '已脱敏 {count} 处敏感信息',
+      exportRedactedSummaryOne: '已脱敏 1 处敏感信息',
       confirmMigrateTitle: '跨项目批量迁移会话',
       confirmDeleteTitle: '批量安全删除会话（自动备份可撤销）',
       confirmTargetLabel: '目标项目路径或 Workspace URI',
@@ -150,6 +156,12 @@
       exportMd: 'Markdown (.md)',
       exportHtml: '單檔案網頁 (.html)',
       exportJson: '結構化資料 (.json)',
+      exportRedactSecrets: '脫敏金鑰與憑證',
+      exportRedactSecretsTitle: '自動遮罩 API Key、OAuth 權杖、JWT 及認證請求標頭',
+      exportRedactPii: '遮罩電子郵件與本機路徑',
+      exportRedactPiiTitle: '同時遮罩電子郵件地址與本機檔案路徑',
+      exportRedactedSummary: '已脫敏 {count} 處敏感資訊',
+      exportRedactedSummaryOne: '已脫敏 1 處敏感資訊',
       confirmMigrateTitle: '跨專案批次遷移工作階段',
       confirmDeleteTitle: '批次安全刪除工作階段（自動備份可復原）',
       confirmTargetLabel: '目標專案路徑或 Workspace URI',
@@ -224,6 +236,12 @@
       exportMd: 'Markdown (.md)',
       exportHtml: 'Standalone HTML (.html)',
       exportJson: 'Structured JSON (.json)',
+      exportRedactSecrets: 'Redact secrets',
+      exportRedactSecretsTitle: 'Mask API keys, OAuth tokens, JWTs, and auth headers automatically',
+      exportRedactPii: 'Mask emails & paths',
+      exportRedactPiiTitle: 'Also mask email addresses and local file paths',
+      exportRedactedSummary: '{count} sensitive items redacted',
+      exportRedactedSummaryOne: '1 sensitive item redacted',
       confirmMigrateTitle: 'Migrate Conversations Across Projects',
       confirmDeleteTitle: 'Safe Batch Delete (Backed Up & Undoable)',
       confirmTargetLabel: 'Target project path or Workspace URI',
@@ -905,6 +923,66 @@
       .ag-sbm-subpanel[hidden] {
         display: none !important;
       }
+      .ag-sbm-export-panel {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .ag-sbm-export-privacy {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+      }
+      .ag-sbm-export-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-height: 22px;
+        padding: 1px 6px;
+        border-radius: 6px;
+        border: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+        background: rgba(128, 128, 128, 0.07);
+        color: var(--foreground, #f4f4f5);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+        transition: border-color 130ms ease, background 130ms ease, opacity 130ms ease;
+      }
+      .ag-sbm-dock[data-theme="light"] .ag-sbm-export-toggle {
+        border-color: var(--border, rgba(15, 23, 42, 0.14));
+        background: rgba(15, 23, 42, 0.04);
+        color: var(--foreground, #18181b);
+      }
+      .ag-sbm-export-toggle:hover:not([data-disabled="true"]) {
+        border-color: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 45%, transparent);
+        background: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 10%, transparent);
+      }
+      .ag-sbm-export-toggle[data-disabled="true"] {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .ag-sbm-export-chk {
+        margin: 0;
+        width: 13px;
+        height: 13px;
+        accent-color: var(--ag-host-accent, var(--primary, #3274f6));
+        cursor: inherit;
+        flex-shrink: 0;
+      }
+      .ag-sbm-export-chk:focus-visible {
+        outline: 2px solid var(--ag-host-accent, var(--primary, #3274f6));
+        outline-offset: 2px;
+      }
+      .ag-sbm-export-formats {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
       .ag-sbm-status-panel {
         gap: 5px;
       }
@@ -1449,6 +1527,7 @@
         .ag-sbm-status-chip,
         .ag-sbm-status-clear-btn,
         .ag-sbm-subpanel,
+        .ag-sbm-export-toggle,
         .ag-sbm-modal-backdrop,
         .ag-sbm-modal-card,
         .ag-sbm-primary-btn,
@@ -1721,6 +1800,15 @@
     let tagPanelEl = null;
     let tagInputEl = null;
     let exportPanelEl = null;
+    let exportRedactSecrets = true;
+    let exportRedactPiiAndPaths = false;
+    let exportRedactSecretsLabelEl = null;
+    let exportRedactSecretsEl = null;
+    let exportRedactSecretsTextEl = null;
+    let exportRedactPiiLabelEl = null;
+    let exportRedactPiiEl = null;
+    let exportRedactPiiTextEl = null;
+    let exportFormatBtnEls = null;
     let lastHandoffBrief = null;
 
     let modalBackdropEl = null;
@@ -2358,10 +2446,55 @@
         tagPanelEl.appendChild(removeTagBtn);
 
         exportPanelEl = doc.createElement('div');
-        exportPanelEl.className = 'ag-sbm-subpanel';
+        exportPanelEl.className = 'ag-sbm-subpanel ag-sbm-export-panel';
         exportPanelEl.setAttribute('data-testid', 'ag-batch-export-panel');
         exportPanelEl.hidden = true;
 
+        const exportPrivacyRow = doc.createElement('div');
+        exportPrivacyRow.className = 'ag-sbm-export-privacy';
+        exportPrivacyRow.setAttribute('data-testid', 'ag-batch-export-privacy');
+
+        exportRedactSecretsLabelEl = doc.createElement('label');
+        exportRedactSecretsLabelEl.className = 'ag-sbm-export-toggle';
+        exportRedactSecretsLabelEl.title = copy.exportRedactSecretsTitle;
+        exportRedactSecretsEl = doc.createElement('input');
+        exportRedactSecretsEl.type = 'checkbox';
+        exportRedactSecretsEl.className = 'ag-sbm-export-chk';
+        exportRedactSecretsEl.checked = exportRedactSecrets;
+        exportRedactSecretsEl.setAttribute('data-testid', 'ag-batch-export-redact-secrets');
+        exportRedactSecretsEl.setAttribute('aria-label', copy.exportRedactSecrets);
+        exportRedactSecretsEl.addEventListener('change', () => {
+          exportRedactSecrets = Boolean(exportRedactSecretsEl.checked);
+        });
+        exportRedactSecretsTextEl = doc.createElement('span');
+        exportRedactSecretsTextEl.textContent = copy.exportRedactSecrets;
+        exportRedactSecretsLabelEl.appendChild(exportRedactSecretsEl);
+        exportRedactSecretsLabelEl.appendChild(exportRedactSecretsTextEl);
+
+        exportRedactPiiLabelEl = doc.createElement('label');
+        exportRedactPiiLabelEl.className = 'ag-sbm-export-toggle';
+        exportRedactPiiLabelEl.title = copy.exportRedactPiiTitle;
+        exportRedactPiiEl = doc.createElement('input');
+        exportRedactPiiEl.type = 'checkbox';
+        exportRedactPiiEl.className = 'ag-sbm-export-chk';
+        exportRedactPiiEl.checked = exportRedactPiiAndPaths;
+        exportRedactPiiEl.setAttribute('data-testid', 'ag-batch-export-redact-pii');
+        exportRedactPiiEl.setAttribute('aria-label', copy.exportRedactPii);
+        exportRedactPiiEl.addEventListener('change', () => {
+          exportRedactPiiAndPaths = Boolean(exportRedactPiiEl.checked);
+        });
+        exportRedactPiiTextEl = doc.createElement('span');
+        exportRedactPiiTextEl.textContent = copy.exportRedactPii;
+        exportRedactPiiLabelEl.appendChild(exportRedactPiiEl);
+        exportRedactPiiLabelEl.appendChild(exportRedactPiiTextEl);
+
+        exportPrivacyRow.appendChild(exportRedactSecretsLabelEl);
+        exportPrivacyRow.appendChild(exportRedactPiiLabelEl);
+        exportPanelEl.appendChild(exportPrivacyRow);
+
+        const exportFormatsRow = doc.createElement('div');
+        exportFormatsRow.className = 'ag-sbm-export-formats';
+        exportFormatBtnEls = {};
         for (const fmt of [
           { key: 'md', label: copy.exportMd },
           { key: 'html', label: copy.exportHtml },
@@ -2374,8 +2507,10 @@
           fmtBtn.setAttribute('data-testid', `ag-batch-export-${fmt.key}`);
           fmtBtn.textContent = fmt.label;
           fmtBtn.addEventListener('click', () => { void executeExportBatch(fmt.key); });
-          exportPanelEl.appendChild(fmtBtn);
+          exportFormatBtnEls[fmt.key] = fmtBtn;
+          exportFormatsRow.appendChild(fmtBtn);
         }
+        exportPanelEl.appendChild(exportFormatsRow);
 
         dockEl.appendChild(actionsRow);
         dockEl.appendChild(statusPanelEl);
@@ -2440,6 +2575,29 @@
       }
       if (exportPanelEl) {
         exportPanelEl.hidden = activeSubpanel !== 'export';
+        if (exportRedactSecretsTextEl) exportRedactSecretsTextEl.textContent = copy.exportRedactSecrets;
+        if (exportRedactSecretsLabelEl) {
+          exportRedactSecretsLabelEl.title = copy.exportRedactSecretsTitle;
+          exportRedactSecretsLabelEl.setAttribute('data-disabled', writeLocked ? 'true' : 'false');
+        }
+        if (exportRedactSecretsEl) {
+          exportRedactSecretsEl.setAttribute('aria-label', copy.exportRedactSecrets);
+          exportRedactSecretsEl.disabled = writeLocked;
+        }
+        if (exportRedactPiiTextEl) exportRedactPiiTextEl.textContent = copy.exportRedactPii;
+        if (exportRedactPiiLabelEl) {
+          exportRedactPiiLabelEl.title = copy.exportRedactPiiTitle;
+          exportRedactPiiLabelEl.setAttribute('data-disabled', writeLocked ? 'true' : 'false');
+        }
+        if (exportRedactPiiEl) {
+          exportRedactPiiEl.setAttribute('aria-label', copy.exportRedactPii);
+          exportRedactPiiEl.disabled = writeLocked;
+        }
+        if (exportFormatBtnEls) {
+          if (exportFormatBtnEls.md) exportFormatBtnEls.md.textContent = copy.exportMd;
+          if (exportFormatBtnEls.html) exportFormatBtnEls.html.textContent = copy.exportHtml;
+          if (exportFormatBtnEls.json) exportFormatBtnEls.json.textContent = copy.exportJson;
+        }
         for (const subBtn of Array.from(exportPanelEl.querySelectorAll?.('button') || [])) {
           subBtn.disabled = writeLocked;
         }
@@ -2978,6 +3136,10 @@
           subBtn.disabled = writeLocked;
         }
       }
+      if (exportRedactSecretsEl) exportRedactSecretsEl.disabled = writeLocked;
+      if (exportRedactPiiEl) exportRedactPiiEl.disabled = writeLocked;
+      if (exportRedactSecretsLabelEl) exportRedactSecretsLabelEl.setAttribute('data-disabled', writeLocked ? 'true' : 'false');
+      if (exportRedactPiiLabelEl) exportRedactPiiLabelEl.setAttribute('data-disabled', writeLocked ? 'true' : 'false');
       if (dockEl) dockEl.setAttribute('aria-busy', writeLocked ? 'true' : 'false');
       if (modalSubmitBtnEl && !confirmSubmitting) {
         modalSubmitBtnEl.disabled = writeLocked || !canSubmitActiveConfirm();
@@ -3315,11 +3477,22 @@
       }
     }
 
+    function formatExportWithRedactionSummary(baseMessage, res, copy) {
+      const count = Number(res?.redactionStats?.total || 0);
+      if (!Number.isFinite(count) || count <= 0) return baseMessage;
+      const suffix = count === 1 && copy.exportRedactedSummaryOne
+        ? copy.exportRedactedSummaryOne
+        : formatCopy(copy.exportRedactedSummary || '{count} sensitive items redacted', { count });
+      return `${baseMessage} · ${suffix}`;
+    }
+
     async function executeExportBatch(format = 'md', extraPayload = {}) {
       if (disposed || isBatchWriteLocked()) return null;
       const ids = Array.from(selectedIds);
       if (ids.length === 0) return null;
       const copy = getCopy();
+      const redactSecrets = exportRedactSecretsEl ? Boolean(exportRedactSecretsEl.checked) : exportRedactSecrets;
+      const redactPiiAndPaths = exportRedactPiiEl ? Boolean(exportRedactPiiEl.checked) : exportRedactPiiAndPaths;
       batchActionBusy = true;
       syncDockBusyVisuals();
       try {
@@ -3327,6 +3500,8 @@
           action: 'export',
           sessionIds: ids,
           format,
+          redactSecrets,
+          redactPiiAndPaths,
           ...extraPayload
         });
         if (disposed) return null;
@@ -3335,7 +3510,8 @@
             triggerBrowserDownloadFallback(win, doc, res.content, res.suggestedFilename, format);
           }
           activeSubpanel = '';
-          const msg = formatCopy(copy.feedbackExportOk, { count: res.exportedCount || ids.length, format: format.toUpperCase() });
+          const baseMsg = formatCopy(copy.feedbackExportOk, { count: res.exportedCount || ids.length, format: format.toUpperCase() });
+          const msg = formatExportWithRedactionSummary(baseMsg, res, copy);
           notifyFeedback(msg, 'ok', res);
           syncUI();
         } else {
@@ -5288,6 +5464,16 @@
       dockEl = null;
       statusPanelEl = null;
       statusPanelRenderSig = '';
+      exportPanelEl = null;
+      exportRedactSecrets = true;
+      exportRedactPiiAndPaths = false;
+      exportRedactSecretsLabelEl = null;
+      exportRedactSecretsEl = null;
+      exportRedactSecretsTextEl = null;
+      exportRedactPiiLabelEl = null;
+      exportRedactPiiEl = null;
+      exportRedactPiiTextEl = null;
+      exportFormatBtnEls = null;
       modalBackdropEl = null;
       modalCardEl = null;
       undoBannerEl = null;
