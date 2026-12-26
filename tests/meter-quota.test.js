@@ -849,7 +849,7 @@ test('渲染器与全链路集成：顶栏入口、三时间分列、切换/浏�
   assert.equal(h.quotaRequests.length, countAtDispose);
 });
 
-test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来源，live-host 支持 /quota', () => {
+test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来源，live-host 支持 /quota', async (t) => {
   const preloadCode = generateMeterPreloadCode();
   assert.match(
     preloadCode,
@@ -860,9 +860,73 @@ test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来
   assert.match(mainSrc, /ipcMain\.handle\('context-meter:get-quota'/);
   assert.match(mainSrc, /context-meter:get-quota[\s\S]{0,160}isLocalMainFrameSender\(event\)/);
 
-  const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
-  assert.match(liveHostSrc, /'\/quota'/);
-  assert.match(liveHostSrc, /req\.url === '\/quota'/);
+  const http = require('node:http');
+  const accountsMod = require('../lib/meter-accounts');
+  const { ALLOWED_ROUTES, createLiveRequestHandler } = require('../lib/live-host');
+  assert.ok(ALLOWED_ROUTES.includes('/quota'), 'live-host ALLOWED_ROUTES 应注册 /quota');
+
+  const secret = 'quota-bridge-route-secret';
+  const allowedOrigin = 'https://127.0.0.1:45991';
+  const observedOrigins = [];
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
+  t.mock.method(accountsMod, 'getSharedAccountsManager', () => ({
+    syncActiveHostQuotaSnapshot: () => ({ synced: false }),
+    detectCurrentActiveAccount: async () => ({ email: 'bridge@example.com' }),
+    getOverviewState: () => ({}),
+    isSwitchInFlight: () => false
+  }));
+
+  const server = http.createServer(
+    createLiveRequestHandler({
+      api: { origin: allowedOrigin, origins: [allowedOrigin] },
+      secret,
+      getAllowedOrigins: () => [allowedOrigin],
+      getRendererRpcFetcher: (origin) => async () => {
+        observedOrigins.push(origin);
+        return { userStatusRes, quotaSummaryRes };
+      }
+    })
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const port = server.address().port;
+
+  const postRoute = async (reqPath, { token = secret, origin = allowedOrigin, body = {} } = {}) => {
+    const resp = await fetch(`http://127.0.0.1:${port}${reqPath}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-ag-context-token': token,
+        origin
+      },
+      body: JSON.stringify(body)
+    });
+    let json = null;
+    try {
+      json = await resp.json();
+    } catch {}
+    return { status: resp.status, json };
+  };
+
+  const badTokenRes = await postRoute('/quota', { token: 'wrong-token' });
+  assert.equal(badTokenRes.status, 403, '错误令牌访问 /quota 应被拒绝');
+
+  const directRes = await postRoute('/quota', {
+    body: { origin: allowedOrigin, manual: true, force: true }
+  });
+  assert.equal(directRes.status, 200, '合法令牌访问 /quota 应返回 200');
+  assert.equal(directRes.json?.ok, true);
+
+  const queryRes = await postRoute('/quota?ts=123', {
+    body: { origin: allowedOrigin, manual: true, force: true }
+  });
+  assert.equal(
+    queryRes.status,
+    200,
+    '带查询参数的 /quota?ts=123 应由 routePath 正确路由并返回 200'
+  );
+  assert.equal(queryRes.json?.ok, true);
+  assert.deepEqual(observedOrigins, [allowedOrigin, allowedOrigin]);
 });
 
 test('PR #66 加固：额度 IPC 拒绝渲染进程伪造 origin/userStatus 且 401 失败不覆盖有效账号快照', async (t) => {
