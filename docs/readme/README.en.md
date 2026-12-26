@@ -29,7 +29,7 @@
 <p align="center">Inspect individual requests in Antigravity. Track token usage, quota and model speed in a local ledger.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>Latest v1.1.90 (2026-12-26)</b> · Batch-row reattachment bleed guard, closed-dock inert focus isolation, 14px Lite blur unload &amp; 10.84:1 cross-polarity contrast; CloudCode proxy stop-epoch guard, instant Claude message_stop finalization &amp; monotonic host quota timestamps; exact incremental JSONL reads, loopback abort settlement &amp; hot-first SQLite cold-archive batch locking · <a href="../../docs/RELEASE_NOTES.md">Release Notes</a></p>
+<p align="center"><b>Latest v1.1.91 (2026-12-26)</b> · Menu-to-export deep focus return, standalone portal/modal Lite blur &amp; spinner unload, and cross-polarity WCAG AA contrast; cross-volume plugin migration staging &amp; 82-module preflight verification plus shared Star deadline; 15.0:1+ Community Lounge cross-polarity contrast &amp; 304 backward-selection/scroll preservation · <a href="../../docs/RELEASE_NOTES.md">Release Notes</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">Install</a> &nbsp; · &nbsp; <a href="#tour">Explore</a> &nbsp; · &nbsp; <a href="#configure">Configure</a> &nbsp; · &nbsp; <a href="#agents">Agent setup</a> &nbsp; · &nbsp; <a href="#contributing">Contributing</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">Releases</a></b></p>

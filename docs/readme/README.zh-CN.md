@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.90 (2026-12-26)</b> · 修复侧边栏批量管理会话行 DOM 重挂点击穿透并补齐关闭态操作条 inert 焦点隔离、轻量模式 14px 毛玻璃卸载与右栏跨极性 10.84:1 高对比度；新增外部模型代理独立停止代次防旧巡检复活、Claude message_stop 即时收敛输出终帧与同账号配额时间戳单调护栏；补齐历史 JSONL 增量循环精确补读、回环 HTTP 断流幂等终结与 SQLite 256 行先热后冷分批归档锁 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.91 (2026-12-26)</b> · 修复会话菜单进导出框关闭回焦并卸载独立 Portal 滚轮、导出弹层、确认框及加载伪元素的轻量模式模糊与动画层，提升跨极性对比度；重构插件跨卷迁移为同卷暂存与 SHA-256 目录树校验防遇锁双丢，强制预检 82 项必需模块并统一 Star 查询共享总时限；提升社区跨极性主按钮对比度至 15.0:1+，保护 304 静默轮询下的反向选区与双轴滚动 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">下载发行包</a></b></p>
