@@ -1244,3 +1244,66 @@ test('JSON-only export applies filters and never silently substitutes stale rows
   fs.writeFileSync(getPricingLedgerColdArchivePath(ledgerJsonPath), 'malformed'.repeat(128));
   await assert.rejects(exportLedgerContentAsync({}, options), /sqlite_cold_archive_read_failed/);
 });
+
+test('resolveNormalizedLedgerTokens and buildExportLedgerRow match shared metrics-spec across all cache-inclusion flag shapes', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const {
+    resolveNormalizedLedgerTokens,
+    buildExportLedgerRow
+  } = require('../lib/meter-ledger-export');
+  const fixtures = [
+    {
+      name: 'disjoint',
+      expectedRate: 16.7,
+      rec: {
+        inputTokens: 4000,
+        cacheCreationInputTokens: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      }
+    },
+    {
+      name: 'numeric_cacheCreationTokensIncluded',
+      expectedRate: 16.7,
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        cacheCreationTokensIncluded: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      }
+    },
+    {
+      name: 'freshInputIncludesCacheWrite',
+      expectedRate: 16.7,
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        freshInputIncludesCacheWrite: true,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      }
+    },
+    {
+      name: 'boolean_inputIncludesCache_and_cacheCreationTokensIncluded',
+      expectedRate: 66.7,
+      rec: {
+        inputTokens: 12000,
+        cacheCreationInputTokens: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500,
+        inputIncludesCache: true,
+        cacheCreationTokensIncluded: true
+      }
+    }
+  ];
+
+  for (const fx of fixtures) {
+    const specNorm = metricsSpec.resolveNormalizedLedgerTokens(fx.rec);
+    const expNorm = resolveNormalizedLedgerTokens(fx.rec);
+    assert.deepEqual(expNorm, specNorm, `${fx.name}: ledger export must delegate to metrics-spec`);
+    assert.equal(expNorm.totalTokens, 12500, `${fx.name}: totalTokens must equal 12500`);
+    const row = buildExportLedgerRow(fx.rec, fx.name);
+    assert.equal(row.cacheHitRate, fx.expectedRate, `${fx.name}: cacheHitRate must match`);
+  }
+});
