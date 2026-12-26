@@ -506,6 +506,7 @@ const TEST_FILES = [
   'tests/runtime-utils.test.js',
   'tests/check-dead-functions.test.js',
   'tests/meter-reconciler-boundary-guards.test.js',
+  'tests/meter-request-annotations.test.js',
   'tests/meter-request-replay.test.js'
 ];
 
