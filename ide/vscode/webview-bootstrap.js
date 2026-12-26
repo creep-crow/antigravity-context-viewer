@@ -6,30 +6,39 @@
   try {
     const raw = document.getElementById('ag-ide-boot-config')?.textContent || '{}';
     bootConfig = JSON.parse(raw);
-  } catch { }
+  } catch {}
   try {
     const rawLocales = document.getElementById('ag-ide-panel-locales')?.textContent || '';
     if (rawLocales) {
       const parsedLocales = JSON.parse(rawLocales);
       if (parsedLocales && typeof parsedLocales === 'object') {
-        window.__AG_IDE_PANEL_LOCALES__ = Object.assign({}, window.__AG_IDE_PANEL_LOCALES__ || {}, parsedLocales);
+        window.__AG_IDE_PANEL_LOCALES__ = Object.assign(
+          {},
+          window.__AG_IDE_PANEL_LOCALES__ || {},
+          parsedLocales
+        );
       }
     }
-  } catch { }
+  } catch {}
 
-  const localeStrings = bootConfig.i18n && typeof bootConfig.i18n === 'object' ? bootConfig.i18n : {};
+  const localeStrings =
+    bootConfig.i18n && typeof bootConfig.i18n === 'object' ? bootConfig.i18n : {};
   function msg(key, params) {
     let text = typeof localeStrings[key] === 'string' ? localeStrings[key] : key;
     if (params && typeof params === 'object') {
-      text = text.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined && params[k] !== null ? String(params[k]) : ''));
+      text = text.replace(/\{(\w+)\}/g, (_, k) =>
+        params[k] !== undefined && params[k] !== null ? String(params[k]) : ''
+      );
     }
     return text;
   }
 
-  let currentSessionId = typeof bootConfig.activeSessionId === 'string' ? bootConfig.activeSessionId : null;
-  let pinnedSessionId = typeof bootConfig.pinnedSessionId === 'string' && bootConfig.pinnedSessionId.trim()
-    ? bootConfig.pinnedSessionId.trim()
-    : null;
+  let currentSessionId =
+    typeof bootConfig.activeSessionId === 'string' ? bootConfig.activeSessionId : null;
+  let pinnedSessionId =
+    typeof bootConfig.pinnedSessionId === 'string' && bootConfig.pinnedSessionId.trim()
+      ? bootConfig.pinnedSessionId.trim()
+      : null;
   let currentSessions = Array.isArray(bootConfig.initialSessions) ? bootConfig.initialSessions : [];
   let isConnected = Boolean(bootConfig.connected);
   let workspaceUnmatched = Boolean(bootConfig.workspaceUnmatched);
@@ -170,15 +179,41 @@
 
   function resolveAutoSessionId() {
     if (!Array.isArray(currentSessions) || currentSessions.length === 0) return null;
-    const matched = currentSessions.find(s => s && s.workspaceMatched && s.id);
+    const matched = currentSessions.find((s) => s && s.workspaceMatched && s.id);
     if (matched) return matched.id;
     if (noWorkspaceFolder || workspaceUnmatched) return null;
-    return currentSessions.find(s => s && s.id)?.id || null;
+    return currentSessions.find((s) => s && s.id)?.id || null;
+  }
+
+  function syncConnectionBanner(state) {
+    const banner = document.getElementById('ag-ide-conn-banner');
+    if (!banner) return;
+    if (state === 'connected') {
+      banner.setAttribute('data-state', 'connected');
+      banner.hidden = true;
+      return;
+    }
+    const titleEl = document.getElementById('ag-ide-conn-banner-title');
+    const descEl = document.getElementById('ag-ide-conn-banner-desc');
+    let title = msg('webview.connBannerWaitingTitle');
+    let desc = msg('webview.connBannerWaitingDesc');
+    if (state === 'unmatched') {
+      if (noWorkspaceFolder) {
+        title = msg('webview.connBannerNoFolderTitle');
+        desc = msg('webview.connBannerNoFolderDesc');
+      } else {
+        title = msg('webview.connBannerUnmatchedTitle');
+        desc = msg('webview.connBannerUnmatchedDesc');
+      }
+    }
+    banner.setAttribute('data-state', state);
+    if (titleEl) titleEl.textContent = title;
+    if (descEl) descEl.textContent = desc;
+    banner.hidden = false;
   }
 
   function syncStatusDot() {
     const dot = document.getElementById('ag-ide-status-dot');
-    if (!dot) return;
     let state = 'waiting';
     let label = msg('webview.statusWaiting');
     if (isConnected) {
@@ -190,16 +225,19 @@
         label = msg('webview.statusConnected');
       }
     }
-    dot.setAttribute('data-state', state);
-    dot.setAttribute('title', label);
-    dot.setAttribute('aria-label', label);
+    if (dot) {
+      dot.setAttribute('data-state', state);
+      dot.setAttribute('title', label);
+      dot.setAttribute('aria-label', label);
+    }
+    syncConnectionBanner(state);
   }
 
   function isAnyMeterPanelVisible() {
     const host = document.getElementById('ag-context-meter');
     const root = host?.shadowRoot;
     if (!root) return false;
-    return ['panel', 'panel-tokens', 'panel-quota'].some(id => {
+    return ['panel', 'panel-tokens', 'panel-quota'].some((id) => {
       const node = root.getElementById(id);
       return Boolean(node && node.hidden === false);
     });
@@ -232,7 +270,8 @@
       overlay.hidden = false;
     }
     if (textEl) {
-      textEl.textContent = errText || overlay?.getAttribute('data-error-text') || msg('webview.bootError');
+      textEl.textContent =
+        errText || overlay?.getAttribute('data-error-text') || msg('webview.bootError');
     }
     if (retryEl) {
       retryEl.hidden = false;
@@ -265,9 +304,12 @@
     } else if (workspaceUnmatched && !pinnedSessionId) {
       autoOpt.textContent = msg('webview.noWorkspaceSession');
     } else {
-      const activeSess = currentSessions.find(s => s && s.id === currentSessionId) || null;
-      const activeTitle = activeSess?.title
-        || (activeSess?.id ? `Session ${String(activeSess.id).slice(0, 8)}` : msg('webview.currentSession'));
+      const activeSess = currentSessions.find((s) => s && s.id === currentSessionId) || null;
+      const activeTitle =
+        activeSess?.title ||
+        (activeSess?.id
+          ? `Session ${String(activeSess.id).slice(0, 8)}`
+          : msg('webview.currentSession'));
       autoOpt.textContent = msg('webview.autoTrackFmt', { title: activeTitle });
     }
     autoOpt.selected = !pinnedSessionId;
@@ -299,20 +341,129 @@
         meta: raw.scopeLabel || raw.server || tag
       });
     };
-    for (const f of (inventory.memoryFiles || [])) pushItem(f, 'Memory');
-    for (const s of (inventory.skills || [])) pushItem(s, 'Skill');
-    for (const m of (inventory.mcpInstructions || [])) pushItem(m, 'MCP');
-    for (const m of (inventory.mcpServers || [])) {
+    for (const f of inventory.memoryFiles || []) pushItem(f, 'Memory');
+    for (const s of inventory.skills || []) pushItem(s, 'Skill');
+    for (const m of inventory.mcpInstructions || []) pushItem(m, 'MCP');
+    for (const m of inventory.mcpServers || []) {
       if (m?.itemId) pushItem(m, 'MCP');
-      for (const tool of (m?.tools || [])) pushItem(tool, m.name || 'MCP');
+      for (const tool of m?.tools || []) pushItem(tool, m.name || 'MCP');
     }
     return items;
+  }
+
+  function clearContextFileOpenError() {
+    const errEl = document.getElementById('ag-ide-files-open-error');
+    const textEl = document.getElementById('ag-ide-files-open-error-text');
+    if (textEl) textEl.textContent = '';
+    if (errEl) errEl.hidden = true;
+  }
+
+  function showContextFileOpenError(fileName) {
+    const errEl = document.getElementById('ag-ide-files-open-error');
+    const textEl = document.getElementById('ag-ide-files-open-error-text');
+    if (!errEl) return;
+    const safeName = String(fileName || '').trim() || msg('webview.filesToggle');
+    if (textEl) {
+      textEl.textContent = msg('webview.filesOpenError', { name: safeName });
+    }
+    errEl.hidden = false;
+  }
+
+  function renderContextFilesLoading() {
+    const listEl = document.getElementById('ag-ide-files-list');
+    const countEl = document.getElementById('ag-ide-files-count');
+    if (!listEl) return;
+    listEl.textContent = '';
+    if (countEl) countEl.textContent = '';
+
+    const row = document.createElement('div');
+    row.className = 'ag-ide-files-loading';
+    row.setAttribute('role', 'status');
+
+    const spinner = document.createElement('span');
+    spinner.className = 'ag-ide-files-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.textContent = msg('webview.filesLoading');
+
+    row.appendChild(spinner);
+    row.appendChild(text);
+    listEl.appendChild(row);
+  }
+
+  function renderContextFilesError() {
+    const listEl = document.getElementById('ag-ide-files-list');
+    const countEl = document.getElementById('ag-ide-files-count');
+    if (!listEl) return;
+    listEl.textContent = '';
+    if (countEl) {
+      countEl.textContent = isConnected
+        ? msg('webview.filesStatusError')
+        : msg('webview.filesStatusOffline');
+    }
+
+    const row = document.createElement('div');
+    row.className = 'ag-ide-files-error';
+    row.setAttribute('role', 'alert');
+
+    const msgWrap = document.createElement('div');
+    msgWrap.className = 'ag-ide-files-error-msg';
+
+    if (typeof document.createElementNS === 'function') {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const icon = document.createElementNS(svgNS, 'svg');
+      icon.setAttribute('class', 'ag-ide-files-error-icon');
+      icon.setAttribute('viewBox', '0 0 16 16');
+      icon.setAttribute('fill', 'none');
+      icon.setAttribute('stroke', 'currentColor');
+      icon.setAttribute('stroke-width', '1.4');
+      icon.setAttribute('stroke-linecap', 'round');
+      icon.setAttribute('stroke-linejoin', 'round');
+      icon.setAttribute('aria-hidden', 'true');
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', '8');
+      circle.setAttribute('cy', '8');
+      circle.setAttribute('r', '6');
+      const line = document.createElementNS(svgNS, 'path');
+      line.setAttribute('d', 'M8 5v3.5');
+      const dot = document.createElementNS(svgNS, 'circle');
+      dot.setAttribute('cx', '8');
+      dot.setAttribute('cy', '11');
+      dot.setAttribute('r', '0.6');
+      dot.setAttribute('fill', 'currentColor');
+      dot.setAttribute('stroke', 'none');
+      icon.appendChild(circle);
+      icon.appendChild(line);
+      icon.appendChild(dot);
+      msgWrap.appendChild(icon);
+    }
+
+    const text = document.createElement('span');
+    text.textContent = isConnected
+      ? msg('webview.filesLoadError')
+      : msg('webview.filesOfflineError');
+
+    msgWrap.appendChild(text);
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'ag-ide-banner-btn ag-ide-files-retry';
+    retryBtn.textContent = msg('webview.retryBtn');
+    retryBtn.addEventListener('click', () => {
+      void refreshContextFilesDrawer();
+    });
+
+    row.appendChild(msgWrap);
+    row.appendChild(retryBtn);
+    listEl.appendChild(row);
   }
 
   function renderContextFilesList(inventory) {
     const listEl = document.getElementById('ag-ide-files-list');
     const countEl = document.getElementById('ag-ide-files-count');
     if (!listEl) return;
+    clearContextFileOpenError();
     listEl.textContent = '';
 
     const items = flattenInventoryItems(inventory);
@@ -344,8 +495,18 @@
 
       btn.appendChild(nameSpan);
       btn.appendChild(metaSpan);
-      btn.addEventListener('click', () => {
-        void window.__AGContextMeterHostTransport.invoke('/open-context-item', { itemId: item.itemId });
+      btn.addEventListener('click', async () => {
+        clearContextFileOpenError();
+        try {
+          const res = await window.__AGContextMeterHostTransport.invoke('/open-context-item', {
+            itemId: item.itemId
+          });
+          if (!res || !res.ok) {
+            showContextFileOpenError(item.label);
+          }
+        } catch {
+          showContextFileOpenError(item.label);
+        }
       });
       listEl.appendChild(btn);
     }
@@ -353,31 +514,47 @@
 
   async function refreshContextFilesDrawer() {
     const reqSeq = ++filesDrawerReqSeq;
+    clearContextFileOpenError();
+    renderContextFilesLoading();
     try {
       const res = await window.__AGContextMeterHostTransport.invoke('/context-env-inventory', {});
       if (reqSeq !== filesDrawerReqSeq) return;
       if (res && res.ok && res.inventory) {
         renderContextFilesList(res.inventory);
+      } else {
+        renderContextFilesError();
       }
-    } catch { }
+    } catch {
+      if (reqSeq !== filesDrawerReqSeq) return;
+      renderContextFilesError();
+    }
   }
 
   function closeContextFilesDrawer(restoreFocus = false) {
     const filesBtn = document.getElementById('ag-ide-btn-files');
     const filesDrawer = document.getElementById('ag-ide-files-drawer');
     filesDrawerReqSeq += 1;
+    clearContextFileOpenError();
     if (filesDrawer) filesDrawer.hidden = true;
     if (filesBtn) {
       filesBtn.setAttribute('aria-pressed', 'false');
       if (restoreFocus && typeof filesBtn.focus === 'function') {
-        try { filesBtn.focus({ preventScroll: true }); } catch { try { filesBtn.focus(); } catch { } }
+        try {
+          filesBtn.focus({ preventScroll: true });
+        } catch {
+          try {
+            filesBtn.focus();
+          } catch {}
+        }
       }
     }
   }
 
   function isLightVsCodeTheme() {
     const cls = document.body?.classList;
-    return Boolean(cls && (cls.contains('vscode-light') || cls.contains('vscode-high-contrast-light')));
+    return Boolean(
+      cls && (cls.contains('vscode-light') || cls.contains('vscode-high-contrast-light'))
+    );
   }
 
   function syncThemeToMeterHost(host) {
@@ -385,7 +562,7 @@
     const isLight = isLightVsCodeTheme();
     try {
       host.setAttribute('data-theme', isLight ? 'light' : 'dark');
-    } catch { }
+    } catch {}
   }
 
   function openMeterPanel(target) {
@@ -399,17 +576,15 @@
           hideBootOverlay();
           return true;
         }
-      } catch { }
+      } catch {}
     }
     const host = document.getElementById('ag-context-meter');
     const root = host?.shadowRoot;
     if (!root) return false;
-    const btnId = cleanTarget === 'quota'
-      ? 'badge-quota'
-      : (cleanTarget === 'tokens' ? 'badge-tokens' : 'badge');
-    const panelId = cleanTarget === 'quota'
-      ? 'panel-quota'
-      : (cleanTarget === 'tokens' ? 'panel-tokens' : 'panel');
+    const btnId =
+      cleanTarget === 'quota' ? 'badge-quota' : cleanTarget === 'tokens' ? 'badge-tokens' : 'badge';
+    const panelId =
+      cleanTarget === 'quota' ? 'panel-quota' : cleanTarget === 'tokens' ? 'panel-tokens' : 'panel';
     const panelNode = root.getElementById(panelId);
     const btnNode = root.getElementById(btnId);
     if (panelNode && panelNode.hidden !== false && btnNode && typeof btnNode.click === 'function') {
@@ -435,7 +610,9 @@
     const mount = document.getElementById('ag-ide-mount');
     if (!host) return false;
     if (mount && host.parentElement !== mount) {
-      try { mount.appendChild(host); } catch { }
+      try {
+        mount.appendChild(host);
+      } catch {}
     }
     syncThemeToMeterHost(host);
     const root = host.shadowRoot;
@@ -445,9 +622,16 @@
       styleEl.textContent = EMBED_STYLE_CSS;
       root.appendChild(styleEl);
     }
-    if (mount && host.parentElement === mount && root && root.getElementById('ag-ide-embed-style')) {
+    if (
+      mount &&
+      host.parentElement === mount &&
+      root &&
+      root.getElementById('ag-ide-embed-style')
+    ) {
       if (domObserver) {
-        try { domObserver.disconnect(); } catch { }
+        try {
+          domObserver.disconnect();
+        } catch {}
         domObserver = null;
       }
       if (!bootSettled && isAnyMeterPanelVisible()) {
@@ -467,7 +651,12 @@
     },
     loadPanelLocale(langCode) {
       const clean = String(langCode || '').trim();
-      if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(clean) || clean === 'en' || clean === 'zh-CN' || clean === 'zh-TW') {
+      if (
+        !/^[a-z]{2}(?:-[A-Z]{2})?$/.test(clean) ||
+        clean === 'en' ||
+        clean === 'zh-CN' ||
+        clean === 'zh-TW'
+      ) {
         return Promise.resolve(null);
       }
       const existing = window.__AG_IDE_PANEL_LOCALES__ && window.__AG_IDE_PANEL_LOCALES__[clean];
@@ -484,14 +673,18 @@
           resolve(null);
         }, 8000);
         pendingRequests.set(reqId, {
-          resolve: res => {
+          resolve: (res) => {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
             pendingRequests.delete(reqId);
-            const bundle = res && typeof res === 'object' ? (res.bundle || null) : null;
+            const bundle = res && typeof res === 'object' ? res.bundle || null : null;
             if (bundle && typeof bundle === 'object') {
-              window.__AG_IDE_PANEL_LOCALES__ = Object.assign({}, window.__AG_IDE_PANEL_LOCALES__ || {}, { [clean]: bundle });
+              window.__AG_IDE_PANEL_LOCALES__ = Object.assign(
+                {},
+                window.__AG_IDE_PANEL_LOCALES__ || {},
+                { [clean]: bundle }
+              );
             }
             resolve(bundle);
           },
@@ -515,8 +708,11 @@
         }
         const reqId = `req_${++pendingReqSeq}_${Date.now()}`;
         let settled = false;
-        const defaultRouteTimeoutMs = route === '/apply-update' ? 300000 : (route === '/accounts-action' ? 130000 : 30000);
-        const timeoutMs = Number.isFinite(Number(opts?.timeoutMs)) ? Math.max(1000, Number(opts.timeoutMs)) : defaultRouteTimeoutMs;
+        const defaultRouteTimeoutMs =
+          route === '/apply-update' ? 300000 : route === '/accounts-action' ? 130000 : 30000;
+        const timeoutMs = Number.isFinite(Number(opts?.timeoutMs))
+          ? Math.max(1000, Number(opts.timeoutMs))
+          : defaultRouteTimeoutMs;
         const timer = setTimeout(() => {
           if (settled) return;
           settled = true;
@@ -530,24 +726,28 @@
         };
 
         if (opts?.signal && typeof opts.signal.addEventListener === 'function') {
-          opts.signal.addEventListener('abort', () => {
-            if (settled) return;
-            settled = true;
-            cleanup();
-            const err = new Error('Aborted');
-            err.name = 'AbortError';
-            reject(err);
-          }, { once: true });
+          opts.signal.addEventListener(
+            'abort',
+            () => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              const err = new Error('Aborted');
+              err.name = 'AbortError';
+              reject(err);
+            },
+            { once: true }
+          );
         }
 
         pendingRequests.set(reqId, {
-          resolve: val => {
+          resolve: (val) => {
             if (settled) return;
             settled = true;
             cleanup();
             resolve(val);
           },
-          reject: err => {
+          reject: (err) => {
             if (settled) return;
             settled = true;
             cleanup();
@@ -570,14 +770,16 @@
     openMeterPanel(desiredPanel);
   });
 
-  window.addEventListener('error', ev => {
+  window.addEventListener('error', (ev) => {
     if (!bootSettled) {
-      const detail = ev?.message ? `${msg('webview.bootError')} (${ev.message})` : msg('webview.bootError');
+      const detail = ev?.message
+        ? `${msg('webview.bootError')} (${ev.message})`
+        : msg('webview.bootError');
       showBootError(detail);
     }
   });
 
-  window.addEventListener('message', event => {
+  window.addEventListener('message', (event) => {
     const data = event?.data;
     if (!data || typeof data !== 'object') return;
     if (data.type === 'bridge-result' && data.reqId) {
@@ -592,11 +794,14 @@
       if (data.pinnedSessionId !== undefined) pinnedSessionId = data.pinnedSessionId || null;
       if (data.activeSessionId !== undefined) currentSessionId = data.activeSessionId || null;
       if (typeof data.connected === 'boolean') isConnected = data.connected;
-      if (typeof data.workspaceUnmatched === 'boolean') workspaceUnmatched = data.workspaceUnmatched;
+      if (typeof data.workspaceUnmatched === 'boolean')
+        workspaceUnmatched = data.workspaceUnmatched;
       if (typeof data.noWorkspaceFolder === 'boolean') noWorkspaceFolder = data.noWorkspaceFolder;
       renderSessionOptions();
       syncStatusDot();
-      try { globalThis.__AGContextMeter?.tick?.(); } catch { }
+      try {
+        globalThis.__AGContextMeter?.tick?.();
+      } catch {}
       return;
     }
     if (data.type === 'show-panel' && data.panel) {
@@ -612,7 +817,9 @@
       return;
     }
     if (data.type === 'refresh') {
-      try { void globalThis.__AGContextMeter?.refreshQuotaForTest?.(true); } catch { }
+      try {
+        void globalThis.__AGContextMeter?.refreshQuotaForTest?.(true);
+      } catch {}
       const drawer = document.getElementById('ag-ide-files-drawer');
       if (drawer && !drawer.hidden) {
         void refreshContextFilesDrawer();
@@ -629,7 +836,7 @@
     syncStatusDot();
     syncViewTabs(desiredPanel);
 
-    document.getElementById('ag-ide-session-bar')?.addEventListener('click', ev => {
+    document.getElementById('ag-ide-session-bar')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
     });
     const sel = document.getElementById('ag-ide-session-select');
@@ -640,7 +847,9 @@
       renderSessionOptions();
       syncStatusDot();
       postToHost({ type: 'select-session', sessionId: nextPinned });
-      try { globalThis.__AGContextMeter?.tick?.(); } catch { }
+      try {
+        globalThis.__AGContextMeter?.tick?.();
+      } catch {}
     });
 
     const tabButtons = Array.from(document.querySelectorAll('#ag-ide-view-tabs [data-ide-panel]'));
@@ -651,7 +860,7 @@
         openMeterPanel(nextPanel);
         postToHost({ type: 'panel-changed', panel: nextPanel });
       });
-      tabBtn.addEventListener('keydown', ev => {
+      tabBtn.addEventListener('keydown', (ev) => {
         if (!ev || tabButtons.length === 0) return;
         const isRtl = document.documentElement?.dir === 'rtl' || Boolean(bootConfig.rtl);
         const key = ev.key;
@@ -678,31 +887,42 @@
         const nextPanel = nextBtn.getAttribute('data-ide-panel') || 'context';
         openMeterPanel(nextPanel);
         postToHost({ type: 'panel-changed', panel: nextPanel });
-        try { nextBtn.focus({ preventScroll: true }); } catch { try { nextBtn.focus(); } catch { } }
+        try {
+          nextBtn.focus({ preventScroll: true });
+        } catch {
+          try {
+            nextBtn.focus();
+          } catch {}
+        }
       });
     }
 
     const filesBtn = document.getElementById('ag-ide-btn-files');
     const filesDrawer = document.getElementById('ag-ide-files-drawer');
+    document.getElementById('ag-ide-files-open-error-dismiss')?.addEventListener('click', () => {
+      clearContextFileOpenError();
+    });
     filesBtn?.addEventListener('click', () => {
       if (!filesDrawer) return;
       const nextOpen = filesDrawer.hidden;
       if (nextOpen) {
         filesDrawer.hidden = false;
         filesBtn.setAttribute('aria-pressed', 'true');
+        clearContextFileOpenError();
+        renderContextFilesLoading();
         void refreshContextFilesDrawer();
       } else {
         closeContextFilesDrawer(false);
       }
     });
-    filesDrawer?.addEventListener('keydown', ev => {
+    filesDrawer?.addEventListener('keydown', (ev) => {
       if (ev?.key === 'Escape' && !filesDrawer.hidden) {
         ev.preventDefault?.();
         ev.stopPropagation?.();
         closeContextFilesDrawer(true);
       }
     });
-    document.addEventListener('keydown', ev => {
+    document.addEventListener('keydown', (ev) => {
       if (ev?.key === 'Escape' && filesDrawer && !filesDrawer.hidden) {
         ev.preventDefault?.();
         ev.stopPropagation?.();
@@ -713,18 +933,27 @@
       postToHost({ type: 'export-session' });
     });
     const refreshBtn = document.getElementById('ag-ide-btn-refresh');
-    refreshBtn?.addEventListener('click', () => {
-      refreshBtn.classList.add('is-spinning');
-      if (spinClearTimer) clearTimeout(spinClearTimer);
-      spinClearTimer = setTimeout(() => {
-        refreshBtn.classList.remove('is-spinning');
-        spinClearTimer = null;
-      }, 750);
+    const triggerRefreshAll = () => {
+      if (refreshBtn) {
+        refreshBtn.classList.add('is-spinning');
+        if (spinClearTimer) clearTimeout(spinClearTimer);
+        spinClearTimer = setTimeout(() => {
+          refreshBtn.classList.remove('is-spinning');
+          spinClearTimer = null;
+        }, 750);
+      }
       postToHost({ type: 'refresh-all' });
-      try { void globalThis.__AGContextMeter?.refreshQuotaForTest?.(true); } catch { }
+      try {
+        void globalThis.__AGContextMeter?.refreshQuotaForTest?.(true);
+      } catch {}
       if (filesDrawer && !filesDrawer.hidden) {
         void refreshContextFilesDrawer();
       }
+    };
+    refreshBtn?.addEventListener('click', triggerRefreshAll);
+    document.getElementById('ag-ide-conn-retry')?.addEventListener('click', triggerRefreshAll);
+    document.getElementById('ag-ide-conn-logs')?.addEventListener('click', () => {
+      postToHost({ type: 'open-diagnostics' });
     });
     const tabBtn = document.getElementById('ag-ide-btn-tab');
     if (bootConfig.viewMode === 'panel' && tabBtn) {
