@@ -881,3 +881,294 @@ test('mergeStates/syncDailyUsageCompareState 严防旧 v1 回流提前锁死根 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('窗口重置扣除未结算估算：post_reset 对账不复计、无调整重置归还估算，且瞬时零值/陈旧读数不误扣', () => {
+  const r5a = at(2026, 12, 22, 12, 0);
+  const r5b = at(2026, 12, 22, 17, 0);
+  const r7 = at(2026, 12, 27, 5, 46);
+
+  // 1) Reset reconciliation with post_reset adjustments: 4pp pending + 5pp realDeltaPp => 5pp (not 9pp)
+  const sPost = D.createEmptyState();
+  D.applyQuotaSnapshot(
+    sPost,
+    snap('A', at(2026, 12, 22, 11, 50), 0.2, 0.8, { reset5: r5a, reset7: r7 })
+  );
+  D.applyEstimatedTurnQuota(sPost, {
+    accountKey: 'A',
+    poolKey: 'shared_gemini_main',
+    windowKey: '5h',
+    pp: 4,
+    ts: at(2026, 12, 22, 11, 55)
+  });
+  assert.equal(D.sumQuota(sPost.accounts.A.days['2026-12-22'], '5h').pp, 4);
+  assert.equal(sPost.accounts.A.days['2026-12-22'].estimated, true);
+
+  D.reconcileDailyUsageFromRealSnapshot(
+    sPost,
+    snap('A', at(2026, 12, 22, 12, 10), 0.95, 0.8, { reset5: r5b, reset7: r7 }),
+    {
+      adjustments: [
+        {
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          realDeltaPp: 5,
+          crossedReset: true,
+          segment: 'post_reset'
+        }
+      ],
+      tokensNow: { total: 50000 }
+    }
+  );
+  const postDay = sPost.accounts.A.days['2026-12-22'];
+  const postSlot = postDay.quota.shared_gemini_main['5h'];
+  assert.equal(postSlot.pp, 5, '重置后 post_reset 对账必须先扣除 4pp 待结算估算再累加 5pp');
+  assert.equal(postSlot.pendingEstimatedPp, 0);
+  assert.equal(postSlot.estimated, false);
+  assert.equal(postDay.estimated, false);
+
+  // 2) Reset without adjustments: pending estimate deducted cleanly, prior real pp preserved
+  const sNoAdj = D.createEmptyState();
+  D.applyQuotaSnapshot(
+    sNoAdj,
+    snap('B', at(2026, 12, 22, 10, 0), 0.5, 0.8, { reset5: r5a, reset7: r7 })
+  );
+  D.applyQuotaSnapshot(
+    sNoAdj,
+    snap('B', at(2026, 12, 22, 11, 0), 0.4, 0.8, { reset5: r5a, reset7: r7 })
+  );
+  D.applyEstimatedTurnQuota(sNoAdj, {
+    accountKey: 'B',
+    poolKey: 'shared_gemini_main',
+    windowKey: '5h',
+    pp: 4,
+    ts: at(2026, 12, 22, 11, 55)
+  });
+  assert.equal(D.sumQuota(sNoAdj.accounts.B.days['2026-12-22'], '5h').pp, 14);
+
+  // Transient zero reading and stale pre-reset balance must be ignored before deducting pending estimate
+  D.applyQuotaSnapshot(
+    sNoAdj,
+    snap('B', at(2026, 12, 22, 12, 1), 0, 0.8, { reset5: r5b, reset7: r7 })
+  );
+  assert.equal(
+    sNoAdj.accounts.B.days['2026-12-22'].quota.shared_gemini_main['5h'].pendingEstimatedPp,
+    4
+  );
+  assert.equal(sNoAdj.accounts.B.days['2026-12-22'].quota.shared_gemini_main['5h'].pp, 14);
+  D.applyQuotaSnapshot(
+    sNoAdj,
+    snap('B', at(2026, 12, 22, 12, 2), 0.4, 0.8, { reset5: r5b, reset7: r7 })
+  );
+  assert.equal(
+    sNoAdj.accounts.B.days['2026-12-22'].quota.shared_gemini_main['5h'].pendingEstimatedPp,
+    4
+  );
+  assert.equal(sNoAdj.accounts.B.days['2026-12-22'].quota.shared_gemini_main['5h'].pp, 14);
+
+  // Genuine post-reset snapshot without adjustments deducts pending estimate back to 10pp
+  D.applyQuotaSnapshot(
+    sNoAdj,
+    snap('B', at(2026, 12, 22, 12, 10), 1.0, 0.8, { reset5: r5b, reset7: r7 })
+  );
+  const noAdjDay = sNoAdj.accounts.B.days['2026-12-22'];
+  const noAdjSlot = noAdjDay.quota.shared_gemini_main['5h'];
+  assert.equal(noAdjSlot.pp, 10);
+  assert.equal(noAdjSlot.pendingEstimatedPp, 0);
+  assert.equal(noAdjSlot.estimated, false);
+  assert.equal(noAdjDay.estimated, false);
+
+  // Pure pending estimate without prior real pp clamps to 0 on reset
+  const sOnlyEst = D.createEmptyState();
+  D.applyQuotaSnapshot(
+    sOnlyEst,
+    snap('C', at(2026, 12, 22, 11, 50), 0.2, 0.8, { reset5: r5a, reset7: r7 })
+  );
+  D.applyEstimatedTurnQuota(sOnlyEst, {
+    accountKey: 'C',
+    poolKey: 'shared_gemini_main',
+    windowKey: '5h',
+    pp: 4,
+    ts: at(2026, 12, 22, 11, 55)
+  });
+  D.applyQuotaSnapshot(
+    sOnlyEst,
+    snap('C', at(2026, 12, 22, 12, 10), 1.0, 0.8, { reset5: r5b, reset7: r7 })
+  );
+  assert.equal(sOnlyEst.accounts.C.days['2026-12-22'].quota.shared_gemini_main['5h'].pp, 0);
+  assert.equal(
+    sOnlyEst.accounts.C.days['2026-12-22'].quota.shared_gemini_main['5h'].pendingEstimatedPp,
+    0
+  );
+  assert.equal(
+    sOnlyEst.accounts.C.days['2026-12-22'].quota.shared_gemini_main['5h'].estimated,
+    false
+  );
+  assert.equal(sOnlyEst.accounts.C.days['2026-12-22'].estimated, false);
+});
+
+test('跨零点估算标记与临时估算分离：同窗口替换清估算、后续同日下降/重置/旧槽位/合并均保留跨零点估算', () => {
+  const r5a = at(2026, 12, 22, 12, 0);
+  const r5b = at(2026, 12, 22, 17, 0);
+  const r7 = at(2026, 12, 27, 5, 46);
+
+  // 1) Same-window estimate replacement without midnight split clears estimated to false
+  const sSame = D.createEmptyState();
+  D.applyQuotaSnapshot(
+    sSame,
+    snap('A', at(2026, 12, 22, 9, 0), 0.9, 0.8, { reset5: r5a, reset7: r7 })
+  );
+  D.applyEstimatedTurnQuota(sSame, {
+    accountKey: 'A',
+    poolKey: 'shared_gemini_main',
+    windowKey: '5h',
+    pp: 3,
+    ts: at(2026, 12, 22, 9, 5)
+  });
+  assert.equal(sSame.accounts.A.days['2026-12-22'].estimated, true);
+  D.applyQuotaSnapshot(
+    sSame,
+    snap('A', at(2026, 12, 22, 9, 10), 0.86, 0.8, { reset5: r5a, reset7: r7 })
+  );
+  const sameDay = sSame.accounts.A.days['2026-12-22'];
+  assert.equal(sameDay.quota.shared_gemini_main['5h'].pp, 4);
+  assert.equal(sameDay.quota.shared_gemini_main['5h'].pendingEstimatedPp, 0);
+  assert.equal(sameDay.quota.shared_gemini_main['5h'].estimated, false);
+  assert.equal(sameDay.quota.shared_gemini_main['5h'].midnightEstimated, undefined);
+  assert.equal(sameDay.estimated, false);
+
+  // 2) Midnight-crossing drop followed by same-day drop, pending estimate, and post-reset reconciliation
+  const sMid = D.createEmptyState();
+  D.applyQuotaSnapshot(
+    sMid,
+    snap('M', at(2026, 12, 21, 23, 50), 0.8, 0.9, { reset5: r5a, reset7: r7 })
+  );
+  D.applyQuotaSnapshot(
+    sMid,
+    snap('M', at(2026, 12, 22, 0, 10), 0.76, 0.9, { reset5: r5a, reset7: r7 })
+  );
+  const midDay = sMid.accounts.M.days['2026-12-22'];
+  assert.equal(midDay.quota.shared_gemini_main['5h'].pp, 4);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].estimated, true);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
+  assert.equal(midDay.estimated, true);
+
+  // Subsequent same-day drop must preserve midnight estimation
+  D.applyQuotaSnapshot(
+    sMid,
+    snap('M', at(2026, 12, 22, 1, 0), 0.71, 0.9, { reset5: r5a, reset7: r7 })
+  );
+  assert.equal(midDay.quota.shared_gemini_main['5h'].pp, 9);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].estimated, true);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
+  assert.equal(midDay.estimated, true);
+
+  // Pending estimate + window reset + post_reset adjustment must deduct pending estimate while preserving midnightEstimated
+  D.applyEstimatedTurnQuota(sMid, {
+    accountKey: 'M',
+    poolKey: 'shared_gemini_main',
+    windowKey: '5h',
+    pp: 3,
+    ts: at(2026, 12, 22, 11, 55)
+  });
+  assert.equal(midDay.quota.shared_gemini_main['5h'].pp, 12);
+  D.reconcileDailyUsageFromRealSnapshot(
+    sMid,
+    snap('M', at(2026, 12, 22, 12, 10), 0.95, 0.9, { reset5: r5b, reset7: r7 }),
+    {
+      adjustments: [
+        {
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          realDeltaPp: 5,
+          crossedReset: true,
+          segment: 'post_reset'
+        }
+      ],
+      tokensNow: { total: 80000 }
+    }
+  );
+  assert.equal(midDay.quota.shared_gemini_main['5h'].pp, 14);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].pendingEstimatedPp, 0);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
+  assert.equal(midDay.quota.shared_gemini_main['5h'].estimated, true);
+  assert.equal(midDay.estimated, true);
+
+  // 3) Legacy persisted slot without midnightEstimated retains estimated: true on later same-day drop
+  const sLegacy = {
+    schemaVersion: 1,
+    accounts: {
+      L: {
+        last: {
+          'shared_gemini_main|5h': {
+            ts: at(2026, 12, 22, 0, 10),
+            frac: 0.76,
+            minFrac: 0.76,
+            minTs: at(2026, 12, 22, 0, 10),
+            resetAtMs: r5a
+          }
+        },
+        days: {
+          '2026-12-22': {
+            quota: { shared_gemini_main: { '5h': { pp: 4, events: 1, estimated: true } } },
+            estimated: true,
+            samples: 1,
+            checkpoints: []
+          }
+        }
+      }
+    }
+  };
+  D.applyQuotaSnapshot(
+    sLegacy,
+    snap('L', at(2026, 12, 22, 1, 0), 0.72, 0.9, { reset5: r5a, reset7: r7 })
+  );
+  const legDay = sLegacy.accounts.L.days['2026-12-22'];
+  assert.equal(legDay.quota.shared_gemini_main['5h'].pp, 8);
+  assert.equal(legDay.quota.shared_gemini_main['5h'].estimated, true);
+  assert.equal(legDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
+  assert.equal(legDay.estimated, true);
+
+  // 4) mergeStates preserves midnightEstimated provenance
+  const stWithMid = {
+    schemaVersion: 1,
+    accounts: {
+      acct_m: {
+        last: {},
+        days: {
+          '2026-12-22': {
+            quota: {
+              shared_gemini_main: {
+                '5h': { pp: 4, events: 1, estimated: true, midnightEstimated: true }
+              }
+            },
+            estimated: true,
+            samples: 2,
+            checkpoints: []
+          }
+        }
+      }
+    }
+  };
+  const stOther = {
+    schemaVersion: 1,
+    accounts: {
+      acct_m: {
+        last: {},
+        days: {
+          '2026-12-22': {
+            quota: { shared_gemini_main: { '5h': { pp: 6, events: 2, estimated: true } } },
+            estimated: true,
+            samples: 3,
+            checkpoints: []
+          }
+        }
+      }
+    }
+  };
+  const merged = D.mergeStates(stWithMid, stOther, at(2026, 12, 22, 12, 0));
+  const mergedSlot = merged.accounts.acct_m.days['2026-12-22'].quota.shared_gemini_main['5h'];
+  assert.equal(mergedSlot.pp, 6);
+  assert.equal(mergedSlot.estimated, true);
+  assert.equal(mergedSlot.midnightEstimated, true);
+  assert.equal(merged.accounts.acct_m.days['2026-12-22'].estimated, true);
+});

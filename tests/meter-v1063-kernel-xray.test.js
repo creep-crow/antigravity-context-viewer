@@ -667,3 +667,365 @@ test('6. 21 国语言词条完整性与打包产物 lib/meter-renderer.js 校验
   assert.ok(bundleCode.includes('ag-compact-kernel-xray'), '构建产物已包含精简面板脉冲条');
   assert.ok(bundleCode.includes('om-trace-view-slider'), '构建产物已包含完整面板滑动药丸切换器');
 });
+
+test('7. timing fallback chains resolve timingSummary, turns, traceNodes, and activeCall.streamingSec', () => {
+  loadI18nRuntime(globalThis);
+  const snapFromSummaryAndStream = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 48000,
+    contextBudget: 200000,
+    timingSummary: { avgTtftSec: 1.45 },
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        thinkingTokens: 320,
+        outputTokens: 180,
+        streamingSec: 2.35
+      }
+    ],
+    turns: [{ turnIndex: 1, ttftSec: 0.85, durationSec: 5.5 }],
+    executionTrace: {
+      nodes: [
+        { id: 'th-1', category: 'thinking', turnIndex: 1, durationSec: 1.2 },
+        { id: 'th-2', category: 'thinking', turnIndex: 1, durationSec: 0.45 }
+      ]
+    }
+  });
+
+  assert.equal(snapFromSummaryAndStream.waitRateLimit.ttftMs, 1450);
+  assert.equal(snapFromSummaryAndStream.streamSplit.thinkingMs, 1650);
+  assert.equal(snapFromSummaryAndStream.streamSplit.outputMs, 2350);
+  assert.equal(snapFromSummaryAndStream.layers[2].durationMs, 1450);
+  assert.equal(snapFromSummaryAndStream.layers[2].durationSource, 'measured');
+  assert.equal(snapFromSummaryAndStream.layers[3].durationMs, 4000);
+  assert.equal(snapFromSummaryAndStream.layers[3].durationSource, 'measured');
+  assert.equal(snapFromSummaryAndStream.bottleneckLayerCode, 'L4');
+
+  const snapFromTurnFallback = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 32000,
+    contextBudget: 200000,
+    sessionCalls: [
+      {
+        turnIndex: 2,
+        stepIndex: 2,
+        thinkingTokens: 0,
+        outputTokens: 250
+      }
+    ],
+    turns: [{ turnIndex: 2, ttftSec: 0.9, durationSec: 3.4 }]
+  });
+
+  assert.equal(snapFromTurnFallback.waitRateLimit.ttftMs, 900);
+  assert.equal(snapFromTurnFallback.streamSplit.thinkingMs, 0);
+  assert.equal(snapFromTurnFallback.streamSplit.outputMs, 2500);
+  assert.equal(snapFromTurnFallback.layers[2].durationMs, 900);
+  assert.equal(snapFromTurnFallback.layers[3].durationMs, 2500);
+});
+
+test('8. missing cache telemetry stays null/unknown while real 0% telemetry reports cache_miss_rebuild', () => {
+  loadI18nRuntime(globalThis);
+  const missingCacheSnap = kernelXray.buildKernelXraySnapshot(
+    {
+      lang: 'en',
+      contextUsed: 96000,
+      contextBudget: 200000,
+      sessionCalls: [
+        {
+          turnIndex: 1,
+          stepIndex: 1,
+          inputTokens: 96000,
+          ttftMs: 500
+        }
+      ]
+    },
+    {
+      isRunning: true,
+      phase: 'context'
+    }
+  );
+
+  assert.equal(missingCacheSnap.contextCache.cacheHitPct, null);
+  assert.equal(missingCacheSnap.contextCache.cacheRebuildTokens, 0);
+  assert.equal(missingCacheSnap.contextCache.status, 'unknown');
+  assert.equal(missingCacheSnap.layers[1].headline.includes('%'), false);
+  assert.equal(missingCacheSnap.layers[1].headline.includes('null'), false);
+  assert.equal(missingCacheSnap.readySummaryText.includes('null'), false);
+  assert.equal(missingCacheSnap.readySummaryText.includes('—%'), false);
+  assert.equal(missingCacheSnap.chatMicroBadgeText.includes('null'), false);
+  assert.equal(missingCacheSnap.chatMicroBadgeText.includes('—%'), false);
+
+  const realZeroFromWriteSnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 96000,
+    contextBudget: 200000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        inputTokens: 92000,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 4000,
+        ttftMs: 500
+      }
+    ]
+  });
+  assert.equal(realZeroFromWriteSnap.contextCache.cacheHitPct, 0);
+  assert.equal(realZeroFromWriteSnap.contextCache.cacheRebuildTokens, 4000);
+  assert.equal(realZeroFromWriteSnap.contextCache.status, 'cache_miss_rebuild');
+
+  const realZeroFromSummarySnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 96000,
+    contextBudget: 200000,
+    cacheSummary: { hitRatePct: 0 },
+    sessionCalls: [{ turnIndex: 1, stepIndex: 1, ttftMs: 500 }]
+  });
+  assert.equal(realZeroFromSummarySnap.contextCache.cacheHitPct, 0);
+  assert.equal(realZeroFromSummarySnap.contextCache.status, 'cache_miss_rebuild');
+
+  const idleMissingSnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 96000,
+    contextBudget: 200000,
+    sessionCalls: [{ turnIndex: 1, stepIndex: 1, ttftMs: 500 }]
+  });
+  assert.notEqual(
+    kernelXray.computeKernelXraySignature(idleMissingSnap),
+    kernelXray.computeKernelXraySignature(realZeroFromSummarySnap),
+    'signature must distinguish unknown null cacheHitPct from real 0%'
+  );
+
+  // Verify execution-trace.js renders null cacheHitPct safely without "null" or empty "%"
+  const doc = createLightweightDom();
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    document: doc,
+    require,
+    __dirname: path.join(ROOT, 'src/renderer')
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  loadI18nRuntime(sandbox);
+  sandbox.__AGKernelXray = kernelXray;
+  vm.createContext(sandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'src/renderer/execution-trace.js'), 'utf8'),
+    sandbox
+  );
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const handle = sandbox.renderExecutionTraceInto(
+    container,
+    {
+      lang: 'en',
+      modelLabel: 'Gemini Pro',
+      contextUsed: 96000,
+      contextBudget: 200000,
+      sessionCalls: [{ turnIndex: 1, stepIndex: 1, inputTokens: 96000, ttftMs: 500 }]
+    },
+    { lang: 'en', active: true }
+  );
+  container.querySelector('[data-om-trace-view="xray"]').click();
+  const xrayStage = container.querySelector('[data-om-trace-xray-view="true"]');
+  assert.equal(xrayStage.textContent.includes('null'), false);
+  assert.equal(/Cache hit\s*%/.test(xrayStage.textContent), false);
+  handle.cleanup();
+});
+
+test('9. unmeasured L1/L2/L7 stay 0ms and attributed-only L5 is excluded from totalLayerMs, sharePct, and bottleneckLayerCode', () => {
+  loadI18nRuntime(globalThis);
+  const unmeasuredOnlySnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    contextChangeEvents: [
+      { type: 'compact', stepIndex: 1, beforeTokens: 300000, afterTokens: 180000 }
+    ],
+    breakdown: {
+      items: [
+        {
+          key: 'rules',
+          label: 'System Rules',
+          tokens: 6000,
+          entries: [{ label: 'AGENTS.md', category: 'rules', tokens: 6000 }]
+        }
+      ]
+    },
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        toolCalls: [{ id: 'tc-unmeasured', name: 'edit_file', path: 'src/app.js' }]
+      }
+    ]
+  });
+
+  const byCode = Object.fromEntries(unmeasuredOnlySnap.layers.map((l) => [l.code, l]));
+  assert.equal(byCode.L1.durationMs, 0);
+  assert.equal(byCode.L1.durationSource, 'none');
+  assert.equal(byCode.L1.estimated, false);
+  assert.equal(byCode.L2.durationMs, 0);
+  assert.equal(byCode.L2.durationSource, 'none');
+  assert.equal(byCode.L2.estimated, false);
+  assert.equal(byCode.L7.durationMs, 0);
+  assert.equal(byCode.L7.durationSource, 'none');
+  assert.equal(byCode.L7.estimated, false);
+
+  assert.equal(byCode.L5.durationMs, 1250);
+  assert.equal(byCode.L5.durationSource, 'attributed');
+  assert.equal(byCode.L5.estimated, true);
+  assert.equal(byCode.L5.sharePct, 0);
+
+  assert.equal(unmeasuredOnlySnap.totalLayerMs, 0);
+  assert.equal(unmeasuredOnlySnap.bottleneckLayerCode, null);
+  assert.equal(unmeasuredOnlySnap.safetyAudit.ratioPct, 0);
+  assert.ok(unmeasuredOnlySnap.layers.every((l) => l.sharePct === 0));
+
+  const mixedMeasuredAndAttributedSnap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        ttftSec: 0.9,
+        toolCalls: [{ id: 'tc-attr', name: 'edit_file', path: 'src/app.js' }]
+      }
+    ]
+  });
+
+  const mixedByCode = Object.fromEntries(
+    mixedMeasuredAndAttributedSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(mixedByCode.L3.durationMs, 900);
+  assert.equal(mixedByCode.L3.durationSource, 'measured');
+  assert.equal(mixedByCode.L3.estimated, false);
+  assert.equal(mixedByCode.L3.sharePct, 100);
+  assert.equal(mixedByCode.L5.durationMs, 1250);
+  assert.equal(mixedByCode.L5.durationSource, 'attributed');
+  assert.equal(mixedByCode.L5.estimated, true);
+  assert.equal(mixedByCode.L5.sharePct, 0);
+  assert.equal(mixedMeasuredAndAttributedSnap.totalLayerMs, 900);
+  assert.equal(mixedMeasuredAndAttributedSnap.bottleneckLayerCode, 'L3');
+});
+
+test('10. mixed-provenance L5 and httpStatus 429 fallback keep measured and estimated durations separate', () => {
+  loadI18nRuntime(globalThis);
+  const mixedL5Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    contextUsed: 180000,
+    contextBudget: 512000,
+    sessionCalls: [
+      {
+        turnIndex: 1,
+        stepIndex: 1,
+        ttftSec: 0.9,
+        toolCalls: [
+          { id: 'tc-measured', name: 'edit_file', path: 'src/a.js', safetyReviewMs: 10 },
+          { id: 'tc-unmeasured', name: 'edit_file', path: 'src/b.js' }
+        ]
+      }
+    ]
+  });
+
+  const mixedL5ByCode = Object.fromEntries(mixedL5Snap.layers.map((l) => [l.code, l]));
+  assert.equal(mixedL5Snap.totalLayerMs, 910);
+  assert.equal(mixedL5Snap.bottleneckLayerCode, 'L3');
+  assert.equal(mixedL5ByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixedL5ByCode.L3.estimatedDurationMs, 0);
+  assert.equal(mixedL5ByCode.L3.durationSource, 'measured');
+  assert.equal(mixedL5ByCode.L3.estimated, false);
+  assert.equal(mixedL5ByCode.L3.sharePct, 98.9);
+
+  assert.equal(mixedL5ByCode.L5.durationMs, 1260);
+  assert.equal(mixedL5ByCode.L5.measuredDurationMs, 10);
+  assert.equal(mixedL5ByCode.L5.estimatedDurationMs, 1250);
+  assert.equal(mixedL5ByCode.L5.durationSource, 'mixed');
+  assert.equal(mixedL5ByCode.L5.estimated, true);
+  assert.equal(mixedL5ByCode.L5.sharePct, 1.1);
+  assert.equal(mixedL5Snap.safetyAudit.totalSafetyMs, 1260);
+  assert.equal(mixedL5Snap.safetyAudit.measuredSafetyMs, 10);
+  assert.equal(mixedL5Snap.safetyAudit.estimatedSafetyMs, 1250);
+  assert.equal(mixedL5Snap.safetyAudit.ratioPct, 1.1);
+
+  const fallback429Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    activeCall: { httpStatus: 429 }
+  });
+
+  const fallback429ByCode = Object.fromEntries(fallback429Snap.layers.map((l) => [l.code, l]));
+  assert.equal(fallback429Snap.hasAnyData, true);
+  assert.equal(fallback429Snap.waitRateLimit.statusCode, 429);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitActive, true);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitBackoffMs, 2400);
+  assert.equal(fallback429Snap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(fallback429Snap.waitRateLimit.estimatedRateLimitBackoffMs, 2400);
+  assert.equal(fallback429Snap.waitRateLimit.rateLimitBackoffSource, 'attributed');
+  assert.equal(fallback429ByCode.L3.durationMs, 2400);
+  assert.equal(fallback429ByCode.L3.measuredDurationMs, 0);
+  assert.equal(fallback429ByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(fallback429ByCode.L3.durationSource, 'attributed');
+  assert.equal(fallback429ByCode.L3.estimated, true);
+  assert.equal(fallback429ByCode.L3.sharePct, 0);
+  assert.equal(fallback429Snap.totalLayerMs, 0);
+  assert.equal(fallback429Snap.bottleneckLayerCode, null);
+
+  const mixedL3Snap = kernelXray.buildKernelXraySnapshot({
+    lang: 'en',
+    activeCall: { httpStatus: 429, ttftSec: 0.9 }
+  });
+  const mixedL3ByCode = Object.fromEntries(mixedL3Snap.layers.map((l) => [l.code, l]));
+  assert.equal(mixedL3ByCode.L3.durationMs, 3300);
+  assert.equal(mixedL3ByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixedL3ByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(mixedL3ByCode.L3.durationSource, 'mixed');
+  assert.equal(mixedL3ByCode.L3.estimated, true);
+  assert.equal(mixedL3ByCode.L3.sharePct, 100);
+  assert.equal(mixedL3Snap.totalLayerMs, 900);
+  assert.equal(mixedL3Snap.bottleneckLayerCode, 'L3');
+
+  const mixed429TtftElapsedSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'en' },
+    { httpStatus: 429, ttftElapsedMs: 900 }
+  );
+  const mixed429TtftElapsedByCode = Object.fromEntries(
+    mixed429TtftElapsedSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.ttftMs, 900);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.estimatedRateLimitBackoffMs, 2400);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.rateLimitBackoffMs, 2400);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.rateLimitBackoffSource, 'attributed');
+  assert.equal(mixed429TtftElapsedByCode.L3.durationMs, 3300);
+  assert.equal(mixed429TtftElapsedByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixed429TtftElapsedByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(mixed429TtftElapsedByCode.L3.durationSource, 'mixed');
+  assert.equal(mixed429TtftElapsedByCode.L3.estimated, true);
+  assert.equal(mixed429TtftElapsedByCode.L3.sharePct, 100);
+  assert.equal(mixed429TtftElapsedSnap.totalLayerMs, 900);
+  assert.equal(mixed429TtftElapsedSnap.bottleneckLayerCode, 'L3');
+
+  const explicitZeroBackoffSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'en' },
+    { httpStatus: 429, ttftElapsedMs: 900, rateLimitBackoffMs: 0 }
+  );
+  const explicitZeroBackoffByCode = Object.fromEntries(
+    explicitZeroBackoffSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.ttftMs, 900);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.estimatedRateLimitBackoffMs, 0);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.rateLimitBackoffSource, 'none');
+  assert.equal(explicitZeroBackoffByCode.L3.durationMs, 900);
+  assert.equal(explicitZeroBackoffByCode.L3.measuredDurationMs, 900);
+  assert.equal(explicitZeroBackoffByCode.L3.estimatedDurationMs, 0);
+  assert.equal(explicitZeroBackoffByCode.L3.durationSource, 'measured');
+  assert.equal(explicitZeroBackoffByCode.L3.estimated, false);
+  assert.equal(explicitZeroBackoffSnap.totalLayerMs, 900);
+});

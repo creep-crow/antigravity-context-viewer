@@ -176,9 +176,35 @@
     return currentSessions.find(s => s && s.id)?.id || null;
   }
 
+  function syncConnectionBanner(state) {
+    const banner = document.getElementById('ag-ide-conn-banner');
+    if (!banner) return;
+    if (state === 'connected') {
+      banner.setAttribute('data-state', 'connected');
+      banner.hidden = true;
+      return;
+    }
+    const titleEl = document.getElementById('ag-ide-conn-banner-title');
+    const descEl = document.getElementById('ag-ide-conn-banner-desc');
+    let title = msg('webview.connBannerWaitingTitle');
+    let desc = msg('webview.connBannerWaitingDesc');
+    if (state === 'unmatched') {
+      if (noWorkspaceFolder) {
+        title = msg('webview.connBannerNoFolderTitle');
+        desc = msg('webview.connBannerNoFolderDesc');
+      } else {
+        title = msg('webview.connBannerUnmatchedTitle');
+        desc = msg('webview.connBannerUnmatchedDesc');
+      }
+    }
+    banner.setAttribute('data-state', state);
+    if (titleEl) titleEl.textContent = title;
+    if (descEl) descEl.textContent = desc;
+    banner.hidden = false;
+  }
+
   function syncStatusDot() {
     const dot = document.getElementById('ag-ide-status-dot');
-    if (!dot) return;
     let state = 'waiting';
     let label = msg('webview.statusWaiting');
     if (isConnected) {
@@ -190,9 +216,12 @@
         label = msg('webview.statusConnected');
       }
     }
-    dot.setAttribute('data-state', state);
-    dot.setAttribute('title', label);
-    dot.setAttribute('aria-label', label);
+    if (dot) {
+      dot.setAttribute('data-state', state);
+      dot.setAttribute('title', label);
+      dot.setAttribute('aria-label', label);
+    }
+    syncConnectionBanner(state);
   }
 
   function isAnyMeterPanelVisible() {
@@ -309,10 +338,119 @@
     return items;
   }
 
+  function clearContextFileOpenError() {
+    const errEl = document.getElementById('ag-ide-files-open-error');
+    const textEl = document.getElementById('ag-ide-files-open-error-text');
+    if (textEl) textEl.textContent = '';
+    if (errEl) errEl.hidden = true;
+  }
+
+  function showContextFileOpenError(fileName) {
+    const errEl = document.getElementById('ag-ide-files-open-error');
+    const textEl = document.getElementById('ag-ide-files-open-error-text');
+    if (!errEl) return;
+    const safeName = String(fileName || '').trim() || msg('webview.filesToggle');
+    if (textEl) {
+      textEl.textContent = msg('webview.filesOpenError', { name: safeName });
+    }
+    errEl.hidden = false;
+  }
+
+  function renderContextFilesLoading() {
+    const listEl = document.getElementById('ag-ide-files-list');
+    const countEl = document.getElementById('ag-ide-files-count');
+    if (!listEl) return;
+    listEl.textContent = '';
+    if (countEl) countEl.textContent = '';
+
+    const row = document.createElement('div');
+    row.className = 'ag-ide-files-loading';
+    row.setAttribute('role', 'status');
+
+    const spinner = document.createElement('span');
+    spinner.className = 'ag-ide-files-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.textContent = msg('webview.filesLoading');
+
+    row.appendChild(spinner);
+    row.appendChild(text);
+    listEl.appendChild(row);
+  }
+
+  function renderContextFilesError() {
+    const listEl = document.getElementById('ag-ide-files-list');
+    const countEl = document.getElementById('ag-ide-files-count');
+    if (!listEl) return;
+    listEl.textContent = '';
+    if (countEl) {
+      countEl.textContent = isConnected
+        ? msg('webview.filesStatusError')
+        : msg('webview.filesStatusOffline');
+    }
+
+    const row = document.createElement('div');
+    row.className = 'ag-ide-files-error';
+    row.setAttribute('role', 'alert');
+
+    const msgWrap = document.createElement('div');
+    msgWrap.className = 'ag-ide-files-error-msg';
+
+    if (typeof document.createElementNS === 'function') {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const icon = document.createElementNS(svgNS, 'svg');
+      icon.setAttribute('class', 'ag-ide-files-error-icon');
+      icon.setAttribute('viewBox', '0 0 16 16');
+      icon.setAttribute('fill', 'none');
+      icon.setAttribute('stroke', 'currentColor');
+      icon.setAttribute('stroke-width', '1.4');
+      icon.setAttribute('stroke-linecap', 'round');
+      icon.setAttribute('stroke-linejoin', 'round');
+      icon.setAttribute('aria-hidden', 'true');
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', '8');
+      circle.setAttribute('cy', '8');
+      circle.setAttribute('r', '6');
+      const line = document.createElementNS(svgNS, 'path');
+      line.setAttribute('d', 'M8 5v3.5');
+      const dot = document.createElementNS(svgNS, 'circle');
+      dot.setAttribute('cx', '8');
+      dot.setAttribute('cy', '11');
+      dot.setAttribute('r', '0.6');
+      dot.setAttribute('fill', 'currentColor');
+      dot.setAttribute('stroke', 'none');
+      icon.appendChild(circle);
+      icon.appendChild(line);
+      icon.appendChild(dot);
+      msgWrap.appendChild(icon);
+    }
+
+    const text = document.createElement('span');
+    text.textContent = isConnected
+      ? msg('webview.filesLoadError')
+      : msg('webview.filesOfflineError');
+
+    msgWrap.appendChild(text);
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'ag-ide-banner-btn ag-ide-files-retry';
+    retryBtn.textContent = msg('webview.retryBtn');
+    retryBtn.addEventListener('click', () => {
+      void refreshContextFilesDrawer();
+    });
+
+    row.appendChild(msgWrap);
+    row.appendChild(retryBtn);
+    listEl.appendChild(row);
+  }
+
   function renderContextFilesList(inventory) {
     const listEl = document.getElementById('ag-ide-files-list');
     const countEl = document.getElementById('ag-ide-files-count');
     if (!listEl) return;
+    clearContextFileOpenError();
     listEl.textContent = '';
 
     const items = flattenInventoryItems(inventory);
@@ -344,8 +482,18 @@
 
       btn.appendChild(nameSpan);
       btn.appendChild(metaSpan);
-      btn.addEventListener('click', () => {
-        void window.__AGContextMeterHostTransport.invoke('/open-context-item', { itemId: item.itemId });
+      btn.addEventListener('click', async () => {
+        clearContextFileOpenError();
+        try {
+          const res = await window.__AGContextMeterHostTransport.invoke('/open-context-item', {
+            itemId: item.itemId
+          });
+          if (!res || !res.ok) {
+            showContextFileOpenError(item.label);
+          }
+        } catch {
+          showContextFileOpenError(item.label);
+        }
       });
       listEl.appendChild(btn);
     }
@@ -353,19 +501,27 @@
 
   async function refreshContextFilesDrawer() {
     const reqSeq = ++filesDrawerReqSeq;
+    clearContextFileOpenError();
+    renderContextFilesLoading();
     try {
       const res = await window.__AGContextMeterHostTransport.invoke('/context-env-inventory', {});
       if (reqSeq !== filesDrawerReqSeq) return;
       if (res && res.ok && res.inventory) {
         renderContextFilesList(res.inventory);
+      } else {
+        renderContextFilesError();
       }
-    } catch { }
+    } catch {
+      if (reqSeq !== filesDrawerReqSeq) return;
+      renderContextFilesError();
+    }
   }
 
   function closeContextFilesDrawer(restoreFocus = false) {
     const filesBtn = document.getElementById('ag-ide-btn-files');
     const filesDrawer = document.getElementById('ag-ide-files-drawer');
     filesDrawerReqSeq += 1;
+    clearContextFileOpenError();
     if (filesDrawer) filesDrawer.hidden = true;
     if (filesBtn) {
       filesBtn.setAttribute('aria-pressed', 'false');
@@ -684,12 +840,17 @@
 
     const filesBtn = document.getElementById('ag-ide-btn-files');
     const filesDrawer = document.getElementById('ag-ide-files-drawer');
+    document.getElementById('ag-ide-files-open-error-dismiss')?.addEventListener('click', () => {
+      clearContextFileOpenError();
+    });
     filesBtn?.addEventListener('click', () => {
       if (!filesDrawer) return;
       const nextOpen = filesDrawer.hidden;
       if (nextOpen) {
         filesDrawer.hidden = false;
         filesBtn.setAttribute('aria-pressed', 'true');
+        clearContextFileOpenError();
+        renderContextFilesLoading();
         void refreshContextFilesDrawer();
       } else {
         closeContextFilesDrawer(false);
@@ -713,18 +874,25 @@
       postToHost({ type: 'export-session' });
     });
     const refreshBtn = document.getElementById('ag-ide-btn-refresh');
-    refreshBtn?.addEventListener('click', () => {
-      refreshBtn.classList.add('is-spinning');
-      if (spinClearTimer) clearTimeout(spinClearTimer);
-      spinClearTimer = setTimeout(() => {
-        refreshBtn.classList.remove('is-spinning');
-        spinClearTimer = null;
-      }, 750);
+    const triggerRefreshAll = () => {
+      if (refreshBtn) {
+        refreshBtn.classList.add('is-spinning');
+        if (spinClearTimer) clearTimeout(spinClearTimer);
+        spinClearTimer = setTimeout(() => {
+          refreshBtn.classList.remove('is-spinning');
+          spinClearTimer = null;
+        }, 750);
+      }
       postToHost({ type: 'refresh-all' });
       try { void globalThis.__AGContextMeter?.refreshQuotaForTest?.(true); } catch { }
       if (filesDrawer && !filesDrawer.hidden) {
         void refreshContextFilesDrawer();
       }
+    };
+    refreshBtn?.addEventListener('click', triggerRefreshAll);
+    document.getElementById('ag-ide-conn-retry')?.addEventListener('click', triggerRefreshAll);
+    document.getElementById('ag-ide-conn-logs')?.addEventListener('click', () => {
+      postToHost({ type: 'open-diagnostics' });
     });
     const tabBtn = document.getElementById('ag-ide-btn-tab');
     if (bootConfig.viewMode === 'panel' && tabBtn) {

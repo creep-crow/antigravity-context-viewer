@@ -576,3 +576,506 @@ test('billing center in host settings and profile, Chrome interactions and pixel
   }
 });
 
+function extractDivContentsByAttr(html, attrName, attrVal) {
+  const marker = `<div ${attrName}="${attrVal}">`;
+  const start = html.indexOf(marker);
+  if (start < 0) return '';
+  let i = start + marker.length;
+  let depth = 1;
+  while (i < html.length && depth > 0) {
+    const nextOpen = html.indexOf('<div', i);
+    const nextClose = html.indexOf('</div>', i);
+    if (nextClose < 0) break;
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth++;
+      i = nextOpen + 4;
+    } else {
+      depth--;
+      if (depth === 0) return html.slice(start + marker.length, nextClose);
+      i = nextClose + 6;
+    }
+  }
+  return '';
+}
+
+function createMinimalBillingHost() {
+  const listeners = new Map();
+  const docListeners = new Map();
+  const listHtmlByKey = new Map();
+  let rootHtml = '';
+  const root = {
+    classList: { toggle() {} },
+    get innerHTML() { return rootHtml; },
+    set innerHTML(v) {
+      rootHtml = String(v || '');
+      listHtmlByKey.clear();
+      for (const k of ['allHistory', 'moreChats', 'moreFive', 'moreWeek']) {
+        const inner = extractDivContentsByAttr(rootHtml, 'data-ub-list', k);
+        if (inner) listHtmlByKey.set(k, inner);
+      }
+    },
+    get firstElementChild() { return rootHtml ? {} : null; },
+    querySelector(sel) {
+      const lm = /^\[data-ub-list="([^"]+)"\]$/.exec(sel);
+      if (lm) {
+        const key = lm[1];
+        return {
+          get innerHTML() { return listHtmlByKey.get(key) || ''; },
+          set innerHTML(v) { listHtmlByKey.set(key, String(v || '')); },
+          querySelector() { return null; }
+        };
+      }
+      return null;
+    },
+    querySelectorAll() { return []; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatchClick(targetEl) {
+      const event = { target: targetEl, detail: 1, shiftKey: false };
+      for (const fn of listeners.get('click') || []) fn(event);
+    }
+  };
+  const doc = {
+    defaultView: null,
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = docListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    }
+  };
+  const shadowRoot = {
+    activeElement: null,
+    set innerHTML(_) {},
+    querySelector(sel) { return sel === '.ub' ? root : null; }
+  };
+  const host = {
+    shadowRoot: null,
+    attachShadow() { this.shadowRoot = shadowRoot; return shadowRoot; },
+    ownerDocument: doc,
+    closest() { return null; },
+    isConnected: true,
+    clientWidth: 1000,
+    clientHeight: 800,
+    scrollTop: 0,
+    scrollLeft: 0,
+    scrollHeight: 800,
+    scrollWidth: 1000
+  };
+  return { host, root, listHtmlByKey };
+}
+
+function parseCycleMarkup(html) {
+  const cycles = [];
+  const re = /<div class="cy"><button type="button" class="cy-row" data-action="cycle:([^"]+)" aria-expanded="(true|false)">[\s\S]*?<span>([^<]*)<\/span><\/button>\s*<div class="cy-detail"([^>]*)>([\s\S]*?)<\/div><\/div>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const attrs = m[4] || '';
+    cycles.push({
+      key: m[1],
+      expanded: m[2] === 'true',
+      usedText: m[3].trim(),
+      hidden: /\bhidden\b/.test(attrs),
+      lazy: /data-lazy-breakdown="1"/.test(attrs),
+      detailHtml: m[5]
+    });
+  }
+  return cycles;
+}
+
+function makeFakeCycleButton(key, initiallyOpen) {
+  let expanded = initiallyOpen ? 'true' : 'false';
+  const attrs = new Map();
+  if (!initiallyOpen) attrs.set('data-lazy-breakdown', '1');
+  const panel = {
+    hidden: !initiallyOpen,
+    innerHTML: '',
+    animate() {},
+    hasAttribute(name) { return attrs.has(name); },
+    removeAttribute(name) { attrs.delete(name); }
+  };
+  const btn = {
+    dataset: { action: 'cycle:' + key },
+    nextElementSibling: panel,
+    getAttribute(name) { return name === 'aria-expanded' ? expanded : null; },
+    setAttribute(name, val) { if (name === 'aria-expanded') expanded = String(val); },
+    closest(sel) { return sel === '[data-action]' ? btn : null; }
+  };
+  return { btn, panel };
+}
+
+test('limit history indexed pool rows, reset buckets, 30-day boundary straddling, and lazy breakdowns', () => {
+  const prevRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  try {
+    const day = 24 * hour;
+    const baseNow = new Date(2026, 11, 20, 12, 0).getTime();
+    const fiveEnd = baseNow + 2 * hour;
+    const fiveStart = fiveEnd - 5 * hour;
+    const weekEnd = baseNow + 3 * day;
+    const weekStart = weekEnd - 7 * day;
+    const scopeA = 'acct_a11ce00000000001';
+    const scopeB = 'acct_b0b0000000000002';
+
+    const snapA = {
+      fetchedAtMs: baseNow - 5 * 60000,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: 0.72,
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.72, resetAtMs: fiveEnd },
+            { windowKey: 'weekly', remainingFraction: 0.65, resetAtMs: weekEnd }
+          ]
+        },
+        {
+          poolKey: 'shared_3p_pool',
+          remainingFraction: 0.80,
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.80, resetAtMs: fiveEnd - 30 * 60000 },
+            { windowKey: 'weekly', remainingFraction: 0.90, resetAtMs: weekEnd - hour }
+          ]
+        }
+      ]
+    };
+    const snapB = {
+      fetchedAtMs: baseNow - 5 * 60000,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: 0.40,
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.40, resetAtMs: fiveEnd },
+            { windowKey: 'weekly', remainingFraction: 0.50, resetAtMs: weekEnd }
+          ]
+        }
+      ]
+    };
+
+    // Build cycles including a cycle straddling the 30-day cutoff:
+    // cutoff = baseNow - 30 * day; straddleStart = cutoff - 2h, straddleEnd = cutoff + 3h
+    const straddleEnd = baseNow - 30 * day + 3 * hour;
+    const straddleStart = straddleEnd - 5 * hour;
+    const histEnds = [
+      fiveStart,
+      fiveStart - 5 * hour,
+      fiveStart - 10 * hour,
+      fiveStart - 15 * hour,
+      fiveStart - 20 * hour,
+      straddleEnd
+    ];
+
+    const fiveSnapshots = [];
+    const fiveVerifiedResets = [];
+    for (let i = histEnds.length - 1; i >= 0; i--) {
+      const endMs = histEnds[i];
+      const startMs = endMs - 5 * hour;
+      fiveSnapshots.push({ ts: startMs + 30 * 60000, pct: 90 - i * 5, resetAtMs: endMs });
+      fiveSnapshots.push({ ts: endMs - 30 * 60000, pct: 40 + i * 5, resetAtMs: i === 0 ? null : endMs });
+      fiveVerifiedResets.push({ resetAtMs: endMs, prevPct: 40 + i * 5, nextPct: 100, nextResetAtMs: endMs + 5 * hour });
+    }
+    fiveSnapshots.push({ ts: baseNow - 5 * 60000, pct: 72, resetAtMs: fiveEnd });
+
+    const weekSnapshots = [];
+    const weekVerifiedResets = [];
+    for (let i = 4; i >= 1; i--) {
+      const endMs = weekStart - (i - 1) * 7 * day;
+      const startMs = endMs - 7 * day;
+      weekSnapshots.push({ ts: startMs + day, pct: 85, resetAtMs: endMs });
+      weekSnapshots.push({ ts: endMs - day, pct: 35 + i * 5, resetAtMs: endMs });
+      weekVerifiedResets.push({ resetAtMs: endMs, prevPct: 35 + i * 5, nextPct: 100, nextResetAtMs: endMs + 7 * day });
+    }
+    weekSnapshots.push({ ts: baseNow - 5 * 60000, pct: 65, resetAtMs: weekEnd });
+
+    const quotaLedgerA = {
+      ok: true,
+      accountScopeKey: scopeA,
+      windowKey: 'weekly',
+      pools: ['shared_gemini_main'],
+      byPool: { shared_gemini_main: { dailyMap: {}, recentSnapshots: [] } },
+      rawTimelineByWindow: {
+        '5h': { shared_gemini_main: { snapshots: fiveSnapshots, verifiedResets: fiveVerifiedResets } },
+        weekly: { shared_gemini_main: { snapshots: weekSnapshots, verifiedResets: weekVerifiedResets } }
+      }
+    };
+
+    // Labels: 0:scopeA, 1:scopeB, 2:sess1, 3:Gemini, 4:Claude, 5:High, 6:shared_gemini_main, 7:shared_3p_pool, 8:chat, 9:terminal
+    const labels = [scopeA, scopeB, 'sess1', 'Gemini 2.5 Pro', 'Claude 4 Sonnet', 'High', 'shared_gemini_main', 'shared_3p_pool', 'chat', 'terminal'];
+    // Unsorted calls: include calls BEFORE 30-day cutoff inside straddle cycle, and calls in other cycles
+    const calls = [
+      // Current 5h cycle (scopeA): 1000 chat (Gemini) + 3000 terminal (Claude)
+      [fiveStart + 60 * 60000, 0, 2, 3, 5, 6, 1, 0, 1000, 0, 0.1, 0, 3, 0, 100, 8],
+      [fiveStart + 90 * 60000, 0, 2, 4, 5, 6, 1, 0, 3000, 0, 0.3, 0, 4, 0, 100, 9],
+      // Previous 5h cycle (histEnds[0] = fiveStart): 2000 chat (Gemini) + 6000 terminal (Claude)
+      [fiveStart - 2 * hour, 0, 2, 4, 5, 6, 1, 0, 6000, 0, 0.6, 0, 4, 0, 100, 9],
+      [fiveStart - 4 * hour, 0, 2, 3, 5, 6, 1, 0, 2000, 0, 0.2, 0, 3, 0, 100, 8],
+      // Straddling 30-day boundary cycle: one call BEFORE cutoff (baseNow - 30*day - 1h), one AFTER cutoff (baseNow - 30*day + 1h)
+      [straddleStart + hour, 0, 2, 3, 5, 6, 1, 0, 4000, 0, 0.4, 0, 3, 0, 100, 8],
+      [straddleEnd - hour, 0, 2, 4, 5, 6, 1, 0, 1000, 0, 0.1, 0, 4, 0, 100, 9],
+      // Weekly historical cycle (weekStart - 7d .. weekStart): 5000 chat (Gemini)
+      [weekStart - 2 * day, 0, 2, 3, 5, 6, 1, 0, 5000, 0, 0.5, 0, 3, 0, 100, 8],
+      // Account B call in current 5h cycle: only Claude/terminal
+      [fiveStart + 30 * 60000, 1, 2, 4, 5, 6, 1, 0, 9000, 0, 0.9, 0, 4, 0, 100, 9]
+    ];
+
+    // Pre-seed reset journal with minute-bucket boundary events (+59s matches, -59s matches, +60s does not)
+    const store = new Map();
+    const storageKey = 'ag-usage-resets-v1:' + scopeA;
+    store.set(storageKey, JSON.stringify({
+      last: {},
+      restored: 0,
+      events: [
+        { pool: 'shared_gemini_main:five', resetAtMs: histEnds[0] + 59000, prevRemainingPct: 12, estimated: false },
+        { pool: 'shared_gemini_main:five', resetAtMs: histEnds[1] - 59000, prevRemainingPct: 23, estimated: false },
+        { pool: 'shared_gemini_main:five', resetAtMs: histEnds[2] + 60000, prevRemainingPct: 99, estimated: false }
+      ]
+    }));
+
+    let raw = { usageBilling: { labels, calls }, accountScopeKey: scopeA };
+    const api = create({
+      t: k => k,
+      now: () => baseNow,
+      storage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) },
+      preferences: () => ({}),
+      read: () => ({
+        raw,
+        scope: scopeA,
+        snapshot: snapA,
+        quotaLedger: quotaLedgerA,
+        intervals: [],
+        accounts: [
+          { isActive: true, accountScopeKey: scopeA, email: 'alpha@example.com', quotaSnapshot: snapA, lastQuotaUpdatedAtMs: snapA.fetchedAtMs },
+          { isActive: false, accountScopeKey: scopeB, email: 'beta@example.com', quotaSnapshot: snapB, lastQuotaUpdatedAtMs: snapB.fetchedAtMs }
+        ]
+      })
+    });
+
+    const { host, root, listHtmlByKey } = createMinimalBillingHost();
+    const inst = api.mount(host);
+    try {
+      // Switch to analytics tab
+      inst.state.tab = 'analytics';
+      inst.render({ force: true });
+
+      const fiveInitial = parseCycleMarkup(listHtmlByKey.get('moreFive'));
+      const weekInitial = parseCycleMarkup(listHtmlByKey.get('moreWeek'));
+      assert.equal(fiveInitial.length, 4, '默认展示 4 条 5H 周期');
+      assert.equal(weekInitial.length, 4, '默认展示 4 条 Weekly 周期');
+
+      // First item is open and eagerly rendered; collapsed items are lazy
+      assert.equal(fiveInitial[0].expanded, true);
+      assert.equal(fiveInitial[0].lazy, false);
+      assert.ok(fiveInitial[0].detailHtml.includes('cy-item'), '首项默认展开应立即渲染明细');
+      for (let i = 1; i < fiveInitial.length; i++) {
+        assert.equal(fiveInitial[i].expanded, false);
+        assert.equal(fiveInitial[i].hidden, true);
+        assert.equal(fiveInitial[i].lazy, true, '折叠项应带 data-lazy-breakdown="1"');
+        assert.equal(fiveInitial[i].detailHtml, '', '折叠项初始不渲染明细 HTML');
+      }
+
+      // Verify minute-bucket boundary matching on histEnds[0] (+59s -> prevRemainingPct=12 -> used=88.0%)
+      const byKeyFive = new Map(fiveInitial.map(c => [c.key, c]));
+      const k0 = `five|shared_gemini_main:five|${histEnds[0] - 5 * hour}`;
+      const k1 = `five|shared_gemini_main:five|${histEnds[1] - 5 * hour}`;
+      const k2 = `five|shared_gemini_main:five|${histEnds[2] - 5 * hour}`;
+      assert.equal(byKeyFive.get(k0)?.usedText, '88.0%', '+59s 跨分钟桶事件应命中 prevRemainingPct=12 -> 88.0%');
+
+      // Lazy expand k0: 2000 chat (25% of 88% = 22%) + 6000 terminal (75% of 88% = 66%)
+      const fake0 = makeFakeCycleButton(k0, false);
+      root.dispatchClick(fake0.btn);
+      assert.equal(fake0.btn.getAttribute('aria-expanded'), 'true');
+      assert.equal(fake0.panel.hidden, false);
+      assert.equal(fake0.panel.hasAttribute('data-lazy-breakdown'), false, '展开后应移除 data-lazy-breakdown');
+      assert.match(fake0.panel.innerHTML, /66\.0%/, '展开 k0 后应包含 terminal 75% * 88% = 66.0%');
+      assert.match(fake0.panel.innerHTML, /22\.0%/, '展开 k0 后应包含 chat 25% * 88% = 22.0%');
+
+      // Toggle moreFive in place -> exposes k1, k2, straddling 30-day cycle and preserves week cycleItemsByKey
+      const moreFiveBtn = {
+        dataset: { action: 'moreFive' },
+        closest(sel) { return sel === '[data-action]' ? moreFiveBtn : null; }
+      };
+      root.dispatchClick(moreFiveBtn);
+      const fiveAll = parseCycleMarkup(listHtmlByKey.get('moreFive'));
+      const byKeyAll = new Map(fiveAll.map(c => [c.key, c]));
+      assert.equal(byKeyAll.get(k1)?.usedText, '77.0%', '-59s 跨分钟桶事件应命中 prevRemainingPct=23 -> 77.0%');
+      assert.notEqual(byKeyAll.get(k2)?.usedText, '1.0%', '+60s 边界外事件不得误匹配 prevRemainingPct=99');
+      const straddleKey = `five|shared_gemini_main:five|${straddleStart}`;
+      const straddleCycle = byKeyAll.get(straddleKey);
+      assert.ok(straddleCycle, '展开 moreFive 后应包含跨 30 天边界的周期');
+
+      // Expand straddling cycle: 4000 tokens before cutoff + 1000 tokens after cutoff = 80% / 20% split
+      // Snapshot endPct for i=5 is 40 + 5*5 = 65 -> used = 35% -> 28.0% and 7.0%
+      const fakeStraddle = makeFakeCycleButton(straddleKey, false);
+      root.dispatchClick(fakeStraddle.btn);
+      assert.equal(fakeStraddle.panel.hasAttribute('data-lazy-breakdown'), false, '首次展开后应移除 data-lazy-breakdown');
+      assert.match(fakeStraddle.panel.innerHTML, /28\.0%/, '跨 30 天边界周期必须计入 cutoff 之前的 4000 token (80% * 35% = 28.0%)');
+      assert.match(fakeStraddle.panel.innerHTML, /7\.0%/, '跨 30 天边界周期必须计入 cutoff 之后的 1000 token (20% * 35% = 7.0%)');
+
+      // Collapse -> render (seeds collapsed signature) -> update pre-cutoff row from 4000 to 1000 -> render (hits early return) -> reopen
+      root.dispatchClick(fakeStraddle.btn);
+      assert.equal(fakeStraddle.btn.getAttribute('aria-expanded'), 'false');
+      assert.equal(fakeStraddle.panel.hidden, true);
+      inst.render();
+      const updatedCalls = calls.map((c, idx) => (idx === 4 ? [...c.slice(0, 8), 1000, ...c.slice(9)] : c));
+      raw = { usageBilling: { labels, calls: updatedCalls }, accountScopeKey: scopeA };
+      inst.render();
+      root.dispatchClick(fakeStraddle.btn);
+      assert.equal(fakeStraddle.btn.getAttribute('aria-expanded'), 'true');
+      assert.equal(fakeStraddle.panel.hidden, false);
+      assert.equal((fakeStraddle.panel.innerHTML.match(/17\.5%/g) || []).length, 2, '折叠后更新底层数据并重新展开应按最新 1000/1000 权重重算为双 17.5%');
+      assert.doesNotMatch(fakeStraddle.panel.innerHTML, /28\.0%/, '重新展开后不得残留旧的 28.0% 明细');
+      assert.doesNotMatch(fakeStraddle.panel.innerHTML, /7\.0%/, '重新展开后不得残留旧的 7.0% 明细');
+
+      // Week column lazy expansion still works after patching moreFive in place
+      const weekKey1 = weekInitial[1].key;
+      const fakeWeek1 = makeFakeCycleButton(weekKey1, false);
+      root.dispatchClick(fakeWeek1.btn);
+      assert.equal(fakeWeek1.panel.hasAttribute('data-lazy-breakdown'), false);
+      assert.ok(fakeWeek1.panel.innerHTML.length > 0, 'moreFive 局部更新不得清空 week 列的 cycleItemsByKey');
+
+      // Switch limitGroup to 'model' -> lazy expansion renders model labels instead of feature labels
+      const groupOpt = {
+        dataset: { ddPick: 'limitGroup', value: 'model' },
+        closest(sel) { return sel === '[data-dd-pick]' ? groupOpt : null; }
+      };
+      root.dispatchClick(groupOpt);
+      const fakeStraddleModel = makeFakeCycleButton(straddleKey, false);
+      root.dispatchClick(fakeStraddleModel.btn);
+      assert.match(fakeStraddleModel.panel.innerHTML, /Gemini 2\.5/, '切换 limitGroup=model 后懒加载明细应按模型分组');
+      assert.match(fakeStraddleModel.panel.innerHTML, /Claude 4/, '切换 limitGroup=model 后懒加载明细应包含 Claude 4');
+
+      // Switch account to scopeB -> rowsByPool and cycleItemsByKey refresh without leaking scopeA rows
+      const acctOpt = {
+        dataset: { ddPick: 'account', value: scopeB },
+        closest(sel) { return sel === '[data-dd-pick]' ? acctOpt : null; }
+      };
+      root.dispatchClick(acctOpt);
+      const fiveB = parseCycleMarkup(listHtmlByKey.get('moreFive'));
+      assert.equal(fiveB.length, 1, '切换到账户 B 后仅展示账户 B 的当前 5H 周期');
+      assert.equal(fiveB[0].usedText, '60.0%', '账户 B 剩余 40% 对应已用 60.0%');
+      assert.match(fiveB[0].detailHtml, /Claude 4/, '账户 B 明细应为 Claude 4');
+      assert.doesNotMatch(fiveB[0].detailHtml, /Gemini 2\.5/, '账户 B 明细不得泄露账户 A 的模型');
+    } finally {
+      inst.destroy();
+    }
+  } finally {
+    globalThis.ResizeObserver = prevRO;
+  }
+});
+
+test('limit history scales cleanly across 3 pools, 435 five-hour cycles, and 25,000 rows', () => {
+  const prevRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  try {
+    const day = 24 * hour;
+    const baseNow = new Date(2026, 11, 20, 12, 0).getTime();
+    const scope = 'acct_be0c400000000003';
+    const poolKeys = ['shared_gemini_main', 'shared_3p_pool', 'shared_pro_pool'];
+    const fiveSpan = 5 * hour;
+    const cyclesPerPool = 145;
+
+    const pools = poolKeys.map((poolKey, pIdx) => ({
+      poolKey,
+      remainingFraction: 0.75,
+      buckets: [
+        { windowKey: '5h', remainingFraction: 0.75, resetAtMs: baseNow + (2 + pIdx) * hour },
+        { windowKey: 'weekly', remainingFraction: 0.80, resetAtMs: baseNow + 4 * day }
+      ]
+    }));
+    const snap = { fetchedAtMs: baseNow - 60000, pools };
+
+    const rawFiveTimeline = {};
+    for (let p = 0; p < poolKeys.length; p++) {
+      const poolKey = poolKeys[p];
+      const curEnd = pools[p].buckets[0].resetAtMs;
+      const curStart = curEnd - fiveSpan;
+      const snapshots = [];
+      const verifiedResets = [];
+      for (let c = cyclesPerPool - 1; c >= 1; c--) {
+        const endMs = curStart - (c - 1) * fiveSpan;
+        const startMs = endMs - fiveSpan;
+        snapshots.push({ ts: startMs + 30 * 60000, pct: 95, resetAtMs: endMs });
+        snapshots.push({ ts: endMs - 30 * 60000, pct: 60, resetAtMs: endMs });
+        verifiedResets.push({ resetAtMs: endMs, prevPct: 60, nextPct: 100, nextResetAtMs: endMs + fiveSpan });
+      }
+      snapshots.push({ ts: baseNow - 60000, pct: 75, resetAtMs: curEnd });
+      rawFiveTimeline[poolKey] = { snapshots, verifiedResets };
+    }
+
+    const labels = [scope, 'sess', 'Gemini 2.5 Pro', 'Claude 4 Sonnet', 'High', ...poolKeys, 'chat', 'terminal'];
+    const totalRows = 25000;
+    const calls = new Array(totalRows);
+    for (let i = 0; i < totalRows; i++) {
+      // Deterministic unsorted timestamps across 31 days and 3 pools
+      const ts = baseNow - ((i * 107119) % (31 * day));
+      const poolIdx = 5 + (i % 3);
+      const modelIdx = 2 + (i % 2);
+      const featIdx = 8 + (i % 2);
+      calls[i] = [ts, 0, 1, modelIdx, 4, poolIdx, 1, 0, 1000, 500, 0.05, 0, modelIdx, 0, 100, featIdx];
+    }
+
+    const raw = { usageBilling: { labels, calls }, accountScopeKey: scope };
+    const quotaLedger = {
+      ok: true,
+      accountScopeKey: scope,
+      windowKey: 'weekly',
+      pools: poolKeys,
+      byPool: {},
+      rawTimelineByWindow: { '5h': rawFiveTimeline }
+    };
+
+    const api = create({
+      t: k => k,
+      now: () => baseNow,
+      storage: { getItem: () => null, setItem() {} },
+      preferences: () => ({}),
+      read: () => ({
+        raw,
+        scope,
+        snapshot: snap,
+        quotaLedger,
+        intervals: [],
+        accounts: [{ isActive: true, accountScopeKey: scope, email: 'bench@example.com', quotaSnapshot: snap, lastQuotaUpdatedAtMs: snap.fetchedAtMs }]
+      })
+    });
+
+    const { host, root, listHtmlByKey } = createMinimalBillingHost();
+    const inst = api.mount(host);
+    try {
+      inst.state.tab = 'analytics';
+      inst.state.moreFive = true;
+      inst.render({ force: true });
+
+      const rendered = parseCycleMarkup(listHtmlByKey.get('moreFive'));
+      assert.ok(rendered.length >= 430, `3 个池 30 天应渲染约 435 个 5H 周期，实际=${rendered.length}`);
+      assert.equal(rendered[0].lazy, false);
+      assert.ok(rendered.slice(1).every(c => c.lazy && c.detailHtml === ''), '除首项外其余折叠周期均应懒加载');
+
+      // Measure repeated limitHistory refreshes (moreFive toggle back and forth uses cached rowsByPool)
+      const toggleBtn = {
+        dataset: { action: 'moreFive' },
+        closest(sel) { return sel === '[data-action]' ? toggleBtn : null; }
+      };
+      const times = [];
+      for (let i = 0; i < 5; i++) {
+        inst.state.moreFive = false;
+        const t0 = performance.now();
+        root.dispatchClick(toggleBtn); // expands all ~435 cycles via patchListSectionInPlace('moreFive')
+        times.push(performance.now() - t0);
+      }
+      times.sort((a, b) => a - b);
+      const medianMs = times[2];
+      assert.ok(medianMs < 150, `25,000 行 / 435 周期 limitHistory 中位耗时应远低于线性扫描，实际=${medianMs.toFixed(2)}ms`);
+    } finally {
+      inst.destroy();
+    }
+  } finally {
+    globalThis.ResizeObserver = prevRO;
+  }
+});

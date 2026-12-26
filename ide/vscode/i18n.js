@@ -104,6 +104,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Connected to Antigravity',
     'webview.statusWaiting': 'Waiting for Antigravity local service',
     'webview.statusUnmatched': 'No matching session in this workspace',
+    'webview.connBannerWaitingTitle': 'Waiting for Antigravity local service',
+    'webview.connBannerWaitingDesc':
+      'Start Antigravity to stream live context and session telemetry.',
+    'webview.connBannerUnmatchedTitle': 'No matching session in this workspace',
+    'webview.connBannerUnmatchedDesc':
+      'Start a conversation in Antigravity for this workspace or pick another session above.',
+    'webview.connBannerNoFolderTitle': 'No workspace folder open',
+    'webview.connBannerNoFolderDesc':
+      'Open a folder or select a session above to inspect live context.',
+    'webview.openLogsBtn': 'Open Logs',
+    'webview.filesLoading': 'Loading context files…',
+    'webview.filesLoadError': 'Unable to load context files. Check the connection and try again.',
+    'webview.filesOfflineError': 'Unable to load context files while Antigravity is offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError': 'Could not open "{name}". Try refreshing the list or check the logs.',
+    'webview.dismissBtn': 'Dismiss',
     'export.noSession': 'No active Antigravity session available to export.',
     'export.pickPlaceholder': 'Select export format for the current session',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -186,6 +203,21 @@ const MESSAGES = {
     'webview.statusConnected': '已连接 Antigravity',
     'webview.statusWaiting': '等待 Antigravity 本地服务',
     'webview.statusUnmatched': '当前工作区暂无匹配会话',
+    'webview.connBannerWaitingTitle': '等待 Antigravity 本地服务',
+    'webview.connBannerWaitingDesc': '请先启动 Antigravity 以获取实时上下文与会话数据。',
+    'webview.connBannerUnmatchedTitle': '当前工作区暂无匹配会话',
+    'webview.connBannerUnmatchedDesc':
+      '请在 Antigravity 中针对当前工作区发起对话，或在上方手动选择其他会话。',
+    'webview.connBannerNoFolderTitle': '未打开工作区文件夹',
+    'webview.connBannerNoFolderDesc': '请先打开文件夹，或在上方下拉框中选择要查看的会话。',
+    'webview.openLogsBtn': '查看日志',
+    'webview.filesLoading': '正在加载上下文文件…',
+    'webview.filesLoadError': '无法加载上下文文件，请检查连接后重试。',
+    'webview.filesOfflineError': 'Antigravity 离线时无法加载上下文文件。',
+    'webview.filesStatusOffline': '离线',
+    'webview.filesStatusError': '异常',
+    'webview.filesOpenError': '无法打开“{name}”，请刷新列表或查看日志。',
+    'webview.dismissBtn': '关闭',
     'export.noSession': '当前没有可导出的 Antigravity 会话。',
     'export.pickPlaceholder': '选择当前会话的导出格式',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -268,6 +300,21 @@ const MESSAGES = {
     'webview.statusConnected': '已連線 Antigravity',
     'webview.statusWaiting': '等待 Antigravity 本機服務',
     'webview.statusUnmatched': '目前工作區暫無相符工作階段',
+    'webview.connBannerWaitingTitle': '等待 Antigravity 本機服務',
+    'webview.connBannerWaitingDesc': '請先啟動 Antigravity 以串流即時上下文與工作階段資料。',
+    'webview.connBannerUnmatchedTitle': '目前工作區暫無相符工作階段',
+    'webview.connBannerUnmatchedDesc':
+      '請在 Antigravity 中針對此工作區開始對話，或在上方手動選擇其他工作階段。',
+    'webview.connBannerNoFolderTitle': '未開啟工作區資料夾',
+    'webview.connBannerNoFolderDesc': '請開啟資料夾，或在上方選單中選擇要檢視的工作階段。',
+    'webview.openLogsBtn': '開啟日誌',
+    'webview.filesLoading': '正在載入上下文檔案…',
+    'webview.filesLoadError': '無法載入上下文檔案，請檢查連線後重試。',
+    'webview.filesOfflineError': 'Antigravity 離線時無法載入上下文檔案。',
+    'webview.filesStatusOffline': '離線',
+    'webview.filesStatusError': '錯誤',
+    'webview.filesOpenError': '無法開啟「{name}」，請重新整理清單或檢視日誌。',
+    'webview.dismissBtn': '關閉',
     'export.noSession': '目前沒有可匯出的 Antigravity 工作階段。',
     'export.pickPlaceholder': '選擇目前工作階段的匯出格式',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -350,6 +397,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity に接続済み',
     'webview.statusWaiting': 'Antigravity ローカルサービス待機中',
     'webview.statusUnmatched': 'このワークスペースに一致するセッションがありません',
+    'webview.connBannerWaitingTitle': 'Antigravity ローカルサービス待機中',
+    'webview.connBannerWaitingDesc':
+      'Antigravity を起動するとリアルタイムのコンテキストとセッション情報を表示できます。',
+    'webview.connBannerUnmatchedTitle': 'このワークスペースに一致するセッションがありません',
+    'webview.connBannerUnmatchedDesc':
+      'このワークスペースで Antigravity の会話を開始するか、上のメニューから別のセッションを選択してください。',
+    'webview.connBannerNoFolderTitle': 'ワークスペースフォルダが開かれていません',
+    'webview.connBannerNoFolderDesc':
+      'フォルダを開くか、上のメニューからセッションを選択してください。',
+    'webview.openLogsBtn': 'ログを開く',
+    'webview.filesLoading': 'コンテキストファイルを読み込み中…',
+    'webview.filesLoadError':
+      'コンテキストファイルを読み込めませんでした。接続を確認して再試行してください。',
+    'webview.filesOfflineError':
+      'Antigravity がオフラインのためコンテキストファイルを読み込めません。',
+    'webview.filesStatusOffline': 'オフライン',
+    'webview.filesStatusError': 'エラー',
+    'webview.filesOpenError':
+      '「{name}」を開けませんでした。一覧を更新するかログを確認してください。',
+    'webview.dismissBtn': '閉じる',
     'export.noSession': 'エクスポートできるアクティブな Antigravity セッションがありません。',
     'export.pickPlaceholder': '現在のセッションのエクスポート形式を選択',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -432,6 +499,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity에 연결됨',
     'webview.statusWaiting': 'Antigravity 로컬 서비스 대기 중',
     'webview.statusUnmatched': '이 작업 영역에 일치하는 세션이 없습니다',
+    'webview.connBannerWaitingTitle': 'Antigravity 로컬 서비스 대기 중',
+    'webview.connBannerWaitingDesc':
+      '실시간 컨텍스트 및 세션 데이터를 보려면 Antigravity를 시작하세요.',
+    'webview.connBannerUnmatchedTitle': '이 작업 영역에 일치하는 세션이 없습니다',
+    'webview.connBannerUnmatchedDesc':
+      '이 작업 영역에서 Antigravity 대화를 시작하거나 위에서 다른 세션을 선택하세요.',
+    'webview.connBannerNoFolderTitle': '열린 작업 영역 폴더가 없습니다',
+    'webview.connBannerNoFolderDesc':
+      '폴더를 열거나 위에서 세션을 선택하여 실시간 컨텍스트를 확인하세요.',
+    'webview.openLogsBtn': '로그 열기',
+    'webview.filesLoading': '컨텍스트 파일 불러오는 중…',
+    'webview.filesLoadError':
+      '컨텍스트 파일을 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.',
+    'webview.filesOfflineError':
+      'Antigravity가 오프라인 상태여서 컨텍스트 파일을 불러올 수 없습니다.',
+    'webview.filesStatusOffline': '오프라인',
+    'webview.filesStatusError': '오류',
+    'webview.filesOpenError':
+      '"{name}"을(를) 열 수 없습니다. 목록을 새로 고치거나 로그를 확인하세요.',
+    'webview.dismissBtn': '닫기',
     'export.noSession': '내보낼 활성 Antigravity 세션이 없습니다.',
     'export.pickPlaceholder': '현재 세션의 내보내기 형식 선택',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -514,6 +601,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Conectado a Antigravity',
     'webview.statusWaiting': 'Esperando al servicio local de Antigravity',
     'webview.statusUnmatched': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerWaitingTitle': 'Esperando al servicio local de Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Inicia Antigravity para recibir contexto y telemetría de sesión en vivo.',
+    'webview.connBannerUnmatchedTitle': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerUnmatchedDesc':
+      'Inicia una conversación en Antigravity para este espacio o elige otra sesión arriba.',
+    'webview.connBannerNoFolderTitle': 'No hay ninguna carpeta abierta',
+    'webview.connBannerNoFolderDesc':
+      'Abre una carpeta o selecciona una sesión arriba para ver el contexto en vivo.',
+    'webview.openLogsBtn': 'Abrir registros',
+    'webview.filesLoading': 'Cargando archivos de contexto…',
+    'webview.filesLoadError':
+      'No se pudieron cargar los archivos de contexto. Comprueba la conexión e inténtalo de nuevo.',
+    'webview.filesOfflineError':
+      'No se pueden cargar los archivos de contexto mientras Antigravity está sin conexión.',
+    'webview.filesStatusOffline': 'Sin conexión',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError':
+      'No se pudo abrir "{name}". Actualiza la lista o revisa los registros.',
+    'webview.dismissBtn': 'Descartar',
     'export.noSession': 'No hay ninguna sesión activa de Antigravity para exportar.',
     'export.pickPlaceholder': 'Selecciona el formato de exportación para la sesión actual',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -596,6 +703,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Connecté à Antigravity',
     'webview.statusWaiting': 'En attente du service local Antigravity',
     'webview.statusUnmatched': 'Aucune session correspondante dans cet espace',
+    'webview.connBannerWaitingTitle': 'En attente du service local Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Démarrez Antigravity pour recevoir le contexte et la télémétrie en direct.',
+    'webview.connBannerUnmatchedTitle': 'Aucune session correspondante dans cet espace',
+    'webview.connBannerUnmatchedDesc':
+      'Démarrez une conversation dans Antigravity pour cet espace ou choisissez une autre session ci-dessus.',
+    'webview.connBannerNoFolderTitle': 'Aucun dossier ouvert',
+    'webview.connBannerNoFolderDesc':
+      'Ouvrez un dossier ou sélectionnez une session ci-dessus pour inspecter le contexte en direct.',
+    'webview.openLogsBtn': 'Ouvrir les journaux',
+    'webview.filesLoading': 'Chargement des fichiers de contexte…',
+    'webview.filesLoadError':
+      'Impossible de charger les fichiers de contexte. Vérifiez la connexion et réessayez.',
+    'webview.filesOfflineError':
+      'Impossible de charger les fichiers de contexte lorsque Antigravity est hors ligne.',
+    'webview.filesStatusOffline': 'Hors ligne',
+    'webview.filesStatusError': 'Erreur',
+    'webview.filesOpenError':
+      'Impossible d’ouvrir « {name} ». Actualisez la liste ou consultez les journaux.',
+    'webview.dismissBtn': 'Fermer',
     'export.noSession': 'Aucune session Antigravity active à exporter.',
     'export.pickPlaceholder': 'Choisissez le format d’exportation de la session actuelle',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -678,6 +805,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Mit Antigravity verbunden',
     'webview.statusWaiting': 'Warten auf lokalen Antigravity-Dienst',
     'webview.statusUnmatched': 'Keine passende Sitzung in diesem Arbeitsbereich',
+    'webview.connBannerWaitingTitle': 'Warten auf lokalen Antigravity-Dienst',
+    'webview.connBannerWaitingDesc':
+      'Starte Antigravity, um Live-Kontext und Sitzungstelemetrie zu empfangen.',
+    'webview.connBannerUnmatchedTitle': 'Keine passende Sitzung in diesem Arbeitsbereich',
+    'webview.connBannerUnmatchedDesc':
+      'Starte eine Unterhaltung in Antigravity für diesen Arbeitsbereich oder wähle oben eine andere Sitzung.',
+    'webview.connBannerNoFolderTitle': 'Kein Arbeitsbereichsordner geöffnet',
+    'webview.connBannerNoFolderDesc':
+      'Öffne einen Ordner oder wähle oben eine Sitzung aus, um den Live-Kontext anzuzeigen.',
+    'webview.openLogsBtn': 'Protokolle öffnen',
+    'webview.filesLoading': 'Kontextdateien werden geladen…',
+    'webview.filesLoadError':
+      'Kontextdateien konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.',
+    'webview.filesOfflineError':
+      'Kontextdateien können nicht geladen werden, solange Antigravity offline ist.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Fehler',
+    'webview.filesOpenError':
+      '„{name}“ konnte nicht geöffnet werden. Aktualisiere die Liste oder prüfe die Protokolle.',
+    'webview.dismissBtn': 'Schließen',
     'export.noSession': 'Keine aktive Antigravity-Sitzung zum Exportieren gefunden.',
     'export.pickPlaceholder': 'Exportformat für die aktuelle Sitzung wählen',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -760,6 +907,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Conectado ao Antigravity',
     'webview.statusWaiting': 'Aguardando serviço local do Antigravity',
     'webview.statusUnmatched': 'Nenhuma sessão correspondente neste workspace',
+    'webview.connBannerWaitingTitle': 'Aguardando o serviço local do Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Inicie o Antigravity para transmitir contexto e telemetria da sessão ao vivo.',
+    'webview.connBannerUnmatchedTitle': 'Nenhuma sessão correspondente neste workspace',
+    'webview.connBannerUnmatchedDesc':
+      'Inicie uma conversa no Antigravity para este workspace ou escolha outra sessão acima.',
+    'webview.connBannerNoFolderTitle': 'Nenhuma pasta aberta',
+    'webview.connBannerNoFolderDesc':
+      'Abra uma pasta ou selecione uma sessão acima para inspecionar o contexto ao vivo.',
+    'webview.openLogsBtn': 'Abrir logs',
+    'webview.filesLoading': 'Carregando arquivos de contexto…',
+    'webview.filesLoadError':
+      'Não foi possível carregar os arquivos de contexto. Verifique a conexão e tente novamente.',
+    'webview.filesOfflineError':
+      'Não é possível carregar arquivos de contexto enquanto o Antigravity estiver offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Erro',
+    'webview.filesOpenError':
+      'Não foi possível abrir "{name}". Atualize a lista ou verifique os logs.',
+    'webview.dismissBtn': 'Fechar',
     'export.noSession': 'Nenhuma sessão ativa do Antigravity disponível para exportar.',
     'export.pickPlaceholder': 'Selecione o formato de exportação da sessão atual',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -842,6 +1009,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Connesso ad Antigravity',
     'webview.statusWaiting': 'In attesa del servizio locale Antigravity',
     'webview.statusUnmatched': 'Nessuna sessione corrispondente in questa area di lavoro',
+    'webview.connBannerWaitingTitle': 'In attesa del servizio locale Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Avvia Antigravity per ricevere contesto e telemetria della sessione in tempo reale.',
+    'webview.connBannerUnmatchedTitle': 'Nessuna sessione corrispondente in questa area di lavoro',
+    'webview.connBannerUnmatchedDesc':
+      'Avvia una conversazione in Antigravity per questa area o seleziona un’altra sessione sopra.',
+    'webview.connBannerNoFolderTitle': 'Nessuna cartella aperta',
+    'webview.connBannerNoFolderDesc':
+      'Apri una cartella o seleziona una sessione sopra per ispezionare il contesto in tempo reale.',
+    'webview.openLogsBtn': 'Apri log',
+    'webview.filesLoading': 'Caricamento file di contesto…',
+    'webview.filesLoadError':
+      'Impossibile caricare i file di contesto. Controlla la connessione e riprova.',
+    'webview.filesOfflineError':
+      'Impossibile caricare i file di contesto mentre Antigravity è offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Errore',
+    'webview.filesOpenError': 'Impossibile aprire "{name}". Aggiorna l’elenco o controlla i log.',
+    'webview.dismissBtn': 'Chiudi',
     'export.noSession': 'Nessuna sessione Antigravity attiva disponibile per l’esportazione.',
     'export.pickPlaceholder': 'Seleziona il formato di esportazione per la sessione corrente',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -924,6 +1110,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Подключено к Antigravity',
     'webview.statusWaiting': 'Ожидание локальной службы Antigravity',
     'webview.statusUnmatched': 'Нет подходящего сеанса в этой области',
+    'webview.connBannerWaitingTitle': 'Ожидание локальной службы Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Запустите Antigravity для получения контекста и телеметрии сессии в реальном времени.',
+    'webview.connBannerUnmatchedTitle': 'Нет подходящей сессии в этой рабочей области',
+    'webview.connBannerUnmatchedDesc':
+      'Начните диалог в Antigravity для этой области или выберите другую сессию выше.',
+    'webview.connBannerNoFolderTitle': 'Папка рабочей области не открыта',
+    'webview.connBannerNoFolderDesc':
+      'Откройте папку или выберите сессию выше для просмотра контекста.',
+    'webview.openLogsBtn': 'Открыть логи',
+    'webview.filesLoading': 'Загрузка файлов контекста…',
+    'webview.filesLoadError':
+      'Не удалось загрузить файлы контекста. Проверьте соединение и повторите попытку.',
+    'webview.filesOfflineError':
+      'Невозможно загрузить файлы контекста, пока Antigravity не в сети.',
+    'webview.filesStatusOffline': 'Офлайн',
+    'webview.filesStatusError': 'Ошибка',
+    'webview.filesOpenError': 'Не удалось открыть «{name}». Обновите список или проверьте логи.',
+    'webview.dismissBtn': 'Закрыть',
     'export.noSession': 'Нет активного сеанса Antigravity для экспорта.',
     'export.pickPlaceholder': 'Выберите формат экспорта для текущего сеанса',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1006,6 +1211,24 @@ const MESSAGES = {
     'webview.statusConnected': 'Підключено до Antigravity',
     'webview.statusWaiting': 'Очікування локальної служби Antigravity',
     'webview.statusUnmatched': 'Немає відповідного сеансу в цій області',
+    'webview.connBannerWaitingTitle': 'Очікування локальної служби Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Запустіть Antigravity, щоб отримувати контекст і телеметрію сесії в реальному часі.',
+    'webview.connBannerUnmatchedTitle': 'Немає відповідної сесії в цій робочій області',
+    'webview.connBannerUnmatchedDesc':
+      'Почніть розмову в Antigravity для цієї області або виберіть іншу сесію вище.',
+    'webview.connBannerNoFolderTitle': 'Не відкрито жодної папки',
+    'webview.connBannerNoFolderDesc':
+      'Відкрийте папку або виберіть сесію вище для перегляду контексту.',
+    'webview.openLogsBtn': 'Відкрити логи',
+    'webview.filesLoading': 'Завантаження файлів контексту…',
+    'webview.filesLoadError':
+      'Не вдалося завантажити файли контексту. Перевірте з’єднання та спробуйте ще раз.',
+    'webview.filesOfflineError': 'Неможливо завантажити файли контексту, поки Antigravity офлайн.',
+    'webview.filesStatusOffline': 'Офлайн',
+    'webview.filesStatusError': 'Помилка',
+    'webview.filesOpenError': 'Не вдалося відкрити «{name}». Оновіть список або перевірте логи.',
+    'webview.dismissBtn': 'Закрити',
     'export.noSession': 'Немає активного сеансу Antigravity для експорту.',
     'export.pickPlaceholder': 'Виберіть формат експорту для поточного сеансу',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1088,6 +1311,21 @@ const MESSAGES = {
     'webview.statusConnected': 'متصل بـ Antigravity',
     'webview.statusWaiting': 'بانتظار خدمة Antigravity المحلية',
     'webview.statusUnmatched': 'لا توجد جلسة مطابقة في مساحة العمل هذه',
+    'webview.connBannerWaitingTitle': 'في انتظار خدمة Antigravity المحلية',
+    'webview.connBannerWaitingDesc': 'شغّل Antigravity لبث بيانات السياق والجلسة مباشرة.',
+    'webview.connBannerUnmatchedTitle': 'لا توجد جلسة مطابقة في مساحة العمل هذه',
+    'webview.connBannerUnmatchedDesc':
+      'ابدأ محادثة في Antigravity لهذه المساحة أو اختر جلسة أخرى من الأعلى.',
+    'webview.connBannerNoFolderTitle': 'لا يوجد مجلد مفتوح',
+    'webview.connBannerNoFolderDesc': 'افتح مجلداً أو اختر جلسة من الأعلى لمعاينة السياق المباشر.',
+    'webview.openLogsBtn': 'فتح السجلات',
+    'webview.filesLoading': 'جارٍ تحميل ملفات السياق…',
+    'webview.filesLoadError': 'تعذر تحميل ملفات السياق. تحقق من الاتصال وحاول مرة أخرى.',
+    'webview.filesOfflineError': 'تعذر تحميل ملفات السياق أثناء عدم اتصال Antigravity.',
+    'webview.filesStatusOffline': 'غير متصل',
+    'webview.filesStatusError': 'خطأ',
+    'webview.filesOpenError': 'تعذر فتح "{name}". جرّب تحديث القائمة أو راجع السجلات.',
+    'webview.dismissBtn': 'إغلاق',
     'export.noSession': 'لا توجد جلسة Antigravity نشطة للتصدير.',
     'export.pickPlaceholder': 'اختر تنسيق التصدير للجلسة الحالية',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1170,6 +1408,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity से जुड़ा है',
     'webview.statusWaiting': 'Antigravity स्थानीय सेवा की प्रतीक्षा',
     'webview.statusUnmatched': 'इस कार्यक्षेत्र में कोई मेल खाता सत्र नहीं',
+    'webview.connBannerWaitingTitle': 'Antigravity लोकल सेवा की प्रतीक्षा है',
+    'webview.connBannerWaitingDesc': 'लाइव संदर्भ और सत्र डेटा देखने के लिए Antigravity शुरू करें।',
+    'webview.connBannerUnmatchedTitle': 'इस कार्यक्षेत्र में कोई मेल खाने वाला सत्र नहीं है',
+    'webview.connBannerUnmatchedDesc':
+      'इस कार्यक्षेत्र के लिए Antigravity में बातचीत शुरू करें या ऊपर से कोई अन्य सत्र चुनें।',
+    'webview.connBannerNoFolderTitle': 'कोई कार्यक्षेत्र फ़ोल्डर खुला नहीं है',
+    'webview.connBannerNoFolderDesc':
+      'लाइव संदर्भ देखने के लिए कोई फ़ोल्डर खोलें या ऊपर से सत्र चुनें।',
+    'webview.openLogsBtn': 'लॉग खोलें',
+    'webview.filesLoading': 'संदर्भ फ़ाइलें लोड हो रही हैं…',
+    'webview.filesLoadError':
+      'संदर्भ फ़ाइलें लोड नहीं हो सकीं। कनेक्शन जांचें और पुनः प्रयास करें।',
+    'webview.filesOfflineError': 'Antigravity ऑफ़लाइन होने पर संदर्भ फ़ाइलें लोड नहीं की जा सकतीं।',
+    'webview.filesStatusOffline': 'ऑफ़लाइन',
+    'webview.filesStatusError': 'त्रुटि',
+    'webview.filesOpenError': '"{name}" नहीं खोला जा सका। सूची रीफ़्रेश करें या लॉग जांचें।',
+    'webview.dismissBtn': 'बंद करें',
     'export.noSession': 'निर्यात करने के लिए कोई सक्रिय Antigravity सत्र उपलब्ध नहीं है।',
     'export.pickPlaceholder': 'वर्तमान सत्र के लिए निर्यात प्रारूप चुनें',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1252,6 +1507,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Terhubung ke Antigravity',
     'webview.statusWaiting': 'Menunggu layanan lokal Antigravity',
     'webview.statusUnmatched': 'Tidak ada sesi yang cocok di workspace ini',
+    'webview.connBannerWaitingTitle': 'Menunggu layanan lokal Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Jalankan Antigravity untuk mengalirkan konteks dan telemetri sesi secara langsung.',
+    'webview.connBannerUnmatchedTitle': 'Tidak ada sesi yang cocok di workspace ini',
+    'webview.connBannerUnmatchedDesc':
+      'Mulai percakapan di Antigravity untuk workspace ini atau pilih sesi lain di atas.',
+    'webview.connBannerNoFolderTitle': 'Tidak ada folder workspace terbuka',
+    'webview.connBannerNoFolderDesc':
+      'Buka folder atau pilih sesi di atas untuk melihat konteks langsung.',
+    'webview.openLogsBtn': 'Buka Log',
+    'webview.filesLoading': 'Memuat file konteks…',
+    'webview.filesLoadError': 'Tidak dapat memuat file konteks. Periksa koneksi dan coba lagi.',
+    'webview.filesOfflineError': 'Tidak dapat memuat file konteks saat Antigravity sedang offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError': 'Tidak dapat membuka "{name}". Segarkan daftar atau periksa log.',
+    'webview.dismissBtn': 'Tutup',
     'export.noSession': 'Tidak ada sesi Antigravity aktif yang dapat diekspor.',
     'export.pickPlaceholder': 'Pilih format ekspor untuk sesi saat ini',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1334,6 +1606,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Đã kết nối Antigravity',
     'webview.statusWaiting': 'Đang chờ dịch vụ cục bộ Antigravity',
     'webview.statusUnmatched': 'Không có phiên khớp với không gian làm việc này',
+    'webview.connBannerWaitingTitle': 'Đang chờ dịch vụ cục bộ Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Khởi động Antigravity để truyền trực tiếp dữ liệu ngữ cảnh và phiên làm việc.',
+    'webview.connBannerUnmatchedTitle': 'Không có phiên phù hợp trong không gian làm việc này',
+    'webview.connBannerUnmatchedDesc':
+      'Bắt đầu cuộc trò chuyện trong Antigravity cho không gian này hoặc chọn phiên khác ở trên.',
+    'webview.connBannerNoFolderTitle': 'Chưa mở thư mục làm việc nào',
+    'webview.connBannerNoFolderDesc':
+      'Mở một thư mục hoặc chọn phiên ở trên để xem ngữ cảnh trực tiếp.',
+    'webview.openLogsBtn': 'Mở nhật ký',
+    'webview.filesLoading': 'Đang tải tệp ngữ cảnh…',
+    'webview.filesLoadError': 'Không thể tải tệp ngữ cảnh. Kiểm tra kết nối và thử lại.',
+    'webview.filesOfflineError': 'Không thể tải tệp ngữ cảnh khi Antigravity ngoại tuyến.',
+    'webview.filesStatusOffline': 'Ngoại tuyến',
+    'webview.filesStatusError': 'Lỗi',
+    'webview.filesOpenError': 'Không thể mở "{name}". Hãy làm mới danh sách hoặc kiểm tra nhật ký.',
+    'webview.dismissBtn': 'Đóng',
     'export.noSession': 'Không có phiên Antigravity đang hoạt động để xuất.',
     'export.pickPlaceholder': 'Chọn định dạng xuất cho phiên hiện tại',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1416,6 +1705,21 @@ const MESSAGES = {
     'webview.statusConnected': 'เชื่อมต่อกับ Antigravity แล้ว',
     'webview.statusWaiting': 'กำลังรอรับบริการ Antigravity ในเครื่อง',
     'webview.statusUnmatched': 'ไม่มีเซสชันที่ตรงกับพื้นที่ทำงานนี้',
+    'webview.connBannerWaitingTitle': 'กำลังรอรับบริการ Antigravity ในเครื่อง',
+    'webview.connBannerWaitingDesc': 'เริ่ม Antigravity เพื่อรับข้อมูลบริบทและเซสชันแบบเรียลไทม์',
+    'webview.connBannerUnmatchedTitle': 'ไม่พบเซสชันที่ตรงกับพื้นที่ทำงานนี้',
+    'webview.connBannerUnmatchedDesc':
+      'เริ่มการสนทนาใน Antigravity สำหรับพื้นที่ทำงานนี้ หรือเลือกเซสชันอื่นด้านบน',
+    'webview.connBannerNoFolderTitle': 'ไม่ได้เปิดโฟลเดอร์พื้นที่ทำงาน',
+    'webview.connBannerNoFolderDesc': 'เปิดโฟลเดอร์หรือเลือกเซสชันด้านบนเพื่อดูบริบทแบบเรียลไทม์',
+    'webview.openLogsBtn': 'เปิดบันทึก',
+    'webview.filesLoading': 'กำลังโหลดไฟล์บริบท…',
+    'webview.filesLoadError': 'ไม่สามารถโหลดไฟล์บริบทได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองใหม่',
+    'webview.filesOfflineError': 'ไม่สามารถโหลดไฟล์บริบทได้ขณะที่ Antigravity ออฟไลน์',
+    'webview.filesStatusOffline': 'ออฟไลน์',
+    'webview.filesStatusError': 'ข้อผิดพลาด',
+    'webview.filesOpenError': 'ไม่สามารถเปิด "{name}" ได้ โปรดรีเฟรชรายการหรือตรวจสอบบันทึก',
+    'webview.dismissBtn': 'ปิด',
     'export.noSession': 'ไม่มีเซสชัน Antigravity ที่ใช้งานอยู่สำหรับส่งออก',
     'export.pickPlaceholder': 'เลือกรูปแบบการส่งออกสำหรับเซสชันปัจจุบัน',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1498,6 +1802,24 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity bağlantısı kuruldu',
     'webview.statusWaiting': 'Antigravity yerel hizmeti bekleniyor',
     'webview.statusUnmatched': 'Bu çalışma alanında eşleşen oturum yok',
+    'webview.connBannerWaitingTitle': 'Antigravity yerel hizmeti bekleniyor',
+    'webview.connBannerWaitingDesc':
+      'Canlı bağlam ve oturum telemetrisi almak için Antigravity uygulamasını başlatın.',
+    'webview.connBannerUnmatchedTitle': 'Bu çalışma alanında eşleşen oturum yok',
+    'webview.connBannerUnmatchedDesc':
+      'Bu çalışma alanı için Antigravity içinde bir sohbet başlatın veya yukarıdan başka bir oturum seçin.',
+    'webview.connBannerNoFolderTitle': 'Açık çalışma alanı klasörü yok',
+    'webview.connBannerNoFolderDesc':
+      'Canlı bağlamı incelemek için bir klasör açın veya yukarıdan bir oturum seçin.',
+    'webview.openLogsBtn': 'Günlükleri Aç',
+    'webview.filesLoading': 'Bağlam dosyaları yükleniyor…',
+    'webview.filesLoadError':
+      'Bağlam dosyaları yüklenemedi. Bağlantıyı kontrol edip tekrar deneyin.',
+    'webview.filesOfflineError': 'Antigravity çevrimdışıyken bağlam dosyaları yüklenemez.',
+    'webview.filesStatusOffline': 'Çevrimdışı',
+    'webview.filesStatusError': 'Hata',
+    'webview.filesOpenError': '"{name}" açılamadı. Listeyi yenileyin veya günlükleri kontrol edin.',
+    'webview.dismissBtn': 'Kapat',
     'export.noSession': 'Dışa aktarılacak etkin bir Antigravity oturumu yok.',
     'export.pickPlaceholder': 'Geçerli oturum için dışa aktarma biçimini seçin',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1580,6 +1902,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Verbonden met Antigravity',
     'webview.statusWaiting': 'Wachten op lokale Antigravity-service',
     'webview.statusUnmatched': 'Geen overeenkomende sessie in deze werkruimte',
+    'webview.connBannerWaitingTitle': 'Wachten op lokale Antigravity-service',
+    'webview.connBannerWaitingDesc':
+      'Start Antigravity om live context en sessietelemetrie te ontvangen.',
+    'webview.connBannerUnmatchedTitle': 'Geen overeenkomende sessie in deze werkruimte',
+    'webview.connBannerUnmatchedDesc':
+      'Start een gesprek in Antigravity voor deze werkruimte of kies hierboven een andere sessie.',
+    'webview.connBannerNoFolderTitle': 'Geen werkruimtemap geopend',
+    'webview.connBannerNoFolderDesc':
+      'Open een map of selecteer hierboven een sessie om live context te bekijken.',
+    'webview.openLogsBtn': 'Logboeken openen',
+    'webview.filesLoading': 'Contextbestanden laden…',
+    'webview.filesLoadError':
+      'Kan contextbestanden niet laden. Controleer de verbinding en probeer het opnieuw.',
+    'webview.filesOfflineError': 'Kan contextbestanden niet laden terwijl Antigravity offline is.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Fout',
+    'webview.filesOpenError':
+      'Kan "{name}" niet openen. Vernieuw de lijst of controleer de logboeken.',
+    'webview.dismissBtn': 'Sluiten',
     'export.noSession': 'Geen actieve Antigravity-sessie beschikbaar om te exporteren.',
     'export.pickPlaceholder': 'Kies het exportformaat voor de huidige sessie',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1662,6 +2003,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Połączono z Antigravity',
     'webview.statusWaiting': 'Oczekiwanie na lokalną usługę Antigravity',
     'webview.statusUnmatched': 'Brak pasującej sesji w tym obszarze roboczym',
+    'webview.connBannerWaitingTitle': 'Oczekiwanie na lokalną usługę Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Uruchom Antigravity, aby otrzymywać kontekst i telemetrię sesji na żywo.',
+    'webview.connBannerUnmatchedTitle': 'Brak pasującej sesji w tym obszarze roboczym',
+    'webview.connBannerUnmatchedDesc':
+      'Rozpocznij rozmowę w Antigravity dla tego obszaru lub wybierz inną sesję powyżej.',
+    'webview.connBannerNoFolderTitle': 'Nie otwarto folderu obszaru roboczego',
+    'webview.connBannerNoFolderDesc':
+      'Otwórz folder lub wybierz sesję powyżej, aby wyświetlić kontekst na żywo.',
+    'webview.openLogsBtn': 'Otwórz logi',
+    'webview.filesLoading': 'Ładowanie plików kontekstu…',
+    'webview.filesLoadError':
+      'Nie można załadować plików kontekstu. Sprawdź połączenie i spróbuj ponownie.',
+    'webview.filesOfflineError':
+      'Nie można załadować plików kontekstu, gdy Antigravity jest offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Błąd',
+    'webview.filesOpenError': 'Nie można otworzyć „{name}”. Odśwież listę lub sprawdź logi.',
+    'webview.dismissBtn': 'Zamknij',
     'export.noSession': 'Brak aktywnej sesji Antigravity do wyeksportowania.',
     'export.pickPlaceholder': 'Wybierz format eksportu dla bieżącej sesji',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1744,6 +2104,24 @@ const MESSAGES = {
     'webview.statusConnected': 'Tilkoblet Antigravity',
     'webview.statusWaiting': 'Venter på lokal Antigravity-tjeneste',
     'webview.statusUnmatched': 'Ingen samsvarende økt i dette arbeidsområdet',
+    'webview.connBannerWaitingTitle': 'Venter på lokal Antigravity-tjeneste',
+    'webview.connBannerWaitingDesc':
+      'Start Antigravity for å strømme sanntidskontekst og økttelemetri.',
+    'webview.connBannerUnmatchedTitle': 'Ingen samsvarende økt i dette arbeidsområdet',
+    'webview.connBannerUnmatchedDesc':
+      'Start en samtale i Antigravity for dette arbeidsområdet eller velg en annen økt ovenfor.',
+    'webview.connBannerNoFolderTitle': 'Ingen arbeidsområdemappe åpen',
+    'webview.connBannerNoFolderDesc':
+      'Åpne en mappe eller velg en økt ovenfor for å se sanntidskontekst.',
+    'webview.openLogsBtn': 'Åpne logger',
+    'webview.filesLoading': 'Laster kontekstfiler…',
+    'webview.filesLoadError':
+      'Kunne ikke laste kontekstfiler. Kontroller tilkoblingen og prøv igjen.',
+    'webview.filesOfflineError': 'Kan ikke laste kontekstfiler mens Antigravity er frakoblet.',
+    'webview.filesStatusOffline': 'Frakoblet',
+    'webview.filesStatusError': 'Feil',
+    'webview.filesOpenError': 'Kunne ikke åpne «{name}». Oppdater listen eller sjekk loggene.',
+    'webview.dismissBtn': 'Lukk',
     'export.noSession': 'Ingen aktiv Antigravity-økt tilgjengelig for eksport.',
     'export.pickPlaceholder': 'Velg eksportformat for nåværende økt',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1826,6 +2204,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Conectado a Antigravity',
     'webview.statusWaiting': 'Esperando el servicio local de Antigravity',
     'webview.statusUnmatched': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerWaitingTitle': 'Esperando el servicio local de Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Inicia Antigravity para recibir contexto y telemetría de sesión en vivo.',
+    'webview.connBannerUnmatchedTitle': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerUnmatchedDesc':
+      'Inicia una conversación en Antigravity para este espacio de trabajo o selecciona otra sesión arriba.',
+    'webview.connBannerNoFolderTitle': 'No hay ninguna carpeta abierta',
+    'webview.connBannerNoFolderDesc':
+      'Abre una carpeta o selecciona una sesión arriba para inspeccionar el contexto en vivo.',
+    'webview.openLogsBtn': 'Abrir registros',
+    'webview.filesLoading': 'Cargando archivos de contexto…',
+    'webview.filesLoadError':
+      'No se pudieron cargar los archivos de contexto. Verifica la conexión e inténtalo de nuevo.',
+    'webview.filesOfflineError':
+      'No se pueden cargar los archivos de contexto mientras Antigravity está sin conexión.',
+    'webview.filesStatusOffline': 'Sin conexión',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError':
+      'No se pudo abrir "{name}". Intenta actualizar la lista o revisa los registros.',
+    'webview.dismissBtn': 'Descartar',
     'export.noSession': 'No hay ninguna sesión activa de Antigravity disponible para exportar.',
     'export.pickPlaceholder': 'Selecciona el formato de exportación para la sesión actual',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1908,6 +2306,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity-তে সংযুক্ত',
     'webview.statusWaiting': 'স্থানীয় Antigravity সার্ভিসের অপেক্ষায়',
     'webview.statusUnmatched': 'এই ওয়ার্কস্পেসে কোনো মিল থাকা সেশন নেই',
+    'webview.connBannerWaitingTitle': 'স্থানীয় Antigravity সার্ভিসের অপেক্ষায়',
+    'webview.connBannerWaitingDesc':
+      'লাইভ কনটেক্সট ও সেশন টেলিমেট্রি স্ট্রিম করতে Antigravity চালু করুন।',
+    'webview.connBannerUnmatchedTitle': 'এই ওয়ার্কস্পেসে কোনো মিল থাকা সেশন নেই',
+    'webview.connBannerUnmatchedDesc':
+      'এই ওয়ার্কস্পেসের জন্য Antigravity-তে একটি কথোপকথন শুরু করুন বা উপরে অন্য একটি সেশন বেছে নিন।',
+    'webview.connBannerNoFolderTitle': 'কোনো ওয়ার্কস্পেস ফোল্ডার খোলা নেই',
+    'webview.connBannerNoFolderDesc':
+      'লাইভ কনটেক্সট দেখতে একটি ফোল্ডার খুলুন বা উপরে একটি সেশন নির্বাচন করুন।',
+    'webview.openLogsBtn': 'লগ খুলুন',
+    'webview.filesLoading': 'কনটেক্সট ফাইল লোড হচ্ছে…',
+    'webview.filesLoadError': 'কনটেক্সট ফাইল লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+    'webview.filesOfflineError': 'Antigravity অফলাইনে থাকায় কনটেক্সট ফাইল লোড করা যায়নি।',
+    'webview.filesStatusOffline': 'অফলাইন',
+    'webview.filesStatusError': 'ত্রুটি',
+    'webview.filesOpenError': '"{name}" খোলা যায়নি। তালিকা রিফ্রেশ করার চেষ্টা করুন বা লগ দেখুন।',
+    'webview.dismissBtn': 'বাতিল করুন',
     'export.noSession': 'এক্সপোর্ট করার মতো সক্রিয় কোনো Antigravity সেশন নেই।',
     'export.pickPlaceholder': 'বর্তমান সেশনের এক্সপোর্ট ফরম্যাট বেছে নিন',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1990,6 +2405,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Připojeno k Antigravity',
     'webview.statusWaiting': 'Čekání na místní službu Antigravity',
     'webview.statusUnmatched': 'Žádná odpovídající relace v tomto pracovním prostoru',
+    'webview.connBannerWaitingTitle': 'Čekání na místní službu Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Spusťte Antigravity pro živý přenos kontextu a telemetrie relace.',
+    'webview.connBannerUnmatchedTitle': 'Žádná odpovídající relace v tomto pracovním prostoru',
+    'webview.connBannerUnmatchedDesc':
+      'Zahajte konverzaci v Antigravity pro tento pracovní prostor nebo vyberte jinou relaci výše.',
+    'webview.connBannerNoFolderTitle': 'Není otevřena žádná složka pracovního prostoru',
+    'webview.connBannerNoFolderDesc':
+      'Otevřete složku nebo vyberte relaci výše pro zobrazení živého kontextu.',
+    'webview.openLogsBtn': 'Otevřít protokoly',
+    'webview.filesLoading': 'Načítání souborů kontextu…',
+    'webview.filesLoadError':
+      'Nepodařilo se načíst soubory kontextu. Zkontrolujte připojení a zkuste to znovu.',
+    'webview.filesOfflineError': 'Nelze načíst soubory kontextu, dokud je Antigravity offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Chyba',
+    'webview.filesOpenError':
+      'Nelze otevřít „{name}“. Zkuste obnovit seznam nebo zkontrolujte protokoly.',
+    'webview.dismissBtn': 'Zavřít',
     'export.noSession': 'Žádná aktivní relace Antigravity k exportu.',
     'export.pickPlaceholder': 'Vyberte formát exportu pro aktuální relaci',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2072,6 +2506,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Yhdistetty Antigravityyn',
     'webview.statusWaiting': 'Odotetaan paikallista Antigravity-palvelua',
     'webview.statusUnmatched': 'Ei vastaavaa istuntoa tässä työtilassa',
+    'webview.connBannerWaitingTitle': 'Odotetaan paikallista Antigravity-palvelua',
+    'webview.connBannerWaitingDesc':
+      'Käynnistä Antigravity nähdäksesi reaaliaikaisen kontekstin ja istuntotelemetrian.',
+    'webview.connBannerUnmatchedTitle': 'Ei vastaavaa istuntoa tässä työtilassa',
+    'webview.connBannerUnmatchedDesc':
+      'Aloita keskustelu Antigravityssa tätä työtilaa varten tai valitse toinen istunto yltä.',
+    'webview.connBannerNoFolderTitle': 'Työtilakansiota ei ole auki',
+    'webview.connBannerNoFolderDesc':
+      'Avaa kansio tai valitse istunto yltä tarkastellaksesi reaaliaikaista kontekstia.',
+    'webview.openLogsBtn': 'Avaa lokit',
+    'webview.filesLoading': 'Ladataan kontekstitiedostoja…',
+    'webview.filesLoadError':
+      'Kontekstitiedostojen lataaminen epäonnistui. Tarkista yhteys ja yritä uudelleen.',
+    'webview.filesOfflineError':
+      'Kontekstitiedostoja ei voi ladata, kun Antigravity on offline-tilassa.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Virhe',
+    'webview.filesOpenError':
+      'Tiedostoa "{name}" ei voitu avata. Yritä päivittää luettelo tai tarkista lokit.',
+    'webview.dismissBtn': 'Sulje',
     'export.noSession': 'Ei aktiivista Antigravity-istuntoa vietäväksi.',
     'export.pickPlaceholder': 'Valitse nykyisen istunnon vientimuoto',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2154,6 +2608,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Konektado sa Antigravity',
     'webview.statusWaiting': 'Naghihintay sa lokal na serbisyo ng Antigravity',
     'webview.statusUnmatched': 'Walang tumutugmang session sa workspace na ito',
+    'webview.connBannerWaitingTitle': 'Naghihintay sa lokal na serbisyo ng Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Simulan ang Antigravity upang mag-stream ng live na konteksto at telemetry ng session.',
+    'webview.connBannerUnmatchedTitle': 'Walang tumutugmang session sa workspace na ito',
+    'webview.connBannerUnmatchedDesc':
+      'Magsimula ng usapan sa Antigravity para sa workspace na ito o pumili ng ibang session sa itaas.',
+    'webview.connBannerNoFolderTitle': 'Walang nakabukas na folder ng workspace',
+    'webview.connBannerNoFolderDesc':
+      'Magbukas ng folder o pumili ng session sa itaas upang suriin ang live na konteksto.',
+    'webview.openLogsBtn': 'Buksan ang Mga Log',
+    'webview.filesLoading': 'Nilo-load ang mga context file…',
+    'webview.filesLoadError':
+      'Hindi ma-load ang mga context file. Suriin ang koneksyon at subukang muli.',
+    'webview.filesOfflineError':
+      'Hindi ma-load ang mga context file habang offline ang Antigravity.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError':
+      'Hindi mabuksan ang "{name}". Subukang i-refresh ang listahan o suriin ang mga log.',
+    'webview.dismissBtn': 'Isara',
     'export.noSession': 'Walang aktibong session ng Antigravity na maaaring i-export.',
     'export.pickPlaceholder': 'Piliin ang format ng pag-export para sa kasalukuyang session',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2236,6 +2710,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity жүйесіне қосылған',
     'webview.statusWaiting': 'Жергілікті Antigravity қызметі күтілуде',
     'webview.statusUnmatched': 'Осы жұмыс аймағында сәйкес сессия жоқ',
+    'webview.connBannerWaitingTitle': 'Жергілікті Antigravity қызметі күтілуде',
+    'webview.connBannerWaitingDesc':
+      'Нақты уақыттағы контекст пен сессия телеметриясын алу үшін Antigravity қолданбасын іске қосыңыз.',
+    'webview.connBannerUnmatchedTitle': 'Осы жұмыс аймағында сәйкес сессия жоқ',
+    'webview.connBannerUnmatchedDesc':
+      'Осы жұмыс аймағы үшін Antigravity-де әңгіме бастаңыз немесе жоғарыдан басқа сессияны таңдаңыз.',
+    'webview.connBannerNoFolderTitle': 'Жұмыс аймағы қалтасы ашылмаған',
+    'webview.connBannerNoFolderDesc':
+      'Нақты уақыттағы контекстті көру үшін қалта ашыңыз немесе жоғарыдан сессияны таңдаңыз.',
+    'webview.openLogsBtn': 'Журналдарды ашу',
+    'webview.filesLoading': 'Контекст файлдары жүктелуде…',
+    'webview.filesLoadError':
+      'Контекст файлдарын жүктеу мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.',
+    'webview.filesOfflineError':
+      'Antigravity желіден тыс болғандықтан контекст файлдарын жүктеу мүмкін емес.',
+    'webview.filesStatusOffline': 'Офлайн',
+    'webview.filesStatusError': 'Қате',
+    'webview.filesOpenError':
+      '«{name}» файлын ашу мүмкін болмады. Тізімді жаңартып көріңіз немесе журналдарды тексеріңіз.',
+    'webview.dismissBtn': 'Жабу',
     'export.noSession': 'Экспорттау үшін белсенді Antigravity сессиясы жоқ.',
     'export.pickPlaceholder': 'Ағымдағы сессия үшін экспорт пішімін таңдаңыз',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2318,6 +2812,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Bersambung ke Antigravity',
     'webview.statusWaiting': 'Menunggu perkhidmatan tempatan Antigravity',
     'webview.statusUnmatched': 'Tiada sesi sepadan dalam ruang kerja ini',
+    'webview.connBannerWaitingTitle': 'Menunggu perkhidmatan tempatan Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Mulakan Antigravity untuk menstrim konteks langsung dan telemetri sesi.',
+    'webview.connBannerUnmatchedTitle': 'Tiada sesi sepadan dalam ruang kerja ini',
+    'webview.connBannerUnmatchedDesc':
+      'Mulakan perbualan dalam Antigravity untuk ruang kerja ini atau pilih sesi lain di atas.',
+    'webview.connBannerNoFolderTitle': 'Tiada folder ruang kerja dibuka',
+    'webview.connBannerNoFolderDesc':
+      'Buka folder atau pilih sesi di atas untuk memeriksa konteks langsung.',
+    'webview.openLogsBtn': 'Buka Log',
+    'webview.filesLoading': 'Memuatkan fail konteks…',
+    'webview.filesLoadError': 'Tidak dapat memuatkan fail konteks. Semak sambungan dan cuba lagi.',
+    'webview.filesOfflineError':
+      'Tidak dapat memuatkan fail konteks semasa Antigravity berada di luar talian.',
+    'webview.filesStatusOffline': 'Luar talian',
+    'webview.filesStatusError': 'Ralat',
+    'webview.filesOpenError':
+      'Tidak dapat membuka "{name}". Cuba muat semula senarai atau semak log.',
+    'webview.dismissBtn': 'Tutup',
     'export.noSession': 'Tiada sesi Antigravity aktif tersedia untuk dieksport.',
     'export.pickPlaceholder': 'Pilih format eksport untuk sesi semasa',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2400,6 +2913,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Conectat la Antigravity',
     'webview.statusWaiting': 'Se așteaptă serviciul local Antigravity',
     'webview.statusUnmatched': 'Nicio sesiune corespunzătoare în acest spațiu de lucru',
+    'webview.connBannerWaitingTitle': 'Se așteaptă serviciul local Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Pornește Antigravity pentru a primi contextul și telemetria sesiunii în timp real.',
+    'webview.connBannerUnmatchedTitle': 'Nicio sesiune corespunzătoare în acest spațiu de lucru',
+    'webview.connBannerUnmatchedDesc':
+      'Începe o conversație în Antigravity pentru acest spațiu de lucru sau alege altă sesiune mai sus.',
+    'webview.connBannerNoFolderTitle': 'Niciun folder de spațiu de lucru deschis',
+    'webview.connBannerNoFolderDesc':
+      'Deschide un folder sau selectează o sesiune mai sus pentru a inspecta contextul în timp real.',
+    'webview.openLogsBtn': 'Deschide jurnalele',
+    'webview.filesLoading': 'Se încarcă fișierele de context…',
+    'webview.filesLoadError':
+      'Nu s-au putut încărca fișierele de context. Verifică conexiunea și încearcă din nou.',
+    'webview.filesOfflineError':
+      'Nu se pot încărca fișierele de context cât timp Antigravity este offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Eroare',
+    'webview.filesOpenError':
+      'Nu s-a putut deschide „{name}”. Încearcă să reîmprospătezi lista sau verifică jurnalele.',
+    'webview.dismissBtn': 'Închide',
     'export.noSession': 'Nu există nicio sesiune Antigravity activă disponibilă pentru export.',
     'export.pickPlaceholder': 'Selectați formatul de export pentru sesiunea curentă',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2482,6 +3015,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity වෙත සම්බන්ධයි',
     'webview.statusWaiting': 'දේශීය Antigravity සේවාව සඳහා රැඳී සිටියි',
     'webview.statusUnmatched': 'මෙම වැඩබිමේ ගැලපෙන සැසියක් නැත',
+    'webview.connBannerWaitingTitle': 'දේශීය Antigravity සේවාව සඳහා රැඳී සිටියි',
+    'webview.connBannerWaitingDesc':
+      'සජීවී සන්දර්භය සහ සැසි ටෙලිමෙට්‍රි ලබා ගැනීමට Antigravity ආරම්භ කරන්න.',
+    'webview.connBannerUnmatchedTitle': 'මෙම වැඩබිමේ ගැලපෙන සැසියක් නැත',
+    'webview.connBannerUnmatchedDesc':
+      'මෙම වැඩබිම සඳහා Antigravity හි සංවාදයක් ආරම්භ කරන්න හෝ ඉහළින් වෙනත් සැසියක් තෝරන්න.',
+    'webview.connBannerNoFolderTitle': 'වැඩබිම් ෆෝල්ඩරයක් විවෘත කර නැත',
+    'webview.connBannerNoFolderDesc':
+      'සජීවී සන්දර්භය පරීක්ෂා කිරීමට ෆෝල්ඩරයක් විවෘත කරන්න හෝ ඉහළින් සැසියක් තෝරන්න.',
+    'webview.openLogsBtn': 'ලොග් විවෘත කරන්න',
+    'webview.filesLoading': 'සන්දර්භ ගොනු පූරණය වෙමින්…',
+    'webview.filesLoadError':
+      'සන්දර්භ ගොනු පූරණය කිරීමට නොහැකි විය. සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+    'webview.filesOfflineError': 'Antigravity නොබැඳිව ඇති විට සන්දර්භ ගොනු පූරණය කළ නොහැක.',
+    'webview.filesStatusOffline': 'නොබැඳි',
+    'webview.filesStatusError': 'දෝෂය',
+    'webview.filesOpenError':
+      '"{name}" විවෘත කළ නොහැකි විය. ලැයිස්තුව නැවුම් කිරීමට උත්සාහ කරන්න හෝ ලොග් පරීක්ෂා කරන්න.',
+    'webview.dismissBtn': 'ඉවත් කරන්න',
     'export.noSession': 'නිර්යාත කිරීමට සක්‍රීය Antigravity සැසියක් නොමැත.',
     'export.pickPlaceholder': 'වත්මන් සැසිය සඳහා නිර්යාත ආකෘතිය තෝරන්න',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2564,6 +3116,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Ansluten till Antigravity',
     'webview.statusWaiting': 'Väntar på lokal Antigravity-tjänst',
     'webview.statusUnmatched': 'Ingen matchande session i denna arbetsyta',
+    'webview.connBannerWaitingTitle': 'Väntar på lokal Antigravity-tjänst',
+    'webview.connBannerWaitingDesc':
+      'Starta Antigravity för att strömma livekontext och sessionstelemetri.',
+    'webview.connBannerUnmatchedTitle': 'Ingen matchande session i denna arbetsyta',
+    'webview.connBannerUnmatchedDesc':
+      'Starta en konversation i Antigravity för den här arbetsytan eller välj en annan session ovan.',
+    'webview.connBannerNoFolderTitle': 'Ingen arbetsytamapp öppen',
+    'webview.connBannerNoFolderDesc':
+      'Öppna en mapp eller välj en session ovan för att inspektera livekontext.',
+    'webview.openLogsBtn': 'Öppna loggar',
+    'webview.filesLoading': 'Läser in kontextfiler…',
+    'webview.filesLoadError':
+      'Det gick inte att läsa in kontextfiler. Kontrollera anslutningen och försök igen.',
+    'webview.filesOfflineError':
+      'Det går inte att läsa in kontextfiler medan Antigravity är offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Fel',
+    'webview.filesOpenError':
+      'Det gick inte att öppna "{name}". Försök uppdatera listan eller kontrollera loggarna.',
+    'webview.dismissBtn': 'Stäng',
     'export.noSession': 'Ingen aktiv Antigravity-session tillgänglig för export.',
     'export.pickPlaceholder': 'Välj exportformat för aktuell session',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -2646,6 +3218,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity bilan ulangan',
     'webview.statusWaiting': 'Mahalliy Antigravity xizmati kutilmoqda',
     'webview.statusUnmatched': 'Ushbu ish maydonida mos sessiya yo\u2018q',
+    'webview.connBannerWaitingTitle': 'Mahalliy Antigravity xizmati kutilmoqda',
+    'webview.connBannerWaitingDesc':
+      'Jonli kontekst va sessiya telemetriyasini olish uchun Antigravity dasturini ishga tushiring.',
+    'webview.connBannerUnmatchedTitle': 'Ushbu ish maydonida mos sessiya yo\u2018q',
+    'webview.connBannerUnmatchedDesc':
+      'Ushbu ish maydoni uchun Antigravity ichida suhbat boshlang yoki yuqoridan boshqa sessiyani tanlang.',
+    'webview.connBannerNoFolderTitle': 'Ish maydoni jildi ochilmagan',
+    'webview.connBannerNoFolderDesc':
+      'Jonli kontekstni ko\u2018rish uchun jild oching yoki yuqoridan sessiyani tanlang.',
+    'webview.openLogsBtn': 'Jurnallarni ochish',
+    'webview.filesLoading': 'Kontekst fayllari yuklanmoqda…',
+    'webview.filesLoadError':
+      'Kontekst fayllarini yuklab bo\u2018lmadi. Ulanishni tekshirib, qayta urinib ko\u2018ring.',
+    'webview.filesOfflineError':
+      'Antigravity oflayn bo\u2018lgani uchun kontekst fayllarini yuklab bo\u2018lmadi.',
+    'webview.filesStatusOffline': 'Oflayn',
+    'webview.filesStatusError': 'Xatolik',
+    'webview.filesOpenError':
+      '"{name}" faylini ochib bo\u2018lmadi. Ro\u2018yxatni yangilab ko\u2018ring yoki jurnallarni tekshiring.',
+    'webview.dismissBtn': 'Yopish',
     'export.noSession': 'Eksport qilish uchun faol Antigravity sessiyasi mavjud emas.',
     'export.pickPlaceholder': 'Joriy sessiya uchun eksport formatini tanlang',
     'export.mdLabel': '$(markdown) Markdown (.md)',

@@ -31984,9 +31984,10 @@
         const needsRealFetchBtn = Boolean(
           curQuotaObs && curQuotaObs.windows && Object.values(curQuotaObs.windows).some(w => w && w.status === 'estimated' && w.pendingRealReconcile !== false && !w.reconcileBlockedReason)
         );
-        const blockedHintText = (curQuotaObs && curQuotaObs.windows)
-          ? (Object.values(curQuotaObs.windows).find(w => w && w.reconcileBlockedHint)?.reconcileBlockedHint || '')
-          : '';
+        const blockedWindow = Object.values(curQuotaObs?.windows || {}).find(w => w?.reconcileBlockedHint);
+        const blockedHintText = blockedWindow?.reconcileBlockedReason === 'effective_pool_mismatch'
+          ? t('taskQuota.poolMismatchHint')
+          : (blockedWindow?.reconcileBlockedHint || '');
         if (hasEstimatedQuota && taskQuotaCompact) {
           const baseText = footerParts.filter(p => p && p !== taskQuotaCompact).map(fmtTurnFooterSeg).join(' · ');
           const renderedSig = `${baseText}||EST||${taskQuotaCompact}||${needsRealFetchBtn ? '1' : '0'}||${blockedHintText}`;
@@ -62533,10 +62534,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     } catch { }
   }
 
+  function isRendererNonLiveQuotaPayload(payload) {
+    const tq =
+      (typeof window !== 'undefined' && window.__AGTaskQuota) ||
+      (typeof globalThis !== 'undefined' && globalThis.__AGTaskQuota) ||
+      null;
+    if (tq && typeof tq.isNonLiveQuotaCacheResult === 'function') {
+      return Boolean(tq.isNonLiveQuotaCacheResult(payload));
+    }
+    return false;
+  }
+
   function ingestRendererQuotaSnapshot(payload) {
     try {
       const tracker = ensureRendererTaskQuotaTracker();
       if (!tracker || !payload || typeof payload !== 'object') return null;
+      if (isRendererNonLiveQuotaPayload(payload)) return null;
       const snapTs = Number(payload.fetchedAtMs || payload.snapshot?.fetchedAtMs || 0);
       syncRendererTaskQuotaLifecycle(null, Number.isFinite(snapTs) && snapTs > 0 ? snapTs : null);
       if (typeof tracker.recordSnapshot === 'function') {
@@ -80255,15 +80268,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           (p.forceRefreshSent === true && p.forceRefreshApplied === false && !p.errorKind)
         )
       );
-      const isNonLiveCachePayload = (p) => Boolean(
-        p && (
-          p.fromCacheOnly === true ||
-          p.cacheHit === true ||
-          p.dataFreshness === 'auto_quota_gated_cache' ||
-          p.dataFreshness === 'collector_ttl_cache' ||
-          p.dataFreshness === 'backoff_cached'
-        )
-      );
+      const isNonLiveCachePayload = (p) => isRendererNonLiveQuotaPayload(p);
       const isIdentityRejectedPayload = (p) => Boolean(
         p && (
           p.accountIdentityMismatch === true ||
@@ -80365,7 +80370,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             quotaState.errorKind = null;
             quotaState.consecutiveErrors = 0;
             syncPlanStatusFromQuotaPayload(payload);
-            if (typeof ingestRendererQuotaSnapshot === 'function') {
+            if (!isNonLiveCachePayload(payload) && typeof ingestRendererQuotaSnapshot === 'function') {
               ingestRendererQuotaSnapshot(payload);
             }
             if (Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
@@ -83664,7 +83669,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       quotaState.errorKind = null;
       quotaState.consecutiveErrors = 0;
       syncPlanStatusFromQuotaPayload(payload);
-      if (typeof ingestRendererQuotaSnapshot === 'function') {
+      if (!isRendererNonLiveQuotaPayload(payload) && typeof ingestRendererQuotaSnapshot === 'function') {
         ingestRendererQuotaSnapshot(payload);
       }
       renderQuotaBoard(tNow, { animate: false, consumeAnim: false });

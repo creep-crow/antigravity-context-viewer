@@ -697,3 +697,264 @@ test('R29-07C: createPackageWithOptions 对 Windows EPERM/EBUSY 退避重试且 
   assert.equal(path.resolve(hitB1), path.resolve(asarB));
   assert.equal(execCalls, 2);
 });
+
+test('R29-06E: evaluateTaskQuotaDelta 拦截独立池与回退主池跨池差值（双向切换）且不覆写 effectivePoolKey', () => {
+  const scope = 'acct_paired_pool_delta_guard';
+  const t0 = Date.UTC(2026, 11, 25, 14, 0, 0);
+
+  const snapWithDedicated = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0,
+      pools: [
+        { poolKey: 'shared_gemini_main', frac5h: 0.5, frac7d: 0.7 },
+        { poolKey: 'shared_gemini_helium', frac5h: 0.9, frac7d: 0.95 }
+      ]
+    }),
+    { nowMs: t0 }
+  );
+  const snapFallbackOnly = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0 + 10000,
+      pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.5, frac7d: 0.7 }]
+    }),
+    { nowMs: t0 + 10000 }
+  );
+  const snapFallbackEarly = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0,
+      pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
+    }),
+    { nowMs: t0 }
+  );
+  const snapDedicatedLate = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0 + 10000,
+      pools: [
+        { poolKey: 'shared_gemini_main', frac5h: 0.88, frac7d: 0.94 },
+        { poolKey: 'shared_gemini_helium', frac5h: 0.5, frac7d: 0.7 }
+      ]
+    }),
+    { nowMs: t0 + 10000 }
+  );
+
+  const pairedMismatch1 = taskQuota.resolvePairedPools(
+    snapWithDedicated,
+    snapFallbackOnly,
+    'shared_gemini_helium'
+  );
+  assert.equal(pairedMismatch1.startEffectivePoolKey, 'shared_gemini_helium');
+  assert.equal(pairedMismatch1.endEffectivePoolKey, 'shared_gemini_main');
+  assert.equal(pairedMismatch1.effectivePoolsMatch, false);
+
+  const pairedMismatch2 = taskQuota.resolvePairedPools(
+    snapFallbackEarly,
+    snapDedicatedLate,
+    'shared_gemini_helium'
+  );
+  assert.equal(pairedMismatch2.startEffectivePoolKey, 'shared_gemini_main');
+  assert.equal(pairedMismatch2.endEffectivePoolKey, 'shared_gemini_helium');
+  assert.equal(pairedMismatch2.effectivePoolsMatch, false);
+
+  const pairedSameMain = taskQuota.resolvePairedPools(
+    snapWithDedicated,
+    snapFallbackOnly,
+    'shared_gemini_main'
+  );
+  assert.equal(pairedSameMain.effectivePoolsMatch, true);
+
+  const dedToFallback = taskQuota.evaluateTaskQuotaDelta({
+    startSnapshot: snapWithDedicated,
+    endSnapshot: snapFallbackOnly,
+    taskMeta: {
+      taskId: 't-ded-to-fallback',
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_helium',
+      taskStatus: 'completed'
+    },
+    nowMs: t0 + 10000
+  });
+  for (const wk of ['5h', 'weekly']) {
+    const win = dedToFallback.windows[wk];
+    assert.equal(win.status, 'source_mismatch');
+    assert.equal(win.reasonCode, 'effective_pool_mismatch');
+    assert.equal(win.deltaPp, null);
+    assert.equal(win.settled, true);
+    assert.ok(win.before);
+    assert.ok(win.after);
+    assert.equal(win.effectivePoolKey, 'shared_gemini_helium');
+  }
+  assert.equal(dedToFallback.effectivePoolKey, 'shared_gemini_helium');
+
+  const fallbackToDed = taskQuota.evaluateTaskQuotaDelta({
+    startSnapshot: snapFallbackEarly,
+    endSnapshot: snapDedicatedLate,
+    taskMeta: {
+      taskId: 't-fallback-to-ded',
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_helium',
+      taskStatus: 'completed'
+    },
+    nowMs: t0 + 10000
+  });
+  for (const wk of ['5h', 'weekly']) {
+    const win = fallbackToDed.windows[wk];
+    assert.equal(win.status, 'source_mismatch');
+    assert.equal(win.reasonCode, 'effective_pool_mismatch');
+    assert.equal(win.deltaPp, null);
+    assert.equal(win.settled, true);
+    assert.ok(win.before);
+    assert.ok(win.after);
+    assert.equal(win.effectivePoolKey, 'shared_gemini_main');
+  }
+  assert.equal(fallbackToDed.effectivePoolKey, 'shared_gemini_main');
+});
+
+test('R29-06F: reconcileEstimatedTurnsWithRealSnapshot 拦截跨池对账、支持三语提示且不干扰同池正常对账', () => {
+  const scope = 'acct_reconcile_pool_mismatch';
+  const t0 = Date.UTC(2026, 11, 25, 15, 0, 0);
+
+  const prevDedSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.96 },
+      { poolKey: 'shared_gemini_helium', frac5h: 0.9, frac7d: 0.95 }
+    ]
+  });
+  const nextFallbackSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0 + 60000,
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.85, frac7d: 0.95 }]
+  });
+
+  for (const [lang, expectedSubstr] of [
+    ['zh-CN', '独立额度池与回退主池'],
+    ['zh-TW', '獨立額度池與回退主池'],
+    ['en', 'dedicated quota pool and a fallback pool']
+  ]) {
+    const calStore = new Map();
+    const heliumTurn = taskQuota.createEstimatedTurnQuotaObservation({
+      taskId: `est-helium-${lang}`,
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_helium',
+      turnTokens: 200000,
+      startedAtMs: t0 + 5000,
+      endedAtMs: t0 + 15000,
+      nowMs: t0 + 15000
+    });
+    const recOnlyMismatch = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
+      prevRealSnap: prevDedSnap,
+      nextRealSnap: nextFallbackSnap,
+      estimatedTurns: [heliumTurn],
+      calibrationStore: calStore,
+      nowMs: t0 + 60000,
+      lang
+    });
+    assert.equal(recOnlyMismatch.ok, true);
+    assert.equal(recOnlyMismatch.dailyAdjustments.length, 0);
+    assert.equal(recOnlyMismatch.calibrationUpdates.length, 0);
+    assert.equal(calStore.size, 0);
+    for (const wk of ['5h', 'weekly']) {
+      const win = recOnlyMismatch.turns[0].windows[wk];
+      assert.equal(win.status, 'estimated');
+      assert.equal(win.pendingRealReconcile, false);
+      assert.equal(win.settled, true);
+      assert.equal(win.reconcileBlockedReason, 'effective_pool_mismatch');
+      assert.ok(String(win.reconcileBlockedHint || '').includes(expectedSubstr));
+      const report = recOnlyMismatch.windowReports[`shared_gemini_helium:${wk}`];
+      assert.ok(report);
+      assert.equal(report.poolMismatchSkippedCount, 1);
+      assert.equal(report.reconciledCount, 0);
+      assert.equal(report.calibrationUpdated, false);
+    }
+    assert.equal(recOnlyMismatch.turns[0].isEstimated, true);
+    assert.equal(recOnlyMismatch.turns[0].pendingRealReconcile, false);
+  }
+
+  const mixedCalStore = new Map();
+  const mainTurn = taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: 'est-main-same-pool',
+    accountScopeKey: scope,
+    poolKey: 'shared_gemini_main',
+    turnTokens: 200000,
+    startedAtMs: t0 + 5000,
+    endedAtMs: t0 + 15000,
+    nowMs: t0 + 15000
+  });
+  const heliumTurnMixed = taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: 'est-helium-mismatched',
+    accountScopeKey: scope,
+    poolKey: 'shared_gemini_helium',
+    turnTokens: 200000,
+    startedAtMs: t0 + 20000,
+    endedAtMs: t0 + 30000,
+    nowMs: t0 + 30000
+  });
+  const recMixed = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
+    prevRealSnap: prevDedSnap,
+    nextRealSnap: nextFallbackSnap,
+    estimatedTurns: [mainTurn, heliumTurnMixed],
+    calibrationStore: mixedCalStore,
+    nowMs: t0 + 60000,
+    lang: 'en'
+  });
+  assert.equal(recMixed.ok, true);
+  assert.equal(recMixed.turns[0].windows['5h'].status, 'reconciled_real');
+  assert.equal(recMixed.turns[0].windows['5h'].deltaPp, 5);
+  assert.equal(recMixed.turns[1].windows['5h'].status, 'estimated');
+  assert.equal(recMixed.turns[1].windows['5h'].reconcileBlockedReason, 'effective_pool_mismatch');
+  assert.equal(recMixed.turns[1].windows['5h'].pendingRealReconcile, false);
+  assert.equal(recMixed.turns[1].windows['5h'].settled, true);
+  assert.deepEqual(
+    recMixed.dailyAdjustments.map((a) => `${a.poolKey}:${a.windowKey}:${a.realDeltaPp}`),
+    ['shared_gemini_main:5h:5', 'shared_gemini_main:weekly:1']
+  );
+  assert.equal(
+    recMixed.calibrationUpdates.every((u) => u.poolKey === 'shared_gemini_main'),
+    true
+  );
+  assert.equal(recMixed.windowReports['shared_gemini_helium:5h'].poolMismatchSkippedCount, 1);
+  assert.equal(recMixed.windowReports['shared_gemini_main:5h'].reconciledCount, 1);
+
+  const prevFallbackSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0,
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
+  });
+  const nextDedSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0 + 60000,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 0.87, frac7d: 0.94 },
+      { poolKey: 'shared_gemini_helium', frac5h: 0.5, frac7d: 0.7 }
+    ]
+  });
+  const reverseCalStore = new Map();
+  const reverseHeliumTurn = taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: 'est-helium-reverse',
+    accountScopeKey: scope,
+    poolKey: 'shared_gemini_helium',
+    turnTokens: 150000,
+    startedAtMs: t0 + 10000,
+    endedAtMs: t0 + 25000,
+    nowMs: t0 + 25000
+  });
+  const recReverse = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
+    prevRealSnap: prevFallbackSnap,
+    nextRealSnap: nextDedSnap,
+    estimatedTurns: [reverseHeliumTurn],
+    calibrationStore: reverseCalStore,
+    nowMs: t0 + 60000,
+    lang: 'en'
+  });
+  assert.equal(recReverse.ok, true);
+  assert.equal(recReverse.turns[0].windows['5h'].status, 'estimated');
+  assert.equal(recReverse.turns[0].windows['5h'].reconcileBlockedReason, 'effective_pool_mismatch');
+  assert.equal(recReverse.dailyAdjustments.length, 0);
+  assert.equal(reverseCalStore.size, 0);
+  assert.equal(recReverse.windowReports['shared_gemini_helium:5h'].poolMismatchSkippedCount, 1);
+});
