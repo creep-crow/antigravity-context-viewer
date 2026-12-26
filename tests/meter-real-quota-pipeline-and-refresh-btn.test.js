@@ -596,7 +596,7 @@ test(
     try {
       const wsUrl = await new Promise((resolve, reject) => {
         let buf = '';
-        const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
+        const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 25000);
         const onData = (chunk) => {
           buf += chunk.toString('utf8');
           const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);

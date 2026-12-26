@@ -77,7 +77,7 @@ jobs:
 
       - name: Run JS test suite and cleanliness check
         env:
-          AG_TEST_CONCURRENCY: ${{ runner.os == 'Windows' && '2' || '3' }}
+          AG_TEST_CONCURRENCY: "2"
         run: npm test
 
       - name: Run Python attachment scanner tests

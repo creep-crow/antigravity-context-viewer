@@ -41,7 +41,7 @@ class MiniCdp {
     this.pending = new Map();
     this.exceptions = [];
     this.ready = new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 10000);
+      const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 25000);
       t.unref?.();
       this.ws.addEventListener(
         'open',

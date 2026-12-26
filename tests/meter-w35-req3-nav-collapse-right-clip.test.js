@@ -786,7 +786,7 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 10000);
+    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 25000);
     let stderrBuf = '';
     proc.stderr.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');

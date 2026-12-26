@@ -66,7 +66,7 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
   try {
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
-      const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
+      const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 25000);
       const onData = (chunk) => {
         buf += chunk.toString('utf8');
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
