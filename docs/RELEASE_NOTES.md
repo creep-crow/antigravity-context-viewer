@@ -1,48 +1,66 @@
-# v1.1.91
+# v1.1.92
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.91_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.91_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.91_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.91.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.92_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.92_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.92_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.92.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **独立 Portal 滚轮、会话导出与右键确认框回焦闭环、轻量模式遮罩卸载及跨极性对比度提升**. 修复从侧边栏会话菜单进入导出对话框后关闭时焦点丢失至 `BODY` 的问题, 精准回焦原触发按钮; 为语言/币种 3D 滚轮独立 Portal、会话导出弹层、右键确认框及按钮加载态伪元素补齐 `data-ag-lite-mode="true"` 毛玻璃与循环旋转合成层卸载; 提升跨极性自定义面板下滚轮标签、导出推荐徽章/字号与危险确认按钮对比度至 WCAG AA (`>= 4.5:1`).
-- **原生插件跨卷迁移防丢、必需模块完整性预检与 Star 查询共享总时限**. 重构旧插件目录跨卷迁移为同卷暂存改名 + 逐文件 SHA-256 摘要校验发布, 防止遇到文件锁时误删原件与唯一完整备份并诚实汇报回滚状态; 在安装与应用内热更新写入前强制预检全部 82 项静态导入必需模块并在写标前二次复核摘要; 将单次 GitHub Star 查询的系统代理预热、隧道握手、跳转、401 降级与旧地址回退统一收敛至共享唯一总截止时间.
-- **社区休息室跨极性可读性、304 静默刷新反向选区/双轴滚动保护及弹幕/测速轻量卸载**. 修复跨极性自定义面板下社区全页与浮窗主操作按钮 (`New Topic` / `Send Reply` 对比度提升至 `15.0:1+`)、未读计数胶囊及配额看板进度胶囊的低对比度问题; 对无变更 `304` 静默轮询改为局部状态同步, 在编辑态原地复用输入节点并完整保留 `backward` 反向选区方向与 `scrollTop`/`scrollLeft` 双轴滚动; 为社区弹幕轨道与测速竞技场隐藏等待圆点补齐轻量模式合成层卸载, 并继续优化.
+- **精简概览第三方插件兄弟节点顺序保留与多扩展零抢占共存 (#589)**. 移除精简概览在右侧概览滚动容器中强制抢占末尾节点的重排写入, 依托 CSS Flexbox 槽位层级稳定呈现各区域顺序并完整保留其他插件新增兄弟节点的原始排列, 消除跨扩展 `MutationObserver` 反复重排与面板输入框失焦.
+- **紧凑右栏透明表面、设置中心与全屏面板/WizTree 跨极性可读性、流光预览真停帧及强制刷新输入保护**. 修复跨极性自定义面板下紧凑右栏宿主透明容器误绑面板前景色导致的低对比度问题, 对齐配额预测浮层、双模式对比徽标、设置中心轻量徽标/流光预览舞台与全屏面板 WizTree 的有效表面极性 (`>= 4.5:1`); 在轻量省内存模式下真正停用设置流光页 WebGL 预览循环与 4 类循环动画并卸载双模式弹窗毛玻璃; 保护紧凑右栏、外部模型表单与全屏面板过滤框在 `{ force: true }` 刷新和异步探测返回时的未提交草稿、`backward` 反向选区方向与 `scrollLeft` 滚动偏移.
+- **代码块折叠小箭头、请求账本表、执行轨迹与多代理协同面板跨极性对比度、轻量卸载及搜索/抽屉焦点闭环**. 为代码块折叠居中小箭头与复制胶囊、请求账本独立 ShadowRoot 错误框/来源标签、执行轨迹异常/角色药丸及多代理协同状态徽标补齐双极性高对比语义令牌 (`>= 4.5:1`); 在轻量模式下卸载协同呼吸灯、请求表滑块/旋转图标与轨迹关闭态抽屉的残余 3D 合成层; 消除协同搜索 120ms 防抖期轮询闪回并保留事件详情滚动、接续请求表展开行焦点及为关闭态轨迹抽屉启用 `inert` 隔离与回焦.
+- **`modules.json` 跨进程加锁原子合并、免改盘热汉化原地英文还原与 `hooks.json` 事件数组无损共存**. 新增带跨进程文件锁的 `updateModulesConfig` 字段级合并与子模块级局部归一化, 防止异步代理探测窗口内的并发写入丢失或单字段未知枚举回退全表配置, 并补齐全部子模块写入路由的自动同步通知; 支持免改盘热汉化关闭时主动下发停用并将已译文本、可译属性与思考档位原地还原为英文原值 (配多目标代数门禁防旧注入反写); 将 `~/.gemini/config/hooks.json` 升级为事件数组元素级幂等合并, 在启用、自动升级与卸载全周期保留用户同事件自定义钩子且不残留悬空命令或空文件残壳, 并继续优化.
 
 ### 致谢
 
+- 感谢社区贡献者 @XMbht (#589) 提交精简概览多插件兄弟节点顺序保留优化.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1191-en">
+<details id="v1192-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.91_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.91_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.91_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.91.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.92_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.92_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.92_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.92.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Portal Wheel, Export Modal & Context-Menu Focus Return, Lite Blur Unload & Cross-Polarity Contrast**. Restored deep keyboard focus back to the originating session kebab trigger when closing Export opened from a context menu; unloaded `backdrop-filter` blurs, wheel item filters, and `::before` `agFbSpin` compositor layers across standalone ShadowRoot portals and feedback buttons under Lite Low-Memory Mode; raised cross-polarity WCAG contrast (`>= 4.5:1`) across wheel chips, export badges/font-size readouts, and danger confirmation buttons.
-- **Cross-Volume Plugin Migration Safety, Required-Module Preflight & Shared Star Deadline**. Hardened cross-volume legacy plugin folder migration with same-volume staging renames, SHA-256 tree manifest verification, and honest `rollbackComplete` diagnostics so locked files never destroy both source and backup; enforced preflight and post-commit digest verification across all 82 `REQUIRED_NATIVE_PLUGIN_FILES` during installs and in-app updates; unified GitHub Star proxy warmup, tunnel handshake, redirects, 401 fallback, and legacy-repo retries under a single non-resetting deadline.
-- **Community Lounge Cross-Polarity Contrast, 304 Selection-Direction/Scroll Preservation & Marquee/Speed Lite Unload**. Fixed cross-polarity custom-panel contrast across Community Lounge primary actions (`New Topic` / `Send Reply`, raised to `15.0:1+`), floating unread pills, and Quota Board `.pace-pill` badges; kept active composer DOM nodes, `backward` selection direction, and dual-axis scroll offsets intact across `304` silent polls and incremental replies; unloaded marquee and hidden Speed Arena waiting-dot animations under Lite Mode, with continued optimizations.
+- **Compact Overview Third-Party Sibling Order Preservation & Multi-Plugin Coexistence (#589)**. Stopped forcing `appendChild` tail re-appends inside the host overview scroll container, relying on CSS Flexbox slot ordering so sibling nodes appended by other extensions keep their natural DOM sequence without cross-extension `MutationObserver` loops or active input focus loss.
+- **Compact Right Pane, Settings Center & Full Session Panel / WizTree Cross-Polarity Contrast, WebGL Preview Pause & Input Draft Guards**. Decoupled transparent host surfaces in the Compact Right Pane from custom-panel foreground overrides while aligning Dual-Mode badges, Settings Lite banners, Composer Glow preview stages, and WizTree `detectTheme` (`>= 4.5:1`); halted the Settings Composer Glow WebGL rAF loop and 4 infinite spinner/shimmer layers in Lite Mode; preserved uncommitted `"256K"` drafts, 3-arg `backward` selection direction, and `scrollLeft` across `{ force: true }` refreshes and async model probes.
+- **Code-Collapse Chevron, Request Ledger, Execution Trace & Agent Collab Cross-Polarity Contrast, Lite Layer Unload & Focus Continuity**. Added dual-polarity semantic tokens (`>= 4.5:1`) across the code-block collapse chevron/copy pill, Request Ledger ShadowRoot error/source pills, Execution Trace role/anomaly badges, and Agent Collab status pills; unloaded Collab running-dot pulses, Request Ledger slider `will-change` layers, and closed `856x1602` Trace drawer `Trivial3DTransform` layers in Lite Mode; stopped 120ms search-debounce poll flash-backs, preserved expanded-row ShadowRoot focus, and locked closed Trace drawers with `inert`.
+- **File-Locked Atomic `modules.json` Merging, In-Place Runtime Localization Revert & Element-Level `hooks.json` Coexistence**. Added cross-process file-locked `updateModulesConfig` field merging with per-module schema isolation and full config-sync notifications across all submodule routes; enabled live localization disable broadcasts that restore translated text, attributes, and effort labels back to original English in place with per-target epoch guards; upgraded `hooks.json` lifecycle management to element-level array merging so user custom `PreInvocation`/`Stop` hooks survive enable, auto-upgrade, and uninstall cycles without dangling commands or empty `{}` shells, with continued optimizations.
 
 ### Credits
 
+- Community contribution by @XMbht (#589).
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.92 - 2026-12-26
+
+### 简体中文
+- 移除精简概览在右侧概览滚动容器中强制抢占末尾节点的重排写入 (`#589`, 感谢 @XMbht), 依托 CSS Flexbox 槽位层级完整保留其他插件新增兄弟节点顺序并消除跨扩展反复重排与输入框失焦.
+- 修复紧凑右栏宿主透明容器、设置中心轻量徽标/流光预览舞台及全屏面板 WizTree 的跨极性对比度 (`>= 4.5:1`), 在轻量省内存模式下真正停用设置流光页 WebGL 预览循环与 4 类循环动画, 并保护 `{ force: true }` 刷新和异步模型探测下的输入草稿、`backward` 反向选区方向与 `scrollLeft`.
+- 提升代码块折叠居中小箭头/复制胶囊、请求账本表、执行轨迹与多代理协同面板的跨极性对比度 (`>= 5.2:1`), 卸载轻量模式下协同脉冲点、请求表滑块与轨迹关闭态抽屉 3D 合成层, 并修复协同搜索防抖轮询闪回、展开行焦点接续与轨迹抽屉 `inert` 回焦闭环.
+- 新增 `modules.json` 跨进程文件锁原子字段合并与子模块级局部归一化并补齐全部写入路由自动同步通知, 支持免改盘热汉化关闭时原地还原已译文本/属性/思考档位英文原值, 并将 `hooks.json` 升级为事件数组元素级无损共存托管, 并继续优化.
+
+### English
+- Preserved third-party sibling node sequence inside the Compact Overview scroll container without tail `appendChild` re-appends (`#589`, thanks to @XMbht), preventing cross-extension `MutationObserver` loops and input focus loss.
+- Decoupled transparent Compact Right Pane surfaces from custom-panel foregrounds while aligning Dual-Mode badges, Settings Lite banners, Composer Glow preview stages, and WizTree `detectTheme` (`>= 4.5:1`), halted the Settings Composer Glow WebGL rAF loop in Lite Mode, and preserved uncommitted input drafts, `backward` selection direction, and `scrollLeft` across `{ force: true }` refreshes and async probes.
+- Raised cross-polarity contrast (`>= 5.2:1`) across Code-Collapse chevrons, Request Ledger, Execution Trace, and Agent Collab, unloaded Lite Mode Collab pulses, Request Ledger sliders, and closed Trace drawer 3D layers, and closed Collab search-debounce flash-backs, expanded-row focus continuity, and `inert` Trace drawer focus return.
+- Added file-locked atomic `modules.json` field merging with per-module schema isolation and full config-sync broadcasts, enabled in-place English DOM revert on live localization disable with per-target epoch guards, and upgraded `hooks.json` management to element-level array coexistence, with continued optimizations.
 
 ## v1.1.91 - 2026-12-26
 

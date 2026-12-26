@@ -556,7 +556,12 @@ const TEST_FILES = [
   'tests/meter-w55-portals-modals-lite-polarity.test.js',
   'tests/meter-w55-native-plugin-transaction.test.js',
   'tests/meter-w55-star-request-deadline.test.js',
-  'tests/meter-w55-community-quota-speed-polish.test.js'
+  'tests/meter-w55-community-quota-speed-polish.test.js',
+  'tests/meter-w56-settings-panels-polarity-lite-focus.test.js',
+  'tests/meter-w56-modules-config-atomic-merge.test.js',
+  'tests/meter-w56-live-i18n-restore-and-race.test.js',
+  'tests/meter-w56-rehydrate-hook-array-coexistence.test.js',
+  'tests/meter-w56-trace-requests-collab-collapse.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
