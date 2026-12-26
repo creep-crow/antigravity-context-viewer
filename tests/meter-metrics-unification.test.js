@@ -758,6 +758,70 @@ test('8. 统一 Ledger Token 归一化契约：覆盖四种缓存包含标志、
   assert.equal(clamped.netUncachedInput, 0);
   assert.equal(clamped.totalInput, 10000);
   assert.equal(clamped.totalTokens, 10500);
+
+  // Core groupSessionCallsByTurns parity for snake_case cache_read_input_tokens and
+  // uncachedInputTokens + numeric cacheCreationTokensIncluded (including idempotent re-normalization)
+  const core = require('../lib/meter-core.js');
+  const nowMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+  const coreParityCases = [
+    {
+      name: 'snake_case_cache_read_input_tokens',
+      call: {
+        callId: 'c1',
+        cascadeId: 's',
+        source: 'cli',
+        model: 'claude-sonnet-4-6',
+        stepIndex: 1,
+        timestamp: nowMs,
+        input_tokens: 2000,
+        cache_creation_input_tokens: 2000,
+        cache_read_input_tokens: 8000,
+        output_tokens: 500
+      }
+    },
+    {
+      name: 'uncachedInputTokens_with_numeric_cacheCreationTokensIncluded',
+      call: {
+        callId: 'c2',
+        cascadeId: 's',
+        source: 'cli',
+        model: 'claude-sonnet-4-6',
+        stepIndex: 1,
+        timestamp: nowMs,
+        uncachedInputTokens: 2000,
+        cacheCreationTokensIncluded: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500
+      }
+    }
+  ];
+  for (const tc of coreParityCases) {
+    const ledgerNorm = metricsSpec.resolveNormalizedLedgerTokens(tc.call);
+    assert.equal(ledgerNorm.totalTokens, 12500, `${tc.name}: ledger totalTokens`);
+    const grouped = core.groupSessionCallsByTurns([], [tc.call], {
+      cascadeId: 's',
+      sessionSource: 'cli'
+    });
+    assert.equal(grouped.sessionTokenTotals.totalTokens, 12500, `${tc.name}: core totalTokens`);
+    assert.equal(grouped.sessionTokenTotals.isConsistent, true, `${tc.name}: core isConsistent`);
+    assert.equal(grouped.cacheSummary.cacheReadPct, 66.7, `${tc.name}: core cacheReadPct`);
+
+    const normalizedCall = grouped.turns[0].calls[0];
+    const reGrouped = core.groupSessionCallsByTurns([], [normalizedCall], {
+      cascadeId: 's',
+      sessionSource: 'cli'
+    });
+    assert.equal(
+      reGrouped.sessionTokenTotals.totalTokens,
+      12500,
+      `${tc.name}: idempotent re-normalization totalTokens`
+    );
+    assert.equal(
+      reGrouped.cacheSummary.cacheReadPct,
+      66.7,
+      `${tc.name}: idempotent re-normalization cacheReadPct`
+    );
+  }
 });
 
 test('9. VS Code 打包子集自包含：meter-metrics-spec.js 位于共享清单且隔离副本可加载 cli-monitor / ledger-export / core', () => {

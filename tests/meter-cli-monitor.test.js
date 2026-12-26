@@ -1765,6 +1765,46 @@ test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDe
           created_at: new Date(nowMs - 1000).toISOString(),
           date: collector.formatLocalDateKey(new Date(nowMs))
         }
+      },
+      {
+        name: 'snake_case_cache_read_input_tokens_alias',
+        sid: '55555555-5555-4555-8555-555555555555',
+        expectedHitRate: 66.7,
+        call: {
+          callId: 'norm-call-snake-alias',
+          cascadeId: '55555555-5555-4555-8555-555555555555',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          input_tokens: 2000,
+          cache_creation_input_tokens: 2000,
+          cache_read_input_tokens: 8000,
+          output_tokens: 500,
+          timestamp: nowMs - 500,
+          created_at: new Date(nowMs - 500).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
+      },
+      {
+        name: 'uncachedInputTokens_with_numeric_cacheCreationTokensIncluded',
+        sid: '66666666-6666-4666-8666-666666666666',
+        expectedHitRate: 66.7,
+        call: {
+          callId: 'norm-call-uncached-num-cw',
+          cascadeId: '66666666-6666-4666-8666-666666666666',
+          stepIndex: 1,
+          source: 'cli',
+          model: 'claude-sonnet-4-6',
+          modelLabel: 'Claude Sonnet 4.6',
+          uncachedInputTokens: 2000,
+          cacheCreationTokensIncluded: 2000,
+          cacheReadTokens: 8000,
+          outputTokens: 500,
+          timestamp: nowMs - 250,
+          created_at: new Date(nowMs - 250).toISOString(),
+          date: collector.formatLocalDateKey(new Date(nowMs))
+        }
       }
     ];
 
