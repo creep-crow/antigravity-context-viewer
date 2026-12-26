@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "기간: {v}",
   "reqTable.chipCost": "비용 ≥ ${v}",
   "reqTable.chipDur": "소요 ≥ {v}s",
-  "reqTable.chipCache": "캐시 ≤ {v}%"
+  "reqTable.chipCache": "캐시 ≤ {v}%",
+  "usageBilling.exporting": "내보내는 중…",
+  "ledgerExport.retry": "다시 시도",
+  "ledgerExport.dismiss": "닫기",
+  "ledgerExport.errUnavailable": "이 환경에서는 내보내기 기능을 사용할 수 없습니다",
+  "ledgerExport.errSaveDialogUnavailable": "저장 대화 상자를 열 수 없습니다",
+  "ledgerExport.errInvalidSavePath": "선택한 저장 경로가 올바르지 않습니다",
+  "ledgerExport.errArchiveReadFailed": "로컬 사용 기록을 읽을 수 없습니다. 다시 시도하세요.",
+  "ledgerExport.errStorageWriteFailed": "내보내기 파일을 쓸 수 없습니다. 디스크 공간이나 권한을 확인하세요.",
+  "ledgerExport.errBlobDownloadFailed": "브라우저 파일 다운로드에 실패했습니다. 다시 시도하세요.",
+  "ledgerExport.errUnknown": "내보내기 중 예기치 않은 오류가 발생했습니다. 다시 시도하세요."
 }

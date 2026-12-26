@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Sana: {v}",
   "reqTable.chipCost": "Xarajat ≥ ${v}",
   "reqTable.chipDur": "Davom. ≥ {v}s",
-  "reqTable.chipCache": "Kesh ≤ {v}%"
+  "reqTable.chipCache": "Kesh ≤ {v}%",
+  "usageBilling.exporting": "Eksport qilinmoqda…",
+  "ledgerExport.retry": "Qayta urinish",
+  "ledgerExport.dismiss": "Yopish",
+  "ledgerExport.errUnavailable": "Bu muhitda eksport qilish mavjud emas",
+  "ledgerExport.errSaveDialogUnavailable": "Saqlash oynasini ochib bo‘lmadi",
+  "ledgerExport.errInvalidSavePath": "Tanlangan saqlash yo‘li noto‘g‘ri",
+  "ledgerExport.errArchiveReadFailed": "Mahalliy foydalanish yozuvlarini o‘qib bo‘lmadi. Qayta urinib ko‘ring.",
+  "ledgerExport.errStorageWriteFailed": "Eksport faylini yozib bo‘lmadi. Disk joyi yoki ruxsatlarni tekshiring.",
+  "ledgerExport.errBlobDownloadFailed": "Brauzerda faylni yuklab olish muvaffaqiyatsiz tugadi. Qayta urinib ko‘ring.",
+  "ledgerExport.errUnknown": "Eksport paytida kutilmagan xato yuz berdi. Qayta urinib ko‘ring."
 }

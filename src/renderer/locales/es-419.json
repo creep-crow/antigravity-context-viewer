@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Fecha: {v}",
   "reqTable.chipCost": "Costo ≥ ${v}",
   "reqTable.chipDur": "Dur. ≥ {v}s",
-  "reqTable.chipCache": "Caché ≤ {v}%"
+  "reqTable.chipCache": "Caché ≤ {v}%",
+  "usageBilling.exporting": "Exportando…",
+  "ledgerExport.retry": "Reintentar",
+  "ledgerExport.dismiss": "Cerrar",
+  "ledgerExport.errUnavailable": "La exportación no está disponible en este entorno",
+  "ledgerExport.errSaveDialogUnavailable": "No se pudo abrir el diálogo para guardar",
+  "ledgerExport.errInvalidSavePath": "La ruta de guardado seleccionada no es válida",
+  "ledgerExport.errArchiveReadFailed": "No se pudieron leer los registros de uso locales. Inténtalo de nuevo.",
+  "ledgerExport.errStorageWriteFailed": "No se pudo escribir el archivo de exportación. Verifica el espacio en disco o los permisos.",
+  "ledgerExport.errBlobDownloadFailed": "Falló la descarga del archivo en el navegador. Inténtalo de nuevo.",
+  "ledgerExport.errUnknown": "Ocurrió un error inesperado durante la exportación. Inténtalo de nuevo."
 }

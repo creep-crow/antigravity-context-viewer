@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Datum: {v}",
   "reqTable.chipCost": "Kostnad ≥ ${v}",
   "reqTable.chipDur": "Tid ≥ {v}s",
-  "reqTable.chipCache": "Cache ≤ {v}%"
+  "reqTable.chipCache": "Cache ≤ {v}%",
+  "usageBilling.exporting": "Exporterar…",
+  "ledgerExport.retry": "Försök igen",
+  "ledgerExport.dismiss": "Stäng",
+  "ledgerExport.errUnavailable": "Export är inte tillgängligt i den här miljön",
+  "ledgerExport.errSaveDialogUnavailable": "Det gick inte att öppna spardialogen",
+  "ledgerExport.errInvalidSavePath": "Den valda sparsökvägen är ogiltig",
+  "ledgerExport.errArchiveReadFailed": "Det gick inte att läsa lokala användningsposter. Försök igen.",
+  "ledgerExport.errStorageWriteFailed": "Det gick inte att skriva exportfilen. Kontrollera diskutrymme eller behörigheter.",
+  "ledgerExport.errBlobDownloadFailed": "Filhämtningen i webbläsaren misslyckades. Försök igen.",
+  "ledgerExport.errUnknown": "Ett oväntat fel uppstod vid exporten. Försök igen."
 }

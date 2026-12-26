@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Дата: {v}",
   "reqTable.chipCost": "Вартість ≥ ${v}",
   "reqTable.chipDur": "Час ≥ {v}s",
-  "reqTable.chipCache": "Кеш ≤ {v}%"
+  "reqTable.chipCache": "Кеш ≤ {v}%",
+  "usageBilling.exporting": "Експорт…",
+  "ledgerExport.retry": "Повторити",
+  "ledgerExport.dismiss": "Закрити",
+  "ledgerExport.errUnavailable": "Експорт недоступний у цьому середовищі",
+  "ledgerExport.errSaveDialogUnavailable": "Не вдалося відкрити діалог збереження",
+  "ledgerExport.errInvalidSavePath": "Вибраний шлях збереження недійсний",
+  "ledgerExport.errArchiveReadFailed": "Не вдалося прочитати локальні записи використання. Спробуйте ще раз.",
+  "ledgerExport.errStorageWriteFailed": "Не вдалося записати файл експорту. Перевірте вільне місце на диску або права доступу.",
+  "ledgerExport.errBlobDownloadFailed": "Не вдалося завантажити файл у браузері. Спробуйте ще раз.",
+  "ledgerExport.errUnknown": "Під час експорту сталася неочікувана помилка. Спробуйте ще раз."
 }

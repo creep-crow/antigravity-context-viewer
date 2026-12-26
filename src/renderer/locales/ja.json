@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "期間: {v}",
   "reqTable.chipCost": "費用 ≥ ${v}",
   "reqTable.chipDur": "時間 ≥ {v}s",
-  "reqTable.chipCache": "キャッシュ ≤ {v}%"
+  "reqTable.chipCache": "キャッシュ ≤ {v}%",
+  "usageBilling.exporting": "エクスポート中…",
+  "ledgerExport.retry": "再試行",
+  "ledgerExport.dismiss": "閉じる",
+  "ledgerExport.errUnavailable": "この環境ではエクスポート機能を利用できません",
+  "ledgerExport.errSaveDialogUnavailable": "保存ダイアログを開けませんでした",
+  "ledgerExport.errInvalidSavePath": "選択された保存先パスが無効です",
+  "ledgerExport.errArchiveReadFailed": "ローカルの使用履歴を読み込めませんでした。もう一度お試しください。",
+  "ledgerExport.errStorageWriteFailed": "エクスポートファイルを書き込めませんでした。ディスク容量または権限を確認してください。",
+  "ledgerExport.errBlobDownloadFailed": "ブラウザーでのファイルダウンロードに失敗しました。もう一度お試しください。",
+  "ledgerExport.errUnknown": "エクスポート中に予期しないエラーが発生しました。もう一度お試しください。"
 }

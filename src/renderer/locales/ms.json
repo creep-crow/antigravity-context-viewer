@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Tarikh: {v}",
   "reqTable.chipCost": "Kos ≥ ${v}",
   "reqTable.chipDur": "Tempoh ≥ {v}s",
-  "reqTable.chipCache": "Cache ≤ {v}%"
+  "reqTable.chipCache": "Cache ≤ {v}%",
+  "usageBilling.exporting": "Mengeksport…",
+  "ledgerExport.retry": "Cuba lagi",
+  "ledgerExport.dismiss": "Tutup",
+  "ledgerExport.errUnavailable": "Eksport tidak tersedia dalam persekitaran ini",
+  "ledgerExport.errSaveDialogUnavailable": "Tidak dapat membuka dialog simpan",
+  "ledgerExport.errInvalidSavePath": "Laluan simpan yang dipilih tidak sah",
+  "ledgerExport.errArchiveReadFailed": "Tidak dapat membaca rekod penggunaan tempatan. Cuba lagi.",
+  "ledgerExport.errStorageWriteFailed": "Tidak dapat menulis fail eksport. Semak ruang cakera atau kebenaran.",
+  "ledgerExport.errBlobDownloadFailed": "Muat turun fail pelayar gagal. Cuba lagi.",
+  "ledgerExport.errUnknown": "Ralat tidak dijangka berlaku semasa mengeksport. Cuba lagi."
 }

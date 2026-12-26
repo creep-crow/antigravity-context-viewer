@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Tanggal: {v}",
   "reqTable.chipCost": "Biaya ≥ ${v}",
   "reqTable.chipDur": "Durasi ≥ {v}s",
-  "reqTable.chipCache": "Cache ≤ {v}%"
+  "reqTable.chipCache": "Cache ≤ {v}%",
+  "usageBilling.exporting": "Mengekspor…",
+  "ledgerExport.retry": "Coba lagi",
+  "ledgerExport.dismiss": "Tutup",
+  "ledgerExport.errUnavailable": "Ekspor tidak tersedia di lingkungan ini",
+  "ledgerExport.errSaveDialogUnavailable": "Tidak dapat membuka dialog penyimpanan",
+  "ledgerExport.errInvalidSavePath": "Jalur penyimpanan yang dipilih tidak valid",
+  "ledgerExport.errArchiveReadFailed": "Tidak dapat membaca catatan penggunaan lokal. Coba lagi.",
+  "ledgerExport.errStorageWriteFailed": "Tidak dapat menulis file ekspor. Periksa ruang disk atau izin.",
+  "ledgerExport.errBlobDownloadFailed": "Unduhan file di browser gagal. Coba lagi.",
+  "ledgerExport.errUnknown": "Terjadi kesalahan tak terduga saat mengekspor. Coba lagi."
 }

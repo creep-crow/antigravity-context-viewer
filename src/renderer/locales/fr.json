@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Date : {v}",
   "reqTable.chipCost": "Coût ≥ ${v}",
   "reqTable.chipDur": "Durée ≥ {v}s",
-  "reqTable.chipCache": "Cache ≤ {v}%"
+  "reqTable.chipCache": "Cache ≤ {v}%",
+  "usageBilling.exporting": "Exportation…",
+  "ledgerExport.retry": "Réessayer",
+  "ledgerExport.dismiss": "Fermer",
+  "ledgerExport.errUnavailable": "L’exportation n’est pas disponible dans cet environnement",
+  "ledgerExport.errSaveDialogUnavailable": "Impossible d’ouvrir la boîte de dialogue d’enregistrement",
+  "ledgerExport.errInvalidSavePath": "Le chemin d’enregistrement sélectionné n’est pas valide",
+  "ledgerExport.errArchiveReadFailed": "Impossible de lire les journaux d’utilisation locaux. Réessayez.",
+  "ledgerExport.errStorageWriteFailed": "Impossible d’écrire le fichier d’exportation. Vérifiez l’espace disque ou les autorisations.",
+  "ledgerExport.errBlobDownloadFailed": "Le téléchargement du fichier dans le navigateur a échoué. Réessayez.",
+  "ledgerExport.errUnknown": "Une erreur inattendue s’est produite lors de l’exportation. Réessayez."
 }

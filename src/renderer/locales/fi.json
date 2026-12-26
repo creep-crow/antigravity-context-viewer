@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Päivämäärä: {v}",
   "reqTable.chipCost": "Kustannus ≥ ${v}",
   "reqTable.chipDur": "Kesto ≥ {v}s",
-  "reqTable.chipCache": "Välimuisti ≤ {v}%"
+  "reqTable.chipCache": "Välimuisti ≤ {v}%",
+  "usageBilling.exporting": "Viedään…",
+  "ledgerExport.retry": "Yritä uudelleen",
+  "ledgerExport.dismiss": "Sulje",
+  "ledgerExport.errUnavailable": "Vienti ei ole käytettävissä tässä ympäristössä",
+  "ledgerExport.errSaveDialogUnavailable": "Tallennusikkunaa ei voitu avata",
+  "ledgerExport.errInvalidSavePath": "Valittu tallennuspolku ei kelpaa",
+  "ledgerExport.errArchiveReadFailed": "Paikallisia käyttötietoja ei voitu lukea. Yritä uudelleen.",
+  "ledgerExport.errStorageWriteFailed": "Vientitiedostoa ei voitu kirjoittaa. Tarkista levytila tai käyttöoikeudet.",
+  "ledgerExport.errBlobDownloadFailed": "Tiedoston lataus selaimessa epäonnistui. Yritä uudelleen.",
+  "ledgerExport.errUnknown": "Viennin aikana tapahtui odottamaton virhe. Yritä uudelleen."
 }

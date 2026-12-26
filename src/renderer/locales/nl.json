@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Datum: {v}",
   "reqTable.chipCost": "Kosten ≥ ${v}",
   "reqTable.chipDur": "Duur ≥ {v}s",
-  "reqTable.chipCache": "Cache ≤ {v}%"
+  "reqTable.chipCache": "Cache ≤ {v}%",
+  "usageBilling.exporting": "Exporteren…",
+  "ledgerExport.retry": "Opnieuw proberen",
+  "ledgerExport.dismiss": "Sluiten",
+  "ledgerExport.errUnavailable": "Exporteren is niet beschikbaar in deze omgeving",
+  "ledgerExport.errSaveDialogUnavailable": "Kan het opslagvenster niet openen",
+  "ledgerExport.errInvalidSavePath": "Het geselecteerde opslagpad is ongeldig",
+  "ledgerExport.errArchiveReadFailed": "Kan lokale gebruiksgegevens niet lezen. Probeer het opnieuw.",
+  "ledgerExport.errStorageWriteFailed": "Kan het exportbestand niet schrijven. Controleer schijfruimte of machtigingen.",
+  "ledgerExport.errBlobDownloadFailed": "Bestandsdownload in de browser is mislukt. Probeer het opnieuw.",
+  "ledgerExport.errUnknown": "Er is een onverwachte fout opgetreden tijdens het exporteren. Probeer het opnieuw."
 }

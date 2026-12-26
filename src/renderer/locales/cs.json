@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Datum: {v}",
   "reqTable.chipCost": "Cena ≥ ${v}",
   "reqTable.chipDur": "Trvání ≥ {v}s",
-  "reqTable.chipCache": "Mezipaměť ≤ {v}%"
+  "reqTable.chipCache": "Mezipaměť ≤ {v}%",
+  "usageBilling.exporting": "Exportování…",
+  "ledgerExport.retry": "Zkusit znovu",
+  "ledgerExport.dismiss": "Zavřít",
+  "ledgerExport.errUnavailable": "Export není v tomto prostředí k dispozici",
+  "ledgerExport.errSaveDialogUnavailable": "Nelze otevřít dialog pro uložení",
+  "ledgerExport.errInvalidSavePath": "Vybraná cesta pro uložení je neplatná",
+  "ledgerExport.errArchiveReadFailed": "Nepodařilo se načíst místní záznamy využití. Zkuste to znovu.",
+  "ledgerExport.errStorageWriteFailed": "Nepodařilo se zapsat exportovaný soubor. Zkontrolujte místo na disku nebo oprávnění.",
+  "ledgerExport.errBlobDownloadFailed": "Stažení souboru v prohlížeči se nezdařilo. Zkuste to znovu.",
+  "ledgerExport.errUnknown": "Během exportu došlo k neočekávané chybě. Zkuste to znovu."
 }

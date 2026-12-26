@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "তারিখ: {v}",
   "reqTable.chipCost": "খরচ ≥ ${v}",
   "reqTable.chipDur": "সময়কাল ≥ {v}s",
-  "reqTable.chipCache": "ক্যাশে ≤ {v}%"
+  "reqTable.chipCache": "ক্যাশে ≤ {v}%",
+  "usageBilling.exporting": "এক্সপোর্ট হচ্ছে…",
+  "ledgerExport.retry": "আবার চেষ্টা করুন",
+  "ledgerExport.dismiss": "বন্ধ করুন",
+  "ledgerExport.errUnavailable": "এই পরিবেশে এক্সপোর্ট উপলব্ধ নয়",
+  "ledgerExport.errSaveDialogUnavailable": "সেভ ডায়ালগ খোলা যায়নি",
+  "ledgerExport.errInvalidSavePath": "নির্বাচিত সংরক্ষণ পথটি অবৈধ",
+  "ledgerExport.errArchiveReadFailed": "স্থানীয় ব্যবহারের রেকর্ড পড়া যায়নি। আবার চেষ্টা করুন।",
+  "ledgerExport.errStorageWriteFailed": "এক্সপোর্ট ফাইল লেখা যায়নি। ডিস্কের জায়গা বা অনুমতি পরীক্ষা করুন।",
+  "ledgerExport.errBlobDownloadFailed": "ব্রাউজারে ফাইল ডাউনলোড ব্যর্থ হয়েছে। আবার চেষ্টা করুন।",
+  "ledgerExport.errUnknown": "এক্সপোর্ট করার সময় একটি অপ্রত্যাশিত ত্রুটি ঘটেছে। আবার চেষ্টা করুন।"
 }

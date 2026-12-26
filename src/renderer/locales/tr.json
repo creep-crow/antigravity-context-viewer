@@ -8218,5 +8218,15 @@
   "reqTable.chipDate": "Tarih: {v}",
   "reqTable.chipCost": "Maliyet ≥ ${v}",
   "reqTable.chipDur": "Süre ≥ {v}s",
-  "reqTable.chipCache": "Önbellek ≤ {v}%"
+  "reqTable.chipCache": "Önbellek ≤ {v}%",
+  "usageBilling.exporting": "Dışa aktarılıyor…",
+  "ledgerExport.retry": "Yeniden dene",
+  "ledgerExport.dismiss": "Kapat",
+  "ledgerExport.errUnavailable": "Dışa aktarma bu ortamda kullanılamıyor",
+  "ledgerExport.errSaveDialogUnavailable": "Kaydetme iletişim kutusu açılamadı",
+  "ledgerExport.errInvalidSavePath": "Seçilen kaydetme yolu geçersiz",
+  "ledgerExport.errArchiveReadFailed": "Yerel kullanım kayıtları okunamadı. Tekrar deneyin.",
+  "ledgerExport.errStorageWriteFailed": "Dışa aktarma dosyası yazılamadı. Disk alanını veya izinleri kontrol edin.",
+  "ledgerExport.errBlobDownloadFailed": "Tarayıcı dosya indirme işlemi başarısız oldu. Tekrar deneyin.",
+  "ledgerExport.errUnknown": "Dışa aktarma sırasında beklenmeyen bir hata oluştu. Tekrar deneyin."
 }
