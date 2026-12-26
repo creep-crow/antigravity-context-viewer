@@ -1526,15 +1526,6 @@
     try { nextPromptState.ghostEl?.removeAttribute?.('data-ag-np-accepting'); } catch { }
   }
 
-  function resolveComposerStageEl(composer, ghost) {
-    try {
-      const box = composer?.closest?.('[class*="rounded"]') || composer;
-      const r = box?.getBoundingClientRect?.();
-      if (r && r.width > 0 && r.height > 0) return box;
-    } catch { }
-    return ghost;
-  }
-
   function beginAcceptNextPrompt(composer) {
     const text = nextPromptState.suggestion;
     if (!text) return false;

@@ -68,7 +68,7 @@ jobs:
           echo "locales_changed=$locales_changed" >> "$GITHUB_OUTPUT"
 
       - name: Run lint helper and workflow scope tests
-        run: node --test tests/check-changed-format.test.js tests/lint-workflow.test.js
+        run: node --test tests/check-changed-format.test.js tests/lint-workflow.test.js tests/check-dead-functions.test.js
 
       - name: Check formatting on changed JS/JSON/Markdown files (Prettier)
         if: steps.diff-base.outputs.base_sha != ''
@@ -88,6 +88,9 @@ jobs:
 
       - name: Run strict i18n audit
         run: npm run check:i18n-strict
+
+      - name: Check for unreferenced private functions
+        run: npm run check:dead-functions
 
       - name: Check repository cleanliness
         run: npm run check:clean -- --no-release

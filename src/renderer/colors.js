@@ -870,30 +870,6 @@ function getThemeTokenCacheStats() {
   };
 }
 
-function resetThemeTokenCacheForTest(opts = {}) {
-  _themeSurfaceTokenL1.clear();
-  _lruAccentTokens.clear();
-  _lruSolveContrast.clear();
-  _themeTokenSwrQueuedKeys.clear();
-  cachedObservedHostPolarity = { dark: null, light: null };
-  pendingHostThemeFlip = null;
-  if (_themeTokenL2PersistTimer != null) {
-    try { clearTimeout(_themeTokenL2PersistTimer); } catch { }
-    _themeTokenL2PersistTimer = null;
-  }
-  if (!opts.keepL2Memory) {
-    _themeTokenL2SurfaceMap.clear();
-    _themeTokenL2AccentMap.clear();
-    _themeTokenL2Loaded = false;
-  }
-  if (opts.clearStorage) {
-    try { if (typeof localStorage !== 'undefined') localStorage.removeItem(THEME_TOKEN_STORAGE_KEY); } catch { }
-  }
-  if (!opts.keepStats) {
-    for (const k of Object.keys(_themeTokenCacheStats)) _themeTokenCacheStats[k] = 0;
-  }
-}
-
 function _surfaceTokensEqual(a, b) {
   if (!a || !b) return false;
   const keys = ['bg', 'rawHostBg', 'themedBg', 'fg', 'card', 'panelCard', 'surface', 'panelSurface', 'inset', 'panelInset', 'elevated', 'panelElevated', 'popoverBg', 'rowBg', 'border', 'controlBorder', 'secondary', 'muted', 'placeholder'];
@@ -2740,10 +2716,6 @@ function expectedEffForThemeMode(m) {
     }
   } catch { }
   return getSystemTheme();
-}
-
-function isHostThemeWriteInFlightNow() {
-  return Boolean(hostThemeWriteInFlight || hostThemeWriteQueued || hostThemeWriteBurstTimer != null || inFlightHostThemeWriteCount > 0);
 }
 
 function isStaleHostPolarityDuringReconcile(hostEff) {
