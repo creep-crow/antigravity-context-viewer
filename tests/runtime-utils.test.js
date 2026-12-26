@@ -17,6 +17,7 @@ const {
 const customModels = require('../lib/custom-models');
 const meterProxy = require('../lib/meter-proxy');
 const liveHost = require('../lib/live-host');
+const meterMain = require('../lib/meter-main');
 
 test('sha256Buffer computes lowercase hex SHA-256 for Buffers and strings', () => {
   const input = Buffer.from('antigravity-runtime-utils', 'utf8');
@@ -219,4 +220,53 @@ test('delegated public exports preserve exact module policies', () => {
   assert.equal(liveHost.isLoopbackHostname('0.0.0.0'), false);
   assert.equal(liveHost.isLoopbackHostname('api.localhost'), false);
   assert.equal(liveHost.isLoopbackHostname('::ffff:127.0.0.1'), false);
+});
+
+test('meter-main isLocalMainFrameSender preserves strict localhost/127.0.0.1 IPC allowlist', () => {
+  const makeEvent = (url, { subframe = false } = {}) => {
+    const mainFrame = { url };
+    const senderFrame = subframe ? { url } : mainFrame;
+    return {
+      senderFrame,
+      sender: {
+        mainFrame,
+        getURL: () => url
+      }
+    };
+  };
+
+  for (const allowedUrl of [
+    'http://localhost:58321/index.html',
+    'https://localhost:44321/',
+    'http://127.0.0.1:58321/app',
+    'https://127.0.0.1/'
+  ]) {
+    const parsed = meterMain.isLocalMainFrameSender(makeEvent(allowedUrl));
+    assert.ok(parsed instanceof URL, `expected desktop IPC sender accepted: ${allowedUrl}`);
+    assert.equal(parsed.href, allowedUrl);
+  }
+
+  for (const rejectedUrl of [
+    'http://[::1]:58321/index.html',
+    'https://[::1]:44321/',
+    'http://[0:0:0:0:0:0:0:1]:58321/',
+    'http://[::ffff:127.0.0.1]:58321/',
+    'http://0.0.0.0:58321/',
+    'http://127.0.0.2:58321/',
+    'http://sub.localhost:58321/',
+    'http://example.com:58321/',
+    'file:///tmp/index.html'
+  ]) {
+    assert.equal(
+      meterMain.isLocalMainFrameSender(makeEvent(rejectedUrl)),
+      null,
+      `expected desktop IPC sender rejected: ${rejectedUrl}`
+    );
+  }
+
+  assert.equal(
+    meterMain.isLocalMainFrameSender(makeEvent('http://127.0.0.1:58321/', { subframe: true })),
+    null,
+    'expected non-main subframe rejected even on 127.0.0.1'
+  );
 });
