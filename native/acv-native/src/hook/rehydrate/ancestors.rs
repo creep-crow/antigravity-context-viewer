@@ -164,7 +164,10 @@ pub fn walk_ancestors(
             false,
             deadline,
             fallback_cwd,
-            DeltaResumeOpts::default(),
+            DeltaResumeOpts {
+                self_cid: &p_cid,
+                ..DeltaResumeOpts::default()
+            },
         )?;
         if p_seg.timed_out {
             segs.reverse();

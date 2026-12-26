@@ -1,5 +1,5 @@
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::Path;
 use std::time::Instant;
@@ -11,9 +11,9 @@ use crate::hook::rehydrate::files::{
 use crate::hook::rehydrate::redact::clean_inline;
 use crate::hook::rehydrate::scan::{anchor_digest, bytes_contains, value_eq_u64};
 use crate::hook::rehydrate::stream::{
-    extract_batch_mod_paths, extract_read_targets, extract_tool_calls, norm_path_key,
-    resolve_tool_name_str, resolve_tool_path, tool_args, BATCH_MODIFY_TOOLS, MODIFY_TOOLS,
-    PATH_KEYS, READ_TOOLS,
+    extract_batch_mod_paths, extract_delegated_task_messages, extract_read_targets, extract_text,
+    extract_tool_calls, norm_path_key, resolve_tool_name_str, resolve_tool_path, tool_args,
+    BATCH_MODIFY_TOOLS, MODIFY_TOOLS, PATH_KEYS, READ_TOOLS,
 };
 use crate::py::int::env_flag;
 use crate::py::json::{parse_json_py, py_str, py_truthy, strict_int};
@@ -82,6 +82,9 @@ pub fn check_reread_livelock(
     payload: &Map<String, Value>,
     fallback_cwd: &str,
     deadline: Instant,
+    self_cid: &str,
+    session_has_user_input: bool,
+    own_subagent_cids: &HashSet<String>,
 ) -> String {
     if !env_flag("AGY_REHYDRATE_LIVELOCK_GUARD", true) {
         return String::new();
@@ -175,6 +178,15 @@ pub fn check_reread_livelock(
     }
     let mut off = start;
     let mut seen_cp = can_resume;
+    let mut seen_real_user = session_has_user_input;
+    let self_cid_ll = if !self_cid.is_empty() {
+        self_cid.to_string()
+    } else {
+        match payload.get("conversationId") {
+            Some(Value::String(s)) => py_strip(s).to_string(),
+            _ => String::new(),
+        }
+    };
     let mut line = Vec::new();
 
     loop {
@@ -204,6 +216,9 @@ pub fn check_reread_livelock(
         }
         if !bytes_contains(&line, b"\"USER_INPUT\"")
             && !bytes_contains(&line, b"\"PLANNER_RESPONSE\"")
+            && !(!seen_real_user
+                && bytes_contains(&line, b"\"SYSTEM_MESSAGE\"")
+                && bytes_contains(&line, b"[Message]"))
         {
             continue;
         }
@@ -216,7 +231,22 @@ pub fn check_reread_livelock(
             _ => continue,
         };
         if rtype == "USER_INPUT" {
+            seen_real_user = true;
             counts.clear();
+            continue;
+        }
+        if rtype == "SYSTEM_MESSAGE" {
+            if !seen_real_user {
+                if let Ok(delegs) = extract_delegated_task_messages(
+                    &extract_text(rec.get("content")),
+                    own_subagent_cids,
+                    &self_cid_ll,
+                ) {
+                    if !delegs.is_empty() {
+                        counts.clear();
+                    }
+                }
+            }
             continue;
         }
         if rtype == "PLANNER_RESPONSE" {

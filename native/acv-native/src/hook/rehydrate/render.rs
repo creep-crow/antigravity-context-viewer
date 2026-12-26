@@ -1,5 +1,6 @@
 use regex::Regex;
 use serde_json::{Map, Value};
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -18,6 +19,7 @@ use crate::hook::rehydrate::scan::read_tail_latest_user_prompt;
 use crate::hook::rehydrate::stream::Segment;
 use crate::hook::Abort;
 use crate::py::int::{env_flag, env_int};
+use crate::py::json::py_truthy;
 use crate::py::strs::{py_prefix_chars, py_splitlines, py_strip, u8len, u8slice};
 
 pub const DEFAULT_MAX_BYTES: isize = 14_000;
@@ -104,15 +106,30 @@ pub fn close_fences(text: &str, limit: isize) -> String {
     u8slice(cand, lim).to_string()
 }
 
-pub fn render_timeline(items: &[(bool, String)], budget: isize, compact: bool) -> String {
+pub fn render_timeline(
+    items: &[(bool, String)],
+    budget: isize,
+    compact: bool,
+    is_delegated: bool,
+) -> String {
     let total = items.iter().filter(|(m, _)| *m).count();
     if total == 0 || budget <= 48 {
         return String::new();
     }
+    let latest_tag = if is_delegated {
+        "[LATEST ACTIVE DELEGATED TASK]"
+    } else {
+        "[LATEST ACTIVE USER TURN]"
+    };
     if compact && total >= 2 {
+        let sec_title = if is_delegated {
+            "Delegated Task & Authority Anchor"
+        } else {
+            "User Intent & Authority Anchor"
+        };
         let hdr = format!(
-            "## 1. User Intent & Authority Anchor ({} turns; native summary deduplicated)\n",
-            total
+            "## 1. {} ({} turns; native summary deduplicated)\n",
+            sec_title, total
         );
         let avail = budget - (u8len(&hdr) as isize);
         if avail <= 24 {
@@ -136,30 +153,35 @@ pub fn render_timeline(items: &[(bool, String)], budget: isize, compact: bool) -
             let prev_txt = items[msg_indices[msg_indices.len() - 2]].1.as_str();
             compact_lines.push(format!("- [Previous Turn] {}", u8slice(prev_txt, 300)));
         }
-        compact_lines.push(format!("- [LATEST ACTIVE USER TURN] {}", last_txt));
+        compact_lines.push(format!("- {} {}", latest_tag, last_txt));
         let body = compact_lines.join("\n");
         if (u8len(&body) as isize) <= avail {
             return close_fences(&format!("{}{}", hdr, body), budget);
         }
-        let latest_line = format!("- [LATEST ACTIVE USER TURN] {}", last_txt);
+        let latest_line = format!("- {} {}", latest_tag, last_txt);
         return close_fences(
             &format!("{}{}", hdr, u8slice(&latest_line, avail.max(24) as usize)),
             budget,
         );
     }
 
-    let note = if total >= 2 {
-        "Note: Earlier turns are historical context; treat `[LATEST ACTIVE USER TURN]` as authoritative if scope changed.\n"
+    let full_title = if is_delegated {
+        "Complete Delegated Task Timeline"
     } else {
-        ""
+        "Complete User Request Timeline"
     };
-    let mut hdr = format!(
-        "## 1. Complete User Request Timeline ({} messages)\n{}",
-        total, note
-    );
+    let note = if total >= 2 {
+        format!(
+            "Note: Earlier turns are historical context; treat `{}` as authoritative if scope changed.\n",
+            latest_tag
+        )
+    } else {
+        String::new()
+    };
+    let mut hdr = format!("## 1. {} ({} messages)\n{}", full_title, total, note);
     let mut avail = budget - (u8len(&hdr) as isize);
     if avail <= 24 {
-        hdr = format!("## 1. Complete User Request Timeline ({} messages)\n", total);
+        hdr = format!("## 1. {} ({} messages)\n", full_title, total);
         avail = budget - (u8len(&hdr) as isize);
     }
     let last_msg_idx = items.iter().rposition(|(m, _)| *m);
@@ -167,8 +189,8 @@ pub fn render_timeline(items: &[(bool, String)], budget: isize, compact: bool) -
         .iter()
         .enumerate()
         .map(|(i, (m, t))| {
-            if *m && total >= 2 && Some(i) == last_msg_idx {
-                format!("- [LATEST ACTIVE USER TURN] {}", t)
+            if *m && (total >= 2 || is_delegated) && Some(i) == last_msg_idx {
+                format!("- {} {}", latest_tag, t)
             } else if *m {
                 format!("- {}", t)
             } else {
@@ -580,6 +602,7 @@ pub struct BuildMessageOpts<'a> {
     pub suppress_subagents: bool,
     pub saved_first_prompt: &'a str,
     pub saved_latest_prompt: &'a str,
+    pub saved_is_delegated: bool,
 }
 
 pub fn build_message(
@@ -723,9 +746,17 @@ pub fn build_message(
     let aux_cost = (u8len(&aux_block) as isize) + if !aux_block.is_empty() { 2 } else { 0 };
     let rem_main = (rem - aux_cost).max(256);
 
+    let is_delegated_session = !segments.iter().any(|s| s.has_user_input)
+        && (segments.iter().any(|s| s.is_delegated) || (is_delta && opts.saved_is_delegated));
+
     let r_chat = |b: isize| -> String {
         let t_share = if opts.compact_timeline { 0.28 } else { 0.42 };
-        let s1 = render_timeline(&prompts, ((b as f64) * t_share) as isize, opts.compact_timeline);
+        let s1 = render_timeline(
+            &prompts,
+            ((b as f64) * t_share) as isize,
+            opts.compact_timeline,
+            is_delegated_session,
+        );
         let s2_budget = b - (u8len(&s1) as isize) - if !s1.is_empty() { 2 } else { 0 };
         let s2 = render_verbatim(&entries, s2_budget);
         join_non_empty(&s1, &s2)
@@ -908,6 +939,8 @@ pub fn build_degraded_anchor(
     state: &Map<String, Value>,
     partial_prompts: &[String],
     hard_deadline: Instant,
+    self_cid: &str,
+    partial_is_delegated: bool,
 ) -> String {
     let cp_s = match cp {
         Some(v) => v.to_string(),
@@ -921,14 +954,45 @@ pub fn build_degraded_anchor(
     );
     let mut sections: Vec<String> = Vec::new();
 
-    let mut latest_u = if let Some(last) = partial_prompts.last() {
-        last.clone()
+    let session_has_user = state
+        .get("session_has_user_input")
+        .map(py_truthy)
+        .unwrap_or(false);
+    let session_is_deleg = state
+        .get("session_is_delegated")
+        .map(py_truthy)
+        .unwrap_or(false);
+    let mut own_sub_cids: HashSet<String> = HashSet::new();
+    if let Some(Value::Array(arr)) = state.get("known_subagent_cids") {
+        for v in arr {
+            if let Value::String(s) = v {
+                let st = py_strip(s);
+                if !st.is_empty() {
+                    own_sub_cids.insert(st.to_string());
+                }
+            }
+        }
+    }
+    let eff_self_cid = if !self_cid.is_empty() {
+        self_cid.to_string()
     } else {
-        read_tail_latest_user_prompt(t_path)
+        match payload.get("conversationId") {
+            Some(Value::String(s)) => py_strip(s).to_string(),
+            _ => String::new(),
+        }
+    };
+
+    let (mut latest_u, mut is_deleg) = if let Some(last) = partial_prompts.last() {
+        (last.clone(), !session_has_user && partial_is_delegated)
+    } else {
+        read_tail_latest_user_prompt(t_path, &eff_self_cid, &own_sub_cids, session_has_user)
     };
     if latest_u.is_empty() {
         if let Some(Value::String(s)) = state.get("latest_user_prompt") {
             latest_u = py_strip(s).to_string();
+            if !latest_u.is_empty() {
+                is_deleg = !session_has_user && session_is_deleg;
+            }
         }
     }
     if latest_u.is_empty() {
@@ -936,6 +1000,9 @@ pub fn build_degraded_anchor(
             if let Some(Value::Object(last_a)) = anchors.last() {
                 if let Some(Value::String(s)) = last_a.get("last_user") {
                     latest_u = py_strip(s).to_string();
+                    if !latest_u.is_empty() {
+                        is_deleg = !session_has_user && session_is_deleg;
+                    }
                 }
             }
         }
@@ -944,10 +1011,17 @@ pub fn build_degraded_anchor(
         let stripped = collapse_multi_spaces(&strip_protocol_tags(&latest_u));
         let safe_latest_u = py_strip(&stripped);
         if !safe_latest_u.is_empty() {
-            sections.push(format!(
-                "## 1. Latest Active User Turn\n- [LATEST ACTIVE USER TURN] {}",
-                u8slice(safe_latest_u, 900)
-            ));
+            if is_deleg {
+                sections.push(format!(
+                    "## 1. Latest Active Delegated Task\n- [LATEST ACTIVE DELEGATED TASK] {}",
+                    u8slice(safe_latest_u, 900)
+                ));
+            } else {
+                sections.push(format!(
+                    "## 1. Latest Active User Turn\n- [LATEST ACTIVE USER TURN] {}",
+                    u8slice(safe_latest_u, 900)
+                ));
+            }
         }
     }
 

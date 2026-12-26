@@ -9,6 +9,7 @@ pub mod state;
 pub mod stream;
 
 use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -244,6 +245,38 @@ fn run_inner(
     let full_path = logs_dir.join("transcript_full.jsonl");
     let state_path = logs_dir.join("rehydrate_state.json");
     let (mut state, existed) = load_state(&state_path);
+    let self_cid_val = if !inf_cid.is_empty() {
+        inf_cid.clone()
+    } else {
+        match payload.get("conversationId") {
+            Some(Value::String(s)) => py_strip(s).to_string(),
+            _ => String::new(),
+        }
+    };
+    let saved_has_user_input = state
+        .get("session_has_user_input")
+        .map(py_truthy)
+        .unwrap_or(false);
+    let saved_is_delegated = state
+        .get("session_is_delegated")
+        .map(py_truthy)
+        .unwrap_or(false);
+    let mut saved_known_sub_cids: Vec<String> = Vec::new();
+    if let Some(Value::Array(arr)) = state.get("known_subagent_cids") {
+        for v in arr {
+            if let Value::String(s) = v {
+                let st = py_strip(s);
+                if !st.is_empty() {
+                    saved_known_sub_cids.push(st.to_string());
+                }
+            }
+        }
+        let skip = saved_known_sub_cids.len().saturating_sub(64);
+        if skip > 0 {
+            saved_known_sub_cids.drain(0..skip);
+        }
+    }
+    let saved_known_sub_set: HashSet<String> = saved_known_sub_cids.iter().cloned().collect();
 
     let first_ws = match payload.get("workspacePaths") {
         Some(Value::Array(arr)) => arr.first().and_then(|v| v.as_str()).unwrap_or(""),
@@ -350,6 +383,8 @@ fn run_inner(
                     &state,
                     &[],
                     hard_deadline,
+                    &self_cid_val,
+                    false,
                 );
                 state.insert("done_cp_token".to_string(), Value::String(tok_out));
                 state.insert("last_cp_step".to_string(), json!(d_cp));
@@ -457,6 +492,9 @@ fn run_inner(
                 &payload,
                 &fallback_cwd,
                 hard_deadline,
+                &self_cid_val,
+                saved_has_user_input,
+                &saved_known_sub_set,
             );
         }
         if !nudge_msg.is_empty() {
@@ -532,6 +570,9 @@ fn run_inner(
                 start_ino: delta_start_ino,
                 start_dev: delta_start_dev,
                 prior_cp_step: delta_prior_cp,
+                self_cid: &self_cid_val,
+                prior_has_user_input: saved_has_user_input,
+                prior_known_subagent_cids: &saved_known_sub_cids,
             },
         )
     };
@@ -589,6 +630,8 @@ fn run_inner(
             &state,
             &seg.prompts,
             hard_deadline,
+            &self_cid_val,
+            seg.is_delegated,
         );
         sb.insert(
             "last_telemetry".to_string(),
@@ -666,6 +709,7 @@ fn run_inner(
     let seg_native_has_subagents = seg.native_has_subagents;
     let seg_native_summary_bytes = seg.native_summary_bytes;
     let seg_prompts_backup = seg.prompts.clone();
+    let seg_is_delegated_backup = seg.is_delegated;
 
     let cid_for_walk = seg.cid.clone();
     let (segs, diag, hold) = walk_ancestors(
@@ -692,6 +736,8 @@ fn run_inner(
             &state,
             &seg_prompts_backup,
             hard_deadline,
+            &self_cid_val,
+            seg_is_delegated_backup,
         );
         sb.insert(
             "last_telemetry".to_string(),
@@ -766,6 +812,7 @@ fn run_inner(
             suppress_subagents: native_has_subagents,
             saved_first_prompt,
             saved_latest_prompt,
+            saved_is_delegated,
         },
     )?;
     if msg.is_empty() && Instant::now() > hard_deadline {
@@ -783,6 +830,42 @@ fn run_inner(
         );
     }
     sb.insert("last_cp_step".to_string(), json!(cp));
+
+    let is_delta_scan = seg_scan_mode == "delta";
+    let any_seg_user = segs.iter().any(|s| s.has_user_input);
+    let any_seg_deleg = segs.iter().any(|s| s.is_delegated);
+    let next_has_user = if is_delta_scan {
+        saved_has_user_input || any_seg_user
+    } else {
+        any_seg_user
+    };
+    let next_is_deleg =
+        !next_has_user && (any_seg_deleg || (is_delta_scan && saved_is_delegated));
+    let mut merged_known_subs: Vec<String> = Vec::new();
+    if is_delta_scan {
+        for sc in &saved_known_sub_cids {
+            if !sc.is_empty() && !merged_known_subs.contains(sc) {
+                merged_known_subs.push(sc.clone());
+            }
+        }
+    }
+    for s in &segs {
+        for sc in &s.known_subagent_cids {
+            let trimmed = py_strip(sc);
+            if !trimmed.is_empty() && !merged_known_subs.iter().any(|x| x == trimmed) {
+                merged_known_subs.push(trimmed.to_string());
+            }
+        }
+    }
+    let m_skip = merged_known_subs.len().saturating_sub(64);
+    let known_arr: Vec<Value> = merged_known_subs
+        .into_iter()
+        .skip(m_skip)
+        .map(Value::String)
+        .collect();
+    sb.insert("session_has_user_input".to_string(), json!(next_has_user));
+    sb.insert("session_is_delegated".to_string(), json!(next_is_deleg));
+    sb.insert("known_subagent_cids".to_string(), Value::Array(known_arr));
 
     let all_seg_prompts: Vec<&str> = segs
         .iter()

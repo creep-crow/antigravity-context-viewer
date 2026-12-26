@@ -88,7 +88,7 @@ fn matchers() -> &'static RedactMatchers {
         .unwrap();
         let ident_full = Regex::new(r"^[A-Za-z_$][A-Za-z0-9_$]*$").unwrap();
         let injection_tag_re = Regex::new(
-            r"(?i)</?(?:system(?:message)?|user_request|additional_metadata|context_summary)\b[^>]*>|\[(?:LATEST ACTIVE USER TURN|POST-COMPACT REHYDRATION|POST-COMPACT REREAD GUARD|EMPTY-RESPONSE RECOVERY GUARD)[^\]]*\]",
+            r"(?i)</?(?:system(?:message)?|user_request|additional_metadata|context_summary)\b[^>]*>|\[(?:LATEST ACTIVE USER TURN|LATEST ACTIVE DELEGATED TASK|POST-COMPACT REHYDRATION|POST-COMPACT REREAD GUARD|EMPTY-RESPONSE RECOVERY GUARD)[^\]]*\]",
         )
         .unwrap();
         let system_container_tag_re = Regex::new(r"(?i)</?system(?:message)?\b[^>]*>").unwrap();
