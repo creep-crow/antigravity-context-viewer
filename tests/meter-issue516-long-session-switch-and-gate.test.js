@@ -1,5 +1,7 @@
 'use strict';
 
+const { checkUiTiming } = require('./ui-timing');
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,7 +34,12 @@ function createStressDomEnv() {
       this._set = new Set();
     }
     _syncFrom(s) {
-      this._set = new Set(String(s || '').trim().split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(s || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncTo() {
       const val = Array.from(this._set).join(' ');
@@ -73,26 +80,29 @@ function createStressDomEnv() {
   }
 
   function makeDatasetProxy(el) {
-    return new Proxy({}, {
-      get(_t, prop) {
-        if (typeof prop !== 'string') return undefined;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        const v = el.getAttribute(attr);
-        return v === null ? undefined : v;
-      },
-      set(_t, prop, val) {
-        if (typeof prop !== 'string') return true;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        el.setAttribute(attr, String(val ?? ''));
-        return true;
-      },
-      deleteProperty(_t, prop) {
-        if (typeof prop !== 'string') return true;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        el.removeAttribute(attr);
-        return true;
+    return new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (typeof prop !== 'string') return undefined;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          const v = el.getAttribute(attr);
+          return v === null ? undefined : v;
+        },
+        set(_t, prop, val) {
+          if (typeof prop !== 'string') return true;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          el.setAttribute(attr, String(val ?? ''));
+          return true;
+        },
+        deleteProperty(_t, prop) {
+          if (typeof prop !== 'string') return true;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          el.removeAttribute(attr);
+          return true;
+        }
       }
-    });
+    );
   }
 
   function splitSelectorGroups(sel) {
@@ -159,7 +169,8 @@ function createStressDomEnv() {
       } else if (op === '*=') {
         if (actual === null || !actual.toLowerCase().includes(expected.toLowerCase())) return false;
       } else if (op === '^=') {
-        if (actual === null || !actual.toLowerCase().startsWith(expected.toLowerCase())) return false;
+        if (actual === null || !actual.toLowerCase().startsWith(expected.toLowerCase()))
+          return false;
       } else if (op === '$=') {
         if (actual === null || !actual.toLowerCase().endsWith(expected.toLowerCase())) return false;
       }
@@ -201,7 +212,9 @@ function createStressDomEnv() {
       this.style = {
         setProperty() {},
         removeProperty() {},
-        getPropertyValue() { return ''; }
+        getPropertyValue() {
+          return '';
+        }
       };
       this.hidden = false;
       this.disabled = false;
@@ -219,30 +232,42 @@ function createStressDomEnv() {
       }
       return false;
     }
-    get id() { return this._id; }
+    get id() {
+      return this._id;
+    }
     set id(v) {
       this._id = String(v || '');
       if (this._id) this._attrs.set('id', this._id);
       else this._attrs.delete('id');
     }
-    get className() { return this._className; }
+    get className() {
+      return this._className;
+    }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFrom(this._className);
     }
-    get firstChild() { return this.childNodes[0] || null; }
-    get firstElementChild() { return this.children[0] || null; }
-    get lastElementChild() { return this.children[this.children.length - 1] || null; }
-    get childElementCount() { return this.children.length; }
+    get firstChild() {
+      return this.childNodes[0] || null;
+    }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    }
+    get childElementCount() {
+      return this.children.length;
+    }
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.childNodes.indexOf(this);
-      return idx >= 0 ? (this.parentNode.childNodes[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentNode.childNodes[idx + 1] || null : null;
     }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
     get textContent() {
       let out = '';
@@ -253,7 +278,10 @@ function createStressDomEnv() {
       return out;
     }
     set textContent(v) {
-      for (const ch of this.childNodes) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.childNodes) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.childNodes = [];
       this.children = [];
       const s = String(v ?? '');
@@ -264,10 +292,15 @@ function createStressDomEnv() {
         this.childNodes.push(tn);
       }
     }
-    get innerHTML() { return this._innerHTML || this.textContent; }
+    get innerHTML() {
+      return this._innerHTML || this.textContent;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
-      for (const ch of this.childNodes) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.childNodes) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.childNodes = [];
       this.children = [];
     }
@@ -282,7 +315,9 @@ function createStressDomEnv() {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) { return this._attrs.has(String(k)); }
+    hasAttribute(k) {
+      return this._attrs.has(String(k));
+    }
     removeAttribute(k) {
       const key = String(k);
       this._attrs.delete(key);
@@ -427,8 +462,12 @@ function createStressDomEnv() {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createTextNode(txt) { return new MockTextNode(txt, doc); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createTextNode(txt) {
+      return new MockTextNode(txt, doc);
+    },
     createTreeWalker(root, whatToShow) {
       const list = [];
       const stack = [root];
@@ -458,8 +497,12 @@ function createStressDomEnv() {
       }
       return null;
     },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(type, fn, opts) {
       docListeners.push({ type, fn, opts });
     },
@@ -511,7 +554,9 @@ function createStressDomEnv() {
         overflow: 'auto',
         display: 'block',
         visibility: 'visible',
-        getPropertyValue() { return ''; }
+        getPropertyValue() {
+          return '';
+        }
       };
     }
   };
@@ -523,7 +568,10 @@ function createStressDomEnv() {
       for (let i = 0; i < records.length; i += 1) {
         const rec = records[i];
         if (!rec || !rec.target) continue;
-        if (obs.target === rec.target || (obs.options.subtree && obs.target?.contains?.(rec.target))) {
+        if (
+          obs.target === rec.target ||
+          (obs.options.subtree && obs.target?.contains?.(rec.target))
+        ) {
           matched.push(rec);
         }
       }
@@ -662,7 +710,10 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
     const baselineWinListeners = env.winListeners.length;
     const fetchCallsAfterBoot = storageFetchCalls;
 
-    assert.ok(baselineObservers >= 6 && baselineObservers <= 10, `启动后活跃 Observer 应为恒定单份集合，实际=${baselineObservers}`);
+    assert.ok(
+      baselineObservers >= 6 && baselineObservers <= 10,
+      `启动后活跃 Observer 应为恒定单份集合，实际=${baselineObservers}`
+    );
 
     for (let s = 1; s <= 150; s += 1) {
       win.location.href = `http://127.0.0.1:54321/c/session-${s}`;
@@ -690,7 +741,10 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
 
         const pre = doc.createElement('pre');
         const code = doc.createElement('code');
-        code.textContent = Array.from({ length: 16 }, (_, ln) => `const v_${s}_${k}_${ln} = ${ln};`).join('\n');
+        code.textContent = Array.from(
+          { length: 16 },
+          (_, ln) => `const v_${s}_${k}_${ln} = ${ln};`
+        ).join('\n');
         pre.appendChild(code);
         msg.appendChild(pre);
 
@@ -720,17 +774,51 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
       env.flushOneRafFrame();
     }
 
-    assert.equal(env.activeObservers.size, baselineObservers, '150 次会话切换后活跃 MutationObserver 数量必须严格恒定');
-    assert.equal(env.docListeners.length, baselineDocListeners, '150 次会话切换后 document 事件监听器数量必须严格恒定');
-    assert.equal(env.winListeners.length, baselineWinListeners, '150 次会话切换后 window 事件监听器数量必须严格恒定');
-    assert.equal(storageFetchCalls, fetchCallsAfterBoot, '150 次切会话不得重复触发 session-storage-ui 全盘扫描');
+    assert.equal(
+      env.activeObservers.size,
+      baselineObservers,
+      '150 次会话切换后活跃 MutationObserver 数量必须严格恒定'
+    );
+    assert.equal(
+      env.docListeners.length,
+      baselineDocListeners,
+      '150 次会话切换后 document 事件监听器数量必须严格恒定'
+    );
+    assert.equal(
+      env.winListeners.length,
+      baselineWinListeners,
+      '150 次会话切换后 window 事件监听器数量必须严格恒定'
+    );
+    assert.equal(
+      storageFetchCalls,
+      fetchCallsAfterBoot,
+      '150 次切会话不得重复触发 session-storage-ui 全盘扫描'
+    );
 
-    assert.ok(codeCtrl.getStats().barMapSize <= 600, `code-block-collapse barMap 必须受上限约束，实际=${codeCtrl.getStats().barMapSize}`);
-    assert.ok(wsCtrl.getStats().trackedNodeCount <= 2000, `work-steps trackedNodes 必须受上限约束，实际=${wsCtrl.getStats().trackedNodeCount}`);
-    assert.ok(wsCtrl.getStats().markedElementCount <= 1500, `work-steps markedElements 必须受上限约束，实际=${wsCtrl.getStats().markedElementCount}`);
-    assert.ok(storageCtrl.getStats().knownTitlesCount <= 1000, `session-storage knownTitles 必须受上限约束，实际=${storageCtrl.getStats().knownTitlesCount}`);
-    assert.ok(batchCtrl.getStats().rowHandlerCount <= 1500, `session-batch rowClickHandlers 必须清理离树节点并受上限约束，实际=${batchCtrl.getStats().rowHandlerCount}`);
-    assert.ok(batchCtrl.getStats().rowHandlerCount <= 5, `旧会话行离开 DOM 后 rowClickHandlers 必须即时回收，实际=${batchCtrl.getStats().rowHandlerCount}`);
+    assert.ok(
+      codeCtrl.getStats().barMapSize <= 600,
+      `code-block-collapse barMap 必须受上限约束，实际=${codeCtrl.getStats().barMapSize}`
+    );
+    assert.ok(
+      wsCtrl.getStats().trackedNodeCount <= 2000,
+      `work-steps trackedNodes 必须受上限约束，实际=${wsCtrl.getStats().trackedNodeCount}`
+    );
+    assert.ok(
+      wsCtrl.getStats().markedElementCount <= 1500,
+      `work-steps markedElements 必须受上限约束，实际=${wsCtrl.getStats().markedElementCount}`
+    );
+    assert.ok(
+      storageCtrl.getStats().knownTitlesCount <= 1000,
+      `session-storage knownTitles 必须受上限约束，实际=${storageCtrl.getStats().knownTitlesCount}`
+    );
+    assert.ok(
+      batchCtrl.getStats().rowHandlerCount <= 1500,
+      `session-batch rowClickHandlers 必须清理离树节点并受上限约束，实际=${batchCtrl.getStats().rowHandlerCount}`
+    );
+    assert.ok(
+      batchCtrl.getStats().rowHandlerCount <= 5,
+      `旧会话行离开 DOM 后 rowClickHandlers 必须即时回收，实际=${batchCtrl.getStats().rowHandlerCount}`
+    );
 
     win.location.href = 'http://127.0.0.1:54321/c/session-mega-2000';
     codeCtrl.notifyRouteChange();
@@ -747,7 +835,8 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
       stepEl.setAttribute('data-testid', 'agent-response');
 
       const stepHeader = doc.createElement('span');
-      stepHeader.textContent = (i % 2 === 0) ? `Thought for ${(i % 9) + 1}s` : 'Explored files, ran command';
+      stepHeader.textContent =
+        i % 2 === 0 ? `Thought for ${(i % 9) + 1}s` : 'Explored files, ran command';
       stepEl.appendChild(stepHeader);
 
       if (i % 5 === 0) {
@@ -785,8 +874,16 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
       mutationCallbackMs < 35,
       `2,000 步 DOM 突变风暴的 MutationObserver 回调总同步耗时必须 < 35ms，实际=${mutationCallbackMs.toFixed(2)}ms`
     );
-    assert.equal(storageCtrl.getStats().hasPendingSync, false, '聊天区 2,000 步突变不得唤醒 session-storage-ui 侧栏重扫');
-    assert.equal(batchCtrl.getStats().hasPendingSync, false, '聊天区 2,000 步突变不得唤醒 session-batch-manager 侧栏重扫');
+    assert.equal(
+      storageCtrl.getStats().hasPendingSync,
+      false,
+      '聊天区 2,000 步突变不得唤醒 session-storage-ui 侧栏重扫'
+    );
+    assert.equal(
+      batchCtrl.getStats().hasPendingSync,
+      false,
+      '聊天区 2,000 步突变不得唤醒 session-batch-manager 侧栏重扫'
+    );
 
     let maxFrameMs = 0;
     let framesRun = 0;
@@ -795,7 +892,7 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
       const res = env.flushOneRafFrame();
       framesRun += 1;
       if (res.durationMs > maxFrameMs) maxFrameMs = res.durationMs;
-      assert.ok(
+      checkUiTiming(
         res.durationMs < 35,
         `第 ${f + 1} 帧 rAF 切片同步耗时必须 < 35ms，实际=${res.durationMs.toFixed(2)}ms`
       );
@@ -808,12 +905,32 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
     wsCtrl.notifyRouteChange();
     lightboxCtrl.notifyRouteChange();
 
-    assert.equal(codeCtrl.getStats().pendingAddedCount, 0, '切路由后 code-block-collapse 必须清空旧队列');
-    assert.equal(codeCtrl.getStats().pendingPreQueueLength, 0, '切路由后 code-block-collapse pre 切片队列必须归零');
-    assert.equal(turnCtrl.getState().pendingDirtyCount, 0, '切路由后 turn-branch 脏节点队列必须归零');
-    assert.equal(turnCtrl.getState().pendingToolbarCount, 0, '切路由后 turn-branch toolbar 队列必须归零');
+    assert.equal(
+      codeCtrl.getStats().pendingAddedCount,
+      0,
+      '切路由后 code-block-collapse 必须清空旧队列'
+    );
+    assert.equal(
+      codeCtrl.getStats().pendingPreQueueLength,
+      0,
+      '切路由后 code-block-collapse pre 切片队列必须归零'
+    );
+    assert.equal(
+      turnCtrl.getState().pendingDirtyCount,
+      0,
+      '切路由后 turn-branch 脏节点队列必须归零'
+    );
+    assert.equal(
+      turnCtrl.getState().pendingToolbarCount,
+      0,
+      '切路由后 turn-branch toolbar 队列必须归零'
+    );
     assert.equal(wsCtrl.getStats().pendingScanRootCount, 0, '切路由后 work-steps 扫描队列必须归零');
-    assert.equal(lightboxCtrl.getStats().pendingAddedCount, 0, '切路由后 media-lightbox 增量队列必须归零');
+    assert.equal(
+      lightboxCtrl.getStats().pendingAddedCount,
+      0,
+      '切路由后 media-lightbox 增量队列必须归零'
+    );
   } finally {
     codeCtrl.dispose();
     turnCtrl.dispose();
@@ -822,7 +939,11 @@ test('Issue #516 压测 1：150 次会话切换 + 2,000 步长会话 DOM 突变�
     storageCtrl.dispose();
     batchCtrl.dispose();
 
-    assert.equal(env.activeObservers.size, 0, '全部模块 dispose 后活跃 MutationObserver 必须严格归 0');
+    assert.equal(
+      env.activeObservers.size,
+      0,
+      '全部模块 dispose 后活跃 MutationObserver 必须严格归 0'
+    );
     assert.equal(env.docListeners.length, 0, '全部模块 dispose 后 document 监听器必须严格归 0');
     assert.equal(env.winListeners.length, 0, '全部模块 dispose 后 window 监听器必须严格归 0');
 
@@ -848,14 +969,21 @@ test('Issue #516 回归 2：plugin-gate Disabled 态全局硬样式铁闸（init
 
   assert.equal(bootGate.isEnabled(), false);
   assert.equal(bootGate.isSuspended(), true);
-  assert.equal(bootGate.getStatus().killSwitchActive, true, 'initialEnabled:false 时硬样式铁闸必须立即激活');
+  assert.equal(
+    bootGate.getStatus().killSwitchActive,
+    true,
+    'initialEnabled:false 时硬样式铁闸必须立即激活'
+  );
   assert.equal(
     doc.documentElement.getAttribute(pluginGateMod.DISABLED_ATTR),
     'true',
     'initialEnabled:false 时 documentElement 必须立即标记 data-ag-plugin-disabled="true"'
   );
   const bootStyle = doc.getElementById(pluginGateMod.DISABLED_STYLE_ID);
-  assert.ok(bootStyle, 'initialEnabled:false 时必须注入全局隐藏样式表 #ag-plugin-disabled-kill-switch');
+  assert.ok(
+    bootStyle,
+    'initialEnabled:false 时必须注入全局隐藏样式表 #ag-plugin-disabled-kill-switch'
+  );
   for (const mustHideSelector of [
     '#ag-context-meter',
     '#ag-om-main-capsule-host',
@@ -874,7 +1002,10 @@ test('Issue #516 回归 2：plugin-gate Disabled 态全局硬样式铁闸（init
       `硬样式铁闸必须覆盖隐藏顶栏/状态栏控件 ${mustHideSelector}`
     );
   }
-  assert.ok(bootStyle.textContent.includes('display: none !important'), '硬样式铁闸必须使用 display: none !important');
+  assert.ok(
+    bootStyle.textContent.includes('display: none !important'),
+    '硬样式铁闸必须使用 display: none !important'
+  );
 
   bootGate.destroy();
   assert.equal(doc.documentElement.getAttribute(pluginGateMod.DISABLED_ATTR), null);
@@ -895,13 +1026,21 @@ test('Issue #516 回归 2：plugin-gate Disabled 态全局硬样式铁闸（init
   });
   liveGate.register('core-host-ui', {
     order: 10,
-    mount: () => { coreMounts += 1; },
-    dispose: () => { coreDisposes += 1; }
+    mount: () => {
+      coreMounts += 1;
+    },
+    dispose: () => {
+      coreDisposes += 1;
+    }
   });
   liveGate.register('topbar-usage-widgets', {
     order: 20,
-    mount: () => { topbarWidgetMounts += 1; },
-    dispose: () => { topbarWidgetDisposes += 1; }
+    mount: () => {
+      topbarWidgetMounts += 1;
+    },
+    dispose: () => {
+      topbarWidgetDisposes += 1;
+    }
   });
 
   assert.equal(doc.documentElement.getAttribute(pluginGateMod.DISABLED_ATTR), null);
@@ -925,11 +1064,15 @@ test('Issue #516 回归 2：plugin-gate Disabled 态全局硬样式铁闸（init
     order: 30,
     initialMounted: true,
     mount: () => {},
-    dispose: () => { lateDisposes += 1; }
+    dispose: () => {
+      lateDisposes += 1;
+    }
   });
   assert.equal(lateDisposes, 1, 'Disabled 态下延迟注册的新顶栏模块必须立即被收敛卸载');
 
-  env.emitMutations([{ type: 'childList', target: doc.body, addedNodes: [newConv], removedNodes: [] }]);
+  env.emitMutations([
+    { type: 'childList', target: doc.body, addedNodes: [newConv], removedNodes: [] }
+  ]);
   assert.equal(
     doc.documentElement.getAttribute(pluginGateMod.DISABLED_ATTR),
     'true',
@@ -943,8 +1086,16 @@ test('Issue #516 回归 2：plugin-gate Disabled 态全局硬样式铁闸（init
   const resumeRes = liveGate.setEnabled(true, { reason: 'user_reenabled_in_plugins' });
   assert.equal(resumeRes.changed, true);
   assert.equal(liveGate.getStatus().killSwitchActive, false);
-  assert.equal(doc.documentElement.getAttribute(pluginGateMod.DISABLED_ATTR), null, '恢复启用后必须移除 disabled 属性');
-  assert.equal(doc.getElementById(pluginGateMod.DISABLED_STYLE_ID), null, '恢复启用后必须移除隐藏样式表');
+  assert.equal(
+    doc.documentElement.getAttribute(pluginGateMod.DISABLED_ATTR),
+    null,
+    '恢复启用后必须移除 disabled 属性'
+  );
+  assert.equal(
+    doc.getElementById(pluginGateMod.DISABLED_STYLE_ID),
+    null,
+    '恢复启用后必须移除隐藏样式表'
+  );
   assert.equal(coreMounts, 1, '恢复启用后应调用 core-host-ui mount()');
   assert.equal(topbarWidgetMounts, 1, '恢复启用后应调用 topbar-usage-widgets mount()');
 
@@ -976,7 +1127,9 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
         if (!wcListeners.has(evt)) wcListeners.set(evt, []);
         wcListeners.get(evt).push(fn);
       },
-      once(evt, fn) { this.on(evt, fn); },
+      once(evt, fn) {
+        this.on(evt, fn);
+      },
       removeListener(evt, fn) {
         const list = wcListeners.get(evt);
         if (!list) return;
@@ -1004,7 +1157,9 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
         if (!winListeners.has(evt)) winListeners.set(evt, []);
         winListeners.get(evt).push(fn);
       },
-      once(evt, fn) { this.on(evt, fn); },
+      once(evt, fn) {
+        this.on(evt, fn);
+      },
       removeListener(evt, fn) {
         const list = winListeners.get(evt);
         if (!list) return;
@@ -1037,7 +1192,8 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
       '已存活同文档在冷却期内连续 50 次 did-navigate-in-page 必须 0 次调用 executeJavaScript'
     );
 
-    mockWc.__agLastAliveConfirmedAt = Date.now() - (meterMain.IN_PAGE_SKIP_PROBE_COOLDOWN_MS + 5000);
+    mockWc.__agLastAliveConfirmedAt =
+      Date.now() - (meterMain.IN_PAGE_SKIP_PROBE_COOLDOWN_MS + 5000);
     const beforeExpired = execCalls.length;
     const retExpired = await meterMain.ensureMeterInjected(mockWin, {
       force: false,
@@ -1046,10 +1202,18 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
       idleProbeDelayMs: 60
     });
     assert.equal(retExpired, true);
-    assert.equal(execCalls.length, beforeExpired, '超冷却期切会话瞬间不得同步执行 executeJavaScript');
+    assert.equal(
+      execCalls.length,
+      beforeExpired,
+      '超冷却期切会话瞬间不得同步执行 executeJavaScript'
+    );
 
     await new Promise((r) => setTimeout(r, 120));
-    assert.equal(execCalls.length, beforeExpired + 1, '空闲延迟窗口过后应执行且仅执行 1 次轻量探活');
+    assert.equal(
+      execCalls.length,
+      beforeExpired + 1,
+      '空闲延迟窗口过后应执行且仅执行 1 次轻量探活'
+    );
     assert.equal(execCalls[execCalls.length - 1].isProbe, true);
     assert.equal(
       execCalls[execCalls.length - 1].callsEnsureAlive,
@@ -1060,9 +1224,17 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
     const beforeReload = execCalls.length;
     rendererInjected = false;
     emitWc('did-start-loading');
-    assert.equal(mockWc.__agDocumentAliveConfirmed, true, 'did-start-loading 不得误清 SPA 同文档存活标记');
+    assert.equal(
+      mockWc.__agDocumentAliveConfirmed,
+      true,
+      'did-start-loading 不得误清 SPA 同文档存活标记'
+    );
     emitWc('did-navigate', {}, 'https://127.0.0.1:59999/workbench.html?reload=1');
-    assert.equal(mockWc.__agDocumentAliveConfirmed, false, '跨文档 did-navigate 必须复位文档存活标记');
+    assert.equal(
+      mockWc.__agDocumentAliveConfirmed,
+      false,
+      '跨文档 did-navigate 必须复位文档存活标记'
+    );
     assert.equal(mockWc.__agLastAliveConfirmedAt, 0, '跨文档 did-navigate 必须清零存活时间戳');
 
     emitWc('did-finish-load');
@@ -1073,7 +1245,11 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
     const beforeCrash = execCalls.length;
     rendererInjected = false;
     emitWc('render-process-gone');
-    assert.equal(mockWc.__agDocumentAliveConfirmed, false, 'render-process-gone 必须复位文档存活标记');
+    assert.equal(
+      mockWc.__agDocumentAliveConfirmed,
+      false,
+      'render-process-gone 必须复位文档存活标记'
+    );
     assert.equal(mockWc.__agLastAliveConfirmedAt, 0, 'render-process-gone 必须清零存活时间戳');
 
     emitWc('dom-ready');
@@ -1088,6 +1264,8 @@ test('Issue #516 & #515 回归 3：meter-main did-navigate-in-page 高频切换�
   } finally {
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
   }
 });

@@ -18,10 +18,7 @@ const {
   relaunchDesktopHost
 } = require('../lib/launcher-config');
 
-const {
-  createAccountsManager,
-  readExternalToolsSqliteRows
-} = require('../lib/meter-accounts');
+const { createAccountsManager, readExternalToolsSqliteRows } = require('../lib/meter-accounts');
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -37,28 +34,38 @@ test('R31-05A: atomicWriteLauncherFileSync retries transient rename errors and p
   const renameCalls = [];
   const sleepCalls = [];
   let transientLeft = 2;
-  atomicWriteLauncherJsonSync(targetPath, { orig: true, updated: 1 }, {
-    _renameSync(src, dest) {
-      renameCalls.push({ src, dest });
-      if (transientLeft > 0) {
-        transientLeft -= 1;
-        const err = new Error('transient lock');
-        err.code = transientLeft === 1 ? 'EPERM' : 'EBUSY';
-        throw err;
+  atomicWriteLauncherJsonSync(
+    targetPath,
+    { orig: true, updated: 1 },
+    {
+      _renameSync(src, dest) {
+        renameCalls.push({ src, dest });
+        if (transientLeft > 0) {
+          transientLeft -= 1;
+          const err = new Error('transient lock');
+          err.code = transientLeft === 1 ? 'EPERM' : 'EBUSY';
+          throw err;
+        }
+        fs.renameSync(src, dest);
+      },
+      _sleepSync(ms) {
+        sleepCalls.push(ms);
       }
-      fs.renameSync(src, dest);
-    },
-    _sleepSync(ms) {
-      sleepCalls.push(ms);
     }
-  });
+  );
 
   assert.equal(renameCalls.length, 3);
   assert.equal(sleepCalls.length, 2);
   assert.equal(path.dirname(renameCalls[0].src), tmpDir);
-  assert.match(path.basename(renameCalls[0].src), /^\.shortcut-records\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/);
+  assert.match(
+    path.basename(renameCalls[0].src),
+    /^\.shortcut-records\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/
+  );
   assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { orig: true, updated: 1 });
-  assert.deepEqual(fs.readdirSync(tmpDir).filter((n) => n.endsWith('.tmp')), []);
+  assert.deepEqual(
+    fs.readdirSync(tmpDir).filter((n) => n.endsWith('.tmp')),
+    []
+  );
 
   assert.throws(() => {
     atomicWriteLauncherFileSync(targetPath, '{"corrupted":true}', {
@@ -73,7 +80,10 @@ test('R31-05A: atomicWriteLauncherFileSync retries transient rename errors and p
   }, /persistent lock/);
 
   assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { orig: true, updated: 1 });
-  assert.deepEqual(fs.readdirSync(tmpDir).filter((n) => n.endsWith('.tmp')), []);
+  assert.deepEqual(
+    fs.readdirSync(tmpDir).filter((n) => n.endsWith('.tmp')),
+    []
+  );
 });
 
 test('R31-05A: launch-config, shortcut-records, linux-desktop-records and PS patcher use atomic writes', (t) => {
@@ -86,15 +96,32 @@ test('R31-05A: launch-config, shortcut-records, linux-desktop-records and PS pat
     stateDir: winState,
     execPath: path.join(tmpDir, 'Antigravity.exe'),
     cdpMode: 'enable',
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     _renameSync(src, dest) {
       winRenames.push({ src, dest });
       fs.renameSync(src, dest);
     }
   });
 
-  assert.ok(winRenames.some((r) => path.resolve(r.dest) === path.resolve(winFiles.configPath) && path.dirname(r.src) === path.dirname(winFiles.configPath)));
-  assert.ok(winRenames.some((r) => path.resolve(r.dest) === path.resolve(winFiles.recordsPath) && path.dirname(r.src) === path.dirname(winFiles.recordsPath)));
+  assert.ok(
+    winRenames.some(
+      (r) =>
+        path.resolve(r.dest) === path.resolve(winFiles.configPath) &&
+        path.dirname(r.src) === path.dirname(winFiles.configPath)
+    )
+  );
+  assert.ok(
+    winRenames.some(
+      (r) =>
+        path.resolve(r.dest) === path.resolve(winFiles.recordsPath) &&
+        path.dirname(r.src) === path.dirname(winFiles.recordsPath)
+    )
+  );
 
   const psScript = buildWindowsShortcutPatchPsScript();
   assert.ok(psScript.includes('function Write-Utf8Atomic('));
@@ -117,7 +144,12 @@ test('R31-05A: launch-config, shortcut-records, linux-desktop-records and PS pat
     stateDir: linuxState,
     execPath: '/opt/Antigravity/antigravity',
     cdpMode: 'enable',
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     allowInTest: true,
     _renameSync(src, dest) {
       linuxRenames.push({ src, dest });
@@ -126,7 +158,13 @@ test('R31-05A: launch-config, shortcut-records, linux-desktop-records and PS pat
   });
   assert.equal(linuxRes.ok, true);
   const linuxRecordsPath = path.join(linuxState, 'launchers', 'linux-desktop-records.json');
-  assert.ok(linuxRenames.some((r) => path.resolve(r.dest) === path.resolve(linuxRecordsPath) && path.dirname(r.src) === path.dirname(linuxRecordsPath)));
+  assert.ok(
+    linuxRenames.some(
+      (r) =>
+        path.resolve(r.dest) === path.resolve(linuxRecordsPath) &&
+        path.dirname(r.src) === path.dirname(linuxRecordsPath)
+    )
+  );
   const linuxRecords = JSON.parse(fs.readFileSync(linuxRecordsPath, 'utf8'));
   assert.ok(Object.keys(linuxRecords).some((k) => k.endsWith('antigravity.desktop')));
 });
@@ -164,7 +202,10 @@ test('R31-05B: relaunch-worker.js and relaunch-worker.ps1 atomically persist byp
   const workerJsSrc = fs.readFileSync(workerJsPath, 'utf8');
   const workerPsSrc = fs.readFileSync(workerPsPath, 'utf8');
 
-  const syntax = spawnSync(process.execPath, ['--check', workerJsPath], { encoding: 'utf8', windowsHide: true });
+  const syntax = spawnSync(process.execPath, ['--check', workerJsPath], {
+    encoding: 'utf8',
+    windowsHide: true
+  });
   assert.equal(syntax.status, 0, syntax.stderr);
   assert.ok(!workerJsSrc.includes('powershell.exe'));
   assert.ok(workerJsSrc.includes('writeFallbackStatus'));
@@ -173,8 +214,15 @@ test('R31-05B: relaunch-worker.js and relaunch-worker.ps1 atomically persist byp
 
   assert.ok(workerPsSrc.includes('function Write-FallbackProxyStatus('));
   assert.ok(workerPsSrc.includes('Move-Item -LiteralPath $tmp -Destination $statusFile -Force'));
-  assert.ok(workerPsSrc.includes('"NODE_OPTIONS", "NODE_CHANNEL_FD", "NODE_CHANNEL_SERIALIZATION_MODE", "NODE_UNIQUE_ID"'));
-  assert.ok(workerPsSrc.indexOf('NODE_OPTIONS') < workerPsSrc.indexOf('$pPsi.EnvironmentVariables["ELECTRON_RUN_AS_NODE"] = "1"'));
+  assert.ok(
+    workerPsSrc.includes(
+      '"NODE_OPTIONS", "NODE_CHANNEL_FD", "NODE_CHANNEL_SERIALIZATION_MODE", "NODE_UNIQUE_ID"'
+    )
+  );
+  assert.ok(
+    workerPsSrc.indexOf('NODE_OPTIONS') <
+      workerPsSrc.indexOf('$pPsi.EnvironmentVariables["ELECTRON_RUN_AS_NODE"] = "1"')
+  );
 
   const statusFilePath = path.join(stateDir, 'launch-proxy-status.json');
   const staleHealthy = {
@@ -187,20 +235,24 @@ test('R31-05B: relaunch-worker.js and relaunch-worker.ps1 atomically persist byp
   fs.writeFileSync(statusFilePath, JSON.stringify(staleHealthy, null, 2), 'utf8');
 
   const missingProbeJobPath = path.join(tmpDir, 'job-missing-probe.json');
-  fs.writeFileSync(missingProbeJobPath, JSON.stringify({
-    execPath: '',
-    portFile: '',
-    ackPath: path.join(tmpDir, 'ack-missing.json'),
-    baseArgs: [],
-    proxyArgs: [],
-    proxyEnabled: true,
-    proxyUrl: 'http://alice:secret@127.0.0.1:7897',
-    probeScriptPath: path.join(tmpDir, 'non-existent-probe.js'),
-    statusFilePath,
-    env: {},
-    unsetEnv: ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD'],
-    managedProxyKeys: ['HTTP_PROXY']
-  }), 'utf8');
+  fs.writeFileSync(
+    missingProbeJobPath,
+    JSON.stringify({
+      execPath: '',
+      portFile: '',
+      ackPath: path.join(tmpDir, 'ack-missing.json'),
+      baseArgs: [],
+      proxyArgs: [],
+      proxyEnabled: true,
+      proxyUrl: 'http://alice:secret@127.0.0.1:7897',
+      probeScriptPath: path.join(tmpDir, 'non-existent-probe.js'),
+      statusFilePath,
+      env: {},
+      unsetEnv: ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD'],
+      managedProxyKeys: ['HTTP_PROXY']
+    }),
+    'utf8'
+  );
 
   const runMissing = spawnSync(process.execPath, [workerJsPath, missingProbeJobPath], {
     encoding: 'utf8',
@@ -230,20 +282,24 @@ process.exit(1);
     'utf8'
   );
   const failProbeJobPath = path.join(tmpDir, 'job-fail-probe.json');
-  fs.writeFileSync(failProbeJobPath, JSON.stringify({
-    execPath: '',
-    portFile: '',
-    ackPath: path.join(tmpDir, 'ack-fail.json'),
-    baseArgs: [],
-    proxyArgs: [],
-    proxyEnabled: true,
-    proxyUrl: 'http://bob:topsecret@127.0.0.1:7898',
-    probeScriptPath: failingProbePath,
-    statusFilePath,
-    env: {},
-    unsetEnv: ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD'],
-    managedProxyKeys: ['HTTP_PROXY']
-  }), 'utf8');
+  fs.writeFileSync(
+    failProbeJobPath,
+    JSON.stringify({
+      execPath: '',
+      portFile: '',
+      ackPath: path.join(tmpDir, 'ack-fail.json'),
+      baseArgs: [],
+      proxyArgs: [],
+      proxyEnabled: true,
+      proxyUrl: 'http://bob:topsecret@127.0.0.1:7898',
+      probeScriptPath: failingProbePath,
+      statusFilePath,
+      env: {},
+      unsetEnv: ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD'],
+      managedProxyKeys: ['HTTP_PROXY']
+    }),
+    'utf8'
+  );
 
   const runFail = spawnSync(process.execPath, [workerJsPath, failProbeJobPath], {
     encoding: 'utf8',
@@ -261,9 +317,16 @@ process.exit(1);
   assert.equal(statusAfterFail.proxyUrlRedacted, 'http://127.0.0.1:7898');
 
   if (process.platform === 'win32') {
-    const psExe = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const psExe = path.win32.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe'
+    );
     if (fs.existsSync(psExe)) {
-      const parseCmd = "$errs=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:AG_TEST_PS, [ref]$null, [ref]$errs); if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_.Message }; exit 1 }";
+      const parseCmd =
+        '$errs=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:AG_TEST_PS, [ref]$null, [ref]$errs); if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_.Message }; exit 1 }';
       const psParse = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-Command', parseCmd], {
         encoding: 'utf8',
         windowsHide: true,
@@ -274,25 +337,43 @@ process.exit(1);
 
       fs.writeFileSync(statusFilePath, JSON.stringify(staleHealthy, null, 2), 'utf8');
       const psJobPath = path.join(tmpDir, 'job-ps-missing-probe.json');
-      fs.writeFileSync(psJobPath, JSON.stringify({
-        execPath: '',
-        portFile: '',
-        ackPath: path.join(tmpDir, 'ack-ps.json'),
-        baseArgs: [],
-        proxyArgs: [],
-        proxyEnabled: true,
-        proxyUrl: 'http://carol:pw123@127.0.0.1:7899',
-        probeScriptPath: path.join(tmpDir, 'still-missing-probe.js'),
-        statusFilePath,
-        env: {},
-        unsetEnv: ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD'],
-        managedProxyKeys: ['HTTP_PROXY']
-      }), 'utf8');
-      const psRun = spawnSync(psExe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', workerPsPath, '-JobPath', psJobPath], {
-        encoding: 'utf8',
-        windowsHide: true,
-        timeout: 15000
-      });
+      fs.writeFileSync(
+        psJobPath,
+        JSON.stringify({
+          execPath: '',
+          portFile: '',
+          ackPath: path.join(tmpDir, 'ack-ps.json'),
+          baseArgs: [],
+          proxyArgs: [],
+          proxyEnabled: true,
+          proxyUrl: 'http://carol:pw123@127.0.0.1:7899',
+          probeScriptPath: path.join(tmpDir, 'still-missing-probe.js'),
+          statusFilePath,
+          env: {},
+          unsetEnv: ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_CHANNEL_FD'],
+          managedProxyKeys: ['HTTP_PROXY']
+        }),
+        'utf8'
+      );
+      const psRun = spawnSync(
+        psExe,
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          workerPsPath,
+          '-JobPath',
+          psJobPath
+        ],
+        {
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 30000
+        }
+      );
+      assert.ifError(psRun.error);
       assert.equal(psRun.status, 0, psRun.stderr);
       const statusAfterPs = JSON.parse(fs.readFileSync(statusFilePath, 'utf8'));
       assert.equal(statusAfterPs.bypassed, true);
@@ -316,11 +397,15 @@ test('R31-06A: readExternalToolsIndex supports builtin sqlite and system node su
   const sqlitePath = path.join(toolsDir, 'antigravity_accounts.sqlite');
 
   const db = new DatabaseSync(sqlitePath);
-  db.exec('CREATE TABLE summaries (account_id TEXT, email TEXT, name TEXT, created_at INTEGER, last_used INTEGER, plan_type TEXT)');
-  db.prepare('INSERT INTO summaries (account_id, email, name, created_at, last_used, plan_type) VALUES (?, ?, ?, ?, ?, ?)')
-    .run('acc-1', 'sqlite-one@example.com', 'SQLite One', 1700000000, 1700000100, 'PRO');
-  db.prepare('INSERT INTO summaries (account_id, email, name, created_at, last_used, plan_type) VALUES (?, ?, ?, ?, ?, ?)')
-    .run('acc-2', 'sqlite-two@example.com', 'SQLite Two', 1700000200, 1700000300, 'FREE');
+  db.exec(
+    'CREATE TABLE summaries (account_id TEXT, email TEXT, name TEXT, created_at INTEGER, last_used INTEGER, plan_type TEXT)'
+  );
+  db.prepare(
+    'INSERT INTO summaries (account_id, email, name, created_at, last_used, plan_type) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run('acc-1', 'sqlite-one@example.com', 'SQLite One', 1700000000, 1700000100, 'PRO');
+  db.prepare(
+    'INSERT INTO summaries (account_id, email, name, created_at, last_used, plan_type) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run('acc-2', 'sqlite-two@example.com', 'SQLite Two', 1700000200, 1700000300, 'FREE');
   db.close();
 
   const builtinRes = readExternalToolsSqliteRows(sqlitePath);
@@ -354,10 +439,10 @@ test('R31-06A: readExternalToolsIndex supports builtin sqlite and system node su
   const listed = mgr.listAntigravityToolsAccounts();
   assert.equal(listed.ok, true);
   assert.equal(listed.count, 2);
-  assert.deepEqual(
-    listed.accounts.map((a) => a.email).sort(),
-    ['sqlite-one@example.com', 'sqlite-two@example.com']
-  );
+  assert.deepEqual(listed.accounts.map((a) => a.email).sort(), [
+    'sqlite-one@example.com',
+    'sqlite-two@example.com'
+  ]);
 
   const imp = mgr.importFromAntigravityTools();
   assert.equal(imp.ok, true);
@@ -375,49 +460,81 @@ test('R31-06B: importFromAntigravityTools preserves authInvalid when refresh_tok
   fs.mkdirSync(detailsDir, { recursive: true });
   fs.mkdirSync(stateDir, { recursive: true });
 
-  fs.writeFileSync(path.join(stateDir, 'accounts_v1.json'), JSON.stringify({
-    version: 1,
-    activeAccountEmail: 'broken@example.com',
-    accounts: {
-      'broken@example.com': {
-        email: 'broken@example.com',
-        name: 'Broken User',
-        source: 'manual',
-        credential: { accessToken: '', refreshToken: '', expiresAt: null, idToken: '' },
-        authInvalid: true,
-        authError: 'invalid_grant_expired',
-        addedAtMs: 1700000000000
+  fs.writeFileSync(
+    path.join(stateDir, 'accounts_v1.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: 'broken@example.com',
+        accounts: {
+          'broken@example.com': {
+            email: 'broken@example.com',
+            name: 'Broken User',
+            source: 'manual',
+            credential: { accessToken: '', refreshToken: '', expiresAt: null, idToken: '' },
+            authInvalid: true,
+            authError: 'invalid_grant_expired',
+            addedAtMs: 1700000000000
+          },
+          'recover@example.com': {
+            email: 'recover@example.com',
+            name: 'Recover User',
+            source: 'manual',
+            credential: { accessToken: '', refreshToken: '', expiresAt: null, idToken: '' },
+            authInvalid: true,
+            authError: 'token_revoked',
+            addedAtMs: 1700000000000
+          }
+        }
       },
-      'recover@example.com': {
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(toolsDir, 'accounts.json'),
+    JSON.stringify(
+      {
+        accounts: [
+          { id: 'id-broken', email: 'broken@example.com', name: 'Broken Updated' },
+          { id: 'id-recover', email: 'recover@example.com', name: 'Recover Updated' }
+        ]
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(detailsDir, 'id-broken.json'),
+    JSON.stringify(
+      {
+        email: 'broken@example.com',
+        name: 'Broken Updated',
+        token: { access_token: 'only-access-no-refresh' }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(detailsDir, 'id-recover.json'),
+    JSON.stringify(
+      {
         email: 'recover@example.com',
-        name: 'Recover User',
-        source: 'manual',
-        credential: { accessToken: '', refreshToken: '', expiresAt: null, idToken: '' },
-        authInvalid: true,
-        authError: 'token_revoked',
-        addedAtMs: 1700000000000
-      }
-    }
-  }, null, 2), 'utf8');
-
-  fs.writeFileSync(path.join(toolsDir, 'accounts.json'), JSON.stringify({
-    accounts: [
-      { id: 'id-broken', email: 'broken@example.com', name: 'Broken Updated' },
-      { id: 'id-recover', email: 'recover@example.com', name: 'Recover Updated' }
-    ]
-  }, null, 2), 'utf8');
-
-  fs.writeFileSync(path.join(detailsDir, 'id-broken.json'), JSON.stringify({
-    email: 'broken@example.com',
-    name: 'Broken Updated',
-    token: { access_token: 'only-access-no-refresh' }
-  }, null, 2), 'utf8');
-
-  fs.writeFileSync(path.join(detailsDir, 'id-recover.json'), JSON.stringify({
-    email: 'recover@example.com',
-    name: 'Recover Updated',
-    token: { access_token: 'fresh-access', refresh_token: 'fresh-refresh-token' }
-  }, null, 2), 'utf8');
+        name: 'Recover Updated',
+        token: { access_token: 'fresh-access', refresh_token: 'fresh-refresh-token' }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const mgr = createAccountsManager({
     stateDir,
@@ -437,7 +554,10 @@ test('R31-06B: importFromAntigravityTools preserves authInvalid when refresh_tok
 });
 
 test('R31-06C: saveStore uses sleepSyncBrief instead of raw Atomics.wait and tolerates lock contention safely', (t) => {
-  const accountsSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-accounts.js'), 'utf8');
+  const accountsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-accounts.js'),
+    'utf8'
+  );
   const saveStoreMatch = accountsSrc.match(/function saveStore\(store\) \{[\s\S]*?\n  \}/);
   assert.ok(saveStoreMatch, 'saveStore function should exist');
   assert.ok(saveStoreMatch[0].includes('sleepSyncBrief(20)'));

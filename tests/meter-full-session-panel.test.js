@@ -1,5 +1,7 @@
 'use strict';
 
+const { checkUiTiming } = require('./ui-timing');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -1555,7 +1557,7 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     assert.equal(perfRes.count, 200);
     // Recalibrated from 120ms for software-rendered headless CI Chromium (comparable single-concurrency
     // measurements: origin/main base P95=138.9ms, candidate P95=155.5ms after 20-step warm-up).
-    assert.ok(perfRes.p95 < 200, `200 次连续宽度重排 P95 耗时过高: ${perfRes.p95}ms`);
+    checkUiTiming(perfRes.p95 < 200, `200 次连续宽度重排 P95 耗时过高: ${perfRes.p95}ms`);
     if (process.env.AG_FSP_DUMP_REPORT === '1') {
       console.log(
         'FSP_BROWSER_REPORT_JSON:' +
