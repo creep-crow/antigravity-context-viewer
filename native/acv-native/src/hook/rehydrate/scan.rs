@@ -2,6 +2,7 @@ use blake2::digest::{Update, VariableOutput};
 use blake2::Blake2sVar;
 use regex::Regex;
 use serde_json::{Map, Value};
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -10,7 +11,7 @@ use std::time::Instant;
 
 use crate::fsguard::{file_identity, is_reg_nosym, open_rb_nofollow};
 use crate::hook::rehydrate::redact::{redact, strip_system_container_tags};
-use crate::hook::rehydrate::stream::extract_text;
+use crate::hook::rehydrate::stream::{extract_delegated_task_messages, extract_text};
 use crate::hook::Abort;
 use crate::py::json::{parse_json_py, py_truthy, strict_int};
 use crate::py::strs::{py_bytes_splitlines, py_strip, u8len};
@@ -654,27 +655,32 @@ pub fn peek_tail_checkpoint(t_path: &Path) -> TailCheckpoint {
     }
 }
 
-pub fn read_tail_latest_user_prompt(t_path: &Path) -> String {
+pub fn read_tail_latest_user_prompt(
+    t_path: &Path,
+    self_cid: &str,
+    own_subagent_cids: &HashSet<String>,
+    session_has_user_input: bool,
+) -> (String, bool) {
     if !is_reg_nosym(t_path) {
-        return String::new();
+        return (String::new(), false);
     }
     let Ok(mut f) = open_rb_nofollow(t_path) else {
-        return String::new();
+        return (String::new(), false);
     };
     let Ok(st) = file_identity(&f) else {
-        return String::new();
+        return (String::new(), false);
     };
     let size = st.size;
     let tail_sz = size.min(65_536);
     if tail_sz == 0 {
-        return String::new();
+        return (String::new(), false);
     }
     if size > tail_sz && f.seek(SeekFrom::Start(size - tail_sz)).is_err() {
-        return String::new();
+        return (String::new(), false);
     }
     let mut raw = vec![0u8; tail_sz as usize];
     let Ok(n) = read_up_to(&mut f, &mut raw) else {
-        return String::new();
+        return (String::new(), false);
     };
     raw.truncate(n);
     let mut slice: &[u8] = &raw;
@@ -682,19 +688,29 @@ pub fn read_tail_latest_user_prompt(t_path: &Path) -> String {
         if let Some(nl) = slice.iter().position(|&b| b == b'\n') {
             slice = &slice[nl + 1..];
         } else {
-            return String::new();
+            return (String::new(), false);
         }
     }
     let sres = scan_res();
+    let mut delegated_fallback = String::new();
     for line in py_bytes_splitlines(slice).into_iter().rev() {
-        if !bytes_contains(line, b"\"USER_INPUT\"") {
+        let has_u = bytes_contains(line, b"\"USER_INPUT\"");
+        let has_s = !session_has_user_input
+            && delegated_fallback.is_empty()
+            && bytes_contains(line, b"\"SYSTEM_MESSAGE\"")
+            && bytes_contains(line, b"[Message]");
+        if !(has_u || has_s) {
             continue;
         }
         let line_str = String::from_utf8_lossy(line);
         let Ok(Value::Object(rec)) = parse_json_py(&line_str) else {
             continue;
         };
-        if matches!(rec.get("type"), Some(Value::String(t)) if t == "USER_INPUT") {
+        let rtype = match rec.get("type") {
+            Some(Value::String(t)) => t.as_str(),
+            _ => continue,
+        };
+        if rtype == "USER_INPUT" {
             let raw_txt = extract_text(rec.get("content"));
             let mut txt = sres.meta_re.replace_all(&raw_txt, "").into_owned();
             if let Some(caps) = sres.req_re.captures(&txt) {
@@ -706,10 +722,27 @@ pub fn read_tail_latest_user_prompt(t_path: &Path) -> String {
                 let cleaned = strip_system_container_tags(&red);
                 let trimmed = py_strip(&cleaned);
                 if !trimmed.is_empty() {
-                    return trimmed.to_string();
+                    return (trimmed.to_string(), false);
+                }
+            }
+        } else if rtype == "SYSTEM_MESSAGE"
+            && !session_has_user_input
+            && delegated_fallback.is_empty()
+        {
+            if let Ok(delegs) = extract_delegated_task_messages(
+                &extract_text(rec.get("content")),
+                own_subagent_cids,
+                self_cid,
+            ) {
+                if let Some((_, last_body)) = delegs.into_iter().last() {
+                    delegated_fallback = last_body;
                 }
             }
         }
     }
-    String::new()
+    if !delegated_fallback.is_empty() {
+        (delegated_fallback, true)
+    } else {
+        (String::new(), false)
+    }
 }

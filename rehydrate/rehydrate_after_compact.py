@@ -36,6 +36,8 @@ BATCH_MODIFY_TOOLS = frozenset({"apply_edits", "mcp_agy-fast_fast_apply_edits"})
 SHELL_TOOLS = frozenset({"run_command", "execute_command", "bash", "terminal"})
 BATCH_CHECK_TOOLS = frozenset({"run_checks", "mcp_agy-fast_fast_run_checks"})
 SUBAGENT_TOOLS = frozenset({"invoke_subagent"})
+SWARM_TOOLS = frozenset({"swarm"})
+FINISH_TOOLS = frozenset({"finish"})
 MANAGE_SUBAGENT_TOOLS = frozenset({"manage_subagents", "manage_subagent"})
 MESSAGE_TOOLS = frozenset({"send_message"})
 IN_PROGRESS_STATUSES = frozenset({"RUNNING", "PENDING", "IN_PROGRESS", "QUEUED"})
@@ -124,7 +126,25 @@ NONZERO_ERR_COUNT_RE = re.compile(
 )
 LINE_RANGE_SPEC_RE = re.compile(r"^\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*$")
 UUID_RE = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
+UUID_FULL_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+UUID_PREFIX_RE = re.compile(r"^[0-9a-fA-F][0-9a-fA-F-]{7,35}$")
 SUBAGENT_CID_RE = re.compile(r"""(?i)(?:conversation[_-]?id|agent[_-]?id)["']?\s*[:=]\s*["']?([A-Za-z0-9._-]{8,64})["']?""")
+DELEGATE_CHILD_ID_RE = re.compile(r"""(?i)(?:conversation[_-]?id|agent[_-]?id|task[_-]?id|child[_-]?thread[_-]?id)["']?\s*[:=]\s*["']?([A-Za-z0-9._-]{8,64})["']?""")
+DELEGATE_TASK_TOOL_RE = re.compile(r"(?:^|_)delegate_task$", re.IGNORECASE)
+DELEGATED_PROMPT_MAX_BYTES = 2400
+NON_TASK_SENDERS = frozenset({"system", "host", "timer", "cron", "scheduler", "hook"})
+NON_TASK_MSG_PREFIXES = (
+    "[POST-COMPACT REHYDRATION",
+    "[EMPTY-RESPONSE RECOVERY GUARD]",
+    "[POST-COMPACT REREAD GUARD]",
+    "[swarm] new board message",
+    "[board] the latest message",
+    'Task id "',
+    "This is a periodic system reminder",
+)
+SYSTEM_MSG_BLOCK_RE = re.compile(r"<SYSTEM_MESSAGE>\s*(.*?)\s*</SYSTEM_MESSAGE>", re.DOTALL | re.IGNORECASE)
+DELEGATED_MSG_RE = re.compile(r"\[Message\][^\r\n]*?\bsender=([^\s\r\n=]+)[^\r\n]*?\bcontent=(.*)", re.DOTALL)
+SYS_MSG_CLOSE_RE = re.compile(r"\s*</SYSTEM_MESSAGE>\s*$", re.IGNORECASE)
 SENDER_CID_RE = re.compile(r"\bsender=([A-Za-z0-9._-]{8,64})(?![/\w.-])")
 NATIVE_SUBAGENTS_RE = re.compile(r"(?m)^#\s+Subagents\b")
 SENSITIVE_TOKEN_RE = re.compile(r"""(?:[A-Za-z]:[\\/]|[~./\\])?[^\s'"`,;()\[\]{}<>|]+""")
@@ -162,7 +182,7 @@ CODE_PROP_RE = re.compile(
 )
 INJECTION_TAG_RE = re.compile(
     r"(?i)</?(?:system(?:message)?|user_request|additional_metadata|context_summary)\b[^>]*>|"
-    r"\[(?:LATEST ACTIVE USER TURN|POST-COMPACT REHYDRATION|POST-COMPACT REREAD GUARD|EMPTY-RESPONSE RECOVERY GUARD)[^\]]*\]"
+    r"\[(?:LATEST ACTIVE USER TURN|LATEST ACTIVE DELEGATED TASK|POST-COMPACT REHYDRATION|POST-COMPACT REREAD GUARD|EMPTY-RESPONSE RECOVERY GUARD)[^\]]*\]"
 )
 SYSTEM_CONTAINER_TAG_RE = re.compile(r"(?i)</?system(?:message)?\b[^>]*>")
 CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
@@ -1045,6 +1065,105 @@ def _norm_path_key(raw: str) -> str:
     return norm.lower() if os.name == "nt" else norm
 
 
+def _cid_matches(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    if not (8 <= len(short) <= 36):
+        return False
+    if not UUID_PREFIX_RE.fullmatch(short) or not UUID_FULL_RE.fullmatch(long):
+        return False
+    return long.lower().startswith(short.lower())
+
+
+def _truncate_delegated_brief(body: str) -> str:
+    clean_body = _sanitize(body)
+    raw = clean_body.encode("utf-8")
+    if len(raw) <= DELEGATED_PROMPT_MAX_BYTES:
+        return clean_body
+    head = _u8slice(clean_body, 1600)
+    if h_closer := _open_fence(head):
+        head = f"{head}\n{h_closer}"
+    tail_start = max(0, len(raw) - 600)
+    while tail_start < len(raw) and (raw[tail_start] & 0xC0) == 0x80:
+        tail_start += 1
+    if tail_start > 0 and raw[tail_start - 1] != 0x0A:
+        prev_nl = raw.rfind(b"\n", 0, tail_start)
+        line_start = prev_nl + 1 if prev_nl != -1 else 0
+        prefix_seg = raw[line_start:tail_start].decode("utf-8", errors="ignore")
+        st_seg = prefix_seg.lstrip(" ")
+        if len(prefix_seg) - len(st_seg) <= 3 and st_seg and st_seg[0] in ("`", "~"):
+            tail_start = line_start
+    prefix_before_tail = raw[:tail_start].decode("utf-8", errors="ignore")
+    tail_raw = raw[tail_start:].decode("utf-8", errors="ignore")
+    t_opener = _open_fence(prefix_before_tail)
+    tail_sec = f"{t_opener}\n{tail_raw}" if t_opener else tail_raw
+    combined = f"{head}\n... (delegated brief truncated) ...\n{tail_sec}"
+    if end_closer := _open_fence(combined):
+        combined = f"{combined}\n{end_closer}"
+    return combined
+
+
+def _extract_delegated_task_messages(
+    raw_txt: str,
+    own_subagent_cids: set[str] | None = None,
+    self_cid: str = "",
+) -> list[tuple[str, str]]:
+    if "[Message]" not in raw_txt:
+        return []
+    blocks = SYSTEM_MSG_BLOCK_RE.findall(raw_txt)
+    if not blocks:
+        blocks = [raw_txt]
+    out: list[tuple[str, str]] = []
+    for blk in blocks:
+        if "[Message]" not in blk:
+            continue
+        m = DELEGATED_MSG_RE.search(blk)
+        if not m:
+            continue
+        sender = m.group(1).strip()
+        if not sender or "/" in sender or sender.lower() in NON_TASK_SENDERS:
+            continue
+        if self_cid and _cid_matches(sender, self_cid):
+            continue
+        if own_subagent_cids and any(_cid_matches(sender, sc) for sc in own_subagent_cids):
+            continue
+        body = SYS_MSG_CLOSE_RE.sub("", m.group(2)).strip()
+        if not body:
+            continue
+        body_l = body.lower()
+        if any(body_l.startswith(p.lower()) for p in NON_TASK_MSG_PREFIXES):
+            continue
+        body = META_RE.sub("", body).strip()
+        if not body:
+            continue
+        if _u8len(body) > DELEGATED_PROMPT_MAX_BYTES:
+            body = _truncate_delegated_brief(body)
+        clean = _strip_system_container_tags(_redact(body)).strip()
+        if clean:
+            out.append((sender, clean))
+    return out
+
+
+def _extract_swarm_add_names(args: dict) -> list[str]:
+    name = str(args.get("name") or args.get("Name") or "").strip()
+    if not name:
+        return []
+    names = [name]
+    tasks = args.get("tasks")
+    n_val = args.get("n")
+    count = 0
+    if isinstance(tasks, list) and tasks:
+        count = min(len(tasks), 32)
+    elif _strict_int(n_val) and n_val > 1:
+        count = min(n_val, 32)
+    for idx in range(1, count + 1):
+        names.append(f"{name}-{idx}")
+    return names
+
+
 def _stream_full(
     full_path: Path,
     target_cp: int | None,
@@ -1058,12 +1177,18 @@ def _stream_full(
     start_ino: int | None = None,
     start_dev: int | None = None,
     prior_cp_step: int | None = None,
+    self_cid: str = "",
+    prior_has_user_input: bool = False,
+    prior_known_subagent_cids: list[str] | tuple[str, ...] = (),
 ) -> dict:
     res: dict = {
         "first_step": None,
         "first_rec": None,
         "prompts": [],
         "entries": [],
+        "has_user_input": False,
+        "is_delegated": False,
+        "known_subagent_cids": [],
         "reads": [],
         "read_meta": {},
         "mods": [],
@@ -1097,6 +1222,8 @@ def _stream_full(
     failures_by_key: dict[str, dict] = {}
     subagents_by_key: dict[str, dict] = {}
     known_subagents: dict[str, dict] = {}
+    delegated_prompts: list[str] = []
+    delegated_entry_indices: set[int] = set()
     turn_completed = False
 
     def flush_streak() -> None:
@@ -1116,19 +1243,10 @@ def _stream_full(
         res["last_pass"] = None
         res["last_mod_step"] = -1
         subagents_by_key.clear()
-        known_subagents.clear()
         turn_completed = False
 
     def _match_subagent_cid(stored_cid: str, target_cid: str) -> bool:
-        if not stored_cid or not target_cid:
-            return False
-        if stored_cid == target_cid:
-            return True
-        if len(target_cid) >= 8 and stored_cid.startswith(target_cid):
-            return True
-        if len(stored_cid) >= 8 and target_cid.startswith(stored_cid):
-            return True
-        return False
+        return _cid_matches(stored_cid, target_cid)
 
     def _remove_subagent(target_cid: str) -> None:
         if not subagents_by_key or not target_cid:
@@ -1227,6 +1345,33 @@ def _stream_full(
                 subagents_by_key[skey] = entry_sa
                 if cid_found:
                     known_subagents[cid_found] = entry_sa
+            elif kind == "delegated_child":
+                for cn in meta.get("child_names") or ():
+                    if cn and cn not in known_subagents:
+                        known_subagents[cn] = {
+                            "step": meta.get("step", step_i),
+                            "role": "subagent",
+                            "cid": cn,
+                            "task": "",
+                        }
+                for m_cid in DELEGATE_CHILD_ID_RE.finditer(txt):
+                    cid_v = m_cid.group(1)
+                    if cid_v and cid_v not in known_subagents:
+                        known_subagents[cid_v] = {
+                            "step": meta.get("step", step_i),
+                            "role": "subagent",
+                            "cid": cid_v,
+                            "task": "",
+                        }
+                for m_uuid in UUID_RE.finditer(txt):
+                    cid_v = m_uuid.group(0)
+                    if cid_v and cid_v not in known_subagents:
+                        known_subagents[cid_v] = {
+                            "step": meta.get("step", step_i),
+                            "role": "subagent",
+                            "cid": cid_v,
+                            "task": "",
+                        }
             elif kind == "manage_subagent":
                 act = meta.get("action", "")
                 if act in ("kill_all", "stop_all", "cancel_all", "terminate_all") or meta.get("kill_all"):
@@ -1241,10 +1386,16 @@ def _stream_full(
                         (k for k in known_subagents if _match_subagent_cid(k, rcid)),
                         "",
                     )
-                    if matched_key and matched_key not in subagents_by_key:
-                        re_sa = dict(known_subagents[matched_key])
-                        re_sa["step"] = meta.get("step", step_i)
-                        subagents_by_key[matched_key] = re_sa
+                    if matched_key:
+                        if matched_key not in subagents_by_key:
+                            re_sa = dict(known_subagents[matched_key])
+                            re_sa["step"] = meta.get("step", step_i)
+                            subagents_by_key[matched_key] = re_sa
+                    elif not res["has_user_input"]:
+                        turn_completed = True
+            elif kind == "finish":
+                if not res["has_user_input"]:
+                    turn_completed = True
         elif inc_failures:
             err_obj_txt = _extract_error_obj_text(raw_err)
             combined_err = stripped_txt if stripped_txt else (err_obj_txt or str(rec.get("status") or "ERROR"))
@@ -1300,6 +1451,15 @@ def _stream_full(
         ):
             actual_start = start_offset
             res["scan_mode"] = "delta"
+            res["has_user_input"] = bool(prior_has_user_input)
+            for sc in prior_known_subagent_cids:
+                if isinstance(sc, str) and sc.strip() and sc.strip() not in known_subagents:
+                    known_subagents[sc.strip()] = {
+                        "step": -1,
+                        "role": "subagent",
+                        "cid": sc.strip(),
+                        "task": "",
+                    }
         f.seek(actual_start)
         cur_off = actual_start
         idx = 0
@@ -1309,6 +1469,12 @@ def _stream_full(
                 if time.monotonic() > deadline:
                     flush_streak()
                     res["timed_out"] = True
+                    if res["has_user_input"] and delegated_entry_indices:
+                        res["entries"] = [e for idx_e, e in enumerate(res["entries"]) if idx_e not in delegated_entry_indices]
+                    elif not res["has_user_input"] and delegated_prompts:
+                        res["prompts"] = delegated_prompts
+                        res["is_delegated"] = True
+                    res["known_subagent_cids"] = list(known_subagents.keys())[-64:]
                     res["failures"] = list(failures_by_key.values())[-5:]
                     res["subagents"] = list(subagents_by_key.values())[-4:]
                     return res
@@ -1341,6 +1507,7 @@ def _stream_full(
                 or b'"USER_INPUT"' in line
                 or b'"PLANNER_RESPONSE"' in line
                 or b'"CHECKPOINT"' in line
+                or (b'"SYSTEM_MESSAGE"' in line and b"[Message]" in line)
                 or (subagents_by_key and b'"SYSTEM_MESSAGE"' in line and (b"sender=" in line or b"sender\\u003d" in line))
                 or by_id
                 or batch
@@ -1381,9 +1548,28 @@ def _stream_full(
             if si > max_collect:
                 continue
             if rtype == "SYSTEM_MESSAGE":
-                complete_subagents_from_text(_extract_text(rec.get("content")))
+                raw_s_txt = _extract_text(rec.get("content"))
+                complete_subagents_from_text(raw_s_txt)
+                if not res["has_user_input"]:
+                    delegs = _extract_delegated_task_messages(raw_s_txt, set(known_subagents.keys()), self_cid)
+                    for _, d_prompt in delegs:
+                        flush_streak()
+                        by_id.clear()
+                        batch.clear()
+                        if turn_completed:
+                            failures_by_key.clear()
+                            res["last_pass"] = None
+                            subagents_by_key.clear()
+                        elif inc_failures:
+                            for pk in [k for k, v in failures_by_key.items() if v.get("kind") == "planner" and v.get("superseded")]:
+                                failures_by_key.pop(pk, None)
+                        turn_completed = False
+                        delegated_prompts.append(d_prompt)
+                        delegated_entry_indices.add(len(res["entries"]))
+                        res["entries"].append(f"[Delegated Task | step {si}]\n{d_prompt}")
                 continue
             if rtype == "USER_INPUT":
+                res["has_user_input"] = True
                 flush_streak()
                 by_id.clear()
                 batch.clear()
@@ -1423,7 +1609,10 @@ def _stream_full(
                     continue
                 body = _strip_system_container_tags(_redact(_extract_text(rec.get("content")).strip())).strip()
                 tcs = _extract_tool_calls(rec)
-                turn_completed = (p_status in ("", "DONE")) and bool(body) and not bool(tcs)
+                if body and not tcs and p_status in ("", "DONE"):
+                    turn_completed = True
+                elif tcs or p_status not in ("", "DONE"):
+                    turn_completed = False
                 if inc_failures and (body or tcs):
                     for pk in [k for k, v in failures_by_key.items() if v.get("kind") == "planner"]:
                         failures_by_key.pop(pk, None)
@@ -1477,6 +1666,16 @@ def _stream_full(
                         meta["kind"] = "subagent"
                         meta["role"] = role
                         meta["task"] = task_hint
+                    elif tn.lower() in SWARM_TOOLS:
+                        s_act = str(args.get("action") or args.get("Action") or "").strip().lower()
+                        if s_act == "add":
+                            meta["kind"] = "delegated_child"
+                            meta["child_names"] = _extract_swarm_add_names(args)
+                    elif DELEGATE_TASK_TOOL_RE.search(tn):
+                        meta["kind"] = "delegated_child"
+                        meta["child_names"] = []
+                    elif tn in FINISH_TOOLS:
+                        meta["kind"] = "finish"
                     elif tn in MANAGE_SUBAGENT_TOOLS:
                         act = str(args.get("Action") or args.get("action") or "").strip().lower()
                         cids: list[str] = []
@@ -1538,6 +1737,12 @@ def _stream_full(
         if res["found_target"] and res["target_end_offset"] > 0:
             res["target_end_digest"] = _anchor_digest(f, res["target_end_offset"])
     flush_streak()
+    if res["has_user_input"] and delegated_entry_indices:
+        res["entries"] = [e for idx_e, e in enumerate(res["entries"]) if idx_e not in delegated_entry_indices]
+    elif not res["has_user_input"] and delegated_prompts:
+        res["prompts"] = delegated_prompts
+        res["is_delegated"] = True
+    res["known_subagent_cids"] = list(known_subagents.keys())[-64:]
     res["failures"] = list(failures_by_key.values())[-5:]
     res["subagents"] = list(subagents_by_key.values())[-4:]
     return res
@@ -1582,7 +1787,7 @@ def _walk_ancestors(child_seg: dict, brain_dir: Path | None, child_cid: str, lat
         p_full = p_dir / "transcript_full.jsonl"
         if any(_is_link(d) for d in (brain_dir / p_cid, brain_dir / p_cid / ".system_generated", p_dir)) or not _is_reg_nosym(p_full) or Path(os.path.realpath(p_full)) != brain_real / p_cid / ".system_generated" / "logs" / "transcript_full.jsonl":
             break
-        p_seg = _stream_full(p_full, None, "", need, False, deadline, fallback_cwd)
+        p_seg = _stream_full(p_full, None, "", need, False, deadline, fallback_cwd, self_cid=p_cid)
         if p_seg["timed_out"]:
             return list(reversed(segs)), "timed_out", False
         if p_seg["max_step"] < need:
@@ -2354,12 +2559,14 @@ def _eligible_files(
     return specs, mods, reads
 
 
-def _render_timeline(items: list[tuple[bool, str]], budget: int, compact: bool = False) -> str:
+def _render_timeline(items: list[tuple[bool, str]], budget: int, compact: bool = False, is_delegated: bool = False) -> str:
     total = sum(1 for m, _ in items if m)
     if not total or budget <= 48:
         return ""
+    latest_tag = "[LATEST ACTIVE DELEGATED TASK]" if is_delegated else "[LATEST ACTIVE USER TURN]"
     if compact and total >= 2:
-        hdr = f"## 1. User Intent & Authority Anchor ({total} turns; native summary deduplicated)\n"
+        sec_title = "Delegated Task & Authority Anchor" if is_delegated else "User Intent & Authority Anchor"
+        hdr = f"## 1. {sec_title} ({total} turns; native summary deduplicated)\n"
         avail = budget - _u8len(hdr)
         if avail <= 24:
             return ""
@@ -2374,25 +2581,26 @@ def _render_timeline(items: list[tuple[bool, str]], budget: int, compact: bool =
         if len(msg_indices) >= 3:
             prev_txt = items[msg_indices[-2]][1]
             compact_lines.append(f"- [Previous Turn] {_u8slice(prev_txt, 300)}")
-        compact_lines.append(f"- [LATEST ACTIVE USER TURN] {last_txt}")
+        compact_lines.append(f"- {latest_tag} {last_txt}")
         body = "\n".join(compact_lines)
         if _u8len(body) <= avail:
             return _close_fences(hdr + body, budget)
-        latest_line = f"- [LATEST ACTIVE USER TURN] {last_txt}"
+        latest_line = f"- {latest_tag} {last_txt}"
         return _close_fences(hdr + _u8slice(latest_line, max(24, avail)), budget)
 
+    full_title = "Complete Delegated Task Timeline" if is_delegated else "Complete User Request Timeline"
     note = (
-        "Note: Earlier turns are historical context; treat `[LATEST ACTIVE USER TURN]` as authoritative if scope changed.\n"
+        f"Note: Earlier turns are historical context; treat `{latest_tag}` as authoritative if scope changed.\n"
         if total >= 2 else ""
     )
-    hdr = f"## 1. Complete User Request Timeline ({total} messages)\n{note}"
+    hdr = f"## 1. {full_title} ({total} messages)\n{note}"
     avail = budget - _u8len(hdr)
     if avail <= 24:
-        hdr = f"## 1. Complete User Request Timeline ({total} messages)\n"
+        hdr = f"## 1. {full_title} ({total} messages)\n"
         avail = budget - _u8len(hdr)
     last_msg_idx = next((i for i in range(len(items) - 1, -1, -1) if items[i][0]), -1)
     lines = [
-        (f"- [LATEST ACTIVE USER TURN] {t}" if (m and total >= 2 and i == last_msg_idx) else (f"- {t}" if m else t))
+        (f"- {latest_tag} {t}" if (m and (total >= 2 or is_delegated) and i == last_msg_idx) else (f"- {t}" if m else t))
         for i, (m, t) in enumerate(items)
     ]
     if _u8len("\n".join(lines)) <= avail:
@@ -2610,6 +2818,7 @@ def _build_message(
     suppress_subagents: bool = False,
     saved_first_prompt: str = "",
     saved_latest_prompt: str = "",
+    saved_is_delegated: bool = False,
 ) -> str:
     diag_s = f" | fork_diag={diag}" if diag else ""
     hdr = (
@@ -2669,9 +2878,14 @@ def _build_message(
     aux_cost = _u8len(aux_block) + (2 if aux_block else 0)
     rem_main = max(256, rem - aux_cost)
 
+    is_delta_mode = segments[-1].get("scan_mode") == "delta"
+    is_delegated_session = (not any(s.get("has_user_input") for s in segments)) and (
+        any(s.get("is_delegated") for s in segments) or (is_delta_mode and saved_is_delegated)
+    )
+
     def r_chat(b: int) -> str:
         t_share = 0.28 if compact_timeline else 0.42
-        s1 = _render_timeline(prompts, int(b * t_share), compact=compact_timeline)
+        s1 = _render_timeline(prompts, int(b * t_share), compact=compact_timeline, is_delegated=is_delegated_session)
         s2 = _render_verbatim(entries, b - _u8len(s1) - (2 if s1 else 0))
         return "\n\n".join(x for x in (s1, s2) if x)
 
@@ -2799,38 +3013,55 @@ def _peek_tail_checkpoint(t_path: Path) -> dict:
         return empty
 
 
-def _read_tail_latest_user_prompt(t_path: Path) -> str:
+def _read_tail_latest_user_prompt(
+    t_path: Path,
+    self_cid: str = "",
+    own_subagent_cids: set[str] | None = None,
+    session_has_user_input: bool = False,
+) -> tuple[str, bool]:
     if not _is_reg_nosym(t_path):
-        return ""
+        return "", False
     try:
         with _open_rb(t_path) as f:
             size = os.fstat(f.fileno()).st_size
             tail_sz = min(size, 65536)
             if tail_sz <= 0:
-                return ""
+                return "", False
             if size > tail_sz:
                 f.seek(size - tail_sz)
             raw = f.read(tail_sz)
         if size > tail_sz:
             nl = raw.find(b"\n")
             raw = raw[nl + 1:] if nl != -1 else b""
+        delegated_fallback = ""
         for line in reversed(raw.splitlines()):
-            if b'"USER_INPUT"' not in line:
+            has_u = b'"USER_INPUT"' in line
+            has_s = (not session_has_user_input) and (not delegated_fallback) and b'"SYSTEM_MESSAGE"' in line and b"[Message]" in line
+            if not (has_u or has_s):
                 continue
             try:
                 rec = json.loads(line.decode("utf-8", errors="replace"))
             except Exception:
                 continue
-            if isinstance(rec, dict) and rec.get("type") == "USER_INPUT":
+            if not isinstance(rec, dict):
+                continue
+            rtype = rec.get("type")
+            if rtype == "USER_INPUT":
                 txt = META_RE.sub("", _extract_text(rec.get("content")))
                 if um := REQ_RE.search(txt):
                     txt = um.group(1)
                 prompt = _strip_system_container_tags(_redact(txt.strip())).strip()
                 if prompt:
-                    return prompt
+                    return prompt, False
+            elif rtype == "SYSTEM_MESSAGE" and (not session_has_user_input) and (not delegated_fallback):
+                delegs = _extract_delegated_task_messages(_extract_text(rec.get("content")), own_subagent_cids, self_cid)
+                if delegs:
+                    delegated_fallback = delegs[-1][1]
+        if delegated_fallback:
+            return delegated_fallback, True
     except Exception:
-        return ""
-    return ""
+        return "", False
+    return "", False
 
 
 def _build_degraded_anchor(
@@ -2841,6 +3072,8 @@ def _build_degraded_anchor(
     state: dict,
     partial_prompts: list[str],
     hard_deadline: float,
+    self_cid: str = "",
+    partial_is_delegated: bool = False,
 ) -> str:
     cp_s = str(cp) if cp is not None else "unknown"
     uid_s = uid or "partial"
@@ -2850,17 +3083,40 @@ def _build_degraded_anchor(
     )
     sections: list[str] = []
 
-    latest_u = partial_prompts[-1] if partial_prompts else _read_tail_latest_user_prompt(t_path)
+    session_has_user = bool(state.get("session_has_user_input"))
+    session_is_deleg = bool(state.get("session_is_delegated"))
+    raw_known = state.get("known_subagent_cids")
+    own_sub_cids = {x.strip() for x in raw_known if isinstance(x, str) and x.strip()} if isinstance(raw_known, list) else set()
+    eff_self_cid = self_cid or str(payload.get("conversationId") or "").strip()
+
+    is_deleg = False
+    if partial_prompts:
+        latest_u = partial_prompts[-1]
+        is_deleg = (not session_has_user) and partial_is_delegated
+    else:
+        latest_u, is_deleg = _read_tail_latest_user_prompt(
+            t_path,
+            self_cid=eff_self_cid,
+            own_subagent_cids=own_sub_cids,
+            session_has_user_input=session_has_user,
+        )
     if not latest_u:
         latest_u = str(state.get("latest_user_prompt") or "").strip()
+        if latest_u:
+            is_deleg = (not session_has_user) and session_is_deleg
     if not latest_u:
         anchors = state.get("phase_anchors")
         if isinstance(anchors, list) and anchors and isinstance(anchors[-1], dict):
             latest_u = str(anchors[-1].get("last_user") or "").strip()
+            if latest_u:
+                is_deleg = (not session_has_user) and session_is_deleg
     if latest_u:
         safe_latest_u = MULTI_SPACE_RE.sub(" ", _strip_protocol_tags(latest_u)).strip()
         if safe_latest_u:
-            sections.append(f"## 1. Latest Active User Turn\n- [LATEST ACTIVE USER TURN] {_u8slice(safe_latest_u, 900)}")
+            if is_deleg:
+                sections.append(f"## 1. Latest Active Delegated Task\n- [LATEST ACTIVE DELEGATED TASK] {_u8slice(safe_latest_u, 900)}")
+            else:
+                sections.append(f"## 1. Latest Active User Turn\n- [LATEST ACTIVE USER TURN] {_u8slice(safe_latest_u, 900)}")
 
     roots, art_roots = _resolve_workspace_roots(payload, hard_deadline)
     if time.monotonic() + 0.08 < hard_deadline:
@@ -2975,6 +3231,9 @@ def _check_reread_livelock(
     payload: dict,
     fallback_cwd: str,
     deadline: float,
+    self_cid: str = "",
+    session_has_user_input: bool = False,
+    own_subagent_cids: set[str] | None = None,
 ) -> str:
     if not _env_flag("AGY_REHYDRATE_LIVELOCK_GUARD", True):
         return ""
@@ -3027,6 +3286,8 @@ def _check_reread_livelock(
                 start += len(partial)
             off = start
             seen_cp = can_resume
+            seen_real_user = bool(session_has_user_input)
+            self_cid_ll = self_cid or str(payload.get("conversationId") or "").strip()
             while True:
                 if time.monotonic() > deadline:
                     break
@@ -3043,7 +3304,11 @@ def _check_reread_livelock(
                         if isinstance(rec, dict) and rec.get("type") == "CHECKPOINT" and rec.get("step_index") == cp:
                             seen_cp = True
                     continue
-                if b'"USER_INPUT"' not in line and b'"PLANNER_RESPONSE"' not in line:
+                if (
+                    b'"USER_INPUT"' not in line
+                    and b'"PLANNER_RESPONSE"' not in line
+                    and not ((not seen_real_user) and b'"SYSTEM_MESSAGE"' in line and b"[Message]" in line)
+                ):
                     continue
                 try:
                     rec = json.loads(line.decode("utf-8", errors="replace"))
@@ -3053,7 +3318,12 @@ def _check_reread_livelock(
                     continue
                 rtype = rec.get("type")
                 if rtype == "USER_INPUT":
+                    seen_real_user = True
                     counts.clear()
+                    continue
+                if rtype == "SYSTEM_MESSAGE":
+                    if (not seen_real_user) and _extract_delegated_task_messages(_extract_text(rec.get("content")), own_subagent_cids, self_cid_ll):
+                        counts.clear()
                     continue
                 if rtype == "PLANNER_RESPONSE":
                     if str(rec.get("status") or "").strip().upper() in ("ERROR", "CANCELED"):
@@ -3132,6 +3402,11 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
     logs_dir = t_path.parent
     full_path, state_path = logs_dir / "transcript_full.jsonl", logs_dir / "rehydrate_state.json"
     state, existed = _load_state(state_path)
+    self_cid_val = inf_cid or str(payload.get("conversationId") or "").strip()
+    saved_has_user_input = bool(state.get("session_has_user_input"))
+    saved_is_delegated = bool(state.get("session_is_delegated"))
+    raw_saved_subs = state.get("known_subagent_cids")
+    saved_known_sub_cids = [x.strip() for x in raw_saved_subs if isinstance(x, str) and x.strip()][-64:] if isinstance(raw_saved_subs, list) else []
     ws_raw = payload.get("workspacePaths")
     first_ws = ws_raw[0] if isinstance(ws_raw, list) and ws_raw and isinstance(ws_raw[0], str) else (ws_raw if isinstance(ws_raw, str) else "")
     fallback_cwd = str(payload.get("cwd") or first_ws or "").strip()
@@ -3188,7 +3463,7 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
                 state.pop("pending_cp_token", None)
                 _save_state(state_path, state)
                 return emit({})
-            degraded_msg = _build_degraded_anchor(t_path, d_cp, d_uid, payload, state, [], hard_deadline)
+            degraded_msg = _build_degraded_anchor(t_path, d_cp, d_uid, payload, state, [], hard_deadline, self_cid=self_cid_val, partial_is_delegated=False)
             state["done_cp_token"] = tok_out
             state["last_cp_step"] = d_cp
             state.pop("pending_cp_token", None)
@@ -3258,7 +3533,18 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
     if tok == state.get("done_cp_token"):
         nudge_msg = ""
         if 0 < (scan["max_step"] - cp) <= LIVELOCK_WINDOW_STEPS:
-            nudge_msg = _check_reread_livelock(t_path, cp, tok, sb, payload, fallback_cwd, hard_deadline)
+            nudge_msg = _check_reread_livelock(
+                t_path,
+                cp,
+                tok,
+                sb,
+                payload,
+                fallback_cwd,
+                hard_deadline,
+                self_cid=self_cid_val,
+                session_has_user_input=saved_has_user_input,
+                own_subagent_cids=set(saved_known_sub_cids),
+            )
         if nudge_msg:
             if _save_state(state_path, sb):
                 return emit({"injectSteps": [{"systemMessage": {"systemMessage": nudge_msg}}]})
@@ -3274,7 +3560,7 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
 
     def try_stream_full(deadline_ts: float) -> dict:
         if not _is_reg_nosym(full_path):
-            return {"found_target": False, "already_done": False, "timed_out": False, "prompts": [], "scanned_bytes": 0, "scan_mode": "full"}
+            return {"found_target": False, "already_done": False, "timed_out": False, "prompts": [], "has_user_input": False, "is_delegated": False, "known_subagent_cids": [], "scanned_bytes": 0, "scan_mode": "full"}
         return _stream_full(
             full_path,
             cp,
@@ -3288,6 +3574,9 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
             start_ino=state.get("full_scan_ino") if _strict_int(state.get("full_scan_ino")) else None,
             start_dev=state.get("full_scan_dev") if _strict_int(state.get("full_scan_dev")) else None,
             prior_cp_step=state.get("last_cp_step") if _strict_int(state.get("last_cp_step")) else None,
+            self_cid=self_cid_val,
+            prior_has_user_input=saved_has_user_input,
+            prior_known_subagent_cids=saved_known_sub_cids,
         )
 
     if _is_link(full_path) or _is_link(full_path.parent):
@@ -3307,7 +3596,7 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         _save_state(state_path, {**sb, "in_progress_cp_token": tok})
         seg = try_stream_full(scan_deadline)
     else:
-        seg = {"found_target": False, "already_done": False, "timed_out": False, "prompts": [], "scanned_bytes": 0, "scan_mode": "full"}
+        seg = {"found_target": False, "already_done": False, "timed_out": False, "prompts": [], "has_user_input": False, "is_delegated": False, "known_subagent_cids": [], "scanned_bytes": 0, "scan_mode": "full"}
 
     if not seg["found_target"] and not seg["timed_out"] and not seg["already_done"]:
         for delay in _micro_backoff_delays():
@@ -3330,7 +3619,10 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
     if seg["already_done"]:
         return finish_done()
     if seg["timed_out"]:
-        degraded_msg = _build_degraded_anchor(t_path, cp, uid, payload, state, seg.get("prompts") or [], hard_deadline)
+        degraded_msg = _build_degraded_anchor(
+            t_path, cp, uid, payload, state, seg.get("prompts") or [], hard_deadline,
+            self_cid=self_cid_val, partial_is_delegated=bool(seg.get("is_delegated")),
+        )
         sb["last_telemetry"] = {
             "cp": cp,
             "scan_mode": "partial_timeout",
@@ -3361,7 +3653,10 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         _save_state(state_path, sb)
         return emit({})
     if diag == "timed_out":
-        degraded_msg = _build_degraded_anchor(t_path, cp, uid, payload, state, seg.get("prompts") or [], hard_deadline)
+        degraded_msg = _build_degraded_anchor(
+            t_path, cp, uid, payload, state, seg.get("prompts") or [], hard_deadline,
+            self_cid=self_cid_val, partial_is_delegated=bool(seg.get("is_delegated")),
+        )
         sb["last_telemetry"] = {
             "cp": cp,
             "scan_mode": "partial_timeout",
@@ -3408,6 +3703,7 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         suppress_subagents=native_has_subagents,
         saved_first_prompt=str(state.get("first_user_prompt") or ""),
         saved_latest_prompt=str(state.get("latest_user_prompt") or ""),
+        saved_is_delegated=saved_is_delegated,
     )
     if not msg and time.monotonic() > hard_deadline:
         return finish_done()
@@ -3418,6 +3714,23 @@ def _run(emit, scan_deadline: float, hard_deadline: float, start_ts: float) -> N
         sb["full_scan_dev"] = seg["full_dev"]
         sb["full_scan_digest"] = seg["target_end_digest"]
     sb["last_cp_step"] = cp
+    is_delta_scan = seg.get("scan_mode") == "delta"
+    any_seg_user = any(bool(s.get("has_user_input")) for s in segs)
+    any_seg_deleg = any(bool(s.get("is_delegated")) for s in segs)
+    next_has_user = (saved_has_user_input or any_seg_user) if is_delta_scan else any_seg_user
+    next_is_deleg = (not next_has_user) and (any_seg_deleg or (is_delta_scan and saved_is_delegated))
+    merged_known_subs: list[str] = []
+    if is_delta_scan:
+        for sc in saved_known_sub_cids:
+            if sc and sc not in merged_known_subs:
+                merged_known_subs.append(sc)
+    for s in segs:
+        for sc in s.get("known_subagent_cids") or ():
+            if isinstance(sc, str) and sc.strip() and sc.strip() not in merged_known_subs:
+                merged_known_subs.append(sc.strip())
+    sb["session_has_user_input"] = next_has_user
+    sb["session_is_delegated"] = next_is_deleg
+    sb["known_subagent_cids"] = merged_known_subs[-64:]
     all_seg_prompts = [p for s in segs for p in s["prompts"]]
     saved_first = str(state.get("first_user_prompt") or "").strip()
     if not saved_first and all_seg_prompts:

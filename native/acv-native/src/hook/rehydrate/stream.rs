@@ -1,6 +1,6 @@
 use fancy_regex::Regex as FancyRegex;
 use regex::Regex;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -22,7 +22,7 @@ use crate::hook::Abort;
 use crate::py::int::env_flag;
 use crate::py::json::{parse_json_py, py_is_no_error, py_str, py_truthy, strict_int};
 use crate::py::strs::{
-    py_bytes_is_blank, py_lstrip, py_prefix_chars, py_splitlines, py_strip, u8slice,
+    py_bytes_is_blank, py_lstrip, py_prefix_chars, py_splitlines, py_strip, u8len, u8slice,
 };
 
 pub const READ_TOOLS: &[&str] = &[
@@ -44,8 +44,21 @@ pub const BATCH_MODIFY_TOOLS: &[&str] = &["apply_edits", "mcp_agy-fast_fast_appl
 pub const SHELL_TOOLS: &[&str] = &["run_command", "execute_command", "bash", "terminal"];
 pub const BATCH_CHECK_TOOLS: &[&str] = &["run_checks", "mcp_agy-fast_fast_run_checks"];
 pub const SUBAGENT_TOOLS: &[&str] = &["invoke_subagent"];
+pub const SWARM_TOOLS: &[&str] = &["swarm"];
+pub const FINISH_TOOLS: &[&str] = &["finish"];
 pub const MANAGE_SUBAGENT_TOOLS: &[&str] = &["manage_subagents", "manage_subagent"];
 pub const MESSAGE_TOOLS: &[&str] = &["send_message"];
+pub const DELEGATED_PROMPT_MAX_BYTES: usize = 2400;
+pub const NON_TASK_SENDERS: &[&str] = &["system", "host", "timer", "cron", "scheduler", "hook"];
+pub const NON_TASK_MSG_PREFIXES: &[&str] = &[
+    "[POST-COMPACT REHYDRATION",
+    "[EMPTY-RESPONSE RECOVERY GUARD]",
+    "[POST-COMPACT REREAD GUARD]",
+    "[swarm] new board message",
+    "[board] the latest message",
+    "Task id \"",
+    "This is a periodic system reminder",
+];
 pub const IN_PROGRESS_STATUSES: &[&str] = &["RUNNING", "PENDING", "IN_PROGRESS", "QUEUED"];
 pub const BG_TASK_PREFIX: &str = "Tool is running as a background task";
 pub const PATH_KEYS: &[&str] = &[
@@ -83,7 +96,14 @@ struct StreamRegexes {
     nonzero_err_count_re: Regex,
     line_range_spec_re: Regex,
     uuid_re: Regex,
+    uuid_full_re: Regex,
+    uuid_prefix_re: Regex,
     subagent_cid_re: Regex,
+    delegate_child_id_re: Regex,
+    delegate_task_tool_re: Regex,
+    system_msg_block_re: Regex,
+    delegated_msg_re: Regex,
+    sys_msg_close_re: Regex,
     sender_cid_re: FancyRegex,
     batch_fail_re: Regex,
     ws_collapse_re: Regex,
@@ -147,10 +167,27 @@ fn stream_res() -> &'static StreamRegexes {
             r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",
         )
         .unwrap(),
+        uuid_full_re: Regex::new(
+            r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        )
+        .unwrap(),
+        uuid_prefix_re: Regex::new(r"^[0-9a-fA-F][0-9a-fA-F-]{7,35}$").unwrap(),
         subagent_cid_re: Regex::new(
             r#"(?i)(?:conversation[_-]?id|agent[_-]?id)["']?\s*[:=]\s*["']?([A-Za-z0-9._-]{8,64})["']?"#,
         )
         .unwrap(),
+        delegate_child_id_re: Regex::new(
+            r#"(?i)(?:conversation[_-]?id|agent[_-]?id|task[_-]?id|child[_-]?thread[_-]?id)["']?\s*[:=]\s*["']?([A-Za-z0-9._-]{8,64})["']?"#,
+        )
+        .unwrap(),
+        delegate_task_tool_re: Regex::new(r"(?i)(?:^|_)delegate_task$").unwrap(),
+        system_msg_block_re: Regex::new(r"(?is)<SYSTEM_MESSAGE>\s*(.*?)\s*</SYSTEM_MESSAGE>")
+            .unwrap(),
+        delegated_msg_re: Regex::new(
+            r"(?s)\[Message\][^\r\n]*?\bsender=([^\s\r\n=]+)[^\r\n]*?\bcontent=(.*)",
+        )
+        .unwrap(),
+        sys_msg_close_re: Regex::new(r"(?i)\s*</SYSTEM_MESSAGE>\s*$").unwrap(),
         sender_cid_re: FancyRegex::new(r"\bsender=([A-Za-z0-9._-]{8,64})(?![/\w.-])").unwrap(),
         batch_fail_re: Regex::new(r"(?m)^(?:- \[FAIL\b|\[FAIL\b|Checks:\s*\d+/\d+\s+failed)")
             .unwrap(),
@@ -1012,6 +1049,9 @@ pub struct Segment {
     pub first_rec: Option<Map<String, Value>>,
     pub prompts: Vec<String>,
     pub entries: Vec<String>,
+    pub has_user_input: bool,
+    pub is_delegated: bool,
+    pub known_subagent_cids: Vec<String>,
     pub reads: Vec<String>,
     pub read_meta: Vec<(String, ReadMetaEntry)>,
     pub mods: Vec<String>,
@@ -1045,6 +1085,9 @@ impl Segment {
             first_rec: None,
             prompts: Vec::new(),
             entries: Vec::new(),
+            has_user_input: false,
+            is_delegated: false,
+            known_subagent_cids: Vec::new(),
             reads: Vec::new(),
             read_meta: Vec::new(),
             mods: Vec::new(),
@@ -1079,6 +1122,9 @@ pub struct DeltaResumeOpts<'a> {
     pub start_ino: Option<u64>,
     pub start_dev: Option<u64>,
     pub prior_cp_step: Option<i64>,
+    pub self_cid: &'a str,
+    pub prior_has_user_input: bool,
+    pub prior_known_subagent_cids: &'a [String],
 }
 
 #[derive(Debug, Clone)]
@@ -1097,6 +1143,7 @@ struct ToolCallMeta {
     action: String,
     kill_all: bool,
     cids: Vec<String>,
+    child_names: Vec<String>,
     recipient: String,
 }
 
@@ -1117,6 +1164,7 @@ impl ToolCallMeta {
             action: String::new(),
             kill_all: false,
             cids: Vec::new(),
+            child_names: Vec::new(),
             recipient: String::new(),
         }
     }
@@ -1136,20 +1184,171 @@ fn remove_ordered<T>(list: &mut Vec<(String, T)>, key: &str) {
     }
 }
 
-fn match_subagent_cid(stored_cid: &str, target_cid: &str) -> bool {
+pub fn match_subagent_cid(stored_cid: &str, target_cid: &str) -> bool {
     if stored_cid.is_empty() || target_cid.is_empty() {
         return false;
     }
     if stored_cid == target_cid {
         return true;
     }
-    if target_cid.chars().count() >= 8 && stored_cid.starts_with(target_cid) {
-        return true;
+    let (short, long) = if stored_cid.len() <= target_cid.len() {
+        (stored_cid, target_cid)
+    } else {
+        (target_cid, stored_cid)
+    };
+    if !(8..=36).contains(&short.len()) {
+        return false;
     }
-    if stored_cid.chars().count() >= 8 && target_cid.starts_with(stored_cid) {
-        return true;
+    let sres = stream_res();
+    if !sres.uuid_prefix_re.is_match(short) || !sres.uuid_full_re.is_match(long) {
+        return false;
     }
-    false
+    long.to_ascii_lowercase()
+        .starts_with(&short.to_ascii_lowercase())
+}
+
+pub fn truncate_delegated_brief(body: &str) -> String {
+    let raw = body.as_bytes();
+    if raw.len() <= DELEGATED_PROMPT_MAX_BYTES {
+        return body.to_string();
+    }
+    let mut head = u8slice(body, 1600).to_string();
+    let h_closer = open_fence(&head);
+    if !h_closer.is_empty() {
+        head = format!("{}\n{}", head, h_closer);
+    }
+    let mut tail_start = raw.len().saturating_sub(600);
+    while tail_start < raw.len() && (raw[tail_start] & 0xC0) == 0x80 {
+        tail_start += 1;
+    }
+    if tail_start > 0 && raw[tail_start - 1] != b'\n' {
+        let line_start = raw[..tail_start]
+            .iter()
+            .rposition(|&b| b == b'\n')
+            .map(|p| p + 1)
+            .unwrap_or(0);
+        let prefix_seg = &body[line_start..tail_start];
+        let st_seg = prefix_seg.trim_start_matches(' ');
+        if prefix_seg.len() - st_seg.len() <= 3
+            && (st_seg.starts_with('`') || st_seg.starts_with('~'))
+        {
+            tail_start = line_start;
+        }
+    }
+    let prefix_before_tail = &body[..tail_start];
+    let tail_raw = &body[tail_start..];
+    let t_opener = open_fence(prefix_before_tail);
+    let tail_sec = if !t_opener.is_empty() {
+        format!("{}\n{}", t_opener, tail_raw)
+    } else {
+        tail_raw.to_string()
+    };
+    let mut combined = format!(
+        "{}\n... (delegated brief truncated) ...\n{}",
+        head, tail_sec
+    );
+    let end_closer = open_fence(&combined);
+    if !end_closer.is_empty() {
+        combined = format!("{}\n{}", combined, end_closer);
+    }
+    combined
+}
+
+pub fn extract_delegated_task_messages(
+    raw_txt: &str,
+    own_subagent_cids: &HashSet<String>,
+    self_cid: &str,
+) -> Result<Vec<(String, String)>, Abort> {
+    if !raw_txt.contains("[Message]") {
+        return Ok(Vec::new());
+    }
+    let sres = stream_res();
+    let mut blocks: Vec<&str> = sres
+        .system_msg_block_re
+        .captures_iter(raw_txt)
+        .filter_map(|c| c.get(1).map(|m| m.as_str()))
+        .collect();
+    if blocks.is_empty() {
+        blocks.push(raw_txt);
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    for blk in blocks {
+        if !blk.contains("[Message]") {
+            continue;
+        }
+        let Some(caps) = sres.delegated_msg_re.captures(blk) else {
+            continue;
+        };
+        let sender = py_strip(caps.get(1).map(|m| m.as_str()).unwrap_or(""));
+        if sender.is_empty()
+            || sender.contains('/')
+            || NON_TASK_SENDERS.contains(&sender.to_lowercase().as_str())
+        {
+            continue;
+        }
+        if !self_cid.is_empty() && match_subagent_cid(sender, self_cid) {
+            continue;
+        }
+        if own_subagent_cids
+            .iter()
+            .any(|sc| match_subagent_cid(sender, sc))
+        {
+            continue;
+        }
+        let raw_body = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+        let stripped_close = sres.sys_msg_close_re.replace(raw_body, "");
+        let body_t = py_strip(&stripped_close);
+        if body_t.is_empty() {
+            continue;
+        }
+        let body_l = body_t.to_lowercase();
+        if NON_TASK_MSG_PREFIXES
+            .iter()
+            .any(|p| body_l.starts_with(&p.to_lowercase()))
+        {
+            continue;
+        }
+        let no_meta = sres.meta_re.replace_all(body_t, "");
+        let mut body = py_strip(&no_meta).to_string();
+        if body.is_empty() {
+            continue;
+        }
+        if u8len(&body) > DELEGATED_PROMPT_MAX_BYTES {
+            body = truncate_delegated_brief(&body);
+        }
+        let red = redact(&body)?;
+        let cleaned = strip_system_container_tags(&red);
+        let final_body = py_strip(&cleaned).to_string();
+        if !final_body.is_empty() {
+            out.push((sender.to_string(), final_body));
+        }
+    }
+    Ok(out)
+}
+
+fn extract_swarm_add_names(args: &Map<String, Value>) -> Vec<String> {
+    let raw_name = first_truthy(args, &["name", "Name"])
+        .map(py_str)
+        .unwrap_or_default();
+    let name = py_strip(&raw_name);
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let mut names = vec![name.to_string()];
+    let mut count: usize = 0;
+    if let Some(Value::Array(tasks)) = args.get("tasks") {
+        if !tasks.is_empty() {
+            count = tasks.len().min(32);
+        }
+    } else if let Some(n_val) = strict_int(args.get("n")) {
+        if n_val > 1 {
+            count = (n_val as usize).min(32);
+        }
+    }
+    for i in 1..=count {
+        names.push(format!("{}-{}", name, i));
+    }
+    names
 }
 
 fn remove_subagent(subagents: &mut Vec<(String, SubagentItem)>, target_cid: &str) {
@@ -1350,6 +1549,52 @@ fn handle_tool_result(
                     upsert_ordered(known_subagents, cid_found, entry_sa);
                 }
             }
+            "delegated_child" => {
+                let sres = stream_res();
+                for cn in &meta.child_names {
+                    if !cn.is_empty() && !known_subagents.iter().any(|(k, _)| k == cn) {
+                        known_subagents.push((
+                            cn.clone(),
+                            SubagentItem {
+                                step: meta.step,
+                                role: "subagent".to_string(),
+                                cid: cn.clone(),
+                                task: String::new(),
+                            },
+                        ));
+                    }
+                }
+                for caps in sres.delegate_child_id_re.captures_iter(&txt) {
+                    if let Some(m) = caps.get(1) {
+                        let cid_v = m.as_str();
+                        if !cid_v.is_empty() && !known_subagents.iter().any(|(k, _)| k == cid_v) {
+                            known_subagents.push((
+                                cid_v.to_string(),
+                                SubagentItem {
+                                    step: meta.step,
+                                    role: "subagent".to_string(),
+                                    cid: cid_v.to_string(),
+                                    task: String::new(),
+                                },
+                            ));
+                        }
+                    }
+                }
+                for m in sres.uuid_re.find_iter(&txt) {
+                    let cid_v = m.as_str();
+                    if !cid_v.is_empty() && !known_subagents.iter().any(|(k, _)| k == cid_v) {
+                        known_subagents.push((
+                            cid_v.to_string(),
+                            SubagentItem {
+                                step: meta.step,
+                                role: "subagent".to_string(),
+                                cid: cid_v.to_string(),
+                                task: String::new(),
+                            },
+                        ));
+                    }
+                }
+            }
             "manage_subagent" => {
                 let act = meta.action.as_str();
                 if matches!(act, "kill_all" | "stop_all" | "cancel_all" | "terminate_all")
@@ -1376,7 +1621,14 @@ fn handle_tool_result(
                             re_sa.step = meta.step;
                             upsert_ordered(subagents_by_key, mk, re_sa);
                         }
+                    } else if !res.has_user_input {
+                        *turn_completed = true;
                     }
+                }
+            }
+            "finish" => {
+                if !res.has_user_input {
+                    *turn_completed = true;
                 }
             }
             _ => {}
@@ -1537,6 +1789,8 @@ pub fn stream_full(
     let mut failures_by_key: Vec<(String, FailureItem)> = Vec::new();
     let mut subagents_by_key: Vec<(String, SubagentItem)> = Vec::new();
     let mut known_subagents: Vec<(String, SubagentItem)> = Vec::new();
+    let mut delegated_prompts: Vec<String> = Vec::new();
+    let mut delegated_entry_indices: HashSet<usize> = HashSet::new();
     let mut turn_completed = false;
 
     let cp_check_re = target_cp.map(|cp| Regex::new(&format!(r"checkpoint={}\b", cp)).unwrap());
@@ -1560,6 +1814,21 @@ pub fn stream_full(
     {
         actual_start = delta.start_offset;
         res.scan_mode = "delta";
+        res.has_user_input = delta.prior_has_user_input;
+        for sc in delta.prior_known_subagent_cids {
+            let trimmed = py_strip(sc);
+            if !trimmed.is_empty() && !known_subagents.iter().any(|(k, _)| k == trimmed) {
+                known_subagents.push((
+                    trimmed.to_string(),
+                    SubagentItem {
+                        step: -1,
+                        role: "subagent".to_string(),
+                        cid: trimmed.to_string(),
+                        task: String::new(),
+                    },
+                ));
+            }
+        }
     }
     f.seek(SeekFrom::Start(actual_start)).map_err(|_| Abort)?;
 
@@ -1574,6 +1843,29 @@ pub fn stream_full(
             if Instant::now() > deadline {
                 flush_streak(&mut streak, &mut res.entries);
                 res.timed_out = true;
+                if res.has_user_input && !delegated_entry_indices.is_empty() {
+                    let old_entries = std::mem::take(&mut res.entries);
+                    res.entries = old_entries
+                        .into_iter()
+                        .enumerate()
+                        .filter_map(|(i, e)| {
+                            if delegated_entry_indices.contains(&i) {
+                                None
+                            } else {
+                                Some(e)
+                            }
+                        })
+                        .collect();
+                } else if !res.has_user_input && !delegated_prompts.is_empty() {
+                    res.prompts = delegated_prompts;
+                    res.is_delegated = true;
+                }
+                let k_skip = known_subagents.len().saturating_sub(64);
+                res.known_subagent_cids = known_subagents
+                    .into_iter()
+                    .skip(k_skip)
+                    .map(|(k, _)| k)
+                    .collect();
                 let f_skip = failures_by_key.len().saturating_sub(5);
                 res.failures = failures_by_key.into_iter().skip(f_skip).map(|(_, v)| v).collect();
                 let s_skip = subagents_by_key.len().saturating_sub(4);
@@ -1586,6 +1878,29 @@ pub fn stream_full(
             BoundedLineRead::TimedOut { .. } => {
                 flush_streak(&mut streak, &mut res.entries);
                 res.timed_out = true;
+                if res.has_user_input && !delegated_entry_indices.is_empty() {
+                    let old_entries = std::mem::take(&mut res.entries);
+                    res.entries = old_entries
+                        .into_iter()
+                        .enumerate()
+                        .filter_map(|(i, e)| {
+                            if delegated_entry_indices.contains(&i) {
+                                None
+                            } else {
+                                Some(e)
+                            }
+                        })
+                        .collect();
+                } else if !res.has_user_input && !delegated_prompts.is_empty() {
+                    res.prompts = delegated_prompts;
+                    res.is_delegated = true;
+                }
+                let k_skip = known_subagents.len().saturating_sub(64);
+                res.known_subagent_cids = known_subagents
+                    .into_iter()
+                    .skip(k_skip)
+                    .map(|(k, _)| k)
+                    .collect();
                 let f_skip = failures_by_key.len().saturating_sub(5);
                 res.failures = failures_by_key.into_iter().skip(f_skip).map(|(_, v)| v).collect();
                 let s_skip = subagents_by_key.len().saturating_sub(4);
@@ -1642,6 +1957,8 @@ pub fn stream_full(
             || bytes_contains(&line, b"\"USER_INPUT\"")
             || bytes_contains(&line, b"\"PLANNER_RESPONSE\"")
             || bytes_contains(&line, b"\"CHECKPOINT\"")
+            || (bytes_contains(&line, b"\"SYSTEM_MESSAGE\"")
+                && bytes_contains(&line, b"[Message]"))
             || (!subagents_by_key.is_empty()
                 && bytes_contains(&line, b"\"SYSTEM_MESSAGE\"")
                 && (bytes_contains(&line, b"sender=") || bytes_contains(&line, b"sender\\u003d")))
@@ -1695,7 +2012,6 @@ pub fn stream_full(
                 res.last_pass = None;
                 res.last_mod_step = -1;
                 subagents_by_key.clear();
-                known_subagents.clear();
                 turn_completed = false;
                 res.had_prior_cp = true;
                 by_id.clear();
@@ -1709,11 +2025,35 @@ pub fn stream_full(
         }
 
         if rtype == Some("SYSTEM_MESSAGE") {
-            complete_subagents_from_text(&mut subagents_by_key, &extract_text(rec.get("content")));
+            let raw_s_txt = extract_text(rec.get("content"));
+            complete_subagents_from_text(&mut subagents_by_key, &raw_s_txt);
+            if !res.has_user_input {
+                let own_set: HashSet<String> =
+                    known_subagents.iter().map(|(k, _)| k.clone()).collect();
+                let delegs = extract_delegated_task_messages(&raw_s_txt, &own_set, delta.self_cid)?;
+                for (_, d_prompt) in delegs {
+                    flush_streak(&mut streak, &mut res.entries);
+                    by_id.clear();
+                    batch.clear();
+                    if turn_completed {
+                        failures_by_key.clear();
+                        res.last_pass = None;
+                        subagents_by_key.clear();
+                    } else if inc_failures {
+                        failures_by_key.retain(|(_, v)| !(v.kind == "planner" && v.superseded));
+                    }
+                    turn_completed = false;
+                    delegated_prompts.push(d_prompt.clone());
+                    delegated_entry_indices.insert(res.entries.len());
+                    res.entries
+                        .push(format!("[Delegated Task | step {}]\n{}", si, d_prompt));
+                }
+            }
             continue;
         }
 
         if rtype == Some("USER_INPUT") {
+            res.has_user_input = true;
             flush_streak(&mut streak, &mut res.entries);
             by_id.clear();
             batch.clear();
@@ -1805,8 +2145,11 @@ pub fn stream_full(
             let body_cleaned = strip_system_container_tags(&body_red);
             let mut body = py_strip(&body_cleaned).to_string();
             let tcs = extract_tool_calls(&rec);
-            turn_completed =
-                (p_status.is_empty() || p_status == "DONE") && !body.is_empty() && tcs.is_empty();
+            if !body.is_empty() && tcs.is_empty() && (p_status.is_empty() || p_status == "DONE") {
+                turn_completed = true;
+            } else if !tcs.is_empty() || (!p_status.is_empty() && p_status != "DONE") {
+                turn_completed = false;
+            }
             if inc_failures && (!body.is_empty() || !tcs.is_empty()) {
                 failures_by_key.retain(|(_, v)| v.kind != "planner");
             }
@@ -1927,6 +2270,18 @@ pub fn stream_full(
                     meta.kind = "subagent";
                     meta.role = role;
                     meta.task = task_hint;
+                } else if SWARM_TOOLS.contains(&tn.to_lowercase().as_str()) {
+                    let s_act_raw = first_truthy(&args, &["action", "Action"])
+                        .map(py_str)
+                        .unwrap_or_default();
+                    if py_strip(&s_act_raw).to_lowercase() == "add" {
+                        meta.kind = "delegated_child";
+                        meta.child_names = extract_swarm_add_names(&args);
+                    }
+                } else if sres.delegate_task_tool_re.is_match(&tn) {
+                    meta.kind = "delegated_child";
+                } else if FINISH_TOOLS.contains(&tn.as_str()) {
+                    meta.kind = "finish";
                 } else if MANAGE_SUBAGENT_TOOLS.contains(&tn.as_str()) {
                     let act_raw = first_truthy(&args, &["Action", "action"])
                         .map(py_str)
@@ -2102,6 +2457,29 @@ pub fn stream_full(
         res.target_end_digest = anchor_digest(&mut f_back, res.target_end_offset);
     }
     flush_streak(&mut streak, &mut res.entries);
+    if res.has_user_input && !delegated_entry_indices.is_empty() {
+        let old_entries = std::mem::take(&mut res.entries);
+        res.entries = old_entries
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, e)| {
+                if delegated_entry_indices.contains(&i) {
+                    None
+                } else {
+                    Some(e)
+                }
+            })
+            .collect();
+    } else if !res.has_user_input && !delegated_prompts.is_empty() {
+        res.prompts = delegated_prompts;
+        res.is_delegated = true;
+    }
+    let k_skip = known_subagents.len().saturating_sub(64);
+    res.known_subagent_cids = known_subagents
+        .into_iter()
+        .skip(k_skip)
+        .map(|(k, _)| k)
+        .collect();
     let f_skip = failures_by_key.len().saturating_sub(5);
     res.failures = failures_by_key.into_iter().skip(f_skip).map(|(_, v)| v).collect();
     let s_skip = subagents_by_key.len().saturating_sub(4);
