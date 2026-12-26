@@ -875,7 +875,10 @@ test('3. 真实无头浏览器 RTL (ar, dir="rtl") 验收：经典热力图对�
           const cx = sr.left + sr.width * frac;
           const cy = sr.top + sr.height * 0.5;
           stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: cx, clientY: cy }));
-          await waitMs(60);
+          // Pointer updates are frame-coalesced. Sample the new tooltip after layout and paint.
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const deadline = performance.now() + 1500;
+          while (!sampleTooltip().visible && performance.now() < deadline) await waitMs(20);
           out.push(sampleTooltip());
         }
         return out;

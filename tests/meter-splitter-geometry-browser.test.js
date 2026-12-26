@@ -1,6 +1,8 @@
 'use strict';
 
-const { frameTestFlags } = require('../scripts/test-browser-page');
+const { checkUiTiming } = require('./ui-timing');
+
+const { frameTestFlags, waitForBrowserPage } = require('../scripts/test-browser-page');
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -329,21 +331,6 @@ function createTriPaneFixtureHtml({ singleHostChild = false } = {}) {
 </html>`;
 }
 
-async function waitForJson(url, timeoutMs = 10000) {
-  const deadline = Date.now() + timeoutMs;
-  let lastErr = null;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return await res.json();
-    } catch (e) {
-      lastErr = e;
-    }
-    await new Promise((r) => setTimeout(r, 120));
-  }
-  throw lastErr || new Error(`Timed out waiting for ${url}`);
-}
-
 async function launchBrowserSession(opts = {}) {
   const browserPath = findBrowserExecutable();
   assert.ok(browserPath, '本机必须存在 Chrome 或 Edge 用于真实 DOM 几何验收');
@@ -379,7 +366,7 @@ async function launchBrowserSession(opts = {}) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const httpPort = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-splitter-geom-'));
-  const debugPort = 29000 + Math.floor(Math.random() * 10000);
+  const fixtureUrl = `http://127.0.0.1:${httpPort}/c/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
 
   const vpWidth = Number(opts.width) > 320 ? Math.round(Number(opts.width)) : 1440;
   const vpHeight = Number(opts.height) > 320 ? Math.round(Number(opts.height)) : 900;
@@ -392,12 +379,13 @@ async function launchBrowserSession(opts = {}) {
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-extensions',
-      `--remote-debugging-port=${debugPort}`,
+      '--no-proxy-server',
+      '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
       `--window-size=${vpWidth},${vpHeight}`,
-      `http://127.0.0.1:${httpPort}/c/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`
+      fixtureUrl
     ],
-    { stdio: 'ignore', windowsHide: true }
+    { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
   );
 
   const cleanup = async () => {
@@ -417,10 +405,9 @@ async function launchBrowserSession(opts = {}) {
   };
 
   try {
-    const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 10000);
-    const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-    assert.ok(pageTarget, '必须发现 Headless 页面 CDP 目标');
-    const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+    const deadline = Date.now() + 15000;
+    const wsUrl = await waitForBrowserPage(proc, userDataDir, fixtureUrl, deadline);
+    const cdp = new CdpClient(wsUrl);
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -429,15 +416,18 @@ async function launchBrowserSession(opts = {}) {
       deviceScaleFactor: 1,
       mobile: false
     });
-    const navDeadline = Date.now() + 5000;
-    while (Date.now() < navDeadline) {
-      const ready = await cdp
-        .evaluate(`Boolean(location.protocol === 'http:' && document.readyState !== 'loading')`)
-        .catch(() => false);
-      if (ready) break;
+    // CDP can report the target before the navigation commits. Never boot on about:blank.
+    const readyExpr = `location.origin === ${JSON.stringify(new URL(fixtureUrl).origin)}
+      && document.readyState === 'complete' && document.body != null
+      && typeof window.localStorage?.setItem === 'function'`;
+    while (!(await cdp.evaluate(readyExpr).catch(() => false))) {
+      if (Date.now() >= deadline) {
+        const href = await cdp.evaluate('location.href').catch(() => 'unknown');
+        cdp.close();
+        throw new Error(`Splitter fixture not ready at ${fixtureUrl} (current URL ${href})`);
+      }
       await new Promise((r) => setTimeout(r, 80));
     }
-    await new Promise((r) => setTimeout(r, 120));
     const bootRes = await cdp.evaluate(`(async () => {
       window.__agBootErrors = [];
       window.addEventListener('error', (e) => window.__agBootErrors.push(String(e?.error?.stack || e?.message || e)));
@@ -3650,7 +3640,7 @@ test('回归 10（真实 Chromium）：侧栏展开 0ms 急通道 + 纯 GPU 合�
       reopenMetrics.tSync < 60,
       `展开首帧同步阻塞耗时必须 < 60ms，实测=${reopenMetrics.tSync}ms: ${JSON.stringify(reopenMetrics)}`
     );
-    assert.ok(
+    checkUiTiming(
       reopenMetrics.tMicro < 120,
       `展开后双帧 rAF 落位总耗时必须 < 120ms，实测=${reopenMetrics.tMicro}ms: ${JSON.stringify(reopenMetrics)}`
     );

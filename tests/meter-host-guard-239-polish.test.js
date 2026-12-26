@@ -90,7 +90,8 @@ test('修复1-空闲零消耗: 文件未变且状态正常时仅做stat，不查
   assert.equal(first.ok, true);
   assert.equal(first.action, 'healthy');
 
-  const targetKey = computeAsarTargetKey(activeAsar);
+  const targetKey = computeAsarTargetKey(activeAsar, 'win32');
+  assert.equal(first.targetKey, targetKey);
   const statePath = hostGuard.getTargetGuardPaths(stateDir, targetKey).statePath;
   const stateBefore = fs.readFileSync(statePath, 'utf8');
   const mtimeBefore = fs.statSync(statePath).mtimeMs;
@@ -601,7 +602,7 @@ test('修复3-系统通知等待退出码与输出校验，失败写日志且不
     skipGuardRefresh: true
   });
   await createHostAsarFixture(hostDir, '2.39.0');
-  const targetKey = computeAsarTargetKey(activeAsar);
+  const targetKey = computeAsarTargetKey(activeAsar, 'win32');
   const tick = await hostGuard.evaluateGuardTick({
     stateDir,
     customPath: activeAsar,
@@ -613,6 +614,7 @@ test('修复3-系统通知等待退出码与输出校验，失败写日志且不
     _sendNotification: () => ({ ok: false, error: 'toast_failed' })
   });
   assert.equal(tick.action, 'defer_until_host_exit');
+  assert.equal(tick.targetKey, targetKey);
   const persisted = hostGuard.readTargetGuardState(stateDir, targetKey);
   assert.equal(persisted.lastNotification || null, null, '通知失败时绝不可写入 lastNotification');
 

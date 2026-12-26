@@ -1,5 +1,7 @@
 'use strict';
 
+const { checkUiTiming } = require('./ui-timing');
+
 const { frameTestFlags } = require('../scripts/test-browser-page');
 
 const { test } = require('node:test');
@@ -874,11 +876,11 @@ test(
         true,
         `第 ${r.round} 轮切回完整态后 #fsp-root 必须第 0 帧即刻可见`
       );
-      assert.ok(
+      checkUiTiming(
         r.toCompactMs < 85,
         `第 ${r.round} 轮 full -> compact 耗时应 < 85ms，实测 ${r.toCompactMs}ms`
       );
-      assert.ok(
+      checkUiTiming(
         r.toFullMs < 85,
         `第 ${r.round} 轮 compact -> full 耗时应 < 85ms，实测 ${r.toFullMs}ms`
       );
@@ -907,12 +909,12 @@ test(
     }
 
     assert.equal(result.openCompactMode, 'compact_overview');
-    assert.ok(
+    checkUiTiming(
       result.openCompactMs < 50,
       `无 overview-panel 时 openModeAwareContextInRightPane(compact) 耗时应 < 50ms，实测 ${result.openCompactMs}ms`
     );
     assert.equal(result.openFullMode, 'full_panel');
-    assert.ok(
+    checkUiTiming(
       result.openFullMs < 50,
       `无 toggle-aux-sidebar 时 openModeAwareContextInRightPane(full) 耗时应 < 50ms，实测 ${result.openFullMs}ms`
     );

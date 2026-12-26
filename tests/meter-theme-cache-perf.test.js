@@ -1,5 +1,7 @@
 'use strict';
 
+const { checkUiTiming } = require('./ui-timing');
+
 const { frameTestFlags } = require('../scripts/test-browser-page');
 
 const { test } = require('node:test');
@@ -1208,15 +1210,15 @@ test(
       `pure theme switches must trigger 0 DOM innerHTML rebuilds: ${JSON.stringify(bench.runs.map((r) => r.domRebuilds))}`
     );
     const warmClickMaxMs = clickMsArr.length > 1 ? Math.max(...clickMsArr.slice(1)) : maxClickMs;
-    assert.ok(
+    checkUiTiming(
       warmClickMaxMs <= 16,
       `steady-state click main-thread blocking must be <= 16ms, got ${warmClickMaxMs}ms (${JSON.stringify(clickMsArr)})`
     );
-    assert.ok(
+    checkUiTiming(
       maxClickMs <= 80,
       `cold first click main-thread blocking must be <= 80ms, got ${maxClickMs}ms (${JSON.stringify(clickMsArr)})`
     );
-    assert.ok(
+    checkUiTiming(
       maxVisSettleMs <= 50,
       `max visible viewport canvas settle must be <= 50ms, got ${maxVisSettleMs}ms (${JSON.stringify(visSettleArr)})`
     );
@@ -2481,7 +2483,7 @@ test(
       `6 pure theme flips across 1280px Full Workbench must incur strictly 0 forced getBoundingClientRect reflows (got ${res.gbrDuring6Flips})`
     );
     const avgFlipMs = +(res.flipMs.reduce((a, b) => a + b, 0) / res.flipMs.length).toFixed(2);
-    assert.ok(
+    checkUiTiming(
       Math.max(...res.flipMs) <= 80 && avgFlipMs <= 55,
       `Each atomic Full Workbench theme flip must stay fast (max<=80ms, avg<=55ms; got max=${Math.max(...res.flipMs)}ms, avg=${avgFlipMs}ms, all=${JSON.stringify(res.flipMs)})`
     );

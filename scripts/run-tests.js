@@ -568,6 +568,7 @@ process.once('SIGTERM', () => {
 });
 
 const SERIAL_PERF_TESTS = new Set([
+  'tests/meter-session-batch-async-pipeline.test.js',
   'tests/meter-theme-switch-perf.test.js',
   'tests/meter-theme-switch-browser.test.js',
   'tests/meter-theme-sync.test.js',

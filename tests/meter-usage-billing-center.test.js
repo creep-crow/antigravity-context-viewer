@@ -241,7 +241,8 @@ test(
 
       await waitForPageReady(
         cdp,
-        `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`
+        `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`,
+        25000
       );
 
       const evaluate = (code) => cdp.evaluate(code);

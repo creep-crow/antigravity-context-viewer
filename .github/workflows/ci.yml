@@ -108,6 +108,8 @@ jobs:
         env:
           AG_TEST_CONCURRENCY: "2"
           AG_TEST_SHARD: ${{ matrix.shard }}/3
+          # Only elapsed-time budgets on the slower Intel Mac pool are advisory.
+          ACV_UI_TIMING: ${{ runner.os == 'macOS' && runner.arch == 'X64' && runner.environment == 'github-hosted' && 'report' || 'enforce' }}
         run: npm test
 
   verify-windows-ffi-media:

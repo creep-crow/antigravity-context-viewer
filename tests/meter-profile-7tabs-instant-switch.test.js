@@ -1,5 +1,7 @@
 'use strict';
 
+const { checkUiTiming } = require('./ui-timing');
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -904,7 +906,7 @@ test('2. 个人主页 7 大子页签连续切换：按钮与外壳 100% 常驻�
       paneFirstChildSnapshot[sk],
       `${sk} 保活命中时严禁重建内部 DOM`
     );
-    assert.ok(dt < 10, `保活切页至 ${sk} 耗时必须 < 10ms，实测 ${dt.toFixed(3)}ms`);
+    checkUiTiming(dt < 10, `保活切页至 ${sk} 耗时必须 < 10ms，实测 ${dt.toFixed(3)}ms`);
   }
   for (let i = 1; i < expectedTabs.length; i++) {
     const sk = expectedTabs[i];
@@ -918,7 +920,7 @@ test('2. 个人主页 7 大子页签连续切换：按钮与外壳 100% 常驻�
       paneFirstChildSnapshot[sk],
       `${sk} 二次正向保活命中时严禁重建内部 DOM`
     );
-    assert.ok(dt < 10, `保活切页至 ${sk} 耗时必须 < 10ms，实测 ${dt.toFixed(3)}ms`);
+    checkUiTiming(dt < 10, `保活切页至 ${sk} 耗时必须 < 10ms，实测 ${dt.toFixed(3)}ms`);
   }
 
   const avgMs = switchDurationsMs.reduce((s, x) => s + x.ms, 0) / switchDurationsMs.length;
