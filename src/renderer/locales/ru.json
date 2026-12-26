@@ -8182,5 +8182,15 @@
   "accountsPage.noteTagPrimary": "Основной",
   "accountsPage.noteTagBackup": "Резерв",
   "accountsPage.noteTagTemp": "Временный",
-  "accountsPage.noteTagWork": "Рабочий"
+  "accountsPage.noteTagWork": "Рабочий",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} файлов)",
+  "sessionBatch.confirmPreviewLoading": "Расчёт влияния...",
+  "sessionBatch.confirmPreviewError": "Не удалось проверить предпросмотр изменений. Проверьте доступ к локальному хранилищу и повторите попытку.",
+  "sessionBatch.confirmRetryPreview": "Повторить предпросмотр",
+  "sessionBatch.confirmActionFailed": "Сбой операции",
+  "sessionBatch.exportFailed": "Сбой экспорта",
+  "sessionBatch.undoFailed": "Сбой отмены",
+  "sessionBatch.historyLoading": "Загрузка истории резервных копий...",
+  "sessionBatch.historyLoadError": "Не удалось загрузить историю резервных копий",
+  "sessionBatch.historyRetryBtn": "Повторить"
 }

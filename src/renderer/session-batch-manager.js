@@ -81,6 +81,7 @@
       confirmTargetLabel: '目标项目路径或 Workspace URI',
       confirmTargetPlaceholder: '例如 D:/Projects/NewRepo 或 file:///D:/Projects/NewRepo',
       confirmImpactSessions: '受影响会话',
+      confirmImpactSessionsValue: '{sessions}（{files} 个文件）',
       confirmImpactSize: '预计数据总大小',
       confirmImpactBackup: '自动原子备份路径承诺',
       confirmSafetyPromise: '执行前自动生成完整快照并逐文件校验 SHA-256 哈希，任何异常立即自动回滚，执行后可随时一键无损撤销。',
@@ -89,13 +90,22 @@
       confirmSubmitDelete: '确认移入备份并删除',
       confirmBusy: '正在校验与备份...',
       confirmTargetRequired: '请输入有效的目标项目路径或 Workspace URI',
+      confirmPreviewLoading: '正在计算影响范围...',
+      confirmPreviewError: '无法验证批量影响预览，请检查本地存储访问权限后重试。',
+      confirmRetryPreview: '重试预览',
+      confirmActionFailed: '操作失败',
+      exportFailed: '导出失败',
       undoBannerTitle: '已自动备份 · 一键撤销',
       undoBtnQuick: '一键撤销 ({sec}s)',
       undoBtnNormal: '一键撤销',
       undoBusy: '正在还原并核验 SHA-256...',
       undoDoneMsg: '已无损撤销并恢复 {count} 个会话（SHA-256 校验通过）',
+      undoFailed: '撤销失败',
       historyBtn: '历史备份 ({count})',
       historyTitle: '历史自动备份与撤销记录',
+      historyLoading: '正在加载备份记录...',
+      historyLoadError: '无法加载备份历史记录',
+      historyRetryBtn: '重试',
       historyEmpty: '暂无批量操作备份记录',
       historyRestoreBtn: '撤销恢复',
       historyUndoneTag: '已撤销',
@@ -145,6 +155,7 @@
       confirmTargetLabel: '目標專案路徑或 Workspace URI',
       confirmTargetPlaceholder: '例如 D:/Projects/NewRepo 或 file:///D:/Projects/NewRepo',
       confirmImpactSessions: '受影響工作階段',
+      confirmImpactSessionsValue: '{sessions}（{files} 個檔案）',
       confirmImpactSize: '預估資料總大小',
       confirmImpactBackup: '自動原子備份路徑承諾',
       confirmSafetyPromise: '執行前自動建立完整快照並逐檔校驗 SHA-256 雜湊，任何異常立即自動回滾，執行後可隨時一鍵無損復原。',
@@ -153,13 +164,22 @@
       confirmSubmitDelete: '確認移入備份並刪除',
       confirmBusy: '正在校驗與備份...',
       confirmTargetRequired: '請輸入有效的目標專案路徑或 Workspace URI',
+      confirmPreviewLoading: '正在計算影響範圍...',
+      confirmPreviewError: '無法驗證批次影響預覽，請檢查本機儲存存取權限後重試。',
+      confirmRetryPreview: '重試預覽',
+      confirmActionFailed: '操作失敗',
+      exportFailed: '匯出失敗',
       undoBannerTitle: '已自動備份 · 一鍵復原',
       undoBtnQuick: '一鍵復原 ({sec}s)',
       undoBtnNormal: '一鍵復原',
       undoBusy: '正在還原並核驗 SHA-256...',
       undoDoneMsg: '已無損復原 {count} 個工作階段（SHA-256 校驗通過）',
+      undoFailed: '復原失敗',
       historyBtn: '歷史備份 ({count})',
       historyTitle: '歷史自動備份與復原紀錄',
+      historyLoading: '正在載入備份紀錄...',
+      historyLoadError: '無法載入備份歷史紀錄',
+      historyRetryBtn: '重試',
       historyEmpty: '暫無批次操作備份紀錄',
       historyRestoreBtn: '復原',
       historyUndoneTag: '已復原',
@@ -209,6 +229,7 @@
       confirmTargetLabel: 'Target project path or Workspace URI',
       confirmTargetPlaceholder: 'e.g. D:/Projects/NewRepo or file:///D:/Projects/NewRepo',
       confirmImpactSessions: 'Affected sessions',
+      confirmImpactSessionsValue: '{sessions} ({files} files)',
       confirmImpactSize: 'Total data size',
       confirmImpactBackup: 'Automatic backup path',
       confirmSafetyPromise: 'A full atomic snapshot with per-file SHA-256 verification is created prior to changes, with instant rollback on error and 1-click lossless undo.',
@@ -217,13 +238,22 @@
       confirmSubmitDelete: 'Backup & Delete',
       confirmBusy: 'Verifying & backing up...',
       confirmTargetRequired: 'Please enter a valid target project path or Workspace URI',
+      confirmPreviewLoading: 'Calculating impact...',
+      confirmPreviewError: 'Could not verify batch impact preview. Check local storage access and try again.',
+      confirmRetryPreview: 'Retry preview',
+      confirmActionFailed: 'Action failed',
+      exportFailed: 'Export failed',
       undoBannerTitle: 'Auto-backed up · 1-Click Undo',
       undoBtnQuick: 'Undo ({sec}s)',
       undoBtnNormal: 'Undo',
       undoBusy: 'Restoring & verifying SHA-256...',
       undoDoneMsg: 'Restored {count} conversations (100% SHA-256 verified)',
+      undoFailed: 'Undo failed',
       historyBtn: 'Backups ({count})',
       historyTitle: 'Automatic Backup & Undo History',
+      historyLoading: 'Loading backup history...',
+      historyLoadError: 'Could not load backup history',
+      historyRetryBtn: 'Retry',
       historyEmpty: 'No batch backup transactions yet',
       historyRestoreBtn: 'Undo',
       historyUndoneTag: 'Undone',
@@ -257,6 +287,7 @@
     shieldCheck: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
     undo: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>',
     history: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>',
+    alertCircle: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12.5"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
     close: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
   });
 
@@ -1140,6 +1171,10 @@
         background: rgba(128, 128, 128, 0.07);
         font-size: 12px;
       }
+      @keyframes agSbmPulse {
+        0%, 100% { opacity: 0.42; }
+        50% { opacity: 0.85; }
+      }
       .ag-sbm-impact-row {
         display: flex;
         flex-wrap: wrap;
@@ -1147,12 +1182,21 @@
         justify-content: space-between;
         gap: 4px 10px;
         min-width: 0;
+        min-height: 20px;
+        line-height: 20px;
       }
       .ag-sbm-impact-val {
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        line-height: 20px;
+        min-height: 20px;
         word-break: break-all;
         text-align: right;
+      }
+      .ag-sbm-impact-val.is-loading {
+        color: var(--muted-foreground, #a1a1aa);
+        animation: agSbmPulse 1.2s ease-in-out 3;
       }
       .ag-sbm-promise-note {
         margin: 8px 0 12px;
@@ -1169,17 +1213,59 @@
         gap: 5px;
         margin-bottom: 10px;
       }
+      .ag-sbm-field-group[hidden] {
+        display: none !important;
+      }
       .ag-sbm-field-label {
         font-size: 12px;
         font-weight: 500;
       }
       .ag-sbm-err-msg {
-        margin: 4px 0 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 6px 0 10px;
+        padding: 9px 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(248, 113, 113, 0.42);
+        background: rgba(153, 27, 27, 0.24);
+        color: var(--foreground, #f4f4f5);
         font-size: 11.5px;
-        color: #ef4444;
+        line-height: 1.45;
+        min-width: 0;
+      }
+      .ag-sbm-modal-backdrop[data-theme="light"] .ag-sbm-err-msg {
+        border-color: rgba(220, 38, 38, 0.34);
+        background: rgba(239, 68, 68, 0.08);
+        color: #991b1b;
       }
       .ag-sbm-err-msg[hidden] {
         display: none !important;
+      }
+      .ag-sbm-err-body {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .ag-sbm-err-icon {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        margin-top: 1px;
+        color: #f87171;
+      }
+      .ag-sbm-modal-backdrop[data-theme="light"] .ag-sbm-err-icon {
+        color: #dc2626;
+      }
+      .ag-sbm-err-text {
+        min-width: 0;
+        word-break: break-word;
+      }
+      .ag-sbm-err-retry {
+        flex-shrink: 0;
       }
       .ag-sbm-modal-foot {
         display: flex;
@@ -1323,6 +1409,32 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      .ag-sbm-history-item.is-loading {
+        color: var(--muted-foreground, #a1a1aa);
+        animation: agSbmPulse 1.2s ease-in-out 3;
+      }
+      .ag-sbm-history-item.is-error {
+        border: 1px solid rgba(248, 113, 113, 0.36);
+        background: rgba(153, 27, 27, 0.2);
+      }
+      .ag-sbm-undo-banner[data-theme="light"] .ag-sbm-history-item.is-error {
+        border-color: rgba(220, 38, 38, 0.3);
+        background: rgba(239, 68, 68, 0.08);
+        color: #991b1b;
+      }
+      .ag-sbm-history-err-body {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .ag-sbm-history-err-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
 
       @media (prefers-reduced-motion: reduce) {
         .ag-sbm-toggle-btn,
@@ -1348,7 +1460,9 @@
           transform: none !important;
         }
         .ag-sbm-ctrl-keycap,
-        .ag-sbm-ctrl-hint[data-open="true"] .ag-sbm-ctrl-keycap {
+        .ag-sbm-ctrl-hint[data-open="true"] .ag-sbm-ctrl-keycap,
+        .ag-sbm-impact-val.is-loading,
+        .ag-sbm-history-item.is-loading {
           animation: none !important;
           transform: none !important;
         }
@@ -1563,6 +1677,8 @@
     let latestUndoTx = null;
     let historyTransactions = [];
     let historyOpen = false;
+    let historyState = 'idle';
+    let historyError = '';
     let undoCountdownTimer = null;
     let observer = null;
     let filterRenderedHandler = null;
@@ -1611,10 +1727,17 @@
     let modalCardEl = null;
     let modalTitleEl = null;
     let modalTargetGroupEl = null;
+    let modalTargetLabelEl = null;
     let modalTargetInputEl = null;
+    let modalImpactGridEl = null;
+    let modalImpactSessionsLabelEl = null;
+    let modalImpactSizeLabelEl = null;
+    let modalImpactBackupLabelEl = null;
     let modalImpactSessionsEl = null;
     let modalImpactSizeEl = null;
     let modalImpactBackupEl = null;
+    let modalPromiseNoteEl = null;
+    let modalCancelBtnEl = null;
     let modalErrEl = null;
     let modalSubmitBtnEl = null;
 
@@ -2366,9 +2489,9 @@
 
       modalTargetGroupEl = doc.createElement('div');
       modalTargetGroupEl.className = 'ag-sbm-field-group';
-      const targetLbl = doc.createElement('label');
-      targetLbl.className = 'ag-sbm-field-label';
-      targetLbl.textContent = copy.confirmTargetLabel;
+      modalTargetLabelEl = doc.createElement('label');
+      modalTargetLabelEl.className = 'ag-sbm-field-label';
+      modalTargetLabelEl.textContent = copy.confirmTargetLabel;
       modalTargetInputEl = doc.createElement('input');
       modalTargetInputEl.type = 'text';
       modalTargetInputEl.className = 'ag-sbm-input';
@@ -2392,15 +2515,16 @@
         }
       });
       modalTargetInputEl.addEventListener('change', () => {
-        if (activeConfirmSpec && activeConfirmSpec.action === 'migrate') {
+        if (activeConfirmSpec && activeConfirmSpec.action === 'migrate' && !confirmSubmitting) {
+          setConfirmPreviewLoading(activeConfirmSpec);
           void refreshConfirmPreview(modalTargetInputEl.value);
         }
       });
-      modalTargetGroupEl.appendChild(targetLbl);
+      modalTargetGroupEl.appendChild(modalTargetLabelEl);
       modalTargetGroupEl.appendChild(modalTargetInputEl);
 
-      const impactGrid = doc.createElement('div');
-      impactGrid.className = 'ag-sbm-impact-grid';
+      modalImpactGridEl = doc.createElement('div');
+      modalImpactGridEl.className = 'ag-sbm-impact-grid';
 
       const makeImpactRow = (labelText, testId) => {
         const row = doc.createElement('div');
@@ -2412,33 +2536,40 @@
         v.setAttribute('data-testid', testId);
         row.appendChild(k);
         row.appendChild(v);
-        impactGrid.appendChild(row);
-        return v;
+        modalImpactGridEl.appendChild(row);
+        return { labelEl: k, valueEl: v };
       };
 
-      modalImpactSessionsEl = makeImpactRow(copy.confirmImpactSessions, 'ag-batch-impact-sessions');
-      modalImpactSizeEl = makeImpactRow(copy.confirmImpactSize, 'ag-batch-impact-size');
-      modalImpactBackupEl = makeImpactRow(copy.confirmImpactBackup, 'ag-batch-impact-backup');
+      const sessionsImpactRow = makeImpactRow(copy.confirmImpactSessions, 'ag-batch-impact-sessions');
+      modalImpactSessionsLabelEl = sessionsImpactRow.labelEl;
+      modalImpactSessionsEl = sessionsImpactRow.valueEl;
+      const sizeImpactRow = makeImpactRow(copy.confirmImpactSize, 'ag-batch-impact-size');
+      modalImpactSizeLabelEl = sizeImpactRow.labelEl;
+      modalImpactSizeEl = sizeImpactRow.valueEl;
+      const backupImpactRow = makeImpactRow(copy.confirmImpactBackup, 'ag-batch-impact-backup');
+      modalImpactBackupLabelEl = backupImpactRow.labelEl;
+      modalImpactBackupEl = backupImpactRow.valueEl;
 
-      const promiseNote = doc.createElement('p');
-      promiseNote.className = 'ag-sbm-promise-note';
-      promiseNote.setAttribute('data-testid', 'ag-batch-safety-promise');
-      promiseNote.textContent = copy.confirmSafetyPromise;
+      modalPromiseNoteEl = doc.createElement('p');
+      modalPromiseNoteEl.className = 'ag-sbm-promise-note';
+      modalPromiseNoteEl.setAttribute('data-testid', 'ag-batch-safety-promise');
+      modalPromiseNoteEl.textContent = copy.confirmSafetyPromise;
 
       modalErrEl = doc.createElement('div');
       modalErrEl.className = 'ag-sbm-err-msg';
       modalErrEl.setAttribute('data-testid', 'ag-batch-confirm-error');
+      modalErrEl.setAttribute('role', 'alert');
       modalErrEl.hidden = true;
 
       const foot = doc.createElement('div');
       foot.className = 'ag-sbm-modal-foot';
 
-      const cancelBtn = doc.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'ag-sbm-mini-btn';
-      cancelBtn.setAttribute('data-testid', 'ag-batch-confirm-cancel');
-      cancelBtn.textContent = copy.confirmCancel;
-      cancelBtn.addEventListener('click', () => {
+      modalCancelBtnEl = doc.createElement('button');
+      modalCancelBtnEl.type = 'button';
+      modalCancelBtnEl.className = 'ag-sbm-mini-btn';
+      modalCancelBtnEl.setAttribute('data-testid', 'ag-batch-confirm-cancel');
+      modalCancelBtnEl.textContent = copy.confirmCancel;
+      modalCancelBtnEl.addEventListener('click', () => {
         if (!confirmSubmitting) closeConfirmDialog({ restoreFocus: true });
       });
 
@@ -2448,13 +2579,13 @@
       modalSubmitBtnEl.setAttribute('data-testid', 'ag-batch-confirm-submit');
       modalSubmitBtnEl.addEventListener('click', () => { void submitConfirmedAction(); });
 
-      foot.appendChild(cancelBtn);
+      foot.appendChild(modalCancelBtnEl);
       foot.appendChild(modalSubmitBtnEl);
 
       card.appendChild(head);
       card.appendChild(modalTargetGroupEl);
-      card.appendChild(impactGrid);
-      card.appendChild(promiseNote);
+      card.appendChild(modalImpactGridEl);
+      card.appendChild(modalPromiseNoteEl);
       card.appendChild(modalErrEl);
       card.appendChild(foot);
       modalBackdropEl.appendChild(card);
@@ -2510,7 +2641,11 @@
         historyToggleBtnEl.setAttribute('data-testid', 'ag-batch-history-btn');
         historyToggleBtnEl.addEventListener('click', () => {
           historyOpen = !historyOpen;
-          void refreshHistoryList();
+          if (historyOpen) {
+            void refreshHistoryList();
+          } else {
+            syncUndoBannerUI();
+          }
         });
 
         const dismissBtn = doc.createElement('button');
@@ -2550,11 +2685,62 @@
       if (!historyDrawerEl || !doc) return;
       const copy = getCopy();
       historyDrawerEl.innerHTML = '';
-      if (!Array.isArray(historyTransactions) || historyTransactions.length === 0) {
+      historyDrawerEl.setAttribute('data-history-state', historyState);
+      historyDrawerEl.setAttribute('aria-busy', historyState === 'loading' ? 'true' : 'false');
+
+      if (historyState === 'loading') {
+        const loadingRow = doc.createElement('div');
+        loadingRow.className = 'ag-sbm-history-item is-loading';
+        loadingRow.setAttribute('data-testid', 'ag-batch-history-loading');
+        const loadingLbl = doc.createElement('span');
+        loadingLbl.textContent = copy.historyLoading;
+        loadingRow.appendChild(loadingLbl);
+        historyDrawerEl.appendChild(loadingRow);
+        return;
+      }
+
+      if (historyState === 'error') {
+        const errRow = doc.createElement('div');
+        errRow.className = 'ag-sbm-history-item is-error';
+        errRow.setAttribute('data-testid', 'ag-batch-history-error');
+        errRow.setAttribute('role', 'alert');
+
+        const errBody = doc.createElement('div');
+        errBody.className = 'ag-sbm-history-err-body';
+        const iconSpan = doc.createElement('span');
+        iconSpan.className = 'ag-sbm-err-icon';
+        iconSpan.innerHTML = BATCH_ICONS_SVG.alertCircle;
+        const textSpan = doc.createElement('span');
+        textSpan.className = 'ag-sbm-history-err-text';
+        textSpan.textContent = historyError || copy.historyLoadError;
+        errBody.appendChild(iconSpan);
+        errBody.appendChild(textSpan);
+        errRow.appendChild(errBody);
+
+        const retryBtn = doc.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'ag-sbm-mini-btn ag-sbm-err-retry';
+        retryBtn.setAttribute('data-testid', 'ag-batch-history-retry');
+        retryBtn.textContent = copy.historyRetryBtn;
+        retryBtn.addEventListener('click', () => {
+          if (disposed) return;
+          void refreshHistoryList();
+        });
+        errRow.appendChild(retryBtn);
+
+        historyDrawerEl.appendChild(errRow);
+        return;
+      }
+
+      if (historyState === 'ready' && (!Array.isArray(historyTransactions) || historyTransactions.length === 0)) {
         const empty = doc.createElement('div');
         empty.className = 'ag-sbm-history-item';
+        empty.setAttribute('data-testid', 'ag-batch-history-empty');
         empty.textContent = copy.historyEmpty;
         historyDrawerEl.appendChild(empty);
+        return;
+      }
+      if (!Array.isArray(historyTransactions) || historyTransactions.length === 0) {
         return;
       }
       for (const tx of historyTransactions.slice(0, 12)) {
@@ -2624,16 +2810,36 @@
     }
 
     async function refreshHistoryList() {
-      if (disposed) return;
+      if (disposed) return null;
       const mySeq = ++historyRequestSeq;
+      const copy = getCopy();
+      historyState = 'loading';
+      historyError = '';
+      if (!disposed) syncUndoBannerUI();
       try {
         const res = await invokeAction({ action: 'transactions' });
-        if (disposed || mySeq !== historyRequestSeq) return;
+        if (disposed || mySeq !== historyRequestSeq) return { ok: false, stale: true };
         if (res && res.ok && Array.isArray(res.transactions)) {
           historyTransactions = res.transactions;
+          historyState = 'ready';
+          historyError = '';
+        } else {
+          historyState = 'error';
+          historyError = (res && typeof res.error === 'string' && res.error.trim())
+            ? res.error.trim()
+            : copy.historyLoadError;
         }
-      } catch { }
-      if (!disposed) syncUndoBannerUI();
+        if (!disposed) syncUndoBannerUI();
+        return res;
+      } catch (err) {
+        if (disposed || mySeq !== historyRequestSeq) return { ok: false, stale: true };
+        historyState = 'error';
+        historyError = (err && err.message && String(err.message).trim())
+          ? String(err.message).trim()
+          : copy.historyLoadError;
+        if (!disposed) syncUndoBannerUI();
+        return { ok: false, error: historyError };
+      }
     }
 
     function restoreFocusSafely(el, fallbackEl = null) {
@@ -2677,6 +2883,90 @@
       return result;
     }
 
+    function canSubmitActiveConfirm() {
+      return Boolean(
+        activeConfirmSpec
+        && activeConfirmSpec.previewState === 'ready'
+        && typeof activeConfirmSpec.confirmToken === 'string'
+        && activeConfirmSpec.confirmToken.trim() !== ''
+      );
+    }
+
+    function hideConfirmError() {
+      if (!modalErrEl) return;
+      modalErrEl.hidden = true;
+      modalErrEl.innerHTML = '';
+      modalErrEl.removeAttribute?.('data-error-kind');
+    }
+
+    function showConfirmError(message, opts = {}) {
+      if (!modalErrEl || !doc) return;
+      const copy = getCopy();
+      const text = String(message || copy.confirmActionFailed).trim() || copy.confirmActionFailed;
+      modalErrEl.innerHTML = '';
+      modalErrEl.hidden = false;
+      modalErrEl.setAttribute('data-error-kind', opts.retryPreview ? 'preview' : 'action');
+
+      const body = doc.createElement('div');
+      body.className = 'ag-sbm-err-body';
+      const iconSpan = doc.createElement('span');
+      iconSpan.className = 'ag-sbm-err-icon';
+      iconSpan.innerHTML = BATCH_ICONS_SVG.alertCircle;
+      const textSpan = doc.createElement('span');
+      textSpan.className = 'ag-sbm-err-text';
+      textSpan.textContent = text;
+      body.appendChild(iconSpan);
+      body.appendChild(textSpan);
+      modalErrEl.appendChild(body);
+
+      if (opts.retryPreview) {
+        const retryBtn = doc.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'ag-sbm-mini-btn ag-sbm-err-retry';
+        retryBtn.setAttribute('data-testid', 'ag-batch-confirm-retry-preview');
+        retryBtn.textContent = copy.confirmRetryPreview;
+        retryBtn.addEventListener('click', () => {
+          if (disposed || !activeConfirmSpec || confirmSubmitting) return;
+          const nextTarget = activeConfirmSpec.action === 'migrate' && modalTargetInputEl
+            ? modalTargetInputEl.value
+            : activeConfirmSpec.targetProject;
+          void refreshConfirmPreview(nextTarget);
+        });
+        modalErrEl.appendChild(retryBtn);
+      }
+    }
+
+    function setConfirmImpactPlaceholders(isLoading) {
+      const placeholder = '—';
+      const cls = isLoading ? 'ag-sbm-impact-val is-loading' : 'ag-sbm-impact-val';
+      for (const el of [modalImpactSessionsEl, modalImpactSizeEl, modalImpactBackupEl]) {
+        if (!el) continue;
+        el.textContent = placeholder;
+        el.className = cls;
+        if (isLoading) el.setAttribute('data-loading', 'true');
+        else el.removeAttribute?.('data-loading');
+      }
+      if (modalImpactGridEl) {
+        modalImpactGridEl.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+      }
+    }
+
+    function setConfirmPreviewLoading(specRef) {
+      if (!specRef) return;
+      specRef.preview = null;
+      specRef.confirmToken = '';
+      specRef.previewState = 'loading';
+      specRef.previewError = '';
+      if (modalBackdropEl) {
+        modalBackdropEl.setAttribute('data-preview-state', 'loading');
+      }
+      setConfirmImpactPlaceholders(true);
+      hideConfirmError();
+      if (modalSubmitBtnEl) {
+        modalSubmitBtnEl.disabled = true;
+      }
+    }
+
     function syncDockBusyVisuals() {
       const writeLocked = isBatchWriteLocked();
       for (const btnRef of [pinBtnEl, statusBtnEl, archiveBtnEl, tagsBtnEl, exportBtnEl, handoffBtnEl, migrateBtnEl, deleteBtnEl]) {
@@ -2690,7 +2980,7 @@
       }
       if (dockEl) dockEl.setAttribute('aria-busy', writeLocked ? 'true' : 'false');
       if (modalSubmitBtnEl && !confirmSubmitting) {
-        modalSubmitBtnEl.disabled = writeLocked;
+        modalSubmitBtnEl.disabled = writeLocked || !canSubmitActiveConfirm();
       }
       if (undoBannerEl) {
         syncUndoBannerUI();
@@ -3049,7 +3339,7 @@
           notifyFeedback(msg, 'ok', res);
           syncUI();
         } else {
-          notifyFeedback(formatCopy(copy.feedbackError, { error: res?.error || 'Export failed' }), 'err', res);
+          notifyFeedback(formatCopy(copy.feedbackError, { error: res?.error || copy.exportFailed }), 'err', res);
         }
         return res;
       } finally {
@@ -3062,27 +3352,78 @@
       if (disposed || !activeConfirmSpec) return null;
       const mySeq = ++confirmPreviewSeq;
       const specRef = activeConfirmSpec;
+      const copy = getCopy();
       const ids = Array.from(selectedIds);
       const backendAction = specRef.action === 'migrate' ? 'migrate_project' : 'delete';
       const cleanTarget = String(targetProjectValue || '').trim();
-      const res = await invokeAction({
-        action: 'preview',
-        targetAction: backendAction,
-        sessionIds: ids,
-        ...(specRef.action === 'migrate' ? { targetProject: cleanTarget } : {})
-      });
-      if (disposed || mySeq !== confirmPreviewSeq || activeConfirmSpec !== specRef) {
-        return { ok: false, stale: true };
+      setConfirmPreviewLoading(specRef);
+      try {
+        const res = await invokeAction({
+          action: 'preview',
+          targetAction: backendAction,
+          sessionIds: ids,
+          ...(specRef.action === 'migrate' ? { targetProject: cleanTarget } : {})
+        });
+        if (disposed || mySeq !== confirmPreviewSeq || activeConfirmSpec !== specRef) {
+          return { ok: false, stale: true };
+        }
+        const token = (res && typeof res.confirmToken === 'string') ? res.confirmToken.trim() : '';
+        if (res && res.ok && token) {
+          specRef.preview = res;
+          specRef.confirmToken = token;
+          specRef.previewState = 'ready';
+          specRef.previewError = '';
+          specRef.targetProject = cleanTarget;
+          if (modalBackdropEl) modalBackdropEl.setAttribute('data-preview-state', 'ready');
+          if (modalImpactGridEl) modalImpactGridEl.setAttribute('aria-busy', 'false');
+          for (const el of [modalImpactSessionsEl, modalImpactSizeEl, modalImpactBackupEl]) {
+            if (!el) continue;
+            el.className = 'ag-sbm-impact-val';
+            el.removeAttribute?.('data-loading');
+          }
+          if (modalImpactSessionsEl) {
+            modalImpactSessionsEl.textContent = formatCopy(copy.confirmImpactSessionsValue, {
+              sessions: res.sessionCount,
+              files: res.totalFiles || 0
+            });
+          }
+          if (modalImpactSizeEl) modalImpactSizeEl.textContent = res.humanSize || '0 B';
+          if (modalImpactBackupEl) modalImpactBackupEl.textContent = res.backupPathPromise || res.backupsRoot || '—';
+          hideConfirmError();
+          if (modalSubmitBtnEl && !confirmSubmitting) {
+            modalSubmitBtnEl.disabled = isBatchWriteLocked() || !canSubmitActiveConfirm();
+          }
+          return res;
+        }
+        const errMsg = (res && typeof res.error === 'string' && res.error.trim())
+          ? res.error.trim()
+          : copy.confirmPreviewError;
+        specRef.preview = null;
+        specRef.confirmToken = '';
+        specRef.previewState = 'error';
+        specRef.previewError = errMsg;
+        if (modalBackdropEl) modalBackdropEl.setAttribute('data-preview-state', 'error');
+        setConfirmImpactPlaceholders(false);
+        showConfirmError(errMsg, { retryPreview: true });
+        if (modalSubmitBtnEl) modalSubmitBtnEl.disabled = true;
+        return res && typeof res === 'object' ? { ...res, ok: false, error: errMsg } : { ok: false, error: errMsg };
+      } catch (err) {
+        if (disposed || mySeq !== confirmPreviewSeq || activeConfirmSpec !== specRef) {
+          return { ok: false, stale: true };
+        }
+        const errMsg = (err && err.message && String(err.message).trim())
+          ? String(err.message).trim()
+          : copy.confirmPreviewError;
+        specRef.preview = null;
+        specRef.confirmToken = '';
+        specRef.previewState = 'error';
+        specRef.previewError = errMsg;
+        if (modalBackdropEl) modalBackdropEl.setAttribute('data-preview-state', 'error');
+        setConfirmImpactPlaceholders(false);
+        showConfirmError(errMsg, { retryPreview: true });
+        if (modalSubmitBtnEl) modalSubmitBtnEl.disabled = true;
+        return { ok: false, error: errMsg };
       }
-      if (res && res.ok) {
-        activeConfirmSpec.preview = res;
-        activeConfirmSpec.confirmToken = res.confirmToken;
-        activeConfirmSpec.targetProject = cleanTarget;
-        if (modalImpactSessionsEl) modalImpactSessionsEl.textContent = `${res.sessionCount} (${res.totalFiles || 0} files)`;
-        if (modalImpactSizeEl) modalImpactSizeEl.textContent = res.humanSize || '0 B';
-        if (modalImpactBackupEl) modalImpactBackupEl.textContent = res.backupPathPromise || res.backupsRoot || '';
-      }
-      return res;
     }
 
     async function openConfirmDialog(actionType, initialTargetProject = '') {
@@ -3106,6 +3447,8 @@
         action: isMigrate ? 'migrate' : 'delete',
         preview: null,
         confirmToken: '',
+        previewState: 'loading',
+        previewError: '',
         targetProject: String(initialTargetProject || '').trim()
       };
 
@@ -3116,11 +3459,16 @@
 
       modalTitleEl.innerHTML = `${isMigrate ? BATCH_ICONS_SVG.migrate : BATCH_ICONS_SVG.shieldCheck}<span>${isMigrate ? copy.confirmMigrateTitle : copy.confirmDeleteTitle}</span>`;
       modalTargetGroupEl.hidden = !isMigrate;
+      if (modalTargetLabelEl) modalTargetLabelEl.textContent = copy.confirmTargetLabel;
       if (modalTargetInputEl) {
+        modalTargetInputEl.placeholder = copy.confirmTargetPlaceholder;
         modalTargetInputEl.value = activeConfirmSpec.targetProject;
       }
-      modalErrEl.hidden = true;
-      modalErrEl.textContent = '';
+      if (modalImpactSessionsLabelEl) modalImpactSessionsLabelEl.textContent = copy.confirmImpactSessions;
+      if (modalImpactSizeLabelEl) modalImpactSizeLabelEl.textContent = copy.confirmImpactSize;
+      if (modalImpactBackupLabelEl) modalImpactBackupLabelEl.textContent = copy.confirmImpactBackup;
+      if (modalPromiseNoteEl) modalPromiseNoteEl.textContent = copy.confirmSafetyPromise;
+      if (modalCancelBtnEl) modalCancelBtnEl.textContent = copy.confirmCancel;
 
       modalSubmitBtnEl.textContent = isMigrate ? copy.confirmSubmitMigrate : copy.confirmSubmitDelete;
       if (isMigrate) {
@@ -3128,7 +3476,7 @@
       } else {
         modalSubmitBtnEl.className = 'ag-sbm-primary-btn is-danger';
       }
-      modalSubmitBtnEl.disabled = false;
+      setConfirmPreviewLoading(activeConfirmSpec);
 
       if (isMigrate && modalTargetInputEl) {
         try { modalTargetInputEl.focus(); } catch { }
@@ -3138,7 +3486,13 @@
 
       await refreshConfirmPreview(activeConfirmSpec.targetProject);
       if (disposed || !activeConfirmSpec) return { ok: false, code: 'DISPOSED' };
-      return { ok: true, confirmToken: activeConfirmSpec.confirmToken, preview: activeConfirmSpec.preview };
+      return {
+        ok: activeConfirmSpec.previewState === 'ready',
+        previewState: activeConfirmSpec.previewState,
+        confirmToken: activeConfirmSpec.confirmToken,
+        preview: activeConfirmSpec.preview,
+        ...(activeConfirmSpec.previewError ? { error: activeConfirmSpec.previewError } : {})
+      };
     }
 
     function closeConfirmDialog(closeOpts = {}) {
@@ -3165,28 +3519,47 @@
       const specRef = activeConfirmSpec;
       const isMigrate = specRef.action === 'migrate';
       const ids = Array.from(selectedIds);
+      let refreshedPreview = false;
 
       if (isMigrate) {
         const targetVal = String(modalTargetInputEl ? modalTargetInputEl.value : specRef.targetProject).trim();
         if (!targetVal) {
-          modalErrEl.textContent = copy.confirmTargetRequired;
-          modalErrEl.hidden = false;
+          showConfirmError(copy.confirmTargetRequired, { retryPreview: false });
           return { ok: false, code: 'INVALID_TARGET_PROJECT', error: copy.confirmTargetRequired };
         }
-        if (targetVal !== specRef.targetProject || !specRef.confirmToken) {
+        if (targetVal !== specRef.targetProject || !specRef.confirmToken || specRef.previewState !== 'ready') {
+          refreshedPreview = true;
           await refreshConfirmPreview(targetVal);
           if (disposed || activeConfirmSpec !== specRef) return null;
         }
-      } else if (!specRef.confirmToken) {
+      } else if (!specRef.confirmToken || specRef.previewState !== 'ready') {
+        refreshedPreview = true;
         await refreshConfirmPreview('');
         if (disposed || activeConfirmSpec !== specRef) return null;
+      }
+
+      if (!specRef.confirmToken || !String(specRef.confirmToken).trim() || specRef.previewState !== 'ready') {
+        const errMsg = specRef.previewError || copy.confirmPreviewError;
+        showConfirmError(errMsg, { retryPreview: true });
+        if (modalSubmitBtnEl) modalSubmitBtnEl.disabled = true;
+        return { ok: false, code: 'CONFIRM_TOKEN_REQUIRED', error: errMsg };
+      }
+
+      if (refreshedPreview) {
+        return {
+          ok: false,
+          code: 'PREVIEW_REFRESHED',
+          previewState: specRef.previewState,
+          confirmToken: specRef.confirmToken,
+          preview: specRef.preview
+        };
       }
 
       confirmSubmitting = true;
       modalSubmitBtnEl.disabled = true;
       const prevBtnText = modalSubmitBtnEl.textContent;
       modalSubmitBtnEl.textContent = copy.confirmBusy;
-      modalErrEl.hidden = true;
+      hideConfirmError();
       syncDockBusyVisuals();
 
       try {
@@ -3208,9 +3581,11 @@
         const res = await invokeAction(reqPayload);
         if (disposed) return null;
         if (!res || res.ok === false) {
-          modalErrEl.textContent = res?.error || 'Action failed';
-          modalErrEl.hidden = false;
-          modalSubmitBtnEl.disabled = false;
+          const errMsg = (res && typeof res.error === 'string' && res.error.trim())
+            ? res.error.trim()
+            : copy.confirmActionFailed;
+          showConfirmError(errMsg, { retryPreview: false });
+          modalSubmitBtnEl.disabled = !canSubmitActiveConfirm();
           modalSubmitBtnEl.textContent = prevBtnText;
           return res;
         }
@@ -3249,11 +3624,13 @@
         return res;
       } catch (err) {
         if (disposed) return null;
-        modalErrEl.textContent = err?.message || String(err);
-        modalErrEl.hidden = false;
-        modalSubmitBtnEl.disabled = false;
+        const errMsg = (err && err.message && String(err.message).trim())
+          ? String(err.message).trim()
+          : copy.confirmActionFailed;
+        showConfirmError(errMsg, { retryPreview: false });
+        modalSubmitBtnEl.disabled = !canSubmitActiveConfirm();
         modalSubmitBtnEl.textContent = prevBtnText;
-        return { ok: false, error: err?.message || String(err) };
+        return { ok: false, error: errMsg };
       } finally {
         confirmSubmitting = false;
         if (!disposed) syncDockBusyVisuals();
@@ -3318,7 +3695,7 @@
           });
           syncUI();
         } else {
-          notifyFeedback(formatCopy(copy.feedbackError, { error: res?.error || 'Undo failed' }), 'err', res);
+          notifyFeedback(formatCopy(copy.feedbackError, { error: res?.error || copy.undoFailed }), 'err', res);
         }
         return res;
       } finally {
@@ -4893,6 +5270,8 @@
       invalidateSidebarBoundsCache();
       confirmPreviewSeq += 1;
       historyRequestSeq += 1;
+      historyState = 'idle';
+      historyError = '';
       confirmReturnFocusEl = null;
       selectedIds.clear();
       clearUndoCountdownTimer();
