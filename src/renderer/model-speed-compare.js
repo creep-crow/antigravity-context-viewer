@@ -1,7 +1,7 @@
 'use strict';
 (function (rootScope) {
   const STYLE_ID = 'ag-model-speed-compare-styles';
-  const STYLE_VERSION = '3.1.2';
+  const STYLE_VERSION = '3.1.3';
   const COMPACT_BREAKPOINT_PX = 760;
 
   const PALETTE = Object.freeze([
@@ -3901,7 +3901,17 @@
     .ag-spd-mini .ag-spd-name { flex:1 }
     .ag-spd-mini .ag-spd-bar-track { margin-top:8px; cursor:default }
     .ag-spd-mini [data-progress] { transition:none }
-    .ag-spd-mini.is-waiting .ag-spd-name i { animation:agSpdPulse .8s ease infinite alternate }
+    .ag-spd-mini.is-waiting.is-waiting-animated .ag-spd-name i { animation:agSpdPulse .8s ease infinite alternate }
+    html[data-ag-lite-mode="true"] .ag-spd-root .ag-spd-mini.is-waiting .ag-spd-name i,
+    body[data-ag-lite-mode="true"] .ag-spd-root .ag-spd-mini.is-waiting .ag-spd-name i,
+    :host-context(html[data-ag-lite-mode="true"]) .ag-spd-root .ag-spd-mini.is-waiting .ag-spd-name i,
+    :host-context(body[data-ag-lite-mode="true"]) .ag-spd-root .ag-spd-mini.is-waiting .ag-spd-name i,
+    :host([data-ag-lite-mode="true"]) .ag-spd-root .ag-spd-mini.is-waiting .ag-spd-name i,
+    .ag-spd-root[data-ag-lite-mode="true"] .ag-spd-mini.is-waiting .ag-spd-name i {
+      animation:none!important;
+      transform:none!important;
+      will-change:auto!important;
+    }
     .ag-spd-matrix { display:grid; gap:4px; align-items:center; min-width:0 }
     .ag-spd-matrix .ag-spd-btn { justify-content:center; width:100%; padding:0; min-width:0; height:36px; font-size:11.5px; border:1px solid transparent }
     .ag-spd-matrix .is-picked { outline:2px solid var(--spd-text); outline-offset:-2px; box-shadow:0 0 0 1px var(--spd-border-strong) }
@@ -4381,6 +4391,10 @@
     let deferredRecordsInput = undefined;
     let deferredFiltersInput = null;
     let visibilityAttrObs = null;
+    let liteModeAttrObs = null;
+    let liteModeEventOverride = null;
+    let liteModeListenersBound = false;
+    let activeWaitingSyncFn = null;
     let userModifiedSelection = false;
     const autoSeenModelIds = new Set();
     const VISIBILITY_CACHE_TTL_MS = 120;
@@ -4748,6 +4762,64 @@
       return hidden;
     }
 
+    function isSpeedReducedMotion() {
+      try {
+        return Boolean(win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+      } catch {
+        return false;
+      }
+    }
+
+    function isSpeedLiteMode() {
+      if (liteModeEventOverride === true) return true;
+      try {
+        if (doc?.documentElement?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        if (doc?.body?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        const shadowHost = containerEl?.getRootNode?.()?.host || rootEl?.getRootNode?.()?.host || null;
+        if (shadowHost?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        const meter = doc?.getElementById?.('ag-context-meter');
+        if (meter?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+      } catch { }
+      return false;
+    }
+
+    function clearWaitingAnimationsInDom() {
+      try {
+        const waitingEls = wsEl?.querySelectorAll?.('.ag-spd-mini.is-waiting-animated') || [];
+        for (const el of waitingEls) {
+          el.classList?.remove?.('is-waiting-animated');
+        }
+      } catch { }
+    }
+
+    function syncSpeedLiteModeState(explicitEnabled = null) {
+      if (typeof explicitEnabled === 'boolean') {
+        liteModeEventOverride = explicitEnabled;
+      } else {
+        liteModeEventOverride = null;
+      }
+      const lite = isSpeedLiteMode();
+      if (lite) {
+        if (rootEl.getAttribute?.('data-ag-lite-mode') !== 'true') {
+          rootEl.setAttribute('data-ag-lite-mode', 'true');
+        }
+      } else if (rootEl.hasAttribute?.('data-ag-lite-mode')) {
+        rootEl.removeAttribute('data-ag-lite-mode');
+      }
+      if (lite || isSpeedReducedMotion() || pausedByVisibility || !state.wfRaceRunning || isViewportOrPanelHidden()) {
+        clearWaitingAnimationsInDom();
+      } else if (typeof activeWaitingSyncFn === 'function') {
+        try { activeWaitingSyncFn(); } catch { }
+      }
+      return lite;
+    }
+
+    function onLiteModeChange(ev) {
+      if (disposed) return;
+      const enabled = typeof ev?.detail?.enabled === 'boolean' ? ev.detail.enabled : null;
+      syncSpeedLiteModeState(enabled);
+    }
+
     function stopWaterfallRace() {
       if (wfRafId !== null) {
         try {
@@ -4762,6 +4834,7 @@
         wfWatchdogId = null;
       }
       state.wfRaceRunning = false;
+      clearWaitingAnimationsInDom();
     }
 
     function pauseWaterfallRaceForHidden() {
@@ -4772,6 +4845,8 @@
         if (activeRaceButton && activeRacePauseLabel) {
           try { activeRaceButton.textContent = activeRacePauseLabel; } catch { }
         }
+      } else {
+        clearWaitingAnimationsInDom();
       }
       stopAgentRaf();
       return wasRunning;
@@ -4873,6 +4948,7 @@
       clearKdeHover();
       stopAgentRaf();
       stopWaterfallRace();
+      activeWaitingSyncFn = null;
       activeRaceButton = null;
       activeRacePauseLabel = '';
     }
@@ -7129,7 +7205,14 @@
           if (lane.ttftSegEl) lane.ttftSegEl.style.width = `${ttftPct.toFixed(2)}%`;
 
           const waitingNow = playing && elapsedSec < q.ttft;
+          const canPulse = waitingNow
+            && state.wfRaceRunning
+            && !pausedByVisibility
+            && !isSpeedLiteMode()
+            && !isSpeedReducedMotion()
+            && !isViewportOrPanelHidden();
           lane.el.classList.toggle('is-waiting', waitingNow);
+          lane.el.classList.toggle('is-waiting-animated', canPulse);
           if (lane.statusEl) {
             lane.statusEl.textContent = waitingNow
               ? `${copy.raceWaiting} · ${seconds(q.ttft)} · ${length} tok`
@@ -7139,6 +7222,19 @@
 
         if (beforePos) reorder(beforePos);
       }
+
+      activeWaitingSyncFn = () => {
+        const allowPulse = state.wfRaceRunning
+          && !pausedByVisibility
+          && !isSpeedLiteMode()
+          && !isSpeedReducedMotion()
+          && !isViewportOrPanelHidden();
+        for (const lane of laneById.values()) {
+          if (!lane?.el) continue;
+          const isWaiting = lane.el.classList.contains('is-waiting');
+          lane.el.classList.toggle('is-waiting-animated', Boolean(isWaiting && allowPulse));
+        }
+      };
 
       const seek = connectSlider('crossTokens', (length, meta) => {
         if (state.wfRaceRunning) {
@@ -8322,6 +8418,13 @@
       doc.addEventListener('scroll', onScrollInvalidate, true);
       scrollDocBound = true;
       activeGlobalListeners += 1;
+      doc.addEventListener('ag-lite-mode-change', onLiteModeChange);
+      activeGlobalListeners += 1;
+    }
+    if (win && typeof win.addEventListener === 'function') {
+      win.addEventListener('ag-lite-mode-change', onLiteModeChange);
+      activeGlobalListeners += 1;
+      liteModeListenersBound = true;
     }
 
     const RO = win?.ResizeObserver || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
@@ -8343,8 +8446,14 @@
             return;
           }
           flushPendingVisibleRender();
+          resumeWaterfallRaceIfPaused();
         });
-        const attrTargets = [containerEl, containerEl?.parentElement || containerEl?.parentNode].filter(Boolean);
+        const shadowHost = containerEl?.getRootNode?.()?.host || null;
+        const attrTargets = Array.from(new Set([
+          containerEl,
+          containerEl?.parentElement || containerEl?.parentNode,
+          shadowHost
+        ].filter(Boolean)));
         for (const tNode of attrTargets) {
           if (typeof tNode.addEventListener === 'function' || tNode.nodeType === 1) {
             try {
@@ -8356,7 +8465,27 @@
           }
         }
       } catch { visibilityAttrObs = null; }
+      try {
+        liteModeAttrObs = new MO(() => {
+          if (disposed) return;
+          syncSpeedLiteModeState(null);
+        });
+        const shadowHost = containerEl?.getRootNode?.()?.host || null;
+        const meterNode = doc?.getElementById?.('ag-context-meter') || null;
+        const liteTargets = Array.from(new Set([doc?.documentElement, doc?.body, shadowHost, meterNode].filter(Boolean)));
+        for (const lNode of liteTargets) {
+          if (typeof lNode.addEventListener === 'function' || lNode.nodeType === 1) {
+            try {
+              liteModeAttrObs.observe(lNode, {
+                attributes: true,
+                attributeFilter: ['data-ag-lite-mode']
+              });
+            } catch { }
+          }
+        }
+      } catch { liteModeAttrObs = null; }
     }
+    syncSpeedLiteModeState(null);
 
     const initRecordsPayload = initialOptions.records ?? initialOptions.ledger ?? [];
     invalidateVisibilityCache();
@@ -8541,13 +8670,21 @@
       }
       if (scrollDocBound && doc && typeof doc.removeEventListener === 'function') {
         try { doc.removeEventListener('scroll', onScrollInvalidate, true); } catch { }
+        try { doc.removeEventListener('ag-lite-mode-change', onLiteModeChange); } catch { }
         scrollDocBound = false;
+        activeGlobalListeners = Math.max(0, activeGlobalListeners - 2);
+      }
+      if (liteModeListenersBound && win && typeof win.removeEventListener === 'function') {
+        try { win.removeEventListener('ag-lite-mode-change', onLiteModeChange); } catch { }
+        liteModeListenersBound = false;
         activeGlobalListeners = Math.max(0, activeGlobalListeners - 1);
       }
       try { resizeObs?.disconnect?.(); } catch { }
       resizeObs = null;
       try { visibilityAttrObs?.disconnect?.(); } catch { }
       visibilityAttrObs = null;
+      try { liteModeAttrObs?.disconnect?.(); } catch { }
+      liteModeAttrObs = null;
       try { rootEl.remove?.(); } catch { }
     }
 

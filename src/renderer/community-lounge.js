@@ -1328,6 +1328,108 @@
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
+  function parseCssColorRgba(colorStr) {
+    try {
+      const raw = String(colorStr || '').trim();
+      if (!raw) return null;
+      const low = raw.toLowerCase();
+      if (low === 'transparent' || low === 'none' || low === 'inherit') return null;
+      const hex = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if (hex) {
+        const full = hex[1].length === 3 ? hex[1].split('').map((c) => c + c).join('') : hex[1];
+        const num = parseInt(full, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255, a: 1 };
+      }
+      const rgb = raw.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+      if (rgb) {
+        let a = 1;
+        if (rgb[4] !== undefined) {
+          a = rgb[4].endsWith('%') ? Number(rgb[4].slice(0, -1)) / 100 : Number(rgb[4]);
+          if (!Number.isFinite(a)) a = 1;
+        }
+        return {
+          r: Math.max(0, Math.min(255, Number(rgb[1]))),
+          g: Math.max(0, Math.min(255, Number(rgb[2]))),
+          b: Math.max(0, Math.min(255, Number(rgb[3]))),
+          a: Math.max(0, Math.min(1, a))
+        };
+      }
+    } catch { }
+    return null;
+  }
+
+  function rgbToHexStr(r, g, b) {
+    const ch = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return `#${ch(r)}${ch(g)}${ch(b)}`;
+  }
+
+  function mixRgbColors(a, b, weightB) {
+    const w = Math.max(0, Math.min(1, Number(weightB) || 0));
+    return {
+      r: a.r + (b.r - a.r) * w,
+      g: a.g + (b.g - a.g) * w,
+      b: a.b + (b.b - a.b) * w,
+      a: 1
+    };
+  }
+
+  function compositeRgbaOver(fg, bg) {
+    if (!fg) return bg ? { r: bg.r, g: bg.g, b: bg.b, a: 1 } : { r: 24, g: 24, b: 28, a: 1 };
+    const alpha = Math.max(0, Math.min(1, fg.a == null ? 1 : fg.a));
+    if (alpha >= 0.999 || !bg) return { r: fg.r, g: fg.g, b: fg.b, a: 1 };
+    return {
+      r: fg.r * alpha + bg.r * (1 - alpha),
+      g: fg.g * alpha + bg.g * (1 - alpha),
+      b: fg.b * alpha + bg.b * (1 - alpha),
+      a: 1
+    };
+  }
+
+  function computeRgbaLuminance(rgb) {
+    const toLin = (v) => {
+      const s = Math.max(0, Math.min(255, v)) / 255;
+      return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * toLin(rgb.r) + 0.7152 * toLin(rgb.g) + 0.0722 * toLin(rgb.b);
+  }
+
+  function computeContrastBetweenRgba(fg, bg) {
+    const effFg = compositeRgbaOver(fg, bg);
+    const l1 = computeRgbaLuminance(effFg);
+    const l2 = computeRgbaLuminance(bg);
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  function prefersDarkInkOnBg(bgRgba) {
+    if (!bgRgba) return false;
+    const black = { r: 0, g: 0, b: 0, a: 1 };
+    const white = { r: 255, g: 255, b: 255, a: 1 };
+    return computeContrastBetweenRgba(black, bgRgba) >= computeContrastBetweenRgba(white, bgRgba);
+  }
+
+  function solveReadableTextColor(candidates, bgList, minRatio = 4.65) {
+    const validBgs = (Array.isArray(bgList) ? bgList : [bgList]).filter(Boolean);
+    if (!validBgs.length) return '#ffffff';
+    const minFor = (rgb) => {
+      let bestMin = Infinity;
+      for (const bg of validBgs) {
+        const ratio = computeContrastBetweenRgba(rgb, bg);
+        if (ratio < bestMin) bestMin = ratio;
+      }
+      return bestMin;
+    };
+    for (const raw of (Array.isArray(candidates) ? candidates : [])) {
+      const parsed = typeof raw === 'string' ? parseCssColorRgba(raw) : raw;
+      if (!parsed) continue;
+      if (minFor(parsed) >= minRatio) return rgbToHexStr(parsed.r, parsed.g, parsed.b);
+    }
+    const blackMin = minFor({ r: 0, g: 0, b: 0, a: 1 });
+    const whiteMin = minFor({ r: 255, g: 255, b: 255, a: 1 });
+    return blackMin >= whiteMin ? '#000000' : '#ffffff';
+  }
+
   function extractThreadNumberFromUrl(rawUrl) {
     const s = String(rawUrl || '');
     const m = s.match(/\/(?:issues|pull|pulls)\/(\d+)\b/i);
@@ -2221,7 +2323,7 @@
     .ag-cl-scope {
       --cl-bg-page: var(--ag-host-bg, #181818);
       --cl-bg-stage: var(--ag-host-surface-inset, color-mix(in srgb, var(--cl-bg-page) 88%, #000000));
-      --cl-bg-pane: var(--ag-host-bg, #181818);
+      --cl-bg-pane: var(--cl-bg-page);
       --cl-bg-card: var(--ag-host-card, color-mix(in srgb, var(--cl-bg-page) 92%, #ffffff));
       --cl-bg-elev: var(--ag-host-surface, color-mix(in srgb, var(--cl-bg-page) 86%, #ffffff));
       --cl-bg-input: var(--ag-host-surface-inset, color-mix(in srgb, var(--cl-bg-page) 94%, #000000));
@@ -2244,10 +2346,10 @@
       --cl-fg-2: var(--cl-text-sec);
       --cl-fg-muted: var(--cl-text-muted);
 
-      --cl-primary-bg: var(--ag-host-fg, #f4f4f5);
-      --cl-primary-fg: var(--ag-host-bg, #181818);
+      --cl-primary-bg: var(--cl-text);
+      --cl-primary-fg: var(--cl-surface-primary-fg, var(--cl-bg-page));
       --cl-primary-hover: color-mix(in srgb, var(--cl-primary-bg) 88%, var(--cl-bg-page));
-      --cl-accent-bar: var(--ag-host-fg, #e4e4e7);
+      --cl-accent-bar: var(--cl-text);
 
       --cl-blue: #9ca3af;
       --cl-blue-fg: var(--cl-text);
@@ -2293,7 +2395,7 @@
     .ag-cl-scope[data-ag-theme="light"] {
       --cl-bg-page: var(--ag-host-bg, #f9fafb);
       --cl-bg-stage: var(--ag-host-surface-inset, color-mix(in srgb, var(--cl-bg-page) 94%, #000000));
-      --cl-bg-pane: var(--ag-host-bg, #f9fafb);
+      --cl-bg-pane: var(--cl-bg-page);
       --cl-bg-card: var(--ag-host-card, #ffffff);
       --cl-bg-elev: var(--ag-host-surface, color-mix(in srgb, var(--cl-bg-page) 96%, #000000));
       --cl-bg-input: var(--ag-host-surface-inset, color-mix(in srgb, var(--cl-bg-page) 93%, #000000));
@@ -2316,10 +2418,10 @@
       --cl-fg-2: var(--cl-text-sec);
       --cl-fg-muted: var(--cl-text-muted);
 
-      --cl-primary-bg: var(--ag-host-fg, #18181b);
-      --cl-primary-fg: var(--ag-host-bg, #ffffff);
+      --cl-primary-bg: var(--cl-text);
+      --cl-primary-fg: var(--cl-surface-primary-fg, var(--cl-bg-page));
       --cl-primary-hover: color-mix(in srgb, var(--cl-primary-bg) 86%, var(--cl-bg-page));
-      --cl-accent-bar: var(--ag-host-fg, #18181b);
+      --cl-accent-bar: var(--cl-text);
 
       --cl-blue: #52525b;
       --cl-blue-fg: var(--cl-text);
@@ -2361,6 +2463,12 @@
       --cl-shadow-lg: 0 16px 38px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.06);
       --cl-shadow-md: 0 8px 22px rgba(15, 23, 42, 0.10);
       --cl-popover-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    }
+    .ag-cl-scope[data-ag-panel-override="true"] {
+      --cl-bg-page: var(--cl-surface-bg, var(--ag-panel-popover-bg, var(--ag-host-bg, #181818)));
+      --cl-bg-pane: var(--cl-bg-page);
+      --cl-primary-bg: var(--cl-text);
+      --cl-primary-fg: var(--cl-surface-primary-fg, var(--cl-bg-page));
     }
 
     #${COMMUNITY_FULLPAGE_ID} {
@@ -3113,8 +3221,8 @@
       contain: layout style;
       animation: none;
     }
-    #${COMMUNITY_FULLPAGE_ID}:not([hidden]):not([data-cl-paused="true"]):not([data-cl-page-hidden="true"]) .ag-cl-marquee-track,
-    #${COMMUNITY_FLOATING_CARD_ID}:not([hidden]):not([data-cl-paused="true"]):not([data-cl-page-hidden="true"]):not([data-collapsed="true"]) .ag-cl-marquee-track {
+    #${COMMUNITY_FULLPAGE_ID}:not([hidden]):not([data-cl-paused="true"]):not([data-cl-page-hidden="true"]):not([data-cl-lite-mode="true"]) .ag-cl-marquee-track,
+    #${COMMUNITY_FLOATING_CARD_ID}:not([hidden]):not([data-cl-paused="true"]):not([data-cl-page-hidden="true"]):not([data-collapsed="true"]):not([data-cl-lite-mode="true"]) .ag-cl-marquee-track {
       will-change: transform;
       animation: ag-cl-marquee-x var(--ag-cl-dur, 42s) linear infinite;
     }
@@ -3134,6 +3242,22 @@
       animation: none !important;
       animation-play-state: paused !important;
       will-change: auto !important;
+    }
+    html[data-ag-lite-mode="true"] #${COMMUNITY_FULLPAGE_ID} .ag-cl-marquee-track,
+    html[data-ag-lite-mode="true"] #${COMMUNITY_FLOATING_CARD_ID} .ag-cl-marquee-track,
+    body[data-ag-lite-mode="true"] #${COMMUNITY_FULLPAGE_ID} .ag-cl-marquee-track,
+    body[data-ag-lite-mode="true"] #${COMMUNITY_FLOATING_CARD_ID} .ag-cl-marquee-track,
+    #${COMMUNITY_FULLPAGE_ID}[data-cl-lite-mode="true"] .ag-cl-marquee-track,
+    #${COMMUNITY_FLOATING_CARD_ID}[data-cl-lite-mode="true"] .ag-cl-marquee-track,
+    html[data-ag-lite-mode="true"] #${COMMUNITY_FULLPAGE_ID} .ag-cl-live-dot::after,
+    html[data-ag-lite-mode="true"] #${COMMUNITY_FLOATING_CARD_ID} .ag-cl-live-dot::after,
+    #${COMMUNITY_FULLPAGE_ID}[data-cl-lite-mode="true"] .ag-cl-live-dot::after,
+    #${COMMUNITY_FLOATING_CARD_ID}[data-cl-lite-mode="true"] .ag-cl-live-dot::after {
+      animation: none !important;
+      animation-play-state: paused !important;
+      transform: none !important;
+      will-change: auto !important;
+      backface-visibility: visible !important;
     }
     @keyframes ag-cl-marquee-x {
       0% { transform: translate3d(0, 0, 0); }
@@ -4196,7 +4320,7 @@
       border-radius: 999px;
       background: var(--cl-emerald-bg);
       border: 1px solid var(--cl-emerald-border);
-      color: var(--cl-emerald-fg);
+      color: var(--cl-unread-fg, var(--cl-emerald-fg));
       font-size: 10px;
       font-weight: 500;
       white-space: nowrap;
@@ -4877,8 +5001,14 @@
       }
     }
     @media (prefers-reduced-motion: reduce) {
+      .ag-cl-marquee-track {
+        animation: none !important;
+        animation-play-state: paused !important;
+        transform: none !important;
+        will-change: auto !important;
+        backface-visibility: visible !important;
+      }
       .ag-cl-live-dot::after,
-      .ag-cl-marquee-track,
       .ag-cl-sync-pill.is-syncing .ag-cl-sync-spinner,
       .ag-cl-btn.is-refreshing .ag-cl-refresh-icon-wrap .ag-cl-ico-refresh,
       .ag-cl-btn.is-refreshing.is-spin-alt .ag-cl-refresh-icon-wrap .ag-cl-ico-refresh,
@@ -6448,6 +6578,12 @@
       const mySeq = ++indexSyncSeq;
       const hadThreadsBeforeSync = storeState.threads.length > 0;
       const prevStatus = storeState.syncStatus;
+      const prevAuthReady = storeState.authReady;
+      const prevAuthDegraded = storeState.authExpiredDegraded;
+      const prevErrorCategory = storeState.errorCategory;
+      const prevCachedFallback = storeState.cachedFallback;
+      const prevOpenIssues = storeState.openIssuesCount;
+      const prevOpenPrs = storeState.openPrsCount;
       storeState.syncStatus = 'loading';
       storeState.syncError = '';
       if (hadThreadsBeforeSync) {
@@ -6493,7 +6629,20 @@
               persistIndexCache();
               ensureRateLimitCountdownLoop();
               ensureAutoSyncLoop(true);
-              rerenderActiveSurfaces();
+              const canPartialSync304 = Boolean(
+                hadThreadsBeforeSync
+                && prevAuthReady === storeState.authReady
+                && prevAuthDegraded === storeState.authExpiredDegraded
+                && prevErrorCategory === storeState.errorCategory
+                && prevCachedFallback === storeState.cachedFallback
+                && prevOpenIssues === storeState.openIssuesCount
+                && prevOpenPrs === storeState.openPrsCount
+              );
+              if (canPartialSync304) {
+                updateSyncIndicatorOnly();
+              } else {
+                rerenderActiveSurfaces();
+              }
               return { ok: true, status: 304, threadsCount: storeState.threads.length, message: ex('toastSync304') };
             }
 
@@ -6712,6 +6861,8 @@
         && pageShell.commentsListHost?.querySelector?.('.ag-cl-msg-row')
       );
       const hasExistingThreadContent = Boolean(existing || hasOnScreenRowsForNum);
+      const prevThreadAuthReady = storeState.authReady;
+      const prevActiveThreadStatus = storeState.activeThreadStatus;
 
       if (hasExistingThreadContent) {
         activeSubtleThreadSyncNums.add(num);
@@ -6746,7 +6897,11 @@
             latestExisting.syncedAt = nowMs;
             if (isActiveViewStillMatching()) {
               storeState.activeThreadStatus = 'synced';
-              rerenderActiveSurfaces();
+              if (hasExistingThreadContent && prevThreadAuthReady === storeState.authReady && prevActiveThreadStatus === 'synced') {
+                updateSyncIndicatorOnly();
+              } else {
+                rerenderActiveSurfaces();
+              }
             }
             return {
               ok: true,
@@ -7439,7 +7594,10 @@
           persistIndexCache();
         }
 
-        rerenderActiveSurfaces({ scrollToNewComment: !fromDanmaku && targetNum === storeState.activeThreadNumber });
+        rerenderActiveSurfaces({
+          scrollToNewComment: !fromDanmaku && targetNum === storeState.activeThreadNumber,
+          resetComposerAfterPost: !fromDanmaku ? targetNum : 0
+        });
         const activeSurface = surfaceEl || (viewState.fullPageOpen ? pageEl : floatingEl);
         if (activeSurface && norm) {
           showToastOn(activeSurface, fromDanmaku ? ex('danmakuSentToast') : ex('toastPostedReal', { number: targetNum }), {
@@ -7577,6 +7735,7 @@
         }
 
         storeState.issueForm = { category: 'feedback', title: '', body: '', includeEnv: true };
+        if (pageShell?.newIssueViewEl) pageShell.newIssueViewEl._agDrawerDirty = true;
         storeState.rightMode = 'thread';
         storeState.authReady = true;
         storeState.showAuthPrompt = false;
@@ -7729,6 +7888,7 @@
         }
 
         storeState.prForm = { head: '', base: 'main', title: '', body: '', appendChecklist: true };
+        if (pageShell?.newPrViewEl) pageShell.newPrViewEl._agDrawerDirty = true;
         storeState.rightMode = 'thread';
         storeState.authReady = true;
         storeState.showAuthPrompt = false;
@@ -7917,7 +8077,7 @@
 
     let lightThemeFallbackCache = { sig: '', ts: 0, isLight: false };
     let sidebarBtnStyleCache = { refBtn: null, isLight: false, sig: '', ts: 0, box: null, cssVars: null };
-    let hostPaletteTokensCache = { isLight: false, sig: '', ts: 0, tokens: null };
+    let hostPaletteTokensCache = { isLight: false, surfaceKind: '', sig: '', ts: 0, tokens: null };
 
     function readZeroReflowHostThemeSig() {
       const meter = doc?.getElementById?.('ag-context-meter') || null;
@@ -7926,16 +8086,28 @@
       return [
         meter?.getAttribute?.('data-panel-tone') || '',
         meter?.getAttribute?.('data-theme') || '',
+        meter?.getAttribute?.('data-ag-lite-mode') || '',
         meter?.style?.getPropertyValue?.('--ag-host-bg') || '',
         meter?.style?.getPropertyValue?.('--ag-custom-panel-bg') || '',
+        meter?.style?.getPropertyValue?.('--ag-panel-popover-bg') || '',
+        meter?.style?.getPropertyValue?.('--ag-panel-popover-fg') || '',
+        meter?.style?.getPropertyValue?.('--ag-panel-card') || '',
         meter?.style?.getPropertyValue?.('--ag-host-card') || '',
         meter?.style?.getPropertyValue?.('--ag-host-fg') || '',
         de?.getAttribute?.('data-theme') || '',
+        de?.getAttribute?.('data-ag-popover-tone') || '',
+        de?.getAttribute?.('data-ag-lite-mode') || '',
         de?.className || '',
         de?.style?.getPropertyValue?.('--ag-host-bg') || '',
         de?.style?.getPropertyValue?.('--ag-custom-panel-bg') || '',
+        de?.style?.getPropertyValue?.('--ag-panel-popover-bg') || '',
+        de?.style?.getPropertyValue?.('--ag-panel-popover-fg') || '',
+        de?.style?.getPropertyValue?.('--ag-panel-card') || '',
+        de?.style?.getPropertyValue?.('--ag-host-card') || '',
+        de?.style?.getPropertyValue?.('--ag-host-fg') || '',
         body?.getAttribute?.('data-host-theme') || '',
         body?.getAttribute?.('data-theme') || '',
+        body?.getAttribute?.('data-ag-lite-mode') || '',
         body?.className || ''
       ].join('|');
     }
@@ -7957,8 +8129,6 @@
         const de = doc?.documentElement;
         const body = doc?.body;
         const meter = doc?.getElementById?.('ag-context-meter');
-        const panelTone = meter?.getAttribute?.('data-panel-tone');
-        if (panelTone === 'light' || panelTone === 'dark') return panelTone === 'light';
         const meterMode = meter?.getAttribute?.('data-theme');
         if (meterMode === 'light' || meterMode === 'dark') return meterMode === 'light';
         const hostAttr = String(
@@ -7968,6 +8138,8 @@
           || ''
         ).toLowerCase();
         if (hostAttr === 'light' || hostAttr === 'dark') return hostAttr === 'light';
+        const panelTone = meter?.getAttribute?.('data-panel-tone');
+        if (panelTone === 'light' || panelTone === 'dark') return panelTone === 'light';
         const cls = `${de?.className || ''} ${body?.className || ''}`.toLowerCase();
         if (/(^|\s)(light|theme-light|vscode-light)(\s|$)/.test(cls)) return true;
         if (/(^|\s)(dark|theme-dark|vscode-dark)(\s|$)/.test(cls)) return false;
@@ -8004,6 +8176,11 @@
     let sidebarMutationFallbackTimer = null;
     let syncMountExecCount = 0;
     let lastSyncedThemeSig = '';
+    let lastSyncedLiteSig = '';
+    let liteModeEventOverride = null;
+    const handledLiteEvents = typeof WeakSet === 'function' ? new WeakSet() : null;
+    const composingInputs = typeof WeakSet === 'function' ? new WeakSet() : null;
+    let focusRestoreDepth = 0;
     let activeSingletonToken = null;
     const isSupersededInstance = () => Boolean(
       activeSingletonToken
@@ -8109,8 +8286,72 @@
       tickerRafIds.clear();
     }
 
+    function isInputComposing(el) {
+      return Boolean(el && composingInputs && composingInputs.has(el));
+    }
+
+    function bindSurfaceCompositionTracking(surfaceEl) {
+      if (!surfaceEl || surfaceEl._agCompTracked || typeof surfaceEl.addEventListener !== 'function') return;
+      surfaceEl._agCompTracked = true;
+      surfaceEl.addEventListener('compositionstart', (ev) => {
+        if (ev?.target && composingInputs) composingInputs.add(ev.target);
+      }, true);
+      surfaceEl.addEventListener('compositionend', (ev) => {
+        if (ev?.target && composingInputs) composingInputs.delete(ev.target);
+      }, true);
+    }
+
+    function isCommunityLiteMode() {
+      if (liteModeEventOverride === true) return true;
+      try {
+        if (doc?.documentElement?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        if (doc?.body?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        const meter = doc?.getElementById?.('ag-context-meter');
+        if (meter?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+      } catch { }
+      return false;
+    }
+
+    function syncCommunityLiteModeAttrOnSurface(surfaceEl) {
+      if (!surfaceEl) return;
+      const lite = isCommunityLiteMode();
+      if (lite) {
+        if (surfaceEl.getAttribute?.('data-cl-lite-mode') !== 'true') {
+          surfaceEl.setAttribute('data-cl-lite-mode', 'true');
+        }
+      } else if (surfaceEl.hasAttribute?.('data-cl-lite-mode')) {
+        surfaceEl.removeAttribute('data-cl-lite-mode');
+      }
+    }
+
+    function syncCommunityLiteModeState(explicitEnabled = null) {
+      if (typeof explicitEnabled === 'boolean') {
+        liteModeEventOverride = explicitEnabled;
+      } else {
+        liteModeEventOverride = null;
+      }
+      const lite = isCommunityLiteMode();
+      syncCommunityLiteModeAttrOnSurface(pageEl);
+      syncCommunityLiteModeAttrOnSurface(floatingEl);
+      if (lite) {
+        cancelPendingTickerRafs();
+      }
+      syncAllTickerTracksPlayState();
+      return lite;
+    }
+
+    function onLiteModeChange(ev) {
+      if (disposed) return;
+      if (ev && handledLiteEvents) {
+        if (handledLiteEvents.has(ev)) return;
+        handledLiteEvents.add(ev);
+      }
+      const enabled = typeof ev?.detail?.enabled === 'boolean' ? ev.detail.enabled : null;
+      syncCommunityLiteModeState(enabled);
+    }
+
     function shouldSuspendTickerAnimations(surface = 'any') {
-      if (disposed || isCommunityDocHidden() || storeState.paused) return true;
+      if (disposed || isCommunityDocHidden() || storeState.paused || isCommunityLiteMode() || isReducedMotionPreferred()) return true;
       if (surface === 'floating') return !viewState.floatingOpen || viewState.floatingCollapsed;
       if (surface === 'fullpage') return !viewState.fullPageOpen;
       return (!viewState.fullPageOpen && (!viewState.floatingOpen || viewState.floatingCollapsed));
@@ -8118,12 +8359,13 @@
 
     function syncTrackWebAnimationsState(track, shouldPause) {
       if (!track || typeof track.getAnimations !== 'function') return;
+      const effectivePause = Boolean(shouldPause || isCommunityLiteMode() || isReducedMotionPreferred());
       try {
         const anims = track.getAnimations();
         if (!Array.isArray(anims)) return;
         for (const anim of anims) {
           if (!anim) continue;
-          if (shouldPause) {
+          if (effectivePause) {
             if (typeof anim.pause === 'function') anim.pause();
           } else {
             if (typeof anim.playbackRate === 'number') anim.playbackRate = storeState.tickerSpeed;
@@ -8134,7 +8376,7 @@
     }
 
     function syncAllTickerTracksPlayState() {
-      const hiddenOrPaused = isCommunityDocHidden() || storeState.paused;
+      const hiddenOrPaused = isCommunityDocHidden() || storeState.paused || isCommunityLiteMode() || isReducedMotionPreferred();
       if (pageEl) {
         const pauseFull = hiddenOrPaused || !viewState.fullPageOpen;
         for (const tr of Array.from(pageEl.querySelectorAll?.('.ag-cl-marquee-track') || [])) {
@@ -8359,15 +8601,37 @@
     }
 
     function updateSyncIndicatorOnly() {
-      if (!pageEl) return;
-      const pill = pageEl.querySelector?.('[data-action="open-repo-issues-status"]');
-      if (pill) populateSyncPill(pill);
-      syncResilienceBar();
-      const countdownNodes = pageEl.querySelectorAll?.('[data-ag-rate-limit-countdown="true"]') || [];
-      if (countdownNodes.length > 0 && storeState.errorCategory === 'rate_limited') {
-        const msg = buildResilienceMessageText();
-        for (const node of countdownNodes) {
-          node.textContent = msg;
+      if (pageEl) {
+        const pill = pageEl.querySelector?.('[data-action="open-repo-issues-status"]');
+        if (pill) populateSyncPill(pill);
+        syncResilienceBar();
+        const countdownNodes = pageEl.querySelectorAll?.('[data-ag-rate-limit-countdown="true"]') || [];
+        if (countdownNodes.length > 0 && storeState.errorCategory === 'rate_limited') {
+          const msg = buildResilienceMessageText();
+          for (const node of countdownNodes) {
+            node.textContent = msg;
+          }
+        }
+      }
+      if (floatingEl && viewState.floatingOpen) {
+        const unreadEl = floatingEl.querySelector?.('.ag-cl-fc-unread');
+        if (unreadEl) {
+          const nextCount = ex('floatingCount', { issues: storeState.openIssuesCount, prs: storeState.openPrsCount });
+          if (unreadEl.textContent !== nextCount) unreadEl.textContent = nextCount;
+        }
+        const fcCountdowns = floatingEl.querySelectorAll?.('[data-ag-rate-limit-countdown="true"]') || [];
+        if (fcCountdowns.length > 0 && storeState.errorCategory === 'rate_limited') {
+          const msg = buildResilienceMessageText();
+          for (const node of fcCountdowns) {
+            node.textContent = msg;
+          }
+        }
+        if (viewState.floatingCollapsed) {
+          const emptyPulse = floatingEl.querySelector?.('.ag-cl-pulse-vp .ag-cl-marquee-track > .ag-cl-pulse-text');
+          if (emptyPulse) {
+            const nextTxt = storeState.syncStatus === 'loading' ? ex('statusSyncing') : ex('statusOffline');
+            if (emptyPulse.textContent !== nextTxt) emptyPulse.textContent = nextTxt;
+          }
         }
       }
     }
@@ -8476,11 +8740,13 @@
       else btn.style.setProperty('--ag-cl-nav-hover-bg', isLight ? 'rgba(10, 10, 12, 0.045)' : 'rgba(255, 255, 255, 0.055)');
     }
 
-    function readHostPaletteTokens(isLight) {
+    function readCommunitySurfacePalette(surfaceKind, hostIsLight) {
+      const kind = surfaceKind === 'floating' ? 'floating' : 'fullpage';
       const now = Date.now();
-      const themeSig = `${isLight ? '1' : '0'}|${readZeroReflowHostThemeSig()}`;
+      const themeSig = `${kind}|${hostIsLight ? '1' : '0'}|${readZeroReflowHostThemeSig()}`;
       if (
-        hostPaletteTokensCache.isLight === isLight
+        hostPaletteTokensCache.surfaceKind === kind
+        && hostPaletteTokensCache.isLight === hostIsLight
         && hostPaletteTokensCache.sig === themeSig
         && (now - hostPaletteTokensCache.ts) < HOST_STYLE_CACHE_TTL_MS
         && hostPaletteTokensCache.tokens
@@ -8506,97 +8772,238 @@
         bodyCs = getCS(body);
       };
 
+      const isVisibleColor = (val) => {
+        const s = String(val || '').trim().toLowerCase();
+        return Boolean(s && s !== 'transparent' && s !== 'rgba(0, 0, 0, 0)' && s !== 'none' && s !== 'inherit');
+      };
+
       const readVar = (name) => {
         for (const node of [meter, de, body]) {
           const inlineVal = node?.style?.getPropertyValue?.(name)?.trim() || '';
-          if (inlineVal) return inlineVal;
+          if (isVisibleColor(inlineVal)) return inlineVal;
         }
         ensureCs();
         for (const cs of [meterCs, deCs, bodyCs]) {
           const compVal = cs?.getPropertyValue?.(name)?.trim() || '';
-          if (compVal) return compVal;
+          if (isVisibleColor(compVal)) return compVal;
         }
         return '';
       };
 
-      const isVisibleColor = (val) => {
-        const s = String(val || '').trim().toLowerCase();
-        return Boolean(s && s !== 'transparent' && s !== 'rgba(0, 0, 0, 0)' && s !== 'none');
+      const readFirstVar = (names) => {
+        for (const name of names) {
+          const v = readVar(name);
+          if (v) return v;
+        }
+        return '';
       };
 
-      const tokenNames = [
-        '--ag-host-bg',
-        '--ag-host-theme-bg',
-        '--ag-host-card',
-        '--ag-host-surface',
-        '--ag-host-surface-inset',
-        '--ag-host-surface-elevated',
-        '--ag-host-border',
-        '--ag-host-fg',
-        '--ag-host-fg-secondary',
-        '--ag-host-fg-muted',
-        '--ag-host-accent'
-      ];
-      const result = {};
-      for (const name of tokenNames) {
-        const v = readVar(name);
-        if (v) result[name] = v;
-      }
+      const matchesTone = (colorVal, wantLight) => {
+        const parsed = parseCssColorRgba(colorVal);
+        if (!parsed) return false;
+        return prefersDarkInkOnBg(parsed) === Boolean(wantLight);
+      };
 
-      if (!result['--ag-host-bg']) {
-        const customBg = readVar('--ag-custom-panel-bg') || result['--ag-host-theme-bg'];
-        if (isVisibleColor(customBg)) {
-          result['--ag-host-bg'] = customBg;
+      const meterPanelTone = String(meter?.getAttribute?.('data-panel-tone') || '').trim().toLowerCase();
+      const hasMeterPanelTone = meterPanelTone === 'light' || meterPanelTone === 'dark';
+      const customPanelBg = readVar('--ag-custom-panel-bg');
+      const rootPopoverTone = String(
+        de?.getAttribute?.('data-ag-popover-tone')
+        || meter?.getAttribute?.('data-ag-popover-tone')
+        || ''
+      ).trim().toLowerCase();
+      const hasPopoverTone = rootPopoverTone === 'light' || rootPopoverTone === 'dark';
+
+      const panelBgCandidates = kind === 'floating'
+        ? [readVar('--ag-panel-popover-bg'), readVar('--ag-panel-card'), readVar('--ag-host-card'), readVar('--ag-panel-surface')]
+        : [readVar('--ag-panel-card'), readVar('--ag-panel-popover-bg'), readVar('--ag-host-card'), readVar('--ag-panel-surface')];
+
+      let hasCustomPanel = false;
+      let panelIsLight = Boolean(hostIsLight);
+      let effectiveSurfaceBg = '';
+
+      if (customPanelBg || hasMeterPanelTone) {
+        hasCustomPanel = true;
+        if (hasMeterPanelTone) {
+          panelIsLight = meterPanelTone === 'light';
         } else {
-          const candidates = [
+          const parsedCustom = parseCssColorRgba(customPanelBg);
+          if (parsedCustom) panelIsLight = prefersDarkInkOnBg(parsedCustom);
+          else if (hasPopoverTone) panelIsLight = rootPopoverTone === 'light';
+        }
+        if (customPanelBg && matchesTone(customPanelBg, panelIsLight)) {
+          effectiveSurfaceBg = customPanelBg;
+        } else {
+          for (const cand of panelBgCandidates) {
+            if (cand && matchesTone(cand, panelIsLight)) {
+              effectiveSurfaceBg = cand;
+              break;
+            }
+          }
+          if (!effectiveSurfaceBg && customPanelBg) effectiveSurfaceBg = customPanelBg;
+        }
+        if (!effectiveSurfaceBg) {
+          effectiveSurfaceBg = panelIsLight ? '#ffffff' : '#18181c';
+        }
+      } else if (hasPopoverTone && ((rootPopoverTone === 'light') !== Boolean(hostIsLight))) {
+        hasCustomPanel = true;
+        panelIsLight = rootPopoverTone === 'light';
+        for (const cand of panelBgCandidates) {
+          if (cand && matchesTone(cand, panelIsLight)) {
+            effectiveSurfaceBg = cand;
+            break;
+          }
+        }
+        if (!effectiveSurfaceBg) {
+          effectiveSurfaceBg = panelIsLight ? '#ffffff' : '#18181c';
+        }
+      } else {
+        hasCustomPanel = false;
+        panelIsLight = Boolean(hostIsLight);
+        const hostBgCandidate = readFirstVar(['--ag-host-bg', '--ag-host-theme-bg']);
+        if (hostBgCandidate && matchesTone(hostBgCandidate, panelIsLight)) {
+          effectiveSurfaceBg = hostBgCandidate;
+        } else {
+          const domCandidates = [
             doc?.querySelector?.('.agy-shell'),
             doc?.querySelector?.('.bg-background'),
             body,
             de
           ].filter(Boolean);
-          for (const el of candidates) {
+          for (const el of domCandidates) {
             const bg = getCS(el)?.backgroundColor || '';
-            if (isVisibleColor(bg)) {
-              const lum = parseCssLuminance(bg);
-              const matchesTone = lum == null ? true : (isLight ? lum > 0.45 : lum <= 0.45);
-              if (matchesTone) {
-                result['--ag-host-bg'] = bg;
-                break;
-              }
-            }
-          }
-        }
-      }
-      if (!result['--ag-host-fg']) {
-        const candidates = [
-          doc?.querySelector?.('.agy-shell'),
-          doc?.querySelector?.('.bg-background'),
-          body
-        ].filter(Boolean);
-        for (const el of candidates) {
-          const fg = getCS(el)?.color || '';
-          if (isVisibleColor(fg)) {
-            const lum = parseCssLuminance(fg);
-            const matchesTone = lum == null ? true : (isLight ? lum < 0.45 : lum > 0.45);
-            if (matchesTone) {
-              result['--ag-host-fg'] = fg;
+            if (isVisibleColor(bg) && matchesTone(bg, panelIsLight)) {
+              effectiveSurfaceBg = bg;
               break;
             }
           }
         }
+        if (!effectiveSurfaceBg) {
+          effectiveSurfaceBg = hostBgCandidate || (panelIsLight ? '#f9fafb' : '#181818');
+        }
       }
-      hostPaletteTokensCache = { isLight, sig: themeSig, ts: now, tokens: result };
-      return result;
+
+      const bgRgba = parseCssColorRgba(effectiveSurfaceBg)
+        || (panelIsLight ? { r: 255, g: 255, b: 255, a: 1 } : { r: 24, g: 24, b: 28, a: 1 });
+      const effectiveBgHex = rgbToHexStr(bgRgba.r, bgRgba.g, bgRgba.b);
+
+      const pickReadableFg = (candidates, minRatio) => solveReadableTextColor(candidates, [bgRgba], minRatio);
+
+      const rawFg = readFirstVar(['--ag-panel-popover-fg', '--ag-host-fg']);
+      let domFg = '';
+      if (!rawFg) {
+        for (const el of [doc?.querySelector?.('.agy-shell'), doc?.querySelector?.('.bg-background'), body].filter(Boolean)) {
+          const col = getCS(el)?.color || '';
+          if (isVisibleColor(col)) {
+            domFg = col;
+            break;
+          }
+        }
+      }
+      const fgHex = pickReadableFg(
+        [rawFg, domFg, panelIsLight ? '#18181b' : '#ececef', panelIsLight ? '#000000' : '#ffffff'],
+        4.65
+      );
+      const fgRgba = parseCssColorRgba(fgHex);
+
+      const rawFgSec = readFirstVar(['--ag-panel-popover-fg-secondary', '--ag-host-fg-secondary']);
+      const fgSecHex = pickReadableFg(
+        [rawFgSec, panelIsLight ? '#3f3f46' : '#d4d4d8', fgHex],
+        4.55
+      );
+      const rawFgMuted = readFirstVar(['--ag-panel-popover-fg-muted', '--ag-host-fg-muted']);
+      const fgMutedHex = pickReadableFg(
+        [rawFgMuted, panelIsLight ? '#52525b' : '#a1a1aa', fgSecHex, fgHex],
+        4.55
+      );
+
+      const pickMatchingSurface = (names) => {
+        for (const name of names) {
+          const val = readVar(name);
+          const parsed = parseCssColorRgba(val);
+          if (!parsed) continue;
+          const solid = compositeRgbaOver(parsed, bgRgba);
+          if (computeContrastBetweenRgba(fgRgba, solid) >= 4.5 && prefersDarkInkOnBg(solid) === panelIsLight) {
+            return val;
+          }
+        }
+        return '';
+      };
+
+      const cardVal = pickMatchingSurface(hasCustomPanel ? ['--ag-panel-card', '--ag-host-card'] : ['--ag-host-card', '--ag-panel-card']);
+      const surfaceVal = pickMatchingSurface(hasCustomPanel ? ['--ag-panel-surface', '--ag-host-surface'] : ['--ag-host-surface', '--ag-panel-surface']);
+      const insetVal = pickMatchingSurface(hasCustomPanel ? ['--ag-panel-inset', '--ag-host-surface-inset'] : ['--ag-host-surface-inset', '--ag-panel-inset']);
+      const elevVal = pickMatchingSurface(hasCustomPanel ? ['--ag-panel-elevated', '--ag-host-surface-elevated'] : ['--ag-host-surface-elevated', '--ag-panel-elevated']);
+      const borderVal = readVar('--ag-host-border');
+      const accentVal = readVar('--ag-host-accent');
+
+      const primaryHoverRgba = mixRgbColors(fgRgba, bgRgba, panelIsLight ? 0.14 : 0.12);
+      const primaryFgHex = solveReadableTextColor(
+        [effectiveBgHex, panelIsLight ? '#ffffff' : '#181818', '#ffffff', '#000000'],
+        [fgRgba, primaryHoverRgba],
+        4.65
+      );
+
+      const cardRgba = cardVal
+        ? compositeRgbaOver(parseCssColorRgba(cardVal), bgRgba)
+        : (panelIsLight ? bgRgba : mixRgbColors(bgRgba, { r: 255, g: 255, b: 255, a: 1 }, 0.08));
+      const emeraldBgRgba = panelIsLight
+        ? { r: 5, g: 150, b: 105, a: 0.10 }
+        : { r: 52, g: 211, b: 153, a: 0.13 };
+      const unreadCompBg = compositeRgbaOver(emeraldBgRgba, cardRgba);
+      const unreadFgHex = solveReadableTextColor(
+        panelIsLight
+          ? ['#047857', '#065f46', fgHex, '#000000']
+          : ['#4ade80', '#6ee7b7', '#a7f3d0', fgHex, '#ffffff'],
+        [unreadCompBg, cardRgba],
+        4.65
+      );
+
+      const vars = {
+        '--cl-surface-bg': hasCustomPanel ? effectiveSurfaceBg : '',
+        '--cl-surface-primary-fg': primaryFgHex,
+        '--cl-unread-fg': unreadFgHex,
+        '--ag-host-bg': hasCustomPanel ? '' : effectiveSurfaceBg,
+        '--ag-host-theme-bg': hasCustomPanel ? '' : readVar('--ag-host-theme-bg'),
+        '--ag-host-card': cardVal,
+        '--ag-host-surface': surfaceVal,
+        '--ag-host-surface-inset': insetVal,
+        '--ag-host-surface-elevated': elevVal,
+        '--ag-host-border': borderVal,
+        '--ag-host-fg': fgHex,
+        '--ag-host-fg-secondary': fgSecHex,
+        '--ag-host-fg-muted': fgMutedHex,
+        '--ag-host-accent': accentVal
+      };
+
+      const resolved = {
+        panelIsLight,
+        hasCustomPanel,
+        effectiveSurfaceBg,
+        vars
+      };
+      hostPaletteTokensCache = { isLight: hostIsLight, surfaceKind: kind, sig: themeSig, ts: now, tokens: resolved };
+      return resolved;
     }
 
-    function applyHostPaletteToSurface(surfaceEl, isLight) {
+    function applyHostPaletteToSurface(surfaceEl, hostIsLight, surfaceKind = 'fullpage') {
       if (!surfaceEl || !surfaceEl.style) return;
-      const nextThemeAttr = isLight ? 'light' : 'dark';
+      const resolved = readCommunitySurfacePalette(surfaceKind, hostIsLight);
+      const nextThemeAttr = resolved.panelIsLight ? 'light' : 'dark';
       if (surfaceEl.getAttribute?.('data-ag-theme') !== nextThemeAttr) {
         surfaceEl.setAttribute('data-ag-theme', nextThemeAttr);
       }
-      const tokens = readHostPaletteTokens(isLight);
+      if (resolved.hasCustomPanel) {
+        if (surfaceEl.getAttribute?.('data-ag-panel-override') !== 'true') {
+          surfaceEl.setAttribute('data-ag-panel-override', 'true');
+        }
+      } else if (surfaceEl.hasAttribute?.('data-ag-panel-override')) {
+        surfaceEl.removeAttribute('data-ag-panel-override');
+      }
       const tokenNames = [
+        '--cl-surface-bg',
+        '--cl-surface-primary-fg',
+        '--cl-unread-fg',
         '--ag-host-bg',
         '--ag-host-theme-bg',
         '--ag-host-card',
@@ -8609,11 +9016,11 @@
         '--ag-host-fg-muted',
         '--ag-host-accent'
       ];
-      const palSig = `${nextThemeAttr}|` + tokenNames.map((n) => tokens[n] || '').join('|');
+      const palSig = `${surfaceKind}|${nextThemeAttr}|${resolved.hasCustomPanel ? 1 : 0}|${resolved.effectiveSurfaceBg}|` + tokenNames.map((n) => resolved.vars[n] || '').join('|');
       if (surfaceEl._agLastPaletteSig === palSig) return;
       surfaceEl._agLastPaletteSig = palSig;
       for (const name of tokenNames) {
-        if (tokens[name]) surfaceEl.style.setProperty(name, tokens[name]);
+        if (resolved.vars[name]) surfaceEl.style.setProperty(name, resolved.vars[name]);
         else surfaceEl.style.removeProperty(name);
       }
     }
@@ -8621,13 +9028,13 @@
     function syncAllThemes() {
       if (disposed || !doc) return;
       invalidateHostStyleCaches();
-      const isLight = resolveLightTheme();
+      const hostIsLight = resolveLightTheme();
       if (sidebarBtnEl) {
         const anchor = findSidebarCommunityAnchor(doc);
-        syncSidebarBtnGeometryAndTheme(sidebarBtnEl, anchor?.referenceBtn || null, isLight);
+        syncSidebarBtnGeometryAndTheme(sidebarBtnEl, anchor?.referenceBtn || null, hostIsLight);
       }
-      if (pageEl) applyHostPaletteToSurface(pageEl, isLight);
-      if (floatingEl) applyHostPaletteToSurface(floatingEl, isLight);
+      if (pageEl) applyHostPaletteToSurface(pageEl, hostIsLight, 'fullpage');
+      if (floatingEl) applyHostPaletteToSurface(floatingEl, hostIsLight, 'floating');
     }
 
     function muteOtherSidebarItems() {
@@ -9193,6 +9600,10 @@
       const spd = TICKER_SPEED_OPTIONS.includes(Number(speed)) ? Number(speed) : 1;
       track.style.setProperty('--ag-cl-speed', String(spd));
       track.setAttribute('data-ticker-rate', String(spd));
+      if (isCommunityLiteMode() || isReducedMotionPreferred()) {
+        syncTrackWebAnimationsState(track, true);
+        return;
+      }
       try {
         if (typeof track.getAnimations === 'function') {
           const anims = track.getAnimations();
@@ -9221,6 +9632,7 @@
           b.setAttribute('aria-pressed', match ? 'true' : 'false');
         });
       }
+      syncAllTickerTracksPlayState();
     }
 
     function isTickerCloneNode(el) {
@@ -10166,24 +10578,33 @@
       catLbl.textContent = ex('fieldCategory');
       catField.appendChild(catLbl);
 
-      catField.appendChild(buildCustomDropdown({
-        ariaLabel: ex('pickCategoryAria'),
-        triggerAction: 'toggle-issue-category-picker',
-        selectedId: storeState.issueForm.category,
-        direction: 'down',
-        fullWidth: true,
-        options: ISSUE_CATEGORIES.map((c) => ({
-          id: c.id,
-          label: ex(c.labelKey),
-          sub: c.prefix,
-          icon: c.icon,
-          dotColor: c.dotColor
-        })),
-        onPick: (pickedId) => {
-          storeState.issueForm.category = pickedId;
-          rerenderActiveSurfaces();
-        }
-      }));
+      const catDropdownHost = doc.createElement('div');
+      let lastCatId = '';
+      const renderCatDropdown = () => {
+        const curCat = String(storeState.issueForm.category || 'feedback');
+        if (lastCatId === curCat && catDropdownHost.childElementCount > 0) return;
+        lastCatId = curCat;
+        catDropdownHost.replaceChildren(buildCustomDropdown({
+          ariaLabel: ex('pickCategoryAria'),
+          triggerAction: 'toggle-issue-category-picker',
+          selectedId: curCat,
+          direction: 'down',
+          fullWidth: true,
+          options: ISSUE_CATEGORIES.map((c) => ({
+            id: c.id,
+            label: ex(c.labelKey),
+            sub: c.prefix,
+            icon: c.icon,
+            dotColor: c.dotColor
+          })),
+          onPick: (pickedId) => {
+            storeState.issueForm.category = pickedId;
+            renderCatDropdown();
+          }
+        }));
+      };
+      renderCatDropdown();
+      catField.appendChild(catDropdownHost);
       form.appendChild(catField);
 
       const titleField = doc.createElement('div');
@@ -10273,8 +10694,18 @@
 
       frag.appendChild(form);
 
-      const authBar = buildAuthBannerIfNeeded(surfaceEl, 'issue');
-      if (authBar) frag.appendChild(authBar);
+      const authBarHost = doc.createElement('div');
+      let lastDrawerAuthFp = '';
+      const syncDrawerAuthBar = () => {
+        const fp = `${lang}|${storeState.showAuthPrompt ? 1 : 0}|${storeState.authPromptContext}|${storeState.authInProgress ? 1 : 0}|${storeState.authUserCode}|issue`;
+        if (lastDrawerAuthFp === fp) return;
+        lastDrawerAuthFp = fp;
+        authBarHost.replaceChildren();
+        const authBar = buildAuthBannerIfNeeded(surfaceEl, 'issue');
+        if (authBar) authBarHost.appendChild(authBar);
+      };
+      syncDrawerAuthBar();
+      frag.appendChild(authBarHost);
 
       const footer = doc.createElement('div');
       footer.className = 'ag-cl-drawer-footer';
@@ -10318,6 +10749,23 @@
       footer.appendChild(opsLeft);
       footer.appendChild(makePureXIconButton());
       frag.appendChild(footer);
+
+      frag._agDrawerApi = {
+        kind: 'new-issue',
+        lang,
+        sync: () => {
+          renderCatDropdown();
+          if (doc.activeElement !== titleInput && !isInputComposing(titleInput) && titleInput.value !== storeState.issueForm.title) {
+            titleInput.value = storeState.issueForm.title;
+          }
+          if (doc.activeElement !== bodyArea && !isInputComposing(bodyArea) && bodyArea.value !== storeState.issueForm.body) {
+            bodyArea.value = storeState.issueForm.body;
+          }
+          submitBtn.disabled = storeState.creatingIssue;
+          sSp.textContent = storeState.creatingIssue ? ex('btnSubmitting') : ex('btnCreateIssue');
+          syncDrawerAuthBar();
+        }
+      };
 
       return frag;
     }
@@ -10480,8 +10928,18 @@
 
       frag.appendChild(form);
 
-      const authBar = buildAuthBannerIfNeeded(surfaceEl, 'pr');
-      if (authBar) frag.appendChild(authBar);
+      const authBarHost = doc.createElement('div');
+      let lastDrawerAuthFp = '';
+      const syncDrawerAuthBar = () => {
+        const fp = `${lang}|${storeState.showAuthPrompt ? 1 : 0}|${storeState.authPromptContext}|${storeState.authInProgress ? 1 : 0}|${storeState.authUserCode}|pr`;
+        if (lastDrawerAuthFp === fp) return;
+        lastDrawerAuthFp = fp;
+        authBarHost.replaceChildren();
+        const authBar = buildAuthBannerIfNeeded(surfaceEl, 'pr');
+        if (authBar) authBarHost.appendChild(authBar);
+      };
+      syncDrawerAuthBar();
+      frag.appendChild(authBarHost);
 
       const footer = doc.createElement('div');
       footer.className = 'ag-cl-drawer-footer';
@@ -10524,6 +10982,29 @@
       footer.appendChild(opsLeft);
       footer.appendChild(makePureXIconButton());
       frag.appendChild(footer);
+
+      frag._agDrawerApi = {
+        kind: 'new-pr',
+        lang,
+        sync: () => {
+          if (doc.activeElement !== headInput && !isInputComposing(headInput) && headInput.value !== storeState.prForm.head) {
+            headInput.value = storeState.prForm.head;
+          }
+          const wantBase = storeState.prForm.base || 'main';
+          if (doc.activeElement !== baseInput && !isInputComposing(baseInput) && baseInput.value !== wantBase) {
+            baseInput.value = wantBase;
+          }
+          if (doc.activeElement !== titleInput && !isInputComposing(titleInput) && titleInput.value !== storeState.prForm.title) {
+            titleInput.value = storeState.prForm.title;
+          }
+          if (doc.activeElement !== bodyArea && !isInputComposing(bodyArea) && bodyArea.value !== storeState.prForm.body) {
+            bodyArea.value = storeState.prForm.body;
+          }
+          submitBtn.disabled = storeState.creatingPr;
+          sSp.textContent = storeState.creatingPr ? ex('btnSubmitting') : ex('btnCreatePr');
+          syncDrawerAuthBar();
+        }
+      };
 
       return frag;
     }
@@ -11131,47 +11612,59 @@
         input.placeholder = formatComposerPlaceholder(targetNum, activeThread?.title, ex, 28);
         input.value = String(storeState.draftByThread[targetNum] || '');
         input.setAttribute('aria-label', tx('communityLounge.composerInputAria'));
+        const getCurNum = () => Number(input.getAttribute('data-composer-thread')) || storeState.activeThreadNumber || ISSUE_NUMBER;
         input.addEventListener('input', () => {
-          storeState.draftByThread[targetNum] = input.value;
+          storeState.draftByThread[getCurNum()] = input.value;
         });
         bindImeEnterGuard(input);
 
-        const poolThreads = getFilteredThreads(storeState.floatingFilter, '');
-        const listForPicker = poolThreads.length ? poolThreads : storeState.threads;
-        const options = listForPicker.slice(0, 24).map((t) => {
-          const im = resolveThreadIconMeta(t);
-          return {
-            id: String(t.number),
-            triggerLabel: `#${t.number} ${t.title.slice(0, 14)}`,
-            label: `#${t.number} ${t.title}`,
-            sub: `${t.commentsCount}`,
-            icon: im.icon,
-            iconTone: im.tone
-          };
-        });
-        if (!options.length) {
-          options.push({
-            id: String(targetNum),
-            triggerLabel: `#${targetNum}`,
-            label: `#${targetNum}`,
-            icon: 'issueOpen',
-            iconTone: 'emerald'
+        const pickerHost = doc.createElement('span');
+        pickerHost.style.display = 'contents';
+        let lastPickerFp = '';
+        const syncPickerDropdown = (num) => {
+          const poolThreads = getFilteredThreads(storeState.floatingFilter, '');
+          const listForPicker = poolThreads.length ? poolThreads : storeState.threads;
+          const options = listForPicker.slice(0, 24).map((t) => {
+            const im = resolveThreadIconMeta(t);
+            return {
+              id: String(t.number),
+              triggerLabel: `#${t.number} ${t.title.slice(0, 14)}`,
+              label: `#${t.number} ${t.title}`,
+              sub: `${t.commentsCount}`,
+              icon: im.icon,
+              iconTone: im.tone
+            };
           });
-        }
-        form.appendChild(buildCustomDropdown({
-          ariaLabel: ex('pickThreadAria'),
-          triggerAction: 'toggle-floating-thread-picker',
-          selectedId: String(targetNum),
-          direction: 'up',
-          fullWidth: false,
-          options,
-          onPick: (pickedNum) => selectThread(Number(pickedNum), { force: true })
-        }));
+          if (!options.length) {
+            options.push({
+              id: String(num),
+              triggerLabel: `#${num}`,
+              label: `#${num}`,
+              icon: 'issueOpen',
+              iconTone: 'emerald'
+            });
+          }
+          const fp = `${lang}|${num}|${options.map((o) => `${o.id}:${o.sub || ''}:${o.label}`).join(',')}`;
+          if (fp === lastPickerFp && pickerHost.childElementCount > 0) return;
+          lastPickerFp = fp;
+          pickerHost.replaceChildren(buildCustomDropdown({
+            ariaLabel: ex('pickThreadAria'),
+            triggerAction: 'toggle-floating-thread-picker',
+            selectedId: String(num),
+            direction: 'up',
+            fullWidth: false,
+            options,
+            onPick: (pickedNum) => selectThread(Number(pickedNum), { force: true })
+          }));
+        };
+        syncPickerDropdown(targetNum);
+        form.appendChild(pickerHost);
+
         const compactUploader = bindImageUploadHandlers({
           inputEl: input,
           dropTargetEl: form,
           surfaceEl,
-          onSyncDraft: (nextVal) => { storeState.draftByThread[targetNum] = nextVal; }
+          onSyncDraft: (nextVal) => { storeState.draftByThread[getCurNum()] = nextVal; }
         });
         const compactPickBtn = doc.createElement('button');
         compactPickBtn.type = 'button';
@@ -11200,9 +11693,33 @@
         form.addEventListener('submit', async (ev) => {
           ev.preventDefault();
           if (storeState.posting) return;
-          const res = await postMessage({ number: targetNum, body: input.value }, surfaceEl);
+          const res = await postMessage({ number: getCurNum(), body: input.value }, surfaceEl);
           if (!res.ok && res.message) showToastOn(surfaceEl, res.message);
         });
+
+        form._agCompactComposerApi = {
+          input,
+          syncThreadMeta: (threadObj, num, resetAfterPost = false) => {
+            const prevNum = Number(input.getAttribute('data-composer-thread')) || 0;
+            if (prevNum !== num) {
+              input.setAttribute('data-composer-thread', String(num));
+            }
+            const nextPh = formatComposerPlaceholder(num, threadObj?.title, ex, 28);
+            if (input.placeholder !== nextPh) input.placeholder = nextPh;
+            const desiredDraft = String(storeState.draftByThread[num] || '');
+            const shouldReset = Boolean(resetAfterPost && desiredDraft === '');
+            if (prevNum !== num || shouldReset || (doc.activeElement !== input && !isInputComposing(input) && input.value !== desiredDraft)) {
+              if (input.value !== desiredDraft) input.value = desiredDraft;
+            }
+            syncPickerDropdown(num);
+            sendBtn.disabled = storeState.posting;
+            sendTxt.textContent = storeState.posting ? ex('btnSending') : ex('btnSendReply');
+          },
+          syncBusy: () => {
+            sendBtn.disabled = storeState.posting;
+            sendTxt.textContent = storeState.posting ? ex('btnSending') : ex('btnSendReply');
+          }
+        };
         return form;
       }
 
@@ -11742,13 +12259,17 @@
         if (!res.ok && res.message) showToastOn(surfaceEl, res.message);
       });
 
-      const syncThreadMeta = (threadObj, num) => {
+      const syncThreadMeta = (threadObj, num, resetAfterPost = false) => {
         const prevNum = Number(textarea.getAttribute('data-composer-thread')) || 0;
-        textarea.setAttribute('data-composer-thread', String(num));
-        textarea.placeholder = formatComposerPlaceholder(num, threadObj?.title, ex, 32);
+        if (prevNum !== num) {
+          textarea.setAttribute('data-composer-thread', String(num));
+        }
+        const nextPh = formatComposerPlaceholder(num, threadObj?.title, ex, 32);
+        if (textarea.placeholder !== nextPh) textarea.placeholder = nextPh;
         const desiredDraft = String(storeState.draftByThread[num] || '');
-        if (prevNum !== num || (doc.activeElement !== textarea && textarea.value !== desiredDraft)) {
-          textarea.value = desiredDraft;
+        const shouldReset = Boolean(resetAfterPost && desiredDraft === '');
+        if (prevNum !== num || shouldReset || (doc.activeElement !== textarea && !isInputComposing(textarea) && textarea.value !== desiredDraft)) {
+          if (textarea.value !== desiredDraft) textarea.value = desiredDraft;
         }
         const im = resolveThreadIconMeta(threadObj || { kind: 'issue', state: 'open' });
         targetPillIconWrap.replaceChildren(createSvg(doc, im.icon, 12, `ag-cl-tone-${im.tone}`));
@@ -11798,6 +12319,9 @@
     function updateComposerBusyState() {
       if (pageShell?.composer?._agComposerApi) {
         pageShell.composer._agComposerApi.syncBusy();
+      }
+      if (floatingEl?._agFcShell?.composer?._agCompactComposerApi) {
+        floatingEl._agFcShell.composer._agCompactComposerApi.syncBusy();
       }
       if (pageShell?.ticker?.danmakuBtn) {
         pageShell.ticker.danmakuBtn.disabled = storeState.posting;
@@ -12039,6 +12563,7 @@
         pageEl.setAttribute('data-ag-plugin-i18n', 'true');
         pageEl.setAttribute('data-ag-no-drag-surface', 'true');
         pageEl.hidden = true;
+        bindSurfaceCompositionTracking(pageEl);
       }
       if (pageEl.parentElement !== host) host.appendChild(pageEl);
       return pageEl;
@@ -13197,7 +13722,11 @@
         const authBar = buildAuthBannerIfNeeded(shell.pg, 'comment');
         if (authBar) shell.authBarHost.appendChild(authBar);
       }
-      shell.composer._agComposerApi.syncThreadMeta(activeThread, targetNum);
+      shell.composer._agComposerApi.syncThreadMeta(
+        activeThread,
+        targetNum,
+        Number(opts.resetComposerAfterPost) === targetNum
+      );
     }
 
     function renderFullPage(opts = {}) {
@@ -13209,7 +13738,8 @@
       const langChanged = shell.lastLang !== lang;
       shell.lastLang = lang;
 
-      applyHostPaletteToSurface(pg, resolveLightTheme());
+      applyHostPaletteToSurface(pg, resolveLightTheme(), 'fullpage');
+      syncCommunityLiteModeAttrOnSurface(pg);
       positionFullPage();
       syncPausedStateView();
       syncBannerView();
@@ -13268,18 +13798,47 @@
       shell.newPrViewEl.hidden = mode !== 'new-pr';
 
       if (mode === 'new-issue') {
-        const focusSnap = captureInputFocusState();
-        shell.newIssueViewEl.replaceChildren(buildNewIssueDrawer(pg));
-        restoreInputFocusState(focusSnap);
+        const ae = doc?.activeElement;
+        const canReuseIssueDrawer = Boolean(
+          shell.newIssueViewEl._agDrawerApi
+          && shell.newIssueViewEl._agDrawerApi.kind === 'new-issue'
+          && shell.newIssueViewEl.childElementCount > 0
+          && !shell.newIssueViewEl._agDrawerDirty
+          && (!langChanged || (shell.newIssueViewEl.contains?.(ae) && isInputComposing(ae)))
+        );
+        if (canReuseIssueDrawer) {
+          shell.newIssueViewEl._agDrawerApi.sync();
+        } else {
+          const frag = buildNewIssueDrawer(pg);
+          const api = frag._agDrawerApi;
+          shell.newIssueViewEl.replaceChildren(frag);
+          shell.newIssueViewEl._agDrawerApi = api;
+          shell.newIssueViewEl._agDrawerDirty = false;
+        }
       } else if (mode === 'new-pr') {
-        const focusSnap = captureInputFocusState();
-        shell.newPrViewEl.replaceChildren(buildNewPrDrawer(pg));
-        restoreInputFocusState(focusSnap);
+        const ae = doc?.activeElement;
+        const canReusePrDrawer = Boolean(
+          shell.newPrViewEl._agDrawerApi
+          && shell.newPrViewEl._agDrawerApi.kind === 'new-pr'
+          && shell.newPrViewEl.childElementCount > 0
+          && !shell.newPrViewEl._agDrawerDirty
+          && (!langChanged || (shell.newPrViewEl.contains?.(ae) && isInputComposing(ae)))
+        );
+        if (canReusePrDrawer) {
+          shell.newPrViewEl._agDrawerApi.sync();
+        } else {
+          const frag = buildNewPrDrawer(pg);
+          const api = frag._agDrawerApi;
+          shell.newPrViewEl.replaceChildren(frag);
+          shell.newPrViewEl._agDrawerApi = api;
+          shell.newPrViewEl._agDrawerDirty = false;
+        }
       } else {
         syncPersistentDetailPane({
           forceOp: langChanged,
           forceComments: langChanged,
-          scrollToNewComment: Boolean(opts.scrollToNewComment)
+          scrollToNewComment: Boolean(opts.scrollToNewComment),
+          resetComposerAfterPost: Number(opts.resetComposerAfterPost) || 0
         });
       }
       syncLeftPaneCollapsedView();
@@ -13304,9 +13863,16 @@
         floatingEl.setAttribute('data-ag-plugin-i18n', 'true');
         floatingEl.setAttribute('data-ag-no-drag-surface', 'true');
         floatingEl.hidden = true;
+        bindSurfaceCompositionTracking(floatingEl);
       }
       if (floatingEl.parentElement !== host) host.appendChild(floatingEl);
       return floatingEl;
+    }
+
+    function clearFloatingCardShell() {
+      if (!floatingEl || !floatingEl._agFcShell) return;
+      try { floatingEl._agFcShell.segDispose?.(); } catch { }
+      floatingEl._agFcShell = null;
     }
 
     function bindFloatingDrag(headEl) {
@@ -13556,9 +14122,8 @@
       const prevThreadNum = Number(fc.getAttribute?.('data-fc-thread') || 0);
       const curThreadNum = Number(storeState.activeThreadNumber || ISSUE_NUMBER);
 
-      closeOpenDropdown();
-      disposeSegs();
-      applyHostPaletteToSurface(fc, resolveLightTheme());
+      applyHostPaletteToSurface(fc, resolveLightTheme(), 'floating');
+      syncCommunityLiteModeAttrOnSurface(fc);
       fc.setAttribute('data-fc-thread', String(curThreadNum));
       if (storeState.paused) fc.setAttribute('data-cl-paused', 'true');
       else fc.removeAttribute('data-cl-paused');
@@ -13567,6 +14132,116 @@
       const counts = computeFilterCounts(storeState.threads);
       const activeThread = getActiveThreadSummary();
       const comments = getActiveThreadComments();
+      const isColdOffline = !activeThread && storeState.threads.length === 0 && storeState.syncStatus === 'error';
+      const isUnselected = storeState.activeThreadNumber === null && storeState.threads.length > 0;
+      const canUseExpandedShell = Boolean(!viewState.floatingCollapsed && !isColdOffline && !isUnselected);
+
+      const syncExpandedShell = (shell) => {
+        if (shell.cntPill) {
+          const nextCnt = ex('floatingCount', { issues: storeState.openIssuesCount, prs: storeState.openPrsCount });
+          if (shell.cntPill.textContent !== nextCnt) shell.cntPill.textContent = nextCnt;
+        }
+        shell.chSeg._agSegApi.updateItems([
+          { id: 'all', label: ex('filterAllShort'), count: counts.all },
+          { id: 'issues', label: ex('filterIssuesShort'), count: counts.issues },
+          { id: 'prs', label: ex('filterPrsShort'), count: counts.prs }
+        ]);
+        shell.chSeg._agSegApi.setActive(storeState.floatingFilter);
+
+        const pool = buildTickerItems();
+        const tickerFp = `${lang}|${viewState.cardWidth >= 560 ? 2 : 1}|${storeState.paused ? 1 : 0}|${pool.map((p) => `${p.key}:${p.isFresh ? 1 : 0}:${p.text.slice(0, 20)}`).join(',')}`;
+        if (shell.lastTickerFp !== tickerFp) {
+          shell.lastTickerFp = tickerFp;
+          shell.tickerHost.replaceChildren(buildDualLaneTicker(true));
+        }
+
+        const im = resolveThreadIconMeta(activeThread || { kind: 'issue', state: 'open' });
+        const miniOpFp = `${curThreadNum}|${im.icon}|${im.tone}|${activeThread?.title || ''}`;
+        if (shell.lastMiniOpFp !== miniOpFp) {
+          shell.lastMiniOpFp = miniOpFp;
+          shell.miniIconWrap.replaceChildren(createSvg(doc, im.icon, 12, `ag-cl-tone-${im.tone}`));
+          shell.miniTitle.textContent = activeThread ? `#${activeThread.number} ${activeThread.title}` : `#${curThreadNum}`;
+        }
+
+        const recentComments = comments.slice(-20);
+        const streamFp = [
+          lang,
+          curThreadNum,
+          storeState.activeThreadStatus,
+          recentComments.length,
+          recentComments.map((c) => `${c.id}:${c.floor || 0}:${(c.markdownBody || c.body).length}:${c.reactionsCount}:${c.isFresh ? 1 : 0}`).join(',')
+        ].join('|');
+        if (shell.lastStreamFp !== streamFp) {
+          shell.lastStreamFp = streamFp;
+          if (recentComments.length > 0) {
+            const frag = doc.createDocumentFragment();
+            recentComments.forEach((c) => frag.appendChild(buildCommentRow(fc, c, true)));
+            shell.stream.replaceChildren(frag);
+          } else {
+            const empty = doc.createElement('div');
+            empty.className = 'ag-cl-state-card';
+            const tt = doc.createElement('div');
+            tt.className = 'ag-cl-state-title';
+            tt.textContent = storeState.activeThreadStatus === 'loading'
+              ? ex('loadingThreadTitle', { number: curThreadNum })
+              : ex('noRepliesTitle');
+            empty.appendChild(tt);
+            shell.stream.replaceChildren(empty);
+          }
+          if (opts.scrollToNewComment) {
+            shell.stream.scrollTop = storeState.commentSort === 'desc' ? 0 : shell.stream.scrollHeight;
+          } else if (prevThreadNum === curThreadNum) {
+            shell.stream.scrollTop = prevScrollTop;
+          } else {
+            shell.stream.scrollTop = 0;
+          }
+        } else if (opts.scrollToNewComment) {
+          shell.stream.scrollTop = storeState.commentSort === 'desc' ? 0 : shell.stream.scrollHeight;
+        }
+        syncScrollBottomPillVisibility(shell.stream, shell.fcJumpPill);
+        if (typeof win?.requestAnimationFrame === 'function') {
+          win.requestAnimationFrame(() => {
+            if (!disposed) syncScrollBottomPillVisibility(shell.stream, shell.fcJumpPill);
+          });
+        }
+
+        const authFp = `${lang}|${storeState.showAuthPrompt ? 1 : 0}|${storeState.authPromptContext}|${storeState.authInProgress ? 1 : 0}|${storeState.authUserCode}|${curThreadNum}`;
+        if (shell.lastAuthFp !== authFp) {
+          shell.lastAuthFp = authFp;
+          shell.authBarHost.replaceChildren();
+          const authBar = buildAuthBannerIfNeeded(fc, 'comment');
+          if (authBar) shell.authBarHost.appendChild(authBar);
+        }
+
+        shell.composer._agCompactComposerApi.syncThreadMeta(
+          activeThread,
+          curThreadNum,
+          Number(opts.resetComposerAfterPost) === curThreadNum
+        );
+
+        const tracks = Array.from(fc.querySelectorAll?.('.ag-cl-marquee-track') || []);
+        tracks.forEach((tr) => {
+          applyTickerSpeedToTrack(tr, storeState.tickerSpeed);
+          syncTrackWebAnimationsState(tr, shouldSuspendTickerAnimations('floating'));
+        });
+      };
+
+      const existingShell = fc._agFcShell;
+      const activeInFc = Boolean(doc?.activeElement && fc.contains?.(doc.activeElement));
+      if (
+        canUseExpandedShell
+        && existingShell
+        && existingShell.body.parentElement === fc
+        && existingShell.composer.isConnected !== false
+        && (existingShell.lang === lang || (activeInFc && isInputComposing(doc.activeElement)))
+      ) {
+        syncExpandedShell(existingShell);
+        return;
+      }
+
+      closeOpenDropdown();
+      disposeSegs();
+      clearFloatingCardShell();
 
       const head = doc.createElement('div');
       head.className = 'ag-cl-fc-head';
@@ -13580,8 +14255,9 @@
       const leadTxt = doc.createElement('span');
       leadTxt.textContent = ex('floatingLead');
       lead.appendChild(leadTxt);
+      let cntPill = null;
       if (!viewState.floatingCollapsed) {
-        const cntPill = doc.createElement('span');
+        cntPill = doc.createElement('span');
         cntPill.className = 'ag-cl-fc-unread';
         cntPill.textContent = ex('floatingCount', { issues: storeState.openIssuesCount, prs: storeState.openPrsCount });
         lead.appendChild(cntPill);
@@ -13697,6 +14373,149 @@
       body.className = 'ag-cl-fc-body';
       body.hidden = viewState.floatingCollapsed;
 
+      const resizeHandle = doc.createElement('button');
+      resizeHandle.type = 'button';
+      resizeHandle.className = 'ag-cl-fc-resize';
+      resizeHandle.setAttribute('data-action', 'resize-floating-card');
+      resizeHandle.setAttribute('aria-label', tx('communityLounge.resizeAria'));
+      resizeHandle.setAttribute('title', tx('communityLounge.resizeAria'));
+      bindFloatingResize(resizeHandle);
+
+      if (canUseExpandedShell) {
+        const chBar = doc.createElement('div');
+        chBar.className = 'ag-cl-channel-bar';
+        const chScroll = doc.createElement('div');
+        chScroll.className = 'ag-cl-channel-scroll';
+        const chSeg = makeMagneticSeg([
+          { id: 'all', label: ex('filterAllShort'), count: counts.all },
+          { id: 'issues', label: ex('filterIssuesShort'), count: counts.issues },
+          { id: 'prs', label: ex('filterPrsShort'), count: counts.prs }
+        ], storeState.floatingFilter, (nextFilter) => {
+          const targetFilter = (nextFilter !== 'all' && storeState.floatingFilter === nextFilter && isSecondClickToggleDismissEnabled())
+            ? 'all'
+            : nextFilter;
+          storeState.floatingFilter = targetFilter;
+          const filtered = getFilteredThreads(targetFilter, '');
+          if (filtered.length && !filtered.some((t) => t.number === storeState.activeThreadNumber)) {
+            selectThread(filtered[0].number, { force: true });
+          } else {
+            rerenderActiveSurfaces();
+          }
+        }, tx('communityLounge.navAria'), true);
+        chScroll.appendChild(chSeg);
+        chBar.appendChild(chScroll);
+
+        const quickNewBtn = doc.createElement('button');
+        quickNewBtn.type = 'button';
+        quickNewBtn.className = 'ag-cl-btn is-ghost';
+        quickNewBtn.setAttribute('data-action', 'floating-new-topic');
+        quickNewBtn.appendChild(createSvg(doc, 'plus', 10));
+        const qSp = doc.createElement('span');
+        qSp.textContent = ex('floatingQuickNew').replace(/^\+\s*/, '');
+        quickNewBtn.appendChild(qSp);
+        quickNewBtn.addEventListener('click', () => {
+          storeState.rightMode = 'new-issue';
+          openFullPage();
+        });
+        chBar.appendChild(quickNewBtn);
+        body.appendChild(chBar);
+
+        const tickerHost = doc.createElement('div');
+        tickerHost.style.display = 'contents';
+        body.appendChild(tickerHost);
+
+        const miniOp = doc.createElement('div');
+        miniOp.className = 'ag-cl-fc-op-mini';
+        const miniLeft = doc.createElement('span');
+        miniLeft.className = 'ag-cl-fc-op-mini-left';
+        const miniIconWrap = doc.createElement('span');
+        miniIconWrap.style.display = 'inline-flex';
+        const miniTitle = doc.createElement('span');
+        miniTitle.className = 'ag-cl-fc-op-mini-title';
+        miniLeft.appendChild(miniIconWrap);
+        miniLeft.appendChild(miniTitle);
+        miniOp.appendChild(miniLeft);
+
+        const miniOpen = doc.createElement('button');
+        miniOpen.type = 'button';
+        miniOpen.className = 'ag-cl-btn is-ghost';
+        miniOpen.appendChild(createSvg(doc, 'external', 10));
+        miniOpen.addEventListener('click', () => {
+          const curActive = getActiveThreadSummary();
+          const num = curActive?.number || storeState.activeThreadNumber || ISSUE_NUMBER;
+          openExternalSafe(curActive?.htmlUrl || `${REPO_ISSUES_URL}/${num}`);
+        });
+        miniOp.appendChild(miniOpen);
+        body.appendChild(miniOp);
+
+        const streamWrap = doc.createElement('div');
+        streamWrap.className = 'ag-cl-detail-scroll-wrap';
+
+        const stream = doc.createElement('div');
+        stream.className = 'ag-cl-stream';
+
+        const fcJumpPill = doc.createElement('button');
+        fcJumpPill.type = 'button';
+        fcJumpPill.className = 'ag-cl-jump-bottom-pill is-compact';
+        fcJumpPill.setAttribute('data-testid', 'ag-cl-fc-jump-bottom-btn');
+        fcJumpPill.setAttribute('data-action', 'floating-jump-to-bottom');
+        fcJumpPill.setAttribute('aria-hidden', 'true');
+        const fcJumpTip = ux21('jumpToBottomTitle');
+        fcJumpPill.setAttribute('aria-label', fcJumpTip);
+        fcJumpPill.setAttribute('title', fcJumpTip);
+        fcJumpPill.appendChild(createSvg(doc, 'arrowToBottom', 11));
+        const fcJumpTxt = doc.createElement('span');
+        fcJumpTxt.textContent = ux21('jumpToBottom');
+        fcJumpPill.appendChild(fcJumpTxt);
+
+        stream.addEventListener('scroll', () => {
+          syncScrollBottomPillVisibility(stream, fcJumpPill);
+        }, { passive: true });
+        fcJumpPill.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          jumpScrollContainerToBottom(stream, fcJumpPill);
+        });
+
+        streamWrap.appendChild(stream);
+        streamWrap.appendChild(fcJumpPill);
+        body.appendChild(streamWrap);
+
+        const authBarHost = doc.createElement('div');
+        body.appendChild(authBarHost);
+
+        const composer = buildThreadComposer(fc, activeThread, true);
+        body.appendChild(composer);
+
+        const toast = doc.createElement('div');
+        toast.className = 'ag-cl-toast';
+        toast.setAttribute('role', 'status');
+        toast.setAttribute('aria-live', 'polite');
+        body.appendChild(toast);
+
+        fc.replaceChildren(head, body, resizeHandle);
+        const shell = {
+          lang,
+          body,
+          cntPill,
+          chSeg,
+          segDispose: chSeg._agSegApi.dispose,
+          tickerHost,
+          miniIconWrap,
+          miniTitle,
+          stream,
+          fcJumpPill,
+          authBarHost,
+          composer,
+          lastTickerFp: '',
+          lastMiniOpFp: '',
+          lastStreamFp: '',
+          lastAuthFp: ''
+        };
+        fc._agFcShell = shell;
+        syncExpandedShell(shell);
+        return;
+      }
+
       if (!viewState.floatingCollapsed) {
         const chBar = doc.createElement('div');
         chBar.className = 'ag-cl-channel-bar';
@@ -13737,32 +14556,6 @@
 
         body.appendChild(buildDualLaneTicker(true));
 
-        const isColdOffline = !activeThread && storeState.threads.length === 0 && storeState.syncStatus === 'error';
-        const isUnselected = storeState.activeThreadNumber === null && storeState.threads.length > 0;
-        if (!isColdOffline && !isUnselected) {
-          const miniOp = doc.createElement('div');
-          miniOp.className = 'ag-cl-fc-op-mini';
-          const miniLeft = doc.createElement('span');
-          miniLeft.className = 'ag-cl-fc-op-mini-left';
-          const im = resolveThreadIconMeta(activeThread || { kind: 'issue', state: 'open' });
-          miniLeft.appendChild(createSvg(doc, im.icon, 12, `ag-cl-tone-${im.tone}`));
-          const miniTitle = doc.createElement('span');
-          miniTitle.className = 'ag-cl-fc-op-mini-title';
-          miniTitle.textContent = activeThread ? `#${activeThread.number} ${activeThread.title}` : `#${storeState.activeThreadNumber}`;
-          miniLeft.appendChild(miniTitle);
-          miniOp.appendChild(miniLeft);
-
-          const miniOpen = doc.createElement('button');
-          miniOpen.type = 'button';
-          miniOpen.className = 'ag-cl-btn is-ghost';
-          miniOpen.appendChild(createSvg(doc, 'external', 10));
-          miniOpen.addEventListener('click', () => {
-            openExternalSafe(activeThread?.htmlUrl || `${REPO_ISSUES_URL}/${storeState.activeThreadNumber}`);
-          });
-          miniOp.appendChild(miniOpen);
-          body.appendChild(miniOp);
-        }
-
         const streamWrap = doc.createElement('div');
         streamWrap.className = 'ag-cl-detail-scroll-wrap';
 
@@ -13772,18 +14565,6 @@
           stream.appendChild(buildRightOfflineGuideCard(fc));
         } else if (isUnselected) {
           stream.appendChild(buildRightUnselectedGuideCard());
-        } else if (comments.length > 0) {
-          comments.slice(-20).forEach((c) => stream.appendChild(buildCommentRow(fc, c, true)));
-        } else {
-          const empty = doc.createElement('div');
-          empty.className = 'ag-cl-state-card';
-          const tt = doc.createElement('div');
-          tt.className = 'ag-cl-state-title';
-          tt.textContent = storeState.activeThreadStatus === 'loading'
-            ? ex('loadingThreadTitle', { number: storeState.activeThreadNumber })
-            : ex('noRepliesTitle');
-          empty.appendChild(tt);
-          stream.appendChild(empty);
         }
 
         const fcJumpPill = doc.createElement('button');
@@ -13814,9 +14595,6 @@
 
         const authBar = isUnselected ? null : buildAuthBannerIfNeeded(fc, 'comment');
         if (authBar) body.appendChild(authBar);
-        if (!isColdOffline && !isUnselected) {
-          body.appendChild(buildThreadComposer(fc, activeThread, true));
-        }
 
         const toast = doc.createElement('div');
         toast.className = 'ag-cl-toast';
@@ -13824,14 +14602,6 @@
         toast.setAttribute('aria-live', 'polite');
         body.appendChild(toast);
       }
-
-      const resizeHandle = doc.createElement('button');
-      resizeHandle.type = 'button';
-      resizeHandle.className = 'ag-cl-fc-resize';
-      resizeHandle.setAttribute('data-action', 'resize-floating-card');
-      resizeHandle.setAttribute('aria-label', tx('communityLounge.resizeAria'));
-      resizeHandle.setAttribute('title', tx('communityLounge.resizeAria'));
-      bindFloatingResize(resizeHandle);
 
       fc.replaceChildren(head, body, resizeHandle);
       const nextStream = fc.querySelector?.('.ag-cl-stream');
@@ -13879,31 +14649,82 @@
       else if (action === 'danmaku-input') selector = '[data-action="danmaku-input"]';
       if (!selector) return null;
       return {
+        el: ae,
         surface: inCard ? 'card' : 'page',
         selector,
+        threadNum: composerThread || '',
+        value: typeof ae.value === 'string' ? ae.value : '',
         selStart: typeof ae.selectionStart === 'number' ? ae.selectionStart : null,
-        selEnd: typeof ae.selectionEnd === 'number' ? ae.selectionEnd : null
+        selEnd: typeof ae.selectionEnd === 'number' ? ae.selectionEnd : null,
+        selDir: typeof ae.selectionDirection === 'string' ? ae.selectionDirection : 'none',
+        scrollTop: Number.isFinite(ae.scrollTop) ? ae.scrollTop : 0,
+        scrollLeft: Number.isFinite(ae.scrollLeft) ? ae.scrollLeft : 0,
+        composing: isInputComposing(ae)
       };
     }
 
     function restoreInputFocusState(snap) {
-      if (!snap) return;
+      if (!snap || snap.composing) return;
       const root = snap.surface === 'card' ? floatingEl : pageEl;
       const target = root?.querySelector?.(snap.selector);
-      if (!target || typeof target.focus !== 'function') return;
+      if (!target || target.isConnected === false || target.hidden || typeof target.focus !== 'function') return;
+      if (snap.threadNum && target.getAttribute?.('data-composer-thread') !== snap.threadNum) return;
+      if (isInputComposing(target)) return;
+
+      if (target === snap.el) {
+        if (doc?.activeElement !== target) return;
+        const curDir = typeof target.selectionDirection === 'string' ? target.selectionDirection : 'none';
+        const sameValue = target.value === snap.value;
+        const sameSel = snap.selStart === null
+          || (target.selectionStart === snap.selStart
+            && target.selectionEnd === (snap.selEnd ?? snap.selStart)
+            && curDir === (snap.selDir || 'none'));
+        if (!sameValue || !sameSel) {
+          if (sameValue && snap.selStart !== null && typeof target.setSelectionRange === 'function') {
+            try {
+              target.setSelectionRange(snap.selStart, snap.selEnd ?? snap.selStart, snap.selDir || 'none');
+            } catch { }
+          }
+        }
+        try {
+          if (Number.isFinite(snap.scrollTop) && target.scrollTop !== snap.scrollTop) target.scrollTop = snap.scrollTop;
+          if (Number.isFinite(snap.scrollLeft) && target.scrollLeft !== snap.scrollLeft) target.scrollLeft = snap.scrollLeft;
+        } catch { }
+        return;
+      }
+
+      const curAe = doc?.activeElement || null;
+      const focusMovedElsewhere = Boolean(
+        curAe
+        && curAe !== doc.body
+        && curAe !== doc.documentElement
+        && curAe !== pageEl
+        && curAe !== floatingEl
+        && curAe !== target
+      );
+      if (focusMovedElsewhere) return;
+
       try {
         target.focus({ preventScroll: true });
-        if (snap.selStart !== null && typeof target.setSelectionRange === 'function') {
-          target.setSelectionRange(snap.selStart, snap.selEnd ?? snap.selStart);
+        if (snap.selStart !== null && typeof target.setSelectionRange === 'function' && target.value === snap.value) {
+          target.setSelectionRange(snap.selStart, snap.selEnd ?? snap.selStart, snap.selDir || 'none');
         }
+        if (Number.isFinite(snap.scrollTop)) target.scrollTop = snap.scrollTop;
+        if (Number.isFinite(snap.scrollLeft)) target.scrollLeft = snap.scrollLeft;
       } catch { }
     }
 
     function rerenderActiveSurfaces(opts = {}) {
-      const focusSnap = captureInputFocusState();
-      if (viewState.fullPageOpen) renderFullPage(opts);
-      if (viewState.floatingOpen) renderFloatingCard(opts);
-      restoreInputFocusState(focusSnap);
+      const manageFocus = focusRestoreDepth === 0;
+      const focusSnap = manageFocus ? captureInputFocusState() : null;
+      focusRestoreDepth += 1;
+      try {
+        if (viewState.fullPageOpen) renderFullPage(opts);
+        if (viewState.floatingOpen) renderFloatingCard(opts);
+      } finally {
+        focusRestoreDepth = Math.max(0, focusRestoreDepth - 1);
+      }
+      if (manageFocus) restoreInputFocusState(focusSnap);
     }
 
     function syncCommunityHiddenAttr() {
@@ -14038,6 +14859,7 @@
       closeOpenDropdown();
       const wasOpen = viewState.floatingOpen;
       viewState.floatingOpen = false;
+      clearFloatingCardShell();
       teardownHiddenTickerTracks('floating');
       if (floatingEl) {
         floatingEl.hidden = true;
@@ -14265,6 +15087,9 @@
       win.addEventListener('ag-open-context-details', onSiblingOpenEvent);
       win.addEventListener('ag-open-profile-home', onSiblingOpenEvent);
       win.addEventListener('ag-host-theme-palette-change', syncAllThemes);
+      win.addEventListener('ag-lite-mode-change', onLiteModeChange);
+      doc.addEventListener('ag-lite-mode-change', onLiteModeChange);
+      ensureObservers();
     }
 
     function cancelScheduledSidebarMount() {
@@ -14305,7 +15130,32 @@
         let themeRafId = 0;
         themeObserver = new Obs(() => {
           if (disposed) return;
-          const sig = `${doc.documentElement?.getAttribute?.('data-theme') || ''}|${doc.documentElement?.className || ''}|${doc.body?.getAttribute?.('data-theme') || ''}|${doc.body?.getAttribute?.('data-host-theme') || ''}|${doc.body?.className || ''}|${doc.getElementById?.('ag-context-meter')?.getAttribute?.('data-panel-tone') || ''}|${doc.getElementById?.('ag-context-meter')?.getAttribute?.('data-theme') || ''}`;
+          const meterEl = doc.getElementById?.('ag-context-meter');
+          const liteSig = `${doc.documentElement?.getAttribute?.('data-ag-lite-mode') || ''}|${doc.body?.getAttribute?.('data-ag-lite-mode') || ''}|${meterEl?.getAttribute?.('data-ag-lite-mode') || ''}`;
+          if (liteSig !== lastSyncedLiteSig) {
+            lastSyncedLiteSig = liteSig;
+            syncCommunityLiteModeState(null);
+          }
+          const sig = [
+            doc.documentElement?.getAttribute?.('data-theme') || '',
+            doc.documentElement?.getAttribute?.('data-ag-popover-tone') || '',
+            doc.documentElement?.className || '',
+            doc.documentElement?.style?.getPropertyValue?.('--ag-custom-panel-bg') || '',
+            doc.documentElement?.style?.getPropertyValue?.('--ag-panel-popover-bg') || '',
+            doc.documentElement?.style?.getPropertyValue?.('--ag-panel-popover-fg') || '',
+            doc.documentElement?.style?.getPropertyValue?.('--ag-panel-card') || '',
+            doc.documentElement?.style?.getPropertyValue?.('--ag-host-bg') || '',
+            doc.documentElement?.style?.getPropertyValue?.('--ag-host-fg') || '',
+            doc.body?.getAttribute?.('data-theme') || '',
+            doc.body?.getAttribute?.('data-host-theme') || '',
+            doc.body?.className || '',
+            meterEl?.getAttribute?.('data-panel-tone') || '',
+            meterEl?.getAttribute?.('data-theme') || '',
+            meterEl?.style?.getPropertyValue?.('--ag-custom-panel-bg') || '',
+            meterEl?.style?.getPropertyValue?.('--ag-panel-popover-bg') || '',
+            meterEl?.style?.getPropertyValue?.('--ag-panel-card') || '',
+            meterEl?.style?.getPropertyValue?.('--ag-host-fg') || ''
+          ].join('|');
           if (sig === lastSyncedThemeSig) return;
           lastSyncedThemeSig = sig;
           if (typeof win?.requestAnimationFrame === 'function') {
@@ -14318,13 +15168,22 @@
             syncAllThemes();
           }
         });
-        themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+        themeObserver.observe(doc.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme', 'data-ag-popover-tone', 'data-ag-lite-mode', 'class', 'style']
+        });
         if (doc.body) {
-          themeObserver.observe(doc.body, { attributes: true, attributeFilter: ['data-theme', 'data-host-theme', 'class'] });
+          themeObserver.observe(doc.body, {
+            attributes: true,
+            attributeFilter: ['data-theme', 'data-host-theme', 'data-ag-lite-mode', 'class']
+          });
         }
         const meterNode = doc.getElementById?.('ag-context-meter');
         if (meterNode) {
-          themeObserver.observe(meterNode, { attributes: true, attributeFilter: ['data-theme', 'data-panel-tone'] });
+          themeObserver.observe(meterNode, {
+            attributes: true,
+            attributeFilter: ['data-theme', 'data-panel-tone', 'data-ag-lite-mode', 'style']
+          });
         }
       }
       if (!sidebarEntryVisible) {
@@ -14699,8 +15558,11 @@
         win.removeEventListener('ag-open-context-details', onSiblingOpenEvent);
         win.removeEventListener('ag-open-profile-home', onSiblingOpenEvent);
         win.removeEventListener('ag-host-theme-palette-change', syncAllThemes);
+        win.removeEventListener('ag-lite-mode-change', onLiteModeChange);
+        doc.removeEventListener('ag-lite-mode-change', onLiteModeChange);
         listenersBound = false;
       }
+      clearFloatingCardShell();
       cancelScheduledSidebarMount();
       try { themeObserver?.disconnect?.(); } catch { }
       try { sidebarObserver?.disconnect?.(); } catch { }
