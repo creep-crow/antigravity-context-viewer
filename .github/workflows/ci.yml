@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify-js-python:
+    name: Verify JS, VSIX & Python (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+        os:
+          - ubuntu-latest
+          # The separate macOS compatibility workflow also covers Apple Silicon.
+          - macos-26-intel
+          - windows-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # The migration fixture reads the v1.0.13 tree when tagged, not the full history.
+          fetch-depth: 1
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.x"
+
+      # Build and validate once per OS. npm test rebuilds the renderer on each shard.
+      - name: Build and verify renderer, translations, manifest and VSIX
+        if: matrix.shard == 1
+        shell: bash
+        run: |
+          npm run build:renderer
+          git diff --exit-code --stat -- lib/meter-renderer.js
+          npm run check:locales
+          npm run check:i18n-strict
+          npm run check:release-manifest
+          npm run build:vscode
+
+      - name: Run Python attachment scanner tests
+        if: matrix.shard == 1
+        run: python -m unittest tests/attachment_scan_test.py
+
+      - name: Use the system Chrome with Ubuntu's sandbox profile
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          command -v unzip
+          browser="$(command -v google-chrome)"
+          "$browser" --version
+          echo "AG_TEST_BROWSER_PATH=$browser" >> "$GITHUB_ENV"
+
+      - name: Prepare verified Chrome Headless Shell
+        if: runner.os != 'Linux'
+        shell: python {0}
+        run: |
+          import hashlib, os, pathlib, subprocess
+          version = "159.0.8154.112"
+          platforms = {
+              ("macOS", "X64"): ("mac-x64", "07deeee4d25bd2e561f7c5c215dd777e0d691f2088956f73d473323a8d3075a8"),
+              ("Windows", "X64"): ("win64", "7ad3b156ffc0c19e6cb6ecb2767c00b4d97496425d1792688e1a98bed58e8ccd"),
+          }
+          system = os.environ["RUNNER_OS"]
+          platform, expected = platforms[system, os.environ["RUNNER_ARCH"]]
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          archive = tmp / "browser.zip"
+          url = f"https://storage.googleapis.com/chrome-for-testing-public/{version}/{platform}/chrome-headless-shell-{platform}.zip"
+          subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "120", "-o", archive, url], check=True)
+          with archive.open("rb") as stream:
+              if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                  raise SystemExit("Chrome Headless Shell archive checksum mismatch")
+          if system == "Windows":
+              subprocess.run(["tar.exe", "-xf", archive, "-C", tmp], check=True)
+          else:
+              subprocess.run(["unzip", "-q", archive, "-d", tmp], check=True)
+          exe = tmp / f"chrome-headless-shell-{platform}" / ("chrome-headless-shell.exe" if system == "Windows" else "chrome-headless-shell")
+          subprocess.run([exe, "--version"], check=True, timeout=15)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"AG_TEST_BROWSER_PATH={exe}", file=env)
+              if system == "macOS":
+                  print("TMPDIR=/private/tmp", file=env)
+
+      - name: Run registered JS suites and cleanliness check
+        shell: bash
+        env:
+          AG_TEST_CONCURRENCY: "2"
+          AG_TEST_SHARD: ${{ matrix.shard }}/3
+          # Only elapsed-time budgets on the slower Intel Mac pool are advisory.
+          ACV_UI_TIMING: ${{ runner.os == 'macOS' && runner.arch == 'X64' && runner.environment == 'github-hosted' && 'report' || 'enforce' }}
+        run: npm test
+
+  verify-windows-ffi-media:
+    name: Verify Windows FFI Media Gallery (Node 26)
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "26"
+
+      - name: Run Windows media gallery tests with node:ffi enabled
+        env:
+          ACV_REQUIRE_WINDOWS_FFI: "1"
+        run: node --experimental-ffi --test tests/rsi-w23-pro2-live-host-media.test.js tests/rsi-w32-pro2-ide-bridge-media-preview.test.js
+
+      - name: Run Windows media gallery tests with node:ffi disabled
+        run: node --no-experimental-ffi --test tests/rsi-w23-pro2-live-host-media.test.js tests/rsi-w32-pro2-ide-bridge-media-preview.test.js
+
+  verify-rust-native:
+    name: Verify Rust Native Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo registry and build outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            native/acv-native/target/
+          key: ci-v2-${{ runner.os }}-${{ runner.arch }}-cargo-${{ hashFiles('native/acv-native/Cargo.lock') }}
+          restore-keys: |
+            ci-v2-${{ runner.os }}-${{ runner.arch }}-cargo-
+
+      - name: Run Rust unit tests
+        run: cargo test --locked --manifest-path native/acv-native/Cargo.toml

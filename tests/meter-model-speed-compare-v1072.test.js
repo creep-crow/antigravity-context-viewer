@@ -526,13 +526,21 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
   }
 
   const allLangCodes = PANEL_LANGUAGES.map((l) => l.code);
-  assert.equal(allLangCodes.length, 21);
+  assert.ok(allLangCodes.length >= 21);
+  const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
+  const localeBundles = {};
+  for (const code of allLangCodes) {
+    const p = path.join(localesDir, `${code}.json`);
+    if (fs.existsSync(p)) {
+      localeBundles[code] = JSON.parse(fs.readFileSync(p, 'utf8'));
+    }
+  }
 
   for (const [key, entry] of Object.entries(dict)) {
     assert.ok(entry && typeof entry === 'object', `${key} 必须是语言对象`);
     const refPh = extractPlaceholders(entry.en).join(',');
     for (const code of allLangCodes) {
-      const val = entry[code];
+      const val = Object.hasOwn(entry, code) ? entry[code] : localeBundles[code]?.[key];
       assert.equal(typeof val, 'string', `${key}[${code}] 必须是字符串`);
       assert.ok(val.trim().length > 0, `${key}[${code}] 不得为空`);
       assert.doesNotMatch(val, /[()（）]/, `${key}[${code}] 禁止包含中英文括号: ${val}`);

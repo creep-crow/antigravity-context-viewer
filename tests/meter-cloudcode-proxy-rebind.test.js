@@ -21,24 +21,29 @@ function sleep(ms) {
 function sendProxyPost(port, reqPath, body = '{}') {
   return new Promise((resolve, reject) => {
     const payload = typeof body === 'string' ? body : JSON.stringify(body);
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: reqPath,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': String(Buffer.byteLength(payload))
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: reqPath,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': String(Buffer.byteLength(payload))
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString('utf8')
+          })
+        );
       }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({
-        status: res.statusCode,
-        headers: res.headers,
-        body: Buffer.concat(chunks).toString('utf8')
-      }));
-    });
+    );
     req.on('error', reject);
     req.end(payload);
   });
@@ -55,22 +60,24 @@ function createFakeUpstream({ onStreamGenerate = null, loadCodeAssistDelayMs = 0
     }
     if (req.url.includes('fetchAvailableModels')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        models: {
-          'gemini-neon': {
-            displayName: 'Gemini Neon',
-            maxTokens: 1000000,
-            maxOutputTokens: 64000,
-            modelExperiments: {
-              experiments: {
-                CASCADE_USE_EXPERIMENT_CHECKPOINTER: {
-                  stringValue: JSON.stringify({ max_token_limit: '512000' })
+      res.end(
+        JSON.stringify({
+          models: {
+            'gemini-neon': {
+              displayName: 'Gemini Neon',
+              maxTokens: 1000000,
+              maxOutputTokens: 64000,
+              modelExperiments: {
+                experiments: {
+                  CASCADE_USE_EXPERIMENT_CHECKPOINTER: {
+                    stringValue: JSON.stringify({ max_token_limit: '512000' })
+                  }
                 }
               }
             }
           }
-        }
-      }));
+        })
+      );
       return;
     }
     const replyOk = () => {
@@ -124,7 +131,11 @@ test('1. loadCodeAssist 完成后若无后续流量则自动重绑，并屏蔽�
     const echoRes = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');
     assert.equal(echoRes.status, 200);
     await sleep(300);
-    assert.equal(rpcCalls.filter((c) => c.method === 'SetCloudCodeURL').length, 1, '绑定冷却期内的 loadCodeAssist 回声不得触发重绑');
+    assert.equal(
+      rpcCalls.filter((c) => c.method === 'SetCloudCodeURL').length,
+      1,
+      '绑定冷却期内的 loadCodeAssist 回声不得触发重绑'
+    );
 
     const authRes = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');
     assert.equal(authRes.status, 200);
@@ -140,13 +151,20 @@ test('1. loadCodeAssist 完成后若无后续流量则自动重绑，并屏蔽�
     const postRebindEcho = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');
     assert.equal(postRebindEcho.status, 200);
     await sleep(90);
-    assert.equal(rpcCalls.filter((c) => c.method === 'SetCloudCodeURL').length, 2, '自动重绑后的 loadCodeAssist 回声不得引起重绑循环');
+    assert.equal(
+      rpcCalls.filter((c) => c.method === 'SetCloudCodeURL').length,
+      2,
+      '自动重绑后的 loadCodeAssist 回声不得引起重绑循环'
+    );
 
     const modelsRes = await sendProxyPost(started.port, '/v1internal:fetchAvailableModels');
     assert.equal(modelsRes.status, 200);
     const parsed = JSON.parse(modelsRes.body);
     assert.equal(
-      JSON.parse(parsed.models['gemini-neon'].modelExperiments.experiments.CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue).max_token_limit,
+      JSON.parse(
+        parsed.models['gemini-neon'].modelExperiments.experiments
+          .CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
+      ).max_token_limit,
       '800000'
     );
     assert.equal(proxy.getStatus().rewriteCount, 1);
@@ -194,7 +212,11 @@ test('2. loadCodeAssist 结束后观察窗口内收到后续代理请求，证�
     assert.equal(proxy.getStatus().rewriteCount, 1);
 
     await sleep(120);
-    assert.equal(setCalls.length, 1, '观察窗口内已有后续流量证明 LS 仍在本地代理上，应取消多余 SetCloudCodeURL');
+    assert.equal(
+      setCalls.length,
+      1,
+      '观察窗口内已有后续流量证明 LS 仍在本地代理上，应取消多余 SetCloudCodeURL'
+    );
     assert.equal(proxy.getStatus().autoRebindCount, 0);
   } finally {
     await proxy.stop({ restoreUpstream: false });
@@ -205,7 +227,9 @@ test('2. loadCodeAssist 结束后观察窗口内收到后续代理请求，证�
 test('3. 流式生成进行中时推迟 post-loadCodeAssist 重绑，待生成结束后再执行', async () => {
   let releaseStream = null;
   let streamStartedResolve = null;
-  const streamStarted = new Promise((r) => { streamStartedResolve = r; });
+  const streamStarted = new Promise((r) => {
+    streamStartedResolve = r;
+  });
 
   const { server: upstream } = createFakeUpstream({
     onStreamGenerate: (_req, res) => {
@@ -261,7 +285,9 @@ test('3. 流式生成进行中时推迟 post-loadCodeAssist 重绑，待生成�
     assert.equal(setCalls[1], started.localUrl);
   } finally {
     if (releaseStream) {
-      try { releaseStream(); } catch { }
+      try {
+        releaseStream();
+      } catch {}
     }
     await proxy.stop({ restoreUpstream: false });
     await new Promise((r) => upstream.close(r));
@@ -374,7 +400,10 @@ test('5. ensureLanguageServerBound 在同端口静默失绑（流量超时）时
     const m2 = await sendProxyPost(started.port, '/v1internal:fetchAvailableModels');
     assert.equal(m2.status, 200);
     await sleep(70);
-    const staleAfterRecovery = await proxy.ensureLanguageServerBound({ api: mockApi, minIntervalMs: 0 });
+    const staleAfterRecovery = await proxy.ensureLanguageServerBound({
+      api: mockApi,
+      minIntervalMs: 0
+    });
     assert.equal(staleAfterRecovery.ok, true);
     assert.equal(staleAfterRecovery.rebound, true);
     assert.equal(rpcCalls.filter((c) => c.method === 'SetCloudCodeURL').length, 4);
@@ -474,23 +503,38 @@ test('7. sidecars/panel/main.mjs 在仅开启上下文上限代理（无外部�
     await sidecarRt.setNativeMountMode('sidecar-only');
     ensureCalls.length = 0;
     await sidecarRt.runDualModePollCycle();
-    assert.equal(ensureCalls.length, 1, 'sidecar-only 模式下轮询周期也应对纯上下文上限代理触发 ensureLanguageServerBound');
+    assert.equal(
+      ensureCalls.length,
+      1,
+      'sidecar-only 模式下轮询周期也应对纯上下文上限代理触发 ensureLanguageServerBound'
+    );
     assert.equal(ensureCalls[0]?.connectOptions?.useSidecarEnv, true);
 
     await sidecarRt.dispatchPanelApi('/api/snapshot', {});
-    assert.equal(ensureCalls.length, 2, '快照刷新应对纯上下文上限代理触发 ensureLanguageServerBound');
+    assert.equal(
+      ensureCalls.length,
+      2,
+      '快照刷新应对纯上下文上限代理触发 ensureLanguageServerBound'
+    );
     assert.equal(ensureCalls[1]?.connectOptions?.useSidecarEnv, true);
 
     await sidecarRt.shutdown({ disposeWindows: false });
     sidecarRt = null;
     assert.equal(stopCalls.length, 1);
     assert.equal(stopCalls[0]?.restoreUpstream, true);
-    assert.equal(stopCalls[0]?.rpcOptions?.connectOptions?.useSidecarEnv, true, 'sidecar 退出还原应透传 useSidecarEnv');
+    assert.equal(
+      stopCalls[0]?.rpcOptions?.connectOptions?.useSidecarEnv,
+      true,
+      'sidecar 退出还原应透传 useSidecarEnv'
+    );
   } finally {
     if (sidecarRt) await sidecarRt.shutdown({ disposeWindows: false });
-    if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE; else process.env.AG_METER_TEST_MODE = prevTestMode;
-    if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR; else process.env.AG_METER_STATE_DIR = prevStateDir;
-    if (prevAgDir === undefined) delete process.env.AG_DIR; else process.env.AG_DIR = prevAgDir;
+    if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
+    else process.env.AG_METER_TEST_MODE = prevTestMode;
+    if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevStateDir;
+    if (prevAgDir === undefined) delete process.env.AG_DIR;
+    else process.env.AG_DIR = prevAgDir;
     fs.rmSync(tmpState, { recursive: true, force: true });
   }
 });
@@ -512,7 +556,12 @@ test('8. live-host /scan 与 /cloudcode-context-save 对纯上下文代理触发
     }),
     applyConfig: async (cfg) => {
       applyCalls.push(cfg);
-      return { ok: true, enabled: cfg.enabled, running: cfg.enabled, overrides: cfg.overrides || {} };
+      return {
+        ok: true,
+        enabled: cfg.enabled,
+        running: cfg.enabled,
+        overrides: cfg.overrides || {}
+      };
     },
     ensureLanguageServerBound: async (opts) => {
       ensureCalls.push(opts);
@@ -520,7 +569,10 @@ test('8. live-host /scan 与 /cloudcode-context-save 对纯上下文代理触发
     }
   };
 
-  let savedSettings = { cloudCodeContextProxyEnabled: true, cloudCodeContextOverrides: { '*': 800000 } };
+  let savedSettings = {
+    cloudCodeContextProxyEnabled: true,
+    cloudCodeContextOverrides: { '*': 800000 }
+  };
   const secret = 'test-secret-rebind';
   const handler = createLiveRequestHandler({
     api: { origin: 'http://127.0.0.1:59999' },
@@ -530,47 +582,73 @@ test('8. live-host /scan 与 /cloudcode-context-save 对纯上下文代理触发
     cloudCodeProxy: fakeProxy,
     _collect: async () => ({ conversation: 'conv-1', totalTokens: 1000 }),
     _getPluginSettings: () => savedSettings,
-    _savePluginSettings: (patch) => { savedSettings = { ...savedSettings, ...patch }; }
+    _savePluginSettings: (patch) => {
+      savedSettings = { ...savedSettings, ...patch };
+    }
   });
 
   const srv = http.createServer(handler);
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
 
-  const postLive = (route, payload) => new Promise((resolve, reject) => {
-    const raw = JSON.stringify(payload);
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: route,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-AG-Context-Token': secret,
-        'Origin': 'http://127.0.0.1:59999',
-        'Content-Length': String(Buffer.byteLength(raw))
-      }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+  const postLive = (route, payload) =>
+    new Promise((resolve, reject) => {
+      const raw = JSON.stringify(payload);
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: route,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AG-Context-Token': secret,
+            Origin: 'http://127.0.0.1:59999',
+            'Content-Length': String(Buffer.byteLength(raw))
+          }
+        },
+        (res) => {
+          const chunks = [];
+          res.on('data', (c) => chunks.push(c));
+          res.on('end', () =>
+            resolve({
+              status: res.statusCode,
+              json: JSON.parse(Buffer.concat(chunks).toString('utf8'))
+            })
+          );
+        }
+      );
+      req.on('error', reject);
+      req.end(raw);
     });
-    req.on('error', reject);
-    req.end(raw);
-  });
 
   try {
-    const scanRes = await postLive('/scan', { id: 'conv-1', origin: 'http://127.0.0.1:59999', force: true });
+    const scanRes = await postLive('/scan', {
+      id: 'conv-1',
+      origin: 'http://127.0.0.1:59999',
+      force: true
+    });
     assert.equal(scanRes.status, 200);
     assert.equal(scanRes.json.ok, true);
-    assert.equal(ensureCalls.length, 1, '纯上下文代理启用时 /scan 应触发 ensureLanguageServerBound');
+    assert.equal(
+      ensureCalls.length,
+      1,
+      '纯上下文代理启用时 /scan 应触发 ensureLanguageServerBound'
+    );
     assert.equal(ensureCalls[0]?.connectOptions?.useSidecarEnv, true);
 
-    const saveRes = await postLive('/cloudcode-context-save', { enabled: true, overrides: { '*': 900000 } });
+    const saveRes = await postLive('/cloudcode-context-save', {
+      enabled: true,
+      overrides: { '*': 900000 }
+    });
     assert.equal(saveRes.status, 200);
     assert.equal(saveRes.json.ok, true);
     assert.equal(applyCalls.length, 1);
-    assert.equal(applyCalls[0]?.rpcOptions?.connectOptions?.useSidecarEnv, true, 'nativeSidecarMode 下 /cloudcode-context-save 应透传 useSidecarEnv');
+    assert.equal(
+      applyCalls[0]?.rpcOptions?.connectOptions?.useSidecarEnv,
+      true,
+      'nativeSidecarMode 下 /cloudcode-context-save 应透传 useSidecarEnv'
+    );
   } finally {
     handler.dispose?.();
     srv.closeAllConnections?.();
@@ -640,14 +718,23 @@ test('9. 端到端模拟 Antigravity 2.42 连续 3 轮 6 分钟鉴权重置（Up
       lsEndpointUrl = upstreamUrl;
 
       await sleep(100);
-      assert.equal(lsEndpointUrl, started.localUrl, `第 ${cycle} 轮静默重置后 LS 端点必须自愈回本地代理`);
-      assert.equal(setCloudCodeCount, 1 + cycle, `第 ${cycle} 轮应且仅应触发 1 次自愈重绑（无死循环）`);
+      assert.equal(
+        lsEndpointUrl,
+        started.localUrl,
+        `第 ${cycle} 轮静默重置后 LS 端点必须自愈回本地代理`
+      );
+      assert.equal(
+        setCloudCodeCount,
+        1 + cycle,
+        `第 ${cycle} 轮应且仅应触发 1 次自愈重绑（无死循环）`
+      );
 
       const modelsRes = await postToUrl(lsEndpointUrl, '/v1internal:fetchAvailableModels');
       assert.equal(modelsRes.status, 200);
       const parsed = JSON.parse(modelsRes.body);
       const effectiveLimit = JSON.parse(
-        parsed.models['gemini-neon'].modelExperiments.experiments.CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
+        parsed.models['gemini-neon'].modelExperiments.experiments
+          .CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
       ).max_token_limit;
       assert.equal(effectiveLimit, '800000', `第 ${cycle} 轮后上下文上限应保持 800000`);
     }
@@ -708,7 +795,11 @@ test('10. 动态自动重连开关默认关闭：关闭时不触发同端口重�
     const lca1 = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');
     assert.equal(lca1.status, 200);
     await sleep(60);
-    assert.equal(ls1Calls.filter((c) => c.method === 'SetCloudCodeURL').length, 1, '关闭开关时 loadCodeAssist 不得触发同端口重绑');
+    assert.equal(
+      ls1Calls.filter((c) => c.method === 'SetCloudCodeURL').length,
+      1,
+      '关闭开关时 loadCodeAssist 不得触发同端口重绑'
+    );
 
     const staleCheckOff = await proxy.ensureLanguageServerBound({ api: api1, minIntervalMs: 0 });
     assert.equal(staleCheckOff.ok, true);
@@ -726,14 +817,22 @@ test('10. 动态自动重连开关默认关闭：关闭时不触发同端口重�
     const lca2 = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');
     assert.equal(lca2.status, 200);
     await sleep(60);
-    assert.equal(ls2Calls.filter((c) => c.method === 'SetCloudCodeURL').length, 2, '运行期开启后应自动重绑');
+    assert.equal(
+      ls2Calls.filter((c) => c.method === 'SetCloudCodeURL').length,
+      2,
+      '运行期开启后应自动重绑'
+    );
 
     await sleep(30);
     const lca3 = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');
     assert.equal(lca3.status, 200);
     assert.equal(proxy.setAutoRebind(false), false);
     await sleep(60);
-    assert.equal(ls2Calls.filter((c) => c.method === 'SetCloudCodeURL').length, 2, '运行期关闭后必须取消待执行重绑');
+    assert.equal(
+      ls2Calls.filter((c) => c.method === 'SetCloudCodeURL').length,
+      2,
+      '运行期关闭后必须取消待执行重绑'
+    );
   } finally {
     await proxy.stop({ restoreUpstream: false });
     await new Promise((r) => upstream.close(r));
@@ -744,7 +843,11 @@ test('11. cloudCodeContextAutoRebind 默认持久化为 false、单独切换开�
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cc-rebind-pref-'));
   try {
     const initial = getPluginSettings({ agDir: tmpDir });
-    assert.equal(initial.cloudCodeContextAutoRebind, false, '未配置时 cloudCodeContextAutoRebind 默认应为 false');
+    assert.equal(
+      initial.cloudCodeContextAutoRebind,
+      false,
+      '未配置时 cloudCodeContextAutoRebind 默认应为 false'
+    );
 
     savePluginSettings({ cloudCodeContextAutoRebind: true }, { agDir: tmpDir });
     assert.equal(getPluginSettings({ agDir: tmpDir }).cloudCodeContextAutoRebind, true);
@@ -777,7 +880,11 @@ test('11. cloudCodeContextAutoRebind 默认持久化为 false、单独切换开�
       }
     };
 
-    let saved = { cloudCodeContextProxyEnabled: false, cloudCodeContextAutoRebind: false, cloudCodeContextOverrides: {} };
+    let saved = {
+      cloudCodeContextProxyEnabled: false,
+      cloudCodeContextAutoRebind: false,
+      cloudCodeContextOverrides: {}
+    };
     const secret = 'test-secret-autorebind-only';
     const handler = createLiveRequestHandler({
       api: { origin: 'http://127.0.0.1:59998' },
@@ -786,33 +893,44 @@ test('11. cloudCodeContextAutoRebind 默认持久化为 false、单独切换开�
       nativeSidecarMode: true,
       cloudCodeProxy: fakeProxy,
       _getPluginSettings: () => saved,
-      _savePluginSettings: (patch) => { saved = { ...saved, ...patch }; }
+      _savePluginSettings: (patch) => {
+        saved = { ...saved, ...patch };
+      }
     });
     const srv = http.createServer(handler);
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const port = srv.address().port;
     try {
-      const postLive = (route, body) => new Promise((resolve, reject) => {
-        const raw = JSON.stringify(body);
-        const req = http.request({
-          hostname: '127.0.0.1',
-          port,
-          path: route,
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-AG-Context-Token': secret,
-            'Origin': 'http://127.0.0.1:59998',
-            'Content-Length': String(Buffer.byteLength(raw))
-          }
-        }, (res) => {
-          const chunks = [];
-          res.on('data', (c) => chunks.push(c));
-          res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+      const postLive = (route, body) =>
+        new Promise((resolve, reject) => {
+          const raw = JSON.stringify(body);
+          const req = http.request(
+            {
+              hostname: '127.0.0.1',
+              port,
+              path: route,
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-AG-Context-Token': secret,
+                Origin: 'http://127.0.0.1:59998',
+                'Content-Length': String(Buffer.byteLength(raw))
+              }
+            },
+            (res) => {
+              const chunks = [];
+              res.on('data', (c) => chunks.push(c));
+              res.on('end', () =>
+                resolve({
+                  status: res.statusCode,
+                  json: JSON.parse(Buffer.concat(chunks).toString('utf8'))
+                })
+              );
+            }
+          );
+          req.on('error', reject);
+          req.end(raw);
         });
-        req.on('error', reject);
-        req.end(raw);
-      });
 
       const resOn = await postLive('/cloudcode-context-save', { autoRebind: true });
       assert.equal(resOn.status, 200);
@@ -831,19 +949,48 @@ test('11. cloudCodeContextAutoRebind 默认持久化为 false、单独切换开�
       await new Promise((r) => srv.close(r));
     }
 
-    const sidecarHtml = fs.readFileSync(path.join(ROOT, 'sidecars', 'panel', 'sidecar-ui.html'), 'utf8');
-    assert.ok(sidecarHtml.includes('id="ag-sc-toggle-cc-rebind"'), 'Sidecar UI 应包含防失绑自动重连按钮');
-    assert.ok(sidecarHtml.includes('data-i18n="sidecar.ctxProxyAutoRebindDesc"'), 'Sidecar UI 应展示简短风险提示');
+    const sidecarHtml = fs.readFileSync(
+      path.join(ROOT, 'sidecars', 'panel', 'sidecar-ui.html'),
+      'utf8'
+    );
+    assert.ok(
+      sidecarHtml.includes('id="ag-sc-toggle-cc-rebind"'),
+      'Sidecar UI 应包含防失绑自动重连按钮'
+    );
+    assert.ok(
+      sidecarHtml.includes('data-i18n="sidecar.ctxProxyAutoRebindDesc"'),
+      'Sidecar UI 应展示简短风险提示'
+    );
 
-    const ctxSettingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-    assert.ok(ctxSettingsSrc.includes('data-ag-ns-switch="cloudCodeAutoRebind"'), '主窗口设置页应包含防失绑自动重连开关');
-    assert.ok(ctxSettingsSrc.includes('data-i18n="sidecar.ctxProxyAutoRebindDesc"'), '主窗口设置页应展示简短风险提示');
+    const ctxSettingsSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+      'utf8'
+    );
+    assert.ok(
+      ctxSettingsSrc.includes('data-ag-ns-switch="cloudCodeAutoRebind"'),
+      '主窗口设置页应包含防失绑自动重连开关'
+    );
+    assert.ok(
+      ctxSettingsSrc.includes('data-i18n="sidecar.ctxProxyAutoRebindDesc"'),
+      '主窗口设置页应展示简短风险提示'
+    );
 
-    const scI18n = JSON.parse(fs.readFileSync(path.join(ROOT, 'sidecars', 'panel', 'sidecar-i18n.json'), 'utf8'));
-    assert.equal(Object.keys(scI18n).length, 21);
+    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
+    const scI18n = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'sidecars', 'panel', 'sidecar-i18n.json'), 'utf8')
+    );
+    assert.deepEqual(Object.keys(scI18n).sort(), PANEL_LANGUAGES.map((l) => l.code).sort());
     for (const [lang, dict] of Object.entries(scI18n)) {
-      assert.ok(typeof dict['sidecar.ctxProxyAutoRebindTitle'] === 'string' && dict['sidecar.ctxProxyAutoRebindTitle'].trim().length > 0, `sidecar-i18n 缺失 title: ${lang}`);
-      assert.ok(typeof dict['sidecar.ctxProxyAutoRebindDesc'] === 'string' && dict['sidecar.ctxProxyAutoRebindDesc'].trim().length > 0, `sidecar-i18n 缺失 desc: ${lang}`);
+      assert.ok(
+        typeof dict['sidecar.ctxProxyAutoRebindTitle'] === 'string' &&
+          dict['sidecar.ctxProxyAutoRebindTitle'].trim().length > 0,
+        `sidecar-i18n 缺失 title: ${lang}`
+      );
+      assert.ok(
+        typeof dict['sidecar.ctxProxyAutoRebindDesc'] === 'string' &&
+          dict['sidecar.ctxProxyAutoRebindDesc'].trim().length > 0,
+        `sidecar-i18n 缺失 desc: ${lang}`
+      );
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -888,7 +1035,11 @@ test('12. loadCodeAssist 等待上游返回期间若并发抵达 fetchAvailableM
     assert.equal(proxy.getStatus().rewriteCount, 1);
 
     await sleep(90);
-    assert.equal(setCalls.length, 1, '并发 fetchAvailableModels 同组刷新不得触发多余 SetCloudCodeURL');
+    assert.equal(
+      setCalls.length,
+      1,
+      '并发 fetchAvailableModels 同组刷新不得触发多余 SetCloudCodeURL'
+    );
     assert.equal(proxy.getStatus().autoRebindCount, 0);
 
     const authRes = await sendProxyPost(started.port, '/v1internal:loadCodeAssist');

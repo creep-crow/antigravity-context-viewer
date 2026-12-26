@@ -8914,6 +8914,7 @@ html[data-ag-thinking-active="true"] #ag-cmdk-nav-root .ag-cp-panel {
       if (typeof doc.getElementById === 'function') {
         const meterEl = doc.getElementById('ag-context-meter');
         if (meterEl) observeOnce(meterEl, ['data-dock', 'hidden', 'style']);
+        if (doc.documentElement) observeOnce(doc.documentElement, ['data-pane-resizing']);
       }
     }
 
@@ -9215,6 +9216,7 @@ html[data-ag-thinking-active="true"] #ag-cmdk-nav-root .ag-cp-panel {
         if (typeof doc.addEventListener === 'function') {
           if (!dom.navPointerMoveHandler) {
             dom.navPointerMoveHandler = (ev) => {
+              if (doc?.documentElement?.getAttribute?.('data-pane-resizing') === 'true') return;
               if (!isNavCapsuleEnabledNow() || !isNavCapsuleEffectivelyCollapsed() || !dom.navCapsule || dom.navCapsule.hidden) return;
               const anchor = dom.navDockAnchor;
               if (!anchor || !anchor.rightEdgeX) return;

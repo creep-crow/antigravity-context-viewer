@@ -10,7 +10,9 @@ const { spawn } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const collector = require(path.join(ROOT_DIR, 'lib', 'meter-collector.js'));
-const { findBrowserExecutable, CdpClient } = require(path.join(__dirname, 'host-settings-browser-fixture.js'));
+const { findBrowserExecutable, CdpClient } = require(
+  path.join(__dirname, 'host-settings-browser-fixture.js')
+);
 
 const CORE_PATH = path.join(ROOT_DIR, 'lib', 'meter-core.js');
 const RENDERER_PATH = path.join(ROOT_DIR, 'lib', 'meter-renderer.js');
@@ -21,7 +23,7 @@ async function waitForExpr(cdp, expr, timeoutMs = 8000, intervalMs = 60) {
   while (Date.now() < deadline) {
     lastVal = await cdp.evaluate(expr);
     if (lastVal) return lastVal;
-    await new Promise(r => setTimeout(r, intervalMs));
+    await new Promise((r) => setTimeout(r, intervalMs));
   }
   throw new Error(`waitForExpr timeout (${timeoutMs}ms): ${expr}; last=${JSON.stringify(lastVal)}`);
 }
@@ -797,17 +799,39 @@ test('1. 后端设置持久化：hoverCardsEnabled 默认开启、支持开关�
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-v1064-settings-'));
   try {
     const initial = collector.getPluginSettings({ stateDir: tmpDir });
-    assert.equal(initial.hoverCardsEnabled, true, '默认必须开启悬停详情卡片 hoverCardsEnabled=true');
+    assert.equal(
+      initial.hoverCardsEnabled,
+      true,
+      '默认必须开启悬停详情卡片 hoverCardsEnabled=true'
+    );
 
-    const savedOff = collector.savePluginSettings({ hoverCardsEnabled: false }, { stateDir: tmpDir });
+    const savedOff = collector.savePluginSettings(
+      { hoverCardsEnabled: false },
+      { stateDir: tmpDir }
+    );
     assert.equal(savedOff.ok, true);
-    assert.equal(savedOff.uiPreferences.hoverCardsEnabled, false, '保存关闭后 uiPreferences.hoverCardsEnabled 必须为 false');
+    assert.equal(
+      savedOff.uiPreferences.hoverCardsEnabled,
+      false,
+      '保存关闭后 uiPreferences.hoverCardsEnabled 必须为 false'
+    );
     const reloadedOff = collector.getPluginSettings({ stateDir: tmpDir });
-    assert.equal(reloadedOff.hoverCardsEnabled, false, '重新读取设置文件后应保持 hoverCardsEnabled=false');
+    assert.equal(
+      reloadedOff.hoverCardsEnabled,
+      false,
+      '重新读取设置文件后应保持 hoverCardsEnabled=false'
+    );
 
-    const savedOn = collector.savePluginSettings({ uiPreferences: { hoverCardsEnabled: true } }, { stateDir: tmpDir });
+    const savedOn = collector.savePluginSettings(
+      { uiPreferences: { hoverCardsEnabled: true } },
+      { stateDir: tmpDir }
+    );
     assert.equal(savedOn.ok, true);
-    assert.equal(savedOn.uiPreferences.hoverCardsEnabled, true, '通过 uiPreferences 切回 true 应生效');
+    assert.equal(
+      savedOn.uiPreferences.hoverCardsEnabled,
+      true,
+      '通过 uiPreferences 切回 true 应生效'
+    );
     assert.equal(collector.getPluginSettings({ stateDir: tmpDir }).hoverCardsEnabled, true);
 
     const i18nSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/renderer/i18n.js'), 'utf8');
@@ -821,7 +845,8 @@ test('1. 后端设置持久化：hoverCardsEnabled 默认开启、支持开关�
       'composer.daily.barTodayShort',
       'composer.daily.barYesterdayShort'
     ]) {
-      const line = i18nSrc.match(new RegExp(`'${key.replace(/\./g, '\\.')}':\\s*\\{[^}]*\\}`))?.[0] || '';
+      const line =
+        i18nSrc.match(new RegExp(`'${key.replace(/\./g, '\\.')}':\\s*\\{[^}]*\\}`))?.[0] || '';
       assert.ok(line, `i18n.js 缺少词条 ${key}`);
       assert.doesNotMatch(line, bracketRe, `${key} 严禁包含中英文括号`);
       assert.doesNotMatch(line, bannedRe, `${key} 严禁包含禁用词`);
@@ -876,22 +901,25 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
     }
     if (req.url === '/api/settings' && req.method === 'POST') {
       let body = '';
-      req.on('data', (c) => { body += c.toString('utf8'); });
+      req.on('data', (c) => {
+        body += c.toString('utf8');
+      });
       req.on('end', () => {
         try {
           const patch = JSON.parse(body || '{}');
-          const nextHover = patch.hoverCardsEnabled !== undefined
-            ? Boolean(patch.hoverCardsEnabled)
-            : (patch.uiPreferences && patch.uiPreferences.hoverCardsEnabled !== undefined
-              ? Boolean(patch.uiPreferences.hoverCardsEnabled)
-              : serverSettings.hoverCardsEnabled);
+          const nextHover =
+            patch.hoverCardsEnabled !== undefined
+              ? Boolean(patch.hoverCardsEnabled)
+              : patch.uiPreferences && patch.uiPreferences.hoverCardsEnabled !== undefined
+                ? Boolean(patch.uiPreferences.hoverCardsEnabled)
+                : serverSettings.hoverCardsEnabled;
           serverSettings.hoverCardsEnabled = nextHover;
           serverSettings.uiPreferences.hoverCardsEnabled = nextHover;
           if (typeof patch.displayMode === 'string') {
             serverSettings.displayMode = patch.displayMode;
             serverSettings.uiPreferences.displayMode = patch.displayMode;
           }
-        } catch { }
+        } catch {}
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(serverSettings));
       });
@@ -906,16 +934,20 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
   const baseUrl = `http://127.0.0.1:${port}/`;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-v1064-browser-'));
-  const chromeProc = spawn(probe.path, [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,820',
-    baseUrl
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const chromeProc = spawn(
+    probe.path,
+    [
+      '--headless=new',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--window-size=1280,820',
+      baseUrl
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   let cdp = null;
   try {
@@ -934,9 +966,11 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
       chromeProc.stdout.on('data', onData);
     });
 
-    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
+    const pagesRes = await fetch(
+      `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
+    );
     const pages = await pagesRes.json();
-    const targetPage = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
+    const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
     assert.ok(targetPage?.webSocketDebuggerUrl, '必须获取到 CDP 页面 WebSocket');
 
     cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
@@ -950,7 +984,11 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
     });
 
     const waitReady = async () => {
-      await waitForExpr(cdp, `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter') && document.getElementById('composer-status-bar'))`, 10000);
+      await waitForExpr(
+        cdp,
+        `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter') && document.getElementById('composer-status-bar'))`,
+        10000
+      );
       await cdp.evaluate(`(async () => {
         const api = window.__AGContextMeter;
         await api.restoreSettingsForTest?.();
@@ -969,17 +1007,22 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
         await api.refreshQuotaForTest?.(true);
         await new Promise(r => setTimeout(r, 180));
       })()`);
-      await waitForExpr(cdp, `(() => {
+      await waitForExpr(
+        cdp,
+        `(() => {
         const daily = document.getElementById('csb-group-daily');
         const quota = document.getElementById('csb-group-quota');
         const tf = document.querySelector('.ag-cm-turn-footer');
         return Boolean(daily && !daily.hidden && quota && !quota.hidden && tf);
-      })()`, 8000);
+      })()`,
+        8000
+      );
     };
 
     await waitReady();
 
-    const measureHoverSuite = async (mode) => cdp.evaluate(`(async () => {
+    const measureHoverSuite = async (mode) =>
+      cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
       api.setDisplayMode(${JSON.stringify(mode)}, { persist: false });
       await new Promise(r => setTimeout(r, 180));
@@ -1047,18 +1090,32 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
 
     const compactRes = await measureHoverSuite('compact');
     assert.equal(compactRes.mode, 'compact');
-    assert.equal(compactRes.hostHidden, false, '精简模式下 host.hidden 必须为 false 以放行悬浮卡片');
+    assert.equal(
+      compactRes.hostHidden,
+      false,
+      '精简模式下 host.hidden 必须为 false 以放行悬浮卡片'
+    );
     assert.equal(compactRes.hostParentIsBody, true, '精简模式下 host 必须挂载在 document.body');
     assert.equal(compactRes.hostRect.w, 0, '精简模式下 host 外壳宽度必须为 0');
     assert.equal(compactRes.hostRect.h, 0, '精简模式下 host 外壳高度必须为 0');
     assert.equal(compactRes.panelRect.w, 0, '精简模式下旧主面板必须隐藏零占地');
     assert.equal(compactRes.auxBarRect.w, 0, '精简模式下旧辅助条必须隐藏零占地');
-    for (const [label, item] of [['tokens', compactRes.tokens], ['quota', compactRes.quota], ['daily', compactRes.daily]]) {
+    for (const [label, item] of [
+      ['tokens', compactRes.tokens],
+      ['quota', compactRes.quota],
+      ['daily', compactRes.daily]
+    ]) {
       assert.equal(item.hidden, false, `精简模式下 ${label} 悬浮卡必须可见`);
-      assert.ok(item.width > 180 && item.height > 60, `精简模式下 ${label} 悬浮卡尺寸过小: ${JSON.stringify(item)}`);
+      assert.ok(
+        item.width > 180 && item.height > 60,
+        `精简模式下 ${label} 悬浮卡尺寸过小: ${JSON.stringify(item)}`
+      );
     }
     assert.equal(compactRes.turnFooter.exists, true, '精简模式下回复脚标悬浮卡必须弹出');
-    assert.ok(compactRes.turnFooter.width > 180 && compactRes.turnFooter.height > 60, `精简模式下回复脚标悬浮卡尺寸异常: ${JSON.stringify(compactRes.turnFooter)}`);
+    assert.ok(
+      compactRes.turnFooter.width > 180 && compactRes.turnFooter.height > 60,
+      `精简模式下回复脚标悬浮卡尺寸异常: ${JSON.stringify(compactRes.turnFooter)}`
+    );
 
     const cloneHoverRes = await cdp.evaluate(`(() => {
       const mainJsCheck = Boolean(window.__AGContextMeter);
@@ -1077,9 +1134,14 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
       return { mainJsCheck, out };
     })()`);
     assert.equal(cloneHoverRes.out['csb-group-speed'].hidden, false);
-    assert.ok(cloneHoverRes.out['csb-group-speed'].w > 180 && cloneHoverRes.out['csb-group-speed'].h > 60);
+    assert.ok(
+      cloneHoverRes.out['csb-group-speed'].w > 180 && cloneHoverRes.out['csb-group-speed'].h > 60
+    );
     assert.equal(cloneHoverRes.out['csb-group-context'].hidden, false);
-    assert.ok(cloneHoverRes.out['csb-group-context'].w > 180 && cloneHoverRes.out['csb-group-context'].h > 60);
+    assert.ok(
+      cloneHoverRes.out['csb-group-context'].w > 180 &&
+        cloneHoverRes.out['csb-group-context'].h > 60
+    );
 
     if (screenshotsDir) {
       await cdp.evaluate(`(async () => {
@@ -1091,14 +1153,23 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
         cdp,
         path.join(screenshotsDir, '02-精简模式下底栏悬停正常弹出悬浮详情卡片实拍.png')
       );
-      await cdp.evaluate(`document.getElementById('csb-group-daily').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));`);
+      await cdp.evaluate(
+        `document.getElementById('csb-group-daily').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));`
+      );
     }
 
     const fullRes = await measureHoverSuite('full');
     assert.equal(fullRes.mode, 'full');
-    for (const [label, item] of [['tokens', fullRes.tokens], ['quota', fullRes.quota], ['daily', fullRes.daily]]) {
+    for (const [label, item] of [
+      ['tokens', fullRes.tokens],
+      ['quota', fullRes.quota],
+      ['daily', fullRes.daily]
+    ]) {
       assert.equal(item.hidden, false, `完整模式下 ${label} 悬浮卡必须可见`);
-      assert.ok(item.width > 180 && item.height > 60, `完整模式下 ${label} 悬浮卡尺寸过小: ${JSON.stringify(item)}`);
+      assert.ok(
+        item.width > 180 && item.height > 60,
+        `完整模式下 ${label} 悬浮卡尺寸过小: ${JSON.stringify(item)}`
+      );
     }
     assert.equal(fullRes.turnFooter.exists, true, '完整模式下回复脚标悬浮卡必须弹出');
     assert.ok(fullRes.turnFooter.width > 180 && fullRes.turnFooter.height > 60);
@@ -1137,17 +1208,33 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
       return { cols, hasLegacyTrack, hasLegend, hasRefreshBtn };
     })()`);
 
-    assert.equal(vchartAudit.hasLegacyTrack, false, '不得残留旧版水平横条 .csb-daily-bar-track 或 .csb-daily-grid');
+    assert.equal(
+      vchartAudit.hasLegacyTrack,
+      false,
+      '不得残留旧版水平横条 .csb-daily-bar-track 或 .csb-daily-grid'
+    );
     assert.equal(vchartAudit.hasLegend, true, '顶部必须包含双色图例');
     assert.equal(vchartAudit.hasRefreshBtn, true, '顶部必须保留刷新按钮');
     assert.equal(vchartAudit.cols.length, 3, '必须渲染 Token / 5H / 7D 三组纵向柱状图');
-    const tokCol = vchartAudit.cols.find(c => c.metric === 'tokens');
-    const q5Col = vchartAudit.cols.find(c => c.metric === '5h');
-    const q7Col = vchartAudit.cols.find(c => c.metric === '7d');
-    assert.ok(tokCol.tHeight > tokCol.yHeight + 18, `Token 组今日柱(${tokCol.tHeight}px)应显著高于昨日柱(${tokCol.yHeight}px)`);
-    assert.ok(tokCol.tHeight > tokCol.tWidth, `Token 柱必须为纵向柱体(高=${tokCol.tHeight} > 宽=${tokCol.tWidth})`);
-    assert.ok(q5Col.tHeight > q5Col.yHeight + 4, `5H 组今日柱(${q5Col.tHeight}px)应高于昨日柱(${q5Col.yHeight}px)`);
-    assert.ok(q7Col.yHeight > q7Col.tHeight + 4, `7D 组昨日柱(${q7Col.yHeight}px)应高于今日柱(${q7Col.tHeight}px)`);
+    const tokCol = vchartAudit.cols.find((c) => c.metric === 'tokens');
+    const q5Col = vchartAudit.cols.find((c) => c.metric === '5h');
+    const q7Col = vchartAudit.cols.find((c) => c.metric === '7d');
+    assert.ok(
+      tokCol.tHeight > tokCol.yHeight + 18,
+      `Token 组今日柱(${tokCol.tHeight}px)应显著高于昨日柱(${tokCol.yHeight}px)`
+    );
+    assert.ok(
+      tokCol.tHeight > tokCol.tWidth,
+      `Token 柱必须为纵向柱体(高=${tokCol.tHeight} > 宽=${tokCol.tWidth})`
+    );
+    assert.ok(
+      q5Col.tHeight > q5Col.yHeight + 4,
+      `5H 组今日柱(${q5Col.tHeight}px)应高于昨日柱(${q5Col.yHeight}px)`
+    );
+    assert.ok(
+      q7Col.yHeight > q7Col.tHeight + 4,
+      `7D 组昨日柱(${q7Col.yHeight}px)应高于今日柱(${q7Col.tHeight}px)`
+    );
 
     if (screenshotsDir) {
       const stageRect = await cdp.evaluate(`(async () => {
@@ -1231,9 +1318,17 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
     await waitReady();
 
     await cdp.evaluate(`document.getElementById('btn-open-settings').click()`);
-    await waitForExpr(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`, 8000);
+    await waitForExpr(
+      cdp,
+      `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`,
+      8000
+    );
     await cdp.evaluate(`document.getElementById('ag-cm-host-settings-nav').click()`);
-    await waitForExpr(cdp, `document.getElementById('ag-cm-host-settings-nav').getAttribute('data-active') === 'true'`, 6000);
+    await waitForExpr(
+      cdp,
+      `document.getElementById('ag-cm-host-settings-nav').getAttribute('data-active') === 'true'`,
+      6000
+    );
 
     const settingsRowInfo = await cdp.evaluate(`(async () => {
       const pg = document.getElementById('ag-cm-host-settings-page');
@@ -1267,10 +1362,17 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
         rowH: Math.round(rect.height)
       };
     })()`);
-    assert.equal(settingsRowInfo.exists, true, '设置页必须渲染 #ag-ns-row-hover-cards 与 #ag-ns-sw-hoverCardsEnabled');
+    assert.equal(
+      settingsRowInfo.exists,
+      true,
+      '设置页必须渲染 #ag-ns-row-hover-cards 与 #ag-ns-sw-hoverCardsEnabled'
+    );
     assert.equal(settingsRowInfo.checked, 'true', '悬停详情卡片开关默认必须为开启态');
     assert.equal(settingsRowInfo.title, '悬停详情卡片');
-    assert.ok(settingsRowInfo.rowW > 240 && settingsRowInfo.rowH > 32, `设置开关行必须真实可见: ${JSON.stringify(settingsRowInfo)}`);
+    assert.ok(
+      settingsRowInfo.rowW > 240 && settingsRowInfo.rowH > 32,
+      `设置开关行必须真实可见: ${JSON.stringify(settingsRowInfo)}`
+    );
 
     if (screenshotsDir) {
       const modalClip = await cdp.evaluate(`(() => {
@@ -1292,7 +1394,11 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
       await new Promise(r => setTimeout(r, 200));
       document.getElementById('host-settings-backdrop').hidden = true;
     })()`);
-    assert.equal(serverSettings.hoverCardsEnabled, false, '点击关闭后后端持久化必须同步为 hoverCardsEnabled=false');
+    assert.equal(
+      serverSettings.hoverCardsEnabled,
+      false,
+      '点击关闭后后端持久化必须同步为 hoverCardsEnabled=false'
+    );
 
     const offCompact = await measureHoverSuite('compact');
     assert.equal(offCompact.tokens.hidden, true, '关闭开关后精简模式 Token 悬停卡不得弹出');
@@ -1308,25 +1414,48 @@ test('2. 真实 Chromium 验收：精简/完整双模式悬浮卡可见 + 悬停
 
     await cdp.send('Page.reload', { ignoreCache: true });
     await waitReady();
-    const afterReloadEnabled = await cdp.evaluate(`window.__AGContextMeter.getHoverCardsEnabledForTest()`);
+    const afterReloadEnabled = await cdp.evaluate(
+      `window.__AGContextMeter.getHoverCardsEnabledForTest()`
+    );
     assert.equal(afterReloadEnabled, false, '页面冷重载后 hoverCardsEnabled 必须持久化保持 false');
     const reloadOffCompact = await measureHoverSuite('compact');
     assert.equal(reloadOffCompact.tokens.hidden, true, '冷重载后关闭态下悬停仍不得弹出');
     assert.equal(reloadOffCompact.turnFooter.exists, false, '冷重载后关闭态下脚标悬停仍不得弹出');
 
-    await cdp.evaluate(`window.__AGContextMeter.setHoverCardsEnabledForTest(true, { persist: true });`);
-    await new Promise(r => setTimeout(r, 200));
+    await cdp.evaluate(
+      `window.__AGContextMeter.setHoverCardsEnabledForTest(true, { persist: true });`
+    );
+    await new Promise((r) => setTimeout(r, 200));
     assert.equal(serverSettings.hoverCardsEnabled, true, '切回 true 后后端应持久化恢复为 true');
 
     const restoredCompact = await measureHoverSuite('compact');
     assert.equal(restoredCompact.tokens.hidden, false, '切回开启后精简模式悬停卡必须立即恢复');
-    assert.equal(restoredCompact.daily.hidden, false, '切回开启后精简模式今日昨日对比卡必须立即恢复');
-    assert.equal(restoredCompact.turnFooter.exists, true, '切回开启后精简模式脚标悬停卡必须立即恢复');
+    assert.equal(
+      restoredCompact.daily.hidden,
+      false,
+      '切回开启后精简模式今日昨日对比卡必须立即恢复'
+    );
+    assert.equal(
+      restoredCompact.turnFooter.exists,
+      true,
+      '切回开启后精简模式脚标悬停卡必须立即恢复'
+    );
   } finally {
-    try { cdp?.close?.(); } catch { }
-    try { chromeProc?.kill?.(); } catch { }
-    await new Promise(r => setTimeout(r, 250));
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      cdp?.close?.();
+    } catch {}
+    try {
+      chromeProc?.kill?.();
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

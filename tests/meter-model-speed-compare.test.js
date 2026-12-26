@@ -2114,6 +2114,7 @@ test('model-speed-compare: uses data-native-scrollbar 4px gutter + wheel scroll 
       true,
       'non-Ctrl wheel on overflowing strip must scroll horizontally'
     );
+    dom.stepRaf(16);
     assert.equal(chipsEl.scrollLeft, 240);
     let ctrlPrevented = false;
     chipsEl.dispatchEvent({

@@ -6,6 +6,46 @@
     restore: () => {}
   };
 
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        ro.disconnect();
+      }
+    };
+  }
+
   const PROTO_C_I18N = {
     'zh-CN': {
       'c07.title': '上下文解剖',
@@ -414,8 +454,8 @@
     }
   };
 
-  const SANS_FF =
-    '"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif';
+  // prettier-ignore
+  const SANS_FF = '"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif';
   const MONO_FF =
     'ui-monospace,"Cascadia Mono","JetBrains Mono","SFMono-Regular",Menlo,Consolas,monospace';
 
@@ -3856,11 +3896,7 @@
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
     el.addEventListener('contextmenu', onContextMenu);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -5105,10 +5141,8 @@
       if (dirBtn) {
         const g = c09GroupByDir(state.D.files).find((x) => x.dir === dirBtn.dataset.treeDir);
         if (g) {
-          const sameDir =
-            state.fset &&
-            state.fset.size === g.fileKeys.length &&
-            g.fileKeys.every((fk) => state.fset.has(fk));
+          // prettier-ignore
+          const sameDir = state.fset && state.fset.size === g.fileKeys.length && g.fileKeys.every((fk) => state.fset.has(fk));
           if (sameDir) {
             state.fset = null;
             state.selFile = null;
@@ -5255,11 +5289,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -6425,11 +6455,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -7852,11 +7878,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {

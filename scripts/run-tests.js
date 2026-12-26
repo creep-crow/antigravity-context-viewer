@@ -150,6 +150,7 @@ const TEST_FILES = [
   'tests/meter-mac-launcher-icon.test.js',
   'tests/meter-full-session-panel.test.js',
   'tests/meter-fsp-historical-timeline-and-live-motion.test.js',
+  'tests/meter-wave1a-fsp-perf-motion.test.js',
   'tests/meter-batch6c-multiline-predict-and-dynbg-topright.test.js',
   'tests/meter-minimal-defaults-v1017.test.js',
   'tests/meter-aux-header-and-esc-browser.test.js',
@@ -172,6 +173,7 @@ const TEST_FILES = [
   'tests/model-pricing.test.js',
   'tests/meter-v1033-external-models-and-swarm-coldstart-browser.test.js',
   'tests/ide-vscode.test.js',
+  'tests/ide-vscode-connection-banner-and-drawer.test.js',
   'tests/meter-issue287-idle-disk-io.test.js',
   'tests/meter-v1034-ext-models-ls-and-ux.test.js',
   'tests/meter-v1034-switches-and-refresh.test.js',
@@ -507,11 +509,21 @@ const TEST_FILES = [
   'tests/check-dead-functions.test.js',
   'tests/meter-reconciler-boundary-guards.test.js',
   'tests/meter-request-annotations.test.js',
-  'tests/meter-request-replay.test.js'
+  'tests/meter-request-replay.test.js',
+  'tests/meter-model-speed-compare-v1072.test.js',
+  'tests/rsi-w6-pro6-predictor-tab-ime-and-plan-wheel.test.js',
+  'tests/check-changed-format.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
-const baseTempRoot = path.resolve(os.tmpdir());
+const requestedConcurrency = Number.parseInt(String(process.env.AG_TEST_CONCURRENCY || ''), 10);
+const testConcurrency =
+  Number.isFinite(requestedConcurrency) && requestedConcurrency >= 1 && requestedConcurrency <= 8
+    ? requestedConcurrency
+    : 1;
+// Avoid comparing macOS symlink paths (/var vs /private/var) and Windows 8.3 aliases
+// against the canonical paths returned by the host guard and shortcut APIs.
+const baseTempRoot = fs.realpathSync.native(os.tmpdir());
 const testTempRoot = fs.mkdtempSync(path.join(baseTempRoot, 'acv-test-run-'));
 
 function buildTestChildEnv(baseEnv, tempRoot) {
@@ -556,17 +568,99 @@ process.once('SIGTERM', () => {
   process.exit(143);
 });
 
+const SERIAL_PERF_TESTS = new Set([
+  'tests/meter-session-batch-async-pipeline.test.js',
+  'tests/meter-theme-switch-perf.test.js',
+  'tests/meter-theme-switch-browser.test.js',
+  'tests/meter-theme-sync.test.js',
+  'tests/meter-liquid-glass-pill-tabs.test.js',
+  'tests/meter-v1019-fsp-realtime-drag.test.js',
+  'tests/meter-profile-7tabs-instant-switch.test.js',
+  'tests/meter-theme-cache-perf.test.js',
+  'tests/meter-full-session-panel.test.js',
+  'tests/meter-mode-toggle-instant-switch.test.js',
+  'tests/meter-issue516-long-session-switch-and-gate.test.js',
+  'tests/meter-issue516-all-observers-chat-burst.test.js',
+  'tests/meter-issue516-collector-fast-switch-cache.test.js',
+  'tests/meter-issue563-2431-sibling-thought-and-typing-yield.test.js',
+  'tests/meter-issue563-step-translator-at-and-thought-stream.test.js',
+  'tests/meter-nav-capsule-visibility-and-perf.test.js',
+  'tests/meter-fsp-historical-timeline-and-live-motion.test.js',
+  'tests/meter-wave1a-fsp-perf-motion.test.js',
+  'tests/rsi-r33-host-settings-perf.test.js',
+  'tests/meter-splitter-geometry-browser.test.js',
+  'tests/meter-ui-feedback-audit.test.js',
+  'tests/meter-issue445-dynbg-webgl-loop.test.js'
+]);
+
+function selectShard(files, spec) {
+  if (!spec) return files;
+  const match = /^(\d+)\/(\d+)$/.exec(spec);
+  const index = Number(match?.[1]);
+  const count = Number(match?.[2]);
+  if (!match || index < 1 || index > count || count > files.length) {
+    throw new Error('Expected AG_TEST_SHARD=i/n with 1 <= i <= n <= registered file count');
+  }
+  return files.filter((_, i) => i % count === index - 1);
+}
+
+const registered = new Set(TEST_FILES);
+if (
+  registered.size !== TEST_FILES.length ||
+  [...SERIAL_PERF_TESTS].some((f) => !registered.has(f))
+) {
+  throw new Error('Duplicate test registration or unregistered serial test');
+}
+const selectedFiles = selectShard(TEST_FILES, process.env.AG_TEST_SHARD);
+
 let result;
 try {
-  result = spawnSync(
-    process.execPath,
-    ['--test', '--test-concurrency=1', ...TEST_FILES, ...extraArgs],
-    {
-      cwd: ROOT_DIR,
-      stdio: 'inherit',
-      env: buildTestChildEnv(process.env, testTempRoot)
-    }
-  );
+  const childEnv = buildTestChildEnv(process.env, testTempRoot);
+  if (testConcurrency > 1 && extraArgs.length === 0) {
+    const parallelFiles = selectedFiles.filter((f) => !SERIAL_PERF_TESTS.has(f));
+    const serialFiles = selectedFiles.filter((f) => SERIAL_PERF_TESTS.has(f));
+    console.log(
+      `Registered: ${registered.size}, shard: ${process.env.AG_TEST_SHARD || 'all'}, parallel: ${parallelFiles.length}, serial: ${serialFiles.length}`
+    );
+    // An empty file list would make node --test discover the whole repository.
+    const parallelRes = parallelFiles.length
+      ? spawnSync(
+          process.execPath,
+          ['--test', `--test-concurrency=${testConcurrency}`, ...parallelFiles],
+          {
+            cwd: ROOT_DIR,
+            windowsHide: true,
+            stdio: 'inherit',
+            env: childEnv
+          }
+        )
+      : { status: 0 };
+    const serialRes = serialFiles.length
+      ? spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...serialFiles], {
+          cwd: ROOT_DIR,
+          windowsHide: true,
+          stdio: 'inherit',
+          env: childEnv
+        })
+      : { status: 0 };
+    const parallelExit = typeof parallelRes.status === 'number' ? parallelRes.status : 1;
+    const serialExit = typeof serialRes.status === 'number' ? serialRes.status : 1;
+    result = {
+      error: parallelRes.error || serialRes.error || null,
+      status: parallelExit !== 0 ? parallelExit : serialExit
+    };
+  } else {
+    result = spawnSync(
+      process.execPath,
+      ['--test', `--test-concurrency=${testConcurrency}`, ...selectedFiles, ...extraArgs],
+      {
+        cwd: ROOT_DIR,
+        windowsHide: true,
+        stdio: 'inherit',
+        env: childEnv
+      }
+    );
+  }
 } finally {
   cleanupTestTempRoot();
 }

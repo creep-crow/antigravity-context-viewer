@@ -922,13 +922,31 @@
   max-width: 100%;
   box-sizing: border-box;
 }
-:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn {
-  padding-inline: 6px;
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
   gap: 3px;
 }
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn {
+  padding-inline: 4px;
+  gap: 2px;
+}
 :is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) {
-  padding-inline: 6px;
+  padding-inline: 4px;
   max-width: 100%;
+}
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) #fsp-pbar:has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 6px;
+  gap: 2px;
+}
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) #fsp-pbar:has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-plbl {
+  display: none;
+}
+:is(#fsp-root, .fsp-root):is([data-fsp-w="sm"], [data-fsp-w="xs"]) #fsp-pbar:has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-pbtn, .fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon)) {
+  padding-inline: 3px;
+  gap: 1px;
+  font-size: 10px;
 }
 /* 超长文件路径与终端命令弹性省略，避免窄卡横向溢出 */
 #fsp-root .fsp-card .path,
@@ -2150,6 +2168,9 @@
       roHeightRafId: 0,
       needsRedrawOnVisible: false,
       resizeAnimClearTimer: null,
+      lightDrawTrailTimer: null,
+      lastLightDrawW: 0,
+      lastScrollTop: 0,
       lastObservedStageW: 0,
       lastObservedStageH: 0,
       lastObservedIntW: 0,
@@ -10481,21 +10502,51 @@
 
     function scheduleDraw(opts = null) {
       if (st.disposed || st.rafId) return;
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if (
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+        || st.explicitHidden
+        || isFspHiddenForDataUpdate()
+      ) {
         st.needsRedrawOnVisible = true;
         return;
       }
       const isLight = Boolean(opts && opts.lightResize);
       if (isLight) {
         const now = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
-        if (st.lastLightDrawAt && (now - st.lastLightDrawAt) < 80) return;
+        const elapsed = st.lastLightDrawAt ? (now - st.lastLightDrawAt) : 9999;
+        const curLayoutW = Number(st.lastLayoutWidth) || 0;
+        const prevDrawW = Number(st.lastLightDrawW) || 0;
+        const largeWidthJump = curLayoutW > 0 && prevDrawW > 0 && Math.abs(curLayoutW - prevDrawW) >= 120;
+        if (elapsed < 140 && !largeWidthJump) {
+          if (!st.lightDrawTrailTimer && typeof setTimeout === 'function') {
+            st.lightDrawTrailTimer = setTimeout(() => {
+              st.lightDrawTrailTimer = null;
+              if (st.disposed || !st.mounted) return;
+              st.lastLightDrawAt = 0;
+              st.lastLightDrawW = 0;
+              scheduleDraw();
+            }, Math.max(24, Math.ceil(140 - elapsed)));
+          }
+          return;
+        }
         st.lastLightDrawAt = now;
+        st.lastLightDrawW = curLayoutW;
+      } else {
+        st.lastLightDrawW = Number(st.lastLayoutWidth) || 0;
+      }
+      if (st.lightDrawTrailTimer) {
+        clearTimeout(st.lightDrawTrailTimer);
+        st.lightDrawTrailTimer = null;
       }
       if (typeof requestAnimationFrame === 'function') {
         st.rafId = requestAnimationFrame(() => {
           st.rafId = 0;
           if (st.disposed || !st.mounted) return;
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          if (
+            (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+            || st.explicitHidden
+            || isFspHiddenForDataUpdate()
+          ) {
             st.needsRedrawOnVisible = true;
             return;
           }
@@ -10711,8 +10762,10 @@
       const sc = fb.querySelector('.fsp-scopes');
       const cntEl = fb.querySelector('.fsp-cnt');
       const qInp = qs('#fsp-q');
+      const stageEl = qs('#fsp-stage');
       const panelW = Math.round(rootEl?.clientWidth || fb.clientWidth || getPanelEl()?.clientWidth || 720);
-      const wBand = resolvePanelWidthBand(panelW);
+      const bandW = Math.round(stageEl?.clientWidth || panelW);
+      const wBand = resolvePanelWidthBand(bandW);
       if (rootEl) rootEl.setAttribute('data-fsp-w', wBand);
 
       const fullPh = tr('fsp.search.placeholder');
@@ -12782,7 +12835,14 @@
           contentW = Math.max(260, rawGridW > 0 ? rawGridW : (stageW - drawerDocked - (st.lastStagePadX || 0)));
         }
         const previewTier = pickPanoramaTier(contentW, st.curTier);
-        if (st.lastLayoutWidth != null && previewTier === st.curTier && Math.abs(st.lastLayoutWidth - contentW) < 4) {
+        const previewBand = resolvePanelWidthBand(Math.round(stageW || contentW));
+        const curBand = root.getAttribute('data-fsp-w');
+        if (
+          st.lastLayoutWidth != null
+          && previewTier === st.curTier
+          && curBand === previewBand
+          && Math.abs(st.lastLayoutWidth - contentW) < 4
+        ) {
           return null;
         }
       } else {
@@ -12939,8 +12999,13 @@
       st.lastObservedStageW = stageW;
 
       const used = new Set();
-      const scrollTopNow = Number(panelEl?.scrollTop || 0);
-      const viewHNow = Math.max(availH, Number(panelEl?.clientHeight || 0) || 640);
+      const scrollTopNow = isLightResize
+        ? Number(st.lastScrollTop || 0)
+        : Number(panelEl?.scrollTop || 0);
+      if (!isLightResize) st.lastScrollTop = scrollTopNow;
+      const viewHNow = isLightResize
+        ? Math.max(availH, Number(st.lastPanelH || 0) || 640)
+        : Math.max(availH, Number(panelEl?.clientHeight || 0) || 640);
       const overheadNow = Math.max(0, Number(st.lastOverheadH || 0));
       const gridViewportH = Math.max(260, viewHNow - overheadNow);
       const lazyMarginPx = 80;
@@ -12973,9 +13038,8 @@
           elCard.style.top = `${box.y}px`;
           elCard.style.width = `${box.w}px`;
           elCard.style.height = `${box.h}px`;
-          elCard.style.containIntrinsicSize = `${Math.round(box.w)}px ${Math.round(box.h)}px`;
         }
-        const isOffscreenCard = Boolean(!st.fsId && !st.isLiveResizing && Number(box.y) > 640);
+        const isOffscreenCard = Boolean(!st.fsId && Number(box.y) > 640);
         if (isOffscreenCard) {
           if (elCard.getAttribute('data-fsp-offscreen') !== 'true') {
             elCard.setAttribute('data-fsp-offscreen', 'true');
@@ -15407,7 +15471,7 @@
       if (node && node.textContent !== txt) node.textContent = txt;
     }
 
-    function stopLiveMotionLoop() {
+    function stopLiveMotionLoop(opts = null) {
       if (st.motionTimer) {
         clearTimeout(st.motionTimer);
         st.motionTimer = null;
@@ -15416,9 +15480,12 @@
         cancelAnimationFrame(st.motionRafId);
         st.motionRafId = 0;
       }
-      if (st.rafId && typeof cancelAnimationFrame === 'function') {
+      if (!(opts && opts.preservePendingDraw) && st.rafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(st.rafId);
         st.rafId = 0;
+        if (!st.disposed && opts && opts.rememberPendingDraw) {
+          st.needsRedrawOnVisible = true;
+        }
       }
       if (st.hoverRafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(st.hoverRafId);
@@ -15574,7 +15641,10 @@
         scheduleDraw();
       }
       if (shouldRunLiveMotion()) startLiveMotionLoop();
-      else stopLiveMotionLoop();
+      else stopLiveMotionLoop({
+        preservePendingDraw: isPanelVisible && !st.explicitHidden && prefersReducedMotionNow(),
+        rememberPendingDraw: !isPanelVisible || st.explicitHidden
+      });
     }
 
     function scheduleLightLayout(knownWidth = null, opts = null) {
@@ -15598,6 +15668,7 @@
         st.isLiveResizing = false;
         st.pendingLightW = null;
         st.lastLightDrawAt = 0;
+        st.lastLightDrawW = 0;
         if (st.disposed || !st.mounted) return;
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
           st.needsRedrawOnVisible = true;
@@ -16801,6 +16872,10 @@
         clearTimeout(st.resizeAnimClearTimer);
         st.resizeAnimClearTimer = null;
       }
+      if (st.lightDrawTrailTimer) {
+        clearTimeout(st.lightDrawTrailTimer);
+        st.lightDrawTrailTimer = null;
+      }
       if (st.handoffFeedbackTimer) {
         clearTimeout(st.handoffFeedbackTimer);
         st.handoffFeedbackTimer = null;
@@ -16882,18 +16957,46 @@
       const root = qs('#fsp-root');
       const grid = qs('#fsp-grid');
       const panelEl = getPanelEl();
+      let drawerDockChanged = false;
+      if (st.drawerOpen) {
+        const dr = qs('#fsp-drawer');
+        const wasDock = Boolean(dr?.classList?.contains('fsp-dock'));
+        const wasFloat = Boolean(dr?.classList?.contains('fsp-float'));
+        const wasSheet = Boolean(dr?.classList?.contains('fsp-sheet'));
+        syncDrawerGeometry();
+        const isDock = Boolean(dr?.classList?.contains('fsp-dock'));
+        const isFloat = Boolean(dr?.classList?.contains('fsp-float'));
+        const isSheet = Boolean(dr?.classList?.contains('fsp-sheet'));
+        drawerDockChanged = wasDock !== isDock;
+        if (drawerDockChanged || wasFloat !== isFloat || wasSheet !== isSheet) {
+          didWork = true;
+        }
+      }
+      const stage = qs('#fsp-stage');
       const measuredW = Math.round(
         (grid && grid.clientWidth)
         || (root && root.clientWidth)
         || (panelEl && panelEl.clientWidth)
         || 0
       );
+      const measuredStageW = Math.round(
+        (stage && stage.clientWidth)
+        || (panelEl && panelEl.clientWidth)
+        || (root && root.clientWidth)
+        || measuredW
+        || 0
+      );
+      const nextTierOnResume = measuredW > 0 ? pickPanoramaTier(measuredW, st.curTier) : st.curTier;
+      const tierDrifted = Boolean(measuredW > 0 && st.curTier && nextTierOnResume !== st.curTier);
+      const curBandOnResume = root ? root.getAttribute('data-fsp-w') : null;
+      const nextBandOnResume = measuredStageW > 0 ? resolvePanelWidthBand(measuredStageW) : curBandOnResume;
+      const bandDrifted = Boolean(measuredStageW > 0 && nextBandOnResume && nextBandOnResume !== curBandOnResume);
       const widthDrifted = measuredW > 0 && st.lastLayoutWidth != null && Math.abs(measuredW - st.lastLayoutWidth) > 2;
       const hasDeferredCards = Boolean(
         st.hasPendingDeferredMounts
         || Object.values(st.cardEls).some((elCard) => elCard && elCard.style.display !== 'none' && elCard._fspDeferredPaint)
       );
-      if (widthDrifted || hasDeferredCards) {
+      if (widthDrifted || tierDrifted || bandDrifted || drawerDockChanged || hasDeferredCards) {
         st.hasPendingDeferredMounts = false;
         layout(false, false, opts && opts.deferOffscreen ? { deferOffscreen: true } : null);
         didWork = true;
@@ -16902,16 +17005,60 @@
         refreshThemeOnly({ force: true, sync: true });
         didWork = true;
       }
+      if (st.needsRedrawOnVisible) {
+        st.needsRedrawOnVisible = false;
+        scheduleDraw();
+        didWork = true;
+      }
       return didWork;
     }
 
     function setVisible(visible, opts = {}) {
       st.explicitHidden = !visible;
       if (!visible) {
-        stopLiveMotionLoop();
+        const hadPendingDraw = Boolean(st.rafId || st.lightDrawTrailTimer);
+        if (st.lightDrawTrailTimer) {
+          clearTimeout(st.lightDrawTrailTimer);
+          st.lightDrawTrailTimer = null;
+        }
+        stopLiveMotionLoop({ rememberPendingDraw: true });
+        if (hadPendingDraw && !st.disposed) {
+          st.needsRedrawOnVisible = true;
+        }
         return false;
       }
       return resumeVisible(opts);
+    }
+
+    function resolveDrawerMode(hostW) {
+      if (hostW >= 1080) return 'dock';
+      if (hostW < 720) return 'sheet';
+      return 'float';
+    }
+
+    function wouldCrossDragBreakpoint(prevPanelW, nextPanelW) {
+      if (!Number.isFinite(prevPanelW) || !Number.isFinite(nextPanelW)) return true;
+      if (st.drawerOpen && resolveDrawerMode(prevPanelW) !== resolveDrawerMode(nextPanelW)) {
+        return true;
+      }
+      const inset = Number.isFinite(st.lastPanelToGridInset) ? Number(st.lastPanelToGridInset) : 14;
+      const padX = Number.isFinite(st.lastStagePadX) ? Number(st.lastStagePadX) : 0;
+      const prevDocked = st.drawerOpen && prevPanelW >= 1080 ? 416 : 0;
+      const nextDocked = st.drawerOpen && nextPanelW >= 1080 ? 416 : 0;
+      const prevContentW = Math.max(0, Math.round(prevPanelW - prevDocked - inset));
+      const nextContentW = Math.max(0, Math.round(nextPanelW - nextDocked - inset));
+      if (pickPanoramaTier(prevContentW, st.curTier) !== pickPanoramaTier(nextContentW, st.curTier)) {
+        return true;
+      }
+      const prevStageW = Math.max(0, Math.round(prevContentW + prevDocked + padX));
+      const nextStageW = Math.max(0, Math.round(nextContentW + nextDocked + padX));
+      if (
+        resolvePanelWidthBand(prevContentW) !== resolvePanelWidthBand(nextContentW)
+        || resolvePanelWidthBand(prevStageW) !== resolvePanelWidthBand(nextStageW)
+      ) {
+        return true;
+      }
+      return false;
     }
 
     return {
@@ -16919,6 +17066,7 @@
       updateData,
       layout,
       scheduleLightLayout,
+      wouldCrossDragBreakpoint,
       refreshI18nAndTheme,
       refreshThemeOnly,
       resumeVisible,
@@ -17047,19 +17195,22 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 // === BEGIN FSP_PROTO_JS ===
-(function __initFspProtoPacks() {
-  const __AG_TR__ = (typeof globalThis !== 'undefined' && typeof globalThis.__AG_TR__ === 'function')
-    ? globalThis.__AG_TR__
-    : function __agTrFallback(lang, zhCn, zhTw, en, vars) {
-        const cur = String(lang || (typeof globalThis !== 'undefined' && globalThis.currentPanelLanguage) || 'zh-CN');
-        let out = cur.toLowerCase().startsWith('en') ? (en ?? zhCn) : (zhCn ?? en);
-        out = String(out || '');
-        if (vars && typeof vars === 'object') {
-          out = out.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? String(vars[k]) : ''));
-        }
-        return out;
-      };
-  // --- Embedded proto-pack-a.js ---
+(function __initFspProtoPacks(module) {
+  const __AG_TR__ = function __agTrDispatch(lang, zhCn, zhTw, en, vars) {
+    const fn = (typeof globalThis !== 'undefined' && typeof globalThis.__AG_TR__ === 'function')
+      ? globalThis.__AG_TR__
+      : null;
+    if (fn) return fn(lang, zhCn, zhTw, en, vars);
+    const cur = String(lang || (typeof globalThis !== 'undefined' && globalThis.currentPanelLanguage) || 'zh-CN');
+    let out = /^zh-(?:tw|hk|mo|hant)/i.test(cur)
+      ? (zhTw ?? zhCn ?? en)
+      : (/^zh/i.test(cur) ? (zhCn ?? en) : (en ?? zhCn));
+    out = String(out || '');
+    if (vars && typeof vars === 'object') {
+      out = out.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? String(vars[k]) : ''));
+    }
+    return out;
+  };
 (function (rootScope) {
   'use strict';
 
@@ -17089,6 +17240,46 @@
   };
 
   const FF = '"Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        ro.disconnect();
+      }
+    };
+  }
 
   const PROTO_A_I18N = (function () {
     const _en = {
@@ -17381,7 +17572,7 @@
           mountParent.appendChild(tip);
           mountParent.appendChild(radialHost);
         }
-      } else {
+      } else if (mountParent && typeof mountParent.appendChild === 'function') {
         mountParent.appendChild(tip);
       }
     }
@@ -19247,9 +19438,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -20400,9 +20590,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -21635,9 +21824,8 @@
     }
 
     let ro = null;
-    if (!opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => render());
-      ro.observe(container);
+    if (!opts.disableResizeObserver) {
+      ro = attachResizeObserver(container, () => render());
     }
     render();
 
@@ -21728,6 +21916,7 @@
     PROTO_A_I18N,
     createTranslator,
     normalizeLiveData,
+    layoutCompactionBandLabels,
     renderQuickPresetAddController,
     enhanceCustPopoverSelectNone,
     renderZeroCardsEmptyState,
@@ -21741,7 +21930,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackA;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
 
-  // --- Embedded proto-pack-b.js ---
 (function (root) {
   'use strict';
   const __AGFspPlaceFixedTip = root.__AGFspPlaceFixedTip;
@@ -27544,7 +27732,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = PACK_B;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
 
-  // --- Embedded proto-pack-c.js ---
 (function initProtoPackC(rootScope) {
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
@@ -27552,6 +27739,46 @@
     capture: () => null,
     restore: () => {}
   };
+
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        ro.disconnect();
+      }
+    };
+  }
 
   const PROTO_C_I18N = (function () {
     const _en = {
@@ -27705,8 +27932,8 @@
     return Object.freeze({ 'zh-CN': _mkProxy('zh-CN'), 'zh-TW': _mkProxy('zh-TW'), en: _en });
   })();
 
-  const SANS_FF =
-    '"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif';
+  // prettier-ignore
+  const SANS_FF = '"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif';
   const MONO_FF =
     'ui-monospace,"Cascadia Mono","JetBrains Mono","SFMono-Regular",Menlo,Consolas,monospace';
 
@@ -31147,11 +31374,7 @@
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
     el.addEventListener('contextmenu', onContextMenu);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -32396,10 +32619,8 @@
       if (dirBtn) {
         const g = c09GroupByDir(state.D.files).find((x) => x.dir === dirBtn.dataset.treeDir);
         if (g) {
-          const sameDir =
-            state.fset &&
-            state.fset.size === g.fileKeys.length &&
-            g.fileKeys.every((fk) => state.fset.has(fk));
+          // prettier-ignore
+          const sameDir = state.fset && state.fset.size === g.fileKeys.length && g.fileKeys.every((fk) => state.fset.has(fk));
           if (sameDir) {
             state.fset = null;
             state.selFile = null;
@@ -32546,11 +32767,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -33716,11 +33933,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -35143,11 +35356,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKeyDown);
-    const ro =
-      !options.disableResizeObserver && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => render())
-        : null;
-    if (ro) ro.observe(el);
+    const ro = !options.disableResizeObserver ? attachResizeObserver(el, () => render()) : null;
     render();
 
     return {
@@ -35275,11 +35484,50 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackC;
 })(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
 
-  // --- Embedded proto-pack-d.js ---
 (function initProtoPackD(rootScope) {
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
   const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
+
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        ro.disconnect();
+      }
+    };
+  }
 
   const PROTO_D_I18N = (function () {
     const _en = {
@@ -35577,7 +35825,7 @@
     const parent = (root && root !== document && root.appendChild) ? root : document.body;
     let tip = (root && root.getElementById ? root.getElementById('fsp-pd-tip') : null)
       || (root && root.querySelector ? root.querySelector('#fsp-pd-tip') : null)
-      || document.getElementById('fsp-pd-tip');
+      || (typeof document.getElementById === 'function' ? document.getElementById('fsp-pd-tip') : null);
     if (!tip && parent) {
       tip = document.createElement('div');
       tip.id = 'fsp-pd-tip';
@@ -38000,17 +38248,13 @@
     cardEl.addEventListener('keydown', onCardKeyDown);
 
     let ro = null;
-    if (!st.opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
+    if (!st.opts.disableResizeObserver) {
+      ro = attachResizeObserver(cardEl, (nw, nh) => {
         if (st.opts.width || st.opts.w) return;
-        const r = cardEl.getBoundingClientRect();
-        const nw = Math.round(r.width);
-        const nh = Math.round(r.height);
-        if (nw >= 200 && nh >= 40 && (Math.abs(nw - st.w) >= 2 || Math.abs(nh - st.h) >= 2)) {
+        if (nw >= 200 && nh >= 40 && (nw !== st.w || nh !== st.h)) {
           render();
         }
       });
-      ro.observe(cardEl);
     }
 
     render();
@@ -38199,7 +38443,7 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackD;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
 
-})();
+})(undefined);
 // === END FSP_PROTO_JS ===
 
 if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.__AGFullSessionPanel;

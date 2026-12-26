@@ -882,8 +882,13 @@ test('RTL Arabic (ar) rendering and 21/21 locale parity with zero parentheses', 
     assert.equal(ch.style.marginRight, undefined);
   }
 
-  const localeFiles = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json'));
-  assert.equal(localeFiles.length, 18);
+  const { EXTRA_LANGUAGES } = require('../scripts/check-locales');
+  const expectedLocaleFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const localeFiles = fs
+    .readdirSync(LOCALES_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+  assert.deepEqual(localeFiles, expectedLocaleFiles);
   for (const file of localeFiles) {
     const json = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, file), 'utf8'));
     for (const key of AUTOSTART_KEYS) {

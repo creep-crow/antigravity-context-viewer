@@ -23,8 +23,8 @@ function listResidualArtifacts(dir) {
   if (!fs.existsSync(dir)) return { tmpFiles: [], lockFiles: [] };
   const names = fs.readdirSync(dir);
   return {
-    tmpFiles: names.filter(n => n.endsWith('.tmp')),
-    lockFiles: names.filter(n => n.endsWith('.lock'))
+    tmpFiles: names.filter((n) => n.endsWith('.tmp')),
+    lockFiles: names.filter((n) => n.endsWith('.lock'))
   };
 }
 
@@ -44,11 +44,19 @@ test('Pro6-1: safeWriteJsonAsync 正常原子替换、validate 失败保留原�
     storage.resetJsonReadCacheForTest();
     const targetPath = path.join(dir, 'settings.json');
 
-    const r1 = await storage.safeWriteJsonAsync(targetPath, { version: 1, lang: 'zh-CN', flag: true });
+    const r1 = await storage.safeWriteJsonAsync(targetPath, {
+      version: 1,
+      lang: 'zh-CN',
+      flag: true
+    });
     assert.equal(r1.ok, true);
     assert.equal(r1.path, path.resolve(targetPath));
     assert.ok(r1.bytesWritten > 0);
-    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { version: 1, lang: 'zh-CN', flag: true });
+    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), {
+      version: 1,
+      lang: 'zh-CN',
+      flag: true
+    });
     assert.deepEqual(listResidualArtifacts(dir).tmpFiles, []);
 
     const rInvalid = await storage.safeWriteJsonAsync(
@@ -58,7 +66,11 @@ test('Pro6-1: safeWriteJsonAsync 正常原子替换、validate 失败保留原�
     );
     assert.equal(rInvalid.ok, false);
     assert.equal(rInvalid.phase, 'pre_verify');
-    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { version: 1, lang: 'zh-CN', flag: true });
+    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), {
+      version: 1,
+      lang: 'zh-CN',
+      flag: true
+    });
     assert.deepEqual(listResidualArtifacts(dir).tmpFiles, [], 'validate 失败后不得残留 .tmp 文件');
 
     let renameTries = 0;
@@ -92,8 +104,15 @@ test('Pro6-1: safeWriteJsonAsync 正常原子替换、validate 失败保留原�
     }
     assert.equal(rRetry.ok, true);
     assert.equal(renameTries, 3);
-    assert.ok(eventLoopTicksDuringRetry >= 1, '异步退避重试期间事件循环必须保持可调度，禁止 Atomics.wait 阻塞');
-    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { version: 3, lang: 'en', recovered: true });
+    assert.ok(
+      eventLoopTicksDuringRetry >= 1,
+      '异步退避重试期间事件循环必须保持可调度，禁止 Atomics.wait 阻塞'
+    );
+    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), {
+      version: 3,
+      lang: 'en',
+      recovered: true
+    });
     assert.deepEqual(listResidualArtifacts(dir).tmpFiles, []);
 
     const permFailFs = {
@@ -114,7 +133,11 @@ test('Pro6-1: safeWriteJsonAsync 正常原子替换、validate 失败保留原�
     assert.equal(rPermFail.ok, false);
     assert.equal(rPermFail.phase, 'rename');
     assert.equal(rPermFail.code, 'EPERM');
-    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { version: 3, lang: 'en', recovered: true });
+    assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), {
+      version: 3,
+      lang: 'en',
+      recovered: true
+    });
     assert.deepEqual(listResidualArtifacts(dir).tmpFiles, []);
 
     const dirTarget = path.join(dir, 'sub-dir');
@@ -133,7 +156,11 @@ test('Pro6-2: savePluginSettingsAsync 返回值结构与同步 savePluginSetting
   const dirAsync = makeSandboxDir('parity-async');
   try {
     const steps = [
-      { panelLanguage: 'en', hoverCardsEnabled: false, uiPreferences: { barFontScale: 'large', themeMode: 'dark' } },
+      {
+        panelLanguage: 'en',
+        hoverCardsEnabled: false,
+        uiPreferences: { barFontScale: 'large', themeMode: 'dark' }
+      },
       { quotaAutoStartPatch: { weeklyEnabled: true } },
       { quotaAutoStartPatch: { fiveHourEnabled: true } },
       { quotaAutoStartPatch: { selected: true, poolKey: 'shared_3p_pool' } },
@@ -186,7 +213,11 @@ test('Pro6-2: savePluginSettingsAsync 返回值结构与同步 savePluginSetting
         delete copy.updatedAt;
         return copy;
       };
-      assert.deepEqual(normUi(asyncRes.uiPreferences), normUi(syncRes.uiPreferences), `步骤 #${i} uiPreferences 必须完全一致`);
+      assert.deepEqual(
+        normUi(asyncRes.uiPreferences),
+        normUi(syncRes.uiPreferences),
+        `步骤 #${i} uiPreferences 必须完全一致`
+      );
 
       const normPlan = (p) => {
         if (!p) return p;
@@ -194,14 +225,26 @@ test('Pro6-2: savePluginSettingsAsync 返回值结构与同步 savePluginSetting
         delete copy.updatedAt;
         return copy;
       };
-      assert.deepEqual(normPlan(asyncRes.customPlan), normPlan(syncRes.customPlan), `步骤 #${i} customPlan 必须完全一致`);
+      assert.deepEqual(
+        normPlan(asyncRes.customPlan),
+        normPlan(syncRes.customPlan),
+        `步骤 #${i} customPlan 必须完全一致`
+      );
     }
 
     const diskSync = JSON.parse(fs.readFileSync(path.join(dirSync, 'custom_plan_v1.json'), 'utf8'));
-    const diskAsync = JSON.parse(fs.readFileSync(path.join(dirAsync, 'custom_plan_v1.json'), 'utf8'));
+    const diskAsync = JSON.parse(
+      fs.readFileSync(path.join(dirAsync, 'custom_plan_v1.json'), 'utf8')
+    );
     assert.equal(diskAsync.uiPreferences.panelLanguage, diskSync.uiPreferences.panelLanguage);
-    assert.equal(diskAsync.uiPreferences.hoverCardsEnabled, diskSync.uiPreferences.hoverCardsEnabled);
-    assert.equal(diskAsync.uiPreferences.showTurnFooterStats, diskSync.uiPreferences.showTurnFooterStats);
+    assert.equal(
+      diskAsync.uiPreferences.hoverCardsEnabled,
+      diskSync.uiPreferences.hoverCardsEnabled
+    );
+    assert.equal(
+      diskAsync.uiPreferences.showTurnFooterStats,
+      diskSync.uiPreferences.showTurnFooterStats
+    );
     assert.deepEqual(diskAsync.uiPreferences.quotaAutoStart, diskSync.uiPreferences.quotaAutoStart);
     assert.deepEqual(diskAsync.accounts, diskSync.accounts);
     assert.deepEqual(listResidualArtifacts(dirAsync), { tmpFiles: [], lockFiles: [] });
@@ -245,17 +288,25 @@ test('Pro6-3: 并发突发 20 次 savePluginSettingsAsync 主线程入队 < 15ms
       { quotaAutoStartPatch: { fiveHourEnabled: true } },
       { quotaAutoStartPatch: { selected: true, poolKey: 'shared_gemini_main' } },
       { uiPreferences: { barFontScale: 'compact', footerContrast: 'high' } },
-      { email: 'burst@example.com', customPlan: { planTierOverride: 'ultra', currency: 'USD', actualPricePaid: 249.99 } },
+      {
+        email: 'burst@example.com',
+        customPlan: { planTierOverride: 'ultra', currency: 'USD', actualPricePaid: 249.99 }
+      },
       { panelLanguage: 'zh-CN', themeMode: 'dark' },
       { displayMode: 'compact', hideAccountEmail: true }
     ];
     assert.equal(payloads.length, 20);
 
     const t0 = performance.now();
-    const promises = payloads.map(p => collector.savePluginSettingsAsync(p, { targetDir: dir, fs: countedFs }));
+    const promises = payloads.map((p) =>
+      collector.savePluginSettingsAsync(p, { targetDir: dir, fs: countedFs })
+    );
     const syncEnqueueMs = performance.now() - t0;
 
-    assert.ok(syncEnqueueMs < 15, `并发 20 次主线程同步入队耗时应 < 15ms，实测 ${syncEnqueueMs.toFixed(2)}ms`);
+    assert.ok(
+      syncEnqueueMs < 15,
+      `并发 20 次主线程同步入队耗时应 < 15ms，实测 ${syncEnqueueMs.toFixed(2)}ms`
+    );
 
     const results = await Promise.all(promises);
     assert.equal(results.length, 20);
@@ -266,7 +317,11 @@ test('Pro6-3: 并发突发 20 次 savePluginSettingsAsync 主线程入队 < 15ms
       assert.equal(results[i].uiPreferences.hideAccountEmail, true);
     }
 
-    assert.equal(diskWriteCount, 1, `同 tick 并发 20 次应微批合并为 1 次磁盘写入，实际写入 ${diskWriteCount} 次`);
+    assert.equal(
+      diskWriteCount,
+      1,
+      `同 tick 并发 20 次应微批合并为 1 次磁盘写入，实际写入 ${diskWriteCount} 次`
+    );
 
     const onDisk = JSON.parse(fs.readFileSync(path.join(dir, 'custom_plan_v1.json'), 'utf8'));
     assert.equal(onDisk.uiPreferences.panelLanguage, 'zh-CN');
@@ -295,7 +350,10 @@ test('Pro6-3: 并发突发 20 次 savePluginSettingsAsync 主线程入队 < 15ms
 
     assert.deepEqual(listResidualArtifacts(dir), { tmpFiles: [], lockFiles: [] });
 
-    const rCache = await collector.savePluginSettingsAsync({ panelLanguage: 'fr' }, { targetDir: dir });
+    const rCache = await collector.savePluginSettingsAsync(
+      { panelLanguage: 'fr' },
+      { targetDir: dir }
+    );
     assert.equal(rCache.ok, true);
     const loadedNow = collector.getPluginSettings({ targetDir: dir });
     assert.equal(loadedNow.panelLanguage, 'fr');
@@ -331,28 +389,39 @@ test('Pro6-4: savePluginSettingsAsync 写入失败、锁忙超时与单条参数
     assert.equal(failWriteRes.ok, false);
     assert.equal(typeof failWriteRes.error, 'string');
     assert.ok(failWriteRes.error.length > 0);
-    const afterFailDisk = JSON.parse(fs.readFileSync(path.join(dir, 'custom_plan_v1.json'), 'utf8'));
+    const afterFailDisk = JSON.parse(
+      fs.readFileSync(path.join(dir, 'custom_plan_v1.json'), 'utf8')
+    );
     assert.equal(afterFailDisk.uiPreferences.panelLanguage, 'zh-CN');
     assert.equal(afterFailDisk.uiPreferences.hoverCardsEnabled, true);
     assert.deepEqual(listResidualArtifacts(dir), { tmpFiles: [], lockFiles: [] });
 
     const [okItem1, badItem, okItem2] = await Promise.all([
       collector.savePluginSettingsAsync({ panelLanguage: 'ko' }, { targetDir: dir }),
-      collector.savePluginSettingsAsync({ uiPreferences: { autoCompactThreshold: 10 } }, { targetDir: dir }),
+      collector.savePluginSettingsAsync(
+        { uiPreferences: { autoCompactThreshold: 10 } },
+        { targetDir: dir }
+      ),
       collector.savePluginSettingsAsync({ turnBranchEnabled: true }, { targetDir: dir })
     ]);
     assert.equal(okItem1.ok, true);
     assert.equal(badItem.ok, false);
     assert.match(badItem.error, /50|99|自动压缩/);
     assert.equal(okItem2.ok, true);
-    const afterMixedDisk = JSON.parse(fs.readFileSync(path.join(dir, 'custom_plan_v1.json'), 'utf8'));
+    const afterMixedDisk = JSON.parse(
+      fs.readFileSync(path.join(dir, 'custom_plan_v1.json'), 'utf8')
+    );
     assert.equal(afterMixedDisk.uiPreferences.panelLanguage, 'ko');
     assert.equal(afterMixedDisk.uiPreferences.turnBranchEnabled, true);
     assert.equal(afterMixedDisk.uiPreferences.autoCompactThreshold, undefined);
 
     const settingsPath = path.join(dir, 'custom_plan_v1.json');
     const lockFile = `${settingsPath}.lock`;
-    fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, createdAtMs: Date.now(), nonce: 'held-by-test' }), 'utf8');
+    fs.writeFileSync(
+      lockFile,
+      JSON.stringify({ pid: process.pid, createdAtMs: Date.now(), nonce: 'held-by-test' }),
+      'utf8'
+    );
     try {
       const busyRes = await collector.savePluginSettingsAsync(
         { panelLanguage: 'es' },
@@ -393,7 +462,11 @@ test('Pro6-5: host-transport /save-settings 不阻塞只读查询、写后失效
     assert.equal(invokeLog.length, 2);
     assert.equal(invokeLog[0].route, '/save-settings');
     assert.equal(invokeLog[1].route, '/scan');
-    assert.equal(invokeLog[0].opts?.signal, undefined, '无取消/超时守卫的写直通不应分配无谓 AbortController');
+    assert.equal(
+      invokeLog[0].opts?.signal,
+      undefined,
+      '无取消/超时守卫的写直通不应分配无谓 AbortController'
+    );
 
     pendingCalls[1].resolve({ ok: true, fast: true });
     assert.deepEqual(await scanFast, { ok: true, fast: true });
@@ -412,12 +485,28 @@ test('Pro6-5: host-transport /save-settings 不阻塞只读查询、写后失效
     assert.deepEqual(await postWriteRead, { ok: true, panelLanguage: 'ja' });
 
     const beforeCoalesceLen = invokeLog.length;
-    const c1 = hostTransport.invokeHostTransport('/save-settings', { panelLanguage: 'en' }, { coalesceSettingsPatch: true });
-    const c2 = hostTransport.invokeHostTransport('/save-settings', { hoverCardsEnabled: false, uiPreferences: { barFontScale: 'large' } }, { coalesceSettingsPatch: true });
-    const c3 = hostTransport.invokeHostTransport('/save-settings', { themeMode: 'dark', uiPreferences: { footerContrast: 'high' } }, { coalesceSettingsPatch: true });
+    const c1 = hostTransport.invokeHostTransport(
+      '/save-settings',
+      { panelLanguage: 'en' },
+      { coalesceSettingsPatch: true }
+    );
+    const c2 = hostTransport.invokeHostTransport(
+      '/save-settings',
+      { hoverCardsEnabled: false, uiPreferences: { barFontScale: 'large' } },
+      { coalesceSettingsPatch: true }
+    );
+    const c3 = hostTransport.invokeHostTransport(
+      '/save-settings',
+      { themeMode: 'dark', uiPreferences: { footerContrast: 'high' } },
+      { coalesceSettingsPatch: true }
+    );
     assert.equal(invokeLog.length, beforeCoalesceLen + 1);
     const readDuringCoalesce = hostTransport.invokeHostTransport('/quota', {});
-    assert.equal(invokeLog.length, beforeCoalesceLen + 2, '单飞衔接写操作绝不能阻塞只读 /quota 查询');
+    assert.equal(
+      invokeLog.length,
+      beforeCoalesceLen + 2,
+      '单飞衔接写操作绝不能阻塞只读 /quota 查询'
+    );
     pendingCalls[beforeCoalesceLen + 1].resolve({ ok: true, quota: 99 });
     assert.deepEqual(await readDuringCoalesce, { ok: true, quota: 99 });
 
@@ -431,7 +520,10 @@ test('Pro6-5: host-transport /save-settings 不阻塞只读查询、写后失效
       uiPreferences: { barFontScale: 'large', footerContrast: 'high' }
     });
     pendingCalls[beforeCoalesceLen + 2].resolve({ ok: true, batch: 2 });
-    assert.deepEqual(await Promise.all([c2, c3]), [{ ok: true, batch: 2 }, { ok: true, batch: 2 }]);
+    assert.deepEqual(await Promise.all([c2, c3]), [
+      { ok: true, batch: 2 },
+      { ok: true, batch: 2 }
+    ]);
   } finally {
     hostTransport.clearHostTransportInFlight();
     if (prevTransport === undefined) delete globalThis.__AGContextMeterHostTransport;
@@ -467,16 +559,64 @@ test('Pro6-6: local-api.readHostThemeConfigAsync 与同步版等价，且 meter-
       'utf8'
     );
 
-    const syncTheme = localApi.readHostThemeConfig({ configPath: cfgPath, pluginsDir, appStoragePath: false });
-    const asyncTheme = await localApi.readHostThemeConfigAsync({ configPath: cfgPath, pluginsDir, appStoragePath: false });
+    const syncTheme = localApi.readHostThemeConfig({
+      configPath: cfgPath,
+      pluginsDir,
+      appStoragePath: false
+    });
+    const asyncTheme = await localApi.readHostThemeConfigAsync({
+      configPath: cfgPath,
+      pluginsDir,
+      appStoragePath: false
+    });
     assert.deepEqual(asyncTheme, syncTheme);
     assert.equal(asyncTheme.mode, 'dark');
     assert.equal(asyncTheme.seedsDark.background, '#111827');
 
     const mainSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
-    assert.match(mainSrc, /ipcMain\.handle\('context-meter:save-settings'[\s\S]{0,400}await savePluginSettingsAsync\(/);
-    assert.match(mainSrc, /ipcMain\.handle\('context-meter:get-settings'[\s\S]{0,600}await localApiMod\.readHostThemeConfigAsync\(/);
-    assert.match(mainSrc, /ipcMain\.handle\('context-meter:host-theme'[\s\S]{0,1200}await readHostThemeConfigAsync\(/);
+    const extractIpcHandler = (src, channel) => {
+      const escaped = channel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp(`ipcMain\\.handle\\(\\s*'${escaped}'`).exec(src);
+      assert.ok(m, `expected ipcMain.handle('${channel}') in lib/meter-main.js`);
+      let depth = 0;
+      let start = src.indexOf('(', m.index);
+      let inStr = null;
+      let escapedChar = false;
+      for (let i = start; i < src.length; i += 1) {
+        const ch = src[i];
+        if (inStr) {
+          if (escapedChar) {
+            escapedChar = false;
+          } else if (ch === '\\') {
+            escapedChar = true;
+          } else if (ch === inStr) {
+            inStr = null;
+          }
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === '`') {
+          inStr = ch;
+        } else if (ch === '(') {
+          depth += 1;
+        } else if (ch === ')') {
+          depth -= 1;
+          if (depth === 0) return src.slice(m.index, i + 1);
+        }
+      }
+      assert.fail(`unterminated ipcMain.handle('${channel}') block`);
+    };
+    assert.match(
+      extractIpcHandler(mainSrc, 'context-meter:save-settings'),
+      /await\s+savePluginSettingsAsync\s*\(/
+    );
+    assert.match(
+      extractIpcHandler(mainSrc, 'context-meter:get-settings'),
+      /await\s+localApiMod\.readHostThemeConfigAsync\s*\(/
+    );
+    assert.match(
+      extractIpcHandler(mainSrc, 'context-meter:host-theme'),
+      /await\s+readHostThemeConfigAsync\s*\(/
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

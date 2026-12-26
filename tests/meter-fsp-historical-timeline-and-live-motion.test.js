@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameTestFlags } = require('../scripts/test-browser-page');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,7 +36,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -84,10 +86,12 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.ready; }
+  async connect() {
+    await this.ready;
+  }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -96,13 +100,23 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
+      throw new Error(
+        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
+      );
     }
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 function buildHistorical109ReqPayload() {
@@ -115,15 +129,15 @@ function buildHistorical109ReqPayload() {
   const calls = [];
   let mainCtx = 54000;
   for (let i = 1; i <= 109; i++) {
-    const isSub = (i === 18 || i === 36 || i === 54 || i === 72 || i === 90 || i === 101);
+    const isSub = i === 18 || i === 36 || i === 54 || i === 72 || i === 90 || i === 101;
     const subRole = i % 36 === 0 ? 'verifier' : 'researcher';
     const ts = Math.round(startBaseMs + ((i - 1) / 108) * sessionSpanMs);
-    const freshIn = isSub ? (1400 + (i % 5) * 280) : (1600 + (i % 7) * 420);
+    const freshIn = isSub ? 1400 + (i % 5) * 280 : 1600 + (i % 7) * 420;
     if (!isSub) {
       if (i === 45 || i === 82) mainCtx = Math.round(mainCtx * 0.42);
       else mainCtx = Math.min(268000, mainCtx + freshIn + 650);
     }
-    const ctxTokens = isSub ? (14800 + (i % 4) * 1800) : mainCtx;
+    const ctxTokens = isSub ? 14800 + (i % 4) * 1800 : mainCtx;
     const cacheRead = Math.max(0, ctxTokens - freshIn);
     const thinking = 320 + (i % 5) * 140;
     const regularOut = 480 + (i % 6) * 190;
@@ -200,7 +214,9 @@ function buildHistorical109ReqPayload() {
     const isWrite = idx % 2 === 0;
     const ops = [
       { kind: 'read', stepIndex: stepA, range: `L${10 + idx * 5}-L${80 + idx * 5}` },
-      ...(isWrite ? [{ kind: 'write', stepIndex: stepB, range: `L${20 + idx * 3}-L${45 + idx * 3}` }] : []),
+      ...(isWrite
+        ? [{ kind: 'write', stepIndex: stepB, range: `L${20 + idx * 3}-L${45 + idx * 3}` }]
+        : []),
       ...(isSearch ? [{ kind: 'search', stepIndex: stepA + 2, query: 'timelineAnchorMs' }] : [])
     ];
     return {
@@ -221,14 +237,17 @@ function buildHistorical109ReqPayload() {
   const commandExecutions = [];
   for (let ci = 1; ci <= 18; ci++) {
     const stIdx = ci * 22 + 1;
-    const ts = ci % 4 === 0
-      ? 0
-      : Math.round(startBaseMs + (ci / 19) * sessionSpanMs);
+    const ts = ci % 4 === 0 ? 0 : Math.round(startBaseMs + (ci / 19) * sessionSpanMs);
     commandExecutions.push({
       id: `hist-cmd-${ci}`,
       stepIndex: stIdx,
-      program: ci % 3 === 0 ? 'npm' : (ci % 3 === 1 ? 'node' : 'git'),
-      command: ci % 3 === 0 ? 'npm run build:renderer' : (ci % 3 === 1 ? 'node scripts/check-clean.js --no-release' : 'git status --short'),
+      program: ci % 3 === 0 ? 'npm' : ci % 3 === 1 ? 'node' : 'git',
+      command:
+        ci % 3 === 0
+          ? 'npm run build:renderer'
+          : ci % 3 === 1
+            ? 'node scripts/check-clean.js --no-release'
+            : 'git status --short',
       exitCode: ci === 11 ? 1 : 0,
       status: ci === 11 ? 'failed' : 'completed',
       durationSec: Number((0.4 + (ci % 6) * 0.95).toFixed(2)),
@@ -238,10 +257,48 @@ function buildHistorical109ReqPayload() {
 
   const executionTrace = {
     nodes: [
-      { stepIndex: 14, category: 'tool', label: 'grep_search', summary: 'buildFullSessionLedger', durationSec: 0.42, startMs: 0, status: 'completed' },
-      { stepIndex: 120, category: 'background', label: 'bg_watcher', summary: 'watch daemon health', durationSec: 2.8, startMs: startBaseMs + 420000, status: 'completed' },
-      { stepIndex: calls[94].stepIndex + 1, category: 'assistant', label: '助手输出', summary: 'G4 Hydrogen 响应', durationSec: calls[94].durationSec, startMs: calls[94].timestamp - 1800, endMs: calls[94].timestamp, status: 'ok', tokens: 265700, agentRole: 'main' },
-      { stepIndex: calls[108].stepIndex, category: 'assistant', label: '助手输出', summary: 'G4 Hydrogen 最终响应', durationSec: calls[108].durationSec, startMs: calls[108].timestamp - 1500, endMs: calls[108].timestamp, status: 'ok', tokens: 261400, agentRole: 'main' }
+      {
+        stepIndex: 14,
+        category: 'tool',
+        label: 'grep_search',
+        summary: 'buildFullSessionLedger',
+        durationSec: 0.42,
+        startMs: 0,
+        status: 'completed'
+      },
+      {
+        stepIndex: 120,
+        category: 'background',
+        label: 'bg_watcher',
+        summary: 'watch daemon health',
+        durationSec: 2.8,
+        startMs: startBaseMs + 420000,
+        status: 'completed'
+      },
+      {
+        stepIndex: calls[94].stepIndex + 1,
+        category: 'assistant',
+        label: '助手输出',
+        summary: 'G4 Hydrogen 响应',
+        durationSec: calls[94].durationSec,
+        startMs: calls[94].timestamp - 1800,
+        endMs: calls[94].timestamp,
+        status: 'ok',
+        tokens: 265700,
+        agentRole: 'main'
+      },
+      {
+        stepIndex: calls[108].stepIndex,
+        category: 'assistant',
+        label: '助手输出',
+        summary: 'G4 Hydrogen 最终响应',
+        durationSec: calls[108].durationSec,
+        startMs: calls[108].timestamp - 1500,
+        endMs: calls[108].timestamp,
+        status: 'ok',
+        tokens: 261400,
+        agentRole: 'main'
+      }
     ]
   };
 
@@ -281,7 +338,15 @@ function buildHistorical109ReqPayload() {
     maxTokens: 786432,
     groups: [
       { key: 'system', label: 'System Prompt', tokens: 16800 },
-      { key: 'tools', label: 'MCP Tools', tokens: 21500, children: [{ label: 'read_file', tokens: 11200 }, { label: 'run_command', tokens: 10300 }] },
+      {
+        key: 'tools',
+        label: 'MCP Tools',
+        tokens: 21500,
+        children: [
+          { label: 'read_file', tokens: 11200 },
+          { label: 'run_command', tokens: 10300 }
+        ]
+      },
       { key: 'rules', label: 'Rules', tokens: 8200 },
       { key: 'skills', label: 'Skills', tokens: 5800 },
       { key: 'dialogue', label: 'Dialogue', tokens: 96200 },
@@ -304,7 +369,12 @@ function buildHistorical109ReqPayload() {
       fileActivities,
       commandExecutions,
       executionTrace,
-      agentFleetSummary: { subagents: [{ name: 'researcher', status: 'completed' }, { name: 'verifier', status: 'completed' }] }
+      agentFleetSummary: {
+        subagents: [
+          { name: 'researcher', status: 'completed' },
+          { name: 'verifier', status: 'completed' }
+        ]
+      }
     },
     latest: {
       actual: 260500,
@@ -319,9 +389,7 @@ function buildHistorical109ReqPayload() {
       steps: 432,
       userMessages: 19,
       assistantMessages: 109,
-      attachments: [
-        { name: 'architecture-audit.md', source: 'user', chars: 6400, readable: true }
-      ]
+      attachments: [{ name: 'architecture-audit.md', source: 'user', chars: 6400, readable: true }]
     },
     contextFromDb
   };
@@ -332,48 +400,118 @@ test('1. buildFullSessionLedger: 历史 21.3h 长会话锚定、四源 6 轨无�
   const ld = core.buildFullSessionLedger(payload);
 
   assert.ok(ld.idleSec >= 76960 && ld.idleSec <= 76970, `idleSec 应约 76963s，实际 ${ld.idleSec}`);
-  assert.equal(ld.isTimelineLiveAnchored, false, '历史静置会话 isTimelineLiveAnchored 必须为 false');
+  assert.equal(
+    ld.isTimelineLiveAnchored,
+    false,
+    '历史静置会话 isTimelineLiveAnchored 必须为 false'
+  );
   assert.equal(ld.timelineAnchorMs, ld.lastActivityMs, 'timelineAnchorMs 必须等于 lastActivityMs');
-  assert.ok(ld.sessionSpanSec >= 1470 && ld.sessionSpanSec <= 1550, `sessionSpanSec 应约 1472s，实际 ${ld.sessionSpanSec}`);
+  assert.ok(
+    ld.sessionSpanSec >= 1470 && ld.sessionSpanSec <= 1550,
+    `sessionSpanSec 应约 1472s，实际 ${ld.sessionSpanSec}`
+  );
 
   const latestReq = ld.requests[0];
-  assert.ok(latestReq.relSec >= -5 && latestReq.relSec <= 0, `最新请求 relSec 应位于 [-5, 0]，实际 ${latestReq.relSec}`);
+  assert.ok(
+    latestReq.relSec >= -5 && latestReq.relSec <= 0,
+    `最新请求 relSec 应位于 [-5, 0]，实际 ${latestReq.relSec}`
+  );
   const newestStepRel = Math.max(...ld.steps.map((s) => s.endRelSec ?? s.relSec));
-  assert.ok(newestStepRel >= -5 && newestStepRel <= 0.05, `最后步骤 endRelSec 应位于 [-5, 0]，实际 ${newestStepRel}`);
-  assert.ok(ld.steps.every((s) => s.relSec <= 0.5 && s.relSec >= -2000), '所有历史步骤坐标均不得被墙上 nowMs 污染或飞出 -2000s');
+  assert.ok(
+    newestStepRel >= -5 && newestStepRel <= 0.05,
+    `最后步骤 endRelSec 应位于 [-5, 0]，实际 ${newestStepRel}`
+  );
+  assert.ok(
+    ld.steps.every((s) => s.relSec <= 0.5 && s.relSec >= -2000),
+    '所有历史步骤坐标均不得被墙上 nowMs 污染或飞出 -2000s'
+  );
 
   const lanesPresent = new Set(ld.steps.map((s) => s.lane));
   for (const lane of ['model', 'command', 'file', 'search', 'subagent', 'background']) {
-    assert.ok(lanesPresent.has(lane), `steps 必须包含 ${lane} 泳道，实际已有: ${Array.from(lanesPresent).join(', ')}`);
+    assert.ok(
+      lanesPresent.has(lane),
+      `steps 必须包含 ${lane} 泳道，实际已有: ${Array.from(lanesPresent).join(', ')}`
+    );
   }
   const modelAndSubSteps = ld.steps.filter((s) => s.lane === 'model' || s.lane === 'subagent');
-  assert.equal(modelAndSubSteps.length, 109, '全部 109 次模型/子代理请求必须完整入轨且与 rawTraceNodes 去重不重复');
+  assert.equal(
+    modelAndSubSteps.length,
+    109,
+    '全部 109 次模型/子代理请求必须完整入轨且与 rawTraceNodes 去重不重复'
+  );
   const maxModelStepTok = Math.max(...modelAndSubSteps.map((s) => s.tokens || 0));
-  assert.ok(maxModelStepTok < 50000, `模型步骤增量 tokens 不得等于 250K+ 总上下文或断缓重传，实际最大 ${maxModelStepTok}`);
+  assert.ok(
+    maxModelStepTok < 50000,
+    `模型步骤增量 tokens 不得等于 250K+ 总上下文或断缓重传，实际最大 ${maxModelStepTok}`
+  );
   const r95Step = modelAndSubSteps.find((s) => s.reqNum === 95);
   assert.ok(r95Step, '必须存在 R95 模型步骤');
-  assert.equal(r95Step.tokens, 6000, `R95 断缓重传步骤应按真实净增 6000 统计，实际 ${r95Step.tokens}`);
+  assert.equal(
+    r95Step.tokens,
+    6000,
+    `R95 断缓重传步骤应按真实净增 6000 统计，实际 ${r95Step.tokens}`
+  );
 
-  assert.equal(ld.flowSamples.length, 109 * 4, 'flowSamples 应为每次请求生成 4 个立体脉冲包络采样点');
+  assert.equal(
+    ld.flowSamples.length,
+    109 * 4,
+    'flowSamples 应为每次请求生成 4 个立体脉冲包络采样点'
+  );
   const maxFlowRel = Math.max(...ld.flowSamples.map((s) => s.relSec));
-  assert.ok(maxFlowRel >= -5 && maxFlowRel <= 0.05, `flowSamples 最新采样点 relSec 应位于 [-5, 0]，实际 ${maxFlowRel}`);
+  assert.ok(
+    maxFlowRel >= -5 && maxFlowRel <= 0.05,
+    `flowSamples 最新采样点 relSec 应位于 [-5, 0]，实际 ${maxFlowRel}`
+  );
 
   const gs = ld.contextStructure.growthSources || [];
   assert.ok(gs.length > 0, '应派生有效 growthSources');
   const maxAdded = Math.max(...gs.map((g) => g.addedTokens));
-  assert.ok(maxAdded < 100000, `growthSources 不得出现跨主/子代理误减产生的 >100K 假大数，实际最大 ${maxAdded}`);
+  assert.ok(
+    maxAdded < 100000,
+    `growthSources 不得出现跨主/子代理误减产生的 >100K 假大数，实际最大 ${maxAdded}`
+  );
   const dupPrefix = gs.filter((g) => /^R\d+\s/.test(g.label));
-  assert.equal(dupPrefix.length, 0, `growthSources.label 不得带重复 Rxx 前缀: ${JSON.stringify(dupPrefix.slice(0, 3))}`);
+  assert.equal(
+    dupPrefix.length,
+    0,
+    `growthSources.label 不得带重复 Rxx 前缀: ${JSON.stringify(dupPrefix.slice(0, 3))}`
+  );
 
-  const validTypes = new Set(['compaction', 'injection', 'cache_break', 'retry', 'trim', 'error', 'switch', 'other']);
+  const validTypes = new Set([
+    'compaction',
+    'injection',
+    'cache_break',
+    'retry',
+    'trim',
+    'error',
+    'switch',
+    'other'
+  ]);
   for (const ev of ld.events) {
     assert.ok(validTypes.has(ev.type), `事件类型必须归一化到标准 8 类之一，实际 ${ev.type}`);
   }
-  assert.equal(ld.events.filter((e) => e.type === 'trim').length, 17, '17 条 unknown_drop 应全部归一化为 trim');
-  assert.equal(ld.events.filter((e) => e.type === 'switch').length, 1, '1 条 model 应归一化为 switch');
-  assert.ok(ld.events.filter((e) => e.rawType === 'unknown_drop').every((e) => e.summaryNeedsLocale === true), '裸 unknown_drop 摘要必须标 summaryNeedsLocale=true');
+  assert.equal(
+    ld.events.filter((e) => e.type === 'trim').length,
+    17,
+    '17 条 unknown_drop 应全部归一化为 trim'
+  );
+  assert.equal(
+    ld.events.filter((e) => e.type === 'switch').length,
+    1,
+    '1 条 model 应归一化为 switch'
+  );
+  assert.ok(
+    ld.events
+      .filter((e) => e.rawType === 'unknown_drop')
+      .every((e) => e.summaryNeedsLocale === true),
+    '裸 unknown_drop 摘要必须标 summaryNeedsLocale=true'
+  );
 
-  assert.equal(/createSweepBeamState|drawSweepBeam|drawPathSignalComet/.test(FSP_SRC), false, 'full-session-panel.js 必须彻底清除 createSweepBeamState / drawSweepBeam / drawPathSignalComet');
+  assert.equal(
+    /createSweepBeamState|drawSweepBeam|drawPathSignalComet/.test(FSP_SRC),
+    false,
+    'full-session-panel.js 必须彻底清除 createSweepBeamState / drawSweepBeam / drawPathSignalComet'
+  );
 });
 
 test('2. 真实 Chromium: 历史长会话非空波形、跨图刷选命中、一键恢复预设及全 12 卡 30fps 逐帧像素差分与后台停表', async (t) => {
@@ -386,7 +524,8 @@ test('2. 真实 Chromium: 历史长会话非空波形、跨图刷选命中、一
   const payload = buildHistorical109ReqPayload();
 
   const zhDict = {};
-  const i18nRe = /'(fsp\.[^']+|session\.widget\.[^']+|session\.tech\.[^']+)'\s*:\s*\{\s*'zh-CN'\s*:\s*"([^"]*)"/g;
+  const i18nRe =
+    /'(fsp\.[^']+|session\.widget\.[^']+|session\.tech\.[^']+)'\s*:\s*\{\s*'zh-CN'\s*:\s*"([^"]*)"/g;
   let m;
   while ((m = i18nRe.exec(I18N_SRC)) !== null) {
     zhDict[m[1]] = m[2];
@@ -463,6 +602,10 @@ ${FSP_SRC}
     getCore: () => window.__AGContextMeterCore
   });
   window.__fspCtrl.mount();
+  // The IPC plot has no synthetic fallback. Supply a measured-series fixture for its live endpoint.
+  PAYLOAD.ipcLatencySamples = [6, 11, 8, 13, 7].map((latencyMs, i) => ({
+    tsMs: Date.now() - (4 - i) * 1000, latencyMs, renderMs: 3 + i, seq: i + 1
+  }));
   window.__fspCtrl.updateData(PAYLOAD);
   window.__fspCtrl.layout(true);
 </script>
@@ -478,20 +621,26 @@ ${FSP_SRC}
 
   const debugPort = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fsp-b6-'));
-  const proc = spawn(browserBin, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=1640,2440',
-    `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const proc = spawn(
+    browserBin,
+    [
+      '--headless=new',
+      ...frameTestFlags,
+      '--disable-gpu',
+      '--no-sandbox',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1640,2440',
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let cdp = null;
   try {
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 15000);
-    const pageTarget = targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl) || targets[0];
+    const pageTarget =
+      targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl) || targets[0];
     assert.ok(pageTarget?.webSocketDebuggerUrl, '必须连上无头浏览器页签 CDP');
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
@@ -501,16 +650,27 @@ ${FSP_SRC}
       deviceScaleFactor: 1,
       mobile: false
     });
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+    });
     const readyDeadline = Date.now() + 10000;
     let pageReady = false;
     while (Date.now() < readyDeadline) {
       try {
-        pageReady = Boolean(await cdp.eval(`Boolean(window.__fspSr && window.__fspCtrl && window.__fspSr.querySelector('#fsp-card-overview-kpi'))`));
+        pageReady = Boolean(
+          await cdp.eval(
+            `Boolean(window.__fspSr && window.__fspCtrl && window.__fspSr.querySelector('#fsp-card-overview-kpi'))`
+          )
+        );
         if (pageReady) break;
-      } catch { }
+      } catch {}
       await new Promise((r) => setTimeout(r, 80));
     }
-    assert.equal(pageReady, true, '无头页面 window.__fspSr 与 window.__fspCtrl 必须在 10s 内挂载就绪');
+    assert.equal(
+      pageReady,
+      true,
+      '无头页面 window.__fspSr 与 window.__fspCtrl 必须在 10s 内挂载就绪'
+    );
     await new Promise((r) => setTimeout(r, 150));
 
     const audit = await cdp.eval(`(async () => {
@@ -658,18 +818,52 @@ ${FSP_SRC}
     assert.equal(audit.hasUnknownDrop, false, 'context-events DOM 必须 0 处 unknown_drop');
     assert.equal(audit.hasRawModelEnum, false, 'context-events DOM 必须 0 处未翻译 model 1');
     assert.equal(audit.hasDupR90, false, 'context-inspector 增长排行表不得重复 R90 R90');
-    assert.ok(audit.srcHeadText.includes('260.5K'), `context-inspector 标题栏必须包含总占用 260.5K，实际: ${audit.srcHeadText}`);
-    assert.ok(audit.pxTrace.colored > 300, `历史会话 trace 画布彩色像素应 > 300，实际 ${JSON.stringify(audit.pxTrace)}`);
-    assert.ok(audit.pxScope.colored > 300, `历史会话 scope 画布彩色像素应 > 300，实际 ${JSON.stringify(audit.pxScope)}`);
-    assert.equal(audit.scopeTriMeta.tri, true, `全景模式 scope 必须开启三通道示波器: ${JSON.stringify(audit.scopeTriMeta)}`);
-    assert.ok(audit.scopeTriMeta.channels.includes('$/min'), `全景模式 scope 必须包含 $/min 第 3 通道: ${JSON.stringify(audit.scopeTriMeta)}`);
-    assert.ok(audit.scopeTriMeta.cssH >= 58, `全景模式 scope 高度应 >= 58px，实际 ${audit.scopeTriMeta.cssH}px`);
-    assert.ok(audit.scopeTriMeta.ch3Colored > 20, `全景模式 scope 第 3 通道 $/min 区域必须渲染真实彩色脉冲像素，实际 ${audit.scopeTriMeta.ch3Colored}`);
-    assert.ok(audit.reqPulseMHeight >= 30, `全景 M 档 reqpulse 高度应 >= 30px (tier=${audit.reqCardMTier})，实际 ${audit.reqPulseMHeight}px`);
-    assert.ok(audit.reqPulseMDiff > 0, `全景 M 档 reqpulse 两帧像素差分必须 > 0，实际 ${audit.reqPulseMDiff}`);
-    assert.ok(audit.pxAg.colored > 300, `历史会话 agmulti 画布彩色像素应 > 300，实际 ${JSON.stringify(audit.pxAg)}`);
+    assert.ok(
+      audit.srcHeadText.includes('260.5K'),
+      `context-inspector 标题栏必须包含总占用 260.5K，实际: ${audit.srcHeadText}`
+    );
+    assert.ok(
+      audit.pxTrace.colored > 300,
+      `历史会话 trace 画布彩色像素应 > 300，实际 ${JSON.stringify(audit.pxTrace)}`
+    );
+    assert.ok(
+      audit.pxScope.colored > 300,
+      `历史会话 scope 画布彩色像素应 > 300，实际 ${JSON.stringify(audit.pxScope)}`
+    );
+    assert.equal(
+      audit.scopeTriMeta.tri,
+      true,
+      `全景模式 scope 必须开启三通道示波器: ${JSON.stringify(audit.scopeTriMeta)}`
+    );
+    assert.ok(
+      audit.scopeTriMeta.channels.includes('$/min'),
+      `全景模式 scope 必须包含 $/min 第 3 通道: ${JSON.stringify(audit.scopeTriMeta)}`
+    );
+    assert.ok(
+      audit.scopeTriMeta.cssH >= 58,
+      `全景模式 scope 高度应 >= 58px，实际 ${audit.scopeTriMeta.cssH}px`
+    );
+    assert.ok(
+      audit.scopeTriMeta.ch3Colored > 20,
+      `全景模式 scope 第 3 通道 $/min 区域必须渲染真实彩色脉冲像素，实际 ${audit.scopeTriMeta.ch3Colored}`
+    );
+    assert.ok(
+      audit.reqPulseMHeight >= 30,
+      `全景 M 档 reqpulse 高度应 >= 30px (tier=${audit.reqCardMTier})，实际 ${audit.reqPulseMHeight}px`
+    );
+    assert.ok(
+      audit.reqPulseMDiff > 0,
+      `全景 M 档 reqpulse 两帧像素差分必须 > 0，实际 ${audit.reqPulseMDiff}`
+    );
+    assert.ok(
+      audit.pxAg.colored > 300,
+      `历史会话 agmulti 画布彩色像素应 > 300，实际 ${JSON.stringify(audit.pxAg)}`
+    );
     assert.equal(audit.restoreBtnAppeared, true, '删除内置预设后预设栏尾部应直接出现一键恢复按钮');
-    assert.ok(audit.restoredCount >= 4, `一键恢复后应找回全部 4 个内置预设，实际 ${audit.restoredCount}`);
+    assert.ok(
+      audit.restoredCount >= 4,
+      `一键恢复后应找回全部 4 个内置预设，实际 ${audit.restoredCount}`
+    );
 
     const brushCheck = await cdp.eval(`(async () => {
       const sr = window.__fspSr;
@@ -692,9 +886,23 @@ ${FSP_SRC}
       const traceCv = sr.querySelector('canvas[data-fsp-v="trace"]');
       await dragBrushOnCanvas(traceCv);
       const traceState = ctrl.getState();
-      const auditRows = sr.querySelectorAll('#fsp-card-execution-trace .fsp-split2 .fsp-pane:first-child tbody tr:not(:has(.fsp-emp))').length;
-      const laneRows = Array.from(sr.querySelectorAll('#fsp-card-execution-trace .fsp-split2 .fsp-pane:last-child table:first-of-type tbody tr'));
-      const nonZeroLanes = laneRows.filter((tr) => Number(tr.children[1]?.textContent?.trim() || '0') > 0).length;
+      const auditRows = sr.querySelectorAll(
+        '#fsp-card-execution-trace .fsp-split2 .fsp-pane:first-child tbody tr:not(:has(.fsp-emp)), #fsp-card-execution-trace .tb tbody tr:not(.none):not(:has(.fsp-emp))'
+      ).length;
+      const laneRows = Array.from(
+        sr.querySelectorAll(
+          '#fsp-card-execution-trace .fsp-split2 .fsp-pane:last-child table:first-of-type tbody tr, #fsp-card-execution-trace table.fsp-c04-lanesum tbody tr'
+        )
+      );
+      let nonZeroLanes = laneRows.filter((tr) => Number(tr.children[1]?.textContent?.trim() || '0') > 0).length;
+      if (nonZeroLanes === 0) {
+        const auditLaneSet = new Set(
+          Array.from(sr.querySelectorAll('#fsp-card-execution-trace .tb tbody tr:not(.none) td:nth-child(3)'))
+            .map((td) => String(td.textContent || '').trim())
+            .filter(Boolean)
+        );
+        nonZeroLanes = auditLaneSet.size;
+      }
 
       // 重置并退出全屏，在 scope 画布拖选 30%~75%
       const resetBtn = sr.querySelector('#fsp-fb [data-fsp-fb="root"]');
@@ -721,11 +929,23 @@ ${FSP_SRC}
     })()`);
 
     assert.equal(brushCheck.traceWinScope?.k, 'trange', 'trace 拖选应生成 trange 窗口筛选');
-    assert.ok(brushCheck.traceMatch.reqs > 0 && brushCheck.traceMatch.steps > 0, `trace 刷选必须命中请求与步骤: ${JSON.stringify(brushCheck.traceMatch)}`);
-    assert.ok(brushCheck.auditRows > 0, `执行轨迹全屏步骤审计表行数必须 > 0，实际 ${brushCheck.auditRows}`);
-    assert.ok(brushCheck.nonZeroLanes >= 3, `通道耗时汇总非零通道数必须 >= 3，实际 ${brushCheck.nonZeroLanes}`);
+    assert.ok(
+      brushCheck.traceMatch.reqs > 0 && brushCheck.traceMatch.steps > 0,
+      `trace 刷选必须命中请求与步骤: ${JSON.stringify(brushCheck.traceMatch)}`
+    );
+    assert.ok(
+      brushCheck.auditRows > 0,
+      `执行轨迹全屏步骤审计表行数必须 > 0，实际 ${brushCheck.auditRows}`
+    );
+    assert.ok(
+      brushCheck.nonZeroLanes >= 3,
+      `通道耗时汇总非零通道数必须 >= 3，实际 ${brushCheck.nonZeroLanes}`
+    );
     assert.equal(brushCheck.scopeWinScope?.k, 'trange', 'scope 拖选应生成 trange 窗口筛选');
-    assert.ok(brushCheck.scopeMatch.reqs > 0 && brushCheck.scopeMatch.steps > 0, `scope 刷选必须命中请求与步骤: ${JSON.stringify(brushCheck.scopeMatch)}`);
+    assert.ok(
+      brushCheck.scopeMatch.reqs > 0 && brushCheck.scopeMatch.steps > 0,
+      `scope 刷选必须命中请求与步骤: ${JSON.stringify(brushCheck.scopeMatch)}`
+    );
 
     const motionRes = await cdp.eval(`(async () => {
       const sr = window.__fspSr;
@@ -863,19 +1083,725 @@ ${FSP_SRC}
       motionRes.measuredFps >= 20 && motionRes.measuredFps <= 36,
       `静置态实测帧率应在 20~36 fps 之间，实际 ${motionRes.measuredFps} fps`
     );
-    const mustAnimate = ['ctxmap', 'kp0', 'reqpulse', 'trend', 'trace', 'scope', 'wfall', 'spdist', 'memmap', 'evline', 'fmatrix', 'ticks', 'agmulti', 'hb', 'ipclat'];
+    const mustAnimate = [
+      'ctxmap',
+      'kp0',
+      'reqpulse',
+      'trend',
+      'trace',
+      'scope',
+      'wfall',
+      'spdist',
+      'memmap',
+      'evline',
+      'fmatrix',
+      'ticks',
+      'agmulti',
+      'hb',
+      'ipclat'
+    ];
     for (const k of mustAnimate) {
       const diff = motionRes.diffTable[k];
-      assert.ok(typeof diff === 'number' && diff > 0, `画布 ${k} 两帧像素差异必须 > 0，实际 ${diff}`);
+      assert.ok(
+        typeof diff === 'number' && diff > 0,
+        `画布 ${k} 两帧像素差异必须 > 0，实际 ${diff}`
+      );
     }
     for (const k of ['trend', 'trace', 'scope']) {
-      assert.equal(motionRes.staticMidDiff[k], 0, `反扫描线硬断言：画布 ${k} 左中段静态历史/空白背景两帧像素差分必须严格为 0，实际 ${motionRes.staticMidDiff[k]}`);
+      assert.equal(
+        motionRes.staticMidDiff[k],
+        0,
+        `反扫描线硬断言：画布 ${k} 左中段静态历史/空白背景两帧像素差分必须严格为 0，实际 ${motionRes.staticMidDiff[k]}`
+      );
     }
-    assert.equal(motionRes.hiddenDelta, 0, `面板隐藏后 300ms 内帧增量必须严格为 0，实际 ${motionRes.hiddenDelta}`);
+    assert.equal(
+      motionRes.hiddenDelta,
+      0,
+      `面板隐藏后 300ms 内帧增量必须严格为 0，实际 ${motionRes.hiddenDelta}`
+    );
+
+    // 4) 单独验证 prefers-reduced-motion: reduce 停止连续动效，但仍完成尺寸变化后的静态重绘
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+    });
+    const reducedRes = await cdp.eval(`(async () => {
+      const ctrl = window.__fspCtrl;
+      await new Promise((r) => setTimeout(r, 120));
+      const stBefore = ctrl.getState();
+      const f0 = stBefore.motionFrameCount;
+      await new Promise((r) => setTimeout(r, 260));
+      const stAfter = ctrl.getState();
+      const f1 = stAfter.motionFrameCount;
+      return {
+        matchesReduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        motionMode: stAfter.motionMode,
+        reducedDelta: f1 - f0
+      };
+    })()`);
+    assert.equal(reducedRes.matchesReduced, true, '必须命中 prefers-reduced-motion: reduce');
+    assert.equal(
+      reducedRes.motionMode,
+      'stopped',
+      `prefers-reduced-motion: reduce 下连续动效必须停止，实际 ${reducedRes.motionMode}`
+    );
+    assert.equal(
+      reducedRes.reducedDelta,
+      0,
+      `prefers-reduced-motion: reduce 下 260ms 内帧增量必须严格为 0，实际 ${reducedRes.reducedDelta}`
+    );
   } finally {
     if (cdp) cdp.close();
-    try { proc.kill('SIGKILL'); } catch { }
+    try {
+      proc.kill('SIGKILL');
+    } catch {}
     server.close();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
+});
+
+test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full layout(false) 必须完成最终静态重绘且不重启连续动效', () => {
+  const vm = require('node:vm');
+
+  let nowMs = 1000;
+  let nextTimerId = 1;
+  let nextRafId = 1;
+  const timers = new Map();
+  const rafs = new Map();
+
+  const fakeSetTimeout = (fn, delay = 0) => {
+    const id = nextTimerId++;
+    timers.set(id, { id, fn, at: nowMs + Math.max(0, Number(delay) || 0) });
+    return id;
+  };
+  const fakeClearTimeout = (id) => {
+    timers.delete(id);
+  };
+  const fakeRequestAnimationFrame = (fn) => {
+    const id = nextRafId++;
+    rafs.set(id, { id, fn });
+    return id;
+  };
+  const fakeCancelAnimationFrame = (id) => {
+    rafs.delete(id);
+  };
+  const advanceTime = (ms) => {
+    const target = nowMs + ms;
+    while (true) {
+      let due = null;
+      for (const entry of timers.values()) {
+        if (
+          entry.at <= target &&
+          (!due || entry.at < due.at || (entry.at === due.at && entry.id < due.id))
+        ) {
+          due = entry;
+        }
+      }
+      if (!due) break;
+      timers.delete(due.id);
+      nowMs = due.at;
+      due.fn();
+    }
+    nowMs = target;
+  };
+  const flushFrames = (count = 1, stepMs = 16) => {
+    for (let i = 0; i < count; i++) {
+      advanceTime(stepMs);
+      const batch = Array.from(rafs.values());
+      rafs.clear();
+      for (const item of batch) {
+        item.fn(nowMs);
+      }
+    }
+  };
+
+  function makeCtx2d() {
+    const noop = () => {};
+    return new Proxy(
+      {
+        canvas: null,
+        save: noop,
+        restore: noop,
+        setTransform: noop,
+        scale: noop,
+        clearRect: noop,
+        fillRect: noop,
+        strokeRect: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        quadraticCurveTo: noop,
+        bezierCurveTo: noop,
+        arc: noop,
+        rect: noop,
+        roundRect: noop,
+        clip: noop,
+        fill: noop,
+        stroke: noop,
+        fillText: noop,
+        strokeText: noop,
+        setLineDash: noop,
+        measureText: (txt) => ({ width: String(txt || '').length * 6 }),
+        createLinearGradient: () => ({ addColorStop: noop }),
+        createRadialGradient: () => ({ addColorStop: noop })
+      },
+      {
+        get(target, prop) {
+          if (prop in target) return target[prop];
+          return noop;
+        }
+      }
+    );
+  }
+
+  function makeClassList(el) {
+    const set = new Set();
+    return {
+      add: (...cls) => {
+        for (const c of cls) if (c) set.add(c);
+        el.className = Array.from(set).join(' ');
+      },
+      remove: (...cls) => {
+        for (const c of cls) set.delete(c);
+        el.className = Array.from(set).join(' ');
+      },
+      toggle: (c, force) => {
+        const next = force === undefined ? !set.has(c) : Boolean(force);
+        if (next) set.add(c);
+        else set.delete(c);
+        el.className = Array.from(set).join(' ');
+        return next;
+      },
+      contains: (c) => set.has(c)
+    };
+  }
+
+  let simulatedPanelWidth = 480;
+  const elementsById = new Map();
+
+  function makeEl(tag, id = '') {
+    const attrs = new Map();
+    const listeners = new Map();
+    const el = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      id,
+      className: '',
+      style: {},
+      dataset: {},
+      hidden: false,
+      isConnected: true,
+      parentElement: null,
+      children: [],
+      textContent: '',
+      width: 0,
+      height: 0,
+      scrollTop: 0,
+      scrollHeight: 600,
+      get clientWidth() {
+        if (this._getWidth) return this._getWidth();
+        const w = parseFloat(this.style.width);
+        return Number.isFinite(w) && w > 0 ? w : simulatedPanelWidth;
+      },
+      get clientHeight() {
+        if (this._getHeight) return this._getHeight();
+        const h = parseFloat(this.style.height);
+        return Number.isFinite(h) && h > 0 ? h : 600;
+      },
+      getBoundingClientRect() {
+        const w = this.clientWidth;
+        const h = this.clientHeight;
+        return { left: 0, top: 0, width: w, height: h, right: w, bottom: h };
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id') {
+          this.id = String(v);
+          elementsById.set(this.id, this);
+        }
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
+      dispatchEvent() {
+        return true;
+      },
+      appendChild(child) {
+        child.parentElement = this;
+        child.isConnected = true;
+        this.children.push(child);
+        return child;
+      },
+      remove() {
+        this.isConnected = false;
+      },
+      closest(sel) {
+        if (sel && sel.includes('[data-fsp-proto="1"]')) return null;
+        return null;
+      },
+      querySelector(sel) {
+        return queryOne(this, sel);
+      },
+      querySelectorAll(sel) {
+        return queryAll(this, sel);
+      },
+      getContext() {
+        if (!this._ctx) {
+          this._ctx = makeCtx2d();
+          this._ctx.canvas = this;
+        }
+        return this._ctx;
+      }
+    };
+    el.classList = makeClassList(el);
+    if (id) elementsById.set(id, el);
+    return el;
+  }
+
+  let innerHTMLSetter = '';
+  const panelEl = makeEl('div', 'panel');
+  panelEl._getWidth = () => simulatedPanelWidth;
+  panelEl._getHeight = () => 680;
+  const hostEl = makeEl('div', 'host');
+  hostEl._getWidth = () => simulatedPanelWidth;
+  hostEl._getHeight = () => 680;
+  const rootEl = makeEl('div', 'fsp-root');
+  rootEl._getWidth = () => simulatedPanelWidth;
+  rootEl._getHeight = () => 640;
+  const stageEl = makeEl('div', 'fsp-stage');
+  stageEl._getWidth = () => simulatedPanelWidth - 20;
+  stageEl._getHeight = () => 600;
+  const drawerEl = makeEl('aside', 'fsp-drawer');
+  const gridEl = makeEl('div', 'fsp-grid');
+  gridEl._getWidth = () =>
+    simulatedPanelWidth - 20 - (drawerEl.classList.contains('fsp-dock') ? 416 : 0);
+  gridEl._getHeight = () => 600;
+  const pbarEl = makeEl('div', 'fsp-pbar');
+  const fbEl = makeEl('div', 'fsp-fb');
+  const ftipEl = makeEl('div', 'fsp-ftip');
+
+  // Visible timing-speed summary canvas (width = simulatedPanelWidth - 200 -> 275px at 475, 285px at 485)
+  const timingCanvas = makeEl('canvas');
+  timingCanvas.setAttribute('data-fsp-v', 'spdist');
+  timingCanvas.setAttribute('data-fsp-host-draw', '1');
+  timingCanvas._getWidth = () => Math.max(80, simulatedPanelWidth - 200);
+  timingCanvas._getHeight = () => 90;
+
+  rootEl.appendChild(pbarEl);
+  rootEl.appendChild(fbEl);
+  rootEl.appendChild(stageEl);
+  stageEl.appendChild(gridEl);
+  stageEl.appendChild(drawerEl);
+  gridEl.appendChild(timingCanvas);
+  rootEl.appendChild(ftipEl);
+
+  Object.defineProperty(gridEl, 'innerHTML', {
+    get: () => innerHTMLSetter,
+    set: (v) => {
+      innerHTMLSetter = String(v || '');
+    }
+  });
+
+  function queryOne(scope, sel) {
+    if (!sel) return null;
+    const idMatch = sel.match(/#([a-zA-Z0-9_-]+)/);
+    if (idMatch && elementsById.has(idMatch[1])) return elementsById.get(idMatch[1]);
+    if (sel.includes('canvas[data-fsp-v]')) return timingCanvas;
+    return null;
+  }
+
+  function queryAll(scope, sel) {
+    if (!sel) return [];
+    if (sel.includes('canvas[data-fsp-v]')) return [timingCanvas];
+    return [];
+  }
+
+  const shadowRoot = {
+    querySelector: (sel) => queryOne(rootEl, sel),
+    querySelectorAll: (sel) => queryAll(rootEl, sel),
+    appendChild: (node) => node
+  };
+
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    WeakMap,
+    RegExp,
+    JSON,
+    Error,
+    Promise,
+    Uint8ClampedArray,
+    performance: { now: () => nowMs },
+    setTimeout: fakeSetTimeout,
+    clearTimeout: fakeClearTimeout,
+    requestAnimationFrame: fakeRequestAnimationFrame,
+    cancelAnimationFrame: fakeCancelAnimationFrame,
+    devicePixelRatio: 1,
+    innerWidth: 1280,
+    innerHeight: 800,
+    matchMedia: (q) => ({
+      matches: /prefers-reduced-motion:\s*reduce/i.test(String(q || '')),
+      media: String(q || ''),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    document: {
+      visibilityState: 'visible',
+      hidden: false,
+      documentElement: makeEl('html'),
+      createElement: (tag) => makeEl(tag),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    },
+    getComputedStyle: () => ({
+      getPropertyValue: () => '',
+      display: 'block',
+      visibility: 'visible'
+    })
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+
+  vm.runInNewContext(CORE_SRC, sandbox);
+  vm.runInNewContext(FSP_SRC, sandbox);
+
+  const ctrl = sandbox.__AGFullSessionPanel.createFullSessionPanelController({
+    getShadowRoot: () => shadowRoot,
+    getHostEl: () => hostEl,
+    getPanelEl: () => panelEl,
+    t: (k) => k,
+    getLang: () => 'en',
+    isLightTheme: () => false,
+    isRtl: () => false,
+    getCore: () => sandbox.__AGContextMeterCore
+  });
+
+  const payload = buildHistorical109ReqPayload();
+  ctrl.mount();
+  ctrl.updateData(payload);
+  ctrl.layout(true);
+  flushFrames(2, 16);
+
+  // 1) Initial full layout at width 480 -> canvas width 280px, then light layout at 475 -> 275px
+  assert.equal(
+    timingCanvas.width,
+    280,
+    `初始 480px 宽度下画布缓冲区应为 280px，实际 ${timingCanvas.width}`
+  );
+  simulatedPanelWidth = 475;
+  ctrl.scheduleLightLayout(475, { source: 'panel', immediate: true });
+  flushFrames(1, 16);
+  assert.equal(
+    timingCanvas.width,
+    275,
+    `首帧 475px 宽度下画布缓冲区应为 275px，实际 ${timingCanvas.width}`
+  );
+
+  // 2) 96ms after the first light draw (already advanced 16ms in flushFrames above, so +80ms = 96ms total):
+  //    second light layout at width 485 -> throttled by 140ms gate, schedules trailing timer
+  advanceTime(80);
+  simulatedPanelWidth = 485;
+  ctrl.scheduleLightLayout(485, { source: 'panel', immediate: true });
+
+  // 3) 32ms later: release and run full layout(false), then hide before the final static frame executes
+  advanceTime(32);
+  ctrl.layout(false);
+  panelEl.hidden = true;
+  ctrl.setVisible(false);
+  flushFrames(50, 16);
+  assert.equal(
+    timingCanvas.width,
+    275,
+    `隐藏期间不得提前绘制最终静态帧，实际 ${timingCanvas.width}`
+  );
+  panelEl.hidden = false;
+  ctrl.setVisible(true);
+
+  // 4) After 50 more frames, the remembered static repaint must complete (285px) without restarting continuous motion
+  flushFrames(50, 16);
+  const stAfter = ctrl.getState();
+  assert.equal(
+    timingCanvas.width,
+    285,
+    `reduced-motion 隐藏再恢复后最终静态重绘必须更新画布缓冲区到 285px，实际 ${timingCanvas.width}`
+  );
+  assert.equal(
+    stAfter.motionMode,
+    'stopped',
+    `reduced-motion 下完成最终静态重绘后不得重启连续动效循环，实际 ${stAfter.motionMode}`
+  );
+  assert.equal(
+    stAfter.motionFrameCount,
+    0,
+    `reduced-motion 下连续动效帧计数必须保持为 0，实际 ${stAfter.motionFrameCount}`
+  );
+
+  // 5) Also verify visible-panel release path without intermediate hide (485 -> 475 -> 485)
+  advanceTime(200);
+  simulatedPanelWidth = 475;
+  ctrl.scheduleLightLayout(475, { source: 'panel', immediate: true });
+  flushFrames(1, 16);
+  assert.equal(timingCanvas.width, 275);
+  advanceTime(80);
+  simulatedPanelWidth = 485;
+  ctrl.scheduleLightLayout(485, { source: 'panel', immediate: true });
+  advanceTime(32);
+  ctrl.layout(false);
+  flushFrames(50, 16);
+  const stAfterVisible = ctrl.getState();
+  assert.equal(
+    timingCanvas.width,
+    285,
+    `reduced-motion 可见态释放 layout(false) 后最终静态重绘必须更新画布缓冲区到 285px，实际 ${timingCanvas.width}`
+  );
+  assert.equal(stAfterVisible.motionMode, 'stopped');
+  assert.equal(stAfterVisible.motionFrameCount, 0);
+
+  // 6) Hide-before-release across 1px tier boundary with 20px inset (panel 635->636, grid 615->616: S -> M)
+  const getLayoutWidth = () => {
+    const boxes = Object.values(ctrl.getState().boxes || {});
+    return boxes.length ? Math.round(Math.max(...boxes.map((b) => (b.x || 0) + (b.w || 0)))) : 0;
+  };
+  advanceTime(200);
+  simulatedPanelWidth = 635;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(ctrl.getState().tier, 'S', '635px panel (615px grid) should start at tier S');
+  assert.equal(getLayoutWidth(), 615);
+
+  simulatedPanelWidth = 635;
+  ctrl.scheduleLightLayout(635, { source: 'panel', immediate: false });
+  flushFrames(2, 16);
+  simulatedPanelWidth = 636;
+  ctrl.scheduleLightLayout(636, { source: 'panel', immediate: false });
+  flushFrames(2, 16);
+  panelEl.hidden = true;
+  ctrl.setVisible(false);
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.setVisible(true);
+  flushFrames(50, 16);
+  assert.equal(
+    ctrl.getState().tier,
+    'M',
+    'hiding before release after 635->636 drag must reconcile to tier M on resume'
+  );
+  assert.equal(
+    getLayoutWidth(),
+    616,
+    `expected reconciled grid width 616 after 635->636 resume, got ${getLayoutWidth()}`
+  );
+  assert.equal(timingCanvas.width, 436);
+  assert.equal(ctrl.getState().motionMode, 'stopped');
+  assert.equal(ctrl.getState().motionFrameCount, 0);
+
+  // 7) Pure resume reconciliation when 1px tier crossing (615 -> 616) happens while hidden
+  advanceTime(200);
+  simulatedPanelWidth = 500;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  simulatedPanelWidth = 635;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(ctrl.getState().tier, 'S');
+  assert.equal(getLayoutWidth(), 615);
+  panelEl.hidden = true;
+  simulatedPanelWidth = 636;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(
+    ctrl.getState().tier,
+    'M',
+    'resumeVisible must reconcile 1px tier crossing (615->616) from S to M'
+  );
+  assert.equal(getLayoutWidth(), 616);
+  assert.equal(timingCanvas.width, 436);
+
+  // 8) Drawer transitions across 1079<->1080 (float<->dock, 416px docked width) and 719<->720 (sheet<->float)
+  //    through both wouldCrossDragBreakpoint drag guard and resumeVisible() reconciliation
+  const runGuardedDragStep = (prevW, nextW) => {
+    simulatedPanelWidth = nextW;
+    if (Math.abs(nextW - prevW) >= 4 || ctrl.wouldCrossDragBreakpoint(prevW, nextW)) {
+      ctrl.scheduleLightLayout(nextW, { source: 'panel', immediate: false });
+    }
+    flushFrames(2, 16);
+  };
+
+  advanceTime(200);
+  simulatedPanelWidth = 1079;
+  ctrl.applyAction('req:1');
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(drawerEl.classList.contains('fsp-on'), true, 'request drawer should be open');
+  assert.equal(drawerEl.classList.contains('fsp-float'), true, '1079px should start floating');
+  assert.equal(drawerEl.classList.contains('fsp-dock'), false);
+  assert.equal(ctrl.getState().tier, 'L');
+  assert.equal(getLayoutWidth(), 1059);
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(1079, 1080),
+    true,
+    'wouldCrossDragBreakpoint must detect 1079->1080 drawer dock boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(1080, 1079),
+    true,
+    'wouldCrossDragBreakpoint must detect 1080->1079 drawer undock boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(719, 720),
+    true,
+    'wouldCrossDragBreakpoint must detect 719->720 drawer sheet/float boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(720, 719),
+    true,
+    'wouldCrossDragBreakpoint must detect 720->719 drawer float/sheet boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(1395, 1396),
+    true,
+    'wouldCrossDragBreakpoint must subtract 416px docked width (959->960 md->lg band)'
+  );
+
+  // 8a) Drag 1079 -> 1080 with hide-before-release, then show and call resumeVisible()
+  runGuardedDragStep(1079, 1079);
+  runGuardedDragStep(1079, 1080);
+  panelEl.hidden = true;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(drawerEl.classList.contains('fsp-dock'), true, '1079->1080 must dock on resume');
+  assert.equal(drawerEl.classList.contains('fsp-float'), false);
+  assert.equal(ctrl.getState().tier, 'M', '1080px docked drawer must reconcile to tier M');
+  assert.equal(getLayoutWidth(), 644, '1080px - 416px dock - 20px inset = 644px');
+
+  // 8b) Reverse transition 1080 -> 1079 while hidden, reconciled by resumeVisible()
+  panelEl.hidden = true;
+  simulatedPanelWidth = 1079;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(drawerEl.classList.contains('fsp-float'), true, '1080->1079 must undock to float');
+  assert.equal(drawerEl.classList.contains('fsp-dock'), false);
+  assert.equal(ctrl.getState().tier, 'L', '1079px floating drawer must reconcile to tier L');
+  assert.equal(getLayoutWidth(), 1059, '1079px - 20px inset = 1059px');
+
+  // 8c) 719 -> 720 and 720 -> 719 sheet <-> float transitions
+  simulatedPanelWidth = 719;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(drawerEl.classList.contains('fsp-sheet'), true, '719px must be sheet mode');
+  assert.equal(drawerEl.classList.contains('fsp-float'), false);
+
+  runGuardedDragStep(719, 720);
+  panelEl.hidden = true;
+  ctrl.setVisible(false);
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.setVisible(true);
+  flushFrames(50, 16);
+  assert.equal(drawerEl.classList.contains('fsp-float'), true, '719->720 must switch to float');
+  assert.equal(drawerEl.classList.contains('fsp-sheet'), false);
+
+  panelEl.hidden = true;
+  simulatedPanelWidth = 719;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(
+    drawerEl.classList.contains('fsp-sheet'),
+    true,
+    '720->719 must switch back to sheet'
+  );
+  assert.equal(drawerEl.classList.contains('fsp-float'), false);
+
+  // 8d) 1px CSS width-band transitions (579->580 sm->md, 979->980 md->lg) with drawer open and 20px inset:
+  //     verify both rendered data-fsp-w and wouldCrossDragBreakpoint() on hide-before-release and hidden resume
+  for (const [startW, endW, startBand, endBand] of [
+    [579, 580, 'sm', 'md'],
+    [979, 980, 'md', 'lg']
+  ]) {
+    advanceTime(200);
+    simulatedPanelWidth = startW;
+    ctrl.layout(false);
+    flushFrames(2, 16);
+    assert.equal(
+      rootEl.getAttribute('data-fsp-w'),
+      startBand,
+      `${startW}px panel (${startW - 20}px stage) must start at data-fsp-w=${startBand}`
+    );
+    assert.equal(
+      ctrl.wouldCrossDragBreakpoint(startW, endW),
+      true,
+      `wouldCrossDragBreakpoint(${startW}, ${endW}) must detect ${startBand}->${endBand} band crossing`
+    );
+
+    // Drag startW -> endW with 2 frames per step, hide before release, then show and resume
+    runGuardedDragStep(startW, startW);
+    runGuardedDragStep(startW, endW);
+    panelEl.hidden = true;
+    ctrl.setVisible(false);
+    flushFrames(30, 16);
+    panelEl.hidden = false;
+    ctrl.setVisible(true);
+    flushFrames(50, 16);
+    assert.equal(
+      rootEl.getAttribute('data-fsp-w'),
+      endBand,
+      `${startW}->${endW} hide-before-release + resume must update data-fsp-w to ${endBand}`
+    );
+    assert.equal(ctrl.getState().motionMode, 'stopped');
+    assert.equal(ctrl.getState().motionFrameCount, 0);
+
+    // Pure hidden 1px band crossing reconciled by resumeVisible()
+    advanceTime(200);
+    simulatedPanelWidth = startW;
+    ctrl.layout(false);
+    flushFrames(2, 16);
+    assert.equal(rootEl.getAttribute('data-fsp-w'), startBand);
+    panelEl.hidden = true;
+    ctrl.setVisible(false);
+    simulatedPanelWidth = endW;
+    flushFrames(30, 16);
+    panelEl.hidden = false;
+    ctrl.setVisible(true);
+    flushFrames(50, 16);
+    assert.equal(
+      rootEl.getAttribute('data-fsp-w'),
+      endBand,
+      `hidden ${startW}->${endW} + resumeVisible must update data-fsp-w to ${endBand}`
+    );
+  }
+
+  ctrl.dispose();
 });

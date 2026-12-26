@@ -15,14 +15,10 @@ const hostGuard = require('../lib/host-guard');
 const meterProxy = require('../lib/meter-proxy');
 
 const SAMPLE_PNG_BASE64 = Buffer.from([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
   0x42, 0x60, 0x82
 ]).toString('base64');
 
@@ -52,7 +48,11 @@ test('R24-03-A: uploadCommunityImage serializes concurrent uploads per login/rep
       };
     }
 
-    if (method === 'GET' && urlStr.includes('/repos/serial-uploader/acv-community-assets') && !urlStr.includes('/contents/')) {
+    if (
+      method === 'GET' &&
+      urlStr.includes('/repos/serial-uploader/acv-community-assets') &&
+      !urlStr.includes('/contents/')
+    ) {
       return {
         ok: true,
         status: 200,
@@ -83,11 +83,12 @@ test('R24-03-A: uploadCommunityImage serializes concurrent uploads per login/rep
         ok: true,
         status: 201,
         headers: new Map(),
-        text: async () => JSON.stringify({
-          content: {
-            download_url: `https://raw.githubusercontent.com/serial-uploader/acv-community-assets/main/${objPath}`
-          }
-        })
+        text: async () =>
+          JSON.stringify({
+            content: {
+              download_url: `https://raw.githubusercontent.com/serial-uploader/acv-community-assets/main/${objPath}`
+            }
+          })
       };
     }
 
@@ -103,10 +104,12 @@ test('R24-03-A: uploadCommunityImage serializes concurrent uploads per login/rep
   };
 
   const results = await Promise.all(
-    [1, 2, 3, 4].map((idx) => communitySubmit.uploadCommunityImage(
-      { dataBase64: SAMPLE_PNG_BASE64, fileName: `shot-${idx}.png` },
-      commonOpts
-    ))
+    [1, 2, 3, 4].map((idx) =>
+      communitySubmit.uploadCommunityImage(
+        { dataBase64: SAMPLE_PNG_BASE64, fileName: `shot-${idx}.png` },
+        commonOpts
+      )
+    )
   );
 
   assert.equal(maxConcurrentPuts, 1);
@@ -115,7 +118,10 @@ test('R24-03-A: uploadCommunityImage serializes concurrent uploads per login/rep
   for (const res of results) {
     assert.equal(res.ok, true);
     assert.equal(res.repo, 'serial-uploader/acv-community-assets');
-    assert.match(res.url, /^https:\/\/raw\.githubusercontent\.com\/serial-uploader\/acv-community-assets\/main\/uploads\//);
+    assert.match(
+      res.url,
+      /^https:\/\/raw\.githubusercontent\.com\/serial-uploader\/acv-community-assets\/main\/uploads\//
+    );
   }
 });
 
@@ -138,7 +144,11 @@ test('R24-03-B: uploadCommunityImage retries HTTP 409 with backoff and fresh obj
         text: async () => JSON.stringify({ login: 'retry-user' })
       };
     }
-    if (method === 'GET' && urlStr.includes('/repos/retry-user/acv-community-assets') && !urlStr.includes('/contents/')) {
+    if (
+      method === 'GET' &&
+      urlStr.includes('/repos/retry-user/acv-community-assets') &&
+      !urlStr.includes('/contents/')
+    ) {
       return {
         ok: true,
         status: 200,
@@ -162,11 +172,12 @@ test('R24-03-B: uploadCommunityImage retries HTTP 409 with backoff and fresh obj
         ok: true,
         status: 201,
         headers: new Map(),
-        text: async () => JSON.stringify({
-          content: {
-            download_url: `https://raw.githubusercontent.com/retry-user/acv-community-assets/main/${objPath}`
-          }
-        })
+        text: async () =>
+          JSON.stringify({
+            content: {
+              download_url: `https://raw.githubusercontent.com/retry-user/acv-community-assets/main/${objPath}`
+            }
+          })
       };
     }
     throw new Error(`Unexpected request: ${method} ${urlStr}`);
@@ -270,11 +281,15 @@ test('R24-03-D: resolveProxyForGithubHost forwards proxyConfigOptions and env wh
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   const cfgPath = path.join(tmpDir, 'proxy.json');
-  fs.writeFileSync(cfgPath, JSON.stringify({
-    enabled: true,
-    httpProxy: 'http://127.0.0.1:17891',
-    noProxy: 'bypass.example.com'
-  }), 'utf8');
+  fs.writeFileSync(
+    cfgPath,
+    JSON.stringify({
+      enabled: true,
+      httpProxy: 'http://127.0.0.1:17891',
+      noProxy: 'bypass.example.com'
+    }),
+    'utf8'
+  );
 
   const fromConfig = communitySubmit.resolveProxyForGithubHost('api.github.com', {
     proxyConfigOptions: { configPath: cfgPath }
@@ -315,31 +330,65 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
   const sourceDir = path.join(rootDir, 'src');
   const homeDir = path.join(rootDir, 'home');
   const stateDir = path.join(rootDir, 'state');
-  const pluginDir = path.join(homeDir, '.gemini', 'config', 'plugins', nativeInstaller.PLUGIN_FOLDER_NAME);
+  const pluginDir = path.join(
+    homeDir,
+    '.gemini',
+    'config',
+    'plugins',
+    nativeInstaller.PLUGIN_FOLDER_NAME
+  );
   const pkgVersion = '1.1.50';
 
   fs.mkdirSync(path.join(sourceDir, 'lib'), { recursive: true });
   fs.mkdirSync(path.join(sourceDir, 'sidecars', 'panel'), { recursive: true });
 
-  fs.writeFileSync(path.join(sourceDir, 'plugin.json'), JSON.stringify({
-    name: 'legacy-mismatched-name',
-    version: pkgVersion
-  }, null, 2), 'utf8');
-  fs.writeFileSync(path.join(sourceDir, 'package.json'), JSON.stringify({
-    name: 'antigravity-context-viewer',
-    version: pkgVersion
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(sourceDir, 'plugin.json'),
+    JSON.stringify(
+      {
+        name: 'legacy-mismatched-name',
+        version: pkgVersion
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(sourceDir, 'package.json'),
+    JSON.stringify(
+      {
+        name: 'antigravity-context-viewer',
+        version: pkgVersion
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
   fs.writeFileSync(path.join(sourceDir, 'cli.js'), 'module.exports = {};\n', 'utf8');
   fs.writeFileSync(
     path.join(sourceDir, 'lib', 'meter-renderer.js'),
     `window.__AG_METER_VERSION__ = "${pkgVersion}";\n`,
     'utf8'
   );
-  fs.writeFileSync(path.join(sourceDir, 'sidecars', 'panel', 'sidecar.json'), JSON.stringify({
-    name: 'panel',
-    entry: 'main.mjs'
-  }, null, 2), 'utf8');
-  fs.writeFileSync(path.join(sourceDir, 'sidecars', 'panel', 'main.mjs'), 'export default {};\n', 'utf8');
+  fs.writeFileSync(
+    path.join(sourceDir, 'sidecars', 'panel', 'sidecar.json'),
+    JSON.stringify(
+      {
+        name: 'panel',
+        entry: 'main.mjs'
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(sourceDir, 'sidecars', 'panel', 'main.mjs'),
+    'export default {};\n',
+    'utf8'
+  );
 
   let autostartExecCalls = 0;
   const mockAutostartExec = () => {
@@ -352,6 +401,7 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
     pluginDir,
     homeDir,
     stateDir,
+    platform: 'win32',
     version: pkgVersion,
     configureLauncher: false,
     skipLegacyFolderMigration: true,
@@ -362,7 +412,9 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
   assert.equal(installRes.ok, true);
   assert.ok(autostartExecCalls >= 1);
 
-  const installedManifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8'));
+  const installedManifest = JSON.parse(
+    fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')
+  );
   assert.equal(installedManifest.name, nativeInstaller.PLUGIN_FOLDER_NAME);
 
   const subsetRequired = [
@@ -381,7 +433,9 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
   assert.deepEqual(integrity.mismatchedFiles, []);
 
   const manifestBuf = fs.readFileSync(path.join(pluginDir, 'plugin.json'));
-  const markerData = JSON.parse(fs.readFileSync(path.join(pluginDir, nativeInstaller.NATIVE_PLUGIN_MARKER_FILE), 'utf8'));
+  const markerData = JSON.parse(
+    fs.readFileSync(path.join(pluginDir, nativeInstaller.NATIVE_PLUGIN_MARKER_FILE), 'utf8')
+  );
   assert.equal(
     markerData.fileDigests['plugin.json'].sha256,
     crypto.createHash('sha256').update(manifestBuf).digest('hex')
@@ -395,7 +449,11 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
       fs.renameSync(src, dest);
       if (!tamperedOnce && path.basename(dest) === 'plugin.json') {
         tamperedOnce = true;
-        fs.writeFileSync(dest, JSON.stringify({ name: 'forced-post-commit-drift', version: pkgVersion }, null, 2), 'utf8');
+        fs.writeFileSync(
+          dest,
+          JSON.stringify({ name: 'forced-post-commit-drift', version: pkgVersion }, null, 2),
+          'utf8'
+        );
       }
     }
   };
@@ -413,13 +471,19 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
     fsOps: wrappedFsOps
   });
 
-  const postFallbackManifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8'));
+  const postFallbackManifest = JSON.parse(
+    fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')
+  );
   assert.equal(postFallbackManifest.name, nativeInstaller.PLUGIN_FOLDER_NAME);
   const postFallbackIntegrity = nativeInstaller.inspectNativePluginIntegrity(pluginDir, {
     autoReconcileStaleMarker: false,
     requiredFiles: subsetRequired
   });
-  assert.equal(postFallbackIntegrity.healthy, true, `unexpected reasons after fallback: ${JSON.stringify(postFallbackIntegrity.reasons)}`);
+  assert.equal(
+    postFallbackIntegrity.healthy,
+    true,
+    `unexpected reasons after fallback: ${JSON.stringify(postFallbackIntegrity.reasons)}`
+  );
   assert.deepEqual(postFallbackIntegrity.mismatchedFiles, []);
 });
 
@@ -481,8 +545,16 @@ test('R24-11-A: readPanelLanguageFromDisk continues to subsequent candidates whe
   fs.mkdirSync(agDir, { recursive: true });
   fs.mkdirSync(path.join(homeDir, '.gemini', 'antigravity'), { recursive: true });
 
-  fs.writeFileSync(firstSettingsPath, JSON.stringify({ uiPreferences: { panelLanguage: '   ' } }), 'utf8');
-  fs.writeFileSync(path.join(agDir, 'custom_plan_v1.json'), JSON.stringify({ uiPreferences: {} }), 'utf8');
+  fs.writeFileSync(
+    firstSettingsPath,
+    JSON.stringify({ uiPreferences: { panelLanguage: '   ' } }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(agDir, 'custom_plan_v1.json'),
+    JSON.stringify({ uiPreferences: {} }),
+    'utf8'
+  );
   fs.writeFileSync(
     path.join(homeDir, '.gemini', 'antigravity', 'custom_plan_v1.json'),
     JSON.stringify({ uiPreferences: { panelLanguage: 'ja' } }),
@@ -553,7 +625,7 @@ test('R24-11-C: requestWithProxyTunnel destroys underlying plain HTTP tunnelSock
   const targetServer = http.createServer((req, res) => {
     res.writeHead(200, {
       'Content-Type': 'application/json',
-      'Connection': 'keep-alive',
+      Connection: 'keep-alive',
       'Keep-Alive': 'timeout=60'
     });
     res.end(JSON.stringify({ ok: true, via: 'plain-http-tunnel' }));
@@ -581,16 +653,24 @@ test('R24-11-C: requestWithProxyTunnel destroys underlying plain HTTP tunnelSock
       clientSocket.pipe(upstream);
     });
     const closeBoth = () => {
-      try { upstream.destroy(); } catch { }
-      try { clientSocket.destroy(); } catch { }
+      try {
+        upstream.destroy();
+      } catch {}
+      try {
+        clientSocket.destroy();
+      } catch {}
     };
     upstream.on('error', closeBoth);
     clientSocket.on('error', closeBoth);
     clientSocket.on('close', () => {
-      try { upstream.destroy(); } catch { }
+      try {
+        upstream.destroy();
+      } catch {}
     });
     upstream.on('close', () => {
-      try { clientSocket.destroy(); } catch { }
+      try {
+        clientSocket.destroy();
+      } catch {}
     });
   });
 
@@ -598,10 +678,14 @@ test('R24-11-C: requestWithProxyTunnel destroys underlying plain HTTP tunnelSock
   await new Promise((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
   t.after(() => {
     for (const s of upstreamSockets) {
-      try { s.destroy(); } catch { }
+      try {
+        s.destroy();
+      } catch {}
     }
     for (const s of proxyClientSockets) {
-      try { s.destroy(); } catch { }
+      try {
+        s.destroy();
+      } catch {}
     }
     targetServer.close();
     proxyServer.close();
@@ -639,14 +723,20 @@ test('R24-11-C: requestWithProxyTunnel destroys underlying plain HTTP tunnelSock
     });
     clientSocket.once('close', () => {
       tunnelCloseCount += 1;
-      try { upstream.destroy(); } catch { }
+      try {
+        upstream.destroy();
+      } catch {}
       if (tunnelClosedResolve) tunnelClosedResolve();
     });
     upstream.once('error', () => {
-      try { clientSocket.destroy(); } catch { }
+      try {
+        clientSocket.destroy();
+      } catch {}
     });
     clientSocket.once('error', () => {
-      try { upstream.destroy(); } catch { }
+      try {
+        upstream.destroy();
+      } catch {}
     });
   });
 

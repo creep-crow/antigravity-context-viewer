@@ -41,21 +41,50 @@ function buildI18nBundleScript() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  return i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
-    + '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n';
+  return (
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
+    '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n'
+  );
 }
 
 test('社区回帖输入框顶部 2x5 极简裸点阵拉伸把手静态契约与 21 国多语言校验', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'community-lounge.js'), 'utf8');
-  assert.match(src, /COMPOSER_HEIGHT:\s*'ag_cl_composer_height_v1'/, '必须使用持久化键 ag_cl_composer_height_v1');
-  assert.match(src, /data-testid.*ag-cl-composer-resize-grip/, '必须提供 data-testid="ag-cl-composer-resize-grip"');
-  assert.match(src, /data-testid.*ag-cl-composer-expand-toggle/, '必须提供工具栏右侧展开按钮 data-testid="ag-cl-composer-expand-toggle"');
-  assert.match(src, /resize:\s*none\s*!important/, 'textarea.ag-cl-md-editor 必须禁用原生右下角 resize 角标');
-  assert.match(src, /\.ag-cl-composer-resize-grip\s*\{[^}]*cursor:\s*ns-resize/, '把手必须使用 cursor: ns-resize');
-  assert.match(src, /\.ag-cl-composer-resize-dots[\s\S]*opacity:\s*0\.52/, '常态点阵透明度必须为 0.52');
+  assert.match(
+    src,
+    /COMPOSER_HEIGHT:\s*'ag_cl_composer_height_v1'/,
+    '必须使用持久化键 ag_cl_composer_height_v1'
+  );
+  assert.match(
+    src,
+    /data-testid.*ag-cl-composer-resize-grip/,
+    '必须提供 data-testid="ag-cl-composer-resize-grip"'
+  );
+  assert.match(
+    src,
+    /data-testid.*ag-cl-composer-expand-toggle/,
+    '必须提供工具栏右侧展开按钮 data-testid="ag-cl-composer-expand-toggle"'
+  );
+  assert.match(
+    src,
+    /resize:\s*none\s*!important/,
+    'textarea.ag-cl-md-editor 必须禁用原生右下角 resize 角标'
+  );
+  assert.match(
+    src,
+    /\.ag-cl-composer-resize-grip\s*\{[^}]*cursor:\s*ns-resize/,
+    '把手必须使用 cursor: ns-resize'
+  );
+  assert.match(
+    src,
+    /\.ag-cl-composer-resize-dots[\s\S]*opacity:\s*0\.52/,
+    '常态点阵透明度必须为 0.52'
+  );
   assert.match(src, /scale\(1\.08\)/, '悬浮态点阵必须放大至 scale(1.08)');
   assert.match(src, /scale\(0\.93\)/, '按压与拖拽态点阵必须微缩至 scale(0.93)');
 
@@ -72,9 +101,21 @@ test('社区回帖输入框顶部 2x5 极简裸点阵拉伸把手静态契约与
   assert.ok(localeFiles.length >= 18, '应存在全部 18 个扩展语言包');
   for (const f of localeFiles) {
     const data = JSON.parse(fs.readFileSync(path.join(localesDir, f), 'utf8'));
-    assert.ok(typeof data['communityLounge.composerResizeAria'] === 'string' && data['communityLounge.composerResizeAria'].trim().length > 0, `${f} 缺少 composerResizeAria`);
-    assert.ok(typeof data['communityLounge.composerExpandAria'] === 'string' && data['communityLounge.composerExpandAria'].trim().length > 0, `${f} 缺少 composerExpandAria`);
-    assert.ok(typeof data['communityLounge.composerRestoreAria'] === 'string' && data['communityLounge.composerRestoreAria'].trim().length > 0, `${f} 缺少 composerRestoreAria`);
+    assert.ok(
+      typeof data['communityLounge.composerResizeAria'] === 'string' &&
+        data['communityLounge.composerResizeAria'].trim().length > 0,
+      `${f} 缺少 composerResizeAria`
+    );
+    assert.ok(
+      typeof data['communityLounge.composerExpandAria'] === 'string' &&
+        data['communityLounge.composerExpandAria'].trim().length > 0,
+      `${f} 缺少 composerExpandAria`
+    );
+    assert.ok(
+      typeof data['communityLounge.composerRestoreAria'] === 'string' &&
+        data['communityLounge.composerRestoreAria'].trim().length > 0,
+      `${f} 缺少 composerRestoreAria`
+    );
   }
 });
 
@@ -86,15 +127,24 @@ test('Chromium E2E：2x5 极简裸点阵结构、向上拉伸 +90px、边界夹�
   }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-composer-bare-dot-grip-'));
-  t.after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { } });
+  t.after(() => {
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {}
+  });
 
   const i18nScript = buildI18nBundleScript();
-  const loungeSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'community-lounge.js'), 'utf8');
+  const loungeSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'community-lounge.js'),
+    'utf8'
+  );
   const htmlFile = path.join(tmp, 'test.html');
   fs.writeFileSync(path.join(tmp, 'fixture-i18n.js'), i18nScript, 'utf8');
   fs.writeFileSync(path.join(tmp, 'community-lounge.js'), loungeSrc, 'utf8');
 
-  fs.writeFileSync(htmlFile, `<!doctype html>
+  fs.writeFileSync(
+    htmlFile,
+    `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
@@ -247,7 +297,8 @@ test('Chromium E2E：2x5 极简裸点阵结构、向上拉伸 +90px、边界夹�
 
       // 3. 边界夹紧验证：向上猛拉超过上限 -> 夹紧在 dynamic maxH (<= 520, >= 160)
       const rightCol = page.querySelector('.ag-cl-hub-right');
-      const expectedMaxH = Math.max(160, Math.min(520, Math.floor((rightCol.getBoundingClientRect().height || window.innerHeight || 720) * 0.65)));
+      const rightColBaseH = Math.max(rightCol.getBoundingClientRect().height || 0, rightCol.clientHeight || 0) || window.innerHeight || 720;
+      const expectedMaxH = Math.max(160, Math.min(520, Math.floor(rightColBaseH * 0.65)));
       grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 3, clientY: 600 }));
       window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 3, clientY: -400 }));
       await waitFrame();
@@ -296,19 +347,25 @@ test('Chromium E2E：2x5 极简裸点阵结构、向上拉伸 +90px、边界夹�
     });
   </script>
 </body>
-</html>`, 'utf8');
+</html>`,
+    'utf8'
+  );
 
-  const dom = await execFileAsync(browser, [
-    '--headless=new',
-    '--no-first-run',
-    '--disable-gpu',
-    '--no-proxy-server',
-    '--window-size=1280,820',
-    '--user-data-dir=' + path.join(tmp, 'prof'),
-    '--virtual-time-budget=15000',
-    '--dump-dom',
-    pathToFileURL(htmlFile).href
-  ], { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+  const dom = await execFileAsync(
+    browser,
+    [
+      '--headless=new',
+      '--no-first-run',
+      '--disable-gpu',
+      '--no-proxy-server',
+      '--window-size=1280,820',
+      '--user-data-dir=' + path.join(tmp, 'prof'),
+      '--virtual-time-budget=15000',
+      '--dump-dom',
+      pathToFileURL(htmlFile).href
+    ],
+    { encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+  );
 
   const bodyMatch = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/);
   const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);

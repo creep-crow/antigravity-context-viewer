@@ -32,13 +32,15 @@ function findBrowserExecutable() {
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser'
   ].filter(Boolean);
-  return candidates.find((p) => {
-    try {
-      return fs.existsSync(p);
-    } catch {
-      return false;
-    }
-  }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 class MiniCdpClient {
@@ -57,14 +59,16 @@ class MiniCdpClient {
       ws.addEventListener('error', (err) => reject(err));
       ws.addEventListener('message', (ev) => {
         try {
-          const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8'));
+          const msg = JSON.parse(
+            typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')
+          );
           if (msg && msg.id && this.pending.has(msg.id)) {
             const entry = this.pending.get(msg.id);
             this.pending.delete(msg.id);
             if (msg.error) entry.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
             else entry.resolve(msg.result);
           }
-        } catch { }
+        } catch {}
       });
     });
   }
@@ -92,7 +96,7 @@ class MiniCdpClient {
   close() {
     try {
       this.ws?.close();
-    } catch { }
+    } catch {}
   }
 }
 
@@ -146,7 +150,7 @@ function decodePngRgbRegion(base64Png) {
       const byte = raw[srcOff++];
       const left = x >= bpp ? pixels[rowOff + x - bpp] : 0;
       const up = y > 0 ? pixels[prevRowOff + x] : 0;
-      const upLeft = (y > 0 && x >= bpp) ? pixels[prevRowOff + x - bpp] : 0;
+      const upLeft = y > 0 && x >= bpp ? pixels[prevRowOff + x - bpp] : 0;
       let val = byte;
       if (filter === 1) val = (byte + left) & 0xff;
       else if (filter === 2) val = (byte + up) & 0xff;
@@ -161,15 +165,31 @@ function decodePngRgbRegion(base64Png) {
 function createClockDomEnv(opts = {}) {
   const storageMap = new Map(Object.entries(opts.initialStorage || {}));
   const localStorage = {
-    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
-    setItem(k, v) { storageMap.set(String(k), String(v)); },
-    removeItem(k) { storageMap.delete(String(k)); }
+    getItem(k) {
+      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(String(k), String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(String(k));
+    }
   };
 
   class ClassList {
-    constructor(el) { this.el = el; }
-    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
-    contains(tok) { return this._set().has(tok); }
+    constructor(el) {
+      this.el = el;
+    }
+    _set() {
+      return new Set(
+        String(this.el.className || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
+    contains(tok) {
+      return this._set().has(tok);
+    }
   }
 
   class El {
@@ -194,12 +214,15 @@ function createClockDomEnv(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
+          return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -211,8 +234,12 @@ function createClockDomEnv(opts = {}) {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     }
-    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
-    hasAttribute(k) { return this.attributes.has(String(k)); }
+    getAttribute(k) {
+      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(String(k));
+    }
     removeAttribute(k) {
       const key = String(k);
       this.attributes.delete(key);
@@ -236,7 +263,9 @@ function createClockDomEnv(opts = {}) {
       }
       return ch;
     }
-    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
+    remove() {
+      if (this.parentElement) this.parentElement.removeChild(this);
+    }
     contains(target) {
       let cur = target;
       while (cur) {
@@ -249,47 +278,73 @@ function createClockDomEnv(opts = {}) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
-      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
+      if (!e.preventDefault)
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
+      if (!e.stopPropagation)
+        e.stopPropagation = () => {
+          e.stopped = true;
+        };
       let cur = this;
       while (cur && !e.stopped) {
         const set = cur.listeners?.get?.(e.type);
-        if (set) { for (const fn of Array.from(set)) fn(e); }
+        if (set) {
+          for (const fn of Array.from(set)) fn(e);
+        }
         cur = cur.parentElement || cur.parentNode;
       }
       if (!e.stopped) {
         const docSet = this.ownerDocument?.listeners?.get?.(e.type);
-        if (docSet) { for (const fn of Array.from(docSet)) fn(e); }
+        if (docSet) {
+          for (const fn of Array.from(docSet)) fn(e);
+        }
       }
       return !e.defaultPrevented;
     }
-    click() { this.dispatchEvent({ type: 'click', target: this }); }
-    getBoundingClientRect() { return this._rect; }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
+    getBoundingClientRect() {
+      return this._rect;
+    }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
-        if (!part) return false;
-        const simpleTokens = part.match(/#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g);
-        if (!simpleTokens || simpleTokens.join('') !== part) return false;
-        for (const tok of simpleTokens) {
-          if (tok.startsWith('#')) {
-            if (this.id !== tok.slice(1)) return false;
-          } else if (tok.startsWith('.')) {
-            if (!String(this.className || '').split(/\s+/).includes(tok.slice(1))) return false;
-          } else if (tok.startsWith('[')) {
-            const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-            if (!attrM) return false;
-            const val = this.getAttribute(attrM[1]);
-            if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
-          } else if (this.tagName !== tok.toUpperCase()) {
-            return false;
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (!part) return false;
+          const simpleTokens = part.match(
+            /#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g
+          );
+          if (!simpleTokens || simpleTokens.join('') !== part) return false;
+          for (const tok of simpleTokens) {
+            if (tok.startsWith('#')) {
+              if (this.id !== tok.slice(1)) return false;
+            } else if (tok.startsWith('.')) {
+              if (
+                !String(this.className || '')
+                  .split(/\s+/)
+                  .includes(tok.slice(1))
+              )
+                return false;
+            } else if (tok.startsWith('[')) {
+              const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+              if (!attrM) return false;
+              const val = this.getAttribute(attrM[1]);
+              if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
+            } else if (this.tagName !== tok.toUpperCase()) {
+              return false;
+            }
           }
-        }
-        return true;
-      });
+          return true;
+        });
     }
     closest(sel) {
       let cur = this;
@@ -310,7 +365,9 @@ function createClockDomEnv(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
   }
 
   let nowMs = 1000;
@@ -318,7 +375,12 @@ function createClockDomEnv(opts = {}) {
   const timers = new Map();
   const setTimeoutFn = (fn, ms) => {
     const id = nextTimerId++;
-    timers.set(id, { id, fn, dueAt: nowMs + Math.max(0, Number(ms) || 0), delayMs: Number(ms) || 0 });
+    timers.set(id, {
+      id,
+      fn,
+      dueAt: nowMs + Math.max(0, Number(ms) || 0),
+      delayMs: Number(ms) || 0
+    });
     return id;
   };
   const clearTimeoutFn = (id) => {
@@ -329,7 +391,12 @@ function createClockDomEnv(opts = {}) {
     while (true) {
       let earliest = null;
       for (const entry of timers.values()) {
-        if (entry.dueAt <= targetMs && (!earliest || entry.dueAt < earliest.dueAt || (entry.dueAt === earliest.dueAt && entry.id < earliest.id))) {
+        if (
+          entry.dueAt <= targetMs &&
+          (!earliest ||
+            entry.dueAt < earliest.dueAt ||
+            (entry.dueAt === earliest.dueAt && entry.id < earliest.id))
+        ) {
           earliest = entry;
         }
       }
@@ -347,15 +414,21 @@ function createClockDomEnv(opts = {}) {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) { return new El(tag, doc); },
+    createElement(tag) {
+      return new El(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     },
     getElementById(id) {
       const walk = (n) => {
@@ -369,8 +442,12 @@ function createClockDomEnv(opts = {}) {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return this.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -391,8 +468,8 @@ function createClockDomEnv(opts = {}) {
       }
       return { matches: false, media: query };
     },
-    addEventListener() { },
-    removeEventListener() { }
+    addEventListener() {},
+    removeEventListener() {}
   };
   doc.defaultView = win;
 
@@ -405,7 +482,9 @@ function createClockDomEnv(opts = {}) {
     clearTimeoutFn,
     advanceBy,
     now: () => nowMs,
-    setReducedMotion(val) { reducedMotion = Boolean(val); }
+    setReducedMotion(val) {
+      reducedMotion = Boolean(val);
+    }
   };
 }
 
@@ -457,7 +536,10 @@ test('W35-Req3-1: 双端临时构建与严格 i18n 审计零违规，DOM 内层�
     /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\):not\(\.is-collapsing\) \.ag-nav-capsule-body,\s*\n#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\):not\(\.is-collapsing\) \[data-ag-nav-action="hide"\]\s*\{[\s\S]*?opacity:\s*0;[\s\S]*?visibility:\s*hidden;[\s\S]*?pointer-events:\s*none;/
   );
   assert.doesNotMatch(css, /translate3d\(10px,\s*0,\s*0\)\s*scale\(0\.94\)/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?#ag-cmdk-nav-root \.ag-nav-capsule-track/);
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*?#ag-cmdk-nav-root \.ag-nav-capsule-track/
+  );
 
   const env = createClockDomEnv();
   const conv = env.doc.createElement('div');
@@ -578,7 +660,10 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
     return;
   }
 
-  const modCode = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
+  const modCode = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'),
+    'utf8'
+  );
   const html = `<!doctype html>
 <html>
 <head>
@@ -668,28 +753,40 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
     chromeEnv.HOME = sysHome;
   }
 
-  const proc = spawn(browserExe, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=1280,800',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv });
+  const proc = spawn(
+    browserExe,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1280,800',
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv }
+  );
 
   let cdp = null;
   t.after(async () => {
-    try { cdp?.close(); } catch { }
-    try { proc.kill(); } catch { }
-    try { srv.close(); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc.kill();
+    } catch {}
+    try {
+      srv.close();
+    } catch {}
     await new Promise((r) => setTimeout(r, 150));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 10000);
+    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 25000);
     let stderrBuf = '';
     proc.stderr.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');
@@ -705,12 +802,24 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
     });
   });
 
-  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
+  const targets = await (
+    await fetch(
+      wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
+    )
+  ).json();
   const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
   cdp = new MiniCdpClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
   await cdp.send('Page.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 800,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
   await cdp.evaluate(`new Promise((resolve, reject) => {
@@ -743,7 +852,11 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
         }
       }
     }
-    assert.equal(nonWhiteCount, 0, `[${label}] 分割线右侧白底面板不得出现任何穿墙残影像素，实测污染像素数=${nonWhiteCount}`);
+    assert.equal(
+      nonWhiteCount,
+      0,
+      `[${label}] 分割线右侧白底面板不得出现任何穿墙残影像素，实测污染像素数=${nonWhiteCount}`
+    );
   }
 
   const expandedSnap = await cdp.evaluate(`(() => {
@@ -870,4 +983,54 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
   await assertRightWhitePanePristine('hover-leave-collapsing');
   await new Promise((r) => setTimeout(r, 150));
   await assertRightWhitePanePristine('hover-leave-steady');
+
+  // Verify prefers-reduced-motion: reduce reaches the collapsed state immediately without is-collapsing
+  await cdp.evaluate(`(() => {
+    window.__ctrl.setNavCapsuleCollapsed(false);
+    return true;
+  })()`);
+  await new Promise((r) => setTimeout(r, 30));
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+  });
+  try {
+    const reducedCollapsedSnap = await cdp.evaluate(`(() => {
+      window.__ctrl.setNavCapsuleCollapsed(true);
+      const cap = document.querySelector('[data-ag-nav-capsule]');
+      const body = document.querySelector('[data-ag-nav-body]');
+      const hideBtn = document.querySelector('[data-ag-nav-action="hide"]');
+      const capRect = cap.getBoundingClientRect();
+      const bodyCs = getComputedStyle(body);
+      const hideCs = getComputedStyle(hideBtn);
+      return {
+        isCollapsed: cap.classList.contains('is-collapsed'),
+        isCollapsing: cap.classList.contains('is-collapsing'),
+        clipPath: getComputedStyle(cap).clipPath,
+        capWidth: Math.round(capRect.width),
+        capHeight: Math.round(capRect.height),
+        capRight: Math.round(capRect.right),
+        bodyOpacity: bodyCs.opacity,
+        bodyVisibility: bodyCs.visibility,
+        bodyPointerEvents: bodyCs.pointerEvents,
+        hideOpacity: hideCs.opacity,
+        hideVisibility: hideCs.visibility,
+        hidePointerEvents: hideCs.pointerEvents
+      };
+    })()`);
+    assert.equal(reducedCollapsedSnap.isCollapsed, true);
+    assert.equal(reducedCollapsedSnap.isCollapsing, false);
+    assert.equal(reducedCollapsedSnap.clipPath, 'inset(-68px 0px -20px -24px)');
+    assert.equal(reducedCollapsedSnap.capWidth, 16);
+    assert.equal(reducedCollapsedSnap.capHeight, 40);
+    assert.equal(reducedCollapsedSnap.capRight, 900);
+    assert.equal(reducedCollapsedSnap.bodyOpacity, '0');
+    assert.equal(reducedCollapsedSnap.bodyVisibility, 'hidden');
+    assert.equal(reducedCollapsedSnap.bodyPointerEvents, 'none');
+    assert.equal(reducedCollapsedSnap.hideOpacity, '0');
+    assert.equal(reducedCollapsedSnap.hideVisibility, 'hidden');
+    assert.equal(reducedCollapsedSnap.hidePointerEvents, 'none');
+    await assertRightWhitePanePristine('reduced-motion-collapsed');
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+  }
 });

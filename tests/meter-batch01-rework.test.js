@@ -13,21 +13,22 @@ const localApi = require('../lib/local-api.js');
 const meterCore = require('../lib/meter-core.js');
 
 function findLocalBrowserExecutable() {
-  const candidates = process.platform === 'win32'
-    ? [
-        process.env.CHROME_PATH,
-        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-      ]
-    : [
-        process.env.CHROME_PATH,
-        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        '/usr/bin/google-chrome',
-        '/usr/bin/chromium',
-        '/usr/bin/chromium-browser'
-      ];
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          process.env.CHROME_PATH,
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+          'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+        ]
+      : [
+          process.env.CHROME_PATH,
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/usr/bin/google-chrome',
+          '/usr/bin/chromium',
+          '/usr/bin/chromium-browser'
+        ];
   for (const p of candidates) {
     if (p && fs.existsSync(p)) return { path: p };
   }
@@ -76,7 +77,9 @@ class Batch01CdpClient {
   }
 
   close() {
-    try { this.ws.close(); } catch { }
+    try {
+      this.ws.close();
+    } catch {}
   }
 }
 
@@ -90,7 +93,7 @@ async function waitForDebugWsUrl(port, timeoutMs = 15000) {
         const page = list.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
         if (page) return page.webSocketDebuggerUrl;
       }
-    } catch { }
+    } catch {}
     await new Promise((r) => setTimeout(r, 150));
   }
   throw new Error('Chromium DevTools 页面未在超时时间内就绪');
@@ -103,14 +106,26 @@ async function createFakeHostAsarDir(rootDir, label = '2.35.2') {
   const stageDir = path.join(rootDir, '_stage_asar');
   fs.mkdirSync(path.join(stageDir, 'out', 'vs', 'workbench'), { recursive: true });
   fs.mkdirSync(path.join(stageDir, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(stageDir, 'package.json'), JSON.stringify({
-    name: 'antigravity',
-    version: label,
-    main: './out/main.js'
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stageDir, 'package.json'),
+    JSON.stringify({
+      name: 'antigravity',
+      version: label,
+      main: './out/main.js'
+    }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(stageDir, 'dist', 'utils.js'), 'module.exports = {};\n', 'utf8');
-  fs.writeFileSync(path.join(stageDir, 'out', 'main.js'), 'console.log("antigravity host");\n', 'utf8');
-  fs.writeFileSync(path.join(stageDir, 'out', 'vs', 'workbench', 'workbench.html'), '<html><body>workbench</body></html>', 'utf8');
+  fs.writeFileSync(
+    path.join(stageDir, 'out', 'main.js'),
+    'console.log("antigravity host");\n',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(stageDir, 'out', 'vs', 'workbench', 'workbench.html'),
+    '<html><body>workbench</body></html>',
+    'utf8'
+  );
   const asarPath = path.join(resDir, 'app.asar');
   const engine = asarEngine.loadAsarEngine();
   await engine.createPackage(stageDir, asarPath);
@@ -119,9 +134,19 @@ async function createFakeHostAsarDir(rootDir, label = '2.35.2') {
 }
 
 test('#118 + #58：工具步骤独立短动作词准确汉化且不误翻正文/代码/思考/输入/文件名，双份运行时逐字节一致', () => {
-  const srcRuntime = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
-  const distRuntime = fs.readFileSync(path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'), 'utf8');
-  assert.equal(srcRuntime, distRuntime, 'src/i18n/i18n-runtime.js 与 i18n/i18n-runtime.js 必须逐字节一致');
+  const srcRuntime = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
+  const distRuntime = fs.readFileSync(
+    path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
+  assert.equal(
+    srcRuntime,
+    distRuntime,
+    'src/i18n/i18n-runtime.js 与 i18n/i18n-runtime.js 必须逐字节一致'
+  );
 
   function makeEl(tag, opts = {}) {
     const attrs = new Map(Object.entries(opts.attrs || {}));
@@ -137,7 +162,9 @@ test('#118 + #58：工具步骤独立短动作词准确汉化且不误翻正文/
       setAttribute: (k, v) => attrs.set(k, String(v)),
       querySelectorAll: () => [],
       get textContent() {
-        return this.childNodes.map((n) => (n.nodeType === 3 ? n.nodeValue : n.textContent)).join('');
+        return this.childNodes
+          .map((n) => (n.nodeType === 3 ? n.nodeValue : n.textContent))
+          .join('');
       },
       closest(sel) {
         let cur = this;
@@ -195,11 +222,11 @@ test('#118 + #58：工具步骤独立短动作词准确汉化且不误翻正文/
     readyState: 'complete',
     querySelector: () => null,
     querySelectorAll: () => [],
-    addEventListener: () => { },
+    addEventListener: () => {},
     createTreeWalker(rootNode) {
       const list = [];
       const walk = (n) => {
-        for (const c of (n.childNodes || [])) {
+        for (const c of n.childNodes || []) {
           if (c.nodeType === 3) list.push(c);
           else if (c.nodeType === 1) walk(c);
         }
@@ -218,9 +245,12 @@ test('#118 + #58：工具步骤独立短动作词准确汉化且不误翻正文/
     window: null,
     document: fakeDoc,
     NodeFilter: { SHOW_TEXT: 4 },
-    MutationObserver: class { observe() { } disconnect() { } },
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
     setTimeout: () => 0,
-    clearTimeout: () => { },
+    clearTimeout: () => {},
     console
   };
   sb.window = sb;
@@ -236,7 +266,11 @@ test('#118 + #58：工具步骤独立短动作词准确汉化且不误翻正文/
     patterns: []
   };
   vm.runInNewContext(srcRuntime, sb);
-  assert.equal(typeof sb.__AGY_TRANSLATE_EL__, 'function', 'i18n-runtime 必须暴露 __AGY_TRANSLATE_EL__');
+  assert.equal(
+    typeof sb.__AGY_TRANSLATE_EL__,
+    'function',
+    'i18n-runtime 必须暴露 __AGY_TRANSLATE_EL__'
+  );
 
   const toolStep = makeEl('div', { attrs: { 'data-testid': 'mcp-tool-step' } });
   const ranLabel = append(toolStep, makeEl('span', { text: 'Ran' }));
@@ -258,12 +292,28 @@ test('#118 + #58：工具步骤独立短动作词准确汉化且不误翻正文/
   sb.__AGY_TRANSLATE_EL__(inputBox);
 
   assert.equal(ranLabel.childNodes[0].nodeValue, '已运行', 'mcp-tool-step 内独立动作词 Ran 应汉化');
-  assert.equal(analyzedLabel.childNodes[0].nodeValue, '已分析', 'mcp-tool-step 内独立动作词 Analyzed 应汉化');
-  assert.equal(editedLabel.childNodes[0].nodeValue, '已编辑', 'mcp-tool-step 内独立动作词 Edited 应汉化');
+  assert.equal(
+    analyzedLabel.childNodes[0].nodeValue,
+    '已分析',
+    'mcp-tool-step 内独立动作词 Analyzed 应汉化'
+  );
+  assert.equal(
+    editedLabel.childNodes[0].nodeValue,
+    '已编辑',
+    'mcp-tool-step 内独立动作词 Edited 应汉化'
+  );
   assert.equal(fileNameSpan.childNodes[0].nodeValue, 'Ran.ts', '文件名 Ran.ts 必须保留原文');
   assert.equal(codeBlock.childNodes[0].nodeValue, 'Edited', '代码块内文本必须保留原文');
-  assert.equal(bodyPara.childNodes[0].nodeValue, 'Edited', '助手 Markdown 正文段落必须保留原文 (#58 保护)');
-  assert.equal(proseLong.childNodes[0].nodeValue, 'Analyzed the repository layout', '助手长句必须保留原文');
+  assert.equal(
+    bodyPara.childNodes[0].nodeValue,
+    'Edited',
+    '助手 Markdown 正文段落必须保留原文 (#58 保护)'
+  );
+  assert.equal(
+    proseLong.childNodes[0].nodeValue,
+    'Analyzed the repository layout',
+    '助手长句必须保留原文'
+  );
   assert.equal(thinkingWord.childNodes[0].nodeValue, 'Ran', '思考正文内容必须保留原文');
   assert.equal(inputBox.childNodes[0].nodeValue, 'Edited', '用户输入区域必须保留原文');
 });
@@ -278,8 +328,14 @@ test('#109 + #116 + #113：非默认盘含空格中文路径自定义 Antigravit
     process.env.AG_METER_STATE_DIR = stateDir;
     delete process.env.AG_ASAR_PATH;
 
-    const customApp = await createFakeHostAsarDir(path.join(tmpBase, 'F盘模拟 Apps', 'Antigravity 测试'), '2.35.2');
-    const cliOverrideApp = await createFakeHostAsarDir(path.join(tmpBase, 'G盘模拟', 'Antigravity Override'), '2.35.9');
+    const customApp = await createFakeHostAsarDir(
+      path.join(tmpBase, 'F盘模拟 Apps', 'Antigravity 测试'),
+      '2.35.2'
+    );
+    const cliOverrideApp = await createFakeHostAsarDir(
+      path.join(tmpBase, 'G盘模拟', 'Antigravity Override'),
+      '2.35.9'
+    );
 
     const badInspect = asarEngine.inspectCustomAsarPath(path.join(tmpBase, 'not-exists'));
     assert.equal(badInspect.ok, false, '不存在路径必须校验失败');
@@ -287,27 +343,47 @@ test('#109 + #116 + #113：非默认盘含空格中文路径自定义 Antigravit
 
     const dirInspect = asarEngine.inspectCustomAsarPath(customApp.rootDir);
     assert.equal(dirInspect.ok, true, '安装根目录应能自动规范化为 resources/app.asar');
-    assert.equal(asarEngine.normalizeTargetPathForCompare(dirInspect.asarPath), asarEngine.normalizeTargetPathForCompare(customApp.asarPath));
+    assert.equal(
+      asarEngine.normalizeTargetPathForCompare(dirInspect.asarPath),
+      asarEngine.normalizeTargetPathForCompare(customApp.asarPath)
+    );
     assert.equal(dirInspect.hostVersion, '2.35.2');
-    assert.equal(asarEngine.normalizeTargetPathForCompare(asarEngine.deriveHostResourcesDirFromAsar(dirInspect.asarPath).resourcesDir), asarEngine.normalizeTargetPathForCompare(customApp.resDir));
+    assert.equal(
+      asarEngine.normalizeTargetPathForCompare(
+        asarEngine.deriveHostResourcesDirFromAsar(dirInspect.asarPath).resourcesDir
+      ),
+      asarEngine.normalizeTargetPathForCompare(customApp.resDir)
+    );
 
     const saved = asarEngine.saveConfiguredCustomAsarPath(customApp.rootDir);
     assert.equal(saved.ok, true);
-    assert.equal(asarEngine.normalizeTargetPathForCompare(asarEngine.getConfiguredCustomAsarPath()), asarEngine.normalizeTargetPathForCompare(customApp.asarPath));
+    assert.equal(
+      asarEngine.normalizeTargetPathForCompare(asarEngine.getConfiguredCustomAsarPath()),
+      asarEngine.normalizeTargetPathForCompare(customApp.asarPath)
+    );
 
     const resolvedFromConfig = asarEngine.resolveAsarTarget(null, {});
     assert.equal(resolvedFromConfig.source, 'configured_custom_path');
-    assert.equal(asarEngine.normalizeTargetPathForCompare(resolvedFromConfig.asarPath), asarEngine.normalizeTargetPathForCompare(customApp.asarPath));
+    assert.equal(
+      asarEngine.normalizeTargetPathForCompare(resolvedFromConfig.asarPath),
+      asarEngine.normalizeTargetPathForCompare(customApp.asarPath)
+    );
     assert.equal(resolvedFromConfig.ok, true);
 
     process.env.AG_ASAR_PATH = cliOverrideApp.asarPath;
     const resolvedFromEnv = asarEngine.resolveAsarTarget(null, {});
     assert.match(resolvedFromEnv.source, /env/i);
-    assert.equal(asarEngine.normalizeTargetPathForCompare(resolvedFromEnv.asarPath), asarEngine.normalizeTargetPathForCompare(cliOverrideApp.asarPath));
+    assert.equal(
+      asarEngine.normalizeTargetPathForCompare(resolvedFromEnv.asarPath),
+      asarEngine.normalizeTargetPathForCompare(cliOverrideApp.asarPath)
+    );
 
     const resolvedFromExplicit = asarEngine.resolveAsarTarget(customApp.asarPath, {});
     assert.equal(resolvedFromExplicit.source, 'explicit_path');
-    assert.equal(asarEngine.normalizeTargetPathForCompare(resolvedFromExplicit.asarPath), asarEngine.normalizeTargetPathForCompare(customApp.asarPath));
+    assert.equal(
+      asarEngine.normalizeTargetPathForCompare(resolvedFromExplicit.asarPath),
+      asarEngine.normalizeTargetPathForCompare(customApp.asarPath)
+    );
     delete process.env.AG_ASAR_PATH;
 
     const cleared = asarEngine.clearConfiguredCustomAsarPath();
@@ -359,62 +435,81 @@ test('全客户端主题同步：local-api.js HOST_THEME_ENUM_MAP 与 JetboxWrit
 
 test('第 4 节安全边界：消费版禁止自动切号派发与保活外发、停用账号即刻阻断、官方支持外链放行', async () => {
   assert.equal(meterAccounts.GOOGLE_ANTIGRAVITY_SUPPORT_URL, 'https://antigravity.google/support');
-  assert.equal(meterCore.isValidExternalUrl('https://antigravity.google/support'), true, '必须放行 Google 官方支持链接');
+  assert.equal(
+    meterCore.isValidExternalUrl('https://antigravity.google/support'),
+    true,
+    '必须放行 Google 官方支持链接'
+  );
 
-  const tosHit = meterAccounts.detectAccountSuspendedSignal({ message: 'Your account has been suspended due to Terms of Service violation', statusCode: 403 });
+  const tosHit = meterAccounts.detectAccountSuspendedSignal({
+    message: 'Your account has been suspended due to Terms of Service violation',
+    statusCode: 403
+  });
   assert.equal(tosHit?.suspended, true);
-  assert.equal(meterAccounts.detectAccountSuspendedSignal({ message: 'Forbidden', statusCode: 403 }), null, '单凭普通 403 不得标账号停用');
-  assert.equal(meterAccounts.detectAccountSuspendedSignal({ message: 'Too Many Requests', statusCode: 429 }), null, '普通 429 限流不得标账号停用');
+  assert.equal(
+    meterAccounts.detectAccountSuspendedSignal({ message: 'Forbidden', statusCode: 403 }),
+    null,
+    '单凭普通 403 不得标账号停用'
+  );
+  assert.equal(
+    meterAccounts.detectAccountSuspendedSignal({ message: 'Too Many Requests', statusCode: 429 }),
+    null,
+    '普通 429 限流不得标账号停用'
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-batch01-sec-'));
   const prevStateDirEnv = process.env.AG_METER_STATE_DIR;
   process.env.AG_METER_STATE_DIR = tmpDir;
   try {
     const storeFile = path.join(tmpDir, 'accounts_v1.json');
-    fs.writeFileSync(storeFile, JSON.stringify({
-      version: 1,
-      accounts: [
-        {
-          id: 'acct-a',
-          email: 'alpha.user@gmail.com',
-          name: 'Alpha User',
-          tierName: 'Google AI Ultra',
-          isActive: true,
-          lastUsedAtMs: Date.now() - 1000,
-          quota: {
-            groups: {
-              shared_gemini_main: { remainingPct: 4, weeklyRemainingPct: 12 },
-              shared_3p_pool: { remainingPct: 80, weeklyRemainingPct: 90 }
+    fs.writeFileSync(
+      storeFile,
+      JSON.stringify({
+        version: 1,
+        accounts: [
+          {
+            id: 'acct-a',
+            email: 'alpha.user@gmail.com',
+            name: 'Alpha User',
+            tierName: 'Google AI Ultra',
+            isActive: true,
+            lastUsedAtMs: Date.now() - 1000,
+            quota: {
+              groups: {
+                shared_gemini_main: { remainingPct: 4, weeklyRemainingPct: 12 },
+                shared_3p_pool: { remainingPct: 80, weeklyRemainingPct: 90 }
+              }
+            }
+          },
+          {
+            id: 'acct-b',
+            email: 'beta.user@gmail.com',
+            name: 'Beta User',
+            tierName: 'Google AI Pro',
+            isActive: false,
+            lastUsedAtMs: Date.now() - 86400000,
+            quota: {
+              groups: {
+                shared_gemini_main: { remainingPct: 95, weeklyRemainingPct: 98 },
+                shared_3p_pool: { remainingPct: 95, weeklyRemainingPct: 95 }
+              }
             }
           }
+        ],
+        autoSwitch: {
+          enabled: true,
+          targetKey: 'shared_gemini_main:5h',
+          metric: 'remaining_pct',
+          thresholdPct: 20,
+          candidateEmails: ['alpha.user@gmail.com', 'beta.user@gmail.com']
         },
-        {
-          id: 'acct-b',
-          email: 'beta.user@gmail.com',
-          name: 'Beta User',
-          tierName: 'Google AI Pro',
-          isActive: false,
-          lastUsedAtMs: Date.now() - 86400000,
-          quota: {
-            groups: {
-              shared_gemini_main: { remainingPct: 95, weeklyRemainingPct: 98 },
-              shared_3p_pool: { remainingPct: 95, weeklyRemainingPct: 95 }
-            }
-          }
+        keepalive: {
+          enabled: true,
+          intervalMinutes: 15
         }
-      ],
-      autoSwitch: {
-        enabled: true,
-        targetKey: 'shared_gemini_main:5h',
-        metric: 'remaining_pct',
-        thresholdPct: 20,
-        candidateEmails: ['alpha.user@gmail.com', 'beta.user@gmail.com']
-      },
-      keepalive: {
-        enabled: true,
-        intervalMinutes: 15
-      }
-    }), 'utf8');
+      }),
+      'utf8'
+    );
 
     let switchDispatched = 0;
     let keepaliveDispatched = 0;
@@ -422,11 +517,20 @@ test('第 4 节安全边界：消费版禁止自动切号派发与保活外发�
       stateDir: tmpDir,
       homeDir: tmpDir,
       productionAlertOnly: true,
-      switchExecutor: async () => { switchDispatched += 1; return { ok: true }; },
-      keepaliveExecutor: async () => { keepaliveDispatched += 1; return { ok: true }; }
+      switchExecutor: async () => {
+        switchDispatched += 1;
+        return { ok: true };
+      },
+      keepaliveExecutor: async () => {
+        keepaliveDispatched += 1;
+        return { ok: true };
+      }
     });
 
-    const evalRes = await mgr.evaluateAutoSwitch({ reason: 'upgrade_check', productionAlertOnly: true });
+    const evalRes = await mgr.evaluateAutoSwitch({
+      reason: 'upgrade_check',
+      productionAlertOnly: true
+    });
     assert.equal(switchDispatched, 0, '消费版生产态严禁触发自动切号后台派发');
     assert.equal(evalRes?.switched || false, false);
     const kaRes = await mgr.evaluateKeepaliveTick({ productionAlertOnly: true });
@@ -497,12 +601,28 @@ test('三语文案规范：新增与修改三语词条严格零中英文括号�
     const line = lines.find((l) => l.includes(`'${key}':`));
     assert.ok(line, `必须定义三语词条 ${key}`);
     const valuesPart = line.slice(line.indexOf('{'));
-    assert.equal(/[()（）]/.test(valuesPart), false, `词条 ${key} 不得包含任何中英文括号: ${valuesPart}`);
+    assert.equal(
+      /[()（）]/.test(valuesPart),
+      false,
+      `词条 ${key} 不得包含任何中英文括号: ${valuesPart}`
+    );
   }
-  assert.match(lines.find((l) => l.includes("'mod.zh.badgeOffReady':")), /当前是英语客户端/);
-  assert.match(lines.find((l) => l.includes("'mod.zh.badgeActive':")), /当前是中文客户端/);
-  assert.match(lines.find((l) => l.includes("'accounts.target.gemini5h':")), /5H/);
-  assert.match(lines.find((l) => l.includes("'accounts.target.claude7d':")), /7D/);
+  assert.match(
+    lines.find((l) => l.includes("'mod.zh.badgeOffReady':")),
+    /当前是英语客户端/
+  );
+  assert.match(
+    lines.find((l) => l.includes("'mod.zh.badgeActive':")),
+    /当前是中文客户端/
+  );
+  assert.match(
+    lines.find((l) => l.includes("'accounts.target.gemini5h':")),
+    /5H/
+  );
+  assert.match(
+    lines.find((l) => l.includes("'accounts.target.claude7d':")),
+    /7D/
+  );
 });
 
 test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent --primary、自绘色板、5/5 候选账号页、开关去冗余、圆球退场与主题同步', async (t) => {
@@ -513,7 +633,10 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
   }
 
   const coreSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-  const rendererSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererSource = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
 
   const fixtureHtml = `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
@@ -896,16 +1019,20 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
   const httpPort = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-b01-cdp-'));
   const debugPort = 43000 + Math.floor(Math.random() * 10000);
-  const chromeProc = spawn(browser.path, [
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`,
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,820',
-    `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const chromeProc = spawn(
+    browser.path,
+    [
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--window-size=1280,820',
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let cdp = null;
   try {
@@ -913,7 +1040,17 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
     cdp = new Batch01CdpClient(wsUrl);
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
-    await new Promise((r) => setTimeout(r, 900));
+    const readyDeadline = Date.now() + 12000;
+    while (Date.now() < readyDeadline) {
+      if (
+        await cdp.evaluate(
+          `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`
+        )
+      ) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 120));
+    }
 
     const fakeDialogCheck = await cdp.evaluate(`(() => {
       const fake = document.getElementById('fake-normal-dialog');
@@ -928,7 +1065,11 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
     })()`);
     assert.equal(fakeDialogCheck.hasNavInFake, false, '#124 普通确认弹窗绝不可被误挂载设置导航');
     assert.equal(fakeDialogCheck.globalNavCount, 0, '真实 Settings 未打开前不得误挂载导航');
-    assert.notEqual(fakeDialogCheck.tmbItemAppRegion, 'drag', '#106 标题菜单项不可被错误设为 drag 导致无法点击');
+    assert.notEqual(
+      fakeDialogCheck.tmbItemAppRegion,
+      'drag',
+      '#106 标题菜单项不可被错误设为 drag 导致无法点击'
+    );
 
     const sidebarCheck = await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
@@ -1043,29 +1184,65 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
     })()`);
 
     assert.equal(sidebarCheck.st0.mounted, true, '底栏账号胶囊必须成功挂载');
-    assert.equal(sidebarCheck.st0.origSettingsHidden, true, '确认可用后必须隐藏原生 settings-button');
+    assert.equal(
+      sidebarCheck.st0.origSettingsHidden,
+      true,
+      '确认可用后必须隐藏原生 settings-button'
+    );
     assert.equal(sidebarCheck.name0, 'Demo Ultra');
     assert.equal(sidebarCheck.plan0, 'ULTRA', '未定档 Ultra 左下角侧栏铁牌文案应为 ULTRA');
     assert.equal(sidebarCheck.open1, true, '点击胶囊必须打开上拉菜单');
     assert.equal(sidebarCheck.hoverPillVisible, true, '动效 1 磁吸高亮胶囊在悬停项时必须显现');
-    assert.equal(sidebarCheck.hoverPillInsideList, true, '磁吸高亮胶囊必须严格约束在 #ag-sa-list 列表容器内部防越界');
-    assert.equal(sidebarCheck.expandedAfterEsc, 'false', '按 Esc 必须立即切换 aria-expanded="false" 进入收起动画');
+    assert.equal(
+      sidebarCheck.hoverPillInsideList,
+      true,
+      '磁吸高亮胶囊必须严格约束在 #ag-sa-list 列表容器内部防越界'
+    );
+    assert.equal(
+      sidebarCheck.expandedAfterEsc,
+      'false',
+      '按 Esc 必须立即切换 aria-expanded="false" 进入收起动画'
+    );
     assert.equal(sidebarCheck.closedAfterEsc, true, '按 Esc 收起动画结束后必须 hidden');
     assert.equal(sidebarCheck.open2, true, '点击小箭头必须打开同一个上拉菜单');
-    assert.ok(sidebarCheck.refreshCallsAfterMenu >= 1, '菜单内「刷新当前账号」必须走真实后端 refresh_quota');
-    assert.ok(sidebarCheck.oauthCallsAfterAdd >= 1, '回归 #1: 点击添加账号必须发起真实 oauth_login');
+    assert.ok(
+      sidebarCheck.refreshCallsAfterMenu >= 1,
+      '菜单内「刷新当前账号」必须走真实后端 refresh_quota'
+    );
+    assert.ok(
+      sidebarCheck.oauthCallsAfterAdd >= 1,
+      '回归 #1: 点击添加账号必须发起真实 oauth_login'
+    );
     assert.equal(sidebarCheck.activeAfterCancel, 'Demo Ultra', '登录取消必须保留原账号');
-    assert.equal(sidebarCheck.confirmRemoved, true, '快捷切号菜单必须移除多余的底部二次确认条，支持单击直切');
+    assert.equal(
+      sidebarCheck.confirmRemoved,
+      true,
+      '快捷切号菜单必须移除多余的底部二次确认条，支持单击直切'
+    );
     assert.equal(sidebarCheck.nameAfterSwitch, 'Dev Pro', '宿主确认切号后胶囊名称必须同步更新');
-    assert.equal(sidebarCheck.planAfterSwitch, 'PRO', '宿主确认切号后 Google AI Pro 胶囊铁牌文案应为 PRO');
+    assert.equal(
+      sidebarCheck.planAfterSwitch,
+      'PRO',
+      '宿主确认切号后 Google AI Pro 胶囊铁牌文案应为 PRO'
+    );
     assert.equal(sidebarCheck.dualRingInfo.exists, true, 'Pro 标签右侧必须渲染双弧模型用量圆环');
     assert.equal(sidebarCheck.dualRingInfo.hidden, false, '已登录状态下双弧模型用量圆环必须可见');
-    assert.equal(sidebarCheck.dualRingInfo.hasNativeTitle, false, '双弧圆环不得挂原生 title 与自绘短提示重叠');
+    assert.equal(
+      sidebarCheck.dualRingInfo.hasNativeTitle,
+      false,
+      '双弧圆环不得挂原生 title 与自绘短提示重叠'
+    );
     assert.ok(sidebarCheck.dualRingInfo.d5h.includes('A 7.6 7.6 0 0 1'), '上圆弧必须为 5h 劣弧');
-    assert.ok(sidebarCheck.dualRingInfo.dWeek.includes('A 7.6 7.6 0 1 1'), '下圆弧必须为周用量优弧');
+    assert.ok(
+      sidebarCheck.dualRingInfo.dWeek.includes('A 7.6 7.6 0 1 1'),
+      '下圆弧必须为周用量优弧'
+    );
     assert.equal(sidebarCheck.compactAttr, 'true', '侧栏折叠窄宽必须切换为紧凑态');
     assert.equal(sidebarCheck.compactRingVisible, true, '侧栏折叠窄宽时双弧圆环必须仍可见可操作');
-    assert.ok(sidebarCheck.nativeSettingsOpens >= 1, '菜单「设置」与原生登录指引必须打开原生 Settings');
+    assert.ok(
+      sidebarCheck.nativeSettingsOpens >= 1,
+      '菜单「设置」与原生登录指引必须打开原生 Settings'
+    );
     assert.equal(sidebarCheck.settingsModalVisible, true);
 
     const settingsAndOrbCheck = await cdp.evaluate(`(async () => {
@@ -1142,18 +1319,48 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
       };
     })()`);
 
-    assert.equal(settingsAndOrbCheck.orbHiddenInSettings, true, '打开 Settings 时悬浮圆球必须退场隐藏');
+    assert.equal(
+      settingsAndOrbCheck.orbHiddenInSettings,
+      true,
+      '打开 Settings 时悬浮圆球必须退场隐藏'
+    );
     assert.equal(settingsAndOrbCheck.hasCmNav, true);
     assert.equal(settingsAndOrbCheck.hasAccNav, true);
-    assert.equal(settingsAndOrbCheck.hostAccent1, '#ba5f59', '必须优先读取宿主 --primary (#ba5f59) 而非灰色 --accent');
-    assert.equal(settingsAndOrbCheck.hostAccent2, '#2f855a', '宿主 --primary 变更必须实时联动设置页');
-    assert.equal(settingsAndOrbCheck.radialBottomDisabled, true, '隐藏底栏后底栏径向开关必须自动派生禁用 (#127)');
-    assert.equal(settingsAndOrbCheck.pickerOpened, true, '设置页颜色色块必须唤起自绘主题一致的 #color-picker-popover');
-    assert.equal(settingsAndOrbCheck.afterLight, 'light', '选浅色必须同步整个 Antigravity 宿主变浅');
+    assert.equal(
+      settingsAndOrbCheck.hostAccent1,
+      '#ba5f59',
+      '必须优先读取宿主 --primary (#ba5f59) 而非灰色 --accent'
+    );
+    assert.equal(
+      settingsAndOrbCheck.hostAccent2,
+      '#2f855a',
+      '宿主 --primary 变更必须实时联动设置页'
+    );
+    assert.equal(
+      settingsAndOrbCheck.radialBottomDisabled,
+      true,
+      '隐藏底栏后底栏径向开关必须自动派生禁用 (#127)'
+    );
+    assert.equal(
+      settingsAndOrbCheck.pickerOpened,
+      true,
+      '设置页颜色色块必须唤起自绘主题一致的 #color-picker-popover'
+    );
+    assert.equal(
+      settingsAndOrbCheck.afterLight,
+      'light',
+      '选浅色必须同步整个 Antigravity 宿主变浅'
+    );
     assert.equal(settingsAndOrbCheck.afterDark, 'dark', '选深色必须同步整个 Antigravity 宿主变深');
-    assert.equal(settingsAndOrbCheck.writesDeltaAfterUserOverride, 0, '用户主动更改宿主主题后切回跟随宿主不得覆盖用户新选择');
+    assert.equal(
+      settingsAndOrbCheck.writesDeltaAfterUserOverride,
+      0,
+      '用户主动更改宿主主题后切回跟随宿主不得覆盖用户新选择'
+    );
     assert.equal(settingsAndOrbCheck.hostThemeKeptAfterUserOverride, 'dark');
-    const redundantSwitches = settingsAndOrbCheck.swStatuses.filter((s) => /已开启|已关闭|已启用|Enabled|Disabled/i.test(s.text));
+    const redundantSwitches = settingsAndOrbCheck.swStatuses.filter((s) =>
+      /已开启|已关闭|已启用|Enabled|Disabled/i.test(s.text)
+    );
     assert.deepEqual(redundantSwitches, [], '稳定态所有开关旁不得出现冗余已开启/已关闭文案');
 
     const accountsPageCheck = await cdp.evaluate(`(async () => {
@@ -1286,36 +1493,101 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
       };
     })()`);
 
-    assert.equal(accountsPageCheck.heroName, 'Dev Pro', '账号页首紧凑身份卡必须实时同步当前生效账号');
+    assert.equal(
+      accountsPageCheck.heroName,
+      'Dev Pro',
+      '账号页首紧凑身份卡必须实时同步当前生效账号'
+    );
     assert.equal(accountsPageCheck.heroPlan, 'PRO', '账号设置页右上角必须复用侧栏铁牌档位文案');
-    assert.equal(accountsPageCheck.heroPlanTier, 'pro', 'Pro 账号设置页铁牌必须正确标记 data-tier="pro"');
-    assert.equal(accountsPageCheck.heroPlanHasMetallicBadge, true, '账号设置页右上角必须复用共享金属铁牌组件');
-    assert.equal(accountsPageCheck.hasLegacySharedPoolsSec, false, '底部重复的共享额度池区块必须已移除');
-    assert.equal(accountsPageCheck.leaksRawFieldOrProxy, false, '账号页严禁暴露原始内部字段名或反代概念标签');
-    assert.equal(accountsPageCheck.expandedBeforeSwitch, 0, '详情展开入口已移除，任何行都不得处于展开态');
-    assert.equal(accountsPageCheck.expandedAfterSwitch, 0, '详情展开入口移除后切换卡片与列表视图仍保持零展开');
+    assert.equal(
+      accountsPageCheck.heroPlanTier,
+      'pro',
+      'Pro 账号设置页铁牌必须正确标记 data-tier="pro"'
+    );
+    assert.equal(
+      accountsPageCheck.heroPlanHasMetallicBadge,
+      true,
+      '账号设置页右上角必须复用共享金属铁牌组件'
+    );
+    assert.equal(
+      accountsPageCheck.hasLegacySharedPoolsSec,
+      false,
+      '底部重复的共享额度池区块必须已移除'
+    );
+    assert.equal(
+      accountsPageCheck.leaksRawFieldOrProxy,
+      false,
+      '账号页严禁暴露原始内部字段名或反代概念标签'
+    );
+    assert.equal(
+      accountsPageCheck.expandedBeforeSwitch,
+      0,
+      '详情展开入口已移除，任何行都不得处于展开态'
+    );
+    assert.equal(
+      accountsPageCheck.expandedAfterSwitch,
+      0,
+      '详情展开入口移除后切换卡片与列表视图仍保持零展开'
+    );
     assert.equal(accountsPageCheck.detailBtnCount, 0, '详情展开按钮已按需求移除，不得再渲染');
-    assert.ok(['draining', 'waiting'].includes(accountsPageCheck.motionPhaseDuringDrain), '手动刷新必须触发动效 2 阶段 1 退潮归零');
-    assert.equal(accountsPageCheck.has72PctAfterRefresh, true, '刷新充能完成后必须显示最新真实配额 72%');
-    assert.equal(accountsPageCheck.hasArgonAfterRefresh, true, '刷新返回 Argon 独立池时必须展示第 3 行通栏配额条');
+    assert.ok(
+      ['draining', 'waiting'].includes(accountsPageCheck.motionPhaseDuringDrain),
+      '手动刷新必须触发动效 2 阶段 1 退潮归零'
+    );
+    assert.equal(
+      accountsPageCheck.has72PctAfterRefresh,
+      true,
+      '刷新充能完成后必须显示最新真实配额 72%'
+    );
+    assert.equal(
+      accountsPageCheck.hasArgonAfterRefresh,
+      true,
+      '刷新返回 Argon 独立池时必须展示第 3 行通栏配额条'
+    );
     assert.equal(accountsPageCheck.rowsBeforeRemove, 5);
-    assert.equal(accountsPageCheck.rowsAfterRemove, 4, '行内二次确认移除账号后列表必须实时同步减少');
+    assert.equal(
+      accountsPageCheck.rowsAfterRemove,
+      4,
+      '行内二次确认移除账号后列表必须实时同步减少'
+    );
     assert.equal(accountsPageCheck.removeCallsCount, 1, '移除账号必须走真实后端 remove 链路');
-    assert.equal(accountsPageCheck.toolsBtnVisible, true, '回归 #1：检测到 Tools 账号时导入 Tools 按钮必须显示');
+    assert.equal(
+      accountsPageCheck.toolsBtnVisible,
+      true,
+      '回归 #1：检测到 Tools 账号时导入 Tools 按钮必须显示'
+    );
     assert.equal(accountsPageCheck.importCurrentCalls, 1, '导入当前必须走真实后端 import_current');
-    assert.ok(accountsPageCheck.importToolsCalls >= 1, '回归 #1：点击导入 Tools 必须触发真实后端 import_tools');
+    assert.ok(
+      accountsPageCheck.importToolsCalls >= 1,
+      '回归 #1：点击导入 Tools 必须触发真实后端 import_tools'
+    );
     assert.equal(accountsPageCheck.candCount, 4, '全部剩余 4/4 已登记账号必须完整进入候选区');
     assert.equal(accountsPageCheck.activeCandMarked, true, '当前账号在候选区必须明确标注「当前」');
-    assert.equal(accountsPageCheck.sameDomNodeAfterRefresh, true, 'P0 #123：下拉展开且选项未变时刷新不得重建菜单选项 DOM');
-    assert.ok(accountsPageCheck.changeCount >= 2, 'P0 #123：旧规则空占位选首项与切第四项均必须触发真实 change');
+    assert.equal(
+      accountsPageCheck.sameDomNodeAfterRefresh,
+      true,
+      'P0 #123：下拉展开且选项未变时刷新不得重建菜单选项 DOM'
+    );
+    assert.ok(
+      accountsPageCheck.changeCount >= 2,
+      'P0 #123：旧规则空占位选首项与切第四项均必须触发真实 change'
+    );
     assert.equal(accountsPageCheck.valAfterFirst, 'shared_gemini_main:5h');
     assert.equal(accountsPageCheck.valAfterFourth, 'shared_3p_pool:7d');
-    assert.equal(accountsPageCheck.origRestored, true, '插件退场后原生 settings-button 必须完整恢复可见');
+    assert.equal(
+      accountsPageCheck.origRestored,
+      true,
+      '插件退场后原生 settings-button 必须完整恢复可见'
+    );
   } finally {
     if (cdp) cdp.close();
-    try { chromeProc.kill(); } catch { }
+    try {
+      chromeProc.kill();
+    } catch {}
     server.close();
     await new Promise((r) => setTimeout(r, 150));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

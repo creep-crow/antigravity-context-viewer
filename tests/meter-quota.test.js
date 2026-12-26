@@ -860,6 +860,23 @@ test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来
   assert.match(mainSrc, /ipcMain\.handle\('context-meter:get-quota'/);
   assert.match(mainSrc, /context-meter:get-quota[\s\S]{0,160}isLocalMainFrameSender\(event\)/);
 
+  const { registerMeterIpcHandlers } = require('../lib/meter-main');
+  const handlers = new Map();
+  registerMeterIpcHandlers({ handle: (channel, handler) => handlers.set(channel, handler) });
+  const getQuotaIpc = handlers.get('context-meter:get-quota');
+  assert.equal(typeof getQuotaIpc, 'function');
+  await assert.rejects(
+    () =>
+      getQuotaIpc(
+        {
+          senderFrame: { url: 'https://evil.example/' },
+          sender: { mainFrame: { url: 'https://evil.example/' } }
+        },
+        { force: true }
+      ),
+    /仅允许本机主聊天窗口/
+  );
+
   const http = require('node:http');
   const accountsMod = require('../lib/meter-accounts');
   const { ALLOWED_ROUTES, createLiveRequestHandler } = require('../lib/live-host');

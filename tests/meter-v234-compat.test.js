@@ -60,9 +60,17 @@ async function createMockAsar(dir, version, utilsSource) {
   const rand = Math.random().toString(36).slice(2, 8);
   const src = path.join(dir, `src-${version}-${rand}`);
   fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(src, 'dist', 'utils.js'), utilsSource, 'utf8');
-  fs.writeFileSync(path.join(src, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'dist', 'preload.js'),
+    '"use strict";\nconst electron_1 = require("electron");\n',
+    'utf8'
+  );
   const out = path.join(dir, `app-${version}-${rand}.asar`);
   await builtinAsar.createPackageWithOptions(src, out, {});
   fs.rmSync(src, { recursive: true, force: true });
@@ -144,7 +152,9 @@ test('local-api 在 2.34.0 空 HTML csrfToken 下通过同源 authBootstrap 鉴�
   const server = http.createServer((req, res) => {
     if (req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.34.0"};</script>');
+      res.end(
+        '<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.34.0"};</script>'
+      );
       return;
     }
     if (req.url.includes('/GetUserStatus')) {
@@ -162,8 +172,8 @@ test('local-api 在 2.34.0 空 HTML csrfToken 下通过同源 authBootstrap 鉴�
     res.writeHead(404);
     res.end('not found');
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => server.close(r)));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => server.close(r)));
   const port = server.address().port;
   const origin = `http://127.0.0.1:${port}`;
 
@@ -171,7 +181,11 @@ test('local-api 在 2.34.0 空 HTML csrfToken 下通过同源 authBootstrap 鉴�
     getActiveLsBaseUrl: () => origin,
     getActiveLsCsrfToken: () => activeToken
   };
-  const api = await localApi.connect({ origin, authBootstrap: mockAuthBootstrap, allowDaemonFallback: false });
+  const api = await localApi.connect({
+    origin,
+    authBootstrap: mockAuthBootstrap,
+    allowDaemonFallback: false
+  });
   const r1 = await api.call('GetUserStatus', {});
   assert.equal(r1.userStatus.email, 'v234@example.com');
 
@@ -184,13 +198,21 @@ test('local-api 在 2.34.0 空 HTML csrfToken 下通过同源 authBootstrap 鉴�
     getActiveLsBaseUrl: () => `http://127.0.0.1:${port + 1}`,
     getActiveLsCsrfToken: () => activeToken
   };
-  assert.equal(localApi.resolveAuthBootstrapForOrigin(origin, { authBootstrap: wrongPortAuth }), null);
+  assert.equal(
+    localApi.resolveAuthBootstrapForOrigin(origin, { authBootstrap: wrongPortAuth }),
+    null
+  );
   await assert.rejects(
     () => localApi.connect({ origin, authBootstrap: wrongPortAuth, allowDaemonFallback: false }),
     /本地鉴权信息尚未就绪/
   );
 
-  assert.equal(localApi.resolveAuthBootstrapForOrigin('https://example.com', { authBootstrap: mockAuthBootstrap }), null);
+  assert.equal(
+    localApi.resolveAuthBootstrapForOrigin('https://example.com', {
+      authBootstrap: mockAuthBootstrap
+    }),
+    null
+  );
   await assert.rejects(
     () => localApi.connect({ origin: 'https://example.com', authBootstrap: mockAuthBootstrap }),
     /非法的本机回环页面地址/
@@ -224,8 +246,8 @@ test('local-api 在无 CDP 时回退至 authBootstrap 与存活 daemon/hub_*.jso
     res.writeHead(401);
     res.end('unauthorized');
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => server.close(r)));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => server.close(r)));
   const port = server.address().port;
 
   fs.writeFileSync(
@@ -241,7 +263,7 @@ test('local-api 在无 CDP 时回退至 authBootstrap 与存活 daemon/hub_*.jso
     appDataDir,
     daemonDir,
     authBootstrap: null,
-    isPidAlive: pid => pid === 424242
+    isPidAlive: (pid) => pid === 424242
   });
   assert.equal(api.origin, `http://127.0.0.1:${port}`);
   const rpcRes = await api.call('GetUserStatus', {});
@@ -266,19 +288,23 @@ test('local-api 在 CDP 模式下即使 HTML csrfToken 为空仍调用 CDP 提�
     res.writeHead(401);
     res.end('unauthorized');
   });
-  await new Promise(r => hubServer.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => hubServer.close(r)));
+  await new Promise((r) => hubServer.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => hubServer.close(r)));
   hubPort = hubServer.address().port;
 
   const openSockets = new Set();
   const cdpServer = http.createServer((req, res) => {
     if (req.url === '/json/list') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([{
-        type: 'page',
-        url: `http://127.0.0.1:${hubPort}/`,
-        webSocketDebuggerUrl: `ws://127.0.0.1:${cdpPort}/devtools/page/1`
-      }]));
+      res.end(
+        JSON.stringify([
+          {
+            type: 'page',
+            url: `http://127.0.0.1:${hubPort}/`,
+            webSocketDebuggerUrl: `ws://127.0.0.1:${cdpPort}/devtools/page/1`
+          }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -288,20 +314,25 @@ test('local-api 在 CDP 模式下即使 HTML csrfToken 为空仍调用 CDP 提�
     openSockets.add(socket);
     socket.on('close', () => openSockets.delete(socket));
     const key = req.headers['sec-websocket-key'];
-    const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    const accept = crypto
+      .createHash('sha1')
+      .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+      .digest('base64');
     socket.write(
       'HTTP/1.1 101 Switching Protocols\r\n' +
-      'Upgrade: websocket\r\n' +
-      'Connection: Upgrade\r\n' +
-      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
     );
     let buf = Buffer.alloc(0);
-    socket.on('data', chunk => {
+    socket.on('data', (chunk) => {
       buf = Buffer.concat([buf, chunk]);
       if (buf.length < 6) return;
       const opcode = buf[0] & 0x0f;
       if (opcode === 0x8) {
-        try { socket.end(); } catch {}
+        try {
+          socket.end();
+        } catch {}
         return;
       }
       const masked = (buf[1] & 0x80) !== 0;
@@ -321,24 +352,39 @@ test('local-api 在 CDP 模式下即使 HTML csrfToken 为空仍调用 CDP 提�
       }
       buf = buf.subarray(off + maskLen + len);
       const msg = JSON.parse(payload.toString('utf8'));
-      const reply = Buffer.from(JSON.stringify({
-        id: msg.id,
-        result: { result: { value: { hasConfig: true, csrfToken: 'cdp-bootstrapped-session-token' } } }
-      }), 'utf8');
-      const header = reply.length < 126
-        ? Buffer.from([0x81, reply.length])
-        : Buffer.from([0x81, 126, (reply.length >> 8) & 0xff, reply.length & 0xff]);
+      const reply = Buffer.from(
+        JSON.stringify({
+          id: msg.id,
+          result: {
+            result: { value: { hasConfig: true, csrfToken: 'cdp-bootstrapped-session-token' } }
+          }
+        }),
+        'utf8'
+      );
+      const header =
+        reply.length < 126
+          ? Buffer.from([0x81, reply.length])
+          : Buffer.from([0x81, 126, (reply.length >> 8) & 0xff, reply.length & 0xff]);
       socket.write(Buffer.concat([header, reply]));
     });
   });
-  await new Promise(r => cdpServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => cdpServer.listen(0, '127.0.0.1', r));
   t.after(() => {
-    for (const s of openSockets) { try { s.destroy(); } catch {} }
-    return new Promise(r => cdpServer.close(r));
+    for (const s of openSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
+    return new Promise((r) => cdpServer.close(r));
   });
   cdpPort = cdpServer.address().port;
 
-  const api = await localApi.connect({ port: cdpPort, strictPort: true, authBootstrap: null, allowDaemonFallback: false });
+  const api = await localApi.connect({
+    port: cdpPort,
+    strictPort: true,
+    authBootstrap: null,
+    allowDaemonFallback: false
+  });
   assert.equal(api.origin, `http://127.0.0.1:${hubPort}`);
   const out = await api.call('GetUserStatus', {});
   assert.equal(out.ok, true);
@@ -353,7 +399,9 @@ test('meter-collector.collect 与 fetchQuotaSnapshotFromHost 在 2.34.0 下通�
   const server = http.createServer((req, res) => {
     if (req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.34.0"};</script>');
+      res.end(
+        '<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.34.0"};</script>'
+      );
       return;
     }
     const got = req.headers['x-codeium-csrf-token'];
@@ -366,16 +414,22 @@ test('meter-collector.collect 与 fetchQuotaSnapshotFromHost 在 2.34.0 下通�
     if (req.url.endsWith('/GetCascadeTrajectory')) {
       trajectoryCalls++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        numTotalSteps: 1,
-        trajectory: {
-          ...(trajectoryCalls === 2 ? { metadata: { workspaceUris: ['vscode-remote://ssh-remote+test-host/workspace'] } } : {}),
-          steps: [{
-            type: 'CORTEX_STEP_TYPE_USER_INPUT',
-            userInput: { items: [{ text: 'hello v2.34.0' }] }
-          }]
-        }
-      }));
+      res.end(
+        JSON.stringify({
+          numTotalSteps: 1,
+          trajectory: {
+            ...(trajectoryCalls === 2
+              ? { metadata: { workspaceUris: ['vscode-remote://ssh-remote+test-host/workspace'] } }
+              : {}),
+            steps: [
+              {
+                type: 'CORTEX_STEP_TYPE_USER_INPUT',
+                userInput: { items: [{ text: 'hello v2.34.0' }] }
+              }
+            ]
+          }
+        })
+      );
       return;
     }
     if (req.url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
@@ -385,20 +439,24 @@ test('meter-collector.collect 与 fetchQuotaSnapshotFromHost 在 2.34.0 下通�
     }
     if (req.url.includes('/GetUserStatus')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        userStatus: {
-          email: 'quota234@example.com',
-          userTier: { id: 'g1-pro-tier', name: 'Google AI Pro', description: 'Google AI Pro' },
-          planStatus: { planInfo: { planName: 'Pro', teamsTier: 'TEAMS_TIER_PRO' } },
-          cascadeModelConfigData: {
-            clientModelConfigs: [{
-              label: 'Gemini 4 Carbon (High)',
-              modelOrAlias: { model: 'MODEL_PLACEHOLDER_M427' },
-              quotaInfo: { remainingFraction: 0.88, resetTime: '2026-11-22T00:00:00Z' }
-            }]
+      res.end(
+        JSON.stringify({
+          userStatus: {
+            email: 'quota234@example.com',
+            userTier: { id: 'g1-pro-tier', name: 'Google AI Pro', description: 'Google AI Pro' },
+            planStatus: { planInfo: { planName: 'Pro', teamsTier: 'TEAMS_TIER_PRO' } },
+            cascadeModelConfigData: {
+              clientModelConfigs: [
+                {
+                  label: 'Gemini 4 Carbon (High)',
+                  modelOrAlias: { model: 'MODEL_PLACEHOLDER_M427' },
+                  quotaInfo: { remainingFraction: 0.88, resetTime: '2026-11-22T00:00:00Z' }
+                }
+              ]
+            }
           }
-        }
-      }));
+        })
+      );
       return;
     }
     if (req.url.includes('/RetrieveUserQuotaSummary')) {
@@ -409,8 +467,8 @@ test('meter-collector.collect 与 fetchQuotaSnapshotFromHost 在 2.34.0 下通�
     res.writeHead(404);
     res.end();
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => server.close(r)));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => server.close(r)));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const mockAuthBootstrap = {
     getActiveLsBaseUrl: () => origin,
@@ -447,15 +505,29 @@ test('meter-collector.collect 与 fetchQuotaSnapshotFromHost 在 2.34.0 下通�
   assert.equal(quotaRes.error, null);
   assert.equal(quotaRes._raw?.planStatus?.email, 'quota234@example.com');
   assert.equal(quotaRes.planTierSummary?.planName, 'Pro');
-  assert.ok(Array.isArray(quotaRes.cascadeModelConfigs) && quotaRes.cascadeModelConfigs.length === 1);
+  assert.ok(
+    Array.isArray(quotaRes.cascadeModelConfigs) && quotaRes.cascadeModelConfigs.length === 1
+  );
 });
 
 test('渲染层在 2.34.0 空 __APP_CONFIG__.csrfToken 时自动回退 agy_session_csrf_token', () => {
-  const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.ok(rendererSrc.includes('function getRendererCsrfToken()'), 'src/renderer/main.js 应包含 getRendererCsrfToken');
-  assert.ok(rendererSrc.includes("agy_session_csrf_token"), '应兼容 Antigravity 2.34.0 的 localStorage 会话令牌回退');
+  const rendererSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+    'utf8'
+  );
+  assert.ok(
+    rendererSrc.includes('function getRendererCsrfToken()'),
+    'src/renderer/main.js 应包含 getRendererCsrfToken'
+  );
+  assert.ok(
+    rendererSrc.includes('agy_session_csrf_token'),
+    '应兼容 Antigravity 2.34.0 的 localStorage 会话令牌回退'
+  );
   const builtSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-  assert.ok(builtSrc.includes('function getRendererCsrfToken()'), '构建产物 meter-renderer.js 必须已同步更新');
+  assert.ok(
+    builtSrc.includes('function getRendererCsrfToken()'),
+    '构建产物 meter-renderer.js 必须已同步更新'
+  );
 });
 
 test('PR #67 回归：2.34.0 标准备份逐字节还原及 2.33.0 升级 2.34.0 重装', async (t) => {
@@ -489,7 +561,11 @@ function createWindow(url, storageManager, options) {
   assert.equal(m234.version, '2.34.0');
   const restoreRes = await restore({ path: targetAsar });
   assert.equal(restoreRes.restored, targetAsar);
-  assert.equal(sha256(fs.readFileSync(targetAsar)), orig234Sha, '标准备份还原应逐字节恢复原版 2.34.0 ASAR');
+  assert.equal(
+    sha256(fs.readFileSync(targetAsar)),
+    orig234Sha,
+    '标准备份还原应逐字节恢复原版 2.34.0 ASAR'
+  );
 
   fs.copyFileSync(clean233, targetAsar);
   const mLegacy = await install({ path: targetAsar, pureMeterOnly: true });
@@ -521,12 +597,16 @@ test('Issue #80: macOS ElectronAsarIntegrity 与签名预检及 install 完整�
   const resDir = path.join(contentsDir, 'Resources');
   fs.mkdirSync(resDir, { recursive: true });
   const plistPath = path.join(contentsDir, 'Info.plist');
-  fs.writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
+  fs.writeFileSync(
+    plistPath,
+    `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>Antigravity</string>
   <key>ElectronAsarIntegrity</key>
   <dict><key>Resources/app.asar</key><dict><key>algorithm</key><string>SHA256</string><key>hash</key><string>deadbeef</string></dict></dict>
-</dict></plist>`, 'utf8');
+</dict></plist>`,
+    'utf8'
+  );
 
   const clean234 = await createMockAsar(tmpDir, '2.34.0', SAMPLE_V234_UTILS);
   const macAsarPath = path.join(resDir, 'app.asar');
@@ -534,7 +614,8 @@ test('Issue #80: macOS ElectronAsarIntegrity 与签名预检及 install 完整�
 
   const infoBlocked = inspectMacAsarIntegrity(macAsarPath, {
     _platform: 'darwin',
-    _execFileSync: () => 'Signature=signed\nTeamIdentifier=EQHXZ8M8AV\nflags=0x10000(runtime)\nSealed Resources version=2'
+    _execFileSync: () =>
+      'Signature=signed\nTeamIdentifier=EQHXZ8M8AV\nflags=0x10000(runtime)\nSealed Resources version=2'
   });
   assert.equal(infoBlocked.isMacAppBundle, true);
   assert.equal(infoBlocked.hasAsarIntegrity, true);
@@ -560,7 +641,11 @@ test('Issue #80: macOS ElectronAsarIntegrity 与签名预检及 install 完整�
   assert.equal(forcedManifest.version, '2.34.0');
   assert.equal(forcedManifest.macAsarIntegrity?.hasAsarIntegrity, true);
 
-  fs.writeFileSync(plistPath, `<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Antigravity</string></dict></plist>`, 'utf8');
+  fs.writeFileSync(
+    plistPath,
+    `<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Antigravity</string></dict></plist>`,
+    'utf8'
+  );
   const signedOptions = {
     _platform: 'darwin',
     _execFileSync: () => 'Signature=signed\nTeamIdentifier=EQHXZ8M8AV\nSealed Resources version=2'
@@ -575,7 +660,9 @@ test('Issue #80: macOS ElectronAsarIntegrity 与签名预检及 install 完整�
 
   const infoSafe = inspectMacAsarIntegrity(macAsarPath, {
     _platform: 'darwin',
-    _execFileSync: () => { throw new Error('code object is not signed at all'); }
+    _execFileSync: () => {
+      throw new Error('code object is not signed at all');
+    }
   });
   assert.equal(infoSafe.hasAsarIntegrity, false);
   assert.equal(infoSafe.signatureStatus, 'unsigned');
@@ -592,7 +679,6 @@ test('Issue #80: macOS ElectronAsarIntegrity 与签名预检及 install 完整�
   assert.equal(infoUnknown.patchRisk, 'unknown_signature');
   assert.equal(infoUnknown.recommendedEntry, 'node cli.js watch');
 });
-
 
 test('Phase 2A & 2B: createWindow 作用域 await win.loadURL 兼容、4阶段诊断、check阻塞、helper平台限制与restore全清', async (t) => {
   const { diagnoseCleanStructure } = require('../lib/modular-installer');
@@ -615,10 +701,28 @@ async function createWindow(url, storageManager, options) {
   assert.ok(awaitCreateWindowUtils.slice(target.index).startsWith('  await win.loadURL(url);'));
   assert.equal(diagnoseCleanStructure(awaitCreateWindowUtils).ok, true);
 
-  assert.equal(diagnoseCleanStructure('function createWindow(url){ void win.loadURL(url); }').stage, 'missing_setup_node_wrapper');
-  assert.equal(diagnoseCleanStructure('function setupNodeWrapper(env) {}\nfunction createWindow(url) { return null; }').stage, 'missing_window_load_anchor');
-  assert.equal(diagnoseCleanStructure('function setupNodeWrapper(env) {}\nfunction createWindow(url) {\n  await win.loadURL(url);\n  await win.loadURL(url);\n}').stage, 'ambiguous_window_load_anchor');
-  assert.equal(diagnoseCleanStructure('function setupNodeWrapper(env) {}\nfunction createWindow(url) {\n    void win.loadURL(url);\n  return (;\n}').stage, 'syntax_error');
+  assert.equal(
+    diagnoseCleanStructure('function createWindow(url){ void win.loadURL(url); }').stage,
+    'missing_setup_node_wrapper'
+  );
+  assert.equal(
+    diagnoseCleanStructure(
+      'function setupNodeWrapper(env) {}\nfunction createWindow(url) { return null; }'
+    ).stage,
+    'missing_window_load_anchor'
+  );
+  assert.equal(
+    diagnoseCleanStructure(
+      'function setupNodeWrapper(env) {}\nfunction createWindow(url) {\n  await win.loadURL(url);\n  await win.loadURL(url);\n}'
+    ).stage,
+    'ambiguous_window_load_anchor'
+  );
+  assert.equal(
+    diagnoseCleanStructure(
+      'function setupNodeWrapper(env) {}\nfunction createWindow(url) {\n    void win.loadURL(url);\n  return (;\n}'
+    ).stage,
+    'syntax_error'
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-phase2ab-'));
   const prevStateDir = process.env.AG_METER_STATE_DIR;
@@ -633,7 +737,10 @@ async function createWindow(url, storageManager, options) {
   const macAppDir = path.join(tmpDir, 'Antigravity.app', 'Contents', 'Resources');
   const macBinDir = path.join(macAppDir, 'bin');
   fs.mkdirSync(macBinDir, { recursive: true });
-  fs.writeFileSync(path.join(tmpDir, 'Antigravity.app', 'Contents', 'Info.plist'), '<plist><dict><key>CFBundleExecutable</key><string>Antigravity</string></dict></plist>');
+  fs.writeFileSync(
+    path.join(tmpDir, 'Antigravity.app', 'Contents', 'Info.plist'),
+    '<plist><dict><key>CFBundleExecutable</key><string>Antigravity</string></dict></plist>'
+  );
   const macAsarPath = path.join(macAppDir, 'app.asar');
   const tmpUnsigned = await createMockAsar(tmpDir, '2.34.0', SAMPLE_V234_UTILS);
   fs.copyFileSync(tmpUnsigned, macAsarPath);
@@ -642,7 +749,9 @@ async function createWindow(url, storageManager, options) {
     stateDir: macStateDir,
     pureMeterOnly: true,
     _platform: 'darwin',
-    _execFileSync: () => { throw new Error('code object is not signed at all'); },
+    _execFileSync: () => {
+      throw new Error('code object is not signed at all');
+    },
     noHotInject: true
   });
   assert.equal(resMac.helperSha256, null, '非 Windows 平台不得写入或记录 cli-window-helper.exe');
@@ -654,23 +763,49 @@ async function createWindow(url, storageManager, options) {
     path: macAsarPath,
     inPlace: true,
     _platform: 'darwin',
-    _execFileSync: () => { throw new Error('code object is not signed at all'); }
+    _execFileSync: () => {
+      throw new Error('code object is not signed at all');
+    }
   });
   assert.equal(restRes.inPlaceCleaned, true);
-  assert.equal(fs.existsSync(path.join(macBinDir, 'cli-window-helper.exe')), false, 'restore 应清理残留 cli-window-helper.exe');
-  for (const mod of ['host-recovery.js', 'meter-cli-monitor.js', 'meter-cli-adapter.js', 'meter-cli-companion.js', 'meter-cli-ui.js']) {
+  assert.equal(
+    fs.existsSync(path.join(macBinDir, 'cli-window-helper.exe')),
+    false,
+    'restore 应清理残留 cli-window-helper.exe'
+  );
+  for (const mod of [
+    'host-recovery.js',
+    'meter-cli-monitor.js',
+    'meter-cli-adapter.js',
+    'meter-cli-companion.js',
+    'meter-cli-ui.js'
+  ]) {
     let exists = true;
-    try { builtinAsar.extractFile(macAsarPath, 'dist/' + mod); } catch { exists = false; }
+    try {
+      builtinAsar.extractFile(macAsarPath, 'dist/' + mod);
+    } catch {
+      exists = false;
+    }
     assert.equal(exists, false, `restore 原位卸载必须清理 dist/${mod}`);
   }
 
   const badAsar = await createMockAsar(tmpDir, '2.34.0', 'function setupNodeWrapper(env) {}');
   const badShaBefore = crypto.createHash('sha256').update(fs.readFileSync(badAsar)).digest('hex');
-  await assert.rejects(() => install({ path: badAsar, pureMeterOnly: true, noHotInject: true }), /missing_window_load_anchor/);
-  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(badAsar)).digest('hex'), badShaBefore, '写前报错不得改动原 ASAR');
+  await assert.rejects(
+    () => install({ path: badAsar, pureMeterOnly: true, noHotInject: true }),
+    /missing_window_load_anchor/
+  );
+  assert.equal(
+    crypto.createHash('sha256').update(fs.readFileSync(badAsar)).digest('hex'),
+    badShaBefore,
+    '写前报错不得改动原 ASAR'
+  );
 
   const prevExitCode = process.exitCode;
-  await cmdCheck(badAsar, { stateDir: macStateDir, _queryLiveWindow: async () => ({ running: false }) });
+  await cmdCheck(badAsar, {
+    stateDir: macStateDir,
+    _queryLiveWindow: async () => ({ running: false })
+  });
   assert.equal(process.exitCode, 1, '结构预检阻塞时 cmdCheck 不得返回 0');
   process.exitCode = prevExitCode;
 });
@@ -704,7 +839,11 @@ test('Issues #109 & #116: 非默认安装路径探测、自定义路径持久化
 
   const packSrc = path.join(tmpDir, 'pack-src');
   fs.mkdirSync(path.join(packSrc, 'node_modules'), { recursive: true });
-  fs.writeFileSync(path.join(packSrc, 'package.json'), '{"name":"antigravity","version":"2.35.2"}', 'utf8');
+  fs.writeFileSync(
+    path.join(packSrc, 'package.json'),
+    '{"name":"antigravity","version":"2.35.2"}',
+    'utf8'
+  );
   fs.writeFileSync(path.join(packSrc, 'node_modules', 'native.txt'), 'NATIVE_UNPACKED_OK', 'utf8');
   fs.mkdirSync(path.join(packSrc, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(packSrc, 'dist', 'utils.js'), '// host stub', 'utf8');
@@ -723,7 +862,9 @@ test('Issues #109 & #116: 非默认安装路径探测、自定义路径持久化
   assert.equal(normalizeAsarPathCandidate(customAsar), customAsar);
   assert.equal(normalizeAsarPathCandidate(path.join(tmpDir, 'missing-dir')), null);
 
-  const extractedViaOpt = builtinAsar.extractFile(bakAsar, 'node_modules/native.txt', { fallbackAsarPath: customAsar });
+  const extractedViaOpt = builtinAsar.extractFile(bakAsar, 'node_modules/native.txt', {
+    fallbackAsarPath: customAsar
+  });
   assert.equal(extractedViaOpt.toString('utf8'), 'NATIVE_UNPACKED_OK');
 
   const emptyHome = path.join(tmpDir, 'empty-home');
@@ -741,14 +882,23 @@ test('Issues #109 & #116: 非默认安装路径探测、自定义路径持久化
 
   const agDir = path.join(tmpDir, 'ag-state');
   fs.mkdirSync(agDir, { recursive: true });
-  const badSave = collector.savePluginSettings({ customInstallPath: path.join(tmpDir, 'not-exist') }, { targetDir: agDir });
+  const badSave = collector.savePluginSettings(
+    { customInstallPath: path.join(tmpDir, 'not-exist') },
+    { targetDir: agDir }
+  );
   assert.equal(badSave.ok, false);
 
-  const okSave = collector.savePluginSettings({ customInstallPath: customRoot }, { targetDir: agDir });
+  const okSave = collector.savePluginSettings(
+    { customInstallPath: customRoot },
+    { targetDir: agDir }
+  );
   assert.equal(okSave.ok, true, JSON.stringify(okSave));
   assert.equal(collector.getPluginSettings({ targetDir: agDir }).customInstallPath, customAsar);
   assert.equal(getSavedCustomAsarPath({ agDir }), customAsar);
-  assert.equal(findAsarPath(null, { homeDir: emptyHome, agDir, platform: 'linux', disableSystemProbe: true }), customAsar);
+  assert.equal(
+    findAsarPath(null, { homeDir: emptyHome, agDir, platform: 'linux', disableSystemProbe: true }),
+    customAsar
+  );
 
   const clearSave = collector.savePluginSettings({ customInstallPath: '' }, { targetDir: agDir });
   assert.equal(clearSave.ok, true);
@@ -773,7 +923,9 @@ test('SSH 远端回环 origin 在无本地 daemon 记录时，通过被动捕获
   const server = http.createServer((req, res) => {
     if (req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.36.0"};</script>');
+      res.end(
+        '<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.36.0"};</script>'
+      );
       return;
     }
     const got = req.headers['x-codeium-csrf-token'];
@@ -785,47 +937,61 @@ test('SSH 远端回环 origin 在无本地 daemon 记录时，通过被动捕获
     if (req.url.endsWith('/GetUserStatus')) {
       userStatusCalls++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        userStatus: {
-          email: 'ssh.user@example.com',
-          cascadeModelConfigData: {
-            clientModelConfigs: [
-              {
-                label: 'Gemini 4 Hydrogen (High)',
-                modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
-                quotaInfo: { remainingFraction: 0.72, resetTime: future5h }
-              }
-            ]
+      res.end(
+        JSON.stringify({
+          userStatus: {
+            email: 'ssh.user@example.com',
+            cascadeModelConfigData: {
+              clientModelConfigs: [
+                {
+                  label: 'Gemini 4 Hydrogen (High)',
+                  modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
+                  quotaInfo: { remainingFraction: 0.72, resetTime: future5h }
+                }
+              ]
+            }
           }
-        }
-      }));
+        })
+      );
       return;
     }
     if (req.url.endsWith('/RetrieveUserQuotaSummary')) {
       quotaSummaryCalls++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        response: {
-          groups: [
-            {
-              groupId: 'gemini',
-              displayName: 'Gemini Pro & Flash',
-              buckets: [
-                { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.72, resetTime: future5h },
-                { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.91, resetTime: future7d }
-              ]
-            }
-          ]
-        }
-      }));
+      res.end(
+        JSON.stringify({
+          response: {
+            groups: [
+              {
+                groupId: 'gemini',
+                displayName: 'Gemini Pro & Flash',
+                buckets: [
+                  {
+                    bucketId: 'gemini-5h',
+                    window: '5h',
+                    remainingFraction: 0.72,
+                    resetTime: future5h
+                  },
+                  {
+                    bucketId: 'gemini-weekly',
+                    window: 'weekly',
+                    remainingFraction: 0.91,
+                    resetTime: future7d
+                  }
+                ]
+              }
+            ]
+          }
+        })
+      );
       return;
     }
     res.writeHead(404);
     res.end('not found');
   });
 
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => server.close(r)));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => server.close(r)));
   const port = server.address().port;
   const sshOrigin = `http://127.0.0.1:${port}`;
   t.after(() => {
@@ -837,8 +1003,12 @@ test('SSH 远端回环 origin 在无本地 daemon 记录时，通过被动捕获
   let beforeSendOverwritten = false;
   const mockSession = {
     webRequest: {
-      onBeforeSendHeaders() { beforeSendOverwritten = true; },
-      onSendHeaders(_filter, listener) { onSendHeadersListener = listener; }
+      onBeforeSendHeaders() {
+        beforeSendOverwritten = true;
+      },
+      onSendHeaders(_filter, listener) {
+        onSendHeadersListener = listener;
+      }
     }
   };
   assert.equal(meterMain.attachSessionCsrfCapture(mockSession), true);
@@ -880,10 +1050,12 @@ test('SSH 远端回环 origin 在无本地 daemon 记录时，通过被动捕获
   assert.equal(quotaRes.snapshot?.syncState, 'fresh');
   assert.equal(userStatusCalls, 1);
   assert.equal(quotaSummaryCalls, 1);
-  const geminiPool = (quotaRes.snapshot?.pools || []).find(p => p.poolKey === 'shared_gemini_main');
+  const geminiPool = (quotaRes.snapshot?.pools || []).find(
+    (p) => p.poolKey === 'shared_gemini_main'
+  );
   assert.ok(geminiPool, '应解析出 Gemini 额度池');
-  const b5h = (geminiPool.buckets || []).find(b => b.windowKey === '5h');
-  const bWeekly = (geminiPool.buckets || []).find(b => b.windowKey === 'weekly');
+  const b5h = (geminiPool.buckets || []).find((b) => b.windowKey === '5h');
+  const bWeekly = (geminiPool.buckets || []).find((b) => b.windowKey === 'weekly');
   assert.ok(b5h && bWeekly, '应同时解析出 5h 与 7d 额度窗口');
   assert.equal(Math.round(b5h.remainingFraction * 100), 72);
   assert.equal(Math.round(bWeekly.remainingFraction * 100), 91);
@@ -912,14 +1084,17 @@ test('SSH 2.36.0 SOCKS5 远端 Session 窗口通过 context-meter:get-quota 经 
 
   const mockRemoteSession = {
     webRequest: {
-      onSendHeaders(_filter, listener) { onSendHeadersListener = listener; }
+      onSendHeaders(_filter, listener) {
+        onSendHeadersListener = listener;
+      }
     },
     fetch: async (url, init = {}) => {
       fetchedUrls.push(String(url));
       if (String(url) === `${remoteOrigin}/`) {
         return {
           status: 200,
-          text: async () => '<script>window.__APP_CONFIG__ = {"csrfToken":"","appVersion":"2.36.0"};</script>'
+          text: async () =>
+            '<script>window.__APP_CONFIG__ = {"csrfToken":"","appVersion":"2.36.0"};</script>'
         };
       }
       const hdrToken = init?.headers?.['x-codeium-csrf-token'];
@@ -929,39 +1104,51 @@ test('SSH 2.36.0 SOCKS5 远端 Session 窗口通过 context-meter:get-quota 经 
       if (String(url).endsWith('/GetUserStatus')) {
         return {
           status: 200,
-          text: async () => JSON.stringify({
-            userStatus: {
-              email: 'ubuntu.ssh@example.com',
-              cascadeModelConfigData: {
-                clientModelConfigs: [
-                  {
-                    label: 'Gemini 4 Hydrogen (High)',
-                    modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
-                    quotaInfo: { remainingFraction: 0.85, resetTime: future5h }
-                  }
-                ]
+          text: async () =>
+            JSON.stringify({
+              userStatus: {
+                email: 'ubuntu.ssh@example.com',
+                cascadeModelConfigData: {
+                  clientModelConfigs: [
+                    {
+                      label: 'Gemini 4 Hydrogen (High)',
+                      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
+                      quotaInfo: { remainingFraction: 0.85, resetTime: future5h }
+                    }
+                  ]
+                }
               }
-            }
-          })
+            })
         };
       }
       if (String(url).endsWith('/RetrieveUserQuotaSummary')) {
         return {
           status: 200,
-          text: async () => JSON.stringify({
-            response: {
-              groups: [
-                {
-                  groupId: 'gemini',
-                  displayName: 'Gemini Pro & Flash',
-                  buckets: [
-                    { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.85, resetTime: future5h },
-                    { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.95, resetTime: future7d }
-                  ]
-                }
-              ]
-            }
-          })
+          text: async () =>
+            JSON.stringify({
+              response: {
+                groups: [
+                  {
+                    groupId: 'gemini',
+                    displayName: 'Gemini Pro & Flash',
+                    buckets: [
+                      {
+                        bucketId: 'gemini-5h',
+                        window: '5h',
+                        remainingFraction: 0.85,
+                        resetTime: future5h
+                      },
+                      {
+                        bucketId: 'gemini-weekly',
+                        window: 'weekly',
+                        remainingFraction: 0.95,
+                        resetTime: future7d
+                      }
+                    ]
+                  }
+                ]
+              }
+            })
         };
       }
       return { status: 404, text: async () => 'not found' };
@@ -974,13 +1161,16 @@ test('SSH 2.36.0 SOCKS5 远端 Session 窗口通过 context-meter:get-quota 经 
   t.after(() => {
     meterMain.clearCapturedCsrfToken(remoteOrigin, mockRemoteSession);
     collector.resetQuotaHostCacheForTest();
-    if (prevSshStateDir === undefined) delete process.env.AG_METER_STATE_DIR; else process.env.AG_METER_STATE_DIR = prevSshStateDir;
+    if (prevSshStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevSshStateDir;
     fs.rmSync(sshTmpState, { recursive: true, force: true });
   });
 
   const handlers = new Map();
   meterMain.registerMeterIpcHandlers({
-    handle(channel, fn) { handlers.set(channel, fn); }
+    handle(channel, fn) {
+      handlers.set(channel, fn);
+    }
   });
   const getQuotaHandler = handlers.get('context-meter:get-quota');
   assert.equal(typeof getQuotaHandler, 'function');
@@ -1006,8 +1196,14 @@ test('SSH 2.36.0 SOCKS5 远端 Session 窗口通过 context-meter:get-quota 经 
   collector.resetQuotaHostCacheForTest();
   const res = await getQuotaHandler(event, { force: true, manual: true });
   assert.equal(res.ok, true, `SSH sessionFetch 额度拉取应成功，实际返回: ${JSON.stringify(res)}`);
-  assert.ok(fetchedUrls.some(u => u.endsWith('/GetUserStatus')), '应通过 session.fetch 调用 GetUserStatus');
-  assert.ok(fetchedUrls.some(u => u.endsWith('/RetrieveUserQuotaSummary')), '应通过 session.fetch 调用 RetrieveUserQuotaSummary');
+  assert.ok(
+    fetchedUrls.some((u) => u.endsWith('/GetUserStatus')),
+    '应通过 session.fetch 调用 GetUserStatus'
+  );
+  assert.ok(
+    fetchedUrls.some((u) => u.endsWith('/RetrieveUserQuotaSummary')),
+    '应通过 session.fetch 调用 RetrieveUserQuotaSummary'
+  );
 });
 
 test('远程 SSH 窗口：空 HTML csrfToken 且与本机 authBootstrap 端口不同时，通过渲染层令牌解析与 401 轮换自愈完成额度与扫描', async (t) => {
@@ -1018,7 +1214,9 @@ test('远程 SSH 窗口：空 HTML csrfToken 且与本机 authBootstrap 端口�
   const remoteServer = http.createServer((req, res) => {
     if (req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.35.2"};</script>');
+      res.end(
+        '<script>window.__APP_CONFIG__ = {"productName":"antigravity","csrfToken":"","appVersion":"2.35.2"};</script>'
+      );
       return;
     }
     if (req.headers['x-codeium-csrf-token'] !== remoteToken) {
@@ -1029,20 +1227,24 @@ test('远程 SSH 窗口：空 HTML csrfToken 且与本机 authBootstrap 端口�
     if (req.url.includes('/GetUserStatus')) {
       remoteQuotaHits++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        userStatus: {
-          email: 'remote-user@example.com',
-          userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
-          planStatus: { planInfo: { planName: 'Pro', teamsTier: 'TEAMS_TIER_PRO' } },
-          cascadeModelConfigData: {
-            clientModelConfigs: [{
-              label: 'Gemini 4 Neon (High)',
-              modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
-              quotaInfo: { remainingFraction: 0.76, resetTime: '2026-12-01T00:00:00Z' }
-            }]
+      res.end(
+        JSON.stringify({
+          userStatus: {
+            email: 'remote-user@example.com',
+            userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
+            planStatus: { planInfo: { planName: 'Pro', teamsTier: 'TEAMS_TIER_PRO' } },
+            cascadeModelConfigData: {
+              clientModelConfigs: [
+                {
+                  label: 'Gemini 4 Neon (High)',
+                  modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
+                  quotaInfo: { remainingFraction: 0.76, resetTime: '2026-12-01T00:00:00Z' }
+                }
+              ]
+            }
           }
-        }
-      }));
+        })
+      );
       return;
     }
     if (req.url.includes('/RetrieveUserQuotaSummary')) {
@@ -1052,13 +1254,20 @@ test('远程 SSH 窗口：空 HTML csrfToken 且与本机 authBootstrap 端口�
     }
     if (req.url.endsWith('/GetCascadeTrajectory')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        numTotalSteps: 1,
-        trajectory: {
-          metadata: { workspaceUris: ['vscode-remote://ssh-remote+dev-box/data/repo'] },
-          steps: [{ type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { items: [{ text: 'hello remote' }] } }]
-        }
-      }));
+      res.end(
+        JSON.stringify({
+          numTotalSteps: 1,
+          trajectory: {
+            metadata: { workspaceUris: ['vscode-remote://ssh-remote+dev-box/data/repo'] },
+            steps: [
+              {
+                type: 'CORTEX_STEP_TYPE_USER_INPUT',
+                userInput: { items: [{ text: 'hello remote' }] }
+              }
+            ]
+          }
+        })
+      );
       return;
     }
     if (req.url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
@@ -1069,8 +1278,8 @@ test('远程 SSH 窗口：空 HTML csrfToken 且与本机 authBootstrap 端口�
     res.writeHead(404);
     res.end();
   });
-  await new Promise(r => remoteServer.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => remoteServer.close(r)));
+  await new Promise((r) => remoteServer.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => remoteServer.close(r)));
   const remotePort = remoteServer.address().port;
   const remoteOrigin = `http://127.0.0.1:${remotePort}`;
 
@@ -1129,8 +1338,8 @@ test('远程 SSH 窗口：远端 LS 无法返回额度或需同源 Cookie 时，
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({}));
   });
-  await new Promise(r => remoteServer.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => remoteServer.close(r)));
+  await new Promise((r) => remoteServer.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => remoteServer.close(r)));
   const remoteOrigin = `http://127.0.0.1:${remoteServer.address().port}`;
 
   const localServer = http.createServer((req, res) => {
@@ -1147,27 +1356,31 @@ test('远程 SSH 窗口：远端 LS 无法返回额度或需同源 Cookie 时，
     }
     if (req.url.includes('/GetUserStatus')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        userStatus: {
-          email: 'local-host-fallback@example.com',
-          userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
-          planStatus: { planInfo: { planName: 'Pro', teamsTier: 'TEAMS_TIER_PRO' } },
-          cascadeModelConfigData: {
-            clientModelConfigs: [{
-              label: 'Gemini 4 Neon (High)',
-              modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
-              quotaInfo: { remainingFraction: 0.91, resetTime: '2026-12-01T00:00:00Z' }
-            }]
+      res.end(
+        JSON.stringify({
+          userStatus: {
+            email: 'local-host-fallback@example.com',
+            userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
+            planStatus: { planInfo: { planName: 'Pro', teamsTier: 'TEAMS_TIER_PRO' } },
+            cascadeModelConfigData: {
+              clientModelConfigs: [
+                {
+                  label: 'Gemini 4 Neon (High)',
+                  modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
+                  quotaInfo: { remainingFraction: 0.91, resetTime: '2026-12-01T00:00:00Z' }
+                }
+              ]
+            }
           }
-        }
-      }));
+        })
+      );
       return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ response: { groups: [] } }));
   });
-  await new Promise(r => localServer.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => localServer.close(r)));
+  await new Promise((r) => localServer.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => localServer.close(r)));
   const localPort = localServer.address().port;
 
   fs.writeFileSync(
@@ -1175,7 +1388,10 @@ test('远程 SSH 窗口：远端 LS 无法返回额度或需同源 Cookie 时，
     JSON.stringify({ pid: 556677, httpPort: localPort, csrfToken: 'local-ls-daemon-csrf' })
   );
 
-  const discovered = localApi.discoverLiveDaemonHubs({ daemonDir, isPidAlive: pid => pid === 556677 });
+  const discovered = localApi.discoverLiveDaemonHubs({
+    daemonDir,
+    isPidAlive: (pid) => pid === 556677
+  });
   assert.equal(discovered.length, 1);
   assert.equal(discovered[0].origin, `http://127.0.0.1:${localPort}`);
   assert.equal(discovered[0].kind, 'ls');
@@ -1188,14 +1404,20 @@ test('远程 SSH 窗口：远端 LS 无法返回额度或需同源 Cookie 时，
     csrfToken: 'remote-only-secret-token',
     authBootstrap: null,
     daemonDir,
-    isPidAlive: pid => pid === 556677,
+    isPidAlive: (pid) => pid === 556677,
     allowHostOriginFallback: true
   });
   assert.equal(fallbackRes.ok, true);
   assert.equal(fallbackRes.email, 'local-host-fallback@example.com');
   assert.ok(fallbackRes.cascadeModelConfigs.length === 1);
-  assert.ok(observedLocalTokens.every(tok => tok === 'local-ls-daemon-csrf'), '本机端口绝不得收到远程窗口令牌');
-  assert.ok(observedRemoteTokens.every(tok => tok !== 'local-ls-daemon-csrf'), '远程端口绝不得收到本机宿主令牌');
+  assert.ok(
+    observedLocalTokens.every((tok) => tok === 'local-ls-daemon-csrf'),
+    '本机端口绝不得收到远程窗口令牌'
+  );
+  assert.ok(
+    observedRemoteTokens.every((tok) => tok !== 'local-ls-daemon-csrf'),
+    '远程端口绝不得收到本机宿主令牌'
+  );
 
   remoteMode = 'unauthorized';
   collector.resetQuotaHostCacheForTest();
@@ -1214,11 +1436,13 @@ test('远程 SSH 窗口：远端 LS 无法返回额度或需同源 Cookie 时，
           userStatus: {
             email: 'cookie-session@example.com',
             cascadeModelConfigData: {
-              clientModelConfigs: [{
-                label: 'Gemini 4 Neon (High)',
-                modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
-                quotaInfo: { remainingFraction: 0.64, resetTime: '2026-12-01T00:00:00Z' }
-              }]
+              clientModelConfigs: [
+                {
+                  label: 'Gemini 4 Neon (High)',
+                  modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
+                  quotaInfo: { remainingFraction: 0.64, resetTime: '2026-12-01T00:00:00Z' }
+                }
+              ]
             }
           }
         },
@@ -1239,7 +1463,13 @@ test('meter-main IPC 与 live-host 兼容 localhost 远程回环窗口并安全�
   let capturedOpts = null;
   t.mock.method(collector, 'fetchQuotaSnapshotFromHost', async (opts) => {
     capturedOpts = opts;
-    return { ok: true, error: null, email: 'ssh@example.com', fetchedAtMs: Date.now(), snapshot: { pools: [] } };
+    return {
+      ok: true,
+      error: null,
+      email: 'ssh@example.com',
+      fetchedAtMs: Date.now(),
+      snapshot: { pools: [] }
+    };
   });
   t.mock.method(require('../lib/meter-accounts'), 'getSharedAccountsManager', () => ({
     syncActiveHostQuotaSnapshot: () => {},
@@ -1262,7 +1492,11 @@ test('meter-main IPC 与 live-host 兼容 localhost 远程回环窗口并安全�
     }
   };
 
-  const res = await getQuota(event, { force: true, origin: 'http://127.0.0.1:9999', userStatus: { fake: true } });
+  const res = await getQuota(event, {
+    force: true,
+    origin: 'http://127.0.0.1:9999',
+    userStatus: { fake: true }
+  });
   assert.equal(res.ok, true);
   assert.equal(capturedOpts.origin, remoteOrigin);
   assert.equal('userStatus' in capturedOpts, false);
@@ -1270,7 +1504,11 @@ test('meter-main IPC 与 live-host 兼容 localhost 远程回环窗口并安全�
   assert.equal(typeof capturedOpts.resolveCsrfToken, 'function');
   assert.equal(typeof capturedOpts.rendererRpcFetcher, 'function');
   assert.equal(await capturedOpts.resolveCsrfToken(remoteOrigin), 'sender-live-csrf-token');
-  assert.equal(await capturedOpts.resolveCsrfToken('http://127.0.0.1:41234'), null, 'resolveCsrfToken 严禁跨 origin 返回令牌');
+  assert.equal(
+    await capturedOpts.resolveCsrfToken('http://127.0.0.1:41234'),
+    null,
+    'resolveCsrfToken 严禁跨 origin 返回令牌'
+  );
 });
 
 test('macOS --force-mac-asar 安装与还原后按需自动 ad-hoc 重签并复验 .app Bundle', async (t) => {
@@ -1305,7 +1543,12 @@ test('macOS --force-mac-asar 安装与还原后按需自动 ad-hoc 重签并复�
   const alreadyValidCalls = [];
   const resAlreadyValid = resignMacAppBundleIfNeeded(
     macAsarPath,
-    { isMacAppBundle: true, appBundlePath: bundleDir, signatureStatus: 'signed', teamIdentifier: 'EQHXZ8M8AV' },
+    {
+      isMacAppBundle: true,
+      appBundlePath: bundleDir,
+      signatureStatus: 'signed',
+      teamIdentifier: 'EQHXZ8M8AV'
+    },
     {
       _platform: 'darwin',
       _execFileSync: (_bin, args) => {
@@ -1357,7 +1600,12 @@ test('macOS --force-mac-asar 安装与还原后按需自动 ad-hoc 重签并复�
   assert.equal(forcedManifest.macResign?.verified, true);
   assert.equal(forcedManifest.macResign?.signatureStatus, 'adhoc');
   assert.ok(
-    installCalls.some(a => a[0] === '--force' && a.includes('--preserve-metadata=entitlements') && a.includes(bundleDir)),
+    installCalls.some(
+      (a) =>
+        a[0] === '--force' &&
+        a.includes('--preserve-metadata=entitlements') &&
+        a.includes(bundleDir)
+    ),
     '必须在改写 app.asar 后调用 codesign --force --sign - --preserve-metadata=entitlements'
   );
 
@@ -1378,13 +1626,23 @@ test('macOS --force-mac-asar 安装与还原后按需自动 ad-hoc 重签并复�
   assert.equal(restored.macResign?.ok, true);
   assert.equal(restored.macResign?.verified, true);
   assert.ok(
-    restoreCalls.some(a => a[0] === '--force' && a.includes('--preserve-metadata=entitlements') && a.includes(bundleDir)),
+    restoreCalls.some(
+      (a) =>
+        a[0] === '--force' &&
+        a.includes('--preserve-metadata=entitlements') &&
+        a.includes(bundleDir)
+    ),
     'restore 还原 app.asar 后同样应自动完成重签并复验'
   );
 
   const resFailed = resignMacAppBundleIfNeeded(
     macAsarPath,
-    { isMacAppBundle: true, appBundlePath: bundleDir, signatureStatus: 'signed', teamIdentifier: 'EQHXZ8M8AV' },
+    {
+      isMacAppBundle: true,
+      appBundlePath: bundleDir,
+      signatureStatus: 'signed',
+      teamIdentifier: 'EQHXZ8M8AV'
+    },
     {
       _platform: 'darwin',
       _execFileSync: (_bin, args) => {
@@ -1403,8 +1661,22 @@ test('Linux resolveAsarTarget 自动发现 ~/.local/opt/antigravity* 并按版�
   const { resolveAsarTarget } = require('../lib/asar-engine');
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-linux-asar-opt-'));
   try {
-    const oldAsar = path.join(tmpHome, '.local', 'opt', 'antigravity-app-2.36.0', 'resources', 'app.asar');
-    const newAsar = path.join(tmpHome, '.local', 'opt', 'antigravity-app-2.37.0', 'resources', 'app.asar');
+    const oldAsar = path.join(
+      tmpHome,
+      '.local',
+      'opt',
+      'antigravity-app-2.36.0',
+      'resources',
+      'app.asar'
+    );
+    const newAsar = path.join(
+      tmpHome,
+      '.local',
+      'opt',
+      'antigravity-app-2.37.0',
+      'resources',
+      'app.asar'
+    );
     fs.mkdirSync(path.dirname(oldAsar), { recursive: true });
     fs.mkdirSync(path.dirname(newAsar), { recursive: true });
     fs.writeFileSync(oldAsar, 'old');
@@ -1425,7 +1697,11 @@ test('Linux resolveAsarTarget 自动发现 ~/.local/opt/antigravity* 并按版�
 
 test('PR #174: resolveStaleHubUrlBeforeLoad 放行已存活端口与远程 SSH 窗口，仅对失效本地冷启动端口重定向，且重复安装不叠加 guard', async () => {
   const { resolveStaleHubUrlBeforeLoad } = require('../lib/meter-main');
-  const { generateMeterUtilsCode, cleanUtilsSource, verifyCleanStructure } = require('../lib/modular-installer');
+  const {
+    generateMeterUtilsCode,
+    cleanUtilsSource,
+    verifyCleanStructure
+  } = require('../lib/modular-installer');
   const localAuth = { getActiveLsPort: () => 59737 };
 
   const liveSshUrl = 'https://127.0.0.1:40825/#t=fbb08';
@@ -1463,12 +1739,16 @@ test('PR #174: resolveStaleHubUrlBeforeLoad 放行已存活端口与远程 SSH �
 
   const staleLocalUrl = 'https://127.0.0.1:49999/c/abc';
   assert.equal(
-    await resolveStaleHubUrlBeforeLoad(staleLocalUrl, { isDestroyed: () => false }, {
-      authBootstrap: localAuth,
-      windowBackends: { isLocalAppWindow: () => true },
-      getWebContents: () => null,
-      probePort: async () => false
-    }),
+    await resolveStaleHubUrlBeforeLoad(
+      staleLocalUrl,
+      { isDestroyed: () => false },
+      {
+        authBootstrap: localAuth,
+        windowBackends: { isLocalAppWindow: () => true },
+        getWebContents: () => null,
+        probePort: async () => false
+      }
+    ),
     'https://127.0.0.1:59737/c/abc'
   );
 
@@ -1484,8 +1764,14 @@ function createWindow(url) {
     void win.loadURL(url);
     return win;
 }`;
-  const legacyUtils = rawUtils.replace('    await win.loadURL(url);', '    try { url = await require("./meter-main").resolveStaleHubUrlBeforeLoad(url); } catch {}\n    await win.loadURL(url);');
-  const modernUtils = rawUtils.replace('    await win.loadURL(url);', '    try { url = await require("./meter-main").resolveStaleHubUrlBeforeLoad(url, win); } catch {}\n    await win.loadURL(url);');
+  const legacyUtils = rawUtils.replace(
+    '    await win.loadURL(url);',
+    '    try { url = await require("./meter-main").resolveStaleHubUrlBeforeLoad(url); } catch {}\n    await win.loadURL(url);'
+  );
+  const modernUtils = rawUtils.replace(
+    '    await win.loadURL(url);',
+    '    try { url = await require("./meter-main").resolveStaleHubUrlBeforeLoad(url, win); } catch {}\n    await win.loadURL(url);'
+  );
   assert.equal(verifyCleanStructure(cleanUtilsSource(legacyUtils)), true);
   assert.equal(verifyCleanStructure(cleanUtilsSource(modernUtils)), true);
   assert.equal(cleanUtilsSource(modernUtils).includes('resolveStaleHubUrlBeforeLoad'), false);
@@ -1493,7 +1779,10 @@ function createWindow(url) {
   const applyGuardInstallPass = (src) => {
     let cleaned = cleanUtilsSource(src);
     const hubGuardSig = 'async function invokeWindowLoadUrl(win, url) {';
-    if (cleaned.split(hubGuardSig).length === 2 && !cleaned.includes('resolveStaleHubUrlBeforeLoad')) {
+    if (
+      cleaned.split(hubGuardSig).length === 2 &&
+      !cleaned.includes('resolveStaleHubUrlBeforeLoad')
+    ) {
       cleaned = cleaned.replace(hubGuardSig, () => hubGuardSig + guardCode);
     }
     return cleaned;
@@ -1512,60 +1801,86 @@ test('双客户端并发运行隔离：同进程 authBootstrap 优先于全局 C
   const localApi = require('../lib/local-api');
   const { registerMeterIpcHandlers } = require('../lib/meter-main');
 
-  const startMockLs = (email, frac5h) => new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
-      if (req.url === '/') {
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end('<script>window.__APP_CONFIG__ = {"csrfToken":""};</script>');
-        return;
-      }
-      if (req.url.includes('GetUserStatus')) {
+  const startMockLs = (email, frac5h) =>
+    new Promise((resolve) => {
+      const srv = http.createServer((req, res) => {
+        if (req.url === '/') {
+          res.writeHead(200, { 'Content-Type': 'text/html' });
+          res.end('<script>window.__APP_CONFIG__ = {"csrfToken":""};</script>');
+          return;
+        }
+        if (req.url.includes('GetUserStatus')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              userStatus: {
+                email,
+                userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
+                cascadeModelConfigData: {
+                  clientModelConfigs: [
+                    {
+                      label: 'Gemini 4 Neon',
+                      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+                      quotaInfo: { remainingFraction: frac5h, resetTime: '2026-12-03T23:00:00Z' }
+                    }
+                  ]
+                }
+              }
+            })
+          );
+          return;
+        }
+        if (req.url.includes('RetrieveUserQuotaSummary')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              response: {
+                groups: [
+                  {
+                    groupId: 'shared_gemini_main',
+                    quotas: [
+                      {
+                        windowDurationSeconds: 18000,
+                        remainingFraction: frac5h,
+                        resetTime: '2026-12-03T23:00:00Z'
+                      }
+                    ]
+                  }
+                ]
+              }
+            })
+          );
+          return;
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          userStatus: {
-            email,
-            userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
-            cascadeModelConfigData: {
-              clientModelConfigs: [{
-                label: 'Gemini 4 Neon',
-                modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
-                quotaInfo: { remainingFraction: frac5h, resetTime: '2026-12-03T23:00:00Z' }
-              }]
-            }
-          }
-        }));
-        return;
-      }
-      if (req.url.includes('RetrieveUserQuotaSummary')) {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          response: {
-            groups: [{
-              groupId: 'shared_gemini_main',
-              quotas: [{ windowDurationSeconds: 18000, remainingFraction: frac5h, resetTime: '2026-12-03T23:00:00Z' }]
-            }]
-          }
-        }));
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end('{}');
+        res.end('{}');
+      });
+      srv.listen(0, '127.0.0.1', () => {
+        const addr = srv.address();
+        resolve({ srv, origin: `http://127.0.0.1:${addr.port}` });
+      });
     });
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      resolve({ srv, origin: `http://127.0.0.1:${addr.port}` });
-    });
-  });
 
   const lsA = await startMockLs('alice-client-a@example.com', 0.82);
   const lsB = await startMockLs('bob-client-b@example.com', 0.34);
-  t.after(() => { try { lsA.srv.close(); } catch {} try { lsB.srv.close(); } catch {} });
+  t.after(() => {
+    try {
+      lsA.srv.close();
+    } catch {}
+    try {
+      lsB.srv.close();
+    } catch {}
+  });
 
   const apiOwn = await localApi.connect({
     authBootstrap: { getActiveLsBaseUrl: () => lsA.origin, getActiveLsCsrfToken: () => 'tok-a' },
     allowDaemonFallback: false
   });
-  assert.equal(apiOwn.origin, lsA.origin, 'Electron 主进程无 origin 调用必须优先连接自身 authBootstrap');
+  assert.equal(
+    apiOwn.origin,
+    lsA.origin,
+    'Electron 主进程无 origin 调用必须优先连接自身 authBootstrap'
+  );
 
   collector.resetQuotaHostCacheForTest();
   const [resA, resB] = await Promise.all([
@@ -1611,12 +1926,57 @@ test('双客户端并发运行隔离：同进程 authBootstrap 优先于全局 C
   assert.equal(mismatchRes.connectedOrigin, lsA.origin);
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
-  assert.ok(mainSrc.includes("ipcMain.handle('context-meter:token-history'"));
-  assert.ok(mainSrc.includes('origin: url.origin,') && mainSrc.includes('allowDaemonFallback: isRemoteSenderSession(event?.sender)'),
-    'context-meter:token-history IPC 必须透传当前请求窗口 origin 并禁用本机跨进程 daemon 回退');
+  const tokenHistoryMatch = /ipcMain\.handle\(\s*'context-meter:token-history'/.exec(mainSrc);
+  assert.ok(
+    tokenHistoryMatch,
+    "expected ipcMain.handle('context-meter:token-history') in lib/meter-main.js"
+  );
+  let thDepth = 0;
+  let thStart = mainSrc.indexOf('(', tokenHistoryMatch.index);
+  let thEnd = -1;
+  let thStr = null;
+  let thEsc = false;
+  for (let i = thStart; i < mainSrc.length; i += 1) {
+    const ch = mainSrc[i];
+    if (thStr) {
+      if (thEsc) {
+        thEsc = false;
+      } else if (ch === '\\') {
+        thEsc = true;
+      } else if (ch === thStr) {
+        thStr = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      thStr = ch;
+    } else if (ch === '(') {
+      thDepth += 1;
+    } else if (ch === ')') {
+      thDepth -= 1;
+      if (thDepth === 0) {
+        thEnd = i + 1;
+        break;
+      }
+    }
+  }
+  assert.ok(thEnd > tokenHistoryMatch.index, 'unterminated context-meter:token-history handler');
+  const tokenHistoryBlock = mainSrc.slice(tokenHistoryMatch.index, thEnd);
+  assert.ok(
+    /\borigin:\s*url\.origin\b/.test(tokenHistoryBlock) &&
+      /\ballowDaemonFallback:\s*isRemoteSenderSession\(event\?\.sender\)/.test(tokenHistoryBlock),
+    'context-meter:token-history IPC 必须透传当前请求窗口 origin 并禁用本机跨进程 daemon 回退'
+  );
   const tmpAgA = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-dual-a-'));
   const tmpAgB = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-dual-b-'));
-  t.after(() => { try { fs.rmSync(tmpAgA, { recursive: true, force: true }); } catch {} try { fs.rmSync(tmpAgB, { recursive: true, force: true }); } catch {} });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpAgA, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.rmSync(tmpAgB, { recursive: true, force: true });
+    } catch {}
+  });
   const histA = await collector.collectTokenHistoryAsync({
     force: true,
     agDir: tmpAgA,
@@ -1643,5 +2003,9 @@ test('双客户端并发运行隔离：同进程 authBootstrap 优先于全局 C
   assert.equal(histA.accountScopeVerified, true);
   assert.equal(histB.currentAccountEmail, 'bob-client-b@example.com');
   assert.equal(histB.accountScopeVerified, true);
-  assert.notEqual(histA.accountScopeKey, histB.accountScopeKey, '双客户端不同账号的 token-history 作用域必须严格隔离');
+  assert.notEqual(
+    histA.accountScopeKey,
+    histB.accountScopeKey,
+    '双客户端不同账号的 token-history 作用域必须严格隔离'
+  );
 });

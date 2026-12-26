@@ -1284,7 +1284,6 @@ body.agp-b-dragging * {
   #fsp-card-timing-speed *,
   #fsp-card-context-events * {
     animation: none !important;
-    transition-property: opacity, background-color, color !important;
-    transition-duration: 120ms !important;
+    transition: none !important;
   }
 }

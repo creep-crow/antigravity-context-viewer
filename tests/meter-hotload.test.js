@@ -14,7 +14,11 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
 const { createLiveRequestHandler } = require('../lib/live-host');
-const { tryHotInjectDetailed, probeLiveHostRuntimeInfo, shutdownLiveHostGracefully } = require('../lib/install');
+const {
+  tryHotInjectDetailed,
+  probeLiveHostRuntimeInfo,
+  shutdownLiveHostGracefully
+} = require('../lib/install');
 const { tryInAppHotReloadAfterUpdate } = require('../lib/meter-main');
 const {
   applyUpdateAsync,
@@ -23,12 +27,12 @@ const {
 } = require('../lib/meter-collector');
 const { loadModulesConfig, saveModulesConfig, PROJECT_VERSION } = require('../lib/modules-config');
 
-const {
-  resolveEffectivePlanStatus,
-  buildModelQuotaSnapshot
-} = require('../lib/meter-core');
+const { resolveEffectivePlanStatus, buildModelQuotaSnapshot } = require('../lib/meter-core');
 const CORE_CODE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-const RENDERER_CODE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+const RENDERER_CODE = fs.readFileSync(
+  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+  'utf8'
+);
 
 function createIsolatedEnvDir(prefix = 'ag-hotload-test-') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -53,7 +57,14 @@ async function withStateDir(stateDir, fn) {
   }
 }
 
-function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liveInfo = null, hotCtx = null, bootBackend = null, localStorageInit = null } = {}) {
+function createHotloadDomSandbox({
+  fetchImpl = null,
+  contextMeterAPI = null,
+  liveInfo = null,
+  hotCtx = null,
+  bootBackend = null,
+  localStorageInit = null
+} = {}) {
   const docElements = new Map();
   const shadowElements = new Map();
   const listeners = new Map();
@@ -77,34 +88,60 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
       textContent: '',
       innerHTML: '',
       style: {
-        display: '', opacity: '', cssText: '',
-        setProperty() { }, removeProperty() { }, getPropertyValue() { return ''; }
+        display: '',
+        opacity: '',
+        cssText: '',
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue() {
+          return '';
+        }
       },
       children,
       parentNode: null,
-      get childNodes() { return this.children; },
-      get id() { return attrs.get('id') || ''; },
+      get childNodes() {
+        return this.children;
+      },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         attrs.set('id', String(v));
         if (v) shadowElements.set(String(v), el);
       },
       classList: {
-        add(...xs) { xs.forEach(x => clsSet.add(x)); el._syncCls(); },
-        remove(...xs) { xs.forEach(x => clsSet.delete(x)); el._syncCls(); },
-        contains(x) { return clsSet.has(x); },
+        add(...xs) {
+          xs.forEach((x) => clsSet.add(x));
+          el._syncCls();
+        },
+        remove(...xs) {
+          xs.forEach((x) => clsSet.delete(x));
+          el._syncCls();
+        },
+        contains(x) {
+          return clsSet.has(x);
+        },
         toggle(x, f) {
-          if (f === undefined) { if (clsSet.has(x)) clsSet.delete(x); else clsSet.add(x); }
-          else if (f) clsSet.add(x); else clsSet.delete(x);
+          if (f === undefined) {
+            if (clsSet.has(x)) clsSet.delete(x);
+            else clsSet.add(x);
+          } else if (f) clsSet.add(x);
+          else clsSet.delete(x);
           el._syncCls();
         }
       },
       _syncCls() {
         attrs.set('class', Array.from(clsSet).join(' '));
       },
-      get className() { return attrs.get('class') || ''; },
+      get className() {
+        return attrs.get('class') || '';
+      },
       set className(v) {
         clsSet.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach(x => clsSet.add(x));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((x) => clsSet.add(x));
         attrs.set('class', String(v || ''));
       },
       setAttribute(k, v) {
@@ -112,12 +149,16 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
         if (k === 'id') shadowElements.set(String(v), el);
         if (k === 'hidden') this.hidden = true;
       },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
       removeAttribute(k) {
         attrs.delete(k);
         if (k === 'hidden') this.hidden = false;
       },
-      hasAttribute(k) { return attrs.has(k); },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
       appendChild(child) {
         if (!child) return child;
         child.parentNode = this;
@@ -143,9 +184,15 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
           if (c && typeof c === 'object') this.appendChild(c);
         }
       },
-      closest() { return null; },
-      matches() { return false; },
-      dispatchEvent() { return true; },
+      closest() {
+        return null;
+      },
+      matches() {
+        return false;
+      },
+      dispatchEvent() {
+        return true;
+      },
       remove() {
         if (this.parentNode && Array.isArray(this.parentNode.children)) {
           const idx = this.parentNode.children.indexOf(this);
@@ -155,7 +202,7 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
       },
       contains(node) {
         if (node === this) return true;
-        return children.some(c => c.contains?.(node));
+        return children.some((c) => c.contains?.(node));
       },
       addEventListener(type, fn) {
         if (!listeners.has(el)) listeners.set(el, new Map());
@@ -168,9 +215,12 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
       },
       click() {
         const fns = listeners.get(el)?.get('click');
-        if (fns) for (const fn of fns) fn({ target: el, preventDefault() { }, stopPropagation() { } });
+        if (fns)
+          for (const fn of fns) fn({ target: el, preventDefault() {}, stopPropagation() {} });
       },
-      querySelector() { return null; },
+      querySelector() {
+        return null;
+      },
       querySelectorAll(sel) {
         if (sel === '#ag-context-meter') {
           const h = docElements.get('ag-context-meter');
@@ -178,8 +228,10 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
         }
         return [];
       },
-      getBoundingClientRect() { return { left: 100, top: 10, right: 200, bottom: 40, width: 100, height: 30 }; },
-      focus() { }
+      getBoundingClientRect() {
+        return { left: 100, top: 10, right: 200, bottom: 40, width: 100, height: 30 };
+      },
+      focus() {}
     };
     return el;
   };
@@ -187,24 +239,77 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
   const docBody = makeEl('body');
   const ensureKnownShadowNodes = () => {
     const ids = [
-      'badge-quota', 'quota-ring-svg', 'quota-ring-fill', 'quota-badge-val', 'quota-badge-tag',
-      'panel-quota', 'quota-plan-tier-pill', 'quota-refresh-feedback', 'btn-quota-refresh', 'quota-refresh-text',
-      'quota-banner', 'quota-banner-text', 'btn-quota-banner-retry', 'btn-quota-banner-restart',
-      'quota-time-updated', 'quota-time-next', 'quota-time-reset',
-      'quota-cur-model', 'quota-cur-pool', 'quota-cur-est', 'quota-cur-status', 'quota-cur-alert',
-      'quota-cur-buckets', 'quota-pools-list', 'quota-view-body',
-      'badge', 'badge-speed', 'badge-tokens', 'badge-cli', 'badge-overflow', 'amount', 'badge-pct-val',
-      'panel', 'panel-tokens', 'overflow-menu', 'v',
-      'tab-ctx-session', 'tab-ctx-models', 'tab-ctx-speed', 'tab-ctx-settings',
-      'pane-ctx-session', 'pane-ctx-models', 'pane-ctx-speed', 'pane-ctx-settings',
-      'ctx-model-list', 'ctx-custom-limit-input',
-      'input-proxy-url', 'input-proxy-bypass', 'btn-save-proxy-config', 'btn-toggle-proxy-module',
-      'proxy-status-desc', 'proxy-test-result', 'chk-enhance-chinese-title', 'btn-enhance-preset-apply',
-      'btn-apply-update', 'btn-update-restart', 'btn-check-update', 'btn-check-update-ctx',
-      'btn-close-update-pop', 'btn-update-later', 'btn-view-release-page',
-      'up-pop-title', 'up-pop-body', 'up-pop-ver', 'up-pop-status',
-      'update-popover', 'update-badge-dot', 'update-badge-dot-ctx', 'check-auto-update',
-      'ctx-restart-confirm', 'btn-ctx-restart-confirm-yes'
+      'badge-quota',
+      'quota-ring-svg',
+      'quota-ring-fill',
+      'quota-badge-val',
+      'quota-badge-tag',
+      'panel-quota',
+      'quota-plan-tier-pill',
+      'quota-refresh-feedback',
+      'btn-quota-refresh',
+      'quota-refresh-text',
+      'quota-banner',
+      'quota-banner-text',
+      'btn-quota-banner-retry',
+      'btn-quota-banner-restart',
+      'quota-time-updated',
+      'quota-time-next',
+      'quota-time-reset',
+      'quota-cur-model',
+      'quota-cur-pool',
+      'quota-cur-est',
+      'quota-cur-status',
+      'quota-cur-alert',
+      'quota-cur-buckets',
+      'quota-pools-list',
+      'quota-view-body',
+      'badge',
+      'badge-speed',
+      'badge-tokens',
+      'badge-cli',
+      'badge-overflow',
+      'amount',
+      'badge-pct-val',
+      'panel',
+      'panel-tokens',
+      'overflow-menu',
+      'v',
+      'tab-ctx-session',
+      'tab-ctx-models',
+      'tab-ctx-speed',
+      'tab-ctx-settings',
+      'pane-ctx-session',
+      'pane-ctx-models',
+      'pane-ctx-speed',
+      'pane-ctx-settings',
+      'ctx-model-list',
+      'ctx-custom-limit-input',
+      'input-proxy-url',
+      'input-proxy-bypass',
+      'btn-save-proxy-config',
+      'btn-toggle-proxy-module',
+      'proxy-status-desc',
+      'proxy-test-result',
+      'chk-enhance-chinese-title',
+      'btn-enhance-preset-apply',
+      'btn-apply-update',
+      'btn-update-restart',
+      'btn-check-update',
+      'btn-check-update-ctx',
+      'btn-close-update-pop',
+      'btn-update-later',
+      'btn-view-release-page',
+      'up-pop-title',
+      'up-pop-body',
+      'up-pop-ver',
+      'up-pop-status',
+      'update-popover',
+      'update-badge-dot',
+      'update-badge-dot-ctx',
+      'check-auto-update',
+      'ctx-restart-confirm',
+      'btn-ctx-restart-confirm-yes'
     ];
     for (const id of ids) {
       if (!shadowElements.has(id)) {
@@ -230,7 +335,10 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
           const sr = {
             host: n,
             children: [],
-            appendChild(x) { this.children.push(x); return x; },
+            appendChild(x) {
+              this.children.push(x);
+              return x;
+            },
             getElementById(id) {
               if (!id) return null;
               if (!shadowElements.has(id)) {
@@ -242,13 +350,17 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
             },
             querySelector(sel) {
               const m = String(sel).match(/^#([a-zA-Z0-9_-]+)$/);
-              return m ? (shadowElements.get(m[1]) || null) : null;
+              return m ? shadowElements.get(m[1]) || null : null;
             },
-            querySelectorAll() { return []; },
+            querySelectorAll() {
+              return [];
+            },
             set innerHTML(_v) {
               ensureKnownShadowNodes();
             },
-            get innerHTML() { return ''; }
+            get innerHTML() {
+              return '';
+            }
           };
           n.shadowRoot = sr;
           return sr;
@@ -256,7 +368,9 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
       }
       return n;
     },
-    getElementById(id) { return docElements.get(id) || null; },
+    getElementById(id) {
+      return docElements.get(id) || null;
+    },
     querySelector(sel) {
       if (sel === '#ag-context-meter') return docElements.get('ag-context-meter') || null;
       return null;
@@ -307,13 +421,24 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
     Object,
     RegExp,
     console,
-    location: { protocol: 'https:', hostname: '127.0.0.1', origin: 'https://127.0.0.1:54321', pathname: '/' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      origin: 'https://127.0.0.1:54321',
+      pathname: '/'
+    },
     document: documentObj,
     localStorage: {
       _m: new Map(Object.entries(localStorageInit || {})),
-      getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
-      setItem(k, v) { this._m.set(k, String(v)); },
-      removeItem(k) { this._m.delete(k); }
+      getItem(k) {
+        return this._m.has(k) ? this._m.get(k) : null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
     },
     innerWidth: 1400,
     innerHeight: 900,
@@ -342,7 +467,8 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
       trackedTimeouts.delete(t);
       return globalThis.clearTimeout(t);
     },
-    fetch: fetchImpl || (async () => ({ ok: false, status: 503, json: async () => ({ ok: false }) }))
+    fetch:
+      fetchImpl || (async () => ({ ok: false, status: 503, json: async () => ({ ok: false }) }))
   };
   sandbox.globalThis = sandbox;
   sandbox.window = {
@@ -379,10 +505,12 @@ function createHotloadDomSandbox({ fetchImpl = null, contextMeterAPI = null, liv
     getActiveIntervalCount: () => trackedIntervals.size,
     getClearedIntervalCount: () => clearedIntervals.size,
     async flush(ms = 35) {
-      await new Promise(r => setTimeout(r, ms));
+      await new Promise((r) => setTimeout(r, ms));
     },
     cleanup() {
-      try { sandbox.__AGContextMeter?.dispose?.(); } catch { }
+      try {
+        sandbox.__AGContextMeter?.dispose?.();
+      } catch {}
       for (const id of Array.from(trackedIntervals)) {
         globalThis.clearInterval(id);
         trackedIntervals.delete(id);
@@ -399,7 +527,7 @@ function createSimpleZipBuffer(fileMap) {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
     let c = i;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[i] = c >>> 0;
   }
   const entries = [];
@@ -452,10 +580,13 @@ function createSimpleZipBuffer(fileMap) {
 function createSelfSignedCert() {
   const res = execFileSync(
     'node',
-    ['-e', `
+    [
+      '-e',
+      `
       const { generateKeyPairSync } = require('crypto');
       // Use fixed test PEM via openssl? Check if available; fallback to tls mock if not
-    `],
+    `
+    ],
     { encoding: 'utf8' }
   );
   return res;
@@ -487,14 +618,17 @@ test('热加载 1：旧 electron-ipc(v0.8.5) 存在时优先切换至新版 live
       quotaInfo: { remainingFraction: 0.5, resetTime: new Date(nowMs + 3600000).toISOString() }
     }
   ];
-  const samplePlan = resolveEffectivePlanStatus({
-    status: 'identified',
-    tierKey: 'pro',
-    tierId: 'g1-pro-tier',
-    teamsTier: 'TEAMS_TIER_PRO',
-    tierName: 'Google AI Pro',
-    planName: 'Pro'
-  }, null);
+  const samplePlan = resolveEffectivePlanStatus(
+    {
+      status: 'identified',
+      tierKey: 'pro',
+      tierId: 'g1-pro-tier',
+      teamsTier: 'TEAMS_TIER_PRO',
+      tierName: 'Google AI Pro',
+      planName: 'Pro'
+    },
+    null
+  );
   const sampleSnapshot = buildModelQuotaSnapshot({
     cascadeModelConfigs: sampleCfgs,
     planStatus: samplePlan,
@@ -541,7 +675,12 @@ test('热加载 1：旧 electron-ipc(v0.8.5) 存在时优先切换至新版 live
         return {
           ok: true,
           status: 200,
-          json: async () => ({ ok: true, backendVersion: PROJECT_VERSION, backendSource: 'live-host', pid: 43210 })
+          json: async () => ({
+            ok: true,
+            backendVersion: PROJECT_VERSION,
+            backendSource: 'live-host',
+            pid: 43210
+          })
         };
       }
       if (String(url).endsWith('/quota')) {
@@ -570,13 +709,22 @@ test('热加载 1：旧 electron-ipc(v0.8.5) 存在时优先切换至新版 live
   try {
     await h.flush();
     h.sandbox.__AGContextMeter.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (XHigh)', modelId: 'MODEL_PLACEHOLDER_M528', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (XHigh)',
+        modelId: 'MODEL_PLACEHOLDER_M528',
+        actual: 1000,
+        budget: 256000
+      },
       sampleCfgs
     );
     const verifyOut = await h.sandbox.__AGContextMeter.verifyHotReloadAndRefreshQuota();
     await h.flush();
 
-    assert.equal(oldIpcQuotaHits, 0, '旧版 electron-ipc getQuota 绝不能在 live-host 对齐时继续被调用');
+    assert.equal(
+      oldIpcQuotaHits,
+      0,
+      '旧版 electron-ipc getQuota 绝不能在 live-host 对齐时继续被调用'
+    );
     assert.equal(oldIpcSettingsHits, 0, '旧版 electron-ipc getSettings 也不应被错误调用');
     assert.ok(liveRuntimeInfoHits >= 1, '必须实测请求新版 live-host /runtime-info');
     assert.ok(liveQuotaHits >= 1, '必须实际请求新版 live-host /quota');
@@ -593,7 +741,7 @@ test('热加载 1：旧 electron-ipc(v0.8.5) 存在时优先切换至新版 live
     const collectTexts = (node) => {
       if (!node || typeof node !== 'object') return [];
       const out = node.textContent ? [String(node.textContent)] : [];
-      for (const ch of (node.children || [])) out.push(...collectTexts(ch));
+      for (const ch of node.children || []) out.push(...collectTexts(ch));
       return out;
     };
     const listText = collectTexts(h.shadowElements.get('ctx-model-list')).join(' | ');
@@ -652,7 +800,10 @@ test('热加载 2：接口存在但后台仍旧版 & live-host 失败回退旧 I
 
   try {
     await h.flush();
-    assert.equal(h.sandbox.__AGContextMeter.getBackendStatusForTest().backendVersion, PROJECT_VERSION);
+    assert.equal(
+      h.sandbox.__AGContextMeter.getBackendStatusForTest().backendVersion,
+      PROJECT_VERSION
+    );
     assert.equal(h.shadowElements.get('quota-banner').hidden, true);
 
     liveShouldFail = true;
@@ -684,9 +835,15 @@ test('热加载 3：重复热注入保持幂等、完全清理旧定时器、无
           snapshot: { activeStatus: 'available', badgeText: '91%', pools: [] }
         }
       }),
-      getRuntimeInfo: async () => ({ ok: true, backendVersion: PROJECT_VERSION, backendSource: 'electron-ipc' }),
+      getRuntimeInfo: async () => ({
+        ok: true,
+        backendVersion: PROJECT_VERSION,
+        backendSource: 'electron-ipc'
+      }),
       getSettings: async () => ({ ok: true, uiPreferences: { autoQuotaRefreshEnabled: true } }),
-      saveSettings: async () => { throw new Error('热加载期间绝不能擅自自动提交保存草稿'); },
+      saveSettings: async () => {
+        throw new Error('热加载期间绝不能擅自自动提交保存草稿');
+      },
       getTokenHistory: async () => ({ ok: true, data: {} })
     }
   });
@@ -719,12 +876,28 @@ test('热加载 3：重复热注入保持幂等、完全清理旧定时器、无
     const secondInstance = h.sandbox.__AGContextMeter;
     h.runBundle();
     await h.flush(60);
-    assert.equal(secondInstance.isDisposedForTest(), true, '第二次重注入后前一实例也必须被完整 dispose');
+    assert.equal(
+      secondInstance.isDisposedForTest(),
+      true,
+      '第二次重注入后前一实例也必须被完整 dispose'
+    );
 
-    assert.equal(h.getActiveIntervalCount(), 1, '连续热注入 3 次后活跃定时器必须仍仅为 1，零泄漏叠加');
+    assert.equal(
+      h.getActiveIntervalCount(),
+      1,
+      '连续热注入 3 次后活跃定时器必须仍仅为 1，零泄漏叠加'
+    );
     assert.ok(h.getClearedIntervalCount() >= 2, '旧实例定时器必须全部 clearInterval');
-    assert.equal(h.shadowElements.get('input-proxy-url').value, 'http://127.0.0.1:7899', '未保存的代理草稿必须保留');
-    assert.equal(h.shadowElements.get('ctx-model-list').scrollTop, 240, '列表 scrollTop 滚动位置必须保留');
+    assert.equal(
+      h.shadowElements.get('input-proxy-url').value,
+      'http://127.0.0.1:7899',
+      '未保存的代理草稿必须保留'
+    );
+    assert.equal(
+      h.shadowElements.get('ctx-model-list').scrollTop,
+      240,
+      '列表 scrollTop 滚动位置必须保留'
+    );
     assert.equal(h.shadowElements.get('panel').hidden, false, '正在查看的面板打开状态必须保留');
   } finally {
     h.cleanup();
@@ -743,38 +916,46 @@ test('热加载 4：live-host 多窗口 origin 隔离、不串账号缓存、/ru
     api: { origin: origin1, origins: [origin1, origin2] },
     secret,
     getAllowedOrigins: () => [origin1, origin2],
-    onShutdown: () => { shutdownCalled++; },
+    onShutdown: () => {
+      shutdownCalled++;
+    },
     startedAt
   });
   const srv = http.createServer(handler);
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
 
-  const postToLive = (routePath, reqOrigin, tokenHeader = secret, bodyObj = {}) => new Promise((resolve, reject) => {
-    const bodyStr = JSON.stringify(bodyObj);
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: routePath,
-      method: 'POST',
-      headers: {
-        Origin: reqOrigin,
-        'X-AG-Context-Token': tokenHeader,
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(bodyStr)
-      }
-    }, res => {
-      let data = '';
-      res.on('data', c => data += c);
-      res.on('end', () => {
-        let parsed = null;
-        try { parsed = JSON.parse(data); } catch { }
-        resolve({ status: res.statusCode, headers: res.headers, json: parsed });
-      });
+  const postToLive = (routePath, reqOrigin, tokenHeader = secret, bodyObj = {}) =>
+    new Promise((resolve, reject) => {
+      const bodyStr = JSON.stringify(bodyObj);
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: routePath,
+          method: 'POST',
+          headers: {
+            Origin: reqOrigin,
+            'X-AG-Context-Token': tokenHeader,
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(bodyStr)
+          }
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (c) => (data += c));
+          res.on('end', () => {
+            let parsed = null;
+            try {
+              parsed = JSON.parse(data);
+            } catch {}
+            resolve({ status: res.statusCode, headers: res.headers, json: parsed });
+          });
+        }
+      );
+      req.on('error', reject);
+      req.end(bodyStr);
     });
-    req.on('error', reject);
-    req.end(bodyStr);
-  });
 
   try {
     const badOriginRes = await postToLive('/runtime-info', 'https://127.0.0.1:59999');
@@ -796,13 +977,18 @@ test('热加载 4：live-host 多窗口 origin 隔离、不串账号缓存、/ru
     assert.equal(probe.ok, true);
     assert.equal(probe.backendVersion, PROJECT_VERSION);
 
-    const sdRes = await shutdownLiveHostGracefully({ port, token: secret, origin: origin1, pid: 99999999 });
+    const sdRes = await shutdownLiveHostGracefully({
+      port,
+      token: secret,
+      origin: origin1,
+      pid: 99999999
+    });
     assert.equal(sdRes.ok, true);
     assert.equal(sdRes.method, 'http_shutdown');
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
     assert.equal(shutdownCalled, 1, '旧 live-host 必须响应 /shutdown 并触发清理回调');
   } finally {
-    await new Promise(r => srv.close(r));
+    await new Promise((r) => srv.close(r));
     resetQuotaHostCacheForTest();
   }
 });
@@ -813,10 +999,22 @@ test('热加载 5：应用内更新免 CDP 多窗口热加载闭环与失败安�
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.writeFileSync(path.join(runtimeDir, 'live-host.js'), '// mock runtime\n');
   fs.writeFileSync(path.join(runtimeDir, 'meter-core.js'), 'window.__MOCK_CORE__ = "0.8.8";');
-  fs.writeFileSync(path.join(runtimeDir, 'meter-renderer.js'), 'window.__AGContextMeter = { version: "0.8.8", verifyHotReloadAndRefreshQuota: async () => ({ rendererVersion: "0.8.8", backendVersion: "0.8.8", backendSource: "live-host" }) };');
+  fs.writeFileSync(
+    path.join(runtimeDir, 'meter-renderer.js'),
+    'window.__AGContextMeter = { version: "0.8.8", verifyHotReloadAndRefreshQuota: async () => ({ rendererVersion: "0.8.8", backendVersion: "0.8.8", backendSource: "live-host" }) };'
+  );
 
   const stampPath = path.join(stateDir, '.live-session.json');
-  fs.writeFileSync(stampPath, JSON.stringify({ port: 41000, token: 'old-tok', pid: 1111, version: '0.8.6', origin: 'https://127.0.0.1:54001' }));
+  fs.writeFileSync(
+    stampPath,
+    JSON.stringify({
+      port: 41000,
+      token: 'old-tok',
+      pid: 1111,
+      version: '0.8.6',
+      origin: 'https://127.0.0.1:54001'
+    })
+  );
 
   const win1Scripts = [];
   const win2Scripts = [];
@@ -851,30 +1049,33 @@ test('热加载 5：应用内更新免 CDP 多窗口热加载闭环与失败安�
 
   let shutdownOldPids = [];
   try {
-    const okRes = await tryInAppHotReloadAfterUpdate({
-      ok: true,
-      diskInstalled: true,
-      liveInjected: false,
-      version: '0.8.8',
-      installedVersion: '0.8.8',
-      liveRuntimeDir: runtimeDir
-    }, {
-      _stateDir: stateDir,
-      _getHubWindows: () => [mockWin1, mockWin2],
-      _startLiveHost: async ({ origins, targetVer }) => ({
-        port: 42000,
-        token: 'new-tok-088',
-        pid: 2222,
-        origin: origins[0],
-        origins,
-        version: targetVer,
-        backendSource: 'live-host',
-        capabilities: { quota: true }
-      }),
-      _shutdownLiveHost: async (info) => {
-        shutdownOldPids.push(info.pid);
+    const okRes = await tryInAppHotReloadAfterUpdate(
+      {
+        ok: true,
+        diskInstalled: true,
+        liveInjected: false,
+        version: '0.8.8',
+        installedVersion: '0.8.8',
+        liveRuntimeDir: runtimeDir
+      },
+      {
+        _stateDir: stateDir,
+        _getHubWindows: () => [mockWin1, mockWin2],
+        _startLiveHost: async ({ origins, targetVer }) => ({
+          port: 42000,
+          token: 'new-tok-088',
+          pid: 2222,
+          origin: origins[0],
+          origins,
+          version: targetVer,
+          backendSource: 'live-host',
+          capabilities: { quota: true }
+        }),
+        _shutdownLiveHost: async (info) => {
+          shutdownOldPids.push(info.pid);
+        }
       }
-    });
+    );
 
     assert.equal(okRes.liveInjected, true);
     assert.equal(okRes.backendHotReloaded, true);
@@ -882,27 +1083,45 @@ test('热加载 5：应用内更新免 CDP 多窗口热加载闭环与失败安�
     assert.equal(okRes.injectedWindowCount, 2);
     assert.equal(okRes.totalWindowCount, 2);
     assert.deepEqual(shutdownOldPids, [1111], '新服务与双窗口就绪后才应关闭旧 live-host');
-    assert.ok(win1Scripts[0].includes('window.__AGContextMeterLive') && win1Scripts[0].includes('42000'));
+    assert.ok(
+      win1Scripts[0].includes('window.__AGContextMeterLive') && win1Scripts[0].includes('42000')
+    );
     assert.ok(win2Scripts[0].includes('54002') && win2Scripts[0].includes('42000'));
     assert.equal(JSON.parse(fs.readFileSync(stampPath, 'utf8')).pid, 2222);
 
-    fs.writeFileSync(stampPath, JSON.stringify({ port: 41000, token: 'old-tok', pid: 1111, version: '0.8.6', origin: 'https://127.0.0.1:54001' }));
-    const failLiveRes = await tryInAppHotReloadAfterUpdate({
-      ok: true,
-      diskInstalled: true,
-      liveInjected: false,
-      version: '0.8.8',
-      liveRuntimeDir: runtimeDir
-    }, {
-      _stateDir: stateDir,
-      _getHubWindows: () => [mockWin1],
-      _startLiveHost: async () => null
-    });
+    fs.writeFileSync(
+      stampPath,
+      JSON.stringify({
+        port: 41000,
+        token: 'old-tok',
+        pid: 1111,
+        version: '0.8.6',
+        origin: 'https://127.0.0.1:54001'
+      })
+    );
+    const failLiveRes = await tryInAppHotReloadAfterUpdate(
+      {
+        ok: true,
+        diskInstalled: true,
+        liveInjected: false,
+        version: '0.8.8',
+        liveRuntimeDir: runtimeDir
+      },
+      {
+        _stateDir: stateDir,
+        _getHubWindows: () => [mockWin1],
+        _startLiveHost: async () => null
+      }
+    );
     assert.equal(failLiveRes.liveInjected, false);
     assert.equal(failLiveRes.backendHotReloaded, false);
     assert.equal(failLiveRes.restartRequired, true);
     assert.equal(failLiveRes.hotReloadReason, 'live_host_unavailable');
-    assert.equal(JSON.parse(fs.readFileSync(stampPath, 'utf8')).pid, 1111, '失败时绝不能毁掉原可用 .live-session.json');
+    assert.equal(
+      JSON.parse(fs.readFileSync(stampPath, 'utf8')).pid,
+      1111,
+      '失败时绝不能毁掉原可用 .live-session.json'
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -929,17 +1148,26 @@ test('更新下载稳定性与脱敏诊断：瞬态 ETIMEDOUT 触发有限次干
       const flakyFetcher = async (url, opts = {}) => {
         const uStr = String(url);
         if (!opts.streamTo && uStr.includes('/releases')) {
-          return JSON.stringify([{
-            tag_name: 'v0.8.8',
-            draft: false,
-            prerelease: false,
-            published_at: '2026-11-16T10:00:00Z',
-            body: 'hotload candidate',
-            assets: [
-              { name: 'checksums.txt', browser_download_url: 'https://github.com/elvisc06/antigravity-context-viewer/releases/download/v0.8.8/checksums.txt' },
-              { name: targetAssetName, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v0.8.8/${targetAssetName}` }
-            ]
-          }]);
+          return JSON.stringify([
+            {
+              tag_name: 'v0.8.8',
+              draft: false,
+              prerelease: false,
+              published_at: '2026-11-16T10:00:00Z',
+              body: 'hotload candidate',
+              assets: [
+                {
+                  name: 'checksums.txt',
+                  browser_download_url:
+                    'https://github.com/elvisc06/antigravity-context-viewer/releases/download/v0.8.8/checksums.txt'
+                },
+                {
+                  name: targetAssetName,
+                  browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v0.8.8/${targetAssetName}`
+                }
+              ]
+            }
+          ]);
         }
         if (String(url).endsWith('checksums.txt')) {
           opts.streamTo.end(checksumBody);
@@ -983,7 +1211,12 @@ test('更新下载稳定性与脱敏诊断：瞬态 ETIMEDOUT 触发有限次干
           fs.writeFileSync(path.join(exDir, 'meter-core.js'), '// core\n');
           return { status: 0 };
         },
-        _resolveNodeRuntime: () => ({ runtime: 'node', args: [], env: process.env, isElectron: false }),
+        _resolveNodeRuntime: () => ({
+          runtime: 'node',
+          args: [],
+          env: process.env,
+          isElectron: false
+        }),
         _spawn: () => {
           const { EventEmitter } = require('events');
           const child = new EventEmitter();
@@ -1031,9 +1264,9 @@ test('更新下载稳定性与脱敏诊断：瞬态 ETIMEDOUT 触发有限次干
       assert.equal(failRes.diagnostics.attemptsCount, 2);
 
       const deadSrv = http.createServer();
-      await new Promise(r => deadSrv.listen(0, '127.0.0.1', r));
+      await new Promise((r) => deadSrv.listen(0, '127.0.0.1', r));
       const deadPort = deadSrv.address().port;
-      await new Promise(r => deadSrv.close(r));
+      await new Promise((r) => deadSrv.close(r));
 
       cfg.modules.proxy.enabled = true;
       cfg.modules.proxy.proxyUrl = `http://secretUser:secretPass99@127.0.0.1:${deadPort}`;
@@ -1058,7 +1291,10 @@ test('更新下载稳定性与脱敏诊断：瞬态 ETIMEDOUT 触发有限次干
       assert.equal(caught.diagnostics.proxyEndpoint, `http://127.0.0.1:${deadPort}`);
       assert.equal(caught.diagnostics.timeoutPhase, 'proxy_tunnel_connect');
       const serialized = JSON.stringify(caught.diagnostics) + ' ' + caught.message;
-      assert.ok(!serialized.includes('secretUser') && !serialized.includes('secretPass99'), '任何诊断和报错绝对不得泄漏代理凭据');
+      assert.ok(
+        !serialized.includes('secretUser') && !serialized.includes('secretPass99'),
+        '任何诊断和报错绝对不得泄漏代理凭据'
+      );
     });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -1071,30 +1307,80 @@ test('热加载 7：PROJECT_VERSION 精确跟随本插件 package.json 但不误
   try {
     const distDir = path.join(dir, 'dist');
     fs.mkdirSync(distDir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'antigravity-host', version: '2.32.1' }));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'modules-config.js'), path.join(distDir, 'modules-config.js'));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'asar-engine.js'), path.join(distDir, 'asar-engine.js'));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-storage.js'), path.join(distDir, 'meter-storage.js'));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-proxy.js'), path.join(distDir, 'meter-proxy.js'));
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'antigravity-host', version: '2.32.1' })
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'modules-config.js'),
+      path.join(distDir, 'modules-config.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'asar-engine.js'),
+      path.join(distDir, 'asar-engine.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'meter-storage.js'),
+      path.join(distDir, 'meter-storage.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'meter-proxy.js'),
+      path.join(distDir, 'meter-proxy.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'runtime-utils.js'),
+      path.join(distDir, 'runtime-utils.js')
+    );
 
     const expectedPkgVersion = require('../package.json').version;
     const hostModCfg = require(path.join(distDir, 'modules-config.js'));
-    assert.equal(hostModCfg.PROJECT_VERSION, expectedPkgVersion, '未存在插件自身 package.json 时必须回退插件版本，绝不能误读宿主 2.32.1');
+    assert.equal(
+      hostModCfg.PROJECT_VERSION,
+      expectedPkgVersion,
+      '未存在插件自身 package.json 时必须回退插件版本，绝不能误读宿主 2.32.1'
+    );
 
     const extDir = path.join(dir, 'ext');
     fs.mkdirSync(extDir, { recursive: true });
-    fs.writeFileSync(path.join(extDir, 'package.json'), JSON.stringify({ name: 'antigravity-context-viewer', version: '0.8.9' }));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'modules-config.js'), path.join(extDir, 'modules-config.js'));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'asar-engine.js'), path.join(extDir, 'asar-engine.js'));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-storage.js'), path.join(extDir, 'meter-storage.js'));
-    fs.copyFileSync(path.join(__dirname, '..', 'lib', 'meter-proxy.js'), path.join(extDir, 'meter-proxy.js'));
+    fs.writeFileSync(
+      path.join(extDir, 'package.json'),
+      JSON.stringify({ name: 'antigravity-context-viewer', version: '0.8.9' })
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'modules-config.js'),
+      path.join(extDir, 'modules-config.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'asar-engine.js'),
+      path.join(extDir, 'asar-engine.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'meter-storage.js'),
+      path.join(extDir, 'meter-storage.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'meter-proxy.js'),
+      path.join(extDir, 'meter-proxy.js')
+    );
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'lib', 'runtime-utils.js'),
+      path.join(extDir, 'runtime-utils.js')
+    );
     const extModCfg = require(path.join(extDir, 'modules-config.js'));
-    assert.equal(extModCfg.PROJECT_VERSION, '0.8.9', '存在本插件 package.json 时 PROJECT_VERSION 必须随包版本动态更新');
+    assert.equal(
+      extModCfg.PROJECT_VERSION,
+      '0.8.9',
+      '存在本插件 package.json 时 PROJECT_VERSION 必须随包版本动态更新'
+    );
 
     h = createHotloadDomSandbox({
       liveBridge: null,
       contextMeterAPI: {
-        getRuntimeInfo: async () => ({ ok: true, backendVersion: '0.8.8', backendSource: 'electron-ipc' }),
+        getRuntimeInfo: async () => ({
+          ok: true,
+          backendVersion: '0.8.8',
+          backendSource: 'electron-ipc'
+        }),
         checkUpdate: async () => ({
           ok: true,
           hasUpdate: true,
@@ -1112,9 +1398,22 @@ test('热加载 7：PROJECT_VERSION 精确跟随本插件 package.json 但不误
           version: '0.8.9',
           installedVersion: '0.8.9'
         }),
-        getQuota: async () => ({ ok: true, activeStatus: 'available', planInfo: {}, groups: [], models: {}, backendVersion: '0.8.8' }),
+        getQuota: async () => ({
+          ok: true,
+          activeStatus: 'available',
+          planInfo: {},
+          groups: [],
+          models: {},
+          backendVersion: '0.8.8'
+        }),
         scan: async () => ({ status: 'empty' }),
-        getSettings: async () => ({ ok: true, country: 'US', subscriptionRegion: 'US', currency: 'USD', pricingPeriod: 'month' }),
+        getSettings: async () => ({
+          ok: true,
+          country: 'US',
+          subscriptionRegion: 'US',
+          currency: 'USD',
+          pricingPeriod: 'month'
+        }),
         saveSettings: async () => ({ ok: true })
       }
     });
@@ -1126,7 +1425,9 @@ test('热加载 7：PROJECT_VERSION 精确跟随本插件 package.json 但不误
     await h.flush(60);
     assert.equal(vEl.textContent, 'v0.8.8', '未完成热注入时顶部运行版本号不得提前伪造为 v0.8.9');
   } finally {
-    try { h?.cleanup?.(); } catch { }
+    try {
+      h?.cleanup?.();
+    } catch {}
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -1137,7 +1438,9 @@ test('热加载 8：存在 HTTP_PROXY/HTTPS_PROXY 且缺少 NO_PROXY 时，回�
   const prevNoProxy = process.env.NO_PROXY;
   const loopSrv = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, backendVersion: PROJECT_VERSION, backendSource: 'live-host' }));
+    res.end(
+      JSON.stringify({ ok: true, backendVersion: PROJECT_VERSION, backendSource: 'live-host' })
+    );
   });
   let proxyHits = 0;
   const blackholeProxy = http.createServer((req, res) => {
@@ -1151,8 +1454,8 @@ test('热加载 8：存在 HTTP_PROXY/HTTPS_PROXY 且缺少 NO_PROXY 时，回�
     sock.destroy();
   });
 
-  await new Promise(r => loopSrv.listen(0, '127.0.0.1', r));
-  await new Promise(r => blackholeProxy.listen(0, '127.0.0.1', r));
+  await new Promise((r) => loopSrv.listen(0, '127.0.0.1', r));
+  await new Promise((r) => blackholeProxy.listen(0, '127.0.0.1', r));
   const loopPort = loopSrv.address().port;
   const proxyPort = blackholeProxy.address().port;
 
@@ -1176,16 +1479,28 @@ test('热加载 8：存在 HTTP_PROXY/HTTPS_PROXY 且缺少 NO_PROXY 时，回�
     else process.env.HTTPS_PROXY = prevHttps;
     if (prevNoProxy === undefined) delete process.env.NO_PROXY;
     else process.env.NO_PROXY = prevNoProxy;
-    await new Promise(r => loopSrv.close(r));
-    await new Promise(r => blackholeProxy.close(r));
+    await new Promise((r) => loopSrv.close(r));
+    await new Promise((r) => blackholeProxy.close(r));
   }
 });
 
 test('热加载 9：cli 注入失败时 rollbackPreparedLiveBridge 恢复旧 .live-session.json 且 live-host 拒绝错误 token / 脱敏检查错误', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-hotload-rollback-'));
   const sessionPath = path.join(tmpDir, '.live-session.json');
-  const prevInfo = { pid: 1001, port: 41001, token: 'old-tok', origin: 'https://127.0.0.1:41001', version: '0.8.6' };
-  const nextInfo = { pid: 999999, port: 41002, token: 'new-tok', origin: 'https://127.0.0.1:41002', version: '0.8.7' };
+  const prevInfo = {
+    pid: 1001,
+    port: 41001,
+    token: 'old-tok',
+    origin: 'https://127.0.0.1:41001',
+    version: '0.8.6'
+  };
+  const nextInfo = {
+    pid: 999999,
+    port: 41002,
+    token: 'new-tok',
+    origin: 'https://127.0.0.1:41002',
+    version: '0.8.7'
+  };
   try {
     fs.writeFileSync(sessionPath, JSON.stringify(nextInfo, null, 2));
     const { rollbackPreparedLiveBridge } = require('../cli');
@@ -1208,19 +1523,50 @@ test('热加载 9：cli 注入失败时 rollbackPreparedLiveBridge 恢复旧 .li
       statePath: sessionPath
     });
     assert.equal(rb2.rolledBack, true);
-    assert.equal(fs.existsSync(sessionPath), false, '无旧连接时回滚应清理新建的 .live-session.json');
+    assert.equal(
+      fs.existsSync(sessionPath),
+      false,
+      '无旧连接时回滚应清理新建的 .live-session.json'
+    );
 
     const { createLiveRequestHandler } = require('../lib/live-host');
     const handler = createLiveRequestHandler({
       api: { origin: 'https://127.0.0.1:51111', origins: ['https://127.0.0.1:51111'] },
       secret: 'secret-token-value-123456'
     });
-    const fakeRes = () => ({ status: 0, headers: {}, writeHead(s) { this.status = s; }, setHeader(k, v) { this.headers[k] = v; }, end() { } });
+    const fakeRes = () => ({
+      status: 0,
+      headers: {},
+      writeHead(s) {
+        this.status = s;
+      },
+      setHeader(k, v) {
+        this.headers[k] = v;
+      },
+      end() {}
+    });
     const rBadLen = fakeRes();
-    await handler({ method: 'POST', url: '/runtime-info', headers: { origin: 'https://127.0.0.1:51111', 'x-ag-context-token': 'short' } }, rBadLen);
+    await handler(
+      {
+        method: 'POST',
+        url: '/runtime-info',
+        headers: { origin: 'https://127.0.0.1:51111', 'x-ag-context-token': 'short' }
+      },
+      rBadLen
+    );
     assert.equal(rBadLen.status, 403);
     const rBadSameLen = fakeRes();
-    await handler({ method: 'POST', url: '/runtime-info', headers: { origin: 'https://127.0.0.1:51111', 'x-ag-context-token': 'secret-token-value-999999' } }, rBadSameLen);
+    await handler(
+      {
+        method: 'POST',
+        url: '/runtime-info',
+        headers: {
+          origin: 'https://127.0.0.1:51111',
+          'x-ag-context-token': 'secret-token-value-999999'
+        }
+      },
+      rBadSameLen
+    );
     assert.equal(rBadSameLen.status, 403);
 
     const collector = require('../lib/meter-collector');
@@ -1262,14 +1608,34 @@ test('热加载 10：dropdown 自定义套餐设置与热力图视图切换保�
           liveReqs.push({ url, body: JSON.parse(opts.body || '{}') });
           return { ok: true, status: 200, json: async () => ({ ok: true }) };
         }
-        return new Promise(() => { });
+        return new Promise(() => {});
       },
       contextMeterAPI: {
-        getRuntimeInfo: async () => ({ ok: true, backendVersion: '0.8.6', backendSource: 'electron-ipc' }),
-        saveSettings: async () => { ipcSaveHits++; return { ok: true }; },
-        getQuota: async () => ({ ok: true, activeStatus: 'available', planInfo: {}, groups: [], models: {}, backendVersion: '0.8.6' }),
+        getRuntimeInfo: async () => ({
+          ok: true,
+          backendVersion: '0.8.6',
+          backendSource: 'electron-ipc'
+        }),
+        saveSettings: async () => {
+          ipcSaveHits++;
+          return { ok: true };
+        },
+        getQuota: async () => ({
+          ok: true,
+          activeStatus: 'available',
+          planInfo: {},
+          groups: [],
+          models: {},
+          backendVersion: '0.8.6'
+        }),
         scan: async () => ({ status: 'empty' }),
-        getSettings: async () => ({ ok: true, country: 'US', subscriptionRegion: 'US', currency: 'USD', pricingPeriod: 'month' })
+        getSettings: async () => ({
+          ok: true,
+          country: 'US',
+          subscriptionRegion: 'US',
+          currency: 'USD',
+          pricingPeriod: 'month'
+        })
       }
     });
     await h.flush(30);
@@ -1277,10 +1643,14 @@ test('热加载 10：dropdown 自定义套餐设置与热力图视图切换保�
     h.shadowElements.get('btn-custom-plan-clear').click();
     await h.flush(30);
     assert.equal(ipcSaveHits, 0, '旧版 IPC 不得在热加载新版 live-host 就绪时劫持保存设置');
-    assert.ok(liveReqs.some(r => r.url.endsWith('/save-settings') && r.body.savedHeatView === 'weekly'));
-    assert.ok(liveReqs.some(r => r.url.endsWith('/save-settings') && r.body.clearPlan === true));
+    assert.ok(
+      liveReqs.some((r) => r.url.endsWith('/save-settings') && r.body.savedHeatView === 'weekly')
+    );
+    assert.ok(liveReqs.some((r) => r.url.endsWith('/save-settings') && r.body.clearPlan === true));
   } finally {
-    try { h?.cleanup?.(); } catch { }
+    try {
+      h?.cleanup?.();
+    } catch {}
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -1292,13 +1662,17 @@ test('热加载 11：非测试上下文执行 collectTokenHistoryAsync 后 Worke
     const cleanEnv = { ...process.env };
     delete cleanEnv.NODE_TEST_CONTEXT;
     const t0 = Date.now();
-    execFileSync(process.execPath, [
-      '-e',
-      `const { collectTokenHistoryAsync } = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'meter-collector.js'))});
+    execFileSync(
+      process.execPath,
+      [
+        '-e',
+        `const { collectTokenHistoryAsync } = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'meter-collector.js'))});
        collectTokenHistoryAsync({ force: true, agDir: ${JSON.stringify(tmpDir)} }).then(r => {
          if (!r) process.exit(2);
        });`
-    ], { env: cleanEnv, timeout: 5000, stdio: 'pipe' });
+      ],
+      { env: cleanEnv, timeout: 5000, stdio: 'pipe' }
+    );
     const elapsed = Date.now() - t0;
     assert.ok(elapsed < 4500, `Worker.unref 未生效或阻塞退出，耗时 ${elapsed}ms`);
   } finally {
@@ -1313,12 +1687,31 @@ test('热加载 12：build-renderer 检测到 truncated for diff preview 时立�
   const tmpOut = path.join(tmpRoot, 'meter-renderer.js');
   try {
     fs.mkdirSync(tmpSrc, { recursive: true });
-    fs.writeFileSync(path.join(tmpRoot, 'package.json'), JSON.stringify({ name: 'antigravity-context-viewer', version: '0.8.7' }), 'utf8');
+    fs.writeFileSync(
+      path.join(tmpRoot, 'package.json'),
+      JSON.stringify({ name: 'antigravity-context-viewer', version: '0.8.7' }),
+      'utf8'
+    );
     for (const f of [
-      'styles.css', 'template.html', 'colors.js', 'chart-palette.js', 'i18n.js', 'context-budget-engine.js',
-      'dropdown.js', 'dashboard-grid.js', 'next-prompt.js', 'context-settings-ui.js', 'host-settings.js',
-      'trend-pulse.js', 'context-inspector.js', 'quota-board.js',
-      'execution-trace.js', 'agent-collab-hub.js', 'audit-widgets.js', 'cross-session-insights.js', 'heatmap.js'
+      'styles.css',
+      'template.html',
+      'colors.js',
+      'chart-palette.js',
+      'i18n.js',
+      'context-budget-engine.js',
+      'dropdown.js',
+      'dashboard-grid.js',
+      'next-prompt.js',
+      'context-settings-ui.js',
+      'host-settings.js',
+      'trend-pulse.js',
+      'context-inspector.js',
+      'quota-board.js',
+      'execution-trace.js',
+      'agent-collab-hub.js',
+      'audit-widgets.js',
+      'cross-session-insights.js',
+      'heatmap.js'
     ]) {
       fs.copyFileSync(path.join(__dirname, '..', 'src', 'renderer', f), path.join(tmpSrc, f));
     }
@@ -1351,7 +1744,11 @@ test('热加载 12：build-renderer 检测到 truncated for diff preview 时立�
 
     const afterBytes = fs.readFileSync(truncatedMainPath);
     assert.equal(Buffer.compare(beforeBytes, afterBytes), 0, '严禁覆盖或修改截断源文件现场字节');
-    assert.equal(fs.readFileSync(tmpOut, 'utf8'), '// PREVIOUS_VALID_BUNDLE', '中止构建时不得覆写已有构建产物');
+    assert.equal(
+      fs.readFileSync(tmpOut, 'utf8'),
+      '// PREVIOUS_VALID_BUNDLE',
+      '中止构建时不得覆写已有构建产物'
+    );
 
     fs.copyFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), truncatedMainPath);
     buildRenderer({ rootDir: tmpRoot, srcDir: tmpSrc, targetFile: tmpOut });
@@ -1365,7 +1762,11 @@ test('热加载 12：build-renderer 检测到 truncated for diff preview 时立�
 test('热加载 10：live-host /runtime-info 返回 hostBuildId 且 cli 同版本不同构建指纹不盲目复用旧进程', async () => {
   const { LIVE_HOST_BUILD_ID } = require('../lib/live-host');
   const { getHostCoreBuildId, PROJECT_VERSION } = require('../lib/modules-config');
-  assert.equal(LIVE_HOST_BUILD_ID, getHostCoreBuildId(path.resolve(__dirname, '..')), 'live-host 启动固化指纹必须与 modules-config 实时计算一致');
+  assert.equal(
+    LIVE_HOST_BUILD_ID,
+    getHostCoreBuildId(path.resolve(__dirname, '..')),
+    'live-host 启动固化指纹必须与 modules-config 实时计算一致'
+  );
 
   const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-buildid-mismatch-'));
   try {
@@ -1381,12 +1782,26 @@ test('热加载 10：live-host /runtime-info 返回 hostBuildId 且 cli 同版�
     };
     fs.writeFileSync(path.join(tmpState, '.live-session.json'), JSON.stringify(staleStamp));
 
-    const fakeSnapshot = { running: true, pageFound: true, origin: 'https://127.0.0.1:59991', origins: ['https://127.0.0.1:59991'], ipcBackendVersion: '0.8.7', hasIpcBridge: true, hasQuotaIpcBridge: true };
+    const fakeSnapshot = {
+      running: true,
+      pageFound: true,
+      origin: 'https://127.0.0.1:59991',
+      origins: ['https://127.0.0.1:59991'],
+      ipcBackendVersion: '0.8.7',
+      hasIpcBridge: true,
+      hasQuotaIpcBridge: true
+    };
     const { ensureLiveBridgeIfNeeded } = require('../cli');
     const res = await ensureLiveBridgeIfNeeded(fakeSnapshot, { stateDir: tmpState });
-    assert.notEqual(res?.reused, true, '同版本不同 hostBuildId 时绝不能直接复用旧 live-host 内存进程');
+    assert.notEqual(
+      res?.reused,
+      true,
+      '同版本不同 hostBuildId 时绝不能直接复用旧 live-host 内存进程'
+    );
     if (res?.pid && Number(res.pid) !== process.pid) {
-      try { process.kill(Number(res.pid)); } catch { }
+      try {
+        process.kill(Number(res.pid));
+      } catch {}
     }
   } finally {
     try {
@@ -1394,17 +1809,19 @@ test('热加载 10：live-host /runtime-info 返回 hostBuildId 且 cli 同版�
       if (fs.existsSync(stampPath)) {
         const st = JSON.parse(fs.readFileSync(stampPath, 'utf8'));
         if (st?.pid && Number(st.pid) !== process.pid) {
-          try { process.kill(Number(st.pid)); } catch { }
+          try {
+            process.kill(Number(st.pid));
+          } catch {}
         }
       }
-    } catch { }
+    } catch {}
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
         fs.rmSync(tmpState, { recursive: true, force: true });
         break;
       } catch (err) {
         if (attempt === 9) throw err;
-        await new Promise(r => setTimeout(r, 80));
+        await new Promise((r) => setTimeout(r, 80));
       }
     }
   }
@@ -1423,15 +1840,36 @@ test('热加载 11：仅更新 meter-task-quota.js 时 hostCore 与 watchBundle 
     fs.mkdirSync(stateDir, { recursive: true });
 
     const copyList = [
-      'cli.js', 'install.js', 'restore.js', 'live-host.js', 'live-i18n.js',
-      'host-recovery.js', 'host-guard.js', 'autostart.js', 'local-api.js',
-      'meter-core.js', 'meter-renderer.js', 'meter-collector.js', 'meter-storage.js',
-      'meter-proxy.js', 'meter-cli-launcher.js', 'meter-cli-monitor.js',
-      'meter-cli-adapter.js', 'meter-cli-companion.js', 'meter-cli-ui.js',
-      'meter-context-unlock.js', 'meter-enhance.js', 'meter-rehydrate.js',
-      'meter-autoguard.js', 'meter-accounts.js', 'meter-task-quota.js',
-      'meter-next-prompt.js', 'macos-binary-utils.js', 'modules-config.js',
-      'asar-engine.js', 'package.json'
+      'cli.js',
+      'install.js',
+      'restore.js',
+      'live-host.js',
+      'live-i18n.js',
+      'host-recovery.js',
+      'host-guard.js',
+      'autostart.js',
+      'local-api.js',
+      'meter-core.js',
+      'meter-renderer.js',
+      'meter-collector.js',
+      'meter-storage.js',
+      'meter-proxy.js',
+      'meter-cli-launcher.js',
+      'meter-cli-monitor.js',
+      'meter-cli-adapter.js',
+      'meter-cli-companion.js',
+      'meter-cli-ui.js',
+      'meter-context-unlock.js',
+      'meter-enhance.js',
+      'meter-rehydrate.js',
+      'meter-autoguard.js',
+      'meter-accounts.js',
+      'meter-task-quota.js',
+      'meter-next-prompt.js',
+      'macos-binary-utils.js',
+      'modules-config.js',
+      'asar-engine.js',
+      'package.json'
     ];
     const repoRoot = path.resolve(__dirname, '..');
     for (const f of copyList) {
@@ -1497,8 +1935,16 @@ test('热加载 11：仅更新 meter-task-quota.js 时 hostCore 与 watchBundle 
     });
     const hostAfter = getHostCoreBuildId(fakeRepo);
     const bundleAfter = getWatchBundleBuildId(fakeRepo);
-    assert.notEqual(hostAfter, hostBefore, '仅修改 meter-task-quota.js 后 getHostCoreBuildId 应变化');
-    assert.notEqual(bundleAfter, bundleBefore, '仅修改 meter-task-quota.js 后 getWatchBundleBuildId 应变化');
+    assert.notEqual(
+      hostAfter,
+      hostBefore,
+      '仅修改 meter-task-quota.js 后 getHostCoreBuildId 应变化'
+    );
+    assert.notEqual(
+      bundleAfter,
+      bundleBefore,
+      '仅修改 meter-task-quota.js 后 getWatchBundleBuildId 应变化'
+    );
     assert.equal(reloadRes.selfReloaded, true, '仅修改 meter-task-quota.js 后守护进程应触发自重载');
     assert.equal(reloadRes.exitReason, 'host_bundle_reloaded');
     assert.equal(changedReloadCount, 1, '单次变更应只触发一次自重载');

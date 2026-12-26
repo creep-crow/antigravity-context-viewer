@@ -31,7 +31,14 @@ async function startTcpServer(onSocket) {
   return {
     port: server.address().port,
     close: async () => {
-      for (const s of sockets) { try { s.destroy(); } catch { } }
+      for (const s of sockets) {
+        try {
+          s.destroy();
+        } catch {}
+      }
+      try {
+        server.closeAllConnections?.();
+      } catch {}
       await new Promise((resolve) => server.close(resolve));
     }
   };
@@ -45,38 +52,53 @@ async function getFreeClosedPort() {
   return port;
 }
 
-async function runWindowsVbsLaunchCase({ t, dirName = 'case', proxyUrl, probeScriptPath, maxWaitMs = 5000, extraEnv = {} }) {
+async function runWindowsVbsLaunchCase({
+  t,
+  dirName = 'case',
+  proxyUrl,
+  probeScriptPath,
+  maxWaitMs = 5000,
+  extraEnv = {}
+}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-launch-fb-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
   const stateDir = path.join(root, dirName);
   fs.mkdirSync(stateDir, { recursive: true });
 
   const modulesFile = path.join(stateDir, 'modules.json');
-  const modulesInitial = JSON.stringify({
-    version: 1,
-    modules: { proxy: { enabled: true, proxyUrl, bypassList: 'localhost,127.0.0.1' } }
-  }, null, 2);
+  const modulesInitial = JSON.stringify(
+    {
+      version: 1,
+      modules: { proxy: { enabled: true, proxyUrl, bypassList: 'localhost,127.0.0.1' } }
+    },
+    null,
+    2
+  );
   fs.writeFileSync(modulesFile, modulesInitial, 'utf8');
 
   const outFile = path.join(stateDir, 'captured.json');
   const fakeClientJs = path.join(stateDir, 'fake client.js');
-  fs.writeFileSync(fakeClientJs, [
-    "const fs = require('node:fs');",
-    `fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({`,
-    '  argv: process.argv.slice(2),',
-    '  env: {',
-    '    HTTP_PROXY: process.env.HTTP_PROXY || "",',
-    '    HTTPS_PROXY: process.env.HTTPS_PROXY || "",',
-    '    ALL_PROXY: process.env.ALL_PROXY || "",',
-    '    NO_PROXY: process.env.NO_PROXY || "",',
-    '    ELECTRON_RUN_AS_NODE: process.env.ELECTRON_RUN_AS_NODE || "",',
-    '    AG_METER_NO_TUN_LAUNCH: process.env.AG_METER_NO_TUN_LAUNCH || "",',
-    '    AG_METER_PROXY_BYPASSED: process.env.AG_METER_PROXY_BYPASSED || "",',
-    '    AG_METER_PROXY_BYPASS_REASON: process.env.AG_METER_PROXY_BYPASS_REASON || "",',
-    '    USER_CUSTOM_ENV: process.env.USER_CUSTOM_ENV || ""',
-    '  }',
-    '}, null, 2));'
-  ].join('\n'), 'utf8');
+  fs.writeFileSync(
+    fakeClientJs,
+    [
+      "const fs = require('node:fs');",
+      `fs.writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({`,
+      '  argv: process.argv.slice(2),',
+      '  env: {',
+      '    HTTP_PROXY: process.env.HTTP_PROXY || "",',
+      '    HTTPS_PROXY: process.env.HTTPS_PROXY || "",',
+      '    ALL_PROXY: process.env.ALL_PROXY || "",',
+      '    NO_PROXY: process.env.NO_PROXY || "",',
+      '    ELECTRON_RUN_AS_NODE: process.env.ELECTRON_RUN_AS_NODE || "",',
+      '    AG_METER_NO_TUN_LAUNCH: process.env.AG_METER_NO_TUN_LAUNCH || "",',
+      '    AG_METER_PROXY_BYPASSED: process.env.AG_METER_PROXY_BYPASSED || "",',
+      '    AG_METER_PROXY_BYPASS_REASON: process.env.AG_METER_PROXY_BYPASS_REASON || "",',
+      '    USER_CUSTOM_ENV: process.env.USER_CUSTOM_ENV || ""',
+      '  }',
+      '}, null, 2));'
+    ].join('\n'),
+    'utf8'
+  );
 
   const assets = ensureWindowsProxyLauncherFiles({
     stateDir,
@@ -88,7 +110,10 @@ async function runWindowsVbsLaunchCase({ t, dirName = 'case', proxyUrl, probeScr
       chromiumBypass: 'localhost;127.0.0.1',
       envNoProxy: 'localhost,127.0.0.1'
     },
-    probeScriptPath: probeScriptPath !== undefined ? probeScriptPath : path.join(__dirname, '..', 'lib', 'launch-proxy-probe.js'),
+    probeScriptPath:
+      probeScriptPath !== undefined
+        ? probeScriptPath
+        : path.join(__dirname, '..', 'lib', 'launch-proxy-probe.js'),
     nodeExePath: process.execPath
   });
 
@@ -98,35 +123,47 @@ async function runWindowsVbsLaunchCase({ t, dirName = 'case', proxyUrl, probeScr
     fs.writeFileSync(assets.configPath, JSON.stringify(cfgObj, null, 2), 'utf8');
   }
 
-  fs.writeFileSync(assets.recordsPath, JSON.stringify({
-    'test-shortcut': {
-      targetPath: process.execPath,
-      arguments: `"${fakeClientJs}" --user-flag=keep`,
-      workingDirectory: stateDir,
-      hadManagedCdp: true
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    assets.recordsPath,
+    JSON.stringify(
+      {
+        'test-shortcut': {
+          targetPath: process.execPath,
+          arguments: `"${fakeClientJs}" --user-flag=keep`,
+          workingDirectory: stateDir,
+          hadManagedCdp: true
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const t0 = Date.now();
-  const run = spawnSync('wscript.exe', ['//B', '//Nologo', assets.vbsPath, '--ag-shortcut-id=test-shortcut'], {
-    encoding: 'utf8',
-    timeout: 15000,
-    windowsHide: true,
-    env: {
-      ...process.env,
-      HTTP_PROXY: '',
-      HTTPS_PROXY: '',
-      ALL_PROXY: '',
-      http_proxy: '',
-      https_proxy: '',
-      all_proxy: '',
-      NO_PROXY: '',
-      no_proxy: '',
-      AG_METER_NO_TUN_LAUNCH: '',
-      USER_CUSTOM_ENV: 'preserve-me',
-      ...extraEnv
+  const run = spawnSync(
+    'wscript.exe',
+    ['//B', '//Nologo', assets.vbsPath, '--ag-shortcut-id=test-shortcut'],
+    {
+      encoding: 'utf8',
+      timeout: 15000,
+      windowsHide: true,
+      env: {
+        ...process.env,
+        HTTP_PROXY: '',
+        HTTPS_PROXY: '',
+        ALL_PROXY: '',
+        http_proxy: '',
+        https_proxy: '',
+        all_proxy: '',
+        NO_PROXY: '',
+        no_proxy: '',
+        AG_METER_NO_TUN_LAUNCH: '',
+        USER_CUSTOM_ENV: 'preserve-me',
+        ...extraEnv
+      }
     }
-  });
+  );
   assert.equal(run.status, 0, run.stderr || run.stdout);
   for (let i = 0; i < 160 && !fs.existsSync(outFile); i++) {
     await new Promise((r) => setTimeout(r, 50));
@@ -137,7 +174,11 @@ async function runWindowsVbsLaunchCase({ t, dirName = 'case', proxyUrl, probeScr
   const statusFile = fs.existsSync(assets.statusFilePath)
     ? JSON.parse(fs.readFileSync(assets.statusFilePath, 'utf8'))
     : null;
-  assert.equal(fs.readFileSync(modulesFile, 'utf8'), modulesInitial, 'modules.json must never be modified by launcher');
+  assert.equal(
+    fs.readFileSync(modulesFile, 'utf8'),
+    modulesInitial,
+    'modules.json must never be modified by launcher'
+  );
   return { captured, statusFile, elapsedMs, stateDir, assets };
 }
 
@@ -157,7 +198,10 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
     dirName: '测试 代理 目录',
     proxyUrl: `http://127.0.0.1:${okProxy.port}`
   });
-  assert.ok(okRes.elapsedMs < 3500, `healthy proxy launch should be fast, got ${okRes.elapsedMs}ms`);
+  assert.ok(
+    okRes.elapsedMs < 3500,
+    `healthy proxy launch should be fast, got ${okRes.elapsedMs}ms`
+  );
   assert.ok(okRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${okProxy.port}`));
   assert.ok(okRes.captured.argv.includes('--remote-debugging-port=0'));
   assert.ok(okRes.captured.argv.includes('--user-flag=keep'));
@@ -170,7 +214,10 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
     t,
     proxyUrl: `https://127.0.0.1:${okProxy.port}`
   });
-  assert.ok(httpsOnHttp.elapsedMs < 4000, `protocol mismatch should fail fast, got ${httpsOnHttp.elapsedMs}ms`);
+  assert.ok(
+    httpsOnHttp.elapsedMs < 4000,
+    `protocol mismatch should fail fast, got ${httpsOnHttp.elapsedMs}ms`
+  );
   assert.ok(!httpsOnHttp.captured.argv.some((a) => /^--proxy-server=/i.test(a)));
   assert.ok(!httpsOnHttp.captured.argv.some((a) => /^--proxy-bypass-list=/i.test(a)));
   assert.equal(httpsOnHttp.captured.env.HTTP_PROXY, '');
@@ -196,7 +243,9 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
 
   const authProxy = await startTcpServer((sock) => {
     sock.once('data', () => {
-      sock.write('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="test"\r\n\r\n');
+      sock.write(
+        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="test"\r\n\r\n'
+      );
       sock.end();
     });
   });
@@ -211,7 +260,10 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
   assert.equal(authRes.statusFile?.bypassed, true);
   assert.ok(['proxy_auth_required', 'proxy_auth_failed'].includes(authRes.statusFile?.reason));
   const rawStatusText = fs.readFileSync(authRes.assets.statusFilePath, 'utf8');
-  assert.ok(!rawStatusText.includes('secretUser') && !rawStatusText.includes('topSecretPass'), 'credentials must never be persisted');
+  assert.ok(
+    !rawStatusText.includes('secretUser') && !rawStatusText.includes('topSecretPass'),
+    'credentials must never be persisted'
+  );
 
   const badGwProxy = await startTcpServer((sock) => {
     sock.once('data', () => {
@@ -225,13 +277,15 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
     t,
     proxyUrl: `http://127.0.0.1:${badGwProxy.port}`
   });
-  assert.ok(gwRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${badGwProxy.port}`), '502 upstream should still use proxy');
+  assert.ok(
+    gwRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${badGwProxy.port}`),
+    '502 upstream should still use proxy'
+  );
   assert.equal(gwRes.captured.env.HTTP_PROXY, `http://127.0.0.1:${badGwProxy.port}`);
   assert.equal(gwRes.statusFile?.bypassed, false);
 
   const slowProxy = await startTcpServer((sock) => {
-    sock.on('data', () => {
-    });
+    sock.on('data', () => {});
   });
   t.after(() => slowProxy.close());
 
@@ -239,7 +293,10 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
     t,
     proxyUrl: `http://127.0.0.1:${slowProxy.port}`
   });
-  assert.ok(slowRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${slowProxy.port}`), 'slow upstream should still use proxy');
+  assert.ok(
+    slowRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${slowProxy.port}`),
+    'slow upstream should still use proxy'
+  );
   assert.equal(slowRes.captured.env.HTTP_PROXY, `http://127.0.0.1:${slowProxy.port}`);
   assert.equal(slowRes.statusFile?.bypassed, false);
 
@@ -265,7 +322,10 @@ test('Windows launcher VBS+runner covers healthy, closed port, https-on-http, 40
     proxyUrl: `http://127.0.0.1:${delayedPort}`,
     maxWaitMs: 5000
   });
-  assert.ok(delayedRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${delayedPort}`), 'proxy ready after ~2s should be used');
+  assert.ok(
+    delayedRes.captured.argv.includes(`--proxy-server=http://127.0.0.1:${delayedPort}`),
+    'proxy ready after ~2s should be used'
+  );
   assert.equal(delayedRes.captured.env.HTTP_PROXY, `http://127.0.0.1:${delayedPort}`);
   assert.equal(delayedRes.statusFile?.bypassed, false);
 
@@ -291,7 +351,10 @@ test('Windows standalone No-TUN VBS launcher probes before launch and strips ELE
   const fakeJs = path.join(root, 'fake.js');
   const vbsPath = path.join(root, 'launch-antigravity-no-tun.vbs');
   const statusFilePath = path.join(root, 'launch-proxy-status.json');
-  fs.writeFileSync(fakeJs, `require('node:fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ argv: process.argv.slice(2), env: { HTTP_PROXY: process.env.HTTP_PROXY || '', ELECTRON_RUN_AS_NODE: process.env.ELECTRON_RUN_AS_NODE || '', AG_METER_PROXY_BYPASSED: process.env.AG_METER_PROXY_BYPASSED || '' } }));\n`);
+  fs.writeFileSync(
+    fakeJs,
+    `require('node:fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({ argv: process.argv.slice(2), env: { HTTP_PROXY: process.env.HTTP_PROXY || '', ELECTRON_RUN_AS_NODE: process.env.ELECTRON_RUN_AS_NODE || '', AG_METER_PROXY_BYPASSED: process.env.AG_METER_PROXY_BYPASSED || '' } }));\n`
+  );
 
   const vbs = generateWindowsNoTunVbs({
     exePath: process.execPath,
@@ -307,7 +370,15 @@ test('Windows standalone No-TUN VBS launcher probes before launch and strips ELE
     encoding: 'utf8',
     timeout: 15000,
     windowsHide: true,
-    env: { ...process.env, HTTP_PROXY: '', HTTPS_PROXY: '', ALL_PROXY: '', http_proxy: '', https_proxy: '', all_proxy: '' }
+    env: {
+      ...process.env,
+      HTTP_PROXY: '',
+      HTTPS_PROXY: '',
+      ALL_PROXY: '',
+      http_proxy: '',
+      https_proxy: '',
+      all_proxy: ''
+    }
   });
   assert.equal(run.status, 0, run.stderr || run.stdout);
   for (let i = 0; i < 160 && !fs.existsSync(outFile); i++) {
@@ -336,10 +407,17 @@ test('standard edition main-process proxy code skips broken proxy on direct laun
   const runMainCode = (proxyUrl, extraEnv = {}) => {
     const subDir = fs.mkdtempSync(path.join(root, 'run-'));
     const cfgPath = path.join(subDir, 'modules.json');
-    fs.writeFileSync(cfgPath, JSON.stringify({
-      version: 1,
-      modules: { proxy: { enabled: true, proxyUrl, bypassList: 'localhost,127.0.0.1' } }
-    }, null, 2));
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify(
+        {
+          version: 1,
+          modules: { proxy: { enabled: true, proxyUrl, bypassList: 'localhost,127.0.0.1' } }
+        },
+        null,
+        2
+      )
+    );
     const switches = [];
     const sessionProxies = [];
     const fakeEnv = {
@@ -358,11 +436,15 @@ test('standard edition main-process proxy code skips broken proxy on direct laun
     const fakeElectron = {
       app: {
         commandLine: { appendSwitch: (k, v) => switches.push([k, v]) },
-        on: () => { },
+        on: () => {},
         whenReady: () => Promise.resolve()
       },
       session: {
-        defaultSession: { setProxy: async (opt) => { sessionProxies.push(opt); } }
+        defaultSession: {
+          setProxy: async (opt) => {
+            sessionProxies.push(opt);
+          }
+        }
       }
     };
     const code = generateProxyUtilsCode();
@@ -375,34 +457,63 @@ test('standard edition main-process proxy code skips broken proxy on direct laun
       __dirname,
       console
     );
-    return { switches, fakeEnv, subDir, bootInfo: sandboxGlobal.__AG_PROXY_BOOT_INFO__, cfgRaw: fs.readFileSync(cfgPath, 'utf8') };
+    return {
+      switches,
+      fakeEnv,
+      subDir,
+      bootInfo: sandboxGlobal.__AG_PROXY_BOOT_INFO__,
+      cfgRaw: fs.readFileSync(cfgPath, 'utf8')
+    };
   };
 
   const bad = runMainCode(`https://127.0.0.1:${okProxy.port}`);
   assert.equal(bad.switches.length, 0, 'broken proxy must not append proxy-server switch');
   assert.equal(bad.fakeEnv.HTTP_PROXY, '');
   assert.equal(bad.bootInfo?.bypassed, true);
-  assert.equal(bad.fakeEnv.AG_METER_PROXY_BYPASSED, '', 'must not write AG_METER_PROXY_BYPASSED=1 into process.env');
-  assert.ok(bad.cfgRaw.includes(`https://127.0.0.1:${okProxy.port}`), 'modules.json must remain untouched');
+  assert.equal(
+    bad.fakeEnv.AG_METER_PROXY_BYPASSED,
+    '',
+    'must not write AG_METER_PROXY_BYPASSED=1 into process.env'
+  );
+  assert.ok(
+    bad.cfgRaw.includes(`https://127.0.0.1:${okProxy.port}`),
+    'modules.json must remain untouched'
+  );
 
   const relaunchedAfterDirectBypass = runMainCode(`http://127.0.0.1:${okProxy.port}`, bad.fakeEnv);
   assert.ok(
-    relaunchedAfterDirectBypass.switches.some(([k, v]) => k === 'proxy-server' && v === `http://127.0.0.1:${okProxy.port}`),
+    relaunchedAfterDirectBypass.switches.some(
+      ([k, v]) => k === 'proxy-server' && v === `http://127.0.0.1:${okProxy.port}`
+    ),
     'app.relaunch() after direct bypass must re-probe and apply healthy proxy'
   );
 
   const good = runMainCode(`http://127.0.0.1:${okProxy.port}`);
-  assert.ok(good.switches.some(([k, v]) => k === 'proxy-server' && v === `http://127.0.0.1:${okProxy.port}`));
+  assert.ok(
+    good.switches.some(([k, v]) => k === 'proxy-server' && v === `http://127.0.0.1:${okProxy.port}`)
+  );
   assert.equal(good.fakeEnv.HTTP_PROXY, `http://127.0.0.1:${okProxy.port}`);
 
-  const preBypassed = runMainCode(`http://127.0.0.1:${okProxy.port}`, { AG_METER_PROXY_BYPASSED: '1', AG_METER_PROXY_BYPASS_REASON: 'proxy_port_unreachable' });
+  const preBypassed = runMainCode(`http://127.0.0.1:${okProxy.port}`, {
+    AG_METER_PROXY_BYPASSED: '1',
+    AG_METER_PROXY_BYPASS_REASON: 'proxy_port_unreachable'
+  });
   assert.equal(preBypassed.switches.length, 0);
   assert.equal(preBypassed.fakeEnv.HTTP_PROXY, '');
   assert.equal(preBypassed.bootInfo?.bypassed, true);
-  assert.equal(preBypassed.fakeEnv.AG_METER_PROXY_BYPASSED, undefined, 'one-shot launcher flag must be consumed from process.env');
-  const relaunchedAfterLauncherBypass = runMainCode(`http://127.0.0.1:${okProxy.port}`, preBypassed.fakeEnv);
+  assert.equal(
+    preBypassed.fakeEnv.AG_METER_PROXY_BYPASSED,
+    undefined,
+    'one-shot launcher flag must be consumed from process.env'
+  );
+  const relaunchedAfterLauncherBypass = runMainCode(
+    `http://127.0.0.1:${okProxy.port}`,
+    preBypassed.fakeEnv
+  );
   assert.ok(
-    relaunchedAfterLauncherBypass.switches.some(([k, v]) => k === 'proxy-server' && v === `http://127.0.0.1:${okProxy.port}`),
+    relaunchedAfterLauncherBypass.switches.some(
+      ([k, v]) => k === 'proxy-server' && v === `http://127.0.0.1:${okProxy.port}`
+    ),
     'app.relaunch() after launcher bypass must re-probe and apply healthy proxy'
   );
 });
@@ -410,11 +521,23 @@ test('standard edition main-process proxy code skips broken proxy on direct laun
 test('restore.js in-place uninstall removes every install.js plugin file without deleting host files', async (t) => {
   const { restore } = require('../lib/restore');
   const { builtinAsar } = require('../lib/asar-engine');
-  const { INSTALL_ADDITIONS: installAdditions, RESTORE_ADDITIONS: restoreAdditions } = require('../lib/runtime-manifest');
-  assert.ok(Array.isArray(installAdditions) && installAdditions.length > 0, 'INSTALL_ADDITIONS must exist');
-  assert.ok(Array.isArray(restoreAdditions) && restoreAdditions.length > 0, 'RESTORE_ADDITIONS must exist');
+  const {
+    INSTALL_ADDITIONS: installAdditions,
+    RESTORE_ADDITIONS: restoreAdditions
+  } = require('../lib/runtime-manifest');
+  assert.ok(
+    Array.isArray(installAdditions) && installAdditions.length > 0,
+    'INSTALL_ADDITIONS must exist'
+  );
+  assert.ok(
+    Array.isArray(restoreAdditions) && restoreAdditions.length > 0,
+    'RESTORE_ADDITIONS must exist'
+  );
   for (const file of installAdditions) {
-    assert.ok(restoreAdditions.includes(file), `restore.js in-place uninstall must include ${file}`);
+    assert.ok(
+      restoreAdditions.includes(file),
+      `restore.js in-place uninstall must include ${file}`
+    );
   }
   assert.ok(restoreAdditions.includes('launch-proxy-probe.js'));
 
@@ -423,7 +546,11 @@ test('restore.js in-place uninstall removes every install.js plugin file without
   const pkgDir = path.join(tmp, 'pkg');
   const distDir = path.join(pkgDir, 'dist');
   fs.mkdirSync(distDir, { recursive: true });
-  fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.0.0' }), 'utf8');
+  fs.writeFileSync(
+    path.join(pkgDir, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version: '2.0.0' }),
+    'utf8'
+  );
   const hostUtils = [
     'function setupNodeWrapper(env) { return env; }',
     'function createWindow() {',
@@ -441,7 +568,11 @@ test('restore.js in-place uninstall removes every install.js plugin file without
   ].join('\n');
   fs.writeFileSync(path.join(distDir, 'utils.js'), hostUtils, 'utf8');
   fs.writeFileSync(path.join(distDir, 'preload.js'), '"use strict";\n', 'utf8');
-  fs.writeFileSync(path.join(distDir, 'host-own-file.js'), 'module.exports = { host: true };\n', 'utf8');
+  fs.writeFileSync(
+    path.join(distDir, 'host-own-file.js'),
+    'module.exports = { host: true };\n',
+    'utf8'
+  );
   for (const file of installAdditions) {
     fs.writeFileSync(path.join(distDir, file), '// plugin file\n', 'utf8');
   }
@@ -457,11 +588,17 @@ test('restore.js in-place uninstall removes every install.js plugin file without
   });
   assert.equal(res.inPlaceCleaned, true);
 
-  const entries = builtinAsar.listPackage(asarPath).map(e => e.replace(/^[/\\]/, '').replace(/\\/g, '/'));
+  const entries = builtinAsar
+    .listPackage(asarPath)
+    .map((e) => e.replace(/^[/\\]/, '').replace(/\\/g, '/'));
   assert.ok(entries.includes('dist/host-own-file.js'), 'host-owned files must never be removed');
   assert.ok(entries.includes('dist/utils.js'));
   for (const file of installAdditions) {
-    assert.equal(entries.includes(`dist/${file}`), false, `in-place restore must remove dist/${file}`);
+    assert.equal(
+      entries.includes(`dist/${file}`),
+      false,
+      `in-place restore must remove dist/${file}`
+    );
   }
 });
 
@@ -475,31 +612,59 @@ test('macOS, Linux, POSIX standalone, and relaunch scripts include pre-launch pr
     macLauncherDir: path.join(root, 'Apps'),
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     cdpEnabled: true,
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     sign: false
   });
   const macScript = fs.readFileSync(macRes.scriptPath, 'utf8');
   assert.ok(macScript.includes('launch-proxy-probe.js'), 'macOS launcher must invoke probe script');
   assert.ok(macScript.includes('AG_PROXY_USE=0'), 'macOS launcher must gate proxy on probe result');
-  assert.ok(macScript.includes('unset ELECTRON_RUN_AS_NODE'), 'macOS launcher must strip ELECTRON_RUN_AS_NODE');
-  assert.ok(macScript.includes('--remote-debugging-port=0'), 'macOS launcher must keep CDP flag in fallback branch');
+  assert.ok(
+    macScript.includes('unset ELECTRON_RUN_AS_NODE'),
+    'macOS launcher must strip ELECTRON_RUN_AS_NODE'
+  );
+  assert.ok(
+    macScript.includes('--remote-debugging-port=0'),
+    'macOS launcher must keep CDP flag in fallback branch'
+  );
 
   const linuxApps = path.join(root, 'linux-home', '.local', 'share', 'applications');
   fs.mkdirSync(linuxApps, { recursive: true });
-  fs.writeFileSync(path.join(linuxApps, 'antigravity.desktop'), '[Desktop Entry]\nName=Antigravity\nExec=/usr/bin/antigravity %U\n');
+  fs.writeFileSync(
+    path.join(linuxApps, 'antigravity.desktop'),
+    '[Desktop Entry]\nName=Antigravity\nExec=/usr/bin/antigravity %U\n'
+  );
   const linuxRes = configureDesktopLaunchEntries({
     platform: 'linux',
     homeDir: path.join(root, 'linux-home'),
     stateDir: path.join(root, 'linux-state'),
     execPath: '/usr/bin/antigravity',
     cdpEnabled: true,
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     allowInTest: true
   });
   const linuxWrapper = fs.readFileSync(linuxRes.wrapperPath, 'utf8');
-  assert.ok(linuxWrapper.includes('launch-proxy-probe.js'), 'Linux wrapper must invoke probe script');
-  assert.ok(linuxWrapper.includes('AG_PROXY_USE=0'), 'Linux wrapper must gate proxy on probe result');
-  assert.ok(linuxWrapper.includes('unset ELECTRON_RUN_AS_NODE'), 'Linux wrapper must strip ELECTRON_RUN_AS_NODE');
+  assert.ok(
+    linuxWrapper.includes('launch-proxy-probe.js'),
+    'Linux wrapper must invoke probe script'
+  );
+  assert.ok(
+    linuxWrapper.includes('AG_PROXY_USE=0'),
+    'Linux wrapper must gate proxy on probe result'
+  );
+  assert.ok(
+    linuxWrapper.includes('unset ELECTRON_RUN_AS_NODE'),
+    'Linux wrapper must strip ELECTRON_RUN_AS_NODE'
+  );
 
   const posixNoTun = generatePosixNoTunLauncher({
     exePath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
@@ -513,7 +678,7 @@ test('macOS, Linux, POSIX standalone, and relaunch scripts include pre-launch pr
   const spawned = [];
   const fakeSpawn = (cmd, args, opts) => {
     spawned.push({ cmd, args, opts });
-    return { unref() { } };
+    return { unref() {} };
   };
   const winState = path.join(root, 'relaunch-win');
   relaunchDesktopHost({
@@ -522,12 +687,24 @@ test('macOS, Linux, POSIX standalone, and relaunch scripts include pre-launch pr
     appDataDir: winState,
     execPath: 'D:\\Fake\\Antigravity.exe',
     cdpEnabled: true,
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     allowInTest: true,
     _spawn: fakeSpawn
   });
-  const winWorker = fs.readFileSync(path.join(winState, 'launchers', 'relaunch-worker.ps1'), 'utf8');
-  assert.ok(winWorker.includes('probeScriptPath') && winWorker.includes('$useProxy') && winWorker.includes('CreateNoWindow = $true'));
+  const winWorker = fs.readFileSync(
+    path.join(winState, 'launchers', 'relaunch-worker.ps1'),
+    'utf8'
+  );
+  assert.ok(
+    winWorker.includes('probeScriptPath') &&
+      winWorker.includes('$useProxy') &&
+      winWorker.includes('CreateNoWindow = $true')
+  );
 
   relaunchDesktopHost({
     platform: 'darwin',
@@ -535,12 +712,19 @@ test('macOS, Linux, POSIX standalone, and relaunch scripts include pre-launch pr
     appDataDir: path.join(root, 'relaunch-mac'),
     execPath: '/Applications/Antigravity.app',
     cdpEnabled: true,
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     allowInTest: true,
     _spawn: fakeSpawn
   });
   const macRelaunchCmd = spawned[spawned.length - 1].args[1];
-  assert.ok(macRelaunchCmd.includes('launch-proxy-probe.js') && macRelaunchCmd.includes('AG_PROXY_USE'));
+  assert.ok(
+    macRelaunchCmd.includes('launch-proxy-probe.js') && macRelaunchCmd.includes('AG_PROXY_USE')
+  );
 
   relaunchDesktopHost({
     platform: 'linux',
@@ -548,12 +732,19 @@ test('macOS, Linux, POSIX standalone, and relaunch scripts include pre-launch pr
     appDataDir: path.join(root, 'relaunch-linux'),
     execPath: '/usr/bin/antigravity',
     cdpEnabled: true,
-    proxySpec: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', chromiumBypass: 'localhost', envNoProxy: 'localhost' },
+    proxySpec: {
+      enabled: true,
+      proxyUrl: 'http://127.0.0.1:7897',
+      chromiumBypass: 'localhost',
+      envNoProxy: 'localhost'
+    },
     allowInTest: true,
     _spawn: fakeSpawn
   });
   const linuxRelaunchCmd = spawned[spawned.length - 1].args[1];
-  assert.ok(linuxRelaunchCmd.includes('launch-proxy-probe.js') && linuxRelaunchCmd.includes('AG_PROXY_USE'));
+  assert.ok(
+    linuxRelaunchCmd.includes('launch-proxy-probe.js') && linuxRelaunchCmd.includes('AG_PROXY_USE')
+  );
 });
 
 test('launch proxy bypass i18n covers all 20 locales and sidecar-i18n.json without credential leakage', () => {
@@ -571,7 +762,15 @@ test('launch proxy bypass i18n covers all 20 locales and sidecar-i18n.json witho
       assert.ok(data[k].trim().length > 0, `${file} empty ${k}`);
     }
   }
-  const sidecarI18n = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'sidecars/panel/sidecar-i18n.json'), 'utf8'));
-  assert.ok(sidecarI18n['zh-CN']?.['sidecar.proxyBypassedNotice'], 'sidecar-i18n.json missing zh-CN sidecar.proxyBypassedNotice');
-  assert.ok(sidecarI18n.en?.['sidecar.proxyBypassedNotice'], 'sidecar-i18n.json missing en sidecar.proxyBypassedNotice');
+  const sidecarI18n = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'sidecars/panel/sidecar-i18n.json'), 'utf8')
+  );
+  assert.ok(
+    sidecarI18n['zh-CN']?.['sidecar.proxyBypassedNotice'],
+    'sidecar-i18n.json missing zh-CN sidecar.proxyBypassedNotice'
+  );
+  assert.ok(
+    sidecarI18n.en?.['sidecar.proxyBypassedNotice'],
+    'sidecar-i18n.json missing en sidecar.proxyBypassedNotice'
+  );
 });

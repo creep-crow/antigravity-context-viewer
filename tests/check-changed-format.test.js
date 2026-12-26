@@ -9,12 +9,29 @@ const { execFileSync } = require('node:child_process');
 
 const {
   PRETTIER_PKG,
+  batchPaths,
   splitNullLines,
   collectChangedFiles,
   filterFormattableFiles,
   resolveNpxLauncher,
   main
 } = require('../scripts/check-changed-format');
+
+test('Prettier batches stay below the Windows shell limit and preserve each path exactly once', () => {
+  const files = Array.from(
+    { length: 220 },
+    (_, i) => `tests/ nested path ${i}/large-pr-format-regression.test.js`
+  );
+  const batches = batchPaths(files);
+  assert.ok(batches.length > 1);
+  assert.deepEqual(batches.flat(), files);
+  for (const batch of batches) {
+    assert.ok(batch.length > 0);
+    assert.ok(batch.reduce((sum, file) => sum + file.length + 3, 0) <= 6000);
+  }
+  assert.deepEqual(batchPaths([]), []);
+  assert.deepEqual(batchPaths(['abc', 'def', 'g'], 12), [['abc', 'def'], ['g']]);
+});
 
 test('splitNullLines preserves leading and trailing spaces in NUL-delimited Git paths', () => {
   const raw = ' sample change.js\0dir/ nested .json\0trailing-space.md \0\0';

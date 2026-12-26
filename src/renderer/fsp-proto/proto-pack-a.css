@@ -1412,7 +1412,6 @@
   #fsp-cpop *,
   #fsp-proto-tip {
     animation: none !important;
-    transition-property: opacity, background-color, color !important;
-    transition-duration: 120ms !important;
+    transition: none !important;
   }
 }

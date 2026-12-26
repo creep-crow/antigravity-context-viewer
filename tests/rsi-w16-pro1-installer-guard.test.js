@@ -20,12 +20,45 @@ function sha256Buffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
+function getEnvValueCaseInsensitive(env, name) {
+  const target = String(name || '').toLowerCase();
+  for (const [k, v] of Object.entries(env || {})) {
+    if (k.toLowerCase() === target && typeof v === 'string' && v.trim()) {
+      return v.trim();
+    }
+  }
+  return '';
+}
+
+function buildWin32PowerShell51Env(baseEnv = process.env) {
+  const nextEnv = {};
+  for (const [k, v] of Object.entries(baseEnv || {})) {
+    if (k.toLowerCase() === 'psmodulepath') continue;
+    nextEnv[k] = v;
+  }
+  const systemRoot =
+    getEnvValueCaseInsensitive(baseEnv, 'SystemRoot') ||
+    getEnvValueCaseInsensitive(baseEnv, 'windir') ||
+    'C:\\Windows';
+  const programFiles = getEnvValueCaseInsensitive(baseEnv, 'ProgramFiles') || 'C:\\Program Files';
+  nextEnv.PSModulePath = [
+    path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules'),
+    path.win32.join(programFiles, 'WindowsPowerShell', 'Modules')
+  ].join(';');
+  return nextEnv;
+}
+
 function runPowerShellScript(script, timeoutMs = 15000) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
   return execFileSync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
-    { encoding: 'utf8', windowsHide: true, timeout: timeoutMs }
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: timeoutMs,
+      env: buildWin32PowerShell51Env(process.env)
+    }
   );
 }
 
@@ -94,7 +127,26 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
   assert.ok(copyIdx > hashIdx);
   assert.ok(psBody.includes('$probeStream.Dispose()'));
 
+  const samplePwsh7Env = {
+    SystemRoot: 'C:\\Windows',
+    ProgramFiles: 'C:\\Program Files',
+    PSMODULEPATH:
+      'C:\\Program Files\\PowerShell\\7\\Modules;C:\\Users\\runner\\Documents\\PowerShell\\Modules'
+  };
+  const ps51SampleEnv = buildWin32PowerShell51Env(samplePwsh7Env);
+  assert.equal(
+    ps51SampleEnv.PSModulePath,
+    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules;C:\\Program Files\\WindowsPowerShell\\Modules'
+  );
+  assert.equal(Object.hasOwn(ps51SampleEnv, 'PSMODULEPATH'), false);
+  assert.equal(
+    samplePwsh7Env.PSMODULEPATH,
+    'C:\\Program Files\\PowerShell\\7\\Modules;C:\\Users\\runner\\Documents\\PowerShell\\Modules'
+  );
+
   if (process.platform !== 'win32') return;
+
+  const ps51Env = buildWin32PowerShell51Env(process.env);
 
   const lockHolderScript = [
     `$p = ${JSON.stringify(targetAsar)}`,
@@ -110,8 +162,13 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
   const lockChild = spawn(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', lockEncoded],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: ps51Env }
   );
+
+  let lockStderr = '';
+  lockChild.stderr.on('data', (chunk) => {
+    lockStderr += chunk.toString('utf8');
+  });
 
   await new Promise((resolve, reject) => {
     let out = '';
@@ -141,8 +198,17 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
       '-File',
       psPath
     ],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: ps51Env }
   );
+
+  let workerStdout = '';
+  let workerStderr = '';
+  workerChild.stdout.on('data', (chunk) => {
+    workerStdout += chunk.toString('utf8');
+  });
+  workerChild.stderr.on('data', (chunk) => {
+    workerStderr += chunk.toString('utf8');
+  });
 
   let sawTempWhileLocked = false;
   const pollStopAt = Date.now() + 800;
@@ -160,8 +226,16 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
     new Promise((resolve) => lockChild.on('close', (code) => resolve(code))),
     new Promise((resolve) => workerChild.on('close', (code) => resolve(code)))
   ]);
-  assert.equal(lockExit, 0);
-  assert.equal(workerExit, 0);
+  assert.equal(
+    lockExit,
+    0,
+    `lock holder exited with ${lockExit}; stderr=${lockStderr.trim() || '(empty)'}`
+  );
+  assert.equal(
+    workerExit,
+    0,
+    `worker exited with ${workerExit}; stderr=${workerStderr.trim() || '(empty)'}; stdout=${workerStdout.trim() || '(empty)'}`
+  );
 
   assert.equal(sha256Buffer(fs.readFileSync(targetAsar)), expectedSha);
   const manifestBytes = fs.readFileSync(manifestPath);
@@ -437,7 +511,8 @@ test('R16-02B: quoteWin32Argv 与 spawnPersistentGuardDaemon 严格遵循 Comman
   const fakeNode = path.join(tmp, 'node.exe');
   fs.writeFileSync(fakeCli, 'process.exit(0);\n', 'utf8');
   fs.writeFileSync(fakeNode, 'fake-node-binary', 'utf8');
-  const rootTargetWithTrailingSlash = path.parse(tmp).root;
+  const rootTargetWithTrailingSlash =
+    process.platform === 'win32' ? path.parse(tmp).root : path.join(tmp, 'winroot\\');
 
   let capturedCmdLine = null;
   const spawnRes = hostGuard.spawnPersistentGuardDaemon({

@@ -66,50 +66,120 @@ function createRichMockDom() {
         }
         return false;
       },
-      get scrollTop() { return el._scrollTop; },
-      set scrollTop(v) { el._scrollTop = Math.max(0, Number(v) || 0); },
-      get scrollLeft() { return el._scrollLeft; },
-      set scrollLeft(v) { el._scrollLeft = Math.max(0, Number(v) || 0); },
-      get scrollHeight() { return el._scrollHeight; },
-      set scrollHeight(v) { el._scrollHeight = Math.max(0, Number(v) || 0); },
-      get clientHeight() { return el._clientHeight; },
-      set clientHeight(v) { el._clientHeight = Math.max(0, Number(v) || 0); },
-      get scrollWidth() { return el._scrollWidth; },
-      set scrollWidth(v) { el._scrollWidth = Math.max(0, Number(v) || 0); },
-      get clientWidth() { return el._clientWidth; },
-      set clientWidth(v) { el._clientWidth = Math.max(0, Number(v) || 0); },
-      get offsetWidth() { return el._clientWidth || 100; },
-      get offsetHeight() { return el._clientHeight || 32; },
-      get offsetLeft() { return 0; },
-      get childElementCount() { return el.children.length; },
-      get firstChild() { return el.children[0] || null; },
-      get firstElementChild() { return el.children[0] || null; },
-      get lastElementChild() { return el.children[el.children.length - 1] || null; },
+      get scrollTop() {
+        return el._scrollTop;
+      },
+      set scrollTop(v) {
+        el._scrollTop = Math.max(0, Number(v) || 0);
+      },
+      get scrollLeft() {
+        return el._scrollLeft;
+      },
+      set scrollLeft(v) {
+        el._scrollLeft = Math.max(0, Number(v) || 0);
+      },
+      get scrollHeight() {
+        return el._scrollHeight;
+      },
+      set scrollHeight(v) {
+        el._scrollHeight = Math.max(0, Number(v) || 0);
+      },
+      get clientHeight() {
+        return el._clientHeight;
+      },
+      set clientHeight(v) {
+        el._clientHeight = Math.max(0, Number(v) || 0);
+      },
+      get scrollWidth() {
+        return el._scrollWidth;
+      },
+      set scrollWidth(v) {
+        el._scrollWidth = Math.max(0, Number(v) || 0);
+      },
+      get clientWidth() {
+        return el._clientWidth;
+      },
+      set clientWidth(v) {
+        el._clientWidth = Math.max(0, Number(v) || 0);
+      },
+      get offsetWidth() {
+        return el._clientWidth || 100;
+      },
+      get offsetHeight() {
+        return el._clientHeight || 32;
+      },
+      get offsetLeft() {
+        return 0;
+      },
+      get childElementCount() {
+        return el.children.length;
+      },
+      get firstChild() {
+        return el.children[0] || null;
+      },
+      get firstElementChild() {
+        return el.children[0] || null;
+      },
+      get lastElementChild() {
+        return el.children[el.children.length - 1] || null;
+      },
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
       },
-      get nextElementSibling() { return el.nextSibling; },
-      style: new Proxy({}, {
-        set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
-        get(t, k) {
-          if (k === 'setProperty') return (p, v) => { t[p] = String(v); const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase()); t[c] = String(v); styleMap.set(p, String(v)); };
-          if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
-          if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-          return t[k] || '';
+      get nextElementSibling() {
+        return el.nextSibling;
+      },
+      style: new Proxy(
+        {},
+        {
+          set(t, k, v) {
+            t[k] = String(v);
+            styleMap.set(k, String(v));
+            return true;
+          },
+          get(t, k) {
+            if (k === 'setProperty')
+              return (p, v) => {
+                t[p] = String(v);
+                const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
+                t[c] = String(v);
+                styleMap.set(p, String(v));
+              };
+            if (k === 'removeProperty')
+              return (p) => {
+                delete t[p];
+                styleMap.delete(p);
+              };
+            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+            return t[k] || '';
+          }
         }
-      }),
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      ),
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) { el.children = []; _text = String(v ?? ''); },
-      get innerHTML() { return _html; },
+      set textContent(v) {
+        el.children = [];
+        _text = String(v ?? '');
+      },
+      get innerHTML() {
+        return _html;
+      },
       set innerHTML(v) {
         _html = String(v ?? '');
         for (const c of el.children) c.parentElement = null;
@@ -131,22 +201,47 @@ function createRichMockDom() {
         return sr;
       },
       classList: {
-        add(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => c && s.add(c)); el.className = [...s].join(' '); },
-        remove(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.delete(c)); el.className = [...s].join(' '); },
-        toggle(c, f) { const on = f === undefined ? !this.contains(c) : Boolean(f); if (on) this.add(c); else this.remove(c); return on; },
-        contains(c) { return el.className.split(/\s+/).includes(c); }
+        add(...cs) {
+          const s = new Set(el.className.split(/\s+/).filter(Boolean));
+          cs.forEach((c) => c && s.add(c));
+          el.className = [...s].join(' ');
+        },
+        remove(...cs) {
+          const s = new Set(el.className.split(/\s+/).filter(Boolean));
+          cs.forEach((c) => s.delete(c));
+          el.className = [...s].join(' ');
+        },
+        toggle(c, f) {
+          const on = f === undefined ? !this.contains(c) : Boolean(f);
+          if (on) this.add(c);
+          else this.remove(c);
+          return on;
+        },
+        contains(c) {
+          return el.className.split(/\s+/).includes(c);
+        }
       },
-      setAttribute(k, v) { attrs.set(String(k), String(v)); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       toggleAttribute(k, f) {
         const on = f === undefined ? !attrs.has(String(k)) : Boolean(f);
         if (on) attrs.set(String(k), '');
         else attrs.delete(String(k));
         return on;
       },
-      getBoundingClientRect() { return { left: 260, top: 0, right: 1280, bottom: 800, width: 1020, height: 800 }; },
+      getBoundingClientRect() {
+        return { left: 260, top: 0, right: 1280, bottom: 800, width: 1020, height: 800 };
+      },
       appendChild(ch) {
         if (!ch) return ch;
         if (ch.nodeType === 11) {
@@ -186,47 +281,67 @@ function createRichMockDom() {
         el.children = [];
         for (const n of nodes) if (n) el.appendChild(n);
       },
-      remove() { if (el.parentElement) el.parentElement.removeChild(el); },
-      contains(node) { return node === el || el.children.some((c) => c.contains(node)); },
+      remove() {
+        if (el.parentElement) el.parentElement.removeChild(el);
+      },
+      contains(node) {
+        return node === el || el.children.some((c) => c.contains(node));
+      },
       matches(sel) {
-        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
-          if (part === '*') return true;
-          let r = part;
-          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
-          let m;
-          while ((m = attrRe.exec(part)) !== null) {
-            const [, k, op, val] = m;
-            const actual = el.getAttribute(k);
-            if (actual === null) return false;
-            if (op === '=' && actual !== val) return false;
-            if (op === '^=' && !actual.startsWith(val)) return false;
-            if (op === '*=' && !actual.includes(val)) return false;
-            r = r.replace(m[0], '');
-          }
-          const idM = r.match(/#([\w-]+)/);
-          if (idM) { if (el.id !== idM[1]) return false; r = r.replace(idM[0], ''); }
-          for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
-            if (!el.classList.contains(cm[1])) return false;
-            r = r.replace(cm[0], '');
-          }
-          const tagPart = r.trim();
-          if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
-          return true;
-        });
+        return String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .some((part) => {
+            if (part === '*') return true;
+            let r = part;
+            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
+            let m;
+            while ((m = attrRe.exec(part)) !== null) {
+              const [, k, op, val] = m;
+              const actual = el.getAttribute(k);
+              if (actual === null) return false;
+              if (op === '=' && actual !== val) return false;
+              if (op === '^=' && !actual.startsWith(val)) return false;
+              if (op === '*=' && !actual.includes(val)) return false;
+              r = r.replace(m[0], '');
+            }
+            const idM = r.match(/#([\w-]+)/);
+            if (idM) {
+              if (el.id !== idM[1]) return false;
+              r = r.replace(idM[0], '');
+            }
+            for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
+              if (!el.classList.contains(cm[1])) return false;
+              r = r.replace(cm[0], '');
+            }
+            const tagPart = r.trim();
+            if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
+            return true;
+          });
       },
       closest(sel) {
         let cur = el;
-        while (cur) { if (cur.matches(sel)) return cur; cur = cur.parentElement; }
+        while (cur) {
+          if (cur.matches(sel)) return cur;
+          cur = cur.parentElement;
+        }
         return null;
       },
       querySelectorAll(sel) {
-        const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         const result = [];
         const seen = new Set();
         const collectSingle = (rootNode, simpleSel) => {
           const list = [];
           const walk = (n) => {
-            for (const c of n.children) { if (c.matches(simpleSel)) list.push(c); walk(c); }
+            for (const c of n.children) {
+              if (c.matches(simpleSel)) list.push(c);
+              walk(c);
+            }
           };
           walk(rootNode);
           return list;
@@ -240,13 +355,20 @@ function createRichMockDom() {
             curSet = next;
           }
           for (const hit of curSet) {
-            if (!seen.has(hit)) { seen.add(hit); result.push(hit); }
+            if (!seen.has(hit)) {
+              seen.add(hit);
+              result.push(hit);
+            }
           }
         }
         return result;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
-      getElementById(id) { return el.querySelector(`#${id}`); },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
+      getElementById(id) {
+        return el.querySelector(`#${id}`);
+      },
       setSelectionRange(start, end, dir = 'none') {
         el.selectionStart = Number(start);
         el.selectionEnd = Number(end);
@@ -282,15 +404,21 @@ function createRichMockDom() {
           button: ev?.button ?? 0,
           defaultPrevented: false,
           stopped: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this.stopped = true; },
-          stopImmediatePropagation() { this.stopped = true; }
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this.stopped = true;
+          },
+          stopImmediatePropagation() {
+            this.stopped = true;
+          }
         };
-        for (const fn of (capListeners.get(eventObj.type) || [])) {
+        for (const fn of capListeners.get(eventObj.type) || []) {
           fn(eventObj);
           if (eventObj.stopped) return !eventObj.defaultPrevented;
         }
-        for (const fn of (listeners.get(eventObj.type) || [])) {
+        for (const fn of listeners.get(eventObj.type) || []) {
           fn(eventObj);
           if (eventObj.stopped) return !eventObj.defaultPrevented;
         }
@@ -300,15 +428,28 @@ function createRichMockDom() {
         if (el.disabled) return;
         const chain = [];
         let cur = el;
-        while (cur) { chain.unshift(cur); cur = cur.parentElement || cur.host; }
-        const ev = { type: 'click', target: el, detail: 1, composedPath: () => [...chain].reverse(), stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
-        for (const fn of (docListeners.get('click:capture') || [])) fn(ev);
+        while (cur) {
+          chain.unshift(cur);
+          cur = cur.parentElement || cur.host;
+        }
+        const ev = {
+          type: 'click',
+          target: el,
+          detail: 1,
+          composedPath: () => [...chain].reverse(),
+          stopped: false,
+          preventDefault() {},
+          stopPropagation() {
+            this.stopped = true;
+          }
+        };
+        for (const fn of docListeners.get('click:capture') || []) fn(ev);
         for (const node of chain) {
-          for (const fn of (node._capListeners?.get('click') || [])) fn(ev);
+          for (const fn of node._capListeners?.get('click') || []) fn(ev);
           if (ev.stopped) return;
         }
         for (let i = chain.length - 1; i >= 0; i--) {
-          for (const fn of (chain[i]._listeners?.get('click') || [])) fn(ev);
+          for (const fn of chain[i]._listeners?.get('click') || []) fn(ev);
           if (ev.stopped) return;
         }
       },
@@ -331,8 +472,16 @@ function createRichMockDom() {
     activeElement: null,
     visibilityState: 'visible',
     hidden: false,
-    createElement: (tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
-    createElementNS: (_ns, tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
+    createElement: (tag) => {
+      const n = mkEl(tag);
+      n.ownerDocument = doc;
+      return n;
+    },
+    createElementNS: (_ns, tag) => {
+      const n = mkEl(tag);
+      n.ownerDocument = doc;
+      return n;
+    },
     createDocumentFragment: () => {
       const f = mkEl('#fragment');
       f.nodeType = 11;
@@ -364,7 +513,7 @@ function createRichMockDom() {
         preventDefault() {},
         stopPropagation() {}
       };
-      for (const fn of (docListeners.get(k) || [])) fn(eventObj);
+      for (const fn of docListeners.get(k) || []) fn(eventObj);
     }
   };
   htmlEl.ownerDocument = doc;
@@ -412,7 +561,7 @@ function createRichMockDom() {
       winListeners.get(type)?.delete(fn);
     },
     dispatchEvent(ev) {
-      for (const fn of (winListeners.get(ev?.type) || [])) fn(ev);
+      for (const fn of winListeners.get(ev?.type) || []) fn(ev);
       return true;
     }
   };
@@ -622,7 +771,18 @@ test('R3-12A: compact-right-pane filters pure modifier keys and repeat keydowns,
   assert.equal(ctrl.getListenerStats().timerCount, 0);
 
   for (const modKey of ['Control', 'Meta', 'Alt', 'Shift', 'AltGraph']) {
-    doc.dispatchDocEvent('keydown', { key: modKey, ctrlKey: modKey === 'Control', metaKey: modKey === 'Meta', altKey: modKey === 'Alt', shiftKey: modKey === 'Shift', repeat: false }, true);
+    doc.dispatchDocEvent(
+      'keydown',
+      {
+        key: modKey,
+        ctrlKey: modKey === 'Control',
+        metaKey: modKey === 'Meta',
+        altKey: modKey === 'Alt',
+        shiftKey: modKey === 'Shift',
+        repeat: false
+      },
+      true
+    );
     doc.dispatchDocEvent('keydown', { key: modKey, ctrlKey: true, repeat: true }, true);
   }
   assert.equal(ctrl.getListenerStats().timerCount, 0);
@@ -718,13 +878,14 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
     window: win,
     lang: 'zh-CN',
     onReadFile: async ({ path: p }) => ({ ...fileStore[p] }),
-    onWriteFile: ({ path: p, content }) => new Promise((resolve) => {
-      pendingWrites.set(p, () => {
-        fileStore[p].content = content;
-        fileStore[p].mtimeMs += 1000;
-        resolve({ ok: true, mtimeMs: fileStore[p].mtimeMs, sizeBytes: content.length });
-      });
-    })
+    onWriteFile: ({ path: p, content }) =>
+      new Promise((resolve) => {
+        pendingWrites.set(p, () => {
+          fileStore[p].content = content;
+          fileStore[p].mtimeMs += 1000;
+          resolve({ ok: true, mtimeMs: fileStore[p].mtimeMs, sizeBytes: content.length });
+        });
+      })
   });
 
   const openA = await ctrl.openFile('D:/ws/alpha.js');
@@ -747,7 +908,9 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
 
   const saveBtnBefore = sr.querySelector('[data-testid="ag-aux-save-file"]');
   assert.equal(saveBtnBefore.disabled, false);
-  const titleElA = stripEl.querySelector(`[data-ag-aux-tab-id="${openA.tabId}"] [data-ag-aux-file-title="true"]`);
+  const titleElA = stripEl.querySelector(
+    `[data-ag-aux-tab-id="${openA.tabId}"] [data-ag-aux-file-title="true"]`
+  );
   assert.equal(titleElA.textContent, '● alpha.js');
 
   taA1.dispatchEvent({ type: 'keydown', key: 's', ctrlKey: true });
@@ -815,15 +978,20 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
   assert.equal(taBAfterBgSave.scrollTop, 140);
   assert.equal(taBAfterBgSave.selectionStart, 3);
   assert.equal(taBAfterBgSave.selectionEnd, 8);
-  const titleElAAfterBg = stripEl.querySelector(`[data-ag-aux-tab-id="${openA.tabId}"] [data-ag-aux-file-title="true"]`);
+  const titleElAAfterBg = stripEl.querySelector(
+    `[data-ag-aux-tab-id="${openA.tabId}"] [data-ag-aux-file-title="true"]`
+  );
   assert.equal(titleElAAfterBg.textContent, 'alpha.js');
 
   const wrapA = stripEl.querySelector(`[data-ag-aux-tab-id="${openA.tabId}"]`);
   const activateBtnA = wrapA.querySelector('[data-ag-aux-file-tab="true"]');
   const closeBtnA = wrapA.querySelector(`[data-ag-aux-file-close="${openA.tabId}"]`);
+  const wrapB = stripEl.querySelector(`[data-ag-aux-tab-id="${openB.tabId}"]`);
+  const activateBtnB = wrapB.querySelector('[data-ag-aux-file-tab="true"]');
   assert.equal(activateBtnA.tagName, 'BUTTON');
   assert.equal(activateBtnA.type, 'button');
-  assert.equal(activateBtnA.tabIndex, 0);
+  assert.equal(activateBtnA.tabIndex, -1);
+  assert.equal(activateBtnB.tabIndex, 0);
   assert.equal(closeBtnA.tagName, 'BUTTON');
   assert.equal(closeBtnA.type, 'button');
   assert.equal(closeBtnA.tabIndex, 0);
@@ -843,7 +1011,10 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
 
   const closeBtnB = stripEl.querySelector(`[data-ag-aux-file-close="${openB.tabId}"]`);
   closeBtnB.dispatchEvent({ type: 'keydown', key: ' ' });
-  assert.equal(ctrl.getTabs().some((t) => t.id === openB.tabId), false);
+  assert.equal(
+    ctrl.getTabs().some((t) => t.id === openB.tabId),
+    false
+  );
   assert.equal(ctrl.getTabs().length, 1);
 
   ctrl.dispose();
@@ -852,10 +1023,16 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
 test('R3-12B (Chromium): real browser verifies sibling close button keyboard Tab/Enter/Space accessibility and Ctrl+S focus/scroll preservation', (t) => {
   const browser = [
     process.env.AG_TEST_BROWSER_PATH,
+    process.env.CHROME_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
   ].find((p) => p && fs.existsSync(p));
   if (!browser) {
     t.skip('No Chromium/Edge executable available');
@@ -868,7 +1045,9 @@ test('R3-12B (Chromium): real browser verifies sibling close button keyboard Tab
   const htmlFile = path.join(tmp, 'r3-12b.html');
   const modUrl = pathToFileURL(path.join(ROOT_DIR, 'src/renderer/aux-file-tabs.js')).href;
 
-  fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8">
+  fs.writeFileSync(
+    htmlFile,
+    `<!doctype html><meta charset="utf-8">
     <div data-side-panel-open="true">
       <div data-side-panel-focus-scope="true">
         <div data-side-panel-strip="true" id="strip" style="width:520px;height:40px;display:flex;align-items:center;">
@@ -933,27 +1112,63 @@ test('R3-12B (Chromium): real browser verifies sibling close button keyboard Tab
         assert(Math.abs(ta1Back.scrollTop - 260) <= 2, 'Tab switch back scrollTop mismatch: ' + ta1Back.scrollTop);
         assert(ta1Back.selectionStart === 30 && ta1Back.selectionEnd === 45, 'Tab switch back selection mismatch');
 
+        const getActButtons = () => Array.from(document.querySelectorAll('[data-ag-aux-file-tab="true"]'));
+        const wrap1 = document.querySelector('[data-ag-aux-tab-id="' + r1.tabId + '"]');
+        const act1 = wrap1.querySelector('[data-ag-aux-file-tab="true"]');
+        const close1 = wrap1.querySelector('[data-ag-aux-file-close="' + r1.tabId + '"]');
         const wrap2 = document.querySelector('[data-ag-aux-tab-id="' + r2.tabId + '"]');
         const act2 = wrap2.querySelector('[data-ag-aux-file-tab="true"]');
         const close2 = wrap2.querySelector('[data-ag-aux-file-close="' + r2.tabId + '"]');
         assert(act2.tagName === 'BUTTON' && close2.tagName === 'BUTTON', 'both controls must be native buttons');
         assert(!act2.contains(close2) && act2.parentElement === close2.parentElement, 'close button must be sibling of activate button');
-        assert(close2.tabIndex === 0 && act2.tabIndex === 0, 'both buttons must be keyboard focusable');
-        close2.focus();
-        assert(document.activeElement === close2, 'close button must receive focus');
-        close2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        assert(JSON.stringify(getActButtons().map((b) => b.tabIndex)) === '[0,-1]', 'active tab 1 must expose roving tabIndex [0, -1]');
+        assert(close1.tabIndex === 0 && close2.tabIndex === 0, 'close buttons must remain keyboard focusable with tabIndex 0');
+
+        act1.focus();
+        assert(document.activeElement === act1, 'active tab 1 button must receive focus');
+        act1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        const actButtonsAfterRight = getActButtons();
+        assert(JSON.stringify(actButtonsAfterRight.map((b) => b.tabIndex)) === '[-1,0]', 'ArrowRight must update roving tabIndex to [-1, 0]');
+        assert(ctrl.getActiveTabId() === r2.tabId, 'ArrowRight must activate tab 2');
+        assert(document.activeElement === actButtonsAfterRight[1], 'ArrowRight must move focus to tab 2 activation button');
+
+        const wrap2After = document.querySelector('[data-ag-aux-tab-id="' + r2.tabId + '"]');
+        const close2After = wrap2After.querySelector('[data-ag-aux-file-close="' + r2.tabId + '"]');
+        assert(close2After.tabIndex === 0, 'tab 2 close button must remain tabIndex 0 after ArrowRight');
+        close2After.focus();
+        assert(document.activeElement === close2After, 'close button must receive focus');
+        close2After.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         assert(ctrl.getTabs().length === 1, 'Enter on close button must close tab');
+
+        const wrap1After = document.querySelector('[data-ag-aux-tab-id="' + r1.tabId + '"]');
+        const close1After = wrap1After.querySelector('[data-ag-aux-file-close="' + r1.tabId + '"]');
+        close1After.focus();
+        assert(document.activeElement === close1After, 'remaining close button must receive focus');
+        close1After.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+        assert(ctrl.getTabs().length === 0, 'Space on close button must close remaining tab');
 
         ctrl.dispose();
         document.body.textContent = 'PASS';
       })().catch((e) => { document.body.textContent = 'ERR:' + (e.stack || e); });
-    </script>`, 'utf8');
+    </script>`,
+    'utf8'
+  );
 
-  const dom = execFileSync(browser, [
-    '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-    '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=3000',
-    '--dump-dom', pathToFileURL(htmlFile).href
-  ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  const dom = execFileSync(
+    browser,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--no-first-run',
+      '--disable-gpu',
+      '--no-proxy-server',
+      '--user-data-dir=' + path.join(tmp, 'prof'),
+      '--virtual-time-budget=3000',
+      '--dump-dom',
+      pathToFileURL(htmlFile).href
+    ],
+    { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+  );
   const body = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim();
   assert.equal(body, 'PASS');
 });

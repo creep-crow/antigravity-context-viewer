@@ -65,29 +65,37 @@ function createIssue161Harness(options = {}) {
       lastCheckpointIndex: -1
     }
   };
-  let saveSettingsHandler = options.saveSettingsHandler || (async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    return { ok: true };
-  });
+  let saveSettingsHandler =
+    options.saveSettingsHandler ||
+    (async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return { ok: true };
+    });
 
   function singleSelectorMatches(node, rawPart) {
     const p = String(rawPart || '').trim();
     if (!p || !node || node.nodeType !== 1) return false;
     if (p === '.surface-composer [data-lexical-editor="true"][contenteditable="true"]') {
-      return node.getAttribute?.('data-lexical-editor') === 'true'
-        && node.getAttribute?.('contenteditable') === 'true'
-        && Boolean(node.closest?.('.surface-composer'));
+      return (
+        node.getAttribute?.('data-lexical-editor') === 'true' &&
+        node.getAttribute?.('contenteditable') === 'true' &&
+        Boolean(node.closest?.('.surface-composer'))
+      );
     }
     if (p === '.surface-composer button[data-testid="stop-button"]') {
-      return node.tagName === 'BUTTON'
-        && node.getAttribute?.('data-testid') === 'stop-button'
-        && Boolean(node.closest?.('.surface-composer'));
+      return (
+        node.tagName === 'BUTTON' &&
+        node.getAttribute?.('data-testid') === 'stop-button' &&
+        Boolean(node.closest?.('.surface-composer'))
+      );
     }
     if (p.startsWith('.surface-composer button[aria-label^="')) {
       const m = p.match(/aria-label\^="([^"]+)"/);
-      return node.tagName === 'BUTTON'
-        && Boolean(m && String(node.getAttribute?.('aria-label') || '').startsWith(m[1]))
-        && Boolean(node.closest?.('.surface-composer'));
+      return (
+        node.tagName === 'BUTTON' &&
+        Boolean(m && String(node.getAttribute?.('aria-label') || '').startsWith(m[1])) &&
+        Boolean(node.closest?.('.surface-composer'))
+      );
     }
     if (p === 'button[data-testid="send-button"]') {
       return node.tagName === 'BUTTON' && node.getAttribute?.('data-testid') === 'send-button';
@@ -113,7 +121,10 @@ function createIssue161Harness(options = {}) {
   }
 
   function matchesSelector(node, sel) {
-    const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = String(sel || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     return parts.some((p) => singleSelectorMatches(node, p));
   }
 
@@ -173,15 +184,21 @@ function createIssue161Harness(options = {}) {
           this.children = [];
         }
       },
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && docElements.get(prev) === node) docElements.delete(prev);
         attrs.set('id', String(v));
         if (v) docElements.set(String(v), node);
       },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const list = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -225,7 +242,11 @@ function createIssue161Harness(options = {}) {
       },
       appendChild(child) {
         if (!child) return child;
-        if (child.parentElement && child.parentElement !== this && typeof child.remove === 'function') {
+        if (
+          child.parentElement &&
+          child.parentElement !== this &&
+          typeof child.remove === 'function'
+        ) {
           child.remove();
         } else if (child.parentElement === this) {
           const curIdx = this.children.indexOf(child);
@@ -272,7 +293,7 @@ function createIssue161Harness(options = {}) {
       querySelectorAll(sel) {
         const res = [];
         const walk = (n) => {
-          for (const c of (n.children || [])) {
+          for (const c of n.children || []) {
             if (matchesSelector(c, sel)) res.push(c);
             walk(c);
           }
@@ -353,13 +374,23 @@ function createIssue161Harness(options = {}) {
         this.dispatchEvent({ type, target: this, ...extra });
       },
       getClientRects() {
-        if (!this.isConnected || this.hidden || this.style.display === 'none' || this.style.visibility === 'hidden') {
+        if (
+          !this.isConnected ||
+          this.hidden ||
+          this.style.display === 'none' ||
+          this.style.visibility === 'hidden'
+        ) {
           return [];
         }
         return [{ left: 20, top: 20, width: 120, height: 28 }];
       },
       getBoundingClientRect() {
-        if (!this.isConnected || this.hidden || this.style.display === 'none' || this.style.visibility === 'hidden') {
+        if (
+          !this.isConnected ||
+          this.hidden ||
+          this.style.display === 'none' ||
+          this.style.visibility === 'hidden'
+        ) {
           return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
         }
         return { left: 20, top: 20, width: 120, height: 28, right: 140, bottom: 48 };
@@ -369,11 +400,25 @@ function createIssue161Harness(options = {}) {
       },
       set innerHTML(val) {
         _innerHtml = String(val || '');
-        if (_innerHtml && (this.id === 'ag-cm-host-settings-page' || this.id === 'ag-cm-host-settings-nav')) {
+        if (
+          _innerHtml &&
+          (this.id === 'ag-cm-host-settings-page' || this.id === 'ag-cm-host-settings-nav')
+        ) {
           this.children = [];
           const stack = [this];
-          const voidTags = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect']);
-          const tagRe = /<(\/?)(section|button|input|select|span|h1|h2|p|div|header|label|svg|path|circle|rect)\b([^>]*)>/gi;
+          const voidTags = new Set([
+            'input',
+            'img',
+            'br',
+            'hr',
+            'meta',
+            'link',
+            'path',
+            'circle',
+            'rect'
+          ]);
+          const tagRe =
+            /<(\/?)(section|button|input|select|span|h1|h2|p|div|header|label|svg|path|circle|rect)\b([^>]*)>/gi;
           for (const m of _innerHtml.matchAll(tagRe)) {
             const isClosing = m[1] === '/';
             const tag = m[2].toLowerCase();
@@ -394,7 +439,9 @@ function createIssue161Harness(options = {}) {
             if (idMatch) sub.id = idMatch[1];
             const classMatch = rawAttrs.match(/\bclass="([^"]*)"/i);
             if (classMatch) sub.className = classMatch[1];
-            for (const am of rawAttrs.matchAll(/\b(data-[a-z0-9-]+|role|type|value|min|max|aria-[a-z-]+)="([^"]*)"/gi)) {
+            for (const am of rawAttrs.matchAll(
+              /\b(data-[a-z0-9-]+|role|type|value|min|max|aria-[a-z-]+)="([^"]*)"/gi
+            )) {
               sub.setAttribute(am[1], am[2]);
             }
             stack[stack.length - 1].appendChild(sub);
@@ -418,8 +465,12 @@ function createIssue161Harness(options = {}) {
       }
       return elements.get(id);
     },
-    querySelectorAll() { return []; },
-    querySelector() { return null; },
+    querySelectorAll() {
+      return [];
+    },
+    querySelector() {
+      return null;
+    },
     addEventListener() {},
     removeEventListener() {}
   });
@@ -528,7 +579,7 @@ function createIssue161Harness(options = {}) {
       },
       dispatchEvent(ev = {}) {
         const t = ev.type || ev;
-        for (const fn of (docListeners.get(t) || [])) fn(ev);
+        for (const fn of docListeners.get(t) || []) fn(ev);
       }
     },
     window: {
@@ -670,15 +721,28 @@ function createIssue161Harness(options = {}) {
     sendButton,
     createMockNode,
     getNow: () => currentNowMs,
-    setNow: (ms) => { currentNowMs = ms; },
-    advanceMs: (deltaMs) => { currentNowMs += deltaMs; return currentNowMs; },
-    setCascadeStatus: (st) => { cascadeStatus = st; },
-    setScanPayload: (next) => { scanPayload = next; },
-    setSaveSettingsHandler: (fn) => { saveSettingsHandler = fn; },
+    setNow: (ms) => {
+      currentNowMs = ms;
+    },
+    advanceMs: (deltaMs) => {
+      currentNowMs += deltaMs;
+      return currentNowMs;
+    },
+    setCascadeStatus: (st) => {
+      cascadeStatus = st;
+    },
+    setScanPayload: (next) => {
+      scanPayload = next;
+    },
+    setSaveSettingsHandler: (fn) => {
+      saveSettingsHandler = fn;
+    },
     mountAndOpenNativeSettings,
     clearOnboardingDialogs,
     dispose: () => {
-      try { sandbox.__AGContextMeter?.dispose?.(); } catch {}
+      try {
+        sandbox.__AGContextMeter?.dispose?.();
+      } catch {}
     },
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   };
@@ -705,17 +769,26 @@ test('Issue #161 后端配置校验与归一化: autoCompactIdleMinutes 严格�
     assert.equal(initialRead.uiPreferences.autoCompactIdleMinutes, 5);
 
     for (const invalidVal of [-1, 181, 3.5, '5', null, true]) {
-      const badRes = collector.savePluginSettings({ uiPreferences: { autoCompactIdleMinutes: invalidVal } }, { targetDir: tmpDir });
+      const badRes = collector.savePluginSettings(
+        { uiPreferences: { autoCompactIdleMinutes: invalidVal } },
+        { targetDir: tmpDir }
+      );
       assert.equal(badRes.ok, false);
       assert.equal(badRes.error, '自动压缩等待时长必须为 0 到 180 的整数分钟');
     }
 
-    const saveZero = collector.savePluginSettings({ uiPreferences: { autoCompactIdleMinutes: 0 } }, { targetDir: tmpDir });
+    const saveZero = collector.savePluginSettings(
+      { uiPreferences: { autoCompactIdleMinutes: 0 } },
+      { targetDir: tmpDir }
+    );
     assert.equal(saveZero.ok, true);
     const readZero = collector.getPluginSettings({ targetDir: tmpDir });
     assert.equal(readZero.uiPreferences.autoCompactIdleMinutes, 0);
 
-    const saveMax = collector.savePluginSettings({ uiPreferences: { autoCompactIdleMinutes: 180 } }, { targetDir: tmpDir });
+    const saveMax = collector.savePluginSettings(
+      { uiPreferences: { autoCompactIdleMinutes: 180 } },
+      { targetDir: tmpDir }
+    );
     assert.equal(saveMax.ok, true);
     const readMax = collector.getPluginSettings({ targetDir: tmpDir });
     assert.equal(readMax.uiPreferences.autoCompactIdleMinutes, 180);
@@ -898,7 +971,10 @@ test('Issue #161 实测 4: 单会话 10 分钟冷却 + pct < threshold - 5 回�
     secondHarness.clearOnboardingDialogs();
     await secondHarness.api.scanForTest();
     secondHarness.advanceMs(2 * 60 * 1000);
-    assert.equal(await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }), true);
+    assert.equal(
+      await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }),
+      true
+    );
     assert.equal(secondHarness.sentCompacts.length, 1);
     secondHarness.api.clearCompactingTransitionForTest('completed');
 
@@ -912,8 +988,14 @@ test('Issue #161 实测 4: 单会话 10 分钟冷却 + pct < threshold - 5 回�
       session: { steps: 14, lastCheckpointIndex: 1, lastModelStepAt: 14 }
     });
     await secondHarness.api.scanForTest();
-    assert.equal(await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }), false);
-    assert.equal(secondHarness.api.getAutoCompactRuntimeStateForTest().cooldown?.lockedAbovePct, false);
+    assert.equal(
+      await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }),
+      false
+    );
+    assert.equal(
+      secondHarness.api.getAutoCompactRuntimeStateForTest().cooldown?.lockedAbovePct,
+      false
+    );
 
     secondHarness.advanceMs(1 * 60 * 1000);
     secondHarness.setScanPayload({
@@ -926,11 +1008,17 @@ test('Issue #161 实测 4: 单会话 10 分钟冷却 + pct < threshold - 5 回�
     });
     await secondHarness.api.scanForTest();
     secondHarness.advanceMs(2 * 60 * 1000);
-    assert.equal(await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }), false);
+    assert.equal(
+      await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }),
+      false
+    );
     assert.equal(secondHarness.sentCompacts.length, 1);
 
     secondHarness.advanceMs(6 * 60 * 1000);
-    assert.equal(await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }), true);
+    assert.equal(
+      await secondHarness.api.maybeAutoCompactForTest({ bypassCheckThrottle: true }),
+      true
+    );
     assert.equal(secondHarness.sentCompacts.length, 2);
   } finally {
     h.dispose();
@@ -969,7 +1057,12 @@ test('Issue #161 实测 5: 设置页独立保存 autoCompactIdleMinutes（含 0 
     assert.ok(String(toast?.textContent || '').includes('0'));
 
     let resolveSlow = null;
-    h.setSaveSettingsHandler(() => new Promise((resolve) => { resolveSlow = resolve; }));
+    h.setSaveSettingsHandler(
+      () =>
+        new Promise((resolve) => {
+          resolveSlow = resolve;
+        })
+    );
     idleInp.focus();
     idleInp.value = '12';
     idleInp.blur();
@@ -997,8 +1090,14 @@ test('Issue #161 实测 5: 设置页独立保存 autoCompactIdleMinutes（含 0 
 });
 
 test('Issue #161 实测 6: v1.1.64 动态显示 New 标与 v1.1.64 版本签，升至 v1.1.65 后 New 标自动消失且保留 v1.1.64 + 21 语零报错', async () => {
-  assert.equal(settingsUiMod.SETTING_ROW_SINCE_VERSIONS['ag-ns-row-auto-compact-idle-minutes'], '1.1.64');
-  assert.equal(settingsUiMod.resolveSettingSinceVersion('ag-ns-row-auto-compact-idle-minutes'), '1.1.64');
+  assert.equal(
+    settingsUiMod.SETTING_ROW_SINCE_VERSIONS['ag-ns-row-auto-compact-idle-minutes'],
+    '1.1.64'
+  );
+  assert.equal(
+    settingsUiMod.resolveSettingSinceVersion('ag-ns-row-auto-compact-idle-minutes'),
+    '1.1.64'
+  );
 
   const h = createIssue161Harness();
   try {
@@ -1031,15 +1130,19 @@ test('Issue #161 实测 6: v1.1.64 动态显示 New 标与 v1.1.64 版本签，�
     assert.equal(newNodeAt165, null);
     assert.equal(idleRow.hasAttribute('data-ag-has-new-badge'), false);
 
+    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
     const localesReport = validateAllLocales();
     assert.equal(localesReport.ok, true);
-    assert.equal(localesReport.totalLanguages, 21);
+    assert.equal(localesReport.totalLanguages, PANEL_LANGUAGES.length);
 
     const strictAudit = runStrictI18nAudit();
     assert.equal(strictAudit.ok, true);
     assert.equal(strictAudit.totalViolations, 0);
 
-    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
+    const i18nSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
+      'utf8'
+    );
     const descMatch = i18nSrc.match(/'ns\.autoCompactIdle\.desc':\s*\{\s*'zh-CN':\s*'([^']+)'/);
     assert.ok(descMatch);
     assert.equal(descMatch[1].includes('。'), false);

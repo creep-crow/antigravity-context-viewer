@@ -12,18 +12,38 @@ const collector = require('../lib/meter-collector.js');
 function createMockDom() {
   const observers = [];
   class MockClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    add(...cls) { cls.forEach(c => this._set.add(c)); this._sync(); }
-    remove(...cls) { cls.forEach(c => this._set.delete(c)); this._sync(); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => this._set.add(c));
+      this._sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._sync();
+    }
     toggle(c, force) {
       const on = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (on) this._set.add(c); else this._set.delete(c);
+      if (on) this._set.add(c);
+      else this._set.delete(c);
       this._sync();
       return on;
     }
-    contains(c) { return this._set.has(c); }
-    _sync() { this._el._className = [...this._set].join(' '); }
-    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    contains(c) {
+      return this._set.has(c);
+    }
+    _sync() {
+      this._el._className = [...this._set].join(' ');
+    }
+    _fromStr(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
   }
 
   class MockNode {
@@ -43,10 +63,19 @@ function createMockDom() {
       this.title = '';
       this._listeners = new Map();
     }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.attributes.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.attributes.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._fromStr(v);
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -55,32 +84,48 @@ function createMockDom() {
       }
       return false;
     }
-    get childElementCount() { return this.children.filter(c => c instanceof MockNode).length; }
+    get childElementCount() {
+      return this.children.filter((c) => c instanceof MockNode).length;
+    }
     get lastElementChild() {
-      const els = this.children.filter(c => c instanceof MockNode);
+      const els = this.children.filter((c) => c instanceof MockNode);
       return els.length ? els[els.length - 1] : null;
     }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
+      return idx >= 0 && idx + 1 < this.parentElement.children.length
+        ? this.parentElement.children[idx + 1]
+        : null;
     }
     getBoundingClientRect() {
-      return this.hidden ? { left: 0, top: 0, width: 0, height: 0 } : { left: 960, top: 12, width: 28, height: 24 };
+      return this.hidden
+        ? { left: 0, top: 0, width: 0, height: 0 }
+        : { left: 960, top: 12, width: 28, height: 24 };
     }
     get textContent() {
       if (!this.children.length) return this._textContent;
-      return this.children.map(c => c.textContent ?? c.nodeValue ?? '').join('');
+      return this.children.map((c) => c.textContent ?? c.nodeValue ?? '').join('');
     }
     set textContent(v) {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    setAttribute(k, v) { this.attributes.set(k, String(v)); }
-    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
-    hasAttribute(k) { return this.attributes.has(k); }
-    removeAttribute(k) { this.attributes.delete(k); }
-    getClientRects() { return this.hidden ? [] : [{ width: 340, height: 600 }]; }
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(k);
+    }
+    removeAttribute(k) {
+      this.attributes.delete(k);
+    }
+    getClientRects() {
+      return this.hidden ? [] : [{ width: 340, height: 600 }];
+    }
     _notifyObservers() {
       for (const ob of observers) {
         if (ob.active && ob.target === this) {
@@ -138,7 +183,10 @@ function createMockDom() {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return this.classList.contains(p.slice(1));
@@ -172,7 +220,9 @@ function createMockDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       const list = this._listeners.get(type) || [];
       list.push(fn);
@@ -188,27 +238,46 @@ function createMockDom() {
       const evt = { type, target: this, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const fn of list) fn(evt);
     }
-    click() { this.dispatchEvent('click'); }
-    focus() { this.dispatchEvent('focus'); }
-    blur() { this.dispatchEvent('blur'); }
+    click() {
+      this.dispatchEvent('click');
+    }
+    focus() {
+      this.dispatchEvent('focus');
+    }
+    blur() {
+      this.dispatchEvent('blur');
+    }
   }
 
   const doc = {
     head: null,
     body: null,
     _docListeners: new Map(),
-    createElement(tag) { return new MockNode(tag, doc); },
-    createTextNode(txt) { return { nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null }; },
+    createElement(tag) {
+      return new MockNode(tag, doc);
+    },
+    createTextNode(txt) {
+      return { nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null };
+    },
     createDocumentFragment() {
       return {
         _isFrag: true,
         children: [],
-        appendChild(c) { this.children.push(c); return c; }
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
       };
     },
-    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null; },
-    querySelector(sel) { return doc.body.querySelector(sel); },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
     addEventListener(type, fn) {
       const list = doc._docListeners.get(type) || [];
       list.push(fn);
@@ -229,12 +298,27 @@ function createMockDom() {
   doc.body = new MockNode('body', doc);
 
   class MockMutationObserver {
-    constructor(cb) { this.cb = cb; this.target = null; this.active = false; observers.push(this); }
-    observe(target) { this.target = target; this.active = true; }
-    disconnect() { this.active = false; this.target = null; }
+    constructor(cb) {
+      this.cb = cb;
+      this.target = null;
+      this.active = false;
+      observers.push(this);
+    }
+    observe(target) {
+      this.target = target;
+      this.active = true;
+    }
+    disconnect() {
+      this.active = false;
+      this.target = null;
+    }
   }
 
-  return { doc, MockMutationObserver, getActiveObservers: () => observers.filter(o => o.active).length };
+  return {
+    doc,
+    MockMutationObserver,
+    getActiveObservers: () => observers.filter((o) => o.active).length
+  };
 }
 
 test('1. 压缩线观测学习：同模型同窗口最近 5 次中位数、去重与防误记', () => {
@@ -249,56 +333,127 @@ test('1. 压缩线观测学习：同模型同窗口最近 5 次中位数、去�
   assert.equal(th0.tokens, null);
   assert.equal(th0.source, 'none');
 
-  assert.equal(store.recordObservation({
-    confirmed: true, modelSwitched: true, sessionId: 's1', modelKey: 'Gemini 4 Neon',
-    windowTokens: 512000, beforeTokens: 400000, afterTokens: 80000, eventKey: 'bad-switch'
-  }).recorded, false);
-  assert.equal(store.recordObservation({
-    confirmed: true, prevSessionId: 's0', sessionId: 's1', modelKey: 'Gemini 4 Neon',
-    windowTokens: 512000, beforeTokens: 400000, afterTokens: 80000, eventKey: 'bad-cross'
-  }).recorded, false);
-  assert.equal(store.recordObservation({
-    confirmed: false, sessionId: 's1', modelKey: 'Gemini 4 Neon',
-    windowTokens: 512000, beforeTokens: 400000, afterTokens: 80000, eventKey: 'bad-unconfirmed'
-  }).recorded, false);
-  assert.equal(store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 }).tokens, null);
+  assert.equal(
+    store.recordObservation({
+      confirmed: true,
+      modelSwitched: true,
+      sessionId: 's1',
+      modelKey: 'Gemini 4 Neon',
+      windowTokens: 512000,
+      beforeTokens: 400000,
+      afterTokens: 80000,
+      eventKey: 'bad-switch'
+    }).recorded,
+    false
+  );
+  assert.equal(
+    store.recordObservation({
+      confirmed: true,
+      prevSessionId: 's0',
+      sessionId: 's1',
+      modelKey: 'Gemini 4 Neon',
+      windowTokens: 512000,
+      beforeTokens: 400000,
+      afterTokens: 80000,
+      eventKey: 'bad-cross'
+    }).recorded,
+    false
+  );
+  assert.equal(
+    store.recordObservation({
+      confirmed: false,
+      sessionId: 's1',
+      modelKey: 'Gemini 4 Neon',
+      windowTokens: 512000,
+      beforeTokens: 400000,
+      afterTokens: 80000,
+      eventKey: 'bad-unconfirmed'
+    }).recorded,
+    false
+  );
+  assert.equal(
+    store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 }).tokens,
+    null
+  );
 
-  for (const [idx, before] of [[1, 418000], [2, 420000], [3, 423000]]) {
+  for (const [idx, before] of [
+    [1, 418000],
+    [2, 420000],
+    [3, 423000]
+  ]) {
     const r = store.recordObservation({
-      confirmed: true, sessionId: 's1', modelKey: 'Gemini 4 Neon · High',
-      windowTokens: 512000, beforeTokens: before, afterTokens: 86000, eventKey: `ev-${idx}`
+      confirmed: true,
+      sessionId: 's1',
+      modelKey: 'Gemini 4 Neon · High',
+      windowTokens: 512000,
+      beforeTokens: before,
+      afterTokens: 86000,
+      eventKey: `ev-${idx}`
     });
     assert.equal(r.recorded, true);
   }
-  assert.equal(store.recordObservation({
-    confirmed: true, sessionId: 's1', modelKey: 'Gemini 4 Neon',
-    windowTokens: 512000, beforeTokens: 420000, afterTokens: 86000, eventKey: 'ev-2'
-  }).reason, 'duplicate_event');
+  assert.equal(
+    store.recordObservation({
+      confirmed: true,
+      sessionId: 's1',
+      modelKey: 'Gemini 4 Neon',
+      windowTokens: 512000,
+      beforeTokens: 420000,
+      afterTokens: 86000,
+      eventKey: 'ev-2'
+    }).reason,
+    'duplicate_event'
+  );
 
   const th3 = store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 });
   assert.equal(th3.tokens, 420000);
   assert.equal(th3.source, 'observed_median');
   assert.equal(th3.sampleCount, 3);
 
-  assert.equal(store.getThreshold({ modelKey: 'Claude Sonnet', windowTokens: 512000 }).tokens, null);
-  assert.equal(store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 1000000 }).tokens, null);
+  assert.equal(
+    store.getThreshold({ modelKey: 'Claude Sonnet', windowTokens: 512000 }).tokens,
+    null
+  );
+  assert.equal(
+    store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 1000000 }).tokens,
+    null
+  );
 
-  for (const [idx, before] of [[4, 430000], [5, 440000], [6, 450000]]) {
+  for (const [idx, before] of [
+    [4, 430000],
+    [5, 440000],
+    [6, 450000]
+  ]) {
     store.recordObservation({
-      confirmed: true, sessionId: 's1', modelKey: 'Gemini 4 Neon',
-      windowTokens: 512000, beforeTokens: before, afterTokens: 90000, eventKey: `ev-${idx}`
+      confirmed: true,
+      sessionId: 's1',
+      modelKey: 'Gemini 4 Neon',
+      windowTokens: 512000,
+      beforeTokens: before,
+      afterTokens: 90000,
+      eventKey: `ev-${idx}`
     });
   }
   const obs = store.getObservations('Gemini 4 Neon', 512000);
   assert.equal(obs.length, 5);
-  assert.equal(store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 }).tokens, 430000);
+  assert.equal(
+    store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 }).tokens,
+    430000
+  );
 
-  const thHost = store.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000, hostThresholdTokens: 410000 });
+  const thHost = store.getThreshold({
+    modelKey: 'Gemini 4 Neon',
+    windowTokens: 512000,
+    hostThresholdTokens: 410000
+  });
   assert.equal(thHost.tokens, 410000);
   assert.equal(thHost.source, 'host');
 
   const storeReloaded = compactMod.createCompactionLineStore({ storage: mockStorage });
-  assert.equal(storeReloaded.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 }).tokens, 430000);
+  assert.equal(
+    storeReloaded.getThreshold({ modelKey: 'Gemini 4 Neon', windowTokens: 512000 }).tokens,
+    430000
+  );
 });
 
 test('2. 压缩预测：区分窗口剩余与距压缩线、15% 阈值、至少 2 次可比正增长才估轮数', () => {
@@ -324,7 +479,10 @@ test('2. 压缩预测：区分窗口剩余与距压缩线、15% 阈值、至少 
     compactionLine: line,
     annotatedTurns: [
       { record: { stepIndex: 1 }, comparison: { comparable: true, delta: 12000 } },
-      { record: { stepIndex: 2 }, comparison: { comparable: false, delta: null, reasonCode: 'model_switched' } },
+      {
+        record: { stepIndex: 2 },
+        comparison: { comparable: false, delta: null, reasonCode: 'model_switched' }
+      },
       { record: { stepIndex: 3 }, comparison: { comparable: true, delta: 14000 } }
     ]
   });
@@ -353,10 +511,17 @@ test('3. 七类与官方分段归一：消息下钻保留区分、工具结果�
   const rpDetail = rpMod.computeRightPaneSessionDetail({
     sessionId: 'sess-abc-123456',
     latest: { actual: 301000, budget: 512000, model: 'Gemini 4 Neon' },
-    calls: [{
-      callId: 'c1', cascadeId: 'sess-abc-123456', stepIndex: 10,
-      model: 'Gemini 4 Neon', inputTokens: 31000, cacheReadTokens: 270000, windowTokens: 512000
-    }]
+    calls: [
+      {
+        callId: 'c1',
+        cascadeId: 'sess-abc-123456',
+        stepIndex: 10,
+        model: 'Gemini 4 Neon',
+        inputTokens: 31000,
+        cacheReadTokens: 270000,
+        windowTokens: 512000
+      }
+    ]
   });
 
   const model = compactMod.buildCompactContextModel({
@@ -392,17 +557,17 @@ test('3. 七类与官方分段归一：消息下钻保留区分、工具结果�
   const rowSum = model.rows.reduce((s, r) => s + r.tokens, 0);
   assert.equal(rowSum, 301000);
 
-  const msgRow = model.rows.find(r => r.key === 'messages');
+  const msgRow = model.rows.find((r) => r.key === 'messages');
   assert.ok(msgRow);
   assert.equal(msgRow.tokens, 91000);
   assert.equal(msgRow.children.length, 2);
-  assert.equal(msgRow.children.find(c => c.key === 'user').rawTokens, 30000);
-  assert.equal(msgRow.children.find(c => c.key === 'assistant').rawTokens, 61000);
+  assert.equal(msgRow.children.find((c) => c.key === 'user').rawTokens, 30000);
+  assert.equal(msgRow.children.find((c) => c.key === 'assistant').rawTokens, 61000);
 
-  assert.equal(model.rows.find(r => r.key === 'toolResults').tokens, 142000);
-  assert.equal(model.rows.find(r => r.key === 'systemTools').tokens, 15000);
-  assert.equal(model.rows.find(r => r.key === 'mcpTools').tokens, 11000);
-  assert.equal(model.rows.find(r => r.key === 'unaccounted').tokens, 18000);
+  assert.equal(model.rows.find((r) => r.key === 'toolResults').tokens, 142000);
+  assert.equal(model.rows.find((r) => r.key === 'systemTools').tokens, 15000);
+  assert.equal(model.rows.find((r) => r.key === 'mcpTools').tokens, 11000);
+  assert.equal(model.rows.find((r) => r.key === 'unaccounted').tokens, 18000);
 
   assert.equal(model.deferredItems.length, 1);
   assert.equal(model.deferredItems[0].tokens, 149000);
@@ -446,14 +611,20 @@ test('4. 额度视图：脱敏账号、5H/7D 分级、仅开启自动切号显�
     quotaView: qView,
     accountEmail: 'elvis2006@gmail.com',
     autoQuotaEnabled: false,
-    autoSwitchConfig: { enabled: true, targets: [{ poolKey: 'gemini', windowKey: '5h', thresholdPct: 20 }] },
+    autoSwitchConfig: {
+      enabled: true,
+      targets: [{ poolKey: 'gemini', windowKey: '5h', thresholdPct: 20 }]
+    },
     nowMs: now
   });
   assert.match(qOn.windows[0].autoSwitchText, /20%/);
   assert.equal(qOn.windows[1].autoSwitchText, '');
   assert.equal(qOn.statusText, '自动查询已关闭');
 
-  const qUnauth = compactMod.buildCompactQuotaModel({ lang: 'zh-CN', quotaView: { syncState: 'unauthenticated' } });
+  const qUnauth = compactMod.buildCompactQuotaModel({
+    lang: 'zh-CN',
+    quotaView: { syncState: 'unauthenticated' }
+  });
   assert.equal(qUnauth.isUnauth, true);
   assert.equal(qUnauth.statusText, '未登录');
 });
@@ -479,21 +650,34 @@ test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单�
     let switchedMode = null;
     const ctrl = compactMod.createCompactRightPaneController({
       document: doc,
-      onSelectDisplayMode: (m) => { switchedMode = m; }
+      onSelectDisplayMode: (m) => {
+        switchedMode = m;
+      }
     });
 
     const ctxModel = compactMod.buildCompactContextModel({
       lang: 'zh-CN',
       theme: 'dark',
       rpDetail: {
-        sessionId: 's-live', usedTokens: 301000, usedSource: 'reported',
-        limitTokens: 512000, modelKey: 'gemini 4 neon', recentTurns: []
+        sessionId: 's-live',
+        usedTokens: 301000,
+        usedSource: 'reported',
+        limitTokens: 512000,
+        modelKey: 'gemini 4 neon',
+        recentTurns: []
       },
       dbContext: {
         usedTokens: 301000,
         maxTokens: 512000,
         groups: [
-          { label: 'Chat Messages', tokens: 91000, children: [{ label: 'USER_INPUT', tokens: 30000 }, { label: 'ASSISTANT', tokens: 61000 }] },
+          {
+            label: 'Chat Messages',
+            tokens: 91000,
+            children: [
+              { label: 'USER_INPUT', tokens: 30000 },
+              { label: 'ASSISTANT', tokens: 61000 }
+            ]
+          },
           { label: 'Tools', tokens: 26000, children: [] }
         ]
       },
@@ -503,8 +687,17 @@ test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单�
       lang: 'zh-CN',
       accountEmail: 'elvis123@gmail.com',
       quotaView: {
-        syncState: 'ok', fetchedAtMs: Date.now() - 60000, planTierName: 'PRO',
-        activePool: { key: 'gemini', title: 'Gemini', buckets: [{ windowKey: '5h', remainingFraction: 0.59 }, { windowKey: 'weekly', remainingFraction: 0.89 }] }
+        syncState: 'ok',
+        fetchedAtMs: Date.now() - 60000,
+        planTierName: 'PRO',
+        activePool: {
+          key: 'gemini',
+          title: 'Gemini',
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.59 },
+            { windowKey: 'weekly', remainingFraction: 0.89 }
+          ]
+        }
       }
     });
 
@@ -539,7 +732,10 @@ test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单�
     assert.equal(ctxToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(doc.querySelector('[data-testid="ag-compact-context-body"]').hidden, false);
     ctxToggle.click();
-    assert.equal(doc.querySelector('[data-testid="ag-compact-context-toggle"]').getAttribute('aria-expanded'), 'false');
+    assert.equal(
+      doc.querySelector('[data-testid="ag-compact-context-toggle"]').getAttribute('aria-expanded'),
+      'false'
+    );
     assert.equal(doc.querySelector('[data-testid="ag-compact-context-body"]').hidden, true);
     doc.querySelector('[data-testid="ag-compact-context-toggle"]').click();
     assert.equal(doc.querySelector('[data-testid="ag-compact-context-body"]').hidden, false);
@@ -553,7 +749,9 @@ test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单�
     doc.body.appendChild(headerBar);
     const ovModeCtrl = compactMod.createOverviewModeToggleController({
       document: doc,
-      onToggleDisplayMode: () => { switchedMode = 'full'; }
+      onToggleDisplayMode: () => {
+        switchedMode = 'full';
+      }
     });
     ovModeCtrl.sync({ displayMode: 'compact', lang: 'zh-CN', theme: 'dark' });
     const topRightToggle = doc.querySelector('#ag-overview-mode-toggle-btn');
@@ -578,28 +776,43 @@ test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单�
 test('6. collector 持久化 displayMode 与 compactionLineObservations 且不破坏 sessionCockpitLayout', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-compact-settings-'));
   try {
-    collector.savePluginSettings({
-      sessionCockpitLayout: {
-        presetId: 'cockpit',
-        widgets: [
-          { id: 'overview-kpi', visible: true, span: 12 },
-          { id: 'context-inspector', visible: true, span: 6 }
-        ]
-      }
-    }, { agDir: tmpDir });
+    collector.savePluginSettings(
+      {
+        sessionCockpitLayout: {
+          presetId: 'cockpit',
+          widgets: [
+            { id: 'overview-kpi', visible: true, span: 12 },
+            { id: 'context-inspector', visible: true, span: 6 }
+          ]
+        }
+      },
+      { agDir: tmpDir }
+    );
 
     const obsDump = {
       schemaVersion: 1,
       buckets: {
         'gemini 4 neon::512000': [
-          { eventKey: 'e1', sessionId: 's1', modelKey: 'gemini 4 neon', windowTokens: 512000, beforeTokens: 420000, afterTokens: 86000, releasedTokens: 334000, timestamp: 1733500000000 }
+          {
+            eventKey: 'e1',
+            sessionId: 's1',
+            modelKey: 'gemini 4 neon',
+            windowTokens: 512000,
+            beforeTokens: 420000,
+            afterTokens: 86000,
+            releasedTokens: 334000,
+            timestamp: 1733500000000
+          }
         ]
       }
     };
-    collector.savePluginSettings({
-      displayMode: 'compact',
-      compactionLineObservations: obsDump
-    }, { agDir: tmpDir });
+    collector.savePluginSettings(
+      {
+        displayMode: 'compact',
+        compactionLineObservations: obsDump
+      },
+      { agDir: tmpDir }
+    );
 
     const loaded = collector.getPluginSettings({ agDir: tmpDir });
     assert.equal(loaded.displayMode, 'compact');
@@ -630,7 +843,9 @@ test('7. 概览旁常驻精简/完整快捷开关：精确挂载在切换概览�
   let mode = 'full';
   const ctrl = compactMod.createOverviewModeToggleController({
     document: doc,
-    onToggleDisplayMode: () => { mode = mode === 'compact' ? 'full' : 'compact'; }
+    onToggleDisplayMode: () => {
+      mode = mode === 'compact' ? 'full' : 'compact';
+    }
   });
 
   const r1 = ctrl.sync({ displayMode: mode, lang: 'zh-CN', theme: 'dark' });
@@ -642,8 +857,16 @@ test('7. 概览旁常驻精简/完整快捷开关：精确挂载在切换概览�
   assert.equal(toggleBtn.getAttribute('aria-pressed'), null);
   assert.equal(toggleBtn.getAttribute('data-state'), null);
   assert.equal(toggleBtn.getAttribute('data-mode-icon'), 'full');
-  assert.equal(String(toggleBtn.textContent || '').includes('精简'), false, '切换按钮应使用纯图标而非文字标签');
-  assert.equal(toggleBtn.getAttribute('title'), null, '纯图标按钮改用原生同款胶囊 Tooltip，不应保留系统原生 title 属性');
+  assert.equal(
+    String(toggleBtn.textContent || '').includes('精简'),
+    false,
+    '切换按钮应使用纯图标而非文字标签'
+  );
+  assert.equal(
+    toggleBtn.getAttribute('title'),
+    null,
+    '纯图标按钮改用原生同款胶囊 Tooltip，不应保留系统原生 title 属性'
+  );
   assert.ok(toggleBtn.getAttribute('aria-label'), '纯图标按钮须保留可读的 aria-label');
 
   toggleBtn.click();
@@ -663,13 +886,19 @@ test('7. 概览旁常驻精简/完整快捷开关：精确挂载在切换概览�
     document: doc,
     window: { innerWidth: 1280, addEventListener() {}, removeEventListener() {} },
     getAnchorEl: () => ctrl.getButtonEl(),
-    onDismiss: () => { dismissCount += 1; }
+    onDismiss: () => {
+      dismissCount += 1;
+    }
   });
   const g1 = guideCtrl.sync({ shouldShow: true, lang: 'zh-CN', theme: 'dark' });
   assert.equal(g1.visible, true);
   const guideNode = doc.querySelector('[data-testid="ag-mode-toggle-onboarding-guide"]');
   assert.ok(guideNode, '首次引导卡片应成功渲染');
-  assert.equal(toggleBtn.getAttribute('data-guide-highlight'), 'true', '引导展示期间目标图标应高亮');
+  assert.equal(
+    toggleBtn.getAttribute('data-guide-highlight'),
+    'true',
+    '引导展示期间目标图标应高亮'
+  );
   const okBtn = guideNode.querySelector('[data-testid="ag-mode-toggle-guide-ok"]');
   assert.ok(okBtn);
   okBtn.click();
@@ -705,11 +934,17 @@ test('8. 精简右栏新增自动压缩可选值、手动压缩按钮与折叠�
     const ctrl = compactMod.createCompactRightPaneController({
       document: doc,
       onSaveAutoCompact: (v) => calls.autoCompact.push(v),
-      onTriggerManualCompact: () => { calls.manual += 1; },
+      onTriggerManualCompact: () => {
+        calls.manual += 1;
+      },
       onSetContextScope: (s) => calls.scope.push(s),
       onSaveContextLength: (p) => calls.saveCtx.push(p),
-      onRestoreContextUnlock: () => { calls.restore += 1; },
-      onRestartHost: () => { calls.restart += 1; }
+      onRestoreContextUnlock: () => {
+        calls.restore += 1;
+      },
+      onRestartHost: () => {
+        calls.restart += 1;
+      }
     });
 
     const ctxModel = compactMod.buildCompactContextModel({
@@ -750,7 +985,11 @@ test('8. 精简右栏新增自动压缩可选值、手动压缩按钮与折叠�
     assert.ok(btn40w && btn40w.textContent.includes('40万'));
     assert.equal(btn40w.textContent.includes('将立即压缩'), false);
     btn40w.click();
-    assert.deepEqual(calls.autoCompact[0], { enabled: true, threshold: 78, triggerImmediately: false });
+    assert.deepEqual(calls.autoCompact[0], {
+      enabled: true,
+      threshold: 78,
+      triggerImmediately: false
+    });
 
     const highCtx = compactMod.buildCompactContextModel({
       lang: 'zh-CN',
@@ -761,13 +1000,19 @@ test('8. 精简右栏新增自动压缩可选值、手动压缩按钮与折叠�
     ctrl.render(highCtx, qModel, { force: true });
     doc.querySelector('[data-testid="ag-compact-autocompact-trigger"]').click();
     const btn35w = doc.querySelector('[data-testid="ag-compact-autocompact-68"]');
-    assert.ok(btn35w && btn35w.textContent.includes('35万') && btn35w.textContent.includes('将立即压缩'));
+    assert.ok(
+      btn35w && btn35w.textContent.includes('35万') && btn35w.textContent.includes('将立即压缩')
+    );
     btn35w.click();
-    assert.deepEqual(calls.autoCompact[1], { enabled: true, threshold: 68, triggerImmediately: true });
+    assert.deepEqual(calls.autoCompact[1], {
+      enabled: true,
+      threshold: 68,
+      triggerImmediately: true
+    });
 
     const presets1m = compactMod.buildAutoCompactPresets(1000000, 763000, 'zh-CN');
     assert.deepEqual(
-      presets1m.map(p => ({ label: p.label, pct: p.pct, now: p.willCompactNow })),
+      presets1m.map((p) => ({ label: p.label, pct: p.pct, now: p.willCompactNow })),
       [
         { label: '95万', pct: 95, now: false },
         { label: '80万', pct: 80, now: false },
@@ -776,9 +1021,21 @@ test('8. 精简右栏新增自动压缩可选值、手动压缩按钮与折叠�
       ]
     );
 
-    assert.deepEqual(compactMod.parseAutoCompactCustomInput('82%', 512000), { ok: true, pct: 82, tokens: 419840 });
-    assert.deepEqual(compactMod.parseAutoCompactCustomInput('42万', 512000), { ok: true, pct: 82, tokens: 420000 });
-    assert.deepEqual(compactMod.parseAutoCompactCustomInput('400k', 512000), { ok: true, pct: 78, tokens: 400000 });
+    assert.deepEqual(compactMod.parseAutoCompactCustomInput('82%', 512000), {
+      ok: true,
+      pct: 82,
+      tokens: 419840
+    });
+    assert.deepEqual(compactMod.parseAutoCompactCustomInput('42万', 512000), {
+      ok: true,
+      pct: 82,
+      tokens: 420000
+    });
+    assert.deepEqual(compactMod.parseAutoCompactCustomInput('400k', 512000), {
+      ok: true,
+      pct: 78,
+      tokens: 400000
+    });
     assert.equal(compactMod.parseAutoCompactCustomInput('40%', 512000).ok, false);
     assert.equal(compactMod.parseAutoCompactCustomInput('100', 512000).ok, false);
     assert.equal(compactMod.parseAutoCompactCustomInput('abc', 512000).ok, false);
@@ -793,7 +1050,11 @@ test('8. 精简右栏新增自动压缩可选值、手动压缩按钮与折叠�
     customInp.value = '62%';
     customInp.dispatchEvent('input');
     customOk.click();
-    assert.deepEqual(calls.autoCompact[2], { enabled: true, threshold: 62, triggerImmediately: true });
+    assert.deepEqual(calls.autoCompact[2], {
+      enabled: true,
+      threshold: 62,
+      triggerImmediately: true
+    });
 
     const manualBtn = doc.querySelector('[data-testid="ag-compact-manual-btn"]');
     assert.ok(manualBtn);
@@ -842,7 +1103,8 @@ test('9. 开关概览面板彻底销毁重建后自动极速重挂，卸载后�
     const first = makeOverview();
     const ctrl = compactMod.createCompactRightPaneController({ document: doc });
     const ctxModel = compactMod.buildCompactContextModel({
-      lang: 'zh-CN', theme: 'dark',
+      lang: 'zh-CN',
+      theme: 'dark',
       latest: { actual: 120000, budget: 512000, model: 'Gemini 4 Neon' }
     });
     const qModel = compactMod.buildCompactQuotaModel({ lang: 'zh-CN', quotaView: null });
@@ -857,7 +1119,7 @@ test('9. 开关概览面板彻底销毁重建后自动极速重挂，卸载后�
     const clickList = doc._docListeners.get('click') || [];
     for (const fn of clickList.slice()) fn({ target: ovBtn });
 
-    await new Promise(r => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, 60));
     assert.equal(ctrl.getState().mounted, true);
     assert.equal(ctrl.getState().instanceCount, 1);
     assert.equal(second.sb.lastElementChild.id, compactMod.COMPACT_ROOT_ID);
@@ -879,7 +1141,14 @@ test('10. 官方分段精准拆出 MCP 工具/指令/记忆文件/延迟加载�
     usedTokens: 257267,
     maxTokens: 512000,
     groups: [
-      { label: 'System Prompt', tokens: 1185, children: [{ label: 'identity', tokens: 99 }, { label: 'guidelines', tokens: 1086 }] },
+      {
+        label: 'System Prompt',
+        tokens: 1185,
+        children: [
+          { label: 'identity', tokens: 99 },
+          { label: 'guidelines', tokens: 1086 }
+        ]
+      },
       { label: 'Mcp Tools', tokens: 168, children: [{ label: 'mcp_servers', tokens: 168 }] },
       { label: 'Skills', tokens: 13330, children: [{ label: 'skills', tokens: 13330 }] },
       { label: 'Rules', tokens: 16087, children: [{ label: 'user_rules', tokens: 16087 }] },
@@ -893,17 +1162,46 @@ test('10. 官方分段精准拆出 MCP 工具/指令/记忆文件/延迟加载�
           { label: 'mcp_agy-fast_fast_apply_edits', tokens: 450 }
         ]
       },
-      { label: 'Chat Messages', tokens: 224497, children: [{ label: '1: USER_INPUT', tokens: 4497 }, { label: '2: PLANNER_RESPONSE', tokens: 220000 }] }
+      {
+        label: 'Chat Messages',
+        tokens: 224497,
+        children: [
+          { label: '1: USER_INPUT', tokens: 4497 },
+          { label: '2: PLANNER_RESPONSE', tokens: 220000 }
+        ]
+      }
     ]
   };
   const envInventory = {
     mcpTools: [
-      { server: 'agy-fast_fast', tool: 'batch_search', fullName: 'mcp_agy-fast_fast_batch_search', estimatedTokens: 550 },
-      { server: 'agy-fast_fast', tool: 'apply_edits', fullName: 'mcp_agy-fast_fast_apply_edits', estimatedTokens: 450 },
-      { server: 'chrome_devtools', tool: 'click', fullName: 'mcp_chrome_devtools_click', estimatedTokens: 600 },
-      { server: 'linear_linear', tool: 'list_issues', fullName: 'mcp_linear_linear_list_issues', estimatedTokens: 900 }
+      {
+        server: 'agy-fast_fast',
+        tool: 'batch_search',
+        fullName: 'mcp_agy-fast_fast_batch_search',
+        estimatedTokens: 550
+      },
+      {
+        server: 'agy-fast_fast',
+        tool: 'apply_edits',
+        fullName: 'mcp_agy-fast_fast_apply_edits',
+        estimatedTokens: 450
+      },
+      {
+        server: 'chrome_devtools',
+        tool: 'click',
+        fullName: 'mcp_chrome_devtools_click',
+        estimatedTokens: 600
+      },
+      {
+        server: 'linear_linear',
+        tool: 'list_issues',
+        fullName: 'mcp_linear_linear_list_issues',
+        estimatedTokens: 900
+      }
     ],
-    mcpInstructions: [{ server: 'linear_linear', name: 'linear_linear/instructions.md', estimatedTokens: 897 }],
+    mcpInstructions: [
+      { server: 'linear_linear', name: 'linear_linear/instructions.md', estimatedTokens: 897 }
+    ],
     memoryFiles: [
       { name: 'elvis-global-full.md', scope: 'user', estimatedTokens: 5662 },
       { name: 'AGENTS.md', scope: 'plugin:agy-fast', estimatedTokens: 1821 }
@@ -918,7 +1216,7 @@ test('10. 官方分段精准拆出 MCP 工具/指令/记忆文件/延迟加载�
     envInventory
   });
 
-  const byKey = Object.fromEntries(model.rows.map(r => [r.key, r]));
+  const byKey = Object.fromEntries(model.rows.map((r) => [r.key, r]));
   assert.equal(byKey.systemTools.tokens, 1000);
   assert.equal(byKey.mcpTools.tokens, 1000);
   assert.equal(byKey.mcpInstructions.tokens, 168);
@@ -928,11 +1226,14 @@ test('10. 官方分段精准拆出 MCP 工具/指令/记忆文件/延迟加载�
   assert.equal(sumUsed, 257267);
   assert.equal(model.deferredItems.length, 1);
   assert.equal(model.deferredItems[0].tokens, 1500);
-  assert.deepEqual(model.inventoryLists.map(x => [x.key, x.count]), [
-    ['mcp_tools', 2],
-    ['memory_files', 2],
-    ['deferred_mcp', 2]
-  ]);
+  assert.deepEqual(
+    model.inventoryLists.map((x) => [x.key, x.count]),
+    [
+      ['mcp_tools', 2],
+      ['memory_files', 2],
+      ['deferred_mcp', 2]
+    ]
+  );
 
   const pop = doc.createElement('div');
   pop.setAttribute('data-testid', 'context-usage-panel');
@@ -943,7 +1244,10 @@ test('10. 官方分段精准拆出 MCP 工具/指令/记忆文件/延迟加载�
   pop.appendChild(oldBar);
   doc.body.appendChild(pop);
 
-  assert.equal(compactMod.renderCompactContextIntoNativePopover(pop, model, { document: doc }), true);
+  assert.equal(
+    compactMod.renderCompactContextIntoNativePopover(pop, model, { document: doc }),
+    true
+  );
   assert.equal(oldRow.hidden, true);
   assert.equal(oldBar.hidden, true);
   const popWrap = pop.querySelector('[data-ag-native-popover-compact="true"]');
@@ -963,7 +1267,9 @@ test('10. 官方分段精准拆出 MCP 工具/指令/记忆文件/延迟加载�
     document: doc,
     getLang: () => 'zh-CN',
     isFullPanelOpen: () => false,
-    onToggleFullPanel: () => { toggled += 1; }
+    onToggleFullPanel: () => {
+      toggled += 1;
+    }
   });
   assert.equal(pBridge.syncNow(), true);
   const cmItem = menu.querySelector('[data-testid="ag-plugins-submenu-context-meter"]');
@@ -981,12 +1287,31 @@ test('11. 压缩完成后上下文数值立即回落至 postCompactEstimate，�
   global.MutationObserver = MockMutationObserver;
 
   try {
-
     const rpDetail = rpMod.computeRightPaneSessionDetail({
       sessionId: 'sess-post-compact',
-      latest: { compacted: true, actual: null, postCompactEstimate: 55000, budget: 512000, model: 'Gemini 4 Neon' },
-      calls: [{ callId: 'c-before', stepIndex: 80, contextWindowTokens: 300000, budget: 512000, timestamp: 1796570000000 }],
-      activeCall: { callId: 'c-before', stepIndex: 80, contextWindowTokens: 300000, budget: 512000, timestamp: 1796570000000 }
+      latest: {
+        compacted: true,
+        actual: null,
+        postCompactEstimate: 55000,
+        budget: 512000,
+        model: 'Gemini 4 Neon'
+      },
+      calls: [
+        {
+          callId: 'c-before',
+          stepIndex: 80,
+          contextWindowTokens: 300000,
+          budget: 512000,
+          timestamp: 1796570000000
+        }
+      ],
+      activeCall: {
+        callId: 'c-before',
+        stepIndex: 80,
+        contextWindowTokens: 300000,
+        budget: 512000,
+        timestamp: 1796570000000
+      }
     });
     assert.equal(rpDetail.usedTokens, 55000);
     assert.equal(rpDetail.usedSource, 'estimated');
@@ -996,7 +1321,13 @@ test('11. 压缩完成后上下文数值立即回落至 postCompactEstimate，�
       lang: 'zh-CN',
       theme: 'dark',
       rpDetail,
-      latest: { compacted: true, actual: null, postCompactEstimate: 55000, budget: 512000, model: 'Gemini 4 Neon' },
+      latest: {
+        compacted: true,
+        actual: null,
+        postCompactEstimate: 55000,
+        budget: 512000,
+        model: 'Gemini 4 Neon'
+      },
       dbContext: {
         usedTokens: 300000,
         maxTokens: 512000,
@@ -1023,7 +1354,11 @@ test('11. 压缩完成后上下文数值立即回落至 postCompactEstimate，�
     doc.body.appendChild(ov);
 
     const ctrl = compactMod.createCompactRightPaneController({ document: doc });
-    const qRefreshing = compactMod.buildCompactQuotaModel({ lang: 'zh-CN', quotaView: null, refreshing: true });
+    const qRefreshing = compactMod.buildCompactQuotaModel({
+      lang: 'zh-CN',
+      quotaView: null,
+      refreshing: true
+    });
     ctrl.render(ctxModel, qRefreshing, { force: true });
 
     assert.equal(sb.getAttribute('data-ag-compact-overview'), 'true');
@@ -1152,7 +1487,9 @@ test('12. 概览快捷入口置顶、子智能体/已使用技能融合进精简
       getLang: () => 'zh-CN',
       getTheme: () => 'dark',
       isFullPanelOpen: () => false,
-      onToggleFullPanel: () => { opened += 1; }
+      onToggleFullPanel: () => {
+        opened += 1;
+      }
     });
     for (const fn of (doc._docListeners.get('click') || []).slice()) {
       fn({ type: 'click', target: extBtn, preventDefault() {}, stopPropagation() {} });
@@ -1185,12 +1522,15 @@ test('13. 双模式预设持久化（精简默认保留状态胶囊）与全项�
     assert.equal(init.displayModePresets.full.radialOrb, false);
     assert.equal(init.displayModePresets.full.topbarUsage, true);
 
-    collector.savePluginSettings({
-      displayModePresets: {
-        compact: { radialOrb: true, sessionFourViews: true, unknownJunk: true },
-        full: { profileHome: true, sessionStatusPill: true }
-      }
-    }, { targetDir: tmpDir });
+    collector.savePluginSettings(
+      {
+        displayModePresets: {
+          compact: { radialOrb: true, sessionFourViews: true, unknownJunk: true },
+          full: { profileHome: true, sessionStatusPill: true }
+        }
+      },
+      { targetDir: tmpDir }
+    );
     const after = collector.getPluginSettings({ targetDir: tmpDir });
     assert.equal(after.displayModePresets.compact.sessionStatusPill, false);
     assert.equal(after.displayModePresets.compact.radialOrb, true);
@@ -1221,9 +1561,19 @@ test('14. 设置侧栏选中插件项不压暗原生项字色，且全项目所�
   const fs = require('node:fs');
   const path = require('node:path');
 
-  const hsSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/host-settings.js'), 'utf8');
-  assert.equal(hsSrc.includes('opacity: 0.72'), false, '选中插件设置项时不得压暗其余原生设置项透明度');
-  assert.ok(hsSrc.includes('[data-ag-hs-muted="true"]:not(:hover) *'), '选中插件设置项时原生项及其子文本应还原为原生未选中字色与字重');
+  const hsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/host-settings.js'),
+    'utf8'
+  );
+  assert.equal(
+    hsSrc.includes('opacity: 0.72'),
+    false,
+    '选中插件设置项时不得压暗其余原生设置项透明度'
+  );
+  assert.ok(
+    hsSrc.includes('[data-ag-hs-muted="true"]:not(:hover) *'),
+    '选中插件设置项时原生项及其子文本应还原为原生未选中字色与字重'
+  );
 
   for (const rel of [
     'src/renderer/context-settings-ui.js',
@@ -1233,7 +1583,10 @@ test('14. 设置侧栏选中插件项不压暗原生项字色，且全项目所�
   ]) {
     const src = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
     assert.ok(src.includes('.is-paid-ring'), `${rel} 必须提供付费会员头像圆环样式`);
-    assert.ok(src.includes('#3186ff') && src.includes('#a9a8ff'), `${rel} 必须对齐官方蓝 + 淡薰衣草会员圆环配色`);
+    assert.ok(
+      src.includes('#3186ff') && src.includes('#a9a8ff'),
+      `${rel} 必须对齐官方蓝 + 淡薰衣草会员圆环配色`
+    );
     assert.ok(src.includes('data-paid-ring'), `${rel} 必须输出 data-paid-ring 状态属性`);
   }
 });
@@ -1257,16 +1610,26 @@ test('15. 刷新冷却倒计时自动递减归零且卸载零残留，并校验�
     lang: 'zh-CN',
     theme: 'dark',
     rpDetail: {
-      sessionId: 'sess-cooldown-test', usedTokens: 120000, usedSource: 'reported',
-      limitTokens: 512000, modelKey: 'gemini-3-pro', recentTurns: []
+      sessionId: 'sess-cooldown-test',
+      usedTokens: 120000,
+      usedSource: 'reported',
+      limitTokens: 512000,
+      modelKey: 'gemini-3-pro',
+      recentTurns: []
     }
   });
   const qModel = compactMod.buildCompactQuotaModel({
     lang: 'zh-CN',
     accountEmail: 'elvis123@gmail.com',
     quotaView: {
-      syncState: 'ok', fetchedAtMs: Date.now(), planTierName: 'ULTRA',
-      activePool: { key: 'gemini', title: 'Gemini', buckets: [{ windowKey: '5h', remainingFraction: 0.95 }] }
+      syncState: 'ok',
+      fetchedAtMs: Date.now(),
+      planTierName: 'ULTRA',
+      activePool: {
+        key: 'gemini',
+        title: 'Gemini',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.95 }]
+      }
     },
     cooldownRemainSec: 2,
     refreshing: false
@@ -1288,7 +1651,11 @@ test('15. 刷新冷却倒计时自动递减归零且卸载零残留，并校验�
     await new Promise((r) => setTimeout(r, 120));
     refBtn = doc.querySelector('[data-testid="ag-compact-quota-refresh"]');
     assert.equal(refBtn.disabled, false, '冷却归零后按钮必须恢复可点击，不能卡死在 2s');
-    assert.equal(refBtn.textContent.includes('2s'), false, `冷却归零后不应再残留 2s，实际: ${refBtn.textContent}`);
+    assert.equal(
+      refBtn.textContent.includes('2s'),
+      false,
+      `冷却归零后不应再残留 2s，实际: ${refBtn.textContent}`
+    );
     assert.equal(ctrl.getListenerStats().timerCount, 0, '冷却归零后定时器必须自动清零');
 
     ctrl.render(ctxModel, { ...qModel, cooldownRemainSec: 3 }, { force: true });
@@ -1300,13 +1667,22 @@ test('15. 刷新冷却倒计时自动递减归零且卸载零残留，并校验�
     global.MutationObserver = prevMO;
   }
 
-  const cpSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/compact-right-pane.js'), 'utf8');
+  const cpSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/compact-right-pane.js'),
+    'utf8'
+  );
   assert.ok(
     cpSrc.includes('--ag-host-font-family') || cpSrc.includes('"Google Sans Flex"'),
     '精简面板应优先继承宿主原生 Google Sans Flex 字体栈'
   );
-  assert.ok(!cpSrc.includes('"SF Pro Rounded"'), '精简面板不得硬编码 "SF Pro Rounded" 覆盖宿主字体');
-  assert.ok(cpSrc.includes('font-size: 12px;') && cpSrc.includes('font-size: 13.5px;'), '精简面板根字号与百分比字号应微缩');
+  assert.ok(
+    !cpSrc.includes('"SF Pro Rounded"'),
+    '精简面板不得硬编码 "SF Pro Rounded" 覆盖宿主字体'
+  );
+  assert.ok(
+    cpSrc.includes('font-size: 12px;') && cpSrc.includes('font-size: 13.5px;'),
+    '精简面板根字号与百分比字号应微缩'
+  );
 
   for (const rel of [
     'src/renderer/styles.css',
@@ -1316,7 +1692,9 @@ test('15. 刷新冷却倒计时自动递减归零且卸载零残留，并校验�
   ]) {
     const src = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
     assert.ok(
-      src.includes('--ag-host-font-family') || src.includes('"Google Sans Flex"') || src.includes('font-family: inherit'),
+      src.includes('--ag-host-font-family') ||
+        src.includes('"Google Sans Flex"') ||
+        src.includes('font-family: inherit'),
       `${rel} 必须优先继承宿主原生字体栈`
     );
     assert.ok(!src.includes('"SF Pro Rounded"'), `${rel} 不得硬编码 "SF Pro Rounded" 截胡宿主字体`);
@@ -1337,18 +1715,28 @@ test('15. 刷新冷却倒计时自动递减归零且卸载零残留，并校验�
     }
   }
 
-  const inspector = fs.readFileSync(path.join(__dirname,'../src/renderer/context-inspector.js'),'utf8');
-  const hub = fs.readFileSync(path.join(__dirname,'../src/renderer/insights-and-views.js'),'utf8');
-  assert.match(inspector,/om-pressure/);
-  assert.match(hub,/ag-ci-spectrum/);
-  assert.match(hub,/is-waterfall/);
-  assert.doesNotMatch(inspector+hub,/createDonutSvg|omCtxBuildDonutSvg/);
-  for (const rel of [
-    'src/renderer/audit-widgets.js'
-  ]) {
+  const inspector = fs.readFileSync(
+    path.join(__dirname, '../src/renderer/context-inspector.js'),
+    'utf8'
+  );
+  const hub = fs.readFileSync(
+    path.join(__dirname, '../src/renderer/insights-and-views.js'),
+    'utf8'
+  );
+  assert.match(inspector, /om-pressure/);
+  assert.match(hub, /ag-ci-spectrum/);
+  assert.match(hub, /is-waterfall/);
+  assert.doesNotMatch(inspector + hub, /createDonutSvg|omCtxBuildDonutSvg/);
+  for (const rel of ['src/renderer/audit-widgets.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-    assert.ok(src.includes("'stroke-linecap', 'round'") || src.includes("'stroke-linecap': 'round'"), `${rel} 环形图必须启用圆角弧端 stroke-linecap="round"`);
-    assert.ok(src.includes('innerRing') || src.includes('r: 29.8'), `${rel} 环形图必须包含内圈细装饰环提升层次感`);
+    assert.ok(
+      src.includes("'stroke-linecap', 'round'") || src.includes("'stroke-linecap': 'round'"),
+      `${rel} 环形图必须启用圆角弧端 stroke-linecap="round"`
+    );
+    assert.ok(
+      src.includes('innerRing') || src.includes('r: 29.8'),
+      `${rel} 环形图必须包含内圈细装饰环提升层次感`
+    );
   }
 });
 
@@ -1365,7 +1753,14 @@ test('16. 原生上下文弹窗双向幂等锚定：既不双重上推飘到顶�
 
   const ind = doc.createElement('button');
   ind.setAttribute('data-testid', 'context-usage-indicator');
-  ind.getBoundingClientRect = () => ({ left: 960, top: 820, right: 984, bottom: 844, width: 24, height: 24 });
+  ind.getBoundingClientRect = () => ({
+    left: 960,
+    top: 820,
+    right: 984,
+    bottom: 844,
+    width: 24,
+    height: 24
+  });
   doc.body.appendChild(ind);
 
   const popper = doc.createElement('div');
@@ -1381,7 +1776,14 @@ test('16. 原生上下文弹窗双向幂等锚定：既不双重上推飘到顶�
   const ctxModel = compactMod.buildCompactContextModel({
     lang: 'zh-CN',
     theme: 'dark',
-    rpDetail: { sessionId: 's-pop', usedTokens: 286000, usedSource: 'reported', limitTokens: 512000, modelKey: 'gemini-4-neon', recentTurns: [] }
+    rpDetail: {
+      sessionId: 's-pop',
+      usedTokens: 286000,
+      usedSource: 'reported',
+      limitTokens: 512000,
+      modelKey: 'gemini-4-neon',
+      recentTurns: []
+    }
   });
 
   popper.style.marginTop = '-220px';
@@ -1391,7 +1793,11 @@ test('16. 原生上下文弹窗双向幂等锚定：既不双重上推飘到顶�
   };
   compactMod.renderCompactContextIntoNativePopover(panel, ctxModel, { document: doc });
   const rectA = popper.getBoundingClientRect();
-  assert.equal(rectA.bottom, 810, `飘到顶部时必须双向拉回底边紧贴圆环上方 10px (810)，实际=${rectA.bottom}`);
+  assert.equal(
+    rectA.bottom,
+    810,
+    `飘到顶部时必须双向拉回底边紧贴圆环上方 10px (810)，实际=${rectA.bottom}`
+  );
   assert.ok(rectA.top >= 52, `顶边不得侵入顶栏，实际=${rectA.top}`);
 
   popper.getBoundingClientRect = () => {
@@ -1400,7 +1806,11 @@ test('16. 原生上下文弹窗双向幂等锚定：既不双重上推飘到顶�
   };
   compactMod.renderCompactContextIntoNativePopover(panel, ctxModel, { document: doc });
   const rectB = popper.getBoundingClientRect();
-  assert.equal(rectB.bottom, 810, `底边下溢时必须精确上收至圆环上方 10px (810)，实际=${rectB.bottom}`);
+  assert.equal(
+    rectB.bottom,
+    810,
+    `底边下溢时必须精确上收至圆环上方 10px (810)，实际=${rectB.bottom}`
+  );
 
   compactMod.renderCompactContextIntoNativePopover(panel, ctxModel, { document: doc });
   const rectB2 = popper.getBoundingClientRect();
@@ -1428,7 +1838,10 @@ test('17. 精简模式隐藏侧栏入口时绝不禁用或关闭「个人 Token 
     '精简模式隐藏侧栏入口时仍须调用 syncMount 静默绑定宿主侧栏容器以正确计算个人主页避让区域'
   );
 
-  const ivSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/insights-and-views.js'), 'utf8');
+  const ivSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/insights-and-views.js'),
+    'utf8'
+  );
   const fnIdx = ivSrc.indexOf('function setSidebarNavEntryHidden(hidden)');
   assert.ok(fnIdx > 0);
   const fnBody = ivSrc.slice(fnIdx, fnIdx + 650);
@@ -1454,14 +1867,16 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
       accountScopeKey: 'acct_a',
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 15_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [
-          { windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR },
-          { windowKey: 'weekly', remainingFraction: 0.20, resetAtMs: fixedNow + 3.5 * DAY }
-        ]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR },
+            { windowKey: 'weekly', remainingFraction: 0.2, resetAtMs: fixedNow + 3.5 * DAY }
+          ]
+        }
+      ]
     }
   });
   const w5Case1 = qCase1.windows[0];
@@ -1489,14 +1904,16 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
       accountScopeKey: 'acct_a',
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 15_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [
-          { windowKey: '5h', remainingFraction: 0.64, resetAtMs: fixedNow + 30 * MIN },
-          { windowKey: 'weekly', remainingFraction: 0.85, resetAtMs: fixedNow + 3.5 * DAY }
-        ]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.64, resetAtMs: fixedNow + 30 * MIN },
+            { windowKey: 'weekly', remainingFraction: 0.85, resetAtMs: fixedNow + 3.5 * DAY }
+          ]
+        }
+      ]
     }
   });
   const w5Case2 = qCase2.windows[0];
@@ -1535,18 +1952,30 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
   assert.equal(fcUnder1Min.inlineText, '');
 
   const fcIdle = compactMod.computeCompactQuotaDepletionForecast({
-    lang: 'zh-CN', windowKey: '5h', hasData: true, remainingPct: 100,
-    bucket: { windowKey: '5h', resetAtMs: fixedNow + 5 * HOUR - 30_000 }, nowMs: fixedNow
+    lang: 'zh-CN',
+    windowKey: '5h',
+    hasData: true,
+    remainingPct: 100,
+    bucket: { windowKey: '5h', resetAtMs: fixedNow + 5 * HOUR - 30_000 },
+    nowMs: fixedNow
   });
   assert.equal(fcIdle.kind, 'none');
   const fcCold = compactMod.computeCompactQuotaDepletionForecast({
-    lang: 'zh-CN', windowKey: '5h', hasData: true, remainingPct: 98,
-    bucket: { windowKey: '5h', resetAtMs: fixedNow + 5 * HOUR - 9 * MIN }, nowMs: fixedNow
+    lang: 'zh-CN',
+    windowKey: '5h',
+    hasData: true,
+    remainingPct: 98,
+    bucket: { windowKey: '5h', resetAtMs: fixedNow + 5 * HOUR - 9 * MIN },
+    nowMs: fixedNow
   });
   assert.equal(fcCold.kind, 'none');
   const fcFastBurn = compactMod.computeCompactQuotaDepletionForecast({
-    lang: 'zh-CN', windowKey: '5h', hasData: true, remainingPct: 80,
-    bucket: { windowKey: '5h', resetAtMs: fixedNow + 5 * HOUR - 2 * MIN }, nowMs: fixedNow
+    lang: 'zh-CN',
+    windowKey: '5h',
+    hasData: true,
+    remainingPct: 80,
+    bucket: { windowKey: '5h', resetAtMs: fixedNow + 5 * HOUR - 2 * MIN },
+    nowMs: fixedNow
   });
   assert.equal(fcFastBurn.kind, 'over_pace');
   assert.match(fcFastBurn.inlineText, /按本周期速度，约 8 分钟后用完/);
@@ -1559,17 +1988,22 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
       accountScopeKey: 'acct_a',
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 10_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0, resetAtMs: fixedNow + 2 * HOUR }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0, resetAtMs: fixedNow + 2 * HOUR }]
+        }
+      ]
     }
   });
   assert.equal(qZero.windows[0].forecast.kind, 'exhausted');
   assert.equal(qZero.windows[0].forecast.inlineText, '已耗尽');
   assert.equal(qZero.windows[0].usageTier, 'exhausted');
-  assert.equal(qZero.windows[0].segments.every(s => s.fillPct === 0), true);
+  assert.equal(
+    qZero.windows[0].segments.every((s) => s.fillPct === 0),
+    true
+  );
 
   const qNoReset = compactMod.buildCompactQuotaModel({
     lang: 'zh-CN',
@@ -1577,11 +2011,13 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
     quotaView: {
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 10_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.28 }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.28 }]
+        }
+      ]
     }
   });
   assert.equal(qNoReset.windows[0].forecast.kind, 'none');
@@ -1596,11 +2032,13 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
     quotaView: {
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 240_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR }]
+        }
+      ]
     }
   });
   assert.equal(qExpired.isStale, true);
@@ -1618,11 +2056,13 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
       accountEmail: 'elvis@example.com',
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 10_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR }]
+        }
+      ]
     }
   });
   assert.equal(qSwitched.accountMismatchWithView, true);
@@ -1635,11 +2075,13 @@ test('18. 额度耗尽预测：验收两组数值、7D 窗口、冷启动与超�
     quotaView: {
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 10_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow - 1000 }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow - 1000 }]
+        }
+      ]
     }
   });
   assert.equal(qResetPassed.windows[0].forecast.kind, 'none');
@@ -1693,7 +2135,10 @@ test('19. Claude 模型切换同步切池+专属橙色主题（无 GPT 字样）
 
   const segs59 = qClaude.windows[0].segments;
   assert.equal(segs59.length, 10);
-  assert.deepEqual(segs59.map(s => s.fillPct), [100, 100, 100, 100, 100, 90, 0, 0, 0, 0]);
+  assert.deepEqual(
+    segs59.map((s) => s.fillPct),
+    [100, 100, 100, 100, 100, 90, 0, 0, 0, 0]
+  );
 
   const samples = [
     { rem: 100, expectTier: 'full' },
@@ -1727,22 +2172,37 @@ test('19. Claude 模型切换同步切池+专属橙色主题（无 GPT 字样）
 
     const ctrl = compactMod.createCompactRightPaneController({ document: doc });
     const ctxModel = compactMod.buildCompactContextModel({
-      lang: 'zh-CN', theme: 'dark', sessionId: 's_fc',
+      lang: 'zh-CN',
+      theme: 'dark',
+      sessionId: 's_fc',
       latest: { actual: 180000, budget: 512000, model: 'Claude Sonnet 4.5' }
     });
 
     const qRender1 = compactMod.buildCompactQuotaModel({
-      lang: 'zh-CN', theme: 'dark', accountScopeKey: 'acct_1', accountEmail: 'elvis@example.com',
-      activeModel: 'Claude Sonnet 4.5', nowMs: fixedNow,
+      lang: 'zh-CN',
+      theme: 'dark',
+      accountScopeKey: 'acct_1',
+      accountEmail: 'elvis@example.com',
+      activeModel: 'Claude Sonnet 4.5',
+      nowMs: fixedNow,
       quotaView: {
-        accountScopeKey: 'acct_1', syncState: 'fresh', fetchedAtMs: fixedNow - 10_000,
-        pools: [{
-          poolKey: 'shared_3p_pool', title: 'Claude & GPT',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR },
-            { windowKey: 'weekly', remainingFraction: 0.85, resetAtMs: fixedNow + 3.5 * 86400_000 }
-          ]
-        }]
+        accountScopeKey: 'acct_1',
+        syncState: 'fresh',
+        fetchedAtMs: fixedNow - 10_000,
+        pools: [
+          {
+            poolKey: 'shared_3p_pool',
+            title: 'Claude & GPT',
+            buckets: [
+              { windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR },
+              {
+                windowKey: 'weekly',
+                remainingFraction: 0.85,
+                resetAtMs: fixedNow + 3.5 * 86400_000
+              }
+            ]
+          }
+        ]
       }
     });
     ctrl.render(ctxModel, qRender1, { force: true });
@@ -1755,8 +2215,11 @@ test('19. Claude 模型切换同步切池+专属橙色主题（无 GPT 字样）
     const bar5h = doc.querySelector('[data-testid="ag-compact-quota-bar-5h"]');
     assert.ok(bar5h);
     assert.equal(bar5h.children.length, 10, '必须渲染 10 格分块进度条');
-    assert.equal(bar5h.children.filter(c => c.className === 'ag-cp-q-cell').length, 10);
-    assert.deepEqual(bar5h.children.map(c => c.children[0]?.style?.width), ['100%', '100%', '80%', '0%', '0%', '0%', '0%', '0%', '0%', '0%']);
+    assert.equal(bar5h.children.filter((c) => c.className === 'ag-cp-q-cell').length, 10);
+    assert.deepEqual(
+      bar5h.children.map((c) => c.children[0]?.style?.width),
+      ['100%', '100%', '80%', '0%', '0%', '0%', '0%', '0%', '0%', '0%']
+    );
     const fc5h = doc.querySelector('[data-testid="ag-compact-quota-forecast-5h"]');
     assert.ok(fc5h);
     assert.equal(fc5h.textContent, '按本周期速度，约 1 小时 10 分后用完');
@@ -1772,14 +2235,22 @@ test('19. Claude 模型切换同步切池+专属橙色主题（无 GPT 字样）
     assert.match(tip7d.textContent, /预计重置时剩余约 70%/);
 
     const qSwitchClean = compactMod.buildCompactQuotaModel({
-      lang: 'zh-CN', theme: 'dark', accountScopeKey: 'acct_2', accountEmail: 'next@example.com',
+      lang: 'zh-CN',
+      theme: 'dark',
+      accountScopeKey: 'acct_2',
+      accountEmail: 'next@example.com',
       nowMs: fixedNow,
       quotaView: {
-        accountScopeKey: 'acct_2', syncState: 'stale', fetchedAtMs: fixedNow - 300_000,
-        pools: [{
-          poolKey: 'shared_gemini_main', title: 'Gemini',
-          buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR }]
-        }]
+        accountScopeKey: 'acct_2',
+        syncState: 'stale',
+        fetchedAtMs: fixedNow - 300_000,
+        pools: [
+          {
+            poolKey: 'shared_gemini_main',
+            title: 'Gemini',
+            buckets: [{ windowKey: '5h', remainingFraction: 0.28, resetAtMs: fixedNow + 2 * HOUR }]
+          }
+        ]
       }
     });
     ctrl.render(ctxModel, qSwitchClean, { force: true });
@@ -1817,11 +2288,15 @@ test('20. 发版前代码审查修复回归：切号未知态同步、观测并�
       accountEmail: 'a@example.com',
       syncState: 'fresh',
       fetchedAtMs: fixedNow - 10_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.24, resetAtMs: fixedNow + 2 * 3600_000 }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.24, resetAtMs: fixedNow + 2 * 3600_000 }
+          ]
+        }
+      ]
     }
   });
   assert.equal(qMis.accountMismatchWithView, true);
@@ -1833,15 +2308,28 @@ test('20. 发版前代码审查修复回归：切号未知态同步、观测并�
 
   const store = compactMod.createCompactionLineStore();
   store.recordObservation({
-    confirmed: true, sessionId: 's1', modelKey: 'Gemini 4 Neon', windowTokens: 512000,
-    beforeTokens: 440000, afterTokens: 80000, eventKey: 'mem_ev_1', timestamp: fixedNow
+    confirmed: true,
+    sessionId: 's1',
+    modelKey: 'Gemini 4 Neon',
+    windowTokens: 512000,
+    beforeTokens: 440000,
+    afterTokens: 80000,
+    eventKey: 'mem_ev_1',
+    timestamp: fixedNow
   });
   store.mergeExternalData({
     buckets: {
-      'gemini 4 neon::512000': [{
-        sessionId: 's0', modelKey: 'Gemini 4 Neon', windowTokens: 512000,
-        beforeTokens: 410000, afterTokens: 70000, eventKey: 'disk_ev_0', timestamp: fixedNow - 60000
-      }]
+      'gemini 4 neon::512000': [
+        {
+          sessionId: 's0',
+          modelKey: 'Gemini 4 Neon',
+          windowTokens: 512000,
+          beforeTokens: 410000,
+          afterTokens: 70000,
+          eventKey: 'disk_ev_0',
+          timestamp: fixedNow - 60000
+        }
+      ]
     }
   });
   const mergedObs = store.getObservations('Gemini 4 Neon', 512000);
@@ -1852,28 +2340,53 @@ test('20. 发版前代码审查修复回归：切号未知态同步、观测并�
   const collector = require('../lib/meter-collector.js');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-preset-merge-'));
   try {
-    const r1 = collector.savePluginSettings({ displayModePresets: { compact: { radialOrb: true } } }, { targetDir: tmpDir });
+    const r1 = collector.savePluginSettings(
+      { displayModePresets: { compact: { radialOrb: true } } },
+      { targetDir: tmpDir }
+    );
     assert.equal(r1.ok, true);
-    const r2 = collector.savePluginSettings({ displayModePresets: { full: { profileHome: false } } }, { targetDir: tmpDir });
+    const r2 = collector.savePluginSettings(
+      { displayModePresets: { full: { profileHome: false } } },
+      { targetDir: tmpDir }
+    );
     assert.equal(r2.ok, true);
     const loaded = collector.getPluginSettings({ targetDir: tmpDir });
-    assert.equal(loaded.displayModePresets.compact.radialOrb, true, '局部保存 full 预设时不得把已定制的 compact.radialOrb 刷回默认 false');
+    assert.equal(
+      loaded.displayModePresets.compact.radialOrb,
+      true,
+      '局部保存 full 预设时不得把已定制的 compact.radialOrb 刷回默认 false'
+    );
     assert.equal(loaded.displayModePresets.full.profileHome, false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/main.js'), 'utf8');
-  assert.ok(mainSrc.includes("pluginToggleGate.register('compact-right-pane-suite'"), 'pluginToggleGate 必须接管精简模式组件');
-  assert.ok(mainSrc.includes("rec?.source !== 'plugin_manual'"), '手动 /compact 不得写入自动压缩观测学习');
-  assert.ok(mainSrc.includes("if (featureKey === 'topbarUsage') return Boolean(presetOn && topbarUsageStyle !== 'off');"));
+  assert.ok(
+    mainSrc.includes("pluginToggleGate.register('compact-right-pane-suite'"),
+    'pluginToggleGate 必须接管精简模式组件'
+  );
+  assert.ok(
+    mainSrc.includes("rec?.source !== 'plugin_manual'"),
+    '手动 /compact 不得写入自动压缩观测学习'
+  );
+  assert.ok(
+    mainSrc.includes(
+      "if (featureKey === 'topbarUsage') return Boolean(presetOn && topbarUsageStyle !== 'off');"
+    )
+  );
 });
 
 test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周限额 1.5x 配速微提示、账号卡片副标题与 21 语覆盖', async () => {
+  const { EXTRA_LANGUAGES, PANEL_LANGUAGES } = require('../scripts/check-locales');
   const settingsUiMod = require('../src/renderer/context-settings-ui.js');
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
-  const localeFiles = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
-  assert.equal(localeFiles.length, 18, '扩展语言包应有 18 个（合计 21 种面板语言）');
+  const expectedLocaleFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const localeFiles = fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+  assert.deepEqual(localeFiles, expectedLocaleFiles, '扩展语言包应与 EXTRA_LANGUAGES 一致');
 
   const prevLocalize = globalThis.__AG_LOCALIZE_DICT__;
   const prevNormLang = globalThis.__AG_NORMALIZE_PANEL_LANG__;
@@ -1881,8 +2394,12 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
   for (const lf of localeFiles) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  const all21 = ['zh-CN', 'zh-TW', 'en', ...Object.keys(bundles)];
-  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (all21.includes(l) ? l : 'zh-CN');
+  const allLangs = PANEL_LANGUAGES.map((l) => l.code);
+  const getTemplate = (lang, key) =>
+    lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en'
+      ? compactMod.COMPACT_I18N[lang][key]
+      : bundles[lang]?.[`compactRightPane.${key}`];
+  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (allLangs.includes(l) ? l : 'zh-CN');
   globalThis.__AG_LOCALIZE_DICT__ = (lang, triDict, ns) => {
     if (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') return triDict[lang];
     const b = bundles[lang] || {};
@@ -1893,28 +2410,63 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
     return out;
   };
   try {
-    for (const lang of all21) {
+    for (const lang of allLangs) {
       const vWarm = compactMod.formatCacheWarmthView(
-        { active: true, state: 'warm', remainingSec: 252, mmss: '4:12', warnRewarmPenalty: false, contextTokens: 84000 },
+        {
+          active: true,
+          state: 'warm',
+          remainingSec: 252,
+          mmss: '4:12',
+          warnRewarmPenalty: false,
+          contextTokens: 84000
+        },
         lang
       );
       assert.ok(vWarm.text.includes('4:12'), `${lang} warm 状态必须包含 4:12`);
       assert.ok(!/\{\w+\}/.test(vWarm.text), `${lang} warm 不得残留占位符`);
 
+      const expTpl = getTemplate(lang, 'cacheExpiringPill');
+      assert.ok(
+        typeof expTpl === 'string' && expTpl.trim().length > 0,
+        `${lang} 缺少 cacheExpiringPill 模板`
+      );
       const vExp = compactMod.formatCacheWarmthView(
-        { active: true, state: 'expiring', remainingSec: 42, mmss: '0:42', warnRewarmPenalty: false, contextTokens: 84000 },
+        {
+          active: true,
+          state: 'expiring',
+          remainingSec: 42,
+          mmss: '0:42',
+          warnRewarmPenalty: false,
+          contextTokens: 84000
+        },
         lang
       );
-      assert.ok(vExp.text.includes('<1m'), `${lang} expiring 状态必须包含 <1m`);
+      assert.equal(vExp.text, expTpl, `${lang} expiring 状态必须匹配本地化模板`);
+      assert.ok(!/\{\w+\}/.test(vExp.text), `${lang} expiring 不得残留占位符`);
 
       const vCold = compactMod.formatCacheWarmthView(
-        { active: true, state: 'cold', remainingSec: 0, mmss: '0:00', warnRewarmPenalty: true, contextTokens: 84000 },
+        {
+          active: true,
+          state: 'cold',
+          remainingSec: 0,
+          mmss: '0:00',
+          warnRewarmPenalty: true,
+          contextTokens: 84000
+        },
         lang
       );
       assert.ok(vCold.text.length > 0);
-      assert.ok(vCold.tooltip.includes('/compact'), `${lang} cold >=60k Tooltip 必须给出 /compact 决策建议`);
+      assert.ok(
+        vCold.tooltip.includes('/compact'),
+        `${lang} cold >=60k Tooltip 必须给出 /compact 决策建议`
+      );
       assert.ok(!/\{\w+\}/.test(vCold.tooltip), `${lang} cold Tooltip 不得残留占位符`);
 
+      const paceTpl = getTemplate(lang, 'weeklyPacingWarn');
+      assert.ok(
+        typeof paceTpl === 'string' && paceTpl.includes('{pace}') && paceTpl.includes('{hours}'),
+        `${lang} weeklyPacingWarn 模板必须包含 {pace} 与 {hours}`
+      );
       const qOver = compactMod.buildCompactQuotaModel({
         lang,
         nowMs: 1_765_600_000_000,
@@ -1925,50 +2477,103 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
             key: 'gemini',
             title: 'Gemini',
             buckets: [
-              { windowKey: '5h', remainingFraction: 0.80, resetAtMs: 1_765_600_000_000 + 4 * 3600_000 },
-              { windowKey: 'weekly', remainingFraction: 0.50, resetAtMs: 1_765_600_000_000 + 112 * 3600_000 }
+              {
+                windowKey: '5h',
+                remainingFraction: 0.8,
+                resetAtMs: 1_765_600_000_000 + 4 * 3600_000
+              },
+              {
+                windowKey: 'weekly',
+                remainingFraction: 0.5,
+                resetAtMs: 1_765_600_000_000 + 112 * 3600_000
+              }
             ]
           }
         }
       });
-      assert.ok(qOver.windows[1].weeklyPacingText.includes('1.5x'), `${lang} 周限额 1.5x 超速应包含 1.5x`);
-      assert.ok(!/\{\w+\}/.test(qOver.windows[1].weeklyPacingText), `${lang} 周配速文案不得残留占位符`);
+      const expectedPaceText = paceTpl.replace('{pace}', '1.5').replace('{hours}', '56');
+      assert.equal(
+        qOver.windows[1].weeklyPacingText,
+        expectedPaceText,
+        `${lang} 周限额 1.5x 超速应匹配本地化模板插值`
+      );
+      assert.ok(
+        qOver.windows[1].weeklyPacingText.includes('1.5') &&
+          qOver.windows[1].weeklyPacingText.includes('56'),
+        `${lang} 周配速文案应包含插值 1.5 与 56`
+      );
+      assert.notEqual(
+        qOver.windows[1].weeklyPacingText,
+        paceTpl.replace('{pace}', '9.9').replace('{hours}', '56'),
+        `${lang} 错误插值不得匹配`
+      );
+      assert.ok(
+        !/\{\w+\}/.test(qOver.windows[1].weeklyPacingText),
+        `${lang} 周配速文案不得残留占位符`
+      );
     }
+    assert.ok(
+      /\{\w+\}/.test(getTemplate('en', 'weeklyPacingWarn')),
+      '负向对照：未插值模板必须被占位符正则捕获'
+    );
 
     const fixedNow = 1_765_600_000_000;
-    const barsOver = settingsUiMod.buildAccountQuotaBarsSpec({
-      email: 'elvis@example.com',
-      quotaSnapshot: {
-        fetchedAtMs: fixedNow - 20_000,
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.2, resetAtMs: fixedNow + 4 * 3600_000 },
-            { windowKey: 'weekly', remainingFraction: 0.5, resetAtMs: fixedNow + 112 * 3600_000 }
+    const barsOver = settingsUiMod.buildAccountQuotaBarsSpec(
+      {
+        email: 'elvis@example.com',
+        quotaSnapshot: {
+          fetchedAtMs: fixedNow - 20_000,
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.2, resetAtMs: fixedNow + 4 * 3600_000 },
+                {
+                  windowKey: 'weekly',
+                  remainingFraction: 0.5,
+                  resetAtMs: fixedNow + 112 * 3600_000
+                }
+              ]
+            }
           ]
-        }]
-      }
-    }, {}, { nowMs: fixedNow, lang: 'zh-CN' });
+        }
+      },
+      {},
+      { nowMs: fixedNow, lang: 'zh-CN' }
+    );
     const bar5h = barsOver.find((b) => b.barKey === 'gemini:5h');
     const bar7d = barsOver.find((b) => b.barKey === 'gemini:7d');
     assert.equal(Boolean(bar5h?.pacingWarnText), false, '5H 池不应挂周配速微标');
-    assert.ok(bar7d?.pacingWarnText && bar7d.pacingWarnText.includes('1.5x'), '7D 超速池必须带 1.5x 微提示');
+    assert.ok(
+      bar7d?.pacingWarnText && bar7d.pacingWarnText.includes('1.5x'),
+      '7D 超速池必须带 1.5x 微提示'
+    );
 
-    const barsHealthy = settingsUiMod.buildAccountQuotaBarsSpec({
-      email: 'healthy@example.com',
-      quotaSnapshot: {
-        fetchedAtMs: fixedNow - 20_000,
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          buckets: [
-            { windowKey: 'weekly', remainingFraction: 0.6, resetAtMs: fixedNow + 84 * 3600_000 }
+    const barsHealthy = settingsUiMod.buildAccountQuotaBarsSpec(
+      {
+        email: 'healthy@example.com',
+        quotaSnapshot: {
+          fetchedAtMs: fixedNow - 20_000,
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              buckets: [
+                { windowKey: 'weekly', remainingFraction: 0.6, resetAtMs: fixedNow + 84 * 3600_000 }
+              ]
+            }
           ]
-        }]
-      }
-    }, {}, { nowMs: fixedNow, lang: 'zh-CN' });
-    assert.equal(Boolean(barsHealthy[0]?.pacingWarnText), false, '0.8x 健康周配速不应展示多余警告文字');
+        }
+      },
+      {},
+      { nowMs: fixedNow, lang: 'zh-CN' }
+    );
+    assert.equal(
+      Boolean(barsHealthy[0]?.pacingWarnText),
+      false,
+      '0.8x 健康周配速不应展示多余警告文字'
+    );
 
     const { doc, MockMutationObserver } = createMockDom();
     const prevMO = global.MutationObserver;
@@ -1991,8 +2596,22 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
         lang: 'zh-CN',
         theme: 'dark',
         nowMs: realNow,
-        rpDetail: { sessionId: 's-cache', usedTokens: 84000, usedSource: 'reported', limitTokens: 200000, recentTurns: [] },
-        calls: [{ callId: 'c1', timestamp: realNow - 48_000, inputTokens: 8000, cacheReadTokens: 76000, isStreaming: false }],
+        rpDetail: {
+          sessionId: 's-cache',
+          usedTokens: 84000,
+          usedSource: 'reported',
+          limitTokens: 200000,
+          recentTurns: []
+        },
+        calls: [
+          {
+            callId: 'c1',
+            timestamp: realNow - 48_000,
+            inputTokens: 8000,
+            cacheReadTokens: 76000,
+            isStreaming: false
+          }
+        ],
         cacheTtlMs: 50_000
       });
       const qHealthy = compactMod.buildCompactQuotaModel({
@@ -2004,7 +2623,9 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
           activePool: {
             key: 'gemini',
             title: 'Gemini',
-            buckets: [{ windowKey: 'weekly', remainingFraction: 0.5, resetAtMs: realNow + 112 * 3600_000 }]
+            buckets: [
+              { windowKey: 'weekly', remainingFraction: 0.5, resetAtMs: realNow + 112 * 3600_000 }
+            ]
           }
         }
       });
@@ -2013,17 +2634,30 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
       const chip = doc.querySelector('[data-testid="ag-compact-cache-warmth"]');
       assert.ok(chip, '满足 >=30k 且有缓存时应挂载缓存保温微胶囊');
       assert.equal(chip.getAttribute('data-cache-state'), 'expiring');
-      assert.equal(ctrl.getListenerStats().timerCount, 1, 'expiring 可见状态下仅挂 1 个单发 setTimeout');
+      assert.equal(
+        ctrl.getListenerStats().timerCount,
+        1,
+        'expiring 可见状态下仅挂 1 个单发 setTimeout'
+      );
       const pacingBadge = doc.querySelector('[data-testid="ag-compact-quota-pacing-weekly"]');
-      assert.ok(pacingBadge && pacingBadge.textContent.includes('1.5x'), '周配额副标题应渲染 1.5x 提前耗尽微提示');
+      assert.ok(
+        pacingBadge && pacingBadge.textContent.includes('1.5x'),
+        '周配额副标题应渲染 1.5x 提前耗尽微提示'
+      );
 
       doc.hidden = true;
-      for (const fn of (doc._docListeners.get('visibilitychange') || [])) fn({ type: 'visibilitychange' });
-      assert.equal(ctrl.getListenerStats().timerCount, 0, 'document.hidden=true 时必须立即清除保温计时器');
+      for (const fn of doc._docListeners.get('visibilitychange') || [])
+        fn({ type: 'visibilitychange' });
+      assert.equal(
+        ctrl.getListenerStats().timerCount,
+        0,
+        'document.hidden=true 时必须立即清除保温计时器'
+      );
 
       ctxWarm.cacheWarmth._input.lastCompletedAtMs = Date.now() - 60_000;
       doc.hidden = false;
-      for (const fn of (doc._docListeners.get('visibilitychange') || [])) fn({ type: 'visibilitychange' });
+      for (const fn of doc._docListeners.get('visibilitychange') || [])
+        fn({ type: 'visibilitychange' });
       assert.equal(chip.getAttribute('data-cache-state'), 'cold');
       assert.equal(chip.textContent, '缓存已冷');
       assert.match(chip.title, /\/compact/);
@@ -2042,16 +2676,26 @@ test('V21-P1-1: 精简面板 Prompt Cache 5m 保温胶囊零空转刷新、周�
 });
 
 test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 轻量首轮防误报、重型底座微标/Top 3 Tooltip 与 21 语覆盖', () => {
+  const { EXTRA_LANGUAGES, PANEL_LANGUAGES } = require('../scripts/check-locales');
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
-  const localeFiles = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
+  const expectedLocaleFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const localeFiles = fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+  assert.deepEqual(localeFiles, expectedLocaleFiles, '扩展语言包应与 EXTRA_LANGUAGES 一致');
   const prevLocalize = globalThis.__AG_LOCALIZE_DICT__;
   const prevNormLang = globalThis.__AG_NORMALIZE_PANEL_LANG__;
   const bundles = {};
   for (const lf of localeFiles) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
-  const all21 = ['zh-CN', 'zh-TW', 'en', ...Object.keys(bundles)];
-  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (all21.includes(l) ? l : 'zh-CN');
+  const allLangs = PANEL_LANGUAGES.map((l) => l.code);
+  const getTemplate = (lang, key) =>
+    lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en'
+      ? compactMod.COMPACT_I18N[lang][key]
+      : bundles[lang]?.[`compactRightPane.${key}`];
+  globalThis.__AG_NORMALIZE_PANEL_LANG__ = (l) => (allLangs.includes(l) ? l : 'zh-CN');
   globalThis.__AG_LOCALIZE_DICT__ = (lang, triDict, ns) => {
     if (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') return triDict[lang];
     const b = bundles[lang] || {};
@@ -2062,24 +2706,55 @@ test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 
     return out;
   };
   try {
-    for (const lang of all21) {
-      const view = compactMod.formatBallastSummaryView({
-        active: true,
-        heavyWarn: true,
-        ballastTokens: 44000,
-        sessionNetTokens: 16000,
-        effectiveUsed: 60000,
-        shareOfUsedPct: 73.3,
-        shareOfWindowPct: 22.0,
-        topBallastItems: [
-          { name: 'mcp_figma', category: 'mcpTools', tokens: 20000 },
-          { name: 'AGENTS.md', category: 'memoryFiles', tokens: 14000 }
-        ]
-      }, lang);
-      assert.ok(view.summaryText.length > 0 && !/\{\w+\}/.test(view.summaryText), `${lang} summaryText 不得残留占位符`);
-      assert.ok(view.heavyBadgeText.includes('73%') && !/\{\w+\}/.test(view.heavyBadgeText), `${lang} heavyBadgeText 应含 73%`);
-      assert.ok(view.tooltip.includes('mcp_figma') && !/\{\w+\}/.test(view.tooltip), `${lang} tooltip 应包含 Top 常驻项`);
+    for (const lang of allLangs) {
+      const badgeTpl = getTemplate(lang, 'ballastHeavyBadge');
+      assert.ok(
+        typeof badgeTpl === 'string' && badgeTpl.includes('{pct}'),
+        `${lang} ballastHeavyBadge 模板必须包含 {pct}`
+      );
+      const view = compactMod.formatBallastSummaryView(
+        {
+          active: true,
+          heavyWarn: true,
+          ballastTokens: 44000,
+          sessionNetTokens: 16000,
+          effectiveUsed: 60000,
+          shareOfUsedPct: 73.3,
+          shareOfWindowPct: 22.0,
+          topBallastItems: [
+            { name: 'mcp_figma', category: 'mcpTools', tokens: 20000 },
+            { name: 'AGENTS.md', category: 'memoryFiles', tokens: 14000 }
+          ]
+        },
+        lang
+      );
+      assert.ok(
+        view.summaryText.length > 0 && !/\{\w+\}/.test(view.summaryText),
+        `${lang} summaryText 不得残留占位符`
+      );
+      assert.equal(
+        view.heavyBadgeText,
+        badgeTpl.replace('{pct}', '73'),
+        `${lang} heavyBadgeText 应匹配本地化模板插值 73`
+      );
+      assert.ok(
+        /73\s*%/.test(view.heavyBadgeText) && !/\{\w+\}/.test(view.heavyBadgeText),
+        `${lang} heavyBadgeText 应含 73% 且无占位符残留`
+      );
+      assert.notEqual(
+        view.heavyBadgeText,
+        badgeTpl.replace('{pct}', '42'),
+        `${lang} 错误百分比不得匹配`
+      );
+      assert.ok(
+        view.tooltip.includes('mcp_figma') && !/\{\w+\}/.test(view.tooltip),
+        `${lang} tooltip 应包含 Top 常驻项`
+      );
     }
+    assert.ok(
+      /\{\w+\}/.test(getTemplate('fi', 'ballastHeavyBadge')),
+      '负向对照：未插值模板必须被占位符正则捕获'
+    );
 
     const { doc, MockMutationObserver } = createMockDom();
     const prevMO = global.MutationObserver;
@@ -2093,11 +2768,20 @@ test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 
       doc.body.appendChild(overview);
 
       const ctrl = compactMod.createCompactRightPaneController({ document: doc });
-      const qIdle = compactMod.buildCompactQuotaModel({ lang: 'zh-CN', quotaView: { syncState: 'idle', pools: [] } });
+      const qIdle = compactMod.buildCompactQuotaModel({
+        lang: 'zh-CN',
+        quotaView: { syncState: 'idle', pools: [] }
+      });
 
       const ctxLight = compactMod.buildCompactContextModel({
         lang: 'zh-CN',
-        rpDetail: { sessionId: 's-light', usedTokens: 14000, usedSource: 'reported', limitTokens: 200000, recentTurns: [] },
+        rpDetail: {
+          sessionId: 's-light',
+          usedTokens: 14000,
+          usedSource: 'reported',
+          limitTokens: 200000,
+          recentTurns: []
+        },
         dbContext: {
           usedTokens: 14000,
           maxTokens: 200000,
@@ -2110,19 +2794,36 @@ test('V22-P1-1: 精简面板开场固定底座税占比 (Harness Ballast Ratio) 
       });
       assert.equal(ctxLight.ballastSummary.heavyWarn, false);
       ctrl.render(ctxLight, qIdle, { force: true });
-      assert.equal(doc.querySelector('[data-testid="ag-compact-ballast-badge"]'), null, '轻量首轮不得渲染偏重微标');
+      assert.equal(
+        doc.querySelector('[data-testid="ag-compact-ballast-badge"]'),
+        null,
+        '轻量首轮不得渲染偏重微标'
+      );
       const barLight = doc.querySelector('[data-testid="ag-compact-bar-wrap"]');
-      assert.ok(barLight && barLight.title.includes('固定底座'), '拆解进度条 Tooltip 应展示固定底座与会话净增');
+      assert.ok(
+        barLight && barLight.title.includes('固定底座'),
+        '拆解进度条 Tooltip 应展示固定底座与会话净增'
+      );
 
       const ctxHeavy = compactMod.buildCompactContextModel({
         lang: 'zh-CN',
-        rpDetail: { sessionId: 's-heavy', usedTokens: 60000, usedSource: 'reported', limitTokens: 200000, recentTurns: [] },
+        rpDetail: {
+          sessionId: 's-heavy',
+          usedTokens: 60000,
+          usedSource: 'reported',
+          limitTokens: 200000,
+          recentTurns: []
+        },
         dbContext: {
           usedTokens: 60000,
           maxTokens: 200000,
           groups: [
             { label: 'System Prompt', tokens: 10000, children: [] },
-            { label: 'MCP Tools', tokens: 22000, children: [{ label: 'mcp_figma', tokens: 22000 }] },
+            {
+              label: 'MCP Tools',
+              tokens: 22000,
+              children: [{ label: 'mcp_figma', tokens: 22000 }]
+            },
             { label: 'Rules', tokens: 12000, children: [{ label: 'AGENTS.md', tokens: 12000 }] },
             { label: 'Chat Messages', tokens: 16000, children: [] }
           ]
@@ -2168,12 +2869,18 @@ test('2.40.0 空会话顶栏兜底：缺原生 toggle-overview-panel 时稳挂 p
   doc.body.appendChild(winCtrlHeader);
 
   assert.equal(compactMod.findOverviewToggleButton(doc), null);
-  assert.equal(compactMod.findFallbackToolbarAnchor(doc), null, '仅有左侧栏与窗口控制按钮时不得命中兜底锚点');
+  assert.equal(
+    compactMod.findFallbackToolbarAnchor(doc),
+    null,
+    '仅有左侧栏与窗口控制按钮时不得命中兜底锚点'
+  );
 
   let mode = 'full';
   const ctrl = compactMod.createOverviewModeToggleController({
     document: doc,
-    onToggleDisplayMode: () => { mode = mode === 'compact' ? 'full' : 'compact'; }
+    onToggleDisplayMode: () => {
+      mode = mode === 'compact' ? 'full' : 'compact';
+    }
   });
   const rNone = ctrl.sync({ displayMode: mode, lang: 'zh-CN', theme: 'dark', force: true });
   assert.equal(rNone.mounted, false);
@@ -2226,7 +2933,9 @@ test('2.40.0 空会话顶栏兜底：缺原生 toggle-overview-panel 时稳挂 p
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
   assert.ok(
-    mainSrc.includes('[data-testid="toggle-overview-panel"], [data-overview-panel-toggle], [data-testid="overview-panel-overview-toggle"]'),
+    mainSrc.includes(
+      '[data-testid="toggle-overview-panel"], [data-overview-panel-toggle], [data-testid="overview-panel-overview-toggle"]'
+    ),
     'src/renderer/main.js 顶栏唤醒选择器须包含 2.40.0 的 toggle-overview-panel 与 data-overview-panel-toggle'
   );
 
@@ -2247,7 +2956,12 @@ test('双模式对比弹窗：真机 WebP 实拍图深浅双主题切换与点�
   const cLight = compactMod.resolveShowcasePreviewSrc('compact', 'light');
   const fDark = compactMod.resolveShowcasePreviewSrc('full', 'dark');
   const fLight = compactMod.resolveShowcasePreviewSrc('full', 'light');
-  for (const [label, uri] of [['compact-dark', cDark], ['compact-light', cLight], ['full-dark', fDark], ['full-light', fLight]]) {
+  for (const [label, uri] of [
+    ['compact-dark', cDark],
+    ['compact-light', cLight],
+    ['full-dark', fDark],
+    ['full-light', fLight]
+  ]) {
     assert.ok(uri.startsWith('data:image/webp;base64,'), `${label} 应返回有效 WebP Data URI`);
     assert.ok(uri.length > 5000, `${label} WebP Data URI 不应为空占位`);
   }
@@ -2311,8 +3025,15 @@ test('双模式对比弹窗：真机 WebP 实拍图深浅双主题切换与点�
   assert.deepEqual(dismissed, ['escape']);
   assert.equal(showcase.getListenerStats().listenerCount, 0);
 
-  const builtRenderer = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-  assert.equal(/@INSERT_SHOWCASE_/.test(builtRenderer), false, '构建产物中不应残留 @INSERT_SHOWCASE_ 占位符');
+  const builtRenderer = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
+  assert.equal(
+    /@INSERT_SHOWCASE_/.test(builtRenderer),
+    false,
+    '构建产物中不应残留 @INSERT_SHOWCASE_ 占位符'
+  );
   assert.ok(builtRenderer.includes(cDark), '构建产物应内联精简模式深色 WebP');
   assert.ok(builtRenderer.includes(cLight), '构建产物应内联精简模式浅色 WebP');
   assert.ok(builtRenderer.includes(fDark), '构建产物应内联完整模式深色 WebP');
@@ -2348,11 +3069,13 @@ test('精简右侧工作台原地主题切换：setTheme 与纯 theme 变化 ren
     quotaView: {
       syncState: 'fresh',
       fetchedAtMs: Date.now(),
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [{ windowKey: '5h', remainingFraction: 0.72, resetAtMs: Date.now() + 3600000 }]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.72, resetAtMs: Date.now() + 3600000 }]
+        }
+      ]
     }
   });
 
@@ -2403,11 +3126,21 @@ test('精简右侧工作台原地主题切换：setTheme 与纯 theme 变化 ren
   assert.ok(tbDot, 'compact topbar context dot must carry data-cp-pal-key');
   let tbReplaces = 0;
   const origTbReplace = tbHost.replaceChildren.bind(tbHost);
-  tbHost.replaceChildren = (...a) => { tbReplaces += 1; return origTbReplace(...a); };
+  tbHost.replaceChildren = (...a) => {
+    tbReplaces += 1;
+    return origTbReplace(...a);
+  };
   assert.equal(tbCtrl.setTheme('light'), true);
-  assert.equal(tbReplaces, 0, 'compact topbar setTheme must update in place without replaceChildren');
+  assert.equal(
+    tbReplaces,
+    0,
+    'compact topbar setTheme must update in place without replaceChildren'
+  );
   assert.equal(tbHost.getAttribute('data-theme'), 'light');
-  assert.equal(tbDot.style.backgroundColor, compactMod.COMPACT_PALETTE.light[tbDot.getAttribute('data-cp-pal-key')]);
+  assert.equal(
+    tbDot.style.backgroundColor,
+    compactMod.COMPACT_PALETTE.light[tbDot.getAttribute('data-cp-pal-key')]
+  );
   tbCtrl.dispose();
   ctrl.dispose();
 });
@@ -2449,14 +3182,26 @@ test('Issue #458: 精简模式新会话自动展开右侧概览栏默认关闭�
       syncState: 'ok',
       fetchedAtMs: Date.now() - 10_000,
       planTierName: 'PRO',
-      activePool: { key: 'gemini', title: 'Gemini', buckets: [{ windowKey: '5h', remainingFraction: 0.8 }] }
+      activePool: {
+        key: 'gemini',
+        title: 'Gemini',
+        buckets: [{ windowKey: '5h', remainingFraction: 0.8 }]
+      }
     }
   });
-  const makeCtx = (sessionId) => compactMod.buildCompactContextModel({
-    lang: 'zh-CN',
-    theme: 'dark',
-    rpDetail: { sessionId, usedTokens: 12000, usedSource: 'reported', limitTokens: 200000, modelKey: 'gemini 4 neon', recentTurns: [] }
-  });
+  const makeCtx = (sessionId) =>
+    compactMod.buildCompactContextModel({
+      lang: 'zh-CN',
+      theme: 'dark',
+      rpDetail: {
+        sessionId,
+        usedTokens: 12000,
+        usedSource: 'reported',
+        limitTokens: 200000,
+        modelKey: 'gemini 4 neon',
+        recentTurns: []
+      }
+    });
 
   let overviewEl = null;
   let toggleClicks = 0;
@@ -2486,7 +3231,10 @@ test('Issue #458: 精简模式新会话自动展开右侧概览栏默认关闭�
   });
   doc.body.appendChild(ovBtn);
 
-  const defaultCtrl = compactMod.createCompactRightPaneController({ document: doc, autoOpenCooldownMs: 1 });
+  const defaultCtrl = compactMod.createCompactRightPaneController({
+    document: doc,
+    autoOpenCooldownMs: 1
+  });
   defaultCtrl.render(makeCtx('sess-default-off'), qModel, { force: true });
   assert.equal(toggleClicks, 0, '默认关闭时不应自动展开概览栏');
   defaultCtrl.dispose();
@@ -2512,7 +3260,7 @@ test('Issue #458: 精简模式新会话自动展开右侧概览栏默认关闭�
   assert.equal(toggleClicks, 2, '同一会话手动收起后不得再次自动弹回');
 
   const waitUntil = Date.now() + 5;
-  while (Date.now() < waitUntil) {  }
+  while (Date.now() < waitUntil) {}
   ctrl.render(makeCtx('sess-2'), qModel, { force: true });
   assert.equal(toggleClicks, 3, '切换到新会话 ID 后应自动展开一次');
   assert.ok(overviewEl && overviewEl.isConnected);
@@ -2535,7 +3283,10 @@ test('Issue #458: 精简模式新会话自动展开右侧概览栏默认关闭�
 });
 
 test('Issue #458: 设置面板包含精简模式新会话自动展开开关，完整模式置灰且精简模式可操作', () => {
-  const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.ok(
     settingsUiSrc.includes('id="ag-ns-row-compact-auto-open-overview-on-new-session"'),
     '设置面板模板应包含新会话自动展开概览栏开关行'
@@ -2545,7 +3296,9 @@ test('Issue #458: 设置面板包含精简模式新会话自动展开开关，�
     '设置面板开关按钮应绑定 compactAutoOpenOverviewOnNewSession'
   );
   assert.ok(
-    settingsUiSrc.includes("applySubRowDisabled('ag-ns-row-compact-auto-open-overview-on-new-session', isFullDisplayMode, compactOnlyHint)"),
+    settingsUiSrc.includes(
+      "applySubRowDisabled('ag-ns-row-compact-auto-open-overview-on-new-session', isFullDisplayMode, compactOnlyHint)"
+    ),
     '完整模式下该开关应跟随精简模式分组置灰提示仅精简模式生效'
   );
 });

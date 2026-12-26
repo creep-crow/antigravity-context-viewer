@@ -79,7 +79,9 @@ function matchesSimpleSelector(el, selector) {
   if (!sel || !el) return false;
   if (sel.startsWith('.')) {
     const cls = sel.slice(1);
-    return String(el.className || '').split(/\s+/).includes(cls);
+    return String(el.className || '')
+      .split(/\s+/)
+      .includes(cls);
   }
   const attrMatch = /^\[([^=\]]+)(?:="([^"]*)")?\]$/.exec(sel);
   if (attrMatch) {
@@ -106,7 +108,10 @@ function extractCssRuleBlocks(cssText) {
   let match;
   while ((match = re.exec(stripped))) {
     blocks.push({
-      selectors: match[1].split(',').map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean),
+      selectors: match[1]
+        .split(',')
+        .map((s) => s.trim().replace(/\s+/g, ' '))
+        .filter(Boolean),
       body: match[2]
     });
   }
@@ -163,11 +168,19 @@ test('R38-01 静态 CSS 断言：账号页空心黄条与全部带 hidden 属性
     if (!block.selectors.some((s) => s.includes('[hidden]'))) continue;
     const hasHostPseudo = block.selectors.some((s) => s.includes(':host'));
     const hasStandardSelector = block.selectors.some((s) => !s.includes(':host'));
-    assert.equal(hasHostPseudo && hasStandardSelector, false, '不得把 :host 与普通选择器混在同一 [hidden] 规则中');
+    assert.equal(
+      hasHostPseudo && hasStandardSelector,
+      false,
+      '不得把 :host 与普通选择器混在同一 [hidden] 规则中'
+    );
   }
 
   for (const block of blocks) {
-    if (block.selectors.some((s) => /\.(ag-ns-note-box|ag-ns-toast|ag-ac-pool-reset)\[hidden\]/.test(s))) {
+    if (
+      block.selectors.some((s) =>
+        /\.(ag-ns-note-box|ag-ns-toast|ag-ac-pool-reset)\[hidden\]/.test(s)
+      )
+    ) {
       assert.match(block.body, /display\s*:\s*none\s*!important/i);
     }
   }
@@ -234,22 +247,29 @@ test('R38-01 真实浏览器计算样式断言：Shadow DOM 与 Light DOM 中全
   const port = server.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcv-r38-hidden-test-'));
-  const chromeProc = spawn(browserProbe.path, [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,820',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const chromeProc = spawn(
+    browserProbe.path,
+    [
+      '--headless=new',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--window-size=1280,820',
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   let cdp = null;
   try {
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
-      const timer = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 10000);
+      const timer = setTimeout(
+        () => reject(new Error(`Chrome CDP startup timeout: ${buf}`)),
+        25000
+      );
       const onData = (chunk) => {
         buf += chunk.toString('utf8');
         const match = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
@@ -262,7 +282,9 @@ test('R38-01 真实浏览器计算样式断言：Shadow DOM 与 Light DOM 中全
       chromeProc.stdout.on('data', onData);
     });
 
-    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
+    const pagesRes = await fetch(
+      `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
+    );
     const pages = await pagesRes.json();
     const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
     assert.ok(targetPage?.webSocketDebuggerUrl);
@@ -387,10 +409,16 @@ test('R38-01 真实浏览器计算样式断言：Shadow DOM 与 Light DOM 中全
     assert.equal(report.tipRemovedClassWillChange, 'auto');
     assert.equal(report.tipDataVisibleWillChange, 'transform, opacity');
   } finally {
-    try { cdp?.close(); } catch { }
-    try { chromeProc.kill(); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      chromeProc.kill();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -401,9 +429,10 @@ test('R38-02 静态样式断言：#ag-ci-hover-tip 隐藏态 will-change: auto�
   assert.match(baseBlock.body, /will-change\s*:\s*auto\s*;/i);
   assert.doesNotMatch(baseBlock.body, /will-change\s*:\s*transform/i);
 
-  const visibleBlock = blocks.find((b) =>
-    b.selectors.includes('#ag-ci-hover-tip.is-visible')
-    && b.selectors.includes('#ag-ci-hover-tip[data-visible="true"]')
+  const visibleBlock = blocks.find(
+    (b) =>
+      b.selectors.includes('#ag-ci-hover-tip.is-visible') &&
+      b.selectors.includes('#ag-ci-hover-tip[data-visible="true"]')
   );
   assert.ok(visibleBlock);
   assert.match(visibleBlock.body, /will-change\s*:\s*transform\s*,\s*opacity\s*;/i);
@@ -411,85 +440,89 @@ test('R38-02 静态样式断言：#ag-ci-hover-tip 隐藏态 will-change: auto�
 
 test('R38-02 buildSessionRequestDetail 缓存命中率与总 Token 口径：覆盖 inputIncludesCache true/false 与 cacheWriteTokens', () => {
   const doc = createMockDoc();
-  const box = insightsMod.buildSessionRequestDetail(doc, {
-    sessionCalls: [
-      {
-        stepIndex: 1,
-        modelLabel: 'Case-A-Included-100',
-        inputTokens: 1000,
-        cacheReadTokens: 1000,
-        outputTokens: 200,
-        inputIncludesCache: true,
-        durationSec: 2.0
-      },
-      {
-        stepIndex: 2,
-        modelLabel: 'Case-B-Included-With-Separate-Write',
-        inputTokens: 1000,
-        cacheReadTokens: 400,
-        cacheWriteTokens: 200,
-        outputTokens: 100,
-        inputIncludesCache: true,
-        cacheCreationTokensIncluded: false,
-        durationSec: 3.0
-      },
-      {
-        stepIndex: 3,
-        modelLabel: 'Case-C-Included-With-Embedded-Write',
-        inputTokens: 1000,
-        cacheReadTokens: 400,
-        cacheWriteTokens: 200,
-        outputTokens: 100,
-        inputIncludesCache: true,
-        cacheCreationTokensIncluded: true,
-        durationSec: 4.0
-      },
-      {
-        stepIndex: 4,
-        modelLabel: 'Case-D-Excluded-Separate-Write',
-        inputTokens: 200,
-        cacheWriteTokens: 300,
-        cacheReadTokens: 500,
-        outputTokens: 100,
-        inputIncludesCache: false,
-        durationSec: 5.0
-      },
-      {
-        stepIndex: 5,
-        modelLabel: 'Case-E-Excluded-Understated-Total',
-        inputTokens: 200,
-        cacheCreationInputTokens: 300,
-        cacheReadTokens: 500,
-        outputTokens: 100,
-        totalTokens: 800,
-        inputIncludesCache: false,
-        durationSec: 6.0
-      },
-      {
-        stepIndex: 6,
-        modelLabel: 'Case-F-Excluded-Larger-Explicit-Total',
-        inputTokens: 200,
-        cacheCreationInputTokens: 300,
-        cacheReadTokens: 500,
-        outputTokens: 100,
-        totalTokens: 1300,
-        inputIncludesCache: false,
-        durationSec: 7.0
-      },
-      {
-        stepIndex: 7,
-        modelLabel: 'Case-G-Excluded-Embedded-Write',
-        inputTokens: 500,
-        cacheCreationInputTokens: 300,
-        cacheReadTokens: 500,
-        outputTokens: 100,
-        inputIncludesCache: false,
-        cacheCreationTokensIncluded: true,
-        durationSec: 8.0
-      }
-    ],
-    contextByStep: []
-  }, {});
+  const box = insightsMod.buildSessionRequestDetail(
+    doc,
+    {
+      sessionCalls: [
+        {
+          stepIndex: 1,
+          modelLabel: 'Case-A-Included-100',
+          inputTokens: 1000,
+          cacheReadTokens: 1000,
+          outputTokens: 200,
+          inputIncludesCache: true,
+          durationSec: 2.0
+        },
+        {
+          stepIndex: 2,
+          modelLabel: 'Case-B-Included-With-Separate-Write',
+          inputTokens: 1000,
+          cacheReadTokens: 400,
+          cacheWriteTokens: 200,
+          outputTokens: 100,
+          inputIncludesCache: true,
+          cacheCreationTokensIncluded: false,
+          durationSec: 3.0
+        },
+        {
+          stepIndex: 3,
+          modelLabel: 'Case-C-Included-With-Embedded-Write',
+          inputTokens: 1000,
+          cacheReadTokens: 400,
+          cacheWriteTokens: 200,
+          outputTokens: 100,
+          inputIncludesCache: true,
+          cacheCreationTokensIncluded: true,
+          durationSec: 4.0
+        },
+        {
+          stepIndex: 4,
+          modelLabel: 'Case-D-Excluded-Separate-Write',
+          inputTokens: 200,
+          cacheWriteTokens: 300,
+          cacheReadTokens: 500,
+          outputTokens: 100,
+          inputIncludesCache: false,
+          durationSec: 5.0
+        },
+        {
+          stepIndex: 5,
+          modelLabel: 'Case-E-Excluded-Understated-Total',
+          inputTokens: 200,
+          cacheCreationInputTokens: 300,
+          cacheReadTokens: 500,
+          outputTokens: 100,
+          totalTokens: 800,
+          inputIncludesCache: false,
+          durationSec: 6.0
+        },
+        {
+          stepIndex: 6,
+          modelLabel: 'Case-F-Excluded-Larger-Explicit-Total',
+          inputTokens: 200,
+          cacheCreationInputTokens: 300,
+          cacheReadTokens: 500,
+          outputTokens: 100,
+          totalTokens: 1300,
+          inputIncludesCache: false,
+          durationSec: 7.0
+        },
+        {
+          stepIndex: 7,
+          modelLabel: 'Case-G-Excluded-Embedded-Write',
+          inputTokens: 500,
+          cacheCreationInputTokens: 300,
+          cacheReadTokens: 500,
+          outputTokens: 100,
+          inputIncludesCache: false,
+          cacheCreationTokensIncluded: true,
+          durationSec: 8.0
+        }
+      ],
+      contextByStep: []
+    },
+    {}
+  );
 
   assert.ok(box);
   const rows = box.querySelectorAll('.ag-ci-sess-req-item');
@@ -515,56 +548,60 @@ test('R38-02 buildSessionRequestDetail 缓存命中率与总 Token 口径：覆�
 test('R38-02 buildSessionRequestDetail 保留无 stepIndex 调用并按时间与原序稳定排序及优雅展示序号', () => {
   const doc = createMockDoc();
 
-  const cliOnlyBox = insightsMod.buildSessionRequestDetail(doc, {
-    sessionCalls: [
-      {
-        requestId: 'cli-later',
-        modelLabel: 'CLI-Later',
-        createdAt: '2026-12-25T10:05:00Z',
-        inputTokens: 1000,
-        cacheReadTokens: 1000,
-        outputTokens: 100,
-        inputIncludesCache: true,
-        durationSec: 1.5
-      },
-      {
-        requestId: 'cli-earlier',
-        stepIndex: null,
-        modelLabel: 'CLI-Earlier',
-        timestamp: Date.parse('2026-12-25T10:01:00Z'),
-        inputTokens: 200,
-        cacheWriteTokens: 300,
-        cacheReadTokens: 500,
-        outputTokens: 100,
-        durationSec: 2.5
-      },
-      {
-        requestId: 'cli-notime-a',
-        stepIndex: '',
-        modelLabel: 'Proxy-NoTime-A',
-        inputTokens: 400,
-        cacheReadTokens: 600,
-        outputTokens: 50,
-        durationSec: 3.0
-      },
-      {
-        requestId: 'cli-notime-b',
-        modelLabel: 'Proxy-NoTime-B',
-        inputTokens: 500,
-        cacheReadTokens: 500,
-        outputTokens: 50,
-        durationSec: 4.0
-      }
-    ],
-    contextByStep: [
-      {
-        stepIndex: 0,
-        usedTokens: 9999,
-        maxTokens: 20000,
-        groups: [{ label: 'ShouldNotMatchNullStep', tokens: 9999 }]
-      }
-    ]
-  }, {});
+  const cliOnlyBox = insightsMod.buildSessionRequestDetail(
+    doc,
+    {
+      sessionCalls: [
+        {
+          requestId: 'cli-later',
+          modelLabel: 'CLI-Later',
+          createdAt: '2026-12-25T10:05:00Z',
+          inputTokens: 1000,
+          cacheReadTokens: 1000,
+          outputTokens: 100,
+          inputIncludesCache: true,
+          durationSec: 1.5
+        },
+        {
+          requestId: 'cli-earlier',
+          stepIndex: null,
+          modelLabel: 'CLI-Earlier',
+          timestamp: Date.parse('2026-12-25T10:01:00Z'),
+          inputTokens: 200,
+          cacheWriteTokens: 300,
+          cacheReadTokens: 500,
+          outputTokens: 100,
+          durationSec: 2.5
+        },
+        {
+          requestId: 'cli-notime-a',
+          stepIndex: '',
+          modelLabel: 'Proxy-NoTime-A',
+          inputTokens: 400,
+          cacheReadTokens: 600,
+          outputTokens: 50,
+          durationSec: 3.0
+        },
+        {
+          requestId: 'cli-notime-b',
+          modelLabel: 'Proxy-NoTime-B',
+          inputTokens: 500,
+          cacheReadTokens: 500,
+          outputTokens: 50,
+          durationSec: 4.0
+        }
+      ],
+      contextByStep: [
+        {
+          stepIndex: 0,
+          usedTokens: 9999,
+          maxTokens: 20000,
+          groups: [{ label: 'ShouldNotMatchNullStep', tokens: 9999 }]
+        }
+      ]
+    },
+    {}
+  );
 
   assert.ok(cliOnlyBox);
   const rows = cliOnlyBox.querySelectorAll('.ag-ci-sess-req-item');
@@ -595,16 +632,48 @@ test('R38-02 buildSessionRequestDetail 保留无 stepIndex 调用并按时间与
   assert.equal(rows[3].getAttribute('aria-pressed'), 'false');
   assert.equal(detailHost.hidden, true);
 
-  const mixedBox = insightsMod.buildSessionRequestDetail(doc, {
-    sessionCalls: [
-      { requestId: 'ext-1', modelLabel: 'External-CLI', inputTokens: 200, cacheReadTokens: 800, outputTokens: 100, durationSec: 1.2 },
-      { stepIndex: 2, modelLabel: 'Native-Step2', inputTokens: 1000, cacheReadTokens: 500, outputTokens: 100, inputIncludesCache: true, durationSec: 2.0 },
-      { stepIndex: 1, modelLabel: 'Native-Step1', inputTokens: 1000, cacheReadTokens: 1000, outputTokens: 100, inputIncludesCache: true, durationSec: 1.0 }
-    ],
-    contextByStep: [
-      { stepIndex: 1, usedTokens: 5000, maxTokens: 20000, groups: [{ label: 'Messages', tokens: 5000 }] }
-    ]
-  }, {});
+  const mixedBox = insightsMod.buildSessionRequestDetail(
+    doc,
+    {
+      sessionCalls: [
+        {
+          requestId: 'ext-1',
+          modelLabel: 'External-CLI',
+          inputTokens: 200,
+          cacheReadTokens: 800,
+          outputTokens: 100,
+          durationSec: 1.2
+        },
+        {
+          stepIndex: 2,
+          modelLabel: 'Native-Step2',
+          inputTokens: 1000,
+          cacheReadTokens: 500,
+          outputTokens: 100,
+          inputIncludesCache: true,
+          durationSec: 2.0
+        },
+        {
+          stepIndex: 1,
+          modelLabel: 'Native-Step1',
+          inputTokens: 1000,
+          cacheReadTokens: 1000,
+          outputTokens: 100,
+          inputIncludesCache: true,
+          durationSec: 1.0
+        }
+      ],
+      contextByStep: [
+        {
+          stepIndex: 1,
+          usedTokens: 5000,
+          maxTokens: 20000,
+          groups: [{ label: 'Messages', tokens: 5000 }]
+        }
+      ]
+    },
+    {}
+  );
 
   assert.ok(mixedBox);
   const mixedRows = mixedBox.querySelectorAll('.ag-ci-sess-req-item');

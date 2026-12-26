@@ -8,7 +8,12 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 
-const { findBrowserExecutable, CdpClient, waitForPageReady, CURRENT_PKG_VERSION } = require('./host-settings-browser-fixture');
+const {
+  findBrowserExecutable,
+  CdpClient,
+  waitForPageReady,
+  CURRENT_PKG_VERSION
+} = require('./host-settings-browser-fixture');
 const modelIcons = require('../lib/model-icons.js');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -40,16 +45,20 @@ async function launchBrowserPage(html, { width = 1280, height = 840, deviceScale
   const port = server.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-v1063-nav-picker-'));
-  const chromeProc = spawn(browserProbe.path, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    `--window-size=${width},${height}`,
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const chromeProc = spawn(
+    browserProbe.path,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      `--window-size=${width},${height}`,
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   let cdp = null;
   try {
@@ -59,7 +68,10 @@ async function launchBrowserPage(html, { width = 1280, height = 840, deviceScale
       const onData = (chunk) => {
         buf += chunk.toString('utf8');
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) { clearTimeout(tm); resolve(m[1]); }
+        if (m) {
+          clearTimeout(tm);
+          resolve(m[1]);
+        }
       };
       chromeProc.stderr.on('data', onData);
       chromeProc.stdout.on('data', onData);
@@ -70,8 +82,13 @@ async function launchBrowserPage(html, { width = 1280, height = 840, deviceScale
     for (let i = 0; i < 40; i++) {
       const resp = await fetch(`http://127.0.0.1:${listPort}/json/list`);
       const pages = await resp.json();
-      const hit = pages.find((p) => p.type === 'page' && String(p.url || '').startsWith(`http://127.0.0.1:${port}`));
-      if (hit?.webSocketDebuggerUrl) { targetWs = hit.webSocketDebuggerUrl; break; }
+      const hit = pages.find(
+        (p) => p.type === 'page' && String(p.url || '').startsWith(`http://127.0.0.1:${port}`)
+      );
+      if (hit?.webSocketDebuggerUrl) {
+        targetWs = hit.webSocketDebuggerUrl;
+        break;
+      }
       await new Promise((r) => setTimeout(r, 80));
     }
     assert.ok(targetWs, '必须获取到 CDP page WebSocket 地址');
@@ -79,30 +96,58 @@ async function launchBrowserPage(html, { width = 1280, height = 840, deviceScale
     cdp = new CdpClient(targetWs);
     await cdp.connect();
     await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor,
+      mobile: false
+    });
 
     return {
       cdp,
       async close() {
-        try { cdp?.close(); } catch { }
-        try { chromeProc.kill(); } catch { }
-        try { server.close(); } catch { }
+        try {
+          cdp?.close();
+        } catch {}
+        try {
+          chromeProc.kill();
+        } catch {}
+        try {
+          server.closeAllConnections?.();
+        } catch {}
+        try {
+          server.close();
+        } catch {}
         await new Promise((r) => setTimeout(r, 150));
-        try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+        try {
+          fs.rmSync(userDataDir, { recursive: true, force: true });
+        } catch {}
       }
     };
   } catch (err) {
-    try { cdp?.close(); } catch { }
-    try { chromeProc.kill(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      chromeProc.kill();
+    } catch {}
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
     throw err;
   }
 }
 
 function buildGroupedSettingsHtml({ layout = 'multi-section' } = {}) {
-  const sidebarInner = layout === 'multi-section'
-    ? `
+  const sidebarInner =
+    layout === 'multi-section'
+      ? `
       <div class="sidebar-sections" id="host-sidebar-sections">
         <div class="settings-nav-section" data-section="preferences">
           <div class="host-group-heading text-xs font-medium text-muted-foreground" data-testid="group-header-preferences">首选项</div>
@@ -123,7 +168,7 @@ function buildGroupedSettingsHtml({ layout = 'multi-section' } = {}) {
           <div class="nav-row relative group/nav-item mx-2"><button id="settings-nav-item-ProjectDemo" data-testid="settings-nav-item-ProjectDemo" type="button" role="tab" aria-selected="false" class="host-nav-btn"><span>AntigravityContextViewer</span></button></div>
         </div>
       </div>`
-    : `
+      : `
       <div class="sidebar-flat-list" id="host-sidebar-flat">
         <div class="host-group-heading text-xs font-medium text-muted-foreground" data-testid="group-header-preferences">Preferences</div>
         <div class="nav-row relative group/nav-item mx-2"><button id="settings-nav-item-General" data-testid="settings-nav-item-General" type="button" role="tab" aria-selected="true" class="host-nav-btn bg-sidebar-secondary"><span>General</span></button></div>
@@ -225,21 +270,24 @@ function buildGroupedSettingsHtml({ layout = 'multi-section' } = {}) {
 </html>`;
 }
 
-test('v1.0.63 设置侧栏独立分类 Context Viewer：多分组精准定位、1:1 克隆分类标题样式、四项排序、搜索互斥与卸载清理', { timeout: 60000 }, async (t) => {
-  const session = await launchBrowserPage(buildGroupedSettingsHtml({ layout: 'multi-section' }));
-  if (!session) {
-    t.skip('未检测到本机 Chrome/Edge，跳过浏览器验收测试');
-    return;
-  }
-  const { cdp } = session;
-  try {
-    await waitForPageReady(
-      cdp,
-      `Boolean(document.getElementById('ag-cm-host-settings-group-header') && document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-accounts-nav') && document.getElementById('ag-cm-host-settings-models-nav') && document.getElementById('ag-cm-host-settings-usage-billing-nav'))`,
-      12000
-    );
+test(
+  'v1.0.63 设置侧栏独立分类 Context Viewer：多分组精准定位、1:1 克隆分类标题样式、四项排序、搜索互斥与卸载清理',
+  { timeout: 60000 },
+  async (t) => {
+    const session = await launchBrowserPage(buildGroupedSettingsHtml({ layout: 'multi-section' }));
+    if (!session) {
+      t.skip('未检测到本机 Chrome/Edge，跳过浏览器验收测试');
+      return;
+    }
+    const { cdp } = session;
+    try {
+      await waitForPageReady(
+        cdp,
+        `Boolean(document.getElementById('ag-cm-host-settings-group-header') && document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-accounts-nav') && document.getElementById('ag-cm-host-settings-models-nav') && document.getElementById('ag-cm-host-settings-usage-billing-nav'))`,
+        12000
+      );
 
-    const audit = await cdp.evaluate(`(() => {
+      const audit = await cdp.evaluate(`(() => {
       const sections = document.getElementById('host-sidebar-sections');
       const agentSec = sections.querySelector('[data-section="agent"]');
       const systemSec = sections.querySelector('[data-section="system"]');
@@ -286,29 +334,69 @@ test('v1.0.63 设置侧栏独立分类 Context Viewer：多分组精准定位、
       };
     })()`);
 
-    assert.equal(audit.pluginSecExists, true, '必须为插件创建独立分组容器');
-    assert.equal(audit.afterSystemSec, true, 'Context Viewer 分组必须位于 跟随系统 分组正下方');
-    assert.equal(audit.beforeProjectsSec, true, 'Context Viewer 分组必须位于 项目列表 分组正上方');
-    assert.equal(audit.agentContainsPluginNav, false, '插件导航项不得混入 智能体 分组');
-    assert.equal(audit.systemContainsPluginNav, false, '插件导航项不得混入 跟随系统 分组');
-    assert.equal(audit.headerText, 'Context Viewer', '分类小标题文案应为 Context Viewer');
-    assert.equal(audit.headerClassIncludesNative, true, '分类小标题应克隆宿主分类小标题 className');
-    assert.deepEqual(audit.orderedInPluginSec, [
-      'ag-cm-host-settings-nav',
-      'ag-cm-host-settings-accounts-nav',
-      'ag-cm-host-settings-models-nav',
-      'ag-cm-host-settings-usage-billing-nav'
-    ], '4 项插件导航必须按正确顺序排在独立 Context Viewer 分类下');
-    assert.equal(audit.styleMatch.fontSize, true, `fontSize 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`);
-    assert.equal(audit.styleMatch.fontWeight, true, `fontWeight 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`);
-    assert.equal(audit.styleMatch.color, true, `color 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`);
-    assert.equal(audit.styleMatch.paddingLeft, true, `paddingLeft 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`);
-    assert.equal(audit.styleMatch.paddingTop, true, `paddingTop 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`);
-    assert.equal(audit.styleMatch.marginTop, true, `marginTop 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`);
-    assert.equal(audit.geometryOk, true, '像素纵坐标应严格满足 环境 < Context Viewer 标题 < 4 项导航 < 项目列表');
-    assert.equal(audit.headerCount, 1, '全文档仅允许存在 1 个分类小标题');
+      assert.equal(audit.pluginSecExists, true, '必须为插件创建独立分组容器');
+      assert.equal(audit.afterSystemSec, true, 'Context Viewer 分组必须位于 跟随系统 分组正下方');
+      assert.equal(
+        audit.beforeProjectsSec,
+        true,
+        'Context Viewer 分组必须位于 项目列表 分组正上方'
+      );
+      assert.equal(audit.agentContainsPluginNav, false, '插件导航项不得混入 智能体 分组');
+      assert.equal(audit.systemContainsPluginNav, false, '插件导航项不得混入 跟随系统 分组');
+      assert.equal(audit.headerText, 'Context Viewer', '分类小标题文案应为 Context Viewer');
+      assert.equal(
+        audit.headerClassIncludesNative,
+        true,
+        '分类小标题应克隆宿主分类小标题 className'
+      );
+      assert.deepEqual(
+        audit.orderedInPluginSec,
+        [
+          'ag-cm-host-settings-nav',
+          'ag-cm-host-settings-accounts-nav',
+          'ag-cm-host-settings-models-nav',
+          'ag-cm-host-settings-usage-billing-nav'
+        ],
+        '4 项插件导航必须按正确顺序排在独立 Context Viewer 分类下'
+      );
+      assert.equal(
+        audit.styleMatch.fontSize,
+        true,
+        `fontSize 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`
+      );
+      assert.equal(
+        audit.styleMatch.fontWeight,
+        true,
+        `fontWeight 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`
+      );
+      assert.equal(
+        audit.styleMatch.color,
+        true,
+        `color 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`
+      );
+      assert.equal(
+        audit.styleMatch.paddingLeft,
+        true,
+        `paddingLeft 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`
+      );
+      assert.equal(
+        audit.styleMatch.paddingTop,
+        true,
+        `paddingTop 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`
+      );
+      assert.equal(
+        audit.styleMatch.marginTop,
+        true,
+        `marginTop 必须 1:1 匹配: ${JSON.stringify(audit.styleMatch)}`
+      );
+      assert.equal(
+        audit.geometryOk,
+        true,
+        '像素纵坐标应严格满足 环境 < Context Viewer 标题 < 4 项导航 < 项目列表'
+      );
+      assert.equal(audit.headerCount, 1, '全文档仅允许存在 1 个分类小标题');
 
-    const searchCheck = await cdp.evaluate(`(async () => {
+      const searchCheck = await cdp.evaluate(`(async () => {
       const input = document.querySelector('[data-testid="settings-search-input"]');
       const hdr = document.getElementById('ag-cm-host-settings-group-header');
       input.value = '颜色';
@@ -322,11 +410,11 @@ test('v1.0.63 设置侧栏独立分类 Context Viewer：多分组精准定位、
       const headerCountAfter = document.querySelectorAll('#ag-cm-host-settings-group-header').length;
       return { hiddenDuringSearch, visibleAfterClear, headerCountAfter };
     })()`);
-    assert.equal(searchCheck.hiddenDuringSearch, true, '搜索激活时分类小标题必须隐藏');
-    assert.equal(searchCheck.visibleAfterClear, true, '清空搜索后分类小标题必须恢复可见');
-    assert.equal(searchCheck.headerCountAfter, 1, '搜索恢复后不得重复生成分类小标题');
+      assert.equal(searchCheck.hiddenDuringSearch, true, '搜索激活时分类小标题必须隐藏');
+      assert.equal(searchCheck.visibleAfterClear, true, '清空搜索后分类小标题必须恢复可见');
+      assert.equal(searchCheck.headerCountAfter, 1, '搜索恢复后不得重复生成分类小标题');
 
-    const clickAndDispose = await cdp.evaluate(`(async () => {
+      const clickAndDispose = await cdp.evaluate(`(async () => {
       document.getElementById('ag-cm-host-settings-models-nav').click();
       await new Promise(r => setTimeout(r, 100));
       const modelsActive = document.getElementById('ag-cm-host-settings-models-nav').getAttribute('data-active') === 'true'
@@ -339,30 +427,38 @@ test('v1.0.63 设置侧栏独立分类 Context Viewer：多分组精准定位、
         navLeftover: document.querySelectorAll('#ag-cm-host-settings-nav, #ag-cm-host-settings-accounts-nav, #ag-cm-host-settings-models-nav, #ag-cm-host-settings-usage-billing-nav').length
       };
     })()`);
-    assert.equal(clickAndDispose.modelsActive, true, '点击独立分类下的「模型提供方」应正常打开对应页面');
-    assert.equal(clickAndDispose.headerLeftover, 0, 'dispose() 后必须彻底移除分类小标题');
-    assert.equal(clickAndDispose.sectionLeftover, 0, 'dispose() 后必须彻底移除插件分组容器');
-    assert.equal(clickAndDispose.navLeftover, 0, 'dispose() 后必须彻底移除全部插件导航项');
-  } finally {
-    await session.close();
+      assert.equal(
+        clickAndDispose.modelsActive,
+        true,
+        '点击独立分类下的「模型提供方」应正常打开对应页面'
+      );
+      assert.equal(clickAndDispose.headerLeftover, 0, 'dispose() 后必须彻底移除分类小标题');
+      assert.equal(clickAndDispose.sectionLeftover, 0, 'dispose() 后必须彻底移除插件分组容器');
+      assert.equal(clickAndDispose.navLeftover, 0, 'dispose() 后必须彻底移除全部插件导航项');
+    } finally {
+      await session.close();
+    }
   }
-});
+);
 
-test('v1.0.63 设置侧栏扁平分组标题布局：仍精准插在 Projects 标题上方并 1:1 克隆标题样式', { timeout: 60000 }, async (t) => {
-  const session = await launchBrowserPage(buildGroupedSettingsHtml({ layout: 'flat-headed' }));
-  if (!session) {
-    t.skip('未检测到本机 Chrome/Edge，跳过浏览器验收测试');
-    return;
-  }
-  const { cdp } = session;
-  try {
-    await waitForPageReady(
-      cdp,
-      `Boolean(document.getElementById('ag-cm-host-settings-group-header') && document.getElementById('ag-cm-host-settings-models-nav'))`,
-      12000
-    );
+test(
+  'v1.0.63 设置侧栏扁平分组标题布局：仍精准插在 Projects 标题上方并 1:1 克隆标题样式',
+  { timeout: 60000 },
+  async (t) => {
+    const session = await launchBrowserPage(buildGroupedSettingsHtml({ layout: 'flat-headed' }));
+    if (!session) {
+      t.skip('未检测到本机 Chrome/Edge，跳过浏览器验收测试');
+      return;
+    }
+    const { cdp } = session;
+    try {
+      await waitForPageReady(
+        cdp,
+        `Boolean(document.getElementById('ag-cm-host-settings-group-header') && document.getElementById('ag-cm-host-settings-models-nav'))`,
+        12000
+      );
 
-    const flatAudit = await cdp.evaluate(`(() => {
+      const flatAudit = await cdp.evaluate(`(() => {
       const flat = document.getElementById('host-sidebar-flat');
       const kids = Array.from(flat.children);
       const envRow = document.getElementById('settings-nav-item-Environment').parentElement;
@@ -382,20 +478,29 @@ test('v1.0.63 设置侧栏扁平分组标题布局：仍精准插在 Projects �
       };
     })()`);
 
-    assert.ok(flatAudit.envIdx < flatAudit.hdrIdx && flatAudit.hdrIdx < flatAudit.navIdx && flatAudit.navIdx < flatAudit.modelsIdx && flatAudit.modelsIdx < flatAudit.projIdx,
-      `扁平分组顺序应满足 Environment < Context Viewer 标题 < 导航项 < Projects: ${JSON.stringify(flatAudit)}`);
-    assert.equal(flatAudit.sameFontSize, true);
-    assert.equal(flatAudit.sameColor, true);
-  } finally {
-    await session.close();
+      assert.ok(
+        flatAudit.envIdx < flatAudit.hdrIdx &&
+          flatAudit.hdrIdx < flatAudit.navIdx &&
+          flatAudit.navIdx < flatAudit.modelsIdx &&
+          flatAudit.modelsIdx < flatAudit.projIdx,
+        `扁平分组顺序应满足 Environment < Context Viewer 标题 < 导航项 < Projects: ${JSON.stringify(flatAudit)}`
+      );
+      assert.equal(flatAudit.sameFontSize, true);
+      assert.equal(flatAudit.sameColor, true);
+    } finally {
+      await session.close();
+    }
   }
-});
+);
 
-test('v1.0.63 模型下拉菜单底部「模型提供方」3 项根治：去配置字、1:1 对齐上方查看用量明细行与箭头、Preload 抢先挂载仍可点击跳转设置页', { timeout: 60000 }, async (t) => {
-  const spriteJson = JSON.stringify(modelIcons.MODEL_ICON_SPRITE);
-  const installFnSrc = modelIcons.installModelIcons.toString();
+test(
+  'v1.0.63 模型下拉菜单底部「模型提供方」3 项根治：去配置字、1:1 对齐上方查看用量明细行与箭头、Preload 抢先挂载仍可点击跳转设置页',
+  { timeout: 60000 },
+  async (t) => {
+    const spriteJson = JSON.stringify(modelIcons.MODEL_ICON_SPRITE);
+    const installFnSrc = modelIcons.installModelIcons.toString();
 
-  const html = `<!DOCTYPE html>
+    const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -555,21 +660,21 @@ test('v1.0.63 模型下拉菜单底部「模型提供方」3 项根治：去配�
 </body>
 </html>`;
 
-  const session = await launchBrowserPage(html);
-  if (!session) {
-    t.skip('未检测到本机 Chrome/Edge，跳过浏览器验收测试');
-    return;
-  }
-  const { cdp } = session;
-  try {
-    await waitForPageReady(
-      cdp,
-      `Boolean(window.__AGContextMeter && document.querySelector('[data-testid="cv-open-external-models-btn"]'))`,
-      12000
-    );
-    await new Promise((r) => setTimeout(r, 150));
+    const session = await launchBrowserPage(html);
+    if (!session) {
+      t.skip('未检测到本机 Chrome/Edge，跳过浏览器验收测试');
+      return;
+    }
+    const { cdp } = session;
+    try {
+      await waitForPageReady(
+        cdp,
+        `Boolean(window.__AGContextMeter && document.querySelector('[data-testid="cv-open-external-models-btn"]'))`,
+        12000
+      );
+      await new Promise((r) => setTimeout(r, 150));
 
-    const alignAudit = await cdp.evaluate(`(() => {
+      const alignAudit = await cdp.evaluate(`(() => {
       const planFooter = document.querySelector('[data-testid="model-selector-plan-footer"]');
       const nativeBtn = document.getElementById('native-view-usage-btn');
       const nativeIcon = nativeBtn.querySelector('.plan-footer-icon');
@@ -628,62 +733,94 @@ test('v1.0.63 模型下拉菜单底部「模型提供方」3 项根治：去配�
       };
     })()`);
 
-    assert.equal(alignAudit.isAfterPlanFooter, true, '「模型提供方」行应位于「查看用量明细」行正下方');
-    assert.equal(alignAudit.btnText, '模型提供方', '应仅显示「模型提供方」，彻底去掉「配置」二字');
-    assert.equal(alignAudit.rightText, '', '右侧箭头容器不得残留任何文字');
-    assert.equal(alignAudit.hasRobot, true, '左侧应渲染简笔画小机器人图标');
-    assert.equal(alignAudit.hasChevron, true, '右侧应渲染原生细右箭头图标');
-    assert.deepEqual(alignAudit.styleMatch, {
-      fontFamily: true,
-      fontSize: true,
-      fontWeight: true,
-      letterSpacing: true,
-      color: true,
-      paddingLeft: true,
-      paddingRight: true,
-      borderRadius: true
-    }, `排版/颜色/间距必须与上方官方行 1:1 对齐: ${JSON.stringify(alignAudit.styleMatch)}`);
-    assert.ok(alignAudit.chevronMatch.widthDiff <= 0.5 && alignAudit.chevronMatch.heightDiff <= 0.5, `右箭头尺寸应一致: ${JSON.stringify(alignAudit.chevronMatch)}`);
-    assert.ok(alignAudit.chevronMatch.leftDiff <= 1.5, `右箭头水平位置应垂直严格对齐: ${JSON.stringify(alignAudit.chevronMatch)}`);
-    assert.equal(alignAudit.chevronMatch.strokeWidth, true, '右箭头线宽应与上方官方箭头一致');
-    assert.equal(alignAudit.chevronMatch.color, true, '右箭头颜色应与上方官方箭头一致');
-    assert.ok(alignAudit.chevronMatch.opacityDiff <= 0.05, '右箭头透明度应与上方官方箭头一致');
-    assert.ok(alignAudit.rowGeometry.leftDiff <= 1 && alignAudit.rowGeometry.rightDiff <= 1 && alignAudit.rowGeometry.heightDiff <= 2,
-      `整行左右边界与行高必须与上方官方行严格对齐: ${JSON.stringify(alignAudit.rowGeometry)}`);
-    assert.ok(alignAudit.rowGeometry.robotLeftDiff <= 1 && alignAudit.rowGeometry.robotWidthDiff <= 1,
-      `左侧机器人图标尺寸与左边距应对齐: ${JSON.stringify(alignAudit.rowGeometry)}`);
-    assert.equal(alignAudit.rowGeometry.belowPlanFooter, true);
+      assert.equal(
+        alignAudit.isAfterPlanFooter,
+        true,
+        '「模型提供方」行应位于「查看用量明细」行正下方'
+      );
+      assert.equal(
+        alignAudit.btnText,
+        '模型提供方',
+        '应仅显示「模型提供方」，彻底去掉「配置」二字'
+      );
+      assert.equal(alignAudit.rightText, '', '右侧箭头容器不得残留任何文字');
+      assert.equal(alignAudit.hasRobot, true, '左侧应渲染简笔画小机器人图标');
+      assert.equal(alignAudit.hasChevron, true, '右侧应渲染原生细右箭头图标');
+      assert.deepEqual(
+        alignAudit.styleMatch,
+        {
+          fontFamily: true,
+          fontSize: true,
+          fontWeight: true,
+          letterSpacing: true,
+          color: true,
+          paddingLeft: true,
+          paddingRight: true,
+          borderRadius: true
+        },
+        `排版/颜色/间距必须与上方官方行 1:1 对齐: ${JSON.stringify(alignAudit.styleMatch)}`
+      );
+      assert.ok(
+        alignAudit.chevronMatch.widthDiff <= 0.5 && alignAudit.chevronMatch.heightDiff <= 0.5,
+        `右箭头尺寸应一致: ${JSON.stringify(alignAudit.chevronMatch)}`
+      );
+      assert.ok(
+        alignAudit.chevronMatch.leftDiff <= 1.5,
+        `右箭头水平位置应垂直严格对齐: ${JSON.stringify(alignAudit.chevronMatch)}`
+      );
+      assert.equal(alignAudit.chevronMatch.strokeWidth, true, '右箭头线宽应与上方官方箭头一致');
+      assert.equal(alignAudit.chevronMatch.color, true, '右箭头颜色应与上方官方箭头一致');
+      assert.ok(alignAudit.chevronMatch.opacityDiff <= 0.05, '右箭头透明度应与上方官方箭头一致');
+      assert.ok(
+        alignAudit.rowGeometry.leftDiff <= 1 &&
+          alignAudit.rowGeometry.rightDiff <= 1 &&
+          alignAudit.rowGeometry.heightDiff <= 2,
+        `整行左右边界与行高必须与上方官方行严格对齐: ${JSON.stringify(alignAudit.rowGeometry)}`
+      );
+      assert.ok(
+        alignAudit.rowGeometry.robotLeftDiff <= 1 && alignAudit.rowGeometry.robotWidthDiff <= 1,
+        `左侧机器人图标尺寸与左边距应对齐: ${JSON.stringify(alignAudit.rowGeometry)}`
+      );
+      assert.equal(alignAudit.rowGeometry.belowPlanFooter, true);
 
-    await cdp.evaluate(`document.querySelector('[data-testid="cv-open-external-models-btn"]').click()`);
-    await waitForPageReady(
-      cdp,
-      `Boolean(!document.getElementById('host-settings-dialog').hidden && document.getElementById('ag-cm-host-settings-models-nav')?.getAttribute('data-active') === 'true' && !document.getElementById('ag-cm-host-models-page')?.hidden)`,
-      5000
-    );
+      await cdp.evaluate(
+        `document.querySelector('[data-testid="cv-open-external-models-btn"]').click()`
+      );
+      await waitForPageReady(
+        cdp,
+        `Boolean(!document.getElementById('host-settings-dialog').hidden && document.getElementById('ag-cm-host-settings-models-nav')?.getAttribute('data-active') === 'true' && !document.getElementById('ag-cm-host-models-page')?.hidden)`,
+        5000
+      );
 
-    const afterClick = await cdp.evaluate(`(() => ({
+      const afterClick = await cdp.evaluate(`(() => ({
       popoverClosed: Boolean(document.getElementById('model-popover').hidden),
       popoverClosedCount: window.__POPOVER_CLOSED_COUNT,
       settingsOpened: !document.getElementById('host-settings-dialog').hidden,
       modelsNavActive: document.getElementById('ag-cm-host-settings-models-nav')?.getAttribute('data-active'),
       modelsPageVisible: !document.getElementById('ag-cm-host-models-page')?.hidden
     }))()`);
-    assert.equal(afterClick.popoverClosed, true, '点击「模型提供方」必须先关闭打开态的模型下拉弹层');
-    assert.ok(afterClick.popoverClosedCount >= 1);
-    assert.equal(afterClick.settingsOpened, true, '点击后必须自动打开宿主设置弹窗');
-    assert.equal(afterClick.modelsNavActive, 'true', '设置弹窗左侧必须选中「模型提供方」');
-    assert.equal(afterClick.modelsPageVisible, true, '右侧必须呈现「模型提供方」配置页');
+      assert.equal(
+        afterClick.popoverClosed,
+        true,
+        '点击「模型提供方」必须先关闭打开态的模型下拉弹层'
+      );
+      assert.ok(afterClick.popoverClosedCount >= 1);
+      assert.equal(afterClick.settingsOpened, true, '点击后必须自动打开宿主设置弹窗');
+      assert.equal(afterClick.modelsNavActive, 'true', '设置弹窗左侧必须选中「模型提供方」');
+      assert.equal(afterClick.modelsPageVisible, true, '右侧必须呈现「模型提供方」配置页');
 
-    await cdp.evaluate(`document.getElementById('settings-nav-item-General').click()`);
-    await new Promise((r) => setTimeout(r, 180));
-    await cdp.evaluate(`window.dispatchEvent(new CustomEvent('cv:open-external-models-settings'))`);
-    await waitForPageReady(
-      cdp,
-      `document.getElementById('ag-cm-host-settings-models-nav')?.getAttribute('data-active') === 'true' && !document.getElementById('ag-cm-host-models-page')?.hidden`,
-      4000
-    );
+      await cdp.evaluate(`document.getElementById('settings-nav-item-General').click()`);
+      await new Promise((r) => setTimeout(r, 180));
+      await cdp.evaluate(
+        `window.dispatchEvent(new CustomEvent('cv:open-external-models-settings'))`
+      );
+      await waitForPageReady(
+        cdp,
+        `document.getElementById('ag-cm-host-settings-models-nav')?.getAttribute('data-active') === 'true' && !document.getElementById('ag-cm-host-models-page')?.hidden`,
+        4000
+      );
 
-    const afterDispose = await cdp.evaluate(`(async () => {
+      const afterDispose = await cdp.evaluate(`(async () => {
       document.getElementById('settings-nav-item-General').click();
       await new Promise(r => setTimeout(r, 100));
       window.__AGContextMeter.dispose();
@@ -696,9 +833,14 @@ test('v1.0.63 模型下拉菜单底部「模型提供方」3 项根治：去配�
         dialogStillHidden: Boolean(document.getElementById('host-settings-dialog').hidden)
       };
     })()`);
-    assert.equal(afterDispose.clicksDelta, 0, 'dispose() 卸载后不得再响应 cv:open-external-models-settings');
-    assert.equal(afterDispose.dialogStillHidden, true);
-  } finally {
-    await session.close();
+      assert.equal(
+        afterDispose.clicksDelta,
+        0,
+        'dispose() 卸载后不得再响应 cv:open-external-models-settings'
+      );
+      assert.equal(afterDispose.dialogStillHidden, true);
+    } finally {
+      await session.close();
+    }
   }
-});
+);

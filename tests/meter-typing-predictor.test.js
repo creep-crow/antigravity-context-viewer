@@ -26,18 +26,21 @@ function createMiniDomEnv(opts = {}) {
     const styleMap = new Map();
     const elListeners = new Map();
 
-    const styleProxy = new Proxy({}, {
-      get(_t, prop) {
-        if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
-        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-        if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
-        return styleMap.get(String(prop)) || '';
-      },
-      set(_t, prop, v) {
-        styleMap.set(String(prop), String(v));
-        return true;
+    const styleProxy = new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
+          if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+          if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
+          return styleMap.get(String(prop)) || '';
+        },
+        set(_t, prop, v) {
+          styleMap.set(String(prop), String(v));
+          return true;
+        }
       }
-    });
+    );
 
     const el = {
       nodeType: 1,
@@ -72,21 +75,39 @@ function createMiniDomEnv(opts = {}) {
         backgroundColor: 'transparent'
       },
       style: styleProxy,
-      get children() { return el.childNodes.filter((n) => n.nodeType === 1); },
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return Array.from(classes).join(' '); },
+      get children() {
+        return el.childNodes.filter((n) => n.nodeType === 1);
+      },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => classes.add(c)); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); },
+        add(...cs) {
+          cs.forEach((c) => classes.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        },
         toggle(c, force) {
           const next = force === undefined ? !classes.has(c) : Boolean(force);
-          if (next) classes.add(c); else classes.delete(c);
+          if (next) classes.add(c);
+          else classes.delete(c);
           return next;
         }
       },
@@ -118,7 +139,9 @@ function createMiniDomEnv(opts = {}) {
         if (k === 'class') return el.className || null;
         return attrs.has(String(k)) ? attrs.get(String(k)) : null;
       },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement) child.remove?.();
@@ -140,8 +163,12 @@ function createMiniDomEnv(opts = {}) {
         }
         return false;
       },
-      getBoundingClientRect() { return { ...el._rect }; },
-      matches(sel) { return matchSelector(el, sel); },
+      getBoundingClientRect() {
+        return { ...el._rect };
+      },
+      matches(sel) {
+        return matchSelector(el, sel);
+      },
       closest(sel) {
         let cur = el;
         while (cur && cur.nodeType === 1) {
@@ -161,21 +188,34 @@ function createMiniDomEnv(opts = {}) {
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       addEventListener(type, fn) {
         if (!elListeners.has(type)) elListeners.set(type, new Set());
         elListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) { elListeners.get(type)?.delete(fn); },
+      removeEventListener(type, fn) {
+        elListeners.get(type)?.delete(fn);
+      },
       dispatchEvent(ev) {
         const e = ev || { type: '' };
         if (!e.target) e.target = el;
         if (typeof e.preventDefault !== 'function') {
           e.defaultPrevented = false;
-          e.preventDefault = () => { e.defaultPrevented = true; };
+          e.preventDefault = () => {
+            e.defaultPrevented = true;
+          };
         }
-        if (typeof e.stopPropagation !== 'function') e.stopPropagation = () => { e._stopped = true; };
-        if (typeof e.stopImmediatePropagation !== 'function') e.stopImmediatePropagation = () => { e._stopped = true; e._stoppedImmediate = true; };
+        if (typeof e.stopPropagation !== 'function')
+          e.stopPropagation = () => {
+            e._stopped = true;
+          };
+        if (typeof e.stopImmediatePropagation !== 'function')
+          e.stopImmediatePropagation = () => {
+            e._stopped = true;
+            e._stoppedImmediate = true;
+          };
         const winSet = winListeners.get(e.type);
         if (winSet) {
           for (const fn of Array.from(winSet)) {
@@ -201,7 +241,9 @@ function createMiniDomEnv(opts = {}) {
         }
         return !e.defaultPrevented;
       },
-      focus() { doc.activeElement = el; }
+      focus() {
+        doc.activeElement = el;
+      }
     };
 
     if (el.tagName === 'CANVAS') {
@@ -212,23 +254,27 @@ function createMiniDomEnv(opts = {}) {
         shadowColor: 'transparent',
         shadowBlur: 0,
         filter: 'none',
-        setTransform() { },
-        clearRect() { },
-        save() { },
-        restore() { },
-        translate() { },
-        scale() { },
-        beginPath() { },
-        moveTo() { },
-        lineTo() { },
-        closePath() { },
-        arc() { },
-        rect() { },
-        roundRect() { },
-        fill() { },
-        fillRect() { },
-        createRadialGradient() { return { addColorStop() { } }; },
-        createLinearGradient() { return { addColorStop() { } }; }
+        setTransform() {},
+        clearRect() {},
+        save() {},
+        restore() {},
+        translate() {},
+        scale() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        closePath() {},
+        arc() {},
+        rect() {},
+        roundRect() {},
+        fill() {},
+        fillRect() {},
+        createRadialGradient() {
+          return { addColorStop() {} };
+        },
+        createLinearGradient() {
+          return { addColorStop() {} };
+        }
       };
       el.getContext = (k) => (k === '2d' ? ctx2d : null);
     }
@@ -241,8 +287,12 @@ function createMiniDomEnv(opts = {}) {
       nodeValue: String(val ?? ''),
       ownerDocument: doc,
       parentElement: null,
-      get textContent() { return this.nodeValue; },
-      set textContent(v) { this.nodeValue = String(v ?? ''); },
+      get textContent() {
+        return this.nodeValue;
+      },
+      set textContent(v) {
+        this.nodeValue = String(v ?? '');
+      },
       remove() {
         if (!this.parentElement) return;
         const idx = this.parentElement.childNodes.indexOf(this);
@@ -265,8 +315,9 @@ function createMiniDomEnv(opts = {}) {
     let m;
     while ((m = attrRe.exec(rest)) !== null) {
       const actual = el.getAttribute(m[1].trim());
-      if (m[2] === undefined) { if (actual === null) return false; }
-      else if (actual !== m[2]) return false;
+      if (m[2] === undefined) {
+        if (actual === null) return false;
+      } else if (actual !== m[2]) return false;
     }
     rest = rest.replace(attrRe, '');
     const idMatches = rest.match(/#[a-zA-Z0-9_\\.-]+/g) || [];
@@ -282,7 +333,9 @@ function createMiniDomEnv(opts = {}) {
   }
 
   function matchSelector(el, sel) {
-    return String(sel || '').split(',').some((p) => matchSingle(el, p));
+    return String(sel || '')
+      .split(',')
+      .some((p) => matchSingle(el, p));
   }
 
   const doc = {
@@ -301,27 +354,44 @@ function createMiniDomEnv(opts = {}) {
         endOffset: 0,
         collapsed: true,
         setStart(n, o) {
-          this.startContainer = n; this.startOffset = o;
-          if (!this.endContainer) { this.endContainer = n; this.endOffset = o; }
-          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
+          this.startContainer = n;
+          this.startOffset = o;
+          if (!this.endContainer) {
+            this.endContainer = n;
+            this.endOffset = o;
+          }
+          this.collapsed =
+            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
         },
         setEnd(n, o) {
-          this.endContainer = n; this.endOffset = o;
-          this.collapsed = (this.startContainer === this.endContainer && this.startOffset === this.endOffset);
+          this.endContainer = n;
+          this.endOffset = o;
+          this.collapsed =
+            this.startContainer === this.endContainer && this.startOffset === this.endOffset;
         },
         collapse(toStart) {
-          if (toStart) { this.endContainer = this.startContainer; this.endOffset = this.startOffset; }
-          else { this.startContainer = this.endContainer; this.startOffset = this.endOffset; }
+          if (toStart) {
+            this.endContainer = this.startContainer;
+            this.endOffset = this.startOffset;
+          } else {
+            this.startContainer = this.endContainer;
+            this.startOffset = this.endOffset;
+          }
           this.collapsed = true;
         },
         selectNodeContents(n) {
-          this.startContainer = n; this.startOffset = 0;
-          this.endContainer = n; this.endOffset = (n.childNodes || []).length;
+          this.startContainer = n;
+          this.startOffset = 0;
+          this.endContainer = n;
+          this.endOffset = (n.childNodes || []).length;
           this.collapsed = false;
         },
         toString() {
           if (this.startContainer === this.endContainer && this.startContainer?.nodeType === 3) {
-            return String(this.startContainer.nodeValue || '').slice(this.startOffset, this.endOffset);
+            return String(this.startContainer.nodeValue || '').slice(
+              this.startOffset,
+              this.endOffset
+            );
           }
           return '';
         },
@@ -339,7 +409,10 @@ function createMiniDomEnv(opts = {}) {
       const walk = (n) => {
         if (!n) return null;
         if (n.id === id) return n;
-        for (const ch of (n.children || [])) { const hit = walk(ch); if (hit) return hit; }
+        for (const ch of n.children || []) {
+          const hit = walk(ch);
+          if (hit) return hit;
+        }
         return null;
       };
       return walk(doc.documentElement);
@@ -350,11 +423,20 @@ function createMiniDomEnv(opts = {}) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const e = ev || { type: '' };
-      if (typeof e.stopPropagation !== 'function') e.stopPropagation = () => { e._stopped = true; };
-      if (typeof e.stopImmediatePropagation !== 'function') e.stopImmediatePropagation = () => { e._stopped = true; e._stoppedImmediate = true; };
+      if (typeof e.stopPropagation !== 'function')
+        e.stopPropagation = () => {
+          e._stopped = true;
+        };
+      if (typeof e.stopImmediatePropagation !== 'function')
+        e.stopImmediatePropagation = () => {
+          e._stopped = true;
+          e._stoppedImmediate = true;
+        };
       const winSet = winListeners.get(e.type);
       if (winSet) {
         for (const fn of Array.from(winSet)) {
@@ -385,27 +467,46 @@ function createMiniDomEnv(opts = {}) {
     performance: { now: () => now },
     getComputedStyle: (el) => el?._computedStyle || {},
     getSelection: () => ({
-      get rangeCount() { return selectionState.rangeCount; },
-      get focusNode() { return selectionState.focusNode; },
-      get focusOffset() { return selectionState.focusOffset; },
+      get rangeCount() {
+        return selectionState.rangeCount;
+      },
+      get focusNode() {
+        return selectionState.focusNode;
+      },
+      get focusOffset() {
+        return selectionState.focusOffset;
+      },
       getRangeAt: () => selectionState.range,
-      removeAllRanges() { selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 }; },
-      addRange(r) { selectionState = { rangeCount: 1, range: r, focusNode: r.endContainer, focusOffset: r.endOffset }; }
+      removeAllRanges() {
+        selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 };
+      },
+      addRange(r) {
+        selectionState = {
+          rangeCount: 1,
+          range: r,
+          focusNode: r.endContainer,
+          focusOffset: r.endOffset
+        };
+      }
     }),
-    matchMedia: () => ({ matches: false, addEventListener() { }, removeEventListener() { } }),
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: () => 1,
-    cancelAnimationFrame: () => { },
+    cancelAnimationFrame: () => {},
     addEventListener(t, fn) {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      winListeners.get(t)?.delete(fn);
+    },
     setTimeout(fn, ms) {
       const id = timerSeq++;
       timers.set(id, { fn, runAt: now + Number(ms || 0) });
       return id;
     },
-    clearTimeout(id) { timers.delete(id); }
+    clearTimeout(id) {
+      timers.delete(id);
+    }
   };
 
   function advanceTime(ms) {
@@ -427,8 +528,16 @@ function createMiniDomEnv(opts = {}) {
     getNow: () => now,
     getExecCommandLog: () => execCommandLog,
     setSelectionRange: (r) => {
-      if (!r) { selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 }; return; }
-      selectionState = { rangeCount: 1, range: r, focusNode: r.endContainer, focusOffset: r.endOffset };
+      if (!r) {
+        selectionState = { rangeCount: 0, range: null, focusNode: null, focusOffset: 0 };
+        return;
+      }
+      selectionState = {
+        rangeCount: 1,
+        range: r,
+        focusNode: r.endContainer,
+        focusOffset: r.endOffset
+      };
     }
   };
 }
@@ -460,26 +569,65 @@ function buildComposerDom(env, initialText = '') {
 
 test('1. 第2项色板改名、兼容别名与 20 语言零括号全量校验', () => {
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'google' }).palette, 'google');
-  assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'google-prism' }).palette, 'google');
+  assert.equal(
+    collector.sanitizeTypingPredictionFxPrefs({ palette: 'google-prism' }).palette,
+    'google'
+  );
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'cc' }).palette, 'claude');
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'CC' }).palette, 'claude');
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'claude' }).palette, 'claude');
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'codex' }).palette, 'gpt');
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'Codex' }).palette, 'gpt');
   assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'gpt' }).palette, 'gpt');
-  assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'harness' }).palette, 'deepseek');
-  assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'Harness' }).palette, 'deepseek');
-  assert.equal(collector.sanitizeTypingPredictionFxPrefs({ palette: 'deepseek' }).palette, 'deepseek');
+  assert.equal(
+    collector.sanitizeTypingPredictionFxPrefs({ palette: 'harness' }).palette,
+    'deepseek'
+  );
+  assert.equal(
+    collector.sanitizeTypingPredictionFxPrefs({ palette: 'Harness' }).palette,
+    'deepseek'
+  );
+  assert.equal(
+    collector.sanitizeTypingPredictionFxPrefs({ palette: 'deepseek' }).palette,
+    'deepseek'
+  );
 
+  const { EXTRA_LANGUAGES } = require('../scripts/check-locales');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
-  const files = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json'));
-  assert.equal(files.length, 18);
+  const expectedFiles = EXTRA_LANGUAGES.map((l) => `${l.code}.json`).sort();
+  const files = fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+  assert.deepEqual(files, expectedFiles);
+  const localizedHarnessLabels = {
+    'bn.json': 'হার্নেস',
+    'kk.json': 'Қаңқа',
+    'ms.json': 'Abah-abah',
+    'si.json': 'හානස්',
+    'sv.json': 'Sele'
+  };
   for (const f of files) {
     const data = JSON.parse(fs.readFileSync(path.join(localesDir, f), 'utf8'));
     assert.equal(data['typingPredictionFx.palette.google'], 'Google', `${f} google`);
     assert.equal(data['typingPredictionFx.palette.claude'], 'CC', `${f} claude`);
     assert.equal(data['typingPredictionFx.palette.gpt'], 'Codex', `${f} gpt`);
-    assert.equal(data['typingPredictionFx.palette.deepseek'], 'Harness', `${f} deepseek`);
+    const expectedDeepseekLabel = localizedHarnessLabels[f] || 'Harness';
+    assert.equal(
+      data['typingPredictionFx.palette.deepseek'],
+      expectedDeepseekLabel,
+      `${f} deepseek`
+    );
+    assert.notEqual(
+      data['typingPredictionFx.palette.deepseek'],
+      'DeepSeek',
+      `${f} deepseek must not revert to legacy vendor name`
+    );
+    assert.equal(
+      /[()（）]/.test(data['typingPredictionFx.palette.deepseek']),
+      false,
+      `${f} deepseek 禁止括号`
+    );
     for (const key of [
       'typingPredictionFx.paletteCat.vendor',
       'typingPredictionFx.predictEnabled.title',
@@ -503,7 +651,10 @@ test('2. 上下文摘要剥离噪声、思考块清洗、前缀重叠去重与 <
   const summary = predMod.buildMinimalContextSummary({
     turns: [
       { role: 'user', text: '修复 src/renderer/typing-prediction-fx.js 里的色板名称' },
-      { role: 'assistant', text: '已更新：\n```js\nconst a = 1;\n```\n[tool] stdout ok\n并验证通过。' }
+      {
+        role: 'assistant',
+        text: '已更新：\n```js\nconst a = 1;\n```\n[tool] stdout ok\n并验证通过。'
+      }
     ],
     maxChars: 500
   });
@@ -546,7 +697,11 @@ test('3. 双层实时续写、顺滑前缀消解（零闪烁零重发）、LRU �
   fxCtrl.start();
 
   const aiCalls = [];
-  let nextAiReply = { ok: true, suggestion: '并运行单元测试验证', model: 'MODEL_PLACEHOLDER_FLASH' };
+  let nextAiReply = {
+    ok: true,
+    suggestion: '并运行单元测试验证',
+    model: 'MODEL_PLACEHOLDER_FLASH'
+  };
   const predictor = predMod.createTypingPredictorController({
     document: env.doc,
     window: env.win,
@@ -577,7 +732,11 @@ test('3. 双层实时续写、顺滑前缀消解（零闪烁零重发）、LRU �
   env.setSelectionRange(r1);
   dom.editor.dispatchEvent({ type: 'input' });
 
-  assert.equal(dom.editor.childNodes.length, beforeLexicalChildren, '显示阶段严禁向 Lexical 内部写入任何节点');
+  assert.equal(
+    dom.editor.childNodes.length,
+    beforeLexicalChildren,
+    '显示阶段严禁向 Lexical 内部写入任何节点'
+  );
   assert.ok(predictor.getActiveSuggestion(dom.editor).length > 0, '第 1 层本地补全应立即显示');
   assert.equal(aiCalls.length, 0, '350ms 防抖期内不得发 AI 请求');
 
@@ -688,7 +847,14 @@ test('4. Tab 单次原子采纳（支持一次 Ctrl+Z 撤回语义）、空框�
   assert.equal(fuRes.ok, true);
   assert.equal(predictor.getActiveSuggestion(dom.editor), '运行全量单元测试并检查构建产物');
 
-  const tabEv = { type: 'keydown', key: 'Tab', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const tabEv = {
+    type: 'keydown',
+    key: 'Tab',
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   dom.editor.dispatchEvent(tabEv);
   assert.equal(tabEv.defaultPrevented, true, '有可见预测文本时按 Tab 应拦截默认行为');
   assert.equal(dom.editor.textContent, '运行全量单元测试并检查构建产物');
@@ -761,7 +927,12 @@ test('5. meter-next-prompt.js inline 模式半句续写与前缀去重清洗验�
 
   const shortRes = await npBackend.predictNextPromptAsync(
     { mode: 'inline', draftPrefix: 'a' },
-    { mode: 'inline', generateFn: async () => { throw new Error('不应发起请求'); } }
+    {
+      mode: 'inline',
+      generateFn: async () => {
+        throw new Error('不应发起请求');
+      }
+    }
   );
   assert.equal(shortRes.ok, true);
   assert.equal(shortRes.abstained, true);
@@ -784,10 +955,11 @@ test('6. 同键在途请求防轮询重复触发自杀（poll-final 多次触发
       { role: 'user', text: '跑一下构建' },
       { role: 'assistant', text: '已完成构建与检查。' }
     ],
-    requestPrediction: () => new Promise((resolve) => {
-      reqCount += 1;
-      resolveReq = resolve;
-    })
+    requestPrediction: () =>
+      new Promise((resolve) => {
+        reqCount += 1;
+        resolveReq = resolve;
+      })
   });
   predictor.start();
 
@@ -797,7 +969,11 @@ test('6. 同键在途请求防轮询重复触发自杀（poll-final 多次触发
   assert.equal(r2.reason, 'already_in_flight', '同键在途时二次轮询必须直接复用而非顶掉重发');
   assert.equal(reqCount, 1);
 
-  resolveReq({ ok: true, suggestion: '检查一下实机截图是否清晰', model: 'MODEL_PLACEHOLDER_FLASH' });
+  resolveReq({
+    ok: true,
+    suggestion: '检查一下实机截图是否清晰',
+    model: 'MODEL_PLACEHOLDER_FLASH'
+  });
   const r1 = await p1;
   assert.equal(r1.ok, true);
   assert.equal(predictor.getActiveSuggestion(dom.editor), '检查一下实机截图是否清晰');
@@ -822,7 +998,11 @@ test('7. readEditorText 还原 <br> 与多段换行，且 Shift+Enter 换行立�
   dom.p.appendChild(sp1);
   dom.p.appendChild(env.doc.createElement('br'));
   dom.p.appendChild(env.doc.createElement('br'));
-  assert.equal(predMod.readEditorText(dom.editor), '测试\n', 'Lexical 软换行双 <br> 应还原为单换行尾');
+  assert.equal(
+    predMod.readEditorText(dom.editor),
+    '测试\n',
+    'Lexical 软换行双 <br> 应还原为单换行尾'
+  );
 
   dom.p.childNodes.pop();
   const sp2 = env.doc.createElement('span');
@@ -859,17 +1039,30 @@ test('7. readEditorText 还原 <br> 与多段换行，且 Shift+Enter 换行立�
     getRouteId: () => 'conv-nl-1',
     getRecentTurns: () => [],
     getFxController: () => ({
-      setInlinePrediction(_ed, pred) { synced.push(pred ? pred.text : ''); },
+      setInlinePrediction(_ed, pred) {
+        synced.push(pred ? pred.text : '');
+      },
       getCaretSnapshot: () => ({ x: 40, y: 20, h: 20 })
     }),
-    requestPrediction: async () => ({ ok: true, suggestion: '检查这段逻辑', model: 'MODEL_PLACEHOLDER_FLASH' })
+    requestPrediction: async () => ({
+      ok: true,
+      suggestion: '检查这段逻辑',
+      model: 'MODEL_PLACEHOLDER_FLASH'
+    })
   });
   predictor.start();
   dom.editor.dispatchEvent({ type: 'input' });
-  assert.ok(predictor.getActiveSuggestion(dom.editor).length > 0, '输入前缀后应立即产生第一行本地隐字提示');
+  assert.ok(
+    predictor.getActiveSuggestion(dom.editor).length > 0,
+    '输入前缀后应立即产生第一行本地隐字提示'
+  );
 
   dom.editor.dispatchEvent({ type: 'keydown', key: 'Enter', shiftKey: true });
-  assert.equal(predictor.getActiveSuggestion(dom.editor), '', 'Shift+Enter 换行应立即清除上一行过期隐字提示');
+  assert.equal(
+    predictor.getActiveSuggestion(dom.editor),
+    '',
+    'Shift+Enter 换行应立即清除上一行过期隐字提示'
+  );
   assert.equal(synced.at(-1), '', '应同步通知覆盖层清空上一行隐字提示');
   predictor.dispose();
 });
@@ -898,10 +1091,21 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
       state,
       localStorage: { getItem: () => null, setItem: () => {} },
       activeDisposers: new Set(),
-      sameRouteId: (a, b) => Boolean(a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()),
+      sameRouteId: (a, b) =>
+        Boolean(a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()),
       hasLiveHttpBridge: () => false,
       console,
-      Set, Map, Array, Object, String, Number, Boolean, Date, Math, RegExp, Promise,
+      Set,
+      Map,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+      Date,
+      Math,
+      RegExp,
+      Promise,
       setTimeout: (fn, ms) => env.win.setTimeout(fn, ms),
       clearTimeout: (id) => env.win.clearTimeout(id)
     };
@@ -912,9 +1116,15 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
     return { state, np: sandbox.__np };
   }
 
-  function appendConversationPane(env, { id, project, userText, assistantText, isSubagent = false }) {
+  function appendConversationPane(
+    env,
+    { id, project, userText, assistantText, isSubagent = false }
+  ) {
     const pane = env.doc.createElement('div');
-    pane.setAttribute('data-testid', isSubagent ? 'side-question-tab-conversation' : 'conversation-view');
+    pane.setAttribute(
+      'data-testid',
+      isSubagent ? 'side-question-tab-conversation' : 'conversation-view'
+    );
     if (id) pane.setAttribute('data-cascade-id', id);
     if (project) pane.setAttribute('data-workspace-path', project);
     if (userText) {
@@ -965,10 +1175,19 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
         ]
       }
     });
-    const turnsForB = np.extractRecentTurnsFromActiveSession({ editorEl: paneB.editor, routeId: 'conv-beta' });
-    const joinedB = turnsForB.map(t => t.text).join('\n');
-    assert.ok(joinedB.includes('beta_router.ts'), `split pane B should read conv-beta turns, got: ${joinedB}`);
-    assert.ok(!joinedB.includes('alpha_secret_module.js'), `split pane B must not leak conv-alpha turns: ${joinedB}`);
+    const turnsForB = np.extractRecentTurnsFromActiveSession({
+      editorEl: paneB.editor,
+      routeId: 'conv-beta'
+    });
+    const joinedB = turnsForB.map((t) => t.text).join('\n');
+    assert.ok(
+      joinedB.includes('beta_router.ts'),
+      `split pane B should read conv-beta turns, got: ${joinedB}`
+    );
+    assert.ok(
+      !joinedB.includes('alpha_secret_module.js'),
+      `split pane B must not leak conv-alpha turns: ${joinedB}`
+    );
     assert.ok(paneA.editor !== paneB.editor);
   }
 
@@ -990,16 +1209,37 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
     const { np } = createNextPromptHarness(env, {
       route: 'conv-new-empty',
       sessionTimeline: null,
-      latest: { cascadeId: 'conv-old', promptText: 'Old project secret_old_api.js', responseText: 'secret_old_api.js is deprecated.' }
+      latest: {
+        cascadeId: 'conv-old',
+        promptText: 'Old project secret_old_api.js',
+        responseText: 'secret_old_api.js is deprecated.'
+      }
     });
-    const turnsNew = np.extractRecentTurnsFromActiveSession({ editorEl: paneNew.editor, routeId: 'conv-new-empty' });
-    assert.equal(turnsNew.length, 0, `newly switched empty session must not borrow conv-old DOM/latest, got: ${JSON.stringify(turnsNew)}`);
+    const turnsNew = np.extractRecentTurnsFromActiveSession({
+      editorEl: paneNew.editor,
+      routeId: 'conv-new-empty'
+    });
+    assert.equal(
+      turnsNew.length,
+      0,
+      `newly switched empty session must not borrow conv-old DOM/latest, got: ${JSON.stringify(turnsNew)}`
+    );
   }
 
   {
     const env = createMiniDomEnv();
-    const paneX = appendConversationPane(env, { id: '', project: 'D:/ProjectX', userText: '', assistantText: '' });
-    const paneY = appendConversationPane(env, { id: '', project: 'D:/ProjectY', userText: '', assistantText: '' });
+    const paneX = appendConversationPane(env, {
+      id: '',
+      project: 'D:/ProjectX',
+      userText: '',
+      assistantText: ''
+    });
+    const paneY = appendConversationPane(env, {
+      id: '',
+      project: 'D:/ProjectY',
+      userText: '',
+      assistantText: ''
+    });
 
     let activeProject = 'D:/ProjectX';
     const seenPayloads = [];
@@ -1017,7 +1257,8 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
         seenPayloads.push(payload);
         return {
           ok: true,
-          suggestion: activeProject === 'D:/ProjectX' ? ' projectX_only_suffix' : ' projectY_only_suffix',
+          suggestion:
+            activeProject === 'D:/ProjectX' ? ' projectX_only_suffix' : ' projectY_only_suffix',
           model: 'MODEL_PLACEHOLDER_FLASH'
         };
       }
@@ -1044,8 +1285,18 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
 
   {
     const env = createMiniDomEnv();
-    const paneA = appendConversationPane(env, { id: 'conv-a', project: 'D:/ProjA', userText: 'Hi A', assistantText: 'Reply A' });
-    const paneB = appendConversationPane(env, { id: 'conv-b', project: 'D:/ProjB', userText: 'Hi B', assistantText: 'Reply B' });
+    const paneA = appendConversationPane(env, {
+      id: 'conv-a',
+      project: 'D:/ProjA',
+      userText: 'Hi A',
+      assistantText: 'Reply A'
+    });
+    const paneB = appendConversationPane(env, {
+      id: 'conv-b',
+      project: 'D:/ProjB',
+      userText: 'Hi B',
+      assistantText: 'Reply B'
+    });
     let currentRoute = 'conv-a';
     let currentProject = 'D:/ProjA';
     let resolveInFlightA = null;
@@ -1058,20 +1309,37 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
       now: () => env.getNow(),
       setTimeout: (fn, ms) => env.win.setTimeout(fn, ms),
       clearTimeout: (id) => env.win.clearTimeout(id),
-      getRouteId: (ed) => ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || currentRoute,
-      getProjectKey: (ed) => ed?.closest?.('[data-workspace-path]')?.getAttribute?.('data-workspace-path') || currentProject,
+      getRouteId: (ed) =>
+        ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || currentRoute,
+      getProjectKey: (ed) =>
+        ed?.closest?.('[data-workspace-path]')?.getAttribute?.('data-workspace-path') ||
+        currentProject,
       getRecentTurns: (ed) => {
-        const cid = ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || currentRoute;
+        const cid =
+          ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || currentRoute;
         return cid === 'conv-a'
-          ? [{ role: 'user', text: 'Hi A' }, { role: 'assistant', text: 'Reply A' }]
-          : [{ role: 'user', text: 'Hi B' }, { role: 'assistant', text: 'Reply B' }];
+          ? [
+              { role: 'user', text: 'Hi A' },
+              { role: 'assistant', text: 'Reply A' }
+            ]
+          : [
+              { role: 'user', text: 'Hi B' },
+              { role: 'assistant', text: 'Reply B' }
+            ];
       },
       requestPrediction: async () => {
         callNum += 1;
         if (callNum === 1) {
-          return new Promise((resolve) => { resolveInFlightA = resolve; });
+          return new Promise((resolve) => {
+            resolveInFlightA = resolve;
+          });
         }
-        return { ok: true, cascadeId: 'conv-b', suggestion: 'Only for B', model: 'MODEL_PLACEHOLDER_FLASH' };
+        return {
+          ok: true,
+          cascadeId: 'conv-b',
+          suggestion: 'Only for B',
+          model: 'MODEL_PLACEHOLDER_FLASH'
+        };
       }
     });
     predictor.start();
@@ -1083,10 +1351,19 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
     currentProject = 'D:/ProjB';
     predictor.notifyRouteChanged();
     env.doc.activeElement = paneB.editor;
-    resolveInFlightA({ ok: true, cascadeId: 'conv-a', suggestion: 'Stale from A', model: 'MODEL_PLACEHOLDER_FLASH' });
+    resolveInFlightA({
+      ok: true,
+      cascadeId: 'conv-a',
+      suggestion: 'Stale from A',
+      model: 'MODEL_PLACEHOLDER_FLASH'
+    });
     const rA = await pA;
     assert.equal(rA.stale || rA.aborted, true, 'stale response from A must be discarded');
-    assert.equal(predictor.getActiveSuggestion(paneB.editor), '', 'pane B must not show stale suggestion from A');
+    assert.equal(
+      predictor.getActiveSuggestion(paneB.editor),
+      '',
+      'pane B must not show stale suggestion from A'
+    );
 
     const rB = await predictor.requestImmediateForTest(paneB.editor, 'followup', 'test-b');
     assert.equal(rB.ok, true);
@@ -1121,7 +1398,11 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
       }
     });
     const subTurns = np.extractRecentTurnsFromActiveSession({ editorEl: subPane.editor });
-    assert.equal(subTurns.length, 0, `subagent composer without own turns must not borrow main session turns: ${JSON.stringify(subTurns)}`);
+    assert.equal(
+      subTurns.length,
+      0,
+      `subagent composer without own turns must not borrow main session turns: ${JSON.stringify(subTurns)}`
+    );
   }
 
   {
@@ -1137,7 +1418,7 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
       })
     });
     const srv = http.createServer(handler);
-    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const port = srv.address().port;
     try {
       const body = JSON.stringify({
@@ -1148,29 +1429,38 @@ test('discussion 161: split panes, fast switch, new session across projects, sub
         allowWhenDisabled: true
       });
       const resp = await new Promise((resolve, reject) => {
-        const req = http.request({
-          hostname: '127.0.0.1',
-          port,
-          path: '/predict-next-prompt',
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(body),
-            Origin: 'http://127.0.0.1:41000',
-            'X-AG-Context-Token': 'tok-161'
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port,
+            path: '/predict-next-prompt',
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength(body),
+              Origin: 'http://127.0.0.1:41000',
+              'X-AG-Context-Token': 'tok-161'
+            }
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (c) => {
+              data += c;
+            });
+            res.on('end', () => resolve(JSON.parse(data)));
           }
-        }, (res) => {
-          let data = '';
-          res.on('data', c => { data += c; });
-          res.on('end', () => resolve(JSON.parse(data)));
-        });
+        );
         req.on('error', reject);
         req.end(body);
       });
-      assert.equal(resp.turnsSource, 'none', `mismatched timeline cascadeId must be rejected, got turnsSource=${resp.turnsSource}`);
+      assert.equal(
+        resp.turnsSource,
+        'none',
+        `mismatched timeline cascadeId must be rejected, got turnsSource=${resp.turnsSource}`
+      );
       assert.equal(resp.abstained, true);
     } finally {
-      await new Promise(r => srv.close(r));
+      await new Promise((r) => srv.close(r));
     }
   }
 });
@@ -1204,23 +1494,39 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
       sameRouteId: (a, b) => a === b,
       hasLiveHttpBridge: () => false,
       console,
-      Set, Map, Array, Object, String, Number, Boolean, Date, Math, RegExp, Promise,
+      Set,
+      Map,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+      Date,
+      Math,
+      RegExp,
+      Promise,
       setTimeout: (fn, ms) => env.win.setTimeout(fn, ms),
       clearTimeout: (id) => env.win.clearTimeout(id)
     };
-    vm.runInNewContext(`${npSrc}\n;globalThis.__maybeReq = maybeRequestNextPromptPrediction;`, sandbox);
+    vm.runInNewContext(
+      `${npSrc}\n;globalThis.__maybeReq = maybeRequestNextPromptPrediction;`,
+      sandbox
+    );
 
     await sandbox.__maybeReq({ source: 'poll-final' });
     await sandbox.__maybeReq({ source: 'scan-done', routeId: 'conv-forward-002' });
     assert.equal(forwardedCalls.length, 2);
-    assert.deepEqual({ ...forwardedCalls[0] }, {
-      source: 'poll-final',
-      requireFocus: false,
-      forceShowWhenUnfocused: true,
-      routeId: 'conv-forward-001',
-      hasCompletedSessionActivity: true,
-      turnHint: '1766238000123'
-    });
+    assert.deepEqual(
+      { ...forwardedCalls[0] },
+      {
+        source: 'poll-final',
+        requireFocus: false,
+        forceShowWhenUnfocused: true,
+        routeId: 'conv-forward-001',
+        hasCompletedSessionActivity: true,
+        turnHint: '1766238000123'
+      }
+    );
     assert.equal(forwardedCalls[1].source, 'scan-done');
     assert.equal(forwardedCalls[1].requireFocus, false);
     assert.equal(forwardedCalls[1].forceShowWhenUnfocused, true);
@@ -1242,7 +1548,10 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
     const fxCtrl = fxMod.createTypingPredictionFxController({
       document: env.doc,
       window: env.win,
-      initialConfig: fxMod.normalizeTypingPredictionFxConfig({ enabled: false, predictEnabled: true })
+      initialConfig: fxMod.normalizeTypingPredictionFxConfig({
+        enabled: false,
+        predictEnabled: true
+      })
     });
     fxCtrl.start();
 
@@ -1272,7 +1581,11 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
       getFxController: () => fxCtrl,
       requestPrediction: async () => {
         aiReqCount += 1;
-        return { ok: true, suggestion: '导出深浅主题对比截图并跑通回归单测', model: 'MODEL_PLACEHOLDER_FLASH' };
+        return {
+          ok: true,
+          suggestion: '导出深浅主题对比截图并跑通回归单测',
+          model: 'MODEL_PLACEHOLDER_FLASH'
+        };
       }
     });
     predictor.start();
@@ -1324,7 +1637,15 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
     const ghostEl = dom.hostParent.querySelector('[data-ag-typing-fx="ghost-overlay"]');
     assert.equal(ghostEl.hidden, false, '未聚焦状态下空框追问幽灵字必须立即可见');
 
-    const globalTab = { type: 'keydown', key: 'Tab', target: msgBubble, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const globalTab = {
+      type: 'keydown',
+      key: 'Tab',
+      target: msgBubble,
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      }
+    };
     env.doc.dispatchEvent(globalTab);
     assert.equal(globalTab.defaultPrevented, true);
     assert.equal(dom.editor.textContent, '导出深浅主题对比截图并跑通回归单测');
@@ -1348,7 +1669,12 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
     env.doc.activeElement = dom.editor;
 
     const payloads = [];
-    let backendReply = { ok: true, abstained: true, reason: 'missing_real_user_turn', suggestion: '' };
+    let backendReply = {
+      ok: true,
+      abstained: true,
+      reason: 'missing_real_user_turn',
+      suggestion: ''
+    };
     const predictor = predMod.createTypingPredictorController({
       document: env.doc,
       window: env.win,
@@ -1369,7 +1695,11 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
     env.advanceTime(120);
     await Promise.resolve();
     await Promise.resolve();
-    assert.equal(payloads.length, 1, 'focus-empty 不应被前置 isCaretAtEnd 或空 contextSummary 误杀');
+    assert.equal(
+      payloads.length,
+      1,
+      'focus-empty 不应被前置 isCaretAtEnd 或空 contextSummary 误杀'
+    );
     assert.equal(payloads[0].cascadeId, 'conv-backend-timeline-88');
     assert.equal(payloads[0].mode, 'followup');
     assert.equal(predictor.getActiveSuggestion(dom.editor), '');
@@ -1377,9 +1707,17 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
     dom.editor.dispatchEvent({ type: 'focusin', target: dom.editor });
     env.advanceTime(120);
     await Promise.resolve();
-    assert.equal(payloads.length, 1, '空会话 abstained 结果缓存后，重复 focus-empty 不得重复发请求');
+    assert.equal(
+      payloads.length,
+      1,
+      '空会话 abstained 结果缓存后，重复 focus-empty 不得重复发请求'
+    );
 
-    backendReply = { ok: true, suggestion: '检查后端 rawSteps 提取出的下一句建议是否准确', model: 'MODEL_PLACEHOLDER_FLASH' };
+    backendReply = {
+      ok: true,
+      suggestion: '检查后端 rawSteps 提取出的下一句建议是否准确',
+      model: 'MODEL_PLACEHOLDER_FLASH'
+    };
     env.doc.activeElement = outsideDiv;
     const turnDoneRes = await predictor.notifyTurnCompleted({
       source: 'scan-done',
@@ -1391,7 +1729,10 @@ test('8. 空框下一句预测连环修复：未聚焦对话结束自动预测�
     });
     assert.equal(turnDoneRes.ok, true);
     assert.equal(payloads.length, 2, '新轮次 turnHint 更新后必须发起新预测请求');
-    assert.equal(predictor.getActiveSuggestion(dom.editor), '检查后端 rawSteps 提取出的下一句建议是否准确');
+    assert.equal(
+      predictor.getActiveSuggestion(dom.editor),
+      '检查后端 rawSteps 提取出的下一句建议是否准确'
+    );
 
     predictor.dispose();
   }

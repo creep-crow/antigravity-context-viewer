@@ -12,21 +12,22 @@ const TINY_PNG_DATA_URI =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6z8AAAAASUVORK5CYII=';
 
 function findLocalBrowserExecutable() {
-  const candidates = process.platform === 'win32'
-    ? [
-        process.env.CHROME_PATH,
-        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-      ]
-    : [
-        process.env.CHROME_PATH,
-        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        '/usr/bin/google-chrome',
-        '/usr/bin/chromium',
-        '/usr/bin/chromium-browser'
-      ];
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          process.env.CHROME_PATH,
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+          'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+        ]
+      : [
+          process.env.CHROME_PATH,
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/usr/bin/google-chrome',
+          '/usr/bin/chromium',
+          '/usr/bin/chromium-browser'
+        ];
   for (const p of candidates) {
     if (p && fs.existsSync(p)) return { path: p };
   }
@@ -63,7 +64,6 @@ class RealDeviceCdpClient {
   }
 
   async evaluate(expression) {
-
     let res = null;
     for (let attempt = 0; ; attempt++) {
       try {
@@ -74,8 +74,11 @@ class RealDeviceCdpClient {
         });
         break;
       } catch (err) {
-        if (attempt < 6 && /Execution context was destroyed|Cannot find context/i.test(String(err?.message || ''))) {
-          await new Promise(r => setTimeout(r, 250));
+        if (
+          attempt < 6 &&
+          /Execution context was destroyed|Cannot find context/i.test(String(err?.message || ''))
+        ) {
+          await new Promise((r) => setTimeout(r, 250));
           continue;
         }
         throw err;
@@ -88,7 +91,9 @@ class RealDeviceCdpClient {
   }
 
   close() {
-    try { this.ws.close(); } catch { }
+    try {
+      this.ws.close();
+    } catch {}
   }
 }
 
@@ -102,7 +107,7 @@ async function waitForDebugWsUrl(port, timeoutMs = 15000) {
         const page = list.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
         if (page) return page.webSocketDebuggerUrl;
       }
-    } catch { }
+    } catch {}
     await new Promise((r) => setTimeout(r, 120));
   }
   throw new Error('Chromium DevTools 页面未就绪');
@@ -110,11 +115,18 @@ async function waitForDebugWsUrl(port, timeoutMs = 15000) {
 
 test('实机回归 1: 后端零原生切号白框、刷新不触发重启与按需切号重启门控、缓存保活协议核查结论、真实头像 Data URI 放行与三语不带括号', async () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
-  const accountsActionStart = mainSrc.indexOf("ipcMain.handle('context-meter:accounts-action'");
-  const accountsActionEnd = mainSrc.indexOf("ipcMain.handle('context-meter:sync-pricing'", accountsActionStart);
+  const accountsActionMatch = /ipcMain\.handle\(\s*'context-meter:accounts-action'/.exec(mainSrc);
+  const accountsActionStart = accountsActionMatch ? accountsActionMatch.index : -1;
+  const syncPricingMatch =
+    accountsActionStart >= 0
+      ? /ipcMain\.handle\(\s*'context-meter:sync-pricing'/.exec(mainSrc.slice(accountsActionStart))
+      : null;
+  const accountsActionEnd = syncPricingMatch ? accountsActionStart + syncPricingMatch.index : -1;
   assert.ok(accountsActionStart > 0 && accountsActionEnd > accountsActionStart);
   const accountsActionBlock = mainSrc.slice(accountsActionStart, accountsActionEnd);
-  const codeOnlyBlock = accountsActionBlock.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const codeOnlyBlock = accountsActionBlock
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(
     codeOnlyBlock,
     /showMessageBox\s*\(/,
@@ -132,7 +144,7 @@ test('实机回归 1: 后端零原生切号白框、刷新不触发重启与按�
   );
   assert.match(
     codeOnlyBlock,
-    /const\s+restartClient\s*=\s*\(\s*!deferRestart\s*&&\s*canAutoRestart\s*\)\s*\?\s*\(\)\s*=>\s*handleRestartHost\(event\)\s*:\s*undefined/,
+    /const\s+restartClient\s*=\s*\(?\s*!deferRestart\s*&&\s*canAutoRestart\s*\)?\s*\?\s*\(\)\s*=>\s*handleRestartHost\(event\)\s*:\s*undefined/,
     'accounts-action 仅在非延迟重启且满足宿主重启能力时才构造 restartClient'
   );
 
@@ -184,12 +196,22 @@ test('实机回归 1: 后端零原生切号白框、刷新不触发重启与按�
   );
   assert.equal(refreshInlineRes.ok, true);
   assert.equal(restartCalls, 0, '行内单行刷新绝不可触发 restartClient');
-  assert.equal(refreshedEmails.every((item) => item.hasRestartClient === false), true, 'refresh_quota 不得向 refreshAccountQuota 透传 restartClient');
+  assert.equal(
+    refreshedEmails.every((item) => item.hasRestartClient === false),
+    true,
+    'refresh_quota 不得向 refreshAccountQuota 透传 restartClient'
+  );
 
   const deferSwitchRes = await meterAccounts.dispatchAccountsAction(
     fakeMgr,
     { action: 'switch', email: 'other@example.com', deferRestart: true },
-    { restartClient: undefined, requiresClientRestart: true, canAutoRestart: true, deferRestart: true, allowManualRestartPending: true }
+    {
+      restartClient: undefined,
+      requiresClientRestart: true,
+      canAutoRestart: true,
+      deferRestart: true,
+      allowManualRestartPending: true
+    }
   );
   assert.equal(deferSwitchRes.ok, true);
   assert.equal(restartCalls, 0, 'deferRestart: true 切号不得立即调用 restartClient');
@@ -197,7 +219,13 @@ test('实机回归 1: 后端零原生切号白框、刷新不触发重启与按�
   const directSwitchRes = await meterAccounts.dispatchAccountsAction(
     fakeMgr,
     { action: 'switch', email: 'other@example.com' },
-    { restartClient: restartSpy, requiresClientRestart: true, canAutoRestart: true, deferRestart: false, allowManualRestartPending: true }
+    {
+      restartClient: restartSpy,
+      requiresClientRestart: true,
+      canAutoRestart: true,
+      deferRestart: false,
+      allowManualRestartPending: true
+    }
   );
   assert.equal(directSwitchRes.ok, true);
   assert.equal(restartCalls, 1, '仅在真实切号且非 deferRestart、具备 restartClient 时才调用重启');
@@ -212,9 +240,20 @@ test('实机回归 1: 后端零原生切号白框、刷新不触发重启与按�
 
   const tpl = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/template.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/styles.css'), 'utf8');
-  assert.equal(tpl.includes('id="quota-accounts-entry-card"'), false, '额度看板必须删除底部多账号切换入口卡');
-  assert.equal(tpl.includes('id="quota-keepalive-section"'), false, '额度看板必须删除底部模型缓存保活卡片');
-  assert.match(css, /\.ctx-tabs-bar\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.equal(
+    tpl.includes('id="quota-accounts-entry-card"'),
+    false,
+    '额度看板必须删除底部多账号切换入口卡'
+  );
+  assert.equal(
+    tpl.includes('id="quota-keepalive-section"'),
+    false,
+    '额度看板必须删除底部模型缓存保活卡片'
+  );
+  assert.match(
+    css,
+    /\.ctx-tabs-bar\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/
+  );
   assert.doesNotMatch(css, /\.ctx-tabs-bar\s*\{[\s\S]*?repeat\(4,\s*1fr\)/);
 
   const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/i18n.js'), 'utf8');
@@ -277,7 +316,11 @@ test('实机回归 2: 账号管理器头像 Data URI 缓存、Google 头像 URL 
 
   try {
     assert.equal(meterAccounts.isSafeDataImageUri(TINY_PNG_DATA_URI), true);
-    assert.equal(meterAccounts.isSafeDataImageUri('data:image/svg+xml,<svg/>'), false, '严禁放行 SVG Data URI');
+    assert.equal(
+      meterAccounts.isSafeDataImageUri('data:image/svg+xml,<svg/>'),
+      false,
+      '严禁放行 SVG Data URI'
+    );
     assert.equal(
       meterAccounts.normalizeGoogleAvatarUrl('https://lh3.googleusercontent.com/a/test=s400-c'),
       'https://lh3.googleusercontent.com/a/test=s96-c'
@@ -287,8 +330,13 @@ test('实机回归 2: 账号管理器头像 Data URI 缓存、Google 头像 URL 
       'https://lh3.googleusercontent.com/a/test=s96-c'
     );
 
-    const dataUri = await meterAccounts.fetchAvatarDataUriViaNode(`http://127.0.0.1:${imgPort}/photo.png`);
-    assert.ok(dataUri && dataUri.startsWith('data:image/png;base64,'), 'Node 后台必须将头像转为 Data URI 绕过 Electron CSP');
+    const dataUri = await meterAccounts.fetchAvatarDataUriViaNode(
+      `http://127.0.0.1:${imgPort}/photo.png`
+    );
+    assert.ok(
+      dataUri && dataUri.startsWith('data:image/png;base64,'),
+      'Node 后台必须将头像转为 Data URI 绕过 Electron CSP'
+    );
     assert.ok(avatarHits >= 1);
 
     const mgr = meterAccounts.createAccountsManager({
@@ -297,38 +345,61 @@ test('实机回归 2: 账号管理器头像 Data URI 缓存、Google 头像 URL 
       hostEnv: 'prod'
     });
     const storePath = mgr.getPaths().storePath;
-    fs.writeFileSync(storePath, JSON.stringify({
-      version: 2,
-      accounts: {
-        'avatar_user@gmail.com': {
-          email: 'avatar_user@gmail.com',
-          name: 'Avatar User',
-          profilePictureUrl: `http://127.0.0.1:${imgPort}/photo.png`
-        }
-      },
-      autoSwitch: {},
-      keepalive: {}
-    }), 'utf8');
+    fs.writeFileSync(
+      storePath,
+      JSON.stringify({
+        version: 2,
+        accounts: {
+          'avatar_user@gmail.com': {
+            email: 'avatar_user@gmail.com',
+            name: 'Avatar User',
+            profilePictureUrl: `http://127.0.0.1:${imgPort}/photo.png`
+          }
+        },
+        autoSwitch: {},
+        keepalive: {}
+      }),
+      'utf8'
+    );
 
     const hitsBeforePassive = avatarHits;
     const passiveHydrate = await mgr.hydrateMissingAvatars({ force: true, limit: 4 });
     assert.equal(passiveHydrate.updated, 0, '默认被动 hydrateMissingAvatars 严禁外发拉取远程头像');
     assert.equal(avatarHits, hitsBeforePassive, '默认被动 hydrateMissingAvatars 必须零出网请求');
 
-    const hydrated = await mgr.hydrateMissingAvatars({ force: true, limit: 4, allowRemoteFetch: true });
-    assert.equal(hydrated.updated >= 1, true, '显式允许 allowRemoteFetch 时可将白名单头像落盘为本地 Data URI');
+    const hydrated = await mgr.hydrateMissingAvatars({
+      force: true,
+      limit: 4,
+      allowRemoteFetch: true
+    });
+    assert.equal(
+      hydrated.updated >= 1,
+      true,
+      '显式允许 allowRemoteFetch 时可将白名单头像落盘为本地 Data URI'
+    );
     const hitsAfterFirstHydrate = avatarHits;
     assert.ok(hitsAfterFirstHydrate > hitsBeforePassive);
 
     await mgr.hydrateMissingAvatars({ force: true, limit: 4, allowRemoteFetch: true });
     assert.equal(avatarHits, hitsAfterFirstHydrate, '本地磁盘头像缓存命中后不得重复发网络请求');
 
-    const toolsRes = await meterAccounts.dispatchAccountsAction(mgr, { action: 'import_tools' }, {});
-    assert.notEqual(toolsRes.reason, 'cross_tool_credential_import_disabled', '回归 #1 已恢复真实 Tools 导入');
+    const toolsRes = await meterAccounts.dispatchAccountsAction(
+      mgr,
+      { action: 'import_tools' },
+      {}
+    );
+    assert.notEqual(
+      toolsRes.reason,
+      'cross_tool_credential_import_disabled',
+      '回归 #1 已恢复真实 Tools 导入'
+    );
 
     const ov = await mgr.getOverviewState();
-    const acc = ov.accounts.find(a => a.email === 'avatar_user@gmail.com');
-    assert.ok(acc && acc.profilePictureUrl && acc.profilePictureUrl.startsWith('data:image/png;base64,'), 'getOverview 返回的账号必须携带本地 Data URI 头像');
+    const acc = ov.accounts.find((a) => a.email === 'avatar_user@gmail.com');
+    assert.ok(
+      acc && acc.profilePictureUrl && acc.profilePictureUrl.startsWith('data:image/png;base64,'),
+      'getOverview 返回的账号必须携带本地 Data URI 头像'
+    );
   } finally {
     imgServer.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -343,7 +414,10 @@ test('实机回归 3: 真 Chromium CDP 全闭环覆盖 1~7 项（账号页零频
   }
 
   const coreSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   const html = `<!doctype html>
 <html lang="zh-CN" data-theme="light" class="light" style="--primary:#7049D1;--primary-foreground:#FFFFFF;--background:#FFFFFF;--foreground:#18181B;">
 <head>
@@ -541,15 +615,19 @@ test('实机回归 3: 真 Chromium CDP 全闭环覆盖 1~7 项（账号页零频
   const httpPort = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acm-real-ux-chrome-'));
   const debugPort = 41000 + Math.floor(Math.random() * 15000);
-  const chromeProc = spawn(browserInfo.path, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=1280,820',
-    `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const chromeProc = spawn(
+    browserInfo.path,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1280,820',
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let cdp = null;
   try {
@@ -618,14 +696,34 @@ test('实机回归 3: 真 Chromium CDP 全闭环覆盖 1~7 项（账号页零频
     assert.equal(sidebarAudit.hideEmailDefault, false, '默认必须关闭邮箱隐藏，直接显示完整邮箱');
     assert.equal(sidebarAudit.capsuleEmailDefault, 'demo.backup@example.com');
     assert.equal(sidebarAudit.opt2Email, 'jpchen2019@gmail.com');
-    assert.equal(sidebarAudit.capsuleAvatarIsDataUri, true, '当前账号胶囊必须渲染真实 Data URI 头像');
-    assert.equal(sidebarAudit.secondOptAvatarIsDataUri, true, '菜单列表有头像账号必须渲染真实 Data URI 头像');
+    assert.equal(
+      sidebarAudit.capsuleAvatarIsDataUri,
+      true,
+      '当前账号胶囊必须渲染真实 Data URI 头像'
+    );
+    assert.equal(
+      sidebarAudit.secondOptAvatarIsDataUri,
+      true,
+      '菜单列表有头像账号必须渲染真实 Data URI 头像'
+    );
     assert.equal(sidebarAudit.thirdOptAvatarHasImg, false, '无头像账号必须安全降级为首字母圆圈');
     assert.equal(sidebarAudit.hasConfirmBar, false, '快捷切号菜单不得再有二次确认条');
     assert.equal(sidebarAudit.pillParentId, 'ag-sa-list', '悬停高亮胶囊必须位于 #ag-sa-list 内部');
-    assert.equal(sidebarAudit.pillWithinList, true, '悬停高亮胶囊不得越出 #ag-sa-list 边界: ' + JSON.stringify(sidebarAudit.debugRects));
-    assert.equal(sidebarAudit.pillMatchesOpt, true, '悬停高亮胶囊必须与目标账号项严丝合缝对齐: ' + JSON.stringify(sidebarAudit.debugRects));
-    assert.equal(sidebarAudit.pillNoOverlapHeaderFooter, true, '悬停高亮胶囊不得穿模覆盖顶部标题或底部操作区');
+    assert.equal(
+      sidebarAudit.pillWithinList,
+      true,
+      '悬停高亮胶囊不得越出 #ag-sa-list 边界: ' + JSON.stringify(sidebarAudit.debugRects)
+    );
+    assert.equal(
+      sidebarAudit.pillMatchesOpt,
+      true,
+      '悬停高亮胶囊必须与目标账号项严丝合缝对齐: ' + JSON.stringify(sidebarAudit.debugRects)
+    );
+    assert.equal(
+      sidebarAudit.pillNoOverlapHeaderFooter,
+      true,
+      '悬停高亮胶囊不得穿模覆盖顶部标题或底部操作区'
+    );
 
     const switchOverlayAudit = await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
@@ -667,10 +765,25 @@ test('实机回归 3: 真 Chromium CDP 全闭环覆盖 1~7 项（账号页零频
 
     assert.equal(switchOverlayAudit.restartModeSent, '', '官方手动切号不得发送 defer_restart');
     assert.equal(switchOverlayAudit.ovState1.visible, true);
-    assert.equal(switchOverlayAudit.ovState1.phase, 'native_guide', '缺官方一键切号时必须展示原生退出/登录指引而非假成功或自动重启');
-    assert.equal(switchOverlayAudit.hasGuideBtns, true, '原生指引浮层必须提供打开原生设置、核实当前身份与取消按钮');
-    assert.equal(switchOverlayAudit.ovStateAfterCancel.visible, false, '点击取消后必须关闭指引并保持原账号状态');
-    assert.ok(['done', 'oauth_pending', 'switching'].includes(switchOverlayAudit.ovStateLogin.phase), `回归 #1 添加账号必须走真实 OAuth 登录流，实际 phase=${switchOverlayAudit.ovStateLogin.phase}`);
+    assert.equal(
+      switchOverlayAudit.ovState1.phase,
+      'native_guide',
+      '缺官方一键切号时必须展示原生退出/登录指引而非假成功或自动重启'
+    );
+    assert.equal(
+      switchOverlayAudit.hasGuideBtns,
+      true,
+      '原生指引浮层必须提供打开原生设置、核实当前身份与取消按钮'
+    );
+    assert.equal(
+      switchOverlayAudit.ovStateAfterCancel.visible,
+      false,
+      '点击取消后必须关闭指引并保持原账号状态'
+    );
+    assert.ok(
+      ['done', 'oauth_pending', 'switching'].includes(switchOverlayAudit.ovStateLogin.phase),
+      `回归 #1 添加账号必须走真实 OAuth 登录流，实际 phase=${switchOverlayAudit.ovStateLogin.phase}`
+    );
     assert.ok(switchOverlayAudit.oauthCalls >= 1, '回归 #1 添加账号必须真实发起 oauth_login 请求');
     assert.equal(switchOverlayAudit.restartCalls, 0, '官方切号指引全程严禁自动调用 restartHost');
 
@@ -790,40 +903,90 @@ test('实机回归 3: 真 Chromium CDP 全闭环覆盖 1~7 项（账号页零频
       };
     })()`);
 
-    assert.equal(accountsPageAudit.rowNodePreserved, true, '相同数据重绘必须跳过 #ag-ac-rows DOM 重建以根治频闪与死按钮');
+    assert.equal(
+      accountsPageAudit.rowNodePreserved,
+      true,
+      '相同数据重绘必须跳过 #ag-ac-rows DOM 重建以根治频闪与死按钮'
+    );
     assert.equal(accountsPageAudit.heroAvatarIsDataUri, true);
     assert.equal(accountsPageAudit.row1AvatarIsDataUri, true);
     assert.equal(accountsPageAudit.heroEmailFull, 'demo.backup@example.com');
     assert.equal(accountsPageAudit.heroEmailMasked, 'el***23@gmail.com');
-    assert.equal(accountsPageAudit.sidebarEmailMasked, 'el***23@gmail.com', '隐藏邮箱开启时左下角胶囊必须同步脱敏');
+    assert.equal(
+      accountsPageAudit.sidebarEmailMasked,
+      'el***23@gmail.com',
+      '隐藏邮箱开启时左下角胶囊必须同步脱敏'
+    );
     assert.equal(accountsPageAudit.persistedHide, 'true', '隐藏邮箱开关状态必须持久化保存');
     assert.equal(accountsPageAudit.heroEmailRestored, 'demo.backup@example.com');
-    assert.equal(accountsPageAudit.sortedFirstEmail, 'jpchen2019@gmail.com', '高余量优先排序必须生效');
+    assert.equal(
+      accountsPageAudit.sortedFirstEmail,
+      'jpchen2019@gmail.com',
+      '高余量优先排序必须生效'
+    );
     assert.equal(accountsPageAudit.cardsClassOn, true);
     assert.equal(accountsPageAudit.card2HasRefresh, true);
     assert.equal(accountsPageAudit.card2HasSwitch, true);
-    assert.equal(accountsPageAudit.card2HasDetailBtn, false, '详情展开按钮已按需求移除，不得再渲染');
+    assert.equal(
+      accountsPageAudit.card2HasDetailBtn,
+      false,
+      '详情展开按钮已按需求移除，不得再渲染'
+    );
     assert.equal(accountsPageAudit.card2HasRemove, true);
     assert.equal(accountsPageAudit.card2DetailOpen, false, '详情入口移除后不得出现展开态');
-    assert.ok(accountsPageAudit.toastAfterNoCred.length > 0, '点击无凭据账号刷新必须给出明确 toast 提示，绝不做死按钮');
-    assert.equal(accountsPageAudit.accentExtremeLight, '#fefdff', '极浅宿主强调色 #FEFDFF 必须原样跟随，绝不回退紫色');
-    assert.equal(accountsPageAudit.fgExtremeLight, '#111114', '极浅强调色按钮文字必须自动切换深色防白底白字');
-    assert.equal(accountsPageAudit.knobExtremeLight, '#18181b', '极浅强调色滑块圆点必须自动切换深色保证可见');
-    assert.notEqual(accountsPageAudit.borderExtremeLight, '#fefdff', '浅底极浅强调色必须自动补足可见描边');
-    assert.equal(accountsPageAudit.accentCyan, '#0ea5e9', '更改宿主 --primary 为青蓝色必须实时同步');
-    assert.equal(accountsPageAudit.tabsBarRemoved, true, '旧 3 Tab 主分页栏 #ctx-tabs-bar 必须已移除');
+    assert.ok(
+      accountsPageAudit.toastAfterNoCred.length > 0,
+      '点击无凭据账号刷新必须给出明确 toast 提示，绝不做死按钮'
+    );
+    assert.equal(
+      accountsPageAudit.accentExtremeLight,
+      '#fefdff',
+      '极浅宿主强调色 #FEFDFF 必须原样跟随，绝不回退紫色'
+    );
+    assert.equal(
+      accountsPageAudit.fgExtremeLight,
+      '#111114',
+      '极浅强调色按钮文字必须自动切换深色防白底白字'
+    );
+    assert.equal(
+      accountsPageAudit.knobExtremeLight,
+      '#18181b',
+      '极浅强调色滑块圆点必须自动切换深色保证可见'
+    );
+    assert.notEqual(
+      accountsPageAudit.borderExtremeLight,
+      '#fefdff',
+      '浅底极浅强调色必须自动补足可见描边'
+    );
+    assert.equal(
+      accountsPageAudit.accentCyan,
+      '#0ea5e9',
+      '更改宿主 --primary 为青蓝色必须实时同步'
+    );
+    assert.equal(
+      accountsPageAudit.tabsBarRemoved,
+      true,
+      '旧 3 Tab 主分页栏 #ctx-tabs-bar 必须已移除'
+    );
     assert.ok(accountsPageAudit.pbarBtnCount >= 0, '预设控制条节点可正常读取');
   } finally {
     if (cdp) cdp.close();
-    try { chromeProc.kill(); } catch { }
+    try {
+      chromeProc.kill();
+    } catch {}
     server.close();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
 test('实机回归 4: 回归 #6 超级自由化 8 向缩放与边界钳制 + Issue #136 窄窗长对话名称防溢出', () => {
   const upgrades = require('../src/renderer/preset-board-upgrades.js');
-  const gridSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'dashboard-grid.js'), 'utf8');
+  const gridSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'dashboard-grid.js'),
+    'utf8'
+  );
 
   assert.match(gridSrc, /COCKPIT_MIN_WIDTH\s*=\s*72\b/);
   assert.match(gridSrc, /COCKPIT_MIN_HEIGHT\s*=\s*48\b/);
@@ -839,18 +1002,37 @@ test('实机回归 4: 回归 #6 超级自由化 8 向缩放与边界钳制 + Iss
       { x: 100, y: 0, w: 5000, h: 9999 }
     ];
     for (const rect of cases) {
-      const c = upgrades.clampFreestyleRect(rect, containerW, { minWidth: 72, minHeight: 48, maxHeight: 1600 });
+      const c = upgrades.clampFreestyleRect(rect, containerW, {
+        minWidth: 72,
+        minHeight: 48,
+        maxHeight: 1600
+      });
       assert.ok(c.x >= 0 && c.y >= 0, `坐标不得为负: ${JSON.stringify(c)}`);
-      assert.ok(c.w >= Math.min(72, containerW) && c.w <= containerW, `宽必须落在 [minW, ${containerW}]: ${JSON.stringify(c)}`);
+      assert.ok(
+        c.w >= Math.min(72, containerW) && c.w <= containerW,
+        `宽必须落在 [minW, ${containerW}]: ${JSON.stringify(c)}`
+      );
       assert.ok(c.x + c.w <= containerW, `右缘不得越出容器 ${containerW}: ${JSON.stringify(c)}`);
       assert.ok(c.h >= 48 && c.h <= 1600, `高必须落在 [48, 1600]: ${JSON.stringify(c)}`);
     }
   }
 
-  assert.deepEqual(upgrades.classifyCardLayoutState(72, 48), { density: 'micro', shape: 'micro-tile' });
-  assert.deepEqual(upgrades.classifyCardLayoutState(480, 72), { density: 'micro', shape: 'wide-strip' });
-  assert.deepEqual(upgrades.classifyCardLayoutState(160, 300), { density: 'nano', shape: 'tall-strip' });
-  assert.deepEqual(upgrades.classifyCardLayoutState(640, 260), { density: 'wide', shape: 'standard' });
+  assert.deepEqual(upgrades.classifyCardLayoutState(72, 48), {
+    density: 'micro',
+    shape: 'micro-tile'
+  });
+  assert.deepEqual(upgrades.classifyCardLayoutState(480, 72), {
+    density: 'micro',
+    shape: 'wide-strip'
+  });
+  assert.deepEqual(upgrades.classifyCardLayoutState(160, 300), {
+    density: 'nano',
+    shape: 'tall-strip'
+  });
+  assert.deepEqual(upgrades.classifyCardLayoutState(640, 260), {
+    density: 'wide',
+    shape: 'standard'
+  });
 
   for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     const copy = upgrades.formatCopy(lang, 'restoreDefaultModules');
@@ -867,7 +1049,10 @@ test('PR #184 回归 4: OAuth 直连设置保存失败时阻止授权并显示�
   }
 
   const coreSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -952,14 +1137,18 @@ test('PR #184 回归 4: OAuth 直连设置保存失败时阻止授权并显示�
   const httpPort = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acm-pr184-oauth-chrome-'));
   const debugPort = 42000 + Math.floor(Math.random() * 14000);
-  const chromeProc = spawn(browserInfo.path, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`,
-    `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const chromeProc = spawn(
+    browserInfo.path,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let cdp = null;
   try {
@@ -1030,7 +1219,11 @@ test('PR #184 回归 4: OAuth 直连设置保存失败时阻止授权并显示�
 
     assert.equal(audit.failState.saveCalls, 1, '首次确认开启直连应调用 1 次配置保存');
     assert.equal(audit.failState.oauthCalls, 0, '保存失败时 OAuth 必须启动 0 次');
-    assert.equal(audit.failState.directEnabled, false, '保存失败时本地直连开关状态必须回滚为 false');
+    assert.equal(
+      audit.failState.directEnabled,
+      false,
+      '保存失败时本地直连开关状态必须回滚为 false'
+    );
     assert.equal(audit.failState.overlay.visible, true, '保存失败时必须显示错误提示浮层');
     assert.equal(audit.failState.overlay.phase, 'error');
     assert.equal(audit.failState.overlay.canRetry, true, '保存失败错误必须提供可重试操作');
@@ -1042,8 +1235,12 @@ test('PR #184 回归 4: OAuth 直连设置保存失败时阻止授权并显示�
     assert.equal(audit.successState.oauthCalls, 1, '保存成功时 OAuth 必须启动恰好 1 次');
   } finally {
     if (cdp) cdp.close();
-    try { chromeProc.kill(); } catch { }
+    try {
+      chromeProc.kill();
+    } catch {}
     server.close();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

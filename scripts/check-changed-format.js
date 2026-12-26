@@ -214,6 +214,23 @@ function resolveNpxLauncher(prettierArgs, options = {}) {
   );
 }
 
+// npm exec can invoke a .cmd shim even when npx-cli.js was launched via Node.
+// Leave room for the shim, executable paths and flags under cmd.exe's 8191 characters.
+function batchPaths(files, limit = 6000) {
+  const batches = [];
+  let size = 0;
+  for (const file of files) {
+    const cost = file.length + 3; // separator and surrounding quotes
+    if (!batches.length || size + cost > limit) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1).push(file);
+    size += cost;
+  }
+  return batches;
+}
+
 function main(argv = process.argv.slice(2), rootDir = ROOT) {
   const { mode, base, listOnly } = parseArgs(argv);
   const candidates = filterFormattableFiles(collectChangedFiles(base, rootDir), rootDir);
@@ -235,8 +252,7 @@ function main(argv = process.argv.slice(2), rootDir = ROOT) {
     prettierFlag,
     '--no-error-on-unmatched-pattern',
     '--ignore-path',
-    '.prettierignore',
-    ...candidates
+    '.prettierignore'
   ];
 
   let launcher;
@@ -247,17 +263,21 @@ function main(argv = process.argv.slice(2), rootDir = ROOT) {
     return 1;
   }
 
-  const result = spawnSync(launcher.command, launcher.args, {
-    cwd: rootDir,
-    stdio: 'inherit',
-    windowsHide: true
-  });
-
-  if (result.error) {
-    console.error(result.error.message);
-    return 1;
+  const batches = process.platform === 'win32' ? batchPaths(candidates) : [candidates];
+  let exitCode = 0;
+  for (const files of batches) {
+    const result = spawnSync(launcher.command, [...launcher.args, ...files], {
+      cwd: rootDir,
+      stdio: 'inherit',
+      windowsHide: true
+    });
+    if (result.error) {
+      console.error(result.error.message);
+      return 1;
+    }
+    if (result.status !== 0 && exitCode === 0) exitCode = result.status ?? 1;
   }
-  return result.status ?? 1;
+  return exitCode;
 }
 
 if (require.main === module) {
@@ -272,6 +292,7 @@ module.exports = {
   collectChangedFiles,
   isIgnoredByProjectRules,
   filterFormattableFiles,
+  batchPaths,
   resolveNpxLauncher,
   main
 };

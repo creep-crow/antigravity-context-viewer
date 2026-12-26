@@ -405,8 +405,10 @@ test('webview-html: 严格 CSP、多语言含阿拉伯语 RTL、转义闭合 scr
 });
 
 test('ide-bridge 严格工作区隔离: 无进程、无打开文件夹、多窗口不同项目均不拿别的项目会话顶替', async () => {
-  const projA = 'C:\\Work\\ProjectAlpha';
-  const projB = 'C:\\Work\\ProjectBeta';
+  const projA = process.platform === 'win32' ? 'C:\\Work\\ProjectAlpha' : '/work/ProjectAlpha';
+  const projB = process.platform === 'win32' ? 'C:\\Work\\ProjectBeta' : '/work/ProjectBeta';
+  const projAUri =
+    process.platform === 'win32' ? 'file:///C:/Work/ProjectAlpha' : 'file:///work/ProjectAlpha';
   const sessA = '11111111-1111-1111-1111-111111111111';
 
   const noProc = await ideBridge.listIdeSessions({
@@ -428,7 +430,7 @@ test('ide-bridge 严格工作区隔离: 无进程、无打开文件夹、多窗�
           trajectorySummaries: {
             [sessA]: {
               summary: 'Alpha Task',
-              workspaces: [{ workspaceFolderAbsoluteUri: 'file:///C:/Work/ProjectAlpha' }],
+              workspaces: [{ workspaceFolderAbsoluteUri: projAUri }],
               lastModifiedTime: '2026-12-09T10:00:00Z',
               stepCount: 5
             }
@@ -847,9 +849,13 @@ test('buildVsix 与发布共存: 版本号同步、脱离仓库独立解压可�
 
   const unzipDir = path.join(tmpOut, 'isolated-unzip');
   fs.mkdirSync(unzipDir, { recursive: true });
-  execFileSync('C:\\Windows\\System32\\tar.exe', ['-xf', res.vsixPath, '-C', unzipDir], {
-    stdio: 'pipe'
-  });
+  if (process.platform === 'win32') {
+    execFileSync('C:\\Windows\\System32\\tar.exe', ['-xf', res.vsixPath, '-C', unzipDir], {
+      stdio: 'pipe'
+    });
+  } else {
+    execFileSync('unzip', ['-q', res.vsixPath, '-d', unzipDir], { stdio: 'pipe' });
+  }
 
   const extRoot = path.join(unzipDir, 'extension');
   assert.equal(resolveRuntimeDir(extRoot), path.join(extRoot, 'runtime'));

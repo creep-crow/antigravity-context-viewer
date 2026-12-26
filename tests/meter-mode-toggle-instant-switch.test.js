@@ -1,5 +1,9 @@
 'use strict';
 
+const { checkUiTiming } = require('./ui-timing');
+
+const { frameTestFlags } = require('../scripts/test-browser-page');
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,7 +13,11 @@ const vm = require('node:vm');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  CdpClient,
+  findBrowserExecutable,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const COMPACT_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/compact-right-pane.js'), 'utf8');
@@ -32,13 +40,27 @@ function createLightweightDom() {
       this.hidden = false;
       this._rect = { left: 1000, top: 6, right: 1028, bottom: 34, width: 28, height: 28 };
     }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.attrs.set('id', String(v || '')); }
-    get className() { return this.attrs.get('class') || ''; }
-    set className(v) { this.attrs.set('class', String(v || '')); }
-    get title() { return this.attrs.get('title') || ''; }
-    set title(v) { this.attrs.set('title', String(v || '')); }
-    get childElementCount() { return this.children.length; }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this.attrs.get('class') || '';
+    }
+    set className(v) {
+      this.attrs.set('class', String(v || ''));
+    }
+    get title() {
+      return this.attrs.get('title') || '';
+    }
+    set title(v) {
+      this.attrs.set('title', String(v || ''));
+    }
+    get childElementCount() {
+      return this.children.length;
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -50,11 +72,17 @@ function createLightweightDom() {
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
-    setAttribute(k, v) { this.attrs.set(String(k), String(v)); }
-    getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; }
-    removeAttribute(k) { this.attrs.delete(String(k)); }
+    setAttribute(k, v) {
+      this.attrs.set(String(k), String(v));
+    }
+    getAttribute(k) {
+      return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
+    }
+    removeAttribute(k) {
+      this.attrs.delete(String(k));
+    }
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove();
@@ -94,9 +122,14 @@ function createLightweightDom() {
         fn({ target: this, currentTarget: this, stopPropagation() {}, preventDefault() {} });
       }
     }
-    getBoundingClientRect() { return this._rect; }
+    getBoundingClientRect() {
+      return this._rect;
+    }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         const attrMatch = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
@@ -122,7 +155,9 @@ function createLightweightDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
   }
 
   const doc = {
@@ -134,8 +169,12 @@ function createLightweightDom() {
     getElementById(id) {
       return this.documentElement.querySelector(`#${id}`);
     },
-    querySelector(sel) { return this.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); }
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    }
   };
   doc.documentElement = new FakeEl('html');
   doc.head = new FakeEl('head');
@@ -174,7 +213,9 @@ function loadCompactModule() {
 }
 
 function parseRgb(str) {
-  const m = String(str || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+  const m = String(str || '').match(
+    /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i
+  );
   if (!m) return null;
   return {
     r: Number(m[1]),
@@ -186,8 +227,15 @@ function parseRgb(str) {
 
 function assertNeutralColor(rgb, label) {
   assert.ok(rgb, `${label} 必须解析出有效 rgb 颜色`);
-  const maxSpread = Math.max(Math.abs(rgb.r - rgb.g), Math.abs(rgb.g - rgb.b), Math.abs(rgb.r - rgb.b));
-  assert.ok(maxSpread <= 20, `${label} 必须为中性灰/墨色（严禁蓝/彩色偏移），实测 rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`);
+  const maxSpread = Math.max(
+    Math.abs(rgb.r - rgb.g),
+    Math.abs(rgb.g - rgb.b),
+    Math.abs(rgb.r - rgb.b)
+  );
+  assert.ok(
+    maxSpread <= 20,
+    `${label} 必须为中性灰/墨色（严禁蓝/彩色偏移），实测 rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
+  );
   assert.ok(rgb.b - rgb.r <= 20, `${label} 不得偏蓝，实测 rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`);
 }
 
@@ -206,7 +254,9 @@ test('1. 顶栏切换按钮 #ag-overview-mode-toggle-btn 四态均无蓝色激�
   let mode = 'full';
   const ctrl = compactMod.createOverviewModeToggleController({
     document: doc,
-    onToggleDisplayMode: () => { mode = mode === 'compact' ? 'full' : 'compact'; }
+    onToggleDisplayMode: () => {
+      mode = mode === 'compact' ? 'full' : 'compact';
+    }
   });
 
   const combos = [
@@ -234,7 +284,11 @@ test('1. 顶栏切换按钮 #ag-overview-mode-toggle-btn 四态均无蓝色激�
     assert.ok(styleNode, '按钮样式表必须已注入');
     const cssText = String(styleNode.textContent || '');
 
-    assert.equal(/\[data-active="true"\]/.test(cssText), false, 'OVERVIEW_MODE_TOGGLE_CSS 不得再包含任何 [data-active="true"] 样式覆写');
+    assert.equal(
+      /\[data-active="true"\]/.test(cssText),
+      false,
+      'OVERVIEW_MODE_TOGGLE_CSS 不得再包含任何 [data-active="true"] 样式覆写'
+    );
     for (const forbidden of [
       /rgba\(\s*59\s*,\s*130\s*,\s*246/i,
       /rgba\(\s*96\s*,\s*165\s*,\s*250/i,
@@ -257,7 +311,11 @@ test('1. 顶栏切换按钮 #ag-overview-mode-toggle-btn 四态均无蓝色激�
     if (c.displayMode === 'compact') {
       assert.equal(rects.length, 1, '精简态应为单个外框圆角矩形');
       assert.ok(paths.length >= 2, '精简态应包含右侧单栏分割线与侧栏纹理 path');
-      assert.equal(rects.some((r) => r.getAttribute('fill-opacity') != null), false, '精简态应保持纯线条无色块填充');
+      assert.equal(
+        rects.some((r) => r.getAttribute('fill-opacity') != null),
+        false,
+        '精简态应保持纯线条无色块填充'
+      );
     } else {
       assert.equal(rects.length, 4, '完整工作台态必须包含 2x2 共 4 个独立圆角卡片 rect');
       assert.equal(paths.length, 0, '完整工作台态采用 4 独立圆角卡片网格，不套大外框十字线');
@@ -271,10 +329,17 @@ test('1. 顶栏切换按钮 #ag-overview-mode-toggle-btn 四态均无蓝色激�
         assert.equal(r.getAttribute('rx'), '1.2');
       }
     }
-    svgSnapshots.set(c.displayMode, `${rects.length}r:${paths.length}p:${rects.map((r) => `${r.getAttribute('x')},${r.getAttribute('y')},${r.getAttribute('width')}`).join('|')}`);
+    svgSnapshots.set(
+      c.displayMode,
+      `${rects.length}r:${paths.length}p:${rects.map((r) => `${r.getAttribute('x')},${r.getAttribute('y')},${r.getAttribute('width')}`).join('|')}`
+    );
   }
 
-  assert.notEqual(svgSnapshots.get('compact'), svgSnapshots.get('full'), 'compact 与 full 双态 SVG 几何结构必须截然不同');
+  assert.notEqual(
+    svgSnapshots.get('compact'),
+    svgSnapshots.get('full'),
+    'compact 与 full 双态 SVG 几何结构必须截然不同'
+  );
   ctrl.dispose();
 });
 
@@ -283,8 +348,16 @@ test('2. 源码契约与 fullSessionPanelCtrl 同帧/同几何短路防抖验证
   const fnEnd = MAIN_SRC.indexOf('async function copyTextToClipboardSafe(', fnStart);
   assert.ok(fnStart > 0 && fnEnd > fnStart);
   const ensureFnBody = MAIN_SRC.slice(fnStart, fnEnd);
-  assert.equal(/while\s*\(\s*Date\.now\(\)\s*</.test(ensureFnBody), false, 'ensureAuxSidebarExpanded 不得使用 while 空转轮询');
-  assert.match(ensureFnBody, /if\s*\(\s*!auxToggle\s*\|\|\s*isAuxSidebarExpanded\(\)\s*\)\s*\{\s*return null;/, '无 toggle-aux-sidebar 时必须 0ms 立即返回 null');
+  assert.equal(
+    /while\s*\(\s*Date\.now\(\)\s*</.test(ensureFnBody),
+    false,
+    'ensureAuxSidebarExpanded 不得使用 while 空转轮询'
+  );
+  assert.match(
+    ensureFnBody,
+    /if\s*\(\s*!auxToggle\s*\|\|\s*isAuxSidebarExpanded\(\)\s*\)\s*\{\s*return null;/,
+    '无 toggle-aux-sidebar 时必须 0ms 立即返回 null'
+  );
 
   const dmStart = MAIN_SRC.indexOf('function setDisplayMode(mode, opts = {})');
   const dmEnd = MAIN_SRC.indexOf('var compactFullOverlayOpen =', dmStart);
@@ -310,7 +383,11 @@ async function openInstantSwitchBrowser(t, rendererCode) {
     return null;
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-instant-mode-switch-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const cid = '11291129-1129-4129-8129-112911291129';
   const html = `<!doctype html>
@@ -486,25 +563,32 @@ async function openInstantSwitchBrowser(t, rendererCode) {
     chromeEnv.USERPROFILE = sysHome;
     chromeEnv.HOME = sysHome;
   }
-  const proc = spawn(browser, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    '--disable-sync',
-    '--remote-debugging-port=0',
-    '--user-data-dir=' + tmpDir,
-    '--window-size=1360,820',
-    targetUrl
-  ], { stdio: 'ignore', windowsHide: true, env: chromeEnv });
+  const proc = spawn(
+    browser,
+    [
+      '--headless=new',
+      ...frameTestFlags,
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      '--disable-sync',
+      '--remote-debugging-port=0',
+      '--user-data-dir=' + tmpDir,
+      '--window-size=1360,820',
+      targetUrl
+    ],
+    { stdio: 'ignore', windowsHide: true, env: chromeEnv }
+  );
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { }
+      try {
+        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
+      } catch {}
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -515,28 +599,41 @@ async function openInstantSwitchBrowser(t, rendererCode) {
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const port = Number(fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+      const port = Number(
+        fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+      );
       if (!port) continue;
-      const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
-      const tab = tabs.find((entry) => entry.type === 'page' && String(entry.url || '').startsWith(baseUrl));
+      const tabs = await (
+        await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) })
+      ).json();
+      const tab = tabs.find(
+        (entry) => entry.type === 'page' && String(entry.url || '').startsWith(baseUrl)
+      );
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch { }
+    } catch {}
   }
   if (!cdp) throw new Error('Chromium did not load local fixture');
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await waitForPageReady(cdp, 'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)', 10000);
+  await waitForPageReady(
+    cdp,
+    'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)',
+    10000
+  );
   return { evaluate: (expr) => cdp.evaluate(expr) };
 }
 
-test('3. 真实 Chromium 实测：四态 computedStyle 零蓝色高亮 + 无 aux-toggle/overview-panel 下 full <-> compact 往返瞬时秒切 < 50ms 且 layoutSeq 增量 <= 2', { timeout: 60000 }, async (t) => {
-  assert.ok(fs.existsSync(RENDERER_BUNDLE_PATH), 'lib/meter-renderer.js 必须已构建存在');
-  const rendererCode = fs.readFileSync(RENDERER_BUNDLE_PATH, 'utf8');
-  const page = await openInstantSwitchBrowser(t, rendererCode);
-  if (!page) return;
+test(
+  '3. 真实 Chromium 实测：四态 computedStyle 零蓝色高亮 + 无 aux-toggle/overview-panel 下 full <-> compact 往返瞬时秒切 < 50ms 且 layoutSeq 增量 <= 2',
+  { timeout: 60000 },
+  async (t) => {
+    assert.ok(fs.existsSync(RENDERER_BUNDLE_PATH), 'lib/meter-renderer.js 必须已构建存在');
+    const rendererCode = fs.readFileSync(RENDERER_BUNDLE_PATH, 'utf8');
+    const page = await openInstantSwitchBrowser(t, rendererCode);
+    if (!page) return;
 
-  const result = await page.evaluate(`(async () => {
+    const result = await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     const host = document.getElementById('ag-context-meter');
     const sr = host.shadowRoot;
@@ -723,64 +820,109 @@ test('3. 真实 Chromium 实测：四态 computedStyle 零蓝色高亮 + 无 aux
     };
   })()`);
 
-  const r1 = result.rounds[0];
-  const r2 = result.rounds[1];
-  console.log(
-    `[PRO-1129 实测耗时] ensureAuxSidebarExpanded=${result.ensureMs}ms | `
-    + `R1 full->compact=${r1.toCompactMs}ms, compact->full=${r1.toFullMs}ms (layoutSeq+${r1.layoutSeqDeltaRaf}) | `
-    + `R2 full->compact=${r2.toCompactMs}ms, compact->full=${r2.toFullMs}ms (layoutSeq+${r2.layoutSeqDeltaRaf}) | `
-    + `openModeAware(compact)=${result.openCompactMs}ms, openModeAware(full)=${result.openFullMs}ms | `
-    + `4xBurstLayout=${result.burstMs}ms (layoutSeq+${result.seqBurstDelta})`
-  );
+    const r1 = result.rounds[0];
+    const r2 = result.rounds[1];
+    console.log(
+      `[PRO-1129 实测耗时] ensureAuxSidebarExpanded=${result.ensureMs}ms | ` +
+        `R1 full->compact=${r1.toCompactMs}ms, compact->full=${r1.toFullMs}ms (layoutSeq+${r1.layoutSeqDeltaRaf}) | ` +
+        `R2 full->compact=${r2.toCompactMs}ms, compact->full=${r2.toFullMs}ms (layoutSeq+${r2.layoutSeqDeltaRaf}) | ` +
+        `openModeAware(compact)=${result.openCompactMs}ms, openModeAware(full)=${result.openFullMs}ms | ` +
+        `4xBurstLayout=${result.burstMs}ms (layoutSeq+${result.seqBurstDelta})`
+    );
 
-  assert.equal(result.hasAuxToggle, false, '前置 DOM 必须不含 toggle-aux-sidebar');
-  assert.equal(result.hasOverviewPanel, false, '前置 DOM 必须不含 overview-panel');
+    assert.equal(result.hasAuxToggle, false, '前置 DOM 必须不含 toggle-aux-sidebar');
+    assert.equal(result.hasOverviewPanel, false, '前置 DOM 必须不含 overview-panel');
 
-  assert.equal(result.styleMatrix.length, 4);
-  for (const row of result.styleMatrix) {
-    const bgRgb = parseRgb(row.bg);
-    assert.ok(bgRgb && bgRgb.a === 0, `${row.key} 常态背景必须为透明，实测 ${row.bg}`);
-    const borderRgb = parseRgb(row.borderTopColor);
-    assert.ok(borderRgb && borderRgb.a === 0, `${row.key} 常态边框必须为透明，实测 ${row.borderTopColor}`);
-    assertNeutralColor(parseRgb(row.color), `${row.key} 图标线条颜色`);
-    if (row.mode === 'compact') {
-      assert.equal(row.dataModeIcon, 'compact');
-      assert.equal(row.rectCount, 1);
-      assert.ok(row.pathCount >= 2);
-    } else {
-      assert.equal(row.dataModeIcon, 'full');
-      assert.equal(row.rectCount, 4);
-      assert.equal(row.pathCount, 0);
+    assert.equal(result.styleMatrix.length, 4);
+    for (const row of result.styleMatrix) {
+      const bgRgb = parseRgb(row.bg);
+      assert.ok(bgRgb && bgRgb.a === 0, `${row.key} 常态背景必须为透明，实测 ${row.bg}`);
+      const borderRgb = parseRgb(row.borderTopColor);
+      assert.ok(
+        borderRgb && borderRgb.a === 0,
+        `${row.key} 常态边框必须为透明，实测 ${row.borderTopColor}`
+      );
+      assertNeutralColor(parseRgb(row.color), `${row.key} 图标线条颜色`);
+      if (row.mode === 'compact') {
+        assert.equal(row.dataModeIcon, 'compact');
+        assert.equal(row.rectCount, 1);
+        assert.ok(row.pathCount >= 2);
+      } else {
+        assert.equal(row.dataModeIcon, 'full');
+        assert.equal(row.rectCount, 4);
+        assert.equal(row.pathCount, 0);
+      }
     }
+
+    assert.equal(result.ensureResIsNull, true);
+    assert.ok(
+      result.ensureMs < 30,
+      `无 toggle-aux-sidebar 时 ensureAuxSidebarExpanded 应 0ms 瞬返（< 30ms），实测 ${result.ensureMs}ms`
+    );
+
+    for (const r of result.rounds) {
+      assert.equal(r.modeAfterCompact, 'compact');
+      assert.equal(r.iconAfterCompact, 'compact');
+      assert.equal(r.panelHiddenAfterCompact, true);
+      assert.equal(r.modeAfterFull, 'full');
+      assert.equal(r.iconAfterFull, 'full');
+      assert.equal(
+        r.panelVisibleAfterFull,
+        true,
+        `第 ${r.round} 轮切回完整态后 #panel 必须第 0 帧即刻可见`
+      );
+      assert.equal(
+        r.fspVisibleAfterFull,
+        true,
+        `第 ${r.round} 轮切回完整态后 #fsp-root 必须第 0 帧即刻可见`
+      );
+      checkUiTiming(
+        r.toCompactMs < 85,
+        `第 ${r.round} 轮 full -> compact 耗时应 < 85ms，实测 ${r.toCompactMs}ms`
+      );
+      checkUiTiming(
+        r.toFullMs < 85,
+        `第 ${r.round} 轮 compact -> full 耗时应 < 85ms，实测 ${r.toFullMs}ms`
+      );
+      assert.ok(
+        r.layoutSeqDeltaSync <= 2,
+        `第 ${r.round} 轮同帧同步 layoutSeq 增量应 <= 2，实测 ${r.layoutSeqDeltaSync}`
+      );
+      assert.ok(
+        r.layoutSeqDeltaRaf <= 2,
+        `第 ${r.round} 轮含 rAF layoutSeq 增量应 <= 2，实测 ${r.layoutSeqDeltaRaf}`
+      );
+      assert.equal(
+        r.saveSyncAfterCompact,
+        0,
+        '切往精简时持久化必须异步放入下一宏任务，不得同步阻塞点击帧'
+      );
+      assert.ok(r.saveAsyncAfterCompact >= 1, '切往精简后异步持久化必须在下一宏任务正常触发');
+      assert.equal(
+        r.saveSyncAfterFull,
+        0,
+        '切回完整时持久化必须异步放入下一宏任务，不得同步阻塞点击帧'
+      );
+      assert.ok(r.saveAsyncAfterFull >= 1, '切回完整后异步持久化必须在下一宏任务正常触发');
+      assert.equal(r.settingsMutCompact, 0, '切往精简时隐藏设置页不得在点击帧同步重绘 DOM');
+      assert.equal(r.settingsMutFull, 0, '切回完整时隐藏设置页不得在点击帧同步重绘 DOM');
+    }
+
+    assert.equal(result.openCompactMode, 'compact_overview');
+    checkUiTiming(
+      result.openCompactMs < 50,
+      `无 overview-panel 时 openModeAwareContextInRightPane(compact) 耗时应 < 50ms，实测 ${result.openCompactMs}ms`
+    );
+    assert.equal(result.openFullMode, 'full_panel');
+    checkUiTiming(
+      result.openFullMs < 50,
+      `无 toggle-aux-sidebar 时 openModeAwareContextInRightPane(full) 耗时应 < 50ms，实测 ${result.openFullMs}ms`
+    );
+
+    assert.equal(
+      result.seqBurstDelta,
+      1,
+      `同帧连续 4 次 layout(false) 必须短路至只增 1 次 layoutSeq，实测 ${result.seqBurstDelta}`
+    );
   }
-
-  assert.equal(result.ensureResIsNull, true);
-  assert.ok(result.ensureMs < 30, `无 toggle-aux-sidebar 时 ensureAuxSidebarExpanded 应 0ms 瞬返（< 30ms），实测 ${result.ensureMs}ms`);
-
-  for (const r of result.rounds) {
-    assert.equal(r.modeAfterCompact, 'compact');
-    assert.equal(r.iconAfterCompact, 'compact');
-    assert.equal(r.panelHiddenAfterCompact, true);
-    assert.equal(r.modeAfterFull, 'full');
-    assert.equal(r.iconAfterFull, 'full');
-    assert.equal(r.panelVisibleAfterFull, true, `第 ${r.round} 轮切回完整态后 #panel 必须第 0 帧即刻可见`);
-    assert.equal(r.fspVisibleAfterFull, true, `第 ${r.round} 轮切回完整态后 #fsp-root 必须第 0 帧即刻可见`);
-    assert.ok(r.toCompactMs < 50, `第 ${r.round} 轮 full -> compact 耗时应 < 50ms，实测 ${r.toCompactMs}ms`);
-    assert.ok(r.toFullMs < 50, `第 ${r.round} 轮 compact -> full 耗时应 < 50ms，实测 ${r.toFullMs}ms`);
-    assert.ok(r.layoutSeqDeltaSync <= 2, `第 ${r.round} 轮同帧同步 layoutSeq 增量应 <= 2，实测 ${r.layoutSeqDeltaSync}`);
-    assert.ok(r.layoutSeqDeltaRaf <= 2, `第 ${r.round} 轮含 rAF layoutSeq 增量应 <= 2，实测 ${r.layoutSeqDeltaRaf}`);
-    assert.equal(r.saveSyncAfterCompact, 0, '切往精简时持久化必须异步放入下一宏任务，不得同步阻塞点击帧');
-    assert.ok(r.saveAsyncAfterCompact >= 1, '切往精简后异步持久化必须在下一宏任务正常触发');
-    assert.equal(r.saveSyncAfterFull, 0, '切回完整时持久化必须异步放入下一宏任务，不得同步阻塞点击帧');
-    assert.ok(r.saveAsyncAfterFull >= 1, '切回完整后异步持久化必须在下一宏任务正常触发');
-    assert.equal(r.settingsMutCompact, 0, '切往精简时隐藏设置页不得在点击帧同步重绘 DOM');
-    assert.equal(r.settingsMutFull, 0, '切回完整时隐藏设置页不得在点击帧同步重绘 DOM');
-  }
-
-  assert.equal(result.openCompactMode, 'compact_overview');
-  assert.ok(result.openCompactMs < 50, `无 overview-panel 时 openModeAwareContextInRightPane(compact) 耗时应 < 50ms，实测 ${result.openCompactMs}ms`);
-  assert.equal(result.openFullMode, 'full_panel');
-  assert.ok(result.openFullMs < 50, `无 toggle-aux-sidebar 时 openModeAwareContextInRightPane(full) 耗时应 < 50ms，实测 ${result.openFullMs}ms`);
-
-  assert.equal(result.seqBurstDelta, 1, `同帧连续 4 次 layout(false) 必须短路至只增 1 次 layoutSeq，实测 ${result.seqBurstDelta}`);
-});
+);

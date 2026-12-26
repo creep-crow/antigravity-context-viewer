@@ -13,35 +13,60 @@ function readText(relPath) {
 
 function createClassList(el) {
   const set = new Set();
-  const sync = () => { el._className = Array.from(set).join(' '); };
+  const sync = () => {
+    el._className = Array.from(set).join(' ');
+  };
   return {
     add(...items) {
-      for (const it of items) String(it || '').split(/\s+/).filter(Boolean).forEach((c) => set.add(c));
+      for (const it of items)
+        String(it || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => set.add(c));
       sync();
     },
     remove(...items) {
-      for (const it of items) String(it || '').split(/\s+/).filter(Boolean).forEach((c) => set.delete(c));
+      for (const it of items)
+        String(it || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => set.delete(c));
       sync();
     },
-    contains(c) { return set.has(c); },
+    contains(c) {
+      return set.has(c);
+    },
     toggle(c, force) {
       if (force === undefined) {
-        if (set.has(c)) { set.delete(c); sync(); return false; }
-        set.add(c); sync(); return true;
+        if (set.has(c)) {
+          set.delete(c);
+          sync();
+          return false;
+        }
+        set.add(c);
+        sync();
+        return true;
       }
-      if (force) set.add(c); else set.delete(c);
+      if (force) set.add(c);
+      else set.delete(c);
       sync();
       return Boolean(force);
     },
-    toString() { return Array.from(set).join(' '); }
+    toString() {
+      return Array.from(set).join(' ');
+    }
   };
 }
 
 function createMockStyle() {
   const map = new Map();
   const target = {
-    setProperty(k, v) { map.set(String(k), String(v ?? '')); },
-    getPropertyValue(k) { return map.get(String(k)) || ''; },
+    setProperty(k, v) {
+      map.set(String(k), String(v ?? ''));
+    },
+    getPropertyValue(k) {
+      return map.get(String(k)) || '';
+    },
     removeProperty(k) {
       const prev = map.get(String(k)) || '';
       map.delete(String(k));
@@ -78,7 +103,9 @@ function createMockElement(tagName = 'div', attrs = {}) {
     children: [],
     style: createMockStyle(),
     dataset: new Proxy(datasetStore, {
-      get(t, k) { return t[k]; },
+      get(t, k) {
+        return t[k];
+      },
       set(t, k, v) {
         t[k] = String(v ?? '');
         const attr = 'data-' + String(k).replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
@@ -94,11 +121,21 @@ function createMockElement(tagName = 'div', attrs = {}) {
     }),
     _innerHTML: '',
     _textContent: '',
-    get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v ?? ''); },
-    get textContent() { return this._textContent; },
-    set textContent(v) { this._textContent = String(v ?? ''); },
-    get className() { return this._className; },
+    get innerHTML() {
+      return this._innerHTML;
+    },
+    set innerHTML(v) {
+      this._innerHTML = String(v ?? '');
+    },
+    get textContent() {
+      return this._textContent;
+    },
+    set textContent(v) {
+      this._textContent = String(v ?? '');
+    },
+    get className() {
+      return this._className;
+    },
     set className(v) {
       this.classList = createClassList(this);
       if (v) this.classList.add(String(v));
@@ -118,7 +155,9 @@ function createMockElement(tagName = 'div', attrs = {}) {
       if (key === 'id') return this.id || null;
       return attrMap.has(key) ? attrMap.get(key) : null;
     },
-    hasAttribute(k) { return attrMap.has(String(k)); },
+    hasAttribute(k) {
+      return attrMap.has(String(k));
+    },
     removeAttribute(k) {
       const key = String(k);
       attrMap.delete(key);
@@ -166,7 +205,9 @@ function createMockElement(tagName = 'div', attrs = {}) {
       for (const fn of Array.from(set)) fn(ev);
       return true;
     },
-    setPointerCapture(id) { this._capturedPointerId = id; },
+    setPointerCapture(id) {
+      this._capturedPointerId = id;
+    },
     releasePointerCapture(id) {
       this._releasedPointerIds = this._releasedPointerIds || [];
       this._releasedPointerIds.push(id);
@@ -175,10 +216,15 @@ function createMockElement(tagName = 'div', attrs = {}) {
     getBoundingClientRect() {
       return this._rect || { left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 };
     },
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    },
     querySelectorAll(sel) {
       const out = [];
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const matchOne = (node, p) => {
         if (p.startsWith('#')) return node.id === p.slice(1);
         if (p.startsWith('.')) return node.classList?.contains?.(p.slice(1));
@@ -198,7 +244,9 @@ function createMockElement(tagName = 'div', attrs = {}) {
       walk(this);
       return out;
     },
-    closest() { return null; },
+    closest() {
+      return null;
+    },
     contains(target) {
       let cur = target;
       while (cur) {
@@ -326,8 +374,14 @@ test('1. 右侧侧边栏异常宽度自动复位兜底、安全窄宽启动策�
 
   const css = readText('src/renderer/styles.css');
   const html = readText('src/renderer/template.html');
-  assert.match(css, /\.dock-aux-resizer,\s*\.dock-aux-inner-resizer\s*\{[\s\S]*?left:\s*-5px;[\s\S]*?width:\s*10px;[\s\S]*?z-index:\s*2147483645\s*!important;/);
-  assert.match(css, /\.dock-aux-context-bar\s*\{[\s\S]*?padding-inline:\s*10px\s+calc\(10px\s*\+\s*var\(--ag-panel-sbw,\s*0px\)\);/);
+  assert.match(
+    css,
+    /\.dock-aux-resizer,\s*\.dock-aux-inner-resizer\s*\{[\s\S]*?left:\s*-5px;[\s\S]*?width:\s*10px;[\s\S]*?z-index:\s*2147483645\s*!important;/
+  );
+  assert.match(
+    css,
+    /\.dock-aux-context-bar\s*\{[\s\S]*?padding-inline:\s*10px\s+calc\(10px\s*\+\s*var\(--ag-panel-sbw,\s*0px\)\);/
+  );
   assert.match(css, /\.fsp-pbar\s*\{[\s\S]*?padding-inline:\s*10px;/);
   assert.match(html, /id="dock-aux-resizer"[^>]*data-resizer-hit-width="10"/);
 });
@@ -370,48 +424,96 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
     assert.ok(packA && typeof packA.mountCard01 === 'function');
     assert.ok(packC && typeof packC.mountCard10 === 'function');
 
+    const setCardRect = (el, width, height) => {
+      el._rect = { left: 0, top: 0, width, height, right: width, bottom: height };
+      el.clientWidth = width;
+      el.clientHeight = height;
+    };
+
     const card01El = createMockElement('div', { id: 'fsp-card-overview-kpi' });
-    const h01 = packA.mountCard01(card01El, { contextUsed: 120000, contextLimit: 512000, requests: [] }, {
-      hostManaged: true,
-      width: 380,
-      height: 256,
-      theme: 'dark'
-    });
+    setCardRect(card01El, 380, 256);
+    const h01 = packA.mountCard01(
+      card01El,
+      { contextUsed: 120000, contextLimit: 512000, requests: [] },
+      {
+        hostManaged: true,
+        width: 380,
+        height: 256,
+        theme: 'dark'
+      }
+    );
     const inner01 = card01El.children.find((c) => c.classList.contains('fsp-proto-card-01'));
     assert.ok(inner01, '应挂载 fsp-proto-card-01');
-    assert.match(inner01.innerHTML, /data-kpi-cols="2"/, '380px 窄宽必须自动变为 2 列');
-    assert.match(inner01.innerHTML, /--cols:2;--rows:3/, '6 个指标 2 列应对应 3 行');
+    assert.equal(inner01.classList.contains('t-S'), true, '380x256 窄宽应进入 t-S 断点');
+    assert.match(inner01.innerHTML, /--cols:2;--rows:3/, 't-S 断点 6 指标应输出 2 列 3 行');
+    assert.match(
+      inner01.innerHTML,
+      /class="gr fsp-k lay-stack"/,
+      'KPI 网格容器应挂载 fsp-k lay-stack'
+    );
 
+    setCardRect(card01El, 280, 256);
     h01.resize(280, 256);
-    assert.match(inner01.innerHTML, /data-kpi-cols="1"/, '280px 极窄必须变为 1 列');
-    assert.match(inner01.innerHTML, /--cols:1;--rows:6/);
+    assert.equal(inner01.classList.contains('t-C'), true, '280x256 极窄必须切换至 t-C 断点');
+    assert.equal(inner01.classList.contains('t-S'), false, '切换至 t-C 后不得残留 t-S');
+    assert.match(inner01.innerHTML, /--cols:1;--rows:6/, 't-C 断点应输出 6 指标 1 列 6 行');
 
-    h01.resize(500, 256);
-    assert.match(inner01.innerHTML, /data-kpi-cols="3"/, '500px 应恢复 3 列');
-    assert.match(inner01.innerHTML, /--cols:3;--rows:2/);
+    setCardRect(card01El, 600, 256);
+    h01.resize(600, 256);
+    assert.equal(inner01.classList.contains('t-M'), true, '600x256 宽面板必须切换至 t-M 断点');
+    assert.match(inner01.innerHTML, /--cols:6;--rows:2/, 't-M 断点 12 指标应展开为 6 列 2 行');
+
+    setCardRect(card01El, 400, 300);
+    h01.resize(400, 300);
+    assert.equal(inner01.classList.contains('t-L'), true, '400x300 纵向大卡必须切换至 t-L 断点');
+    assert.match(inner01.innerHTML, /--cols:2;--rows:6/, 't-L 断点 12 指标应收敛为 2 列 6 行');
     h01.destroy?.();
 
     const card10El = createMockElement('div', { id: 'fsp-card-command-audit' });
     const emptyMsg = '当前会话尚未执行任何终端命令';
-    const h10 = packC.mountCard10(card10El, { commands: [] }, {
-      width: 390,
-      height: 280,
-      theme: 'dark',
-      tx: (k) => (k === 'c10.empty' ? emptyMsg : (k === 'c10.title' ? '命令审计' : k))
-    });
+    const h10 = packC.mountCard10(
+      card10El,
+      { commands: [] },
+      {
+        width: 390,
+        height: 280,
+        theme: 'dark',
+        tx: (k) => (k === 'c10.empty' ? emptyMsg : k === 'c10.title' ? '命令审计' : k)
+      }
+    );
     const emptyMatches = card10El.innerHTML.match(new RegExp(emptyMsg, 'g')) || [];
-    assert.equal(emptyMatches.length, 1, `空命令提示必须只渲染 1 次，实际出现 ${emptyMatches.length} 次`);
+    assert.equal(
+      emptyMatches.length,
+      1,
+      `空命令提示必须只渲染 1 次，实际出现 ${emptyMatches.length} 次`
+    );
     assert.equal(/<thead\b/i.test(card10El.innerHTML), false, '无命令空态不得渲染多余空表头');
-    assert.equal(/data-testid="fsp-cmd-single-empty"/.test(card10El.innerHTML), true, '应渲染单一干净空状态面板');
+    assert.equal(
+      /data-testid="fsp-cmd-single-empty"/.test(card10El.innerHTML),
+      true,
+      '应渲染单一干净空状态面板'
+    );
 
     h10.update({
       commands: [
-        { id: 'c1', command: 'npm test', status: 'completed', exitCode: 0, durationSec: 1.2, stepIndex: 3, reqNum: 1 }
+        {
+          id: 'c1',
+          command: 'npm test',
+          status: 'completed',
+          exitCode: 0,
+          durationSec: 1.2,
+          stepIndex: 3,
+          reqNum: 1
+        }
       ]
     });
     assert.equal(/<table\b/i.test(card10El.innerHTML), true, '有命令时应正常渲染表格');
     assert.equal(/data-testid="fsp-cmd-single-empty"/.test(card10El.innerHTML), false);
-    assert.equal(/<th[^>]*>步骤<\/th>/.test(card10El.innerHTML), false, '窄宽 (<460px) 表格应自动隐藏次要“步骤”列');
+    assert.equal(
+      /<th[^>]*>步骤<\/th>/.test(card10El.innerHTML),
+      false,
+      '窄宽 (<460px) 表格应自动隐藏次要“步骤”列'
+    );
     h10.destroy?.();
   } finally {
     globalThis.document = origDoc;
@@ -419,7 +521,10 @@ test('2. 窄宽 2 列/1 列断点、卡片标题防截断与命令审计双重�
   }
 
   const css = readText('src/renderer/styles.css');
-  assert.match(css, /\.fsp-card \.hd > :is\(\.st, \.st-t, \.st-ttl, h2\)[\s\S]*?flex-shrink:\s*0\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/);
+  assert.match(
+    css,
+    /\.fsp-card \.hd > :is\(\.st, \.st-t, \.st-ttl, h2\)[\s\S]*?flex-shrink:\s*0\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/
+  );
   assert.match(css, /#fsp-card-command-audit \.vz-bar\s*\{[\s\S]*?overflow-x:\s*auto;/);
   assert.match(css, /#fsp-card-command-audit \.fsp-cmd-empty-state\s*\{/);
 });
@@ -459,8 +564,16 @@ test('3. 20 次完整 <-> 精简往复切换后右侧停靠占位 100% 彻底清
     const res = fsp.clearHostDockedRightOccupancy(doc, hostEl);
 
     assert.ok(res.classesRemoved >= 2, `第 ${round} 轮应移除停靠类名`);
-    assert.equal(bodyEl.classList.contains('ag-panel-docked-right'), false, `第 ${round} 轮不得残留 ag-panel-docked-right`);
-    assert.equal(htmlEl.style.getPropertyValue('--ag-docked-width'), '', `第 ${round} 轮不得残留 --ag-docked-width`);
+    assert.equal(
+      bodyEl.classList.contains('ag-panel-docked-right'),
+      false,
+      `第 ${round} 轮不得残留 ag-panel-docked-right`
+    );
+    assert.equal(
+      htmlEl.style.getPropertyValue('--ag-docked-width'),
+      '',
+      `第 ${round} 轮不得残留 --ag-docked-width`
+    );
     assert.equal(bodyEl.style.marginRight, '', `第 ${round} 轮 body.marginRight 必须清零`);
     assert.equal(mainChatEl.style.marginRight, '', `第 ${round} 轮主对话区 marginRight 必须清零`);
     assert.equal(mainChatEl.style.paddingRight, '', `第 ${round} 轮主对话区 paddingRight 必须清零`);
@@ -470,16 +583,28 @@ test('3. 20 次完整 <-> 精简往复切换后右侧停靠占位 100% 彻底清
   }
 
   const css = readText('src/renderer/styles.css');
-  assert.match(css, /:host\(\[data-display-mode="compact"\]:not\(\[data-compact-full-overlay="true"\]\):not\(\[data-studio-stage-overlay="true"\]\)\)\s*\{[\s\S]*?--ag-docked-width:\s*0px\s*!important;/);
+  assert.match(
+    css,
+    /:host\(\[data-display-mode="compact"\]:not\(\[data-compact-full-overlay="true"\]\):not\(\[data-studio-stage-overlay="true"\]\)\)\s*\{[\s\S]*?--ag-docked-width:\s*0px\s*!important;/
+  );
 });
 
 test('4. 图片灯箱锁死全屏三段式骨架，切换 2000x1396 到 814x308 图片底部缩略图栏 0px 零位移', () => {
   const lbSrc = readText('src/renderer/media-lightbox.js');
 
-  assert.match(lbSrc, /\[data-stage\]\s*\{[\s\S]*?flex:1 1 0%;\s*min-height:0;\s*width:100%;\s*height:100%;\s*overflow:hidden;[\s\S]*?display:flex;\s*align-items:center;\s*justify-content:center;/);
-  assert.match(lbSrc, /\[data-stage\] > img, \[data-stage\] > video\s*\{[\s\S]*?max-width:100%;\s*max-height:100%;\s*object-fit:contain;/);
+  assert.match(
+    lbSrc,
+    /\[data-stage\]\s*\{[\s\S]*?flex:1 1 0%;\s*min-height:0;\s*width:100%;\s*height:100%;\s*overflow:hidden;[\s\S]*?display:flex;\s*align-items:center;\s*justify-content:center;/
+  );
+  assert.match(
+    lbSrc,
+    /\[data-stage\] > img, \[data-stage\] > video\s*\{[\s\S]*?max-width:100%;\s*max-height:100%;\s*object-fit:contain;/
+  );
   assert.match(lbSrc, /header\s*\{[\s\S]*?flex:0 0 auto;\s*min-height:50px;/);
-  assert.match(lbSrc, /\[data-filmstrip\]\s*\{[\s\S]*?flex:0 0 auto;\s*height:50px;\s*min-height:50px;/);
+  assert.match(
+    lbSrc,
+    /\[data-filmstrip\]\s*\{[\s\S]*?flex:0 0 auto;\s*height:50px;\s*min-height:50px;/
+  );
   assert.match(lbSrc, /\.ag-lb-dock\s*\{[\s\S]*?flex:0 0 auto;\s*width:100%;/);
   assert.match(lbSrc, /footer\s*\{[\s\S]*?min-height:46px;/);
 
@@ -495,8 +620,12 @@ test('4. 图片灯箱锁死全屏三段式骨架，切换 2000x1396 到 814x308 
       shadowRootRef.activeElement = null;
       return shadowRootRef;
     };
-    el.showModal = () => { el.open = true; };
-    el.close = () => { el.open = false; };
+    el.showModal = () => {
+      el.open = true;
+    };
+    el.close = () => {
+      el.open = false;
+    };
     return el;
   };
   globalThis.Option = function Option(text, value) {
@@ -532,9 +661,20 @@ test('4. 图片灯箱锁死全屏三段式骨架，切换 2000x1396 到 814x308 
     const lbMod = globalThis.__AG_MEDIA_LIGHTBOX__ || globalThis.AGMediaLightbox;
     assert.match(lbSrc, /function unload\(keepChromeStable = false\)/);
     assert.match(lbSrc, /unload\(true\);/);
-    assert.match(lbSrc, /if \(keepChromeStable\)\s*\{\s*nav\.hidden = false;\s*setNavLoadingState\(true\);/);
+    assert.match(
+      lbSrc,
+      /if \(keepChromeStable\)\s*\{\s*nav\.hidden = false;\s*setNavLoadingState\(true\);/
+    );
 
-    const computeThreeTierGeometry = (dialogH, headerH, filmstripH, dockH, navHidden, imgNaturalW, imgNaturalH) => {
+    const computeThreeTierGeometry = (
+      dialogH,
+      headerH,
+      filmstripH,
+      dockH,
+      navHidden,
+      imgNaturalW,
+      imgNaturalH
+    ) => {
       const effectiveDockH = navHidden ? 24 : dockH;
       const stageH = Math.max(0, dialogH - headerH - filmstripH - effectiveDockH);
       const scale = Math.min(1, 1360 / imgNaturalW, stageH / imgNaturalH);
@@ -548,8 +688,16 @@ test('4. 图片灯箱锁死全屏三段式骨架，切换 2000x1396 到 814x308 
     const gLoading = computeThreeTierGeometry(846, 50, 50, 68, false, 1, 1);
     const g2 = computeThreeTierGeometry(846, 50, 50, 68, false, 814, 308);
 
-    assert.equal(g1.filmstripTop, gLoading.filmstripTop, '切图 loading 态底部缩略图条 top 位移必须为 0px');
-    assert.equal(g1.filmstripTop, g2.filmstripTop, '2000x1396 切到 814x308 底部缩略图条 top 位移必须为 0px');
+    assert.equal(
+      g1.filmstripTop,
+      gLoading.filmstripTop,
+      '切图 loading 态底部缩略图条 top 位移必须为 0px'
+    );
+    assert.equal(
+      g1.filmstripTop,
+      g2.filmstripTop,
+      '2000x1396 切到 814x308 底部缩略图条 top 位移必须为 0px'
+    );
     assert.equal(g1.dockTop, g2.dockTop, '底部缩放控制栏 top 位移必须为 0px');
     assert.ok(g1.renderedImgH > g2.renderedImgH, '扁图渲染高度明显小于大图，但绝不牵动底部栏位移');
     void lbMod;
@@ -564,13 +712,23 @@ test('4. 图片灯箱锁死全屏三段式骨架，切换 2000x1396 到 814x308 
 test('5. 左栏会话列表未悬停保留相对时间/快捷键自然宽度，失焦或无 Ctrl 指针活动时自动派发 ControlLeft keyup 自愈', () => {
   const quickPin = require('../src/renderer/sidebar-quick-pin.js');
   const styleText = quickPin.buildQuickPinStyleSheet();
-  assert.doesNotMatch(styleText, /data-ag-quick-pin-actions-wrap="true"\]\s*\{[^}]*min-inline-size:\s*0;/, '未悬停态不得强压 actions-wrap min-inline-size: 0');
-  assert.match(styleText, /\.agy-row-status[\s\S]*?\.agy-row-shortcut-badge[\s\S]*?flex-shrink:\s*0;/);
+  assert.doesNotMatch(
+    styleText,
+    /data-ag-quick-pin-actions-wrap="true"\]\s*\{[^}]*min-inline-size:\s*0;/,
+    '未悬停态不得强压 actions-wrap min-inline-size: 0'
+  );
+  assert.match(
+    styleText,
+    /\.agy-row-status[\s\S]*?\.agy-row-shortcut-badge[\s\S]*?flex-shrink:\s*0;/
+  );
 
   const win = createEventTargetWin();
   const body = createMockElement('body');
   const head = createMockElement('head');
-  const badge = createMockElement('span', { 'data-testid': 'sidebar-row-shortcut-badge', className: 'agy-row-shortcut-badge' });
+  const badge = createMockElement('span', {
+    'data-testid': 'sidebar-row-shortcut-badge',
+    className: 'agy-row-shortcut-badge'
+  });
   badge.textContent = 'Ctrl+1';
   body.append(badge);
   const doc = {
@@ -590,24 +748,30 @@ test('5. 左栏会话列表未悬停保留相对时间/快捷键自然宽度，�
   const ctrl = quickPin.createSidebarQuickPinController({ document: doc, window: win });
   ctrl.start();
 
-  win.dispatchEvent({ type: 'pointermove', ctrlKey: true, metaKey: false });
-  assert.equal(win.dispatched.filter((e) => e.type === 'keyup').length, 0);
+  win.dispatchEvent({
+    type: 'keyup',
+    key: 'Control',
+    code: 'ControlLeft',
+    ctrlKey: true,
+    metaKey: false
+  });
+  assert.equal(win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true).length, 0);
 
-  win.dispatchEvent({ type: 'pointermove', ctrlKey: false, metaKey: false });
-  const keyups1 = win.dispatched.filter((e) => e.type === 'keyup');
+  win.dispatchEvent({ type: 'focus' });
+  const keyups1 = win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true);
   assert.equal(keyups1.length, 1);
   assert.equal(keyups1[0].key, 'Control');
   assert.equal(keyups1[0].code, 'ControlLeft');
   assert.equal(keyups1[0].bubbles, true);
 
   win.dispatchEvent({ type: 'blur' });
-  const keyups2 = win.dispatched.filter((e) => e.type === 'keyup');
+  const keyups2 = win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true);
   assert.equal(keyups2.length, 2);
   assert.equal(keyups2[1].code, 'ControlLeft');
 
   badge.hidden = true;
   win.dispatchEvent({ type: 'blur' });
-  assert.equal(win.dispatched.filter((e) => e.type === 'keyup').length, 2);
+  assert.equal(win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true).length, 2);
 
   ctrl.dispose();
 });
@@ -622,11 +786,20 @@ test('6. 悬浮球自动避让右上角窗口控制区（right<140 && top<56）�
   const size = 46;
 
   const c1 = orb.clampOrbCoord({ x: 1220, y: 12 }, vw, vh, size);
-  assert.ok(c1.y >= 56 || (vw - (c1.x + size)) >= 140, `坐标 (${c1.x},${c1.y}) 必须避开右上角控制禁区`);
+  assert.ok(
+    c1.y >= 56 || vw - (c1.x + size) >= 140,
+    `坐标 (${c1.x},${c1.y}) 必须避开右上角控制禁区`
+  );
   assert.equal(c1.y, 56);
 
-  const snapTopRight = orb.computeEdgeSnapCoord({ x: 1200, y: 48 }, vw, vh, { orbSize: size, mode: 'magnet' });
-  assert.ok(snapTopRight.y >= 56 || (vw - (snapTopRight.x + size)) >= 140, '靠右磁吸不得落入右上角关闭按钮禁区');
+  const snapTopRight = orb.computeEdgeSnapCoord({ x: 1200, y: 48 }, vw, vh, {
+    orbSize: size,
+    mode: 'magnet'
+  });
+  assert.ok(
+    snapTopRight.y >= 56 || vw - (snapTopRight.x + size) >= 140,
+    '靠右磁吸不得落入右上角关闭按钮禁区'
+  );
 
   const leftTop = orb.clampOrbCoord({ x: 20, y: 10 }, vw, vh, size);
   assert.equal(leftTop.y, 48);

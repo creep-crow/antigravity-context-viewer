@@ -8,14 +8,21 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const { CdpClient, findBrowserExecutable, waitForPageReady, CURRENT_PKG_VERSION } = require('./host-settings-browser-fixture');
+const {
+  CdpClient,
+  findBrowserExecutable,
+  waitForPageReady,
+  CURRENT_PKG_VERSION
+} = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
 const RENDERER_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
 
 function parseRgb(str) {
-  const m = String(str || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+  const m = String(str || '').match(
+    /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i
+  );
   if (!m) return null;
   return {
     r: Number(m[1]),
@@ -42,7 +49,11 @@ async function launchBrowserPage(t, html, opts = {}) {
     return null;
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-pro1129-compact-void-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const server = http.createServer((req, res) => {
     if (req.url === '/meter-core.js') {
@@ -80,25 +91,31 @@ async function launchBrowserPage(t, html, opts = {}) {
     chromeEnv.HOME = sysHome;
   }
 
-  const proc = spawn(browser, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    '--disable-sync',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${tmpDir}`,
-    `--window-size=${winW},${winH}`,
-    targetUrl
-  ], { stdio: 'ignore', windowsHide: true, env: chromeEnv });
+  const proc = spawn(
+    browser,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      '--disable-sync',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${tmpDir}`,
+      `--window-size=${winW},${winH}`,
+      targetUrl
+    ],
+    { stdio: 'ignore', windowsHide: true, env: chromeEnv }
+  );
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { }
+      try {
+        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
+      } catch {}
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -109,12 +126,18 @@ async function launchBrowserPage(t, html, opts = {}) {
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const dbgPort = Number(fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+      const dbgPort = Number(
+        fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+      );
       if (!dbgPort) continue;
-      const tabs = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
-      const tab = tabs.find((entry) => entry.type === 'page' && String(entry.url || '').startsWith(baseUrl));
+      const tabs = await (
+        await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })
+      ).json();
+      const tab = tabs.find(
+        (entry) => entry.type === 'page' && String(entry.url || '').startsWith(baseUrl)
+      );
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch { }
+    } catch {}
   }
   if (!cdp) throw new Error('Chromium did not expose DevToolsActivePort in time');
   await cdp.connect();
@@ -122,8 +145,17 @@ async function launchBrowserPage(t, html, opts = {}) {
   await cdp.send('Runtime.enable');
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: winW, height: winH, deviceScaleFactor: 1, mobile: false });
-  await waitForPageReady(cdp, 'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)', 12000);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: winW,
+    height: winH,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  await waitForPageReady(
+    cdp,
+    'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)',
+    12000
+  );
   return { cdp, evaluate: (expr) => cdp.evaluate(expr) };
 }
 
@@ -230,9 +262,12 @@ function buildMockApi(cid, initSettings = {}) {
   `;
 }
 
-test('1. 模拟宿主强蓝色污染环境：#ag-overview-mode-toggle-btn 在 compact/full 与 :hover/:active/:focus 下 100% 零蓝色偏移且无 aria-pressed/data-active', { timeout: 60000 }, async (t) => {
-  const cid = '11290001-1129-4129-8129-112900000101';
-  const html = `<!doctype html>
+test(
+  '1. 模拟宿主强蓝色污染环境：#ag-overview-mode-toggle-btn 在 compact/full 与 :hover/:active/:focus 下 100% 零蓝色偏移且无 aria-pressed/data-active',
+  { timeout: 60000 },
+  async (t) => {
+    const cid = '11290001-1129-4129-8129-112900000101';
+    const html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -278,38 +313,38 @@ test('1. 模拟宿主强蓝色污染环境：#ag-overview-mode-toggle-btn 在 co
 </body>
 </html>`;
 
-  const page = await launchBrowserPage(t, html, { cid });
-  if (!page) return;
+    const page = await launchBrowserPage(t, html, { cid });
+    if (!page) return;
 
-  await page.evaluate(`(async () => {
+    await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     api.syncOverviewModeToggleForTest();
     await new Promise((r) => setTimeout(r, 80));
   })()`);
 
-  const resolveBtnNodeId = async () => {
-    const docRoot = await page.cdp.send('DOM.getDocument', { depth: -1 });
-    const btnNode = await page.cdp.send('DOM.querySelector', {
-      nodeId: docRoot.root.nodeId,
-      selector: '#ag-overview-mode-toggle-btn'
-    });
-    assert.ok(btnNode.nodeId > 0, '#ag-overview-mode-toggle-btn 必须已挂载');
-    return btnNode.nodeId;
-  };
-  await resolveBtnNodeId();
+    const resolveBtnNodeId = async () => {
+      const docRoot = await page.cdp.send('DOM.getDocument', { depth: -1 });
+      const btnNode = await page.cdp.send('DOM.querySelector', {
+        nodeId: docRoot.root.nodeId,
+        selector: '#ag-overview-mode-toggle-btn'
+      });
+      assert.ok(btnNode.nodeId > 0, '#ag-overview-mode-toggle-btn 必须已挂载');
+      return btnNode.nodeId;
+    };
+    await resolveBtnNodeId();
 
-  const pseudoStates = [
-    { name: 'normal', forced: [] },
-    { name: 'hover', forced: ['hover'] },
-    { name: 'active', forced: ['active'] },
-    { name: 'focus', forced: ['focus'] },
-    { name: 'focus-visible', forced: ['focus', 'focus-visible'] }
-  ];
+    const pseudoStates = [
+      { name: 'normal', forced: [] },
+      { name: 'hover', forced: ['hover'] },
+      { name: 'active', forced: ['active'] },
+      { name: 'focus', forced: ['focus'] },
+      { name: 'focus-visible', forced: ['focus', 'focus-visible'] }
+    ];
 
-  const snapshots = [];
-  for (const theme of ['dark', 'light']) {
-    for (const mode of ['compact', 'full']) {
-      await page.evaluate(`(() => {
+    const snapshots = [];
+    for (const theme of ['dark', 'light']) {
+      for (const mode of ['compact', 'full']) {
+        await page.evaluate(`(() => {
         const api = window.__AGContextMeter;
         const btn = document.getElementById('ag-overview-mode-toggle-btn');
         btn.setAttribute('aria-pressed', 'true');
@@ -322,14 +357,19 @@ test('1. 模拟宿主强蓝色污染环境：#ag-overview-mode-toggle-btn 在 co
         btn.setAttribute('data-theme', '${theme}');
       })()`);
 
-      const currentBtnNodeId = await resolveBtnNodeId();
-      for (const ps of pseudoStates) {
-        await page.cdp.send('CSS.forcePseudoState', {
-          nodeId: currentBtnNodeId,
-          forcedPseudoClasses: ps.forced
-        });
-        await delay(170);
-        const snap = await page.evaluate(`(() => {
+        const currentBtnNodeId = await resolveBtnNodeId();
+        for (const ps of pseudoStates) {
+          await page.cdp.send('CSS.forcePseudoState', {
+            nodeId: currentBtnNodeId,
+            forcedPseudoClasses: ps.forced
+          });
+          // Measure the final pseudo-state, not an intermediate translucent transition frame.
+          await page.evaluate(`(async () => {
+          const btn = document.getElementById('ag-overview-mode-toggle-btn');
+          await new Promise(requestAnimationFrame);
+          await Promise.allSettled(btn.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+        })()`);
+          const snap = await page.evaluate(`(() => {
           const btn = document.getElementById('ag-overview-mode-toggle-btn');
           const cs = getComputedStyle(btn);
           const svg = btn.querySelector('svg');
@@ -351,43 +391,56 @@ test('1. 模拟宿主强蓝色污染环境：#ag-overview-mode-toggle-btn 在 co
             pathCount: svg ? svg.querySelectorAll('path').length : 0
           };
         })()`);
-        snapshots.push({ key: `${theme}+${mode}+${ps.name}`, mode, pseudo: ps.name, ...snap });
+          snapshots.push({ key: `${theme}+${mode}+${ps.name}`, mode, pseudo: ps.name, ...snap });
+        }
+        await page.cdp.send('CSS.forcePseudoState', {
+          nodeId: currentBtnNodeId,
+          forcedPseudoClasses: []
+        });
       }
-      await page.cdp.send('CSS.forcePseudoState', { nodeId: currentBtnNodeId, forcedPseudoClasses: [] });
     }
-  }
 
-  for (const row of snapshots) {
-    assert.equal(row.ariaPressed, null, `${row.key} 严禁存在 aria-pressed 属性`);
-    assert.equal(row.dataActive, null, `${row.key} 严禁存在 data-active 属性`);
-    assert.equal(row.dataState, null, `${row.key} 严禁存在 data-state 属性`);
-    assert.equal(row.dataModeIcon, row.mode, `${row.key} data-mode-icon 必须匹配 ${row.mode}`);
-    assertZeroBlueBias(row.bg, `${row.key} backgroundColor`);
-    assertZeroBlueBias(row.color, `${row.key} color`);
-    assertZeroBlueBias(row.svgColor, `${row.key} svg color`);
-    assert.equal(row.borderTopWidth, '0px', `${row.key} 不得有边框`);
-    assert.equal(row.boxShadow, 'none', `${row.key} 不得有阴影/光圈`);
-    assert.equal(row.outlineStyle, 'none', `${row.key} 不得有蓝框 outline`);
-    assert.equal(row.borderRadius, '9999px', `${row.key} 必须为正圆 9999px`);
-    const bgRgb = parseRgb(row.bg);
-    if (row.pseudo === 'hover' || row.pseudo === 'active') {
-      assert.ok(bgRgb && bgRgb.a > 0, `${row.key} 悬浮/按压态必须具备中性正圆底圈，实测 ${row.bg}`);
-    } else {
-      assert.ok(bgRgb && bgRgb.a === 0, `${row.key} 常态/焦点态背景必须 100% 透明，实测 ${row.bg}`);
+    for (const row of snapshots) {
+      assert.equal(row.ariaPressed, null, `${row.key} 严禁存在 aria-pressed 属性`);
+      assert.equal(row.dataActive, null, `${row.key} 严禁存在 data-active 属性`);
+      assert.equal(row.dataState, null, `${row.key} 严禁存在 data-state 属性`);
+      assert.equal(row.dataModeIcon, row.mode, `${row.key} data-mode-icon 必须匹配 ${row.mode}`);
+      assertZeroBlueBias(row.bg, `${row.key} backgroundColor`);
+      assertZeroBlueBias(row.color, `${row.key} color`);
+      assertZeroBlueBias(row.svgColor, `${row.key} svg color`);
+      assert.equal(row.borderTopWidth, '0px', `${row.key} 不得有边框`);
+      assert.equal(row.boxShadow, 'none', `${row.key} 不得有阴影/光圈`);
+      assert.equal(row.outlineStyle, 'none', `${row.key} 不得有蓝框 outline`);
+      assert.equal(row.borderRadius, '9999px', `${row.key} 必须为正圆 9999px`);
+      const bgRgb = parseRgb(row.bg);
+      if (row.pseudo === 'hover' || row.pseudo === 'active') {
+        assert.ok(
+          bgRgb && bgRgb.a > 0,
+          `${row.key} 悬浮/按压态必须具备中性正圆底圈，实测 ${row.bg}`
+        );
+      } else {
+        assert.ok(
+          bgRgb && bgRgb.a === 0,
+          `${row.key} 常态/焦点态背景必须 100% 透明，实测 ${row.bg}`
+        );
+      }
+      if (row.pseudo === 'active') {
+        assert.match(
+          String(row.transform || ''),
+          /matrix\(0\.88,\s*0,\s*0,\s*0\.88,\s*0,\s*0\)/,
+          `${row.key} 按压态必须具备 scale(0.88) 物理下沉，实测 ${row.transform}`
+        );
+      }
+      if (row.mode === 'compact') {
+        assert.equal(row.rectCount, 1, `${row.key} 精简态图标应为 1 个外框 rect`);
+        assert.ok(row.pathCount >= 2, `${row.key} 精简态图标应含右侧栏分割线与纹理 path`);
+      } else {
+        assert.equal(row.rectCount, 4, `${row.key} 完整态图标应为 2x2 共 4 个卡片 rect`);
+        assert.equal(row.pathCount, 0, `${row.key} 完整态图标不含额外 path`);
+      }
     }
-    if (row.pseudo === 'active') {
-      assert.match(String(row.transform || ''), /matrix\(0\.88,\s*0,\s*0,\s*0\.88,\s*0,\s*0\)/, `${row.key} 按压态必须具备 scale(0.88) 物理下沉，实测 ${row.transform}`);
-    }
-    if (row.mode === 'compact') {
-      assert.equal(row.rectCount, 1, `${row.key} 精简态图标应为 1 个外框 rect`);
-      assert.ok(row.pathCount >= 2, `${row.key} 精简态图标应含右侧栏分割线与纹理 path`);
-    } else {
-      assert.equal(row.rectCount, 4, `${row.key} 完整态图标应为 2x2 共 4 个卡片 rect`);
-      assert.equal(row.pathCount, 0, `${row.key} 完整态图标不含额外 path`);
-    }
-  }
 
-  const clickCheck = await page.evaluate(`(() => {
+    const clickCheck = await page.evaluate(`(() => {
     const btn = document.getElementById('ag-overview-mode-toggle-btn');
     const before = btn.getAttribute('data-mode-icon');
     btn.focus();
@@ -398,14 +451,18 @@ test('1. 模拟宿主强蓝色污染环境：#ag-overview-mode-toggle-btn 在 co
     const after2 = btn.getAttribute('data-mode-icon');
     return { before, after1, after2, stillFocused1 };
   })()`);
-  assert.notEqual(clickCheck.before, clickCheck.after1, '点击必须切换图标');
-  assert.equal(clickCheck.before, clickCheck.after2, '再点一次必须切回原图标');
-  assert.equal(clickCheck.stillFocused1, false, '点击后必须立刻 blur 释放焦点');
-});
+    assert.notEqual(clickCheck.before, clickCheck.after1, '点击必须切换图标');
+    assert.equal(clickCheck.before, clickCheck.after2, '再点一次必须切回原图标');
+    assert.equal(clickCheck.stillFocused1, false, '点击后必须立刻 blur 释放焦点');
+  }
+);
 
-test('2. 真 Chromium 完整侧边栏(560px) -> 精简概览栏 -> 完整侧边栏往返 6 次零留白测试（含同帧吞点击复原与双按钮触发）', { timeout: 60000 }, async (t) => {
-  const cid = '11290002-1129-4129-8129-112900000202';
-  const html = `<!doctype html>
+test(
+  '2. 真 Chromium 完整侧边栏(560px) -> 精简概览栏 -> 完整侧边栏往返 6 次零留白测试（含同帧吞点击复原与双按钮触发）',
+  { timeout: 60000 },
+  async (t) => {
+    const cid = '11290002-1129-4129-8129-112900000202';
+    const html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -526,10 +583,10 @@ test('2. 真 Chromium 完整侧边栏(560px) -> 精简概览栏 -> 完整侧边�
 </body>
 </html>`;
 
-  const page = await launchBrowserPage(t, html, { cid, width: 1360, height: 860 });
-  if (!page) return;
+    const page = await launchBrowserPage(t, html, { cid, width: 1360, height: 860 });
+    if (!page) return;
 
-  const report = await page.evaluate(`(async () => {
+    const report = await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     const host = document.getElementById('ag-context-meter');
     const sr = host.shadowRoot;
@@ -656,31 +713,74 @@ test('2. 真 Chromium 完整侧边栏(560px) -> 精简概览栏 -> 完整侧边�
     };
   })()`);
 
-  assert.equal(report.initAuxWidth, 560, '完整态初始右侧 aux 侧边栏宽度应为 560px');
-  assert.ok(report.hostStats.ovSwallowedClicks >= 1, '测试必须真实触发同帧吞点击场景以验证 rAF 自动补点恢复');
+    assert.equal(report.initAuxWidth, 560, '完整态初始右侧 aux 侧边栏宽度应为 560px');
+    assert.ok(
+      report.hostStats.ovSwallowedClicks >= 1,
+      '测试必须真实触发同帧吞点击场景以验证 rAF 自动补点恢复'
+    );
 
-  for (const r of report.rounds) {
-    assert.equal(r.compact.auxWidth, 0, `第 ${r.round} 轮 (${r.compactTrigger}) 切精简后 aux 宽度必须严格为 0px，实测 ${r.compact.auxWidth}px`);
-    assert.ok(r.compact.ovWidth >= 300, `第 ${r.round} 轮切精简后 overview-panel 必须自动展开可见，实测宽 ${r.compact.ovWidth}px`);
-    assert.ok(r.compact.chatWidth > report.initChatWidth + 150, `第 ${r.round} 轮切精简后主对话区必须显著扩展填满原 560px aux 区域，初始=${report.initChatWidth}px 实测=${r.compact.chatWidth}px`);
-    assert.ok(r.compact.rightGapPx <= 2, `第 ${r.round} 轮切精简后窗口右侧不得存在任何空白黑洞，实测缝隙=${r.compact.rightGapPx}px`);
-    assert.equal(r.compact.compactRootInOverview, true, `第 ${r.round} 轮切精简后 #ag-compact-right-pane-root 必须挂载在 overview-panel 内部, diag=${JSON.stringify(r.compact.cpDiag)}`);
-    assert.ok(r.compact.compactRootHeight > 40, `第 ${r.round} 轮切精简后精简卡片必须实际渲染可见，实测高 ${r.compact.compactRootHeight}px`);
+    for (const r of report.rounds) {
+      assert.equal(
+        r.compact.auxWidth,
+        0,
+        `第 ${r.round} 轮 (${r.compactTrigger}) 切精简后 aux 宽度必须严格为 0px，实测 ${r.compact.auxWidth}px`
+      );
+      assert.ok(
+        r.compact.ovWidth >= 300,
+        `第 ${r.round} 轮切精简后 overview-panel 必须自动展开可见，实测宽 ${r.compact.ovWidth}px`
+      );
+      assert.ok(
+        r.compact.chatWidth > report.initChatWidth + 150,
+        `第 ${r.round} 轮切精简后主对话区必须显著扩展填满原 560px aux 区域，初始=${report.initChatWidth}px 实测=${r.compact.chatWidth}px`
+      );
+      assert.ok(
+        r.compact.rightGapPx <= 2,
+        `第 ${r.round} 轮切精简后窗口右侧不得存在任何空白黑洞，实测缝隙=${r.compact.rightGapPx}px`
+      );
+      assert.equal(
+        r.compact.compactRootInOverview,
+        true,
+        `第 ${r.round} 轮切精简后 #ag-compact-right-pane-root 必须挂载在 overview-panel 内部, diag=${JSON.stringify(r.compact.cpDiag)}`
+      );
+      assert.ok(
+        r.compact.compactRootHeight > 40,
+        `第 ${r.round} 轮切精简后精简卡片必须实际渲染可见，实测高 ${r.compact.compactRootHeight}px`
+      );
 
-    assert.equal(r.full.displayMode, 'full');
-    assert.equal(r.full.ovWidth, 0, `第 ${r.round} 轮切回完整态后 overview-panel 必须自动收起`);
-    assert.ok(r.full.auxWidth >= 300, `第 ${r.round} 轮切回完整态后 aux 侧边栏必须展开`);
-    assert.equal(r.full.mountedInAux, true, `第 ${r.round} 轮切回完整态后完整面板必须挂载在 aux 右侧边栏内`);
-    assert.equal(r.full.panelHidden, false, `第 ${r.round} 轮切回完整态后完整面板必须可见`);
-    assert.notEqual(r.full.panelPosition, 'fixed', `第 ${r.round} 轮切回完整态后严禁以 fixed 浮窗覆盖对话`);
-    assert.notEqual(r.full.hostPosition, 'fixed', `第 ${r.round} 轮切回完整态后宿主容器严禁为 fixed 浮窗`);
-    assert.equal(r.full.panelOverlapsChat, false, `第 ${r.round} 轮切回完整态后完整面板不得覆盖主对话区`);
+      assert.equal(r.full.displayMode, 'full');
+      assert.equal(r.full.ovWidth, 0, `第 ${r.round} 轮切回完整态后 overview-panel 必须自动收起`);
+      assert.ok(r.full.auxWidth >= 300, `第 ${r.round} 轮切回完整态后 aux 侧边栏必须展开`);
+      assert.equal(
+        r.full.mountedInAux,
+        true,
+        `第 ${r.round} 轮切回完整态后完整面板必须挂载在 aux 右侧边栏内`
+      );
+      assert.equal(r.full.panelHidden, false, `第 ${r.round} 轮切回完整态后完整面板必须可见`);
+      assert.notEqual(
+        r.full.panelPosition,
+        'fixed',
+        `第 ${r.round} 轮切回完整态后严禁以 fixed 浮窗覆盖对话`
+      );
+      assert.notEqual(
+        r.full.hostPosition,
+        'fixed',
+        `第 ${r.round} 轮切回完整态后宿主容器严禁为 fixed 浮窗`
+      );
+      assert.equal(
+        r.full.panelOverlapsChat,
+        false,
+        `第 ${r.round} 轮切回完整态后完整面板不得覆盖主对话区`
+      );
+    }
   }
-});
+);
 
-test('3. 无 toggle-aux-sidebar 仅剩 aux 头部关闭按钮或死黑空壳时：切精简 100% 零留白且绝不误关已打开的 overview-panel', { timeout: 60000 }, async (t) => {
-  const cid = '11290003-1129-4129-8129-112900000303';
-  const html = `<!doctype html>
+test(
+  '3. 无 toggle-aux-sidebar 仅剩 aux 头部关闭按钮或死黑空壳时：切精简 100% 零留白且绝不误关已打开的 overview-panel',
+  { timeout: 60000 },
+  async (t) => {
+    const cid = '11290003-1129-4129-8129-112900000303';
+    const html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -740,10 +840,10 @@ test('3. 无 toggle-aux-sidebar 仅剩 aux 头部关闭按钮或死黑空壳时�
 </body>
 </html>`;
 
-  const page = await launchBrowserPage(t, html, { cid, width: 1360, height: 860 });
-  if (!page) return;
+    const page = await launchBrowserPage(t, html, { cid, width: 1360, height: 860 });
+    if (!page) return;
 
-  const res = await page.evaluate(`(async () => {
+    const res = await page.evaluate(`(async () => {
     const api = window.__AGContextMeter;
     api.setDockPosition('aux', { persist: false });
     api.syncOverviewModeToggleForTest();
@@ -778,12 +878,24 @@ test('3. 无 toggle-aux-sidebar 仅剩 aux 头部关闭按钮或死黑空壳时�
     };
   })()`);
 
-  assert.equal(res.auxHeaderCloseClicks, 1, '无 toggle-aux-sidebar 时必须点击 aux 头部自身的原生关闭按钮');
-  assert.equal(res.ovToggleClicks, 0, 'overview-panel 本身已展开时严禁误点将其关闭');
-  assert.equal(res.auxWidth, 0, `顽固空壳辅助栏切精简后必须彻底收起至 0px，实测 ${res.auxWidth}px`);
-  assert.equal(res.auxHasResidualAgAuxAttr, false, '必须彻底清除所有 data-ag-aux-* 残留属性');
-  assert.equal(res.ovHidden, false, 'overview-panel 必须保持打开');
-  assert.ok(res.ovWidth >= 300, `overview-panel 必须保持展开可见，实测宽 ${res.ovWidth}px`);
-  assert.ok(res.chatRightGapToOv <= 2 && res.ovRightGapToWs <= 2, '主对话区与概览面板之间及窗口右缘不得有任何留白');
-  assert.equal(res.compactRootMountedInOv, true, '精简面板卡片必须稳稳挂载在概览面板内部可见');
-});
+    assert.equal(
+      res.auxHeaderCloseClicks,
+      1,
+      '无 toggle-aux-sidebar 时必须点击 aux 头部自身的原生关闭按钮'
+    );
+    assert.equal(res.ovToggleClicks, 0, 'overview-panel 本身已展开时严禁误点将其关闭');
+    assert.equal(
+      res.auxWidth,
+      0,
+      `顽固空壳辅助栏切精简后必须彻底收起至 0px，实测 ${res.auxWidth}px`
+    );
+    assert.equal(res.auxHasResidualAgAuxAttr, false, '必须彻底清除所有 data-ag-aux-* 残留属性');
+    assert.equal(res.ovHidden, false, 'overview-panel 必须保持打开');
+    assert.ok(res.ovWidth >= 300, `overview-panel 必须保持展开可见，实测宽 ${res.ovWidth}px`);
+    assert.ok(
+      res.chatRightGapToOv <= 2 && res.ovRightGapToWs <= 2,
+      '主对话区与概览面板之间及窗口右缘不得有任何留白'
+    );
+    assert.equal(res.compactRootMountedInOv, true, '精简面板卡片必须稳稳挂载在概览面板内部可见');
+  }
+);

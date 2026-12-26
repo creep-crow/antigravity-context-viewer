@@ -186,6 +186,9 @@ async function runInChromium(html, routes = {}) {
         cdpProc.kill('SIGKILL');
       } catch {}
     }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
     try {
       fs.rmSync(userDataDir, { recursive: true, force: true });

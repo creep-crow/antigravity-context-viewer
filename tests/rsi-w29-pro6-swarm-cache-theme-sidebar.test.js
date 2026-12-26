@@ -1802,8 +1802,9 @@ test('R29-10.2: sidebar-account short-circuits both hidden checks at -30000, cla
     assert.equal(langView.hidden, false);
     assert.equal(langView.classList.contains('sa-language-wheel-overlay'), true);
 
+    const { PANEL_LANGUAGES } = require('../scripts/check-locales');
     const wheelItems = langView.querySelectorAll('.sa-lw-item');
-    assert.equal(wheelItems.length, 21);
+    assert.equal(wheelItems.length, PANEL_LANGUAGES.length);
     const hkFlag = langView.querySelector('[data-lang-code="zh-TW"]');
     assert.ok(hkFlag);
     assert.equal(hkFlag.getAttribute('data-flag-code'), 'HK');

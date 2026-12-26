@@ -44,17 +44,33 @@ function loadI18nRuntime() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
   const ctx = vm.createContext({
-    console, Intl, URL, Date, Math, JSON, Object, Array, Map, Set, RegExp, String, Number, Boolean
+    console,
+    Intl,
+    URL,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Map,
+    Set,
+    RegExp,
+    String,
+    Number,
+    Boolean
   });
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.runInContext(
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
-      + '\nglobalThis.__tForLang = tForLang;',
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
+      '\nglobalThis.__tForLang = tForLang;',
     ctx
   );
   return {
@@ -101,27 +117,47 @@ function createInteractiveMiniDom() {
         type: '',
         style: {},
         _textContent: '',
-        focus() { doc.activeElement = el; },
-        get id() { return attrs.get('id') || ''; },
+        focus() {
+          doc.activeElement = el;
+        },
+        get id() {
+          return attrs.get('id') || '';
+        },
         set id(v) {
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() { return Array.from(classes).join(' '); },
+        get className() {
+          return Array.from(classes).join(' ');
+        },
         set className(v) {
           classes.clear();
-          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+          String(v || '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) { cs.forEach((c) => classes.add(c)); },
-          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-          contains(c) { return classes.has(c); },
+          add(...cs) {
+            cs.forEach((c) => classes.add(c));
+          },
+          remove(...cs) {
+            cs.forEach((c) => classes.delete(c));
+          },
+          contains(c) {
+            return classes.has(c);
+          },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) { classes.delete(c); return false; }
-              classes.add(c); return true;
+              if (classes.has(c)) {
+                classes.delete(c);
+                return false;
+              }
+              classes.add(c);
+              return true;
             }
-            if (force) classes.add(c); else classes.delete(c);
+            if (force) classes.add(c);
+            else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -137,8 +173,12 @@ function createInteractiveMiniDom() {
           attrs.set(String(k), String(v));
           if (k === 'id' && v) doc.elementsById.set(String(v), el);
         },
-        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-        removeAttribute(k) { attrs.delete(String(k)); },
+        getAttribute(k) {
+          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+        },
+        removeAttribute(k) {
+          attrs.delete(String(k));
+        },
         appendChild(child) {
           if (!child) return child;
           if (child.parentElement) child.remove();
@@ -178,7 +218,11 @@ function createInteractiveMiniDom() {
           const matchSimple = (node, s) => {
             if (!s) return false;
             if (s.startsWith('#')) return node.id === s.slice(1);
-            if (s.startsWith('.')) return s.split('.').filter(Boolean).every((c) => node.classList.contains(c));
+            if (s.startsWith('.'))
+              return s
+                .split('.')
+                .filter(Boolean)
+                .every((c) => node.classList.contains(c));
             const attrMatch = s.match(/^\[([^=\]]+)="([^"]*)"\]$/);
             if (attrMatch) return node.getAttribute(attrMatch[1]) === attrMatch[2];
             if (/^[a-zA-Z]+$/.test(s)) return node.tagName === s.toUpperCase();
@@ -192,10 +236,18 @@ function createInteractiveMiniDom() {
       };
       return el;
     },
-    createElementNS(_ns, tag) { return doc.createElement(tag); },
-    getElementById(id) { return doc.elementsById.get(id) || null; },
-    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; },
-    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; }
+    createElementNS(_ns, tag) {
+      return doc.createElement(tag);
+    },
+    getElementById(id) {
+      return doc.elementsById.get(id) || null;
+    },
+    querySelectorAll(sel) {
+      return doc.body ? doc.body.querySelectorAll(sel) : [];
+    },
+    querySelector(sel) {
+      return doc.querySelectorAll(sel)[0] || null;
+    }
   };
   doc.documentElement = doc.createElement('html');
   doc.head = doc.createElement('head');
@@ -225,13 +277,15 @@ test('1. 纯 Node GitHub OAuth Device Flow 完整闭环：申请验证码 -> aut
       if (req.method === 'POST' && req.url === '/login/device/code') {
         assert.ok(rawBody.includes('scope=public_repo'), 'Device Flow 必须申请 public_repo 权限');
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          device_code: 'mock_device_code_1129',
-          user_code: 'ABCD-1234',
-          verification_uri: 'https://github.com/login/device',
-          expires_in: 900,
-          interval: 0.05
-        }));
+        res.end(
+          JSON.stringify({
+            device_code: 'mock_device_code_1129',
+            user_code: 'ABCD-1234',
+            verification_uri: 'https://github.com/login/device',
+            expires_in: 900,
+            interval: 0.05
+          })
+        );
         return;
       }
 
@@ -246,11 +300,13 @@ test('1. 纯 Node GitHub OAuth Device Flow 完整闭环：申请验证码 -> aut
           res.end(JSON.stringify({ error: 'slow_down', interval: 0.05 }));
           return;
         }
-        res.end(JSON.stringify({
-          access_token: mockOAuthToken,
-          token_type: 'bearer',
-          scope: 'public_repo'
-        }));
+        res.end(
+          JSON.stringify({
+            access_token: mockOAuthToken,
+            token_type: 'bearer',
+            scope: 'public_repo'
+          })
+        );
         return;
       }
 
@@ -261,15 +317,20 @@ test('1. 纯 Node GitHub OAuth Device Flow 完整闭环：申请验证码 -> aut
         return;
       }
 
-      if (req.method === 'POST' && req.url === '/repos/elvisc06/antigravity-context-viewer/issues') {
+      if (
+        req.method === 'POST' &&
+        req.url === '/repos/elvisc06/antigravity-context-viewer/issues'
+      ) {
         assert.equal(req.headers.authorization, `Bearer ${mockOAuthToken}`);
         const parsed = JSON.parse(rawBody);
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          number: 777,
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/777',
-          title: parsed.title
-        }));
+        res.end(
+          JSON.stringify({
+            number: 777,
+            html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/777',
+            title: parsed.title
+          })
+        );
         return;
       }
 
@@ -294,16 +355,25 @@ test('1. 纯 Node GitHub OAuth Device Flow 完整闭环：申请验证码 -> aut
     assert.equal(startRes.verificationUri, 'https://github.com/login/device');
     assert.ok(startRes.sessionId);
 
-    const poll1 = await collector.pollGithubBrowserAuth({ sessionId: startRes.sessionId }, { stateDir, useProxy: false });
+    const poll1 = await collector.pollGithubBrowserAuth(
+      { sessionId: startRes.sessionId },
+      { stateDir, useProxy: false }
+    );
     assert.equal(poll1.ok, true);
     assert.equal(poll1.status, 'pending');
 
-    const poll2 = await collector.pollGithubBrowserAuth({ sessionId: startRes.sessionId }, { stateDir, useProxy: false });
+    const poll2 = await collector.pollGithubBrowserAuth(
+      { sessionId: startRes.sessionId },
+      { stateDir, useProxy: false }
+    );
     assert.equal(poll2.ok, true);
     assert.equal(poll2.status, 'pending');
     assert.equal(poll2.slowDown, true);
 
-    const poll3 = await collector.pollGithubBrowserAuth({ sessionId: startRes.sessionId }, { stateDir, useProxy: false });
+    const poll3 = await collector.pollGithubBrowserAuth(
+      { sessionId: startRes.sessionId },
+      { stateDir, useProxy: false }
+    );
     assert.equal(poll3.ok, true);
     assert.equal(poll3.status, 'authorized');
     assert.equal(poll3.login, 'elvis-browser-user');
@@ -313,7 +383,11 @@ test('1. 纯 Node GitHub OAuth Device Flow 完整闭环：申请验证码 -> aut
     assert.equal(poll3.token, undefined, '轮询响应不得向前端暴露明文 token');
 
     const storeFile = path.join(stateDir, submitMod.COMMUNITY_OAUTH_FILENAME);
-    assert.equal(fs.existsSync(storeFile), true, '应在本地状态目录创建 community_github_oauth_v1.json');
+    assert.equal(
+      fs.existsSync(storeFile),
+      true,
+      '应在本地状态目录创建 community_github_oauth_v1.json'
+    );
     const savedJson = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
     assert.equal(savedJson.token, mockOAuthToken);
     assert.equal(savedJson.login, 'elvis-browser-user');
@@ -344,7 +418,10 @@ test('1. 纯 Node GitHub OAuth Device Flow 完整闭环：申请验证码 -> aut
     assert.equal(issueRes.channel, 'github-api');
     assert.equal(issueRes.authSource, 'oauth-browser');
     assert.equal(issueRes.issueNumber, 777);
-    assert.equal(issueRes.issueUrl, 'https://github.com/elvisc06/antigravity-context-viewer/issues/777');
+    assert.equal(
+      issueRes.issueUrl,
+      'https://github.com/elvisc06/antigravity-context-viewer/issues/777'
+    );
 
     const discRes = collector.disconnectGithubBrowserAuth({}, { stateDir });
     assert.equal(discRes.ok, true);
@@ -368,9 +445,13 @@ test('2. 本机 gh auth login --web 引擎 A：严格 windowsHide: true 解析�
     ch.stdout = new EventEmitter();
     ch.stderr = new EventEmitter();
     ch.stdin = {
-      write(chunk) { stdinWritten += String(chunk || ''); }
+      write(chunk) {
+        stdinWritten += String(chunk || '');
+      }
     };
-    ch.kill = () => { killCount += 1; };
+    ch.kill = () => {
+      killCount += 1;
+    };
     return ch;
   };
 
@@ -384,7 +465,10 @@ test('2. 本机 gh auth login --web 引擎 A：严格 windowsHide: true 解析�
       capturedSpawnOpts = { ...opts };
       childRef = makeMockChild();
       setTimeout(() => {
-        childRef.stderr.emit('data', '! First copy your one-time code: WXYZ-5678\nPress Enter to open https://github.com/login/device in your browser...\n');
+        childRef.stderr.emit(
+          'data',
+          '! First copy your one-time code: WXYZ-5678\nPress Enter to open https://github.com/login/device in your browser...\n'
+        );
       }, 10);
       return childRef;
     },
@@ -400,8 +484,20 @@ test('2. 本机 gh auth login --web 引擎 A：严格 windowsHide: true 解析�
   assert.equal(startRes.engine, 'gh-web');
   assert.equal(startRes.userCode, 'WXYZ-5678');
   assert.equal(startRes.verificationUri, 'https://github.com/login/device');
-  assert.deepEqual(capturedSpawnArgs, ['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web']);
-  assert.equal(capturedSpawnOpts.windowsHide, true, 'gh auth login --web 必须显式启用 windowsHide: true 零黑框');
+  assert.deepEqual(capturedSpawnArgs, [
+    'auth',
+    'login',
+    '--hostname',
+    'github.com',
+    '--git-protocol',
+    'https',
+    '--web'
+  ]);
+  assert.equal(
+    capturedSpawnOpts.windowsHide,
+    true,
+    'gh auth login --web 必须显式启用 windowsHide: true 零黑框'
+  );
   assert.ok(stdinWritten.includes('\n'), '拿到验证码后应自动推进 gh 子进程进入轮询等待态');
 
   const p1 = await submitMod.pollGithubBrowserAuth({ sessionId: startRes.sessionId });
@@ -494,8 +590,14 @@ test('3. 前端内嵌撰写台完整交互：浏览器一键免密验证实时�
         issueUrl: 'https://github.com/elvisc06/antigravity-context-viewer/issues/909'
       };
     },
-    copyText: (txt) => { copiedTexts.push(txt); return true; },
-    openExternal: (u) => { openedUrls.push(u); return { ok: true }; }
+    copyText: (txt) => {
+      copiedTexts.push(txt);
+      return true;
+    },
+    openExternal: (u) => {
+      openedUrls.push(u);
+      return { ok: true };
+    }
   });
 
   ctrl.open('issue');
@@ -511,23 +613,39 @@ test('3. 前端内嵌撰写台完整交互：浏览器一键免密验证实时�
   assert.equal(copiedTexts[0], 'ABCD-1234', '应自动复制 8 位设备验证码到剪贴板');
   assert.equal(openedUrls[0], 'https://github.com/login/device', '应自动打开 GitHub 设备验证页');
   assert.equal(modal.querySelector('[data-testid="acv-browser-auth-code-card"]').hidden, false);
-  assert.equal(modal.querySelector('[data-testid="acv-browser-auth-user-code"]').textContent, 'ABCD-1234');
+  assert.equal(
+    modal.querySelector('[data-testid="acv-browser-auth-user-code"]').textContent,
+    'ABCD-1234'
+  );
 
   await new Promise((r) => setTimeout(r, 90));
   assert.ok(pollHits >= 2, '应自动后台轮询授权状态');
-  assert.equal(modal.querySelector('[data-testid="acv-browser-auth-code-card"]').hidden, true, '授权成功后应自动收起验证码卡片');
+  assert.equal(
+    modal.querySelector('[data-testid="acv-browser-auth-code-card"]').hidden,
+    true,
+    '授权成功后应自动收起验证码卡片'
+  );
   const statusBadge = modal.querySelector('[data-testid="acv-submit-channel-badge"]');
   assert.equal(statusBadge.getAttribute('data-tone'), 'ready');
   assert.ok(statusBadge.textContent.includes('@ui-verified-dev'));
-  assert.equal(modal.querySelector('[data-testid="acv-issue-submit-btn"]').textContent, '直接在插件内发送 Issue');
+  assert.equal(
+    modal.querySelector('[data-testid="acv-issue-submit-btn"]').textContent,
+    '直接在插件内发送 Issue'
+  );
 
-  modal.querySelector('[data-testid="acv-issue-title-input"]').setInputValue('支持一键浏览器免密验证 GitHub');
-  modal.querySelector('[data-testid="acv-issue-body-input"]').setInputValue('体验非常顺滑，验证一次永久原地发 Issue。');
+  modal
+    .querySelector('[data-testid="acv-issue-title-input"]')
+    .setInputValue('支持一键浏览器免密验证 GitHub');
+  modal
+    .querySelector('[data-testid="acv-issue-body-input"]')
+    .setInputValue('体验非常顺滑，验证一次永久原地发 Issue。');
   modal.querySelector('[data-testid="acv-issue-submit-btn"]').click();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(submittedIssues.length, 1);
   assert.equal(modal.querySelector('[data-testid="acv-submit-success"]').hidden, false);
-  assert.ok(modal.querySelector('[data-testid="acv-submit-success-text"]').textContent.includes('#909'));
+  assert.ok(
+    modal.querySelector('[data-testid="acv-submit-success-text"]').textContent.includes('#909')
+  );
 
   modal.querySelector('[data-testid="acv-issue-web-fallback-btn"]').click();
   await new Promise((r) => setTimeout(r, 15));
@@ -576,14 +694,33 @@ test('4. 外链白名单、32 国语言、全链路桥接与严格零 Windows �
     'https://evil.example.com/login/device',
     'http://x.com/nan_elvis'
   ]) {
-    assert.equal(core.isValidExternalUrl(badUrl), false, `meter-core 必须拒绝非白名单链接: ${badUrl}`);
-    assert.equal(portalMod.isSafeHttpsUrl(badUrl), false, `quick-portal 必须拒绝非白名单链接: ${badUrl}`);
+    assert.equal(
+      core.isValidExternalUrl(badUrl),
+      false,
+      `meter-core 必须拒绝非白名单链接: ${badUrl}`
+    );
+    assert.equal(
+      portalMod.isSafeHttpsUrl(badUrl),
+      false,
+      `quick-portal 必须拒绝非白名单链接: ${badUrl}`
+    );
   }
 
-  const portalSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quick-issue-pr-portal.js'), 'utf8');
+  const portalSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'quick-issue-pr-portal.js'),
+    'utf8'
+  );
   const backendSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-community-submit.js'), 'utf8');
-  assert.deepEqual(portalSrc.match(COLOR_EMOJI_RE) || [], [], 'quick-issue-pr-portal.js 严禁包含彩色 Emoji');
-  assert.deepEqual(backendSrc.match(COLOR_EMOJI_RE) || [], [], 'meter-community-submit.js 严禁包含彩色 Emoji');
+  assert.deepEqual(
+    portalSrc.match(COLOR_EMOJI_RE) || [],
+    [],
+    'quick-issue-pr-portal.js 严禁包含彩色 Emoji'
+  );
+  assert.deepEqual(
+    backendSrc.match(COLOR_EMOJI_RE) || [],
+    [],
+    'meter-community-submit.js 严禁包含彩色 Emoji'
+  );
 
   const i18n = loadI18nRuntime();
   assert.equal(PANEL_LANGUAGES.length, 32);
@@ -592,17 +729,32 @@ test('4. 外链白名单、32 国语言、全链路桥接与严格零 Windows �
       const val = i18n.tForLang(spec.code, key, { login: 'octocat', num: 123 });
       assert.equal(typeof val, 'string');
       assert.ok(val.trim().length > 0 && val !== key, `${spec.code}:${key} 缺失翻译`);
-      assert.deepEqual(val.match(COLOR_EMOJI_RE) || [], [], `${spec.code}:${key} 不得包含彩色 Emoji: ${val}`);
+      assert.deepEqual(
+        val.match(COLOR_EMOJI_RE) || [],
+        [],
+        `${spec.code}:${key} 不得包含彩色 Emoji: ${val}`
+      );
     }
-    assert.ok(i18n.tForLang(spec.code, 'quickPortal.modal.statusOAuthReady', { login: 'octocat' }).includes('@octocat'));
-    assert.ok(i18n.tForLang(spec.code, 'quickPortal.modal.browserAuthSuccess', { login: 'octocat' }).includes('@octocat'));
+    assert.ok(
+      i18n
+        .tForLang(spec.code, 'quickPortal.modal.statusOAuthReady', { login: 'octocat' })
+        .includes('@octocat')
+    );
+    assert.ok(
+      i18n
+        .tForLang(spec.code, 'quickPortal.modal.browserAuthSuccess', { login: 'octocat' })
+        .includes('@octocat')
+    );
   }
 
   const mainSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
   const preloadSrc = fs.readFileSync(path.join(ROOT, 'lib', 'modular-installer.js'), 'utf8');
   const liveHostSrc = fs.readFileSync(path.join(ROOT, 'lib', 'live-host.js'), 'utf8');
   const sidecarSrc = fs.readFileSync(path.join(ROOT, 'sidecars', 'panel', 'main.mjs'), 'utf8');
-  const transportSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'host-transport.js'), 'utf8');
+  const transportSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'host-transport.js'),
+    'utf8'
+  );
 
   for (const ch of [
     'context-meter:community-auth-start',
