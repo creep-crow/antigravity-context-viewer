@@ -61727,16 +61727,24 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return null;
   }
 
-  function isTopbarAnchorNodeVisible(node) {
+  function isTopbarAnchorNodeVisible(node, opts = null) {
     if (!node || node.hidden || node.isConnected === false) return false;
+    const allowZeroSizeEmptyInHeader = opts && opts.allowZeroSizeEmptyInHeader ? opts.allowZeroSizeEmptyInHeader : null;
     try {
       if (isRealBrowserDomRuntime()) {
-        if (typeof node.getBoundingClientRect === 'function') {
-          const rect = node.getBoundingClientRect();
-          if (rect && rect.width <= 0 && rect.height <= 0) return false;
-        }
         const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
         if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+        if (typeof node.getBoundingClientRect === 'function') {
+          const rect = node.getBoundingClientRect();
+          if (rect && rect.width <= 0 && rect.height <= 0) {
+            const canUseEmptyContainer = Boolean(
+              allowZeroSizeEmptyInHeader
+              && (node.childElementCount || 0) === 0
+              && isTopbarAnchorNodeVisible(allowZeroSizeEmptyInHeader)
+            );
+            if (!canUseEmptyContainer) return false;
+          }
+        }
       }
       let cur = node;
       let hops = 0;
@@ -61745,6 +61753,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const inlineDisp = String(cur.style?.display || '').toLowerCase();
         const inlineVis = String(cur.style?.visibility || '').toLowerCase();
         if (inlineDisp === 'none' || inlineVis === 'hidden') return false;
+        if (allowZeroSizeEmptyInHeader && isRealBrowserDomRuntime() && typeof getComputedStyle === 'function') {
+          const curCs = getComputedStyle(cur);
+          if (curCs && (curCs.display === 'none' || curCs.visibility === 'hidden')) return false;
+        }
         cur = cur.parentElement;
         hops += 1;
       }
@@ -61937,7 +61949,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       cachedMainCapsuleAnchor
       && cachedMainCapsuleAnchor.parent?.isConnected
       && cachedRefValid
-      && isTopbarAnchorNodeVisible(cachedMainCapsuleAnchor.parent)
+      && isTopbarAnchorNodeVisible(
+        cachedMainCapsuleAnchor.parent,
+        cachedMainCapsuleAnchor.allowAppendFallback
+          ? { allowZeroSizeEmptyInHeader: cachedMainCapsuleAnchor.headerEl || null }
+          : null
+      )
       && isTopbarAnchorNodeVisible(cachedMainCapsuleAnchor.headerEl || cachedMainCapsuleAnchor.parent)
       && !isNodeInsideAuxOrSystemControls(cachedMainCapsuleAnchor.parent)
       && cachedMatchesCurrentFocus
@@ -61974,8 +61991,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
     const buildToolbarContainerFallbackAnchor = (headerEl, kind) => {
       if (!headerEl || typeof headerEl.querySelector !== 'function') return null;
+      if (!isTopbarAnchorNodeVisible(headerEl)) return null;
       const tb = headerEl.querySelector('[data-testid="pane-titlebar-toolbar"]');
-      if (!tb || isNodeInsideAuxOrSystemControls(tb) || !isTopbarAnchorNodeVisible(tb)) return null;
+      if (
+        !tb
+        || isNodeInsideAuxOrSystemControls(tb)
+        || !isTopbarAnchorNodeVisible(tb, { allowZeroSizeEmptyInHeader: headerEl })
+      ) return null;
       const mainPaneEl = headerEl?.closest?.('.left-session-slot, #left-session-slot, [data-testid="conversation-pane"], [data-pane-id]')
         || headerEl?.parentElement
         || headerEl;

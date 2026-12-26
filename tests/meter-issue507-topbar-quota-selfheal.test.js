@@ -364,16 +364,37 @@ test(
       return Boolean(pred());
     };
 
-    // Scenario A: Delayed hydration with empty pane-titlebar-toolbar (no native buttons yet)
+    // Scenario A0: Hidden header with empty pane-titlebar-toolbar must stay excluded
     const slot1 = document.getElementById('header-slot-1');
+    const hiddenSlot = document.createElement('div');
+    hiddenSlot.className = 'header-slot';
+    hiddenSlot.id = 'header-slot-hidden';
+    hiddenSlot.style.display = 'none';
+    const hiddenHdr = document.createElement('div');
+    hiddenHdr.className = 'titlebar @container/titlebar';
+    hiddenHdr.setAttribute('data-testid', 'conversation-header');
+    hiddenHdr.setAttribute('data-header-tag', 'hdr-hidden');
+    hiddenHdr.innerHTML = '<span data-testid="breadcrumb-segment">repo / hidden</span><div class="toolbar" id="tb-hidden" data-testid="pane-titlebar-toolbar"></div>';
+    hiddenSlot.appendChild(hiddenHdr);
+    slot1.parentElement.insertBefore(hiddenSlot, slot1);
+    await wait(350);
+    const scenA0_hiddenOnly = inspectCapsule();
+
+    // Scenario A: Delayed hydration with empty pane-titlebar-toolbar (0x0 before native buttons arrive)
     const hdr1 = document.createElement('div');
     hdr1.className = 'titlebar @container/titlebar';
     hdr1.setAttribute('data-testid', 'conversation-header');
     hdr1.setAttribute('data-header-tag', 'hdr-1');
     hdr1.innerHTML = '<span data-testid="breadcrumb-segment">repo / delayed</span><div class="toolbar" id="tb-1" data-testid="pane-titlebar-toolbar"></div>';
     slot1.appendChild(hdr1);
+    const tb1InitialRect = document.getElementById('tb-1')?.getBoundingClientRect?.();
+    const scenA_initialEmptyToolbar = {
+      width: tb1InitialRect ? Math.round(tb1InitialRect.width) : -1,
+      height: tb1InitialRect ? Math.round(tb1InitialRect.height) : -1
+    };
     await waitUntil(() => inspectCapsule().connected);
     const scenA = inspectCapsule();
+    hiddenSlot.remove();
 
     // Scenario B: React rebuilds pane-titlebar-toolbar in-place (wiping mounted capsule) while layout signature stays unchanged
     const oldTb = document.getElementById('tb-1');
@@ -476,9 +497,35 @@ test(
     await wait(260);
     const scenF = inspectCapsule();
 
-    return { scenA, scenB, stormCount, scenC, scenD_inFullpage, scenD_afterExit, scenE, scenF };
+    return {
+      scenA0_hiddenOnly,
+      scenA_initialEmptyToolbar,
+      scenA,
+      scenB,
+      stormCount,
+      scenC,
+      scenD_inFullpage,
+      scenD_afterExit,
+      scenE,
+      scenF
+    };
   })()`);
 
+    assert.equal(
+      out.scenA0_hiddenOnly.connected,
+      false,
+      'Scenario A0: hidden header with empty toolbar must remain excluded'
+    );
+    assert.equal(
+      out.scenA_initialEmptyToolbar.width,
+      0,
+      'Scenario A: empty inline-flex toolbar starts at 0 width before buttons arrive'
+    );
+    assert.equal(
+      out.scenA_initialEmptyToolbar.height,
+      0,
+      'Scenario A: empty inline-flex toolbar starts at 0 height before buttons arrive'
+    );
     assert.equal(
       out.scenA.connected,
       true,

@@ -59,8 +59,16 @@ test('Issue #510 场景 1: 手动解压新版覆盖旧版 1.1.11 目录导致旧
 
     const migStatus = inspectNativeMigrationStatus({ pluginDir, homeDir, stateDir });
     assert.equal(migStatus.pluginInstalled, true);
-    assert.equal(migStatus.installedVersion, pkg.version, 'installedVersion 必须返回自愈后的真实新版而非滞留的 1.1.11');
-    assert.equal(migStatus.pluginIntegrity.healthy, true, `完整手动覆盖目录不应误报损坏: ${JSON.stringify(migStatus.pluginIntegrity)}`);
+    assert.equal(
+      migStatus.installedVersion,
+      pkg.version,
+      'installedVersion 必须返回自愈后的真实新版而非滞留的 1.1.11'
+    );
+    assert.equal(
+      migStatus.pluginIntegrity.healthy,
+      true,
+      `完整手动覆盖目录不应误报损坏: ${JSON.stringify(migStatus.pluginIntegrity)}`
+    );
     assert.equal(migStatus.pluginIntegrity.repairNeeded, false);
     assert.equal(migStatus.pluginIntegrity.markerReconciled, true);
 
@@ -69,19 +77,27 @@ test('Issue #510 场景 1: 手动解压新版覆盖旧版 1.1.11 目录导致旧
     assert.equal(refreshedMarker.rendererVersion, pkg.version);
     assert.equal(refreshedMarker.reconciledFromVersion, '1.1.11');
 
-    const releasesPayload = [{
-      tag_name: `v${pkg.version}`,
-      name: `v${pkg.version}`,
-      prerelease: false,
-      draft: false,
-      published_at: '2026-12-24T00:00:00Z',
-      html_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v${pkg.version}`,
-      body: `Release v${pkg.version}`,
-      assets: [
-        { name: 'checksums.txt', browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/checksums.txt` },
-        { name: `antigravity-context-viewer_${pkg.version}_plugin.zip`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/antigravity-context-viewer_${pkg.version}_plugin.zip` }
-      ]
-    }];
+    const releasesPayload = [
+      {
+        tag_name: `v${pkg.version}`,
+        name: `v${pkg.version}`,
+        prerelease: false,
+        draft: false,
+        published_at: '2026-12-24T00:00:00Z',
+        html_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v${pkg.version}`,
+        body: `Release v${pkg.version}`,
+        assets: [
+          {
+            name: 'checksums.txt',
+            browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/checksums.txt`
+          },
+          {
+            name: `antigravity-context-viewer_${pkg.version}_plugin.zip`,
+            browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/antigravity-context-viewer_${pkg.version}_plugin.zip`
+          }
+        ]
+      }
+    ];
     const checkRes = await checkUpdateAsync({
       nativePlugin: true,
       currentVersion: pkg.version,
@@ -93,7 +109,11 @@ test('Issue #510 场景 1: 手动解压新版覆盖旧版 1.1.11 目录导致旧
       _requestGithubUrl: async () => JSON.stringify(releasesPayload)
     });
     assert.equal(checkRes.ok, true);
-    assert.equal(checkRes.hasUpdate, false, `同版本完整手动覆盖后不应再报发现新版: ${JSON.stringify(checkRes)}`);
+    assert.equal(
+      checkRes.hasUpdate,
+      false,
+      `同版本完整手动覆盖后不应再报发现新版: ${JSON.stringify(checkRes)}`
+    );
     assert.equal(checkRes.repairRequired, undefined);
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -179,10 +199,20 @@ test('Issue #510 场景 3: 官方打包产出的 _plugin.zip 与 _native-plugin.
 
     const unpackedPluginDir = path.join(extractDir, 'context-viewer');
     const unpackedMarkerPath = path.join(unpackedPluginDir, NATIVE_PLUGIN_MARKER_FILE);
-    assert.equal(fs.existsSync(unpackedMarkerPath), true, '_plugin.zip 内必须预置 .context-meter-native-plugin.json');
+    assert.equal(
+      fs.existsSync(unpackedMarkerPath),
+      true,
+      '_plugin.zip 内必须预置 .context-meter-native-plugin.json'
+    );
 
-    const integrity = inspectNativePluginIntegrity(unpackedPluginDir, { autoReconcileStaleMarker: false });
-    assert.equal(integrity.healthy, true, `_plugin.zip 解压后自带 marker 应一次通过完整性摘要校验: ${JSON.stringify(integrity)}`);
+    const integrity = inspectNativePluginIntegrity(unpackedPluginDir, {
+      autoReconcileStaleMarker: false
+    });
+    assert.equal(
+      integrity.healthy,
+      true,
+      `_plugin.zip 解压后自带 marker 应一次通过完整性摘要校验: ${JSON.stringify(integrity)}`
+    );
     assert.equal(integrity.repairNeeded, false);
     assert.equal(integrity.markerVersion, pkg.version);
     assert.deepEqual(integrity.reasons, []);
@@ -207,7 +237,9 @@ test('Issue #510 场景 3b: Windows 解压器使用双参数 ZipFile.ExtractToDi
   assert.ok(script.includes("$ErrorActionPreference = 'Stop'"));
   assert.ok(script.includes('Add-Type -AssemblyName System.IO.Compression.FileSystem'));
   assert.ok(
-    script.includes('[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AG_TEST_ZIP_PATH, $env:AG_TEST_EXTRACT_DIR)')
+    script.includes(
+      '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AG_TEST_ZIP_PATH, $env:AG_TEST_EXTRACT_DIR)'
+    )
   );
   assert.ok(script.includes('exit 1'));
   assert.equal(calls[0].opts.windowsHide, true);

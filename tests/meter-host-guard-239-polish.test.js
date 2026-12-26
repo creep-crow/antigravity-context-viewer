@@ -886,11 +886,21 @@ test('修复4-拒绝临时目录和第三方缓存Node作为长期路径，无�
   fs.mkdirSync(path.dirname(fakeCacheNode), { recursive: true });
   fs.writeFileSync(fakeCacheNode, 'FAKE_NODE_BINARY_V24', 'utf8');
 
+  const emptyProgramFiles = path.join(root, 'program-files');
+  const emptyProgramFilesX86 = path.join(root, 'program-files-x86');
+  fs.mkdirSync(emptyProgramFiles, { recursive: true });
+  fs.mkdirSync(emptyProgramFilesX86, { recursive: true });
+
   const resolved = hostGuard.ensureStableGuardNodePath({
     stateDir,
     platform: 'win32',
     homeDir: path.join(root, 'fake-home'),
-    env: { PATH: path.dirname(fakeCacheNode), LOCALAPPDATA: path.join(root, 'localappdata') },
+    env: {
+      PATH: path.dirname(fakeCacheNode),
+      LOCALAPPDATA: path.join(root, 'localappdata'),
+      ProgramFiles: emptyProgramFiles,
+      'ProgramFiles(x86)': emptyProgramFilesX86
+    },
     _execPath: fakeCacheNode,
     _isElectron: false,
     _probeNodeVersion: () => 'v24.14.0'
@@ -912,7 +922,12 @@ test('修复4-拒绝临时目录和第三方缓存Node作为长期路径，无�
     stateDir,
     platform: 'win32',
     homeDir: path.join(root, 'fake-home'),
-    env: { PATH: '', LOCALAPPDATA: path.join(root, 'localappdata') },
+    env: {
+      PATH: '',
+      LOCALAPPDATA: path.join(root, 'localappdata'),
+      ProgramFiles: emptyProgramFiles,
+      'ProgramFiles(x86)': emptyProgramFilesX86
+    },
     _execPath: 'D:\\Antigravity\\Antigravity.exe',
     _isElectron: true,
     _probeNodeVersion: () => 'v24.14.0'
@@ -920,6 +935,33 @@ test('修复4-拒绝临时目录和第三方缓存Node作为长期路径，无�
   assert.equal(
     path.resolve(resolvedAgain.nodePath).toLowerCase(),
     path.resolve(expectedPrivate).toLowerCase()
+  );
+
+  // Separate system-Node preference check: when ProgramFiles\nodejs\node.exe exists, prefer system_standalone
+  const expectedSystemNode = 'C:\\Program Files\\nodejs\\node.exe';
+  const systemStateDir = path.join(root, 'state-system');
+  const resolvedSystem = hostGuard.ensureStableGuardNodePath({
+    stateDir: systemStateDir,
+    platform: 'win32',
+    homeDir: path.join(root, 'fake-home'),
+    env: {
+      PATH: '',
+      LOCALAPPDATA: path.join(root, 'localappdata'),
+      ProgramFiles: 'C:\\Program Files',
+      'ProgramFiles(x86)': emptyProgramFilesX86
+    },
+    _existsSync: (p) =>
+      path.win32.normalize(String(p || '')).toLowerCase() === expectedSystemNode.toLowerCase(),
+    _execPath: 'D:\\Antigravity\\Antigravity.exe',
+    _isElectron: true,
+    _probeNodeVersion: () => 'v24.14.0'
+  });
+  assert.equal(resolvedSystem.source, 'system_standalone');
+  assert.equal(resolvedSystem.copied, false);
+  assert.equal(
+    path.win32.normalize(resolvedSystem.nodePath).toLowerCase(),
+    expectedSystemNode.toLowerCase(),
+    '存在系统 Program Files 持久 Node 时应优先选择 system_standalone'
   );
 });
 

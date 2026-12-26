@@ -1106,16 +1106,40 @@ test('R3-12B (Chromium): real browser verifies sibling close button keyboard Tab
         assert(Math.abs(ta1Back.scrollTop - 260) <= 2, 'Tab switch back scrollTop mismatch: ' + ta1Back.scrollTop);
         assert(ta1Back.selectionStart === 30 && ta1Back.selectionEnd === 45, 'Tab switch back selection mismatch');
 
+        const getActButtons = () => Array.from(document.querySelectorAll('[data-ag-aux-file-tab="true"]'));
+        const wrap1 = document.querySelector('[data-ag-aux-tab-id="' + r1.tabId + '"]');
+        const act1 = wrap1.querySelector('[data-ag-aux-file-tab="true"]');
+        const close1 = wrap1.querySelector('[data-ag-aux-file-close="' + r1.tabId + '"]');
         const wrap2 = document.querySelector('[data-ag-aux-tab-id="' + r2.tabId + '"]');
         const act2 = wrap2.querySelector('[data-ag-aux-file-tab="true"]');
         const close2 = wrap2.querySelector('[data-ag-aux-file-close="' + r2.tabId + '"]');
         assert(act2.tagName === 'BUTTON' && close2.tagName === 'BUTTON', 'both controls must be native buttons');
         assert(!act2.contains(close2) && act2.parentElement === close2.parentElement, 'close button must be sibling of activate button');
-        assert(close2.tabIndex === 0 && act2.tabIndex === 0, 'both buttons must be keyboard focusable');
-        close2.focus();
-        assert(document.activeElement === close2, 'close button must receive focus');
-        close2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        assert(JSON.stringify(getActButtons().map((b) => b.tabIndex)) === '[0,-1]', 'active tab 1 must expose roving tabIndex [0, -1]');
+        assert(close1.tabIndex === 0 && close2.tabIndex === 0, 'close buttons must remain keyboard focusable with tabIndex 0');
+
+        act1.focus();
+        assert(document.activeElement === act1, 'active tab 1 button must receive focus');
+        act1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        const actButtonsAfterRight = getActButtons();
+        assert(JSON.stringify(actButtonsAfterRight.map((b) => b.tabIndex)) === '[-1,0]', 'ArrowRight must update roving tabIndex to [-1, 0]');
+        assert(ctrl.getActiveTabId() === r2.tabId, 'ArrowRight must activate tab 2');
+        assert(document.activeElement === actButtonsAfterRight[1], 'ArrowRight must move focus to tab 2 activation button');
+
+        const wrap2After = document.querySelector('[data-ag-aux-tab-id="' + r2.tabId + '"]');
+        const close2After = wrap2After.querySelector('[data-ag-aux-file-close="' + r2.tabId + '"]');
+        assert(close2After.tabIndex === 0, 'tab 2 close button must remain tabIndex 0 after ArrowRight');
+        close2After.focus();
+        assert(document.activeElement === close2After, 'close button must receive focus');
+        close2After.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         assert(ctrl.getTabs().length === 1, 'Enter on close button must close tab');
+
+        const wrap1After = document.querySelector('[data-ag-aux-tab-id="' + r1.tabId + '"]');
+        const close1After = wrap1After.querySelector('[data-ag-aux-file-close="' + r1.tabId + '"]');
+        close1After.focus();
+        assert(document.activeElement === close1After, 'remaining close button must receive focus');
+        close1After.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+        assert(ctrl.getTabs().length === 0, 'Space on close button must close remaining tab');
 
         ctrl.dispose();
         document.body.textContent = 'PASS';
