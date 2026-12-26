@@ -495,7 +495,8 @@ const TEST_FILES = [
   'tests/meter-w36-typing-fx-single-reflow.test.js',
   'tests/meter-w36-pr559-fsp-compaction-i18n.test.js',
   'tests/meter-w36-pr559-core-and-nav.test.js',
-  'tests/rsi-r36-live-cdp-frozen-backdrop-skip.test.js'
+  'tests/rsi-r36-live-cdp-frozen-backdrop-skip.test.js',
+  'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
@@ -531,12 +532,18 @@ function cleanupTestTempRoot() {
     if (path.dirname(resolved).toLowerCase() !== baseTempRoot.toLowerCase()) return;
     if (!path.basename(resolved).startsWith('acv-test-run-')) return;
     fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-  } catch {  }
+  } catch {}
 }
 
 process.once('exit', cleanupTestTempRoot);
-process.once('SIGINT', () => { cleanupTestTempRoot(); process.exit(130); });
-process.once('SIGTERM', () => { cleanupTestTempRoot(); process.exit(143); });
+process.once('SIGINT', () => {
+  cleanupTestTempRoot();
+  process.exit(130);
+});
+process.once('SIGTERM', () => {
+  cleanupTestTempRoot();
+  process.exit(143);
+});
 
 let result;
 try {
