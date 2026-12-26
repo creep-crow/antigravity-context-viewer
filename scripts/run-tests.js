@@ -17,6 +17,7 @@ const TEST_FILES = [
   'tests/meter-quota-6h-ledger-and-charts.test.js',
   'tests/meter-renderer.test.js',
   'tests/meter-quota.test.js',
+  'tests/meter-non-live-cache-guard.test.js',
   'tests/meter-settings-locator.test.js',
   'tests/meter-storage-proxy.test.js',
   'tests/meter-issue225-proxy-recovery.test.js',
@@ -345,6 +346,7 @@ const TEST_FILES = [
   'tests/rsi-w32-pro3-config-sync-hardening.test.js',
   'tests/rsi-w32-pro2-ide-bridge-media-preview.test.js',
   'tests/rsi-w32-pro1-ledger-export-requests-table.test.js',
+  'tests/meter-ledger-filter-and-query.test.js',
   'tests/rsi-w31-pro6-speed-community-lifecycle.test.js',
   'tests/rsi-w31-pro5-split-router-sidebar-perf.test.js',
   'tests/rsi-w31-pro4-usage-billing-accuracy.test.js',
@@ -502,7 +504,8 @@ const TEST_FILES = [
   'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
   'tests/meter-otlp-exporter.test.js',
   'tests/runtime-utils.test.js',
-  'tests/check-dead-functions.test.js'
+  'tests/check-dead-functions.test.js',
+  'tests/meter-reconciler-boundary-guards.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
