@@ -244,6 +244,11 @@ function omCollabEnsureStyles(containerEl) {
       --om-border: var(--ag-host-border, var(--border, rgba(148, 163, 184, 0.18)));
       --om-text: var(--ag-host-fg, var(--foreground, #ececef));
       --om-muted: var(--ag-host-fg-muted, var(--muted-foreground, #94a3b8));
+      --om-badge-bg: color-mix(in srgb, #60A5FA 18%, var(--om-bg));
+      --om-badge-fg: #93C5FD;
+      --om-status-ok-fg: #7FD193;
+      --om-status-warn-fg: #F0B65E;
+      --om-edge-label-fg: #A3B3C7;
       height: 100%;
       width: 100%;
       overflow-y: auto;
@@ -260,6 +265,14 @@ function omCollabEnsureStyles(containerEl) {
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }
+    .om-collab-scroll[data-om-theme="light"],
+    .om-collab-scroll[data-panel-tone="light"] {
+      --om-badge-bg: color-mix(in srgb, #1E40AF 12%, var(--om-bg));
+      --om-badge-fg: #1E40AF;
+      --om-status-ok-fg: #1E6B34;
+      --om-status-warn-fg: #8A4F08;
+      --om-edge-label-fg: #475569;
     }
     .om-collab-banner {
       display: flex;
@@ -621,8 +634,8 @@ function omCollabEnsureStyles(containerEl) {
       font-size: 10px;
       padding: 1px 6px;
       border-radius: 999px;
-      background: color-mix(in srgb, var(--om-accent) 16%, transparent);
-      color: var(--om-accent);
+      background: var(--om-badge-bg, color-mix(in srgb, #60A5FA 18%, var(--om-bg)));
+      color: var(--om-badge-fg, #93C5FD);
       flex-shrink: 0;
     }
     .om-collab-mini-bar {
@@ -805,6 +818,34 @@ function omCollabEnsureStyles(containerEl) {
       max-height: 220px;
       overflow-y: auto;
     }
+    html[data-ag-lite-mode="true"] .om-collab-scroll *,
+    html[data-ag-lite-mode="true"] .om-collab-scroll *::before,
+    html[data-ag-lite-mode="true"] .om-collab-scroll *::after,
+    body[data-ag-lite-mode="true"] .om-collab-scroll *,
+    body[data-ag-lite-mode="true"] .om-collab-scroll *::before,
+    body[data-ag-lite-mode="true"] .om-collab-scroll *::after,
+    :host([data-ag-lite-mode="true"]) .om-collab-scroll *,
+    :host-context(html[data-ag-lite-mode="true"]) .om-collab-scroll *,
+    :host-context(body[data-ag-lite-mode="true"]) .om-collab-scroll * {
+      animation: none !important;
+      transition: none !important;
+      will-change: auto !important;
+    }
+    html[data-ag-lite-mode="true"] .om-collab-scroll .om-collab-status-dot,
+    html[data-ag-lite-mode="true"] .om-collab-scroll .om-collab-status-dot.is-running,
+    body[data-ag-lite-mode="true"] .om-collab-scroll .om-collab-status-dot,
+    body[data-ag-lite-mode="true"] .om-collab-scroll .om-collab-status-dot.is-running,
+    :host([data-ag-lite-mode="true"]) .om-collab-scroll .om-collab-status-dot,
+    :host([data-ag-lite-mode="true"]) .om-collab-scroll .om-collab-status-dot.is-running,
+    :host-context(html[data-ag-lite-mode="true"]) .om-collab-scroll .om-collab-status-dot,
+    :host-context(html[data-ag-lite-mode="true"]) .om-collab-scroll .om-collab-status-dot.is-running,
+    :host-context(body[data-ag-lite-mode="true"]) .om-collab-scroll .om-collab-status-dot,
+    :host-context(body[data-ag-lite-mode="true"]) .om-collab-scroll .om-collab-status-dot.is-running {
+      animation: none !important;
+      transform: none !important;
+      opacity: 1 !important;
+      will-change: auto !important;
+    }
   `;
   target.appendChild(st);
 }
@@ -958,39 +999,33 @@ function omCollabFnv1aMixNum(hash, num) {
 }
 
 function omCollabFnv1aMixStr(hash, val) {
-  let h = hash >>> 0;
-  if (typeof val !== 'string') {
-    if (val === null || val === undefined) return Math.imul(h ^ 1, 16777619) >>> 0;
-    if (typeof val === 'number') return Math.imul(h ^ (val | 0), 16777619) >>> 0;
-    return Math.imul(h ^ (val ? 3 : 2), 16777619) >>> 0;
-  }
-  const len = val.length;
-  h = Math.imul(h ^ len, 16777619) >>> 0;
-  if (len === 0) return h;
-  if (len <= 12) {
-    for (let i = 0; i < len; i += 1) {
-      h = Math.imul(h ^ val.charCodeAt(i), 16777619) >>> 0;
+  let h = hash | 0;
+  if (typeof val === 'string') {
+    const len = val.length;
+    h = Math.imul(h ^ len, 16777619);
+    if (len === 0) return h;
+    if (len === 1) return Math.imul(h ^ val.charCodeAt(0), 16777619);
+    if (len <= 4) {
+      return Math.imul(h ^ ((val.charCodeAt(0) << 16) ^ val.charCodeAt(len - 1) ^ (val.charCodeAt(len >> 1) << 8)), 16777619);
     }
-    return h;
+    const a = (val.charCodeAt(0) << 16) ^ val.charCodeAt(len - 1);
+    const b = (val.charCodeAt(len >> 1) << 16) ^ val.charCodeAt(len - 2);
+    h = Math.imul(h ^ a, 16777619);
+    return Math.imul(h ^ b, 16777619);
   }
-  const m1 = (val.charCodeAt(0) << 16) ^ val.charCodeAt(len - 1);
-  const m2 = (val.charCodeAt(len >> 2) << 16) ^ val.charCodeAt(len >> 1);
-  const m3 = (val.charCodeAt((len * 3) >> 2) << 16) ^ val.charCodeAt(len - 3);
-  const m4 = (val.charCodeAt(2) << 16) ^ val.charCodeAt((len * 5) >> 3);
-  h = Math.imul(h ^ m1, 16777619) >>> 0;
-  h = Math.imul(h ^ m2, 16777619) >>> 0;
-  h = Math.imul(h ^ m3, 16777619) >>> 0;
-  return Math.imul(h ^ m4, 16777619) >>> 0;
+  if (val === null || val === undefined) return Math.imul(h ^ 1, 16777619);
+  if (typeof val === 'number') return Math.imul(h ^ (val | 0), 16777619);
+  return Math.imul(h ^ (val ? 3 : 2), 16777619);
 }
 
 function omCollabMixTimestamp(hash, tsVal) {
   if (typeof tsVal !== 'number' || tsVal !== tsVal) {
-    return Math.imul((hash ^ 0x5bd1e995) >>> 0, 16777619) >>> 0;
+    return Math.imul(hash ^ 0x5bd1e995, 16777619);
   }
   const lo = tsVal | 0;
   const hi = (tsVal / 4294967296) | 0;
-  const h = Math.imul((hash ^ lo) >>> 0, 16777619) >>> 0;
-  return hi !== 0 ? (Math.imul(h ^ hi, 16777619) >>> 0) : h;
+  const h = Math.imul(hash ^ lo, 16777619);
+  return hi !== 0 ? Math.imul(h ^ hi, 16777619) : h;
 }
 
 function omCollabResolveSessionKey(rawData) {
@@ -1010,14 +1045,58 @@ function omCollabResolveSessionKey(rawData) {
   return typeof raw === 'string' ? raw.trim() : String(raw || '').trim();
 }
 
-function omCollabResolveTheme(opts, containerEl, doc) {
-  if (opts && opts.theme) return typeof opts.theme === 'string' ? opts.theme : String(opts.theme);
+function omCollabNormalizeTone(raw) {
+  if (!raw) return '';
+  if (raw === 'light' || raw === 'dark') return raw;
+  const s = String(raw).trim().toLowerCase();
+  return (s === 'light' || s === 'dark') ? s : '';
+}
+
+function omCollabGetCachedMeterHost(doc, cacheBox = null, forceRefresh = false) {
+  if (!doc || typeof doc.getElementById !== 'function') return null;
+  if (!forceRefresh && cacheBox && cacheBox.initialized) {
+    const cached = cacheBox.node;
+    if (cached === null) {
+      if (!omCollabNormalizeTone(doc.documentElement?.getAttribute?.('data-ag-popover-tone'))) {
+        return null;
+      }
+    } else if (cached && cached.isConnected !== false) {
+      return cached;
+    }
+  }
+  const found = doc.getElementById('ag-context-meter') || null;
+  if (cacheBox) {
+    cacheBox.initialized = true;
+    cacheBox.node = found;
+  }
+  return found;
+}
+
+function omCollabResolveTheme(opts, containerEl, doc, cacheBox = null, forceRefreshMeter = false) {
+  const explicitTone = omCollabNormalizeTone(opts && opts.panelTone);
+  if (explicitTone) return explicitTone;
   let cur = containerEl;
   let depth = 0;
+  while (cur && depth < 24) {
+    if (cur.nodeType === 1 && typeof cur.getAttribute === 'function') {
+      const pt = omCollabNormalizeTone(cur.getAttribute('data-panel-tone'));
+      if (pt) return pt;
+    }
+    cur = cur.parentElement || cur.parentNode || cur.host || null;
+    depth += 1;
+  }
+  const meterHost = omCollabGetCachedMeterHost(doc, cacheBox, forceRefreshMeter);
+  const meterTone = omCollabNormalizeTone(meterHost?.getAttribute?.('data-panel-tone'));
+  if (meterTone) return meterTone;
+  const popTone = omCollabNormalizeTone(doc?.documentElement?.getAttribute?.('data-ag-popover-tone'));
+  if (popTone) return popTone;
+  if (opts && opts.theme) return typeof opts.theme === 'string' ? opts.theme : String(opts.theme);
+  cur = containerEl;
+  depth = 0;
   while (cur && depth < 12) {
     const dt = cur.getAttribute?.('data-theme') || cur.getAttribute?.('data-om-theme');
     if (dt) return typeof dt === 'string' ? dt : String(dt);
-    cur = cur.parentElement || cur.parentNode || null;
+    cur = cur.parentElement || cur.parentNode || cur.host || null;
     depth += 1;
   }
   const rootTheme = doc?.documentElement?.getAttribute?.('data-theme')
@@ -1027,6 +1106,37 @@ function omCollabResolveTheme(opts, containerEl, doc) {
     return 'light';
   }
   return 'dark';
+}
+
+function omCollabMixAgentFast(h1, ag, idxTag) {
+  if (!ag || typeof ag !== 'object') {
+    return Math.imul(h1 ^ (idxTag + 17), 16777619);
+  }
+  let h = omCollabFnv1aMixStr(h1, ag.childCid || ag.id || '');
+  h = omCollabFnv1aMixStr(h, ag.role || '');
+  h = omCollabFnv1aMixStr(h, ag.title || '');
+  h = omCollabFnv1aMixStr(h, ag.status || '');
+  h = omCollabFnv1aMixStr(h, ag.modelLabel || '');
+  const cw = ag.cacheWriteTokens !== undefined
+    ? ag.cacheWriteTokens
+    : (ag.cacheCreationTokens ?? ag.cacheCreationInputTokens ?? 0);
+  const tMix1 = (ag.totalTokens | 0) ^ ((ag.inputTokens | 0) << 1) ^ ((cw | 0) << 2);
+  const tMix2 = (ag.cacheReadTokens | 0) ^ ((ag.outputTokens | 0) << 1) ^ ((ag.turnCount | 0) << 8) ^ (((ag.callCount ?? ag.stepCount) | 0) << 14);
+  const msgCnt = ag.messageCount !== undefined ? ag.messageCount : ((ag.sentCount | 0) + (ag.receivedCount | 0));
+  const durMs = ag.durationSec != null ? ((ag.durationSec * 1000) | 0) : -1;
+  const tMix3 = (msgCnt | 0) ^ (durMs << 6) ^ (((ag.contextPct || 0) * 10) | 0);
+  h = Math.imul(h ^ tMix1, 16777619);
+  h = Math.imul(h ^ tMix2, 16777619);
+  h = Math.imul(h ^ tMix3, 16777619);
+  const ts = ag.lastMessageAtMs !== undefined
+    ? ag.lastMessageAtMs
+    : (ag.updatedAtMs !== undefined ? ag.updatedAtMs : (ag.timestamp ?? ag.updatedAt));
+  h = omCollabMixTimestamp(h, ts);
+  const mbList = ag.modelBreakdown;
+  if (mbList && mbList.length > 0) {
+    h = Math.imul(h ^ mbList.length ^ (mbList[0]?.totalTokens | 0), 16777619);
+  }
+  return h;
 }
 
 function omCollabComputeRawDataDigest(rawData) {
@@ -1042,8 +1152,8 @@ function omCollabComputeRawDataDigest(rawData) {
   const cross = hub?.collaborationTimeline;
   const receipts = hub?.interactionReceipts;
 
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
+  let h1 = 0x811c9dc5 | 0;
+  let h2 = 0x9e3779b9 | 0;
 
   h1 = omCollabFnv1aMixStr(h1, rawData.sessionId || rawData.route || rawData.cascadeId || '');
   h1 = omCollabFnv1aMixStr(h1, rawData.sessionTitle || (tl !== rawData ? tl?.sessionTitle : '') || '');
@@ -1051,58 +1161,28 @@ function omCollabComputeRawDataDigest(rawData) {
     h1 = omCollabFnv1aMixStr(h1, latest.modelLabel || '');
     const used = latest.actual ?? latest.postCompactEstimate ?? 0;
     const bgt = latest.budget ?? latest.serviceLimit ?? 0;
-    h1 = Math.imul(h1 ^ ((used | 0) ^ ((bgt | 0) << 1)), 16777619) >>> 0;
+    h1 = Math.imul(h1 ^ ((used | 0) ^ ((bgt | 0) << 1)), 16777619);
   } else {
-    h1 = Math.imul(h1 ^ ((rawData.contextUsed | 0) ^ ((rawData.contextBudget | 0) << 1)), 16777619) >>> 0;
+    h1 = Math.imul(h1 ^ ((rawData.contextUsed | 0) ^ ((rawData.contextBudget | 0) << 1)), 16777619);
   }
-  h1 = Math.imul(h1 ^ (turns && typeof turns.length === 'number' ? turns.length : 0), 16777619) >>> 0;
+  h1 = Math.imul(h1 ^ (turns && typeof turns.length === 'number' ? turns.length : 0), 16777619);
   if (totals) {
     const cwTot = totals.cacheWriteTokens ?? totals.cacheCreationTokens ?? totals.cacheCreationInputTokens ?? 0;
     const tokMix = (totals.totalTokens | 0) ^ ((totals.inputTokens | 0) << 1) ^ ((cwTot | 0) << 2) ^ ((totals.cacheReadTokens | 0) << 3) ^ ((totals.outputTokens | 0) << 4);
-    h1 = Math.imul(h1 ^ tokMix, 16777619) >>> 0;
+    h1 = Math.imul(h1 ^ tokMix, 16777619);
   }
-  h2 = Math.imul(h2 ^ h1, 0x85ebca6b) >>> 0;
+  h2 = Math.imul(h2 ^ h1, 0x85ebca6b);
 
-  const mixAgentFast = (ag, idxTag) => {
-    if (!ag || typeof ag !== 'object') {
-      h1 = Math.imul(h1 ^ (idxTag + 17), 16777619) >>> 0;
-      return;
-    }
-    h1 = omCollabFnv1aMixStr(h1, ag.childCid || ag.id || '');
-    h1 = omCollabFnv1aMixStr(h1, ag.role || '');
-    h1 = omCollabFnv1aMixStr(h1, ag.title || '');
-    h1 = omCollabFnv1aMixStr(h1, ag.status || '');
-    h1 = omCollabFnv1aMixStr(h1, ag.modelLabel || '');
-    const cw = ag.cacheWriteTokens !== undefined
-      ? ag.cacheWriteTokens
-      : (ag.cacheCreationTokens ?? ag.cacheCreationInputTokens ?? 0);
-    const tMix1 = (ag.totalTokens | 0) ^ ((ag.inputTokens | 0) << 1) ^ ((cw | 0) << 2);
-    const tMix2 = (ag.cacheReadTokens | 0) ^ ((ag.outputTokens | 0) << 1) ^ ((ag.turnCount | 0) << 8) ^ (((ag.callCount ?? ag.stepCount) | 0) << 14);
-    const msgCnt = ag.messageCount !== undefined ? ag.messageCount : ((ag.sentCount | 0) + (ag.receivedCount | 0));
-    const durMs = ag.durationSec != null ? ((ag.durationSec * 1000) | 0) : -1;
-    const tMix3 = (msgCnt | 0) ^ (durMs << 6) ^ (((ag.contextPct || 0) * 10) | 0);
-    h1 = Math.imul(h1 ^ tMix1, 16777619) >>> 0;
-    h1 = Math.imul(h1 ^ tMix2, 16777619) >>> 0;
-    h1 = Math.imul(h1 ^ tMix3, 16777619) >>> 0;
-    const ts = ag.lastMessageAtMs !== undefined
-      ? ag.lastMessageAtMs
-      : (ag.updatedAtMs !== undefined ? ag.updatedAtMs : (ag.timestamp ?? ag.updatedAt));
-    h1 = omCollabMixTimestamp(h1, ts);
-    const mbList = ag.modelBreakdown;
-    if (mbList && mbList.length > 0) {
-      h1 = Math.imul(h1 ^ mbList.length ^ (mbList[0]?.totalTokens | 0), 16777619) >>> 0;
-    }
-    h2 = Math.imul(h2 ^ h1, 0x85ebca6b) >>> 0;
-  };
-
-  mixAgentFast(mainRaw, -1);
+  h1 = omCollabMixAgentFast(h1, mainRaw, -1);
+  h2 = Math.imul(h2 ^ h1, 0x85ebca6b);
   let validSubs = 0;
   const sLen = subagents && typeof subagents.length === 'number' ? subagents.length : 0;
   for (let i = 0; i < sLen; i += 1) {
     const s = subagents[i];
     if (!s) continue;
     validSubs += 1;
-    mixAgentFast(s, i);
+    h1 = omCollabMixAgentFast(h1, s, i);
+    h2 = Math.imul(h2 ^ h1, 0x85ebca6b);
   }
 
   let validTasks = 0;
@@ -1118,7 +1198,7 @@ function omCollabComputeRawDataDigest(rawData) {
     if (tk.updatedAtMs !== undefined || tk.timestamp !== undefined) {
       h1 = omCollabMixTimestamp(h1, tk.updatedAtMs ?? tk.timestamp);
     }
-    h2 = Math.imul(h2 ^ h1, 0xc2b2ae35) >>> 0;
+    h2 = Math.imul(h2 ^ h1, 0xc2b2ae35);
   }
 
   let validCross = 0;
@@ -1128,13 +1208,13 @@ function omCollabComputeRawDataDigest(rawData) {
     if (!ev) continue;
     validCross += 1;
     const stepTok = ((ev.stepIndex | 0) << 16) ^ (ev.totalTokens | 0) ^ (((ev.durationSec || 0) * 100) | 0);
-    h1 = Math.imul(h1 ^ stepTok, 16777619) >>> 0;
+    h1 = Math.imul(h1 ^ stepTok, 16777619);
     h1 = omCollabFnv1aMixStr(h1, ev.kind || '');
     h1 = omCollabFnv1aMixStr(h1, ev.status || '');
     h1 = omCollabFnv1aMixStr(h1, ev.childCid || ev.agentId || ev.role || '');
     h1 = omCollabFnv1aMixStr(h1, ev.detail || ev.summary || '');
     if (ev.timestamp !== undefined) h1 = omCollabMixTimestamp(h1, ev.timestamp);
-    h2 = Math.imul(h2 ^ h1, 0x85ebca6b) >>> 0;
+    h2 = Math.imul(h2 ^ h1, 0x85ebca6b);
   }
 
   let validReceipts = 0;
@@ -1143,14 +1223,14 @@ function omCollabComputeRawDataDigest(rawData) {
     const rc = receipts[i];
     if (!rc) continue;
     validReceipts += 1;
-    h1 = Math.imul(h1 ^ (rc.stepIndex | 0), 16777619) >>> 0;
+    h1 = Math.imul(h1 ^ (rc.stepIndex | 0), 16777619);
     h1 = omCollabFnv1aMixStr(h1, rc.id || '');
     h1 = omCollabFnv1aMixStr(h1, rc.kind || '');
     h1 = omCollabFnv1aMixStr(h1, rc.status || '');
     h1 = omCollabFnv1aMixStr(h1, rc.summary || '');
     h1 = omCollabFnv1aMixStr(h1, rc.detail || '');
     if (rc.timestamp !== undefined) h1 = omCollabMixTimestamp(h1, rc.timestamp);
-    h2 = Math.imul(h2 ^ h1, 0xc2b2ae35) >>> 0;
+    h2 = Math.imul(h2 ^ h1, 0xc2b2ae35);
   }
 
   const totalAgents = 1 + validSubs;
@@ -1363,10 +1443,11 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
   };
 
   const supportsBubbling = omCollabDetectEventBubbling(doc);
+  const meterHostCache = { initialized: false, node: null };
 
   const st = {
     lang: omCollabResolveLang(opts.lang),
-    theme: omCollabResolveTheme(opts, containerEl, doc),
+    theme: omCollabResolveTheme(opts, containerEl, doc, meterHostCache),
     sessionKey: omCollabResolveSessionKey(data),
     active: opts.active !== false,
     disposed: false,
@@ -1472,21 +1553,27 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
       return {
         kind: 'search',
         key: searchKind,
+        node: activeEl,
+        value: String(activeEl.value ?? ''),
         selStart: typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null,
-        selEnd: typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null
+        selEnd: typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null,
+        selDir: typeof activeEl.selectionDirection === 'string' ? activeEl.selectionDirection : 'none',
+        scrollLeft: typeof activeEl.scrollLeft === 'number' ? activeEl.scrollLeft : 0
       };
     }
     const subTabKey = activeEl.getAttribute?.('data-om-collab-subtab');
-    if (subTabKey) return { kind: 'subtab', key: subTabKey };
+    if (subTabKey) return { kind: 'subtab', key: subTabKey, node: activeEl };
     const nodeKey = activeEl.getAttribute?.('data-om-collab-node');
-    if (nodeKey) return { kind: 'node', key: nodeKey };
+    if (nodeKey) return { kind: 'node', key: nodeKey, node: activeEl };
     const evRowKey = activeEl.getAttribute?.('data-om-collab-event-row');
-    if (evRowKey) return { kind: 'eventRow', key: evRowKey };
+    if (evRowKey) return { kind: 'eventRow', key: evRowKey, node: activeEl };
     return null;
   }
 
   function restoreFocusSnapshot(focusSnap) {
     if (!focusSnap) return;
+    const rootNode = typeof scrollRoot.getRootNode === 'function' ? scrollRoot.getRootNode() : doc;
+    const curActiveEl = (rootNode && rootNode.activeElement) || doc.activeElement;
     const esc = (v) => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(String(v)) : String(v).replace(/"/g, '\\"'));
     let target = null;
     if (focusSnap.kind === 'search') {
@@ -1499,9 +1586,35 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
       target = scrollRoot.querySelector(`[data-om-collab-event-row="${esc(focusSnap.key)}"]`);
     }
     if (!target) return;
-    try { target.focus?.({ preventScroll: true }); } catch { }
-    if (focusSnap.kind === 'search' && focusSnap.selStart != null && focusSnap.selEnd != null && typeof target.setSelectionRange === 'function') {
-      try { target.setSelectionRange(focusSnap.selStart, focusSnap.selEnd); } catch { }
+    if (focusSnap.kind === 'search') {
+      const isComposing = focusSnap.key === 'cross' ? st.crossComposing : st.eventComposing;
+      const sameNodeAndValue = focusSnap.node === target
+        && curActiveEl === target
+        && focusSnap.value !== undefined
+        && String(target.value ?? '') === String(focusSnap.value);
+      if (sameNodeAndValue) {
+        if (typeof focusSnap.scrollLeft === 'number' && focusSnap.scrollLeft >= 0 && target.scrollLeft !== focusSnap.scrollLeft) {
+          target.scrollLeft = focusSnap.scrollLeft;
+        }
+        return;
+      }
+      if (curActiveEl !== target) {
+        try { target.focus?.({ preventScroll: true }); } catch { }
+      }
+      if (!isComposing && focusSnap.selStart != null && focusSnap.selEnd != null && typeof target.setSelectionRange === 'function') {
+        try {
+          target.setSelectionRange(focusSnap.selStart, focusSnap.selEnd, focusSnap.selDir || 'none');
+        } catch {
+          try { target.setSelectionRange(focusSnap.selStart, focusSnap.selEnd); } catch { }
+        }
+      }
+      if (typeof focusSnap.scrollLeft === 'number' && focusSnap.scrollLeft >= 0) {
+        try { target.scrollLeft = focusSnap.scrollLeft; } catch { }
+      }
+      return;
+    }
+    if (curActiveEl !== target) {
+      try { target.focus?.({ preventScroll: true }); } catch { }
     }
   }
 
@@ -1584,8 +1697,19 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
   scrollRoot.setAttribute('data-om-session-view-body', 'collab');
   scrollRoot.setAttribute('data-om-view-scroll', 'collab');
   scrollRoot.setAttribute('data-om-theme', st.theme);
+  scrollRoot.setAttribute('data-panel-tone', st.theme);
   if (isCollabHostHidden()) scrollRoot.setAttribute('data-om-motion-paused', 'true');
   containerEl.replaceChildren(scrollRoot);
+
+  const onThemePaletteChange = () => {
+    if (st.disposed) return;
+    const nextTheme = omCollabResolveTheme(st.opts, containerEl, doc, meterHostCache, true);
+    if (nextTheme !== st.theme) {
+      st.theme = nextTheme;
+    }
+    scrollRoot.setAttribute('data-om-theme', st.theme);
+    scrollRoot.setAttribute('data-panel-tone', st.theme);
+  };
 
   const flushPendingRenderIfVisible = () => {
     if (st.disposed) return;
@@ -1607,6 +1731,8 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
   try { win?.addEventListener?.('focus', onVisibilityChange); } catch { }
   try { win?.addEventListener?.('resize', onVisibilityChange); } catch { }
   try { win?.addEventListener?.('blur', onVisibilityChange); } catch { }
+  try { win?.addEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
+  try { doc.addEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
 
   const ResizeObsCtor = win?.ResizeObserver || (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
   if (ResizeObsCtor) {
@@ -2209,7 +2335,7 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
       const durTxt = ag.durationSec != null ? `${omCollabDur(ag.durationSec)} · ` : '';
       leftF.textContent = `${durTxt}${ag.turnCount} ${copy.turnsSuffix} · ${ag.stepCount} ${copy.stepsSuffix}`;
       const rightF = doc.createElement('span');
-      rightF.style.color = 'var(--ag-viz-status-ok, #2F7A40)';
+      rightF.style.color = 'var(--om-status-ok-fg, #1E6B34)';
       rightF.textContent = ag.ctxPct != null ? `${ag.ctxPct}%` : '--%';
       foot.appendChild(leftF);
       foot.appendChild(rightF);
@@ -2333,7 +2459,8 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
 
   function buildCrossBodyContent(snap, selectedAgent, copy) {
     const f = doc.createDocumentFragment();
-    const cq = st.crossQuery.trim().toLowerCase();
+    const rawCq = st.pendingCrossQuery !== null ? st.pendingCrossQuery : st.crossQuery;
+    const cq = String(rawCq || '').trim().toLowerCase();
     let visCross = snap.crossEvents.filter(ev => {
       if (!omCollabMatchesSelectedAgent(ev, st.selectedAgentId, selectedAgent, 'cross')) return false;
       if (!cq) return true;
@@ -2675,7 +2802,7 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
         cnt.setAttribute('text-anchor', 'middle');
         if (hasReverse) cnt.setAttribute('dominant-baseline', 'central');
         cnt.setAttribute('font-size', '9.5');
-        cnt.setAttribute('fill', 'rgba(148,163,184,0.85)');
+        cnt.setAttribute('fill', 'var(--om-edge-label-fg, #475569)');
         cnt.setAttribute('data-om-collab-edge-label', `${e.fromId}->${e.toId}`);
         cnt.textContent = '×' + e.count;
         relSvg.appendChild(cnt);
@@ -2743,7 +2870,8 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
   }
 
   function buildEventBodyContent(snap, selectedAgent, copy) {
-    const eq = st.eventQuery.trim().toLowerCase();
+    const rawEq = st.pendingEventQuery !== null ? st.pendingEventQuery : st.eventQuery;
+    const eq = String(rawEq || '').trim().toLowerCase();
     const visReceipts = snap.receipts.filter(rc => {
       if (!omCollabMatchesSelectedAgent(rc, st.selectedAgentId, selectedAgent, 'receipt')) return false;
       if (st.eventFilter !== 'all' && classifyEventKind(rc) !== st.eventFilter) return false;
@@ -2819,6 +2947,39 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
     return evSplit;
   }
 
+  function replaceEventBodyPreservingScroll(eventBodyEl, snap, selectedAgent, copy) {
+    if (!eventBodyEl) return;
+    const prevEventListTop = eventBodyEl.querySelector?.('.om-collab-list')?.scrollTop || 0;
+    const prevEventListLeft = eventBodyEl.querySelector?.('.om-collab-list')?.scrollLeft || 0;
+    const prevDetailBox = eventBodyEl.querySelector?.('[data-om-collab-event-detail], .om-collab-detail-box') || null;
+    const prevDetailTop = prevDetailBox ? (prevDetailBox.scrollTop || 0) : 0;
+    const prevDetailLeft = prevDetailBox ? (prevDetailBox.scrollLeft || 0) : 0;
+    const prevDetailPre = eventBodyEl.querySelector?.('.om-collab-pre') || null;
+    const prevDetailPreTop = prevDetailPre ? (prevDetailPre.scrollTop || 0) : 0;
+    const prevDetailPreLeft = prevDetailPre ? (prevDetailPre.scrollLeft || 0) : 0;
+    const prevSelectedId = st.selectedEventId;
+
+    eventBodyEl.replaceChildren(buildEventBodyContent(snap, selectedAgent, copy));
+
+    const nextEventList = eventBodyEl.querySelector?.('.om-collab-list');
+    if (nextEventList) {
+      if (prevEventListTop > 0) nextEventList.scrollTop = prevEventListTop;
+      if (prevEventListLeft > 0) nextEventList.scrollLeft = prevEventListLeft;
+    }
+    if (prevSelectedId != null && st.selectedEventId === prevSelectedId) {
+      const nextDetailBox = eventBodyEl.querySelector?.('[data-om-collab-event-detail], .om-collab-detail-box') || null;
+      if (nextDetailBox) {
+        if (prevDetailTop > 0) nextDetailBox.scrollTop = prevDetailTop;
+        if (prevDetailLeft > 0) nextDetailBox.scrollLeft = prevDetailLeft;
+      }
+      const nextDetailPre = eventBodyEl.querySelector?.('.om-collab-pre') || null;
+      if (nextDetailPre) {
+        if (prevDetailPreTop > 0) nextDetailPre.scrollTop = prevDetailPreTop;
+        if (prevDetailPreLeft > 0) nextDetailPre.scrollLeft = prevDetailPreLeft;
+      }
+    }
+  }
+
   function applySearchQueryChange(kind, rawValue, focusOverride = null) {
     if (st.disposed) return;
     const normalized = String(rawValue || '');
@@ -2838,7 +2999,7 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
       if (kind === 'cross') {
         shell.boardRefs.crossBody.replaceChildren(buildCrossBodyContent(snap, selectedAgent, copy));
       } else {
-        shell.boardRefs.eventBody.replaceChildren(buildEventBodyContent(snap, selectedAgent, copy));
+        replaceEventBodyPreservingScroll(shell.boardRefs.eventBody, snap, selectedAgent, copy);
       }
       st.paneRenderCounts.board += 1;
       st.dirtyPanes.board = false;
@@ -3078,12 +3239,11 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
       const refs = ensureBoardShell();
       const prevCrossListTop = refs.crossBody.querySelector?.('.om-collab-list')?.scrollTop || 0;
       const prevTasksListTop = refs.tasksBody.querySelector?.('.om-collab-list')?.scrollTop || 0;
-      const prevEventListTop = refs.eventBody.querySelector?.('.om-collab-list')?.scrollTop || 0;
       refs.crossTitle.textContent = copy.crossTitle;
       refs.crossMeta.textContent = `${snap.crossEvents.length} ${copy.recordsLabel} · ${snap.nodes.length} ${copy.lanesLabel}`;
       refs.cSearch.placeholder = copy.searchAgent;
       refs.cSearch.setAttribute('aria-label', copy.searchAgent);
-      if (!st.crossComposing && st.crossSearchTimer == null && refs.cSearch.value !== st.crossQuery) {
+      if (!st.crossComposing && st.crossSearchTimer == null && st.pendingCrossQuery === null && refs.cSearch.value !== st.crossQuery) {
         refs.cSearch.value = st.crossQuery;
       }
       refs.crossSort.replaceChildren(buildCrossSortContent(copy));
@@ -3101,12 +3261,10 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
       refs.eventFilters.replaceChildren(buildEventFilterContent(snap, copy));
       refs.eSearch.placeholder = copy.searchEvent;
       refs.eSearch.setAttribute('aria-label', copy.searchEvent);
-      if (!st.eventComposing && st.eventSearchTimer == null && refs.eSearch.value !== st.eventQuery) {
+      if (!st.eventComposing && st.eventSearchTimer == null && st.pendingEventQuery === null && refs.eSearch.value !== st.eventQuery) {
         refs.eSearch.value = st.eventQuery;
       }
-      refs.eventBody.replaceChildren(buildEventBodyContent(snap, selectedAgent, copy));
-      const nextEventList = refs.eventBody.querySelector?.('.om-collab-list');
-      if (nextEventList && prevEventListTop > 0) nextEventList.scrollTop = prevEventListTop;
+      replaceEventBodyPreservingScroll(refs.eventBody, snap, selectedAgent, copy);
     }
     st.dirtyPanes[tabKey] = false;
     st.paneRenderCounts[tabKey] += 1;
@@ -3123,6 +3281,7 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
   function renderAll(prebuiltSnap = null, focusOverride = null, renderOpts = null) {
     if (st.disposed) return;
     scrollRoot.setAttribute('data-om-theme', st.theme);
+    scrollRoot.setAttribute('data-panel-tone', st.theme);
     const focusSnap = focusOverride || captureFocusSnapshot();
     const copy = omCollabGetCopy(st.lang);
     const rawDigest = renderOpts?.rawDigest || omCollabComputeRawDataDigest(st.data);
@@ -3251,10 +3410,11 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
         st.searchDebounceMs = resolveDebounceMs(nextOpts.searchDebounceMs);
       }
     }
-    const nextTheme = omCollabResolveTheme(st.opts, containerEl, doc);
+    const nextTheme = omCollabResolveTheme(st.opts, containerEl, doc, meterHostCache);
     if (nextTheme !== st.theme) {
       st.theme = nextTheme;
       scrollRoot.setAttribute('data-om-theme', nextTheme);
+      scrollRoot.setAttribute('data-panel-tone', nextTheme);
     }
     if (!st.active) return;
     const hostHidden = isCollabHostHidden();
@@ -3306,6 +3466,8 @@ function renderAgentCollabInto(containerEl, data, opts = {}) {
     try { win?.removeEventListener?.('focus', onVisibilityChange); } catch { }
     try { win?.removeEventListener?.('resize', onVisibilityChange); } catch { }
     try { win?.removeEventListener?.('blur', onVisibilityChange); } catch { }
+    try { win?.removeEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
+    try { doc.removeEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
     st.sigSnapCache.clear();
     st.cachedSnap = null;
     st.data = null;
@@ -3422,7 +3584,8 @@ function renderAgentCollabHubWidget(tl) {
 
   const docRef = workspaceBox.ownerDocument || (typeof document !== 'undefined' ? document : null);
   const widgetLang = omCollabResolveLang(typeof currentPanelLanguage !== 'undefined' ? currentPanelLanguage : 'zh-CN');
-  const widgetTheme = omCollabResolveTheme(null, workspaceBox, docRef);
+  const widgetMeterCache = workspaceBox.__omMeterHostCache || (workspaceBox.__omMeterHostCache = { initialized: false, node: null });
+  const widgetTheme = omCollabResolveTheme(null, workspaceBox, docRef, widgetMeterCache);
   const nextSessionKey = omCollabResolveSessionKey(tl);
   if (nextSessionKey && workspaceBox.__omWidgetSessionKey && nextSessionKey !== workspaceBox.__omWidgetSessionKey) {
     if (typeof state === 'object' && state) {
