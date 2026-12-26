@@ -1,0 +1,2343 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const {
+  withPricingDatabaseSync,
+  upsertSqliteLedgerCallsSync,
+  getPricingLedgerSqlitePath
+} = require('../lib/meter-storage');
+const {
+  DEFAULT_RUBRIC_KEY,
+  MAX_NOTE_LENGTH,
+  listAnnotationConfigs,
+  upsertAnnotationConfig,
+  upsertRequestAnnotation,
+  deleteRequestAnnotation,
+  listRequestAnnotations,
+  loadAnnotationsIndexSync,
+  submitHttpRequestScores
+} = require('../lib/meter-annotations');
+const { LEDGER_CSV_COLUMNS, exportLedgerContentAsync } = require('../lib/meter-ledger-export');
+const { resolveNormalizedLedgerTokens } = require('../lib/meter-metrics-spec');
+const { createLiveRequestHandler } = require('../lib/live-host');
+const requestsTable = require('../src/renderer/requests-table');
+const core = require('../lib/meter-core');
+
+function parseCsvRows(csvText) {
+  const text = csvText.startsWith('\uFEFF') ? csvText.slice(1) : csvText;
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') i += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function seedSqliteLedger(ledgerJsonPath, callsArray) {
+  const upserts = callsArray.map((call) => ({ key: call.callId, value: call }));
+  const res = upsertSqliteLedgerCallsSync(ledgerJsonPath, {
+    version: '1.0.0',
+    updatedAt: new Date().toISOString(),
+    upserts
+  });
+  assert.equal(res.ok, true, 'SQLite ledger seed should succeed');
+  assert.equal(res.upserted, callsArray.length);
+}
+
+function stripAnnotationTablesToSimulateLegacyDb(sqlitePath) {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(sqlitePath);
+  try {
+    db.exec('DROP TABLE IF EXISTS request_annotations; DROP TABLE IF EXISTS annotation_configs;');
+  } finally {
+    db.close();
+  }
+}
+
+function createMockDom() {
+  class MockClassList {
+    constructor(el) {
+      this.el = el;
+      this.set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => c && this.set.add(c));
+      this.sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this.set.delete(c));
+      this.sync();
+    }
+    toggle(c, force) {
+      if (force === true) this.set.add(c);
+      else if (force === false) this.set.delete(c);
+      else if (this.set.has(c)) this.set.delete(c);
+      else this.set.add(c);
+      this.sync();
+      return this.set.has(c);
+    }
+    contains(c) {
+      return this.set.has(c);
+    }
+    sync() {
+      this.el._className = Array.from(this.set).join(' ');
+    }
+    setFromString(s) {
+      this.set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+      this.el._className = Array.from(this.set).join(' ');
+    }
+  }
+
+  class MockNode {
+    constructor(tag, doc, nodeType = 1) {
+      this.tagName = String(tag || '').toUpperCase();
+      this.nodeType = nodeType;
+      this.ownerDocument = doc;
+      this.parentElement = null;
+      this.parentNode = null;
+      this.children = [];
+      this.attrs = new Map();
+      this.listeners = new Map();
+      this.style = {
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue() {
+          return '';
+        }
+      };
+      this._className = '';
+      this.classList = new MockClassList(this);
+      this._textContent = '';
+      this.value = '';
+      this.hidden = false;
+      this.disabled = false;
+      this.title = '';
+      this.isConnected = true;
+      this.scrollTop = 0;
+      this.scrollHeight = 1000;
+      this.clientHeight = 500;
+      this.clientWidth = 1200;
+      this.shadowRoot = null;
+      this.host = null;
+    }
+    get childNodes() {
+      return this.children;
+    }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this.classList.setFromString(v);
+    }
+    get textContent() {
+      if (this.children.length === 0) return this._textContent;
+      return this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this.children = [];
+      this._textContent = v == null ? '' : String(v);
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    }
+    setAttribute(k, v) {
+      this.attrs.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
+    attachShadow() {
+      const sh = new MockNode('#shadow-root', this.ownerDocument, 11);
+      sh.host = this;
+      this.shadowRoot = sh;
+      return sh;
+    }
+    getRootNode() {
+      let cur = this;
+      while (cur.parentNode) cur = cur.parentNode;
+      return cur;
+    }
+    getBoundingClientRect() {
+      return { width: this.clientWidth, height: this.clientHeight, top: 0, left: 0 };
+    }
+    appendChild(child) {
+      if (!child) return child;
+      if (child.nodeType === 11 && !child.host) {
+        for (const ch of child.children.slice()) this.appendChild(ch);
+        child.children = [];
+        return child;
+      }
+      if (child.parentNode && child.parentNode !== this) {
+        const idx = child.parentNode.children.indexOf(child);
+        if (idx >= 0) child.parentNode.children.splice(idx, 1);
+      }
+      child.parentNode = this;
+      child.parentElement = this.nodeType === 1 ? this : null;
+      this.children.push(child);
+      return child;
+    }
+    append(...kids) {
+      for (const k of kids) this.appendChild(k);
+    }
+    replaceChildren(...kids) {
+      this.children = [];
+      for (const k of kids) this.appendChild(k);
+    }
+    insertBefore(newNode, refNode) {
+      if (!refNode) return this.appendChild(newNode);
+      const idx = this.children.indexOf(refNode);
+      if (idx < 0) return this.appendChild(newNode);
+      newNode.parentNode = this;
+      newNode.parentElement = this.nodeType === 1 ? this : null;
+      this.children.splice(idx, 0, newNode);
+      return newNode;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) {
+        this.children.splice(idx, 1);
+        child.parentNode = null;
+        child.parentElement = null;
+      }
+      return child;
+    }
+    remove() {
+      if (this.parentNode) this.parentNode.removeChild(this);
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    removeEventListener(type, fn) {
+      const arr = this.listeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    }
+    dispatchEvent(ev) {
+      const eventObj = Object.assign(
+        {
+          target: this,
+          currentTarget: this,
+          defaultPrevented: false,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this._stopped = true;
+          }
+        },
+        ev
+      );
+      let cur = this;
+      while (cur) {
+        eventObj.currentTarget = cur;
+        const arr = cur.listeners.get(eventObj.type) || [];
+        for (const fn of arr.slice()) fn(eventObj);
+        if (eventObj._stopped || !eventObj.bubbles) break;
+        cur = cur.parentNode;
+      }
+      return !eventObj.defaultPrevented;
+    }
+    click() {
+      this.dispatchEvent({ type: 'click', bubbles: true });
+    }
+    focus() {}
+    cloneNode(deep) {
+      const copy = new MockNode(this.tagName, this.ownerDocument, this.nodeType);
+      copy.className = this.className;
+      copy._textContent = this._textContent;
+      copy.title = this.title;
+      copy.value = this.value;
+      for (const [k, v] of this.attrs) copy.attrs.set(k, v);
+      if (deep) {
+        for (const ch of this.children) {
+          copy.appendChild(ch && ch.cloneNode ? ch.cloneNode(true) : ch);
+        }
+      }
+      return copy;
+    }
+    matches(sel) {
+      if (!sel) return false;
+      return sel.split(',').some((part) => {
+        const s = part.trim();
+        if (!s) return false;
+        const attrMatch = s.match(/^([a-zA-Z0-9_-]*)\[([^=\]]+)(?:="([^"]*)")?\]$/);
+        if (attrMatch) {
+          const [, tag, attr, val] = attrMatch;
+          if (tag && this.tagName !== tag.toUpperCase()) return false;
+          if (!this.attrs.has(attr)) return false;
+          return val === undefined ? true : this.attrs.get(attr) === val;
+        }
+        if (s.startsWith('.')) {
+          const classes = s.slice(1).split('.').filter(Boolean);
+          return classes.every((c) => this.classList.contains(c));
+        }
+        if (s.startsWith('#')) return this.id === s.slice(1);
+        return this.tagName === s.toUpperCase();
+      });
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur && cur.nodeType === 1) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const ch of n.children || []) {
+          if (ch.nodeType === 1) {
+            if (ch.matches(sel)) out.push(ch);
+            walk(ch);
+          }
+        }
+      };
+      walk(this);
+      return out;
+    }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+  }
+
+  const winListeners = new Map();
+  const win = {
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      const arr = winListeners.get(ev.type) || [];
+      for (const fn of arr.slice()) fn(ev);
+      return true;
+    },
+    CustomEvent: class CustomEvent {
+      constructor(type, init = {}) {
+        this.type = type;
+        this.detail = init.detail;
+      }
+    },
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id)
+  };
+
+  const doc = new MockNode('#document', null, 9);
+  doc.ownerDocument = doc;
+  doc.defaultView = win;
+  doc.head = new MockNode('head', doc);
+  doc.body = new MockNode('body', doc);
+  doc.appendChild(doc.head);
+  doc.appendChild(doc.body);
+  doc.createElement = (tag) => new MockNode(tag, doc, 1);
+  doc.createElementNS = (_ns, tag) => new MockNode(tag, doc, 1);
+  doc.createDocumentFragment = () => new MockNode('#fragment', doc, 11);
+  doc.createTextNode = (txt) => {
+    const n = new MockNode('#text', doc, 3);
+    n._textContent = String(txt ?? '');
+    return n;
+  };
+  doc.getElementById = (id) => doc.querySelector(`#${id}`);
+  return { doc, win };
+}
+
+test('1. Existing SQLite ledger auto-migrates annotation tables, seeds user_feedback, and preserves calls untouched', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-migrate-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const sqlitePath = getPricingLedgerSqlitePath(ledgerJsonPath);
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'legacy-call-1',
+        cascadeId: 'Cascade-Alpha-01',
+        stepIndex: 2,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1200,
+        outputTokens: 300,
+        timestamp: Date.UTC(2026, 9, 1, 10, 0, 0)
+      }
+    ]);
+    stripAnnotationTablesToSimulateLegacyDb(sqlitePath);
+
+    const res = withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .all()
+        .map((r) => r.name);
+      const callRow = db
+        .prepare('SELECT call_key, cascade_id_lower, payload FROM calls WHERE call_key = ?')
+        .get('legacy-call-1');
+      const rubric = db
+        .prepare(
+          'SELECT config_key, name, kind, is_builtin FROM annotation_configs WHERE config_key = ?'
+        )
+        .get(DEFAULT_RUBRIC_KEY);
+      return { tables, callRow, rubric };
+    });
+
+    assert.ok(res.tables.includes('annotation_configs'), 'annotation_configs table must exist');
+    assert.ok(res.tables.includes('request_annotations'), 'request_annotations table must exist');
+    assert.equal(res.callRow.call_key, 'legacy-call-1');
+    assert.equal(res.callRow.cascade_id_lower, 'cascade-alpha-01');
+    assert.equal(JSON.parse(res.callRow.payload).inputTokens, 1200);
+    assert.equal(res.rubric.config_key, DEFAULT_RUBRIC_KEY);
+    assert.equal(res.rubric.is_builtin, 1);
+
+    // Calling listAnnotationConfigs on the migrated DB returns the built-in rubric idempotently
+    const cfgRes = listAnnotationConfigs({ ledgerJsonPath });
+    assert.equal(cfgRes.ok, true);
+    assert.ok(cfgRes.configs.some((c) => c.configKey === DEFAULT_RUBRIC_KEY && c.isBuiltin));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('2. Annotation CRUD, 4000-char note bound, call_key <-> (cascade_id, step_index) cross-linking, and persistence across reopen', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-crud-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-step-7',
+        cascadeId: 'Sess-Cross-Link',
+        stepIndex: 7,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 150,
+        timestamp: Date.UTC(2026, 9, 2, 12, 0, 0)
+      }
+    ]);
+
+    // Save custom rubric
+    const rubricRes = upsertAnnotationConfig(
+      {
+        configKey: 'hallucination_audit',
+        name: 'Hallucination Audit',
+        kind: 'boolean',
+        description: 'Marks unsupported claims'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(rubricRes.ok, true);
+    assert.equal(rubricRes.config.configKey, 'hallucination_audit');
+
+    // Upsert annotation using only (cascadeId, stepIndex) -> auto-resolves call_key from calls table
+    const oversizedNote = 'A'.repeat(MAX_NOTE_LENGTH + 250) + '\0trailing';
+    const saved = upsertRequestAnnotation(
+      {
+        cascadeId: 'SESS-CROSS-LINK',
+        stepIndex: 7,
+        scoreBoolean: false,
+        scoreNumeric: 2,
+        labels: ['hallucination', 'slow', 'HALLUCINATION'],
+        note: oversizedNote
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saved.ok, true);
+    assert.equal(saved.annotation.callKey, 'call-step-7', 'must resolve call_key from calls table');
+    assert.equal(saved.annotation.cascadeIdLower, 'sess-cross-link');
+    assert.equal(saved.annotation.stepIndex, 7);
+    assert.equal(
+      saved.annotation.note.length,
+      MAX_NOTE_LENGTH,
+      'note must be bounded to 4000 chars'
+    );
+    assert.ok(!saved.annotation.note.includes('\0'), 'NUL bytes must be stripped');
+    assert.deepEqual(saved.annotation.labels, ['hallucination', 'slow']);
+
+    // Query by callKey -> finds annotation written via (cascadeId, stepIndex)
+    const byCall = listRequestAnnotations({ callKey: 'call-step-7' }, { ledgerJsonPath });
+    assert.equal(byCall.ok, true);
+    assert.equal(byCall.count, 1);
+    assert.equal(byCall.byCallKey['call-step-7'].sentiment, 'negative');
+    assert.equal(byCall.byCallKey['call-step-7'].numericValue, 2);
+
+    // Update same annotation to positive
+    const updated = upsertRequestAnnotation(
+      {
+        callKey: 'call-step-7',
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'Verified after fix'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(updated.ok, true);
+    assert.equal(
+      updated.annotation.annotationId,
+      saved.annotation.annotationId,
+      'upsert should update existing row'
+    );
+    assert.equal(updated.annotation.booleanValue, true);
+    assert.equal(updated.annotation.numericValue, 5);
+    assert.equal(updated.annotation.note, 'Verified after fix');
+
+    // Re-query by (cascadeId, stepIndex) -> reflects update
+    const byStep = listRequestAnnotations(
+      { cascadeId: 'sess-cross-link', stepIndex: 7 },
+      { ledgerJsonPath }
+    );
+    assert.equal(byStep.count, 1);
+    assert.equal(byStep.byCascadeStep['sess-cross-link#7'].sentiment, 'positive');
+
+    // Delete and verify persistence
+    const delRes = deleteRequestAnnotation({ callKey: 'call-step-7' }, { ledgerJsonPath });
+    assert.equal(delRes.ok, true);
+    assert.equal(delRes.deleted, 1);
+
+    const afterDel = listRequestAnnotations({ callKey: 'call-step-7' }, { ledgerJsonPath });
+    assert.equal(afterDel.count, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('3. Ledger CSV and JSON export includes annotation fields, supports annotationFilter, and neutralizes CSV formula injection', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-export-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+
+    const seedCalls = [
+      {
+        callId: 'exp-pos',
+        cascadeId: 'sess-exp',
+        stepIndex: 1,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 1000,
+        cacheReadTokens: 400,
+        cacheCreationInputTokens: 100,
+        inputIncludesCache: true,
+        outputTokens: 200,
+        timestamp: Date.UTC(2026, 9, 3, 10, 0, 0)
+      },
+      {
+        callId: 'exp-neg',
+        cascadeId: 'sess-exp',
+        stepIndex: 2,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 800,
+        cacheReadTokens: 200,
+        cacheWriteTokens: 50,
+        inputIncludesCacheWrite: true,
+        outputTokens: 150,
+        timestamp: Date.UTC(2026, 9, 3, 10, 1, 0)
+      },
+      {
+        callId: 'exp-none',
+        cascadeId: 'sess-exp',
+        stepIndex: 3,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 1000,
+        outputTokens: 200,
+        timestamp: Date.UTC(2026, 9, 3, 10, 2, 0)
+      }
+    ];
+    const expectedTokPos = resolveNormalizedLedgerTokens(seedCalls[0]);
+    const expectedTokNeg = resolveNormalizedLedgerTokens(seedCalls[1]);
+    const expectedTokNone = resolveNormalizedLedgerTokens(seedCalls[2]);
+
+    seedSqliteLedger(ledgerJsonPath, seedCalls);
+
+    upsertRequestAnnotation(
+      {
+        callKey: 'exp-pos',
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['=HYPERLINK("http://evil")', 'helpful'],
+        note: '=CMD("calc")'
+      },
+      { ledgerJsonPath }
+    );
+    upsertRequestAnnotation(
+      {
+        callKey: 'exp-neg',
+        scoreBoolean: false,
+        scoreNumeric: 1,
+        labels: ['hallucination'],
+        note: '@SUM(A1:A2)'
+      },
+      { ledgerJsonPath }
+    );
+
+    const csvAll = await exportLedgerContentAsync(
+      { format: 'csv', annotationFilter: 'all' },
+      { ledgerJsonPath }
+    );
+    assert.equal(csvAll.ok, true);
+    assert.equal(csvAll.count, 3);
+    assert.equal(
+      csvAll.summary.totalTokens,
+      expectedTokPos.totalTokens + expectedTokNeg.totalTokens + expectedTokNone.totalTokens,
+      'unfiltered export totalTokens must match shared metrics-spec normalization'
+    );
+    const rows = parseCsvRows(csvAll.content);
+    assert.deepEqual(rows[0], [...LEDGER_CSV_COLUMNS]);
+    const idxScore = rows[0].indexOf('annotationScore');
+    const idxSent = rows[0].indexOf('annotationSentiment');
+    const idxLabels = rows[0].indexOf('annotationLabels');
+    const idxNote = rows[0].indexOf('annotationNote');
+    const idxCallId = rows[0].indexOf('callId');
+    assert.ok(idxScore >= 0 && idxSent >= 0 && idxLabels >= 0 && idxNote >= 0);
+
+    const posRow = rows.find((r) => r[idxCallId] === 'exp-pos');
+    assert.ok(posRow);
+    assert.equal(posRow[idxSent], 'positive');
+    assert.ok(posRow[idxLabels].startsWith("'="), 'formula-prefixed label must be neutralized');
+    assert.equal(posRow[idxNote], '\'=CMD("calc")', 'formula-prefixed note must be neutralized');
+
+    const negRow = rows.find((r) => r[idxCallId] === 'exp-neg');
+    assert.ok(negRow);
+    assert.equal(negRow[idxSent], 'negative');
+    assert.equal(negRow[idxNote], "'@SUM(A1:A2)", '@-prefixed note must be neutralized');
+
+    // annotationFilter = 'annotated' -> 2 rows
+    const jsonAnnotated = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(jsonAnnotated.count, 2);
+    const parsedAnnotated = JSON.parse(jsonAnnotated.content);
+    assert.equal(parsedAnnotated.filters.annotationFilter, 'annotated');
+    assert.equal(parsedAnnotated.records.length, 2);
+    assert.equal(
+      parsedAnnotated.summary.totalTokens,
+      expectedTokPos.totalTokens + expectedTokNeg.totalTokens,
+      'annotated export summary.totalTokens must match shared metrics-spec normalization'
+    );
+
+    // annotationFilter = 'positive' -> 1 row
+    const jsonPos = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'positive' },
+      { ledgerJsonPath }
+    );
+    assert.equal(jsonPos.count, 1);
+    const parsedPos = JSON.parse(jsonPos.content);
+    assert.equal(parsedPos.records[0].callId, 'exp-pos');
+    assert.equal(parsedPos.records[0].inputTokens, expectedTokPos.netUncachedInput);
+    assert.equal(parsedPos.records[0].cacheReadTokens, expectedTokPos.cacheRead);
+    assert.equal(parsedPos.records[0].cacheWriteTokens, expectedTokPos.cacheWrite);
+    assert.equal(parsedPos.records[0].outputTokens, expectedTokPos.outputTokens);
+    assert.equal(parsedPos.summary.totalTokens, expectedTokPos.totalTokens);
+
+    // annotationFilter = 'negative' -> 1 row
+    const jsonNeg = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'negative' },
+      { ledgerJsonPath }
+    );
+    assert.equal(jsonNeg.count, 1);
+    const parsedNeg = JSON.parse(jsonNeg.content);
+    assert.equal(parsedNeg.records[0].callId, 'exp-neg');
+    assert.equal(parsedNeg.records[0].inputTokens, expectedTokNeg.netUncachedInput);
+    assert.equal(parsedNeg.records[0].cacheReadTokens, expectedTokNeg.cacheRead);
+    assert.equal(parsedNeg.records[0].cacheWriteTokens, expectedTokNeg.cacheWrite);
+    assert.equal(parsedNeg.records[0].outputTokens, expectedTokNeg.outputTokens);
+    assert.equal(parsedNeg.summary.totalTokens, expectedTokNeg.totalTokens);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('4. Live-host HTTP API supports POST /v1/request/:callKey/score (loopback script without Origin) and /request-annotations with token guard', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-http-'));
+  const prevAgDir = process.env.AG_DIR;
+  let server = null;
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'http-call-42',
+        cascadeId: 'sess-http',
+        stepIndex: 4,
+        model: 'claude-sonnet-4-5',
+        timestamp: Date.UTC(2026, 9, 4, 9, 0, 0)
+      }
+    ]);
+    process.env.AG_DIR = tmpDir;
+
+    const secret = 'ann-http-secret-123';
+    const origin = 'http://127.0.0.1:43219';
+    const handler = createLiveRequestHandler({
+      secret,
+      getAllowedOrigins: () => new Set([origin])
+    });
+    server = http.createServer(handler);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+
+    // Missing token -> 403
+    const unauthRes = await fetch(`http://127.0.0.1:${port}/v1/request/http-call-42/score`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scores: { accuracy: 5 } })
+    });
+    assert.equal(unauthRes.status, 403);
+
+    // Untrusted Origin -> 403
+    const badOriginRes = await fetch(`http://127.0.0.1:${port}/v1/request/http-call-42/score`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://evil.example.com',
+        'Content-Type': 'application/json',
+        'X-AG-Context-Token': secret
+      },
+      body: JSON.stringify({ scores: { accuracy: 5 } })
+    });
+    assert.equal(badOriginRes.status, 403);
+
+    // Valid token without Origin (Helicone-style local eval script) -> 200
+    const scoreRes = await fetch(`http://127.0.0.1:${port}/v1/request/http-call-42/score`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AG-Context-Token': secret
+      },
+      body: JSON.stringify({
+        scores: {
+          user_feedback: true,
+          quality_rating: 4,
+          tag: 'accurate'
+        },
+        note: 'Automated eval passed'
+      })
+    });
+    assert.equal(scoreRes.status, 200);
+    const scoreJson = await scoreRes.json();
+    assert.equal(scoreJson.ok, true);
+    assert.equal(scoreJson.callKey, 'http-call-42');
+    assert.equal(scoreJson.count, 3);
+
+    // GET /request-annotations?callKey=http-call-42 -> returns stored scores
+    const listRes = await fetch(
+      `http://127.0.0.1:${port}/request-annotations?callKey=http-call-42`,
+      {
+        headers: {
+          Origin: origin,
+          'X-AG-Context-Token': secret
+        }
+      }
+    );
+    assert.equal(listRes.status, 200);
+    const listJson = await listRes.json();
+    assert.equal(listJson.ok, true);
+    assert.equal(listJson.count, 3);
+    assert.equal(listJson.byCallKey['http-call-42'].sentiment, 'positive');
+    assert.equal(listJson.byCallKey['http-call-42'].numericValue, 4);
+    assert.ok(listJson.byCallKey['http-call-42'].labels.includes('accurate'));
+  } finally {
+    if (prevAgDir === undefined) delete process.env.AG_DIR;
+    else process.env.AG_DIR = prevAgDir;
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('5. Request Ledger UI: collapsed score badges, annotation filter updates rows & summary, inline editor saves & syncs with Execution Trace drawer', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-ui-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 5, 14, 0, 0);
+
+    const records = [
+      {
+        callId: 'ui-call-1',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 0,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000,
+        outputTokens: 300,
+        totalTokens: 1300,
+        durationSec: 1.2,
+        outcomeStatus: 'final',
+        timestamp: now
+      },
+      {
+        callId: 'ui-call-2',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 2000,
+        outputTokens: 500,
+        totalTokens: 2500,
+        durationSec: 2.0,
+        outcomeStatus: 'final',
+        timestamp: now - 1000
+      },
+      {
+        callId: 'ui-call-3',
+        cascadeId: 'sess-ui-2',
+        stepIndex: 0,
+        sessionTitle: 'Beta Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 100,
+        totalTokens: 600,
+        durationSec: 0.8,
+        outcomeStatus: 'final',
+        timestamp: now - 2000
+      }
+    ];
+    seedSqliteLedger(ledgerJsonPath, records);
+
+    // Pre-seed one negative annotation on ui-call-2
+    upsertRequestAnnotation(
+      {
+        callKey: 'ui-call-2',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        scoreBoolean: false,
+        scoreNumeric: 2,
+        labels: ['wrong_tool'],
+        note: 'Picked grep instead of view_file'
+      },
+      { ledgerJsonPath }
+    );
+
+    const { dispatchRequestAnnotationsAction } = require('../lib/meter-annotations');
+    const annotationsApi = {
+      list: (q) =>
+        dispatchRequestAnnotationsAction({ action: 'list', ...(q || {}) }, { ledgerJsonPath }),
+      upsert: (ann) =>
+        dispatchRequestAnnotationsAction({ action: 'upsert', annotation: ann }, { ledgerJsonPath }),
+      delete: (q) =>
+        dispatchRequestAnnotationsAction({ action: 'delete', ...(q || {}) }, { ledgerJsonPath })
+    };
+
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    let lastExportPayload = null;
+    const initialList = listRequestAnnotations({}, { ledgerJsonPath });
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      getRecords: () => records,
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      annotationsApi,
+      initialAnnotations: initialList,
+      onExport: async (payload) => {
+        lastExportPayload = payload;
+        return { ok: true, count: records.length };
+      }
+    });
+
+    const tableRoot = tableCtrl.shadow;
+    // Collapsed row for ui-call-2 should display a negative annotation badge
+    const initialRows = tableRoot.querySelectorAll('.rt-row');
+    assert.equal(initialRows.length, 3);
+    const badged = tableRoot.querySelectorAll('.rt-ann-badge');
+    assert.equal(badged.length, 1, 'only ui-call-2 should show collapsed badge initially');
+    assert.ok(badged[0].classList.contains('is-neg'));
+
+    // Filter by negative -> 1 visible row & summary reflects 1 request
+    tableCtrl.setAnnotationFilter('negative');
+    assert.equal(tableRoot.querySelectorAll('.rt-row').length, 1);
+    const sumNeg = tableRoot.querySelector('.rt-summary');
+    assert.ok(sumNeg.textContent.includes('1'), 'summary must reflect 1 filtered row');
+
+    // Filter by positive -> 0 visible rows
+    tableCtrl.setAnnotationFilter('positive');
+    assert.equal(tableRoot.querySelectorAll('.rt-row').length, 0);
+
+    // Filter back to all -> 3 visible rows
+    tableCtrl.setAnnotationFilter('all');
+    assert.equal(tableRoot.querySelectorAll('.rt-row').length, 3);
+
+    // Mount Execution Trace in a VM context sharing the same window & annotationsApi
+    const traceSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+      'utf8'
+    );
+    const sandbox = {
+      window: win,
+      document: doc,
+      CustomEvent: win.CustomEvent,
+      console,
+      Math,
+      Date,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      Number,
+      String,
+      Promise,
+      setTimeout,
+      clearTimeout
+    };
+    vm.runInNewContext(traceSrc, sandbox);
+
+    const traceMount = doc.createElement('div');
+    doc.body.appendChild(traceMount);
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(
+      traceMount,
+      {
+        cascadeId: 'sess-ui-1',
+        executionTrace: {
+          totalSpanSec: 4,
+          nodes: [
+            {
+              id: 'node-0',
+              callId: 'ui-call-1',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now,
+              endMs: now + 1200,
+              durationSec: 1.2,
+              inputTokens: 1000,
+              outputTokens: 300,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 0
+            },
+            {
+              id: 'node-1',
+              callId: 'ui-call-2',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now + 1500,
+              endMs: now + 3500,
+              durationSec: 2.0,
+              inputTokens: 2000,
+              outputTokens: 500,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            }
+          ]
+        }
+      },
+      {
+        lang: 'en',
+        active: true,
+        annotationsApi,
+        initialAnnotations: initialList
+      }
+    );
+
+    // Open event drawer for node-0 (ui-call-1) and save a positive annotation from Execution Trace
+    traceCtrl.openEventDrawer('node-0');
+    const posBtn = traceMount.querySelector('[data-om-tl-ann-bool="true"]');
+    const numBtn = traceMount.querySelector('[data-om-tl-ann-num="5"]');
+    const noteEl = traceMount.querySelector('.om-tl-ann-note');
+    const saveBtn = traceMount.querySelector('[data-om-tl-ann-save="true"]');
+    assert.ok(posBtn && numBtn && noteEl && saveBtn, 'drawer annotation controls must render');
+
+    posBtn.click();
+    numBtn.click();
+    noteEl.value = 'Great plan from trace drawer';
+    noteEl.dispatchEvent({ type: 'input', bubbles: true });
+    saveBtn.click();
+    await new Promise((r) => setTimeout(r, 40));
+
+    // Verify SQLite persisted the annotation from Execution Trace
+    const afterTraceSave = listRequestAnnotations({ callKey: 'ui-call-1' }, { ledgerJsonPath });
+    assert.equal(afterTraceSave.count, 1);
+    assert.equal(afterTraceSave.byCallKey['ui-call-1'].sentiment, 'positive');
+    assert.equal(afterTraceSave.byCallKey['ui-call-1'].note, 'Great plan from trace drawer');
+
+    // Verify Request Ledger automatically synced via ag:annotations-updated
+    tableCtrl.setAnnotationFilter('positive');
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-row').length,
+      1,
+      'annotation added in Execution Trace must immediately appear in Request Ledger'
+    );
+    const posBadge = tableRoot.querySelector('.rt-ann-badge');
+    assert.ok(posBadge && posBadge.classList.contains('is-pos'));
+
+    // Trigger export button -> onExport receives active annotationFilter='positive'
+    const expBtn = tableRoot.querySelector('[data-rt-export="csv"]');
+    assert.ok(expBtn);
+    expBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(lastExportPayload.annotationFilter, 'positive');
+
+    tableCtrl.destroy();
+    traceCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('6. runtime-manifest registers meter-annotations.js and a staged runtime assembled from INSTALL_ADDITIONS / LIVE_RUNTIME_FILES loads and executes it', () => {
+  const runtimeManifest = require('../lib/runtime-manifest');
+  for (const listName of [
+    'CORE_SHARED_RUNTIME_FILES',
+    'INSTALL_ADDITIONS',
+    'RESTORE_ADDITIONS',
+    'LIVE_RUNTIME_FILES',
+    'NATIVE_PLUGIN_FILES',
+    'COMMON_FILES',
+    'VSCODE_RUNTIME_FILES'
+  ]) {
+    assert.equal(
+      runtimeManifest[listName].includes('meter-annotations.js'),
+      true,
+      `${listName} must include meter-annotations.js`
+    );
+  }
+
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-staged-annotations-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-staged-annotations-data-'));
+  const repoRoot = path.resolve(__dirname, '..');
+  const libDir = path.join(repoRoot, 'lib');
+  const resolveSource = (rel) => {
+    const candidates = [path.join(repoRoot, rel), path.join(libDir, rel)];
+    return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+  };
+
+  try {
+    // Stage a complete live runtime copy strictly from LIVE_RUNTIME_FILES (which is a superset of INSTALL_ADDITIONS)
+    for (const rel of runtimeManifest.LIVE_RUNTIME_FILES) {
+      const src = resolveSource(rel);
+      const dest = path.join(stageDir, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+    }
+
+    const stagedAnnotations = require(path.join(stageDir, 'meter-annotations.js'));
+    const stagedExport = require(path.join(stageDir, 'meter-ledger-export.js'));
+    const stagedLiveHost = require(path.join(stageDir, 'live-host.js'));
+
+    assert.equal(typeof stagedAnnotations.listAnnotationConfigs, 'function');
+    assert.equal(typeof stagedAnnotations.upsertRequestAnnotation, 'function');
+    assert.equal(typeof stagedAnnotations.listRequestAnnotations, 'function');
+    assert.equal(typeof stagedAnnotations.submitHttpRequestScores, 'function');
+    assert.equal(typeof stagedAnnotations.dispatchRequestAnnotationsAction, 'function');
+    assert.equal(typeof stagedExport.exportLedgerContentAsync, 'function');
+    assert.equal(typeof stagedLiveHost.createLiveRequestHandler, 'function');
+
+    // Verify staged meter-annotations.js can initialize SQLite schema and persist/read annotations
+    const ledgerJsonPath = path.join(dataDir, 'staged-ledger.json');
+    const cfgRes = stagedAnnotations.listAnnotationConfigs({ ledgerJsonPath });
+    assert.equal(cfgRes.ok, true);
+    assert.ok(cfgRes.configs.some((c) => c.configKey === DEFAULT_RUBRIC_KEY));
+
+    const saveRes = stagedAnnotations.upsertRequestAnnotation(
+      {
+        callKey: 'staged-call-1',
+        booleanValue: true,
+        numericValue: 5,
+        labels: ['accurate'],
+        note: 'Verified from staged runtime'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saveRes.ok, true);
+
+    const listRes = stagedAnnotations.listRequestAnnotations(
+      { callKey: 'staged-call-1' },
+      { ledgerJsonPath }
+    );
+    assert.equal(listRes.ok, true);
+    assert.equal(listRes.count, 1);
+    assert.equal(listRes.byCallKey['staged-call-1'].sentiment, 'positive');
+    assert.equal(listRes.byCallKey['staged-call-1'].note, 'Verified from staged runtime');
+  } finally {
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(stageDir)) {
+        delete require.cache[key];
+      }
+    }
+    fs.rmSync(stageDir, { recursive: true, force: true });
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('7. Shared (cascadeId, stepIndex) across distinct call keys prioritizes exact call_key for saves, deletes, queries, and export', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-shared-step-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const sharedCascade = 'Sess-Shared-Step';
+    const sharedStep = 5;
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'reqA',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 1000,
+        outputTokens: 200,
+        timestamp: Date.UTC(2026, 9, 6, 10, 0, 0)
+      },
+      {
+        callId: 'reqB',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 1100,
+        outputTokens: 250,
+        timestamp: Date.UTC(2026, 9, 6, 10, 1, 0)
+      },
+      {
+        callId: 'reqC-unbound-step',
+        cascadeId: 'Sess-Unbound-Only',
+        stepIndex: 9,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 500,
+        outputTokens: 100,
+        timestamp: Date.UTC(2026, 9, 6, 10, 2, 0)
+      }
+    ]);
+
+    // Save note "first" for reqA, then "second" for reqB
+    const saveA = upsertRequestAnnotation(
+      {
+        callKey: 'reqA',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'first'
+      },
+      { ledgerJsonPath }
+    );
+    const saveB = upsertRequestAnnotation(
+      {
+        callKey: 'reqB',
+        cascadeId: sharedCascade,
+        stepIndex: sharedStep,
+        scoreBoolean: false,
+        scoreNumeric: 2,
+        labels: ['wrong_tool'],
+        note: 'second'
+      },
+      { ledgerJsonPath }
+    );
+
+    assert.equal(saveA.ok, true);
+    assert.equal(saveB.ok, true);
+    assert.notEqual(
+      saveA.annotation.annotationId,
+      saveB.annotation.annotationId,
+      'reqA and reqB must not reuse the same annotation ID'
+    );
+    assert.equal(saveA.annotation.callKey, 'reqA');
+    assert.equal(saveB.annotation.callKey, 'reqB');
+    assert.equal(saveA.summary.note, 'first');
+    assert.equal(saveB.summary.note, 'second');
+
+    // Direct and combined queries must isolate reqA and reqB
+    const listA = listRequestAnnotations(
+      { callKey: 'reqA', cascadeId: sharedCascade, stepIndex: sharedStep },
+      { ledgerJsonPath }
+    );
+    const listB = listRequestAnnotations(
+      { callKey: 'reqB', cascadeId: sharedCascade, stepIndex: sharedStep },
+      { ledgerJsonPath }
+    );
+    assert.equal(listA.count, 1);
+    assert.equal(listA.byCallKey.reqA.note, 'first');
+    assert.equal(listB.count, 1);
+    assert.equal(listB.byCallKey.reqB.note, 'second');
+
+    // Export must show "first" for reqA and "second" for reqB
+    const expBoth = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expBoth.ok, true);
+    assert.equal(expBoth.count, 2);
+    const bothRecords = JSON.parse(expBoth.content).records;
+    const recA = bothRecords.find((r) => r.callId === 'reqA');
+    const recB = bothRecords.find((r) => r.callId === 'reqB');
+    assert.ok(recA && recB);
+    assert.equal(recA.annotationNote, 'first');
+    assert.equal(recA.annotationSentiment, 'positive');
+    assert.equal(recB.annotationNote, 'second');
+    assert.equal(recB.annotationSentiment, 'negative');
+
+    // Delete by reqA must delete ONLY reqA and leave reqB untouched
+    const delA = deleteRequestAnnotation({ callKey: 'reqA' }, { ledgerJsonPath });
+    assert.equal(delA.ok, true);
+    assert.equal(delA.deleted, 1);
+
+    // Deleting reqA again must not fall back to deleting reqB
+    const delA2 = deleteRequestAnnotation({ callKey: 'reqA' }, { ledgerJsonPath });
+    assert.equal(delA2.ok, true);
+    assert.equal(delA2.deleted, 0);
+
+    const afterDelA = listRequestAnnotations({ callKey: 'reqA' }, { ledgerJsonPath });
+    const afterDelB = listRequestAnnotations({ callKey: 'reqB' }, { ledgerJsonPath });
+    assert.equal(afterDelA.count, 0);
+    assert.equal(afterDelB.count, 1);
+    assert.equal(afterDelB.byCallKey.reqB.note, 'second');
+
+    // Export after deleting reqA must NOT fall back to reqB's annotation for reqA
+    const expAllAfterDel = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'all' },
+      { ledgerJsonPath }
+    );
+    const allAfterDelRecords = JSON.parse(expAllAfterDel.content).records;
+    const recAAfterDel = allAfterDelRecords.find((r) => r.callId === 'reqA');
+    const recBAfterDel = allAfterDelRecords.find((r) => r.callId === 'reqB');
+    assert.equal(
+      recAAfterDel.annotationNote,
+      '',
+      'reqA must not inherit reqB note via step fallback'
+    );
+    assert.equal(recAAfterDel.annotationSentiment, '');
+    assert.equal(recBAfterDel.annotationNote, 'second');
+    assert.equal(recBAfterDel.annotationSentiment, 'negative');
+
+    const expAnnotatedAfterDel = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expAnnotatedAfterDel.count, 1);
+    assert.equal(JSON.parse(expAnnotatedAfterDel.content).records[0].callId, 'reqB');
+
+    // Verify an unbound step-only annotation (call_key = '') still falls back cleanly for its step
+    withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      const nowMs = Date.now();
+      db.prepare(
+        `INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, '', ?, ?, ?, ?, 'note', 1, 4, NULL, '[]', ?, 'ui', ?, ?)`
+      ).run(
+        'ann_unbound_step_9',
+        'sess-unbound-only',
+        9,
+        DEFAULT_RUBRIC_KEY,
+        DEFAULT_RUBRIC_KEY,
+        'unbound step note',
+        nowMs,
+        nowMs
+      );
+    });
+
+    const expWithUnbound = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    const unboundRecords = JSON.parse(expWithUnbound.content).records;
+    const recC = unboundRecords.find((r) => r.callId === 'reqC-unbound-step');
+    assert.ok(recC, 'unbound step-only annotation must still attach via step fallback');
+    assert.equal(recC.annotationNote, 'unbound step note');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('8. Annotated export and loadAnnotationsIndexSync do not truncate older annotated calls beyond 5,000 newer annotations', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-cutoff-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const oldTs = Date.UTC(2026, 8, 1, 10, 0, 0);
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'older-annotated-call',
+        cascadeId: 'sess-older',
+        stepIndex: 1,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 900,
+        outputTokens: 180,
+        timestamp: oldTs
+      },
+      {
+        callId: 'unannotated-call',
+        cascadeId: 'sess-older',
+        stepIndex: 2,
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 400,
+        outputTokens: 80,
+        timestamp: oldTs + 60_000
+      }
+    ]);
+
+    // Save an annotation for the older call with an older updated_at_ms
+    const oldSave = upsertRequestAnnotation(
+      {
+        callKey: 'older-annotated-call',
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['accurate'],
+        note: 'older preserved note'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(oldSave.ok, true);
+
+    // Insert 5,050 newer annotations in a single SQLite transaction so older-annotated-call falls past the 5,000 newest
+    const newerCount = 5050;
+    withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      db.prepare(
+        'UPDATE request_annotations SET created_at_ms = ?, updated_at_ms = ? WHERE annotation_id = ?'
+      ).run(oldTs, oldTs, oldSave.annotation.annotationId);
+      const insertStmt = db.prepare(
+        `INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, 'note', 1, 4, NULL, '[]', ?, 'api', ?, ?)`
+      );
+      const baseNewMs = oldTs + 100_000;
+      for (let i = 0; i < newerCount; i++) {
+        const ts = baseNewMs + i;
+        insertStmt.run(
+          `ann_bulk_${i}`,
+          `bulk-call-${i}`,
+          `sess-bulk-${i % 20}`,
+          i,
+          DEFAULT_RUBRIC_KEY,
+          DEFAULT_RUBRIC_KEY,
+          `bulk note ${i}`,
+          ts,
+          ts
+        );
+      }
+    });
+
+    // Direct query finds the older annotated call
+    const directRes = listRequestAnnotations(
+      { callKey: 'older-annotated-call' },
+      { ledgerJsonPath }
+    );
+    assert.equal(directRes.ok, true);
+    assert.equal(directRes.count, 1);
+
+    // Full paged loadAnnotationsIndexSync must include the older call beyond 5,000 newer rows
+    const fullIndex = loadAnnotationsIndexSync(ledgerJsonPath);
+    assert.ok(
+      fullIndex.byCallKey['older-annotated-call'],
+      'paged loadAnnotationsIndexSync must not truncate older annotations beyond 5,000 rows'
+    );
+    assert.equal(fullIndex.byCallKey['older-annotated-call'].note, 'older preserved note');
+
+    // Annotated JSON export must still include the older annotated call
+    const jsonExport = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(jsonExport.ok, true);
+    assert.equal(jsonExport.count, 1, 'annotated export must return the older annotated call');
+    const exported = JSON.parse(jsonExport.content);
+    assert.equal(exported.records[0].callId, 'older-annotated-call');
+    assert.equal(exported.records[0].annotationNote, 'older preserved note');
+    assert.equal(exported.records[0].annotationSentiment, 'positive');
+
+    // Annotated CSV export must also include the older annotated call
+    const csvExport = await exportLedgerContentAsync(
+      { format: 'csv', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(csvExport.ok, true);
+    assert.equal(csvExport.count, 1);
+    const csvRows = parseCsvRows(csvExport.content);
+    assert.equal(csvRows.length, 2);
+    const idxCallId = csvRows[0].indexOf('callId');
+    const idxNote = csvRows[0].indexOf('annotationNote');
+    assert.equal(csvRows[1][idxCallId], 'older-annotated-call');
+    assert.equal(csvRows[1][idxNote], 'older preserved note');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('9. Execution Trace drawer and Request Ledger isolate explicit callId annotations on shared stepIndex and limit fallback to unbound annotations (including ag:annotations-updated)', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-trace-shared-step-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 7, 14, 0, 0);
+
+    const records = [
+      {
+        callId: 'ui-call-1',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000,
+        outputTokens: 300,
+        totalTokens: 1300,
+        durationSec: 1.2,
+        outcomeStatus: 'final',
+        timestamp: now
+      },
+      {
+        callId: 'ui-call-2',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 2000,
+        outputTokens: 500,
+        totalTokens: 2500,
+        durationSec: 2.0,
+        outcomeStatus: 'final',
+        timestamp: now - 1000
+      },
+      {
+        callId: 'ui-call-3',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 2,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 100,
+        totalTokens: 600,
+        durationSec: 0.8,
+        outcomeStatus: 'final',
+        timestamp: now - 2000
+      }
+    ];
+    seedSqliteLedger(ledgerJsonPath, records);
+
+    // Leave only ui-call-2 annotated on stepIndex 1
+    upsertRequestAnnotation(
+      {
+        callKey: 'ui-call-2',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        scoreBoolean: false,
+        scoreNumeric: 2,
+        labels: ['wrong_tool'],
+        note: 'Picked grep instead of view_file'
+      },
+      { ledgerJsonPath }
+    );
+
+    const { dispatchRequestAnnotationsAction } = require('../lib/meter-annotations');
+    const annotationsApi = {
+      list: (q) =>
+        dispatchRequestAnnotationsAction({ action: 'list', ...(q || {}) }, { ledgerJsonPath }),
+      upsert: (ann) =>
+        dispatchRequestAnnotationsAction({ action: 'upsert', annotation: ann }, { ledgerJsonPath }),
+      delete: (q) =>
+        dispatchRequestAnnotationsAction({ action: 'delete', ...(q || {}) }, { ledgerJsonPath })
+    };
+
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    const initialList = listRequestAnnotations({}, { ledgerJsonPath });
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      getRecords: () => records,
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      annotationsApi,
+      initialAnnotations: initialList
+    });
+
+    const tableRoot = tableCtrl.shadow;
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-ann-badge').length,
+      1,
+      'only ui-call-2 should show a collapsed badge on shared stepIndex 1'
+    );
+
+    const traceSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+      'utf8'
+    );
+    const sandbox = {
+      window: win,
+      document: doc,
+      CustomEvent: win.CustomEvent,
+      console,
+      Math,
+      Date,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      Number,
+      String,
+      Promise,
+      setTimeout,
+      clearTimeout
+    };
+    vm.runInNewContext(traceSrc, sandbox);
+
+    const traceMount = doc.createElement('div');
+    doc.body.appendChild(traceMount);
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(
+      traceMount,
+      {
+        cascadeId: 'sess-ui-1',
+        executionTrace: {
+          totalSpanSec: 4,
+          nodes: [
+            {
+              id: 'node-0',
+              callId: 'ui-call-1',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now,
+              endMs: now + 1200,
+              durationSec: 1.2,
+              inputTokens: 1000,
+              outputTokens: 300,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            },
+            {
+              id: 'node-1',
+              callId: 'ui-call-2',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now + 1500,
+              endMs: now + 3500,
+              durationSec: 2.0,
+              inputTokens: 2000,
+              outputTokens: 500,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            },
+            {
+              id: 'node-2',
+              callId: 'ui-call-3',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now + 3600,
+              endMs: now + 4000,
+              durationSec: 0.4,
+              inputTokens: 500,
+              outputTokens: 100,
+              status: 'ok',
+              turnIndex: 2,
+              stepIndex: 2
+            }
+          ]
+        }
+      },
+      {
+        lang: 'en',
+        active: true,
+        annotationsApi,
+        initialAnnotations: initialList
+      }
+    );
+
+    // Wait for initial async loadTraceAnnotationsFromBackend() to settle
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Open node-0 (unannotated ui-call-1 sharing stepIndex 1 with annotated ui-call-2)
+    traceCtrl.openEventDrawer('node-0');
+    const noteEl0 = traceMount.querySelector('.om-tl-ann-note');
+    const posBtn0 = traceMount.querySelector('[data-om-tl-ann-bool="true"]');
+    const negBtn0 = traceMount.querySelector('[data-om-tl-ann-bool="false"]');
+    assert.ok(noteEl0 && posBtn0 && negBtn0);
+    assert.equal(
+      noteEl0.value,
+      '',
+      'unannotated ui-call-1 drawer note must be empty and not inherit ui-call-2 note'
+    );
+    assert.equal(negBtn0.classList.contains('is-active'), false);
+
+    // Changing rating on node-0 must NOT write ui-call-2's note onto ui-call-1
+    posBtn0.click();
+    await new Promise((r) => setTimeout(r, 40));
+
+    const call1After = listRequestAnnotations({ callKey: 'ui-call-1' }, { ledgerJsonPath });
+    const call2After = listRequestAnnotations({ callKey: 'ui-call-2' }, { ledgerJsonPath });
+    assert.equal(call1After.count, 1);
+    assert.equal(call1After.byCallKey['ui-call-1'].booleanValue, true);
+    assert.equal(
+      call1After.byCallKey['ui-call-1'].note,
+      '',
+      'rating ui-call-1 must not copy ui-call-2 note onto ui-call-1'
+    );
+    assert.equal(call2After.count, 1);
+    assert.equal(call2After.byCallKey['ui-call-2'].booleanValue, false);
+    assert.equal(call2After.byCallKey['ui-call-2'].note, 'Picked grep instead of view_file');
+
+    // Clear ui-call-1 so it is unannotated again, then broadcast a bound update for ui-call-2 via ag:annotations-updated
+    const clearBtn0 = traceMount.querySelector('[data-om-tl-ann-delete="true"]');
+    assert.ok(clearBtn0);
+    clearBtn0.click();
+    await new Promise((r) => setTimeout(r, 40));
+
+    win.dispatchEvent(
+      new win.CustomEvent('ag:annotations-updated', {
+        detail: {
+          sourceId: 'external-panel',
+          callKey: 'ui-call-2',
+          cascadeId: 'sess-ui-1',
+          stepIndex: 1,
+          summary: {
+            count: 1,
+            booleanValue: false,
+            numericValue: 1,
+            labels: ['wrong_tool'],
+            note: 'Updated note on ui-call-2',
+            sentiment: 'negative',
+            updatedAtMs: Date.now()
+          }
+        }
+      })
+    );
+
+    // node-0 (still open, unannotated ui-call-1) must remain empty after ui-call-2's bound ag:annotations-updated
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note').value,
+      '',
+      'bound ag:annotations-updated for ui-call-2 must not leak into ui-call-1 drawer'
+    );
+    tableCtrl.setAnnotationFilter('annotated');
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-row').length,
+      1,
+      'bound ag:annotations-updated for ui-call-2 must not annotate ui-call-1 in Request Ledger'
+    );
+
+    // node-1 (ui-call-2) must show the updated exact callKey summary
+    traceCtrl.openEventDrawer('node-1');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note').value,
+      'Updated note on ui-call-2',
+      'ui-call-2 drawer must show its own updated annotation'
+    );
+
+    // Genuinely unbound step annotation via ag:annotations-updated (empty callKey) should still fall back on stepIndex 2
+    win.dispatchEvent(
+      new win.CustomEvent('ag:annotations-updated', {
+        detail: {
+          sourceId: 'external-panel',
+          callKey: '',
+          cascadeId: 'sess-ui-1',
+          stepIndex: 2,
+          summary: {
+            count: 1,
+            booleanValue: true,
+            numericValue: 4,
+            labels: ['helpful'],
+            note: 'Genuinely unbound step note',
+            sentiment: 'positive',
+            updatedAtMs: Date.now()
+          }
+        }
+      })
+    );
+    traceCtrl.openEventDrawer('node-2');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note').value,
+      'Genuinely unbound step note',
+      'event with no exact callKey annotation should fall back to genuinely unbound step annotation'
+    );
+
+    tableCtrl.destroy();
+    traceCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('10. Server-side pagination + RequestsTable remoteState + export parity when only annotated match is outside first unfiltered page', async () => {
+  const { querySqliteLedgerPageSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-remote-page-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 6, 12, 0, 0);
+    const records = [];
+    for (let i = 1; i <= 15; i++) {
+      records.push({
+        callId: `remote-call-${String(i).padStart(2, '0')}`,
+        cascadeId: `sess-remote-${i <= 8 ? 'a' : 'b'}`,
+        stepIndex: i - 1,
+        sessionTitle: `Remote Session ${i}`,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000 + i * 100,
+        outputTokens: 200 + i * 10,
+        totalTokens: 1200 + i * 110,
+        durationSec: 1.5,
+        outcomeStatus: 'final',
+        timestamp: now - i * 1000
+      });
+    }
+    seedSqliteLedger(ledgerJsonPath, records);
+
+    // Annotate ONLY remote-call-13 (13th newest -> outside the first unfiltered page of 10)
+    const saved = upsertRequestAnnotation(
+      {
+        callKey: 'remote-call-13',
+        cascadeId: 'sess-remote-b',
+        stepIndex: 12,
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'Only annotated match on a later unfiltered page'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saved.ok, true);
+
+    // 1) Direct SQLite server-side query check
+    const unfilteredPage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc'
+    });
+    assert.equal(unfilteredPage1.ok, true);
+    assert.equal(unfilteredPage1.totalCount, 15);
+    assert.equal(unfilteredPage1.records.length, 10);
+    assert.equal(unfilteredPage1.hasMore, true);
+    assert.ok(
+      !unfilteredPage1.records.some((r) => r.callId === 'remote-call-13'),
+      'remote-call-13 must be outside the first unfiltered page'
+    );
+
+    const filteredPage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      annotationFilter: 'annotated'
+    });
+    assert.equal(filteredPage1.ok, true);
+    assert.equal(filteredPage1.totalCount, 1);
+    assert.equal(filteredPage1.summary.count, 1);
+    assert.equal(filteredPage1.hasMore, false);
+    assert.equal(filteredPage1.filters.annotationFilter, 'annotated');
+    assert.deepEqual(
+      filteredPage1.records.map((r) => r.callId),
+      ['remote-call-13']
+    );
+
+    const positivePage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      annotationFilter: 'positive'
+    });
+    assert.equal(positivePage1.totalCount, 1);
+    assert.deepEqual(
+      positivePage1.records.map((r) => r.callId),
+      ['remote-call-13']
+    );
+
+    const negativePage1 = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      annotationFilter: 'negative'
+    });
+    assert.equal(negativePage1.totalCount, 0);
+    assert.equal(negativePage1.records.length, 0);
+    assert.equal(negativePage1.summary.count, 0);
+
+    // 2) RequestsTable mounted in remote pagination mode (remoteState.records)
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    const queryCalls = [];
+    let lastExportOut = null;
+    const initialAnnotations = listRequestAnnotations({}, { ledgerJsonPath });
+
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      pageSize: 10,
+      debounceMs: 0,
+      getRecords: () => records.slice(0, 10),
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      initialAnnotations,
+      onQueryLedger: async (payload) => {
+        queryCalls.push(payload);
+        return querySqliteLedgerPageSync(ledgerJsonPath, payload);
+      },
+      onExport: async (payload) => {
+        lastExportOut = await exportLedgerContentAsync(payload, { ledgerJsonPath });
+        return lastExportOut;
+      }
+    });
+
+    await new Promise((r) => setTimeout(r, 20));
+    const initState = tableCtrl.getState();
+    assert.equal(initState.remotePagination?.totalCount, 15);
+    assert.equal(initState.renderedCount, 10);
+    assert.equal(initState.remotePagination?.hasMore, true);
+
+    // Click the "Annotated" filter button -> must re-query server with annotationFilter='annotated'
+    const annBtn = tableCtrl.shadow.querySelector('[data-rt-ann-filter="annotated"]');
+    assert.ok(annBtn, 'annotated filter button should exist');
+    annBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+
+    const lastQuery = queryCalls[queryCalls.length - 1];
+    assert.equal(lastQuery.annotationFilter, 'annotated');
+    assert.equal(lastQuery.offset, 0);
+
+    const filteredState = tableCtrl.getState();
+    assert.equal(filteredState.remotePagination?.totalCount, 1);
+    assert.equal(filteredState.totalFilteredCount, 1);
+    assert.equal(filteredState.renderedCount, 1);
+    assert.equal(filteredState.remotePagination?.hasMore, false);
+
+    const renderedCallIds = Array.from(tableCtrl.shadow.querySelectorAll('.rt-row')).map((row) =>
+      row.getAttribute('data-rt-row-key')
+    );
+    assert.deepEqual(renderedCallIds, ['remote-call-13']);
+
+    // 3) Export from the filtered table state -> call keys, count, and tokens must agree
+    await tableCtrl.triggerExport('json');
+    assert.ok(lastExportOut && lastExportOut.ok, 'export should succeed');
+    const exportedJson = JSON.parse(lastExportOut.content);
+    const exportedCallIds = exportedJson.records.map((r) => r.callId);
+
+    assert.deepEqual(exportedCallIds, ['remote-call-13']);
+    assert.equal(exportedJson.summary.count, filteredPage1.totalCount);
+    assert.equal(exportedJson.summary.totalTokens, filteredPage1.summary.totalTokens);
+    assert.deepEqual(exportedCallIds, renderedCallIds);
+
+    tableCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('11. RequestsTable loads visible-page annotations past 2,000 global rows, rejects stale list responses, and preserves untouched fields in SQLite on rating-only edits', async () => {
+  const { querySqliteLedgerPageSync, withPricingDatabaseSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-2001-table-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 6, 12, 0, 0);
+    const records = [];
+    for (let i = 1; i <= 15; i++) {
+      records.push({
+        callId: `remote-call-${String(i).padStart(2, '0')}`,
+        cascadeId: `sess-remote-${i <= 8 ? 'a' : 'b'}`,
+        stepIndex: i - 1,
+        sessionTitle: `Remote Session ${i}`,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000 + i * 100,
+        outputTokens: 200 + i * 10,
+        totalTokens: 1200 + i * 110,
+        durationSec: 1.5,
+        outcomeStatus: 'final',
+        timestamp: now - i * 1000
+      });
+    }
+    seedSqliteLedger(ledgerJsonPath, records);
+
+    // Annotate remote-call-13 (older)
+    const saved = upsertRequestAnnotation(
+      {
+        callKey: 'remote-call-13',
+        cascadeId: 'sess-remote-b',
+        stepIndex: 12,
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'Only annotated match on a later unfiltered page'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saved.ok, true);
+
+    // Insert 2,001 newer unrelated annotations so remote-call-13 falls past the newest 2,000 globally
+    const bulkRes = withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      const insertStmt = db.prepare(`
+        INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const baseTs = Date.now() + 100000;
+      for (let i = 1; i <= 2001; i++) {
+        insertStmt.run(
+          `ann_unrelated_${i}`,
+          `unrelated-call-${i}`,
+          'sess-unrelated',
+          i,
+          DEFAULT_RUBRIC_KEY,
+          DEFAULT_RUBRIC_KEY,
+          'numeric',
+          1,
+          5,
+          null,
+          '["accurate"]',
+          `unrelated note ${i}`,
+          'api',
+          baseTs + i,
+          baseTs + i
+        );
+      }
+      return { ok: true };
+    });
+    assert.equal(bulkRes.ok, true);
+
+    // Sanity check: an unfiltered global list({ limit: 2000 }) does NOT contain remote-call-13
+    const global2000 = listRequestAnnotations({ limit: 2000 }, { ledgerJsonPath });
+    assert.equal(
+      Object.hasOwn(global2000.byCallKey, 'remote-call-13'),
+      false,
+      'remote-call-13 must be outside the newest 2,000 global annotations'
+    );
+
+    // Mount RequestsTable with SQLite-backed annotationsApi + delayed stale initial response
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    let releaseStaleFirstList = null;
+    let listCallCount = 0;
+    const annotationsApi = {
+      list: async (q) => {
+        listCallCount += 1;
+        const callNum = listCallCount;
+        if (callNum === 1) {
+          // Hold the initial list response so it resolves AFTER the Annotated filter query
+          await new Promise((resolve) => {
+            releaseStaleFirstList = resolve;
+          });
+          // Return an empty/stale payload that would wipe remote-call-13 if not rejected
+          return {
+            ok: true,
+            count: 0,
+            annotations: [],
+            byCallKey: {},
+            byCascadeStep: {},
+            byUnboundCascadeStep: {}
+          };
+        }
+        return listRequestAnnotations(q || {}, { ledgerJsonPath });
+      },
+      upsert: async (payload) => upsertRequestAnnotation(payload, { ledgerJsonPath }),
+      delete: async (payload) => deleteRequestAnnotation(payload, { ledgerJsonPath })
+    };
+
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      pageSize: 10,
+      debounceMs: 0,
+      getRecords: () => records.slice(0, 10),
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      annotationsApi,
+      onQueryLedger: async (payload) => querySqliteLedgerPageSync(ledgerJsonPath, payload)
+    });
+
+    await new Promise((r) => setTimeout(r, 25));
+
+    // Click "Annotated" filter -> returns remote-call-13 and loads visible-page annotations
+    const annBtn = tableCtrl.shadow.querySelector('[data-rt-ann-filter="annotated"]');
+    assert.ok(annBtn, 'annotated filter button should exist');
+    annBtn.click();
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Now release the stale first list response -> must be rejected and MUST NOT clear remote-call-13's badge
+    if (typeof releaseStaleFirstList === 'function') releaseStaleFirstList();
+    await new Promise((r) => setTimeout(r, 25));
+
+    const rows = tableCtrl.shadow.querySelectorAll('.rt-row');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].getAttribute('data-rt-row-key'), 'remote-call-13');
+
+    // Badge must be present on the collapsed row
+    const badge = rows[0].querySelector('.rt-ann-badge');
+    assert.ok(badge, 'collapsed row badge for remote-call-13 must be rendered');
+    assert.ok(badge.classList.contains('is-pos'), 'badge must reflect positive sentiment');
+
+    // Expand the row -> editor must NOT start blank
+    rows[0].click();
+    await new Promise((r) => setTimeout(r, 20));
+    const noteArea = tableCtrl.shadow.querySelector('[data-rt-ann-note="true"]');
+    assert.ok(noteArea, 'inline note textarea must render');
+    assert.equal(
+      noteArea.value,
+      'Only annotated match on a later unfiltered page',
+      'editor must pre-populate the stored note'
+    );
+    const helpfulChip = tableCtrl.shadow.querySelector('[data-rt-ann-chip="helpful"]');
+    assert.ok(
+      helpfulChip && helpfulChip.classList.contains('is-active'),
+      'helpful label chip must be active'
+    );
+
+    // Click rating 4 (rating-only edit) -> must update numericValue to 4 while preserving note, labels, and booleanValue in SQLite
+    const rating4Btn = tableCtrl.shadow.querySelector('[data-rt-ann-num="4"]');
+    assert.ok(rating4Btn, 'rating 4 button must exist');
+    rating4Btn.click();
+    await new Promise((r) => setTimeout(r, 35));
+
+    const afterRating4 = listRequestAnnotations({ callKey: 'remote-call-13' }, { ledgerJsonPath });
+    assert.equal(afterRating4.ok, true);
+    assert.equal(afterRating4.count, 1);
+    assert.equal(afterRating4.byCallKey['remote-call-13'].numericValue, 4);
+    assert.equal(afterRating4.byCallKey['remote-call-13'].booleanValue, true);
+    assert.deepEqual(afterRating4.byCallKey['remote-call-13'].labels, ['helpful']);
+    assert.equal(
+      afterRating4.byCallKey['remote-call-13'].note,
+      'Only annotated match on a later unfiltered page',
+      'SQLite must preserve the stored note after a rating-only edit'
+    );
+
+    tableCtrl.destroy();
+
+    // Also verify pre-edit hydration / untouched-field preservation when expanding & clicking rating 3 BEFORE page list completes
+    const mount2 = doc.createElement('div');
+    doc.body.appendChild(mount2);
+    const tableCtrl2 = requestsTable.createRequestsTable(mount2, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      pageSize: 10,
+      debounceMs: 0,
+      getRecords: () => [records[12]], // remote-call-13 directly
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      annotationsApi: {
+        list: async (q) => {
+          // Delay page-level callKeys fetch so the user clicks rating 3 before cache hydrates
+          if (Array.isArray(q?.callKeys)) {
+            await new Promise((r) => setTimeout(r, 60));
+          }
+          return listRequestAnnotations(q || {}, { ledgerJsonPath });
+        },
+        upsert: async (payload) => upsertRequestAnnotation(payload, { ledgerJsonPath }),
+        delete: async (payload) => deleteRequestAnnotation(payload, { ledgerJsonPath })
+      }
+    });
+
+    // Immediately expand and click rating 3 without waiting for mount list
+    const rowImmediate = tableCtrl2.shadow.querySelector('.rt-row');
+    assert.ok(rowImmediate);
+    rowImmediate.click();
+    const rating3Btn = tableCtrl2.shadow.querySelector('[data-rt-ann-num="3"]');
+    assert.ok(rating3Btn);
+    rating3Btn.click();
+    await new Promise((r) => setTimeout(r, 90));
+
+    const afterRating3 = listRequestAnnotations({ callKey: 'remote-call-13' }, { ledgerJsonPath });
+    assert.equal(afterRating3.byCallKey['remote-call-13'].numericValue, 3);
+    assert.equal(afterRating3.byCallKey['remote-call-13'].booleanValue, true);
+    assert.deepEqual(afterRating3.byCallKey['remote-call-13'].labels, ['helpful']);
+    assert.equal(
+      afterRating3.byCallKey['remote-call-13'].note,
+      'Only annotated match on a later unfiltered page',
+      'SQLite must preserve untouched note & labels even when clicking rating before page list hydrates'
+    );
+
+    tableCtrl2.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('12. ExecutionTrace loads event annotations past 1,000 cascade rows, rejects stale responses, and preserves untouched fields in SQLite on rating-only edits', async () => {
+  const { withPricingDatabaseSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-1001-trace-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 6, 12, 0, 0);
+    const cascadeId = 'sess-trace-1000';
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'trace-old-call-1',
+        cascadeId,
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000,
+        outputTokens: 300,
+        totalTokens: 1300,
+        timestamp: now
+      }
+    ]);
+
+    const saved = upsertRequestAnnotation(
+      {
+        callKey: 'trace-old-call-1',
+        cascadeId,
+        stepIndex: 0,
+        scoreBoolean: true,
+        scoreNumeric: 5,
+        labels: ['accurate'],
+        note: 'Older trace note past 1000 limit'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(saved.ok, true);
+
+    // Insert 1,005 newer annotations in the SAME cascade so trace-old-call-1 falls past the newest 1,000 rows for this cascade
+    const bulkRes = withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      const insertStmt = db.prepare(`
+        INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const baseTs = Date.now() + 100000;
+      for (let i = 1; i <= 1005; i++) {
+        insertStmt.run(
+          `ann_trace_newer_${i}`,
+          `trace-newer-call-${i}`,
+          cascadeId.toLowerCase(),
+          i + 10,
+          DEFAULT_RUBRIC_KEY,
+          DEFAULT_RUBRIC_KEY,
+          'numeric',
+          1,
+          5,
+          null,
+          '["helpful"]',
+          `newer trace note ${i}`,
+          'api',
+          baseTs + i,
+          baseTs + i
+        );
+      }
+      return { ok: true };
+    });
+    assert.equal(bulkRes.ok, true);
+
+    // Sanity check: cascadeId list({ cascadeId, limit: 1000 }) does NOT contain trace-old-call-1
+    const cascade1000 = listRequestAnnotations({ cascadeId, limit: 1000 }, { ledgerJsonPath });
+    assert.equal(
+      Object.hasOwn(cascade1000.byCallKey, 'trace-old-call-1'),
+      false,
+      'trace-old-call-1 must be outside the newest 1,000 annotations for this cascade'
+    );
+
+    const { doc, win } = createMockDom();
+    const traceSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+      'utf8'
+    );
+    const sandbox = {
+      window: win,
+      document: doc,
+      CustomEvent: win.CustomEvent,
+      console,
+      Math,
+      Date,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      Number,
+      String,
+      Promise,
+      setTimeout,
+      clearTimeout
+    };
+    vm.runInNewContext(traceSrc, sandbox);
+
+    let releaseStaleMountList = null;
+    let traceListCalls = 0;
+    const annotationsApi = {
+      list: async (q) => {
+        traceListCalls += 1;
+        const n = traceListCalls;
+        if (n === 1) {
+          await new Promise((resolve) => {
+            releaseStaleMountList = resolve;
+          });
+          return {
+            ok: true,
+            count: 0,
+            annotations: [],
+            byCallKey: {},
+            byCascadeStep: {},
+            byUnboundCascadeStep: {}
+          };
+        }
+        return listRequestAnnotations(q || {}, { ledgerJsonPath });
+      },
+      upsert: async (payload) => upsertRequestAnnotation(payload, { ledgerJsonPath }),
+      delete: async (payload) => deleteRequestAnnotation(payload, { ledgerJsonPath })
+    };
+
+    const traceData = {
+      cascadeId,
+      executionTrace: {
+        totalSpanSec: 2,
+        nodes: [
+          {
+            id: 'node-old',
+            callId: 'trace-old-call-1',
+            cascadeId,
+            lane: 'model',
+            category: 'assistant',
+            label: 'claude-sonnet-4-5',
+            startMs: now,
+            endMs: now + 1200,
+            durationSec: 1.2,
+            inputTokens: 1000,
+            outputTokens: 300,
+            status: 'ok',
+            turnIndex: 1,
+            stepIndex: 0
+          }
+        ]
+      }
+    };
+
+    const traceMount = doc.createElement('div');
+    doc.body.appendChild(traceMount);
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(traceMount, traceData, {
+      lang: 'en',
+      active: true,
+      annotationsApi
+    });
+
+    // Trigger an update() so a newer targeted list runs while the first mount list is still in flight
+    traceCtrl.update(traceData, { force: true });
+    await new Promise((r) => setTimeout(r, 25));
+
+    // Release stale first list response -> must be rejected
+    if (typeof releaseStaleMountList === 'function') releaseStaleMountList();
+    await new Promise((r) => setTimeout(r, 25));
+
+    // Open event drawer -> must show the older stored note and active label
+    traceCtrl.openEventDrawer('node-old');
+    await new Promise((r) => setTimeout(r, 20));
+    const noteEl = traceMount.querySelector('.om-tl-ann-note');
+    assert.ok(noteEl, 'trace drawer note textarea must render');
+    assert.equal(
+      noteEl.value,
+      'Older trace note past 1000 limit',
+      'trace drawer must load older note beyond 1,000-row cascade limit'
+    );
+    const accChip = traceMount.querySelector('[data-om-tl-ann-chip="accurate"]');
+    assert.ok(accChip && accChip.classList.contains('is-active'), 'accurate chip must be active');
+
+    // Click rating 4 (rating-only edit) -> verify SQLite preserves note, labels, and booleanValue
+    const num4Btn = traceMount.querySelector('[data-om-tl-ann-num="4"]');
+    assert.ok(num4Btn, 'trace rating 4 button must exist');
+    num4Btn.click();
+    await new Promise((r) => setTimeout(r, 35));
+
+    const afterTraceRating4 = listRequestAnnotations(
+      { callKey: 'trace-old-call-1' },
+      { ledgerJsonPath }
+    );
+    assert.equal(afterTraceRating4.ok, true);
+    assert.equal(afterTraceRating4.count, 1);
+    assert.equal(afterTraceRating4.byCallKey['trace-old-call-1'].numericValue, 4);
+    assert.equal(afterTraceRating4.byCallKey['trace-old-call-1'].booleanValue, true);
+    assert.deepEqual(afterTraceRating4.byCallKey['trace-old-call-1'].labels, ['accurate']);
+    assert.equal(
+      afterTraceRating4.byCallKey['trace-old-call-1'].note,
+      'Older trace note past 1000 limit',
+      'SQLite must preserve trace note after rating-only edit'
+    );
+
+    traceCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
