@@ -522,83 +522,101 @@ test('R12-05.1: extractHostSidebarContext memoizes within same frame across side
     s1: { status: 'in_review', updatedAt: base + 30000, source: 'manual' }
   }));
 
-  const statsBefore = AGSidebarStatus.getHostSidebarContextCacheStats();
-  const ctx1 = AGSidebarStatus.extractHostSidebarContext(doc);
-  const walksAfterFirst = chain.getWalkCount();
-  assert.ok(walksAfterFirst >= 64);
+  const realDateNow = Date.now;
+  let fakeNow = base + 60000;
+  Date.now = () => fakeNow;
+  let statusCtrl = null;
+  let recentCtrl = null;
+  let emptyStatusCtrl = null;
+  try {
+    const statsBefore = AGSidebarStatus.getHostSidebarContextCacheStats();
+    const ctx1 = AGSidebarStatus.extractHostSidebarContext(doc);
+    const walksAfterFirst = chain.getWalkCount();
+    assert.ok(walksAfterFirst >= 64);
 
-  const ctx2 = AGSidebarStatus.extractHostSidebarContext(doc);
-  assert.strictEqual(ctx2, ctx1);
-  assert.equal(chain.getWalkCount(), walksAfterFirst);
-  assert.equal(AGSidebarStatus.getHostSidebarContextCacheStats().hits, statsBefore.hits + 1);
+    const ctx2 = AGSidebarStatus.extractHostSidebarContext(doc);
+    assert.strictEqual(ctx2, ctx1);
+    assert.equal(chain.getWalkCount(), walksAfterFirst);
+    assert.equal(AGSidebarStatus.getHostSidebarContextCacheStats().hits, statsBefore.hits + 1);
 
-  const statusCtrl = AGSidebarStatus.createSidebarStatusController({
-    document: doc,
-    window: win,
-    storage,
-    iconEnabled: true,
-    filterBarEnabled: true
-  });
-  const recentCtrl = AGSidebarRecent.createSidebarRecentController({
-    document: doc,
-    window: win,
-    storage,
-    enabled: true,
-    limit: 5
-  });
-  chain.resetWalkCount();
-  AGSidebarStatus.invalidateHostSidebarContextCache(doc);
-  statusCtrl.start();
-  const walksAfterStatus = chain.getWalkCount();
-  assert.ok(walksAfterStatus >= 64);
-  recentCtrl.start();
-  assert.equal(chain.getWalkCount(), walksAfterStatus);
+    statusCtrl = AGSidebarStatus.createSidebarStatusController({
+      document: doc,
+      window: win,
+      storage,
+      iconEnabled: true,
+      filterBarEnabled: true
+    });
+    recentCtrl = AGSidebarRecent.createSidebarRecentController({
+      document: doc,
+      window: win,
+      storage,
+      enabled: true,
+      limit: 5
+    });
+    chain.resetWalkCount();
+    AGSidebarStatus.invalidateHostSidebarContextCache(doc);
+    statusCtrl.start();
+    const walksAfterStatus = chain.getWalkCount();
+    assert.ok(walksAfterStatus >= 64);
+    recentCtrl.start();
+    assert.equal(chain.getWalkCount(), walksAfterStatus);
 
-  reduxState = {
-    trajectorySummaries: {
-      summaries: {
-        ...reduxState.trajectorySummaries.summaries,
-        s3: { summary: 'Third Session', lastModifiedTime: base + 50000 }
+    reduxState = {
+      trajectorySummaries: {
+        summaries: {
+          ...reduxState.trajectorySummaries.summaries,
+          s3: { summary: 'Third Session', lastModifiedTime: base + 50000 }
+        }
       }
-    }
-  };
-  const ctxAfterStateChange = AGSidebarStatus.extractHostSidebarContext(doc);
-  assert.notStrictEqual(ctxAfterStateChange, ctx1);
-  assert.ok(ctxAfterStateChange.unarchivedIds.includes('s3'));
-  const walksAfterStateChange = chain.getWalkCount();
-  assert.ok(walksAfterStateChange > walksAfterStatus);
+    };
+    const ctxAfterStateChange = AGSidebarStatus.extractHostSidebarContext(doc);
+    assert.notStrictEqual(ctxAfterStateChange, ctx1);
+    assert.ok(ctxAfterStateChange.unarchivedIds.includes('s3'));
+    const walksAfterStateChange = chain.getWalkCount();
+    assert.ok(walksAfterStateChange > walksAfterStatus);
 
-  const r2 = createNativeRow(doc, 's2', 'Second Session');
-  sb.appendChild(r2.row);
-  const ctxAfterRowCountChange = AGSidebarStatus.extractHostSidebarContext(doc);
-  assert.notStrictEqual(ctxAfterRowCountChange, ctxAfterStateChange);
-  assert.ok(chain.getWalkCount() > walksAfterStateChange);
+    const r2 = createNativeRow(doc, 's2', 'Second Session');
+    sb.appendChild(r2.row);
+    const ctxAfterRowCountChange = AGSidebarStatus.extractHostSidebarContext(doc);
+    assert.notStrictEqual(ctxAfterRowCountChange, ctxAfterStateChange);
+    assert.ok(chain.getWalkCount() > walksAfterStateChange);
 
-  const walksBeforeTtl = chain.getWalkCount();
-  await new Promise((r) => setTimeout(r, 28));
-  const ctxAfterTtl = AGSidebarStatus.extractHostSidebarContext(doc);
-  assert.notStrictEqual(ctxAfterTtl, ctxAfterRowCountChange);
-  assert.ok(chain.getWalkCount() > walksBeforeTtl);
+    const walksBeforeTtl = chain.getWalkCount();
+    fakeNow += 16;
+    const ctxAtTtlBoundary = AGSidebarStatus.extractHostSidebarContext(doc);
+    assert.strictEqual(ctxAtTtlBoundary, ctxAfterRowCountChange);
+    assert.equal(chain.getWalkCount(), walksBeforeTtl);
 
-  statusCtrl.dispose();
-  recentCtrl.dispose();
+    fakeNow += 1;
+    const ctxAfterTtl = AGSidebarStatus.extractHostSidebarContext(doc);
+    assert.notStrictEqual(ctxAfterTtl, ctxAfterRowCountChange);
+    assert.ok(chain.getWalkCount() > walksBeforeTtl);
 
-  const emptyDom = createInteractiveMiniDom();
-  const emptyChain = createDeepFiberChain(40, { value: { store: mockStore } });
-  const emptySb = emptyDom.doc.createElement('div');
-  emptySb.setAttribute('data-testid', 'conversation-list-sidebar');
-  emptySb.__reactFiber$empty = emptyChain.leafFiber;
-  emptyDom.doc.body.appendChild(emptySb);
-  const emptyStatusCtrl = AGSidebarStatus.createSidebarStatusController({
-    document: emptyDom.doc,
-    window: emptyDom.win,
-    storage: createMemoryStorage(),
-    iconEnabled: true,
-    filterBarEnabled: true
-  });
-  emptyStatusCtrl.start();
-  assert.equal(emptyChain.getWalkCount(), 0);
-  emptyStatusCtrl.dispose();
+    statusCtrl.dispose();
+    recentCtrl.dispose();
+
+    const emptyDom = createInteractiveMiniDom();
+    const emptyChain = createDeepFiberChain(40, { value: { store: mockStore } });
+    const emptySb = emptyDom.doc.createElement('div');
+    emptySb.setAttribute('data-testid', 'conversation-list-sidebar');
+    emptySb.__reactFiber$empty = emptyChain.leafFiber;
+    emptyDom.doc.body.appendChild(emptySb);
+    emptyStatusCtrl = AGSidebarStatus.createSidebarStatusController({
+      document: emptyDom.doc,
+      window: emptyDom.win,
+      storage: createMemoryStorage(),
+      iconEnabled: true,
+      filterBarEnabled: true
+    });
+    emptyStatusCtrl.start();
+    assert.equal(emptyChain.getWalkCount(), 0);
+    emptyStatusCtrl.dispose();
+  } finally {
+    try { statusCtrl?.dispose(); } catch {}
+    try { recentCtrl?.dispose(); } catch {}
+    try { emptyStatusCtrl?.dispose(); } catch {}
+    Date.now = realDateNow;
+  }
 });
 
 test('R12-05.2: resolveActiveRouteSessionId parses 2.43.1 split-pane focused query param, JSON-quoted values, _new sentinel and TSR router state', () => {

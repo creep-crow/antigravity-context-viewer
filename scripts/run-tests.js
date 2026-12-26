@@ -170,6 +170,7 @@ const TEST_FILES = [
   'tests/model-pricing.test.js',
   'tests/meter-v1033-external-models-and-swarm-coldstart-browser.test.js',
   'tests/ide-vscode.test.js',
+  'tests/ide-vscode-connection-banner-and-drawer.test.js',
   'tests/meter-issue287-idle-disk-io.test.js',
   'tests/meter-v1034-ext-models-ls-and-ux.test.js',
   'tests/meter-v1034-switches-and-refresh.test.js',
