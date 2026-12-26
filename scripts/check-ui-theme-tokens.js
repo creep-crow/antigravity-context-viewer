@@ -36,10 +36,67 @@ const LEGACY_OVERLAY_ALLOWLIST = new Set([
 const OVERLAY_SELECTOR_RE = /(?:submenu|popover|dropdown-menu|context-menu|floating-menu|select-menu|-menu\b|-modal\b|-dialog\b|-sheet\b)/i;
 const BACKDROP_SELECTOR_RE = /(?:overlay|backdrop|scrim|mask|dimmer|restart-modal)/i;
 const BARE_POPOVER_DECL_RE = /^\s*(?:background(?:-color)?|color|border(?:-color)?)\s*:\s*var\(\s*--popover(?:-foreground)?\b/i;
+const INLINE_BARE_POPOVER_ATTR_RE = /style\s*=\s*["'`][^"'`]*\b(?:background(?:-color)?|color|border(?:-color)?)\s*:\s*var\(\s*--popover(?:-foreground)?\b/i;
+const NON_SELECTOR_HEADER_RE = /(?:^|[\s,])@(?:media|keyframes|-webkit-keyframes|supports|layer|container|font-face|page|scope|property|starting-style)\b|\b(?:function|const|let|var|return|if|else|for|while|switch|catch|try|class|export|import)\b|=>/i;
+const SAFE_GIT_REV_RE = /^(?!-)(?!.*\.\.\.\.)[A-Za-z0-9._/~^:@-]+$/;
+const HTML_COMMENT_PREFIX = String.fromCharCode(60, 33, 45, 45);
 const DIRECT_THEME_TOKEN_RE = new RegExp(
   THEME_ENGINE_SURFACE_TOKENS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
 );
 const CSS_VAR_USE_RE = /var\(\s*(--[a-zA-Z0-9_-]+)/g;
+
+function extractCssSelectorGroup(rawSegment) {
+  const lines = String(rawSegment || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  if (lines.length === 0) return '';
+  const selected = [lines[lines.length - 1]];
+  for (let idx = lines.length - 2; idx >= 0; idx -= 1) {
+    const prev = lines[idx];
+    const cur = selected[0];
+    if (prev.endsWith(',') || cur.startsWith(',')) {
+      selected.unshift(prev);
+    } else {
+      break;
+    }
+  }
+  const joined = selected.join(' ').replace(/\s+/g, ' ').trim();
+  if (!joined || joined.length < 2) return '';
+  if (NON_SELECTOR_HEADER_RE.test(joined)) return '';
+  const withoutAttrBrackets = joined.replace(/\[[^\]]*\]/g, '');
+  if (/[=]/.test(withoutAttrBrackets)) return '';
+  return joined;
+}
+
+function assertValidGitCommitEndpoint(rootDir, revEndpoint) {
+  if (!revEndpoint || revEndpoint.startsWith('-') || revEndpoint.includes('..') || !SAFE_GIT_REV_RE.test(revEndpoint)) {
+    throw new Error(`Invalid or unsafe git diff base revision: "${revEndpoint}"`);
+  }
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${revEndpoint}^{commit}`], {
+      cwd: rootDir,
+      stdio: 'ignore',
+      windowsHide: true
+    });
+  } catch {
+    throw new Error(`Git diff base revision is not a valid commit: "${revEndpoint}"`);
+  }
+}
+
+function validateAndNormalizeDiffBase(rootDir, rawDiffBase) {
+  const trimmed = String(rawDiffBase == null ? 'HEAD' : rawDiffBase).trim();
+  if (!trimmed || trimmed.startsWith('-') || !SAFE_GIT_REV_RE.test(trimmed)) {
+    throw new Error(`Invalid or unsafe --diff-base value: "${rawDiffBase}"`);
+  }
+  const rangeParts = trimmed.includes('...')
+    ? trimmed.split('...')
+    : (trimmed.includes('..') ? trimmed.split('..') : [trimmed]);
+  if (rangeParts.length > 2 || rangeParts.some((p) => !p)) {
+    throw new Error(`Invalid git revision range in --diff-base: "${trimmed}"`);
+  }
+  for (const endpoint of rangeParts) {
+    assertValidGitCommitEndpoint(rootDir, endpoint);
+  }
+  return trimmed;
+}
 
 function walkRendererFiles(dir) {
   const out = [];
@@ -158,14 +215,15 @@ function auditUiThemeTokens(options = {}) {
       }
     }
 
-    const blockRe = /([^{}\n;]{2,200})\{([^{}]{10,2400})\}/g;
+    const blockRe = /([^{};`]{2,600})\{([^{}]{10,2400})\}/g;
     let m;
     while ((m = blockRe.exec(text)) !== null) {
-      const rawSelector = m[1].trim();
+      const normalizedSel = extractCssSelectorGroup(m[1]);
+      if (!normalizedSel) continue;
       const body = m[2];
       if (!/position\s*:\s*fixed\b/i.test(body)) continue;
-      if (!OVERLAY_SELECTOR_RE.test(rawSelector)) continue;
-      if (BACKDROP_SELECTOR_RE.test(rawSelector)) continue;
+      if (!OVERLAY_SELECTOR_RE.test(normalizedSel)) continue;
+      if (BACKDROP_SELECTOR_RE.test(normalizedSel)) continue;
 
       const bgMatch = body.match(/(?:^|[;\s])background(?:-color)?\s*:\s*([^;]+)/i);
       if (!bgMatch) continue;
@@ -173,7 +231,6 @@ function auditUiThemeTokens(options = {}) {
       if (isTranslucentBackdropBg(bgVal)) continue;
 
       fixedOverlaysChecked += 1;
-      const normalizedSel = rawSelector.replace(/\s+/g, ' ');
       if (LEGACY_OVERLAY_ALLOWLIST.has(`${rel}::${normalizedSel}`)) continue;
       if (!resolvesToThemeEngineSurface(bgVal, localVarDefs, globalVarDefs)) {
         const line = lineNumberAt(text, m.index + m[1].length + (bgMatch.index || 0));
@@ -260,7 +317,7 @@ function parseAddedRendererLinesFromDiff(diffText) {
       newLineNum = Number(hunkMatch[1]) || 1;
       continue;
     }
-    if (!currentFile || !/^src\/renderer\/.+\.(?:js|css)$/i.test(currentFile)) continue;
+    if (!currentFile || !/^src\/renderer\/.+\.(?:js|css|html)$/i.test(currentFile)) continue;
     if (/^src\/renderer\/(?:locales|assets)\//i.test(currentFile)) continue;
 
     if (ln.startsWith('+') && !ln.startsWith('+++')) {
@@ -277,9 +334,13 @@ function auditUiThemeDiff(options = {}) {
   const rootDir = path.resolve(options.rootDir || REPO_ROOT);
   let diffText = typeof options.diffText === 'string' ? options.diffText : null;
   if (diffText === null) {
-    const gitArgs = options.staged
-      ? ['diff', '--cached', '-U0', '--', 'src/renderer']
-      : ['diff', '-U0', String(options.diffBase || 'HEAD'), '--', 'src/renderer'];
+    let gitArgs;
+    if (options.staged) {
+      gitArgs = ['diff', '--cached', '-U0', '--', 'src/renderer'];
+    } else {
+      const safeBase = validateAndNormalizeDiffBase(rootDir, options.diffBase || 'HEAD');
+      gitArgs = ['diff', '-U0', safeBase, '--', 'src/renderer'];
+    }
     diffText = execFileSync('git', gitArgs, {
       cwd: rootDir,
       encoding: 'utf8',
@@ -294,9 +355,9 @@ function auditUiThemeDiff(options = {}) {
   for (const item of addedLines) {
     const { file, line, text } = item;
     const trimmed = text.trim();
-    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) continue;
+    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith(HTML_COMMENT_PREFIX)) continue;
 
-    if (BARE_POPOVER_DECL_RE.test(text)) {
+    if (BARE_POPOVER_DECL_RE.test(text) || INLINE_BARE_POPOVER_ATTR_RE.test(text)) {
       violations.push({
         rule: 'DIFF_BARE_HOST_POPOVER_VAR',
         file,
@@ -356,6 +417,7 @@ function auditUiThemeDiff(options = {}) {
 function parseCliArgs(argv) {
   const opts = {
     json: false,
+    strict: false,
     checkDocs: true,
     staged: false,
     diffBase: ''
@@ -363,24 +425,46 @@ function parseCliArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--json') opts.json = true;
+    else if (arg === '--strict') opts.strict = true;
     else if (arg === '--code-only') opts.checkDocs = false;
     else if (arg === '--staged') opts.staged = true;
-    else if (arg === '--diff-base' && argv[i + 1]) {
-      opts.diffBase = argv[i + 1];
+    else if (arg === '--diff-base') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        throw new Error('Missing valid revision argument after --diff-base');
+      }
+      opts.diffBase = next;
       i += 1;
     } else if (arg.startsWith('--diff-base=')) {
-      opts.diffBase = arg.slice('--diff-base='.length);
+      const val = arg.slice('--diff-base='.length).trim();
+      if (!val || val.startsWith('-')) {
+        throw new Error(`Invalid --diff-base value: "${val}"`);
+      }
+      opts.diffBase = val;
+    } else {
+      throw new Error(`Unknown CLI option: "${arg}"`);
     }
   }
   return opts;
 }
 
 if (require.main === module) {
-  const cli = parseCliArgs(process.argv.slice(2));
+  let cli;
+  try {
+    cli = parseCliArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(err && err.message ? err.message : String(err));
+    process.exit(1);
+  }
   const report = auditUiThemeTokens({ checkDocs: cli.checkDocs });
   let diffReport = null;
   if (cli.staged || cli.diffBase) {
-    diffReport = auditUiThemeDiff({ staged: cli.staged, diffBase: cli.diffBase });
+    try {
+      diffReport = auditUiThemeDiff({ staged: cli.staged, diffBase: cli.diffBase });
+    } catch (err) {
+      console.error(err && err.message ? err.message : String(err));
+      process.exit(1);
+    }
   }
   const allViolations = report.violations.concat(diffReport ? diffReport.violations : []);
   const combinedOk = report.ok && (!diffReport || diffReport.ok);
@@ -399,7 +483,7 @@ if (require.main === module) {
       `UI theme-token audit: ok=${combinedOk}, filesScanned=${report.filesScanned}, fixedOverlaysChecked=${report.fixedOverlaysChecked}${diffSuffix}, violations=${allViolations.length}`
     );
     for (const v of allViolations) {
-      console.error(`  [${v.rule}] ${v.file}:${v.line}`);
+      console.error(`  - ${v.rule} ${v.file}:${v.line}`);
       console.error(`    code: ${v.snippet}`);
       console.error(`    fix:  ${v.hint}`);
     }
@@ -409,6 +493,11 @@ if (require.main === module) {
 
 module.exports = {
   THEME_ENGINE_SURFACE_TOKENS,
+  SAFE_GIT_REV_RE,
+  assertValidGitCommitEndpoint,
+  validateAndNormalizeDiffBase,
+  extractCssSelectorGroup,
+  parseCliArgs,
   auditUiThemeTokens,
   auditUiThemeDiff,
   parseAddedRendererLinesFromDiff

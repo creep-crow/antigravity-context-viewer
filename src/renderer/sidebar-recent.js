@@ -3857,6 +3857,20 @@
       html.ag-theme-switching .ag-sbr-submenu * {
         transition: none !important;
       }
+      html[data-ag-lite-mode="true"] .ag-sbr-submenu,
+      body[data-ag-lite-mode="true"] .ag-sbr-submenu {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        transition: none !important;
+        animation: none !important;
+      }
+      html[data-ag-lite-mode="true"] .ag-sbr-submenu *,
+      html[data-ag-lite-mode="true"] .ag-sbr-menu-entry,
+      body[data-ag-lite-mode="true"] .ag-sbr-submenu *,
+      body[data-ag-lite-mode="true"] .ag-sbr-menu-entry {
+        transition: none !important;
+        animation: none !important;
+      }
       html[data-ag-lite-mode="true"] .ag-sbr-sticky-slot,
       html[data-ag-lite-mode="true"] .ag-sbr-sticky-toggle,
       html[data-ag-lite-mode="true"] .ag-sbr-sticky-chevron,
@@ -6330,7 +6344,7 @@
         ? String(activeBefore.getAttribute?.('data-testid') || '')
         : '';
       const copy = getSidebarRecentCopy(currentLang);
-      setAttrIfChanged(panel, 'data-theme', currentTheme);
+      setAttrIfChanged(panel, 'data-theme', resolveEffectiveSubmenuTheme());
 
       const children = [];
 
@@ -6558,31 +6572,6 @@
       }
     }
 
-    function parseCssColorAlpha(rawColor) {
-      const s = String(rawColor || '').trim().toLowerCase();
-      if (!s || s === 'transparent' || s === 'none' || s === 'initial' || s === 'inherit') return 0;
-      const rgbaMatch = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
-      if (rgbaMatch) {
-        if (rgbaMatch[4] === undefined) return 1;
-        const aRaw = rgbaMatch[4];
-        const aVal = aRaw.endsWith('%') ? parseFloat(aRaw) / 100 : parseFloat(aRaw);
-        return Number.isFinite(aVal) ? Math.max(0, Math.min(1, aVal)) : 0;
-      }
-      if (/^#[0-9a-f]{3,8}$/i.test(s)) {
-        if (s.length === 5) return parseInt(s[4] + s[4], 16) / 255;
-        if (s.length === 9) return parseInt(s.slice(7, 9), 16) / 255;
-        return 1;
-      }
-      if (/^(?:hsl|oklch|oklab|lab|lch|color)\(/.test(s)) {
-        const slash = s.match(/\/\s*([\d.]+%?)\s*\)$/);
-        if (!slash) return 1;
-        const aRaw = slash[1];
-        const aVal = aRaw.endsWith('%') ? parseFloat(aRaw) / 100 : parseFloat(aRaw);
-        return Number.isFinite(aVal) ? Math.max(0, Math.min(1, aVal)) : 0;
-      }
-      return 1;
-    }
-
     function hasActiveCustomPanelBg() {
       if (!doc || !doc.documentElement) return false;
       try {
@@ -6597,6 +6586,14 @@
       return false;
     }
 
+    function resolveEffectiveSubmenuTheme() {
+      if (hasActiveCustomPanelBg()) {
+        const popTone = String(doc?.documentElement?.getAttribute?.('data-ag-popover-tone') || '').trim().toLowerCase();
+        if (popTone === 'light' || popTone === 'dark') return popTone;
+      }
+      return currentTheme === 'light' ? 'light' : 'dark';
+    }
+
     function sampleNativeMenuSurface(nativeMenuEl) {
       if (!nativeMenuEl || nativeMenuEl.isConnected === false || !win || typeof win.getComputedStyle !== 'function') {
         return null;
@@ -6605,20 +6602,21 @@
       try {
         if (nativeMenuEl.firstElementChild) candidates.push(nativeMenuEl.firstElementChild);
       } catch { }
+      const isLightSurface = resolveEffectiveSubmenuTheme() === 'light';
       for (let i = 0; i < candidates.length; i += 1) {
         const node = candidates[i];
         if (!node) continue;
         try {
           const cs = win.getComputedStyle(node);
           if (!cs) continue;
-          const bg = String(cs.backgroundColor || '').trim();
-          if (parseCssColorAlpha(bg) < 0.72) continue;
+          const solidBg = solidifySampledCssBg(cs.backgroundColor, isLightSurface);
+          if (!solidBg) continue;
           const fg = String(cs.color || '').trim();
           const borderRaw = String(cs.borderTopColor || cs.borderColor || '').trim();
           const borderWidth = parseFloat(String(cs.borderTopWidth || cs.borderWidth || '0')) || 0;
           const shadow = String(cs.boxShadow || '').trim();
           return {
-            bg,
+            bg: solidBg,
             fg: parseCssColorAlpha(fg) >= 0.4 ? fg : '',
             border: (borderWidth > 0 && parseCssColorAlpha(borderRaw) >= 0.08) ? borderRaw : '',
             shadow: (shadow && shadow !== 'none') ? shadow : ''
@@ -6630,6 +6628,7 @@
 
     function syncSubmenuSurfaceTokens(panel, nativeMenuEl) {
       if (!panel || !panel.style) return;
+      setAttrIfChanged(panel, 'data-theme', resolveEffectiveSubmenuTheme());
       const clearNativeOverrides = () => {
         try { panel.style.removeProperty('--ag-sbr-native-popover-bg'); } catch { }
         try { panel.style.removeProperty('--ag-sbr-native-popover-fg'); } catch { }
@@ -9388,6 +9387,9 @@
           }
         }
       } catch { }
+      if (submenuEl && submenuEl.isConnected !== false) {
+        syncSubmenuSurfaceTokens(submenuEl, submenuNativeMenuEl);
+      }
       lastRenderSig = '';
       scheduleSync();
     }
@@ -9721,7 +9723,7 @@
           setAttrIfChanged(stickySlotEl, 'data-theme', currentTheme);
         }
         if (submenuEl && submenuEl.isConnected !== false) {
-          setAttrIfChanged(submenuEl, 'data-theme', currentTheme);
+          setAttrIfChanged(submenuEl, 'data-theme', resolveEffectiveSubmenuTheme());
           syncSubmenuSurfaceTokens(submenuEl, submenuNativeMenuEl);
         }
         updateInjectedMenuEntrySummaries();
@@ -9915,6 +9917,67 @@
     return controllerApi;
   }
 
+  function parseCssColorAlpha(rawColor) {
+    const s = String(rawColor || '').trim().toLowerCase();
+    if (!s || s === 'transparent' || s === 'none' || s === 'initial' || s === 'inherit') return 0;
+    const rgbaMatch = s.match(/^rgba?\(\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+    if (rgbaMatch) {
+      if (rgbaMatch[4] === undefined) return 1;
+      const aRaw = rgbaMatch[4];
+      const aVal = aRaw.endsWith('%') ? parseFloat(aRaw) / 100 : parseFloat(aRaw);
+      return Number.isFinite(aVal) ? Math.max(0, Math.min(1, aVal)) : 0;
+    }
+    if (/^#[0-9a-f]{3,8}$/i.test(s)) {
+      if (s.length === 5) return parseInt(s[4] + s[4], 16) / 255;
+      if (s.length === 9) return parseInt(s.slice(7, 9), 16) / 255;
+      return 1;
+    }
+    if (/^(?:hsl|oklch|oklab|lab|lch|color)\(/.test(s)) {
+      const slash = s.match(/\/\s*([\d.]+%?)\s*\)$/);
+      if (!slash) return 1;
+      const aRaw = slash[1];
+      const aVal = aRaw.endsWith('%') ? parseFloat(aRaw) / 100 : parseFloat(aRaw);
+      return Number.isFinite(aVal) ? Math.max(0, Math.min(1, aVal)) : 0;
+    }
+    return 1;
+  }
+
+  function solidifySampledCssBg(rawColor, isLightTheme) {
+    const s = String(rawColor || '').trim();
+    const alpha = parseCssColorAlpha(s);
+    if (alpha < 0.72) return '';
+    if (alpha >= 0.995) return s;
+    const base = isLightTheme ? { r: 255, g: 255, b: 255 } : { r: 30, g: 31, b: 34 };
+    const rgbaMatch = s.match(/^rgba?\(\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+    if (rgbaMatch) {
+      const toChan = (tok) => (tok.endsWith('%') ? (parseFloat(tok) / 100) * 255 : parseFloat(tok));
+      const r = Math.round(toChan(rgbaMatch[1]) * alpha + base.r * (1 - alpha));
+      const g = Math.round(toChan(rgbaMatch[2]) * alpha + base.g * (1 - alpha));
+      const b = Math.round(toChan(rgbaMatch[3]) * alpha + base.b * (1 - alpha));
+      return `rgb(${Math.max(0, Math.min(255, r))}, ${Math.max(0, Math.min(255, g))}, ${Math.max(0, Math.min(255, b))})`;
+    }
+    const srgbMatch = s.match(/^color\(\s*srgb\s+([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+%?)(?:\s*\/\s*([\d.]+%?))?\s*\)$/i);
+    if (srgbMatch) {
+      const to255 = (tok) => (tok.endsWith('%') ? (parseFloat(tok) / 100) * 255 : parseFloat(tok) * 255);
+      const r = Math.round(to255(srgbMatch[1]) * alpha + base.r * (1 - alpha));
+      const g = Math.round(to255(srgbMatch[2]) * alpha + base.g * (1 - alpha));
+      const b = Math.round(to255(srgbMatch[3]) * alpha + base.b * (1 - alpha));
+      return `rgb(${Math.max(0, Math.min(255, r))}, ${Math.max(0, Math.min(255, g))}, ${Math.max(0, Math.min(255, b))})`;
+    }
+    const hexMatch = s.match(/^#([0-9a-f]{4}|[0-9a-f]{8})$/i);
+    if (hexMatch) {
+      const h = hexMatch[1];
+      const r0 = h.length === 4 ? parseInt(h[0] + h[0], 16) : parseInt(h.slice(0, 2), 16);
+      const g0 = h.length === 4 ? parseInt(h[1] + h[1], 16) : parseInt(h.slice(2, 4), 16);
+      const b0 = h.length === 4 ? parseInt(h[2] + h[2], 16) : parseInt(h.slice(4, 6), 16);
+      const r = Math.round(r0 * alpha + base.r * (1 - alpha));
+      const g = Math.round(g0 * alpha + base.g * (1 - alpha));
+      const b = Math.round(b0 * alpha + base.b * (1 - alpha));
+      return `rgb(${Math.max(0, Math.min(255, r))}, ${Math.max(0, Math.min(255, g))}, ${Math.max(0, Math.min(255, b))})`;
+    }
+    return '';
+  }
+
   const exported = {
     SIDEBAR_RECENT_I18N,
     HOST_NATIVE_MSG_IDS,
@@ -9934,6 +9997,8 @@
     normalizeRecentSortBy,
     normalizeRecentScope,
     normalizeSessionIdKey,
+    parseCssColorAlpha,
+    solidifySampledCssBg,
     resolveEffectiveLastPromptMs,
     resolveRecentDisplayTimeMs,
     getSidebarRecentCopy,

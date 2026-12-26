@@ -137,7 +137,7 @@
 | 7 | `#fsp-fsbar` / `.fsp-fsbar` | `styles.css:L21639` / `full-session-panel.js:L9743` | `data-native-scrollbar="true"` | `padding-bottom: 6px` + `4px` 滚条 | 独立底槽滚条 + 非 `Ctrl/Cmd` 滚轮横滑 |
 | 8 | `.fsp-pstrip` | `styles.css:L21750` / `full-session-panel.js:L2426` | `data-native-scrollbar="true"` | `padding-bottom: 5px` + `4px` 滚条 | 独立底槽滚条 + 非 `Ctrl/Cmd` 滚轮横滑 |
 
-> 根因说明：Antigravity 宿主会在 `.overlay-scrollbars` 模式下全局捕获 `scroll`/`pointerover`，向任意未标注豁免的横向溢出容器底边挂载 12px 宿主浮压滚动条并物理压盖单行胶囊下半区；但若直接用 `.scrollbar-none` 彻底隐藏滚条，普通鼠标用户既看不到溢出进度又难以无中键滚动。正确解法是通过 `data-native-scrollbar="true"` 同时豁免宿主 12px 浮压条与 `.overlay-scrollbars` 隐藏规则，为胶囊留出 4–6px 独立底槽并绘制 4px 极细主题自适应 `::-webkit-scrollbar`，同时绑定极轻无 DOM 包裹的非 `Ctrl/Cmd` 鼠标纵向滚轮横滑。
+> 根因说明：Antigravity 宿主会在 `.overlay-scrollbars` 模式下全局捕获 `scroll`/`pointerover`，向任意未标注豁免的横向溢出容器底边挂载 12px 宿主浮压滚动条并物理压盖单行胶囊下半区；但若直接用 `.scrollbar-none` 完全隐藏滚条，普通鼠标用户既看不到溢出进度又难以无中键滚动。正确解法是通过 `data-native-scrollbar="true"` 同时豁免宿主 12px 浮压条与 `.overlay-scrollbars` 隐藏规则，为胶囊留出 4–6px 独立底槽并绘制 4px 极细主题自适应 `::-webkit-scrollbar`，同时绑定极轻无 DOM 包裹的非 `Ctrl/Cmd` 鼠标纵向滚轮横滑。
 
 **统一契约（独立底槽极细滚条 + 滚轮横滑）**：所有单行紧凑横向溢出条均须遵守：
 1. 容器挂 **`data-native-scrollbar="true"`**（移除 `.scrollbar-none` 与 `::-webkit-scrollbar { display: none !important; }`），严禁声明 `scrollbar-width: thin`（Chromium 121+ 会废除 `::-webkit-scrollbar` 伪元素）；
