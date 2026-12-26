@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.94 (2026-12-27)</b> · AutoGuard 同安全根词法与真实路径校验、有界线性耗时子 Shell 命令分段解析与切换 Turbo 前的 Hook 激活核验 (#592)；侧边栏账号/最近会话、宿主设置 6 子页与草稿恢复跨极性高对比度、轻量模式语言滚轮与浮层 3D 层卸载及轮询输入焦点、反向选区与 inert 隔离 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.96 (2026-12-27)</b> · 流式可恢复会话批量管理与 WAL 预写日志中断恢复、同卷隔离增量补齐及无损冲突保留回滚 (#594)；导出对话先脱敏后截断（覆盖标题、标签、建议文件名与结构化敏感键值）、按目标格式流式落盘及导出勾选框主题令牌对齐 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">下载发行包</a></b></p>

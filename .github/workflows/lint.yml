@@ -91,6 +91,9 @@ jobs:
       - name: Check for unreferenced private functions
         run: npm run check:dead-functions
 
+      - name: Build the renderer from the current sources
+        run: npm run build:renderer
+
       - name: Check repository cleanliness
         run: npm run check:clean -- --no-release
 

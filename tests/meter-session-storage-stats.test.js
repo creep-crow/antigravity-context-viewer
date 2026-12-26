@@ -988,3 +988,402 @@ test('5. 路径穿越拦截、TOCTOU 活跃写入保护与保险箱篡改校验�
   assert.equal(fs.existsSync(scratchFile), false, '清单完整性未通过时不得向会话目录写入未知文件');
 });
 
+test('6. 有界并发池扫描：多目录合并与排序确定性、并发上限约束与零同步 existsSync 校验', async (t) => {
+  const tmpRoot = await createIsolatedTempRoot(t, 'acv-storage-concurrency-test-');
+  const appDirPrimary = path.join(tmpRoot, 'appdata-primary');
+  const appDirSecondary = path.join(tmpRoot, 'appdata-secondary');
+  const stateDirSerial = path.join(tmpRoot, 'state-serial');
+  const stateDirParallel = path.join(tmpRoot, 'state-parallel');
+  const stateDirBounded = path.join(tmpRoot, 'state-bounded');
+  const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+  const oldMtime = nowMs - 7 * 24 * 60 * 60 * 1000;
+  const midMtime = nowMs - 4 * 24 * 60 * 60 * 1000;
+  const recentMtime = nowMs - 2 * 60 * 60 * 1000;
+
+  for (let i = 0; i < 12; i += 1) {
+    const cid = `conv-pool-${String(i).padStart(2, '0')}`;
+    const brainDir = path.join(appDirPrimary, 'brain', cid);
+    await writeAgedFile(
+      path.join(appDirPrimary, 'conversations', `${cid}.pb`),
+      2048 + (i % 3) * 1024,
+      oldMtime
+    );
+    await writeAgedFile(
+      path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl'),
+      `{"title":"Transcript Title ${i}"}\n`,
+      oldMtime
+    );
+    if (i % 2 === 0) {
+      await writeAgedFile(
+        path.join(brainDir, 'metadata.json'),
+        JSON.stringify({ title: `Meta Title ${i}` }),
+        oldMtime
+      );
+    }
+    await writeAgedFile(
+      path.join(brainDir, '.user_uploaded', 'img.png'),
+      4096 + (i % 4) * 512,
+      midMtime
+    );
+    await writeAgedFile(
+      path.join(brainDir, '.system_generated', 'steps', '1', 'output.txt'),
+      20000 + i * 256,
+      i % 3 === 0 ? recentMtime : oldMtime
+    );
+    await writeAgedFile(path.join(brainDir, 'scratch', 'draft.tmp'), 1024 + i * 64, oldMtime);
+    await writeAgedFile(path.join(brainDir, 'notes.md'), `# Notes ${i}\n`, midMtime);
+  }
+
+  const dupCid = 'conv-pool-01';
+  const dupBrainSec = path.join(appDirSecondary, 'brain', dupCid);
+  await writeAgedFile(path.join(appDirSecondary, 'conversations', `${dupCid}.db`), 3072, oldMtime);
+  await writeAgedFile(path.join(dupBrainSec, 'scratch', 'extra.tmp'), 2048, oldMtime);
+  await writeAgedFile(
+    path.join(dupBrainSec, 'extra-artifact.md'),
+    'secondary-artifact',
+    recentMtime
+  );
+
+  const secOnlyCid = 'conv-sec-only';
+  await writeAgedFile(
+    path.join(appDirSecondary, 'conversations', `${secOnlyCid}.pb`),
+    4096,
+    oldMtime
+  );
+
+  const normalizeForCompare = (res) => ({
+    totals: res.totals,
+    metrics: {
+      totalSessions: res.metrics.totalSessions,
+      cacheHitSessions: res.metrics.cacheHitSessions,
+      partialCacheSessions: res.metrics.partialCacheSessions,
+      scannedSessions: res.metrics.scannedSessions,
+      readdirCount: res.metrics.readdirCount,
+      statCount: res.metrics.statCount
+    },
+    sessions: res.sessions.map((s) => ({
+      conversationId: s.conversationId,
+      title: s.title,
+      totalBytes: s.totalBytes,
+      transcriptBytes: s.transcriptBytes,
+      mediaBytes: s.mediaBytes,
+      tempSystemBytes: s.tempSystemBytes,
+      artifactOtherBytes: s.artifactOtherBytes,
+      reclaimableBytes: s.reclaimableBytes,
+      reclaimableFileCount: s.reclaimableFileCount,
+      fileCount: s.fileCount,
+      protectedBytes: s.protectedBytes,
+      updatedAtMs: s.updatedAtMs,
+      fromCache: s.fromCache,
+      partialCacheHit: s.partialCacheHit,
+      reclaimCandidates: s.reclaimCandidates.map((c) => ({
+        appDataDir: c.appDataDir,
+        sessionDir: c.sessionDir,
+        relPath: c.relPath,
+        size: c.size,
+        mtimeMs: c.mtimeMs,
+        tempKind: c.tempKind
+      }))
+    }))
+  });
+
+  const serialScanner = storageStats.createSessionStorageScanner({
+    appDataDirs: [appDirPrimary, appDirSecondary],
+    stateDir: stateDirSerial,
+    persistThrottleMs: 0,
+    scanConcurrency: 1,
+    statConcurrency: 1
+  });
+  const parallelScanner = storageStats.createSessionStorageScanner({
+    appDataDirs: [appDirPrimary, appDirSecondary],
+    stateDir: stateDirParallel,
+    persistThrottleMs: 0,
+    scanConcurrency: 4,
+    statConcurrency: 4
+  });
+
+  const serialCold = await serialScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    persistNow: true
+  });
+  const parallelCold = await parallelScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    persistNow: true
+  });
+  assert.deepEqual(
+    normalizeForCompare(parallelCold),
+    normalizeForCompare(serialCold),
+    '并发冷扫描结果必须与串行扫描完全一致（含多目录合并、四分类字节、回收候选、标题与排序）'
+  );
+  assert.equal(parallelCold.sessionById['conv-pool-00'].title, 'Meta Title 0');
+  assert.equal(parallelCold.sessionById['conv-pool-01'].title, 'Transcript Title 1');
+
+  const serialWarm = await serialScanner.scanAllSessionsStorage({ nowMs, minAgeDays: 3 });
+  const parallelWarm = await parallelScanner.scanAllSessionsStorage({ nowMs, minAgeDays: 3 });
+  assert.deepEqual(
+    normalizeForCompare(parallelWarm),
+    normalizeForCompare(serialWarm),
+    '并发温扫描缓存命中结果与指标计数必须与串行扫描完全一致'
+  );
+  assert.equal(parallelWarm.metrics.readdirCount, 0);
+
+  let activeLstats = 0;
+  let peakLstats = 0;
+  let syncExistsCalls = 0;
+  const instrumentedFs = {
+    ...fs,
+    existsSync: (...args) => {
+      syncExistsCalls += 1;
+      return fs.existsSync(...args);
+    },
+    promises: {
+      ...fsp,
+      lstat: async (...args) => {
+        activeLstats += 1;
+        if (activeLstats > peakLstats) peakLstats = activeLstats;
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        try {
+          return await fsp.lstat(...args);
+        } finally {
+          activeLstats -= 1;
+        }
+      }
+    }
+  };
+
+  const boundedScanner = storageStats.createSessionStorageScanner({
+    appDataDirs: [appDirPrimary, appDirSecondary],
+    stateDir: stateDirBounded,
+    persistThrottleMs: 0,
+    fs: instrumentedFs
+  });
+
+  activeLstats = 0;
+  peakLstats = 0;
+  syncExistsCalls = 0;
+  const boundedRes = await boundedScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    scanConcurrency: 3,
+    statConcurrency: 1
+  });
+  assert.equal(syncExistsCalls, 0, 'scanAllSessionsStorage 及标题提取不得调用同步 existsSync');
+  assert.ok(peakLstats >= 2, `期望并发度 >= 2，实际 peakLstats=${peakLstats}`);
+  assert.ok(peakLstats <= 3, `期望并发度不超过上限 3，实际 peakLstats=${peakLstats}`);
+  assert.deepEqual(normalizeForCompare(boundedRes), normalizeForCompare(serialCold));
+
+  activeLstats = 0;
+  peakLstats = 0;
+  syncExistsCalls = 0;
+  const singleRes = await boundedScanner.scanSessionStorage('conv-pool-02', {
+    nowMs,
+    minAgeDays: 3,
+    forceRefresh: true,
+    statConcurrency: 3
+  });
+  assert.equal(singleRes.ok, true);
+  assert.equal(syncExistsCalls, 0, 'scanSessionStorage 不得调用同步 existsSync');
+  assert.ok(peakLstats >= 2, `单会话并发探测期望 peakLstats >= 2，实际 ${peakLstats}`);
+  assert.ok(peakLstats <= 3, `单会话并发探测期望 peakLstats <= 3，实际 ${peakLstats}`);
+
+  const clampedRes = await parallelScanner.scanAllSessionsStorage({
+    nowMs,
+    minAgeDays: 3,
+    scanConcurrency: 0,
+    statConcurrency: -5
+  });
+  assert.equal(clampedRes.ok, true);
+  assert.equal(clampedRes.sessions.length, serialCold.sessions.length);
+});
+
+test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟任务，拒绝后不再触发回调或缓存变更', async (t) => {
+  const tmpRoot = await createIsolatedTempRoot(t, 'acv-storage-pool-drain-test-');
+  const appDataDir = path.join(tmpRoot, 'appdata');
+  const stateDir = path.join(tmpRoot, 'state');
+  const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+  const oldMtime = nowMs - 7 * 24 * 60 * 60 * 1000;
+
+  const failCid = 'conv-a-fail';
+  const delayedCid = 'conv-b-delayed';
+  const queuedCid = 'conv-c-queued';
+
+  for (const cid of [failCid, delayedCid, queuedCid]) {
+    await writeAgedFile(path.join(appDataDir, 'conversations', `${cid}.pb`), 2048, oldMtime);
+    await writeAgedFile(
+      path.join(appDataDir, 'brain', cid, 'notes.md'),
+      `# Notes for ${cid}\n`,
+      oldMtime
+    );
+  }
+
+  let releaseDelayedSibling;
+  const delayedSiblingGate = new Promise((resolve) => {
+    releaseDelayedSibling = resolve;
+  });
+  let delayedSiblingEnteredResolve;
+  const delayedSiblingEntered = new Promise((resolve) => {
+    delayedSiblingEnteredResolve = resolve;
+  });
+  let failTriggeredResolve;
+  const failTriggered = new Promise((resolve) => {
+    failTriggeredResolve = resolve;
+  });
+
+  let releaseInnerSibling;
+  const innerSiblingGate = new Promise((resolve) => {
+    releaseInnerSibling = resolve;
+  });
+  let innerSiblingEnteredResolve;
+  const innerSiblingEntered = new Promise((resolve) => {
+    innerSiblingEnteredResolve = resolve;
+  });
+
+  let rejectedObserved = false;
+  let delayedSiblingHeldOnce = false;
+  let innerSiblingHeldOnce = false;
+  let delayedSiblingLstatFinishedBeforeReject = false;
+  let innerSiblingLstatFinishedBeforeReject = false;
+  let queuedSessionTouched = false;
+  const callbacksAfterReject = [];
+
+  const recordIfAfterReject = (op, targetPath) => {
+    if (rejectedObserved) {
+      callbacksAfterReject.push(`${op}:${targetPath}`);
+    }
+  };
+
+  const faultFs = {
+    ...fs,
+    promises: {
+      ...fsp,
+      lstat: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('lstat:start', p);
+        if (p.includes(queuedCid)) {
+          queuedSessionTouched = true;
+        }
+        if (p.endsWith(`${failCid}.pb`)) {
+          await Promise.all([delayedSiblingEntered, innerSiblingEntered]);
+          const err = Object.assign(new Error('Injected EIO on failCid.pb'), { code: 'EIO' });
+          failTriggeredResolve();
+          throw err;
+        }
+        if (!innerSiblingHeldOnce && p.endsWith(path.join('brain', failCid))) {
+          innerSiblingHeldOnce = true;
+          innerSiblingEnteredResolve();
+          await innerSiblingGate;
+          if (!rejectedObserved) {
+            innerSiblingLstatFinishedBeforeReject = true;
+          }
+          const stat = await fsp.lstat(targetPath, ...rest);
+          recordIfAfterReject('lstat:end', p);
+          return stat;
+        }
+        if (!delayedSiblingHeldOnce && p.endsWith(`${delayedCid}.pb`)) {
+          delayedSiblingHeldOnce = true;
+          delayedSiblingEnteredResolve();
+          await delayedSiblingGate;
+          if (!rejectedObserved) {
+            delayedSiblingLstatFinishedBeforeReject = true;
+          }
+          const stat = await fsp.lstat(targetPath, ...rest);
+          recordIfAfterReject('lstat:end', p);
+          return stat;
+        }
+        const stat = await fsp.lstat(targetPath, ...rest);
+        recordIfAfterReject('lstat:end', p);
+        return stat;
+      },
+      readdir: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('readdir:start', p);
+        if (p.includes(queuedCid)) {
+          queuedSessionTouched = true;
+        }
+        const res = await fsp.readdir(targetPath, ...rest);
+        recordIfAfterReject('readdir:end', p);
+        return res;
+      },
+      readFile: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('readFile:start', p);
+        const res = await fsp.readFile(targetPath, ...rest);
+        recordIfAfterReject('readFile:end', p);
+        return res;
+      },
+      open: async (targetPath, ...rest) => {
+        const p = String(targetPath || '');
+        recordIfAfterReject('open:start', p);
+        const res = await fsp.open(targetPath, ...rest);
+        recordIfAfterReject('open:end', p);
+        return res;
+      }
+    }
+  };
+
+  const scanner = storageStats.createSessionStorageScanner({
+    appDataDir,
+    stateDir,
+    persistThrottleMs: 0,
+    fs: faultFs
+  });
+
+  let settledState = null;
+  let caughtErr = null;
+  const scanPromise = scanner
+    .scanAllSessionsStorage({
+      nowMs,
+      minAgeDays: 3,
+      conversationIds: [failCid, delayedCid, queuedCid],
+      scanConcurrency: 2,
+      statConcurrency: 8
+    })
+    .then(
+      () => {
+        settledState = 'resolved';
+      },
+      (err) => {
+        settledState = 'rejected';
+        caughtErr = err;
+        rejectedObserved = true;
+      }
+    );
+
+  await failTriggered;
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(
+    settledState,
+    null,
+    '在途兄弟工作协程未排空前，scanAllSessionsStorage 不得提前向调用方抛出拒绝'
+  );
+
+  releaseInnerSibling();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(
+    settledState,
+    null,
+    '外部延迟兄弟会话未排空前，scanAllSessionsStorage 仍不得提前拒绝'
+  );
+
+  releaseDelayedSibling();
+  await scanPromise;
+
+  assert.equal(settledState, 'rejected');
+  assert.ok(caughtErr && caughtErr.code === 'EIO', `期望透传首个 EIO 错误，实际: ${caughtErr}`);
+  assert.equal(innerSiblingLstatFinishedBeforeReject, true, '嵌套并发池兄弟探测应在拒绝前排空');
+  assert.equal(delayedSiblingLstatFinishedBeforeReject, true, '外层延迟兄弟会话应在拒绝前排空');
+
+  const cacheSizeAtReject = scanner.getCacheSize();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(
+    callbacksAfterReject,
+    [],
+    `拒绝后不得再触发任何文件系统回调，实际触发: ${callbacksAfterReject.join(', ')}`
+  );
+  assert.equal(scanner.getCacheSize(), cacheSizeAtReject, '拒绝后 sessionCacheMap 不得再发生变更');
+  assert.equal(queuedSessionTouched, false, '首个错误发生后兄弟协程不得继续拉取队列中的新会话');
+});

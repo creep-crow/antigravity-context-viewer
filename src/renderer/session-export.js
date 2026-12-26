@@ -77,6 +77,11 @@
       fontSizeLabel: '正文字号',
       brandingTitle: '附带 Antigravity Context Viewer 模板落款',
       brandingDesc: '在文档版头与页脚展示简洁插件标识与链接，便于分享传播',
+      redactSecretsTitle: '自动脱敏敏感凭据与密钥',
+      redactSecretsDesc: '自动遮罩 API Key、OAuth 令牌、JWT 及认证请求头',
+      redactPiiLabel: '同时遮罩邮箱地址与本地文件路径',
+      redactedSummary: '已脱敏 {count} 处敏感信息',
+      redactedSummaryOne: '已脱敏 1 处敏感信息',
       attachmentsHint: '图片与附件仅保留文件名与原始路径引用',
       copyMdBtn: '复制 Markdown',
       copyMdSuccess: '已复制当前范围的 Markdown 到剪贴板',
@@ -137,6 +142,11 @@
       fontSizeLabel: '正文字級',
       brandingTitle: '附帶 Antigravity Context Viewer 範本落款',
       brandingDesc: '在文件版頭與頁尾展示簡潔外掛標誌與連結，便於分享傳播',
+      redactSecretsTitle: '自動脫敏敏感憑證與金鑰',
+      redactSecretsDesc: '自動遮罩 API Key、OAuth 權杖、JWT 及認證請求標頭',
+      redactPiiLabel: '同時遮罩電子郵件地址與本機檔案路徑',
+      redactedSummary: '已脫敏 {count} 處敏感資訊',
+      redactedSummaryOne: '已脫敏 1 處敏感資訊',
       attachmentsHint: '圖片與附件僅保留檔名與原始路徑參照',
       copyMdBtn: '複製 Markdown',
       copyMdSuccess: '已複製目前範圍的 Markdown 至剪貼簿',
@@ -197,6 +207,11 @@
       fontSizeLabel: 'Font size',
       brandingTitle: 'Include Antigravity Context Viewer template credit',
       brandingDesc: 'Add a clean header badge and footer credit when sharing',
+      redactSecretsTitle: 'Redact secrets and credentials',
+      redactSecretsDesc: 'Masks API keys, OAuth tokens, JWTs, and auth headers automatically',
+      redactPiiLabel: 'Also mask emails and local file paths',
+      redactedSummary: '{count} sensitive items redacted',
+      redactedSummaryOne: '1 sensitive item redacted',
       attachmentsHint: 'Images and attachments are exported as file names and source paths only',
       copyMdBtn: 'Copy Markdown',
       copyMdSuccess: 'Copied Markdown to clipboard',
@@ -693,7 +708,8 @@
       user-select: none; -webkit-user-select: none;
     }
     .ag-se-chk input[type="checkbox"],
-    .ag-se-radio input[type="radio"] {
+    .ag-se-radio input[type="radio"],
+    .ag-se-privacy-chk input[type="checkbox"] {
       appearance: none;
       -webkit-appearance: none;
       width: 15px;
@@ -712,22 +728,25 @@
       vertical-align: middle;
       transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
     }
-    .ag-se-chk input[type="checkbox"] {
+    .ag-se-chk input[type="checkbox"],
+    .ag-se-privacy-chk input[type="checkbox"] {
       border-radius: 4px;
     }
     .ag-se-radio input[type="radio"] {
       border-radius: 50%;
     }
-    .ag-se-card[data-theme="light"] .ag-se-chk input[type="checkbox"],
+    .ag-se-card[data-theme="light"] .ag-se-chk input[type="checkbox"]:not(:checked),
     .ag-se-card[data-theme="light"] .ag-se-radio input[type="radio"] {
       border-color: rgba(0, 0, 0, 0.26);
       background-color: #ffffff;
     }
     .ag-se-chk input[type="checkbox"]:hover:not(:disabled),
+    .ag-se-privacy-chk input[type="checkbox"]:hover:not(:disabled),
     .ag-se-radio input[type="radio"]:hover:not(:disabled) {
       border-color: color-mix(in srgb, var(--se-accent, #ececef) 68%, rgba(255, 255, 255, 0.36));
     }
-    .ag-se-chk input[type="checkbox"]:checked {
+    .ag-se-chk input[type="checkbox"]:checked,
+    .ag-se-privacy-chk input[type="checkbox"]:checked {
       background-color: var(--se-accent, #3274f6);
       border-color: var(--se-accent, #3274f6);
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.7 9.6 3.5'/%3E%3C/svg%3E");
@@ -751,6 +770,7 @@
       transform: scale(1);
     }
     .ag-se-chk input[type="checkbox"]:focus-visible,
+    .ag-se-privacy-chk input[type="checkbox"]:focus-visible,
     .ag-se-radio input[type="radio"]:focus-visible {
       outline: 2px solid var(--se-accent, #3274f6);
       outline-offset: 2px;
@@ -791,6 +811,31 @@
     .ag-se-slider-row { display: flex; align-items: center; gap: 10px; }
     .ag-se-slider-row input[type="range"] { flex: 1 1 auto; --ag-range-accent: var(--se-accent); accent-color: var(--se-accent); cursor: pointer; }
     .ag-se-slider-val { font-size: 11.5px; font-weight: 500; color: var(--se-accent-on-soft); min-width: 34px; text-align: right; }
+    .ag-se-privacy-card {
+      display: flex; flex-direction: column; gap: 9px;
+      padding: 10px 12px; border-radius: 10px;
+      background: var(--se-surface); border: 1px solid var(--se-border);
+    }
+    .ag-se-privacy-main {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      cursor: pointer; user-select: none; -webkit-user-select: none;
+    }
+    .ag-se-privacy-sub {
+      padding-top: 8px; border-top: 1px solid var(--se-border);
+    }
+    .ag-se-privacy-chk {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11.5px; cursor: pointer;
+      user-select: none; -webkit-user-select: none;
+    }
+    .ag-se-privacy-chk input[type="checkbox"]:not(:checked) {
+      background: var(--se-input-bg);
+      border-color: var(--se-control-border);
+    }
+    .ag-se-privacy-card input:focus-visible {
+      outline: 2px solid var(--se-accent-border);
+      outline-offset: 2px;
+    }
     .ag-se-brand-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 9px 11px; border-radius: 10px;
@@ -2334,6 +2379,8 @@
         includeThinking: false,
         includeTools: false,
         includeBranding: true,
+        redactSecrets: true,
+        redactPiiAndPaths: false,
         fontSizePt: 11,
         lastSavedPath: '',
         busy: false
@@ -2447,6 +2494,24 @@
               </div>
             </div>
           </div>
+          <div class="ag-se-privacy-card" data-testid="ag-export-privacy-card">
+            <label class="ag-se-privacy-main">
+              <div class="ag-se-brand-text">
+                <div class="ag-se-brand-title">${escapeHtml(copy.redactSecretsTitle)}</div>
+                <div class="ag-se-brand-desc">${escapeHtml(copy.redactSecretsDesc)}</div>
+              </div>
+              <span class="ag-se-switch">
+                <input type="checkbox" id="ag-se-chk-redact-secrets" data-testid="ag-export-redact-secrets" checked>
+                <span class="ag-se-switch-track"></span>
+              </span>
+            </label>
+            <div class="ag-se-privacy-sub">
+              <label class="ag-se-privacy-chk">
+                <input type="checkbox" id="ag-se-chk-redact-pii" data-testid="ag-export-redact-pii">
+                <span>${escapeHtml(copy.redactPiiLabel)}</span>
+              </label>
+            </div>
+          </div>
           <label class="ag-se-brand-row">
             <div class="ag-se-brand-text">
               <div class="ag-se-brand-title">${escapeHtml(copy.brandingTitle)}</div>
@@ -2498,6 +2563,8 @@
       const asstLabelInput = q('ag-se-asst-label');
       const fontSizeInput = q('ag-se-font-size');
       const fontSizeVal = q('ag-se-font-size-val');
+      const chkRedactSecrets = q('ag-se-chk-redact-secrets');
+      const chkRedactPii = q('ag-se-chk-redact-pii');
       const chkBranding = q('ag-se-chk-branding');
       const maxTurnInput = q('ag-se-max-turn');
       const chkUser = q('ag-se-chk-user');
@@ -2720,6 +2787,8 @@
         includeThinking: Boolean(chkThink.checked),
         includeTools: Boolean(chkTools.checked),
         includeBranding: Boolean(chkBranding.checked),
+        redactSecrets: chkRedactSecrets ? Boolean(chkRedactSecrets.checked) : true,
+        redactPiiAndPaths: chkRedactPii ? Boolean(chkRedactPii.checked) : false,
         userLabel: String(userLabelInput?.value || '').trim(),
         assistantLabel: String(asstLabelInput?.value || '').trim(),
         fontSizePt: Number(fontSizeInput?.value || state.fontSizePt || 11),
@@ -2785,6 +2854,15 @@
         || !currentHost.isConnected
       );
 
+      const formatWithRedactionSummary = (baseMessage, res) => {
+        const count = Number(res?.redactionStats?.total || 0);
+        if (!Number.isFinite(count) || count <= 0) return baseMessage;
+        const suffix = count === 1 && copy.redactedSummaryOne
+          ? copy.redactedSummaryOne
+          : formatStr(copy.redactedSummary || '{count} sensitive items redacted', { count });
+        return `${baseMessage} · ${suffix}`;
+      };
+
       copyMdBtn.addEventListener('click', async () => {
         if (state.busy || !sessionId) return;
         const runGen = ++modalGeneration;
@@ -2804,8 +2882,9 @@
             const copied = await copyTextToClipboard(win, doc, res.content);
             if (isStaleExportRun(runGen)) return;
             if (copied) {
-              setStatus(copy.copyMdSuccess, 'ok');
-              if (typeof options.onToast === 'function') options.onToast(copy.copyMdSuccess);
+              const okMsg = formatWithRedactionSummary(copy.copyMdSuccess, res);
+              setStatus(okMsg, 'ok');
+              if (typeof options.onToast === 'function') options.onToast(okMsg);
             } else {
               setStatus(formatStr(copy.exportFailed, { reason: 'Clipboard unavailable' }), 'err');
             }
@@ -2837,7 +2916,10 @@
           } else if (res.canceled) {
             setStatus(copy.exportCanceled, 'info');
           } else if (res.savedPath) {
-            const okMsg = formatStr(copy.exportSuccessSaved, { path: res.savedPath });
+            const okMsg = formatWithRedactionSummary(
+              formatStr(copy.exportSuccessSaved, { path: res.savedPath }),
+              res
+            );
             setStatus(okMsg, 'ok', res.savedPath);
             if (typeof options.onToast === 'function') options.onToast(okMsg);
           } else if (state.format === 'pdf' && typeof res.pdfBase64 === 'string' && res.pdfBase64.length > 0) {
@@ -2850,7 +2932,10 @@
             if (saved.canceled) {
               setStatus(copy.exportCanceled, 'info');
             } else if (saved.ok) {
-              const okMsg = formatStr(copy.exportSuccessDownload, { name: saved.savedName || fname });
+              const okMsg = formatWithRedactionSummary(
+                formatStr(copy.exportSuccessDownload, { name: saved.savedName || fname }),
+                res
+              );
               setStatus(okMsg, 'ok');
               if (typeof options.onToast === 'function') options.onToast(okMsg);
             } else {
@@ -2860,8 +2945,9 @@
             const printed = await printHtmlViaHiddenIframe(win, doc, res.printHtml || res.content);
             if (isStaleExportRun(runGen)) return;
             if (printed.ok) {
-              setStatus(copy.exportSuccessPrint, 'ok');
-              if (typeof options.onToast === 'function') options.onToast(copy.exportSuccessPrint);
+              const okMsg = formatWithRedactionSummary(copy.exportSuccessPrint, res);
+              setStatus(okMsg, 'ok');
+              if (typeof options.onToast === 'function') options.onToast(okMsg);
             } else {
               setStatus(formatStr(copy.exportFailed, { reason: printed.error || 'Print failed' }), 'err');
             }
@@ -2875,7 +2961,10 @@
             if (saved.canceled) {
               setStatus(copy.exportCanceled, 'info');
             } else if (saved.ok) {
-              const okMsg = formatStr(copy.exportSuccessDownload, { name: saved.savedName || fname });
+              const okMsg = formatWithRedactionSummary(
+                formatStr(copy.exportSuccessDownload, { name: saved.savedName || fname }),
+                res
+              );
               setStatus(okMsg, 'ok');
               if (typeof options.onToast === 'function') options.onToast(okMsg);
             } else {
