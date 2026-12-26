@@ -8198,5 +8198,15 @@
   "sessionBatch.undoFailed": "Rückgängigmachen fehlgeschlagen",
   "sessionBatch.historyLoading": "Sicherungsverlauf wird geladen...",
   "sessionBatch.historyLoadError": "Sicherungsverlauf konnte nicht geladen werden",
-  "sessionBatch.historyRetryBtn": "Erneut versuchen"
+  "sessionBatch.historyRetryBtn": "Erneut versuchen",
+  "usageBilling.exporting": "Wird exportiert…",
+  "ledgerExport.retry": "Erneut versuchen",
+  "ledgerExport.dismiss": "Schließen",
+  "ledgerExport.errUnavailable": "Export ist in dieser Umgebung nicht verfügbar",
+  "ledgerExport.errSaveDialogUnavailable": "Speicherdialog konnte nicht geöffnet werden",
+  "ledgerExport.errInvalidSavePath": "Der ausgewählte Speicherpfad ist ungültig",
+  "ledgerExport.errArchiveReadFailed": "Lokale Nutzungsdaten konnten nicht gelesen werden. Bitte erneut versuchen.",
+  "ledgerExport.errStorageWriteFailed": "Exportdatei konnte nicht geschrieben werden. Prüfen Sie Speicherplatz oder Berechtigungen.",
+  "ledgerExport.errBlobDownloadFailed": "Dateidownload im Browser fehlgeschlagen. Bitte erneut versuchen.",
+  "ledgerExport.errUnknown": "Beim Export ist ein unerwarteter Fehler aufgetreten. Bitte erneut versuchen."
 }

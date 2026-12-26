@@ -8198,5 +8198,15 @@
   "sessionBatch.undoFailed": "Hoàn tác thất bại",
   "sessionBatch.historyLoading": "Đang tải lịch sử sao lưu...",
   "sessionBatch.historyLoadError": "Không thể tải lịch sử sao lưu",
-  "sessionBatch.historyRetryBtn": "Thử lại"
+  "sessionBatch.historyRetryBtn": "Thử lại",
+  "usageBilling.exporting": "Đang xuất…",
+  "ledgerExport.retry": "Thử lại",
+  "ledgerExport.dismiss": "Đóng",
+  "ledgerExport.errUnavailable": "Tính năng xuất không khả dụng trong môi trường này",
+  "ledgerExport.errSaveDialogUnavailable": "Không thể mở hộp thoại lưu tệp",
+  "ledgerExport.errInvalidSavePath": "Đường dẫn lưu đã chọn không hợp lệ",
+  "ledgerExport.errArchiveReadFailed": "Không thể đọc bản ghi sử dụng cục bộ. Vui lòng thử lại.",
+  "ledgerExport.errStorageWriteFailed": "Không thể ghi tệp xuất. Hãy kiểm tra dung lượng ổ đĩa hoặc quyền truy cập.",
+  "ledgerExport.errBlobDownloadFailed": "Tải tệp xuống trên trình duyệt thất bại. Vui lòng thử lại.",
+  "ledgerExport.errUnknown": "Đã xảy ra lỗi không mong muốn khi xuất. Vui lòng thử lại."
 }

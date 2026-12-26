@@ -8198,5 +8198,15 @@
   "sessionBatch.undoFailed": "Buat asal gagal",
   "sessionBatch.historyLoading": "Memuatkan sejarah sandaran...",
   "sessionBatch.historyLoadError": "Tidak dapat memuatkan sejarah sandaran",
-  "sessionBatch.historyRetryBtn": "Cuba lagi"
+  "sessionBatch.historyRetryBtn": "Cuba lagi",
+  "usageBilling.exporting": "Mengeksport…",
+  "ledgerExport.retry": "Cuba lagi",
+  "ledgerExport.dismiss": "Tutup",
+  "ledgerExport.errUnavailable": "Eksport tidak tersedia dalam persekitaran ini",
+  "ledgerExport.errSaveDialogUnavailable": "Tidak dapat membuka dialog simpan",
+  "ledgerExport.errInvalidSavePath": "Laluan simpan yang dipilih tidak sah",
+  "ledgerExport.errArchiveReadFailed": "Tidak dapat membaca rekod penggunaan tempatan. Cuba lagi.",
+  "ledgerExport.errStorageWriteFailed": "Tidak dapat menulis fail eksport. Semak ruang cakera atau kebenaran.",
+  "ledgerExport.errBlobDownloadFailed": "Muat turun fail pelayar gagal. Cuba lagi.",
+  "ledgerExport.errUnknown": "Ralat tidak dijangka berlaku semasa mengeksport. Cuba lagi."
 }
