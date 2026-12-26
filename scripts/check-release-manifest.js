@@ -63,6 +63,7 @@ const mandatoryRuntimeModules = [
   'meter-session-bookmarks.js',
   'meter-sidebar-decorations.js',
   'meter-session-export.js',
+  'meter-redaction.js',
   'meter-ledger-export.js',
   'meter-session-storage-stats.js',
   'meter-session-search-index.js',
