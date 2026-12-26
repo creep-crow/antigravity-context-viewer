@@ -497,6 +497,7 @@ const TEST_FILES = [
   'tests/meter-w36-pr559-core-and-nav.test.js',
   'tests/rsi-r36-live-cdp-frozen-backdrop-skip.test.js',
   'tests/meter-session-search-async-pool.test.js',
+  'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
   'tests/meter-reconciler-boundary-guards.test.js'
 ];
 
