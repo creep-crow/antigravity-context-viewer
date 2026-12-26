@@ -2547,6 +2547,9 @@
   const GITHUB_PR_SHORTHAND_RE = /^([a-z0-9_.-]+)\/([a-z0-9_.-]+)(?:#|\/pull\/)(\d+)$/i;
   const HOST_QUALIFIED_PR_RE = /^([a-z0-9.-]+):([a-z0-9_.-]+)\/([a-z0-9_.-]+)#(\d+)$/i;
   const SAFE_PR_HASH_RE = /^r1_[a-f0-9]{16}$/i;
+  const SAFE_PR_HOST_FQDN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+  const RESERVED_PR_HOST_SUFFIX_RE = /(?:^|\.)(?:local|localhost|internal|lan|home\.arpa|invalid|test|example)$/i;
+  const SAFE_PR_REPO_SEG_RE = /^[a-z0-9_.-]{1,100}$/;
   const PR_REVIEW_STATE_PRIORITY = Object.freeze({ open: 4, draft: 3, merged: 2, closed: 1 });
   const SYNTHESIZED_PR_SPEC_CACHE = new Map();
   const SYNTHESIZED_PR_SIG_SET = new Set();
@@ -2593,6 +2596,19 @@
     return st === 'merged' || st === 'closed';
   }
 
+  function isSafeGitHubPrEndpoint(host, owner, repo, num) {
+    const cleanHost = String(host || '').trim().toLowerCase();
+    const cleanOwner = String(owner || '').trim().toLowerCase();
+    const cleanRepo = String(repo || '').trim().toLowerCase();
+    if (!cleanHost || cleanHost.length > 128 || !SAFE_PR_HOST_FQDN_RE.test(cleanHost) || RESERVED_PR_HOST_SUFFIX_RE.test(cleanHost)) {
+      return false;
+    }
+    if (!cleanOwner || !cleanRepo || !SAFE_PR_REPO_SEG_RE.test(cleanOwner) || !SAFE_PR_REPO_SEG_RE.test(cleanRepo)) return false;
+    if (/^\.+$/.test(cleanOwner) || /^\.+$/.test(cleanRepo)) return false;
+    if (!Number.isSafeInteger(num) || num <= 0 || num > 1000000000) return false;
+    return true;
+  }
+
   function normalizePrRefLookupKeys(item) {
     const keys = new Set();
     let fingerprintKey = '';
@@ -2602,7 +2618,7 @@
       const owner = String(ownerRaw || '').trim().toLowerCase();
       const repo = String(repoRaw || '').trim().toLowerCase();
       const num = Number(String(numRaw ?? '').trim());
-      if (!owner || !repo || !Number.isSafeInteger(num) || num <= 0) return '';
+      if (!isSafeGitHubPrEndpoint(host, owner, repo, num)) return '';
       if (!parsedRef) {
         parsedRef = { host, owner, repo, number: num };
       }
@@ -3789,7 +3805,10 @@
         padding: 0 0 12px;
         max-height: none;
         overflow: visible;
-        background: var(--sidebar, var(--ag-host-bg, transparent));
+        background: var(--sidebar, var(--ag-host-bg, #18181b));
+      }
+      .ag-sbr-section[data-theme="light"][data-mount-mode="pinned-spacer"] {
+        background: var(--sidebar, var(--ag-host-bg, #f8fafc));
       }
       .ag-sbr-section[data-mount-mode="fallback-scroll-away"],
       .ag-sbr-section[data-mount-mode="fallback-flow"],
@@ -4108,15 +4127,20 @@
         margin-left: -3px;
         padding: 0 3.5px;
         border-radius: 9999px;
-        background: var(--sidebar-secondary, var(--ag-panel-elevated, rgba(148, 163, 184, 0.24)));
-        color: var(--muted-foreground, var(--ag-host-fg-muted, rgba(161, 161, 170, 0.92)));
+        background: color-mix(in srgb, var(--foreground, #f4f4f5) 16%, var(--sidebar, var(--ag-host-bg, #18181b)));
+        color: var(--foreground, #f4f4f5);
         font-size: 8px;
-        font-weight: 500;
+        font-weight: 600;
         line-height: 1;
         font-variant-numeric: tabular-nums;
-        box-shadow: 0 0 0 1px var(--sidebar, var(--ag-host-bg, rgba(24, 24, 27, 0.9)));
+        box-shadow: 0 0 0 1px var(--sidebar, var(--ag-host-bg, #18181b));
         box-sizing: border-box;
         flex-shrink: 0;
+      }
+      .ag-sbr-section[data-theme="light"] .ag-sbr-decor-mirror .agy-status-overflow {
+        background: color-mix(in srgb, var(--foreground, #18181b) 12%, var(--sidebar, var(--ag-host-bg, #f8fafc)));
+        color: var(--foreground, #18181b);
+        box-shadow: 0 0 0 1px var(--sidebar, var(--ag-host-bg, #f8fafc));
       }
       .ag-sbr-time {
         font-size: var(--text-sm, 12px);
@@ -5309,6 +5333,7 @@
     let transientShiftObserver = null;
     let transientShiftTimerId = null;
     let transientShiftedNodes = [];
+    let transientShiftBaseSpacerHeight = 0;
     let fastToggleCount = 0;
     let sectionResizeObserver = null;
     let observedResizeSectionEl = null;
@@ -5364,6 +5389,7 @@
     let activePrRefreshTimer = null;
     let activePrRefreshDueAt = 0;
     let activePrRefreshInFlight = false;
+    let pendingPrRefreshAfterInFlight = false;
     let activePrRateLimitUntil = 0;
     const clearedPrFingerprintById = new Map();
     let lastHostCtxForPrRefresh = null;
@@ -8177,6 +8203,7 @@
         }
         transientShiftedNodes = [];
       }
+      transientShiftBaseSpacerHeight = 0;
     }
 
     function findHostVirtualizerFromSpacer(spacerEl) {
@@ -8218,7 +8245,7 @@
       }
     }
 
-    function applyTransientSiblingShift(spacerEl, deltaPx) {
+    function applyTransientSiblingShift(spacerEl, deltaPx, baseSpacerHeight = 0) {
       clearTransientSiblingShift();
       if (!spacerEl || spacerEl.isConnected === false || !spacerEl.parentElement) return false;
       const roundedDelta = Math.round(Number(deltaPx) || 0);
@@ -8249,6 +8276,9 @@
         try { targets[i].style.translate = shiftVal; } catch { }
       }
       transientShiftedNodes = targets;
+      if (baseSpacerHeight >= 24) {
+        transientShiftBaseSpacerHeight = baseSpacerHeight;
+      }
       const initialParentHeight = String(parentEl.style?.height || '');
       const MO = win?.MutationObserver || (typeof MutationObserver === 'function' ? MutationObserver : null);
       if (MO) {
@@ -8354,6 +8384,10 @@
 
       cancelSpacerRemeasureRaf();
       cancelDeferredToggleNotifyRaf();
+      const hadActiveTransientShift = Boolean(
+        isPinnedSpacer && transientShiftedNodes.length > 0 && transientShiftBaseSpacerHeight >= 24
+      );
+      const inheritedBaseSpacerHeight = hadActiveTransientShift ? transientShiftBaseSpacerHeight : 0;
       clearTransientSiblingShift();
 
       const wasScrolledAway = activeMountMode === 'fallback-scroll-away' && (
@@ -8363,6 +8397,7 @@
       const prevSpacerHeight = isPinnedSpacer
         ? (lastMeasuredSpacerHeight >= 24 ? lastMeasuredSpacerHeight : measureElementHeightPx(spacerEl))
         : 0;
+      const effectiveBaseSpacerHeight = inheritedBaseSpacerHeight >= 24 ? inheritedBaseSpacerHeight : prevSpacerHeight;
 
       const parentEl = isPinnedSpacer ? spacerEl.parentElement : null;
       const prevParentHeightCss = parentEl ? String(parentEl.style?.height || '') : '';
@@ -8406,8 +8441,8 @@
       if (isPinnedSpacer) {
         markSpacerHostEl(spacerEl);
         const nextSpacerHeight = measureAndLockSpacerHeight(spacerEl, spacerIdx);
-        const deltaPx = (prevSpacerHeight >= 24 && nextSpacerHeight >= 24)
-          ? (nextSpacerHeight - prevSpacerHeight)
+        const deltaPx = (effectiveBaseSpacerHeight >= 24 && nextSpacerHeight >= 24)
+          ? (nextSpacerHeight - effectiveBaseSpacerHeight)
           : 0;
         notifyHostVirtualizerSpacerResize(spacerEl);
         const hostShiftedSync = Boolean(
@@ -8415,7 +8450,7 @@
           || (sampleSibling && (sampleSibling.isConnected === false || String(sampleSibling.style?.transform || '') !== prevSampleTransform))
         );
         if (!hostShiftedSync && Math.abs(deltaPx) >= 4) {
-          applyTransientSiblingShift(spacerEl, deltaPx);
+          applyTransientSiblingShift(spacerEl, deltaPx, effectiveBaseSpacerHeight);
         }
       } else if (activeMountMode === 'fallback-scroll-away') {
         applyFallbackScrollAwayLayout({ keepFullyScrolledAway: wasScrolledAway, skipStickyUpdate: true });
@@ -8862,7 +8897,7 @@
       const queue = [rootNormId];
       while (queue.length > 0 && records.length < 32) {
         const cur = queue.shift();
-        const childList = byParent[cur];
+        const childList = Object.prototype.hasOwnProperty.call(byParent, cur) ? byParent[cur] : null;
         if (!Array.isArray(childList)) continue;
         for (let i = 0; i < childList.length && records.length < 32; i += 1) {
           const childNorm = normalizeSessionIdKey(childList[i]);
@@ -9103,6 +9138,7 @@
       clearActivePrRefreshTimer();
       activePrStatusByKey.clear();
       activePrLastFetchedAtByKey.clear();
+      pendingPrRefreshAfterInFlight = false;
       activePrRateLimitUntil = 0;
     }
 
@@ -9529,6 +9565,16 @@
       if (typeof options.fetchGitHubPullRequests === 'function') {
         return options.fetchGitHubPullRequests;
       }
+      const inTestSandbox = Boolean(
+        win?.__AG_METER_TEST_MODE === true
+        || (typeof process !== 'undefined' && process?.env && (
+          String(process.env.AG_METER_TEST_MODE || '').trim() === '1'
+          || Boolean(process.env.NODE_TEST_CONTEXT)
+        ))
+      );
+      if (inTestSandbox && options.allowHostPrFetchInTest !== true) {
+        return null;
+      }
       if (typeof hostCtx?.agentService?.getGitHubPullRequests === 'function') {
         return (req) => hostCtx.agentService.getGitHubPullRequests(req);
       }
@@ -9621,6 +9667,9 @@
             if (force || lastFetchedAt <= 0 || (nowMs - lastFetchedAt) >= activePrErrorCooldownMs) {
               seenRefKeys.add(refItem.canonicalKey);
               urgentRefs.push(refItem);
+            } else {
+              const retryAt = lastFetchedAt + activePrErrorCooldownMs;
+              if (!earliestNextAt || retryAt < earliestNextAt) earliestNextAt = retryAt;
             }
             return;
           }
@@ -9660,8 +9709,10 @@
       if (hostCtx) lastHostCtxForPrRefresh = hostCtx;
       if (summaryLookup) lastSummaryLookupForPrRefresh = summaryLookup;
       if (seenNativeIds) lastSeenNativeIdsForPrRefresh = new Set(seenNativeIds);
-      const effHost = hostCtx || lastHostCtxForPrRefresh;
-      const effLookup = summaryLookup || lastSummaryLookupForPrRefresh;
+      const effHost = hostCtx || lastHostCtxForPrRefresh || (typeof AGSidebarStatus !== 'undefined' && typeof AGSidebarStatus.extractHostSidebarContext === 'function'
+        ? AGSidebarStatus.extractHostSidebarContext(doc)
+        : null);
+      const effLookup = summaryLookup || (effHost ? buildReduxSummaryLookup(effHost) : lastSummaryLookupForPrRefresh);
       const effSeen = seenNativeIds || lastSeenNativeIdsForPrRefresh;
       const fetcher = resolveGitHubPrFetcher(effHost);
       if (!fetcher) return;
@@ -9694,7 +9745,11 @@
     }
 
     async function flushActivePrRefreshNow(opts = {}) {
-      if (!activePrRefreshEnabled || disposed || !started || activePrRefreshInFlight) {
+      if (!activePrRefreshEnabled || disposed || !started) {
+        return { ok: true, skipped: true, updatedCount: 0 };
+      }
+      if (activePrRefreshInFlight) {
+        pendingPrRefreshAfterInFlight = true;
         return { ok: true, skipped: true, updatedCount: 0 };
       }
       const effHost = opts.hostCtx || lastHostCtxForPrRefresh || (typeof AGSidebarStatus !== 'undefined' && typeof AGSidebarStatus.extractHostSidebarContext === 'function'
@@ -9726,10 +9781,17 @@
         number: r.prRef.number
       }));
       const refByCanonical = new Map();
+      const prevFetchedAtByCanonical = new Map();
       for (let i = 0; i < batchRefs.length; i += 1) {
         refByCanonical.set(batchRefs[i].canonicalKey, batchRefs[i]);
+        prevFetchedAtByCanonical.set(batchRefs[i].canonicalKey, activePrLastFetchedAtByKey.get(batchRefs[i].canonicalKey) || 0);
         activePrLastFetchedAtByKey.set(batchRefs[i].canonicalKey, sentAt);
       }
+      const rollbackFetchedAt = (canonKey) => {
+        const prevTs = prevFetchedAtByCanonical.get(canonKey) || 0;
+        if (prevTs > 0) activePrLastFetchedAtByKey.set(canonKey, prevTs);
+        else activePrLastFetchedAtByKey.delete(canonKey);
+      };
 
       activePrRefreshInFlight = true;
       try {
@@ -9757,6 +9819,7 @@
           const prev = activePrStatusByKey.get(canonKey) || null;
           if (isPrStatusRateLimited(item)) {
             sawRateLimit = true;
+            rollbackFetchedAt(canonKey);
             if (prev && !prev.unavailable && prev.reviewState) {
               activePrStatusByKey.set(canonKey, { ...prev, ts: nowDone });
             }
@@ -9783,6 +9846,10 @@
         }
 
         if (sawRateLimit) {
+          for (let i = 0; i < batchRefs.length; i += 1) {
+            const k = batchRefs[i].canonicalKey;
+            if (!matchedKeys.has(k)) rollbackFetchedAt(k);
+          }
           activePrRateLimitUntil = nowDone + activePrRateLimitBackoffMs;
         }
         if (updatedCount > 0 && started && !disposed && enabled) {
@@ -9800,11 +9867,21 @@
         };
       } catch (err) {
         if (!disposed && started && reqEpoch === decorMutationEpoch) {
+          for (let i = 0; i < batchRefs.length; i += 1) {
+            rollbackFetchedAt(batchRefs[i].canonicalKey);
+          }
           activePrRateLimitUntil = Date.now() + Math.min(activePrRateLimitBackoffMs, 120000);
+          scheduleActivePrRefresh(effHost, effLookup, effSeen, {});
         }
         return { ok: false, error: err?.message || 'pr_refresh_failed', updatedCount: 0 };
       } finally {
         activePrRefreshInFlight = false;
+        if ((pendingPrRefreshAfterInFlight || reqEpoch !== decorMutationEpoch) && started && !disposed && enabled) {
+          pendingPrRefreshAfterInFlight = false;
+          scheduleActivePrRefresh(null, null, null, {});
+        } else {
+          pendingPrRefreshAfterInFlight = false;
+        }
       }
     }
 
@@ -10026,7 +10103,7 @@
               const statesMapUnchanged = !nextPrStatesSig || serializePrStatesSig(existing.prStates) === nextPrStatesSig;
               const overflowUnchanged = Boolean(
                 (multi.overflowCount === 0 && !String(existing.sig || '').includes('agy-status-overflow'))
-                || (multi.overflowCount > 0 && String(existing.sig || '').includes(`+${multi.overflowCount}`))
+                || (multi.overflowCount > 0 && new RegExp(`\\+${multi.overflowCount}(?![0-9])`).test(String(existing.sig || '')))
               );
               if (existing.synthesized !== true && prMatches && wsMatches && stateUnchanged && statesMapUnchanged && overflowUnchanged) {
                 continue;
@@ -10798,6 +10875,7 @@
     function syncAllCore() {
       if (disposed || !started || !doc) return { enabled, count: 0, ids: [] };
       cancelDeferredToggleNotifyRaf();
+      clearTransientSiblingShift();
       if (isPageHiddenNow()) {
         pendingHiddenSync = true;
         suspendObserverForHidden();
@@ -12721,6 +12799,8 @@
     detectNativeAutoPinEnabled,
     detectNativeDecorationsEnabled,
     computeStableFingerprintHex,
+    isSafeGitHubPrEndpoint,
+    normalizePrRefLookupKeys,
     normalizePrReviewState,
     extractFulfilledGithubPrStatuses,
     buildSynthesizedPrDecorationSpec,
