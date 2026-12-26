@@ -1,52 +1,60 @@
-# v1.1.89
+# v1.1.90
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.89_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.89_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.89_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.89.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.90_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.90_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.90_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.90.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **V2 锚定增量压缩回水引擎、`/boost` 与 `/swarm` 委派回合一等公民对齐及双引擎同步 (`#586`, `#587`)**. 升级压缩后水合至 V2 锚定 `O(delta)` 增量引擎并 1:1 同步原生 `acv-native` Rust 引擎, 新增近期失败轨迹、无锁安全 Git 状态摘要、行号/页码读取轨迹、重读活锁提醒与多模态 `Stop` 空输出守护; 支持 `/boost` 子代理与 `/swarm` 协同工位的委派任务时间线及跨检查点主从身份隔离, 感谢 @Leon40818 贡献.
-- **侧边栏「最近会话」PR 徽标跨重启按工作区隔离持久化与存储清理中心联动 (`#585`)**. 新增按工作区作用域隔离的侧边栏 PR 徽标磁盘持久化、严格白名单属性与样式净化器、三层一致容量上限 (`400`)、Redux 引用级缓存防阻塞及存储清理中心分类统计与 GC 回收联动, 感谢 @Leon40818 贡献.
-- **侧边栏二级菜单与五行 Token 浮层接入配色引擎令牌及 UI 主题静态门禁 (`#588`)**. 将「最近会话」二级子菜单与状态栏五行 Token 浮层完整接入 `colors.js` 配色引擎令牌链、半透明采样实色合成、跨极性 `data-ag-popover-tone` 对齐及轻量省内存模式毛玻璃卸载, 并新增 `npm run check:ui-theme` 静态与增量校验门禁, 感谢 @Leon40818 贡献.
-- **对话节点收藏引导气泡防输入框重叠、自动消失与跨会话持久化加固 (`#583`, `#584`)**. 为引用历史输出时的星标收藏引导气泡补齐输入框与底栏碰撞退让、8 秒自动消失 (键盘聚焦自动悬停保留)、非焦点态 `Escape` 零误拦、轻量模式融合及清空/还原书签时的引导已读水位保留, 感谢 @Leon40818 贡献, 并继续优化.
+- **侧边栏批量管理重挂防穿透、关闭态焦点隔离、轻量模式卸载与右栏跨极性对比度修复**. 统一批量管理模式下会话行离树与重挂清理逻辑并为 `>1,500` 行补充文档捕获兜底, 消除 DOM 复用后的点击穿透; 为关闭态批量操作条启用原生 `inert` 子树隔离、智能回焦及 `data-ag-lite-mode="true"` `14px` 毛玻璃卸载; 修复浅色宿主搭配深色自定义面板下右栏快捷切换胶囊的低对比度问题 (悬停对比度提升至 `10.84:1`).
+- **外部模型代理停机防复活、Claude `message_stop` 即时收敛与同账号配额单调护栏**. 为本地 CloudCode 代理引入独立停止周期代次, 防止 `stop()` 后在途异步巡检重新拉起监听或重绑 Language Server; 修复 Claude 流式协议收到 `message_stop` 后仍等待上游连接关闭的问题, 立即输出终帧与完整用量并安全释放未完结流; 新增同账号宿主配额样本时间戳单调校验, 防止跨重置期的慢响应旧快照回退新余量与最快重置排序.
+- **历史增量短读循环补读、Sidecar 响应断流终结与 SQLite 先热后冷分批归档**. 为历史 JSONL 增量探测与读取补齐精确循环补读、纯源输入签名与会话库 `-wal` 感知待补全签名; 加固本地回环 HTTP 响应中途断流的幂等终结与总期限管控, 隔离 Worker 单任务超时不连带终止同进程正常任务并禁止写命令盲重放; 将 SQLite 冷归档升级为 256 行游标分批、先热库 `BEGIN IMMEDIATE` 后冷库提交的持锁顺序以保护并发热更新记录, 并继续优化.
 
 ### 致谢
 
-- 感谢社区贡献者 @Leon40818 提交 PR #584 (`#583`)、PR #585、PR #587 (`#586`) 与 PR #588.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1189-en">
+<details id="v1190-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.89_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.89_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.89_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.89.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.90_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.90_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.90_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.90.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **V2 Anchored Delta Rehydration, First-Class `/boost` & `/swarm` Delegated Turn Parity & Python/Rust Sync (`#586`, `#587`)**. Upgraded post-compaction rehydration to a V2 anchored `O(delta)` engine with 1:1 native `acv-native` Rust parity, adding failure/lock-free Git/line-range trails, reread livelock guards, multimodal `Stop` empty-response protection, and cross-checkpoint identity isolation for `/boost` subagent and `/swarm` worker delegated tasks. Thanks to @Leon40818.
-- **Scope-Isolated Sidebar PR Badge Persistence Across Restarts & Storage GC Integration (`#585`)**. Added workspace-scoped disk persistence for Sidebar Recent PR decorations with strict allowlist CSS/SVG sanitization, aligned `400`-entry tier caps, reference-memoized Redux selectors, and Storage Cleanup Center category inspection and GC reclaim. Thanks to @Leon40818.
-- **Sidebar Submenu & Five-Line Token Card Theme Engine Wiring + `check:ui-theme` Precondition Gate (`#588`)**. Wired Sidebar Recent submenus and the five-line token card into `colors.js` theme tokens with premultiplied opaque surface sampling, cross-polarity `data-ag-popover-tone` synchronization, Lite Low-Memory Mode blur unloading, and an option-injection-hardened `npm run check:ui-theme` static/diff gate. Thanks to @Leon40818.
-- **Star Guide Popover Collision Avoidance, Auto-Dismiss & Persistence Safety (`#583`, `#584`)**. Prevented star-bookmark onboarding popover overlap against the composer and bottom bars, added focus-aware 8s auto-dismiss, non-intrusive `Escape` handling, Lite Mode integration, and `guideSeen` watermark preservation across bookmark clears and restores. Thanks to @Leon40818, with continued optimizations.
+- **Batch Row Re-Attachment Guard, Closed-Dock `inert` Isolation, Lite Blur Unload & Cross-Polarity Contrast**. Unified sidebar batch-row detach/re-attach lifecycle with `1,500+` row capture fallback to stop host click bleed, added native `inert` focus isolation and `14px` `data-ag-lite-mode` blur unloading on the batch action dock, and aligned Aux Quick-Switch selectors with `data-panel-tone` (`10.84:1` WCAG hover contrast on light host + dark custom panel).
+- **Proxy Stop-Epoch Guard, Immediate Claude `message_stop` Finalization & Monotonic Host Quota Timestamps**. Added a dedicated proxy `lifecycleEpoch` so in-flight rebind probes never revive a stopped listener or re-assert `SetCloudCodeURL`; finalized Claude SSE streams immediately on `message_stop` without waiting for upstream HTTP EOF; enforced same-account sample timestamp monotonicity so delayed pre-reset quota responses cannot roll back post-reset `99%` pools or `fastest_reset` ordering.
+- **Exact Incremental Transcript Reads, Loopback Abort Settlement & Hot-First SQLite Cold Archiving**. Looped partial `FileHandle` delta reads to completion with `v2wal` pending-DB signatures, settled truncated loopback HTTP streams cleanly while isolating per-task Worker timeouts without blind write replays, and upgraded SQLite cold archiving to 256-row hot-first `BEGIN IMMEDIATE` batches so concurrent hot upserts are never deleted by stale key sets, with continued optimizations.
 
 ### Credits
 
-- Thanks to community contributor @Leon40818 for PR #584 (`#583`), PR #585, PR #587 (`#586`), and PR #588.
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.90 - 2026-12-26
+
+### 简体中文
+- 修复侧边栏批量管理模式下会话行 DOM 重挂后的点击穿透并为 `>1,500` 行补充捕获兜底, 为关闭态批量操作条启用原生 `inert` 焦点隔离、智能回焦及轻量模式 `14px` 毛玻璃卸载, 并修复浅色宿主配深色自定义面板下右栏快捷切换胶囊对比度 (`10.84:1`).
+- 为本地 CloudCode 外部模型代理引入独立停止周期代次阻断停机后旧巡检反向重绑, 支持 Claude 流式 `message_stop` 即时收敛输出终帧而不等待上游连接关闭, 并新增同账号宿主配额时间戳单调校验防止跨重置期慢回包覆盖新余量与最快重置排序.
+- 为历史 JSONL 增量扫描补齐循环精确补读与会话库 `-wal` 感知待补全签名, 加固本地回环 HTTP 断流幂等终结与 Worker 单任务超时隔离 (禁止写命令盲重放), 并将 SQLite 冷归档升级为 256 行先热后冷分批持锁保护并发热更新, 并继续优化.
+
+### English
+- Eliminated sidebar batch-row click bleed across DOM detach/re-attach cycles with `1,500+` row capture fallback, added native `inert` focus isolation and `14px` Lite Mode blur unloading to the batch dock, and raised right-pane Aux Quick-Switch hover contrast to `10.84:1` on cross-polarity custom panels.
+- Added a dedicated CloudCode proxy stop-epoch to block stale rebind probes after `stop()`, finalized Claude SSE streams immediately on `message_stop` without waiting for HTTP EOF, and enforced monotonic same-account host quota timestamps to prevent post-reset `99%` rollback.
+- Looped partial incremental `FileHandle` reads to completion with `v2wal` pending-DB signatures, hardened loopback HTTP mid-stream abort settlement and per-task Worker timeout isolation without blind write replays, and upgraded SQLite cold archiving to 256-row hot-first `BEGIN IMMEDIATE` batches, with continued optimizations.
 
 ## v1.1.89 - 2026-12-26
 

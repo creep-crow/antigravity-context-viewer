@@ -547,7 +547,12 @@ const TEST_FILES = [
   'tests/meter-rehydrate-v2.test.js',
   'tests/meter-w53-pr587-audit-fixes.test.js',
   'tests/meter-sidebar-recent-submenu-theme-and-ui-gate.test.js',
-  'tests/meter-w53-pr588-audit-fixes.test.js'
+  'tests/meter-w53-pr588-audit-fixes.test.js',
+  'tests/meter-w54-secondary-panels.test.js',
+  'tests/meter-w54-proxy-claude-eof-and-quota-monotonic.test.js',
+  'tests/meter-w54-history-input-consistency.test.js',
+  'tests/meter-w54-history-request-lifetime.test.js',
+  'tests/meter-w54-ledger-archive-concurrency.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
