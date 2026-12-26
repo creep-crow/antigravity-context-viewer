@@ -29,7 +29,7 @@
 <p align="center">Inspect individual requests in Antigravity. Track token usage, quota and model speed in a local ledger.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>Latest v1.1.91 (2026-12-26)</b> · Menu-to-export deep focus return, standalone portal/modal Lite blur &amp; spinner unload, and cross-polarity WCAG AA contrast; cross-volume plugin migration staging &amp; 82-module preflight verification plus shared Star deadline; 15.0:1+ Community Lounge cross-polarity contrast &amp; 304 backward-selection/scroll preservation · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
+<p align="center"><b>Latest v1.1.92 (2026-12-26)</b> · Multi-plugin Compact Overview sibling order coexistence (#589); cross-polarity WCAG AA contrast, Lite Mode Settings WebGL rAF pause, closed Trace drawer 3D unload &amp; input draft/backward-selection guards across Panels, WizTree, Trace, Request Ledger, Collab &amp; Code-Collapse chevrons; file-locked atomic modules.json merging, in-place live localization English revert &amp; element-level hooks.json array coexistence · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">Install</a> &nbsp; · &nbsp; <a href="#tour">Explore</a> &nbsp; · &nbsp; <a href="#configure">Configure</a> &nbsp; · &nbsp; <a href="#agents">Agent setup</a> &nbsp; · &nbsp; <a href="#contributing">Contributing</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">Releases</a></b></p>
