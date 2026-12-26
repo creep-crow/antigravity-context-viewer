@@ -969,7 +969,7 @@ test('W10-C-1: compact-right-pane.js 连续 200 轮 mount -> 数据更新 -> hid
 
       env.doc.setVisibility('visible');
       env.flushRaf();
-      assert.equal(scrollBox.lastElementChild?.id, compactMod.COMPACT_ROOT_ID);
+      assert.ok(scrollBox.lastElementChild === tempSibling);
 
       if (i % 2 === 0) ctrl.unmount();
       else ctrl.dispose();

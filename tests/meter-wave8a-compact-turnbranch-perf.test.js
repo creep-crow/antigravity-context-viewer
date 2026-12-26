@@ -154,17 +154,21 @@ function createTrackedDom(opts = {}) {
       }
     }
     appendChild(child) {
+      return this.insertBefore(child, null);
+    }
+    insertBefore(child, ref) {
       if (!child) return child;
       if (child._isFrag) {
-        for (const c of child.children.slice()) this.appendChild(c);
+        for (const c of child.children.slice()) this.insertBefore(c, ref);
         return child;
       }
+      if (child === ref) return child;
       if (child.parentElement) {
         const idx = child.parentElement.children.indexOf(child);
         if (idx >= 0) child.parentElement.children.splice(idx, 1);
       }
       child.parentElement = this;
-      this.children.push(child);
+      this.children.splice(ref ? this.children.indexOf(ref) : this.children.length, 0, child);
       if (opts.autoNotifyObservers) {
         this._notifyDirectObservers({ type: 'childList', target: this, addedNodes: [child], removedNodes: [] });
       }
@@ -651,7 +655,7 @@ test('W8A-5: turn-branch scroll 监听带 passive+capture 标记，dispose() 后
   assert.equal(tb.getAttribute('data-ag-turn-branch-state'), null, 'dispose 后工具栏状态标记必须清理');
 });
 
-test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF，恢复 visible 后自动单帧合并补刷尾序与尺寸', () => {
+test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF，恢复 visible 后单帧同步原生卡片与尺寸', () => {
   const env = createTrackedDom({ visibilityState: 'visible', autoNotifyObservers: true });
   const prevMO = global.MutationObserver;
   const prevRaf = global.requestAnimationFrame;
@@ -710,7 +714,8 @@ test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF�
     assert.equal(env.getRafStats().requested, 0, 'hidden 态宿主 DOM 突变不得调度 rAF');
     assert.equal(env.getRectReadCount(), 0, 'hidden 态宿主 DOM 突变不得触发 getBoundingClientRect 回流测量');
     assert.equal(env.doc._qsaCalls, 0, 'hidden 态宿主 DOM 突变不得触发 querySelectorAll DOM 扫描');
-    assert.notEqual(scrollBox.lastElementChild.id, compactMod.COMPACT_ROOT_ID, 'hidden 态期间跳过同步重排');
+    const lastTask = scrollBox.lastElementChild;
+    assert.equal(lastTask.getAttribute('data-ag-ov-slot'), null);
 
     env.doc.visibilityState = 'visible';
     env.doc.dispatchEvent({ type: 'visibilitychange' });
@@ -718,7 +723,8 @@ test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF�
     assert.equal(env.getRafStats().pending, 1);
 
     env.flushRaf();
-    assert.equal(scrollBox.lastElementChild.id, compactMod.COMPACT_ROOT_ID, '单帧补刷后精简面板必须回到自然文档流末尾');
+    assert.ok(scrollBox.lastElementChild === lastTask, '恢复可见时应保留宿主追加顺序');
+    assert.equal(lastTask.getAttribute('data-ag-ov-slot'), 'fused-tasks');
     assert.equal(env.doc.getElementById(compactMod.COMPACT_ROOT_ID).getAttribute('data-wide'), 'true', '恢复可见补刷后应同步更新宽栏状态');
     assert.equal(ctrl.getListenerStats().timerCount, 0, '单帧补刷完成后无残留 rAF 句柄');
 

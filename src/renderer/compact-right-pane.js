@@ -7338,7 +7338,6 @@
     let autoOpenAttemptedSessionKey = null;
     let autoOpenCooldownUntil = 0;
     let isAutoClickingOverviewToggle = false;
-    let adjustingTailOrder = false;
     let remountBurstTimer = null;
     let remountBurstSeq = 0;
     let remountBurstTypingSkips = 0;
@@ -7756,12 +7755,7 @@
         return;
       }
       if (mountedScrollEl && rootEl.parentElement === mountedScrollEl) {
-        if (
-          mountedScrollEl.lastElementChild !== rootEl
-          || !isNativeSlotsSnapshotUnchanged(mountedScrollEl)
-        ) {
-          ensureTailOrder();
-        }
+        syncMountedNativeSlots();
         try {
           let curW = lastMeasuredPaneWidth;
           if (!paneResizeObserver && !hasResizeMeasuredWidth) {
@@ -8091,7 +8085,7 @@
         && rootEl.childElementCount > 0
       );
       if (alreadyGood) {
-        ensureTailOrder();
+        syncMountedNativeSlots();
         stopRemountWatch();
         clearRemountBurstTimer();
         remountWatchDeferred = false;
@@ -8132,7 +8126,7 @@
     function wakeRemountWatch() {
       if (disposed || !activeDesired || explicitHidden || isHiddenNow()) return false;
       if (isCompactRootHealthy()) {
-        ensureTailOrder();
+        syncMountedNativeSlots();
         stopRemountWatch();
         return true;
       }
@@ -8394,22 +8388,12 @@
       return true;
     }
 
-    function ensureTailOrder() {
+    function syncMountedNativeSlots() {
       if (!mountedScrollEl || !rootEl || rootEl.parentElement !== mountedScrollEl) return;
-      let moved = false;
-      if (mountedScrollEl.lastElementChild !== rootEl) {
-        adjustingTailOrder = true;
-        try {
-          mountedScrollEl.appendChild(rootEl);
-          moved = true;
-        } catch { } finally {
-          adjustingTailOrder = false;
-        }
+      // CSS orders the native slots. Other extensions may append siblings after our root.
+      if (!isNativeSlotsSnapshotUnchanged(mountedScrollEl)) {
+        syncOverviewNativeSlots(mountedScrollEl);
       }
-      if (!moved && isNativeSlotsSnapshotUnchanged(mountedScrollEl)) {
-        return;
-      }
-      syncOverviewNativeSlots(mountedScrollEl);
     }
 
     let lastMeasuredPaneWidth = 0;
@@ -8534,17 +8518,10 @@
           return;
         }
         if (!rootEl.isConnected) return;
-        if (
-          rootEl.parentElement === mountedScrollEl
-          && mountedScrollEl.lastElementChild === rootEl
-          && isNativeSlotsSnapshotUnchanged(mountedScrollEl)
-        ) {
-          return;
-        }
-        ensureTailOrder();
+        syncMountedNativeSlots();
       };
       observer = new MutationObserver((records) => {
-        if (disposed || adjustingTailOrder || !rootEl || !mountedScrollEl) return;
+        if (disposed || !rootEl || !mountedScrollEl) return;
         if (Array.isArray(records) && records.length > 0) {
           let onlyPluginOwned = true;
           for (const rec of records) {
@@ -8557,7 +8534,7 @@
               break;
             }
           }
-          if (onlyPluginOwned && rootEl.parentElement === mountedScrollEl && mountedScrollEl.lastElementChild === rootEl) {
+          if (onlyPluginOwned && rootEl.parentElement === mountedScrollEl) {
             return;
           }
         }
@@ -8568,7 +8545,6 @@
         if (!rootEl.isConnected) return;
         if (
           rootEl.parentElement === mountedScrollEl
-          && mountedScrollEl.lastElementChild === rootEl
           && isNativeSlotsSnapshotUnchanged(mountedScrollEl)
         ) {
           return;
@@ -8894,7 +8870,7 @@
         mountedScrollEl = target.scrollContainer;
         mountedOverviewEl = target.overviewPanel;
         try { setAttrIfChanged(mountedScrollEl, 'data-ag-compact-overview', 'true'); } catch { }
-        ensureTailOrder();
+        syncMountedNativeSlots();
       }
 
       stopRemountWatch();

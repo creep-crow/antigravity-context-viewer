@@ -790,7 +790,7 @@ test('R37-06-8: 精简/完整切换按钮保持零染色、无 aria-pressed/data
   });
 });
 
-test('R37-06-9: 隐藏态插入兄弟节点并触发 nudgeRemount 后切回可见立即恢复文档流尾序且零残留定时器', () => {
+test('R37-06-9: 隐藏态插入兄弟节点并触发 nudgeRemount 后切回可见保留兄弟节点顺序且零残留定时器', () => {
   const h = createHarness();
   h.withFakeRuntime(() => {
     const { ctxModel, qModel } = buildModels('sess-tail-wake');
@@ -815,7 +815,8 @@ test('R37-06-9: 隐藏态插入兄弟节点并触发 nudgeRemount 后切回可�
     h.doc.hidden = false;
     h.doc.visibilityState = 'visible';
     h.doc.dispatchEvent({ type: 'visibilitychange' });
-    assert.equal(scrollBox.lastElementChild?.id, compactMod.COMPACT_ROOT_ID);
+    assert.ok(scrollBox.lastElementChild === sibling);
+    assert.equal(ctrl.getState().mounted, true);
     assert.equal(ctrl.getListenerStats().timerCount, 0);
 
     ctrl.dispose();
