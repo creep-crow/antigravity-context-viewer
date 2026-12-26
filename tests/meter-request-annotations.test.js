@@ -24,6 +24,7 @@ const {
   submitHttpRequestScores
 } = require('../lib/meter-annotations');
 const { LEDGER_CSV_COLUMNS, exportLedgerContentAsync } = require('../lib/meter-ledger-export');
+const { resolveNormalizedLedgerTokens } = require('../lib/meter-metrics-spec');
 const { createLiveRequestHandler } = require('../lib/live-host');
 const requestsTable = require('../src/renderer/requests-table');
 const core = require('../lib/meter-core');
@@ -572,7 +573,7 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
   try {
     const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
 
-    seedSqliteLedger(ledgerJsonPath, [
+    const seedCalls = [
       {
         callId: 'exp-pos',
         cascadeId: 'sess-exp',
@@ -580,6 +581,9 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
         model: 'claude-sonnet-4-5',
         outcomeStatus: 'final',
         inputTokens: 1000,
+        cacheReadTokens: 400,
+        cacheCreationInputTokens: 100,
+        inputIncludesCache: true,
         outputTokens: 200,
         timestamp: Date.UTC(2026, 9, 3, 10, 0, 0)
       },
@@ -589,8 +593,11 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
         stepIndex: 2,
         model: 'claude-sonnet-4-5',
         outcomeStatus: 'final',
-        inputTokens: 1000,
-        outputTokens: 200,
+        inputTokens: 800,
+        cacheReadTokens: 200,
+        cacheWriteTokens: 50,
+        inputIncludesCacheWrite: true,
+        outputTokens: 150,
         timestamp: Date.UTC(2026, 9, 3, 10, 1, 0)
       },
       {
@@ -603,7 +610,12 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
         outputTokens: 200,
         timestamp: Date.UTC(2026, 9, 3, 10, 2, 0)
       }
-    ]);
+    ];
+    const expectedTokPos = resolveNormalizedLedgerTokens(seedCalls[0]);
+    const expectedTokNeg = resolveNormalizedLedgerTokens(seedCalls[1]);
+    const expectedTokNone = resolveNormalizedLedgerTokens(seedCalls[2]);
+
+    seedSqliteLedger(ledgerJsonPath, seedCalls);
 
     upsertRequestAnnotation(
       {
@@ -632,6 +644,11 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
     );
     assert.equal(csvAll.ok, true);
     assert.equal(csvAll.count, 3);
+    assert.equal(
+      csvAll.summary.totalTokens,
+      expectedTokPos.totalTokens + expectedTokNeg.totalTokens + expectedTokNone.totalTokens,
+      'unfiltered export totalTokens must match shared metrics-spec normalization'
+    );
     const rows = parseCsvRows(csvAll.content);
     assert.deepEqual(rows[0], [...LEDGER_CSV_COLUMNS]);
     const idxScore = rows[0].indexOf('annotationScore');
@@ -661,6 +678,11 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
     const parsedAnnotated = JSON.parse(jsonAnnotated.content);
     assert.equal(parsedAnnotated.filters.annotationFilter, 'annotated');
     assert.equal(parsedAnnotated.records.length, 2);
+    assert.equal(
+      parsedAnnotated.summary.totalTokens,
+      expectedTokPos.totalTokens + expectedTokNeg.totalTokens,
+      'annotated export summary.totalTokens must match shared metrics-spec normalization'
+    );
 
     // annotationFilter = 'positive' -> 1 row
     const jsonPos = await exportLedgerContentAsync(
@@ -668,7 +690,13 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
       { ledgerJsonPath }
     );
     assert.equal(jsonPos.count, 1);
-    assert.equal(JSON.parse(jsonPos.content).records[0].callId, 'exp-pos');
+    const parsedPos = JSON.parse(jsonPos.content);
+    assert.equal(parsedPos.records[0].callId, 'exp-pos');
+    assert.equal(parsedPos.records[0].inputTokens, expectedTokPos.netUncachedInput);
+    assert.equal(parsedPos.records[0].cacheReadTokens, expectedTokPos.cacheRead);
+    assert.equal(parsedPos.records[0].cacheWriteTokens, expectedTokPos.cacheWrite);
+    assert.equal(parsedPos.records[0].outputTokens, expectedTokPos.outputTokens);
+    assert.equal(parsedPos.summary.totalTokens, expectedTokPos.totalTokens);
 
     // annotationFilter = 'negative' -> 1 row
     const jsonNeg = await exportLedgerContentAsync(
@@ -676,7 +704,13 @@ test('3. Ledger CSV and JSON export includes annotation fields, supports annotat
       { ledgerJsonPath }
     );
     assert.equal(jsonNeg.count, 1);
-    assert.equal(JSON.parse(jsonNeg.content).records[0].callId, 'exp-neg');
+    const parsedNeg = JSON.parse(jsonNeg.content);
+    assert.equal(parsedNeg.records[0].callId, 'exp-neg');
+    assert.equal(parsedNeg.records[0].inputTokens, expectedTokNeg.netUncachedInput);
+    assert.equal(parsedNeg.records[0].cacheReadTokens, expectedTokNeg.cacheRead);
+    assert.equal(parsedNeg.records[0].cacheWriteTokens, expectedTokNeg.cacheWrite);
+    assert.equal(parsedNeg.records[0].outputTokens, expectedTokNeg.outputTokens);
+    assert.equal(parsedNeg.summary.totalTokens, expectedTokNeg.totalTokens);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
