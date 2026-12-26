@@ -134,6 +134,7 @@
   const MENU_ENTRY_ATTR = 'data-ag-recent-menu-entry';
   const RECENT_ATTR = 'data-ag-sidebar-recent';
   const RECENT_ROW_ATTR = 'data-ag-recent-row';
+  const SPACER_HOST_ATTR = 'data-ag-sbr-spacer-host';
   const NATIVE_ROW_SELECTOR = '[data-testid="conversation-row-sidebar"]';
   const SIDEBAR_LIST_SELECTOR = '[data-testid="conversation-list-sidebar"]';
   const FILTER_BAR_SELECTOR = '[data-testid="ag-sidebar-status-filter-bar"]';
@@ -3781,10 +3782,14 @@
         --ag-sbr-row-hover-bg: var(--sidebar-muted, rgba(15, 23, 42, 0.05));
         --ag-sbr-row-selected-bg: var(--sidebar-secondary, rgba(15, 23, 42, 0.09));
       }
+      [data-testid="conversation-list-sidebar"] [${SPACER_HOST_ATTR}="true"] {
+        z-index: 2 !important;
+      }
       .ag-sbr-section[data-mount-mode="pinned-spacer"] {
         padding: 0 0 12px;
         max-height: none;
         overflow: visible;
+        background: var(--sidebar, var(--ag-host-bg, transparent));
       }
       .ag-sbr-section[data-mount-mode="fallback-scroll-away"],
       .ag-sbr-section[data-mount-mode="fallback-flow"],
@@ -3937,6 +3942,7 @@
         overflow: visible;
         padding-bottom: 0;
         border-bottom: 0;
+        contain: layout style;
       }
       .ag-sbr-list[hidden] {
         display: none !important;
@@ -4298,6 +4304,8 @@
         isolation: auto;
         backface-visibility: visible;
       }
+      html.ag-dynbg-active.ag-dynbg-full-immersive .ag-sbr-section,
+      html.ag-dynbg-active.ag-dynbg-thinking .ag-sbr-section,
       html.ag-dynbg-active.ag-dynbg-full-immersive .ag-sbr-sticky-slot,
       html.ag-dynbg-active.ag-dynbg-thinking .ag-sbr-sticky-slot {
         background: transparent !important;
@@ -5296,6 +5304,12 @@
     let wasYieldedByFilter = false;
     let scrollSyncRafId = null;
     let spacerRemeasureRafId = null;
+    let deferredToggleNotifyRafId = null;
+    let markedSpacerHostEl = null;
+    let transientShiftObserver = null;
+    let transientShiftTimerId = null;
+    let transientShiftedNodes = [];
+    let fastToggleCount = 0;
     let sectionResizeObserver = null;
     let observedResizeSectionEl = null;
     let nativeDecorationsEnabled = true;
@@ -7249,12 +7263,16 @@
       }
       if (changed) {
         breakOrderFreeze();
-        lastRenderSig = '';
+        const onlyCollapsedChanged = Object.keys(emitted).length === 1 && Object.prototype.hasOwnProperty.call(emitted, 'sidebarRecentCollapsed');
         emitConfigChange(emitted);
         updateInjectedMenuEntrySummaries();
         if (submenuEl && submenuEl.isConnected !== false) {
           renderSubmenuContent(submenuEl);
         }
+        if (onlyCollapsedChanged && tryFastToggleCollapsed()) {
+          return changed;
+        }
+        lastRenderSig = '';
         syncAll();
       }
       return changed;
@@ -8115,6 +8133,300 @@
       }
     }
 
+    function cancelDeferredToggleNotifyRaf() {
+      if (deferredToggleNotifyRafId !== null) {
+        try { cancelRafFn(deferredToggleNotifyRafId); } catch { }
+        deferredToggleNotifyRafId = null;
+      }
+    }
+
+    function unmarkSpacerHostEl() {
+      if (markedSpacerHostEl) {
+        try { markedSpacerHostEl.removeAttribute?.(SPACER_HOST_ATTR); } catch { }
+        markedSpacerHostEl = null;
+      }
+    }
+
+    function markSpacerHostEl(spacerEl) {
+      if (!spacerEl || spacerEl.isConnected === false) {
+        unmarkSpacerHostEl();
+        return;
+      }
+      if (markedSpacerHostEl && markedSpacerHostEl !== spacerEl) {
+        try { markedSpacerHostEl.removeAttribute?.(SPACER_HOST_ATTR); } catch { }
+      }
+      markedSpacerHostEl = spacerEl;
+      setAttrIfChanged(spacerEl, SPACER_HOST_ATTR, 'true');
+    }
+
+    function clearTransientSiblingShift() {
+      if (transientShiftTimerId !== null) {
+        try { clearTimeoutFn(transientShiftTimerId); } catch { }
+        transientShiftTimerId = null;
+      }
+      if (transientShiftObserver) {
+        try { transientShiftObserver.disconnect(); } catch { }
+        transientShiftObserver = null;
+      }
+      if (transientShiftedNodes.length > 0) {
+        for (let i = 0; i < transientShiftedNodes.length; i += 1) {
+          const node = transientShiftedNodes[i];
+          try {
+            if (node && node.style) node.style.translate = '';
+          } catch { }
+        }
+        transientShiftedNodes = [];
+      }
+    }
+
+    function findHostVirtualizerFromSpacer(spacerEl) {
+      const base = getNodeReactFiber(spacerEl);
+      if (!base) return null;
+      const isVirtualizer = (cand) => Boolean(
+        cand
+        && typeof cand === 'object'
+        && typeof cand.measureElement === 'function'
+        && typeof cand.getVirtualItems === 'function'
+        && typeof cand.getTotalSize === 'function'
+      );
+      let cur = base;
+      for (let depth = 0; depth < 24 && cur; depth += 1, cur = cur.return) {
+        let hook = cur.memoizedState;
+        for (let h = 0; h < 28 && hook && typeof hook === 'object'; h += 1, hook = hook.next) {
+          const val = hook.memoizedState;
+          if (isVirtualizer(val)) return val;
+          if (val && typeof val === 'object' && isVirtualizer(val.current)) return val.current;
+        }
+        const props = cur.memoizedProps;
+        if (props && typeof props === 'object') {
+          if (isVirtualizer(props.virtualizer)) return props.virtualizer;
+          if (isVirtualizer(props.rowVirtualizer)) return props.rowVirtualizer;
+        }
+      }
+      return null;
+    }
+
+    function notifyHostVirtualizerSpacerResize(spacerEl) {
+      if (!spacerEl || spacerEl.isConnected === false) return false;
+      const virt = findHostVirtualizerFromSpacer(spacerEl);
+      if (!virt) return false;
+      try {
+        virt.measureElement(spacerEl);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function applyTransientSiblingShift(spacerEl, deltaPx) {
+      clearTransientSiblingShift();
+      if (!spacerEl || spacerEl.isConnected === false || !spacerEl.parentElement) return false;
+      const roundedDelta = Math.round(Number(deltaPx) || 0);
+      if (!Number.isFinite(roundedDelta) || Math.abs(roundedDelta) < 4) return false;
+      const spacerIdx = Number.parseInt(String(spacerEl.getAttribute?.('data-index') ?? ''), 10);
+      if (!Number.isInteger(spacerIdx)) return false;
+      const parentEl = spacerEl.parentElement;
+      const siblings = Array.from(parentEl.children || []);
+      const targets = [];
+      const initialTransforms = new Map();
+      for (let i = 0; i < siblings.length; i += 1) {
+        const ch = siblings[i];
+        if (!ch || ch === spacerEl || ch.nodeType !== 1 || !ch.style) continue;
+        const idx = Number.parseInt(String(ch.getAttribute?.('data-index') ?? ''), 10);
+        if (!Number.isInteger(idx) || idx <= spacerIdx) continue;
+        const rawTransform = String(ch.style.transform || '');
+        const rawPos = String(ch.style.position || '').toLowerCase();
+        const isAbsVirtual = rawPos === 'absolute'
+          || /translate/i.test(rawTransform)
+          || String(win?.getComputedStyle?.(ch)?.position || '').toLowerCase() === 'absolute';
+        if (!isAbsVirtual) continue;
+        targets.push(ch);
+        initialTransforms.set(ch, rawTransform);
+      }
+      if (targets.length === 0) return false;
+      const shiftVal = `0px ${roundedDelta}px`;
+      for (let i = 0; i < targets.length; i += 1) {
+        try { targets[i].style.translate = shiftVal; } catch { }
+      }
+      transientShiftedNodes = targets;
+      const initialParentHeight = String(parentEl.style?.height || '');
+      const MO = win?.MutationObserver || (typeof MutationObserver === 'function' ? MutationObserver : null);
+      if (MO) {
+        try {
+          transientShiftObserver = new MO((mutations) => {
+            let hostCommitted = false;
+            if (String(parentEl.style?.height || '') !== initialParentHeight) {
+              hostCommitted = true;
+            }
+            if (!hostCommitted) {
+              for (let i = 0; i < targets.length; i += 1) {
+                const t = targets[i];
+                if (!t || t.isConnected === false || String(t.style?.transform || '') !== initialTransforms.get(t)) {
+                  hostCommitted = true;
+                  break;
+                }
+              }
+            }
+            if (!hostCommitted && Array.isArray(mutations)) {
+              for (let i = 0; i < mutations.length; i += 1) {
+                const m = mutations[i];
+                if (m && m.type === 'childList' && m.target === parentEl) {
+                  hostCommitted = true;
+                  break;
+                }
+              }
+            }
+            if (hostCommitted) {
+              clearTransientSiblingShift();
+            }
+          });
+          transientShiftObserver.observe(parentEl, {
+            attributes: true,
+            attributeFilter: ['style'],
+            childList: true,
+            subtree: true
+          });
+        } catch {
+          transientShiftObserver = null;
+        }
+      }
+      transientShiftTimerId = setTimeoutFn(() => {
+        transientShiftTimerId = null;
+        clearTransientSiblingShift();
+      }, 120);
+      if (transientShiftTimerId && typeof transientShiftTimerId.unref === 'function') {
+        try { transientShiftTimerId.unref(); } catch { }
+      }
+      return true;
+    }
+
+    function scheduleDeferredToggleRenderedNotify() {
+      cancelDeferredToggleNotifyRaf();
+      const emit = () => {
+        deferredToggleNotifyRafId = null;
+        if (disposed || !started || !enabled) return;
+        notifyRecentRendered({
+          enabled: true,
+          collapsed,
+          mountMode: activeMountMode,
+          count: lastSelectedCount,
+          limit,
+          sortBy,
+          scope,
+          scopeFallback: lastScopeFallback,
+          orderFrozen: Boolean(isOrderLockHeldNow() && frozenOrderIds.length > 0),
+          pendingOrderDirty,
+          patchedInPlace: true,
+          fastToggle: true,
+          ids: lastRenderedIds.slice()
+        });
+      };
+      const rafFn = requestRafFn();
+      if (typeof rafFn === 'function') {
+        deferredToggleNotifyRafId = rafFn(emit);
+      } else {
+        const tid = setTimeoutFn(() => {
+          actionTimers.delete(tid);
+          emit();
+        }, 0);
+        if (tid && typeof tid.unref === 'function') {
+          try { tid.unref(); } catch { }
+        }
+        actionTimers.add(tid);
+      }
+    }
+
+    function tryFastToggleCollapsed() {
+      if (disposed || !started || !enabled || statusFilterYieldActive || wasYieldedByFilter) return false;
+      if (!sectionEl || sectionEl.isConnected === false || sectionEl.hidden === true) return false;
+      const activeRename = sectionEl.querySelector?.('input[data-testid="ag-sbr-rename-input"]');
+      if (activeRename && activeRename.isConnected !== false) return false;
+      const headerEl = sectionEl.querySelector?.('[data-testid="ag-sidebar-recent-header"]') || null;
+      const listEl = sectionEl.querySelector?.('[data-testid="ag-sidebar-recent-list"]') || null;
+      if (!headerEl || !listEl || listEl.isConnected === false) return false;
+
+      const isPinnedSpacer = activeMountMode === 'pinned-spacer';
+      const spacerEl = isPinnedSpacer ? sectionEl.parentElement : null;
+      const spacerIdx = spacerEl ? String(spacerEl.getAttribute?.('data-index') ?? '').trim() : '';
+      if (isPinnedSpacer && (!spacerEl || spacerEl.isConnected === false || !/^\d+$/.test(spacerIdx))) {
+        return false;
+      }
+
+      cancelSpacerRemeasureRaf();
+      cancelDeferredToggleNotifyRaf();
+      clearTransientSiblingShift();
+
+      const wasScrolledAway = activeMountMode === 'fallback-scroll-away' && (
+        Number(activeScrollHost?.scrollTop || 0) > 0
+        || (lastScrollAwayNaturalHeight > 0 && scrollAwayOffset >= lastScrollAwayNaturalHeight - 4)
+      );
+      const prevSpacerHeight = isPinnedSpacer
+        ? (lastMeasuredSpacerHeight >= 24 ? lastMeasuredSpacerHeight : measureElementHeightPx(spacerEl))
+        : 0;
+
+      const parentEl = isPinnedSpacer ? spacerEl.parentElement : null;
+      const prevParentHeightCss = parentEl ? String(parentEl.style?.height || '') : '';
+      let sampleSibling = null;
+      let prevSampleTransform = '';
+      if (isPinnedSpacer && parentEl) {
+        const spIdxNum = Number.parseInt(spacerIdx, 10);
+        const kids = Array.from(parentEl.children || []);
+        for (let i = 0; i < kids.length; i += 1) {
+          const ch = kids[i];
+          if (!ch || ch === spacerEl || ch.nodeType !== 1 || !ch.style) continue;
+          const idx = Number.parseInt(String(ch.getAttribute?.('data-index') ?? ''), 10);
+          if (Number.isInteger(idx) && idx > spIdxNum) {
+            sampleSibling = ch;
+            prevSampleTransform = String(ch.style.transform || '');
+            break;
+          }
+        }
+      }
+
+      setAttrIfChanged(sectionEl, 'data-collapsed', collapsed ? 'true' : 'false');
+      listEl.hidden = collapsed;
+      syncOrderFreezeIndicatorsDom();
+      const toggleBtn = headerEl.querySelector?.('[data-testid="ag-sidebar-recent-toggle"]') || null;
+      if (toggleBtn) {
+        setAttrIfChanged(toggleBtn, 'aria-expanded', collapsed ? 'false' : 'true');
+      }
+      if (stickySlotEl && stickySlotEl.isConnected !== false) {
+        setAttrIfChanged(stickySlotEl, 'data-collapsed', collapsed ? 'true' : 'false');
+        const stickyToggle = stickySlotEl.querySelector?.('[data-testid="ag-sbr-sticky-toggle"]') || null;
+        if (stickyToggle) {
+          setAttrIfChanged(stickyToggle, 'aria-expanded', collapsed ? 'false' : 'true');
+        }
+      }
+
+      lastPatchedCollapsed = collapsed;
+      if (lastRenderSig) {
+        lastRenderSig = lastRenderSig.replace(/#col:[01]#/, `#col:${collapsed ? 1 : 0}#`);
+      }
+
+      if (isPinnedSpacer) {
+        markSpacerHostEl(spacerEl);
+        const nextSpacerHeight = measureAndLockSpacerHeight(spacerEl, spacerIdx);
+        const deltaPx = (prevSpacerHeight >= 24 && nextSpacerHeight >= 24)
+          ? (nextSpacerHeight - prevSpacerHeight)
+          : 0;
+        notifyHostVirtualizerSpacerResize(spacerEl);
+        const hostShiftedSync = Boolean(
+          (parentEl && String(parentEl.style?.height || '') !== prevParentHeightCss)
+          || (sampleSibling && (sampleSibling.isConnected === false || String(sampleSibling.style?.transform || '') !== prevSampleTransform))
+        );
+        if (!hostShiftedSync && Math.abs(deltaPx) >= 4) {
+          applyTransientSiblingShift(spacerEl, deltaPx);
+        }
+      } else if (activeMountMode === 'fallback-scroll-away') {
+        applyFallbackScrollAwayLayout({ keepFullyScrolledAway: wasScrolledAway, skipStickyUpdate: true });
+      }
+
+      updateStickyBarState();
+      fastToggleCount += 1;
+      scheduleDeferredToggleRenderedNotify();
+      return true;
+    }
+
     function applySpacerHeightLock(indexStr, heightPx) {
       if (!doc || !enabled || statusFilterYieldActive) return false;
       const cleanIdx = String(indexStr ?? '').trim();
@@ -8215,7 +8527,6 @@
           ? spacerEl
           : (sectionEl && sectionEl.isConnected !== false ? sectionEl.parentElement : null);
         if (!targetSpacer || targetSpacer.isConnected === false) return;
-        clearSpacerHeightLock({ keepMemory: true });
         measureAndLockSpacerHeight(targetSpacer, indexStr || targetSpacer.getAttribute?.('data-index') || lockedSpacerIndex);
         updateStickyBarState();
       };
@@ -8260,7 +8571,6 @@
             const baseH = measureSpacerBaseHeightPx(spacerEl, sectionEl);
             const expectedSpacerH = secH + baseH;
             if (Math.abs(expectedSpacerH - lastMeasuredSpacerHeight) > 1) {
-              clearSpacerHeightLock({ keepMemory: true });
               measureAndLockSpacerHeight(spacerEl, spacerEl.getAttribute?.('data-index') || lockedSpacerIndex);
             }
             updateStickyBarState();
@@ -10366,6 +10676,7 @@
 
     function onScrollHostScroll() {
       if (disposed || !started || !enabled) return;
+      clearTransientSiblingShift();
       if (scrollSyncRafId !== null) return;
       const rafFn = requestRafFn();
       const flush = () => {
@@ -10433,6 +10744,7 @@
       }
       if (sectionEl.parentElement !== liveSpacer.spacerEl) {
         liveSpacer.spacerEl.appendChild(sectionEl);
+        markSpacerHostEl(liveSpacer.spacerEl);
         attachSectionResizeObserver();
         if (renderChangedWhileOffscreen) {
           renderChangedWhileOffscreen = false;
@@ -10451,6 +10763,9 @@
     }
 
     function removeSectionDom() {
+      cancelDeferredToggleNotifyRaf();
+      clearTransientSiblingShift();
+      unmarkSpacerHostEl();
       disconnectSectionResizeObserver();
       unbindScrollHost();
       clearSpacerHeightLock();
@@ -10482,6 +10797,7 @@
 
     function syncAllCore() {
       if (disposed || !started || !doc) return { enabled, count: 0, ids: [] };
+      cancelDeferredToggleNotifyRaf();
       if (isPageHiddenNow()) {
         pendingHiddenSync = true;
         suspendObserverForHidden();
@@ -10553,6 +10869,8 @@
         const prevStickyParent = stickySlotEl?.parentElement || null;
         activeMountMode = anchor.mode || 'external-fallback';
         if (prevMountMode === 'pinned-spacer' && activeMountMode !== 'pinned-spacer') {
+          clearTransientSiblingShift();
+          unmarkSpacerHostEl();
           clearSpacerHeightLock();
           pinnedSectionHasFolders = false;
           disconnectSectionResizeObserver();
@@ -10613,6 +10931,7 @@
         }
         setAttrIfChanged(sectionEl, 'data-mount-mode', activeMountMode);
         if (activeMountMode === 'pinned-spacer') {
+          markSpacerHostEl(anchor.spacerEl);
           if (activePinnedCount > 0) lockedPinnedCount = activePinnedCount;
           const detectedFolders = detectPinnedSectionHasFolders(doc, anchor.sidebarList, anchor.spacerIndex, activePinnedCount, hostCtx);
           if (typeof detectedFolders === 'boolean') {
@@ -10638,6 +10957,8 @@
         if (scrollSlotEl) {
           scrollSlotEl.hidden = true;
         }
+        clearTransientSiblingShift();
+        unmarkSpacerHostEl();
         clearSpacerHeightLock({ keepMemory: false });
         updateStickyBarState();
         if (submenuSource === 'section-trigger') closeSubmenu();
@@ -11226,9 +11547,6 @@
       lastPatchedCollapsed = collapsed;
       lastPatchedShowProjectSubLabel = showProjectSubLabel;
       if (canPatchInPlace) {
-        if (geometryChangedInPlace && !heldOffscreenPinnedSpacer && activeMountMode === 'pinned-spacer') {
-          clearSpacerHeightLock({ keepMemory: true });
-        }
         const toggleBtn = existingHeader.querySelector?.('[data-testid="ag-sidebar-recent-toggle"]');
         if (toggleBtn) {
           setAttrIfChanged(toggleBtn, 'aria-expanded', collapsed ? 'false' : 'true');
@@ -11265,10 +11583,6 @@
           patchRowElementInPlace(existingRows[i], displayItems[i]);
         }
       } else {
-        if (!heldOffscreenPinnedSpacer && activeMountMode === 'pinned-spacer') {
-          clearSpacerHeightLock({ keepMemory: true });
-        }
-
         header = doc.createElement('div');
         header.className = 'ag-sbr-header';
         header.setAttribute('data-testid', 'ag-sidebar-recent-header');
@@ -11381,7 +11695,9 @@
         renderChangedWhileOffscreen = false;
         if (!canPatchInPlace || geometryChangedInPlace) {
           measureAndLockSpacerHeight(anchor.spacerEl, anchor.spacerIndex);
-          scheduleSpacerRemeasure(anchor.spacerEl, anchor.spacerIndex);
+          if (!canPatchInPlace) {
+            scheduleSpacerRemeasure(anchor.spacerEl, anchor.spacerIndex);
+          }
         }
       } else if (heldOffscreenPinnedSpacer) {
         renderChangedWhileOffscreen = true;
@@ -11974,15 +12290,18 @@
 
     function setConfig(patch = {}) {
       let changed = false;
+      let nonCollapsedChanged = false;
       if (typeof patch.enabled === 'boolean' && patch.enabled !== enabled) {
         enabled = patch.enabled;
         changed = true;
+        nonCollapsedChanged = true;
       }
       if (patch.limit !== undefined) {
         const nextLimit = clampRecentLimit(patch.limit);
         if (nextLimit !== limit) {
           limit = nextLimit;
           changed = true;
+          nonCollapsedChanged = true;
         }
       }
       if (typeof patch.sortBy === 'string') {
@@ -11990,6 +12309,7 @@
         if (nextSort !== sortBy) {
           sortBy = nextSort;
           changed = true;
+          nonCollapsedChanged = true;
         }
       }
       if (typeof patch.scope === 'string') {
@@ -11997,11 +12317,13 @@
         if (nextScope !== scope) {
           scope = nextScope;
           changed = true;
+          nonCollapsedChanged = true;
         }
       }
       if (typeof patch.syncFilterLimit === 'boolean' && patch.syncFilterLimit !== syncFilterLimit) {
         syncFilterLimit = patch.syncFilterLimit;
         changed = true;
+        nonCollapsedChanged = true;
       }
       if (typeof patch.collapsed === 'boolean' && patch.collapsed !== collapsed) {
         collapsed = patch.collapsed;
@@ -12010,10 +12332,12 @@
       if (typeof patch.statusIconEnabled === 'boolean' && patch.statusIconEnabled !== statusIconEnabled) {
         statusIconEnabled = patch.statusIconEnabled;
         changed = true;
+        nonCollapsedChanged = true;
       }
       if (typeof patch.statusReserveSpace === 'boolean' && patch.statusReserveSpace !== statusReserveSpace) {
         statusReserveSpace = patch.statusReserveSpace;
         changed = true;
+        nonCollapsedChanged = true;
       }
       if (changed && started && !disposed) {
         if (
@@ -12025,11 +12349,14 @@
         ) {
           breakOrderFreeze();
         }
-        lastRenderSig = '';
         updateInjectedMenuEntrySummaries();
         if (submenuEl && submenuEl.isConnected !== false) {
           renderSubmenuContent(submenuEl);
         }
+        if (!nonCollapsedChanged && tryFastToggleCollapsed()) {
+          return;
+        }
+        lastRenderSig = '';
         syncAll();
       }
     }
@@ -12164,6 +12491,9 @@
       cancelPendingSync();
       cancelSpacerRemeasureRaf();
       cancelScrollSyncRaf();
+      cancelDeferredToggleNotifyRaf();
+      clearTransientSiblingShift();
+      unmarkSpacerHostEl();
       stopRelTimeTimer();
       unbindReduxStore();
       clearOrderFreezeTimers();
@@ -12272,6 +12602,7 @@
         mountMode: activeMountMode,
         lockedSpacerIndex,
         lastMeasuredSpacerHeight,
+        fastToggleCount,
         pinnedSectionHasFolders,
         scrollAwayOffset,
         stickyBarActive,
