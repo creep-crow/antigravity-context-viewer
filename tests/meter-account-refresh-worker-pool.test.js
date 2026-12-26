@@ -32,7 +32,10 @@ function makeMockCredStore() {
   const mem = new Map();
   return {
     get: (k) => mem.get(k) || null,
-    set: (k, v) => { mem.set(k, v); return true; },
+    set: (k, v) => {
+      mem.set(k, v);
+      return true;
+    },
     delete: (k) => mem.delete(k)
   };
 }
@@ -44,15 +47,31 @@ function makeMockQuotaSnapshot(g5h, gWk, p5h, pWk) {
       {
         poolKey: 'shared_gemini_main',
         buckets: [
-          { windowKey: '5h', remainingFraction: g5h / 100, resetTime: new Date(now + 3600000).toISOString() },
-          { windowKey: 'weekly', remainingFraction: gWk / 100, resetTime: new Date(now + 86400000).toISOString() }
+          {
+            windowKey: '5h',
+            remainingFraction: g5h / 100,
+            resetTime: new Date(now + 3600000).toISOString()
+          },
+          {
+            windowKey: 'weekly',
+            remainingFraction: gWk / 100,
+            resetTime: new Date(now + 86400000).toISOString()
+          }
         ]
       },
       {
         poolKey: 'shared_3p_pool',
         buckets: [
-          { windowKey: '5h', remainingFraction: p5h / 100, resetTime: new Date(now + 3600000).toISOString() },
-          { windowKey: 'weekly', remainingFraction: pWk / 100, resetTime: new Date(now + 86400000).toISOString() }
+          {
+            windowKey: '5h',
+            remainingFraction: p5h / 100,
+            resetTime: new Date(now + 3600000).toISOString()
+          },
+          {
+            windowKey: 'weekly',
+            remainingFraction: pWk / 100,
+            resetTime: new Date(now + 86400000).toISOString()
+          }
         ]
       }
     ]
@@ -126,20 +145,28 @@ test('runBoundedWorkerPool caps concurrency and preserves deterministic output o
 
   assert.equal(inFlight, 0);
   assert.equal(maxInFlight, 4, 'default worker pool concurrency must be 4');
-  assert.deepEqual(out, items.map((i) => `item-${i}`), 'results must preserve input order');
+  assert.deepEqual(
+    out,
+    items.map((i) => `item-${i}`),
+    'results must preserve input order'
+  );
 
   const customGates = items.map(() => createDeferred());
   const customStarted = [];
   let customInFlight = 0;
   let customMaxInFlight = 0;
-  const customPromise = accountsMod.runBoundedWorkerPool(items, async (_val, idx) => {
-    customStarted.push(idx);
-    customInFlight += 1;
-    if (customInFlight > customMaxInFlight) customMaxInFlight = customInFlight;
-    await customGates[idx].promise;
-    customInFlight -= 1;
-    return idx * 2;
-  }, { concurrency: 2 });
+  const customPromise = accountsMod.runBoundedWorkerPool(
+    items,
+    async (_val, idx) => {
+      customStarted.push(idx);
+      customInFlight += 1;
+      if (customInFlight > customMaxInFlight) customMaxInFlight = customInFlight;
+      await customGates[idx].promise;
+      customInFlight -= 1;
+      return idx * 2;
+    },
+    { concurrency: 2 }
+  );
 
   await waitForCondition(() => customStarted.length === 2, 'initial 2 custom workers started');
   assert.equal(customInFlight, 2);
@@ -150,17 +177,36 @@ test('runBoundedWorkerPool caps concurrency and preserves deterministic output o
   }
   const customOut = await customPromise;
   assert.equal(customMaxInFlight, 2, 'custom concurrency option must never exceed 2');
-  assert.deepEqual(customOut, items.map((i) => i * 2));
+  assert.deepEqual(
+    customOut,
+    items.map((i) => i * 2)
+  );
 });
 
 test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and preserves st.accounts order and firstError', async () => {
   const accounts = [
     { email: 'acct0@example.com', isActive: true, hasRefreshToken: true, suspended: false },
     { email: 'suspended@example.com', isActive: false, hasRefreshToken: true, suspended: true },
-    { email: 'missing@example.com', isActive: false, hasRefreshToken: false, hasAccessToken: false, suspended: false },
-    { email: 'acct1-fail-slow@example.com', isActive: false, hasRefreshToken: true, suspended: false },
+    {
+      email: 'missing@example.com',
+      isActive: false,
+      hasRefreshToken: false,
+      hasAccessToken: false,
+      suspended: false
+    },
+    {
+      email: 'acct1-fail-slow@example.com',
+      isActive: false,
+      hasRefreshToken: true,
+      suspended: false
+    },
     { email: 'acct2-ok@example.com', isActive: false, hasRefreshToken: true, suspended: false },
-    { email: 'acct3-fail-fast@example.com', isActive: false, hasRefreshToken: true, suspended: false },
+    {
+      email: 'acct3-fail-fast@example.com',
+      isActive: false,
+      hasRefreshToken: true,
+      suspended: false
+    },
     { email: 'acct4-ok@example.com', isActive: false, hasRefreshToken: true, suspended: false },
     { email: 'acct5-ok@example.com', isActive: false, hasRefreshToken: true, suspended: false }
   ];
@@ -191,7 +237,10 @@ test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and pr
     }
   };
 
-  const actionPromise = accountsMod.dispatchAccountsAction(mockMgr, { action: 'refresh_quota', force: true });
+  const actionPromise = accountsMod.dispatchAccountsAction(mockMgr, {
+    action: 'refresh_quota',
+    force: true
+  });
 
   await waitForCondition(() => startedEmails.length === 4, 'first 4 eligible accounts started');
   assert.equal(inFlight, 4);
@@ -199,7 +248,10 @@ test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and pr
 
   gatesByEmail.get('acct3-fail-fast@example.com').resolve();
   gatesByEmail.get('acct2-ok@example.com').resolve();
-  await waitForCondition(() => startedEmails.length === 6, 'remaining 2 eligible accounts dispatched');
+  await waitForCondition(
+    () => startedEmails.length === 6,
+    'remaining 2 eligible accounts dispatched'
+  );
   assert.equal(maxInFlight, 4, 'batch refresh_quota must never exceed 4 concurrent workers');
 
   gatesByEmail.get('acct4-ok@example.com').resolve();
@@ -209,14 +261,22 @@ test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and pr
 
   const res = await actionPromise;
 
-  assert.equal(maxInFlight, 4, 'batch refresh_quota must execute up to 4 concurrent workers (fails if sequential)');
+  assert.equal(
+    maxInFlight,
+    4,
+    'batch refresh_quota must execute up to 4 concurrent workers (fails if sequential)'
+  );
   assert.equal(res.ok, false);
   assert.equal(res.partialOk, true);
   assert.equal(res.successCount, 4);
   assert.equal(res.failCount, 2);
   assert.equal(res.skippedSuspended, 1);
   assert.equal(res.skippedMissingCred, 1);
-  assert.match(res.error, /FIRST_ORDER_ERROR/, 'firstError must match the first failing account in st.accounts order');
+  assert.match(
+    res.error,
+    /FIRST_ORDER_ERROR/,
+    'firstError must match the first failing account in st.accounts order'
+  );
   assert.deepEqual(
     res.results.map((r) => r.email),
     [
@@ -264,17 +324,33 @@ test('20-account batch refresh avoids head-of-line blocking under bounded concur
   }
 
   const storePath = path.join(stateDir, 'accounts_v1.json');
-  fs.writeFileSync(storePath, JSON.stringify({
-    version: 1,
-    activeAccountEmail: null,
-    accounts: accountsObj,
-    autoSwitch: {},
-    keepalive: {}
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: null,
+        accounts: accountsObj,
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
-  fs.writeFileSync(path.join(stateDir, 'plugin_settings.json'), JSON.stringify({
-    directBackupAccountQuotaQueryEnabled: true
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'plugin_settings.json'),
+    JSON.stringify(
+      {
+        directBackupAccountQuotaQueryEnabled: true
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const slowGate = createDeferred();
   const initialNormalGates = [];
@@ -305,21 +381,27 @@ test('20-account batch refresh avoids head-of-line blocking under bounded concur
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          cloudaicompanionProject: `proj-${email}`,
-          paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
-        })
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
       };
     }
     if (u.includes(':fetchAvailableModels')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          models: {
-            'gemini-4-neon-high': { displayName: 'Gemini Neon', model: 'gemini-4-neon-high', quotaInfo: { remainingFraction: 0.85 } }
-          }
-        })
+        text: async () =>
+          JSON.stringify({
+            models: {
+              'gemini-4-neon-high': {
+                displayName: 'Gemini Neon',
+                model: 'gemini-4-neon-high',
+                quotaInfo: { remainingFraction: 0.85 }
+              }
+            }
+          })
       };
     }
     if (u.includes(':retrieveUserQuotaSummary')) {
@@ -329,17 +411,23 @@ test('20-account batch refresh avoids head-of-line blocking under bounded concur
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          groups: [
-            {
-              groupId: 'gemini-main',
-              displayName: 'Gemini',
-              buckets: [
-                { bucketId: '5h', window: '5h', remainingFraction: 0.85, resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString() }
-              ]
-            }
-          ]
-        })
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                groupId: 'gemini-main',
+                displayName: 'Gemini',
+                buckets: [
+                  {
+                    bucketId: '5h',
+                    window: '5h',
+                    remainingFraction: 0.85,
+                    resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+                  }
+                ]
+              }
+            ]
+          })
       };
     }
     return { ok: false, status: 404, text: async () => 'not found' };
@@ -361,12 +449,22 @@ test('20-account batch refresh avoids head-of-line blocking under bounded concur
       directBackupAccountQuotaQueryEnabled: true
     });
 
-    await waitForCondition(() => activeLoadCalls === 4 && initialNormalGates.length === 3, '4 concurrent workers in flight');
+    await waitForCondition(
+      () => activeLoadCalls === 4 && initialNormalGates.length === 3,
+      '4 concurrent workers in flight'
+    );
     assert.equal(maxConcurrentLoadCalls, 4, 'must saturate default concurrency bound of 4');
 
     for (const g of initialNormalGates) g.resolve();
-    await waitForCondition(() => completedNormalBeforeSlow === accountCount - 1, 'all 19 normal accounts complete while slow account is blocked');
-    assert.equal(completedNormalBeforeSlow, accountCount - 1, 'all 19 normal accounts must complete without head-of-line blocking from slow account');
+    await waitForCondition(
+      () => completedNormalBeforeSlow === accountCount - 1,
+      'all 19 normal accounts complete while slow account is blocked'
+    );
+    assert.equal(
+      completedNormalBeforeSlow,
+      accountCount - 1,
+      'all 19 normal accounts must complete without head-of-line blocking from slow account'
+    );
     assert.equal(maxConcurrentLoadCalls, 4, 'worker pool must never exceed 4 concurrent calls');
 
     slowReleased = true;
@@ -384,7 +482,10 @@ test('20-account batch refresh avoids head-of-line blocking under bounded concur
     for (let i = 0; i < accountCount; i++) {
       const email = `user${String(i).padStart(2, '0')}@example.com`;
       const rec = persisted.accounts[email];
-      assert.ok(rec && rec.quotaSnapshot && rec.lastQuotaUpdatedAtMs >= nowMs, `account ${email} must be persisted`);
+      assert.ok(
+        rec && rec.quotaSnapshot && rec.lastQuotaUpdatedAtMs >= nowMs,
+        `account ${email} must be persisted`
+      );
       persistedCount += 1;
     }
     assert.equal(persistedCount, accountCount);
@@ -448,24 +549,46 @@ test('hydrateMissingAvatars fetches remote avatars concurrently up to worker lim
         profilePictureUrl: `http://127.0.0.1:${imgPort}/photo-${i}.png`
       };
     }
-    fs.writeFileSync(storePath, JSON.stringify({
-      version: 2,
-      accounts: accountsObj,
-      autoSwitch: {},
-      keepalive: {}
-    }, null, 2), 'utf8');
+    fs.writeFileSync(
+      storePath,
+      JSON.stringify(
+        {
+          version: 2,
+          accounts: accountsObj,
+          autoSwitch: {},
+          keepalive: {}
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
 
-    const hydrated = await mgr.hydrateMissingAvatars({ force: true, limit: 6, allowRemoteFetch: true });
+    const hydrated = await mgr.hydrateMissingAvatars({
+      force: true,
+      limit: 6,
+      allowRemoteFetch: true
+    });
     assert.equal(hydrated.ok, true);
     assert.equal(hydrated.tried, 6, 'must respect maxCount limit=6');
-    assert.equal(hydrated.updated, 6, 'all 6 remote avatars must persist without lost store writes');
+    assert.equal(
+      hydrated.updated,
+      6,
+      'all 6 remote avatars must persist without lost store writes'
+    );
     assert.equal(totalReqs, 6);
-    assert.equal(maxActiveReqs, 4, 'must fetch remote avatars concurrently up to default worker limit 4');
+    assert.equal(
+      maxActiveReqs,
+      4,
+      'must fetch remote avatars concurrently up to default worker limit 4'
+    );
 
     const persisted = JSON.parse(fs.readFileSync(storePath, 'utf8'));
-    const dataUriCount = Object.values(persisted.accounts)
-      .filter((a) => typeof a.profilePictureUrl === 'string' && a.profilePictureUrl.startsWith('data:image/png;base64,'))
-      .length;
+    const dataUriCount = Object.values(persisted.accounts).filter(
+      (a) =>
+        typeof a.profilePictureUrl === 'string' &&
+        a.profilePictureUrl.startsWith('data:image/png;base64,')
+    ).length;
     assert.equal(dataUriCount, 6);
   } finally {
     imgServer.close();
@@ -523,20 +646,41 @@ test('renderer refreshAllAccounts runs bounded concurrent workers without thrott
   const refreshPromise = ctrl.refreshAllAccounts();
   await waitForCondition(() => startedEmails.length === 4, 'first 4 renderer workers started');
   assert.equal(inFlight, 4);
-  assert.equal(maxInFlight, 4, 'refreshAllAccounts must run up to 4 concurrent workers (fails if reverted to sequential)');
+  assert.equal(
+    maxInFlight,
+    4,
+    'refreshAllAccounts must run up to 4 concurrent workers (fails if reverted to sequential)'
+  );
 
   gatesByEmail.get('acct0@example.com').resolve();
-  await waitForCondition(() => startedEmails.length === 5, '5th account dispatched immediately without throttle');
-  assert.equal(scheduledDelays.filter((d) => Number(d) >= 100 && Number(d) <= 1000).length, 0, 'refreshAllAccounts must not schedule inter-account throttle timers');
+  await waitForCondition(
+    () => startedEmails.length === 5,
+    '5th account dispatched immediately without throttle'
+  );
+  assert.equal(
+    scheduledDelays.filter((d) => Number(d) >= 100 && Number(d) <= 1000).length,
+    0,
+    'refreshAllAccounts must not schedule inter-account throttle timers'
+  );
 
-  for (const email of ['acct3@example.com', 'acct2@example.com', 'acct4@example.com', 'acct5@example.com', 'acct6@example.com', 'acct1@example.com']) {
+  for (const email of [
+    'acct3@example.com',
+    'acct2@example.com',
+    'acct4@example.com',
+    'acct5@example.com',
+    'acct6@example.com',
+    'acct1@example.com'
+  ]) {
     gatesByEmail.get(email).resolve();
   }
   const res = await refreshPromise;
 
   assert.equal(inFlight, 0);
   assert.equal(maxInFlight, 4, 'refreshAllAccounts must cap concurrency at 4');
-  assert.ok(observedDoneCounts.some((d) => d > 0 && d < 8), 'live done/total progress must advance while workers are running');
+  assert.ok(
+    observedDoneCounts.some((d) => d > 0 && d < 8),
+    'live done/total progress must advance while workers are running'
+  );
   assert.equal(res.total, 8);
   assert.equal(res.done, 8);
   assert.equal(res.okCount, 6);
@@ -631,7 +775,11 @@ test('renderer refreshAllAccounts serializes no-IPC onAccountsPageAction fallbac
   });
 
   const fallbackRes = await noIpcCtrl.refreshAllAccounts();
-  assert.equal(fallbackMaxInFlight, 1, 'no-IPC onAccountsPageAction fallback must serialize to 1 in-flight request');
+  assert.equal(
+    fallbackMaxInFlight,
+    1,
+    'no-IPC onAccountsPageAction fallback must serialize to 1 in-flight request'
+  );
   assert.equal(busyBlockedCount, 0, 'no-IPC fallback must not trigger busyBlocked rejections');
   assert.equal(fallbackRes.ok, true);
   assert.equal(fallbackRes.total, 6);
@@ -679,12 +827,17 @@ test('renderer refreshAllAccounts serializes no-IPC onAccountsPageAction fallbac
       accounts: sixAccounts
     }),
     onAccountsPageAction: () => {
-      throw new Error('onAccountsPageAction fallback must not be used when IPC accountsAction is available');
+      throw new Error(
+        'onAccountsPageAction fallback must not be used when IPC accountsAction is available'
+      );
     }
   });
 
   const ipcPromise = ipcCtrl.refreshAllAccounts();
-  await waitForCondition(() => ipcStarted.length === 4, 'IPC transport starts 4 concurrent workers');
+  await waitForCondition(
+    () => ipcStarted.length === 4,
+    'IPC transport starts 4 concurrent workers'
+  );
   assert.equal(ipcMaxInFlight, 4, 'IPC transport must retain bounded parallelism of 4');
   for (const acc of sixAccounts) {
     ipcGates.get(acc.email).resolve();
@@ -935,13 +1088,19 @@ test('evaluateAutoSwitch dispatches stale candidate refreshes in parallel capped
       nowMs
     });
 
-    await waitForCondition(() => startedEmails.length === 4, 'first 4 stale candidates dispatched concurrently');
+    await waitForCondition(
+      () => startedEmails.length === 4,
+      'first 4 stale candidates dispatched concurrently'
+    );
     assert.equal(inFlight, 4, 'must dispatch 4 candidate refreshes concurrently');
     assert.equal(maxInFlight, 4, 'must cap concurrency at DEFAULT_ACCOUNT_REFRESH_CONCURRENCY (4)');
 
     gatesByEmail.get(startedEmails[0]).resolve();
     gatesByEmail.get(startedEmails[1]).resolve();
-    await waitForCondition(() => startedEmails.length === 6, 'next 2 stale candidates dispatched after 2 finish');
+    await waitForCondition(
+      () => startedEmails.length === 6,
+      'next 2 stale candidates dispatched after 2 finish'
+    );
     assert.equal(maxInFlight, 4, 'in-flight candidate refreshes must never exceed 4');
 
     for (const email of fixture.candidateEmails) {
@@ -1307,7 +1466,11 @@ test('evaluateAutoSwitch isolates single-candidate refresh errors without aborti
     assert.equal(res.ok, true);
     assert.equal(res.action, 'switched');
     assert.equal(res.toEmail, 'cand04@example.com');
-    assert.equal(attemptedEmails.size, 6, 'all 6 candidates must be attempted despite single-candidate errors');
+    assert.equal(
+      attemptedEmails.size,
+      6,
+      'all 6 candidates must be attempted despite single-candidate errors'
+    );
   } finally {
     fixture.cleanup();
   }
