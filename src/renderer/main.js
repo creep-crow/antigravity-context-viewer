@@ -27032,10 +27032,159 @@
     return { masked: '—', email: '' };
   }
 
+  let requestReplayDrawerInst = null;
+
+  function canUseRequestReplay() {
+    try {
+      if (typeof getHostCapabilities === 'function' && getHostCapabilities()?.requestReplay === false) {
+        return false;
+      }
+      if (typeof isEmbeddedIdeHost === 'function' && isEmbeddedIdeHost()) {
+        return false;
+      }
+      const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+      return Boolean(api && typeof api.replayRequest === 'function');
+    } catch {
+      return false;
+    }
+  }
+
+  function getOrCreateRequestReplayDrawer() {
+    const mod = typeof window !== 'undefined' ? window.AGRequestReplayDrawer : null;
+    if (!mod || typeof mod.createRequestReplayDrawer !== 'function') return null;
+    if (requestReplayDrawerInst) return requestReplayDrawerInst;
+    const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+    requestReplayDrawerInst = mod.createRequestReplayDrawer({
+      document,
+      window,
+      mountRoot: document.body || document.documentElement,
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      listModels: async () => {
+        if (!api || typeof api.replayRequest !== 'function') return { ok: false, models: [] };
+        return api.replayRequest({ action: 'list-models' });
+      },
+      executeReplay: async (payload) => {
+        if (!api || typeof api.replayRequest !== 'function') {
+          return { ok: false, error: 'Replay API unavailable' };
+        }
+        return api.replayRequest(payload);
+      },
+      abortReplay: async (payload) => {
+        if (!api || typeof api.abortReplayRequest !== 'function') return { ok: false };
+        return api.abortReplayRequest(payload);
+      },
+      onReplayEvent: typeof api?.onReplayEvent === 'function' ? (cb) => api.onReplayEvent(cb) : null
+    });
+    return requestReplayDrawerInst;
+  }
+
+  async function hydrateReplayContextFromHost({ cascadeId = '', stepIndex = null, request = {}, fallbackTimeline = null } = {}) {
+    const mod = typeof window !== 'undefined' ? window.AGRequestReplayDrawer : null;
+    const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+    const cid = String(cascadeId || request?.cascadeId || '').trim();
+    let timeline = fallbackTimeline || null;
+    let turnState = null;
+
+    if (cid && api) {
+      const tasks = [];
+      if (!timeline && typeof api.getSessionTimeline === 'function') {
+        tasks.push(
+          Promise.resolve(api.getSessionTimeline(cid, { force: false }))
+            .then((res) => { timeline = res?.data || res || null; })
+            .catch(() => { })
+        );
+      }
+      if (typeof api.getTurnState === 'function') {
+        tasks.push(
+          Promise.resolve(api.getTurnState(cid))
+            .then((res) => { turnState = res?.data || res || null; })
+            .catch(() => { })
+        );
+      }
+      if (tasks.length) await Promise.all(tasks);
+    }
+
+    if (mod && typeof mod.hydrateReplayPayloadFromData === 'function') {
+      return mod.hydrateReplayPayloadFromData({ timeline, turnState, request, stepIndex });
+    }
+    return { systemInstruction: '', messages: [{ role: 'user', text: '' }], tools: [], metadataOnly: true, baseline: {} };
+  }
+
+  function openRequestReplayFromLedger(payload = {}) {
+    const drawer = getOrCreateRequestReplayDrawer();
+    if (!drawer) return;
+    const rec = payload.record || payload || {};
+    const costUsd = payload.costDetail?.isPriced ? payload.costDetail.totalCost : (rec.costUsd ?? rec.estimatedCostUsd ?? null);
+    const requestMeta = {
+      ...rec,
+      costUsd
+    };
+    void drawer.open({
+      source: 'ledger',
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      baseline: {
+        model: rec.model || rec.modelExactId || '',
+        modelLabel: rec.modelLabel || rec.model || '',
+        ttftMs: rec.ttftSec != null ? Math.round(Number(rec.ttftSec) * 1000) : null,
+        durationMs: rec.durationSec != null ? Math.round(Number(rec.durationSec) * 1000) : null,
+        inputTokens: payload.costDetail?.inp ?? rec.inputTokens ?? null,
+        outputTokens: payload.costDetail?.outp ?? rec.outputTokens ?? null,
+        costUsd
+      },
+      hydrate: () => hydrateReplayContextFromHost({
+        cascadeId: rec.cascadeId || '',
+        stepIndex: rec.stepIndex ?? null,
+        request: requestMeta
+      })
+    });
+  }
+
+  function openRequestReplayFromTrace(payload = {}) {
+    const drawer = getOrCreateRequestReplayDrawer();
+    if (!drawer) return;
+    const ev = payload.event || {};
+    const cid = String(payload.cascadeId || '').trim();
+    const requestMeta = {
+      cascadeId: cid,
+      stepIndex: payload.stepIndex ?? ev.stepIndex ?? null,
+      model: ev.rawNode?.model || ev.modelLabel || '',
+      modelLabel: ev.modelLabel || '',
+      durationMs: ev.durationMs ?? null,
+      ttftMs: ev.rawNode?.ttftMs ?? (ev.rawNode?.ttftSec != null ? Math.round(Number(ev.rawNode.ttftSec) * 1000) : null),
+      inputTokens: ev.inputTokens ?? null,
+      outputTokens: ev.outputTokens ?? null,
+      cacheReadTokens: ev.cacheReadTokens ?? null,
+      costUsd: ev.costUsd ?? null
+    };
+    void drawer.open({
+      source: 'trace',
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      baseline: {
+        model: requestMeta.model,
+        modelLabel: requestMeta.modelLabel,
+        ttftMs: requestMeta.ttftMs,
+        durationMs: requestMeta.durationMs,
+        inputTokens: requestMeta.inputTokens,
+        outputTokens: requestMeta.outputTokens,
+        costUsd: requestMeta.costUsd
+      },
+      hydrate: () => hydrateReplayContextFromHost({
+        cascadeId: cid,
+        stepIndex: requestMeta.stepIndex,
+        request: requestMeta,
+        fallbackTimeline: payload.timeline || null
+      })
+    });
+  }
+
   function mountProfileRequestsTable(containerEl, opts = {}) {
     const mod = typeof window !== 'undefined' ? window.AGRequestsTable : null;
     if (!containerEl || !mod || typeof mod.createRequestsTable !== 'function') return null;
     const resolveCurrentTheme = () => (isLightWorkspaceThemeNow() ? 'light' : 'dark');
+    const replayEnabled = canUseRequestReplay();
     const inst = mod.createRequestsTable(containerEl, {
       document,
       window,
@@ -27057,6 +27206,15 @@
           opts.onOpenSession(s);
         }
       },
+      ...(replayEnabled ? {
+        onReplayRequest: (payload) => {
+          if (typeof opts.onReplayRequest === 'function') {
+            opts.onReplayRequest(payload);
+            return;
+          }
+          openRequestReplayFromLedger(payload);
+        }
+      } : {}),
       onRefresh: async () => {
         lastRequestsLiveSyncAt = Date.now();
         await syncTokenHistoryFromHost(true);
@@ -65874,7 +66032,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onOpenSettings: () => { try { hostSettingsCtrl?.openHostSettingsPage?.({ page: 'settings' }); } catch { } },
       onOpenBudget: () => { try { hostSettingsCtrl?.openHostSettingsPage?.({ page: 'settings', section: 'budget', highlightTarget: true }); } catch { } },
       onOpenContextDetails: () => { try { openDetailedContextView?.({ trigger: 'session-tab' }); } catch { } },
-      onRefresh: () => { try { render(); } catch { } }
+      onRefresh: () => { try { render(); } catch { } },
+      ...(canUseRequestReplay() ? {
+        onReplayEvent: (payload) => { try { openRequestReplayFromTrace(payload); } catch { } }
+      } : {})
     };
     return { data: mergedData, opts, dataSig };
   }

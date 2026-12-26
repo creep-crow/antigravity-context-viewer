@@ -132,6 +132,7 @@
     'reqTable.exportOk': { 'zh-CN': '已导出 {n} 条请求（{format}）', 'zh-TW': '已匯出 {n} 筆請求（{format}）', en: 'Exported {n} requests ({format})' },
     'reqTable.exportEmpty': { 'zh-CN': '当前筛选条件下没有可导出的记录', 'zh-TW': '目前篩選條件下沒有可匯出的記錄', en: 'No records match the active filter' },
     'reqTable.exportFail': { 'zh-CN': '导出失败：{err}', 'zh-TW': '匯出失敗：{err}', en: 'Export failed: {err}' },
+    'reqTable.replay': { 'zh-CN': '重放', 'zh-TW': '重放', en: 'Replay' },
     'turnHover.reqId': { 'zh-CN': '请求 ID', 'zh-TW': '請求 ID', en: 'Request ID' },
     'turnHover.cacheRead': { 'zh-CN': '缓存读取', 'zh-TW': '快取讀取', en: 'Cache read' },
     'common.unknownError': { 'zh-CN': '未知错误', 'zh-TW': '未知錯誤', en: 'Unknown error' },
@@ -1978,6 +1979,25 @@
           }
         });
         detailFooter.appendChild(jumpBtn);
+      }
+
+      if (typeof options.onReplayRequest === 'function') {
+        const replayBtn = doc.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'rt-btn';
+        replayBtn.setAttribute('data-rt-replay-request', String(rec?.callId || rec?.cascadeId || '1'));
+        replayBtn.textContent = rtT('reqTable.replay');
+        replayBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          options.onReplayRequest({
+            record: rec,
+            costDetail,
+            speedPair,
+            timeInfo,
+            sessionTitle: getSessionTitle(rec)
+          });
+        });
+        detailFooter.appendChild(replayBtn);
       }
 
       td.appendChild(detailFooter);
