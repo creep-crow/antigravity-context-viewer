@@ -52,7 +52,8 @@ const IDE_EXCLUDED_RENDERER_MODULES = new Set([
   'session-batch-manager.js',
   'session-storage-ui.js',
   'command-palette-and-nav.js',
-  'config-backup-sync-ui.js'
+  'config-backup-sync-ui.js',
+  'request-replay-drawer.js'
 ]);
 
 function assertNoTruncationMarker(filePath, content) {
@@ -713,6 +714,7 @@ function buildRenderer(options = {}) {
   const reqSortDropdown = readOptionalRendererModule('req-sort-dropdown.js');
   const ledgerExportController = readOptionalRendererModule('ledger-export-controller.js');
   const requestsTable = readOptionalRendererModule('requests-table.js');
+  const requestReplayDrawer = readOptionalRendererModule('request-replay-drawer.js');
   const presetBoardUpgrades = readOptionalRendererModule('preset-board-upgrades.js');
   const morphIndicatorToolbar = readOptionalRendererModule('morph-indicator-toolbar.js');
   const nextPromptAlignment = readOptionalRendererModule('next-prompt-alignment.js');
@@ -910,7 +912,7 @@ function buildRenderer(options = {}) {
     .replace('  /* @INSERT_HOST_SETTINGS_NAV_ALIGN_MODULE */', () => hostSettingsNavAlign)
     .replace('  /* @INSERT_REQ_SORT_DROPDOWN_MODULE */', () => reqSortDropdown)
     .replace('  /* @INSERT_REQUESTS_TABLE_MODULE */', () =>
-      [ledgerFilterMod, requestsTable].filter(Boolean).join('\n\n')
+      [ledgerFilterMod, requestsTable, requestReplayDrawer].filter(Boolean).join('\n\n')
     )
     .replace('  /* @INSERT_PRESET_BOARD_UPGRADES_MODULE */', () => presetBoardUpgrades)
     .replace('  /* @INSERT_MORPH_INDICATOR_TOOLBAR_MODULE */', () => morphIndicatorToolbar)

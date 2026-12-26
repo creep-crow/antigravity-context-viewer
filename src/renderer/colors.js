@@ -1031,7 +1031,7 @@ function _snapshotComputedStyleOnce(node) {
       backgroundColor,
       color,
       getPropertyValue(k) {
-        return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : (cs.getPropertyValue?.(k) || '');
+        return Object.hasOwn(map, k) ? map[k] : (cs.getPropertyValue?.(k) || '');
       }
     };
   } catch {
@@ -2213,7 +2213,7 @@ const POOL_DEFAULT_HEX = {
 };
 
 function setCustomColor(key, value, opts = {}) {
-  if (!Object.prototype.hasOwnProperty.call(COLOR_SLOTS, key)) return;
+  if (!Object.hasOwn(COLOR_SLOTS, key)) return;
   const raw = value ? String(value).trim() : '';
   const norm = raw ? (normalizeHex(raw) || raw) : '';
   const deferStorage = Boolean(opts && opts.deferStorage === true);
@@ -2612,10 +2612,10 @@ function mergeHostThemeConfigSeeds(res) {
   if (!res || typeof res !== 'object') {
     return { seedsChanged: false, accentChanged: false, changed: false };
   }
-  const hasDarkSeeds = Object.prototype.hasOwnProperty.call(res, 'seedsDark');
-  const hasLightSeeds = Object.prototype.hasOwnProperty.call(res, 'seedsLight');
-  const hasDarkAccent = Object.prototype.hasOwnProperty.call(res, 'accentDark');
-  const hasLightAccent = Object.prototype.hasOwnProperty.call(res, 'accentLight');
+  const hasDarkSeeds = Object.hasOwn(res, 'seedsDark');
+  const hasLightSeeds = Object.hasOwn(res, 'seedsLight');
+  const hasDarkAccent = Object.hasOwn(res, 'accentDark');
+  const hasLightAccent = Object.hasOwn(res, 'accentLight');
   let filesSigChanged = false;
   if (typeof res.themeFilesSig === 'string' && res.themeFilesSig !== hostThemeFilesSig) {
     filesSigChanged = Boolean(hostThemeFilesSig);
@@ -2652,16 +2652,16 @@ function mergeHostThemeConfigSeeds(res) {
         ? window.__AGHostThemeConfig
         : {};
       const mergedGlobal = { ...prevGlobal, ...res };
-      if (!hasDarkSeeds && Object.prototype.hasOwnProperty.call(prevGlobal, 'seedsDark')) {
+      if (!hasDarkSeeds && Object.hasOwn(prevGlobal, 'seedsDark')) {
         mergedGlobal.seedsDark = prevGlobal.seedsDark;
       }
-      if (!hasLightSeeds && Object.prototype.hasOwnProperty.call(prevGlobal, 'seedsLight')) {
+      if (!hasLightSeeds && Object.hasOwn(prevGlobal, 'seedsLight')) {
         mergedGlobal.seedsLight = prevGlobal.seedsLight;
       }
-      if (!hasDarkAccent && !hasDarkSeeds && Object.prototype.hasOwnProperty.call(prevGlobal, 'accentDark')) {
+      if (!hasDarkAccent && !hasDarkSeeds && Object.hasOwn(prevGlobal, 'accentDark')) {
         mergedGlobal.accentDark = prevGlobal.accentDark;
       }
-      if (!hasLightAccent && !hasLightSeeds && Object.prototype.hasOwnProperty.call(prevGlobal, 'accentLight')) {
+      if (!hasLightAccent && !hasLightSeeds && Object.hasOwn(prevGlobal, 'accentLight')) {
         mergedGlobal.accentLight = prevGlobal.accentLight;
       }
       window.__AGHostThemeConfig = mergedGlobal;
@@ -5261,7 +5261,7 @@ function positionColorPickerPopover() {
 }
 
 function openColorPicker(slotKey, anchorEl = null, labelText = '') {
-  if (!Object.prototype.hasOwnProperty.call(COLOR_SLOTS, slotKey)) return;
+  if (!Object.hasOwn(COLOR_SLOTS, slotKey)) return;
   const pop = el('color-picker-popover');
   if (!pop) return;
   if (typeof ensureColorPickerTopLayer === 'function') {

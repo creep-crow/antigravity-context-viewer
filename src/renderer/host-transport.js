@@ -50,7 +50,8 @@ const DEFAULT_DESKTOP_HOST_CAPABILITIES = {
   autoguard: true,
   workStepsTranslate: true,
   starBadge: true,
-  communitySubmit: true
+  communitySubmit: true,
+  requestReplay: true
 };
 
 const HOST_TRANSPORT_ROUTE_CAPABILITY_MAP = {
@@ -144,7 +145,9 @@ const HOST_TRANSPORT_ROUTE_CAPABILITY_MAP = {
   '/host-install-path': 'hostInstallPath',
   '/host-guard-status': 'hostGuard',
   '/host-guard-action': 'hostGuard',
-  '/plugin-state': 'pluginState'
+  '/plugin-state': 'pluginState',
+  '/replay-request': 'requestReplay',
+  '/replay-abort': 'requestReplay'
 };
 
 function normalizeHostCapabilities(raw) {
@@ -311,10 +314,10 @@ function isPlainCoalescableSettingsPatch(payload) {
       const ui = payload.uiPreferences;
       if (!ui || typeof ui !== 'object' || Array.isArray(ui)) return false;
       if (
-        Object.prototype.hasOwnProperty.call(ui, 'quotaAutoStart')
-        || Object.prototype.hasOwnProperty.call(ui, 'webhookNotification')
-        || Object.prototype.hasOwnProperty.call(ui, 'sessionStatusMap')
-        || Object.prototype.hasOwnProperty.call(ui, 'starBadge')
+        Object.hasOwn(ui, 'quotaAutoStart')
+        || Object.hasOwn(ui, 'webhookNotification')
+        || Object.hasOwn(ui, 'sessionStatusMap')
+        || Object.hasOwn(ui, 'starBadge')
       ) {
         return false;
       }
@@ -466,7 +469,7 @@ function isHostTransportReadOnlyRequest(routePath, body = {}, opts = {}) {
   if (HOST_TRANSPORT_READONLY_ROUTES.has(cleanRoute)) {
     return true;
   }
-  return o.readOnly === true && !Object.prototype.hasOwnProperty.call(HOST_TRANSPORT_ROUTE_CAPABILITY_MAP, cleanRoute);
+  return o.readOnly === true && !Object.hasOwn(HOST_TRANSPORT_ROUTE_CAPABILITY_MAP, cleanRoute);
 }
 
 function createHostTransportAbortError(message = 'HOST_TRANSPORT_ABORTED') {

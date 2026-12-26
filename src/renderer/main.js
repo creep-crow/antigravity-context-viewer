@@ -15104,10 +15104,10 @@
 
   function ensureCliColorSlotRegistered() {
     try {
-      if (typeof COLOR_SLOTS === 'object' && COLOR_SLOTS && !Object.prototype.hasOwnProperty.call(COLOR_SLOTS, 'cliIcon')) {
+      if (typeof COLOR_SLOTS === 'object' && COLOR_SLOTS && !Object.hasOwn(COLOR_SLOTS, 'cliIcon')) {
         COLOR_SLOTS.cliIcon = '--ag-custom-cli-icon';
       }
-      if (typeof customColors === 'object' && customColors && !Object.prototype.hasOwnProperty.call(customColors, 'cliIcon')) {
+      if (typeof customColors === 'object' && customColors && !Object.hasOwn(customColors, 'cliIcon')) {
         customColors.cliIcon = cliIconCustomColor || '#3274f6';
       }
     } catch { }
@@ -21205,7 +21205,7 @@
     return changed;
   }
   function markHiddenVisualSyncPending(key) {
-    if (key && Object.prototype.hasOwnProperty.call(hiddenPendingVisualSync, key)) {
+    if (key && Object.hasOwn(hiddenPendingVisualSync, key)) {
       hiddenPendingVisualSync[key] = true;
     }
     visibilitySleepStats.skippedWhileHidden += 1;
@@ -27308,10 +27308,159 @@
     return { masked: '—', email: '' };
   }
 
+  let requestReplayDrawerInst = null;
+
+  function canUseRequestReplay() {
+    try {
+      if (typeof getHostCapabilities === 'function' && getHostCapabilities()?.requestReplay === false) {
+        return false;
+      }
+      if (typeof isEmbeddedIdeHost === 'function' && isEmbeddedIdeHost()) {
+        return false;
+      }
+      const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+      return Boolean(api && typeof api.replayRequest === 'function');
+    } catch {
+      return false;
+    }
+  }
+
+  function getOrCreateRequestReplayDrawer() {
+    const mod = typeof window !== 'undefined' ? window.AGRequestReplayDrawer : null;
+    if (!mod || typeof mod.createRequestReplayDrawer !== 'function') return null;
+    if (requestReplayDrawerInst) return requestReplayDrawerInst;
+    const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+    requestReplayDrawerInst = mod.createRequestReplayDrawer({
+      document,
+      window,
+      mountRoot: document.body || document.documentElement,
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      listModels: async () => {
+        if (!api || typeof api.replayRequest !== 'function') return { ok: false, models: [] };
+        return api.replayRequest({ action: 'list-models' });
+      },
+      executeReplay: async (payload) => {
+        if (!api || typeof api.replayRequest !== 'function') {
+          return { ok: false, error: 'Replay API unavailable' };
+        }
+        return api.replayRequest(payload);
+      },
+      abortReplay: async (payload) => {
+        if (!api || typeof api.abortReplayRequest !== 'function') return { ok: false };
+        return api.abortReplayRequest(payload);
+      },
+      onReplayEvent: typeof api?.onReplayEvent === 'function' ? (cb) => api.onReplayEvent(cb) : null
+    });
+    return requestReplayDrawerInst;
+  }
+
+  async function hydrateReplayContextFromHost({ cascadeId = '', stepIndex = null, request = {}, fallbackTimeline = null } = {}) {
+    const mod = typeof window !== 'undefined' ? window.AGRequestReplayDrawer : null;
+    const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+    const cid = String(cascadeId || request?.cascadeId || '').trim();
+    let timeline = fallbackTimeline || null;
+    let turnState = null;
+
+    if (cid && api) {
+      const tasks = [];
+      if (!timeline && typeof api.getSessionTimeline === 'function') {
+        tasks.push(
+          Promise.resolve(api.getSessionTimeline(cid, { force: false }))
+            .then((res) => { timeline = res?.data || res || null; })
+            .catch(() => { })
+        );
+      }
+      if (typeof api.getTurnState === 'function') {
+        tasks.push(
+          Promise.resolve(api.getTurnState(cid))
+            .then((res) => { turnState = res?.data || res || null; })
+            .catch(() => { })
+        );
+      }
+      if (tasks.length) await Promise.all(tasks);
+    }
+
+    if (mod && typeof mod.hydrateReplayPayloadFromData === 'function') {
+      return mod.hydrateReplayPayloadFromData({ timeline, turnState, request, stepIndex });
+    }
+    return { systemInstruction: '', messages: [{ role: 'user', text: '' }], tools: [], metadataOnly: true, baseline: {} };
+  }
+
+  function openRequestReplayFromLedger(payload = {}) {
+    const drawer = getOrCreateRequestReplayDrawer();
+    if (!drawer) return;
+    const rec = payload.record || payload || {};
+    const costUsd = payload.costDetail?.isPriced ? payload.costDetail.totalCost : (rec.costUsd ?? rec.estimatedCostUsd ?? null);
+    const requestMeta = {
+      ...rec,
+      costUsd
+    };
+    void drawer.open({
+      source: 'ledger',
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      baseline: {
+        model: rec.model || rec.modelExactId || '',
+        modelLabel: rec.modelLabel || rec.model || '',
+        ttftMs: rec.ttftSec != null ? Math.round(Number(rec.ttftSec) * 1000) : null,
+        durationMs: rec.durationSec != null ? Math.round(Number(rec.durationSec) * 1000) : null,
+        inputTokens: payload.costDetail?.inp ?? rec.inputTokens ?? null,
+        outputTokens: payload.costDetail?.outp ?? rec.outputTokens ?? null,
+        costUsd
+      },
+      hydrate: () => hydrateReplayContextFromHost({
+        cascadeId: rec.cascadeId || '',
+        stepIndex: rec.stepIndex ?? null,
+        request: requestMeta
+      })
+    });
+  }
+
+  function openRequestReplayFromTrace(payload = {}) {
+    const drawer = getOrCreateRequestReplayDrawer();
+    if (!drawer) return;
+    const ev = payload.event || {};
+    const cid = String(payload.cascadeId || '').trim();
+    const requestMeta = {
+      cascadeId: cid,
+      stepIndex: payload.stepIndex ?? ev.stepIndex ?? null,
+      model: ev.rawNode?.model || ev.modelLabel || '',
+      modelLabel: ev.modelLabel || '',
+      durationMs: ev.durationMs ?? null,
+      ttftMs: ev.rawNode?.ttftMs ?? (ev.rawNode?.ttftSec != null ? Math.round(Number(ev.rawNode.ttftSec) * 1000) : null),
+      inputTokens: ev.inputTokens ?? null,
+      outputTokens: ev.outputTokens ?? null,
+      cacheReadTokens: ev.cacheReadTokens ?? null,
+      costUsd: ev.costUsd ?? null
+    };
+    void drawer.open({
+      source: 'trace',
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      baseline: {
+        model: requestMeta.model,
+        modelLabel: requestMeta.modelLabel,
+        ttftMs: requestMeta.ttftMs,
+        durationMs: requestMeta.durationMs,
+        inputTokens: requestMeta.inputTokens,
+        outputTokens: requestMeta.outputTokens,
+        costUsd: requestMeta.costUsd
+      },
+      hydrate: () => hydrateReplayContextFromHost({
+        cascadeId: cid,
+        stepIndex: requestMeta.stepIndex,
+        request: requestMeta,
+        fallbackTimeline: payload.timeline || null
+      })
+    });
+  }
+
   function mountProfileRequestsTable(containerEl, opts = {}) {
     const mod = typeof window !== 'undefined' ? window.AGRequestsTable : null;
     if (!containerEl || !mod || typeof mod.createRequestsTable !== 'function') return null;
     const resolveCurrentTheme = () => (isLightWorkspaceThemeNow() ? 'light' : 'dark');
+    const replayEnabled = canUseRequestReplay();
     const inst = mod.createRequestsTable(containerEl, {
       document,
       window,
@@ -27333,6 +27482,15 @@
           opts.onOpenSession(s);
         }
       },
+      ...(replayEnabled ? {
+        onReplayRequest: (payload) => {
+          if (typeof opts.onReplayRequest === 'function') {
+            opts.onReplayRequest(payload);
+            return;
+          }
+          openRequestReplayFromLedger(payload);
+        }
+      } : {}),
       onRefresh: async () => {
         lastRequestsLiveSyncAt = Date.now();
         await syncTokenHistoryFromHost(true);
@@ -47088,7 +47246,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       ANTIGRAVITY_TOKEN_DATA.recentModelUsage = [];
       ANTIGRAVITY_TOKEN_DATA.quotaUsageCoverageStartMs = null;
     }
-    if (Object.prototype.hasOwnProperty.call(payload, 'quotaUsageCoverageStartMs')) {
+    if (Object.hasOwn(payload, 'quotaUsageCoverageStartMs')) {
       ANTIGRAVITY_TOKEN_DATA.quotaUsageCoverageStartMs = payload.quotaUsageCoverageStartMs ?? null;
     }
     if (Array.isArray(payload.recentModelUsage)) {
@@ -49972,7 +50130,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     persist: async (key, value) => {
       const settings = window.__AGContextMeterSettings ||= {};
       const uiPrefs = (settings.uiPreferences ||= {});
-      const hadPrev = Object.prototype.hasOwnProperty.call(uiPrefs, key);
+      const hadPrev = Object.hasOwn(uiPrefs, key);
       const prevVal = uiPrefs[key];
       uiPrefs[key] = value;
       renderQuotaBoard();
@@ -51665,7 +51823,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         unknown: true
       };
       const explicit = typeof errOrRes?.errorCode === 'string' ? errOrRes.errorCode.trim() : '';
-      if (Object.prototype.hasOwnProperty.call(retryableByCode, explicit)) {
+      if (Object.hasOwn(retryableByCode, explicit)) {
         return {
           errorCode: explicit,
           retryable: typeof errOrRes.retryable === 'boolean' ? errOrRes.retryable : retryableByCode[explicit]
@@ -51680,7 +51838,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       const raw = typeof errOrRes === 'string' ? errOrRes.trim() : String(errOrRes?.error || errOrRes?.message || '').trim();
       const lower = raw.toLowerCase();
-      if (Object.prototype.hasOwnProperty.call(retryableByCode, lower)) {
+      if (Object.hasOwn(retryableByCode, lower)) {
         return { errorCode: lower, retryable: retryableByCode[lower] };
       }
       if (lower === 'export_api_unavailable') return { errorCode: 'export_unavailable', retryable: false };
@@ -52694,7 +52852,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       opts.fromCrossView === true
       && merged
       && typeof merged === 'object'
-      && !Object.prototype.hasOwnProperty.call(merged, 'predictCustomApiKey')
+      && !Object.hasOwn(merged, 'predictCustomApiKey')
       && prevKey
     ) {
       merged.predictCustomApiKey = prevKey;
@@ -52702,7 +52860,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const touchedApiKey = Boolean(
       nextRaw
       && typeof nextRaw === 'object'
-      && Object.prototype.hasOwnProperty.call(nextRaw, 'predictCustomApiKey')
+      && Object.hasOwn(nextRaw, 'predictCustomApiKey')
     );
     const previous = typingPredictionFxConfig;
     typingPredictionFxConfig = normalizeTypingPredictionFxLocal(merged);
@@ -60557,7 +60715,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function setDisplayModePreset(targetMode, featureKey, enabled, opts = {}) {
     const m = targetMode === 'compact' ? 'compact' : 'full';
-    if (!Object.prototype.hasOwnProperty.call(DEFAULT_DISPLAY_MODE_PRESETS[m], featureKey)) return displayModePresets;
+    if (!Object.hasOwn(DEFAULT_DISPLAY_MODE_PRESETS[m], featureKey)) return displayModePresets;
     displayModePresetsUserMutated = true;
     const nextVal = Boolean(enabled);
     displayModePresets = normalizeDisplayModePresets({
@@ -61468,7 +61626,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const lookupInMap = (mapObj) => {
       if (!mapObj || typeof mapObj !== 'object') return null;
       for (const c of candidates) {
-        if (Object.prototype.hasOwnProperty.call(mapObj, c) && mapObj[c]) return { key: c, value: mapObj[c] };
+        if (Object.hasOwn(mapObj, c) && mapObj[c]) return { key: c, value: mapObj[c] };
       }
       const lowerSet = new Set(candidates.map(c => c.toLowerCase()));
       for (const [k, v] of Object.entries(mapObj)) {
@@ -66604,7 +66762,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onOpenBudget: () => { try { hostSettingsCtrl?.openHostSettingsPage?.({ page: 'settings', section: 'budget', highlightTarget: true }); } catch { } },
       onOpenContextDetails: () => { try { openDetailedContextView?.({ trigger: 'session-tab' }); } catch { } },
       onRefresh: () => { try { render(); } catch { } },
-      annotationsApi: typeof getSharedRequestAnnotationsApi === 'function' ? getSharedRequestAnnotationsApi() : null
+      annotationsApi: typeof getSharedRequestAnnotationsApi === 'function' ? getSharedRequestAnnotationsApi() : null,
+      ...(canUseRequestReplay() ? {
+        onReplayEvent: (payload) => { try { openRequestReplayFromTrace(payload); } catch { } }
+      } : {})
     };
     return { data: mergedData, opts, dataSig };
   }
@@ -67273,7 +67434,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         liveRoute: '/api/swarm-session-status',
         liveBody: { conversationId: convId || '' }
       });
-      const res = (wrapped && typeof wrapped === 'object' && Object.prototype.hasOwnProperty.call(wrapped, 'result'))
+      const res = (wrapped && typeof wrapped === 'object' && Object.hasOwn(wrapped, 'result'))
         ? wrapped.result
         : wrapped;
       if (res && typeof res === 'object' && res.ok !== false) return res;
@@ -68751,7 +68912,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       liveRoute: '/api/custom-models',
       liveBody: payload
     });
-    const res = (wrapped && typeof wrapped === 'object' && Object.prototype.hasOwnProperty.call(wrapped, 'result'))
+    const res = (wrapped && typeof wrapped === 'object' && Object.hasOwn(wrapped, 'result'))
       ? wrapped.result
       : wrapped;
     if (res && Array.isArray(res.brandMeta)) {

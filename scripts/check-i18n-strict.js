@@ -7,10 +7,25 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 
 const REGISTERED_DICT_CONSTANTS = {
-  'src/renderer/i18n.js': ['PANEL_I18N', 'BACKEND_EXACT_TRANSLATIONS', 'PANEL_LANGUAGES', 'EXTRA_PHRASE_MAP', 'EXTRA_COUNTRY_LOCALES'],
-  'src/renderer/context-settings-ui.js': ['LOCAL_EXTRA_I18N', 'SEARCH_EXTRA_COPY', 'REL_AGE_OFFLINE_DICT'],
+  'src/renderer/i18n.js': [
+    'PANEL_I18N',
+    'BACKEND_EXACT_TRANSLATIONS',
+    'PANEL_LANGUAGES',
+    'EXTRA_PHRASE_MAP',
+    'EXTRA_COUNTRY_LOCALES'
+  ],
+  'src/renderer/context-settings-ui.js': [
+    'LOCAL_EXTRA_I18N',
+    'SEARCH_EXTRA_COPY',
+    'REL_AGE_OFFLINE_DICT'
+  ],
   'src/renderer/insights-and-views.js': ['INSIGHTS_I18N'],
-  'src/renderer/heatmap.js': ['OM_PROFILE_HM_I18N', 'OM_ACTIVITY_SUBVIEW_I18N', 'OM_ACTIVITY_SUBVIEW_CATALOG', 'OM_PROFILE_MONTH_I18N_FALLBACK'],
+  'src/renderer/heatmap.js': [
+    'OM_PROFILE_HM_I18N',
+    'OM_ACTIVITY_SUBVIEW_I18N',
+    'OM_ACTIVITY_SUBVIEW_CATALOG',
+    'OM_PROFILE_MONTH_I18N_FALLBACK'
+  ],
   'src/renderer/status-pill.js': ['UI_COPY', 'STATUS_LABELS'],
   'src/renderer/aux-quick-switch.js': ['AUX_QS_I18N'],
   'src/renderer/morph-indicator-toolbar.js': ['MTB_I18N'],
@@ -32,19 +47,31 @@ const REGISTERED_DICT_CONSTANTS = {
   'src/renderer/sidebar-recent.js': ['SIDEBAR_RECENT_I18N'],
   'src/renderer/code-block-collapse.js': ['CODE_COLLAPSE_I18N'],
   'src/renderer/compact-right-pane.js': ['COMPACT_I18N'],
-  'src/renderer/main.js': ['SESSION_FOUR_VIEWS_I18N', 'COUNTRY_OPTIONS', 'CURRENCY_OPTIONS', 'SWARM_NATIVE_ZH'],
+  'src/renderer/main.js': [
+    'SESSION_FOUR_VIEWS_I18N',
+    'COUNTRY_OPTIONS',
+    'CURRENCY_OPTIONS',
+    'SWARM_NATIVE_ZH'
+  ],
   'src/renderer/model-speed-compare.js': ['SPEED_COMPARE_I18N'],
   'src/renderer/plan-page-redesign.js': ['PLAN_REDESIGN_I18N'],
   'src/renderer/host-settings.js': ['AC_UPGRADE_I18N'],
-  'src/renderer/work-steps-translator.js': ['ACTION_PREFIX_MAP', 'FIXED_SUMMARY_CLAUSE_MAP', 'SUBAGENT_TYPE_MAP', 'WORK_STEPS_ZH_DICT'],
+  'src/renderer/work-steps-translator.js': [
+    'ACTION_PREFIX_MAP',
+    'FIXED_SUMMARY_CLAUSE_MAP',
+    'SUBAGENT_TYPE_MAP',
+    'WORK_STEPS_ZH_DICT'
+  ],
   'src/renderer/session-batch-manager.js': ['SESSION_BATCH_I18N'],
-  'src/renderer/command-palette-and-nav.js': ['CMD_PALETTE_I18N']
+  'src/renderer/command-palette-and-nav.js': ['CMD_PALETTE_I18N'],
+  'src/renderer/request-replay-drawer.js': ['REPLAY_DRAWER_I18N']
 };
 
 const THREE_LANG_ALLOWLIST = [
   {
     file: 'src/renderer/i18n.js',
-    pattern: /PANEL_I18N|BACKEND_EXACT_TRANSLATIONS|normalizePanelLanguage|tForLang|translateBackendText|localizeDictForLang|translateUiPhrase|formatDurationForLang|isRtlPanelLanguage|getPanelDateLocale|currentPanelLanguage\s*(?:===|!==)|lang\s*(?:===|!==)|norm\s*(?:===|!==)|code\s*(?:===|!==)/,
+    pattern:
+      /PANEL_I18N|BACKEND_EXACT_TRANSLATIONS|normalizePanelLanguage|tForLang|translateBackendText|localizeDictForLang|translateUiPhrase|formatDurationForLang|isRtlPanelLanguage|getPanelDateLocale|currentPanelLanguage\s*(?:===|!==)|lang\s*(?:===|!==)|norm\s*(?:===|!==)|code\s*(?:===|!==)/,
     reason: 'i18n 核心运行时的底层语言解析、基础三语词典查表与 17 扩展语回退派发'
   },
   {
@@ -74,20 +101,23 @@ const THREE_LANG_ALLOWLIST = [
   },
   {
     file: 'src/renderer/quota-board.js',
-    pattern: /:\s*\(currentPanelLanguage === 'en' \? en : \(currentPanelLanguage === 'zh-TW' \? zhTw : zhCn\)\)\)/,
+    pattern:
+      /:\s*\(currentPanelLanguage === 'en' \? en : \(currentPanelLanguage === 'zh-TW' \? zhTw : zhCn\)\)\)/,
     reason: 'quota-board 内部 tr() 辅助函数在 __AG_TR__ 不可用时的离线兜底'
   },
   {
     file: 'src/renderer/dropdown.js',
     pattern: /if \(currentPanelLanguage === '(?:zh-CN|zh-TW|en)'\)/,
-    reason: '区域/货币名称下拉项优先按当前语言取 label/labelTw/labelEn 并经由 Intl.DisplayNames 本地化'
+    reason:
+      '区域/货币名称下拉项优先按当前语言取 label/labelTw/labelEn 并经由 Intl.DisplayNames 本地化'
   }
 ];
 
 const HARDCODED_ZH_ALLOWLIST = [
   {
     file: 'src/renderer/host-settings.js',
-    pattern: /\['(?:preferences|agent|system|projects|account)',\s*\/\^\(\?:|const\s+SIDEBAR_ENV_BTN_RE\s*=/,
+    pattern:
+      /\['(?:preferences|agent|system|projects|account)',\s*\/\^\(\?:|const\s+SIDEBAR_ENV_BTN_RE\s*=/,
     reason: '识别宿主客户端设置侧栏分组小标题与环境按钮的多语种 DOM 探测正则'
   },
   {
@@ -102,13 +132,15 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/compact-right-pane.js',
-    pattern: /unitWan|unitYi|unitMatch|bareCacheRe|deferred|5H\|7D|labelTxt|切换概览面板|插件\|外掛|最小化\|最大化|toggle-sidebar\|sidebar-toggle/,
+    pattern:
+      /unitWan|unitYi|unitMatch|bareCacheRe|deferred|5H\|7D|labelTxt|切换概览面板|插件\|外掛|最小化\|最大化|toggle-sidebar\|sidebar-toggle/,
     reason: '中文数字单位解析、行内裸缓存文本匹配正则、宿主按钮与概览分组标题的 DOM 识别匹配正则'
   },
   {
     file: 'src/renderer/command-palette-and-nav.js',
     pattern: /keywords:\s*\[/,
-    reason: '命令面板跨语种模糊搜索匹配关键词别名表，展示标题全部经由 CMD_PALETTE_I18N 与 __AG_LOCALIZE_DICT__ 本地化为 21 种语言'
+    reason:
+      '命令面板跨语种模糊搜索匹配关键词别名表，展示标题全部经由 CMD_PALETTE_I18N 与 __AG_LOCALIZE_DICT__ 本地化为 21 种语言'
   },
   {
     file: 'src/renderer/composer-glow.js',
@@ -152,18 +184,23 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/typing-predictor.js',
-    pattern: /PREFIX_LABEL_RE|HEADER_ONLY_RE|META_OR_REFUSAL_RE|ASSISTANT_PERSONA_LEAK_RE|'请帮我|'帮我|'检查一下|'运行单元|'继续执行|'请直接|'请解释|'把上面|'确认一下|'把报错|'先不要|'验证一下/,
+    pattern:
+      /PREFIX_LABEL_RE|HEADER_ONLY_RE|META_OR_REFUSAL_RE|ASSISTANT_PERSONA_LEAK_RE|'请帮我|'帮我|'检查一下|'运行单元|'继续执行|'请直接|'请解释|'把上面|'确认一下|'把报错|'先不要|'验证一下/,
     reason: '预测文本清洗正则与中文输入语境下的本地续写候选语料'
   },
   {
     file: 'src/renderer/context-budget-engine.js',
-    pattern: /formulaNote\s*=|policyNote\s*=|vendor:\s*'其他'|errorMessage:\s*dispatched\.errorMessage/,
-    reason: '预算引擎共享模块输出的协议说明/厂商键，渲染层展示时全部经由 translateBackendText 或 formatVendorLabel 本地化'
+    pattern:
+      /formulaNote\s*=|policyNote\s*=|vendor:\s*'其他'|errorMessage:\s*dispatched\.errorMessage/,
+    reason:
+      '预算引擎共享模块输出的协议说明/厂商键，渲染层展示时全部经由 translateBackendText 或 formatVendorLabel 本地化'
   },
   {
     file: 'src/renderer/context-settings-ui.js',
-    pattern: /keywords:|<option value="(?:zh-(?:CN|TW)|ja)">|data-i18n|ag-ns-|\b(?:zh|tw)\s*:|trLocal\(|^\s*'[^']*'[,]?$|labels\.\w+|lbls\.\w+|tx\(|BRAND_ALIASES|kw:\s*\[|data-label-expand|data-label-collapse|status\.radial|resolvePlan|low\.includes\(|raw === '未知'|^\s*[a-zA-Z0-9_]+:\s*'|'panel language'|'简体中文'/,
-    reason: '设置搜索索引别名、20 语语言自称关键词、trLocal(__AG_TR__) 短语源、外层已本地化 labels 对象的离线兜底及 data-i18n 占位文本'
+    pattern:
+      /keywords:|<option value="(?:zh-(?:CN|TW)|ja)">|data-i18n|ag-ns-|\b(?:zh|tw)\s*:|trLocal\(|^\s*'[^']*'[,]?$|labels\.\w+|lbls\.\w+|tx\(|BRAND_ALIASES|kw:\s*\[|data-label-expand|data-label-collapse|status\.radial|resolvePlan|low\.includes\(|raw === '未知'|^\s*[a-zA-Z0-9_]+:\s*'|'panel language'|'简体中文'/,
+    reason:
+      '设置搜索索引别名、20 语语言自称关键词、trLocal(__AG_TR__) 短语源、外层已本地化 labels 对象的离线兜底及 data-i18n 占位文本'
   },
   {
     file: 'src/renderer/dashboard-grid.js',
@@ -177,7 +214,8 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/dynamic-bg.js',
-    pattern: /'zh-CN':|'zh-TW':|tx\(|querySelector|aria-label|keywords:|data-label-expand|data-label-collapse|\/.*[\u4e00-\u9fff].*\//,
+    pattern:
+      /'zh-CN':|'zh-TW':|tx\(|querySelector|aria-label|keywords:|data-label-expand|data-label-collapse|\/.*[\u4e00-\u9fff].*\//,
     reason: '内置主题参数三语源词典（通过 tx() 映射 20 语）、设置搜索关键词及宿主 DOM 匹配正则'
   },
   {
@@ -197,8 +235,10 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/insights-and-views.js',
-    pattern: /\/.*[\u4e00-\u9fff].*\/|querySelector|aria-label\*=|copy\.\w+\s*\|\||copyText\.\w+\s*\|\||locale === 'zh-CN'/,
-    reason: '宿主 DOM 匹配正则、宿主按钮 aria-label 选择器、CJK 月份后缀规则与已本地化 copy 对象的离线兜底'
+    pattern:
+      /\/.*[\u4e00-\u9fff].*\/|querySelector|aria-label\*=|copy\.\w+\s*\|\||copyText\.\w+\s*\|\||locale === 'zh-CN'/,
+    reason:
+      '宿主 DOM 匹配正则、宿主按钮 aria-label 选择器、CJK 月份后缀规则与已本地化 copy 对象的离线兜底'
   },
   {
     file: 'src/renderer/next-prompt-particles.js',
@@ -212,18 +252,22 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/next-prompt.js',
-    pattern: /\/Ask anything\||NEXT_PROMPT_PURE_TIMESTAMP_RE|NEXT_PROMPT_SR_PREFIX_RE|NEXT_PROMPT_NOISE_BUTTON_RE/,
+    pattern:
+      /\/Ask anything\||NEXT_PROMPT_PURE_TIMESTAMP_RE|NEXT_PROMPT_SR_PREFIX_RE|NEXT_PROMPT_NOISE_BUTTON_RE/,
     reason: '宿主原生输入框占位及对话消息 DOM 噪声/时间戳/屏幕阅读器前缀识别正则'
   },
   {
     file: 'src/renderer/sidebar-status.js',
-    pattern: /\/归档\|歸檔\|archive|RELATIVE_TIME_NOW_RE|RELATIVE_TIME_UNIT_RE|u === '(?:秒|分|分钟|分鐘|小时|小時|天|周|週|月|年)'/,
+    pattern:
+      /\/归档\|歸檔\|archive|RELATIVE_TIME_NOW_RE|RELATIVE_TIME_UNIT_RE|u === '(?:秒|分|分钟|分鐘|小时|小時|天|周|週|月|年)'/,
     reason: '宿主侧栏右键菜单归档/删除项与行内相对时间解析的多语种 DOM 识别正则'
   },
   {
     file: 'src/renderer/sidebar-recent.js',
-    pattern: /NATIVE_CUSTOMIZER_|SINGLE_ROW_KEBAB_RE|SINGLE_ROW_DELETE_RE|DOC_ARCHIVE_ACTION_RE|PINNED_GROUP_LABEL_RE/,
-    reason: '识别宿主原生侧边栏自定义菜单、排除单行 kebab 菜单、识别置顶分组占位名及归档/删除动作监听的多语种 DOM 探测正则'
+    pattern:
+      /NATIVE_CUSTOMIZER_|SINGLE_ROW_KEBAB_RE|SINGLE_ROW_DELETE_RE|DOC_ARCHIVE_ACTION_RE|PINNED_GROUP_LABEL_RE/,
+    reason:
+      '识别宿主原生侧边栏自定义菜单、排除单行 kebab 菜单、识别置顶分组占位名及归档/删除动作监听的多语种 DOM 探测正则'
   },
   {
     file: 'src/renderer/plan-page-redesign.js',
@@ -232,17 +276,21 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/dropdown.js',
-    pattern: /label:\s*'|labelTw:\s*'|regionName|currencyName|'未知'|'月付'|'年付'|'免费\/赠送'|'随套餐赠送\/免费'|'随套餐包含'|'其他周期'|'正常付费订阅'|aliases:\s*\[|未在当前会话中获取/,
-    reason: '地区/货币下拉元数据表与后端存储协议枚举值（渲染前经由 localizeRegionDisplayValue / localizeBillingCycleLabel 本地化）'
+    pattern:
+      /label:\s*'|labelTw:\s*'|regionName|currencyName|'未知'|'月付'|'年付'|'免费\/赠送'|'随套餐赠送\/免费'|'随套餐包含'|'其他周期'|'正常付费订阅'|aliases:\s*\[|未在当前会话中获取/,
+    reason:
+      '地区/货币下拉元数据表与后端存储协议枚举值（渲染前经由 localizeRegionDisplayValue / localizeBillingCycleLabel 本地化）'
   },
   {
     file: 'src/renderer/sidebar-account.js',
-    pattern: /querySelector|aria-label|test\(|includes\(|match\(|replace\(|t\(['"][^'"]+['"]\)\s*\|\|/,
+    pattern:
+      /querySelector|aria-label|test\(|includes\(|match\(|replace\(|t\(['"][^'"]+['"]\)\s*\|\|/,
     reason: '宿主侧栏原生节点 DOM 匹配词及 t() 查表后的离线兜底'
   },
   {
     file: 'src/renderer/host-settings.js',
-    pattern: /querySelector|aria-label|test\(|includes\(|match\(|textContent|SETTINGS_CATEGORY_LABEL_RE|nonSettingsActionRe|SETTINGS_MODAL_LABEL_RE|NON_SETTINGS_DIALOG_LABEL_RE|SEARCH_INPUT_HINT_RE|ns\.settings\.aria/,
+    pattern:
+      /querySelector|aria-label|test\(|includes\(|match\(|textContent|SETTINGS_CATEGORY_LABEL_RE|nonSettingsActionRe|SETTINGS_MODAL_LABEL_RE|NON_SETTINGS_DIALOG_LABEL_RE|SEARCH_INPUT_HINT_RE|ns\.settings\.aria/,
     reason: '宿主原生设置导航栏与弹窗识别正则及 ns.settings.aria 兜底'
   },
   {
@@ -267,13 +315,16 @@ const HARDCODED_ZH_ALLOWLIST = [
   },
   {
     file: 'src/renderer/i18n.js',
-    pattern: /localizeBillingCycleLabel|localizeAcquisitionSource|translateBackendText|formatPlanTierName|formatVendorLabel|formatSubscriptionSecondaryConversion|localizeRegionDisplayValue|localizeCostPeriodTag|=== '月付'|=== '年付'|=== '免费\/赠送'|=== '随套餐包含'|=== '单次'|=== '其他周期'|=== '未知'|s\.includes\(|trimmed\.match\(|trimmed ===|modRaw ===|return `|return options\.short|^\s*\? [`']|^\s*: [`']|cleanVal =|targetName =|perMo =|raw\.includes\(|s === 'Free'|vendor === '其他'/,
+    pattern:
+      /localizeBillingCycleLabel|localizeAcquisitionSource|translateBackendText|formatPlanTierName|formatVendorLabel|formatSubscriptionSecondaryConversion|localizeRegionDisplayValue|localizeCostPeriodTag|=== '月付'|=== '年付'|=== '免费\/赠送'|=== '随套餐包含'|=== '单次'|=== '其他周期'|=== '未知'|s\.includes\(|trimmed\.match\(|trimmed ===|modRaw ===|return `|return options\.short|^\s*\? [`']|^\s*: [`']|cleanVal =|targetName =|perMo =|raw\.includes\(|s === 'Free'|vendor === '其他'/,
     reason: 'i18n.js 核心语言映射与后端错误正则翻译函数'
   },
   {
     file: 'src/renderer/main.js',
-    pattern: /\/.*[\u4e00-\u9fff].*\/|querySelector|aria-label[\*^]?=|'自定义扩展'|'插件市场'|'已安装'|'自定义扩展与技能'|打开 IDE|安装 IDE|对话历史|對話歷史|HOST_COMPACTING|getAttribute\(|textContent\.includes\(|=== '未知'|!== '未知'|startsWith\('未知'\)|'中国大陆'|'中国香港'|'中国台湾'|'免费\/赠送'|'月付'|'正常付费订阅'|'其他'|'极低'|'低思考'|'中等'|'高思考'|'超高'|'最高'|'反重力'|'简体中文'|t\(['"][^'"]+['"]\)\s*\|\||translateBackendText\(|txt\.includes\(|blockTxt\.includes\(|'当前 IDE 宿主模式不支持该桌面端专属功能'|'独立看板服务未就绪'|conclusion:|groupB:|country:\s*ANTIGRAVITY_TOKEN_DATA|subscriptionRegion:\s*ANTIGRAVITY_TOKEN_DATA|region:\s*ANTIGRAVITY_TOKEN_DATA|countryText =|regText =/,
-    reason: '宿主 DOM 匹配词、内部协议键值（未知/月付/其他/品牌名）、经由 translateBackendText 本地化的错误文本、t() 兜底及内部诊断常量'
+    pattern:
+      /\/.*[\u4e00-\u9fff].*\/|querySelector|aria-label[\*^]?=|'自定义扩展'|'插件市场'|'已安装'|'自定义扩展与技能'|打开 IDE|安装 IDE|对话历史|對話歷史|HOST_COMPACTING|getAttribute\(|textContent\.includes\(|=== '未知'|!== '未知'|startsWith\('未知'\)|'中国大陆'|'中国香港'|'中国台湾'|'免费\/赠送'|'月付'|'正常付费订阅'|'其他'|'极低'|'低思考'|'中等'|'高思考'|'超高'|'最高'|'反重力'|'简体中文'|t\(['"][^'"]+['"]\)\s*\|\||translateBackendText\(|txt\.includes\(|blockTxt\.includes\(|'当前 IDE 宿主模式不支持该桌面端专属功能'|'独立看板服务未就绪'|conclusion:|groupB:|country:\s*ANTIGRAVITY_TOKEN_DATA|subscriptionRegion:\s*ANTIGRAVITY_TOKEN_DATA|region:\s*ANTIGRAVITY_TOKEN_DATA|countryText =|regText =/,
+    reason:
+      '宿主 DOM 匹配词、内部协议键值（未知/月付/其他/品牌名）、经由 translateBackendText 本地化的错误文本、t() 兜底及内部诊断常量'
   }
 ];
 
@@ -284,8 +335,16 @@ const TEMPLATE_ALLOWLIST = [
   { id: 'overflow-cli-val', text: 'agy', reason: 'CLI 命令品牌名' },
   { id: 'plan-summary-text', text: 'Pro · ...', reason: '初始化前占位，渲染时由 JS 动态填充' },
   { id: 'p-det-currency', text: 'USD', reason: '隐藏的货币代码初始占位（display:none）' },
-  { id: 'direct-currency-label', text: 'USD', reason: 'ISO 货币代码初始占位，渲染时由 JS 动态更新' },
-  { id: 'select-custom-currency-dropdown-label', text: 'USD', reason: 'ISO 货币代码初始占位，渲染时由 JS 动态更新' },
+  {
+    id: 'direct-currency-label',
+    text: 'USD',
+    reason: 'ISO 货币代码初始占位，渲染时由 JS 动态更新'
+  },
+  {
+    id: 'select-custom-currency-dropdown-label',
+    text: 'USD',
+    reason: 'ISO 货币代码初始占位，渲染时由 JS 动态更新'
+  },
   { id: 'plan-mult-val', text: '1x', reason: '纯倍数数值初始占位' },
   { id: 'ref-cost-input-tok', text: '0 tok', reason: '纯计数技术单位初始占位' },
   { id: 'ref-cost-cache-tok', text: '0 tok', reason: '纯计数技术单位初始占位' },
@@ -342,7 +401,7 @@ function stripCommentsAndCollectLines(code) {
 
 function findConstLineRanges(code, constNames) {
   const ranges = [];
-  for (const name of (constNames || [])) {
+  for (const name of constNames || []) {
     let idx = code.indexOf(`const ${name} =`);
     if (idx === -1) idx = code.indexOf(`var ${name} =`);
     if (idx === -1) continue;
@@ -365,12 +424,22 @@ function findConstLineRanges(code, constNames) {
     for (; i < code.length; i++) {
       const ch = code[i];
       if (inStr) {
-        if (esc) { esc = false; continue; }
-        if (ch === '\\') { esc = true; continue; }
+        if (esc) {
+          esc = false;
+          continue;
+        }
+        if (ch === '\\') {
+          esc = true;
+          continue;
+        }
         if (ch === q) inStr = false;
         continue;
       }
-      if (ch === '"' || ch === "'" || ch === '`') { inStr = true; q = ch; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        inStr = true;
+        q = ch;
+        continue;
+      }
       if (ch === '/' && code[i + 1] === '/') {
         const nl = code.indexOf('\n', i);
         if (nl === -1) break;
@@ -400,17 +469,33 @@ function loadDictionaries(rootDir = ROOT) {
   const i18nSrc = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(rootDir, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs.readdirSync(localesDir).filter(f => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
   const ctx = vm.createContext({
-    console, Intl, URL, Date, Math, JSON, Object, Array, Map, Set, RegExp, String, Number, Boolean
+    console,
+    Intl,
+    URL,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Map,
+    Set,
+    RegExp,
+    String,
+    Number,
+    Boolean
   });
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.runInContext(
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
-      + '\nglobalThis.__PANEL_I18N__ = PANEL_I18N;',
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
+      '\nglobalThis.__PANEL_I18N__ = PANEL_I18N;',
     ctx
   );
   const panelKeys = new Set(Object.keys(ctx.__PANEL_I18N__ || {}));
@@ -424,17 +509,25 @@ function listTargetJsFiles(rootDir = ROOT) {
   const rendererDir = path.join(rootDir, 'src', 'renderer');
   const sidecarDir = path.join(rootDir, 'sidecars', 'panel');
   const files = [];
-  for (const f of fs.readdirSync(rendererDir).filter(x => x.endsWith('.js')).sort()) {
+  for (const f of fs
+    .readdirSync(rendererDir)
+    .filter((x) => x.endsWith('.js'))
+    .sort()) {
     files.push(`src/renderer/${f}`);
   }
-  for (const f of fs.readdirSync(sidecarDir).filter(x => /\.(js|mjs)$/.test(x)).sort()) {
+  for (const f of fs
+    .readdirSync(sidecarDir)
+    .filter((x) => /\.(js|mjs)$/.test(x))
+    .sort()) {
     files.push(`sidecars/panel/${f}`);
   }
   return files;
 }
 
 function isPurePunctuationOrSymbol(txt) {
-  return /^[\d\s.,:%/+\-–—×·•|()\[\]{}?!@#&*=~<>▲▼◀▶▸▾←→↑↓✓✕✔✖⚡ℹ$€¥£₩₽₺₫฿₴₹◔💬📈💾🧾◎‹›⋮↻📋✎✨🌐🌏💎🔥🧠🎯📊📌⚙️🔌🔒🔓🚀🛡️📦]+$/.test(txt);
+  return /^[\d\s.,:%/+\-–—×·•|()\[\]{}?!@#&*=~<>▲▼◀▶▸▾←→↑↓✓✕✔✖⚡ℹ$€¥£₩₽₺₫฿₴₹◔💬📈💾🧾◎‹›⋮↻📋✎✨🌐🌏💎🔥🧠🎯📊📌⚙️🔌🔒🔓🚀🛡️📦]+$/.test(
+    txt
+  );
 }
 
 function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
@@ -450,24 +543,40 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
 
     cleanLines.forEach((line, idx) => {
       if (!line.trim()) return;
-      const re = /(?:^|[^A-Za-z0-9_.$])(?:t|tForLang|sidecarT)\s*\(\s*(?:[^,'"]+,\s*)?['"]([a-zA-Z0-9_.-]+)['"]/g;
+      const re =
+        /(?:^|[^A-Za-z0-9_.$])(?:t|tForLang|sidecarT)\s*\(\s*(?:[^,'"]+,\s*)?['"]([a-zA-Z0-9_.-]+)['"]/g;
       for (const m of line.matchAll(re)) {
         const key = m[1];
         if (!key.includes('.')) continue;
         if (isSidecar) {
           for (const lang of sidecarLangs) {
-            if (!dicts.sidecarDicts[lang] || !Object.prototype.hasOwnProperty.call(dicts.sidecarDicts[lang], key)) {
-              violations.push({ file: rel, line: idx + 1, key, detail: `sidecar-i18n.json[${lang}] 缺少键 ${key}` });
+            if (!dicts.sidecarDicts[lang] || !Object.hasOwn(dicts.sidecarDicts[lang], key)) {
+              violations.push({
+                file: rel,
+                line: idx + 1,
+                key,
+                detail: `sidecar-i18n.json[${lang}] 缺少键 ${key}`
+              });
               break;
             }
           }
         } else {
           if (!dicts.panelKeys.has(key)) {
-            violations.push({ file: rel, line: idx + 1, key, detail: `PANEL_I18N 中不存在键 ${key}` });
+            violations.push({
+              file: rel,
+              line: idx + 1,
+              key,
+              detail: `PANEL_I18N 中不存在键 ${key}`
+            });
           } else {
             for (const lang of localeNames) {
-              if (!Object.prototype.hasOwnProperty.call(dicts.bundles[lang], key)) {
-                violations.push({ file: rel, line: idx + 1, key, detail: `${lang}.json 中缺少键 ${key}` });
+              if (!Object.hasOwn(dicts.bundles[lang], key)) {
+                violations.push({
+                  file: rel,
+                  line: idx + 1,
+                  key,
+                  detail: `${lang}.json 中缺少键 ${key}`
+                });
                 break;
               }
             }
@@ -488,13 +597,23 @@ function checkUnknownI18nKeys(dicts, rootDir = ROOT) {
         const key = m[1];
         if (ht.isSidecar) {
           for (const lang of sidecarLangs) {
-            if (!dicts.sidecarDicts[lang] || !Object.prototype.hasOwnProperty.call(dicts.sidecarDicts[lang], key)) {
-              violations.push({ file: ht.rel, line: idx + 1, key, detail: `sidecar-i18n.json[${lang}] 缺少模板键 ${key}` });
+            if (!dicts.sidecarDicts[lang] || !Object.hasOwn(dicts.sidecarDicts[lang], key)) {
+              violations.push({
+                file: ht.rel,
+                line: idx + 1,
+                key,
+                detail: `sidecar-i18n.json[${lang}] 缺少模板键 ${key}`
+              });
               break;
             }
           }
         } else if (!dicts.panelKeys.has(key)) {
-          violations.push({ file: ht.rel, line: idx + 1, key, detail: `PANEL_I18N 中不存在模板键 ${key}` });
+          violations.push({
+            file: ht.rel,
+            line: idx + 1,
+            key,
+            detail: `PANEL_I18N 中不存在模板键 ${key}`
+          });
         }
       }
     });
@@ -509,7 +628,22 @@ function checkTemplateUntranslated(rootDir = ROOT) {
   const violations = [];
   const noComments = raw.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ''));
 
-  const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const VOID_TAGS = new Set([
+    'area',
+    'base',
+    'br',
+    'col',
+    'embed',
+    'hr',
+    'img',
+    'input',
+    'link',
+    'meta',
+    'param',
+    'source',
+    'track',
+    'wbr'
+  ]);
   const SKIP_TAGS = new Set(['style', 'script', 'svg', 'code']);
 
   const stack = [];
@@ -522,8 +656,8 @@ function checkTemplateUntranslated(rootDir = ROOT) {
     if (match[5] !== undefined) {
       const txt = match[5].replace(/\s+/g, ' ').trim();
       if (!txt || isPurePunctuationOrSymbol(txt)) continue;
-      if (stack.some(s => SKIP_TAGS.has(s.tag))) continue;
-      if (stack.some(s => s.hasI18n)) continue;
+      if (stack.some((s) => SKIP_TAGS.has(s.tag))) continue;
+      if (stack.some((s) => s.hasI18n)) continue;
       const top = stack[stack.length - 1] || { tag: 'root', id: '', cls: '', attrs: '' };
       const DYNAMIC_LOCALIZED_SELECTS = new Set([
         'ag-ns-sel-panelLanguage',
@@ -534,10 +668,13 @@ function checkTemplateUntranslated(rootDir = ROOT) {
         'select-custom-region-preset',
         'select-custom-currency'
       ]);
-      if (top.tag === 'option' && stack.some(s => s.tag === 'select' && (s.hasI18n || DYNAMIC_LOCALIZED_SELECTS.has(s.id)))) {
+      if (
+        top.tag === 'option' &&
+        stack.some((s) => s.tag === 'select' && (s.hasI18n || DYNAMIC_LOCALIZED_SELECTS.has(s.id)))
+      ) {
         continue;
       }
-      const allowed = TEMPLATE_ALLOWLIST.some(rule => {
+      const allowed = TEMPLATE_ALLOWLIST.some((rule) => {
         if (rule.id && top.id !== rule.id) return false;
         if (rule.classMatch && !top.cls.includes(rule.classMatch)) return false;
         if (rule.text && txt !== rule.text) return false;
@@ -575,7 +712,7 @@ function checkTemplateUntranslated(rootDir = ROOT) {
       const cls = clsMatch ? clsMatch[1] : '';
       const hasI18n = /\bdata-i18n(?:=""|="[^"]+"|-html="[^"]+")/.test(attrs);
 
-      if (!stack.some(s => SKIP_TAGS.has(s.tag)) && !SKIP_TAGS.has(tag)) {
+      if (!stack.some((s) => SKIP_TAGS.has(s.tag)) && !SKIP_TAGS.has(tag)) {
         const attrPairs = [
           ['title', ['data-i18n-title']],
           ['placeholder', ['data-i18n-placeholder']],
@@ -587,7 +724,7 @@ function checkTemplateUntranslated(rootDir = ROOT) {
           if (!am) continue;
           const val = am[1].trim();
           if (!val || isPurePunctuationOrSymbol(val)) continue;
-          const hasI18nAttr = i18nAttrs.some(a => new RegExp(`\\b${a}="[^"]+"`).test(attrs));
+          const hasI18nAttr = i18nAttrs.some((a) => new RegExp(`\\b${a}="[^"]+"`).test(attrs));
           if (/[\u4e00-\u9fff]/.test(val) && !hasI18nAttr) {
             violations.push({
               file: rel,
@@ -613,7 +750,8 @@ function checkTemplateUntranslated(rootDir = ROOT) {
 function checkThreeLanguageBranches(rootDir = ROOT) {
   const violations = [];
   const files = listTargetJsFiles(rootDir);
-  const threeLangRe = /\b(?:currentPanelLanguage|panelLang|panelLanguage|lang|activeLang|curLang|targetLang|effectiveLang|resolvedLang|st\.lang|langCode|uiLang)\s*(?:===|!==|==|!=)\s*['"](?:en|zh-TW|zh-CN)['"]|\bisEn(?:[A-Z0-9_]|$)|\bisTw(?:[A-Z0-9_]|$)|\bisZhTw\b|\bisZhCn\b/;
+  const threeLangRe =
+    /\b(?:currentPanelLanguage|panelLang|panelLanguage|lang|activeLang|curLang|targetLang|effectiveLang|resolvedLang|st\.lang|langCode|uiLang)\s*(?:===|!==|==|!=)\s*['"](?:en|zh-TW|zh-CN)['"]|\bisEn(?:[A-Z0-9_]|$)|\bisTw(?:[A-Z0-9_]|$)|\bisZhTw\b|\bisZhCn\b/;
 
   for (const rel of files) {
     const code = fs.readFileSync(path.join(rootDir, rel), 'utf8');
@@ -628,7 +766,7 @@ function checkThreeLanguageBranches(rootDir = ROOT) {
       if (/^\s*console\.(log|warn|error|debug|info)\b/.test(trimmed)) return;
       if (!threeLangRe.test(trimmed)) return;
 
-      const allowed = THREE_LANG_ALLOWLIST.some(r => r.file === rel && r.pattern.test(trimmed));
+      const allowed = THREE_LANG_ALLOWLIST.some((r) => r.file === rel && r.pattern.test(trimmed));
       if (!allowed) {
         violations.push({
           file: rel,
@@ -662,10 +800,15 @@ function checkHardcodedChineseUi(rootDir = ROOT) {
       if (/^\s*console\.(log|warn|error|debug|info)\b/.test(trimmed)) return;
       if (/__AG_TR__\s*\(/.test(trimmed)) return;
       if (rel === 'src/renderer/i18n.js') {
-        if (/translateBackendText|formatDurationForLang|BACKEND_REGEX_RULES|BACKEND_PREFIX|zh-CN|zh-TW|简体中文|繁體中文/.test(trimmed)) return;
+        if (
+          /translateBackendText|formatDurationForLang|BACKEND_REGEX_RULES|BACKEND_PREFIX|zh-CN|zh-TW|简体中文|繁體中文/.test(
+            trimmed
+          )
+        )
+          return;
       }
 
-      const allowed = HARDCODED_ZH_ALLOWLIST.some(r => r.file === rel && r.pattern.test(trimmed));
+      const allowed = HARDCODED_ZH_ALLOWLIST.some((r) => r.file === rel && r.pattern.test(trimmed));
       if (!allowed) {
         violations.push({
           file: rel,
@@ -688,7 +831,11 @@ function runStrictI18nAudit(options = {}) {
   const threeLangBranches = checkThreeLanguageBranches(rootDir);
   const hardcodedChineseUi = checkHardcodedChineseUi(rootDir);
 
-  const totalViolations = unknownKeys.length + templateUntranslated.length + threeLangBranches.length + hardcodedChineseUi.length;
+  const totalViolations =
+    unknownKeys.length +
+    templateUntranslated.length +
+    threeLangBranches.length +
+    hardcodedChineseUi.length;
   return {
     ok: totalViolations === 0,
     totalViolations,
@@ -714,7 +861,7 @@ if (require.main === module) {
   const showSample = (label, arr, limit = 15) => {
     if (!arr.length) return;
     console.log(`\n--- ${label} (showing ${Math.min(arr.length, limit)}/${arr.length}) ---`);
-    arr.slice(0, limit).forEach(v => {
+    arr.slice(0, limit).forEach((v) => {
       console.log(`  ${v.file}:${v.line} | ${v.detail} | ${v.text || v.key || ''}`);
     });
   };

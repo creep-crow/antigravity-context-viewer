@@ -15,7 +15,11 @@ const { validateAllLocales } = require('../scripts/check-locales');
 const { runStrictI18nAudit } = require('../scripts/check-i18n-strict');
 const settingsUi = require('../src/renderer/context-settings-ui.js');
 const auxQsMod = require('../src/renderer/aux-quick-switch.js');
-const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  CdpClient,
+  findBrowserExecutable,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
@@ -36,7 +40,9 @@ function getTempRendererBundleCode() {
 
 after(() => {
   if (cachedBundle?.tmpDir) {
-    try { fs.rmSync(cachedBundle.tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(cachedBundle.tmpDir, { recursive: true, force: true });
+    } catch {}
     cachedBundle = null;
   }
 });
@@ -263,16 +269,20 @@ async function withChromiumHarness(fn) {
   let cdp = null;
 
   try {
-    proc = spawn(browserExe, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-dev-shm-usage',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1280,800',
-      `http://127.0.0.1:${port}/c/${cid}`
-    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    proc = spawn(
+      browserExe,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        '--window-size=1280,800',
+        `http://127.0.0.1:${port}/c/${cid}`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
 
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
@@ -315,7 +325,9 @@ async function withChromiumHarness(fn) {
       'Boolean(window.__AGContextMeter && typeof window.__AGContextMeter.setSessionFourViewsEnabled === "function")',
       15000
     );
-    await cdp.evaluate('window.__AGContextMeter.setSessionFourViewsEnabled(true, { persist: false })');
+    await cdp.evaluate(
+      'window.__AGContextMeter.setSessionFourViewsEnabled(true, { persist: false })'
+    );
     await waitForPageReady(
       cdp,
       'Boolean(document.querySelector("#ag-om-session-tabs .om-st-tablist"))',
@@ -324,10 +336,16 @@ async function withChromiumHarness(fn) {
     await delay(200);
     return await fn({ cdp, cid });
   } finally {
-    try { cdp?.close(); } catch { }
-    try { proc?.kill(); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc?.kill();
+    } catch {}
     await new Promise((r) => server.close(r));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
@@ -335,10 +353,17 @@ test('1. 32 国语言全仓改名「完整面板」与零缺失/零违规校验'
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   assert.ok(!i18nSrc.includes('完整工作台'), 'i18n.js 不得残留 完整工作台');
   assert.ok(!i18nSrc.includes('Full Studio'), 'i18n.js 不得残留 Full Studio');
-  assert.ok(i18nSrc.includes("'deck.studio': { 'zh-CN': '完整面板', 'zh-TW': '完整面板', en: 'Full Panel' }"));
+  assert.ok(
+    i18nSrc.includes(
+      "'deck.studio': { 'zh-CN': '完整面板', 'zh-TW': '完整面板', en: 'Full Panel' }"
+    )
+  );
 
   const bannedSuffixRe = new RegExp('Pro' + '\\s+' + 'Max', 'i');
-  const settingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.ok(!settingsSrc.includes('完整工作台'), 'context-settings-ui.js 不得残留 完整工作台');
   assert.ok(!settingsSrc.includes('Full Studio'), 'context-settings-ui.js 不得残留 Full Studio');
   assert.ok(!bannedSuffixRe.test(settingsSrc), 'context-settings-ui.js 不得包含禁用营销后缀');
@@ -364,23 +389,61 @@ test('1. 32 国语言全仓改名「完整面板」与零缺失/零违规校验'
     vi: 'Toàn bộ bảng'
   };
   const extra29Langs = [
-    'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-    'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO',
-    'es-419', 'bn', 'cs', 'fi', 'fil', 'kk', 'ms', 'ro', 'si', 'sv', 'uz'
+    'ja',
+    'ko',
+    'es',
+    'fr',
+    'de',
+    'pt-BR',
+    'it',
+    'ru',
+    'uk',
+    'ar',
+    'hi',
+    'id',
+    'vi',
+    'th',
+    'tr',
+    'nl',
+    'pl',
+    'nb-NO',
+    'es-419',
+    'bn',
+    'cs',
+    'fi',
+    'fil',
+    'kk',
+    'ms',
+    'ro',
+    'si',
+    'sv',
+    'uz'
   ];
 
   for (const code of extra29Langs) {
-    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'locales', `${code}.json`), 'utf8'));
+    const data = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'locales', `${code}.json`), 'utf8')
+    );
     const studioVal = data['deck.studio'];
-    assert.ok(typeof studioVal === 'string' && studioVal.trim().length > 0, `${code}.json deck.studio 不能为空`);
+    assert.ok(
+      typeof studioVal === 'string' && studioVal.trim().length > 0,
+      `${code}.json deck.studio 不能为空`
+    );
     assert.notEqual(studioVal, '完整工作台', `${code}.json deck.studio 不得残留 完整工作台`);
     assert.notEqual(studioVal, 'Full Studio', `${code}.json deck.studio 不得残留 Full Studio`);
     assert.ok(!bannedSuffixRe.test(studioVal), `${code}.json deck.studio 不得包含禁用营销后缀`);
     if (code !== 'ja') {
-      assert.ok(!/[\u4e00-\u9fff]/.test(studioVal), `${code}.json deck.studio 不得混入汉字: ${studioVal}`);
+      assert.ok(
+        !/[\u4e00-\u9fff]/.test(studioVal),
+        `${code}.json deck.studio 不得混入汉字: ${studioVal}`
+      );
     }
-    if (Object.prototype.hasOwnProperty.call(expectedDeckStudio, code)) {
-      assert.equal(studioVal, expectedDeckStudio[code], `${code}.json deck.studio 必须精确为 ${expectedDeckStudio[code]}`);
+    if (Object.hasOwn(expectedDeckStudio, code)) {
+      assert.equal(
+        studioVal,
+        expectedDeckStudio[code],
+        `${code}.json deck.studio 必须精确为 ${expectedDeckStudio[code]}`
+      );
     }
     for (const k of [
       'settingsExtra.timelineMagneticSnapTitle',
@@ -405,20 +468,36 @@ test('1. 32 国语言全仓改名「完整面板」与零缺失/零违规校验'
   assert.equal(strictReport.ok, true, `严格 i18n 审计必须 0 违规: ${JSON.stringify(strictReport)}`);
 });
 
-test('2. v1.1.39 新增两项设置开关：动态 New 徽标、极小号 v1.1.39 版本标、搜索索引与事件派发', { timeout: 60000 }, async () => {
-  assert.equal(settingsUi.SETTING_SINCE_VERSIONS['ag-ns-row-timeline-magnetic-snap-enabled'], '1.1.39');
-  assert.equal(settingsUi.SETTING_SINCE_VERSIONS['ag-ns-row-second-click-toggle-dismiss-enabled'], '1.1.39');
+test(
+  '2. v1.1.39 新增两项设置开关：动态 New 徽标、极小号 v1.1.39 版本标、搜索索引与事件派发',
+  { timeout: 60000 },
+  async () => {
+    assert.equal(
+      settingsUi.SETTING_SINCE_VERSIONS['ag-ns-row-timeline-magnetic-snap-enabled'],
+      '1.1.39'
+    );
+    assert.equal(
+      settingsUi.SETTING_SINCE_VERSIONS['ag-ns-row-second-click-toggle-dismiss-enabled'],
+      '1.1.39'
+    );
 
-  const searchItems = settingsUi.buildPluginSettingsSearchIndex({ lang: 'zh-CN' });
-  const snapSearchItem = searchItems.find((x) => x.targetId === 'ag-ns-row-timeline-magnetic-snap-enabled');
-  const secondClickSearchItem = searchItems.find((x) => x.targetId === 'ag-ns-row-second-click-toggle-dismiss-enabled');
-  assert.ok(snapSearchItem, '搜索索引必须包含 ag-ns-row-timeline-magnetic-snap-enabled');
-  assert.ok(secondClickSearchItem, '搜索索引必须包含 ag-ns-row-second-click-toggle-dismiss-enabled');
-  assert.equal(snapSearchItem.label, '会话时间线边界吸附与因果瀑布连线');
-  assert.equal(secondClickSearchItem.label, '二次点击原处收起详情与取消选中');
+    const searchItems = settingsUi.buildPluginSettingsSearchIndex({ lang: 'zh-CN' });
+    const snapSearchItem = searchItems.find(
+      (x) => x.targetId === 'ag-ns-row-timeline-magnetic-snap-enabled'
+    );
+    const secondClickSearchItem = searchItems.find(
+      (x) => x.targetId === 'ag-ns-row-second-click-toggle-dismiss-enabled'
+    );
+    assert.ok(snapSearchItem, '搜索索引必须包含 ag-ns-row-timeline-magnetic-snap-enabled');
+    assert.ok(
+      secondClickSearchItem,
+      '搜索索引必须包含 ag-ns-row-second-click-toggle-dismiss-enabled'
+    );
+    assert.equal(snapSearchItem.label, '会话时间线边界吸附与因果瀑布连线');
+    assert.equal(secondClickSearchItem.label, '二次点击原处收起详情与取消选中');
 
-  await withChromiumHarness(async ({ cdp }) => {
-    const res = await cdp.evaluate(`(async () => {
+    await withChromiumHarness(async ({ cdp }) => {
+      const res = await cdp.evaluate(`(async () => {
       const mod = window.AGContextSettingsUI;
       const hostBox = document.createElement('div');
       document.body.appendChild(hostBox);
@@ -494,27 +573,35 @@ test('2. v1.1.39 新增两项设置开关：动态 New 徽标、极小号 v1.1.3
       }
     })()`);
 
-    assert.equal(res.orderOk, true, '两项新设置行必须紧随 ag-ns-row-session-four-views-enabled 下方');
-    assert.deepEqual(res.defaultChecked, ['true', 'true'], '两项新设置默认必须开启');
-    assert.equal(res.snapNewAt39, 'New');
-    assert.equal(res.snapVerAt39, 'v1.1.39');
-    assert.equal(res.secondNewAt39, 'New');
-    assert.equal(res.secondVerAt39, 'v1.1.39');
-    assert.equal(res.snapNewAt40, null, '升级至 1.1.40 后 New 徽标必须自动消失');
-    assert.equal(res.snapVerAt40, 'v1.1.39', '升级至 1.1.40 后 v1.1.39 版本标必须继续保留');
-    assert.equal(res.secondNewAt40, null, '升级至 1.1.40 后 New 徽标必须自动消失');
-    assert.equal(res.secondVerAt40, 'v1.1.39', '升级至 1.1.40 后 v1.1.39 版本标必须继续保留');
-    assert.equal(res.storedSnapAfterClick, 'false');
-    assert.equal(res.storedSecondAfterClick, 'false');
-    assert.ok(res.events.length >= 2, '切换两项设置应派发 ag-timeline-prefs-change 事件');
-    assert.equal(res.events[0].timelineMagneticSnapEnabled, false);
-    assert.equal(res.events[1].secondClickToggleDismissEnabled, false);
-  });
-});
+      assert.equal(
+        res.orderOk,
+        true,
+        '两项新设置行必须紧随 ag-ns-row-session-four-views-enabled 下方'
+      );
+      assert.deepEqual(res.defaultChecked, ['true', 'true'], '两项新设置默认必须开启');
+      assert.equal(res.snapNewAt39, 'New');
+      assert.equal(res.snapVerAt39, 'v1.1.39');
+      assert.equal(res.secondNewAt39, 'New');
+      assert.equal(res.secondVerAt39, 'v1.1.39');
+      assert.equal(res.snapNewAt40, null, '升级至 1.1.40 后 New 徽标必须自动消失');
+      assert.equal(res.snapVerAt40, 'v1.1.39', '升级至 1.1.40 后 v1.1.39 版本标必须继续保留');
+      assert.equal(res.secondNewAt40, null, '升级至 1.1.40 后 New 徽标必须自动消失');
+      assert.equal(res.secondVerAt40, 'v1.1.39', '升级至 1.1.40 后 v1.1.39 版本标必须继续保留');
+      assert.equal(res.storedSnapAfterClick, 'false');
+      assert.equal(res.storedSecondAfterClick, 'false');
+      assert.ok(res.events.length >= 2, '切换两项设置应派发 ag-timeline-prefs-change 事件');
+      assert.equal(res.events[0].timelineMagneticSnapEnabled, false);
+      assert.equal(res.events[1].secondClickToggleDismissEnabled, false);
+    });
+  }
+);
 
-test('3. 真实 Chromium E2E：顶栏药丸二次点击原处切回对话并恢复滚动、开关关闭时不回退、inspectCall/筛选器/审计行与辅助栏标签二次点击 Toggle', { timeout: 60000 }, async () => {
-  await withChromiumHarness(async ({ cdp }) => {
-    const res = await cdp.evaluate(`(async () => {
+test(
+  '3. 真实 Chromium E2E：顶栏药丸二次点击原处切回对话并恢复滚动、开关关闭时不回退、inspectCall/筛选器/审计行与辅助栏标签二次点击 Toggle',
+  { timeout: 60000 },
+  async () => {
+    await withChromiumHarness(async ({ cdp }) => {
+      const res = await cdp.evaluate(`(async () => {
       const tick = (ms = 80) => new Promise((r) => setTimeout(r, ms));
       const api = window.__AGContextMeter;
       const bar = document.getElementById('ag-om-session-tabs');
@@ -613,25 +700,36 @@ test('3. 真实 Chromium E2E：顶栏药丸二次点击原处切回对话并恢�
       };
     })()`);
 
-    assert.equal(res.zhStudioLabel, '完整面板');
-    assert.equal(res.enStudioLabel, 'Full Panel');
-    assert.equal(res.afterTrace1, 'trace');
-    assert.equal(res.afterTrace2, 'chat');
-    assert.ok(res.scrollRestoredAfterTrace >= 400, `二次点击时间线回对话必须恢复滚动快照，实测 ${res.scrollRestoredAfterTrace}`);
-    assert.equal(res.afterStudio1, 'studio');
-    assert.equal(res.afterStudio2, 'chat');
-    assert.ok(res.scrollRestoredAfterStudio >= 340, `二次点击完整面板回对话必须恢复滚动快照，实测 ${res.scrollRestoredAfterStudio}`);
-    assert.equal(res.afterCollab1, 'collab');
-    assert.equal(res.afterCollab2, 'chat');
-    assert.equal(res.afterTraceDisabledSecondClick, 'trace', '关闭二次点击收起开关后，二次点击同一视图不应自动退回 chat');
-    if (res.hasCallRow) {
-      assert.ok(res.callPinned1, '首次点击调用记录应固定展开');
-      assert.equal(res.callDetail1, true);
-      assert.equal(res.callPinned2, null, '二次点击同一调用记录应取消固定并收起详情');
-      assert.equal(res.callDetail2, false);
-    }
-  });
-});
+      assert.equal(res.zhStudioLabel, '完整面板');
+      assert.equal(res.enStudioLabel, 'Full Panel');
+      assert.equal(res.afterTrace1, 'trace');
+      assert.equal(res.afterTrace2, 'chat');
+      assert.ok(
+        res.scrollRestoredAfterTrace >= 400,
+        `二次点击时间线回对话必须恢复滚动快照，实测 ${res.scrollRestoredAfterTrace}`
+      );
+      assert.equal(res.afterStudio1, 'studio');
+      assert.equal(res.afterStudio2, 'chat');
+      assert.ok(
+        res.scrollRestoredAfterStudio >= 340,
+        `二次点击完整面板回对话必须恢复滚动快照，实测 ${res.scrollRestoredAfterStudio}`
+      );
+      assert.equal(res.afterCollab1, 'collab');
+      assert.equal(res.afterCollab2, 'chat');
+      assert.equal(
+        res.afterTraceDisabledSecondClick,
+        'trace',
+        '关闭二次点击收起开关后，二次点击同一视图不应自动退回 chat'
+      );
+      if (res.hasCallRow) {
+        assert.ok(res.callPinned1, '首次点击调用记录应固定展开');
+        assert.equal(res.callDetail1, true);
+        assert.equal(res.callPinned2, null, '二次点击同一调用记录应取消固定并收起详情');
+        assert.equal(res.callDetail2, false);
+      }
+    });
+  }
+);
 
 test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与键盘/划选边界回归', () => {
   const auditCode = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'audit-widgets.js'), 'utf8');
@@ -653,17 +751,31 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
         toggle: (cls, force) => {
           const set = new Set(this.className.split(/\s+/).filter(Boolean));
           const on = force === undefined ? !set.has(cls) : Boolean(force);
-          if (on) set.add(cls); else set.delete(cls);
+          if (on) set.add(cls);
+          else set.delete(cls);
           this.className = Array.from(set).join(' ');
         },
         contains: (cls) => this.className.split(/\s+/).includes(cls)
       };
     }
-    setAttribute(k, v) { this.attributes.set(k, String(v)); }
-    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
-    removeAttribute(k) { this.attributes.delete(k); }
-    appendChild(child) { child.parentElement = this; this.children.push(child); return child; }
-    replaceChildren(...nodes) { this.children = []; for (const n of nodes) this.appendChild(n); }
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    removeAttribute(k) {
+      this.attributes.delete(k);
+    }
+    appendChild(child) {
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      for (const n of nodes) this.appendChild(n);
+    }
     after(node) {
       if (!this.parentElement) return;
       const idx = this.parentElement.children.indexOf(this);
@@ -682,14 +794,19 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
     }
     removeEventListener(type, fn) {
       const list = this.listeners.get(type) || [];
-      this.listeners.set(type, list.filter((x) => x !== fn));
+      this.listeners.set(
+        type,
+        list.filter((x) => x !== fn)
+      );
     }
     dispatch(type, ev = {}) {
       const payload = { target: this, preventDefault() {}, stopPropagation() {}, ...ev };
-      for (const fn of (this.listeners.get(type) || [])) fn(payload);
+      for (const fn of this.listeners.get(type) || []) fn(payload);
     }
     matches(sel) {
-      for (const part of String(sel).split(',').map((s) => s.trim())) {
+      for (const part of String(sel)
+        .split(',')
+        .map((s) => s.trim())) {
         if (!part) continue;
         if (part.startsWith('.')) {
           if (this.className.split(/\s+/).includes(part.slice(1))) return true;
@@ -724,11 +841,18 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
   }
 
   const els = new Map();
-  const makeEl = (id, tag = 'div') => { const n = new FakeEl(tag); n.id = id; els.set(id, n); return n; };
+  const makeEl = (id, tag = 'div') => {
+    const n = new FakeEl(tag);
+    n.id = id;
+    els.set(id, n);
+    return n;
+  };
   const radarFilters = makeEl('ctx-file-radar-filters');
   for (const op of ['all', 'read', 'write']) {
     const b = new FakeEl('button');
@@ -776,7 +900,13 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
         outputPreview: 'line 1\nline 2'
       }
     ],
-    commandSummary: { totalCount: 1, failedCount: 1, slowCount: 0, backgroundCount: 0, topPrograms: [{ program: 'node', count: 1 }] }
+    commandSummary: {
+      totalCount: 1,
+      failedCount: 1,
+      slowCount: 0,
+      backgroundCount: 0,
+      topPrograms: [{ program: 'node', count: 1 }]
+    }
   };
 
   let selectionText = '';
@@ -896,7 +1026,8 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
     initialActive: true,
     initialTabOpen: true,
     getPluginHost: () => pluginHost,
-    onActiveChange: (isActive, meta) => auxChanges.push({ isActive, reason: meta.reason, tabOpen: meta.tabOpen })
+    onActiveChange: (isActive, meta) =>
+      auxChanges.push({ isActive, reason: meta.reason, tabOpen: meta.tabOpen })
   });
   auxCtrl.sync(auxRoot, pluginHost, { lang: 'zh-CN' });
   const tabBtn = strip.querySelector('[data-ag-aux-native-tab="true"]');
@@ -904,7 +1035,11 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
   assert.ok(tabBtn && closeBtn);
 
   tabBtn.dispatch('click');
-  assert.equal(auxCtrl.getState().active, false, '激活态二次点击辅助栏插件主标签应切回前序宿主原生标签');
+  assert.equal(
+    auxCtrl.getState().active,
+    false,
+    '激活态二次点击辅助栏插件主标签应切回前序宿主原生标签'
+  );
   assert.equal(auxCtrl.getState().tabOpen, true, '二次点击 Toggle 不得关闭标签页本身');
   assert.equal(auxChanges[auxChanges.length - 1].reason, 'native-tab-toggle');
 
@@ -913,7 +1048,11 @@ test('4. audit-widgets.js 与 aux-quick-switch.js 二次点击原处 Toggle 与�
 
   auxStore.set('ag_second_click_toggle_dismiss_enabled', 'false');
   tabBtn.dispatch('click');
-  assert.equal(auxCtrl.getState().active, true, '关闭二次点击收起开关后，再次点击插件主标签应保持激活');
+  assert.equal(
+    auxCtrl.getState().active,
+    true,
+    '关闭二次点击收起开关后，再次点击插件主标签应保持激活'
+  );
 
   closeBtn.dispatch('click');
   assert.equal(auxCtrl.getState().active, false);

@@ -6511,7 +6511,7 @@ function getParsedFlagValue(parsedArgs, ...flagNames) {
   const vals = parsedArgs.flagValues;
   if (vals) {
     for (let i = flagNames.length - 1; i >= 0; i--) {
-      if (Object.prototype.hasOwnProperty.call(vals, flagNames[i])) {
+      if (Object.hasOwn(vals, flagNames[i])) {
         return vals[flagNames[i]];
       }
     }

@@ -51,7 +51,11 @@ function createSidecarDomSandbox({
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToString() {
       this._el._className = [...this._set].join(' ');
@@ -174,7 +178,7 @@ function createSidecarDomSandbox({
       if (k === 'class') return this.className;
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-        if (Object.prototype.hasOwnProperty.call(this.dataset, camel)) return this.dataset[camel];
+        if (Object.hasOwn(this.dataset, camel)) return this.dataset[camel];
       }
       return this.attrs.has(k) ? this.attrs.get(k) : null;
     }
@@ -266,9 +270,12 @@ function createSidecarDomSandbox({
       while ((m = attrRe.exec(rest)) !== null) {
         const attrName = m[1].trim();
         const attrVal = m[2];
-        const actual = attrName === 'name'
-          ? this.name
-          : (attrName === 'type' ? this.type : this.getAttribute(attrName));
+        const actual =
+          attrName === 'name'
+            ? this.name
+            : attrName === 'type'
+              ? this.type
+              : this.getAttribute(attrName);
         if (attrVal === undefined) {
           if (actual === null || actual === undefined || actual === '') return false;
         } else if (String(actual) !== attrVal) {
@@ -290,7 +297,9 @@ function createSidecarDomSandbox({
       return true;
     }
     matches(selector) {
-      return String(selector || '').split(',').some((s) => this.matchesSimple(s));
+      return String(selector || '')
+        .split(',')
+        .some((s) => this.matchesSimple(s));
     }
     closest(selector) {
       let cur = this;
@@ -506,10 +515,13 @@ function createSidecarDomSandbox({
     },
     setTimeout: (fn, ms) => {
       const id = timeoutIdSeed++;
-      const handle = setTimeout(() => {
-        activeTimeouts.delete(id);
-        fn();
-      }, Math.min(ms, 5));
+      const handle = setTimeout(
+        () => {
+          activeTimeouts.delete(id);
+          fn();
+        },
+        Math.min(ms, 5)
+      );
       activeTimeouts.set(id, handle);
       return id;
     },
@@ -668,7 +680,10 @@ test('R3-01 后端: buildSidecarSnapshot 解耦 bypassCache 与 manualQuota，�
         };
       }
       if (route === '/scan') {
-        return { ok: true, data: { conversation: body?.id || 'c1', latest: { used: 100, budget: 1000 } } };
+        return {
+          ok: true,
+          data: { conversation: body?.id || 'c1', latest: { used: 100, budget: 1000 } }
+        };
       }
       if (route === '/get-settings') {
         return { ok: true, data: { panelLanguage: 'zh-CN', autoQuotaRefreshEnabled: false } };
@@ -679,7 +694,7 @@ test('R3-01 后端: buildSidecarSnapshot 解耦 bypassCache 与 manualQuota，�
       broadcastCalls.push(quotaData);
       return { ok: true };
     },
-    async stop() { }
+    async stop() {}
   };
 
   try {
@@ -780,7 +795,13 @@ test('R3-01 前端: 仅顶部刷新按钮传 manualQuota=true，全部 9 处配�
       };
     }
     if (url === '/api/configure-launcher') {
-      return { ok: true, status: 200, async json() { return { ok: true, updated: ['a'] }; } };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { ok: true, updated: ['a'] };
+        }
+      };
     }
     return {
       ok: true,
@@ -856,8 +877,16 @@ test('R3-01 前端: 仅顶部刷新按钮传 manualQuota=true，全部 9 处配�
       act.trigger();
       await flushMicrotasks();
       assert.equal(snapshotPayloads.length, 1, `${act.name} should trigger one snapshot refresh`);
-      assert.equal(snapshotPayloads[0].bypassCache, true, `${act.name} should bypass sidecar snapshot cache`);
-      assert.equal(snapshotPayloads[0].manualQuota, false, `${act.name} must not set manualQuota=true`);
+      assert.equal(
+        snapshotPayloads[0].bypassCache,
+        true,
+        `${act.name} should bypass sidecar snapshot cache`
+      );
+      assert.equal(
+        snapshotPayloads[0].manualQuota,
+        false,
+        `${act.name} must not set manualQuota=true`
+      );
     }
   } finally {
     env.cleanup();
@@ -874,11 +903,23 @@ test('R3-02 并发安全: 慢速在途旧轮询快照因 mutationEpoch 变化或
       const def = createDeferred();
       pendingSnapshots.push({ body, def });
       const data = await def.promise;
-      return { ok: true, status: 200, async json() { return data; } };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return data;
+        }
+      };
     }
     if (url === '/api/invoke' && body.route === '/toggle-module') {
       if (proxyWriteGate) await proxyWriteGate.promise;
-      return { ok: true, status: 200, async json() { return { ok: true }; } };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { ok: true };
+        }
+      };
     }
     return {
       ok: true,
@@ -952,7 +993,13 @@ test('R3-02 无障碍: 模型自动检测候选框按 Escape 收起、阻止冒�
   const fetchImpl = async (url, init) => {
     const body = JSON.parse(init?.body || '{}');
     if (url === '/api/snapshot') {
-      return { ok: true, status: 200, async json() { return makeSnapshot(); } };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return makeSnapshot();
+        }
+      };
     }
     if (url === '/api/custom-models') {
       if (body.detect) {
@@ -983,7 +1030,13 @@ test('R3-02 无障碍: 模型自动检测候选框按 Escape 收起、阻止冒�
         }
       };
     }
-    return { ok: true, status: 200, async json() { return { ok: true }; } };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true };
+      }
+    };
   };
 
   const env = createSidecarDomSandbox({ fetchImpl });
@@ -1046,7 +1099,13 @@ test('R3-02 性能: ResizeObserver 仅在计算出的可见性布尔值实际变
   const fetchImpl = async (url) => {
     if (url === '/api/snapshot') {
       snapshotCount += 1;
-      return { ok: true, status: 200, async json() { return makeSnapshot(); } };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return makeSnapshot();
+        }
+      };
     }
     return {
       ok: true,

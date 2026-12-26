@@ -49,7 +49,13 @@ function buildMultiProviderConfig(baseUrl, subagentRouting) {
         apiKey: 'sk-cl-test',
         enabled: true,
         models: [
-          { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6', slot: 1612, enabled: true, tools: true }
+          {
+            id: 'claude-sonnet-4-6',
+            label: 'Claude Sonnet 4.6',
+            slot: 1612,
+            enabled: true,
+            tools: true
+          }
         ]
       },
       {
@@ -60,9 +66,7 @@ function buildMultiProviderConfig(baseUrl, subagentRouting) {
         baseUrl: baseUrl + '/oa/v1',
         apiKey: 'sk-oa-test',
         enabled: true,
-        models: [
-          { id: 'gpt-5-mini', label: 'GPT-5 Mini', slot: 1613, enabled: true, tools: true }
-        ]
+        models: [{ id: 'gpt-5-mini', label: 'GPT-5 Mini', slot: 1613, enabled: true, tools: true }]
       }
     ]
   };
@@ -76,13 +80,27 @@ function makeSubagentPayload(model, extra = {}) {
     ...(extra.isSubagent !== undefined ? { isSubagent: extra.isSubagent } : {}),
     request: {
       systemInstruction: {
-        parts: [{ text: extra.systemText ?? 'You are a research subagent invoked by a parent agent. Report back to the parent agent via send_message.' }]
+        parts: [
+          {
+            text:
+              extra.systemText ??
+              'You are a research subagent invoked by a parent agent. Report back to the parent agent via send_message.'
+          }
+        ]
       },
       tools: extra.tools ?? [
         {
           functionDeclarations: [
-            { name: 'read_file', description: 'Read file', parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } } } },
-            { name: 'send_message', description: 'Send message to parent', parameters: { type: 'OBJECT', properties: { msg: { type: 'STRING' } } } }
+            {
+              name: 'read_file',
+              description: 'Read file',
+              parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } } }
+            },
+            {
+              name: 'send_message',
+              description: 'Send message to parent',
+              parameters: { type: 'OBJECT', properties: { msg: { type: 'STRING' } } }
+            }
           ]
         }
       ],
@@ -101,8 +119,18 @@ test('Issue #372-1: subagentRouting 配置读写、校验与 saveQuickEffort 保
     targetModelId: '',
     slotOverrides: {}
   });
-  assert.throws(() => normalizeSubagentRouting({ mode: 'bogus' }, { strict: true }), /Invalid subagent routing mode/);
-  assert.throws(() => normalizeSubagentRouting({ mode: 'custom', slotOverrides: { bad_slot: 'x' } }, { strict: true }), /Invalid subagent slot key/);
+  assert.throws(
+    () => normalizeSubagentRouting({ mode: 'bogus' }, { strict: true }),
+    /Invalid subagent routing mode/
+  );
+  assert.throws(
+    () =>
+      normalizeSubagentRouting(
+        { mode: 'custom', slotOverrides: { bad_slot: 'x' } },
+        { strict: true }
+      ),
+    /Invalid subagent slot key/
+  );
 
   const initial = buildMultiProviderConfig('https://example.org', {
     mode: 'custom',
@@ -139,8 +167,17 @@ test('Issue #372-2: classifySubagentRequest 精确识别子代理与槽位，严
   const sirReq = makeSubagentPayload('sir_flash_lite');
   assert.equal(classifySubagentRequest(sirReq, genUrl).isSubagent, false);
 
-  for (const excluded of ['tab_autocomplete_v2', 'text-embedding-004', 'imagen-4', 'nano-banana-pro']) {
-    assert.equal(classifySubagentRequest(makeSubagentPayload(excluded), genUrl).isSubagent, false, `${excluded} 必须豁免`);
+  for (const excluded of [
+    'tab_autocomplete_v2',
+    'text-embedding-004',
+    'imagen-4',
+    'nano-banana-pro'
+  ]) {
+    assert.equal(
+      classifySubagentRequest(makeSubagentPayload(excluded), genUrl).isSubagent,
+      false,
+      `${excluded} 必须豁免`
+    );
   }
 
   const titleReq = {
@@ -157,7 +194,15 @@ test('Issue #372-2: classifySubagentRequest 精确识别子代理与槽位，严
     conversationId: 'conv-main-1',
     request: {
       systemInstruction: { parts: [{ text: 'You are Antigravity, an agentic AI assistant.' }] },
-      tools: [{ functionDeclarations: [{ name: 'read_file' }, { name: 'ask_question' }, { name: 'send_message' }] }],
+      tools: [
+        {
+          functionDeclarations: [
+            { name: 'read_file' },
+            { name: 'ask_question' },
+            { name: 'send_message' }
+          ]
+        }
+      ],
       contents: [{ role: 'user', parts: [{ text: 'Explain this repo' }] }]
     }
   };
@@ -190,7 +235,11 @@ test('Issue #372-2: classifySubagentRequest 精确识别子代理与槽位，严
   const nowMs = Date.now();
   const derivedCls = classifySubagentRequest(derivedReq, genUrl, {
     nowMs,
-    lastActiveCustom: { ref: 'prov_deepseek::deepseek-chat', conversationId: 'conv-main-1', at: nowMs - 5000 }
+    lastActiveCustom: {
+      ref: 'prov_deepseek::deepseek-chat',
+      conversationId: 'conv-main-1',
+      at: nowMs - 5000
+    }
   });
   assert.equal(derivedCls.isSubagent, true);
   assert.equal(derivedCls.reason, 'derived_child_conversation');
@@ -206,40 +255,54 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
 
     if (req.url.startsWith('/v1internal:')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        response: {
-          candidates: [{ index: 0, content: { role: 'model', parts: [{ text: `native:${body.model || 'unknown'}` }] }, finishReason: 'STOP' }]
-        }
-      }));
+      res.end(
+        JSON.stringify({
+          response: {
+            candidates: [
+              {
+                index: 0,
+                content: { role: 'model', parts: [{ text: `native:${body.model || 'unknown'}` }] },
+                finishReason: 'STOP'
+              }
+            ]
+          }
+        })
+      );
       return;
     }
     if (req.url === '/ds/v1/chat/completions') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        model: body.model,
-        choices: [{ message: { content: `deepseek:${body.model}` }, finish_reason: 'stop' }],
-        usage: { prompt_tokens: 10, completion_tokens: 5 }
-      }));
+      res.end(
+        JSON.stringify({
+          model: body.model,
+          choices: [{ message: { content: `deepseek:${body.model}` }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 10, completion_tokens: 5 }
+        })
+      );
       return;
     }
     if (req.url === '/cl/v1/messages') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        type: 'message',
-        model: body.model,
-        content: [{ type: 'text', text: `claude:${body.model}` }],
-        usage: { input_tokens: 12, output_tokens: 6 }
-      }));
+      res.end(
+        JSON.stringify({
+          type: 'message',
+          model: body.model,
+          content: [{ type: 'text', text: `claude:${body.model}` }],
+          usage: { input_tokens: 12, output_tokens: 6 }
+        })
+      );
       return;
     }
     if (req.url === '/oa/v1/responses') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        status: 'completed',
-        model: body.model,
-        output: [{ type: 'message', content: [{ text: `openai:${body.model}` }] }],
-        usage: { input_tokens: 8, output_tokens: 4 }
-      }));
+      res.end(
+        JSON.stringify({
+          status: 'completed',
+          model: body.model,
+          output: [{ type: 'message', content: [{ text: `openai:${body.model}` }] }],
+          usage: { input_tokens: 8, output_tokens: 4 }
+        })
+      );
       return;
     }
     res.writeHead(404);
@@ -252,7 +315,11 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
   const proxy = createCloudCodeContextProxy({
     allowLoopbackUpstreamForTest: true,
     upstreamUrl: base,
-    customModels: buildMultiProviderConfig(base, { mode: 'default', targetModelId: '', slotOverrides: {} })
+    customModels: buildMultiProviderConfig(base, {
+      mode: 'default',
+      targetModelId: '',
+      slotOverrides: {}
+    })
   });
   t.after(async () => {
     await proxy.stop({ restoreUpstream: false });
@@ -260,7 +327,12 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
     server.close();
   });
 
-  const state = await proxy.applyConfig({ enabled: true, overrides: {}, syncLs: false, skipProbe: true });
+  const state = await proxy.applyConfig({
+    enabled: true,
+    overrides: {},
+    syncLs: false,
+    skipProbe: true
+  });
   const postGen = async (payloadObj) => {
     const r = await fetch(state.localUrl + '/v1internal:generateContent', {
       method: 'POST',
@@ -275,7 +347,9 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
   assert.match(defaultOut, /native:gemini-3\.8-flash/);
   assert.equal(seen.at(-1).url, '/v1internal:generateContent');
 
-  proxy.updateCustomModels(buildMultiProviderConfig(base, { mode: 'follow_active', targetModelId: '', slotOverrides: {} }));
+  proxy.updateCustomModels(
+    buildMultiProviderConfig(base, { mode: 'follow_active', targetModelId: '', slotOverrides: {} })
+  );
   const mainDsOut = await postGen({
     modelId: 2610,
     conversationId: 'conv-main-follow',
@@ -286,7 +360,9 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
   });
   assert.match(mainDsOut, /deepseek:deepseek-chat/);
 
-  const subFollowOut = await postGen(makeSubagentPayload('gemini-3.8-flash', { conversationId: 'conv-sub-follow' }));
+  const subFollowOut = await postGen(
+    makeSubagentPayload('gemini-3.8-flash', { conversationId: 'conv-sub-follow' })
+  );
   assert.match(subFollowOut, /deepseek:deepseek-chat/);
   assert.equal(seen.at(-1).url, '/ds/v1/chat/completions');
   assert.equal(proxy.getStatus().lastSubagentRoute.mode, 'follow_active');
@@ -305,18 +381,26 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
     }
   });
   assert.match(switchedBackOut, /native:gemini-4-neon-high/);
-  const subAfterReleaseOut = await postGen(makeSubagentPayload('gemini-3.8-flash', { conversationId: 'conv-sub-after-release' }));
-  assert.match(subAfterReleaseOut, /native:gemini-3\.8-flash/, '主会话切回原生后 follow_active 不应再劫持子代理');
+  const subAfterReleaseOut = await postGen(
+    makeSubagentPayload('gemini-3.8-flash', { conversationId: 'conv-sub-after-release' })
+  );
+  assert.match(
+    subAfterReleaseOut,
+    /native:gemini-3\.8-flash/,
+    '主会话切回原生后 follow_active 不应再劫持子代理'
+  );
 
-  proxy.updateCustomModels(buildMultiProviderConfig(base, {
-    mode: 'custom',
-    targetModelId: 'prov_deepseek::deepseek-chat',
-    slotOverrides: {
-      flash_lite: 'prov_openai::gpt-5-mini',
-      flash: 'prov_deepseek::deepseek-flash',
-      pro: 'prov_claude::claude-sonnet-4-6'
-    }
-  }));
+  proxy.updateCustomModels(
+    buildMultiProviderConfig(base, {
+      mode: 'custom',
+      targetModelId: 'prov_deepseek::deepseek-chat',
+      slotOverrides: {
+        flash_lite: 'prov_openai::gpt-5-mini',
+        flash: 'prov_deepseek::deepseek-flash',
+        pro: 'prov_claude::claude-sonnet-4-6'
+      }
+    })
+  );
 
   const outLite = await postGen(makeSubagentPayload('gemini-2.5-flash-lite'));
   assert.match(outLite, /openai:gpt-5-mini/);
@@ -345,8 +429,15 @@ test('Issue #372-3: 反代层端到端验证 default 零回归 / follow_active �
 });
 
 test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、无原生 <select> 与保存契约', async () => {
-  const uiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
-  assert.doesNotMatch(uiSrc, /createElement\(['"]select['"]\)/, '禁止使用原生丑陋白底 <select> 元素');
+  const uiSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
+    'utf8'
+  );
+  assert.doesNotMatch(
+    uiSrc,
+    /createElement\(['"]select['"]\)/,
+    '禁止使用原生丑陋白底 <select> 元素'
+  );
 
   const createEl = (tag) => {
     const el = {
@@ -364,25 +455,51 @@ test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、�
       textContent: '',
       classList: {
         _set: new Set(),
-        add(c) { this._set.add(c); el.className = [...this._set].join(' '); },
-        remove(c) { this._set.delete(c); el.className = [...this._set].join(' '); },
-        contains(c) { return this._set.has(c); }
+        add(c) {
+          this._set.add(c);
+          el.className = [...this._set].join(' ');
+        },
+        remove(c) {
+          this._set.delete(c);
+          el.className = [...this._set].join(' ');
+        },
+        contains(c) {
+          return this._set.has(c);
+        }
       },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
-      removeAttribute(k) { delete this.attrs[k]; },
-      appendChild(child) { this.children.push(child); child.parentNode = this; return child; },
-      replaceChildren(...nodes) { this.children = []; for (const n of nodes) this.appendChild(n); },
-      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
+      },
+      removeAttribute(k) {
+        delete this.attrs[k];
+      },
+      appendChild(child) {
+        this.children.push(child);
+        child.parentNode = this;
+        return child;
+      },
+      replaceChildren(...nodes) {
+        this.children = [];
+        for (const n of nodes) this.appendChild(n);
+      },
+      addEventListener(ev, fn) {
+        (this.listeners[ev] ||= []).push(fn);
+      },
       removeEventListener() {},
       contains(target) {
         if (target === this) return true;
         return this.children.some((c) => typeof c.contains === 'function' && c.contains(target));
       },
       click() {
-        for (const fn of (this.listeners.click || [])) fn({ target: this, stopPropagation() {}, preventDefault() {} });
+        for (const fn of this.listeners.click || [])
+          fn({ target: this, stopPropagation() {}, preventDefault() {} });
       },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
       querySelectorAll(sel) {
         const out = [];
         const match = (node) => {
@@ -392,11 +509,14 @@ test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、�
             const val = node.getAttribute?.(attrM[1]);
             return attrM[2] !== undefined ? val === attrM[2] : val !== null;
           }
-          if (sel.startsWith('.')) return String(node.className || '').split(/\s+/).includes(sel.slice(1));
+          if (sel.startsWith('.'))
+            return String(node.className || '')
+              .split(/\s+/)
+              .includes(sel.slice(1));
           return node.tagName === sel.toUpperCase();
         };
         const walk = (node) => {
-          for (const ch of (node.children || [])) {
+          for (const ch of node.children || []) {
             if (match(ch)) out.push(ch);
             walk(ch);
           }
@@ -439,13 +559,19 @@ test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、�
   const sandbox = {
     document: doc,
     window: { dispatchEvent() {}, localStorage: { getItem: () => null, setItem() {} } },
-    CustomEvent: function (name, init) { this.type = name; this.detail = init?.detail; },
+    CustomEvent: function (name, init) {
+      this.type = name;
+      this.detail = init?.detail;
+    },
     URL,
     structuredClone,
     t: (k) => k,
     console
   };
-  const api = vm.runInNewContext(`${uiSrc}\n;({ createExternalModelsController, buildExternalModelsCenterCss });`, sandbox);
+  const api = vm.runInNewContext(
+    `${uiSrc}\n;({ createExternalModelsController, buildExternalModelsCenterCss });`,
+    sandbox
+  );
 
   const css = api.buildExternalModelsCenterCss();
   assert.match(css, /\.ctx-ext-subagent-card/, '样式应包含子代理设置卡片');
@@ -462,7 +588,13 @@ test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、�
           providers: req.save.providers
         };
       }
-      return { ok: true, config: structuredClone(serverConfig), presets: require(path.join(ROOT, 'lib', 'provider-catalog.js')).presets, prices: {}, lsAttached: true };
+      return {
+        ok: true,
+        config: structuredClone(serverConfig),
+        presets: require(path.join(ROOT, 'lib', 'provider-catalog.js')).presets,
+        prices: {},
+        lsAttached: true
+      };
     }
   });
 
@@ -481,7 +613,10 @@ test('Issue #372-4: 前端 external-models-ui.js 子代理 DIY 路由交互、�
   const flashOpt = flashMenu.querySelector('[data-value="official_deepseek::deepseek-flash"]');
   assert.ok(flashOpt);
   flashOpt.click();
-  assert.equal(ctrl.getState().subagentRouting.slotOverrides.flash, 'official_deepseek::deepseek-flash');
+  assert.equal(
+    ctrl.getState().subagentRouting.slotOverrides.flash,
+    'official_deepseek::deepseek-flash'
+  );
 
   await ctrl.save();
   assert.equal(savedPayloads.length, 1);

@@ -122,7 +122,9 @@ function createInteractiveDom() {
   }
 
   function matchesSelector(node, sel) {
-    return String(sel || '').split(',').some((part) => matchesSimple(node, part));
+    return String(sel || '')
+      .split(',')
+      .some((part) => matchesSimple(node, part));
   }
 
   function addMapListener(map, type, fn) {
@@ -169,13 +171,17 @@ function createInteractiveDom() {
       type: '',
       autocomplete: '',
       isConnected: true,
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() { return attrs.get('class') || ''; },
+      get className() {
+        return attrs.get('class') || '';
+      },
       set className(v) {
         const s = String(v || '');
         attrs.set('class', s);
@@ -198,7 +204,9 @@ function createInteractiveDom() {
           attrs.set('class', Array.from(classSet).join(' '));
           return on;
         },
-        contains(item) { return classSet.has(item); }
+        contains(item) {
+          return classSet.has(item);
+        }
       },
       get textContent() {
         if (node.children.length > 0) return node.children.map((ch) => ch.textContent).join('');
@@ -225,8 +233,12 @@ function createInteractiveDom() {
           node.hidden = true;
         }
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
       removeAttribute(k) {
         attrs.delete(String(k));
         if (k === 'hidden') node.hidden = false;
@@ -261,7 +273,9 @@ function createInteractiveDom() {
         }
         return false;
       },
-      matches(sel) { return matchesSelector(node, sel); },
+      matches(sel) {
+        return matchesSelector(node, sel);
+      },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -281,7 +295,9 @@ function createInteractiveDom() {
         walk(node);
         return out;
       },
-      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return node.querySelectorAll(sel)[0] || null;
+      },
       addEventListener(type, fn, opts) {
         const useCapture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
         addMapListener(useCapture ? captureListeners : bubbleListeners, type, fn);
@@ -290,8 +306,12 @@ function createInteractiveDom() {
         const useCapture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
         removeMapListener(useCapture ? captureListeners : bubbleListeners, type, fn);
       },
-      _getCaptureListeners(type) { return captureListeners.get(type) || []; },
-      _getBubbleListeners(type) { return bubbleListeners.get(type) || []; },
+      _getCaptureListeners(type) {
+        return captureListeners.get(type) || [];
+      },
+      _getBubbleListeners(type) {
+        return bubbleListeners.get(type) || [];
+      },
       dispatch(type, ev = {}) {
         const ancestors = [];
         let cur = node;
@@ -308,8 +328,12 @@ function createInteractiveDom() {
           defaultPrevented: false,
           _stopped: false,
           _immediateStopped: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this._stopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this._stopped = true;
+          },
           stopImmediatePropagation() {
             this._stopped = true;
             this._immediateStopped = true;
@@ -320,20 +344,22 @@ function createInteractiveDom() {
           ...ev
         };
         for (const item of captureChain) {
-          const list = item === win
-            ? (winCaptureListeners.get(type) || [])
-            : item === doc
-              ? (docCaptureListeners.get(type) || [])
-              : item._getCaptureListeners(type);
+          const list =
+            item === win
+              ? winCaptureListeners.get(type) || []
+              : item === doc
+                ? docCaptureListeners.get(type) || []
+                : item._getCaptureListeners(type);
           invokeListenerList(list, eventObj, item);
           if (eventObj._stopped) return eventObj;
         }
         for (const item of bubbleChain) {
-          const list = item === win
-            ? (winBubbleListeners.get(type) || [])
-            : item === doc
-              ? (docBubbleListeners.get(type) || [])
-              : item._getBubbleListeners(type);
+          const list =
+            item === win
+              ? winBubbleListeners.get(type) || []
+              : item === doc
+                ? docBubbleListeners.get(type) || []
+                : item._getBubbleListeners(type);
           invokeListenerList(list, eventObj, item);
           if (eventObj._stopped) return eventObj;
         }
@@ -345,7 +371,9 @@ function createInteractiveDom() {
       focus() {
         if (node.ownerDocument) node.ownerDocument.activeElement = node;
       },
-      getRootNode() { return node.ownerDocument; }
+      getRootNode() {
+        return node.ownerDocument;
+      }
     };
     return node;
   }
@@ -353,8 +381,12 @@ function createInteractiveDom() {
   doc = {
     activeElement: null,
     defaultView: null,
-    createElement(tag) { return createNode(tag, doc); },
-    createElementNS(_ns, tag) { return createNode(tag, doc); },
+    createElement(tag) {
+      return createNode(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return createNode(tag, doc);
+    },
     addEventListener(type, fn, opts) {
       const useCapture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
       addMapListener(useCapture ? docCaptureListeners : docBubbleListeners, type, fn);
@@ -397,7 +429,7 @@ function loadExtModelsInVm(dict = null) {
         this.detail = init?.detail;
       }
     },
-    t: (key) => (dict && Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key),
+    t: (key) => (dict && Object.hasOwn(dict, key) ? dict[key] : key),
     URL,
     Date,
     Math,
@@ -436,7 +468,11 @@ test('R31-03a: payload() 遇到空 turn、缺失 parts 或非数组 parts 时不
   };
 
   for (const proto of ['chat', 'responses', 'claude', 'deepseek']) {
-    const out = payload({ protocol: proto, id: proto === 'deepseek' ? 'deepseek-chat' : 'demo-model' }, body, true);
+    const out = payload(
+      { protocol: proto, id: proto === 'deepseek' ? 'deepseek-chat' : 'demo-model' },
+      body,
+      true
+    );
     const list = proto === 'responses' ? out.input : out.messages;
     assert.equal(list.length, 2);
     assert.equal(list[0].role, 'user');
@@ -446,19 +482,49 @@ test('R31-03a: payload() 遇到空 turn、缺失 parts 或非数组 parts 时不
 
 test('R31-03b: Claude SSE 流式 tool_use 与末尾快照 m.content 按 item.id 查重合并且补齐缺失参数', async (t) => {
   const base = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) { }
+    for await (const _ of req) {
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const sseEvents = [
-      { type: 'message_start', message: { id: 'msg_1', model: 'claude-sonnet-4-6', content: [], usage: { input_tokens: 40 } } },
-      { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_streamed', name: 'read_file', input: {} } },
-      { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"path":' } },
-      { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '"a.js"}' } },
-      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_backfill', name: 'grep_search', input: {} } },
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg_1',
+          model: 'claude-sonnet-4-6',
+          content: [],
+          usage: { input_tokens: 40 }
+        }
+      },
+      {
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'tool_use', id: 'toolu_streamed', name: 'read_file', input: {} }
+      },
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '{"path":' }
+      },
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '"a.js"}' }
+      },
+      {
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'tool_use', id: 'toolu_backfill', name: 'grep_search', input: {} }
+      },
       {
         type: 'message',
         content: [
           { type: 'tool_use', id: 'toolu_streamed', name: 'read_file', input: { path: 'a.js' } },
-          { type: 'tool_use', id: 'toolu_backfill', name: 'grep_search', input: { query: 'needle' } },
+          {
+            type: 'tool_use',
+            id: 'toolu_backfill',
+            name: 'grep_search',
+            input: { query: 'needle' }
+          },
           { type: 'tool_use', id: 'toolu_snapshot_only', name: 'list_dir', input: { dir: '.' } }
         ]
       },
@@ -525,7 +591,11 @@ test('R31-04a: 模型单价抽屉将内置参考价放进 placeholder 而非 inp
         savedPayload = structuredClone(req.save);
         return {
           ok: true,
-          config: { enabled: req.save.enabled, subagentRouting: req.save.subagentRouting, providers: req.save.providers },
+          config: {
+            enabled: req.save.enabled,
+            subagentRouting: req.save.subagentRouting,
+            providers: req.save.providers
+          },
           presets: [],
           prices: {
             'deepseek-chat': { input: 0.27, output: 1.1, cache: 0.07, write: 0.34 }
@@ -741,9 +811,7 @@ test('R31-04c: 多中转站启用同名模型时，子代理下拉与模型卡�
             protocol: 'chat',
             baseUrl: 'https://node1.anon.example/v1',
             enabled: true,
-            models: [
-              { slot: 1633, id: 'gpt-5', label: 'GPT-5', enabled: true }
-            ]
+            models: [{ slot: 1633, id: 'gpt-5', label: 'GPT-5', enabled: true }]
           },
           {
             id: 'relay_unnamed_2',
@@ -751,9 +819,7 @@ test('R31-04c: 多中转站启用同名模型时，子代理下拉与模型卡�
             protocol: 'chat',
             baseUrl: 'https://node2.anon.example/v1',
             enabled: true,
-            models: [
-              { slot: 1634, id: 'gpt-5', label: 'GPT-5', enabled: true }
-            ]
+            models: [{ slot: 1634, id: 'gpt-5', label: 'GPT-5', enabled: true }]
           },
           {
             id: 'relay_disabled',
@@ -761,9 +827,7 @@ test('R31-04c: 多中转站启用同名模型时，子代理下拉与模型卡�
             protocol: 'chat',
             baseUrl: 'https://disabled.example/v1',
             enabled: false,
-            models: [
-              { slot: 1635, id: 'unique-a', label: 'Unique Model A', enabled: true }
-            ]
+            models: [{ slot: 1635, id: 'unique-a', label: 'Unique Model A', enabled: true }]
           }
         ]
       },
@@ -791,17 +855,38 @@ test('R31-04c: 多中转站启用同名模型时，子代理下拉与模型卡�
   const optAnon2 = byValue.get('relay_unnamed_2::gpt-5');
   const optUnique = byValue.get('relay_a::unique-a');
 
-  assert.equal(optA.querySelector('.ctx-ext-select-opt-sub').textContent, 'Shared Relay (alpha.relay-hub.example.com)');
-  assert.equal(optA.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'), 'true');
-  assert.equal(optB.querySelector('.ctx-ext-select-opt-sub').textContent, 'Shared Relay (beta.relay-hub.example.com:8443)');
-  assert.equal(optB.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'), 'true');
+  assert.equal(
+    optA.querySelector('.ctx-ext-select-opt-sub').textContent,
+    'Shared Relay (alpha.relay-hub.example.com)'
+  );
+  assert.equal(
+    optA.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'),
+    'true'
+  );
+  assert.equal(
+    optB.querySelector('.ctx-ext-select-opt-sub').textContent,
+    'Shared Relay (beta.relay-hub.example.com:8443)'
+  );
+  assert.equal(
+    optB.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'),
+    'true'
+  );
 
   assert.equal(optAnon1.querySelector('.ctx-ext-select-opt-sub').textContent, 'node1.anon.example');
-  assert.equal(optAnon1.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'), 'true');
+  assert.equal(
+    optAnon1.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'),
+    'true'
+  );
   assert.equal(optAnon2.querySelector('.ctx-ext-select-opt-sub').textContent, 'node2.anon.example');
-  assert.equal(optAnon2.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'), 'true');
+  assert.equal(
+    optAnon2.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'),
+    'true'
+  );
 
-  assert.equal(optUnique.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'), null);
+  assert.equal(
+    optUnique.querySelector('.ctx-ext-select-opt-sub').getAttribute('data-ext-provider-disambig'),
+    null
+  );
 
   optB.click();
   assert.match(
@@ -819,17 +904,26 @@ test('R31-04c: 多中转站启用同名模型时，子代理下拉与模型卡�
   const nameInp = container.querySelector('[data-ext-field="provider-name"]');
   nameInp.value = 'Relay Alpha Distinct';
   nameInp.dispatch('input');
-  assert.equal(cardsA[0].querySelector('[data-ext-provider-badge="true"]').textContent, 'Relay Alpha Distinct');
+  assert.equal(
+    cardsA[0].querySelector('[data-ext-provider-badge="true"]').textContent,
+    'Relay Alpha Distinct'
+  );
 
   const swA = cardsA[0].querySelector('.ctx-ext-switch');
   swA.click();
   assert.equal(cardsA[0].querySelector('[data-ext-provider-badge="true"]'), null);
   swA.click();
-  assert.equal(cardsA[0].querySelector('[data-ext-provider-badge="true"]').textContent, 'Relay Alpha Distinct');
+  assert.equal(
+    cardsA[0].querySelector('[data-ext-provider-badge="true"]').textContent,
+    'Relay Alpha Distinct'
+  );
 
   ctrl.setActiveProvider('relay_unnamed_1');
   const cardsAnon1 = container.querySelectorAll('.ctx-ext-model-card');
-  assert.equal(cardsAnon1[0].querySelector('[data-ext-provider-badge="true"]').textContent, 'node1.anon.example');
+  assert.equal(
+    cardsAnon1[0].querySelector('[data-ext-provider-badge="true"]').textContent,
+    'node1.anon.example'
+  );
 
   ctrl.destroy();
 });
