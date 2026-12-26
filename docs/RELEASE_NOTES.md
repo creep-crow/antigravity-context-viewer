@@ -1,50 +1,58 @@
-# v1.1.95
+# v1.1.96
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.95_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.95_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.95_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.95.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.96_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.96_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.96_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.96.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **配额快照实时对账、候选账号刷新前状态复核与单调时间戳保护 (#593)**. 统一拦截非实时缓存快照、跨账号切换与有效配额池变更时的误入账结算; 将候选账号并发刷新上限约束在 `[1, 4]`, 在出队与异步门禁返回后实时重读账号记录、候选列表及 `authInvalid` / `suspended` / `disabled` (`proxy_disabled`、`proxyDisabled`) 禁查状态并在取令牌与发请求前短路, 同时在直查写回比较样本、账本与快照前复用同账号时间戳单调校验.
-- **跨端 Token / 缓存命中率口径统一、跨午夜估算合并与全屏卡片 01/12 及内核透视计时对齐 (#593)**. 在核心、CLI 监控与账本导出间统一 `cache` 别名、显式 `totalTokens` 优先级及 `cacheCreationTokensIncluded` / `inputIncludesCache` 归一化, 修复单轮命中率重复计入 `cacheWriteTokens` 的偏差; 保留混合副本合并时的 `midnightEstimated` 跨午夜基准, 按池建立历史配额二分索引, 并将全屏会话面板卡片 01/12 与内核透视的实测/归因时长及原始时间窗口筛选对齐.
-- **VS Code Webview 双极性状态反馈与 POSIX CLI 状态栏脚本归属保护 (#593)**. 为 VS Code 扩展补充连接诊断横幅与文件抽屉状态反馈, 接入明暗双极性 WCAG 对比度令牌 (`>= 4.5:1`) 与轻量省内存模式动效停用; 将 CLI 状态栏受管判定升级为受管路径与脚本专属标记联合核验, 保护同名第三方脚本原值备份与用户后续自定义配置, 并为 `sh -c` 回退分支补齐附加参数透传, 并继续优化.
+- **流式可恢复会话批量管理、WAL 预写中断恢复与冲突安全回滚 (#594)**. 将批量删除、归档清理与迁移升级为 64 KiB 有界流式并发管道, 在首次磁盘变更前预写 `tx-wal.json` 并在重启或默认撤销时自动定向恢复未结事务; 删除前先移入同卷隔离区核对快照并将备份后新追加/改写的数据增量同步入备份, 仅在全量恢复且清单落盘成功后才标记 `rolledBackAt`, 并在回滚发现原路径有新建同名文件时自动生成冲突保留副本而非覆盖删除.
+- **对话导出全字段先脱敏后截断、按需流式落盘与勾选框主题令牌对齐 (#594)**. 新增单条与批量导出脱敏选项 (默认遮罩密钥与凭据, 可选遮罩邮箱与本机路径), 统一覆盖正文、结构化敏感键名 (含短值、纯数字密码、数组成员与多段 Cookie 头)、标签、派生 hashtags、项目名、标题与建议文件名, 严格遵循先识别脱敏再执行长度截断并保守遮罩未闭合私钥块; 批量导出按目标格式按需渲染流式落盘以降低大体积导出内存占用, 并将单条与批量导出勾选框统一接入 `colors.js` 主题令牌, 并继续优化.
 
 ### 致谢
 
-- 感谢社区贡献者 @creep-crow (#593) 提交配额快照对账、跨客户端 Token 与延迟统计口径统一、VS Code 状态反馈与 POSIX 状态栏脚本改进.
+- 感谢社区贡献者 @creep-crow (#594) 提交流式可恢复会话批量操作、异步搜索/统计并发池与导出对话脱敏功能.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1195-en">
+<details id="v1196-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.95_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.95_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.95_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.95.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.96_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.96_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.96_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.96.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Live Quota Snapshot Reconciliation, Pre-Dispatch Candidate Revalidation & Monotonic Timestamps (#593)**. Blocked non-live cached snapshots, account switches, and active-pool transitions from premature ledger settlement; clamped candidate refresh concurrency to `[1, 4]` while re-verifying live candidate membership and `authInvalid` / `suspended` / `disabled` (`proxy_disabled`, `proxyDisabled`) state before token acquisition or network calls, and enforced monotonic same-account timestamp checks across direct queries.
-- **Unified Cross-Client Token & Cache Hit-Rate Specs, Midnight Estimate Merging & Card 01/12 / Kernel X-Ray Timing Alignment (#593)**. Unified `cache` aliases, explicit `totalTokens` precedence, and `cacheCreationTokensIncluded` / `inputIncludesCache` normalization across core, CLI monitor, and ledger exports without double-counting `cacheWriteTokens`; preserved `midnightEstimated` baselines across mixed-replica merges, added pool-indexed binary search in Usage Billing Center, and aligned Full Session Panel Cards 01/12 and Kernel X-Ray measured vs. attributed timings.
-- **Cross-Polarity VS Code Webview Feedback & Ownership-Verified POSIX CLI Statusline Scripts (#593)**. Added VS Code connection banners and file-drawer feedback with dual-polarity WCAG AA contrast calibration (`>= 4.5:1`) and Lite Mode spinner unloading; required both managed path and script marker verification before claiming CLI `statusLine` ownership so third-party scripts and custom user edits stay backed up and intact, alongside positional argument forwarding in `sh -c` fallbacks, with continued optimizations.
+- **Streamed Recoverable Batch Session Operations, WAL Crash Recovery & Conflict-Safe Rollback (#594)**. Upgraded batch deletion, archive cleanup, and project migration to bounded 64 KiB streaming worker pools with pre-mutation `tx-wal.json` journaling for automatic crash recovery; quarantined targets on the same volume to sync late-arriving messages before removal, marked `rolledBackAt` only after full manifest-verified compensation, and preserved newly created files via conflict-safe copies during undo/rollback.
+- **Pre-Truncation Conversation Export Redaction, On-Demand Format Streaming & Theme-Token Checkboxes (#594)**. Added secret/credential (default) and email/local-path (opt-in) redaction across single and batch exports covering body text, structured sensitive keys (including short values, numeric passwords, array items, and multi-segment Cookies), tags, hashtags, project names, titles, and suggested filenames prior to truncation; streamed batch exports per target format without retaining redundant Markdown copies, and aligned export checkboxes with `colors.js` theme tokens, with continued optimizations.
 
 ### Credits
 
-- Community contribution by @creep-crow (#593).
+- Community contribution by @creep-crow (#594).
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.96 - 2026-12-27
+
+### 简体中文
+- 为会话批量删除、归档清理与迁移引入 64 KiB 有界流式管道、`tx-wal.json` 预写中断恢复、同卷隔离区增量补齐与回滚新建文件无损保留保护, 并同步升级异步会话搜索与存储统计并发池收尾控制 (`#594`, 感谢 @creep-crow).
+- 为单条与批量会话导出新增先脱敏后截断的全字段敏感信息遮罩 (覆盖正文、结构化敏感键值、多段 Cookie、标签、项目、标题与文件名) 与命中统计闭合, 改为按目标格式按需流式落盘, 并将导出勾选框统一接入 `colors.js` 主题令牌, 并继续优化 (`#594`).
+
+### English
+- Upgraded batch session deletion, archive cleanup, and migration with bounded 64 KiB streaming pools, pre-mutation `tx-wal.json` crash recovery, same-volume quarantine delta sync, and conflict-safe rollback preservation alongside drained search/storage worker pools (`#594`, thanks to @creep-crow).
+- Added pre-truncation full-field conversation export redaction (covering body text, structured sensitive keys, multi-part Cookies, tags, project names, titles, and filenames) with complete hit accounting, on-demand per-format batch streaming, and `colors.js` theme-token checkbox alignment, with continued optimizations (`#594`).
 
 ## v1.1.95 - 2026-12-27
 
