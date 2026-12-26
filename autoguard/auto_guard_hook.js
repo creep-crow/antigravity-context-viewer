@@ -25,7 +25,8 @@ const DEFAULT_RULES = {
     {
       id: 'deny-root-wipe',
       label: '系统盘或根目录递归删除 (rm -rf / 或删盘符根目录)',
-      pattern: '(rm\\s+-[a-z]*r[a-z]*f[a-z]*\\s+(/|[a-z]:\\\\?\\s*$)|rd\\s+/s\\s+/q\\s+[a-z]:\\\\\\s*$|Remove-Item\\b.*[a-z]:\\\\["\']?\\s+.*-Recurse)',
+      pattern:
+        '(rm\\s+-[a-z]*r[a-z]*f[a-z]*\\s+(/|[a-z]:\\\\?\\s*$)|rd\\s+/s\\s+/q\\s+[a-z]:\\\\\\s*$|Remove-Item\\b.*[a-z]:\\\\["\']?\\s+.*-Recurse)',
       enabled: true
     }
   ],
@@ -33,37 +34,43 @@ const DEFAULT_RULES = {
     {
       id: 'ask-recursive-delete',
       label: '递归或强制删除文件/目录 (rm -rf / Remove-Item -Recurse / rd /s)',
-      pattern: '(\\brm\\s+-[a-z]*[rf]|\\bRemove-Item\\b.*-(Recurse|Force)|\\brd\\s+/s|\\brmdir\\s+/s|\\bdel\\s+/[sfq])',
+      pattern:
+        '(\\brm\\s+-[a-z]*[rf]|\\bRemove-Item\\b.*-(Recurse|Force)|\\brd\\s+/s|\\brmdir\\s+/s|\\bdel\\s+/[sfq])',
       enabled: true
     },
     {
       id: 'ask-git-destructive',
       label: '高危 Git 操作 (push --force / reset --hard / clean -f / branch -D / rebase)',
-      pattern: '\\bgit\\s+(push\\s+.*(--force|-f\\b|--force-with-lease)|reset\\s+--hard|clean\\s+-[a-z]*f|branch\\s+-D|rebase\\b)',
+      pattern:
+        '\\bgit\\s+(push\\s+.*(--force|-f\\b|--force-with-lease)|reset\\s+--hard|clean\\s+-[a-z]*f|branch\\s+-D|rebase\\b)',
       enabled: true
     },
     {
       id: 'ask-remote-pipe-exec',
       label: '远程脚本下载并直接执行 (irm/curl/wget | iex/bash/sh)',
-      pattern: '(irm|Invoke-RestMethod|Invoke-WebRequest|curl|wget)\\b.*\\|\\s*(iex|Invoke-Expression|bash|sh|pwsh|powershell)',
+      pattern:
+        '(irm|Invoke-RestMethod|Invoke-WebRequest|curl|wget)\\b.*\\|\\s*(iex|Invoke-Expression|bash|sh|pwsh|powershell)',
       enabled: true
     },
     {
       id: 'ask-system-reg-proc',
       label: '注册表/系统服务/强制杀进程/关机网络配置',
-      pattern: '(\\breg\\s+(add|delete|import)|\\btaskkill\\s+/f|\\bsc(\\.exe)?\\s+(delete|stop|config)|\\bshutdown\\b|\\bbcdedit\\b|\\bnetsh\\b|\\bSet-ExecutionPolicy\\b)',
+      pattern:
+        '(\\breg\\s+(add|delete|import)|\\btaskkill\\s+/f|\\bsc(\\.exe)?\\s+(delete|stop|config)|\\bshutdown\\b|\\bbcdedit\\b|\\bnetsh\\b|\\bSet-ExecutionPolicy\\b)',
       enabled: true
     },
     {
       id: 'ask-sensitive-paths',
       label: '敏感凭据路径 (.ssh / .aws / .git-credentials / .env / 私钥)',
-      pattern: '(\\.ssh[/\\\\]|\\.aws[/\\\\]|\\.git-credentials|(^|[/\\\\\\s"\'])\\.env(\\b|\\.)|id_rsa|id_ed25519)',
+      pattern:
+        '(\\.ssh[/\\\\]|\\.aws[/\\\\]|\\.git-credentials|(^|[/\\\\\\s"\'])\\.env(\\b|\\.)|id_rsa|id_ed25519)',
       enabled: true
     },
     {
       id: 'ask-global-pkg',
       label: '全局软件包安装或卸载 (npm -g / winget / choco / scoop)',
-      pattern: '(\\bnpm\\s+(install|i|uninstall|rm)\\s+.*(-g|--global)|\\bwinget\\s+(install|uninstall|upgrade)|\\bchoco\\s+(install|uninstall)|\\bscoop\\s+(install|uninstall))',
+      pattern:
+        '(\\bnpm\\s+(install|i|uninstall|rm)\\s+.*(-g|--global)|\\bwinget\\s+(install|uninstall|upgrade)|\\bchoco\\s+(install|uninstall)|\\bscoop\\s+(install|uninstall))',
       enabled: true
     }
   ],
@@ -77,13 +84,15 @@ const DEFAULT_RULES = {
     {
       id: 'allow-dev-build-test',
       label: '常见开发构建与测试命令 (npm/pnpm/yarn/pytest/python/node/go/cargo/dotnet)',
-      pattern: '^\\s*(npm|pnpm|yarn|npx|pytest|python|py|node|go|cargo|dotnet)\\s+(test|run|build|check|lint|fmt|typecheck|--version|-v|list)\\b',
+      pattern:
+        '^\\s*(npm|pnpm|yarn|npx|pytest|python|py|node|go|cargo|dotnet)\\s+(test|run|build|check|lint|fmt|typecheck|--version|-v|list)\\b',
       enabled: true
     },
     {
       id: 'allow-pwsh-readonly',
       label: 'PowerShell 只读查询 (Get-ChildItem / Get-Content / Test-Path / Select-String)',
-      pattern: '^\\s*(Get-ChildItem|Get-Content|Test-Path|Select-String|Get-Command|Get-Item|Get-Process|Write-Output)\\b',
+      pattern:
+        '^\\s*(Get-ChildItem|Get-Content|Test-Path|Select-String|Get-Command|Get-Item|Get-Process|Write-Output)\\b',
       enabled: true
     }
   ]
@@ -98,12 +107,18 @@ function resolveStateDir(options = {}) {
   }
   const home = options.homeDir || os.homedir();
   if (process.platform === 'win32') {
-    return path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'AntigravityContextMeter');
+    return path.join(
+      process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
+      'AntigravityContextMeter'
+    );
   }
   if (process.platform === 'darwin') {
     return path.join(home, 'Library', 'Application Support', 'AntigravityContextMeter');
   }
-  return path.join(process.env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'AntigravityContextMeter');
+  return path.join(
+    process.env.XDG_STATE_HOME || path.join(home, '.local', 'state'),
+    'AntigravityContextMeter'
+  );
 }
 
 function readJsonSafe(filePath) {
@@ -120,7 +135,8 @@ function readJsonSafe(filePath) {
 function loadEffectiveConfig(options = {}) {
   const stateDir = resolveStateDir(options);
   const modCfg = readJsonSafe(path.join(stateDir, 'modules.json'));
-  const agCfg = modCfg && modCfg.modules && modCfg.modules.autoguard ? modCfg.modules.autoguard : {};
+  const agCfg =
+    modCfg && modCfg.modules && modCfg.modules.autoguard ? modCfg.modules.autoguard : {};
   const customRules = readJsonSafe(path.join(stateDir, 'autoguard_rules.json')) || {};
   const validModes = new Set(['smart', 'strict_auto', 'guard_only']);
   const mode = validModes.has(agCfg.mode) ? agCfg.mode : 'smart';
@@ -129,9 +145,13 @@ function loadEffectiveConfig(options = {}) {
     enabled: agCfg.enabled !== false,
     mode,
     protectOutsideWorkspace: agCfg.protectOutsideWorkspace !== false,
-    denyRules: Array.isArray(customRules.denyRules) ? customRules.denyRules : DEFAULT_RULES.denyRules,
+    denyRules: Array.isArray(customRules.denyRules)
+      ? customRules.denyRules
+      : DEFAULT_RULES.denyRules,
     askRules: Array.isArray(customRules.askRules) ? customRules.askRules : DEFAULT_RULES.askRules,
-    allowRules: Array.isArray(customRules.allowRules) ? customRules.allowRules : DEFAULT_RULES.allowRules
+    allowRules: Array.isArray(customRules.allowRules)
+      ? customRules.allowRules
+      : DEFAULT_RULES.allowRules
   };
 }
 
@@ -143,13 +163,17 @@ function extractToolTarget(toolCall) {
     return { kind: 'command', toolName: name, target: cmd };
   }
   if (FILE_WRITE_TOOLS.has(name)) {
-    const filePath = String(args.Path ?? args.TargetFile ?? args.AbsolutePath ?? args.path ?? '').trim();
+    const filePath = String(
+      args.Path ?? args.TargetFile ?? args.AbsolutePath ?? args.path ?? ''
+    ).trim();
     return { kind: 'file', toolName: name, target: filePath };
   }
   return { kind: 'other', toolName: name, target: JSON.stringify(args).slice(0, 300) };
 }
 
 const MAX_SYMLINK_DEPTH = 40;
+const MAX_NESTED_DEPTH = 8;
+const MAX_SCAN_DEPTH = 64;
 
 function toAbsolutePath(rawPath) {
   let p = String(rawPath || '').trim();
@@ -234,17 +258,15 @@ function resolveCanonicalPath(rawPath, depth = 0) {
         return { ok: false, path: '', errorCode: linkErr?.code || 'ERR' };
       }
       const nextBase = path.resolve(realParent, linkTarget);
-      const nextPath = remaining.length > 0
-        ? path.join(nextBase, ...[...remaining].reverse())
-        : nextBase;
+      const nextPath =
+        remaining.length > 0 ? path.join(nextBase, ...[...remaining].reverse()) : nextBase;
       return resolveCanonicalPath(nextPath, depth + 1);
     }
 
     try {
       const realCur = fs.realpathSync(cur);
-      const finalPath = remaining.length > 0
-        ? path.join(realCur, ...[...remaining].reverse())
-        : realCur;
+      const finalPath =
+        remaining.length > 0 ? path.join(realCur, ...[...remaining].reverse()) : realCur;
       return { ok: true, path: finalPath };
     } catch (realErr) {
       return { ok: false, path: '', errorCode: realErr?.code || 'ERR' };
@@ -263,10 +285,7 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
   const targetCanonical = formatForCompare(targetCanonicalRes.path);
   if (!targetCanonical) return false;
 
-  const safeRoots = [
-    ...workspacePaths,
-    path.join(homeDir, '.gemini', 'antigravity')
-  ];
+  const safeRoots = [...workspacePaths, path.join(homeDir, '.gemini', 'antigravity')];
 
   let lexicalMatched = false;
   let canonicalMatched = false;
@@ -296,15 +315,7 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
   return false;
 }
 
-const COMMAND_WRAPPERS = new Set([
-  'sudo',
-  'env',
-  'command',
-  'builtin',
-  'exec',
-  'nohup',
-  'time'
-]);
+const COMMAND_WRAPPERS = new Set(['sudo', 'env', 'command', 'builtin', 'exec', 'nohup', 'time']);
 
 function isWindowsPathLike(rawToken) {
   const s = String(rawToken || '');
@@ -324,7 +335,115 @@ function peekUntilDelimiter(str, startIdx, delimiterRe) {
   return str.slice(startIdx, end);
 }
 
-function tokenizeAndNormalizeSegment(rawSegment) {
+function scanBacktickGroup(raw, openTickIdx, inDouble = false, scanDepth = 0) {
+  if (scanDepth > MAX_SCAN_DEPTH) {
+    return { ok: false, endIdx: raw.length, body: '' };
+  }
+  let j = openTickIdx + 1;
+  let body = '';
+  while (j < raw.length) {
+    const c = raw[j];
+    if (c === '\\') {
+      if (j + 1 >= raw.length) {
+        return { ok: false, endIdx: raw.length, body: '' };
+      }
+      const next = raw[j + 1];
+      if (next === '$' || next === '`' || next === '\\' || (inDouble && next === '"')) {
+        body += next;
+      } else {
+        body += c + next;
+      }
+      j += 2;
+      continue;
+    }
+    if (c === '`') {
+      return { ok: true, endIdx: j, body };
+    }
+    body += c;
+    j += 1;
+  }
+  return { ok: false, endIdx: raw.length, body: '' };
+}
+
+function scanParenGroup(raw, openParenIdx, scanDepth = 0) {
+  if (scanDepth > MAX_SCAN_DEPTH) {
+    return { ok: false, endIdx: raw.length };
+  }
+  let parenDepth = 1;
+  let j = openParenIdx + 1;
+  let innerSingle = false;
+  let innerDouble = false;
+  let doubleQuoteContent = '';
+  while (j < raw.length && parenDepth > 0) {
+    const c = raw[j];
+    const next = j + 1 < raw.length ? raw[j + 1] : '';
+    if (innerSingle) {
+      if (c === "'") innerSingle = false;
+      j += 1;
+      continue;
+    }
+    if (innerDouble) {
+      if (c === '\\') {
+        const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, j, /["\r\n]/);
+        if (isWindowsPathLike(quotedPreview)) {
+          doubleQuoteContent += c;
+          j += 1;
+          continue;
+        }
+        if (j + 1 < raw.length) {
+          doubleQuoteContent += c + next;
+          j += 2;
+          continue;
+        }
+      } else if (c === '$' && next === '(') {
+        const sub = scanParenGroup(raw, j + 1, scanDepth + 1);
+        if (!sub.ok) return { ok: false, endIdx: raw.length };
+        doubleQuoteContent += raw.slice(j, sub.endIdx + 1);
+        j = sub.endIdx + 1;
+        continue;
+      } else if (c === '`') {
+        const sub = scanBacktickGroup(raw, j, true, scanDepth + 1);
+        if (!sub.ok) return { ok: false, endIdx: raw.length };
+        doubleQuoteContent += raw.slice(j, sub.endIdx + 1);
+        j = sub.endIdx + 1;
+        continue;
+      } else if (c === '"') {
+        innerDouble = false;
+        doubleQuoteContent = '';
+        j += 1;
+        continue;
+      }
+      doubleQuoteContent += c;
+      j += 1;
+      continue;
+    }
+    if (c === "'") {
+      innerSingle = true;
+    } else if (c === '"') {
+      innerDouble = true;
+      doubleQuoteContent = '';
+    } else if (c === '\\' && j + 1 < raw.length) {
+      j += 1;
+    } else if (c === '`') {
+      const sub = scanBacktickGroup(raw, j, false, scanDepth + 1);
+      if (!sub.ok) return { ok: false, endIdx: raw.length };
+      j = sub.endIdx + 1;
+      continue;
+    } else if (c === '(') {
+      parenDepth += 1;
+    } else if (c === ')') {
+      parenDepth -= 1;
+      if (parenDepth === 0) {
+        return { ok: true, endIdx: j };
+      }
+    }
+    j += 1;
+  }
+  return { ok: false, endIdx: raw.length };
+}
+
+function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
+  const treatBacktickAsEscape = options.treatBacktickAsEscape !== false;
   const s = String(rawSegment || '');
   const tokens = [];
   let i = 0;
@@ -372,7 +491,7 @@ function tokenizeAndNormalizeSegment(rawSegment) {
             value += ch;
             doubleQuoteContent += ch;
             i += 1;
-          } else if (i + 1 < s.length && ('"\\$`\n'.includes(s[i + 1]))) {
+          } else if (i + 1 < s.length && '"\\$`\n'.includes(s[i + 1])) {
             hadQuotesOrEscapes = true;
             value += s[i + 1];
             doubleQuoteContent += ch + s[i + 1];
@@ -382,11 +501,41 @@ function tokenizeAndNormalizeSegment(rawSegment) {
             doubleQuoteContent += ch;
             i += 1;
           }
-        } else if (ch === '`' && i + 1 < s.length) {
-          hadQuotesOrEscapes = true;
-          value += s[i + 1];
-          doubleQuoteContent += ch + s[i + 1];
-          i += 2;
+        } else if (ch === '$' && i + 1 < s.length && s[i + 1] === '(') {
+          const sub = scanParenGroup(s, i + 1);
+          if (sub.ok) {
+            const span = s.slice(i, sub.endIdx + 1);
+            value += span;
+            doubleQuoteContent += span;
+            i = sub.endIdx + 1;
+          } else {
+            value += ch;
+            doubleQuoteContent += ch;
+            i += 1;
+          }
+        } else if (ch === '`') {
+          if (treatBacktickAsEscape && i + 1 < s.length) {
+            hadQuotesOrEscapes = true;
+            value += s[i + 1];
+            doubleQuoteContent += ch + s[i + 1];
+            i += 2;
+          } else if (!treatBacktickAsEscape) {
+            const sub = scanBacktickGroup(s, i, true);
+            if (sub.ok) {
+              const span = s.slice(i, sub.endIdx + 1);
+              value += span;
+              doubleQuoteContent += span;
+              i = sub.endIdx + 1;
+            } else {
+              value += ch;
+              doubleQuoteContent += ch;
+              i += 1;
+            }
+          } else {
+            value += ch;
+            doubleQuoteContent += ch;
+            i += 1;
+          }
         } else {
           value += ch;
           doubleQuoteContent += ch;
@@ -429,13 +578,36 @@ function tokenizeAndNormalizeSegment(rawSegment) {
         continue;
       }
 
-      if (ch === '`') {
-        hadQuotesOrEscapes = true;
-        if (i + 1 < s.length) {
-          value += s[i + 1];
-          i += 2;
+      if ((ch === '$' || ch === '<' || ch === '>') && i + 1 < s.length && s[i + 1] === '(') {
+        const sub = scanParenGroup(s, i + 1);
+        if (sub.ok) {
+          value += s.slice(i, sub.endIdx + 1);
+          i = sub.endIdx + 1;
         } else {
+          value += ch;
           i += 1;
+        }
+        continue;
+      }
+
+      if (ch === '`') {
+        if (treatBacktickAsEscape) {
+          hadQuotesOrEscapes = true;
+          if (i + 1 < s.length) {
+            value += s[i + 1];
+            i += 2;
+          } else {
+            i += 1;
+          }
+        } else {
+          const sub = scanBacktickGroup(s, i, false);
+          if (sub.ok) {
+            value += s.slice(i, sub.endIdx + 1);
+            i = sub.endIdx + 1;
+          } else {
+            value += ch;
+            i += 1;
+          }
         }
         continue;
       }
@@ -538,10 +710,11 @@ function normalizeRmFlags(tokens, cmdIdx) {
   return parts.join(' ');
 }
 
-function buildNormalizedSegment(rawSegment) {
-  const trimmed = String(rawSegment || '').trim();
-  const { tokens, unparseable } = tokenizeAndNormalizeSegment(trimmed);
-  const normalized = tokens.map(t => t.value).join(' ').trim();
+function computeSegmentViews(tokens) {
+  const normalized = tokens
+    .map((t) => t.value)
+    .join(' ')
+    .trim();
   const cmdIdx = getCommandBinaryIndex(tokens);
 
   let hasCommandObfuscation = false;
@@ -560,18 +733,47 @@ function buildNormalizedSegment(rawSegment) {
     if (/[\\/]/.test(binVal)) {
       const base = path.basename(binVal);
       if (base && base !== binVal) {
-        const rest = tokens.slice(cmdIdx + 1).map(t => t.value);
+        const rest = tokens.slice(cmdIdx + 1).map((t) => t.value);
         binaryBasenameNormalized = [base, ...rest].join(' ').trim();
       }
     }
   }
 
   return {
-    raw: trimmed,
-    tokens,
     normalized,
     flagNormalized,
     binaryBasenameNormalized,
+    hasCommandObfuscation
+  };
+}
+
+function buildNormalizedSegment(rawSegment) {
+  const trimmed = String(rawSegment || '').trim();
+  const { tokens, unparseable } = tokenizeAndNormalizeSegment(trimmed, {
+    treatBacktickAsEscape: false
+  });
+  const posixView = computeSegmentViews(tokens);
+
+  let hasCommandObfuscation = posixView.hasCommandObfuscation;
+  const extraCandidates = [];
+  if (trimmed.includes('`')) {
+    const psRes = tokenizeAndNormalizeSegment(trimmed, {
+      treatBacktickAsEscape: true
+    });
+    const psView = computeSegmentViews(psRes.tokens);
+    if (psView.hasCommandObfuscation) hasCommandObfuscation = true;
+    if (psView.normalized) extraCandidates.push(psView.normalized);
+    if (psView.flagNormalized) extraCandidates.push(psView.flagNormalized);
+    if (psView.binaryBasenameNormalized) extraCandidates.push(psView.binaryBasenameNormalized);
+  }
+
+  return {
+    raw: trimmed,
+    tokens,
+    normalized: posixView.normalized,
+    flagNormalized: posixView.flagNormalized,
+    binaryBasenameNormalized: posixView.binaryBasenameNormalized,
+    extraCandidates,
     hasCommandObfuscation,
     unparseable
   };
@@ -622,7 +824,7 @@ function parseShellCommand(rawCommand, depth = 0) {
           doubleQuoteContent += ch;
           continue;
         }
-        if (i + 1 < raw.length && ('"\\$`\n'.includes(next))) {
+        if (i + 1 < raw.length && '"\\$`\n'.includes(next)) {
           current += ch + next;
           doubleQuoteContent += ch + next;
           i += 1;
@@ -631,8 +833,38 @@ function parseShellCommand(rawCommand, depth = 0) {
       }
       if (ch === '$' && next === '(') {
         hasSubstitution = true;
+        const sub = scanParenGroup(raw, i + 1);
+        if (!sub.ok) {
+          unparseable = true;
+          const span = raw.slice(i, sub.endIdx);
+          current += span;
+          doubleQuoteContent += span;
+          i = sub.endIdx - 1;
+        } else {
+          const innerBody = raw.slice(i + 2, sub.endIdx).trim();
+          if (innerBody) nestedBodies.push(innerBody);
+          const span = raw.slice(i, sub.endIdx + 1);
+          current += span;
+          doubleQuoteContent += span;
+          i = sub.endIdx;
+        }
+        continue;
       } else if (ch === '`') {
         hasSubstitution = true;
+        const sub = scanBacktickGroup(raw, i, true);
+        if (!sub.ok) {
+          unparseable = true;
+          current += ch;
+          doubleQuoteContent += ch;
+        } else {
+          const innerBody = sub.body.trim();
+          if (innerBody) nestedBodies.push(innerBody);
+          const span = raw.slice(i, sub.endIdx + 1);
+          current += span;
+          doubleQuoteContent += span;
+          i = sub.endIdx;
+        }
+        continue;
       }
       current += ch;
       if (ch === '"') {
@@ -692,48 +924,33 @@ function parseShellCommand(rawCommand, depth = 0) {
 
     if (ch === '`') {
       hasSubstitution = true;
-      current += ch;
+      const sub = scanBacktickGroup(raw, i, false);
+      if (!sub.ok) {
+        unparseable = true;
+        current += ch;
+      } else {
+        const innerBody = sub.body.trim();
+        if (innerBody) nestedBodies.push(innerBody);
+        current += raw.slice(i, sub.endIdx + 1);
+        i = sub.endIdx;
+      }
       continue;
     }
 
     if ((ch === '$' || ch === '<' || ch === '>') && next === '(') {
       hasSubstitution = true;
       // Extract inner body up to matching ')' for nested deny/ask inspection
-      let depth = 1;
-      let j = i + 2;
-      let innerSingle = false;
-      let innerDouble = false;
-      while (j < raw.length && depth > 0) {
-        const c = raw[j];
-        if (innerSingle) {
-          if (c === "'") innerSingle = false;
-        } else if (innerDouble) {
-          if (c === '\\' && j + 1 < raw.length) {
-            j += 1;
-          } else if (c === '"') {
-            innerDouble = false;
-          }
-        } else if (c === "'") {
-          innerSingle = true;
-        } else if (c === '"') {
-          innerDouble = true;
-        } else if (c === '\\' && j + 1 < raw.length) {
-          j += 1;
-        } else if (c === '(') {
-          depth += 1;
-        } else if (c === ')') {
-          depth -= 1;
-        }
-        j += 1;
-      }
-      if (depth !== 0) {
+      const sub = scanParenGroup(raw, i + 1);
+      if (!sub.ok) {
         unparseable = true;
+        current += raw.slice(i, sub.endIdx);
+        i = sub.endIdx - 1;
       } else {
-        const innerBody = raw.slice(i + 2, j - 1).trim();
+        const innerBody = raw.slice(i + 2, sub.endIdx).trim();
         if (innerBody) nestedBodies.push(innerBody);
+        current += raw.slice(i, sub.endIdx + 1);
+        i = sub.endIdx;
       }
-      current += raw.slice(i, j);
-      i = j - 1;
       continue;
     }
 
@@ -741,35 +958,9 @@ function parseShellCommand(rawCommand, depth = 0) {
       hasSubshell = true;
       if (ch === '(') {
         // Also inspect inner subshell body
-        let depth = 1;
-        let j = i + 1;
-        let innerSingle = false;
-        let innerDouble = false;
-        while (j < raw.length && depth > 0) {
-          const c = raw[j];
-          if (innerSingle) {
-            if (c === "'") innerSingle = false;
-          } else if (innerDouble) {
-            if (c === '\\' && j + 1 < raw.length) {
-              j += 1;
-            } else if (c === '"') {
-              innerDouble = false;
-            }
-          } else if (c === "'") {
-            innerSingle = true;
-          } else if (c === '"') {
-            innerDouble = true;
-          } else if (c === '\\' && j + 1 < raw.length) {
-            j += 1;
-          } else if (c === '(') {
-            depth += 1;
-          } else if (c === ')') {
-            depth -= 1;
-          }
-          j += 1;
-        }
-        if (depth === 0) {
-          const innerBody = raw.slice(i + 1, j - 1).trim();
+        const sub = scanParenGroup(raw, i);
+        if (sub.ok) {
+          const innerBody = raw.slice(i + 1, sub.endIdx).trim();
           if (innerBody) nestedBodies.push(innerBody);
         } else {
           unparseable = true;
@@ -881,19 +1072,30 @@ function parseShellCommand(rawCommand, depth = 0) {
     }
   }
 
-  // Also parse nested bodies (from $(...) / (...) / <(...) / >(...)) for rule matching
+  // Also parse nested bodies (from $(...) / `...` / (...) / <(...) / >(...)) for rule matching
   const nestedCandidates = [];
-  if (depth < 2) {
-    for (const body of nestedBodies) {
-      const inner = parseShellCommand(body, depth + 1);
-      if (inner.fullNormalized) nestedCandidates.push(inner.fullNormalized);
-      for (const seg of inner.segments) {
-        if (seg.normalized) nestedCandidates.push(seg.normalized);
-        if (seg.flagNormalized) nestedCandidates.push(seg.flagNormalized);
-        if (seg.binaryBasenameNormalized) nestedCandidates.push(seg.binaryBasenameNormalized);
-      }
-      for (const deeper of inner.nestedCandidates) {
-        nestedCandidates.push(deeper);
+  if (nestedBodies.length > 0) {
+    if (depth >= MAX_NESTED_DEPTH) {
+      unparseable = true;
+    } else {
+      for (const body of nestedBodies) {
+        const inner = parseShellCommand(body, depth + 1);
+        if (inner.unparseable) unparseable = true;
+        if (inner.hasCommandObfuscation) hasCommandObfuscation = true;
+        if (inner.fullNormalized) nestedCandidates.push(inner.fullNormalized);
+        for (const seg of inner.segments) {
+          if (seg.normalized) nestedCandidates.push(seg.normalized);
+          if (seg.flagNormalized) nestedCandidates.push(seg.flagNormalized);
+          if (seg.binaryBasenameNormalized) nestedCandidates.push(seg.binaryBasenameNormalized);
+          if (seg.extraCandidates) {
+            for (const extra of seg.extraCandidates) {
+              nestedCandidates.push(extra);
+            }
+          }
+        }
+        for (const deeper of inner.nestedCandidates) {
+          nestedCandidates.push(deeper);
+        }
       }
     }
   }
@@ -950,6 +1152,11 @@ function buildRuleMatchCandidates(kind, target, parsedCmd, canonicalTarget = '')
       add(seg.normalized);
       add(seg.flagNormalized);
       add(seg.binaryBasenameNormalized);
+      if (seg.extraCandidates) {
+        for (const extra of seg.extraCandidates) {
+          add(extra);
+        }
+      }
     }
     for (const nested of parsedCmd.nestedCandidates) {
       add(nested);
@@ -961,7 +1168,8 @@ function buildRuleMatchCandidates(kind, target, parsedCmd, canonicalTarget = '')
 function matchFirstRule(rules, targetText) {
   if (!targetText || !Array.isArray(rules)) return null;
   for (const rule of rules) {
-    if (!rule || rule.enabled === false || typeof rule.pattern !== 'string' || !rule.pattern.trim()) continue;
+    if (!rule || rule.enabled === false || typeof rule.pattern !== 'string' || !rule.pattern.trim())
+      continue;
     try {
       const re = new RegExp(rule.pattern, 'i');
       if (re.test(targetText)) return rule;
@@ -973,7 +1181,8 @@ function matchFirstRule(rules, targetText) {
 function matchFirstRuleAny(rules, candidates) {
   if (!Array.isArray(rules) || !Array.isArray(candidates) || candidates.length === 0) return null;
   for (const rule of rules) {
-    if (!rule || rule.enabled === false || typeof rule.pattern !== 'string' || !rule.pattern.trim()) continue;
+    if (!rule || rule.enabled === false || typeof rule.pattern !== 'string' || !rule.pattern.trim())
+      continue;
     try {
       const re = new RegExp(rule.pattern, 'i');
       for (const candidate of candidates) {
@@ -1068,24 +1277,24 @@ function evaluateToolCallPure(input, config = {}) {
     };
   }
 
-  if (cfg.mode === 'guard_only') {
-    return {
-      decision: 'allow',
-      reason: 'Auto Guard 仅高危护栏模式：未命中高危规则，交由宿主策略处理',
-      source: 'guard_only',
-      matchedRule: null,
-      kind,
-      toolName,
-      target
-    };
-  }
-
   if (kind === 'command' && parsedCmd && parsedCmd.unparseable) {
     return {
       decision: 'force_ask',
       reason: '[Auto Guard 风险确认] 命令存在未闭合引号或无法安全解析的语法，请人工确认',
       source: 'shell_parse_error',
       matchedRule: '命令语法解析异常',
+      kind,
+      toolName,
+      target
+    };
+  }
+
+  if (cfg.mode === 'guard_only') {
+    return {
+      decision: 'allow',
+      reason: 'Auto Guard 仅高危护栏模式：未命中高危规则，交由宿主策略处理',
+      source: 'guard_only',
+      matchedRule: null,
       kind,
       toolName,
       target
@@ -1183,21 +1392,24 @@ function appendAuditEntrySafe(stateDir, entry) {
       fs.writeFileSync(tmp, JSON.stringify(list, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
       fs.renameSync(tmp, auditPath);
     } catch {
-      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { }
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch {}
     }
   } catch {}
 }
 
 async function runCliHook() {
-
   let cfg = null;
   try {
     cfg = loadEffectiveConfig();
   } catch {
-    process.stdout.write(JSON.stringify({
-      decision: 'deny',
-      reason: '[Auto Guard Fail-Closed] 配置读取异常，已主动拒绝工具调用'
-    }));
+    process.stdout.write(
+      JSON.stringify({
+        decision: 'deny',
+        reason: '[Auto Guard Fail-Closed] 配置读取异常，已主动拒绝工具调用'
+      })
+    );
     return;
   }
 
@@ -1209,10 +1421,12 @@ async function runCliHook() {
       process.stdout.write(JSON.stringify({ decision: 'allow', reason: '' }));
       return;
     }
-    process.stdout.write(JSON.stringify({
-      decision: 'deny',
-      reason: '[Auto Guard Fail-Closed] 无法读取工具调用输入，已主动拒绝执行'
-    }));
+    process.stdout.write(
+      JSON.stringify({
+        decision: 'deny',
+        reason: '[Auto Guard Fail-Closed] 无法读取工具调用输入，已主动拒绝执行'
+      })
+    );
     return;
   }
 
@@ -1224,10 +1438,12 @@ async function runCliHook() {
       process.stdout.write(JSON.stringify({ decision: 'allow', reason: 'Auto Guard disabled' }));
       return;
     }
-    process.stdout.write(JSON.stringify({
-      decision: 'deny',
-      reason: '[Auto Guard Fail-Closed] 工具调用输入 JSON 无效，已主动拒绝执行'
-    }));
+    process.stdout.write(
+      JSON.stringify({
+        decision: 'deny',
+        reason: '[Auto Guard Fail-Closed] 工具调用输入 JSON 无效，已主动拒绝执行'
+      })
+    );
     return;
   }
 
@@ -1236,19 +1452,23 @@ async function runCliHook() {
     if (cfg.enabled) {
       appendAuditEntrySafe(cfg.stateDir, res);
     }
-    process.stdout.write(JSON.stringify({
-      decision: res.decision,
-      reason: res.reason
-    }));
+    process.stdout.write(
+      JSON.stringify({
+        decision: res.decision,
+        reason: res.reason
+      })
+    );
   } catch {
     if (!cfg.enabled) {
       process.stdout.write(JSON.stringify({ decision: 'allow', reason: '' }));
       return;
     }
-    process.stdout.write(JSON.stringify({
-      decision: 'deny',
-      reason: '[Auto Guard Fail-Closed] 护栏求值异常，已主动拒绝工具调用'
-    }));
+    process.stdout.write(
+      JSON.stringify({
+        decision: 'deny',
+        reason: '[Auto Guard Fail-Closed] 护栏求值异常，已主动拒绝工具调用'
+      })
+    );
   }
 }
 

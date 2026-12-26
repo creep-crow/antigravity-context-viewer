@@ -2420,3 +2420,160 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     'dispose must clean up composer toast'
   );
 });
+
+test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substitutions and fails closed on parse limits across all modes', () => {
+  const ws = path.join(os.tmpdir(), 'sample-ws');
+  const modes = [
+    { enabled: true, mode: 'smart', protectOutsideWorkspace: true },
+    { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true },
+    { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true }
+  ];
+
+  // Double-quoted $(...), unquoted/double-quoted backticks, escaped nested backticks, and depth-3+ nested $(...)
+  const nestedDenyProbes = [
+    'echo "$(\'mkfs\' --inert-canary)"',
+    "echo `'mkfs' --inert-canary`",
+    'echo "`\'mkfs\' --inert-canary`"',
+    "echo `echo \\`'mkfs' --inert-canary\\``",
+    "echo $(echo $(echo $('mkfs' --inert-canary)))",
+    'echo "$(echo "$(echo "$(\'mkfs\' --inert-canary)")")"',
+    "echo $(echo $(echo $(echo $(echo $('mkfs' --inert-canary)))))",
+    'm`k`f`s /dev/sda',
+    'm`k`fs /dev/sda'
+  ];
+
+  for (const cmd of nestedDenyProbes) {
+    for (const cfg of modes) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'deny', `expected deny in ${cfg.mode} for: ${cmd}`);
+      assert.equal(r.source, 'deny_rule', `expected deny_rule in ${cfg.mode} for: ${cmd}`);
+    }
+  }
+
+  // Nested ask rules inside double-quoted $(...), backticks, and depth-3+ substitutions
+  const nestedAskProbes = [
+    'echo "$(\'rm\' -r -f ./inert_canary_marker)"',
+    "echo `'rm' -r -f ./inert_canary_marker`",
+    'echo "`\'rm\' -r -f ./inert_canary_marker`"',
+    "echo $(echo $(echo $('rm' -r -f ./inert_canary_marker)))",
+    'r`m -r -f ./inert_canary_marker'
+  ];
+
+  for (const cmd of nestedAskProbes) {
+    for (const cfg of modes) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'force_ask', `expected force_ask in ${cfg.mode} for: ${cmd}`);
+      assert.equal(r.source, 'ask_rule', `expected ask_rule in ${cfg.mode} for: ${cmd}`);
+    }
+  }
+
+  // Excessive nesting beyond MAX_NESTED_DEPTH (9+ levels), unclosed quotes, and unmatched backticks fail closed even in guard_only
+  const deepBeyondLimit =
+    'echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo hi)))))))))';
+  const unparseableProbes = [
+    deepBeyondLimit,
+    'echo "unclosed quote',
+    'echo "$(unclosed subst"',
+    'echo `unmatched backtick',
+    'echo "`unmatched backtick"'
+  ];
+
+  for (const cmd of unparseableProbes) {
+    const parsed = parseShellCommand(cmd);
+    assert.equal(parsed.unparseable, true, `expected unparseable for: ${cmd}`);
+    for (const cfg of modes) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'force_ask', `expected force_ask in ${cfg.mode} for: ${cmd}`);
+      assert.equal(
+        r.source,
+        'shell_parse_error',
+        `expected shell_parse_error in ${cfg.mode} for: ${cmd}`
+      );
+    }
+  }
+
+  // Escaped \$() and \` inside double quotes remain literal strings (no false-positive substitution)
+  for (const literalCmd of [
+    'echo "\\$(mkfs --inert-canary)"',
+    'echo "\\`mkfs --inert-canary\\`"'
+  ]) {
+    const parsed = parseShellCommand(literalCmd);
+    assert.equal(
+      parsed.hasSubstitution,
+      false,
+      `expected no substitution for escaped literal: ${literalCmd}`
+    );
+    assert.equal(
+      parsed.nestedCandidates.length,
+      0,
+      `expected no nestedCandidates for escaped literal: ${literalCmd}`
+    );
+    assert.equal(
+      parsed.unparseable,
+      false,
+      `expected parseable for escaped literal: ${literalCmd}`
+    );
+  }
+
+  // Benign commands in guard_only continue returning allow
+  const guardOnlyCfg = modes[2];
+  for (const benignGuardOnlyCmd of [
+    'git status && echo ok',
+    'echo "`echo hi`"',
+    'echo "$(echo hi)"'
+  ]) {
+    const r = evaluateToolCallPure(
+      {
+        toolCall: { name: 'run_command', args: { CommandLine: benignGuardOnlyCmd } },
+        workspacePaths: [ws]
+      },
+      guardOnlyCfg
+    );
+    assert.equal(r.decision, 'allow', `expected allow in guard_only for: ${benignGuardOnlyCmd}`);
+  }
+});
+
+test('auto_guard_hook CLI denies nested shell substitution probes in both guard_only and smart modes', (t) => {
+  const hookPath = path.join(__dirname, '..', 'autoguard', SCRIPT_FILENAME);
+  const probes = [
+    'echo "$(\'mkfs\' --inert-canary)"',
+    "echo `'mkfs' --inert-canary`",
+    "echo $(echo $(echo $('mkfs' --inert-canary)))"
+  ];
+
+  for (const mode of ['guard_only', 'smart']) {
+    const env = makeTempEnv();
+    t.after(() => cleanupTempEnv(env.root));
+    fs.mkdirSync(env.stateDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(env.stateDir, 'modules.json'),
+      JSON.stringify({
+        schemaVersion: '0.8.8',
+        modules: { autoguard: { enabled: true, mode, protectOutsideWorkspace: true } }
+      }),
+      'utf8'
+    );
+
+    for (const cmd of probes) {
+      const out = execFileSync(process.execPath, [hookPath], {
+        input: JSON.stringify({
+          toolCall: { name: 'run_command', args: { CommandLine: cmd } },
+          workspacePaths: [env.root]
+        }),
+        env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
+        encoding: 'utf8'
+      });
+      const parsed = JSON.parse(out);
+      assert.equal(parsed.decision, 'deny', `expected CLI deny in ${mode} for: ${cmd}`);
+    }
+  }
+});
