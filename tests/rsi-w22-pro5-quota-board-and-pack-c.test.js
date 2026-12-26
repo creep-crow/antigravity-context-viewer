@@ -7,8 +7,18 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const QUOTA_BOARD_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-board.js'), 'utf8');
-const PACK_C_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-c.js'), 'utf8');
+const QUOTA_BOARD_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'quota-board.js'),
+  'utf8'
+);
+const PACK_C_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-c.js'),
+  'utf8'
+);
+const FSP_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+  'utf8'
+);
 const core = require(path.join(ROOT, 'lib', 'meter-core.js'));
 
 function createMockCanvasCtx() {
@@ -16,6 +26,8 @@ function createMockCanvasCtx() {
     save() {},
     restore() {},
     setTransform() {},
+    translate() {},
+    rotate() {},
     scale() {},
     clearRect() {},
     fillRect() {},
@@ -24,7 +36,10 @@ function createMockCanvasCtx() {
     closePath() {},
     moveTo() {},
     lineTo() {},
+    quadraticCurveTo() {},
+    bezierCurveTo() {},
     arc() {},
+    ellipse() {},
     rect() {},
     roundRect() {},
     fill() {},
@@ -32,9 +47,14 @@ function createMockCanvasCtx() {
     clip() {},
     drawImage() {},
     fillText() {},
+    strokeText() {},
     setLineDash() {},
-    measureText(txt) { return { width: String(txt || '').length * 6 }; },
-    createLinearGradient() { return { addColorStop() {} }; }
+    measureText(txt) {
+      return { width: String(txt || '').length * 6 };
+    },
+    createLinearGradient() {
+      return { addColorStop() {} };
+    }
   };
 }
 
@@ -55,7 +75,10 @@ function createFakeTimers() {
     while (true) {
       let next = null;
       for (const item of tasks.values()) {
-        if (item.runAt <= now && (!next || item.runAt < next.runAt || (item.runAt === next.runAt && item.id < next.id))) {
+        if (
+          item.runAt <= now &&
+          (!next || item.runAt < next.runAt || (item.runAt === next.runAt && item.id < next.id))
+        ) {
           next = item;
         }
       }
@@ -108,23 +131,41 @@ function createQuotaBoardSandbox(opts = {}) {
       textContent: '',
       _clickCount: 0,
       classList: {
-        add(...cs) { cs.filter(Boolean).forEach((c) => classSet.add(c)); },
-        remove(...cs) { cs.filter(Boolean).forEach((c) => classSet.delete(c)); },
+        add(...cs) {
+          cs.filter(Boolean).forEach((c) => classSet.add(c));
+        },
+        remove(...cs) {
+          cs.filter(Boolean).forEach((c) => classSet.delete(c));
+        },
         toggle(c, force) {
           const on = force === undefined ? !classSet.has(c) : Boolean(force);
-          if (on) classSet.add(c); else classSet.delete(c);
+          if (on) classSet.add(c);
+          else classSet.delete(c);
           return on;
         },
-        contains(c) { return classSet.has(c); }
+        contains(c) {
+          return classSet.has(c);
+        }
       },
-      get className() { return Array.from(classSet).join(' '); },
+      get className() {
+        return Array.from(classSet).join(' ');
+      },
       set className(v) {
         classSet.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classSet.add(c));
       },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      removeAttribute(k) { attrs.delete(k); },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       appendChild(ch) {
         if (ch.parentNode) ch.parentNode.removeChild(ch);
         ch.parentNode = node;
@@ -164,12 +205,18 @@ function createQuotaBoardSandbox(opts = {}) {
       getBoundingClientRect() {
         return { left: 10, top: 20, right: 90, bottom: 50, width: 80, height: 30 };
       },
-      getRootNode() { return ownerDoc; },
+      getRootNode() {
+        return ownerDoc;
+      },
       querySelectorAll(sel) {
         const out = [];
         const walk = (cur) => {
           for (const ch of cur.children) {
-            if (sel === '[data-ag-pool-color-picker="true"]' && ch.getAttribute('data-ag-pool-color-picker') === 'true') out.push(ch);
+            if (
+              sel === '[data-ag-pool-color-picker="true"]' &&
+              ch.getAttribute('data-ag-pool-color-picker') === 'true'
+            )
+              out.push(ch);
             else if (sel.startsWith('.') && ch.classList.contains(sel.slice(1))) out.push(ch);
             walk(ch);
           }
@@ -188,8 +235,12 @@ function createQuotaBoardSandbox(opts = {}) {
     nodeType: 9,
     hidden: false,
     visibilityState: 'visible',
-    createElement(tag) { return makeNode(tag, doc); },
-    createElementNS(_ns, tag) { return makeNode(tag, doc); }
+    createElement(tag) {
+      return makeNode(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return makeNode(tag, doc);
+    }
   };
   doc.head = makeNode('head', doc);
   doc.body = makeNode('body', doc);
@@ -216,7 +267,12 @@ function createQuotaBoardSandbox(opts = {}) {
     getListenerCount(type) {
       return winListeners.has(type) ? winListeners.get(type).size : 0;
     },
-    getComputedStyle: () => ({ backgroundColor: 'rgb(24, 24, 28)', display: 'block', visibility: 'visible', getPropertyValue: () => '' })
+    getComputedStyle: () => ({
+      backgroundColor: 'rgb(24, 24, 28)',
+      display: 'block',
+      visibility: 'visible',
+      getPropertyValue: () => ''
+    })
   };
   doc.defaultView = win;
 
@@ -291,15 +347,24 @@ function createPackCDomEnv() {
   function makeClassList(el) {
     const set = new Set();
     return {
-      add(...cls) { cls.filter(Boolean).forEach((c) => set.add(c)); el._syncClass(); },
-      remove(...cls) { cls.filter(Boolean).forEach((c) => set.delete(c)); el._syncClass(); },
+      add(...cls) {
+        cls.filter(Boolean).forEach((c) => set.add(c));
+        el._syncClass();
+      },
+      remove(...cls) {
+        cls.filter(Boolean).forEach((c) => set.delete(c));
+        el._syncClass();
+      },
       toggle(c, force) {
         const on = force === undefined ? !set.has(c) : Boolean(force);
-        if (on) set.add(c); else set.delete(c);
+        if (on) set.add(c);
+        else set.delete(c);
         el._syncClass();
         return on;
       },
-      contains(c) { return set.has(c); },
+      contains(c) {
+        return set.has(c);
+      },
       _set: set
     };
   }
@@ -340,9 +405,15 @@ function createPackCDomEnv() {
   }
 
   function matches(el, selector) {
-    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const groups = String(selector || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     for (const group of groups) {
-      const tokens = group.replace(/:scope\s*>\s*/g, '').split(/\s+/).filter(Boolean);
+      const tokens = group
+        .replace(/:scope\s*>\s*/g, '')
+        .split(/\s+/)
+        .filter(Boolean);
       if (!tokens.length) continue;
       let i = tokens.length - 1;
       if (!matchSingle(el, tokens[i])) continue;
@@ -352,12 +423,18 @@ function createPackCDomEnv() {
       while (i >= 0) {
         if (tokens[i] === '>') {
           i -= 1;
-          if (!cur || !matchSingle(cur, tokens[i])) { ok = false; break; }
+          if (!cur || !matchSingle(cur, tokens[i])) {
+            ok = false;
+            break;
+          }
           cur = cur.parentElement;
           i -= 1;
         } else {
           while (cur && !matchSingle(cur, tokens[i])) cur = cur.parentElement;
-          if (!cur) { ok = false; break; }
+          if (!cur) {
+            ok = false;
+            break;
+          }
           cur = cur.parentElement;
           i -= 1;
         }
@@ -368,7 +445,10 @@ function createPackCDomEnv() {
   }
 
   function parseHtmlInto(parent, html) {
-    parent.children.forEach((ch) => { ch.parentNode = null; ch.parentElement = null; });
+    parent.children.forEach((ch) => {
+      ch.parentNode = null;
+      ch.parentElement = null;
+    });
     parent.children.length = 0;
     const str = String(html || '');
     const stack = [parent];
@@ -399,7 +479,7 @@ function createPackCDomEnv() {
       while ((am = attrRe.exec(attrStr)) !== null) {
         const k = am[1];
         if (!k || k === '/') continue;
-        const v = am[2] != null ? am[2] : (am[3] != null ? am[3] : (am[4] != null ? am[4] : ''));
+        const v = am[2] != null ? am[2] : am[3] != null ? am[3] : am[4] != null ? am[4] : '';
         el.setAttribute(k, decodeEntities(v));
       }
       const cur = stack[stack.length - 1];
@@ -429,18 +509,30 @@ function createPackCDomEnv() {
       }
     });
     const styleProps = new Map();
-    const style = new Proxy({
-      cursor: '',
-      transform: '',
-      width: '',
-      height: '',
-      transition: '',
-      setProperty(k, v) { styleProps.set(k, String(v)); },
-      getPropertyValue(k) { return styleProps.get(k) || ''; },
-      removeProperty(k) { styleProps.delete(k); }
-    }, {
-      set(target, prop, val) { target[prop] = val; return true; }
-    });
+    const style = new Proxy(
+      {
+        cursor: '',
+        transform: '',
+        width: '',
+        height: '',
+        transition: '',
+        setProperty(k, v) {
+          styleProps.set(k, String(v));
+        },
+        getPropertyValue(k) {
+          return styleProps.get(k) || '';
+        },
+        removeProperty(k) {
+          styleProps.delete(k);
+        }
+      },
+      {
+        set(target, prop, val) {
+          target[prop] = val;
+          return true;
+        }
+      }
+    );
 
     const el = {
       nodeType: 1,
@@ -468,23 +560,34 @@ function createPackCDomEnv() {
       _capturedPointers: new Set(),
       _syncClass() {
         const cls = Array.from(el.classList._set).join(' ');
-        if (cls) attrs.set('class', cls); else attrs.delete('class');
+        if (cls) attrs.set('class', cls);
+        else attrs.delete('class');
       },
-      get className() { return Array.from(el.classList._set).join(' '); },
+      get className() {
+        return Array.from(el.classList._set).join(' ');
+      },
       set className(v) {
         el.classList._set.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => el.classList._set.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => el.classList._set.add(c));
         el._syncClass();
       },
       get textContent() {
         return (el._text || '') + el.children.map((c) => c.textContent).join('');
       },
       set textContent(v) {
-        el.children.forEach((c) => { c.parentNode = null; c.parentElement = null; });
+        el.children.forEach((c) => {
+          c.parentNode = null;
+          c.parentElement = null;
+        });
         el.children.length = 0;
         el._text = String(v ?? '');
       },
-      get innerHTML() { return el._innerHTML || ''; },
+      get innerHTML() {
+        return el._innerHTML || '';
+      },
       set innerHTML(v) {
         el._innerHTML = String(v || '');
         el._text = '';
@@ -501,8 +604,12 @@ function createPackCDomEnv() {
           datasetRaw[camel] = s;
         }
       },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      hasAttribute(k) { return attrs.has(k); },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
       removeAttribute(k) {
         attrs.delete(k);
         if (k === 'hidden') el.hidden = false;
@@ -546,12 +653,19 @@ function createPackCDomEnv() {
         if (listeners.has(type)) listeners.get(type).delete(fn);
       },
       dispatchEvent(ev) {
-        const e = Object.assign({
-          target: el,
-          bubbles: true,
-          stopPropagation() { this._stopped = true; },
-          preventDefault() { this._defaultPrevented = true; }
-        }, ev);
+        const e = Object.assign(
+          {
+            target: el,
+            bubbles: true,
+            stopPropagation() {
+              this._stopped = true;
+            },
+            preventDefault() {
+              this._defaultPrevented = true;
+            }
+          },
+          ev
+        );
         let cur = el;
         while (cur) {
           e.currentTarget = cur;
@@ -593,15 +707,25 @@ function createPackCDomEnv() {
       },
       getBoundingClientRect() {
         el._rectCalls += 1;
-        const w = el.tagName === 'CANVAS' ? (el.clientWidth || 640) : (el.clientWidth || 1040);
-        const h = el.tagName === 'CANVAS' ? (el.clientHeight || 160) : (el.clientHeight || 520);
+        const w = el.tagName === 'CANVAS' ? el.clientWidth || 640 : el.clientWidth || 1040;
+        const h = el.tagName === 'CANVAS' ? el.clientHeight || 160 : el.clientHeight || 520;
         return { left: 10, top: 20, right: 10 + w, bottom: 20 + h, width: w, height: h };
       },
-      getContext() { return createMockCanvasCtx(); },
-      getRootNode() { return doc; },
-      setPointerCapture(id) { el._capturedPointers.add(id); },
-      hasPointerCapture(id) { return el._capturedPointers.has(id); },
-      releasePointerCapture(id) { el._capturedPointers.delete(id); },
+      getContext() {
+        return createMockCanvasCtx();
+      },
+      getRootNode() {
+        return doc;
+      },
+      setPointerCapture(id) {
+        el._capturedPointers.add(id);
+      },
+      hasPointerCapture(id) {
+        return el._capturedPointers.has(id);
+      },
+      releasePointerCapture(id) {
+        el._capturedPointers.delete(id);
+      },
       _listeners: listeners
     };
     el.classList = makeClassList(el);
@@ -616,17 +740,30 @@ function createPackCDomEnv() {
     defaultView: null,
     createElement,
     createTextNode(txt) {
-      return { nodeType: 3, textContent: String(txt ?? ''), children: [], parentNode: null, parentElement: null };
+      return {
+        nodeType: 3,
+        textContent: String(txt ?? ''),
+        children: [],
+        parentNode: null,
+        parentElement: null
+      };
     },
     createDocumentFragment() {
       return {
         nodeType: 11,
         children: [],
-        appendChild(ch) { this.children.push(ch); return ch; }
+        appendChild(ch) {
+          this.children.push(ch);
+          return ch;
+        }
       };
     },
-    querySelector(sel) { return doc.body ? doc.body.querySelector(sel) : null; },
-    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; }
+    querySelector(sel) {
+      return doc.body ? doc.body.querySelector(sel) : null;
+    },
+    querySelectorAll(sel) {
+      return doc.body ? doc.body.querySelectorAll(sel) : [];
+    }
   };
   doc.documentElement = createElement('html');
   doc.body = createElement('body');
@@ -657,27 +794,28 @@ function createPackCDomEnv() {
       return winListeners.has(type) ? winListeners.get(type).size : 0;
     },
     getComputedStyle: () => ({
-      getPropertyValue: (k) => ({
-        '--ink': '#ECECEF',
-        '--card': '#151517',
-        '--soft': '#6F7079',
-        '--sea': '#51C4AE',
-        '--amber': '#D49B38',
-        '--red': '#E5534B',
-        '--line': 'rgba(255,255,255,0.08)',
-        '--line-2': 'rgba(255,255,255,0.12)',
-        '--edge': '#51C4AE',
-        '--wash': 'rgba(81,196,174,0.14)',
-        '--t1': '#ECECEF',
-        '--t2': '#A6A7AE',
-        '--t3': '#6F7079',
-        '--dir-bg': 'rgba(255,255,255,0.03)',
-        '--dir-bd': 'rgba(255,255,255,0.08)',
-        '--cell-empty': 'rgba(255,255,255,0.04)',
-        '--c-write': '#5F8DE8',
-        '--c-read': '#3E9E8F',
-        '--c-search': '#D49B38'
-      }[k] || '#888888')
+      getPropertyValue: (k) =>
+        ({
+          '--ink': '#ECECEF',
+          '--card': '#151517',
+          '--soft': '#6F7079',
+          '--sea': '#51C4AE',
+          '--amber': '#D49B38',
+          '--red': '#E5534B',
+          '--line': 'rgba(255,255,255,0.08)',
+          '--line-2': 'rgba(255,255,255,0.12)',
+          '--edge': '#51C4AE',
+          '--wash': 'rgba(81,196,174,0.14)',
+          '--t1': '#ECECEF',
+          '--t2': '#A6A7AE',
+          '--t3': '#6F7079',
+          '--dir-bg': 'rgba(255,255,255,0.03)',
+          '--dir-bd': 'rgba(255,255,255,0.08)',
+          '--cell-empty': 'rgba(255,255,255,0.04)',
+          '--c-write': '#5F8DE8',
+          '--c-read': '#3E9E8F',
+          '--c-search': '#D49B38'
+        })[k] || '#888888'
     })
   };
   doc.defaultView = win;
@@ -719,7 +857,9 @@ function createPackCDomEnv() {
     win,
     flushRaf,
     pendingRafCount: () => rafQueue.length,
-    advancePerf: (ms) => { perfNow += ms; }
+    advancePerf: (ms) => {
+      perfNow += ms;
+    }
   };
 }
 
@@ -729,7 +869,14 @@ test('R22-08: pickPoolColor 失焦不提前销毁、支持 blur 后 input/change
   doc.body.appendChild(anchor);
 
   let changeCount = 0;
-  qb.pickPoolColor('pool:shared_gemini_carbon:5h', anchor, () => { changeCount += 1; }, { ownerKey: 'board-1' });
+  qb.pickPoolColor(
+    'pool:shared_gemini_carbon:5h',
+    anchor,
+    () => {
+      changeCount += 1;
+    },
+    { ownerKey: 'board-1' }
+  );
   let pickers = doc.body.querySelectorAll('[data-ag-pool-color-picker="true"]');
   assert.equal(pickers.length, 1);
   assert.equal(pickers[0]._clickCount, 1);
@@ -752,8 +899,22 @@ test('R22-08: pickPoolColor 失焦不提前销毁、支持 blur 后 input/change
   assert.equal(doc.body.querySelectorAll('[data-ag-pool-color-picker="true"]').length, 0);
   assert.equal(win.getListenerCount('focus'), 0);
 
-  qb.pickPoolColor('pool:shared_gemini_carbon:5h', anchor, () => { changeCount += 1; }, { ownerKey: 'board-1' });
-  qb.pickPoolColor('pool:shared_gemini_argon:7d', anchor, () => { changeCount += 1; }, { ownerKey: 'board-1' });
+  qb.pickPoolColor(
+    'pool:shared_gemini_carbon:5h',
+    anchor,
+    () => {
+      changeCount += 1;
+    },
+    { ownerKey: 'board-1' }
+  );
+  qb.pickPoolColor(
+    'pool:shared_gemini_argon:7d',
+    anchor,
+    () => {
+      changeCount += 1;
+    },
+    { ownerKey: 'board-1' }
+  );
   pickers = doc.body.querySelectorAll('[data-ag-pool-color-picker="true"]');
   assert.equal(pickers.length, 1);
   assert.equal(win.getListenerCount('focus'), 1);
@@ -787,9 +948,22 @@ test('R22-08: extraPools 空桶/无权限项复用 inferPoolDefaultWindowKey 推
   const { qb } = createQuotaBoardSandbox();
   const nowMs = Date.UTC(2026, 11, 25, 8, 0, 0);
 
-  assert.equal(qb.inferPoolDefaultWindowKey({ poolKey: 'shared_gemini_argon', buckets: [] }), 'weekly');
-  assert.equal(qb.inferPoolDefaultWindowKey({ poolKey: 'shared_gemini_carbon', buckets: [] }), '5h');
-  assert.equal(qb.inferPoolDefaultWindowKey({ poolKey: 'custom_pool', primaryBucket: { windowKey: 'weekly' }, buckets: [] }), 'weekly');
+  assert.equal(
+    qb.inferPoolDefaultWindowKey({ poolKey: 'shared_gemini_argon', buckets: [] }),
+    'weekly'
+  );
+  assert.equal(
+    qb.inferPoolDefaultWindowKey({ poolKey: 'shared_gemini_carbon', buckets: [] }),
+    '5h'
+  );
+  assert.equal(
+    qb.inferPoolDefaultWindowKey({
+      poolKey: 'custom_pool',
+      primaryBucket: { windowKey: 'weekly' },
+      buckets: []
+    }),
+    'weekly'
+  );
 
   const view = {
     accountScopeKey: 'acct_w22',
@@ -799,16 +973,40 @@ test('R22-08: extraPools 空桶/无权限项复用 inferPoolDefaultWindowKey 推
         poolKey: 'shared_gemini_main',
         title: 'Gemini Main',
         buckets: [
-          { bucketId: 'gem_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.9, resetAtMs: nowMs + 5 * 86400_000 },
-          { bucketId: 'gem_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.8, resetAtMs: nowMs + 3 * 3600_000 }
+          {
+            bucketId: 'gem_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.9,
+            resetAtMs: nowMs + 5 * 86400_000
+          },
+          {
+            bucketId: 'gem_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.8,
+            resetAtMs: nowMs + 3 * 3600_000
+          }
         ]
       },
       {
         poolKey: 'shared_3p_pool',
         title: 'Claude / GPT',
         buckets: [
-          { bucketId: '3p_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.7, resetAtMs: nowMs + 4 * 86400_000 },
-          { bucketId: '3p_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.6, resetAtMs: nowMs + 2 * 3600_000 }
+          {
+            bucketId: '3p_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.7,
+            resetAtMs: nowMs + 4 * 86400_000
+          },
+          {
+            bucketId: '3p_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.6,
+            resetAtMs: nowMs + 2 * 3600_000
+          }
         ]
       },
       {
@@ -921,17 +1119,48 @@ test('R22-09: Card 09 文件雷达跨目录同名文件以唯一规范化 path �
       }
     ],
     readSearchLogs: [
-      { stepIndex: 1, reqNum: 1, kind: 'read', path: 'src/index.js', target: 'index.js', shortRange: 'L1-L20', tokens: 120 },
-      { stepIndex: 2, reqNum: 1, kind: 'read', path: 'lib\\index.js', target: 'index.js', shortRange: 'L10-L40', tokens: 240 },
-      { stepIndex: 3, reqNum: 2, kind: 'read', path: 'src/unique.js', target: 'unique.js', shortRange: 'L1-L10', tokens: 80 }
+      {
+        stepIndex: 1,
+        reqNum: 1,
+        kind: 'read',
+        path: 'src/index.js',
+        target: 'index.js',
+        shortRange: 'L1-L20',
+        tokens: 120
+      },
+      {
+        stepIndex: 2,
+        reqNum: 1,
+        kind: 'read',
+        path: 'lib\\index.js',
+        target: 'index.js',
+        shortRange: 'L10-L40',
+        tokens: 240
+      },
+      {
+        stepIndex: 3,
+        reqNum: 2,
+        kind: 'read',
+        path: 'src/unique.js',
+        target: 'unique.js',
+        shortRange: 'L1-L10',
+        tokens: 80
+      }
     ]
   };
 
-  const ctrl = packC.mountCard09(host, liveData, { width: 1080, height: 520, tier: 'FS', disableResizeObserver: true });
+  const ctrl = packC.mountCard09(host, liveData, {
+    width: 1080,
+    height: 520,
+    tier: 'FS',
+    disableResizeObserver: true
+  });
 
   const fileRows = host.querySelectorAll('table[data-tbl="file_c"] tbody tr[data-file]');
   assert.equal(fileRows.length, 5);
-  const labelByPath = new Map(fileRows.map((tr) => [tr.dataset.file, tr.querySelector('.fsp-li').textContent]));
+  const labelByPath = new Map(
+    fileRows.map((tr) => [tr.dataset.file, tr.querySelector('.fsp-li').textContent])
+  );
   assert.equal(labelByPath.get('src/unique.js'), 'unique.js');
   assert.equal(labelByPath.get('lib/index.js'), 'lib/index.js');
   assert.equal(labelByPath.get('packages/alpha/src/index.js'), 'alpha/src/index.js');
@@ -943,8 +1172,12 @@ test('R22-09: Card 09 文件雷达跨目录同名文件以唯一规范化 path �
   assert.equal(ctrl.getState().selFile, 'lib/index.js');
   assert.equal(ctrl.getState().pvOpen, true);
   assert.equal(host.querySelector('.pv-path').textContent, 'lib/index.js');
-  assert.ok(host.querySelector('[data-testid="fsp-codeview-lines"]').textContent.includes('LIB_INDEX'));
-  assert.ok(!host.querySelector('[data-testid="fsp-codeview-lines"]').textContent.includes('SRC_INDEX'));
+  assert.ok(
+    host.querySelector('[data-testid="fsp-codeview-lines"]').textContent.includes('LIB_INDEX')
+  );
+  assert.ok(
+    !host.querySelector('[data-testid="fsp-codeview-lines"]').textContent.includes('SRC_INDEX')
+  );
   assert.equal(host.querySelector('.lk b').textContent, 'lib/index.js');
 
   const filteredLogRows = host.querySelectorAll('table[data-tbl="file_r"] tbody tr[data-logfile]');
@@ -968,7 +1201,9 @@ test('R22-09: Card 09 文件雷达跨目录同名文件以唯一规范化 path �
   srcDirBtn.click();
   const dirFset = ctrl.getState().fset;
   assert.deepEqual(dirFset.slice().sort(), ['src/index.js', 'src/unique.js']);
-  const visibleAfterDir = host.querySelectorAll('table[data-tbl="file_c"] tbody tr[data-file]').map((tr) => tr.dataset.file);
+  const visibleAfterDir = host
+    .querySelectorAll('table[data-tbl="file_c"] tbody tr[data-file]')
+    .map((tr) => tr.dataset.file);
   assert.ok(!visibleAfterDir.includes('lib/index.js'));
   assert.equal(visibleAfterDir.length, 2);
 
@@ -986,7 +1221,9 @@ test('R22-09: Card 09 文件雷达跨目录同名文件以唯一规范化 path �
   cv.dispatchEvent({ type: 'click', bubbles: true, clientX: cx, clientY: cy });
   assert.equal(ctrl.getState().selFile, 'lib/index.js');
   assert.equal(ctrl.getState().pvOpen, true);
-  assert.ok(host.querySelector('[data-testid="fsp-codeview-lines"]').textContent.includes('LIB_INDEX'));
+  assert.ok(
+    host.querySelector('[data-testid="fsp-codeview-lines"]').textContent.includes('LIB_INDEX')
+  );
 
   const cv2 = host.querySelector('canvas[data-fsp-v="fmatrix"]');
   const libTile2 = cv2._geo.tiles.find((tile) => tile.path === 'lib/index.js');
@@ -1011,15 +1248,19 @@ test('R22-09: Card 12 延迟画布框选在 pointercancel / lostpointercapture /
   const now = Date.now();
   const samples = [];
   for (let i = 0; i < 30; i += 1) {
-    samples.push({ seq: i + 1, lane: 0, tsMs: now - (30 - i) * 2000, latencyMs: 8 + (i % 5) * 3 });
-    samples.push({ seq: i + 1, lane: 1, tsMs: now - (30 - i) * 2000, latencyMs: 5 + (i % 4) * 2 });
+    samples.push({ seq: i + 1, lane: 0, tsMs: now - (30 - i) * 3000, latencyMs: 8 + (i % 5) * 3 });
+    samples.push({ seq: i + 1, lane: 1, tsMs: now - (30 - i) * 3000, latencyMs: 5 + (i % 4) * 2 });
   }
-  const ctrl = packC.mountCard12(host, { samples, requests: [{ n: 1 }, { n: 2 }], attachments: [] }, {
-    width: 1080,
-    height: 520,
-    tier: 'FS',
-    disableResizeObserver: true
-  });
+  const ctrl = packC.mountCard12(
+    host,
+    { samples, requests: [{ n: 1 }, { n: 2 }], attachments: [] },
+    {
+      width: 1080,
+      height: 520,
+      tier: 'FS',
+      disableResizeObserver: true
+    }
+  );
 
   const cv = host.querySelector('canvas[data-fsp-v="ipclat"]');
   assert.ok(cv);
@@ -1034,10 +1275,25 @@ test('R22-09: Card 12 延迟画布框选在 pointercancel / lostpointercapture /
 
   const beginDrag = (pointerId) => {
     paintCalls.length = 0;
-    cv.dispatchEvent({ type: 'pointerdown', button: 0, buttons: 1, pointerId, pointerType: 'mouse', clientX: 120, clientY: 60 });
+    cv.dispatchEvent({
+      type: 'pointerdown',
+      button: 0,
+      buttons: 1,
+      pointerId,
+      pointerType: 'mouse',
+      clientX: 120,
+      clientY: 60
+    });
     assert.equal(win.getListenerCount('blur'), 1);
     assert.equal(cv.hasPointerCapture(pointerId), true);
-    cv.dispatchEvent({ type: 'pointermove', buttons: 1, pointerId, pointerType: 'mouse', clientX: 280, clientY: 90 });
+    cv.dispatchEvent({
+      type: 'pointermove',
+      buttons: 1,
+      pointerId,
+      pointerType: 'mouse',
+      clientX: 280,
+      clientY: 90
+    });
     assert.equal(paintCalls[paintCalls.length - 1].hasBox, true);
   };
 
@@ -1047,7 +1303,14 @@ test('R22-09: Card 12 延迟画布框选在 pointercancel / lostpointercapture /
   assert.equal(cv.hasPointerCapture(11), false);
   assert.equal(paintCalls[paintCalls.length - 1].hasBox, false);
   const countAfterCancel = paintCalls.length;
-  cv.dispatchEvent({ type: 'pointermove', buttons: 0, pointerId: 11, pointerType: 'mouse', clientX: 340, clientY: 95 });
+  cv.dispatchEvent({
+    type: 'pointermove',
+    buttons: 0,
+    pointerId: 11,
+    pointerType: 'mouse',
+    clientX: 340,
+    clientY: 95
+  });
   assert.equal(paintCalls.length, countAfterCancel);
 
   beginDrag(12);
@@ -1062,19 +1325,42 @@ test('R22-09: Card 12 延迟画布框选在 pointercancel / lostpointercapture /
   assert.equal(paintCalls[paintCalls.length - 1].hasBox, false);
 
   beginDrag(14);
-  cv.dispatchEvent({ type: 'pointermove', buttons: 0, pointerId: 14, pointerType: 'mouse', clientX: 320, clientY: 95 });
+  cv.dispatchEvent({
+    type: 'pointermove',
+    buttons: 0,
+    pointerId: 14,
+    pointerType: 'mouse',
+    clientX: 320,
+    clientY: 95
+  });
   assert.equal(win.getListenerCount('blur'), 0);
   assert.equal(cv.hasPointerCapture(14), false);
   assert.equal(paintCalls[paintCalls.length - 1].hasBox, false);
   assert.equal(ctrl.getState().range, null);
 
   beginDrag(15);
-  cv.dispatchEvent({ type: 'pointerup', button: 0, buttons: 0, pointerId: 15, pointerType: 'mouse', clientX: 320, clientY: 95 });
+  cv.dispatchEvent({
+    type: 'pointerup',
+    button: 0,
+    buttons: 0,
+    pointerId: 15,
+    pointerType: 'mouse',
+    clientX: 320,
+    clientY: 95
+  });
   assert.equal(win.getListenerCount('blur'), 0);
   assert.ok(ctrl.getState().range);
 
   const cvAfterRender = host.querySelector('canvas[data-fsp-v="ipclat"]');
-  cvAfterRender.dispatchEvent({ type: 'pointerdown', button: 0, buttons: 1, pointerId: 16, pointerType: 'mouse', clientX: 120, clientY: 60 });
+  cvAfterRender.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    buttons: 1,
+    pointerId: 16,
+    pointerType: 'mouse',
+    clientX: 120,
+    clientY: 60
+  });
   assert.equal(win.getListenerCount('blur'), 1);
   ctrl.destroy();
   assert.equal(win.getListenerCount('blur'), 0);
@@ -1090,28 +1376,76 @@ test('R22-09: C07 / C09 / C10 画布 mousemove 悬停单帧 rAF 合帧并复用�
   doc.body.appendChild(c09El);
   doc.body.appendChild(c10El);
 
-  const h07 = packC.mountCard07(c07El, {
-    limit: 200000,
-    used: 80000,
-    categories: [
-      { key: 'system', tokens: 30000 },
-      { key: 'dialogue', tokens: 50000 }
-    ]
-  }, { width: 1000, height: 480, tier: 'FS', disableResizeObserver: true });
+  const h07 = packC.mountCard07(
+    c07El,
+    {
+      limit: 200000,
+      used: 80000,
+      categories: [
+        { key: 'system', tokens: 30000 },
+        { key: 'dialogue', tokens: 50000 }
+      ]
+    },
+    { width: 1000, height: 480, tier: 'FS', disableResizeObserver: true }
+  );
 
-  const h09 = packC.mountCard09(c09El, {
-    files: [
-      { path: 'src/a.js', basename: 'a.js', writeCount: 2, readCount: 1, addedLines: 20, removedLines: 2, operations: [{ kind: 'write', stepIndex: 2 }] },
-      { path: 'lib/a.js', basename: 'a.js', writeCount: 1, readCount: 1, addedLines: 10, removedLines: 1, operations: [{ kind: 'read', stepIndex: 5 }] }
-    ]
-  }, { width: 1000, height: 480, tier: 'FS', cardView: 'matrix', disableResizeObserver: true });
+  const h09 = packC.mountCard09(
+    c09El,
+    {
+      files: [
+        {
+          path: 'src/a.js',
+          basename: 'a.js',
+          writeCount: 2,
+          readCount: 1,
+          addedLines: 20,
+          removedLines: 2,
+          operations: [{ kind: 'write', stepIndex: 2 }]
+        },
+        {
+          path: 'lib/a.js',
+          basename: 'a.js',
+          writeCount: 1,
+          readCount: 1,
+          addedLines: 10,
+          removedLines: 1,
+          operations: [{ kind: 'read', stepIndex: 5 }]
+        }
+      ]
+    },
+    { width: 1000, height: 480, tier: 'FS', cardView: 'matrix', disableResizeObserver: true }
+  );
 
-  const h10 = packC.mountCard10(c10El, {
-    commands: [
-      { id: 'cmd1', stepIndex: 1, reqNum: 1, command: 'npm test', status: 'completed', exitCode: 0, durationSec: 2.1, execSec: 2.0, reviewSec: 0.1 },
-      { id: 'cmd2', stepIndex: 2, reqNum: 1, command: 'git status', status: 'completed', exitCode: 0, durationSec: 0.4, execSec: 0.35, reviewSec: 0.05 }
-    ]
-  }, { width: 1000, height: 480, tier: 'FS', disableResizeObserver: true });
+  const h10 = packC.mountCard10(
+    c10El,
+    {
+      commands: [
+        {
+          id: 'cmd1',
+          stepIndex: 1,
+          reqNum: 1,
+          command: 'npm test',
+          status: 'completed',
+          exitCode: 0,
+          durationSec: 2.1,
+          execSec: 2.0,
+          reviewSec: 0.1
+        },
+        {
+          id: 'cmd2',
+          stepIndex: 2,
+          reqNum: 1,
+          command: 'git status',
+          status: 'completed',
+          exitCode: 0,
+          durationSec: 0.4,
+          execSec: 0.35,
+          reviewSec: 0.05
+        }
+      ]
+    },
+    { width: 1000, height: 480, tier: 'FS', disableResizeObserver: true }
+  );
 
   const cv07 = c07El.querySelector('canvas[data-fsp-v="memmap"]');
   const cv09 = c09El.querySelector('canvas[data-fsp-v="fmatrix"]');
@@ -1123,7 +1457,12 @@ test('R22-09: C07 / C09 / C10 画布 mousemove 悬停单帧 rAF 合帧并复用�
   const verifyThrottled = (cv, targetX, targetY) => {
     cv._rectCalls = 0;
     for (let i = 0; i < 30; i += 1) {
-      cv.dispatchEvent({ type: 'mousemove', bubbles: false, clientX: targetX - 30 + i + 1, clientY: targetY });
+      cv.dispatchEvent({
+        type: 'mousemove',
+        bubbles: false,
+        clientX: targetX - 30 + i + 1,
+        clientY: targetY
+      });
     }
     assert.equal(cv._rectCalls, 0);
     assert.ok(pendingRafCount() >= 1);
@@ -1162,4 +1501,503 @@ test('R22-09: C07 / C09 / C10 画布 mousemove 悬停单帧 rAF 合帧并复用�
   h09.destroy();
   h10.destroy();
   assert.equal(pendingRafCount(), 0);
+});
+
+test('Card 12 normalizeLiveData12: maps real ipcSamples without fabricating fallback diagnostics', () => {
+  const { packC } = createPackCDomEnv();
+  const now = Date.now();
+  const norm = packC.helpers.normalizeLiveData12({
+    refreshSeq: 7,
+    ipcSamples: [
+      { t: -30, ipc: 1.5, frame: 2.4, tsMs: now - 30000, seq: 5 },
+      { t: -15, ipc: 4.2, frame: 3.1, tsMs: now - 15000, seq: 6 },
+      { t: 0, ipc: 2.8, frame: 5.6, tsMs: now, seq: 7 }
+    ],
+    attachments: [],
+    requests: [{ n: 1, contextTokens: 1200 }]
+  });
+
+  assert.equal(norm.refreshSeq, 7);
+  assert.equal(norm.samples.length, 6);
+  assert.deepEqual(
+    Array.from(norm.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+    [1.5, 4.2, 2.8]
+  );
+  assert.deepEqual(
+    Array.from(norm.samples.filter((s) => s.lane === 1).map((s) => s.latencyMs)),
+    [2.4, 3.1, 5.6]
+  );
+  assert.equal(norm.latency, 2.8);
+  assert.equal(norm.frameMs, 5.6);
+  assert.equal(norm.fieldCoverage.length, 0);
+  assert.equal(norm.attachments.length, 0);
+  assert.equal(norm.requests.length, 1);
+  assert.equal(norm.requests[0].ttftSec, null);
+  assert.equal(norm.requests[0].tps, null);
+  assert.equal(norm.requests[0].costUSD, null);
+  assert.equal(norm.requests[0].totalDurationSec, null);
+  assert.equal(norm.requests[0].stepIndex, null);
+  assert.equal(norm.requests[0].stepCount, null);
+});
+
+test('Card 12 normalizeLiveData12: empty session returns empty arrays and honest zero/null counters', () => {
+  const { packC } = createPackCDomEnv();
+  const norm = packC.helpers.normalizeLiveData12({});
+
+  assert.equal(norm.refreshSeq, 0);
+  assert.equal(norm.stepsCount, 0);
+  assert.equal(norm.contextUsed, 0);
+  assert.equal(norm.latency, null);
+  assert.equal(norm.frameMs, null);
+  assert.equal(norm.requests.length, 0);
+  assert.equal(norm.samples.length, 0);
+  assert.equal(norm.fieldCoverage.length, 0);
+  assert.equal(norm.attachments.length, 0);
+});
+
+test('Card 12 normalizeLiveData12: preserves genuine 0 metrics and nullifies missing values', () => {
+  const { packC } = createPackCDomEnv();
+  const now = Date.now();
+  const norm = packC.helpers.normalizeLiveData12({
+    refreshSeq: 0,
+    stepsCount: 0,
+    contextUsed: 0,
+    ipcSamples: [{ t: 0, ipc: 0, frame: 0, tsMs: now, seq: 1 }],
+    requests: [
+      {
+        n: 1,
+        ttftSec: 0,
+        tps: 0,
+        costUSD: 0,
+        totalDurationSec: 0,
+        stepIndex: 0,
+        stepCount: 0
+      },
+      {
+        n: 2
+      }
+    ]
+  });
+
+  assert.equal(norm.latency, 0);
+  assert.equal(norm.frameMs, 0);
+  assert.equal(norm.requests[0].ttftSec, 0);
+  assert.equal(norm.requests[0].tps, 0);
+  assert.equal(norm.requests[0].costUSD, 0);
+  assert.equal(norm.requests[0].totalDurationSec, 0);
+  assert.equal(norm.requests[0].stepIndex, 0);
+  assert.equal(norm.requests[0].stepCount, 0);
+  assert.equal(norm.requests[1].ttftSec, null);
+  assert.equal(norm.requests[1].tps, null);
+  assert.equal(norm.requests[1].costUSD, null);
+  assert.equal(norm.requests[1].totalDurationSec, null);
+  assert.equal(norm.requests[1].stepIndex, null);
+  assert.equal(norm.requests[1].stepCount, null);
+});
+
+test('Card 12 mountCard12: renders empty states across all views and guards req drawer on empty session', () => {
+  const { packC, doc } = createPackCDomEnv();
+  const host = doc.createElement('div');
+  doc.body.appendChild(host);
+
+  const ctrl = packC.mountCard12(
+    host,
+    {},
+    {
+      width: 1080,
+      height: 520,
+      tier: 'FS',
+      lang: 'en',
+      disableResizeObserver: true
+    }
+  );
+
+  const htmlClassic = host.innerHTML;
+  assert.ok(htmlClassic.includes('—'), 'classic view should display — for missing latency/frameMs');
+  assert.ok(
+    !htmlClassic.includes('req:38'),
+    'classic view must not contain hardcoded req:38 fallback'
+  );
+  assert.ok(
+    !htmlClassic.includes('layout.png'),
+    'classic view must not contain fabricated demo attachments'
+  );
+  assert.ok(
+    !htmlClassic.includes('trace.mp4'),
+    'classic view must not contain fabricated demo attachments'
+  );
+  assert.ok(
+    !htmlClassic.includes('#1268'),
+    'classic view must not contain fabricated refreshSeq #1268'
+  );
+
+  for (const view of ['digest', 'hybrid', 'pipeline', 'triage']) {
+    ctrl.setView(view);
+    const html = host.innerHTML;
+    assert.ok(!html.includes('req:38'), `${view} view must not contain hardcoded req:38 fallback`);
+    assert.ok(
+      !html.includes('85 tok/s'),
+      `${view} view must not contain hardcoded 85 tok/s fallback`
+    );
+  }
+
+  assert.doesNotThrow(() => {
+    ctrl.openNode('req:1');
+  }, 'opening req drawer on empty session must not throw');
+  assert.ok(host.innerHTML.includes('No requests recorded in this session'));
+
+  ctrl.update({
+    requests: [{ n: 1, contextTokens: 1000 }]
+  });
+  assert.doesNotThrow(() => {
+    ctrl.openNode('req:1');
+  }, 'opening req drawer with null numeric metrics must not throw');
+  assert.ok(host.innerHTML.includes('—'));
+
+  ctrl.destroy();
+});
+
+function createFspCard12PipelineEnv() {
+  const { doc, win } = createPackCDomEnv();
+  const hostEl = doc.createElement('div');
+  const panelEl = doc.createElement('div');
+  panelEl.clientWidth = 1280;
+  panelEl.clientHeight = 820;
+  panelEl.offsetWidth = 1280;
+  panelEl.offsetHeight = 820;
+  panelEl.innerHTML = `
+    <div id="pane-ctx-session" class="ctx-tab-pane active">
+      <div id="fsp-root" class="fsp-root" data-fsp-tier="M" data-fsp-active-preset="panorama">
+        <div id="fsp-topchrome" class="fsp-topchrome">
+          <div id="fsp-pbar" class="fsp-pbar"></div>
+          <div id="fsp-guide" class="fsp-guide"></div>
+          <div id="fsp-fb" class="fsp-fb">
+            <div id="fsp-qbox" class="fsp-qbox">
+              <input id="fsp-q" class="fsp-q" type="search" />
+              <button id="fsp-qclear" class="fsp-qclear" type="button">×</button>
+            </div>
+            <div class="fsp-scopes"></div>
+            <span class="fsp-cnt"></span>
+          </div>
+          <div id="fsp-fsbar" class="fsp-fsbar"></div>
+        </div>
+        <div id="fsp-stage" class="fsp-stage">
+          <div id="fsp-grid" class="fsp-grid"></div>
+          <div id="fsp-drawer-backdrop" class="fsp-drawer-backdrop"></div>
+          <aside id="fsp-drawer" class="fsp-drawer">
+            <div class="fsp-dh"></div>
+            <div class="fsp-dtree">
+              <div class="fsp-dtr-lbl"><span class="fsp-dmode"></span></div>
+              <div class="fsp-dcrumb"></div>
+            </div>
+            <div class="fsp-db"></div>
+          </aside>
+        </div>
+        <div id="fsp-qpop" class="fsp-qpop" hidden></div>
+        <div id="fsp-cust" class="fsp-cust" hidden></div>
+        <div id="fsp-toast" class="fsp-toast"></div>
+      </div>
+    </div>
+  `;
+  hostEl.appendChild(panelEl);
+  doc.body.appendChild(hostEl);
+
+  const shadowRoot = {
+    querySelector: (sel) => panelEl.querySelector(sel),
+    querySelectorAll: (sel) => panelEl.querySelectorAll(sel),
+    getElementById: (id) => panelEl.querySelector(`#${id}`),
+    addEventListener() {},
+    removeEventListener() {}
+  };
+
+  let rafSeq = 0;
+  const sandbox = {
+    window: win,
+    document: doc,
+    ShadowRoot: function ShadowRoot() {},
+    getComputedStyle: win.getComputedStyle,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    requestAnimationFrame: () => ++rafSeq,
+    cancelAnimationFrame() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    performance: { now: () => 1000 },
+    __AGContextMeterCore: core,
+    console,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Date,
+    RegExp,
+    JSON,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  win.__AGContextMeterCore = core;
+  vm.createContext(sandbox);
+  vm.runInContext(FSP_SRC, sandbox, { filename: 'full-session-panel.js' });
+
+  const capturedLiveData = [];
+  let card12Host = null;
+  const packC = sandbox.__AGProtoPackC || win.__AGProtoPackC;
+  assert.ok(
+    packC && typeof packC.mountCard12 === 'function',
+    'FSP bundle must expose __AGProtoPackC.mountCard12'
+  );
+  const origMountCard12 = packC.mountCard12;
+  packC.mountCard12 = function wrappedMountCard12(host, liveData, opts) {
+    card12Host = host;
+    capturedLiveData.push(liveData);
+    const handle = origMountCard12.call(this, host, liveData, opts);
+    if (handle && typeof handle.update === 'function') {
+      const origUpdate = handle.update;
+      handle.update = function wrappedUpdate(nextLiveData, nextOpts) {
+        capturedLiveData.push(nextLiveData);
+        return origUpdate.call(this, nextLiveData, nextOpts);
+      };
+    }
+    return handle;
+  };
+
+  const ctrl = sandbox.__AGFullSessionPanel.createFullSessionPanelController({
+    getShadowRoot: () => shadowRoot,
+    getHostEl: () => hostEl,
+    getPanelEl: () => panelEl,
+    getCore: () => core,
+    t: (k) => k,
+    getLang: () => 'en',
+    isLightTheme: () => false
+  });
+  ctrl.mount();
+  ctrl.layout(true);
+  ctrl.setFullscreen('tech-drawer');
+
+  const makePayload = (extra = {}) => ({
+    conversationId: 'sess-card12-ipc-pipeline',
+    timeline: {
+      cascadeId: 'sess-card12-ipc-pipeline',
+      sessionTitle: 'Card 12 IPC Pipeline Test',
+      turns: [],
+      contextFromDb: { source: 'host_db', usedTokens: 1200, maxTokens: 200000, groups: [] },
+      contextChangeEvents: [],
+      fileActivities: [],
+      commandExecutions: [],
+      taskEvents: [],
+      attachmentsDetail: []
+    },
+    contextFromDb: { source: 'host_db', usedTokens: 1200, maxTokens: 200000, groups: [] },
+    contextInventory: {
+      totalTokens: 1200,
+      usedTokens: 1200,
+      rules: [],
+      skills: [],
+      mcpServers: []
+    },
+    taskList: [],
+    latest: {
+      cascadeId: 'sess-card12-ipc-pipeline',
+      tokens: 1200,
+      maxTokens: 200000,
+      model: 'claude-sonnet-4-6',
+      isStreaming: false
+    },
+    ...extra
+  });
+
+  const syncCard12 = () => {
+    ctrl.layout(true);
+    ctrl.ensureCardMounted('tech-drawer');
+    const latestLiveData = capturedLiveData[capturedLiveData.length - 1];
+    assert.ok(latestLiveData, 'Card 12 should receive liveData from buildProtoLiveData');
+    return {
+      liveData: latestLiveData,
+      normalized: packC.helpers.normalizeLiveData12(latestLiveData),
+      html: card12Host ? card12Host.innerHTML : ''
+    };
+  };
+
+  const getDrawerHtml = () => {
+    const db = panelEl.querySelector('#fsp-drawer .fsp-db');
+    return db ? db.innerHTML : '';
+  };
+
+  return { ctrl, makePayload, syncCard12, getDrawerHtml };
+}
+
+test('FSP updateData -> buildProtoLiveData -> Card 12: omits missing IPC samples without inventing fallbacks', () => {
+  const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
+  try {
+    // Initial updateData with no IPC latency
+    ctrl.updateData(makePayload());
+    // Second identical updateData hitting the fast-poll equivalent-skip branch with no IPC latency
+    ctrl.updateData(makePayload());
+    const { liveData, normalized, html } = syncCard12();
+
+    assert.equal(liveData.ipcLatencyMs, null);
+    assert.deepEqual(Array.from(liveData.ipcSamples.filter((s) => s.ipc != null)), []);
+    assert.deepEqual(Array.from(liveData.ipcLatencySamples), []);
+    assert.equal(normalized.latency, null);
+    assert.deepEqual(Array.from(normalized.samples.filter((s) => s.lane === 0)), []);
+    assert.ok(html.includes('—'), 'Card 12 should render — for missing IPC latency');
+    assert.ok(!html.includes('0.4ms'), 'Card 12 must not display synthetic 0.4ms fallback');
+    assert.ok(!html.includes('1.2ms'), 'Card 12 must not display synthetic 1.2ms fallback');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP updateData -> buildProtoLiveData -> Card 12: preserves single and repeated 0ms IPC samples without duplicating', () => {
+  const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
+  try {
+    // Single 0ms IPC sample must produce exactly [0], not [1.2, 1.2]
+    ctrl.updateData(makePayload({ ipcLatencyMs: 0 }));
+    const first = syncCard12();
+    assert.equal(first.liveData.ipcLatencyMs, 0);
+    assert.deepEqual(
+      Array.from(first.liveData.ipcSamples.filter((s) => s.ipc != null).map((s) => s.ipc)),
+      [0]
+    );
+    assert.deepEqual(Array.from(first.liveData.ipcLatencySamples.map((s) => s.latencyMs)), [0]);
+    assert.equal(first.normalized.latency, 0);
+    assert.deepEqual(
+      Array.from(first.normalized.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+      [0]
+    );
+    assert.ok(first.html.includes('0.0ms'), 'Card 12 should render genuine 0.0ms IPC latency');
+
+    // Two 0ms IPC samples (second hitting fast-poll skip path) must produce exactly [0, 0], not [1, 1, 1]
+    ctrl.updateData(makePayload({ ipcLatencyMs: 0 }));
+    const second = syncCard12();
+    assert.equal(second.liveData.ipcLatencyMs, 0);
+    assert.deepEqual(
+      Array.from(second.liveData.ipcSamples.filter((s) => s.ipc != null).map((s) => s.ipc)),
+      [0, 0]
+    );
+    assert.deepEqual(Array.from(second.liveData.ipcLatencySamples.map((s) => s.latencyMs)), [0, 0]);
+    assert.equal(second.normalized.latency, 0);
+    assert.deepEqual(
+      Array.from(second.normalized.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+      [0, 0]
+    );
+    assert.ok(second.html.includes('0.0ms'), 'Card 12 should keep genuine 0.0ms IPC latency');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP updateData -> buildProtoLiveData -> Card 12: preserves exact nonzero IPC samples without duplicating or appending missing updates', () => {
+  const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencyMs: 2.4 }));
+    ctrl.updateData(makePayload({ ipcLatencyMs: 5.7 }), { force: true });
+    // Subsequent update without IPC latency must not append a synthetic reading
+    ctrl.updateData(makePayload());
+    const { liveData, normalized, html } = syncCard12();
+
+    assert.equal(liveData.ipcLatencyMs, 5.7);
+    assert.deepEqual(
+      Array.from(liveData.ipcSamples.filter((s) => s.ipc != null).map((s) => s.ipc)),
+      [2.4, 5.7]
+    );
+    assert.deepEqual(Array.from(liveData.ipcLatencySamples.map((s) => s.latencyMs)), [2.4, 5.7]);
+    assert.equal(normalized.latency, 5.7);
+    assert.deepEqual(
+      Array.from(normalized.samples.filter((s) => s.lane === 0).map((s) => s.latencyMs)),
+      [2.4, 5.7]
+    );
+    assert.ok(html.includes('5.7ms'), 'Card 12 should render latest nonzero IPC latency 5.7ms');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: formats IPC-only spike with missing render channel as dash', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencySamples: [{ latencyMs: 21 }] }));
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer for IPC-only spike must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.ok(
+      drawerHtml.includes('<span class="fsp-bad">21.0ms</span>'),
+      'IPC-only spike should highlight 21.0ms in spikes table'
+    );
+    assert.ok(drawerHtml.includes('—'), 'missing render channel should display as a dash');
+    assert.ok(!drawerHtml.includes('0.0ms'), 'missing render channel must not display as 0.0ms');
+    assert.match(
+      drawerHtml,
+      /<td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td><td[^>]*>—<\/td>/,
+      'spike row should show 21.0ms in IPC column and — in render column'
+    );
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: formats render-only spike with missing IPC channel as dash', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencySamples: [{ renderMs: 21 }] }));
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer for render-only spike must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.ok(
+      drawerHtml.includes('<span class="fsp-bad">21.0ms</span>'),
+      'render-only spike should highlight 21.0ms in spikes table'
+    );
+    assert.ok(drawerHtml.includes('—'), 'missing IPC channel should display as a dash');
+    assert.ok(!drawerHtml.includes('0.0ms'), 'missing IPC channel must not display as 0.0ms');
+    assert.match(
+      drawerHtml,
+      /<td[^>]*>—<\/td><td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td>/,
+      'spike row should show — in IPC column and 21.0ms in render column'
+    );
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: preserves real 0.0ms when one channel spikes and the other is 0', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(
+      makePayload({
+        ipcLatencySamples: [
+          { tsMs: Date.now() - 2000, latencyMs: 21, renderMs: 0, seq: 1 },
+          { tsMs: Date.now() - 1000, latencyMs: 0, renderMs: 22.5, seq: 2 }
+        ]
+      })
+    );
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer with spike + real 0 channel must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.match(
+      drawerHtml,
+      /<td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td><td[^>]*>0\.0ms<\/td>/,
+      'IPC spike with real 0 renderMs should show 21.0ms and 0.0ms'
+    );
+    assert.match(
+      drawerHtml,
+      /<td[^>]*>0\.0ms<\/td><td[^>]*><span class="fsp-bad">22\.5ms<\/span><\/td>/,
+      'render spike with real 0 latencyMs should show 0.0ms and 22.5ms'
+    );
+  } finally {
+    ctrl.dispose();
+  }
 });
