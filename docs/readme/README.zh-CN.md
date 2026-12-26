@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.88 (2026-12-26)</b> · 主窗口四大常驻壳层与三大浮层全面接入轻量省内存模式卸载 69 处毛玻璃合成层 (#572)；存储清理中心搜索框/图例焦点保护与媒体灯箱捏合缩放修复；热力图写缓存口径闭合、双分屏流式特效隔离与批量翻译锚点防串污染 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.89 (2026-12-26)</b> · 升级 V2 锚定增量压缩回水引擎与 /boost、/swarm 委派回合对齐并 1:1 同步原生 Rust 引擎 (#586, #587)；新增侧边栏最近会话 PR 徽标按工作区隔离持久化与存储 GC 联动 (#585)；侧边栏二级菜单与五行浮层接入配色引擎令牌及 check:ui-theme 静态门禁 (#588)，修复星标收藏引导气泡重叠与自动消失 (#583, #584) · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">下载发行包</a></b></p>
