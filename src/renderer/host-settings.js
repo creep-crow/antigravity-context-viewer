@@ -208,10 +208,257 @@ function createHostSettingsController(deps = {}) {
   let questionNavSyncHandler = null;
   let questionNavStorageHandler = null;
   let configBackupImportedHandler = null;
+  let liteModeChangeHandler = null;
+  let hostThemePaletteHandler = null;
+  let liteFlattenRaf = 0;
+  let liteFlattenTimer = null;
   const remoteControlLocalCache = {
     remoteControlMcpEnabled: undefined,
     remoteControlAllowSwitch: undefined
   };
+
+  function isHostLiteModeActive() {
+    try {
+      if (typeof document !== 'undefined') {
+        if (document.documentElement?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        if (document.body?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+        const meterHost = typeof document.getElementById === 'function' ? document.getElementById('ag-context-meter') : null;
+        if (meterHost?.getAttribute?.('data-ag-lite-mode') === 'true') return true;
+      }
+    } catch { }
+    return false;
+  }
+
+  function buildHostLiteModeOverrideCss() {
+    return `
+      :host([data-ag-lite-mode="true"]) *,
+      :host([data-ag-lite-mode="true"]) *::before,
+      :host([data-ag-lite-mode="true"]) *::after,
+      :host-context(html[data-ag-lite-mode="true"]) *,
+      :host-context(html[data-ag-lite-mode="true"]) *::before,
+      :host-context(html[data-ag-lite-mode="true"]) *::after,
+      :host-context(body[data-ag-lite-mode="true"]) *,
+      :host-context(body[data-ag-lite-mode="true"]) *::before,
+      :host-context(body[data-ag-lite-mode="true"]) *::after {
+        animation: none !important;
+        transition: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        will-change: auto !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ns-switch::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-switch::after,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-switch::after {
+        transform: translateX(0) !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ns-switch.is-on::after,
+      :host([data-ag-lite-mode="true"]) .ag-ns-switch[aria-checked="true"]::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-switch.is-on::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-switch[aria-checked="true"]::after,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-switch.is-on::after,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-switch[aria-checked="true"]::after {
+        transform: translateX(18px) !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ns-switch.is-on:active:not(:disabled):not([aria-disabled="true"])::after,
+      :host([data-ag-lite-mode="true"]) .ag-ns-switch[aria-checked="true"]:active:not(:disabled):not([aria-disabled="true"])::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-switch.is-on:active:not(:disabled):not([aria-disabled="true"])::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-switch[aria-checked="true"]:active:not(:disabled):not([aria-disabled="true"])::after,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-switch.is-on:active:not(:disabled):not([aria-disabled="true"])::after,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-switch[aria-checked="true"]:active:not(:disabled):not([aria-disabled="true"])::after {
+        transform: translateX(15px) !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ns-toast,
+      :host([data-ag-lite-mode="true"]) .ag-ns-toast.is-leaving,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-toast,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-toast.is-leaving,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-toast,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-toast.is-leaving {
+        transform: none !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ns-seg-indicator,
+      :host([data-ag-lite-mode="true"]) .ag-ns-glass-pill,
+      :host([data-ag-lite-mode="true"]) .ag-glisse-thumb,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-seg-indicator,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ns-glass-pill,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-glisse-thumb,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-seg-indicator,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-ns-glass-pill,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-glisse-thumb {
+        will-change: auto !important;
+        transition: none !important;
+      }
+    `;
+  }
+
+  function flattenLiteMode3dTransformsInRoot(rootNode) {
+    if (!rootNode || typeof rootNode.querySelectorAll !== 'function') return;
+    try {
+      const nodes = rootNode.querySelectorAll('.ag-ns-seg-indicator, .ag-ns-glass-pill, .ag-glisse-thumb, .ag-glisse-lens');
+      for (let i = 0; i < nodes.length; i += 1) {
+        const el = nodes[i];
+        if (!el || !el.style) continue;
+        const rawTf = String(el.style.transform || '');
+        if (/translate3d\(/i.test(rawTf)) {
+          const nextTf = rawTf
+            .replace(/translate3d\(\s*([^,]+),\s*([^,]+),\s*0(?:px)?\s*\)/gi, 'translate($1, $2)')
+            .replace(/\s*scale\(\s*1(?:\.0+)?\s*,\s*1(?:\.0+)?\s*\)/gi, '')
+            .trim();
+          el.style.transform = nextTf || 'none';
+        }
+        el.style.willChange = 'auto';
+      }
+    } catch { }
+  }
+
+  function clearLiteFlattenTimers() {
+    if (liteFlattenRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(liteFlattenRaf); } catch { }
+      liteFlattenRaf = 0;
+    }
+    if (liteFlattenTimer) {
+      clearTimeout(liteFlattenTimer);
+      liteFlattenTimer = null;
+    }
+  }
+
+  function flattenAllHostLiteMode3dTransforms() {
+    for (const root of [pageShadow, compactPageShadow, accountsPageShadow, modelsPageShadow, glowPageShadow, pageEl, compactPageEl, accountsPageEl, modelsPageEl, glowPageEl, billingPage]) {
+      if (root) flattenLiteMode3dTransformsInRoot(root);
+    }
+  }
+
+  function scheduleFlattenAllHostLiteMode3dTransforms() {
+    flattenAllHostLiteMode3dTransforms();
+    clearLiteFlattenTimers();
+    if (typeof requestAnimationFrame === 'function') {
+      liteFlattenRaf = requestAnimationFrame(() => {
+        liteFlattenRaf = 0;
+        if (!disposed && isHostLiteModeActive()) flattenAllHostLiteMode3dTransforms();
+      });
+    }
+    liteFlattenTimer = setTimeout(() => {
+      liteFlattenTimer = null;
+      if (!disposed && isHostLiteModeActive()) flattenAllHostLiteMode3dTransforms();
+    }, 60);
+  }
+
+  function syncLiteModeToHostPages() {
+    const active = isHostLiteModeActive();
+    const pages = [pageEl, compactPageEl, accountsPageEl, modelsPageEl, billingPage, glowPageEl];
+    for (let i = 0; i < pages.length; i += 1) {
+      const p = pages[i];
+      if (!p) continue;
+      if (active) {
+        setAttrIfChanged(p, 'data-ag-lite-mode', 'true');
+      } else {
+        try { p.removeAttribute?.('data-ag-lite-mode'); } catch { }
+      }
+    }
+    if (active) {
+      clearPageEnterTransition();
+      scheduleFlattenAllHostLiteMode3dTransforms();
+    } else {
+      clearLiteFlattenTimers();
+    }
+    return active;
+  }
+
+  function isPreservableTextInput(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA') return true;
+    if (tag !== 'INPUT') return false;
+    const type = String(el.type || el.getAttribute?.('type') || 'text').toLowerCase();
+    return !['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'file', 'color', 'image', 'hidden'].includes(type);
+  }
+
+  function captureShadowInputState(rootNode) {
+    if (!rootNode) return null;
+    try {
+      const ae = rootNode.activeElement;
+      if (!isPreservableTextInput(ae)) return null;
+      let selStart = null;
+      let selEnd = null;
+      let selDir = 'none';
+      try {
+        if (typeof ae.selectionStart === 'number') selStart = ae.selectionStart;
+        if (typeof ae.selectionEnd === 'number') selEnd = ae.selectionEnd;
+        if (typeof ae.selectionDirection === 'string' && ae.selectionDirection) selDir = ae.selectionDirection;
+      } catch { }
+      return {
+        root: rootNode,
+        el: ae,
+        id: String(ae.id || ''),
+        testId: String(ae.getAttribute?.('data-testid') || ''),
+        value: typeof ae.value === 'string' ? ae.value : '',
+        selStart,
+        selEnd,
+        selDir,
+        scrollLeft: Number(ae.scrollLeft || 0),
+        scrollTop: Number(ae.scrollTop || 0)
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function restoreShadowInputState(snap) {
+    if (!snap || !snap.root) return;
+    try {
+      let target = (snap.el && snap.el.isConnected !== false) ? snap.el : null;
+      if (!target && snap.id) {
+        target = (typeof snap.root.getElementById === 'function' ? snap.root.getElementById(snap.id) : null)
+          || snap.root.querySelector?.(`#${snap.id}`) || null;
+      }
+      if (!target && snap.testId) {
+        target = snap.root.querySelector?.(`[data-testid="${snap.testId}"]`) || null;
+      }
+      if (!target || target.disabled) return;
+      const replaced = target !== snap.el;
+      if (snap.root.activeElement !== target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch {
+          try { target.focus(); } catch { }
+        }
+      }
+      if (typeof target.value === 'string' && target.value !== snap.value) {
+        target.value = snap.value;
+      }
+      if (snap.selStart !== null && snap.selEnd !== null && typeof target.setSelectionRange === 'function') {
+        let curStart = null;
+        let curEnd = null;
+        let curDir = 'none';
+        try {
+          curStart = typeof target.selectionStart === 'number' ? target.selectionStart : null;
+          curEnd = typeof target.selectionEnd === 'number' ? target.selectionEnd : null;
+          curDir = typeof target.selectionDirection === 'string' && target.selectionDirection ? target.selectionDirection : 'none';
+        } catch { }
+        if (replaced || curStart !== snap.selStart || curEnd !== snap.selEnd || curDir !== snap.selDir) {
+          try { target.setSelectionRange(snap.selStart, snap.selEnd, snap.selDir || 'none'); } catch { }
+        }
+      }
+      try { target.scrollLeft = snap.scrollLeft; } catch { }
+      try { target.scrollTop = snap.scrollTop; } catch { }
+    } catch { }
+  }
+
+  function withPreservedShadowInputState(roots, fn) {
+    const snaps = [];
+    const seen = new Set();
+    for (let i = 0; i < roots.length; i += 1) {
+      const r = roots[i];
+      if (!r || seen.has(r)) continue;
+      seen.add(r);
+      const snap = captureShadowInputState(r);
+      if (snap) snaps.push(snap);
+    }
+    try {
+      return fn();
+    } finally {
+      for (let i = 0; i < snaps.length; i += 1) {
+        restoreShadowInputState(snaps[i]);
+      }
+    }
+  }
 
   function readQuestionNavCapsulePref() {
     try {
@@ -491,7 +738,13 @@ function createHostSettingsController(deps = {}) {
       .ag-ac-refresh-progress-btn.is-refresh-done {
         border-color: color-mix(in srgb, #10b981 52%, transparent) !important;
         background: color-mix(in srgb, #10b981 16%, transparent) !important;
-        color: #10b981 !important;
+        color: #34d399 !important;
+      }
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-ac-refresh-progress-btn.is-refresh-done,
+      :host([data-panel-tone="light"]) .ag-ac-refresh-progress-btn.is-refresh-done {
+        border-color: color-mix(in srgb, #065f46 42%, transparent) !important;
+        background: color-mix(in srgb, #10b981 15%, transparent) !important;
+        color: #065f46 !important;
       }
       @keyframes ag-ac-pill-spin {
         from { transform: rotate(0deg); }
@@ -501,14 +754,20 @@ function createHostSettingsController(deps = {}) {
         .ag-ac-refresh-progress-btn.is-running svg,
         .ag-ac-refresh-progress-btn.is-spinning svg {
           animation: none !important;
+          will-change: auto !important;
         }
       }
       .ag-ac-cancel-pill {
         border-radius: 999px !important;
         padding: 5px 10px !important;
         font-size: 11.5px !important;
-        border-color: color-mix(in srgb, #ef4444 38%, transparent) !important;
-        color: #ef4444 !important;
+        border-color: color-mix(in srgb, #fca5a5 42%, transparent) !important;
+        color: #fca5a5 !important;
+      }
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-ac-cancel-pill,
+      :host([data-panel-tone="light"]) .ag-ac-cancel-pill {
+        border-color: color-mix(in srgb, #b91c1c 42%, transparent) !important;
+        color: #b91c1c !important;
       }
       .ag-ac-switch-best-btn {
         border-radius: 999px !important;
@@ -556,6 +815,31 @@ function createHostSettingsController(deps = {}) {
       }
       .ag-ac-autoswitch-toggle:checked::after {
         transform: translate3d(16px, 0, 0);
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-running svg,
+      :host([data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-spinning svg,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-running svg,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-refresh-progress-btn.is-spinning svg {
+        animation: none !important;
+        will-change: auto !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ac-pill-btn,
+      :host([data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle,
+      :host([data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-pill-btn,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle::after {
+        transition: none !important;
+        animation: none !important;
+        will-change: auto !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle::after {
+        transform: translateX(0) !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle:checked::after,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-ac-autoswitch-toggle:checked::after {
+        transform: translateX(16px) !important;
       }
     `;
   }
@@ -761,6 +1045,7 @@ function createHostSettingsController(deps = {}) {
   }
 
   function isReducedMotionPreferred() {
+    if (isHostLiteModeActive()) return true;
     try {
       const hostWin = resolveHostWindow();
       return Boolean(hostWin && typeof hostWin.matchMedia === 'function' && hostWin.matchMedia('(prefers-reduced-motion: reduce)')?.matches);
@@ -1211,9 +1496,18 @@ function createHostSettingsController(deps = {}) {
 
   function setHiddenSafe(node, hidden, origDisplay = '') {
     if (!node) return;
-    node.hidden = Boolean(hidden);
+    const isHidden = Boolean(hidden);
+    node.hidden = isHidden;
+    if (isHidden) {
+      try { node.inert = true; } catch { }
+    } else {
+      try {
+        node.inert = false;
+        node.removeAttribute?.('inert');
+      } catch { }
+    }
     if (!node.style) return;
-    if (hidden) {
+    if (isHidden) {
       if (typeof node.style.setProperty === 'function') {
         node.style.setProperty('display', 'none', 'important');
       } else {
@@ -1463,7 +1757,8 @@ function createHostSettingsController(deps = {}) {
       .ag-personal-instructions p, .ag-personal-instructions [role=status] { font-size: .875em; color: var(--muted-foreground, currentColor); margin: .2rem 0; }
       .ag-personal-instructions button { font: inherit; color: inherit; border: 0; border-radius: .5rem; background: var(--secondary, rgba(128,128,128,.15)); cursor: pointer; padding: .25rem .7rem; }
       .ag-personal-instructions textarea { font: inherit; box-sizing: border-box; color: inherit; border: 1px solid var(--border, #aaa); border-radius: .5rem; background: transparent; padding: .6rem; width: 100%; margin-top: .5rem; resize: vertical; outline: none; }
-      .ag-personal-instructions textarea:focus, .ag-personal-instructions textarea:focus-visible { outline: none !important; box-shadow: none !important; }
+      .ag-personal-instructions textarea:focus { outline: none; }
+      .ag-personal-instructions textarea:focus-visible { outline: 2px solid var(--ag-host-accent, #3b82f6) !important; outline-offset: -1px !important; box-shadow: none !important; }
       .ag-instructions-actions { justify-content: end; margin-top: .35rem; }
       .ag-personal-instructions [hidden] { display: none !important; }
       [data-ag-hs-custom-active="true"] button[id^="settings-nav-item-"],
@@ -1605,7 +1900,64 @@ function createHostSettingsController(deps = {}) {
         #${PAGE_GLOW_ID}[data-ag-hs-entering="true"] {
           animation: none !important;
           will-change: auto !important;
+          transform: none !important;
         }
+      }
+      html[data-ag-lite-mode="true"] #${NAV_ID},
+      html[data-ag-lite-mode="true"] #${NAV_COMPACT_ID},
+      html[data-ag-lite-mode="true"] #${NAV_ACCOUNTS_ID},
+      html[data-ag-lite-mode="true"] #${NAV_MODELS_ID},
+      html[data-ag-lite-mode="true"] #${NAV_GLOW_ID},
+      html[data-ag-lite-mode="true"] #${NAV_USAGE_BILLING_ID},
+      html[data-ag-lite-mode="true"] #${NAV_ID}:active,
+      html[data-ag-lite-mode="true"] #${NAV_COMPACT_ID}:active,
+      html[data-ag-lite-mode="true"] #${NAV_ACCOUNTS_ID}:active,
+      html[data-ag-lite-mode="true"] #${NAV_MODELS_ID}:active,
+      html[data-ag-lite-mode="true"] #${NAV_GLOW_ID}:active,
+      html[data-ag-lite-mode="true"] #${NAV_USAGE_BILLING_ID}:active,
+      body[data-ag-lite-mode="true"] #${NAV_ID},
+      body[data-ag-lite-mode="true"] #${NAV_COMPACT_ID},
+      body[data-ag-lite-mode="true"] #${NAV_ACCOUNTS_ID},
+      body[data-ag-lite-mode="true"] #${NAV_MODELS_ID},
+      body[data-ag-lite-mode="true"] #${NAV_GLOW_ID},
+      body[data-ag-lite-mode="true"] #${NAV_USAGE_BILLING_ID},
+      body[data-ag-lite-mode="true"] #${NAV_ID}:active,
+      body[data-ag-lite-mode="true"] #${NAV_COMPACT_ID}:active,
+      body[data-ag-lite-mode="true"] #${NAV_ACCOUNTS_ID}:active,
+      body[data-ag-lite-mode="true"] #${NAV_MODELS_ID}:active,
+      body[data-ag-lite-mode="true"] #${NAV_GLOW_ID}:active,
+      body[data-ag-lite-mode="true"] #${NAV_USAGE_BILLING_ID}:active,
+      html[data-ag-lite-mode="true"] .ag-cm-host-nav-item,
+      html[data-ag-lite-mode="true"] .ag-cm-host-nav-item:active,
+      body[data-ag-lite-mode="true"] .ag-cm-host-nav-item,
+      body[data-ag-lite-mode="true"] .ag-cm-host-nav-item:active {
+        transition: none !important;
+        animation: none !important;
+        transform: none !important;
+        will-change: auto !important;
+      }
+      html[data-ag-lite-mode="true"] #${PAGE_ID}[data-ag-hs-entering="true"],
+      html[data-ag-lite-mode="true"] #${PAGE_COMPACT_ID}[data-ag-hs-entering="true"],
+      html[data-ag-lite-mode="true"] #${PAGE_ACCOUNTS_ID}[data-ag-hs-entering="true"],
+      html[data-ag-lite-mode="true"] #${PAGE_MODELS_ID}[data-ag-hs-entering="true"],
+      html[data-ag-lite-mode="true"] #${PAGE_USAGE_BILLING_ID}[data-ag-hs-entering="true"],
+      html[data-ag-lite-mode="true"] #${PAGE_GLOW_ID}[data-ag-hs-entering="true"],
+      body[data-ag-lite-mode="true"] #${PAGE_ID}[data-ag-hs-entering="true"],
+      body[data-ag-lite-mode="true"] #${PAGE_COMPACT_ID}[data-ag-hs-entering="true"],
+      body[data-ag-lite-mode="true"] #${PAGE_ACCOUNTS_ID}[data-ag-hs-entering="true"],
+      body[data-ag-lite-mode="true"] #${PAGE_MODELS_ID}[data-ag-hs-entering="true"],
+      body[data-ag-lite-mode="true"] #${PAGE_USAGE_BILLING_ID}[data-ag-hs-entering="true"],
+      body[data-ag-lite-mode="true"] #${PAGE_GLOW_ID}[data-ag-hs-entering="true"],
+      #${PAGE_ID}[data-ag-lite-mode="true"][data-ag-hs-entering="true"],
+      #${PAGE_COMPACT_ID}[data-ag-lite-mode="true"][data-ag-hs-entering="true"],
+      #${PAGE_ACCOUNTS_ID}[data-ag-lite-mode="true"][data-ag-hs-entering="true"],
+      #${PAGE_MODELS_ID}[data-ag-lite-mode="true"][data-ag-hs-entering="true"],
+      #${PAGE_USAGE_BILLING_ID}[data-ag-lite-mode="true"][data-ag-hs-entering="true"],
+      #${PAGE_GLOW_ID}[data-ag-lite-mode="true"][data-ag-hs-entering="true"] {
+        animation: none !important;
+        transition: none !important;
+        will-change: auto !important;
+        transform: none !important;
       }
       #${PAGE_ID},
       #${PAGE_COMPACT_ID},
@@ -3164,7 +3516,17 @@ function createHostSettingsController(deps = {}) {
       for (const p of pages) {
         try { syncThemeTarget(p); } catch { }
       }
+    } else if (typeof document !== 'undefined' && document.documentElement) {
+      const rootEl = document.documentElement;
+      const docTheme = String(rootEl.getAttribute?.('data-theme') || '').trim().toLowerCase();
+      const popTone = String(rootEl.getAttribute?.('data-ag-popover-tone') || '').trim().toLowerCase();
+      for (const p of pages) {
+        if (docTheme === 'light' || docTheme === 'dark') setAttrIfChanged(p, 'data-theme', docTheme);
+        if (popTone === 'light' || popTone === 'dark') setAttrIfChanged(p, 'data-panel-tone', popTone);
+        else try { p.removeAttribute?.('data-panel-tone'); } catch { }
+      }
     }
+    syncLiteModeToHostPages();
     const visiblePage = pages.find((n) => !n.hidden) || pages[0] || null;
     const isLightHostTone = Boolean(
       (visiblePage?.getAttribute?.('data-panel-tone') || visiblePage?.getAttribute?.('data-theme')) === 'light'
@@ -3574,6 +3936,7 @@ function createHostSettingsController(deps = {}) {
   }
 
   function isReducedMotionPreferred() {
+    if (isHostLiteModeActive()) return true;
     try {
       return Boolean(
         typeof window !== 'undefined' &&
@@ -3837,6 +4200,7 @@ function createHostSettingsController(deps = {}) {
       billingPage = document.createElement('section');
       billingPage.id = PAGE_USAGE_BILLING_ID;
       billingPage.setAttribute('aria-label', t('usageBilling.title'));
+      if (isHostLiteModeActive()) billingPage.setAttribute('data-ag-lite-mode', 'true');
     }
     if (billingPage && billingPage.parentElement !== activeContentPane) {
       activeContentPane.appendChild(billingPage);
@@ -4103,6 +4467,8 @@ function createHostSettingsController(deps = {}) {
     wrap.setAttribute('aria-label', t('compactProgress.navLabel'));
     wrap.tabIndex = 0;
     wrap.hidden = true;
+    wrap.inert = true;
+    if (isHostLiteModeActive()) wrap.setAttribute('data-ag-lite-mode', 'true');
     wrap.scrollTop = 0;
     wrap.addEventListener?.('scroll', () => {
       if (hostSelected && activeCustomPage === 'compaction' && typeof wrap.scrollTop === 'number') {
@@ -4121,7 +4487,7 @@ function createHostSettingsController(deps = {}) {
 
     const styleEl = document.createElement('style');
     styleEl.id = 'ag-cm-hs-compact-style';
-    styleEl.textContent = cssText;
+    styleEl.textContent = `${cssText}\n${buildHostLiteModeOverrideCss()}`;
 
     if (compactPageShadow) {
       const containerWrap = document.createElement('div');
@@ -4178,6 +4544,8 @@ function createHostSettingsController(deps = {}) {
     wrap.setAttribute('aria-label', t('accountsPage.navLabel'));
     wrap.tabIndex = 0;
     wrap.hidden = true;
+    wrap.inert = true;
+    if (isHostLiteModeActive()) wrap.setAttribute('data-ag-lite-mode', 'true');
     wrap.scrollTop = 0;
     wrap.addEventListener?.('scroll', () => {
       if (hostSelected && activeCustomPage === 'accounts' && typeof wrap.scrollTop === 'number') {
@@ -4196,7 +4564,7 @@ function createHostSettingsController(deps = {}) {
 
     const styleEl = document.createElement('style');
     styleEl.id = 'ag-cm-hs-accounts-style';
-    styleEl.textContent = `${cssText}\n${buildAccountsUpgradeExtraCss()}`;
+    styleEl.textContent = `${cssText}\n${buildAccountsUpgradeExtraCss()}\n${buildHostLiteModeOverrideCss()}`;
 
     if (accountsPageShadow) {
       const containerWrap = document.createElement('div');
@@ -4388,15 +4756,15 @@ function createHostSettingsController(deps = {}) {
         padding: 12px 15px;
         box-sizing: border-box;
       }
-      :host([data-theme="light"]) .ag-models-slot .ctx-status-bar,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-status-bar,
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-status-bar,
-      :host([data-theme="light"]) .ag-models-slot .ctx-detail-card,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-detail-card,
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-detail-card,
-      :host([data-theme="light"]) .ag-models-slot .ctx-adjust-box,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-adjust-box,
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-adjust-box,
-      :host([data-theme="light"]) .ag-models-slot .tech-drawer,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .tech-drawer,
       :host([data-panel-tone="light"]) .ag-models-slot .tech-drawer,
-      :host([data-theme="light"]) .ag-models-slot .ctx-models-toolbar,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-models-toolbar,
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-models-toolbar {
         background: var(--ag-ns-card-bg, #ffffff);
         border-color: var(--ag-ns-border, rgba(15, 23, 42, 0.10));
@@ -4483,23 +4851,25 @@ function createHostSettingsController(deps = {}) {
       .ag-models-slot .key-pill.pill-warn {
         border-color: rgba(245, 158, 11, 0.35);
         background: rgba(245, 158, 11, 0.14);
-        color: #f59e0b;
+        color: #fbbf24;
       }
       .ag-models-slot .key-pill.pill-danger {
-        border-color: rgba(239, 68, 68, 0.35);
-        background: rgba(239, 68, 68, 0.14);
-        color: #ef4444;
+        border-color: rgba(248, 113, 113, 0.38);
+        background: rgba(239, 68, 68, 0.16);
+        color: #fca5a5;
       }
       .ag-models-slot .key-pill.pill-info {
         border-color: rgba(56, 189, 248, 0.35);
         background: rgba(56, 189, 248, 0.14);
         color: #38bdf8;
       }
-      :host([data-theme="light"]) .ag-models-slot .key-pill.pill-ok,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .key-pill.pill-ok,
       :host([data-panel-tone="light"]) .ag-models-slot .key-pill.pill-ok { color: #047857; }
-      :host([data-theme="light"]) .ag-models-slot .key-pill.pill-warn,
-      :host([data-panel-tone="light"]) .ag-models-slot .key-pill.pill-warn { color: #b45309; }
-      :host([data-theme="light"]) .ag-models-slot .key-pill.pill-info,
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .key-pill.pill-warn,
+      :host([data-panel-tone="light"]) .ag-models-slot .key-pill.pill-warn { color: #92400e; }
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .key-pill.pill-danger,
+      :host([data-panel-tone="light"]) .ag-models-slot .key-pill.pill-danger { color: #b91c1c; }
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .key-pill.pill-info,
       :host([data-panel-tone="light"]) .ag-models-slot .key-pill.pill-info { color: #0369a1; }
       .ag-models-slot .ctx-scope-mode-toggle {
         display: grid;
@@ -4732,22 +5102,22 @@ function createHostSettingsController(deps = {}) {
       .ag-models-slot .ctx-model-quota-chip[data-quota-state="exhausted"] {
         background: rgba(239, 68, 68, 0.12);
         border-color: rgba(239, 68, 68, 0.34);
-        color: #f87171;
+        color: #fca5a5;
       }
       .ag-models-slot .ctx-model-quota-chip[data-quota-state="exhausted"] .ctx-quota-ring-fill { stroke: #ef4444; }
-      :host([data-theme="light"]) .ag-models-slot .ctx-model-quota-chip[data-quota-state="available"],
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-model-quota-chip[data-quota-state="available"],
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-model-quota-chip[data-quota-state="available"] {
         background: rgba(22, 163, 74, 0.10);
         border-color: rgba(22, 163, 74, 0.28);
-        color: #15803d;
+        color: #166534;
       }
-      :host([data-theme="light"]) .ag-models-slot .ctx-model-quota-chip[data-quota-state="low"],
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-model-quota-chip[data-quota-state="low"],
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-model-quota-chip[data-quota-state="low"] {
         background: rgba(217, 119, 6, 0.10);
         border-color: rgba(217, 119, 6, 0.30);
-        color: #b45309;
+        color: #92400e;
       }
-      :host([data-theme="light"]) .ag-models-slot .ctx-model-quota-chip[data-quota-state="exhausted"],
+      :host([data-theme="light"]:not([data-panel-tone="dark"])) .ag-models-slot .ctx-model-quota-chip[data-quota-state="exhausted"],
       :host([data-panel-tone="light"]) .ag-models-slot .ctx-model-quota-chip[data-quota-state="exhausted"] {
         background: rgba(220, 38, 38, 0.10);
         border-color: rgba(220, 38, 38, 0.30);
@@ -5016,9 +5386,9 @@ function createHostSettingsController(deps = {}) {
         border-color: var(--ag-ns-accent, #3274f6);
       }
       .ag-models-slot .unlock-btn-primary {
-        background: var(--ag-ns-accent, #3274f6);
-        border-color: var(--ag-ns-accent, #3274f6);
-        color: #ffffff;
+        background: var(--ag-host-accent, #1d4ed8);
+        border-color: var(--ag-host-accent-border, var(--ag-host-accent, #1d4ed8));
+        color: var(--ag-host-accent-fg, #ffffff);
       }
       .ag-models-slot .unlock-btn-primary:hover {
         filter: brightness(1.06);
@@ -5375,6 +5745,8 @@ function createHostSettingsController(deps = {}) {
     wrap.setAttribute('aria-label', getModelsNavLabel());
     wrap.tabIndex = 0;
     wrap.hidden = true;
+    wrap.inert = true;
+    if (isHostLiteModeActive()) wrap.setAttribute('data-ag-lite-mode', 'true');
     wrap.scrollTop = 0;
     wrap.addEventListener?.('scroll', () => {
       if (hostSelected && activeCustomPage === 'models' && typeof wrap.scrollTop === 'number') {
@@ -5390,7 +5762,7 @@ function createHostSettingsController(deps = {}) {
     const extModelsCss = typeof buildExternalModelsCenterCss === 'function'
       ? buildExternalModelsCenterCss()
       : '';
-    const cssText = `${baseCss}\n${buildHostModelsPageCss()}\n${extModelsCss}`;
+    const cssText = `${baseCss}\n${buildHostModelsPageCss()}\n${extModelsCss}\n${buildHostLiteModeOverrideCss()}`;
     const modelsTitle = getModelsNavLabel();
     const htmlText = `
 <section id="ag-md-root" class="ag-ns-page ag-models-page" aria-label="${modelsTitle}">
@@ -5467,6 +5839,8 @@ function createHostSettingsController(deps = {}) {
     wrap.setAttribute('aria-label', t('composerGlow.navLabel'));
     wrap.tabIndex = 0;
     wrap.hidden = true;
+    wrap.inert = true;
+    if (isHostLiteModeActive()) wrap.setAttribute('data-ag-lite-mode', 'true');
     wrap.scrollTop = 0;
     wrap.addEventListener?.('scroll', () => {
       if (hostSelected && activeCustomPage === 'composer-glow' && typeof wrap.scrollTop === 'number') {
@@ -5485,7 +5859,7 @@ function createHostSettingsController(deps = {}) {
 
     const styleEl = document.createElement('style');
     styleEl.id = 'ag-cm-hs-glow-style';
-    styleEl.textContent = cssText;
+    styleEl.textContent = `${cssText}\n${buildHostLiteModeOverrideCss()}`;
 
     if (glowPageShadow) {
       const containerWrap = document.createElement('div');
@@ -5588,6 +5962,8 @@ function createHostSettingsController(deps = {}) {
     wrap.setAttribute('aria-label', getSettingsAriaLabel());
     wrap.tabIndex = 0;
     wrap.hidden = true;
+    wrap.inert = true;
+    if (isHostLiteModeActive()) wrap.setAttribute('data-ag-lite-mode', 'true');
     wrap.scrollTop = 0;
     wrap.addEventListener?.('scroll', () => {
       if (hostSelected && typeof wrap.scrollTop === 'number') {
@@ -5606,7 +5982,7 @@ function createHostSettingsController(deps = {}) {
 
     const styleEl = document.createElement('style');
     styleEl.id = 'ag-cm-hs-workspace-style';
-    styleEl.textContent = cssText;
+    styleEl.textContent = `${cssText}\n${buildHostLiteModeOverrideCss()}`;
 
     if (pageShadow) {
       const containerWrap = document.createElement('div');
@@ -5716,6 +6092,17 @@ function createHostSettingsController(deps = {}) {
 
   function renderPage(opts = {}) {
     if (disposed) return;
+    return withPreservedShadowInputState(
+      [pageShadow, accountsPageShadow, modelsPageShadow, compactPageShadow, glowPageShadow],
+      () => {
+        renderPageCore(opts);
+        syncLiteModeToHostPages();
+      }
+    );
+  }
+
+  function renderPageCore(opts = {}) {
+    if (disposed) return;
     const activePanelLang = detectAccountsUpgradeLang();
     const nextLangSig = `${activePanelLang}|${getBrandLabel()}|${t('ns.cat.topbar.title')}`;
     const langChanged = nextLangSig !== lastSearchLangSig;
@@ -5824,9 +6211,11 @@ function createHostSettingsController(deps = {}) {
     if (typeof getNativeSettingsSnapshot === 'function' && typeof renderContextSettingsUI === 'function') {
       const nativeData = getNativeSettingsSnapshot();
       if (nativeData) {
+        const hostLiteActive = isHostLiteModeActive();
         const mergedSettings = nativeData.settings && typeof nativeData.settings === 'object'
           ? {
             ...nativeData.settings,
+            ...(hostLiteActive ? { litePerformanceMode: true } : {}),
             ...(nativeData.settings.questionNavCapsuleEnabled === undefined
               ? { questionNavCapsuleEnabled: readQuestionNavCapsulePref() }
               : {}),
@@ -5838,6 +6227,7 @@ function createHostSettingsController(deps = {}) {
               : {})
           }
           : {
+            ...(hostLiteActive ? { litePerformanceMode: true } : {}),
             questionNavCapsuleEnabled: readQuestionNavCapsulePref(),
             ...(typeof remoteControlLocalCache.remoteControlMcpEnabled === 'boolean'
               ? { remoteControlMcpEnabled: remoteControlLocalCache.remoteControlMcpEnabled }
@@ -5846,7 +6236,11 @@ function createHostSettingsController(deps = {}) {
               ? { remoteControlAllowSwitch: remoteControlLocalCache.remoteControlAllowSwitch }
               : {})
           };
-        renderContextSettingsUI(getActiveUiRoot(), { ...nativeData, settings: mergedSettings });
+        renderContextSettingsUI(getActiveUiRoot(), {
+          ...nativeData,
+          ...(hostLiteActive ? { litePerformanceMode: true } : {}),
+          settings: mergedSettings
+        });
       }
     }
 
@@ -7918,13 +8312,49 @@ function createHostSettingsController(deps = {}) {
       }
     }
     if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && !themeAttrObserver) {
-      themeAttrObserver = new MutationObserver(() => { if (!disposed) noteThemeFlip(); });
+      themeAttrObserver = new MutationObserver((muts) => {
+        if (disposed) return;
+        let sawLiteChange = false;
+        let sawThemeChange = false;
+        for (let i = 0; i < (muts?.length || 0); i += 1) {
+          if (muts[i]?.attributeName === 'data-ag-lite-mode') sawLiteChange = true;
+          else sawThemeChange = true;
+        }
+        if (sawLiteChange) syncLiteModeToHostPages();
+        if (sawThemeChange) noteThemeFlip();
+      });
       try {
-        const filter = ['class', 'data-theme', 'data-agy-theme', 'data-color-scheme', 'data-mode'];
+        const filter = ['class', 'data-theme', 'data-agy-theme', 'data-color-scheme', 'data-mode', 'data-ag-lite-mode'];
         if (document.documentElement) themeAttrObserver.observe(document.documentElement, { attributes: true, attributeFilter: filter });
         if (document.body) themeAttrObserver.observe(document.body, { attributes: true, attributeFilter: filter });
       } catch { }
     }
+    if (!liteModeChangeHandler) {
+      liteModeChangeHandler = () => {
+        if (!disposed) syncLiteModeToHostPages();
+      };
+      for (const evName of ['ag-lite-mode-change', 'ag:lite-mode-changed']) {
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener(evName, liteModeChangeHandler);
+        }
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener(evName, liteModeChangeHandler);
+        }
+      }
+    }
+    if (!hostThemePaletteHandler) {
+      hostThemePaletteHandler = () => {
+        if (!disposed) syncThemeToPageHost();
+      };
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('ag-host-theme-palette-change', hostThemePaletteHandler);
+        window.addEventListener('ag-host-theme-config-updated', hostThemePaletteHandler);
+      }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('ag-host-theme-palette-change', hostThemePaletteHandler);
+      }
+    }
+    syncLiteModeToHostPages();
     const hostWinForFocus = resolveHostWindow();
     if (hostWinForFocus && typeof hostWinForFocus.addEventListener === 'function' && !windowFocusResumeHandler) {
       windowFocusResumeHandler = () => {
@@ -8008,6 +8438,28 @@ function createHostSettingsController(deps = {}) {
         try { window.removeEventListener('ag:config-backup-imported', configBackupImportedHandler); } catch { }
         configBackupImportedHandler = null;
       }
+    }
+    clearLiteFlattenTimers();
+    if (liteModeChangeHandler) {
+      for (const evName of ['ag-lite-mode-change', 'ag:lite-mode-changed']) {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          try { window.removeEventListener(evName, liteModeChangeHandler); } catch { }
+        }
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          try { document.removeEventListener(evName, liteModeChangeHandler); } catch { }
+        }
+      }
+      liteModeChangeHandler = null;
+    }
+    if (hostThemePaletteHandler) {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        try { window.removeEventListener('ag-host-theme-palette-change', hostThemePaletteHandler); } catch { }
+        try { window.removeEventListener('ag-host-theme-config-updated', hostThemePaletteHandler); } catch { }
+      }
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        try { document.removeEventListener('ag-host-theme-palette-change', hostThemePaletteHandler); } catch { }
+      }
+      hostThemePaletteHandler = null;
     }
     unbindTriSwitchPassThrough();
     try { themeAttrObserver?.disconnect?.(); } catch { }

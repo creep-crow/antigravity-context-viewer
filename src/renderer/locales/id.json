@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Menyetujui tindakan aman secara otomatis; bertanya pada operasi yang berisiko atau di luar ruang kerja",
   "autoguard.picker.desc.strict_auto": "Setujui otomatis pengeditan yang diizinkan & hanya ruang kerja; bertanya pada orang lain",
   "autoguard.picker.desc.guard_only": "Hanya mencegat operasi yang berisiko dan di luar ruang kerja",
+  "autoguard.picker.desc.disable": "Jeda Auto Smart Guard dan kembali ke preset izin host",
   "autoguard.card.title": "Penjaga Persetujuan Cerdas Otomatis",
   "ns.autoguard.desc": "Menambahkan opsi Otomatis ke menu komposer Turbo melalui kait PreToolUse",
   "autoguard.mode.smart": "Cerdas",

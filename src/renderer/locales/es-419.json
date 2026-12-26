@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Aprobar automáticamente acciones seguras; preguntar en operaciones riesgosas o fuera del espacio de trabajo",
   "autoguard.picker.desc.strict_auto": "Aprobar automáticamente solo ediciones en lista blanca y espacio de trabajo; preguntar en las demás",
   "autoguard.picker.desc.guard_only": "Interceptar solo operaciones riesgosas y fuera del espacio de trabajo",
+  "autoguard.picker.desc.disable": "Pausar Auto Guardia Inteligente y volver a los permisos predeterminados del host",
   "autoguard.card.title": "Guardia Inteligente de Autoaprobación",
   "ns.autoguard.desc": "Añade una opción Auto al menú Turbo del redactor mediante el hook PreToolUse",
   "autoguard.mode.smart": "Inteligente",
