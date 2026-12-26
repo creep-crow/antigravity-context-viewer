@@ -53,24 +53,32 @@ function makePoolSnap(poolEntries, nowMs) {
       title: entry.title || entry.poolKey,
       remainingFraction: entry.rem5h,
       buckets: [
-        ...(entry.rem5h !== undefined ? [{
-          bucketId: `${entry.poolKey}-5h`,
-          windowKey: '5h',
-          windowShort: '5h',
-          remainingFraction: entry.rem5h,
-          ...(entry.resetAtIso5h ? { resetAtIso: entry.resetAtIso5h } : {}),
-          ...(entry.resetTimeIso5h ? { resetTimeIso: entry.resetTimeIso5h } : {}),
-          ...(entry.resetAtMs5h ? { resetAtMs: entry.resetAtMs5h } : {})
-        }] : []),
-        ...(entry.rem7d !== undefined ? [{
-          bucketId: `${entry.poolKey}-7d`,
-          windowKey: '7d',
-          windowShort: '7d',
-          remainingFraction: entry.rem7d,
-          ...(entry.resetAtIso7d ? { resetAtIso: entry.resetAtIso7d } : {}),
-          ...(entry.resetTimeIso7d ? { resetTimeIso: entry.resetTimeIso7d } : {}),
-          ...(entry.resetAtMs7d ? { resetAtMs: entry.resetAtMs7d } : {})
-        }] : [])
+        ...(entry.rem5h !== undefined
+          ? [
+              {
+                bucketId: `${entry.poolKey}-5h`,
+                windowKey: '5h',
+                windowShort: '5h',
+                remainingFraction: entry.rem5h,
+                ...(entry.resetAtIso5h ? { resetAtIso: entry.resetAtIso5h } : {}),
+                ...(entry.resetTimeIso5h ? { resetTimeIso: entry.resetTimeIso5h } : {}),
+                ...(entry.resetAtMs5h ? { resetAtMs: entry.resetAtMs5h } : {})
+              }
+            ]
+          : []),
+        ...(entry.rem7d !== undefined
+          ? [
+              {
+                bucketId: `${entry.poolKey}-7d`,
+                windowKey: '7d',
+                windowShort: '7d',
+                remainingFraction: entry.rem7d,
+                ...(entry.resetAtIso7d ? { resetAtIso: entry.resetAtIso7d } : {}),
+                ...(entry.resetTimeIso7d ? { resetTimeIso: entry.resetTimeIso7d } : {}),
+                ...(entry.resetAtMs7d ? { resetAtMs: entry.resetAtMs7d } : {})
+              }
+            ]
+          : [])
       ]
     }))
   };
@@ -83,7 +91,8 @@ function buildCloudCodeFetch(handler) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({ cloudaicompanionProject: 'proj-w25', paidTier: { id: 'g1-pro-tier' } })
+        text: async () =>
+          JSON.stringify({ cloudaicompanionProject: 'proj-w25', paidTier: { id: 'g1-pro-tier' } })
       };
     }
     if (u.includes('fetchAvailableModels')) {
@@ -113,7 +122,9 @@ function startLocalWebhookServer() {
     req.on('end', () => {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let jsonBody = null;
-      try { jsonBody = JSON.parse(rawBody); } catch { }
+      try {
+        jsonBody = JSON.parse(rawBody);
+      } catch {}
       received.push({ method: req.method, url: req.url, rawBody, jsonBody });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
@@ -178,14 +189,38 @@ test('R25-05: AUTO_SWITCH_QUOTA_TARGETS 纳入 shared_gemini_helium 5h/7d 并保
 });
 
 test('R25-05: formatWebhookPoolLabel 映射 Gemini Helium 与 Gemini Carbon 并贯通自动切号 Webhook', async (t) => {
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_gemini_main', windowKey: '5h' }), 'Gemini 5H');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_gemini_main', windowKey: '7d' }), 'Gemini 7D');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_gemini_helium', windowKey: '5h' }), 'Gemini Helium 5H');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_gemini_helium', windowKey: 'weekly' }), 'Gemini Helium 7D');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_gemini_carbon', windowKey: '5h' }), 'Gemini Carbon 5H');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_gemini_carbon', windowKey: '7d' }), 'Gemini Carbon 7D');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_3p_pool', windowKey: '5h' }), 'Claude / GPT 5H');
-  assert.equal(formatWebhookPoolLabel({ poolKey: 'shared_3p_pool', windowKey: '7d' }), 'Claude / GPT 7D');
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_gemini_main', windowKey: '5h' }),
+    'Gemini 5H'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_gemini_main', windowKey: '7d' }),
+    'Gemini 7D'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_gemini_helium', windowKey: '5h' }),
+    'Gemini Helium 5H'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_gemini_helium', windowKey: 'weekly' }),
+    'Gemini Helium 7D'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_gemini_carbon', windowKey: '5h' }),
+    'Gemini Carbon 5H'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_gemini_carbon', windowKey: '7d' }),
+    'Gemini Carbon 7D'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_3p_pool', windowKey: '5h' }),
+    'Claude / GPT 5H'
+  );
+  assert.equal(
+    formatWebhookPoolLabel({ poolKey: 'shared_3p_pool', windowKey: '7d' }),
+    'Claude / GPT 7D'
+  );
 
   const tmpDir = makeTempDir('ag-w25-pro3-wh-');
   const srv = await startLocalWebhookServer();
@@ -196,18 +231,24 @@ test('R25-05: formatWebhookPoolLabel 映射 Gemini Helium 与 Gemini Carbon 并�
 
   const nowMs = Date.now();
   const futureExp = new Date(nowMs + 3600000).toISOString();
-  assert.equal(collectorMod.savePluginSettings({
-    webhookNotification: {
-      enabled: true,
-      provider: 'generic',
-      url: srv.url,
-      events: {
-        quotaLow: true,
-        switchSucceeded: true,
-        switchFailed: true
-      }
-    }
-  }, tmpDir).ok, true);
+  assert.equal(
+    collectorMod.savePluginSettings(
+      {
+        webhookNotification: {
+          enabled: true,
+          provider: 'generic',
+          url: srv.url,
+          events: {
+            quotaLow: true,
+            switchSucceeded: true,
+            switchFailed: true
+          }
+        }
+      },
+      tmpDir
+    ).ok,
+    true
+  );
 
   const mgr = createAccountsManager({
     stateDir: tmpDir,
@@ -217,14 +258,39 @@ test('R25-05: formatWebhookPoolLabel 映射 Gemini Helium 与 Gemini Carbon 并�
     restartLanguageServers: async () => ({ ok: true })
   });
 
-  mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
+  mgr.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
   const seed = mgr.loadStore();
   seed.activeAccountEmail = 'a@example.com';
-  seed.accounts['b@example.com'].quotaSnapshot = makePoolSnap([
-    { poolKey: 'shared_gemini_helium', rem5h: 0.9, rem7d: 0.85, resetAtIso5h: new Date(nowMs + 3600000).toISOString(), resetAtIso7d: new Date(nowMs + 86400000).toISOString() },
-    { poolKey: 'shared_gemini_carbon', rem5h: 0.9, rem7d: 0.88, resetAtIso5h: new Date(nowMs + 3600000).toISOString(), resetAtIso7d: new Date(nowMs + 86400000).toISOString() }
-  ], nowMs);
+  seed.accounts['b@example.com'].quotaSnapshot = makePoolSnap(
+    [
+      {
+        poolKey: 'shared_gemini_helium',
+        rem5h: 0.9,
+        rem7d: 0.85,
+        resetAtIso5h: new Date(nowMs + 3600000).toISOString(),
+        resetAtIso7d: new Date(nowMs + 86400000).toISOString()
+      },
+      {
+        poolKey: 'shared_gemini_carbon',
+        rem5h: 0.9,
+        rem7d: 0.88,
+        resetAtIso5h: new Date(nowMs + 3600000).toISOString(),
+        resetAtIso7d: new Date(nowMs + 86400000).toISOString()
+      }
+    ],
+    nowMs
+  );
   seed.accounts['b@example.com'].lastQuotaUpdatedAtMs = nowMs;
   mgr.saveStore(seed);
 
@@ -241,9 +307,16 @@ test('R25-05: formatWebhookPoolLabel 映射 Gemini Helium 与 Gemini Carbon 并�
 
   const resHelium = await mgr.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_helium', rem5h: 0.05, resetAtIso5h: new Date(nowMs + 3600000).toISOString() }
-    ], nowMs),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_helium',
+          rem5h: 0.05,
+          resetAtIso5h: new Date(nowMs + 3600000).toISOString()
+        }
+      ],
+      nowMs
+    ),
     syncState: 'fresh',
     skipCandidateRefresh: true,
     nowMs,
@@ -276,9 +349,16 @@ test('R25-05: formatWebhookPoolLabel 映射 Gemini Helium 与 Gemini Carbon 并�
 
   const resCarbon = await mgr.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_carbon', rem7d: 0.04, resetAtIso7d: new Date(nowMs + 86400000).toISOString() }
-    ], nowMs + 20000),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_carbon',
+          rem7d: 0.04,
+          resetAtIso7d: new Date(nowMs + 86400000).toISOString()
+        }
+      ],
+      nowMs + 20000
+    ),
     syncState: 'fresh',
     skipCandidateRefresh: true,
     nowMs: nowMs + 20000,
@@ -326,29 +406,78 @@ test('R25-06 (b): 异步刷新候选期间用户手动切换账号后立即安�
         });
       }
       return {
-        groups: [{
-          displayName: 'Gemini Models',
-          buckets: [{
-            bucketId: 'gemini-5h',
-            window: '5h',
-            remainingFraction: 0.95,
-            resetTime: new Date(clockMs + 4 * 3600000).toISOString()
-          }]
-        }]
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.95,
+                resetTime: new Date(clockMs + 4 * 3600000).toISOString()
+              }
+            ]
+          }
+        ]
       };
     })
   });
 
-  mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'c@example.com', accessToken: 'tc', refreshToken: 'rc', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'd@example.com', accessToken: 'td', refreshToken: 'rd', expiresAt: futureExp });
+  mgr.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'c@example.com',
+    accessToken: 'tc',
+    refreshToken: 'rc',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'e@example.com',
+    accessToken: 'te',
+    refreshToken: 're',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'f@example.com',
+    accessToken: 'tf',
+    refreshToken: 'rf',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'g@example.com',
+    accessToken: 'tg',
+    refreshToken: 'rg',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'd@example.com',
+    accessToken: 'td',
+    refreshToken: 'rd',
+    expiresAt: futureExp
+  });
 
   const s0 = mgr.loadStore();
   s0.activeAccountEmail = 'a@example.com';
-  s0.accounts['a@example.com'].quotaSnapshot = makePoolSnap([
-    { poolKey: 'shared_gemini_main', rem5h: 0.05, resetAtIso5h: new Date(clockMs + 3600000).toISOString() }
-  ], clockMs);
+  s0.accounts['a@example.com'].quotaSnapshot = makePoolSnap(
+    [
+      {
+        poolKey: 'shared_gemini_main',
+        rem5h: 0.05,
+        resetAtIso5h: new Date(clockMs + 3600000).toISOString()
+      }
+    ],
+    clockMs
+  );
   s0.accounts['a@example.com'].lastQuotaUpdatedAtMs = clockMs;
   mgr.saveStore(s0);
 
@@ -358,14 +487,27 @@ test('R25-06 (b): 异步刷新候选期间用户手动切换账号后立即安�
     thresholdPct: 10,
     debounceSec: 0,
     cooldownSec: 10,
-    candidates: ['b@example.com', 'd@example.com']
+    candidates: [
+      'b@example.com',
+      'e@example.com',
+      'f@example.com',
+      'g@example.com',
+      'd@example.com'
+    ]
   });
 
   const evalRes = await mgr.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_main', rem5h: 0.05, resetAtIso5h: new Date(clockMs + 3600000).toISOString() }
-    ], clockMs),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_main',
+          rem5h: 0.05,
+          resetAtIso5h: new Date(clockMs + 3600000).toISOString()
+        }
+      ],
+      clockMs
+    ),
     syncState: 'fresh',
     switchFn: async (target) => {
       switchExecutorCalls += 1;
@@ -407,22 +549,41 @@ test('R25-06 (b): 异步刷新期间外部改盘切号同样安全中止且绝�
       raw.activeAccountEmail = 'c@example.com';
       fs.writeFileSync(diskPath, JSON.stringify(raw, null, 2), 'utf8');
       return {
-        groups: [{
-          displayName: 'Gemini Models',
-          buckets: [{
-            bucketId: 'gemini-5h',
-            window: '5h',
-            remainingFraction: 0.92,
-            resetTime: new Date(clockMs + 4 * 3600000).toISOString()
-          }]
-        }]
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.92,
+                resetTime: new Date(clockMs + 4 * 3600000).toISOString()
+              }
+            ]
+          }
+        ]
       };
     })
   });
 
-  mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'c@example.com', accessToken: 'tc', refreshToken: 'rc', expiresAt: futureExp });
+  mgr.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'c@example.com',
+    accessToken: 'tc',
+    refreshToken: 'rc',
+    expiresAt: futureExp
+  });
   const s0 = mgr.loadStore();
   s0.activeAccountEmail = 'a@example.com';
   mgr.saveStore(s0);
@@ -438,9 +599,16 @@ test('R25-06 (b): 异步刷新期间外部改盘切号同样安全中止且绝�
 
   const res = await mgr.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_main', rem5h: 0.04, resetAtIso5h: new Date(clockMs + 3600000).toISOString() }
-    ], clockMs),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_main',
+          rem5h: 0.04,
+          resetAtIso5h: new Date(clockMs + 3600000).toISOString()
+        }
+      ],
+      clockMs
+    ),
     syncState: 'fresh',
     switchFn: async () => {
       switchExecutorCalls += 1;
@@ -475,21 +643,35 @@ test('R25-06 (a+c): 异步刷新等待期间主账号跨过 resetAtIso 重置回
     fetch: buildCloudCodeFetch(async () => {
       clockMs += 5000;
       return {
-        groups: [{
-          displayName: 'Gemini Models',
-          buckets: [{
-            bucketId: 'gemini-5h',
-            window: '5h',
-            remainingFraction: 0.94,
-            resetTime: new Date(clockMs + 4 * 3600000).toISOString()
-          }]
-        }]
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.94,
+                resetTime: new Date(clockMs + 4 * 3600000).toISOString()
+              }
+            ]
+          }
+        ]
       };
     })
   });
 
-  mgr1.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgr1.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
+  mgr1.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgr1.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
   const s1 = mgr1.loadStore();
   s1.activeAccountEmail = 'a@example.com';
   mgr1.saveStore(s1);
@@ -505,9 +687,10 @@ test('R25-06 (a+c): 异步刷新等待期间主账号跨过 resetAtIso 重置回
   const resetIso1 = new Date(clockMs + 2000).toISOString();
   const res1 = await mgr1.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_main', rem5h: 0.04, resetAtIso5h: resetIso1 }
-    ], clockMs),
+    activeSnapshot: makePoolSnap(
+      [{ poolKey: 'shared_gemini_main', rem5h: 0.04, resetAtIso5h: resetIso1 }],
+      clockMs
+    ),
     syncState: 'fresh',
     switchFn: async () => {
       swCalls1 += 1;
@@ -533,21 +716,35 @@ test('R25-06 (a+c): 异步刷新等待期间主账号跨过 resetAtIso 重置回
     fetch: buildCloudCodeFetch(async () => {
       await new Promise((resolve) => setTimeout(resolve, 65));
       return {
-        groups: [{
-          displayName: 'Gemini Models',
-          buckets: [{
-            bucketId: 'gemini-5h',
-            window: '5h',
-            remainingFraction: 0.94,
-            resetTime: new Date(fixedBaseMs + 4 * 3600000).toISOString()
-          }]
-        }]
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.94,
+                resetTime: new Date(fixedBaseMs + 4 * 3600000).toISOString()
+              }
+            ]
+          }
+        ]
       };
     })
   });
 
-  mgr2.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgr2.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
+  mgr2.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgr2.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
   const s2 = mgr2.loadStore();
   s2.activeAccountEmail = 'a@example.com';
   mgr2.saveStore(s2);
@@ -562,9 +759,16 @@ test('R25-06 (a+c): 异步刷新等待期间主账号跨过 resetAtIso 重置回
 
   const res2 = await mgr2.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_main', rem5h: 0.04, resetAtIso5h: new Date(fixedBaseMs + 25).toISOString() }
-    ], fixedBaseMs),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_main',
+          rem5h: 0.04,
+          resetAtIso5h: new Date(fixedBaseMs + 25).toISOString()
+        }
+      ],
+      fixedBaseMs
+    ),
     syncState: 'fresh',
     nowMs: fixedBaseMs,
     switchFn: async () => {
@@ -603,21 +807,35 @@ test('R25-06 (c): 刷新期间关闭开关中止切号，且未中止时严格�
       clockDisable += 2000;
       mgrDisable.updateAutoSwitchConfig({ enabled: false });
       return {
-        groups: [{
-          displayName: 'Gemini Models',
-          buckets: [{
-            bucketId: 'gemini-5h',
-            window: '5h',
-            remainingFraction: 0.95,
-            resetTime: new Date(clockDisable + 4 * 3600000).toISOString()
-          }]
-        }]
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.95,
+                resetTime: new Date(clockDisable + 4 * 3600000).toISOString()
+              }
+            ]
+          }
+        ]
       };
     })
   });
 
-  mgrDisable.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgrDisable.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
+  mgrDisable.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgrDisable.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
   const sd = mgrDisable.loadStore();
   sd.activeAccountEmail = 'a@example.com';
   mgrDisable.saveStore(sd);
@@ -632,9 +850,16 @@ test('R25-06 (c): 刷新期间关闭开关中止切号，且未中止时严格�
 
   const disableRes = await mgrDisable.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_main', rem5h: 0.05, resetAtIso5h: new Date(clockDisable + 3600000).toISOString() }
-    ], clockDisable),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_main',
+          rem5h: 0.05,
+          resetAtIso5h: new Date(clockDisable + 3600000).toISOString()
+        }
+      ],
+      clockDisable
+    ),
     syncState: 'fresh',
     switchFn: async () => {
       swDisableCalls += 1;
@@ -662,28 +887,54 @@ test('R25-06 (c): 刷新期间关闭开关中止切号，且未中止时严格�
       clockLatest += 4000;
       mgrLatest.updateAutoSwitchConfig({ strategy: 'candidate_order' });
       return {
-        groups: [{
-          displayName: 'Gemini Models',
-          buckets: [{
-            bucketId: 'gemini-5h',
-            window: '5h',
-            remainingFraction: 0.99,
-            resetTime: new Date(clockLatest + 4 * 3600000).toISOString()
-          }]
-        }]
+        groups: [
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.99,
+                resetTime: new Date(clockLatest + 4 * 3600000).toISOString()
+              }
+            ]
+          }
+        ]
       };
     })
   });
 
-  mgrLatest.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgrLatest.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
-  mgrLatest.addAccountWithCredential({ email: 'c@example.com', accessToken: 'tc', refreshToken: 'rc', expiresAt: futureExp });
+  mgrLatest.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgrLatest.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
+  mgrLatest.addAccountWithCredential({
+    email: 'c@example.com',
+    accessToken: 'tc',
+    refreshToken: 'rc',
+    expiresAt: futureExp
+  });
 
   const sl = mgrLatest.loadStore();
   sl.activeAccountEmail = 'a@example.com';
-  sl.accounts['b@example.com'].quotaSnapshot = makePoolSnap([
-    { poolKey: 'shared_gemini_main', rem5h: 0.50, resetAtIso5h: new Date(clockLatest + 3600000).toISOString() }
-  ], clockLatest);
+  sl.accounts['b@example.com'].quotaSnapshot = makePoolSnap(
+    [
+      {
+        poolKey: 'shared_gemini_main',
+        rem5h: 0.5,
+        resetAtIso5h: new Date(clockLatest + 3600000).toISOString()
+      }
+    ],
+    clockLatest
+  );
   sl.accounts['b@example.com'].lastQuotaUpdatedAtMs = clockLatest;
   mgrLatest.saveStore(sl);
 
@@ -699,9 +950,16 @@ test('R25-06 (c): 刷新期间关闭开关中止切号，且未中止时严格�
 
   const latestRes = await mgrLatest.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_main', rem5h: 0.04, resetAtIso5h: new Date(clockLatest + 3600000).toISOString() }
-    ], clockLatest),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_main',
+          rem5h: 0.04,
+          resetAtIso5h: new Date(clockLatest + 3600000).toISOString()
+        }
+      ],
+      clockLatest
+    ),
     syncState: 'fresh',
     getNowMs: () => clockLatest,
     switchFn: async (target, opts) => {
@@ -739,37 +997,67 @@ test('R25-06 (a+c): 刷新期间推进后时间戳使候选过期重置满额、
         groups: [
           {
             displayName: 'Gemini Models',
-            buckets: [{
-              bucketId: 'gemini-5h',
-              window: '5h',
-              remainingFraction: 0.02,
-              resetTime: new Date(clockMs + 4 * 3600000).toISOString()
-            }]
+            buckets: [
+              {
+                bucketId: 'gemini-5h',
+                window: '5h',
+                remainingFraction: 0.02,
+                resetTime: new Date(clockMs + 4 * 3600000).toISOString()
+              }
+            ]
           },
           {
             displayName: 'Claude / GPT',
-            buckets: [{
-              bucketId: '3p-5h',
-              window: '5h',
-              remainingFraction: 0.02,
-              resetTime: new Date(clockMs + 4 * 3600000).toISOString()
-            }]
+            buckets: [
+              {
+                bucketId: '3p-5h',
+                window: '5h',
+                remainingFraction: 0.02,
+                resetTime: new Date(clockMs + 4 * 3600000).toISOString()
+              }
+            ]
           }
         ]
       };
     })
   });
 
-  mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'ta', refreshToken: 'ra', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tb', refreshToken: 'rb', expiresAt: futureExp });
-  mgr.addAccountWithCredential({ email: 'c@example.com', accessToken: 'tc', refreshToken: 'rc', expiresAt: futureExp });
+  mgr.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'ta',
+    refreshToken: 'ra',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tb',
+    refreshToken: 'rb',
+    expiresAt: futureExp
+  });
+  mgr.addAccountWithCredential({
+    email: 'c@example.com',
+    accessToken: 'tc',
+    refreshToken: 'rc',
+    expiresAt: futureExp
+  });
 
   const s0 = mgr.loadStore();
   s0.activeAccountEmail = 'a@example.com';
-  s0.accounts['b@example.com'].quotaSnapshot = makePoolSnap([
-    { poolKey: 'shared_gemini_helium', rem5h: 0.02, resetAtIso5h: new Date(clockMs + 2000).toISOString() },
-    { poolKey: 'shared_3p_pool', rem5h: 0.85, resetAtIso5h: new Date(clockMs + 3600000).toISOString() }
-  ], clockMs);
+  s0.accounts['b@example.com'].quotaSnapshot = makePoolSnap(
+    [
+      {
+        poolKey: 'shared_gemini_helium',
+        rem5h: 0.02,
+        resetAtIso5h: new Date(clockMs + 2000).toISOString()
+      },
+      {
+        poolKey: 'shared_3p_pool',
+        rem5h: 0.85,
+        resetAtIso5h: new Date(clockMs + 3600000).toISOString()
+      }
+    ],
+    clockMs
+  );
   s0.accounts['b@example.com'].lastQuotaUpdatedAtMs = clockMs;
   mgr.saveStore(s0);
 
@@ -785,10 +1073,21 @@ test('R25-06 (a+c): 刷新期间推进后时间戳使候选过期重置满额、
 
   const res = await mgr.evaluateAutoSwitch({
     activeEmail: 'a@example.com',
-    activeSnapshot: makePoolSnap([
-      { poolKey: 'shared_gemini_helium', rem5h: 0.03, resetAtIso5h: new Date(clockMs + 2000).toISOString() },
-      { poolKey: 'shared_3p_pool', rem5h: 0.06, resetAtIso5h: new Date(clockMs + 3600000).toISOString() }
-    ], clockMs),
+    activeSnapshot: makePoolSnap(
+      [
+        {
+          poolKey: 'shared_gemini_helium',
+          rem5h: 0.03,
+          resetAtIso5h: new Date(clockMs + 2000).toISOString()
+        },
+        {
+          poolKey: 'shared_3p_pool',
+          rem5h: 0.06,
+          resetAtIso5h: new Date(clockMs + 3600000).toISOString()
+        }
+      ],
+      clockMs
+    ),
     syncState: 'fresh',
     switchFn: async (target, opts) => {
       chosenEmail = target;
