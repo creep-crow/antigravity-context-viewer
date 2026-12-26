@@ -317,7 +317,14 @@ function createQuotaRendererHarness(opts = {}) {
     setTimeout(fn, ms) {
       const id = nextTimeoutId++;
       const callerFrame = ((new Error().stack || '').split('\n')[2]) || '';
-      scheduledTimeouts.push({ id, fn, ms, cleared: false, isQuota: /scheduleQuota/i.test(callerFrame) });
+      scheduledTimeouts.push({
+        id,
+        fn,
+        ms,
+        cleared: false,
+        isQuota: /scheduleQuota/i.test(callerFrame),
+        isDailyUsageSave: /scheduleDailyUsageSave/i.test(callerFrame)
+      });
       return id;
     },
     clearTimeout(id) {
@@ -665,7 +672,7 @@ test('渲染器与全链路集成：顶栏入口、三时间分列、切换/浏�
   assert.equal(h.quotaRequests.length, countAtDispose);
 });
 
-test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来源，live-host 支持 /quota', () => {
+test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来源，live-host 支持 /quota', async (t) => {
   const preloadCode = generateMeterPreloadCode();
   assert.match(preloadCode, /getQuota:\s*\(opts\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:get-quota",\s*opts\)/);
 
@@ -673,9 +680,73 @@ test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来
   assert.match(mainSrc, /ipcMain\.handle\('context-meter:get-quota'/);
   assert.match(mainSrc, /context-meter:get-quota[\s\S]{0,160}isLocalMainFrameSender\(event\)/);
 
-  const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
-  assert.match(liveHostSrc, /'\/quota'/);
-  assert.match(liveHostSrc, /req\.url === '\/quota'/);
+  const http = require('node:http');
+  const accountsMod = require('../lib/meter-accounts');
+  const { ALLOWED_ROUTES, createLiveRequestHandler } = require('../lib/live-host');
+  assert.ok(ALLOWED_ROUTES.includes('/quota'), 'live-host ALLOWED_ROUTES 应注册 /quota');
+
+  const secret = 'quota-bridge-route-secret';
+  const allowedOrigin = 'https://127.0.0.1:45991';
+  const observedOrigins = [];
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
+  t.mock.method(accountsMod, 'getSharedAccountsManager', () => ({
+    syncActiveHostQuotaSnapshot: () => ({ synced: false }),
+    detectCurrentActiveAccount: async () => ({ email: 'bridge@example.com' }),
+    getOverviewState: () => ({}),
+    isSwitchInFlight: () => false
+  }));
+
+  const server = http.createServer(
+    createLiveRequestHandler({
+      api: { origin: allowedOrigin, origins: [allowedOrigin] },
+      secret,
+      getAllowedOrigins: () => [allowedOrigin],
+      getRendererRpcFetcher: (origin) => async () => {
+        observedOrigins.push(origin);
+        return { userStatusRes, quotaSummaryRes };
+      }
+    })
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const port = server.address().port;
+
+  const postRoute = async (reqPath, { token = secret, origin = allowedOrigin, body = {} } = {}) => {
+    const resp = await fetch(`http://127.0.0.1:${port}${reqPath}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-ag-context-token': token,
+        origin
+      },
+      body: JSON.stringify(body)
+    });
+    let json = null;
+    try {
+      json = await resp.json();
+    } catch {}
+    return { status: resp.status, json };
+  };
+
+  const badTokenRes = await postRoute('/quota', { token: 'wrong-token' });
+  assert.equal(badTokenRes.status, 403, '错误令牌访问 /quota 应被拒绝');
+
+  const directRes = await postRoute('/quota', {
+    body: { origin: allowedOrigin, manual: true, force: true }
+  });
+  assert.equal(directRes.status, 200, '合法令牌访问 /quota 应返回 200');
+  assert.equal(directRes.json?.ok, true);
+
+  const queryRes = await postRoute('/quota?ts=123', {
+    body: { origin: allowedOrigin, manual: true, force: true }
+  });
+  assert.equal(
+    queryRes.status,
+    200,
+    '带查询参数的 /quota?ts=123 应由 routePath 正确路由并返回 200'
+  );
+  assert.equal(queryRes.json?.ok, true);
+  assert.deepEqual(observedOrigins, [allowedOrigin, allowedOrigin]);
 });
 
 test('PR #66 加固：额度 IPC 拒绝渲染进程伪造 origin/userStatus 且 401 失败不覆盖有效账号快照', async (t) => {
@@ -948,6 +1019,11 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
     });
     await hReduced.flush();
   }
+  for (let i = 0; i < 4 && hReduced.getActiveRafCount() > 0; i++) {
+    hReduced.stepRaf(16);
+    await hReduced.flush();
+  }
+  assert.equal(hReduced.getActiveRafCount(), 0, '初始化延迟视图任务消化后待执行 rAF 应归零');
   const rmReq = apiR.refreshQuotaForTest(true, { manual: true });
   hReduced.quotaRequests[hReduced.quotaRequests.length - 1].resolve({
     ok: true,
@@ -963,6 +1039,7 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   assert.equal(hReduced.getActiveRafCount(), 0);
   assert.equal(hReduced.elements.get('quota-badge-val').textContent, '85%');
   apiR.dispose();
+  assert.equal(hReduced.getActiveRafCount(), 0);
 });
 
 test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多设备失真拦截、重置回跳与账号隔离', async () => {
@@ -1548,20 +1625,19 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
     h.stepRaf(100);
     await h.flush();
   }
-  assert.equal(api.getQuotaBoardStateForTest().phase, 'scan', 'RPC 尚未返回时退潮完成后必须自动进入中性灰单格扫描');
-  assert.equal(getCells(gem5hRow).filter(c => c.children[0].style.opacity === '1').length, 0, '全空扫描帧 20 格绝无彩色残留');
-  assert.equal(getRail(gem5hRow).children[0].children[0].style.width, '0%', '全空扫描帧 4px 基准轨 base 必须 0% 清空');
-  assert.equal(getRail(gem5hRow).children[0].children[1].style.width, '0%', '全空扫描帧 4px 基准轨 delta 必须 0% 清空');
-  assert.equal(getRail(gem5hRow).children[1].style.opacity, '0', '全空扫描帧白色游标必须隐去');
+  assert.equal(api.getQuotaBoardStateForTest().phase, 'scan', 'RPC 尚未返回时等待过渡完成后必须自动进入原位扫描');
+  const activeScanCells = getCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true');
+  assert.equal(activeScanCells.length, 10, '原位扫描期间应保留原有 45.06% 对应的 10 格而不退潮清空');
+  assert.equal(getRail(gem5hRow).children[0].children[0].style.width, '45.06%', '原位扫描期间 4px 基准轨 base 应保留原有进度');
   const gem5hSummaryNodes = gem5hRow.children[0].children[0].children[1].children;
   const gem5hPctNode = gem5hSummaryNodes.find(n => String(n.className || '').includes('row-pct'));
-  assert.equal(gem5hPctNode?.textContent, '--%', '扫描等待期间百分比应显示 --%');
+  assert.equal(gem5hPctNode?.textContent, '45%', '原位扫描期间行百分比应保留真实余额而非闪烁归零');
   assert.equal(getDial(gem5hRow).classList.contains('is-fetching'), true, '扫描等待期间 70px 圆盘应进入 is-fetching 轨道旋转');
-  assert.equal(h.elements.get('quota-badge-val').textContent, '45%', '展示层退潮扫描绝不能清空顶栏或真实可信快照');
+  assert.equal(h.elements.get('quota-badge-val').textContent, '45%', '展示层原位扫描绝不能清空顶栏或真实可信快照');
   h.stepRaf(180);
   await h.flush();
   const scanHighlightCount = getCells(gem5hRow).filter(c => c.classList.contains('scan-peak') || c.classList.contains('scan-mid')).length;
-  assert.ok(scanHighlightCount >= 1, '慢回包扫描阶段必须存在纯中性灰 scan-peak / scan-mid 单元格');
+  assert.ok(scanHighlightCount >= 1, '慢回包扫描阶段必须存在中性灰 scan-peak / scan-mid 单元格高光');
 
   const sameSnap = core.buildModelQuotaSnapshot({
     userStatusRes,
@@ -1845,6 +1921,7 @@ test('模型列表小额度圆环同步与异常隔离：刷新变更/耗尽/错
   await h.flush();
 
   const timersBefore = h.scheduledTimeouts.length;
+  const intervalsBefore = h.intervals.length;
   const listEl = h.elements.get('ctx-model-list');
   const findChipByPart = part => {
     for (const grp of (listEl.children || [])) {
@@ -1904,8 +1981,38 @@ test('模型列表小额度圆环同步与异常隔离：刷新变更/耗尽/错
 
   const curPoolText = api.getModelQuotaStateForTest(nowMs + 5000).view.pools[0].percentText;
   assert.equal(chipText(hydrogenChipBefore), curPoolText);
-  const extraNonQuotaTimers = h.scheduledTimeouts.slice(timersBefore).filter(t => !t.isQuota);
+  const addedTimersAfterRefresh = h.scheduledTimeouts.slice(timersBefore);
+  const dailySaveTimers = addedTimersAfterRefresh.filter((t) => t.isDailyUsageSave);
+  assert.equal(dailySaveTimers.length, 1);
+  assert.equal(dailySaveTimers[0].ms, 1200);
+  const extraNonQuotaTimers = addedTimersAfterRefresh.filter(
+    (t) => !t.isQuota && !t.isDailyUsageSave
+  );
   assert.equal(extraNonQuotaTimers.length, 0);
+  assert.equal(h.intervals.length, intervalsBefore);
+
+  const timersBeforeRepeat = h.scheduledTimeouts.length;
+  const pRepeatRefresh = api.refreshQuotaForTest(true);
+  resolveNextRpc({
+    ok: true,
+    data: {
+      ok: true,
+      accountScopeKey: 'acct_model_sync_rings',
+      fetchedAtMs: nowMs + 5500,
+      lastSuccessAtMs: nowMs + 5500,
+      snapshot: nextSnap
+    }
+  });
+  await pRepeatRefresh;
+  const addedTimersAfterRepeat = h.scheduledTimeouts.slice(timersBeforeRepeat);
+  assert.equal(addedTimersAfterRepeat.filter((t) => t.isDailyUsageSave).length, 0);
+  assert.equal(addedTimersAfterRepeat.filter((t) => !t.isQuota && !t.isDailyUsageSave).length, 0);
+  assert.equal(h.intervals.length, intervalsBefore);
+
+  const timersBeforeSaveFire = h.scheduledTimeouts.length;
+  dailySaveTimers[0].fn();
+  assert.equal(h.scheduledTimeouts.slice(timersBeforeSaveFire).filter((t) => !t.isQuota).length, 0);
+  assert.equal(h.intervals.length, intervalsBefore);
 
   api.setQuotaSnapshotForTest(null, nowMs + 6000);
   api.setQuotaSnapshotForTest({

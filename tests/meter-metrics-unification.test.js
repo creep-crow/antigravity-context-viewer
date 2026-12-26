@@ -3,7 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const metricsSpec = require('../lib/meter-metrics-spec.js');
@@ -35,6 +37,12 @@ function createLightweightDoc() {
           const s = new Set(String(this._className || '').split(/\s+/).filter(Boolean));
           cls.forEach((c) => s.delete(c));
           this._className = [...s].join(' ');
+        },
+        toggle: (c, force) => {
+          const enabled = force === undefined ? !this.classList.contains(c) : Boolean(force);
+          if (enabled) this.classList.add(c);
+          else this.classList.remove(c);
+          return enabled;
         },
         contains: (c) => String(this._className || '').split(/\s+/).includes(c)
       };
@@ -511,5 +519,341 @@ test('7. 《全插件指标口径表》文档完整度与红线核验', () => {
   ];
   for (const name of requiredMetrics) {
     assert.ok(md.includes(name), `口径表必须完整覆盖指标：${name}`);
+  }
+});
+
+test('8. 统一 Ledger Token 归一化契约：覆盖四种缓存包含标志、uncachedInputTokens 与非负钳位', () => {
+  assert.equal(typeof metricsSpec.resolveIncludedCacheWriteTokens, 'function');
+  assert.equal(typeof metricsSpec.resolveNormalizedLedgerTokens, 'function');
+  assert.strictEqual(
+    globalThis.__AGMetricsSpec.resolveNormalizedLedgerTokens,
+    metricsSpec.resolveNormalizedLedgerTokens
+  );
+
+  const cases = [
+    {
+      name: 'disjoint',
+      rec: {
+        inputTokens: 4000,
+        cacheCreationInputTokens: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'numeric_cacheCreationTokensIncluded',
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        cacheCreationTokensIncluded: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'freshInputIncludesCacheWrite',
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        freshInputIncludesCacheWrite: true,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'boolean_inputIncludesCache_and_cacheCreationTokensIncluded',
+      rec: {
+        inputTokens: 12000,
+        cacheCreationInputTokens: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500,
+        inputIncludesCache: true,
+        cacheCreationTokensIncluded: true
+      },
+      expected: {
+        netUncachedInput: 2000,
+        cacheWrite: 2000,
+        cacheRead: 8000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'explicit_uncachedInputTokens',
+      rec: {
+        inputTokens: 15000,
+        uncachedInputTokens: 4000,
+        cacheCreationInputTokens: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500,
+        inputIncludesCache: true
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    }
+  ];
+
+  for (const tc of cases) {
+    assert.deepEqual(metricsSpec.resolveNormalizedLedgerTokens(tc.rec), tc.expected, tc.name);
+  }
+
+  const boolOnly = metricsSpec.resolveNormalizedLedgerTokens({
+    inputTokens: 5000,
+    cacheCreationTokensIncluded: true,
+    cacheReadTokens: 1000,
+    outputTokens: 200
+  });
+  assert.equal(boolOnly.cacheWrite, 0);
+  assert.equal(boolOnly.netUncachedInput, 5000);
+  assert.equal(boolOnly.totalTokens, 6200);
+
+  const clamped = metricsSpec.resolveNormalizedLedgerTokens({
+    inputTokens: 3000,
+    cacheCreationInputTokens: 2000,
+    cacheReadTokens: 8000,
+    outputTokens: 500,
+    inputIncludesCache: true,
+    cacheCreationTokensIncluded: true
+  });
+  assert.equal(clamped.netUncachedInput, 0);
+  assert.equal(clamped.totalInput, 10000);
+  assert.equal(clamped.totalTokens, 10500);
+
+  const core = require('../lib/meter-core.js');
+  const nowMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+  const coreParityCases = [
+    {
+      name: 'snake_case_cache_read_input_tokens',
+      call: {
+        callId: 'c1',
+        cascadeId: 's',
+        source: 'cli',
+        model: 'claude-sonnet-4-6',
+        stepIndex: 1,
+        timestamp: nowMs,
+        input_tokens: 2000,
+        cache_creation_input_tokens: 2000,
+        cache_read_input_tokens: 8000,
+        output_tokens: 500
+      }
+    },
+    {
+      name: 'uncachedInputTokens_with_numeric_cacheCreationTokensIncluded',
+      call: {
+        callId: 'c2',
+        cascadeId: 's',
+        source: 'cli',
+        model: 'claude-sonnet-4-6',
+        stepIndex: 1,
+        timestamp: nowMs,
+        uncachedInputTokens: 2000,
+        cacheCreationTokensIncluded: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500
+      }
+    }
+  ];
+  for (const tc of coreParityCases) {
+    const ledgerNorm = metricsSpec.resolveNormalizedLedgerTokens(tc.call);
+    assert.equal(ledgerNorm.totalTokens, 12500, `${tc.name}: ledger totalTokens`);
+    const grouped = core.groupSessionCallsByTurns([], [tc.call], {
+      cascadeId: 's',
+      sessionSource: 'cli'
+    });
+    assert.equal(grouped.sessionTokenTotals.totalTokens, 12500, `${tc.name}: core totalTokens`);
+    assert.equal(grouped.sessionTokenTotals.isConsistent, true, `${tc.name}: core isConsistent`);
+    assert.equal(grouped.cacheSummary.cacheReadPct, 66.7, `${tc.name}: core cacheReadPct`);
+
+    const normalizedCall = grouped.turns[0].calls[0];
+    const reGrouped = core.groupSessionCallsByTurns([], [normalizedCall], {
+      cascadeId: 's',
+      sessionSource: 'cli'
+    });
+    assert.equal(
+      reGrouped.sessionTokenTotals.totalTokens,
+      12500,
+      `${tc.name}: idempotent re-normalization totalTokens`
+    );
+    assert.equal(
+      reGrouped.cacheSummary.cacheReadPct,
+      66.7,
+      `${tc.name}: idempotent re-normalization cacheReadPct`
+    );
+  }
+});
+
+test('9. VS Code 打包子集自包含：meter-metrics-spec.js 位于共享清单且隔离副本可加载 cli-monitor / ledger-export / core', () => {
+  const { VSCODE_RUNTIME_FILES } = require('../scripts/build-vscode.js');
+
+  assert.equal(
+    VSCODE_RUNTIME_FILES.includes('meter-metrics-spec.js'),
+    true,
+    'VSCODE_RUNTIME_FILES 必须包含 meter-metrics-spec.js'
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vscode-runtime-subset-'));
+  try {
+    for (const rel of VSCODE_RUNTIME_FILES) {
+      const flatSrc = path.join(ROOT, rel);
+      const libSrc = path.join(ROOT, 'lib', rel);
+      const src = fs.existsSync(flatSrc) ? flatSrc : fs.existsSync(libSrc) ? libSrc : flatSrc;
+      assert.ok(fs.existsSync(src), `缺少 VS Code 运行时源文件: ${rel}`);
+      const dst = path.join(tmpDir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+    }
+
+    const probeScript = [
+      "const assert = require('node:assert/strict');",
+      "const spec = require('./meter-metrics-spec.js');",
+      "const cliMonitor = require('./meter-cli-monitor.js');",
+      "const ledgerExport = require('./meter-ledger-export.js');",
+      "const core = require('./meter-core.js');",
+      'const sample = { inputTokens: 12000, cacheCreationInputTokens: 2000, cacheReadTokens: 8000, outputTokens: 500, inputIncludesCache: true, cacheCreationTokensIncluded: true };',
+      'const normSpec = spec.resolveNormalizedLedgerTokens(sample);',
+      'const normExport = ledgerExport.resolveNormalizedLedgerTokens(sample);',
+      'assert.deepEqual(normExport, normSpec);',
+      'assert.equal(normExport.totalTokens, 12500);',
+      'assert.equal(cliMonitor.computeCacheHitRate(sample), 66.7);',
+      'const row = ledgerExport.buildExportLedgerRow(sample);',
+      'assert.equal(row._totalTokens, 12500);',
+      'assert.equal(row.inputTokens, 2000);',
+      'assert.equal(row.cacheHitRate, 66.7);',
+      "assert.equal(typeof core.groupSessionCallsByTurns, 'function');",
+      "process.stdout.write('OK');"
+    ].join('\n');
+
+    const isoHome = path.join(tmpDir, '_iso_home');
+    const isoAppData = path.join(tmpDir, '_iso_appdata');
+    const isoLocalAppData = path.join(tmpDir, '_iso_localappdata');
+    const isoTemp = path.join(tmpDir, '_iso_temp');
+    for (const d of [isoHome, isoAppData, isoLocalAppData, isoTemp]) {
+      fs.mkdirSync(d, { recursive: true });
+    }
+    const out = execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+      timeout: 15000,
+      windowsHide: true,
+      env: {
+        ...process.env,
+        HOME: isoHome,
+        USERPROFILE: isoHome,
+        APPDATA: isoAppData,
+        LOCALAPPDATA: isoLocalAppData,
+        TEMP: isoTemp,
+        TMP: isoTemp,
+        TMPDIR: isoTemp
+      }
+    });
+    assert.equal(out, 'OK');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('P1-3 four canonical usage samples produce identical totals and cache hit rates across spec, core, cli-monitor, and ledger-export', () => {
+  const spec = require('../lib/meter-metrics-spec');
+  const core = require('../lib/meter-core');
+  const cliMonitor = require('../lib/meter-cli-monitor');
+  const ledgerExport = require('../lib/meter-ledger-export');
+  const cases = [
+    {
+      name: 'cacheCreationTokensIncluded=true without double counting cacheWrite',
+      input: {
+        inputTokens: 100,
+        cacheReadTokens: 80,
+        cacheWriteTokens: 20,
+        outputTokens: 10,
+        cacheCreationTokensIncluded: true
+      },
+      expectedTotalTokens: 190,
+      expectedHitPct: 44.4
+    },
+    {
+      name: 'explicit totalTokens higher than component sum preserves explicit total across all entrypoints',
+      input: {
+        inputTokens: 100,
+        cacheReadTokens: 80,
+        cacheWriteTokens: 20,
+        outputTokens: 10,
+        totalTokens: 250
+      },
+      expectedTotalTokens: 250,
+      expectedHitPct: 40
+    },
+    {
+      name: 'cache alias resolves identically across spec, core, cli-monitor, and ledger-export',
+      input: {
+        inputTokens: 100,
+        cache: 80,
+        outputTokens: 10
+      },
+      expectedTotalTokens: 190,
+      expectedHitPct: 44.4
+    },
+    {
+      name: 'inputIncludesCache=true with cacheCreationTokensIncluded=true aligns to 110 total and 80% hit rate',
+      input: {
+        inputTokens: 100,
+        cacheReadTokens: 80,
+        cacheWriteTokens: 20,
+        outputTokens: 10,
+        cacheCreationTokensIncluded: true,
+        inputIncludesCache: true
+      },
+      expectedTotalTokens: 110,
+      expectedHitPct: 80
+    }
+  ];
+
+  for (const tc of cases) {
+    const specNorm = spec.resolveNormalizedLedgerTokens(tc.input);
+    const turnHit = spec.computeTurnCacheHitRate(tc.input);
+    const sessionHit = spec.computeSessionCacheHitRate([tc.input]);
+    const coreStats = core.computeCacheReadStats(tc.input);
+    const cliHit = cliMonitor.computeCacheHitRate(tc.input);
+    const exportRow = ledgerExport.buildExportLedgerRow(tc.input);
+
+    assert.equal(specNorm.totalTokens, tc.expectedTotalTokens, `${tc.name}: specNorm.totalTokens`);
+    assert.equal(coreStats.totalTokens, tc.expectedTotalTokens, `${tc.name}: coreStats.totalTokens`);
+    assert.equal(exportRow._totalTokens, tc.expectedTotalTokens, `${tc.name}: exportRow._totalTokens`);
+
+    assert.equal(turnHit.hitPct, tc.expectedHitPct, `${tc.name}: turnHit.hitPct`);
+    assert.equal(sessionHit.hitPct, tc.expectedHitPct, `${tc.name}: sessionHit.hitPct`);
+    assert.equal(coreStats.cacheReadPct, tc.expectedHitPct, `${tc.name}: coreStats.cacheReadPct`);
+    assert.equal(cliHit, tc.expectedHitPct, `${tc.name}: cliMonitor.computeCacheHitRate`);
+    assert.equal(exportRow.cacheHitRate, tc.expectedHitPct, `${tc.name}: exportRow.cacheHitRate`);
   }
 });
