@@ -8,6 +8,7 @@ const path = require('node:path');
 
 const {
   DEFAULT_OPTIONS,
+  runBoundedAsyncPool,
   discoverTranscriptJobs,
   discoverTranscriptJobsAsync,
   locateTranscriptInBrainDirAsync,
@@ -445,4 +446,376 @@ test('discoverTranscriptJobsAsync preserves deduplication precedence, WSL async 
   });
   assert.equal(fallbackJobs.size, 1);
   assert.equal(fallbackJobs.has('mock-cid'), true);
+});
+
+test('indexAll isolates EACCES transcript read errors, updates lastIndexSummary, runs pruneMissing, and leaves zero post-settlement mutations', async (t) => {
+  const rootDir = makeTempWorkspace(t, 'acv-search-eacces-');
+  const appDataDir = path.join(rootDir, 'appdata');
+  const stateDir = path.join(rootDir, 'state');
+
+  const ids = ['sess-001', 'sess-002', 'sess-003', 'sess-004', 'sess-005'];
+  const filePaths = new Map();
+  for (let i = 0; i < ids.length; i += 1) {
+    filePaths.set(
+      ids[i],
+      writeTranscript(appDataDir, ids[i], [
+        {
+          type: 'USER_INPUT',
+          createdAt: 1700010000000 + i * 1000,
+          userInput: { query: `sharedEaccesToken query for ${ids[i]}` }
+        }
+      ])
+    );
+  }
+  // Create a session that will be deleted before the failing reindex to verify pruneMissing runs
+  const prunedPath = writeTranscript(appDataDir, 'sess-stale', [
+    {
+      type: 'USER_INPUT',
+      createdAt: 1700009000000,
+      userInput: { query: 'stalePrunedToken should be pruned' }
+    }
+  ]);
+
+  let failEacces = false;
+  let activeOpens = 0;
+  const openEventsAfterSettle = [];
+  let settled = false;
+
+  const instrumentedFsp = {
+    readdir: fs.promises.readdir.bind(fs.promises),
+    access: fs.promises.access.bind(fs.promises),
+    stat: fs.promises.stat.bind(fs.promises),
+    async open(filePath, ...rest) {
+      if (settled) openEventsAfterSettle.push(filePath);
+      if (failEacces && String(filePath) === filePaths.get('sess-003')) {
+        const err = new Error(`EACCES: permission denied, open '${filePath}'`);
+        err.code = 'EACCES';
+        throw err;
+      }
+      activeOpens += 1;
+      try {
+        // Stagger sibling reads to mimic concurrent pool activity
+        await new Promise((resolve) => setImmediate(resolve));
+        return await fs.promises.open(filePath, ...rest);
+      } finally {
+        activeOpens -= 1;
+      }
+    }
+  };
+
+  const index = createSessionSearchIndex({
+    appDataDir,
+    stateDir,
+    indexConcurrency: 2,
+    fsp: instrumentedFsp
+  });
+
+  // Prime cache with sess-stale and sess-003 present
+  const initialSummary = await index.indexAll();
+  assert.equal(initialSummary.totalJobs, 6);
+  assert.equal(initialSummary.full, 6);
+  assert.equal(index.getStats().sessionCount, 6);
+  assert.equal(index.searchSessions({ keyword: 'stalePrunedToken' }).total, 1);
+
+  // Remove sess-stale from disk and inject EACCES on sess-003 during forced full reindex
+  fs.rmSync(path.dirname(path.dirname(path.dirname(prunedPath))), {
+    recursive: true,
+    force: true
+  });
+  failEacces = true;
+
+  const progressItems = [];
+  const summary = await index.indexAll({
+    force: true,
+    onProgress: (item) => progressItems.push(item)
+  });
+  settled = true;
+
+  assert.equal(activeOpens, 0, 'all file opens must settle before indexAll resolves');
+  assert.equal(summary.totalJobs, 5);
+  assert.equal(summary.full, 4);
+  assert.equal(summary.skipped, 1);
+  assert.equal(progressItems.length, 5);
+
+  const skippedSession = summary.sessions.find((s) => s.cascadeId === 'sess-003');
+  assert.deepEqual(skippedSession, {
+    cascadeId: 'sess-003',
+    skipped: true,
+    reason: 'transcript_read_error'
+  });
+
+  const stats = index.getStats();
+  assert.ok(stats.lastIndexSummary, 'lastIndexSummary must be populated');
+  assert.deepEqual(stats.lastIndexSummary, summary);
+  assert.equal(stats.sessionCount, 4, 'sess-003 must be evicted and sess-stale must be pruned');
+  assert.equal(index.getSession('sess-003'), null);
+  assert.equal(index.getSession('sess-stale'), null);
+  assert.equal(index.searchSessions({ keyword: 'stalePrunedToken' }).total, 0);
+
+  const searchRes = index.searchSessions({ keyword: 'sharedEaccesToken', limit: 10 });
+  assert.equal(searchRes.total, 4);
+  assert.deepEqual(searchRes.results.map((r) => r.cascadeId).sort(), [
+    'sess-001',
+    'sess-002',
+    'sess-004',
+    'sess-005'
+  ]);
+
+  // Allow extra event loop ticks and verify no post-settlement mutations occurred
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(openEventsAfterSettle.length, 0);
+  assert.equal(index.getStats().sessionCount, 4);
+});
+
+test('indexSession and indexAll handle ENOENT between stat and open, mid-stream read errors, and append-to-full fallback errors', async (t) => {
+  const rootDir = makeTempWorkspace(t, 'acv-search-read-edges-');
+  const appDataDir = path.join(rootDir, 'appdata');
+  const stateDir = path.join(rootDir, 'state');
+
+  const pathOk = writeTranscript(appDataDir, 'edge-ok', [
+    { type: 'USER_INPUT', createdAt: 1700020001000, userInput: { query: 'edgeToken ok session' } }
+  ]);
+  const pathEnoent = writeTranscript(appDataDir, 'edge-enoent', [
+    { type: 'USER_INPUT', createdAt: 1700020002000, userInput: { query: 'edgeToken enoent' } }
+  ]);
+  const pathMidRead = writeTranscript(appDataDir, 'edge-midread', [
+    { type: 'USER_INPUT', createdAt: 1700020003000, userInput: { query: 'edgeToken midread' } }
+  ]);
+  const pathAppendFail = writeTranscript(appDataDir, 'edge-appendfail', [
+    { type: 'USER_INPUT', createdAt: 1700020004000, userInput: { query: 'edgeToken appendfail' } }
+  ]);
+
+  let mode = 'normal';
+  let midReadClosed = false;
+
+  const customFsp = {
+    readdir: fs.promises.readdir.bind(fs.promises),
+    access: fs.promises.access.bind(fs.promises),
+    stat: fs.promises.stat.bind(fs.promises),
+    async open(filePath, ...rest) {
+      const target = String(filePath);
+      if (mode === 'inject') {
+        if (target === pathEnoent) {
+          const err = new Error(`ENOENT: no such file or directory, open '${target}'`);
+          err.code = 'ENOENT';
+          throw err;
+        }
+        if (target === pathMidRead) {
+          const realHandle = await fs.promises.open(filePath, ...rest);
+          return {
+            async read() {
+              const err = new Error('EIO: i/o error during mid-stream read');
+              err.code = 'EIO';
+              throw err;
+            },
+            async close() {
+              midReadClosed = true;
+              return realHandle.close();
+            }
+          };
+        }
+        if (target === pathAppendFail) {
+          const err = new Error(`EACCES: permission denied during append/full read '${target}'`);
+          err.code = 'EACCES';
+          throw err;
+        }
+      }
+      return fs.promises.open(filePath, ...rest);
+    }
+  };
+
+  const index = createSessionSearchIndex({
+    appDataDir,
+    stateDir,
+    indexConcurrency: 2,
+    fsp: customFsp
+  });
+
+  // Initial successful index so edge-appendfail is cached with a valid tailAnchor
+  const firstRun = await index.indexAll();
+  assert.equal(firstRun.totalJobs, 4);
+  assert.equal(firstRun.full, 4);
+  assert.ok(pathOk);
+
+  // Append a line to edge-appendfail so indexSession takes the incremental append path,
+  // then inject open/read failures across edge-enoent, edge-midread, and edge-appendfail
+  fs.appendFileSync(
+    pathAppendFail,
+    `${JSON.stringify({
+      type: 'USER_INPUT',
+      createdAt: 1700020005000,
+      userInput: { query: 'appended line that fails to read' }
+    })}\n`,
+    'utf8'
+  );
+  mode = 'inject';
+
+  // Force reindex on edge-enoent and edge-midread via indexSession, and run append->full fallback on edge-appendfail
+  const enoentRes = await index.indexSession(
+    { cascadeId: 'edge-enoent', transcriptPath: pathEnoent },
+    { force: true }
+  );
+  assert.deepEqual(enoentRes, {
+    cascadeId: 'edge-enoent',
+    skipped: true,
+    reason: 'transcript_read_error'
+  });
+  assert.equal(index.getSession('edge-enoent'), null);
+
+  const midReadRes = await index.indexSession(
+    { cascadeId: 'edge-midread', transcriptPath: pathMidRead },
+    { force: true }
+  );
+  assert.deepEqual(midReadRes, {
+    cascadeId: 'edge-midread',
+    skipped: true,
+    reason: 'transcript_read_error'
+  });
+  assert.equal(midReadClosed, true, 'file handle must be closed on mid-stream read error');
+  assert.equal(index.getSession('edge-midread'), null);
+
+  const appendFailRes = await index.indexSession(
+    { cascadeId: 'edge-appendfail', transcriptPath: pathAppendFail },
+    { force: false }
+  );
+  assert.deepEqual(appendFailRes, {
+    cascadeId: 'edge-appendfail',
+    skipped: true,
+    reason: 'transcript_read_error'
+  });
+  assert.equal(index.getSession('edge-appendfail'), null);
+
+  // Full indexAll with all three failing transcripts still completes cleanly for edge-ok
+  const secondRun = await index.indexAll({ force: true });
+  assert.equal(secondRun.totalJobs, 4);
+  assert.equal(secondRun.full, 1);
+  assert.equal(secondRun.skipped, 3);
+  assert.equal(index.getStats().sessionCount, 1);
+  assert.equal(index.getStats().lastIndexSummary.skipped, 3);
+  assert.equal(index.searchSessions({ keyword: 'edgeToken' }).total, 1);
+  assert.equal(index.searchSessions({ keyword: 'edgeToken' }).results[0].cascadeId, 'edge-ok');
+});
+
+test('runIndexAll catches unexpected per-session errors so pruneMissing and lastIndexSummary still execute', async (t) => {
+  const rootDir = makeTempWorkspace(t, 'acv-search-unexpected-err-');
+  const appDataDir = path.join(rootDir, 'appdata');
+  const stateDir = path.join(rootDir, 'state');
+
+  writeTranscript(appDataDir, 'ok-a', [
+    { type: 'USER_INPUT', createdAt: 1700030001000, userInput: { query: 'unexpectedGuard ok-a' } }
+  ]);
+  writeTranscript(appDataDir, 'boom-b', [
+    { type: 'USER_INPUT', createdAt: 1700030002000, userInput: { query: 'unexpectedGuard boom-b' } }
+  ]);
+  writeTranscript(appDataDir, 'ok-c', [
+    { type: 'USER_INPUT', createdAt: 1700030003000, userInput: { query: 'unexpectedGuard ok-c' } }
+  ]);
+
+  let nowCalls = 0;
+  let throwOnSecondSession = false;
+  const index = createSessionSearchIndex({
+    appDataDir,
+    stateDir,
+    indexConcurrency: 1,
+    now: () => {
+      nowCalls += 1;
+      if (throwOnSecondSession && nowCalls === 2) {
+        throw new Error('simulated unexpected error inside indexSession');
+      }
+      return 1700030099000;
+    }
+  });
+
+  throwOnSecondSession = true;
+  const summary = await index.indexAll();
+  assert.equal(summary.totalJobs, 3);
+  assert.equal(summary.full, 2);
+  assert.equal(summary.skipped, 1);
+  assert.equal(
+    summary.sessions.some((s) => s.skipped && s.reason === 'index_session_error'),
+    true
+  );
+  assert.ok(index.getStats().lastIndexSummary);
+  assert.equal(index.getStats().sessionCount, 2);
+});
+
+test('runBoundedAsyncPool stops pulling new items and drains in-flight sibling workers before rethrowing first error', async () => {
+  const siblingGate = createDeferred();
+  const started = [];
+  const mutations = [];
+  let rejected = false;
+  let caughtErr = null;
+  let siblingFinishedBeforeReject = false;
+
+  const items = ['item-0', 'item-1', 'item-2', 'item-3', 'item-4'];
+  const poolPromise = runBoundedAsyncPool(
+    items,
+    2,
+    async (item) => {
+      started.push(item);
+      if (item === 'item-0') {
+        await waitForCondition(() => started.includes('item-1'), 'sibling worker started');
+        throw new Error('first-worker-failure');
+      }
+      if (item === 'item-1') {
+        await siblingGate.promise;
+        assert.equal(rejected, false, 'pool must not reject while sibling worker is still running');
+        mutations.push(`completed:${item}`);
+        siblingFinishedBeforeReject = true;
+        return item;
+      }
+      mutations.push(`unexpected:${item}`);
+      return item;
+    },
+    { yieldBetween: true }
+  ).catch((err) => {
+    rejected = true;
+    caughtErr = err;
+  });
+
+  await waitForCondition(() => started.length === 2, 'initial 2 workers started');
+  // Yield several ticks after worker 0 has thrown; pool must still wait for worker 1
+  for (let i = 0; i < 5; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(rejected, false, 'pool must wait for in-flight sibling worker before rejecting');
+  assert.deepEqual(started, ['item-0', 'item-1'], 'no queued items should start after first error');
+
+  siblingGate.resolve();
+  await poolPromise;
+
+  assert.equal(rejected, true);
+  assert.equal(siblingFinishedBeforeReject, true);
+  assert.equal(caughtErr && caughtErr.message, 'first-worker-failure');
+  assert.deepEqual(started, ['item-0', 'item-1']);
+  assert.deepEqual(mutations, ['completed:item-1']);
+
+  // Verify first error is preserved when multiple in-flight workers reject
+  const firstErr = new Error('primary-error');
+  const secondErr = new Error('secondary-error');
+  const gate2 = createDeferred();
+  const startedMulti = [];
+  let multiCaught2 = null;
+  const multiRun = runBoundedAsyncPool(['a', 'b', 'c'], 2, async (item) => {
+    startedMulti.push(item);
+    if (item === 'a') {
+      await waitForCondition(() => startedMulti.includes('b'), 'b started');
+      throw firstErr;
+    }
+    if (item === 'b') {
+      await gate2.promise;
+      throw secondErr;
+    }
+    return item;
+  }).catch((err) => {
+    multiCaught2 = err;
+  });
+  await waitForCondition(() => startedMulti.length === 2, 'a and b started');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(multiCaught2, null, 'must wait for b to settle before rejecting');
+  gate2.resolve();
+  await multiRun;
+  assert.equal(multiCaught2, firstErr, 'must rethrow the first worker error');
+  assert.deepEqual(startedMulti, ['a', 'b'], 'must not start item c after error');
 });

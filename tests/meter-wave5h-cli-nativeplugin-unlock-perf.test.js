@@ -256,10 +256,16 @@ test('W5-H 1: meter-cli-ui 极窄终端 cols=10/0/负值无 RangeError 崩溃、
       } else {
         assert.ok(cliUi.getTerminalDisplayWidth(bar) <= cols, `bar width exceeded cols=${cols}`);
         for (const line of table.split('\n')) {
-          assert.ok(cliUi.getTerminalDisplayWidth(line) <= cols, `table line exceeded cols=${cols}: "${line}"`);
+          assert.ok(
+            cliUi.getTerminalDisplayWidth(line) <= cols,
+            `table line exceeded cols=${cols}: "${line}"`
+          );
         }
         for (const line of board.split('\n')) {
-          assert.ok(cliUi.getTerminalDisplayWidth(line) <= cols, `dashboard line exceeded cols=${cols}: "${line}"`);
+          assert.ok(
+            cliUi.getTerminalDisplayWidth(line) <= cols,
+            `dashboard line exceeded cols=${cols}: "${line}"`
+          );
         }
       }
     }
@@ -280,14 +286,19 @@ test('W5-H 1: meter-cli-ui 极窄终端 cols=10/0/负值无 RangeError 崩溃、
   });
   t.after(() => srv.close());
 
-  const fetchText = (qs) => new Promise((resolve, reject) => {
-    http.get(`http://127.0.0.1:${srv.port}/api/terminal?${qs}`, { agent: false }, (res) => {
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', (c) => { body += c; });
-      res.on('end', () => resolve({ status: res.statusCode, body }));
-    }).on('error', reject);
-  });
+  const fetchText = (qs) =>
+    new Promise((resolve, reject) => {
+      http
+        .get(`http://127.0.0.1:${srv.port}/api/terminal?${qs}`, { agent: false }, (res) => {
+          let body = '';
+          res.setEncoding('utf8');
+          res.on('data', (c) => {
+            body += c;
+          });
+          res.on('end', () => resolve({ status: res.statusCode, body }));
+        })
+        .on('error', reject);
+    });
 
   const r10 = await fetchText('cols=10&ansi=1');
   assert.equal(r10.status, 200);
@@ -322,14 +333,16 @@ test('W5-H 2: native-bin 二进制探测按 (binaryPath, mtimeMs, size) 缓存�
     probeSpawnCount++;
     assert.deepEqual(args, ['version', '--json']);
     assert.equal(opts.windowsHide, true);
-    return JSON.stringify({
-      name: 'acv-native',
-      engineVersion: currentEngineVer,
-      productVersion: '1.0.77',
-      protocol: nativeBin.NATIVE_PROTOCOL,
-      capabilities: [nativeBin.CAP_REHYDRATE, nativeBin.CAP_ATTACH],
-      parityPins: {}
-    }) + '\n';
+    return (
+      JSON.stringify({
+        name: 'acv-native',
+        engineVersion: currentEngineVer,
+        productVersion: '1.0.77',
+        protocol: nativeBin.NATIVE_PROTOCOL,
+        capabilities: [nativeBin.CAP_REHYDRATE, nativeBin.CAP_ATTACH],
+        parityPins: {}
+      }) + '\n'
+    );
   };
 
   const p1 = nativeBin.probeNativeBinary(fakeBinPath, { _execFileSync: mockProbeExec });
@@ -369,17 +382,25 @@ test('W5-H 2: native-bin 二进制探测按 (binaryPath, mtimeMs, size) 缓存�
   const installedFile = `acv-native-${r1.sha256.slice(0, 12)}${ext}`;
   const installedPath = path.join(binOutDir, installedFile);
   fs.copyFileSync(fakeBinPath, installedPath);
-  fs.writeFileSync(path.join(binOutDir, 'native-manifest.json'), JSON.stringify({
-    schema: 1,
-    key,
-    file: installedFile,
-    sha256: r1.sha256,
-    engineVersion: '1.2.0',
-    protocol: nativeBin.NATIVE_PROTOCOL,
-    capabilities: [nativeBin.CAP_ATTACH],
-    parityPins: {},
-    probeOk: true
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(binOutDir, 'native-manifest.json'),
+    JSON.stringify(
+      {
+        schema: 1,
+        key,
+        file: installedFile,
+        sha256: r1.sha256,
+        engineVersion: '1.2.0',
+        protocol: nativeBin.NATIVE_PROTOCOL,
+        capabilities: [nativeBin.CAP_ATTACH],
+        parityPins: {},
+        probeOk: true
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const prevTestMode = process.env.AG_METER_TEST_MODE;
   const prevNodeEnv = process.env.NODE_ENV;
@@ -461,7 +482,11 @@ test('W5-H 3: meter-context-unlock 元数据快照缓存复用及异常/提前�
   assert.equal(earlySyncStats.openSyncCount, 1);
   assert.equal(earlySyncStats.closeSyncCount, 1);
   assert.equal(earlySyncStats.activeSyncFds, 0);
-  assert.equal(earlySyncStats.readSyncBytes, 65536, '提前命中非法头部时只读取 64KB 预检块而非整包 2MB');
+  assert.equal(
+    earlySyncStats.readSyncBytes,
+    65536,
+    '提前命中非法头部时只读取 64KB 预检块而非整包 2MB'
+  );
 
   const earlyAsync = await contextUnlock.analyzeBinaryAsync(nonExePath, {
     _fs: earlyTracker,
@@ -495,7 +520,10 @@ test('W5-H 3: meter-context-unlock 元数据快照缓存复用及异常/提前�
     skipProcessCheck: true
   });
   assert.equal(errAsyncRes.status, 'failed');
-  assert.equal(errAsyncTracker.getStats().openAsyncCount, errAsyncTracker.getStats().closeAsyncCount);
+  assert.equal(
+    errAsyncTracker.getStats().openAsyncCount,
+    errAsyncTracker.getStats().closeAsyncCount
+  );
   assert.equal(errAsyncTracker.getStats().activeAsyncFds, 0);
 
   let lockOpened = 0;
@@ -503,8 +531,14 @@ test('W5-H 3: meter-context-unlock 元数据快照缓存复用及异常/提前�
   const locked = contextUnlock.checkFileWriteLock(binPath, {
     platform: 'win32',
     _existsSync: () => true,
-    _openSync: () => { lockOpened++; return 42; },
-    _closeSync: (fd) => { assert.equal(fd, 42); lockClosed++; }
+    _openSync: () => {
+      lockOpened++;
+      return 42;
+    },
+    _closeSync: (fd) => {
+      assert.equal(fd, 42);
+      lockClosed++;
+    }
   });
   assert.equal(locked, false);
   assert.equal(lockOpened, 1);
@@ -560,26 +594,27 @@ test('W5-H 4: native-plugin-installer 相同摘要跳过重写与异常中途回
   const freshFailDir = path.join(tmpDir, 'isolated-plugins', 'fresh-fail-viewer');
   let copyCallsFresh = 0;
   await assert.rejects(
-    () => pluginInstaller.installNativePlugin({
-      sourceDir: ROOT_DIR,
-      pluginDir: freshFailDir,
-      homeDir: fakeHome,
-      stateDir: fakeState,
-      configureLauncher: false,
-      disableLegacyAutostart: false,
-      allowNonIsolatedInTest: true,
-      _fsOps: {
-        copyFileSync: (src, dst) => {
-          copyCallsFresh++;
-          if (copyCallsFresh === 8) {
-            const err = new Error('simulated disk full');
-            err.code = 'ENOSPC';
-            throw err;
+    () =>
+      pluginInstaller.installNativePlugin({
+        sourceDir: ROOT_DIR,
+        pluginDir: freshFailDir,
+        homeDir: fakeHome,
+        stateDir: fakeState,
+        configureLauncher: false,
+        disableLegacyAutostart: false,
+        allowNonIsolatedInTest: true,
+        _fsOps: {
+          copyFileSync: (src, dst) => {
+            copyCallsFresh++;
+            if (copyCallsFresh === 8) {
+              const err = new Error('simulated disk full');
+              err.code = 'ENOSPC';
+              throw err;
+            }
+            fs.copyFileSync(src, dst);
           }
-          fs.copyFileSync(src, dst);
         }
-      }
-    }),
+      }),
     /simulated disk full/
   );
   assert.equal(fs.existsSync(freshFailDir), false, '全新安装中途异常后不得残留半成品插件目录');
@@ -590,26 +625,27 @@ test('W5-H 4: native-plugin-installer 相同摘要跳过重写与异常中途回
 
   let upgradeWrites = 0;
   await assert.rejects(
-    () => pluginInstaller.installNativePlugin({
-      sourceDir: ROOT_DIR,
-      pluginDir,
-      homeDir: fakeHome,
-      stateDir: fakeState,
-      configureLauncher: false,
-      disableLegacyAutostart: false,
-      allowNonIsolatedInTest: true,
-      _fsOps: {
-        copyFileSync: (src, dst) => {
-          upgradeWrites++;
-          if (upgradeWrites === 2) {
-            const err = new Error('simulated upgrade write failure');
-            err.code = 'EIO';
-            throw err;
+    () =>
+      pluginInstaller.installNativePlugin({
+        sourceDir: ROOT_DIR,
+        pluginDir,
+        homeDir: fakeHome,
+        stateDir: fakeState,
+        configureLauncher: false,
+        disableLegacyAutostart: false,
+        allowNonIsolatedInTest: true,
+        _fsOps: {
+          copyFileSync: (src, dst) => {
+            upgradeWrites++;
+            if (upgradeWrites === 2) {
+              const err = new Error('simulated upgrade write failure');
+              err.code = 'EIO';
+              throw err;
+            }
+            fs.copyFileSync(src, dst);
           }
-          fs.copyFileSync(src, dst);
         }
-      }
-    }),
+      }),
     /simulated upgrade write failure/
   );
   assert.equal(fs.readFileSync(path.join(pluginDir, 'LICENSE'), 'utf8'), customSentinel);
@@ -632,12 +668,16 @@ test('W5-H 5: macos-binary-utils 完整性探针元数据缓存一致性与全�
   fs.mkdirSync(resDir, { recursive: true });
   const plistPath = path.join(appDir, 'Contents', 'Info.plist');
   const asarPath = path.join(resDir, 'app.asar');
-  fs.writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
+  fs.writeFileSync(
+    plistPath,
+    `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>Antigravity</string>
   <key>ElectronAsarIntegrity</key>
   <dict><key>Resources/app.asar</key><dict><key>algorithm</key><string>SHA256</string><key>hash</key><string>deadbeef</string></dict></dict>
-</dict></plist>`, 'utf8');
+</dict></plist>`,
+    'utf8'
+  );
   fs.writeFileSync(asarPath, 'mock-asar-v1', 'utf8');
 
   let codesignProbeCalls = 0;
@@ -657,12 +697,20 @@ test('W5-H 5: macos-binary-utils 完整性探针元数据缓存一致性与全�
   });
   assert.equal(m1.patchRisk, 'blocked_integrity');
   assert.deepEqual(m2, m1);
-  assert.equal(codesignProbeCalls, 1, '未变更的 Info.plist 与 app.asar 应直接复用缓存，不重复拉起 codesign');
+  assert.equal(
+    codesignProbeCalls,
+    1,
+    '未变更的 Info.plist 与 app.asar 应直接复用缓存，不重复拉起 codesign'
+  );
 
-  fs.writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
+  fs.writeFileSync(
+    plistPath,
+    `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>Antigravity</string>
-</dict></plist>`, 'utf8');
+</dict></plist>`,
+    'utf8'
+  );
   const m3 = macUtils.inspectMacAsarIntegrity(asarPath, {
     _platform: 'darwin',
     _execFileSync: sharedCodesignProbe
@@ -723,8 +771,16 @@ test('W5-H 5: macos-binary-utils 完整性探针元数据缓存一致性与全�
   });
   assert.equal(launchRes.ok, true);
   assert.equal(launchRes.fallback, true);
-  assert.equal(capturedHelperOpts?.windowsHide, true, '后台辅助探测定位程序 cli-window-helper.exe 必须隐藏自身控制台窗口');
-  assert.equal(capturedFallbackSpawnOpts?.windowsHide, false, '用户显式打开的降级交互终端 cmd.exe 必须保持可见');
+  assert.equal(
+    capturedHelperOpts?.windowsHide,
+    true,
+    '后台辅助探测定位程序 cli-window-helper.exe 必须隐藏自身控制台窗口'
+  );
+  assert.equal(
+    capturedFallbackSpawnOpts?.windowsHide,
+    false,
+    '用户显式打开的降级交互终端 cmd.exe 必须保持可见'
+  );
 
   const targetFiles = [
     'lib/native-plugin-installer.js',
@@ -735,7 +791,8 @@ test('W5-H 5: macos-binary-utils 完整性探针元数据缓存一致性与全�
     'lib/macos-binary-utils.js',
     'lib/native-bin.js'
   ];
-  const subprocRe = /\b(?:spawn|spawnSync|execFile|execFileSync|execSyncFn|execFileFn|runSync|runAsync|spawner|spawnFn)\s*\(/;
+  const subprocRe =
+    /\b(?:spawn|spawnSync|execFile|execFileSync|execSyncFn|execFileFn|runSync|runAsync|spawner|spawnFn)\s*\(/;
   const allowedVisiblePatterns = [
     /spawnFn\('cmd\.exe',\s*\['\/d',\s*'\/k'/,
     /spawn\(foundTerm\.full,\s*termArgs/
@@ -747,7 +804,7 @@ test('W5-H 5: macos-binary-utils 完整性探针元数据缓存一致性与全�
       const line = lines[i];
       if (/^\s*(?:\/\/|\*)/.test(line)) continue;
       if (!subprocRe.test(line)) continue;
-      const windowSlice = lines.slice(i, Math.min(lines.length, i + 10)).join('\n');
+      const windowSlice = lines.slice(i, Math.min(lines.length, i + 16)).join('\n');
       if (allowedVisiblePatterns.some((re) => re.test(windowSlice))) continue;
       const hasExecOpts = /\bexecOpts\b|\bplutilOpts\b|\bspawnOptions\b/.test(windowSlice);
       assert.ok(
