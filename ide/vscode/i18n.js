@@ -4,15 +4,68 @@ const fs = require('fs');
 const path = require('path');
 
 const SUPPORTED_VSCODE_LOCALES = Object.freeze([
-  'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-  'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO'
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'ja',
+  'ko',
+  'es',
+  'fr',
+  'de',
+  'pt-BR',
+  'it',
+  'ru',
+  'uk',
+  'ar',
+  'hi',
+  'id',
+  'vi',
+  'th',
+  'tr',
+  'nl',
+  'pl',
+  'nb-NO',
+  'es-419',
+  'bn',
+  'cs',
+  'fi',
+  'fil',
+  'kk',
+  'ms',
+  'ro',
+  'si',
+  'sv',
+  'uz'
 ]);
 
 const SUPPORTED_VSCODE_LOCALE_SET = new Set(SUPPORTED_VSCODE_LOCALES);
 const BUILTIN_PANEL_LOCALES = new Set(['en', 'zh-CN', 'zh-TW']);
 const RTL_LOCALES = new Set(['ar']);
-const SAFE_RAW_LOCALE_RE = /^[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,4})?$/;
-const SAFE_CANONICAL_LOCALE_RE = /^[a-z]{2}(?:-[A-Z]{2})?$/;
+const VSCODE_LATAM_ES_REGIONS = new Set([
+  '419',
+  'ar',
+  'bo',
+  'cl',
+  'co',
+  'cr',
+  'cu',
+  'do',
+  'ec',
+  'gt',
+  'hn',
+  'mx',
+  'ni',
+  'pa',
+  'pe',
+  'pr',
+  'py',
+  'sv',
+  'uy',
+  've',
+  'us'
+]);
+const SAFE_RAW_LOCALE_RE = /^[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,4}){0,2}$/;
+const SAFE_CANONICAL_LOCALE_RE = /^[a-z]{2,3}(?:-(?:[A-Z]{2}|\d{3}))?$/;
 const MAX_PANEL_LOCALE_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_PANEL_LOCALE_CACHE_ENTRIES = 128;
 
@@ -26,13 +79,14 @@ const localeCacheStats = {
 };
 
 const MESSAGES = {
-  'en': {
+  en: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Disconnected',
     'status.unknown': 'Unknown',
     'status.noFolder': 'No folder open',
     'status.noWorkspaceSession': 'No session in workspace',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNo running Antigravity local service detected\nClick to open panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNo running Antigravity local service detected\nClick to open panel',
     'status.session': 'Session',
     'status.model': 'Model',
     'status.context': 'Context',
@@ -72,17 +126,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Currently enabled',
     'session.autoTrackDetail': 'Follow the latest active conversation in this workspace',
     'session.pickPlaceholder': 'Select an Antigravity session to monitor',
-    'account.noneFound': 'No saved accounts found. Open Antigravity Context Viewer to sign in or import the active account.',
+    'account.noneFound':
+      'No saved accounts found. Open Antigravity Context Viewer to sign in or import the active account.',
     'account.currentTag': 'Current',
     'account.modeNoCred': 'Detected · No credentials',
     'account.modeReauth': 'Re-authentication needed',
     'account.modeOAuth': 'OAuth authorized',
     'account.modeImported': 'Imported credentials',
-    'account.pickPlaceholder': 'Select an Antigravity account to switch (updates credentials and reloads this window)',
+    'account.pickPlaceholder':
+      'Select an Antigravity account to switch (updates credentials and reloads this window)',
     'account.alreadyActive': 'This account is already active.',
-    'account.missingCredMsg': 'Account {label} has no valid OAuth credentials and cannot be switched directly. Sign in with Google first to save credentials.',
+    'account.missingCredMsg':
+      'Account {label} has no valid OAuth credentials and cannot be switched directly. Sign in with Google first to save credentials.',
     'account.reauthBtn': 'Sign In',
-    'account.switchConfirmMsg': 'Switch to account {email} and reload this VS Code window?{activeNote}\nThis updates shared local Antigravity credentials across windows. Make sure no generation is running.',
+    'account.switchConfirmMsg':
+      'Switch to account {email} and reload this VS Code window?{activeNote}\nThis updates shared local Antigravity credentials across windows. Make sure no generation is running.',
     'account.switchActiveNote': ' (Current: {activeEmail})',
     'account.switchConfirmBtn': 'Switch & Reload Window',
     'account.reloadUnavailable': 'Cannot invoke VS Code window reload command',
@@ -99,6 +157,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Connected to Antigravity',
     'webview.statusWaiting': 'Waiting for Antigravity local service',
     'webview.statusUnmatched': 'No matching session in this workspace',
+    'webview.connBannerWaitingTitle': 'Waiting for Antigravity local service',
+    'webview.connBannerWaitingDesc':
+      'Start Antigravity to stream live context and session telemetry.',
+    'webview.connBannerUnmatchedTitle': 'No matching session in this workspace',
+    'webview.connBannerUnmatchedDesc':
+      'Start a conversation in Antigravity for this workspace or pick another session above.',
+    'webview.connBannerNoFolderTitle': 'No workspace folder open',
+    'webview.connBannerNoFolderDesc':
+      'Open a folder or select a session above to inspect live context.',
+    'webview.openLogsBtn': 'Open Logs',
+    'webview.filesLoading': 'Loading context files…',
+    'webview.filesLoadError': 'Unable to load context files. Check the connection and try again.',
+    'webview.filesOfflineError': 'Unable to load context files while Antigravity is offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError': 'Could not open "{name}". Try refreshing the list or check the logs.',
+    'webview.dismissBtn': 'Dismiss',
     'export.noSession': 'No active Antigravity session available to export.',
     'export.pickPlaceholder': 'Select export format for the current session',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -114,7 +189,8 @@ const MESSAGES = {
     'status.unknown': '未知',
     'status.noFolder': '未打开文件夹',
     'status.noWorkspaceSession': '当前项目无会话',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n未检测到运行中的 Antigravity 本地服务\n点击打开面板',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n未检测到运行中的 Antigravity 本地服务\n点击打开面板',
     'status.session': '会话',
     'status.model': '模型',
     'status.context': '上下文',
@@ -154,7 +230,8 @@ const MESSAGES = {
     'session.enabledDesc': '当前已启用',
     'session.autoTrackDetail': '随当前工作区最新活跃对话自动切换',
     'session.pickPlaceholder': '选择要监控的 Antigravity 会话',
-    'account.noneFound': '当前未登记可切换账号，请在 Antigravity Context Viewer 面板中登录添加或导入当前账号。',
+    'account.noneFound':
+      '当前未登记可切换账号，请在 Antigravity Context Viewer 面板中登录添加或导入当前账号。',
     'account.currentTag': '当前',
     'account.modeNoCred': '宿主探测 · 无凭据',
     'account.modeReauth': '需重登授权',
@@ -162,9 +239,11 @@ const MESSAGES = {
     'account.modeImported': '已导入凭据',
     'account.pickPlaceholder': '选择要切换的 Antigravity 账号（确认后将写入凭据并重载当前窗口）',
     'account.alreadyActive': '该账号已是当前活跃账号',
-    'account.missingCredMsg': '账号 {label} 缺少有效 OAuth 凭据，无法直接切换。请先完成 Google 登录授权以保存凭据。',
+    'account.missingCredMsg':
+      '账号 {label} 缺少有效 OAuth 凭据，无法直接切换。请先完成 Google 登录授权以保存凭据。',
     'account.reauthBtn': '去登录授权',
-    'account.switchConfirmMsg': '确认切换到账号 {email} 并重载当前 VS Code 窗口？{activeNote}\n切换会更新本机共享的 Antigravity 凭据（影响本机其他窗口），请确认当前对话已停止生成。',
+    'account.switchConfirmMsg':
+      '确认切换到账号 {email} 并重载当前 VS Code 窗口？{activeNote}\n切换会更新本机共享的 Antigravity 凭据（影响本机其他窗口），请确认当前对话已停止生成。',
     'account.switchActiveNote': '（当前账号: {activeEmail}）',
     'account.switchConfirmBtn': '切换并重载窗口',
     'account.reloadUnavailable': '无法调用 VS Code 窗口重载命令',
@@ -181,6 +260,21 @@ const MESSAGES = {
     'webview.statusConnected': '已连接 Antigravity',
     'webview.statusWaiting': '等待 Antigravity 本地服务',
     'webview.statusUnmatched': '当前工作区暂无匹配会话',
+    'webview.connBannerWaitingTitle': '等待 Antigravity 本地服务',
+    'webview.connBannerWaitingDesc': '请先启动 Antigravity 以获取实时上下文与会话数据。',
+    'webview.connBannerUnmatchedTitle': '当前工作区暂无匹配会话',
+    'webview.connBannerUnmatchedDesc':
+      '请在 Antigravity 中针对当前工作区发起对话，或在上方手动选择其他会话。',
+    'webview.connBannerNoFolderTitle': '未打开工作区文件夹',
+    'webview.connBannerNoFolderDesc': '请先打开文件夹，或在上方下拉框中选择要查看的会话。',
+    'webview.openLogsBtn': '查看日志',
+    'webview.filesLoading': '正在加载上下文文件…',
+    'webview.filesLoadError': '无法加载上下文文件，请检查连接后重试。',
+    'webview.filesOfflineError': 'Antigravity 离线时无法加载上下文文件。',
+    'webview.filesStatusOffline': '离线',
+    'webview.filesStatusError': '异常',
+    'webview.filesOpenError': '无法打开“{name}”，请刷新列表或查看日志。',
+    'webview.dismissBtn': '关闭',
     'export.noSession': '当前没有可导出的 Antigravity 会话。',
     'export.pickPlaceholder': '选择当前会话的导出格式',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -196,7 +290,8 @@ const MESSAGES = {
     'status.unknown': '未知',
     'status.noFolder': '未開啟資料夾',
     'status.noWorkspaceSession': '目前工作區無工作階段',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n未偵測到執行中的 Antigravity 本機服務\n點擊開啟面板',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n未偵測到執行中的 Antigravity 本機服務\n點擊開啟面板',
     'status.session': '工作階段',
     'status.model': '模型',
     'status.context': '上下文',
@@ -236,7 +331,8 @@ const MESSAGES = {
     'session.enabledDesc': '目前已啟用',
     'session.autoTrackDetail': '隨目前工作區最新活躍對話自動切換',
     'session.pickPlaceholder': '選擇要監控的 Antigravity 工作階段',
-    'account.noneFound': '尚未登錄可切換帳號，請在 Antigravity Context Viewer 面板中登入新增或匯入目前帳號。',
+    'account.noneFound':
+      '尚未登錄可切換帳號，請在 Antigravity Context Viewer 面板中登入新增或匯入目前帳號。',
     'account.currentTag': '目前',
     'account.modeNoCred': '宿主偵測 · 無憑證',
     'account.modeReauth': '需重新授權',
@@ -244,9 +340,11 @@ const MESSAGES = {
     'account.modeImported': '已匯入憑證',
     'account.pickPlaceholder': '選擇要切換的 Antigravity 帳號（確認後會寫入憑證並重新載入視窗）',
     'account.alreadyActive': '此帳號已是目前的活躍帳號',
-    'account.missingCredMsg': '帳號 {label} 缺少有效的 OAuth 憑證，無法直接切換。請先完成 Google 登入授權以儲存憑證。',
+    'account.missingCredMsg':
+      '帳號 {label} 缺少有效的 OAuth 憑證，無法直接切換。請先完成 Google 登入授權以儲存憑證。',
     'account.reauthBtn': '前往登入授權',
-    'account.switchConfirmMsg': '確定要切換到帳號 {email} 並重新載入目前的 VS Code 視窗？{activeNote}\n切換會更新本機共用的 Antigravity 憑證，請先確認對話已停止生成。',
+    'account.switchConfirmMsg':
+      '確定要切換到帳號 {email} 並重新載入目前的 VS Code 視窗？{activeNote}\n切換會更新本機共用的 Antigravity 憑證，請先確認對話已停止生成。',
     'account.switchActiveNote': '（目前帳號: {activeEmail}）',
     'account.switchConfirmBtn': '切換並重新載入視窗',
     'account.reloadUnavailable': '無法呼叫 VS Code 視窗重新載入命令',
@@ -263,6 +361,21 @@ const MESSAGES = {
     'webview.statusConnected': '已連線 Antigravity',
     'webview.statusWaiting': '等待 Antigravity 本機服務',
     'webview.statusUnmatched': '目前工作區暫無相符工作階段',
+    'webview.connBannerWaitingTitle': '等待 Antigravity 本機服務',
+    'webview.connBannerWaitingDesc': '請先啟動 Antigravity 以串流即時上下文與工作階段資料。',
+    'webview.connBannerUnmatchedTitle': '目前工作區暫無相符工作階段',
+    'webview.connBannerUnmatchedDesc':
+      '請在 Antigravity 中針對此工作區開始對話，或在上方手動選擇其他工作階段。',
+    'webview.connBannerNoFolderTitle': '未開啟工作區資料夾',
+    'webview.connBannerNoFolderDesc': '請開啟資料夾，或在上方選單中選擇要檢視的工作階段。',
+    'webview.openLogsBtn': '開啟日誌',
+    'webview.filesLoading': '正在載入上下文檔案…',
+    'webview.filesLoadError': '無法載入上下文檔案，請檢查連線後重試。',
+    'webview.filesOfflineError': 'Antigravity 離線時無法載入上下文檔案。',
+    'webview.filesStatusOffline': '離線',
+    'webview.filesStatusError': '錯誤',
+    'webview.filesOpenError': '無法開啟「{name}」，請重新整理清單或檢視日誌。',
+    'webview.dismissBtn': '關閉',
     'export.noSession': '目前沒有可匯出的 Antigravity 工作階段。',
     'export.pickPlaceholder': '選擇目前工作階段的匯出格式',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -272,13 +385,14 @@ const MESSAGES = {
     'export.failed': '匯出工作階段失敗: {err}',
     'export.saved': '工作階段已匯出至 {path}'
   },
-  'ja': {
+  ja: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': '未接続',
     'status.unknown': '不明',
     'status.noFolder': 'フォルダ未選択',
     'status.noWorkspaceSession': 'このワークスペースにセッションなし',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n実行中の Antigravity ローカルサービスが見つかりません\nクリックしてパネルを開く',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n実行中の Antigravity ローカルサービスが見つかりません\nクリックしてパネルを開く',
     'status.session': 'セッション',
     'status.model': 'モデル',
     'status.context': 'コンテキスト',
@@ -318,17 +432,21 @@ const MESSAGES = {
     'session.enabledDesc': '有効',
     'session.autoTrackDetail': '現在のワークスペースの最新セッションに自動で切り替えます',
     'session.pickPlaceholder': '監視する Antigravity セッションを選択',
-    'account.noneFound': '切り替え可能なアカウントがありません。パネルからログインまたは現在のアカウントをインポートしてください。',
+    'account.noneFound':
+      '切り替え可能なアカウントがありません。パネルからログインまたは現在のアカウントをインポートしてください。',
     'account.currentTag': '現在',
     'account.modeNoCred': '検出済み · 認証情報なし',
     'account.modeReauth': '再認証が必要',
     'account.modeOAuth': 'OAuth 認証済み',
     'account.modeImported': 'インポート済み',
-    'account.pickPlaceholder': '切り替える Antigravity アカウントを選択（認証情報を更新してウィンドウを再読み込み）',
+    'account.pickPlaceholder':
+      '切り替える Antigravity アカウントを選択（認証情報を更新してウィンドウを再読み込み）',
     'account.alreadyActive': 'このアカウントはすでにアクティブです',
-    'account.missingCredMsg': 'アカウント {label} には有効な OAuth 認証情報がありません。先に Google ログインを完了してください。',
+    'account.missingCredMsg':
+      'アカウント {label} には有効な OAuth 認証情報がありません。先に Google ログインを完了してください。',
     'account.reauthBtn': 'ログイン認証',
-    'account.switchConfirmMsg': 'アカウント {email} に切り替えて VS Code ウィンドウを再読み込みしますか？{activeNote}\nローカル共有の Antigravity 認証情報が更新されます。生成中でないことを確認してください。',
+    'account.switchConfirmMsg':
+      'アカウント {email} に切り替えて VS Code ウィンドウを再読み込みしますか？{activeNote}\nローカル共有の Antigravity 認証情報が更新されます。生成中でないことを確認してください。',
     'account.switchActiveNote': '（現在: {activeEmail}）',
     'account.switchConfirmBtn': '切り替えて再読み込み',
     'account.reloadUnavailable': 'VS Code ウィンドウ再読み込みコマンドを呼び出せません',
@@ -345,6 +463,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity に接続済み',
     'webview.statusWaiting': 'Antigravity ローカルサービス待機中',
     'webview.statusUnmatched': 'このワークスペースに一致するセッションがありません',
+    'webview.connBannerWaitingTitle': 'Antigravity ローカルサービス待機中',
+    'webview.connBannerWaitingDesc':
+      'Antigravity を起動するとリアルタイムのコンテキストとセッション情報を表示できます。',
+    'webview.connBannerUnmatchedTitle': 'このワークスペースに一致するセッションがありません',
+    'webview.connBannerUnmatchedDesc':
+      'このワークスペースで Antigravity の会話を開始するか、上のメニューから別のセッションを選択してください。',
+    'webview.connBannerNoFolderTitle': 'ワークスペースフォルダが開かれていません',
+    'webview.connBannerNoFolderDesc':
+      'フォルダを開くか、上のメニューからセッションを選択してください。',
+    'webview.openLogsBtn': 'ログを開く',
+    'webview.filesLoading': 'コンテキストファイルを読み込み中…',
+    'webview.filesLoadError':
+      'コンテキストファイルを読み込めませんでした。接続を確認して再試行してください。',
+    'webview.filesOfflineError':
+      'Antigravity がオフラインのためコンテキストファイルを読み込めません。',
+    'webview.filesStatusOffline': 'オフライン',
+    'webview.filesStatusError': 'エラー',
+    'webview.filesOpenError':
+      '「{name}」を開けませんでした。一覧を更新するかログを確認してください。',
+    'webview.dismissBtn': '閉じる',
     'export.noSession': 'エクスポートできるアクティブな Antigravity セッションがありません。',
     'export.pickPlaceholder': '現在のセッションのエクスポート形式を選択',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -354,13 +492,14 @@ const MESSAGES = {
     'export.failed': 'セッションのエクスポートに失敗しました: {err}',
     'export.saved': 'セッションを {path} にエクスポートしました'
   },
-  'ko': {
+  ko: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': '연결 안 됨',
     'status.unknown': '알 수 없음',
     'status.noFolder': '열린 폴더 없음',
     'status.noWorkspaceSession': '현재 작업 영역 세션 없음',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n실행 중인 Antigravity 로컬 서비스가 감지되지 않았습니다\n클릭하여 패널 열기',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n실행 중인 Antigravity 로컬 서비스가 감지되지 않았습니다\n클릭하여 패널 열기',
     'status.session': '세션',
     'status.model': '모델',
     'status.context': '컨텍스트',
@@ -400,7 +539,8 @@ const MESSAGES = {
     'session.enabledDesc': '사용 중',
     'session.autoTrackDetail': '현재 작업 영역의 최신 대화를 자동으로 추적합니다',
     'session.pickPlaceholder': '모니터링할 Antigravity 세션 선택',
-    'account.noneFound': '전환할 수 있는 계정이 없습니다. 패널에서 로그인하거나 현재 계정을 가져오세요.',
+    'account.noneFound':
+      '전환할 수 있는 계정이 없습니다. 패널에서 로그인하거나 현재 계정을 가져오세요.',
     'account.currentTag': '현재',
     'account.modeNoCred': '감지됨 · 자격 증명 없음',
     'account.modeReauth': '재인증 필요',
@@ -408,9 +548,11 @@ const MESSAGES = {
     'account.modeImported': '가져온 자격 증명',
     'account.pickPlaceholder': '전환할 Antigravity 계정 선택 (자격 증명 업데이트 후 창 다시 로드)',
     'account.alreadyActive': '이미 활성화된 계정입니다',
-    'account.missingCredMsg': '계정 {label}에 유효한 OAuth 자격 증명이 없습니다. 먼저 Google 로그인을 완료하세요.',
+    'account.missingCredMsg':
+      '계정 {label}에 유효한 OAuth 자격 증명이 없습니다. 먼저 Google 로그인을 완료하세요.',
     'account.reauthBtn': '로그인 인증',
-    'account.switchConfirmMsg': '계정 {email}(으)로 전환하고 VS Code 창을 다시 로드할까요?{activeNote}\n로컬 공유 Antigravity 자격 증명이 업데이트됩니다. 응답 생성 중이 아닌지 확인하세요.',
+    'account.switchConfirmMsg':
+      '계정 {email}(으)로 전환하고 VS Code 창을 다시 로드할까요?{activeNote}\n로컬 공유 Antigravity 자격 증명이 업데이트됩니다. 응답 생성 중이 아닌지 확인하세요.',
     'account.switchActiveNote': ' (현재: {activeEmail})',
     'account.switchConfirmBtn': '전환 및 창 다시 로드',
     'account.reloadUnavailable': 'VS Code 창 다시 로드 명령을 실행할 수 없습니다',
@@ -427,6 +569,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity에 연결됨',
     'webview.statusWaiting': 'Antigravity 로컬 서비스 대기 중',
     'webview.statusUnmatched': '이 작업 영역에 일치하는 세션이 없습니다',
+    'webview.connBannerWaitingTitle': 'Antigravity 로컬 서비스 대기 중',
+    'webview.connBannerWaitingDesc':
+      '실시간 컨텍스트 및 세션 데이터를 보려면 Antigravity를 시작하세요.',
+    'webview.connBannerUnmatchedTitle': '이 작업 영역에 일치하는 세션이 없습니다',
+    'webview.connBannerUnmatchedDesc':
+      '이 작업 영역에서 Antigravity 대화를 시작하거나 위에서 다른 세션을 선택하세요.',
+    'webview.connBannerNoFolderTitle': '열린 작업 영역 폴더가 없습니다',
+    'webview.connBannerNoFolderDesc':
+      '폴더를 열거나 위에서 세션을 선택하여 실시간 컨텍스트를 확인하세요.',
+    'webview.openLogsBtn': '로그 열기',
+    'webview.filesLoading': '컨텍스트 파일 불러오는 중…',
+    'webview.filesLoadError':
+      '컨텍스트 파일을 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.',
+    'webview.filesOfflineError':
+      'Antigravity가 오프라인 상태여서 컨텍스트 파일을 불러올 수 없습니다.',
+    'webview.filesStatusOffline': '오프라인',
+    'webview.filesStatusError': '오류',
+    'webview.filesOpenError':
+      '"{name}"을(를) 열 수 없습니다. 목록을 새로 고치거나 로그를 확인하세요.',
+    'webview.dismissBtn': '닫기',
     'export.noSession': '내보낼 활성 Antigravity 세션이 없습니다.',
     'export.pickPlaceholder': '현재 세션의 내보내기 형식 선택',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -436,13 +598,14 @@ const MESSAGES = {
     'export.failed': '세션 내보내기 실패: {err}',
     'export.saved': '세션을 {path}에 내보냈습니다'
   },
-  'es': {
+  es: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Desconectado',
     'status.unknown': 'Desconocido',
     'status.noFolder': 'Sin carpeta abierta',
     'status.noWorkspaceSession': 'Sin sesión en el espacio de trabajo',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNo se detectó un servicio local de Antigravity en ejecución\nHaz clic para abrir el panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNo se detectó un servicio local de Antigravity en ejecución\nHaz clic para abrir el panel',
     'status.session': 'Sesión',
     'status.model': 'Modelo',
     'status.context': 'Contexto',
@@ -480,19 +643,24 @@ const MESSAGES = {
     'session.autoTrack': 'Seguir automáticamente la sesión activa',
     'session.unpinDesc': 'Quitar fijación manual',
     'session.enabledDesc': 'Activado',
-    'session.autoTrackDetail': 'Sigue la conversación activa más reciente de este espacio de trabajo',
+    'session.autoTrackDetail':
+      'Sigue la conversación activa más reciente de este espacio de trabajo',
     'session.pickPlaceholder': 'Selecciona una sesión de Antigravity',
-    'account.noneFound': 'No hay cuentas guardadas. Inicia sesión o importa la cuenta activa en el panel.',
+    'account.noneFound':
+      'No hay cuentas guardadas. Inicia sesión o importa la cuenta activa en el panel.',
     'account.currentTag': 'Actual',
     'account.modeNoCred': 'Detectada · Sin credenciales',
     'account.modeReauth': 'Requiere reautenticación',
     'account.modeOAuth': 'OAuth autorizado',
     'account.modeImported': 'Credenciales importadas',
-    'account.pickPlaceholder': 'Selecciona una cuenta de Antigravity (actualiza credenciales y recarga la ventana)',
+    'account.pickPlaceholder':
+      'Selecciona una cuenta de Antigravity (actualiza credenciales y recarga la ventana)',
     'account.alreadyActive': 'Esta cuenta ya está activa.',
-    'account.missingCredMsg': 'La cuenta {label} no tiene credenciales OAuth válidas. Inicia sesión con Google primero.',
+    'account.missingCredMsg':
+      'La cuenta {label} no tiene credenciales OAuth válidas. Inicia sesión con Google primero.',
     'account.reauthBtn': 'Iniciar sesión',
-    'account.switchConfirmMsg': '¿Cambiar a la cuenta {email} y recargar esta ventana de VS Code?{activeNote}\nEsto actualiza las credenciales compartidas de Antigravity. Asegúrate de que no haya generación activa.',
+    'account.switchConfirmMsg':
+      '¿Cambiar a la cuenta {email} y recargar esta ventana de VS Code?{activeNote}\nEsto actualiza las credenciales compartidas de Antigravity. Asegúrate de que no haya generación activa.',
     'account.switchActiveNote': ' (Actual: {activeEmail})',
     'account.switchConfirmBtn': 'Cambiar y recargar ventana',
     'account.reloadUnavailable': 'No se pudo ejecutar la recarga de ventana de VS Code',
@@ -509,6 +677,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Conectado a Antigravity',
     'webview.statusWaiting': 'Esperando al servicio local de Antigravity',
     'webview.statusUnmatched': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerWaitingTitle': 'Esperando al servicio local de Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Inicia Antigravity para recibir contexto y telemetría de sesión en vivo.',
+    'webview.connBannerUnmatchedTitle': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerUnmatchedDesc':
+      'Inicia una conversación en Antigravity para este espacio o elige otra sesión arriba.',
+    'webview.connBannerNoFolderTitle': 'No hay ninguna carpeta abierta',
+    'webview.connBannerNoFolderDesc':
+      'Abre una carpeta o selecciona una sesión arriba para ver el contexto en vivo.',
+    'webview.openLogsBtn': 'Abrir registros',
+    'webview.filesLoading': 'Cargando archivos de contexto…',
+    'webview.filesLoadError':
+      'No se pudieron cargar los archivos de contexto. Comprueba la conexión e inténtalo de nuevo.',
+    'webview.filesOfflineError':
+      'No se pueden cargar los archivos de contexto mientras Antigravity está sin conexión.',
+    'webview.filesStatusOffline': 'Sin conexión',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError':
+      'No se pudo abrir "{name}". Actualiza la lista o revisa los registros.',
+    'webview.dismissBtn': 'Descartar',
     'export.noSession': 'No hay ninguna sesión activa de Antigravity para exportar.',
     'export.pickPlaceholder': 'Selecciona el formato de exportación para la sesión actual',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -518,13 +706,14 @@ const MESSAGES = {
     'export.failed': 'No se pudo exportar la sesión: {err}',
     'export.saved': 'Sesión exportada a {path}'
   },
-  'fr': {
+  fr: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Déconnecté',
     'status.unknown': 'Inconnu',
     'status.noFolder': 'Aucun dossier ouvert',
     'status.noWorkspaceSession': 'Aucune session dans cet espace',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nAucun service local Antigravity détecté\nCliquer pour ouvrir le panneau',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nAucun service local Antigravity détecté\nCliquer pour ouvrir le panneau',
     'status.session': 'Session',
     'status.model': 'Modèle',
     'status.context': 'Contexte',
@@ -564,17 +753,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Activé',
     'session.autoTrackDetail': 'Suit automatiquement la dernière conversation active de cet espace',
     'session.pickPlaceholder': 'Sélectionner une session Antigravity',
-    'account.noneFound': 'Aucun compte enregistré. Connectez-vous ou importez le compte actif dans le panneau.',
+    'account.noneFound':
+      'Aucun compte enregistré. Connectez-vous ou importez le compte actif dans le panneau.',
     'account.currentTag': 'Actuel',
     'account.modeNoCred': 'Détecté · Sans identifiants',
     'account.modeReauth': 'Réauthentification requise',
     'account.modeOAuth': 'OAuth autorisé',
     'account.modeImported': 'Identifiants importés',
-    'account.pickPlaceholder': 'Choisir un compte Antigravity (met à jour les identifiants et recharge la fenêtre)',
+    'account.pickPlaceholder':
+      'Choisir un compte Antigravity (met à jour les identifiants et recharge la fenêtre)',
     'account.alreadyActive': 'Ce compte est déjà actif.',
-    'account.missingCredMsg': 'Le compte {label} n’a pas d’identifiants OAuth valides. Connectez-vous d’abord avec Google.',
+    'account.missingCredMsg':
+      'Le compte {label} n’a pas d’identifiants OAuth valides. Connectez-vous d’abord avec Google.',
     'account.reauthBtn': 'Se connecter',
-    'account.switchConfirmMsg': 'Basculer vers le compte {email} et recharger cette fenêtre VS Code ?{activeNote}\nCela met à jour les identifiants Antigravity partagés localement.',
+    'account.switchConfirmMsg':
+      'Basculer vers le compte {email} et recharger cette fenêtre VS Code ?{activeNote}\nCela met à jour les identifiants Antigravity partagés localement.',
     'account.switchActiveNote': ' (Actuel : {activeEmail})',
     'account.switchConfirmBtn': 'Basculer et recharger',
     'account.reloadUnavailable': 'Impossible d’exécuter le rechargement de la fenêtre VS Code',
@@ -591,6 +784,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Connecté à Antigravity',
     'webview.statusWaiting': 'En attente du service local Antigravity',
     'webview.statusUnmatched': 'Aucune session correspondante dans cet espace',
+    'webview.connBannerWaitingTitle': 'En attente du service local Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Démarrez Antigravity pour recevoir le contexte et la télémétrie en direct.',
+    'webview.connBannerUnmatchedTitle': 'Aucune session correspondante dans cet espace',
+    'webview.connBannerUnmatchedDesc':
+      'Démarrez une conversation dans Antigravity pour cet espace ou choisissez une autre session ci-dessus.',
+    'webview.connBannerNoFolderTitle': 'Aucun dossier ouvert',
+    'webview.connBannerNoFolderDesc':
+      'Ouvrez un dossier ou sélectionnez une session ci-dessus pour inspecter le contexte en direct.',
+    'webview.openLogsBtn': 'Ouvrir les journaux',
+    'webview.filesLoading': 'Chargement des fichiers de contexte…',
+    'webview.filesLoadError':
+      'Impossible de charger les fichiers de contexte. Vérifiez la connexion et réessayez.',
+    'webview.filesOfflineError':
+      'Impossible de charger les fichiers de contexte lorsque Antigravity est hors ligne.',
+    'webview.filesStatusOffline': 'Hors ligne',
+    'webview.filesStatusError': 'Erreur',
+    'webview.filesOpenError':
+      'Impossible d’ouvrir « {name} ». Actualisez la liste ou consultez les journaux.',
+    'webview.dismissBtn': 'Fermer',
     'export.noSession': 'Aucune session Antigravity active à exporter.',
     'export.pickPlaceholder': 'Choisissez le format d’exportation de la session actuelle',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -600,13 +813,14 @@ const MESSAGES = {
     'export.failed': 'Échec de l’exportation de la session : {err}',
     'export.saved': 'Session exportée vers {path}'
   },
-  'de': {
+  de: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Getrennt',
     'status.unknown': 'Unbekannt',
     'status.noFolder': 'Kein Ordner geöffnet',
     'status.noWorkspaceSession': 'Keine Sitzung im Arbeitsbereich',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nKein laufender lokaler Antigravity-Dienst erkannt\nKlicken zum Öffnen',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nKein laufender lokaler Antigravity-Dienst erkannt\nKlicken zum Öffnen',
     'status.session': 'Sitzung',
     'status.model': 'Modell',
     'status.context': 'Kontext',
@@ -646,17 +860,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Aktiv',
     'session.autoTrackDetail': 'Folgt automatisch dem neuesten Gespräch in diesem Arbeitsbereich',
     'session.pickPlaceholder': 'Antigravity-Sitzung auswählen',
-    'account.noneFound': 'Keine gespeicherten Konten vorhanden. Melden Sie sich im Panel an oder importieren Sie das aktive Konto.',
+    'account.noneFound':
+      'Keine gespeicherten Konten vorhanden. Melden Sie sich im Panel an oder importieren Sie das aktive Konto.',
     'account.currentTag': 'Aktiv',
     'account.modeNoCred': 'Erkannt · Keine Anmeldedaten',
     'account.modeReauth': 'Erneute Anmeldung nötig',
     'account.modeOAuth': 'OAuth autorisiert',
     'account.modeImported': 'Importierte Anmeldedaten',
-    'account.pickPlaceholder': 'Antigravity-Konto auswählen (aktualisiert Anmeldedaten und lädt Fenster neu)',
+    'account.pickPlaceholder':
+      'Antigravity-Konto auswählen (aktualisiert Anmeldedaten und lädt Fenster neu)',
     'account.alreadyActive': 'Dieses Konto ist bereits aktiv.',
-    'account.missingCredMsg': 'Konto {label} hat keine gültigen OAuth-Anmeldedaten. Bitte zuerst mit Google anmelden.',
+    'account.missingCredMsg':
+      'Konto {label} hat keine gültigen OAuth-Anmeldedaten. Bitte zuerst mit Google anmelden.',
     'account.reauthBtn': 'Anmelden',
-    'account.switchConfirmMsg': 'Zu Konto {email} wechseln und dieses VS Code-Fenster neu laden?{activeNote}\nDadurch werden lokal geteilte Antigravity-Anmeldedaten aktualisiert.',
+    'account.switchConfirmMsg':
+      'Zu Konto {email} wechseln und dieses VS Code-Fenster neu laden?{activeNote}\nDadurch werden lokal geteilte Antigravity-Anmeldedaten aktualisiert.',
     'account.switchActiveNote': ' (Aktuell: {activeEmail})',
     'account.switchConfirmBtn': 'Wechseln & neu laden',
     'account.reloadUnavailable': 'VS Code-Befehl zum Neuladen des Fensters nicht verfügbar',
@@ -673,6 +891,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Mit Antigravity verbunden',
     'webview.statusWaiting': 'Warten auf lokalen Antigravity-Dienst',
     'webview.statusUnmatched': 'Keine passende Sitzung in diesem Arbeitsbereich',
+    'webview.connBannerWaitingTitle': 'Warten auf lokalen Antigravity-Dienst',
+    'webview.connBannerWaitingDesc':
+      'Starte Antigravity, um Live-Kontext und Sitzungstelemetrie zu empfangen.',
+    'webview.connBannerUnmatchedTitle': 'Keine passende Sitzung in diesem Arbeitsbereich',
+    'webview.connBannerUnmatchedDesc':
+      'Starte eine Unterhaltung in Antigravity für diesen Arbeitsbereich oder wähle oben eine andere Sitzung.',
+    'webview.connBannerNoFolderTitle': 'Kein Arbeitsbereichsordner geöffnet',
+    'webview.connBannerNoFolderDesc':
+      'Öffne einen Ordner oder wähle oben eine Sitzung aus, um den Live-Kontext anzuzeigen.',
+    'webview.openLogsBtn': 'Protokolle öffnen',
+    'webview.filesLoading': 'Kontextdateien werden geladen…',
+    'webview.filesLoadError':
+      'Kontextdateien konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.',
+    'webview.filesOfflineError':
+      'Kontextdateien können nicht geladen werden, solange Antigravity offline ist.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Fehler',
+    'webview.filesOpenError':
+      '„{name}“ konnte nicht geöffnet werden. Aktualisiere die Liste oder prüfe die Protokolle.',
+    'webview.dismissBtn': 'Schließen',
     'export.noSession': 'Keine aktive Antigravity-Sitzung zum Exportieren gefunden.',
     'export.pickPlaceholder': 'Exportformat für die aktuelle Sitzung wählen',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -688,7 +926,8 @@ const MESSAGES = {
     'status.unknown': 'Desconhecido',
     'status.noFolder': 'Nenhuma pasta aberta',
     'status.noWorkspaceSession': 'Sem sessão neste workspace',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNenhum serviço local do Antigravity detectado\nClique para abrir o painel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNenhum serviço local do Antigravity detectado\nClique para abrir o painel',
     'status.session': 'Sessão',
     'status.model': 'Modelo',
     'status.context': 'Contexto',
@@ -734,11 +973,14 @@ const MESSAGES = {
     'account.modeReauth': 'Reautenticação necessária',
     'account.modeOAuth': 'OAuth autorizado',
     'account.modeImported': 'Credenciais importadas',
-    'account.pickPlaceholder': 'Selecione uma conta Antigravity (atualiza credenciais e recarrega a janela)',
+    'account.pickPlaceholder':
+      'Selecione uma conta Antigravity (atualiza credenciais e recarrega a janela)',
     'account.alreadyActive': 'Esta conta já está ativa.',
-    'account.missingCredMsg': 'A conta {label} não possui credenciais OAuth válidas. Faça login com o Google primeiro.',
+    'account.missingCredMsg':
+      'A conta {label} não possui credenciais OAuth válidas. Faça login com o Google primeiro.',
     'account.reauthBtn': 'Fazer login',
-    'account.switchConfirmMsg': 'Trocar para a conta {email} e recarregar esta janela do VS Code?{activeNote}\nIsso atualiza as credenciais locais compartilhadas do Antigravity.',
+    'account.switchConfirmMsg':
+      'Trocar para a conta {email} e recarregar esta janela do VS Code?{activeNote}\nIsso atualiza as credenciais locais compartilhadas do Antigravity.',
     'account.switchActiveNote': ' (Atual: {activeEmail})',
     'account.switchConfirmBtn': 'Trocar e recarregar',
     'account.reloadUnavailable': 'Não é possível chamar o comando de recarga do VS Code',
@@ -755,6 +997,26 @@ const MESSAGES = {
     'webview.statusConnected': 'Conectado ao Antigravity',
     'webview.statusWaiting': 'Aguardando serviço local do Antigravity',
     'webview.statusUnmatched': 'Nenhuma sessão correspondente neste workspace',
+    'webview.connBannerWaitingTitle': 'Aguardando o serviço local do Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Inicie o Antigravity para transmitir contexto e telemetria da sessão ao vivo.',
+    'webview.connBannerUnmatchedTitle': 'Nenhuma sessão correspondente neste workspace',
+    'webview.connBannerUnmatchedDesc':
+      'Inicie uma conversa no Antigravity para este workspace ou escolha outra sessão acima.',
+    'webview.connBannerNoFolderTitle': 'Nenhuma pasta aberta',
+    'webview.connBannerNoFolderDesc':
+      'Abra uma pasta ou selecione uma sessão acima para inspecionar o contexto ao vivo.',
+    'webview.openLogsBtn': 'Abrir logs',
+    'webview.filesLoading': 'Carregando arquivos de contexto…',
+    'webview.filesLoadError':
+      'Não foi possível carregar os arquivos de contexto. Verifique a conexão e tente novamente.',
+    'webview.filesOfflineError':
+      'Não é possível carregar arquivos de contexto enquanto o Antigravity estiver offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Erro',
+    'webview.filesOpenError':
+      'Não foi possível abrir "{name}". Atualize a lista ou verifique os logs.',
+    'webview.dismissBtn': 'Fechar',
     'export.noSession': 'Nenhuma sessão ativa do Antigravity disponível para exportar.',
     'export.pickPlaceholder': 'Selecione o formato de exportação da sessão atual',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -764,13 +1026,14 @@ const MESSAGES = {
     'export.failed': 'Falha ao exportar a sessão: {err}',
     'export.saved': 'Sessão exportada para {path}'
   },
-  'it': {
+  it: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Disconnesso',
     'status.unknown': 'Sconosciuto',
     'status.noFolder': 'Nessuna cartella aperta',
     'status.noWorkspaceSession': 'Nessuna sessione nell’area di lavoro',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNessun servizio locale Antigravity rilevato\nFai clic per aprire il pannello',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNessun servizio locale Antigravity rilevato\nFai clic per aprire il pannello',
     'status.session': 'Sessione',
     'status.model': 'Modello',
     'status.context': 'Contesto',
@@ -808,7 +1071,8 @@ const MESSAGES = {
     'session.autoTrack': 'Segui automaticamente la sessione attiva',
     'session.unpinDesc': 'Rimuovi blocco manuale',
     'session.enabledDesc': 'Attivo',
-    'session.autoTrackDetail': 'Segue automaticamente l’ultima conversazione in questa area di lavoro',
+    'session.autoTrackDetail':
+      'Segue automaticamente l’ultima conversazione in questa area di lavoro',
     'session.pickPlaceholder': 'Seleziona una sessione Antigravity',
     'account.noneFound': 'Nessun account salvato. Accedi o importa l’account attivo dal pannello.',
     'account.currentTag': 'Attuale',
@@ -816,11 +1080,14 @@ const MESSAGES = {
     'account.modeReauth': 'Riautenticazione richiesta',
     'account.modeOAuth': 'OAuth autorizzato',
     'account.modeImported': 'Credenziali importate',
-    'account.pickPlaceholder': 'Seleziona un account Antigravity (aggiorna credenziali e ricarica finestra)',
+    'account.pickPlaceholder':
+      'Seleziona un account Antigravity (aggiorna credenziali e ricarica finestra)',
     'account.alreadyActive': 'Questo account è già attivo.',
-    'account.missingCredMsg': 'L’account {label} non dispone di credenziali OAuth valide. Accedi prima con Google.',
+    'account.missingCredMsg':
+      'L’account {label} non dispone di credenziali OAuth valide. Accedi prima con Google.',
     'account.reauthBtn': 'Accedi',
-    'account.switchConfirmMsg': 'Passare all’account {email} e ricaricare questa finestra di VS Code?{activeNote}\nLe credenziali locali condivise di Antigravity verranno aggiornate.',
+    'account.switchConfirmMsg':
+      'Passare all’account {email} e ricaricare questa finestra di VS Code?{activeNote}\nLe credenziali locali condivise di Antigravity verranno aggiornate.',
     'account.switchActiveNote': ' (Attuale: {activeEmail})',
     'account.switchConfirmBtn': 'Cambia e ricarica',
     'account.reloadUnavailable': 'Impossibile eseguire il comando di ricarica finestra',
@@ -837,6 +1104,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Connesso ad Antigravity',
     'webview.statusWaiting': 'In attesa del servizio locale Antigravity',
     'webview.statusUnmatched': 'Nessuna sessione corrispondente in questa area di lavoro',
+    'webview.connBannerWaitingTitle': 'In attesa del servizio locale Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Avvia Antigravity per ricevere contesto e telemetria della sessione in tempo reale.',
+    'webview.connBannerUnmatchedTitle': 'Nessuna sessione corrispondente in questa area di lavoro',
+    'webview.connBannerUnmatchedDesc':
+      'Avvia una conversazione in Antigravity per questa area o seleziona un’altra sessione sopra.',
+    'webview.connBannerNoFolderTitle': 'Nessuna cartella aperta',
+    'webview.connBannerNoFolderDesc':
+      'Apri una cartella o seleziona una sessione sopra per ispezionare il contesto in tempo reale.',
+    'webview.openLogsBtn': 'Apri log',
+    'webview.filesLoading': 'Caricamento file di contesto…',
+    'webview.filesLoadError':
+      'Impossibile caricare i file di contesto. Controlla la connessione e riprova.',
+    'webview.filesOfflineError':
+      'Impossibile caricare i file di contesto mentre Antigravity è offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Errore',
+    'webview.filesOpenError': 'Impossibile aprire "{name}". Aggiorna l’elenco o controlla i log.',
+    'webview.dismissBtn': 'Chiudi',
     'export.noSession': 'Nessuna sessione Antigravity attiva disponibile per l’esportazione.',
     'export.pickPlaceholder': 'Seleziona il formato di esportazione per la sessione corrente',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -846,13 +1132,14 @@ const MESSAGES = {
     'export.failed': 'Esportazione della sessione non riuscita: {err}',
     'export.saved': 'Sessione esportata in {path}'
   },
-  'ru': {
+  ru: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Отключено',
     'status.unknown': 'Неизвестно',
     'status.noFolder': 'Папка не открыта',
     'status.noWorkspaceSession': 'Нет сессии в рабочей области',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nЛокальная служба Antigravity не обнаружена\nНажмите, чтобы открыть панель',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nЛокальная служба Antigravity не обнаружена\nНажмите, чтобы открыть панель',
     'status.session': 'Сессия',
     'status.model': 'Модель',
     'status.context': 'Контекст',
@@ -892,17 +1179,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Включено',
     'session.autoTrackDetail': 'Следовать за последним диалогом текущей рабочей области',
     'session.pickPlaceholder': 'Выберите сессию Antigravity',
-    'account.noneFound': 'Нет сохранённых аккаунтов. Войдите или импортируйте активный аккаунт в панели.',
+    'account.noneFound':
+      'Нет сохранённых аккаунтов. Войдите или импортируйте активный аккаунт в панели.',
     'account.currentTag': 'Текущий',
     'account.modeNoCred': 'Обнаружен · Нет учётных данных',
     'account.modeReauth': 'Требуется повторный вход',
     'account.modeOAuth': 'OAuth авторизован',
     'account.modeImported': 'Импортированные данные',
-    'account.pickPlaceholder': 'Выберите аккаунт Antigravity (обновит учётные данные и перезагрузит окно)',
+    'account.pickPlaceholder':
+      'Выберите аккаунт Antigravity (обновит учётные данные и перезагрузит окно)',
     'account.alreadyActive': 'Этот аккаунт уже активен.',
-    'account.missingCredMsg': 'У аккаунта {label} нет действительных данных OAuth. Сначала выполните вход через Google.',
+    'account.missingCredMsg':
+      'У аккаунта {label} нет действительных данных OAuth. Сначала выполните вход через Google.',
     'account.reauthBtn': 'Войти',
-    'account.switchConfirmMsg': 'Переключиться на аккаунт {email} и перезагрузить окно VS Code?{activeNote}\nОбновятся локальные общие учётные данные Antigravity.',
+    'account.switchConfirmMsg':
+      'Переключиться на аккаунт {email} и перезагрузить окно VS Code?{activeNote}\nОбновятся локальные общие учётные данные Antigravity.',
     'account.switchActiveNote': ' (Текущий: {activeEmail})',
     'account.switchConfirmBtn': 'Переключить и перезагрузить',
     'account.reloadUnavailable': 'Не удалось вызвать команду перезагрузки окна VS Code',
@@ -919,6 +1210,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Подключено к Antigravity',
     'webview.statusWaiting': 'Ожидание локальной службы Antigravity',
     'webview.statusUnmatched': 'Нет подходящего сеанса в этой области',
+    'webview.connBannerWaitingTitle': 'Ожидание локальной службы Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Запустите Antigravity для получения контекста и телеметрии сессии в реальном времени.',
+    'webview.connBannerUnmatchedTitle': 'Нет подходящей сессии в этой рабочей области',
+    'webview.connBannerUnmatchedDesc':
+      'Начните диалог в Antigravity для этой области или выберите другую сессию выше.',
+    'webview.connBannerNoFolderTitle': 'Папка рабочей области не открыта',
+    'webview.connBannerNoFolderDesc':
+      'Откройте папку или выберите сессию выше для просмотра контекста.',
+    'webview.openLogsBtn': 'Открыть логи',
+    'webview.filesLoading': 'Загрузка файлов контекста…',
+    'webview.filesLoadError':
+      'Не удалось загрузить файлы контекста. Проверьте соединение и повторите попытку.',
+    'webview.filesOfflineError':
+      'Невозможно загрузить файлы контекста, пока Antigravity не в сети.',
+    'webview.filesStatusOffline': 'Офлайн',
+    'webview.filesStatusError': 'Ошибка',
+    'webview.filesOpenError': 'Не удалось открыть «{name}». Обновите список или проверьте логи.',
+    'webview.dismissBtn': 'Закрыть',
     'export.noSession': 'Нет активного сеанса Antigravity для экспорта.',
     'export.pickPlaceholder': 'Выберите формат экспорта для текущего сеанса',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -928,13 +1238,14 @@ const MESSAGES = {
     'export.failed': 'Не удалось экспортировать сеанс: {err}',
     'export.saved': 'Сеанс экспортирован в {path}'
   },
-  'uk': {
+  uk: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Від’єднано',
     'status.unknown': 'Невідомо',
     'status.noFolder': 'Теку не відкрито',
     'status.noWorkspaceSession': 'Немає сесії у робочій області',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nЛокальну службу Antigravity не виявлено\nНатисніть, щоб відкрити панель',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nЛокальну службу Antigravity не виявлено\nНатисніть, щоб відкрити панель',
     'status.session': 'Сесія',
     'status.model': 'Модель',
     'status.context': 'Контекст',
@@ -974,17 +1285,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Увімкнено',
     'session.autoTrackDetail': 'Стежити за останнім діалогом цієї робочої області',
     'session.pickPlaceholder': 'Виберіть сесію Antigravity',
-    'account.noneFound': 'Немає збережених облікових записів. Увійдіть або імпортуйте поточний у панелі.',
+    'account.noneFound':
+      'Немає збережених облікових записів. Увійдіть або імпортуйте поточний у панелі.',
     'account.currentTag': 'Поточний',
     'account.modeNoCred': 'Виявлено · Без облікових даних',
     'account.modeReauth': 'Потрібна повторна авторизація',
     'account.modeOAuth': 'OAuth авторизовано',
     'account.modeImported': 'Імпортовані дані',
-    'account.pickPlaceholder': 'Виберіть обліковий запис Antigravity (оновить дані й перезавантажить вікно)',
+    'account.pickPlaceholder':
+      'Виберіть обліковий запис Antigravity (оновить дані й перезавантажить вікно)',
     'account.alreadyActive': 'Цей обліковий запис уже активний.',
-    'account.missingCredMsg': 'Обліковий запис {label} не має дійсних даних OAuth. Спочатку увійдіть через Google.',
+    'account.missingCredMsg':
+      'Обліковий запис {label} не має дійсних даних OAuth. Спочатку увійдіть через Google.',
     'account.reauthBtn': 'Увійти',
-    'account.switchConfirmMsg': 'Перейти на обліковий запис {email} і перезавантажити вікно VS Code?{activeNote}\nБуде оновлено локальні спільні дані Antigravity.',
+    'account.switchConfirmMsg':
+      'Перейти на обліковий запис {email} і перезавантажити вікно VS Code?{activeNote}\nБуде оновлено локальні спільні дані Antigravity.',
     'account.switchActiveNote': ' (Поточний: {activeEmail})',
     'account.switchConfirmBtn': 'Перемкнути й перезавантажити',
     'account.reloadUnavailable': 'Неможливо виконати перезавантаження вікна VS Code',
@@ -1001,6 +1316,24 @@ const MESSAGES = {
     'webview.statusConnected': 'Підключено до Antigravity',
     'webview.statusWaiting': 'Очікування локальної служби Antigravity',
     'webview.statusUnmatched': 'Немає відповідного сеансу в цій області',
+    'webview.connBannerWaitingTitle': 'Очікування локальної служби Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Запустіть Antigravity, щоб отримувати контекст і телеметрію сесії в реальному часі.',
+    'webview.connBannerUnmatchedTitle': 'Немає відповідної сесії в цій робочій області',
+    'webview.connBannerUnmatchedDesc':
+      'Почніть розмову в Antigravity для цієї області або виберіть іншу сесію вище.',
+    'webview.connBannerNoFolderTitle': 'Не відкрито жодної папки',
+    'webview.connBannerNoFolderDesc':
+      'Відкрийте папку або виберіть сесію вище для перегляду контексту.',
+    'webview.openLogsBtn': 'Відкрити логи',
+    'webview.filesLoading': 'Завантаження файлів контексту…',
+    'webview.filesLoadError':
+      'Не вдалося завантажити файли контексту. Перевірте з’єднання та спробуйте ще раз.',
+    'webview.filesOfflineError': 'Неможливо завантажити файли контексту, поки Antigravity офлайн.',
+    'webview.filesStatusOffline': 'Офлайн',
+    'webview.filesStatusError': 'Помилка',
+    'webview.filesOpenError': 'Не вдалося відкрити «{name}». Оновіть список або перевірте логи.',
+    'webview.dismissBtn': 'Закрити',
     'export.noSession': 'Немає активного сеансу Antigravity для експорту.',
     'export.pickPlaceholder': 'Виберіть формат експорту для поточного сеансу',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1010,13 +1343,14 @@ const MESSAGES = {
     'export.failed': 'Не вдалося експортувати сеанс: {err}',
     'export.saved': 'Сеанс експортовано до {path}'
   },
-  'ar': {
+  ar: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'غير متصل',
     'status.unknown': 'غير معروف',
     'status.noFolder': 'لا يوجد مجلد مفتوح',
     'status.noWorkspaceSession': 'لا توجد جلسة في مساحة العمل',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nلم يتم اكتشاف خدمة Antigravity محلية نشطة\nانقر لفتح اللوحة',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nلم يتم اكتشاف خدمة Antigravity محلية نشطة\nانقر لفتح اللوحة',
     'status.session': 'الجلسة',
     'status.model': 'النموذج',
     'status.context': 'السياق',
@@ -1062,11 +1396,14 @@ const MESSAGES = {
     'account.modeReauth': 'يتطلب إعادة تسجيل الدخول',
     'account.modeOAuth': 'مفوض عبر OAuth',
     'account.modeImported': 'بيانات مستوردة',
-    'account.pickPlaceholder': 'اختر حساب Antigravity للتبديل (سيحدث بيانات الاعتماد ويعيد تحميل النافذة)',
+    'account.pickPlaceholder':
+      'اختر حساب Antigravity للتبديل (سيحدث بيانات الاعتماد ويعيد تحميل النافذة)',
     'account.alreadyActive': 'هذا الحساب نشط بالفعل.',
-    'account.missingCredMsg': 'الحساب {label} لا يملك بيانات OAuth صالحة. سجّل الدخول عبر Google أولاً.',
+    'account.missingCredMsg':
+      'الحساب {label} لا يملك بيانات OAuth صالحة. سجّل الدخول عبر Google أولاً.',
     'account.reauthBtn': 'تسجيل الدخول',
-    'account.switchConfirmMsg': 'هل تريد التبديل إلى الحساب {email} وإعادة تحميل نافذة VS Code هذه؟{activeNote}\nسيؤدي ذلك لتحديث بيانات Antigravity المحلية المشتركة.',
+    'account.switchConfirmMsg':
+      'هل تريد التبديل إلى الحساب {email} وإعادة تحميل نافذة VS Code هذه؟{activeNote}\nسيؤدي ذلك لتحديث بيانات Antigravity المحلية المشتركة.',
     'account.switchActiveNote': ' (الحالي: {activeEmail})',
     'account.switchConfirmBtn': 'تبديل وإعادة تحميل',
     'account.reloadUnavailable': 'تعذر استدعاء أمر إعادة تحميل نافذة VS Code',
@@ -1083,6 +1420,21 @@ const MESSAGES = {
     'webview.statusConnected': 'متصل بـ Antigravity',
     'webview.statusWaiting': 'بانتظار خدمة Antigravity المحلية',
     'webview.statusUnmatched': 'لا توجد جلسة مطابقة في مساحة العمل هذه',
+    'webview.connBannerWaitingTitle': 'في انتظار خدمة Antigravity المحلية',
+    'webview.connBannerWaitingDesc': 'شغّل Antigravity لبث بيانات السياق والجلسة مباشرة.',
+    'webview.connBannerUnmatchedTitle': 'لا توجد جلسة مطابقة في مساحة العمل هذه',
+    'webview.connBannerUnmatchedDesc':
+      'ابدأ محادثة في Antigravity لهذه المساحة أو اختر جلسة أخرى من الأعلى.',
+    'webview.connBannerNoFolderTitle': 'لا يوجد مجلد مفتوح',
+    'webview.connBannerNoFolderDesc': 'افتح مجلداً أو اختر جلسة من الأعلى لمعاينة السياق المباشر.',
+    'webview.openLogsBtn': 'فتح السجلات',
+    'webview.filesLoading': 'جارٍ تحميل ملفات السياق…',
+    'webview.filesLoadError': 'تعذر تحميل ملفات السياق. تحقق من الاتصال وحاول مرة أخرى.',
+    'webview.filesOfflineError': 'تعذر تحميل ملفات السياق أثناء عدم اتصال Antigravity.',
+    'webview.filesStatusOffline': 'غير متصل',
+    'webview.filesStatusError': 'خطأ',
+    'webview.filesOpenError': 'تعذر فتح "{name}". جرّب تحديث القائمة أو راجع السجلات.',
+    'webview.dismissBtn': 'إغلاق',
     'export.noSession': 'لا توجد جلسة Antigravity نشطة للتصدير.',
     'export.pickPlaceholder': 'اختر تنسيق التصدير للجلسة الحالية',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1092,13 +1444,14 @@ const MESSAGES = {
     'export.failed': 'تعذر تصدير الجلسة: {err}',
     'export.saved': 'تم تصدير الجلسة إلى {path}'
   },
-  'hi': {
+  hi: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'डिस्कनेक्ट',
     'status.unknown': 'अज्ञात',
     'status.noFolder': 'कोई फ़ोल्डर नहीं खुला',
     'status.noWorkspaceSession': 'इस कार्यक्षेत्र में कोई सत्र नहीं',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nकोई चलती हुई Antigravity स्थानीय सेवा नहीं मिली\nपैनल खोलने के लिए क्लिक करें',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nकोई चलती हुई Antigravity स्थानीय सेवा नहीं मिली\nपैनल खोलने के लिए क्लिक करें',
     'status.session': 'सत्र',
     'status.model': 'मॉडल',
     'status.context': 'संदर्भ',
@@ -1138,17 +1491,21 @@ const MESSAGES = {
     'session.enabledDesc': 'सक्रिय',
     'session.autoTrackDetail': 'इस कार्यक्षेत्र की नवीनतम बातचीत का स्वतः अनुसरण करें',
     'session.pickPlaceholder': 'निगरानी के लिए Antigravity सत्र चुनें',
-    'account.noneFound': 'कोई सहेजा गया खाता नहीं मिला। पैनल से साइन इन करें या सक्रिय खाता आयात करें।',
+    'account.noneFound':
+      'कोई सहेजा गया खाता नहीं मिला। पैनल से साइन इन करें या सक्रिय खाता आयात करें।',
     'account.currentTag': 'वर्तमान',
     'account.modeNoCred': 'पहचाना गया · कोई क्रेडेंशियल नहीं',
     'account.modeReauth': 'पुनः प्रमाणीकरण आवश्यक',
     'account.modeOAuth': 'OAuth अधिकृत',
     'account.modeImported': 'आयातित क्रेडेंशियल',
-    'account.pickPlaceholder': 'बदलने के लिए Antigravity खाता चुनें (क्रेडेंशियल अपडेट कर विंडो रीलोड करेगा)',
+    'account.pickPlaceholder':
+      'बदलने के लिए Antigravity खाता चुनें (क्रेडेंशियल अपडेट कर विंडो रीलोड करेगा)',
     'account.alreadyActive': 'यह खाता पहले से सक्रिय है।',
-    'account.missingCredMsg': 'खाते {label} में वैध OAuth क्रेडेंशियल नहीं हैं। कृपया पहले Google साइन इन पूरा करें।',
+    'account.missingCredMsg':
+      'खाते {label} में वैध OAuth क्रेडेंशियल नहीं हैं। कृपया पहले Google साइन इन पूरा करें।',
     'account.reauthBtn': 'साइन इन करें',
-    'account.switchConfirmMsg': 'क्या खाते {email} पर स्विच कर इस VS Code विंडो को रीलोड करें?{activeNote}\nइससे साझा स्थानीय Antigravity क्रेडेंशियल अपडेट होंगे।',
+    'account.switchConfirmMsg':
+      'क्या खाते {email} पर स्विच कर इस VS Code विंडो को रीलोड करें?{activeNote}\nइससे साझा स्थानीय Antigravity क्रेडेंशियल अपडेट होंगे।',
     'account.switchActiveNote': ' (वर्तमान: {activeEmail})',
     'account.switchConfirmBtn': 'स्विच और रीलोड करें',
     'account.reloadUnavailable': 'VS Code विंडो रीलोड कमांड उपलब्ध नहीं है',
@@ -1165,6 +1522,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity से जुड़ा है',
     'webview.statusWaiting': 'Antigravity स्थानीय सेवा की प्रतीक्षा',
     'webview.statusUnmatched': 'इस कार्यक्षेत्र में कोई मेल खाता सत्र नहीं',
+    'webview.connBannerWaitingTitle': 'Antigravity लोकल सेवा की प्रतीक्षा है',
+    'webview.connBannerWaitingDesc': 'लाइव संदर्भ और सत्र डेटा देखने के लिए Antigravity शुरू करें।',
+    'webview.connBannerUnmatchedTitle': 'इस कार्यक्षेत्र में कोई मेल खाने वाला सत्र नहीं है',
+    'webview.connBannerUnmatchedDesc':
+      'इस कार्यक्षेत्र के लिए Antigravity में बातचीत शुरू करें या ऊपर से कोई अन्य सत्र चुनें।',
+    'webview.connBannerNoFolderTitle': 'कोई कार्यक्षेत्र फ़ोल्डर खुला नहीं है',
+    'webview.connBannerNoFolderDesc':
+      'लाइव संदर्भ देखने के लिए कोई फ़ोल्डर खोलें या ऊपर से सत्र चुनें।',
+    'webview.openLogsBtn': 'लॉग खोलें',
+    'webview.filesLoading': 'संदर्भ फ़ाइलें लोड हो रही हैं…',
+    'webview.filesLoadError':
+      'संदर्भ फ़ाइलें लोड नहीं हो सकीं। कनेक्शन जांचें और पुनः प्रयास करें।',
+    'webview.filesOfflineError': 'Antigravity ऑफ़लाइन होने पर संदर्भ फ़ाइलें लोड नहीं की जा सकतीं।',
+    'webview.filesStatusOffline': 'ऑफ़लाइन',
+    'webview.filesStatusError': 'त्रुटि',
+    'webview.filesOpenError': '"{name}" नहीं खोला जा सका। सूची रीफ़्रेश करें या लॉग जांचें।',
+    'webview.dismissBtn': 'बंद करें',
     'export.noSession': 'निर्यात करने के लिए कोई सक्रिय Antigravity सत्र उपलब्ध नहीं है।',
     'export.pickPlaceholder': 'वर्तमान सत्र के लिए निर्यात प्रारूप चुनें',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1174,13 +1548,14 @@ const MESSAGES = {
     'export.failed': 'सत्र निर्यात करने में विफल: {err}',
     'export.saved': 'सत्र {path} पर निर्यात किया गया'
   },
-  'id': {
+  id: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Terputus',
     'status.unknown': 'Tidak diketahui',
     'status.noFolder': 'Tidak ada folder terbuka',
     'status.noWorkspaceSession': 'Tidak ada sesi di workspace ini',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nLayanan lokal Antigravity tidak terdeteksi\nKlik untuk membuka panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nLayanan lokal Antigravity tidak terdeteksi\nKlik untuk membuka panel',
     'status.session': 'Sesi',
     'status.model': 'Model',
     'status.context': 'Konteks',
@@ -1226,11 +1601,14 @@ const MESSAGES = {
     'account.modeReauth': 'Perlu otorisasi ulang',
     'account.modeOAuth': 'OAuth terotorisasi',
     'account.modeImported': 'Kredensial diimpor',
-    'account.pickPlaceholder': 'Pilih akun Antigravity (memperbarui kredensial dan memuat ulang jendela)',
+    'account.pickPlaceholder':
+      'Pilih akun Antigravity (memperbarui kredensial dan memuat ulang jendela)',
     'account.alreadyActive': 'Akun ini sudah aktif.',
-    'account.missingCredMsg': 'Akun {label} tidak memiliki kredensial OAuth yang valid. Masuk dengan Google terlebih dahulu.',
+    'account.missingCredMsg':
+      'Akun {label} tidak memiliki kredensial OAuth yang valid. Masuk dengan Google terlebih dahulu.',
     'account.reauthBtn': 'Masuk',
-    'account.switchConfirmMsg': 'Beralih ke akun {email} dan muat ulang jendela VS Code ini?{activeNote}\nIni memperbarui kredensial lokal Antigravity bersama.',
+    'account.switchConfirmMsg':
+      'Beralih ke akun {email} dan muat ulang jendela VS Code ini?{activeNote}\nIni memperbarui kredensial lokal Antigravity bersama.',
     'account.switchActiveNote': ' (Saat ini: {activeEmail})',
     'account.switchConfirmBtn': 'Beralih & Muat Ulang',
     'account.reloadUnavailable': 'Tidak dapat menjalankan perintah muat ulang jendela VS Code',
@@ -1247,6 +1625,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Terhubung ke Antigravity',
     'webview.statusWaiting': 'Menunggu layanan lokal Antigravity',
     'webview.statusUnmatched': 'Tidak ada sesi yang cocok di workspace ini',
+    'webview.connBannerWaitingTitle': 'Menunggu layanan lokal Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Jalankan Antigravity untuk mengalirkan konteks dan telemetri sesi secara langsung.',
+    'webview.connBannerUnmatchedTitle': 'Tidak ada sesi yang cocok di workspace ini',
+    'webview.connBannerUnmatchedDesc':
+      'Mulai percakapan di Antigravity untuk workspace ini atau pilih sesi lain di atas.',
+    'webview.connBannerNoFolderTitle': 'Tidak ada folder workspace terbuka',
+    'webview.connBannerNoFolderDesc':
+      'Buka folder atau pilih sesi di atas untuk melihat konteks langsung.',
+    'webview.openLogsBtn': 'Buka Log',
+    'webview.filesLoading': 'Memuat file konteks…',
+    'webview.filesLoadError': 'Tidak dapat memuat file konteks. Periksa koneksi dan coba lagi.',
+    'webview.filesOfflineError': 'Tidak dapat memuat file konteks saat Antigravity sedang offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError': 'Tidak dapat membuka "{name}". Segarkan daftar atau periksa log.',
+    'webview.dismissBtn': 'Tutup',
     'export.noSession': 'Tidak ada sesi Antigravity aktif yang dapat diekspor.',
     'export.pickPlaceholder': 'Pilih format ekspor untuk sesi saat ini',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1256,13 +1651,14 @@ const MESSAGES = {
     'export.failed': 'Gagal mengekspor sesi: {err}',
     'export.saved': 'Sesi diekspor ke {path}'
   },
-  'vi': {
+  vi: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Chưa kết nối',
     'status.unknown': 'Không rõ',
     'status.noFolder': 'Chưa mở thư mục',
     'status.noWorkspaceSession': 'Không có phiên trong thư mục này',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nKhông phát hiện dịch vụ cục bộ Antigravity đang chạy\nNhấp để mở bảng điều khiển',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nKhông phát hiện dịch vụ cục bộ Antigravity đang chạy\nNhấp để mở bảng điều khiển',
     'status.session': 'Phiên',
     'status.model': 'Mô hình',
     'status.context': 'Ngữ cảnh',
@@ -1302,17 +1698,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Đang bật',
     'session.autoTrackDetail': 'Tự động theo dõi cuộc trò chuyện mới nhất trong thư mục này',
     'session.pickPlaceholder': 'Chọn phiên Antigravity để theo dõi',
-    'account.noneFound': 'Chưa có tài khoản nào. Hãy đăng nhập hoặc nhập tài khoản hiện tại trong bảng.',
+    'account.noneFound':
+      'Chưa có tài khoản nào. Hãy đăng nhập hoặc nhập tài khoản hiện tại trong bảng.',
     'account.currentTag': 'Hiện tại',
     'account.modeNoCred': 'Đã phát hiện · Không có thông tin xác thực',
     'account.modeReauth': 'Cần đăng nhập lại',
     'account.modeOAuth': 'Đã ủy quyền OAuth',
     'account.modeImported': 'Đã nhập thông tin xác thực',
-    'account.pickPlaceholder': 'Chọn tài khoản Antigravity (cập nhật thông tin xác thực và tải lại cửa sổ)',
+    'account.pickPlaceholder':
+      'Chọn tài khoản Antigravity (cập nhật thông tin xác thực và tải lại cửa sổ)',
     'account.alreadyActive': 'Tài khoản này đang hoạt động.',
-    'account.missingCredMsg': 'Tài khoản {label} không có thông tin OAuth hợp lệ. Vui lòng đăng nhập Google trước.',
+    'account.missingCredMsg':
+      'Tài khoản {label} không có thông tin OAuth hợp lệ. Vui lòng đăng nhập Google trước.',
     'account.reauthBtn': 'Đăng nhập',
-    'account.switchConfirmMsg': 'Chuyển sang tài khoản {email} và tải lại cửa sổ VS Code này?{activeNote}\nThao tác này sẽ cập nhật thông tin xác thực Antigravity dùng chung.',
+    'account.switchConfirmMsg':
+      'Chuyển sang tài khoản {email} và tải lại cửa sổ VS Code này?{activeNote}\nThao tác này sẽ cập nhật thông tin xác thực Antigravity dùng chung.',
     'account.switchActiveNote': ' (Hiện tại: {activeEmail})',
     'account.switchConfirmBtn': 'Chuyển & Tải lại',
     'account.reloadUnavailable': 'Không thể gọi lệnh tải lại cửa sổ VS Code',
@@ -1329,6 +1729,23 @@ const MESSAGES = {
     'webview.statusConnected': 'Đã kết nối Antigravity',
     'webview.statusWaiting': 'Đang chờ dịch vụ cục bộ Antigravity',
     'webview.statusUnmatched': 'Không có phiên khớp với không gian làm việc này',
+    'webview.connBannerWaitingTitle': 'Đang chờ dịch vụ cục bộ Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Khởi động Antigravity để truyền trực tiếp dữ liệu ngữ cảnh và phiên làm việc.',
+    'webview.connBannerUnmatchedTitle': 'Không có phiên phù hợp trong không gian làm việc này',
+    'webview.connBannerUnmatchedDesc':
+      'Bắt đầu cuộc trò chuyện trong Antigravity cho không gian này hoặc chọn phiên khác ở trên.',
+    'webview.connBannerNoFolderTitle': 'Chưa mở thư mục làm việc nào',
+    'webview.connBannerNoFolderDesc':
+      'Mở một thư mục hoặc chọn phiên ở trên để xem ngữ cảnh trực tiếp.',
+    'webview.openLogsBtn': 'Mở nhật ký',
+    'webview.filesLoading': 'Đang tải tệp ngữ cảnh…',
+    'webview.filesLoadError': 'Không thể tải tệp ngữ cảnh. Kiểm tra kết nối và thử lại.',
+    'webview.filesOfflineError': 'Không thể tải tệp ngữ cảnh khi Antigravity ngoại tuyến.',
+    'webview.filesStatusOffline': 'Ngoại tuyến',
+    'webview.filesStatusError': 'Lỗi',
+    'webview.filesOpenError': 'Không thể mở "{name}". Hãy làm mới danh sách hoặc kiểm tra nhật ký.',
+    'webview.dismissBtn': 'Đóng',
     'export.noSession': 'Không có phiên Antigravity đang hoạt động để xuất.',
     'export.pickPlaceholder': 'Chọn định dạng xuất cho phiên hiện tại',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1338,13 +1755,14 @@ const MESSAGES = {
     'export.failed': 'Xuất phiên thất bại: {err}',
     'export.saved': 'Đã xuất phiên tới {path}'
   },
-  'th': {
+  th: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'ไม่ได้เชื่อมต่อ',
     'status.unknown': 'ไม่ทราบ',
     'status.noFolder': 'ยังไม่ได้เปิดโฟลเดอร์',
     'status.noWorkspaceSession': 'ไม่มีเซสชันในพื้นที่ทำงานนี้',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nไม่พบบริการ Antigravity ในเครื่องที่กำลังทำงาน\nคลิกเพื่อเปิดแผง',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nไม่พบบริการ Antigravity ในเครื่องที่กำลังทำงาน\nคลิกเพื่อเปิดแผง',
     'status.session': 'เซสชัน',
     'status.model': 'โมเดล',
     'status.context': 'บริบท',
@@ -1392,9 +1810,11 @@ const MESSAGES = {
     'account.modeImported': 'นำเข้าข้อมูลรับรองแล้ว',
     'account.pickPlaceholder': 'เลือกบัญชี Antigravity (จะอัปเดตข้อมูลรับรองและโหลดหน้าต่างใหม่)',
     'account.alreadyActive': 'บัญชีนี้กำลังใช้งานอยู่แล้ว',
-    'account.missingCredMsg': 'บัญชี {label} ไม่มีข้อมูล OAuth ที่ถูกต้อง กรุณาเข้าสู่ระบบด้วย Google ก่อน',
+    'account.missingCredMsg':
+      'บัญชี {label} ไม่มีข้อมูล OAuth ที่ถูกต้อง กรุณาเข้าสู่ระบบด้วย Google ก่อน',
     'account.reauthBtn': 'เข้าสู่ระบบ',
-    'account.switchConfirmMsg': 'สลับไปยังบัญชี {email} และโหลดหน้าต่าง VS Code นี้ใหม่หรือไม่?{activeNote}\nการสลับจะอัปเดตข้อมูลรับรอง Antigravity ที่ใช้ร่วมกันในเครื่อง',
+    'account.switchConfirmMsg':
+      'สลับไปยังบัญชี {email} และโหลดหน้าต่าง VS Code นี้ใหม่หรือไม่?{activeNote}\nการสลับจะอัปเดตข้อมูลรับรอง Antigravity ที่ใช้ร่วมกันในเครื่อง',
     'account.switchActiveNote': ' (ปัจจุบัน: {activeEmail})',
     'account.switchConfirmBtn': 'สลับและโหลดใหม่',
     'account.reloadUnavailable': 'ไม่สามารถเรียกคำสั่งโหลดหน้าต่าง VS Code ใหม่ได้',
@@ -1411,6 +1831,21 @@ const MESSAGES = {
     'webview.statusConnected': 'เชื่อมต่อกับ Antigravity แล้ว',
     'webview.statusWaiting': 'กำลังรอรับบริการ Antigravity ในเครื่อง',
     'webview.statusUnmatched': 'ไม่มีเซสชันที่ตรงกับพื้นที่ทำงานนี้',
+    'webview.connBannerWaitingTitle': 'กำลังรอรับบริการ Antigravity ในเครื่อง',
+    'webview.connBannerWaitingDesc': 'เริ่ม Antigravity เพื่อรับข้อมูลบริบทและเซสชันแบบเรียลไทม์',
+    'webview.connBannerUnmatchedTitle': 'ไม่พบเซสชันที่ตรงกับพื้นที่ทำงานนี้',
+    'webview.connBannerUnmatchedDesc':
+      'เริ่มการสนทนาใน Antigravity สำหรับพื้นที่ทำงานนี้ หรือเลือกเซสชันอื่นด้านบน',
+    'webview.connBannerNoFolderTitle': 'ไม่ได้เปิดโฟลเดอร์พื้นที่ทำงาน',
+    'webview.connBannerNoFolderDesc': 'เปิดโฟลเดอร์หรือเลือกเซสชันด้านบนเพื่อดูบริบทแบบเรียลไทม์',
+    'webview.openLogsBtn': 'เปิดบันทึก',
+    'webview.filesLoading': 'กำลังโหลดไฟล์บริบท…',
+    'webview.filesLoadError': 'ไม่สามารถโหลดไฟล์บริบทได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองใหม่',
+    'webview.filesOfflineError': 'ไม่สามารถโหลดไฟล์บริบทได้ขณะที่ Antigravity ออฟไลน์',
+    'webview.filesStatusOffline': 'ออฟไลน์',
+    'webview.filesStatusError': 'ข้อผิดพลาด',
+    'webview.filesOpenError': 'ไม่สามารถเปิด "{name}" ได้ โปรดรีเฟรชรายการหรือตรวจสอบบันทึก',
+    'webview.dismissBtn': 'ปิด',
     'export.noSession': 'ไม่มีเซสชัน Antigravity ที่ใช้งานอยู่สำหรับส่งออก',
     'export.pickPlaceholder': 'เลือกรูปแบบการส่งออกสำหรับเซสชันปัจจุบัน',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1420,13 +1855,14 @@ const MESSAGES = {
     'export.failed': 'ส่งออกเซสชันไม่สำเร็จ: {err}',
     'export.saved': 'ส่งออกเซสชันไปยัง {path} แล้ว'
   },
-  'tr': {
+  tr: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Bağlı değil',
     'status.unknown': 'Bilinmiyor',
     'status.noFolder': 'Açık klasör yok',
     'status.noWorkspaceSession': 'Bu çalışma alanında oturum yok',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nÇalışan yerel Antigravity servisi bulunamadı\nPaneli açmak için tıklayın',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nÇalışan yerel Antigravity servisi bulunamadı\nPaneli açmak için tıklayın',
     'status.session': 'Oturum',
     'status.model': 'Model',
     'status.context': 'Bağlam',
@@ -1472,11 +1908,14 @@ const MESSAGES = {
     'account.modeReauth': 'Yeniden yetkilendirme gerekli',
     'account.modeOAuth': 'OAuth yetkili',
     'account.modeImported': 'İçe aktarılan kimlik bilgisi',
-    'account.pickPlaceholder': 'Antigravity hesabı seçin (kimlik bilgilerini günceller ve pencereyi yeniler)',
+    'account.pickPlaceholder':
+      'Antigravity hesabı seçin (kimlik bilgilerini günceller ve pencereyi yeniler)',
     'account.alreadyActive': 'Bu hesap zaten aktif.',
-    'account.missingCredMsg': '{label} hesabında geçerli OAuth kimlik bilgisi yok. Önce Google ile giriş yapın.',
+    'account.missingCredMsg':
+      '{label} hesabında geçerli OAuth kimlik bilgisi yok. Önce Google ile giriş yapın.',
     'account.reauthBtn': 'Giriş Yap',
-    'account.switchConfirmMsg': '{email} hesabına geçip bu VS Code penceresi yeniden yüklensin mi?{activeNote}\nPaylaşılan yerel Antigravity kimlik bilgileri güncellenecektir.',
+    'account.switchConfirmMsg':
+      '{email} hesabına geçip bu VS Code penceresi yeniden yüklensin mi?{activeNote}\nPaylaşılan yerel Antigravity kimlik bilgileri güncellenecektir.',
     'account.switchActiveNote': ' (Geçerli: {activeEmail})',
     'account.switchConfirmBtn': 'Değiştir ve Yenile',
     'account.reloadUnavailable': 'VS Code pencere yenileme komutu çağrılamıyor',
@@ -1493,6 +1932,24 @@ const MESSAGES = {
     'webview.statusConnected': 'Antigravity bağlantısı kuruldu',
     'webview.statusWaiting': 'Antigravity yerel hizmeti bekleniyor',
     'webview.statusUnmatched': 'Bu çalışma alanında eşleşen oturum yok',
+    'webview.connBannerWaitingTitle': 'Antigravity yerel hizmeti bekleniyor',
+    'webview.connBannerWaitingDesc':
+      'Canlı bağlam ve oturum telemetrisi almak için Antigravity uygulamasını başlatın.',
+    'webview.connBannerUnmatchedTitle': 'Bu çalışma alanında eşleşen oturum yok',
+    'webview.connBannerUnmatchedDesc':
+      'Bu çalışma alanı için Antigravity içinde bir sohbet başlatın veya yukarıdan başka bir oturum seçin.',
+    'webview.connBannerNoFolderTitle': 'Açık çalışma alanı klasörü yok',
+    'webview.connBannerNoFolderDesc':
+      'Canlı bağlamı incelemek için bir klasör açın veya yukarıdan bir oturum seçin.',
+    'webview.openLogsBtn': 'Günlükleri Aç',
+    'webview.filesLoading': 'Bağlam dosyaları yükleniyor…',
+    'webview.filesLoadError':
+      'Bağlam dosyaları yüklenemedi. Bağlantıyı kontrol edip tekrar deneyin.',
+    'webview.filesOfflineError': 'Antigravity çevrimdışıyken bağlam dosyaları yüklenemez.',
+    'webview.filesStatusOffline': 'Çevrimdışı',
+    'webview.filesStatusError': 'Hata',
+    'webview.filesOpenError': '"{name}" açılamadı. Listeyi yenileyin veya günlükleri kontrol edin.',
+    'webview.dismissBtn': 'Kapat',
     'export.noSession': 'Dışa aktarılacak etkin bir Antigravity oturumu yok.',
     'export.pickPlaceholder': 'Geçerli oturum için dışa aktarma biçimini seçin',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1502,13 +1959,14 @@ const MESSAGES = {
     'export.failed': 'Oturum dışa aktarılamadı: {err}',
     'export.saved': 'Oturum {path} konumuna dışa aktarıldı'
   },
-  'nl': {
+  nl: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Niet verbonden',
     'status.unknown': 'Onbekend',
     'status.noFolder': 'Geen map geopend',
     'status.noWorkspaceSession': 'Geen sessie in deze werkruimte',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nGeen actieve lokale Antigravity-service gevonden\nKlik om paneel te openen',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nGeen actieve lokale Antigravity-service gevonden\nKlik om paneel te openen',
     'status.session': 'Sessie',
     'status.model': 'Model',
     'status.context': 'Context',
@@ -1548,17 +2006,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Ingeschakeld',
     'session.autoTrackDetail': 'Volgt automatisch het nieuwste gesprek in deze werkruimte',
     'session.pickPlaceholder': 'Kies een Antigravity-sessie',
-    'account.noneFound': 'Geen opgeslagen accounts. Meld je aan of importeer het actieve account in het paneel.',
+    'account.noneFound':
+      'Geen opgeslagen accounts. Meld je aan of importeer het actieve account in het paneel.',
     'account.currentTag': 'Huidig',
     'account.modeNoCred': 'Gedetecteerd · Geen inloggegevens',
     'account.modeReauth': 'Opnieuw aanmelden vereist',
     'account.modeOAuth': 'OAuth geautoriseerd',
     'account.modeImported': 'Geïmporteerde inloggegevens',
-    'account.pickPlaceholder': 'Kies een Antigravity-account (werkt inloggegevens bij en herlaadt venster)',
+    'account.pickPlaceholder':
+      'Kies een Antigravity-account (werkt inloggegevens bij en herlaadt venster)',
     'account.alreadyActive': 'Dit account is al actief.',
-    'account.missingCredMsg': 'Account {label} heeft geen geldige OAuth-gegevens. Meld je eerst aan met Google.',
+    'account.missingCredMsg':
+      'Account {label} heeft geen geldige OAuth-gegevens. Meld je eerst aan met Google.',
     'account.reauthBtn': 'Aanmelden',
-    'account.switchConfirmMsg': 'Overschakelen naar account {email} en dit VS Code-venster herladen?{activeNote}\nDit werkt gedeelde lokale Antigravity-inloggegevens bij.',
+    'account.switchConfirmMsg':
+      'Overschakelen naar account {email} en dit VS Code-venster herladen?{activeNote}\nDit werkt gedeelde lokale Antigravity-inloggegevens bij.',
     'account.switchActiveNote': ' (Huidig: {activeEmail})',
     'account.switchConfirmBtn': 'Wisselen en herladen',
     'account.reloadUnavailable': 'Kan VS Code-herlaadopdracht niet uitvoeren',
@@ -1575,6 +2037,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Verbonden met Antigravity',
     'webview.statusWaiting': 'Wachten op lokale Antigravity-service',
     'webview.statusUnmatched': 'Geen overeenkomende sessie in deze werkruimte',
+    'webview.connBannerWaitingTitle': 'Wachten op lokale Antigravity-service',
+    'webview.connBannerWaitingDesc':
+      'Start Antigravity om live context en sessietelemetrie te ontvangen.',
+    'webview.connBannerUnmatchedTitle': 'Geen overeenkomende sessie in deze werkruimte',
+    'webview.connBannerUnmatchedDesc':
+      'Start een gesprek in Antigravity voor deze werkruimte of kies hierboven een andere sessie.',
+    'webview.connBannerNoFolderTitle': 'Geen werkruimtemap geopend',
+    'webview.connBannerNoFolderDesc':
+      'Open een map of selecteer hierboven een sessie om live context te bekijken.',
+    'webview.openLogsBtn': 'Logboeken openen',
+    'webview.filesLoading': 'Contextbestanden laden…',
+    'webview.filesLoadError':
+      'Kan contextbestanden niet laden. Controleer de verbinding en probeer het opnieuw.',
+    'webview.filesOfflineError': 'Kan contextbestanden niet laden terwijl Antigravity offline is.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Fout',
+    'webview.filesOpenError':
+      'Kan "{name}" niet openen. Vernieuw de lijst of controleer de logboeken.',
+    'webview.dismissBtn': 'Sluiten',
     'export.noSession': 'Geen actieve Antigravity-sessie beschikbaar om te exporteren.',
     'export.pickPlaceholder': 'Kies het exportformaat voor de huidige sessie',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1584,13 +2065,14 @@ const MESSAGES = {
     'export.failed': 'Kan sessie niet exporteren: {err}',
     'export.saved': 'Sessie geëxporteerd naar {path}'
   },
-  'pl': {
+  pl: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Rozłączono',
     'status.unknown': 'Nieznany',
     'status.noFolder': 'Brak otwartego folderu',
     'status.noWorkspaceSession': 'Brak sesji w tym obszarze roboczym',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNie wykryto działającej lokalnej usługi Antigravity\nKliknij, aby otworzyć panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNie wykryto działającej lokalnej usługi Antigravity\nKliknij, aby otworzyć panel',
     'status.session': 'Sesja',
     'status.model': 'Model',
     'status.context': 'Kontekst',
@@ -1636,11 +2118,14 @@ const MESSAGES = {
     'account.modeReauth': 'Wymagane ponowne logowanie',
     'account.modeOAuth': 'Autoryzacja OAuth',
     'account.modeImported': 'Zaimportowane poświadczenia',
-    'account.pickPlaceholder': 'Wybierz konto Antigravity (zaktualizuje poświadczenia i przeładuje okno)',
+    'account.pickPlaceholder':
+      'Wybierz konto Antigravity (zaktualizuje poświadczenia i przeładuje okno)',
     'account.alreadyActive': 'To konto jest już aktywne.',
-    'account.missingCredMsg': 'Konto {label} nie ma ważnych poświadczeń OAuth. Najpierw zaloguj się przez Google.',
+    'account.missingCredMsg':
+      'Konto {label} nie ma ważnych poświadczeń OAuth. Najpierw zaloguj się przez Google.',
     'account.reauthBtn': 'Zaloguj się',
-    'account.switchConfirmMsg': 'Przełączyć na konto {email} i przeładować to okno VS Code?{activeNote}\nZaktualizuje to współdzielone lokalne poświadczenia Antigravity.',
+    'account.switchConfirmMsg':
+      'Przełączyć na konto {email} i przeładować to okno VS Code?{activeNote}\nZaktualizuje to współdzielone lokalne poświadczenia Antigravity.',
     'account.switchActiveNote': ' (Bieżące: {activeEmail})',
     'account.switchConfirmBtn': 'Przełącz i przeładuj',
     'account.reloadUnavailable': 'Nie można wywołać polecenia przeładowania okna VS Code',
@@ -1657,6 +2142,25 @@ const MESSAGES = {
     'webview.statusConnected': 'Połączono z Antigravity',
     'webview.statusWaiting': 'Oczekiwanie na lokalną usługę Antigravity',
     'webview.statusUnmatched': 'Brak pasującej sesji w tym obszarze roboczym',
+    'webview.connBannerWaitingTitle': 'Oczekiwanie na lokalną usługę Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Uruchom Antigravity, aby otrzymywać kontekst i telemetrię sesji na żywo.',
+    'webview.connBannerUnmatchedTitle': 'Brak pasującej sesji w tym obszarze roboczym',
+    'webview.connBannerUnmatchedDesc':
+      'Rozpocznij rozmowę w Antigravity dla tego obszaru lub wybierz inną sesję powyżej.',
+    'webview.connBannerNoFolderTitle': 'Nie otwarto folderu obszaru roboczego',
+    'webview.connBannerNoFolderDesc':
+      'Otwórz folder lub wybierz sesję powyżej, aby wyświetlić kontekst na żywo.',
+    'webview.openLogsBtn': 'Otwórz logi',
+    'webview.filesLoading': 'Ładowanie plików kontekstu…',
+    'webview.filesLoadError':
+      'Nie można załadować plików kontekstu. Sprawdź połączenie i spróbuj ponownie.',
+    'webview.filesOfflineError':
+      'Nie można załadować plików kontekstu, gdy Antigravity jest offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Błąd',
+    'webview.filesOpenError': 'Nie można otworzyć „{name}”. Odśwież listę lub sprawdź logi.',
+    'webview.dismissBtn': 'Zamknij',
     'export.noSession': 'Brak aktywnej sesji Antigravity do wyeksportowania.',
     'export.pickPlaceholder': 'Wybierz format eksportu dla bieżącej sesji',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1672,7 +2176,8 @@ const MESSAGES = {
     'status.unknown': 'Ukjent',
     'status.noFolder': 'Ingen mappe åpen',
     'status.noWorkspaceSession': 'Ingen økt i arbeidsområdet',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nIngen kjørende lokal Antigravity-tjeneste oppdaget\nKlikk for å åpne panelet',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nIngen kjørende lokal Antigravity-tjeneste oppdaget\nKlikk for å åpne panelet',
     'status.session': 'Økt',
     'status.model': 'Modell',
     'status.context': 'Kontekst',
@@ -1712,17 +2217,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Aktivert nå',
     'session.autoTrackDetail': 'Følg siste aktive samtale i dette arbeidsområdet',
     'session.pickPlaceholder': 'Velg en Antigravity-økt å overvåke',
-    'account.noneFound': 'Ingen lagrede kontoer funnet. Åpne Antigravity Context Viewer for å logge inn eller importere den aktive kontoen.',
+    'account.noneFound':
+      'Ingen lagrede kontoer funnet. Åpne Antigravity Context Viewer for å logge inn eller importere den aktive kontoen.',
     'account.currentTag': 'Nåværende',
     'account.modeNoCred': 'Oppdaget · Ingen legitimasjon',
     'account.modeReauth': 'Ny innlogging kreves',
     'account.modeOAuth': 'OAuth-autorisert',
     'account.modeImported': 'Importert legitimasjon',
-    'account.pickPlaceholder': 'Velg en Antigravity-konto å bytte til (oppdaterer legitimasjon og laster vinduet på nytt)',
+    'account.pickPlaceholder':
+      'Velg en Antigravity-konto å bytte til (oppdaterer legitimasjon og laster vinduet på nytt)',
     'account.alreadyActive': 'Denne kontoen er allerede aktiv.',
-    'account.missingCredMsg': 'Kontoen {label} mangler gyldig OAuth-legitimasjon og kan ikke byttes direkte. Logg inn med Google først for å lagre legitimasjon.',
+    'account.missingCredMsg':
+      'Kontoen {label} mangler gyldig OAuth-legitimasjon og kan ikke byttes direkte. Logg inn med Google først for å lagre legitimasjon.',
     'account.reauthBtn': 'Logg inn',
-    'account.switchConfirmMsg': 'Bytte til kontoen {email} og laste dette VS Code-vinduet på nytt?{activeNote}\nDette oppdaterer delt lokal Antigravity-legitimasjon på tvers av vinduer. Kontroller at ingen generering pågår.',
+    'account.switchConfirmMsg':
+      'Bytte til kontoen {email} og laste dette VS Code-vinduet på nytt?{activeNote}\nDette oppdaterer delt lokal Antigravity-legitimasjon på tvers av vinduer. Kontroller at ingen generering pågår.',
     'account.switchActiveNote': ' (Nåværende: {activeEmail})',
     'account.switchConfirmBtn': 'Bytt og last vinduet på nytt',
     'account.reloadUnavailable': 'Kan ikke kjøre kommandoen for å laste VS Code-vinduet på nytt',
@@ -1739,6 +2248,24 @@ const MESSAGES = {
     'webview.statusConnected': 'Tilkoblet Antigravity',
     'webview.statusWaiting': 'Venter på lokal Antigravity-tjeneste',
     'webview.statusUnmatched': 'Ingen samsvarende økt i dette arbeidsområdet',
+    'webview.connBannerWaitingTitle': 'Venter på lokal Antigravity-tjeneste',
+    'webview.connBannerWaitingDesc':
+      'Start Antigravity for å strømme sanntidskontekst og økttelemetri.',
+    'webview.connBannerUnmatchedTitle': 'Ingen samsvarende økt i dette arbeidsområdet',
+    'webview.connBannerUnmatchedDesc':
+      'Start en samtale i Antigravity for dette arbeidsområdet eller velg en annen økt ovenfor.',
+    'webview.connBannerNoFolderTitle': 'Ingen arbeidsområdemappe åpen',
+    'webview.connBannerNoFolderDesc':
+      'Åpne en mappe eller velg en økt ovenfor for å se sanntidskontekst.',
+    'webview.openLogsBtn': 'Åpne logger',
+    'webview.filesLoading': 'Laster kontekstfiler…',
+    'webview.filesLoadError':
+      'Kunne ikke laste kontekstfiler. Kontroller tilkoblingen og prøv igjen.',
+    'webview.filesOfflineError': 'Kan ikke laste kontekstfiler mens Antigravity er frakoblet.',
+    'webview.filesStatusOffline': 'Frakoblet',
+    'webview.filesStatusError': 'Feil',
+    'webview.filesOpenError': 'Kunne ikke åpne «{name}». Oppdater listen eller sjekk loggene.',
+    'webview.dismissBtn': 'Lukk',
     'export.noSession': 'Ingen aktiv Antigravity-økt tilgjengelig for eksport.',
     'export.pickPlaceholder': 'Velg eksportformat for nåværende økt',
     'export.mdLabel': '$(markdown) Markdown (.md)',
@@ -1747,6 +2274,1183 @@ const MESSAGES = {
     'export.htmlDetail': 'Lagre interaktiv HTML-utskrift for frakoblet bruk på disken',
     'export.failed': 'Kunne ikke eksportere økt: {err}',
     'export.saved': 'Økt eksportert til {path}'
+  },
+  'es-419': {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Desconectado',
+    'status.unknown': 'Desconocido',
+    'status.noFolder': 'Sin carpeta abierta',
+    'status.noWorkspaceSession': 'Sin sesión en el espacio de trabajo',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNo se detectó ningún servicio local de Antigravity en ejecución\nHaz clic para abrir el panel',
+    'status.session': 'Sesión',
+    'status.model': 'Modelo',
+    'status.context': 'Contexto',
+    'status.limitUnknown': 'límite desconocido',
+    'status.plan': 'Plan',
+    'status.poolsHeader': 'Cuotas por grupo de modelos:',
+    'status.reset': 'Reinicio',
+    'status.quotaCachedTag': 'En caché',
+    'status.quotaStaleTag': 'Desactualizada',
+    'status.quotaMismatchTag': 'Cuenta distinta',
+    'status.quotaErrorTag': 'Error',
+    'status.quotaFreshnessCached': 'Estado de cuota: en caché (sin datos en vivo)',
+    'status.quotaFreshnessBackoffCached':
+      'Estado de cuota: en caché (espera por límite de solicitudes)',
+    'status.quotaFreshnessStale': 'Estado de cuota: desactualizada (requiere actualizar)',
+    'status.quotaFreshnessMismatch': 'Estado de cuota: cuenta distinta (cuota oculta)',
+    'status.quotaFreshnessError': 'Estado de cuota: error al actualizar',
+    'status.clickOpen': 'Haz clic para abrir Antigravity Context Viewer',
+    'webview.selectSessionAria': 'Seleccionar sesión de Antigravity',
+    'webview.refreshTitle': 'Actualizar sesión y cuota actuales',
+    'webview.refreshBtn': 'Actualizar',
+    'webview.openTabTitle': 'Abrir panel completo en una pestaña del editor',
+    'webview.openTabBtn': 'Pestaña',
+    'webview.noSession': 'No hay sesión activa (esperando a Antigravity)',
+    'webview.noWorkspaceSession': 'No hay sesión para el espacio de trabajo actual',
+    'webview.noFolder': 'Abre una carpeta o elige una sesión',
+    'webview.autoTrackFmt': 'Seguimiento automático ({title})',
+    'webview.currentSession': 'Sesión actual',
+    'webview.filesTitle': 'Archivos de memoria, skills y MCP',
+    'webview.filesEmpty': 'No se encontraron archivos de contexto legibles',
+    'webview.filesOpenHint': 'Abrir en el editor de VS Code',
+    'webview.filesCount': '{count} archivos',
+    'webview.filesToggle': 'Archivos de contexto',
+    'session.currentWorkspace': 'Espacio de trabajo actual',
+    'session.noneFound': 'No se encontraron sesiones disponibles de Antigravity',
+    'session.autoTrack': 'Seguir automáticamente la sesión activa',
+    'session.unpinDesc': 'Quitar fijación manual',
+    'session.enabledDesc': 'Activado actualmente',
+    'session.autoTrackDetail':
+      'Sigue la conversación activa más reciente en este espacio de trabajo',
+    'session.pickPlaceholder': 'Selecciona una sesión de Antigravity para monitorear',
+    'account.noneFound':
+      'No hay cuentas guardadas. Abre Antigravity Context Viewer para iniciar sesión o importar la cuenta activa.',
+    'account.currentTag': 'Actual',
+    'account.modeNoCred': 'Detectada · Sin credenciales',
+    'account.modeReauth': 'Requiere volver a iniciar sesión',
+    'account.modeOAuth': 'OAuth autorizado',
+    'account.modeImported': 'Credenciales importadas',
+    'account.pickPlaceholder':
+      'Selecciona una cuenta de Antigravity para cambiar (actualiza credenciales y recarga esta ventana)',
+    'account.alreadyActive': 'Esta cuenta ya está activa.',
+    'account.missingCredMsg':
+      'La cuenta {label} no tiene credenciales OAuth válidas y no puede cambiarse directamente. Inicia sesión con Google primero.',
+    'account.reauthBtn': 'Iniciar sesión',
+    'account.switchConfirmMsg':
+      '¿Cambiar a la cuenta {email} y recargar esta ventana de VS Code?{activeNote}\nEsto actualizará las credenciales locales compartidas de Antigravity. Verifica que no haya una generación en curso.',
+    'account.switchActiveNote': ' (Actual: {activeEmail})',
+    'account.switchConfirmBtn': 'Cambiar y recargar ventana',
+    'account.reloadUnavailable':
+      'No se puede invocar el comando para recargar la ventana de VS Code',
+    'account.reloadFailed': 'Error al recargar la ventana de VS Code: {err}',
+    'file.openFailed': 'No se pudo abrir el archivo de contexto: {err}',
+    'webview.exportBtn': 'Exportar',
+    'webview.exportTitle': 'Exportar la sesión actual a Markdown o HTML',
+    'webview.tabContext': 'Contexto',
+    'webview.tabQuota': 'Cuota',
+    'webview.tabTokens': 'Uso',
+    'webview.loading': 'Cargando panel…',
+    'webview.bootError': 'El panel no terminó de cargarse',
+    'webview.retryBtn': 'Reintentar',
+    'webview.statusConnected': 'Conectado a Antigravity',
+    'webview.statusWaiting': 'Esperando el servicio local de Antigravity',
+    'webview.statusUnmatched': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerWaitingTitle': 'Esperando el servicio local de Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Inicia Antigravity para recibir contexto y telemetría de sesión en vivo.',
+    'webview.connBannerUnmatchedTitle': 'Sin sesión coincidente en este espacio de trabajo',
+    'webview.connBannerUnmatchedDesc':
+      'Inicia una conversación en Antigravity para este espacio de trabajo o selecciona otra sesión arriba.',
+    'webview.connBannerNoFolderTitle': 'No hay ninguna carpeta abierta',
+    'webview.connBannerNoFolderDesc':
+      'Abre una carpeta o selecciona una sesión arriba para inspeccionar el contexto en vivo.',
+    'webview.openLogsBtn': 'Abrir registros',
+    'webview.filesLoading': 'Cargando archivos de contexto…',
+    'webview.filesLoadError':
+      'No se pudieron cargar los archivos de contexto. Verifica la conexión e inténtalo de nuevo.',
+    'webview.filesOfflineError':
+      'No se pueden cargar los archivos de contexto mientras Antigravity está sin conexión.',
+    'webview.filesStatusOffline': 'Sin conexión',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError':
+      'No se pudo abrir "{name}". Intenta actualizar la lista o revisa los registros.',
+    'webview.dismissBtn': 'Descartar',
+    'export.noSession': 'No hay ninguna sesión activa de Antigravity disponible para exportar.',
+    'export.pickPlaceholder': 'Selecciona el formato de exportación para la sesión actual',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Abrir transcripción Markdown limpia en una nueva pestaña de VS Code',
+    'export.htmlLabel': '$(file-code) HTML independiente (.html)',
+    'export.htmlDetail': 'Guardar transcripción HTML interactiva sin conexión en el disco',
+    'export.failed': 'Error al exportar la sesión: {err}',
+    'export.saved': 'Sesión exportada en {path}'
+  },
+  bn: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'সংযোগ বিচ্ছিন্ন',
+    'status.unknown': 'অজানা',
+    'status.noFolder': 'কোনো ফোল্ডার খোলা নেই',
+    'status.noWorkspaceSession': 'ওয়ার্কস্পেসে কোনো সেশন নেই',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nচলমান কোনো স্থানীয় Antigravity সার্ভিস পাওয়া যায়নি\nপ্যানেল খুলতে ক্লিক করুন',
+    'status.session': 'সেশন',
+    'status.model': 'মডেল',
+    'status.context': 'কনটেক্সট',
+    'status.limitUnknown': 'সীমা অজানা',
+    'status.plan': 'প্ল্যান',
+    'status.poolsHeader': 'মডেল কোটা পুল:',
+    'status.reset': 'রিসেট',
+    'status.quotaCachedTag': 'ক্যাশেড',
+    'status.quotaStaleTag': 'পুরোনো',
+    'status.quotaMismatchTag': 'অ্যাকাউন্ট অমিল',
+    'status.quotaErrorTag': 'ত্রুটি',
+    'status.quotaFreshnessCached': 'কোটা অবস্থা: ক্যাশেড (লাইভ নয়)',
+    'status.quotaFreshnessBackoffCached': 'কোটা অবস্থা: ক্যাশেড (রেট-লিমিট বিরতি)',
+    'status.quotaFreshnessStale': 'কোটা অবস্থা: পুরোনো (রিফ্রেশ প্রয়োজন)',
+    'status.quotaFreshnessMismatch': 'কোটা অবস্থা: অ্যাকাউন্ট অমিল (কোটা লুকানো)',
+    'status.quotaFreshnessError': 'কোটা অবস্থা: রিফ্রেশ ত্রুটি',
+    'status.clickOpen': 'Antigravity Context Viewer খুলতে ক্লিক করুন',
+    'webview.selectSessionAria': 'Antigravity সেশন নির্বাচন করুন',
+    'webview.refreshTitle': 'বর্তমান সেশন ও কোটা রিফ্রেশ করুন',
+    'webview.refreshBtn': 'রিফ্রেশ',
+    'webview.openTabTitle': 'এডিটর ট্যাবে সম্পূর্ণ ড্যাশবোর্ড খুলুন',
+    'webview.openTabBtn': 'ট্যাব',
+    'webview.noSession': 'কোনো সক্রিয় সেশন নেই (Antigravity-এর অপেক্ষায়)',
+    'webview.noWorkspaceSession': 'বর্তমান ওয়ার্কস্পেসের জন্য কোনো সেশন নেই',
+    'webview.noFolder': 'একটি ফোল্ডার খুলুন বা সেশন বেছে নিন',
+    'webview.autoTrackFmt': 'স্বয়ংক্রিয় অনুসরণ ({title})',
+    'webview.currentSession': 'বর্তমান সেশন',
+    'webview.filesTitle': 'মেমরি, স্কিল ও MCP ফাইল',
+    'webview.filesEmpty': 'পাঠযোগ্য কোনো কনটেক্সট ফাইল পাওয়া যায়নি',
+    'webview.filesOpenHint': 'VS Code এডিটরে খুলুন',
+    'webview.filesCount': '{count}টি ফাইল',
+    'webview.filesToggle': 'কনটেক্সট ফাইল',
+    'session.currentWorkspace': 'বর্তমান ওয়ার্কস্পেস',
+    'session.noneFound': 'পরিবর্তনযোগ্য কোনো Antigravity সেশন পাওয়া যায়নি',
+    'session.autoTrack': 'সক্রিয় সেশন স্বয়ংক্রিয়ভাবে অনুসরণ করুন',
+    'session.unpinDesc': 'ম্যানুয়াল পিন সরান',
+    'session.enabledDesc': 'বর্তমানে সক্রিয়',
+    'session.autoTrackDetail': 'এই ওয়ার্কস্পেসের সর্বশেষ সক্রিয় কথোপকথন অনুসরণ করুন',
+    'session.pickPlaceholder': 'মনিটর করার জন্য একটি Antigravity সেশন বেছে নিন',
+    'account.noneFound':
+      'কোনো সংরক্ষিত অ্যাকাউন্ট পাওয়া যায়নি। সাইন ইন বা সক্রিয় অ্যাকাউন্ট ইমপোর্ট করতে Antigravity Context Viewer খুলুন।',
+    'account.currentTag': 'বর্তমান',
+    'account.modeNoCred': 'শনাক্ত · কোনো শংসাপত্র নেই',
+    'account.modeReauth': 'পুনরায় প্রমাণীকরণ প্রয়োজন',
+    'account.modeOAuth': 'OAuth অনুমোদিত',
+    'account.modeImported': 'ইমপোর্ট করা শংসাপত্র',
+    'account.pickPlaceholder':
+      'পরিবর্তনের জন্য একটি Antigravity অ্যাকাউন্ট বেছে নিন (শংসাপত্র আপডেট করে উইন্ডো রিলোড করবে)',
+    'account.alreadyActive': 'এই অ্যাকাউন্টটি ইতোমধ্যে সক্রিয়।',
+    'account.missingCredMsg':
+      'অ্যাকাউন্ট {label}-এর বৈধ OAuth শংসাপত্র নেই এবং সরাসরি পরিবর্তন করা যাবে না। আগে Google দিয়ে সাইন ইন করুন।',
+    'account.reauthBtn': 'সাইন ইন',
+    'account.switchConfirmMsg':
+      '{email} অ্যাকাউন্টে পরিবর্তন করে এই VS Code উইন্ডো রিলোড করবেন?{activeNote}\nএটি স্থানীয় শেয়ার্ড Antigravity শংসাপত্র আপডেট করবে। কোনো জেনারেশন চলছে না তা নিশ্চিত করুন।',
+    'account.switchActiveNote': ' (বর্তমান: {activeEmail})',
+    'account.switchConfirmBtn': 'পরিবর্তন ও উইন্ডো রিলোড করুন',
+    'account.reloadUnavailable': 'VS Code উইন্ডো রিলোড কমান্ড চালানো যাচ্ছে না',
+    'account.reloadFailed': 'VS Code উইন্ডো রিলোড ব্যর্থ হয়েছে: {err}',
+    'file.openFailed': 'কনটেক্সট ফাইল খোলা যায়নি: {err}',
+    'webview.exportBtn': 'এক্সপোর্ট',
+    'webview.exportTitle': 'বর্তমান সেশন Markdown বা HTML হিসেবে এক্সপোর্ট করুন',
+    'webview.tabContext': 'কনটেক্সট',
+    'webview.tabQuota': 'কোটা',
+    'webview.tabTokens': 'ব্যবহার',
+    'webview.loading': 'ড্যাশবোর্ড লোড হচ্ছে…',
+    'webview.bootError': 'ড্যাশবোর্ড লোড সম্পন্ন হয়নি',
+    'webview.retryBtn': 'পুনরায় চেষ্টা করুন',
+    'webview.statusConnected': 'Antigravity-তে সংযুক্ত',
+    'webview.statusWaiting': 'স্থানীয় Antigravity সার্ভিসের অপেক্ষায়',
+    'webview.statusUnmatched': 'এই ওয়ার্কস্পেসে কোনো মিল থাকা সেশন নেই',
+    'webview.connBannerWaitingTitle': 'স্থানীয় Antigravity সার্ভিসের অপেক্ষায়',
+    'webview.connBannerWaitingDesc':
+      'লাইভ কনটেক্সট ও সেশন টেলিমেট্রি স্ট্রিম করতে Antigravity চালু করুন।',
+    'webview.connBannerUnmatchedTitle': 'এই ওয়ার্কস্পেসে কোনো মিল থাকা সেশন নেই',
+    'webview.connBannerUnmatchedDesc':
+      'এই ওয়ার্কস্পেসের জন্য Antigravity-তে একটি কথোপকথন শুরু করুন বা উপরে অন্য একটি সেশন বেছে নিন।',
+    'webview.connBannerNoFolderTitle': 'কোনো ওয়ার্কস্পেস ফোল্ডার খোলা নেই',
+    'webview.connBannerNoFolderDesc':
+      'লাইভ কনটেক্সট দেখতে একটি ফোল্ডার খুলুন বা উপরে একটি সেশন নির্বাচন করুন।',
+    'webview.openLogsBtn': 'লগ খুলুন',
+    'webview.filesLoading': 'কনটেক্সট ফাইল লোড হচ্ছে…',
+    'webview.filesLoadError': 'কনটেক্সট ফাইল লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+    'webview.filesOfflineError': 'Antigravity অফলাইনে থাকায় কনটেক্সট ফাইল লোড করা যায়নি।',
+    'webview.filesStatusOffline': 'অফলাইন',
+    'webview.filesStatusError': 'ত্রুটি',
+    'webview.filesOpenError': '"{name}" খোলা যায়নি। তালিকা রিফ্রেশ করার চেষ্টা করুন বা লগ দেখুন।',
+    'webview.dismissBtn': 'বাতিল করুন',
+    'export.noSession': 'এক্সপোর্ট করার মতো সক্রিয় কোনো Antigravity সেশন নেই।',
+    'export.pickPlaceholder': 'বর্তমান সেশনের এক্সপোর্ট ফরম্যাট বেছে নিন',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'নতুন VS Code এডিটর ট্যাবে পরিচ্ছন্ন Markdown ট্রান্সক্রিপ্ট খুলুন',
+    'export.htmlLabel': '$(file-code) স্বতন্ত্র HTML (.html)',
+    'export.htmlDetail': 'ডিস্কে অফলাইন ইন্টারেক্টিভ HTML ট্রান্সক্রিপ্ট সংরক্ষণ করুন',
+    'export.failed': 'সেশন এক্সপোর্ট ব্যর্থ হয়েছে: {err}',
+    'export.saved': 'সেশন {path}-এ এক্সপোর্ট করা হয়েছে'
+  },
+  cs: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Odpojeno',
+    'status.unknown': 'Neznámé',
+    'status.noFolder': 'Žádná otevřená složka',
+    'status.noWorkspaceSession': 'Žádná relace v pracovním prostoru',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNebyla zjištěna běžící místní služba Antigravity\nKliknutím otevřete panel',
+    'status.session': 'Relace',
+    'status.model': 'Model',
+    'status.context': 'Kontext',
+    'status.limitUnknown': 'neznámý limit',
+    'status.plan': 'Tarif',
+    'status.poolsHeader': 'Kvóty modelů:',
+    'status.reset': 'Obnovení',
+    'status.quotaCachedTag': 'V mezipaměti',
+    'status.quotaStaleTag': 'Zastaralé',
+    'status.quotaMismatchTag': 'Jiný účet',
+    'status.quotaErrorTag': 'Chyba',
+    'status.quotaFreshnessCached': 'Stav kvóty: v mezipaměti (není živé)',
+    'status.quotaFreshnessBackoffCached': 'Stav kvóty: v mezipaměti (omezení frekvence dotazů)',
+    'status.quotaFreshnessStale': 'Stav kvóty: zastaralé (vyžaduje obnovení)',
+    'status.quotaFreshnessMismatch': 'Stav kvóty: neshoda účtu (kvóta skryta)',
+    'status.quotaFreshnessError': 'Stav kvóty: chyba obnovení',
+    'status.clickOpen': 'Kliknutím otevřete Antigravity Context Viewer',
+    'webview.selectSessionAria': 'Vybrat relaci Antigravity',
+    'webview.refreshTitle': 'Obnovit aktuální relaci a kvótu',
+    'webview.refreshBtn': 'Obnovit',
+    'webview.openTabTitle': 'Otevřít celý panel na kartě editoru',
+    'webview.openTabBtn': 'Karta',
+    'webview.noSession': 'Žádná aktivní relace (čekání na Antigravity)',
+    'webview.noWorkspaceSession': 'Žádná relace pro aktuální pracovní prostor',
+    'webview.noFolder': 'Otevřete složku nebo vyberte relaci',
+    'webview.autoTrackFmt': 'Automatické sledování ({title})',
+    'webview.currentSession': 'Aktuální relace',
+    'webview.filesTitle': 'Soubory paměti, dovedností a MCP',
+    'webview.filesEmpty': 'Nebyly nalezeny žádné čitelné kontextové soubory',
+    'webview.filesOpenHint': 'Otevřít v editoru VS Code',
+    'webview.filesCount': '{count} souborů',
+    'webview.filesToggle': 'Kontextové soubory',
+    'session.currentWorkspace': 'Aktuální pracovní prostor',
+    'session.noneFound': 'Nebyla nalezena žádná přepínatelná relace Antigravity',
+    'session.autoTrack': 'Automaticky sledovat aktivní relaci',
+    'session.unpinDesc': 'Zrušit ruční připnutí',
+    'session.enabledDesc': 'Aktuálně povoleno',
+    'session.autoTrackDetail': 'Sledovat nejnovější aktivní konverzaci v tomto pracovním prostoru',
+    'session.pickPlaceholder': 'Vyberte relaci Antigravity ke sledování',
+    'account.noneFound':
+      'Nebyly nalezeny žádné uložené účty. Otevřete Antigravity Context Viewer pro přihlášení nebo import aktivního účtu.',
+    'account.currentTag': 'Aktuální',
+    'account.modeNoCred': 'Zjištěno · Bez přihlašovacích údajů',
+    'account.modeReauth': 'Vyžaduje opětovné přihlášení',
+    'account.modeOAuth': 'Autorizováno přes OAuth',
+    'account.modeImported': 'Importované údaje',
+    'account.pickPlaceholder':
+      'Vyberte účet Antigravity pro přepnutí (aktualizuje údaje a znovu načte toto okno)',
+    'account.alreadyActive': 'Tento účet je již aktivní.',
+    'account.missingCredMsg':
+      'Účet {label} nemá platné přihlašovací údaje OAuth a nelze jej přepnout přímo. Nejprve se přihlaste pomocí Google.',
+    'account.reauthBtn': 'Přihlásit se',
+    'account.switchConfirmMsg':
+      'Přepnout na účet {email} a znovu načíst toto okno VS Code?{activeNote}\nTím se aktualizují sdílené místní přihlašovací údaje Antigravity. Ujistěte se, že neprobíhá generování.',
+    'account.switchActiveNote': ' (Aktuální: {activeEmail})',
+    'account.switchConfirmBtn': 'Přepnout a znovu načíst okno',
+    'account.reloadUnavailable': 'Nelze vyvolat příkaz pro opětovné načtení okna VS Code',
+    'account.reloadFailed': 'Opětovné načtení okna VS Code selhalo: {err}',
+    'file.openFailed': 'Nelze otevřít kontextový soubor: {err}',
+    'webview.exportBtn': 'Exportovat',
+    'webview.exportTitle': 'Exportovat aktuální relaci do Markdownu nebo HTML',
+    'webview.tabContext': 'Kontext',
+    'webview.tabQuota': 'Kvóta',
+    'webview.tabTokens': 'Využití',
+    'webview.loading': 'Načítání panelu…',
+    'webview.bootError': 'Načítání panelu nebylo dokončeno',
+    'webview.retryBtn': 'Zkusit znovu',
+    'webview.statusConnected': 'Připojeno k Antigravity',
+    'webview.statusWaiting': 'Čekání na místní službu Antigravity',
+    'webview.statusUnmatched': 'Žádná odpovídající relace v tomto pracovním prostoru',
+    'webview.connBannerWaitingTitle': 'Čekání na místní službu Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Spusťte Antigravity pro živý přenos kontextu a telemetrie relace.',
+    'webview.connBannerUnmatchedTitle': 'Žádná odpovídající relace v tomto pracovním prostoru',
+    'webview.connBannerUnmatchedDesc':
+      'Zahajte konverzaci v Antigravity pro tento pracovní prostor nebo vyberte jinou relaci výše.',
+    'webview.connBannerNoFolderTitle': 'Není otevřena žádná složka pracovního prostoru',
+    'webview.connBannerNoFolderDesc':
+      'Otevřete složku nebo vyberte relaci výše pro zobrazení živého kontextu.',
+    'webview.openLogsBtn': 'Otevřít protokoly',
+    'webview.filesLoading': 'Načítání souborů kontextu…',
+    'webview.filesLoadError':
+      'Nepodařilo se načíst soubory kontextu. Zkontrolujte připojení a zkuste to znovu.',
+    'webview.filesOfflineError': 'Nelze načíst soubory kontextu, dokud je Antigravity offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Chyba',
+    'webview.filesOpenError':
+      'Nelze otevřít „{name}“. Zkuste obnovit seznam nebo zkontrolujte protokoly.',
+    'webview.dismissBtn': 'Zavřít',
+    'export.noSession': 'Žádná aktivní relace Antigravity k exportu.',
+    'export.pickPlaceholder': 'Vyberte formát exportu pro aktuální relaci',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Otevřít čistý přepis Markdown na nové kartě editoru VS Code',
+    'export.htmlLabel': '$(file-code) Samostatné HTML (.html)',
+    'export.htmlDetail': 'Uložit interaktivní offline přepis HTML na disk',
+    'export.failed': 'Export relace selhal: {err}',
+    'export.saved': 'Relace exportována do {path}'
+  },
+  fi: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Ei yhteyttä',
+    'status.unknown': 'Tuntematon',
+    'status.noFolder': 'Ei avointa kansiota',
+    'status.noWorkspaceSession': 'Ei istuntoa työtilassa',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nKäynnissä olevaa paikallista Antigravity-palvelua ei havaittu\nNapsauta avataksesi paneelin',
+    'status.session': 'Istunto',
+    'status.model': 'Malli',
+    'status.context': 'Konteksti',
+    'status.limitUnknown': 'raja tuntematon',
+    'status.plan': 'Tilaus',
+    'status.poolsHeader': 'Mallien kiintiövarannot:',
+    'status.reset': 'Nollaus',
+    'status.quotaCachedTag': 'Välimuistissa',
+    'status.quotaStaleTag': 'Vanhentunut',
+    'status.quotaMismatchTag': 'Eri tili',
+    'status.quotaErrorTag': 'Virhe',
+    'status.quotaFreshnessCached': 'Kiintiön tila: välimuistissa (ei reaaliaikainen)',
+    'status.quotaFreshnessBackoffCached': 'Kiintiön tila: välimuistissa (pyyntörajoituksen viive)',
+    'status.quotaFreshnessStale': 'Kiintiön tila: vanhentunut (päivitys vaaditaan)',
+    'status.quotaFreshnessMismatch': 'Kiintiön tila: tili ei täsmää (kiintiö piilotettu)',
+    'status.quotaFreshnessError': 'Kiintiön tila: päivitysvirhe',
+    'status.clickOpen': 'Napsauta avataksesi Antigravity Context Viewerin',
+    'webview.selectSessionAria': 'Valitse Antigravity-istunto',
+    'webview.refreshTitle': 'Päivitä nykyinen istunto ja kiintiö',
+    'webview.refreshBtn': 'Päivitä',
+    'webview.openTabTitle': 'Avaa koko näkymä editorin välilehdessä',
+    'webview.openTabBtn': 'Välilehti',
+    'webview.noSession': 'Ei aktiivista istuntoa (odotetaan Antigravitya)',
+    'webview.noWorkspaceSession': 'Ei istuntoa nykyiselle työtilalle',
+    'webview.noFolder': 'Avaa kansio tai valitse istunto',
+    'webview.autoTrackFmt': 'Automaattinen seuranta ({title})',
+    'webview.currentSession': 'Nykyinen istunto',
+    'webview.filesTitle': 'Muisti-, taito- ja MCP-tiedostot',
+    'webview.filesEmpty': 'Luettavia kontekstitiedostoja ei löytynyt',
+    'webview.filesOpenHint': 'Avaa VS Code -editorissa',
+    'webview.filesCount': '{count} tiedostoa',
+    'webview.filesToggle': 'Kontekstitiedostot',
+    'session.currentWorkspace': 'Nykyinen työtila',
+    'session.noneFound': 'Vaihdettavaa Antigravity-istuntoa ei löytynyt',
+    'session.autoTrack': 'Seuraa aktiivista istuntoa automaattisesti',
+    'session.unpinDesc': 'Vapauta manuaalinen kiinnitys',
+    'session.enabledDesc': 'Käytössä parhaillaan',
+    'session.autoTrackDetail': 'Seuraa tämän työtilan viimeisintä aktiivista keskustelua',
+    'session.pickPlaceholder': 'Valitse seurattava Antigravity-istunto',
+    'account.noneFound':
+      'Tallennettuja tilejä ei löytynyt. Avaa Antigravity Context Viewer kirjautuaksesi tai tuodaksesi aktiivisen tilin.',
+    'account.currentTag': 'Nykyinen',
+    'account.modeNoCred': 'Havaittu · Ei tunnistetietoja',
+    'account.modeReauth': 'Uudelleentodennus vaaditaan',
+    'account.modeOAuth': 'OAuth-valtuutettu',
+    'account.modeImported': 'Tuodut tunnistetiedot',
+    'account.pickPlaceholder':
+      'Valitse vaihdettava Antigravity-tili (päivittää tunnistetiedot ja lataa ikkunan uudelleen)',
+    'account.alreadyActive': 'Tämä tili on jo aktiivinen.',
+    'account.missingCredMsg':
+      'Tilillä {label} ei ole kelvollisia OAuth-tunnistetietoja, eikä siihen voi vaihtaa suoraan. Kirjaudu ensin Google-tilillä.',
+    'account.reauthBtn': 'Kirjaudu sisään',
+    'account.switchConfirmMsg':
+      'Vaihdetaanko tilille {email} ja ladataanko tämä VS Code -ikkuna uudelleen?{activeNote}\nTämä päivittää jaetut paikalliset Antigravity-tunnistetiedot. Varmista, ettei generointi ole käynnissä.',
+    'account.switchActiveNote': ' (Nykyinen: {activeEmail})',
+    'account.switchConfirmBtn': 'Vaihda ja lataa ikkuna uudelleen',
+    'account.reloadUnavailable': 'VS Code -ikkunan uudelleenlatauskomentoa ei voi suorittaa',
+    'account.reloadFailed': 'VS Code -ikkunan uudelleenlataus epäonnistui: {err}',
+    'file.openFailed': 'Kontekstitiedoston avaaminen epäonnistui: {err}',
+    'webview.exportBtn': 'Vie',
+    'webview.exportTitle': 'Vie nykyinen istunto Markdown- tai HTML-muotoon',
+    'webview.tabContext': 'Konteksti',
+    'webview.tabQuota': 'Kiintiö',
+    'webview.tabTokens': 'Käyttö',
+    'webview.loading': 'Ladataan näkymää…',
+    'webview.bootError': 'Näkymän lataus ei valmistunut',
+    'webview.retryBtn': 'Yritä uudelleen',
+    'webview.statusConnected': 'Yhdistetty Antigravityyn',
+    'webview.statusWaiting': 'Odotetaan paikallista Antigravity-palvelua',
+    'webview.statusUnmatched': 'Ei vastaavaa istuntoa tässä työtilassa',
+    'webview.connBannerWaitingTitle': 'Odotetaan paikallista Antigravity-palvelua',
+    'webview.connBannerWaitingDesc':
+      'Käynnistä Antigravity nähdäksesi reaaliaikaisen kontekstin ja istuntotelemetrian.',
+    'webview.connBannerUnmatchedTitle': 'Ei vastaavaa istuntoa tässä työtilassa',
+    'webview.connBannerUnmatchedDesc':
+      'Aloita keskustelu Antigravityssa tätä työtilaa varten tai valitse toinen istunto yltä.',
+    'webview.connBannerNoFolderTitle': 'Työtilakansiota ei ole auki',
+    'webview.connBannerNoFolderDesc':
+      'Avaa kansio tai valitse istunto yltä tarkastellaksesi reaaliaikaista kontekstia.',
+    'webview.openLogsBtn': 'Avaa lokit',
+    'webview.filesLoading': 'Ladataan kontekstitiedostoja…',
+    'webview.filesLoadError':
+      'Kontekstitiedostojen lataaminen epäonnistui. Tarkista yhteys ja yritä uudelleen.',
+    'webview.filesOfflineError':
+      'Kontekstitiedostoja ei voi ladata, kun Antigravity on offline-tilassa.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Virhe',
+    'webview.filesOpenError':
+      'Tiedostoa "{name}" ei voitu avata. Yritä päivittää luettelo tai tarkista lokit.',
+    'webview.dismissBtn': 'Sulje',
+    'export.noSession': 'Ei aktiivista Antigravity-istuntoa vietäväksi.',
+    'export.pickPlaceholder': 'Valitse nykyisen istunnon vientimuoto',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Avaa siisti Markdown-keskustelu uuteen VS Code -välilehteen',
+    'export.htmlLabel': '$(file-code) Itsenäinen HTML (.html)',
+    'export.htmlDetail': 'Tallenna vuorovaikutteinen offline-HTML levylle',
+    'export.failed': 'Istunnon vienti epäonnistui: {err}',
+    'export.saved': 'Istunto viety kohteeseen {path}'
+  },
+  fil: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Hindi konektado',
+    'status.unknown': 'Hindi alam',
+    'status.noFolder': 'Walang nakabukas na folder',
+    'status.noWorkspaceSession': 'Walang session sa workspace',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nWalang nakitang tumatakbong lokal na serbisyo ng Antigravity\nI-click upang buksan ang panel',
+    'status.session': 'Session',
+    'status.model': 'Modelo',
+    'status.context': 'Konteksto',
+    'status.limitUnknown': 'hindi alam ang limitasyon',
+    'status.plan': 'Plano',
+    'status.poolsHeader': 'Mga quota pool ng modelo:',
+    'status.reset': 'I-reset',
+    'status.quotaCachedTag': 'Naka-cache',
+    'status.quotaStaleTag': 'Luma na',
+    'status.quotaMismatchTag': 'Hindi tugma ang account',
+    'status.quotaErrorTag': 'Error',
+    'status.quotaFreshnessCached': 'Katayuan ng quota: Naka-cache (hindi live)',
+    'status.quotaFreshnessBackoffCached': 'Katayuan ng quota: Naka-cache (rate-limit backoff)',
+    'status.quotaFreshnessStale': 'Katayuan ng quota: Luma na (kailangang i-refresh)',
+    'status.quotaFreshnessMismatch':
+      'Katayuan ng quota: Hindi tugma ang account (nakatago ang quota)',
+    'status.quotaFreshnessError': 'Katayuan ng quota: Error sa pag-refresh',
+    'status.clickOpen': 'I-click upang buksan ang Antigravity Context Viewer',
+    'webview.selectSessionAria': 'Pumili ng session ng Antigravity',
+    'webview.refreshTitle': 'I-refresh ang kasalukuyang session at quota',
+    'webview.refreshBtn': 'I-refresh',
+    'webview.openTabTitle': 'Buksan ang buong dashboard sa tab ng editor',
+    'webview.openTabBtn': 'Tab',
+    'webview.noSession': 'Walang aktibong session (naghihintay sa Antigravity)',
+    'webview.noWorkspaceSession': 'Walang session para sa kasalukuyang workspace',
+    'webview.noFolder': 'Magbukas ng folder o pumili ng session',
+    'webview.autoTrackFmt': 'Auto-follow ({title})',
+    'webview.currentSession': 'Kasalukuyang session',
+    'webview.filesTitle': 'Mga File ng Memory, Skills at MCP',
+    'webview.filesEmpty': 'Walang nahanap na nababasang file ng konteksto',
+    'webview.filesOpenHint': 'Buksan sa editor ng VS Code',
+    'webview.filesCount': '{count} file',
+    'webview.filesToggle': 'Mga File ng Konteksto',
+    'session.currentWorkspace': 'Kasalukuyang workspace',
+    'session.noneFound': 'Walang nahanap na malilipatang session ng Antigravity',
+    'session.autoTrack': 'Awtomatikong sundan ang aktibong session',
+    'session.unpinDesc': 'Alisin ang manu-manong pin',
+    'session.enabledDesc': 'Kasalukuyang naka-enable',
+    'session.autoTrackDetail': 'Sundan ang pinakabagong aktibong usapan sa workspace na ito',
+    'session.pickPlaceholder': 'Pumili ng session ng Antigravity na babantayan',
+    'account.noneFound':
+      'Walang naka-save na account. Buksan ang Antigravity Context Viewer upang mag-sign in o i-import ang aktibong account.',
+    'account.currentTag': 'Kasalukuyan',
+    'account.modeNoCred': 'Natukoy · Walang kredensyal',
+    'account.modeReauth': 'Kailangan ng muling pag-authenticate',
+    'account.modeOAuth': 'Awtorisado sa OAuth',
+    'account.modeImported': 'Na-import na kredensyal',
+    'account.pickPlaceholder':
+      'Pumili ng Antigravity account na lilipatan (ina-update ang kredensyal at nire-reload ang window)',
+    'account.alreadyActive': 'Aktibo na ang account na ito.',
+    'account.missingCredMsg':
+      'Walang wastong OAuth kredensyal ang account na {label} at hindi direktang malilipatan. Mag-sign in muna gamit ang Google.',
+    'account.reauthBtn': 'Mag-sign In',
+    'account.switchConfirmMsg':
+      'Lumipat sa account na {email} at i-reload ang VS Code window na ito?{activeNote}\nIna-update nito ang nakabahaging lokal na kredensyal ng Antigravity. Tiyaking walang tumatakbong generation.',
+    'account.switchActiveNote': ' (Kasalukuyan: {activeEmail})',
+    'account.switchConfirmBtn': 'Lumipat at I-reload ang Window',
+    'account.reloadUnavailable': 'Hindi matawag ang command sa pag-reload ng VS Code window',
+    'account.reloadFailed': 'Nabigong i-reload ang VS Code window: {err}',
+    'file.openFailed': 'Hindi mabuksan ang file ng konteksto: {err}',
+    'webview.exportBtn': 'I-export',
+    'webview.exportTitle': 'I-export ang kasalukuyang session sa Markdown o HTML',
+    'webview.tabContext': 'Konteksto',
+    'webview.tabQuota': 'Quota',
+    'webview.tabTokens': 'Paggamit',
+    'webview.loading': 'Nilo-load ang dashboard…',
+    'webview.bootError': 'Hindi natapos ang pag-load ng dashboard',
+    'webview.retryBtn': 'Subukan muli',
+    'webview.statusConnected': 'Konektado sa Antigravity',
+    'webview.statusWaiting': 'Naghihintay sa lokal na serbisyo ng Antigravity',
+    'webview.statusUnmatched': 'Walang tumutugmang session sa workspace na ito',
+    'webview.connBannerWaitingTitle': 'Naghihintay sa lokal na serbisyo ng Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Simulan ang Antigravity upang mag-stream ng live na konteksto at telemetry ng session.',
+    'webview.connBannerUnmatchedTitle': 'Walang tumutugmang session sa workspace na ito',
+    'webview.connBannerUnmatchedDesc':
+      'Magsimula ng usapan sa Antigravity para sa workspace na ito o pumili ng ibang session sa itaas.',
+    'webview.connBannerNoFolderTitle': 'Walang nakabukas na folder ng workspace',
+    'webview.connBannerNoFolderDesc':
+      'Magbukas ng folder o pumili ng session sa itaas upang suriin ang live na konteksto.',
+    'webview.openLogsBtn': 'Buksan ang Mga Log',
+    'webview.filesLoading': 'Nilo-load ang mga context file…',
+    'webview.filesLoadError':
+      'Hindi ma-load ang mga context file. Suriin ang koneksyon at subukang muli.',
+    'webview.filesOfflineError':
+      'Hindi ma-load ang mga context file habang offline ang Antigravity.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Error',
+    'webview.filesOpenError':
+      'Hindi mabuksan ang "{name}". Subukang i-refresh ang listahan o suriin ang mga log.',
+    'webview.dismissBtn': 'Isara',
+    'export.noSession': 'Walang aktibong session ng Antigravity na maaaring i-export.',
+    'export.pickPlaceholder': 'Piliin ang format ng pag-export para sa kasalukuyang session',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Buksan ang malinis na Markdown transcript sa bagong tab ng VS Code',
+    'export.htmlLabel': '$(file-code) Standalone HTML (.html)',
+    'export.htmlDetail': 'I-save ang offline interactive HTML transcript sa disk',
+    'export.failed': 'Nabigong i-export ang session: {err}',
+    'export.saved': 'Na-export ang session sa {path}'
+  },
+  kk: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Ажыратылған',
+    'status.unknown': 'Белгісіз',
+    'status.noFolder': 'Ашық қалта жоқ',
+    'status.noWorkspaceSession': 'Жұмыс аймағында сессия жоқ',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nІске қосылған жергілікті Antigravity қызметі табылмады\nПанельді ашу үшін басыңыз',
+    'status.session': 'Сессия',
+    'status.model': 'Модель',
+    'status.context': 'Мәнмәтін',
+    'status.limitUnknown': 'шек белгісіз',
+    'status.plan': 'Жоспар',
+    'status.poolsHeader': 'Модель квота қорлары:',
+    'status.reset': 'Қалпына келтіру',
+    'status.quotaCachedTag': 'Кэштелген',
+    'status.quotaStaleTag': 'Ескірген',
+    'status.quotaMismatchTag': 'Аккаунт сәйкес емес',
+    'status.quotaErrorTag': 'Қате',
+    'status.quotaFreshnessCached': 'Квота күйі: кэштелген (тікелей емес)',
+    'status.quotaFreshnessBackoffCached': 'Квота күйі: кэштелген (сұрау шегінің кідірісі)',
+    'status.quotaFreshnessStale': 'Квота күйі: ескірген (жаңарту қажет)',
+    'status.quotaFreshnessMismatch': 'Квота күйі: аккаунт сәйкессіздігі (квота жасырылған)',
+    'status.quotaFreshnessError': 'Квота күйі: жаңарту қатесі',
+    'status.clickOpen': 'Antigravity Context Viewer ашу үшін басыңыз',
+    'webview.selectSessionAria': 'Antigravity сессиясын таңдау',
+    'webview.refreshTitle': 'Ағымдағы сессия мен квотаны жаңарту',
+    'webview.refreshBtn': 'Жаңарту',
+    'webview.openTabTitle': 'Толық тақтаны редактор қойындысында ашу',
+    'webview.openTabBtn': 'Қойынды',
+    'webview.noSession': 'Белсенді сессия жоқ (Antigravity күтілуде)',
+    'webview.noWorkspaceSession': 'Ағымдағы жұмыс аймағы үшін сессия жоқ',
+    'webview.noFolder': 'Қалтаны ашыңыз немесе сессияны таңдаңыз',
+    'webview.autoTrackFmt': 'Автоматты бақылау ({title})',
+    'webview.currentSession': 'Ағымдағы сессия',
+    'webview.filesTitle': 'Жад, дағдылар және MCP файлдары',
+    'webview.filesEmpty': 'Оқылатын мәнмәтін файлдары табылмады',
+    'webview.filesOpenHint': 'VS Code редакторында ашу',
+    'webview.filesCount': '{count} файл',
+    'webview.filesToggle': 'Мәнмәтін файлдары',
+    'session.currentWorkspace': 'Ағымдағы жұмыс аймағы',
+    'session.noneFound': 'Ауыстырылатын Antigravity сессиясы табылмады',
+    'session.autoTrack': 'Белсенді сессияны автоматты бақылау',
+    'session.unpinDesc': 'Қолмен бекітуді алып тастау',
+    'session.enabledDesc': 'Қазір қосулы',
+    'session.autoTrackDetail': 'Осы жұмыс аймағындағы соңғы белсенді сұхбатты бақылау',
+    'session.pickPlaceholder': 'Бақылау үшін Antigravity сессиясын таңдаңыз',
+    'account.noneFound':
+      'Сақталған аккаунттар табылмады. Кіру немесе белсенді аккаунтты импорттау үшін Antigravity Context Viewer ашыңыз.',
+    'account.currentTag': 'Ағымдағы',
+    'account.modeNoCred': 'Анықталды · Тіркелгі деректері жоқ',
+    'account.modeReauth': 'Қайта авторизация қажет',
+    'account.modeOAuth': 'OAuth авторизацияланған',
+    'account.modeImported': 'Импортталған деректер',
+    'account.pickPlaceholder':
+      'Ауысу үшін Antigravity аккаунтын таңдаңыз (деректерді жаңартып, терезені қайта жүктейді)',
+    'account.alreadyActive': 'Бұл аккаунт қазірдің өзінде белсенді.',
+    'account.missingCredMsg':
+      '{label} аккаунтында жарамды OAuth тіркелгі деректері жоқ, тікелей ауысу мүмкін емес. Алдымен Google арқылы кіріңіз.',
+    'account.reauthBtn': 'Кіру',
+    'account.switchConfirmMsg':
+      '{email} аккаунтына ауысып, осы VS Code терезесін қайта жүктеу керек пе?{activeNote}\nБұл ортақ жергілікті Antigravity деректерін жаңартады. Генерация жүріп жатпағанына көз жеткізіңіз.',
+    'account.switchActiveNote': ' (Ағымдағы: {activeEmail})',
+    'account.switchConfirmBtn': 'Ауысу және терезені қайта жүктеу',
+    'account.reloadUnavailable': 'VS Code терезесін қайта жүктеу пәрменін шақыру мүмкін емес',
+    'account.reloadFailed': 'VS Code терезесін қайта жүктеу сәтсіз аяқталды: {err}',
+    'file.openFailed': 'Мәнмәтін файлын ашу мүмкін болмады: {err}',
+    'webview.exportBtn': 'Экспорттау',
+    'webview.exportTitle': 'Ағымдағы сессияны Markdown немесе HTML түрінде экспорттау',
+    'webview.tabContext': 'Мәнмәтін',
+    'webview.tabQuota': 'Квота',
+    'webview.tabTokens': 'Пайдалану',
+    'webview.loading': 'Тақта жүктелуде…',
+    'webview.bootError': 'Тақтаны жүктеу аяқталмады',
+    'webview.retryBtn': 'Қайталау',
+    'webview.statusConnected': 'Antigravity жүйесіне қосылған',
+    'webview.statusWaiting': 'Жергілікті Antigravity қызметі күтілуде',
+    'webview.statusUnmatched': 'Осы жұмыс аймағында сәйкес сессия жоқ',
+    'webview.connBannerWaitingTitle': 'Жергілікті Antigravity қызметі күтілуде',
+    'webview.connBannerWaitingDesc':
+      'Нақты уақыттағы контекст пен сессия телеметриясын алу үшін Antigravity қолданбасын іске қосыңыз.',
+    'webview.connBannerUnmatchedTitle': 'Осы жұмыс аймағында сәйкес сессия жоқ',
+    'webview.connBannerUnmatchedDesc':
+      'Осы жұмыс аймағы үшін Antigravity-де әңгіме бастаңыз немесе жоғарыдан басқа сессияны таңдаңыз.',
+    'webview.connBannerNoFolderTitle': 'Жұмыс аймағы қалтасы ашылмаған',
+    'webview.connBannerNoFolderDesc':
+      'Нақты уақыттағы контекстті көру үшін қалта ашыңыз немесе жоғарыдан сессияны таңдаңыз.',
+    'webview.openLogsBtn': 'Журналдарды ашу',
+    'webview.filesLoading': 'Контекст файлдары жүктелуде…',
+    'webview.filesLoadError':
+      'Контекст файлдарын жүктеу мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.',
+    'webview.filesOfflineError':
+      'Antigravity желіден тыс болғандықтан контекст файлдарын жүктеу мүмкін емес.',
+    'webview.filesStatusOffline': 'Офлайн',
+    'webview.filesStatusError': 'Қате',
+    'webview.filesOpenError':
+      '«{name}» файлын ашу мүмкін болмады. Тізімді жаңартып көріңіз немесе журналдарды тексеріңіз.',
+    'webview.dismissBtn': 'Жабу',
+    'export.noSession': 'Экспорттау үшін белсенді Antigravity сессиясы жоқ.',
+    'export.pickPlaceholder': 'Ағымдағы сессия үшін экспорт пішімін таңдаңыз',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Жаңа VS Code қойындысында таза Markdown жазбасын ашу',
+    'export.htmlLabel': '$(file-code) Дербес HTML (.html)',
+    'export.htmlDetail': 'Интерактивті офлайн HTML жазбасын дискіге сақтау',
+    'export.failed': 'Сессияны экспорттау сәтсіз аяқталды: {err}',
+    'export.saved': 'Сессия мына жерге экспортталды: {path}'
+  },
+  ms: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Terputus',
+    'status.unknown': 'Tidak diketahui',
+    'status.noFolder': 'Tiada folder dibuka',
+    'status.noWorkspaceSession': 'Tiada sesi dalam ruang kerja',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nTiada perkhidmatan tempatan Antigravity yang sedang berjalan dikesan\nKlik untuk membuka panel',
+    'status.session': 'Sesi',
+    'status.model': 'Model',
+    'status.context': 'Konteks',
+    'status.limitUnknown': 'had tidak diketahui',
+    'status.plan': 'Pelan',
+    'status.poolsHeader': 'Kumpulan kuota model:',
+    'status.reset': 'Tetap semula',
+    'status.quotaCachedTag': 'Dicache',
+    'status.quotaStaleTag': 'Lapuk',
+    'status.quotaMismatchTag': 'Akaun tidak sepadan',
+    'status.quotaErrorTag': 'Ralat',
+    'status.quotaFreshnessCached': 'Status kuota: Dicache (bukan langsung)',
+    'status.quotaFreshnessBackoffCached': 'Status kuota: Dicache (tangguh had kadar)',
+    'status.quotaFreshnessStale': 'Status kuota: Lapuk (perlu segar semula)',
+    'status.quotaFreshnessMismatch': 'Status kuota: Akaun tidak sepadan (kuota disembunyikan)',
+    'status.quotaFreshnessError': 'Status kuota: Ralat segar semula',
+    'status.clickOpen': 'Klik untuk membuka Antigravity Context Viewer',
+    'webview.selectSessionAria': 'Pilih sesi Antigravity',
+    'webview.refreshTitle': 'Segar semula sesi dan kuota semasa',
+    'webview.refreshBtn': 'Segar semula',
+    'webview.openTabTitle': 'Buka papan pemuka penuh dalam tab editor',
+    'webview.openTabBtn': 'Tab',
+    'webview.noSession': 'Tiada sesi aktif (menunggu Antigravity)',
+    'webview.noWorkspaceSession': 'Tiada sesi untuk ruang kerja semasa',
+    'webview.noFolder': 'Buka folder atau pilih sesi',
+    'webview.autoTrackFmt': 'Ikut automatik ({title})',
+    'webview.currentSession': 'Sesi semasa',
+    'webview.filesTitle': 'Fail Memori, Kemahiran & MCP',
+    'webview.filesEmpty': 'Tiada fail konteks boleh dibaca ditemui',
+    'webview.filesOpenHint': 'Buka dalam editor VS Code',
+    'webview.filesCount': '{count} fail',
+    'webview.filesToggle': 'Fail Konteks',
+    'session.currentWorkspace': 'Ruang kerja semasa',
+    'session.noneFound': 'Tiada sesi Antigravity boleh ditukar ditemui',
+    'session.autoTrack': 'Ikut sesi aktif secara automatik',
+    'session.unpinDesc': 'Lepaskan pin manual',
+    'session.enabledDesc': 'Sedang didayakan',
+    'session.autoTrackDetail': 'Ikut perbualan aktif terkini dalam ruang kerja ini',
+    'session.pickPlaceholder': 'Pilih sesi Antigravity untuk dipantau',
+    'account.noneFound':
+      'Tiada akaun tersimpan ditemui. Buka Antigravity Context Viewer untuk log masuk atau mengimport akaun aktif.',
+    'account.currentTag': 'Semasa',
+    'account.modeNoCred': 'Dikesan · Tiada kelayakan',
+    'account.modeReauth': 'Pengesahan semula diperlukan',
+    'account.modeOAuth': 'OAuth dibenarkan',
+    'account.modeImported': 'Kelayakan diimport',
+    'account.pickPlaceholder':
+      'Pilih akaun Antigravity untuk ditukar (mengemas kini kelayakan dan memuat semula tetingkap ini)',
+    'account.alreadyActive': 'Akaun ini sudah aktif.',
+    'account.missingCredMsg':
+      'Akaun {label} tiada kelayakan OAuth yang sah dan tidak boleh ditukar terus. Log masuk dengan Google dahulu.',
+    'account.reauthBtn': 'Log Masuk',
+    'account.switchConfirmMsg':
+      'Tukar ke akaun {email} dan muat semula tetingkap VS Code ini?{activeNote}\nIni mengemas kini kelayakan Antigravity tempatan yang dikongsi. Pastikan tiada penjanaan sedang berjalan.',
+    'account.switchActiveNote': ' (Semasa: {activeEmail})',
+    'account.switchConfirmBtn': 'Tukar & Muat Semula Tetingkap',
+    'account.reloadUnavailable': 'Tidak dapat memanggil perintah muat semula tetingkap VS Code',
+    'account.reloadFailed': 'Gagal memuat semula tetingkap VS Code: {err}',
+    'file.openFailed': 'Tidak dapat membuka fail konteks: {err}',
+    'webview.exportBtn': 'Eksport',
+    'webview.exportTitle': 'Eksport sesi semasa ke Markdown atau HTML',
+    'webview.tabContext': 'Konteks',
+    'webview.tabQuota': 'Kuota',
+    'webview.tabTokens': 'Penggunaan',
+    'webview.loading': 'Memuatkan papan pemuka…',
+    'webview.bootError': 'Papan pemuka tidak selesai dimuatkan',
+    'webview.retryBtn': 'Cuba semula',
+    'webview.statusConnected': 'Bersambung ke Antigravity',
+    'webview.statusWaiting': 'Menunggu perkhidmatan tempatan Antigravity',
+    'webview.statusUnmatched': 'Tiada sesi sepadan dalam ruang kerja ini',
+    'webview.connBannerWaitingTitle': 'Menunggu perkhidmatan tempatan Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Mulakan Antigravity untuk menstrim konteks langsung dan telemetri sesi.',
+    'webview.connBannerUnmatchedTitle': 'Tiada sesi sepadan dalam ruang kerja ini',
+    'webview.connBannerUnmatchedDesc':
+      'Mulakan perbualan dalam Antigravity untuk ruang kerja ini atau pilih sesi lain di atas.',
+    'webview.connBannerNoFolderTitle': 'Tiada folder ruang kerja dibuka',
+    'webview.connBannerNoFolderDesc':
+      'Buka folder atau pilih sesi di atas untuk memeriksa konteks langsung.',
+    'webview.openLogsBtn': 'Buka Log',
+    'webview.filesLoading': 'Memuatkan fail konteks…',
+    'webview.filesLoadError': 'Tidak dapat memuatkan fail konteks. Semak sambungan dan cuba lagi.',
+    'webview.filesOfflineError':
+      'Tidak dapat memuatkan fail konteks semasa Antigravity berada di luar talian.',
+    'webview.filesStatusOffline': 'Luar talian',
+    'webview.filesStatusError': 'Ralat',
+    'webview.filesOpenError':
+      'Tidak dapat membuka "{name}". Cuba muat semula senarai atau semak log.',
+    'webview.dismissBtn': 'Tutup',
+    'export.noSession': 'Tiada sesi Antigravity aktif tersedia untuk dieksport.',
+    'export.pickPlaceholder': 'Pilih format eksport untuk sesi semasa',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Buka transkrip Markdown bersih dalam tab editor VS Code baharu',
+    'export.htmlLabel': '$(file-code) HTML Tersendiri (.html)',
+    'export.htmlDetail': 'Simpan transkrip HTML interaktif luar talian ke cakera',
+    'export.failed': 'Gagal mengeksport sesi: {err}',
+    'export.saved': 'Sesi dieksport ke {path}'
+  },
+  ro: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Deconectat',
+    'status.unknown': 'Necunoscut',
+    'status.noFolder': 'Niciun dosar deschis',
+    'status.noWorkspaceSession': 'Nicio sesiune în spațiul de lucru',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNu a fost detectat niciun serviciu local Antigravity activ\nFaceți clic pentru a deschide panoul',
+    'status.session': 'Sesiune',
+    'status.model': 'Model',
+    'status.context': 'Context',
+    'status.limitUnknown': 'limită necunoscută',
+    'status.plan': 'Abonament',
+    'status.poolsHeader': 'Rezerve de cote pentru modele:',
+    'status.reset': 'Resetare',
+    'status.quotaCachedTag': 'În cache',
+    'status.quotaStaleTag': 'Expirată',
+    'status.quotaMismatchTag': 'Cont diferit',
+    'status.quotaErrorTag': 'Eroare',
+    'status.quotaFreshnessCached': 'Stare cotă: în cache (nu în timp real)',
+    'status.quotaFreshnessBackoffCached': 'Stare cotă: în cache (pauză limită de cereri)',
+    'status.quotaFreshnessStale': 'Stare cotă: expirată (necesită reîmprospătare)',
+    'status.quotaFreshnessMismatch': 'Stare cotă: nepotrivire cont (cotă ascunsă)',
+    'status.quotaFreshnessError': 'Stare cotă: eroare la reîmprospătare',
+    'status.clickOpen': 'Faceți clic pentru a deschide Antigravity Context Viewer',
+    'webview.selectSessionAria': 'Selectați sesiunea Antigravity',
+    'webview.refreshTitle': 'Reîmprospătați sesiunea și cota curentă',
+    'webview.refreshBtn': 'Reîmprospătare',
+    'webview.openTabTitle': 'Deschideți panoul complet într-o filă de editor',
+    'webview.openTabBtn': 'Filă',
+    'webview.noSession': 'Nicio sesiune activă (se așteaptă Antigravity)',
+    'webview.noWorkspaceSession': 'Nicio sesiune pentru spațiul de lucru curent',
+    'webview.noFolder': 'Deschideți un dosar sau alegeți o sesiune',
+    'webview.autoTrackFmt': 'Urmărire automată ({title})',
+    'webview.currentSession': 'Sesiunea curentă',
+    'webview.filesTitle': 'Fișiere memorie, abilități și MCP',
+    'webview.filesEmpty': 'Nu s-au găsit fișiere de context lizibile',
+    'webview.filesOpenHint': 'Deschideți în editorul VS Code',
+    'webview.filesCount': '{count} fișiere',
+    'webview.filesToggle': 'Fișiere de context',
+    'session.currentWorkspace': 'Spațiul de lucru curent',
+    'session.noneFound': 'Nu s-a găsit nicio sesiune Antigravity comutabilă',
+    'session.autoTrack': 'Urmăriți automat sesiunea activă',
+    'session.unpinDesc': 'Anulați fixarea manuală',
+    'session.enabledDesc': 'Activat în prezent',
+    'session.autoTrackDetail':
+      'Urmărește cea mai recentă conversație activă din acest spațiu de lucru',
+    'session.pickPlaceholder': 'Selectați o sesiune Antigravity de monitorizat',
+    'account.noneFound':
+      'Nu s-au găsit conturi salvate. Deschideți Antigravity Context Viewer pentru autentificare sau importarea contului activ.',
+    'account.currentTag': 'Curent',
+    'account.modeNoCred': 'Detectat · Fără acreditări',
+    'account.modeReauth': 'Reautentificare necesară',
+    'account.modeOAuth': 'Autorizat prin OAuth',
+    'account.modeImported': 'Acreditări importate',
+    'account.pickPlaceholder':
+      'Selectați un cont Antigravity pentru comutare (actualizează acreditările și reîncarcă fereastra)',
+    'account.alreadyActive': 'Acest cont este deja activ.',
+    'account.missingCredMsg':
+      'Contul {label} nu are acreditări OAuth valide și nu poate fi comutat direct. Autentificați-vă mai întâi cu Google.',
+    'account.reauthBtn': 'Autentificare',
+    'account.switchConfirmMsg':
+      'Comutați la contul {email} și reîncărcați această fereastră VS Code?{activeNote}\nAceasta actualizează acreditările locale partajate Antigravity. Asigurați-vă că nu rulează nicio generare.',
+    'account.switchActiveNote': ' (Curent: {activeEmail})',
+    'account.switchConfirmBtn': 'Comută și reîncarcă fereastra',
+    'account.reloadUnavailable': 'Nu se poate apela comanda de reîncărcare a ferestrei VS Code',
+    'account.reloadFailed': 'Reîncărcarea ferestrei VS Code a eșuat: {err}',
+    'file.openFailed': 'Nu s-a putut deschide fișierul de context: {err}',
+    'webview.exportBtn': 'Exportă',
+    'webview.exportTitle': 'Exportați sesiunea curentă în Markdown sau HTML',
+    'webview.tabContext': 'Context',
+    'webview.tabQuota': 'Cotă',
+    'webview.tabTokens': 'Utilizare',
+    'webview.loading': 'Se încarcă panoul…',
+    'webview.bootError': 'Panoul nu a terminat încărcarea',
+    'webview.retryBtn': 'Reîncearcă',
+    'webview.statusConnected': 'Conectat la Antigravity',
+    'webview.statusWaiting': 'Se așteaptă serviciul local Antigravity',
+    'webview.statusUnmatched': 'Nicio sesiune corespunzătoare în acest spațiu de lucru',
+    'webview.connBannerWaitingTitle': 'Se așteaptă serviciul local Antigravity',
+    'webview.connBannerWaitingDesc':
+      'Pornește Antigravity pentru a primi contextul și telemetria sesiunii în timp real.',
+    'webview.connBannerUnmatchedTitle': 'Nicio sesiune corespunzătoare în acest spațiu de lucru',
+    'webview.connBannerUnmatchedDesc':
+      'Începe o conversație în Antigravity pentru acest spațiu de lucru sau alege altă sesiune mai sus.',
+    'webview.connBannerNoFolderTitle': 'Niciun folder de spațiu de lucru deschis',
+    'webview.connBannerNoFolderDesc':
+      'Deschide un folder sau selectează o sesiune mai sus pentru a inspecta contextul în timp real.',
+    'webview.openLogsBtn': 'Deschide jurnalele',
+    'webview.filesLoading': 'Se încarcă fișierele de context…',
+    'webview.filesLoadError':
+      'Nu s-au putut încărca fișierele de context. Verifică conexiunea și încearcă din nou.',
+    'webview.filesOfflineError':
+      'Nu se pot încărca fișierele de context cât timp Antigravity este offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Eroare',
+    'webview.filesOpenError':
+      'Nu s-a putut deschide „{name}”. Încearcă să reîmprospătezi lista sau verifică jurnalele.',
+    'webview.dismissBtn': 'Închide',
+    'export.noSession': 'Nu există nicio sesiune Antigravity activă disponibilă pentru export.',
+    'export.pickPlaceholder': 'Selectați formatul de export pentru sesiunea curentă',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Deschideți transcrierea Markdown curată într-o filă nouă VS Code',
+    'export.htmlLabel': '$(file-code) HTML independent (.html)',
+    'export.htmlDetail': 'Salvați transcrierea HTML interactivă offline pe disc',
+    'export.failed': 'Exportul sesiunii a eșuat: {err}',
+    'export.saved': 'Sesiune exportată în {path}'
+  },
+  si: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'විසන්ධි වී ඇත',
+    'status.unknown': 'නොදන්නා',
+    'status.noFolder': 'විවෘත ෆෝල්ඩරයක් නැත',
+    'status.noWorkspaceSession': 'වැඩබිමෙහි සැසියක් නැත',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nක්‍රියාත්මක වන දේශීය Antigravity සේවාවක් හමු නොවීය\nපුවරුව විවෘත කිරීමට ක්ලික් කරන්න',
+    'status.session': 'සැසිය',
+    'status.model': 'ආකෘතිය',
+    'status.context': 'සන්දර්භය',
+    'status.limitUnknown': 'සීමාව නොදනී',
+    'status.plan': 'සැලසුම',
+    'status.poolsHeader': 'ආකෘති කෝටා සංචිත:',
+    'status.reset': 'යළි පිහිටුවීම',
+    'status.quotaCachedTag': 'හැඹිලිගත',
+    'status.quotaStaleTag': 'කල් ඉකුත් වූ',
+    'status.quotaMismatchTag': 'ගිණුම් නොගැලපීම',
+    'status.quotaErrorTag': 'දෝෂයකි',
+    'status.quotaFreshnessCached': 'කෝටා තත්ත්වය: හැඹිලිගත (සජීවී නොවේ)',
+    'status.quotaFreshnessBackoffCached': 'කෝටා තත්ත්වය: හැඹිලිගත (ඉල්ලීම් සීමා විරාමය)',
+    'status.quotaFreshnessStale': 'කෝටා තත්ත්වය: කල් ඉකුත් වී ඇත (යාවත්කාලීන කරන්න)',
+    'status.quotaFreshnessMismatch': 'කෝටා තත්ත්වය: ගිණුම නොගැලපේ (කෝටාව සඟවා ඇත)',
+    'status.quotaFreshnessError': 'කෝටා තත්ත්වය: යාවත්කාලීන කිරීමේ දෝෂයකි',
+    'status.clickOpen': 'Antigravity Context Viewer විවෘත කිරීමට ක්ලික් කරන්න',
+    'webview.selectSessionAria': 'Antigravity සැසිය තෝරන්න',
+    'webview.refreshTitle': 'වත්මන් සැසිය සහ කෝටාව යාවත්කාලීන කරන්න',
+    'webview.refreshBtn': 'යාවත්කාලීන කරන්න',
+    'webview.openTabTitle': 'සංස්කාරක ටැබයක සම්පූර්ණ පුවරුව විවෘත කරන්න',
+    'webview.openTabBtn': 'ටැබය',
+    'webview.noSession': 'සක්‍රීය සැසියක් නැත (Antigravity සඳහා රැඳී සිටියි)',
+    'webview.noWorkspaceSession': 'වත්මන් වැඩබිම සඳහා සැසියක් නැත',
+    'webview.noFolder': 'ෆෝල්ඩරයක් විවෘත කරන්න හෝ සැසියක් තෝරන්න',
+    'webview.autoTrackFmt': 'ස්වයංක්‍රීයව ලුහුබැඳීම ({title})',
+    'webview.currentSession': 'වත්මන් සැසිය',
+    'webview.filesTitle': 'මතකය, කුසලතා සහ MCP ගොනු',
+    'webview.filesEmpty': 'කියවිය හැකි සන්දර්භ ගොනු හමු නොවීය',
+    'webview.filesOpenHint': 'VS Code සංස්කාරකයේ විවෘත කරන්න',
+    'webview.filesCount': 'ගොනු {count}ක්',
+    'webview.filesToggle': 'සන්දර්භ ගොනු',
+    'session.currentWorkspace': 'වත්මන් වැඩබිම',
+    'session.noneFound': 'මාරු කළ හැකි Antigravity සැසියක් හමු නොවීය',
+    'session.autoTrack': 'සක්‍රීය සැසිය ස්වයංක්‍රීයව ලුහුබඳින්න',
+    'session.unpinDesc': 'අතින් ඇමිණීම ඉවත් කරන්න',
+    'session.enabledDesc': 'දැනට සක්‍රීයයි',
+    'session.autoTrackDetail': 'මෙම වැඩබිමේ නවතම සක්‍රීය සංවාදය ලුහුබඳින්න',
+    'session.pickPlaceholder': 'නිරීක්ෂණය කිරීමට Antigravity සැසියක් තෝරන්න',
+    'account.noneFound':
+      'සුරැකි ගිණුම් හමු නොවීය. පුරනය වීමට හෝ සක්‍රීය ගිණුම ආයාත කිරීමට Antigravity Context Viewer විවෘත කරන්න.',
+    'account.currentTag': 'වත්මන්',
+    'account.modeNoCred': 'හඳුනාගත් · අක්තපත්‍ර නැත',
+    'account.modeReauth': 'නැවත සත්‍යාපනය අවශ්‍යයි',
+    'account.modeOAuth': 'OAuth අවසර ලත්',
+    'account.modeImported': 'ආයාත කළ අක්තපත්‍ර',
+    'account.pickPlaceholder':
+      'මාරු වීමට Antigravity ගිණුමක් තෝරන්න (අක්තපත්‍ර යාවත්කාලීන කර කවුළුව නැවත පූරණය කරයි)',
+    'account.alreadyActive': 'මෙම ගිණුම දැනටමත් සක්‍රීයයි.',
+    'account.missingCredMsg':
+      '{label} ගිණුමට වලංගු OAuth අක්තපත්‍ර නොමැති බැවින් කෙලින්ම මාරු කළ නොහැක. පළමුව Google හරහා පුරනය වන්න.',
+    'account.reauthBtn': 'පුරනය වන්න',
+    'account.switchConfirmMsg':
+      '{email} ගිණුමට මාරු වී මෙම VS Code කවුළුව නැවත පූරණය කරන්නද?{activeNote}\nමෙය හවුල් දේශීය Antigravity අක්තපත්‍ර යාවත්කාලීන කරයි. කිසිදු උත්පාදනයක් ක්‍රියාත්මක නොවන බව තහවුරු කරන්න.',
+    'account.switchActiveNote': ' (වත්මන්: {activeEmail})',
+    'account.switchConfirmBtn': 'මාරු වී කවුළුව නැවත පූරණය කරන්න',
+    'account.reloadUnavailable': 'VS Code කවුළුව නැවත පූරණය කිරීමේ විධානය ක්‍රියාත්මක කළ නොහැක',
+    'account.reloadFailed': 'VS Code කවුළුව නැවත පූරණය කිරීමට අසමත් විය: {err}',
+    'file.openFailed': 'සන්දර්භ ගොනුව විවෘත කළ නොහැක: {err}',
+    'webview.exportBtn': 'නිර්යාත කරන්න',
+    'webview.exportTitle': 'වත්මන් සැසිය Markdown හෝ HTML ලෙස නිර්යාත කරන්න',
+    'webview.tabContext': 'සන්දර්භය',
+    'webview.tabQuota': 'කෝටාව',
+    'webview.tabTokens': 'භාවිතය',
+    'webview.loading': 'පුවරුව පූරණය වෙමින්…',
+    'webview.bootError': 'පුවරුව පූරණය වීම අවසන් නොවීය',
+    'webview.retryBtn': 'නැවත උත්සාහ කරන්න',
+    'webview.statusConnected': 'Antigravity වෙත සම්බන්ධයි',
+    'webview.statusWaiting': 'දේශීය Antigravity සේවාව සඳහා රැඳී සිටියි',
+    'webview.statusUnmatched': 'මෙම වැඩබිමේ ගැලපෙන සැසියක් නැත',
+    'webview.connBannerWaitingTitle': 'දේශීය Antigravity සේවාව සඳහා රැඳී සිටියි',
+    'webview.connBannerWaitingDesc':
+      'සජීවී සන්දර්භය සහ සැසි ටෙලිමෙට්‍රි ලබා ගැනීමට Antigravity ආරම්භ කරන්න.',
+    'webview.connBannerUnmatchedTitle': 'මෙම වැඩබිමේ ගැලපෙන සැසියක් නැත',
+    'webview.connBannerUnmatchedDesc':
+      'මෙම වැඩබිම සඳහා Antigravity හි සංවාදයක් ආරම්භ කරන්න හෝ ඉහළින් වෙනත් සැසියක් තෝරන්න.',
+    'webview.connBannerNoFolderTitle': 'වැඩබිම් ෆෝල්ඩරයක් විවෘත කර නැත',
+    'webview.connBannerNoFolderDesc':
+      'සජීවී සන්දර්භය පරීක්ෂා කිරීමට ෆෝල්ඩරයක් විවෘත කරන්න හෝ ඉහළින් සැසියක් තෝරන්න.',
+    'webview.openLogsBtn': 'ලොග් විවෘත කරන්න',
+    'webview.filesLoading': 'සන්දර්භ ගොනු පූරණය වෙමින්…',
+    'webview.filesLoadError':
+      'සන්දර්භ ගොනු පූරණය කිරීමට නොහැකි විය. සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+    'webview.filesOfflineError': 'Antigravity නොබැඳිව ඇති විට සන්දර්භ ගොනු පූරණය කළ නොහැක.',
+    'webview.filesStatusOffline': 'නොබැඳි',
+    'webview.filesStatusError': 'දෝෂය',
+    'webview.filesOpenError':
+      '"{name}" විවෘත කළ නොහැකි විය. ලැයිස්තුව නැවුම් කිරීමට උත්සාහ කරන්න හෝ ලොග් පරීක්ෂා කරන්න.',
+    'webview.dismissBtn': 'ඉවත් කරන්න',
+    'export.noSession': 'නිර්යාත කිරීමට සක්‍රීය Antigravity සැසියක් නොමැත.',
+    'export.pickPlaceholder': 'වත්මන් සැසිය සඳහා නිර්යාත ආකෘතිය තෝරන්න',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'නව VS Code ටැබයක පිරිසිදු Markdown පිටපත විවෘත කරන්න',
+    'export.htmlLabel': '$(file-code) ස්වාධීන HTML (.html)',
+    'export.htmlDetail': 'නොබැඳි අන්තර්ක්‍රියාකාරී HTML පිටපත තැටියට සුරකින්න',
+    'export.failed': 'සැසිය නිර්යාත කිරීමට අසමත් විය: {err}',
+    'export.saved': 'සැසිය {path} වෙත නිර්යාත කරන ලදී'
+  },
+  sv: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Frånkopplad',
+    'status.unknown': 'Okänd',
+    'status.noFolder': 'Ingen mapp öppen',
+    'status.noWorkspaceSession': 'Ingen session i arbetsytan',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nIngen lokal Antigravity-tjänst upptäcktes\nKlicka för att öppna panelen',
+    'status.session': 'Session',
+    'status.model': 'Modell',
+    'status.context': 'Kontext',
+    'status.limitUnknown': 'okänd gräns',
+    'status.plan': 'Plan',
+    'status.poolsHeader': 'Modellkvotpooler:',
+    'status.reset': 'Återställning',
+    'status.quotaCachedTag': 'Cachad',
+    'status.quotaStaleTag': 'Inaktuell',
+    'status.quotaMismatchTag': 'Annat konto',
+    'status.quotaErrorTag': 'Fel',
+    'status.quotaFreshnessCached': 'Kvotstatus: cachad (inte i realtid)',
+    'status.quotaFreshnessBackoffCached': 'Kvotstatus: cachad (paus p.g.a. anropsgräns)',
+    'status.quotaFreshnessStale': 'Kvotstatus: inaktuell (uppdatering krävs)',
+    'status.quotaFreshnessMismatch': 'Kvotstatus: kontot matchar inte (kvot dold)',
+    'status.quotaFreshnessError': 'Kvotstatus: uppdateringsfel',
+    'status.clickOpen': 'Klicka för att öppna Antigravity Context Viewer',
+    'webview.selectSessionAria': 'Välj Antigravity-session',
+    'webview.refreshTitle': 'Uppdatera aktuell session och kvot',
+    'webview.refreshBtn': 'Uppdatera',
+    'webview.openTabTitle': 'Öppna hela översiktspanelen i en redigerarflik',
+    'webview.openTabBtn': 'Flik',
+    'webview.noSession': 'Ingen aktiv session (väntar på Antigravity)',
+    'webview.noWorkspaceSession': 'Ingen session för aktuell arbetsyta',
+    'webview.noFolder': 'Öppna en mapp eller välj en session',
+    'webview.autoTrackFmt': 'Följ automatiskt ({title})',
+    'webview.currentSession': 'Aktuell session',
+    'webview.filesTitle': 'Minnes-, färdighets- och MCP-filer',
+    'webview.filesEmpty': 'Inga läsbara kontextfiler hittades',
+    'webview.filesOpenHint': 'Öppna i VS Code-redigeraren',
+    'webview.filesCount': '{count} filer',
+    'webview.filesToggle': 'Kontextfiler',
+    'session.currentWorkspace': 'Aktuell arbetsyta',
+    'session.noneFound': 'Ingen bytbar Antigravity-session hittades',
+    'session.autoTrack': 'Följ aktiv session automatiskt',
+    'session.unpinDesc': 'Släpp manuell fästning',
+    'session.enabledDesc': 'Aktiverad nu',
+    'session.autoTrackDetail': 'Följ den senaste aktiva konversationen i denna arbetsyta',
+    'session.pickPlaceholder': 'Välj en Antigravity-session att övervaka',
+    'account.noneFound':
+      'Inga sparade konton hittades. Öppna Antigravity Context Viewer för att logga in eller importera det aktiva kontot.',
+    'account.currentTag': 'Aktuellt',
+    'account.modeNoCred': 'Upptäckt · Inga autentiseringsuppgifter',
+    'account.modeReauth': 'Ny inloggning krävs',
+    'account.modeOAuth': 'OAuth-auktoriserad',
+    'account.modeImported': 'Importerade uppgifter',
+    'account.pickPlaceholder':
+      'Välj ett Antigravity-konto att växla till (uppdaterar uppgifter och läser in fönstret igen)',
+    'account.alreadyActive': 'Det här kontot är redan aktivt.',
+    'account.missingCredMsg':
+      'Kontot {label} saknar giltiga OAuth-uppgifter och kan inte växlas direkt. Logga in med Google först.',
+    'account.reauthBtn': 'Logga in',
+    'account.switchConfirmMsg':
+      'Växla till kontot {email} och läsa in detta VS Code-fönster igen?{activeNote}\nDetta uppdaterar delade lokala Antigravity-uppgifter mellan fönster. Kontrollera att ingen generering pågår.',
+    'account.switchActiveNote': ' (Aktuellt: {activeEmail})',
+    'account.switchConfirmBtn': 'Växla och läs in fönstret igen',
+    'account.reloadUnavailable': 'Kan inte anropa kommandot för att läsa in VS Code-fönstret igen',
+    'account.reloadFailed': 'Det gick inte att läsa in VS Code-fönstret igen: {err}',
+    'file.openFailed': 'Det gick inte att öppna kontextfilen: {err}',
+    'webview.exportBtn': 'Exportera',
+    'webview.exportTitle': 'Exportera aktuell session till Markdown eller HTML',
+    'webview.tabContext': 'Kontext',
+    'webview.tabQuota': 'Kvot',
+    'webview.tabTokens': 'Användning',
+    'webview.loading': 'Läser in översiktspanelen…',
+    'webview.bootError': 'Översiktspanelen lästes inte in klart',
+    'webview.retryBtn': 'Försök igen',
+    'webview.statusConnected': 'Ansluten till Antigravity',
+    'webview.statusWaiting': 'Väntar på lokal Antigravity-tjänst',
+    'webview.statusUnmatched': 'Ingen matchande session i denna arbetsyta',
+    'webview.connBannerWaitingTitle': 'Väntar på lokal Antigravity-tjänst',
+    'webview.connBannerWaitingDesc':
+      'Starta Antigravity för att strömma livekontext och sessionstelemetri.',
+    'webview.connBannerUnmatchedTitle': 'Ingen matchande session i denna arbetsyta',
+    'webview.connBannerUnmatchedDesc':
+      'Starta en konversation i Antigravity för den här arbetsytan eller välj en annan session ovan.',
+    'webview.connBannerNoFolderTitle': 'Ingen arbetsytamapp öppen',
+    'webview.connBannerNoFolderDesc':
+      'Öppna en mapp eller välj en session ovan för att inspektera livekontext.',
+    'webview.openLogsBtn': 'Öppna loggar',
+    'webview.filesLoading': 'Läser in kontextfiler…',
+    'webview.filesLoadError':
+      'Det gick inte att läsa in kontextfiler. Kontrollera anslutningen och försök igen.',
+    'webview.filesOfflineError':
+      'Det går inte att läsa in kontextfiler medan Antigravity är offline.',
+    'webview.filesStatusOffline': 'Offline',
+    'webview.filesStatusError': 'Fel',
+    'webview.filesOpenError':
+      'Det gick inte att öppna "{name}". Försök uppdatera listan eller kontrollera loggarna.',
+    'webview.dismissBtn': 'Stäng',
+    'export.noSession': 'Ingen aktiv Antigravity-session tillgänglig för export.',
+    'export.pickPlaceholder': 'Välj exportformat för aktuell session',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Öppna ren Markdown-utskrift i en ny VS Code-flik',
+    'export.htmlLabel': '$(file-code) Fristående HTML (.html)',
+    'export.htmlDetail': 'Spara interaktiv HTML-utskrift för offlinebruk på disk',
+    'export.failed': 'Det gick inte att exportera sessionen: {err}',
+    'export.saved': 'Sessionen exporterades till {path}'
+  },
+  uz: {
+    'app.name': 'Antigravity Context Viewer',
+    'status.disconnected': 'Uzilgan',
+    'status.unknown': 'Noma\u2018lum',
+    'status.noFolder': 'Ochiq jild yo\u2018q',
+    'status.noWorkspaceSession': 'Ish maydonida sessiya yo\u2018q',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nIshlab turgan mahalliy Antigravity xizmati aniqlanmadi\nPanelni ochish uchun bosing',
+    'status.session': 'Sessiya',
+    'status.model': 'Model',
+    'status.context': 'Kontekst',
+    'status.limitUnknown': 'chegara noma\u2018lum',
+    'status.plan': 'Tarif',
+    'status.poolsHeader': 'Model kvota havzalari:',
+    'status.reset': 'Tiklash',
+    'status.quotaCachedTag': 'Keshlangan',
+    'status.quotaStaleTag': 'Eskirgan',
+    'status.quotaMismatchTag': 'Hisob mos emas',
+    'status.quotaErrorTag': 'Xato',
+    'status.quotaFreshnessCached': 'Kvota holati: keshlangan (jonli emas)',
+    'status.quotaFreshnessBackoffCached': 'Kvota holati: keshlangan (so\u2018rov cheklovi kutishi)',
+    'status.quotaFreshnessStale': 'Kvota holati: eskirgan (yangilash zarur)',
+    'status.quotaFreshnessMismatch': 'Kvota holati: hisob mos kelmadi (kvota yashirilgan)',
+    'status.quotaFreshnessError': 'Kvota holati: yangilash xatosi',
+    'status.clickOpen': 'Antigravity Context Viewer panelini ochish uchun bosing',
+    'webview.selectSessionAria': 'Antigravity sessiyasini tanlash',
+    'webview.refreshTitle': 'Joriy sessiya va kvotani yangilash',
+    'webview.refreshBtn': 'Yangilash',
+    'webview.openTabTitle': 'To\u2018liq boshqaruv panelini muharrir varag\u2018ida ochish',
+    'webview.openTabBtn': 'Varaq',
+    'webview.noSession': 'Faol sessiya yo\u2018q (Antigravity kutilmoqda)',
+    'webview.noWorkspaceSession': 'Joriy ish maydoni uchun sessiya yo\u2018q',
+    'webview.noFolder': 'Jildni oching yoki sessiyani tanlang',
+    'webview.autoTrackFmt': 'Avtokuzatuv ({title})',
+    'webview.currentSession': 'Joriy sessiya',
+    'webview.filesTitle': 'Xotira, ko\u2018nikmalar va MCP fayllari',
+    'webview.filesEmpty': 'O\u2018qiladigan kontekst fayllari topilmadi',
+    'webview.filesOpenHint': 'VS Code muharririda ochish',
+    'webview.filesCount': '{count} ta fayl',
+    'webview.filesToggle': 'Kontekst fayllari',
+    'session.currentWorkspace': 'Joriy ish maydoni',
+    'session.noneFound': 'Almashtiriladigan Antigravity sessiyasi topilmadi',
+    'session.autoTrack': 'Faol sessiyani avtomatik kuzatish',
+    'session.unpinDesc': 'Qo\u2018lda qadashni bekor qilish',
+    'session.enabledDesc': 'Hozir yoqilgan',
+    'session.autoTrackDetail': 'Ushbu ish maydonidagi eng so\u2018nggi faol suhbatni kuzatish',
+    'session.pickPlaceholder': 'Kuzatish uchun Antigravity sessiyasini tanlang',
+    'account.noneFound':
+      'Saqlangan hisoblar topilmadi. Tizimga kirish yoki faol hisobni import qilish uchun Antigravity Context Viewer panelini oching.',
+    'account.currentTag': 'Joriy',
+    'account.modeNoCred': 'Aniqlandi · Hisob ma\u2018lumotlari yo\u2018q',
+    'account.modeReauth': 'Qayta tasdiqlash zarur',
+    'account.modeOAuth': 'OAuth tasdiqlangan',
+    'account.modeImported': 'Import qilingan ma\u2018lumotlar',
+    'account.pickPlaceholder':
+      'Almashtirish uchun Antigravity hisobini tanlang (ma\u2018lumotlarni yangilab oynani qayta yuklaydi)',
+    'account.alreadyActive': 'Ushbu hisob allaqachon faol.',
+    'account.missingCredMsg':
+      '{label} hisobida yaroqli OAuth ma\u2018lumotlari yo\u2018q va bevosita almashtirib bo\u2018lmaydi. Avval Google orqali kiring.',
+    'account.reauthBtn': 'Kirish',
+    'account.switchConfirmMsg':
+      '{email} hisobiga o\u2018tib, ushbu VS Code oynasi qayta yuklansinmi?{activeNote}\nBu umumiy mahalliy Antigravity ma\u2018lumotlarini yangilaydi. Generatsiya ketmayotganiga ishonch hosil qiling.',
+    'account.switchActiveNote': ' (Joriy: {activeEmail})',
+    'account.switchConfirmBtn': 'Almashtirish va oynani qayta yuklash',
+    'account.reloadUnavailable':
+      'VS Code oynasini qayta yuklash buyrug\u2018ini chaqirib bo\u2018lmadi',
+    'account.reloadFailed': 'VS Code oynasini qayta yuklash amalga oshmadi: {err}',
+    'file.openFailed': 'Kontekst faylini ochib bo\u2018lmadi: {err}',
+    'webview.exportBtn': 'Eksport',
+    'webview.exportTitle': 'Joriy sessiyani Markdown yoki HTML formatiga eksport qilish',
+    'webview.tabContext': 'Kontekst',
+    'webview.tabQuota': 'Kvota',
+    'webview.tabTokens': 'Foydalanish',
+    'webview.loading': 'Panel yuklanmoqda…',
+    'webview.bootError': 'Panelni yuklash yakunlanmadi',
+    'webview.retryBtn': 'Qayta urinish',
+    'webview.statusConnected': 'Antigravity bilan ulangan',
+    'webview.statusWaiting': 'Mahalliy Antigravity xizmati kutilmoqda',
+    'webview.statusUnmatched': 'Ushbu ish maydonida mos sessiya yo\u2018q',
+    'webview.connBannerWaitingTitle': 'Mahalliy Antigravity xizmati kutilmoqda',
+    'webview.connBannerWaitingDesc':
+      'Jonli kontekst va sessiya telemetriyasini olish uchun Antigravity dasturini ishga tushiring.',
+    'webview.connBannerUnmatchedTitle': 'Ushbu ish maydonida mos sessiya yo\u2018q',
+    'webview.connBannerUnmatchedDesc':
+      'Ushbu ish maydoni uchun Antigravity ichida suhbat boshlang yoki yuqoridan boshqa sessiyani tanlang.',
+    'webview.connBannerNoFolderTitle': 'Ish maydoni jildi ochilmagan',
+    'webview.connBannerNoFolderDesc':
+      'Jonli kontekstni ko\u2018rish uchun jild oching yoki yuqoridan sessiyani tanlang.',
+    'webview.openLogsBtn': 'Jurnallarni ochish',
+    'webview.filesLoading': 'Kontekst fayllari yuklanmoqda…',
+    'webview.filesLoadError':
+      'Kontekst fayllarini yuklab bo\u2018lmadi. Ulanishni tekshirib, qayta urinib ko\u2018ring.',
+    'webview.filesOfflineError':
+      'Antigravity oflayn bo\u2018lgani uchun kontekst fayllarini yuklab bo\u2018lmadi.',
+    'webview.filesStatusOffline': 'Oflayn',
+    'webview.filesStatusError': 'Xatolik',
+    'webview.filesOpenError':
+      '"{name}" faylini ochib bo\u2018lmadi. Ro\u2018yxatni yangilab ko\u2018ring yoki jurnallarni tekshiring.',
+    'webview.dismissBtn': 'Yopish',
+    'export.noSession': 'Eksport qilish uchun faol Antigravity sessiyasi mavjud emas.',
+    'export.pickPlaceholder': 'Joriy sessiya uchun eksport formatini tanlang',
+    'export.mdLabel': '$(markdown) Markdown (.md)',
+    'export.mdDetail': 'Toza Markdown yozuvini yangi VS Code varag\u2018ida ochish',
+    'export.htmlLabel': '$(file-code) Mustaqil HTML (.html)',
+    'export.htmlDetail': 'Interaktiv oflayn HTML yozuvini diskka saqlash',
+    'export.failed': 'Sessiyani eksport qilib bo\u2018lmadi: {err}',
+    'export.saved': 'Sessiya {path} manziliga eksport qilindi'
   }
 };
 
@@ -1760,13 +3464,32 @@ function resolveVscodeLang(rawLang) {
   let resolved = 'en';
   if (s) {
     const low = s.toLowerCase();
-    if (low === 'zh-tw' || low === 'zh-hk' || low === 'zh-mo' || low.startsWith('zh-hant')) resolved = 'zh-TW';
-    else if (low === 'zh' || low === 'zh-cn' || low === 'zh-sg' || low.startsWith('zh-hans') || low.startsWith('zh-')) resolved = 'zh-CN';
+    if (low === 'zh-tw' || low === 'zh-hk' || low === 'zh-mo' || low.startsWith('zh-hant'))
+      resolved = 'zh-TW';
+    else if (
+      low === 'zh' ||
+      low === 'zh-cn' ||
+      low === 'zh-sg' ||
+      low.startsWith('zh-hans') ||
+      low.startsWith('zh-')
+    )
+      resolved = 'zh-CN';
     else if (low === 'pt-br' || low.startsWith('pt')) resolved = 'pt-BR';
-    else if (low === 'nb' || low.startsWith('nb-') || low === 'no' || low.startsWith('no-')) resolved = 'nb-NO';
+    else if (low === 'nb' || low.startsWith('nb-') || low === 'no' || low.startsWith('no-'))
+      resolved = 'nb-NO';
+    else if (low === 'es-419') resolved = 'es-419';
+    else if (low.startsWith('es-')) {
+      const region = low.slice(3).split('-')[0];
+      resolved = VSCODE_LATAM_ES_REGIONS.has(region) ? 'es-419' : 'es';
+    } else if (low === 'tl' || low.startsWith('tl-') || low === 'fil' || low.startsWith('fil-'))
+      resolved = 'fil';
+    else if (low === 'cz' || low === 'cs' || low.startsWith('cs-')) resolved = 'cs';
+    else if (low === 'in' || low.startsWith('in-')) resolved = 'id';
     else {
       const base = low.split('-')[0];
-      const exact = SUPPORTED_VSCODE_LOCALES.find(c => c.toLowerCase() === low || c.toLowerCase() === base);
+      const exact = SUPPORTED_VSCODE_LOCALES.find(
+        (c) => c.toLowerCase() === low || c.toLowerCase() === base
+      );
       resolved = exact || 'en';
     }
   }
@@ -1785,7 +3508,9 @@ function t(rawLang, key, params = null) {
   let template = dict[key];
   if (typeof template !== 'string') template = MESSAGES.en[key] || key;
   if (params && typeof params === 'object') {
-    template = template.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined && params[k] !== null ? String(params[k]) : ''));
+    template = template.replace(/\{(\w+)\}/g, (_, k) =>
+      params[k] !== undefined && params[k] !== null ? String(params[k]) : ''
+    );
   }
   return template;
 }
@@ -1809,7 +3534,13 @@ function getWebviewLocaleStrings(rawLang) {
 function normalizePanelLocaleCode(rawLang) {
   if (typeof rawLang !== 'string') return null;
   const trimmed = rawLang.trim();
-  if (!trimmed || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('\0')) {
+  if (
+    !trimmed ||
+    trimmed.includes('..') ||
+    trimmed.includes('/') ||
+    trimmed.includes('\\') ||
+    trimmed.includes('\0')
+  ) {
     return null;
   }
   if (!SAFE_RAW_LOCALE_RE.test(trimmed)) return null;
@@ -1830,7 +3561,8 @@ function loadPanelLocaleBundle(rawLang, runtimeDir, options = {}) {
   if (!canonical) {
     if (trimmed) {
       const low = trimmed.toLowerCase().replace(/_/g, '-');
-      const isBuiltin = low === 'en' || low.startsWith('en-') || low === 'zh' || low.startsWith('zh-');
+      const isBuiltin =
+        low === 'en' || low.startsWith('en-') || low === 'zh' || low.startsWith('zh-');
       if (!isBuiltin) {
         localeCacheStats.panelRejected += 1;
       }
@@ -1848,7 +3580,10 @@ function loadPanelLocaleBundle(rawLang, runtimeDir, options = {}) {
 
   const storePanelCacheEntry = (val) => {
     if (options.bypassCache) return;
-    if (panelLocaleBundleCache.size >= MAX_PANEL_LOCALE_CACHE_ENTRIES && !panelLocaleBundleCache.has(cacheKey)) {
+    if (
+      panelLocaleBundleCache.size >= MAX_PANEL_LOCALE_CACHE_ENTRIES &&
+      !panelLocaleBundleCache.has(cacheKey)
+    ) {
       const oldestKey = panelLocaleBundleCache.keys().next().value;
       if (oldestKey !== undefined) panelLocaleBundleCache.delete(oldestKey);
     }
@@ -1884,7 +3619,7 @@ function loadPanelLocaleBundle(rawLang, runtimeDir, options = {}) {
         return frozen;
       }
       localeCacheStats.panelRejected += 1;
-    } catch { }
+    } catch {}
   }
   storePanelCacheEntry(null);
   return null;

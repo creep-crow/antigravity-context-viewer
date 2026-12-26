@@ -4,6 +4,8 @@
   const FRONTEND_CACHE_LIMIT = 1000;
   const MICRO_BATCH_DELAY_MS = 80;
   const STREAM_DEBOUNCE_MS = 240;
+  const DEFAULT_THOUGHT_STREAM_QUIET_MS = 550;
+  const TYPING_BURST_YIELD_MS = 220;
   const MAX_BATCH_SIZE = 24;
   const SLICE_BUDGET_MS = 6;
   const MAX_TRACKED_NODES = 2000;
@@ -16,6 +18,16 @@
   const NODE_FILTER_REJECT = 2;
   const NODE_FILTER_SKIP = 3;
   const WINDOWS_MINIMIZED_COORD_THRESHOLD = -30000;
+
+  const THOUGHT_INLINE_TAGS = new Set([
+    'SPAN', 'EM', 'STRONG', 'B', 'I', 'U', 'SMALL', 'MARK', 'SUB', 'SUP', 'FONT', 'A'
+  ]);
+  const THOUGHT_COMPLEX_CONTAINER_TAGS = new Set([
+    'PRE', 'CODE', 'KBD', 'SAMP', 'BUTTON', 'SUMMARY', 'DETAILS', 'TABLE',
+    'UL', 'OL', 'DL', 'NAV', 'HEADER', 'FOOTER', 'FORM', 'SVG'
+  ]);
+  const COMPLETED_THOUGHT_HEADER_RE = /\b(?:Thought\s+for|Worked\s+for)\b|^Thought(?:\.{3}|\u2026)?(?:\s*[\u203a>\u2304v])?$|\u5df2\u601d\u8003|\u601d\u8003\u4e86|\u5df2\u5de5\u4f5c/i;
+  const ACTIVE_THOUGHT_HEADER_RE = /\bThinking\b|\u601d\u8003\u4e2d/i;
 
   const ACTION_PREFIX_MAP = {
     'zh-CN': {
@@ -358,11 +370,18 @@
     '[data-testid="assistant-markdown"]',
     '[data-testid="response-markdown"]',
     '[data-testid="final-response"]',
+    '[data-testid="planner-response-text"]',
+    '[data-testid="assistant-response-text"]',
+    '[data-testid="model-response-text"]',
     '[class*="markdown-body" i]',
     '[class*="markdown-content" i]'
   ].join(', ');
 
   const THOUGHT_BODY_SELECTORS = [
+    '[data-testid="thinking-collapsible-content"]',
+    '[data-testid="thought-collapsible-content"]',
+    '[data-testid*="thinking-collapsible-content" i]',
+    '[data-testid*="thought-collapsible-content" i]',
     '[data-testid*="thought-content" i]',
     '[data-testid*="thought-body" i]',
     '[data-testid*="thinking-content" i]',
@@ -464,12 +483,16 @@
 
   function isInsideThoughtBody(el) {
     if (!el || el.nodeType !== 1) return false;
+    if (isThinkingCollapsibleTriggerElement(el) || isInsideButtonOrOfficialResponse(el)) {
+      return false;
+    }
     if (safeClosest(el, THOUGHT_BODY_SELECTORS)) return true;
     const thoughtHost = safeClosest(el, THOUGHT_CONTAINER_SELECTORS);
-    if (!thoughtHost) return false;
-    const tag = el.tagName ? el.tagName.toUpperCase() : '';
-    if (tag === 'P' || tag === 'LI' || safeClosest(el, 'p, li')) return true;
-    return false;
+    if (thoughtHost) {
+      const tag = el.tagName ? el.tagName.toUpperCase() : '';
+      if (tag === 'P' || tag === 'LI' || safeClosest(el, 'p, li')) return true;
+    }
+    return Boolean(findTriggerBasedThoughtInfo(el));
   }
 
   const HARD_FORBIDDEN_CLASS_TOKENS = new Set([
@@ -488,7 +511,38 @@
   const MARKDOWN_TESTIDS = new Set([
     'assistant-markdown',
     'response-markdown',
-    'final-response'
+    'final-response',
+    'planner-response-text',
+    'assistant-response-text',
+    'model-response-text'
+  ]);
+
+  const OFFICIAL_RESPONSE_TESTIDS = new Set([
+    'planner-response-text',
+    'assistant-response-text',
+    'model-response-text',
+    'final-response',
+    'assistant-markdown',
+    'response-markdown'
+  ]);
+
+  const TRIGGER_SEARCH_STOP_TAGS = new Set([
+    'MAIN',
+    'BODY',
+    'HTML'
+  ]);
+
+  const TRIGGER_SEARCH_STOP_TESTIDS = new Set([
+    'agent-response',
+    'assistant-message',
+    'worked-for-collapsible',
+    'conversation-view',
+    'message-list'
+  ]);
+
+  const TRIGGER_PARENT_HARD_STOP_TESTIDS = new Set([
+    'conversation-view',
+    'message-list'
   ]);
 
   const SESSION_CONTAINER_ATTRS = [
@@ -544,6 +598,18 @@
     return '';
   }
 
+  function isThoughtBodyTestIdLower(testIdLower) {
+    if (!testIdLower || testIdLower.includes('trigger')) return false;
+    return (
+      testIdLower.includes('thinking-collapsible-content')
+      || testIdLower.includes('thought-collapsible-content')
+      || testIdLower.includes('thought-content')
+      || testIdLower.includes('thought-body')
+      || testIdLower.includes('thinking-content')
+      || testIdLower.includes('thinking-body')
+    );
+  }
+
   function applyTestIdAncestryFlags(testId, flags) {
     if (!testId) return flags;
     if (USER_TESTIDS.has(testId)) return ANCESTRY_FLAG_HARD_FORBIDDEN;
@@ -551,15 +617,13 @@
     if (testIdLower.includes('terminal') || testIdLower.includes('code-block')) {
       return ANCESTRY_FLAG_HARD_FORBIDDEN;
     }
-    if (MARKDOWN_TESTIDS.has(testId)) {
+    if (OFFICIAL_RESPONSE_TESTIDS.has(testId) || OFFICIAL_RESPONSE_TESTIDS.has(testIdLower)) {
+      return ANCESTRY_FLAG_HARD_FORBIDDEN;
+    }
+    if (MARKDOWN_TESTIDS.has(testId) || MARKDOWN_TESTIDS.has(testIdLower)) {
       flags |= ANCESTRY_FLAG_MARKDOWN_BODY;
     }
-    if (
-      testIdLower.includes('thought-content')
-      || testIdLower.includes('thought-body')
-      || testIdLower.includes('thinking-content')
-      || testIdLower.includes('thinking-body')
-    ) {
+    if (isThoughtBodyTestIdLower(testIdLower)) {
       flags |= ANCESTRY_FLAG_THOUGHT_BODY | ANCESTRY_FLAG_THOUGHT_CONTAINER;
     } else if (
       testId === 'worked-for-collapsible'
@@ -706,6 +770,411 @@
       if (!insideThoughtBody) return true;
     }
     return false;
+  }
+
+  function isInsideThoughtBodyFromFlags(flags) {
+    return (flags & ANCESTRY_FLAG_THOUGHT_BODY) !== 0
+      || (((flags & ANCESTRY_FLAG_THOUGHT_CONTAINER) !== 0) && ((flags & ANCESTRY_FLAG_PARA_OR_LI) !== 0));
+  }
+
+  function getPrevElementSiblingSafe(el) {
+    if (!el) return null;
+    if (el.previousElementSibling !== undefined) return el.previousElementSibling;
+    const parent = el.parentElement || el.parentNode;
+    if (!parent) return null;
+    const kids = parent.children || parent.childNodes;
+    if (!kids || typeof kids.length !== 'number') return null;
+    let prev = null;
+    for (let i = 0; i < kids.length; i++) {
+      const ch = kids[i];
+      if (ch === el) return prev;
+      if (ch && ch.nodeType === 1) prev = ch;
+    }
+    return null;
+  }
+
+  function getFirstElementChildSafe(el) {
+    if (!el) return null;
+    if (el.firstElementChild !== undefined) return el.firstElementChild;
+    const kids = el.children || el.childNodes;
+    if (!kids || typeof kids.length !== 'number') return null;
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i] && kids[i].nodeType === 1) return kids[i];
+    }
+    return null;
+  }
+
+  function containsNodeSafe(rootEl, targetNode) {
+    if (!rootEl || !targetNode) return false;
+    if (typeof rootEl.contains === 'function') {
+      try { return rootEl.contains(targetNode); } catch { }
+    }
+    let cur = targetNode;
+    let depth = 0;
+    while (cur && depth < 48) {
+      if (cur === rootEl) return true;
+      cur = cur.parentElement || cur.parentNode;
+      depth++;
+    }
+    return false;
+  }
+
+  function readBoundedHeaderText(el) {
+    if (!el) return '';
+    if (el.nodeType === 3) return String(el.nodeValue || '');
+    const stack = [el];
+    let out = '';
+    let visited = 0;
+    while (stack.length > 0 && visited < 24 && out.length < 160) {
+      const cur = stack.pop();
+      if (!cur) continue;
+      visited++;
+      if (cur.nodeType === 3) {
+        out += String(cur.nodeValue || '');
+      } else if (cur.nodeType === 1) {
+        const tag = cur.tagName ? String(cur.tagName).toUpperCase() : '';
+        if (FORBIDDEN_TAGS.has(tag)) continue;
+        const kids = cur.childNodes;
+        if (kids && kids.length > 0) {
+          for (let i = kids.length - 1; i >= 0; i--) {
+            stack.push(kids[i]);
+          }
+        } else if (cur === el && typeof cur.textContent === 'string') {
+          out += cur.textContent;
+        }
+      }
+    }
+    return out;
+  }
+
+  function getElementChildCountSafe(el) {
+    if (!el || el.nodeType !== 1) return 0;
+    if (typeof el.childElementCount === 'number') return el.childElementCount;
+    if (el.children && typeof el.children.length === 'number') return el.children.length;
+    const kids = el.childNodes;
+    if (!kids || typeof kids.length !== 'number') return 0;
+    let count = 0;
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i] && kids[i].nodeType === 1) count++;
+    }
+    return count;
+  }
+
+  function isExplicitThinkingTriggerTestId(rawTestId) {
+    if (!rawTestId) return false;
+    const tid = String(rawTestId).trim().toLowerCase();
+    return tid === 'thinking-collapsible-trigger' || tid === 'thought-collapsible-trigger';
+  }
+
+  function isThinkingCollapsibleTriggerElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tid = typeof el.getAttribute === 'function' ? el.getAttribute('data-testid') : '';
+    if (isExplicitThinkingTriggerTestId(tid)) return true;
+    const tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+    if (tag === 'BUTTON') {
+      const txt = readBoundedHeaderText(el).trim();
+      if (txt && (COMPLETED_THOUGHT_HEADER_RE.test(txt) || ACTIVE_THOUGHT_HEADER_RE.test(txt))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isInsideButtonOrOfficialResponse(el) {
+    let cur = el;
+    let depth = 0;
+    while (cur && cur.nodeType === 1 && depth < 16) {
+      const tag = cur.tagName ? String(cur.tagName).toUpperCase() : '';
+      if (tag === 'BUTTON' || tag === 'SUMMARY') return true;
+      if (typeof cur.getAttribute === 'function') {
+        if (cur.getAttribute('role') === 'button') return true;
+        const tid = cur.getAttribute('data-testid');
+        if (tid) {
+          const tidLower = String(tid).trim().toLowerCase();
+          if (isExplicitThinkingTriggerTestId(tidLower)) return true;
+          if (OFFICIAL_RESPONSE_TESTIDS.has(tid) || OFFICIAL_RESPONSE_TESTIDS.has(tidLower)) {
+            return true;
+          }
+        }
+      }
+      if (TRIGGER_SEARCH_STOP_TAGS.has(tag)) break;
+      cur = cur.parentElement;
+      depth++;
+    }
+    return false;
+  }
+
+  function isSingleElementBodyBlockFeature(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+    if (tag === 'P' || tag === 'LI' || tag === 'PRE') return true;
+    const clsLower = readElementClassName(el).toLowerCase();
+    if (clsLower.includes('markdown-body') || clsLower.includes('markdown-content')) return true;
+    if (typeof el.getAttribute === 'function') {
+      if (el.getAttribute('data-markdown-root') !== null) return true;
+      if (el.getAttribute('data-ag-thought-body') === 'true') return true;
+      const tid = el.getAttribute('data-testid');
+      if (tid) {
+        const tidLower = String(tid).trim().toLowerCase();
+        if (
+          OFFICIAL_RESPONSE_TESTIDS.has(tidLower)
+          || (!tidLower.includes('trigger') && tidLower.includes('collapsible-content'))
+          || isThoughtBodyTestIdLower(tidLower)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function isOrContainsBodyContentBlock(rootEl) {
+    if (!rootEl || rootEl.nodeType !== 1) return false;
+    if (isSingleElementBodyBlockFeature(rootEl)) return true;
+    if (typeof rootEl.querySelector === 'function') {
+      try {
+        if (rootEl.querySelector('p, li, pre, .markdown-body, [data-markdown-root], [data-testid*="collapsible-content" i], [data-ag-thought-body="true"]')) {
+          return true;
+        }
+      } catch { }
+    }
+    const stack = [rootEl];
+    let visited = 0;
+    while (stack.length > 0 && visited < 96) {
+      const cur = stack.pop();
+      if (!cur || cur.nodeType !== 1) continue;
+      visited++;
+      if (cur !== rootEl && isSingleElementBodyBlockFeature(cur)) return true;
+      const kids = cur.children || cur.childNodes;
+      if (kids && kids.length > 0) {
+        for (let i = kids.length - 1; i >= 0; i--) {
+          if (kids[i] && kids[i].nodeType === 1) stack.push(kids[i]);
+        }
+      }
+    }
+    return false;
+  }
+
+  function hasNonEmptyDirectTextNode(el) {
+    const kids = el && el.childNodes;
+    if (!kids || typeof kids.length !== 'number') return false;
+    for (let i = 0; i < kids.length; i++) {
+      const ch = kids[i];
+      if (ch && ch.nodeType === 3 && String(ch.nodeValue || '').trim()) return true;
+    }
+    return false;
+  }
+
+  function hasPrecedingBodyBlockInParent(parentEl, targetChild, triggerSib) {
+    const kids = parentEl.children || parentEl.childNodes;
+    if (!kids || typeof kids.length !== 'number') return false;
+    for (let i = 0; i < kids.length; i++) {
+      const k = kids[i];
+      if (k === targetChild) break;
+      if (!k || k.nodeType !== 1 || k === triggerSib) continue;
+      if (isOrContainsBodyContentBlock(k)) return true;
+    }
+    return false;
+  }
+
+  function isTriggerSearchStopNode(el) {
+    if (!el || el.nodeType !== 1) return true;
+    const tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+    if (TRIGGER_SEARCH_STOP_TAGS.has(tag)) return true;
+    if (typeof el.getAttribute === 'function') {
+      const tid = el.getAttribute('data-testid');
+      if (tid && TRIGGER_SEARCH_STOP_TESTIDS.has(String(tid).trim().toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function canParentHostTriggerPairFast(parentEl) {
+    if (!parentEl || parentEl.nodeType !== 1) return false;
+    const pTag = parentEl.tagName ? String(parentEl.tagName).toUpperCase() : '';
+    if (pTag === 'HTML') return false;
+    const count = getElementChildCountSafe(parentEl);
+    if (count < 2 || count > 24) return false;
+    const pTid = typeof parentEl.getAttribute === 'function'
+      ? String(parentEl.getAttribute('data-testid') || '').trim().toLowerCase()
+      : '';
+    if (pTid && TRIGGER_PARENT_HARD_STOP_TESTIDS.has(pTid)) return false;
+    return true;
+  }
+
+  function findTriggerBasedThoughtInfo(el) {
+    if (!el || el.nodeType !== 1) return null;
+    if (isTriggerSearchStopNode(el)) return null;
+    if (isThinkingCollapsibleTriggerElement(el) || isInsideButtonOrOfficialResponse(el)) {
+      return null;
+    }
+    let child = el;
+    let depth = 0;
+    while (child && child.nodeType === 1 && depth < 10) {
+      if (depth > 0 && isTriggerSearchStopNode(child)) break;
+      const cur = child.parentElement;
+      if (!cur || cur.nodeType !== 1) break;
+      const curTag = cur.tagName ? String(cur.tagName).toUpperCase() : '';
+      if (curTag === 'HTML') break;
+      const curTid = typeof cur.getAttribute === 'function'
+        ? String(cur.getAttribute('data-testid') || '').trim().toLowerCase()
+        : '';
+      if (curTid && TRIGGER_PARENT_HARD_STOP_TESTIDS.has(curTid)) break;
+
+      const curChildCount = getElementChildCountSafe(cur);
+      if (curChildCount >= 2 && curChildCount <= 24) {
+        let sib = getPrevElementSiblingSafe(child);
+        let hop = 0;
+        while (sib && hop < 2) {
+          if (isOrContainsBodyContentBlock(sib)) {
+            break;
+          }
+          if (isThinkingCollapsibleTriggerElement(sib)) {
+            if (!hasPrecedingBodyBlockInParent(cur, child, sib)) {
+              return { headerEl: sib, bodyEl: child, cardEl: cur };
+            }
+            break;
+          }
+          const sibTid = typeof sib.getAttribute === 'function'
+            ? String(sib.getAttribute('data-testid') || '').trim().toLowerCase()
+            : '';
+          if (
+            !TRIGGER_SEARCH_STOP_TESTIDS.has(sibTid)
+            && !OFFICIAL_RESPONSE_TESTIDS.has(sibTid)
+            && getElementChildCountSafe(sib) === 1
+            && !hasNonEmptyDirectTextNode(sib)
+          ) {
+            const onlyChildTrigger = getFirstElementChildSafe(sib);
+            if (onlyChildTrigger) {
+              const onlyTid = typeof onlyChildTrigger.getAttribute === 'function'
+                ? onlyChildTrigger.getAttribute('data-testid')
+                : '';
+              const ariaExpanded = typeof onlyChildTrigger.getAttribute === 'function'
+                ? onlyChildTrigger.getAttribute('aria-expanded')
+                : null;
+              const dataState = typeof onlyChildTrigger.getAttribute === 'function'
+                ? onlyChildTrigger.getAttribute('data-state')
+                : null;
+              if (
+                isExplicitThinkingTriggerTestId(onlyTid)
+                && ariaExpanded !== 'false'
+                && dataState !== 'closed'
+                && !hasPrecedingBodyBlockInParent(cur, child, sib)
+              ) {
+                return { headerEl: onlyChildTrigger, bodyEl: child, cardEl: cur };
+              }
+            }
+          }
+          sib = getPrevElementSiblingSafe(sib);
+          hop++;
+        }
+      }
+
+      child = cur;
+      depth++;
+    }
+    return null;
+  }
+
+  function hasElementActiveThoughtAnimClass(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const cls = readElementClassName(el);
+    if (!cls) return false;
+    const tokens = cls.split(/\s+/);
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i] === 'animate-shimmer-text' || tokens[i] === 'animate-pulse') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function hasHeaderActiveAnimation(headerEl) {
+    if (!headerEl || headerEl.nodeType !== 1) return false;
+    if (hasElementActiveThoughtAnimClass(headerEl)) return true;
+    if (typeof headerEl.querySelector === 'function') {
+      try {
+        return Boolean(headerEl.querySelector('.animate-shimmer-text, .animate-pulse'));
+      } catch { }
+    }
+    const stack = [headerEl];
+    let visited = 0;
+    while (stack.length > 0 && visited < 32) {
+      const cur = stack.pop();
+      if (!cur || cur.nodeType !== 1) continue;
+      visited++;
+      if (cur !== headerEl && hasElementActiveThoughtAnimClass(cur)) return true;
+      const kids = cur.children || cur.childNodes;
+      if (kids && kids.length > 0) {
+        for (let i = kids.length - 1; i >= 0; i--) {
+          if (kids[i] && kids[i].nodeType === 1) stack.push(kids[i]);
+        }
+      }
+    }
+    return false;
+  }
+
+  function readHeaderDataActiveValue(headerEl) {
+    if (!headerEl || headerEl.nodeType !== 1) return null;
+    if (typeof headerEl.getAttribute === 'function') {
+      const direct = headerEl.getAttribute('data-active');
+      if (direct === 'true' || direct === 'false') return direct;
+    }
+    if (getElementChildCountSafe(headerEl) === 1) {
+      const onlyChild = getFirstElementChildSafe(headerEl);
+      if (onlyChild && typeof onlyChild.getAttribute === 'function') {
+        const inner = onlyChild.getAttribute('data-active');
+        if (inner === 'true' || inner === 'false') return inner;
+      }
+    }
+    return null;
+  }
+
+  function isSelfThoughtBodyContainer(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (typeof el.getAttribute === 'function') {
+      if (el.getAttribute('data-ag-thought-body') === 'true') return true;
+      const tid = String(el.getAttribute('data-testid') || '').toLowerCase();
+      if (isThoughtBodyTestIdLower(tid)) {
+        return true;
+      }
+    }
+    const cls = readElementClassName(el).toLowerCase();
+    if (cls.includes('trigger')) return false;
+    return (
+      cls.includes('thinking-collapsible-content')
+      || cls.includes('thought-collapsible-content')
+      || cls.includes('thought-content')
+      || cls.includes('thought-body')
+      || cls.includes('thinking-content')
+      || cls.includes('thinking-body')
+    );
+  }
+
+  function isSingleThoughtCardElement(el) {
+    if (!el || el.nodeType !== 1 || isSelfThoughtBodyContainer(el)) return false;
+    const tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+    if (tag === 'BUTTON' || tag === 'SUMMARY') return false;
+    if (tag === 'DETAILS') return true;
+    const tid = typeof el.getAttribute === 'function'
+      ? String(el.getAttribute('data-testid') || '')
+      : '';
+    const tidLower = tid.toLowerCase();
+    if (
+      tidLower.includes('trigger')
+      || tid === 'worked-for-collapsible'
+      || tid === 'agent-response'
+      || tid === 'assistant-message'
+      || tid === 'conversation-view'
+      || tid === 'message-list'
+    ) {
+      return false;
+    }
+    if (tidLower.includes('thought') || tidLower.includes('thinking')) return true;
+    const clsLower = readElementClassName(el).toLowerCase();
+    if (clsLower.includes('steps-timeline')) return false;
+    return clsLower.includes('thought') || clsLower.includes('thinking');
   }
 
   function isForbiddenElement(el) {
@@ -1019,6 +1488,9 @@
     const streamDebounceMs = Number.isFinite(Number(options.streamDebounceMs))
       ? Math.max(0, Number(options.streamDebounceMs))
       : STREAM_DEBOUNCE_MS;
+    const thoughtStreamQuietMs = Number.isFinite(Number(options.thoughtStreamQuietMs))
+      ? Math.max(0, Number(options.thoughtStreamQuietMs))
+      : DEFAULT_THOUGHT_STREAM_QUIET_MS;
     const sliceBudgetMs = Number.isFinite(Number(options.sliceBudgetMs)) && Number(options.sliceBudgetMs) > 0
       ? Number(options.sliceBudgetMs)
       : SLICE_BUDGET_MS;
@@ -1035,7 +1507,9 @@
     let storageListenerAttached = false;
     let pendingRescanOnVisible = false;
     let scanScheduled = false;
+    let scanTimerIsTypingYield = false;
     let scanTimer = null;
+    let typingApplyTimer = null;
     let sliceRafHandle = null;
     let batchTimer = null;
     let lastKnownRoutePath = '';
@@ -1075,12 +1549,19 @@
     const queuedSnapshotByNode = new WeakMap();
     const processedStateByNode = new WeakMap();
     const streamBaseByNode = new WeakMap();
+    const collapsedFollowerByNode = new WeakMap();
     let forbiddenByElement = new WeakMap();
     let ancestryFlagsByElement = new WeakMap();
+    let triggerThoughtInfoByElement = new WeakMap();
+    let forbiddenCachesPopulated = false;
     const trackedNodes = new Set();
     const markedElements = new Set();
+    let nextTrackedPruneThreshold = MAX_TRACKED_NODES + 200;
+    let nextMarkedPruneThreshold = MAX_MARKED_ELEMENTS + 150;
     const streamDebounceTimers = new Map();
+    const thoughtQuietStates = new Map();
     const pendingScanRoots = new Set();
+    const typingDeferredApplies = [];
     let fastSkipHits = 0;
     let regexEvalCount = 0;
     let forbiddenEvalCount = 0;
@@ -1090,6 +1571,99 @@
       return (typeof performance !== 'undefined' && typeof performance.now === 'function')
         ? performance.now()
         : Date.now();
+    }
+
+    function readLastTypingTimestamp() {
+      const globalRaw = typeof globalThis !== 'undefined' ? globalThis.__AG_METER_LAST_TYPING_AT__ : undefined;
+      if (globalRaw !== undefined) {
+        const n = Number(globalRaw) || 0;
+        return n > 0 ? n : 0;
+      }
+      const winRaw = win ? win.__AG_METER_LAST_TYPING_AT__ : undefined;
+      const wn = Number(winRaw) || 0;
+      return wn > 0 ? wn : 0;
+    }
+
+    function resolveClockForTypingTimestamp(lastTypingAt) {
+      if (typeof options.now === 'function') {
+        const customNow = Number(options.now());
+        if (Number.isFinite(customNow)) {
+          if (lastTypingAt >= 1e12 && customNow < 1e11) return Date.now();
+          if (lastTypingAt < 1e11 && customNow >= 1e12) return nowPerfMs();
+          return customNow;
+        }
+      }
+      if (lastTypingAt >= 1e12) {
+        return Date.now();
+      }
+      return nowPerfMs();
+    }
+
+    function isTypingBurstActive() {
+      if (doc && doc.documentElement && typeof doc.documentElement.getAttribute === 'function') {
+        if (doc.documentElement.getAttribute('data-ag-typing-burst') === 'true') {
+          return true;
+        }
+      }
+      const lastTypingAt = readLastTypingTimestamp();
+      if (lastTypingAt <= 0) return false;
+      const nowMs = resolveClockForTypingTimestamp(lastTypingAt);
+      const elapsed = nowMs - lastTypingAt;
+      return elapsed >= 0 && elapsed < TYPING_BURST_YIELD_MS;
+    }
+
+    function clearTypingDeferredApplies(releaseRetry = false) {
+      if (typingApplyTimer) {
+        clearTimeout(typingApplyTimer);
+        typingApplyTimer = null;
+      }
+      if (typingDeferredApplies.length > 0) {
+        if (releaseRetry) {
+          const jobs = [];
+          for (let i = 0; i < typingDeferredApplies.length; i++) {
+            const item = typingDeferredApplies[i];
+            if (item && item.job && !item.job.cancelled) {
+              item.job.cancelled = true;
+              jobs.push(item.job);
+            }
+          }
+          if (jobs.length > 0) releaseUnfinishedJobsForRetry(jobs);
+        }
+        typingDeferredApplies.length = 0;
+      }
+    }
+
+    function armTypingApplyTimer() {
+      if (typingApplyTimer) return;
+      typingApplyTimer = setTimeout(() => {
+        typingApplyTimer = null;
+        if (!isActivelyEnabled()) {
+          clearTypingDeferredApplies(true);
+          return;
+        }
+        if (isDocumentHidden()) {
+          clearTypingDeferredApplies(true);
+          suspendScanningWhileHidden(true);
+          return;
+        }
+        if (isTypingBurstActive()) {
+          armTypingApplyTimer();
+          return;
+        }
+        const batch = typingDeferredApplies.splice(0, typingDeferredApplies.length);
+        for (let i = 0; i < batch.length; i++) {
+          const item = batch[i];
+          if (item && item.job && !item.job.cancelled) {
+            applyJobWithTranslation(item.job, item.zhText);
+          }
+        }
+        if (activeWalker || (activeWalkStack && activeWalkStack.length > 0) || pendingScanRoots.size > 0) {
+          if (!scanScheduled && !sliceRafHandle) {
+            drainScanSlice();
+          }
+        }
+      }, TYPING_BURST_YIELD_MS);
+      typingApplyTimer?.unref?.();
     }
 
     function isWindowMinimizedOrZeroSized() {
@@ -1126,7 +1700,12 @@
         scanTimer = null;
       }
       scanScheduled = false;
+      scanTimerIsTypingYield = false;
       cancelSliceCallback();
+      if (typingDeferredApplies.length > 0 || typingApplyTimer) {
+        clearTypingDeferredApplies(true);
+        pendingRescanOnVisible = true;
+      }
       if (batchTimer) {
         clearTimeout(batchTimer);
         batchTimer = null;
@@ -1138,17 +1717,39 @@
         streamDebounceTimers.clear();
         pendingRescanOnVisible = true;
       }
+      if (thoughtQuietStates.size > 0) {
+        for (const entry of thoughtQuietStates.values()) {
+          if (entry && entry.timer) clearTimeout(entry.timer);
+        }
+        thoughtQuietStates.clear();
+        pendingRescanOnVisible = true;
+      }
     }
 
     function resetForbiddenCaches() {
+      if (!forbiddenCachesPopulated) return;
       forbiddenByElement = new WeakMap();
       ancestryFlagsByElement = new WeakMap();
+      triggerThoughtInfoByElement = new WeakMap();
+      forbiddenCachesPopulated = false;
     }
 
     function invalidateElementForbiddenCache(el) {
-      if (!el || el.nodeType !== 1) return;
+      if (!forbiddenCachesPopulated || !el || el.nodeType !== 1) return;
       forbiddenByElement.delete(el);
       ancestryFlagsByElement.delete(el);
+      triggerThoughtInfoByElement.delete(el);
+    }
+
+    function findTriggerBasedThoughtInfoCached(el) {
+      if (!el || el.nodeType !== 1) return null;
+      if (triggerThoughtInfoByElement.has(el)) {
+        return triggerThoughtInfoByElement.get(el);
+      }
+      const info = findTriggerBasedThoughtInfo(el);
+      forbiddenCachesPopulated = true;
+      triggerThoughtInfoByElement.set(el, info);
+      return info;
     }
 
     function isElementForbiddenCached(el) {
@@ -1159,6 +1760,7 @@
 
       if (typeof el.getAttribute !== 'function') {
         const forbidden = isForbiddenElement(el);
+        forbiddenCachesPopulated = true;
         forbiddenByElement.set(el, forbidden);
         return forbidden;
       }
@@ -1179,9 +1781,24 @@
       }
 
       let accFlags = baseFlags;
+      forbiddenCachesPopulated = true;
       for (let i = chain.length - 1; i >= 0; i--) {
         const nodeEl = chain[i];
         accFlags |= computeSelfAncestryFlags(nodeEl);
+        if (
+          (accFlags & ANCESTRY_FLAG_HARD_FORBIDDEN) === 0
+          && (accFlags & ANCESTRY_FLAG_THOUGHT_BODY) === 0
+          && (
+            (accFlags & (ANCESTRY_FLAG_MARKDOWN_BODY | ANCESTRY_FLAG_PARA_OR_LI)) !== 0
+            || (canParentHostTriggerPairFast(nodeEl.parentElement) && getPrevElementSiblingSafe(nodeEl) !== null)
+          )
+          && !isTriggerSearchStopNode(nodeEl)
+        ) {
+          const triggerInfo = findTriggerBasedThoughtInfoCached(nodeEl);
+          if (triggerInfo && triggerInfo.bodyEl && containsNodeSafe(triggerInfo.bodyEl, nodeEl)) {
+            accFlags |= ANCESTRY_FLAG_THOUGHT_BODY | ANCESTRY_FLAG_THOUGHT_CONTAINER;
+          }
+        }
         ancestryFlagsByElement.set(nodeEl, accFlags);
         forbiddenByElement.set(nodeEl, isForbiddenFromAncestryFlags(accFlags));
       }
@@ -1274,37 +1891,51 @@
       } catch { }
     }
 
-    function pruneDisconnectedTrackedRefs(forceTrim = false) {
+    function isNodeAttachedToActiveDoc(node) {
+      if (!node) return false;
+      if (node.isConnected === false) return false;
+      if (doc && node.ownerDocument && node.ownerDocument !== doc) return false;
+      if (node.isConnected === true) return true;
+      if (doc && (doc.documentElement || doc.body)) {
+        let cur = node;
+        let depth = 0;
+        while (cur && depth < 64) {
+          if (cur === doc || cur === doc.documentElement || cur === doc.body) {
+            return true;
+          }
+          cur = cur.parentNode || cur.parentElement;
+          depth++;
+        }
+        return false;
+      }
+      return true;
+    }
+
+    function pruneDisconnectedTrackedRefs() {
       for (const node of trackedNodes) {
-        if (!node || node.isConnected === false) {
+        if (!isNodeAttachedToActiveDoc(node)) {
           trackedNodes.delete(node);
         }
       }
       for (const el of markedElements) {
-        if (!el || el.isConnected === false) {
+        if (!isNodeAttachedToActiveDoc(el)) {
           markedElements.delete(el);
         }
       }
       for (const [node, tmr] of streamDebounceTimers.entries()) {
-        if (!node || node.isConnected === false) {
+        if (!isNodeAttachedToActiveDoc(node)) {
           clearTimeout(tmr);
           streamDebounceTimers.delete(node);
         }
       }
-      if (forceTrim || trackedNodes.size > MAX_TRACKED_NODES) {
-        while (trackedNodes.size > MAX_TRACKED_NODES) {
-          const oldest = trackedNodes.values().next().value;
-          if (!oldest) break;
-          trackedNodes.delete(oldest);
+      for (const [blockEl, entry] of thoughtQuietStates.entries()) {
+        if (!isNodeAttachedToActiveDoc(blockEl)) {
+          if (entry && entry.timer) clearTimeout(entry.timer);
+          thoughtQuietStates.delete(blockEl);
         }
       }
-      if (forceTrim || markedElements.size > MAX_MARKED_ELEMENTS) {
-        while (markedElements.size > MAX_MARKED_ELEMENTS) {
-          const oldest = markedElements.values().next().value;
-          if (!oldest) break;
-          markedElements.delete(oldest);
-        }
-      }
+      nextTrackedPruneThreshold = Math.max(MAX_TRACKED_NODES + 200, trackedNodes.size + 200);
+      nextMarkedPruneThreshold = Math.max(MAX_MARKED_ELEMENTS + 150, markedElements.size + 150);
     }
 
     function resolveNodeSessionId(node) {
@@ -1325,19 +1956,29 @@
     function releaseUnfinishedJobsForRetry(jobs) {
       if (!Array.isArray(jobs)) return;
       for (let i = 0; i < jobs.length; i++) {
-        const node = jobs[i] && jobs[i].node;
-        if (!node) continue;
-        queuedSnapshotByNode.delete(node);
-        processedStateByNode.delete(node);
-        lastAppliedByNode.delete(node);
+        const job = jobs[i];
+        if (!job) continue;
+        const nodes = Array.isArray(job.nodes) && job.nodes.length > 0
+          ? job.nodes
+          : (job.node ? [job.node] : []);
+        for (let k = 0; k < nodes.length; k++) {
+          const node = nodes[k];
+          if (!node) continue;
+          queuedSnapshotByNode.delete(node);
+          processedStateByNode.delete(node);
+          if (!collapsedFollowerByNode.has(node)) {
+            lastAppliedByNode.delete(node);
+          }
+        }
       }
     }
 
     function clearInFlightAndPendingTranslations(forceIncrementEpoch = false) {
-      const hadActive = pendingJobsByText.size > 0 || inFlightTexts.size > 0;
+      const hadActive = pendingJobsByText.size > 0 || inFlightTexts.size > 0 || typingDeferredApplies.length > 0;
       if (forceIncrementEpoch || hadActive) {
         translationEpoch++;
       }
+      clearTypingDeferredApplies(true);
       for (const entry of pendingJobsByText.values()) {
         if (entry && Array.isArray(entry.jobs)) {
           for (let i = 0; i < entry.jobs.length; i++) {
@@ -1447,6 +2088,33 @@
         }
       }
 
+      if (typingDeferredApplies.length > 0) {
+        const survivingDeferred = [];
+        const removedDeferred = [];
+        for (let i = 0; i < typingDeferredApplies.length; i++) {
+          const item = typingDeferredApplies[i];
+          const job = item && item.job;
+          if (shouldCancelJobForVisibleSessions(job, nextSessions)) {
+            if (job) job.cancelled = true;
+            removedDeferred.push(job);
+          } else if (item) {
+            survivingDeferred.push(item);
+          }
+        }
+        if (removedDeferred.length > 0) {
+          cancelledCount += removedDeferred.length;
+          releaseUnfinishedJobsForRetry(removedDeferred);
+        }
+        typingDeferredApplies.length = 0;
+        for (let i = 0; i < survivingDeferred.length; i++) {
+          typingDeferredApplies.push(survivingDeferred[i]);
+        }
+        if (typingDeferredApplies.length === 0 && typingApplyTimer) {
+          clearTimeout(typingApplyTimer);
+          typingApplyTimer = null;
+        }
+      }
+
       if (pendingJobsByText.size === 0 && batchTimer) {
         clearTimeout(batchTimer);
         batchTimer = null;
@@ -1460,6 +2128,13 @@
         if (isNodeOwnedByDepartedSession(node, nextSessions)) {
           clearTimeout(tmr);
           streamDebounceTimers.delete(node);
+        }
+      }
+
+      for (const [blockEl, entry] of thoughtQuietStates.entries()) {
+        if (isNodeOwnedByDepartedSession(blockEl, nextSessions)) {
+          if (entry && entry.timer) clearTimeout(entry.timer);
+          thoughtQuietStates.delete(blockEl);
         }
       }
 
@@ -1487,6 +2162,8 @@
         scanTimer = null;
       }
       scanScheduled = false;
+      scanTimerIsTypingYield = false;
+      clearTypingDeferredApplies(true);
       cancelSliceCallback();
       activeWalker = null;
       activeWalkStack = null;
@@ -1495,6 +2172,10 @@
         clearTimeout(tmr);
       }
       streamDebounceTimers.clear();
+      for (const entry of thoughtQuietStates.values()) {
+        if (entry && entry.timer) clearTimeout(entry.timer);
+      }
+      thoughtQuietStates.clear();
       clearInFlightAndPendingTranslations(true);
       resetForbiddenCaches();
       if (batchTimer) {
@@ -1610,6 +2291,7 @@
     function applyTranslatedValue(node, newValue) {
       if (!node || disposed || !enabled) return false;
       const orig = captureOriginalIfNeeded(node);
+      collapsedFollowerByNode.delete(node);
       if (node.nodeValue === newValue) {
         streamBaseByNode.delete(node);
         lastAppliedByNode.set(node, newValue);
@@ -1627,7 +2309,7 @@
       lastAppliedByNode.set(node, newValue);
       recordProcessedNode(node, orig, newValue);
       trackedNodes.add(node);
-      if (trackedNodes.size > MAX_TRACKED_NODES + 200) {
+      if (trackedNodes.size >= nextTrackedPruneThreshold) {
         pruneDisconnectedTrackedRefs(true);
       }
       isApplyingTranslation = true;
@@ -1642,13 +2324,56 @@
       return true;
     }
 
+    function applyThoughtRunTranslatedValue(nodes, origSnapshots, combinedRaw, zhText, targetLang) {
+      if (!Array.isArray(nodes) || nodes.length === 0 || disposed || !enabled) return false;
+      if (nodes.length === 1) {
+        return applyTranslatedValue(nodes[0], preserveOuterWhitespace(combinedRaw, zhText));
+      }
+      const leadNode = nodes[0];
+      const finalLeadValue = preserveOuterWhitespace(combinedRaw, zhText);
+      isApplyingTranslation = true;
+      try {
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (!n) continue;
+          const snap = typeof origSnapshots[i] === 'string'
+            ? origSnapshots[i]
+            : captureOriginalIfNeeded(n);
+          if (!origTextByNode.has(n)) {
+            origTextByNode.set(n, snap);
+          }
+          const appliedVal = i === 0 ? finalLeadValue : '';
+          if (i === 0) {
+            collapsedFollowerByNode.delete(n);
+          } else {
+            collapsedFollowerByNode.set(n, { leadNode });
+          }
+          streamBaseByNode.delete(n);
+          lastAppliedByNode.set(n, appliedVal);
+          recordProcessedNode(n, origTextByNode.get(n), appliedVal, targetLang);
+          trackedNodes.add(n);
+          markParentOwned(n.parentElement);
+          if (n.nodeValue !== appliedVal) {
+            n._agyOriginal = appliedVal;
+            n.nodeValue = appliedVal;
+          }
+        }
+      } finally {
+        isApplyingTranslation = false;
+      }
+      if (trackedNodes.size >= nextTrackedPruneThreshold) {
+        pruneDisconnectedTrackedRefs(true);
+      }
+      return true;
+    }
+
     function markParentOwned(el) {
       if (!el || el.nodeType !== 1) return;
       if (!el.hasAttribute('data-ag-ws-i18n')) {
         el.setAttribute('data-ag-ws-i18n', '1');
       }
       markedElements.add(el);
-      if (markedElements.size > MAX_MARKED_ELEMENTS + 150) {
+      if (markedElements.size >= nextMarkedPruneThreshold) {
         pruneDisconnectedTrackedRefs(true);
       }
     }
@@ -1670,7 +2395,15 @@
         sessionId: job?.sessionId || resolveNodeSessionId(job?.node),
         cancelled: false
       };
-      if (jobWithMeta.node && typeof jobWithMeta.origSnapshot === 'string') {
+      if (Array.isArray(jobWithMeta.nodes) && jobWithMeta.nodes.length > 0 && Array.isArray(jobWithMeta.origSnapshots)) {
+        const groupSnapTag = `${sessionEpoch}|${translationEpoch}|${targetLang}|GROUP:${jobWithMeta.combinedRaw || cleanKey}`;
+        for (let i = 0; i < jobWithMeta.nodes.length; i++) {
+          const n = jobWithMeta.nodes[i];
+          if (!n) continue;
+          queuedSnapshotByNode.set(n, groupSnapTag);
+          recordProcessedNode(n, jobWithMeta.origSnapshots[i] ?? '', n.nodeValue, targetLang);
+        }
+      } else if (jobWithMeta.node && typeof jobWithMeta.origSnapshot === 'string') {
         queuedSnapshotByNode.set(
           jobWithMeta.node,
           `${sessionEpoch}|${translationEpoch}|${targetLang}|${jobWithMeta.origSnapshot}`
@@ -1698,10 +2431,13 @@
         if (isDocumentHidden()) {
           pendingRescanOnVisible = true;
         } else {
+          const delayMs = isTypingBurstActive()
+            ? Math.max(microBatchDelayMs, TYPING_BURST_YIELD_MS)
+            : microBatchDelayMs;
           batchTimer = setTimeout(() => {
             batchTimer = null;
             void flushMicroBatch();
-          }, microBatchDelayMs);
+          }, delayMs);
         }
       }
     }
@@ -1710,6 +2446,29 @@
       if (!job || job.cancelled || !zhText || !isActivelyEnabled()) return;
       if (job.epoch !== sessionEpoch || job.translationEpoch !== translationEpoch) return;
       if (job.targetLang && job.targetLang !== getEffectiveTargetLang()) return;
+      if (isTypingBurstActive()) {
+        typingDeferredApplies.push({ job, zhText });
+        armTypingApplyTimer();
+        return;
+      }
+      if (Array.isArray(job.nodes) && job.nodes.length > 0 && Array.isArray(job.origSnapshots)) {
+        for (let i = 0; i < job.nodes.length; i++) {
+          const n = job.nodes[i];
+          if (!n || n.isConnected === false) return;
+          if (peekThoughtNodeOriginal(n) !== job.origSnapshots[i]) return;
+        }
+        const formattedGroup = typeof job.format === 'function' ? job.format(zhText) : zhText;
+        if (formattedGroup) {
+          applyThoughtRunTranslatedValue(
+            job.nodes,
+            job.origSnapshots,
+            job.combinedRaw || job.origSnapshots.join(''),
+            formattedGroup,
+            job.targetLang
+          );
+        }
+        return;
+      }
       const node = job.node;
       if (!node || (node.isConnected === false)) return;
       if (origTextByNode.get(node) !== job.origSnapshot) return;
@@ -1724,26 +2483,32 @@
       if (!Array.isArray(jobs)) return;
       for (let i = 0; i < jobs.length; i++) {
         const job = jobs[i];
-        const node = job && job.node;
-        if (!node) continue;
-        if (expectedTargetLang) {
-          const curSnap = queuedSnapshotByNode.get(node);
-          const expectedPrefix = `${job.epoch}|${job.translationEpoch}|${expectedTargetLang}|`;
-          if (curSnap && curSnap.startsWith(expectedPrefix)) {
+        if (!job) continue;
+        const nodes = Array.isArray(job.nodes) && job.nodes.length > 0
+          ? job.nodes
+          : (job.node ? [job.node] : []);
+        for (let k = 0; k < nodes.length; k++) {
+          const node = nodes[k];
+          if (!node) continue;
+          if (expectedTargetLang) {
+            const curSnap = queuedSnapshotByNode.get(node);
+            const expectedPrefix = `${job.epoch}|${job.translationEpoch}|${expectedTargetLang}|`;
+            if (curSnap && curSnap.startsWith(expectedPrefix)) {
+              queuedSnapshotByNode.delete(node);
+            }
+            const curProc = processedStateByNode.get(node);
+            if (
+              curProc
+              && curProc.targetLang === expectedTargetLang
+              && curProc.epoch === job.epoch
+              && curProc.translationEpoch === job.translationEpoch
+            ) {
+              processedStateByNode.delete(node);
+            }
+          } else {
             queuedSnapshotByNode.delete(node);
-          }
-          const curProc = processedStateByNode.get(node);
-          if (
-            curProc
-            && curProc.targetLang === expectedTargetLang
-            && curProc.epoch === job.epoch
-            && curProc.translationEpoch === job.translationEpoch
-          ) {
             processedStateByNode.delete(node);
           }
-        } else {
-          queuedSnapshotByNode.delete(node);
-          processedStateByNode.delete(node);
         }
       }
     }
@@ -1755,6 +2520,15 @@
       }
       if (isDocumentHidden()) {
         suspendScanningWhileHidden(true);
+        return;
+      }
+      if (isTypingBurstActive()) {
+        if (!batchTimer && pendingJobsByText.size > 0) {
+          batchTimer = setTimeout(() => {
+            batchTimer = null;
+            void flushMicroBatch();
+          }, TYPING_BURST_YIELD_MS);
+        }
         return;
       }
       const batchTargetLang = getEffectiveTargetLang();
@@ -1862,6 +2636,611 @@
       }
     }
 
+    function isInsideInteractiveHeaderElement(el) {
+      let cur = el;
+      let depth = 0;
+      while (cur && cur.nodeType === 1 && depth < 6) {
+        const tag = cur.tagName ? String(cur.tagName).toUpperCase() : '';
+        if (tag === 'BUTTON' || tag === 'SUMMARY') return true;
+        if (typeof cur.getAttribute === 'function' && cur.getAttribute('role') === 'button') {
+          return true;
+        }
+        cur = cur.parentElement;
+        depth++;
+      }
+      return false;
+    }
+
+    function resolveThoughtStreamContextFast(startEl) {
+      if (!startEl || startEl.nodeType !== 1) {
+        return { active: false, completed: false, scopeEl: null, bodyEl: null, headerEl: null };
+      }
+      let bodyEl = null;
+      let cardEl = null;
+      let timelineChildEl = null;
+      let cur = startEl;
+      let depth = 0;
+      while (cur && cur.nodeType === 1 && depth < 12) {
+        if (!bodyEl && isSelfThoughtBodyContainer(cur)) {
+          bodyEl = cur;
+        }
+        if (!cardEl && isSingleThoughtCardElement(cur)) {
+          cardEl = cur;
+        }
+        const parent = cur.parentElement;
+        if (
+          parent
+          && parent.nodeType === 1
+          && typeof parent.getAttribute === 'function'
+          && parent.getAttribute('data-testid') === 'worked-for-collapsible'
+        ) {
+          timelineChildEl = cur;
+        }
+        cur = parent;
+        depth++;
+      }
+
+      let headerEl = null;
+      if (bodyEl) {
+        const prev = getPrevElementSiblingSafe(bodyEl);
+        if (prev && !isSelfThoughtBodyContainer(prev) && !containsNodeSafe(prev, startEl)) {
+          headerEl = prev;
+        }
+      }
+      if (!headerEl && cardEl) {
+        const first = getFirstElementChildSafe(cardEl);
+        if (first && first !== bodyEl && !isSelfThoughtBodyContainer(first) && !containsNodeSafe(first, startEl)) {
+          headerEl = first;
+        }
+      }
+      if (!headerEl && timelineChildEl) {
+        const prev = getPrevElementSiblingSafe(timelineChildEl);
+        if (prev && !isSelfThoughtBodyContainer(prev) && !containsNodeSafe(prev, startEl)) {
+          headerEl = prev;
+        }
+      }
+      if (!headerEl) {
+        const triggerInfo = findTriggerBasedThoughtInfoCached(bodyEl || startEl)
+          || (bodyEl && bodyEl !== startEl ? findTriggerBasedThoughtInfoCached(startEl) : null);
+        if (triggerInfo) {
+          headerEl = triggerInfo.headerEl;
+          if (!bodyEl && triggerInfo.bodyEl) bodyEl = triggerInfo.bodyEl;
+          if (!cardEl && triggerInfo.cardEl) cardEl = triggerInfo.cardEl;
+        }
+      }
+
+      if (!headerEl) {
+        return {
+          active: false,
+          completed: false,
+          scopeEl: cardEl || bodyEl || null,
+          bodyEl: bodyEl || cardEl || null,
+          headerEl: null
+        };
+      }
+
+      const headerText = readBoundedHeaderText(headerEl).trim();
+      const dataActiveVal = readHeaderDataActiveValue(headerEl);
+      const completed = Boolean(
+        (headerText && COMPLETED_THOUGHT_HEADER_RE.test(headerText))
+        || dataActiveVal === 'false'
+      );
+      const active = Boolean(
+        !completed
+        && (
+          (headerText && ACTIVE_THOUGHT_HEADER_RE.test(headerText))
+          || dataActiveVal === 'true'
+          || hasHeaderActiveAnimation(headerEl)
+        )
+      );
+      return {
+        active,
+        completed,
+        scopeEl: cardEl || bodyEl || headerEl,
+        bodyEl: bodyEl || cardEl || startEl,
+        headerEl
+      };
+    }
+
+    function findThoughtParagraphBlock(nodeOrEl) {
+      let cur = nodeOrEl && nodeOrEl.nodeType === 3 ? nodeOrEl.parentElement : nodeOrEl;
+      if (!cur || cur.nodeType !== 1 || isInsideInteractiveHeaderElement(cur)) return null;
+      let depth = 0;
+      while (cur && cur.nodeType === 1 && depth < 10) {
+        if (isElementForbiddenCached(cur)) return null;
+        const tag = cur.tagName ? String(cur.tagName).toUpperCase() : '';
+        if (THOUGHT_COMPLEX_CONTAINER_TAGS.has(tag)) return null;
+        if (THOUGHT_INLINE_TAGS.has(tag)) {
+          const parent = cur.parentElement;
+          if (!parent || parent.nodeType !== 1 || isElementForbiddenCached(parent)) {
+            return cur;
+          }
+          const parentFlags = ancestryFlagsByElement.get(parent) || 0;
+          if (!isInsideThoughtBodyFromFlags(parentFlags) && !isInsideThoughtBody(parent)) {
+            return cur;
+          }
+          cur = parent;
+          depth++;
+          continue;
+        }
+        return cur;
+      }
+      return null;
+    }
+
+    function peekThoughtNodeOriginal(node) {
+      if (!node || node.nodeType !== 3) return '';
+      const curVal = String(node.nodeValue ?? '');
+      if (collapsedFollowerByNode.has(node)) {
+        if (curVal === '') return origTextByNode.get(node) ?? '';
+        const prevOrig = origTextByNode.get(node) || '';
+        const meta = collapsedFollowerByNode.get(node);
+        const leadNode = meta && meta.leadNode;
+        const leadStillTranslated = Boolean(
+          leadNode
+          && lastAppliedByNode.has(leadNode)
+          && leadNode.nodeValue === lastAppliedByNode.get(leadNode)
+        );
+        if (leadStillTranslated && prevOrig && !curVal.startsWith(prevOrig)) {
+          return (/[A-Za-z0-9]$/.test(prevOrig) && /^[A-Za-z0-9]/.test(curVal))
+            ? `${prevOrig} ${curVal}`
+            : `${prevOrig}${curVal}`;
+        }
+        return curVal;
+      }
+      if (lastAppliedByNode.has(node) && curVal === lastAppliedByNode.get(node)) {
+        return origTextByNode.get(node) ?? curVal;
+      }
+      const prevProcessed = processedStateByNode.get(node);
+      const existingBase = streamBaseByNode.get(node);
+      const appliedPrefix = existingBase?.appliedPrefix
+        || lastAppliedByNode.get(node)
+        || prevProcessed?.translatedText
+        || '';
+      const origBase = existingBase?.origBase
+        || origTextByNode.get(node)
+        || prevProcessed?.rawText
+        || '';
+      if (
+        appliedPrefix
+        && origBase
+        && appliedPrefix !== origBase
+        && curVal.length > appliedPrefix.length
+        && curVal.startsWith(appliedPrefix)
+      ) {
+        const suffix = curVal.slice(appliedPrefix.length);
+        if (/[A-Za-z]/.test(suffix) || suffix.trim() === '') {
+          return mergeOriginalWithAppendedSuffix(origBase, suffix);
+        }
+      }
+      if (
+        (prevProcessed && curVal !== prevProcessed.translatedText && curVal !== prevProcessed.rawText)
+        || (lastAppliedByNode.has(node) && curVal !== lastAppliedByNode.get(node))
+      ) {
+        return curVal;
+      }
+      return origTextByNode.has(node) ? origTextByNode.get(node) : curVal;
+    }
+
+    function resolveAndSyncThoughtNodeOriginal(node) {
+      if (!node || node.nodeType !== 3) return '';
+      const curVal = String(node.nodeValue ?? '');
+      if (collapsedFollowerByNode.has(node)) {
+        if (curVal === '') {
+          return captureOriginalIfNeeded(node);
+        }
+        const nextOrig = peekThoughtNodeOriginal(node);
+        collapsedFollowerByNode.delete(node);
+        origTextByNode.set(node, nextOrig);
+        lastAppliedByNode.delete(node);
+        queuedSnapshotByNode.delete(node);
+        processedStateByNode.delete(node);
+        return nextOrig;
+      }
+      if (lastAppliedByNode.has(node) && curVal === lastAppliedByNode.get(node)) {
+        return captureOriginalIfNeeded(node);
+      }
+      const streamRec = tryReconstructStreamAppendedOriginal(node, curVal);
+      if (streamRec && streamRec.hasEnglishSuffix) {
+        origTextByNode.set(node, streamRec.reconstructed);
+        lastAppliedByNode.delete(node);
+        queuedSnapshotByNode.delete(node);
+        processedStateByNode.delete(node);
+        return streamRec.reconstructed;
+      }
+      const prevProcessed = processedStateByNode.get(node);
+      if (
+        (prevProcessed && curVal !== prevProcessed.translatedText && curVal !== prevProcessed.rawText)
+        || (lastAppliedByNode.has(node) && curVal !== lastAppliedByNode.get(node))
+      ) {
+        streamBaseByNode.delete(node);
+        origTextByNode.set(node, curVal);
+        lastAppliedByNode.delete(node);
+        queuedSnapshotByNode.delete(node);
+        processedStateByNode.delete(node);
+        return curVal;
+      }
+      return captureOriginalIfNeeded(node);
+    }
+
+    function collectThoughtParagraphRuns(blockEl) {
+      if (!blockEl || blockEl.nodeType !== 1) return { runs: [], hasInlineCode: false };
+      const rawRuns = [];
+      let curRun = [];
+      let hasInlineCode = false;
+      let hasInlineElementInBlock = false;
+
+      const flushCurRun = () => {
+        if (curRun.length > 0) {
+          rawRuns.push(curRun);
+          curRun = [];
+        }
+      };
+
+      const visitChildren = (parent) => {
+        const kids = parent.childNodes;
+        if (!kids || typeof kids.length !== 'number') return;
+        for (let i = 0; i < kids.length; i++) {
+          const ch = kids[i];
+          if (!ch) continue;
+          if (ch.nodeType === 3) {
+            if (
+              parent === blockEl
+              && !hasInlineElementInBlock
+              && curRun.length > 0
+            ) {
+              const prevNode = curRun[curRun.length - 1];
+              if (prevNode.parentElement === blockEl) {
+                const prevOrig = peekThoughtNodeOriginal(prevNode);
+                const nextOrig = peekThoughtNodeOriginal(ch);
+                if (
+                  /[A-Za-z0-9]$/.test(prevOrig)
+                  && /^[A-Z][a-z]/.test(nextOrig)
+                  && countEnglishWords(prevOrig) >= 3
+                  && countEnglishWords(nextOrig) >= 3
+                ) {
+                  flushCurRun();
+                }
+              }
+            }
+            curRun.push(ch);
+          } else if (ch.nodeType === 1) {
+            const tag = ch.tagName ? String(ch.tagName).toUpperCase() : '';
+            if (tag === 'CODE') hasInlineCode = true;
+            if (
+              THOUGHT_INLINE_TAGS.has(tag)
+              && !isElementForbiddenCached(ch)
+              && !(typeof ch.getAttribute === 'function' && ch.getAttribute('role') === 'button')
+            ) {
+              hasInlineElementInBlock = true;
+              visitChildren(ch);
+            } else {
+              flushCurRun();
+            }
+          }
+        }
+      };
+
+      visitChildren(blockEl);
+      flushCurRun();
+
+      const runs = [];
+      for (let r = 0; r < rawRuns.length; r++) {
+        const list = rawRuns[r];
+        let startIdx = 0;
+        let endIdx = list.length - 1;
+        while (startIdx <= endIdx && !peekThoughtNodeOriginal(list[startIdx]).trim()) {
+          startIdx++;
+        }
+        while (endIdx >= startIdx && !peekThoughtNodeOriginal(list[endIdx]).trim()) {
+          endIdx--;
+        }
+        if (startIdx <= endIdx) {
+          runs.push(list.slice(startIdx, endIdx + 1));
+        }
+      }
+      return { runs, hasInlineCode };
+    }
+
+    function processThoughtTextRun(runNodes, hasInlineCode, curTargetLang) {
+      if (!Array.isArray(runNodes) || runNodes.length === 0) return false;
+      if (runNodes.length === 1) {
+        const singleNode = runNodes[0];
+        const curVal = String(singleNode.nodeValue ?? '');
+        const rawOrig = resolveAndSyncThoughtNodeOriginal(singleNode);
+        const singleSnapKey = `${sessionEpoch}|${translationEpoch}|${curTargetLang}|${rawOrig}`;
+        if (queuedSnapshotByNode.get(singleNode) === singleSnapKey) {
+          recordProcessedNode(singleNode, rawOrig, curVal, curTargetLang);
+          fastSkipHits++;
+          return false;
+        }
+        const trimmed = rawOrig.trim();
+        const minWords = hasInlineCode ? 2 : 3;
+        if (!trimmed || isAlreadyMostlyChinese(trimmed) || countEnglishWords(trimmed) < minWords) {
+          recordProcessedNode(singleNode, rawOrig, curVal, curTargetLang);
+          return false;
+        }
+        const cached = cacheGet(trimmed, curTargetLang);
+        if (cached) {
+          applyTranslatedValue(singleNode, preserveOuterWhitespace(rawOrig, cached));
+          return true;
+        }
+        enqueueTranslation(trimmed, {
+          node: singleNode,
+          epoch: sessionEpoch,
+          targetLang: curTargetLang,
+          origSnapshot: rawOrig,
+          format: (zh) => zh
+        });
+        return true;
+      }
+
+      const origSnapshots = new Array(runNodes.length);
+      for (let i = 0; i < runNodes.length; i++) {
+        origSnapshots[i] = resolveAndSyncThoughtNodeOriginal(runNodes[i]);
+      }
+      const combinedRaw = origSnapshots.join('');
+      const combinedTrimmed = combinedRaw.trim();
+      const groupSnapKey = `${sessionEpoch}|${translationEpoch}|${curTargetLang}|GROUP:${combinedRaw}`;
+
+      const leadNode = runNodes[0];
+      let allAlreadyApplied = true;
+      for (let i = 0; i < runNodes.length; i++) {
+        const n = runNodes[i];
+        const prev = processedStateByNode.get(n);
+        if (
+          !prev
+          || prev.epoch !== sessionEpoch
+          || prev.translationEpoch !== translationEpoch
+          || prev.targetLang !== curTargetLang
+          || prev.rawText !== origSnapshots[i]
+          || String(n.nodeValue ?? '') !== prev.translatedText
+          || !lastAppliedByNode.has(n)
+        ) {
+          allAlreadyApplied = false;
+          break;
+        }
+      }
+      if (allAlreadyApplied) {
+        fastSkipHits++;
+        return false;
+      }
+
+      if (queuedSnapshotByNode.get(leadNode) === groupSnapKey) {
+        let allQueuedSame = true;
+        for (let i = 1; i < runNodes.length; i++) {
+          if (queuedSnapshotByNode.get(runNodes[i]) !== groupSnapKey) {
+            allQueuedSame = false;
+            break;
+          }
+        }
+        if (allQueuedSame) {
+          fastSkipHits++;
+          return false;
+        }
+      }
+
+      const minWords = hasInlineCode ? 2 : 3;
+      if (!combinedTrimmed || isAlreadyMostlyChinese(combinedTrimmed) || countEnglishWords(combinedTrimmed) < minWords) {
+        for (let i = 0; i < runNodes.length; i++) {
+          recordProcessedNode(runNodes[i], origSnapshots[i], runNodes[i].nodeValue, curTargetLang);
+        }
+        return false;
+      }
+
+      const cachedGroup = cacheGet(combinedTrimmed, curTargetLang);
+      if (cachedGroup) {
+        applyThoughtRunTranslatedValue(runNodes, origSnapshots, combinedRaw, cachedGroup, curTargetLang);
+        return true;
+      }
+
+      enqueueTranslation(combinedTrimmed, {
+        node: leadNode,
+        nodes: runNodes,
+        origSnapshots,
+        combinedRaw,
+        epoch: sessionEpoch,
+        targetLang: curTargetLang,
+        format: (zh) => zh
+      });
+      return true;
+    }
+
+    function processThoughtParagraphBlock(blockEl, targetLang) {
+      if (!blockEl || blockEl.nodeType !== 1 || blockEl.isConnected === false || !isActivelyEnabled()) {
+        return false;
+      }
+      if (isElementForbiddenCached(blockEl) || isNodeOutsideActiveRouteSessions(blockEl)) {
+        return false;
+      }
+      const effLang = targetLang || getEffectiveTargetLang();
+      const { runs, hasInlineCode } = collectThoughtParagraphRuns(blockEl);
+      let didWork = false;
+      for (let i = 0; i < runs.length; i++) {
+        if (processThoughtTextRun(runs[i], hasInlineCode, effLang)) {
+          didWork = true;
+        }
+      }
+      return didWork;
+    }
+
+    function cancelStreamTimersInsideBlock(blockEl) {
+      if (!blockEl || streamDebounceTimers.size === 0) return;
+      for (const [node, tmr] of streamDebounceTimers.entries()) {
+        if (containsNodeSafe(blockEl, node)) {
+          clearTimeout(tmr);
+          streamDebounceTimers.delete(node);
+        }
+      }
+    }
+
+    function isThoughtQuietEntryStillActive(entry) {
+      if (!entry || !entry.blockEl || entry.blockEl.isConnected === false) return false;
+      const liveCtx = resolveThoughtStreamContextFast(entry.blockEl);
+      if (liveCtx.headerEl) entry.headerEl = liveCtx.headerEl;
+      if (liveCtx.bodyEl) entry.bodyEl = liveCtx.bodyEl;
+      if (liveCtx.scopeEl) entry.scopeEl = liveCtx.scopeEl;
+      return liveCtx.active === true;
+    }
+
+    function flushThoughtBlockImmediately(blockEl, flushBatchNow = false) {
+      if (!blockEl || blockEl.isConnected === false || !isActivelyEnabled()) return;
+      cancelStreamTimersInsideBlock(blockEl);
+      processThoughtParagraphBlock(blockEl, getEffectiveTargetLang());
+      if (flushBatchNow && pendingJobsByText.size > 0 && !isDocumentHidden()) {
+        if (batchTimer) {
+          clearTimeout(batchTimer);
+          batchTimer = null;
+        }
+        void flushMicroBatch();
+      }
+    }
+
+    function scheduleActiveThoughtBlockQuietFlush(blockEl, thoughtCtx) {
+      if (!blockEl || blockEl.nodeType !== 1) return;
+      cancelStreamTimersInsideBlock(blockEl);
+      const now = Date.now();
+      let entry = thoughtQuietStates.get(blockEl);
+      if (entry) {
+        entry.lastMutatedAt = now;
+        if (thoughtCtx) {
+          if (thoughtCtx.scopeEl) entry.scopeEl = thoughtCtx.scopeEl;
+          if (thoughtCtx.bodyEl) entry.bodyEl = thoughtCtx.bodyEl;
+          if (thoughtCtx.headerEl) entry.headerEl = thoughtCtx.headerEl;
+        }
+        return;
+      }
+      entry = {
+        blockEl,
+        scopeEl: thoughtCtx?.scopeEl || null,
+        bodyEl: thoughtCtx?.bodyEl || null,
+        headerEl: thoughtCtx?.headerEl || null,
+        lastMutatedAt: now,
+        timer: null
+      };
+      const onWake = () => {
+        entry.timer = null;
+        if (!isActivelyEnabled() || blockEl.isConnected === false) {
+          thoughtQuietStates.delete(blockEl);
+          return;
+        }
+        if (isDocumentHidden()) {
+          thoughtQuietStates.delete(blockEl);
+          suspendScanningWhileHidden(true);
+          return;
+        }
+        if (isTypingBurstActive()) {
+          entry.timer = setTimeout(onWake, TYPING_BURST_YIELD_MS);
+          entry.timer?.unref?.();
+          return;
+        }
+        if (!isThoughtQuietEntryStillActive(entry)) {
+          thoughtQuietStates.delete(blockEl);
+          flushThoughtBlockImmediately(blockEl, true);
+          return;
+        }
+        const elapsed = Date.now() - entry.lastMutatedAt;
+        const remaining = thoughtStreamQuietMs - elapsed;
+        if (remaining > 4) {
+          entry.timer = setTimeout(onWake, remaining);
+          entry.timer?.unref?.();
+          return;
+        }
+        thoughtQuietStates.delete(blockEl);
+        flushThoughtBlockImmediately(blockEl, false);
+      };
+      entry.timer = setTimeout(onWake, thoughtStreamQuietMs);
+      entry.timer?.unref?.();
+      thoughtQuietStates.set(blockEl, entry);
+    }
+
+    function scanSubtreeSyncForThoughtCompletion(rootEl) {
+      if (!rootEl || rootEl.isConnected === false) return;
+      const stack = [rootEl];
+      let guard = 0;
+      while (stack.length > 0 && guard < 256) {
+        const cur = stack.pop();
+        if (!cur) continue;
+        guard++;
+        if (cur.nodeType === 3) {
+          if (String(cur.nodeValue || '').trim()) {
+            processTextNode(cur, { bypassThoughtQuiet: true });
+          }
+        } else if (cur.nodeType === 1) {
+          const tag = cur.tagName ? String(cur.tagName).toUpperCase() : '';
+          if (FORBIDDEN_TAGS.has(tag) || isElementForbiddenCached(cur)) continue;
+          const kids = cur.childNodes;
+          if (kids && kids.length > 0) {
+            for (let i = kids.length - 1; i >= 0; i--) {
+              stack.push(kids[i]);
+            }
+          }
+        }
+      }
+    }
+
+    function checkAndFlushCompletedThoughtStreams() {
+      if (thoughtQuietStates.size === 0 || !isActivelyEnabled()) return;
+      const completedEntries = [];
+      for (const [blockEl, entry] of thoughtQuietStates.entries()) {
+        if (!blockEl || blockEl.isConnected === false) {
+          if (entry && entry.timer) clearTimeout(entry.timer);
+          thoughtQuietStates.delete(blockEl);
+          continue;
+        }
+        if (!isThoughtQuietEntryStillActive(entry)) {
+          if (entry && entry.timer) {
+            clearTimeout(entry.timer);
+            entry.timer = null;
+          }
+          thoughtQuietStates.delete(blockEl);
+          completedEntries.push(entry);
+        }
+      }
+      if (completedEntries.length === 0) return;
+
+      if (isTypingBurstActive()) {
+        for (let i = 0; i < completedEntries.length; i++) {
+          const entry = completedEntries[i];
+          if (entry.headerEl && entry.headerEl.isConnected !== false) {
+            cancelStreamTimersInsideBlock(entry.headerEl);
+            enqueueRootForScanDirect(entry.headerEl);
+          }
+          if (entry.blockEl && entry.blockEl.isConnected !== false) {
+            cancelStreamTimersInsideBlock(entry.blockEl);
+            enqueueRootForScanDirect(entry.blockEl);
+          }
+          if (entry.bodyEl && entry.bodyEl !== entry.blockEl && entry.bodyEl.isConnected !== false) {
+            enqueueRootForScanDirect(entry.bodyEl);
+          }
+        }
+        armScanTimer();
+        return;
+      }
+
+      const scannedBodies = new Set();
+      for (let i = 0; i < completedEntries.length; i++) {
+        const entry = completedEntries[i];
+        if (entry.headerEl && entry.headerEl.isConnected !== false) {
+          cancelStreamTimersInsideBlock(entry.headerEl);
+          scanSubtreeSyncForThoughtCompletion(entry.headerEl);
+        }
+        flushThoughtBlockImmediately(entry.blockEl, false);
+        if (entry.bodyEl && entry.bodyEl !== entry.blockEl && !scannedBodies.has(entry.bodyEl)) {
+          scannedBodies.add(entry.bodyEl);
+          scanSubtreeSyncForThoughtCompletion(entry.bodyEl);
+        }
+      }
+
+      if (pendingJobsByText.size > 0 && !isDocumentHidden()) {
+        if (batchTimer) {
+          clearTimeout(batchTimer);
+          batchTimer = null;
+        }
+        void flushMicroBatch();
+      }
+    }
+
     function processTextNode(node, ctx = {}) {
       if (!node || node.nodeType !== 3 || !isActivelyEnabled()) return;
 
@@ -1888,6 +3267,30 @@
       const parentEl = node.parentElement;
       if (!parentEl || isElementForbiddenCached(parentEl)) return;
       if (isNodeOutsideActiveRouteSessions(parentEl)) return;
+
+      const parentFlags = ancestryFlagsByElement.get(parentEl) || 0;
+      const inThoughtBody = ctx.inThoughtBody === true
+        || isInsideThoughtBodyFromFlags(parentFlags)
+        || isInsideThoughtBody(parentEl);
+
+      if (inThoughtBody && !isInsideInteractiveHeaderElement(parentEl)) {
+        const thoughtBlock = findThoughtParagraphBlock(node);
+        if (thoughtBlock) {
+          if (ctx.bypassThoughtQuiet !== true) {
+            if (thoughtQuietStates.has(thoughtBlock)) {
+              return;
+            }
+            const thoughtCtx = resolveThoughtStreamContextFast(thoughtBlock);
+            if (thoughtCtx.active) {
+              scheduleActiveThoughtBlockQuietFlush(thoughtBlock, thoughtCtx);
+              return;
+            }
+          }
+          regexEvalCount++;
+          processThoughtParagraphBlock(thoughtBlock, curTargetLang);
+          return;
+        }
+      }
 
       const streamReconstructed = tryReconstructStreamAppendedOriginal(node, curNodeVal);
       if (streamReconstructed) {
@@ -1926,7 +3329,6 @@
       regexEvalCount++;
 
       const inStepScope = ctx.inStepScope === true || isInStepScope(parentEl);
-      const inThoughtBody = ctx.inThoughtBody === true || isInsideThoughtBody(parentEl);
       const zhDict = pickLocaleTable(WORK_STEPS_ZH_DICT, curTargetLang);
       const actionMap = pickLocaleTable(ACTION_PREFIX_MAP, curTargetLang);
       const subagentMap = pickLocaleTable(SUBAGENT_TYPE_MAP, curTargetLang);
@@ -1940,16 +3342,18 @@
         return;
       }
       m = trimmed.match(THOUGHT_BARE_RE);
-      if (m && (inStepScope || safeClosest(parentEl, 'button, summary, [role="button"], [data-testid*="thought" i], [class*="thought" i]'))) {
-        const verb = m[1].toLowerCase() === 'thinking' ? zhDict.thinking : zhDict.thought;
-        const dots = m[2] || '';
-        const arrow = m[3] || '';
-        applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, `${verb}${dots}${arrow}`));
-        return;
+      if (m && ((!inThoughtBody && inStepScope) || safeClosest(parentEl, 'button, summary, [role="button"], [data-testid*="thought" i], [class*="thought" i]'))) {
+        if (!inThoughtBody || isInsideInteractiveHeaderElement(parentEl)) {
+          const verb = m[1].toLowerCase() === 'thinking' ? zhDict.thinking : zhDict.thought;
+          const dots = m[2] || '';
+          const arrow = m[3] || '';
+          applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, `${verb}${dots}${arrow}`));
+          return;
+        }
       }
 
       m = trimmed.match(WORKING_RE);
-      if (m && inStepScope) {
+      if (m && inStepScope && !inThoughtBody) {
         const dots = m[2] || '';
         const arrow = m[3] || '';
         applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, `${zhDict.working}${dots}${arrow}`));
@@ -1962,7 +3366,7 @@
         applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, `${zhDict.workedFor} ${dur}${arrow}`));
         return;
       }
-      if (STANDALONE_DURATION_RE.test(trimmed) && (inStepScope || ctx.allowDuration === true)) {
+      if (STANDALONE_DURATION_RE.test(trimmed) && ((inStepScope && !inThoughtBody) || ctx.allowDuration === true)) {
         const dur = formatDurationZh(trimmed, curTargetLang);
         if (dur && dur !== trimmed) {
           applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, dur));
@@ -1971,7 +3375,7 @@
       }
 
       m = trimmed.match(MESSAGE_LINE_RE);
-      if (m && (inStepScope || m[3])) {
+      if (m && !inThoughtBody && (inStepScope || m[3])) {
         const dirZh = m[1].toLowerCase() === 'to' ? zhDict.toDir : zhDict.fromDir;
         const roleRaw = m[2].trim();
         const rawType = m[3] ? m[3].trim() : '';
@@ -1999,7 +3403,7 @@
       }
 
       m = trimmed.match(MESSAGE_PREFIX_ONLY_RE);
-      if (m && inStepScope) {
+      if (m && inStepScope && !inThoughtBody) {
         const dirZh = m[1].toLowerCase() === 'to' ? zhDict.toDir : zhDict.fromDir;
         applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, `${dirZh}${zhDict.messageWord}`));
         const row = findRowContainer(parentEl);
@@ -2031,7 +3435,7 @@
       }
 
       m = trimmed.match(STARTED_LINE_RE);
-      if (m && inStepScope) {
+      if (m && inStepScope && !inThoughtBody) {
         const icon = m[1] ? `${m[1]} ` : '';
         const roleRaw = m[2].trim();
         const arrow = m[3] || '';
@@ -2054,7 +3458,7 @@
         return;
       }
 
-      if (inStepScope) {
+      if (inStepScope && !inThoughtBody) {
         const fixedSummary = translateFixedSummaryPhrases(trimmed, curTargetLang);
         if (fixedSummary) {
           applyTranslatedValue(node, preserveOuterWhitespace(rawOriginal, fixedSummary));
@@ -2063,7 +3467,7 @@
       }
 
       m = trimmed.match(BARE_ACTION_LABEL_RE);
-      if (m && inStepScope) {
+      if (m && inStepScope && !inThoughtBody) {
         const verbKey = m[1].toLowerCase();
         const zhVerb = actionMap[verbKey];
         const arrow = m[2] || '';
@@ -2220,6 +3624,10 @@
         return;
       }
       if (checkRouteChangedAndDiscard()) return;
+      if (isTypingBurstActive()) {
+        scheduleScanTimerWithDelay(TYPING_BURST_YIELD_MS, true);
+        return;
+      }
 
       const sliceStart = nowPerfMs();
       const epochAtStart = sessionEpoch;
@@ -2227,6 +3635,10 @@
       while ((nowPerfMs() - sliceStart) < sliceBudgetMs) {
         if (isDocumentHidden()) {
           suspendScanningWhileHidden(true);
+          return;
+        }
+        if (isTypingBurstActive()) {
+          scheduleScanTimerWithDelay(TYPING_BURST_YIELD_MS, true);
           return;
         }
         if (activeWalker) {
@@ -2317,7 +3729,7 @@
         if (!sliceRafHandle) {
           sliceRafHandle = scheduleSliceCallback(drainScanSlice);
         }
-      } else if (trackedNodes.size > MAX_TRACKED_NODES || markedElements.size > MAX_MARKED_ELEMENTS) {
+      } else if (trackedNodes.size >= nextTrackedPruneThreshold || markedElements.size >= nextMarkedPruneThreshold) {
         pruneDisconnectedTrackedRefs(true);
       }
     }
@@ -2327,15 +3739,16 @@
       return checkRouteChangedAndDiscard();
     }
 
-    function armScanTimer() {
-      if (isDocumentHidden()) {
-        suspendScanningWhileHidden(true);
-        return;
+    function scheduleScanTimerWithDelay(delayMs, isYield) {
+      if (scanTimer) {
+        clearTimeout(scanTimer);
+        scanTimer = null;
       }
-      if (scanScheduled || sliceRafHandle) return;
       scanScheduled = true;
+      scanTimerIsTypingYield = Boolean(isYield);
       scanTimer = setTimeout(() => {
         scanScheduled = false;
+        scanTimerIsTypingYield = false;
         scanTimer = null;
         if (!isActivelyEnabled()) {
           pendingScanRoots.clear();
@@ -2347,9 +3760,36 @@
           suspendScanningWhileHidden(true);
           return;
         }
+        if (isTypingBurstActive()) {
+          scheduleScanTimerWithDelay(TYPING_BURST_YIELD_MS, true);
+          return;
+        }
         drainScanSlice();
-      }, 40);
+      }, delayMs);
       scanTimer?.unref?.();
+    }
+
+    function armScanTimer() {
+      if (isDocumentHidden()) {
+        suspendScanningWhileHidden(true);
+        return;
+      }
+      const typingActive = isTypingBurstActive();
+      if (scanScheduled) {
+        if (typingActive && !scanTimerIsTypingYield) {
+          cancelSliceCallback();
+          scheduleScanTimerWithDelay(TYPING_BURST_YIELD_MS, true);
+        }
+        return;
+      }
+      if (sliceRafHandle) {
+        if (typingActive) {
+          cancelSliceCallback();
+          scheduleScanTimerWithDelay(TYPING_BURST_YIELD_MS, true);
+        }
+        return;
+      }
+      scheduleScanTimerWithDelay(typingActive ? TYPING_BURST_YIELD_MS : 40, typingActive);
     }
 
     function scheduleScan(dirtyRoot = null) {
@@ -2386,6 +3826,43 @@
         || (textNode.parentNode && textNode.parentNode.nodeType === 1 ? textNode.parentNode : null);
       if (!parentEl || isElementForbiddenCached(parentEl)) return;
 
+      const parentFlags = ancestryFlagsByElement.get(parentEl) || 0;
+      if (isInsideThoughtBodyFromFlags(parentFlags) && !isInsideInteractiveHeaderElement(parentEl)) {
+        const thoughtBlock = findThoughtParagraphBlock(textNode);
+        if (thoughtBlock) {
+          const thoughtCtx = resolveThoughtStreamContextFast(thoughtBlock);
+          if (thoughtCtx.active) {
+            scheduleActiveThoughtBlockQuietFlush(thoughtBlock, thoughtCtx);
+            return;
+          }
+        }
+      }
+
+      if (
+        thoughtQuietStates.size > 0
+        && (
+          (parentFlags & ANCESTRY_FLAG_THOUGHT_CONTAINER) !== 0
+          || isInsideInteractiveHeaderElement(parentEl)
+        )
+      ) {
+        if (COMPLETED_THOUGHT_HEADER_RE.test(curVal.trim())) {
+          const existingHeaderTimer = streamDebounceTimers.get(textNode);
+          if (existingHeaderTimer) {
+            clearTimeout(existingHeaderTimer);
+            streamDebounceTimers.delete(textNode);
+          }
+          if (isTypingBurstActive()) {
+            enqueueRootForScanDirect(textNode);
+            checkAndFlushCompletedThoughtStreams();
+            armScanTimer();
+            return;
+          }
+          processTextNode(textNode);
+          checkAndFlushCompletedThoughtStreams();
+          return;
+        }
+      }
+
       const oldTimer = streamDebounceTimers.get(textNode);
       if (oldTimer) clearTimeout(oldTimer);
       const tmr = setTimeout(() => {
@@ -2393,6 +3870,11 @@
         if (!isActivelyEnabled() || textNode.isConnected === false) return;
         if (isDocumentHidden()) {
           suspendScanningWhileHidden(true);
+          return;
+        }
+        if (isTypingBurstActive()) {
+          enqueueRootForScanDirect(textNode);
+          armScanTimer();
           return;
         }
         const liveParent = textNode.parentElement
@@ -2411,7 +3893,9 @@
         scanTimer = null;
       }
       scanScheduled = false;
+      scanTimerIsTypingYield = false;
       pendingRescanOnVisible = false;
+      clearTypingDeferredApplies(true);
       cancelSliceCallback();
       activeWalker = null;
       activeWalkStack = null;
@@ -2425,6 +3909,10 @@
         clearTimeout(tmr);
       }
       streamDebounceTimers.clear();
+      for (const entry of thoughtQuietStates.values()) {
+        if (entry && entry.timer) clearTimeout(entry.timer);
+      }
+      thoughtQuietStates.clear();
       clearInFlightAndPendingTranslations(true);
 
       isApplyingTranslation = true;
@@ -2438,6 +3926,7 @@
               }
               node._agyOriginal = orig;
             }
+            collapsedFollowerByNode.delete(node);
             streamBaseByNode.delete(node);
             lastAppliedByNode.delete(node);
             queuedSnapshotByNode.delete(node);
@@ -2445,6 +3934,7 @@
           } catch { }
         }
         trackedNodes.clear();
+        nextTrackedPruneThreshold = MAX_TRACKED_NODES + 200;
 
         for (const el of markedElements) {
           try {
@@ -2452,6 +3942,7 @@
           } catch { }
         }
         markedElements.clear();
+        nextMarkedPruneThreshold = MAX_MARKED_ELEMENTS + 150;
       } finally {
         isApplyingTranslation = false;
       }
@@ -2467,6 +3958,7 @@
           || (activeWalkStack && activeWalkStack.length > 0)
           || pendingScanRoots.size > 0
           || streamDebounceTimers.size > 0
+          || thoughtQuietStates.size > 0
           || pendingJobsByText.size > 0
         );
         suspendScanningWhileHidden(hadPendingWork);
@@ -2571,28 +4063,70 @@
           if (!mutTarget || isPluginOwnedSubtree(mutTarget)) continue;
           if (mut.type === 'characterData') {
             handleCharacterDataMutation(mutTarget);
+          } else if (mut.type === 'attributes') {
+            if (mut.attributeName === 'aria-expanded' && mutTarget.nodeType === 1) {
+              resetForbiddenCaches();
+            }
           } else if (mut.type === 'childList' && mut.addedNodes && mut.addedNodes.length > 0) {
             const mutTargetEl = mutTarget.nodeType === 1 ? mutTarget : null;
-            if (mutTargetEl) isElementForbiddenCached(mutTargetEl);
+            if (mutTargetEl && isElementForbiddenCached(mutTargetEl)) {
+              const targetFlags = ancestryFlagsByElement.get(mutTargetEl) || 0;
+              if ((targetFlags & ANCESTRY_FLAG_HARD_FORBIDDEN) !== 0) continue;
+            }
+            const parentCanHostTrigger = canParentHostTriggerPairFast(mutTargetEl);
             for (let j = 0; j < mut.addedNodes.length; j++) {
               const added = mut.addedNodes[j];
               if (!added) continue;
+              let addedCheckEl = null;
+              let addedTag = '';
               if (added.nodeType === 1) {
-                invalidateElementForbiddenCache(added);
-                const tag = added.tagName ? String(added.tagName).toUpperCase() : '';
-                if (FORBIDDEN_TAGS.has(tag)) continue;
+                addedTag = added.tagName ? String(added.tagName).toUpperCase() : '';
+                if (FORBIDDEN_TAGS.has(addedTag)) continue;
+                if (parentCanHostTrigger && isThinkingCollapsibleTriggerElement(added)) {
+                  resetForbiddenCaches();
+                } else if (forbiddenCachesPopulated) {
+                  invalidateElementForbiddenCache(added);
+                }
                 if (isElementForbiddenCached(added)) continue;
+                addedCheckEl = added;
               } else if (added.nodeType === 3) {
                 const textParent = added.parentElement || mutTargetEl;
                 if (!textParent || isElementForbiddenCached(textParent)) continue;
+                addedCheckEl = textParent;
               } else if (isPluginOwnedSubtree(added)) {
                 continue;
+              }
+              if (addedCheckEl) {
+                const checkFlags = ancestryFlagsByElement.get(addedCheckEl) || 0;
+                if (isInsideThoughtBodyFromFlags(checkFlags) && !isInsideInteractiveHeaderElement(addedCheckEl)) {
+                  const isLeafOrInlineAddition = (
+                    added.nodeType === 3
+                    || addedTag === 'P'
+                    || addedTag === 'LI'
+                    || THOUGHT_INLINE_TAGS.has(addedTag)
+                  );
+                  if (isLeafOrInlineAddition) {
+                    const thoughtBlock = (addedTag === 'P' || addedTag === 'LI')
+                      ? added
+                      : findThoughtParagraphBlock(added.nodeType === 3 ? added : addedCheckEl);
+                    if (thoughtBlock) {
+                      const thoughtCtx = resolveThoughtStreamContextFast(thoughtBlock);
+                      if (thoughtCtx.active) {
+                        scheduleActiveThoughtBlockQuietFlush(thoughtBlock, thoughtCtx);
+                        continue;
+                      }
+                    }
+                  }
+                }
               }
               if (enqueueRootForScanDirect(added)) {
                 hasChildAdditions = true;
               }
             }
           }
+        }
+        if (thoughtQuietStates.size > 0) {
+          checkAndFlushCompletedThoughtStreams();
         }
         if (routeSync.changed) {
           scheduleScan();
@@ -2603,7 +4137,9 @@
       observer.observe(observeTarget, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['data-active', 'class', 'aria-expanded']
       });
     }
 
@@ -2722,6 +4258,7 @@
         scanTimer = null;
       }
       scanScheduled = false;
+      scanTimerIsTypingYield = false;
       cancelSliceCallback();
       drainScanSlice();
     }
@@ -2747,6 +4284,7 @@
         trackedNodeCount: trackedNodes.size,
         markedElementCount: markedElements.size,
         pendingScanRootCount: pendingScanRoots.size,
+        thoughtQuietTimerCount: thoughtQuietStates.size,
         hasActiveSliceWork: Boolean(activeWalker || (activeWalkStack && activeWalkStack.length > 0) || pendingScanRoots.size > 0),
         cacheSize: translationCache.size,
         pendingCount: pendingJobsByText.size,
