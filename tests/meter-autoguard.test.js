@@ -608,7 +608,7 @@ test('meter-autoguard lifecycle preserves sibling hooks and handles Windows path
     assert.equal(restored.ok, true);
     assert.equal(getAutoGuardStatus(opts).status, 'not_installed');
     const finalHooks = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
-    assert.equal(Object.prototype.hasOwnProperty.call(finalHooks, HOOK_NAME), false);
+    assert.equal(Object.hasOwn(finalHooks, HOOK_NAME), false);
     assert.deepEqual(finalHooks['post-compact-rehydrate'], siblingHooks['post-compact-rehydrate']);
   } finally {
     cleanupTempEnv(env.root);
@@ -751,14 +751,14 @@ test('renderer injects Auto (Hook) into composer permissions dropdown when nativ
       if (k === 'class') this._className = String(v);
     }
     getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+      return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
     }
     removeAttribute(k) {
       delete this.attrs[k];
       if (k === 'id') this.id = '';
     }
     hasAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k);
+      return Object.hasOwn(this.attrs, k);
     }
     addEventListener(ev, fn) {
       (this.listeners[ev] ||= []).push(fn);
@@ -1881,14 +1881,14 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       if (k === 'class') this._className = String(v);
     }
     getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+      return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
     }
     removeAttribute(k) {
       delete this.attrs[k];
       if (k === 'id') this.id = '';
     }
     hasAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k);
+      return Object.hasOwn(this.attrs, k);
     }
     addEventListener(ev, fn) {
       (this.listeners[ev] ||= []).push(fn);

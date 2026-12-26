@@ -708,6 +708,108 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
     const ruleIds = new Set(dirtyRes.blocking.map((h) => h.rule));
     assert.ok(ruleIds.has('internal-ticket-id'), 'check-clean 必须拦截内部工单号');
     assert.ok(ruleIds.has('local-absolute-path'), 'check-clean 必须拦截本机个人绝对路径');
+
+    const legacyObjProto = 'Object.prototype';
+    const legacyMemberCall = 'hasOwnProperty.call(obj, key)';
+    const legacyCallExpr = `${legacyObjProto}.${legacyMemberCall}`;
+    for (const ext of ['.js', '.mjs', '.cjs']) {
+      const legacyCodeRes = checkCleanMod.scanTextContent(
+        `lib/sample-legacy${ext}`,
+        `'use strict';\nconst has = ${legacyCallExpr};\n`,
+        wlObj
+      );
+      assert.equal(
+        legacyCodeRes.blocking.length,
+        1,
+        `${ext} 中的遗留 hasOwnProperty.call 必须被拦截`
+      );
+      assert.equal(legacyCodeRes.blocking[0].rule, 'legacy-hasownproperty-call');
+      assert.equal(legacyCodeRes.blocking[0].line, 2);
+
+      const multilineSplitRes = checkCleanMod.scanTextContent(
+        `lib/sample-legacy-multiline${ext}`,
+        `'use strict';\nconst has = ${legacyObjProto}\n  .${legacyMemberCall};\n`,
+        wlObj
+      );
+      assert.equal(
+        multilineSplitRes.blocking.length,
+        1,
+        `${ext} 中跨行拆分的遗留 hasOwnProperty.call 必须被拦截`
+      );
+      assert.equal(multilineSplitRes.blocking[0].rule, 'legacy-hasownproperty-call');
+      assert.equal(multilineSplitRes.blocking[0].line, 2);
+    }
+
+    const commentedMultilineSample = [
+      "'use strict';",
+      'const has = Object /* inline */',
+      '  .prototype // trailing comment',
+      '  /* block',
+      '     comment */',
+      `  .${'hasOwnProperty'}`,
+      '  .call(obj, key);'
+    ].join('\n');
+    const commentedMultilineRes = checkCleanMod.scanTextContent(
+      'lib/sample-legacy-commented-multiline.js',
+      commentedMultilineSample,
+      wlObj
+    );
+    assert.equal(
+      commentedMultilineRes.blocking.length,
+      1,
+      '成员访问间穿插注释的跨行遗留 hasOwnProperty.call 必须被拦截'
+    );
+    assert.equal(commentedMultilineRes.blocking[0].rule, 'legacy-hasownproperty-call');
+    assert.equal(commentedMultilineRes.blocking[0].line, 2);
+
+    const templateExprMultilineSample = [
+      "'use strict';",
+      `const msg = \`flag=\${${legacyObjProto}`,
+      `  .${legacyMemberCall}}\`;`
+    ].join('\n');
+    const templateExprMultilineRes = checkCleanMod.scanTextContent(
+      'lib/sample-legacy-template-expr.js',
+      templateExprMultilineSample,
+      wlObj
+    );
+    assert.equal(
+      templateExprMultilineRes.blocking.length,
+      1,
+      '模板字符串插值表达式中的跨行遗留 hasOwnProperty.call 必须被拦截'
+    );
+    assert.equal(templateExprMultilineRes.blocking[0].rule, 'legacy-hasownproperty-call');
+    assert.equal(templateExprMultilineRes.blocking[0].line, 2);
+
+    const allowedSample = [
+      "'use strict';",
+      `// ${legacyCallExpr}`,
+      `/* ${legacyCallExpr} */`,
+      '/*',
+      ` * ${legacyObjProto}`,
+      ` *   .${legacyMemberCall}`,
+      ' */',
+      "const protoKey = 'hasOwnProperty';",
+      `const literalSingle = '${legacyCallExpr}';`,
+      `const literalDouble = "${legacyCallExpr}";`,
+      `const literalTemplate = \`${legacyCallExpr}\`;`,
+      `const multilineTemplate = \`\n  ${legacyObjProto}\n  .${legacyMemberCall}\n\`;`,
+      `const escapedMultilineStr = '${legacyObjProto}\\\n  .${legacyMemberCall}';`,
+      `const regexPattern = /${legacyObjProto}\\.${'hasOwnProperty'}\\.call/;`,
+      'const modern = Object.hasOwn(obj, protoKey);'
+    ].join('\n');
+    const allowedRes = checkCleanMod.scanTextContent(
+      'lib/sample-hasown-clean.js',
+      allowedSample,
+      wlObj
+    );
+    assert.equal(
+      allowedRes.blocking.length,
+      0,
+      '注释、字符串字面量及 Object.hasOwn 不应触发 legacy-hasownproperty-call'
+    );
+
+    const mdRes = checkCleanMod.scanTextContent('README.md', `${legacyCallExpr}\n`, wlObj);
+    assert.equal(mdRes.blocking.length, 0, '非 JS 文件不应触发 legacy-hasownproperty-call');
   });
 
   test('5.2 全仓 tests/meter-wave*.test.js 零语法错误校验', () => {

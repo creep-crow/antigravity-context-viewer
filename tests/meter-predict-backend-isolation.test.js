@@ -393,7 +393,7 @@ test('1. 配置归一化、meter-collector 往返持久化与 localStorage 不�
   assert.equal(fallback.predictStrictIsolation, true);
 
   const stripped = fxMod.stripTypingPredictionFxSecrets(normalized);
-  assert.equal(Object.prototype.hasOwnProperty.call(stripped, 'predictCustomApiKey'), false);
+  assert.equal(Object.hasOwn(stripped, 'predictCustomApiKey'), false);
   assert.equal(JSON.stringify(stripped).includes('sk-secret-predict-key-999'), false);
   assert.equal(stripped.predictCustomBaseUrl, 'http://127.0.0.1:11434/v1');
 
@@ -712,7 +712,7 @@ test('4. custom_endpoint 模式：本地免 Key Ollama 直连免代理拦截 + �
   assert.equal(ollamaCalls.length, 1);
   assert.equal(ollamaCalls[0].url, 'http://127.0.0.1:11434/v1/chat/completions');
   assert.equal(
-    Object.prototype.hasOwnProperty.call(ollamaCalls[0].headers, 'Authorization'),
+    Object.hasOwn(ollamaCalls[0].headers, 'Authorization'),
     false,
     '无 apiKey 时不携带 Authorization 头'
   );

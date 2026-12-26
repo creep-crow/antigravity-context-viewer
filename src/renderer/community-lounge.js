@@ -1084,7 +1084,7 @@
 
   function resolveExtraLocaleKey(rawLang) {
     const low = String(rawLang || '').trim().toLowerCase().replace(/_/g, '-');
-    if (Object.prototype.hasOwnProperty.call(EXTRA_I18N, low)) return low;
+    if (Object.hasOwn(EXTRA_I18N, low)) return low;
     if (low.startsWith('zh-tw') || low.startsWith('zh-hk') || low.startsWith('zh-mo') || low.startsWith('zh-hant')) {
       return 'zh-tw';
     }
@@ -1094,7 +1094,7 @@
 
   function resolveUxLocaleKey21(rawLang) {
     const low = String(rawLang || '').trim().toLowerCase().replace(/_/g, '-');
-    if (Object.prototype.hasOwnProperty.call(EXTRA_UX_I18N_21, low)) return low;
+    if (Object.hasOwn(EXTRA_UX_I18N_21, low)) return low;
     if (low.startsWith('zh-tw') || low.startsWith('zh-hk') || low.startsWith('zh-mo') || low.startsWith('zh-hant')) {
       return 'zh-tw';
     }
@@ -1102,7 +1102,7 @@
     if (low.startsWith('pt')) return 'pt-br';
     if (low.startsWith('nb') || low.startsWith('no')) return 'nb-no';
     const base = low.split('-')[0];
-    if (Object.prototype.hasOwnProperty.call(EXTRA_UX_I18N_21, base)) return base;
+    if (Object.hasOwn(EXTRA_UX_I18N_21, base)) return base;
     return 'en';
   }
 
@@ -6893,7 +6893,7 @@
         return { ok: false, reason: 'busy', message: '' };
       }
 
-      const hasPrevReactedKey = Object.prototype.hasOwnProperty.call(storeState.localReactedKeys, reactKey);
+      const hasPrevReactedKey = Object.hasOwn(storeState.localReactedKeys, reactKey);
       const prevReacted = Boolean(storeState.localReactedKeys[reactKey]);
       const entry = threadDetailsMap.get(targetNum);
       let commentSnap = null;

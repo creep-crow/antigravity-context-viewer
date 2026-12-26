@@ -1702,11 +1702,11 @@ const {
     } else {
       norm = String(lang || '').trim();
     }
-    if (norm && Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_I18N, norm)) {
+    if (norm && Object.hasOwn(SETTING_VERSION_TAG_I18N, norm)) {
       return SETTING_VERSION_TAG_I18N[norm];
     }
     var low = String(norm || lang || '').trim().toLowerCase().replace(/_/g, '-');
-    if (low && Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_LANG_ALIASES, low)) {
+    if (low && Object.hasOwn(SETTING_VERSION_TAG_LANG_ALIASES, low)) {
       return SETTING_VERSION_TAG_I18N[SETTING_VERSION_TAG_LANG_ALIASES[low]];
     }
     if (low) {
@@ -1718,7 +1718,7 @@ const {
         if (keys[i].toLowerCase() === low) return SETTING_VERSION_TAG_I18N[keys[i]];
       }
       var prefix = low.split('-')[0];
-      if (Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_LANG_ALIASES, prefix)) {
+      if (Object.hasOwn(SETTING_VERSION_TAG_LANG_ALIASES, prefix)) {
         return SETTING_VERSION_TAG_I18N[SETTING_VERSION_TAG_LANG_ALIASES[prefix]];
       }
       for (var j = 0; j < keys.length; j++) {
@@ -2053,10 +2053,10 @@ const {
   function resolveSettingSinceVersionFromKey(rawKey) {
     var key = String(rawKey || '').trim();
     if (!key) return '';
-    if (Object.prototype.hasOwnProperty.call(SETTING_SINCE_VERSIONS, key)) {
+    if (Object.hasOwn(SETTING_SINCE_VERSIONS, key)) {
       return SETTING_SINCE_VERSIONS[key];
     }
-    if (Object.prototype.hasOwnProperty.call(SETTING_SWITCH_SINCE_VERSIONS, key)) {
+    if (Object.hasOwn(SETTING_SWITCH_SINCE_VERSIONS, key)) {
       return SETTING_SWITCH_SINCE_VERSIONS[key];
     }
     if (key.indexOf('ag-tfx-row-') === 0) return '1.0.2';
@@ -2099,7 +2099,7 @@ const {
       for (var ii = 0; ii < idNodes.length; ii++) {
         var cid = idNodes[ii].id || (idNodes[ii].getAttribute ? idNodes[ii].getAttribute('id') : '') || '';
         if (!cid) continue;
-        if (Object.prototype.hasOwnProperty.call(SETTING_SINCE_VERSIONS, cid)) {
+        if (Object.hasOwn(SETTING_SINCE_VERSIONS, cid)) {
           return normalizeSettingVersion(SETTING_SINCE_VERSIONS[cid]);
         }
       }

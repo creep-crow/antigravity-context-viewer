@@ -6872,7 +6872,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
 
   function getSlotCustomValue(slotKey) {
     if (slotKey === 'monthAccent') {
-      if (hasHostColorEngine() && Object.prototype.hasOwnProperty.call(customColors, 'monthAccent')) {
+      if (hasHostColorEngine() && Object.hasOwn(customColors, 'monthAccent')) {
         return omHmNormalizeColorToHex(customColors.monthAccent) || '';
       }
       return omHmNormalizeColorToHex(st.monthAccentColor) || '';
@@ -6991,7 +6991,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
       const normHex = raw ? (omHmNormalizeColorToHex(raw) || '') : '';
       st.monthAccentColor = normHex;
       persistMonthPrefs();
-      if (hasHostColorEngine() && Object.prototype.hasOwnProperty.call(customColors, 'monthAccent')) {
+      if (hasHostColorEngine() && Object.hasOwn(customColors, 'monthAccent')) {
         setCustomColor('monthAccent', normHex);
         return;
       }
@@ -14330,7 +14330,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
 
   function setHeatThresholdConfig(nextCfg) {
     if (st.disposed) return null;
-    const config = nextCfg && !Object.prototype.hasOwnProperty.call(nextCfg, 'thresholdsM')
+    const config = nextCfg && !Object.hasOwn(nextCfg, 'thresholdsM')
       ? { mode: nextCfg.mode, thresholdsM: st.heatThresholdConfig.thresholdsM } : nextCfg;
     if (acceptThresholdConfig(config, true)) renderAll();
     return getHeatThresholdConfig();

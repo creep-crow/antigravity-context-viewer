@@ -509,7 +509,7 @@ test('cloudcode-proxy: 真实 HTTP 代理转发改写 gzip/chunked 响应、保�
         if (method === 'SetCloudCodeURL') {
           assert.equal(typeof payload?.url, 'string', 'SetCloudCodeURLRequest 必须传 url 字段');
           assert.equal(
-            Object.prototype.hasOwnProperty.call(payload, 'cloudCodeUrl'),
+            Object.hasOwn(payload, 'cloudCodeUrl'),
             false,
             '不得传未知字段 cloudCodeUrl'
           );
@@ -1179,7 +1179,7 @@ test('renderer: 顶栏胶囊在真实锚点逻辑下隔离更新按钮并在四�
       children,
       _attrs: attrs,
       getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+        return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null;
       },
       closest(sel) {
         if (sel.includes('ag-') && String(this.id || '').startsWith('ag-')) return this;

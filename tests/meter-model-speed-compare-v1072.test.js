@@ -523,7 +523,7 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
   assert.ok(usedKeys.size >= 15, `应提取到新增 msc.* 键，实得 ${usedKeys.size}`);
   for (const k of usedKeys) {
     assert.ok(
-      Object.prototype.hasOwnProperty.call(dict, k),
+      Object.hasOwn(dict, k),
       `scripts/i18n-extra-module-d.json 缺少键 ${k}`
     );
   }
@@ -543,7 +543,7 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
     assert.ok(entry && typeof entry === 'object', `${key} 必须是语言对象`);
     const refPh = extractPlaceholders(entry.en).join(',');
     for (const code of allLangCodes) {
-      const val = Object.prototype.hasOwnProperty.call(entry, code)
+      const val = Object.hasOwn(entry, code)
         ? entry[code]
         : localeBundles[code]?.[key];
       assert.equal(typeof val, 'string', `${key}[${code}] 必须是字符串`);

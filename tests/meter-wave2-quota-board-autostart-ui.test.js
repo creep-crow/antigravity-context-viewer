@@ -177,7 +177,7 @@ function loadTranslator(lang = 'en') {
   }
   return function t(key, vars = {}) {
     let raw =
-      extLocale && Object.prototype.hasOwnProperty.call(extLocale, key)
+      extLocale && Object.hasOwn(extLocale, key)
         ? extLocale[key]
         : (dict[key]?.[lang] ?? dict[key]?.en ?? key);
     return String(raw).replace(/\{(\w+)\}/g, (_, k) =>

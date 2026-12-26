@@ -178,7 +178,7 @@ function createSidecarDomSandbox({
       if (k === 'class') return this.className;
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-        if (Object.prototype.hasOwnProperty.call(this.dataset, camel)) return this.dataset[camel];
+        if (Object.hasOwn(this.dataset, camel)) return this.dataset[camel];
       }
       return this.attrs.has(k) ? this.attrs.get(k) : null;
     }

@@ -22,20 +22,37 @@ function createTestHarness(options = {}) {
         display: '',
         opacity: '',
         cssText: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       children,
       hidden: false,
       textContent: '',
       innerHTML: '',
       disabled: false,
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
-      get childNodes() { return this.children; },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+        if (v) docElements.set(String(v), el);
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
+      get childNodes() {
+        return this.children;
+      },
       classList: {
         add(c) {
           const current = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -43,7 +60,7 @@ function createTestHarness(options = {}) {
           attrs.set('class', current.join(' '));
         },
         remove(c) {
-          const current = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          const current = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
           attrs.set('class', current.join(' '));
         },
         contains(c) {
@@ -51,9 +68,11 @@ function createTestHarness(options = {}) {
         },
         toggle(c, force) {
           if (force !== undefined) {
-            if (force) this.add(c); else this.remove(c);
+            if (force) this.add(c);
+            else this.remove(c);
           } else {
-            if (this.contains(c)) this.remove(c); else this.add(c);
+            if (this.contains(c)) this.remove(c);
+            else this.add(c);
           }
         }
       },
@@ -75,15 +94,23 @@ function createTestHarness(options = {}) {
         const handlers = elListeners?.get(type) || [];
         for (const handler of handlers) handler(event);
       },
-      click() { this.trigger('click'); },
+      click() {
+        this.trigger('click');
+      },
       setAttribute(k, v) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
         if (k === 'class') attrs.set('class', String(v || ''));
       },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      hasAttribute(k) { return attrs.has(k); },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       appendChild(child) {
         children.push(child);
         child.parentElement = el;
@@ -98,15 +125,23 @@ function createTestHarness(options = {}) {
         return child;
       },
       querySelector(sel) {
-        return children.find(c => {
-          if (sel.startsWith('#')) return c.id === sel.slice(1);
-          if (sel.startsWith('.')) return c.classList.contains(sel.slice(1));
-          return false;
-        }) || null;
+        return (
+          children.find((c) => {
+            if (sel.startsWith('#')) return c.id === sel.slice(1);
+            if (sel.startsWith('.')) return c.classList.contains(sel.slice(1));
+            return false;
+          }) || null
+        );
       },
-      querySelectorAll() { return []; },
-      replaceChildren() { this.children = []; },
-      getBoundingClientRect() { return { top: 0, left: 0, right: 100, bottom: 40, width: 100, height: 40 }; }
+      querySelectorAll() {
+        return [];
+      },
+      replaceChildren() {
+        this.children = [];
+      },
+      getBoundingClientRect() {
+        return { top: 0, left: 0, right: 100, bottom: 40, width: 100, height: 40 };
+      }
     };
     return el;
   };
@@ -123,8 +158,10 @@ function createTestHarness(options = {}) {
       if (sel.startsWith('#')) return this.getElementById(sel.slice(1));
       return null;
     },
-    querySelectorAll() { return []; },
-    appendChild() { },
+    querySelectorAll() {
+      return [];
+    },
+    appendChild() {},
     innerHTML: ''
   };
 
@@ -137,30 +174,35 @@ function createTestHarness(options = {}) {
       if (sel.startsWith('#')) return this.getElementById(sel.slice(1));
       if (sel.includes('title-menu-bar-item')) {
         for (const el of docElements.values()) {
-          if (el.getAttribute && el.getAttribute('data-testid') === 'title-menu-bar-item') return el;
+          if (el.getAttribute && el.getAttribute('data-testid') === 'title-menu-bar-item')
+            return el;
         }
       }
       return null;
     },
     querySelectorAll(sel) {
       if (sel.includes('agy-button')) {
-        return Array.from(docElements.values()).filter(el => el.classList && el.classList.contains('agy-button'));
+        return Array.from(docElements.values()).filter(
+          (el) => el.classList && el.classList.contains('agy-button')
+        );
       }
       return [];
     },
-    createElement(tag) { return makeElement(tag); },
+    createElement(tag) {
+      return makeElement(tag);
+    },
     body: makeElement('body'),
     documentElement: makeElement('html'),
     title: 'Workspace - Antigravity',
-    addEventListener() { },
-    removeEventListener() { }
+    addEventListener() {},
+    removeEventListener() {}
   };
 
   const localStore = new Map();
   const localStorage = {
-    getItem: k => localStore.get(k) || null,
+    getItem: (k) => localStore.get(k) || null,
     setItem: (k, v) => localStore.set(k, String(v)),
-    removeItem: k => localStore.delete(k),
+    removeItem: (k) => localStore.delete(k),
     clear: () => localStore.clear()
   };
 
@@ -168,10 +210,19 @@ function createTestHarness(options = {}) {
   const mockApi = {
     getSettings: async () => ({ ok: true, data: {} }),
     saveSettings: async (p) => ({ ok: true, data: p }),
-    restartHost: async () => { restartCalled = true; return { ok: true }; },
+    restartHost: async () => {
+      restartCalled = true;
+      return { ok: true };
+    },
     getUnlockStatus: async () => ({ ok: true, status: 'unpatched_official' }),
-    getModulesStatus: async () => ({ ok: true, data: { modules: { chinese: { enabled: false, brandTitle: 'english' } } } }),
-    toggleModule: async (m, e, o) => ({ ok: true, data: { modules: { chinese: { enabled: e, brandTitle: o?.brandTitle || 'english' } } } })
+    getModulesStatus: async () => ({
+      ok: true,
+      data: { modules: { chinese: { enabled: false, brandTitle: 'english' } } }
+    }),
+    toggleModule: async (m, e, o) => ({
+      ok: true,
+      data: { modules: { chinese: { enabled: e, brandTitle: o?.brandTitle || 'english' } } }
+    })
   };
 
   const intervals = [];
@@ -189,35 +240,52 @@ function createTestHarness(options = {}) {
     AbortController,
     fetch: async () => ({ ok: false }),
     setTimeout: (fn) => setTimeout(fn, 0),
-    clearTimeout: () => { },
-    setInterval: (fn) => { intervals.push(fn); return intervals.length; },
-    clearInterval: () => { },
+    clearTimeout: () => {},
+    setInterval: (fn) => {
+      intervals.push(fn);
+      return intervals.length;
+    },
+    clearInterval: () => {},
     requestAnimationFrame: (fn) => setTimeout(fn, 0),
-    cancelAnimationFrame: () => { },
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    cancelAnimationFrame: () => {},
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     document: doc,
     window: {
       document: doc,
       localStorage,
-      location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+      location: {
+        protocol: 'https:',
+        hostname: '127.0.0.1',
+        pathname: '/c/11111111-1111-1111-1111-111111111111'
+      },
       contextMeterAPI: mockApi,
       innerWidth: 1024,
       innerHeight: 768,
-      addEventListener() { },
-      removeEventListener() { }
+      addEventListener() {},
+      removeEventListener() {}
     },
     localStorage,
     navigator: { platform: 'Win32' },
     __AGContextMeterCore: core,
     ANTIGRAVITY_TOKEN_DATA: {
-      summary: { grandTotalTokens: 0, todayTokens: 0, monthTokens: 0, yearTokens: 0, totalConversations: 0 }
+      summary: {
+        grandTotalTokens: 0,
+        todayTokens: 0,
+        monthTokens: 0,
+        yearTokens: 0,
+        totalConversations: 0
+      }
     }
   };
   sandbox.globalThis = sandbox;
   sandbox.window.window = sandbox.window;
 
   const hostEl = makeElement('div');
-  hostEl.remove = () => { };
+  hostEl.remove = () => {};
   hostEl.attachShadow = () => shadow;
   doc.createElement = (tag) => {
     if (tag === 'div') return hostEl;
@@ -246,8 +314,16 @@ test('单会话顶栏合一结构、模型设置迁入设置页与 setting 英�
   assert.equal(tplSrc.includes('id="ctx-tabs-bar"'), false, '旧主分页栏 #ctx-tabs-bar 必须已移除');
   assert.equal(tplSrc.includes('id="tab-ctx-speed"'), false, '旧速度对比 Tab 必须已移除');
   assert.equal(tplSrc.includes('id="pane-ctx-speed"'), false, '旧速度对比 Pane 必须已移除');
-  assert.equal(tplSrc.includes('id="tab-ctx-accounts"'), false, '冗余旧「账号与共享池」Tab 必须已移除');
-  assert.equal(tplSrc.includes('id="pane-ctx-accounts"'), false, '冗余旧「账号与共享池」Pane 必须已移除');
+  assert.equal(
+    tplSrc.includes('id="tab-ctx-accounts"'),
+    false,
+    '冗余旧「账号与共享池」Tab 必须已移除'
+  );
+  assert.equal(
+    tplSrc.includes('id="pane-ctx-accounts"'),
+    false,
+    '冗余旧「账号与共享池」Pane 必须已移除'
+  );
   assert.ok(h.elements.get('pane-ctx-session'), '当前会话监控主容器必须存在');
   assert.ok(h.elements.get('pane-ctx-models'), '模型设置容器必须保留在设置页内');
 
@@ -256,7 +332,11 @@ test('单会话顶栏合一结构、模型设置迁入设置页与 setting 英�
   assert.equal(api.translateForTest('tab.settings'), '配置', '简体中文必须保留「配置」');
   api.setPanelLanguage('zh-TW');
   assert.equal(api.translateForTest('tab.accounts'), '帳號與共享池', '繁體中文必须保留兼容词条');
-  assert.equal(api.translateForTest('tab.settings'), '配置', '繁體中文必须严格显示「配置」，不生造异体词');
+  assert.equal(
+    api.translateForTest('tab.settings'),
+    '配置',
+    '繁體中文必须严格显示「配置」，不生造异体词'
+  );
 
   api.setPanelLanguage('en');
   assert.equal(api.translateForTest('tab.accounts'), 'Accounts & Pools', '英文必须保留兼容词条');
@@ -265,7 +345,11 @@ test('单会话顶栏合一结构、模型设置迁入设置页与 setting 英�
   api.openContextSettingsForTest({ forceFallbackPane: true });
   const st = api.getContextPreferencesState();
   assert.equal(st.activeContextTab, 'settings', '当前活动视图应为 settings');
-  assert.equal(h.elements.get('pane-ctx-models').hidden, false, '设置页降级视图下模型设置区块应可见');
+  assert.equal(
+    h.elements.get('pane-ctx-models').hidden,
+    false,
+    '设置页降级视图下模型设置区块应可见'
+  );
   h.api.dispose();
 });
 
@@ -305,8 +389,12 @@ test('居中统一模态重启弹窗、立即可见、不顺带保存草稿', as
   const btnModalCancel = h.elements.get('btn-modal-restart-cancel');
   const btnModalConfirm = h.elements.get('btn-modal-restart-confirm');
   assert.ok(modal && btnModalCancel && btnModalConfirm, '必须具备全局统一模态重启弹窗');
-  modal.showModal = () => { modal.open = true; };
-  modal.close = () => { modal.open = false; };
+  modal.showModal = () => {
+    modal.open = true;
+  };
+  modal.close = () => {
+    modal.open = false;
+  };
 
   h.api.switchContextTabForTest('models');
   let draftSaved = false;
@@ -332,24 +420,27 @@ test('居中统一模态重启弹窗、立即可见、不顺带保存草稿', as
   assert.equal(modal.hidden, false);
   btnModalConfirm.click();
 
-  await new Promise(r => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 10));
   assert.equal(h.getRestartCalled(), true, '确认必须触发重启 API');
   assert.equal(draftSaved, false, '重启操作绝不得顺带保存未提交的模型草稿');
   h.api.dispose();
 });
 
 test('品牌三态逻辑仅针对左上角品牌文字，不修改 document.title', async () => {
-  const runtimeCode = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
+  const runtimeCode = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
   const root = {
     setTimeout: (fn) => setTimeout(fn, 0),
-    clearTimeout: () => { },
+    clearTimeout: () => {},
     setInterval: () => 1,
-    clearInterval: () => { },
+    clearInterval: () => {},
     document: {
       title: 'main.py - Antigravity',
       readyState: 'complete',
       documentElement: { tagName: 'HTML', nodeType: 1 },
-      addEventListener() { }
+      addEventListener() {}
     }
   };
   root.window = root;
@@ -369,36 +460,60 @@ test('品牌三态逻辑仅针对左上角品牌文字，不修改 document.titl
   };
 
   root.__AGY_I18N_CONFIG__ = { enabled: true, language: 'zh-CN', brandTitle: 'hidden' };
-  assert.equal(formatTitle('app.js - Antigravity'), 'app.js - Antigravity', '不顺带修改 document.title');
+  assert.equal(
+    formatTitle('app.js - Antigravity'),
+    'app.js - Antigravity',
+    '不顺带修改 document.title'
+  );
 
   const mockParentTitlebar = {
     tagName: 'DIV',
     className: 'part titlebar',
-    closest: (sel) => sel.includes('.part.titlebar') ? mockParentTitlebar : null
+    closest: (sel) => (sel.includes('.part.titlebar') ? mockParentTitlebar : null)
   };
   assert.equal(applyBrand('Antigravity', mockParentTitlebar), '');
   assert.equal(applyBrand('Google Antigravity', mockParentTitlebar), '');
-  assert.equal(applyBrand('Antigravity', mockDesktopClientBrand), '', '桌面客户端左上角品牌位必须能被正确隐藏');
+  assert.equal(
+    applyBrand('Antigravity', mockDesktopClientBrand),
+    '',
+    '桌面客户端左上角品牌位必须能被正确隐藏'
+  );
 
   const mockParentBody = {
     tagName: 'P',
     className: 'chat-content',
-    closest: (sel) => sel.includes('p') ? mockParentBody : null
+    closest: (sel) => (sel.includes('p') ? mockParentBody : null)
   };
   assert.equal(applyBrand('Antigravity', mockParentBody), null, '非标题栏正文绝不误伤隐藏');
   assert.equal(applyBrand('Google Antigravity', mockParentBody), null, '非标题栏正文绝不误伤隐藏');
 
   root.__AGY_I18N_CONFIG__ = { enabled: true, language: 'zh-CN', brandTitle: 'translated' };
-  assert.equal(formatTitle('app.js - Antigravity'), 'app.js - Antigravity', '不顺带修改 document.title');
+  assert.equal(
+    formatTitle('app.js - Antigravity'),
+    'app.js - Antigravity',
+    '不顺带修改 document.title'
+  );
   assert.equal(applyBrand('Antigravity', mockParentTitlebar), '反重力');
   assert.equal(applyBrand('Google Antigravity', mockParentTitlebar), 'Google 反重力');
-  assert.equal(applyBrand('Antigravity', mockDesktopClientBrand), '反重力', '桌面客户端左上角品牌位必须能被正确翻译为反重力');
+  assert.equal(
+    applyBrand('Antigravity', mockDesktopClientBrand),
+    '反重力',
+    '桌面客户端左上角品牌位必须能被正确翻译为反重力'
+  );
   assert.equal(applyBrand('Antigravity', mockParentBody), null, '非标题栏正文绝不误伤翻译');
 
   root.__AGY_I18N_CONFIG__ = { enabled: true, language: 'zh-CN', brandTitle: 'english' };
   assert.equal(formatTitle('app.js - Antigravity'), 'app.js - Antigravity');
-  assert.equal(applyBrand('Antigravity', mockParentTitlebar), null, 'english 模式下应返回 null 保持原文本');
-  assert.equal(applyBrand('Antigravity', mockDesktopClientBrand), null, 'english 模式下桌面客户端左上角应返回 null 保持原文本');
+  assert.equal(
+    applyBrand('Antigravity', mockParentTitlebar),
+    null,
+    'english 模式下应返回 null 保持原文本'
+  );
+  assert.equal(
+    applyBrand('Antigravity', mockDesktopClientBrand),
+    null,
+    'english 模式下桌面客户端左上角应返回 null 保持原文本'
+  );
 });
 
 test('订阅二级菜单英文与繁体无中文残留（正常付费、月付、折合）', async () => {
@@ -425,16 +540,35 @@ test('订阅二级菜单英文与繁体无中文残留（正常付费、月付�
 
   const detAcq = h.elements.get('p-det-acq');
   const detPrice = h.elements.get('p-det-price');
-  assert.match(detAcq.textContent, /Standard (paid subscription|Paid Plan)/i, '英文下订阅来源必须为英文，绝不显示正常付费订阅');
+  assert.match(
+    detAcq.textContent,
+    /Standard (paid subscription|Paid Plan)/i,
+    '英文下订阅来源必须为英文，绝不显示正常付费订阅'
+  );
   assert.match(detPrice.textContent, /Monthly/, '英文下计费周期必须为 Monthly，绝不显示月付');
   assert.doesNotMatch(detPrice.textContent, /CNY|¥/, 'en 下默认 USD 订阅不再展示人民币 CNY');
-  assert.equal(/正常付费|月付|折合/.test(detPrice.textContent), false, '英文价格字段内绝无中文残留');
+  assert.equal(
+    /正常付费|月付|折合/.test(detPrice.textContent),
+    false,
+    '英文价格字段内绝无中文残留'
+  );
 
   api.setTokenHistoryForTest({
     summary: { grandTotalTokens: 10000, todayTokens: 1000 },
-    planStatus: { ...testPlan, currency: 'JPY', currencySymbol: '¥', actualPricePaid: 2900, region: '日本 (JPY)', cnyFormatted: '折合 ≈ ¥123.3 CNY' }
+    planStatus: {
+      ...testPlan,
+      currency: 'JPY',
+      currencySymbol: '¥',
+      actualPricePaid: 2900,
+      region: '日本 (JPY)',
+      cnyFormatted: '折合 ≈ ¥123.3 CNY'
+    }
   });
-  assert.match(detPrice.textContent, /approx\.\s*\$\d+\.\d{2}\s*USD/, 'en 下非 USD 订阅必须附带 approx. $... USD');
+  assert.match(
+    detPrice.textContent,
+    /approx\.\s*\$\d+\.\d{2}\s*USD/,
+    'en 下非 USD 订阅必须附带 approx. $... USD'
+  );
   api.setTokenHistoryForTest({
     summary: { grandTotalTokens: 10000, todayTokens: 1000 },
     planStatus: testPlan
@@ -470,26 +604,54 @@ test('「回答与工具使用规则」主标题、两层说明与客观证据�
   assert.match(h.elements.get('enhance-tier-keeps').textContent, /全部官方系统提示词模板/);
 
   h.elements.get('enhance-tier-1').click();
-  assert.match(h.elements.get('enhance-tier-clears').textContent, /slash_commands\.tmpl.*plugins\.tmpl/);
-  assert.equal(/替换编码准则|编码准则/.test(h.elements.get('enhance-tier-replaces').textContent), false, '1档绝无替换编码准则行为');
+  assert.match(
+    h.elements.get('enhance-tier-clears').textContent,
+    /slash_commands\.tmpl.*plugins\.tmpl/
+  );
+  assert.equal(
+    /替换编码准则|编码准则/.test(h.elements.get('enhance-tier-replaces').textContent),
+    false,
+    '1档绝无替换编码准则行为'
+  );
   assert.match(h.elements.get('enhance-tier-replaces').textContent, /无/);
   assert.match(h.elements.get('enhance-tier-matrix-title').textContent, /仅清空.*推销/);
 
   h.elements.get('enhance-tier-2').click();
   assert.match(h.elements.get('enhance-tier-clears').textContent, /7 份辅助指引模板|artifacts/);
   assert.match(h.elements.get('enhance-tier-keeps').textContent, /4 份核心模板.*官方原版未修改/);
-  assert.equal(/轻量化推理纪律|推理纪律/.test(h.elements.get('enhance-tier-replaces').textContent), false, '2档绝无替换推理纪律行为');
+  assert.equal(
+    /轻量化推理纪律|推理纪律/.test(h.elements.get('enhance-tier-replaces').textContent),
+    false,
+    '2档绝无替换推理纪律行为'
+  );
   assert.match(h.elements.get('enhance-tier-replaces').textContent, /无/);
 
   h.elements.get('enhance-tier-3').click();
-  assert.match(h.elements.get('enhance-tier-keeps').textContent, /identity\.tmpl.*官方原版身份未修改/);
-  assert.match(h.elements.get('enhance-tier-replaces').textContent, /重写 guidelines、function_call、communication_style/);
+  assert.match(
+    h.elements.get('enhance-tier-keeps').textContent,
+    /identity\.tmpl.*官方原版身份未修改/
+  );
+  assert.match(
+    h.elements.get('enhance-tier-replaces').textContent,
+    /重写 guidelines、function_call、communication_style/
+  );
   assert.match(h.elements.get('enhance-tier-replaces').textContent, /精简工程规范/);
 
   h.elements.get('enhance-tier-4').click();
-  assert.match(h.elements.get('enhance-tier-keeps').textContent, /identity\.tmpl.*官方原版身份未修改/);
-  assert.equal(/极简身份|精简身份/.test(h.elements.get('enhance-tier-keeps').textContent), false, '4档严禁声称极简身份');
-  assert.equal(/极简系统角色定义/.test(h.elements.get('enhance-tier-matrix-title').textContent), false, '4档描述严禁声称极简角色定义');
+  assert.match(
+    h.elements.get('enhance-tier-keeps').textContent,
+    /identity\.tmpl.*官方原版身份未修改/
+  );
+  assert.equal(
+    /极简身份|精简身份/.test(h.elements.get('enhance-tier-keeps').textContent),
+    false,
+    '4档严禁声称极简身份'
+  );
+  assert.equal(
+    /极简系统角色定义/.test(h.elements.get('enhance-tier-matrix-title').textContent),
+    false,
+    '4档描述严禁声称极简角色定义'
+  );
   assert.match(h.elements.get('enhance-tier-replaces').textContent, /未读禁猜/);
   assert.match(h.elements.get('enhance-tier-replaces').textContent, /真实工具实测验证/);
   assert.match(h.elements.get('enhance-tier-meaning').textContent, /不升级底层模型智能/);
@@ -511,14 +673,21 @@ test('「回答与工具使用规则」主标题、两层说明与客观证据�
 });
 
 test('v0.8.3 i18n-runtime 针对 data-testid="title-menu-bar-item" 识别与三态可逆互斥测试', () => {
-  const rtCode = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
+  const rtCode = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
   const context = {
     window: {},
     document: { title: 'Antigravity' },
     NodeFilter: { SHOW_TEXT: 4 }
   };
   context.globalThis = context.window;
-  context.window.__AGY_I18N_CONFIG__ = { enabled: true, language: 'zh-CN', brandTitle: 'translated' };
+  context.window.__AGY_I18N_CONFIG__ = {
+    enabled: true,
+    language: 'zh-CN',
+    brandTitle: 'translated'
+  };
   context.window.__AGY_I18N_DATA__ = { exact: {}, patterns: [] };
   vm.createContext(context);
   vm.runInContext(rtCode, context);
@@ -529,9 +698,15 @@ test('v0.8.3 i18n-runtime 针对 data-testid="title-menu-bar-item" 识别与三�
   const brandBtn = {
     tagName: 'BUTTON',
     className: 'agy-button agy-button-sm',
-    getAttribute(name) { return name === 'data-testid' ? 'title-menu-bar-item' : null; },
-    closest(selector) { return null; },
-    getBoundingClientRect() { return { top: 3.5, left: 8, width: 90, height: 28 }; }
+    getAttribute(name) {
+      return name === 'data-testid' ? 'title-menu-bar-item' : null;
+    },
+    closest(selector) {
+      return null;
+    },
+    getBoundingClientRect() {
+      return { top: 3.5, left: 8, width: 90, height: 28 };
+    }
   };
 
   assert.equal(applyBrand('Antigravity', brandBtn), '反重力');
@@ -547,12 +722,16 @@ test('v0.8.3 i18n-runtime 针对 data-testid="title-menu-bar-item" 识别与三�
   const chatNode = {
     tagName: 'SPAN',
     className: 'message-content',
-    getAttribute(name) { return null; },
+    getAttribute(name) {
+      return null;
+    },
     closest(selector) {
       if (selector.includes('message') || selector.includes('chat')) return {};
       return null;
     },
-    getBoundingClientRect() { return { top: 200, left: 100, width: 200, height: 30 }; }
+    getBoundingClientRect() {
+      return { top: 200, left: 100, width: 200, height: 30 };
+    }
   };
   assert.equal(applyBrand('Antigravity', chatNode), null);
 });
@@ -598,22 +777,37 @@ test('v0.8.3 真实客户端左上角品牌节点三态切换与 DOM 即时生�
   h.sandbox.window.contextMeterAPI.toggleModule = async (name, enable, opts) => {
     toggledOpts = opts;
     currentMockBrand = opts.brandTitle;
-    return { ok: true, data: { modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: opts.brandTitle } } } };
+    return {
+      ok: true,
+      data: {
+        modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: opts.brandTitle } }
+      }
+    };
   };
   h.sandbox.window.contextMeterAPI.getModulesStatus = async () => ({
     ok: true,
-    data: { modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: currentMockBrand } } }
+    data: {
+      modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: currentMockBrand } }
+    }
   });
 
   const btnHidden = h.elements.get('btn-brand-hidden');
   assert.ok(btnHidden, '应存在隐藏按钮');
   btnHidden.click();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
 
   assert.equal(toggledOpts.brandTitle, 'hidden');
   assert.equal(hostBrandBtn.textContent, '', '隐藏模式文字应清空不显示');
-  assert.equal(hostBrandBtn.style.display, '', '隐藏模式必须保留按钮在 DOM 中，不使用 display: none 避免破坏菜单能力');
-  assert.equal(hostBrandBtn.getAttribute('data-agy-brand-item'), 'true', '隐藏后必须固化专属身份标记，确保后续能定位恢复');
+  assert.equal(
+    hostBrandBtn.style.display,
+    '',
+    '隐藏模式必须保留按钮在 DOM 中，不使用 display: none 避免破坏菜单能力'
+  );
+  assert.equal(
+    hostBrandBtn.getAttribute('data-agy-brand-item'),
+    'true',
+    '隐藏后必须固化专属身份标记，确保后续能定位恢复'
+  );
   assert.equal(hostWorkspaceBtn.textContent, '工作区', '工作区菜单按钮绝不受影响');
   assert.equal(hostViewBtn.textContent, '视图', '视图菜单按钮绝不受影响');
   assert.equal(h.doc.title, initialDocTitle, '不顺带修改 document.title');
@@ -621,7 +815,7 @@ test('v0.8.3 真实客户端左上角品牌节点三态切换与 DOM 即时生�
   const btnTranslated = h.elements.get('btn-brand-translated');
   assert.ok(btnTranslated, '应存在反重力按钮');
   btnTranslated.click();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
 
   assert.equal(toggledOpts.brandTitle, 'translated');
   assert.equal(hostBrandBtn.style.display, '');
@@ -633,7 +827,7 @@ test('v0.8.3 真实客户端左上角品牌节点三态切换与 DOM 即时生�
   const btnEnglish = h.elements.get('btn-brand-english');
   assert.ok(btnEnglish, '应存在保留按钮');
   btnEnglish.click();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
 
   assert.equal(toggledOpts.brandTitle, 'english');
   assert.equal(hostBrandBtn.style.display, '');
@@ -648,7 +842,6 @@ test('v0.8.3 真实客户端左上角品牌节点三态切换与 DOM 即时生�
 test('设置页动态操作反馈三语支持与面板语言切换即时更新（且不修改宿主语言或品牌）', async () => {
   const h = createTestHarness();
   try {
-
     const hostBrandBtn = h.doc.createElement('button');
     hostBrandBtn.id = 'host-brand-i18n-test';
     hostBrandBtn.setAttribute('data-testid', 'title-menu-bar-item');
@@ -671,7 +864,16 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
       },
       getModulesStatus: async () => ({
         ok: true,
-        data: { modules: { chinese: { enabled: mockChinese, language: mockChinese ? 'zh-CN' : 'en', brandTitle: mockBrand }, proxy: { enabled: false } } },
+        data: {
+          modules: {
+            chinese: {
+              enabled: mockChinese,
+              language: mockChinese ? 'zh-CN' : 'en',
+              brandTitle: mockBrand
+            },
+            proxy: { enabled: false }
+          }
+        },
         disk: { chinese: true, proxy: true }
       }),
       toggleModule: async (name, enable, opts) => {
@@ -681,9 +883,15 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
           mockChinese = Boolean(enable);
           if (opts?.brandTitle) mockBrand = opts.brandTitle;
         }
-        return { ok: true, data: { modules: { chinese: { enabled: mockChinese, brandTitle: mockBrand } } } };
+        return {
+          ok: true,
+          data: { modules: { chinese: { enabled: mockChinese, brandTitle: mockBrand } } }
+        };
       },
-      getEnhanceStatus: async () => ({ ok: true, data: { supported: true, summary: { promptTier: 4, chineseTitleEnabled: true } } }),
+      getEnhanceStatus: async () => ({
+        ok: true,
+        data: { supported: true, summary: { promptTier: 4, chineseTitleEnabled: true } }
+      }),
       applyEnhancePatch: async () => ({ ok: true, needsRestart: true }),
       restoreAllEnhance: async () => ({ ok: true, needsRestart: true }),
       restartLanguageServers: async () => ({ ok: true, killed: 2 }),
@@ -692,10 +900,10 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
     };
 
     h.elements.get('btn-ctx-settings').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     h.elements.get('btn-brand-translated').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(toggleCalls, 1);
     assert.equal(mockBrand, 'translated');
     assert.equal(mockChinese, true);
@@ -709,7 +917,7 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
 
     const callsBeforeEn = toggleCalls;
     await h.api.setPanelLanguage('en');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     assert.equal(toggleCalls, callsBeforeEn, '选择 EN 绝不能修改宿主语言或品牌设置');
     assert.equal(mockBrand, 'translated');
@@ -719,25 +927,25 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
     assert.doesNotMatch(globalResText.textContent, /Restart|重启|（|）/);
 
     await h.api.setPanelLanguage('zh-TW');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(toggleCalls, callsBeforeEn);
     assert.equal(globalResText.textContent, '已儲存並套用：左上角品牌已更新為「反重力」.');
 
     await h.api.setPanelLanguage('en');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     h.elements.get('btn-brand-english').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(globalResText.textContent, 'Header name updated to "Antigravity" (applied).');
 
     h.elements.get('btn-brand-hidden').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(globalResText.textContent, 'Header name hidden (applied).');
 
     hostBrandBtn.setAttribute('data-testid', 'removed');
     hostBrandBtn.removeAttribute('data-agy-brand-item');
     hostBrandBtn.classList.remove('agy-button');
     h.elements.get('btn-brand-translated').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(
       globalResText.textContent,
       'Brand setting saved (反重力), but header element was not found in this window (not applied live).'
@@ -746,22 +954,28 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
 
     failToggleWith = '写入失败';
     h.elements.get('btn-apply-brand-title').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(globalResText.textContent, 'Failed to save brand setting: Write failed');
     await h.api.setPanelLanguage('zh-CN');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(globalResText.textContent, '保存品牌设置失败：写入失败');
     failToggleWith = null;
 
     await h.api.setPanelLanguage('en');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     h.elements.get('btn-enhance-apply-prompt').click();
-    await new Promise(r => setTimeout(r, 25));
-    assert.match(h.elements.get('enhance-prompt-result-text').textContent, /Prompt & title settings written/);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.match(
+      h.elements.get('enhance-prompt-result-text').textContent,
+      /Prompt & title settings written/
+    );
 
     h.elements.get('btn-enhance-restart-ls').click();
-    await new Promise(r => setTimeout(r, 25));
-    assert.match(globalResText.textContent, /Language server signaled to reload \(2 process\(es\) cycled\)/);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.match(
+      globalResText.textContent,
+      /Language server signaled to reload \(2 process\(es\) cycled\)/
+    );
 
     h.elements.get('chk-rec-prompt').checked = true;
     h.elements.get('chk-rec-title').checked = true;
@@ -769,19 +983,26 @@ test('设置页动态操作反馈三语支持与面板语言切换即时更新�
     const confirmText = h.elements.get('enhance-preset-confirm-text');
     assert.match(confirmText.textContent, /About to apply checked items: /);
     await h.api.setPanelLanguage('zh-CN');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.match(confirmText.textContent, /即将执行以下已勾选项：/);
 
     h.elements.get('btn-enhance-restore-all').click();
     assert.match(confirmText.textContent, /全部恢复官方默认/);
     await h.api.setPanelLanguage('en');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.match(confirmText.textContent, /"Restore All to Stock" resets these 4 items/);
 
     h.elements.get('btn-enhance-confirm-go').click();
-    await new Promise(r => setTimeout(r, 30));
-    assert.match(globalResText.textContent, /Partial completion\. Succeeded: .*; Failed: .*Original backup not found/);
-    assert.doesNotMatch(globalResText.textContent, /[\u4e00-\u9fff]/, 'EN 模式下部分失败结果不得残留中文');
+    await new Promise((r) => setTimeout(r, 30));
+    assert.match(
+      globalResText.textContent,
+      /Partial completion\. Succeeded: .*; Failed: .*Original backup not found/
+    );
+    assert.doesNotMatch(
+      globalResText.textContent,
+      /[\u4e00-\u9fff]/,
+      'EN 模式下部分失败结果不得残留中文'
+    );
 
     assert.ok(savedPanelLangs.includes('en') && savedPanelLangs.includes('zh-TW'));
   } finally {
@@ -816,7 +1037,11 @@ test('品牌热更新清理旧 brandObserver，且切换隐藏与还原时不破
     h.sandbox.window.MutationObserver = MockMutationObserver;
     let mockBrand = 'english';
     const scanBrandAtCallTime = [];
-    h.sandbox.window.__AGY_I18N_CONFIG__ = { enabled: true, language: 'zh-CN', brandTitle: 'english' };
+    h.sandbox.window.__AGY_I18N_CONFIG__ = {
+      enabled: true,
+      language: 'zh-CN',
+      brandTitle: 'english'
+    };
     h.sandbox.window.__AGY_RUN_FULL_SCAN__ = () => {
       scanBrandAtCallTime.push(h.sandbox.window.__AGY_I18N_CONFIG__.brandTitle);
     };
@@ -828,22 +1053,34 @@ test('品牌热更新清理旧 brandObserver，且切换隐藏与还原时不破
     hostBrandBtn.getBoundingClientRect = () => ({ top: 4, left: 8, width: 90, height: 28 });
     const origDocQs = h.doc.querySelector.bind(h.doc);
     h.doc.querySelector = (sel) => {
-      if (sel.includes('data-agy-brand-item') && hostBrandBtn.getAttribute('data-agy-brand-item') === 'true') {
+      if (
+        sel.includes('data-agy-brand-item') &&
+        hostBrandBtn.getAttribute('data-agy-brand-item') === 'true'
+      ) {
         return hostBrandBtn;
       }
       return origDocQs(sel);
     };
     const innerSpan = h.doc.createElement('span');
     innerSpan.nodeType = 1;
-    const innerTextNode = { nodeType: 3, nodeValue: 'Antigravity', parentElement: innerSpan, parentNode: innerSpan };
+    const innerTextNode = {
+      nodeType: 3,
+      nodeValue: 'Antigravity',
+      parentElement: innerSpan,
+      parentNode: innerSpan
+    };
     Object.defineProperty(innerSpan, 'childNodes', { get: () => [innerTextNode] });
     Object.defineProperty(innerSpan, 'textContent', {
       get: () => innerTextNode.nodeValue,
-      set: (v) => { innerTextNode.nodeValue = String(v ?? ''); }
+      set: (v) => {
+        innerTextNode.nodeValue = String(v ?? '');
+      }
     });
     Object.defineProperty(hostBrandBtn, 'textContent', {
       get: () => (hostBrandBtn.children.includes(innerSpan) ? innerSpan.textContent : ''),
-      set: (v) => { innerTextNode.nodeValue = String(v ?? ''); }
+      set: (v) => {
+        innerTextNode.nodeValue = String(v ?? '');
+      }
     });
     hostBrandBtn.appendChild(innerSpan);
     h.doc.body.appendChild(hostBrandBtn);
@@ -852,20 +1089,28 @@ test('品牌热更新清理旧 brandObserver，且切换隐藏与还原时不破
       ...h.sandbox.window.contextMeterAPI,
       getModulesStatus: async () => ({
         ok: true,
-        data: { modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: mockBrand }, proxy: { enabled: false } } },
+        data: {
+          modules: {
+            chinese: { enabled: true, language: 'zh-CN', brandTitle: mockBrand },
+            proxy: { enabled: false }
+          }
+        },
         disk: { chinese: true, proxy: true }
       }),
       toggleModule: async (_name, _enable, opts) => {
         if (opts?.brandTitle) mockBrand = opts.brandTitle;
-        return { ok: true, data: { modules: { chinese: { enabled: true, brandTitle: mockBrand } } } };
+        return {
+          ok: true,
+          data: { modules: { chinese: { enabled: true, brandTitle: mockBrand } } }
+        };
       }
     };
 
     h.elements.get('btn-ctx-settings').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     h.elements.get('btn-brand-translated').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(innerSpan.parentNode === hostBrandBtn, true, '不得破坏 React 内层 <span> 子节点');
     assert.equal(innerSpan.textContent, '反重力');
     assert.equal(h.sandbox.window.__AGY_I18N_CONFIG__.brandTitle, 'translated');
@@ -874,7 +1119,7 @@ test('品牌热更新清理旧 brandObserver，且切换隐藏与还原时不破
     assert.ok(obsTranslated && obsTranslated.connected === true);
 
     h.elements.get('btn-brand-hidden').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(innerSpan.parentNode === hostBrandBtn, true);
     assert.equal(innerSpan.textContent, '');
     assert.equal(h.sandbox.window.__AGY_I18N_CONFIG__.brandTitle, 'hidden');
@@ -894,33 +1139,41 @@ test('品牌热更新清理旧 brandObserver，且切换隐藏与还原时不破
     assert.equal(obsHidden.connected, false, '高频冲突互搏时应自动熔断停止监听');
 
     h.elements.get('btn-brand-english').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(innerSpan.parentNode === hostBrandBtn, true);
     assert.equal(innerSpan.textContent, 'Antigravity');
     assert.equal(h.sandbox.globalThis.__AGContextMeterBrandObserver, null);
 
     h.elements.get('btn-brand-translated').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     const activeBeforeDispose = h.sandbox.globalThis.__AGContextMeterBrandObserver;
     assert.ok(activeBeforeDispose && activeBeforeDispose.connected === true);
     h.api.dispose();
     assert.equal(activeBeforeDispose.connected, false, 'dispose() 必须断开残留的 brandObserver');
     assert.equal(h.sandbox.globalThis.__AGContextMeterBrandObserver, null);
   } finally {
-    try { h.api.dispose(); } catch { }
+    try {
+      h.api.dispose();
+    } catch {}
   }
 });
 
 test('设置页后端错误与动态反馈在 EN / zh-TW / zh-CN 下严格单语显示且切换语言即时更新', async () => {
   const h = createTestHarness();
   try {
-    const asarErr = '当前客户端磁盘 ASAR 未注入汉化组件（或组件不完整）。由于客户端正在运行受系统文件保护，请完全退出 Antigravity 客户端后，在安装包目录运行 install.bat 完成注入。';
+    const asarErr =
+      '当前客户端磁盘 ASAR 未注入汉化组件（或组件不完整）。由于客户端正在运行受系统文件保护，请完全退出 Antigravity 客户端后，在安装包目录运行 install.bat 完成注入。';
     let mockNextError = asarErr;
     h.sandbox.window.contextMeterAPI = {
       ...h.sandbox.window.contextMeterAPI,
       getModulesStatus: async () => ({
         ok: true,
-        data: { modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: 'translated' }, proxy: { enabled: false } } },
+        data: {
+          modules: {
+            chinese: { enabled: true, language: 'zh-CN', brandTitle: 'translated' },
+            proxy: { enabled: false }
+          }
+        },
         disk: { chinese: true, chineseReady: true, proxy: true, proxyReady: true }
       }),
       toggleModule: async () => ({
@@ -932,33 +1185,42 @@ test('设置页后端错误与动态反馈在 EN / zh-TW / zh-CN 下严格单语
 
     await h.api.setPanelLanguage('en');
     h.elements.get('btn-ctx-settings').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     h.elements.get('btn-brand-english').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     const brandFb = h.elements.get('brand-apply-feedback');
     const globalFbText = h.elements.get('enhance-global-result-text');
-    assert.match(brandFb.textContent, /^Failed to save brand setting: Localization module is missing/);
+    assert.match(
+      brandFb.textContent,
+      /^Failed to save brand setting: Localization module is missing/
+    );
     assert.equal(/[\u4e00-\u9fa5]/.test(brandFb.textContent), false, 'EN 反馈不得残留任何中文字符');
     assert.equal(globalFbText.textContent, brandFb.textContent);
 
     await h.api.setPanelLanguage('zh-TW');
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     assert.match(brandFb.textContent, /^儲存品牌設定失敗：目前用戶端磁碟 ASAR 尚未注入漢化元件/);
 
     await h.api.setPanelLanguage('zh-CN');
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     assert.match(brandFb.textContent, /^保存品牌设置失败：当前客户端磁盘 ASAR 未注入汉化组件/);
 
     mockNextError = '尚未记录的新增后端错误说明';
     await h.api.setPanelLanguage('en');
     h.elements.get('btn-brand-hidden').click();
-    await new Promise(r => setTimeout(r, 25));
-    assert.equal(/[\u4e00-\u9fa5]/.test(brandFb.textContent), false, 'EN 下未知中文错误不得直接拼接原文');
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      /[\u4e00-\u9fa5]/.test(brandFb.textContent),
+      false,
+      'EN 下未知中文错误不得直接拼接原文'
+    );
     assert.match(brandFb.textContent, /^Failed to save brand setting: Backend operation failed/);
   } finally {
-    try { h.api.dispose(); } catch { }
+    try {
+      h.api.dispose();
+    } catch {}
   }
 });
 
@@ -976,10 +1238,12 @@ test('PR #11/#12 沙箱 preload 汉化门禁必须 fail-closed，且同步 IPC �
     const sandbox = {
       window: {},
       globalThis: {},
-      console: { warn: () => { } },
+      console: { warn: () => {} },
       process: { platform: 'win32', env: {} },
       electron_1: electronMock,
-      require: () => { throw new Error('sandbox: fs disabled'); }
+      require: () => {
+        throw new Error('sandbox: fs disabled');
+      }
     };
     sandbox.globalThis = sandbox.window;
     vm.runInNewContext(code, sandbox);
@@ -990,25 +1254,36 @@ test('PR #11/#12 沙箱 preload 汉化门禁必须 fail-closed，且同步 IPC �
   assert.equal(winNoIpc.__AGY_I18N_BOOTED__, undefined);
 
   const winUnresolved = runSandboxPreload({
-    ipcRenderer: { sendSync: () => ({ enabled: false, language: 'en', brandTitle: 'english', resolved: false }), on: () => { } }
+    ipcRenderer: {
+      sendSync: () => ({ enabled: false, language: 'en', brandTitle: 'english', resolved: false }),
+      on: () => {}
+    }
   });
   assert.equal(winUnresolved.__AGY_I18N_BOOTED__, undefined);
 
   const winDisabled = runSandboxPreload({
-    ipcRenderer: { sendSync: () => ({ enabled: false, language: 'en', brandTitle: 'english', resolved: true }), on: () => { } }
+    ipcRenderer: {
+      sendSync: () => ({ enabled: false, language: 'en', brandTitle: 'english', resolved: true }),
+      on: () => {}
+    }
   });
   assert.equal(winDisabled.__AGY_I18N_BOOTED__, undefined);
 
   const winEnabled = runSandboxPreload({
-    ipcRenderer: { sendSync: () => ({ enabled: true, language: 'zh-CN', brandTitle: 'english', resolved: true }), on: () => { } }
+    ipcRenderer: {
+      sendSync: () => ({ enabled: true, language: 'zh-CN', brandTitle: 'english', resolved: true }),
+      on: () => {}
+    }
   });
   assert.equal(winEnabled.__AGY_I18N_BOOTED__, true);
   assert.equal(winEnabled.__AGY_I18N_CONFIG__.language, 'zh-CN');
 
   const syncHandlers = {};
   const mockIpcMain = {
-    handle: () => { },
-    on: (ch, fn) => { syncHandlers[ch] = fn; }
+    handle: () => {},
+    on: (ch, fn) => {
+      syncHandlers[ch] = fn;
+    }
   };
   registerMeterIpcHandlers(mockIpcMain, {});
   const syncHandler = syncHandlers['context-meter:get-chinese-config-sync'];
@@ -1026,14 +1301,17 @@ test('PR #11/#12 沙箱 preload 汉化门禁必须 fail-closed，且同步 IPC �
 
 test('PR #11/#12 禁用汉化但开启品牌翻译时，translateElement 不翻译属性和复合文本', () => {
   const vm = require('vm');
-  const runtimeSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'i18n', 'i18n-runtime.js'), 'utf8');
+  const runtimeSrc = require('fs').readFileSync(
+    require('path').join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
   const sandbox = {
     window: {
       __AGY_I18N_CONFIG__: { enabled: false, language: 'en', brandTitle: 'translated' },
       __AGY_I18N_DATA__: { exact: { Save: '保存', Settings: '设置', 'Save draft': '保存草稿' } }
     },
     globalThis: null,
-    console: { warn: () => { }, error: () => { } },
+    console: { warn: () => {}, error: () => {} },
     setTimeout,
     clearTimeout
   };
@@ -1047,8 +1325,10 @@ test('PR #11/#12 禁用汉化但开启品牌翻译时，translateElement 不翻�
       nodeType: 1,
       tagName: 'DIV',
       getAttribute: (k) => attrs[k] || null,
-      hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
-      setAttribute: (k, v) => { attrs[k] = v; },
+      hasAttribute: (k) => Object.hasOwn(attrs, k),
+      setAttribute: (k, v) => {
+        attrs[k] = v;
+      },
       firstChild: textChild,
       closest: () => null
     };
@@ -1079,7 +1359,7 @@ test('Mac / 非支持平台 (#23) 明确显示不支持而非未读取，并自�
     cChk.checked = true;
 
     h.elements.get('btn-ctx-settings').click();
-    await new Promise(r => setTimeout(r, 35));
+    await new Promise((r) => setTimeout(r, 35));
 
     assert.equal(h.elements.get('enhance-global-badge').textContent, '当前平台不支持');
     assert.equal(h.elements.get('enhance-prompt-badge').textContent, '当前平台不支持');
@@ -1109,21 +1389,40 @@ test('异步刷新竞态不覆盖草稿、立即忙态反馈 (<100ms)、提交/�
       statusCalls++;
       if (statusCalls === 1) {
         return new Promise((resolve) => {
-          resolveDelayedStatus = () => resolve({
-            ok: true,
-            data: { supported: true, summary: { promptTier: 1, chineseTitleEnabled: false, chineseTitleMode: 'en', syncState: 'applied_saved' } }
-          });
+          resolveDelayedStatus = () =>
+            resolve({
+              ok: true,
+              data: {
+                supported: true,
+                summary: {
+                  promptTier: 1,
+                  chineseTitleEnabled: false,
+                  chineseTitleMode: 'en',
+                  syncState: 'applied_saved'
+                }
+              }
+            });
         });
       }
       return Promise.resolve({
         ok: true,
-        data: { supported: true, summary: { promptTier: 4, chineseTitleEnabled: true, chineseTitleMode: 'zh', syncState: 'applied_saved' } }
+        data: {
+          supported: true,
+          summary: {
+            promptTier: 4,
+            chineseTitleEnabled: true,
+            chineseTitleMode: 'zh',
+            syncState: 'applied_saved'
+          }
+        }
       });
     };
 
     h.sandbox.window.contextMeterAPI.applyEnhancePatch = (payload) => {
       applyPayloads.push(payload);
-      return new Promise((resolve) => { resolveApply = resolve; });
+      return new Promise((resolve) => {
+        resolveApply = resolve;
+      });
     };
 
     const pendingRefresh = h.api.refreshEnhanceStatusForTest();
@@ -1139,11 +1438,11 @@ test('异步刷新竞态不覆盖草稿、立即忙态反馈 (<100ms)、提交/�
     assert.equal(h.elements.get('chk-enhance-chinese-title').checked, true);
 
     await h.api.setPanelLanguage('en');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(h.api.getEnhanceStateForTest().selectedEnhanceTier, 4);
     assert.equal(h.elements.get('chk-enhance-chinese-title').checked, true);
     await h.api.setPanelLanguage('zh-CN');
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     const applyBtn = h.elements.get('btn-enhance-apply-prompt');
     const t0 = Date.now();
@@ -1154,13 +1453,13 @@ test('异步刷新竞态不覆盖草稿、立即忙态反馈 (<100ms)、提交/�
     assert.equal(h.elements.get('enhance-prompt-result-text').textContent, '正在应用并重启…');
     assert.ok(Date.now() - t0 < 100);
 
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(applyPayloads.length, 1);
     applyBtn.click();
     assert.equal(applyPayloads.length, 1, '忙态期间重复点击必须被防重入拦截');
 
     resolveApply({ ok: false, error: '目标文件被锁定' });
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(applyBtn.disabled, false);
     assert.match(h.elements.get('enhance-prompt-result-text').textContent, /目标文件被锁定/);
 
@@ -1185,7 +1484,7 @@ test('异步刷新竞态不覆盖草稿、立即忙态反馈 (<100ms)、提交/�
       };
     };
     applyBtn.click();
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
     assert.equal(applyPayloads[1].promptTier, 4);
     assert.equal(applyPayloads[1].chineseTitle, true);
     assert.match(h.elements.get('enhance-prompt-result-text').textContent, /中文标题：已写入磁盘/);
@@ -1199,11 +1498,17 @@ test('异步刷新竞态不覆盖草稿、立即忙态反馈 (<100ms)、提交/�
       appliedChineseTitleEnabled: true,
       status: {
         supported: true,
-        summary: { promptTier: 4, chineseTitleEnabled: true, chineseTitleMode: 'zh', pendingLsRestart: false, syncState: 'runtime_confirmed' }
+        summary: {
+          promptTier: 4,
+          chineseTitleEnabled: true,
+          chineseTitleMode: 'zh',
+          pendingLsRestart: false,
+          syncState: 'runtime_confirmed'
+        }
       }
     });
     applyBtn.click();
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
     assert.match(h.elements.get('enhance-prompt-result-text').textContent, /已是目标状态/);
     assert.equal(h.elements.get('btn-enhance-restart-ls').hidden, true);
     assert.equal(h.elements.get('enhance-global-badge').textContent, '已写入 · 进程已重载');
@@ -1222,7 +1527,11 @@ test('免 TUN 前端生命周期：输入保留不冲掉、区分待重启/运�
       data: {
         modules: {
           chinese: { enabled: false, brandTitle: 'english' },
-          proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', bypassList: 'localhost,127.0.0.1' }
+          proxy: {
+            enabled: true,
+            proxyUrl: 'http://127.0.0.1:7897',
+            bypassList: 'localhost,127.0.0.1'
+          }
         }
       },
       disk: { chinese: true, proxy: true },
@@ -1233,7 +1542,12 @@ test('免 TUN 前端生命周期：输入保留不冲掉、区分待重启/运�
       return {
         ok: true,
         status: 'config_toggled',
-        data: { modules: { chinese: { enabled: false }, proxy: { enabled: enable, proxyUrl: opts.proxyUrl || 'http://127.0.0.1:7897' } } },
+        data: {
+          modules: {
+            chinese: { enabled: false },
+            proxy: { enabled: enable, proxyUrl: opts.proxyUrl || 'http://127.0.0.1:7897' }
+          }
+        },
         disk: { chinese: true, proxy: true },
         runtime: { proxyActive: false, proxyNeedsRestart: Boolean(enable) },
         restartRequired: Boolean(enable)
@@ -1241,7 +1555,7 @@ test('免 TUN 前端生命周期：输入保留不冲掉、区分待重启/运�
     };
 
     h.elements.get('btn-toggle-proxy').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
 
     assert.equal(h.elements.get('proxy-badge').textContent, '已配置 · 待重启生效');
     const urlInput = h.elements.get('input-proxy-url');
@@ -1249,12 +1563,12 @@ test('免 TUN 前端生命周期：输入保留不冲掉、区分待重启/运�
     urlInput.trigger('input');
 
     h.elements.get('btn-toggle-chinese').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(urlInput.value, 'http://127.0.0.1:17890');
     assert.equal(h.elements.get('btn-save-proxy-config').hidden, false);
 
     h.elements.get('btn-save-proxy-config').click();
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 25));
     assert.equal(toggleArgs[0].name, 'proxy');
     assert.equal(toggleArgs[0].enable, true);
     assert.equal(toggleArgs[0].opts.proxyUrl, 'http://127.0.0.1:17890');
@@ -1267,12 +1581,17 @@ test('免 TUN 前端生命周期：输入保留不冲掉、区分待重启/运�
         ok: true,
         json: async () => ({
           ok: true,
-          data: { configValid: true, proxyReachable: true, internetReachable: true, modelCallVerified: false }
+          data: {
+            configValid: true,
+            proxyReachable: true,
+            internetReachable: true,
+            modelCallVerified: false
+          }
         })
       };
     };
     h.elements.get('btn-test-proxy').click();
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
     assert.equal(fetchCalls.length, 1);
     assert.equal(fetchCalls[0].url, 'http://127.0.0.1:45678/test-proxy');
   } finally {
@@ -1294,27 +1613,73 @@ test('冷启动与连续5次会话切换性能隔离：切路由不强刷全量�
     const children = [];
     const el = {
       tagName: tag.toUpperCase(),
-      style: { display: '', opacity: '', cssText: '', setProperty() { }, removeProperty() { }, getPropertyValue() { return ''; } },
+      style: {
+        display: '',
+        opacity: '',
+        cssText: '',
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue() {
+          return '';
+        }
+      },
       children,
       hidden: false,
       textContent: '',
       innerHTML: '',
       disabled: false,
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
-      get childNodes() { return this.children; },
-      classList: { add() { }, remove() { }, contains() { return false; }, toggle() { } },
-      setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id') docElements.set(String(v), el); },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
-      addEventListener(type, fn) { if (!listeners.has(el)) listeners.set(el, new Map()); listeners.get(el).set(type, fn); },
-      removeEventListener() { },
-      appendChild(c) { children.push(c); return c; },
-      replaceChildren() { this.children = []; },
-      querySelector() { return null; },
-      querySelectorAll() { return []; },
-      click() { listeners.get(el)?.get('click')?.({ detail: 0, preventDefault() { }, stopPropagation() { } }); },
-      getBoundingClientRect() { return { top: 8, left: 600, right: 680, bottom: 32, width: 80, height: 24 }; }
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+        if (v) docElements.set(String(v), el);
+      },
+      get childNodes() {
+        return this.children;
+      },
+      classList: {
+        add() {},
+        remove() {},
+        contains() {
+          return false;
+        },
+        toggle() {}
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id') docElements.set(String(v), el);
+      },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(el)) listeners.set(el, new Map());
+        listeners.get(el).set(type, fn);
+      },
+      removeEventListener() {},
+      appendChild(c) {
+        children.push(c);
+        return c;
+      },
+      replaceChildren() {
+        this.children = [];
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      click() {
+        listeners.get(el)?.get('click')?.({ detail: 0, preventDefault() {}, stopPropagation() {} });
+      },
+      getBoundingClientRect() {
+        return { top: 8, left: 600, right: 680, bottom: 32, width: 80, height: 24 };
+      }
     };
     return el;
   };
@@ -1330,53 +1695,90 @@ test('冷启动与连续5次会话切换性能隔离：切路由不强刷全量�
       }
       return elements.get(id);
     },
-    querySelector(sel) { return sel.startsWith('#') ? this.getElementById(sel.slice(1)) : null; },
-    querySelectorAll() { return []; }
+    querySelector(sel) {
+      return sel.startsWith('#') ? this.getElementById(sel.slice(1)) : null;
+    },
+    querySelectorAll() {
+      return [];
+    }
   };
 
   const hostEl = makeEl('div');
-  hostEl.remove = () => { };
+  hostEl.remove = () => {};
   hostEl.attachShadow = () => shadow;
   const intervals = [];
   const doc = {
-    getElementById: id => docElements.get(id) || shadow.getElementById(id),
-    querySelector: sel => sel.startsWith('#') ? doc.getElementById(sel.slice(1)) : null,
+    getElementById: (id) => docElements.get(id) || shadow.getElementById(id),
+    querySelector: (sel) => (sel.startsWith('#') ? doc.getElementById(sel.slice(1)) : null),
     querySelectorAll: () => [],
-    createElement: (() => { let first = true; return tag => { if (first) { first = false; return hostEl; } return makeEl(tag); }; })(),
+    createElement: (() => {
+      let first = true;
+      return (tag) => {
+        if (first) {
+          first = false;
+          return hostEl;
+        }
+        return makeEl(tag);
+      };
+    })(),
     body: makeEl('body'),
     documentElement: makeEl('html'),
-    addEventListener() { },
-    removeEventListener() { },
+    addEventListener() {},
+    removeEventListener() {},
     hidden: false
   };
   const sandbox = {
-    console, Date, Math, String, Number, Boolean, Array, Object, RegExp, JSON, AbortController,
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    console,
+    Date,
+    Math,
+    String,
+    Number,
+    Boolean,
+    Array,
+    Object,
+    RegExp,
+    JSON,
+    AbortController,
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     document: doc,
     window: {
       __APP_CONFIG__: { csrfToken: 'test-csrf' },
-      location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+      location: {
+        protocol: 'https:',
+        hostname: '127.0.0.1',
+        pathname: '/c/11111111-1111-1111-1111-111111111111'
+      },
       document: doc,
       innerWidth: 1280,
       innerHeight: 800,
-      addEventListener() { },
-      removeEventListener() { },
+      addEventListener() {},
+      removeEventListener() {},
       contextMeterAPI: {
         getSettings: async () => ({ ok: true, data: {} }),
-        getTokenHistory: force => new Promise(resolve => {
-          historyCalls.push(Boolean(force));
-          pendingHistory.push(resolve);
-        }),
-        getQuota: () => new Promise(() => { }),
-        scan: id => new Promise(resolve => pendingScans.push({ id, resolve }))
+        getTokenHistory: (force) =>
+          new Promise((resolve) => {
+            historyCalls.push(Boolean(force));
+            pendingHistory.push(resolve);
+          }),
+        getQuota: () => new Promise(() => {}),
+        scan: (id) => new Promise((resolve) => pendingScans.push({ id, resolve }))
       }
     },
     __AGContextMeterCore: core,
     setTimeout: (fn) => setTimeout(fn, 0),
-    clearTimeout() { },
-    setInterval(fn) { intervals.push(fn); return intervals.length; },
-    clearInterval() { },
-    fetch(url, opts) { return new Promise(resolve => pendingFetches.push({ url, opts, resolve })); }
+    clearTimeout() {},
+    setInterval(fn) {
+      intervals.push(fn);
+      return intervals.length;
+    },
+    clearInterval() {},
+    fetch(url, opts) {
+      return new Promise((resolve) => pendingFetches.push({ url, opts, resolve }));
+    }
   };
   sandbox.window.window = sandbox.window;
   sandbox.globalThis = sandbox;
@@ -1404,19 +1806,31 @@ test('冷启动与连续5次会话切换性能隔离：切路由不强刷全量�
       ok: true,
       data: {
         updatedAt: '2026-11-16 04:00:00',
-        summary: { grandTotalTokens: 123456, todayTokens: 5000, monthTokens: 50000, yearTokens: 123456 },
+        summary: {
+          grandTotalTokens: 123456,
+          todayTokens: 5000,
+          monthTokens: 50000,
+          yearTokens: 123456
+        },
         dailyMap: { '2026-11-16': { total: 5000, input: 4000, cache: 500, output: 500, steps: 2 } }
       }
     });
-    await new Promise(r => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 15));
 
     pendingFetches[0].resolve({
       ok: true,
       json: async () => ({
-        generatorMetadata: [{ chatModel: { usage: { inputTokens: 80000 }, chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } } } }]
+        generatorMetadata: [
+          {
+            chatModel: {
+              usage: { inputTokens: 80000 },
+              chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 200000 } }
+            }
+          }
+        ]
       })
     });
-    await new Promise(r => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 15));
     assert.match(elements.get('percent').textContent, /^40\.0%/);
     assert.match(elements.get('amount').textContent, /80K \(40%\)/);
 
@@ -1430,11 +1844,23 @@ test('冷启动与连续5次会话切换性能隔离：切路由不强刷全量�
       sandbox.location.pathname = p;
       sandbox.window.location.pathname = p;
       intervals[0]();
-      assert.equal(elements.get('percent').textContent, initialPercentText, `切至 ${r} 瞬间绝不能残留上个会话的 40%`);
-      assert.match(elements.get('amount').textContent, /真实量未知/, `切至 ${r} 瞬间须立即显示真实量未知`);
+      assert.equal(
+        elements.get('percent').textContent,
+        initialPercentText,
+        `切至 ${r} 瞬间绝不能残留上个会话的 40%`
+      );
+      assert.match(
+        elements.get('amount').textContent,
+        /真实量未知/,
+        `切至 ${r} 瞬间须立即显示真实量未知`
+      );
       assert.equal(api.snapshot().latest, null);
     }
-    assert.equal(historyCalls.includes(true), false, '连续 5 次切路由绝不能触发强制 getTokenHistory(true)');
+    assert.equal(
+      historyCalls.includes(true),
+      false,
+      '连续 5 次切路由绝不能触发强制 getTokenHistory(true)'
+    );
     assert.equal(historyCalls.length, 1, '切路由期间不得新增任何全量历史重扫');
 
     const oldScan = pendingScans[0];
@@ -1444,10 +1870,18 @@ test('冷启动与连续5次会话切换性能隔离：切路由不强刷全量�
         conversation: oldScan.id,
         scannedAt: Date.now() + 9999,
         latest: { actual: 199000, max: 200000, percent: 99, limitType: 'default' },
-        session: { userMessages: 10, assistantMessages: 10, groups: {}, total: { chars: 100, low: 10, high: 20 }, attachments: [], unknownFiles: 0, complete: true }
+        session: {
+          userMessages: 10,
+          assistantMessages: 10,
+          groups: {},
+          total: { chars: 100, low: 10, high: 20 },
+          attachments: [],
+          unknownFiles: 0,
+          complete: true
+        }
       }
     });
-    await new Promise(r => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 15));
     assert.equal(api.snapshot().latest, null, '旧会话迟到 scan 不得覆盖新会话 66666666');
     assert.equal(elements.get('percent').textContent, initialPercentText);
   } finally {
@@ -1461,15 +1895,24 @@ test('collectTokenHistoryAsync 后台 Worker 隔离执行、保持主线程低�
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-worker-hist-'));
   const brainDir = path.join(tempDir, 'brain', '11111111-1111-1111-1111-111111111111');
   fs.mkdirSync(brainDir, { recursive: true });
-  fs.writeFileSync(path.join(brainDir, 'transcript.jsonl'), [
-    JSON.stringify({
-      created_at: '2026-11-16T02:00:00.000Z',
-      model: 'gemini-3.8-flash',
-      chatModel: {
-        usage: { inputTokens: 1500, cacheReadTokens: 500, outputTokens: 300, responseId: 'resp_worker_test_1' }
-      }
-    })
-  ].join('\n'), 'utf8');
+  fs.writeFileSync(
+    path.join(brainDir, 'transcript.jsonl'),
+    [
+      JSON.stringify({
+        created_at: '2026-11-16T02:00:00.000Z',
+        model: 'gemini-3.8-flash',
+        chatModel: {
+          usage: {
+            inputTokens: 1500,
+            cacheReadTokens: 500,
+            outputTokens: 300,
+            responseId: 'resp_worker_test_1'
+          }
+        }
+      })
+    ].join('\n'),
+    'utf8'
+  );
 
   let maxGap = 0;
   let last = performance.now();
@@ -1491,7 +1934,10 @@ test('collectTokenHistoryAsync 后台 Worker 隔离执行、保持主线程低�
     assert.equal(res.summary.totalInputTokens, 1500);
     assert.equal(res.summary.totalCacheTokens, 500);
     assert.equal(res.summary.totalOutputTokens, 300);
-    assert.ok(fs.existsSync(path.join(tempDir, 'token_usage_archive_v2.json')), 'Worker 路径必须完成 v2 归档持久化');
+    assert.ok(
+      fs.existsSync(path.join(tempDir, 'token_usage_archive_v2.json')),
+      'Worker 路径必须完成 v2 归档持久化'
+    );
     assert.ok(maxGap < 500, `Worker 执行期间主线程事件循环停顿过大: ${maxGap.toFixed(1)}ms`);
   } finally {
     clearInterval(timer);
@@ -1502,7 +1948,11 @@ test('collectTokenHistoryAsync 后台 Worker 隔离执行、保持主线程低�
 test('recordModelCallsAsync 后台 Worker 串行入账与 O(S+R) 索引化消重在大规模账本下不阻塞主线程', async () => {
   const os = require('node:os');
   const { performance } = require('node:perf_hooks');
-  const { recordModelCalls, recordModelCallsAsync, loadPricingLedger } = require('../lib/meter-collector');
+  const {
+    recordModelCalls,
+    recordModelCallsAsync,
+    loadPricingLedger
+  } = require('../lib/meter-collector');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-record-async-'));
 
   try {
@@ -1571,7 +2021,10 @@ test('recordModelCallsAsync 后台 Worker 串行入账与 O(S+R) 索引化消重
       const after = loadPricingLedger(tempDir);
       assert.ok(after.calls['resp_async_new_9999'], '新增记录必须持久化至账本');
       assert.equal(after.calls['conv-bulk-7#7'], undefined, '重复 step fallback 应被准确消重合并');
-      assert.ok(maxGap < 500, `recordModelCallsAsync 不应阻塞主线程事件循环: maxGap=${maxGap.toFixed(1)}ms`);
+      assert.ok(
+        maxGap < 500,
+        `recordModelCallsAsync 不应阻塞主线程事件循环: maxGap=${maxGap.toFixed(1)}ms`
+      );
     } finally {
       clearInterval(timer);
     }
@@ -1603,25 +2056,41 @@ test('analyzeSteps 工具步骤流式统计与 getKnownModelProducts 缓存命�
 
   const h = createTestHarness();
   try {
-    h.api.setSpeedRecordsForTest([
-      { callId: 'sp1', modelExactId: 'gemini-3.8-flash', model: 'Gemini 3.8 Flash', durationSec: 1.1, tps: 80 },
-      { callId: 'sp2', modelExactId: 'gemini-3.8-flash', model: 'Gemini 3.8 Flash', durationSec: 1.2, tps: 82 }
-    ], [
-      { callId: 'sc1', modelExactId: 'gemini-4-carbon', model: 'Gemini 4 Carbon' }
-    ]);
+    h.api.setSpeedRecordsForTest(
+      [
+        {
+          callId: 'sp1',
+          modelExactId: 'gemini-3.8-flash',
+          model: 'Gemini 3.8 Flash',
+          durationSec: 1.1,
+          tps: 80
+        },
+        {
+          callId: 'sp2',
+          modelExactId: 'gemini-3.8-flash',
+          model: 'Gemini 3.8 Flash',
+          durationSec: 1.2,
+          tps: 82
+        }
+      ],
+      [{ callId: 'sc1', modelExactId: 'gemini-4-carbon', model: 'Gemini 4 Carbon' }]
+    );
     const list1 = h.api.getKnownModelProductsForTest();
     const list2 = h.api.getKnownModelProductsForTest();
-    assert.ok(list1.some(p => p.productKey.includes('gemini-4-carbon')));
+    assert.ok(list1.some((p) => p.productKey.includes('gemini-4-carbon')));
     assert.equal(list1.length, list2.length);
     list1[0].members.push({ modelId: 'mutated-clone' });
     const list3 = h.api.getKnownModelProductsForTest();
-    assert.ok(!list3[0].members.some(m => m.modelId === 'mutated-clone'), '缓存返回副本不应被外部数组修改污染');
+    assert.ok(
+      !list3[0].members.some((m) => m.modelId === 'mutated-clone'),
+      '缓存返回副本不应被外部数组修改污染'
+    );
 
     h.api.setModelCapabilitiesForTest({
       'gemini-4-carbon': { maxTokens: 1000000, maxOutputTokens: 65536 }
     });
     const list4 = h.api.getKnownModelProductsForTest();
-    const carbonProd = list4.find(p => p.productKey.includes('gemini-4-carbon'));
+    const carbonProd = list4.find((p) => p.productKey.includes('gemini-4-carbon'));
     assert.ok(carbonProd);
     assert.equal(carbonProd.members[0].maxTokens, 1000000, '能力表变更必须立即穿透产品缓存');
   } finally {
@@ -1669,7 +2138,11 @@ test('SPA history.pushState 切换路由在微任务内立即清除旧会话显�
     await Promise.resolve();
     const afterSnap = h.api.snapshot();
     assert.equal(afterSnap.route, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
-    assert.equal(afterSnap.latest, null, '切会话后未等待 500ms 定时器也必须在微任务内清空旧会话数据');
+    assert.equal(
+      afterSnap.latest,
+      null,
+      '切会话后未等待 500ms 定时器也必须在微任务内清空旧会话数据'
+    );
   } finally {
     h.api.dispose();
     assert.equal(sbRef.history.pushState, rawPush, 'dispose 应精确还原原始 pushState');
@@ -1690,7 +2163,7 @@ test('禁用汉化但开品牌不误报重启恢复英文；组件不完整识�
     setupSandbox(sb) {
       sb.window.__AGY_I18N_CONFIG__ = { enabled: false, language: 'en', brandTitle: 'translated' };
       sb.window.__AGY_I18N_DATA__ = { exact: { Settings: '设置' } };
-      sb.window.__AGY_TRANSLATE_EL__ = () => { };
+      sb.window.__AGY_TRANSLATE_EL__ = () => {};
     }
   });
   try {
@@ -1710,7 +2183,11 @@ test('禁用汉化但开品牌不误报重启恢复英文；组件不完整识�
       status: 'config_toggled',
       data: {
         modules: {
-          chinese: { enabled: Boolean(enable), language: enable ? 'zh-CN' : 'en', brandTitle: opts?.brandTitle || 'translated' },
+          chinese: {
+            enabled: Boolean(enable),
+            language: enable ? 'zh-CN' : 'en',
+            brandTitle: opts?.brandTitle || 'translated'
+          },
           proxy: { enabled: false }
         }
       },
@@ -1720,9 +2197,17 @@ test('禁用汉化但开品牌不误报重启恢复英文；组件不完整识�
     });
 
     h.elements.get('btn-toggle-chinese-module').click();
-    await new Promise(r => setTimeout(r, 35));
-    assert.equal(h.elements.get('enhance-global-result').style.display, 'block', '切换汉化后应展示明确成功提示');
-    assert.equal(h.elements.get('btn-enhance-restart-host').hidden, false, '支持重启宿主时应立即显示重启客户端按钮');
+    await new Promise((r) => setTimeout(r, 35));
+    assert.equal(
+      h.elements.get('enhance-global-result').style.display,
+      'block',
+      '切换汉化后应展示明确成功提示'
+    );
+    assert.equal(
+      h.elements.get('btn-enhance-restart-host').hidden,
+      false,
+      '支持重启宿主时应立即显示重启客户端按钮'
+    );
   } finally {
     h.api.dispose();
   }
@@ -1732,7 +2217,7 @@ test('禁用汉化但开品牌不误报重启恢复英文；组件不完整识�
       sb.localStorage.setItem('ag_panel_language', 'zh-CN');
       sb.window.__AGY_I18N_CONFIG__ = { enabled: false, language: 'en', brandTitle: 'hidden' };
       sb.window.__AGY_I18N_DATA__ = { exact: { Settings: '设置' } };
-      sb.window.__AGY_TRANSLATE_EL__ = () => { };
+      sb.window.__AGY_TRANSLATE_EL__ = () => {};
       sb.window.contextMeterAPI.getModulesStatus = async () => ({
         ok: true,
         data: {
@@ -1747,7 +2232,7 @@ test('禁用汉化但开品牌不误报重启恢复英文；组件不完整识�
     }
   });
   try {
-    await new Promise(r => setTimeout(r, 560));
+    await new Promise((r) => setTimeout(r, 560));
     assert.equal(h2.elements.get('chinese-badge').textContent, '当前是英语客户端');
   } finally {
     h2.api.dispose();
@@ -1756,23 +2241,34 @@ test('禁用汉化但开品牌不误报重启恢复英文；组件不完整识�
   const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ch-state-'));
   try {
     fs.writeFileSync(path.join(tmpState, 'modules.json'), '{ broken json', 'utf8');
-    const preloadCode = generateChinesePreloadCode('{"exact":{"Save":"保存","x":"foo};bar"}}', 'window.__AGY_BOOTED_TEST__ = true;');
+    const preloadCode = generateChinesePreloadCode(
+      '{"exact":{"Save":"保存","x":"foo};bar"}}',
+      'window.__AGY_BOOTED_TEST__ = true;'
+    );
     const sbBroken = {
       window: {},
       globalThis: null,
-      console: { warn: () => { } },
+      console: { warn: () => {} },
       process: { platform: 'win32', env: { AG_METER_STATE_DIR: tmpState, LOCALAPPDATA: tmpState } },
       require: (m) => require(m)
     };
     sbBroken.globalThis = sbBroken.window;
     vm.runInNewContext(preloadCode, sbBroken);
-    assert.equal(sbBroken.window.__AGY_BOOTED_TEST__, undefined, 'modules.json 损坏时 preload 必须 fail-closed');
+    assert.equal(
+      sbBroken.window.__AGY_BOOTED_TEST__,
+      undefined,
+      'modules.json 损坏时 preload 必须 fail-closed'
+    );
 
     const tmpRoot = path.join(tmpState, 'asar-root');
     const distDir = path.join(tmpRoot, 'dist');
     fs.mkdirSync(distDir, { recursive: true });
     const bigDict = JSON.stringify({ exact: { a: 'foo};bar', pad: 'x'.repeat(700) } });
-    fs.writeFileSync(path.join(distDir, 'preload.js'), generateChinesePreloadCode(bigDict, 'function createI18nEngine(){}'), 'utf8');
+    fs.writeFileSync(
+      path.join(distDir, 'preload.js'),
+      generateChinesePreloadCode(bigDict, 'function createI18nEngine(){}'),
+      'utf8'
+    );
     fs.writeFileSync(path.join(distDir, 'utils.js'), '"use strict";', 'utf8');
     const asarOut = path.join(tmpState, 'test-semi.asar');
     await builtinAsar.createPackageWithOptions(tmpRoot, asarOut, {});
@@ -1790,7 +2286,11 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
   const fs = require('fs');
   const path = require('path');
   const { generateProxyUtilsCode } = require('../lib/modular-installer');
-  const { applyProxyEnvironment, detectProxyConfig, normalizeProxyUrl } = require('../lib/meter-proxy');
+  const {
+    applyProxyEnvironment,
+    detectProxyConfig,
+    normalizeProxyUrl
+  } = require('../lib/meter-proxy');
   const { inspectDiskModules, invalidateDiskModulesCache } = require('../lib/modules-config');
   const { builtinAsar } = require('../lib/asar-engine');
 
@@ -1801,38 +2301,60 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
   try {
     const legacyProxyFile = path.join(tmpDir, 'proxy.json');
     const unifiedFile = path.join(tmpDir, 'modules.json');
-    fs.writeFileSync(legacyProxyFile, JSON.stringify({
-      enabled: true,
-      httpProxy: 'http://127.0.0.1:7897'
-    }), 'utf8');
+    fs.writeFileSync(
+      legacyProxyFile,
+      JSON.stringify({
+        enabled: true,
+        httpProxy: 'http://127.0.0.1:7897'
+      }),
+      'utf8'
+    );
 
     fs.writeFileSync(unifiedFile, '{ invalid json', 'utf8');
     const brokenDetect = detectProxyConfig({ candidates: [unifiedFile, legacyProxyFile] });
     assert.equal(brokenDetect.enabled, false, '损坏的 modules.json 必须拦截回落旧 proxy.json');
 
-    fs.writeFileSync(unifiedFile, JSON.stringify({
-      schemaVersion: '0.8.3',
-      modules: {
-        proxy: {
-          enabled: true,
-          proxyUrl: 'socks5h://127.0.0.1:17898/',
-          bypassList: 'localhost,127.0.0.1,<local>'
+    fs.writeFileSync(
+      unifiedFile,
+      JSON.stringify({
+        schemaVersion: '0.8.3',
+        modules: {
+          proxy: {
+            enabled: true,
+            proxyUrl: 'socks5h://127.0.0.1:17898/',
+            bypassList: 'localhost,127.0.0.1,<local>'
+          }
         }
-      }
-    }), 'utf8');
+      }),
+      'utf8'
+    );
 
     const proxyCode = generateProxyUtilsCode({ enabled: false });
     const switches = [];
     const sessionCalls = [];
     const createdSessionHandlers = [];
     const whenReadyPromise = Promise.resolve();
-    const fakeDefaultSess = { setProxy: async (opts) => { sessionCalls.push({ target: 'default', ...opts }); } };
-    const fakeWebviewSess = { setProxy: async (opts) => { sessionCalls.push({ target: 'webview-anon', ...opts }); } };
-    const fakeDynamicSess = { setProxy: async (opts) => { sessionCalls.push({ target: 'dynamic', ...opts }); } };
+    const fakeDefaultSess = {
+      setProxy: async (opts) => {
+        sessionCalls.push({ target: 'default', ...opts });
+      }
+    };
+    const fakeWebviewSess = {
+      setProxy: async (opts) => {
+        sessionCalls.push({ target: 'webview-anon', ...opts });
+      }
+    };
+    const fakeDynamicSess = {
+      setProxy: async (opts) => {
+        sessionCalls.push({ target: 'dynamic', ...opts });
+      }
+    };
     const mockElectron = {
       app: {
         commandLine: { appendSwitch: (k, v) => switches.push([k, v]) },
-        on: (ev, cb) => { if (ev === 'session-created') createdSessionHandlers.push(cb); },
+        on: (ev, cb) => {
+          if (ev === 'session-created') createdSessionHandlers.push(cb);
+        },
         whenReady: () => whenReadyPromise
       },
       session: {
@@ -1840,9 +2362,13 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
         fromPartition: (p) => (p === 'persist:hub-browser-anonymous' ? fakeWebviewSess : null)
       }
     };
-    const mockChildProcess = { ...require('child_process'), spawnSync: () => ({ status: 0, stdout: '', stderr: '' }) };
+    const mockChildProcess = {
+      ...require('child_process'),
+      spawnSync: () => ({ status: 0, stdout: '', stderr: '' })
+    };
     const sb = {
-      require: (id) => (id === 'electron' ? mockElectron : id === 'child_process' ? mockChildProcess : require(id)),
+      require: (id) =>
+        id === 'electron' ? mockElectron : id === 'child_process' ? mockChildProcess : require(id),
       __dirname,
       process: {
         platform: process.platform,
@@ -1854,33 +2380,53 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
           http_proxy: 'http://stale-dead-proxy:10809'
         }
       },
-      console: { warn: () => { } },
+      console: { warn: () => {} },
       globalThis: null
     };
     sb.globalThis = sb;
     vm.runInNewContext(proxyCode, sb);
     await whenReadyPromise;
-    await new Promise(r => setImmediate(r));
-    createdSessionHandlers.forEach(fn => fn(fakeDynamicSess));
-    await new Promise(r => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    createdSessionHandlers.forEach((fn) => fn(fakeDynamicSess));
+    await new Promise((r) => setImmediate(r));
 
-    assert.equal(sb.process.env.HTTP_PROXY, 'socks5://127.0.0.1:17898', '必须强行覆写残留的旧环境变量代理并将 socks5h 映射为 language_server 兼容的 socks5');
+    assert.equal(
+      sb.process.env.HTTP_PROXY,
+      'socks5://127.0.0.1:17898',
+      '必须强行覆写残留的旧环境变量代理并将 socks5h 映射为 language_server 兼容的 socks5'
+    );
     assert.equal(sb.process.env.https_proxy, 'socks5://127.0.0.1:17898');
     assert.equal(sb.process.env.NODE_USE_ENV_PROXY, '1');
-    assert.deepEqual(switches[0], ['proxy-server', 'socks5://127.0.0.1:17898'], 'Chromium 开关应将 socks5h 映射为 socks5');
-    assert.ok(sessionCalls.some(c => c.target === 'default' && c.proxyRules === 'socks5://127.0.0.1:17898'));
-    assert.ok(sessionCalls.some(c => c.target === 'webview-anon' && c.proxyRules === 'socks5://127.0.0.1:17898'));
+    assert.deepEqual(
+      switches[0],
+      ['proxy-server', 'socks5://127.0.0.1:17898'],
+      'Chromium 开关应将 socks5h 映射为 socks5'
+    );
+    assert.ok(
+      sessionCalls.some(
+        (c) => c.target === 'default' && c.proxyRules === 'socks5://127.0.0.1:17898'
+      )
+    );
+    assert.ok(
+      sessionCalls.some(
+        (c) => c.target === 'webview-anon' && c.proxyRules === 'socks5://127.0.0.1:17898'
+      )
+    );
 
     const unavailSwitches = [];
     const unavailSessions = [];
     const unavailMockCp = {
       ...require('child_process'),
-      spawnSync: () => ({ status: 2, stdout: '{"useProxy":false,"reason":"proxy_port_unreachable"}\n', stderr: '' })
+      spawnSync: () => ({
+        status: 2,
+        stdout: '{"useProxy":false,"reason":"proxy_port_unreachable"}\n',
+        stderr: ''
+      })
     };
     const unavailElectron = {
       app: {
         commandLine: { appendSwitch: (k, v) => unavailSwitches.push([k, v]) },
-        on: () => { },
+        on: () => {},
         whenReady: () => Promise.resolve()
       },
       session: {
@@ -1889,7 +2435,8 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
       }
     };
     const sbUnavail = {
-      require: (id) => (id === 'electron' ? unavailElectron : id === 'child_process' ? unavailMockCp : require(id)),
+      require: (id) =>
+        id === 'electron' ? unavailElectron : id === 'child_process' ? unavailMockCp : require(id),
       __dirname,
       process: {
         platform: process.platform,
@@ -1899,19 +2446,38 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
           HTTP_PROXY: 'http://user-own-proxy:9999'
         }
       },
-      console: { warn: () => { } },
+      console: { warn: () => {} },
       globalThis: null
     };
     sbUnavail.globalThis = sbUnavail;
     vm.runInNewContext(proxyCode, sbUnavail);
-    await new Promise(r => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
     assert.equal(unavailSwitches.length, 0, '代理不可用时不得附加 proxy-server 启动参数');
     assert.equal(unavailSessions.length, 0, '代理不可用时不得调用 session.setProxy');
-    assert.equal(sbUnavail.globalThis.__AG_PROXY_BOOT_INFO__.bypassed, true, '代理不可用时必须在 __AG_PROXY_BOOT_INFO__ 记录 bypassed=true');
-    assert.equal(sbUnavail.process.env.AG_METER_PROXY_BYPASSED, undefined, '标准版主进程不得向 process.env 写入 AG_METER_PROXY_BYPASSED 以防 app.relaunch() 继承');
-    assert.equal(sbUnavail.process.env.HTTP_PROXY, 'http://user-own-proxy:9999', '代理不可用时不得改写用户原有环境变量');
-    assert.ok(fs.readFileSync(unifiedFile, 'utf8').includes('socks5h://127.0.0.1:17898/'), '代理不可用时不得修改 modules.json');
-    assert.ok(sessionCalls.some(c => c.target === 'dynamic' && c.proxyRules === 'socks5://127.0.0.1:17898'));
+    assert.equal(
+      sbUnavail.globalThis.__AG_PROXY_BOOT_INFO__.bypassed,
+      true,
+      '代理不可用时必须在 __AG_PROXY_BOOT_INFO__ 记录 bypassed=true'
+    );
+    assert.equal(
+      sbUnavail.process.env.AG_METER_PROXY_BYPASSED,
+      undefined,
+      '标准版主进程不得向 process.env 写入 AG_METER_PROXY_BYPASSED 以防 app.relaunch() 继承'
+    );
+    assert.equal(
+      sbUnavail.process.env.HTTP_PROXY,
+      'http://user-own-proxy:9999',
+      '代理不可用时不得改写用户原有环境变量'
+    );
+    assert.ok(
+      fs.readFileSync(unifiedFile, 'utf8').includes('socks5h://127.0.0.1:17898/'),
+      '代理不可用时不得修改 modules.json'
+    );
+    assert.ok(
+      sessionCalls.some(
+        (c) => c.target === 'dynamic' && c.proxyRules === 'socks5://127.0.0.1:17898'
+      )
+    );
     assert.equal(sb.globalThis.__AG_PROXY_BOOT_INFO__.injectedAtStartup, true);
     assert.equal(sb.globalThis.__AG_PROXY_BOOT_INFO__.active, true);
     assert.equal(sb.globalThis.__AG_PROXY_BOOT_INFO__.proxyUrl, 'socks5://127.0.0.1:17898');
@@ -1924,7 +2490,11 @@ test('代理配置优先隔离不回落旧 proxy.json、强制覆盖污染 env�
     await builtinAsar.createPackageWithOptions(pkgDir, asarFile, {});
     invalidateDiskModulesCache(asarFile);
     const inspected = inspectDiskModules(asarFile, { useCache: false });
-    assert.equal(inspected.proxyReady, true, '新版 ProxyNoTun 注入块必须完整通过 inspectDiskModules 校验');
+    assert.equal(
+      inspected.proxyReady,
+      true,
+      '新版 ProxyNoTun 注入块必须完整通过 inspectDiskModules 校验'
+    );
 
     const pollutedEnv = { HTTP_PROXY: 'http://stale:9999', https_proxy: 'http://stale:9999' };
     applyProxyEnvironment(pollutedEnv, { candidates: [unifiedFile], overrideExisting: true });
@@ -1953,32 +2523,55 @@ test('bootProxySnapshot 不应未注入即虚报 active，部分注入 ASAR 返�
     delete process.env.HTTPS_PROXY;
     delete globalThis.__AG_PROXY_BOOT_INFO__;
 
-    fs.writeFileSync(path.join(tmpDir, 'modules.json'), JSON.stringify({
-      schemaVersion: '0.8.3',
-      modules: {
-        chinese: { enabled: false, language: 'en', brandTitle: 'english' },
-        proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:18888', bypassList: 'localhost' }
-      }
-    }), 'utf8');
+    fs.writeFileSync(
+      path.join(tmpDir, 'modules.json'),
+      JSON.stringify({
+        schemaVersion: '0.8.3',
+        modules: {
+          chinese: { enabled: false, language: 'en', brandTitle: 'english' },
+          proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:18888', bypassList: 'localhost' }
+        }
+      }),
+      'utf8'
+    );
 
     delete require.cache[require.resolve('../lib/meter-main')];
     const { registerMeterIpcHandlers } = require('../lib/meter-main');
     const handlers = {};
-    registerMeterIpcHandlers({ handle: (ch, fn) => { handlers[ch] = fn; } }, {});
+    registerMeterIpcHandlers(
+      {
+        handle: (ch, fn) => {
+          handlers[ch] = fn;
+        }
+      },
+      {}
+    );
     const localFrame = { url: 'https://127.0.0.1:5173/' };
     const ev = { senderFrame: localFrame, sender: { mainFrame: localFrame } };
 
     const pkgDir = path.join(tmpDir, 'partial-pkg');
     fs.mkdirSync(path.join(pkgDir, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(pkgDir, 'dist', 'utils.js'), '// --- Antigravity Proxy NoTun Injection Start ---\n"use strict";\n// --- Antigravity Proxy NoTun Injection End ---', 'utf8');
-    fs.writeFileSync(path.join(pkgDir, 'dist', 'preload.js'), '// --- Antigravity Chinese Localization Injection Start ---\n// empty\n// --- Antigravity Chinese Localization Injection End ---', 'utf8');
+    fs.writeFileSync(
+      path.join(pkgDir, 'dist', 'utils.js'),
+      '// --- Antigravity Proxy NoTun Injection Start ---\n"use strict";\n// --- Antigravity Proxy NoTun Injection End ---',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(pkgDir, 'dist', 'preload.js'),
+      '// --- Antigravity Chinese Localization Injection Start ---\n// empty\n// --- Antigravity Chinese Localization Injection End ---',
+      'utf8'
+    );
     const partialAsar = path.join(tmpDir, 'partial.asar');
     await builtinAsar.createPackageWithOptions(pkgDir, partialAsar, {});
     process.env.AG_ASAR_PATH = partialAsar;
 
     const statusRes = await handlers['context-meter:modules-status'](ev, partialAsar);
     assert.equal(statusRes.ok, true);
-    assert.equal(statusRes.runtime.proxyActive, false, '未注入启动标记且无环境代理时绝不谎报 proxyActive=true');
+    assert.equal(
+      statusRes.runtime.proxyActive,
+      false,
+      '未注入启动标记且无环境代理时绝不谎报 proxyActive=true'
+    );
     assert.equal(statusRes.runtime.proxyNeedsRestart, true);
     assert.equal(statusRes.disk.proxy, true);
     assert.equal(statusRes.disk.proxyReady, false);
@@ -1991,10 +2584,14 @@ test('bootProxySnapshot 不应未注入即虚报 active，部分注入 ASAR 返�
     assert.match(togglePartialRes.error, /^当前客户端磁盘 ASAR 未注入汉化组件（或组件不完整）。/);
     assert.match(togglePartialRes.error, /系统托盘/);
   } finally {
-    if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR; else process.env.AG_METER_STATE_DIR = prevStateDir;
-    if (prevAsarPath === undefined) delete process.env.AG_ASAR_PATH; else process.env.AG_ASAR_PATH = prevAsarPath;
-    if (prevHttp === undefined) delete process.env.HTTP_PROXY; else process.env.HTTP_PROXY = prevHttp;
-    if (prevHttps === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = prevHttps;
+    if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevStateDir;
+    if (prevAsarPath === undefined) delete process.env.AG_ASAR_PATH;
+    else process.env.AG_ASAR_PATH = prevAsarPath;
+    if (prevHttp === undefined) delete process.env.HTTP_PROXY;
+    else process.env.HTTP_PROXY = prevHttp;
+    if (prevHttps === undefined) delete process.env.HTTPS_PROXY;
+    else process.env.HTTPS_PROXY = prevHttps;
     delete require.cache[require.resolve('../lib/meter-main')];
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -2015,7 +2612,11 @@ test('Electron 沙箱隔离且侧边栏含中文项目名时，不误判英文�
         ok: true,
         data: {
           modules: {
-            chinese: { enabled: mockChineseEnabled, language: mockChineseEnabled ? 'zh-CN' : 'en', brandTitle: 'hidden' },
+            chinese: {
+              enabled: mockChineseEnabled,
+              language: mockChineseEnabled ? 'zh-CN' : 'en',
+              brandTitle: 'hidden'
+            },
             proxy: { enabled: false, proxyUrl: 'http://127.0.0.1:7897', bypassList: 'localhost' }
           }
         },
@@ -2034,7 +2635,11 @@ test('Electron 沙箱隔离且侧边栏含中文项目名时，不误判英文�
           status: 'config_toggled',
           data: {
             modules: {
-              chinese: { enabled: mockChineseEnabled, language: mockChineseEnabled ? 'zh-CN' : 'en', brandTitle: 'hidden' },
+              chinese: {
+                enabled: mockChineseEnabled,
+                language: mockChineseEnabled ? 'zh-CN' : 'en',
+                brandTitle: 'hidden'
+              },
               proxy: { enabled: false }
             }
           },
@@ -2051,11 +2656,15 @@ test('Electron 沙箱隔离且侧边栏含中文项目名时，不误判英文�
     }
   });
   try {
-    await new Promise(r => setTimeout(r, 560));
-    assert.equal(h.elements.get('chinese-badge').textContent, '当前是英语客户端', '英文宿主不能受隔离上下文影响误报待重启恢复英文');
+    await new Promise((r) => setTimeout(r, 560));
+    assert.equal(
+      h.elements.get('chinese-badge').textContent,
+      '当前是英语客户端',
+      '英文宿主不能受隔离上下文影响误报待重启恢复英文'
+    );
 
     h.elements.get('btn-toggle-chinese-module').click();
-    await new Promise(r => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 50));
     assert.equal(h.elements.get('chinese-badge').textContent, '待重启应用中文');
   } finally {
     h.api.dispose();
@@ -2099,7 +2708,12 @@ test('PR #47 / Issue #46: 推荐配置复选框按磁盘真实开关同步、仅
           }
         },
         disk: { chinese: true, chineseReady: true, proxy: true, proxyReady: true },
-        runtime: { chineseActive: false, chineseNeedsRestart: false, proxyActive: false, proxyNeedsRestart: false }
+        runtime: {
+          chineseActive: false,
+          chineseNeedsRestart: false,
+          proxyActive: false,
+          proxyNeedsRestart: false
+        }
       });
       sb.window.contextMeterAPI.applyEnhancePatch = async (payload) => {
         applyEnhanceCalls.push(payload);
@@ -2122,24 +2736,39 @@ test('PR #47 / Issue #46: 推荐配置复选框按磁盘真实开关同步、仅
         return {
           ok: true,
           status: 'config_toggled',
-          data: { modules: { chinese: { enabled: Boolean(enable), language: opts?.language || 'en', brandTitle: opts?.brandTitle || 'english' }, proxy: { enabled: false } } },
+          data: {
+            modules: {
+              chinese: {
+                enabled: Boolean(enable),
+                language: opts?.language || 'en',
+                brandTitle: opts?.brandTitle || 'english'
+              },
+              proxy: { enabled: false }
+            }
+          },
           disk: { chinese: true, chineseReady: true, proxy: true, proxyReady: true },
           runtime: { chineseActive: false, chineseNeedsRestart: Boolean(enable) }
         };
       };
       sb.window.contextMeterAPI.applyContextUnlock = async (payload) => {
         unlockCalls.push(payload);
-        return { ok: true, data: { isPlatformSupported: true, status: 'applied', configuredMode: payload.mode } };
+        return {
+          ok: true,
+          data: { isPlatformSupported: true, status: 'applied', configuredMode: payload.mode }
+        };
       };
       sb.window.contextMeterAPI.restoreContextUnlock = async () => {
         restoreUnlockCalls.push(true);
-        return { ok: true, data: { isPlatformSupported: true, status: 'not_patched', configuredMode: 'default' } };
+        return {
+          ok: true,
+          data: { isPlatformSupported: true, status: 'not_patched', configuredMode: 'default' }
+        };
       };
     }
   });
   try {
     h.elements.get('btn-ctx-settings').click();
-    await new Promise(r => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 80));
 
     const chkPrompt = h.elements.get('chk-rec-prompt');
     const chkTitle = h.elements.get('chk-rec-title');
@@ -2168,7 +2797,7 @@ test('PR #47 / Issue #46: 推荐配置复选框按磁盘真实开关同步、仅
     assert.equal(h.elements.get('enhance-preset-confirm').hidden, false);
     assert.equal(applyEnhanceCalls.length, 0, '确认前绝不写入磁盘');
     h.elements.get('btn-enhance-confirm-go').click();
-    await new Promise(r => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, 60));
 
     assert.equal(applyEnhanceCalls.length, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(applyEnhanceCalls[0])), { chineseTitle: true });
@@ -2184,9 +2813,19 @@ test('Issue #58: 汉化隔离聊天正文与 Markdown 输出（杜绝 Plane Traj
   const fsSync = require('fs');
   const pathMod = require('path');
   const vmMod = require('vm');
-  const rootRuntime = fsSync.readFileSync(pathMod.join(__dirname, '..', 'i18n', 'i18n-runtime.js'), 'utf8');
-  const srcRuntime = fsSync.readFileSync(pathMod.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'), 'utf8');
-  assert.equal(rootRuntime, srcRuntime, 'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须保持字节完全一致');
+  const rootRuntime = fsSync.readFileSync(
+    pathMod.join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
+  const srcRuntime = fsSync.readFileSync(
+    pathMod.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
+  assert.equal(
+    rootRuntime,
+    srcRuntime,
+    'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须保持字节完全一致'
+  );
 
   const makeDomNode = (nodeType, tagName, props = {}) => {
     const node = {
@@ -2203,16 +2842,30 @@ test('Issue #58: 汉化隔离聊天正文与 Markdown 输出（杜绝 Plane Traj
       nodeValue: props.nodeValue || '',
       className: props.className || '',
       attrs: new Map(Object.entries(props.attrs || {})),
-      getAttribute(k) { return this.attrs.get(k) ?? null; },
-      hasAttribute(k) { return this.attrs.has(k); },
-      setAttribute(k, v) { this.attrs.set(k, String(v)); },
+      getAttribute(k) {
+        return this.attrs.get(k) ?? null;
+      },
+      hasAttribute(k) {
+        return this.attrs.has(k);
+      },
+      setAttribute(k, v) {
+        this.attrs.set(k, String(v));
+      },
       closest(sel) {
         let cur = this;
-        const clsList = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
+        const clsList = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         while (cur && cur.nodeType === 1) {
           for (const rule of clsList) {
-            if (rule === '.markdown-body' && String(cur.className).includes('markdown-body')) return cur;
-            if (rule === '[data-testid*="assistant-message"]' && String(cur.getAttribute('data-testid') || '').includes('assistant-message')) return cur;
+            if (rule === '.markdown-body' && String(cur.className).includes('markdown-body'))
+              return cur;
+            if (
+              rule === '[data-testid*="assistant-message"]' &&
+              String(cur.getAttribute('data-testid') || '').includes('assistant-message')
+            )
+              return cur;
           }
           cur = cur.parentElement;
         }
@@ -2256,13 +2909,17 @@ test('Issue #58: 汉化隔离聊天正文与 Markdown 输出（杜绝 Plane Traj
     },
     document: { documentElement: docRoot, body: docRoot, readyState: 'complete' },
     setTimeout: () => 1,
-    clearTimeout() { },
+    clearTimeout() {},
     setInterval: () => 1
   };
   sandbox.window.document = sandbox.document;
   vmMod.runInNewContext(rootRuntime, sandbox);
   sandbox.window.__AGY_RUN_FULL_SCAN__();
 
-  assert.equal(planningInMdText.nodeValue, 'Planning', 'Markdown/消息正文中英文词绝不得被替换为中文');
+  assert.equal(
+    planningInMdText.nodeValue,
+    'Planning',
+    'Markdown/消息正文中英文词绝不得被替换为中文'
+  );
   assert.equal(uiPlanningText.nodeValue, '正在规划', '正常 UI 控件词条必须照常汉化');
 });

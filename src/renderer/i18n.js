@@ -312,7 +312,7 @@ function _syncGlobalLocaleBundles(forceReset = false) {
   if (!changed) return false;
 
   for (const prevCode of _mergedGlobalLocaleMeta.keys()) {
-    if (Object.prototype.hasOwnProperty.call(_BUILTIN_PANEL_LOCALE_BUNDLES, prevCode)) {
+    if (Object.hasOwn(_BUILTIN_PANEL_LOCALE_BUNDLES, prevCode)) {
       PANEL_LOCALE_BUNDLES[prevCode] = _BUILTIN_PANEL_LOCALE_BUNDLES[prevCode];
     } else {
       delete PANEL_LOCALE_BUNDLES[prevCode];
@@ -331,7 +331,7 @@ function _syncGlobalLocaleBundles(forceReset = false) {
         continue;
       }
       if (!pack || typeof pack !== 'object' || Array.isArray(pack)) continue;
-      const basePack = Object.prototype.hasOwnProperty.call(_BUILTIN_PANEL_LOCALE_BUNDLES, code)
+      const basePack = Object.hasOwn(_BUILTIN_PANEL_LOCALE_BUNDLES, code)
         ? _BUILTIN_PANEL_LOCALE_BUNDLES[code]
         : null;
       if (basePack && typeof basePack === 'object') {
@@ -449,16 +449,16 @@ function lookupLocaleBundleValue(lang, key, enFallback = null) {
   const norm = VALID_PANEL_LANGUAGES.has(lang) ? lang : normalizePanelLanguage(lang);
   const globalReg = _readGlobalLocaleRegistry();
   let needsForceSync = false;
-  if (globalReg && Object.prototype.hasOwnProperty.call(globalReg, norm)) {
+  if (globalReg && Object.hasOwn(globalReg, norm)) {
     const gPack = globalReg[norm];
     const curPack = PANEL_LOCALE_BUNDLES && PANEL_LOCALE_BUNDLES[norm];
     if (gPack && typeof gPack === 'object' && !Array.isArray(gPack)) {
-      if (key && Object.prototype.hasOwnProperty.call(gPack, key) && (!curPack || curPack[key] !== gPack[key])) {
+      if (key && Object.hasOwn(gPack, key) && (!curPack || curPack[key] !== gPack[key])) {
         needsForceSync = true;
       } else if (
         enFallback
         && gPack.__phrases__
-        && Object.prototype.hasOwnProperty.call(gPack.__phrases__, enFallback)
+        && Object.hasOwn(gPack.__phrases__, enFallback)
         && (!curPack || !curPack.__phrases__ || curPack.__phrases__[enFallback] !== gPack.__phrases__[enFallback])
       ) {
         needsForceSync = true;
@@ -468,10 +468,10 @@ function lookupLocaleBundleValue(lang, key, enFallback = null) {
   _syncGlobalLocaleBundles(needsForceSync);
   const bundle = PANEL_LOCALE_BUNDLES && PANEL_LOCALE_BUNDLES[norm];
   if (!bundle || typeof bundle !== 'object') return null;
-  if (key && Object.prototype.hasOwnProperty.call(bundle, key)) {
+  if (key && Object.hasOwn(bundle, key)) {
     return bundle[key];
   }
-  if (enFallback && bundle.__phrases__ && Object.prototype.hasOwnProperty.call(bundle.__phrases__, enFallback)) {
+  if (enFallback && bundle.__phrases__ && Object.hasOwn(bundle.__phrases__, enFallback)) {
     return bundle.__phrases__[enFallback];
   }
   return null;
@@ -487,9 +487,9 @@ function localizeDictObjectRecursive(lang, baseObj, nsPrefix, bundle) {
   for (const [k, v] of Object.entries(baseObj)) {
     const fullKey = nsPrefix ? `${nsPrefix}.${k}` : k;
     if (typeof v === 'string') {
-      if (bundle && Object.prototype.hasOwnProperty.call(bundle, fullKey)) {
+      if (bundle && Object.hasOwn(bundle, fullKey)) {
         out[k] = bundle[fullKey];
-      } else if (phrases && Object.prototype.hasOwnProperty.call(phrases, v)) {
+      } else if (phrases && Object.hasOwn(phrases, v)) {
         out[k] = phrases[v];
       } else {
         out[k] = v;

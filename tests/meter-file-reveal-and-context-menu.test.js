@@ -205,7 +205,7 @@ test('3. context-menu-hub 精准识别对话区文件链接且不干扰网页链
       tagName: tag.toUpperCase(),
       parentElement: parent,
       textContent: text,
-      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      getAttribute: (k) => (Object.hasOwn(attrs, k) ? attrs[k] : null),
       closest(sel) {
         let cur = this;
         const parts = sel.split(',').map((s) => s.trim());
@@ -370,7 +370,7 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
           attrs[k] = String(v);
         },
         getAttribute(k) {
-          return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+          return Object.hasOwn(attrs, k) ? attrs[k] : null;
         },
         appendChild(child) {
           child.parentElement = this;
@@ -778,7 +778,7 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
       innerHTML: '',
       isConnected: true,
       getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
+        return Object.hasOwn(this.attributes, k) ? this.attributes[k] : null;
       },
       setAttribute(k, v) {
         this.attributes[k] = String(v);
@@ -1216,7 +1216,7 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
         if (k === 'class') this.className = String(v);
       },
       getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+        return Object.hasOwn(attrs, k) ? attrs[k] : null;
       },
       appendChild(c) {
         c.parentElement = this;
@@ -1552,7 +1552,7 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
       parentElement: null,
       style: {},
       textContent: '',
-      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
+      getAttribute: (k) => (Object.hasOwn(a, k) ? a[k] : null),
       setAttribute: (k, v) => {
         a[k] = String(v);
       },
@@ -1764,7 +1764,7 @@ test(
           style: {},
           textContent: '',
           isConnected: true,
-          getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
+          getAttribute: (k) => (Object.hasOwn(a, k) ? a[k] : null),
           setAttribute: (k, v) => {
             a[k] = String(v);
           },
@@ -2214,7 +2214,7 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
       children: ch,
       parentElement: null,
       isConnected: true,
-      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      getAttribute: (k) => (Object.hasOwn(attrs, k) ? attrs[k] : null),
       setAttribute: (k, v) => {
         attrs[k] = String(v);
       },
@@ -2439,7 +2439,7 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
       getAttribute: (k) =>
         k === 'id'
           ? el.id || null
-          : Object.prototype.hasOwnProperty.call(attrs, k)
+          : Object.hasOwn(attrs, k)
             ? attrs[k]
             : null,
       setAttribute: (k, v) => {

@@ -3250,9 +3250,9 @@ const {
           const pricingSum = doc.createElement('summary');
           const idRateKey = String(m.id || '').toLowerCase();
           const upRateKey = String(m.upstreamId || '').toLowerCase();
-          const baseRate = Object.prototype.hasOwnProperty.call(prices, idRateKey)
+          const baseRate = Object.hasOwn(prices, idRateKey)
             ? prices[idRateKey]
-            : (upRateKey && Object.prototype.hasOwnProperty.call(prices, upRateKey) ? prices[upRateKey] : null);
+            : (upRateKey && Object.hasOwn(prices, upRateKey) ? prices[upRateKey] : null);
           const hasValidCustomPricing = (pricingObj) => Boolean(
             pricingObj && typeof pricingObj === 'object'
             && Object.values(pricingObj).some((val) => sanitizeExtPrice(val) !== undefined)

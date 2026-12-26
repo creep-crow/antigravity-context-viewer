@@ -731,7 +731,7 @@ test('meter-collector subprocess temp request omits env payload, writes with 0o6
     assert.equal(capturedWrites.length, 1);
     const reqWrite = capturedWrites[0];
     const parsedReq = JSON.parse(reqWrite.data);
-    assert.equal(Object.prototype.hasOwnProperty.call(parsedReq, 'env'), false);
+    assert.equal(Object.hasOwn(parsedReq, 'env'), false);
     assert.equal(reqWrite.data.includes(secretVal), false);
     assert.equal(reqWrite.data.includes(secretKey), false);
     assert.equal(typeof reqWrite.opts, 'object');
