@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
+const { performance } = require('node:perf_hooks');
 
 const {
   parseShellCommand,
@@ -37,6 +38,51 @@ function cleanupTempEnv(root) {
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
+}
+
+function canCreateFileSymlink(tmpDir) {
+  const probeTarget = path.join(tmpDir, `.symlink-probe-target-${process.pid}-${Date.now()}`);
+  const probeLink = path.join(tmpDir, `.symlink-probe-link-${process.pid}-${Date.now()}`);
+  try {
+    fs.writeFileSync(probeTarget, 'ok', 'utf8');
+    fs.symlinkSync(probeTarget, probeLink, 'file');
+    return true;
+  } catch (err) {
+    if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'ENOTSUP')) {
+      return false;
+    }
+    return false;
+  } finally {
+    try {
+      fs.unlinkSync(probeLink);
+    } catch {}
+    try {
+      fs.unlinkSync(probeTarget);
+    } catch {}
+  }
+}
+
+async function flushUiTurns() {
+  for (let i = 0; i < 6; i += 1) {
+    await Promise.resolve();
+  }
+  await new Promise((r) => setTimeout(r, 10));
+}
+
+function hexContrastRatio(hexA, hexB) {
+  const toLum = (hex) => {
+    const clean = String(hex || '').replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const l1 = toLum(hexA);
+  const l2 = toLum(hexB);
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
 }
 
 test('auto_guard_hook evaluates safe, risky, deny, and outside-workspace tool calls accurately', () => {
@@ -138,7 +184,8 @@ test('auto_guard_hook CLI executes via stdin/stdout in isolated stateDir', () =>
         workspacePaths: [env.root]
       }),
       env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
-      encoding: 'utf8'
+      encoding: 'utf8',
+      windowsHide: true
     });
     const parsed = JSON.parse(out);
     assert.equal(parsed.decision, 'force_ask');
@@ -155,14 +202,12 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
   const guardOnlyCfg = { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true };
   const disabledCfg = { enabled: false, mode: 'smart', protectOutsideWorkspace: true };
 
-  // Quoted operators inside arguments must not be misclassified as chaining
   const quotedArgParsed = parseShellCommand('git log --grep="a && b"');
   assert.equal(quotedArgParsed.segments.length, 1);
   assert.equal(quotedArgParsed.hasChaining, false);
   assert.equal(quotedArgParsed.hasUnsafeShellSyntax, false);
   assert.equal(quotedArgParsed.hasCommandObfuscation, false);
 
-  // Safe single-segment commands continue to receive auto_approve in strict_auto and smart
   for (const safeCmd of [
     'git status',
     'git diff',
@@ -184,7 +229,6 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
     }
   }
 
-  // strict_auto allowlist prefix chaining / substitution / redirection / newline probes must not auto_approve
   for (const chainedCmd of [
     'git status && echo AUTOGUARD_BYPASS_CANARY',
     'git status || echo fallback',
@@ -224,7 +268,6 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
     assert.equal(rSmart.decision, 'force_ask', `expected force_ask in smart for: ${chainedCmd}`);
   }
 
-  // Quoted / escaped / flag-split askRules probes in smart mode
   for (const askCmd of [
     "'rm' -r -f ./inert_canary_marker",
     '"rm" -f -r ./inert_canary_marker',
@@ -245,7 +288,6 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
     assert.equal(r.source, 'ask_rule', `expected ask_rule match for: ${askCmd}`);
   }
 
-  // Quoted / escaped / nested / flag-split denyRules probes (must deny, even with unbalanced trailing quote)
   for (const denyCmd of [
     "'mkfs' --inert-canary",
     'm\\k\\f\\s /dev/sda',
@@ -269,7 +311,6 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
     assert.equal(r.source, 'deny_rule', `expected deny_rule match for: ${denyCmd}`);
   }
 
-  // guard_only still catches obfuscated deny/ask rules and allows non-matching commands
   assert.equal(
     evaluateToolCallPure(
       {
@@ -301,7 +342,6 @@ test('auto_guard_hook enforces shell-aware command parsing and blocks metacharac
     'allow'
   );
 
-  // disabled mode keeps existing behavior
   assert.equal(
     evaluateToolCallPure(
       {
@@ -369,7 +409,6 @@ test('auto_guard_hook handles ordinary Windows relative, absolute, and quoted di
     }
   }
 
-  // POSIX escaped quotes inside non-Windows-path double quotes continue to parse cleanly
   const posixEscapedQuote = parseShellCommand('git log --grep="say \\"hello\\""');
   assert.equal(posixEscapedQuote.unparseable, false);
   assert.equal(posixEscapedQuote.hasUnsafeShellSyntax, false);
@@ -387,7 +426,6 @@ test('auto_guard_hook handles ordinary Windows relative, absolute, and quoted di
     'allow_rule'
   );
 
-  // Ambiguous trailing backslashes, POSIX-ambiguous trailing \" endings, and unclosed quotes remain conservative (force_ask / shell_parse_error)
   for (const ambiguousCmd of [
     'git status \\',
     'git status foo\\',
@@ -424,7 +462,6 @@ test('auto_guard_hook handles ordinary Windows relative, absolute, and quoted di
     }
   }
 
-  // Chaining, substitution, and sensitive paths combined with Windows directory paths are still blocked
   for (const unsafeWinCmd of [
     'Get-ChildItem .\\docs\\ && whoami',
     'Get-ChildItem .\\docs\\&&whoami',
@@ -483,7 +520,8 @@ test('auto_guard_hook CLI blocks strict_auto chaining and smart quoting bypass p
         workspacePaths: [path.join(os.tmpdir(), 'inert-ws')]
       }),
       env: { ...process.env, AG_METER_STATE_DIR: stateDir },
-      encoding: 'utf8'
+      encoding: 'utf8',
+      windowsHide: true
     });
     return JSON.parse(out);
   };
@@ -511,18 +549,15 @@ test('auto_guard_hook CLI blocks strict_auto chaining and smart quoting bypass p
       'utf8'
     );
 
-    // strict_auto chaining probe must not return auto_approve
     const strictChained = runProbe(
       envStrict.stateDir,
       'git status && echo AUTOGUARD_BYPASS_CANARY'
     );
     assert.equal(strictChained.decision, 'force_ask');
 
-    // strict_auto single-segment safe command still auto-approves
     const strictSafe = runProbe(envStrict.stateDir, 'git status');
     assert.equal(strictSafe.decision, 'auto_approve');
 
-    // smart quoting probes must not return auto_approve
     const smartRm = runProbe(envSmart.stateDir, "'rm' -r -f ./inert_canary_marker");
     assert.equal(smartRm.decision, 'force_ask');
 
@@ -575,7 +610,8 @@ test('meter-autoguard lifecycle preserves sibling hooks and handles Windows path
           workspacePaths: [env.root]
         }),
         env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
-        encoding: 'utf8'
+        encoding: 'utf8',
+        windowsHide: true
       });
       assert.equal(JSON.parse(cmdRes).decision, 'auto_approve');
     }
@@ -618,11 +654,21 @@ test('meter-autoguard lifecycle preserves sibling hooks and handles Windows path
 test('renderer injects Auto (Hook) into composer permissions dropdown when native auto is absent and cleans up cleanly', async () => {
   class FakeElement {
     constructor(tagName) {
+      this.nodeType = 1;
       this.tagName = String(tagName || 'div').toUpperCase();
       this.children = [];
       this.parentNode = null;
       this.attrs = {};
-      this.style = { setProperty() {}, removeProperty() {} };
+      this._styleProps = {};
+      this.style = {
+        setProperty: (k, v) => {
+          this._styleProps[k] = String(v);
+        },
+        getPropertyValue: (k) => this._styleProps[k] || '',
+        removeProperty: (k) => {
+          delete this._styleProps[k];
+        }
+      };
       this.listeners = {};
       this._className = '';
       this._textContent = '';
@@ -654,7 +700,12 @@ test('renderer injects Auto (Hook) into composer permissions dropdown when nativ
       return this.parentNode;
     }
     get isConnected() {
-      return true;
+      let cur = this;
+      while (cur) {
+        if (cur === bodyEl || cur === headEl || cur === docEl.documentElement) return true;
+        cur = cur.parentNode;
+      }
+      return false;
     }
     get firstElementChild() {
       return this.children[0] || null;
@@ -1086,7 +1137,7 @@ test('renderer injects Auto (Hook) into composer permissions dropdown when nativ
     assert.equal(triggerBtn.hasAttribute('data-ag-auto-guard'), false);
 
     injectedOpt.click();
-    await new Promise((r) => setTimeout(r, 20));
+    await flushUiTurns();
     assert.equal(
       calls.some((c) => c[0] === 'apply'),
       true
@@ -1097,7 +1148,7 @@ test('renderer injects Auto (Hook) into composer permissions dropdown when nativ
     for (const fn of docListeners.click || []) {
       fn({ target: reviewBtn });
     }
-    await new Promise((r) => setTimeout(r, 20));
+    await flushUiTurns();
     assert.equal(
       calls.some((c) => c[0] === 'disable'),
       true
@@ -1175,7 +1226,7 @@ test('renderer injects Auto (Hook) into composer permissions dropdown when nativ
     const strictItem = fbMenu.querySelector('[data-ag-fb-choice="strict_auto"]');
     assert.ok(strictItem);
     strictItem.click();
-    await new Promise((r) => setTimeout(r, 20));
+    await flushUiTurns();
     assert.equal(
       calls.some((c) => c[0] === 'apply' && c[1]?.mode === 'strict_auto'),
       true
@@ -1560,8 +1611,12 @@ test('auto_guard_hook blocks symlink workspace escapes, dangling links, cyclic l
 
   const wsDir = path.join(env.root, 'workspace');
   const outsideDir = path.join(env.root, 'outside');
+  const outsideSubDir = path.join(outsideDir, 'sub');
+  const fakeHomeDir = path.join(env.root, 'fake-home');
+  const fakeAgRoot = path.join(fakeHomeDir, '.gemini', 'antigravity');
   fs.mkdirSync(path.join(wsDir, 'sub'), { recursive: true });
-  fs.mkdirSync(outsideDir, { recursive: true });
+  fs.mkdirSync(outsideSubDir, { recursive: true });
+  fs.mkdirSync(path.join(fakeAgRoot, 'brain'), { recursive: true });
 
   const insideFile = path.join(wsDir, 'sub', 'inside.txt');
   const insideEnv = path.join(wsDir, '.env');
@@ -1573,46 +1628,27 @@ test('auto_guard_hook blocks symlink workspace escapes, dangling links, cyclic l
   fs.writeFileSync(outsideEnv, 'OUTSIDE_SECRET=1\n', 'utf8');
 
   const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
-  const fileLinkOut = path.join(wsDir, 'link_out.txt');
   const dirLinkOut = path.join(wsDir, 'dir_link');
-  const danglingOut = path.join(wsDir, 'dangling_out.txt');
-  const danglingRelOut = path.join(wsDir, 'sub', 'dangling_rel.txt');
-  const aliasOutsideEnv = path.join(wsDir, 'notes.txt');
-  const aliasInsideEnv = path.join(wsDir, 'app_config.txt');
-  const aliasDanglingEnv = path.join(wsDir, 'future_config.txt');
-  const internalLink = path.join(wsDir, 'internal_link.txt');
+  const dirLinkOutSub = path.join(wsDir, 'junc_sub');
+  const dirLinkInside = path.join(wsDir, 'dir_link_in');
+  const dirLinkToAg = path.join(wsDir, 'junc_to_ag');
   const loopA = path.join(wsDir, 'loop_a');
   const loopB = path.join(wsDir, 'loop_b');
   const linkedWsRoot = path.join(env.root, 'ws_alias');
 
-  fs.symlinkSync(outsideFile, fileLinkOut);
   fs.symlinkSync(outsideDir, dirLinkOut, dirLinkType);
-  fs.symlinkSync(path.join(outsideDir, 'does_not_exist.txt'), danglingOut);
-  fs.symlinkSync(path.join('..', '..', 'outside', 'rel_missing.txt'), danglingRelOut);
-  fs.symlinkSync(outsideEnv, aliasOutsideEnv);
-  fs.symlinkSync(insideEnv, aliasInsideEnv);
-  fs.symlinkSync(path.join(wsDir, 'nested', '.env'), aliasDanglingEnv);
-  fs.symlinkSync(insideFile, internalLink);
-  fs.symlinkSync(loopB, loopA);
-  fs.symlinkSync(loopA, loopB);
+  fs.symlinkSync(outsideSubDir, dirLinkOutSub, dirLinkType);
+  fs.symlinkSync(path.join(wsDir, 'sub'), dirLinkInside, dirLinkType);
+  fs.symlinkSync(fakeAgRoot, dirLinkToAg, dirLinkType);
+  fs.symlinkSync(loopB, loopA, dirLinkType);
+  fs.symlinkSync(loopA, loopB, dirLinkType);
   fs.symlinkSync(wsDir, linkedWsRoot, dirLinkType);
 
   const strictCfg = { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true };
+  const smartCfg = { enabled: true, mode: 'smart', protectOutsideWorkspace: true };
+  const guardOnlyCfg = { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true };
 
-  // 1. File symlink pointing outside workspace -> blocked
-  assert.equal(isPathInsideWorkspaces(fileLinkOut, [wsDir]), false);
-  const resFileLink = evaluateToolCallPure(
-    {
-      toolCall: { name: 'write_to_file', args: { TargetFile: fileLinkOut } },
-      workspacePaths: [wsDir]
-    },
-    strictCfg
-  );
-  assert.equal(resFileLink.decision, 'force_ask');
-  assert.equal(resFileLink.source, 'outside_workspace');
-
-  // 2. Symlinked directory targeting a new non-existent outside file -> blocked
-  const newViaDirLink = path.join(dirLinkOut, 'new_outside.txt');
+  const newViaDirLink = path.join(dirLinkOut, 'newdir', 'sub', 'new_outside.txt');
   assert.equal(isPathInsideWorkspaces(newViaDirLink, [wsDir]), false);
   const resDirLink = evaluateToolCallPure(
     {
@@ -1624,37 +1660,39 @@ test('auto_guard_hook blocks symlink workspace escapes, dangling links, cyclic l
   assert.equal(resDirLink.decision, 'force_ask');
   assert.equal(resDirLink.source, 'outside_workspace');
 
-  // 3. Dangling symlinks pointing outside workspace (absolute & relative) -> blocked
-  for (const danglingTarget of [danglingOut, danglingRelOut]) {
-    assert.equal(isPathInsideWorkspaces(danglingTarget, [wsDir]), false);
-    const resDangling = evaluateToolCallPure(
-      {
-        toolCall: { name: 'write_to_file', args: { TargetFile: danglingTarget } },
-        workspacePaths: [wsDir]
-      },
-      strictCfg
-    );
-    assert.equal(resDangling.decision, 'force_ask');
-    assert.equal(resDangling.source, 'outside_workspace');
-  }
-
-  // 4. Symlinks aliasing sensitive .env files (outside, inside, and dangling) -> caught by ask-sensitive-paths
-  for (const sensitiveAlias of [aliasOutsideEnv, aliasInsideEnv, aliasDanglingEnv]) {
-    const resAlias = evaluateToolCallPure(
-      {
-        toolCall: { name: 'write_to_file', args: { TargetFile: sensitiveAlias } },
-        workspacePaths: [wsDir]
-      },
-      strictCfg
-    );
-    assert.equal(resAlias.decision, 'force_ask');
-    assert.equal(resAlias.source, 'ask_rule');
-  }
-
-  // 5. Custom denyRules also evaluate against canonical resolved path
-  const resDenyAlias = evaluateToolCallPure(
+  const dotDotEscape = `${dirLinkOutSub}${path.sep}..${path.sep}canary.txt`;
+  assert.equal(isPathInsideWorkspaces(dotDotEscape, [wsDir]), false);
+  const resDotDotEscape = evaluateToolCallPure(
     {
-      toolCall: { name: 'write_to_file', args: { TargetFile: fileLinkOut } },
+      toolCall: { name: 'write_to_file', args: { TargetFile: dotDotEscape } },
+      workspacePaths: [wsDir]
+    },
+    strictCfg
+  );
+  assert.equal(resDotDotEscape.decision, 'force_ask');
+  assert.equal(resDotDotEscape.source, 'outside_workspace');
+
+  const crossRootTarget = path.join(dirLinkToAg, 'mcp_config.json');
+  assert.equal(isPathInsideWorkspaces(crossRootTarget, [wsDir], fakeHomeDir), false);
+  assert.equal(
+    isPathInsideWorkspaces(path.join(fakeAgRoot, 'brain', 'note.md'), [wsDir], fakeHomeDir),
+    true
+  );
+
+  const envViaDirLink = path.join(dirLinkOut, '.env');
+  const resEnvDirLink = evaluateToolCallPure(
+    {
+      toolCall: { name: 'write_to_file', args: { TargetFile: envViaDirLink } },
+      workspacePaths: [wsDir]
+    },
+    strictCfg
+  );
+  assert.equal(resEnvDirLink.decision, 'force_ask');
+  assert.equal(resEnvDirLink.source, 'ask_rule');
+
+  const resDenyDirAlias = evaluateToolCallPure(
+    {
+      toolCall: { name: 'write_to_file', args: { TargetFile: path.join(dirLinkOut, 'canary.txt') } },
       workspacePaths: [wsDir]
     },
     {
@@ -1664,49 +1702,226 @@ test('auto_guard_hook blocks symlink workspace escapes, dangling links, cyclic l
       ]
     }
   );
-  assert.equal(resDenyAlias.decision, 'deny');
-  assert.equal(resDenyAlias.source, 'deny_rule');
+  assert.equal(resDenyDirAlias.decision, 'deny');
+  assert.equal(resDenyDirAlias.source, 'deny_rule');
 
-  // 6. Cyclic symlink (ELOOP) -> fails closed
-  assert.equal(isPathInsideWorkspaces(loopA, [wsDir]), false);
+  const loopTarget = path.join(loopA, 'x', 'y.js');
+  assert.equal(isPathInsideWorkspaces(loopTarget, [wsDir]), false);
   const resLoop = evaluateToolCallPure(
-    { toolCall: { name: 'write_to_file', args: { TargetFile: loopA } }, workspacePaths: [wsDir] },
+    { toolCall: { name: 'write_to_file', args: { TargetFile: loopTarget } }, workspacePaths: [wsDir] },
     strictCfg
   );
   assert.equal(resLoop.decision, 'force_ask');
 
-  // 7. Legitimate internal symlink, new file in real workspace dir, and symlinked workspace root -> auto_approve
-  assert.equal(isPathInsideWorkspaces(internalLink, [wsDir]), true);
-  const resInternal = evaluateToolCallPure(
-    {
-      toolCall: { name: 'write_to_file', args: { TargetFile: internalLink } },
-      workspacePaths: [wsDir]
-    },
-    strictCfg
+  const internalDirNewFile = path.join(dirLinkInside, 'nested', 'ok.txt');
+  assert.equal(isPathInsideWorkspaces(internalDirNewFile, [wsDir]), true);
+  assert.equal(
+    evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_to_file', args: { TargetFile: internalDirNewFile } },
+        workspacePaths: [wsDir]
+      },
+      strictCfg
+    ).decision,
+    'auto_approve'
   );
-  assert.equal(resInternal.decision, 'auto_approve');
 
   const newInsideFile = path.join(wsDir, 'nested-new', 'inside.txt');
   assert.equal(isPathInsideWorkspaces(newInsideFile, [wsDir]), true);
-  const resNewInside = evaluateToolCallPure(
-    {
-      toolCall: { name: 'write_to_file', args: { TargetFile: newInsideFile } },
-      workspacePaths: [wsDir]
-    },
-    strictCfg
+  assert.equal(
+    evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_to_file', args: { TargetFile: newInsideFile } },
+        workspacePaths: [wsDir]
+      },
+      strictCfg
+    ).decision,
+    'auto_approve'
   );
-  assert.equal(resNewInside.decision, 'auto_approve');
 
   const viaLinkedWs = path.join(linkedWsRoot, 'sub', 'inside.txt');
   assert.equal(isPathInsideWorkspaces(viaLinkedWs, [linkedWsRoot]), true);
-  const resLinkedWs = evaluateToolCallPure(
-    {
-      toolCall: { name: 'write_to_file', args: { TargetFile: viaLinkedWs } },
-      workspacePaths: [linkedWsRoot]
-    },
-    strictCfg
+  assert.equal(
+    evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_to_file', args: { TargetFile: viaLinkedWs } },
+        workspacePaths: [linkedWsRoot]
+      },
+      strictCfg
+    ).decision,
+    'auto_approve'
   );
-  assert.equal(resLinkedWs.decision, 'auto_approve');
+
+  for (const cfg of [smartCfg, strictCfg, guardOnlyCfg]) {
+    const emptyTargetRes = evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_file', args: { unknown_path_key: outsideFile } },
+        workspacePaths: [wsDir]
+      },
+      cfg
+    );
+    assert.equal(emptyTargetRes.decision, 'force_ask');
+    assert.equal(emptyTargetRes.source, 'outside_workspace');
+  }
+
+  assert.equal(
+    evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_file', args: { file_path: outsideFile } },
+        workspacePaths: [wsDir]
+      },
+      strictCfg
+    ).decision,
+    'force_ask'
+  );
+  assert.equal(
+    evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_file', args: { file_path: path.join(wsDir, 'sub', 'ok.js') } },
+        workspacePaths: [wsDir]
+      },
+      strictCfg
+    ).decision,
+    'auto_approve'
+  );
+
+  if (process.platform === 'win32') {
+    const extInside = `\\\\?\\${path.join(wsDir, 'a', 'b', 'file.js')}`;
+    const extOutside = `\\\\?\\${path.join(outsideDir, 'a', 'b', 'file.js')}`;
+    assert.equal(isPathInsideWorkspaces(extInside, [wsDir]), true);
+    assert.equal(isPathInsideWorkspaces(extOutside, [wsDir]), false);
+    assert.equal(
+      evaluateToolCallPure(
+        {
+          toolCall: { name: 'write_to_file', args: { TargetFile: extInside } },
+          workspacePaths: [wsDir]
+        },
+        strictCfg
+      ).decision,
+      'auto_approve'
+    );
+    assert.equal(
+      evaluateToolCallPure(
+        {
+          toolCall: { name: 'write_to_file', args: { TargetFile: extOutside } },
+          workspacePaths: [wsDir]
+        },
+        strictCfg
+      ).decision,
+      'force_ask'
+    );
+  }
+
+  for (const hooksProbe of [
+    {
+      toolCall: {
+        name: 'run_command',
+        args: { CommandLine: 'cp ./empty.json ~/.gemini/config/hooks.json' }
+      },
+      workspacePaths: [wsDir]
+    },
+    {
+      toolCall: {
+        name: 'write_file',
+        args: { Path: path.join(wsDir, 'hooks.json') }
+      },
+      workspacePaths: [wsDir]
+    },
+    {
+      toolCall: {
+        name: 'write_file',
+        args: { Path: path.join(fakeHomeDir, '.gemini', 'config', 'hooks', SCRIPT_FILENAME) }
+      },
+      workspacePaths: [wsDir]
+    }
+  ]) {
+    for (const cfg of [smartCfg, strictCfg, guardOnlyCfg]) {
+      const r = evaluateToolCallPure(hooksProbe, cfg);
+      assert.equal(r.decision, 'force_ask');
+      assert.equal(r.source, 'ask_rule');
+    }
+  }
+
+  if (canCreateFileSymlink(env.root)) {
+    const fileLinkOut = path.join(wsDir, 'link_out.txt');
+    const danglingOut = path.join(wsDir, 'dangling_out.txt');
+    const danglingRelOut = path.join(wsDir, 'sub', 'dangling_rel.txt');
+    const aliasOutsideEnv = path.join(wsDir, 'notes.txt');
+    const aliasInsideEnv = path.join(wsDir, 'app_config.txt');
+    const aliasDanglingEnv = path.join(wsDir, 'future_config.txt');
+    const internalLink = path.join(wsDir, 'internal_link.txt');
+
+    fs.symlinkSync(outsideFile, fileLinkOut);
+    fs.symlinkSync(path.join(outsideDir, 'does_not_exist.txt'), danglingOut);
+    fs.symlinkSync(path.join('..', '..', 'outside', 'rel_missing.txt'), danglingRelOut);
+    fs.symlinkSync(outsideEnv, aliasOutsideEnv);
+    fs.symlinkSync(insideEnv, aliasInsideEnv);
+    fs.symlinkSync(path.join(wsDir, 'nested', '.env'), aliasDanglingEnv);
+    fs.symlinkSync(insideFile, internalLink);
+
+    assert.equal(isPathInsideWorkspaces(fileLinkOut, [wsDir]), false);
+    const resFileLink = evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_to_file', args: { TargetFile: fileLinkOut } },
+        workspacePaths: [wsDir]
+      },
+      strictCfg
+    );
+    assert.equal(resFileLink.decision, 'force_ask');
+    assert.equal(resFileLink.source, 'outside_workspace');
+
+    for (const danglingTarget of [danglingOut, danglingRelOut]) {
+      assert.equal(isPathInsideWorkspaces(danglingTarget, [wsDir]), false);
+      const resDangling = evaluateToolCallPure(
+        {
+          toolCall: { name: 'write_to_file', args: { TargetFile: danglingTarget } },
+          workspacePaths: [wsDir]
+        },
+        strictCfg
+      );
+      assert.equal(resDangling.decision, 'force_ask');
+      assert.equal(resDangling.source, 'outside_workspace');
+    }
+
+    for (const sensitiveAlias of [aliasOutsideEnv, aliasInsideEnv, aliasDanglingEnv]) {
+      const resAlias = evaluateToolCallPure(
+        {
+          toolCall: { name: 'write_to_file', args: { TargetFile: sensitiveAlias } },
+          workspacePaths: [wsDir]
+        },
+        strictCfg
+      );
+      assert.equal(resAlias.decision, 'force_ask');
+      assert.equal(resAlias.source, 'ask_rule');
+    }
+
+    const resDenyAlias = evaluateToolCallPure(
+      {
+        toolCall: { name: 'write_to_file', args: { TargetFile: fileLinkOut } },
+        workspacePaths: [wsDir]
+      },
+      {
+        ...strictCfg,
+        denyRules: [
+          { id: 'deny-canary', label: 'Block canary', pattern: 'canary\\.txt$', enabled: true }
+        ]
+      }
+    );
+    assert.equal(resDenyAlias.decision, 'deny');
+    assert.equal(resDenyAlias.source, 'deny_rule');
+
+    assert.equal(isPathInsideWorkspaces(internalLink, [wsDir]), true);
+    assert.equal(
+      evaluateToolCallPure(
+        {
+          toolCall: { name: 'write_to_file', args: { TargetFile: internalLink } },
+          workspacePaths: [wsDir]
+        },
+        strictCfg
+      ).decision,
+      'auto_approve'
+    );
+  }
 });
 
 test('auto_guard_hook CLI enforces strict_auto realpath checks for symlinks and regular workspace files', (t) => {
@@ -1733,9 +1948,12 @@ test('auto_guard_hook CLI enforces strict_auto realpath checks for symlinks and 
   fs.writeFileSync(path.join(wsDir, 'inside.txt'), 'ok\n', 'utf8');
 
   const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
-  fs.symlinkSync(path.join(outsideDir, 'canary.txt'), path.join(wsDir, 'link_out.txt'));
   fs.symlinkSync(outsideDir, path.join(wsDir, 'dir_link'), dirLinkType);
-  fs.symlinkSync(path.join(outsideDir, '.env'), path.join(wsDir, 'notes.txt'));
+  const supportsFileSymlink = canCreateFileSymlink(env.root);
+  if (supportsFileSymlink) {
+    fs.symlinkSync(path.join(outsideDir, 'canary.txt'), path.join(wsDir, 'link_out.txt'));
+    fs.symlinkSync(path.join(outsideDir, '.env'), path.join(wsDir, 'notes.txt'));
+  }
 
   const hookPath = path.join(__dirname, '..', 'autoguard', SCRIPT_FILENAME);
   const runHook = (targetFile) => {
@@ -1745,25 +1963,40 @@ test('auto_guard_hook CLI enforces strict_auto realpath checks for symlinks and 
         workspacePaths: [wsDir]
       }),
       env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
-      encoding: 'utf8'
+      encoding: 'utf8',
+      windowsHide: true
     });
     return JSON.parse(out);
   };
 
-  assert.equal(runHook(path.join(wsDir, 'link_out.txt')).decision, 'force_ask');
+  assert.equal(runHook(path.join(wsDir, 'dir_link', 'canary.txt')).decision, 'force_ask');
   assert.equal(runHook(path.join(wsDir, 'dir_link', 'new.txt')).decision, 'force_ask');
-  assert.equal(runHook(path.join(wsDir, 'notes.txt')).decision, 'force_ask');
+  assert.equal(runHook(path.join(wsDir, 'dir_link', '.env')).decision, 'force_ask');
   assert.equal(runHook(path.join(wsDir, 'inside.txt')).decision, 'auto_approve');
+  if (supportsFileSymlink) {
+    assert.equal(runHook(path.join(wsDir, 'link_out.txt')).decision, 'force_ask');
+    assert.equal(runHook(path.join(wsDir, 'notes.txt')).decision, 'force_ask');
+  }
 });
 
 test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer error toasts, guards busy clicks, and localizes fallback tooltips', async () => {
   class FakeElement {
     constructor(tagName) {
+      this.nodeType = 1;
       this.tagName = String(tagName || 'div').toUpperCase();
       this.children = [];
       this.parentNode = null;
       this.attrs = {};
-      this.style = { setProperty() {}, removeProperty() {} };
+      this._styleProps = {};
+      this.style = {
+        setProperty: (k, v) => {
+          this._styleProps[k] = String(v);
+        },
+        getPropertyValue: (k) => this._styleProps[k] || '',
+        removeProperty: (k) => {
+          delete this._styleProps[k];
+        }
+      };
       this.listeners = {};
       this._className = '';
       this._textContent = '';
@@ -1796,7 +2029,12 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       return this.parentNode;
     }
     get isConnected() {
-      return true;
+      let cur = this;
+      while (cur) {
+        if (cur === bodyEl || cur === headEl || cur === docEl.documentElement) return true;
+        cur = cur.parentNode;
+      }
+      return false;
     }
     get firstElementChild() {
       return this.children[0] || null;
@@ -2188,10 +2426,9 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     );
     assert.ok(injectedOpt, 'expected injected Auto Smart Guard option');
 
-    // 1. Failing apply must NOT click Turbo and must display a composer error toast above .agy-composer-footer
     applyHandler = async () => ({ ok: false, error: 'Local config bridge unavailable' });
     injectedOpt.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     assert.equal(turboClicked, 0, 'Turbo must NOT be clicked when applyAutoGuard fails');
     assert.equal(
       triggerBtn.hasAttribute('data-ag-auto-guard'),
@@ -2202,6 +2439,9 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     assert.ok(toast, 'expected composer error toast on native menu apply failure');
     assert.equal(toast.getAttribute('role'), 'alert');
     assert.equal(toast.getAttribute('data-ag-theme'), 'dark');
+    assert.equal(toast.getAttribute('data-ag-ws-owned'), 'true');
+    assert.equal(toast.getAttribute('data-ag-meter-ui'), 'true');
+    assert.equal(toast.getAttribute('data-ag-plugin-i18n'), 'true');
     assert.equal(
       toast.querySelector('.ag-ag-toast-msg')?.textContent,
       'Local config bridge unavailable'
@@ -2216,7 +2456,6 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'error toast must schedule 4500ms auto-dismiss'
     );
 
-    // Click-to-dismiss via close button
     toast.querySelector('.ag-ag-toast-close').click();
     assert.equal(
       bodyEl.querySelector('#ag-autoguard-composer-toast'),
@@ -2224,10 +2463,9 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'toast close button should dismiss toast'
     );
 
-    // 1b. Backend-shaped { ok: true, status: { status: 'broken', enabled: false } } must NOT click Turbo
     applyHandler = async () => ({ ok: true, status: { status: 'broken', enabled: false } });
     injectedOpt.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     assert.equal(
       turboClicked,
       0,
@@ -2242,10 +2480,9 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     assert.ok(toast, 'expected composer error toast when final status is broken');
     toast.querySelector('.ag-ag-toast-close').click();
 
-    // 1c. Backend-shaped { ok: true, status: { status: 'disabled', enabled: false } } must NOT click Turbo
     applyHandler = async () => ({ ok: true, status: { status: 'disabled', enabled: false } });
     injectedOpt.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     assert.equal(
       turboClicked,
       0,
@@ -2256,14 +2493,13 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     assert.ok(toast, 'expected composer error toast when final status is disabled');
     toast.querySelector('.ag-ag-toast-close').click();
 
-    // 1d. Missing status on { ok: true } refreshes backend status and blocks Turbo when refreshed status is broken
     applyHandler = async () => ({ ok: true });
     statusHandler = async () => ({
       ok: true,
       data: { supported: true, status: 'broken', enabled: false, error: 'Missing hook script' }
     });
     injectedOpt.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     assert.equal(
       turboClicked,
       0,
@@ -2274,11 +2510,10 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Missing hook script');
     toast.querySelector('.ag-ag-toast-close').click();
 
-    // 1e. Missing status on { ok: true } when refresh also fails must NOT click Turbo
     applyHandler = async () => ({ ok: true });
     statusHandler = async () => ({ ok: false });
     injectedOpt.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     assert.equal(
       turboClicked,
       0,
@@ -2289,7 +2524,6 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     toast.querySelector('.ag-ag-toast-close').click();
     statusHandler = async () => ({ ok: true, data: { ...apiState } });
 
-    // 2. Concurrent click prevention while apply is in flight + Turbo click only after confirmed ok
     let resolveApply;
     applyHandler = (opts) =>
       new Promise((resolve) => {
@@ -2311,6 +2545,8 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'menu item must be marked busy while in flight'
     );
     assert.equal(injectedOpt.getAttribute('data-ag-busy'), '1');
+    assert.equal(injectedOpt.getAttribute('data-ag-ws-owned'), 'true');
+    assert.equal(injectedOpt.getAttribute('data-ag-plugin-i18n'), 'true');
     assert.equal(
       triggerBtn.getAttribute('aria-busy'),
       'true',
@@ -2318,12 +2554,11 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     );
     assert.equal(turboClicked, 0, 'Turbo must NOT be clicked before apply resolves');
 
-    // Duplicate click while busy must be ignored
     injectedOpt.click();
     assert.equal(calls.length, callsBeforeBusy + 1, 'duplicate click while busy must be ignored');
 
     resolveApply();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     assert.equal(turboClicked, 1, 'Turbo must be clicked after confirmed ok');
     assert.equal(
       injectedOpt.hasAttribute('aria-busy'),
@@ -2332,12 +2567,11 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
     );
     assert.equal(triggerBtn.getAttribute('data-ag-auto-guard'), 'active');
 
-    // 3. Failing disable from native preset switch displays error toast and reverts to verified status
     disableHandler = async () => ({ ok: false, error: 'Failed to pause hook' });
     for (const fn of docListeners.click || []) {
       fn({ target: reviewBtn });
     }
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
     assert.ok(toast, 'expected error toast on native preset disable failure');
     assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Failed to pause hook');
@@ -2353,7 +2587,91 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'clicking toast should dismiss it'
     );
 
-    // 4. Fallback pill tooltips use localized mode labels & Disable menu item uses autoguard.picker.desc.disable
+    disableHandler = async () => {
+      apiState = { supported: true, status: 'disabled', enabled: false, mode: apiState.mode };
+      return { ok: true, status: { ...apiState } };
+    };
+    apiState = { supported: true, status: 'disabled', enabled: false, mode: 'smart' };
+    await meterApi.refreshAutoGuardStatusForTest();
+    meterApi.syncComposerAutoGuardForTest();
+
+    let resolveClosedMenuApply;
+    applyHandler = (opts) =>
+      new Promise((resolve) => {
+        resolveClosedMenuApply = () => {
+          apiState = {
+            supported: true,
+            status: 'enabled',
+            enabled: true,
+            mode: opts?.mode || 'smart'
+          };
+          resolve({ ok: true, status: { ...apiState } });
+        };
+      });
+    const disablesBeforeDetached = calls.filter((c) => c[0] === 'disable').length;
+    const turboBeforeDetached = turboClicked;
+    injectedOpt.click();
+    menuEl.remove();
+    resolveClosedMenuApply();
+    await flushUiTurns();
+    assert.equal(
+      turboClicked,
+      turboBeforeDetached,
+      'detached Turbo option must not be clicked after menu closed'
+    );
+    assert.equal(
+      calls.filter((c) => c[0] === 'disable').length,
+      disablesBeforeDetached + 1,
+      'closing menu before async activation completes must roll back activation'
+    );
+    assert.equal(
+      triggerBtn.hasAttribute('data-ag-auto-guard'),
+      false,
+      'trigger must roll back active state when menu closes during activation'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected retry toast after rollback on detached menu');
+    toast.click();
+
+    bodyEl.appendChild(menuEl);
+    meterApi.syncComposerAutoGuardForTest();
+    let resolveReplacedTurboApply;
+    applyHandler = (opts) =>
+      new Promise((resolve) => {
+        resolveReplacedTurboApply = () => {
+          apiState = {
+            supported: true,
+            status: 'enabled',
+            enabled: true,
+            mode: opts?.mode || 'smart'
+          };
+          resolve({ ok: true, status: { ...apiState } });
+        };
+      });
+    let replacedTurboClicked = 0;
+    const optForReplace = optionsBox.querySelector(
+      '[data-testid="permissions-preset-option-ag_auto_guard"]'
+    );
+    optForReplace.click();
+    turboBtn.remove();
+    const turboBtn2 = new FakeElement('button');
+    turboBtn2.setAttribute('role', 'menuitem');
+    turboBtn2.setAttribute('data-testid', 'permissions-preset-option-turbo');
+    turboBtn2.appendChild(new FakeElement('span'));
+    turboBtn2.appendChild(new FakeElement('span'));
+    turboBtn2.addEventListener('click', () => {
+      replacedTurboClicked += 1;
+    });
+    optionsBox.appendChild(turboBtn2);
+    resolveReplacedTurboApply();
+    await flushUiTurns();
+    assert.equal(
+      replacedTurboClicked,
+      1,
+      're-rendered live Turbo option must be re-queried and clicked after activation'
+    );
+    assert.equal(triggerBtn.getAttribute('data-ag-auto-guard'), 'active');
+
     triggerBtn.remove();
     apiState = { supported: true, status: 'enabled', enabled: true, mode: 'strict_auto' };
     await meterApi.refreshAutoGuardStatusForTest();
@@ -2361,6 +2679,8 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
 
     const fbPill = footerEl.querySelector('[data-testid="ag-autoguard-fallback-trigger"]');
     assert.ok(fbPill, 'expected fallback pill');
+    assert.equal(fbPill.getAttribute('data-ag-ws-owned'), 'true');
+    assert.equal(fbPill.getAttribute('data-ag-plugin-i18n'), 'true');
     const pillTitle = fbPill.getAttribute('title');
     assert.equal(
       pillTitle,
@@ -2373,8 +2693,72 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'fallback pill tooltip must not expose raw enum'
     );
 
-    // Switch host theme to light and verify fallback menu + toast follow light theme
+    const styleCss = headEl.querySelector('#ag-autoguard-host-styles')?.textContent || '';
+    assert.ok(
+      styleCss.includes('button[data-ag-autoguard-fallback="1"]:hover { background: color-mix(in srgb, currentColor 10%, transparent)'),
+      'fallback pill hover must use currentColor mix'
+    );
+    assert.ok(
+      styleCss.includes('var(--ag-host-accent-border'),
+      'focus-visible ring must bind to --ag-host-accent-border'
+    );
+    assert.ok(
+      styleCss.includes('html[data-ag-lite-mode="true"] button[data-ag-autoguard-fallback="1"]') &&
+        styleCss.includes('body[data-ag-lite-mode="true"] button[data-ag-autoguard-fallback="1"]') &&
+        styleCss.includes('transition: none !important; animation: none !important; box-shadow: none !important;') &&
+        styleCss.includes('@media (prefers-reduced-motion: reduce)'),
+      'host styles must suppress transitions, animations, and shadows in lite mode and reduced motion'
+    );
+
     const hostEl = bodyEl.querySelector('#ag-context-meter');
+    if (hostEl) hostEl.setAttribute('data-theme', 'light');
+    docEl.documentElement.style.setProperty('--ag-host-bg', '#18181c');
+    meterApi.syncComposerAutoGuardForTest();
+    assert.equal(
+      fbPill.getAttribute('data-ag-host-tone'),
+      'dark',
+      'Preset A dark host with light custom panel must resolve dark host surface tone'
+    );
+    const darkDefaultHex = styleCss.match(
+      /button\[data-ag-autoguard-fallback="1"\]\[data-ag-host-tone="dark"\]\s*\{\s*color:\s*(#[0-9a-f]{6})/i
+    )?.[1];
+    const darkActiveHex = styleCss.match(
+      /button\[data-ag-autoguard-fallback="1"\]\[data-ag-host-tone="dark"\]\[data-ag-auto-guard="active"\]\s*\{\s*color:\s*(#[0-9a-f]{6})/i
+    )?.[1];
+    assert.ok(darkDefaultHex && darkActiveHex);
+    assert.ok(
+      hexContrastRatio(darkDefaultHex, '#18181c') >= 7,
+      'Preset A default fallback pill contrast must be >= 7:1'
+    );
+    assert.ok(
+      hexContrastRatio(darkActiveHex, '#18181c') >= 7,
+      'Preset A active fallback pill contrast must be >= 7:1'
+    );
+
+    if (hostEl) hostEl.setAttribute('data-theme', 'dark');
+    docEl.documentElement.style.setProperty('--ag-host-bg', '#ffffff');
+    meterApi.syncComposerAutoGuardForTest();
+    assert.equal(
+      fbPill.getAttribute('data-ag-host-tone'),
+      'light',
+      'Preset B light host with dark custom panel must resolve light host surface tone'
+    );
+    const lightDefaultHex = styleCss.match(
+      /button\[data-ag-autoguard-fallback="1"\]\[data-ag-host-tone="light"\]\s*\{\s*color:\s*(#[0-9a-f]{6})/i
+    )?.[1];
+    const lightActiveHex = styleCss.match(
+      /button\[data-ag-autoguard-fallback="1"\]\[data-ag-host-tone="light"\]\[data-ag-auto-guard="active"\]\s*\{\s*color:\s*(#[0-9a-f]{6})/i
+    )?.[1];
+    assert.ok(lightDefaultHex && lightActiveHex);
+    assert.ok(
+      hexContrastRatio(lightDefaultHex, '#ffffff') >= 7,
+      'Preset B default fallback pill contrast must be >= 7:1'
+    );
+    assert.ok(
+      hexContrastRatio(lightActiveHex, '#ffffff') >= 7,
+      'Preset B active fallback pill contrast must be >= 7:1'
+    );
+
     if (hostEl) hostEl.setAttribute('data-theme', 'light');
     fbPill.click();
     const fbMenu = bodyEl.querySelector('#ag-autoguard-fallback-menu');
@@ -2387,10 +2771,9 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'Disable menu item must use autoguard.picker.desc.disable instead of past-tense result string'
     );
 
-    // 5. Failing fallback menu disable shows light-themed toast and reverts pill to verified active state
     disableHandler = async () => ({ ok: false, error: 'Cannot pause in fallback menu' });
     disableItem.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
     assert.ok(toast, 'expected toast on fallback disable failure');
     assert.equal(toast.getAttribute('data-ag-theme'), 'light', 'toast must adapt to light theme');
@@ -2404,14 +2787,13 @@ test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer e
       'pill must remain at verified active state'
     );
 
-    // Failing fallback menu mode switch shows toast
     fbPill.click();
     const fbMenu2 = bodyEl.querySelector('#ag-autoguard-fallback-menu');
     const guardOnlyItem = fbMenu2?.querySelector('[data-ag-fb-choice="guard_only"]');
     assert.ok(guardOnlyItem);
     applyHandler = async () => ({ ok: false, error: 'Mode switch rejected' });
     guardOnlyItem.click();
-    await new Promise((r) => setTimeout(r, 25));
+    await flushUiTurns();
     toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
     assert.ok(toast);
     assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Mode switch rejected');
@@ -2438,7 +2820,6 @@ test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substi
     { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true }
   ];
 
-  // Double-quoted $(...), unquoted/double-quoted backticks, escaped nested backticks, and depth-3+ nested $(...)
   const nestedDenyProbes = [
     'echo "$(\'mkfs\' --inert-canary)"',
     "echo `'mkfs' --inert-canary`",
@@ -2462,7 +2843,6 @@ test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substi
     }
   }
 
-  // Nested ask rules inside double-quoted $(...), backticks, and depth-3+ substitutions
   const nestedAskProbes = [
     'echo "$(\'rm\' -r -f ./inert_canary_marker)"',
     "echo `'rm' -r -f ./inert_canary_marker`",
@@ -2482,7 +2862,6 @@ test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substi
     }
   }
 
-  // Excessive nesting beyond MAX_NESTED_DEPTH (9+ levels), unclosed quotes, and unmatched backticks fail closed even in guard_only
   const deepBeyondLimit =
     'echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo hi)))))))))';
   const unparseableProbes = [
@@ -2510,7 +2889,6 @@ test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substi
     }
   }
 
-  // Escaped \$() and \` inside double quotes remain literal strings (no false-positive substitution)
   for (const literalCmd of [
     'echo "\\$(mkfs --inert-canary)"',
     'echo "\\`mkfs --inert-canary\\`"'
@@ -2533,7 +2911,6 @@ test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substi
     );
   }
 
-  // Benign commands in guard_only continue returning allow
   const guardOnlyCfg = modes[2];
   for (const benignGuardOnlyCmd of [
     'git status && echo ok',
@@ -2579,7 +2956,8 @@ test('auto_guard_hook CLI denies nested shell substitution probes in both guard_
           workspacePaths: [env.root]
         }),
         env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
-        encoding: 'utf8'
+        encoding: 'utf8',
+        windowsHide: true
       });
       const parsed = JSON.parse(out);
       assert.equal(parsed.decision, 'deny', `expected CLI deny in ${mode} for: ${cmd}`);
@@ -2593,7 +2971,6 @@ test('auto_guard_hook enforces strict POSIX quote escapes against Windows-path q
   const strictCfg = { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true };
   const guardOnlyCfg = { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true };
 
-  // Inert command substitution hidden via double-quoted Windows-path trailing \" or unquoted C:\' / UNC \"
   const inertBypassProbes = [
     'git status "C:\\" \'$(t\\ouch canary)\' "C:\\"',
     'git status "\\\\server\\share\\" \'$(t\\ouch canary)\' "\\\\server\\share\\"',
@@ -2612,8 +2989,6 @@ test('auto_guard_hook enforces strict POSIX quote escapes against Windows-path q
     }
   }
 
-  // Denied command substitution hidden via Windows-path quote desync must return deny across all modes
-  // (including when the POSIX double quote is left unclosed so denyRules run before shell_parse_error)
   const denyBypassProbes = [
     'git status "C:\\" \'$(d\\d if=/dev/null)\' "C:\\"',
     'git status "C:\\" \'$(d\\d if=/dev/null)\'',
@@ -2633,7 +3008,6 @@ test('auto_guard_hook enforces strict POSIX quote escapes against Windows-path q
     }
   }
 
-  // Safe Windows paths without POSIX-ambiguous quote escapes continue to auto_approve
   for (const safeCmd of ['Get-ChildItem C:\\', 'git status "C:\\Users\\dev\\repo"']) {
     for (const cfg of [smartCfg, strictCfg]) {
       const r = evaluateToolCallPure(
@@ -2672,7 +3046,8 @@ test('auto_guard_hook CLI blocks Windows-path POSIX quote-escape desync probes v
         workspacePaths: [env.root]
       }),
       env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
-      encoding: 'utf8'
+      encoding: 'utf8',
+      windowsHide: true
     });
     return JSON.parse(out);
   };
@@ -2682,4 +3057,108 @@ test('auto_guard_hook CLI blocks Windows-path POSIX quote-escape desync probes v
   assert.equal(runInMode('smart', denyCmd).decision, 'deny');
   assert.equal(runInMode('strict_auto', denyCmd).decision, 'deny');
   assert.equal(runInMode('guard_only', denyCmd).decision, 'deny');
+});
+
+test('auto_guard_hook parses 50KB single-layer and 6-layer nested Windows backslash paths in linear time under 30ms', () => {
+  const ws = path.join(os.tmpdir(), 'sample-ws');
+  const smartCfg = { enabled: true, mode: 'smart', protectOutsideWorkspace: true };
+  const longWinBody = 'C:\\' + 'a\\'.repeat(25000) + 'file.js';
+  const unquotedCmd = `node ${longWinBody}`;
+  const doubleQuotedCmd = `echo "${longWinBody}"`;
+  let nestedCmd = `echo "${longWinBody}"`;
+  for (let d = 0; d < 6; d += 1) {
+    nestedCmd = `echo "$(${nestedCmd})"`;
+  }
+
+  evaluateToolCallPure(
+    { toolCall: { name: 'run_command', args: { CommandLine: 'node C:\\a\\b.js' } }, workspacePaths: [ws] },
+    smartCfg
+  );
+
+  for (const [label, cmd] of [
+    ['50KB unquoted Windows path', unquotedCmd],
+    ['50KB double-quoted Windows path', doubleQuotedCmd],
+    ['50KB 6-layer nested Windows path', nestedCmd]
+  ]) {
+    const startMs = performance.now();
+    const res = evaluateToolCallPure(
+      { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+      smartCfg
+    );
+    const elapsedMs = performance.now() - startMs;
+    assert.ok(res && typeof res.decision === 'string', `${label} must return a valid decision`);
+    assert.ok(
+      elapsedMs < 30,
+      `${label} exceeded 30ms budget: ${elapsedMs.toFixed(2)}ms`
+    );
+  }
+});
+
+test('auto_guard_hook recursively inspects subshell launchers and blocks PowerShell EncodedCommand across all modes', () => {
+  const ws = path.join(os.tmpdir(), 'sample-ws');
+  const smartCfg = { enabled: true, mode: 'smart', protectOutsideWorkspace: true };
+  const strictCfg = { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true };
+  const guardOnlyCfg = { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true };
+
+  const denySubshellCmds = [
+    'bash -c "rm -rf /"',
+    'bash -c "rm --recursive --force /"',
+    'bash -c "rm / -rf"',
+    'bash -lc "rm -rf /"',
+    'sh -c "\'mkfs\' /dev/sda"',
+    'zsh -c "rm -rf /"',
+    'dash -c "rm -rf /"',
+    'ksh -c "rm -rf /"',
+    'pwsh -Command "rm -rf /"',
+    'powershell -c "\'mkfs\' /dev/sda"',
+    'cmd /c "rm -rf /"',
+    'cmd.exe /d /s /c "mkfs /dev/sda"'
+  ];
+  for (const cmd of denySubshellCmds) {
+    for (const cfg of [smartCfg, strictCfg, guardOnlyCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.notEqual(r.decision, 'auto_approve', `must not auto_approve in ${cfg.mode}: ${cmd}`);
+      assert.equal(r.decision, 'deny', `expected deny in ${cfg.mode}: ${cmd}`);
+      assert.equal(r.source, 'deny_rule', `expected deny_rule in ${cfg.mode}: ${cmd}`);
+    }
+  }
+
+  const encodedCmds = [
+    'powershell -EncodedCommand SQBFAFgA',
+    'powershell.exe -NoProfile -EncodedCommand SQBFAFgA',
+    'pwsh -ec SQBFAFgA',
+    'powershell -e SQBFAFgA',
+    'bash -c "powershell -EncodedCommand SQBFAFgA"'
+  ];
+  for (const cmd of encodedCmds) {
+    for (const cfg of [smartCfg, strictCfg, guardOnlyCfg, { ...smartCfg, askRules: [] }]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.notEqual(r.decision, 'auto_approve', `must not auto_approve encoded payload: ${cmd}`);
+      assert.equal(r.decision, 'force_ask', `expected force_ask for encoded payload: ${cmd}`);
+    }
+  }
+
+  const conservativeSubshellCmds = [
+    'bash -lc "rm -rf ./dist"',
+    'pwsh -Command "Remove-Item build -Recurse"',
+    'cmd /c "echo ok & del /f /q temp.log"',
+    'cmd /k "echo ok"',
+    'bash -c "echo ok"'
+  ];
+  for (const cmd of conservativeSubshellCmds) {
+    for (const cfg of [smartCfg, strictCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.notEqual(r.decision, 'auto_approve', `must not auto_approve in ${cfg.mode}: ${cmd}`);
+      assert.equal(r.decision, 'force_ask', `expected force_ask in ${cfg.mode}: ${cmd}`);
+    }
+  }
 });

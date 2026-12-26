@@ -61,9 +61,16 @@ const DEFAULT_RULES = {
     },
     {
       id: 'ask-sensitive-paths',
-      label: '敏感凭据路径 (.ssh / .aws / .git-credentials / .env / 私钥)',
+      label: '敏感凭据与护栏配置路径 (.ssh / .aws / .git-credentials / .env / .gemini/config/hooks / 私钥)',
       pattern:
-        '(\\.ssh[/\\\\]|\\.aws[/\\\\]|\\.git-credentials|(^|[/\\\\\\s"\'])\\.env(\\b|\\.)|id_rsa|id_ed25519)',
+        '(\\.ssh[/\\\\]|\\.aws[/\\\\]|\\.git-credentials|(^|[/\\\\\\s"\'])\\.env(\\b|\\.)|id_rsa|id_ed25519|\\.gemini[/\\\\]config[/\\\\]hooks(?:\\.json|\\b)|(^|[/\\\\\\s"\'])hooks\\.json\\b)',
+      enabled: true
+    },
+    {
+      id: 'ask-encoded-shell-command',
+      label: '编码 Shell 命令执行 (powershell/pwsh -EncodedCommand / -ec / -e)',
+      pattern:
+        '\\b(?:pwsh|powershell)(?:\\.exe)?\\b[^|;&\\r\\n]*\\s[-/](?:e|ec|en(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)\\b',
       enabled: true
     },
     {
@@ -164,7 +171,15 @@ function extractToolTarget(toolCall) {
   }
   if (FILE_WRITE_TOOLS.has(name)) {
     const filePath = String(
-      args.Path ?? args.TargetFile ?? args.AbsolutePath ?? args.path ?? ''
+      args.Path ??
+        args.TargetFile ??
+        args.AbsolutePath ??
+        args.path ??
+        args.file_path ??
+        args.target_file ??
+        args.filePath ??
+        args.targetFile ??
+        ''
     ).trim();
     return { kind: 'file', toolName: name, target: filePath };
   }
@@ -174,8 +189,17 @@ function extractToolTarget(toolCall) {
 const MAX_SYMLINK_DEPTH = 40;
 const MAX_NESTED_DEPTH = 8;
 const MAX_SCAN_DEPTH = 64;
+const WIN_PATH_PREFIX_SCAN_LIMIT = 256;
 
-function toAbsolutePath(rawPath) {
+function stripWinExtendedPrefix(raw) {
+  let p = String(raw || '');
+  if (process.platform === 'win32' && p.startsWith('\\\\?\\')) {
+    p = p.startsWith('\\\\?\\UNC\\') ? `\\\\${p.slice(8)}` : p.slice(4);
+  }
+  return p;
+}
+
+function normalizeRawPathInput(rawPath) {
   let p = String(rawPath || '').trim();
   if (!p) return '';
   if (/^file:\/\//i.test(p)) {
@@ -185,13 +209,104 @@ function toAbsolutePath(rawPath) {
       p = p.replace(/^file:\/\/\/?/i, '');
     }
   }
-  return path.resolve(p);
+  return stripWinExtendedPrefix(p);
+}
+
+function toAbsolutePath(rawPath) {
+  const p = normalizeRawPathInput(rawPath);
+  if (!p) return '';
+  return stripWinExtendedPrefix(path.resolve(p));
+}
+
+function splitRootAndSegments(inputPath) {
+  const cleaned = stripWinExtendedPrefix(inputPath);
+  const parsedRoot = path.parse(cleaned).root;
+  const rest = parsedRoot ? cleaned.slice(parsedRoot.length) : cleaned;
+  const segments = rest.split(/[\\/]+/).filter((seg) => seg && seg !== '.');
+  return { root: parsedRoot, segments };
+}
+
+function expandPathWithDotDotSymlinks(rawInput, initialDepth = 0) {
+  const normalized = normalizeRawPathInput(rawInput);
+  if (!normalized) {
+    return { ok: false, path: '', errorCode: 'EINVAL' };
+  }
+  let cur = '';
+  let queue = [];
+  if (path.isAbsolute(normalized)) {
+    const parts = splitRootAndSegments(normalized);
+    cur = parts.root;
+    queue = parts.segments;
+  } else if (process.platform === 'win32' && /^[a-zA-Z]:(?![\\/])/.test(normalized)) {
+    const driveResolved = stripWinExtendedPrefix(path.resolve(normalized.slice(0, 2)));
+    const baseParts = splitRootAndSegments(driveResolved);
+    const relParts = splitRootAndSegments(normalized.slice(2));
+    cur = baseParts.root;
+    queue = [...baseParts.segments, ...relParts.segments];
+  } else {
+    const cwdParts = splitRootAndSegments(process.cwd());
+    const relParts = splitRootAndSegments(normalized);
+    cur = cwdParts.root;
+    queue = [...cwdParts.segments, ...relParts.segments];
+  }
+
+  let hops = initialDepth;
+  let steps = 0;
+  const MAX_SEG_STEPS = 4096;
+
+  while (queue.length > 0) {
+    steps += 1;
+    if (steps > MAX_SEG_STEPS) {
+      return { ok: false, path: '', errorCode: 'ELOOP' };
+    }
+    const seg = queue.shift();
+    if (!seg || seg === '.') continue;
+    if (seg === '..') {
+      cur = path.dirname(cur);
+      continue;
+    }
+    const next = path.join(cur, seg);
+    let st = null;
+    try {
+      st = fs.lstatSync(next);
+    } catch (err) {
+      if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) {
+        return { ok: false, path: '', errorCode: err?.code || 'ERR' };
+      }
+      cur = next;
+      continue;
+    }
+    if (st.isSymbolicLink()) {
+      hops += 1;
+      if (hops > MAX_SYMLINK_DEPTH) {
+        return { ok: false, path: '', errorCode: 'ELOOP' };
+      }
+      let linkTarget = '';
+      try {
+        linkTarget = stripWinExtendedPrefix(fs.readlinkSync(next));
+      } catch (linkErr) {
+        return { ok: false, path: '', errorCode: linkErr?.code || 'ERR' };
+      }
+      const targetParts = splitRootAndSegments(linkTarget);
+      if (path.isAbsolute(linkTarget)) {
+        cur = targetParts.root;
+        queue = [...targetParts.segments, ...queue];
+      } else {
+        queue = [...targetParts.segments, ...queue];
+      }
+      continue;
+    }
+    cur = next;
+  }
+
+  return { ok: true, path: cur, depth: hops };
 }
 
 function formatForCompare(absPath) {
   if (!absPath) return '';
-  const parsedRoot = path.parse(absPath).root;
-  const trimmed = absPath === parsedRoot ? absPath : absPath.replace(/[\\/]+$/, '');
+  const cleaned = stripWinExtendedPrefix(absPath);
+  const parsedRoot = path.parse(cleaned).root;
+  const trimmed = cleaned === parsedRoot ? cleaned : cleaned.replace(/[\\/]+$/, '');
   return process.platform === 'win32' ? trimmed.toLowerCase() : trimmed;
 }
 
@@ -212,12 +327,23 @@ function resolveCanonicalPath(rawPath, depth = 0) {
   if (depth > MAX_SYMLINK_DEPTH) {
     return { ok: false, path: '', errorCode: 'ELOOP' };
   }
-  const abs = toAbsolutePath(rawPath);
+  const rawInput = normalizeRawPathInput(rawPath);
+  if (!rawInput) {
+    return { ok: false, path: '', errorCode: 'EINVAL' };
+  }
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(rawInput)) {
+    const expanded = expandPathWithDotDotSymlinks(rawInput, depth);
+    if (!expanded.ok) {
+      return { ok: false, path: '', errorCode: expanded.errorCode || 'ERR' };
+    }
+    return resolveCanonicalPath(expanded.path, expanded.depth);
+  }
+  const abs = stripWinExtendedPrefix(path.resolve(rawInput));
   if (!abs) {
     return { ok: false, path: '', errorCode: 'EINVAL' };
   }
   try {
-    return { ok: true, path: fs.realpathSync(abs) };
+    return { ok: true, path: stripWinExtendedPrefix(fs.realpathSync(abs)) };
   } catch (err) {
     if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) {
       return { ok: false, path: '', errorCode: err?.code || 'ERR' };
@@ -247,24 +373,19 @@ function resolveCanonicalPath(rawPath, depth = 0) {
       let linkTarget = '';
       let realParent = '';
       try {
-        linkTarget = fs.readlinkSync(cur);
-        if (process.platform === 'win32' && linkTarget.startsWith('\\\\?\\')) {
-          linkTarget = linkTarget.startsWith('\\\\?\\UNC\\')
-            ? `\\\\${linkTarget.slice(8)}`
-            : linkTarget.slice(4);
-        }
-        realParent = fs.realpathSync(path.dirname(cur));
+        linkTarget = stripWinExtendedPrefix(fs.readlinkSync(cur));
+        realParent = stripWinExtendedPrefix(fs.realpathSync(path.dirname(cur)));
       } catch (linkErr) {
         return { ok: false, path: '', errorCode: linkErr?.code || 'ERR' };
       }
-      const nextBase = path.resolve(realParent, linkTarget);
+      const nextBase = stripWinExtendedPrefix(path.resolve(realParent, linkTarget));
       const nextPath =
         remaining.length > 0 ? path.join(nextBase, ...[...remaining].reverse()) : nextBase;
       return resolveCanonicalPath(nextPath, depth + 1);
     }
 
     try {
-      const realCur = fs.realpathSync(cur);
+      const realCur = stripWinExtendedPrefix(fs.realpathSync(cur));
       const finalPath =
         remaining.length > 0 ? path.join(realCur, ...[...remaining].reverse()) : realCur;
       return { ok: true, path: finalPath };
@@ -275,10 +396,10 @@ function resolveCanonicalPath(rawPath, depth = 0) {
 }
 
 function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()) {
-  if (!filePath) return true;
+  if (!filePath) return false;
   if (!Array.isArray(workspacePaths) || workspacePaths.length === 0) return true;
   const targetLexical = normalizeForCompare(filePath);
-  if (!targetLexical) return true;
+  if (!targetLexical) return false;
 
   const targetCanonicalRes = resolveCanonicalPath(filePath);
   if (!targetCanonicalRes.ok) return false;
@@ -286,9 +407,6 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
   if (!targetCanonical) return false;
 
   const safeRoots = [...workspacePaths, path.join(homeDir, '.gemini', 'antigravity')];
-
-  let lexicalMatched = false;
-  let canonicalMatched = false;
 
   for (const root of safeRoots) {
     const rootLexical = normalizeForCompare(root);
@@ -299,16 +417,11 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
     const rootCanonical = formatForCompare(rootCanonicalRes.path);
     if (!rootCanonical) continue;
 
-    if (
+    const rootLexicalMatched =
       isPathWithinRoot(targetLexical, rootLexical) ||
-      isPathWithinRoot(targetLexical, rootCanonical)
-    ) {
-      lexicalMatched = true;
-    }
-    if (isPathWithinRoot(targetCanonical, rootCanonical)) {
-      canonicalMatched = true;
-    }
-    if (lexicalMatched && canonicalMatched) {
+      isPathWithinRoot(targetLexical, rootCanonical);
+    const rootCanonicalMatched = isPathWithinRoot(targetCanonical, rootCanonical);
+    if (rootLexicalMatched && rootCanonicalMatched) {
       return true;
     }
   }
@@ -316,6 +429,12 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
 }
 
 const COMMAND_WRAPPERS = new Set(['sudo', 'env', 'command', 'builtin', 'exec', 'nohup', 'time']);
+const POSIX_SUBSHELL_BINARIES = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+const PWSH_SUBSHELL_BINARIES = new Set(['pwsh', 'powershell']);
+const PWSH_ENCODED_FLAG_RE =
+  /^[-/](?:e|ec|en(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)(?:[:=].*)?$/i;
+const PWSH_COMMAND_FLAG_RE = /^[-/](?:c|co(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)(?:[:=](.*))?$/i;
+const POSIX_SHORT_C_FLAG_RE = /^-[a-zA-Z]*c[a-zA-Z]*$/;
 const HAS_QUOTE_OR_METACHAR_RE = /["'|&;<>()$`\r\n]/;
 
 function isWindowsPathLike(rawToken) {
@@ -328,12 +447,13 @@ function isWindowsPathLike(rawToken) {
   );
 }
 
-function peekUntilDelimiter(str, startIdx, delimiterRe) {
+function isWindowsPathPrefixAt(str, startIdx, delimiterRe) {
+  const maxEnd = Math.min(str.length, startIdx + WIN_PATH_PREFIX_SCAN_LIMIT);
   let end = startIdx;
-  while (end < str.length && !delimiterRe.test(str[end])) {
+  while (end < maxEnd && !delimiterRe.test(str[end])) {
     end += 1;
   }
-  return str.slice(startIdx, end);
+  return isWindowsPathLike(str.slice(startIdx, end));
 }
 
 function scanBacktickGroup(raw, openTickIdx, inDouble = false, scanDepth = 0) {
@@ -366,6 +486,10 @@ function scanBacktickGroup(raw, openTickIdx, inDouble = false, scanDepth = 0) {
   return { ok: false, endIdx: raw.length, body: '' };
 }
 
+function isDoubleQuoteEscapable(ch) {
+  return ch === '"' || ch === '\\' || ch === '$' || ch === '`' || ch === '\n';
+}
+
 function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
   if (scanDepth > MAX_SCAN_DEPTH) {
     return { ok: false, endIdx: raw.length };
@@ -375,10 +499,10 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
   let j = openParenIdx + 1;
   let innerSingle = false;
   let innerDouble = false;
-  let doubleQuoteContent = '';
-  while (j < raw.length && parenDepth > 0) {
+  let innerDoubleIsWinPath = false;
+  const len = raw.length;
+  while (j < len && parenDepth > 0) {
     const c = raw[j];
-    const next = j + 1 < raw.length ? raw[j + 1] : '';
     if (innerSingle) {
       if (c === "'") innerSingle = false;
       j += 1;
@@ -386,41 +510,28 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
     }
     if (innerDouble) {
       if (c === '\\') {
-        if (windowsPathCompat) {
-          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, j, /["\r\n]/);
-          if (isWindowsPathLike(quotedPreview)) {
-            doubleQuoteContent += c;
-            j += 1;
-            continue;
-          }
-        }
-        if (j + 1 < raw.length && '"\\$`\n'.includes(next)) {
-          doubleQuoteContent += c + next;
+        if (!innerDoubleIsWinPath && j + 1 < len && isDoubleQuoteEscapable(raw[j + 1])) {
           j += 2;
           continue;
         }
-        doubleQuoteContent += c;
         j += 1;
         continue;
-      } else if (c === '$' && next === '(') {
+      } else if (c === '$' && j + 1 < len && raw[j + 1] === '(') {
         const sub = scanParenGroup(raw, j + 1, scanDepth + 1, options);
-        if (!sub.ok) return { ok: false, endIdx: raw.length };
-        doubleQuoteContent += raw.slice(j, sub.endIdx + 1);
+        if (!sub.ok) return { ok: false, endIdx: len };
         j = sub.endIdx + 1;
         continue;
       } else if (c === '`') {
         const sub = scanBacktickGroup(raw, j, true, scanDepth + 1);
-        if (!sub.ok) return { ok: false, endIdx: raw.length };
-        doubleQuoteContent += raw.slice(j, sub.endIdx + 1);
+        if (!sub.ok) return { ok: false, endIdx: len };
         j = sub.endIdx + 1;
         continue;
       } else if (c === '"') {
         innerDouble = false;
-        doubleQuoteContent = '';
+        innerDoubleIsWinPath = false;
         j += 1;
         continue;
       }
-      doubleQuoteContent += c;
       j += 1;
       continue;
     }
@@ -428,12 +539,12 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
       innerSingle = true;
     } else if (c === '"') {
       innerDouble = true;
-      doubleQuoteContent = '';
-    } else if (c === '\\' && j + 1 < raw.length) {
+      innerDoubleIsWinPath = windowsPathCompat && isWindowsPathPrefixAt(raw, j + 1, /["\r\n]/);
+    } else if (c === '\\' && j + 1 < len) {
       j += 1;
     } else if (c === '`') {
       const sub = scanBacktickGroup(raw, j, false, scanDepth + 1);
-      if (!sub.ok) return { ok: false, endIdx: raw.length };
+      if (!sub.ok) return { ok: false, endIdx: len };
       j = sub.endIdx + 1;
       continue;
     } else if (c === '(') {
@@ -446,7 +557,7 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
     }
     j += 1;
   }
-  return { ok: false, endIdx: raw.length };
+  return { ok: false, endIdx: len };
 }
 
 function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
@@ -466,13 +577,9 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
     let hadQuotesOrEscapes = false;
     let inSingle = false;
     let inDouble = false;
-    let doubleQuoteContent = '';
+    let doubleQuoteIsWinPath = false;
 
-    // Peek raw unquoted span to check if this token looks like a Windows path (e.g. C:\, .\foo, \\server\share\)
-    const remaining = s.slice(start);
-    const firstWs = remaining.search(/[ \t]/);
-    const rawPreview = firstWs === -1 ? remaining : remaining.slice(0, firstWs);
-    const preserveBackslash = windowsPathCompat && isWindowsPathLike(rawPreview);
+    const preserveBackslash = windowsPathCompat && isWindowsPathPrefixAt(s, start, /[ \t]/);
 
     while (i < s.length) {
       const ch = s[i];
@@ -491,67 +598,65 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
       if (inDouble) {
         if (ch === '"') {
           inDouble = false;
-          doubleQuoteContent = '';
+          doubleQuoteIsWinPath = false;
           i += 1;
         } else if (ch === '\\') {
-          if (windowsPathCompat) {
-            const quotedPreview = doubleQuoteContent + peekUntilDelimiter(s, i, /["\r\n]/);
-            if (isWindowsPathLike(quotedPreview)) {
-              value += ch;
-              doubleQuoteContent += ch;
-              i += 1;
-              continue;
-            }
-          }
-          if (i + 1 < s.length && '"\\$`\n'.includes(s[i + 1])) {
+          if (!doubleQuoteIsWinPath && i + 1 < s.length && isDoubleQuoteEscapable(s[i + 1])) {
             hadQuotesOrEscapes = true;
             value += s[i + 1];
-            doubleQuoteContent += ch + s[i + 1];
             i += 2;
-          } else {
-            value += ch;
-            doubleQuoteContent += ch;
+            continue;
+          }
+          const chunkStart = i;
+          i += 1;
+          while (i < s.length) {
+            const nc = s[i];
+            if (nc === '"' || nc === '$' || nc === '`') break;
+            if (!doubleQuoteIsWinPath && nc === '\\' && i + 1 < s.length && isDoubleQuoteEscapable(s[i + 1])) {
+              break;
+            }
             i += 1;
           }
+          value += s.slice(chunkStart, i);
         } else if (ch === '$' && i + 1 < s.length && s[i + 1] === '(') {
           const sub = scanParenGroup(s, i + 1, 0, { windowsPathCompat });
           if (sub.ok) {
-            const span = s.slice(i, sub.endIdx + 1);
-            value += span;
-            doubleQuoteContent += span;
+            value += s.slice(i, sub.endIdx + 1);
             i = sub.endIdx + 1;
           } else {
             value += ch;
-            doubleQuoteContent += ch;
             i += 1;
           }
         } else if (ch === '`') {
           if (treatBacktickAsEscape && i + 1 < s.length) {
             hadQuotesOrEscapes = true;
             value += s[i + 1];
-            doubleQuoteContent += ch + s[i + 1];
             i += 2;
           } else if (!treatBacktickAsEscape) {
             const sub = scanBacktickGroup(s, i, true);
             if (sub.ok) {
-              const span = s.slice(i, sub.endIdx + 1);
-              value += span;
-              doubleQuoteContent += span;
+              value += s.slice(i, sub.endIdx + 1);
               i = sub.endIdx + 1;
             } else {
               value += ch;
-              doubleQuoteContent += ch;
               i += 1;
             }
           } else {
             value += ch;
-            doubleQuoteContent += ch;
             i += 1;
           }
         } else {
-          value += ch;
-          doubleQuoteContent += ch;
+          const chunkStart = i;
           i += 1;
+          while (i < s.length) {
+            const nc = s[i];
+            if (nc === '"' || nc === '$' || nc === '`') break;
+            if (!doubleQuoteIsWinPath && nc === '\\' && i + 1 < s.length && isDoubleQuoteEscapable(s[i + 1])) {
+              break;
+            }
+            i += 1;
+          }
+          value += s.slice(chunkStart, i);
         }
         continue;
       }
@@ -569,7 +674,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
 
       if (ch === '"') {
         inDouble = true;
-        doubleQuoteContent = '';
+        doubleQuoteIsWinPath = windowsPathCompat && isWindowsPathPrefixAt(s, i + 1, /["\r\n]/);
         hadQuotesOrEscapes = true;
         i += 1;
         continue;
@@ -577,8 +682,26 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
 
       if (ch === '\\') {
         if (preserveBackslash) {
-          value += ch;
+          const chunkStart = i;
           i += 1;
+          while (i < s.length) {
+            const nc = s[i];
+            if (
+              nc === ' ' ||
+              nc === '\t' ||
+              nc === "'" ||
+              nc === '"' ||
+              nc === '$' ||
+              nc === '<' ||
+              nc === '>' ||
+              nc === '`' ||
+              nc === '^'
+            ) {
+              break;
+            }
+            i += 1;
+          }
+          value += s.slice(chunkStart, i);
         } else if (i + 1 < s.length) {
           hadQuotesOrEscapes = true;
           value += s[i + 1];
@@ -631,8 +754,27 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
         continue;
       }
 
-      value += ch;
+      const chunkStart = i;
       i += 1;
+      while (i < s.length) {
+        const nc = s[i];
+        if (
+          nc === ' ' ||
+          nc === '\t' ||
+          nc === "'" ||
+          nc === '"' ||
+          nc === '$' ||
+          nc === '<' ||
+          nc === '>' ||
+          nc === '`' ||
+          nc === '^' ||
+          (!preserveBackslash && nc === '\\')
+        ) {
+          break;
+        }
+        i += 1;
+      }
+      value += s.slice(chunkStart, i);
     }
 
     if (inSingle || inDouble) {
@@ -653,7 +795,6 @@ function getCommandBinaryIndex(tokens) {
   let idx = 0;
   while (idx < tokens.length) {
     const val = tokens[idx].value;
-    // Skip leading POSIX env assignments like FOO=bar
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(val)) {
       idx += 1;
       continue;
@@ -661,7 +802,6 @@ function getCommandBinaryIndex(tokens) {
     const lower = path.basename(val).toLowerCase();
     if (COMMAND_WRAPPERS.has(lower) && idx + 1 < tokens.length) {
       idx += 1;
-      // Skip flags to wrappers (e.g. sudo -u root, env -i)
       while (idx < tokens.length && tokens[idx].value.startsWith('-')) {
         idx += 1;
       }
@@ -670,6 +810,118 @@ function getCommandBinaryIndex(tokens) {
     break;
   }
   return idx < tokens.length ? idx : 0;
+}
+
+function extractSubshellLauncherInfo(tokens) {
+  if (!Array.isArray(tokens) || tokens.length === 0) {
+    return { isSubshellLauncher: false, isEncodedCommand: false, scripts: [] };
+  }
+  const cmdIdx = getCommandBinaryIndex(tokens);
+  if (cmdIdx >= tokens.length) {
+    return { isSubshellLauncher: false, isEncodedCommand: false, scripts: [] };
+  }
+  const rawBin = String(tokens[cmdIdx].value || '');
+  const baseBin = path.basename(rawBin).toLowerCase().replace(/\.exe$/, '');
+  const scripts = [];
+
+  if (POSIX_SUBSHELL_BINARIES.has(baseBin)) {
+    for (let i = cmdIdx + 1; i < tokens.length; i += 1) {
+      const arg = String(tokens[i].value || '');
+      if (arg === '--') break;
+      if (arg === '-o' || arg === '+o') {
+        i += 1;
+        continue;
+      }
+      if (POSIX_SHORT_C_FLAG_RE.test(arg)) {
+        if (i + 1 < tokens.length) {
+          const script = String(tokens[i + 1].value || '').trim();
+          if (script) scripts.push(script);
+        }
+        return { isSubshellLauncher: true, isEncodedCommand: false, scripts };
+      }
+      if (!arg.startsWith('-') && !arg.startsWith('+')) {
+        break;
+      }
+    }
+    return { isSubshellLauncher: false, isEncodedCommand: false, scripts };
+  }
+
+  if (PWSH_SUBSHELL_BINARIES.has(baseBin)) {
+    let isEncodedCommand = false;
+    let isSubshellLauncher = false;
+    for (let i = cmdIdx + 1; i < tokens.length; i += 1) {
+      const arg = String(tokens[i].value || '');
+      if (PWSH_ENCODED_FLAG_RE.test(arg)) {
+        isEncodedCommand = true;
+        isSubshellLauncher = true;
+        continue;
+      }
+      const cmdMatch = arg.match(PWSH_COMMAND_FLAG_RE);
+      if (cmdMatch) {
+        isSubshellLauncher = true;
+        if (cmdMatch[1] && cmdMatch[1].trim()) {
+          scripts.push(cmdMatch[1].trim());
+        } else if (i + 1 < tokens.length) {
+          const rest = tokens.slice(i + 1);
+          const joinedValue =
+            rest.length === 1
+              ? String(rest[0].value || '').trim()
+              : rest
+                  .map((t) => t.value)
+                  .join(' ')
+                  .trim();
+          if (joinedValue) scripts.push(joinedValue);
+          if (rest.length > 1) {
+            const joinedRaw = rest
+              .map((t) => t.raw)
+              .join(' ')
+              .trim();
+            if (joinedRaw && joinedRaw !== joinedValue) scripts.push(joinedRaw);
+          }
+        }
+        break;
+      }
+    }
+    return { isSubshellLauncher, isEncodedCommand, scripts };
+  }
+
+  if (baseBin === 'cmd') {
+    for (let i = cmdIdx + 1; i < tokens.length; i += 1) {
+      const arg = String(tokens[i].value || '');
+      if (/^\/[ck]$/i.test(arg)) {
+        if (i + 1 < tokens.length) {
+          const rest = tokens.slice(i + 1);
+          const joinedValue =
+            rest.length === 1
+              ? String(rest[0].value || '').trim()
+              : rest
+                  .map((t) => t.value)
+                  .join(' ')
+                  .trim();
+          if (joinedValue) scripts.push(joinedValue);
+          if (rest.length > 1) {
+            const joinedRaw = rest
+              .map((t) => t.raw)
+              .join(' ')
+              .trim();
+            if (joinedRaw && joinedRaw !== joinedValue) scripts.push(joinedRaw);
+          }
+        }
+        return { isSubshellLauncher: true, isEncodedCommand: false, scripts };
+      }
+      const inlineCmd = arg.match(/^\/[ck](.+)$/i);
+      if (inlineCmd) {
+        const firstPart = inlineCmd[1];
+        const tail = tokens.slice(i + 1).map((t) => t.value);
+        const combined = [firstPart, ...tail].join(' ').trim();
+        if (combined) scripts.push(combined);
+        return { isSubshellLauncher: true, isEncodedCommand: false, scripts };
+      }
+    }
+    return { isSubshellLauncher: false, isEncodedCommand: false, scripts };
+  }
+
+  return { isSubshellLauncher: false, isEncodedCommand: false, scripts };
 }
 
 function normalizeRmFlags(tokens, cmdIdx) {
@@ -815,9 +1067,10 @@ function parseShellCommandSinglePass(raw, options = {}) {
   const operators = [];
   const nestedBodies = [];
 
-  let current = '';
-  let unquotedToken = '';
-  let doubleQuoteContent = '';
+  let segStart = 0;
+  let inUnquotedToken = false;
+  let unquotedIsWinPath = false;
+  let doubleQuoteIsWinPath = false;
   let inSingle = false;
   let inDouble = false;
   let hasChaining = false;
@@ -829,10 +1082,11 @@ function parseShellCommandSinglePass(raw, options = {}) {
   let hasRedirection = false;
   let unparseable = false;
 
-  const pushSegment = (op) => {
-    rawSegments.push(current);
-    current = '';
-    unquotedToken = '';
+  const pushSegment = (opStart, opLen, op) => {
+    rawSegments.push(raw.slice(segStart, opStart));
+    segStart = opStart + opLen;
+    inUnquotedToken = false;
+    unquotedIsWinPath = false;
     if (op !== null) operators.push(op);
   };
 
@@ -841,43 +1095,27 @@ function parseShellCommandSinglePass(raw, options = {}) {
     const next = i + 1 < raw.length ? raw[i + 1] : '';
 
     if (inSingle) {
-      current += ch;
       if (ch === "'") inSingle = false;
       continue;
     }
 
     if (inDouble) {
       if (ch === '\\') {
-        if (windowsPathCompat) {
-          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, i, /["\r\n]/);
-          if (isWindowsPathLike(quotedPreview)) {
-            current += ch;
-            doubleQuoteContent += ch;
-            continue;
-          }
-        }
-        if (i + 1 < raw.length && '"\\$`\n'.includes(next)) {
-          current += ch + next;
-          doubleQuoteContent += ch + next;
+        if (!doubleQuoteIsWinPath && i + 1 < raw.length && isDoubleQuoteEscapable(next)) {
           i += 1;
           continue;
         }
+        continue;
       }
       if (ch === '$' && next === '(') {
         hasSubstitution = true;
         const sub = scanParenGroup(raw, i + 1, 0, { windowsPathCompat });
         if (!sub.ok) {
           unparseable = true;
-          const span = raw.slice(i, sub.endIdx);
-          current += span;
-          doubleQuoteContent += span;
           i = sub.endIdx - 1;
         } else {
           const innerBody = raw.slice(i + 2, sub.endIdx).trim();
           if (innerBody) nestedBodies.push(innerBody);
-          const span = raw.slice(i, sub.endIdx + 1);
-          current += span;
-          doubleQuoteContent += span;
           i = sub.endIdx;
         }
         continue;
@@ -886,88 +1124,78 @@ function parseShellCommandSinglePass(raw, options = {}) {
         const sub = scanBacktickGroup(raw, i, true);
         if (!sub.ok) {
           unparseable = true;
-          current += ch;
-          doubleQuoteContent += ch;
         } else {
           const innerBody = sub.body.trim();
           if (innerBody) nestedBodies.push(innerBody);
-          const span = raw.slice(i, sub.endIdx + 1);
-          current += span;
-          doubleQuoteContent += span;
           i = sub.endIdx;
         }
         continue;
       }
-      current += ch;
       if (ch === '"') {
         inDouble = false;
-        doubleQuoteContent = '';
-      } else {
-        doubleQuoteContent += ch;
+        doubleQuoteIsWinPath = false;
       }
       continue;
     }
 
-    // Outside quotes
     if (ch === ' ' || ch === '\t') {
-      unquotedToken = '';
-      current += ch;
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       continue;
     }
 
     if (ch === "'") {
       inSingle = true;
-      unquotedToken = '';
-      current += ch;
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       continue;
     }
 
     if (ch === '"') {
       inDouble = true;
-      doubleQuoteContent = '';
-      unquotedToken = '';
-      current += ch;
+      doubleQuoteIsWinPath = windowsPathCompat && isWindowsPathPrefixAt(raw, i + 1, /["\r\n]/);
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       continue;
     }
 
     if (ch === '\\') {
-      if (windowsPathCompat) {
-        const tokenPreview = unquotedToken + peekUntilDelimiter(raw, i, /[\s"'|&;<>()\r\n]/);
-        if (isWindowsPathLike(tokenPreview)) {
-          current += ch;
-          unquotedToken += ch;
-          continue;
-        }
+      if (!inUnquotedToken) {
+        inUnquotedToken = true;
+        unquotedIsWinPath =
+          windowsPathCompat && isWindowsPathPrefixAt(raw, i, /[\s"'|&;<>()\r\n]/);
+      }
+      if (unquotedIsWinPath) {
+        continue;
       }
       if (i + 1 < raw.length) {
-        current += ch + next;
-        unquotedToken += ch + next;
         i += 1;
       } else {
         unparseable = true;
-        current += ch;
-        unquotedToken += ch;
       }
       continue;
     }
 
     if (ch === '^' && next && next !== ' ' && next !== '\t' && next !== '\r' && next !== '\n') {
-      current += ch + next;
-      unquotedToken += ch + next;
+      if (!inUnquotedToken) {
+        inUnquotedToken = true;
+        unquotedIsWinPath =
+          windowsPathCompat && isWindowsPathPrefixAt(raw, i, /[\s"'|&;<>()\r\n]/);
+      }
       i += 1;
       continue;
     }
 
     if (ch === '`') {
       hasSubstitution = true;
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       const sub = scanBacktickGroup(raw, i, false);
       if (!sub.ok) {
         unparseable = true;
-        current += ch;
       } else {
         const innerBody = sub.body.trim();
         if (innerBody) nestedBodies.push(innerBody);
-        current += raw.slice(i, sub.endIdx + 1);
         i = sub.endIdx;
       }
       continue;
@@ -975,16 +1203,15 @@ function parseShellCommandSinglePass(raw, options = {}) {
 
     if ((ch === '$' || ch === '<' || ch === '>') && next === '(') {
       hasSubstitution = true;
-      // Extract inner body up to matching ')' for nested deny/ask inspection
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       const sub = scanParenGroup(raw, i + 1, 0, { windowsPathCompat });
       if (!sub.ok) {
         unparseable = true;
-        current += raw.slice(i, sub.endIdx);
         i = sub.endIdx - 1;
       } else {
         const innerBody = raw.slice(i + 2, sub.endIdx).trim();
         if (innerBody) nestedBodies.push(innerBody);
-        current += raw.slice(i, sub.endIdx + 1);
         i = sub.endIdx;
       }
       continue;
@@ -992,8 +1219,9 @@ function parseShellCommandSinglePass(raw, options = {}) {
 
     if (ch === '(' || ch === ')') {
       hasSubshell = true;
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       if (ch === '(') {
-        // Also inspect inner subshell body
         const sub = scanParenGroup(raw, i, 0, { windowsPathCompat });
         if (sub.ok) {
           const innerBody = raw.slice(i + 1, sub.endIdx).trim();
@@ -1002,71 +1230,71 @@ function parseShellCommandSinglePass(raw, options = {}) {
           unparseable = true;
         }
       }
-      current += ch;
       continue;
     }
 
     if (ch === '\r' || ch === '\n') {
       hasNewline = true;
       hasChaining = true;
-      if (ch === '\r' && next === '\n') i += 1;
-      pushSegment('\n');
+      if (ch === '\r' && next === '\n') {
+        pushSegment(i, 2, '\n');
+        i += 1;
+      } else {
+        pushSegment(i, 1, '\n');
+      }
       continue;
     }
 
     if (ch === '&' && next === '&') {
       hasChaining = true;
+      pushSegment(i, 2, '&&');
       i += 1;
-      pushSegment('&&');
       continue;
     }
 
     if (ch === '|' && next === '|') {
       hasChaining = true;
+      pushSegment(i, 2, '||');
       i += 1;
-      pushSegment('||');
       continue;
     }
 
     if (ch === '|' && next === '&') {
       hasChaining = true;
       hasPipe = true;
+      pushSegment(i, 2, '|&');
       i += 1;
-      pushSegment('|&');
       continue;
     }
 
     if (ch === ';') {
       hasChaining = true;
-      pushSegment(';');
+      pushSegment(i, 1, ';');
       continue;
     }
 
     if (ch === '|') {
       hasChaining = true;
       hasPipe = true;
-      pushSegment('|');
+      pushSegment(i, 1, '|');
       continue;
     }
 
-    // Handle redirections containing & (e.g. &>, >&, <& , 2>&1) without mis-splitting as background &
     if (ch === '&' && next === '>') {
       hasRedirection = true;
-      unquotedToken = '';
-      current += '&>';
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       i += 1;
       continue;
     }
 
     if (ch === '>' || ch === '<') {
       hasRedirection = true;
-      unquotedToken = '';
-      current += ch;
+      inUnquotedToken = false;
+      unquotedIsWinPath = false;
       if (next === '&' || next === '>' || next === '<') {
-        current += next;
         i += 1;
         if (ch === '<' && next === '<' && raw[i + 1] === '<') {
-          current += '<';
           i += 1;
         }
       }
@@ -1076,19 +1304,22 @@ function parseShellCommandSinglePass(raw, options = {}) {
     if (ch === '&') {
       hasChaining = true;
       hasBackground = true;
-      pushSegment('&');
+      pushSegment(i, 1, '&');
       continue;
     }
 
-    current += ch;
-    unquotedToken += ch;
+    if (!inUnquotedToken) {
+      inUnquotedToken = true;
+      unquotedIsWinPath =
+        windowsPathCompat && isWindowsPathPrefixAt(raw, i, /[\s"'|&;<>()\r\n]/);
+    }
   }
 
   if (inSingle || inDouble) {
     unparseable = true;
   }
 
-  rawSegments.push(current);
+  rawSegments.push(raw.slice(segStart));
 
   const segments = [];
   const fullParts = [];
@@ -1158,13 +1389,13 @@ function parseShellCommand(rawCommand, depth = 0) {
   let hasCommandObfuscation =
     winParsed.hasCommandObfuscation || Boolean(posixParsed && posixParsed.hasCommandObfuscation);
   let unparseable = winParsed.unparseable || Boolean(posixParsed && posixParsed.unparseable);
+  let hasEncodedCommand = false;
 
   const alternateCandidates = [];
   if (posixParsed) {
     collectSegmentCandidates(posixParsed, alternateCandidates);
   }
 
-  // Union nested bodies across both passes (deduplicated) before recursive parsing
   const nestedBodies = [];
   const seenBodies = new Set();
   const addBody = (body) => {
@@ -1177,7 +1408,22 @@ function parseShellCommand(rawCommand, depth = 0) {
     for (const body of posixParsed.nestedBodies) addBody(body);
   }
 
-  // Also parse nested bodies (from $(...) / `...` / (...) / <(...) / >(...)) for rule matching
+  const inspectPassLaunchers = (pass) => {
+    if (!pass || !Array.isArray(pass.segments)) return;
+    for (const seg of pass.segments) {
+      const info = extractSubshellLauncherInfo(seg.tokens);
+      if (info.isEncodedCommand) hasEncodedCommand = true;
+      if (info.isSubshellLauncher) {
+        hasSubstitution = true;
+        for (const script of info.scripts) {
+          addBody(script);
+        }
+      }
+    }
+  };
+  inspectPassLaunchers(winParsed);
+  inspectPassLaunchers(posixParsed);
+
   const nestedCandidates = [];
   if (nestedBodies.length > 0) {
     if (depth >= MAX_NESTED_DEPTH) {
@@ -1187,6 +1433,7 @@ function parseShellCommand(rawCommand, depth = 0) {
         const inner = parseShellCommand(body, depth + 1);
         if (inner.unparseable) unparseable = true;
         if (inner.hasCommandObfuscation) hasCommandObfuscation = true;
+        if (inner.hasEncodedCommand) hasEncodedCommand = true;
         collectSegmentCandidates(inner, nestedCandidates);
         if (inner.alternateCandidates) {
           for (const alt of inner.alternateCandidates) {
@@ -1210,6 +1457,7 @@ function parseShellCommand(rawCommand, depth = 0) {
     hasSubstitution ||
     hasSubshell ||
     hasRedirection ||
+    hasEncodedCommand ||
     unparseable;
 
   return {
@@ -1227,6 +1475,7 @@ function parseShellCommand(rawCommand, depth = 0) {
     hasSubshell,
     hasRedirection,
     hasCommandObfuscation,
+    hasEncodedCommand,
     unparseable,
     hasUnsafeShellSyntax
   };
@@ -1348,6 +1597,30 @@ function evaluateToolCallPure(input, config = {}) {
       reason: `[Auto Guard 风险确认] 命中高危规则「${askMatch.label || askMatch.id}」，请人工确认`,
       source: 'ask_rule',
       matchedRule: askMatch.label || askMatch.id,
+      kind,
+      toolName,
+      target
+    };
+  }
+
+  if (kind === 'command' && parsedCmd && parsedCmd.hasEncodedCommand) {
+    return {
+      decision: 'force_ask',
+      reason: '[Auto Guard 风险确认] 检测到编码 Shell 命令载荷，请人工确认',
+      source: 'ask_rule',
+      matchedRule: '编码 Shell 命令执行',
+      kind,
+      toolName,
+      target
+    };
+  }
+
+  if (kind === 'file' && !target) {
+    return {
+      decision: 'force_ask',
+      reason: '[Auto Guard 边界保护] 未能识别文件写入目标路径，请人工确认',
+      source: 'outside_workspace',
+      matchedRule: '工作区外文件修改保护',
       kind,
       toolName,
       target
