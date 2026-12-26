@@ -1,52 +1,62 @@
-# v1.1.92
+# v1.1.93
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.92_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.92_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.92_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.92.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.93_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.93_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.93_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.93.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **精简概览第三方插件兄弟节点顺序保留与多扩展零抢占共存 (#589)**. 移除精简概览在右侧概览滚动容器中强制抢占末尾节点的重排写入, 依托 CSS Flexbox 槽位层级稳定呈现各区域顺序并完整保留其他插件新增兄弟节点的原始排列, 消除跨扩展 `MutationObserver` 反复重排与面板输入框失焦.
-- **紧凑右栏透明表面、设置中心与全屏面板/WizTree 跨极性可读性、流光预览真停帧及强制刷新输入保护**. 修复跨极性自定义面板下紧凑右栏宿主透明容器误绑面板前景色导致的低对比度问题, 对齐配额预测浮层、双模式对比徽标、设置中心轻量徽标/流光预览舞台与全屏面板 WizTree 的有效表面极性 (`>= 4.5:1`); 在轻量省内存模式下真正停用设置流光页 WebGL 预览循环与 4 类循环动画并卸载双模式弹窗毛玻璃; 保护紧凑右栏、外部模型表单与全屏面板过滤框在 `{ force: true }` 刷新和异步探测返回时的未提交草稿、`backward` 反向选区方向与 `scrollLeft` 滚动偏移.
-- **代码块折叠小箭头、请求账本表、执行轨迹与多代理协同面板跨极性对比度、轻量卸载及搜索/抽屉焦点闭环**. 为代码块折叠居中小箭头与复制胶囊、请求账本独立 ShadowRoot 错误框/来源标签、执行轨迹异常/角色药丸及多代理协同状态徽标补齐双极性高对比语义令牌 (`>= 4.5:1`); 在轻量模式下卸载协同呼吸灯、请求表滑块/旋转图标与轨迹关闭态抽屉的残余 3D 合成层; 消除协同搜索 120ms 防抖期轮询闪回并保留事件详情滚动、接续请求表展开行焦点及为关闭态轨迹抽屉启用 `inert` 隔离与回焦.
-- **`modules.json` 跨进程加锁原子合并、免改盘热汉化原地英文还原与 `hooks.json` 事件数组无损共存**. 新增带跨进程文件锁的 `updateModulesConfig` 字段级合并与子模块级局部归一化, 防止异步代理探测窗口内的并发写入丢失或单字段未知枚举回退全表配置, 并补齐全部子模块写入路由的自动同步通知; 支持免改盘热汉化关闭时主动下发停用并将已译文本、可译属性与思考档位原地还原为英文原值 (配多目标代数门禁防旧注入反写); 将 `~/.gemini/config/hooks.json` 升级为事件数组元素级幂等合并, 在启用、自动升级与卸载全周期保留用户同事件自定义钩子且不残留悬空命令或空文件残壳, 并继续优化.
+- **侧边栏「最近会话」多 PR `+N` 角标聚合、低频主动刷新与折叠/展开极速通道 (#591)**. 对齐宿主原生多 PR 与 `byParent` 子代理聚合规则并渲染主题令牌驱动的不透明高对比 `+N` 溢出角标; 新增基于 `r1_<16-hex>` 脱敏状态与 FQDN 端点白名单校验的前台低频主动刷新器 (自动更新已合并 PR 且后台隐藏静默); 新增折叠/展开极速通道、侧栏令牌实底防重影及宿主虚拟列表同帧位移预补偿与连点净位移归零.
+- **多原生插件 (如 `agy-dart`) 共存启动防失绑自愈、主窗口 0ms 快速归属挂载与 Sidecar 按需安全唤醒 (#161)**. 将 CloudCode 代理 `1s` 短回声屏蔽窗与 `15s` 防环冷却拆分以释放开机头 `1s~15s` 的 `loadCodeAssist` 自愈窗口, 新增启动稳定期 `8s` 单次无流量复核补绑并在检测到共存第三方原生插件时按 `45s` 基线自适应恢复外部 `agy usage` 旁路重置; 当桌面端右侧 Aux Pane 停留于第三方插件面板时支持同 `wsPort` `0ms` 即刻挂载主窗口 UI; 支持 MCP 入口在缺失存活租约时单飞唤醒独立后台守护并在正式实例接管时静默无损交接.
+- **社区讨论页全局观察器白名单收口、磁盘/localStorage 缓存去重瘦身、百楼评论增量切片与弹幕合成层释放 (#590)**. 为社区全页、悬浮卡、内置灯箱及十余类挂载于 `document.body` 的自有浮层统一收口 `isPluginOwnedExternalDomNode` 观察器隔离, 消除 `role="dialog"` 触发的紧急宿主重布局; 将 `community_hub_threads_cache_v1.json` 升级为顶层单份主表 + 认证槽引用去重与异步原子落盘 (双槽体积由 `5.46 MB` 降至 `0.85 MB`, `localStorage` 索引降至 `~170 KB`); 为百楼长帖评论引入首屏 `40` 楼同步窗口、`c.id` 行节点复用与 `requestAnimationFrame` `6ms` 帧预算切片, 并在暂停/隐藏/休眠/折叠态释放双轨弹幕 GPU 合成层, 并继续优化.
 
 ### 致谢
 
-- 感谢社区贡献者 @XMbht (#589) 提交精简概览多插件兄弟节点顺序保留优化.
+- 感谢社区贡献者 @Leon40818 (#591) 提交最近会话多 PR `+N` 对齐、主动刷新与折叠展开极速通道优化, 以及 @jasonslg (#590) 与 @2746785916-max (#161) 提供详实的性能与多插件共存复现反馈.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1192-en">
+<details id="v1193-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.92_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.92_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.92_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.92.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.93_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.93_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.93_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.93.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Compact Overview Third-Party Sibling Order Preservation & Multi-Plugin Coexistence (#589)**. Stopped forcing `appendChild` tail re-appends inside the host overview scroll container, relying on CSS Flexbox slot ordering so sibling nodes appended by other extensions keep their natural DOM sequence without cross-extension `MutationObserver` loops or active input focus loss.
-- **Compact Right Pane, Settings Center & Full Session Panel / WizTree Cross-Polarity Contrast, WebGL Preview Pause & Input Draft Guards**. Decoupled transparent host surfaces in the Compact Right Pane from custom-panel foreground overrides while aligning Dual-Mode badges, Settings Lite banners, Composer Glow preview stages, and WizTree `detectTheme` (`>= 4.5:1`); halted the Settings Composer Glow WebGL rAF loop and 4 infinite spinner/shimmer layers in Lite Mode; preserved uncommitted `"256K"` drafts, 3-arg `backward` selection direction, and `scrollLeft` across `{ force: true }` refreshes and async model probes.
-- **Code-Collapse Chevron, Request Ledger, Execution Trace & Agent Collab Cross-Polarity Contrast, Lite Layer Unload & Focus Continuity**. Added dual-polarity semantic tokens (`>= 4.5:1`) across the code-block collapse chevron/copy pill, Request Ledger ShadowRoot error/source pills, Execution Trace role/anomaly badges, and Agent Collab status pills; unloaded Collab running-dot pulses, Request Ledger slider `will-change` layers, and closed `856x1602` Trace drawer `Trivial3DTransform` layers in Lite Mode; stopped 120ms search-debounce poll flash-backs, preserved expanded-row ShadowRoot focus, and locked closed Trace drawers with `inert`.
-- **File-Locked Atomic `modules.json` Merging, In-Place Runtime Localization Revert & Element-Level `hooks.json` Coexistence**. Added cross-process file-locked `updateModulesConfig` field merging with per-module schema isolation and full config-sync notifications across all submodule routes; enabled live localization disable broadcasts that restore translated text, attributes, and effort labels back to original English in place with per-target epoch guards; upgraded `hooks.json` lifecycle management to element-level array merging so user custom `PreInvocation`/`Stop` hooks survive enable, auto-upgrade, and uninstall cycles without dangling commands or empty `{}` shells, with continued optimizations.
+- **Sidebar Recent Multi-PR `+N` Parity, Safe Active PR Refresh & Fast-Path Collapse/Expand (#591)**. Aggregated primary and `byParent` subagent PRs with opaque high-contrast theme-token `+N` overflow badges; added foreground-only low-frequency active PR status refresh backed by `r1_<16-hex>` hashed states and strict FQDN endpoint validation; introduced a zero-rebuild collapse/expand fast path with solid sidebar surface tokens, Fiber `measureElement` notification, and net-delta sibling `style.translate` pre-compensation.
+- **Multi-Plugin (`agy-dart`) Coexistence Boot Rebind Self-Healing, 0ms Aux-Pane Mount & Safe MCP Sidecar Wake (#161)**. Decoupled the `1s` bind-echo window from the `15s` post-auth rebind cooldown so `loadCodeAssist` resets during the first `1s–15s` after launch self-heal immediately, added an `8s` single-shot boot-settle rebind plus `45s` adaptive coexistence recovery against external `agy usage` resets, enabled `0ms` desktop workbench ownership matching when another native plugin occupies the Aux Pane, and added lock-guarded MCP on-demand Sidecar wake with lossless `managedByHost` lease handover.
+- **Community Lounge `hostDomObserver` Isolation, 84% Disk/Storage Cache Deduplication, Progressive Comment Slicing & Marquee Layer Release (#590)**. Unified `isPluginOwnedExternalDomNode` across Community Lounge full-page/floating cards and all body-mounted plugin overlays to stop `role="dialog"` urgent host layout flushes; deduplicated `community_hub_threads_cache_v1.json` with single-table auth references and async atomic writes (`5.46 MB -> 0.85 MB`, `localStorage` index `~170 KB`); added a 40-comment synchronous first-paint window with `c.id` row reuse and `6ms` `rAF` slicing, and released `.ag-cl-marquee-track` GPU compositor layers whenever paused, hidden, idle, or collapsed, with continued optimizations.
 
 ### Credits
 
-- Community contribution by @XMbht (#589).
+- Community contribution by @Leon40818 (#591), and detailed diagnostics/reports by @jasonslg (#590) and @2746785916-max (#161).
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.93 - 2026-12-27
+
+### 简体中文
+- 为侧边栏「最近会话」新增主会话与 `byParent` 子代理多 PR `+N` 角标聚合、带 FQDN 端点白名单校验与 `r1_<16-hex>` 脱敏状态的前台低频主动刷新器、以及侧栏令牌实底折叠/展开极速通道与虚拟列表净位移预补偿 (`#591`, 感谢 @Leon40818).
+- 修复多原生插件 (如 `agy-dart`) 共存时的启动掉线问题 (`#161`), 拆分 CloudCode 代理 `1s` 回声屏蔽窗与 `15s` 防环冷却并补齐 `8s` 启动稳定期复核与 `45s` 共存恢复, 支持右侧栏停留第三方插件时桌面主窗口 `0ms` 快速挂载及 MCP 入口单飞唤醒与正式实例无损交接.
+- 收口社区讨论页、悬浮卡及全仓十余类自有 `body` 面板的 `hostDomObserver` 白名单隔离 (`#590`), 将 `community_hub_threads_cache_v1.json` 去重瘦身至 `~0.85 MB` (`-84%`) 并异步落盘, 为百楼评论引入首屏 `40` 楼同步窗口与 `6ms` `rAF` 切片并在非活跃态释放双轨弹幕 GPU 合成层, 并继续优化.
+
+### English
+- Added primary and `byParent` subagent multi-PR `+N` aggregation, FQDN-validated foreground low-frequency PR status refresh with `r1_<16-hex>` hashed persistence, and a solid-surface fast-path collapse/expand channel with net-delta virtualizer pre-compensation (`#591`, thanks to @Leon40818).
+- Resolved multi-plugin (`agy-dart`) startup detach issues (`#161`) by decoupling the `1s` bind-echo window from the `15s` post-auth cooldown, adding an `8s` boot-settle rebind and `45s` coexistence recovery, enabling `0ms` desktop workbench ownership matching alongside third-party Aux Pane panels, and adding lock-guarded MCP Sidecar wake with lossless handover.
+- Isolated Community Lounge and all body-mounted plugin overlays from `hostDomObserver` urgent flushes (`#590`), deduplicated `community_hub_threads_cache_v1.json` (`5.46 MB -> ~0.85 MB`) with async atomic writes, added a 40-comment first-paint window with `c.id` row reuse and `6ms` `rAF` slicing, and released inactive marquee GPU compositor layers, with continued optimizations.
 
 ## v1.1.92 - 2026-12-26
 

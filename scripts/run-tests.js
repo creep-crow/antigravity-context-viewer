@@ -561,7 +561,10 @@ const TEST_FILES = [
   'tests/meter-w56-modules-config-atomic-merge.test.js',
   'tests/meter-w56-live-i18n-restore-and-race.test.js',
   'tests/meter-w56-rehydrate-hook-array-coexistence.test.js',
-  'tests/meter-w56-trace-requests-collab-collapse.test.js'
+  'tests/meter-w56-trace-requests-collab-collapse.test.js',
+  'tests/meter-w57-pr591-audit-fixes.test.js',
+  'tests/meter-w57-multi-plugin-coexist-rebind.test.js',
+  'tests/meter-w57-issue590-community-perf.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
