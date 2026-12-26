@@ -249,6 +249,22 @@ const {
           '.ag-page-hidden [data-ag-fb-loading="true"]:not([data-ag-fb-has-spinner="true"])::before'
         ].join(',\n');
 
+    const liteLoadingBeforeSelectors = scopePrefix
+      ? [
+          `html[data-ag-lite-mode="true"] ${scopePrefix}.ag-fb-loading:not([data-ag-fb-has-spinner="true"])::before`,
+          `html[data-ag-lite-mode="true"] ${scopePrefix}[data-ag-fb-loading="true"]:not([data-ag-fb-has-spinner="true"])::before`,
+          `body[data-ag-lite-mode="true"] ${scopePrefix}.ag-fb-loading:not([data-ag-fb-has-spinner="true"])::before`,
+          `body[data-ag-lite-mode="true"] ${scopePrefix}[data-ag-fb-loading="true"]:not([data-ag-fb-has-spinner="true"])::before`
+        ].join(',\n')
+      : [
+          ':host([data-ag-lite-mode="true"]) .ag-fb-loading:not([data-ag-fb-has-spinner="true"])::before',
+          ':host([data-ag-lite-mode="true"]) [data-ag-fb-loading="true"]:not([data-ag-fb-has-spinner="true"])::before',
+          ':host-context(html[data-ag-lite-mode="true"]) .ag-fb-loading:not([data-ag-fb-has-spinner="true"])::before',
+          ':host-context(html[data-ag-lite-mode="true"]) [data-ag-fb-loading="true"]:not([data-ag-fb-has-spinner="true"])::before',
+          ':host-context(body[data-ag-lite-mode="true"]) .ag-fb-loading:not([data-ag-fb-has-spinner="true"])::before',
+          ':host-context(body[data-ag-lite-mode="true"]) [data-ag-fb-loading="true"]:not([data-ag-fb-has-spinner="true"])::before'
+        ].join(',\n');
+
     return `
 ${hoverTargets} {
   cursor: pointer;
@@ -366,6 +382,11 @@ ${scopePrefix}[data-resize-active="true"] {
 }
 ${hiddenPauseSelectors} {
   animation-play-state: paused !important;
+}
+${liteLoadingBeforeSelectors} {
+  animation: none !important;
+  will-change: auto !important;
+  transform: none !important;
 }
 ${scopePrefix}input[type="range"] {
   -webkit-appearance: none;
@@ -1042,8 +1063,9 @@ html[data-theme="light"]:not([data-ag-popover-tone="dark"]) #${GLOBAL_TOAST_ID}[
       }
       if (!isDoc && typeof target.querySelector === 'function') {
         const baseStyle = target.querySelector('style');
-        if (baseStyle && typeof baseStyle.textContent === 'string' && !baseStyle.textContent.includes('/* UI Feedback Common Rules */')) {
+        if (baseStyle && typeof baseStyle.textContent === 'string' && baseStyle.getAttribute?.('data-ag-ui-feedback-appended') !== 'true' && !baseStyle.textContent.includes('@keyframes agFbSpin')) {
           baseStyle.textContent += '\n' + AG_UI_FEEDBACK_CSS;
+          try { baseStyle.setAttribute?.('data-ag-ui-feedback-appended', 'true'); } catch { }
           return baseStyle;
         }
       }

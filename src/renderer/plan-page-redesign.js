@@ -2269,6 +2269,11 @@
         -webkit-app-region: no-drag;
         app-region: no-drag;
         font-family: var(--ag-host-font-family, "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+        --ag-pw-muted: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, #b1b1b4));
+      }
+      .ag-plan-wheel-floating[data-theme="light"]:not([data-panel-tone="dark"]),
+      .ag-plan-wheel-floating[data-panel-tone="light"] {
+        --ag-pw-muted: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, #59595b));
       }
       .ag-pw-card {
         width: 376px;
@@ -2292,7 +2297,7 @@
       .ag-pw-top { padding: 11px 13px 9px; border-bottom: 1px solid var(--ag-pt-border); display: flex; flex-direction: column; gap: 8px; }
       .ag-pw-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .ag-pw-title { font-size: 13px; font-weight: 450; color: var(--ag-pt-text-1); }
-      .ag-pw-count { font-size: 11px; color: var(--ag-pt-text-3); font-variant-numeric: tabular-nums; }
+      .ag-pw-count { font-size: 11px; color: var(--ag-pw-muted, var(--ag-pt-text-3)); font-variant-numeric: tabular-nums; }
       .ag-pw-close-btn {
         width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--ag-pt-border);
         background: var(--ag-pt-bg-input); color: var(--ag-pt-text-2);
@@ -2310,7 +2315,7 @@
         outline-offset: 2px;
       }
       .ag-pw-search-wrap { position: relative; display: flex; align-items: center; }
-      .ag-pw-search-icon { position: absolute; left: 9px; width: 13px; height: 13px; color: var(--ag-pt-text-3); pointer-events: none; }
+      .ag-pw-search-icon { position: absolute; left: 9px; width: 13px; height: 13px; color: var(--ag-pw-muted, var(--ag-pt-text-3)); pointer-events: none; }
       .ag-pw-search {
         width: 100%; height: 32px; padding: 0 10px 0 30px; border-radius: 9px;
         border: 1px solid var(--ag-pt-border-strong); background: var(--ag-pt-bg-input);
@@ -2363,8 +2368,8 @@
         cursor: pointer; white-space: nowrap; overflow: hidden;
       }
       .ag-pw-item-main { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; color: var(--ag-pt-text-1); }
-      .ag-pw-item-sub { font-size: 12px; font-weight: 400; color: var(--ag-pt-text-3); margin-left: 6px; }
-      .ag-pw-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--ag-pt-text-3); font-size: 12.5px; }
+      .ag-pw-item-sub { font-size: 12px; font-weight: 400; color: var(--ag-pw-muted, var(--ag-pt-text-3)); margin-left: 6px; }
+      .ag-pw-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--ag-pw-muted, var(--ag-pt-text-3)); font-size: 12.5px; }
       .ag-pw-empty[hidden] { display: none !important; }
 
       .ag-pw-float-pill {
@@ -2379,7 +2384,7 @@
       .ag-pw-pill-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .ag-pw-pill-meta { display: flex; flex-direction: column; line-height: 1.22; min-width: 0; }
       .ag-pw-pill-name { font-size: 12px; font-weight: 450; color: var(--ag-pt-text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .ag-pw-pill-sub { font-size: 10px; color: var(--ag-pt-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ag-pw-pill-sub { font-size: 10px; color: var(--ag-pw-muted, var(--ag-pt-text-3)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ag-pw-pill-right { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.18; flex-shrink: 0; }
       .ag-pw-pill-sym { font-size: 12px; font-weight: 500; color: var(--ag-pt-text-1); font-variant-numeric: tabular-nums; }
       .ag-pw-pill-price { font-size: 10px; color: var(--t-text, #c4b5fd); font-variant-numeric: tabular-nums; font-weight: 450; }
@@ -2398,7 +2403,7 @@
         display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
         background: var(--ag-pt-bg-elev);
       }
-      .ag-pw-foot-hint { font-size: 11px; color: var(--ag-pt-text-3); }
+      .ag-pw-foot-hint { font-size: 11px; color: var(--ag-pw-muted, var(--ag-pt-text-3)); }
       .ag-pw-foot-actions { display: inline-flex; align-items: center; gap: 7px; }
       .ag-pw-cancel-btn {
         border: 1px solid var(--ag-pt-border-strong); background: transparent;
@@ -2435,41 +2440,51 @@
       }
       .ag-plan-wheel-floating[data-plan-wheel-overlay="language"] {
         --ag-flag-rim: rgba(255, 255, 255, 0.22);
-        --ag-pt-wheel-bg: #16181e;
-        --ag-pt-wheel-fade: #16181e;
-        --ag-pt-wheel-pill: #1e212b;
-        --ag-pt-bg-elev: rgba(255, 255, 255, 0.03);
-        --ag-pt-bg-input: rgba(255, 255, 255, 0.06);
-        --ag-pt-border: rgba(255, 255, 255, 0.10);
-        --ag-pt-border-strong: rgba(255, 255, 255, 0.16);
-        --ag-pt-text-1: #f4f4f6;
-        --ag-pt-text-2: #b4b6be;
-        --ag-pt-text-3: #8a8f9e;
+        --ag-pt-wheel-bg: var(--ag-panel-popover-bg, var(--ag-panel-elevated, #16181e));
+        --ag-pt-wheel-fade: var(--ag-panel-popover-bg, var(--ag-panel-elevated, #16181e));
+        --ag-pt-wheel-pill: var(--ag-panel-surface, var(--ag-panel-card, #1e212b));
+        --ag-pt-bg-elev: var(--ag-panel-surface, var(--ag-panel-card, rgba(255, 255, 255, 0.03)));
+        --ag-pt-bg-input: var(--ag-panel-row-bg, var(--ag-panel-inset, rgba(255, 255, 255, 0.06)));
+        --ag-pt-border: var(--ag-host-border, rgba(255, 255, 255, 0.10));
+        --ag-pt-border-strong: var(--ag-host-control-border, var(--ag-host-border, rgba(255, 255, 255, 0.16)));
+        --ag-pt-text-1: var(--ag-panel-popover-fg, var(--ag-host-fg, #f4f4f6));
+        --ag-pt-text-2: var(--ag-panel-popover-fg-secondary, var(--ag-host-fg-secondary, #b4b6be));
+        --ag-pt-text-3: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, #b1b1b4));
+        --ag-pw-muted: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, #b1b1b4));
         --ag-pt-shadow-pop: 0 24px 56px rgba(0, 0, 0, 0.62), 0 6px 18px rgba(0, 0, 0, 0.36);
         --ag-lw-center-y: 43%;
         --t-accent: var(--ag-host-accent, #60a5fa);
-        --t-soft: color-mix(in srgb, var(--t-accent) 16%, transparent);
-        --t-bd: color-mix(in srgb, var(--t-accent) 46%, transparent);
-        --t-text: var(--ag-host-accent-text, #93c5fd);
+        --t-soft: var(--ag-host-accent-soft-bg, color-mix(in srgb, var(--t-accent) 18%, #16181e));
+        --t-bd: var(--ag-host-accent-border, color-mix(in srgb, var(--t-accent) 46%, transparent));
+        --t-text: var(--ag-host-accent-on-soft, var(--ag-panel-popover-fg, #93c5fd));
         --t-badge-bg: var(--t-accent);
         --t-badge-fg: var(--ag-host-accent-fg, #ffffff);
         --t-inset: inset 0 1px 0 rgba(255, 255, 255, 0.22);
         --t-glow: color-mix(in srgb, var(--t-accent) 28%, transparent);
       }
-      .ag-plan-wheel-floating[data-plan-wheel-overlay="language"][data-theme="light"] {
+      .ag-plan-wheel-floating[data-plan-wheel-overlay="language"][data-panel-tone="light"],
+      .ag-plan-wheel-floating[data-plan-wheel-overlay="language"][data-theme="light"]:not([data-panel-tone="dark"]) {
         --ag-flag-rim: rgba(15, 23, 42, 0.22);
-        --ag-pt-wheel-bg: #ffffff;
-        --ag-pt-wheel-fade: #ffffff;
-        --ag-pt-wheel-pill: #f8fafc;
-        --ag-pt-bg-elev: rgba(15, 23, 42, 0.03);
-        --ag-pt-bg-input: rgba(15, 23, 42, 0.05);
-        --ag-pt-border: rgba(15, 23, 42, 0.11);
-        --ag-pt-border-strong: rgba(15, 23, 42, 0.17);
-        --ag-pt-text-1: #0f172a;
-        --ag-pt-text-2: #475569;
-        --ag-pt-text-3: #64748b;
+        --ag-pt-wheel-bg: var(--ag-panel-popover-bg, var(--ag-panel-elevated, #ffffff));
+        --ag-pt-wheel-fade: var(--ag-panel-popover-bg, var(--ag-panel-elevated, #ffffff));
+        --ag-pt-wheel-pill: var(--ag-panel-surface, var(--ag-panel-card, #f8fafc));
+        --ag-pt-bg-elev: var(--ag-panel-surface, var(--ag-panel-card, rgba(15, 23, 42, 0.03)));
+        --ag-pt-bg-input: var(--ag-panel-row-bg, var(--ag-panel-inset, rgba(15, 23, 42, 0.05)));
+        --ag-pt-border: var(--ag-host-border, rgba(15, 23, 42, 0.11));
+        --ag-pt-border-strong: var(--ag-host-control-border, var(--ag-host-border, rgba(15, 23, 42, 0.17)));
+        --ag-pt-text-1: var(--ag-panel-popover-fg, var(--ag-host-fg, #0f172a));
+        --ag-pt-text-2: var(--ag-panel-popover-fg-secondary, var(--ag-host-fg-secondary, #475569));
+        --ag-pt-text-3: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, #59595b));
+        --ag-pw-muted: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, #59595b));
         --ag-pt-shadow-pop: 0 22px 48px rgba(15, 23, 42, 0.20), 0 4px 14px rgba(15, 23, 42, 0.10);
-        --t-text: var(--ag-host-accent-text, #2563eb);
+        --t-soft: var(--ag-host-accent-soft-bg, color-mix(in srgb, var(--t-accent) 14%, #ffffff));
+        --t-bd: var(--ag-host-accent-border, color-mix(in srgb, var(--t-accent) 46%, transparent));
+        --t-text: var(--ag-host-accent-on-soft, var(--ag-panel-popover-fg, #1d4ed8));
+      }
+      .ag-plan-wheel-floating[data-plan-wheel-overlay="language"] .ag-pw-chip.is-active {
+        background: var(--ag-host-accent-soft-bg, var(--t-soft, rgba(96, 165, 250, 0.15)));
+        border-color: var(--ag-host-accent-border, var(--t-bd, rgba(96, 165, 250, 0.46)));
+        color: var(--ag-host-accent-on-soft, var(--t-text, #93c5fd));
       }
       .ag-plan-wheel-floating[data-plan-wheel-overlay="language"] .ag-pw-card {
         width: 392px;
@@ -2526,7 +2541,7 @@
       .ag-lw-sub {
         font-size: 11.5px;
         font-weight: 400;
-        color: var(--ag-pt-text-3);
+        color: var(--ag-pw-muted, var(--ag-pt-text-3));
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -2602,6 +2617,97 @@
         .ag-pw-confirm-btn:active {
           transform: none !important;
         }
+      }
+      :host([data-ag-lite-mode="true"]) .ag-pw-backdrop,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-pw-backdrop,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-pw-backdrop,
+      html[data-ag-lite-mode="true"] .ag-pw-backdrop,
+      body[data-ag-lite-mode="true"] .ag-pw-backdrop {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        animation: none !important;
+        transition: none !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-card,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-card,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-card,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-card,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-card {
+        animation: none !important;
+        transition: none !important;
+        will-change: auto !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-arrow-svg,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-item,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-touch-dot,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-arrow-svg,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-item,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-touch-dot,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-arrow-svg,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-item,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-touch-dot,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-arrow-svg,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-item,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-touch-dot,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-arrow-svg,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-item,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-touch-dot {
+        will-change: auto !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-item,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill.is-scrolling,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-item,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill.is-scrolling,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-item,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill.is-scrolling,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-item,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-float-pill,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-float-pill.is-scrolling,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-item,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-float-pill,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-float-pill.is-scrolling {
+        filter: none !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-touch-dot,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-close-btn,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-search,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-chip,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-cancel-btn,
+      :host([data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-confirm-btn,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-touch-dot,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-close-btn,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-search,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-chip,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-cancel-btn,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-confirm-btn,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-float-pill,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-touch-dot,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-close-btn,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-search,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-chip,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-cancel-btn,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-plan-wheel-floating .ag-pw-confirm-btn,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-float-pill,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-touch-dot,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-close-btn,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-search,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-chip,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-cancel-btn,
+      html[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-confirm-btn,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-float-pill,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-touch-dot,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-close-btn,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-search,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-chip,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-cancel-btn,
+      body[data-ag-lite-mode="true"] .ag-plan-wheel-floating .ag-pw-confirm-btn {
+        animation: none !important;
+        transition: none !important;
       }
     `;
   }
@@ -4191,6 +4297,24 @@
 
   let activeStandaloneLangWheelClose = null;
 
+  function resolveWheelEffectiveTone(triggerEl, doc, fallbackTheme) {
+    const pick = (raw) => (raw === 'light' || raw === 'dark') ? raw : '';
+    try {
+      const rootNode = (triggerEl && typeof triggerEl.getRootNode === 'function') ? triggerEl.getRootNode() : null;
+      const fromClosest = pick(triggerEl?.closest?.('[data-panel-tone]')?.getAttribute?.('data-panel-tone'));
+      if (fromClosest) return fromClosest;
+      const fromRootHost = pick(rootNode && rootNode !== doc ? rootNode.host?.getAttribute?.('data-panel-tone') : '');
+      if (fromRootHost) return fromRootHost;
+      const fromDocPopover = pick(doc?.documentElement?.getAttribute?.('data-ag-popover-tone'));
+      if (fromDocPopover) return fromDocPopover;
+      const fromDocPanel = pick(doc?.documentElement?.getAttribute?.('data-panel-tone'));
+      if (fromDocPanel) return fromDocPanel;
+      const fromMeterHost = pick(doc?.getElementById?.('ag-context-meter')?.getAttribute?.('data-panel-tone'));
+      if (fromMeterHost) return fromMeterHost;
+    } catch { }
+    return fallbackTheme === 'light' ? 'light' : 'dark';
+  }
+
   function openLanguageWheelPopover(opts = {}) {
     const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
     const win = opts.win || (typeof window !== 'undefined' ? window : null);
@@ -4199,7 +4323,7 @@
       try { activeStandaloneLangWheelClose({ restoreFocus: false }); } catch { }
     }
     const triggerEl = opts.triggerEl || null;
-    const theme = opts.theme === 'light' ? 'light' : 'dark';
+    const theme = resolveWheelEffectiveTone(triggerEl, doc, opts.theme);
     const rootNode = (triggerEl && typeof triggerEl.getRootNode === 'function') ? triggerEl.getRootNode() : null;
 
     const bodyHost = doc.body || doc.documentElement;
@@ -4244,29 +4368,69 @@
     backdrop.className = 'ag-pw-backdrop';
     backdrop.setAttribute('data-plan-wheel-backdrop', 'language');
     backdrop.setAttribute('data-theme', theme);
+    backdrop.setAttribute('data-panel-tone', theme);
     backdrop.setAttribute('aria-hidden', 'true');
 
     const box = doc.createElement('div');
     box.className = 'ag-plan-wheel-floating';
     box.setAttribute('data-plan-wheel-overlay', 'language');
     box.setAttribute('data-theme', theme);
+    box.setAttribute('data-panel-tone', theme);
     box.setAttribute('data-ag-plugin-i18n', 'true');
+    if (portalHost) {
+      portalHost.setAttribute('data-theme', theme);
+      portalHost.setAttribute('data-panel-tone', theme);
+    }
     if (box.style) {
       if (typeof box.style.setProperty === 'function') {
         box.style.setProperty('pointer-events', 'auto', 'important');
       } else {
         box.style.pointerEvents = 'auto';
       }
+    }
+
+    const syncLangWheelTheme = () => {
+      const nextTone = resolveWheelEffectiveTone(triggerEl, doc, opts.theme);
+      backdrop.setAttribute('data-theme', nextTone);
+      backdrop.setAttribute('data-panel-tone', nextTone);
+      box.setAttribute('data-theme', nextTone);
+      box.setAttribute('data-panel-tone', nextTone);
+      if (portalHost) {
+        portalHost.setAttribute('data-theme', nextTone);
+        portalHost.setAttribute('data-panel-tone', nextTone);
+      }
+      if (!box.style) return;
       try {
-        if (typeof win?.getComputedStyle === 'function' && triggerEl) {
+        const docStyle = doc.documentElement?.style;
+        const hasDocVars = Boolean(
+          docStyle?.getPropertyValue?.('--ag-panel-popover-bg')?.trim()
+          || docStyle?.getPropertyValue?.('--ag-host-accent')?.trim()
+        );
+        const fallbackVarNames = [
+          '--ag-host-accent',
+          '--ag-host-accent-fg',
+          '--ag-host-accent-border',
+          '--ag-host-accent-soft-bg',
+          '--ag-host-accent-on-soft',
+          '--ag-host-font-family'
+        ];
+        if (hasDocVars) {
+          for (const vName of fallbackVarNames) {
+            box.style.removeProperty?.(vName);
+          }
+        } else if (typeof win?.getComputedStyle === 'function' && triggerEl) {
           const cs = win.getComputedStyle(triggerEl);
-          for (const vName of ['--ag-host-accent', '--ag-host-accent-text', '--ag-host-accent-fg', '--ag-host-font-family']) {
+          for (const vName of fallbackVarNames) {
             const val = cs?.getPropertyValue?.(vName)?.trim();
             if (val && typeof box.style.setProperty === 'function') box.style.setProperty(vName, val);
           }
         }
       } catch { }
-    }
+    };
+    syncLangWheelTheme();
+    const onThemePaletteChange = () => {
+      if (!closed) syncLangWheelTheme();
+    };
 
     let pointerStartedInside = false;
     let suppressOutsideClickUntil = 0;
@@ -4509,6 +4673,7 @@
       try { doc.removeEventListener('scroll', onViewportChange, true); } catch { }
       try { win?.removeEventListener?.('resize', onViewportChange); } catch { }
       try { win?.removeEventListener?.('blur', onWinBlurResetPointer); } catch { }
+      try { win?.removeEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
       try { wheelInst?.destroy?.(); } catch { }
       try { backdrop.remove(); } catch { }
       try { box.remove(); } catch { }
@@ -4531,6 +4696,7 @@
     doc.addEventListener('scroll', onViewportChange, true);
     try { win?.addEventListener?.('resize', onViewportChange); } catch { }
     try { win?.addEventListener?.('blur', onWinBlurResetPointer); } catch { }
+    try { win?.addEventListener?.('ag-host-theme-palette-change', onThemePaletteChange); } catch { }
 
     wheelInst = new LanguageBlurWheel(box, {
       doc,
@@ -5004,6 +5170,7 @@
     let activeWheel = null;
     let activeWheelTarget = null;
     let activeWheelContainer = null;
+    let wheelThemeChangeHandler = null;
     let wheelPointerStartedInside = false;
     let wheelSuppressClickUntil = 0;
     let returnFocusEl = null;
@@ -5516,6 +5683,10 @@
         activeWheel = null;
       }
       activeWheelTarget = null;
+      if (wheelThemeChangeHandler) {
+        try { win?.removeEventListener?.('ag-host-theme-palette-change', wheelThemeChangeHandler); } catch { }
+        wheelThemeChangeHandler = null;
+      }
       if (activeWheelContainer) {
         try { activeWheelContainer.remove(); } catch { }
         activeWheelContainer = null;
@@ -5550,8 +5721,6 @@
       const lang = getLang();
       const core = getCore();
       const meta = resolveVisualTierMeta(ps, core);
-      const theme = getTheme() === 'light' ? 'light' : 'dark';
-
       const trigId = target === 'account'
         ? 'direct-country-trigger'
         : (target === 'country' ? 'direct-region-trigger' : 'direct-currency-trigger');
@@ -5560,6 +5729,7 @@
         : (target === 'country' ? 'direct-region-wrap' : 'direct-currency-wrap');
       const trig = triggerEl || getEl(trigId);
       const wrap = getEl(wrapId);
+      const theme = resolveWheelEffectiveTone(trig, doc, getTheme());
       returnFocusEl = trig || null;
       activeWheelTarget = target;
 
@@ -5573,6 +5743,14 @@
       box.setAttribute('data-platinum-preset', prefs.platinumPreset);
       box.setAttribute('data-gold-preset', prefs.goldPreset);
       box.setAttribute('data-theme', theme);
+      box.setAttribute('data-panel-tone', theme);
+      wheelThemeChangeHandler = () => {
+        if (!activeWheelContainer || activeWheelContainer !== box || box.isConnected === false) return;
+        const nextTone = resolveWheelEffectiveTone(trig, doc, getTheme());
+        box.setAttribute('data-theme', nextTone);
+        box.setAttribute('data-panel-tone', nextTone);
+      };
+      try { win?.addEventListener?.('ag-host-theme-palette-change', wheelThemeChangeHandler); } catch { }
 
       const rect = (trig && typeof trig.getBoundingClientRect === 'function')
         ? trig.getBoundingClientRect()

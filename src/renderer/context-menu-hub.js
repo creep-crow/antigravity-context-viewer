@@ -1,17 +1,3 @@
-/**
- * Antigravity 统一上下文右键分发器与原生风菜单模块 (context-menu-hub.js)
- *
- * 第三方实现参考声明：
- * 对话区本地文件链接选择器与右键弹出交互参考自 agy-powertools (MIT License) 的
- * lib/native-ui.js (showFileContextMenu)。
- *
- * 职责：
- * 1. 作为统一 contextmenu 分发器，避免多模块重复注册冲突。
- * 2. 左侧会话行右键：提供「设置状态 › 9 种状态 / 清除状态」、「导出会话」与「更多原生选项」。
- * 3. 对话区本地文件链接右键：提供「在资源管理器中显示 / 在 Finder 中显示」与「复制文件路径」，
- *    对普通文本、普通网页链接、图片与代码块不做任何拦截，保持宿主原生右键。
- * 4. 暴露幂等 start() / dispose() 以支持运行时热切换与启停门禁。
- */
 (function (rootScope) {
   'use strict';
 
@@ -1507,6 +1493,27 @@
           transition: none !important;
         }
       }
+      :host([data-ag-lite-mode="true"]) .ag-cm-menu,
+      :host([data-ag-lite-mode="true"]) .ag-cm-submenu,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-cm-menu,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-cm-submenu,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-cm-menu,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-cm-submenu,
+      html[data-ag-lite-mode="true"] .ag-cm-menu,
+      html[data-ag-lite-mode="true"] .ag-cm-submenu,
+      body[data-ag-lite-mode="true"] .ag-cm-menu,
+      body[data-ag-lite-mode="true"] .ag-cm-submenu {
+        animation: none !important;
+        transition: none !important;
+        will-change: auto !important;
+      }
+      :host([data-ag-lite-mode="true"]) .ag-cm-item,
+      :host-context(html[data-ag-lite-mode="true"]) .ag-cm-item,
+      :host-context(body[data-ag-lite-mode="true"]) .ag-cm-item,
+      html[data-ag-lite-mode="true"] .ag-cm-item,
+      body[data-ag-lite-mode="true"] .ag-cm-item {
+        transition: none !important;
+      }
     `;
   }
 
@@ -1758,6 +1765,7 @@
     let modalHost = null;
     let modalReturnFocusEl = null;
     let modalKeydownHandler = null;
+    let modalThemeChangeHandler = null;
     let modalFocusTimer = null;
     let rescueDockBtn = null;
     let rescueDockRow = null;
@@ -1853,10 +1861,21 @@
     const getLangNow = () => (typeof options.getLang === 'function' ? (options.getLang() || currentLang) : currentLang);
     const getThemeNow = () => (typeof options.getTheme === 'function' ? (options.getTheme() === 'light' ? 'light' : 'dark') : currentTheme);
 
+    function resolvePopoverToneNow(fallbackTheme) {
+      const docTone = doc?.documentElement?.getAttribute?.('data-ag-popover-tone')
+        || doc?.getElementById?.('ag-context-meter')?.getAttribute?.('data-panel-tone')
+        || doc?.documentElement?.getAttribute?.('data-panel-tone')
+        || '';
+      if (docTone === 'light' || docTone === 'dark') return docTone;
+      return fallbackTheme === 'light' ? 'light' : 'dark';
+    }
+
     function syncThemeToNode(targetNode) {
       if (!targetNode) return;
       const theme = getThemeNow();
+      const panelTone = resolvePopoverToneNow(theme);
       try { targetNode.setAttribute?.('data-theme', theme); } catch { }
+      try { targetNode.setAttribute?.('data-panel-tone', panelTone); } catch { }
       if (typeof options.syncThemeTarget === 'function') {
         try { options.syncThemeTarget(targetNode); } catch { }
       }
@@ -1871,6 +1890,9 @@
         for (const panel of Array.from(sr.querySelectorAll?.('.ag-cm-menu, .ag-cm-submenu') || [])) {
           try { panel.setAttribute?.('data-theme', theme); } catch { }
         }
+      }
+      if (modalHost && modalHost.isConnected !== false) {
+        if (!skipHostTargets) syncThemeToNode(modalHost);
       }
       if (htmlGuardHost && htmlGuardHost.isConnected !== false) {
         if (!skipHostTargets) syncThemeToNode(htmlGuardHost);
@@ -2076,6 +2098,44 @@
       try { doc?.addEventListener?.('scroll', onGlobalWindowChange, true); } catch { }
       try { win?.addEventListener?.('resize', onGlobalWindowChange); } catch { }
       try { win?.addEventListener?.('blur', onGlobalWindowChange); } catch { }
+    }
+
+    function isNodeInsideActiveMenu(el) {
+      if (!el || typeof el !== 'object') return false;
+      if (menuHost && (el === menuHost || menuHost.contains?.(el))) return true;
+      if (menuHost?.shadowRoot && (el === menuHost.shadowRoot || menuHost.shadowRoot.contains?.(el))) return true;
+      if (activeMenuEl && (el === activeMenuEl || activeMenuEl.contains?.(el))) return true;
+      if (activeSubmenuEl && (el === activeSubmenuEl || activeSubmenuEl.contains?.(el))) return true;
+      return false;
+    }
+
+    function isValidExportReturnTrigger(el) {
+      if (!el || typeof el !== 'object' || typeof el.focus !== 'function') return false;
+      if (el.isConnected === false) return false;
+      if (el === doc?.body || el === doc?.documentElement) return false;
+      if (el.disabled === true || el.hidden === true) return false;
+      if (el.getAttribute?.('aria-disabled') === 'true' || el.getAttribute?.('aria-hidden') === 'true') return false;
+      if (isNodeInsideActiveMenu(el)) return false;
+      const tag = String(el.tagName || '').toUpperCase();
+      const tabAttr = el.getAttribute?.('tabindex');
+      if (tabAttr !== null && tabAttr !== undefined && tabAttr !== '') {
+        const ti = Number(tabAttr);
+        if (!Number.isFinite(ti) || ti < 0) return false;
+      } else if (typeof el.tabIndex === 'number' && el.tabIndex < 0) {
+        return false;
+      } else if (!['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'].includes(tag) && !el.isContentEditable) {
+        return false;
+      }
+      if (tag === 'A' && !el.hasAttribute?.('href') && (tabAttr === null || tabAttr === undefined || tabAttr === '')) {
+        return false;
+      }
+      return true;
+    }
+
+    function resolveExportReturnTriggerEl() {
+      if (isValidExportReturnTrigger(activeMenuAnchorEl)) return activeMenuAnchorEl;
+      if (isValidExportReturnTrigger(previousFocusEl)) return previousFocusEl;
+      return null;
     }
 
     function closeMenu(opts = {}) {
@@ -2682,6 +2742,10 @@
         try { doc?.removeEventListener?.('keydown', modalKeydownHandler, true); } catch { }
         modalKeydownHandler = null;
       }
+      if (modalThemeChangeHandler) {
+        try { win?.removeEventListener?.('ag-host-theme-palette-change', modalThemeChangeHandler); } catch { }
+        modalThemeChangeHandler = null;
+      }
       if (modalHost) {
         try { modalHost.remove(); } catch { }
         modalHost = null;
@@ -2735,7 +2799,15 @@
       const style = doc.createElement('style');
       style.textContent = `
         * { box-sizing: border-box; font-family: var(--ag-host-font-family, "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-        .backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,0.46); backdrop-filter: blur(4px); }
+        .backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,0.46); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+        :host([data-ag-lite-mode="true"]) .backdrop,
+        :host-context(html[data-ag-lite-mode="true"]) .backdrop,
+        :host-context(body[data-ag-lite-mode="true"]) .backdrop,
+        html[data-ag-lite-mode="true"] .backdrop,
+        body[data-ag-lite-mode="true"] .backdrop {
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
         .card { width: min(390px, 92vw); padding: 16px; border-radius: 12px;
           background: var(--ag-panel-popover-bg, var(--ag-panel-elevated, #1d1e23));
           color: var(--ag-host-fg, #f4f4f6);
@@ -2770,7 +2842,12 @@
         button:disabled { opacity: 0.55; cursor: not-allowed; }
         button.primary { background: var(--ag-host-accent-soft-bg, rgba(59,130,246,0.2));
           color: var(--ag-host-accent-on-soft, inherit); border-color: var(--ag-host-accent-border, #60a5fa); font-weight: 500; }
-        button.danger { background: rgba(239,68,68,0.16); color: #ef4444; border-color: rgba(239,68,68,0.45); font-weight: 500; }
+        button.danger { background: rgba(239,68,68,0.16); color: var(--ag-panel-popover-fg, var(--ag-host-fg, #f4f4f6)); border-color: rgba(239,68,68,0.52); font-weight: 500; }
+        button.danger:hover:not(:disabled) { background: rgba(239,68,68,0.24); border-color: rgba(239,68,68,0.68); }
+        :host([data-panel-tone="light"]) button.danger,
+        :host([data-theme="light"]:not([data-panel-tone="dark"])) button.danger { color: var(--ag-panel-popover-fg, var(--ag-host-fg, #18181b)); }
+        :host([data-theme="dark"][data-panel-tone="light"]) button.danger { color: var(--ag-panel-popover-fg, #18181b); }
+        :host([data-theme="light"][data-panel-tone="dark"]) button.danger { color: var(--ag-panel-popover-fg, #f4f4f6); }
         button.danger:focus-visible { outline: 2px solid #ef4444; outline-offset: 2px; }
       `;
       sr.appendChild(style);
@@ -2825,6 +2902,12 @@
       doc.body.appendChild(host);
       syncThemeToNode(host);
       modalHost = host;
+      if (!started && win && typeof win.addEventListener === 'function') {
+        modalThemeChangeHandler = () => {
+          if (modalHost === host && host.isConnected !== false) syncThemeToNode(host);
+        };
+        try { win.addEventListener('ag-host-theme-palette-change', modalThemeChangeHandler); } catch { }
+      }
 
       let submitting = false;
       const showInlineError = (msg) => {
@@ -4273,9 +4356,14 @@
         });
         exportBtn.addEventListener('click', (ev) => {
           ev?.stopPropagation?.();
+          const returnTriggerEl = resolveExportReturnTriggerEl();
           closeMenu({ restoreFocus: false });
           if (typeof options.onExportSession === 'function') {
-            options.onExportSession({ sessionId, sessionTitle: resolvedTitle });
+            options.onExportSession({
+              sessionId,
+              sessionTitle: resolvedTitle,
+              ...(returnTriggerEl ? { triggerElement: returnTriggerEl } : {})
+            });
           }
         });
         menu.appendChild(exportBtn);
