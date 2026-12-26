@@ -3919,36 +3919,55 @@
         + '</g></svg>';
     }
 
+    function parseNonNegFiniteMs(val) {
+      if (val == null || val === '') return null;
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    }
+
     function buildIpcTimelinePoints(winSec = 90) {
       const nowMs = Date.now();
-      const rawMerged = [...st.ipcLatencySamples, ...st.liveTelemetrySamples].sort((a, b) => a.tsMs - b.tsMs).slice(-120);
-      const baseRenderMs = Math.max(0.6, Number(st.lastCanvasDrawDurationMs || 1.4));
-      if (rawMerged.length === 0) {
-        return [
-          { t: -winSec, v: 1.2, ipcMs: 1.2, rMs: baseRenderMs, renderMs: baseRenderMs, seq: Math.max(1, st.refreshSeq - 2), tsMs: nowMs - winSec * 1000 },
-          { t: -winSec * 0.5, v: 1.4, ipcMs: 1.4, rMs: baseRenderMs + 0.3, renderMs: baseRenderMs + 0.3, seq: Math.max(1, st.refreshSeq - 1), tsMs: nowMs - winSec * 500 },
-          { t: 0, v: 1.2, ipcMs: 1.2, rMs: baseRenderMs, renderMs: baseRenderMs, seq: Math.max(1, st.refreshSeq), tsMs: nowMs }
-        ];
-      }
+      const rawMerged = [...st.ipcLatencySamples, ...st.liveTelemetrySamples]
+        .filter((s) => (
+          s
+          && typeof s === 'object'
+          && (
+            parseNonNegFiniteMs(s.latencyMs ?? s.ipcMs ?? s.ipc) != null
+            || parseNonNegFiniteMs(s.renderMs ?? s.frameMs ?? s.frame) != null
+          )
+        ))
+        .sort((a, b) => (Number(a.tsMs) || 0) - (Number(b.tsMs) || 0))
+        .slice(-120);
+      if (rawMerged.length === 0) return [];
       if (rawMerged.length === 1) {
         const s0 = rawMerged[0];
-        const v0 = Number(s0.latencyMs || 1.2);
-        const r0 = Number(s0.renderMs != null ? s0.renderMs : baseRenderMs);
+        const v0 = parseNonNegFiniteMs(s0.latencyMs ?? s0.ipcMs ?? s0.ipc);
+        const r0 = parseNonNegFiniteMs(s0.renderMs ?? s0.frameMs ?? s0.frame);
+        const ts0 = Number.isFinite(Number(s0.tsMs)) ? Number(s0.tsMs) : nowMs;
+        const t0 = clampNum((ts0 - nowMs) / 1000, -winSec, 0);
         return [
-          { t: -winSec, v: v0, ipcMs: v0, rMs: r0, renderMs: r0, seq: Math.max(1, (s0.seq || 1) - 1), tsMs: nowMs - winSec * 1000 },
-          { t: 0, v: v0, ipcMs: v0, rMs: r0, renderMs: r0, seq: s0.seq || 1, tsMs: s0.tsMs }
+          {
+            t: Number(t0.toFixed(2)),
+            v: v0,
+            ipcMs: v0,
+            rMs: r0,
+            renderMs: r0,
+            seq: s0.seq || 1,
+            tsMs: ts0
+          }
         ];
       }
-      const rawSpanSec = Math.max(0, (rawMerged[rawMerged.length - 1].tsMs - rawMerged[0].tsMs) / 1000);
+      const rawSpanSec = Math.max(0, ((Number(rawMerged[rawMerged.length - 1].tsMs) || nowMs) - (Number(rawMerged[0].tsMs) || nowMs)) / 1000);
       const spreadSpan = rawSpanSec >= winSec * 0.65 ? Math.min(winSec, rawSpanSec) : winSec * 0.94;
       const n = rawMerged.length;
-      const mapped = rawMerged.map((s, idx) => {
+      return rawMerged.map((s, idx) => {
         const frac = n > 1 ? (idx / (n - 1)) : 1;
+        const tsVal = Number.isFinite(Number(s.tsMs)) ? Number(s.tsMs) : nowMs;
         const tVal = rawSpanSec >= winSec * 0.65
-          ? clampNum((s.tsMs - nowMs) / 1000, -winSec, 0)
+          ? clampNum((tsVal - nowMs) / 1000, -winSec, 0)
           : (-spreadSpan * (1 - frac));
-        const v = Number(s.latencyMs || 1.0);
-        const rMs = Number(s.renderMs != null ? s.renderMs : (baseRenderMs + (idx % 3) * 0.35));
+        const v = parseNonNegFiniteMs(s.latencyMs ?? s.ipcMs ?? s.ipc);
+        const rMs = parseNonNegFiniteMs(s.renderMs ?? s.frameMs ?? s.frame);
         return {
           t: Number(tVal.toFixed(2)),
           v,
@@ -3956,33 +3975,9 @@
           rMs,
           renderMs: rMs,
           seq: s.seq || (idx + 1),
-          tsMs: s.tsMs
+          tsMs: tsVal
         };
       });
-      if (mapped[0].t > -winSec + 1.5) {
-        mapped.unshift({
-          t: -winSec,
-          v: mapped[0].v,
-          ipcMs: mapped[0].ipcMs,
-          rMs: mapped[0].rMs,
-          renderMs: mapped[0].renderMs,
-          seq: Math.max(1, mapped[0].seq - 1),
-          tsMs: nowMs - winSec * 1000
-        });
-      }
-      if (mapped[mapped.length - 1].t < -0.15) {
-        const tail = mapped[mapped.length - 1];
-        mapped.push({
-          t: 0,
-          v: tail.v,
-          ipcMs: tail.ipcMs,
-          rMs: tail.rMs,
-          renderMs: tail.renderMs,
-          seq: tail.seq,
-          tsMs: nowMs
-        });
-      }
-      return mapped;
     }
 
     function computeIpcTrangeDiagnostics(trangeStr) {
@@ -4009,9 +4004,9 @@
           max: sorted[sorted.length - 1]
         };
       };
-      const ipcStat = statOf(matched.map((p) => p.ipcMs));
-      const renStat = statOf(matched.map((p) => p.renderMs));
-      const spikes = matched.filter((p) => p.ipcMs > 16.7 || p.renderMs > 16.7);
+      const ipcStat = statOf(matched.map((p) => p.ipcMs).filter((x) => x != null && Number.isFinite(x)));
+      const renStat = statOf(matched.map((p) => p.renderMs).filter((x) => x != null && Number.isFinite(x)));
+      const spikes = matched.filter((p) => (p.ipcMs != null && p.ipcMs > 16.7) || (p.renderMs != null && p.renderMs > 16.7));
       const linkedReqs = (ld.asc || []).filter((r) => {
         const rEnd = Number(r.relSec || 0);
         const rStart = rEnd - Math.max(0.5, Number(r.totalDurationSec || 1));
@@ -5545,9 +5540,12 @@
       if (st.protoLiveDataIpcCache.seq !== st.refreshSeq) {
         const hasRealIpc = st.ipcLatencySamples.length > 0 || st.liveTelemetrySamples.length > 0;
         const ipcPts = hasRealIpc ? buildIpcTimelinePoints(90) : [];
-        const latestIpc = ipcPts.length ? ipcPts[ipcPts.length - 1] : null;
-        const rawLat = latestIpc?.ipcMs ?? st.lastIpcLatencyMs;
-        const rawFrame = latestIpc?.frameMs ?? latestIpc?.renderMs ?? latestIpc?.rMs ?? (st.lastCanvasDrawDurationMs > 0 ? st.lastCanvasDrawDurationMs : null);
+        const latestIpcPt = [...ipcPts].reverse().find((pt) => (pt.ipcMs != null ? pt.ipcMs : pt.v) != null) || null;
+        const latestFramePt = [...ipcPts].reverse().find((pt) => (pt.frameMs ?? pt.renderMs ?? pt.rMs) != null) || null;
+        const rawLat = latestIpcPt ? (latestIpcPt.ipcMs != null ? latestIpcPt.ipcMs : latestIpcPt.v) : st.lastIpcLatencyMs;
+        const rawFrame = latestFramePt
+          ? (latestFramePt.frameMs ?? latestFramePt.renderMs ?? latestFramePt.rMs)
+          : (st.lastCanvasDrawDurationMs > 0 ? st.lastCanvasDrawDurationMs : null);
         const ipcSamples = ipcPts.map((pt) => {
           const tRaw = pt.relSec != null ? pt.relSec : pt.t;
           const ipcRaw = pt.ipcMs != null ? pt.ipcMs : pt.v;
@@ -9876,8 +9874,9 @@
 
         const cobalt = pal.genCobalt || (pal.light ? '#2E74D6' : '#3B87E8');
         const pts = buildIpcTimelinePoints(win);
-        const renPts = pts.map((p) => ({ t: p.t, v: p.rMs }));
-        const maxV = Math.max(24, fspArrMax(pts.map((p) => Math.max(p.v, p.rMs || 0)), 0) * 1.12);
+        const renPts = pts.filter((p) => p.rMs != null).map((p) => ({ t: p.t, v: p.rMs }));
+        const ipcDrawPts = pts.filter((p) => p.v != null);
+        const maxV = Math.max(24, fspArrMax(pts.map((p) => Math.max(p.v ?? 0, p.rMs ?? 0)), 0) * 1.12);
         const plotH = Math.max(8, h - 14);
         const yBudget = 2 + plotH * (1 - clampNum(16.7 / maxV, 0, 1));
 
@@ -9899,7 +9898,7 @@
         ctx.save();
         ctx.translate(x0, 2);
         const renEnd = drawSparkPoints(ctx, pw, plotH, renPts, cobalt, -win, 0, 0.14, 0, maxV);
-        const endPt = drawSparkPoints(ctx, pw, plotH, pts, pal.g, -win, 0, 0.24, 0, maxV);
+        const endPt = drawSparkPoints(ctx, pw, plotH, ipcDrawPts, pal.g, -win, 0, 0.24, 0, maxV);
         if (endPt) {
           drawGlowDot(ctx, Math.min(pw - 2.5, endPt.x), endPt.y, pal.g, 2.1, 0.15, pal);
         }
@@ -15481,14 +15480,16 @@
         updateStopwatchInPlace();
         if (now - st.lastTelemetrySampleAt >= 1000) {
           st.lastTelemetrySampleAt = now;
-          st.liveTelemetrySamples.push({
-            tsMs: Date.now(),
-            latencyMs: Number(Math.max(0.2, st.lastCanvasDrawDurationMs || 0.8).toFixed(2)),
-            seq: st.refreshSeq,
-            kind: 'frame'
-          });
-          if (st.liveTelemetrySamples.length > 120) {
-            st.liveTelemetrySamples.splice(0, st.liveTelemetrySamples.length - 120);
+          if (Number.isFinite(st.lastCanvasDrawDurationMs) && st.lastCanvasDrawDurationMs > 0) {
+            st.liveTelemetrySamples.push({
+              tsMs: Date.now(),
+              renderMs: Number(st.lastCanvasDrawDurationMs.toFixed(2)),
+              seq: st.refreshSeq,
+              kind: 'frame'
+            });
+            if (st.liveTelemetrySamples.length > 120) {
+              st.liveTelemetrySamples.splice(0, st.liveTelemetrySamples.length - 120);
+            }
           }
         }
       }
@@ -16039,12 +16040,17 @@
         st.equivSkipCount += 1;
         st.pendingData = null;
         st.pendingDataDirty = false;
-        const measuredMs = Number(input.ipcLatencyMs ?? input.latencyMs);
-        const latencyMs = Number.isFinite(measuredMs) && measuredMs > 0 ? Number(measuredMs.toFixed(1)) : 0.4;
-        const renderMs = Number(Math.max(0.5, st.lastCanvasDrawDurationMs || 1.2).toFixed(1));
+        const measuredMs = parseNonNegFiniteMs(input.ipcLatencyMs ?? input.latencyMs);
+        const measuredRenderMs = parseNonNegFiniteMs(
+          input.frameMs ?? input.renderMs ?? (st.lastCanvasDrawDurationMs > 0 ? st.lastCanvasDrawDurationMs : null)
+        );
         st.refreshSeq += 1;
-        st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
-        if (st.ipcLatencySamples.length > 120) st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+        if (measuredMs != null) {
+          const latencyMs = Number(measuredMs.toFixed(1));
+          const renderMs = measuredRenderMs != null ? Number(measuredRenderMs.toFixed(1)) : null;
+          st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
+          if (st.ipcLatencySamples.length > 120) st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+        }
         updateStopwatchInPlace();
         if (st.needsRedrawOnVisible) {
           st.needsRedrawOnVisible = false;
@@ -16054,33 +16060,36 @@
         return st.ledger;
       }
 
-      const tStart = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       const nextLedger = core.buildFullSessionLedger(input);
       st.ledgerBuildCount = (st.ledgerBuildCount || 0) + 1;
-      const tEnd = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       st.lastFastPollSig = fastPollSig;
-      const measuredMs = Number(input.ipcLatencyMs ?? input.latencyMs);
-      const latencyMs = Number.isFinite(measuredMs) && measuredMs > 0
-        ? Number(measuredMs.toFixed(1))
-        : Number(Math.max(0.4, tEnd - tStart).toFixed(1));
-      const renderMs = Number(Math.max(0.5, st.lastCanvasDrawDurationMs || (tEnd - tStart) || 1.2).toFixed(1));
+      const measuredMs = parseNonNegFiniteMs(input.ipcLatencyMs ?? input.latencyMs);
+      const measuredRenderMs = parseNonNegFiniteMs(
+        input.frameMs ?? input.renderMs ?? (st.lastCanvasDrawDurationMs > 0 ? st.lastCanvasDrawDurationMs : null)
+      );
       st.refreshSeq += 1;
       if (st.ipcLatencySamples.length === 0 && Array.isArray(input.ipcLatencySamples) && input.ipcLatencySamples.length > 0) {
         for (const s of input.ipcLatencySamples.slice(-120)) {
           if (!s || typeof s !== 'object') continue;
-          const sLat = Number(s.latencyMs ?? s.ipcMs ?? s.ipc);
-          if (!Number.isFinite(sLat)) continue;
-          const sRen = Number(s.renderMs ?? s.frameMs ?? s.frame);
+          const sLat = parseNonNegFiniteMs(s.latencyMs ?? s.ipcMs ?? s.ipc);
+          if (sLat == null) continue;
+          const sRen = parseNonNegFiniteMs(s.renderMs ?? s.frameMs ?? s.frame);
+          const sTs = parseNonNegFiniteMs(s.tsMs);
+          const sSeq = parseNonNegFiniteMs(s.seq);
           st.ipcLatencySamples.push({
-            tsMs: Number.isFinite(Number(s.tsMs)) ? Number(s.tsMs) : Date.now(),
+            tsMs: sTs != null ? sTs : Date.now(),
             latencyMs: sLat,
-            renderMs: Number.isFinite(sRen) ? sRen : renderMs,
-            seq: Number.isFinite(Number(s.seq)) ? Number(s.seq) : st.refreshSeq
+            renderMs: sRen,
+            seq: sSeq != null ? sSeq : st.refreshSeq
           });
         }
       }
-      st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
-      if (st.ipcLatencySamples.length > 120) st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+      if (measuredMs != null) {
+        const latencyMs = Number(measuredMs.toFixed(1));
+        const renderMs = measuredRenderMs != null ? Number(measuredRenderMs.toFixed(1)) : null;
+        st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
+        if (st.ipcLatencySamples.length > 120) st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+      }
 
       const sig = [
         nextLedger.route,
