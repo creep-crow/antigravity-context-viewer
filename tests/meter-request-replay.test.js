@@ -237,6 +237,106 @@ test('buildReplayGenerationBody redacts secrets across prompts and full outgoing
   assert.equal(unredacted.redactionStats.total, 0);
 });
 
+test('buildReplayGenerationBody preserves field sensitivity across schema defaults, examples, and combinators while keeping metadata and opt-out intact', () => {
+  const opaqueSecret = 'opaque-fixture-5544';
+  const secondarySecret = 'opaque-token-7788';
+  const inputTools = [
+    {
+      name: 'foo',
+      description: 'Calls foo endpoint',
+      parameters: {
+        type: 'object',
+        required: ['apiKey', 'region'],
+        properties: {
+          apiKey: {
+            type: 'string',
+            title: 'API Key',
+            description: 'API key used to authenticate with foo',
+            format: 'password',
+            default: opaqueSecret,
+            examples: [opaqueSecret]
+          },
+          authToken: {
+            anyOf: [
+              {
+                type: 'string',
+                example: secondarySecret,
+                const: secondarySecret
+              },
+              { type: 'null' }
+            ]
+          },
+          region: {
+            type: 'string',
+            description: 'Target deployment region',
+            default: 'us-central1',
+            examples: ['us-central1', 'europe-west1']
+          }
+        }
+      }
+    }
+  ];
+
+  const redacted = replayMod.buildReplayGenerationBody({
+    messages: [{ role: 'user', text: 'hi' }],
+    tools: inputTools,
+    redactSecrets: true
+  });
+
+  const serialized = JSON.stringify(redacted.body);
+  assert.equal(
+    serialized.includes(opaqueSecret),
+    false,
+    'serialized replay body must not leak opaque secret from apiKey default/examples'
+  );
+  assert.equal(
+    serialized.includes(secondarySecret),
+    false,
+    'serialized replay body must not leak opaque secret from combinator example/const'
+  );
+
+  const props = redacted.body.tools[0].functionDeclarations[0].parameters.properties;
+  assert.equal(props.apiKey.type, 'string');
+  assert.equal(props.apiKey.title, 'API Key');
+  assert.equal(props.apiKey.description, 'API key used to authenticate with foo');
+  assert.equal(props.apiKey.format, 'password');
+  assert.equal(props.apiKey.default, '[REDACTED_SECRET]');
+  assert.deepEqual(props.apiKey.examples, ['[REDACTED_SECRET]']);
+  assert.equal(props.authToken.anyOf[0].type, 'string');
+  assert.equal(props.authToken.anyOf[0].example, '[REDACTED_SECRET]');
+  assert.equal(props.authToken.anyOf[0].const, '[REDACTED_SECRET]');
+  assert.deepEqual(redacted.body.tools[0].functionDeclarations[0].parameters.required, [
+    'apiKey',
+    'region'
+  ]);
+  assert.equal(props.region.default, 'us-central1');
+  assert.deepEqual(props.region.examples, ['us-central1', 'europe-west1']);
+  assert.equal(redacted.redactionStats.total, 4);
+
+  // Input schema must not be mutated
+  assert.equal(inputTools[0].parameters.properties.apiKey.default, opaqueSecret);
+  assert.deepEqual(inputTools[0].parameters.properties.apiKey.examples, [opaqueSecret]);
+
+  // Opt-out behavior must remain intact
+  const unredacted = replayMod.buildReplayGenerationBody({
+    messages: [{ role: 'user', text: 'hi' }],
+    tools: inputTools,
+    redactSecrets: false
+  });
+  const unredactedSerialized = JSON.stringify(unredacted.body);
+  assert.equal(unredactedSerialized.includes(opaqueSecret), true);
+  assert.equal(unredactedSerialized.includes(secondarySecret), true);
+  assert.equal(
+    unredacted.body.tools[0].functionDeclarations[0].parameters.properties.apiKey.default,
+    opaqueSecret
+  );
+  assert.deepEqual(
+    unredacted.body.tools[0].functionDeclarations[0].parameters.properties.apiKey.examples,
+    [opaqueSecret]
+  );
+  assert.equal(unredacted.redactionStats.total, 0);
+});
+
 test('custom-generation payload forwards temperature when compatible', () => {
   const p = customGenMod.payload(
     { id: 'gpt-4o', upstreamId: 'gpt-4o', protocol: 'chat', output: 4096 },

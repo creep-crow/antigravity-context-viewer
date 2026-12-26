@@ -1211,14 +1211,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
       const fakeXdg = path.join(tmpRoot, 'xdg');
       const fakeCwd = path.join(tmpRoot, 'cwd');
       const packagedLibDir = path.join(tmpRoot, 'packaged-lib');
-      for (const d of [
-        fakeLocalAppData,
-        fakeAppData,
-        fakeHome,
-        fakeXdg,
-        fakeCwd,
-        packagedLibDir
-      ]) {
+      for (const d of [fakeLocalAppData, fakeAppData, fakeHome, fakeXdg, fakeCwd, packagedLibDir]) {
         fs.mkdirSync(d, { recursive: true });
       }
       for (const fileName of installAdditions) {
