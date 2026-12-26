@@ -532,12 +532,18 @@ function cleanupTestTempRoot() {
     if (path.dirname(resolved).toLowerCase() !== baseTempRoot.toLowerCase()) return;
     if (!path.basename(resolved).startsWith('acv-test-run-')) return;
     fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-  } catch {  }
+  } catch {}
 }
 
 process.once('exit', cleanupTestTempRoot);
-process.once('SIGINT', () => { cleanupTestTempRoot(); process.exit(130); });
-process.once('SIGTERM', () => { cleanupTestTempRoot(); process.exit(143); });
+process.once('SIGINT', () => {
+  cleanupTestTempRoot();
+  process.exit(130);
+});
+process.once('SIGTERM', () => {
+  cleanupTestTempRoot();
+  process.exit(143);
+});
 
 let result;
 try {
