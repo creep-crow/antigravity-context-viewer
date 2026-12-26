@@ -880,8 +880,8 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      62,
-      '上游 59 个依赖及下游 runtime-manifest.js、meter-redaction.js、meter-otlp-exporter.js 应全部纳入安装清单'
+      64,
+      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、request-replay.js 应全部纳入安装清单'
     );
     assert.equal(
       new Set(installAdditions).size,
@@ -891,6 +891,31 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
     assert.deepEqual(liveRuntime, manifest.LIVE_RUNTIME_FILES);
     assert.deepEqual(nativePluginFiles, manifest.NATIVE_PLUGIN_FILES);
     assert.deepEqual(vscodeRuntimeFiles, manifest.VSCODE_RUNTIME_FILES);
+    assert.equal(
+      manifest.CORE_SHARED_RUNTIME_FILES.includes('runtime-utils.js'),
+      true,
+      'runtime-utils.js 应保留在跨宿主共享清单 CORE_SHARED_RUNTIME_FILES'
+    );
+    assert.equal(
+      vscodeRuntimeFiles.includes('runtime-utils.js'),
+      true,
+      'runtime-utils.js 应保留在 VS Code 运行时清单 VSCODE_RUNTIME_FILES'
+    );
+    assert.equal(
+      manifest.CORE_DESKTOP_INSTALL_FILES.includes('request-replay.js'),
+      true,
+      'request-replay.js 应纳入桌面安装清单 CORE_DESKTOP_INSTALL_FILES'
+    );
+    assert.equal(
+      manifest.CORE_SHARED_RUNTIME_FILES.includes('request-replay.js'),
+      false,
+      'request-replay.js 仅属桌面依赖，不应进入跨宿主共享清单 CORE_SHARED_RUNTIME_FILES'
+    );
+    assert.equal(
+      vscodeRuntimeFiles.includes('request-replay.js'),
+      false,
+      'request-replay.js 仅属桌面依赖，不应进入 VS Code 运行时清单 VSCODE_RUNTIME_FILES'
+    );
 
     const missingInRelease = installAdditions.filter((f) => !releaseCommon.includes(f));
     const missingInLive = installAdditions.filter((f) => !liveRuntime.includes(f));
@@ -923,6 +948,24 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
 
     const publicApiContract = {
       'runtime-manifest.js': ['composeManifest'],
+      'runtime-utils.js': [
+        'sha256Buffer',
+        'yieldEventLoop',
+        'loadMeterProxySafe',
+        'isTestRuntimeEnv',
+        'sleepSyncMs',
+        'sleepSyncBrief',
+        'isLoopbackHost'
+      ],
+      'request-replay.js': [
+        'hydrateReplayContext',
+        'listReplayModels',
+        'resolveReplayModel',
+        'buildReplayGenerationBody',
+        'estimateReplayCostUsd',
+        'executeReplay',
+        'createReplayManager'
+      ],
       'meter-github-http.js': ['parseCanonicalRepoRedirect', 'shouldKeepAuthHeaderOnRedirect'],
       'meter-star-badge.js': ['getStarBadgeStatusAsync', 'verifyStarBadgeAsync'],
       'meter-community-submit.js': ['encodeGithubBranchPath', 'uploadCommunityImage'],
@@ -1110,39 +1153,53 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
     };
 
     assert.deepEqual([...nodeModules].sort(), Object.keys(publicApiContract).sort());
-    for (const modName of nodeModules) {
-      const mod = require(path.join(LIB_DIR, modName));
-      assert.ok(
-        mod && (typeof mod === 'object' || typeof mod === 'function'),
-        `lib/${modName} 导出无效`
-      );
-      const requiredFns = publicApiContract[modName];
-      assert.ok(
-        Array.isArray(requiredFns) && requiredFns.length > 0,
-        `未配置 lib/${modName} 契约表`
-      );
-      for (const fnName of requiredFns) {
-        assert.equal(typeof mod[fnName], 'function', `lib/${modName} 缺少公开函数 ${fnName}`);
+    const packagedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-w7c-packaged-'));
+    try {
+      for (const fileName of installAdditions) {
+        fs.copyFileSync(path.join(LIB_DIR, fileName), path.join(packagedDir, fileName));
       }
+
+      for (const modName of nodeModules) {
+        const mod = require(path.join(packagedDir, modName));
+        assert.ok(
+          mod && (typeof mod === 'object' || typeof mod === 'function'),
+          `lib/${modName} 导出无效`
+        );
+        const requiredFns = publicApiContract[modName];
+        assert.ok(
+          Array.isArray(requiredFns) && requiredFns.length > 0,
+          `未配置 lib/${modName} 契约表`
+        );
+        for (const fnName of requiredFns) {
+          assert.equal(typeof mod[fnName], 'function', `lib/${modName} 缺少公开函数 ${fnName}`);
+        }
+      }
+
+      const rendererBundle = fs.readFileSync(path.join(packagedDir, 'meter-renderer.js'), 'utf8');
+      assert.ok(rendererBundle.length > 200_000, 'lib/meter-renderer.js 体积异常偏小');
+      assert.doesNotThrow(
+        () => new vm.Script(rendererBundle, { filename: 'lib/meter-renderer.js' }),
+        'lib/meter-renderer.js 必须通过 JS 语法解析'
+      );
+      assert.ok(
+        rendererBundle.includes('PANEL_LANGUAGES') &&
+          rendererBundle.includes('isolateRtlNumericSegments'),
+        'renderer bundle 缺少核心多语言运行时'
+      );
+
+      const pySrc = fs.readFileSync(path.join(packagedDir, 'attachment_scan.py'), 'utf8');
+      assert.ok(
+        pySrc.includes('def ') && pySrc.includes('__main__'),
+        'lib/attachment_scan.py 缺少标准 Python 入口'
+      );
+    } finally {
+      for (const key of Object.keys(require.cache)) {
+        if (key.startsWith(packagedDir)) {
+          delete require.cache[key];
+        }
+      }
+      fs.rmSync(packagedDir, { recursive: true, force: true });
     }
-
-    const rendererBundle = fs.readFileSync(path.join(LIB_DIR, 'meter-renderer.js'), 'utf8');
-    assert.ok(rendererBundle.length > 200_000, 'lib/meter-renderer.js 体积异常偏小');
-    assert.doesNotThrow(
-      () => new vm.Script(rendererBundle, { filename: 'lib/meter-renderer.js' }),
-      'lib/meter-renderer.js 必须通过 JS 语法解析'
-    );
-    assert.ok(
-      rendererBundle.includes('PANEL_LANGUAGES') &&
-        rendererBundle.includes('isolateRtlNumericSegments'),
-      'renderer bundle 缺少核心多语言运行时'
-    );
-
-    const pySrc = fs.readFileSync(path.join(LIB_DIR, 'attachment_scan.py'), 'utf8');
-    assert.ok(
-      pySrc.includes('def ') && pySrc.includes('__main__'),
-      'lib/attachment_scan.py 缺少标准 Python 入口'
-    );
   });
 
   test('5.3 独立隔离沙盒进程批量 require 清单中的 Node 核心模块：纯库零落盘且主入口仅写隔离路径', () => {
@@ -1153,8 +1210,19 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
       const fakeHome = path.join(tmpRoot, 'home');
       const fakeXdg = path.join(tmpRoot, 'xdg');
       const fakeCwd = path.join(tmpRoot, 'cwd');
-      for (const d of [fakeLocalAppData, fakeAppData, fakeHome, fakeXdg, fakeCwd]) {
+      const packagedLibDir = path.join(tmpRoot, 'packaged-lib');
+      for (const d of [
+        fakeLocalAppData,
+        fakeAppData,
+        fakeHome,
+        fakeXdg,
+        fakeCwd,
+        packagedLibDir
+      ]) {
         fs.mkdirSync(d, { recursive: true });
+      }
+      for (const fileName of installAdditions) {
+        fs.copyFileSync(path.join(LIB_DIR, fileName), path.join(packagedLibDir, fileName));
       }
 
       const allNodeModules = installAdditions.filter(
@@ -1185,7 +1253,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
           XDG_CONFIG_HOME: fakeXdg,
           XDG_DATA_HOME: fakeXdg,
           ACV_W7C_MODS: JSON.stringify(pureLibModules),
-          ACV_W7C_LIBDIR: LIB_DIR
+          ACV_W7C_LIBDIR: packagedLibDir
         }
       });
 
@@ -1204,7 +1272,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         assert.deepEqual(
           entries,
           [],
-          `56 个纯库模块加载阶段不应向 ${label} 写入任何文件: ${entries.join(', ')}`
+          `${pureLibModules.length} 个纯库模块加载阶段不应向 ${label} 写入任何文件: ${entries.join(', ')}`
         );
       }
 
@@ -1221,7 +1289,7 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
           XDG_CONFIG_HOME: fakeXdg,
           XDG_DATA_HOME: fakeXdg,
           ACV_W7C_MODS: JSON.stringify(['meter-main.js']),
-          ACV_W7C_LIBDIR: LIB_DIR
+          ACV_W7C_LIBDIR: packagedLibDir
         }
       });
 

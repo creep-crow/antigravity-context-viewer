@@ -677,6 +677,8 @@ test('requests-table and execution-trace expose Replay entry buttons wired to ca
 
 test('runtime-manifest includes request-replay.js and a clean staged INSTALL_ADDITIONS installation runs meter-main IPC setup', () => {
   assert.equal(runtimeManifest.CORE_DESKTOP_INSTALL_FILES.includes('request-replay.js'), true);
+  assert.equal(runtimeManifest.CORE_SHARED_RUNTIME_FILES.includes('request-replay.js'), false);
+  assert.equal(runtimeManifest.VSCODE_RUNTIME_FILES.includes('request-replay.js'), false);
   assert.equal(runtimeManifest.INSTALL_ADDITIONS.includes('request-replay.js'), true);
   assert.equal(runtimeManifest.RESTORE_ADDITIONS.includes('request-replay.js'), true);
   assert.equal(runtimeManifest.LIVE_RUNTIME_FILES.includes('request-replay.js'), true);
