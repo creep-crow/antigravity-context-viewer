@@ -81,10 +81,10 @@ function createMockDom() {
     hasAttribute(k) { return this.attributes.has(k); }
     removeAttribute(k) { this.attributes.delete(k); }
     getClientRects() { return this.hidden ? [] : [{ width: 340, height: 600 }]; }
-    _notifyObservers() {
+    _notifyObservers(addedNodes, removedNodes) {
       for (const ob of observers) {
         if (ob.active && ob.target === this) {
-          ob.cb([{ type: 'childList', target: this }]);
+          ob.cb([{ type: 'childList', target: this, addedNodes, removedNodes }]);
         }
       }
     }
@@ -100,7 +100,7 @@ function createMockDom() {
       }
       child.parentElement = this;
       this.children.push(child);
-      this._notifyObservers();
+      this._notifyObservers([child], []);
       return child;
     }
     insertBefore(child, ref) {
@@ -113,7 +113,7 @@ function createMockDom() {
       child.parentElement = this;
       if (idx >= 0) this.children.splice(idx, 0, child);
       else this.children.push(child);
-      this._notifyObservers();
+      this._notifyObservers([child], []);
       return child;
     }
     replaceChildren(...nodes) {
@@ -127,7 +127,7 @@ function createMockDom() {
       const idx = p.children.indexOf(this);
       if (idx >= 0) p.children.splice(idx, 1);
       this.parentElement = null;
-      p._notifyObservers();
+      p._notifyObservers([], [this]);
     }
     contains(other) {
       let cur = other;
@@ -458,7 +458,7 @@ test('4. 额度视图：脱敏账号、5H/7D 分级、仅开启自动切号显�
   assert.equal(qUnauth.statusText, '未登录');
 });
 
-test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单实例、联动高亮、一次展开与卸载归零', () => {
+test('5. 概览右栏保留新增兄弟节点顺序、单实例、联动高亮、一次展开与卸载归零', () => {
   const { doc, MockMutationObserver, getActiveObservers } = createMockDom();
   const prevMO = global.MutationObserver;
   global.MutationObserver = MockMutationObserver;
@@ -513,10 +513,36 @@ test('5. 概览右栏自然文档流挂载、新增任务后保底末尾、单�
     assert.equal(ctrl.getState().instanceCount, 1);
     assert.equal(scrollBox.lastElementChild.id, compactMod.COMPACT_ROOT_ID);
 
+    const root = scrollBox.lastElementChild;
+    const append = scrollBox.appendChild.bind(scrollBox);
+    let rootAppends = 0;
+    scrollBox.appendChild = child => {
+      if (child === root) rootAppends++;
+      return append(child);
+    };
+    const pluginCard = doc.createElement('section');
+    scrollBox.appendChild(pluginCard);
     const newTask = doc.createElement('div');
-    newTask.textContent = '后台任务 6';
+    const taskButton = doc.createElement('button');
+    taskButton.textContent = 'Background tasks';
+    newTask.appendChild(taskButton);
     scrollBox.appendChild(newTask);
-    assert.equal(scrollBox.lastElementChild.id, compactMod.COMPACT_ROOT_ID);
+    scrollBox.appendChild(pluginCard);
+    assert.equal(newTask.getAttribute('data-ag-ov-slot'), 'fused-tasks');
+    assert.equal(ctrl.render(ctxModel, qModel).rendered, false);
+    assert.equal(rootAppends, 0, '观察器和数据刷新均不得移动已挂载的面板');
+    assert.ok(scrollBox.lastElementChild === pluginCard);
+    assert.ok(root.nextSibling === newTask);
+    assert.equal(ctrl.getState().instanceCount, 1);
+
+    root.remove();
+    assert.equal(ctrl.render(ctxModel, qModel).mounted, true);
+    assert.ok(root.parentElement === scrollBox);
+    assert.equal(rootAppends, 1);
+    doc.body.appendChild(root);
+    assert.equal(ctrl.render(ctxModel, qModel).mounted, true);
+    assert.ok(root.parentElement === scrollBox);
+    assert.equal(rootAppends, 2);
     assert.equal(ctrl.getState().instanceCount, 1);
 
     const msgRow = doc.querySelector('[data-cp-row-key="messages"]');
