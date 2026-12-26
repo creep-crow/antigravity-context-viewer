@@ -7499,21 +7499,6 @@ function localizeAcquisitionSource(val) {
   return s;
 }
 
-function localizeCnyFormatted(str) {
-  if (!str) return '';
-  const s = String(str).trim();
-  const cleanVal = s.replace(/^[折合約\s≈()（）]+/, '').replace(/[()（）]/g, '').trim();
-  if (!cleanVal) return '';
-  return t('plan.cny.approx', { val: cleanVal });
-}
-
-function localizeUnknownLabel(val) {
-  if (val === null || val === undefined || val === '') return t('speed.unknown');
-  const s = String(val).trim();
-  if (s === '未知' || s === 'Unknown' || s.includes('未在当前会话中获取')) return t('speed.unknown');
-  return s;
-}
-
 function translateBackendText(text) {
   const translated = localizeBackendMessage(text);
   if (currentPanelLanguage !== 'zh-CN' && currentPanelLanguage !== 'zh-TW') return translated;
