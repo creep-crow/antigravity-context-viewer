@@ -745,6 +745,50 @@ test('Explicit tracesEndpoint and metricsEndpoint honor exportTraces/exportMetri
   assert.equal(envExplicitRespectsDisable.exportMetrics, false);
   assert.equal(envExplicitRespectsDisable.metricsEndpoint, '');
   assert.equal(envExplicitRespectsDisable.enabled, false);
+
+  // Disabled saved config must not leak stored endpoints/headers into single-signal env overrides
+  const envTracesOnlyWithDisabledStored = otlp.resolveEffectiveOtlpConfig(
+    {
+      enabled: false,
+      endpoint: 'http://127.0.0.1:4318',
+      metricsEndpoint: 'http://127.0.0.1:4318/v1/metrics',
+      headers: { Authorization: 'Bearer disabled-stored-token' }
+    },
+    {
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'http://localhost:9999/v1/traces'
+    }
+  );
+  assert.equal(envTracesOnlyWithDisabledStored.enabled, true);
+  assert.equal(envTracesOnlyWithDisabledStored.configuredViaEnv, true);
+  assert.equal(envTracesOnlyWithDisabledStored.exportTraces, true);
+  assert.equal(envTracesOnlyWithDisabledStored.tracesEndpoint, 'http://localhost:9999/v1/traces');
+  assert.equal(envTracesOnlyWithDisabledStored.exportMetrics, false);
+  assert.equal(envTracesOnlyWithDisabledStored.metricsEndpoint, '');
+  assert.equal(envTracesOnlyWithDisabledStored.endpoint, '');
+  assert.deepEqual(envTracesOnlyWithDisabledStored.headers, {});
+
+  const envMetricsOnlyWithDisabledStored = otlp.resolveEffectiveOtlpConfig(
+    {
+      enabled: false,
+      endpoint: 'http://127.0.0.1:4318',
+      tracesEndpoint: 'http://127.0.0.1:4318/v1/traces',
+      headers: { Authorization: 'Bearer disabled-stored-token' }
+    },
+    {
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://localhost:9999/v1/metrics'
+    }
+  );
+  assert.equal(envMetricsOnlyWithDisabledStored.enabled, true);
+  assert.equal(envMetricsOnlyWithDisabledStored.configuredViaEnv, true);
+  assert.equal(envMetricsOnlyWithDisabledStored.exportTraces, false);
+  assert.equal(envMetricsOnlyWithDisabledStored.tracesEndpoint, '');
+  assert.equal(envMetricsOnlyWithDisabledStored.exportMetrics, true);
+  assert.equal(
+    envMetricsOnlyWithDisabledStored.metricsEndpoint,
+    'http://localhost:9999/v1/metrics'
+  );
+  assert.equal(envMetricsOnlyWithDisabledStored.endpoint, '');
+  assert.deepEqual(envMetricsOnlyWithDisabledStored.headers, {});
 });
 
 test('HTTP 200 OTLP partialSuccess records rejection and warning without marking full success or retrying', async () => {
