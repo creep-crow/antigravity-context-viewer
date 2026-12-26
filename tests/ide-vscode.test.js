@@ -1713,3 +1713,61 @@ test('status-bar freshness: 缓存退避、账号不匹配、过期与异常状�
   assert.equal(staleFr.text.includes('status.quota'), false);
   assert.equal(staleFr.tooltip.includes('status.quota'), false);
 });
+
+test('status-bar integration: 额度抓取 Promise reject 或同步抛错时渲染 $(warning)、[Error] 与错误提示', async () => {
+  const sessId = '22222222-2222-2222-2222-222222222222';
+  const mockHub = { pid: 3003, port: 51333, origin: 'http://127.0.0.1:51333', hostKind: 'vscode' };
+  const baseOpts = {
+    platform: 'win32',
+    discoverLiveDaemonHubs: () => [mockHub],
+    inspectProcessCommandLines: async () => new Map([[3003, 'agy.exe --hub']]),
+    connect: async () => ({
+      call: async () => ({
+        trajectorySummaries: {
+          [sessId]: {
+            summary: 'Rejected Quota Test',
+            lastModifiedTime: 1700000000000,
+            stepCount: 3
+          }
+        }
+      })
+    }),
+    getPluginSettings: () => ({}),
+    collect: async () => ({
+      latest: { model: 'gemini-4-neon:high', actual: 50000, budget: 200000 },
+      cascadeModelConfigs: [],
+      modelCapabilitiesById: {}
+    })
+  };
+
+  const rejectedSummary = await ideBridge.buildIdeStatusSummary({
+    ...baseOpts,
+    fetchQuotaSnapshotFromHost: async () => {
+      throw new Error('ECONNREFUSED');
+    }
+  });
+  const rejectedBar = formatStatusBarState(rejectedSummary, {
+    lowQuotaThresholdPct: 20,
+    lang: 'en'
+  });
+  assert.equal(rejectedBar.isWarning, true);
+  assert.match(rejectedBar.text, /^\$\(warning\)/);
+  assert.match(rejectedBar.text, /50K \(25%\)/);
+  assert.match(rejectedBar.text, /\[Error\]/);
+  assert.ok(rejectedBar.tooltip.includes(t('en', 'status.quotaFreshnessError')));
+
+  const syncThrowSummary = await ideBridge.buildIdeStatusSummary({
+    ...baseOpts,
+    fetchQuotaSnapshotFromHost: () => {
+      throw new Error('sync_boom');
+    }
+  });
+  const syncThrowBar = formatStatusBarState(syncThrowSummary, {
+    lowQuotaThresholdPct: 20,
+    lang: 'en'
+  });
+  assert.equal(syncThrowBar.isWarning, true);
+  assert.match(syncThrowBar.text, /^\$\(warning\)/);
+  assert.match(syncThrowBar.text, /\[Error\]/);
+  assert.ok(syncThrowBar.tooltip.includes(t('en', 'status.quotaFreshnessError')));
+});
