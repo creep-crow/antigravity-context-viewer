@@ -29,7 +29,6 @@ function createDeferred() {
 }
 
 async function waitForCondition(predicate, label = 'condition', timeoutMs = 5000) {
-  // An arbitrary number of setImmediate turns can pass before a pending disk read finishes.
   const deadline = performance.now() + timeoutMs;
   while (!predicate()) {
     if (performance.now() >= deadline) throw new Error(`Timed out waiting for ${label}`);
@@ -121,7 +120,6 @@ test('indexAll and indexSession missing-path fallback perform zero sync readdirS
     `Expected zero sync fs calls, saw: ${JSON.stringify(syncCalls)}`
   );
 
-  // Also test indexSession missing-path fallback without transcriptPath
   const singleSummary = await index.indexSession({ cascadeId: ids[0] }, { force: true });
   assert.equal(singleSummary.mode, 'full');
   assert.equal(syncCalls.length, 0, `Expected zero sync fs calls in indexSession fallback`);
@@ -152,7 +150,6 @@ test('runIndexAll bounds concurrency to indexConcurrency (default 8 and custom 4
     ]);
   }
 
-  // Test 1: default indexConcurrency === 8
   const defaultGates = new Map();
   let inFlight = 0;
   let maxInFlight = 0;
@@ -186,13 +183,11 @@ test('runIndexAll bounds concurrency to indexConcurrency (default 8 and custom 4
   assert.equal(inFlight, 8, 'default worker pool must have 8 sessions in flight concurrently');
   assert.equal(maxInFlight, 8, 'default worker pool must cap concurrency at 8');
 
-  // Release 3 gates and verify exactly 3 more sessions start
   const firstBatch = [...defaultGates.values()].slice(0, 3);
   for (const g of firstBatch) g.resolve();
   await waitForCondition(() => startedCount === 11, 'next 3 sessions dispatched');
   assert.equal(maxInFlight, 8, 'in-flight workers must never exceed 8');
 
-  // Release remaining gates until all complete
   const drainInterval = setInterval(() => {
     for (const g of defaultGates.values()) g.resolve();
   }, 5);
@@ -206,7 +201,6 @@ test('runIndexAll bounds concurrency to indexConcurrency (default 8 and custom 4
   assert.equal(defaultSummary.full, totalSessions);
   assert.equal(maxInFlight, 8);
 
-  // Test 2: custom indexConcurrency === 4
   const customGates = new Map();
   let customInFlight = 0;
   let customMaxInFlight = 0;
@@ -312,7 +306,6 @@ test('concurrent indexing matches serial execution for cache, summaries, append,
     serialIdx.searchSessions({ keyword: '检索测试11' })
   );
 
-  // Incremental append on one session + unchanged reuse on others
   const appendedLine = `${JSON.stringify({
     type: 'USER_INPUT',
     createdAt: 1700005000000,
@@ -327,14 +320,12 @@ test('concurrent indexing matches serial execution for cache, summaries, append,
   assert.deepEqual(poolAppend, serialAppend);
   assert.equal(poolIdx.searchSessions({ keyword: 'appendedTailAnchorToken' }).total, 1);
 
-  // Missing-session cache pruning
   fs.rmSync(path.join(appDataDir, 'brain', ids[0]), { recursive: true, force: true });
   const poolAfterPrune = await poolIdx.indexAll();
   assert.equal(poolAfterPrune.totalJobs, ids.length - 1);
   assert.equal(poolIdx.getStats().sessionCount, ids.length - 1);
   assert.equal(poolIdx.searchSessions({ keyword: 'parityItem0' }).total, 0);
 
-  // Forced-reindex coalescing during active non-forced indexAll
   const p1 = poolIdx.indexAll();
   const p2 = poolIdx.indexAll({ force: true });
   const [res1, res2] = await Promise.all([p1, p2]);
@@ -362,7 +353,6 @@ test('discoverTranscriptJobsAsync preserves deduplication precedence, WSL async 
     { directBrainDir: true, nested: false }
   );
 
-  // Sync discoverTranscriptJobs remains synchronous and returns a Map
   const syncJobs = discoverTranscriptJobs({
     appDataDirs: [rootA, rootB],
     brainDir: explicitBrain
@@ -380,14 +370,12 @@ test('discoverTranscriptJobsAsync preserves deduplication precedence, WSL async 
   assert.equal(asyncJobs.get('b-only').transcriptPath, pathBOnly);
   assert.equal(asyncJobs.get('brain-only').transcriptPath, pathExplicitBrain);
 
-  // locateTranscriptInBrainDirAsync and locateTranscriptForCascadeAsync
   assert.equal(await locateTranscriptInBrainDirAsync('dup-id', path.join(rootA, 'brain')), pathA);
   assert.equal(
     await locateTranscriptForCascadeAsync('brain-only', [rootA, rootB], fs, [explicitBrain]),
     pathExplicitBrain
   );
 
-  // Async WSL root probing with zero sync fs calls
   const fakeWslUnc = path.join(rootDir, 'fake-wsl-unc');
   const wslAgDir = path.join(fakeWslUnc, 'Ubuntu-24.04', 'home', 'alice', '.gemini', 'antigravity');
   fs.mkdirSync(wslAgDir, { recursive: true });
@@ -416,7 +404,6 @@ test('discoverTranscriptJobsAsync preserves deduplication precedence, WSL async 
   assert.equal(wslSyncCalls, 0);
   assert.equal(wslRoots.length, 1);
 
-  // Custom sync-only mock fs (no .promises, no fsp) falls back cleanly
   const mockTranscript = path.join('/virtual-root', 'brain', 'mock-cid', 'transcript.jsonl');
   const syncOnlyMockFs = {
     readdirSync(dir) {
@@ -468,7 +455,6 @@ test('indexAll isolates EACCES transcript read errors, updates lastIndexSummary,
       ])
     );
   }
-  // Create a session that will be deleted before the failing reindex to verify pruneMissing runs
   const prunedPath = writeTranscript(appDataDir, 'sess-stale', [
     {
       type: 'USER_INPUT',
@@ -495,7 +481,6 @@ test('indexAll isolates EACCES transcript read errors, updates lastIndexSummary,
       }
       activeOpens += 1;
       try {
-        // Stagger sibling reads to mimic concurrent pool activity
         await new Promise((resolve) => setImmediate(resolve));
         return await fs.promises.open(filePath, ...rest);
       } finally {
@@ -511,14 +496,12 @@ test('indexAll isolates EACCES transcript read errors, updates lastIndexSummary,
     fsp: instrumentedFsp
   });
 
-  // Prime cache with sess-stale and sess-003 present
   const initialSummary = await index.indexAll();
   assert.equal(initialSummary.totalJobs, 6);
   assert.equal(initialSummary.full, 6);
   assert.equal(index.getStats().sessionCount, 6);
   assert.equal(index.searchSessions({ keyword: 'stalePrunedToken' }).total, 1);
 
-  // Remove sess-stale from disk and inject EACCES on sess-003 during forced full reindex
   fs.rmSync(path.dirname(path.dirname(path.dirname(prunedPath))), {
     recursive: true,
     force: true
@@ -562,7 +545,6 @@ test('indexAll isolates EACCES transcript read errors, updates lastIndexSummary,
     'sess-005'
   ]);
 
-  // Allow extra event loop ticks and verify no post-settlement mutations occurred
   await new Promise((resolve) => setImmediate(resolve));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(openEventsAfterSettle.length, 0);
@@ -633,14 +615,11 @@ test('indexSession and indexAll handle ENOENT between stat and open, mid-stream 
     fsp: customFsp
   });
 
-  // Initial successful index so edge-appendfail is cached with a valid tailAnchor
   const firstRun = await index.indexAll();
   assert.equal(firstRun.totalJobs, 4);
   assert.equal(firstRun.full, 4);
   assert.ok(pathOk);
 
-  // Append a line to edge-appendfail so indexSession takes the incremental append path,
-  // then inject open/read failures across edge-enoent, edge-midread, and edge-appendfail
   fs.appendFileSync(
     pathAppendFail,
     `${JSON.stringify({
@@ -652,7 +631,6 @@ test('indexSession and indexAll handle ENOENT between stat and open, mid-stream 
   );
   mode = 'inject';
 
-  // Force reindex on edge-enoent and edge-midread via indexSession, and run append->full fallback on edge-appendfail
   const enoentRes = await index.indexSession(
     { cascadeId: 'edge-enoent', transcriptPath: pathEnoent },
     { force: true }
@@ -687,7 +665,6 @@ test('indexSession and indexAll handle ENOENT between stat and open, mid-stream 
   });
   assert.equal(index.getSession('edge-appendfail'), null);
 
-  // Full indexAll with all three failing transcripts still completes cleanly for edge-ok
   const secondRun = await index.indexAll({ force: true });
   assert.equal(secondRun.totalJobs, 4);
   assert.equal(secondRun.full, 1);
@@ -778,7 +755,6 @@ test('runBoundedAsyncPool stops pulling new items and drains in-flight sibling w
   });
 
   await waitForCondition(() => started.length === 2, 'initial 2 workers started');
-  // Yield several ticks after worker 0 has thrown; pool must still wait for worker 1
   for (let i = 0; i < 5; i += 1) {
     await new Promise((resolve) => setImmediate(resolve));
   }
@@ -794,7 +770,6 @@ test('runBoundedAsyncPool stops pulling new items and drains in-flight sibling w
   assert.deepEqual(started, ['item-0', 'item-1']);
   assert.deepEqual(mutations, ['completed:item-1']);
 
-  // Verify first error is preserved when multiple in-flight workers reject
   const firstErr = new Error('primary-error');
   const secondErr = new Error('secondary-error');
   const gate2 = createDeferred();

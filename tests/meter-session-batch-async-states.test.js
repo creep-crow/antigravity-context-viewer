@@ -499,7 +499,6 @@ test('preview failure (non-ok and rejected) keeps submit disabled, shows localiz
   assert.ok(retryBtn);
   assert.equal(retryBtn.textContent, 'Retry preview');
 
-  // Programmatic submit while confirmToken is empty must abort and never invoke delete
   previewMode = 'empty-token';
   const blockedRes = await ctrl.submitConfirmedAction();
   assert.equal(blockedRes.ok, false);
@@ -507,7 +506,6 @@ test('preview failure (non-ok and rejected) keeps submit disabled, shows localiz
   assert.equal(destructiveCalls.length, 0);
   assert.equal(submitBtn.disabled, true);
 
-  // Rejected promise on retry keeps submit disabled and displays rejection error
   previewMode = 'reject';
   env.doc.querySelector('[data-testid="ag-batch-confirm-retry-preview"]').click();
   await flushAsync();
@@ -515,7 +513,6 @@ test('preview failure (non-ok and rejected) keeps submit disabled, shows localiz
   assert.equal(submitBtn.disabled, true);
   assert.ok(errEl.textContent.includes('Disk access denied'));
 
-  // Successful retry recovers modal to ready state and enables submit
   previewMode = 'ok';
   env.doc.querySelector('[data-testid="ag-batch-confirm-retry-preview"]').click();
   await flushAsync();
@@ -567,7 +564,6 @@ test('history drawer shows loading state, renders localized error + retry on fai
   const historyBtn = env.doc.querySelector('[data-testid="ag-batch-history-btn"]');
   const historyDrawer = env.doc.querySelector('[data-testid="ag-batch-history-list"]');
 
-  // Opening drawer while pending shows loading row, not empty text
   historyBtn.click();
   assert.equal(historyDrawer.hidden, false);
   assert.equal(historyDrawer.getAttribute('data-history-state'), 'loading');
@@ -576,7 +572,6 @@ test('history drawer shows loading state, renders localized error + retry on fai
   assert.equal(loadingRow.textContent, 'Loading backup history...');
   assert.equal(env.doc.querySelector('[data-testid="ag-batch-history-empty"]'), null);
 
-  // Resolve initial pending with non-ok response -> error row with Retry button
   pendingTx.resolve({ ok: false });
   await flushAsync();
   assert.equal(historyDrawer.getAttribute('data-history-state'), 'error');
@@ -587,7 +582,6 @@ test('history drawer shows loading state, renders localized error + retry on fai
   assert.equal(retryBtn.textContent, 'Retry');
   assert.equal(errRow.textContent.includes('No batch backup transactions yet'), false);
 
-  // Retry triggers rejected promise -> error row with rejection message
   txMode = 'reject';
   retryBtn.click();
   await flushAsync();
@@ -598,14 +592,12 @@ test('history drawer shows loading state, renders localized error + retry on fai
       .textContent.includes('Storage offline')
   );
 
-  // Retry succeeds with transactions -> ready state with restore row
   txMode = 'ok';
   env.doc.querySelector('[data-testid="ag-batch-history-retry"]').click();
   await flushAsync();
   assert.equal(historyDrawer.getAttribute('data-history-state'), 'ready');
   assert.ok(env.doc.querySelector('[data-testid="ag-batch-restore-tx-1"]'));
 
-  // Refresh with valid empty transactions -> shows historyEmpty only when ready & empty
   txMode = 'empty';
   await ctrl.refreshHistoryList();
   assert.equal(historyDrawer.getAttribute('data-history-state'), 'ready');
@@ -684,7 +676,6 @@ test('localized copy renders in zh-CN, zh-TW, and en with zero hardcoded English
     ctrl.enterSelectionMode();
     ctrl.selectSession('sess-1');
 
-    // 1. Impact file count + submit action error fallback
     await ctrl.openConfirmDialog('delete');
     assert.equal(
       env.doc.querySelector('[data-testid="ag-batch-impact-sessions"]').textContent,
@@ -698,7 +689,6 @@ test('localized copy renders in zh-CN, zh-TW, and en with zero hardcoded English
         .textContent.includes(spec.expectedActionErr)
     );
 
-    // 2. Preview error + retry button
     ctrl.closeConfirmDialog({ restoreFocus: false });
     previewShouldFail = true;
     await ctrl.openConfirmDialog('delete');
@@ -713,15 +703,12 @@ test('localized copy renders in zh-CN, zh-TW, and en with zero hardcoded English
     );
     ctrl.closeConfirmDialog({ restoreFocus: false });
 
-    // 3. Export error fallback
     await ctrl.executeExportBatch('md');
     assert.ok(toasts[toasts.length - 1].msg.includes(spec.expectedExportErr));
 
-    // 4. Undo error fallback
     await ctrl.triggerUndo('tx-missing');
     assert.ok(toasts[toasts.length - 1].msg.includes(spec.expectedUndoErr));
 
-    // 5. History error fallback
     const histRes = await ctrl.refreshHistoryList();
     assert.equal(histRes.ok, false);
     const copy = batchUi.resolveBatchCopy(spec.lang);
@@ -732,7 +719,6 @@ test('localized copy renders in zh-CN, zh-TW, and en with zero hardcoded English
 });
 
 test('migration confirm Enter key returns after preview refresh and requires explicit confirmation for loading, error, and changed-target paths', async () => {
-  // 1. Loading preview keyboard path
   {
     const env = createMockDomEnv();
     const initialPreview = createDeferred();
@@ -776,7 +762,6 @@ test('migration confirm Enter key returns after preview refresh and requires exp
     assert.equal(modal.getAttribute('data-preview-state'), 'loading');
     assert.equal(submitBtn.disabled, true);
 
-    // Press Enter while first preview is still loading
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     refreshedPreview.resolve({
       ok: true,
@@ -797,12 +782,10 @@ test('migration confirm Enter key returns after preview refresh and requires exp
     await openPromise;
     await flushAsync();
 
-    // Preview became ready, but migrate_project must NOT have executed in the same Enter invocation
     assert.equal(modal.getAttribute('data-preview-state'), 'ready');
     assert.equal(submitBtn.disabled, false);
     assert.equal(migrateCalls.length, 0);
 
-    // Subsequent explicit Enter executes migrate_project with the refreshed token
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     await flushAsync();
     assert.equal(migrateCalls.length, 1);
@@ -812,7 +795,6 @@ test('migration confirm Enter key returns after preview refresh and requires exp
     ctrl.dispose();
   }
 
-  // 2. Error preview keyboard path
   {
     const env = createMockDomEnv();
     let previewMode = 'error';
@@ -862,14 +844,12 @@ test('migration confirm Enter key returns after preview refresh and requires exp
     const targetInput = env.doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
     const submitBtn = env.doc.querySelector('[data-testid="ag-batch-confirm-submit"]');
 
-    // Pressing Enter while preview still fails keeps modal in error and never migrates
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     await flushAsync();
     assert.equal(modal.getAttribute('data-preview-state'), 'error');
     assert.equal(submitBtn.disabled, true);
     assert.equal(migrateCalls.length, 0);
 
-    // Pressing Enter when preview recovers transitions to ready WITHOUT migrating in the same invocation
     previewMode = 'ok';
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     await flushAsync();
@@ -877,7 +857,6 @@ test('migration confirm Enter key returns after preview refresh and requires exp
     assert.equal(submitBtn.disabled, false);
     assert.equal(migrateCalls.length, 0);
 
-    // Subsequent explicit Enter executes migrate_project
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     await flushAsync();
     assert.equal(migrateCalls.length, 1);
@@ -887,7 +866,6 @@ test('migration confirm Enter key returns after preview refresh and requires exp
     ctrl.dispose();
   }
 
-  // 3. Changed-target keyboard path
   {
     const env = createMockDomEnv();
     const previewTargets = [];
@@ -938,19 +916,16 @@ test('migration confirm Enter key returns after preview refresh and requires exp
 
     assert.equal(backupEl.textContent, '/bak/alpha');
 
-    // User edits target input and presses Enter without firing change first
     targetInput.value = 'D:/Projects/Beta';
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     await flushAsync();
 
-    // First Enter refreshes preview for Beta and returns without executing migrate_project
     assert.deepEqual(previewTargets, ['D:/Projects/Alpha', 'D:/Projects/Beta']);
     assert.equal(modal.getAttribute('data-preview-state'), 'ready');
     assert.equal(submitBtn.disabled, false);
     assert.equal(backupEl.textContent, '/bak/beta');
     assert.equal(migrateCalls.length, 0);
 
-    // Second explicit Enter executes migrate_project with Beta's refreshed token
     targetInput.dispatchEvent({ type: 'keydown', key: 'Enter' });
     await flushAsync();
     assert.equal(migrateCalls.length, 1);

@@ -1000,7 +1000,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
   const midMtime = nowMs - 4 * 24 * 60 * 60 * 1000;
   const recentMtime = nowMs - 2 * 60 * 60 * 1000;
 
-  // Multi-session fixture spanning two appDataDirs, including duplicate conversationId merge and sort ties.
   for (let i = 0; i < 12; i += 1) {
     const cid = `conv-pool-${String(i).padStart(2, '0')}`;
     const brainDir = path.join(appDirPrimary, 'brain', cid);
@@ -1035,7 +1034,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
     await writeAgedFile(path.join(brainDir, 'notes.md'), `# Notes ${i}\n`, midMtime);
   }
 
-  // Duplicate conversationId in secondary appDataDir to verify deterministic discovery-order merge.
   const dupCid = 'conv-pool-01';
   const dupBrainSec = path.join(appDirSecondary, 'brain', dupCid);
   await writeAgedFile(path.join(appDirSecondary, 'conversations', `${dupCid}.db`), 3072, oldMtime);
@@ -1046,7 +1044,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
     recentMtime
   );
 
-  // Secondary-only session to verify multi-dir discovery.
   const secOnlyCid = 'conv-sec-only';
   await writeAgedFile(
     path.join(appDirSecondary, 'conversations', `${secOnlyCid}.pb`),
@@ -1132,7 +1129,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
   );
   assert.equal(parallelWarm.metrics.readdirCount, 0);
 
-  // Instrumented fs wrapper to assert bounded concurrency and zero sync existsSync calls.
   let activeLstats = 0;
   let peakLstats = 0;
   let syncExistsCalls = 0;
@@ -1164,7 +1160,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
     fs: instrumentedFs
   });
 
-  // 1) Multi-session bounded parallelism: scanConcurrency=3, statConcurrency=1 => peak lstats <= 3 and >= 2
   activeLstats = 0;
   peakLstats = 0;
   syncExistsCalls = 0;
@@ -1179,7 +1174,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
   assert.ok(peakLstats <= 3, `期望并发度不超过上限 3，实际 peakLstats=${peakLstats}`);
   assert.deepEqual(normalizeForCompare(boundedRes), normalizeForCompare(serialCold));
 
-  // 2) Single-session per-probe bounded parallelism: statConcurrency=3 => peak lstats <= 3 and >= 2
   activeLstats = 0;
   peakLstats = 0;
   syncExistsCalls = 0;
@@ -1194,7 +1188,6 @@ test('6. 有界并发池扫描：多目录合并与排序确定性、并发上�
   assert.ok(peakLstats >= 2, `单会话并发探测期望 peakLstats >= 2，实际 ${peakLstats}`);
   assert.ok(peakLstats <= 3, `单会话并发探测期望 peakLstats <= 3，实际 ${peakLstats}`);
 
-  // 3) Invalid concurrency values clamp safely to >= 1.
   const clampedRes = await parallelScanner.scanAllSessionsStorage({
     nowMs,
     minAgeDays: 3,
@@ -1272,7 +1265,6 @@ test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟�
           queuedSessionTouched = true;
         }
         if (p.endsWith(`${failCid}.pb`)) {
-          // Ensure both the outer delayed sibling and inner sibling probe are in-flight before rejecting.
           await Promise.all([delayedSiblingEntered, innerSiblingEntered]);
           const err = Object.assign(new Error('Injected EIO on failCid.pb'), { code: 'EIO' });
           failTriggeredResolve();
@@ -1359,7 +1351,6 @@ test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟�
       }
     );
 
-  // Wait until failCid has actually rejected while both inner and outer siblings remain held.
   await failTriggered;
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal(
@@ -1368,7 +1359,6 @@ test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟�
     '在途兄弟工作协程未排空前，scanAllSessionsStorage 不得提前向调用方抛出拒绝'
   );
 
-  // Release inner sibling probe first; outer delayed sibling is still in-flight so pool must still wait.
   releaseInnerSibling();
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal(
@@ -1377,7 +1367,6 @@ test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟�
     '外部延迟兄弟会话未排空前，scanAllSessionsStorage 仍不得提前拒绝'
   );
 
-  // Release the delayed sibling so all in-flight workers drain cleanly before propagating the first error.
   releaseDelayedSibling();
   await scanPromise;
 
@@ -1387,7 +1376,6 @@ test('7. 有界并发池错误排空：单会话拒绝时先排空在途兄弟�
   assert.equal(delayedSiblingLstatFinishedBeforeReject, true, '外层延迟兄弟会话应在拒绝前排空');
 
   const cacheSizeAtReject = scanner.getCacheSize();
-  // Wait to ensure no lingering callbacks or cache mutations occur after the caller observed rejection.
   await new Promise((resolve) => setTimeout(resolve, 40));
   await new Promise((resolve) => setImmediate(resolve));
 

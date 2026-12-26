@@ -959,12 +959,39 @@
         cursor: not-allowed;
       }
       .ag-sbm-export-chk {
+        appearance: none;
+        -webkit-appearance: none;
         margin: 0;
-        width: 13px;
-        height: 13px;
-        accent-color: var(--ag-host-accent, currentColor);
+        width: 14px;
+        height: 14px;
+        min-width: 14px;
+        min-height: 14px;
+        padding: 0;
+        border-radius: 4px;
+        box-sizing: border-box;
+        border: 1px solid var(--ag-host-control-border, var(--ag-host-border));
+        background-color: var(--ag-panel-row-bg, transparent);
+        display: inline-grid;
+        place-content: center;
+        vertical-align: middle;
         cursor: inherit;
         flex-shrink: 0;
+        transition: opacity 130ms ease;
+      }
+      .ag-sbm-export-chk:hover:not(:disabled) {
+        border-color: var(--ag-host-accent-border, var(--ag-host-accent, currentColor));
+      }
+      .ag-sbm-export-chk:checked {
+        background-color: var(--ag-host-accent, var(--primary, #3274f6));
+        border-color: var(--ag-host-accent, var(--primary, #3274f6));
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.7 9.6 3.5'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 10px 10px;
+      }
+      .ag-sbm-export-chk:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
       }
       .ag-sbm-export-chk:focus-visible {
         outline: 2px solid var(--ag-host-accent, currentColor);
@@ -1888,7 +1915,6 @@
       return currentTheme;
     }
 
-    // Refresh only the mounted surfaces. Rebuilding a pending preview would lose its input and focus.
     function syncBatchPalette(event) {
       if (disposed || !started) return;
       const light = event?.detail?.isLight;

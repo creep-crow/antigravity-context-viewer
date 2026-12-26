@@ -72,7 +72,6 @@ function seedSession(sandbox, sessionId, { payloadBytes = 0, label = 'test' } = 
 
   const transcriptPath = path.join(logsDir, 'transcript.jsonl');
   if (payloadBytes > 0) {
-    // Deterministic pseudo-random buffer to avoid OS sparse-file shortcuts
     const chunk = crypto.createHash('sha256').update(`${sessionId}-${label}`).digest();
     const buf = Buffer.allocUnsafe(payloadBytes);
     for (let off = 0; off < payloadBytes; off += chunk.length) {
@@ -181,7 +180,7 @@ function createReadCountingFs(trackedPayloadRoot) {
 test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms event-loop stall with <=2x read amplification', async (t) => {
   const sandbox = createSandbox(t, 'acv-async-160m-');
   const SESSION_COUNT = 40;
-  const PAYLOAD_BYTES_PER_SESSION = 4 * 1024 * 1024; // 4 MiB * 40 = 160 MiB
+  const PAYLOAD_BYTES_PER_SESSION = 4 * 1024 * 1024;
   const sessions = [];
   let totalTrackedBytes = 0;
   let totalTrackedFiles = 0;
@@ -242,17 +241,14 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
     `delete max event-loop stall expected < 25 ms, got ${delBench.maxStallMs.toFixed(2)} ms (elapsed=${delBench.elapsedMs.toFixed(1)} ms)`
   );
 
-  // Verify manifest schemaVersion & transcriptBrainIndex preserved
   const manifest = JSON.parse(fs.readFileSync(delBench.result.manifestPath, 'utf8'));
   assert.equal(manifest.schemaVersion, 1);
   assert.equal(manifest.sessions.length, SESSION_COUNT);
   assert.ok(manifest.transcriptBrainIndex[sessionIds[0]]?.transcriptSha256);
 
-  // Verify source directories were deleted
   assert.equal(fs.existsSync(sessions[0].sessionDir), false);
   assert.equal(fs.existsSync(sessions[SESSION_COUNT - 1].sessionDir), false);
 
-  // Now benchmark async undo on all 40 sessions (160 MiB)
   tracker.reset();
   const undoBench = await measureEventLoopStall(() =>
     dispatchSessionBatchAction(
@@ -288,7 +284,6 @@ test('async streaming pipeline: 40 sessions (160 MiB) delete & undo stay <25ms e
     `undo max event-loop stall expected < 25 ms, got ${undoBench.maxStallMs.toFixed(2)} ms (elapsed=${undoBench.elapsedMs.toFixed(1)} ms)`
   );
 
-  // Spot-check byte-for-byte restoration on first, middle, and last sessions
   for (const idx of [0, 19, 39]) {
     const s = sessions[idx];
     verifyDirectoryMatchesManifestSync(s.sessionDir, s.initialManifest, fs);
@@ -306,7 +301,6 @@ test('async integrity guards: staged corruption during after_backup_session and 
     label: 's2'
   });
 
-  // 1. Corrupt staged backup file during after_backup_session -> delete must abort with BACKUP_VERIFY_FAILED_ABORT_DELETE
   const delToken1 = issueBatchConfirmToken({
     action: 'delete',
     sessionIds: [s1.sessionId, s2.sessionId]
@@ -345,7 +339,6 @@ test('async integrity guards: staged corruption during after_backup_session and 
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
 
-  // 2. Delete cleanly, then corrupt backup file before undo -> undo must abort with SHA256_INTEGRITY_MISMATCH
   const delToken2 = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
   const cleanDelete = await dispatchSessionBatchAction(
     {
@@ -456,7 +449,6 @@ test('async fallback: custom sync-only options.fs without fs.promises falls back
     label: 'syncfb'
   });
 
-  // Build a sync-only fs wrapper that explicitly lacks fs.promises
   const syncOnlyFs = {};
   for (const key of Object.keys(fs)) {
     if (key === 'promises') continue;
@@ -506,7 +498,6 @@ test('async undo atomicity: corrupting only second backup leaves all live direct
   });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
-  // Seed metadata & tags before delete
   const pinRes = await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts);
   assert.equal(pinRes.ok, true);
   const tagRes = await dispatchSessionBatchAction(
@@ -529,7 +520,6 @@ test('async undo atomicity: corrupting only second backup leaves all live direct
   assert.equal(fs.existsSync(s1.sessionDir), false);
   assert.equal(fs.existsSync(s2.sessionDir), false);
 
-  // Corrupt ONLY the second session's backup
   const backup2Transcript = path.join(
     delRes.backupDir,
     'files',
@@ -606,7 +596,6 @@ test('async undo commit failure: mid-swap rename error rolls back already-placed
   );
   assert.equal(delRes.ok, true);
 
-  // Inject EIO when renaming staged s2 into its live directory (after s1 has already been renamed!)
   const failingFs = Object.create(fs);
   const failingPromises = Object.create(fs.promises);
   failingPromises.rename = async (src, dest) => {
@@ -651,7 +640,6 @@ test('async undo commit failure: mid-swap rename error rolls back already-placed
   assert.ok(txRec);
   assert.equal(txRec.undoneAt, null);
 
-  // A subsequent clean undo must still succeed completely
   const retryUndo = await dispatchSessionBatchAction(
     {
       action: 'undo',
@@ -676,7 +664,6 @@ test('async undo commit failure: manifest write error rolls back both live direc
   });
   const sessionIds = [s1.sessionId, s2.sessionId];
 
-  // 1. Test delete -> undo where manifest.json write fails AFTER live dirs & batchMeta/tags were mutated
   assert.equal(
     (await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok,
     true
@@ -751,7 +738,6 @@ test('async undo commit failure: manifest write error rolls back both live direc
   );
   assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
 
-  // Clean undo succeeds after rollback
   const cleanUndo = await dispatchSessionBatchAction(
     { action: 'undo', txId: delRes.txId },
     sandbox.opts
@@ -760,7 +746,6 @@ test('async undo commit failure: manifest write error rolls back both live direc
   verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
 
-  // 2. Test migrate (existing live dirs swapped to prevSwapDir) -> undo where manifest.json write fails
   const migToken = issueBatchConfirmToken({
     action: 'migrate_project',
     sessionIds,
@@ -807,7 +792,6 @@ test('async undo commit failure: manifest write error rolls back both live direc
   assert.equal(failedMigUndo.code, 'EIO');
   assert.equal(failedMigUndo.rolledBack, true);
 
-  // Live dirs must be swapped back to their migrated project2Dir state
   verifyDirectoryMatchesManifestSync(s1.sessionDir, migratedS1Manifest, fs);
   verifyDirectoryMatchesManifestSync(s2.sessionDir, migratedS2Manifest, fs);
   const migStateAfterFail = getSessionBatchState(sandbox.opts);
@@ -818,7 +802,6 @@ test('async undo commit failure: manifest write error rolls back both live direc
     null
   );
 
-  // Clean undo of migrate now restores original project1Dir files and metadata
   const cleanMigUndo = await dispatchSessionBatchAction(
     { action: 'undo', txId: migRes.txId },
     sandbox.opts
@@ -1961,7 +1944,6 @@ test('batchUpdateTagsAsync rollback preserves independent edits to both unrelate
   assert.deepEqual(partialTx.sessionIds, [sC.sessionId]);
   assert.equal(partialTx.undoneAt, null);
 
-  // Recover the skipped session C via Undo without touching A or B and while preserving independent-c
   const undoPartialRes = await dispatchSessionBatchAction(
     { action: 'undo', txId: failedRes.txId },
     sandbox.opts
@@ -2025,7 +2007,6 @@ test('intentional clear via dispatchSessionTagsAction is preserved across subseq
   assert.deepEqual(stateAfterAdd.userTags[sA.sessionId], ['other']);
   assert.deepEqual(stateAfterAdd.sessions[sA.sessionId]?.tags, ['other']);
 
-  // Undo restores the cleared state in userTags and subsequent batch add still does not resurrect 'seed'
   const undoRes = await dispatchSessionBatchAction(
     {
       action: 'undo',
@@ -2049,7 +2030,6 @@ test('intentional clear via dispatchSessionTagsAction is preserved across subseq
   assert.deepEqual(addAfterUndo.tagsBySession[sA.sessionId], ['third']);
   assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['third']);
 
-  // Removing the last tag via dispatchSessionTagsAction is also preserved across batch add
   const removeLastRes = await dispatchSessionTagsAction(
     { action: 'remove', sessionId: sA.sessionId, tag: 'third' },
     { stateDir: sandbox.stateDir, autoIndex: false }
@@ -2078,7 +2058,6 @@ test('batch update_tags Undo preserves independent tag edit interleaved after un
     label: 'interleaveA'
   });
 
-  // Seed session with ["seed"]
   const seedRes = await dispatchSessionBatchAction(
     {
       action: 'update_tags',
@@ -2091,8 +2070,6 @@ test('batch update_tags Undo preserves independent tag edit interleaved after un
   assert.equal(seedRes.ok, true);
   assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['seed']);
 
-  // Intercept the first unlocked read of session_user_tags_v1.json and let the independent
-  // dispatcher add "independent" before batch update_tags takes the tag lock.
   const tagsFilePath = path.resolve(path.join(sandbox.stateDir, USER_TAGS_FILENAME));
   const tagsLockPath = `${tagsFilePath}.lock`;
   let interleaved = false;
@@ -2140,7 +2117,6 @@ test('batch update_tags Undo preserves independent tag edit interleaved after un
   const stateBeforeUndo = getSessionBatchState(sandbox.opts);
   assert.deepEqual(stateBeforeUndo.userTags[sA.sessionId], ['seed', 'independent', 'batch']);
 
-  // Undo only the batch transaction; "independent" must be preserved
   const undoRes = await dispatchSessionBatchAction(
     { action: 'undo', txId: batchRes.txId },
     sandbox.opts
@@ -2202,7 +2178,6 @@ test('tag store dispatcher does not publish stale cache when set or clear rename
   assert.equal(seedSet.ok, true);
   assert.deepEqual(seedSet.tags, ['original']);
 
-  // Failed rename during set must leave ["original"] on disk AND in the same dispatcher's cache
   failNextRename = true;
   await assert.rejects(
     () =>
@@ -2227,7 +2202,6 @@ test('tag store dispatcher does not publish stale cache when set or clear rename
   assert.equal(cloudAfterFailedSet.totalSessions, 1);
   assert.deepEqual(cloudAfterFailedSet.cloud, [{ tag: 'original', count: 1 }]);
 
-  // Failed rename during clear must also leave ["original"] on disk AND in the same dispatcher's cache
   failNextRename = true;
   await assert.rejects(
     () =>
@@ -2251,7 +2225,6 @@ test('tag store dispatcher does not publish stale cache when set or clear rename
   assert.equal(cloudAfterFailedClear.totalSessions, 1);
   assert.deepEqual(cloudAfterFailedClear.cloud, [{ tag: 'original', count: 1 }]);
 
-  // Once persistence succeeds, clear updates both disk and cache cleanly
   const clearOk = await dispatcher.dispatchSessionTagsAction({
     action: 'clear',
     sessionId: sA.sessionId
@@ -2430,7 +2403,6 @@ test('batchUpdateTagsAsync and batchUpdateTags refuse unsafe Undo when rollback 
     assert.deepEqual(stateAfterFail.userTags[sA.sessionId], ['old']);
     assert.deepEqual(stateAfterFail.userTags[sB.sessionId], ['new', 'unrelated']);
 
-    // Direct Undo must refuse safely instead of dropping "unrelated" from B
     const unsafeUndoRes =
       modeLabel === 'async'
         ? await undoBatchTransactionAsync(failedRes.txId, sandbox.opts)
@@ -2612,7 +2584,6 @@ test('batchUpdateTagsAsync and batchUpdateTags keep A in recovery when rollback 
     assert.ok(partialTx && partialTx.partial === true);
     assert.deepEqual(partialTx.sessionIds, [sA.sessionId, sB.sessionId]);
 
-    // Undo recovers BOTH A=["old"] and B=["old", "unrelated"]
     const undoRes =
       modeLabel === 'async'
         ? await undoBatchTransactionAsync(failedRes.txId, sandbox.opts)
@@ -2722,7 +2693,6 @@ test('successful update_tags Undo preserves independent edit made at before_comm
 });
 
 test('post_verify read-back failure after successful rename rolls back session_batch_meta_v1.json and session_user_tags_v1.json', async (t) => {
-  // Case 1: session_batch_meta_v1.json post_verify failure (async and sync)
   for (const modeLabel of ['async', 'sync']) {
     const sandbox = createSandbox(t, `acv-post-verify-meta-${modeLabel}-`);
     const sA = seedSession(sandbox, 'cf100001-1111-4111-8111-111111111111', {
@@ -2845,7 +2815,6 @@ test('post_verify read-back failure after successful rename rolls back session_b
     );
   }
 
-  // Case 2: session_user_tags_v1.json post_verify failure in tag store dispatcher (set & clear) and batchUpdateTagsAsync
   {
     const sandbox = createSandbox(t, 'acv-post-verify-tags-');
     const sA = seedSession(sandbox, 'cf200001-1111-4111-8111-111111111111', {
@@ -2907,7 +2876,6 @@ test('post_verify read-back failure after successful rename rolls back session_b
       true
     );
 
-    // 2a: tag store set post_verify failure
     armPostVerifyFail = true;
     await assert.rejects(
       () =>
@@ -2933,7 +2901,6 @@ test('post_verify read-back failure after successful rename rolls back session_b
       { tag: 'original', count: 1 }
     ]);
 
-    // 2b: tag store clear post_verify failure
     armPostVerifyFail = true;
     await assert.rejects(
       () =>
@@ -2955,7 +2922,6 @@ test('post_verify read-back failure after successful rename rolls back session_b
       ['original']
     );
 
-    // 2c: batchUpdateTagsAsync user-tags post_verify failure
     const txCountBefore = getSessionBatchState(sandbox.opts).transactions.length;
     armPostVerifyFail = true;
     const batchFailRes = await dispatchSessionBatchAction(
@@ -2975,7 +2941,6 @@ test('post_verify read-back failure after successful rename rolls back session_b
 });
 
 test('undoBatchTransactionAsync compensates manifest.json on post_verify read-back EIO and surfaces failed compensation', async (t) => {
-  // Case 1: Delete Undo — one-shot post-rename readFile EIO on manifest.json followed by ordinary retry
   {
     const sandbox = createSandbox(t, 'acv-undo-manifest-pv-del-');
     const sA = seedSession(sandbox, 'cf300001-1111-4111-8111-111111111111', {
@@ -3076,7 +3041,6 @@ test('undoBatchTransactionAsync compensates manifest.json on post_verify read-ba
     assert.equal(fs.existsSync(sA.sessionDir), false);
     assert.equal((await verifyBackupIntegrityAsync(delRes.txId, sandbox.opts)).ok, true);
 
-    // Ordinary retry must restore both session files and tags/pin (not TX_ALREADY_UNDONE)
     const retryRes = await dispatchSessionBatchAction(
       { action: 'undo', txId: delRes.txId },
       sandbox.opts
@@ -3095,7 +3059,6 @@ test('undoBatchTransactionAsync compensates manifest.json on post_verify read-ba
     assert.equal(manifestAfterRetry.undoneAt, txAfterRetry.undoneAt);
   }
 
-  // Case 2: Tag-only Undo — one-shot post-rename readFile EIO on manifest.json followed by ordinary retry
   {
     const sandbox = createSandbox(t, 'acv-undo-manifest-pv-tags-');
     const sT = seedSession(sandbox, 'cf300002-2222-4222-8222-222222222222', {
@@ -3197,7 +3160,6 @@ test('undoBatchTransactionAsync compensates manifest.json on post_verify read-ba
     assert.equal(manifestAfterRetry.undoneAt, txAfterRetry.undoneAt);
   }
 
-  // Case 3: Failed manifest compensation after post_verify failure surfaces rolledBack:false & rollbackErrors
   {
     const sandbox = createSandbox(t, 'acv-undo-manifest-pv-rbfail-');
     const sF = seedSession(sandbox, 'cf300003-3333-4333-8333-333333333333', {
@@ -3269,7 +3231,6 @@ test('undoBatchTransactionAsync compensates manifest.json on post_verify read-ba
     );
   }
 
-  // Case 4: Pre-rename failure on manifest.json does NOT trigger a compensating manifest write
   {
     const sandbox = createSandbox(t, 'acv-undo-manifest-prerename-');
     const sP = seedSession(sandbox, 'cf300004-4444-4444-8444-444444444444', {
@@ -3327,5 +3288,223 @@ test('undoBatchTransactionAsync compensates manifest.json on post_verify read-ba
     );
     assert.equal(retryRes.ok, true);
     assert.equal(fs.existsSync(sP.sessionDir), true);
+  }
+});
+
+test('PR594 audit fixes: quarantine late-write sync, conflict-safe recreate rollback, compensation failure retry, WAL crash recovery, concurrency settle, emptyDir validation, and export preflight', async (t) => {
+  const cp = require('node:child_process');
+  const {
+    batchExportSessions,
+    listBatchTransactions
+  } = require('../lib/meter-session-batch');
+
+  {
+    const sandbox = createSandbox(t, 'acv-pr594-p01-race-');
+    const s1 = seedSession(sandbox, 'e1000001-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'race'
+    });
+    const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
+    const delRes = await dispatchSessionBatchAction(
+      { action: 'delete', sessionIds: [s1.sessionId], confirmed: true, confirmToken: delToken },
+      {
+        ...sandbox.opts,
+        faultHook({ phase }) {
+          if (phase === 'before_delete_session') {
+            fs.appendFileSync(s1.transcriptPath, '\nLATE_MESSAGE_APPENDED\n', 'utf8');
+            fs.writeFileSync(path.join(s1.sessionDir, 'late-note.txt'), 'late-file', 'utf8');
+          }
+        }
+      }
+    );
+    assert.equal(delRes.ok, true);
+    const undoRes = await undoBatchTransactionAsync(delRes.txId, sandbox.opts);
+    assert.equal(undoRes.ok, true);
+    assert.equal(fs.readFileSync(s1.transcriptPath, 'utf8').includes('LATE_MESSAGE_APPENDED'), true);
+    assert.equal(fs.readFileSync(path.join(s1.sessionDir, 'late-note.txt'), 'utf8'), 'late-file');
+  }
+
+  {
+    const sandbox = createSandbox(t, 'acv-pr594-p01-recreate-');
+    const s1 = seedSession(sandbox, 'e1000002-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'recreate'
+    });
+    const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
+    const failRes = await dispatchSessionBatchAction(
+      { action: 'delete', sessionIds: [s1.sessionId], confirmed: true, confirmToken: delToken },
+      {
+        ...sandbox.opts,
+        faultHook({ phase }) {
+          if (phase === 'before_commit_meta') {
+            fs.mkdirSync(s1.sessionDir, { recursive: true });
+            fs.writeFileSync(path.join(s1.sessionDir, 'new.txt'), 'post-removal', 'utf8');
+            throw new Error('COMMIT_FAIL');
+          }
+        }
+      }
+    );
+    assert.equal(failRes.ok, false);
+    assert.equal(failRes.rolledBack, true);
+    assert.equal(fs.existsSync(s1.transcriptPath), true);
+    assert.equal(fs.readFileSync(path.join(s1.sessionDir, 'new.txt'), 'utf8'), 'post-removal');
+  }
+
+  for (const action of ['delete', 'archive_cleanup']) {
+    const sandbox = createSandbox(t, `acv-pr594-p11-${action}-`);
+    const s1 = seedSession(sandbox, 'e1000003-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: `p11-${action}`
+    });
+    const token = issueBatchConfirmToken({ action, sessionIds: [s1.sessionId] });
+    let injectIo = false;
+    const fsp = {
+      ...fs.promises,
+      open: async (p, ...args) => {
+        if (injectIo && String(p).endsWith('transcript.jsonl')) {
+          throw Object.assign(new Error('TEMP_IO'), { code: 'EIO' });
+        }
+        return fs.promises.open(p, ...args);
+      }
+    };
+    const failRes = await dispatchSessionBatchAction(
+      { action, sessionIds: [s1.sessionId], confirmed: true, confirmToken: token },
+      {
+        ...sandbox.opts,
+        fs: { ...fs, promises: fsp },
+        faultHook({ phase }) {
+          if (phase === 'before_commit_meta') {
+            injectIo = true;
+            throw new Error('META_FAIL');
+          }
+        }
+      }
+    );
+    injectIo = false;
+    assert.equal(failRes.ok, false);
+    assert.equal(failRes.rolledBack, false);
+    assert.equal((await verifyBackupIntegrityAsync(failRes.txId, sandbox.opts)).ok, true);
+    assert.equal(
+      listBatchTransactions(sandbox.opts).transactions.some((tx) => tx.txId === failRes.txId),
+      true
+    );
+    const retryRes = await undoBatchTransactionAsync(failRes.txId, sandbox.opts);
+    assert.equal(retryRes.ok, true);
+    assert.equal(fs.existsSync(s1.transcriptPath), true);
+  }
+
+  {
+    const sandbox = createSandbox(t, 'acv-pr594-p12-crash-');
+    const s1 = seedSession(sandbox, 'e1000004-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'crash1'
+    });
+    const s2 = seedSession(sandbox, 'e1000005-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'crash2'
+    });
+    const payload = {
+      action: 'delete',
+      sessionIds: [s1.sessionId, s2.sessionId],
+      confirmed: true,
+      confirmToken: issueBatchConfirmToken({
+        action: 'delete',
+        sessionIds: [s1.sessionId, s2.sessionId]
+      })
+    };
+    const childCode = `const b=require(${JSON.stringify(path.resolve(__dirname, '../lib/meter-session-batch.js'))});b.dispatchSessionBatchAction(${JSON.stringify(payload)},{...${JSON.stringify(sandbox.opts)},faultHook({phase,index}){if(phase==='before_delete_session'&&index===1)process.exit(87)}})`;
+    const crash = cp.spawnSync(process.execPath, ['-e', childCode], { encoding: 'utf8' });
+    assert.equal(crash.status, 87);
+    assert.equal(fs.existsSync(s1.sessionDir), false);
+    assert.equal(fs.existsSync(s2.sessionDir), true);
+    assert.equal(listBatchTransactions(sandbox.opts).transactions.length >= 1, true);
+    const undoRes = await undoBatchTransactionAsync('', sandbox.opts);
+    assert.equal(undoRes.ok, true);
+    assert.deepEqual(undoRes.restoredIds, [s1.sessionId]);
+    assert.equal(fs.existsSync(s1.sessionDir), true);
+    assert.equal(fs.existsSync(s2.sessionDir), true);
+  }
+
+  {
+    const sandbox = createSandbox(t, 'acv-pr594-p22-stage-');
+    const s1 = seedSession(sandbox, 'e1000006-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'stage'
+    });
+    for (const name of ['fail', 'slow']) {
+      fs.mkdirSync(path.join(s1.sessionDir, name), { recursive: true });
+      fs.writeFileSync(path.join(s1.sessionDir, name, 'a'), 'fixture', 'utf8');
+    }
+    const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+    const fsp = {
+      ...fs.promises,
+      mkdir: async (p, ...args) => {
+        if (String(p).includes('.staging') && path.basename(p) === 'slow') await pause(150);
+        if (String(p).includes('.staging') && path.basename(p) === 'fail') {
+          await pause(25);
+          throw Object.assign(new Error('simulated mkdir EIO'), { code: 'EIO' });
+        }
+        return fs.promises.mkdir(p, ...args);
+      }
+    };
+    const token = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
+    const res = await dispatchSessionBatchAction(
+      { action: 'delete', sessionIds: [s1.sessionId], confirmed: true, confirmToken: token },
+      { ...sandbox.opts, fs: { ...fs, promises: fsp } }
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'EIO');
+    const backupsRoot = path.join(sandbox.stateDir, 'session_batch_backups');
+    assert.equal(fs.readdirSync(backupsRoot).length, 0);
+    await pause(250);
+    assert.equal(fs.readdirSync(backupsRoot).length, 0);
+  }
+
+  {
+    const sandbox = createSandbox(t, 'acv-pr594-p23-emptydir-');
+    const s1 = seedSession(sandbox, 'e1000007-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'emptydir'
+    });
+    const token = issueBatchConfirmToken({ action: 'delete', sessionIds: [s1.sessionId] });
+    const delRes = await dispatchSessionBatchAction(
+      { action: 'delete', sessionIds: [s1.sessionId], confirmed: true, confirmToken: token },
+      sandbox.opts
+    );
+    assert.equal(delRes.ok, true);
+    const manifest = JSON.parse(fs.readFileSync(delRes.manifestPath, 'utf8'));
+    manifest.sessions[0].emptyDirs = ['../escape-dir'];
+    fs.writeFileSync(delRes.manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+    const undoEscape = await undoBatchTransactionAsync(delRes.txId, sandbox.opts);
+    assert.equal(undoEscape.ok, false);
+    assert.equal(undoEscape.code, 'PATH_ESCAPE_BLOCKED');
+  }
+
+  {
+    const sandbox = createSandbox(t, 'acv-pr594-p24-preflight-');
+    const s1 = seedSession(sandbox, 'e1000008-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'preflight1'
+    });
+    const s2 = seedSession(sandbox, 'e1000009-1111-4111-8111-111111111111', {
+      payloadBytes: 4 * 1024,
+      label: 'preflight2'
+    });
+    const outDir = path.join(sandbox.rootDir, 'export-out');
+    fs.mkdirSync(outDir, { recursive: true });
+    await assert.rejects(
+      () =>
+        batchExportSessions(
+          {
+            format: 'md',
+            sessionIds: [s1.sessionId, s2.sessionId],
+            outputDir: outDir,
+            outputPath: s2.sessionDir
+          },
+          sandbox.opts
+        ),
+      (err) => err && err.code === 'EPERM'
+    );
+    assert.equal(fs.readdirSync(outDir).length, 0);
   }
 });

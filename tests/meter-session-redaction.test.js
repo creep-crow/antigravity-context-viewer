@@ -106,7 +106,6 @@ function writeSecretTranscriptFixture(tmpDir, cid, secrets) {
     }
   ];
 
-  // Use native Antigravity transcript step format recognized by parseTranscriptForExportAsync
   const nativeSteps = [
     {
       step_index: 1,
@@ -209,7 +208,6 @@ test('1. redactText redacts all credential categories while preserving Markdown,
     assert.equal(res.text.includes(secret), false, `Expected secret to be redacted: ${secret}`);
   }
 
-  // Preserves structure, headings, code fences, valid JSON, and LLM token metrics
   assert.ok(res.text.startsWith('# Heading\n\n```json\n'));
   const fenceMatch = res.text.match(/```json\n([\s\S]*?)\n```/);
   assert.ok(fenceMatch, 'JSON code fence should remain intact');
@@ -222,12 +220,10 @@ test('1. redactText redacts all credential categories while preserving Markdown,
   assert.equal(parsedJson.openai_key, '[REDACTED_API_KEY]');
   assert.equal(parsedJson.custom_secret, '[REDACTED_SECRET]');
 
-  // Emails and paths preserved when redactPiiAndPaths is false
   assert.ok(res.text.includes(s.email));
   assert.ok(res.text.includes(s.posixPath));
   assert.ok(res.text.includes(s.winPath));
 
-  // Stats recorded
   assert.ok(stats.total >= 12);
   assert.ok(stats.categories.privateKeys >= 1);
   assert.ok(stats.categories.oauthTokens >= 3);
@@ -238,7 +234,6 @@ test('1. redactText redacts all credential categories while preserving Markdown,
   assert.ok(stats.categories.querySecrets >= 1);
   assert.ok(stats.categories.envSecrets >= 1);
 
-  // PII and paths masked when redactPiiAndPaths is true
   const piiStats = createRedactionStats();
   const piiRes = redactText(input, {
     redactSecrets: true,
@@ -253,7 +248,6 @@ test('1. redactText redacts all credential categories while preserving Markdown,
   assert.equal(piiStats.categories.emails, 1);
   assert.equal(piiStats.categories.paths, 2);
 
-  // Verbatim passthrough when both disabled
   const rawRes = redactText(input, { redactSecrets: false, redactPiiAndPaths: false });
   assert.equal(rawRes.text, input);
   assert.equal(rawRes.stats.total, 0);
@@ -319,14 +313,12 @@ test('2. exportSessionTranscriptAsync redacts Markdown, HTML, PDF print-HTML, an
       ]) {
         assert.equal(body.includes(sec), false, `${label} should redact ${sec}`);
       }
-      // Emails & paths remain unmasked when redactPiiAndPaths is default (false)
       assert.ok(
         body.includes(secrets.email),
         `${label} should keep email when redactPiiAndPaths is false`
       );
     }
 
-    // With redactPiiAndPaths: true, emails and attachment/local paths are also masked
     const piiMdRes = await exportSessionTranscriptAsync(
       { ...commonPayload, format: 'md', redactPiiAndPaths: true },
       { appDataDir: tmpDir }
@@ -337,7 +329,6 @@ test('2. exportSessionTranscriptAsync redacts Markdown, HTML, PDF print-HTML, an
     assert.ok(piiMdRes.redactionStats.categories.emails >= 1);
     assert.ok(piiMdRes.redactionStats.categories.paths >= 1);
 
-    // With redactSecrets: false, original secrets are exported verbatim
     const rawMdRes = await exportSessionTranscriptAsync(
       { ...commonPayload, format: 'md', redactSecrets: false, redactPiiAndPaths: false },
       { appDataDir: tmpDir }
@@ -348,7 +339,6 @@ test('2. exportSessionTranscriptAsync redacts Markdown, HTML, PDF print-HTML, an
     assert.ok(rawMdRes.content.includes(secrets.ghpKey));
     assert.ok(rawMdRes.content.includes(secrets.jwt));
 
-    // Source transcript.jsonl on disk is never modified
     assert.equal(fs.readFileSync(transcriptPath, 'utf8'), rawJsonl);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -594,7 +584,6 @@ test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, 
   assert.equal(chkSecrets.checked, true, 'Secret redaction switch must be ON by default');
   assert.equal(chkPii.checked, false, 'Emails and local paths checkbox must be OFF by default');
 
-  // 1. Default export sends redactSecrets: true, redactPiiAndPaths: false and reports count
   await submitBtn.trigger('click');
   assert.equal(exportCalls[0].redactSecrets, true);
   assert.equal(exportCalls[0].redactPiiAndPaths, false);
@@ -608,7 +597,6 @@ test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, 
     'English summary should not mislabel masked paths/emails as secrets'
   );
 
-  // 2. Copy Markdown sends the same redaction settings and reports singular count accurately
   chkPii.checked = true;
   await copyMdBtn.trigger('click');
   assert.equal(exportCalls[1].format, 'md');
@@ -620,7 +608,6 @@ test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, 
     `Status should include singular redacted count, got: ${statusEl.textContent}`
   );
 
-  // 3. Turning off secret redaction passes redactSecrets: false
   chkSecrets.checked = false;
   chkPii.checked = false;
   await submitBtn.trigger('click');
@@ -654,7 +641,6 @@ test('5. redactText and redactTranscriptValue redact unprefixed secret keys and 
   assert.equal(jsonStats.total, 3);
   assert.equal(jsonStats.categories.envSecrets, 3);
 
-  // Unquoted token assignment and non-numeric tokens value are redacted
   const unquotedStats = createRedactionStats();
   const unquotedRes = redactText('token=demovalue\nsecret: my-demo-secret', {
     stats: unquotedStats
@@ -663,14 +649,12 @@ test('5. redactText and redactTranscriptValue redact unprefixed secret keys and 
   assert.equal(unquotedStats.total, 2);
   assert.equal(unquotedStats.categories.envSecrets, 2);
 
-  // Numeric token counts remain untouched
   const numericInput = '{"token":42,"tokens":500,"max_tokens":4096,"input_tokens":1200}';
   const numericStats = createRedactionStats();
   const numericRes = redactText(numericInput, { stats: numericStats });
   assert.equal(numericRes.text, numericInput);
   assert.equal(numericStats.total, 0);
 
-  // Structured object redaction also redacts secret keys with non-numeric string values
   const objStats = createRedactionStats();
   const objRes = redactTranscriptValue(
     {
@@ -987,7 +971,6 @@ test('7. Batch dock export panel renders inline privacy toggles, forwards flags,
   assert.ok(dockEl && exportBtn && exportPanel, 'Batch dock and export panel should exist');
   assert.equal(exportPanel.hidden, true);
 
-  // Open export panel
   exportBtn.click();
   assert.equal(exportPanel.hidden, false);
 
@@ -1007,7 +990,6 @@ test('7. Batch dock export panel renders inline privacy toggles, forwards flags,
   assert.equal(chkSecrets.checked, true, 'Secret redaction must default to ON');
   assert.equal(chkPii.checked, false, 'Email and path masking must default to OFF');
 
-  // 1. Default export sends redactSecrets: true, redactPiiAndPaths: false and appends accurate English summary
   mdBtn.click();
   await new Promise((r) => setImmediate(r));
   assert.equal(actionCalls[0].action, 'export');
@@ -1017,7 +999,6 @@ test('7. Batch dock export panel renders inline privacy toggles, forwards flags,
   assert.equal(toasts[0].msg, 'Exported 2 conversations (MD) · 3 sensitive items redacted');
   assert.equal(toasts[0].msg.includes('secrets redacted'), false);
 
-  // 2. Toggle PII ON + busy-state disabling during in-flight export + singular summary
   exportBtn.click();
   chkPii.checked = true;
   chkPii.dispatchEvent({ type: 'change' });
@@ -1054,7 +1035,6 @@ test('7. Batch dock export panel renders inline privacy toggles, forwards flags,
   assert.equal(actionCalls[1].redactPiiAndPaths, true);
   assert.equal(toasts[1].msg, 'Exported 2 conversations (HTML) · 1 sensitive item redacted');
 
-  // 3. Opt out (redactSecrets: false, redactPiiAndPaths: false) with total: 0 omits redaction suffix
   exportBtn.click();
   chkSecrets.checked = false;
   chkSecrets.dispatchEvent({ type: 'change' });
@@ -1073,7 +1053,6 @@ test('7. Batch dock export panel renders inline privacy toggles, forwards flags,
   assert.equal(actionCalls[2].redactPiiAndPaths, false);
   assert.equal(toasts[2].msg, 'Exported 2 conversations (JSON)');
 
-  // 4. Locale switching updates labels & tooltips in place without recreating dockEl
   ctrl.setLang('zh-CN');
   assert.equal(
     doc.querySelector('[data-testid="ag-batch-action-dock"]'),
@@ -1152,7 +1131,6 @@ test('8. redactText and redactTranscriptValue preserve telemetry token keys, dur
   assert.deepEqual(cleanObjRes, telemetryObj);
   assert.equal(cleanObjStats.total, 0);
 
-  // Genuine secrets and --session-token / --session-secret flags must still be redacted
   const secretText = [
     '{"token":"realTokenValue","access_token":"realAccessVal","session_token":"realSessionTok","apiKey":"realApiKeyVal","read_token":"realReadTok"}',
     'curl --session sess-keep-me --session-token secretSessTok99 --session-secret=secretSessSec88'
@@ -1177,7 +1155,6 @@ test('9. Windows home paths in tool arguments and pre-serialized JSON are masked
   const winProjectPath = ['C:', 'Users', 'alice', 'secret-project', 'config.json'].join('\\');
   const escapedJsonSnippet = JSON.stringify({ file: winProjectPath });
 
-  // Pre-serialized JSON string with doubled backslashes is masked by redactText
   const escapedStats = createRedactionStats();
   const escapedRes = redactText(escapedJsonSnippet, {
     redactSecrets: true,
@@ -1230,7 +1207,6 @@ test('9. Windows home paths in tool arguments and pre-serialized JSON are masked
 
     fs.writeFileSync(transcriptPath, `${steps.map((s) => JSON.stringify(s)).join('\n')}\n`, 'utf8');
 
-    // Single-session Markdown and HTML exports with redactPiiAndPaths: true
     const mdRes = await exportSessionTranscriptAsync(
       {
         conversationId: cid,
@@ -1281,7 +1257,6 @@ test('9. Windows home paths in tool arguments and pre-serialized JSON are masked
       );
     }
 
-    // Batch exports across md, html, json
     const stateDir = path.join(tmpDir, 'state');
     fs.mkdirSync(stateDir, { recursive: true });
     for (const format of ['md', 'html', 'json']) {
@@ -1314,7 +1289,6 @@ test('9. Windows home paths in tool arguments and pre-serialized JSON are masked
       assert.equal(batchRes.redactionStats.total, 2);
     }
 
-    // Both redaction flags disabled preserves tool args verbatim with zero redactions
     const rawMdRes = await exportSessionTranscriptAsync(
       {
         conversationId: cid,
@@ -1408,7 +1382,6 @@ test('11. structured tool arg object keys with emails, POSIX paths, and Windows 
   const winValPath = ['C:', 'Users', 'alice', 'secret-project', 'config.json'].join('\\');
   const nestedEscapedJson = JSON.stringify({ file: winValPath });
 
-  // Direct redactTranscriptValue redacts keys and disambiguates colliding redacted keys
   const directStats = createRedactionStats();
   const directRes = redactTranscriptValue(
     {
@@ -1531,6 +1504,106 @@ test('11. structured tool arg object keys with emails, POSIX paths, and Windows 
       assert.equal(res.redactionStats.categories.emails, 1, `${label} email count`);
       assert.equal(res.redactionStats.categories.paths, 3, `${label} path count`);
       assert.equal(res.redactionStats.total, 4, `${label} total count`);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('12. PR594 audit fixes: explicit short/numeric secrets, secret arrays, multi-part Cookie headers, tag redaction, pre-truncation redaction, and full stats closure', async () => {
+  const fieldStats = createRedactionStats();
+  const redactedFields = redactTranscriptValue(
+    {
+      password: '12345678',
+      api_key: 'abc',
+      client_secret: 'abc:demo@example.org',
+      token: ['OpaqueExample987', 'SecondToken456'],
+      input_tokens: 1200,
+      tokens: 500
+    },
+    { redactSecrets: true, redactPiiAndPaths: true, stats: fieldStats }
+  );
+  assert.deepEqual(redactedFields, {
+    password: '[REDACTED_SECRET]',
+    api_key: '[REDACTED_SECRET]',
+    client_secret: '[REDACTED_SECRET]',
+    token: ['[REDACTED_SECRET]', '[REDACTED_SECRET]'],
+    input_tokens: 1200,
+    tokens: 500
+  });
+  assert.equal(fieldStats.total, 5);
+
+  const cookieStats = createRedactionStats();
+  const cookieRes = redactText('Cookie: foo=exampleValue1; bar=exampleValue2', {
+    redactSecrets: true,
+    stats: cookieStats
+  });
+  assert.equal(cookieRes.text, 'Cookie: [REDACTED_SECRET]');
+  assert.equal(cookieStats.total, 1);
+
+  const unclosedKeyRes = redactText('-----BEGIN PRIVATE KEY-----\nSAMPLE_PAYLOAD\nUNCLOSED_BODY', {
+    redactSecrets: true
+  });
+  assert.equal(unclosedKeyRes.text, '[REDACTED_PRIVATE_KEY]');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-redact-p13-p14-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const appDataDir = path.join(tmpDir, 'app');
+    const cid = 'audit-case-01';
+    const brainSessionDir = path.join(appDataDir, 'brain', cid);
+    fs.mkdirSync(brainSessionDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+
+    const mockKey = 'sk-ExampleLongTestString88888';
+    const prompt = `${'x'.repeat(51)} ${mockKey}`;
+    const longPrivateKey = `-----BEGIN PRIVATE KEY-----\nSAMPLE_PAYLOAD\n${'A'.repeat(8050)}\n-----END PRIVATE KEY-----`;
+    fs.writeFileSync(
+      path.join(brainSessionDir, 'transcript.jsonl'),
+      `${[
+        JSON.stringify({ type: 'USER_INPUT', content: prompt }),
+        JSON.stringify({ type: 'GENERIC', content: longPrivateKey })
+      ].join('\n')}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(stateDir, 'session_user_tags_v1.json'),
+      JSON.stringify({
+        version: 1,
+        sessions: { [cid]: ['demo@example.org', 'ghp_ExampleMockValue1234'] }
+      }),
+      'utf8'
+    );
+
+    const single = await exportSessionTranscriptAsync(
+      { conversationId: cid, format: 'md', includeTools: true, returnContent: true },
+      { appDataDir }
+    );
+    assert.equal(single.ok, true);
+    assert.equal(single.title.includes('sk-Examp'), false);
+    assert.equal(single.suggestedFilename.includes('sk-Examp'), false);
+    assert.ok(single.title.includes('[REDACTED_API_KEY]'));
+    assert.equal(single.content.includes('SAMPLE_PAYLOAD'), false);
+    assert.ok(single.content.includes('[REDACTED_PRIVATE_KEY]'));
+
+    for (const format of ['md', 'html', 'json']) {
+      const res = await batchExportSessions(
+        {
+          format,
+          sessionIds: [cid],
+          includeTools: true,
+          redactPiiAndPaths: true,
+          returnContent: true
+        },
+        { stateDir, appDataDir, enforceSandbox: true }
+      );
+      assert.equal(res.ok, true, `${format} batch export must succeed`);
+      assert.equal(res.content.includes('demo@example.org'), false, `${format} must redact email tag`);
+      assert.equal(res.content.includes('ghp_ExampleMockValue1234'), false, `${format} must redact secret tag`);
+      assert.equal(res.content.includes('sk-Examp'), false, `${format} must not leak title secret prefix`);
+      assert.equal(res.content.includes(mockKey), false, `${format} must redact body key`);
+      assert.equal(res.content.includes('SAMPLE_PAYLOAD'), false, `${format} must redact truncated private key`);
+      assert.ok(res.redactionStats.total >= 4, `${format} stats must include title, tags, body, and tool hits`);
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

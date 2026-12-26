@@ -708,8 +708,8 @@
       user-select: none; -webkit-user-select: none;
     }
     .ag-se-chk input[type="checkbox"],
-    .ag-se-privacy-chk input[type="checkbox"],
-    .ag-se-radio input[type="radio"] {
+    .ag-se-radio input[type="radio"],
+    .ag-se-privacy-chk input[type="checkbox"] {
       appearance: none;
       -webkit-appearance: none;
       width: 15px;
