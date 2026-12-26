@@ -30,14 +30,29 @@ const PANEL_LANGUAGES = [
   { code: 'pl', label: 'Polski', rtl: false, nonLatinRe: null },
   { code: 'nb-NO', label: 'Norsk bokmål', rtl: false, nonLatinRe: null },
   { code: 'es-419', label: 'Espa\u00f1ol latinoamericano', rtl: false, nonLatinRe: null },
-  { code: 'bn', label: '\u09ac\u09be\u0982\u09b2\u09be', rtl: false, nonLatinRe: /[\u0980-\u09ff]/ },
+  {
+    code: 'bn',
+    label: '\u09ac\u09be\u0982\u09b2\u09be',
+    rtl: false,
+    nonLatinRe: /[\u0980-\u09ff]/
+  },
   { code: 'cs', label: '\u010ce\u0161tina', rtl: false, nonLatinRe: null },
   { code: 'fi', label: 'Suomi', rtl: false, nonLatinRe: null },
   { code: 'fil', label: 'Filipino', rtl: false, nonLatinRe: null },
-  { code: 'kk', label: '\u049a\u0430\u0437\u0430\u049b \u0442\u0456\u043b\u0456', rtl: false, nonLatinRe: /[\u0400-\u04ff]/ },
+  {
+    code: 'kk',
+    label: '\u049a\u0430\u0437\u0430\u049b \u0442\u0456\u043b\u0456',
+    rtl: false,
+    nonLatinRe: /[\u0400-\u04ff]/
+  },
   { code: 'ms', label: 'Melayu', rtl: false, nonLatinRe: null },
   { code: 'ro', label: 'Rom\u00e2n\u0103', rtl: false, nonLatinRe: null },
-  { code: 'si', label: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd', rtl: false, nonLatinRe: /[\u0d80-\u0dff]/ },
+  {
+    code: 'si',
+    label: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd',
+    rtl: false,
+    nonLatinRe: /[\u0d80-\u0dff]/
+  },
   { code: 'sv', label: 'Svenska', rtl: false, nonLatinRe: null },
   { code: 'uz', label: 'O\u2018zbek', rtl: false, nonLatinRe: null }
 ];
