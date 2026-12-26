@@ -133,6 +133,15 @@
     'reqTable.exportEmpty': { 'zh-CN': '当前筛选条件下没有可导出的记录', 'zh-TW': '目前篩選條件下沒有可匯出的記錄', en: 'No records match the active filter' },
     'reqTable.exportFail': { 'zh-CN': '导出失败：{err}', 'zh-TW': '匯出失敗：{err}', en: 'Export failed: {err}' },
     'reqTable.replay': { 'zh-CN': '重放', 'zh-TW': '重放', en: 'Replay' },
+    'ledgerExport.retry': { 'zh-CN': '重试', 'zh-TW': '重試', en: 'Retry' },
+    'ledgerExport.dismiss': { 'zh-CN': '关闭', 'zh-TW': '關閉', en: 'Dismiss' },
+    'ledgerExport.errUnavailable': { 'zh-CN': '当前环境暂不支持导出功能', 'zh-TW': '目前環境暫不支援匯出功能', en: 'Export is unavailable in this environment' },
+    'ledgerExport.errSaveDialogUnavailable': { 'zh-CN': '无法打开系统保存对话框', 'zh-TW': '無法開啟系統儲存對話方塊', en: 'Unable to open the save dialog' },
+    'ledgerExport.errInvalidSavePath': { 'zh-CN': '所选保存路径无效，请重新选择', 'zh-TW': '所選儲存路徑無效，請重新選擇', en: 'The selected save path is invalid' },
+    'ledgerExport.errArchiveReadFailed': { 'zh-CN': '读取本地记录失败，请稍后重试', 'zh-TW': '讀取本機記錄失敗，請稍後重試', en: 'Could not read local usage records. Try again.' },
+    'ledgerExport.errStorageWriteFailed': { 'zh-CN': '写入导出文件失败，请检查磁盘空间或权限', 'zh-TW': '寫入匯出檔案失敗，請檢查磁碟空間或權限', en: 'Could not write the export file. Check disk space or permissions.' },
+    'ledgerExport.errBlobDownloadFailed': { 'zh-CN': '浏览器下载文件失败，请重试', 'zh-TW': '瀏覽器下載檔案失敗，請重試', en: 'Browser file download failed. Try again.' },
+    'ledgerExport.errUnknown': { 'zh-CN': '导出时发生意外错误，请重试', 'zh-TW': '匯出時發生意外錯誤，請重試', en: 'An unexpected error occurred during export. Try again.' },
     'turnHover.reqId': { 'zh-CN': '请求 ID', 'zh-TW': '請求 ID', en: 'Request ID' },
     'turnHover.cacheRead': { 'zh-CN': '缓存读取', 'zh-TW': '快取讀取', en: 'Cache read' },
     'common.unknownError': { 'zh-CN': '未知错误', 'zh-TW': '未知錯誤', en: 'Unknown error' },
@@ -788,7 +797,9 @@
     .rt-toast-bar {
       display: none;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
       padding: 6px 10px;
       border-radius: 8px;
       border: 1px solid var(--rt-border-strong);
@@ -807,6 +818,33 @@
     .rt-toast-bar.is-err {
       border-color: color-mix(in srgb, var(--ag-viz-status-error, #C53030) 40%, transparent);
       color: var(--rt-toast-err);
+    }
+    .rt-toast-msg {
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+    .rt-toast-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .rt-toast-btn {
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--rt-border-strong);
+      background: var(--rt-surface);
+      color: var(--rt-fg);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .rt-toast-btn:hover {
+      background: var(--rt-hover);
+    }
+    .rt-toast-btn.rt-toast-retry {
+      border-color: color-mix(in srgb, var(--ag-viz-status-error, #C53030) 45%, var(--rt-border-strong));
     }
     .rt-table-scroll {
       position: relative;
@@ -1474,6 +1512,9 @@
         if (colHeadEls[col.key]) colHeadEls[col.key].textContent = rtT(col.i18nKey);
       }
       emptyEl.textContent = rtT('reqTable.emptyFiltered');
+      if (toastState && toastState.persistent) {
+        renderToastEl(toastState);
+      }
     }
 
     scrollWrap.appendChild(tableEl);
@@ -1510,21 +1551,67 @@
       return svg;
     }
 
+    function renderToastEl(nextState) {
+      if (state.disposed) return;
+      if (!nextState || !nextState.text) {
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        toastEl.className = 'rt-toast-bar';
+        toastEl.textContent = '';
+        return;
+      }
+      const isErr = nextState.kind === 'err';
+      toastEl.setAttribute('role', isErr ? 'alert' : 'status');
+      toastEl.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
+      toastEl.className = `rt-toast-bar is-visible${nextState.kind === 'ok' ? ' is-ok' : (isErr ? ' is-err' : '')}`;
+      toastEl.textContent = '';
+      const msgEl = doc.createElement('span');
+      msgEl.className = 'rt-toast-msg';
+      msgEl.textContent = nextState.text;
+      toastEl.appendChild(msgEl);
+      if (isErr && nextState.persistent) {
+        const acts = doc.createElement('span');
+        acts.className = 'rt-toast-actions';
+        if (nextState.retryable) {
+          const retryBtn = doc.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'rt-toast-btn rt-toast-retry';
+          retryBtn.setAttribute('data-rt-toast-action', 'retry');
+          retryBtn.textContent = rtT('ledgerExport.retry');
+          retryBtn.addEventListener('click', () => { void exportCtrl?.retry?.(); });
+          acts.appendChild(retryBtn);
+        }
+        const dismissBtn = doc.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'rt-toast-btn rt-toast-dismiss';
+        dismissBtn.setAttribute('data-rt-toast-action', 'dismiss');
+        dismissBtn.textContent = rtT('ledgerExport.dismiss');
+        dismissBtn.addEventListener('click', () => {
+          exportCtrl?.dismiss?.();
+          if (toastState && toastState.persistent) {
+            toastState = null;
+            renderToastEl(null);
+          }
+        });
+        acts.appendChild(dismissBtn);
+        toastEl.appendChild(acts);
+      }
+    }
+
     function showToast(kind, text) {
       if (state.disposed) return;
+      exportCtrl?.dismiss?.();
       if (toastTimer) {
         clearTimeout(toastTimer);
         toastTimer = null;
       }
-      toastState = { kind, text: String(text || '') };
-      toastEl.textContent = toastState.text;
-      toastEl.className = `rt-toast-bar is-visible${kind === 'ok' ? ' is-ok' : (kind === 'err' ? ' is-err' : '')}`;
+      toastState = { kind, text: String(text || ''), persistent: false };
+      renderToastEl(toastState);
       toastTimer = setTimeout(() => {
         toastTimer = null;
         toastState = null;
         if (!state.disposed) {
-          toastEl.className = 'rt-toast-bar';
-          toastEl.textContent = '';
+          renderToastEl(null);
         }
       }, TOAST_TTL_MS);
     }
@@ -2726,65 +2813,105 @@
     function syncExportButtonState() {
       const empty = latestRowCount <= 0;
       exportBtn.disabled = state.exportBusy || empty;
-      exportBtn.title = empty ? rtT('reqTable.exportEmpty') : rtT('reqTable.export');
-      if (empty && state.exportMenuOpen) setExportMenuOpen(false);
+      if (state.exportBusy) exportBtn.setAttribute('aria-busy', 'true');
+      else exportBtn.removeAttribute('aria-busy');
+      exportBtnLabel.textContent = state.exportBusy ? rtT('reqTable.exporting') : rtT('reqTable.export');
+      exportBtn.title = empty ? rtT('reqTable.exportEmpty') : (state.exportBusy ? rtT('reqTable.exporting') : rtT('reqTable.export'));
+      if ((empty || state.exportBusy) && state.exportMenuOpen) setExportMenuOpen(false);
     }
+
+    const exportCtrlMod = options.exportControllerMod
+      || (typeof globalThis !== 'undefined' && globalThis.AGLedgerExportController)
+      || (typeof window !== 'undefined' && window.AGLedgerExportController)
+      || (typeof require === 'function' ? (() => { try { return require('./ledger-export-controller'); } catch { return null; } })() : null);
+
+    let lastSyncedExportNotice = null;
+    const exportCtrl = exportCtrlMod?.createLedgerExportController({
+      successAutoDismissMs: TOAST_TTL_MS,
+      translate: (key) => rtT(key),
+      formatOkMessage: (res, req) => rtT('reqTable.exportOk', {
+        n: Number(res?.count || 0),
+        format: String(req?.format || 'csv').toUpperCase()
+      }),
+      formatFailMessage: (reason) => rtT('reqTable.exportFail', { err: reason }),
+      getEmptyMessage: () => rtT('reqTable.exportEmpty'),
+      onStateChange: (st) => {
+        if (state.disposed) return;
+        state.exportBusy = Boolean(st.busy);
+        syncExportButtonState();
+        const noticeSig = st.notice
+          ? `${st.notice.kind}|${st.notice.message}|${st.notice.errorCode || ''}|${st.notice.retryable ? 1 : 0}|${st.notice.persistent ? 1 : 0}`
+          : '';
+        if (noticeSig !== lastSyncedExportNotice) {
+          lastSyncedExportNotice = noticeSig;
+          if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = null;
+          }
+          if (st.notice) {
+            toastState = {
+              kind: st.notice.kind,
+              text: st.notice.message,
+              errorCode: st.notice.errorCode || null,
+              retryable: Boolean(st.notice.retryable),
+              persistent: Boolean(st.notice.persistent)
+            };
+            renderToastEl(toastState);
+          } else if (toastState && (toastState.persistent || toastState.fromExport)) {
+            toastState = null;
+            renderToastEl(null);
+          } else if (!st.notice && toastState && toastState.kind === 'ok') {
+            toastState = null;
+            renderToastEl(null);
+          }
+        }
+      }
+    }) || null;
 
     async function handleExportFormat(format) {
       const fmt = format === 'json' ? 'json' : 'csv';
       setExportMenuOpen(false);
       if (state.exportBusy || state.disposed) return;
       if (latestRowCount <= 0) {
-        showToast('err', rtT('reqTable.exportEmpty'));
+        if (exportCtrl) {
+          exportCtrl.showError(rtT('reqTable.exportEmpty'), { errorCode: null, retryable: false });
+        } else {
+          showToast('err', rtT('reqTable.exportEmpty'));
+        }
         return;
       }
-      state.exportBusy = true;
-      exportBtn.disabled = true;
-      exportBtn.setAttribute('aria-busy', 'true');
-      exportBtnLabel.textContent = rtT('reqTable.exporting');
-      try {
-        let res = null;
+      const runExport = async (req) => {
+        const effectiveFmt = req?.format === 'json' ? 'json' : 'csv';
+        if (latestRowCount <= 0) {
+          return { ok: true, empty: true, canceled: false, count: 0, format: effectiveFmt };
+        }
         if (typeof options.onExport === 'function') {
-          res = await options.onExport({
-            format: fmt,
+          return await options.onExport({
+            format: effectiveFmt,
             status: state.statusFilter || 'all',
             source: normalizeSourceFilter(state.sourceFilter),
             accountScopeKey: state.accountScope || 'all',
             sortBy: state.sortBy || 'time_desc'
           });
-        } else {
-          res = { ok: false, error: 'export_unavailable' };
         }
-        if (state.disposed) return;
-        if (res?.canceled) {
-          return;
-        }
-        if (res?.empty || (res?.ok !== false && Number(res?.count) === 0)) {
-          showToast('err', rtT('reqTable.exportEmpty'));
-        } else if (!res || res.ok === false) {
-          showToast('err', rtT('reqTable.exportFail', { err: res?.error || rtT('common.unknownError') }));
-        } else {
-          const n = Number(res.count || 0);
-          showToast('ok', rtT('reqTable.exportOk', { n, format: fmt.toUpperCase() }));
-        }
-      } catch (err) {
-        if (!state.disposed) {
-          showToast('err', rtT('reqTable.exportFail', { err: err?.message || String(err || rtT('common.unknownError')) }));
-        }
-      } finally {
-        state.exportBusy = false;
-        if (!state.disposed) {
-          exportBtn.removeAttribute('aria-busy');
-          exportBtnLabel.textContent = rtT('reqTable.export');
-          syncExportButtonState();
-        }
+        return { ok: false, canceled: false, empty: false, errorCode: 'export_unavailable', retryable: false };
+      };
+      if (exportCtrl) {
+        await exportCtrl.run({ format: fmt }, runExport);
+      } else {
+        await runExport({ format: fmt });
       }
     }
 
     exportBtn.addEventListener('click', (ev) => {
       ev.stopPropagation?.();
+      if (state.exportBusy) return;
       if (latestRowCount <= 0) {
-        showToast('err', rtT('reqTable.exportEmpty'));
+        if (exportCtrl) {
+          exportCtrl.showError(rtT('reqTable.exportEmpty'), { errorCode: null, retryable: false });
+        } else {
+          showToast('err', rtT('reqTable.exportEmpty'));
+        }
         return;
       }
       setExportMenuOpen(!state.exportMenuOpen);
@@ -2933,6 +3060,7 @@
     function destroy() {
       if (state.disposed) return;
       state.disposed = true;
+      exportCtrl?.dispose?.();
       if (toastTimer) {
         clearTimeout(toastTimer);
         toastTimer = null;
