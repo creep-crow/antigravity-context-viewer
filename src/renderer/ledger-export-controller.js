@@ -41,7 +41,8 @@
     'ledgerExport.errSaveDialogUnavailable': 'Unable to open the save dialog',
     'ledgerExport.errInvalidSavePath': 'The selected save path is invalid',
     'ledgerExport.errArchiveReadFailed': 'Could not read local usage records. Try again.',
-    'ledgerExport.errStorageWriteFailed': 'Could not write the export file. Check disk space or permissions.',
+    'ledgerExport.errStorageWriteFailed':
+      'Could not write the export file. Check disk space or permissions.',
     'ledgerExport.errBlobDownloadFailed': 'Browser file download failed. Try again.',
     'ledgerExport.errUnknown': 'An unexpected error occurred during export. Try again.'
   });
@@ -81,13 +82,15 @@
     if (errOrRes && typeof errOrRes === 'object') {
       const explicitCode = typeof errOrRes.errorCode === 'string' ? errOrRes.errorCode.trim() : '';
       if (LEDGER_EXPORT_ERROR_CODE_SET.has(explicitCode)) {
-        const retryable = typeof errOrRes.retryable === 'boolean'
-          ? errOrRes.retryable
-          : Boolean(LEDGER_EXPORT_RETRYABLE_BY_CODE[explicitCode]);
+        const retryable =
+          typeof errOrRes.retryable === 'boolean'
+            ? errOrRes.retryable
+            : Boolean(LEDGER_EXPORT_RETRYABLE_BY_CODE[explicitCode]);
         return { errorCode: explicitCode, retryable };
       }
       const sysCode = typeof errOrRes.code === 'string' ? errOrRes.code.trim().toUpperCase() : '';
-      const syscall = typeof errOrRes.syscall === 'string' ? errOrRes.syscall.trim().toLowerCase() : '';
+      const syscall =
+        typeof errOrRes.syscall === 'string' ? errOrRes.syscall.trim().toLowerCase() : '';
       if (FS_ERROR_CODE_SET.has(sysCode) || FS_SYSCALL_SET.has(syscall)) {
         return { errorCode: 'storage_write_failed', retryable: true };
       }
@@ -96,9 +99,10 @@
       }
     }
 
-    const rawToken = typeof errOrRes === 'string'
-      ? errOrRes.trim()
-      : String(errOrRes?.error || errOrRes?.message || '').trim();
+    const rawToken =
+      typeof errOrRes === 'string'
+        ? errOrRes.trim()
+        : String(errOrRes?.error || errOrRes?.message || '').trim();
     const lower = rawToken.toLowerCase();
 
     if (LEDGER_EXPORT_ERROR_CODE_SET.has(lower)) {
@@ -128,7 +132,9 @@
       return { errorCode: 'archive_read_failed', retryable: true };
     }
     if (
-      /\b(eacces|eperm|enospc|erofs|enoent|eisdir|enotdir|ebusy|emfile|enfile|eio|exdev|enametoolong|edquot|efbig)\b/i.test(rawToken) ||
+      /\b(eacces|eperm|enospc|erofs|enoent|eisdir|enotdir|ebusy|emfile|enfile|eio|exdev|enametoolong|edquot|efbig)\b/i.test(
+        rawToken
+      ) ||
       lower.includes('permission denied') ||
       lower.includes('no space left') ||
       lower.includes('read-only file system')
@@ -164,18 +170,19 @@
       ? Math.max(0, Number(options.successAutoDismissMs))
       : DEFAULT_SUCCESS_TTL_MS;
     const translate = typeof options.translate === 'function' ? options.translate : null;
-    const formatOkMessage = typeof options.formatOkMessage === 'function'
-      ? options.formatOkMessage
-      : (_res, _req) => '';
-    const formatFailMessage = typeof options.formatFailMessage === 'function'
-      ? options.formatFailMessage
-      : (reason) => String(reason || '');
-    const getEmptyMessage = typeof options.getEmptyMessage === 'function'
-      ? options.getEmptyMessage
-      : () => '';
-    const onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : () => {};
+    const formatOkMessage =
+      typeof options.formatOkMessage === 'function' ? options.formatOkMessage : (_res, _req) => '';
+    const formatFailMessage =
+      typeof options.formatFailMessage === 'function'
+        ? options.formatFailMessage
+        : (reason) => String(reason || '');
+    const getEmptyMessage =
+      typeof options.getEmptyMessage === 'function' ? options.getEmptyMessage : () => '';
+    const onStateChange =
+      typeof options.onStateChange === 'function' ? options.onStateChange : () => {};
     const setTimer = typeof options.setTimeout === 'function' ? options.setTimeout : setTimeout;
-    const clearTimer = typeof options.clearTimeout === 'function' ? options.clearTimeout : clearTimeout;
+    const clearTimer =
+      typeof options.clearTimeout === 'function' ? options.clearTimeout : clearTimeout;
 
     const state = {
       busy: false,
@@ -269,14 +276,21 @@
       if (typeof runner === 'function') {
         lastRunner = runner;
       }
-      state.lastRequest = request && typeof request === 'object' ? { ...request } : { format: 'csv' };
+      state.lastRequest =
+        request && typeof request === 'object' ? { ...request } : { format: 'csv' };
       state.busy = true;
       emit();
 
       let settledRes = null;
       try {
         if (typeof effectiveRunner !== 'function') {
-          settledRes = { ok: false, canceled: false, empty: false, errorCode: 'export_unavailable', retryable: false };
+          settledRes = {
+            ok: false,
+            canceled: false,
+            empty: false,
+            errorCode: 'export_unavailable',
+            retryable: false
+          };
         } else {
           settledRes = await effectiveRunner(state.lastRequest);
         }
@@ -305,7 +319,10 @@
         return settledRes;
       } catch (err) {
         try {
-          console.error?.('[ledger-export] export failed:', err?.code || err?.message || String(err));
+          console.error?.(
+            '[ledger-export] export failed:',
+            err?.code || err?.message || String(err)
+          );
         } catch {}
         if (!state.disposed) {
           const { errorCode, retryable, reason } = resolveExportErrorMessage(err, translate);
@@ -361,4 +378,4 @@
   if (rootScope && typeof rootScope === 'object') {
     rootScope.AGLedgerExportController = exported;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);

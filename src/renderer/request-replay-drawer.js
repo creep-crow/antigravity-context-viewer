@@ -12,7 +12,8 @@
       running: '重放中…',
       cancel: '取消',
       cancelling: '正在取消…',
-      metadataOnlyNotice: '仅获取到请求元数据，本地会话时间线中无原始提示词内容。已预填模型与参数，可直接输入提示词运行测试。',
+      metadataOnlyNotice:
+        '仅获取到请求元数据，本地会话时间线中无原始提示词内容。已预填模型与参数，可直接输入提示词运行测试。',
       loadingContext: '正在加载会话上下文…',
       noModelsNotice: '未检测到已启用的外部模型。请先在“外部模型”设置中配置并启用至少一个提供商。',
       modelLabel: '目标模型',
@@ -64,9 +65,11 @@
       running: '重放中…',
       cancel: '取消',
       cancelling: '正在取消…',
-      metadataOnlyNotice: '僅取得請求中繼資料，本機工作階段時間軸中無原始提示詞內容。已預填模型與參數，可直接輸入提示詞執行測試。',
+      metadataOnlyNotice:
+        '僅取得請求中繼資料，本機工作階段時間軸中無原始提示詞內容。已預填模型與參數，可直接輸入提示詞執行測試。',
       loadingContext: '正在載入工作階段上下文…',
-      noModelsNotice: '未偵測到已啟用的外部模型。請先在「外部模型」設定中配置並啟用至少一個供應商。',
+      noModelsNotice:
+        '未偵測到已啟用的外部模型。請先在「外部模型」設定中配置並啟用至少一個供應商。',
       modelLabel: '目標模型',
       effortLabel: '思考深度',
       effortAuto: '跟隨模型預設',
@@ -116,9 +119,11 @@
       running: 'Running…',
       cancel: 'Cancel',
       cancelling: 'Cancelling…',
-      metadataOnlyNotice: 'Only request metadata is available because the original prompt payload is no longer in the local session timeline. Model and parameters are prefilled so you can enter a prompt and run a quick test.',
+      metadataOnlyNotice:
+        'Only request metadata is available because the original prompt payload is no longer in the local session timeline. Model and parameters are prefilled so you can enter a prompt and run a quick test.',
       loadingContext: 'Hydrating session context…',
-      noModelsNotice: 'No active external models configured. Enable at least one provider in External Models settings.',
+      noModelsNotice:
+        'No active external models configured. Enable at least one provider in External Models settings.',
       modelLabel: 'Target Model',
       effortLabel: 'Reasoning Effort',
       effortAuto: 'Model Default',
@@ -162,10 +167,16 @@
   });
 
   function resolveReplayCopy(lang) {
-    const g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : null);
-    const norm = g && typeof g.__AG_NORMALIZE_PANEL_LANG__ === 'function'
-      ? g.__AG_NORMALIZE_PANEL_LANG__(lang || 'en')
-      : (lang || 'en');
+    const g =
+      typeof globalThis !== 'undefined'
+        ? globalThis
+        : typeof window !== 'undefined'
+          ? window
+          : null;
+    const norm =
+      g && typeof g.__AG_NORMALIZE_PANEL_LANG__ === 'function'
+        ? g.__AG_NORMALIZE_PANEL_LANG__(lang || 'en')
+        : lang || 'en';
     const base = REPLAY_DRAWER_I18N[norm] || REPLAY_DRAWER_I18N.en;
     if (g && typeof g.__AG_LOCALIZE_DICT__ === 'function') {
       try {
@@ -177,7 +188,9 @@
 
   function formatTemplate(str, vars) {
     if (!vars) return String(str || '');
-    return String(str || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''));
+    return String(str || '').replace(/\{(\w+)\}/g, (_, k) =>
+      vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''
+    );
   }
 
   function fmtMs(ms) {
@@ -205,10 +218,18 @@
     return `$${n.toFixed(4)}`;
   }
 
-  function hydrateReplayPayloadFromData({ timeline = null, turnState = null, request = {}, stepIndex = null } = {}) {
-    const maxStep = stepIndex !== null && stepIndex !== undefined && Number.isInteger(Number(stepIndex))
-      ? Number(stepIndex)
-      : (Number.isInteger(Number(request?.stepIndex)) ? Number(request.stepIndex) : null);
+  function hydrateReplayPayloadFromData({
+    timeline = null,
+    turnState = null,
+    request = {},
+    stepIndex = null
+  } = {}) {
+    const maxStep =
+      stepIndex !== null && stepIndex !== undefined && Number.isInteger(Number(stepIndex))
+        ? Number(stepIndex)
+        : Number.isInteger(Number(request?.stepIndex))
+          ? Number(request.stepIndex)
+          : null;
 
     let systemInstruction = '';
     const sysCandidates = [
@@ -238,10 +259,19 @@
       tools.push({
         name,
         description: String(t.description || t.function?.description || '').trim(),
-        parameters: t.parametersJsonSchema || t.parameters || t.input_schema || t.function?.parameters || { type: 'object', properties: {} }
+        parameters: t.parametersJsonSchema ||
+          t.parameters ||
+          t.input_schema ||
+          t.function?.parameters || { type: 'object', properties: {} }
       });
     };
-    for (const srcList of [turnState?.tools, turnState?.toolDeclarations, timeline?.tools, timeline?.toolDeclarations, timeline?.contextFromDb?.tools]) {
+    for (const srcList of [
+      turnState?.tools,
+      turnState?.toolDeclarations,
+      timeline?.tools,
+      timeline?.toolDeclarations,
+      timeline?.contextFromDb?.tools
+    ]) {
       if (!Array.isArray(srcList)) continue;
       for (const item of srcList) {
         if (Array.isArray(item?.functionDeclarations)) {
@@ -258,7 +288,7 @@
         if (!m || typeof m !== 'object') continue;
         const text = String(m.text ?? m.content ?? '').trim();
         if (!text) continue;
-        const role = (m.role === 'assistant' || m.role === 'model') ? 'assistant' : 'user';
+        const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';
         messages.push({ role, text });
       }
     }
@@ -266,12 +296,16 @@
     if (!messages.length) {
       const rawSteps = Array.isArray(turnState?.steps)
         ? turnState.steps
-        : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
-      const stepOffset = Number.isInteger(Number(turnState?.stepOffset)) ? Number(turnState.stepOffset) : 0;
+        : Array.isArray(turnState?.tailSteps)
+          ? turnState.tailSteps
+          : [];
+      const stepOffset = Number.isInteger(Number(turnState?.stepOffset))
+        ? Number(turnState.stepOffset)
+        : 0;
       for (let i = 0; i < rawSteps.length; i += 1) {
         const st = rawSteps[i];
         if (!st || typeof st !== 'object') continue;
-        const idx = Number.isInteger(Number(st.stepIndex)) ? Number(st.stepIndex) : (stepOffset + i);
+        const idx = Number.isInteger(Number(st.stepIndex)) ? Number(st.stepIndex) : stepOffset + i;
         if (maxStep !== null && idx > maxStep) break;
         const userText =
           (typeof st.userInput?.userResponse === 'string' ? st.userInput.userResponse : '') ||
@@ -284,9 +318,13 @@
         if (maxStep !== null && idx === maxStep) continue;
         const assistantText =
           (typeof st.plannerResponse?.response === 'string' ? st.plannerResponse.response : '') ||
-          (typeof st.plannerResponse?.modifiedResponse === 'string' ? st.plannerResponse.modifiedResponse : '') ||
+          (typeof st.plannerResponse?.modifiedResponse === 'string'
+            ? st.plannerResponse.modifiedResponse
+            : '') ||
           (typeof st.plannerResponse?.text === 'string' ? st.plannerResponse.text : '') ||
-          ((st.role === 'assistant' || st.role === 'model') && typeof st.text === 'string' ? st.text : '');
+          ((st.role === 'assistant' || st.role === 'model') && typeof st.text === 'string'
+            ? st.text
+            : '');
         if (assistantText && assistantText.trim()) {
           messages.push({ role: 'assistant', text: assistantText.trim() });
         }
@@ -298,8 +336,9 @@
         if (!tr || typeof tr !== 'object') continue;
         const tStep = Number.isInteger(Number(tr.stepIndex)) ? Number(tr.stepIndex) : null;
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
-        const role = (tr.role === 'assistant' || tr.role === 'model') ? 'assistant' : 'user';
-        if (maxStep !== null && tStep !== null && tStep === maxStep && role === 'assistant') continue;
+        const role = tr.role === 'assistant' || tr.role === 'model' ? 'assistant' : 'user';
+        if (maxStep !== null && tStep !== null && tStep === maxStep && role === 'assistant')
+          continue;
         const text = String(tr.text || '').trim();
         if (text) messages.push({ role, text });
       }
@@ -340,7 +379,9 @@
         model: String(request?.model || request?.modelExactId || '').trim(),
         modelLabel: String(request?.modelLabel || request?.model || '').trim(),
         ttftMs: toNum(request?.ttftMs) ?? (ttftSec !== null ? Math.round(ttftSec * 1000) : null),
-        durationMs: toNum(request?.durationMs) ?? (durationSec !== null ? Math.round(durationSec * 1000) : null),
+        durationMs:
+          toNum(request?.durationMs) ??
+          (durationSec !== null ? Math.round(durationSec * 1000) : null),
         inputTokens: toNum(request?.inputTokens ?? request?.promptTokens),
         outputTokens: toNum(request?.outputTokens ?? request?.completionTokens),
         cacheReadTokens: toNum(request?.cacheReadTokens ?? request?.cacheTokens),
@@ -662,8 +703,12 @@
     const mountRoot = options.mountRoot || doc.body || doc.documentElement;
     const styleId = 'ag-request-replay-drawer-style';
     const rootNode = typeof mountRoot.getRootNode === 'function' ? mountRoot.getRootNode() : doc;
-    const styleHost = rootNode && rootNode !== doc ? rootNode : (doc.head || mountRoot);
-    if (styleHost && typeof styleHost.querySelector === 'function' && !styleHost.querySelector(`#${styleId}`)) {
+    const styleHost = rootNode && rootNode !== doc ? rootNode : doc.head || mountRoot;
+    if (
+      styleHost &&
+      typeof styleHost.querySelector === 'function' &&
+      !styleHost.querySelector(`#${styleId}`)
+    ) {
       const styleEl = doc.createElement('style');
       styleEl.id = styleId;
       styleEl.textContent = buildReplayDrawerCss();
@@ -763,11 +808,18 @@
     let unsubscribeReplayEvents = null;
     if (typeof options.onReplayEvent === 'function') {
       unsubscribeReplayEvents = options.onReplayEvent((evt) => {
-        if (state.disposed || !evt || !state.activeReplayId || evt.replayId !== state.activeReplayId) {
+        if (
+          state.disposed ||
+          !evt ||
+          !state.activeReplayId ||
+          evt.replayId !== state.activeReplayId
+        ) {
           return;
         }
         if (evt.type === 'start') {
-          state.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? 0);
+          state.redactedTotal = Number(
+            evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? 0
+          );
           renderOutputOnly();
         } else if (evt.type === 'delta') {
           if (typeof evt.thought === 'string' && evt.thought) {
@@ -800,7 +852,12 @@
           if (Array.isArray(evt.toolCalls) && evt.toolCalls.length && !state.toolCalls.length) {
             state.toolCalls = evt.toolCalls.slice();
           }
-          state.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? state.redactedTotal ?? 0);
+          state.redactedTotal = Number(
+            evt.redactionStats?.total ??
+              evt.redactionStats?.totalRedacted ??
+              state.redactedTotal ??
+              0
+          );
           state.statusText = resolveReplayCopy(state.lang).statusCompleted;
           render();
         } else if (evt.type === 'error') {
@@ -844,7 +901,11 @@
         [copy.metricModel, b.modelLabel || b.model || '—', r.actualModel || r.modelLabel || '—'],
         [copy.metricTtft, fmtMs(b.ttftMs), fmtMs(r.ttftMs)],
         [copy.metricDuration, fmtMs(b.durationMs), fmtMs(r.durationMs)],
-        [copy.metricTokens, fmtTokPair(b.inputTokens, b.outputTokens), fmtTokPair(r.inputTokens, r.outputTokens)],
+        [
+          copy.metricTokens,
+          fmtTokPair(b.inputTokens, b.outputTokens),
+          fmtTokPair(r.inputTokens, r.outputTokens)
+        ],
         [copy.metricCost, fmtUsd(b.costUsd), fmtUsd(r.costUsd)]
       ];
       for (const [label, origVal, repVal] of rows) {
@@ -877,7 +938,8 @@
         reasoningPreEl.textContent = state.streamReasoning;
       }
       if (outputPreEl) {
-        outputPreEl.textContent = state.streamText || (state.running ? copy.running : copy.outputEmpty);
+        outputPreEl.textContent =
+          state.streamText || (state.running ? copy.running : copy.outputEmpty);
       }
       if (toolCallsWrapEl) {
         toolCallsWrapEl.replaceChildren();
@@ -923,7 +985,10 @@
       cancelBtn.textContent = state.cancelling ? copy.cancelling : copy.cancel;
       statusEl.textContent = state.loadingContext
         ? copy.loadingContext
-        : (state.statusText || (state.redactedTotal > 0 ? formatTemplate(copy.redactedCount, { n: state.redactedTotal }) : ''));
+        : state.statusText ||
+          (state.redactedTotal > 0
+            ? formatTemplate(copy.redactedCount, { n: state.redactedTotal })
+            : '');
 
       const frag = doc.createDocumentFragment();
 
@@ -1086,7 +1151,9 @@
       addMsgBtn.textContent = copy.addMessage;
       addMsgBtn.disabled = state.running;
       addMsgBtn.addEventListener('click', () => {
-        const lastRole = state.messages.length ? state.messages[state.messages.length - 1].role : 'assistant';
+        const lastRole = state.messages.length
+          ? state.messages[state.messages.length - 1].role
+          : 'assistant';
         state.messages.push({ role: lastRole === 'user' ? 'assistant' : 'user', text: '' });
         render();
       });
@@ -1105,7 +1172,10 @@
         const roleSel = doc.createElement('select');
         roleSel.className = 'ag-replay-select ag-replay-msg-role';
         roleSel.disabled = state.running;
-        for (const [rVal, rLbl] of [['user', copy.roleUser], ['assistant', copy.roleAssistant]]) {
+        for (const [rVal, rLbl] of [
+          ['user', copy.roleUser],
+          ['assistant', copy.roleAssistant]
+        ]) {
           const opt = doc.createElement('option');
           opt.value = rVal;
           opt.textContent = rLbl;
@@ -1176,7 +1246,8 @@
       outputPreEl = doc.createElement('pre');
       outputPreEl.className = 'ag-replay-pre';
       outputPreEl.setAttribute('data-ag-replay-output', 'true');
-      outputPreEl.textContent = state.streamText || (state.running ? copy.running : copy.outputEmpty);
+      outputPreEl.textContent =
+        state.streamText || (state.running ? copy.running : copy.outputEmpty);
       outBox.appendChild(outputPreEl);
 
       toolCallsWrapEl = doc.createElement('div');
@@ -1213,7 +1284,10 @@
       state.errorText = '';
       state.statusText = '';
       const validMessages = state.messages
-        .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', text: String(m.text || '').trim() }))
+        .map((m) => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          text: String(m.text || '').trim()
+        }))
         .filter((m) => m.text.length > 0);
       if (!validMessages.length) {
         state.errorText = copy.errorEmptyMsg;
@@ -1261,9 +1335,16 @@
           if (res && res.ok) {
             if (res.metrics) state.replayedMetrics = res.metrics;
             if (typeof res.text === 'string' && !state.streamText) state.streamText = res.text;
-            if (typeof res.reasoning === 'string' && !state.streamReasoning) state.streamReasoning = res.reasoning;
-            if (Array.isArray(res.toolCalls) && !state.toolCalls.length) state.toolCalls = res.toolCalls.slice();
-            state.redactedTotal = Number(res.redactionStats?.total ?? res.redactionStats?.totalRedacted ?? state.redactedTotal ?? 0);
+            if (typeof res.reasoning === 'string' && !state.streamReasoning)
+              state.streamReasoning = res.reasoning;
+            if (Array.isArray(res.toolCalls) && !state.toolCalls.length)
+              state.toolCalls = res.toolCalls.slice();
+            state.redactedTotal = Number(
+              res.redactionStats?.total ??
+                res.redactionStats?.totalRedacted ??
+                state.redactedTotal ??
+                0
+            );
             state.statusText = copy.statusCompleted;
           } else if (res && res.cancelled) {
             state.statusText = copy.statusCancelled;
@@ -1295,18 +1376,30 @@
       returnFocus = null;
     }
 
-    closeBtn.addEventListener('click', () => { void close(); });
-    cancelBtn.addEventListener('click', () => { void abortActiveReplay(); });
-    runBtn.addEventListener('click', () => { void runReplay(); });
+    closeBtn.addEventListener('click', () => {
+      void close();
+    });
+    cancelBtn.addEventListener('click', () => {
+      void abortActiveReplay();
+    });
+    runBtn.addEventListener('click', () => {
+      void runReplay();
+    });
     backdrop.addEventListener('click', (ev) => {
       if (ev.target === backdrop) void close();
     });
     const onKeyDown = (ev) => {
       if (state.open && ev.key === 'Tab') {
-        const items = Array.from(panel.querySelectorAll?.('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary') || [])
-          .filter(node => !node.hidden && node.getClientRects?.().length);
-        if (items.length && (!panel.contains(doc.activeElement) ||
-            doc.activeElement === (ev.shiftKey ? items[0] : items[items.length - 1]))) {
+        const items = Array.from(
+          panel.querySelectorAll?.(
+            'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary'
+          ) || []
+        ).filter((node) => !node.hidden && node.getClientRects?.().length);
+        if (
+          items.length &&
+          (!panel.contains(doc.activeElement) ||
+            doc.activeElement === (ev.shiftKey ? items[0] : items[items.length - 1]))
+        ) {
           ev.preventDefault();
           (ev.shiftKey ? items[items.length - 1] : items[0]).focus();
         }
@@ -1318,7 +1411,10 @@
     };
     const onPaletteChange = () => {
       if (!state.open || state.disposed) return;
-      backdrop.setAttribute('data-ag-replay-theme', doc.documentElement?.getAttribute?.('data-theme') || state.theme);
+      backdrop.setAttribute(
+        'data-ag-replay-theme',
+        doc.documentElement?.getAttribute?.('data-theme') || state.theme
+      );
     };
     if (win && typeof win.addEventListener === 'function') {
       win.addEventListener('ag-host-theme-palette-change', onPaletteChange);
@@ -1331,7 +1427,8 @@
       }
       if (state.disposed) return;
       const version = ++openVersion;
-      if (!state.open) returnFocus = doc.activeElement?.shadowRoot?.activeElement || doc.activeElement;
+      if (!state.open)
+        returnFocus = doc.activeElement?.shadowRoot?.activeElement || doc.activeElement;
       state.open = true;
       state.redactSecrets = true;
       state.selectedModel = '';
@@ -1358,31 +1455,46 @@
 
       try {
         const [modelsRes, hydrated] = await Promise.all([
-          typeof options.listModels === 'function' ? Promise.resolve(options.listModels()).catch(() => ({ ok: false, models: [] })) : Promise.resolve({ ok: true, models: [] }),
-          typeof openOpts.hydrate === 'function' ? Promise.resolve(openOpts.hydrate()).catch(() => null) : Promise.resolve(openOpts.hydrated || null)
+          typeof options.listModels === 'function'
+            ? Promise.resolve(options.listModels()).catch(() => ({ ok: false, models: [] }))
+            : Promise.resolve({ ok: true, models: [] }),
+          typeof openOpts.hydrate === 'function'
+            ? Promise.resolve(openOpts.hydrate()).catch(() => null)
+            : Promise.resolve(openOpts.hydrated || null)
         ]);
         if (state.disposed || !state.open || version !== openVersion) return;
-        const list = Array.isArray(modelsRes?.models) ? modelsRes.models : (Array.isArray(modelsRes) ? modelsRes : []);
+        const list = Array.isArray(modelsRes?.models)
+          ? modelsRes.models
+          : Array.isArray(modelsRes)
+            ? modelsRes
+            : [];
         state.models = list;
         if (hydrated && typeof hydrated === 'object') {
           state.systemInstruction = String(hydrated.systemInstruction || '');
-          state.messages = Array.isArray(hydrated.messages) && hydrated.messages.length
-            ? hydrated.messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', text: String(m.text || '') }))
-            : [{ role: 'user', text: '' }];
+          state.messages =
+            Array.isArray(hydrated.messages) && hydrated.messages.length
+              ? hydrated.messages.map((m) => ({
+                  role: m.role === 'assistant' ? 'assistant' : 'user',
+                  text: String(m.text || '')
+                }))
+              : [{ role: 'user', text: '' }];
           state.tools = Array.isArray(hydrated.tools) ? hydrated.tools : [];
           state.metadataOnly = Boolean(hydrated.metadataOnly);
           if (hydrated.baseline) state.baseline = hydrated.baseline;
         } else {
           state.metadataOnly = true;
         }
-        const origModel = String(state.baseline?.model || state.baseline?.modelLabel || '').toLowerCase();
-        const matched = list.find((m) =>
-          m.slug.toLowerCase() === origModel ||
-          m.id.toLowerCase() === origModel ||
-          m.upstreamId.toLowerCase() === origModel ||
-          m.label.toLowerCase() === origModel
+        const origModel = String(
+          state.baseline?.model || state.baseline?.modelLabel || ''
+        ).toLowerCase();
+        const matched = list.find(
+          (m) =>
+            m.slug.toLowerCase() === origModel ||
+            m.id.toLowerCase() === origModel ||
+            m.upstreamId.toLowerCase() === origModel ||
+            m.label.toLowerCase() === origModel
         );
-        state.selectedModel = matched ? matched.slug : (list[0]?.slug || '');
+        state.selectedModel = matched ? matched.slug : list[0]?.slug || '';
       } finally {
         if (!state.disposed && state.open && version === openVersion) {
           state.loadingContext = false;
@@ -1397,7 +1509,9 @@
         void abortActiveReplay();
       }
       if (typeof unsubscribeReplayEvents === 'function') {
-        try { unsubscribeReplayEvents(); } catch {}
+        try {
+          unsubscribeReplayEvents();
+        } catch {}
       }
       if (win && typeof win.removeEventListener === 'function') {
         win.removeEventListener('ag-host-theme-palette-change', onPaletteChange);
@@ -1431,4 +1545,4 @@
   if (globalObj) {
     globalObj.AGRequestReplayDrawer = api;
   }
-})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+})(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

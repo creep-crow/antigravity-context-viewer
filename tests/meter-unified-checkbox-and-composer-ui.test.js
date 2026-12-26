@@ -337,6 +337,7 @@ test('3. 全项目清零浏览器裸原生复选框与单选框：所有样式�
   const settingsUiSrc = fs.readFileSync(path.join(RENDERER_DIR, 'context-settings-ui.js'), 'utf8');
   const hostSettingsSrc = fs.readFileSync(path.join(RENDERER_DIR, 'host-settings.js'), 'utf8');
   const sessionExportSrc = fs.readFileSync(path.join(RENDERER_DIR, 'session-export.js'), 'utf8');
+  const sessionBatchSrc = fs.readFileSync(path.join(RENDERER_DIR, 'session-batch-manager.js'), 'utf8');
   const composerDraftsSrc = fs.readFileSync(path.join(RENDERER_DIR, 'composer-drafts.js'), 'utf8');
   const portalSrc = fs.readFileSync(path.join(RENDERER_DIR, 'quick-issue-pr-portal.js'), 'utf8');
 
@@ -351,7 +352,8 @@ test('3. 全项目清零浏览器裸原生复选框与单选框：所有样式�
 
   assert.match(settingsUiSrc, /:where\(input\[type="checkbox"\]:not\(\.ag-ac-autoswitch-toggle\)\)[\s\S]*?appearance:\s*none;/);
   assert.match(hostSettingsSrc, /\.ag-ac-autoswitch-toggle\s*\{[\s\S]{0,120}?appearance:\s*none;/);
-  assert.match(sessionExportSrc, /\.ag-se-chk input\[type="checkbox"\],\s*\.ag-se-radio input\[type="radio"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/);
+  assert.match(sessionExportSrc, /\.ag-se-chk input\[type="checkbox"\],[\s\S]{0,120}?\.ag-se-radio input\[type="radio"\],[\s\S]{0,120}?\.ag-se-privacy-chk input\[type="checkbox"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/);
+  assert.match(sessionBatchSrc, /\.ag-sbm-export-chk\s*\{[\s\S]{0,120}?appearance:\s*none;/);
   assert.match(composerDraftsSrc, /\.ag-cd-files input\[type="checkbox"\]\s*\{[\s\S]{0,120}?appearance:\s*none;/);
   assert.match(portalSrc, /\.acv-qsm-backdrop input\[type="checkbox"\],\s*\.acv-qsm-checkbox\s*\{[\s\S]{0,120}?appearance:\s*none;/);
 
@@ -363,7 +365,7 @@ test('3. 全项目清零浏览器裸原生复选框与单选框：所有样式�
       if (!lines[i].includes('accent-color')) continue;
       const windowSlice = lines.slice(Math.max(0, i - 8), Math.min(lines.length, i + 3)).join('\n');
       assert.equal(
-        /checkbox|ag-se-radio|ag-se-chk|ag-cd-files\s+input\b|ag-ac-autoswitch-toggle|ctx-speed-rank-check|dock-aux-autofold-check/i.test(windowSlice),
+        /checkbox|ag-se-radio|ag-se-chk|ag-se-privacy-chk|ag-sbm-export-chk|ag-cd-files\s+input\b|ag-ac-autoswitch-toggle|ctx-speed-rank-check|dock-aux-autofold-check/i.test(windowSlice),
         false,
         `${fname}:${i + 1} 不得对复选框/单选框使用裸浏览器 accent-color:\n${windowSlice}`
       );

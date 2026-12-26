@@ -10,7 +10,7 @@ const vm = require('node:vm');
 
 const replayMod = require('../lib/request-replay');
 const customGenMod = require('../lib/custom-generation');
-const runtimeManifest = require('./helpers/ledger-runtime-files');
+const runtimeManifest = require('../lib/runtime-manifest');
 
 function buildMockProviderConfig(baseUrl, apiKey = 'sk-replay-secret-token-987654321') {
   return {
@@ -144,8 +144,8 @@ test('listReplayModels returns configured active models without exposing raw API
   const serialized = JSON.stringify(models);
   assert.equal(serialized.includes(secret), false);
   for (const m of models) {
-    assert.equal(Object.prototype.hasOwnProperty.call(m, 'key'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(m, 'apiKey'), false);
+    assert.equal(Object.hasOwn(m, 'key'), false);
+    assert.equal(Object.hasOwn(m, 'apiKey'), false);
     assert.ok(m.slug);
     assert.ok(m.label);
   }
@@ -1003,7 +1003,9 @@ test('replay and annotations follow the active locale, including non-builtin dic
   const packs = {};
   for (const file of fs.readdirSync(path.join(renderer, 'locales'))) {
     if (!file.endsWith('.json')) continue;
-    packs[file.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(renderer, 'locales', file), 'utf8'));
+    packs[file.slice(0, -5)] = JSON.parse(
+      fs.readFileSync(path.join(renderer, 'locales', file), 'utf8')
+    );
   }
   const sandbox = { console, PANEL_LOCALE_BUNDLES: packs };
   sandbox.window = sandbox;

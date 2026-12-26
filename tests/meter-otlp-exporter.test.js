@@ -13,7 +13,7 @@ const collector = require('../lib/meter-collector');
 const ledgerExport = require('../lib/meter-ledger-export');
 const storage = require('../lib/meter-storage');
 const { calculateRequestApiCost } = require('../lib/meter-core');
-const runtimeManifest = require('./helpers/ledger-runtime-files');
+const runtimeManifest = require('../lib/runtime-manifest');
 
 function createTempDir(prefix = 'acv-otlp-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

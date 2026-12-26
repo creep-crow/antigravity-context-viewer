@@ -53688,7 +53688,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         unknown: true
       };
       const explicit = typeof errOrRes?.errorCode === 'string' ? errOrRes.errorCode.trim() : '';
-      if (Object.prototype.hasOwnProperty.call(retryableByCode, explicit)) {
+      if (Object.hasOwn(retryableByCode, explicit)) {
         return {
           errorCode: explicit,
           retryable: typeof errOrRes.retryable === 'boolean' ? errOrRes.retryable : retryableByCode[explicit]
@@ -53703,7 +53703,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       const raw = typeof errOrRes === 'string' ? errOrRes.trim() : String(errOrRes?.error || errOrRes?.message || '').trim();
       const lower = raw.toLowerCase();
-      if (Object.prototype.hasOwnProperty.call(retryableByCode, lower)) {
+      if (Object.hasOwn(retryableByCode, lower)) {
         return { errorCode: lower, retryable: retryableByCode[lower] };
       }
       if (lower === 'export_api_unavailable') return { errorCode: 'export_unavailable', retryable: false };

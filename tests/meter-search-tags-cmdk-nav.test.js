@@ -1446,41 +1446,60 @@ test('Ultra 路由兼容：searchSessions / dispatchSessionSearch / dispatchSess
   const viaTopLevelAlias = await searchLib.dispatchSessionSearch({ keyword: '不存在的关键词zzz' }, { index, now: () => fixedNow });
   assert.equal(viaTopLevelAlias.total, 0);
 
-  const tagAdded = dispatcher.dispatchSessionTagsAction({ action: 'add', cascadeId: 'sess-route-1', tag: '#路由 标签' });
+  const tagAdded = await dispatcher.dispatchSessionTagsAction({
+    action: 'add',
+    cascadeId: 'sess-route-1',
+    tag: '#路由 标签'
+  });
   assert.equal(tagAdded.ok, true);
   assert.equal(tagAdded.changed, true);
   assert.deepEqual(tagAdded.tags, ['路由-标签']);
-  const tagListed = dispatcher.handleSessionTagsAction({ action: 'list', cascadeId: 'sess-route-1' });
+  const tagListed = await dispatcher.handleSessionTagsAction({
+    action: 'list',
+    cascadeId: 'sess-route-1'
+  });
   assert.equal(tagListed.ok, true);
   assert.deepEqual(tagListed.tags, ['路由-标签']);
   assert.equal(tagListed.tagCloud.distinctTags, 1);
-  const cloud = dispatcher.tagsAction({ action: 'cloud' });
+  const cloud = await dispatcher.tagsAction({ action: 'cloud' });
   assert.equal(cloud.ok, true);
   assert.equal(cloud.cloud[0].tag, '路由-标签');
-  const renamed = dispatcher.tagsAction({ action: 'rename', oldTag: '路由-标签', newTag: '已重命名' });
+  const renamed = await dispatcher.tagsAction({
+    action: 'rename',
+    oldTag: '路由-标签',
+    newTag: '已重命名'
+  });
   assert.equal(renamed.ok, true);
   assert.equal(renamed.affected, 1);
-  const tagSet = dispatcher.tagsAction({ action: 'set', cascadeId: 'sess-route-1', tags: ['alpha', 'beta'] });
+  const tagSet = await dispatcher.tagsAction({
+    action: 'set',
+    cascadeId: 'sess-route-1',
+    tags: ['alpha', 'beta']
+  });
   assert.deepEqual(tagSet.tags, ['alpha', 'beta']);
-  const tagRemoved = dispatcher.tagsAction({ action: 'remove', cascadeId: 'sess-route-1', tag: 'alpha' });
+  const tagRemoved = await dispatcher.tagsAction({
+    action: 'remove',
+    cascadeId: 'sess-route-1',
+    tag: 'alpha'
+  });
   assert.equal(tagRemoved.removed, true);
   assert.deepEqual(tagRemoved.tags, ['beta']);
-  const invalid = dispatcher.tagsAction({ action: 'add', cascadeId: '', tag: 'x' });
+  const invalid = await dispatcher.tagsAction({ action: 'add', cascadeId: '', tag: 'x' });
   assert.equal(invalid.ok, false);
   assert.equal(invalid.error, 'INVALID_CASCADE_ID');
-  const cleared = dispatcher.tagsAction({ action: 'clear', cascadeId: 'sess-route-1' });
+  const cleared = await dispatcher.tagsAction({ action: 'clear', cascadeId: 'sess-route-1' });
   assert.equal(cleared.ok, true);
-  const afterClear = dispatcher.tagsAction({ action: 'list', cascadeId: 'sess-route-1' });
+  const afterClear = await dispatcher.tagsAction({ action: 'list', cascadeId: 'sess-route-1' });
   assert.deepEqual(afterClear.tags, []);
 
   const stateDir = makeTmpDir(t, 'acv-ultra-tag-toplevel-');
-  const topAdd = searchLib.dispatchSessionTagsAction(
+  const topAdd = await searchLib.dispatchSessionTagsAction(
     { action: 'add', cascadeId: 'sess-top-1', tag: 'TopTag' },
     { stateDir, autoIndex: false }
   );
   assert.equal(topAdd.ok, true);
   assert.deepEqual(topAdd.tags, ['toptag']);
-  const topList = searchLib.handleSessionTagsAction(
+  const topList = await searchLib.handleSessionTagsAction(
     { action: 'list', cascadeId: 'sess-top-1' },
     { stateDir, autoIndex: false }
   );

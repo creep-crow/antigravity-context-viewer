@@ -1052,7 +1052,7 @@ test('5. Request Ledger UI: collapsed score badges, annotation filter updates ro
 });
 
 test('6. runtime-manifest registers meter-annotations.js and a staged runtime assembled from INSTALL_ADDITIONS / LIVE_RUNTIME_FILES loads and executes it', () => {
-  const runtimeManifest = require('./helpers/ledger-runtime-files');
+  const runtimeManifest = require('../lib/runtime-manifest');
   for (const listName of [
     'CORE_SHARED_RUNTIME_FILES',
     'INSTALL_ADDITIONS',

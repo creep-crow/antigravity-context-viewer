@@ -1167,6 +1167,9 @@ test('前端控制器端到端交互测试：多选切换、Shift 连选、筛�
 
   const targetInput = doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
   targetInput.value = sandbox.project2Dir;
+  const migRefreshRes = await controller.submitConfirmedAction();
+  assert.equal(migRefreshRes.ok, false);
+  assert.equal(migRefreshRes.code, 'PREVIEW_REFRESHED');
   const migSubmitRes = await controller.submitConfirmedAction();
   assert.equal(migSubmitRes.ok, true);
 
