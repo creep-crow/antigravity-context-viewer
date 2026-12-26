@@ -2787,3 +2787,169 @@ test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDe
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('multi-root CLI transcripts: scanCliSessions and getSessionDetail match 300/3 in both root orders and preserve ledger override', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-multiroot-reqcount-'));
+  try {
+    const agDir = path.join(tmpDir, 'ag-dir');
+    const stateDir = path.join(tmpDir, 'state');
+    const olderRoot = path.join(tmpDir, 'cli-older');
+    const newerRoot = path.join(tmpDir, 'cli-newer');
+    const sid = 'sess-multiroot-reqcount-001';
+    const olderLogDir = path.join(olderRoot, 'brain', sid, '.system_generated', 'logs');
+    const newerLogDir = path.join(newerRoot, 'brain', sid, '.system_generated', 'logs');
+    fs.mkdirSync(agDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.mkdirSync(olderLogDir, { recursive: true });
+    fs.mkdirSync(newerLogDir, { recursive: true });
+
+    const nowMs = Date.now();
+    const olderTsMs = nowMs - 60_000;
+    const newerTsMs = nowMs - 10_000;
+
+    const olderTranscript = path.join(olderLogDir, 'transcript.jsonl');
+    const newerTranscript = path.join(newerLogDir, 'transcript.jsonl');
+
+    const olderLines = [
+      JSON.stringify({
+        step_index: 1,
+        type: 'MODEL_RESPONSE',
+        model: 'claude-sonnet-4-6',
+        created_at: new Date(olderTsMs).toISOString(),
+        usage: { input_tokens: 80, output_tokens: 20 }
+      })
+    ].join('\n');
+
+    const newerLines = [
+      JSON.stringify({
+        step_index: 1,
+        type: 'MODEL_RESPONSE',
+        model: 'claude-sonnet-4-6',
+        created_at: new Date(newerTsMs - 2000).toISOString(),
+        usage: { input_tokens: 80, output_tokens: 20 }
+      }),
+      JSON.stringify({
+        step_index: 2,
+        type: 'MODEL_RESPONSE',
+        model: 'claude-sonnet-4-6',
+        created_at: new Date(newerTsMs - 1000).toISOString(),
+        usage: { input_tokens: 70, output_tokens: 30 }
+      }),
+      JSON.stringify({
+        step_index: 3,
+        type: 'MODEL_RESPONSE',
+        model: 'claude-sonnet-4-6',
+        created_at: new Date(newerTsMs).toISOString(),
+        usage: { input_tokens: 60, output_tokens: 40 }
+      })
+    ].join('\n');
+
+    fs.writeFileSync(olderTranscript, `${olderLines}\n`, 'utf8');
+    fs.writeFileSync(newerTranscript, `${newerLines}\n`, 'utf8');
+    fs.utimesSync(olderTranscript, olderTsMs / 1000, olderTsMs / 1000);
+    fs.utimesSync(newerTranscript, newerTsMs / 1000, newerTsMs / 1000);
+
+    const rootOrders = [
+      { label: '[older, newer]', dirs: [olderRoot, newerRoot] },
+      { label: '[newer, older]', dirs: [newerRoot, olderRoot] }
+    ];
+
+    for (const order of rootOrders) {
+      cliMonitor.clearCliMonitorScanCacheForTest();
+      const scan = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDirs: order.dirs,
+        stateDir,
+        nowMs,
+        bypassCache: true
+      });
+      const scanned = scan.sessions.find((s) => s.sessionId === sid);
+      assert.ok(scanned, `${order.label}: scanCliSessions should find session`);
+      assert.equal(
+        scanned.sessionTotalTokens,
+        300,
+        `${order.label}: scanCliSessions sessionTotalTokens`
+      );
+      assert.equal(scanned.requestCount, 3, `${order.label}: scanCliSessions requestCount`);
+
+      const detail = cliMonitor.getSessionDetail({
+        sessionId: sid,
+        source: 'cli',
+        agDir,
+        agCliDirs: order.dirs,
+        stateDir,
+        nowMs
+      });
+      assert.equal(detail.ok, true, `${order.label}: getSessionDetail should succeed`);
+      assert.equal(
+        detail.sessionTotalTokens,
+        300,
+        `${order.label}: getSessionDetail sessionTotalTokens`
+      );
+      assert.equal(detail.requestCount, 3, `${order.label}: getSessionDetail requestCount`);
+    }
+
+    // Subsequent ledger override must still take precedence over transcript counts/totals in both orders
+    const ledgerPath = path.join(agDir, 'pricing_ledger_v1.json');
+    fs.writeFileSync(
+      ledgerPath,
+      JSON.stringify({
+        version: 1,
+        calls: {
+          'cli-override-1': {
+            source: 'cli',
+            cascadeId: sid,
+            stepIndex: 1,
+            model: 'claude-sonnet-4-6',
+            timestampMs: newerTsMs + 1000,
+            inputTokens: 200,
+            outputTokens: 50,
+            totalTokens: 250
+          },
+          'cli-override-2': {
+            source: 'cli',
+            cascadeId: sid,
+            stepIndex: 2,
+            model: 'claude-sonnet-4-6',
+            timestampMs: newerTsMs + 2000,
+            inputTokens: 210,
+            outputTokens: 40,
+            totalTokens: 250
+          }
+        }
+      }),
+      'utf8'
+    );
+
+    for (const order of rootOrders) {
+      cliMonitor.clearCliMonitorScanCacheForTest();
+      const scan = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDirs: order.dirs,
+        stateDir,
+        nowMs: nowMs + 5000,
+        bypassCache: true
+      });
+      const scanned = scan.sessions.find((s) => s.sessionId === sid);
+      assert.ok(scanned, `${order.label} (ledger): scanCliSessions should find session`);
+      assert.equal(
+        scanned.sessionTotalTokens,
+        500,
+        `${order.label} (ledger): ledger total should override transcripts`
+      );
+      assert.equal(
+        scanned.requestCount,
+        2,
+        `${order.label} (ledger): ledger requestCount should override transcripts`
+      );
+      assert.equal(
+        scanned.sessionTotalScope,
+        'ledger',
+        `${order.label} (ledger): sessionTotalScope should be ledger`
+      );
+    }
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

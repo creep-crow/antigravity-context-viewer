@@ -735,11 +735,17 @@ test(
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     };
     const mainCol = document.getElementById('main-col');
+    // 仅在 260px 窄栏夹具中给胶囊按钮设定 65px 最小宽度，确保不同系统字体度量下必然产生真实溢出
+    for (const btn of tl.querySelectorAll('.om-st-tab')) {
+      btn.style.minWidth = '65px';
+    }
     mainCol.style.width = '260px';
     mainCol.style.flex = '0 0 260px';
     window.dispatchEvent(new Event('resize'));
     await waitFor(() => tl.getAttribute('data-om-overflow') === 'true');
     const narrowOverflowAttr = tl.getAttribute('data-om-overflow');
+    const narrowScrollWidth = tl.scrollWidth;
+    const narrowClientWidth = tl.clientWidth;
     const narrowScrollbarW = getComputedStyle(tl).scrollbarWidth;
     tl.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
     const narrowScrollLeftAfterWheel = tl.scrollLeft;
@@ -750,6 +756,8 @@ test(
     window.dispatchEvent(new Event('resize'));
     await waitFor(() => tl.getAttribute('data-om-overflow') === 'false' && tl.scrollLeft === 0);
     const wideOverflowAttr = tl.getAttribute('data-om-overflow');
+    const wideScrollWidth = tl.scrollWidth;
+    const wideClientWidth = tl.clientWidth;
     const wideOverflowX = getComputedStyle(tl).overflowX;
     const wideScrollLeftReset = tl.scrollLeft;
 
@@ -759,9 +767,13 @@ test(
       activeTransformSame: activeTransformAfterForeignClick === activeTransformBefore,
       scrollLeftWithForeign,
       narrowOverflowAttr,
+      narrowScrollWidth,
+      narrowClientWidth,
       narrowScrollbarW,
       narrowScrollLeftAfterWheel,
       wideOverflowAttr,
+      wideScrollWidth,
+      wideClientWidth,
       wideOverflowX,
       wideScrollLeftReset
     };
@@ -790,7 +802,7 @@ test(
     assert.equal(
       foreignAndNarrowRes.narrowOverflowAttr,
       'true',
-      '260px 极窄分栏放不下时应切换为 data-om-overflow="true"'
+      `260px 极窄分栏放不下时应切换为 data-om-overflow="true" (scrollWidth=${foreignAndNarrowRes.narrowScrollWidth}, clientWidth=${foreignAndNarrowRes.narrowClientWidth})`
     );
     assert.equal(
       foreignAndNarrowRes.narrowScrollbarW,
@@ -799,12 +811,12 @@ test(
     );
     assert.ok(
       foreignAndNarrowRes.narrowScrollLeftAfterWheel > 0,
-      '260px 极窄分栏下滚轮应可平滑横向滚动'
+      `260px 极窄分栏下滚轮应可平滑横向滚动 (scrollLeft=${foreignAndNarrowRes.narrowScrollLeftAfterWheel}, scrollWidth=${foreignAndNarrowRes.narrowScrollWidth}, clientWidth=${foreignAndNarrowRes.narrowClientWidth})`
     );
     assert.equal(
       foreignAndNarrowRes.wideOverflowAttr,
       'false',
-      '恢复 900px 宽屏后 data-om-overflow 必须回到 false'
+      `恢复 900px 宽屏后 data-om-overflow 必须回到 false (scrollWidth=${foreignAndNarrowRes.wideScrollWidth}, clientWidth=${foreignAndNarrowRes.wideClientWidth})`
     );
     assert.equal(
       foreignAndNarrowRes.wideOverflowX,
@@ -814,7 +826,7 @@ test(
     assert.equal(
       foreignAndNarrowRes.wideScrollLeftReset,
       0,
-      '恢复 900px 宽屏后 scrollLeft 必须立即归零'
+      `恢复 900px 宽屏后 scrollLeft 必须立即归零 (scrollLeft=${foreignAndNarrowRes.wideScrollLeftReset}, scrollWidth=${foreignAndNarrowRes.wideScrollWidth}, clientWidth=${foreignAndNarrowRes.wideClientWidth})`
     );
   }
 );

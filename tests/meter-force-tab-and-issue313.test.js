@@ -8,11 +8,23 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
-const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'), 'utf8');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'),
+  'utf8'
+);
+const NP_ALIGN_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'),
+  'utf8'
+);
 const NP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt.js'), 'utf8');
-const TFX_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
-const TP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'), 'utf8');
+const TFX_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'),
+  'utf8'
+);
+const TP_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'),
+  'utf8'
+);
 const CG_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'composer-glow.js'), 'utf8');
 const DYNBG_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'dynamic-bg.js'), 'utf8');
 const MAIN_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'main.js'), 'utf8');
@@ -33,7 +45,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -41,7 +53,10 @@ function findBrowserExecutable() {
 function createIsolatedTmpDir(prefix) {
   const base = path.resolve(ROOT_DIR, '..', '.tmp-test');
   fs.mkdirSync(base, { recursive: true });
-  const dir = path.join(base, `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const dir = path.join(
+    base,
+    `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  );
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -53,8 +68,8 @@ async function removeDirWithRetry(dirPath, maxAttempts = 12) {
       if (!fs.existsSync(dirPath)) return;
       fs.rmSync(dirPath, { recursive: true, force: true });
       if (!fs.existsSync(dirPath)) return;
-    } catch { }
-    await new Promise(r => setTimeout(r, 180));
+    } catch {}
+    await new Promise((r) => setTimeout(r, 180));
   }
 }
 
@@ -81,17 +96,22 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.readyPromise; }
+  async connect() {
+    await this.readyPromise;
+  }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
     this.ws.send(JSON.stringify({ id, method, params }));
     let timer;
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('CDP timeout: ' + method)), method === 'Browser.close' ? 1500 : 15000);
+      timer = setTimeout(
+        () => reject(new Error('CDP timeout: ' + method)),
+        method === 'Browser.close' ? 1500 : 15000
+      );
     });
     try {
       return await Promise.race([p, timeout]);
@@ -101,9 +121,15 @@ class CdpClient {
     }
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(`Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`);
+      throw new Error(
+        `Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`
+      );
     }
     return res?.result?.value;
   }
@@ -144,10 +170,18 @@ class CdpClient {
     fs.writeFileSync(outPath, buf);
     return buf.length;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
-async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1280, height: 820, deviceScaleFactor: 2 }) {
+async function launchHeadlessBrowser(
+  url,
+  userDataDir,
+  viewport = { width: 1280, height: 820, deviceScaleFactor: 2 }
+) {
   const exe = findBrowserExecutable();
   assert.ok(exe, '需要本机 Chrome 或 Edge 执行真实无头浏览器验证');
   const port = 22222 + Math.floor(Math.random() * 6000);
@@ -158,44 +192,90 @@ async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1280,
   delete env.http_proxy;
   delete env.https_proxy;
   delete env.all_proxy;
-  env.TEMP = userDataDir;
-  env.TMP = userDataDir;
-  env.TMPDIR = userDataDir;
+  if (process.platform !== 'linux') {
+    env.TEMP = userDataDir;
+    env.TMP = userDataDir;
+    env.TMPDIR = userDataDir;
+  }
 
-  const proc = spawn(exe, [
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${userDataDir}`,
-    '--headless=new',
-    '--no-proxy-server',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    `--window-size=${viewport.width},${viewport.height}`,
-    url
-  ], { stdio: 'ignore', env, windowsHide: true });
+  const proc = spawn(
+    exe,
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${userDataDir}`,
+      '--headless=new',
+      '--no-proxy-server',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      `--window-size=${viewport.width},${viewport.height}`,
+      url
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], env, windowsHide: true }
+  );
 
-  const exitedPromise = new Promise((resolve) => {
-    proc.once('exit', () => resolve());
-    proc.once('close', () => resolve());
+  const MAX_STDERR_TAIL = 4096;
+  let stderrTail = '';
+  if (proc.stderr) {
+    proc.stderr.setEncoding('utf8');
+    proc.stderr.on('data', (chunk) => {
+      stderrTail += String(chunk || '');
+      if (stderrTail.length > MAX_STDERR_TAIL) {
+        stderrTail = stderrTail.slice(-MAX_STDERR_TAIL);
+      }
+    });
+  }
+
+  let exited = false;
+  let exitInfo = null;
+  const closedPromise = new Promise((resolve) => {
+    proc.once('error', (err) => {
+      exited = true;
+      exitInfo = `spawn error: ${err && err.message ? err.message : String(err)}`;
+      resolve();
+    });
+    proc.once('exit', (code, signal) => {
+      exited = true;
+      exitInfo = `code=${code}, signal=${signal || 'none'}`;
+    });
+    proc.once('close', (code, signal) => {
+      if (!exited) {
+        exited = true;
+        exitInfo = `code=${code}, signal=${signal || 'none'}`;
+      }
+      resolve();
+    });
   });
 
   const deadline = Date.now() + 18000;
   let wsUrl = null;
   while (Date.now() < deadline) {
+    if (exited) break;
     try {
       const resp = await fetch(`http://127.0.0.1:${port}/json/list`);
       const pages = await resp.json();
-      const target = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+      const target = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl);
       if (target) {
         wsUrl = target.webSocketDebuggerUrl;
         break;
       }
-    } catch { }
-    await new Promise(r => setTimeout(r, 120));
+    } catch {}
+    if (exited) break;
+    await new Promise((r) => setTimeout(r, 120));
   }
-  assert.ok(wsUrl, '无法连接无头浏览器 CDP 调试端口');
+  if (!wsUrl) {
+    if (!exited) {
+      try {
+        proc.kill('SIGKILL');
+      } catch {}
+    }
+    await Promise.race([closedPromise, new Promise((r) => setTimeout(r, 500))]);
+    const trimmedStderr = stderrTail.trim();
+    const reason = exited ? `无头浏览器提前退出 (${exitInfo})` : '无法连接无头浏览器 CDP 调试端口';
+    assert.fail(trimmedStderr ? `${reason}\nstderr tail:\n${trimmedStderr}` : reason);
+  }
 
   const cdp = new CdpClient(wsUrl);
   await cdp.connect();
@@ -207,16 +287,30 @@ async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1280,
     deviceScaleFactor: viewport.deviceScaleFactor || 2,
     mobile: false
   });
-  await new Promise(r => setTimeout(r, 220));
+  const expectedOrigin = new URL(url).origin;
+  const readyDeadline = Date.now() + 10000;
+  while (Date.now() < readyDeadline) {
+    try {
+      const ready = await cdp.evaluate(
+        `document.readyState === 'complete' && Boolean(document.head) && location.origin === ${JSON.stringify(expectedOrigin)}`
+      );
+      if (ready) break;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 50));
+  }
 
   return {
     cdp,
     async close() {
-      try { await cdp.send('Browser.close'); } catch { }
+      try {
+        await cdp.send('Browser.close');
+      } catch {}
       cdp.close();
-      try { proc.kill('SIGKILL'); } catch { }
-      await Promise.race([exitedPromise, new Promise(r => setTimeout(r, 2500))]);
-      await new Promise(r => setTimeout(r, 180));
+      try {
+        proc.kill('SIGKILL');
+      } catch {}
+      await Promise.race([closedPromise, new Promise((r) => setTimeout(r, 2500))]);
+      await new Promise((r) => setTimeout(r, 180));
     }
   };
 }
@@ -230,9 +324,18 @@ function extractMainHarnessCode() {
   const endModal = MAIN_SRC.indexOf('  async function triggerOAuthAddAccount(');
   const startCsbCss = MAIN_SRC.indexOf('      const csbScopedCss = `');
   const endCsbCss = MAIN_SRC.indexOf('      const csbCloneCss = csbScopedCss.replace', startCsbCss);
-  assert.ok(startToolCard > 0 && endDiscover > startToolCard, '无法从 main.js 定位 discoverVisibleSessionPanes');
-  assert.ok(startValid > 0 && endValid > startValid, '无法从 main.js 定位 isValidComposerMountHost');
-  assert.ok(startModal > 0 && endModal > startModal, '无法从 main.js 定位 openTopLayerDirectApiModal');
+  assert.ok(
+    startToolCard > 0 && endDiscover > startToolCard,
+    '无法从 main.js 定位 discoverVisibleSessionPanes'
+  );
+  assert.ok(
+    startValid > 0 && endValid > startValid,
+    '无法从 main.js 定位 isValidComposerMountHost'
+  );
+  assert.ok(
+    startModal > 0 && endModal > startModal,
+    '无法从 main.js 定位 openTopLayerDirectApiModal'
+  );
   assert.ok(startCsbCss > 0 && endCsbCss > startCsbCss, '无法从 main.js 定位 csbScopedCss');
 
   const toolCardAndDiscover = MAIN_SRC.slice(startToolCard, endDiscover);
@@ -790,7 +893,11 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
 
   let browser = null;
   try {
-    browser = await launchHeadlessBrowser(baseUrl, tmpDir, { width: 1180, height: 780, deviceScaleFactor: 2 });
+    browser = await launchHeadlessBrowser(baseUrl, tmpDir, {
+      width: 1180,
+      height: 780,
+      deviceScaleFactor: 2
+    });
     const { cdp } = browser;
 
     await cdp.evaluate(`
@@ -878,7 +985,7 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
     const beforeTabB64 = await cdp.captureBase64(compClipBefore);
 
     await cdp.pressTabRealKey();
-    await new Promise(r => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 80));
 
     const tabAfterA1 = await cdp.evaluate(`
       (() => {
@@ -897,9 +1004,21 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
     `);
 
     assert.equal(tabAfterA1.defaultPrevented, true, '隐藏的 listbox 不得阻止编辑器采纳补全');
-    assert.equal(tabAfterA1.docTabReachedCount, 0, 'window 捕获阶段 stopImmediatePropagation 必须阻断后续 document 监听器');
-    assert.equal(tabAfterA1.activeIsEditor, true, '按 Tab 后焦点必须落入主编辑器而非跳转工具栏按钮');
-    assert.equal(tabAfterA1.editorText, targetSuggestion, '按 Tab 后必须 0ms 同步将预测文本完整写入草稿');
+    assert.equal(
+      tabAfterA1.docTabReachedCount,
+      0,
+      'window 捕获阶段 stopImmediatePropagation 必须阻断后续 document 监听器'
+    );
+    assert.equal(
+      tabAfterA1.activeIsEditor,
+      true,
+      '按 Tab 后焦点必须落入主编辑器而非跳转工具栏按钮'
+    );
+    assert.equal(
+      tabAfterA1.editorText,
+      targetSuggestion,
+      '按 Tab 后必须 0ms 同步将预测文本完整写入草稿'
+    );
     assert.equal(tabAfterA1.selCollapsed, true, '写入后光标必须折叠在句尾而非全选');
     assert.equal(tabAfterA1.selInsideEditor, true, '写入后光标必须位于编辑器内部');
 
@@ -942,7 +1061,10 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
         })();
       `);
       fs.mkdirSync(exportDir, { recursive: true });
-      fs.writeFileSync(path.join(exportDir, '01-force-tab-fill-with-hidden-listbox-before-after.png'), Buffer.from(mergedB64, 'base64'));
+      fs.writeFileSync(
+        path.join(exportDir, '01-force-tab-fill-with-hidden-listbox-before-after.png'),
+        Buffer.from(mergedB64, 'base64')
+      );
     }
 
     const pasteFallbackRes = await cdp.evaluate(`
@@ -979,9 +1101,21 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
         }
       })();
     `);
-    assert.equal(pasteFallbackRes.accepted, true, 'next-prompt: 失焦 Lexical 忽略 execCommand 时必须成功采纳');
-    assert.equal(pasteFallbackRes.pasteHandledText, '失焦走paste兜底写入成功', '必须自动回退触发 ClipboardEvent(paste)');
-    assert.equal(pasteFallbackRes.editorText, '失焦走paste兜底写入成功', 'paste 回退必须 100% 写入草稿');
+    assert.equal(
+      pasteFallbackRes.accepted,
+      true,
+      'next-prompt: 失焦 Lexical 忽略 execCommand 时必须成功采纳'
+    );
+    assert.equal(
+      pasteFallbackRes.pasteHandledText,
+      '失焦走paste兜底写入成功',
+      '必须自动回退触发 ClipboardEvent(paste)'
+    );
+    assert.equal(
+      pasteFallbackRes.editorText,
+      '失焦走paste兜底写入成功',
+      'paste 回退必须 100% 写入草稿'
+    );
 
     const tpForceRes = await cdp.evaluate(`
       (async () => {
@@ -1062,9 +1196,17 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
     assert.equal(tpForceRes.inlineResult.outsidePrevented, false);
     assert.equal(tpForceRes.inlineResult.outsideDraft, '帮我检查一下');
     assert.equal(tpForceRes.inlineResult.prevented, true, '编辑器内按 Tab 应采纳行内续写');
-    assert.equal(tpForceRes.inlineResult.pastedInline, '打包脚本和单测', 'typing-predictor 失焦 execCommand 失效必须走 paste 通道');
+    assert.equal(
+      tpForceRes.inlineResult.pastedInline,
+      '打包脚本和单测',
+      'typing-predictor 失焦 execCommand 失效必须走 paste 通道'
+    );
     assert.equal(tpForceRes.inlineResult.finalDraft, '帮我检查一下打包脚本和单测');
-    assert.equal(tpForceRes.yieldReason, 'native_completion_open', '光标前紧邻 @ 且存在真实可见 typeahead-item 时应正确让位');
+    assert.equal(
+      tpForceRes.yieldReason,
+      'native_completion_open',
+      '光标前紧邻 @ 且存在真实可见 typeahead-item 时应正确让位'
+    );
 
     const askQuestionCheck = await cdp.evaluate(`
       (async () => {
@@ -1165,18 +1307,59 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
       })();
     `);
 
-    assert.equal(askQuestionCheck.qaIsToolCard, true, 'ask_question 第 4 项输入槽必须被识别为工具交互卡片输入');
-    assert.equal(askQuestionCheck.csbInsideQa, false, '#composer-status-bar 严禁挂载进 ask_question 问答卡片内部');
-    assert.equal(askQuestionCheck.csbPrevSiblingId, 'main-composer', '#composer-status-bar 必须紧跟底部真正的主会话 .surface-composer');
-    assert.ok(askQuestionCheck.csbMarginTopPx >= 6, `#composer-status-bar margin-top 应 >= 6px，实测 ${askQuestionCheck.csbMarginTopPx}`);
+    assert.equal(
+      askQuestionCheck.qaIsToolCard,
+      true,
+      'ask_question 第 4 项输入槽必须被识别为工具交互卡片输入'
+    );
+    assert.equal(
+      askQuestionCheck.csbInsideQa,
+      false,
+      '#composer-status-bar 严禁挂载进 ask_question 问答卡片内部'
+    );
+    assert.equal(
+      askQuestionCheck.csbPrevSiblingId,
+      'main-composer',
+      '#composer-status-bar 必须紧跟底部真正的主会话 .surface-composer'
+    );
+    assert.ok(
+      askQuestionCheck.csbMarginTopPx >= 6,
+      `#composer-status-bar margin-top 应 >= 6px，实测 ${askQuestionCheck.csbMarginTopPx}`
+    );
     assert.equal(askQuestionCheck.qaCanvasCount, 0, 'ask_question 卡片内流光/光效画布必须为 0');
-    assert.equal(askQuestionCheck.qaGlowHosts, 0, 'ask_question 卡片内不得挂载任何 composer-glow 流光宿');
-    assert.equal(askQuestionCheck.qaDynBgNodes, 0, 'ask_question 卡片内不得挂载任何 dynamic-bg 染色标记');
-    assert.equal(askQuestionCheck.qaFxLayers, 0, 'ask_question 卡片内不得挂载任何 .ag-typing-fx-layer');
-    assert.equal(askQuestionCheck.staticSlotHasRelClass, true, 'position: static 父容器必须自动添加 .ag-tfx-host-relative');
-    assert.equal(askQuestionCheck.staticSlotPosition, 'relative', 'position: static 父容器计算样式必须升级为 relative');
-    assert.ok(askQuestionCheck.layerTopDeltaPx < 2, `.ag-typing-fx-layer 顶边与编辑器偏差应 < 2px，实测 ${askQuestionCheck.layerTopDeltaPx}`);
-    assert.ok(askQuestionCheck.caretYDeltaPx < 4, `光标 Y 坐标与实际输入行中心偏差应 < 4px，实测 ${askQuestionCheck.caretYDeltaPx}`);
+    assert.equal(
+      askQuestionCheck.qaGlowHosts,
+      0,
+      'ask_question 卡片内不得挂载任何 composer-glow 流光宿'
+    );
+    assert.equal(
+      askQuestionCheck.qaDynBgNodes,
+      0,
+      'ask_question 卡片内不得挂载任何 dynamic-bg 染色标记'
+    );
+    assert.equal(
+      askQuestionCheck.qaFxLayers,
+      0,
+      'ask_question 卡片内不得挂载任何 .ag-typing-fx-layer'
+    );
+    assert.equal(
+      askQuestionCheck.staticSlotHasRelClass,
+      true,
+      'position: static 父容器必须自动添加 .ag-tfx-host-relative'
+    );
+    assert.equal(
+      askQuestionCheck.staticSlotPosition,
+      'relative',
+      'position: static 父容器计算样式必须升级为 relative'
+    );
+    assert.ok(
+      askQuestionCheck.layerTopDeltaPx < 2,
+      `.ag-typing-fx-layer 顶边与编辑器偏差应 < 2px，实测 ${askQuestionCheck.layerTopDeltaPx}`
+    );
+    assert.ok(
+      askQuestionCheck.caretYDeltaPx < 4,
+      `光标 Y 坐标与实际输入行中心偏差应 < 4px，实测 ${askQuestionCheck.caretYDeltaPx}`
+    );
 
     if (exportDir) {
       const qaAndCompClip = await cdp.evaluate(`
@@ -1191,7 +1374,10 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
           };
         })();
       `);
-      await cdp.screenshotViewport(path.join(exportDir, '02-issue313-ask-question-clean-isolated-light.png'), qaAndCompClip);
+      await cdp.screenshotViewport(
+        path.join(exportDir, '02-issue313-ask-question-clean-isolated-light.png'),
+        qaAndCompClip
+      );
     }
 
     const composerCheck = await cdp.evaluate(`
@@ -1261,14 +1447,44 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
       })();
     `);
 
-    assert.equal(composerCheck.restoredInlineMinH, '', '多行幽灵预测收起后 editorEl 内联 min-height 必须干净移除');
-    assert.equal(composerCheck.restoredAfterNpMinH, '', 'next-prompt 多行预测收起后 editorEl 内联 min-height 必须干净移除');
-    assert.equal(composerCheck.hasOrigAttrAfterRestore, false, '恢复后必须清理 data-ag-orig-inline-min-height');
-    assert.ok(composerCheck.placeholderToToolbarGapPx >= 8, `占位文字与底部工具栏间距应 >= 8px，实测 ${composerCheck.placeholderToToolbarGapPx}px`);
-    assert.ok(composerCheck.editorToToolbarGapPx >= 8, `editorEl 与底部工具栏间距应 >= 8px，实测 ${composerCheck.editorToToolbarGapPx}px`);
-    assert.match(composerCheck.layerClipPath, /^inset\(.+round\s+.+\)$/, `.ag-typing-fx-layer 必须施加圆角 clip-path，实测: ${composerCheck.layerClipPath}`);
-    assert.equal(composerCheck.glowTargetIsOuter, true, '四色流光必须贴合最外层圆角 .surface-composer 而非缩进子容器 form');
-    assert.equal(composerCheck.dynBgOverflowVisibleClipped, true, '动态背景激活时 .surface-composer 必须保持 overflow: visible + background-clip: padding-box 防止裁切 @ / / 弹窗并隔离背景溢出');
+    assert.equal(
+      composerCheck.restoredInlineMinH,
+      '',
+      '多行幽灵预测收起后 editorEl 内联 min-height 必须干净移除'
+    );
+    assert.equal(
+      composerCheck.restoredAfterNpMinH,
+      '',
+      'next-prompt 多行预测收起后 editorEl 内联 min-height 必须干净移除'
+    );
+    assert.equal(
+      composerCheck.hasOrigAttrAfterRestore,
+      false,
+      '恢复后必须清理 data-ag-orig-inline-min-height'
+    );
+    assert.ok(
+      composerCheck.placeholderToToolbarGapPx >= 8,
+      `占位文字与底部工具栏间距应 >= 8px，实测 ${composerCheck.placeholderToToolbarGapPx}px`
+    );
+    assert.ok(
+      composerCheck.editorToToolbarGapPx >= 8,
+      `editorEl 与底部工具栏间距应 >= 8px，实测 ${composerCheck.editorToToolbarGapPx}px`
+    );
+    assert.match(
+      composerCheck.layerClipPath,
+      /^inset\(.+round\s+.+\)$/,
+      `.ag-typing-fx-layer 必须施加圆角 clip-path，实测: ${composerCheck.layerClipPath}`
+    );
+    assert.equal(
+      composerCheck.glowTargetIsOuter,
+      true,
+      '四色流光必须贴合最外层圆角 .surface-composer 而非缩进子容器 form'
+    );
+    assert.equal(
+      composerCheck.dynBgOverflowVisibleClipped,
+      true,
+      '动态背景激活时 .surface-composer 必须保持 overflow: visible + background-clip: padding-box 防止裁切 @ / / 弹窗并隔离背景溢出'
+    );
     assert.equal(composerCheck.decorNotCleared, true, '动态背景不得粗暴透明化宿主自带装饰层');
 
     const outerBandClip = {
@@ -1309,7 +1525,10 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
 
     if (exportDir) {
       fs.mkdirSync(exportDir, { recursive: true });
-      fs.writeFileSync(path.join(exportDir, '03-issue313-light-composer-spacing-and-zero-overflow.png'), Buffer.from(composerShotB64, 'base64'));
+      fs.writeFileSync(
+        path.join(exportDir, '03-issue313-light-composer-spacing-and-zero-overflow.png'),
+        Buffer.from(composerShotB64, 'base64')
+      );
     }
 
     const modalCheck = await cdp.evaluate(`
@@ -1341,14 +1560,32 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
     `);
 
     assert.equal(modalCheck.themeAttr, 'light', '浅色主题下顶层弹窗必须识别为 light');
-    assert.equal(modalCheck.cardBg, 'rgb(255, 255, 255)', '浅色主题弹窗卡片背景必须为纯白实心 #ffffff');
-    assert.equal(modalCheck.titleColor, 'rgb(20, 20, 22)', '浅色主题弹窗标题文字必须为高对比 #141416');
-    assert.equal(modalCheck.bodyColor, 'rgb(48, 48, 54)', '浅色主题弹窗正文文字必须为高对比 #303036');
+    assert.equal(
+      modalCheck.cardBg,
+      'rgb(255, 255, 255)',
+      '浅色主题弹窗卡片背景必须为纯白实心 #ffffff'
+    );
+    assert.equal(
+      modalCheck.titleColor,
+      'rgb(20, 20, 22)',
+      '浅色主题弹窗标题文字必须为高对比 #141416'
+    );
+    assert.equal(
+      modalCheck.bodyColor,
+      'rgb(48, 48, 54)',
+      '浅色主题弹窗正文文字必须为高对比 #303036'
+    );
     assert.equal(modalCheck.badgeColor, 'rgb(220, 38, 38)', '浅色主题风险标签前景色必须为 #dc2626');
-    assert.equal(modalCheck.dangerColor, 'rgb(220, 38, 38)', '浅色主题风险确认按钮前景色必须为 #dc2626');
+    assert.equal(
+      modalCheck.dangerColor,
+      'rgb(220, 38, 38)',
+      '浅色主题风险确认按钮前景色必须为 #dc2626'
+    );
 
     if (exportDir) {
-      await cdp.screenshotViewport(path.join(exportDir, '04-issue313-top-layer-direct-api-modal-light.png'));
+      await cdp.screenshotViewport(
+        path.join(exportDir, '04-issue313-top-layer-direct-api-modal-light.png')
+      );
     }
 
     await cdp.evaluate(`
@@ -1359,7 +1596,11 @@ test('真浏览器 E2E：编辑器 Tab 填入与外部按钮焦点保护 + Issue
         return true;
       })();
     `);
-    assert.deepEqual(cdp.exceptions, [], `测试全程不得出现未捕获页面异常，实测: ${cdp.exceptions.join('; ')}`);
+    assert.deepEqual(
+      cdp.exceptions,
+      [],
+      `测试全程不得出现未捕获页面异常，实测: ${cdp.exceptions.join('; ')}`
+    );
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => {
