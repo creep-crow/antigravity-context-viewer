@@ -993,41 +993,44 @@ test('W35-Req3-3: 真实浏览器逐帧像素级验证收起全过程右侧白�
   await cdp.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
   });
-  const reducedCollapsedSnap = await cdp.evaluate(`(() => {
-    window.__ctrl.setNavCapsuleCollapsed(true);
-    const cap = document.querySelector('[data-ag-nav-capsule]');
-    const body = document.querySelector('[data-ag-nav-body]');
-    const hideBtn = document.querySelector('[data-ag-nav-action="hide"]');
-    const capRect = cap.getBoundingClientRect();
-    const bodyCs = getComputedStyle(body);
-    const hideCs = getComputedStyle(hideBtn);
-    return {
-      isCollapsed: cap.classList.contains('is-collapsed'),
-      isCollapsing: cap.classList.contains('is-collapsing'),
-      clipPath: getComputedStyle(cap).clipPath,
-      capWidth: Math.round(capRect.width),
-      capHeight: Math.round(capRect.height),
-      capRight: Math.round(capRect.right),
-      bodyOpacity: bodyCs.opacity,
-      bodyVisibility: bodyCs.visibility,
-      bodyPointerEvents: bodyCs.pointerEvents,
-      hideOpacity: hideCs.opacity,
-      hideVisibility: hideCs.visibility,
-      hidePointerEvents: hideCs.pointerEvents
-    };
-  })()`);
-  await cdp.send('Emulation.setEmulatedMedia', { features: [] });
-  assert.equal(reducedCollapsedSnap.isCollapsed, true);
-  assert.equal(reducedCollapsedSnap.isCollapsing, false);
-  assert.equal(reducedCollapsedSnap.clipPath, 'inset(-68px 0px -20px -24px)');
-  assert.equal(reducedCollapsedSnap.capWidth, 16);
-  assert.equal(reducedCollapsedSnap.capHeight, 40);
-  assert.equal(reducedCollapsedSnap.capRight, 900);
-  assert.equal(reducedCollapsedSnap.bodyOpacity, '0');
-  assert.equal(reducedCollapsedSnap.bodyVisibility, 'hidden');
-  assert.equal(reducedCollapsedSnap.bodyPointerEvents, 'none');
-  assert.equal(reducedCollapsedSnap.hideOpacity, '0');
-  assert.equal(reducedCollapsedSnap.hideVisibility, 'hidden');
-  assert.equal(reducedCollapsedSnap.hidePointerEvents, 'none');
-  await assertRightWhitePanePristine('reduced-motion-collapsed');
+  try {
+    const reducedCollapsedSnap = await cdp.evaluate(`(() => {
+      window.__ctrl.setNavCapsuleCollapsed(true);
+      const cap = document.querySelector('[data-ag-nav-capsule]');
+      const body = document.querySelector('[data-ag-nav-body]');
+      const hideBtn = document.querySelector('[data-ag-nav-action="hide"]');
+      const capRect = cap.getBoundingClientRect();
+      const bodyCs = getComputedStyle(body);
+      const hideCs = getComputedStyle(hideBtn);
+      return {
+        isCollapsed: cap.classList.contains('is-collapsed'),
+        isCollapsing: cap.classList.contains('is-collapsing'),
+        clipPath: getComputedStyle(cap).clipPath,
+        capWidth: Math.round(capRect.width),
+        capHeight: Math.round(capRect.height),
+        capRight: Math.round(capRect.right),
+        bodyOpacity: bodyCs.opacity,
+        bodyVisibility: bodyCs.visibility,
+        bodyPointerEvents: bodyCs.pointerEvents,
+        hideOpacity: hideCs.opacity,
+        hideVisibility: hideCs.visibility,
+        hidePointerEvents: hideCs.pointerEvents
+      };
+    })()`);
+    assert.equal(reducedCollapsedSnap.isCollapsed, true);
+    assert.equal(reducedCollapsedSnap.isCollapsing, false);
+    assert.equal(reducedCollapsedSnap.clipPath, 'inset(-68px 0px -20px -24px)');
+    assert.equal(reducedCollapsedSnap.capWidth, 16);
+    assert.equal(reducedCollapsedSnap.capHeight, 40);
+    assert.equal(reducedCollapsedSnap.capRight, 900);
+    assert.equal(reducedCollapsedSnap.bodyOpacity, '0');
+    assert.equal(reducedCollapsedSnap.bodyVisibility, 'hidden');
+    assert.equal(reducedCollapsedSnap.bodyPointerEvents, 'none');
+    assert.equal(reducedCollapsedSnap.hideOpacity, '0');
+    assert.equal(reducedCollapsedSnap.hideVisibility, 'hidden');
+    assert.equal(reducedCollapsedSnap.hidePointerEvents, 'none');
+    await assertRightWhitePanePristine('reduced-motion-collapsed');
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+  }
 });
