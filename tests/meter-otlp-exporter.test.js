@@ -675,3 +675,232 @@ test('recordModelCallsAsync automatically streams finalized calls to OTEL_EXPORT
     cleanupTempDir(tmpDir);
   }
 });
+
+test('Explicit tracesEndpoint and metricsEndpoint honor exportTraces/exportMetrics disable flags', () => {
+  const tracesDisabled = otlp.resolveEffectiveOtlpConfig(
+    {
+      enabled: true,
+      exportTraces: false,
+      tracesEndpoint: 'http://localhost:9999/v1/traces'
+    },
+    {}
+  );
+  assert.equal(tracesDisabled.exportTraces, false);
+  assert.equal(tracesDisabled.tracesEndpoint, '');
+  assert.equal(tracesDisabled.enabled, false);
+
+  const metricsDisabled = otlp.resolveEffectiveOtlpConfig(
+    {
+      enabled: true,
+      exportMetrics: false,
+      metricsEndpoint: 'http://localhost:9999/v1/metrics'
+    },
+    {}
+  );
+  assert.equal(metricsDisabled.exportMetrics, false);
+  assert.equal(metricsDisabled.metricsEndpoint, '');
+  assert.equal(metricsDisabled.enabled, false);
+
+  const onlyMetricsEnabled = otlp.resolveEffectiveOtlpConfig(
+    {
+      enabled: true,
+      exportTraces: false,
+      exportMetrics: true,
+      tracesEndpoint: 'http://localhost:9999/v1/traces',
+      metricsEndpoint: 'http://localhost:9999/v1/metrics'
+    },
+    {}
+  );
+  assert.equal(onlyMetricsEnabled.enabled, true);
+  assert.equal(onlyMetricsEnabled.exportTraces, false);
+  assert.equal(onlyMetricsEnabled.tracesEndpoint, '');
+  assert.equal(onlyMetricsEnabled.exportMetrics, true);
+  assert.equal(onlyMetricsEnabled.metricsEndpoint, 'http://localhost:9999/v1/metrics');
+
+  const onlyTracesEnabled = otlp.resolveEffectiveOtlpConfig(
+    {
+      enabled: true,
+      exportTraces: true,
+      exportMetrics: false,
+      tracesEndpoint: 'http://localhost:9999/v1/traces',
+      metricsEndpoint: 'http://localhost:9999/v1/metrics'
+    },
+    {}
+  );
+  assert.equal(onlyTracesEnabled.enabled, true);
+  assert.equal(onlyTracesEnabled.exportTraces, true);
+  assert.equal(onlyTracesEnabled.tracesEndpoint, 'http://localhost:9999/v1/traces');
+  assert.equal(onlyTracesEnabled.exportMetrics, false);
+  assert.equal(onlyTracesEnabled.metricsEndpoint, '');
+
+  const envExplicitRespectsDisable = otlp.resolveEffectiveOtlpConfig(
+    { exportTraces: false, exportMetrics: false },
+    {
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'http://localhost:9999/v1/traces',
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://localhost:9999/v1/metrics'
+    }
+  );
+  assert.equal(envExplicitRespectsDisable.exportTraces, false);
+  assert.equal(envExplicitRespectsDisable.tracesEndpoint, '');
+  assert.equal(envExplicitRespectsDisable.exportMetrics, false);
+  assert.equal(envExplicitRespectsDisable.metricsEndpoint, '');
+  assert.equal(envExplicitRespectsDisable.enabled, false);
+});
+
+test('HTTP 200 OTLP partialSuccess records rejection and warning without marking full success or retrying', async () => {
+  assert.equal(otlp.parseOtlpPartialSuccess('{}'), null);
+  assert.equal(otlp.parseOtlpPartialSuccess(JSON.stringify({ partialSuccess: {} })), null);
+  assert.equal(
+    otlp.parseOtlpPartialSuccess(
+      JSON.stringify({ partialSuccess: { rejectedSpans: '0', errorMessage: '' } })
+    ),
+    null
+  );
+
+  const parsedWarningOnly = otlp.parseOtlpPartialSuccess(
+    JSON.stringify({ partialSuccess: { errorMessage: 'deprecated attribute' } })
+  );
+  assert.ok(parsedWarningOnly);
+  assert.equal(parsedWarningOnly.rejectedCount, 0);
+  assert.equal(parsedWarningOnly.errorMessage, 'deprecated attribute');
+
+  const tmpDir = createTempDir();
+  let traceHits = 0;
+  let metricHits = 0;
+  const mockServer = await startMockOtlpServer((req, res) => {
+    if (req.url === '/v1/traces') {
+      traceHits += 1;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          partialSuccess: {
+            rejectedSpans: '1',
+            errorMessage: 'invalid span attribute Bearer secret_partial_tok_999'
+          }
+        })
+      );
+      return;
+    }
+    if (req.url === '/v1/metrics') {
+      metricHits += 1;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ partialSuccess: {} }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: { errorMessage: 'collector deprecation notice' } }));
+  });
+
+  try {
+    // Direct transport call must return ok:false, non-retryable, and perform 0 retries
+    const directRes = await otlp.postOtlpJsonWithRetry(
+      `${mockServer.baseUrl}/v1/traces`,
+      {},
+      { resourceSpans: [] },
+      { maxRetries: 3, baseRetryDelayMs: 5, timeoutMs: 2000 }
+    );
+    assert.equal(directRes.ok, false);
+    assert.equal(directRes.code, 'partial_success');
+    assert.equal(directRes.statusCode, 200);
+    assert.equal(directRes.retryable, false);
+    assert.equal(directRes.attempts, 1, 'must not blindly retry partialSuccess');
+    assert.equal(traceHits, 1);
+    assert.equal(directRes.partialSuccess.rejectedSpans, 1);
+    assert.ok(directRes.error && directRes.error.includes('rejectedSpans=1'));
+    assert.ok(!directRes.error.includes('secret_partial_tok_999'), 'must scrub secrets in warning');
+
+    // Warning-only partialSuccess (0 rejected) succeeds with warning recorded
+    const warnOnlyRes = await otlp.postOtlpJsonWithRetry(
+      `${mockServer.baseUrl}/v1/warn-only`,
+      {},
+      { resourceSpans: [] },
+      { maxRetries: 2, baseRetryDelayMs: 5, timeoutMs: 2000 }
+    );
+    assert.equal(warnOnlyRes.ok, true);
+    assert.equal(warnOnlyRes.code, 'partial_success_warning');
+    assert.equal(warnOnlyRes.statusCode, 200);
+    assert.equal(warnOnlyRes.attempts, 1);
+    assert.ok(warnOnlyRes.warning && warnOnlyRes.warning.includes('collector deprecation notice'));
+
+    // Batch exporter flush must record rejection & warning, not mark fully successful, and not blindly retry
+    traceHits = 0;
+    metricHits = 0;
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const writeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_partial_001',
+          cascadeId: 'sess_partial',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: 1735500001000,
+          inputTokens: 400,
+          outputTokens: 120,
+          durationMs: 900
+        },
+        {
+          callId: 'call_partial_002',
+          cascadeId: 'sess_partial',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: 1735500002000,
+          inputTokens: 500,
+          outputTokens: 150,
+          durationMs: 1000
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeRes.ok, true);
+
+    const exporter = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const flushRes = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: { enabled: true, endpoint: mockServer.baseUrl, maxRetries: 3, timeoutMs: 2000 },
+      env: {},
+      baseRetryDelayMs: 5
+    });
+    assert.equal(flushRes.ok, false, 'partialSuccess batch must not report ok:true');
+    assert.equal(flushRes.code, 'partial_success');
+    assert.equal(flushRes.statusCode, 200);
+    assert.equal(flushRes.exportedBatches, 0, 'must not count partialSuccess as a full batch');
+    assert.equal(flushRes.partialSuccessBatches, 1);
+    assert.equal(flushRes.rejectedSpans, 1);
+    assert.equal(flushRes.exportedCalls, 1, 'should reflect 2 sent minus 1 rejected span');
+    assert.ok(flushRes.warning && flushRes.warning.includes('rejectedSpans=1'));
+    assert.ok(!flushRes.warning.includes('secret_partial_tok_999'));
+    assert.equal(traceHits, 1, 'must not retry traces on partialSuccess');
+    assert.equal(metricHits, 1, 'should still deliver metrics signal for the batch');
+
+    const diag = exporter.getDiagnostics({ enabled: true, endpoint: mockServer.baseUrl }, {});
+    assert.equal(diag.lastErrorCode, 'partial_success');
+    assert.equal(diag.lastHttpStatus, 200);
+    assert.equal(diag.exportedBatchesCount, 0);
+    assert.equal(diag.partialSuccessBatchesCount, 1);
+    assert.equal(diag.rejectedSpansCount, 1);
+    assert.equal(diag.rejectedItemsCount, 1);
+    assert.equal(diag.lastSuccessAt, null);
+    assert.ok(diag.lastPartialSuccessAt);
+    assert.ok(diag.lastWarningMessage && diag.lastWarningMessage.includes('rejectedSpans=1'));
+    assert.ok(!diag.lastWarningMessage.includes('secret_partial_tok_999'));
+
+    // Next flush must not re-send / blindly retry the already-processed partialSuccess batch
+    const secondFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: { enabled: true, endpoint: mockServer.baseUrl, maxRetries: 3, timeoutMs: 2000 },
+      env: {},
+      baseRetryDelayMs: 5
+    });
+    assert.equal(secondFlush.ok, true);
+    assert.equal(secondFlush.exportedCalls, 0);
+    assert.equal(traceHits, 1, 'checkpoint must advance to avoid blindly retrying partialSuccess');
+    assert.equal(metricHits, 1);
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
